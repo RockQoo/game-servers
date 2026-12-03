@@ -355,6 +355,22 @@ namespace
         EXPECT_FALSE(_zone.IsGhost(UnitId{kMonster}));
     }
 
+    // 두 사람이 같은 틱에 칸을 바꿔, 한쪽 이동으로는 보이게 되고 다른 쪽 이동으로는 다시 안 보이게 되면 마지막은 "안 보임"이다(리뷰 C1-04).
+    TEST_F(GhostTest, TwoUnitsChangingCellsInOneTickEndInTheirFinalVisibility)
+    {
+        const auto first = AddPlayer(1, 110.0f, 10.0f);    // 칸 (2, 2)
+        const auto second = AddPlayer(2, 185.0f, 10.0f);   // 칸 (5, 2) -- 칸 거리 3, 안 보인다
+        Tick();
+        ASSERT_FALSE(Of(first).VisibleAtEnd(2));
+        Forget();
+
+        first->Get<MoveComponent>().WLock()->RequestMove(135.0f, 10.0f);    // 칸 (3, 2) -- 이것만이면 칸 거리 2(Far)
+        second->Get<MoveComponent>().WLock()->RequestMove(185.0f, 90.0f);   // 칸 (5, 5) -- 칸 거리 3
+        Tick();
+        EXPECT_FALSE(Of(first).VisibleAtEnd(2));
+        EXPECT_FALSE(Of(second).VisibleAtEnd(1));
+    }
+
     // 사라짐 뒤 다시 출현(같은 틱)은 마지막에 보인다.
     TEST_F(GhostTest, DisappearThenAppearInOneTickEndsVisible)
     {

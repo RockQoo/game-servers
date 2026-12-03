@@ -268,6 +268,56 @@ namespace
         EXPECT_EQ(_zone.Loots().GetExpiredTotal(), dropped);
     }
 
+    // 만료 직전 룻을 줍기(BASIC)와 만료(TICK)가 동시에 잡는다. 어느 쪽이 이기든 지급은 많아야 한 번이고 룻은 빠진다.
+    // 진 줍기는 지갑·가방을 바꾸지 않는다(리뷰 R12).
+    TEST_F(PickupTest, PickupRacingTheExpiryGivesAtMostOnceAndTheLootIsGone)
+    {
+        constexpr int32_t kRounds = 200;
+        const auto player = AddPlayer(1, 50.0f, 50.0f);
+        const auto base = Clock::now();
+        uint64_t looted = 0;
+
+        for (int32_t round = 0; round < kRounds; ++round)
+        {
+            const auto start = base + std::chrono::minutes{round};
+            _zone.Loots().Drop(Common::EMonsterKind::Chicken, Common::Position{50.0f, 50.0f}, start);
+            Tick(start);   // 편입해 격자에 올린다
+
+            std::vector<UnitId> loots;
+            for (const auto& unit : _zone.Aoi()->Visible(player->GetUnitId()))
+            {
+                if (unit->Find<LootComponent>() != nullptr)
+                {
+                    loots.push_back(unit->GetUnitId());
+                }
+            }
+            ASSERT_FALSE(loots.empty());
+            looted += loots.size();
+
+            const auto goldBefore = Gold(*player);
+            const auto itemType = LootSpawner::DropOf(Common::EMonsterKind::Chicken).item;
+            const auto itemsBefore = player->GetBag().RLock()->CountOf(itemType);
+            const auto expiredBefore = _zone.Loots().GetExpiredTotal();
+            {
+                std::jthread picker([&] { for (const auto loot : loots) { Pickup(*player, loot); } });
+                std::jthread expirer([&] { _zone.Loots().Tick(start + 30s); });
+            }
+
+            const auto expired = _zone.Loots().GetExpiredTotal() - expiredBefore;
+            const bool goldPicked = Gold(*player) != goldBefore;
+            const bool itemPicked = player->GetBag().RLock()->CountOf(itemType) != itemsBefore;
+            EXPECT_EQ(expired + (goldPicked ? 1u : 0u) + (itemPicked ? 1u : 0u), loots.size())
+                << "룻마다 줍기와 만료 중 정확히 한쪽만 처리한다";
+            for (const auto loot : loots)
+            {
+                EXPECT_FALSE(_zone.Units().FindUnit(loot)) << "어느 쪽이 이기든 룻은 빠진다";
+            }
+            Tick(start + 31s);   // 빠진 것을 정리한다
+        }
+        EXPECT_EQ(_zone.Loots().GetActiveCount(), 0u);
+        EXPECT_GT(looted, 0u);
+    }
+
     TEST_F(PickupTest, DropTableGivesMoreGoldForStrongerMonsters)
     {
         const auto chicken = LootSpawner::DropOf(Common::EMonsterKind::Chicken);
