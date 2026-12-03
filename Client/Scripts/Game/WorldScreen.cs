@@ -82,7 +82,10 @@ public partial class WorldScreen : Node, IPacketScreen
     private double moveSentAt_ = -10;
     private double pingSentAt_ = -10;
     private double rttMs_ = -1;
-    private float zoom_ = 1f;
+    // 카메라 거리 배율(휠). 기본은 시야 격자 Far 5x5(약 31m)가 거의 다 들어오는 거리, 최대는 그 너머까지.
+    private const float MinZoom = 0.4f;
+    private const float MaxZoom = 4f;
+    private float zoom_ = 2f;
     private bool tour_;
     private int tourIndex_;
     private bool greeted_;
@@ -670,11 +673,11 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             if (wheel.ButtonIndex == MouseButton.WheelUp)
             {
-                zoom_ = Mathf.Clamp(zoom_ - 0.1f, 0.4f, 2.5f);
+                zoom_ = Mathf.Clamp(zoom_ - 0.15f, MinZoom, MaxZoom);
             }
             else if (wheel.ButtonIndex == MouseButton.WheelDown)
             {
-                zoom_ = Mathf.Clamp(zoom_ + 0.1f, 0.4f, 2.5f);
+                zoom_ = Mathf.Clamp(zoom_ + 0.15f, MinZoom, MaxZoom);
             }
         }
 

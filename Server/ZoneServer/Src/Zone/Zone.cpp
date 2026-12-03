@@ -188,13 +188,20 @@ void Zone::SpawnMonsters(const int32_t count)
     }
 
     // 존을 n x n 칸으로 나눠 칸 가운데에 차례로 선다. 존이 시야 칸보다 훨씬 커서 한곳에 모으면 대부분이 빈 땅이다.
+    // 그 점이 든 **시야 칸의 가운데**로 옮긴다 -- 나눈 칸 가운데가 시야 칸 경계(25의 배수)에 떨어지면 화면의 격자로는
+    // 어느 칸인지 알 수 없고, 경계 위에 서 있는데 안 보이는 몬스터가 생긴다.
     const auto perSide = static_cast<int32_t>(std::ceil(std::sqrt(static_cast<float>(count))));
     const float stepX = (_def.xMax - _def.xMin) / static_cast<float>(perSide);
     const float stepY = (_def.yMax - _def.yMin) / static_cast<float>(perSide);
+    const auto toCellCenter = [](const float offset)
+    {
+        return (std::floor(offset / AoiGrid::kCellSize) + 0.5f) * AoiGrid::kCellSize;
+    };
     for (const auto index : std::views::iota(0, count))
     {
-        const Common::Position home{_def.xMin + (static_cast<float>(index % perSide) + 0.5f) * stepX,
-                                    _def.yMin + (static_cast<float>(index / perSide) + 0.5f) * stepY};
+        const Common::Position home{
+            _def.xMin + toCellCenter((static_cast<float>(index % perSide) + 0.5f) * stepX),
+            _def.yMin + toCellCenter((static_cast<float>(index / perSide) + 0.5f) * stepY)};
         // 약·중·강을 번갈아 세운다.
         _spawner.AddSlot(static_cast<Common::EMonsterKind>(index % static_cast<int32_t>(Common::kMonsterKindCount)), home);
     }

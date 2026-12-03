@@ -109,8 +109,8 @@ public:
     [[nodiscard]] LootSpawner& Loots() noexcept { return _loots; }
     [[nodiscard]] const LootSpawner& Loots() const noexcept { return _loots; }
 
-    // 존이 뜰 때 한 번(레인 시작 전). 존 전체에 격자로 흩어 세운다(n x n 칸 가운데, n = ceil(sqrt(count))).
-    // n 이 짝수면 존 가운데(입장 지점)와 가운데끼리 잇는 길 위에 서지 않는다. 다음 틱에 편입된다.
+    // 존이 뜰 때 한 번(레인 시작 전). 존 전체에 격자로 흩어 세운다(n x n 칸, n = ceil(sqrt(count))). 자리는 그 칸 가운데가 든
+    // 시야 칸의 가운데라 시야 칸 경계 위에 서지 않는다. 다음 틱에 편입된다.
     void SpawnMonsters(const int32_t count);
 
     // 이 존의 한 명에게. Zone 은 클라이언트와 직접 연결되지 않으므로 World 를 거치는
