@@ -258,7 +258,7 @@ public partial class WorldScreen : Node, IPacketScreen
             // 서버는 입장 존의 한가운데에 세운다(World의 ZoneLinkRegistry::FindEntryPoint).
             entered_ = true;
             (x_, y_) = ZoneLayout.CenterOf(zoneId);
-            mine_ = new CharacterView(main_.Models.Create(ModelLibrary.CharacterFor((uint)playerId), CharacterHeight),
+            mine_ = new CharacterView(main_.Models.Create(ModelLibrary.CharacterFor(playerId), CharacterHeight),
                 CharacterHeight, MyLabel(), UiKit.Accent, mine: true);
             actors_.AddChild(mine_);
             mine_.Place(ToWorld(x_, y_));
@@ -342,9 +342,10 @@ public partial class WorldScreen : Node, IPacketScreen
             var monster = unit.Kind == UnitKind.Monster;
             var look = MonsterLooks[unit.Variant < MonsterLooks.Length ? unit.Variant : 0];
             var height = monster ? look.Height : CharacterHeight;
-            var model = monster ? ModelLibrary.MonsterFor(unit.Variant) : ModelLibrary.CharacterFor((uint)unit.UnitId);
+            var model = monster ? ModelLibrary.MonsterFor(unit.Variant) : ModelLibrary.CharacterFor(unit.UnitId);
+            Color? personal = monster ? null : ModelLibrary.ColorFor(unit.UnitId);
             var view = new CharacterView(main_.Models.Create(model, height), height, string.Empty,
-                monster ? UiKit.Danger : Colors.White, mine: false);
+                personal ?? UiKit.Danger, mine: false, ringColor: personal);
             actors_.AddChild(view);
             view.Place(ToWorld(unit.X, unit.Y));
             other = new Remote(view, unit.Kind, monster ? look.Name : $"#{unit.UnitId % 10000}");

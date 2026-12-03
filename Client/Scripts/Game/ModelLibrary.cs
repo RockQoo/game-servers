@@ -21,8 +21,30 @@ public sealed class ModelLibrary
     /// <summary>장면이 없으면 null(분홍 상자로 대신한다).</summary>
     private readonly Dictionary<string, (PackedScene? Scene, Aabb Bounds)> cache_ = [];
 
+    /// <summary>사람마다 다른 색(발밑 고리·이름). 모델 8개 x 색 8개라 같은 모습이 잘 겹치지 않는다.</summary>
+    private static readonly Color[] PlayerColors =
+    [
+        new("#4fc3f7"), new("#81c784"), new("#ff8a65"), new("#ba68c8"),
+        new("#fff176"), new("#f06292"), new("#4db6ac"), new("#a1887f"),
+    ];
+
     /// <summary>서버가 모든 클라이언트에게 똑같이 알려 주는 값(유닛 id)으로 모델을 고른다.</summary>
-    public static string CharacterFor(uint id) => Characters[id % (uint)Characters.Length];
+    public static string CharacterFor(long id) => Characters[Mix(id) % (ulong)Characters.Length];
+
+    /// <summary>같은 id 로 색을 고른다. 모델과 다른 자리의 비트를 써서 모델이 같아도 색은 갈린다.</summary>
+    public static Color ColorFor(long id) => PlayerColors[Mix(id) / (ulong)Characters.Length % (ulong)PlayerColors.Length];
+
+    /// <summary>
+    /// id 의 64비트 전부를 섞는다(SplitMix64 마무리 단계). 플레이어 id 는 시각 기반이라 아래쪽 비트가 사람마다 같아,
+    /// 하위 비트로만 고르면 모두 같은 모델이 된다.
+    /// </summary>
+    private static ulong Mix(long id)
+    {
+        var z = unchecked((ulong)id + 0x9E3779B97F4A7C15UL);
+        z = unchecked((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL);
+        z = unchecked((z ^ (z >> 27)) * 0x94D049BB133111EBUL);
+        return z ^ (z >> 31);
+    }
 
     /// <summary>몬스터 종류(출현 통지의 variant)로 모델을 고른다. 모르는 값은 가장 약한 것.</summary>
     public static string MonsterFor(byte variant) => Monsters[variant < Monsters.Length ? variant : 0];

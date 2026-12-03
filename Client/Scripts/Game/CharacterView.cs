@@ -39,7 +39,7 @@ public partial class CharacterView : Node3D
     private bool dead_;
     private string? oneShot_;   // 공격·피격처럼 한 번 틀고 돌아오는 것. 끝나기 전엔 걷기/쉬기로 덮지 않는다
 
-    public CharacterView(Node3D model, float height, string name, Color nameColor, bool mine)
+    public CharacterView(Node3D model, float height, string name, Color nameColor, bool mine, Color? ringColor = null)
     {
         height_ = height;
         body_ = new Node3D();
@@ -68,13 +68,13 @@ public partial class CharacterView : Node3D
 
         barFill_ = AddBar(new Vector3(0, height + 0.2f, 0), mine ? UiKit.Accent : new Color("#e0473c"));
 
-        // 발밑 원: 내 캐릭터는 노란색, 다른 사람은 흰색. 위에서 볼 때 누가 누구인지 바로 보인다.
+        // 발밑 원: 내 캐릭터는 노란색, 다른 사람은 사람마다 정해진 색(없으면 흰색). 위에서 볼 때 누가 누구인지 바로 보인다.
         AddChild(new MeshInstance3D
         {
             Mesh = new TorusMesh { InnerRadius = 0.5f, OuterRadius = 0.62f, Rings = 32 },
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoColor = mine ? UiKit.Accent : new Color(1, 1, 1, 0.55f),
+                AlbedoColor = mine ? UiKit.Accent : ringColor is { } ring ? ring with { A = 0.85f } : new Color(1, 1, 1, 0.55f),
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             },
