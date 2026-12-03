@@ -1,0 +1,51 @@
+﻿# 기본 QA: 서버 솔루션 빌드(경고 0) -> 테스트 실행 파일 12개 -> 클라이언트·부하 봇 빌드.
+# 하나라도 실패하면 종료 코드 1. 마지막 줄은 "QA: 테스트 실행 파일 N개, 통과 P, 실패 F, 경고 W".
+# 서버가 떠 있으면 실행 파일을 덮어쓰지 못하므로 먼저 stop-servers.ps1 로 끈다.
+param([string]$Configuration = 'Release')
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$msbuild = & $vswhere -latest -prerelease -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+if (-not $msbuild) { Write-Output 'QA: MSBuild 를 찾지 못했다'; exit 1 }
+
+$failed = 0
+
+Write-Output '== 서버 빌드'
+$buildLog = & $msbuild 'Server\Server.slnx' "-p:Configuration=$Configuration" '-p:Platform=x64' '-m' '-nologo' '-v:minimal' 2>&1 | Out-String
+$buildOk = $LASTEXITCODE -eq 0
+$warnings = ([regex]::Matches($buildLog, ': warning ')).Count
+Write-Output $buildLog.Trim()
+if (-not $buildOk) { Write-Output 'QA: 서버 빌드 실패'; exit 1 }
+if ($warnings -gt 0) { Write-Output "서버 빌드 경고 $warnings 개"; $failed++ }
+
+$tests = @('BaseTests', 'SyncTests', 'MetricsTests', 'TaskTests', 'PacketTests', 'LogTests', 'TimerTests',
+           'PipelineTests', 'NetworkTests', 'DbTests', 'WorldTests', 'ZoneTests')
+$passedExe = 0
+foreach ($name in $tests) {
+    $exe = Join-Path $root "bin\x64\$Configuration\$name.exe"
+    if (-not (Test-Path $exe)) { Write-Output "$name : 실행 파일 없음"; $failed++; continue }
+    $out = & $exe '--gtest_brief=1' 2>&1 | Out-String
+    $summary = ($out -split "`n" | Where-Object { $_ -match '^\[  (PASSED|FAILED|SKIPPED) ' }) -join ' / '
+    if ($LASTEXITCODE -eq 0) {
+        $passedExe++
+        Write-Output "$name : 통과 $summary"
+    } else {
+        $failed++
+        Write-Output "$name : 실패 (종료 코드 $LASTEXITCODE)"
+        Write-Output $out.Trim()
+    }
+}
+
+foreach ($project in @('Client\GameClient.csproj', 'Tools\StressBot\StressBot.csproj')) {
+    Write-Output "== $project 빌드"
+    $out = & dotnet build $project -c $Configuration -nologo -v:quiet 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { Write-Output $out.Trim(); Write-Output "$project : 빌드 실패"; $failed++ }
+    else { Write-Output "$project : 빌드 성공" }
+}
+
+Write-Output "QA: 테스트 실행 파일 $($tests.Count)개, 통과 $passedExe, 실패 $failed, 경고 $warnings"
+if ($failed -gt 0) { exit 1 }
+exit 0

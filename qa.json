@@ -1,0 +1,10 @@
+{
+  "name": "game-servers",
+  "commands": [
+    {
+      "name": "build+test",
+      "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1",
+      "summary": "QA: [^\r\n]+"
+    }
+  ]
+}

@@ -441,3 +441,8 @@ FodyWeavers.xsd
 
 # vcpkg manifest 설치 결과(테스트용 gtest)
 /vcpkg_installed/
+
+# QA 결과(로컬 전용)
+/QA-LOG.md
+/PERF-LOG.md
+/.qa/
