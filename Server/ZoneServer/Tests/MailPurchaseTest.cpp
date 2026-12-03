@@ -7,7 +7,7 @@
 
 #include "Server/Common/Src/ContentLimit.h"
 #include "Server/Core/Src/Base/RUID.h"
-#include "Server/Core/Src/Packet/BinaryWriter.h"
+#include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
 // 우편 구매(골드로 우편 사기)의 메모리 쪽 트랜잭션.
@@ -42,13 +42,12 @@ namespace
 
         void Buy(Player& player, const int64_t price = kPriceGold)
         {
-            // C2ZMailBuy 의 와이어 순서: 제목, 본문, 기간(초), 가격.
-            Core::BinaryWriter binaryWriter;
-            binaryWriter.WriteString("산 우편");
-            binaryWriter.WriteString("본문");
-            binaryWriter.Write(Common::kMinMailDurationSec);
-            binaryWriter.Write(price);
-            const auto& payload = binaryWriter.GetBuffer();
+            const auto payload = Common::ToBytes(Common::C2ZMailBuy{
+                .title = "산 우편",
+                .body = "본문",
+                .durationSec = Common::kMinMailDurationSec,
+                .price = price,
+            });
             _dispatcher.Dispatch(PacketId::C2ZMailBuy, PlayerContext{player, _zone, PacketId::C2ZMailBuy, payload},
                                  payload);
         }

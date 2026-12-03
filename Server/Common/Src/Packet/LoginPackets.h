@@ -19,12 +19,6 @@ namespace Common
         std::string playerName;
         std::string password;
 
-        void Set(std::string name, std::string pass)
-        {
-            playerName = std::move(name);
-            password = std::move(pass);
-        }
-
         // 이름의 길이·UTF-8, 비밀번호 길이는 핸들러가 보고 LoginInvalidInput 으로 답한다(LoginProcessor::HandleLogin).
         SERIALIZE_FIELDS(playerName, password)
     };
@@ -38,37 +32,28 @@ namespace Common
         int64_t playerId{};
         std::string playerName;
 
-        void Set(const EErrorCode error, const int64_t id, std::string name)
-        {
-            errorCode = error;
-            playerId = id;
-            playerName = std::move(name);
-        }
-
         // 받는 쪽은 서버가 아니라 클라이언트다. 실패면 playerId 는 0 이고 이름이 비어 온다 -- errorCode 로만 판정할 것.
         // errorCode 는 밑바탕이 int32 라 4바이트로 실린다.
         SERIALIZE_FIELDS(errorCode, playerId, playerName)
     };
 
-#pragma pack(push, 1)
     // 클라이언트가 붙었다/끊겼다. **보내는 건 GatewayServer 프로세스**라 C2W 가 아니라 G2W 다
     // (접두사는 "실제로 소켓에 쓰는 프로세스" 기준이다).
     struct G2WClientConnected
     {
         static constexpr PacketId kPacketId = PacketId::G2WClientConnected;
 
-        uint64_t clientSessionId;
+        uint64_t clientSessionId{};
 
-        void Set(const uint64_t id) { clientSessionId = id; }
+        SERIALIZE_FIELDS(clientSessionId)
     };
 
     struct G2WClientDisconnected
     {
         static constexpr PacketId kPacketId = PacketId::G2WClientDisconnected;
 
-        uint64_t clientSessionId;
+        uint64_t clientSessionId{};
 
-        void Set(const uint64_t id) { clientSessionId = id; }
+        SERIALIZE_FIELDS(clientSessionId)
     };
-#pragma pack(pop)
 }

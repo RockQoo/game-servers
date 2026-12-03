@@ -1,7 +1,8 @@
 #include <gtest/gtest.h>
 
 #include "Server/Core/Src/Base/StrongId.h"
-#include "Server/Core/Src/Packet/BinaryReader.h"
+#include "Server/Core/Src/Packet/ByteReader.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 
 namespace
 {
@@ -14,7 +15,7 @@ namespace
     static_assert(!std::is_convertible_v<PlayerId, int64_t>, "id 가 암묵적으로 정수가 되면 안 된다");
     static_assert(!std::is_assignable_v<PlayerId&, ZoneId>, "다른 종류 id 끼리 대입되면 안 된다");
     static_assert(!std::equality_comparable_with<PlayerId, ZoneId>, "다른 종류 id 끼리 비교되면 안 된다");
-    // 와이어에 그대로 싣는 전제(BinaryWriter 가 바이트째 복사한다)
+    // 와이어에 감싼 값 그대로 싣는 전제(ByteWriter 가 바이트째 복사한다)
     static_assert(std::is_trivially_copyable_v<PlayerId> && std::is_standard_layout_v<PlayerId>);
     static_assert(sizeof(PlayerId) == sizeof(int64_t));
 
@@ -54,18 +55,17 @@ namespace
         EXPECT_EQ(std::format("{:>5}", ZoneId{3}), "    3");
     }
 
-    TEST(StrongIdTest, RoundTripsThroughBinaryWriterAndReader)
+    TEST(StrongIdTest, RoundTripsThroughByteWriterAndReader)
     {
-        Core::BinaryWriter writer;
-        writer.Write(PlayerId{0x0102030405060708});
-        writer.Write(ZoneId{9});
+        Core::ByteWriter writer;
+        writer << PlayerId{0x0102030405060708} << ZoneId{9};
         ASSERT_EQ(writer.Size(), sizeof(int64_t) + sizeof(uint32_t));
 
-        Core::BinaryReader reader(writer.GetBuffer());
+        Core::ByteReader reader(writer.Data());
         PlayerId player;
         ZoneId zone;
-        ASSERT_TRUE(reader.Read(player));
-        ASSERT_TRUE(reader.Read(zone));
+        reader >> player >> zone;
+        ASSERT_TRUE(reader.IsValid());
         EXPECT_EQ(player, PlayerId{0x0102030405060708});
         EXPECT_EQ(zone, ZoneId{9});
     }

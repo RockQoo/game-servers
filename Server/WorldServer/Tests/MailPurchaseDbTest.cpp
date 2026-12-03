@@ -6,7 +6,7 @@
 #include "Server/Common/Src/CurrencyType.h"
 #include "Server/Common/Src/TaskKind.h"
 #include "Server/Core/Src/Db/DbConnection.h"
-#include "Server/Core/Src/Packet/BinaryWriter.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 
 // 우편 구매의 DB 쪽 트랜잭션.
 //
@@ -58,25 +58,19 @@ namespace
         return Common::MailId{base * 16 + (s_sequence.fetch_add(1) % 16)};
     }
 
-    // 존의 ZoneUnitOfWork::Serialize 와 같은 태스크 본문.
+    // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 태스크 본문.
     [[nodiscard]] std::vector<byte> MailAddedPayload(const Common::MailId mailId)
     {
-        Core::BinaryWriter binaryWriter;
-        binaryWriter.Write(mailId);
-        binaryWriter.WriteString("산 우편");
-        binaryWriter.WriteString("본문");
-        binaryWriter.Write(NowUt());
-        binaryWriter.Write(NowUt() + 3600);
-        return binaryWriter.MoveBuffer();
+        Core::ByteWriter writer;
+        writer << Common::MailInfo{mailId, "산 우편", "본문", NowUt(), NowUt() + 3600};
+        return writer.TakeBuffer();
     }
 
     [[nodiscard]] std::vector<byte> GoldPayload(const int64_t newValue, const int64_t prevValue)
     {
-        Core::BinaryWriter binaryWriter;
-        binaryWriter.Write(static_cast<uint8_t>(Common::ECurrencyType::Gold));
-        binaryWriter.Write(newValue);
-        binaryWriter.Write(prevValue);
-        return binaryWriter.MoveBuffer();
+        Core::ByteWriter writer;
+        writer << Common::ECurrencyType::Gold << newValue << prevValue;
+        return writer.TakeBuffer();
     }
 
     class MailPurchaseDbTest : public ::testing::Test

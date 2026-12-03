@@ -55,7 +55,6 @@ public partial class WorldScreen : Node, IPacketScreen
     private Hud hud_ = null!;
 
     private bool entered_;
-    private uint mySession_;
     private long myId_;
     private int myHp_ = 100;
     private double autoAttackAt_;
@@ -123,9 +122,9 @@ public partial class WorldScreen : Node, IPacketScreen
         switch (packet.Id)
         {
             case PacketId.Z2CEnterZoneNotify:
-                if (Packets.TryReadEnterZone(packet.Body, out var playerId, out var session, out var zoneId))
+                if (Packets.TryReadEnterZone(packet.Body, out var playerId, out var zoneId))
                 {
-                    OnEnterZone(playerId, (uint)session, zoneId);
+                    OnEnterZone(playerId, zoneId);
                 }
 
                 break;
@@ -186,8 +185,8 @@ public partial class WorldScreen : Node, IPacketScreen
                 if (Packets.TryReadChat(packet.Body, out var sender, out var text))
                 {
                     chatsReceived_++;
-                    var who = sender == mySession_ ? login_.Name : $"#{sender}";
-                    hud_.AddChatLine(who, text, sender == mySession_);
+                    var who = sender == myId_ ? login_.Name : $"#{sender}";
+                    hud_.AddChatLine(who, text, sender == myId_);
                 }
 
                 break;
@@ -204,7 +203,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
     public void OnLinkClosed(string reason) => hud_.ShowDisconnected(reason);
 
-    private void OnEnterZone(long playerId, uint session, uint zoneId)
+    private void OnEnterZone(long playerId, uint zoneId)
     {
         if (!ZoneLayout.IsValid(zoneId))
         {
@@ -213,7 +212,6 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         var previous = zoneId_;
-        mySession_ = session;
         myId_ = playerId;
         zoneId_ = zoneId;
         zonesVisited_.Add(zoneId);
@@ -229,7 +227,7 @@ public partial class WorldScreen : Node, IPacketScreen
             mine_.Place(ToWorld(x_, y_));
             hud_.AddSystemLine($"존 {zoneId}에 입장했습니다 ({ZoneLayout.ProcessOf(zoneId)}).");
             hud_.Toast($"존 {zoneId}", ZoneLayout.ProcessOf(zoneId));
-            Main.Log($"입장 zone={zoneId} session={session}");
+            Main.Log($"입장 zone={zoneId} player={playerId}");
         }
         else if (previous != zoneId)
         {

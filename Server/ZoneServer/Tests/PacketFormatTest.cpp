@@ -4,22 +4,27 @@
 #include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/Packet/ClientPackets.h"
 #include "Server/Common/Src/Packet/LoginPackets.h"
+#include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/WorldPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
-#include "Server/Core/Src/Packet/BinaryWriter.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 
-// SERIALIZE_FIELDS 로 바꾼 패킷이 **예전 손 직렬화와 같은 바이트**를 내는지. 클라이언트(Protocol.cs)가 그 바이트를
-// 읽으므로 한 바이트라도 달라지면 안 된다. 기대값은 예전 Serialize() 와 같은 순서로 BinaryWriter 로 만든다.
+// 패킷의 **와이어 바이트**가 정한 모양인지. 클라이언트(Protocol.cs)가 이 바이트를 직접 읽으므로 필드 순서나
+// 크기가 한 바이트라도 달라지면 안 된다. 기대값은 필드 하나하나를 **크기가 드러나는 타입**(uint16_t, int64_t ...)으로
+// 적어 만든다 -- 패킷 쪽에서 필드 타입이 바뀌면 여기서 걸린다.
 namespace
 {
     using namespace Common;
 
-    [[nodiscard]] std::vector<byte> Expected(const auto& build)
+    // 값들을 순서대로 쓴 바이트. 문자열은 길이(uint16) + 바이트다.
+    template <typename... TValues>
+    [[nodiscard]] std::vector<byte> Bytes(const TValues&... values)
     {
-        Core::BinaryWriter writer;
-        build(writer);
-        return writer.MoveBuffer();
+        Core::ByteWriter writer;
+        (writer << ... << values);
+        return writer.TakeBuffer();
     }
 
     template <typename TPacket>
@@ -33,17 +38,16 @@ namespace
 
     TEST(PacketFormatTest, UnitAppearIsCountThen25BytesPerUnit)
     {
-        Z2CUnitAppear packet;
-        packet.units.push_back(UnitAppearInfo{UnitId{7}, EUnitKind::Monster, Position{1.5f, 2.5f}, 40, 60});
-        packet.units.push_back(UnitAppearInfo{UnitId{9}, EUnitKind::Player, Position{-3.0f, 4.0f}, 100, 100});
+        const Z2CUnitAppear packet{.units = {
+            UnitAppearInfo{UnitId{7}, EUnitKind::Monster, Position{1.5f, 2.5f}, 40, 60},
+            UnitAppearInfo{UnitId{9}, EUnitKind::Player, Position{-3.0f, 4.0f}, 100, 100},
+        }};
 
-        const auto expected = Expected([&](Core::BinaryWriter& writer) {
-            writer.Write(uint16_t{2});
-            for (const auto& unit : packet.units)
-            {
-                writer.Write(unit);   // 예전 방식: 고정 레이아웃 그대로
-            }
-        });
+        const auto expected = Bytes(uint16_t{2},
+                                    int64_t{7}, uint8_t{1}, 1.5f, 2.5f, int32_t{40}, int32_t{60},
+                                    int64_t{9}, uint8_t{0}, -3.0f, 4.0f, int32_t{100}, int32_t{100});
+        ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Monster), 1);
+        ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Player), 0);
         EXPECT_EQ(ToBytes(packet), expected);
         EXPECT_EQ(expected.size(), 2u + 25u * 2u);
 
@@ -56,121 +60,131 @@ namespace
 
     TEST(PacketFormatTest, UnitDisappearIsCountThenIds)
     {
-        Z2CUnitDisappear packet;
-        packet.unitIds = {UnitId{1}, UnitId{-2}, UnitId{3}};
-        const auto expected = Expected([&](Core::BinaryWriter& writer) {
-            writer.Write(uint16_t{3});
-            for (const auto unitId : packet.unitIds)
-            {
-                writer.Write(unitId);
-            }
-        });
-        EXPECT_EQ(ToBytes(packet), expected);
+        const Z2CUnitDisappear packet{.unitIds = {UnitId{1}, UnitId{-2}, UnitId{3}}};
+        EXPECT_EQ(ToBytes(packet), Bytes(uint16_t{3}, int64_t{1}, int64_t{-2}, int64_t{3}));
         EXPECT_EQ(RoundTrip(packet).unitIds, packet.unitIds);
     }
 
-    TEST(PacketFormatTest, ChatNotifyIsSenderThenLengthPrefixedText)
+    TEST(PacketFormatTest, NotifiesCarryPlayerIdNotSessionId)
     {
-        Z2CChatNotify packet;
-        packet.Set(42, "안녕 hello");
-        const auto expected = Expected([&](Core::BinaryWriter& writer) {
-            writer.Write(packet.senderSessionId);
-            writer.WriteString(packet.message);
-        });
-        EXPECT_EQ(ToBytes(packet), expected);
-        EXPECT_EQ(RoundTrip(packet).message, packet.message);
+        const Z2CEnterZoneNotify enter{.playerId = PlayerId{123456789}, .zoneId = ZoneId{3}};
+        EXPECT_EQ(ToBytes(enter), Bytes(int64_t{123456789}, uint32_t{3}));
+
+        const Z2CChatNotify chat{.senderPlayerId = PlayerId{42}, .message = "안녕 hello"};
+        EXPECT_EQ(ToBytes(chat), Bytes(int64_t{42}, std::string("안녕 hello")));
+        EXPECT_EQ(RoundTrip(chat).message, chat.message);
+    }
+
+    TEST(PacketFormatTest, FixedNotifiesWriteFieldsWithoutPadding)
+    {
+        EXPECT_EQ(ToBytes(Z2CMoveNotify{.unitId = UnitId{5}, .position = Position{1.0f, 2.0f}}),
+                  Bytes(int64_t{5}, 1.0f, 2.0f));
+
+        const Z2CAttackNotify attack{.attacker = UnitId{1}, .target = UnitId{2}, .skill = ESkill::Ranged,
+                                     .damage = 30, .targetHp = 70};
+        EXPECT_EQ(ToBytes(attack), Bytes(int64_t{1}, int64_t{2}, static_cast<uint8_t>(ESkill::Ranged),
+                                         int32_t{30}, int32_t{70}));
+
+        const Z2CAttackRejected rejected{.target = UnitId{2}, .skill = ESkill::Melee, .reason = EAttackReject::OutOfRange};
+        EXPECT_EQ(ToBytes(rejected), Bytes(int64_t{2}, static_cast<uint8_t>(ESkill::Melee),
+                                           static_cast<uint8_t>(EAttackReject::OutOfRange)));
+
+        EXPECT_EQ(ToBytes(Z2CRespawnNotify{.unitId = UnitId{9}, .position = Position{3.0f, 4.0f}, .hp = 60}),
+                  Bytes(int64_t{9}, 3.0f, 4.0f, int32_t{60}));
     }
 
     TEST(PacketFormatTest, LoginResultWritesErrorCodeAsInt32)
     {
-        W2CLogin packet;
-        packet.Set(EErrorCode::LoginWrongPassword, 123456789, "tester");
-        const auto expected = Expected([&](Core::BinaryWriter& writer) {
-            writer.Write(static_cast<int32_t>(packet.errorCode));
-            writer.Write(packet.playerId);
-            writer.WriteString(packet.playerName);
-        });
-        EXPECT_EQ(ToBytes(packet), expected);
+        const W2CLogin packet{.errorCode = EErrorCode::LoginWrongPassword, .playerId = 123456789,
+                              .playerName = "tester"};
+        EXPECT_EQ(ToBytes(packet), Bytes(static_cast<int32_t>(EErrorCode::LoginWrongPassword), int64_t{123456789},
+                                         std::string("tester")));
         EXPECT_EQ(RoundTrip(packet).errorCode, EErrorCode::LoginWrongPassword);
     }
 
     TEST(PacketFormatTest, FixedRequestsKeepTheirLayout)
     {
-        C2ZMove move;
-        move.move = Position{10.0f, -20.0f};
-        EXPECT_EQ(ToBytes(move), Expected([&](Core::BinaryWriter& writer) { writer.Write(move.move); }));
+        EXPECT_EQ(ToBytes(C2ZMove{.move = Position{10.0f, -20.0f}}), Bytes(10.0f, -20.0f));
 
-        C2ZMailDel del;
-        del.mailId = MailId{987654321};
-        EXPECT_EQ(ToBytes(del), Expected([&](Core::BinaryWriter& writer) { writer.Write(del.mailId); }));
+        const C2ZMailDel del{.mailId = MailId{987654321}};
+        EXPECT_EQ(ToBytes(del), Bytes(int64_t{987654321}));
         EXPECT_EQ(RoundTrip(del).mailId, del.mailId);
 
-        C2ZAttack attack;
-        attack.target = UnitId{55};
-        attack.skill = ESkill::Ranged;
-        EXPECT_EQ(ToBytes(attack), Expected([&](Core::BinaryWriter& writer) {
-            writer.Write(attack.target);
-            writer.Write(attack.skill);
-        }));
+        const C2ZAttack attack{.target = UnitId{55}, .skill = ESkill::Ranged};
+        EXPECT_EQ(ToBytes(attack), Bytes(int64_t{55}, static_cast<uint8_t>(ESkill::Ranged)));
         const auto parsed = RoundTrip(attack);
         EXPECT_EQ(parsed.target, UnitId{55});
         EXPECT_EQ(parsed.skill, ESkill::Ranged);
     }
 
-    TEST(PacketFormatTest, StringRequestsKeepTheirLayout)
+    TEST(PacketFormatTest, StringRequestsAreLengthPrefixed)
     {
-        C2WLogin login;
-        login.Set("이름", "pw");
-        EXPECT_EQ(ToBytes(login), Expected([&](Core::BinaryWriter& writer) {
-            writer.WriteString(login.playerName);
-            writer.WriteString(login.password);
-        }));
+        const C2WLogin login{.playerName = "이름", .password = "pw"};
+        EXPECT_EQ(ToBytes(login), Bytes(std::string("이름"), std::string("pw")));
         EXPECT_EQ(RoundTrip(login).password, "pw");
 
-        C2ZChat chat;
-        chat.message = "안녕";
-        EXPECT_EQ(ToBytes(chat), Expected([&](Core::BinaryWriter& writer) { writer.WriteString(chat.message); }));
+        EXPECT_EQ(ToBytes(C2ZChat{.message = "안녕"}), Bytes(std::string("안녕")));
 
-        C2ZMailBuy buy;
-        buy.title = "제목";
-        buy.body = "본문";
-        buy.durationSec = 3600;
-        buy.price = 100;
-        EXPECT_EQ(ToBytes(buy), Expected([&](Core::BinaryWriter& writer) {
-            writer.WriteString(buy.title);
-            writer.WriteString(buy.body);
-            writer.Write(buy.durationSec);
-            writer.Write(buy.price);
-        }));
+        const C2ZMailBuy buy{.title = "제목", .body = "본문", .durationSec = 3600, .price = 100};
+        EXPECT_EQ(ToBytes(buy), Bytes(std::string("제목"), std::string("본문"), int64_t{3600}, int64_t{100}));
         EXPECT_EQ(RoundTrip(buy).price, 100);
 
-        C2ZMailAdd add;
-        add.title = "t";
-        add.body = "b";
-        add.durationSec = 60;
-        EXPECT_EQ(ToBytes(add), Expected([&](Core::BinaryWriter& writer) {
-            writer.WriteString(add.title);
-            writer.WriteString(add.body);
-            writer.Write(add.durationSec);
-        }));
+        const C2ZMailAdd add{.title = "t", .body = "b", .durationSec = 60};
+        EXPECT_EQ(ToBytes(add), Bytes(std::string("t"), std::string("b"), int64_t{60}));
     }
 
-    TEST(PacketFormatTest, MailAndCurrencyInfoKeepTheTaskStreamLayout)
+    TEST(PacketFormatTest, EchoDataIsCountThenBytes)
     {
-        const MailInfo mail{MailId{11}, "제목", "본문", 1000, 2000};
-        Core::ByteWriter writer;
-        writer << mail;
-        EXPECT_EQ(std::vector<byte>(writer.Data().begin(), writer.Data().end()), Expected([&](Core::BinaryWriter& old) {
-            old.Write(mail.mailId);
-            old.WriteString(mail.title);
-            old.WriteString(mail.body);
-            old.Write(mail.sendUt);
-            old.Write(mail.endUt);
-        }));
+        const C2ZEcho echo{.data = {byte{1}, byte{2}, byte{3}}};
+        EXPECT_EQ(ToBytes(echo), Bytes(uint16_t{3}, uint8_t{1}, uint8_t{2}, uint8_t{3}));
+        EXPECT_EQ(RoundTrip(echo).data, echo.data);
+    }
 
-        Core::ByteWriter currencyWriter;
-        currencyWriter << CurrencyInfo{ECurrencyType::Gold, 500};
-        EXPECT_EQ(currencyWriter.Size(), 1u + 8u) << "메모리의 빈틈(7바이트)은 싣지 않는다";
+    TEST(PacketFormatTest, TaskResultCarriesTaskRecords)
+    {
+        const Z2CTaskResult result{.errorCode = 0, .requestPacketId = 6, .requestId = 77,
+                                   .tasks = {TaskRecord{.kind = 2, .payload = {byte{0xAA}, byte{0xBB}}}}};
+        EXPECT_EQ(ToBytes(result), Bytes(int32_t{0}, uint16_t{6}, int64_t{77},
+                                         uint16_t{1}, uint16_t{2}, uint16_t{2}, uint8_t{0xAA}, uint8_t{0xBB}));
+
+        const auto parsed = RoundTrip(result);
+        ASSERT_EQ(parsed.tasks.size(), 1u);
+        EXPECT_EQ(parsed.tasks[0].payload, result.tasks[0].payload);
+    }
+
+    TEST(PacketFormatTest, EnterZoneIsHeadThenMailsThenCurrencies)
+    {
+        const W2ZEnterZone enter{
+            .head = W2ZEnterZoneHead{.zoneId = ZoneId{2}, .clientSessionId = 5, .playerId = PlayerId{9},
+                                     .x = 1.0f, .y = 2.0f},
+            .mails = {MailInfo{MailId{11}, "제목", "본문", 1000, 2000}},
+            .currencies = {CurrencyInfo{ECurrencyType::Gold, 500}},
+        };
+        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, uint64_t{5}, int64_t{9}, 1.0f, 2.0f,
+                                        uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"),
+                                        int64_t{1000}, int64_t{2000},
+                                        uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500}));
+
+        const auto parsed = RoundTrip(enter);
+        EXPECT_EQ(parsed.head.playerId, PlayerId{9});
+        ASSERT_EQ(parsed.mails.size(), 1u);
+        EXPECT_EQ(parsed.mails[0].body, "본문");
+        EXPECT_EQ(parsed.currencies[0].amount, 500);
+    }
+
+    TEST(PacketFormatTest, RelayEnvelopeIsFixedHeadThenRestAsIs)
+    {
+        const std::array inner{byte{7}, byte{8}};
+        const auto wrapped = WrapRelay(42, 3, inner);
+        EXPECT_EQ(wrapped, Bytes(uint64_t{42}, uint16_t{3}, uint8_t{7}, uint8_t{8}));
+        EXPECT_EQ(wrapped.size(), kRelayEnvelopeBytes + inner.size());
+
+        const auto view = UnwrapRelay(wrapped);
+        ASSERT_TRUE(view.has_value());
+        EXPECT_EQ(view->envelope.clientSessionId, 42u);
+        EXPECT_EQ(view->innerPayload.size(), 2u);
+
+        EXPECT_FALSE(UnwrapRelay(std::span(wrapped).first(kRelayEnvelopeBytes - 1)).has_value());
     }
 
     TEST(PacketFormatTest, MalformedPayloadsAreRejected)
@@ -181,22 +195,12 @@ namespace
 
         // 개수가 실제 원소보다 크면 실패한다(거짓 개수로 큰 할당을 일으키지 않는다).
         Z2CUnitDisappear disappear;
-        const auto lying = Expected([](Core::BinaryWriter& writer) {
-            writer.Write(uint16_t{500});
-            writer.Write(UnitId{1});
-        });
-        EXPECT_FALSE(FromBytes(disappear, lying));
+        EXPECT_FALSE(FromBytes(disappear, Bytes(uint16_t{500}, int64_t{1})));
         EXPECT_TRUE(disappear.unitIds.empty());
 
         // 문자열은 형식만 본다: 잘못된 UTF-8 도 읽히고, 거르는 것은 핸들러다(HandleChat, PlayerMail).
         Z2CChatNotify chat;
-        const auto badUtf8 = Expected([](Core::BinaryWriter& writer) {
-            writer.Write(uint32_t{1});
-            writer.Write(uint16_t{2});
-            writer.Write(uint8_t{0xC3});
-            writer.Write(uint8_t{0x28});
-        });
-        ASSERT_TRUE(FromBytes(chat, badUtf8));
+        ASSERT_TRUE(FromBytes(chat, Bytes(int64_t{1}, uint16_t{2}, uint8_t{0xC3}, uint8_t{0x28})));
         EXPECT_EQ(chat.message, std::string({static_cast<char>(0xC3), static_cast<char>(0x28)}));
     }
 }

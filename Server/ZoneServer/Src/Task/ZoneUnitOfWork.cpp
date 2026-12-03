@@ -48,10 +48,15 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             return;
         }
 
-        // 성공 경로에서 딱 한 번만 직렬화하고, 그 바이트를 World와 클라이언트가 공유한다.
-        const auto stream = Serialize();
+        // 성공 경로에서 딱 한 번만 태스크를 바이트로 만들고, World 에 보낸 뒤 같은 목록을 클라이언트 결과로 넘긴다.
+        Common::Z2WUnitOfWorkStream stream{
+            .playerId = Common::PlayerId{_ownerUnit->GetUnitId().Value()},
+            .requestId = GetRequestId(),
+            .ownerId = GetOwnerId(),
+            .tasks = MakeTaskRecords(),
+        };
         SendToWorld(stream);
-        SendTaskResult(static_cast<int32_t>(EErrorCode::Success), stream);
+        SendTaskResult(static_cast<int32_t>(EErrorCode::Success), std::move(stream.tasks));
     }
     catch (const std::exception& ex)
     {
@@ -65,19 +70,14 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
     }
 }
 
-std::vector<byte> ZoneUnitOfWork::Serialize() const
+std::vector<Common::TaskRecord> ZoneUnitOfWork::MakeTaskRecords() const
 {
-    Core::ByteWriter writer;
-    writer << GetOwnerId() << static_cast<uint16_t>(Tasks().size());
+    std::vector<Common::TaskRecord> records;
+    records.reserve(Tasks().size());
 
     for (const auto& task : Tasks())
     {
-        // 길이 자리를 먼저 잡고 본문을 같은 버퍼에 이어 쓴 뒤 길이를 채운다(WriteAt). 태스크마다
-        // 버퍼를 따로 만들어 쓰고 다시 복사하던 것을 없앴다.
-        writer << task->Kind();
-        const size_t lengthOffset = writer.Size();
-        writer << uint32_t{0};
-        const size_t payloadBegin = writer.Size();
+        Core::ByteWriter writer;
 
         // **여기가 태스크의 뜻을 아는 유일한 자리다.** 태스크는 값만 들고 있고, 어떤 값을
         // 어떤 순서로 쓰는지는 이 분기가 정한다. 새 태스크를 추가하면 case를 하나 더 쓴다.
@@ -109,12 +109,13 @@ std::vector<byte> ZoneUnitOfWork::Serialize() const
             break;
         }
 
-        writer.WriteAt(lengthOffset, static_cast<uint32_t>(writer.Size() - payloadBegin));
+        records.push_back(Common::TaskRecord{.kind = task->Kind(), .payload = writer.TakeBuffer()});
     }
 
-    return writer.TakeBuffer();
+    return records;
 }
-void ZoneUnitOfWork::SendToWorld(const std::span<const byte> stream) const
+
+void ZoneUnitOfWork::SendToWorld(const Common::Z2WUnitOfWorkStream& stream) const
 {
     auto* const worldLink = _ownerUnit->GetWorldLink();
     if (worldLink == nullptr)
@@ -128,13 +129,10 @@ void ZoneUnitOfWork::SendToWorld(const std::span<const byte> stream) const
         return;
     }
 
-    Core::ByteWriter writer;
-    writer << _ownerUnit->GetUnitId() << GetRequestId();
-    writer.WriteRaw(stream);
-    worldSession->SendPacket(PacketId::Z2WUnitOfWorkStream, writer.Data());
+    Common::SendPacket(worldSession, stream);
 }
 
-void ZoneUnitOfWork::SendTaskResult(const int32_t errorCode, const std::span<const byte> stream) const
+void ZoneUnitOfWork::SendTaskResult(const int32_t errorCode, std::vector<Common::TaskRecord>&& tasks) const
 {
     const auto clientSessionId = _ownerUnit->GetClientSessionId();
     auto* const worldLink = _ownerUnit->GetWorldLink();
@@ -150,12 +148,11 @@ void ZoneUnitOfWork::SendTaskResult(const int32_t errorCode, const std::span<con
         return;
     }
 
-    Common::Z2CTaskResult packet;
-    packet.errorCode = errorCode;
-    packet.requestPacketId = _requestPacketId;
-    packet.requestId = GetRequestId();
-    packet.taskStream = stream;
-
     // Zone은 클라이언트와 직접 연결되지 않으므로 World를 거치는 봉투에 담아 보낸다.
-    Common::SendRelay(worldSession, PacketId::Z2WRelay, clientSessionId, packet);
+    Common::SendRelay(worldSession, PacketId::Z2WRelay, clientSessionId, Common::Z2CTaskResult{
+        .errorCode = errorCode,
+        .requestPacketId = _requestPacketId,
+        .requestId = GetRequestId(),
+        .tasks = std::move(tasks),
+    });
 }

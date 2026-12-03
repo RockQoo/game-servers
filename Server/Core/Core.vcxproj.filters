@@ -82,9 +82,6 @@
     <ClInclude Include="Src\Packet\PacketFramer.h">
       <Filter>Packet</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Packet\BinaryWriter.h">
-      <Filter>Packet</Filter>
-    </ClInclude>
     <ClInclude Include="Src\Packet\ByteTraits.h">
       <Filter>Packet</Filter>
     </ClInclude>
@@ -96,9 +93,6 @@
     </ClInclude>
     <ClInclude Include="Src\Base\Utf8.h">
       <Filter>Base</Filter>
-    </ClInclude>
-    <ClInclude Include="Src\Packet\BinaryReader.h">
-      <Filter>Packet</Filter>
     </ClInclude>
     <ClInclude Include="Src\Packet\PacketDispatcher.h">
       <Filter>Packet</Filter>

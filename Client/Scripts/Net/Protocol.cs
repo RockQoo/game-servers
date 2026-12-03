@@ -85,11 +85,12 @@ public static class Packets
         return [.. body];
     }
 
-    /// <summary>C2ZEcho: 본문을 그대로 돌려받는다. 보낸 시각(tick)을 실어 왕복 시간을 잰다.</summary>
+    /// <summary>C2ZEcho: data(개수 uint16 + 바이트)를 그대로 돌려받는다. 보낸 시각(tick) 8바이트를 실어 왕복 시간을 잰다.</summary>
     public static byte[] Echo(long sentTicks)
     {
-        var body = new byte[8];
-        BinaryPrimitives.WriteInt64LittleEndian(body, sentTicks);
+        var body = new byte[2 + 8];
+        BinaryPrimitives.WriteUInt16LittleEndian(body, 8);
+        BinaryPrimitives.WriteInt64LittleEndian(body.AsSpan(2), sentTicks);
         return body;
     }
 
@@ -110,20 +111,18 @@ public static class Packets
         return TryReadString(body, ref offset, out name);
     }
 
-    /// <summary>Z2CEnterZoneNotify: playerId(int64) + clientSessionId(uint64) + zoneId(uint32) = 20바이트.</summary>
-    public static bool TryReadEnterZone(ReadOnlySpan<byte> body, out long playerId, out ulong sessionId, out uint zoneId)
+    /// <summary>Z2CEnterZoneNotify: playerId(int64) + zoneId(uint32) = 12바이트.</summary>
+    public static bool TryReadEnterZone(ReadOnlySpan<byte> body, out long playerId, out uint zoneId)
     {
         playerId = 0;
-        sessionId = 0;
         zoneId = 0;
-        if (body.Length < 20)
+        if (body.Length < 12)
         {
             return false;
         }
 
         playerId = BinaryPrimitives.ReadInt64LittleEndian(body);
-        sessionId = BinaryPrimitives.ReadUInt64LittleEndian(body[8..]);
-        zoneId = BinaryPrimitives.ReadUInt32LittleEndian(body[16..]);
+        zoneId = BinaryPrimitives.ReadUInt32LittleEndian(body[8..]);
         return true;
     }
 
@@ -248,26 +247,32 @@ public static class Packets
         return float.IsFinite(x) && float.IsFinite(y);
     }
 
-    /// <summary>Z2CChatNotify: senderSessionId(uint32) + 메시지.</summary>
-    public static bool TryReadChat(ReadOnlySpan<byte> body, out uint sender, out string text)
+    /// <summary>Z2CChatNotify: senderPlayerId(int64) + 메시지.</summary>
+    public static bool TryReadChat(ReadOnlySpan<byte> body, out long sender, out string text)
     {
         sender = 0;
         text = string.Empty;
-        if (body.Length < 4)
+        if (body.Length < 8)
         {
             return false;
         }
 
-        sender = BinaryPrimitives.ReadUInt32LittleEndian(body);
-        var offset = 4;
+        sender = BinaryPrimitives.ReadInt64LittleEndian(body);
+        var offset = 8;
         return TryReadString(body, ref offset, out text);
     }
 
-    /// <summary>Z2CEcho: 보낸 본문 그대로.</summary>
+    /// <summary>Z2CEcho: 보낸 data 그대로(개수 uint16 + 바이트).</summary>
     public static bool TryReadEcho(ReadOnlySpan<byte> body, out long sentTicks)
     {
-        sentTicks = body.Length >= 8 ? BinaryPrimitives.ReadInt64LittleEndian(body) : 0;
-        return body.Length >= 8;
+        sentTicks = 0;
+        if (body.Length < 2 + 8 || BinaryPrimitives.ReadUInt16LittleEndian(body) != 8)
+        {
+            return false;
+        }
+
+        sentTicks = BinaryPrimitives.ReadInt64LittleEndian(body[2..]);
+        return true;
     }
 
     private static void AppendString(List<byte> body, string text)

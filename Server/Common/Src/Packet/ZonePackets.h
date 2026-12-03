@@ -2,8 +2,6 @@
 
 #include "Server/Common/Src/PacketId.h"
 
-#include "Server/Core/Src/Packet/BinaryReader.h"
-#include "Server/Core/Src/Packet/BinaryWriter.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
 
@@ -12,13 +10,12 @@
 
 namespace Common
 {
-    // 고정 레이아웃 페이로드들.
-    // 가변 길이(문자열·목록)인 것은 아래 pack 밖에서 SERIALIZE_FIELDS 로 필드만 적는다.
-#pragma pack(push, 1)
+    // Zone 이 클라이언트에게 보내는 패킷. 모두 필드를 SERIALIZE_FIELDS 에 적은 순서대로 싣는다
+    // (빈틈 없이 필드 크기만큼, Core/Src/Packet/ByteTraits.h). 만들 때는 지정 초기화로 쓴다.
     struct Position
     {
-        float x;
-        float y;
+        float x{};
+        float y{};
 
         SERIALIZE_FIELDS(x, y)
     };
@@ -26,18 +23,13 @@ namespace Common
     struct Z2CEnterZoneNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CEnterZoneNotify;
-        // 로그인이 확정한 DB의 player_id(RUID). **재접속해도 같다.**
+
+        // 로그인이 확정한 DB의 player_id(RUID). **재접속해도 같다.** 유닛 id 와 같아서, 클라이언트는
+        // 이동·전투·시야·채팅 통지 중 자기 것을 이 값으로 가려낸다.
         PlayerId playerId;
-
-        // 이 클라이언트의 세션 id. **playerId와 용도가 다르다** -- Z2CChatNotify 가 "누가" 보냈는지를
-        // 이 값으로 싣기 때문에, 클라이언트가 그 통지들 중 자기 것을 가려내려면 이 값이 필요하다.
-        // 유닛 통지(이동·전투·시야)는 playerId(= 유닛 id)로 가려낸다.
-        //
-        // 예전에는 playerId 가 clientSessionId 를 uint32 로 자른 값이라 하나로 둘 다
-        // 됐는데, 그건 우연이었고 재접속하면 playerId 가 바뀌는 결함이기도 했다.
-        uint64_t clientSessionId;
-
         ZoneId zoneId;
+
+        SERIALIZE_FIELDS(playerId, zoneId)
     };
 
     // Mail 요청의 결과는 고정 구조체가 아니라 Z2CTaskResult(UnitOfWork 태스크 스트림)로
@@ -46,23 +38,25 @@ namespace Common
 
     // 이동 통지. **요청(C2ZMove)과 본문이 다르다** -- 받는 쪽은 "누가" 움직였는지 알아야 해서
     // 유닛 id 가 앞에 붙는다. 플레이어의 유닛 id 는 playerId 와 같고(입장 통지로 자기 것을 안다),
-    // 몬스터도 같은 통지로 움직인다. 고정 레이아웃이라 Serialize() 가 필요 없다.
+    // 몬스터도 같은 통지로 움직인다.
     struct Z2CMoveNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CMoveNotify;
 
         UnitId unitId;
         Position position;
+
+        SERIALIZE_FIELDS(unitId, position)
     };
 
-    // 시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다.
+    // 시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 25바이트).
     struct UnitAppearInfo
     {
         UnitId unitId;
-        EUnitKind kind;
+        EUnitKind kind{};
         Position position;
-        int32_t hp;
-        int32_t maxHp;
+        int32_t hp{};
+        int32_t maxHp{};
 
         SERIALIZE_FIELDS(unitId, kind, position, hp, maxHp)
     };
@@ -74,9 +68,11 @@ namespace Common
 
         UnitId attacker;
         UnitId target;
-        ESkill skill;
-        int32_t damage;
-        int32_t targetHp;
+        ESkill skill{};
+        int32_t damage{};
+        int32_t targetHp{};
+
+        SERIALIZE_FIELDS(attacker, target, skill, damage, targetHp)
     };
 
     // 공격이 받아들여지지 않았다. 공격한 사람에게만 간다.
@@ -85,8 +81,10 @@ namespace Common
         static constexpr PacketId kPacketId = PacketId::Z2CAttackRejected;
 
         UnitId target;
-        ESkill skill;
-        EAttackReject reason;
+        ESkill skill{};
+        EAttackReject reason{};
+
+        SERIALIZE_FIELDS(target, skill, reason)
     };
 
     // 죽었던 유닛이 다시 일어났다. 몬스터는 처음 자리로 돌아가므로 좌표가 같이 온다.
@@ -96,13 +94,10 @@ namespace Common
 
         UnitId unitId;
         Position position;
-        int32_t hp;
-    };
-#pragma pack(pop)
+        int32_t hp{};
 
-    static_assert(sizeof(UnitAppearInfo) == 25, "클라이언트(Protocol.cs)가 같은 크기로 읽는다");
-    // UnitAppearInfo 는 MSVC 에서 Core::Blittable 검사가 거짓으로 나온다(pack(1)로 정렬이 어긋난 멤버 주소를 상수 식에서 비교하지 못하는 것으로 보인다). 그래서 목록을
-    // 원소마다 필드 순서대로 쓰고 읽는다 -- 바이트는 memcpy 와 같다(25바이트, 빈틈 없음).
+        SERIALIZE_FIELDS(unitId, position, hp)
+    };
 
     // 시야에 들어온 유닛들. 개수(uint16) + UnitAppearInfo 목록. 입장 직후엔 둘레 전원이 한 통에 온다.
     struct Z2CUnitAppear
@@ -130,35 +125,35 @@ namespace Common
         SERIALIZE_FIELDS(unitIds)
     };
 
-    // 채팅 통지. 보낸 사람 + 길이 접두 문자열.
+    // 채팅 통지. 보낸 사람(playerId) + 길이 접두 문자열.
     struct Z2CChatNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CChatNotify;
 
-        uint32_t senderSessionId{};
+        PlayerId senderPlayerId;
         std::string message;
 
-        void Set(const uint32_t sender, std::string text)
-        {
-            senderSessionId = sender;
-            message = std::move(text);
-        }
+        SERIALIZE_FIELDS(senderPlayerId, message)
+    };
 
-        SERIALIZE_FIELDS(senderSessionId, message)
+    // UnitOfWork 태스크 하나. `kind` 의 뜻은 Common::TaskKind.h 가 정하고, `payload` 의 내용은 그 kind 가
+    // 정한다 -- 패킷은 해석하지 않는다. payload 앞에 길이가 붙어서, 모르는 kind 는 읽는 쪽이 건너뛸 수 있다.
+    // World 로 가는 Z2WUnitOfWorkStream 과 클라이언트로 가는 Z2CTaskResult 가 같은 목록을 싣는다.
+    struct TaskRecord
+    {
+        uint16_t kind{};
+        std::vector<byte> payload;
+
+        SERIALIZE_FIELDS(kind, payload)
     };
 
     // UnitOfWork 하나의 결말. 성공이면 적용된 태스크 목록이, 실패면 에러 코드만 실린다.
     //
-    //   int32 errorCode, uint16 requestPacketId, int64 requestId, 태스크 스트림 바이트
-    //
-    // **requestId 가 태스크 스트림 "밖"에 있는 이유**: 실패하면 스트림이 비어서, 안에 넣으면
+    // **requestId 가 태스크 목록 "밖"에 있는 이유**: 실패하면 스트림이 비어서, 안에 넣으면
     // 클라이언트가 실패한 요청을 짝지을 수 없다. 성공/실패 어느 쪽이든 헤더 자리에 실린다.
     //
     // 콘텐츠마다 Ack 패킷을 따로 만들지 않는 자리다 -- 받는 쪽은 같은 태스크 목록을 자기
     // 메모리에 적용해서 서버와 동기화한다.
-    //
-    // **수명 주의**: `taskStream` 은 복사가 아니다. 보낼 때는 호출부의 버퍼를, 받을 때는
-    // 수신 버퍼를 가리킨다. 이 구조체보다 오래 살려야 하면 호출부가 복사한다.
     struct Z2CTaskResult
     {
         static constexpr PacketId kPacketId = PacketId::Z2CTaskResult;
@@ -166,30 +161,8 @@ namespace Common
         int32_t errorCode{};
         uint16_t requestPacketId{};
         int64_t requestId{};
-        std::span<const byte> taskStream;
+        std::vector<TaskRecord> tasks;
 
-        [[nodiscard]] std::vector<byte> Serialize() const
-        {
-            Core::BinaryWriter binaryWriter;
-            binaryWriter.Write(errorCode);
-            binaryWriter.Write(requestPacketId);
-            binaryWriter.Write(requestId);
-            binaryWriter.WriteBytes(taskStream);
-            return binaryWriter.MoveBuffer();
-        }
-
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            Core::BinaryReader binaryReader(payload);
-            if (!binaryReader.Read(errorCode) || !binaryReader.Read(requestPacketId)
-                || !binaryReader.Read(requestId))
-            {
-                return false;
-            }
-
-            // 남은 전부가 태스크 스트림이다. 실패한 요청은 여기가 비어 있다.
-            taskStream = binaryReader.RemainingBytes();
-            return true;
-        }
+        SERIALIZE_FIELDS(errorCode, requestPacketId, requestId, tasks)
     };
 }

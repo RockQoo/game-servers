@@ -105,8 +105,7 @@ void MailCache::Apply(const Common::EMailTask subTask, const std::span<const byt
 
 void MailCache::OutEnterZone(Common::W2ZEnterZone& packet) const
 {
-    // 맵을 벡터로 옮긴다. 와이어에는 순서가 있어야 하고, 어느 순서로 자를지는 패킷이
-    // 정한다(W2ZEnterZone::Serialize 의 바이트 예산).
+    // 맵을 벡터로 옮긴다. 어느 순서로 얼마나 실을지는 보내는 쪽이 정한다(BasicProcessor 의 바이트 예산).
     packet.mails.clear();
     packet.mails.reserve(_mails.size());
     for (const auto& [mailId, info] : _mails)

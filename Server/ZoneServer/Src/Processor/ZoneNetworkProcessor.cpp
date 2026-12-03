@@ -53,17 +53,17 @@ void ZoneNetworkProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const Re
 
     case PacketId::W2ZEnterZone:
         {
-            // **머리만 훔쳐본다.** 뒤에 가변 길이 콘텐츠가 붙어 있는데, 여기서 필요한 것은
+            // **머리만 읽는다.** 뒤에 가변 길이 콘텐츠가 붙어 있는데, 여기서 필요한 것은
             // 주인뿐이라 전부 해석할 이유가 없다. 완전한 해석은 BASIC 이 한다.
-            if (body.payload.size() < sizeof(Common::W2ZEnterZoneHead))
+            Common::W2ZEnterZoneHead head{};
+            Core::ByteReader reader(body.payload);
+            reader >> head;
+            if (!reader.IsValid())
             {
                 LOG.Warning(ELogCategory::Zone, "입장 패킷 머리가 덜 왔다, 버림")
                     .KV("Zone", _zoneId).KV("Size", body.payload.size());
                 return;
             }
-
-            Common::W2ZEnterZoneHead head{};
-            std::memcpy(&head, body.payload.data(), sizeof(head));
 
             PushToBasic(body.packetId, head.clientSessionId, head.playerId, body.payload);
         }
@@ -111,10 +111,16 @@ void ZoneNetworkProcessor::ReplyEcho(const Core::SessionId clientSessionId,
         return;
     }
 
-    // 요청과 응답이 같은 id 를 공유하지 않는 것이 패킷 id 규약이라 id 만 바꿔 되돌린다
-    // (본문은 받은 것 그대로).
-    Common::Z2CEcho packet;
-    packet.Set(innerPayload);
+    Common::C2ZEcho request;
+    if (!Common::FromBytes(request, innerPayload))
+    {
+        return;   // 형식이 깨진 요청은 다른 패킷처럼 답하지 않는다
+    }
 
-    Common::SendRelay(worldSession, PacketId::Z2WRelay, clientSessionId, packet);
+    // 요청과 응답이 같은 id 를 공유하지 않는 것이 패킷 id 규약이라 id 만 바꿔 되돌린다
+    // (data 는 받은 것 그대로).
+    Common::Z2CEcho reply;
+    reply.data = std::move(request.data);
+
+    Common::SendRelay(worldSession, PacketId::Z2WRelay, clientSessionId, reply);
 }

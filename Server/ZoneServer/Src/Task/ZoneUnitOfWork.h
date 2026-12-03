@@ -7,10 +7,11 @@
 #include "Server/Core/Src/Task/UnitOfWork.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/PacketId.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
 // 존 로직에서 요청 하나(= 패킷 하나)를 처리하는 동안의 트랜잭션 경계.
 // 여러 모델(우편/재화 등)의 변경을 모았다가 **스코프를 벗어나는 순간** 결말을 낸다:
-//   성공 -> 태스크 전량이 World로(Z2WUnitOfWorkStream), 같은 바이트가 그 클라이언트에게도
+//   성공 -> 태스크 전량이 World로(Z2WUnitOfWorkStream), 같은 태스크 목록이 그 클라이언트에게도
 //           (Z2CTaskResult) 나간다. 클라이언트는 같은 태스크 목록을 자기 메모리에 적용하므로
 //           서버와 상태가 어긋나지 않는다.
 //   실패 -> 이미 반영된 메모리 변경을 역순으로 되돌리고, 클라이언트에는 에러 코드만 간다.
@@ -61,16 +62,15 @@ public:
 
 private:
     // 성공 경로에서만 부른다(실패하면 되돌리므로 내보낼 것이 없다).
-    // 와이어 포맷: ownerId(8) + taskCount(2) + taskCount개의 {kind(2) + len(4) + payload}.
-    // 길이 프리픽스를 두는 이유: 읽는 쪽이 그 kind를 아직 모르더라도(새 콘텐츠 태스크가
-    // 추가되기 전 빌드) 통째로 건너뛰고 다음 태스크로 넘어갈 수 있게 하기 위함.
-    [[nodiscard]] std::vector<byte> Serialize() const;
+    // 태스크마다 {kind, payload(개수 + 바이트)} 하나(Common::TaskRecord). payload 앞에 길이가 있어서
+    // 읽는 쪽이 그 kind를 아직 모르더라도(새 콘텐츠 태스크가 추가되기 전 빌드) 건너뛰고 다음으로 넘어갈 수 있다.
+    [[nodiscard]] std::vector<Common::TaskRecord> MakeTaskRecords() const;
 
-    void SendToWorld(const std::span<const byte> stream) const;
+    void SendToWorld(const Common::Z2WUnitOfWorkStream& stream) const;
 
-    // 결과 패킷(Z2CTaskResult) 하나를 그 클라이언트에게 보낸다. 성공이면 태스크 스트림이
+    // 결과 패킷(Z2CTaskResult) 하나를 그 클라이언트에게 보낸다. 성공이면 태스크 목록이
     // 붙고, 실패면 에러 코드만 나간다(되돌렸으므로 적용할 태스크가 없다).
-    void SendTaskResult(const int32_t errorCode, const std::span<const byte> stream) const;
+    void SendTaskResult(const int32_t errorCode, std::vector<Common::TaskRecord>&& tasks) const;
 
     uint16_t _requestPacketId;
     Unit* _ownerUnit;

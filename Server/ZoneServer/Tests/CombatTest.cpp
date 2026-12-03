@@ -6,7 +6,7 @@
 #include "Player/PlayerCombat.h"
 #include "Zone/Zone.h"
 
-#include "Server/Core/Src/Packet/BinaryWriter.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
 // 전투 판정. HP 깎기의 동시성은 CombatModel 만으로, 규칙(사거리·쿨다운·생존·자기 자신)은 실제 Zone 과
@@ -170,10 +170,9 @@ namespace
 
         const auto send = [&](const uint8_t skill)
         {
-            Core::BinaryWriter writer;
-            writer.Write(monster->GetUnitId());
-            writer.Write(skill);
-            const auto& payload = writer.GetBuffer();
+            Core::ByteWriter writer;
+            writer << monster->GetUnitId() << skill;
+            const auto payload = writer.Data();
             dispatcher.Dispatch(PacketId::C2ZAttack, PlayerContext{*player, _zone, PacketId::C2ZAttack, payload}, payload);
         };
 

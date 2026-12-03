@@ -9,6 +9,7 @@
 #include "Server/Common/Src/Packet/LoginPackets.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/WorldPackets.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Processor/DbProcessor.h"
 #include "Processor/WorldMsg.h"
@@ -119,9 +120,9 @@ private:
     void HandleUnitOfWorkStream(const Core::Session::SPtr& zoneSession,
                                 const Common::Z2WUnitOfWorkStream& packet);
 
-    // W2ZEnterZone 본문을 캐시의 콘텐츠와 함께 만든다(포맷: Packet/ZoneLinkPackets.h).
-    // 핸드오프와 되돌림이 같은 바이트를 보내야 존 쪽 파서가 하나로 끝난다.
-    [[nodiscard]] std::vector<byte> EnterZoneBodyFor(const PlayerInfo& player,
+    // W2ZEnterZone 을 캐시의 콘텐츠와 함께 만든다. 입장·핸드오프·되돌림이 모두 여기를 지나고,
+    // 본문이 프레임 상한을 넘지 않게 우편을 잘라 싣는 것도 여기서 한다.
+    [[nodiscard]] Common::W2ZEnterZone MakeEnterZone(const PlayerInfo& player,
                                                      const Common::W2ZEnterZoneHead& enterZone) const;
 
     // 이동 대상 존을 못 찾았을 때 플레이어를 원래 존으로 되돌린다. 보낸 존은 그 사람을 존

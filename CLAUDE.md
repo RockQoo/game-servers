@@ -59,12 +59,16 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   쿨다운은 주인 레인 전용. 기술 수치는 `Common/Src/Combat.h`(클라이언트 `Skills`와 같아야 함). HP는 존을 옮기면 다시 찬다.
   몬스터는 `Monster`(RUID unitId) + `MonsterBrain`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
   `monsters.per_zone`(기본 4)마리를 존 가운데 둘레에 세운다. 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
-- **직렬화**(2026-12-03): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위)와 `SERIALIZE_FIELDS(a, b)`.
-  필드만 적으면 되는 패킷·데이터(`MailInfo`, `CurrencyInfo` 등)는 매크로로 쓰고 `Common::ToBytes`/`FromBytes`가 알아서 고른다.
-  손으로 쓰는 `Serialize()`/`Parse()`는 매크로로 표현할 수 없는 모양(봉투 + 꼬리 span, 바이트 예산 등)만.
-  **패킷은 읽고 쓰기만 한다**(사용자 결정): Reader는 형식(모자란 바이트, 거짓 개수)만 보고 `std::string`은 바이트 그대로 담는다.
-  UTF-8·길이 같은 내용 검사는 핸들러가 하고 오류 코드로 답한다(오류 통로가 없는 채팅은 로그 후 버린다). 바이트가 클라이언트(`Protocol.cs`)와 같아야 하므로 바꾸면 `ZoneTests`의 `PacketFormatTest`로 확인한다.
-  옛 `BinaryWriter`/`BinaryReader`는 아직 손 직렬화가 남은 패킷 때문에 있다(검토가 끝나면 지운다).
+- **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
+  - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
+    `Common::ToBytes`/`FromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).
+  - **패킷은 읽고 쓰기만 한다.** Reader는 형식(모자란 바이트, 거짓 개수)만 보고 `std::string`은 바이트 그대로 담는다.
+    UTF-8·길이 검사, 바이트 예산으로 잘라 싣기 같은 판단은 서버 코드가 한다(오류 통로가 없는 채팅은 로그 후 버린다).
+  - 패킷에 `Set()`을 두지 않는다. 만들 때는 지정 초기화(`Common::W2CLogin{.errorCode = ..., .playerId = ...}`).
+  - 콘텐츠 패킷 필드에 세션 ID를 두지 않는다. 클라이언트가 받는 패킷은 `playerId`로 누구인지 가린다.
+  - 전송 계층(`PacketHeader`, `RelayEnvelope.h`의 봉투)만 다르다: 봉투 필드 뒤의 안쪽 패킷은 길이 없이 "남은 전부"이고
+    (헤더에 길이가 있다), 중계 서버는 해석·복사하지 않고 넘긴다. 받는 쪽 봉투 구조체만 `Parse()`를 가진다.
+  - 바이트가 클라이언트(`Protocol.cs`)와 같아야 하므로 바꾸면 `ZoneTests`의 `PacketFormatTest`와 클라이언트를 같이 고친다.
 - 클라이언트 자동 확인: `godot --headless --path Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`kills`·`rejected=이유:수` 포함). 순회 중엔 사거리 안 몬스터를 자동으로 때린다.
 - 리뷰 기록(`.review/`, `code-review/`), `STATUS.md`, `review.md`는 로컬 전용이다.

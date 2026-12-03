@@ -31,9 +31,7 @@ void C2GHandler::OnSessionOpened(const Core::Session::SPtr& session)
         return;
     }
 
-    Common::G2WClientConnected packet;
-    packet.Set(session->Id());
-    worldSession->SendPacket(packet.kPacketId, Common::ToBytes(packet));
+    Common::SendPacket(worldSession, Common::G2WClientConnected{.clientSessionId = session->Id()});
 
     LOG.Info(ELogCategory::Client, "클라이언트 접속").KV("SessionId", session->Id())
         .KV("Remote", session->RemoteAddress());
@@ -72,9 +70,7 @@ void C2GHandler::OnClosed(const Core::Session::SPtr& session, const std::error_c
 
     if (const auto worldSession = _worldLink.Get())
     {
-        Common::G2WClientDisconnected packet;
-        packet.Set(session->Id());
-        worldSession->SendPacket(packet.kPacketId, Common::ToBytes(packet));
+        Common::SendPacket(worldSession, Common::G2WClientDisconnected{.clientSessionId = session->Id()});
     }
 
     LOG.Info(ELogCategory::Client, "클라이언트 접속 종료").KV("SessionId", session->Id());

@@ -90,8 +90,10 @@ void PlayerStreamHandler::HandleChat(const PlayerContext& context, Common::C2ZCh
         return;
     }
 
-    Common::Z2CChatNotify notify;
-    notify.Set(static_cast<uint32_t>(context.player.GetClientSessionId()), std::move(packet.message));
+    const Common::Z2CChatNotify notify{
+        .senderPlayerId = context.player.GetPlayerId(),
+        .message = std::move(packet.message),
+    };
 
     Common::AssertDirection<Common::Z2CChatNotify, Common::EPacketDirection::Z2C>();
     context.zone.Fanout(Common::Z2CChatNotify::kPacketId, Common::ToBytes(notify));

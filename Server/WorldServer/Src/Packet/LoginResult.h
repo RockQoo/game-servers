@@ -25,8 +25,9 @@ inline void SendLoginResult(const Core::Session::SPtr& gatewaySession,
         return;
     }
 
-    Common::W2CLogin packet;
-    packet.Set(errorCode, playerId, std::string(playerName));
-
-    Common::SendRelay(gatewaySession, PacketId::W2GRelay, clientSessionId, packet);
+    Common::SendRelay(gatewaySession, PacketId::W2GRelay, clientSessionId, Common::W2CLogin{
+        .errorCode = errorCode,
+        .playerId = playerId,
+        .playerName = std::string(playerName),
+    });
 }

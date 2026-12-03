@@ -120,10 +120,7 @@ void ZoneProcessor::HandleLeaveZone(const Common::PlayerId& playerId,
 void ZoneProcessor::SendEnterZoneNotify(const Core::SessionId clientSessionId,
                                         const Common::PlayerId playerId) const
 {
-    Common::Z2CEnterZoneNotify notify{};
-    notify.playerId = playerId;
-    notify.clientSessionId = clientSessionId;
-    notify.zoneId = _zone->GetZoneId();
+    const Common::Z2CEnterZoneNotify notify{.playerId = playerId, .zoneId = _zone->GetZoneId()};
 
     Common::AssertDirection<Common::Z2CEnterZoneNotify, Common::EPacketDirection::Z2C>();
     _zone->SendToClient(clientSessionId, Common::Z2CEnterZoneNotify::kPacketId, Common::ToBytes(notify));

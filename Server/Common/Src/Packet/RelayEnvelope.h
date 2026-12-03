@@ -2,11 +2,14 @@
 
 #include "Server/Common/Src/PacketId.h"
 
-#include "Server/Core/Src/Packet/BinaryWriter.h"
+#include "Server/Core/Src/Packet/ByteReader.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 
+// **전송 계층.** 콘텐츠 패킷(SERIALIZE_FIELDS)과 달리 봉투 뒤의 안쪽 패킷은 길이 없이 "남은 전부"다 --
+// 프레임 헤더(PacketHeader)에 이미 길이가 있어서 다시 싣지 않는다. 중계 서버는 안쪽을 해석하지도
+// 복사하지도 않고 넘긴다. 봉투 자체의 필드는 다른 패킷처럼 SERIALIZE_FIELDS 로 읽고 쓴다.
 namespace Common
 {
-#pragma pack(push, 1)
     // Gateway<->World, World<->Zone 두 홉 모두에서 재사용하는 "이 패킷이 어느 클라이언트
     // 것인지" 태그. 실제 게임 패킷(Move/Chat/MailAdd 등 ClientPackets.h 의 원본 패킷)을
     // 그대로 뒤에 이어붙이고, 이 헤더만 보고 라우팅한다 -- 소켓 하나(Gateway<->World,
@@ -16,15 +19,16 @@ namespace Common
     // 재전송한다).
     struct RelayEnvelope
     {
-        uint64_t clientSessionId;
-        uint16_t innerPacketId;
+        uint64_t clientSessionId{};
+        uint16_t innerPacketId{};
+
+        SERIALIZE_FIELDS(clientSessionId, innerPacketId)
     };
-#pragma pack(pop)
 
     // 클라이언트 패킷은 홉을 지날 때마다 이 봉투에 한 번 더 감싸이므로, 콘텐츠가 쓸 수 있는
     // 실질 예산은 PacketHeader::MaxBodySize()보다 이만큼 작다(ContentLimit.h 의 상한들이 이를 전제한다).
-    inline constexpr size_t kRelayEnvelopeBytes = sizeof(RelayEnvelope);
-    static_assert(kRelayEnvelopeBytes == 10, "봉투 크기가 바뀌면 와이어 포맷과 콘텐츠 예산이 함께 바뀐다");
+    // 와이어 크기(8 + 2)다. 필드가 바뀌면 와이어 포맷과 콘텐츠 예산이 함께 바뀐다.
+    inline constexpr size_t kRelayEnvelopeBytes = sizeof(uint64_t) + sizeof(uint16_t);
 
     // 봉투를 벗긴 결과. 봉투 자체와 그 뒤에 이어 붙은 원본 패킷을 같이 돌려준다.
     // **innerPayload 는 인자로 받은 버퍼를 가리킨다** -- 복사가 아니라 subspan 이므로
@@ -41,23 +45,24 @@ namespace Common
                                                      const uint16_t innerPacketId,
                                                      const std::span<const byte> innerPayload)
     {
-        Core::BinaryWriter binaryWriter;
-        binaryWriter.Write(RelayEnvelope{clientSessionId, innerPacketId});
-        binaryWriter.WriteBytes(innerPayload);
-        return binaryWriter.MoveBuffer();
+        Core::ByteWriter writer;
+        writer.Reserve(kRelayEnvelopeBytes + innerPayload.size());
+        writer << RelayEnvelope{.clientSessionId = clientSessionId, .innerPacketId = innerPacketId};
+        writer.WriteRaw(innerPayload);
+        return writer.TakeBuffer();
     }
 
     // 봉투를 벗긴다. 봉투가 다 안 왔으면 nullopt -- 호출부가 그대로 버리면 된다.
     [[nodiscard]] inline std::optional<RelayView> UnwrapRelay(const std::span<const byte> payload)
     {
-        if (payload.size() < sizeof(RelayEnvelope))
+        RelayView view;
+        Core::ByteReader reader(payload);
+        reader >> view.envelope;
+        view.innerPayload = reader.ReadRemaining();
+        if (!reader.IsValid())
         {
             return std::nullopt;
         }
-
-        RelayView view;
-        std::memcpy(&view.envelope, payload.data(), sizeof(RelayEnvelope));
-        view.innerPayload = payload.subspan(sizeof(RelayEnvelope));
         return view;
     }
 
@@ -105,24 +110,29 @@ namespace Common
     // 아는 값을 8바이트 더 실어 보내는 편이 싸고, 갱신 순서가 어긋날 여지도 없다.
     //
     // 다른 세 홉(G2W/W2G/Z2W)은 playerId 를 몰라도 되므로 그대로 RelayEnvelope 을 쓴다.
-#pragma pack(push, 1)
     struct PlayerStreamEnvelope
     {
-        int64_t playerId;
-        uint64_t clientSessionId;
-        uint16_t innerPacketId;
+        int64_t playerId{};
+        uint64_t clientSessionId{};
+        uint16_t innerPacketId{};
+
+        SERIALIZE_FIELDS(playerId, clientSessionId, innerPacketId)
     };
-#pragma pack(pop)
 
     [[nodiscard]] inline std::vector<byte> WrapPlayerStream(const int64_t playerId,
                                                             const uint64_t clientSessionId,
                                                             const uint16_t innerPacketId,
                                                             const std::span<const byte> innerPayload)
     {
-        Core::BinaryWriter binaryWriter;
-        binaryWriter.Write(PlayerStreamEnvelope{playerId, clientSessionId, innerPacketId});
-        binaryWriter.WriteBytes(innerPayload);
-        return binaryWriter.MoveBuffer();
+        Core::ByteWriter writer;
+        writer.Reserve(sizeof(int64_t) + kRelayEnvelopeBytes + innerPayload.size());
+        writer << PlayerStreamEnvelope{
+            .playerId = playerId,
+            .clientSessionId = clientSessionId,
+            .innerPacketId = innerPacketId,
+        };
+        writer.WriteRaw(innerPayload);
+        return writer.TakeBuffer();
     }
 
     // W2ZPlayerStream 의 받는 쪽. 봉투를 까고 안쪽을 그대로 가리킨다.
@@ -138,14 +148,10 @@ namespace Common
 
         [[nodiscard]] bool Parse(const std::span<const byte> payload)
         {
-            if (payload.size() < sizeof(PlayerStreamEnvelope))
-            {
-                return false;
-            }
-
-            std::memcpy(&envelope, payload.data(), sizeof(PlayerStreamEnvelope));
-            innerPayload = payload.subspan(sizeof(PlayerStreamEnvelope));
-            return true;
+            Core::ByteReader reader(payload);
+            reader >> envelope;
+            innerPayload = reader.ReadRemaining();
+            return reader.IsValid();
         }
     };
 

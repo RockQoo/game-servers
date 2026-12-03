@@ -14,6 +14,60 @@
 
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Core/Src/Packet/PacketHeader.h"
+
+namespace
+{
+    // 직렬화했을 때의 바이트 수. 입장 본문의 예산 계산에만 쓴다(드문 경로라 한 번 써 보는 값이 정확하다).
+    template <typename... TValues>
+    [[nodiscard]] size_t SerializedBytes(const TValues&... values)
+    {
+        Core::ByteWriter writer;
+        (writer << ... << values);
+        return writer.Size();
+    }
+
+    // **입장 본문이 프레임 상한(8KB)을 넘지 않게 우편을 잘라낸다.** 우편함 통 수 상한(kMaxMailCount)만으로는
+    // 부족하다 -- 제목 128 + 본문 1024 바이트가 상한이라 **몇 통만으로도 8192 를 넘는다.** 넘긴 채로 보내면
+    // 받는 쪽 Core::PacketBuffer 가 예외를 던져 **Zone<->World 링크가 끊기고**, 재연결이 없어서 그 프로세스의
+    // 존 전체가 서비스에서 빠진다(재현했다).
+    //
+    // 자르는 순서는 **mailId 내림차순 = 최신순**이다(RUID 는 시간순으로 커진다). 오래된 것이 잘리는 편이
+    // 덜 이상하고, 잘린 우편도 DB 와 World 캐시에는 그대로 남아 있다 -- 존이 그 화면에 못 보여줄 뿐이다.
+    // 근본 해결(페이징)은 범위 밖이라 로그만 남긴다.
+    void FitMailsInFrame(Common::W2ZEnterZone& packet)
+    {
+        // 재화는 종류 수가 고정이라 먼저 자리를 잡아두고, 남는 예산을 우편에 준다(우편 개수 uint16 포함).
+        const size_t fixedBytes = SerializedBytes(packet.head, packet.currencies) + sizeof(uint16_t);
+        const size_t maxBodyBytes = Core::PacketHeader::MaxBodySize();
+        const size_t mailBudget = fixedBytes < maxBodyBytes ? maxBodyBytes - fixedBytes : 0;
+
+        std::ranges::sort(packet.mails, std::ranges::greater{}, &Common::MailInfo::mailId);
+
+        size_t usedBytes = 0;
+        size_t keep = 0;
+        for (const auto& mail : packet.mails)
+        {
+            const size_t mailBytes = SerializedBytes(mail);
+            if (usedBytes + mailBytes > mailBudget)
+            {
+                break;
+            }
+            usedBytes += mailBytes;
+            ++keep;
+        }
+
+        if (keep < packet.mails.size())
+        {
+            LOG.Warning(ELogCategory::Zone, "입장 본문이 상한을 넘어 오래된 우편을 잘라낸다")
+                .KV("ClientSessionId", packet.head.clientSessionId)
+                .KV("Total", packet.mails.size()).KV("Sent", keep);
+            packet.mails.resize(keep);
+        }
+    }
+}
 
 BasicProcessor::BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,
                                LoginProcessor& loginProcessor, const int32_t channelCapacity)
@@ -211,12 +265,11 @@ void BasicProcessor::OnGatewayLinkClosed(const Core::OwnerId& owner)
 
     for (const auto clientSessionId : clients)
     {
-        Common::G2WClientDisconnected disconnected{};
-        disconnected.Set(static_cast<uint64_t>(clientSessionId));
-
         RecvStreamBody body{};
         body.packetId = PacketId::G2WClientDisconnected;
-        body.payload = Common::ToBytes(disconnected);
+        body.payload = Common::ToBytes(Common::G2WClientDisconnected{
+            .clientSessionId = static_cast<uint64_t>(clientSessionId),
+        });
 
         Core::PushMsg<Core::EProducerType::Basic>(
             EWorldMsg::FromClientStream, GetProcessorId(), OwnerOf(clientSessionId), std::move(body));
@@ -565,7 +618,7 @@ void BasicProcessor::HandleZoneTransfer(const Core::Session::SPtr& zoneSession,
     //
     // 이동을 요청한 **뒤에는** 떠난 존이 그 사람의 변경을 만들지 않는다(존 이동 잠금이 선 채로
     // 콘텐츠 잠금이 변경을 막는다 -- Unit::LockContentShared). 그래서 이 스냅샷이 마지막 상태다.
-    targetZoneLink->zoneSession->SendPacket(PacketId::W2ZEnterZone, EnterZoneBodyFor(*player, enterZone));
+    Common::SendPacket(targetZoneLink->zoneSession, MakeEnterZone(*player, enterZone));
 
     LOG.Info(ELogCategory::Zone, "존 핸드오프(라우팅 테이블만 교체, 클라이언트 재접속 없음)")
         .KV("ClientSessionId", enterZone.clientSessionId).KV("ToZoneId", *targetZoneId)
@@ -622,14 +675,12 @@ void BasicProcessor::CompleteLogin(const Common::PlayerId playerId)
     MoveToZone(*player, entryKey);
 
     // 어디로 어느 좌표에 들어갈지는 여기가 정하고, 그 사람에게 속한 것은 그 사람이 싣는다.
-    Common::W2ZEnterZone enterZone;
-    enterZone.head.zoneId = entry->zoneId;
-    enterZone.head.clientSessionId = clientSessionId;
-    enterZone.head.x = entry->x;
-    enterZone.head.y = entry->y;
-    player->OutEnterZone(enterZone);
-
-    const auto enterBody = enterZone.Serialize();
+    const auto enterBody = Common::ToBytes(MakeEnterZone(*player, Common::W2ZEnterZoneHead{
+        .zoneId = entry->zoneId,
+        .clientSessionId = clientSessionId,
+        .x = entry->x,
+        .y = entry->y,
+    }));
 
     // 결과를 먼저 보낸다 -- 클라이언트가 로딩 화면으로 넘어간 뒤에 존 입장 통지를 받는
     // 순서가 되어야 "로그인은 됐는데 화면이 안 넘어간다"가 안 생긴다.
@@ -644,18 +695,17 @@ void BasicProcessor::CompleteLogin(const Common::PlayerId playerId)
         .KV("X", entry->x).KV("Y", entry->y).KV("BodyBytes", enterBody.size());
 }
 
-std::vector<byte> BasicProcessor::EnterZoneBodyFor(const PlayerInfo& player,
+Common::W2ZEnterZone BasicProcessor::MakeEnterZone(const PlayerInfo& player,
                                                   const Common::W2ZEnterZoneHead& enterZone) const
 {
-    Common::W2ZEnterZone packet;
-    packet.head = enterZone;
+    Common::W2ZEnterZone packet{.head = enterZone};
 
     // **자기 것은 자기가 싣는다.** 어디로 어느 좌표에 들어갈지는 위에서 head에 적었고,
     // 우편·재화처럼 그 사람에게 속한 것만 여기서 채워진다. 캐시가 없는 사람은 부르는 쪽이
     // 이미 걸렀다 -- 빈 몸으로 보내면 대상 존에 빈 모델의 Player 가 생긴다.
     player.OutEnterZone(packet);
-
-    return packet.Serialize();
+    FitMailsInFrame(packet);
+    return packet;
 }
 
 void BasicProcessor::ReturnToSourceZone(PlayerInfo& player, Common::Z2WZoneTransfer transfer)
@@ -680,7 +730,7 @@ void BasicProcessor::ReturnToSourceZone(PlayerInfo& player, Common::Z2WZoneTrans
 
     const Common::W2ZEnterZoneHead enterZone = Common::ToEnterZoneHead(transfer, transfer.zoneId);
 
-    sourceZoneLink->zoneSession->SendPacket(PacketId::W2ZEnterZone, EnterZoneBodyFor(player, enterZone));
+    Common::SendPacket(sourceZoneLink->zoneSession, MakeEnterZone(player, enterZone));
 
     LOG.Warning(ELogCategory::Zone, "이동 대상 존이 없어 원래 존으로 되돌림(월드 경계 밖)")
         .KV("ClientSessionId", enterZone.clientSessionId).KV("ZoneId", enterZone.zoneId)
