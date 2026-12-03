@@ -41,21 +41,12 @@ namespace
 
         void MoveTo(const Position position) override { self = position; }
 
-        void Respawn(const Position home) override
-        {
-            self = home;
-            dead = false;
-            ++respawns;
-        }
-
         Position self{50.0f, 50.0f};
         bool dead{false};
-        bool canRevive{false};
         Position player{0.0f, 0.0f};
         bool playerPresent{true};
         bool playerAlive{true};
         std::vector<UnitId> attacks;
-        int32_t respawns{0};
     };
 
     class MonsterAiComponentTest : public ::testing::Test
@@ -63,7 +54,7 @@ namespace
     protected:
         EMonsterActivity Step()
         {
-            return _ai.Tick(_world, MonsterAiComponent::Senses{_world.self, _world.dead, _world.canRevive, kTick});
+            return _ai.Tick(_world, MonsterAiComponent::Senses{_world.self, _world.dead, kTick});
         }
 
         [[nodiscard]] float DistanceToPlayer() const
@@ -147,19 +138,17 @@ namespace
         EXPECT_EQ(_ai.GetTarget(), UnitId{});
     }
 
-    TEST_F(MonsterAiComponentTest, DeadMonsterWaitsThenRespawnsAtHomeForgettingEverything)
+    TEST_F(MonsterAiComponentTest, DeadMonsterLiesStillAndDoesNotAttackOrMove)
     {
         _world.player = {54.0f, 50.0f};
         Step();
-        _world.self = {60.0f, 60.0f};
+        const auto attacksBefore = _world.attacks.size();
         _world.dead = true;
-        EXPECT_EQ(Step(), EMonsterActivity::Dead);
-        EXPECT_EQ(_world.respawns, 0);
+        _world.self = {60.0f, 60.0f};
 
-        _world.canRevive = true;
-        Step();
-        EXPECT_EQ(_world.respawns, 1);
-        EXPECT_FLOAT_EQ(_world.self.x, 50.0f);
-        EXPECT_EQ(_ai.GetTarget(), UnitId{}) << "부활하면 원한을 잊는다";
+        EXPECT_EQ(Step(), EMonsterActivity::Dead);
+        EXPECT_EQ(Step(), EMonsterActivity::Dead) << "되살아나지 않는다(새 몬스터는 MonsterSpawner 가 세운다)";
+        EXPECT_EQ(_world.attacks.size(), attacksBefore);
+        EXPECT_FLOAT_EQ(_world.self.x, 60.0f) << "시체는 움직이지 않는다";
     }
 }

@@ -36,26 +36,28 @@ namespace
         return parsed;
     }
 
-    TEST(PacketFormatTest, UnitAppearIsCountThen25BytesPerUnit)
+    TEST(PacketFormatTest, UnitAppearIsCountThen26BytesPerUnit)
     {
         const Z2CUnitAppear packet{.units = {
-            UnitAppearInfo{UnitId{7}, EUnitKind::Monster, Position{1.5f, 2.5f}, 40, 60},
-            UnitAppearInfo{UnitId{9}, EUnitKind::Player, Position{-3.0f, 4.0f}, 100, 100},
+            UnitAppearInfo{UnitId{7}, EUnitKind::Monster, std::to_underlying(Common::EMonsterKind::Bear), Position{1.5f, 2.5f}, 40, 60},
+            UnitAppearInfo{UnitId{9}, EUnitKind::Player, 0, Position{-3.0f, 4.0f}, 100, 100},
         }};
 
         const auto expected = Bytes(uint16_t{2},
-                                    int64_t{7}, uint8_t{1}, 1.5f, 2.5f, int32_t{40}, int32_t{60},
-                                    int64_t{9}, uint8_t{0}, -3.0f, 4.0f, int32_t{100}, int32_t{100});
+                                    int64_t{7}, uint8_t{1}, uint8_t{2}, 1.5f, 2.5f, int32_t{40}, int32_t{60},
+                                    int64_t{9}, uint8_t{0}, uint8_t{0}, -3.0f, 4.0f, int32_t{100}, int32_t{100});
         ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Monster), 1);
         ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Player), 0);
         EXPECT_EQ(ToBytes(packet), expected);
-        EXPECT_EQ(expected.size(), 2u + 25u * 2u);
+        EXPECT_EQ(expected.size(), 2u + 26u * 2u);
+        ASSERT_EQ(static_cast<uint8_t>(Common::EMonsterKind::Bear), 2);
 
         const auto parsed = RoundTrip(packet);
         ASSERT_EQ(parsed.units.size(), 2u);
         EXPECT_EQ(parsed.units[1].unitId, UnitId{9});
         EXPECT_FLOAT_EQ(parsed.units[1].position.x, -3.0f);
         EXPECT_EQ(parsed.units[0].hp, 40);
+        EXPECT_EQ(parsed.units[0].variant, 2);
     }
 
     TEST(PacketFormatTest, UnitDisappearIsCountThenIds)

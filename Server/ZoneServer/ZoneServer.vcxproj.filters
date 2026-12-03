@@ -97,6 +97,9 @@
     <ClInclude Include="Src\Zone\CombatResolver.h">
       <Filter>Zone</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Zone\MonsterSpawner.h">
+      <Filter>Zone</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Player\PlayerMail.h">
       <Filter>Player</Filter>
     </ClInclude>
@@ -167,6 +170,9 @@
       <Filter>Monster</Filter>
     </ClCompile>
     <ClCompile Include="Src\Zone\CombatResolver.cpp">
+      <Filter>Zone</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Zone\MonsterSpawner.cpp">
       <Filter>Zone</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\PlayerMail.cpp">

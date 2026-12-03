@@ -16,6 +16,16 @@ namespace Common
         Monster = 1,
     };
 
+    // 몬스터 종류. 출현 통지(UnitAppearInfo::variant)에 실려 클라이언트가 모델을 고른다. 약·중·강 순서다.
+    enum class EMonsterKind : uint8_t
+    {
+        Chicken = 0,
+        Cat = 1,
+        Bear = 2,
+    };
+
+    inline constexpr size_t kMonsterKindCount = 3;
+
     enum class ESkill : uint8_t
     {
         Melee = 0,

@@ -32,8 +32,11 @@ public partial class WorldScreen : Node, IPacketScreen
     private const double HeartbeatInterval = 1.0;    // 서 있어도 좌표를 다시 알리는 주기
     private const double PingInterval = 1.0;
     private const double AutoAttackInterval = 0.2;   // 자동 공격이 대상을 다시 고르는 주기
-    private const float MonsterHeight = 1.2f;
     private const float CharacterHeight = 1.7f;
+    private const int PlayerMaxHp = 100;              // 서버 Common::kPlayerMaxHp
+
+    /// <summary>몬스터 종류(서버 EMonsterKind 순서)별 이름과 키. 약할수록 작다.</summary>
+    private static readonly (string Name, float Height)[] MonsterLooks = [("닭", 0.8f), ("고양이", 1.0f), ("곰", 1.7f)];
 
     private static readonly Color[] ZoneColors =
         [new("#5e8f57"), new("#7a9a4f"), new("#4d8a74"), new("#6c8a5a")];
@@ -225,6 +228,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 CharacterHeight, MyLabel(), UiKit.Accent, mine: true);
             actors_.AddChild(mine_);
             mine_.Place(ToWorld(x_, y_));
+            mine_.SetHp(myHp_, PlayerMaxHp);
             hud_.AddSystemLine($"존 {zoneId}에 입장했습니다 ({ZoneLayout.ProcessOf(zoneId)}).");
             hud_.Toast($"존 {zoneId}", ZoneLayout.ProcessOf(zoneId));
             Main.Log($"입장 zone={zoneId} player={playerId}");
@@ -279,13 +283,14 @@ public partial class WorldScreen : Node, IPacketScreen
         if (!others_.TryGetValue(unit.UnitId, out var other))
         {
             var monster = unit.Kind == UnitKind.Monster;
-            var height = monster ? MonsterHeight : CharacterHeight;
-            var model = monster ? "pyramid_monk" : ModelLibrary.CharacterFor((uint)unit.UnitId);
+            var look = MonsterLooks[unit.Variant < MonsterLooks.Length ? unit.Variant : 0];
+            var height = monster ? look.Height : CharacterHeight;
+            var model = monster ? ModelLibrary.MonsterFor(unit.Variant) : ModelLibrary.CharacterFor((uint)unit.UnitId);
             var view = new CharacterView(main_.Models.Create(model, height), height, string.Empty,
                 monster ? UiKit.Danger : Colors.White, mine: false);
             actors_.AddChild(view);
             view.Place(ToWorld(unit.X, unit.Y));
-            other = new Remote(view, unit.Kind, monster ? "몬스터" : $"#{unit.UnitId % 10000}");
+            other = new Remote(view, unit.Kind, monster ? look.Name : $"#{unit.UnitId % 10000}");
             others_[unit.UnitId] = other;
 
             if (monster ? monstersSeen_.Add(unit.UnitId) : othersSeen_.Add(unit.UnitId))
@@ -310,6 +315,21 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private void OnAttack(long attacker, long target, int damage, int targetHp)
     {
+        // 모습: 때린 쪽은 대상을 보고 공격, 맞은 쪽은 피해 숫자와 움찔(0이면 SetHp가 쓰러뜨린다).
+        var attackerView = ViewOf(attacker);
+        var targetView = ViewOf(target);
+        if (attackerView is not null)
+        {
+            if (targetView is not null)
+            {
+                attackerView.FaceTowards(targetView.Position);
+            }
+
+            attackerView.PlayAttack();
+        }
+
+        targetView?.PlayHit(damage, mine: target == myId_);
+
         if (attacker == myId_)
         {
             hits_++;
@@ -334,6 +354,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             myHp_ = targetHp;
             mine_!.DisplayName = MyLabel();
+            mine_.SetHp(myHp_, PlayerMaxHp);
             if (targetHp == 0)
             {
                 deaths_++;
@@ -352,6 +373,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             myHp_ = hp;
             mine_!.DisplayName = MyLabel();
+            mine_.SetHp(myHp_, PlayerMaxHp);
             return;
         }
 
@@ -363,6 +385,8 @@ public partial class WorldScreen : Node, IPacketScreen
             other.SetHp(hp, other.MaxHp);
         }
     }
+
+    private CharacterView? ViewOf(long unitId) => unitId == myId_ ? mine_ : others_.GetValueOrDefault(unitId)?.View;
 
     private string MyLabel() => $"{login_.Name}  HP {myHp_}";
 
@@ -739,6 +763,7 @@ public partial class WorldScreen : Node, IPacketScreen
             (Hp, MaxHp) = (hp, maxHp);
             View.DisplayName = hp > 0 ? $"{name}  HP {hp}/{maxHp}" : $"{name}  (쓰러짐)";
             View.SetFade(hp > 0 ? 1f : 0.35f);
+            View.SetHp(hp, maxHp);
         }
     }
 }

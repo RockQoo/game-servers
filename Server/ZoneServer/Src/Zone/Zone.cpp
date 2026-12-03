@@ -24,6 +24,9 @@ void Zone::Tick(const UnitTickContext& context)
     // 전투 2단계. 병렬 틱이 끝난 뒤 이 스레드 하나만 HP 를 깎는다. 이번 틱에 몬스터가 판정한 적중도 여기서 바로 들어간다.
     _combat.Resolve(context.now);
 
+    // 시체 치우기와 다시 세우기. 이번 틱에 죽은 몬스터는 아직 시체라 그대로 둔다.
+    _spawner.Tick(context.now);
+
     // 순회가 끝난 **뒤에** 확정한다 -- 이 줄이 위로 올라가면 병렬 순회 중에 대상 목록이
     // 바뀌고, 그 순간 raw 포인터가 매달린다.
     const auto changes = _unitContainer.OnEndTick();
@@ -161,7 +164,8 @@ void Zone::SpawnMonsters(const int32_t count)
                                               / static_cast<float>(count);
         const Common::Position home{centerX + std::cos(angle) * kMonsterRingRadius,
                                     centerY + std::sin(angle) * kMonsterRingRadius};
-        _unitContainer.AddUnit(std::make_shared<Monster>(Common::UnitId{Core::Ruid::Create()}, _def.zoneId, home));
+        // 약·중·강을 번갈아 세운다.
+        _spawner.AddSlot(static_cast<Common::EMonsterKind>(index % static_cast<int32_t>(Common::kMonsterKindCount)), home);
     }
 
     LOG.Info(ELogCategory::Zone, "몬스터 배치").KV("Zone", _def.zoneId).KV("Count", count);

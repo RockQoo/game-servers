@@ -146,13 +146,14 @@ public static class Packets
         return float.IsFinite(x) && float.IsFinite(y);
     }
 
-    /// <summary>시야에 들어온 유닛 하나(서버 <c>Common::UnitAppearInfo</c>, 25바이트).</summary>
-    public readonly record struct UnitInfo(long UnitId, UnitKind Kind, float X, float Y, int Hp, int MaxHp);
+    /// <summary>시야에 들어온 유닛 하나(서버 <c>Common::UnitAppearInfo</c>, 26바이트).</summary>
+    /// <param name="Variant">종류 안의 모습. 몬스터는 <see cref="MonsterKind"/>, 플레이어는 0.</param>
+    public readonly record struct UnitInfo(long UnitId, UnitKind Kind, byte Variant, float X, float Y, int Hp, int MaxHp);
 
     /// <summary>Z2CUnitAppear: 개수(uint16) + UnitInfo 목록.</summary>
     public static bool TryReadUnitAppear(ReadOnlySpan<byte> body, out List<UnitInfo> units)
     {
-        const int entrySize = 25;
+        const int entrySize = 26;
         units = [];
         if (body.Length < 2)
         {
@@ -168,15 +169,15 @@ public static class Packets
         for (var index = 0; index < count; index++)
         {
             var entry = body.Slice(2 + (index * entrySize), entrySize);
-            var x = BinaryPrimitives.ReadSingleLittleEndian(entry[9..]);
-            var y = BinaryPrimitives.ReadSingleLittleEndian(entry[13..]);
+            var x = BinaryPrimitives.ReadSingleLittleEndian(entry[10..]);
+            var y = BinaryPrimitives.ReadSingleLittleEndian(entry[14..]);
             if (!float.IsFinite(x) || !float.IsFinite(y))
             {
                 return false;
             }
 
-            units.Add(new UnitInfo(BinaryPrimitives.ReadInt64LittleEndian(entry), (UnitKind)entry[8], x, y,
-                BinaryPrimitives.ReadInt32LittleEndian(entry[17..]), BinaryPrimitives.ReadInt32LittleEndian(entry[21..])));
+            units.Add(new UnitInfo(BinaryPrimitives.ReadInt64LittleEndian(entry), (UnitKind)entry[8], entry[9], x, y,
+                BinaryPrimitives.ReadInt32LittleEndian(entry[18..]), BinaryPrimitives.ReadInt32LittleEndian(entry[22..])));
         }
 
         return true;
@@ -309,6 +310,14 @@ public enum UnitKind : byte
 {
     Player = 0,
     Monster = 1,
+}
+
+/// <summary>서버 <c>Common::EMonsterKind</c>(약·중·강).</summary>
+public enum MonsterKind : byte
+{
+    Chicken = 0,
+    Cat = 1,
+    Bear = 2,
 }
 
 /// <summary>서버 <c>Common::ESkill</c>.</summary>

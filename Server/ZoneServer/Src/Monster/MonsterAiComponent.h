@@ -7,18 +7,33 @@
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
-// 몬스터 한 종류의 수치. 지금은 한 종류뿐이다.
+// 몬스터 한 종류의 수치. 종류(Common::EMonsterKind)마다 하나씩이다(MonsterSpecOf).
 struct MonsterSpec
 {
+    Common::EMonsterKind kind{Common::EMonsterKind::Cat};
     int32_t maxHp{60};
     float aggroRadius{12.0f};   // 이 안에 들어온 플레이어를 쫓기 시작한다
     float leashRadius{35.0f};   // 처음 자리에서 이만큼 멀어지면 포기하고 돌아간다
     float speed{18.0f};         // 단위/초. 플레이어(30)보다 느려서 도망칠 수 있다
     Common::SkillSpec bite{5.0f, 1500, 8};
-    std::chrono::milliseconds respawnDelay{5000};
 };
 
-inline constexpr MonsterSpec kMonsterSpec{};
+// 약·중·강. 고양이가 기본(테스트가 쓰는 kMonsterSpec)이다.
+inline constexpr std::array kMonsterSpecs{
+    MonsterSpec{Common::EMonsterKind::Chicken, 40, 8.0f, 25.0f, 20.0f, Common::SkillSpec{4.0f, 1200, 4}},
+    MonsterSpec{Common::EMonsterKind::Cat, 60, 12.0f, 35.0f, 18.0f, Common::SkillSpec{5.0f, 1500, 8}},
+    MonsterSpec{Common::EMonsterKind::Bear, 120, 14.0f, 40.0f, 14.0f, Common::SkillSpec{6.0f, 2000, 15}},
+};
+
+[[nodiscard]] constexpr const MonsterSpec& MonsterSpecOf(const Common::EMonsterKind kind) noexcept
+{
+    return kMonsterSpecs[std::to_underlying(kind) % kMonsterSpecs.size()];
+}
+
+static_assert(kMonsterSpecs.size() == Common::kMonsterKindCount);
+static_assert(MonsterSpecOf(Common::EMonsterKind::Bear).kind == Common::EMonsterKind::Bear);
+
+inline constexpr MonsterSpec kMonsterSpec = MonsterSpecOf(Common::EMonsterKind::Cat);
 
 // 몬스터가 세계에 묻고 시키는 것. 판단(MonsterAiComponent::Tick)은 이것만 안다 -- 존·격자·패킷을 모르므로
 // 가짜 세계로 단위 테스트한다. 실제 구현은 MonsterAiComponent.cpp 의 존 어댑터다.
@@ -44,9 +59,6 @@ public:
     virtual bool Attack(const Common::UnitId target) = 0;
 
     virtual void MoveTo(const Common::Position position) = 0;
-
-    // HP 를 채우고 처음 자리에 다시 세운다.
-    virtual void Respawn(const Common::Position home) = 0;
 };
 
 // 이번 틱에 AI 가 무엇을 했나. 로그와 테스트가 본다.
@@ -62,7 +74,7 @@ enum class EMonsterActivity : uint8_t
 // 몬스터 한 마리의 AI 컴포넌트. 행동 트리(BehaviorTree.h)를 틱마다 뿌리부터 평가한다:
 //
 //   Selector
-//   ├─ Sequence: 죽었나 -> (부활 시간이면 부활, 아니면 대기)
+//   ├─ 죽었나 -> 가만히(시체는 MonsterSpawner 가 치우고 새 몬스터를 세운다)
 //   ├─ Sequence: 대상 유지·획득 -> 줄(leash) 안인가 -> (사거리면 공격, 아니면 추격)
 //   ├─ Sequence: 집에서 떨어졌나 -> 집으로
 //   └─ 대기
@@ -90,7 +102,6 @@ public:
     {
         Common::Position self{};
         bool dead{};
-        bool canRevive{};
         float deltaSeconds{};
     };
 

@@ -286,6 +286,42 @@ namespace
         EXPECT_EQ(ai->GetLastActivity(), EMonsterActivity::Chase);
     }
 
+    TEST_F(AttackTest, DeadMonsterStaysAsACorpseThenIsReplacedByANewUnit)
+    {
+        _zone.SpawnMonsters(3);
+        const auto& spawner = _zone.Spawner();
+        ASSERT_EQ(spawner.GetSlotCount(), 3u);
+
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});   // 편입
+        const auto firstId = spawner.GetSlotUnit(1);
+        const auto first = _zone.Units().FindUnit(firstId);
+        ASSERT_TRUE(first);
+        EXPECT_EQ(first->GetVariant(), std::to_underlying(Common::EMonsterKind::Cat)) << "약·중·강을 번갈아 세운다";
+
+        (void)first->Get<CombatComponent>().WLock()->TakeDamage(1000, start);
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 2s, &_zone});
+        EXPECT_TRUE(_zone.Units().FindUnit(firstId)) << "시체로 남아 있다";
+
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 3s, &_zone});
+        EXPECT_FALSE(_zone.Units().FindUnit(firstId)) << "시체를 치웠다";
+        EXPECT_FALSE(_zone.Aoi()->Contains(firstId)) << "시야에서도 빠졌다";
+        EXPECT_FALSE(spawner.GetSlotUnit(1).IsValid());
+
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 7999ms, &_zone});
+        EXPECT_FALSE(spawner.GetSlotUnit(1).IsValid()) << "다시 세우기 전";
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 8s, &_zone});
+        const auto secondId = spawner.GetSlotUnit(1);
+        ASSERT_TRUE(secondId.IsValid());
+        EXPECT_NE(secondId, firstId) << "같은 객체를 되살리지 않고 새 unitId 로 세운다";
+        const auto second = _zone.Units().FindUnit(secondId);
+        ASSERT_TRUE(second);
+        EXPECT_FALSE(second->IsDead());
+        EXPECT_EQ(second->GetVariant(), std::to_underlying(Common::EMonsterKind::Cat));
+        EXPECT_EQ(spawner.GetSpawnedTotal(), 4u);
+        EXPECT_EQ(spawner.GetDespawnedTotal(), 1u);
+    }
+
     TEST_F(AttackTest, ZoneTickPutsUnitsOnTheGridAndRevivesDeadPlayers)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);

@@ -114,18 +114,6 @@ namespace
             _zone.NotifyNear(_self.GetUnitId(), Common::Z2CMoveNotify{_self.GetUnitId(), clamped});
         }
 
-        void Respawn(const Common::Position home) override
-        {
-            int32_t hp = 0;
-            {
-                auto combat = _self.Get<CombatComponent>().WLock();
-                combat->Revive();
-                hp = combat->GetHp();
-            }
-            _self.Get<MoveComponent>().WLock()->Teleport(home.x, home.y);
-            _zone.NotifyNear(_self.GetUnitId(), Common::Z2CRespawnNotify{_self.GetUnitId(), home, hp});
-        }
-
     private:
         Zone& _zone;
         Unit& _self;
@@ -146,7 +134,6 @@ void MonsterAiComponent::OnTick(Unit& owner, const UnitTickContext& context)
     const Senses senses{
         owner.GetPosition(),
         combat->IsDead(),
-        combat->CanRevive(context.now, _spec.respawnDelay),
         context.deltaSeconds,
     };
 
@@ -178,16 +165,6 @@ const Bt::Node<MonsterAiComponent::Context>& MonsterAiComponent::Tree()
 
         // ── 죽음 ──
         const Node isDead = Bt::Condition<Context>([](const Context& c) { return c.senses.dead; });
-        const Node canRevive = Bt::Condition<Context>([](const Context& c) { return c.senses.canRevive; });
-        const Node respawn = [](Context& c)
-        {
-            c.world.Respawn(c.ai._home);
-            c.ai._target = {};
-            c.ai._returning = false;
-            c.ai._aggro = {};
-            c.activity = EMonsterActivity::Idle;
-            return EStatus::Running;
-        };
         const Node stayDead = [](Context& c)
         {
             c.activity = EMonsterActivity::Dead;
@@ -289,7 +266,7 @@ const Bt::Node<MonsterAiComponent::Context>& MonsterAiComponent::Tree()
         };
 
         return Bt::Selector<Context>(
-            Bt::Sequence<Context>(isDead, Bt::Selector<Context>(Bt::Sequence<Context>(canRevive, respawn), stayDead)),
+            Bt::Sequence<Context>(isDead, stayDead),
             Bt::Sequence<Context>(keepOrFindTarget, withinLeash,
                                   Bt::Selector<Context>(Bt::Sequence<Context>(inAttackRange, attack), chase)),
             Bt::Sequence<Context>(awayFromHome, returnHome),

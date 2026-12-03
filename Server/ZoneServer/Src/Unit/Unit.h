@@ -107,6 +107,9 @@ public:
     // 처음 보는 사람에게 보낼 모습(Z2CUnitAppear 한 줄).
     [[nodiscard]] Common::UnitAppearInfo Describe() const;
 
+    // 종류 안의 모양(UnitAppearInfo::variant). 몬스터는 종류 번호, 기본은 0.
+    [[nodiscard]] virtual uint8_t GetVariant() const noexcept { return 0; }
+
     // **TICK 레인에서, 다른 유닛들과 동시에 불린다**(UnitContainer::Tick 이 병렬로 돈다).
     // 기본은 채워진 칸을 0번부터 차례로 돌린다(틱 없는 칸은 건너뛴다). 파생은 칸 밖의 일(우편 만료 등)을 덧붙인다.
     virtual void Tick(const UnitTickContext& context);

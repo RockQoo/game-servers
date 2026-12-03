@@ -147,6 +147,7 @@ copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
     <ClInclude Include="Src\Monster\MonsterAiComponent.h" />
     <ClInclude Include="Src\Monster\Monster.h" />
     <ClInclude Include="Src\Zone\CombatResolver.h" />
+    <ClInclude Include="Src\Zone\MonsterSpawner.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\pch.cpp">
@@ -178,6 +179,7 @@ copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
     <ClCompile Include="Src\Monster\MonsterAiComponent.cpp" />
     <ClCompile Include="Src\Monster\Monster.cpp" />
     <ClCompile Include="Src\Zone\CombatResolver.cpp" />
+    <ClCompile Include="Src\Zone\MonsterSpawner.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

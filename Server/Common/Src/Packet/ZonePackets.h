@@ -49,16 +49,17 @@ namespace Common
         SERIALIZE_FIELDS(unitId, position)
     };
 
-    // 시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 25바이트).
+    // 시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 26바이트).
     struct UnitAppearInfo
     {
         UnitId unitId;
         EUnitKind kind{};
+        uint8_t variant{};   // 종류 안의 모양. 몬스터는 EMonsterKind, 플레이어는 0
         Position position;
         int32_t hp{};
         int32_t maxHp{};
 
-        SERIALIZE_FIELDS(unitId, kind, position, hp, maxHp)
+        SERIALIZE_FIELDS(unitId, kind, variant, position, hp, maxHp)
     };
 
     // 공격 한 번의 결과. 대상 둘레에 보낸다. targetHp 가 0 이면 이 공격으로 죽었다.
@@ -104,7 +105,7 @@ namespace Common
     {
         static constexpr PacketId kPacketId = PacketId::Z2CUnitAppear;
 
-        // 한 통에 싣는 상한. 25바이트 x 256 = 6.4KB 로 프레임 본문 상한(8KB)과 릴레이 봉투 안에 들어간다.
+        // 한 통에 싣는 상한. 26바이트 x 256 = 6.7KB 로 프레임 본문 상한(8KB)과 릴레이 봉투 안에 들어간다.
         // 더 많으면 보내는 쪽이 나눠 보낸다.
         static constexpr size_t kMaxUnits = 256;
 

@@ -72,6 +72,9 @@ public:
 
     void Revive() noexcept { _hp = _maxHp; }
 
+    // 마지막으로 죽은 시각. 살아 있으면 의미 없다(시체를 언제 치울지 정하는 데 쓴다).
+    [[nodiscard]] Clock::time_point GetDiedAt() const noexcept { return _diedAt; }
+
     // 쿨다운이 끝났으면 지금부터 다시 세고 true. 1단계(판정)에서 공격한 쪽이 부른다.
     [[nodiscard]] bool TryUseSkill(const Common::ESkill skill, const Clock::time_point now,
                                    const std::chrono::milliseconds cooldown) noexcept

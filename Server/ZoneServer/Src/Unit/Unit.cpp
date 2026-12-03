@@ -38,7 +38,7 @@ Common::UnitAppearInfo Unit::Describe() const
         maxHp = reader->GetMaxHp();
     }
 
-    return Common::UnitAppearInfo{_unitId, static_cast<Common::EUnitKind>(std::to_underlying(_type)),
+    return Common::UnitAppearInfo{_unitId, static_cast<Common::EUnitKind>(std::to_underlying(_type)), GetVariant(),
                                   GetPosition(), hp, maxHp};
 }
 
