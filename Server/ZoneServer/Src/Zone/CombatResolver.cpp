@@ -85,8 +85,8 @@ void CombatResolver::Resolve(const Clock::time_point now)
         }
 
         // 적용할 때 공격자가 죽어 있으면 그 적중은 버린다(서로 죽이는 공격이 같은 틱에 판정되면 먼저 적용된 쪽만 들어간다).
-        // 지금은 지연이 0이라 "같은 Resolve 의 앞선 적중"만 해당한다. hitDelayMs 를 쓰게 되면 날아가던 공격도 버려지므로
-        // 그때 다시 정한다. 존을 떠난 공격자는 판정 때 살아 있었으므로 그대로 들어간다.
+        // 지금은 지연이 0이라 같은 Resolve 의 앞선 적중으로 죽은 경우와, 판정(BASIC)과 적용(TICK) 사이의 Resolve 에서 죽은
+        // 경우가 해당한다. hitDelayMs 를 쓰게 되면 날아가던 공격도 버려지므로 그때 다시 정한다. 존을 떠난 공격자는 판정 때 살아 있었으므로 그대로 들어간다.
         if (const auto attacker = _zone.Units().FindUnit(hit.attacker); attacker && attacker->IsDead())
         {
             continue;

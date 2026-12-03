@@ -164,10 +164,6 @@ public:
         return std::unique_lock(_contentGate);
     }
 
-    // 퇴장(BASIC)이 부른다. 잠금은 걸려 있어도 그대로 둔다 -- 지운 유닛이 이번 틱 끝까지
-    // 살아 있는 동안 새 변경을 만들지 않게 한다.
-    void FreezeContent() noexcept { _crossingZone.store(true, std::memory_order_release); }
-
     // **퇴장(BASIC)이 지우기 직전에 부른다.** 변경을 얼리고, 이유가 존 이동이면 시야 갱신(TICK)이 지운 목록을 볼 때
     // 사라짐 대신 고스트로 바꿔 끼우도록 표시한다. 이유를 표시로 옮기는 자리는 여기 하나다(테스트도 이것을 부른다).
     void PrepareLeave(const Common::ELeaveReason reason) noexcept
@@ -195,6 +191,10 @@ protected:
     }
 
 private:
+    // PrepareLeave 만 부른다(이유를 표시로 옮기는 자리를 하나로 둔다). 잠금은 걸려 있어도 그대로 둔다 -- 지운 유닛이
+    // 이번 틱 끝까지 살아 있는 동안 새 변경을 만들지 않게 한다.
+    void FreezeContent() noexcept { _crossingZone.store(true, std::memory_order_release); }
+
     const Common::UnitId _unitId;
     const EType _type;
     Common::ZoneId _zoneId;

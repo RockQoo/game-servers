@@ -18,6 +18,7 @@ public sealed class Bot(int index, string name, Options options)
     private const float MoveSpeed = 30f;
     private const float LootDetourRange = 25f;
     private const float MonsterChaseRange = 30f;
+    private const double PickupLostSeconds = 5.0;   // 이만큼 지나도 결과가 없는 줍기는 잃은 것으로 본다(지연 짝 맞추기용)
 
     private readonly Random random_ = new(index * 7919 + Environment.TickCount);
     private readonly Stopwatch clock_ = Stopwatch.StartNew();
@@ -279,6 +280,12 @@ public sealed class Bot(int index, string name, Options options)
 
         // 보낸 순서대로 하나씩 짝짓는다. 같은 봇의 줍기는 한 레인에서 순서대로 처리되고 요청마다 결과가 하나 온다.
         // 다시 보내기 시각(pickupSentAt_)과 따로 든다 -- 그건 룻이 사라지면 지워지고 다시 보내면 덮여 짝이 틀어진다.
+        // 결과가 오지 않은 요청(연결·링크 문제)이 하나라도 남으면 이후 짝이 계속 밀린다. 너무 오래된 것은 잃은 것으로 버린다.
+        while (pickupPending_.TryPeek(out var stale) && Now - stale > PickupLostSeconds)
+        {
+            pickupPending_.Dequeue();
+        }
+
         if (pickupPending_.TryDequeue(out var sentAt))
         {
             Stats.AddPickupLatency(TimeSpan.FromSeconds(Now - sentAt));
