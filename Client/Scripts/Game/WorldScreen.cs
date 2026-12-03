@@ -60,6 +60,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private Camera3D camera_ = null!;
     private Node3D actors_ = null!;
+    private AoiOverlay aoi_ = null!;
     private CharacterView? mine_;
     private Hud hud_ = null!;
 
@@ -114,6 +115,8 @@ public partial class WorldScreen : Node, IPacketScreen
         AddChild(world);
         Scenery.AddSkyAndSun(world);
         BuildGround(world);
+        aoi_ = new AoiOverlay(WorldScale);
+        world.AddChild(aoi_);
         actors_ = new Node3D();
         world.AddChild(actors_);
         camera_ = new Camera3D { Fov = 55 };
@@ -653,6 +656,8 @@ public partial class WorldScreen : Node, IPacketScreen
         // 줍기는 손으로 움직일 때도 저절로 한다(룻 위로 걸어가면 줍는다).
         TryPickupNearby(now);
 
+        // 서버가 격자에 넣는 좌표는 서버가 확인한 좌표다. 아직 없으면 내 좌표로.
+        aoi_.Follow(float.IsNaN(serverX_) ? x_ : serverX_, float.IsNaN(serverY_) ? y_ : serverY_, zoneId_);
         UpdateCamera(dt);
         hud_.Refresh(x_, y_, serverX_, serverY_, rttMs_, others_.Count, tour_);
     }
@@ -691,6 +696,12 @@ public partial class WorldScreen : Node, IPacketScreen
             case Key.F2:
                 tour_ = !tour_;
                 hud_.AddSystemLine(tour_ ? "자동 순회를 켰습니다. 존 1→2→4→3을 돕니다. (F2로 끄기)" : "자동 순회를 껐습니다.");
+                break;
+            case Key.F3:
+                aoi_.Visible = !aoi_.Visible;
+                hud_.AddSystemLine(aoi_.Visible
+                    ? "시야 격자를 켰습니다. 빨강 내 칸, 노랑 Near(지금 보이는 범위), 파랑 Far(서버에 아직 없음)."
+                    : "시야 격자를 껐습니다.");
                 break;
         }
     }
