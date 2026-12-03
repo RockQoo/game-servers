@@ -22,7 +22,8 @@ public sealed class Bot(int index, string name, Options options)
     private readonly Random random_ = new(index * 7919 + Environment.TickCount);
     private readonly Stopwatch clock_ = Stopwatch.StartNew();
     private readonly Dictionary<long, Unit> units_ = [];
-    private readonly Dictionary<long, double> pickupSentAt_ = [];
+    private readonly Dictionary<long, double> pickupSentAt_ = [];   // 룻마다 마지막으로 보낸 시각(다시 보내기 간격용)
+    private readonly Queue<double> pickupPending_ = [];             // 보낸 줍기의 시각, 보낸 순서대로(결과 하나에 하나씩 짝)
     private readonly double[] skillReadyAt_ = [0, 0];
 
     private GameLink? link_;
@@ -263,6 +264,7 @@ public sealed class Bot(int index, string name, Options options)
         zoneId_ = zoneId;
         units_.Clear();
         pickupSentAt_.Clear();
+        pickupPending_.Clear();
         lastSelfConfirmAt_ = Now;
         Send(PacketId.C2ZMove, Packets.Move(x_, y_));
     }
@@ -274,11 +276,11 @@ public sealed class Bot(int index, string name, Options options)
             return;
         }
 
-        // 가장 오래 기다린 줍기 하나를 이 결과의 짝으로 본다(같은 봇의 요청은 한 레인에서 순서대로 처리된다).
-        if (pickupSentAt_.Count > 0)
+        // 보낸 순서대로 하나씩 짝짓는다. 같은 봇의 줍기는 한 레인에서 순서대로 처리되고 요청마다 결과가 하나 온다.
+        // 다시 보내기 시각(pickupSentAt_)과 따로 든다 -- 그건 룻이 사라지면 지워지고 다시 보내면 덮여 짝이 틀어진다.
+        if (pickupPending_.TryDequeue(out var sentAt))
         {
-            var oldest = pickupSentAt_.MinBy(pair => pair.Value);
-            Stats.AddPickupLatency(TimeSpan.FromSeconds(Now - oldest.Value));
+            Stats.AddPickupLatency(TimeSpan.FromSeconds(Now - sentAt));
         }
 
         if (errorCode != 0)
@@ -411,6 +413,12 @@ public sealed class Bot(int index, string name, Options options)
                 continue;
             }
 
+            // 경계 너머(다른 존) 몬스터는 고스트라 보이기만 하고 때릴 수 없다(서버가 대상 없음으로 거절한다). 클라이언트와 같다.
+            if (kind == UnitKind.Monster && ZoneLayout.ZoneIdOf(unit.X, unit.Y) != zoneId_)
+            {
+                continue;
+            }
+
             var distance = MathF.Sqrt(((unit.X - x_) * (unit.X - x_)) + ((unit.Y - y_) * (unit.Y - y_)));
             if (distance < bestDistance)
             {
@@ -459,6 +467,7 @@ public sealed class Bot(int index, string name, Options options)
             }
 
             pickupSentAt_[unitId] = now;
+            pickupPending_.Enqueue(now);
             Send(PacketId.C2ZPickup, Packets.Pickup(unitId));
             Interlocked.Increment(ref Stats.PickupsSent);
         }

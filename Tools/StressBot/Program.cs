@@ -57,9 +57,10 @@ var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(
 Console.WriteLine($"[stress] 봇이 받은 결과 -- 골드 합 {goldBots.Sum(bot => bot.Gold)}(봇 {goldBots.Count}명), 아이템(종류:개수) {string.Join(",", items)}");
 Console.WriteLine($"[stress] DB 확인: Tools/StressBot/check-db.ps1 -Prefix {options.Prefix}");
 
-var failed = Stats.Entered < options.Bots || maxSilent > options.StallSeconds;
+// 시험 중에 서버가 끊은 연결도 실패다(끝낼 때 봇이 스스로 닫는 것은 세지 않는다).
+var failed = Stats.Entered < options.Bots || maxSilent > options.StallSeconds || Stats.Disconnected > 0;
 Console.WriteLine(failed
-    ? $"[stress] 실패: 입장 {Stats.Entered}/{options.Bots}, 이동 확인 최대 공백 {maxSilent:F1}초"
+    ? $"[stress] 실패: 입장 {Stats.Entered}/{options.Bots}, 이동 확인 최대 공백 {maxSilent:F1}초, 끊김 {Stats.Disconnected}"
     : "[stress] 통과");
 return failed ? 1 : 0;
 
