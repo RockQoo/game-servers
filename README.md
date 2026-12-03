@@ -198,7 +198,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 
 ## 성능과 문제 해결 기록 (Docs)
 
-부하에서 찾은 병목과 고친 과정을 [Docs/](Docs/index.html)에 HTML로 정리했습니다. 문서마다 **기존 문제 → 원인(이전 코드) → 개선(지금 코드) → 결과(측정 조건 포함)** 순서이고, 여기에는 요점만 적습니다.
+부하에서 찾은 병목과 고친 과정은 [Docs/](Docs/index.html)에 HTML로 따로 정리했습니다. 문서마다 **기존 문제 → 원인(이전 코드) → 개선(지금 코드) → 결과(측정 조건 포함)** 순서이고 구조 그림이 있습니다. 여기에는 한 줄 요약만 둡니다.
 성능 개선은 개선 전 커밋을 같은 조건(봇 수, 시간, 설정, 측정 시점)으로 다시 재서 비교합니다. 부하 벤치는 `Tools/StressBot/bench.ps1`입니다.
 
 | 문서 | 기존 문제 | 개선 | 결과 |
@@ -207,113 +207,6 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 | [시야 Near/Far](Docs/near-far.html) | 3x3 시야가 좁고, 5x5로 넓히면 받는 사람 **x2.36** | 바깥 테두리(Far)는 4틱에 한 번, 전투는 죽음·부활만 | 5x5를 보면서 받는 사람 **x0.57** (60.6 → 34.4명) |
 | [고스트](Docs/ghost.html) | 존 경계 바로 옆에서도 옆 존이 안 보이고, 건너면 한꺼번에 나타남 | 경계 띠 50 안의 유닛을 World 경유로 옆 존에 복제 | 지연 평균 **0.11ms**, p99 0.3~0.4ms(한 PC) |
 | [복사 비용·링크 봉투](Docs/copy-cost.html) | 패킷 안 목록·문자열을 핸들러에서 다시 복사, 같은 키 두 번 찾기 | `&&`로 받아 옮기기, `try_emplace`·`extract`, 링크마다 봉투 하나 | 측정 전 |
-
-### 송신 묶기 — 프레임마다 하던 일을 묶음마다
-
-**기존 문제.** 봇 500명에서 이동 확인이 최대 187초 늦게 왔습니다. 데드락을 의심해 World 덤프를 16초 간격으로 두 번 떴더니,
-락을 기다리는 스레드는 0개였고 World → Gateway 연결 하나의 송신 큐가 **445만 → 1,313만 프레임**으로 늘고 있었습니다.
-
-**원인.** 다른 스레드가 보낸 프레임마다 I/O 스레드로 일을 하나씩 넘기고(`Post`), 프레임마다 `WSASend`를 한 번씩 불렀습니다.
-
-이전 (`ff352d4^`, `Session.cpp`):
-
-```cpp
-void Session::Enqueue(std::vector<byte> frame)
-{
-    // 프레임 하나마다 힙 할당 + 워커로 Post 하나
-    _worker.Post([self = shared_from_this(), frame = std::move(frame)]() mutable
-    {
-        self->_sendQueue.push_back(std::move(frame));
-        if (!self->_writing)
-        {
-            self->DoWrite();   // 큐 맨 앞 프레임 하나를 WSASend
-        }
-    });
-}
-```
-
-개선 (지금 `Session.cpp`): 어느 스레드든 잠금 안에서 버퍼에 **이어 붙이기만** 하고, 워커는 쌓인 것 전부를 `WSASend` 한 번에 보냅니다.
-
-```cpp
-void Session::Enqueue(const std::span<const byte> frames)
-{
-    bool needFlush = false;
-    {
-        const std::lock_guard<std::mutex> lock(_pendingMutex);
-        _pending.insert(_pending.end(), frames.begin(), frames.end());
-        needFlush = !_flushPosted;   // Flush 가 이미 걸려 있으면 넘기지 않는다
-        _flushPosted = true;
-    }
-    if (needFlush)
-    {
-        _worker.Post([self = shared_from_this()] { self->Flush(); });   // 묶음마다 한 번
-    }
-}
-```
-
-**2단계: 이동 통지를 틱마다.** 그래도 남은 멈춤의 뿌리는 Zone이 이동 통지를 **입력마다, 받는 사람마다 한 통**씩 만들던 것이었습니다
-(몰린 곳에서는 통지 한 번에 300명 넘게). 이전에는 이동 패킷을 받자마자 `NotifyNear`를 불렀고, 지금은 BASIC이 요청만 기록하고
-존 틱 끝(`Zone::UpdateAoi`)이 이번 틱에 확정된 위치를 받는 사람별 목록 하나로 모읍니다.
-
-```cpp
-// 이전 (cc61e88^, MoveComponent::HandleMove): 입력마다 바로 둘레 전원에게
-context.zone.NotifyNear(context.player.GetUnitId(), Common::Z2CMoveNotify{context.player.GetUnitId(), packet.move});
-
-// 지금 (Zone::UpdateAoi): 틱마다 한 번, 받는 사람별 묶음에 한 줄씩
-aoi->ForEachVisible(unit.GetUnitId(), [&](const Unit& observer, const AoiGrid::ERange range)
-{
-    if (const auto session = receiverOf(observer))
-    {
-        batches[*session].moves.push_back(entry);
-    }
-});
-```
-
-**결과** (봇 500명, 240초, 같은 조건):
-
-| 항목 | 처음 | 송신 묶기 후 | + 이동 통지 틱 묶기 |
-|---|---|---|---|
-| 판정 | 실패 | 실패 | **통과** |
-| 이동 확인 최대 공백 | 187초 | 40초 | **3초 미만** (STALL 0) |
-| World → Gateway 송신 적체 | 1,313만 프레임 | 2,400만 프레임 | **0** (최대 308) |
-| WorldServer 메모리 | 5.4 GB | 약 1 GB | **16 MB** |
-| CPU 시간 (Gateway / World) | 477초 / 747초 | 345초 / 308초 | **47초 / 38초** |
-| 처치 수 | 21 | 36 | **468** |
-
-같은 테스트(작은 프레임 20만 개) 송신은 1,720ms → 150ms(약 11배)입니다. 대가는 다른 사람의 이동이 최대 한 틱(50ms) 늦게 나가는 것이고, 클라이언트 보간이 메웁니다.
-
-### 시야 Near/Far — 넓게 보되 먼 것은 덜 자주
-
-```
- F F F F F      N = Near(3x3): 이동 틱마다(50ms), 공격·피격까지
- F N N N F      F = Far(5x5 테두리): 이동 4틱마다(200ms) 마지막 위치만, 죽음·부활만
- F N 나 N F
- F N N N F      한 칸 = 25 x 25, 존 한 변 200 = 8칸
- F F F F F
-```
-
-| 이동 한 번당 받는 사람 (200명 고른 분포) | 명 | 배율 |
-|---|---|---|
-| 존 전체 (AOI 전) | 200 | |
-| 5x5 전부 틱마다 | 60.6 | 기준 |
-| **Near + Far(1/4)** | **34.4** | **x0.57** |
-| Near 3x3만 (이전) | 25.7 | x0.42 |
-
-Far에서 Near로 들어오면 출현 통지를 다시 보내 그동안 받지 않은 피격(HP)을 맞춥니다(`AoiGrid::MoveResult::promoted`).
-클라이언트는 위치가 오는 간격을 재서 따라가는 시간을 0.1~0.3초로 맞춰, Far의 200ms 간격이 끊겨 보이지 않게 합니다.
-
-### 고스트 — 존 경계 너머 보이기
-
-```
- 보내는 존 (TICK)            World (링크 레인)                   받는 존 (LB → TICK)
- 경계 띠 50 안 유닛 전부  ─▶  같은 채널의 옆 존 찾기(대각선 포함) ─▶  GhostUnit 을 시야 격자에 넣음
- Z2WGhostSync (틱마다)        그 존 근처 것만 걸러 W2ZGhostSync       → 평소 Near/Far 통지가 그대로 흐름
-```
-
-바뀐 것만이 아니라 **상태 통째로** 보내 하나가 빠져도 다음 틱에 저절로 맞고, 스냅샷에서 빠진 고스트는 지웁니다.
-존을 건너는 순간에는 고스트 자리에 진짜 유닛을 끼워(`AoiGrid::Replace`) 보던 사람에게 사라짐·출현이 가지 않습니다.
-지연은 한 PC에서 평균 0.11ms, p99 0.3~0.4ms, 최대 4.2ms(존 4개, 274구간, 16만여 조각)로 한 틱(50ms)에 비해 작습니다.
-켜고 끈 부하 비교(World CPU·송신량)는 아직 재지 않았습니다.
 
 ---
 
