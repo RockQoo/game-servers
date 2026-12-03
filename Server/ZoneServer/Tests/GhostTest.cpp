@@ -276,7 +276,7 @@ namespace
         Forget();
 
         leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);   // 경계를 넘은 자리에서
-        leaver->MarkLeftByHandoff();
+        leaver->PrepareLeave(Common::ELeaveReason::Handoff);
         _zone.Units().RemoveUnit(leaver->GetUnitId());                  // 존 이동으로 빠졌다
         Tick();
         EXPECT_FALSE(Of(watcher).Lost(5)) << "사라지지 않고 고스트로 남는다";
@@ -305,7 +305,7 @@ namespace
         leaver->Get<MoveComponent>().WLock()->RequestMove(96.0f, 50.0f);   // 경계 너머로 걷는다
         Tick();                                                             // 틱이 경계 넘음을 신고한다
         EXPECT_EQ(_zone.TakeCrossings().size(), 1u);
-        leaver->MarkLeftByHandoff();                                        // World 가 존 이동 퇴장을 지시했다
+        leaver->PrepareLeave(Common::ELeaveReason::Handoff);   // World 가 존 이동 퇴장을 지시했다
         _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
         EXPECT_FALSE(Of(watcher).Lost(5)) << "존 이동으로 떠난 사람은 사라지지 않고 고스트로 남는다";
@@ -321,6 +321,7 @@ namespace
         Forget();
 
         leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);
+        leaver->PrepareLeave(Common::ELeaveReason::Disconnect);
         _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
         EXPECT_TRUE(Of(watcher).Lost(5));
@@ -335,6 +336,7 @@ namespace
         Tick();
         Forget();
 
+        leaver->PrepareLeave(Common::ELeaveReason::Disconnect);
         _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
         EXPECT_TRUE(Of(watcher).Lost(5));

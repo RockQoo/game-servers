@@ -98,11 +98,7 @@ void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Com
         // 그 전송이 끝날 때까지 기다리고, 그 뒤에 열리는 변경은 얼어 있는 것을 보고 멈춘다.
         // 그래서 아래 퇴장 완료가 이 사람의 마지막 변경보다 먼저 나가지 않는다.
         const auto contentLock = player->LockContentExclusive();
-        player->FreezeContent();
-        if (packet.reason == Common::ELeaveReason::Handoff)
-        {
-            player->MarkLeftByHandoff();   // 시야 갱신이 사라짐 대신 고스트로 바꿔 끼운다
-        }
+        player->PrepareLeave(packet.reason);   // 존 이동이면 시야 갱신이 사라짐 대신 고스트로 바꿔 끼운다
         _zone->Units().RemoveUnit(unitId);
 
         LOG.Info(ELogCategory::Zone, "플레이어 퇴장")

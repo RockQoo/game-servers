@@ -5,6 +5,7 @@
 #include "Unit/UnitComponent.h"
 
 #include "Server/Common/Src/Ids.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 #include "Server/Core/Src/Network/SessionId.h"
 
@@ -167,8 +168,16 @@ public:
     // 살아 있는 동안 새 변경을 만들지 않게 한다.
     void FreezeContent() noexcept { _crossingZone.store(true, std::memory_order_release); }
 
-    // 존 이동으로 빠졌다는 표시. 퇴장(BASIC)이 지우기 전에 세우고, 시야 갱신(TICK)이 지운 목록을 볼 때 읽는다.
-    void MarkLeftByHandoff() noexcept { _leftByHandoff.store(true, std::memory_order_release); }
+    // **퇴장(BASIC)이 지우기 직전에 부른다.** 변경을 얼리고, 이유가 존 이동이면 시야 갱신(TICK)이 지운 목록을 볼 때
+    // 사라짐 대신 고스트로 바꿔 끼우도록 표시한다. 이유를 표시로 옮기는 자리는 여기 하나다(테스트도 이것을 부른다).
+    void PrepareLeave(const Common::ELeaveReason reason) noexcept
+    {
+        FreezeContent();
+        if (reason == Common::ELeaveReason::Handoff)
+        {
+            _leftByHandoff.store(true, std::memory_order_release);
+        }
+    }
 
     [[nodiscard]] bool LeftByHandoff() const noexcept { return _leftByHandoff.load(std::memory_order_acquire); }
 
