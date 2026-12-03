@@ -53,9 +53,9 @@ void Zone::Tick(const UnitTickContext& context)
 
 void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
 {
-    // 받는 사람마다 이번 틱의 사라짐·출현·이동을 한 통씩으로 모은다. 같은 틱에 나갔다 다시 들어온 유닛은
-    // 사라짐이 먼저 나가야 하므로 목록을 따로 들고 사라짐 -> 출현 -> 이동 순으로 보낸다(처음 보는 유닛의 이동이
-    // 출현보다 먼저 가면 받는 쪽이 버린다).
+    // 받는 사람마다 이번 틱의 사라짐·출현·이동을 한 통씩으로 모은다. 목록을 따로 들고 사라짐 -> 출현 -> 이동 순으로
+    // 보낸다(처음 보는 유닛의 이동이 출현보다 먼저 가면 받는 쪽이 버린다). 같은 틱에 사라짐 -> 출현이면 그 순서
+    // 그대로 맞고, 출현 -> 사라짐이면 사라짐을 넣을 때 앞의 출현을 지워 마지막 상태(안 보임)가 남게 한다.
     struct Batch
     {
         std::vector<Common::UnitId> disappeared;
@@ -86,7 +86,9 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     {
         if (const auto session = receiverOf(observer))
         {
-            batches[*session].disappeared.push_back(subjectId);
+            auto& batch = batches[*session];
+            std::erase_if(batch.appeared, [subjectId](const auto& info) { return info.unitId == subjectId; });
+            batch.disappeared.push_back(subjectId);
         }
     };
 

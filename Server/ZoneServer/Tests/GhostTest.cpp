@@ -27,6 +27,21 @@ namespace
         std::vector<Common::UnitMove> moves;
         std::vector<Common::Z2CAttackNotify> attacks;
         std::vector<Common::Z2CRespawnNotify> respawns;
+        std::vector<std::pair<UnitId, bool>> visibility;   // 받은 순서대로 (유닛, 출현이면 true)
+
+        // 받은 출현·사라짐을 순서대로 적용했을 때 마지막에 보이는가.
+        [[nodiscard]] bool VisibleAtEnd(const int64_t id) const
+        {
+            bool visible = false;
+            for (const auto& [unitId, appear] : visibility)
+            {
+                if (unitId == UnitId{id})
+                {
+                    visible = appear;
+                }
+            }
+            return visible;
+        }
 
         [[nodiscard]] bool Saw(const int64_t id) const
         {
@@ -67,6 +82,10 @@ namespace
                 Common::Z2CUnitAppear packet{};
                 ASSERT_TRUE(Common::FromBytes(packet, payload));
                 to.appeared.append_range(packet.units);
+                for (const auto& info : packet.units)
+                {
+                    to.visibility.emplace_back(info.unitId, true);
+                }
                 break;
             }
             case PacketId::Z2CUnitDisappear:
@@ -74,6 +93,10 @@ namespace
                 Common::Z2CUnitDisappear packet{};
                 ASSERT_TRUE(Common::FromBytes(packet, payload));
                 to.disappeared.append_range(packet.unitIds);
+                for (const auto unitId : packet.unitIds)
+                {
+                    to.visibility.emplace_back(unitId, false);
+                }
                 break;
             }
             case PacketId::Z2CMoveNotify:
@@ -310,6 +333,35 @@ namespace
         Tick();
         EXPECT_TRUE(Of(watcher).Lost(5));
         EXPECT_FALSE(_zone.IsGhost(UnitId{5}));
+    }
+
+    // 한 틱에 옆 존 조각 두 틱 분량(있음 -> 없음)이 몰려 와도 받는 사람이 본 마지막 상태는 "없음"이다(리뷰 R02·C1-02).
+    TEST_F(GhostTest, AppearThenDisappearInOneTickEndsInvisible)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        Tick();
+        Forget();
+
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Sync({});
+        Tick();
+        EXPECT_FALSE(Of(watcher).VisibleAtEnd(kMonster)) << "출현 뒤 사라짐이 순서대로 적용되어야 한다";
+        EXPECT_FALSE(_zone.IsGhost(UnitId{kMonster}));
+    }
+
+    // 사라짐 뒤 다시 출현(같은 틱)은 마지막에 보인다.
+    TEST_F(GhostTest, DisappearThenAppearInOneTickEndsVisible)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        Sync({});
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        EXPECT_TRUE(Of(watcher).VisibleAtEnd(kMonster));
+        EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
     }
 
     // 옆 존의 전투 통지는 그 고스트를 보는 사람에게 같은 범위로 간다: 공격·피격은 Near 만, 부활은 Far 까지.
