@@ -26,9 +26,8 @@ public:
                          const std::span<const byte> payload);
 
 private:
-    // 모델 변경도 DB 저장도 없는 것만 여기 남는다 -- 브로드캐스트가 전부라 UnitOfWork 를
-    // 열지 않으므로 콘텐츠 파일로 뺄 것이 없다. UoW 를 여는 콘텐츠는 자기 파일을 갖는다
-    // (PlayerMail 이 그 예).
-    static void HandleMove(const PlayerContext& context, const Common::C2ZMove& packet);
+    // 모델도 컴포넌트도 바꾸지 않고 DB 저장도 없는 것만 여기 남는다 -- 브로드캐스트가 전부라
+    // UnitOfWork 를 열지 않으므로 콘텐츠 파일로 뺄 것이 없다. UoW 를 여는 콘텐츠는 자기 파일을 갖고
+    // (PlayerMail 이 그 예), 컴포넌트의 패킷은 그 컴포넌트가 받는다(MoveComponent::HandleMove).
     static void HandleChat(const PlayerContext& context, Common::C2ZChat&& packet);
 };

@@ -59,7 +59,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         //
         // 클라이언트는 입장 통지를 받으면 시야를 비운다. 그래서 **통지 -> 이동 잠금 해제 -> 전체 시야** 순서다:
         // 잠금이 서 있는 동안은 이 사람에게 시야 변화가 나가지 않으므로, 통지보다 먼저 도착하는 출현이 없다.
-        player->Move().WLock()->Teleport(packet.head.x, packet.head.y);
+        player->Get<MoveComponent>().WLock()->Teleport(packet.head.x, packet.head.y);
         SendEnterZoneNotify(clientSessionId, playerId);
         player->EndZoneCrossing();
         _zone->SendFullView(*player);

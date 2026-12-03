@@ -1,0 +1,140 @@
+#include <gtest/gtest.h>
+
+#include "Player/Player.h"
+#include "Player/PlayerContext.h"
+#include "Unit/MoveComponent.h"
+#include "Unit/UnitComponent.h"
+#include "Zone/Zone.h"
+
+#include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Core/Src/Network/SessionHolder.h"
+
+// 유닛 컴포넌트 틀(칸, 틱 방식)과 이동 컴포넌트. 이동은 플레이어가 보내는 패킷 바이트를 같은 디스패처로 넣어 본다.
+namespace
+{
+    using namespace std::chrono_literals;
+
+    // 틱 방식마다 틀이 어느 함수를 부르는지만 센다. 칸 번호는 아무거나(이 테스트는 칸 하나만 직접 돌린다).
+    template <ETickMode TMode>
+    struct CountingComponent
+    {
+        static constexpr EUnitComponent kSlot = EUnitComponent::Move;
+        static constexpr ETickMode kTickMode = TMode;
+
+        void OnTick(Unit& /*owner*/, const UnitTickContext& /*context*/) { ++writeTicks; }
+        void OnTick(Unit& /*owner*/, const UnitTickContext& /*context*/) const { ++readTicks; }
+
+        static void Tick(Core::RwLocked<CountingComponent>& self, Unit& /*owner*/, const UnitTickContext& /*context*/)
+        {
+            ++self.WLock()->selfTicks;
+        }
+
+        mutable int32_t readTicks{};
+        int32_t writeTicks{};
+        int32_t selfTicks{};
+    };
+
+    class UnitComponentTest : public ::testing::Test
+    {
+    protected:
+        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y)
+        {
+            auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
+                                                   Common::PlayerId{id}, Common::ZoneId{1}, x, y,
+                                                   std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
+                                                   std::vector<Common::CurrencyInfo>{});
+            _zone.Units().AddUnit(player);
+            return player;
+        }
+
+        void SendMove(Player& player, const float x, const float y)
+        {
+            const auto payload = Common::ToBytes(Common::C2ZMove{Common::Position{x, y}});
+            _dispatcher.Dispatch(PacketId::C2ZMove, PlayerContext{player, _zone, PacketId::C2ZMove, payload}, payload);
+        }
+
+        void Tick() { _zone.Tick(UnitTickContext{0, 0.1f, std::chrono::steady_clock::now(), &_zone}); }
+
+        void SetUp() override { MoveComponent::RegisterHandlers(_dispatcher); }
+
+        Core::SessionHolder _worldLink;
+        Zone _zone{ZoneDef{Common::ZoneId{1}, 0.0f, 100.0f, 0.0f, 100.0f}, _worldLink};
+        PlayerPacketDispatcher _dispatcher;
+    };
+
+    template <ETickMode TMode>
+    [[nodiscard]] CountingComponent<TMode> TickOnce(Unit& owner)
+    {
+        UnitComponentSlot<CountingComponent<TMode>> slot;
+        slot.Tick(owner, UnitTickContext{});
+        return *slot.Get().RLock();
+    }
+
+    TEST_F(UnitComponentTest, EachTickModeCallsItsOwnEntryPoint)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+
+        const auto none = TickOnce<ETickMode::None>(*player);
+        EXPECT_EQ(none.readTicks + none.writeTicks + none.selfTicks, 0) << "틱 없는 칸은 아무것도 부르지 않는다";
+
+        const auto read = TickOnce<ETickMode::Read>(*player);
+        EXPECT_EQ(read.readTicks, 1);
+        EXPECT_EQ(read.writeTicks, 0);
+
+        const auto write = TickOnce<ETickMode::Write>(*player);
+        EXPECT_EQ(write.writeTicks, 1);
+        EXPECT_EQ(write.readTicks, 0);
+
+        const auto self = TickOnce<ETickMode::Self>(*player);
+        EXPECT_EQ(self.selfTicks, 1);
+        EXPECT_EQ(self.readTicks + self.writeTicks, 0);
+    }
+
+    TEST_F(UnitComponentTest, EveryUnitHasAMoveSlotAtItsStartPosition)
+    {
+        const auto player = AddPlayer(1, 12.0f, 34.0f);
+
+        ASSERT_NE(player->Find<MoveComponent>(), nullptr);
+        EXPECT_FLOAT_EQ(player->GetPosition().x, 12.0f);
+        EXPECT_FLOAT_EQ(player->GetPosition().y, 34.0f);
+    }
+
+    TEST_F(UnitComponentTest, MoveIsRecordedByThePacketAndAppliedOnTheNextTick)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+        Tick();   // 편입
+
+        SendMove(*player, 20.0f, 10.0f);
+        EXPECT_FLOAT_EQ(player->GetPosition().x, 10.0f) << "패킷은 요청만 기록한다";
+        EXPECT_TRUE(player->Get<MoveComponent>()->HasRequest());
+
+        Tick();
+        EXPECT_FLOAT_EQ(player->GetPosition().x, 20.0f);
+        EXPECT_FALSE(player->Get<MoveComponent>()->HasRequest());
+    }
+
+    TEST_F(UnitComponentTest, MoveOutsideTheZoneIsReportedOnceAndNotApplied)
+    {
+        const auto player = AddPlayer(1, 95.0f, 10.0f);
+        Tick();
+
+        SendMove(*player, 105.0f, 10.0f);
+        Tick();
+
+        EXPECT_FLOAT_EQ(player->GetPosition().x, 95.0f) << "위치 확정은 새 존이 한다";
+        EXPECT_TRUE(player->IsCrossingZone());
+        const auto crossings = _zone.TakeCrossings();
+        ASSERT_EQ(crossings.size(), 1u);
+        EXPECT_EQ(crossings.front().unitId, player->GetUnitId());
+        EXPECT_FLOAT_EQ(crossings.front().x, 105.0f);
+    }
+
+    TEST_F(UnitComponentTest, NonFiniteOrTooFarMoveIsDropped)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+
+        SendMove(*player, std::numeric_limits<float>::quiet_NaN(), 10.0f);
+        SendMove(*player, 10.0f + 100.1f, 10.0f);
+        EXPECT_FALSE(player->Get<MoveComponent>()->HasRequest());
+    }
+}

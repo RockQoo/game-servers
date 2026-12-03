@@ -24,7 +24,7 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
     _zone->Tick(context);
 
     // 경계를 넘은 사람은 **순회가 끝난 뒤에** 처리한다. 핸드오프 요청은 소켓 전송을
-    // 일으키는데, 병렬 순회 중에 그걸 하면 MoveModel 락을 쥔 채 post 하게 된다.
+    // 일으키는데, 병렬 순회 중에 그걸 하면 MoveComponent 잠금을 쥔 채 post 하게 된다.
     for (const auto& crossing : _zone->TakeCrossings())
     {
         RequestZoneTransfer(crossing.unitId, crossing.x, crossing.y);

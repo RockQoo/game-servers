@@ -68,14 +68,14 @@ namespace
             const Common::Position clamped{std::clamp(position.x, def.xMin, def.xMax - kEdge),
                                            std::clamp(position.y, def.yMin, def.yMax - kEdge)};
 
-            _self.Move().WLock()->Teleport(clamped.x, clamped.y);
+            _self.Get<MoveComponent>().WLock()->Teleport(clamped.x, clamped.y);
             _zone.NotifyNear(_self.GetUnitId(), Common::Z2CMoveNotify{_self.GetUnitId(), clamped});
         }
 
         void Respawn(const Common::Position home) override
         {
             _self.Combat().Revive();
-            _self.Move().WLock()->Teleport(home.x, home.y);
+            _self.Get<MoveComponent>().WLock()->Teleport(home.x, home.y);
             _zone.NotifyNear(_self.GetUnitId(), Common::Z2CRespawnNotify{_self.GetUnitId(), home, _self.Combat().GetHp()});
         }
 

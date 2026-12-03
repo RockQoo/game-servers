@@ -135,7 +135,7 @@ namespace
         const auto now = Clock::now();
 
         EXPECT_EQ(Attack(*player, monster->GetUnitId(), ESkill::Ranged, now).error(), EAttackReject::OutOfRange);
-        monster->Move().WLock()->Teleport(25.0f, 10.0f);
+        monster->Get<MoveComponent>().WLock()->Teleport(25.0f, 10.0f);
         EXPECT_TRUE(Attack(*player, monster->GetUnitId(), ESkill::Ranged, now)) << "헛손질은 쿨다운을 태우지 않는다";
         EXPECT_EQ(Attack(*player, monster->GetUnitId(), ESkill::Ranged, now + 999ms).error(), EAttackReject::Cooldown);
         EXPECT_TRUE(Attack(*player, monster->GetUnitId(), ESkill::Ranged, now + 1000ms));

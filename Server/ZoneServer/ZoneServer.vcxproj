@@ -118,7 +118,8 @@ copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
   <ItemGroup>
     <ClInclude Include="Src\pch.h" />
     <ClInclude Include="Src\Player\CurrencyModel.h" />
-    <ClInclude Include="Src\Unit\MoveModel.h" />
+    <ClInclude Include="Src\Unit\MoveComponent.h" />
+    <ClInclude Include="Src\Unit\UnitComponent.h" />
     <ClInclude Include="Src\Unit\Unit.h" />
     <ClInclude Include="Src\Unit\UnitContainer.h" />
     <ClInclude Include="Src\Zone\Zone.h" />
@@ -156,6 +157,7 @@ copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
     <ClCompile Include="Src\Processor\TickProcessor.cpp" />
     <ClCompile Include="Src\Processor\ProcessorIds.cpp" />
     <ClCompile Include="Src\Unit\Unit.cpp" />
+    <ClCompile Include="Src\Unit\MoveComponent.cpp" />
     <ClCompile Include="Src\Unit\UnitContainer.cpp" />
     <ClCompile Include="Src\Zone\Zone.cpp" />
     <ClCompile Include="Src\Player\Player.cpp" />

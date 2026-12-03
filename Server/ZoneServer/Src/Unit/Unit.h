@@ -1,7 +1,8 @@
 #pragma once
 
 #include "Unit/CombatModel.h"
-#include "Unit/MoveModel.h"
+#include "Unit/MoveComponent.h"
+#include "Unit/UnitComponent.h"
 
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
@@ -34,8 +35,12 @@ struct UnitTickContext final
 // **한 컨테이너에 섞여 들어가므로 unitId 공간이 하나다.** 플레이어는 자기 playerId 와 같은
 // 값을 쓰고, 몬스터가 붙으면 겹치지 않게 따로 발급한다.
 //
+// **컴포넌트**: 이동처럼 여러 레인이 같이 보는 상태는 칸(EUnitComponent)마다 하나씩 들어가고, 칸마다 자기 잠금을
+// 갖는다(UnitComponent.h). **유닛 전체를 잠그는 잠금은 없다** -- 같은 유닛이라도 다른 칸은 동시에 돈다.
+// 칸은 생성자에서만 채우고 그 뒤로 바뀌지 않으므로, 칸 배열 자체는 잠그지 않고 읽는다.
+//
 // **스레드 규약**
-//   _move        BASIC(검증·요청 기록) + TICK(적분) -- 그래서 RwLocked 다
+//   _components  배열은 생성 후 불변. 칸 안의 컴포넌트는 그 칸의 RwLocked 가 지킨다
 //   _combat      HP 는 아무 레인이나 깎는다(원자 CAS), 쿨다운은 주인 레인 전용(CombatModel.h)
 //   _zoneId      BASIC 전용. 입장/퇴장이 전부 BASIC 이라 쓰는 쪽도 읽는 쪽도 한 레인이다
 //   _unitId/_type  생성 후 불변이라 어느 레인에서 읽어도 안전하다
@@ -67,8 +72,33 @@ public:
     [[nodiscard]] Common::ZoneId GetZoneId() const noexcept { return _zoneId; }
     void SetZoneId(const Common::ZoneId zoneId) noexcept { _zoneId = zoneId; }
 
-    [[nodiscard]] MoveModel::RwLocked& Move() noexcept { return _move; }
-    [[nodiscard]] const MoveModel::RwLocked& Move() const noexcept { return _move; }
+    // 그 칸의 컴포넌트. **칸이 비어 있으면 안 된다**(유닛 종류마다 채우는 칸이 정해져 있다). 있을지 모르면 Find.
+    template <UnitComponentType T>
+    [[nodiscard]] Core::RwLocked<T>& Get() noexcept
+    {
+        return *Find<T>();
+    }
+
+    template <UnitComponentType T>
+    [[nodiscard]] const Core::RwLocked<T>& Get() const noexcept
+    {
+        return *Find<T>();
+    }
+
+    // 그 칸이 비어 있으면 nullptr. 칸 번호가 타입마다 하나라 static_cast 가 안전하다.
+    template <UnitComponentType T>
+    [[nodiscard]] Core::RwLocked<T>* Find() noexcept
+    {
+        auto* slot = static_cast<UnitComponentSlot<T>*>(_components.at(std::to_underlying(T::kSlot)).get());
+        return slot == nullptr ? nullptr : &slot->Get();
+    }
+
+    template <UnitComponentType T>
+    [[nodiscard]] const Core::RwLocked<T>* Find() const noexcept
+    {
+        const auto* slot = static_cast<const UnitComponentSlot<T>*>(_components.at(std::to_underlying(T::kSlot)).get());
+        return slot == nullptr ? nullptr : &slot->Get();
+    }
 
     [[nodiscard]] CombatModel& Combat() noexcept { return _combat; }
     [[nodiscard]] const CombatModel& Combat() const noexcept { return _combat; }
@@ -84,7 +114,7 @@ public:
     virtual void OnAttacked(const Common::UnitId attackerId) noexcept;
 
     // **TICK 레인에서, 다른 유닛들과 동시에 불린다**(UnitContainer::Tick 이 병렬로 돈다).
-    // 그래서 이 안에서 남의 유닛을 만지면 안 된다 -- 자기 것만 만진다.
+    // 기본은 채워진 칸을 0번부터 차례로 돌린다(틱 없는 칸은 건너뛴다). 파생은 칸 밖의 일(우편 만료 등)을 덧붙인다.
     virtual void Tick(const UnitTickContext& context);
 
     // ZoneUnitOfWork 가 실패했을 때 부른다. **무엇을 어떻게 되돌릴지는 자기만 안다** --
@@ -135,12 +165,25 @@ public:
     // 살아 있는 동안 새 변경을 만들지 않게 한다.
     void FreezeContent() noexcept { _crossingZone.store(true, std::memory_order_release); }
 
+protected:
+    // 칸을 채운다. **생성자에서만 부른다** -- 틱이 돌기 시작한 뒤에 칸이 바뀌면 잠금 없이 읽는 배열이 흔들린다.
+    template <UnitComponentType T, typename... Args>
+    void AddComponent(Args&&... args)
+    {
+        auto& slot = _components.at(std::to_underlying(T::kSlot));
+        if (slot != nullptr)
+        {
+            throw std::logic_error("유닛 컴포넌트 칸을 두 번 채웠다");
+        }
+        slot = std::make_unique<UnitComponentSlot<T>>(std::forward<Args>(args)...);
+    }
+
 private:
     const Common::UnitId _unitId;
     const EType _type;
     Common::ZoneId _zoneId;
 
-    MoveModel::RwLocked _move;
+    std::array<std::unique_ptr<IUnitComponentSlot>, kUnitComponentCount> _components{};
     CombatModel _combat;
 
     std::atomic<bool> _crossingZone{false};
