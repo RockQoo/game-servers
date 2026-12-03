@@ -69,6 +69,7 @@
     <li><a href="#choice">왜 이 방식인가 (A안과 B안)</a></li>
     <li><a href="#result">결과</a></li>
     <li><a href="#remaining">남은 문제: Gateway → 클라이언트</a></li>
+    <li><a href="#tick-batch">2단계: 이동 통지를 틱마다 묶기 (해결)</a></li>
     <li><a href="#howto">덤프 보는 법</a></li>
   </ol>
 </nav>
@@ -80,7 +81,9 @@
   원인은 <b>프레임마다 I/O 스레드로 일을 넘기고(Post), 프레임마다 <code>WSASend</code>를 한 번씩</b> 부르던 송신 구조였습니다.
   보내는 쪽은 잠금 안에서 버퍼에 이어 붙이기만 하고, I/O 스레드가 쌓인 것을 <b>한 번의 <code>WSASend</code>로</b> 보내도록 바꿨습니다.
   같은 테스트(작은 프레임 20만 개)가 1,720ms → 150ms(약 11배), 500명 부하의 최대 멈춤이 187초 → 40초로 줄었습니다.
-  남은 멈춤은 Gateway가 클라이언트에게 여전히 프레임 하나씩 보내는 데서 옵니다.
+  남은 멈춤은 Gateway가 클라이언트에게 여전히 프레임 하나씩 보내는 데서 왔고, 근본 원인은 이동 통지를
+  <b>입력마다, 받는 사람마다 한 통</b>씩 만들던 Zone이었습니다(사람이 몰리면 통지 한 번에 300명 넘게).
+  2단계로 이동 통지를 <b>존 틱(50ms, 20Hz)마다 받는 사람별 한 통</b>으로 묶었더니 같은 부하에서 멈춤 0, 통과했습니다.
 </div>
 
 <h2 id="symptom">2. 증상</h2>
@@ -245,7 +248,77 @@ void Session::Enqueue(std::span&lt;const byte&gt; frames)
   <tr><td>송신 큐 상한(역압)</td><td>쌓인 양이 상한을 넘으면 처리</td><td>서버 사이 연결은 끊으면 전원이 영향 → 넘었을 때 처리를 따로 정해야 함</td></tr>
 </table>
 
-<h2 id="howto">8. 덤프 보는 법</h2>
+<h2 id="tick-batch">8. 2단계: 이동 통지를 틱마다 묶기 (해결)</h2>
+
+<h3>원인: 통지 수가 "입력 x 보는 사람"</h3>
+<p>
+  로그로 역산하니 500명 부하에서 통지가 생기는 횟수는 초당 약 4,200번인데 World가 받은 중계 프레임은 초당 약 156만 통이었습니다.
+  <b>통지 한 번에 300~370명</b>에게 보내고 있었습니다(봇이 시작 존과 몬스터 둘레에 몰려 AOI 3x3 안에 거의 전원이 들어옴).
+  Gateway가 클라이언트에 보낼 수 있는 양(초당 약 16만 통)의 10배였습니다. 대규모 전투에서 그대로 생길 상황입니다.
+</p>
+<table>
+  <tr><th>빠져 있던 로직</th><th>이전 코드</th></tr>
+  <tr><td>이번 틱에 움직인 유닛 모으기</td><td><code>MoveComponent::Tick</code>은 위치를 확정만 하고 "움직였다"를 남기지 않음</td></tr>
+  <tr><td>통지를 틱에서 만들기</td><td>BASIC의 <code>HandleMove</code>가 입력마다 바로 <code>NotifyNear</code>. 한 틱에 입력이 2번이면 위치 확정은 1번, 통지는 2번</td></tr>
+  <tr><td>받는 사람별로 합치기</td><td>BROADCAST는 통지 1건마다 받는 사람 수만큼 프레임을 만듦</td></tr>
+  <tr><td>여러 유닛을 담는 패킷</td><td><code>Z2CMoveNotify</code>가 유닛 1명분(16바이트)</td></tr>
+</table>
+
+<div class="compare">
+  <div class="panel before">
+    <h3>이전: 입력마다 통지</h3>
+    <div class="flow">
+      <div class="box"><b>BASIC</b>C2ZMove → 요청 기록</div>
+      <div class="arrow">입력마다 바로</div>
+      <div class="box hot"><b>BASIC</b>NotifyNear: 둘레 N명에게 1통씩</div>
+      <div class="arrow">통지 1건 = 프레임 N개</div>
+      <div class="box hot"><b>BROADCAST → World → Gateway</b>입력 수 x N 프레임</div>
+    </div>
+    <p class="note">틱(100ms)은 위치 확정만. 통지와 따로 돈다.</p>
+  </div>
+  <div class="panel after">
+    <h3>개선: 틱 끝에 받는 사람별 한 통</h3>
+    <div class="flow">
+      <div class="box"><b>BASIC</b>C2ZMove → 요청 기록만 (마지막 값으로 덮어씀)</div>
+      <div class="arrow">50ms(20Hz) 틱</div>
+      <div class="box ok"><b>TICK</b>요청을 위치로 확정 + "움직였다" 표시</div>
+      <div class="arrow">틱 끝 UpdateAoi</div>
+      <div class="box ok"><b>TICK</b>받는 사람마다 [시야 안에서 이번 틱에 움직인 유닛들] 1통</div>
+      <div class="arrow">바로 Flush</div>
+      <div class="box"><b>BROADCAST → World → Gateway</b>틱당 보는 사람 수만큼</div>
+    </div>
+    <p class="note">순서: 사라짐 → 출현 → 이동. 자기 이동 확인도 같은 통에. 몬스터 이동도 같은 통.</p>
+  </div>
+</div>
+
+<h3>바꾼 것</h3>
+<ul>
+  <li>존 틱 100ms(10Hz) → <b>50ms(20Hz)</b>. 클라이언트 이동 전송 주기(50ms)와 맞춤. 몬스터 이동은 경과 시간 기반이라 속도 그대로.</li>
+  <li><code>MoveComponent</code>: 위치가 바뀌면(<code>ApplyRequest</code>·<code>Teleport</code>) 표시, 틱 끝이 <code>TakeMoved()</code>로 걷어감.</li>
+  <li><code>HandleMove</code>·몬스터 <code>MoveTo</code>의 즉시 통지 제거.</li>
+  <li><code>Zone::UpdateAoi</code>: 움직인 유닛의 둘레(<code>AoiGrid::ForEachNear</code>, 목록 할당 없음)에 한 줄씩 받는 사람별로 모음.</li>
+  <li><code>Z2CMoveNotify</code>: 개수(uint16) + [unitId, x, y] 목록(한 통 최대 256). 클라이언트·봇 <code>TryReadMoves</code>.</li>
+  <li>틱이 끝나면 BROADCAST Flush를 바로 넣음(10ms 타이머는 채팅·전투처럼 틱 밖에서 생기는 통지용으로 유지).</li>
+  <li>테스트: 한 틱에 입력 3번 → 받는 사람(움직인 사람·보는 사람)마다 1통, 마지막 위치 1개, 움직이지 않은 틱엔 통지 없음.</li>
+</ul>
+
+<h3>결과: 봇 500명, 240초 (같은 조건 세 번)</h3>
+<table>
+  <tr><th>항목</th><th>처음</th><th>송신 묶기 후</th><th>+ 이동 통지 틱 묶기</th></tr>
+  <tr><td>판정</td><td class="bad">실패</td><td class="bad">실패</td><td class="good">통과</td></tr>
+  <tr><td>이동 확인 최대 공백</td><td class="num bad">187초</td><td class="num">40초</td><td class="num good">3초 미만 (STALL 0)</td></tr>
+  <tr><td>World → Gateway 송신 적체</td><td class="num bad">1,313만 프레임</td><td class="num bad">2,400만 프레임</td><td class="num good">0 (최대 308)</td></tr>
+  <tr><td>WorldServer 메모리</td><td class="num bad">5.4 GB</td><td class="num">약 1 GB</td><td class="num good">16 MB</td></tr>
+  <tr><td>CPU 시간 (Gateway / World)</td><td class="num">477초 / 747초</td><td class="num">345초 / 308초</td><td class="num good">47초 / 38초</td></tr>
+  <tr><td>처치 수 (게임이 제대로 도는가)</td><td class="num">21</td><td class="num">36</td><td class="num good">468</td></tr>
+  <tr><td>DB 골드·아이템 합 = 봇이 받은 합</td><td colspan="2">-</td><td class="good">일치 (골드 2,808 / 181명, 아이템 62·35·35)</td></tr>
+</table>
+<p class="note">
+  봇이 받은 패킷 수는 3,860만 → 616만으로 줄었다. 같은 정보를 더 적은 통에 담았기 때문이다. 처치 수가 13배가 된 것은 봇이 제때 위치를
+  받아 몬스터를 쫓을 수 있게 됐기 때문이다(이전엔 통지가 수십 초 늦어 엉뚱한 곳을 때렸다).
+</p>
+
+<h2 id="howto">9. 덤프 보는 법</h2>
 <h3>뜨기</h3>
 <p>
   살아 있는 서버의 전체 메모리 덤프를 뜹니다(작업 관리자 → 프로세스 오른쪽 클릭 → "메모리 덤프 파일 만들기"도 같은 결과).

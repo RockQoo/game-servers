@@ -141,16 +141,19 @@ public sealed class Bot(int index, string name, Options options)
                     break;
 
                 case PacketId.Z2CMoveNotify:
-                    if (Packets.TryReadMove(packet.Body, out var mover, out var mx, out var my))
+                    if (Packets.TryReadMoves(packet.Body, out var moves))
                     {
-                        if (mover == myId_)
+                        foreach (var move in moves)
                         {
-                            lastSelfConfirmAt_ = Now;
-                        }
-                        else if (units_.TryGetValue(mover, out var unit))
-                        {
-                            unit.X = mx;
-                            unit.Y = my;
+                            if (move.UnitId == myId_)
+                            {
+                                lastSelfConfirmAt_ = Now;
+                            }
+                            else if (units_.TryGetValue(move.UnitId, out var unit))
+                            {
+                                unit.X = move.X;
+                                unit.Y = move.Y;
+                            }
                         }
                     }
 

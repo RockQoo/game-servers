@@ -31,7 +31,7 @@ struct ZoneConfig
     // 값을 두 군데 적으면 갈리고, 갈리면 주인과 레인의 1:1이 깨진다.
 
     // ── 주기 ──────────────────────────────────────────────────────────────────
-    std::chrono::milliseconds tickInterval{100};
+    std::chrono::milliseconds tickInterval{50};
 
     // 팬아웃 함을 비우는 주기. 짧을수록 체감 지연이 줄고, 길수록 소켓에 쓰는 횟수가 준다.
     std::chrono::milliseconds fanoutFlushInterval{10};

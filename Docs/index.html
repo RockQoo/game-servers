@@ -28,7 +28,8 @@
     <td>2026-12-03</td>
     <td><a href="send-batching.html">송신 묶기</a><br><code>send-batching.html</code></td>
     <td>부하 500명에서 이동 확인이 최대 187초 늦던 원인을 덤프로 찾음(데드락 아님, 프레임마다 Post·WSASend).
-        쌓인 것을 한 번에 보내도록 바꿔 송신 11배, 최대 멈춤 40초. 남은 문제는 Gateway → 클라이언트.</td>
+        쌓인 것을 한 번에 보내도록 바꿔 송신 11배, 최대 멈춤 40초. 2단계로 이동 통지를 존 틱(20Hz)마다 받는 사람별 한 통으로
+        묶어 멈춤 0, World 메모리 5.4GB → 16MB, 통과.</td>
   </tr>
 </table>
 </main>

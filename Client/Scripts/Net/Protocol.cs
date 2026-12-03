@@ -127,24 +127,43 @@ public static class Packets
         return true;
     }
 
+    /// <summary>유닛 하나의 확정된 위치(서버 <c>Common::UnitMove</c>, 16바이트).</summary>
+    public readonly record struct UnitMove(long UnitId, float X, float Y);
+
     /// <summary>
-    /// Z2CMoveNotify: unitId(int64) + Position = 16바이트. 플레이어의 unitId는 playerId와 같아서
-    /// 내 것인지는 입장 통지의 playerId와 비교한다. 몬스터도 같은 통지로 움직인다.
+    /// Z2CMoveNotify: 개수(uint16) + [unitId(int64) + Position] 목록. 서버가 존 틱마다 받는 사람별로 시야 안
+    /// 이동을 한 통에 모은다. 플레이어의 unitId는 playerId와 같아서 내 것인지는 입장 통지의 playerId와 비교한다
+    /// (내 이동 확인도 여기 섞여 온다). 몬스터도 같은 통지로 움직인다.
     /// </summary>
-    public static bool TryReadMove(ReadOnlySpan<byte> body, out long unitId, out float x, out float y)
+    public static bool TryReadMoves(ReadOnlySpan<byte> body, out List<UnitMove> moves)
     {
-        unitId = 0;
-        x = 0;
-        y = 0;
-        if (body.Length < 16)
+        const int entrySize = 16;
+        moves = [];
+        if (body.Length < 2)
         {
             return false;
         }
 
-        unitId = BinaryPrimitives.ReadInt64LittleEndian(body);
-        x = BinaryPrimitives.ReadSingleLittleEndian(body[8..]);
-        y = BinaryPrimitives.ReadSingleLittleEndian(body[12..]);
-        return float.IsFinite(x) && float.IsFinite(y);
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(body);
+        if (body.Length < 2 + (count * entrySize))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < count; index++)
+        {
+            var entry = body.Slice(2 + (index * entrySize), entrySize);
+            var x = BinaryPrimitives.ReadSingleLittleEndian(entry[8..]);
+            var y = BinaryPrimitives.ReadSingleLittleEndian(entry[12..]);
+            if (!float.IsFinite(x) || !float.IsFinite(y))
+            {
+                return false;
+            }
+
+            moves.Add(new UnitMove(BinaryPrimitives.ReadInt64LittleEndian(entry), x, y));
+        }
+
+        return true;
     }
 
     /// <summary>시야에 들어온 유닛 하나(서버 <c>Common::UnitAppearInfo</c>, 26바이트).</summary>

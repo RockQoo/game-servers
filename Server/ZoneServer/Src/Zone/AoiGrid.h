@@ -45,6 +45,11 @@ public:
     // 이 유닛을 보는 유닛들(자기 포함). 격자에 없으면 빈 목록.
     [[nodiscard]] std::vector<Unit::SPtr> Near(const Common::UnitId unitId) const;
 
+    // Near 와 같은 유닛들을 목록을 만들지 않고 차례로 func(const Unit&) 에 넘긴다(자기 포함). 틱 끝에 이동 통지를
+    // 모을 때처럼 유닛마다 부르면 Near 는 목록 할당과 shared_ptr 복사가 그 수만큼 생긴다.
+    template <typename TFunc>
+    void ForEachNear(const Common::UnitId unitId, TFunc&& func) const;
+
     [[nodiscard]] bool Contains(const Common::UnitId unitId) const { return _cellOfUnit.contains(unitId); }
     [[nodiscard]] size_t Size() const noexcept { return _cellOfUnit.size(); }
 
@@ -86,3 +91,38 @@ private:
     std::vector<std::vector<Unit::SPtr>> _cells;
     std::unordered_map<Common::UnitId, Cell> _cellOfUnit;
 };
+
+template <typename TFunc>
+void AoiGrid::ForEachCellAround(const Cell center, const std::optional<Cell> skip, TFunc&& func) const
+{
+    for (const auto [dRow, dColumn] : std::views::cartesian_product(std::views::iota(-1, 2), std::views::iota(-1, 2)))
+    {
+        const Cell cell{center.column + dColumn, center.row + dRow};
+        if (cell.column < 0 || cell.column >= _columns || cell.row < 0 || cell.row >= _rows)
+        {
+            continue;
+        }
+        if (skip && skip->IsNear(cell))
+        {
+            continue;
+        }
+        func(cell);
+    }
+}
+
+template <typename TFunc>
+void AoiGrid::ForEachNear(const Common::UnitId unitId, TFunc&& func) const
+{
+    const auto found = _cellOfUnit.find(unitId);
+    if (found == _cellOfUnit.end())
+    {
+        return;
+    }
+    ForEachCellAround(found->second, std::nullopt, [&](const Cell cell)
+    {
+        for (const auto& unit : Cells()[cell.row, cell.column])
+        {
+            func(static_cast<const Unit&>(*unit));
+        }
+    });
+}

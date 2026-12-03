@@ -31,7 +31,7 @@ namespace Common
         // ---- Z2C : Zone -> 클라이언트 (1000 ~ 1999) ----
         Z2CEcho = 1001,          // C2ZEcho의 응답. 본문은 받은 것 그대로
         Z2CChatNotify = 1002,       // sessionId + 메시지. 존 내부 브로드캐스트
-        Z2CMoveNotify = 1003,       // unitId + Position. 움직인 유닛 둘레(AOI)에만 보낸다
+        Z2CMoveNotify = 1003,       // [unitId + Position] 목록. 존 틱마다 받는 사람별로 시야 안 이동을 한 통에
         Z2CEnterZoneNotify = 1004,  // 존 배정(신규 입장 또는 핸드오프 전입) 통지
         // 1005/1006(MailAddAck/MailDelAck)은 Z2CTaskResult로 통합되어 폐기됨 -- 번호는 재사용하지 않는다
         Z2CTaskResult = 1007,       // errorCode(4) + requestPacketId(2) + UnitOfWork 태스크 스트림.

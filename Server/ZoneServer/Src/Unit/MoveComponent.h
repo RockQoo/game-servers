@@ -56,7 +56,11 @@ public:
         _x = _requestedX;
         _y = _requestedY;
         _hasRequest = false;
+        _moved = true;
     }
+
+    // 마지막으로 걷어간 뒤 위치가 바뀌었는가. 걷어가면 내린다. 틱 끝(Zone::UpdateAoi)이 이걸로 이동 통지를 모은다.
+    [[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_moved, false); }
 
     // 존 경계 밖으로 나가려던 요청을 취소한다(World 가 되돌려 보낼 때 등).
     void CancelRequest() noexcept
@@ -72,6 +76,7 @@ public:
         _x = x;
         _y = y;
         CancelRequest();
+        _moved = true;
     }
 
 private:
@@ -82,4 +87,5 @@ private:
     float _requestedX{};
     float _requestedY{};
     bool _hasRequest{false};
+    bool _moved{false};
 };

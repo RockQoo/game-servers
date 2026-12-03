@@ -73,6 +73,12 @@ public:
     void FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId innerPacketId,
                   std::vector<byte>&& payload) const;
 
+    // **테스트 전용.** 넣으면 팬아웃을 BROADCAST 레인 대신 여기로 넘긴다(레인 없이 존 하나만 띄운 테스트가
+    // 누구에게 무엇이 나가는지 본다). 레인이 돌기 전에 한 번 넣는다.
+    using FanoutObserver = std::function<void(const std::vector<Core::SessionId>& targets, PacketId innerPacketId,
+                                              const std::vector<byte>& payload)>;
+    void SetFanoutObserverForTest(FanoutObserver observer) { _fanoutObserver = std::move(observer); }
+
     // ── 시야(AOI) ── 어느 레인에서나 부른다(격자 읽기 잠금)
 
     [[nodiscard]] const AoiGrid::RwLocked& Aoi() const noexcept { return _aoi; }
@@ -142,4 +148,6 @@ private:
 
     std::mutex _crossingsMutex;
     std::vector<ZoneCrossing> _crossings;
+
+    FanoutObserver _fanoutObserver;
 };

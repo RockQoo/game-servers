@@ -110,8 +110,8 @@ namespace
             const Common::Position clamped{std::clamp(position.x, def.xMin, def.xMax - kEdge),
                                            std::clamp(position.y, def.yMin, def.yMax - kEdge)};
 
+            // 통지는 틱 끝에 플레이어 이동과 같은 통에 모여 나간다(Zone::UpdateAoi).
             _self.Get<MoveComponent>().WLock()->Teleport(clamped.x, clamped.y);
-            _zone.NotifyNear(_self.GetUnitId(), Common::Z2CMoveNotify{_self.GetUnitId(), clamped});
         }
 
     private:

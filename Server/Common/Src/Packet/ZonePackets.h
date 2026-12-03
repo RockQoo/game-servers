@@ -36,17 +36,30 @@ namespace Common
     // 돌아간다 -- 응답 구조체를 콘텐츠마다 새로 만드는 대신, 클라이언트가 서버와 같은
     // 태스크 목록을 그대로 적용하는 방식이다(Server/Common/Src/TaskKind.h 참고).
 
-    // 이동 통지. **요청(C2ZMove)과 본문이 다르다** -- 받는 쪽은 "누가" 움직였는지 알아야 해서
-    // 유닛 id 가 앞에 붙는다. 플레이어의 유닛 id 는 playerId 와 같고(입장 통지로 자기 것을 안다),
-    // 몬스터도 같은 통지로 움직인다.
-    struct Z2CMoveNotify
+    // 유닛 하나의 확정된 위치(와이어 16바이트).
+    struct UnitMove
     {
-        static constexpr PacketId kPacketId = PacketId::Z2CMoveNotify;
-
         UnitId unitId;
         Position position;
 
         SERIALIZE_FIELDS(unitId, position)
+    };
+
+    // 이동 통지. **존 틱마다, 받는 사람마다 한 통**: 그 틱에 위치가 확정된 유닛 중 받는 사람 시야 안의 것을 모은다.
+    // 개수(uint16) + UnitMove 목록. 입력마다 보내지 않는다 -- 한 틱에 입력이 여러 번 와도 확정 위치는 하나이고,
+    // 둘레가 몰리면 "움직인 사람 x 보는 사람" 통이 "보는 사람" 통으로 준다(Docs/send-batching.html).
+    // **요청(C2ZMove)과 본문이 다르다** -- 받는 쪽은 "누가" 움직였는지 알아야 해서 유닛 id 가 붙는다. 플레이어의
+    // 유닛 id 는 playerId 와 같고(입장 통지로 자기 것을 안다), 자기 이동 확인도 이 통지로 온다. 몬스터도 같다.
+    struct Z2CMoveNotify
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CMoveNotify;
+
+        // 한 통에 싣는 상한. 16바이트 x 256 = 4KB 로 프레임 본문 상한(8KB)과 릴레이 봉투 안에 들어간다.
+        static constexpr size_t kMaxUnits = 256;
+
+        std::vector<UnitMove> moves;
+
+        SERIALIZE_FIELDS(moves)
     };
 
     // 시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 26바이트).

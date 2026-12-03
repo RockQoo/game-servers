@@ -2,8 +2,11 @@
 #include "Processor/TickProcessor.h"
 
 #include "Player/Player.h"
+#include "Processor/ProcessorIds.h"
+#include "Processor/ZoneMsg.h"
 
 #include "Server/Core/Src/Network/Session.h"
+#include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/PacketId.h"
@@ -22,6 +25,11 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
 {
     const UnitTickContext context{body.nowUt, body.deltaSeconds, CombatComponent::Clock::now(), _zone.get()};
     _zone->Tick(context);
+
+    // 이번 틱의 통지(출현·사라짐·이동)를 10ms 주기 Flush 를 기다리지 않고 바로 내보낸다. 같은 BROADCAST 레인이라
+    // 위에서 넣은 팬아웃 뒤에 처리된다.
+    const auto target = Ids().ZoneTarget(_zone->GetZoneId());
+    Core::PushMsg<Core::EProducerType::Broadcast>(EZoneMsg::FanoutFlush, target.broadcast, target.broadcastOwner);
 
     // 경계를 넘은 사람은 **순회가 끝난 뒤에** 처리한다. 핸드오프 요청은 소켓 전송을
     // 일으키는데, 병렬 순회 중에 그걸 하면 MoveComponent 잠금을 쥔 채 post 하게 된다.

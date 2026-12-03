@@ -27,24 +27,6 @@ AoiGrid::Cell AoiGrid::CellOf(const float x, const float y) const noexcept
     return Cell{std::clamp(column, 0, _columns - 1), std::clamp(row, 0, _rows - 1)};
 }
 
-template <typename TFunc>
-void AoiGrid::ForEachCellAround(const Cell center, const std::optional<Cell> skip, TFunc&& func) const
-{
-    for (const auto [dRow, dColumn] : std::views::cartesian_product(std::views::iota(-1, 2), std::views::iota(-1, 2)))
-    {
-        const Cell cell{center.column + dColumn, center.row + dRow};
-        if (cell.column < 0 || cell.column >= _columns || cell.row < 0 || cell.row >= _rows)
-        {
-            continue;
-        }
-        if (skip && skip->IsNear(cell))
-        {
-            continue;
-        }
-        func(cell);
-    }
-}
-
 void AoiGrid::AppendUnits(const Cell cell, const Common::UnitId exclude, std::vector<Unit::SPtr>& out) const
 {
     for (const auto& unit : Cells()[cell.row, cell.column])

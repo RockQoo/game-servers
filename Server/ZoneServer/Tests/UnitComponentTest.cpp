@@ -128,6 +128,50 @@ namespace
         EXPECT_FALSE(player->Get<MoveComponent>()->HasRequest());
     }
 
+    // 한 틱에 이동 입력이 여러 번 와도 통지는 틱 끝에 받는 사람마다 한 통이고, 그 틱의 마지막 위치 하나만 싣는다.
+    // 움직인 사람도 자기 이동 확인을 같은 통지로 받는다. 입력을 받을 때는 아무것도 나가지 않는다.
+    TEST_F(UnitComponentTest, MovesAreNotifiedOncePerTickPerReceiverWithTheLastPosition)
+    {
+        const auto mover = AddPlayer(1, 10.0f, 10.0f);
+        const auto watcher = AddPlayer(2, 15.0f, 10.0f);
+        Tick();   // 편입(출현 통지)
+
+        std::vector<std::pair<Core::SessionId, Common::Z2CMoveNotify>> moveNotifies;
+        _zone.SetFanoutObserverForTest([&](const std::vector<Core::SessionId>& targets, const PacketId packetId,
+                                          const std::vector<byte>& payload)
+        {
+            if (packetId != PacketId::Z2CMoveNotify)
+            {
+                return;
+            }
+            for (const auto target : targets)
+            {
+                Common::Z2CMoveNotify notify{};
+                ASSERT_TRUE(Common::FromBytes(notify, payload));
+                moveNotifies.emplace_back(target, std::move(notify));
+            }
+        });
+
+        SendMove(*mover, 11.0f, 10.0f);
+        SendMove(*mover, 12.0f, 10.0f);
+        SendMove(*mover, 13.0f, 10.0f);
+        EXPECT_TRUE(moveNotifies.empty()) << "입력마다 보내지 않는다";
+
+        Tick();
+        ASSERT_EQ(moveNotifies.size(), 2u) << "받는 사람(움직인 사람, 보는 사람)마다 한 통";
+        for (const auto& [session, notify] : moveNotifies)
+        {
+            ASSERT_EQ(notify.moves.size(), 1u) << "session " << session;
+            EXPECT_EQ(notify.moves[0].unitId, mover->GetUnitId());
+            EXPECT_FLOAT_EQ(notify.moves[0].position.x, 13.0f) << "그 틱의 마지막 요청";
+        }
+        EXPECT_TRUE(std::ranges::any_of(moveNotifies, [&](const auto& sent) { return sent.first == watcher->GetClientSessionId(); }));
+
+        moveNotifies.clear();
+        Tick();
+        EXPECT_TRUE(moveNotifies.empty()) << "움직이지 않은 틱엔 이동 통지가 없다";
+    }
+
     TEST_F(UnitComponentTest, MoveOutsideTheZoneIsReportedOnceAndNotApplied)
     {
         const auto player = AddPlayer(1, 95.0f, 10.0f);

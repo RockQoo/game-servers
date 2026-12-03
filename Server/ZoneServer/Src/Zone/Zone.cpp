@@ -40,12 +40,14 @@ void Zone::Tick(const UnitTickContext& context)
 
 void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
 {
-    // 받는 사람마다 이번 틱의 사라짐·출현을 한 통씩으로 모은다. 같은 틱에 나갔다 다시 들어온 유닛은
-    // 사라짐이 먼저 나가야 하므로 두 목록을 따로 들고 사라짐부터 보낸다.
+    // 받는 사람마다 이번 틱의 사라짐·출현·이동을 한 통씩으로 모은다. 같은 틱에 나갔다 다시 들어온 유닛은
+    // 사라짐이 먼저 나가야 하므로 목록을 따로 들고 사라짐 -> 출현 -> 이동 순으로 보낸다(처음 보는 유닛의 이동이
+    // 출현보다 먼저 가면 받는 쪽이 버린다).
     struct Batch
     {
         std::vector<Common::UnitId> disappeared;
         std::vector<Common::UnitAppearInfo> appeared;
+        std::vector<Common::UnitMove> moves;
     };
     std::unordered_map<Core::SessionId, Batch> batches;
 
@@ -95,23 +97,42 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         }
 
         // 칸이 바뀐 유닛만 결과가 있다. 방금 들어온 유닛은 위에서 그 자리에 넣었으므로 여기선 그대로다.
+        // 잠금 순서는 격자 -> 유닛 이동 모델(AoiGrid 주석)이다.
         _unitContainer.ForEachReadied([&](Unit& unit)
         {
-            const auto position = unit.GetPosition();
-            const auto moved = aoi->Move(unit.GetUnitId(), position.x, position.y);
-            if (!moved)
+            Common::Position position{};
+            bool moved = false;
             {
-                return;
+                auto move = unit.Get<MoveComponent>().WLock();
+                position = Common::Position{move->GetX(), move->GetY()};
+                moved = move->TakeMoved();
             }
-            for (const auto& other : moved->lost)
+
+            if (const auto cellChange = aoi->Move(unit.GetUnitId(), position.x, position.y))
             {
-                addDisappear(*other, unit.GetUnitId());
-                addDisappear(unit, other->GetUnitId());
+                for (const auto& other : cellChange->lost)
+                {
+                    addDisappear(*other, unit.GetUnitId());
+                    addDisappear(unit, other->GetUnitId());
+                }
+                for (const auto& other : cellChange->gained)
+                {
+                    addAppear(*other, unit);
+                    addAppear(unit, *other);
+                }
             }
-            for (const auto& other : moved->gained)
+
+            // 이번 틱에 위치가 확정된 유닛은 지금 둘레(자기 포함)에 한 줄씩. 입력이 몇 번 왔든 틱마다 한 번이다.
+            if (moved)
             {
-                addAppear(*other, unit);
-                addAppear(unit, *other);
+                const Common::UnitMove entry{unit.GetUnitId(), position};
+                aoi->ForEachNear(unit.GetUnitId(), [&](const Unit& observer)
+                {
+                    if (const auto session = receiverOf(observer))
+                    {
+                        batches[*session].moves.push_back(entry);
+                    }
+                });
             }
         });
     }
@@ -127,6 +148,11 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         {
             const Common::Z2CUnitAppear packet{std::ranges::to<std::vector>(chunk)};
             FanoutTo({session}, Common::Z2CUnitAppear::kPacketId, Common::ToBytes(packet));
+        }
+        for (const auto chunk : batch.moves | std::views::chunk(Common::Z2CMoveNotify::kMaxUnits))
+        {
+            const Common::Z2CMoveNotify packet{std::ranges::to<std::vector>(chunk)};
+            FanoutTo({session}, Common::Z2CMoveNotify::kPacketId, Common::ToBytes(packet));
         }
     }
 }
@@ -214,6 +240,12 @@ void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
 void Zone::FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId innerPacketId,
                     std::vector<byte>&& payload) const
 {
+    if (_fanoutObserver)
+    {
+        _fanoutObserver(targets, innerPacketId, payload);
+        return;
+    }
+
     const auto target = Ids().ZoneTarget(_def.zoneId);
     if (!target.broadcast.IsValid() || targets.empty())
     {

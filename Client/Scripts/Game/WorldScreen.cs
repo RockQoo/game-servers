@@ -144,9 +144,12 @@ public partial class WorldScreen : Node, IPacketScreen
                 break;
 
             case PacketId.Z2CMoveNotify:
-                if (Packets.TryReadMove(packet.Body, out var mover, out var x, out var y))
+                if (Packets.TryReadMoves(packet.Body, out var moves))
                 {
-                    OnMoveNotify(mover, x, y);
+                    foreach (var move in moves)
+                    {
+                        OnMoveNotify(move.UnitId, move.X, move.Y);
+                    }
                 }
 
                 break;

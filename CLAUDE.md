@@ -54,8 +54,11 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   (같으면 번호 작은 쪽). 정원은 넘을 수 있는 기준이라 거절하지 않는다. 노드 번호는 `100 + (채널-1)x10 + 최소 zoneId`(`Common::ZoneNodeId`,
   채널 10까지). 같은 zoneId의 다른 채널에서 늦게 온 메시지는 세션 비교로 버린다. 실행은 `start-servers.ps1 -Channels N`.
 - **시야(AOI)·전투·몬스터**(2026-12-03): Zone마다 `AoiGrid`(25 단위 칸, 둘레 3x3이면 서로 보임, 대칭). 격자를 쓰는 곳은
-  `Zone::UpdateAoi`(TICK, 병렬 틱이 끝난 뒤) 하나다. 이동·전투·부활 통지는
-  `NotifyNear`(둘레만), 채팅만 존 전체. 출현·사라짐은 받는 사람마다 한 통씩 모아 BROADCAST 레인으로 보낸다. 클라이언트는 입장
+  `Zone::UpdateAoi`(TICK, 병렬 틱이 끝난 뒤) 하나다. 전투·부활 통지는
+  `NotifyNear`(둘레만), 채팅만 존 전체. 출현·사라짐·**이동**은 틱 끝(`UpdateAoi`)에 받는 사람마다 한 통씩 모아 BROADCAST
+  레인으로 보내고 바로 Flush 한다. 이동은 입력마다 보내지 않는다: BASIC은 요청만 기록하고, 그 틱에 확정된 위치
+  (`MoveComponent::TakeMoved`)만 `Z2CMoveNotify`(목록, 자기 이동 확인 포함)로 나간다(2026-12-03, 500명 부하 멈춤 해결,
+  `Docs/send-batching.html`). 존 틱은 50ms(20Hz), 클라이언트 이동 전송 주기와 같다. 클라이언트는 입장
   통지에서 시야를 비우므로 입장 통지가 출현보다 먼저 나가야 한다(`ZoneProcessor::HandleEnterZone` 순서). 존 경계 너머는 안 보인다.
   전투는 2단계로 플레이어·몬스터가 같은 길(`Zone/CombatResolver`): 1단계 `Request`(공격자의 주인 레인)가 생존 → 대상 →
   대상 생존 → 사거리 → 쿨다운 순으로 보고 `PendingHit`을 큐에 넣고, 2단계 `Resolve`(존 틱, 유닛 병렬 틱 뒤 한 스레드)가 대상을

@@ -79,8 +79,11 @@ namespace
 
     TEST(PacketFormatTest, FixedNotifiesWriteFieldsWithoutPadding)
     {
-        EXPECT_EQ(ToBytes(Z2CMoveNotify{.unitId = UnitId{5}, .position = Position{1.0f, 2.0f}}),
-                  Bytes(int64_t{5}, 1.0f, 2.0f));
+        // 이동 통지는 개수(uint16) + [unitId, x, y] 목록이다(클라이언트 Packets.TryReadMoves 와 같아야 한다).
+        const Z2CMoveNotify moves{.moves = {UnitMove{.unitId = UnitId{5}, .position = Position{1.0f, 2.0f}},
+                                            UnitMove{.unitId = UnitId{9}, .position = Position{-3.0f, 4.5f}}}};
+        EXPECT_EQ(ToBytes(moves), Bytes(uint16_t{2}, int64_t{5}, 1.0f, 2.0f, int64_t{9}, -3.0f, 4.5f));
+        EXPECT_EQ(RoundTrip(moves).moves.size(), 2u);
 
         const Z2CAttackNotify attack{.attacker = UnitId{1}, .target = UnitId{2}, .skill = ESkill::Ranged,
                                      .damage = 30, .targetHp = 70};

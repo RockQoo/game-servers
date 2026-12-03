@@ -96,8 +96,6 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
         move->RequestMove(x, y);
     }
 
-    // ③ 통지는 틱을 기다리지 않고 즉시, **움직인 사람 둘레(AOI)에만.** 요청(C2ZMove)과 통지(Z2CMoveNotify)는
-    //    id도 본문도 다르다 -- 받는 쪽은 "누가" 움직였는지 알아야 하므로 유닛 id 를 앞에 붙인다.
-    //    둘레는 격자에 기록된 칸 기준이라 칸을 막 넘은 이동은 한 틱 늦게 반영된다(그 사이 새 둘레는 출현 통지로 받는다).
-    context.zone.NotifyNear(context.player.GetUnitId(), Common::Z2CMoveNotify{context.player.GetUnitId(), packet.move});
+    // ③ 여기서는 통지하지 않는다. 한 틱에 입력이 여러 번 와도 마지막 요청이 그 틱의 위치로 확정되고, 통지는 틱 끝에
+    //    받는 사람마다 한 통으로 나간다(Zone::UpdateAoi). 입력마다 보내면 둘레가 몰릴 때 "입력 x 보는 사람" 통이 된다.
 }
