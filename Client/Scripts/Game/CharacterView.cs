@@ -119,9 +119,15 @@ public partial class CharacterView : Node3D
         var toPoint = point - Position;
         if (toPoint.LengthSquared() > 0.0001f)
         {
-            facing_ = Mathf.Atan2(toPoint.X, toPoint.Z);
+            facing_ = FacingOf(toPoint);
         }
     }
+
+    /// <summary>
+    /// 그 방향을 바라보는 Y 회전. 모델은 모두 얼굴이 +X 쪽이다(glb 의 face·nose·beak 노드가 +X 에 있다) -- +Z 를 앞으로 보고
+    /// 돌리면 90도 어긋나 옆을 보고 걷는다. Y 회전 θ 는 +X 를 (cos θ, 0, -sin θ) 로 보내므로 θ = atan2(-z, x) 다.
+    /// </summary>
+    private static float FacingOf(Vector3 direction) => Mathf.Atan2(-direction.Z, direction.X);
 
     /// <summary>HP바를 채운다. 0이 되면 쓰러지고, 다시 차면(부활) 일어난다.</summary>
     public void SetHp(int hp, int maxHp)
@@ -171,7 +177,7 @@ public partial class CharacterView : Node3D
         var moving = toTarget.LengthSquared() > 0.0004f;
         if (moving)
         {
-            facing_ = Mathf.Atan2(toTarget.X, toTarget.Z);
+            facing_ = FacingOf(toTarget);
             // 목표가 아주 멀면(존을 건너뛴 순간 이동 등) 미끄러지지 않고 바로 옮긴다.
             Position = toTarget.LengthSquared() > 100f ? target_ : Position.Lerp(target_, Mathf.Clamp(dt / followTime_, 0f, 1f));
             walkPhase_ += dt * 12f;
