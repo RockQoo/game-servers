@@ -1,0 +1,167 @@
+#pragma once
+
+#include "Server/Common/Src/PacketId.h"
+
+#include "Server/Core/Src/Packet/BinaryWriter.h"
+
+namespace Common
+{
+#pragma pack(push, 1)
+    // Gateway<->World, World<->Zone 두 홉 모두에서 재사용하는 "이 패킷이 어느 클라이언트
+    // 것인지" 태그. 실제 게임 패킷(Move/Chat/MailAdd 등 ClientPackets.h 의 원본 패킷)을
+    // 그대로 뒤에 이어붙이고, 이 헤더만 보고 라우팅한다 -- 소켓 하나(Gateway<->World,
+    // Zone<->World 연결)로 여러 플레이어의 패킷을 다중화하기 위함이다. 중계 서버(Gateway/
+    // World)는 innerPacketId/바디의 내용을 해석할 필요가 없다 -- clientSessionId만 보고
+    // 어디로 그대로 전달할지만 결정하면 된다(그래서 대부분의 중계 코드는 페이로드를 그대로
+    // 재전송한다).
+    struct RelayEnvelope
+    {
+        uint64_t clientSessionId;
+        uint16_t innerPacketId;
+    };
+#pragma pack(pop)
+
+    // 클라이언트 패킷은 홉을 지날 때마다 이 봉투에 한 번 더 감싸이므로, 콘텐츠가 쓸 수 있는
+    // 실질 예산은 PacketHeader::MaxBodySize()보다 이만큼 작다(ContentLimit.h 의 상한들이 이를 전제한다).
+    inline constexpr size_t kRelayEnvelopeBytes = sizeof(RelayEnvelope);
+    static_assert(kRelayEnvelopeBytes == 10, "봉투 크기가 바뀌면 와이어 포맷과 콘텐츠 예산이 함께 바뀐다");
+
+    // 봉투를 벗긴 결과. 봉투 자체와 그 뒤에 이어 붙은 원본 패킷을 같이 돌려준다.
+    // **innerPayload 는 인자로 받은 버퍼를 가리킨다** -- 복사가 아니라 subspan 이므로
+    // 그 버퍼보다 오래 들고 있으면 안 된다.
+    struct RelayView
+    {
+        RelayEnvelope envelope{};
+        std::span<const byte> innerPayload;
+    };
+
+    // 봉투를 씌운다. 중계 홉 네 개(G2WRelay/W2GRelay/W2ZRelay/Z2WRelay)가 전부 이 모양이라
+    // 여기 한 곳에 둔다 -- 예전에는 같은 네 줄이 Handler 와 Processor 열 곳에 흩어져 있었다.
+    [[nodiscard]] inline std::vector<byte> WrapRelay(const uint64_t clientSessionId,
+                                                     const uint16_t innerPacketId,
+                                                     const std::span<const byte> innerPayload)
+    {
+        Core::BinaryWriter binaryWriter;
+        binaryWriter.Write(RelayEnvelope{clientSessionId, innerPacketId});
+        binaryWriter.WriteBytes(innerPayload);
+        return binaryWriter.MoveBuffer();
+    }
+
+    // 봉투를 벗긴다. 봉투가 다 안 왔으면 nullopt -- 호출부가 그대로 버리면 된다.
+    [[nodiscard]] inline std::optional<RelayView> UnwrapRelay(const std::span<const byte> payload)
+    {
+        if (payload.size() < sizeof(RelayEnvelope))
+        {
+            return std::nullopt;
+        }
+
+        RelayView view;
+        std::memcpy(&view.envelope, payload.data(), sizeof(RelayEnvelope));
+        view.innerPayload = payload.subspan(sizeof(RelayEnvelope));
+        return view;
+    }
+
+    // 중계 패킷 넷의 받는 쪽 구조체. **봉투는 공유하되 패킷 구조체는 id 마다 하나씩** 둔다 --
+    // `kPacketId` 는 값이 하나여야 해서 넷이 공유할 수 없고, 그것이 있어야 등록이
+    // `Register(this, &X::Handle)` 한 형태로 통일된다.
+    //
+    // **수명 주의**: `innerPayload`/`raw` 는 복사가 아니라 수신 버퍼를 가리키는 subspan 이다.
+    // 핸들러 스코프를 넘겨 들고 있으면 안 된다(패킷 구조체 공통 규약).
+    //
+    // `raw` 가 따로 있는 이유: 중계는 **봉투째 그대로** 다음 홉으로 넘기는 경우가 있어서
+    // (World 가 Gateway<->Zone 사이에서 그렇다) 원본 바이트가 필요하다. 없으면 다시
+    // `WrapRelay` 로 조립해야 해서 중계 경로에 할당이 생긴다.
+    template <PacketId TPacketId>
+    struct RelayPacket
+    {
+        static constexpr PacketId kPacketId = TPacketId;
+
+        RelayEnvelope envelope{};
+        std::span<const byte> innerPayload;  // 봉투 뒤 -- 안쪽으로 넘길 때
+        std::span<const byte> raw;           // 본문 전체 -- 봉투째 재전송할 때
+
+        [[nodiscard]] bool Parse(const std::span<const byte> payload)
+        {
+            const auto view = UnwrapRelay(payload);
+            if (!view)
+            {
+                return false;
+            }
+
+            envelope = view->envelope;
+            innerPayload = view->innerPayload;
+            raw = payload;
+            return true;
+        }
+    };
+
+    // ── World -> Zone 전용 봉투 ───────────────────────────────────────────────
+    //
+    // 공용 RelayEnvelope 와 달리 **playerId 가 앞에 하나 더 붙는다.**
+    //
+    // 존의 BASIC 레인은 주인이 playerId 라, 봉투를 까는 단계가 그 값을 알아야 어느 레인으로
+    // 넘길지 정할 수 있다. clientSessionId -> playerId 표를 그 단계에 두는 방법도 되지만,
+    // 그러면 표가 그 레인의 공유 상태가 되고 입·퇴장마다 갱신해야 한다 -- 보내는 쪽이 이미
+    // 아는 값을 8바이트 더 실어 보내는 편이 싸고, 갱신 순서가 어긋날 여지도 없다.
+    //
+    // 다른 세 홉(G2W/W2G/Z2W)은 playerId 를 몰라도 되므로 그대로 RelayEnvelope 을 쓴다.
+#pragma pack(push, 1)
+    struct PlayerStreamEnvelope
+    {
+        int64_t playerId;
+        uint64_t clientSessionId;
+        uint16_t innerPacketId;
+    };
+#pragma pack(pop)
+
+    [[nodiscard]] inline std::vector<byte> WrapPlayerStream(const int64_t playerId,
+                                                            const uint64_t clientSessionId,
+                                                            const uint16_t innerPacketId,
+                                                            const std::span<const byte> innerPayload)
+    {
+        Core::BinaryWriter binaryWriter;
+        binaryWriter.Write(PlayerStreamEnvelope{playerId, clientSessionId, innerPacketId});
+        binaryWriter.WriteBytes(innerPayload);
+        return binaryWriter.MoveBuffer();
+    }
+
+    // W2ZPlayerStream 의 받는 쪽. 봉투를 까고 안쪽을 그대로 가리킨다.
+    struct W2ZPlayerStream
+    {
+        static constexpr PacketId kPacketId = PacketId::W2ZPlayerStream;
+
+        PlayerStreamEnvelope envelope{};
+
+        // **복사가 아니라 수신 버퍼를 가리키는 subspan 이다.** 핸들러 스코프를 넘겨
+        // 들고 있으면 안 된다.
+        std::span<const byte> innerPayload;
+
+        [[nodiscard]] bool Parse(const std::span<const byte> payload)
+        {
+            if (payload.size() < sizeof(PlayerStreamEnvelope))
+            {
+                return false;
+            }
+
+            std::memcpy(&envelope, payload.data(), sizeof(PlayerStreamEnvelope));
+            innerPayload = payload.subspan(sizeof(PlayerStreamEnvelope));
+            return true;
+        }
+    };
+
+    using G2WRelay = RelayPacket<PacketId::G2WRelay>;
+    using W2GRelay = RelayPacket<PacketId::W2GRelay>;
+    using W2ZRelay = RelayPacket<PacketId::W2ZRelay>;
+    using Z2WRelay = RelayPacket<PacketId::Z2WRelay>;
+
+    // 존이 처리하지 못하고 되돌려 보낸 요청. **봉투가 W2ZPlayerStream 과 같다** -- World 는 받은
+    // 그대로 그 사람이 지금 있는 존으로 다시 보내면 된다(주인 playerId 가 맨 앞이다).
+    struct Z2WBouncedClientPacket
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2WBouncedClientPacket;
+
+        W2ZPlayerStream stream;
+
+        [[nodiscard]] bool Parse(const std::span<const byte> payload) { return stream.Parse(payload); }
+    };
+}

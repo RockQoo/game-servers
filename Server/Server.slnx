@@ -1,0 +1,28 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <!-- Core/Common 은 서버 실행 파일들이 프로젝트 참조로 물고 있어 같이 연다. -->
+  <Project Path="Common/Common.vcxproj" Id="2c9d5a41-7b3e-4f18-9a6c-0d5e8b41c7f2" />
+  <Project Path="Core/Core.vcxproj" Id="7f5eacff-89b1-4967-8e20-b0a2de4a0ff5" />
+  <Project Path="WorldServer/WorldServer.vcxproj" Id="9a1b2c3d-4e5f-4a6b-8c7d-1e2f3a4b5c6d" />
+  <Project Path="GatewayServer/GatewayServer.vcxproj" Id="5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a" />
+  <Project Path="ZoneServer/ZoneServer.vcxproj" Id="829b2bd7-6135-4479-b304-808be97abf04" />
+  <Folder Name="/Core.Tests/">
+    <Project Path="Core/Tests/NetworkTests/NetworkTests.vcxproj" Id="a02beed9-6dc6-4a0a-8e96-87c74ac9435b" />
+    <Project Path="Core/Tests/PipelineTests/PipelineTests.vcxproj" Id="e54c413b-9b7b-4755-8705-2924e1d9550b" />
+    <Project Path="Core/Tests/TimerTests/TimerTests.vcxproj" Id="d782bdf7-3f52-4d3f-8a86-bf9e55f09f3f" />
+    <Project Path="Core/Tests/LogTests/LogTests.vcxproj" Id="7cc6aa17-25be-4bf5-83bb-965e6278237a" />
+    <Project Path="Core/Tests/PacketTests/PacketTests.vcxproj" Id="905a9bb7-afa3-469d-8909-1eee33c2b0fb" />
+    <Project Path="Core/Tests/TaskTests/TaskTests.vcxproj" Id="5db72acc-8b8e-4a6d-8e78-afae04f9c6ad" />
+    <Project Path="Core/Tests/MetricsTests/MetricsTests.vcxproj" Id="fff66718-3b1e-4fb5-8d6f-3c4abc6d0952" />
+    <Project Path="Core/Tests/BaseTests/BaseTests.vcxproj" Id="93850074-0443-400e-8420-2cae42f2e849" />
+    <Project Path="Core/Tests/SyncTests/SyncTests.vcxproj" Id="c4217260-86a9-4c68-8edc-fcf206ed731f" />
+    <Project Path="Core/Tests/DbTests/DbTests.vcxproj" Id="3b8e6f0a-5d2c-4c71-9a43-1f7e2d6c8b54" />
+  </Folder>
+  <!-- 서버 콘텐츠 테스트. 서버 소스를 같이 컴파일하고 그 서버의 pch 를 쓴다(Tests/ServerTests.props). -->
+  <Folder Name="/Server.Tests/">
+    <Project Path="WorldServer/Tests/WorldTests.vcxproj" Id="8d41c2b7-6a0e-4f3b-b5c9-2e7a91d04f63" />
+    <Project Path="ZoneServer/Tests/ZoneTests.vcxproj" Id="f2b9e74d-1c35-4a8e-9d06-5b3c7e18a2d9" />
+  </Folder>
+</Solution>

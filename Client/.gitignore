@@ -1,0 +1,4 @@
+# Godot 가져오기 캐시와 C# 빌드 결과
+/.godot/
+/bin/
+/obj/

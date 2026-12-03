@@ -1,0 +1,390 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace GameClient.Net;
+
+/// <summary>
+/// 이 클라이언트가 쓰는 패킷 번호. 서버 <c>Server/Common/Src/PacketId.h</c>와 값이 같아야 한다.
+/// 클라이언트가 보거나 보내는 대역(C2Z·Z2C·C2W·W2C)만 둔다. 서버 내부 링크 대역은 Gateway가 벗겨서 넘긴다.
+/// </summary>
+public enum PacketId : ushort
+{
+    C2ZEcho = 1,
+    C2ZChat = 2,
+    C2ZMove = 3,
+    C2ZAttack = 7,
+
+    Z2CEcho = 1001,
+    Z2CChatNotify = 1002,
+    Z2CMoveNotify = 1003,
+    Z2CEnterZoneNotify = 1004,
+    Z2CTaskResult = 1007,
+    Z2CUnitAppear = 1008,
+    Z2CUnitDisappear = 1009,
+    Z2CAttackNotify = 1010,
+    Z2CAttackRejected = 1011,
+    Z2CRespawnNotify = 1012,
+
+    C2WLogin = 2001,
+    W2CLogin = 3002,
+}
+
+/// <summary>
+/// 패킷 본문을 만들고 읽는다. 서버 규약: 정수·실수는 리틀엔디언, 구조체는 <c>#pragma pack(1)</c>(패딩 없음),
+/// 문자열은 길이(<c>uint16</c>, UTF-8 바이트 수) + UTF-8 바이트.
+/// 읽기는 신뢰할 수 없는 바이트라 예외 대신 <c>false</c>를 돌려준다(그 패킷 하나만 버린다).
+/// </summary>
+public static class Packets
+{
+    /// <summary><c>Packet::Header</c>: bodySize(2) + id(2).</summary>
+    public const int HeaderSize = 4;
+
+    /// <summary>서버 <c>Packet::Header::MaxBodySize()</c>와 같다.</summary>
+    public const int MaxBodySize = 8192;
+
+    /// <summary>서버 <c>Common::kMaxChatBytes</c>.</summary>
+    public const int MaxChatBytes = 256;
+
+    /// <summary>C2WLogin: playerName + password.</summary>
+    public static byte[] Login(string name, string password)
+    {
+        var body = new List<byte>();
+        AppendString(body, name);
+        AppendString(body, password);
+        return [.. body];
+    }
+
+    /// <summary>C2ZMove: <c>Common::Position</c>(float x, float y).</summary>
+    public static byte[] Move(float x, float y)
+    {
+        var body = new byte[8];
+        BinaryPrimitives.WriteSingleLittleEndian(body, x);
+        BinaryPrimitives.WriteSingleLittleEndian(body.AsSpan(4), y);
+        return body;
+    }
+
+    /// <summary>C2ZAttack: 대상 unitId(int64) + 기술(uint8).</summary>
+    public static byte[] Attack(long target, Skill skill)
+    {
+        var body = new byte[9];
+        BinaryPrimitives.WriteInt64LittleEndian(body, target);
+        body[8] = (byte)skill;
+        return body;
+    }
+
+    /// <summary>C2ZChat: 길이 접두 문자열. 서버 상한을 넘으면 글자 단위로 잘라 깨진 UTF-8을 보내지 않는다.</summary>
+    public static byte[] Chat(string text)
+    {
+        while (Encoding.UTF8.GetByteCount(text) > MaxChatBytes)
+        {
+            text = text[..^1];
+        }
+
+        var body = new List<byte>();
+        AppendString(body, text);
+        return [.. body];
+    }
+
+    /// <summary>C2ZEcho: 본문을 그대로 돌려받는다. 보낸 시각(tick)을 실어 왕복 시간을 잰다.</summary>
+    public static byte[] Echo(long sentTicks)
+    {
+        var body = new byte[8];
+        BinaryPrimitives.WriteInt64LittleEndian(body, sentTicks);
+        return body;
+    }
+
+    /// <summary>W2CLogin: errorCode(int32) + playerId(int64) + playerName.</summary>
+    public static bool TryReadLoginResult(ReadOnlySpan<byte> body, out int errorCode, out long playerId, out string name)
+    {
+        errorCode = 0;
+        playerId = 0;
+        name = string.Empty;
+        if (body.Length < 12)
+        {
+            return false;
+        }
+
+        errorCode = BinaryPrimitives.ReadInt32LittleEndian(body);
+        playerId = BinaryPrimitives.ReadInt64LittleEndian(body[4..]);
+        var offset = 12;
+        return TryReadString(body, ref offset, out name);
+    }
+
+    /// <summary>Z2CEnterZoneNotify: playerId(int64) + clientSessionId(uint64) + zoneId(uint32) = 20바이트.</summary>
+    public static bool TryReadEnterZone(ReadOnlySpan<byte> body, out long playerId, out ulong sessionId, out uint zoneId)
+    {
+        playerId = 0;
+        sessionId = 0;
+        zoneId = 0;
+        if (body.Length < 20)
+        {
+            return false;
+        }
+
+        playerId = BinaryPrimitives.ReadInt64LittleEndian(body);
+        sessionId = BinaryPrimitives.ReadUInt64LittleEndian(body[8..]);
+        zoneId = BinaryPrimitives.ReadUInt32LittleEndian(body[16..]);
+        return true;
+    }
+
+    /// <summary>
+    /// Z2CMoveNotify: unitId(int64) + Position = 16바이트. 플레이어의 unitId는 playerId와 같아서
+    /// 내 것인지는 입장 통지의 playerId와 비교한다. 몬스터도 같은 통지로 움직인다.
+    /// </summary>
+    public static bool TryReadMove(ReadOnlySpan<byte> body, out long unitId, out float x, out float y)
+    {
+        unitId = 0;
+        x = 0;
+        y = 0;
+        if (body.Length < 16)
+        {
+            return false;
+        }
+
+        unitId = BinaryPrimitives.ReadInt64LittleEndian(body);
+        x = BinaryPrimitives.ReadSingleLittleEndian(body[8..]);
+        y = BinaryPrimitives.ReadSingleLittleEndian(body[12..]);
+        return float.IsFinite(x) && float.IsFinite(y);
+    }
+
+    /// <summary>시야에 들어온 유닛 하나(서버 <c>Common::UnitAppearInfo</c>, 25바이트).</summary>
+    public readonly record struct UnitInfo(long UnitId, UnitKind Kind, float X, float Y, int Hp, int MaxHp);
+
+    /// <summary>Z2CUnitAppear: 개수(uint16) + UnitInfo 목록.</summary>
+    public static bool TryReadUnitAppear(ReadOnlySpan<byte> body, out List<UnitInfo> units)
+    {
+        const int entrySize = 25;
+        units = [];
+        if (body.Length < 2)
+        {
+            return false;
+        }
+
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(body);
+        if (body.Length < 2 + (count * entrySize))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < count; index++)
+        {
+            var entry = body.Slice(2 + (index * entrySize), entrySize);
+            var x = BinaryPrimitives.ReadSingleLittleEndian(entry[9..]);
+            var y = BinaryPrimitives.ReadSingleLittleEndian(entry[13..]);
+            if (!float.IsFinite(x) || !float.IsFinite(y))
+            {
+                return false;
+            }
+
+            units.Add(new UnitInfo(BinaryPrimitives.ReadInt64LittleEndian(entry), (UnitKind)entry[8], x, y,
+                BinaryPrimitives.ReadInt32LittleEndian(entry[17..]), BinaryPrimitives.ReadInt32LittleEndian(entry[21..])));
+        }
+
+        return true;
+    }
+
+    /// <summary>Z2CUnitDisappear: 개수(uint16) + unitId(int64) 목록.</summary>
+    public static bool TryReadUnitDisappear(ReadOnlySpan<byte> body, out List<long> unitIds)
+    {
+        unitIds = [];
+        if (body.Length < 2)
+        {
+            return false;
+        }
+
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(body);
+        if (body.Length < 2 + (count * 8))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < count; index++)
+        {
+            unitIds.Add(BinaryPrimitives.ReadInt64LittleEndian(body[(2 + (index * 8))..]));
+        }
+
+        return true;
+    }
+
+    /// <summary>Z2CAttackNotify: attacker(8) + target(8) + skill(1) + damage(4) + targetHp(4) = 25바이트.</summary>
+    public static bool TryReadAttack(ReadOnlySpan<byte> body, out long attacker, out long target, out int damage, out int targetHp)
+    {
+        attacker = target = 0;
+        damage = targetHp = 0;
+        if (body.Length < 25)
+        {
+            return false;
+        }
+
+        attacker = BinaryPrimitives.ReadInt64LittleEndian(body);
+        target = BinaryPrimitives.ReadInt64LittleEndian(body[8..]);
+        damage = BinaryPrimitives.ReadInt32LittleEndian(body[17..]);
+        targetHp = BinaryPrimitives.ReadInt32LittleEndian(body[21..]);
+        return true;
+    }
+
+    /// <summary>Z2CAttackRejected: target(8) + skill(1) + reason(1).</summary>
+    public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out byte reason)
+    {
+        reason = body.Length >= 10 ? body[9] : (byte)0;
+        return body.Length >= 10;
+    }
+
+    /// <summary>Z2CRespawnNotify: unitId(8) + Position(8) + hp(4) = 20바이트.</summary>
+    public static bool TryReadRespawn(ReadOnlySpan<byte> body, out long unitId, out float x, out float y, out int hp)
+    {
+        unitId = 0;
+        x = y = 0;
+        hp = 0;
+        if (body.Length < 20)
+        {
+            return false;
+        }
+
+        unitId = BinaryPrimitives.ReadInt64LittleEndian(body);
+        x = BinaryPrimitives.ReadSingleLittleEndian(body[8..]);
+        y = BinaryPrimitives.ReadSingleLittleEndian(body[12..]);
+        hp = BinaryPrimitives.ReadInt32LittleEndian(body[16..]);
+        return float.IsFinite(x) && float.IsFinite(y);
+    }
+
+    /// <summary>Z2CChatNotify: senderSessionId(uint32) + 메시지.</summary>
+    public static bool TryReadChat(ReadOnlySpan<byte> body, out uint sender, out string text)
+    {
+        sender = 0;
+        text = string.Empty;
+        if (body.Length < 4)
+        {
+            return false;
+        }
+
+        sender = BinaryPrimitives.ReadUInt32LittleEndian(body);
+        var offset = 4;
+        return TryReadString(body, ref offset, out text);
+    }
+
+    /// <summary>Z2CEcho: 보낸 본문 그대로.</summary>
+    public static bool TryReadEcho(ReadOnlySpan<byte> body, out long sentTicks)
+    {
+        sentTicks = body.Length >= 8 ? BinaryPrimitives.ReadInt64LittleEndian(body) : 0;
+        return body.Length >= 8;
+    }
+
+    private static void AppendString(List<byte> body, string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        body.Add((byte)(bytes.Length & 0xFF));
+        body.Add((byte)(bytes.Length >> 8));
+        body.AddRange(bytes);
+    }
+
+    private static bool TryReadString(ReadOnlySpan<byte> body, ref int offset, out string text)
+    {
+        text = string.Empty;
+        if (body.Length - offset < 2)
+        {
+            return false;
+        }
+
+        var length = BinaryPrimitives.ReadUInt16LittleEndian(body[offset..]);
+        offset += 2;
+        if (body.Length - offset < length)
+        {
+            return false;
+        }
+
+        text = Encoding.UTF8.GetString(body.Slice(offset, length));
+        offset += length;
+        return true;
+    }
+}
+
+/// <summary>서버 <c>Common::EUnitKind</c>.</summary>
+public enum UnitKind : byte
+{
+    Player = 0,
+    Monster = 1,
+}
+
+/// <summary>서버 <c>Common::ESkill</c>.</summary>
+public enum Skill : byte
+{
+    Melee = 0,
+    Ranged = 1,
+}
+
+/// <summary>
+/// 기술 수치. <b>서버 <c>Server/Common/Src/Combat.h</c>의 <c>kSkills</c>와 같아야 한다</b> -- 판정은 서버가 하고,
+/// 클라이언트는 사거리 밖 요청을 미리 거르는 데만 쓴다.
+/// </summary>
+public static class Skills
+{
+    public static float RangeOf(Skill skill) => skill == Skill.Melee ? 5f : 20f;
+
+    public static double CooldownOf(Skill skill) => skill == Skill.Melee ? 0.6 : 1.0;
+}
+
+/// <summary>서버 <c>Common::EErrorCode</c> 중 로그인에 쓰는 값의 설명.</summary>
+public static class ErrorText
+{
+    public static string Describe(int code) => code switch
+    {
+        0 => "성공",
+        1 => "본문 파싱 실패",
+        300 => "이름과 비밀번호를 확인하세요(비었거나 너무 깁니다)",
+        301 => "비밀번호가 다릅니다",
+        302 => "서버가 DB에 접근하지 못했습니다",
+        303 => "이미 로그인한 연결입니다",
+        304 => "입장할 존 서버가 아직 붙지 않았습니다",
+        _ => $"알 수 없는 오류({code})",
+    };
+}
+
+/// <summary>
+/// 존 격자. <b>서버가 알려주지 않고 같은 규칙을 복제한 값이다</b>: 서버 <c>Server/ZoneServer/Src/main.cpp</c>의
+/// <c>kZoneSize</c>·<c>kZonesPerRow</c>·<c>kZoneRows</c>와 같아야 화면의 경계와 실제 핸드오프 지점이 맞는다.
+/// <code>
+///   y:[100,200)   존 1   존 2
+///   y:[0,100)     존 3   존 4
+///                 x:[0,100)  x:[100,200)
+/// </code>
+/// </summary>
+public static class ZoneLayout
+{
+    public const float ZoneSize = 100.0f;
+    public const int ZonesPerRow = 2;
+    public const int ZoneRows = 2;
+    public const uint FirstZoneId = 1;
+    public const int ZoneCount = ZonesPerRow * ZoneRows;
+    public const float WorldMaxX = ZoneSize * ZonesPerRow;
+    public const float WorldMaxY = ZoneSize * ZoneRows;
+
+    public static bool IsValid(uint zoneId) => zoneId >= FirstZoneId && zoneId < FirstZoneId + ZoneCount;
+
+    /// <summary>좌표가 속한 존. 행 0이 위쪽이라 y가 큰 쪽이 작은 번호다.</summary>
+    public static uint ZoneIdOf(float x, float y)
+    {
+        var column = Math.Clamp((int)(x / ZoneSize), 0, ZonesPerRow - 1);
+        var row = Math.Clamp(ZoneRows - 1 - (int)(y / ZoneSize), 0, ZoneRows - 1);
+        return FirstZoneId + (uint)((row * ZonesPerRow) + column);
+    }
+
+    public static (int Column, int Row) CellOf(uint zoneId)
+    {
+        var index = (int)(zoneId - FirstZoneId);
+        return (index % ZonesPerRow, index / ZonesPerRow);
+    }
+
+    public static float MinXOf(uint zoneId) => CellOf(zoneId).Column * ZoneSize;
+
+    public static float MinYOf(uint zoneId) => (ZoneRows - 1 - CellOf(zoneId).Row) * ZoneSize;
+
+    public static (float X, float Y) CenterOf(uint zoneId) =>
+        (MinXOf(zoneId) + (ZoneSize * 0.5f), MinYOf(zoneId) + (ZoneSize * 0.5f));
+
+    /// <summary>
+    /// README의 기본 실행 배치(<c>ZoneServer.exe 1,2</c> / <c>ZoneServer.exe 3,4</c>)에서 이 존을 맡는 프로세스.
+    /// 가로 이동은 같은 프로세스 안, 세로 이동은 프로세스(TCP 링크)를 넘는 핸드오프다.
+    /// </summary>
+    public static string ProcessOf(uint zoneId) => CellOf(zoneId).Row == 0 ? "ZoneServer A" : "ZoneServer B";
+}

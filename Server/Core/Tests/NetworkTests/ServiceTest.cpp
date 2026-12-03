@@ -1,0 +1,355 @@
+#include <gtest/gtest.h>
+
+#include "TestSupport.h"
+
+#include "Server/Core/Src/Network/Service.h"
+#include "Server/Core/Src/Network/SessionManager.h"
+
+// IOCP 네트워크(Listener·Session·Connector·IoWorker)를 실제 소켓으로 시험한다. 서버 반대편은 블로킹 Winsock
+// 클라이언트(TestSupport::RawClient)다.
+namespace
+{
+    using namespace std::chrono_literals;
+    using Core::Service;
+    using TestSupport::Bytes;
+    using TestSupport::BytesOf;
+    using TestSupport::NextPort;
+    using TestSupport::RawClient;
+    using TestSupport::RecordingHandler;
+    using TestSupport::WaitUntil;
+
+    // 핸들러는 서비스보다 오래 살아야 한다(콜백이 핸들러를 가리킨다) -- 멤버 선언 순서가 그 순서다.
+    class ServiceTest : public ::testing::Test
+    {
+    protected:
+        void StartServer(const size_t ioThreads = 2)
+        {
+            _port = NextPort();
+            _service = std::make_unique<Service>(ioThreads);
+            _service->AddListener("127.0.0.1", _port, _handler);
+            _service->Start();
+        }
+
+        void TearDown() override
+        {
+            _handler.Reset();
+            if (_service)
+            {
+                _service->Stop();
+                _service->Join();
+                _service.reset();
+            }
+        }
+
+        RecordingHandler _handler;
+        std::unique_ptr<Service> _service;
+        uint16_t _port{};
+    };
+
+    TEST_F(ServiceTest, AcceptAndEchoRoundTrip)
+    {
+        _handler.echo = true;
+        StartServer();
+
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(WaitUntil([&] { return _handler.opened.load() == 1; }));
+        EXPECT_FALSE(_handler.Session(0)->RemoteAddress().empty());
+
+        ASSERT_TRUE(client.SendFrame(7, Bytes("hello")));
+        const auto frame = client.ReceiveFrame();
+        ASSERT_TRUE(frame.has_value());
+        EXPECT_EQ(frame->id, 7);
+        EXPECT_EQ(frame->payload, Bytes("hello"));
+    }
+
+    // TCP 는 경계를 지키지 않는다: 한 번에 여러 프레임이 오든, 한 바이트씩 오든 서버는 같은 프레임을 같은 순서로 본다.
+    TEST_F(ServiceTest, CoalescedAndFragmentedFramesAreReassembled)
+    {
+        StartServer();
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+
+        std::vector<byte> burst;
+        for (uint16_t id = 1; id <= 100; ++id)
+        {
+            const auto frame = Core::BuildFrame(id, BytesOf(uint32_t{id} * 10u));
+            burst.insert(burst.end(), frame.begin(), frame.end());
+        }
+        ASSERT_TRUE(client.SendAll(burst));
+
+        const auto last = Core::BuildFrame(uint16_t{101}, Bytes("tail-bytes"));
+        for (const auto b : last)
+        {
+            ASSERT_TRUE(client.SendAll(std::span(&b, 1)));
+            std::this_thread::sleep_for(1ms);
+        }
+
+        ASSERT_TRUE(WaitUntil([&] { return _handler.packets.load() == 101; }));
+        const auto frames = _handler.Frames();
+        for (uint16_t id = 1; id <= 100; ++id)
+        {
+            EXPECT_EQ(frames[id - 1u].id, id);
+            EXPECT_EQ(frames[id - 1u].payload, BytesOf(uint32_t{id} * 10u));
+        }
+        EXPECT_EQ(frames[100].payload, Bytes("tail-bytes"));
+    }
+
+    // 서버가 한꺼번에 많이 보낼 때(약 16MB) 소켓 버퍼가 차서 송신이 부분 완료돼도 빠짐·뒤섞임 없이 순서대로 간다.
+    // 클라이언트가 처음엔 읽지 않아 송신 쪽이 막히게 만든다.
+    TEST_F(ServiceTest, LargeOutboundBurstArrivesCompleteAndInOrder)
+    {
+        constexpr uint32_t kFrames = 2'000;
+        constexpr size_t kBody = 8'000;
+        _handler.onPacket = [](const RecordingHandler::SPtr& session, const Core::PacketHeader&,
+                               std::span<const byte>) {
+            std::vector<byte> body(kBody);
+            for (uint32_t i = 0; i < kFrames; ++i)
+            {
+                std::memcpy(body.data(), &i, sizeof(i));
+                body[kBody - 1] = static_cast<byte>(i & 0xFF);
+                session->SendPacket(uint16_t{3}, body);
+            }
+        };
+        StartServer();
+
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        client.SetReceiveBuffer(8 * 1024);
+        ASSERT_TRUE(client.SendFrame(1, {}));
+        std::this_thread::sleep_for(300ms);  // 서버 송신이 막히는 동안 큐가 쌓인다
+
+        for (uint32_t i = 0; i < kFrames; ++i)
+        {
+            const auto frame = client.ReceiveFrame();
+            ASSERT_TRUE(frame.has_value()) << "i=" << i;
+            ASSERT_EQ(frame->payload.size(), kBody);
+            uint32_t sequence{};
+            std::memcpy(&sequence, frame->payload.data(), sizeof(sequence));
+            ASSERT_EQ(sequence, i);
+            ASSERT_EQ(frame->payload[kBody - 1], static_cast<byte>(i & 0xFF));
+        }
+    }
+
+    // 다른 스레드(레인)들이 동시에 SendPacket 해도 프레임이 서로 섞이지 않고, 스레드마다 보낸 순서가 지켜진다.
+    TEST_F(ServiceTest, ConcurrentSendsFromManyThreadsKeepFramesIntactAndPerThreadOrder)
+    {
+        StartServer();
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(WaitUntil([&] { return _handler.opened.load() == 1; }));
+        const auto session = _handler.Session(0);
+
+        constexpr int32_t kThreads = 4;
+        constexpr int32_t kPerThread = 2'000;
+        {
+            std::vector<std::jthread> senders;
+            for (int32_t t = 0; t < kThreads; ++t)
+            {
+                senders.emplace_back([&, t] {
+                    for (int32_t i = 0; i < kPerThread; ++i)
+                    {
+                        std::array<int32_t, 64> body{};  // 256바이트: 스레드·순번 + 채움
+                        body.fill(t * 1'000'000 + i);
+                        session->SendPacket(static_cast<uint16_t>(100 + t), std::as_bytes(std::span(body)));
+                    }
+                });
+            }
+        }
+
+        std::array<int32_t, kThreads> nextPerThread{};
+        for (int32_t n = 0; n < kThreads * kPerThread; ++n)
+        {
+            const auto frame = client.ReceiveFrame();
+            ASSERT_TRUE(frame.has_value()) << "n=" << n;
+            const int32_t thread = frame->id - 100;
+            ASSERT_GE(thread, 0);
+            ASSERT_LT(thread, kThreads);
+            ASSERT_EQ(frame->payload.size(), 256u);
+            std::array<int32_t, 64> body{};
+            std::memcpy(body.data(), frame->payload.data(), sizeof(body));
+            const int32_t expected = thread * 1'000'000 + nextPerThread[static_cast<size_t>(thread)];
+            ASSERT_TRUE(std::ranges::all_of(body, [&](const int32_t v) { return v == expected; }))
+                << "프레임이 섞였거나 순서가 바뀌었다 thread=" << thread;
+            ++nextPerThread[static_cast<size_t>(thread)];
+        }
+    }
+
+    // 본문 크기가 상한을 넘는 헤더는 그 연결만 끊는다(서버는 계속 다른 연결을 받는다).
+    TEST_F(ServiceTest, OversizedFrameClosesOnlyThatSession)
+    {
+        _handler.echo = true;
+        StartServer();
+
+        RawClient bad;
+        ASSERT_TRUE(bad.Connect(_port));
+        Core::PacketHeader header{};
+        header.bodySize = Core::PacketHeader::MaxBodySize() + 1;
+        header.id = 1;
+        ASSERT_TRUE(bad.SendAll(BytesOf(header)));
+        EXPECT_TRUE(bad.WaitForPeerClose());
+        ASSERT_TRUE(WaitUntil([&] { return _handler.closed.load() == 1; }));
+
+        RawClient good;
+        ASSERT_TRUE(good.Connect(_port));
+        ASSERT_TRUE(good.SendFrame(2, Bytes("still alive")));
+        const auto frame = good.ReceiveFrame();
+        ASSERT_TRUE(frame.has_value());
+        EXPECT_EQ(frame->payload, Bytes("still alive"));
+    }
+
+    // 클라이언트가 끊으면 OnClosed 가 정확히 한 번. 그 뒤 다른 스레드가 보내도 안전하다(조용히 버린다).
+    TEST_F(ServiceTest, PeerDisconnectNotifiesOnceAndLaterSendIsSafe)
+    {
+        StartServer();
+        {
+            RawClient client;
+            ASSERT_TRUE(client.Connect(_port));
+            ASSERT_TRUE(WaitUntil([&] { return _handler.opened.load() == 1; }));
+        }  // 닫힘
+        ASSERT_TRUE(WaitUntil([&] { return _handler.closed.load() == 1; }));
+
+        const auto session = _handler.Session(0);
+        for (int32_t i = 0; i < 100; ++i)
+        {
+            session->SendPacket(uint16_t{1}, Bytes("into the void"));
+        }
+        session->Close();
+        std::this_thread::sleep_for(100ms);
+        EXPECT_EQ(_handler.closed.load(), 1);
+    }
+
+    // 서버가 Close 하면 클라이언트가 끊김을 보고, OnClosed 는 한 번이다(Close 를 여러 번 불러도).
+    TEST_F(ServiceTest, ServerCloseDisconnectsPeerOnce)
+    {
+        StartServer();
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(WaitUntil([&] { return _handler.opened.load() == 1; }));
+
+        const auto session = _handler.Session(0);
+        session->Close();
+        session->Close();
+        EXPECT_TRUE(client.WaitForPeerClose());
+        ASSERT_TRUE(WaitUntil([&] { return _handler.closed.load() == 1; }));
+        std::this_thread::sleep_for(50ms);
+        EXPECT_EQ(_handler.closed.load(), 1);
+    }
+
+    // 세션은 워커에 고정되고(어피니티) 그 세션의 콜백은 한 스레드에서만 온다. 여러 세션은 워커들에 나뉜다.
+    TEST_F(ServiceTest, ManyClientsAreServedAndSpreadAcrossWorkers)
+    {
+        constexpr int32_t kClients = 40;
+        _handler.echo = true;
+        StartServer(4);
+
+        std::vector<std::unique_ptr<RawClient>> clients;
+        for (int32_t i = 0; i < kClients; ++i)
+        {
+            auto client = std::make_unique<RawClient>();
+            ASSERT_TRUE(client->Connect(_port));
+            clients.push_back(std::move(client));
+        }
+        for (int32_t i = 0; i < kClients; ++i)
+        {
+            ASSERT_TRUE(clients[static_cast<size_t>(i)]->SendFrame(9, BytesOf(i)));
+        }
+        for (int32_t i = 0; i < kClients; ++i)
+        {
+            const auto frame = clients[static_cast<size_t>(i)]->ReceiveFrame();
+            ASSERT_TRUE(frame.has_value()) << "client " << i;
+            EXPECT_EQ(frame->payload, BytesOf(i));
+        }
+        EXPECT_EQ(_handler.opened.load(), kClients);
+    }
+
+    TEST(ConnectorTest, RetriesUntilListenerAppearsThenExchangesPackets)
+    {
+        const uint16_t port = NextPort();
+        RecordingHandler serverHandler;
+        serverHandler.echo = true;
+        RecordingHandler clientHandler;
+
+        // 연결하는 쪽을 먼저 띄운다. 리스너가 없으니 실패하고 2초 뒤 다시 시도해야 한다.
+        Service client(1);
+        client.AddConnector("127.0.0.1", port, clientHandler);
+        client.Start();
+        std::this_thread::sleep_for(300ms);
+        EXPECT_EQ(clientHandler.opened.load(), 0);
+
+        Service server(1);
+        server.AddListener("127.0.0.1", port, serverHandler);
+        server.Start();
+
+        ASSERT_TRUE(WaitUntil([&] { return clientHandler.opened.load() == 1; }, 5s)) << "재시도로 붙어야 한다";
+        ASSERT_TRUE(WaitUntil([&] { return serverHandler.opened.load() == 1; }));
+
+        clientHandler.Session(0)->SendPacket(uint16_t{42}, Bytes("via connector"));
+        ASSERT_TRUE(WaitUntil([&] { return clientHandler.packets.load() == 1; }));
+        const auto frames = clientHandler.Frames();
+        EXPECT_EQ(frames[0].id, 42);
+        EXPECT_EQ(frames[0].payload, Bytes("via connector"));
+
+        clientHandler.Reset();
+        serverHandler.Reset();
+        client.Stop();
+        client.Join();
+        server.Stop();
+        server.Join();
+    }
+
+    TEST(ListenerTest, PortAlreadyInUseThrows)
+    {
+        const uint16_t port = NextPort();
+        RecordingHandler handler;
+        Service first(1);
+        first.AddListener("127.0.0.1", port, handler);
+        Service second(1);
+        EXPECT_THROW(second.AddListener("127.0.0.1", port, handler), Core::CoreException);
+        EXPECT_THROW(second.AddListener("not-an-ip", NextPort(), handler), Core::CoreException);
+    }
+
+    TEST_F(ServiceTest, SessionManagerTracksSessions)
+    {
+        StartServer();
+        RawClient a;
+        RawClient b;
+        ASSERT_TRUE(a.Connect(_port));
+        ASSERT_TRUE(b.Connect(_port));
+        ASSERT_TRUE(WaitUntil([&] { return _handler.opened.load() == 2; }));
+
+        Core::SessionManager manager;
+        const auto first = _handler.Session(0);
+        const auto second = _handler.Session(1);
+        manager.Add(first);
+        manager.Add(second);
+        EXPECT_NE(first->Id(), second->Id()) << "세션 id 는 연결마다 다르다";
+        EXPECT_EQ(manager.Count(), 2u);
+        EXPECT_EQ(manager.Find(second->Id()), second);
+
+        size_t visited = 0;
+        manager.ForEach([&](const RecordingHandler::SPtr&) { ++visited; });
+        EXPECT_EQ(visited, 2u);
+
+        manager.Remove(first->Id());
+        EXPECT_EQ(manager.Count(), 1u);
+        EXPECT_EQ(manager.Find(first->Id()), nullptr);
+    }
+
+    // 연결이 살아 있는 채로 서비스를 멈춰도 제때 끝나고, 클라이언트는 끊김을 본다.
+    TEST_F(ServiceTest, StopWithLiveSessionsReturnsAndDisconnectsPeers)
+    {
+        StartServer();
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(WaitUntil([&] { return _handler.opened.load() == 1; }));
+
+        _handler.Reset();
+        const auto started = std::chrono::steady_clock::now();
+        _service->Stop();
+        _service->Join();
+        _service.reset();
+        EXPECT_LT(std::chrono::steady_clock::now() - started, 3s);
+        EXPECT_TRUE(client.WaitForPeerClose());
+    }
+}

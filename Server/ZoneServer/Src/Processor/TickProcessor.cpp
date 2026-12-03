@@ -1,0 +1,70 @@
+#include "pch.h"
+#include "Processor/TickProcessor.h"
+
+#include "Player/Player.h"
+
+#include "Server/Core/Src/Network/Session.h"
+#include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
+#include "Server/Common/Src/PacketId.h"
+
+TickProcessor::TickProcessor(Zone::SPtr zone)
+    : _zone(std::move(zone))
+{
+}
+
+void TickProcessor::RegistHandler()
+{
+    Regist(EZoneMsg::ZoneTick, &TickProcessor::OnZoneTick);
+}
+
+void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBody& body)
+{
+    const UnitTickContext context{body.nowUt, body.deltaSeconds, CombatModel::Clock::now(), _zone.get()};
+    _zone->Tick(context);
+
+    // 경계를 넘은 사람은 **순회가 끝난 뒤에** 처리한다. 핸드오프 요청은 소켓 전송을
+    // 일으키는데, 병렬 순회 중에 그걸 하면 MoveModel 락을 쥔 채 post 하게 된다.
+    for (const auto& crossing : _zone->TakeCrossings())
+    {
+        RequestZoneTransfer(crossing.unitId, crossing.x, crossing.y);
+    }
+}
+
+void TickProcessor::RequestZoneTransfer(const Common::UnitId unitId, const float x, const float y) const
+{
+    const auto player = _zone->Units().FindPlayer(unitId);
+    if (!player)
+    {
+        // 신고와 여기 사이에 퇴장했다. 존 이동 잠금도 그때 같이 풀렸다.
+        return;
+    }
+
+    const auto worldSession = _zone->GetWorldLink().Get();
+    if (!worldSession)
+    {
+        // 링크가 끊겨 요청을 못 보냈다. 잠금을 풀어 다음 틱에 다시 시도하게 한다 --
+        // 안 풀면 이 사람은 링크가 돌아와도 영영 경계에 갇힌다.
+        player->EndZoneCrossing();
+        return;
+    }
+
+    Common::Z2WZoneTransfer packet{};
+    packet.zoneId = _zone->GetZoneId();   // 보내는 쪽 존이다(목표가 아니다)
+    packet.clientSessionId = static_cast<uint64_t>(player->GetClientSessionId());
+    packet.playerId = player->GetPlayerId();
+    packet.x = x;
+    packet.y = y;
+
+    // **독점 잠금을 쥐고 보낸다.** 잠금 전에 열린 변경(BASIC 의 우편 요청)은 전송까지 끝난
+    // 뒤이고, 잠금 뒤에 열리는 변경은 이동 중인 것을 보고 거절된다. 그래서 World 가 이 요청을
+    // 받아 만드는 스냅샷에 떠난 존의 변경이 빠지지 않는다(Unit::LockContentShared 주석).
+    {
+        const auto contentLock = player->LockContentExclusive();
+        Common::SendPacket(worldSession, packet);
+    }
+
+    LOG.Debug(ELogCategory::Zone, "존 이동 요청")
+        .KV("Zone", _zone->GetZoneId()).KV("PlayerId", player->GetPlayerId())
+        .KV("X", x).KV("Y", y);
+}

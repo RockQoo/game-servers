@@ -1,0 +1,147 @@
+using GameClient.Game;
+using GameClient.Net;
+using GameClient.Ui;
+using Godot;
+
+namespace GameClient;
+
+/// <summary>패킷을 받는 화면. 받은 패킷은 메인 스레드에서 차례대로 들어온다.</summary>
+public interface IPacketScreen
+{
+    void OnPacket(InboundPacket packet);
+    void OnLinkClosed(string reason);
+}
+
+/// <summary>로그인이 확정한 내 정보.</summary>
+public readonly record struct LoginInfo(long PlayerId, string Name);
+
+/// <summary>
+/// 실행 인자(<c>-- --name=bot1 --auto --tour</c> 처럼 <c>--</c> 뒤에 준다). 손으로 띄울 때는 하나도 필요 없고,
+/// 창 여러 개를 자동으로 돌려 서버를 확인할 때 쓴다.
+/// </summary>
+public sealed record ClientOptions(
+    string Server, string Name, string Password, bool AutoLogin, bool Tour,
+    string? ShotPath, double ShotAfter, double QuitAfter)
+{
+    public static ClientOptions Parse(string[] args)
+    {
+        string Value(string key, string fallback) =>
+            args.FirstOrDefault(a => a.StartsWith($"--{key}=", StringComparison.Ordinal))?[(key.Length + 3)..] ?? fallback;
+
+        return new ClientOptions(
+            Value("server", "127.0.0.1:9000"),
+            Value("name", string.Empty),
+            Value("password", "test1234"),
+            args.Contains("--auto"),
+            args.Contains("--tour"),
+            Value("shot", string.Empty) is { Length: > 0 } shot ? shot : null,
+            double.TryParse(Value("shot-after", "8"), out var shotAfter) ? shotAfter : 8,
+            double.TryParse(Value("quit-after", "0"), out var quitAfter) ? quitAfter : 0);
+    }
+}
+
+/// <summary>
+/// 앱의 뿌리 노드. 화면(로그인 → 월드)을 갈아 끼우고, 매 프레임 수신 큐를 비워 지금 화면에 넘긴다.
+/// 네트워크 스레드는 큐에 넣기만 하므로 게임 상태는 메인 스레드 하나만 만진다.
+/// </summary>
+public partial class Main : Node
+{
+    private Node? screen_;
+    private bool closedReported_;
+    private double elapsed_;
+    private bool shotTaken_;
+
+    public Theme Theme { get; private set; } = null!;
+    public ModelLibrary Models { get; } = new();
+    public ClientOptions Options { get; private set; } = null!;
+    public GameLink? Link { get; private set; }
+
+    /// <summary>자동 실행 결과 줄. 끝날 때 한 줄로 찍어 스크립트가 읽게 한다.</summary>
+    public Func<string?>? Summary { get; set; }
+
+    /// <summary>테스트 스크립트가 읽는 로그. 사람이 띄울 때도 콘솔에 남는다.</summary>
+    public static void Log(string message) => GD.Print($"[client] {message}");
+
+    public override void _Ready()
+    {
+        Theme = UiKit.CreateTheme();
+        Options = ClientOptions.Parse(OS.GetCmdlineUserArgs());
+        ShowLogin(string.Empty);
+    }
+
+    public override void _Process(double delta)
+    {
+        RunTestTimers(delta);
+        if (Link is not { } link)
+        {
+            return;
+        }
+
+        // 한 프레임에 너무 오래 붙잡지 않게 상한을 둔다. 남은 것은 다음 프레임에 처리한다.
+        for (var count = 0; count < 512 && link.TryDequeue(out var packet); count++)
+        {
+            (screen_ as IPacketScreen)?.OnPacket(packet);
+            if (!ReferenceEquals(Link, link))
+            {
+                return; // 처리 중에 화면이 연결을 바꿨다
+            }
+        }
+
+        if (link.ClosedReason is { } reason && !closedReported_)
+        {
+            closedReported_ = true;
+            Log($"연결 끊김: {reason}");
+            (screen_ as IPacketScreen)?.OnLinkClosed(reason);
+        }
+    }
+
+    public override void _ExitTree() => Link?.Dispose();
+
+    /// <summary>새 연결을 붙인다. 이전 연결은 닫는다.</summary>
+    public void Attach(GameLink link)
+    {
+        Link?.Dispose();
+        Link = link;
+        closedReported_ = false;
+    }
+
+    public void Detach()
+    {
+        Link?.Dispose();
+        Link = null;
+    }
+
+    public void ShowLogin(string message)
+    {
+        Detach();
+        Switch(new LoginScreen(this, message));
+    }
+
+    public void ShowWorld(LoginInfo login) => Switch(new WorldScreen(this, login));
+
+    private void Switch(Node screen)
+    {
+        screen_?.QueueFree();
+        screen_ = screen;
+        AddChild(screen);
+    }
+
+    private void RunTestTimers(double delta)
+    {
+        elapsed_ += delta;
+        if (Options.ShotPath is { } path && !shotTaken_ && elapsed_ >= Options.ShotAfter)
+        {
+            shotTaken_ = true;
+            var error = GetViewport().GetTexture().GetImage().SavePng(path);
+            Log(error == Error.Ok ? $"화면 저장: {path}" : $"화면 저장 실패: {error}");
+        }
+
+        if (Options.QuitAfter > 0 && elapsed_ >= Options.QuitAfter)
+        {
+            Options = Options with { QuitAfter = 0 };
+            var summary = Summary?.Invoke();
+            Log($"요약 {summary ?? "월드 입장 못 함"}");
+            GetTree().Quit(summary is null ? 1 : 0);
+        }
+    }
+}

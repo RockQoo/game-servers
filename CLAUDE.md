@@ -1,0 +1,72 @@
+# game-servers (면접 제출본)
+
+C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접용 포트폴리오로 서버에 집중한 저장소**다.
+2026-12-03 `Projects/asio-server`(044496b)의 커밋된 파일을 `.git` 없이 가져와 새로 시작했고,
+같은 날 asio를 걷어내고 네트워크를 IOCP로 직접 구현했다. `asio-server`는 그대로 두고 더 고치지 않는다.
+
+## 무엇을 남겼나
+
+| 경로 | 내용 |
+|---|---|
+| `Server/` | Core(정적 라이브러리), Common(공유 계약), Gateway/World/Zone 서버 |
+| `Sql/` | 게임 DB(`game_db`) 스키마와 SP |
+| `config/` | 서버 설정(빌드 후 실행 파일 옆으로 복사) |
+| `scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`) |
+| `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터·전투·채팅 |
+| `Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
+| `Server/*/Tests/`, `Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Server/Tests/ServerTests.props` |
+| `vcpkg.json` | 테스트용 gtest만(manifest 모드). 서버 실행 파일은 쓰지 않는다 |
+| `Directory.Build.props` | `$(RepoRoot)` 정의. 없으면 include·출력 경로가 깨진다 |
+| `README.md` | 면접관이 이것만 읽고 구조·기능을 파악하게 쓴다. 구조나 기능이 바뀌면 같이 고친다 |
+
+서버에는 외부 라이브러리가 없다(표준 C++ + Windows API). 테스트만 gtest를 vcpkg로 받는다(2026-12-03). 운영툴(GmTool)과 asio::strand 레인 백엔드는 2026-12-03 사용자 결정으로 뺐다.
+
+## 규칙
+
+- 소스 주석의 "불변 규칙 1·2·3"은 README의 "코드 규칙" 절이다. 다른 판단보다 우선한다.
+- 주석·문서는 한국어. 소스는 UTF-8(BOM 없음), 저장소는 LF·작업 사본은 CRLF(`.gitattributes`).
+- 경고 0으로 빌드한다: `MSBuild.exe Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
+- 테스트: 위 빌드가 `bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
+  서버 콘텐츠 테스트 2개(`WorldTests`, `ZoneTests`)를 같이 만든다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
+  붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy` 만 쓴다.
+  ZoneTests 는 우편 구매·시야 격자·전투·몬스터 두뇌를 본다(`[AOI]` 줄에 이동 통지 대상 감소율을 찍는다).
+  vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
+  새 Core 테스트 실행 파일은 `CoreTests.props`를 import하고 `Server.slnx`의 `/Core.Tests/` 폴더에 넣는다. 서버 콘텐츠 테스트는
+  `ServerTests.props`(그 서버의 pch, `$(ServerSrcDir)`)를 import하고 `/Server.Tests/` 폴더에 넣는다.
+- 테스트가 실패하면 테스트를 고치기 전에 Core 동작부터 의심한다(예: 연결이 산 채 `Service::Stop` 하면 상대가 끊김을 못 받던 버그를 테스트가 찾았다).
+- 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Server Sql config scripts Client`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
+- `.ps1`은 UTF-8 **BOM 있음**(Windows PowerShell 5.1이 BOM 없는 한글을 CP949로 읽는다). 나머지 소스는 BOM 없음.
+- DB 접근(ODBC 커넥션·풀·커맨드·예외)은 `Core/Src/Db`에 있다(2026-12-03 World에서 옮김). SP 이름과 결과 해석은 서버 쪽이다.
+  커넥션은 `Core::DbConnectionPool`이 소유한다. `thread_local` 객체로 되돌리지 않는다(스레드 종료 때 ODBC 교착, 2026-12-03 수정).
+  밖에서 연 트랜잭션 안에서 SP가 제약 위반을 만나면 RETURN 코드가 아니라 3998 오류(`DbException`)로 온다(XACT_ABORT, DbTests 확인).
+- **C++23을 적극 쓴다**(2026-12-03 사용자 요청). 프로젝트 설정 `stdcpp23`은 `/std:c++23preview`이고 MSVC 14.51에서 확인한 것:
+  `std::out_ptr`(C API가 채우는 핸들을 `unique_ptr`로 바로 받기), `std::views::enumerate`·`zip`·`chunk`·`repeat`·`join`,
+  `std::ranges::to`, `std::expected`, `std::to_underlying`, `std::unreachable`, `std::print`, deducing this, `std::flat_map`, `std::generator`,
+  `std::mdspan`과 다차원 첨자 `grid[row, column]`, `std::views::cartesian_product`.
+  같은 일을 하는 옛 문법보다 짧고 의도가 드러나면 23 문법을 쓴다(인덱스 루프 → `enumerate`, 수동 배치 루프 → `chunk`, 핸들 가드
+  구조체 → `unique_ptr`+`out_ptr`, 판정 결과+거절 이유 → `std::expected`). 새 표준 헤더가 필요하면 4개 pch에 같이 넣는다.
+  중괄호 목록 → `std::span` 변환은 C++26이라 안 된다. `near`·`far`는 windows.h 매크로라 이름으로 쓰지 않는다.
+- **채널**(2026-12-03): 특정 존이 몰릴 때 나누려는 것이고 클라이언트는 채널을 모른다(채널 변경 요청 없음). Zone 프로세스 하나 =
+  채널 하나(`ZoneServer 1,2 --channel=N`, 기본 1, 로그 `_chN`). World의 `ZoneRegistry`가 `ZoneKey{zoneId, channel}`로 존과 인원을
+  들고 `PickChannel`로 고른다: 입장은 1채널 우선, 핸드오프는 지금 채널 우선, 정원(`channels.capacity`) 이상이면 가장 한산한 채널
+  (같으면 번호 작은 쪽). 정원은 넘을 수 있는 기준이라 거절하지 않는다. 노드 번호는 `100 + (채널-1)x10 + 최소 zoneId`(`Common::ZoneNodeId`,
+  채널 10까지). 같은 zoneId의 다른 채널에서 늦게 온 메시지는 세션 비교로 버린다. 실행은 `start-servers.ps1 -Channels N`.
+- **시야(AOI)·전투·몬스터**(2026-12-03): Zone마다 `AoiGrid`(25 단위 칸, 둘레 3x3이면 서로 보임, 대칭). 격자를 쓰는 곳은
+  `Zone::UpdateAoi`(TICK, 병렬 틱이 끝난 뒤) 하나이고 잠금 순서는 **격자 → 유닛 이동 모델**뿐이다. 이동·전투·부활 통지는
+  `NotifyNear`(둘레만), 채팅만 존 전체. 출현·사라짐은 받는 사람마다 한 통씩 모아 BROADCAST 레인으로 보낸다. 클라이언트는 입장
+  통지에서 시야를 비우므로 입장 통지가 출현보다 먼저 나가야 한다(`ZoneProcessor::HandleEnterZone` 순서). 존 경계 너머는 안 보인다.
+  전투 판정은 `Zone::ResolveAttack` 한 곳(플레이어·몬스터 공용): 생존 → 대상 → 대상 생존 → 사거리 → 쿨다운 순, HP는 원자 CAS,
+  쿨다운은 주인 레인 전용. 기술 수치는 `Common/Src/Combat.h`(클라이언트 `Skills`와 같아야 함). HP는 존을 옮기면 다시 찬다.
+  몬스터는 `Monster`(RUID unitId) + `MonsterBrain`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
+  `monsters.per_zone`(기본 4)마리를 존 가운데 둘레에 세운다. 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
+- 클라이언트 자동 확인: `godot --headless --path Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
+  (`monstersSeen`·`hits`·`kills`·`rejected=이유:수` 포함). 순회 중엔 사거리 안 몬스터를 자동으로 때린다.
+- 리뷰 기록(`.review/`, `code-review/`), `STATUS.md`, `review.md`는 로컬 전용이다.
+- 이름 규칙: Core는 namespace `Core` 한 단이다(모듈은 폴더로만 나눈다, 2026-12-03). Common은 `Common`, 서버 실행 파일은
+  전역 namespace. 한 단이라 뜻이 모호한 이름은 모듈을 붙인다(`PacketHeader`, `PacketBuffer`, `PacketDispatcher`, `LogEntry`, `LogProxy`).
+  읽기/쓰기 잠금 래퍼는 `Core::RwLocked`(`Core/Src/Sync`, 옛 이름 Mutexed).
+- 변수 이름은 범위를 접두사로 적는다(2026-12-03, mmo-server-lab과 같은 규칙): 멤버 `_camel`, static(클래스·파일·함수 안) `s_camel`,
+  `thread_local` `t_camel`, 전역 `g_camel`(되도록 쓰지 않음), 지역·매개변수 camel, 상수 `kPascal`. `_` 다음은 항상 소문자
+  (`_`+대문자와 `__`는 표준 예약). 데이터 구조체의 public 필드는 접두사 없이 camel.
+- 의존 방향: Core는 바깥을 include하지 않고 게임 개념(서버 종류, 존, 플레이어)을 모른다. Common은 서버 둘 이상이
+  함께 쓰는 계약(패킷, id, 콘텐츠 상한, 노드 번호 대역). 서버끼리는 include하지 않는다.

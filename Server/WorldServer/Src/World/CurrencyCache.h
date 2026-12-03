@@ -1,0 +1,29 @@
+#pragma once
+
+#include "Server/Core/Src/Db/DbCommand.h"
+
+#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Src/Ids.h"
+#include "Server/Common/Src/Packet/WorldPackets.h"
+
+// World 가 들고 있는 그 사람의 지갑 **거울**. 규약은 MailCache 와 같다 -- 판정하지 않고,
+// 존이 정한 결과를 반영해 다음 존에 넘겨줄 뿐이다.
+class CurrencyCache final
+{
+public:
+    [[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);
+
+    // 태스크의 Prev(이전 잔액)가 이 캐시와 같은지 본다. 규약은 MailCache::Verify 와 같다.
+    [[nodiscard]] bool Verify(const std::span<const byte> taskPayload) const;
+
+    // **세부 태스크가 없다** -- 재화 변경은 "새 값으로 덮는다" 하나뿐이다.
+    void Apply(const std::span<const byte> taskPayload, const Common::PlayerId playerId,
+               std::vector<Core::DbCommand>& commands);
+
+    void OutEnterZone(Common::W2ZEnterZone& packet) const;
+
+    [[nodiscard]] size_t Count() const noexcept { return _currencies.size(); }
+
+private:
+    std::unordered_map<Common::ECurrencyType, int64_t> _currencies;
+};

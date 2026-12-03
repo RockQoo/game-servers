@@ -1,0 +1,104 @@
+#include "pch.h"
+#include "Server/Core/Src/Network/WinsockExtensions.h"
+
+#include "Server/Core/Src/Base/CoreException.h"
+
+namespace Core
+{
+    void InitWinsock()
+    {
+        static const int result = []
+        {
+            WSADATA data{};
+            return ::WSAStartup(MAKEWORD(2, 2), &data);
+        }();
+
+        if (result != 0)
+        {
+            throw CoreException(ECoreErrorCode::SystemError,
+                                      "WSAStartup 실패: " + std::to_string(result));
+        }
+    }
+
+    SOCKET CreateOverlappedSocket()
+    {
+        return ::WSASocketW(AF_INET, SOCK_STREAM, IPPROTO_TCP, nullptr, 0, WSA_FLAG_OVERLAPPED);
+    }
+
+    std::error_code MakeSystemError(const DWORD error) noexcept
+    {
+        return {static_cast<int>(error), std::system_category()};
+    }
+
+    std::string FormatAddress(const sockaddr* address)
+    {
+        if (address == nullptr || address->sa_family != AF_INET)
+        {
+            return "unknown";
+        }
+
+        const auto* const ipv4 = reinterpret_cast<const sockaddr_in*>(address);
+        char text[INET_ADDRSTRLEN]{};
+        if (::inet_ntop(AF_INET, &ipv4->sin_addr, text, sizeof(text)) == nullptr)
+        {
+            return "unknown";
+        }
+        return std::string(text) + ":" + std::to_string(::ntohs(ipv4->sin_port));
+    }
+
+    namespace
+    {
+        template <typename TFunction>
+        void LoadExtension(const SOCKET socket, GUID guid, TFunction& out)
+        {
+            DWORD bytes = 0;
+            if (::WSAIoctl(socket, SIO_GET_EXTENSION_FUNCTION_POINTER, &guid, sizeof(guid),
+                           &out, sizeof(out), &bytes, nullptr, nullptr) == SOCKET_ERROR)
+            {
+                throw CoreException(ECoreErrorCode::SystemError,
+                                          "Winsock 확장 함수를 얻지 못했다: " + std::to_string(::WSAGetLastError()));
+            }
+        }
+    }
+
+    const WinsockExtensions& GetWinsockExtensions()
+    {
+        // 정적 지역 변수 초기화는 스레드 세이프하다(C++11). 처음 부르는 스레드가 채운다.
+        static const WinsockExtensions extensions = []
+        {
+            const SOCKET probe = CreateOverlappedSocket();
+            if (probe == INVALID_SOCKET)
+            {
+                throw CoreException(ECoreErrorCode::SystemError,
+                                          "확장 함수 조회용 소켓을 만들지 못했다: " + std::to_string(::WSAGetLastError()));
+            }
+
+            WinsockExtensions result{};
+            try
+            {
+                LoadExtension(probe, WSAID_ACCEPTEX, result.acceptEx);
+                LoadExtension(probe, WSAID_GETACCEPTEXSOCKADDRS, result.getAcceptExSockaddrs);
+                LoadExtension(probe, WSAID_CONNECTEX, result.connectEx);
+            }
+            catch (...)
+            {
+                ::closesocket(probe);
+                throw;
+            }
+            ::closesocket(probe);
+            return result;
+        }();
+        return extensions;
+    }
+
+    void SetNoDelay(const SOCKET socket)
+    {
+        const BOOL enable = TRUE;
+        if (::setsockopt(socket, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&enable), sizeof(enable)) ==
+            SOCKET_ERROR)
+        {
+            // 실패해도 연결은 쓸 수 있다. 지연만 늘 수 있으므로 남기고 넘어간다.
+            LOG.Warning(ELogCategory::Network, "TCP_NODELAY 설정 실패").KV("Error", ::WSAGetLastError());
+        }
+    }
+}

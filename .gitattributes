@@ -1,0 +1,15 @@
+# 줄바꿈은 저장소에 LF로 통일하고 체크아웃 시 OS에 맞춘다.
+* text=auto
+
+# Visual Studio 프로젝트 파일은 CRLF를 유지한다(VS가 저장할 때 CRLF로 쓴다).
+*.vcxproj text eol=crlf
+*.filters text eol=crlf
+*.slnx text eol=crlf
+*.bat text eol=crlf
+
+# 기동 스크립트의 본체는 .ps1 이고 .bat 은 그것을 부르는 런처다(이유는
+# bat\start_server_all.ps1 머리말 참고). 줄바꿈은 .bat 과 같이 CRLF 로 고정한다.
+*.ps1 text eol=crlf
+
+# 3D 모델은 바이너리
+*.glb binary

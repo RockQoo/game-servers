@@ -1,0 +1,130 @@
+#include "pch.h"
+#include "Processor/ZoneProcessor.h"
+
+#include "Player/MailModel.h"
+#include "Player/Player.h"
+
+#include "Server/Core/Src/Network/Session.h"
+#include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/ZonePackets.h"
+
+ZoneProcessor::ZoneProcessor(Zone::SPtr zone)
+    : _zone(std::move(zone))
+{
+    _worldDispatcher.Register(this, &ZoneProcessor::HandleEnterZone);
+    _worldDispatcher.Register(this, &ZoneProcessor::HandleLeaveZone);
+}
+
+void ZoneProcessor::RegistHandler()
+{
+    Regist(EZoneMsg::FromWorldStream, &ZoneProcessor::OnFromWorldStream);
+}
+
+void ZoneProcessor::OnFromWorldStream(const Core::OwnerId& /*owner*/, const FromWorldStreamBody& body)
+{
+    // 클라이언트가 보낸 것이면 그 사람에게 내려보낸다. **여기서 Player 를 직접 찾지 않는
+    // 이유**는 "누가 받는가"가 컨테이너의 일이고 "무엇을 하는가"가 그 유닛의 일이라서다.
+    if (Common::DirectionOf(body.packetId) == Common::EPacketDirection::C2Z)
+    {
+        if (!_zone->Handle(body.playerId, body.packetId, body.payload))
+        {
+            // 아직 입장하지 않았거나 이미 퇴장한 사람의 패킷이다. 정상적으로 생기는
+            // 경합이라 에러가 아니다 -- 다만 조용히 사라지면 원인을 못 찾으니 남긴다.
+            LOG.Debug(ELogCategory::Zone, "존에 없는 사람의 패킷")
+                .KV("Zone", _zone->GetZoneId()).KV("PlayerId", body.playerId)
+                .KV("PacketId", static_cast<uint16_t>(body.packetId));
+        }
+        return;
+    }
+
+    // 존 자신에게 온 것(W2Z). 입장 패킷은 아직 Player 가 없는 쪽이라 여기서 갈린다.
+    _worldDispatcher.Dispatch(body.packetId, body.playerId, body.payload);
+}
+
+void ZoneProcessor::HandleEnterZone(const Common::PlayerId& /*playerId*/,
+                                    const Common::W2ZEnterZone& packet)
+{
+    const Core::SessionId clientSessionId = packet.head.clientSessionId;
+    const auto playerId = packet.head.playerId;
+    const Common::UnitId unitId{playerId.Value()};
+
+    auto player = _zone->Units().FindPlayer(unitId);
+    if (player)
+    {
+        // **이 존으로 되돌아왔다.** 경계를 넘었는데 World 가 갈 곳을 못 찾아 되돌려 보낸
+        // 경우다. 살아 있는 Player 가 권위이므로 패킷에 실려 온 콘텐츠는 쓰지 않는다 --
+        // 그것은 World 캐시의 사본이고, 아직 World 에 도달하지 않은 변경이 있으면 오히려
+        // 과거로 되돌린다.
+        //
+        // 클라이언트는 입장 통지를 받으면 시야를 비운다. 그래서 **통지 -> 이동 잠금 해제 -> 전체 시야** 순서다:
+        // 잠금이 서 있는 동안은 이 사람에게 시야 변화가 나가지 않으므로, 통지보다 먼저 도착하는 출현이 없다.
+        player->Move().WLock()->Teleport(packet.head.x, packet.head.y);
+        SendEnterZoneNotify(clientSessionId, playerId);
+        player->EndZoneCrossing();
+        _zone->SendFullView(*player);
+    }
+    else
+    {
+        // 신규 입장이거나 다른 존에서 넘어온 것이다. **시작 상태는 전부 생성자로 들어간다** --
+        // 존은 DB를 직접 읽지 않으므로 이 패킷(= World 캐시)이 유일한 출처다.
+        // 패킷이 디스패처 소유라 move 하지 않는다. 입장 시 한 번이고 통 수가 바이트
+        // 예산으로 잘려 있어(W2ZEnterZone::Serialize) 복사 비용이 크지 않다.
+        auto mailBox = std::make_shared<MailModel::RwLocked>(packet.mails);
+
+        player = std::make_shared<Player>(_zone->GetWorldLink(), clientSessionId, playerId,
+                                          _zone->GetZoneId(), packet.head.x, packet.head.y,
+                                          std::move(mailBox), packet.currencies);
+
+        // **입장 통지를 넣기 전에 보낸다.** 넣는 순간 다음 틱이 이 사람을 격자에 올리고 둘레를 출현 통지로
+        // 보내는데, 그게 입장 통지보다 먼저 도착하면 클라이언트가 입장 통지에서 시야를 비워 버린다.
+        SendEnterZoneNotify(clientSessionId, playerId);
+        _zone->Units().AddUnit(player);
+    }
+
+    LOG.Info(ELogCategory::Zone, "플레이어 입장")
+        .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId)
+        .KV("Population", _zone->Units().GetPlayerCount());
+}
+
+void ZoneProcessor::HandleLeaveZone(const Common::PlayerId& playerId,
+                                    const Common::W2ZLeaveZone& packet)
+{
+    const Common::UnitId unitId{playerId.Value()};
+
+    if (const auto player = _zone->Units().FindPlayer(unitId); player)
+    {
+        // **독점 잠금 안에서 얼리고 지운다.** 지금 열려 있는 변경(틱의 우편 만료)이 있으면
+        // 그 전송이 끝날 때까지 기다리고, 그 뒤에 열리는 변경은 얼어 있는 것을 보고 멈춘다.
+        // 그래서 아래 퇴장 완료가 이 사람의 마지막 변경보다 먼저 나가지 않는다.
+        const auto contentLock = player->LockContentExclusive();
+        player->FreezeContent();
+        _zone->Units().RemoveUnit(unitId);
+
+        LOG.Info(ELogCategory::Zone, "플레이어 퇴장")
+            .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId)
+            .KV("Population", _zone->Units().GetPlayerCount());
+    }
+
+    // **없었어도 응답한다.** World 는 이 응답이 와야 캐시를 지운다(Z2WLeaveZoneDone 주석).
+    // 같은 사람의 요청 처리(UnitOfWork 전송)는 이 레인에서 이미 끝났으므로 그 뒤에 나간다.
+    Common::Z2WLeaveZoneDone done{};
+    done.playerId = playerId;
+    done.clientSessionId = packet.clientSessionId;
+    done.zoneId = _zone->GetZoneId();
+    if (const auto worldSession = _zone->GetWorldLink().Get(); worldSession)
+    {
+        Common::SendPacket(worldSession, done);
+    }
+}
+
+void ZoneProcessor::SendEnterZoneNotify(const Core::SessionId clientSessionId,
+                                        const Common::PlayerId playerId) const
+{
+    Common::Z2CEnterZoneNotify notify{};
+    notify.playerId = playerId;
+    notify.clientSessionId = clientSessionId;
+    notify.zoneId = _zone->GetZoneId();
+
+    Common::AssertDirection<Common::Z2CEnterZoneNotify, Common::EPacketDirection::Z2C>();
+    _zone->SendToClient(clientSessionId, Common::Z2CEnterZoneNotify::kPacketId, Common::ToBytes(notify));
+}

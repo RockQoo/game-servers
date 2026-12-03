@@ -1,0 +1,202 @@
+using GameClient.Game;
+using GameClient.Net;
+using Godot;
+
+namespace GameClient.Ui;
+
+/// <summary>
+/// 접속과 로그인. 뒤에서는 캐릭터 8종이 원판 위에서 돈다.
+/// 로그인은 Gateway를 지나 World가 처리한다(<c>C2WLogin</c> → <c>W2CLogin</c>). 계정이 없으면 서버가 그 자리에서 만든다.
+/// </summary>
+public partial class LoginScreen : Node, IPacketScreen
+{
+    private const string ConfigPath = "user://client.cfg";
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);
+    private const double LoginTimeoutSeconds = 5;
+
+    private readonly Main main_;
+    private readonly string initialMessage_;
+    private Node3D turntable_ = null!;
+    private LineEdit server_ = null!;
+    private LineEdit name_ = null!;
+    private LineEdit password_ = null!;
+    private Button enter_ = null!;
+    private Label status_ = null!;
+    private bool busy_;
+    private double waitingSince_ = -1;
+    private double now_;
+
+    public LoginScreen(Main main, string message)
+    {
+        main_ = main;
+        initialMessage_ = message;
+    }
+
+    public override void _Ready()
+    {
+        BuildStage();
+        BuildForm();
+        if (main_.Options.AutoLogin)
+        {
+            Callable.From(Login).CallDeferred();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        now_ += delta;
+        turntable_.RotateY((float)delta * 0.35f);
+        if (waitingSince_ >= 0 && now_ - waitingSince_ > LoginTimeoutSeconds)
+        {
+            Fail("로그인 응답이 없습니다. WorldServer가 떠 있는지 확인하세요");
+        }
+    }
+
+    public void OnPacket(InboundPacket packet)
+    {
+        if (packet.Id != PacketId.W2CLogin)
+        {
+            return;
+        }
+
+        waitingSince_ = -1;
+        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name))
+        {
+            Fail("로그인 응답을 읽지 못했습니다");
+            return;
+        }
+
+        if (errorCode != 0)
+        {
+            Fail(ErrorText.Describe(errorCode));
+            return;
+        }
+
+        Main.Log($"로그인 성공 playerId={playerId} name={name}");
+        var config = new ConfigFile();
+        config.SetValue("login", "server", server_.Text.Trim());
+        config.SetValue("login", "name", name_.Text.Trim());
+        config.Save(ConfigPath);
+        main_.ShowWorld(new LoginInfo(playerId, name));
+    }
+
+    public void OnLinkClosed(string reason) => Fail(reason);
+
+    private void BuildStage()
+    {
+        var stage = new Node3D();
+        AddChild(stage);
+        Scenery.AddSkyAndSun(stage);
+        stage.AddChild(new Camera3D { Position = new Vector3(0, 2.6f, 7.5f), RotationDegrees = new Vector3(-12, 0, 0), Fov = 50 });
+
+        stage.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 4.2f, BottomRadius = 4.4f, Height = 0.3f, RadialSegments = 64 },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#3d4a5c"), Roughness = 0.8f },
+            Position = new Vector3(1.6f, -0.15f, 0),
+        });
+
+        // 원판 위 캐릭터 8종. 오른쪽에 치우쳐 두어 왼쪽 입력 패널과 겹치지 않게 한다.
+        turntable_ = new Node3D { Position = new Vector3(1.6f, 0, 0) };
+        stage.AddChild(turntable_);
+        var count = ModelLibrary.Characters.Length;
+        for (var i = 0; i < count; i++)
+        {
+            var angle = Mathf.Tau * i / count;
+            var model = main_.Models.Create(ModelLibrary.Characters[i], 1.5f);
+            model.Position = new Vector3(Mathf.Sin(angle) * 3f, 0, Mathf.Cos(angle) * 3f);
+            model.Rotation = new Vector3(0, angle, 0);
+            turntable_.AddChild(model);
+        }
+    }
+
+    private void BuildForm()
+    {
+        var root = UiKit.ScreenRoot(this, main_.Theme);
+        var panel = UiKit.Panel(root, Control.LayoutPreset.CenterLeft, new Vector2(80, 0), new Vector2(420, 0));
+        var box = UiKit.VBox(panel, 10);
+        UiKit.Label(box, "game-servers", 30, UiKit.Accent);
+        UiKit.Label(box, "Gateway → World → Zone 분산 서버 테스트 클라이언트", 14, UiKit.Muted);
+
+        var config = new ConfigFile();
+        config.Load(ConfigPath);
+        var savedName = config.GetValue("login", "name", "").AsString();
+        var defaultName = main_.Options.Name.Length > 0 ? main_.Options.Name
+            : savedName.Length > 0 ? savedName : $"player{Random.Shared.Next(1000, 9999)}";
+
+        UiKit.Label(box, "서버(Gateway)", 13, UiKit.Muted);
+        server_ = UiKit.Input(box, "127.0.0.1:9000", config.GetValue("login", "server", main_.Options.Server).AsString());
+        UiKit.Label(box, "이름", 13, UiKit.Muted);
+        name_ = UiKit.Input(box, "이름", defaultName);
+        UiKit.Label(box, "비밀번호", 13, UiKit.Muted);
+        password_ = UiKit.Input(box, "비밀번호", main_.Options.Password, secret: true);
+        password_.TextSubmitted += _ => Login();
+        name_.TextSubmitted += _ => Login();
+
+        enter_ = UiKit.Button(box, "입장", Login);
+        status_ = UiKit.Label(box, initialMessage_, 14, UiKit.Danger);
+        status_.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        UiKit.Label(box, "처음 쓰는 이름이면 서버가 그 자리에서 계정을 만듭니다.", 12, UiKit.Muted);
+    }
+
+    private async void Login()
+    {
+        if (busy_)
+        {
+            return;
+        }
+
+        var address = server_.Text.Trim();
+        var colon = address.LastIndexOf(':');
+        if (colon <= 0 || !int.TryParse(address[(colon + 1)..], out var port))
+        {
+            SetStatus("서버 주소는 host:port 모양으로 적습니다", UiKit.Danger);
+            return;
+        }
+
+        if (name_.Text.Trim().Length == 0 || password_.Text.Length == 0)
+        {
+            SetStatus("이름과 비밀번호를 적으세요", UiKit.Danger);
+            return;
+        }
+
+        busy_ = true;
+        enter_.Disabled = true;
+        SetStatus("Gateway에 접속하는 중...", UiKit.Muted);
+        var link = new GameLink();
+        var error = await link.ConnectAsync(address[..colon], port, ConnectTimeout);
+        if (!IsInsideTree())
+        {
+            link.Dispose();
+            return;
+        }
+
+        if (error is not null)
+        {
+            link.Dispose();
+            Fail(error);
+            return;
+        }
+
+        main_.Attach(link);
+        link.Send(PacketId.C2WLogin, Packets.Login(name_.Text.Trim(), password_.Text));
+        waitingSince_ = now_;
+        SetStatus("로그인 확인 중...", UiKit.Muted);
+    }
+
+    private void Fail(string message)
+    {
+        Main.Log($"로그인 실패: {message}");
+        waitingSince_ = -1;
+        main_.Detach();
+        busy_ = false;
+        enter_.Disabled = false;
+        SetStatus(message, UiKit.Danger);
+    }
+
+    private void SetStatus(string text, Color color)
+    {
+        status_.Text = text;
+        UiKit.SetColor(status_, color);
+    }
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  이 폴더 아래 모든 MSBuild 프로젝트가 자동으로 가져가는 공통 속성.
+
+  **왜 필요한가**: 출력 경로와 include 경로를 $(SolutionDir) 로 잡으면 같은 프로젝트가
+  어느 솔루션에서 열렸느냐(서버 솔루션, 테스트 도구 솔루션)에 따라 bin/obj 위치와 include
+  루트가 달라진다.
+
+  $(MSBuildThisFileDirectory) 는 **이 파일의 위치**(= 저장소 루트)라 솔루션과 무관하다.
+  vcxproj 를 단독으로 MSBuild 해도 같은 값이 나온다.
+-->
+<Project>
+  <PropertyGroup>
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)'))</RepoRoot>
+    <!-- PC 전역 vcpkg 연동(vcpkg integrate install)을 끈다. 서버는 외부 라이브러리를 쓰지 않고, 테스트는
+         Server/Core/Tests/CoreTests.props 가 VS 에 들어 있는 vcpkg 를 직접 가져온다. PC 마다 결과가 같게 한다. -->
+    <VCPkgLocalAppDataDisabled>true</VCPkgLocalAppDataDisabled>
+  </PropertyGroup>
+</Project>

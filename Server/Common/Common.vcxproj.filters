@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Packet">
+      <UniqueIdentifier>{a1a1a1a1-0002-4000-8000-000000000001}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Src\ContentLimit.h" />
+    <ClInclude Include="Src\CurrencyInfo.h" />
+    <ClInclude Include="Src\MailInfo.h" />
+    <ClInclude Include="Src\CurrencyType.h" />
+    <ClInclude Include="Src\LogCategory.h" />
+    <ClInclude Include="Src\ErrorCode.h" />
+    <ClInclude Include="Src\Ids.h" />
+    <ClInclude Include="Src\NodeId.h" />
+    <ClInclude Include="Src\PacketId.h" />
+    <ClInclude Include="Src\TaskKind.h" />
+    <ClInclude Include="Src\Packet\RelayEnvelope.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\Wire.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\LoginPackets.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\ZoneLinkPackets.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\ZonePackets.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\ClientPackets.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\WorldPackets.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Src\Common.cpp" />
+  </ItemGroup>
+</Project>

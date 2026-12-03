@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Base">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Log">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000006}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Packet">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Network">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Timer">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Db">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-00000000000c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sync">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pipeline">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-00000000000a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Task">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000008}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Metrics">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-00000000000b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Console">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000007}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Src\pch.h" />
+    <ClInclude Include="Src\Base\BasicTypes.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Base\StrongId.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Base\ConfigFile.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Base\RUID.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\SessionId.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Base\CoreErrorCode.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Base\CoreException.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Log\LogLevel.h">
+      <Filter>Log</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Log\LogCategory.h">
+      <Filter>Log</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Log\LogEntry.h">
+      <Filter>Log</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Log\Logger.h">
+      <Filter>Log</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Log\LogProxy.h">
+      <Filter>Log</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\PacketHeader.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\PacketBuffer.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\PacketFramer.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\BinaryWriter.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\BinaryReader.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\PacketDispatcher.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\OwnerIdPeek.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\OwnerIdTable.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\IPacketHandler.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\IoOperation.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\IoWorker.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\IoWorkerPool.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\WinsockExtensions.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Timer\ThreadpoolTimer.h">
+      <Filter>Timer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Console\ShutdownSignal.h">
+      <Filter>Console</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\Session.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\Listener.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\Connector.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\SessionManager.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\SessionHolder.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\Service.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\SessionTracker.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Network\SendStats.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Timer\RepeatingTimer.h">
+      <Filter>Timer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Sync\RwLocked.h">
+      <Filter>Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Pipeline\Types.h">
+      <Filter>Pipeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Pipeline\Message.h">
+      <Filter>Pipeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Pipeline\MessageProcessor.h">
+      <Filter>Pipeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Pipeline\LaneSet.h">
+      <Filter>Pipeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Pipeline\MessageProducer.h">
+      <Filter>Pipeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Pipeline\ProducerHolder.h">
+      <Filter>Pipeline</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Task\ITask.h">
+      <Filter>Task</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Task\Paired.h">
+      <Filter>Task</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Task\UnitOfWork.h">
+      <Filter>Task</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Console\KeyBinder.h">
+      <Filter>Console</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Src\pch.cpp" />
+    <ClCompile Include="Src\Log\Logger.cpp">
+      <Filter>Log</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Console\KeyBinder.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Packet\PacketBuffer.cpp">
+      <Filter>Packet</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Packet\PacketDispatcher.cpp">
+      <Filter>Packet</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Network\IoWorker.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Network\IoWorkerPool.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Network\WinsockExtensions.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Timer\ThreadpoolTimer.cpp">
+      <Filter>Timer</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Console\ShutdownSignal.cpp">
+      <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Network\Session.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Network\Listener.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Network\Connector.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Network\SessionManager.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Network\Service.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Network\SessionTracker.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Timer\RepeatingTimer.cpp">
+      <Filter>Timer</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Base\ConfigFile.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Base\RUID.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Task\UnitOfWork.cpp">
+      <Filter>Task</Filter>
+    </ClCompile>
+    <ClInclude Include="Src\Base\CrashDump.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Metrics\LatencyHistogram.h">
+      <Filter>Metrics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Metrics\ScopedTimer.h">
+      <Filter>Metrics</Filter>
+    </ClInclude>
+    <ClCompile Include="Src\Base\CrashDump.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Metrics\LatencyHistogram.cpp">
+      <Filter>Metrics</Filter>
+    </ClCompile>
+    <ClInclude Include="Src\Db\DbCommand.h">
+      <Filter>Db</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Db\DbException.h">
+      <Filter>Db</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Db\DbConnection.h">
+      <Filter>Db</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Db\DbConnectionPool.h">
+      <Filter>Db</Filter>
+    </ClInclude>
+    <ClCompile Include="Src\Db\DbConnection.cpp">
+      <Filter>Db</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Db\DbConnectionPool.cpp">
+      <Filter>Db</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

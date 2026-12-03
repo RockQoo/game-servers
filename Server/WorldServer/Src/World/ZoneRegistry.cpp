@@ -1,0 +1,90 @@
+#include "pch.h"
+#include "World/ZoneRegistry.h"
+
+#include "Server/Core/Src/Network/Session.h"
+
+void ZoneRegistry::Add(const ZoneKey key, const Core::Session::SPtr& zoneSession,
+                       const float xMin, const float xMax, const float yMin, const float yMax)
+{
+    // 같은 키로 다시 등록하면(존 프로세스 재시작) 인원을 0부터 센다 -- 이전 프로세스의 사람들은 그 연결이
+    // 끊길 때 퇴장 처리됐다.
+    _zones[key] = ZoneInfo{zoneSession, xMin, xMax, yMin, yMax, std::make_shared<std::atomic<int32_t>>(0)};
+}
+
+void ZoneRegistry::RemoveBySession(const Core::SessionId sessionId)
+{
+    std::erase_if(_zones, [sessionId](const auto& entry)
+    {
+        return entry.second.zoneSession && entry.second.zoneSession->Id() == sessionId;
+    });
+}
+
+std::optional<ZoneInfo> ZoneRegistry::Find(const ZoneKey key) const
+{
+    const auto it = _zones.find(key);
+    if (it == _zones.end())
+    {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
+std::optional<Common::ZoneId> ZoneRegistry::FindZoneContaining(const float x, const float y) const
+{
+    const auto it = std::ranges::find_if(_zones, [x, y](const auto& entry) { return entry.second.Contains(x, y); });
+    if (it == _zones.end())
+    {
+        return std::nullopt;
+    }
+    return it->first.zoneId;
+}
+
+std::optional<Common::ChannelId> ZoneRegistry::PickChannel(const Common::ZoneId zoneId,
+                                                           const Common::ChannelId preferred,
+                                                           const int32_t capacity) const
+{
+    if (const auto it = _zones.find(ZoneKey{zoneId, preferred});
+        it != _zones.end() && it->second.Population() < capacity)
+    {
+        return preferred;
+    }
+
+    // 그 존의 채널들 중 가장 한산한 곳. 인원이 같으면 번호가 작은 채널 -- 매번 같은 답이 나와야 로그로 추적된다.
+    auto channels = _zones | std::views::filter([zoneId](const auto& entry) { return entry.first.zoneId == zoneId; });
+    const auto best = std::ranges::min_element(channels, {}, [](const auto& entry) {
+        return std::pair{entry.second.Population(), entry.first.channel.Value()};
+    });
+    if (best == channels.end())
+    {
+        return std::nullopt;
+    }
+    return (*best).first.channel;
+}
+
+void ZoneRegistry::AddPopulation(const ZoneKey key, const int32_t delta) const
+{
+    if (const auto it = _zones.find(key); it != _zones.end() && it->second.population)
+    {
+        it->second.population->fetch_add(delta, std::memory_order_relaxed);
+    }
+}
+
+std::optional<ZoneRegistry::EntryPoint> ZoneRegistry::FindEntryPoint() const
+{
+    // unordered_map이라 순회 순서가 정해져 있지 않다 -- "가장 작은 zoneId"를 직접 고른다.
+    // 그래야 서버를 다시 띄울 때마다 입장 존이 바뀌지 않는다.
+    const auto best = std::ranges::min_element(_zones, {}, [](const auto& entry) { return entry.first.zoneId; });
+    if (best == _zones.end())
+    {
+        return std::nullopt;
+    }
+
+    // 경계가 아니라 중앙에 스폰한다 -- 경계에 정확히 놓으면 첫 이동에서 바로 핸드오프가
+    // 일어나 "입장했는데 곧 다른 존"이 되어 로그가 읽기 어려워진다.
+    const auto& info = best->second;
+    return EntryPoint{
+        best->first.zoneId,
+        (info.xMin + info.xMax) * 0.5f,
+        (info.yMin + info.yMax) * 0.5f,
+    };
+}

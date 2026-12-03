@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Microsoft.Cpp.targets 뒤에서 import 한다. vcpkg 가 include·lib 경로를 붙이고 gtest DLL 을 출력 폴더로 복사한다. -->
+<Project>
+  <Import Project="$(VcpkgRoot)\scripts\buildsystems\msbuild\vcpkg.targets" />
+</Project>

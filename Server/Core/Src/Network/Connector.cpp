@@ -1,0 +1,175 @@
+#include "pch.h"
+#include "Server/Core/Src/Network/Connector.h"
+#include "Server/Core/Src/Network/IPacketHandler.h"
+#include "Server/Core/Src/Network/SessionTracker.h"
+#include "Server/Core/Src/Network/IoWorker.h"
+#include "Server/Core/Src/Network/Session.h"
+#include "Server/Core/Src/Network/WinsockExtensions.h"
+
+namespace Core
+{
+    void Connector::ConnectOperation::Discard()
+    {
+        const SOCKET socket = connector._connectSocket.exchange(INVALID_SOCKET);
+        if (socket != INVALID_SOCKET)
+        {
+            ::closesocket(socket);
+        }
+        keepAlive.reset();
+    }
+
+    Connector::Connector(IoWorker& worker, std::string host, const uint16_t port, IPacketHandler& handler,
+                         SessionTracker& tracker)
+        : _worker(worker)
+        , _host(std::move(host))
+        , _port(port)
+        , _handler(handler)
+        , _tracker(tracker)
+    {
+    }
+
+    Connector::~Connector()
+    {
+        Stop();
+    }
+
+    void Connector::Start()
+    {
+        DoConnect();
+    }
+
+    void Connector::Stop()
+    {
+        _stopped.store(true, std::memory_order_release);
+        _retryTimer.Cancel();
+
+        // 시도 중인 연결을 끊는다. 걸려 있던 ConnectEx 가 실패로 완료되고 OnConnect 가 _stopped 를 본다.
+        const SOCKET socket = _connectSocket.exchange(INVALID_SOCKET);
+        if (socket != INVALID_SOCKET)
+        {
+            ::closesocket(socket);
+        }
+    }
+
+    void Connector::DoConnect()
+    {
+        if (_stopped.load(std::memory_order_acquire))
+        {
+            return;
+        }
+
+        // 주소 풀기는 블로킹이다. 기동 때 한 번, 실패하면 2초마다 한 번이라 별도 스레드로 빼지 않는다.
+        addrinfo hints{};
+        hints.ai_family = AF_INET;
+        hints.ai_socktype = SOCK_STREAM;
+        hints.ai_protocol = IPPROTO_TCP;
+        addrinfo* resolved = nullptr;
+        if (const int result = ::getaddrinfo(_host.c_str(), std::to_string(_port).c_str(), &hints, &resolved);
+            result != 0 || resolved == nullptr)
+        {
+            LOG.Warning(ELogCategory::Network, "주소 확인 실패, 재시도 예정")
+                .KV("Host", _host).KV("Port", _port).KV("Error", result);
+            ScheduleRetry();
+            return;
+        }
+        sockaddr_in target{};
+        std::memcpy(&target, resolved->ai_addr, sizeof(target));
+        ::freeaddrinfo(resolved);
+
+        const SOCKET socket = CreateOverlappedSocket();
+        if (socket == INVALID_SOCKET)
+        {
+            LOG.Warning(ELogCategory::Network, "소켓 생성 실패, 재시도 예정").KV("Error", ::WSAGetLastError());
+            ScheduleRetry();
+            return;
+        }
+
+        // ConnectEx 는 **bind 된 소켓**만 받는다. 로컬 주소·포트는 OS 가 고르게 둔다(0).
+        sockaddr_in local{};
+        local.sin_family = AF_INET;
+        local.sin_addr.s_addr = INADDR_ANY;
+        local.sin_port = 0;
+        if (::bind(socket, reinterpret_cast<const sockaddr*>(&local), sizeof(local)) == SOCKET_ERROR)
+        {
+            LOG.Warning(ELogCategory::Network, "bind 실패, 재시도 예정").KV("Error", ::WSAGetLastError());
+            ::closesocket(socket);
+            ScheduleRetry();
+            return;
+        }
+
+        try
+        {
+            _worker.Associate(socket);
+        }
+        catch (const std::exception& ex)
+        {
+            LOG.Warning(ELogCategory::Network, "완료 포트 연결 실패, 재시도 예정").KV("Message", ex.what());
+            ::closesocket(socket);
+            ScheduleRetry();
+            return;
+        }
+
+        _connectSocket.store(socket, std::memory_order_release);
+        _connectOperation.ResetOverlapped();
+        _connectOperation.keepAlive = shared_from_this();
+
+        const BOOL ok = GetWinsockExtensions().connectEx(socket, reinterpret_cast<const sockaddr*>(&target),
+                                                         sizeof(target), nullptr, 0, nullptr, &_connectOperation);
+        if (!ok)
+        {
+            const auto error = ::WSAGetLastError();
+            if (error != ERROR_IO_PENDING)
+            {
+                _connectOperation.Discard();
+                LOG.Warning(ELogCategory::Network, "ConnectEx 실패, 재시도 예정")
+                    .KV("Host", _host).KV("Port", _port).KV("Error", error);
+                ScheduleRetry();
+            }
+        }
+    }
+
+    void Connector::OnConnect(const DWORD error)
+    {
+        // Stop() 이 먼저 꺼내 닫았으면 여기는 INVALID_SOCKET 을 받는다.
+        const SOCKET socket = _connectSocket.exchange(INVALID_SOCKET);
+        if (_stopped.load(std::memory_order_acquire) || socket == INVALID_SOCKET)
+        {
+            if (socket != INVALID_SOCKET)
+            {
+                ::closesocket(socket);
+            }
+            return;
+        }
+
+        if (error != 0)
+        {
+            ::closesocket(socket);
+            LOG.Warning(ELogCategory::Network, "연결 실패, 재시도 예정")
+                .KV("Host", _host).KV("Port", _port).KV("Error", error);
+            ScheduleRetry();
+            return;
+        }
+
+        // ConnectEx 로 맺은 소켓은 이 옵션을 걸어야 getpeername · shutdown 같은 함수가 제대로 동작한다.
+        ::setsockopt(socket, SOL_SOCKET, SO_UPDATE_CONNECT_CONTEXT, nullptr, 0);
+        SetNoDelay(socket);
+
+        LOG.Info(ELogCategory::Network, "연결 성공").KV("Host", _host).KV("Port", _port);
+        const auto session = std::make_shared<Session>(_worker, socket, _nextSessionId.fetch_add(1), _handler,
+                                                       _host + ":" + std::to_string(_port));
+        if (!_tracker.Add(session))
+        {
+            return;   // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다
+        }
+        _handler.OnSessionOpened(session);
+        session->Start();
+    }
+
+    void Connector::ScheduleRetry()
+    {
+        if (!_stopped.load(std::memory_order_acquire))
+        {
+            _retryTimer.ArmAfter(kRetryInterval);
+        }
+    }
+}

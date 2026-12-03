@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Packet">
+      <UniqueIdentifier>{c3c3c3c3-0003-4000-8000-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Processor">
+      <UniqueIdentifier>{c3c3c3c3-0003-4000-8000-000000000008}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World">
+      <UniqueIdentifier>{c3c3c3c3-0003-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Db">
+      <UniqueIdentifier>{a1a1a1a1-0004-4000-8000-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Handler">
+      <UniqueIdentifier>{c3c3c3c3-0003-4000-8000-000000000005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="App">
+      <UniqueIdentifier>{c3c3c3c3-0003-4000-8000-000000000006}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Cli">
+      <UniqueIdentifier>{a1a1a1a1-0004-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Src\pch.h" />
+    <ClInclude Include="Src\Packet\LoginResult.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Processor\DbProcessor.h">
+      <Filter>Processor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Processor\LoginProcessor.h">
+      <Filter>Processor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Processor\BasicProcessor.h">
+      <Filter>Processor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Processor\NetworkProcessor.h">
+      <Filter>Processor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Processor\TimerProcessor.h">
+      <Filter>Processor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\World\PlayerManager.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\World\PlayerInfo.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\World\MailCache.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\World\CurrencyCache.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\World\ZoneRegistry.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Db\AutoSpCommands.h">
+      <Filter>Db</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Db\PasswordHash.h">
+      <Filter>Db</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Handler\G2WHandler.h">
+      <Filter>Handler</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Handler\Z2WHandler.h">
+      <Filter>Handler</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\App\WorldApp.h">
+      <Filter>App</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\App\WorldConfig.h">
+      <Filter>App</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Cli\DbCheck.h">
+      <Filter>Cli</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Cli\IdTest.h">
+      <Filter>Cli</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Src\pch.cpp" />
+    <ClCompile Include="Src\World\PlayerManager.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\World\PlayerInfo.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\World\MailCache.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\World\CurrencyCache.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\World\ZoneRegistry.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Handler\G2WHandler.cpp">
+      <Filter>Handler</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Handler\Z2WHandler.cpp">
+      <Filter>Handler</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Db\AutoSpCommands.cpp">
+      <Filter>Db</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Db\PasswordHash.cpp">
+      <Filter>Db</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Processor\DbProcessor.cpp">
+      <Filter>Processor</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Processor\LoginProcessor.cpp">
+      <Filter>Processor</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Processor\BasicProcessor.cpp">
+      <Filter>Processor</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Processor\NetworkProcessor.cpp">
+      <Filter>Processor</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Processor\TimerProcessor.cpp">
+      <Filter>Processor</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\App\WorldApp.cpp">
+      <Filter>App</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\main.cpp" />
+    <ClCompile Include="Src\App\WorldConfig.cpp">
+      <Filter>App</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Cli\DbCheck.cpp">
+      <Filter>Cli</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Cli\IdTest.cpp">
+      <Filter>Cli</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

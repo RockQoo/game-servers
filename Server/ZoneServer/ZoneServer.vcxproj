@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{829b2bd7-6135-4479-b304-808be97abf04}</ProjectGuid>
+    <RootNamespace>ZoneServer</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <OutDir>$(RepoRoot)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(RepoRoot)obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>$(RepoRoot)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(RepoRoot)obj\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <!-- obj 를 소스 폴더 구조 그대로 쌓는다. 평탄하게 두면 Mail/Model.cpp 와 Currency/Model.cpp
+           처럼 이름만 같은 파일이 같은 obj 를 덮어써 MSB8027(잘못된 빌드 결과)이 난다. -->
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;_WIN32_WINNT=0x0A00;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp23</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)Src;$(RepoRoot);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>ws2_32.lib;mswsock.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <PostBuildEvent>
+      <!-- 설정 파일을 실행 파일 옆으로 복사한다. bat 이 bin 폴더로 cd 한 뒤 실행하므로
+           프로그램은 config/zone.cfg 를 상대 경로로 찾는다. 각 서버가 자기 것만 복사하는 이유는
+           병렬 빌드에서 세 프로젝트가 같은 파일을 동시에 쓰면 충돌하기 때문이다. -->
+      <Command>if not exist "$(OutDir)config" mkdir "$(OutDir)config"
+copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
+    </PostBuildEvent>
+    <Manifest>
+      <EnableSegmentHeap>true</EnableSegmentHeap>
+    </Manifest>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <!-- obj 를 소스 폴더 구조 그대로 쌓는다. 평탄하게 두면 Mail/Model.cpp 와 Currency/Model.cpp
+           처럼 이름만 같은 파일이 같은 obj 를 덮어써 MSB8027(잘못된 빌드 결과)이 난다. -->
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;_WIN32_WINNT=0x0A00;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp23</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)Src;$(RepoRoot);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>ws2_32.lib;mswsock.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <PostBuildEvent>
+      <!-- 설정 파일을 실행 파일 옆으로 복사한다. bat 이 bin 폴더로 cd 한 뒤 실행하므로
+           프로그램은 config/zone.cfg 를 상대 경로로 찾는다. 각 서버가 자기 것만 복사하는 이유는
+           병렬 빌드에서 세 프로젝트가 같은 파일을 동시에 쓰면 충돌하기 때문이다. -->
+      <Command>if not exist "$(OutDir)config" mkdir "$(OutDir)config"
+copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
+    </PostBuildEvent>
+    <Manifest>
+      <EnableSegmentHeap>true</EnableSegmentHeap>
+    </Manifest>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="Src\pch.h" />
+    <ClInclude Include="Src\Player\CurrencyModel.h" />
+    <ClInclude Include="Src\Unit\MoveModel.h" />
+    <ClInclude Include="Src\Unit\Unit.h" />
+    <ClInclude Include="Src\Unit\UnitContainer.h" />
+    <ClInclude Include="Src\Zone\Zone.h" />
+    <ClInclude Include="Src\Player\Player.h" />
+    <ClInclude Include="Src\App\ZoneDef.h" />
+    <ClInclude Include="Src\Processor\TickProcessor.h" />
+    <ClInclude Include="Src\Player\MailModel.h" />
+    <ClInclude Include="Src\Player\PlayerTask.h" />
+    <ClInclude Include="Src\Task\ZoneUnitOfWork.h" />
+    <ClInclude Include="Src\Processor\ProcessorIds.h" />
+    <ClInclude Include="Src\Processor\ZoneMsg.h" />
+    <ClInclude Include="Src\Processor\ZoneProcessor.h" />
+    <ClInclude Include="Src\Player\PlayerContext.h" />
+    <ClInclude Include="Src\Player\PlayerStreamHandler.h" />
+    <ClInclude Include="Src\Player\PlayerMail.h" />
+    <ClInclude Include="Src\Processor\BroadcastProcessor.h" />
+    <ClInclude Include="Src\Processor\ZoneNetworkProcessor.h" />
+    <ClInclude Include="Src\Processor\TimerProcessor.h" />
+    <ClInclude Include="Src\Handler\W2ZHandler.h" />
+    <ClInclude Include="Src\App\ZoneApp.h" />
+    <ClInclude Include="Src\App\ZoneConfig.h" />
+    <ClInclude Include="Src\Unit\CombatModel.h" />
+    <ClInclude Include="Src\Zone\AoiGrid.h" />
+    <ClInclude Include="Src\Monster\BehaviorTree.h" />
+    <ClInclude Include="Src\Monster\MonsterBrain.h" />
+    <ClInclude Include="Src\Monster\Monster.h" />
+    <ClInclude Include="Src\Player\PlayerCombat.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Src\pch.cpp">
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Src\Player\CurrencyModel.cpp" />
+    <ClCompile Include="Src\Processor\TickProcessor.cpp" />
+    <ClCompile Include="Src\Processor\ProcessorIds.cpp" />
+    <ClCompile Include="Src\Unit\Unit.cpp" />
+    <ClCompile Include="Src\Unit\UnitContainer.cpp" />
+    <ClCompile Include="Src\Zone\Zone.cpp" />
+    <ClCompile Include="Src\Player\Player.cpp" />
+    <ClCompile Include="Src\Player\MailModel.cpp" />
+    <ClCompile Include="Src\Task\ZoneUnitOfWork.cpp" />
+    <ClCompile Include="Src\Processor\ZoneProcessor.cpp" />
+    <ClCompile Include="Src\Player\PlayerMail.cpp" />
+    <ClCompile Include="Src\Player\PlayerStreamHandler.cpp" />
+    <ClCompile Include="Src\Processor\BroadcastProcessor.cpp" />
+    <ClCompile Include="Src\Processor\ZoneNetworkProcessor.cpp" />
+    <ClCompile Include="Src\Processor\TimerProcessor.cpp" />
+    <ClCompile Include="Src\Handler\W2ZHandler.cpp" />
+    <ClCompile Include="Src\App\ZoneApp.cpp" />
+    <ClCompile Include="Src\main.cpp" />
+    <ClCompile Include="Src\App\ZoneConfig.cpp" />
+    <ClCompile Include="Src\Zone\AoiGrid.cpp" />
+    <ClCompile Include="Src\Monster\MonsterBrain.cpp" />
+    <ClCompile Include="Src\Monster\Monster.cpp" />
+    <ClCompile Include="Src\Player\PlayerCombat.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Common\Common.vcxproj">
+      <Project>{2c9d5a41-7b3e-4f18-9a6c-0d5e8b41c7f2}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\Core\Core.vcxproj">
+      <Project>{7f5eacff-89b1-4967-8e20-b0a2de4a0ff5}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>
