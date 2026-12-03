@@ -25,6 +25,13 @@ void PlayerLoot::HandlePickup(const PlayerContext& context, const Common::C2ZPic
         return;
     }
 
+    // 죽은 사람은 부활할 때까지 줍지 못한다(이동·공격과 같다). 클라이언트도 막지만 서버가 권위다.
+    if (player.IsDead())
+    {
+        unitOfWork.SetError(EErrorCode::LootPickerDead);
+        return;
+    }
+
     const auto unit = context.zone.Units().FindUnit(packet.loot);
     auto* const lootSlot = unit ? unit->Find<LootComponent>() : nullptr;
     if (lootSlot == nullptr)

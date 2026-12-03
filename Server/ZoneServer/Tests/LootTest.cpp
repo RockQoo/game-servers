@@ -184,6 +184,19 @@ namespace
         EXPECT_EQ(Gold(*nearPlayer), 3) << "룻이 아닌 유닛은 주울 수 없다";
     }
 
+    // 죽은 사람은 줍지 못한다. 룻은 남는다(리뷰 C1-09).
+    TEST_F(PickupTest, DeadPlayerCannotPickUp)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+        const auto loot = AddLoot(10.0f, 10.0f, EItemType::None, 3);
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp, Clock::now());
+        ASSERT_TRUE(player->IsDead());
+
+        Pickup(*player, loot);
+        EXPECT_EQ(Gold(*player), 0);
+        EXPECT_TRUE(_zone.Units().FindUnit(loot)) << "거절되면 룻이 남는다";
+    }
+
     TEST_F(PickupTest, FullBagLeavesTheItemOnTheGround)
     {
         std::vector<Common::ItemInfo> full;

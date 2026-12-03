@@ -60,6 +60,7 @@ namespace Common
         LootTooFar = 501,        // 줍는 거리(Common::kPickupRange) 밖
         LootAlreadyTaken = 502,  // 다른 사람이 먼저 주웠다(또는 막 사라지는 중)
         ZoneTransferInProgress = 503,  // 존을 옮기는 중이라 줍지 않았다(룻은 그대로 남는다)
+        LootPickerDead = 504,    // 죽은 사람은 줍지 못한다(부활한 뒤 다시)
     };
 }
 
