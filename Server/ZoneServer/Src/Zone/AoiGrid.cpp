@@ -54,6 +54,20 @@ std::vector<Unit::SPtr> AoiGrid::Enter(const Unit::SPtr& unit, const float x, co
     return seen;
 }
 
+bool AoiGrid::Replace(const Unit::SPtr& unit)
+{
+    const auto found = _cellOfUnit.find(unit->GetUnitId());
+    if (found == _cellOfUnit.end())
+    {
+        return false;
+    }
+
+    auto& units = Cells()[found->second.row, found->second.column];
+    const auto slot = std::ranges::find_if(units, [&](const auto& other) { return other->GetUnitId() == unit->GetUnitId(); });
+    *slot = unit;
+    return true;
+}
+
 std::vector<Unit::SPtr> AoiGrid::Leave(const Common::UnitId unitId)
 {
     const auto found = _cellOfUnit.find(unitId);

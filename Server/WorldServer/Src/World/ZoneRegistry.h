@@ -3,6 +3,7 @@
 #include "Server/Core/Src/Network/SessionId.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Common/Src/Ids.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Core/Src/Sync/RwLocked.h"
 
 // 존 한 벌을 가리키는 키. 채널이 다르면 같은 zoneId 라도 다른 프로세스, 다른 사람들이다.
@@ -40,8 +41,10 @@ struct ZoneInfo
 
     [[nodiscard]] constexpr bool Contains(const float x, const float y) const noexcept
     {
-        return x >= xMin && x < xMax && y >= yMin && y < yMax;
+        return Rect().Contains(x, y);
     }
+
+    [[nodiscard]] constexpr Common::ZoneRect Rect() const noexcept { return Common::ZoneRect{xMin, xMax, yMin, yMax}; }
 
     [[nodiscard]] int32_t Population() const noexcept
     {
@@ -104,6 +107,16 @@ public:
         float y{};
     };
     [[nodiscard]] std::optional<EntryPoint> FindEntryPoint() const;
+
+    // 고스트(경계 너머 보이기)를 넘겨줄 옆 존들. **같은 채널**의 다른 존 중, 그 존 사각형을 띠(kGhostBand)만큼 넓힌 것이
+    // source 사각형과 겹치는 것이다(대각선 이웃 포함). source 가 등록돼 있지 않으면 빈 목록.
+    struct GhostTarget
+    {
+        ZoneKey key;
+        Common::ZoneRect rect;
+        Core::Session::SPtr zoneSession;
+    };
+    [[nodiscard]] std::vector<GhostTarget> FindGhostTargets(const ZoneKey source) const;
 
 private:
     std::unordered_map<ZoneKey, ZoneInfo> _zones;

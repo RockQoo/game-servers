@@ -88,3 +88,25 @@ std::optional<ZoneRegistry::EntryPoint> ZoneRegistry::FindEntryPoint() const
         (info.yMin + info.yMax) * 0.5f,
     };
 }
+
+std::vector<ZoneRegistry::GhostTarget> ZoneRegistry::FindGhostTargets(const ZoneKey source) const
+{
+    const auto found = _zones.find(source);
+    if (found == _zones.end())
+    {
+        return {};
+    }
+
+    const auto sourceRect = found->second.Rect();
+    return _zones
+        | std::views::filter([&](const auto& entry)
+          {
+              return entry.first.channel == source.channel && entry.first.zoneId != source.zoneId
+                  && entry.second.Rect().Inflated(Common::kGhostBand).Overlaps(sourceRect);
+          })
+        | std::views::transform([](const auto& entry)
+          {
+              return GhostTarget{entry.first, entry.second.Rect(), entry.second.zoneSession};
+          })
+        | std::ranges::to<std::vector>();
+}

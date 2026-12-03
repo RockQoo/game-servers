@@ -34,6 +34,9 @@
     <ClInclude Include="Src\Player\CurrencyModel.h">
       <Filter>Player</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Unit\GhostUnit.h">
+      <Filter>Unit</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Unit\MoveComponent.h">
       <Filter>Unit</Filter>
     </ClInclude>

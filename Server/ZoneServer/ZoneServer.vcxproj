@@ -118,6 +118,7 @@ copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
   <ItemGroup>
     <ClInclude Include="Src\pch.h" />
     <ClInclude Include="Src\Player\CurrencyModel.h" />
+    <ClInclude Include="Src\Unit\GhostUnit.h" />
     <ClInclude Include="Src\Unit\MoveComponent.h" />
     <ClInclude Include="Src\Unit\UnitComponent.h" />
     <ClInclude Include="Src\Unit\Unit.h" />

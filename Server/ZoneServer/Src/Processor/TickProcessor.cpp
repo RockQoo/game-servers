@@ -19,6 +19,7 @@ TickProcessor::TickProcessor(Zone::SPtr zone)
 void TickProcessor::RegistHandler()
 {
     Regist(EZoneMsg::ZoneTick, &TickProcessor::OnZoneTick);
+    Regist(EZoneMsg::GhostSync, &TickProcessor::OnGhostSync);
 }
 
 void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBody& body)
@@ -37,6 +38,11 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
     {
         RequestZoneTransfer(crossing.unitId, crossing.x, crossing.y);
     }
+}
+
+void TickProcessor::OnGhostSync(const Core::OwnerId& /*owner*/, const Common::W2ZGhostSync& sync)
+{
+    _zone->ReceiveGhostSync(sync);
 }
 
 void TickProcessor::RequestZoneTransfer(const Common::UnitId unitId, const float x, const float y) const

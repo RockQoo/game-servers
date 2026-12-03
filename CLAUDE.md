@@ -12,7 +12,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `config/` | 서버 설정(빌드 후 실행 파일 옆으로 복사) |
 | `scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`) |
-| `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터·전투·룻 줍기·채팅 |
+| `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Docs/` | 문제 해결 기록(HTML, 한글 목차 `index.html`). 증상 → 진단(덤프) → 이전·개선 구조 → 결과 |
 | `Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
@@ -31,7 +31,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 테스트: 위 빌드가 `bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
   서버 콘텐츠 테스트 2개(`WorldTests`, `ZoneTests`)를 같이 만든다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
   붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot` 만 쓴다.
-  ZoneTests 는 우편 구매·시야 격자·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
+  ZoneTests 는 우편 구매·시야 격자·고스트·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
   새 Core 테스트 실행 파일은 `CoreTests.props`를 import하고 `Server.slnx`의 `/Core.Tests/` 폴더에 넣는다. 서버 콘텐츠 테스트는
   `ServerTests.props`(그 서버의 pch, `$(ServerSrcDir)`)를 import하고 `/Server.Tests/` 폴더에 넣는다.
@@ -61,11 +61,21 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   레인으로 보내고 바로 Flush 한다. 이동은 입력마다 보내지 않는다: BASIC은 요청만 기록하고, 그 틱에 확정된 위치
   (`MoveComponent::TakeMoved`)만 `Z2CMoveNotify`(목록, 자기 이동 확인 포함)로 나간다(2026-12-03, 500명 부하 멈춤 해결,
   `Docs/send-batching.html`). 존 틱은 50ms(20Hz), 클라이언트 이동 전송 주기와 같다. 클라이언트는 입장
-  통지에서 시야를 비우므로 입장 통지가 출현보다 먼저 나가야 한다(`ZoneProcessor::HandleEnterZone` 순서). 존 경계 너머는 안 보인다.
+  통지에서 지금 시야를 "다시 확인할 것"으로 표시하고 0.5초 안에 출현 통지로 다시 오지 않은 것만 지운다(깜빡임 방지). 그래서 입장
+  통지가 출현보다 먼저 나가야 한다(`ZoneProcessor::HandleEnterZone` 순서).
   전투는 2단계로 플레이어·몬스터가 같은 길(`Zone/CombatResolver`): 1단계 `Request`(공격자의 주인 레인)가 생존 → 대상 →
   대상 생존 → 사거리 → 쿨다운 순으로 보고 `PendingHit`을 큐에 넣고, 2단계 `Resolve`(존 틱, 유닛 병렬 틱 뒤 한 스레드)가 대상을
   다시 찾아 HP를 깎고 통지한다. 지연은 `SkillSpec::hitDelayMs`(지금 0). 기술 수치는 `Common/Src/Combat.h`(클라이언트 `Skills`와
   같아야 함, hitDelayMs는 서버 전용). HP는 존을 옮기면 다시 찬다.
+- **고스트(경계 너머 보이기)**(2026-12-04): 존 경계에서 `Common::kGhostBand`(50 = 시야 5x5 반지름) 안의 플레이어·몬스터를 옆 존에
+  복제한다. 보내는 존은 틱마다 띠 안 전부를 한 벌(`Z2WGhostSync`, 상태 기반, 많으면 조각 + `last`)로 올리고, 그 유닛들의 공격·피격·부활
+  통지(`Zone::NotifyNear/NotifyVisible`이 띠 안이면 같이 싣는다)도 같은 조각에 싣는다. 경로는 `ghost.route`: `world`(경로 A, World의
+  `HandleGhostSync`가 링크 레인에서 같은 채널의 옆 존마다 `FilterGhostSyncFor`로 골라 넘긴다) / `off`. 받는 존은 격자를 띠만큼 넓혀
+  두고 `GhostUnit`(종류 Ghost, 컨테이너 밖 -- 틱·FindUnit·대상 찾기·받는 사람에서 빠짐)을 넣어 평소 Near/Far 통지를 그대로 탄다.
+  조각은 LB → TICK(`EZoneMsg::GhostSync`)로 넘어가 다음 `UpdateAoi`에서 반영한다. 존 이동 깜빡임 방지: 들어온 사람은 고스트 자리에
+  `AoiGrid::Replace`로 끼우고, 존 밖 좌표에서 빠진 사람은 고스트로 바꿔 끼워 `kGhostLingerTicks`(1초) 남긴다(존 이동 중 표시
+  `handingOff`인 고스트도 빠지면 남긴다). 받는 LB가 보낸 시각으로 지연을 재 10초마다 `고스트 지연`(Count·AvgMs·P50Ms·P99Ms·MaxMs)을
+  남긴다. 고스트는 아직 때릴 수 없다(클라이언트는 다른 존 몬스터를 자동 공격 대상에서 뺀다, 이름 앞 `[존 N]`).
 - **Unit 컴포넌트**(2026-12-03): 유닛마다 고정 칸 배열(`EUnitComponent`, `Unit/UnitComponent.h`), 칸마다 `RwLocked` 하나, 유닛
   전체 잠금은 없다. 칸은 생성자에서만 채운다(`AddComponent`), 꺼낼 때 `Get<T>()`/`Find<T>()`. 틱 방식 `ETickMode`
   None/Read/Write/Self(Self는 컴포넌트가 스스로 잠금). 이동 `MoveComponent`, 전투 `CombatComponent`(HP·쿨다운), 몬스터만

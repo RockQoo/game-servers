@@ -5,15 +5,21 @@
 #include "Player/Player.h"
 #include "Processor/ProcessorIds.h"
 #include "Processor/ZoneMsg.h"
+#include "Unit/GhostUnit.h"
 
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Core/Src/Base/RUID.h"
 
+// 격자를 띠만큼 넓힌다. 띠가 칸 크기의 배수라 존 안의 칸 경계는 넓히기 전과 같은 자리다.
+static_assert(Common::kGhostBand == AoiGrid::kCellSize * AoiGrid::kViewRadius,
+              "고스트 띠는 시야 5x5 의 반지름이다 -- 경계 칸에 선 사람이 보는 가장 먼 곳까지 옆 존을 복제한다");
+
 Zone::Zone(const ZoneDef& def, Core::SessionHolder& worldLink)
     : _def(def)
     , _worldLink(worldLink)
-    , _aoi(def.xMin, def.xMax, def.yMin, def.yMax)
+    , _aoi(def.xMin - Common::kGhostBand, def.xMax + Common::kGhostBand,
+           def.yMin - Common::kGhostBand, def.yMax + Common::kGhostBand)
 {
 }
 
@@ -36,6 +42,12 @@ void Zone::Tick(const UnitTickContext& context)
 
     // 시야는 위치가 이번 틱 값으로 확정된 뒤에 맞춘다. 격자를 쓰는 곳은 여기 하나다.
     UpdateAoi(changes);
+
+    // 시야가 이번 틱 값으로 맞은 뒤, 경계 띠의 상태를 옆 존으로 올린다.
+    if (_ghostEnabled)
+    {
+        SendGhostSync();
+    }
     ++_tickCount;
 }
 
@@ -54,6 +66,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     const bool farTick = _tickCount % _farMoveTicks == 0;
 
     // 받는 쪽이 사람이고 존 이동 중이 아닐 때만 모은다(이동 중인 사람은 새 존이 시야를 다시 채운다).
+    // 고스트는 사람이 아니므로(종류가 Ghost) 받지 않는다.
     const auto receiverOf = [](const Unit& observer) -> std::optional<Core::SessionId>
     {
         if (!observer.IsPlayer() || observer.IsCrossingZone())
@@ -77,30 +90,153 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         }
     };
 
+    // 고스트에 대한 전투 통지. 격자 잠금을 놓은 뒤(통지 대상을 다시 읽는다), 출현 통지 뒤에 보낸다.
+    std::vector<Common::GhostEvent> ghostEvents;
+
     {
         auto aoi = _aoi.WLock();
 
-        for (const auto& unit : changes.removed)
+        const auto leaveGrid = [&](const Common::UnitId unitId)
         {
-            for (const auto& observer : aoi->Leave(unit->GetUnitId()))
+            for (const auto& observer : aoi->Leave(unitId))
             {
-                addDisappear(*observer, unit->GetUnitId());
+                addDisappear(*observer, unitId);
             }
-        }
-
-        for (const auto& unit : changes.entered)
+        };
+        const auto enterGrid = [&](const Unit::SPtr& unit, const Common::Position position)
         {
-            const auto position = unit->GetPosition();
             for (const auto& other : aoi->Enter(unit, position.x, position.y))
             {
                 addAppear(*other, *unit);
                 addAppear(*unit, *other);
             }
+        };
+
+        // 남겨 둔 고스트의 시간이 다 됐다. 아무 존도 이어받지 않았다. 이번 틱에 남기기 시작한 것이 깎이지 않게 맨 앞에서 센다.
+        for (auto it = _ghosts.begin(); it != _ghosts.end();)
+        {
+            auto& entry = it->second;
+            if (entry.lingerTicks == 0 || --entry.lingerTicks != 0)
+            {
+                ++it;
+                continue;
+            }
+            leaveGrid(it->first);
+            it = _ghosts.erase(it);
         }
 
-        // 칸이 바뀐 유닛만 결과가 있다. 방금 들어온 유닛은 위에서 그 자리에 넣었으므로 여기선 그대로다.
-        // 잠금 순서는 격자 -> 유닛 이동 모델(AoiGrid 주석)이다.
-        _unitContainer.ForEachReadied([&](Unit& unit)
+        for (const auto& unit : changes.removed)
+        {
+            // **존 이동으로 떠난 사람은 고스트로 바꿔 끼운다.** 존 밖 좌표에서 빠졌다면 경계를 넘어 옆 존으로 간 것이다
+            // (접속 종료는 존 안에서 빠진다). 보던 사람에게 사라짐을 보내지 않고, 옆 존 조각이 이어받을 때까지 남긴다.
+            const auto position = unit->GetPosition();
+            if (_ghostEnabled && unit->IsPlayer() && !_def.Contains(position.x, position.y))
+            {
+                auto ghost = std::make_shared<GhostUnit>(unit->Describe());
+                aoi->Replace(ghost);
+                _ghosts[unit->GetUnitId()] = GhostEntry{std::move(ghost), Common::ZoneId{}, kGhostLingerTicks, false};
+                continue;
+            }
+            leaveGrid(unit->GetUnitId());
+        }
+
+        for (const auto& unit : changes.entered)
+        {
+            // **고스트로 보이던 사람이 존 이동으로 들어왔다.** 자리에 진짜를 끼운다 -- 보던 사람은 계속 본다.
+            // 들어온 사람 자신은 입장 통지를 받고 시야를 다시 받으므로 둘레 전원을 보낸다.
+            if (const auto ghost = _ghosts.find(unit->GetUnitId()); ghost != _ghosts.end())
+            {
+                _ghosts.erase(ghost);
+                aoi->Replace(unit);
+                for (const auto& other : aoi->Visible(unit->GetUnitId()))
+                {
+                    if (other->GetUnitId() != unit->GetUnitId())
+                    {
+                        addAppear(*unit, *other);
+                    }
+                }
+                continue;
+            }
+            enterGrid(unit, unit->GetPosition());
+        }
+
+        // 옆 존 조각을 도착 순서대로. 상태가 먼저고 통지는 그 뒤다(같은 조각의 통지가 방금 들어온 고스트를 가리킬 수 있다).
+        for (const auto& sync : std::exchange(_pendingGhostSyncs, {}))
+        {
+            auto& seen = _ghostSeen[sync.zoneId];
+            if (seen.tickSeq != sync.tickSeq)
+            {
+                seen = GhostSeen{sync.tickSeq, {}};
+            }
+
+            for (const auto& state : sync.units)
+            {
+                const auto unitId = state.unit.unitId;
+                seen.unitIds.insert(unitId);
+
+                if (const auto found = _ghosts.find(unitId); found != _ghosts.end())
+                {
+                    auto& entry = found->second;
+                    // 존 이동 중인 사람은 떠나는 존과 들어간 존 양쪽 조각에 다 실린다. 들어간 존 것이 진짜다.
+                    if (state.handingOff && entry.source.IsValid() && entry.source != sync.zoneId && entry.lingerTicks == 0)
+                    {
+                        continue;
+                    }
+                    entry.source = sync.zoneId;
+                    entry.lingerTicks = 0;
+                    entry.handingOff = state.handingOff;
+                    entry.unit->SetHp(state.unit.hp, state.unit.maxHp);
+
+                    auto move = entry.unit->Get<MoveComponent>().WLock();
+                    if (move->GetX() != state.unit.position.x || move->GetY() != state.unit.position.y)
+                    {
+                        move->Teleport(state.unit.position.x, state.unit.position.y);
+                    }
+                    continue;
+                }
+
+                // 이 존의 진짜 유닛이다(존 이동으로 막 들어온 사람이 떠난 존 조각에도 아직 실려 있다).
+                if (aoi->Contains(unitId))
+                {
+                    continue;
+                }
+
+                auto ghost = std::make_shared<GhostUnit>(state.unit);
+                enterGrid(ghost, state.unit.position);
+                _ghosts.emplace(unitId, GhostEntry{std::move(ghost), sync.zoneId, 0, state.handingOff});
+            }
+
+            ghostEvents.insert(ghostEvents.end(), sync.events.begin(), sync.events.end());
+
+            if (!sync.last)
+            {
+                continue;
+            }
+
+            // 이 존이 보내던 고스트 중 이번 틱 조각에 없는 것은 띠를 떠났다. 존 이동 중이던 것만 잠깐 남긴다.
+            for (auto it = _ghosts.begin(); it != _ghosts.end();)
+            {
+                auto& entry = it->second;
+                if (entry.source != sync.zoneId || entry.lingerTicks != 0 || seen.unitIds.contains(it->first))
+                {
+                    ++it;
+                    continue;
+                }
+                if (entry.handingOff)
+                {
+                    entry.lingerTicks = kGhostLingerTicks;
+                    ++it;
+                    continue;
+                }
+                leaveGrid(it->first);
+                it = _ghosts.erase(it);
+            }
+            seen.unitIds.clear();
+        }
+
+        // 위치를 격자에 맞추고 이동을 알린다. 칸이 바뀐 유닛만 칸 변화 결과가 있다. 방금 들어온 유닛은 위에서 그 자리에
+        // 넣었으므로 여기선 그대로다. 잠금 순서는 격자 -> 유닛 이동 모델(AoiGrid 주석)이다.
+        const auto updatePosition = [&](Unit& unit)
         {
             Common::Position position{};
             bool moved = false;
@@ -149,7 +285,13 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     }
                 });
             }
-        });
+        };
+
+        _unitContainer.ForEachReadied(updatePosition);
+        for (const auto& [unitId, entry] : _ghosts)
+        {
+            updatePosition(*entry.unit);
+        }
     }
 
     for (auto& [session, batch] : batches)
@@ -168,6 +310,116 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         {
             const Common::Z2CMoveNotify packet{std::ranges::to<std::vector>(chunk)};
             FanoutTo({session}, Common::Z2CMoveNotify::kPacketId, Common::ToBytes(packet));
+        }
+    }
+
+    // 고스트 둘레에 옆 존의 전투 통지를 같은 범위로. 클라이언트에게 가는 통지만 받는다(그 밖은 버린다).
+    for (auto& event : ghostEvents)
+    {
+        const auto packetId = static_cast<PacketId>(event.innerPacketId);
+        if ((packetId != PacketId::Z2CAttackNotify && packetId != PacketId::Z2CRespawnNotify) || !_ghosts.contains(event.subject))
+        {
+            continue;
+        }
+        FanoutTo(event.visibleRange ? SessionsVisible(event.subject) : SessionsNear(event.subject), packetId,
+                 std::move(event.payload));
+    }
+}
+
+void Zone::QueueGhostEvent(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
+                           const std::vector<byte>& payload) const
+{
+    if (!_ghostEnabled)
+    {
+        return;
+    }
+
+    const auto unit = _unitContainer.FindUnit(unitId);
+    if (!unit)
+    {
+        return;
+    }
+    const auto position = unit->GetPosition();
+    if (_ghostInner.Contains(position.x, position.y))
+    {
+        return;
+    }
+
+    std::scoped_lock lock(_ghostEventsMutex);
+    _ghostEvents.push_back(Common::GhostEvent{
+        .subject = unitId,
+        .position = position,
+        .visibleRange = visibleRange,
+        .innerPacketId = static_cast<uint16_t>(packetId),
+        .payload = payload,
+    });
+}
+
+std::vector<Common::Z2WGhostSync> Zone::BuildGhostSync(const int64_t sentAtUs)
+{
+    // 경계 띠 안의 플레이어·몬스터 전부. 죽은 몬스터(시체)도 싣는다 -- 옆 존에서도 쓰러진 채로 보인다.
+    std::vector<Common::GhostState> states;
+    _unitContainer.ForEachReadied([&](const Unit& unit)
+    {
+        if (unit.GetType() != Unit::EType::Player && unit.GetType() != Unit::EType::Monster)
+        {
+            return;
+        }
+        auto info = unit.Describe();
+        if (_ghostInner.Contains(info.position.x, info.position.y))
+        {
+            return;
+        }
+        states.push_back(Common::GhostState{std::move(info), unit.IsCrossingZone()});
+    });
+
+    std::vector<Common::GhostEvent> events;
+    {
+        std::scoped_lock lock(_ghostEventsMutex);
+        events.swap(_ghostEvents);
+    }
+
+    // 띠가 비었어도 한 조각은 보낸다 -- 받는 존은 그 조각을 보고 띠를 떠난 고스트를 지운다.
+    const auto chunkCount = std::max({size_t{1},
+                                      (states.size() + Common::Z2WGhostSync::kMaxUnits - 1) / Common::Z2WGhostSync::kMaxUnits,
+                                      (events.size() + Common::Z2WGhostSync::kMaxEvents - 1) / Common::Z2WGhostSync::kMaxEvents});
+    std::vector<Common::Z2WGhostSync> chunks;
+    chunks.reserve(chunkCount);
+    for (size_t index = 0; index < chunkCount; ++index)
+    {
+        Common::Z2WGhostSync chunk{
+            .zoneId = _def.zoneId,
+            .channel = _def.channel,
+            .tickSeq = _tickCount,
+            .sentAtUs = sentAtUs,
+            .last = index + 1 == chunkCount,
+        };
+        const auto take = [index](auto& from, const size_t limit, auto& to)
+        {
+            const auto begin = std::min(from.size(), index * limit);
+            const auto end = std::min(from.size(), begin + limit);
+            to.assign(std::make_move_iterator(from.begin() + static_cast<ptrdiff_t>(begin)),
+                      std::make_move_iterator(from.begin() + static_cast<ptrdiff_t>(end)));
+        };
+        take(states, Common::Z2WGhostSync::kMaxUnits, chunk.units);
+        take(events, Common::Z2WGhostSync::kMaxEvents, chunk.events);
+        chunks.push_back(std::move(chunk));
+    }
+    return chunks;
+}
+
+void Zone::SendGhostSync()
+{
+    const auto sentAtUs = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    auto chunks = BuildGhostSync(sentAtUs);
+
+    // 링크가 끊겼으면 이번 틱 몫은 버린다(상태 기반이라 다음 틱 조각이 다시 맞춘다).
+    if (const auto worldSession = _worldLink.Get())
+    {
+        for (const auto& chunk : chunks)
+        {
+            Common::SendPacket(worldSession, chunk);
         }
     }
 }

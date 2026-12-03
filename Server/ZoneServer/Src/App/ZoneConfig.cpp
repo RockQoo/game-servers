@@ -37,6 +37,21 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     config.monstersPerZone = static_cast<int32_t>(std::min(
         file.GetSize("monsters.per_zone", static_cast<size_t>(config.monstersPerZone)), kMaxMonstersPerZone));
 
+    // 모르는 값은 기동을 멈춘다 -- 조용히 꺼진 채로 벤치를 돌리면 비교가 틀린다.
+    const auto ghostRoute = file.GetString("ghost.route", "world");
+    if (ghostRoute == "world")
+    {
+        config.ghostRoute = ZoneConfig::EGhostRoute::World;
+    }
+    else if (ghostRoute == "off")
+    {
+        config.ghostRoute = ZoneConfig::EGhostRoute::Off;
+    }
+    else
+    {
+        throw std::runtime_error("ghost.route 는 world 또는 off 다: " + ghostRoute);
+    }
+
     file.WarnUnusedKeys();
 
     return config;

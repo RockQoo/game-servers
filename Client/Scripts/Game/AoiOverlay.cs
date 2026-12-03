@@ -9,7 +9,8 @@ namespace GameClient.Game;
 ///
 /// <para>
 /// 칠하는 것: 내 칸(빨강), 둘레 3x3 = Near(노랑, 이동 틱마다·공격·피격까지), 그 바깥 5x5 테두리 = Far(파랑, 이동은
-/// 몇 틱에 한 번·죽음·부활만). 서버 <c>AoiGrid</c>의 두 단계와 같다. 서버 시야는 존 경계를 넘지 않으므로 지금 존 밖 칸은 칠하지 않는다.
+/// 몇 틱에 한 번·죽음·부활만). 서버 <c>AoiGrid</c>의 두 단계와 같다. 존 경계 너머 칸도 칠한다 -- 서버가 경계 근처 유닛을 옆 존에
+/// 복제(고스트)해 그 칸까지 보여 준다(서버 설정 <c>ghost.route = off</c> 이면 그 칸엔 아무것도 안 보인다). 월드 밖 칸만 칠하지 않는다.
 /// 내 칸은 서버가 확인한 좌표로 정한다(서버가 격자에 넣는 값이 그것이다).
 /// </para>
 /// </summary>
@@ -29,7 +30,7 @@ public partial class AoiOverlay : Node3D
 
     private readonly float scale_;
     private readonly MeshInstance3D[,] cells_ = new MeshInstance3D[(FarRadius * 2) + 1, (FarRadius * 2) + 1];
-    private (int Column, int Row, uint ZoneId)? shown_;
+    private (int Column, int Row)? shown_;
 
     /// <param name="scale">서버 좌표 1 = scale 미터(<c>WorldScreen</c>와 같은 값).</param>
     public AoiOverlay(float scale)
@@ -55,31 +56,26 @@ public partial class AoiOverlay : Node3D
         }
     }
 
-    /// <summary>내 칸이나 존이 바뀌었을 때만 칠을 옮긴다.</summary>
-    public void Follow(float x, float y, uint zoneId)
+    /// <summary>내 칸이 바뀌었을 때만 칠을 옮긴다.</summary>
+    public void Follow(float x, float y)
     {
         var column = (int)MathF.Floor(x / CellSize);
         var row = (int)MathF.Floor(y / CellSize);
-        if (shown_ == (column, row, zoneId))
+        if (shown_ == (column, row))
         {
             return;
         }
 
-        shown_ = (column, row, zoneId);
-        var valid = ZoneLayout.IsValid(zoneId);
-        var zoneMinX = valid ? ZoneLayout.MinXOf(zoneId) : 0f;
-        var zoneMinY = valid ? ZoneLayout.MinYOf(zoneId) : 0f;
+        shown_ = (column, row);
         for (var dy = -FarRadius; dy <= FarRadius; dy++)
         {
             for (var dx = -FarRadius; dx <= FarRadius; dx++)
             {
                 var cellX = (column + dx) * CellSize;
                 var cellY = (row + dy) * CellSize;
-                var inZone = valid
-                    && cellX >= zoneMinX && cellX < zoneMinX + ZoneLayout.ZoneSize
-                    && cellY >= zoneMinY && cellY < zoneMinY + ZoneLayout.ZoneSize;
+                var inWorld = cellX >= 0 && cellX < ZoneLayout.WorldMaxX && cellY >= 0 && cellY < ZoneLayout.WorldMaxY;
                 var cell = cells_[dy + FarRadius, dx + FarRadius];
-                cell.Visible = inZone;
+                cell.Visible = inWorld;
                 cell.Position = ToWorld(cellX + (CellSize / 2), cellY + (CellSize / 2)) + new Vector3(0, 0.015f, 0);
             }
         }

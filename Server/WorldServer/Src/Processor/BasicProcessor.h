@@ -116,6 +116,9 @@ private:
     void HandleZoneRegister(const Core::Session::SPtr& zoneSession, const Common::Z2WZoneRegister& registerPacket);
     void HandleForwardToWorld(const Core::Session::SPtr& zoneSession, const Common::Z2WRelay& packet);
 
+    // 고스트 조각(경로 A). 보낸 존의 옆 존마다 그 존 근처 것만 골라 넘긴다. 링크 레인에서 바로 처리한다(보낸 존 순서 유지).
+    void HandleGhostSync(const Core::Session::SPtr& zoneSession, const Common::Z2WGhostSync& sync);
+
     // Z2WPlayerStream 봉투를 연다. 안쪽이 Z2W 면 아래 핸들러로, 클라이언트 원본(C2Z)이면 되돌아온 요청이다.
     void HandleFromZonePlayer(const Core::Session::SPtr& zoneSession, const Common::Z2WPlayerStream& packet);
     void HandleZoneTransfer(const ZoneStreamContext& context, const Common::Z2WZoneTransfer& transfer);

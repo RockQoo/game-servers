@@ -69,6 +69,7 @@ namespace Common
         W2ZRelay = 6003,             // RelayEnvelope + 클라이언트 원본 패킷 그대로
         W2ZPlayerStream = 6004,      // PlayerStreamEnvelope + 안쪽 패킷(클라이언트 원본 C2Z 또는 위 W2Z).
                                      // W2ZRelay 와 달리 playerId 가 봉투에 실린다
+        W2ZGhostSync = 6005,         // 옆 존 경계 띠의 유닛 상태와 전투 통지(고스트). 받을 존 근처 것만 골라 넘긴다
 
         // ---- Z2W : Zone -> World (7000 ~ 7999) ----
         Z2WZoneRegister = 7001,         // Zone 접속 직후, 이 Zone이 담당하는 x구간을 알림
@@ -79,6 +80,7 @@ namespace Common
         // 7006(Z2WBouncedClientPacket)은 Z2WPlayerStream 에 합쳐져 폐기됨 -- 번호는 재사용하지 않는다
         Z2WPlayerStream = 7007,         // PlayerStreamEnvelope + 안쪽 패킷(위 Z2W, 또는 존 이동이 시작돼 처리하지
                                         // 못하고 되돌린 클라이언트 원본 C2Z -- World 가 지금 존으로 다시 넣는다)
+        Z2WGhostSync = 7008,            // 이 존 경계 띠의 유닛 상태와 전투 통지. 틱마다 한 벌(고스트, ZoneLinkPackets.h)
     };
 
     // 대역에서 되뽑은 방향. 타입을 방향별로 쪼개지 않는 대신 이 값으로 검증한다.

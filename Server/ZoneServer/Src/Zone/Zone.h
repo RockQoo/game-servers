@@ -10,6 +10,9 @@
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
+
+class GhostUnit;
 
 // 존 하나의 **게임 세계**. 로스터와 공간 상태가 여기 있고, 그 위에서 도는 처리기
 // (`ZoneProcessor` · `TickProcessor` · `BroadcastProcessor`)는 **데이터를 갖지 않는다.**
@@ -87,12 +90,14 @@ public:
     [[nodiscard]] std::vector<Core::SessionId> SessionsNear(const Common::UnitId unitId) const;
     [[nodiscard]] std::vector<Core::SessionId> SessionsVisible(const Common::UnitId unitId) const;
 
-    // 자세한 일(공격·피격)은 Near 에만 알린다.
+    // 자세한 일(공격·피격)은 Near 에만 알린다. 그 유닛이 경계 띠에 있으면 옆 존의 고스트 둘레에도 같은 범위로 간다.
     template <typename TPacket>
     void NotifyNear(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
-        FanoutTo(SessionsNear(unitId), TPacket::kPacketId, Common::ToBytes(packet));
+        auto bytes = Common::ToBytes(packet);
+        QueueGhostEvent(unitId, false, TPacket::kPacketId, bytes);
+        FanoutTo(SessionsNear(unitId), TPacket::kPacketId, std::move(bytes));
     }
 
     // 상태가 바뀌는 일(죽음·부활)은 Far 까지 알린다 -- 멀리서도 쓰러지고 일어나는 것은 보인다.
@@ -100,11 +105,39 @@ public:
     void NotifyVisible(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
-        FanoutTo(SessionsVisible(unitId), TPacket::kPacketId, Common::ToBytes(packet));
+        auto bytes = Common::ToBytes(packet);
+        QueueGhostEvent(unitId, true, TPacket::kPacketId, bytes);
+        FanoutTo(SessionsVisible(unitId), TPacket::kPacketId, std::move(bytes));
     }
 
     // Far 관찰자에게 이동을 몇 틱에 한 번 보낼지(1 이면 Near 와 같이 틱마다). 존이 뜰 때 한 번(레인 시작 전).
     void SetFarMoveTicks(const uint32_t ticks) noexcept { _farMoveTicks = std::max(ticks, 1u); }
+
+    // ── 고스트(경계 너머 보이기) ── Common::GhostSyncPacket 주석이 전체 흐름이다
+    //
+    // 시야 격자는 존 사각형보다 띠(Common::kGhostBand)만큼 넓다. 옆 존이 보낸 복제(GhostUnit)가 그 띠에 들어가
+    // 이 존 사람들의 Near/Far 에 평소대로 보인다. 고스트는 격자와 아래 표에만 있고 컨테이너에는 없다.
+    //
+    // 존 이동 때 깜빡이지 않게 둘을 바꿔 끼운다(Zone.cpp UpdateAoi):
+    //   고스트 -> 진짜  그 사람이 이 존에 들어오면 격자의 고스트 자리에 진짜를 끼운다(보던 사람에게 사라짐·출현이 없다)
+    //   진짜 -> 고스트  이 존을 떠난 사람(존 밖 좌표에서 빠짐)은 고스트로 바꿔 끼우고, 옆 존 조각이 이어받을 때까지 잠깐 남긴다
+
+    // 켜면 틱마다 경계 띠의 조각을 World 로 올리고 전투 통지를 모은다. 존이 뜰 때 한 번(레인 시작 전).
+    void SetGhostEnabled(const bool enabled) noexcept { _ghostEnabled = enabled; }
+
+    // **TICK 레인.** 이번 틱에 올릴 조각들: 경계 띠 안의 플레이어·몬스터 상태 전부와 그동안 모인 전투 통지. 모인 통지는 비운다.
+    // 틱 끝(시야 갱신 뒤)에 Tick 이 부르고, 테스트가 직접 본다.
+    [[nodiscard]] std::vector<Common::Z2WGhostSync> BuildGhostSync(const int64_t sentAtUs);
+
+    // **TICK 레인.** 옆 존이 보낸 조각. 쌓아 두었다가 다음 틱 시야 갱신 때 반영한다.
+    void ReceiveGhostSync(const Common::W2ZGhostSync& sync) { _pendingGhostSyncs.push_back(sync); }
+
+    // **TICK 레인.** 지금 이 존 격자에 있는 고스트.
+    [[nodiscard]] bool IsGhost(const Common::UnitId unitId) const { return _ghosts.contains(unitId); }
+    [[nodiscard]] size_t GhostCount() const noexcept { return _ghosts.size(); }
+
+    // 옆 존 조각에서 빠졌지만 존 이동 중이던 고스트, 이 존을 떠나 고스트가 된 사람을 남겨 두는 틱 수(1초).
+    static constexpr uint32_t kGhostLingerTicks = 20;
 
     // 지금 보이는 유닛 전부를 그 사람에게 다시 보낸다. 존 이동이 되돌아와 클라이언트가 시야를 비웠을 때.
     void SendFullView(const Unit& viewer) const;
@@ -144,6 +177,28 @@ private:
     // 틱이 끝난 뒤(TICK 레인 하나) 격자를 고치고, 보이기 시작한/그친 짝을 사람마다 한 통씩 모아 보낸다.
     void UpdateAoi(const UnitContainer::TickChanges& changes);
 
+    // 그 유닛이 경계 띠에 있으면 통지를 이번 틱 조각에 싣는다. 병렬 틱(부활)에서도 불려 잠근다.
+    void QueueGhostEvent(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
+                         const std::vector<byte>& payload) const;
+
+    // 이번 틱 조각을 만들어 World 로 올린다.
+    void SendGhostSync();
+
+    struct GhostEntry
+    {
+        std::shared_ptr<GhostUnit> unit;
+        Common::ZoneId source;      // 지금 이 고스트를 보내 주는 존. 무효면 이 존을 떠난 사람이라 아직 아무도 이어받지 않았다
+        uint32_t lingerTicks{};     // 0 이 아니면 남겨 둔 고스트다. 0 이 되는 틱에 지운다
+        bool handingOff{};          // 마지막 상태가 존 이동 중이었다
+    };
+
+    // 한 원본 존의 지금 틱 조각에서 본 고스트들. 마지막 조각에서 이것에 없는 고스트를 지운다.
+    struct GhostSeen
+    {
+        uint64_t tickSeq{};
+        std::unordered_set<Common::UnitId> unitIds;
+    };
+
     static constexpr uint32_t kDefaultFarMoveTicks = 4;
 
     // 담당 구간을 필드로 흩지 않고 정의 그대로 들고 있는다 -- 경계 검사(ZoneDef::Contains)를
@@ -166,4 +221,13 @@ private:
     uint64_t _tickCount{};
 
     FanoutObserver _fanoutObserver;
+
+    // 고스트. 표와 받은 조각은 TICK 레인만 쓴다. 전투 통지는 병렬 틱에서도 쌓여 잠근다.
+    bool _ghostEnabled{false};
+    const Common::ZoneRect _ghostInner{Common::ZoneRect{_def.xMin, _def.xMax, _def.yMin, _def.yMax}.Inflated(-Common::kGhostBand)};   // 이 밖이 경계 띠다
+    std::unordered_map<Common::UnitId, GhostEntry> _ghosts;
+    std::unordered_map<Common::ZoneId, GhostSeen> _ghostSeen;
+    std::vector<Common::W2ZGhostSync> _pendingGhostSyncs;
+    mutable std::mutex _ghostEventsMutex;
+    mutable std::vector<Common::GhostEvent> _ghostEvents;
 };

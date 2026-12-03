@@ -73,6 +73,7 @@ void ZoneApp::InitProducers()
         runtime.worldLink = std::make_unique<Core::SessionHolder>();
         runtime.zone = std::make_shared<Zone>(def, *runtime.worldLink);
         runtime.zone->SetFarMoveTicks(_config.farMoveTicks);
+        runtime.zone->SetGhostEnabled(_config.ghostRoute != ZoneConfig::EGhostRoute::Off);
         runtime.zone->SpawnMonsters(_config.monstersPerZone);
         runtime.handler = std::make_unique<W2ZHandler>(def, *runtime.worldLink);
 
@@ -169,7 +170,8 @@ void ZoneApp::Run()
         .KV("BroadcastLanes", _config.broadcastThreadCount)
         .KV("TimerLanes", kTimerLaneCount)
         .KV("WorldHost", _config.worldHost).KV("WorldPort", _config.worldPort)
-        .KV("TickMs", _config.tickInterval.count());
+        .KV("TickMs", _config.tickInterval.count())
+        .KV("GhostRoute", _config.ghostRoute == ZoneConfig::EGhostRoute::World ? "world" : "off");
 
     {
         std::unique_lock lock(_stopMutex);

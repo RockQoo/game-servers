@@ -38,6 +38,28 @@ private:
     void ReplyEcho(const Core::SessionId clientSessionId,
                    const std::span<const byte> innerPayload) const;
 
+    // 옆 존의 고스트 조각. 지연을 재고 TICK 레인으로 넘긴다.
+    void OnGhostSync(const std::span<const byte> payload);
+
+    // 고스트 조각이 보낸 존을 떠나 여기 닿기까지 걸린 시간(경로 A = 존 -> World -> 존). 10초마다 로그 한 줄로 남기고 비운다.
+    // 같은 PC 의 두 프로세스면 벽시계가 같아 그대로 뺀다. 이 레인은 주인이 그 존 하나라 잠그지 않는다.
+    struct GhostLatency
+    {
+        static constexpr int64_t kBucketUs = 100;   // 0.1ms 칸
+        static constexpr size_t kBuckets = 1000;    // 100ms 까지, 넘으면 마지막 칸
+
+        std::array<uint64_t, kBuckets> buckets{};
+        uint64_t count{};
+        int64_t sumUs{};
+        int64_t maxUs{};
+        std::chrono::steady_clock::time_point since{std::chrono::steady_clock::now()};
+
+        void Add(const int64_t latencyUs);
+        [[nodiscard]] double PercentileMs(const double ratio) const;
+    };
+    void RecordGhostLatency(const int64_t sentAtUs);
+
     const Common::ZoneId _zoneId;
     Core::SessionHolder& _worldLink;
+    GhostLatency _ghostLatency;
 };

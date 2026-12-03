@@ -53,6 +53,10 @@ public:
         Player,
         Monster,
         Loot,
+
+        // 옆 존 유닛의 복제(GhostUnit). 시야 격자에만 들어가고 컨테이너에는 없다 -- 틱을 받지 않고, 찾기(FindUnit)·대상
+        // 찾기·받는 사람 어디에도 걸리지 않는다. 클라이언트에는 원래 종류로 보인다(GhostUnit::Describe).
+        Ghost,
     };
 
     Unit(const Common::UnitId unitId, const EType type, const Common::ZoneId zoneId, const float x, const float y);
@@ -106,7 +110,7 @@ public:
     [[nodiscard]] bool IsDead() const;
 
     // 처음 보는 사람에게 보낼 모습(Z2CUnitAppear 한 줄).
-    [[nodiscard]] Common::UnitAppearInfo Describe() const;
+    [[nodiscard]] virtual Common::UnitAppearInfo Describe() const;
 
     // 종류 안의 모양(UnitAppearInfo::variant). 몬스터는 종류 번호, 기본은 0.
     [[nodiscard]] virtual uint8_t GetVariant() const noexcept { return 0; }

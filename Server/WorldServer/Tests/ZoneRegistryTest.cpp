@@ -115,4 +115,31 @@ namespace
         EXPECT_EQ(_registry.Find(ZoneKey{ZoneId{1}, ChannelId{1}})->Population(), 0)
             << "존 프로세스가 다시 뜨면 새로 센다";
     }
+
+    // 고스트를 넘길 옆 존: 같은 채널의 다른 존 중 띠(50)만큼 넓혀 겹치는 것. 2x2 에선 대각선까지 셋 다, 떨어진 존과 다른 채널은 아니다.
+    TEST_F(ZoneRegistryTest, GhostTargetsAreTheSameChannelZonesWithinTheBand)
+    {
+        for (const uint32_t zone : {1u, 2u, 3u, 4u})
+        {
+            Register(zone, 1);
+        }
+        Register(2, 2);
+        // 존 2(x 100~200)에서 띠(50)보다 멀리 떨어진 존.
+        _registry.Add(ZoneKey{ZoneId{9}, ChannelId{1}}, nullptr, 260.0f, 360.0f, 0.0f, 100.0f);
+
+        const auto targets = _registry.FindGhostTargets(ZoneKey{ZoneId{1}, ChannelId{1}});
+        std::vector<uint32_t> zones;
+        for (const auto& target : targets)
+        {
+            EXPECT_EQ(target.key.channel, ChannelId{1});
+            zones.push_back(target.key.zoneId.Value());
+        }
+        std::ranges::sort(zones);
+        EXPECT_EQ(zones, (std::vector<uint32_t>{2, 3, 4}));
+
+        const auto fromTwo = _registry.FindGhostTargets(ZoneKey{ZoneId{2}, ChannelId{1}});
+        EXPECT_FALSE(std::ranges::any_of(fromTwo, [](const auto& target) { return target.key.zoneId == ZoneId{9}; }))
+            << "60 떨어진 존은 띠 밖";
+        EXPECT_TRUE(_registry.FindGhostTargets(ZoneKey{ZoneId{5}, ChannelId{1}}).empty()) << "등록 안 된 존";
+    }
 }

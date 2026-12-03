@@ -43,6 +43,14 @@ struct ZoneConfig
 
     // 존마다 띄우는 몬스터 수. 0 이면 몬스터 없이 뜬다.
     int32_t monstersPerZone{16};
+
+    // 고스트(경계 너머 보이기)를 옆 존에 넘기는 길. World = World 를 거친다(경로 A). Off = 보내지 않는다(비교용).
+    enum class EGhostRoute : uint8_t
+    {
+        Off,
+        World,
+    };
+    EGhostRoute ghostRoute{EGhostRoute::World};
 };
 
 // 설정 파일을 읽어 ZoneConfig 하나를 만든다. 담당 존 목록은 실행 인자에서 오므로 받아서 옮긴다.

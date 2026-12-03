@@ -1,0 +1,391 @@
+#include <gtest/gtest.h>
+
+#include <map>
+
+#include "Player/Player.h"
+#include "Unit/MoveComponent.h"
+#include "Zone/Zone.h"
+
+#include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
+#include "Server/Core/Src/Network/SessionHolder.h"
+
+// 고스트(경계 너머 보이기). 옆 존이 보낸 조각을 넣고 틱을 돌려, 이 존 사람에게 무엇이 나가는지 본다.
+// 존 2 는 x 100~200, y 0~100 이고 왼쪽(x < 100)이 존 1 이다. 격자는 띠(50)만큼 넓어 x 50 부터 칸이 시작한다.
+namespace
+{
+    using Common::UnitId;
+
+    constexpr Common::ZoneId kLeftZone{1};
+    constexpr int64_t kMonster = 9001;
+
+    // 한 사람이 받은 것.
+    struct Received
+    {
+        std::vector<Common::UnitAppearInfo> appeared;
+        std::vector<UnitId> disappeared;
+        std::vector<Common::UnitMove> moves;
+        std::vector<Common::Z2CAttackNotify> attacks;
+        std::vector<Common::Z2CRespawnNotify> respawns;
+
+        [[nodiscard]] bool Saw(const int64_t id) const
+        {
+            return std::ranges::any_of(appeared, [id](const auto& info) { return info.unitId == UnitId{id}; });
+        }
+        [[nodiscard]] bool Lost(const int64_t id) const { return std::ranges::contains(disappeared, UnitId{id}); }
+        [[nodiscard]] std::vector<float> MovesOf(const int64_t id) const
+        {
+            return moves | std::views::filter([id](const auto& move) { return move.unitId == UnitId{id}; })
+                | std::views::transform([](const auto& move) { return move.position.x; })
+                | std::ranges::to<std::vector>();
+        }
+    };
+
+    class GhostTest : public ::testing::Test
+    {
+    protected:
+        explicit GhostTest(const ZoneDef def = ZoneDef{Common::ZoneId{2}, 100.0f, 200.0f, 0.0f, 100.0f})
+            : _zone(def, _worldLink)
+        {
+            _zone.SetGhostEnabled(true);
+            _zone.SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
+                                                  const std::vector<byte>& payload)
+            {
+                for (const auto target : targets)
+                {
+                    Record(_received[target], packetId, payload);
+                }
+            });
+        }
+
+        static void Record(Received& to, const PacketId packetId, const std::vector<byte>& payload)
+        {
+            switch (packetId)
+            {
+            case PacketId::Z2CUnitAppear:
+            {
+                Common::Z2CUnitAppear packet{};
+                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                to.appeared.append_range(packet.units);
+                break;
+            }
+            case PacketId::Z2CUnitDisappear:
+            {
+                Common::Z2CUnitDisappear packet{};
+                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                to.disappeared.append_range(packet.unitIds);
+                break;
+            }
+            case PacketId::Z2CMoveNotify:
+            {
+                Common::Z2CMoveNotify packet{};
+                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                to.moves.append_range(packet.moves);
+                break;
+            }
+            case PacketId::Z2CAttackNotify:
+            {
+                Common::Z2CAttackNotify packet{};
+                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                to.attacks.push_back(packet);
+                break;
+            }
+            case PacketId::Z2CRespawnNotify:
+            {
+                Common::Z2CRespawnNotify packet{};
+                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                to.respawns.push_back(packet);
+                break;
+            }
+            default:
+                break;
+            }
+        }
+
+        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y)
+        {
+            auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
+                                                   Common::PlayerId{id}, _zone.GetZoneId(), x, y,
+                                                   std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
+                                                   std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{});
+            _zone.Units().AddUnit(player);
+            return player;
+        }
+
+        [[nodiscard]] static Common::GhostState State(const int64_t id, const Common::EUnitKind kind, const float x,
+                                                      const float y, const bool handingOff = false)
+        {
+            return Common::GhostState{Common::UnitAppearInfo{UnitId{id}, kind, 0, Common::Position{x, y}, 50, 100},
+                                      handingOff};
+        }
+
+        // 존 1 의 한 틱 조각 하나(마지막 조각).
+        void Sync(std::vector<Common::GhostState> units, std::vector<Common::GhostEvent> events = {})
+        {
+            _zone.ReceiveGhostSync(Common::W2ZGhostSync{
+                .zoneId = kLeftZone,
+                .channel = Common::kFirstChannel,
+                .tickSeq = ++_leftTick,
+                .sentAtUs = 0,
+                .last = true,
+                .units = std::move(units),
+                .events = std::move(events),
+            });
+        }
+
+        void Tick() { _zone.Tick(UnitTickContext{0, 0.05f, std::chrono::steady_clock::now(), &_zone}); }
+
+        [[nodiscard]] Received& Of(const std::shared_ptr<Player>& player)
+        {
+            return _received[player->GetClientSessionId()];
+        }
+
+        void Forget() { _received.clear(); }
+
+        Core::SessionHolder _worldLink;
+        Zone _zone;
+        std::map<Core::SessionId, Received> _received;
+        uint64_t _leftTick{};
+    };
+
+    // 경계 바로 너머(존 1, x 90)의 몬스터가 경계 근처 사람에게만 나타나고, 움직이고, 띠를 떠나면 사라진다.
+    TEST_F(GhostTest, NeighbourUnitAppearsMovesAndDisappearsForPlayersNearTheBoundary)
+    {
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2 -- 고스트(칸 1)와 Near
+        const auto away = AddPlayer(2, 190.0f, 50.0f);   // 칸 5 -- 고스트와 칸 4 차이, 안 보인다
+        Tick();
+        Forget();
+
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        ASSERT_TRUE(Of(nearWatcher).Saw(kMonster)) << "경계 너머 몬스터가 보인다";
+        EXPECT_EQ(Of(nearWatcher).appeared.front().kind, Common::EUnitKind::Monster) << "고스트도 원래 종류로 보인다";
+        EXPECT_FALSE(Of(away).Saw(kMonster)) << "5x5 밖이면 고스트도 안 보인다";
+        EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
+        EXPECT_EQ(_zone.Units().FindUnit(UnitId{kMonster}), nullptr) << "고스트는 컨테이너에 없다(공격·줍기 대상이 아니다)";
+
+        Sync({State(kMonster, Common::EUnitKind::Monster, 85.0f, 50.0f)});
+        Tick();
+        EXPECT_EQ(Of(nearWatcher).MovesOf(kMonster), (std::vector<float>{85.0f})) << "옆 존의 이동이 Near 로 틱마다 온다";
+
+        Sync({});
+        Tick();
+        EXPECT_TRUE(Of(nearWatcher).Lost(kMonster)) << "조각에서 빠지면(띠를 떠나면) 사라진다";
+        EXPECT_FALSE(_zone.IsGhost(UnitId{kMonster}));
+    }
+
+    // 조각이 여럿이면 마지막 조각에서만 빠진 고스트를 지운다 -- 앞 조각에 없다고 지우면 다음 조각의 고스트가 깜빡인다.
+    TEST_F(GhostTest, OnlyTheLastChunkOfATickRemovesGhosts)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        auto first = Common::W2ZGhostSync{.zoneId = kLeftZone, .channel = Common::kFirstChannel, .tickSeq = 100, .last = false};
+        auto second = first;
+        second.last = true;
+        second.units = {State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)};
+        _zone.ReceiveGhostSync(first);
+        _zone.ReceiveGhostSync(second);
+        Tick();
+        EXPECT_FALSE(Of(watcher).Lost(kMonster));
+        EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
+    }
+
+    // 존 이동 중인 사람의 고스트는 조각에서 빠져도 잠깐 남고, 그 사이 진짜로 들어오면 자리만 바뀐다(사라짐·출현이 없다).
+    TEST_F(GhostTest, HandingOffGhostIsSwappedForTheRealPlayerWithoutFlicker)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        Sync({State(7, Common::EUnitKind::Player, 98.0f, 50.0f, true)});
+        Tick();
+        ASSERT_TRUE(Of(watcher).Saw(7));
+        Forget();
+
+        Sync({});   // 떠나는 존이 그 사람을 지웠다. 진짜 입장은 아직
+        Tick();
+        EXPECT_FALSE(Of(watcher).Lost(7)) << "존 이동 중이던 고스트는 남겨 둔다";
+
+        const auto arrived = AddPlayer(7, 101.0f, 50.0f);
+        Tick();
+        EXPECT_FALSE(Of(watcher).Lost(7)) << "고스트 자리에 진짜를 끼운다";
+        EXPECT_FALSE(Of(watcher).Saw(7)) << "보던 사람에게 다시 나타나지도 않는다";
+        EXPECT_FALSE(_zone.IsGhost(UnitId{7}));
+        EXPECT_TRUE(Of(arrived).Saw(1)) << "들어온 사람은 둘레 전원을 다시 받는다";
+        EXPECT_EQ(Of(watcher).MovesOf(7), (std::vector<float>{})) << "끼운 틱엔 움직임이 없다";
+
+        Sync({State(7, Common::EUnitKind::Player, 98.0f, 50.0f, true)});   // 떠난 존 조각에 아직 실려 와도
+        Tick();
+        EXPECT_FALSE(_zone.IsGhost(UnitId{7})) << "이 존의 진짜 유닛이 이긴다";
+    }
+
+    // 존 이동 중이 아닌 고스트는 바로 지우고, 남겨 둔 고스트도 시간이 지나면 지운다.
+    TEST_F(GhostTest, LingeringGhostExpires)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        Sync({State(7, Common::EUnitKind::Player, 98.0f, 50.0f, true)});
+        Tick();
+        Sync({});
+        Tick();
+        Forget();
+
+        for (uint32_t tick = 1; tick < Zone::kGhostLingerTicks; ++tick)
+        {
+            Tick();
+        }
+        EXPECT_FALSE(Of(watcher).Lost(7));
+        Tick();
+        EXPECT_TRUE(Of(watcher).Lost(7)) << "아무도 이어받지 않으면 1초 뒤 사라진다";
+    }
+
+    // 경계를 넘어 떠난 사람은 고스트로 바뀌어 남고, 옆 존 조각이 이어받는다.
+    TEST_F(GhostTest, PlayerLeavingAcrossTheBoundaryBecomesAGhost)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        const auto leaver = AddPlayer(5, 101.0f, 50.0f);
+        Tick();
+        Forget();
+
+        leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);   // 경계를 넘은 자리에서
+        _zone.Units().RemoveUnit(leaver->GetUnitId());                  // 존 이동으로 빠졌다
+        Tick();
+        EXPECT_FALSE(Of(watcher).Lost(5)) << "사라지지 않고 고스트로 남는다";
+        EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
+
+        Sync({State(5, Common::EUnitKind::Player, 94.0f, 50.0f)});
+        Tick();
+        EXPECT_EQ(Of(watcher).MovesOf(5).back(), 94.0f) << "옆 존 조각이 이어받아 계속 움직인다";
+        for (uint32_t tick = 0; tick < Zone::kGhostLingerTicks + 1; ++tick)
+        {
+            Sync({State(5, Common::EUnitKind::Player, 94.0f, 50.0f)});
+            Tick();
+        }
+        EXPECT_FALSE(Of(watcher).Lost(5)) << "이어받은 고스트는 남겨 둔 시간이 지나도 그대로다";
+    }
+
+    // 존 안에서 빠진 사람(접속 종료)은 평소대로 사라진다.
+    TEST_F(GhostTest, PlayerLeavingInsideTheZoneJustDisappears)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        const auto leaver = AddPlayer(5, 120.0f, 50.0f);
+        Tick();
+        Forget();
+
+        _zone.Units().RemoveUnit(leaver->GetUnitId());
+        Tick();
+        EXPECT_TRUE(Of(watcher).Lost(5));
+        EXPECT_FALSE(_zone.IsGhost(UnitId{5}));
+    }
+
+    // 옆 존의 전투 통지는 그 고스트를 보는 사람에게 같은 범위로 간다: 공격·피격은 Near 만, 부활은 Far 까지.
+    TEST_F(GhostTest, NeighbourCombatNotifiesReachThoseWhoSeeTheGhost)
+    {
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2, 고스트(칸 1)와 Near
+        const auto farWatcher = AddPlayer(2, 140.0f, 50.0f);    // 칸 3, 고스트와 Far
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        const Common::Z2CAttackNotify attack{UnitId{3}, UnitId{kMonster}, Common::ESkill{}, 10, 40};
+        const Common::Z2CRespawnNotify respawn{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, 100};
+        const auto event = [](const auto& packet, const bool visibleRange)
+        {
+            return Common::GhostEvent{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, visibleRange,
+                                      static_cast<uint16_t>(std::remove_cvref_t<decltype(packet)>::kPacketId),
+                                      Common::ToBytes(packet)};
+        };
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)}, {event(attack, false), event(respawn, true)});
+        Tick();
+
+        ASSERT_EQ(Of(nearWatcher).attacks.size(), 1u);
+        EXPECT_EQ(Of(nearWatcher).attacks.front().targetHp, 40);
+        EXPECT_TRUE(Of(farWatcher).attacks.empty()) << "Far 는 공격·피격을 받지 않는다";
+        EXPECT_EQ(Of(nearWatcher).respawns.size(), 1u);
+        EXPECT_EQ(Of(farWatcher).respawns.size(), 1u) << "부활은 Far 까지";
+    }
+
+    // 보내는 쪽: 경계 띠(존 사각형에서 50 안쪽까지) 안의 유닛과 그 유닛들의 통지만 싣는다.
+    class GhostSendTest : public GhostTest
+    {
+    protected:
+        GhostSendTest()
+            : GhostTest(ZoneDef{Common::ZoneId{1}, 0.0f, 200.0f, 0.0f, 200.0f})
+        {
+        }
+    };
+
+    TEST_F(GhostSendTest, SyncCarriesOnlyTheBandAndItsNotifies)
+    {
+        const auto edge = AddPlayer(1, 10.0f, 100.0f);
+        const auto middle = AddPlayer(2, 100.0f, 100.0f);
+        Tick();
+
+        _zone.NotifyNear(edge->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, edge->GetUnitId(), Common::ESkill{}, 5, 95});
+        _zone.NotifyNear(middle->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, middle->GetUnitId(), Common::ESkill{}, 5, 95});
+
+        const auto chunks = _zone.BuildGhostSync(1234);
+        ASSERT_EQ(chunks.size(), 1u);
+        const auto& chunk = chunks.front();
+        EXPECT_TRUE(chunk.last);
+        EXPECT_EQ(chunk.sentAtUs, 1234);
+        ASSERT_EQ(chunk.units.size(), 1u);
+        EXPECT_EQ(chunk.units.front().unit.unitId, edge->GetUnitId());
+        ASSERT_EQ(chunk.events.size(), 1u);
+        EXPECT_EQ(chunk.events.front().subject, edge->GetUnitId());
+        EXPECT_TRUE(_zone.BuildGhostSync(0).front().events.empty()) << "보낸 통지는 비운다";
+    }
+
+    TEST_F(GhostSendTest, ManyUnitsSplitIntoChunksAndOnlyTheLastIsMarked)
+    {
+        const auto count = static_cast<int64_t>(Common::Z2WGhostSync::kMaxUnits + 10);
+        for (int64_t id = 1; id <= count; ++id)
+        {
+            static_cast<void>(AddPlayer(id, 10.0f, static_cast<float>(id % 200)));
+        }
+        Tick();
+
+        const auto chunks = _zone.BuildGhostSync(0);
+        ASSERT_EQ(chunks.size(), 2u);
+        EXPECT_FALSE(chunks[0].last);
+        EXPECT_TRUE(chunks[1].last);
+        EXPECT_EQ(chunks[0].tickSeq, chunks[1].tickSeq);
+        EXPECT_EQ(chunks[0].units.size() + chunks[1].units.size(), static_cast<size_t>(count));
+        EXPECT_FALSE(Common::ToBytes(chunks[0]).empty()) << "한 조각이 프레임 상한 안에 직렬화된다";
+    }
+
+    TEST_F(GhostSendTest, EmptyBandStillSendsOneChunk)
+    {
+        static_cast<void>(AddPlayer(1, 100.0f, 100.0f));
+        Tick();
+        const auto chunks = _zone.BuildGhostSync(0);
+        ASSERT_EQ(chunks.size(), 1u) << "받는 존은 빈 조각을 보고 고스트를 지운다";
+        EXPECT_TRUE(chunks.front().units.empty());
+        EXPECT_TRUE(chunks.front().last);
+    }
+
+    // World 가 받을 존 몫을 고른다: 그 존 사각형을 띠만큼 넓힌 안의 것만. 고를 것이 없어도 조각 머리는 그대로 간다.
+    TEST(GhostFilterTest, WorldKeepsOnlyWhatTheTargetZoneCanSee)
+    {
+        Common::Z2WGhostSync sync{.zoneId = Common::ZoneId{1}, .channel = Common::kFirstChannel, .tickSeq = 7,
+                                  .sentAtUs = 99, .last = true};
+        const auto at = [](const int64_t id, const float x)
+        {
+            return Common::GhostState{Common::UnitAppearInfo{UnitId{id}, Common::EUnitKind::Player, 0, Common::Position{x, 50.0f}, 1, 1}};
+        };
+        sync.units = {at(1, 60.0f), at(2, 49.0f), at(3, 10.0f)};
+        sync.events = {Common::GhostEvent{UnitId{1}, Common::Position{60.0f, 50.0f}}, Common::GhostEvent{UnitId{3}, Common::Position{10.0f, 50.0f}}};
+
+        // 오른쪽 존(x 100~200)은 x 50 부터 본다.
+        const auto right = Common::FilterGhostSyncFor(sync, Common::ZoneRect{100.0f, 200.0f, 0.0f, 100.0f});
+        ASSERT_EQ(right.units.size(), 1u);
+        EXPECT_EQ(right.units.front().unit.unitId, UnitId{1});
+        ASSERT_EQ(right.events.size(), 1u);
+        EXPECT_EQ(right.events.front().subject, UnitId{1});
+        EXPECT_EQ(right.tickSeq, 7u);
+        EXPECT_EQ(right.sentAtUs, 99);
+
+        const auto farAway = Common::FilterGhostSyncFor(sync, Common::ZoneRect{300.0f, 400.0f, 0.0f, 100.0f});
+        EXPECT_TRUE(farAway.units.empty());
+        EXPECT_TRUE(farAway.last) << "빈 조각도 마지막 표시는 그대로";
+    }
+}

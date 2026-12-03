@@ -34,6 +34,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private const double AutoAttackInterval = 0.2;   // 자동 공격이 대상을 다시 고르는 주기
     private const double PickupRetryInterval = 0.5;  // 같은 룻에 줍기를 다시 보내기까지(결과를 기다리는 동안)
     private const float LootDetourRange = 25f;       // 자동 순회가 길을 벗어나 주우러 가는 거리
+    private const double ViewRefreshGrace = 0.5;     // 존이 바뀐 뒤 새 존이 다시 보내 주기를 기다리는 시간(그 뒤 안 온 것은 지운다)
     private const float CharacterHeight = 1.7f;
     private const int PlayerMaxHp = 100;              // 서버 Common::kPlayerMaxHp
 
@@ -56,6 +57,9 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly SortedDictionary<int, int> pickupRejected_ = [];
     private readonly HashSet<long> othersSeen_ = [];
     private readonly HashSet<long> monstersSeen_ = [];
+    private readonly HashSet<long> ghostsSeen_ = [];   // 내 존이 아닌 곳(경계 너머)에 있을 때 본 유닛
+    private readonly HashSet<long> unconfirmed_ = [];  // 존이 바뀐 뒤 새 존이 아직 다시 보내 주지 않은 유닛
+    private double unconfirmedUntil_;
     private readonly double[] skillReadyAt_ = [0, 0];
     private readonly List<uint> zonesVisited_ = [];
     private readonly Stopwatch clock_ = Stopwatch.StartNew();
@@ -273,20 +277,18 @@ public partial class WorldScreen : Node, IPacketScreen
             Main.Log($"존 이동 {previous}->{zoneId} crossProcess={crossProcess}");
         }
 
-        // 입장 통지 뒤에 서버가 둘레 전원을 출현 통지로 다시 보낸다. 그 전 시야는 지운다(이전 존 유령이 남지 않게).
+        // 입장 통지 뒤에 새 존이 둘레 전원을 출현 통지로 다시 보낸다. 여기서 시야를 지우면 경계를 넘을 때마다 화면이 한 번
+        // 비었다 채워진다(깜빡임). 그래서 지우지 않고 "다시 확인할 것"으로만 표시하고, 잠시 안에 출현 통지로 다시 오지 않은
+        // 것만 지운다(새 존에서는 안 보이는 것이다). 경계 너머가 고스트로 보이면 대부분은 그대로 이어진다.
+        unconfirmed_.Clear();
+        unconfirmed_.UnionWith(others_.Keys);
+        unconfirmed_.UnionWith(loots_.Keys);
+        unconfirmedUntil_ = Now + ViewRefreshGrace;
+        pickupSentAt_.Clear();
         foreach (var other in others_.Values)
         {
-            other.View.QueueFree();
+            other.SetZone(ZoneLayout.ZoneIdOf(other.X, other.Y), zoneId_);
         }
-
-        others_.Clear();
-        foreach (var loot in loots_.Values)
-        {
-            loot.View.QueueFree();
-        }
-
-        loots_.Clear();
-        pickupSentAt_.Clear();
 
         // 새 존은 내 좌표를 모른다. 바로 알려 그 존 사람들 화면에 내가 나타나게 한다.
         moveDirty_ = true;
@@ -307,6 +309,7 @@ public partial class WorldScreen : Node, IPacketScreen
             other.X = x;
             other.Y = y;
             other.View.MoveTo(ToWorld(x, y));
+            other.SetZone(ZoneLayout.ZoneIdOf(x, y), zoneId_);
         }
     }
 
@@ -316,6 +319,8 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             return;
         }
+
+        unconfirmed_.Remove(unit.UnitId);
 
         if (unit.Kind == UnitKind.Loot)
         {
@@ -355,10 +360,19 @@ public partial class WorldScreen : Node, IPacketScreen
         other.Y = unit.Y;
         other.View.MoveTo(ToWorld(unit.X, unit.Y));
         other.SetHp(unit.Hp, unit.MaxHp);
+
+        // 내 존 밖이면 옆 존이 넘겨 준 고스트다(서버 ghost.route).
+        var unitZone = ZoneLayout.ZoneIdOf(unit.X, unit.Y);
+        other.SetZone(unitZone, zoneId_);
+        if (unitZone != zoneId_ && ghostsSeen_.Add(unit.UnitId))
+        {
+            Main.Log($"경계 너머 유닛 발견 unit={unit.UnitId} zone={unitZone} myZone={zoneId_}");
+        }
     }
 
     private void OnUnitDisappear(long unitId)
     {
+        unconfirmed_.Remove(unitId);
         if (others_.Remove(unitId, out var other))
         {
             other.View.QueueFree();
@@ -563,8 +577,10 @@ public partial class WorldScreen : Node, IPacketScreen
             return;
         }
 
+        // 경계 너머(다른 존) 몬스터는 보이기만 하고 아직 때릴 수 없다(서버가 대상 없음으로 거절한다).
         var nearest = others_
-            .Where(pair => pair.Value.Kind == UnitKind.Monster && pair.Value.Hp > 0)
+            .Where(pair => pair.Value.Kind == UnitKind.Monster && pair.Value.Hp > 0
+                && ZoneLayout.ZoneIdOf(pair.Value.X, pair.Value.Y) == zoneId_)
             .Select(pair => (pair.Key, Distance: MathF.Sqrt(((pair.Value.X - x_) * (pair.Value.X - x_)) + ((pair.Value.Y - y_) * (pair.Value.Y - y_)))))
             .OrderBy(candidate => candidate.Distance)
             .FirstOrDefault();
@@ -661,8 +677,17 @@ public partial class WorldScreen : Node, IPacketScreen
         // 줍기는 손으로 움직일 때도 저절로 한다(룻 위로 걸어가면 줍는다).
         TryPickupNearby(now);
 
+        // 존이 바뀐 뒤 새 존이 다시 보내 주지 않은 것은 새 존에서 안 보이는 것이다.
+        if (unconfirmed_.Count > 0 && now >= unconfirmedUntil_)
+        {
+            foreach (var stale in unconfirmed_.ToArray())
+            {
+                OnUnitDisappear(stale);
+            }
+        }
+
         // 서버가 격자에 넣는 좌표는 서버가 확인한 좌표다. 아직 없으면 내 좌표로.
-        aoi_.Follow(float.IsNaN(serverX_) ? x_ : serverX_, float.IsNaN(serverY_) ? y_ : serverY_, zoneId_);
+        aoi_.Follow(float.IsNaN(serverX_) ? x_ : serverX_, float.IsNaN(serverY_) ? y_ : serverY_);
         UpdateCamera(dt);
         hud_.Refresh(x_, y_, serverX_, serverY_, rttMs_, others_.Count, tour_);
     }
@@ -782,7 +807,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private string BuildSummary() =>
         $"zones={string.Join(">", zonesVisited_)} handoffs={handoffs_} othersSeen={othersSeen_.Count} " +
         $"chats={chatsReceived_} rttMs={rttMs_:F1} serverConfirmed={(!float.IsNaN(serverX_)).ToString().ToLowerInvariant()} " +
-        $"monstersSeen={monstersSeen_.Count} attacks={attacksSent_} hits={hits_} kills={kills_} deaths={deaths_} " +
+        $"monstersSeen={monstersSeen_.Count} ghostsSeen={ghostsSeen_.Count} attacks={attacksSent_} hits={hits_} kills={kills_} deaths={deaths_} " +
         $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
         $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} gold={gold_} " +
         $"bag={string.Join(",", bag_.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"))} " +
@@ -943,12 +968,25 @@ public partial class WorldScreen : Node, IPacketScreen
         public int Hp { get; private set; }
         public int MaxHp { get; private set; }
 
+        private string zoneTag_ = string.Empty;
+
         public void SetHp(int hp, int maxHp)
         {
             (Hp, MaxHp) = (hp, maxHp);
-            View.DisplayName = hp > 0 ? $"{name}  HP {hp}/{maxHp}" : $"{name}  (쓰러짐)";
+            View.DisplayName = hp > 0 ? $"{zoneTag_}{name}  HP {hp}/{maxHp}" : $"{zoneTag_}{name}  (쓰러짐)";
             View.SetFade(hp > 0 ? 1f : 0.35f);
             View.SetHp(hp, maxHp);
+        }
+
+        /// <summary>내 존이 아닌 곳(경계 너머, 서버의 고스트)에 있으면 이름 앞에 그 존 번호를 붙인다.</summary>
+        public void SetZone(uint zone, uint myZone)
+        {
+            var tag = zone == myZone ? string.Empty : $"[존 {zone}] ";
+            if (tag != zoneTag_)
+            {
+                zoneTag_ = tag;
+                SetHp(Hp, MaxHp);
+            }
         }
     }
 }

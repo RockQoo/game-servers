@@ -182,7 +182,7 @@ void BasicProcessor::OnRecvZoneStream(const Core::OwnerId& /*owner*/, const std:
     // **존 등록은 이 링크 레인에서 바로 처리한다.** 링크 해제(OnZoneLinkClosed)가 같은 주인(링크
     // 세션 id)으로 이 레인에 오므로, 등록이 해제보다 늦게 돌아 끊긴 링크가 등록부에 되살아나는
     // 일이 없다. 등록은 사람이 주인이 아니라 다른 레인으로 옮길 이유도 없다.
-    if (body->packetId == PacketId::Z2WZoneRegister)
+    if (body->packetId == PacketId::Z2WZoneRegister || body->packetId == PacketId::Z2WGhostSync)
     {
         DispatchFromZone(body->packetId, body->session, body->payload);
         return;
@@ -280,6 +280,7 @@ void BasicProcessor::RegisterPackets()
 
     _zoneDispatcher.Register(this, &BasicProcessor::HandleZoneRegister);
     _zoneDispatcher.Register(this, &BasicProcessor::HandleForwardToWorld);
+    _zoneDispatcher.Register(this, &BasicProcessor::HandleGhostSync);
     _zoneDispatcher.Register(this, &BasicProcessor::HandleFromZonePlayer);
     _zoneStreamDispatcher.Register(this, &BasicProcessor::HandleZoneTransfer);
     _zoneStreamDispatcher.Register(this, &BasicProcessor::HandleUnitOfWorkStream);
@@ -559,6 +560,28 @@ void BasicProcessor::HandleForwardToWorld(const Core::Session::SPtr& /*zoneSessi
     }
 
     client->gatewaySession->SendPacket(PacketId::W2GRelay, packet.raw);
+}
+
+void BasicProcessor::HandleGhostSync(const Core::Session::SPtr& zoneSession, const Common::Z2WGhostSync& sync)
+{
+    // **보낸 연결이 그 존·채널의 주인일 때만 넘긴다.** 다른 존이 남의 번호로 보낸 조각은 받는 쪽에서 가를 수 없다.
+    const ZoneKey source{sync.zoneId, sync.channel};
+    const auto registry = _zoneRegistry.RLock();
+    const auto sourceInfo = registry->Find(source);
+    if (!sourceInfo || sourceInfo->zoneSession != zoneSession)
+    {
+        return;
+    }
+
+    // 받을 존마다 그 존 근처 것만 골라 다시 싼다. 고를 것이 없어도 보낸다(FilterGhostSyncFor 주석).
+    // 경로 A 의 비용이 여기다 -- 모든 고스트가 World 에서 풀렸다 다시 묶인다.
+    for (const auto& target : registry->FindGhostTargets(source))
+    {
+        if (target.zoneSession)
+        {
+            Common::SendPacket(target.zoneSession, Common::FilterGhostSyncFor(sync, target.rect));
+        }
+    }
 }
 
 void BasicProcessor::HandleZoneTransfer(const ZoneStreamContext& context, const Common::Z2WZoneTransfer& transfer)

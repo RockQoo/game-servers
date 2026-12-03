@@ -8,6 +8,7 @@
 #include "Server/Common/Src/Packet/ClientPackets.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
 ZoneNetworkProcessor::ZoneNetworkProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink)
@@ -23,7 +24,14 @@ void ZoneNetworkProcessor::RegistHandler()
 
 void ZoneNetworkProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {
-    // World 가 보내는 것은 전부 사람 단위 봉투다(입장·퇴장 지시도, 클라이언트 원본도).
+    // 옆 존의 고스트 조각만 사람 단위가 아니다.
+    if (body.packetId == PacketId::W2ZGhostSync)
+    {
+        OnGhostSync(body.payload);
+        return;
+    }
+
+    // 나머지는 전부 사람 단위 봉투다(입장·퇴장 지시도, 클라이언트 원본도).
     if (body.packetId != PacketId::W2ZPlayerStream)
     {
         LOG.Warning(ELogCategory::Zone, "존이 받을 줄 모르는 패킷, 버림")
@@ -49,6 +57,69 @@ void ZoneNetworkProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const Re
     }
 
     PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.playerId}, packet.innerPayload);
+}
+
+void ZoneNetworkProcessor::OnGhostSync(const std::span<const byte> payload)
+{
+    Common::W2ZGhostSync sync;
+    if (!Common::FromBytes(sync, payload))
+    {
+        LOG.Warning(ELogCategory::Zone, "고스트 조각을 읽을 수 없다, 버림")
+            .KV("Zone", _zoneId).KV("Size", payload.size());
+        return;
+    }
+
+    RecordGhostLatency(sync.sentAtUs);
+
+    const auto target = Ids().ZoneTarget(_zoneId);
+    Core::PushMsg<Core::EProducerType::Tick>(EZoneMsg::GhostSync, target.tick, target.tickOwner, std::move(sync));
+}
+
+void ZoneNetworkProcessor::GhostLatency::Add(const int64_t latencyUs)
+{
+    const auto clamped = std::max<int64_t>(latencyUs, 0);
+    ++buckets[std::min(static_cast<size_t>(clamped / kBucketUs), kBuckets - 1)];
+    ++count;
+    sumUs += clamped;
+    maxUs = std::max(maxUs, clamped);
+}
+
+double ZoneNetworkProcessor::GhostLatency::PercentileMs(const double ratio) const
+{
+    // 그 칸의 위쪽 끝을 답한다(0.1ms 단위로 올림).
+    const auto wanted = static_cast<uint64_t>(std::ceil(static_cast<double>(count) * ratio));
+    uint64_t seen = 0;
+    for (size_t index = 0; index < kBuckets; ++index)
+    {
+        seen += buckets[index];
+        if (seen >= wanted)
+        {
+            return static_cast<double>((index + 1) * kBucketUs) / 1000.0;
+        }
+    }
+    return static_cast<double>(kBuckets * kBucketUs) / 1000.0;
+}
+
+void ZoneNetworkProcessor::RecordGhostLatency(const int64_t sentAtUs)
+{
+    const auto nowUs = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    _ghostLatency.Add(nowUs - sentAtUs);
+
+    constexpr auto kReportInterval = std::chrono::seconds(10);
+    if (std::chrono::steady_clock::now() - _ghostLatency.since < kReportInterval)
+    {
+        return;
+    }
+
+    // 벤치가 이 줄을 읽는다(Tools/StressBot/bench.ps1). 키 이름을 바꾸면 거기도 고친다.
+    LOG.Info(ELogCategory::Zone, "고스트 지연")
+        .KV("Zone", _zoneId).KV("Count", _ghostLatency.count)
+        .KV("AvgMs", static_cast<double>(_ghostLatency.sumUs) / static_cast<double>(_ghostLatency.count) / 1000.0)
+        .KV("P50Ms", _ghostLatency.PercentileMs(0.50))
+        .KV("P99Ms", _ghostLatency.PercentileMs(0.99))
+        .KV("MaxMs", static_cast<double>(_ghostLatency.maxUs) / 1000.0);
+    _ghostLatency = GhostLatency{};
 }
 
 void ZoneNetworkProcessor::PushToBasic(const PacketId packetId, const Core::SessionId clientSessionId,

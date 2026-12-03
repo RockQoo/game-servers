@@ -92,6 +92,123 @@ namespace Common
         return W2ZEnterZoneHead{.zoneId = targetZoneId, .x = transfer.x, .y = transfer.y};
     }
 
+    // ── 고스트(경계 너머 보이기) ─────────────────────────────────────────────────
+    //
+    // 존 경계에서 kGhostBand 안의 유닛을 옆 존에 복제해(고스트) 경계 너머까지 보이게 한다.
+    //
+    //   보내는 존  틱마다 경계 띠 안의 유닛 **전부**를 한 벌로 싣는다(상태 기반 -- 빠진 유닛은 받는 존이 지운다).
+    //             그 유닛들에 대한 전투 통지(공격·피격, 죽음, 부활)도 같은 조각에 싣는다.
+    //   World    받을 존마다 그 존 근처(사각형을 띠만큼 넓힌 안)의 것만 골라 넘긴다(경로 A). 같은 채널끼리만.
+    //   받는 존  시야 격자를 띠만큼 넓혀 두고 고스트를 거기 넣는다. 그래서 평소의 Near/Far 통지가 그대로 나간다.
+    //
+    // 상태와 통지가 **같은 링크·같은 조각**으로 가므로, 받는 쪽에서 통지가 그 고스트보다 먼저 도착하는 일이 없다.
+
+    // 시야 5x5 의 반지름(칸 2개 x 25). 받는 존의 경계 칸에 선 사람이 볼 수 있는 가장 먼 곳이다.
+    inline constexpr float kGhostBand = 50.0f;
+
+    // 존 사각형. 오른쪽·위쪽 끝은 포함하지 않는다(ZoneDef::Contains 와 같다).
+    struct ZoneRect
+    {
+        float xMin{};
+        float xMax{};
+        float yMin{};
+        float yMax{};
+
+        [[nodiscard]] constexpr bool Contains(const float x, const float y) const noexcept
+        {
+            return x >= xMin && x < xMax && y >= yMin && y < yMax;
+        }
+
+        // 사방으로 by 만큼 넓힌(음수면 좁힌) 사각형.
+        [[nodiscard]] constexpr ZoneRect Inflated(const float by) const noexcept
+        {
+            return ZoneRect{xMin - by, xMax + by, yMin - by, yMax + by};
+        }
+
+        [[nodiscard]] constexpr bool Overlaps(const ZoneRect& other) const noexcept
+        {
+            return xMin < other.xMax && other.xMin < xMax && yMin < other.yMax && other.yMin < yMax;
+        }
+    };
+
+    // 고스트 하나의 이번 틱 상태.
+    struct GhostState
+    {
+        UnitAppearInfo unit;
+
+        // 존 이동 중이다(곧 옆 존의 진짜 유닛이 된다). 받는 존은 이 유닛이 다음 조각에서 빠져도 잠깐 남겨 둔다 --
+        // 진짜로 들어오는 입장과 고스트가 빠지는 조각은 다른 길로 와서 순서가 갈릴 수 있고, 그 틈에 깜빡인다.
+        bool handingOff{};
+
+        SERIALIZE_FIELDS(unit, handingOff)
+    };
+
+    // 고스트에 대한 클라이언트 통지 하나(Z2CAttackNotify, Z2CRespawnNotify). 받는 존이 그 고스트를 보는 사람에게
+    // 같은 범위(Near 또는 Near + Far)로 그대로 보낸다.
+    struct GhostEvent
+    {
+        UnitId subject;          // 누구 둘레에 보낼까(공격이면 맞은 쪽)
+        Position position;       // 그 유닛 자리. World 가 받을 존을 고를 때 쓴다
+        bool visibleRange{};     // false = Near(3x3)에만, true = Near + Far(5x5)
+        uint16_t innerPacketId{};
+        std::vector<byte> payload;
+
+        SERIALIZE_FIELDS(subject, position, visibleRange, innerPacketId, payload)
+    };
+
+    // 한 틱 한 벌의 조각. 유닛이 많으면 여러 조각으로 나누고 마지막 조각에 last 를 세운다(받는 존은 그때 빠진 고스트를 지운다).
+    template <PacketId TPacketId>
+    struct GhostSyncPacket
+    {
+        static constexpr PacketId kPacketId = TPacketId;
+
+        // 한 조각의 상한. 상태 27바이트 x 160 = 4.3KB, 통지 약 50바이트 x 32 = 1.6KB 로 프레임 본문 상한(8KB) 안이다.
+        static constexpr size_t kMaxUnits = 160;
+        static constexpr size_t kMaxEvents = 32;
+
+        ZoneId zoneId;           // 보낸(원래) 존
+        ChannelId channel;
+        uint64_t tickSeq{};      // 보낸 존의 틱 번호. 같은 틱의 조각은 같은 값이다
+        int64_t sentAtUs{};      // 보낸 존이 보낸 시각(system_clock, 마이크로초). 받는 존이 지연을 잰다
+        bool last{};
+        std::vector<GhostState> units;
+        std::vector<GhostEvent> events;
+
+        SERIALIZE_FIELDS(zoneId, channel, tickSeq, sentAtUs, last, units, events)
+    };
+
+    using Z2WGhostSync = GhostSyncPacket<PacketId::Z2WGhostSync>;
+    using W2ZGhostSync = GhostSyncPacket<PacketId::W2ZGhostSync>;
+
+    // World 가 받을 존 하나 몫을 고른다: 그 존 사각형을 띠만큼 넓힌 안에 있는 상태와 통지만. 조각 머리(존·틱·시각·last)는
+    // 그대로 둔다 -- **고를 것이 없어도 조각은 보낸다.** 받는 존은 빈 조각을 보고서야 띠를 떠난 고스트를 지운다.
+    [[nodiscard]] inline W2ZGhostSync FilterGhostSyncFor(const Z2WGhostSync& sync, const ZoneRect& target)
+    {
+        const auto area = target.Inflated(kGhostBand);
+        W2ZGhostSync out{
+            .zoneId = sync.zoneId,
+            .channel = sync.channel,
+            .tickSeq = sync.tickSeq,
+            .sentAtUs = sync.sentAtUs,
+            .last = sync.last,
+        };
+        for (const auto& state : sync.units)
+        {
+            if (area.Contains(state.unit.position.x, state.unit.position.y))
+            {
+                out.units.push_back(state);
+            }
+        }
+        for (const auto& event : sync.events)
+        {
+            if (area.Contains(event.position.x, event.position.y))
+            {
+                out.events.push_back(event);
+            }
+        }
+        return out;
+    }
+
     // 존이 적용한 변경 묶음. 태스크는 Common::TaskRecord(Packet/ZonePackets.h) 목록이다.
     //
     // **전부 읽히지 않으면 실패다(부분 성공이 없다).** 예전에는 핸들러가 루프 안에서 읽다가

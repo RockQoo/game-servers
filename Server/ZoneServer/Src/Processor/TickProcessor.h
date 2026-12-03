@@ -28,6 +28,7 @@ public:
 
 private:
     void OnZoneTick(const Core::OwnerId& owner, const ZoneTickBody& body);
+    void OnGhostSync(const Core::OwnerId& owner, const Common::W2ZGhostSync& sync);
 
     void RequestZoneTransfer(const Common::UnitId unitId, const float x, const float y) const;
 
