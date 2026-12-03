@@ -31,7 +31,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 테스트: 위 빌드가 `bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
   서버 콘텐츠 테스트 2개(`WorldTests`, `ZoneTests`)를 같이 만든다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
   붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot` 만 쓴다.
-  ZoneTests 는 우편 구매·시야 격자·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 통지 대상 감소율을 찍는다).
+  ZoneTests 는 우편 구매·시야 격자·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
   새 Core 테스트 실행 파일은 `CoreTests.props`를 import하고 `Server.slnx`의 `/Core.Tests/` 폴더에 넣는다. 서버 콘텐츠 테스트는
   `ServerTests.props`(그 서버의 pch, `$(ServerSrcDir)`)를 import하고 `/Server.Tests/` 폴더에 넣는다.
@@ -53,9 +53,11 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   들고 `PickChannel`로 고른다: 입장은 1채널 우선, 핸드오프는 지금 채널 우선, 정원(`channels.capacity`) 이상이면 가장 한산한 채널
   (같으면 번호 작은 쪽). 정원은 넘을 수 있는 기준이라 거절하지 않는다. 노드 번호는 `100 + (채널-1)x10 + 최소 zoneId`(`Common::ZoneNodeId`,
   채널 10까지). 같은 zoneId의 다른 채널에서 늦게 온 메시지는 세션 비교로 버린다. 실행은 `start-servers.ps1 -Channels N`.
-- **시야(AOI)·전투·몬스터**(2026-12-03): Zone마다 `AoiGrid`(25 단위 칸, 둘레 3x3이면 서로 보임, 대칭). 격자를 쓰는 곳은
-  `Zone::UpdateAoi`(TICK, 병렬 틱이 끝난 뒤) 하나다. 전투·부활 통지는
-  `NotifyNear`(둘레만), 채팅만 존 전체. 출현·사라짐·**이동**은 틱 끝(`UpdateAoi`)에 받는 사람마다 한 통씩 모아 BROADCAST
+- **시야(AOI)·전투·몬스터**(2026-12-03): Zone마다 `AoiGrid`(25 단위 칸, 대칭). 두 단계다(2026-12-04): **Near**(칸 거리 1, 3x3)는
+  이동 틱마다·공격·피격까지, **Far**(칸 거리 2, 5x5 테두리)는 이동을 `intervals.far_move_ticks`(4 = 200ms)틱마다 그 사이 마지막
+  위치만(`MoveComponent::TakeMovedForFar`), 죽인 한 방·부활만(`NotifyVisible`). 출현·사라짐은 5x5 경계, Far→Near로 들어오면
+  출현 통지를 다시 보내 묵은 상태를 맞춘다(`MoveResult::promoted`). 몬스터 대상 찾기는 `Near()` 그대로. 격자를 쓰는 곳은
+  `Zone::UpdateAoi`(TICK, 병렬 틱이 끝난 뒤) 하나다. 채팅만 존 전체. 출현·사라짐·**이동**은 틱 끝(`UpdateAoi`)에 받는 사람마다 한 통씩 모아 BROADCAST
   레인으로 보내고 바로 Flush 한다. 이동은 입력마다 보내지 않는다: BASIC은 요청만 기록하고, 그 틱에 확정된 위치
   (`MoveComponent::TakeMoved`)만 `Z2CMoveNotify`(목록, 자기 이동 확인 포함)로 나간다(2026-12-03, 500명 부하 멈춤 해결,
   `Docs/send-batching.html`). 존 틱은 50ms(20Hz), 클라이언트 이동 전송 주기와 같다. 클라이언트는 입장

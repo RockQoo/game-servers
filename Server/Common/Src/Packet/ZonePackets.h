@@ -75,7 +75,7 @@ namespace Common
         SERIALIZE_FIELDS(unitId, kind, variant, position, hp, maxHp)
     };
 
-    // 공격 한 번의 결과. 대상 둘레에 보낸다. targetHp 가 0 이면 이 공격으로 죽었다.
+    // 공격 한 번의 결과. 대상의 시야 Near(3x3)에 보내고, 죽인 한 방(targetHp 0)만 Far(5x5 테두리)까지 보낸다.
     struct Z2CAttackNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CAttackNotify;

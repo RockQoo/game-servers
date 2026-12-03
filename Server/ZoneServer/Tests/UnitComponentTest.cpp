@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <map>
+
 #include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
@@ -170,6 +172,52 @@ namespace
         moveNotifies.clear();
         Tick();
         EXPECT_TRUE(moveNotifies.empty()) << "움직이지 않은 틱엔 이동 통지가 없다";
+    }
+
+    // Near(3x3)는 틱마다, Far(5x5 테두리)는 Far 틱(4틱마다)에 그 사이 마지막 위치 하나만 받는다. 멈춘 뒤에도 마지막 위치는 간다.
+    TEST_F(UnitComponentTest, FarObserversGetTheLastPositionOnlyOnFarTicks)
+    {
+        const auto mover = AddPlayer(1, 10.0f, 10.0f);   // 칸 (0,0)
+        const auto nearWatcher = AddPlayer(2, 15.0f, 10.0f);   // 같은 칸 -> Near
+        const auto farWatcher = AddPlayer(3, 60.0f, 10.0f);   // 칸 (2,0) -> Far
+        Tick();   // 편입. 첫 틱(0번)이 Far 틱이고 다음 Far 틱은 4번
+
+        std::map<Core::SessionId, std::vector<float>> movesOfMover;
+        _zone.SetFanoutObserverForTest([&](const std::vector<Core::SessionId>& targets, const PacketId packetId,
+                                          const std::vector<byte>& payload)
+        {
+            if (packetId != PacketId::Z2CMoveNotify)
+            {
+                return;
+            }
+            Common::Z2CMoveNotify notify{};
+            ASSERT_TRUE(Common::FromBytes(notify, payload));
+            for (const auto target : targets)
+            {
+                for (const auto& move : notify.moves | std::views::filter([&](const auto& m) { return m.unitId == mover->GetUnitId(); }))
+                {
+                    movesOfMover[target].push_back(move.position.x);
+                }
+            }
+        });
+
+        for (const auto x : {11.0f, 12.0f, 13.0f})   // 틱 1, 2, 3
+        {
+            SendMove(*mover, x, 10.0f);
+            Tick();
+        }
+        EXPECT_EQ(movesOfMover[nearWatcher->GetClientSessionId()], (std::vector<float>{11.0f, 12.0f, 13.0f})) << "Near 는 틱마다";
+        EXPECT_TRUE(movesOfMover[farWatcher->GetClientSessionId()].empty()) << "Far 틱 전";
+
+        Tick();   // 틱 4: 움직이지 않았지만 Far 틱
+        EXPECT_EQ(movesOfMover[farWatcher->GetClientSessionId()], (std::vector<float>{13.0f})) << "그 사이 마지막 위치 하나";
+        EXPECT_EQ(movesOfMover[nearWatcher->GetClientSessionId()].size(), 3u) << "Near 에는 움직인 틱에만";
+
+        for (const auto tick : std::views::iota(5, 9))
+        {
+            Tick();
+            EXPECT_EQ(movesOfMover[farWatcher->GetClientSessionId()].size(), 1u) << "틱 " << tick << ": 안 움직였으면 Far 틱에도 없다";
+        }
     }
 
     TEST_F(UnitComponentTest, MoveOutsideTheZoneIsReportedOnceAndNotApplied)

@@ -36,6 +36,7 @@ void Zone::Tick(const UnitTickContext& context)
 
     // 시야는 위치가 이번 틱 값으로 확정된 뒤에 맞춘다. 격자를 쓰는 곳은 여기 하나다.
     UpdateAoi(changes);
+    ++_tickCount;
 }
 
 void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
@@ -50,6 +51,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         std::vector<Common::UnitMove> moves;
     };
     std::unordered_map<Core::SessionId, Batch> batches;
+    const bool farTick = _tickCount % _farMoveTicks == 0;
 
     // 받는 쪽이 사람이고 존 이동 중이 아닐 때만 모은다(이동 중인 사람은 새 존이 시야를 다시 채운다).
     const auto receiverOf = [](const Unit& observer) -> std::optional<Core::SessionId>
@@ -102,10 +104,12 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         {
             Common::Position position{};
             bool moved = false;
+            bool farMoved = false;
             {
                 auto move = unit.Get<MoveComponent>().WLock();
                 position = Common::Position{move->GetX(), move->GetY()};
                 moved = move->TakeMoved();
+                farMoved = farTick && move->TakeMovedForFar();
             }
 
             if (const auto cellChange = aoi->Move(unit.GetUnitId(), position.x, position.y))
@@ -120,14 +124,25 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     addAppear(*other, unit);
                     addAppear(unit, *other);
                 }
+                // Far 에서 Near 로: 그동안 피격을 안 받아 HP 등이 묵었으므로 출현 통지로 지금 상태를 다시 준다.
+                for (const auto& other : cellChange->promoted)
+                {
+                    addAppear(*other, unit);
+                    addAppear(unit, *other);
+                }
             }
 
-            // 이번 틱에 위치가 확정된 유닛은 지금 둘레(자기 포함)에 한 줄씩. 입력이 몇 번 왔든 틱마다 한 번이다.
-            if (moved)
+            // 이번 틱에 위치가 확정된 유닛은 Near(자기 포함)에 한 줄씩 -- 입력이 몇 번 왔든 틱마다 한 번이다.
+            // Far 에는 Far 틱에만, 그 사이에 움직였으면 마지막 위치 한 줄.
+            if (moved || farMoved)
             {
                 const Common::UnitMove entry{unit.GetUnitId(), position};
-                aoi->ForEachNear(unit.GetUnitId(), [&](const Unit& observer)
+                aoi->ForEachVisible(unit.GetUnitId(), [&](const Unit& observer, const AoiGrid::ERange range)
                 {
+                    if (!(range == AoiGrid::ERange::Near ? moved : farMoved))
+                    {
+                        return;
+                    }
                     if (const auto session = receiverOf(observer))
                     {
                         batches[*session].moves.push_back(entry);
@@ -157,18 +172,31 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     }
 }
 
+namespace
+{
+    [[nodiscard]] std::vector<Core::SessionId> ReceiversOf(const std::vector<Unit::SPtr>& units)
+    {
+        return units
+            | std::views::filter([](const auto& unit) { return unit->IsPlayer() && !unit->IsCrossingZone(); })
+            | std::views::transform([](const auto& unit) { return unit->GetClientSessionId(); })
+            | std::ranges::to<std::vector>();
+    }
+}
+
 std::vector<Core::SessionId> Zone::SessionsNear(const Common::UnitId unitId) const
 {
-    return _aoi->Near(unitId)
-        | std::views::filter([](const auto& unit) { return unit->IsPlayer() && !unit->IsCrossingZone(); })
-        | std::views::transform([](const auto& unit) { return unit->GetClientSessionId(); })
-        | std::ranges::to<std::vector>();
+    return ReceiversOf(_aoi->Near(unitId));
+}
+
+std::vector<Core::SessionId> Zone::SessionsVisible(const Common::UnitId unitId) const
+{
+    return ReceiversOf(_aoi->Visible(unitId));
 }
 
 void Zone::SendFullView(const Unit& viewer) const
 {
     const auto viewerId = viewer.GetUnitId();
-    const auto units = _aoi->Near(viewerId)
+    const auto units = _aoi->Visible(viewerId)
         | std::views::filter([viewerId](const auto& unit) { return unit->GetUnitId() != viewerId; })
         | std::views::transform([](const auto& unit) { return unit->Describe(); })
         | std::ranges::to<std::vector>();

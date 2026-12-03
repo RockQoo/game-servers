@@ -72,6 +72,7 @@ void ZoneApp::InitProducers()
         ZoneRuntime runtime{};
         runtime.worldLink = std::make_unique<Core::SessionHolder>();
         runtime.zone = std::make_shared<Zone>(def, *runtime.worldLink);
+        runtime.zone->SetFarMoveTicks(_config.farMoveTicks);
         runtime.zone->SpawnMonsters(_config.monstersPerZone);
         runtime.handler = std::make_unique<W2ZHandler>(def, *runtime.worldLink);
 

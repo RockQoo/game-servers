@@ -50,7 +50,7 @@ std::vector<Unit::SPtr> AoiGrid::Enter(const Unit::SPtr& unit, const float x, co
     Cells()[cell.row, cell.column].push_back(unit);
 
     std::vector<Unit::SPtr> seen;
-    ForEachCellAround(cell, std::nullopt, [&](const Cell around) { AppendUnits(around, unitId, seen); });
+    ForEachCellAround(cell, kViewRadius, std::nullopt, [&](const Cell around) { AppendUnits(around, unitId, seen); });
     return seen;
 }
 
@@ -67,7 +67,7 @@ std::vector<Unit::SPtr> AoiGrid::Leave(const Common::UnitId unitId)
     std::erase_if(Cells()[cell.row, cell.column], [unitId](const auto& unit) { return unit->GetUnitId() == unitId; });
 
     std::vector<Unit::SPtr> lost;
-    ForEachCellAround(cell, std::nullopt, [&](const Cell around) { AppendUnits(around, unitId, lost); });
+    ForEachCellAround(cell, kViewRadius, std::nullopt, [&](const Cell around) { AppendUnits(around, unitId, lost); });
     return lost;
 }
 
@@ -95,10 +95,18 @@ std::optional<AoiGrid::MoveResult> AoiGrid::Move(const Common::UnitId unitId, co
     Cells()[to.row, to.column].push_back(std::move(unit));
     found->second = to;
 
-    // 둘레의 차집합만 본다 -- 한 칸 옮기면 9칸 중 3칸(대각선이면 5칸)만 바뀐다.
+    // 둘레의 차집합만 본다 -- 한 칸 옮기면 25칸 중 5칸(대각선이면 9칸)만 바뀐다.
     MoveResult result;
-    ForEachCellAround(from, to, [&](const Cell cell) { AppendUnits(cell, unitId, result.lost); });
-    ForEachCellAround(to, from, [&](const Cell cell) { AppendUnits(cell, unitId, result.gained); });
+    ForEachCellAround(from, kViewRadius, to, [&](const Cell cell) { AppendUnits(cell, unitId, result.lost); });
+    ForEachCellAround(to, kViewRadius, from, [&](const Cell cell) { AppendUnits(cell, unitId, result.gained); });
+    // 새 Near 중 예전엔 Far 였던 칸. 예전에도 Near 였으면 그대로고, 예전에 안 보였으면 gained 에 있다.
+    ForEachCellAround(to, kNearRadius, std::nullopt, [&](const Cell cell)
+    {
+        if (from.DistanceTo(cell) > kNearRadius && from.DistanceTo(cell) <= kViewRadius)
+        {
+            AppendUnits(cell, unitId, result.promoted);
+        }
+    });
     return result;
 }
 
@@ -111,6 +119,21 @@ std::vector<Unit::SPtr> AoiGrid::Near(const Common::UnitId unitId) const
     }
 
     std::vector<Unit::SPtr> nearUnits;
-    ForEachCellAround(found->second, std::nullopt, [&](const Cell cell) { AppendUnits(cell, Common::UnitId{}, nearUnits); });
+    ForEachCellAround(found->second, kNearRadius, std::nullopt,
+                      [&](const Cell cell) { AppendUnits(cell, Common::UnitId{}, nearUnits); });
     return nearUnits;
+}
+
+std::vector<Unit::SPtr> AoiGrid::Visible(const Common::UnitId unitId) const
+{
+    const auto found = _cellOfUnit.find(unitId);
+    if (found == _cellOfUnit.end())
+    {
+        return {};
+    }
+
+    std::vector<Unit::SPtr> visibleUnits;
+    ForEachCellAround(found->second, kViewRadius, std::nullopt,
+                      [&](const Cell cell) { AppendUnits(cell, Common::UnitId{}, visibleUnits); });
+    return visibleUnits;
 }

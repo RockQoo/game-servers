@@ -29,6 +29,8 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
         file.GetMilliseconds("intervals.fanout_flush_ms", config.fanoutFlushInterval);
     config.statsDumpInterval =
         file.GetMilliseconds("intervals.stats_dump_ms", config.statsDumpInterval);
+    config.farMoveTicks = static_cast<uint32_t>(std::clamp(
+        file.GetSize("intervals.far_move_ticks", config.farMoveTicks), size_t{1}, size_t{100}));
 
     // 존 하나에 너무 많이 세우면 입장 지점이 몬스터로 덮인다. 상한을 넘으면 상한까지만.
     constexpr size_t kMaxMonstersPerZone = 64;

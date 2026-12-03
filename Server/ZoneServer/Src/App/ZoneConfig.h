@@ -38,6 +38,9 @@ struct ZoneConfig
 
     std::chrono::milliseconds statsDumpInterval{10000};
 
+    // 시야 Far(5x5 테두리)에 이동을 몇 틱에 한 번 보낼지. 4 = 200ms(틱 50ms 기준). 1 이면 Near 와 같다.
+    uint32_t farMoveTicks{4};
+
     // 존마다 띄우는 몬스터 수. 0 이면 몬스터 없이 뜬다.
     int32_t monstersPerZone{16};
 };

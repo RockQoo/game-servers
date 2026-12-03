@@ -705,7 +705,7 @@ public partial class WorldScreen : Node, IPacketScreen
             case Key.F3:
                 aoi_.Visible = !aoi_.Visible;
                 hud_.AddSystemLine(aoi_.Visible
-                    ? "시야 격자를 켰습니다. 빨강 내 칸, 노랑 Near(지금 보이는 범위), 파랑 Far(서버에 아직 없음)."
+                    ? "시야 격자를 켰습니다. 빨강 내 칸, 노랑 Near(틱마다·전투까지), 파랑 Far(위치 200ms마다·죽음·부활만)."
                     : "시야 격자를 껐습니다.");
                 break;
         }

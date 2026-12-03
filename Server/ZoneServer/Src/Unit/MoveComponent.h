@@ -57,10 +57,15 @@ public:
         _y = _requestedY;
         _hasRequest = false;
         _moved = true;
+        _movedForFar = true;
     }
 
     // 마지막으로 걷어간 뒤 위치가 바뀌었는가. 걷어가면 내린다. 틱 끝(Zone::UpdateAoi)이 이걸로 이동 통지를 모은다.
     [[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_moved, false); }
+
+    // Far 관찰자에게 마지막으로 보낸 뒤 위치가 바뀌었는가. Far 는 몇 틱에 한 번만 받으므로 따로 든다 -- 그 사이에
+    // 멈춘 유닛의 마지막 위치도 다음 Far 틱에 한 번 나간다.
+    [[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_movedForFar, false); }
 
     // 존 경계 밖으로 나가려던 요청을 취소한다(World 가 되돌려 보낼 때 등).
     void CancelRequest() noexcept
@@ -77,6 +82,7 @@ public:
         _y = y;
         CancelRequest();
         _moved = true;
+        _movedForFar = true;
     }
 
 private:
@@ -88,4 +94,5 @@ private:
     float _requestedY{};
     bool _hasRequest{false};
     bool _moved{false};
+    bool _movedForFar{false};
 };

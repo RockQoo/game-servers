@@ -83,16 +83,28 @@ public:
 
     [[nodiscard]] const AoiGrid::RwLocked& Aoi() const noexcept { return _aoi; }
 
-    // 이 유닛을 보는 플레이어들의 연결(자기 포함, 존 이동 중인 사람 제외).
+    // 이 유닛을 Near(3x3)로 / 보이는 범위(5x5)로 보는 플레이어들의 연결(자기 포함, 존 이동 중인 사람 제외).
     [[nodiscard]] std::vector<Core::SessionId> SessionsNear(const Common::UnitId unitId) const;
+    [[nodiscard]] std::vector<Core::SessionId> SessionsVisible(const Common::UnitId unitId) const;
 
-    // 유닛 하나의 일(이동·공격·부활)을 그 유닛 둘레에 알린다.
+    // 자세한 일(공격·피격)은 Near 에만 알린다.
     template <typename TPacket>
     void NotifyNear(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
         FanoutTo(SessionsNear(unitId), TPacket::kPacketId, Common::ToBytes(packet));
     }
+
+    // 상태가 바뀌는 일(죽음·부활)은 Far 까지 알린다 -- 멀리서도 쓰러지고 일어나는 것은 보인다.
+    template <typename TPacket>
+    void NotifyVisible(const Common::UnitId unitId, const TPacket& packet) const
+    {
+        Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        FanoutTo(SessionsVisible(unitId), TPacket::kPacketId, Common::ToBytes(packet));
+    }
+
+    // Far 관찰자에게 이동을 몇 틱에 한 번 보낼지(1 이면 Near 와 같이 틱마다). 존이 뜰 때 한 번(레인 시작 전).
+    void SetFarMoveTicks(const uint32_t ticks) noexcept { _farMoveTicks = std::max(ticks, 1u); }
 
     // 지금 보이는 유닛 전부를 그 사람에게 다시 보낸다. 존 이동이 되돌아와 클라이언트가 시야를 비웠을 때.
     void SendFullView(const Unit& viewer) const;
@@ -132,6 +144,8 @@ private:
     // 틱이 끝난 뒤(TICK 레인 하나) 격자를 고치고, 보이기 시작한/그친 짝을 사람마다 한 통씩 모아 보낸다.
     void UpdateAoi(const UnitContainer::TickChanges& changes);
 
+    static constexpr uint32_t kDefaultFarMoveTicks = 4;
+
     // 담당 구간을 필드로 흩지 않고 정의 그대로 들고 있는다 -- 경계 검사(ZoneDef::Contains)를
     // 한 곳에만 두면 x/y 중 한쪽만 빠뜨리는 실수가 안 생긴다.
     const ZoneDef _def;
@@ -146,6 +160,10 @@ private:
 
     std::mutex _crossingsMutex;
     std::vector<ZoneCrossing> _crossings;
+
+    // TICK 레인만 쓴다. Far 이동은 _tickCount 가 _farMoveTicks 의 배수인 틱에만 나간다.
+    uint32_t _farMoveTicks{kDefaultFarMoveTicks};
+    uint64_t _tickCount{};
 
     FanoutObserver _fanoutObserver;
 };

@@ -288,6 +288,42 @@ namespace
         EXPECT_EQ(ai->GetLastActivity(), EMonsterActivity::Chase);
     }
 
+    // 피격은 Near(3x3)에만, 죽인 한 방은 Far(5x5 테두리)까지 간다.
+    TEST_F(AttackTest, FarObserversSeeOnlyTheKillingHit)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);   // 칸 (0,0)
+        const auto monster = AddMonster(100, 12.0f, 10.0f);
+        const auto farWatcher = AddPlayer(2, 60.0f, 10.0f);   // 몬스터에서 두 칸 -> Far
+        _zone.Tick(UnitTickContext{0, 0.1f, Clock::now(), &_zone});   // 격자에 편입
+
+        std::vector<std::pair<int32_t, bool>> notified;   // (남은 HP, Far 관찰자가 받았나)
+        _zone.SetFanoutObserverForTest([&](const std::vector<Core::SessionId>& targets, const PacketId packetId,
+                                          const std::vector<byte>& payload)
+        {
+            if (packetId != PacketId::Z2CAttackNotify)
+            {
+                return;
+            }
+            Common::Z2CAttackNotify notify{};
+            ASSERT_TRUE(Common::FromBytes(notify, payload));
+            notified.emplace_back(notify.targetHp, std::ranges::contains(targets, farWatcher->GetClientSessionId()));
+        });
+
+        auto now = Clock::now();
+        while (HpOf(*monster) > 0)
+        {
+            ASSERT_TRUE(Attack(*player, monster->GetUnitId(), ESkill::Melee, now));
+            now += 5s;
+        }
+
+        ASSERT_GE(notified.size(), 2u);
+        for (const auto& [hp, toFar] : notified | std::views::take(notified.size() - 1))
+        {
+            EXPECT_FALSE(toFar) << "HP " << hp << ": 피격은 Near 에만";
+        }
+        EXPECT_EQ(notified.back(), (std::pair<int32_t, bool>{0, true})) << "죽인 한 방은 Far 까지";
+    }
+
     TEST_F(AttackTest, MonstersAreSpreadOverTheWholeZoneAwayFromTheEntryPoint)
     {
         _zone.SpawnMonsters(16);

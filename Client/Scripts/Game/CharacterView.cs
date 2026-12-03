@@ -31,6 +31,8 @@ public partial class CharacterView : Node3D
     private readonly Sprite3D barFill_;
     private readonly float height_;
     private Vector3 target_;
+    private ulong lastMoveAtMs_;
+    private float followTime_ = MinFollowTime;   // 목표를 따라가는 시간 상수(초). 위치가 오는 간격에 맞춘다
     private float facing_;
     private float walkPhase_;
     private float fade_ = 1f;
@@ -89,7 +91,27 @@ public partial class CharacterView : Node3D
     /// <summary>처음 나타날 때나 순간 이동할 때. 보간 없이 그 자리에 둔다.</summary>
     public void Place(Vector3 position) => Position = target_ = position;
 
-    public void MoveTo(Vector3 target) => target_ = target;
+    // 위치가 오는 간격이 이것보다 짧으면(Near 틱 50ms, 내 캐릭터는 매 프레임) 이 값으로 따라간다.
+    // 길면(시야 Far 는 200ms) 그 간격으로 늘려 다음 위치가 올 때까지 뚝뚝 끊기지 않게 미끄러진다.
+    private const float MinFollowTime = 0.1f;
+    private const float MaxFollowTime = 0.3f;
+
+    public void MoveTo(Vector3 target)
+    {
+        var now = Time.GetTicksMsec();
+        if (target != target_ && lastMoveAtMs_ != 0)
+        {
+            var interval = (now - lastMoveAtMs_) / 1000f;
+            followTime_ = Mathf.Clamp(interval, MinFollowTime, MaxFollowTime);
+        }
+
+        if (target != target_)
+        {
+            lastMoveAtMs_ = now;
+        }
+
+        target_ = target;
+    }
 
     /// <summary>그쪽을 바라본다(공격할 때 대상 쪽으로).</summary>
     public void FaceTowards(Vector3 point)
@@ -151,7 +173,7 @@ public partial class CharacterView : Node3D
         {
             facing_ = Mathf.Atan2(toTarget.X, toTarget.Z);
             // 목표가 아주 멀면(존을 건너뛴 순간 이동 등) 미끄러지지 않고 바로 옮긴다.
-            Position = toTarget.LengthSquared() > 100f ? target_ : Position.Lerp(target_, Mathf.Clamp(dt / 0.1f, 0f, 1f));
+            Position = toTarget.LengthSquared() > 100f ? target_ : Position.Lerp(target_, Mathf.Clamp(dt / followTime_, 0f, 1f));
             walkPhase_ += dt * 12f;
         }
         else

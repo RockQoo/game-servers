@@ -30,7 +30,7 @@ void CombatComponent::Tick(Core::RwLocked<CombatComponent>& self, Unit& owner, c
     // 죽은 지 정해진 시간이 지나 그 자리에서 일어났다.
     if (context.zone != nullptr)
     {
-        context.zone->NotifyNear(owner.GetUnitId(), Common::Z2CRespawnNotify{owner.GetUnitId(), owner.GetPosition(), hp});
+        context.zone->NotifyVisible(owner.GetUnitId(), Common::Z2CRespawnNotify{owner.GetUnitId(), owner.GetPosition(), hp});
     }
 }
 
