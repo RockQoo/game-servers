@@ -42,7 +42,7 @@ void ZoneProcessor::OnFromWorldStream(const Core::OwnerId& /*owner*/, const From
 }
 
 void ZoneProcessor::HandleEnterZone(const Common::PlayerId& /*playerId*/,
-                                    const Common::W2ZEnterZone& packet)
+                                    Common::W2ZEnterZone&& packet)
 {
     const Core::SessionId clientSessionId = packet.head.clientSessionId;
     const auto playerId = packet.head.playerId;
@@ -67,9 +67,9 @@ void ZoneProcessor::HandleEnterZone(const Common::PlayerId& /*playerId*/,
     {
         // 신규 입장이거나 다른 존에서 넘어온 것이다. **시작 상태는 전부 생성자로 들어간다** --
         // 존은 DB를 직접 읽지 않으므로 이 패킷(= World 캐시)이 유일한 출처다.
-        // 패킷이 디스패처 소유라 move 하지 않는다. 입장 시 한 번이고 통 수가 바이트
-        // 예산으로 잘려 있어(W2ZEnterZone::Serialize) 복사 비용이 크지 않다.
-        auto mailBox = std::make_shared<MailModel::RwLocked>(packet.mails);
+        // 패킷은 디스패처가 해석한 임시 객체라 우편 목록을 복사하지 않고 옮겨 간다.
+        // 재화는 모델이 고정 필드에 읽어 넣기만 하므로 const& 로 충분하다.
+        auto mailBox = std::make_shared<MailModel::RwLocked>(std::move(packet.mails));
 
         player = std::make_shared<Player>(_zone->GetWorldLink(), clientSessionId, playerId,
                                           _zone->GetZoneId(), packet.head.x, packet.head.y,

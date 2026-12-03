@@ -67,14 +67,25 @@ namespace Core
             _handlers[TPacket::kPacketId] =
                 [self, method](const TContext& context, const std::span<const byte> payload)
             {
-                TPacket packet{};
-                if (!FromBytes(packet, payload))
+                if (auto packet = ParsePacket<TPacket>(payload))
                 {
-                    LogParseFailure(static_cast<uint16_t>(TPacket::kPacketId), payload.size());
-                    return;
+                    (self->*method)(context, *packet);
                 }
+            };
+        }
 
-                (self->*method)(context, packet);
+        // 위와 같되 핸들러가 패킷을 **가져가는** 경우(`TPacket&&`). 해석한 패킷은 이 람다의 지역
+        // 변수라 핸들러가 끝나면 사라지므로, 안의 컨테이너(우편 목록 등)를 복사하지 않고 옮겨 갈 수 있다.
+        template <typename TSelf, typename TPacket>
+        void Register(TSelf* const self, void (TSelf::* const method)(const TContext&, TPacket&&))
+        {
+            _handlers[TPacket::kPacketId] =
+                [self, method](const TContext& context, const std::span<const byte> payload)
+            {
+                if (auto packet = ParsePacket<TPacket>(payload))
+                {
+                    (self->*method)(context, std::move(*packet));
+                }
             };
         }
 
@@ -86,14 +97,10 @@ namespace Core
             _handlers[TPacket::kPacketId] =
                 [function](const TContext& context, const std::span<const byte> payload)
             {
-                TPacket packet{};
-                if (!FromBytes(packet, payload))
+                if (auto packet = ParsePacket<TPacket>(payload))
                 {
-                    LogParseFailure(static_cast<uint16_t>(TPacket::kPacketId), payload.size());
-                    return;
+                    function(context, *packet);
                 }
-
-                function(context, packet);
             };
         }
 
@@ -111,6 +118,19 @@ namespace Core
         }
 
     private:
+        // 형식이 깨졌으면 로그를 남기고 nullopt.
+        template <typename TPacket>
+        [[nodiscard]] static std::optional<TPacket> ParsePacket(const std::span<const byte> payload)
+        {
+            std::optional<TPacket> packet{std::in_place};
+            if (!FromBytes(*packet, payload))
+            {
+                LogParseFailure(static_cast<uint16_t>(TPacket::kPacketId), payload.size());
+                return std::nullopt;
+            }
+            return packet;
+        }
+
         std::unordered_map<TPacketId, Handler> _handlers;
     };
 }

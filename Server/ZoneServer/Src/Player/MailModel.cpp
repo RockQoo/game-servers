@@ -6,7 +6,7 @@
 #include "Server/Core/Src/Task/UnitOfWork.h"
 #include "Server/Common/Src/ContentLimit.h"
 
-MailModel::MailModel(std::vector<Common::MailInfo> initial)
+MailModel::MailModel(std::vector<Common::MailInfo>&& initial)
 {
     for (auto& info : initial)
     {
@@ -17,7 +17,7 @@ MailModel::MailModel(std::vector<Common::MailInfo> initial)
     RecomputeNextExpireUt();
 }
 
-EErrorCode MailModel::AddMail(Common::MailInfo info, Core::UnitOfWork& unitOfWork)
+EErrorCode MailModel::AddMail(Common::MailInfo&& info, Core::UnitOfWork& unitOfWork)
 {
     // **상한은 AddMail 에만 있다.** InsertMail(롤백/복원 경로)에 같은 검사를 넣으면
     // 상한에 걸린 상태에서 삭제를 되돌릴 때 "되돌려 넣을 자리가 없다"가 되어 롤백이
@@ -31,14 +31,13 @@ EErrorCode MailModel::AddMail(Common::MailInfo info, Core::UnitOfWork& unitOfWor
     // 발급기가 고장 났다는 신호**이기 때문이다 -- 조용히 덮어쓰면 남의 우편이 사라진다.
     // 실패한 요청이 id를 하나 태우는 건 신경 쓰지 않는다(RUID는 ms당 4,096개다).
     const Common::MailId mailId{Core::Ruid::Create()};
-    if (_mails.contains(mailId))
+    info.mailId = mailId;
+
+    // 찾기와 넣기를 한 번에 한다. 이미 있으면 아무것도 바꾸지 않는다.
+    if (!_mails.try_emplace(mailId, info).second)
     {
         return EErrorCode::MailAlreadyExists;
     }
-
-    info.mailId = mailId;
-
-    _mails[mailId] = info;
     _nextExpireUt = std::min(_nextExpireUt, info.endUt);
 
     // **상태를 바꾼 뒤에만 기록한다**(불변 규칙) -- 태스크 목록이 곧 "실제로 적용된 변경"이어야
@@ -48,17 +47,15 @@ EErrorCode MailModel::AddMail(Common::MailInfo info, Core::UnitOfWork& unitOfWor
     return EErrorCode::Success;
 }
 
-EErrorCode MailModel::InsertMail(Common::MailInfo info, Core::UnitOfWork& unitOfWork)
+EErrorCode MailModel::InsertMail(const Common::MailInfo& info, Core::UnitOfWork& unitOfWork)
 {
-    const auto mailId = info.mailId;
-    if (_mails.contains(mailId))
+    if (!_mails.try_emplace(info.mailId, info).second)
     {
         return EErrorCode::MailAlreadyExists;
     }
 
-    _mails[mailId] = info;
     _nextExpireUt = std::min(_nextExpireUt, info.endUt);
-    unitOfWork.AddTask<AddMailTask>(std::move(info), Common::MailInfo{});
+    unitOfWork.AddTask<AddMailTask>(info, Common::MailInfo{});
 
     return EErrorCode::Success;
 }

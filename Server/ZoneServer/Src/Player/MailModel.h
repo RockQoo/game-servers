@@ -33,16 +33,20 @@ public:
     // **InsertMail이 아니라 생성자인 이유**: InsertMail은 UnitOfWork에 태스크를 남긴다.
     // 적재는 "변경"이 아니라 시작 상태라, 그 경로로 넣으면 방금 받은 것을 도로 DB에 쓰고
     // 클라이언트에도 "우편이 추가됐다"고 통지하게 된다.
-    explicit MailModel(std::vector<Common::MailInfo> initial);
+    //
+    // 목록을 가져간다(&&). 실수로 복사해서 넘기면 컴파일이 막혀 복사가 호출부에 드러난다.
+    explicit MailModel(std::vector<Common::MailInfo>&& initial);
 
     // 실패는 반환값으로 알린다 -- SetError는 호출부가 부른다. 배정된 mailId는 반환하지 않는다: 클라이언트는 Added 태스크를 그대로
     // 받아 적용하므로 그 안에 이미 들어 있다.
-    [[nodiscard]] EErrorCode AddMail(Common::MailInfo info, Core::UnitOfWork& unitOfWork);
+    // 우편은 우편함과 롤백 기록(AddMailTask)이 한 벌씩 가지므로 복사 한 번은 피할 수 없다. 받은 것은 기록으로 옮긴다.
+    [[nodiscard]] EErrorCode AddMail(Common::MailInfo&& info, Core::UnitOfWork& unitOfWork);
 
     // mailId를 서버가 배정하지 않고 **주어진 값 그대로** 되살린다. 삭제를 되돌릴 때
     // (RemoveMailTask::Rollback) 쓰고, 나중에 DB에서 우편함을 불러올 때도 이 경로를 쓴다 --
     // AddMail은 id를 새로 배정해버려서 원래 id를 복원할 수 없다.
-    [[nodiscard]] EErrorCode InsertMail(Common::MailInfo info, Core::UnitOfWork& unitOfWork);
+    // 원본이 롤백 기록 안의 const 값이라 const& 로 받고, 우편함과 새 기록에 한 벌씩 복사한다.
+    [[nodiscard]] EErrorCode InsertMail(const Common::MailInfo& info, Core::UnitOfWork& unitOfWork);
 
     [[nodiscard]] EErrorCode RemoveMail(const Common::MailId mailId, Core::UnitOfWork& unitOfWork,
                                      const bool isTimeout);

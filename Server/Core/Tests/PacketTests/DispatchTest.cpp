@@ -82,6 +82,82 @@ namespace
         EXPECT_EQ(which, 2);
     }
 
+    // 해석된 구조체를 받는 핸들러. 복사 횟수를 세는 멤버로 "가져가는(&&) 핸들러는 복사가 없다"를 본다.
+    struct CopyCounter
+    {
+        static inline int32_t s_copies = 0;
+        CopyCounter() = default;
+        CopyCounter(const CopyCounter&) { ++s_copies; }
+        CopyCounter(CopyCounter&&) noexcept = default;
+        CopyCounter& operator=(const CopyCounter&) { ++s_copies; return *this; }
+        CopyCounter& operator=(CopyCounter&&) noexcept = default;
+    };
+
+    struct ItemsPacket
+    {
+        static constexpr ETestPacket kPacketId = ETestPacket::Chat;
+        std::vector<int32_t> items;
+        CopyCounter counter;
+    };
+
+    // 디스패처가 ADL 로 찾는다. 첫 바이트가 개수, 그 뒤가 값(바이트 하나씩). 모자라면 실패.
+    [[nodiscard]] bool FromBytes(ItemsPacket& packet, const std::span<const byte> payload)
+    {
+        if (payload.empty() || payload.size() < 1u + std::to_integer<size_t>(payload[0]))
+        {
+            return false;
+        }
+        for (const auto value : payload.subspan(1, std::to_integer<size_t>(payload[0])))
+        {
+            packet.items.push_back(std::to_integer<int32_t>(value));
+        }
+        return true;
+    }
+
+    class ItemsHandler
+    {
+    public:
+        void OnTake(const Context&, ItemsPacket&& packet)
+        {
+            taken = std::move(packet.items);
+            counter = std::move(packet.counter);
+        }
+        void OnRead(const Context&, const ItemsPacket& packet) { read = packet.items; }
+
+        std::vector<int32_t> taken;
+        std::vector<int32_t> read;
+        CopyCounter counter;
+    };
+
+    TEST(DispatcherTest, TakingHandlerReceivesThePacketWithoutCopying)
+    {
+        PacketDispatcher<ETestPacket, Context> dispatcher;
+        ItemsHandler handler;
+        dispatcher.Register(&handler, &ItemsHandler::OnTake);
+
+        const std::array<byte, 4> payload{byte{3}, byte{10}, byte{20}, byte{30}};
+        CopyCounter::s_copies = 0;
+        dispatcher.Dispatch(ETestPacket::Chat, Context{}, payload);
+
+        EXPECT_EQ(handler.taken, (std::vector<int32_t>{10, 20, 30}));
+        EXPECT_EQ(CopyCounter::s_copies, 0) << "해석한 패킷을 핸들러로 옮긴다";
+    }
+
+    TEST(DispatcherTest, ParsedHandlersSkipMalformedPayload)
+    {
+        PacketDispatcher<ETestPacket, Context> dispatcher;
+        ItemsHandler handler;
+        dispatcher.Register(&handler, &ItemsHandler::OnRead);
+
+        const std::array<byte, 2> shortPayload{byte{3}, byte{10}};
+        dispatcher.Dispatch(ETestPacket::Chat, Context{}, shortPayload);
+        EXPECT_TRUE(handler.read.empty()) << "형식이 깨지면 핸들러를 부르지 않는다";
+
+        const std::array<byte, 2> payload{byte{1}, byte{7}};
+        dispatcher.Dispatch(ETestPacket::Chat, Context{}, payload);
+        EXPECT_EQ(handler.read, (std::vector<int32_t>{7}));
+    }
+
     // I/O 스레드가 페이로드 앞부분만 보고 주인(레인을 고를 키)을 뽑는다.
     TEST(OwnerIdTableTest, PeeksOwnerAtRegisteredOffset)
     {
