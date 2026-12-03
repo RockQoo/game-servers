@@ -24,6 +24,14 @@ void MoveComponent::Tick(Core::RwLocked<MoveComponent>& self, Unit& owner, const
         return;
     }
 
+    // **죽은 사람의 요청은 버린다.** 요청은 살아 있을 때 기록됐어도 그 사이 맞아 죽었을 수 있다. 남겨 두면 부활한 뒤에
+    // 죽기 전 요청으로 움직인다. 전투 칸을 먼저 보고 놓은 뒤 이동 칸을 잡는다(두 잠금을 겹쳐 잡지 않는다).
+    if (owner.IsDead())
+    {
+        self.WLock()->CancelRequest();
+        return;
+    }
+
     float crossedX = 0.0f;
     float crossedY = 0.0f;
     bool crossed = false;
