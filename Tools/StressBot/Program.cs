@@ -49,6 +49,7 @@ Console.WriteLine();
 Console.WriteLine($"[stress] 끝 {clock.Elapsed.TotalSeconds:F0}초 -- {Line(bots, options)}");
 Console.WriteLine($"[stress] 끊김 이유: {Join(Stats.CloseReasons)}");
 Console.WriteLine($"[stress] 줍기 거절(오류 코드:수): {Join(Stats.PickupRejected)}");
+Console.WriteLine($"[stress] 결과 없이 버린 줍기(지연 짝 맞추기, 5초): {Stats.PickupsLost}");
 
 // DB 와 맞춰 볼 값. 이번 실행 계정(접두사)만 세면 DB 의 합과 같아야 한다.
 var goldBots = bots.Where(bot => bot.Gold >= 0).ToList();

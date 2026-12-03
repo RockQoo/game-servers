@@ -10,6 +10,7 @@ public static class Stats
     public static long Entered;
     public static long Handoffs;
     public static long Disconnected;
+    public static long PickupsLost;   // 5초 넘게 결과가 없어 지연 짝에서 버린 줍기(0이 아니면 그 실행의 pickupMs 는 짧게 섞였을 수 있다)
     public static long PacketsIn;
     public static long PacketsOut;
     public static long MovesSent;

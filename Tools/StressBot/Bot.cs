@@ -284,6 +284,7 @@ public sealed class Bot(int index, string name, Options options)
         while (pickupPending_.TryPeek(out var stale) && Now - stale > PickupLostSeconds)
         {
             pickupPending_.Dequeue();
+            Interlocked.Increment(ref Stats.PickupsLost);
         }
 
         if (pickupPending_.TryDequeue(out var sentAt))
