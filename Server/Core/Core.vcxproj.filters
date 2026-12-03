@@ -85,6 +85,18 @@
     <ClInclude Include="Src\Packet\BinaryWriter.h">
       <Filter>Packet</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Packet\ByteTraits.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\ByteWriter.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Packet\ByteReader.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Base\Utf8.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Packet\BinaryReader.h">
       <Filter>Packet</Filter>
     </ClInclude>
@@ -234,6 +246,15 @@
     </ClCompile>
     <ClCompile Include="Src\Base\RUID.cpp">
       <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Base\Utf8.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Packet\ByteWriter.cpp">
+      <Filter>Packet</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Packet\ByteReader.cpp">
+      <Filter>Packet</Filter>
     </ClCompile>
     <ClCompile Include="Src\Task\UnitOfWork.cpp">
       <Filter>Task</Filter>

@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "World/CurrencyCache.h"
 
-#include "Server/Core/Src/Packet/BinaryReader.h"
+#include "Server/Core/Src/Packet/ByteReader.h"
 
 bool CurrencyCache::LoadFrom(const Core::DbResultSet& rows)
 {
@@ -24,11 +24,12 @@ bool CurrencyCache::LoadFrom(const Core::DbResultSet& rows)
 
 bool CurrencyCache::Verify(const std::span<const byte> taskPayload) const
 {
-    Core::BinaryReader binaryReader(taskPayload);
+    Core::ByteReader reader(taskPayload);
     Common::ECurrencyType currencyType{};
     int64_t newValue{};
     int64_t prevValue{};
-    if (!binaryReader.Read(currencyType) || !binaryReader.Read(newValue) || !binaryReader.Read(prevValue))
+    reader >> currencyType >> newValue >> prevValue;
+    if (!reader.IsValid())
     {
         return false;
     }
@@ -45,11 +46,12 @@ bool CurrencyCache::Verify(const std::span<const byte> taskPayload) const
 void CurrencyCache::Apply(const std::span<const byte> taskPayload, const Common::PlayerId playerId,
                           std::vector<Core::DbCommand>& commands)
 {
-    Core::BinaryReader binaryReader(taskPayload);
+    Core::ByteReader reader(taskPayload);
     Common::ECurrencyType currencyType{};
     int64_t newValue{};
     int64_t oldValue{};
-    if (!binaryReader.Read(currencyType) || !binaryReader.Read(newValue) || !binaryReader.Read(oldValue))
+    reader >> currencyType >> newValue >> oldValue;
+    if (!reader.IsValid())
     {
         return;
     }

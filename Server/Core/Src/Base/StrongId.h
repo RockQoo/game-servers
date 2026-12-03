@@ -35,8 +35,8 @@ namespace Core
         [[nodiscard]] constexpr bool IsValid() const noexcept { return _value != kInvalidValue; }
 
         // 와이어에 쓰거나 DB 인자로 넘길 때만 쓴다. **일반 로직에서 부르기 시작하면 이 클래스가
-        // 있으나 마나가 된다** -- 직렬화는 `binaryWriter.Write(id)`로 id째 넘길 것(trivially copyable이라
-        // BinaryWriter/BinaryReader가 그대로 싣는다).
+        // 있으나 마나가 된다** -- 직렬화는 `writer << id`로 id째 넘길 것(ByteWriter/ByteReader가 감싼 값
+        // 그대로 싣는다, Packet/ByteTraits.h).
         [[nodiscard]] constexpr TValue Value() const noexcept { return _value; }
 
         // 기본 구현으로 ==/!= 가 같이 생긴다. 다른 TTag끼리는 애초에 다른 타입이라 후보가

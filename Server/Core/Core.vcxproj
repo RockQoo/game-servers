@@ -126,6 +126,10 @@
     <ClInclude Include="Src\Packet\PacketBuffer.h" />
     <ClInclude Include="Src\Packet\PacketFramer.h" />
     <ClInclude Include="Src\Packet\BinaryWriter.h" />
+    <ClInclude Include="Src\Packet\ByteTraits.h" />
+    <ClInclude Include="Src\Packet\ByteWriter.h" />
+    <ClInclude Include="Src\Packet\ByteReader.h" />
+    <ClInclude Include="Src\Base\Utf8.h" />
     <ClInclude Include="Src\Packet\BinaryReader.h" />
     <ClInclude Include="Src\Packet\PacketDispatcher.h" />
     <ClInclude Include="Src\Packet\OwnerIdPeek.h" />
@@ -182,6 +186,9 @@
     <ClCompile Include="Src\Timer\RepeatingTimer.cpp" />
     <ClCompile Include="Src\Base\ConfigFile.cpp" />
     <ClCompile Include="Src\Base\RUID.cpp" />
+    <ClCompile Include="Src\Base\Utf8.cpp" />
+    <ClCompile Include="Src\Packet\ByteWriter.cpp" />
+    <ClCompile Include="Src\Packet\ByteReader.cpp" />
     <ClCompile Include="Src\Db\DbConnection.cpp" />
     <ClCompile Include="Src\Db\DbConnectionPool.cpp" />
     <ClCompile Include="Src\Base\CrashDump.cpp" />

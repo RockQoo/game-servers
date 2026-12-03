@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "World/PlayerInfo.h"
 
-#include "Server/Core/Src/Packet/BinaryReader.h"
 
 bool PlayerInfo::LoadFrom(const Core::DbResult& dbResult)
 {

@@ -13,8 +13,6 @@
 #include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Base/RUID.h"
-#include "Server/Core/Src/Packet/BinaryReader.h"
-#include "Server/Core/Src/Packet/BinaryWriter.h"
 #include "Server/Common/Src/Packet/Wire.h"
 
 BasicProcessor::BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,

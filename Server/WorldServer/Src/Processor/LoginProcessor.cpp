@@ -11,8 +11,6 @@
 #include "World/PlayerManager.h"
 
 #include "Server/Core/Src/Network/Session.h"
-#include "Server/Core/Src/Packet/BinaryReader.h"
-#include "Server/Core/Src/Packet/BinaryWriter.h"
 #include "Server/Common/Src/Packet/LoginPackets.h"
 #include "Server/Common/Src/Packet/Wire.h"
 

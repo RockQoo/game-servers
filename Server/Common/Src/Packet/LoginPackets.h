@@ -7,6 +7,8 @@
 
 #include "Server/Core/Src/Packet/BinaryReader.h"
 #include "Server/Core/Src/Packet/BinaryWriter.h"
+#include "Server/Core/Src/Packet/ByteReader.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 
 namespace Common
 {
@@ -56,30 +58,9 @@ namespace Common
             playerName = std::move(name);
         }
 
-        [[nodiscard]] std::vector<byte> Serialize() const
-        {
-            Core::BinaryWriter binaryWriter;
-            binaryWriter.Write(static_cast<int32_t>(errorCode));
-            binaryWriter.Write(playerId);
-            binaryWriter.WriteString(playerName);
-            return binaryWriter.MoveBuffer();
-        }
-
-        // 받는 쪽은 서버가 아니라 **도구/클라이언트**다(StressClient, ProtocolClient).
-        // 실패면 playerId 는 0 이고 이름이 비어 온다 -- errorCode 로만 판정할 것.
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            Core::BinaryReader binaryReader(payload);
-            int32_t rawError{};
-            if (!binaryReader.Read(rawError) || !binaryReader.Read(playerId)
-                || !binaryReader.ReadString(playerName))
-            {
-                return false;
-            }
-
-            errorCode = static_cast<EErrorCode>(rawError);
-            return true;
-        }
+        // 받는 쪽은 서버가 아니라 클라이언트다. 실패면 playerId 는 0 이고 이름이 비어 온다 -- errorCode 로만 판정할 것.
+        // errorCode 는 밑바탕이 int32 라 4바이트로 실린다.
+        SERIALIZE_FIELDS(errorCode, playerId, playerName)
     };
 
 #pragma pack(push, 1)

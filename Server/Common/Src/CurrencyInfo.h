@@ -4,6 +4,9 @@
 
 #include "Server/Common/Src/CurrencyType.h"
 
+#include "Server/Core/Src/Packet/ByteReader.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
+
 namespace Common
 {
     // 재화 하나의 잔액. **World와 Zone이 같은 타입을 쓴다**(MailInfo와 같은 근거).
@@ -16,5 +19,8 @@ namespace Common
     {
         ECurrencyType type{};
         int64_t amount{};
+
+        // 종류(1바이트) + 잔액(8바이트). 메모리에는 사이에 빈틈이 있어 필드마다 쓴다.
+        SERIALIZE_FIELDS(type, amount)
     };
 }

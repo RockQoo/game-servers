@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "World/MailCache.h"
 
-#include "Server/Core/Src/Packet/BinaryReader.h"
+#include "Server/Core/Src/Packet/ByteReader.h"
 
 namespace
 {
@@ -41,9 +41,10 @@ bool MailCache::LoadFrom(const Core::DbResultSet& rows)
 bool MailCache::Verify(const Common::EMailTask subTask, const std::span<const byte> taskPayload) const
 {
     // **앞의 mailId 만 읽으면 된다.** 뒤 필드는 내용이지 유/무 판정에 쓰이지 않는다.
-    Core::BinaryReader binaryReader(taskPayload);
+    Core::ByteReader reader(taskPayload);
     Common::MailId mailId{};
-    if (!binaryReader.Read(mailId))
+    reader >> mailId;
+    if (!reader.IsValid())
     {
         return false;
     }
@@ -63,14 +64,10 @@ bool MailCache::Verify(const Common::EMailTask subTask, const std::span<const by
 void MailCache::Apply(const Common::EMailTask subTask, const std::span<const byte> taskPayload,
                       const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
 {
-    Core::BinaryReader binaryReader(taskPayload);
-    Common::MailId mailId{};
-    std::string title;
-    std::string body;
-    int64_t sendUt{};
-    int64_t endUt{};
-    if (!binaryReader.Read(mailId) || !binaryReader.ReadString(title) || !binaryReader.ReadString(body)
-        || !binaryReader.Read(sendUt) || !binaryReader.Read(endUt))
+    Core::ByteReader reader(taskPayload);
+    Common::MailInfo info;
+    reader >> info;
+    if (!reader.IsValid())
     {
         return;
     }
@@ -79,17 +76,19 @@ void MailCache::Apply(const Common::EMailTask subTask, const std::span<const byt
     {
     case Common::EMailTask::Added:
         {
-            _mails.insert_or_assign(mailId, Common::MailInfo{mailId, title, body, sendUt, endUt});
-
             // mailId 는 존이 이미 확정한 RUID 다 -- DB 의 IDENTITY 를 기다리지 않으므로
             // 클라이언트는 벌써 이 id 로 우편을 들고 있다.
             commands.push_back(Core::DbCommand{"dbo.usp_mails_upsert",
-                {mailId.Value(), playerId.Value(), std::move(title), std::move(body), sendUt, endUt}});
+                {info.mailId.Value(), playerId.Value(), info.title, info.body, info.sendUt, info.endUt}});
+
+            const auto mailId = info.mailId;
+            _mails.insert_or_assign(mailId, std::move(info));
         }
         break;
 
     case Common::EMailTask::Removed:
         {
+            const auto mailId = info.mailId;
             _mails.erase(mailId);
 
             // 행을 지우지 않고 삭제 시각만 남긴다(Sql/mails.sql 의 규칙 5).

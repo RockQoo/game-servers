@@ -5,13 +5,17 @@
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 
 #include "Server/Core/Src/Network/Session.h"
-#include "Server/Core/Src/Packet/BinaryWriter.h"
+#include "Server/Core/Src/Packet/ByteReader.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 
 // 패킷 구조체 <-> 바이트. **보내는 쪽과 받는 쪽을 같은 모양으로 둔다** -- 한쪽만 읽어도
 // 다른 쪽이 어떻게 생겼는지 짐작이 된다.
 //
-//   ToBytes(packet)              구조체 -> 바이트   (Serialize() 있으면 그걸, 없으면 memcpy)
-//   FromBytes(packet, payload)   바이트 -> 구조체   (Parse()     있으면 그걸, 없으면 memcpy)
+//   ToBytes(packet)              구조체 -> 바이트   (Serialize() > SERIALIZE_FIELDS > memcpy 순)
+//   FromBytes(packet, payload)   바이트 -> 구조체   (Parse()     > SERIALIZE_FIELDS > memcpy 순)
+//
+// 필드를 적어 두면 되는 패킷은 `SERIALIZE_FIELDS(a, b)` 를 쓴다(Core/Src/Packet/ByteTraits.h). Serialize()/Parse() 는
+// 그 모양으로 표현할 수 없는 것(봉투 + 꼬리 span, 바이트 예산으로 잘라 싣기 등)만 손으로 쓴다.
 namespace Common
 {
     // 패킷 구조체를 바이트로 만든다.
@@ -31,6 +35,19 @@ namespace Common
         if constexpr (SelfSerializing<TPacket>)
         {
             return packet.Serialize();
+        }
+        else if constexpr (Core::ByteWritable<TPacket>)
+        {
+            Core::ByteWriter writer;
+            writer << packet;
+            if (!writer.IsValid())
+            {
+                // 문자열·목록이 uint16 상한을 넘었다. 잘린 바이트를 보내느니 빈 본문으로 보내 받는 쪽 해석에서 걸리게 한다.
+                LOG.Error(ELogCategory::General, "패킷 직렬화 실패(길이·개수 상한 초과)")
+                    .KV("PacketId", static_cast<uint16_t>(TPacket::kPacketId));
+                return {};
+            }
+            return writer.TakeBuffer();
         }
         else
         {
@@ -60,6 +77,13 @@ namespace Common
         if constexpr (SelfParsing<TPacket>)
         {
             return packet.Parse(payload);
+        }
+        else if constexpr (Core::ByteReadable<TPacket>)
+        {
+            // 모자란 바이트, 거짓 개수, 잘못된 UTF-8 은 여기서 실패한다. 뒤에 남는 바이트는 memcpy 쪽과 같이 통과시킨다.
+            Core::ByteReader reader(payload);
+            reader >> packet;
+            return reader.IsValid();
         }
         else
         {

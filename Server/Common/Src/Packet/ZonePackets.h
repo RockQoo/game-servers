@@ -4,6 +4,8 @@
 
 #include "Server/Core/Src/Packet/BinaryReader.h"
 #include "Server/Core/Src/Packet/BinaryWriter.h"
+#include "Server/Core/Src/Packet/ByteReader.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/Ids.h"
@@ -11,13 +13,14 @@
 namespace Common
 {
     // 고정 레이아웃 페이로드들.
-    // Chat은 의도적으로 고정 구조체가 없다 -- 크기가 가변적이라서 BinaryWriter::WriteString /
-    // BinaryReader::ReadString으로 길이 접두 문자열을 직접 쓰고 읽는다.
+    // 가변 길이(문자열·목록)인 것은 아래 pack 밖에서 SERIALIZE_FIELDS 로 필드만 적는다.
 #pragma pack(push, 1)
     struct Position
     {
         float x;
         float y;
+
+        SERIALIZE_FIELDS(x, y)
     };
 
     struct Z2CEnterZoneNotify
@@ -60,6 +63,8 @@ namespace Common
         Position position;
         int32_t hp;
         int32_t maxHp;
+
+        SERIALIZE_FIELDS(unitId, kind, position, hp, maxHp)
     };
 
     // 공격 한 번의 결과. 대상 둘레에 보낸다. targetHp 가 0 이면 이 공격으로 죽었다.
@@ -96,6 +101,8 @@ namespace Common
 #pragma pack(pop)
 
     static_assert(sizeof(UnitAppearInfo) == 25, "클라이언트(Protocol.cs)가 같은 크기로 읽는다");
+    // UnitAppearInfo 는 MSVC 에서 Core::Blittable 검사가 거짓으로 나온다(pack(1)로 정렬이 어긋난 멤버 주소를 상수 식에서 비교하지 못하는 것으로 보인다). 그래서 목록을
+    // 원소마다 필드 순서대로 쓰고 읽는다 -- 바이트는 memcpy 와 같다(25바이트, 빈틈 없음).
 
     // 시야에 들어온 유닛들. 개수(uint16) + UnitAppearInfo 목록. 입장 직후엔 둘레 전원이 한 통에 온다.
     struct Z2CUnitAppear
@@ -108,28 +115,7 @@ namespace Common
 
         std::vector<UnitAppearInfo> units;
 
-        [[nodiscard]] std::vector<byte> Serialize() const
-        {
-            Core::BinaryWriter binaryWriter;
-            binaryWriter.Write(static_cast<uint16_t>(units.size()));
-            for (const auto& unit : units)
-            {
-                binaryWriter.Write(unit);
-            }
-            return binaryWriter.MoveBuffer();
-        }
-
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            Core::BinaryReader binaryReader(payload);
-            uint16_t count = 0;
-            if (!binaryReader.Read(count))
-            {
-                return false;
-            }
-            units.resize(count);
-            return std::ranges::all_of(units, [&binaryReader](auto& unit) { return binaryReader.Read(unit); });
-        }
+        SERIALIZE_FIELDS(units)
     };
 
     // 시야에서 빠진 유닛 id 들. 개수(uint16) + UnitId 목록.
@@ -141,32 +127,10 @@ namespace Common
 
         std::vector<UnitId> unitIds;
 
-        [[nodiscard]] std::vector<byte> Serialize() const
-        {
-            Core::BinaryWriter binaryWriter;
-            binaryWriter.Write(static_cast<uint16_t>(unitIds.size()));
-            for (const auto unitId : unitIds)
-            {
-                binaryWriter.Write(unitId);
-            }
-            return binaryWriter.MoveBuffer();
-        }
-
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            Core::BinaryReader binaryReader(payload);
-            uint16_t count = 0;
-            if (!binaryReader.Read(count))
-            {
-                return false;
-            }
-            unitIds.resize(count);
-            return std::ranges::all_of(unitIds, [&binaryReader](auto& unitId) { return binaryReader.Read(unitId); });
-        }
+        SERIALIZE_FIELDS(unitIds)
     };
 
-    // 채팅 통지. 문자열이 있어 고정 레이아웃이 아니므로 **자기 바이트를 직접 만든다**
-    // (Common::ToBytes 가 Serialize() 를 보고 갈라준다).
+    // 채팅 통지. 보낸 사람 + 길이 접두 문자열.
     struct Z2CChatNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CChatNotify;
@@ -180,13 +144,7 @@ namespace Common
             message = std::move(text);
         }
 
-        [[nodiscard]] std::vector<byte> Serialize() const
-        {
-            Core::BinaryWriter binaryWriter;
-            binaryWriter.Write(senderSessionId);
-            binaryWriter.WriteString(message);
-            return binaryWriter.MoveBuffer();
-        }
+        SERIALIZE_FIELDS(senderSessionId, message)
     };
 
     // UnitOfWork 하나의 결말. 성공이면 적용된 태스크 목록이, 실패면 에러 코드만 실린다.

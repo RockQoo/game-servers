@@ -4,7 +4,6 @@
 
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Network/SessionManager.h"
-#include "Server/Core/Src/Packet/BinaryWriter.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/LoginPackets.h"

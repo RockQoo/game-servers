@@ -5,6 +5,9 @@
 
 #include "Server/Common/Src/Ids.h"
 
+#include "Server/Core/Src/Packet/ByteReader.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
+
 namespace Common
 {
     // 우편 한 통. **World와 Zone이 같은 타입을 쓴다.**
@@ -27,6 +30,9 @@ namespace Common
         std::string body;
         int64_t sendUt{};
         int64_t endUt{};
+
+        // W2ZEnterZone, UnitOfWork 스트림(추가·삭제 태스크), World 캐시 반영이 모두 이 순서로 쓰고 읽는다.
+        SERIALIZE_FIELDS(mailId, title, body, sendUt, endUt)
 
         // 기본 생성 = "값 없음". Task의 Prev 자리에 "이전 상태가 없었다"를 넣을 때 쓴다
         // (우편 추가의 Prev는 빈 MailInfo다).

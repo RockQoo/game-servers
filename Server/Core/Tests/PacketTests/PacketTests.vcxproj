@@ -36,6 +36,8 @@
   <Import Project="..\CoreTests.props" />
   <ItemGroup>
     <ClCompile Include="BinaryReaderWriterTest.cpp" />
+    <ClCompile Include="BlittableTest.cpp" />
+    <ClCompile Include="ByteRWTest.cpp" />
     <ClCompile Include="DispatchTest.cpp" />
     <ClCompile Include="FramingTest.cpp" />
   </ItemGroup>

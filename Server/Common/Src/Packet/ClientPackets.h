@@ -5,6 +5,8 @@
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
 #include "Server/Core/Src/Packet/BinaryReader.h"
+#include "Server/Core/Src/Packet/ByteReader.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/ContentLimit.h"
 #include "Server/Common/Src/Ids.h"
@@ -19,23 +21,15 @@ namespace Common
     // 같은 자리에서 섞인다. 파싱을 디스패치 앞으로 빼면 핸들러는 이미 해석된 값만 받는다
     // -- Player/PlayerContext.h 와 Server/Core/Src/Packet/PacketDispatcher.h 참고.
     //
-    // Parse는 **형식만** 본다. 값의 타당성(음수 가격, 말이 안 되는 만료 시간 등)은 콘텐츠
-    // 판단이라 핸들러가 EErrorCode로 돌려준다.
+    // 해석은 **형식만** 본다. 값의 타당성(음수 가격, 말이 안 되는 만료 시간 등)은 콘텐츠
+    // 판단이라 핸들러가 EErrorCode로 돌려준다. 필드만 적으면 되는 것은 SERIALIZE_FIELDS 를 쓴다.
 
     struct C2ZMove
     {
         static constexpr PacketId kPacketId = PacketId::C2ZMove;
         Position move{};
 
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            if (payload.size() < sizeof(Position))
-            {
-                return false;
-            }
-            std::memcpy(&move, payload.data(), sizeof(Position));
-            return true;
-        }
+        SERIALIZE_FIELDS(move)
     };
 
     struct C2ZChat
@@ -80,21 +74,9 @@ namespace Common
     struct C2ZMailDel
     {
         static constexpr PacketId kPacketId = PacketId::C2ZMailDel;
-        MailId mailId;
+        MailId mailId;   // int64 하나를 감싼 값이라 와이어에서도 8바이트 그대로다
 
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            // MailId는 int64 하나를 감싼 값이라 와이어에서도 8바이트 그대로다
-            // (Server/Core/Src/Base/StrongId.h).
-            MailId::ValueType value{};
-            if (payload.size() < sizeof(value))
-            {
-                return false;
-            }
-            std::memcpy(&value, payload.data(), sizeof(value));
-            mailId = MailId{value};
-            return true;
-        }
+        SERIALIZE_FIELDS(mailId)
     };
 
     struct C2ZMailBuy
@@ -120,11 +102,7 @@ namespace Common
         UnitId target;
         ESkill skill{};
 
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            Core::BinaryReader binaryReader(payload);
-            return binaryReader.Read(target) && binaryReader.Read(skill);
-        }
+        SERIALIZE_FIELDS(target, skill)
     };
 
     // 왕복 확인용. 본문은 **해석하지 않는 바이트 그대로**다 -- 받은 것을 그대로 되돌려
