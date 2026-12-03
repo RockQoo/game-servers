@@ -168,8 +168,9 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             auto& seen = _ghostSeen[sync.zoneId];
             if (seen.tickSeq != sync.tickSeq)
             {
-                seen = GhostSeen{sync.tickSeq, {}};
+                seen = GhostSeen{sync.tickSeq, _tickCount, {}};
             }
+            seen.lastTick = _tickCount;
 
             for (const auto& state : sync.units)
             {
@@ -234,6 +235,29 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 it = _ghosts.erase(it);
             }
             seen.unitIds.clear();
+        }
+
+        // **조각이 끊긴 원본의 고스트를 지운다.** 상태 기반이라 "없음"은 다음 조각이 말해 주는데, 링크가 끊기거나
+        // 그 존이 고스트를 끄면 다음 조각이 영영 오지 않는다. 남겨 둔 고스트(lingerTicks)는 제 시간에 지워진다.
+        for (auto seenIt = _ghostSeen.begin(); seenIt != _ghostSeen.end();)
+        {
+            if (_tickCount - seenIt->second.lastTick < kGhostStaleTicks)
+            {
+                ++seenIt;
+                continue;
+            }
+            const auto source = seenIt->first;
+            for (auto it = _ghosts.begin(); it != _ghosts.end();)
+            {
+                if (it->second.source != source || it->second.lingerTicks != 0)
+                {
+                    ++it;
+                    continue;
+                }
+                leaveGrid(it->first);
+                it = _ghosts.erase(it);
+            }
+            seenIt = _ghostSeen.erase(seenIt);
         }
 
         // 위치를 격자에 맞추고 이동을 알린다. 칸이 바뀐 유닛만 칸 변화 결과가 있다. 방금 들어온 유닛은 위에서 그 자리에

@@ -139,6 +139,10 @@ public:
     // 옆 존 조각에서 빠졌지만 존 이동 중이던 고스트, 이 존을 떠나 고스트가 된 사람을 남겨 두는 틱 수(1초).
     static constexpr uint32_t kGhostLingerTicks = 20;
 
+    // 원본 존의 조각이 이만큼(2초) 오지 않으면 그 존이 보내던 고스트를 지운다(링크 끊김, 그 존이 고스트를 끔).
+    // 부하로 조각이 잠깐 밀리는 것과 가리려고 남겨 두는 시간보다 길게 잡는다.
+    static constexpr uint32_t kGhostStaleTicks = 40;
+
     // 지금 보이는 유닛 전부를 그 사람에게 다시 보낸다. 존 이동이 되돌아와 클라이언트가 시야를 비웠을 때.
     void SendFullView(const Unit& viewer) const;
 
@@ -196,6 +200,7 @@ private:
     struct GhostSeen
     {
         uint64_t tickSeq{};
+        uint64_t lastTick{};   // 이 원본의 조각을 마지막으로 반영한 이 존의 틱(_tickCount)
         std::unordered_set<Common::UnitId> unitIds;
     };
 

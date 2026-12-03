@@ -364,6 +364,39 @@ namespace
         EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
     }
 
+    // 원본 존의 조각이 끊기면(링크 끊김, 그 존이 고스트를 끔) 그 존의 고스트는 일정 시간 뒤 사라진다(리뷰 R06·C1-03).
+    TEST_F(GhostTest, GhostsOfASilentSourceExpire)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        for (uint32_t tick = 1; tick < Zone::kGhostStaleTicks; ++tick)
+        {
+            Tick();
+        }
+        EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster})) << "조각이 잠깐 늦는 동안은 남는다";
+        EXPECT_FALSE(Of(watcher).Lost(kMonster));
+
+        Tick();
+        EXPECT_FALSE(_zone.IsGhost(UnitId{kMonster})) << "조각이 끊긴 원본의 고스트는 지운다";
+        EXPECT_TRUE(Of(watcher).Lost(kMonster));
+    }
+
+    // 조각이 계속 오면 시간이 지나도 남는다.
+    TEST_F(GhostTest, GhostsOfALiveSourceStay)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        for (uint32_t tick = 0; tick < Zone::kGhostStaleTicks * 2; ++tick)
+        {
+            Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+            Tick();
+        }
+        EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
+        EXPECT_FALSE(Of(watcher).Lost(kMonster));
+    }
+
     // 옆 존의 전투 통지는 그 고스트를 보는 사람에게 같은 범위로 간다: 공격·피격은 Near 만, 부활은 Far 까지.
     TEST_F(GhostTest, NeighbourCombatNotifiesReachThoseWhoSeeTheGhost)
     {
