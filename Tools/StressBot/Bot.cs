@@ -264,7 +264,8 @@ public sealed class Bot(int index, string name, Options options)
         zoneId_ = zoneId;
         units_.Clear();
         pickupSentAt_.Clear();
-        pickupPending_.Clear();
+        // pickupPending_ 은 비우지 않는다 -- 떠난 존에 보낸 줍기도 결과가 하나씩 온다(존 이동 중이면 거절로). 비우면 늦게 온
+        // 그 결과가 새 존에서 보낸 줍기와 짝지어진다.
         lastSelfConfirmAt_ = Now;
         Send(PacketId.C2ZMove, Packets.Move(x_, y_));
     }
