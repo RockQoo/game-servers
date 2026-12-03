@@ -4,7 +4,6 @@
 
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
-#include "Server/Core/Src/Packet/BinaryReader.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Common/Src/Combat.h"
@@ -21,8 +20,8 @@ namespace Common
     // 같은 자리에서 섞인다. 파싱을 디스패치 앞으로 빼면 핸들러는 이미 해석된 값만 받는다
     // -- Player/PlayerContext.h 와 Server/Core/Src/Packet/PacketDispatcher.h 참고.
     //
-    // 해석은 **형식만** 본다. 값의 타당성(음수 가격, 말이 안 되는 만료 시간 등)은 콘텐츠
-    // 판단이라 핸들러가 EErrorCode로 돌려준다. 필드만 적으면 되는 것은 SERIALIZE_FIELDS 를 쓴다.
+    // 해석은 **형식만** 본다(바이트를 읽을 수 있는가). 값의 타당성(문자열 길이·UTF-8, 음수 가격, 말이 안 되는
+    // 만료 시간 등)은 콘텐츠 판단이라 핸들러가 EErrorCode로 돌려준다. 필드만 적으면 되는 것은 SERIALIZE_FIELDS 를 쓴다.
 
     struct C2ZMove
     {
@@ -37,25 +36,11 @@ namespace Common
         static constexpr PacketId kPacketId = PacketId::C2ZChat;
         std::string message;
 
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            Core::BinaryReader binaryReader(payload);
-            if (!binaryReader.ReadString(message))
-            {
-                return false;
-            }
-
-            // **길이 상한은 여기서 막는다.** 채팅은 UnitOfWork를 열지 않아 에러를 돌려줄 통로가
-            // 없고, 그대로 통과시키면 Z2CChatNotify가 프레임 상한을 넘어 **그 링크에 붙은 전원의
-            // 연결이 끊긴다**(Server/Common/Src/ContentLimit.h 주석). 정상 클라이언트는 입력창에서 이미
-            // 자르므로, 넘겨 보냈다면 조작이다.
-            return message.size() <= kMaxChatBytes;
-        }
+        // 길이 상한·UTF-8 은 핸들러가 본다(PlayerStreamHandler::HandleChat).
+        SERIALIZE_FIELDS(message)
     };
 
-        // **길이 상한은 여기서 보지 않는다.** 형식은 맞고 내용이 과한 것이라, 에러를
-        // 돌려줄 통로(UnitOfWork)가 있는 핸들러가 판단한다 -- PlayerMail이 MailTextTooLong으로
-        // 끊는다. 채팅과 다른 이유: 채팅은 UnitOfWork가 없어 돌려줄 길이 없다.
+    // 우편 요청. 길이 상한·UTF-8 은 핸들러(PlayerMail)가 보고 MailTextTooLong / MailInvalidText 로 답한다.
     struct C2ZMailAdd
     {
         static constexpr PacketId kPacketId = PacketId::C2ZMailAdd;
@@ -63,12 +48,7 @@ namespace Common
         std::string body;
         int64_t durationSec{};
 
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            Core::BinaryReader binaryReader(payload);
-            return binaryReader.ReadString(title) && binaryReader.ReadString(body)
-                && binaryReader.Read(durationSec);
-        }
+        SERIALIZE_FIELDS(title, body, durationSec)
     };
 
     struct C2ZMailDel
@@ -87,12 +67,7 @@ namespace Common
         int64_t durationSec{};
         int64_t price{};
 
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            Core::BinaryReader binaryReader(payload);
-            return binaryReader.ReadString(title) && binaryReader.ReadString(body)
-                && binaryReader.Read(durationSec) && binaryReader.Read(price);
-        }
+        SERIALIZE_FIELDS(title, body, durationSec, price)
     };
 
     // 공격 요청. 기술 번호가 표에 있는지는 형식이 아니라 내용이라 핸들러가 본다(EAttackReject).

@@ -117,6 +117,44 @@ namespace
         EXPECT_EQ(parsed.skill, ESkill::Ranged);
     }
 
+    TEST(PacketFormatTest, StringRequestsKeepTheirLayout)
+    {
+        C2WLogin login;
+        login.Set("이름", "pw");
+        EXPECT_EQ(ToBytes(login), Expected([&](Core::BinaryWriter& writer) {
+            writer.WriteString(login.playerName);
+            writer.WriteString(login.password);
+        }));
+        EXPECT_EQ(RoundTrip(login).password, "pw");
+
+        C2ZChat chat;
+        chat.message = "안녕";
+        EXPECT_EQ(ToBytes(chat), Expected([&](Core::BinaryWriter& writer) { writer.WriteString(chat.message); }));
+
+        C2ZMailBuy buy;
+        buy.title = "제목";
+        buy.body = "본문";
+        buy.durationSec = 3600;
+        buy.price = 100;
+        EXPECT_EQ(ToBytes(buy), Expected([&](Core::BinaryWriter& writer) {
+            writer.WriteString(buy.title);
+            writer.WriteString(buy.body);
+            writer.Write(buy.durationSec);
+            writer.Write(buy.price);
+        }));
+        EXPECT_EQ(RoundTrip(buy).price, 100);
+
+        C2ZMailAdd add;
+        add.title = "t";
+        add.body = "b";
+        add.durationSec = 60;
+        EXPECT_EQ(ToBytes(add), Expected([&](Core::BinaryWriter& writer) {
+            writer.WriteString(add.title);
+            writer.WriteString(add.body);
+            writer.Write(add.durationSec);
+        }));
+    }
+
     TEST(PacketFormatTest, MailAndCurrencyInfoKeepTheTaskStreamLayout)
     {
         const MailInfo mail{MailId{11}, "제목", "본문", 1000, 2000};
@@ -150,7 +188,7 @@ namespace
         EXPECT_FALSE(FromBytes(disappear, lying));
         EXPECT_TRUE(disappear.unitIds.empty());
 
-        // 문자열은 올바른 UTF-8 이어야 한다.
+        // 문자열은 형식만 본다: 잘못된 UTF-8 도 읽히고, 거르는 것은 핸들러다(HandleChat, PlayerMail).
         Z2CChatNotify chat;
         const auto badUtf8 = Expected([](Core::BinaryWriter& writer) {
             writer.Write(uint32_t{1});
@@ -158,6 +196,7 @@ namespace
             writer.Write(uint8_t{0xC3});
             writer.Write(uint8_t{0x28});
         });
-        EXPECT_FALSE(FromBytes(chat, badUtf8));
+        ASSERT_TRUE(FromBytes(chat, badUtf8));
+        EXPECT_EQ(chat.message, std::string({static_cast<char>(0xC3), static_cast<char>(0x28)}));
     }
 }

@@ -597,7 +597,7 @@ TEST(ByteRW, PmrStringsRoundTrip)
     EXPECT_EQ(readWide, wide);
 }
 
-// ---- std::string 읽기의 UTF-8 검사
+// ---- std::string 읽기는 바이트 그대로(UTF-8 검사는 받는 쪽 몫)
 
 namespace
 {
@@ -613,8 +613,8 @@ namespace
     }
 } // namespace
 
-// 잘못된 UTF-8은 std::string으로 읽을 때 실패한다.
-TEST(ByteRW, BrokenUtf8FailsStringRead)
+// 잘못된 UTF-8도 std::string으로는 바이트 그대로 읽힌다. 내용 판단(오류로 답하기)은 핸들러가 한다.
+TEST(ByteRW, BrokenUtf8IsReadAsIs)
 {
     const auto broken = std::vector<std::vector<uint8_t>>{
         {0xC0, 0xAF},             // overlong 슬래시 (필터 우회 공격에 쓰임)
@@ -631,8 +631,9 @@ TEST(ByteRW, BrokenUtf8FailsStringRead)
         auto value = std::string{"x"};
         reader >> value;
 
-        EXPECT_FALSE(reader.IsValid());
-        EXPECT_TRUE(value.empty());
+        EXPECT_TRUE(reader.IsValid());
+        EXPECT_EQ(value, std::string(bytes.begin(), bytes.end()));
+        EXPECT_FALSE(Core::IsValidUtf8(value)) << "받는 쪽은 이것으로 거른다";
     }
 }
 

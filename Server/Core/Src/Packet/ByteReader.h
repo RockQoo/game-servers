@@ -24,7 +24,9 @@ namespace Core
     // 받은 버퍼를 복사하지 않고 가리키기만 한다(string_view와 같다).
     // 그래서 읽는 동안 원본 버퍼가 살아 있어야 한다. 받은 자리에서 읽고 끝내고, 다른 곳에 넘길 때는 읽은 객체를 넘긴다.
     //
-    // 데이터가 모자라거나, 개수·인덱스가 맞지 않거나, UTF-8이 잘못되면 실패 표시를 남기고 이후 읽기는 모두 무시한다.
+    // **형식만 본다.** 데이터가 모자라거나 개수·인덱스가 맞지 않으면 실패 표시를 남기고 이후 읽기는 모두 무시한다.
+    // std::string 은 받은 바이트 그대로 담는다 -- 올바른 UTF-8 인지, 길이가 적당한지는 내용 판단이라 받는 쪽(핸들러)이
+    // 보고 오류로 답한다. wstring 등은 바꿔야 값이 생기므로 잘못된 UTF-8 이면 실패한다.
     // 실패한 값은 빈 값(T{}, 빈 컨테이너, nullopt)이 된다. 끝에서 IsValid()로 한 번 확인한다.
     // 읽는 타입은 기본 생성할 수 있어야 한다.
     class ByteReader
@@ -60,7 +62,7 @@ namespace Core
             }
             else if constexpr (IsByteString<T>)
             {
-                ReadByteString(value);
+                ReadRawString(value);
             }
             else if constexpr (IsWideString<T>)
             {
@@ -190,20 +192,6 @@ namespace Core
             value.resize(length);
             if (!ReadBytes(value.data(), length))
             {
-                value.clear();
-            }
-        }
-
-        // std::string, std::u8string: 올바른 UTF-8이 아니면 실패한다(필터 우회, DB·클라이언트 깨짐 방지).
-        // 텍스트가 아닌 바이너리 데이터는 string이 아니라 vector<std::byte>에 담는다.
-        template <typename S>
-        void ReadByteString(S& value)
-        {
-            ReadRawString(value);
-            const auto text = std::string_view{reinterpret_cast<const char*>(value.data()), value.size()};
-            if (_valid && !IsValidUtf8(text))
-            {
-                _valid = false;
                 value.clear();
             }
         }

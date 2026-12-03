@@ -9,6 +9,8 @@
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
+#include "Server/Core/Src/Base/Utf8.h"
+
 namespace
 {
     // 이동 요청 하나가 옮길 수 있는 최대 거리(월드 단위). 존 한 변(100)과 같다.
@@ -76,6 +78,18 @@ void PlayerStreamHandler::HandleMove(const PlayerContext& context, const Common:
 
 void PlayerStreamHandler::HandleChat(const PlayerContext& context, Common::C2ZChat&& packet)
 {
+    // **길이 상한과 UTF-8 은 여기서 본다.** 넘긴 채로 보내면 Z2CChatNotify가 프레임 상한을 넘어 그 링크에 붙은
+    // 전원의 연결이 끊기고(ContentLimit.h), 깨진 바이트는 존 전원의 화면에 그대로 퍼진다. 정상 클라이언트는
+    // 입력창에서 이미 자르고 UTF-8 로만 보내므로 걸리면 조작이다. 채팅은 UnitOfWork가 없어 돌려줄 오류 통로가
+    // 없으니 남기고 버린다.
+    if (packet.message.size() > Common::kMaxChatBytes || !Core::IsValidUtf8(packet.message))
+    {
+        LOG.Warning(ELogCategory::Zone, "채팅 거절(길이 초과 또는 잘못된 UTF-8)")
+            .KV("ClientSessionId", context.player.GetClientSessionId())
+            .KV("Bytes", packet.message.size());
+        return;
+    }
+
     Common::Z2CChatNotify notify;
     notify.Set(static_cast<uint32_t>(context.player.GetClientSessionId()), std::move(packet.message));
 

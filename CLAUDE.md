@@ -61,8 +61,9 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `monsters.per_zone`(기본 4)마리를 존 가운데 둘레에 세운다. 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
 - **직렬화**(2026-12-03): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위)와 `SERIALIZE_FIELDS(a, b)`.
   필드만 적으면 되는 패킷·데이터(`MailInfo`, `CurrencyInfo` 등)는 매크로로 쓰고 `Common::ToBytes`/`FromBytes`가 알아서 고른다.
-  손으로 쓰는 `Serialize()`/`Parse()`는 매크로로 표현할 수 없는 모양(봉투 + 꼬리 span, 바이트 예산 등)만. 읽을 때 문자열은
-  UTF-8 검사를 한다. 바이트가 클라이언트(`Protocol.cs`)와 같아야 하므로 바꾸면 `ZoneTests`의 `PacketFormatTest`로 확인한다.
+  손으로 쓰는 `Serialize()`/`Parse()`는 매크로로 표현할 수 없는 모양(봉투 + 꼬리 span, 바이트 예산 등)만.
+  **패킷은 읽고 쓰기만 한다**(사용자 결정): Reader는 형식(모자란 바이트, 거짓 개수)만 보고 `std::string`은 바이트 그대로 담는다.
+  UTF-8·길이 같은 내용 검사는 핸들러가 하고 오류 코드로 답한다(오류 통로가 없는 채팅은 로그 후 버린다). 바이트가 클라이언트(`Protocol.cs`)와 같아야 하므로 바꾸면 `ZoneTests`의 `PacketFormatTest`로 확인한다.
   옛 `BinaryWriter`/`BinaryReader`는 아직 손 직렬화가 남은 패킷 때문에 있다(검토가 끝나면 지운다).
 - 클라이언트 자동 확인: `godot --headless --path Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`kills`·`rejected=이유:수` 포함). 순회 중엔 사거리 안 몬스터를 자동으로 때린다.
