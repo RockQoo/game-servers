@@ -402,3 +402,19 @@ namespace
         EXPECT_TRUE(client.WaitForPeerClose());
     }
 }
+
+namespace
+{
+    // Session 이 크게 밀렸던 송신 버퍼의 용량을 놓는 방법(리뷰 R13). "= {}" 는 initializer_list 대입이라 원소만 지우고
+    // 용량은 그대로다 -- 그래서 빈 vector 를 이동 대입한다.
+    TEST(SendBufferReleaseTest, BraceAssignKeepsCapacitySoTheSessionMoveAssignsAnEmptyVector)
+    {
+        std::vector<byte> braced(8 * 1024 * 1024);
+        braced = {};
+        EXPECT_GT(braced.capacity(), 0u) << "= {} 는 용량을 놓지 않는다";
+
+        std::vector<byte> moved(8 * 1024 * 1024);
+        moved = std::vector<byte>{};
+        EXPECT_EQ(moved.capacity(), 0u);
+    }
+}

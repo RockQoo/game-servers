@@ -306,9 +306,10 @@ namespace Core
         _sendOffset = 0;
 
         // 비우되 용량은 남긴다(맞바꿔 다시 쓰므로 재할당이 없다). 한 번 크게 밀렸던 묶음의 용량까지 들고 있지는 않는다.
+        // "= {}" 는 initializer_list 대입이라 용량이 남는다 -- 빈 vector 를 이동 대입해야 놓는다.
         if (_sending.capacity() > kKeptSendCapacity)
         {
-            _sending = {};
+            _sending = std::vector<byte>{};
         }
         else
         {
