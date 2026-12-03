@@ -146,7 +146,8 @@ void Zone::Tick(const UnitTickContext&amp; context)
 <p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>        for (const auto&amp; unit : changes.entered)
         {
             // **고스트로 보이던 사람이 존 이동으로 들어왔다.** 자리에 진짜를 끼운다 -- 보던 사람은 계속 본다.
-            // 들어온 사람 자신은 입장 통지를 받고 시야를 다시 받으므로 둘레 전원을 보낸다.
+            // 들어온 사람 자신은 입장 통지를 받고 시야를 다시 받으므로 둘레 전원을 보낸다. 보던 사람에게는 사라짐 없이
+            // 출현 통지로 진짜의 지금 상태를 준다(고스트의 위치·HP는 마지막 조각 값이고, HP는 존을 옮기면 다시 찬다).
             if (const auto ghost = _ghosts.find(unit-&gt;GetUnitId()); ghost != _ghosts.end())
             {
                 _ghosts.erase(ghost);
@@ -156,13 +157,14 @@ void Zone::Tick(const UnitTickContext&amp; context)
                     if (other-&gt;GetUnitId() != unit-&gt;GetUnitId())
                     {
                         addAppear(*unit, *other);
+                        addAppear(*other, *unit);
                     }
                 }
                 continue;
             }
             enterGrid(unit, unit-&gt;GetPosition());
         }
-// ...</code></pre><p>떠나는 플레이어는 고스트로 바꿔 20틱(1초) 남깁니다. 옆 존 상태가 이어받거나 진짜 유닛이 들어올 때까지 표시를 유지합니다. 마지막 상태가 handingOff인 고스트도 같은 유예를 둡니다. 클라이언트는 존 이동 뒤 0.5초 안에 다시 확인되지 않은 유닛만 지웁니다.</p>
+// ...</code></pre><p>떠나는 플레이어는 World의 퇴장 지시(<code>W2ZLeaveZone</code>)에 실린 이유가 존 이동일 때만 고스트로 바꿔 20틱(1초) 남깁니다. 경계 너머로 가는 이동은 틱이 취소해 위치가 존 안에 남으므로, 좌표로는 접속 종료와 가릴 수 없기 때문입니다. 옆 존 상태가 이어받거나 진짜 유닛이 들어올 때까지 표시를 유지합니다. 마지막 상태가 handingOff인 고스트도 같은 유예를 둡니다. 클라이언트는 존 이동 뒤 0.5초 안에 다시 확인되지 않은 유닛만 지웁니다. 진짜 유닛이 들어오면 보던 사람에게 출현 통지를 다시 보내 위치·HP를 맞춥니다(클라이언트는 이미 있는 유닛의 출현을 상태 갱신으로 처리합니다). 원본 존의 조각이 40틱(2초) 오지 않으면(링크 끊김, 그 존이 고스트를 끔) 그 존이 보내던 고스트를 지웁니다.</p>
 <table>
 <tr><th>대안</th><th>선택과 이유</th>
 </tr>
