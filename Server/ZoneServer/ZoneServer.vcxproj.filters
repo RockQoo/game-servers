@@ -79,7 +79,7 @@
     <ClInclude Include="Src\Player\PlayerStreamHandler.h">
       <Filter>Player</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Unit\CombatModel.h">
+    <ClInclude Include="Src\Unit\CombatComponent.h">
       <Filter>Unit</Filter>
     </ClInclude>
     <ClInclude Include="Src\Zone\AoiGrid.h">
@@ -88,14 +88,14 @@
     <ClInclude Include="Src\Monster\BehaviorTree.h">
       <Filter>Monster</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Monster\MonsterBrain.h">
+    <ClInclude Include="Src\Monster\MonsterAiComponent.h">
       <Filter>Monster</Filter>
     </ClInclude>
     <ClInclude Include="Src\Monster\Monster.h">
       <Filter>Monster</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Player\PlayerCombat.h">
-      <Filter>Player</Filter>
+    <ClInclude Include="Src\Zone\CombatResolver.h">
+      <Filter>Zone</Filter>
     </ClInclude>
     <ClInclude Include="Src\Player\PlayerMail.h">
       <Filter>Player</Filter>
@@ -136,6 +136,9 @@
     <ClCompile Include="Src\Unit\MoveComponent.cpp">
       <Filter>Unit</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Unit\CombatComponent.cpp">
+      <Filter>Unit</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Unit\UnitContainer.cpp">
       <Filter>Unit</Filter>
     </ClCompile>
@@ -157,14 +160,14 @@
     <ClCompile Include="Src\Zone\AoiGrid.cpp">
       <Filter>Zone</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Monster\MonsterBrain.cpp">
+    <ClCompile Include="Src\Monster\MonsterAiComponent.cpp">
       <Filter>Monster</Filter>
     </ClCompile>
     <ClCompile Include="Src\Monster\Monster.cpp">
       <Filter>Monster</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Player\PlayerCombat.cpp">
-      <Filter>Player</Filter>
+    <ClCompile Include="Src\Zone\CombatResolver.cpp">
+      <Filter>Zone</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\PlayerMail.cpp">
       <Filter>Player</Filter>

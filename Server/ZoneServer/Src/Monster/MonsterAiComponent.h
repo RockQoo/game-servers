@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Monster/BehaviorTree.h"
+#include "Unit/UnitComponent.h"
 
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/Ids.h"
@@ -19,8 +20,8 @@ struct MonsterSpec
 
 inline constexpr MonsterSpec kMonsterSpec{};
 
-// 몬스터가 세계에 묻고 시키는 것. 두뇌(MonsterBrain)는 이것만 안다 -- 존·격자·패킷을 모르므로
-// 가짜 세계로 단위 테스트한다. 실제 구현은 Monster.cpp 의 존 어댑터다.
+// 몬스터가 세계에 묻고 시키는 것. 판단(MonsterAiComponent::Tick)은 이것만 안다 -- 존·격자·패킷을 모르므로
+// 가짜 세계로 단위 테스트한다. 실제 구현은 MonsterAiComponent.cpp 의 존 어댑터다.
 class IMonsterWorld
 {
 public:
@@ -48,7 +49,7 @@ public:
     virtual void Respawn(const Common::Position home) = 0;
 };
 
-// 이번 틱에 두뇌가 무엇을 했나. 로그와 테스트가 본다.
+// 이번 틱에 AI 가 무엇을 했나. 로그와 테스트가 본다.
 enum class EMonsterActivity : uint8_t
 {
     Idle,
@@ -58,7 +59,7 @@ enum class EMonsterActivity : uint8_t
     Dead,
 };
 
-// 몬스터 한 마리의 판단. 행동 트리(BehaviorTree.h)를 틱마다 뿌리부터 평가한다:
+// 몬스터 한 마리의 AI 컴포넌트. 행동 트리(BehaviorTree.h)를 틱마다 뿌리부터 평가한다:
 //
 //   Selector
 //   ├─ Sequence: 죽었나 -> (부활 시간이면 부활, 아니면 대기)
@@ -68,15 +69,22 @@ enum class EMonsterActivity : uint8_t
 //
 // 줄이 끊기면 대상을 버리고 **집에 닿을 때까지 어그로를 받지 않는다**(줄 끝에서 쫓았다 돌아갔다를 반복하지 않게).
 //
-// **TICK 레인의 병렬 틱에서, 그 몬스터 하나만 부른다.** 어그로(맞았을 때 때린 사람)만 다른 레인이 쓰므로 원자 변수다.
-class MonsterBrain final
+// 틱은 Write 다 -- 틀이 이 칸의 쓰기 잠금을 쥔 채 OnTick 을 부른다. 그 안에서 공격·이동은 자기 다른 칸(전투·이동)과
+// 대상의 칸을 다시 잠근다. 어그로는 전투 2단계(CombatResolver::Resolve)가 이 칸의 쓰기 잠금으로 넣는다.
+class MonsterAiComponent final
 {
 public:
-    MonsterBrain(const Common::Position home, const MonsterSpec& spec) noexcept
+    static constexpr EUnitComponent kSlot = EUnitComponent::MonsterAi;
+    static constexpr ETickMode kTickMode = ETickMode::Write;
+
+    MonsterAiComponent(const Common::Position home, const MonsterSpec& spec) noexcept
         : _home(home)
         , _spec(spec)
     {
     }
+
+    // 존 위에서 한 틱. 이번 틱의 세계(존 어댑터)와 감각을 만들어 Tick 을 부른다.
+    void OnTick(Unit& owner, const UnitTickContext& context);
 
     struct Senses
     {
@@ -86,14 +94,16 @@ public:
         float deltaSeconds{};
     };
 
+    // 판단만. 존을 모르므로 가짜 세계로 테스트한다.
     EMonsterActivity Tick(IMonsterWorld& world, const Senses& senses);
 
-    // 맞았다. 때린 레인에서 불린다. 다음 틱에 대상이 없으면 이 사람을 쫓는다.
-    void OnAttacked(const Common::UnitId attacker) noexcept { _aggro.store(attacker, std::memory_order_release); }
+    // 맞았다. 다음 틱에 대상이 없으면 이 사람을 쫓는다.
+    void OnAttacked(const Common::UnitId attacker) noexcept { _aggro = attacker; }
 
     [[nodiscard]] Common::Position GetHome() const noexcept { return _home; }
     [[nodiscard]] Common::UnitId GetTarget() const noexcept { return _target; }
     [[nodiscard]] const MonsterSpec& GetSpec() const noexcept { return _spec; }
+    [[nodiscard]] EMonsterActivity GetLastActivity() const noexcept { return _lastActivity; }
 
 private:
     struct Context;
@@ -104,5 +114,6 @@ private:
 
     Common::UnitId _target{};
     bool _returning{false};
-    std::atomic<Common::UnitId> _aggro{};
+    Common::UnitId _aggro{};
+    EMonsterActivity _lastActivity{EMonsterActivity::Idle};
 };

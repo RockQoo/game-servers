@@ -41,7 +41,7 @@
     <ClCompile Include="MailPurchaseTest.cpp" />
     <ClCompile Include="AoiGridTest.cpp" />
     <ClCompile Include="CombatTest.cpp" />
-    <ClCompile Include="MonsterBrainTest.cpp" />
+    <ClCompile Include="MonsterAiComponentTest.cpp" />
     <ClCompile Include="PacketFormatTest.cpp" />
     <ClCompile Include="UnitComponentTest.cpp" />
     <!-- 존 소스 전체. main 은 테스트의 main 과 겹치고, pch.cpp 는 pch 를 만드는 빈 파일이라 뺀다. -->

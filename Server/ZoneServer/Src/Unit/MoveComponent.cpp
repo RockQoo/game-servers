@@ -78,7 +78,7 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
     // 아니라 "월드 끝에서 끝으로 순간이동"을 막는 선이다.
     const float x = packet.move.x;
     const float y = packet.move.y;
-    if (context.player.Combat().IsDead())
+    if (context.player.IsDead())
     {
         // 죽은 사람은 부활할 때까지 제자리다. 클라이언트도 막지만 서버가 권위다.
         return;

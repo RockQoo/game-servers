@@ -3,6 +3,7 @@
 #include "App/ZoneDef.h"
 #include "Unit/UnitContainer.h"
 #include "Zone/AoiGrid.h"
+#include "Zone/CombatResolver.h"
 
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Common/Src/PacketId.h"
@@ -48,8 +49,8 @@ public:
     [[nodiscard]] UnitContainer& Units() noexcept { return _unitContainer; }
     [[nodiscard]] const UnitContainer& Units() const noexcept { return _unitContainer; }
 
-    // **TICK 레인 전용.** 유닛 전원을 (병렬로) 돌린 뒤, 그 사이에 예약된 입·퇴장을 확정한다.
-    // 순서를 바꾸면 순회 중에 목록이 바뀐다.
+    // **TICK 레인 전용.** 유닛 전원을 (병렬로) 돌리고, 전투 2단계(적중 적용)를 한 뒤, 그 사이에 예약된
+    // 입·퇴장을 확정한다. 순서를 바꾸면 순회 중에 목록이 바뀐다.
     void Tick(const UnitTickContext& context);
 
     // ── BASIC 레인 ────────────────────────────────────────────────────────────
@@ -88,14 +89,10 @@ public:
     // 지금 보이는 유닛 전부를 그 사람에게 다시 보낸다. 존 이동이 되돌아와 클라이언트가 시야를 비웠을 때.
     void SendFullView(const Unit& viewer) const;
 
-    // ── 전투 ── 공격한 쪽의 주인 레인에서 부른다(플레이어 BASIC, 몬스터 TICK)
+    // ── 전투 ── 두 단계(CombatResolver.h). 판정은 공격한 쪽의 주인 레인, 적용은 이 존의 틱
 
-    // 판정하고 맞으면 피해를 주고 대상 둘레에 알린다. 거절 이유는 돌려주기만 한다(알릴지는 부른 쪽이 정한다).
-    // 판정 순서: 공격자 생존 -> 대상(이 존, 자기 아님) -> 대상 생존 -> 사거리 -> 쿨다운. 쿨다운을 맨 뒤에 둬서
-    // 사거리 밖 같은 헛손질이 쿨다운을 태우지 않는다.
-    [[nodiscard]] std::expected<Common::Z2CAttackNotify, Common::EAttackReject>
-    ResolveAttack(Unit& attacker, const Common::UnitId targetId, const Common::ESkill skill,
-                  const Common::SkillSpec& spec, const CombatModel::Clock::time_point now);
+    [[nodiscard]] CombatResolver& Combat() noexcept { return _combat; }
+    [[nodiscard]] const CombatResolver& Combat() const noexcept { return _combat; }
 
     // 존이 뜰 때 한 번(레인 시작 전). 존 가운데 둘레에 고르게 세운다. 다음 틱에 편입된다.
     void SpawnMonsters(const int32_t count);
@@ -130,6 +127,7 @@ private:
 
     UnitContainer _unitContainer;
     AoiGrid::RwLocked _aoi;
+    CombatResolver _combat{*this};
 
     std::mutex _crossingsMutex;
     std::vector<ZoneCrossing> _crossings;

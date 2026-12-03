@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
 #include "Unit/MoveComponent.h"
@@ -97,6 +98,20 @@ namespace
         ASSERT_NE(player->Find<MoveComponent>(), nullptr);
         EXPECT_FLOAT_EQ(player->GetPosition().x, 12.0f);
         EXPECT_FLOAT_EQ(player->GetPosition().y, 34.0f);
+    }
+
+    TEST_F(UnitComponentTest, EachUnitKindFillsItsOwnSlots)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+        const Monster monster(Common::UnitId{100}, Common::ZoneId{1}, Common::Position{50.0f, 50.0f});
+
+        EXPECT_NE(player->Find<CombatComponent>(), nullptr);
+        EXPECT_EQ(player->Find<MonsterAiComponent>(), nullptr) << "플레이어는 AI 칸이 비어 있다";
+
+        EXPECT_NE(monster.Find<MoveComponent>(), nullptr);
+        EXPECT_NE(monster.Find<CombatComponent>(), nullptr);
+        EXPECT_NE(monster.Find<MonsterAiComponent>(), nullptr);
+        EXPECT_EQ(monster.Get<CombatComponent>()->GetHp(), kMonsterSpec.maxHp);
     }
 
     TEST_F(UnitComponentTest, MoveIsRecordedByThePacketAndAppliedOnTheNextTick)

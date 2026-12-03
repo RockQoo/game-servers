@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Unit/CombatModel.h"
+#include "Unit/CombatComponent.h"
 #include "Unit/MoveComponent.h"
 #include "Unit/UnitComponent.h"
 
@@ -24,16 +24,16 @@ struct UnitTickContext final
     float deltaSeconds{};
 
     // 전투(쿨다운·부활)용 단조 시각. 틱마다 한 번 읽어 모두에게 같은 값을 준다.
-    CombatModel::Clock::time_point now{};
+    CombatComponent::Clock::time_point now{};
 
     // 경계 판정에 쓴다. 넘어간 유닛은 여기에 스스로를 신고한다.
     Zone* zone{};
 };
 
-// 존 안에서 자리를 갖고 틱을 받는 것 하나. 플레이어와 (앞으로) 몬스터의 공통 부분이다.
+// 존 안에서 자리를 갖고 틱을 받는 것 하나. 플레이어와 몬스터의 공통 부분이다.
 //
 // **한 컨테이너에 섞여 들어가므로 unitId 공간이 하나다.** 플레이어는 자기 playerId 와 같은
-// 값을 쓰고, 몬스터가 붙으면 겹치지 않게 따로 발급한다.
+// 값을 쓰고, 몬스터는 겹치지 않게 따로 발급한다.
 //
 // **컴포넌트**: 이동처럼 여러 레인이 같이 보는 상태는 칸(EUnitComponent)마다 하나씩 들어가고, 칸마다 자기 잠금을
 // 갖는다(UnitComponent.h). **유닛 전체를 잠그는 잠금은 없다** -- 같은 유닛이라도 다른 칸은 동시에 돈다.
@@ -41,7 +41,6 @@ struct UnitTickContext final
 //
 // **스레드 규약**
 //   _components  배열은 생성 후 불변. 칸 안의 컴포넌트는 그 칸의 RwLocked 가 지킨다
-//   _combat      HP 는 아무 레인이나 깎는다(원자 CAS), 쿨다운은 주인 레인 전용(CombatModel.h)
 //   _zoneId      BASIC 전용. 입장/퇴장이 전부 BASIC 이라 쓰는 쪽도 읽는 쪽도 한 레인이다
 //   _unitId/_type  생성 후 불변이라 어느 레인에서 읽어도 안전하다
 class Unit
@@ -55,8 +54,7 @@ public:
         Monster,
     };
 
-    Unit(const Common::UnitId unitId, const EType type, const Common::ZoneId zoneId,
-         const float x, const float y, const int32_t maxHp);
+    Unit(const Common::UnitId unitId, const EType type, const Common::ZoneId zoneId, const float x, const float y);
 
     // 컨테이너가 기반 포인터로 들고 있다가 지운다 -- 가상 소멸자가 없으면 파생의 모델들이
     // 소멸하지 않는다.
@@ -100,18 +98,14 @@ public:
         return slot == nullptr ? nullptr : &slot->Get();
     }
 
-    [[nodiscard]] CombatModel& Combat() noexcept { return _combat; }
-    [[nodiscard]] const CombatModel& Combat() const noexcept { return _combat; }
-
-    // 지금 위치. 이동 모델의 읽기 잠금을 잠깐 잡는다.
+    // 지금 위치. 이동 칸의 읽기 잠금을 잠깐 잡는다.
     [[nodiscard]] Common::Position GetPosition() const;
+
+    // 죽어 있나. 전투 칸의 읽기 잠금을 잠깐 잡는다. 전투 칸이 없는 유닛은 죽지 않는다.
+    [[nodiscard]] bool IsDead() const;
 
     // 처음 보는 사람에게 보낼 모습(Z2CUnitAppear 한 줄).
     [[nodiscard]] Common::UnitAppearInfo Describe() const;
-
-    // 누군가에게 맞았다. **때린 쪽 레인에서 불린다**(BASIC 이거나 병렬 틱) -- 몬스터는 여기서 원자 변수
-    // 하나만 바꾼다(어그로). 기본은 아무것도 안 한다.
-    virtual void OnAttacked(const Common::UnitId attackerId) noexcept;
 
     // **TICK 레인에서, 다른 유닛들과 동시에 불린다**(UnitContainer::Tick 이 병렬로 돈다).
     // 기본은 채워진 칸을 0번부터 차례로 돌린다(틱 없는 칸은 건너뛴다). 파생은 칸 밖의 일(우편 만료 등)을 덧붙인다.
@@ -184,7 +178,6 @@ private:
     Common::ZoneId _zoneId;
 
     std::array<std::unique_ptr<IUnitComponentSlot>, kUnitComponentCount> _components{};
-    CombatModel _combat;
 
     std::atomic<bool> _crossingZone{false};
     std::shared_mutex _contentGate;

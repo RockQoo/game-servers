@@ -12,6 +12,8 @@ struct UnitTickContext;
 enum class EUnitComponent : uint8_t
 {
     Move,
+    Combat,
+    MonsterAi,   // 몬스터만
     Count,
 };
 

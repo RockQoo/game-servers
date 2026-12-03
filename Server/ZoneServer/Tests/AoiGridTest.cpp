@@ -11,7 +11,7 @@ namespace
 
     [[nodiscard]] Unit::SPtr MakeUnit(const int64_t id, const float x = 0.0f, const float y = 0.0f)
     {
-        return std::make_shared<Unit>(UnitId{id}, Unit::EType::Monster, Common::ZoneId{1}, x, y, 10);
+        return std::make_shared<Unit>(UnitId{id}, Unit::EType::Monster, Common::ZoneId{1}, x, y);
     }
 
     [[nodiscard]] std::vector<int64_t> Ids(const std::vector<Unit::SPtr>& units)

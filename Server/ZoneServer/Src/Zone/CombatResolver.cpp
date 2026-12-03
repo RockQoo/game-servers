@@ -1,0 +1,114 @@
+#include "pch.h"
+#include "Zone/CombatResolver.h"
+
+#include "Monster/MonsterAiComponent.h"
+#include "Unit/CombatComponent.h"
+#include "Unit/Unit.h"
+#include "Zone/Zone.h"
+
+std::expected<PendingHit, Common::EAttackReject>
+CombatResolver::Request(Unit& attacker, const Common::UnitId targetId, const Common::ESkill skill,
+                        const Common::SkillSpec& spec, const Clock::time_point now)
+{
+    using enum Common::EAttackReject;
+
+    if (attacker.IsDead())
+    {
+        return std::unexpected(AttackerDead);
+    }
+
+    const auto target = targetId == attacker.GetUnitId() ? nullptr : _zone.Units().FindUnit(targetId);
+    if (!target || target->Find<CombatComponent>() == nullptr)
+    {
+        return std::unexpected(NoTarget);
+    }
+    if (target->IsDead())
+    {
+        return std::unexpected(TargetDead);
+    }
+
+    const auto from = attacker.GetPosition();
+    const auto to = target->GetPosition();
+    if (std::hypot(to.x - from.x, to.y - from.y) > spec.range)
+    {
+        return std::unexpected(OutOfRange);
+    }
+
+    if (!attacker.Get<CombatComponent>().WLock()->TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs}))
+    {
+        return std::unexpected(Cooldown);
+    }
+
+    const PendingHit hit{
+        .attacker = attacker.GetUnitId(),
+        .target = targetId,
+        .skill = skill,
+        .damage = spec.damage,
+        .applyAt = now + std::chrono::milliseconds{spec.hitDelayMs},
+    };
+
+    {
+        std::scoped_lock lock(_pendingMutex);
+        _pending.push_back(hit);
+    }
+    return hit;
+}
+
+void CombatResolver::Resolve(const Clock::time_point now)
+{
+    std::vector<PendingHit> due;
+    {
+        std::scoped_lock lock(_pendingMutex);
+        if (_pending.empty())
+        {
+            return;
+        }
+
+        // 때가 된 것만 꺼내고 나머지는 넣은 순서대로 남긴다.
+        const auto notYet = std::ranges::stable_partition(_pending, [now](const PendingHit& hit) { return hit.applyAt <= now; });
+        due.assign(std::make_move_iterator(_pending.begin()), std::make_move_iterator(notYet.begin()));
+        _pending.erase(_pending.begin(), notYet.begin());
+    }
+
+    for (const auto& hit : due)
+    {
+        // 판정과 적용 사이에 대상이 떠났거나, 다른 공격이 먼저 죽였을 수 있다 -- 다시 본다.
+        const auto target = _zone.Units().FindUnit(hit.target);
+        if (!target || target->IsCrossingZone())
+        {
+            continue;
+        }
+        auto* const combat = target->Find<CombatComponent>();
+        if (combat == nullptr)
+        {
+            continue;
+        }
+
+        const auto result = combat->WLock()->TakeDamage(hit.damage, now);
+        if (!result)
+        {
+            continue;
+        }
+
+        // 몬스터는 때린 사람을 기억한다. 다음 틱에 대상이 없으면 그 사람을 쫓는다.
+        if (auto* const ai = target->Find<MonsterAiComponent>())
+        {
+            ai->WLock()->OnAttacked(hit.attacker);
+        }
+
+        _zone.NotifyNear(hit.target, Common::Z2CAttackNotify{hit.attacker, hit.target, hit.skill, result->damage, result->hpAfter});
+
+        if (result->killed)
+        {
+            LOG.Info(ELogCategory::Zone, "유닛 사망")
+                .KV("Zone", _zone.GetZoneId()).KV("Attacker", hit.attacker).KV("Target", hit.target)
+                .KV("Skill", std::to_underlying(hit.skill));
+        }
+    }
+}
+
+size_t CombatResolver::GetPendingCount() const
+{
+    std::scoped_lock lock(_pendingMutex);
+    return _pending.size();
+}

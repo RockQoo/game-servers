@@ -52,12 +52,20 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   (같으면 번호 작은 쪽). 정원은 넘을 수 있는 기준이라 거절하지 않는다. 노드 번호는 `100 + (채널-1)x10 + 최소 zoneId`(`Common::ZoneNodeId`,
   채널 10까지). 같은 zoneId의 다른 채널에서 늦게 온 메시지는 세션 비교로 버린다. 실행은 `start-servers.ps1 -Channels N`.
 - **시야(AOI)·전투·몬스터**(2026-12-03): Zone마다 `AoiGrid`(25 단위 칸, 둘레 3x3이면 서로 보임, 대칭). 격자를 쓰는 곳은
-  `Zone::UpdateAoi`(TICK, 병렬 틱이 끝난 뒤) 하나이고 잠금 순서는 **격자 → 유닛 이동 모델**뿐이다. 이동·전투·부활 통지는
+  `Zone::UpdateAoi`(TICK, 병렬 틱이 끝난 뒤) 하나다. 이동·전투·부활 통지는
   `NotifyNear`(둘레만), 채팅만 존 전체. 출현·사라짐은 받는 사람마다 한 통씩 모아 BROADCAST 레인으로 보낸다. 클라이언트는 입장
   통지에서 시야를 비우므로 입장 통지가 출현보다 먼저 나가야 한다(`ZoneProcessor::HandleEnterZone` 순서). 존 경계 너머는 안 보인다.
-  전투 판정은 `Zone::ResolveAttack` 한 곳(플레이어·몬스터 공용): 생존 → 대상 → 대상 생존 → 사거리 → 쿨다운 순, HP는 원자 CAS,
-  쿨다운은 주인 레인 전용. 기술 수치는 `Common/Src/Combat.h`(클라이언트 `Skills`와 같아야 함). HP는 존을 옮기면 다시 찬다.
-  몬스터는 `Monster`(RUID unitId) + `MonsterBrain`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
+  전투는 2단계로 플레이어·몬스터가 같은 길(`Zone/CombatResolver`): 1단계 `Request`(공격자의 주인 레인)가 생존 → 대상 →
+  대상 생존 → 사거리 → 쿨다운 순으로 보고 `PendingHit`을 큐에 넣고, 2단계 `Resolve`(존 틱, 유닛 병렬 틱 뒤 한 스레드)가 대상을
+  다시 찾아 HP를 깎고 통지한다. 지연은 `SkillSpec::hitDelayMs`(지금 0). 기술 수치는 `Common/Src/Combat.h`(클라이언트 `Skills`와
+  같아야 함, hitDelayMs는 서버 전용). HP는 존을 옮기면 다시 찬다.
+- **Unit 컴포넌트**(2026-12-03): 유닛마다 고정 칸 배열(`EUnitComponent`, `Unit/UnitComponent.h`), 칸마다 `RwLocked` 하나, 유닛
+  전체 잠금은 없다. 칸은 생성자에서만 채운다(`AddComponent`), 꺼낼 때 `Get<T>()`/`Find<T>()`. 틱 방식 `ETickMode`
+  None/Read/Write/Self(Self는 컴포넌트가 스스로 잠금). 이동 `MoveComponent`, 전투 `CombatComponent`(HP·쿨다운), 몬스터만
+  `MonsterAiComponent`. 컴포넌트가 받는 클라이언트 패킷은 그 컴포넌트가 `RegisterHandlers`로 등록한다. 콘텐츠(우편·재화)는
+  Player 모델로 둔다. **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
+  고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
+  몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
   `monsters.per_zone`(기본 4)마리를 존 가운데 둘레에 세운다. 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.

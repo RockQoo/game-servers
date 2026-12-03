@@ -15,12 +15,14 @@ Player::Player(Core::SessionHolder& worldLink, const Core::SessionId clientSessi
                const float x, const float y,
                std::shared_ptr<MailModel::RwLocked> mailBox,
                const std::vector<Common::CurrencyInfo>& currencies)
-    : Unit(Common::UnitId{playerId.Value()}, Unit::EType::Player, zoneId, x, y, Common::kPlayerMaxHp)
+    : Unit(Common::UnitId{playerId.Value()}, Unit::EType::Player, zoneId, x, y)
     , _worldLink(worldLink)
     , _clientSessionId(clientSessionId)
     , _mailBox(std::move(mailBox))
     , _wallet(currencies)
 {
+    // 죽은 지 정해진 시간이 지나면 그 자리에서 스스로 일어난다.
+    AddComponent<CombatComponent>(Common::kPlayerMaxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs});
 }
 
 void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload)
@@ -30,17 +32,8 @@ void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const b
 
 void Player::Tick(const UnitTickContext& context)
 {
+    // 칸(이동·전투)을 먼저 돌린다. 아래는 칸이 아닌 콘텐츠 모델의 일이다.
     Unit::Tick(context);
-
-    // 죽은 지 정해진 시간이 지나면 그 자리에서 일어난다.
-    if (Combat().CanRevive(context.now, std::chrono::milliseconds{Common::kPlayerRespawnMs}))
-    {
-        Combat().Revive();
-        if (context.zone != nullptr)
-        {
-            context.zone->NotifyNear(GetUnitId(), Common::Z2CRespawnNotify{GetUnitId(), GetPosition(), Combat().GetHp()});
-        }
-    }
 
     // 모델마다 "이번 틱에 할 일이 있나"를 먼저 묻는다. 하나도 없으면 UoW 를 열지 않는다 --
     // UoW 는 열 때마다 RUID 를 하나 태우는데, 할 일이 없는 틱이 압도적으로 많다.

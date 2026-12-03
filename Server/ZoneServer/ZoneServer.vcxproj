@@ -141,12 +141,12 @@ copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
     <ClInclude Include="Src\Handler\W2ZHandler.h" />
     <ClInclude Include="Src\App\ZoneApp.h" />
     <ClInclude Include="Src\App\ZoneConfig.h" />
-    <ClInclude Include="Src\Unit\CombatModel.h" />
+    <ClInclude Include="Src\Unit\CombatComponent.h" />
     <ClInclude Include="Src\Zone\AoiGrid.h" />
     <ClInclude Include="Src\Monster\BehaviorTree.h" />
-    <ClInclude Include="Src\Monster\MonsterBrain.h" />
+    <ClInclude Include="Src\Monster\MonsterAiComponent.h" />
     <ClInclude Include="Src\Monster\Monster.h" />
-    <ClInclude Include="Src\Player\PlayerCombat.h" />
+    <ClInclude Include="Src\Zone\CombatResolver.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\pch.cpp">
@@ -158,6 +158,7 @@ copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
     <ClCompile Include="Src\Processor\ProcessorIds.cpp" />
     <ClCompile Include="Src\Unit\Unit.cpp" />
     <ClCompile Include="Src\Unit\MoveComponent.cpp" />
+    <ClCompile Include="Src\Unit\CombatComponent.cpp" />
     <ClCompile Include="Src\Unit\UnitContainer.cpp" />
     <ClCompile Include="Src\Zone\Zone.cpp" />
     <ClCompile Include="Src\Player\Player.cpp" />
@@ -174,9 +175,9 @@ copy /Y "$(RepoRoot)config\zone.cfg" "$(OutDir)config\zone.cfg"</Command>
     <ClCompile Include="Src\main.cpp" />
     <ClCompile Include="Src\App\ZoneConfig.cpp" />
     <ClCompile Include="Src\Zone\AoiGrid.cpp" />
-    <ClCompile Include="Src\Monster\MonsterBrain.cpp" />
+    <ClCompile Include="Src\Monster\MonsterAiComponent.cpp" />
     <ClCompile Include="Src\Monster\Monster.cpp" />
-    <ClCompile Include="Src\Player\PlayerCombat.cpp" />
+    <ClCompile Include="Src\Zone\CombatResolver.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.vcxproj">

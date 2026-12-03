@@ -15,12 +15,13 @@ class ZoneUnitOfWork;
 //
 // **unitId 가 곧 playerId 다.** 존에 들어와 있다는 건 로그인을 통과했다는 뜻이라 항상 있다.
 //
-// **아래 세 줄이 곧 접근 규칙이다** -- 락이 없는 모델(_wallet)을 다른 레인에서 건드리면
+// **콘텐츠는 모델, 이동·전투는 컴포넌트다.** 칸(Unit)에는 이동과 전투(그 자리에서 스스로 일어남)를 채운다.
+//
+// **아래 두 줄이 곧 모델의 접근 규칙이다** -- 락이 없는 모델(_wallet)을 다른 레인에서 건드리면
 // 그 순간 조용히 깨진다. 새 모델을 붙일 때는 여기에 한 줄을 먼저 적을 것.
 //
 //   _wallet   -- 값 그대로.  BASIC 레인(owner = playerId) 전용
 //   _mailBox  -- RwLocked.    BASIC 레인(요청 처리) + TICK 레인(만료 삭제)
-//   _move     -- RwLocked.    BASIC 레인(검증·요청 기록) + TICK 레인(적분·경계 판정)
 class Player final : public Unit
 {
 public:

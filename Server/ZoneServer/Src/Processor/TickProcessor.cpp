@@ -20,7 +20,7 @@ void TickProcessor::RegistHandler()
 
 void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBody& body)
 {
-    const UnitTickContext context{body.nowUt, body.deltaSeconds, CombatModel::Clock::now(), _zone.get()};
+    const UnitTickContext context{body.nowUt, body.deltaSeconds, CombatComponent::Clock::now(), _zone.get()};
     _zone->Tick(context);
 
     // 경계를 넘은 사람은 **순회가 끝난 뒤에** 처리한다. 핸드오프 요청은 소켓 전송을

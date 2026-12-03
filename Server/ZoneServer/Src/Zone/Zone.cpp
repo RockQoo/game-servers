@@ -21,6 +21,9 @@ void Zone::Tick(const UnitTickContext& context)
 {
     _unitContainer.Tick(context);
 
+    // 전투 2단계. 병렬 틱이 끝난 뒤 이 스레드 하나만 HP 를 깎는다. 이번 틱에 몬스터가 판정한 적중도 여기서 바로 들어간다.
+    _combat.Resolve(context.now);
+
     // 순회가 끝난 **뒤에** 확정한다 -- 이 줄이 위로 올라가면 병렬 순회 중에 대상 목록이
     // 바뀌고, 그 순간 raw 포인터가 매달린다.
     const auto changes = _unitContainer.OnEndTick();
@@ -143,59 +146,6 @@ void Zone::SendFullView(const Unit& viewer) const
         const Common::Z2CUnitAppear packet{std::ranges::to<std::vector>(chunk)};
         FanoutTo({viewer.GetClientSessionId()}, Common::Z2CUnitAppear::kPacketId, Common::ToBytes(packet));
     }
-}
-
-std::expected<Common::Z2CAttackNotify, Common::EAttackReject>
-Zone::ResolveAttack(Unit& attacker, const Common::UnitId targetId, const Common::ESkill skill,
-                    const Common::SkillSpec& spec, const CombatModel::Clock::time_point now)
-{
-    using enum Common::EAttackReject;
-
-    if (attacker.Combat().IsDead())
-    {
-        return std::unexpected(AttackerDead);
-    }
-
-    const auto target = targetId == attacker.GetUnitId() ? nullptr : _unitContainer.FindUnit(targetId);
-    if (!target)
-    {
-        return std::unexpected(NoTarget);
-    }
-    if (target->Combat().IsDead())
-    {
-        return std::unexpected(TargetDead);
-    }
-
-    const auto from = attacker.GetPosition();
-    const auto to = target->GetPosition();
-    if (std::hypot(to.x - from.x, to.y - from.y) > spec.range)
-    {
-        return std::unexpected(OutOfRange);
-    }
-
-    if (!attacker.Combat().TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs}))
-    {
-        return std::unexpected(Cooldown);
-    }
-
-    // 판정과 피해 사이에 다른 공격이 먼저 죽였을 수 있다 -- CAS 가 그걸 가려 준다.
-    const auto hit = target->Combat().TakeDamage(spec.damage, now);
-    if (!hit)
-    {
-        return std::unexpected(TargetDead);
-    }
-    target->OnAttacked(attacker.GetUnitId());
-
-    const Common::Z2CAttackNotify notify{attacker.GetUnitId(), targetId, skill, hit->damage, hit->hpAfter};
-    NotifyNear(targetId, notify);
-
-    if (hit->killed)
-    {
-        LOG.Info(ELogCategory::Zone, "유닛 사망")
-            .KV("Zone", _def.zoneId).KV("Attacker", attacker.GetUnitId()).KV("Target", targetId)
-            .KV("Skill", std::to_underlying(skill));
-    }
-    return notify;
 }
 
 void Zone::SpawnMonsters(const int32_t count)
