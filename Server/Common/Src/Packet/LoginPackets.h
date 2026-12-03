@@ -5,8 +5,6 @@
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/PacketId.h"
 
-#include "Server/Core/Src/Packet/BinaryReader.h"
-#include "Server/Core/Src/Packet/BinaryWriter.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
 
@@ -27,19 +25,8 @@ namespace Common
             password = std::move(pass);
         }
 
-        [[nodiscard]] std::vector<byte> Serialize() const
-        {
-            Core::BinaryWriter binaryWriter;
-            binaryWriter.WriteString(playerName);
-            binaryWriter.WriteString(password);
-            return binaryWriter.MoveBuffer();
-        }
-
-        [[nodiscard]] bool Parse(const std::span<const byte> payload)
-        {
-            Core::BinaryReader binaryReader(payload);
-            return binaryReader.ReadString(playerName) && binaryReader.ReadString(password);
-        }
+        // 이름의 길이·UTF-8, 비밀번호 길이는 핸들러가 보고 LoginInvalidInput 으로 답한다(LoginProcessor::HandleLogin).
+        SERIALIZE_FIELDS(playerName, password)
     };
 
     // 로그인 결과. **이름만으로 결과임이 분명해 Result 접미사를 안 붙였다**.
