@@ -22,6 +22,9 @@
     <Filter Include="Monster">
       <UniqueIdentifier>{b2b2b2b2-0002-4000-8000-00000000000b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Loot">
+      <UniqueIdentifier>{7e3c1a52-4b8d-4f2e-9a61-0c5d2e8b1f47}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Handler">
       <UniqueIdentifier>{b2b2b2b2-0002-4000-8000-000000000004}</UniqueIdentifier>
     </Filter>
@@ -100,6 +103,21 @@
     <ClInclude Include="Src\Zone\MonsterSpawner.h">
       <Filter>Zone</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Player\PlayerLoot.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Player\BagModel.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Loot\Loot.h">
+      <Filter>Loot</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Loot\LootComponent.h">
+      <Filter>Loot</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Zone\LootSpawner.h">
+      <Filter>Zone</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Player\PlayerMail.h">
       <Filter>Player</Filter>
     </ClInclude>
@@ -173,6 +191,15 @@
       <Filter>Zone</Filter>
     </ClCompile>
     <ClCompile Include="Src\Zone\MonsterSpawner.cpp">
+      <Filter>Zone</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Player\PlayerLoot.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Player\BagModel.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Zone\LootSpawner.cpp">
       <Filter>Zone</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\PlayerMail.cpp">

@@ -74,7 +74,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
 
         player = std::make_shared<Player>(_zone->GetWorldLink(), clientSessionId, playerId,
                                           _zone->GetZoneId(), packet.head.x, packet.head.y,
-                                          std::move(mailBox), packet.currencies);
+                                          std::move(mailBox), packet.currencies, std::move(packet.items));
 
         // **입장 통지를 넣기 전에 보낸다.** 넣는 순간 다음 틱이 이 사람을 격자에 올리고 둘레를 출현 통지로
         // 보내는데, 그게 입장 통지보다 먼저 도착하면 클라이언트가 입장 통지에서 시야를 비워 버린다.

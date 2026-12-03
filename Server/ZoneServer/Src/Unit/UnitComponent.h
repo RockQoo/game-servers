@@ -14,6 +14,7 @@ enum class EUnitComponent : uint8_t
     Move,
     Combat,
     MonsterAi,   // 몬스터만
+    Loot,        // 룻만(무엇이 얼마나, 누가 주웠나)
     Count,
 };
 

@@ -32,6 +32,11 @@ namespace Common
     // **바이트 예산으로 한 번 더 잘라낸다**(BasicProcessor::SendEnterZone).
     inline constexpr size_t kMaxMailCount = 100;
 
+    // 가방 칸 수(묶음 수)와 묶음 하나의 최대 개수. 묶음이 가득 차면 같은 종류라도 새 묶음(새 itemId)을 만든다.
+    // 아이템 한 개는 W2ZEnterZone 에 14바이트(id 8 + 종류 2 + 개수 4)라 칸이 다 차도 300바이트 남짓이다.
+    inline constexpr size_t kMaxBagSlots = 20;
+    inline constexpr int32_t kMaxItemStack = 999;
+
     // 우편 유효 기간(초). 클라이언트가 보낸 값을 그대로 현재 시각에 더하므로, 하한이 없으면
     // 0이나 음수로 "만들자마자 만료되는 우편"이, 상한이 없으면 int64 덧셈 오버플로가 생긴다.
     inline constexpr int64_t kMinMailDurationSec = 1;

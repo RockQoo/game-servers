@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Src/ItemInfo.h"
 #include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/TaskKind.h"
 
@@ -92,4 +93,52 @@ public:
 private:
     Core::Paired<int64_t> _value;
     Common::ECurrencyType _type{};
+};
+
+// 새 아이템 묶음 기록. 우편 추가와 같은 모양이다 -- 묶음 전체(itemId 포함)를 싣고, **Prev 는 빈 ItemInfo**
+// ("그 묶음이 없었다")다. 되돌리기는 그 itemId 묶음을 지우는 것이다.
+class AddItemTask final : public Core::ITask
+{
+public:
+    void Set(const Common::ItemInfo& newInfo, const Common::ItemInfo& prevInfo)
+    {
+        _info.Set(newInfo, prevInfo);
+    }
+
+    [[nodiscard]] uint16_t Kind() const noexcept override
+    {
+        return static_cast<uint16_t>(Common::ETaskType::ItemAdd);
+    }
+
+    [[nodiscard]] const Core::Paired<Common::ItemInfo>& Info() const noexcept { return _info; }
+
+private:
+    Core::Paired<Common::ItemInfo> _info;
+};
+
+// 있는 묶음의 개수 변경. 재화처럼 **새 값과 이전 값을 둘 다** 싣는다 -- 클라이언트와 World 는 새 값으로 덮고,
+// 롤백은 이전 값을 되돌린다. itemId 와 종류는 "어느 묶음인가"라 짝이 아니다(종류는 클라이언트 표시용).
+class ItemCountTask final : public Core::ITask
+{
+public:
+    void Set(const Common::ItemId itemId, const EItemType itemType, const int32_t newCount, const int32_t prevCount)
+    {
+        _itemId = itemId;
+        _itemType = itemType;
+        _count.Set(newCount, prevCount);
+    }
+
+    [[nodiscard]] uint16_t Kind() const noexcept override
+    {
+        return static_cast<uint16_t>(Common::ETaskType::ItemCount);
+    }
+
+    [[nodiscard]] Common::ItemId ItemId() const noexcept { return _itemId; }
+    [[nodiscard]] EItemType ItemType() const noexcept { return _itemType; }
+    [[nodiscard]] const Core::Paired<int32_t>& Count() const noexcept { return _count; }
+
+private:
+    Common::ItemId _itemId{};
+    EItemType _itemType{};
+    Core::Paired<int32_t> _count;
 };

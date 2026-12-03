@@ -80,6 +80,15 @@ namespace Common
         SERIALIZE_FIELDS(target, skill)
     };
 
+    // 룻 줍기. 결과는 UnitOfWork 결과(Z2CTaskResult)로 온다 -- 성공이면 골드·아이템 태스크, 실패면 오류 코드만.
+    struct C2ZPickup
+    {
+        static constexpr PacketId kPacketId = PacketId::C2ZPickup;
+        UnitId loot;
+
+        SERIALIZE_FIELDS(loot)
+    };
+
     // 왕복 확인용. data 는 **해석하지 않는 바이트**다(개수 uint16 + 바이트) -- 받은 것을 그대로 되돌려
     // 보내는 것이 이 패킷의 전부라, 문자열로 규정하지 않는다.
     struct C2ZEcho

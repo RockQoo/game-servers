@@ -13,6 +13,7 @@ public enum PacketId : ushort
     C2ZChat = 2,
     C2ZMove = 3,
     C2ZAttack = 7,
+    C2ZPickup = 8,
 
     Z2CEcho = 1001,
     Z2CChatNotify = 1002,
@@ -230,6 +231,57 @@ public static class Packets
         return body.Length >= 10;
     }
 
+    /// <summary>C2ZPickup: 룻 unitId(int64). 결과는 Z2CTaskResult로 온다.</summary>
+    public static byte[] Pickup(long loot)
+    {
+        var body = new byte[8];
+        BinaryPrimitives.WriteInt64LittleEndian(body, loot);
+        return body;
+    }
+
+    /// <summary>UnitOfWork 태스크 하나(서버 <c>Common::TaskRecord</c>): 종류(uint16) + 본문(개수 uint16 + 바이트).</summary>
+    public readonly record struct TaskRecord(ushort Kind, byte[] Payload);
+
+    /// <summary>
+    /// Z2CTaskResult: errorCode(int32) + requestPacketId(uint16) + requestId(int64) + 태스크 목록(개수 uint16 + TaskRecord...).
+    /// 성공이면 서버가 적용한 변경이 그대로 오고, 실패면 오류 코드만 오고 목록은 빈다.
+    /// </summary>
+    public static bool TryReadTaskResult(ReadOnlySpan<byte> body, out int errorCode, out ushort requestPacketId, out List<TaskRecord> tasks)
+    {
+        errorCode = 0;
+        requestPacketId = 0;
+        tasks = [];
+        if (body.Length < 16)
+        {
+            return false;
+        }
+
+        errorCode = BinaryPrimitives.ReadInt32LittleEndian(body);
+        requestPacketId = BinaryPrimitives.ReadUInt16LittleEndian(body[4..]);
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(body[14..]);
+        var offset = 16;
+        for (var index = 0; index < count; index++)
+        {
+            if (body.Length < offset + 4)
+            {
+                return false;
+            }
+
+            var kind = BinaryPrimitives.ReadUInt16LittleEndian(body[offset..]);
+            var length = BinaryPrimitives.ReadUInt16LittleEndian(body[(offset + 2)..]);
+            offset += 4;
+            if (body.Length < offset + length)
+            {
+                return false;
+            }
+
+            tasks.Add(new TaskRecord(kind, body.Slice(offset, length).ToArray()));
+            offset += length;
+        }
+
+        return true;
+    }
+
     /// <summary>Z2CRespawnNotify: unitId(8) + Position(8) + hp(4) = 20바이트.</summary>
     public static bool TryReadRespawn(ReadOnlySpan<byte> body, out long unitId, out float x, out float y, out int hp)
     {
@@ -310,6 +362,7 @@ public enum UnitKind : byte
 {
     Player = 0,
     Monster = 1,
+    Loot = 2,
 }
 
 /// <summary>서버 <c>Common::EMonsterKind</c>(약·중·강).</summary>
@@ -331,6 +384,61 @@ public enum Skill : byte
 /// 기술 수치. <b>서버 <c>Server/Common/Src/Combat.h</c>의 <c>kSkills</c>와 같아야 한다</b> -- 판정은 서버가 하고,
 /// 클라이언트는 사거리 밖 요청을 미리 거르는 데만 쓴다.
 /// </summary>
+/// <summary>서버 <c>Common::EItemType</c>. 룻의 variant 0은 골드다.</summary>
+public enum ItemType : ushort
+{
+    None = 0,
+    Feather = 1,
+    Fur = 2,
+    Claw = 3,
+}
+
+/// <summary>
+/// UnitOfWork 태스크 해석. 종류 값은 서버 <c>Common::ETaskType</c>(상위 8비트 카테고리 + 하위 8비트 세부 동작)과 같다.
+/// 본문 배치는 서버 <c>ZoneUnitOfWork::MakeTaskRecords</c>와 같아야 한다.
+/// </summary>
+public static class TaskKinds
+{
+    public const ushort CurrencyUpdate = 0x0201;
+    public const ushort ItemAdd = 0x0301;
+    public const ushort ItemCount = 0x0302;
+
+    /// <summary>재화 갱신: 종류(1) + 새 값(8) + 이전 값(8). 골드만 본다.</summary>
+    public static bool TryReadGold(ReadOnlySpan<byte> payload, out long gold, out long previous)
+    {
+        var ok = payload.Length >= 17 && payload[0] == 1;
+        gold = ok ? BinaryPrimitives.ReadInt64LittleEndian(payload[1..]) : 0;
+        previous = ok ? BinaryPrimitives.ReadInt64LittleEndian(payload[9..]) : 0;
+        return ok;
+    }
+
+    /// <summary>새 묶음: itemId(8) + 종류(2) + 개수(4).</summary>
+    public static bool TryReadItemAdd(ReadOnlySpan<byte> payload, out long itemId, out ItemType type, out int count)
+    {
+        var ok = payload.Length >= 14;
+        itemId = ok ? BinaryPrimitives.ReadInt64LittleEndian(payload) : 0;
+        type = ok ? (ItemType)BinaryPrimitives.ReadUInt16LittleEndian(payload[8..]) : ItemType.None;
+        count = ok ? BinaryPrimitives.ReadInt32LittleEndian(payload[10..]) : 0;
+        return ok;
+    }
+
+    /// <summary>개수 변경: itemId(8) + 종류(2) + 새 개수(4) + 이전 개수(4).</summary>
+    public static bool TryReadItemCount(ReadOnlySpan<byte> payload, out long itemId, out ItemType type, out int count)
+    {
+        var ok = payload.Length >= 18;
+        itemId = ok ? BinaryPrimitives.ReadInt64LittleEndian(payload) : 0;
+        type = ok ? (ItemType)BinaryPrimitives.ReadUInt16LittleEndian(payload[8..]) : ItemType.None;
+        count = ok ? BinaryPrimitives.ReadInt32LittleEndian(payload[10..]) : 0;
+        return ok;
+    }
+}
+
+/// <summary>서버 <c>Common::kPickupRange</c>.</summary>
+public static class Pickup
+{
+    public const float Range = 3f;
+}
+
 public static class Skills
 {
     public static float RangeOf(Skill skill) => skill == Skill.Melee ? 5f : 20f;

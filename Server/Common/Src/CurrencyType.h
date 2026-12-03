@@ -23,7 +23,18 @@ namespace Common
         None = 0,
         Gold = 1,
     };
+
+    // 아이템 종류. 지금은 몬스터가 떨어뜨리는 재료뿐이고 전부 겹쳐 쌓인다(스택형).
+    // 0은 재화와 같은 이유로 "종류 없음" 예약값이다 -- 룻의 모양(variant) 0 은 골드를 뜻한다.
+    enum class EItemType : uint16_t
+    {
+        None = 0,
+        Feather = 1,   // 닭
+        Fur = 2,       // 고양이
+        Claw = 3,      // 곰
+    };
 }
 
 // PacketId/ErrorCode와 같은 이유로 `Common::` 없이 바로 쓰기 위한 전역 노출.
 using Common::ECurrencyType;
+using Common::EItemType;

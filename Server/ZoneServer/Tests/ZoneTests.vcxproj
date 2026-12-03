@@ -41,6 +41,7 @@
     <ClCompile Include="MailPurchaseTest.cpp" />
     <ClCompile Include="AoiGridTest.cpp" />
     <ClCompile Include="CombatTest.cpp" />
+    <ClCompile Include="LootTest.cpp" />
     <ClCompile Include="MonsterAiComponentTest.cpp" />
     <ClCompile Include="PacketFormatTest.cpp" />
     <ClCompile Include="UnitComponentTest.cpp" />

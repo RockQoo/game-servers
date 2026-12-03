@@ -26,6 +26,10 @@ namespace Common
     // 우편 한 통. DB mails.mail_id (단독 PK)
     using MailId = Core::StrongId<struct MailIdTag, int64_t>;
 
+    // 가방의 아이템 묶음(스택) 하나. DB items.item_id (단독 PK). **묶음이 처음 생길 때만** 발급하고,
+    // 같은 종류를 더 주우면 그 묶음의 개수만 는다.
+    using ItemId = Core::StrongId<struct ItemIdTag, int64_t>;
+
     // 존 안에서 움직이고 틱을 받는 것 하나. 플레이어는 자기 PlayerId 와 **같은 값**을 쓰고,
     // 나중에 몬스터가 붙으면 같은 공간에서 따로 발급한다 -- 한 컨테이너에 같이 들어가므로
     // 값이 겹치면 안 된다.

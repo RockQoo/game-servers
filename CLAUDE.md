@@ -12,7 +12,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `config/` | 서버 설정(빌드 후 실행 파일 옆으로 복사) |
 | `scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`) |
-| `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터·전투·채팅 |
+| `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터·전투·룻 줍기·채팅 |
 | `Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
 | `Server/*/Tests/`, `Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Server/Tests/ServerTests.props` |
 | `vcpkg.json` | 테스트용 gtest만(manifest 모드). 서버 실행 파일은 쓰지 않는다 |
@@ -28,8 +28,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 경고 0으로 빌드한다: `MSBuild.exe Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
 - 테스트: 위 빌드가 `bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
   서버 콘텐츠 테스트 2개(`WorldTests`, `ZoneTests`)를 같이 만든다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
-  붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy` 만 쓴다.
-  ZoneTests 는 우편 구매·시야 격자·전투·몬스터 두뇌를 본다(`[AOI]` 줄에 이동 통지 대상 감소율을 찍는다).
+  붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot` 만 쓴다.
+  ZoneTests 는 우편 구매·시야 격자·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 통지 대상 감소율을 찍는다).
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
   새 Core 테스트 실행 파일은 `CoreTests.props`를 import하고 `Server.slnx`의 `/Core.Tests/` 폴더에 넣는다. 서버 콘텐츠 테스트는
   `ServerTests.props`(그 서버의 pch, `$(ServerSrcDir)`)를 import하고 `/Server.Tests/` 폴더에 넣는다.
@@ -70,6 +70,14 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   종류는 `EMonsterKind` 3종(닭·고양이·곰 = 약·중·강, 수치 `kMonsterSpecs`), 출현 통지의 `variant`로 클라이언트에 간다.
   `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초 → `RemoveUnit` → 5초 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
   클라이언트 모델(`Client/Assets/Models/*.glb`)은 idle·walk·attack·hit·die 애니메이션이 구워져 있고, `ModelLibrary`가 장면째 복제해 `CharacterView`가 튼다.
+- **룻과 가방**(2026-12-03): 몬스터가 죽으면(`CombatResolver::Resolve`) `Zone/LootSpawner`(TICK)가 그 자리에 골드 룻 하나와
+  확률(30%)로 아이템 룻 하나를 `Loot` 유닛(`EUnitKind::Loot`, 칸 `LootComponent`, variant 0 = 골드 / 그 밖 = `EItemType`)으로
+  떨어뜨리고 30초 뒤 치운다. 줍기는 `C2ZPickup` → `PlayerLoot`(BASIC): 거리(`kPickupRange`) → 룻 칸 쓰기 잠금 안에서
+  `IsTaken` 확인 → 지갑(골드) 또는 가방(아이템)에 넣기 → 성공했을 때만 `MarkTaken` + `RemoveUnit`. 시간 초과도 같은 잠금으로
+  표시하므로 한 명만 이긴다. 가방은 `Player/BagModel`(우편함처럼 `RwLocked`, 칸 `kMaxBagSlots`, 묶음 `kMaxItemStack`): **itemId(RUID)는
+  묶음이 처음 생길 때만** 발급(`ItemAdd` 태스크), 같은 종류는 개수만 바뀐다(`ItemCount` 태스크, 새·이전 개수). World `ItemCache` →
+  `usp_items_upsert`(`Sql/items.sql`), 로그인 적재 `usp_players_load`의 ③ 집합, 입장 패킷 `W2ZEnterZone::items`.
+  결과는 `Z2CTaskResult`로 클라이언트에 가고, 클라이언트는 태스크를 그대로 적용해 골드·가방을 표시한다.
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
     `Common::ToBytes`/`FromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).
@@ -84,7 +92,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
     구조체로 받는다(`PacketDispatcher<PacketId, TContext>`). 안쪽 패킷 본문에는 playerId·세션을 다시 싣지 않는다.
   - 바이트가 클라이언트(`Protocol.cs`)와 같아야 하므로 바꾸면 `ZoneTests`의 `PacketFormatTest`와 클라이언트를 같이 고친다.
 - 클라이언트 자동 확인: `godot --headless --path Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
-  (`monstersSeen`·`hits`·`kills`·`rejected=이유:수` 포함). 순회 중엔 사거리 안 몬스터를 자동으로 때린다.
+  (`monstersSeen`·`hits`·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
+  순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).
 - 리뷰 기록(`.review/`, `code-review/`), `STATUS.md`, `review.md`는 로컬 전용이다.
 - 이름 규칙: Core는 namespace `Core` 한 단이다(모듈은 폴더로만 나눈다, 2026-12-03). Common은 `Common`, 서버 실행 파일은
   전역 namespace. 한 단이라 뜻이 모호한 이름은 모듈을 붙인다(`PacketHeader`, `PacketBuffer`, `PacketDispatcher`, `LogEntry`, `LogProxy`).

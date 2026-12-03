@@ -57,10 +57,10 @@ Invoke-Sql ($admin + @('-d', $dbName, '-Q', "IF USER_ID('$dbUser') IS NULL CREAT
 # 스키마와 시드는 앱 계정으로 적용한다. 서버가 쓰는 권한만으로 충분한지가 여기서 드러난다.
 $app = @('-S', $Server, '-U', $dbUser, '-P', $dbPassword, '-d', $dbName, '-C', '-b', '-f', '65001')
 
-# 순서가 중요하다: mails·currencies 가 players.player_id 를 FK 로 참조한다.
+# 순서가 중요하다: mails·currencies·items 가 players.player_id 를 FK 로 참조한다.
 # unique_keys 는 RUID 검증 도구(WorldServer.exe --idtest)용이라 게임 스키마는 아니지만 같이 깐다.
 Write-Host '[setup-db] 스키마를 적용합니다.'
-foreach ($file in @('players', 'mails', 'currencies', 'unique_keys')) {
+foreach ($file in @('players', 'mails', 'currencies', 'items', 'unique_keys')) {
     Write-Host "[setup-db]   $file.sql"
     Invoke-Sql ($app + @('-i', (Join-Path $sqlDir "$file.sql")))
 }

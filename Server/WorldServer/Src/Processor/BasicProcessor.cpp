@@ -39,8 +39,8 @@ namespace
     // 근본 해결(페이징)은 범위 밖이라 로그만 남긴다.
     void FitMailsInFrame(Common::W2ZEnterZone& packet, const Core::SessionId clientSessionId)
     {
-        // 재화는 종류 수가 고정이라 먼저 자리를 잡아두고, 남는 예산을 우편에 준다(우편 개수 uint16 포함).
-        const size_t fixedBytes = SerializedBytes(packet.head, packet.currencies) + sizeof(uint16_t);
+        // 재화(종류 수 고정)와 가방(칸 수 상한, 300바이트 남짓)은 먼저 자리를 잡아두고, 남는 예산을 우편에 준다(우편 개수 uint16 포함).
+        const size_t fixedBytes = SerializedBytes(packet.head, packet.currencies, packet.items) + sizeof(uint16_t);
         const size_t maxBodyBytes = Core::PacketHeader::MaxBodySize();
         const size_t mailBudget = fixedBytes < maxBodyBytes ? maxBodyBytes - fixedBytes : 0;
 

@@ -7,13 +7,15 @@ bool PlayerInfo::LoadFrom(const Core::DbResult& dbResult)
     // **결과 집합 번호가 usp_players_load 의 SELECT 순서와 맺은 계약이다.** 콘텐츠가 늘면
     // 여기에 한 줄이 붙고, 번호는 이 함수 밖으로 나가지 않는다.
     return mailCache.LoadFrom(Core::SetAt(dbResult, 0))
-        && currencyCache.LoadFrom(Core::SetAt(dbResult, 1));
+        && currencyCache.LoadFrom(Core::SetAt(dbResult, 1))
+        && itemCache.LoadFrom(Core::SetAt(dbResult, 2));
 }
 
 void PlayerInfo::OutEnterZone(Common::W2ZEnterZone& packet) const
 {
     mailCache.OutEnterZone(packet);
     currencyCache.OutEnterZone(packet);
+    itemCache.OutEnterZone(packet);
 }
 
 bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) const
@@ -32,6 +34,10 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
 
         case Common::ETaskCategory::Currency:
             verified = currencyCache.Verify(task.payload);
+            break;
+
+        case Common::ETaskCategory::Item:
+            verified = itemCache.Verify(static_cast<Common::EItemTask>(Common::SubTaskOf(task.kind)), task.payload);
             break;
 
         default:
@@ -72,6 +78,10 @@ void PlayerInfo::ApplyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream, std:
 
         case Common::ETaskCategory::Currency:
             currencyCache.Apply(task.payload, GetPlayerId(), commands);
+            break;
+
+        case Common::ETaskCategory::Item:
+            itemCache.Apply(static_cast<Common::EItemTask>(Common::SubTaskOf(task.kind)), task.payload, GetPlayerId(), commands);
             break;
 
         default:

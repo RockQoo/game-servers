@@ -103,6 +103,12 @@ void CombatResolver::Resolve(const Clock::time_point now)
             LOG.Info(ELogCategory::Zone, "유닛 사망")
                 .KV("Zone", _zone.GetZoneId()).KV("Attacker", hit.attacker).KV("Target", hit.target)
                 .KV("Skill", std::to_underlying(hit.skill));
+
+            // 몬스터는 죽은 자리에 룻을 떨어뜨린다(같은 TICK 스레드라 LootSpawner 를 바로 부른다).
+            if (target->GetType() == Unit::EType::Monster)
+            {
+                _zone.Loots().Drop(static_cast<Common::EMonsterKind>(target->GetVariant()), target->GetPosition(), now);
+            }
         }
     }
 }

@@ -52,6 +52,7 @@ public:
     {
         Player,
         Monster,
+        Loot,
     };
 
     Unit(const Common::UnitId unitId, const EType type, const Common::ZoneId zoneId, const float x, const float y);

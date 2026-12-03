@@ -11,6 +11,7 @@
 | `players.sql` | `players` + `uk_players_name` + `usp_players_select` / `usp_players_upsert` |
 | `mails.sql` | `mails` + `ix_mails_player` + `usp_mails_select` / `usp_mails_upsert` / `usp_mails_delete` |
 | `currencies.sql` | `currencies` + `usp_currencies_select` / `usp_currencies_upsert` (감사 로그는 나중에 이 파일에 추가) |
+| `items.sql` | `items`(가방 묶음, item_id = 묶음이 처음 생길 때 발급한 RUID) + `ix_items_player` + `usp_items_upsert` |
 | `unique_keys.sql` | RUID 검증용 `id_tests` / `id_test_randoms` + 삽입 SP **(게임 스키마 아님)** |
 | `seed.sql` | 개발용 시드 계정 2만 4건 (비밀번호 전부 `0000`) |
 | `verify_unique_keys.sql` | 검증 결과 확인 쿼리 (중복/노드 분배/레인 분배/단편화) |
@@ -22,10 +23,10 @@
 ## 적용 순서 — FK 때문에 고정이다
 
 ```
-players  →  mails, currencies  →  (unique_keys)  →  seed
+players  →  mails, currencies, items  →  (unique_keys)  →  seed
 ```
 
-`mails`/`currencies`가 `players.player_id`를 FK로 참조하므로 `players.sql`이 먼저다.
+`mails`/`currencies`/`items`가 `players.player_id`를 FK로 참조하므로 `players.sql`이 먼저다.
 `unique_keys.sql`은 FK가 없어 순서에 제약이 없다.
 
 DB와 계정을 만드는 것부터 이 순서대로 적용하는 일은 `setup-db.ps1`이 한다(사용법은 저장소 루트 `README.md`의 "실행").

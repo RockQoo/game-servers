@@ -4,6 +4,7 @@
 #include "Unit/UnitContainer.h"
 #include "Zone/AoiGrid.h"
 #include "Zone/CombatResolver.h"
+#include "Zone/LootSpawner.h"
 #include "Zone/MonsterSpawner.h"
 
 #include "Server/Core/Src/Network/SessionHolder.h"
@@ -98,6 +99,10 @@ public:
     // 몬스터 자리들. 죽은 몬스터를 치우고 새 unitId 로 다시 세운다(TICK).
     [[nodiscard]] const MonsterSpawner& Spawner() const noexcept { return _spawner; }
 
+    // 바닥 룻. 몬스터가 죽으면 떨어지고 30초 뒤 치운다(TICK). 줍기는 PlayerLoot(BASIC)가 한다.
+    [[nodiscard]] LootSpawner& Loots() noexcept { return _loots; }
+    [[nodiscard]] const LootSpawner& Loots() const noexcept { return _loots; }
+
     // 존이 뜰 때 한 번(레인 시작 전). 존 가운데 둘레에 고르게 세운다. 다음 틱에 편입된다.
     void SpawnMonsters(const int32_t count);
 
@@ -133,6 +138,7 @@ private:
     AoiGrid::RwLocked _aoi;
     CombatResolver _combat{*this};
     MonsterSpawner _spawner{*this};
+    LootSpawner _loots{*this};
 
     std::mutex _crossingsMutex;
     std::vector<ZoneCrossing> _crossings;

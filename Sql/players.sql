@@ -139,8 +139,9 @@ GO
 -- 결과 집합 두 개를 순서대로 낸다:
 --   ① 우편  mail_id, title, body, send_ut, end_ut
 --   ② 재화  currency_type, amount
+--   ③ 가방  item_id, item_type, item_count
 --
--- 이 순서가 곧 계약이다 -- World 의 LoginProcessor 가 인덱스 0/1 로 꺼낸다. 집합을
+-- 이 순서가 곧 계약이다 -- World 의 PlayerInfo::LoadFrom 이 인덱스 0/1/2 로 꺼낸다. 집합을
 -- 추가할 일이 생기면 **뒤에 붙인다.** 중간에 끼우면 읽는 쪽이 조용히 밀린다.
 --
 -- **왜 usp_mails_select / usp_currencies_select 둘을 부르지 않고 SP 를 새로 만들었나**:
@@ -153,6 +154,7 @@ GO
 -- 여기서 읽은 잔액이 World 의 권위 캐시가 되고, 짝이 되는 usp_currencies_upsert 가
 -- 증감이 아니라 **절대값**을 쓰기 때문에 읽기 한 번의 오차가 다음 쓰기에서 확정된다
 -- (행을 놓치면 0 으로 캐시돼 잔액이 소멸한다). 우편은 놓쳐도 다시 받으면 되므로 그대로 둔다.
+-- 가방도 같은 이유로 NOLOCK 을 뺀다 -- 개수가 절대값으로 쓰이고, 묶음을 놓치면 그 아이템이 사라진다.
 --
 -- 조회라 0행이 정상이므로 @@ROWCOUNT 검사(⑤)만 없다. 나머지 골격은 쓰기 SP 와 같다.
 -- -----------------------------------------------------------------------------
@@ -183,6 +185,12 @@ BEGIN
           FROM dbo.currencies
          WHERE player_id = @player_id
          ORDER BY currency_type;
+
+        -- ③ 가방. 묶음을 만든 순서(item_id = RUID, 시간순)대로.
+        SELECT item_id, item_type, item_count
+          FROM dbo.items
+         WHERE player_id = @player_id
+         ORDER BY item_id;
 
         IF @is_trans_outside = 0 COMMIT TRANSACTION;
     END TRY

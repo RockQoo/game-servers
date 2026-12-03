@@ -48,6 +48,18 @@ namespace Common
         LoginNoZoneAvailable = 304,       // 인증은 됐는데 입장시킬 존이 아직 World에 붙지 않음
         LoginInProgress = 305,            // 같은 연결의 앞선 로그인이 아직 DB를 다녀오는 중
         LoginPreviousSessionClosing = 306,  // 같은 계정의 앞선 접속이 아직 퇴장 중(잠시 뒤 다시 보낸다)
+
+        // ---- Item (400 ~ 499) ----
+        BagFull = 400,          // 새 묶음을 만들 칸이 없다(Common::kMaxBagSlots)
+        ItemNotFound = 401,     // 그 itemId 묶음이 가방에 없다
+        UnknownItemType = 402,  // 알 수 없는 아이템 종류(None 포함)
+        InvalidItemCount = 403, // 개수가 1보다 작다
+
+        // ---- Loot (500 ~ 599) ----
+        LootNotFound = 500,      // 그 unitId 의 룻이 이 존에 없다(이미 사라졌거나 룻이 아니다)
+        LootTooFar = 501,        // 줍는 거리(Common::kPickupRange) 밖
+        LootAlreadyTaken = 502,  // 다른 사람이 먼저 주웠다(또는 막 사라지는 중)
+        ZoneTransferInProgress = 503,  // 존을 옮기는 중이라 줍지 않았다(룻은 그대로 남는다)
     };
 }
 

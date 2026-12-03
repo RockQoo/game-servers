@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Player/BagModel.h"
 #include "Player/CurrencyModel.h"
 #include "Player/MailModel.h"
 #include "Unit/Unit.h"
@@ -22,6 +23,7 @@ class ZoneUnitOfWork;
 //
 //   _wallet   -- 값 그대로.  BASIC 레인(owner = playerId) 전용
 //   _mailBox  -- RwLocked.    BASIC 레인(요청 처리) + TICK 레인(만료 삭제)
+//   _bag      -- RwLocked.    BASIC 레인(룻 줍기). 우편함과 같은 모양으로 둔다
 class Player final : public Unit
 {
 public:
@@ -34,7 +36,8 @@ public:
            const Common::PlayerId playerId, const Common::ZoneId zoneId,
            const float x, const float y,
            std::shared_ptr<MailModel::RwLocked> mailBox,
-           const std::vector<Common::CurrencyInfo>& currencies);
+           const std::vector<Common::CurrencyInfo>& currencies,
+           std::vector<Common::ItemInfo>&& items);
 
     [[nodiscard]] Common::PlayerId GetPlayerId() const noexcept
     {
@@ -61,6 +64,9 @@ public:
     [[nodiscard]] CurrencyModel& GetWallet() noexcept { return _wallet; }
     [[nodiscard]] const CurrencyModel& GetWallet() const noexcept { return _wallet; }
 
+    [[nodiscard]] BagModel::RwLocked& GetBag() noexcept { return _bag; }
+    [[nodiscard]] const BagModel::RwLocked& GetBag() const noexcept { return _bag; }
+
     // **패킷은 존이 여기로 내려보낸다**(Zone::Handle). 자기 것을 처리하고, 세계를 만지는
     // 일(브로드캐스트, 전송)은 zone 으로 되돌려 올린다 -- 그래서 zone 을 인자로 받는다.
     void Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload);
@@ -83,4 +89,5 @@ private:
 
     std::shared_ptr<MailModel::RwLocked> _mailBox;
     CurrencyModel _wallet;
+    BagModel::RwLocked _bag;
 };

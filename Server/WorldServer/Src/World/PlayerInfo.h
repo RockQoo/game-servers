@@ -2,6 +2,7 @@
 
 #include "Server/Core/Src/Db/DbCommand.h"
 #include "World/CurrencyCache.h"
+#include "World/ItemCache.h"
 #include "World/MailCache.h"
 #include "World/ZoneRegistry.h"
 
@@ -147,6 +148,7 @@ struct PlayerInfo
     // **여기 한 줄 + 그 파일 하나**이고 아래 세 함수는 위임 한 줄씩만 는다.
     MailCache mailCache;
     CurrencyCache currencyCache;
+    ItemCache itemCache;
 
     // 로그인 때 읽어온 DB 결과를 각 캐시에 나눠 준다. **결과 집합의 순서가 usp_players_load 의
     // SELECT 순서와 맺은 계약**이고, 그 계약을 아는 곳은 이 함수 하나다 -- SP 에 SELECT 를

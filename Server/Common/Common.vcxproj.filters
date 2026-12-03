@@ -8,6 +8,7 @@
   <ItemGroup>
     <ClInclude Include="Src\ContentLimit.h" />
     <ClInclude Include="Src\CurrencyInfo.h" />
+    <ClInclude Include="Src\ItemInfo.h" />
     <ClInclude Include="Src\MailInfo.h" />
     <ClInclude Include="Src\CurrencyType.h" />
     <ClInclude Include="Src\LogCategory.h" />

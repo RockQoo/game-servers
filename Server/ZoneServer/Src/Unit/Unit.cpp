@@ -27,7 +27,8 @@ bool Unit::IsDead() const
 Common::UnitAppearInfo Unit::Describe() const
 {
     static_assert(std::to_underlying(EType::Player) == std::to_underlying(Common::EUnitKind::Player)
-                  && std::to_underlying(EType::Monster) == std::to_underlying(Common::EUnitKind::Monster));
+                  && std::to_underlying(EType::Monster) == std::to_underlying(Common::EUnitKind::Monster)
+                  && std::to_underlying(EType::Loot) == std::to_underlying(Common::EUnitKind::Loot));
 
     int32_t hp = 0;
     int32_t maxHp = 0;

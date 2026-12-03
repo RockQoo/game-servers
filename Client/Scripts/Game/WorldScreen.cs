@@ -32,6 +32,8 @@ public partial class WorldScreen : Node, IPacketScreen
     private const double HeartbeatInterval = 1.0;    // 서 있어도 좌표를 다시 알리는 주기
     private const double PingInterval = 1.0;
     private const double AutoAttackInterval = 0.2;   // 자동 공격이 대상을 다시 고르는 주기
+    private const double PickupRetryInterval = 0.5;  // 같은 룻에 줍기를 다시 보내기까지(결과를 기다리는 동안)
+    private const float LootDetourRange = 25f;       // 자동 순회가 길을 벗어나 주우러 가는 거리
     private const float CharacterHeight = 1.7f;
     private const int PlayerMaxHp = 100;              // 서버 Common::kPlayerMaxHp
 
@@ -46,6 +48,10 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly Main main_;
     private readonly LoginInfo login_;
     private readonly Dictionary<long, Remote> others_ = [];
+    private readonly Dictionary<long, (LootView View, float X, float Y, ItemType Type)> loots_ = [];
+    private readonly Dictionary<long, double> pickupSentAt_ = [];
+    private readonly Dictionary<long, (ItemType Type, int Count)> bag_ = [];   // itemId -> 묶음(이번 접속에 바뀐 것만 안다)
+    private readonly SortedDictionary<int, int> pickupRejected_ = [];
     private readonly HashSet<long> othersSeen_ = [];
     private readonly HashSet<long> monstersSeen_ = [];
     private readonly double[] skillReadyAt_ = [0, 0];
@@ -79,6 +85,11 @@ public partial class WorldScreen : Node, IPacketScreen
     private bool greeted_;
     private int handoffs_;
     private int chatsReceived_;
+    private int lootsSeen_;
+    private int pickupsSent_;
+    private int pickedGold_;
+    private int pickedItems_;
+    private long gold_ = -1;   // 서버가 처음 알려 주기 전엔 모른다
 
     public WorldScreen(Main main, LoginInfo login)
     {
@@ -194,6 +205,14 @@ public partial class WorldScreen : Node, IPacketScreen
 
                 break;
 
+            case PacketId.Z2CTaskResult:
+                if (Packets.TryReadTaskResult(packet.Body, out var errorCode, out var requestPacketId, out var tasks))
+                {
+                    OnTaskResult(errorCode, requestPacketId, tasks);
+                }
+
+                break;
+
             case PacketId.Z2CEcho:
                 if (Packets.TryReadEcho(packet.Body, out var sentTicks))
                 {
@@ -250,6 +269,13 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         others_.Clear();
+        foreach (var loot in loots_.Values)
+        {
+            loot.View.QueueFree();
+        }
+
+        loots_.Clear();
+        pickupSentAt_.Clear();
 
         // 새 존은 내 좌표를 모른다. 바로 알려 그 존 사람들 화면에 내가 나타나게 한다.
         moveDirty_ = true;
@@ -277,6 +303,21 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         if (unit.UnitId == myId_)
         {
+            return;
+        }
+
+        if (unit.Kind == UnitKind.Loot)
+        {
+            if (!loots_.ContainsKey(unit.UnitId))
+            {
+                var type = (ItemType)unit.Variant;
+                var view = new LootView(type);
+                actors_.AddChild(view);
+                view.Position = ToWorld(unit.X, unit.Y);
+                loots_[unit.UnitId] = (view, unit.X, unit.Y, type);
+                lootsSeen_++;
+            }
+
             return;
         }
 
@@ -311,6 +352,116 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             other.View.QueueFree();
         }
+
+        if (loots_.Remove(unitId, out var loot))
+        {
+            loot.View.QueueFree();
+            pickupSentAt_.Remove(unitId);
+        }
+    }
+
+    /// <summary>
+    /// UnitOfWork 결과. 서버가 적용한 변경(태스크)을 그대로 내 상태에 적용한다 -- 골드는 새 잔액으로 덮고,
+    /// 아이템은 새 묶음이면 추가, 개수 변경이면 그 묶음의 개수를 덮는다. 실패면 오류 코드만 온다.
+    /// </summary>
+    private void OnTaskResult(int errorCode, ushort requestPacketId, List<Packets.TaskRecord> tasks)
+    {
+        var pickup = requestPacketId == (ushort)PacketId.C2ZPickup;
+        if (errorCode != 0)
+        {
+            if (pickup)
+            {
+                pickupRejected_[errorCode] = pickupRejected_.GetValueOrDefault(errorCode) + 1;
+            }
+
+            return;
+        }
+
+        foreach (var task in tasks)
+        {
+            switch (task.Kind)
+            {
+                case TaskKinds.CurrencyUpdate when TaskKinds.TryReadGold(task.Payload, out var gold, out var previous):
+                    var gained = gold - previous;
+                    gold_ = gold;
+                    if (pickup)
+                    {
+                        pickedGold_++;
+                        hud_.AddSystemLine($"골드 +{gained} (합계 {gold_})");
+                    }
+
+                    break;
+
+                case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task.Payload, out var itemId, out var type, out var count):
+                    bag_[itemId] = (type, count);
+                    OnItemPicked(pickup, type);
+                    break;
+
+                case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task.Payload, out var itemId, out var type, out var count):
+                    bag_[itemId] = (type, count);
+                    OnItemPicked(pickup, type);
+                    break;
+            }
+        }
+    }
+
+    private void OnItemPicked(bool pickup, ItemType type)
+    {
+        if (!pickup)
+        {
+            return;
+        }
+
+        pickedItems_++;
+        var total = bag_.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
+        hud_.AddSystemLine($"{LootView.NameOf(type)} 획득 (이번 접속 {total}개)");
+    }
+
+    /// <summary>
+    /// 줍는 거리 안의 룻에 줍기를 보낸다. 한 명만 받는지는 서버가 정한다 -- 거절되면 결과로 오고, 주워지면 사라짐 통지가 온다.
+    /// 결과를 기다리는 동안 같은 룻에 다시 보내지 않는다.
+    /// </summary>
+    private void TryPickupNearby(double now)
+    {
+        if (myHp_ <= 0 || main_.Link is not { Connected: true } link)
+        {
+            return;
+        }
+
+        // 서버 판정 거리보다 조금 안쪽에서만 보낸다(좌표가 서버에 닿기 전이면 거리 밖으로 거절된다).
+        const float reach = Pickup.Range - 0.5f;
+        foreach (var (lootId, loot) in loots_)
+        {
+            var dx = loot.X - x_;
+            var dy = loot.Y - y_;
+            if ((dx * dx) + (dy * dy) > reach * reach || now - pickupSentAt_.GetValueOrDefault(lootId, -10) < PickupRetryInterval)
+            {
+                continue;
+            }
+
+            pickupSentAt_[lootId] = now;
+            link.Send(PacketId.C2ZPickup, Packets.Pickup(lootId));
+            hud_.CountSent();
+            pickupsSent_++;
+        }
+    }
+
+    /// <summary>자동 순회 중 가까운 룻이 있으면 그쪽으로 간다. 없으면 null.</summary>
+    private (float X, float Y)? NearestLoot()
+    {
+        (float X, float Y)? best = null;
+        var bestDistance = LootDetourRange * LootDetourRange;
+        foreach (var loot in loots_.Values)
+        {
+            var distance = ((loot.X - x_) * (loot.X - x_)) + ((loot.Y - y_) * (loot.Y - y_));
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = (loot.X, loot.Y);
+            }
+        }
+
+        return best;
     }
 
     private void OnAttack(long attacker, long target, int damage, int targetHp)
@@ -496,6 +647,9 @@ public partial class WorldScreen : Node, IPacketScreen
             TryAttackNearest();
         }
 
+        // 줍기는 손으로 움직일 때도 저절로 한다(룻 위로 걸어가면 줍는다).
+        TryPickupNearby(now);
+
         UpdateCamera(dt);
         hud_.Refresh(x_, y_, serverX_, serverY_, rttMs_, others_.Count, tour_);
     }
@@ -559,14 +713,23 @@ public partial class WorldScreen : Node, IPacketScreen
 
         if (tour_)
         {
-            var (tx, ty) = TourPoints[tourIndex_];
-            var toPoint = new Vector2(tx - x_, ty - y_);
-            if (toPoint.Length() < 2f)
+            // 가까운 룻이 있으면 먼저 주우러 간다. 바로 위에 서면 멈춰서 줍기 결과를 기다린다.
+            if (NearestLoot() is { } loot)
             {
-                tourIndex_ = (tourIndex_ + 1) % TourPoints.Length;
+                var toLoot = new Vector2(loot.X - x_, loot.Y - y_);
+                direction = toLoot.Length() > 1f ? toLoot.Normalized() : Vector2.Zero;
             }
+            else
+            {
+                var (tx, ty) = TourPoints[tourIndex_];
+                var toPoint = new Vector2(tx - x_, ty - y_);
+                if (toPoint.Length() < 2f)
+                {
+                    tourIndex_ = (tourIndex_ + 1) % TourPoints.Length;
+                }
 
-            direction = toPoint.Normalized();
+                direction = toPoint.Normalized();
+            }
         }
         else if (!UiKit.Typing(GetViewport()))
         {
@@ -601,7 +764,10 @@ public partial class WorldScreen : Node, IPacketScreen
         $"zones={string.Join(">", zonesVisited_)} handoffs={handoffs_} othersSeen={othersSeen_.Count} " +
         $"chats={chatsReceived_} rttMs={rttMs_:F1} serverConfirmed={(!float.IsNaN(serverX_)).ToString().ToLowerInvariant()} " +
         $"monstersSeen={monstersSeen_.Count} attacks={attacksSent_} hits={hits_} kills={kills_} deaths={deaths_} " +
-        $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))}";
+        $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
+        $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} gold={gold_} " +
+        $"bag={string.Join(",", bag_.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"))} " +
+        $"pickupRejected={string.Join(",", pickupRejected_.Select(pair => $"{pair.Key}:{pair.Value}"))}";
 
     /// <summary>서버 <c>Common::EAttackReject</c>.</summary>
     private static string RejectName(byte reason) => reason switch

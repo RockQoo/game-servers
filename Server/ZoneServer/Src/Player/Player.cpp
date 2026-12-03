@@ -14,12 +14,14 @@ Player::Player(Core::SessionHolder& worldLink, const Core::SessionId clientSessi
                const Common::PlayerId playerId, const Common::ZoneId zoneId,
                const float x, const float y,
                std::shared_ptr<MailModel::RwLocked> mailBox,
-               const std::vector<Common::CurrencyInfo>& currencies)
+               const std::vector<Common::CurrencyInfo>& currencies,
+               std::vector<Common::ItemInfo>&& items)
     : Unit(Common::UnitId{playerId.Value()}, Unit::EType::Player, zoneId, x, y)
     , _worldLink(worldLink)
     , _clientSessionId(clientSessionId)
     , _mailBox(std::move(mailBox))
     , _wallet(currencies)
+    , _bag(std::move(items))
 {
     // 죽은 지 정해진 시간이 지나면 그 자리에서 스스로 일어난다.
     AddComponent<CombatComponent>(Common::kPlayerMaxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs});
@@ -161,6 +163,32 @@ void Player::RollbackUoW(const ZoneUnitOfWork& unitOfWork) noexcept
                         LOG.Error(ELogCategory::Zone, "재화 롤백 실패 -- 메모리와 DB가 어긋난다")
                             .KV("CurrencyType", static_cast<uint32_t>(currencyTask.Type()))
                             .KV("PrevValue", prevValue).KV("ErrorCode", static_cast<int32_t>(errorCode));
+                    }
+                }
+                break;
+
+            case Common::ETaskType::ItemAdd:
+                {
+                    // 새 묶음을 되돌리는 건 그 묶음을 지우는 것이다.
+                    const auto& info = static_cast<const AddItemTask&>(task).Info().New();
+                    if (const auto errorCode = _bag.WLock()->RemoveStack(info.itemId, sink);
+                        errorCode != EErrorCode::Success)
+                    {
+                        LOG.Error(ELogCategory::Zone, "아이템 추가 롤백 실패 -- 메모리와 DB가 어긋난다")
+                            .KV("ItemId", info.itemId).KV("ErrorCode", static_cast<int32_t>(errorCode));
+                    }
+                }
+                break;
+
+            case Common::ETaskType::ItemCount:
+                {
+                    // 개수는 재화처럼 이전 값을 그대로 되돌린다.
+                    const auto& countTask = static_cast<const ItemCountTask&>(task);
+                    if (const auto errorCode = _bag.WLock()->SetCount(countTask.ItemId(), countTask.Count().Prev(), sink);
+                        errorCode != EErrorCode::Success)
+                    {
+                        LOG.Error(ELogCategory::Zone, "아이템 개수 롤백 실패 -- 메모리와 DB가 어긋난다")
+                            .KV("ItemId", countTask.ItemId()).KV("ErrorCode", static_cast<int32_t>(errorCode));
                     }
                 }
                 break;

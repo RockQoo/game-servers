@@ -3,6 +3,7 @@
 #include "Server/Common/Src/PacketId.h"
 
 #include "Server/Common/Src/CurrencyInfo.h"
+#include "Server/Common/Src/ItemInfo.h"
 #include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
@@ -44,7 +45,8 @@ namespace Common
         W2ZEnterZoneHead head;
         std::vector<MailInfo> mails;
         std::vector<CurrencyInfo> currencies;
+        std::vector<ItemInfo> items;
 
-        SERIALIZE_FIELDS(head, mails, currencies)
+        SERIALIZE_FIELDS(head, mails, currencies, items)
     };
 }

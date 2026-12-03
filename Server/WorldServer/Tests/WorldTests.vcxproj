@@ -39,9 +39,11 @@
   <Import Project="$(RepoRoot)Server\Tests\ServerTests.props" />
   <ItemGroup>
     <ClCompile Include="MailPurchaseDbTest.cpp" />
+    <ClCompile Include="LootPickupDbTest.cpp" />
     <ClCompile Include="ZoneRegistryTest.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\MailCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\CurrencyCache.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\ItemCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\ZoneRegistry.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

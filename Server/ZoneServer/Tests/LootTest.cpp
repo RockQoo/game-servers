@@ -1,0 +1,269 @@
+#include <gtest/gtest.h>
+
+#include "Loot/Loot.h"
+#include "Monster/Monster.h"
+#include "Player/BagModel.h"
+#include "Player/Player.h"
+#include "Player/PlayerContext.h"
+#include "Player/PlayerLoot.h"
+#include "Player/PlayerTask.h"
+#include "Unit/CombatComponent.h"
+#include "Zone/Zone.h"
+
+#include "Server/Common/Src/ContentLimit.h"
+#include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Core/Src/Base/RUID.h"
+#include "Server/Core/Src/Network/SessionHolder.h"
+#include "Server/Core/Src/Task/UnitOfWork.h"
+
+// 룻과 가방. 가방은 BagModel 만으로(묶음 쌓기·칸 상한·태스크), 줍기는 실제 Zone 과 플레이어에 클라이언트와 같은
+// 패킷 바이트를 넣어 본다(거리, 한 명만, 골드·아이템이 들어가는 곳, 시간이 지나면 사라짐).
+// World 연결은 비워 둔다 -- 결과 패킷·World 보고는 나가지 않고 메모리 상태만 본다(DB 반영은 WorldTests).
+namespace
+{
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+    using Common::UnitId;
+
+    // 태스크 목록을 들여다보려고 연다(Core::UnitOfWork 는 목록을 protected 로 둔다).
+    class RecordingUnitOfWork final : public Core::UnitOfWork
+    {
+    public:
+        RecordingUnitOfWork()
+            : UnitOfWork(1, Core::kInvalidRUID)
+        {
+        }
+
+        [[nodiscard]] const TaskList& GetTasks() const noexcept { return Tasks(); }
+    };
+
+    class LootTestBase : public ::testing::Test
+    {
+    protected:
+        static void SetUpTestSuite()
+        {
+            if (!Core::Ruid::Initialized())
+            {
+                Core::Ruid::Init(150);
+            }
+        }
+    };
+
+    using BagModelTest = LootTestBase;
+
+    TEST_F(BagModelTest, FirstItemMakesAStackWithAnIdThenOnlyTheCountGrows)
+    {
+        BagModel bag({});
+        RecordingUnitOfWork first;
+        ASSERT_EQ(bag.AddItem(EItemType::Fur, 1, first), EErrorCode::Success);
+        ASSERT_EQ(first.GetTasks().size(), 1u);
+        ASSERT_EQ(first.GetTasks()[0]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemAdd));
+        const auto itemId = static_cast<const AddItemTask&>(*first.GetTasks()[0]).Info().New().itemId;
+        EXPECT_TRUE(itemId.IsValid()) << "처음 생긴 묶음은 RUID 를 받는다";
+
+        RecordingUnitOfWork second;
+        ASSERT_EQ(bag.AddItem(EItemType::Fur, 2, second), EErrorCode::Success);
+        ASSERT_EQ(second.GetTasks().size(), 1u);
+        ASSERT_EQ(second.GetTasks()[0]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemCount));
+        const auto& count = static_cast<const ItemCountTask&>(*second.GetTasks()[0]);
+        EXPECT_EQ(count.ItemId(), itemId) << "같은 종류는 새 id 없이 같은 묶음에 쌓인다";
+        EXPECT_EQ(count.Count().Prev(), 1);
+        EXPECT_EQ(count.Count().New(), 3);
+
+        EXPECT_EQ(bag.GetStackCount(), 1u);
+        EXPECT_EQ(bag.CountOf(EItemType::Fur), 3);
+    }
+
+    TEST_F(BagModelTest, FullStackSpillsIntoANewStackAndAFullBagChangesNothing)
+    {
+        BagModel bag({Common::ItemInfo{Common::ItemId{4097}, EItemType::Claw, Common::kMaxItemStack - 1}});
+        RecordingUnitOfWork spill;
+        ASSERT_EQ(bag.AddItem(EItemType::Claw, 3, spill), EErrorCode::Success);
+        ASSERT_EQ(spill.GetTasks().size(), 2u) << "남은 1칸을 채우고(개수 변경) 나머지 2개로 새 묶음";
+        EXPECT_EQ(spill.GetTasks()[0]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemCount));
+        EXPECT_EQ(spill.GetTasks()[1]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemAdd));
+        EXPECT_EQ(bag.GetStackCount(), 2u);
+        EXPECT_EQ(bag.CountOf(EItemType::Claw), Common::kMaxItemStack + 2);
+
+        // 칸을 다 채운다. 다른 종류는 같은 묶음에 쌓이지 않으므로 칸마다 다 찬 묶음을 둔다.
+        std::vector<Common::ItemInfo> full;
+        for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
+        {
+            full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(5000 + index)}, EItemType::Feather,
+                                            Common::kMaxItemStack});
+        }
+        BagModel fullBag(std::move(full));
+        RecordingUnitOfWork rejected;
+        EXPECT_EQ(fullBag.AddItem(EItemType::Feather, 1, rejected), EErrorCode::BagFull);
+        EXPECT_EQ(fullBag.AddItem(EItemType::Fur, 1, rejected), EErrorCode::BagFull);
+        EXPECT_TRUE(rejected.IsEmpty()) << "실패하면 아무것도 바꾸지 않는다";
+        EXPECT_EQ(fullBag.CountOf(EItemType::Feather), static_cast<int64_t>(Common::kMaxBagSlots) * Common::kMaxItemStack);
+
+        RecordingUnitOfWork invalid;
+        EXPECT_EQ(bag.AddItem(EItemType::None, 1, invalid), EErrorCode::UnknownItemType);
+        EXPECT_EQ(bag.AddItem(EItemType::Fur, 0, invalid), EErrorCode::InvalidItemCount);
+    }
+
+    class PickupTest : public LootTestBase
+    {
+    protected:
+        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y,
+                                                        std::vector<Common::ItemInfo> items = {})
+        {
+            auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
+                                                   Common::PlayerId{id}, Common::ZoneId{1}, x, y,
+                                                   std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
+                                                   std::vector<Common::CurrencyInfo>{}, std::move(items));
+            _zone.Units().AddUnit(player);
+            return player;
+        }
+
+        [[nodiscard]] UnitId AddLoot(const float x, const float y, const EItemType itemType, const int32_t amount)
+        {
+            const UnitId unitId{Core::Ruid::Create()};
+            _zone.Units().AddUnit(std::make_shared<Loot>(unitId, Common::ZoneId{1}, Common::Position{x, y}, itemType, amount));
+            return unitId;
+        }
+
+        void Pickup(Player& player, const UnitId loot)
+        {
+            const auto payload = Common::ToBytes(Common::C2ZPickup{.loot = loot});
+            _dispatcher.Dispatch(PacketId::C2ZPickup, PlayerContext{player, _zone, PacketId::C2ZPickup, payload}, payload);
+        }
+
+        void Tick(const Clock::time_point now) { _zone.Tick(UnitTickContext{0, 0.1f, now, &_zone}); }
+
+        [[nodiscard]] static int64_t Gold(const Player& player) { return player.GetWallet().Get(ECurrencyType::Gold); }
+
+        static PlayerPacketDispatcher MakeDispatcher()
+        {
+            PlayerPacketDispatcher dispatcher;
+            PlayerLoot::Register(dispatcher);
+            return dispatcher;
+        }
+
+        PlayerPacketDispatcher _dispatcher = MakeDispatcher();
+        Core::SessionHolder _worldLink;
+        Zone _zone{ZoneDef{Common::ZoneId{1}, 0.0f, 100.0f, 0.0f, 100.0f}, _worldLink};
+    };
+
+    TEST_F(PickupTest, GoldGoesToTheWalletItemsStackInTheBagAndTheLootIsGone)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+        const auto gold = AddLoot(11.0f, 10.0f, EItemType::None, 6);
+        const auto fur1 = AddLoot(10.0f, 11.0f, EItemType::Fur, 1);
+        const auto fur2 = AddLoot(10.0f, 12.0f, EItemType::Fur, 1);
+
+        Pickup(*player, gold);
+        Pickup(*player, fur1);
+        Pickup(*player, fur2);
+
+        EXPECT_EQ(Gold(*player), 6);
+        const auto bag = player->GetBag().RLock();
+        EXPECT_EQ(bag->GetStackCount(), 1u) << "두 번 주운 같은 종류는 묶음 하나";
+        EXPECT_EQ(bag->CountOf(EItemType::Fur), 2);
+        EXPECT_FALSE(_zone.Units().FindUnit(gold));
+        EXPECT_FALSE(_zone.Units().FindUnit(fur1));
+    }
+
+    TEST_F(PickupTest, FarMissingAndAlreadyTakenLootIsRefused)
+    {
+        const auto nearPlayer = AddPlayer(1, 10.0f, 10.0f);
+        const auto farPlayer = AddPlayer(2, 10.0f + Common::kPickupRange + 1.0f, 10.0f);
+        const auto loot = AddLoot(10.0f, 10.0f, EItemType::None, 3);
+
+        Pickup(*farPlayer, loot);
+        EXPECT_EQ(Gold(*farPlayer), 0) << "거리 밖";
+        EXPECT_TRUE(_zone.Units().FindUnit(loot)) << "거절되면 룻이 남는다";
+
+        Pickup(*nearPlayer, loot);
+        Pickup(*nearPlayer, loot);
+        EXPECT_EQ(Gold(*nearPlayer), 3) << "두 번째는 이미 없다";
+
+        Pickup(*nearPlayer, nearPlayer->GetUnitId());
+        EXPECT_EQ(Gold(*nearPlayer), 3) << "룻이 아닌 유닛은 주울 수 없다";
+    }
+
+    TEST_F(PickupTest, FullBagLeavesTheItemOnTheGround)
+    {
+        std::vector<Common::ItemInfo> full;
+        for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
+        {
+            full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(6000 + index)}, EItemType::Feather,
+                                            Common::kMaxItemStack});
+        }
+        const auto player = AddPlayer(1, 10.0f, 10.0f, std::move(full));
+        const auto loot = AddLoot(10.0f, 10.0f, EItemType::Claw, 1);
+
+        Pickup(*player, loot);
+        EXPECT_TRUE(_zone.Units().FindUnit(loot));
+        EXPECT_FALSE(_zone.Units().FindUnit(loot)->Get<LootComponent>()->IsTaken()) << "다른 사람이 주울 수 있게 남는다";
+    }
+
+    TEST_F(PickupTest, ManyPlayersRacingForOneLootGiveItToExactlyOne)
+    {
+        // 사람마다 자기 BASIC 레인에서 동시에 줍는다. 룻 칸의 잠금 안에서 먼저 표시한 한 명만 받아야 한다.
+        constexpr int32_t kRounds = 200;
+        constexpr int32_t kPlayers = 8;
+        std::vector<std::shared_ptr<Player>> players;
+        for (int32_t index = 0; index < kPlayers; ++index)
+        {
+            players.push_back(AddPlayer(100 + index, 50.0f, 50.0f));
+        }
+
+        for (int32_t round = 0; round < kRounds; ++round)
+        {
+            const auto loot = AddLoot(50.0f, 50.0f, EItemType::None, 1);
+            std::vector<std::jthread> threads;
+            for (const auto& player : players)
+            {
+                threads.emplace_back([this, player, loot] { Pickup(*player, loot); });
+            }
+        }
+
+        int64_t total = 0;
+        for (const auto& player : players)
+        {
+            total += Gold(*player);
+        }
+        EXPECT_EQ(total, kRounds) << "룻 하나에 골드 1 -- 합이 룻 수와 같아야 한 번씩만 주워졌다";
+    }
+
+    TEST_F(PickupTest, KilledMonsterDropsLootThatDisappearsAfterItsLifetime)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+        const auto monster = std::make_shared<Monster>(UnitId{Core::Ruid::Create()}, Common::ZoneId{1},
+                                                       Common::Position{12.0f, 10.0f}, MonsterSpecOf(Common::EMonsterKind::Bear));
+        _zone.Units().AddUnit(monster);
+        const auto start = Clock::now();
+        Tick(start);   // 편입
+
+        // 2단계(적용)를 거쳐 죽인다. 죽은 자리에 골드가 늘 떨어진다(아이템은 확률이라 세지 않는다).
+        (void)monster->Get<CombatComponent>().WLock()->TakeDamage(MonsterSpecOf(Common::EMonsterKind::Bear).maxHp - 1, start);
+        ASSERT_TRUE(_zone.Combat().Request(*player, monster->GetUnitId(), Common::ESkill::Melee,
+                                           *Common::SkillOf(Common::ESkill::Melee), start));
+        Tick(start);
+        ASSERT_TRUE(monster->IsDead());
+        const auto dropped = _zone.Loots().GetDroppedTotal();
+        ASSERT_GE(dropped, 1u);
+        EXPECT_EQ(_zone.Loots().GetActiveCount(), dropped);
+
+        Tick(start + 29s);
+        EXPECT_EQ(_zone.Loots().GetActiveCount(), dropped) << "30초 전에는 남아 있다";
+        Tick(start + 30s);
+        EXPECT_EQ(_zone.Loots().GetActiveCount(), 0u);
+        EXPECT_EQ(_zone.Loots().GetExpiredTotal(), dropped);
+    }
+
+    TEST_F(PickupTest, DropTableGivesMoreGoldForStrongerMonsters)
+    {
+        const auto chicken = LootSpawner::DropOf(Common::EMonsterKind::Chicken);
+        const auto cat = LootSpawner::DropOf(Common::EMonsterKind::Cat);
+        const auto bear = LootSpawner::DropOf(Common::EMonsterKind::Bear);
+        EXPECT_LT(chicken.gold, cat.gold);
+        EXPECT_LT(cat.gold, bear.gold);
+        EXPECT_EQ(chicken.item, EItemType::Feather);
+        EXPECT_EQ(cat.item, EItemType::Fur);
+        EXPECT_EQ(bear.item, EItemType::Claw);
+    }
+}

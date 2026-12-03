@@ -3,6 +3,7 @@
 
 #include "Player/Player.h"
 #include "Unit/CombatComponent.h"
+#include "Player/PlayerLoot.h"
 #include "Player/PlayerMail.h"
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
@@ -29,6 +30,7 @@ void PlayerStreamHandler::Init()
     // 일이 없어야 콘텐츠마다 파일을 나눈 의미가 있다.
     MoveComponent::RegisterHandlers(Table());
     PlayerMail::Register(Table());
+    PlayerLoot::Register(Table());
     CombatComponent::RegisterHandlers(Table());
 }
 

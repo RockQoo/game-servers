@@ -14,7 +14,11 @@ namespace Common
     {
         Player = 0,
         Monster = 1,
+        Loot = 2,      // 바닥에 떨어진 골드·아이템. 주우면(또는 시간이 지나면) 사라진다
     };
+
+    // 룻을 주울 수 있는 거리. 클라이언트도 이 안에서만 줍기를 보낸다.
+    inline constexpr float kPickupRange = 3.0f;
 
     // 몬스터 종류. 출현 통지(UnitAppearInfo::variant)에 실려 클라이언트가 모델을 고른다. 약·중·강 순서다.
     enum class EMonsterKind : uint8_t

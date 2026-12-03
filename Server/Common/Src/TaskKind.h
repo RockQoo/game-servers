@@ -22,6 +22,7 @@ namespace Common
         None = 0,
         Mail = 1,
         Currency = 2,
+        Item = 3,
     };
 
     // 세부 동작은 카테고리마다 따로 센다(카테고리가 다르면 값이 겹쳐도 무방하다).
@@ -37,6 +38,14 @@ namespace Common
     enum class ECurrencyTask : uint8_t
     {
         Updated = 1,
+    };
+
+    // 아이템은 겹쳐 쌓이므로 **묶음이 새로 생기는 것**과 **있는 묶음의 개수가 바뀌는 것**이 다르다.
+    // 새 묶음만 itemId(RUID)를 받고, 개수 변경은 그 id 를 가리킨다.
+    enum class EItemTask : uint8_t
+    {
+        Added = 1,
+        CountChanged = 2,
     };
 
     // 카테고리별 세부 동작 enum이 전부 다른 타입이라 템플릿으로 받는다 -- 호출부에서
@@ -61,6 +70,8 @@ namespace Common
         MailAdd        = MakeTaskKind(ETaskCategory::Mail, EMailTask::Added),
         MailDel        = MakeTaskKind(ETaskCategory::Mail, EMailTask::Removed),
         CurrencyUpdate = MakeTaskKind(ETaskCategory::Currency, ECurrencyTask::Updated),
+        ItemAdd        = MakeTaskKind(ETaskCategory::Item, EItemTask::Added),
+        ItemCount      = MakeTaskKind(ETaskCategory::Item, EItemTask::CountChanged),
     };
     [[nodiscard]] constexpr ETaskCategory CategoryOf(const uint16_t taskKind) noexcept
     {

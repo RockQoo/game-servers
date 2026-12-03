@@ -26,6 +26,7 @@ namespace Common
         C2ZMailBuy = 6,  // title/body/durationSec/price. 우편 지급 + 골드 차감을 한 트랜잭션으로
                          // 처리한다 -- 뒤(골드)에서 실패하면 앞(우편)이 역순으로 되돌아간다
         C2ZAttack = 7,   // 대상 unitId + 기술(근거리/원거리). 사거리·쿨다운·생존은 서버가 판정한다
+        C2ZPickup = 8,   // 룻 unitId. 거리·먼저 주운 사람은 서버가 판정하고 결과는 Z2CTaskResult(재화·아이템 태스크)
 
         // ---- Z2C : Zone -> 클라이언트 (1000 ~ 1999) ----
         Z2CEcho = 1001,          // C2ZEcho의 응답. 본문은 받은 것 그대로

@@ -154,23 +154,32 @@ namespace
         EXPECT_EQ(parsed.tasks[0].payload, result.tasks[0].payload);
     }
 
-    TEST(PacketFormatTest, EnterZoneIsHeadThenMailsThenCurrencies)
+    TEST(PacketFormatTest, EnterZoneIsHeadThenMailsThenCurrenciesThenItems)
     {
         const W2ZEnterZone enter{
             .head = W2ZEnterZoneHead{.zoneId = ZoneId{2}, .x = 1.0f, .y = 2.0f},
             .mails = {MailInfo{MailId{11}, "제목", "본문", 1000, 2000}},
             .currencies = {CurrencyInfo{ECurrencyType::Gold, 500}},
+            .items = {ItemInfo{ItemId{21}, EItemType::Fur, 7}},
         };
         EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f,
                                         uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"),
                                         int64_t{1000}, int64_t{2000},
-                                        uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500}));
+                                        uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500},
+                                        uint16_t{1}, int64_t{21}, static_cast<uint16_t>(EItemType::Fur), int32_t{7}));
 
         const auto parsed = RoundTrip(enter);
         EXPECT_EQ(parsed.head.zoneId, ZoneId{2});
         ASSERT_EQ(parsed.mails.size(), 1u);
         EXPECT_EQ(parsed.mails[0].body, "본문");
         EXPECT_EQ(parsed.currencies[0].amount, 500);
+        ASSERT_EQ(parsed.items.size(), 1u);
+        EXPECT_EQ(parsed.items[0].count, 7);
+    }
+
+    TEST(PacketFormatTest, PickupIsTheLootUnitId)
+    {
+        EXPECT_EQ(ToBytes(C2ZPickup{.loot = UnitId{99}}), Bytes(int64_t{99}));
     }
 
     TEST(PacketFormatTest, RelayEnvelopeIsFixedHeadThenRestAsIs)

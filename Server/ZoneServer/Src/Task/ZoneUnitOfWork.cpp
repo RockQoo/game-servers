@@ -100,6 +100,19 @@ std::vector<Common::TaskRecord> ZoneUnitOfWork::MakeTaskRecords() const
             }
             break;
 
+        case Common::ETaskType::ItemAdd:
+            // 새 묶음 전체(itemId·종류·개수). 받는 쪽은 그대로 가방에 넣는다.
+            writer << static_cast<const AddItemTask&>(*task).Info().New();
+            break;
+
+        case Common::ETaskType::ItemCount:
+            {
+                // itemId, 종류, 새 개수, 이전 개수. World 는 이전 개수로 캐시와 맞는지 보고, 클라이언트는 새 개수로 덮는다.
+                const auto& countTask = static_cast<const ItemCountTask&>(*task);
+                writer << countTask.ItemId() << countTask.ItemType() << countTask.Count().New() << countTask.Count().Prev();
+            }
+            break;
+
         case Common::ETaskType::None:
         default:
             LOG.Error(ELogCategory::Zone, "직렬화할 줄 모르는 태스크 -- 빈 본문으로 나간다")

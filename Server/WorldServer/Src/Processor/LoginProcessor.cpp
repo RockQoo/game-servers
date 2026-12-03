@@ -315,7 +315,8 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
 
     LOG.Info(ELogCategory::Db, "플레이어 콘텐츠 적재")
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId)
-        .KV("Mails", player->mailCache.Count()).KV("Currencies", player->currencyCache.Count());
+        .KV("Mails", player->mailCache.Count()).KV("Currencies", player->currencyCache.Count())
+        .KV("Items", player->itemCache.Count());
 
     PostSuccess(playerId);
 }

@@ -27,6 +27,9 @@ void Zone::Tick(const UnitTickContext& context)
     // 시체 치우기와 다시 세우기. 이번 틱에 죽은 몬스터는 아직 시체라 그대로 둔다.
     _spawner.Tick(context.now);
 
+    // 시간이 지난 바닥 룻을 치운다. 이번 틱에 죽은 몬스터의 룻은 방금 떨어졌으므로 남는다.
+    _loots.Tick(context.now);
+
     // 순회가 끝난 **뒤에** 확정한다 -- 이 줄이 위로 올라가면 병렬 순회 중에 대상 목록이
     // 바뀌고, 그 순간 raw 포인터가 매달린다.
     const auto changes = _unitContainer.OnEndTick();
