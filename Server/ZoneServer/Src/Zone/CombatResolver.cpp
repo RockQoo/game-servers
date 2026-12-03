@@ -84,6 +84,13 @@ void CombatResolver::Resolve(const Clock::time_point now)
             continue;
         }
 
+        // 같은 Resolve 에서 앞선 적중이 공격자를 죽였으면 그 공격자의 적중은 버린다(서로 죽이는 공격이 같은 틱에 판정된 경우).
+        // 존을 떠난 공격자는 판정 때 살아 있었으므로 그대로 들어간다.
+        if (const auto attacker = _zone.Units().FindUnit(hit.attacker); attacker && attacker->IsDead())
+        {
+            continue;
+        }
+
         const auto result = combat->WLock()->TakeDamage(hit.damage, now);
         if (!result)
         {

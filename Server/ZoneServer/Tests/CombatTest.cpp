@@ -6,6 +6,7 @@
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
 #include "Unit/CombatComponent.h"
+#include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
 
 #include "Server/Core/Src/Packet/ByteWriter.h"
@@ -403,5 +404,39 @@ namespace
         ASSERT_TRUE(_zone.Units().RemoveUnit(player->GetUnitId()));
         _zone.Tick(UnitTickContext{0, 0.1f, start + 4s, &_zone});
         EXPECT_FALSE(_zone.Aoi()->Contains(player->GetUnitId())) << "나간 틱에 격자에서도 빠진다";
+    }
+
+    // 서로 죽이는 공격이 같은 틱에 판정되면, 먼저 적용된 쪽이 상대를 죽이고 죽은 쪽의 적중은 버린다(리뷰 C1-06).
+    TEST_F(AttackTest, HitFromAnAttackerKilledEarlierInTheSameResolveIsDropped)
+    {
+        const auto first = AddPlayer(1, 10.0f, 10.0f);
+        const auto second = AddPlayer(2, 12.0f, 10.0f);
+        const auto now = Clock::now();
+        const Common::SkillSpec lethal{.range = 5.0f, .cooldownMs = 0, .damage = 1000};
+
+        ASSERT_TRUE(_zone.Combat().Request(*first, second->GetUnitId(), ESkill::Melee, lethal, now));
+        ASSERT_TRUE(_zone.Combat().Request(*second, first->GetUnitId(), ESkill::Melee, lethal, now)) << "판정 때는 둘 다 살아 있다";
+
+        _zone.Combat().Resolve(now);
+        EXPECT_TRUE(second->IsDead());
+        EXPECT_FALSE(first->IsDead()) << "먼저 죽은 공격자의 적중은 들어가지 않는다";
+    }
+
+    // 이동 요청을 기록한 뒤 틱 전에 죽으면 그 요청은 적용되지 않고, 부활 뒤에도 남지 않는다(리뷰 R05).
+    TEST_F(AttackTest, MoveRequestedBeforeDeathIsNotAppliedAfterIt)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.05f, start, &_zone});
+
+        player->Get<MoveComponent>().WLock()->RequestMove(20.0f, 10.0f);
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp, start);
+        _zone.Tick(UnitTickContext{0, 0.05f, start + 50ms, &_zone});
+        EXPECT_EQ(player->GetPosition().x, 10.0f) << "죽은 사람은 제자리다";
+
+        _zone.Tick(UnitTickContext{0, 0.05f, start + std::chrono::milliseconds{Common::kPlayerRespawnMs}, &_zone});
+        ASSERT_FALSE(player->IsDead());
+        _zone.Tick(UnitTickContext{0, 0.05f, start + std::chrono::milliseconds{Common::kPlayerRespawnMs} + 50ms, &_zone});
+        EXPECT_EQ(player->GetPosition().x, 10.0f) << "죽기 전 요청이 부활 뒤에 적용되지도 않는다";
     }
 }
