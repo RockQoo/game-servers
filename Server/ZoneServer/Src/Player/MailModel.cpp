@@ -68,11 +68,9 @@ EErrorCode MailModel::RemoveMail(const Common::MailId mailId, Core::UnitOfWork& 
         return EErrorCode::MailNotFound;
     }
 
-    // 지워진 원본을 통째로 실어둔다 -- 이게 없으면 삭제를 되돌릴 수 없다(제목/본문/기간이
-    // 사라진 우편이 부활한다).
-    // 지워진 원본이 Prev 다 -- 이게 없으면 삭제를 되돌릴 수 없다.
-    auto removed = it->second;
-    _mails.erase(it);
+    // 지워진 원본을 통째로 실어둔다(Prev) -- 이게 없으면 삭제를 되돌릴 수 없다(제목/본문/기간이
+    // 사라진 우편이 부활한다). 맵에서 빼면서 옮기므로 복사가 없다.
+    auto removed = std::move(_mails.extract(it).mapped());
 
     // 지워진 것이 마침 가장 이른 만기였을 수 있다 -- 그러면 다음 만기를 다시 찾는다.
     if (removed.endUt <= _nextExpireUt)

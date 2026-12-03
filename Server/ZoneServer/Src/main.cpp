@@ -198,7 +198,7 @@ int main(const int argc, char* argv[])
     {
         // 담당 존 목록만 인자로 받는다 -- 프로세스마다 달라야 하는 유일한 값이라, 그래야
         // 여러 존 프로세스가 같은 설정 파일을 공유할 수 있다.
-        auto config = LoadConfig(std::string(positional.size() > 1 ? positional[1] : "config/zone.cfg"), zones);
+        auto config = LoadConfig(std::string(positional.size() > 1 ? positional[1] : "config/zone.cfg"), std::move(zones));
 
         ZoneApp app(std::move(config));
         app.Run();

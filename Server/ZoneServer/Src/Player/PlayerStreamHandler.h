@@ -30,5 +30,5 @@ private:
     // 열지 않으므로 콘텐츠 파일로 뺄 것이 없다. UoW 를 여는 콘텐츠는 자기 파일을 갖는다
     // (PlayerMail 이 그 예).
     static void HandleMove(const PlayerContext& context, const Common::C2ZMove& packet);
-    static void HandleChat(const PlayerContext& context, const Common::C2ZChat& packet);
+    static void HandleChat(const PlayerContext& context, Common::C2ZChat&& packet);
 };

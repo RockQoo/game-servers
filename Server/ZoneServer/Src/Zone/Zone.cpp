@@ -246,16 +246,16 @@ bool Zone::Handle(const Common::PlayerId playerId, const PacketId packetId,
     return true;
 }
 
-void Zone::Fanout(const PacketId innerPacketId, const std::span<const byte> payload,
+void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
                   const Core::SessionId excludeClientSessionId) const
 {
     auto targets = _unitContainer.CollectClientSessionIds();
     std::erase(targets, excludeClientSessionId);
-    FanoutTo(std::move(targets), innerPacketId, payload);
+    FanoutTo(std::move(targets), innerPacketId, std::move(payload));
 }
 
-void Zone::FanoutTo(std::vector<Core::SessionId> targets, const PacketId innerPacketId,
-                    const std::span<const byte> payload) const
+void Zone::FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId innerPacketId,
+                    std::vector<byte>&& payload) const
 {
     const auto target = Ids().ZoneTarget(_def.zoneId);
     if (!target.broadcast.IsValid() || targets.empty())
@@ -266,7 +266,7 @@ void Zone::FanoutTo(std::vector<Core::SessionId> targets, const PacketId innerPa
     Core::PushMsg<Core::EProducerType::Broadcast>(
         EZoneMsg::Fanout, target.broadcast, target.broadcastOwner,
         FanoutBody{std::move(targets), innerPacketId,
-                   std::vector<byte>(payload.begin(), payload.end())});
+                   std::move(payload)});
 }
 
 void Zone::SendToClient(const Core::SessionId clientSessionId, const PacketId innerPacketId,

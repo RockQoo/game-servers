@@ -59,15 +59,13 @@ void AoiGrid::AppendUnits(const Cell cell, const Common::UnitId exclude, std::ve
 std::vector<Unit::SPtr> AoiGrid::Enter(const Unit::SPtr& unit, const float x, const float y)
 {
     const auto unitId = unit->GetUnitId();
-    if (_cellOfUnit.contains(unitId))
+    const auto cell = CellOf(x, y);
+    if (!_cellOfUnit.try_emplace(unitId, cell).second)
     {
         // 같은 유닛이 두 번 들어오지 않는다(편입은 한 번). 들어왔다면 위치만 맞추고, 그 차이는 다음 Move 가 알린다.
         return {};
     }
-
-    const auto cell = CellOf(x, y);
     Cells()[cell.row, cell.column].push_back(unit);
-    _cellOfUnit.emplace(unitId, cell);
 
     std::vector<Unit::SPtr> seen;
     ForEachCellAround(cell, std::nullopt, [&](const Cell around) { AppendUnits(around, unitId, seen); });

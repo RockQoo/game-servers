@@ -19,8 +19,8 @@ bool MailCache::LoadFrom(const Core::DbResultSet& rows)
     for (const auto& row : rows)
     {
         const auto mailIdValue = Core::GetInt64(row, 0);
-        const auto title = Core::GetString(row, 1);
-        const auto body = Core::GetString(row, 2);
+        auto title = Core::GetString(row, 1);
+        auto body = Core::GetString(row, 2);
         const auto sendUt = Core::GetInt64(row, 3);
         const auto endUt = Core::GetInt64(row, 4);
         if (!mailIdValue || !title || !body || !sendUt || !endUt)
@@ -32,7 +32,7 @@ bool MailCache::LoadFrom(const Core::DbResultSet& rows)
         // DB 에서 읽은 정수를 타입 있는 id 로 바꾸는 자리다 -- StrongId 생성자가 explicit 인
         // 덕분에 이 경계가 코드에 드러난다(그냥 흘러들어오지 않는다).
         const Common::MailId mailId{*mailIdValue};
-        _mails.emplace(mailId, Common::MailInfo{mailId, *title, *body, *sendUt, *endUt});
+        _mails.emplace(mailId, Common::MailInfo{mailId, std::move(*title), std::move(*body), *sendUt, *endUt});
     }
 
     return true;

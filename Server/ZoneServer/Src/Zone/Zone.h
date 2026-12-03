@@ -62,12 +62,13 @@ public:
 
     // 이 존 전원에게(채팅). **대상 목록을 여기서 만들어 BROADCAST 레인으로 넘긴다** -- 받는
     // 쪽이 컨테이너를 다시 보면 그 레인이 이 존의 락에 묶인다.
-    void Fanout(const PacketId innerPacketId, const std::span<const byte> payload,
+    // 본문은 가져간다(&&): 호출부가 막 만든 `ToBytes(...)` 를 복사 없이 레인 메시지로 옮긴다.
+    void Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
                 const Core::SessionId excludeClientSessionId = 0) const;
 
     // 정해진 사람들에게. 같은 BROADCAST 레인을 지나므로 존 안의 다른 통지와 보낸 순서가 지켜진다.
-    void FanoutTo(std::vector<Core::SessionId> targets, const PacketId innerPacketId,
-                  const std::span<const byte> payload) const;
+    void FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId innerPacketId,
+                  std::vector<byte>&& payload) const;
 
     // ── 시야(AOI) ── 어느 레인에서나 부른다(격자 읽기 잠금)
 

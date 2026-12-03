@@ -218,8 +218,7 @@ void BasicProcessor::OnGatewayLinkClosed(const Core::OwnerId& owner)
 
         RecvStreamBody body{};
         body.packetId = PacketId::G2WClientDisconnected;
-        const auto bytes = Common::ToBytes(disconnected);
-        body.payload.assign(bytes.begin(), bytes.end());
+        body.payload = Common::ToBytes(disconnected);
 
         Core::PushMsg<Core::EProducerType::Basic>(
             EWorldMsg::FromClientStream, GetProcessorId(), OwnerOf(clientSessionId), std::move(body));
@@ -283,8 +282,7 @@ void BasicProcessor::RemoveZoneLink(const Core::SessionId zoneSessionId)
 
         RecvStreamBody body{};
         body.packetId = PacketId::Z2WLeaveZoneDone;
-        const auto bytes = Common::ToBytes(done);
-        body.payload.assign(bytes.begin(), bytes.end());
+        body.payload = Common::ToBytes(done);
 
         Core::PushMsg<Core::EProducerType::Basic>(
             EWorldMsg::FromZoneStream, GetProcessorId(), Core::OwnerId{done.playerId.Value()}, std::move(body));

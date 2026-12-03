@@ -60,7 +60,7 @@ namespace
     // 같은지 확인하는 데만 쓴다. 요청 값을 그대로 깎으면 0원 구매가 된다.
     constexpr int64_t kMailBuyPriceGold = 100;
 
-    [[nodiscard]] Common::MailInfo MakeMailInfo(std::string title, std::string body, const int64_t durationSec)
+    [[nodiscard]] Common::MailInfo MakeMailInfo(std::string&& title, std::string&& body, const int64_t durationSec)
     {
         const auto nowUt = std::chrono::duration_cast<std::chrono::seconds>(
             std::chrono::system_clock::now().time_since_epoch()).count();
@@ -81,7 +81,7 @@ void PlayerMail::Register(PlayerPacketDispatcher& packetDispatcher)
     packetDispatcher.Register(&PlayerMail::HandleMailBuy);
 }
 
-void PlayerMail::HandleMailAdd(const PlayerContext& context, const Common::C2ZMailAdd& packet)
+void PlayerMail::HandleMailAdd(const PlayerContext& context, Common::C2ZMailAdd&& packet)
 {
     // 스코프를 벗어나는 순간 소멸자가 결말을 낸다 -- 성공이면 World와 클라이언트로 전송,
     // 실패면 역순 롤백. 별도의 커밋 호출이 없다.
@@ -119,7 +119,7 @@ void PlayerMail::HandleMailAdd(const PlayerContext& context, const Common::C2ZMa
     }
 
     if (const auto errorCode = mailBox->WLock()->AddMail(
-            MakeMailInfo(packet.title, packet.body, packet.durationSec), unitOfWork);
+            MakeMailInfo(std::move(packet.title), std::move(packet.body), packet.durationSec), unitOfWork);
         errorCode != EErrorCode::Success)
     {
         unitOfWork.SetError(errorCode);
@@ -152,7 +152,7 @@ void PlayerMail::HandleMailDel(const PlayerContext& context, const Common::C2ZMa
     }
 }
 
-void PlayerMail::HandleMailBuy(const PlayerContext& context, const Common::C2ZMailBuy& packet)
+void PlayerMail::HandleMailBuy(const PlayerContext& context, Common::C2ZMailBuy&& packet)
 {
     ZoneUnitOfWork unitOfWork(packet, &context.player);
 
@@ -197,7 +197,7 @@ void PlayerMail::HandleMailBuy(const PlayerContext& context, const Common::C2ZMa
     // 들어간 우편을 되돌려야 하고, 그게 이 프로젝트에서 역순 롤백이 실제로 밟히는
     // 유일한 경로다(단일 모델 요청은 실패 시점에 되돌릴 것이 없다).
     if (const auto errorCode = mailBox->WLock()->AddMail(
-            MakeMailInfo(packet.title, packet.body, packet.durationSec), unitOfWork);
+            MakeMailInfo(std::move(packet.title), std::move(packet.body), packet.durationSec), unitOfWork);
         errorCode != EErrorCode::Success)
     {
         unitOfWork.SetError(errorCode);

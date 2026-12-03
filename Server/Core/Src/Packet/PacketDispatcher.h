@@ -104,6 +104,21 @@ namespace Core
             };
         }
 
+        // 자유 함수가 패킷을 가져가는 경우(`TPacket&&`). 우편 제목·본문, 채팅 문장처럼 패킷 안의 문자열을
+        // 복사하지 않고 옮겨 간다.
+        template <typename TPacket>
+        void Register(void (* const function)(const TContext&, TPacket&&))
+        {
+            _handlers[TPacket::kPacketId] =
+                [function](const TContext& context, const std::span<const byte> payload)
+            {
+                if (auto packet = ParsePacket<TPacket>(payload))
+                {
+                    function(context, std::move(*packet));
+                }
+            };
+        }
+
         void Dispatch(const TPacketId id, const TContext& context, const std::span<const byte> payload) const
         {
             if (const auto it = _handlers.find(id); it != _handlers.end())

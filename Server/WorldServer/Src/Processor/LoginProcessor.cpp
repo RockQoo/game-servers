@@ -182,7 +182,7 @@ void LoginProcessor::CreatePlayer(const Core::SessionId clientSessionId, const s
     // 그 이름의 플레이어가 없다 -> **그 자리에서 만든다.** 실패가 아니라 정상 경로다
     // (Sql/players.sql). 이 서버에는 플레이어와 따로 노는 계정 개념이 없고, 이름 하나가
     // 곧 그 사람이다.
-    const auto storedHash = HashPassword(password);
+    auto storedHash = HashPassword(password);
     if (storedHash.empty())
     {
         // 빈 해시를 넣으면 그 플레이어는 영원히 로그인할 수 없게 된다 -- 만들지 않고 끊는다.
@@ -199,7 +199,7 @@ void LoginProcessor::CreatePlayer(const Core::SessionId clientSessionId, const s
     AutoSpCommands autoSpCommands(clientSessionId, true,
         this, &LoginProcessor::OnPlayerCreated, requestedPlayerId, playerName, password);
 
-    autoSpCommands.Add(Core::DbCommand{"dbo.usp_players_upsert", {requestedPlayerId, playerName, storedHash}});
+    autoSpCommands.Add(Core::DbCommand{"dbo.usp_players_upsert", {requestedPlayerId, playerName, std::move(storedHash)}});
 }
 
 void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const std::string& playerName,

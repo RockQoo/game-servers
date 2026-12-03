@@ -14,13 +14,13 @@ void UnitContainer::AddUnit(const Unit::SPtr& unit)
 
     {
         std::unique_lock lock(_unitsMutex);
-        _units[unitId] = unit;
+        _units.insert_or_assign(unitId, unit);
     }
 
     if (unit->IsPlayer())
     {
         std::unique_lock lock(_playersMutex);
-        _players[unitId] = unit;
+        _players.insert_or_assign(unitId, unit);
     }
 
     {
@@ -41,8 +41,7 @@ bool UnitContainer::RemoveUnit(const Common::UnitId unitId)
             return false;
         }
 
-        removed = found->second;
-        _units.erase(found);
+        removed = std::move(_units.extract(found).mapped());
     }
 
     if (removed->IsPlayer())

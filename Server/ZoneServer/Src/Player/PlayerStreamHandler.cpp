@@ -74,10 +74,10 @@ void PlayerStreamHandler::HandleMove(const PlayerContext& context, const Common:
     context.zone.NotifyNear(context.player.GetUnitId(), Common::Z2CMoveNotify{context.player.GetUnitId(), packet.move});
 }
 
-void PlayerStreamHandler::HandleChat(const PlayerContext& context, const Common::C2ZChat& packet)
+void PlayerStreamHandler::HandleChat(const PlayerContext& context, Common::C2ZChat&& packet)
 {
     Common::Z2CChatNotify notify;
-    notify.Set(static_cast<uint32_t>(context.player.GetClientSessionId()), packet.message);
+    notify.Set(static_cast<uint32_t>(context.player.GetClientSessionId()), std::move(packet.message));
 
     Common::AssertDirection<Common::Z2CChatNotify, Common::EPacketDirection::Z2C>();
     context.zone.Fanout(Common::Z2CChatNotify::kPacketId, Common::ToBytes(notify));
