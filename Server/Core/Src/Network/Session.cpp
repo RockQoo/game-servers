@@ -13,6 +13,9 @@ namespace Core
     {
         // 상대가 정상적으로 끊었다(수신 0바이트). OnClosed 에 넘기는 이유 값이다.
         constexpr DWORD kGracefulClose = WSAEDISCON;
+
+        // 다 보낸 송신 버퍼가 이보다 크면 용량을 놓는다(평소 묶음은 이보다 훨씬 작다).
+        constexpr size_t kKeptSendCapacity = 4 * 1024 * 1024;
     }
 
     Session::Session(IoWorker& worker, const SOCKET socket, const SessionId id, IPacketHandler& handler,
@@ -34,13 +37,8 @@ namespace Core
         }
 
         // 연결이 죽어 못 보낸 채로 남은 몫을 계측에서 뺀다. **안 빼면 전체 적체 카운터가
-        // 영영 안 내려간다.** 여기 올 때는 걸린 작업이 전부 끝난 뒤라 큐가 더 안 바뀐다.
-        size_t droppedBytes = 0;
-        for (const auto& frame : _sendQueue)
-        {
-            droppedBytes += frame.size();
-        }
-        SendStats::Instance().OnDropped(_sendQueue.size(), droppedBytes);
+        // 영영 안 내려간다.** 여기 올 때는 걸린 작업이 전부 끝났고 세션을 쥔 곳도 없어 버퍼가 더 안 바뀐다.
+        SendStats::Instance().OnDropped(_pendingFrames + _sendingFrames, _pending.size() + _sending.size());
     }
 
     void Session::Start()
@@ -98,7 +96,7 @@ namespace Core
             return;
         }
 
-        Enqueue(std::move(frame));
+        Enqueue(frame);
     }
 
     void Session::SendFrames(const std::span<const byte> frames)
@@ -109,27 +107,73 @@ namespace Core
         }
 
         // 이미 프레임이라 BuildFrame 을 거치지 않는다 -- 상한 검사도 만든 쪽이 이미 했다.
-        Enqueue(std::vector<byte>(frames.begin(), frames.end()));
+        Enqueue(frames);
     }
 
-    void Session::Enqueue(std::vector<byte> frame)
+    void Session::Enqueue(const std::span<const byte> frames)
     {
-        // 큐에 넣는 일(그리고 _sendQueue/_writing 접근)은 항상 워커 스레드에서 한다. SendPacket 을
-        // 어느 스레드에서 불렀든 상관없이, 이 덕분에 크로스 스레드 전송이 락 없이 안전하다.
-        _worker.Post([self = shared_from_this(), frame = std::move(frame)]() mutable
+        // 어느 스레드에서나 불린다. 잠금 안에서 붙이기만 하고, Flush 는 이미 들어가 있지 않을 때만 넣는다.
+        // 그래서 워커로 건너가는 일(Post)이 프레임마다가 아니라 묶음마다 한 번이다.
+        size_t queuedFrames = 0;
+        bool needFlush = false;
         {
-            const auto alreadyWriting = self->_writing;
-            const auto frameBytes = frame.size();
-            self->_sendQueue.push_back(std::move(frame));
+            const std::lock_guard<std::mutex> lock(_pendingMutex);
+            _pending.insert(_pending.end(), frames.begin(), frames.end());
+            ++_pendingFrames;
+            queuedFrames = ++_queuedFrames;
+            needFlush = !_flushPosted;
+            _flushPosted = true;
+        }
 
-            // 워커 스레드라 이 세션의 큐 길이는 여기서 정확하다. 합산만 프로세스 전역이다.
-            SendStats::Instance().OnEnqueue(self->_id, self->_sendQueue.size(), frameBytes);
+        SendStats::Instance().OnEnqueue(_id, queuedFrames, frames.size());
 
-            if (!alreadyWriting)
-            {
-                self->DoWrite();
-            }
-        });
+        if (needFlush)
+        {
+            _worker.Post([self = shared_from_this()] { self->Flush(); });
+        }
+    }
+
+    void Session::Flush()
+    {
+        // 워커 스레드. 먼저 표시를 내린다: 이 뒤에 붙는 것은 새 Flush 를 넣거나, 걸린 송신의 완료가 가져간다.
+        {
+            const std::lock_guard<std::mutex> lock(_pendingMutex);
+            _flushPosted = false;
+        }
+
+        // 송신이 걸려 있으면 그 완료(OnSent)가 그사이 쌓인 것을 한 번에 가져간다.
+        if (_writing)
+        {
+            return;
+        }
+        StartNextBatch();
+    }
+
+    void Session::StartNextBatch()
+    {
+        // 워커 스레드. _sending 은 비어 있다(처음이거나 앞 묶음이 다 나갔다).
+        if (_socket == INVALID_SOCKET)
+        {
+            // 닫혔다. 남은 것은 버퍼에 둔 채 소멸자가 계측에서 뺀다.
+            _writing = false;
+            return;
+        }
+
+        {
+            const std::lock_guard<std::mutex> lock(_pendingMutex);
+            std::swap(_pending, _sending);
+            _sendingFrames = _pendingFrames;
+            _pendingFrames = 0;
+        }
+
+        if (_sending.empty())
+        {
+            _writing = false;
+            return;
+        }
+
+        _sendOffset = 0;
+        DoWrite();
     }
 
     void Session::DoRead()
@@ -209,20 +253,21 @@ namespace Core
     {
         if (_socket == INVALID_SOCKET)
         {
-            // 이미 닫혔다. 남은 큐는 소멸자가 계측에서 뺀다.
+            // 이미 닫혔다. 남은 버퍼는 소멸자가 계측에서 뺀다.
             _writing = false;
             return;
         }
 
         _writing = true;
 
-        auto& front = _sendQueue.front();
         _sendOperation.ResetOverlapped();
         _sendOperation.keepAlive = shared_from_this();
 
+        // 묶음이 ULONG 을 넘을 만큼 크면 나눠 건다(나머지는 부분 완료와 같은 길로 다시 건다).
         WSABUF buffer{};
-        buffer.buf = reinterpret_cast<CHAR*>(front.data() + _sendOffset);
-        buffer.len = static_cast<ULONG>(front.size() - _sendOffset);
+        buffer.buf = reinterpret_cast<CHAR*>(_sending.data() + _sendOffset);
+        buffer.len = static_cast<ULONG>(std::min<size_t>(_sending.size() - _sendOffset,
+                                                         std::numeric_limits<ULONG>::max()));
 
         if (::WSASend(_socket, &buffer, 1, nullptr, 0, &_sendOperation, nullptr) == SOCKET_ERROR)
         {
@@ -246,24 +291,32 @@ namespace Core
         // **부분 완료면 나머지를 다시 건다.** TCP 겹친 송신은 보통 버퍼 전체가 나간 뒤 완료되지만,
         // 그것은 보장이 아니다. 남은 바이트를 버리면 받는 쪽 프레임이 깨진다.
         _sendOffset += bytesTransferred;
-        if (_sendOffset < _sendQueue.front().size())
+        if (_sendOffset < _sending.size())
         {
             DoWrite();
             return;
         }
 
-        SendStats::Instance().OnSent(_sendQueue.front().size());
-        _sendQueue.pop_front();
+        SendStats::Instance().OnSent(_sendingFrames, _sending.size());
+        {
+            const std::lock_guard<std::mutex> lock(_pendingMutex);
+            _queuedFrames -= _sendingFrames;
+        }
+        _sendingFrames = 0;
         _sendOffset = 0;
 
-        if (!_sendQueue.empty())
+        // 비우되 용량은 남긴다(맞바꿔 다시 쓰므로 재할당이 없다). 한 번 크게 밀렸던 묶음의 용량까지 들고 있지는 않는다.
+        if (_sending.capacity() > kKeptSendCapacity)
         {
-            DoWrite();
+            _sending = {};
         }
         else
         {
-            _writing = false;
+            _sending.clear();
         }
+
+        // 그사이 쌓인 것을 한 번에. 없으면 _writing 을 내린다.
+        StartNextBatch();
     }
 
     void Session::HandleClose(const std::error_code& ec)

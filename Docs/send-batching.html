@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>송신 묶기 -- 부하 500명에서 멈춘 원인과 해결</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
+    --bad: #cf222e; --bad-bg: #ffebe9; --good: #1a7f37; --good-bg: #dafbe1; --accent: #0969da; --code: #eff2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
+      --bad: #ff7b72; --bad-bg: #3c1618; --good: #56d364; --good-bg: #12261e; --accent: #4493f8; --code: #1f242c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
+  nav ol { margin: 0; padding-left: 20px; }
+  a { color: var(--accent); }
+  .answer { background: var(--card); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .good { color: var(--good); font-weight: 600; }
+  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 Consolas, monospace; }
+  pre { background: var(--code); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 Consolas, monospace; }
+  pre code { background: none; padding: 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .compare { grid-template-columns: 1fr; } }
+  .panel { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .panel.before { border-top: 4px solid var(--bad); }
+  .panel.after { border-top: 4px solid var(--good); }
+  .panel h3 { margin-top: 0; }
+  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .box { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .box b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .box.hot { background: var(--bad-bg); border-color: var(--bad); }
+  .box.ok { background: var(--good-bg); border-color: var(--good); }
+  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.2; padding: 3px 0; }
+  .arrow::before { content: "▼"; display: block; font-size: 11px; }
+  .bar { height: 14px; border-radius: 3px; background: var(--bad); }
+  .bar.good { background: var(--good); }
+  .barrow { display: grid; grid-template-columns: 150px 1fr 90px; gap: 10px; align-items: center; font-size: 13px; margin: 4px 0; }
+  .note { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>송신 묶기 -- 부하 500명에서 멈춘 원인과 해결</h1>
+<p class="sub">2026-12-03 · 몬스터 사냥·룻 줍기 부하 봇(Tools/StressBot) 500명에서 생긴 멈춤을 덤프로 찾아 고친 기록</p>
+
+<nav>
+  <ol>
+    <li><a href="#answer">30초 요약</a></li>
+    <li><a href="#symptom">증상</a></li>
+    <li><a href="#diagnosis">진단: 덤프 두 개 비교</a></li>
+    <li><a href="#structure">이전 구조와 개선된 구조</a></li>
+    <li><a href="#choice">왜 이 방식인가 (A안과 B안)</a></li>
+    <li><a href="#result">결과</a></li>
+    <li><a href="#remaining">남은 문제: Gateway → 클라이언트</a></li>
+    <li><a href="#howto">덤프 보는 법</a></li>
+  </ol>
+</nav>
+
+<h2 id="answer">1. 30초 요약</h2>
+<div class="answer">
+  봇 500명에서 이동 확인이 최대 187초 늦게 오는 멈춤이 있었습니다. 데드락을 의심해 World 덤프를 16초 간격으로 두 번 떴는데,
+  락을 기다리는 스레드는 0개였고 <b>World → Gateway 연결 하나의 송신 큐가 445만 → 1,313만 프레임</b>으로 늘고 있었습니다.
+  원인은 <b>프레임마다 I/O 스레드로 일을 넘기고(Post), 프레임마다 <code>WSASend</code>를 한 번씩</b> 부르던 송신 구조였습니다.
+  보내는 쪽은 잠금 안에서 버퍼에 이어 붙이기만 하고, I/O 스레드가 쌓인 것을 <b>한 번의 <code>WSASend</code>로</b> 보내도록 바꿨습니다.
+  같은 테스트(작은 프레임 20만 개)가 1,720ms → 150ms(약 11배), 500명 부하의 최대 멈춤이 187초 → 40초로 줄었습니다.
+  남은 멈춤은 Gateway가 클라이언트에게 여전히 프레임 하나씩 보내는 데서 옵니다.
+</div>
+
+<h2 id="symptom">2. 증상</h2>
+<table>
+  <tr><th>항목</th><th>봇 50·200명</th><th>봇 500명</th></tr>
+  <tr><td>끊김</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>이동 확인 최대 공백(STALL 기준 3초)</td><td class="num good">3초 미만</td><td class="num bad">187초</td></tr>
+  <tr><td>WorldServer 메모리</td><td class="num">수백 MB</td><td class="num bad">5.4 GB (계속 증가)</td></tr>
+  <tr><td>World BASIC 레인 쏠림</td><td>-</td><td>넣은 일 2.07억 중 레인 하나가 9,850만</td></tr>
+  <tr><td>새 클라이언트 로그인</td><td>정상</td><td class="bad">"로그인 응답이 없습니다"(서버 로그엔 로그인 성공)</td></tr>
+</table>
+<p class="note">STALL = 움직이는 봇이 서버의 자기 이동 확인을 3초 넘게 못 받은 것. Echo는 수신 스레드가 바로 돌려주므로 기준으로 쓰지 않는다.</p>
+
+<h2 id="diagnosis">3. 진단: 덤프 두 개 비교</h2>
+<p>
+  멈춤이 보일 때 WorldServer 전체 메모리 덤프를 <b>16초 간격으로 두 번</b> 떴습니다. 한 장만 보면 "잠깐 바빴던 것"과 "멈춘 것"을
+  가를 수 없습니다. 두 장의 스택이 같고 락에서 기다리면 데드락, 스택이 바뀌는데 큐만 커지면 병목입니다.
+</p>
+<table>
+  <tr><th>스레드</th><th>덤프 A</th><th>덤프 B (16초 뒤)</th></tr>
+  <tr><td>Basic#0~2, #5~7, Db#0~3, Timer#0</td><td>조건 변수 대기 (일 없음)</td><td>조건 변수 대기 (일 없음)</td></tr>
+  <tr><td>Basic#3, #4</td><td>대기</td><td class="bad"><code>HandleForwardToWorld → SendPacket → IoWorker::Post</code></td></tr>
+  <tr><td>Io#0</td><td class="bad"><code>Session::DoWrite → WSASend</code></td><td class="bad"><code>Session::DoWrite → WSASend</code></td></tr>
+  <tr><td>락(<code>AcquireSRWLock</code>·mutex)을 기다리는 스레드</td><td class="num good">0</td><td class="num good">0</td></tr>
+</table>
+
+<h3>Io#0이 보내던 세션 (SessionId 1 = Gateway 링크)의 송신 큐</h3>
+<div class="barrow"><span>덤프 A</span><div class="bar" style="width:34%"></div><span class="num">445만</span></div>
+<div class="barrow"><span>덤프 B (16초 뒤)</span><div class="bar" style="width:100%"></div><span class="num">1,313만</span></div>
+<p>
+  16초 동안 868만 프레임(초당 약 54만)이 쌓였습니다. 스레드들은 계속 움직이고 있으니 <b>데드락이 아니라 처리량 부족</b>이고,
+  큐에 상한이 없어 메모리가 끝없이 늘었습니다. 새 로그인 응답도 이 큐 맨 뒤에 섰기 때문에 클라이언트가 시간 초과를 냈습니다.
+</p>
+
+<h3>왜 이 연결 하나에 몰리나</h3>
+<p>
+  Zone은 이동 통지를 받는 사람마다 한 통씩 만들어 World로 보내고, World는 그것을 전부 Gateway로 넘깁니다. 서버 사이 연결은
+  하나뿐이라 접속자 전원의 통지가 <b>한 소켓, 한 I/O 스레드</b>로 모입니다. 프레임 하나는 20~40바이트로 작아서, 실제 바이트보다
+  프레임마다 드는 고정 비용(스레드 건너기 + 시스템 호출 + 완료 통지)이 처리량을 정했습니다.
+</p>
+
+<h2 id="structure">4. 이전 구조와 개선된 구조</h2>
+<p>
+  전제: game-servers의 I/O 스레드(<code>IoWorker</code>)는 <b>완료 포트 하나 + 스레드 하나</b>이고, 세션은 만들어질 때 워커 하나에
+  묶입니다. 그 세션의 수신 완료·송신 완료·종료는 전부 그 스레드에서만 돕니다. 그래서 세션 상태에 락이 없고, 별도의 네트워크
+  레인도 두지 않았습니다.
+</p>
+
+<div class="compare">
+  <div class="panel before">
+    <h3>이전: 프레임마다 Post, 프레임마다 WSASend</h3>
+    <div class="flow">
+      <div class="box"><b>Basic 레인</b>SendPacket(프레임 1개)</div>
+      <div class="arrow">프레임마다 IoWorker::Post (PostQueuedCompletionStatus)</div>
+      <div class="box hot"><b>IoWorker</b>deque&lt;vector&gt; 에 push_back</div>
+      <div class="arrow">걸린 송신이 없으면</div>
+      <div class="box hot"><b>IoWorker</b>WSASend(맨 앞 프레임 1개, WSABUF 1개)</div>
+      <div class="arrow">완료 통지</div>
+      <div class="box"><b>IoWorker</b>pop_front → 다음 프레임 1개 WSASend</div>
+    </div>
+    <p class="note">프레임 N개 = Post N번 + WSASend N번 + 완료 N번.</p>
+  </div>
+  <div class="panel after">
+    <h3>개선: 쌓인 것을 한 번에</h3>
+    <div class="flow">
+      <div class="box"><b>Basic 레인 (어느 스레드든)</b>SendPacket → 잠금 안에서 <code>_pending</code>에 이어 붙임</div>
+      <div class="arrow">Flush가 안 걸려 있을 때만 Post (묶음마다 1번)</div>
+      <div class="box ok"><b>IoWorker</b>Flush: <code>_pending</code> ↔ <code>_sending</code> 맞바꿈</div>
+      <div class="arrow">한 번에</div>
+      <div class="box ok"><b>IoWorker</b>WSASend(쌓인 바이트 전부)</div>
+      <div class="arrow">완료 통지</div>
+      <div class="box"><b>IoWorker</b>그사이 쌓인 것을 다시 맞바꿔 한 번에 WSASend</div>
+    </div>
+    <p class="note">프레임 N개 = Post 1번 + WSASend 1번 + 완료 1번 (보내는 동안 쌓인 만큼 묶인다).</p>
+  </div>
+</div>
+
+<h3>코드 (Core/Src/Network/Session.cpp)</h3>
+<div class="compare">
+<pre><code>// 이전: 프레임마다 워커로 넘긴다
+void Session::Enqueue(std::vector&lt;byte&gt; frame)
+{
+    _worker.Post([self, frame = std::move(frame)]() mutable
+    {
+        const auto alreadyWriting = self-&gt;_writing;
+        self-&gt;_sendQueue.push_back(std::move(frame));
+        if (!alreadyWriting)
+            self-&gt;DoWrite();   // front() 하나만 WSASend
+    });
+}</code></pre>
+<pre><code>// 개선: 붙이기만 하고, Flush 는 묶음마다 한 번
+void Session::Enqueue(std::span&lt;const byte&gt; frames)
+{
+    bool needFlush = false;
+    {
+        std::lock_guard lock(_pendingMutex);
+        _pending.insert(_pending.end(), frames.begin(), frames.end());
+        needFlush = !_flushPosted;
+        _flushPosted = true;
+    }
+    if (needFlush)
+        _worker.Post([self] { self-&gt;Flush(); });
+}</code></pre>
+</div>
+
+<h3>지킨 것</h3>
+<ul>
+  <li><b>순서</b>: 잠금 안에서 붙이므로 부른 순서 = 도착 순서. 여러 스레드가 동시에 보내도 스레드마다 순서가 지켜진다(테스트로 확인).</li>
+  <li><b>소유 원칙</b>: <code>WSASend</code>, <code>_writing</code>, 소켓 닫기는 여전히 IoWorker만 만진다. 새로 생긴 잠금은 "붙이기" 구간 하나뿐이다.</li>
+  <li><b>부분 완료</b>: <code>_sendOffset</code>으로 남은 바이트부터 다시 건다(이전과 같은 길).</li>
+  <li><b>메모리</b>: 두 버퍼를 맞바꿔 다시 쓰므로 평소엔 재할당이 없다. 한 번 크게 밀렸던 묶음(4MB 초과)의 용량은 다 보낸 뒤 놓는다.</li>
+  <li><b>계측</b>: <code>SendStats</code>(송신 적체 로그)는 묶음 단위로 빼도록 바꿨다. 다 보내면 0으로 돌아오는지 테스트로 확인.</li>
+</ul>
+
+<h2 id="choice">5. 왜 이 방식인가 (A안과 B안)</h2>
+<table>
+  <tr><th></th><th>A안: 부른 스레드가 바로 WSASend</th><th>B안: 붙이고, IoWorker가 WSASend (채택)</th></tr>
+  <tr><td>WSASend를 부르는 스레드</td><td>Basic 등 보내려는 스레드</td><td>세션이 묶인 IoWorker</td></tr>
+  <tr><td>지연</td><td>스레드 한 번 덜 건넘</td><td>묶음마다 한 번 건넘</td></tr>
+  <tr><td>세션 상태 소유</td><td class="bad">송신 상태를 두 스레드가 만짐 → 송신 상태 전체 잠금, 종료와 송신이 겹치는 자리를 새로 따져야 함</td><td class="good">"세션은 IoWorker만 만진다" 원칙 유지. 잠금은 붙이기 구간만</td></tr>
+  <tr><td>이번 병목 해결</td><td>해결</td><td>해결</td></tr>
+</table>
+<p>
+  둘 다 프레임마다 하던 Post·WSASend를 묶음 단위로 줄이지만, 이 저장소는 네트워크 레인을 두지 않는 대신 "세션은 I/O 스레드 하나가
+  소유한다"는 원칙으로 락을 없앴습니다. 그 원칙을 지키는 B안을 골랐습니다.
+</p>
+<p class="note">
+  흩어진 버퍼 여러 개를 WSABUF 배열로 한 번에 넘기는 gather 방식도 있습니다(복사 없음). 다만 프레임마다 하는 Post는 그대로 남아,
+  Post 횟수까지 줄이는 이어 붙이기 방식을 택했습니다(붙일 때 복사 1번).
+</p>
+
+<h2 id="result">6. 결과</h2>
+<h3>단위 테스트: 4개 스레드가 작은 프레임(본문 4바이트) 20만 개를 보낸다</h3>
+<p class="note"><code>NetworkTests</code> · <code>ManySmallFramesFromManyThreadsAreBatchedAndStatsReturnToZero</code>. 같은 테스트를 이전 코드로도 빌드해 3번 잼.</p>
+<div class="barrow"><span>이전</span><div class="bar" style="width:100%"></div><span class="num">1,720 ms</span></div>
+<div class="barrow"><span>개선</span><div class="bar good" style="width:8.7%"></div><span class="num">150 ms</span></div>
+
+<h3>부하: 봇 500명, 240초 (같은 조건)</h3>
+<table>
+  <tr><th>항목</th><th>이전</th><th>개선</th></tr>
+  <tr><td>이동 확인 최대 공백</td><td class="num bad">187초</td><td class="num">40초</td></tr>
+  <tr><td>봇이 받은 패킷 합</td><td class="num">1,490만</td><td class="num good">3,860만 (2.6배)</td></tr>
+  <tr><td>끊김</td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>전체 테스트 (12개 실행 파일)</td><td colspan="2">전부 통과, 빌드 경고 0</td></tr>
+</table>
+<p>World가 보내는 쪽은 풀렸고, 같은 시간에 2.6배를 전달했습니다. 하지만 STALL이 아직 남아 500명 판정은 실패입니다.</p>
+
+<h2 id="remaining">7. 남은 문제: Gateway → 클라이언트</h2>
+<p>같은 방법으로 GatewayServer 덤프를 5초 간격으로 두 번 떴습니다.</p>
+<ul>
+  <li>Gateway의 스레드는 I/O 스레드 2개(<code>io_threads = 2</code>)뿐이고, World에서 받은 중계를 풀어 클라이언트 소켓으로 보내는 일을 전부 한다.</li>
+  <li>두 덤프 모두 두 스레드가 클라이언트 세션으로 <code>WSASend</code> 중이었고, 그 묶음은 <b>프레임 1개, 20바이트</b>였다.</li>
+  <li>이유: 중계를 하나 받으면 바로 그 클라이언트로 넘기므로, 다음 프레임이 오기 전에 그 클라이언트 큐가 비어 묶일 것이 없다.
+      또 World 링크는 소켓 하나라 받는 처리 전부가 스레드 하나에 몰린다.</li>
+  <li>봇 전체가 받은 양(초당 약 16만 프레임)이 Gateway의 한계로 보이고, World는 그보다 많이 만들어 World → Gateway 큐가 다시 늘었다.</li>
+</ul>
+<table>
+  <tr><th>다음 후보</th><th>내용</th><th>비용 / 주의</th></tr>
+  <tr><td>Gateway I/O 스레드 늘리기</td><td><code>io_threads</code> 2 → 8 등</td><td>설정 한 줄. World 링크 수신은 여전히 스레드 하나</td></tr>
+  <tr><td>클라이언트 송신을 짧은 주기로 모으기</td><td>수 ms마다 Flush</td><td>그만큼 지연이 늘어남</td></tr>
+  <tr><td>보내는 양 줄이기</td><td>Zone이 틱마다 받는 사람별 이동 통지를 한 패킷에 모음</td><td>패킷 형식·클라이언트 수정. 효과가 가장 클 것으로 예상(측정 전)</td></tr>
+  <tr><td>송신 큐 상한(역압)</td><td>쌓인 양이 상한을 넘으면 처리</td><td>서버 사이 연결은 끊으면 전원이 영향 → 넘었을 때 처리를 따로 정해야 함</td></tr>
+</table>
+
+<h2 id="howto">8. 덤프 보는 법</h2>
+<h3>뜨기</h3>
+<p>
+  살아 있는 서버의 전체 메모리 덤프를 뜹니다(작업 관리자 → 프로세스 오른쪽 클릭 → "메모리 덤프 파일 만들기"도 같은 결과).
+  <b>몇 초 간격으로 두 장</b> 뜹니다.
+</p>
+<h3>Visual Studio</h3>
+<ol>
+  <li>파일 → 열기 → 파일로 <code>.dmp</code>를 열고 "네이티브 전용으로 디버그".</li>
+  <li>디버그 → 창 → <b>스레드</b>: 이름(<code>Basic#4</code>, <code>Io#0</code>)이 보인다(<code>SetThreadDescription</code>).</li>
+  <li>디버그 → 창 → <b>병렬 스택</b>: 같은 스택끼리 묶여 보인다. 락 대기(<code>AcquireSRWLock…</code>)에 몰려 있으면 데드락 의심.</li>
+  <li>스레드를 골라 호출 스택에서 프레임을 고르고 조사식에 <code>this-&gt;_pending</code> 등을 넣어 큐 크기를 본다.</li>
+</ol>
+<h3>WinDbg / cdb (명령)</h3>
+<pre><code>~*k 25                                    모든 스레드 스택 (스레드 이름 포함)
+~18s                                      18번 스레드로
+.frame 3                                  3번 프레임(예: Session::DoWrite)
+dx this-&gt;_id                              세션 id
+dx this-&gt;_sendingFrames                   보내는 중인 묶음의 프레임 수
+dx this-&gt;_pending._Mypair._Myval2._Mylast - this-&gt;_pending._Mypair._Myval2._Myfirst
+                                          쌓인 바이트 (덤프에선 size() 같은 함수 호출이 안 된다)</code></pre>
+<h3>판정</h3>
+<table>
+  <tr><th>두 장을 비교해 보이는 것</th><th>뜻</th></tr>
+  <tr><td>스택이 같고, 여러 스레드가 락을 기다린다</td><td>데드락: 누가 무엇을 쥐고 무엇을 기다리는지 짝을 찾는다</td></tr>
+  <tr><td>스택이 바뀌고, 큐만 커진다</td><td>병목: 그 스레드가 처리하는 일의 종류와 큐 길이를 본다</td></tr>
+</table>
+
+</main>
+</body>
+</html>

@@ -6,8 +6,8 @@ namespace Core
 {
     // 세션 송신 큐의 적체. **프로세스 전체 합**이라 세션을 순회하지 않는다.
     //
-    // **왜 필요한가**: 레인은 큐 길이가 통계에 그대로 찍히지만, Session::_sendQueue 는 세션이
-    // 묶인 I/O 워커 스레드 안에만 있어 밖에서 안 보인다. 그래서 부하에서 느릴 때 "수신이 밀렸나 송신이 밀렸나"를
+    // **왜 필요한가**: 레인은 큐 길이가 통계에 그대로 찍히지만, 세션의 송신 버퍼(Session::_pending·
+    // _sending)는 세션 안에만 있어 밖에서 안 보인다. 그래서 부하에서 느릴 때 "수신이 밀렸나 송신이 밀렸나"를
     // 가를 수단이 없었다. 소켓 단계를 레인으로 만들지 않아 생긴 유일한 실질 손해가 이것이고,
     // 이 클래스가 그 자리를 메운다.
     //
@@ -38,10 +38,10 @@ namespace Core
             RaisePeak(sessionId, static_cast<uint64_t>(queueDepth));
         }
 
-        // 한 장 실제로 나간 직후.
-        void OnSent(const size_t frameBytes) noexcept
+        // 묶음 하나(frameCount 장)가 실제로 다 나간 직후.
+        void OnSent(const size_t frameCount, const size_t frameBytes) noexcept
         {
-            _pendingFrames.fetch_sub(1, std::memory_order_relaxed);
+            _pendingFrames.fetch_sub(frameCount, std::memory_order_relaxed);
             _pendingBytes.fetch_sub(frameBytes, std::memory_order_relaxed);
         }
 

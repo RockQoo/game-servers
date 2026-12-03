@@ -2,6 +2,7 @@
 
 #include "TestSupport.h"
 
+#include "Server/Core/Src/Network/SendStats.h"
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Network/SessionManager.h"
 
@@ -173,6 +174,54 @@ namespace
                 << "프레임이 섞였거나 순서가 바뀌었다 thread=" << thread;
             ++nextPerThread[static_cast<size_t>(thread)];
         }
+    }
+
+    // 작은 프레임을 여러 스레드가 아주 많이 보낸다(서버 사이 중계처럼). 송신은 묶음으로 나가므로 전부 순서대로 도착하고,
+    // 다 나가면 송신 적체 계측(SendStats)이 0으로 돌아온다. 걸린 시간은 [SEND] 줄에 찍는다(판정은 하지 않음).
+    TEST_F(ServiceTest, ManySmallFramesFromManyThreadsAreBatchedAndStatsReturnToZero)
+    {
+        StartServer();
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(WaitUntil([&] { return _handler.opened.load() == 1; }));
+        const auto session = _handler.Session(0);
+
+        constexpr int32_t kThreads = 4;
+        constexpr int32_t kPerThread = 50'000;
+        const auto started = std::chrono::steady_clock::now();
+        std::vector<std::jthread> senders;
+        for (int32_t t = 0; t < kThreads; ++t)
+        {
+            senders.emplace_back([&, t] {
+                for (int32_t i = 0; i < kPerThread; ++i)
+                {
+                    const int32_t value = t * 1'000'000 + i;
+                    session->SendPacket(static_cast<uint16_t>(100 + t), std::as_bytes(std::span(&value, 1)));
+                }
+            });
+        }
+
+        std::array<int32_t, kThreads> nextPerThread{};
+        for (int32_t n = 0; n < kThreads * kPerThread; ++n)
+        {
+            const auto frame = client.ReceiveFrame();
+            ASSERT_TRUE(frame.has_value()) << "n=" << n;
+            const int32_t thread = frame->id - 100;
+            ASSERT_GE(thread, 0);
+            ASSERT_LT(thread, kThreads);
+            ASSERT_EQ(frame->payload.size(), sizeof(int32_t));
+            int32_t value{};
+            std::memcpy(&value, frame->payload.data(), sizeof(value));
+            ASSERT_EQ(value, thread * 1'000'000 + nextPerThread[static_cast<size_t>(thread)]) << "thread=" << thread;
+            ++nextPerThread[static_cast<size_t>(thread)];
+        }
+        const auto elapsed = std::chrono::steady_clock::now() - started;
+        senders.clear();
+
+        EXPECT_TRUE(WaitUntil([] { return Core::SendStats::Instance().PendingFrames() == 0; }))
+            << "남은 적체 " << Core::SendStats::Instance().PendingFrames();
+        std::cout << "[SEND] 프레임 " << kThreads * kPerThread << "개 "
+                  << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count() << "ms\n";
     }
 
     // 본문 크기가 상한을 넘는 헤더는 그 연결만 끊는다(서버는 계속 다른 연결을 받는다).

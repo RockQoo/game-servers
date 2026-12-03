@@ -10,8 +10,12 @@ namespace Core
     class IoWorker;
 
     // TCP 연결 하나. **소켓을 만지는 모든 코드는 이 세션이 묶인 I/O 워커 스레드에서만 돈다**
-    // (IoWorker 주석). 그래서 I/O 스레드가 읽는 중에도 어느 스레드에서든(특히 레인 스레드에서)
-    // SendPacket()을 부를 수 있다 -- 큐에 넣는 일 자체를 워커로 넘기기 때문이다.
+    // (IoWorker 주석). SendPacket()은 어느 스레드에서든(특히 레인 스레드에서) 부를 수 있다.
+    //
+    // 송신(적재는 누구나, 송신은 워커): SendPacket 은 잠금 안에서 프레임을 _pending 에 이어 붙이기만
+    // 한다. Flush 가 아직 안 걸려 있을 때만 워커에 Flush 를 하나 넣는다(묶음마다 한 번, 프레임마다가
+    // 아니다). 워커는 _pending 을 _sending 과 맞바꿔 쌓인 것 전부를 WSASend 한 번에 보내고, 그 완료에서
+    // 그사이 쌓인 것을 또 한 번에 보낸다. 잠금 안에서 붙이므로 부른 순서 = 도착 순서다.
     //
     // shared_ptr(enable_shared_from_this)로만 소유된다. 수신·송신 작업을 걸 때 자기 shared_ptr 을
     // 작업에 붙잡아 두므로(SessionOperation::keepAlive), 커널이 OVERLAPPED 를 들고 있는 동안 세션이
@@ -42,9 +46,8 @@ namespace Core
         // 붙인 덩어리여도 된다 -- 받는 쪽은 스트림에서 헤더를 읽어 자르므로 한 번에 왔든
         // 나눠 왔든 같다.
         //
-        // 같은 소켓으로 수백 통을 보내야 할 때(존의 팬아웃) SendPacket 을 그만큼 부르면
-        // 큐 항목과 송신 호출이 그 수만큼 생긴다. 미리 이어 붙여 한 번에 넣으면 둘 다
-        // 하나로 줄어든다.
+        // 송신은 어차피 묶여 나가므로, SendPacket 을 여러 번 부르는 것과의 차이는 잠금을 한 번만
+        // 잡는 정도다. 계측(SendStats)은 이것을 한 장으로 센다.
         void SendFrames(std::span<const byte> frames);
 
         // 패킷 id enum을 그대로 받는 오버로드. 호출부마다 static_cast<uint16_t>를 쓰던 것을
@@ -86,7 +89,9 @@ namespace Core
 
         void DoRead();
         void OnRecv(DWORD bytesTransferred, DWORD error);
-        void Enqueue(std::vector<byte> frame);
+        void Enqueue(std::span<const byte> frames);
+        void Flush();
+        void StartNextBatch();
         void DoWrite();
         void OnSent(DWORD bytesTransferred, DWORD error);
         void HandleClose(const std::error_code& ec);
@@ -105,9 +110,17 @@ namespace Core
         PacketBuffer _packetBuffer;
         SessionOperation _recvOperation{*this, &Session::OnRecv};
 
-        // 아래 넷은 I/O 워커 스레드에서만 만진다. 송신은 한 번에 하나만 건다(_sendQueue.front()).
-        std::deque<std::vector<byte>> _sendQueue;
-        size_t _sendOffset{0};   // front() 중 이미 나간 바이트. 부분 완료면 나머지를 다시 건다
+        // _pendingMutex 가 아래 넷을 지킨다(적재는 어느 스레드에서나).
+        std::mutex _pendingMutex;
+        std::vector<byte> _pending;   // SendPacket 이 이어 붙이는 곳
+        size_t _pendingFrames{0};     // _pending 안의 적재 수(SendPacket·SendFrames 한 번 = 1, 계측용)
+        size_t _queuedFrames{0};      // 아직 다 나가지 않은 적재 수(_pending + _sending, 계측용)
+        bool _flushPosted{false};     // 워커에 Flush 가 들어가 있다
+
+        // 아래 넷은 I/O 워커 스레드에서만 만진다. 송신은 한 번에 하나만 건다.
+        std::vector<byte> _sending;   // 보내는 중인 묶음. 다 나가면 비우고 _pending 과 맞바꾼다(용량은 남아 재할당 없음)
+        size_t _sendingFrames{0};
+        size_t _sendOffset{0};        // _sending 중 이미 나간 바이트. 부분 완료면 나머지를 다시 건다
         bool _writing{false};
         SessionOperation _sendOperation{*this, &Session::OnSent};
 
