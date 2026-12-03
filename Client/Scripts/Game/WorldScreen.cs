@@ -91,6 +91,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private const float MaxZoom = 4f;
     private float zoom_ = 2f;
     private bool tour_;
+    private bool gotoReached_;
     private int tourIndex_;
     private bool greeted_;
     private int handoffs_;
@@ -775,6 +776,20 @@ public partial class WorldScreen : Node, IPacketScreen
 
                 direction = toPoint.Normalized();
             }
+        }
+        else if (main_.Options.Goto is { } point && !gotoReached_)
+        {
+            // --goto=x,y: 그 자리까지 걸어가 멈춘다. 도착한 뒤에는 손으로 움직일 수 있다.
+            var toPoint = new Vector2(point.X - x_, point.Y - y_);
+            if (toPoint.Length() <= MoveSpeed * dt)
+            {
+                (x_, y_) = point;   // 마지막 한 걸음은 딱 맞춰 선다(넘어가 되돌아오며 떨지 않게)
+                moveDirty_ = true;
+                gotoReached_ = true;
+                return;
+            }
+
+            direction = toPoint;
         }
         else if (!UiKit.Typing(GetViewport()))
         {
