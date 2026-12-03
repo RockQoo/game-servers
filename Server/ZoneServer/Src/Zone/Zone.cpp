@@ -145,7 +145,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         for (const auto& unit : changes.entered)
         {
             // **고스트로 보이던 사람이 존 이동으로 들어왔다.** 자리에 진짜를 끼운다 -- 보던 사람은 계속 본다.
-            // 들어온 사람 자신은 입장 통지를 받고 시야를 다시 받으므로 둘레 전원을 보낸다.
+            // 들어온 사람 자신은 입장 통지를 받고 시야를 다시 받으므로 둘레 전원을 보낸다. 보던 사람에게는 사라짐 없이
+            // 출현 통지로 진짜의 지금 상태를 준다(고스트의 위치·HP는 마지막 조각 값이고, HP는 존을 옮기면 다시 찬다).
             if (const auto ghost = _ghosts.find(unit->GetUnitId()); ghost != _ghosts.end())
             {
                 _ghosts.erase(ghost);
@@ -155,6 +156,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     if (other->GetUnitId() != unit->GetUnitId())
                     {
                         addAppear(*unit, *other);
+                        addAppear(*other, *unit);
                     }
                 }
                 continue;

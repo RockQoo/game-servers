@@ -216,7 +216,7 @@ namespace
         EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
     }
 
-    // 존 이동 중인 사람의 고스트는 조각에서 빠져도 잠깐 남고, 그 사이 진짜로 들어오면 자리만 바뀐다(사라짐·출현이 없다).
+    // 존 이동 중인 사람의 고스트는 조각에서 빠져도 잠깐 남고, 그 사이 진짜로 들어오면 자리만 바뀐다(사라짐이 없다).
     TEST_F(GhostTest, HandingOffGhostIsSwappedForTheRealPlayerWithoutFlicker)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -232,7 +232,13 @@ namespace
         const auto arrived = AddPlayer(7, 101.0f, 50.0f);
         Tick();
         EXPECT_FALSE(Of(watcher).Lost(7)) << "고스트 자리에 진짜를 끼운다";
-        EXPECT_FALSE(Of(watcher).Saw(7)) << "보던 사람에게 다시 나타나지도 않는다";
+        // 보던 사람은 사라짐 없이 진짜의 지금 상태(위치·HP)를 출현 통지로 다시 받는다(리뷰 R04). 클라이언트는 이미
+        // 있는 유닛의 출현을 상태 갱신으로 처리한다.
+        ASSERT_TRUE(Of(watcher).Saw(7));
+        const auto real = arrived->Describe();
+        EXPECT_EQ(Of(watcher).appeared.back().position.x, 101.0f);
+        EXPECT_EQ(Of(watcher).appeared.back().hp, real.hp);
+        EXPECT_EQ(Of(watcher).appeared.back().maxHp, real.maxHp);
         EXPECT_FALSE(_zone.IsGhost(UnitId{7}));
         EXPECT_TRUE(Of(arrived).Saw(1)) << "들어온 사람은 둘레 전원을 다시 받는다";
         EXPECT_EQ(Of(watcher).MovesOf(7), (std::vector<float>{})) << "끼운 틱엔 움직임이 없다";
