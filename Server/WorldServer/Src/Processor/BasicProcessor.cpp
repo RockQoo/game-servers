@@ -37,7 +37,7 @@ namespace
     // 자르는 순서는 **mailId 내림차순 = 최신순**이다(RUID 는 시간순으로 커진다). 오래된 것이 잘리는 편이
     // 덜 이상하고, 잘린 우편도 DB 와 World 캐시에는 그대로 남아 있다 -- 존이 그 화면에 못 보여줄 뿐이다.
     // 근본 해결(페이징)은 범위 밖이라 로그만 남긴다.
-    void FitMailsInFrame(Common::W2ZEnterZone& packet)
+    void FitMailsInFrame(Common::W2ZEnterZone& packet, const Core::SessionId clientSessionId)
     {
         // 재화는 종류 수가 고정이라 먼저 자리를 잡아두고, 남는 예산을 우편에 준다(우편 개수 uint16 포함).
         const size_t fixedBytes = SerializedBytes(packet.head, packet.currencies) + sizeof(uint16_t);
@@ -62,7 +62,7 @@ namespace
         if (keep < packet.mails.size())
         {
             LOG.Warning(ELogCategory::Zone, "입장 본문이 상한을 넘어 오래된 우편을 잘라낸다")
-                .KV("ClientSessionId", packet.head.clientSessionId)
+                .KV("ClientSessionId", clientSessionId)
                 .KV("Total", packet.mails.size()).KV("Sent", keep);
             packet.mails.resize(keep);
         }
@@ -118,7 +118,6 @@ void BasicProcessor::RegistHandler()
 
     Regist(EWorldMsg::LoginSuccess,     &BasicProcessor::OnLoginSuccess);
 
-    RegisterZoneOwnerIds();
     RegisterPackets();
 }
 
@@ -137,62 +136,44 @@ Core::OwnerId BasicProcessor::OwnerOf(const Core::SessionId clientSessionId) con
     return Core::OwnerId{static_cast<int64_t>(clientSessionId)};
 }
 
-void BasicProcessor::RegisterZoneOwnerIds()
-{
-    // **존에서 오는 것은 전부 로그인 뒤라 주인이 playerId 다**(불변 규칙 3). 다만 값이
-    // 페이로드 어디에 있는지가 패킷마다 달라서 오프셋이 제각각이고, 봉투로 오는 것만
-    // 세션 id 라 뒤에서 캐시로 바꿔 준다.
-    _zoneOwnerIds.Register<Core::SessionId>(PacketId::Z2WRelay);  // RelayEnvelope 맨 앞 = 세션 id
-
-    // zoneId(4) + clientSessionId(8) 뒤가 playerId 다.
-    _zoneOwnerIds.Register<int64_t>(PacketId::Z2WZoneTransfer,
-                                    sizeof(uint32_t) + sizeof(uint64_t));
-
-    // 이 패킷은 맨 앞이 playerId 다(그 뒤가 requestId + 태스크 스트림).
-    _zoneOwnerIds.Register<int64_t>(PacketId::Z2WUnitOfWorkStream);
-
-    // 맨 앞이 playerId 다. UnitOfWork 스트림과 같은 주인이라 그 뒤에 차례로 처리된다.
-    _zoneOwnerIds.Register<int64_t>(PacketId::Z2WLeaveZoneDone);
-
-    // 봉투(PlayerStreamEnvelope) 맨 앞이 playerId 다. 같은 링크로 먼저 온 이동 요청 뒤에 처리된다.
-    _zoneOwnerIds.Register<int64_t>(PacketId::Z2WBouncedClientPacket);
-}
-
 // ── ② 주인 뽑기 ─────────────────────────────────────────────────────────────
 // **owner = 게이트웨이 세션 id.** 게이트웨이가 1대면 이 단계는 BASIC 스레드 하나만 쓴다.
 // 그래도 여기서 하는 이유는 소켓 스레드를 PlayerManager 락 뒤에 세우지 않기 위해서다
 // (클래스 주석의 측정 결과).
 void BasicProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const std::shared_ptr<const RecvStreamBody>& body)
 {
-    // 게이트웨이에서 오는 세 패킷은 모두 페이로드 맨 앞이 clientSessionId다.
-    const auto clientSessionId = Core::PeekOwnerId<Core::SessionId>(body->payload);
-    if (!clientSessionId)
+    // 게이트웨이에서 오는 것은 전부 G2WRelay 봉투다(클라이언트 패킷도, 접속 알림도).
+    const auto relay = body->packetId == PacketId::G2WRelay ? Common::UnwrapRelay(body->payload)
+                                                           : std::optional<Common::RelayView>{};
+    if (!relay)
     {
-        LOG.Warning(ELogCategory::Gateway, "ownerId를 읽을 수 없는 패킷, 버림")
+        LOG.Warning(ELogCategory::Gateway, "봉투를 읽을 수 없는 패킷, 버림")
             .KV("PacketId", static_cast<uint16_t>(body->packetId))
             .KV("PayloadSize", body->payload.size());
         return;
     }
+    const auto clientSessionId = static_cast<Core::SessionId>(relay->envelope.clientSessionId);
+    const auto innerPacketId = static_cast<PacketId>(relay->envelope.innerPacketId);
 
     // 이 Gateway 의 접속 목록을 이 레인에서 고친다(OnGatewayLinkClosed 가 쓴다).
-    if (body->packetId == PacketId::G2WClientConnected || body->packetId == PacketId::G2WClientDisconnected)
+    if (innerPacketId == PacketId::G2WClientConnected || innerPacketId == PacketId::G2WClientDisconnected)
     {
         const std::lock_guard lock(_gatewayClientsMutex);
         auto& clients = _gatewayClients[body->session ? body->session->Id() : Core::SessionId{}];
-        if (body->packetId == PacketId::G2WClientConnected)
+        if (innerPacketId == PacketId::G2WClientConnected)
         {
-            clients.insert(*clientSessionId);
+            clients.insert(clientSessionId);
         }
         else
         {
-            clients.erase(*clientSessionId);
+            clients.erase(clientSessionId);
         }
     }
 
     // **자기 자신에게 다시 넣는다.** 프로세서를 바꾸는 게 아니라 주인을 바꿔 스레드를 옮기는
     // 것이 목적이다 -- 여기서 비로소 접속자 수만큼 갈라진다. 본문은 복사하지 않고 같은 객체를 넘긴다.
     Core::PushMsg<Core::EProducerType::Basic>(
-        EWorldMsg::FromClientStream, GetProcessorId(), OwnerOf(*clientSessionId), body);
+        EWorldMsg::FromClientStream, GetProcessorId(), OwnerOf(clientSessionId), body);
 }
 
 // 존 링크도 같은 2단이다. **owner = 존 세션 id.**
@@ -207,23 +188,34 @@ void BasicProcessor::OnRecvZoneStream(const Core::OwnerId& /*owner*/, const std:
         return;
     }
 
-    const auto ownerId = _zoneOwnerIds.Find(body->packetId, body->payload);
-    if (!ownerId)
+    // 나머지는 전부 봉투다. 주인은 봉투 맨 앞에 있다: 클라이언트로 내려보낼 것(Z2WRelay)은 세션 id 라
+    // 캐시로 playerId 를 찾고, 사람 단위 봉투(Z2WPlayerStream)는 playerId 가 바로 실려 있다.
+    std::optional<Core::OwnerId> owner;
+    if (body->packetId == PacketId::Z2WRelay)
     {
-        LOG.Warning(ELogCategory::Zone, "ownerId를 읽을 수 없는 패킷, 버림")
+        if (const auto clientSessionId = Core::PeekOwnerId<Core::SessionId>(body->payload))
+        {
+            owner = OwnerOf(*clientSessionId);
+        }
+    }
+    else if (body->packetId == PacketId::Z2WPlayerStream)
+    {
+        if (const auto playerId = Core::PeekOwnerId<int64_t>(body->payload))
+        {
+            owner = Core::OwnerId{static_cast<int64_t>(*playerId)};
+        }
+    }
+
+    if (!owner)
+    {
+        LOG.Warning(ELogCategory::Zone, "봉투를 읽을 수 없는 패킷, 버림")
             .KV("PacketId", static_cast<uint16_t>(body->packetId))
             .KV("PayloadSize", body->payload.size());
         return;
     }
 
-    // Z2WRelay 만 봉투에 세션 id 가 실려 온다 -- 나머지는 이미 playerId 이거나 사람이
-    // 주인이 아니다.
-    const auto owner = body->packetId == PacketId::Z2WRelay
-                           ? OwnerOf(static_cast<Core::SessionId>(*ownerId))
-                           : Core::OwnerId{static_cast<int64_t>(*ownerId)};
-
     Core::PushMsg<Core::EProducerType::Basic>(
-        EWorldMsg::FromZoneStream, GetProcessorId(), owner, body);
+        EWorldMsg::FromZoneStream, GetProcessorId(), *owner, body);
 }
 
 
@@ -265,11 +257,11 @@ void BasicProcessor::OnGatewayLinkClosed(const Core::OwnerId& owner)
 
     for (const auto clientSessionId : clients)
     {
+        // Gateway 가 보냈을 것과 같은 봉투를 만든다.
         RecvStreamBody body{};
-        body.packetId = PacketId::G2WClientDisconnected;
-        body.payload = Common::ToBytes(Common::G2WClientDisconnected{
-            .clientSessionId = static_cast<uint64_t>(clientSessionId),
-        });
+        body.packetId = PacketId::G2WRelay;
+        body.payload = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(PacketId::G2WClientDisconnected),
+                                         Common::ToBytes(Common::G2WClientDisconnected{}));
 
         Core::PushMsg<Core::EProducerType::Basic>(
             EWorldMsg::FromClientStream, GetProcessorId(), OwnerOf(clientSessionId), std::move(body));
@@ -282,16 +274,16 @@ void BasicProcessor::OnGatewayLinkClosed(const Core::OwnerId& owner)
 
 void BasicProcessor::RegisterPackets()
 {
-    _gatewayDispatcher.Register(this, &BasicProcessor::HandleClientConnected);
-    _gatewayDispatcher.Register(this, &BasicProcessor::HandleClientDisconnected);
     _gatewayDispatcher.Register(this, &BasicProcessor::HandleFromClient);
+    _gatewayStreamDispatcher.Register(this, &BasicProcessor::HandleClientConnected);
+    _gatewayStreamDispatcher.Register(this, &BasicProcessor::HandleClientDisconnected);
 
     _zoneDispatcher.Register(this, &BasicProcessor::HandleZoneRegister);
     _zoneDispatcher.Register(this, &BasicProcessor::HandleForwardToWorld);
-    _zoneDispatcher.Register(this, &BasicProcessor::HandleZoneTransfer);
-    _zoneDispatcher.Register(this, &BasicProcessor::HandleUnitOfWorkStream);
-    _zoneDispatcher.Register(this, &BasicProcessor::HandleLeaveZoneDone);
-    _zoneDispatcher.Register(this, &BasicProcessor::HandleBouncedClientPacket);
+    _zoneDispatcher.Register(this, &BasicProcessor::HandleFromZonePlayer);
+    _zoneStreamDispatcher.Register(this, &BasicProcessor::HandleZoneTransfer);
+    _zoneStreamDispatcher.Register(this, &BasicProcessor::HandleUnitOfWorkStream);
+    _zoneStreamDispatcher.Register(this, &BasicProcessor::HandleLeaveZoneDone);
 }
 
 void BasicProcessor::DispatchFromGateway(const PacketId packetId, const Core::Session::SPtr& gatewaySession,
@@ -326,24 +318,25 @@ void BasicProcessor::RemoveZoneLink(const Core::SessionId zoneSessionId)
             continue;
         }
 
-        Common::Z2WLeaveZoneDone done{};
-        done.playerId = player->GetPlayerId();
-        done.clientSessionId = static_cast<uint64_t>(player->clientSessionId);
-        done.zoneId = player->GetZoneId();
-
+        // 존이 보냈을 것과 같은 봉투를 만든다.
+        const auto playerId = player->GetPlayerId();
         RecvStreamBody body{};
-        body.packetId = PacketId::Z2WLeaveZoneDone;
-        body.payload = Common::ToBytes(done);
+        body.packetId = PacketId::Z2WPlayerStream;
+        body.payload = Common::WrapPlayerStream(
+            playerId.Value(), static_cast<uint64_t>(player->clientSessionId),
+            static_cast<uint16_t>(PacketId::Z2WLeaveZoneDone),
+            Common::ToBytes(Common::Z2WLeaveZoneDone{.zoneId = player->GetZoneId()}));
 
         Core::PushMsg<Core::EProducerType::Basic>(
-            EWorldMsg::FromZoneStream, GetProcessorId(), Core::OwnerId{done.playerId.Value()}, std::move(body));
+            EWorldMsg::FromZoneStream, GetProcessorId(), Core::OwnerId{playerId.Value()}, std::move(body));
     }
 }
 
-void BasicProcessor::HandleClientConnected(const Core::Session::SPtr& gatewaySession,
-                                          const Common::G2WClientConnected& packet)
+void BasicProcessor::HandleClientConnected(const GatewayStreamContext& context,
+                                          const Common::G2WClientConnected& /*packet*/)
 {
-    const auto clientSessionId = packet.clientSessionId;
+    const auto clientSessionId = context.clientSessionId;
+    const auto& gatewaySession = context.gatewaySession;
 
     // **등록만 한다. 존 입장은 여기가 아니라 로그인 성공 시점이다**(CompleteLogin).
     // TCP 연결만으로 게임을 시작하던 예전 동작을 바꾼 지점이고, 그래서 이 시점의
@@ -354,10 +347,10 @@ void BasicProcessor::HandleClientConnected(const Core::Session::SPtr& gatewaySes
         .KV("ClientSessionId", clientSessionId);
 }
 
-void BasicProcessor::HandleClientDisconnected(const Core::Session::SPtr& /*gatewaySession*/,
-                                             const Common::G2WClientDisconnected& packet)
+void BasicProcessor::HandleClientDisconnected(const GatewayStreamContext& context,
+                                             const Common::G2WClientDisconnected& /*packet*/)
 {
-    const auto clientSessionId = packet.clientSessionId;
+    const auto clientSessionId = context.clientSessionId;
 
     const auto client = _playerManager->Get(clientSessionId);
     if (!client)
@@ -385,25 +378,41 @@ void BasicProcessor::HandleClientDisconnected(const Core::Session::SPtr& /*gatew
     // 지우면 늦게 온 UnitOfWork 가 "없는 사람"으로 버려져 DB 에 남지 않는다. 존은 그 사람의
     // 변경을 다 보낸 뒤 퇴장 완료를 보내고, 그걸 받은 HandleLeaveZoneDone 이 지운다.
 
-    Common::W2ZLeaveZone leave{};
-    leave.playerId = client->GetPlayerId();
-    leave.clientSessionId = clientSessionId;
-    Common::SendPacket(zoneLink->zoneSession, leave);
+    Common::SendPlayerStream(zoneLink->zoneSession, PacketId::W2ZPlayerStream, client->GetPlayerId(),
+                             clientSessionId, Common::W2ZLeaveZone{});
 
     LOG.Info(ELogCategory::Gateway, "클라이언트 접속 종료, 존의 퇴장 완료를 기다림")
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", client->GetPlayerId());
 }
 
-void BasicProcessor::HandleBouncedClientPacket(const Core::Session::SPtr& /*zoneSession*/,
-                                              const Common::Z2WBouncedClientPacket& packet)
+void BasicProcessor::HandleFromZonePlayer(const Core::Session::SPtr& zoneSession,
+                                         const Common::Z2WPlayerStream& packet)
+{
+    const ZoneStreamContext context{
+        .zoneSession = zoneSession,
+        .playerId = Common::PlayerId{packet.envelope.playerId},
+        .clientSessionId = static_cast<Core::SessionId>(packet.envelope.clientSessionId),
+    };
+    const auto innerPacketId = static_cast<PacketId>(packet.envelope.innerPacketId);
+
+    // 클라이언트 원본(C2Z)이면 존이 처리하지 못하고 되돌린 요청이다. 나머지는 존이 World 에 보낸 것(Z2W).
+    if (Common::DirectionOf(innerPacketId) == Common::EPacketDirection::C2Z)
+    {
+        BounceToCurrentZone(context, innerPacketId, packet.innerPayload);
+        return;
+    }
+
+    _zoneStreamDispatcher.Dispatch(innerPacketId, context, packet.innerPayload);
+}
+
+void BasicProcessor::BounceToCurrentZone(const ZoneStreamContext& context, const PacketId innerPacketId,
+                                         const std::span<const byte> innerPayload)
 {
     // **이 메시지는 그 사람의 레인(playerId)에서, 같은 링크로 먼저 온 이동 요청 뒤에 돈다.** 그래서
     // 여기서 보는 zoneId 는 이동이 끝난 뒤의 존(또는 되돌려진 원래 존)이다.
-    const auto& envelope = packet.stream.envelope;
-    const Common::PlayerId playerId{envelope.playerId};
+    const auto playerId = context.playerId;
     const auto player = _playerManager->Get(playerId);
-    if (!player || player->IsLeaving() ||
-        static_cast<uint64_t>(player->clientSessionId) != envelope.clientSessionId)
+    if (!player || player->IsLeaving() || player->clientSessionId != context.clientSessionId)
     {
         // 접속이 끊겼다. 요청한 사람이 없으므로 버린다.
         LOG.Info(ELogCategory::Zone, "되돌아온 요청의 주인이 접속 중이 아니라 버림").KV("PlayerId", playerId);
@@ -420,27 +429,24 @@ void BasicProcessor::HandleBouncedClientPacket(const Core::Session::SPtr& /*zone
 
     LOG.Debug(ELogCategory::Zone, "되돌아온 요청을 지금 존으로 다시 넣음")
         .KV("PlayerId", playerId).KV("ZoneId", player->GetZoneId());
-    zoneLink->zoneSession->SendPacket(
-        PacketId::W2ZPlayerStream,
-        Common::WrapPlayerStream(envelope.playerId, envelope.clientSessionId, envelope.innerPacketId,
-                                 packet.stream.innerPayload));
+    Common::SendPlayerStream(zoneLink->zoneSession, PacketId::W2ZPlayerStream, playerId, context.clientSessionId,
+                             innerPacketId, innerPayload);
 }
 
-void BasicProcessor::HandleLeaveZoneDone(const Core::Session::SPtr& zoneSession,
-                                        const Common::Z2WLeaveZoneDone& packet)
+void BasicProcessor::HandleLeaveZoneDone(const ZoneStreamContext& context, const Common::Z2WLeaveZoneDone& packet)
 {
-    const auto clientSessionId = static_cast<Core::SessionId>(packet.clientSessionId);
+    const auto clientSessionId = context.clientSessionId;
     const auto player = _playerManager->Get(clientSessionId);
 
     // 핸드오프로 떠난 존도 퇴장 완료를 보낸다 -- 그건 접속 종료와 상관없으므로 무시한다.
     // 퇴장 중이고, 응답한 존이 지금 그 사람이 있는 존·채널일 때만 끝난 것이다. 그 존이 이미 끊겼으면
     // (RemoveZoneLink 가 대신 만든 응답) 연결을 비교할 수 없으니 zoneId 만 본다.
-    if (!player || !player->IsLeaving() || player->GetPlayerId() != packet.playerId ||
+    if (!player || !player->IsLeaving() || player->GetPlayerId() != context.playerId ||
         player->GetZoneId() != packet.zoneId)
     {
         return;
     }
-    if (_zoneRegistry->Find(player->GetZoneKey()) && !IsFromCurrentZone(*player, zoneSession))
+    if (_zoneRegistry->Find(player->GetZoneKey()) && !IsFromCurrentZone(*player, context.zoneSession))
     {
         return;
     }
@@ -448,12 +454,27 @@ void BasicProcessor::HandleLeaveZoneDone(const Core::Session::SPtr& zoneSession,
     ReleaseZone(*player);
     _playerManager.WLock()->Remove(clientSessionId);
     LOG.Info(ELogCategory::Gateway, "퇴장 완료, 캐시를 지움")
-        .KV("ClientSessionId", clientSessionId).KV("PlayerId", packet.playerId);
+        .KV("ClientSessionId", clientSessionId).KV("PlayerId", context.playerId);
 }
 
 void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
                                      const Common::G2WRelay& packet)
 {
+    const auto innerPacketId = static_cast<PacketId>(packet.envelope.innerPacketId);
+
+    // 접속 알림(G2W)은 Gateway 가 직접 실은 것이다. 클라이언트는 이 대역을 실을 수 없다(Gateway 가 거른다).
+    if (Common::DirectionOf(innerPacketId) == Common::EPacketDirection::G2W)
+    {
+        _gatewayStreamDispatcher.Dispatch(
+            innerPacketId,
+            GatewayStreamContext{
+                .gatewaySession = gatewaySession,
+                .clientSessionId = static_cast<Core::SessionId>(packet.envelope.clientSessionId),
+            },
+            packet.innerPayload);
+        return;
+    }
+
     // Gateway 가 이미 걸렀지만 여기서도 본다 -- 다른 Gateway 구현이나 직접 접속 테스트처럼
     // 그 홉을 안 거친 경로가 있고, 봉투 안쪽은 이 시점에 처음 열린다.
     if (!Common::IsClientPacket(packet.envelope.innerPacketId))
@@ -463,8 +484,6 @@ void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
             .KV("InnerPacketId", packet.envelope.innerPacketId);
         return;
     }
-
-    const auto innerPacketId = static_cast<PacketId>(packet.envelope.innerPacketId);
 
     // **C2W 대역만 World가 끝점이다.** 봉투를 벗겨 직접 처리하고 존으로 넘기지 않는다.
     // 대역으로 가르므로 로그인 말고 다른 C2W 패킷이 생겨도 이 분기는 그대로다.
@@ -506,10 +525,8 @@ void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
 
     // **봉투를 다시 씌운다** -- 안쪽 내용은 여전히 해석하지 않지만, 존의 BASIC 레인은
     // 주인이 playerId 라 그 값이 봉투에 실려 있어야 한다. World 는 이미 알고 있다.
-    zoneLink->zoneSession->SendPacket(
-        PacketId::W2ZPlayerStream,
-        Common::WrapPlayerStream(client->GetPlayerId().Value(), packet.envelope.clientSessionId,
-                                 packet.envelope.innerPacketId, packet.innerPayload));
+    Common::SendPlayerStream(zoneLink->zoneSession, PacketId::W2ZPlayerStream, client->GetPlayerId(),
+                             packet.envelope.clientSessionId, innerPacketId, packet.innerPayload);
 }
 
 void BasicProcessor::HandleZoneRegister(const Core::Session::SPtr& zoneSession,
@@ -544,20 +561,19 @@ void BasicProcessor::HandleForwardToWorld(const Core::Session::SPtr& /*zoneSessi
     client->gatewaySession->SendPacket(PacketId::W2GRelay, packet.raw);
 }
 
-void BasicProcessor::HandleZoneTransfer(const Core::Session::SPtr& zoneSession,
-                                       const Common::Z2WZoneTransfer& transfer)
+void BasicProcessor::HandleZoneTransfer(const ZoneStreamContext& context, const Common::Z2WZoneTransfer& transfer)
 {
     // **지금 그 존에 있는 그 사람의 요청만 받는다.** 접속이 끊긴 뒤 늦게 도착한 요청을
     // 그대로 처리하면, 퇴장 통지는 이미 원래 존으로 나갔으므로 대상 존에 빈 모델의 Player가
     // 만들어져 영영 남는다(같은 사람이 재로그인해 그 존에 들어가면 그 유령을 그대로 쓴다).
     // 이미 처리한 이동의 늦은 사본도 같은 검사로 걸러진다 -- 그때는 zoneId 가 이미 바뀌어 있다.
     // 접속이 끊겨 퇴장 완료를 기다리는 사람도 옮기지 않는다 -- 퇴장 지시는 지금 존으로 나갔다.
-    const auto player = _playerManager->Get(transfer.clientSessionId);
-    if (!player || player->IsLeaving() || player->GetPlayerId() != transfer.playerId ||
-        player->GetZoneId() != transfer.zoneId || !IsFromCurrentZone(*player, zoneSession))
+    const auto player = _playerManager->Get(context.clientSessionId);
+    if (!player || player->IsLeaving() || player->GetPlayerId() != context.playerId ||
+        player->GetZoneId() != transfer.zoneId || !IsFromCurrentZone(*player, context.zoneSession))
     {
         LOG.Warning(ELogCategory::Zone, "현재 위치와 맞지 않는 존 이동 요청, 버림")
-            .KV("ClientSessionId", transfer.clientSessionId).KV("PlayerId", transfer.playerId)
+            .KV("ClientSessionId", context.clientSessionId).KV("PlayerId", context.playerId)
             .KV("FromZoneId", transfer.zoneId);
         return;
     }
@@ -597,10 +613,8 @@ void BasicProcessor::HandleZoneTransfer(const Core::Session::SPtr& zoneSession,
     const auto sourceZoneLink = _zoneRegistry->Find(sourceKey);
     if (sourceZoneLink && sourceZoneLink->zoneSession != targetZoneLink->zoneSession)
     {
-        Common::W2ZLeaveZone leaveZoneNotifyPacket{};
-        leaveZoneNotifyPacket.playerId = transfer.playerId;
-        leaveZoneNotifyPacket.clientSessionId = transfer.clientSessionId;
-        Common::SendPacket(sourceZoneLink->zoneSession, leaveZoneNotifyPacket);
+        Common::SendPlayerStream(sourceZoneLink->zoneSession, PacketId::W2ZPlayerStream, context.playerId,
+                                 context.clientSessionId, Common::W2ZLeaveZone{});
     }
 
     // **표를 고치는 게 아니라 그 사람을 고친다** -- 표 자체는 그대로라 쓰기 락이 필요 없다.
@@ -618,10 +632,10 @@ void BasicProcessor::HandleZoneTransfer(const Core::Session::SPtr& zoneSession,
     //
     // 이동을 요청한 **뒤에는** 떠난 존이 그 사람의 변경을 만들지 않는다(존 이동 잠금이 선 채로
     // 콘텐츠 잠금이 변경을 막는다 -- Unit::LockContentShared). 그래서 이 스냅샷이 마지막 상태다.
-    Common::SendPacket(targetZoneLink->zoneSession, MakeEnterZone(*player, enterZone));
+    SendEnterZone(targetZoneLink->zoneSession, *player, enterZone);
 
     LOG.Info(ELogCategory::Zone, "존 핸드오프(라우팅 테이블만 교체, 클라이언트 재접속 없음)")
-        .KV("ClientSessionId", enterZone.clientSessionId).KV("ToZoneId", *targetZoneId)
+        .KV("ClientSessionId", context.clientSessionId).KV("ToZoneId", *targetZoneId)
         .KV("FromChannel", sourceKey.channel).KV("ToChannel", targetKey.channel)
         .KV("X", enterZone.x).KV("Y", enterZone.y);
 }
@@ -675,28 +689,26 @@ void BasicProcessor::CompleteLogin(const Common::PlayerId playerId)
     MoveToZone(*player, entryKey);
 
     // 어디로 어느 좌표에 들어갈지는 여기가 정하고, 그 사람에게 속한 것은 그 사람이 싣는다.
-    const auto enterBody = Common::ToBytes(MakeEnterZone(*player, Common::W2ZEnterZoneHead{
-        .zoneId = entry->zoneId,
-        .clientSessionId = clientSessionId,
-        .x = entry->x,
-        .y = entry->y,
-    }));
 
     // 결과를 먼저 보낸다 -- 클라이언트가 로딩 화면으로 넘어간 뒤에 존 입장 통지를 받는
     // 순서가 되어야 "로그인은 됐는데 화면이 안 넘어간다"가 안 생긴다.
     SendLoginResult(player->gatewaySession, clientSessionId, EErrorCode::Success, playerId.Value(),
                     player->playerName);
 
-    zoneLink->zoneSession->SendPacket(Common::W2ZEnterZone::kPacketId, enterBody);
+    SendEnterZone(zoneLink->zoneSession, *player, Common::W2ZEnterZoneHead{
+        .zoneId = entry->zoneId,
+        .x = entry->x,
+        .y = entry->y,
+    });
 
     LOG.Info(ELogCategory::Gateway, "로그인 성공, 입장 존 배정")
         .KV("ClientSessionId", clientSessionId).KV("PlayerName", player->playerName)
         .KV("PlayerId", playerId).KV("ZoneId", entry->zoneId).KV("Channel", entryKey.channel)
-        .KV("X", entry->x).KV("Y", entry->y).KV("BodyBytes", enterBody.size());
+        .KV("X", entry->x).KV("Y", entry->y);
 }
 
-Common::W2ZEnterZone BasicProcessor::MakeEnterZone(const PlayerInfo& player,
-                                                  const Common::W2ZEnterZoneHead& enterZone) const
+void BasicProcessor::SendEnterZone(const Core::Session::SPtr& zoneSession, const PlayerInfo& player,
+                                   const Common::W2ZEnterZoneHead& enterZone) const
 {
     Common::W2ZEnterZone packet{.head = enterZone};
 
@@ -704,8 +716,10 @@ Common::W2ZEnterZone BasicProcessor::MakeEnterZone(const PlayerInfo& player,
     // 우편·재화처럼 그 사람에게 속한 것만 여기서 채워진다. 캐시가 없는 사람은 부르는 쪽이
     // 이미 걸렀다 -- 빈 몸으로 보내면 대상 존에 빈 모델의 Player 가 생긴다.
     player.OutEnterZone(packet);
-    FitMailsInFrame(packet);
-    return packet;
+    FitMailsInFrame(packet, player.clientSessionId);
+
+    Common::SendPlayerStream(zoneSession, PacketId::W2ZPlayerStream, player.GetPlayerId(), player.clientSessionId,
+                             packet);
 }
 
 void BasicProcessor::ReturnToSourceZone(PlayerInfo& player, Common::Z2WZoneTransfer transfer)
@@ -717,7 +731,7 @@ void BasicProcessor::ReturnToSourceZone(PlayerInfo& player, Common::Z2WZoneTrans
         // 보낸 존까지 끊긴 상황이라 되돌릴 곳이 없다. 클라이언트는 연결은 유지되지만 어느
         // 존에도 없는 상태가 되므로, 원인을 남겨 둔다.
         LOG.Warning(ELogCategory::Zone, "이동 대상 존도 원래 존도 없어 플레이어를 되돌릴 수 없음")
-            .KV("ClientSessionId", transfer.clientSessionId)
+            .KV("ClientSessionId", player.clientSessionId)
             .KV("FromZoneId", transfer.zoneId).KV("X", transfer.x).KV("Y", transfer.y);
         return;
     }
@@ -730,14 +744,14 @@ void BasicProcessor::ReturnToSourceZone(PlayerInfo& player, Common::Z2WZoneTrans
 
     const Common::W2ZEnterZoneHead enterZone = Common::ToEnterZoneHead(transfer, transfer.zoneId);
 
-    Common::SendPacket(sourceZoneLink->zoneSession, MakeEnterZone(player, enterZone));
+    SendEnterZone(sourceZoneLink->zoneSession, player, enterZone);
 
     LOG.Warning(ELogCategory::Zone, "이동 대상 존이 없어 원래 존으로 되돌림(월드 경계 밖)")
-        .KV("ClientSessionId", enterZone.clientSessionId).KV("ZoneId", enterZone.zoneId)
+        .KV("ClientSessionId", player.clientSessionId).KV("ZoneId", enterZone.zoneId)
         .KV("X", enterZone.x).KV("Y", enterZone.y);
 }
 
-void BasicProcessor::HandleUnitOfWorkStream(const Core::Session::SPtr& /*zoneSession*/,
+void BasicProcessor::HandleUnitOfWorkStream(const ZoneStreamContext& context,
                                            const Common::Z2WUnitOfWorkStream& packet)
 {
     // **여기는 BASIC 레인이고 주인은 playerId다.** 그래서 그 사람의 접속 종료
@@ -752,8 +766,8 @@ void BasicProcessor::HandleUnitOfWorkStream(const Core::Session::SPtr& /*zoneSes
     //
     // **스트림 해석은 이미 끝났다**(디스패치 앞에서). 잘린 스트림은 여기까지 오지 않으므로
     // 아래 트랜잭션 안에서 중간에 빠져나갈 길이 없다 -- 그게 이 패킷에 구조체를 둔 이유다.
-    // **스트림의 주인은 playerId 다**(불변 규칙 3) -- 존과 World 가 같은 값을 쓴다.
-    const Common::PlayerId playerId{static_cast<int64_t>(packet.ownerId)};
+    // **스트림의 주인은 봉투의 playerId 다**(불변 규칙 3) -- 존과 World 가 같은 값을 쓴다.
+    const auto playerId = context.playerId;
 
     // **캐시에 없는 playerId 는 버린다.** 표에는 로그인이 확정한 사람만 있으므로, 이
     // 조회가 곧 "존이 실어 보낸 주인이 진짜인가"의 검증이다 -- DB 키를 존이 부르는 대로
@@ -771,14 +785,6 @@ void BasicProcessor::HandleUnitOfWorkStream(const Core::Session::SPtr& /*zoneSes
         return;
     }
 
-    // 봉투가 말하는 주인과 레인이 말하는 주인이 다르면 그 자체로 정합성이 깨진 것이다.
-    if (packet.playerId != playerId)
-    {
-        LOG.Error(ELogCategory::Db, "존이 실은 playerId가 캐시와 달라 스트림을 버린다")
-            .KV("ClientSessionId", player->clientSessionId)
-            .KV("FromZone", packet.playerId).KV("FromOwner", playerId);
-        return;
-    }
 
     // **반영하기 전에 전부 검사한다.** 태스크의 Prev 는 World 가 이미 들고 있어야 하는
     // 값이라, 어긋났다면 두 쪽 상태가 벌써 갈린 것이다. 하나라도 어긋나면 **스트림 전체를

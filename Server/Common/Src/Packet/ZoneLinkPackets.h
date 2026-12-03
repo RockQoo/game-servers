@@ -11,6 +11,10 @@
 #include "Server/Core/Src/Packet/ByteWriter.h"
 
 // World <-> Zone 링크의 패킷. 모두 필드를 SERIALIZE_FIELDS 에 적은 순서대로 싣는다.
+//
+// **사람 단위 패킷은 봉투(W2ZPlayerStream / Z2WPlayerStream, RelayEnvelope.h) 안에 실린다.** 누구 것인지
+// (playerId)와 어느 접속인지(clientSessionId)는 봉투가 말하므로 여기 구조체에는 없다 -- 받는 쪽 핸들러가
+// 봉투 값을 문맥으로 받는다.
 namespace Common
 {
     // 존이 자기 담당 사각형을 알려온다. World는 이 사각형만으로 라우팅하므로 존 배치 규칙
@@ -31,22 +35,15 @@ namespace Common
         SERIALIZE_FIELDS(zoneId, channel, xMin, xMax, yMin, yMax)
     };
 
-    // 플레이어 한 명을 이 존에 들여보내는 요청(W2ZEnterZone, Packet/WorldPackets.h)의 머리.
-    // 존의 수신 단계는 주인(playerId)을 알려고 이것만 먼저 읽는다.
+    // 플레이어 한 명을 이 존에 들여보내는 요청(W2ZEnterZone, Packet/WorldPackets.h)의 머리. 어디로, 어느 좌표에.
     struct W2ZEnterZoneHead
     {
         // **목표 존.** 한 Zone 프로세스가 존 여러 개를 호스팅하므로 어디로 들어갈지 명시한다.
         ZoneId zoneId;
-        uint64_t clientSessionId{};
-
-        // 로그인이 확정한 DB의 player_id(RUID). **clientSessionId 파생값이 아니다** --
-        // 예전에는 uint32였고 세션 id를 잘라 넣고 있어서 재접속할 때마다 값이 바뀌었다.
-        PlayerId playerId;
-
         float x{};
         float y{};
 
-        SERIALIZE_FIELDS(zoneId, clientSessionId, playerId, x, y)
+        SERIALIZE_FIELDS(zoneId, x, y)
     };
 
     // 존이 "이 플레이어가 내 사각형을 벗어났다"고 올린다. **필드는 W2ZEnterZoneHead와 같지만
@@ -57,24 +54,18 @@ namespace Common
         static constexpr PacketId kPacketId = PacketId::Z2WZoneTransfer;
 
         ZoneId zoneId;  // 보내는 쪽(현재) 존
-        uint64_t clientSessionId{};
-        PlayerId playerId;
         float x{};
         float y{};
 
-        SERIALIZE_FIELDS(zoneId, clientSessionId, playerId, x, y)
+        SERIALIZE_FIELDS(zoneId, x, y)
     };
 
+    // 접속 종료로 이 존에서 그 사람을 빼라는 지시. 누구인지는 봉투가 말하므로 본문이 없다.
     struct W2ZLeaveZone
     {
         static constexpr PacketId kPacketId = PacketId::W2ZLeaveZone;
 
-        // **존의 색인 키라 반드시 있어야 한다.** 존은 유닛을 playerId 로 들고 있어서
-        // clientSessionId 만으로는 누구를 뺄지 찾을 수 없다.
-        PlayerId playerId;
-        uint64_t clientSessionId{};
-
-        SERIALIZE_FIELDS(playerId, clientSessionId)
+        SERIALIZE_FIELDS()
     };
 
     // 존이 W2ZLeaveZone 을 끝냈다는 응답. **두 단계 퇴장의 두 번째 단계다** -- World 는 접속
@@ -87,11 +78,9 @@ namespace Common
     {
         static constexpr PacketId kPacketId = PacketId::Z2WLeaveZoneDone;
 
-        PlayerId playerId;  // 맨 앞이어야 한다 -- World 가 여기서 주인을 뽑는다
-        uint64_t clientSessionId{};
         ZoneId zoneId;      // 응답한 존. 핸드오프로 떠난 존의 응답과 가르는 데 쓴다
 
-        SERIALIZE_FIELDS(playerId, clientSessionId, zoneId)
+        SERIALIZE_FIELDS(zoneId)
     };
 
     // 핸드오프 요청을 입장 요청으로 바꾼다. **zoneId의 뜻이 "보낸 존"에서 "목표 존"으로
@@ -100,13 +89,7 @@ namespace Common
     [[nodiscard]] inline W2ZEnterZoneHead ToEnterZoneHead(const Z2WZoneTransfer& transfer,
                                                           const ZoneId targetZoneId) noexcept
     {
-        return W2ZEnterZoneHead{
-            .zoneId = targetZoneId,
-            .clientSessionId = transfer.clientSessionId,
-            .playerId = transfer.playerId,
-            .x = transfer.x,
-            .y = transfer.y,
-        };
+        return W2ZEnterZoneHead{.zoneId = targetZoneId, .x = transfer.x, .y = transfer.y};
     }
 
     // 존이 적용한 변경 묶음. 태스크는 Common::TaskRecord(Packet/ZonePackets.h) 목록이다.
@@ -122,11 +105,9 @@ namespace Common
     {
         static constexpr PacketId kPacketId = PacketId::Z2WUnitOfWorkStream;
 
-        PlayerId playerId;  // 맨 앞이어야 한다 -- World 가 여기서 주인을 뽑는다
         int64_t requestId{};
-        uint64_t ownerId{};
         std::vector<TaskRecord> tasks;
 
-        SERIALIZE_FIELDS(playerId, requestId, ownerId, tasks)
+        SERIALIZE_FIELDS(requestId, tasks)
     };
 }

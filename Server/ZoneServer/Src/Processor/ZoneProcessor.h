@@ -32,11 +32,16 @@ private:
     void OnFromWorldStream(const Core::OwnerId& owner, const FromWorldStreamBody& body);
 
     // ── World 링크가 존에게 직접 보내는 것(W2Z) ───────────────────────────────
-    // 컨텍스트가 playerId 인 이유: 컨테이너의 키가 그것이고, 퇴장 패킷은 본문에 그 값이
-    // 없어서(clientSessionId 뿐이다) 봉투에서 온 값을 그대로 물려받아야 한다.
+    // 누구 것인지·어느 접속인지는 패킷이 아니라 봉투(W2ZPlayerStream)가 말한다. 핸들러는 그 값을 문맥으로 받는다.
+    struct WorldStreamContext
+    {
+        Common::PlayerId playerId;
+        Core::SessionId clientSessionId{};
+    };
+
     // 패킷을 가져간다(&&): 우편·재화 목록을 복사하지 않고 새 Player 의 모델로 옮긴다.
-    void HandleEnterZone(const Common::PlayerId& playerId, Common::W2ZEnterZone&& packet);
-    void HandleLeaveZone(const Common::PlayerId& playerId, const Common::W2ZLeaveZone& packet);
+    void HandleEnterZone(const WorldStreamContext& context, Common::W2ZEnterZone&& packet);
+    void HandleLeaveZone(const WorldStreamContext& context, const Common::W2ZLeaveZone& packet);
 
     void SendEnterZoneNotify(const Core::SessionId clientSessionId,
                              const Common::PlayerId playerId) const;
@@ -46,5 +51,5 @@ private:
 
     // 등록은 생성자에서 끝나고 이후로는 읽기 전용이라, 여러 스레드가 동시에 Dispatch 해도
     // 안전하다.
-    Core::PacketDispatcher<PacketId, Common::PlayerId> _worldDispatcher;
+    Core::PacketDispatcher<PacketId, WorldStreamContext> _worldDispatcher;
 };

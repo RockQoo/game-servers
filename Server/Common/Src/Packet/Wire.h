@@ -2,6 +2,7 @@
 
 #include "Server/Common/Src/PacketId.h"
 
+#include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 
 #include "Server/Core/Src/Network/Session.h"
@@ -99,6 +100,27 @@ namespace Common
     {
         session->SendPacket(outerPacketId,
                             WrapRelay(clientSessionId, static_cast<uint16_t>(innerPacketId), innerPayload));
+    }
+
+    // 사람 단위 봉투(W2ZPlayerStream / Z2WPlayerStream)에 실어 보낸다. 누구 것인지(playerId)와 어느 접속인지
+    // (clientSessionId)는 봉투에 싣고, 패킷 구조체에는 그 값이 없다.
+    template <typename TPacket>
+    void SendPlayerStream(const Core::Session::SPtr& session, const PacketId outerPacketId,
+                          const PlayerId playerId, const uint64_t clientSessionId, const TPacket& packet)
+    {
+        session->SendPacket(outerPacketId,
+                            WrapPlayerStream(playerId.Value(), clientSessionId,
+                                             static_cast<uint16_t>(TPacket::kPacketId), ToBytes(packet)));
+    }
+
+    // 안쪽이 이미 바이트인 경우(클라이언트 원본을 다시 넣기, 되돌리기).
+    inline void SendPlayerStream(const Core::Session::SPtr& session, const PacketId outerPacketId,
+                                 const PlayerId playerId, const uint64_t clientSessionId,
+                                 const PacketId innerPacketId, const std::span<const byte> innerPayload)
+    {
+        session->SendPacket(outerPacketId,
+                            WrapPlayerStream(playerId.Value(), clientSessionId,
+                                             static_cast<uint16_t>(innerPacketId), innerPayload));
     }
 
     // 보내는 방향을 컴파일 타임에 검증한다.

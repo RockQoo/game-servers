@@ -29,7 +29,7 @@ namespace Common
 
     // 우편함 한 개가 가질 수 있는 통 수. 이것만으로는 위 8192를 보장하지 못한다 --
     // 제목·본문이 길면 몇 통만으로도 넘는다. 그래서 World가 W2ZEnterZone 본문을 만들 때
-    // **바이트 예산으로 한 번 더 잘라낸다**(W2ZEnterZone::Serialize).
+    // **바이트 예산으로 한 번 더 잘라낸다**(BasicProcessor::SendEnterZone).
     inline constexpr size_t kMaxMailCount = 100;
 
     // 우편 유효 기간(초). 클라이언트가 보낸 값을 그대로 현재 시각에 더하므로, 하한이 없으면

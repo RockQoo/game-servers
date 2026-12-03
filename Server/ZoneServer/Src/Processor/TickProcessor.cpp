@@ -49,19 +49,19 @@ void TickProcessor::RequestZoneTransfer(const Common::UnitId unitId, const float
         return;
     }
 
-    Common::Z2WZoneTransfer packet{};
-    packet.zoneId = _zone->GetZoneId();   // 보내는 쪽 존이다(목표가 아니다)
-    packet.clientSessionId = static_cast<uint64_t>(player->GetClientSessionId());
-    packet.playerId = player->GetPlayerId();
-    packet.x = x;
-    packet.y = y;
+    const Common::Z2WZoneTransfer packet{
+        .zoneId = _zone->GetZoneId(),   // 보내는 쪽 존이다(목표가 아니다)
+        .x = x,
+        .y = y,
+    };
 
     // **독점 잠금을 쥐고 보낸다.** 잠금 전에 열린 변경(BASIC 의 우편 요청)은 전송까지 끝난
     // 뒤이고, 잠금 뒤에 열리는 변경은 이동 중인 것을 보고 거절된다. 그래서 World 가 이 요청을
     // 받아 만드는 스냅샷에 떠난 존의 변경이 빠지지 않는다(Unit::LockContentShared 주석).
     {
         const auto contentLock = player->LockContentExclusive();
-        Common::SendPacket(worldSession, packet);
+        Common::SendPlayerStream(worldSession, PacketId::Z2WPlayerStream, player->GetPlayerId(),
+                                 player->GetClientSessionId(), packet);
     }
 
     LOG.Debug(ELogCategory::Zone, "존 이동 요청")

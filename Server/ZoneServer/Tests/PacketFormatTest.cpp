@@ -155,18 +155,17 @@ namespace
     TEST(PacketFormatTest, EnterZoneIsHeadThenMailsThenCurrencies)
     {
         const W2ZEnterZone enter{
-            .head = W2ZEnterZoneHead{.zoneId = ZoneId{2}, .clientSessionId = 5, .playerId = PlayerId{9},
-                                     .x = 1.0f, .y = 2.0f},
+            .head = W2ZEnterZoneHead{.zoneId = ZoneId{2}, .x = 1.0f, .y = 2.0f},
             .mails = {MailInfo{MailId{11}, "제목", "본문", 1000, 2000}},
             .currencies = {CurrencyInfo{ECurrencyType::Gold, 500}},
         };
-        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, uint64_t{5}, int64_t{9}, 1.0f, 2.0f,
+        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f,
                                         uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"),
                                         int64_t{1000}, int64_t{2000},
                                         uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500}));
 
         const auto parsed = RoundTrip(enter);
-        EXPECT_EQ(parsed.head.playerId, PlayerId{9});
+        EXPECT_EQ(parsed.head.zoneId, ZoneId{2});
         ASSERT_EQ(parsed.mails.size(), 1u);
         EXPECT_EQ(parsed.mails[0].body, "본문");
         EXPECT_EQ(parsed.currencies[0].amount, 500);
@@ -185,6 +184,27 @@ namespace
         EXPECT_EQ(view->innerPayload.size(), 2u);
 
         EXPECT_FALSE(UnwrapRelay(std::span(wrapped).first(kRelayEnvelopeBytes - 1)).has_value());
+    }
+
+    TEST(PacketFormatTest, PlayerStreamIsPlayerSessionInnerIdThenRestAsIs)
+    {
+        // 봉투만으로 뜻이 전해지는 패킷은 본문이 0바이트다.
+        EXPECT_TRUE(ToBytes(W2ZLeaveZone{}).empty());
+        W2ZLeaveZone leave;
+        EXPECT_TRUE(FromBytes(leave, std::span<const byte>{}));
+
+        const auto inner = ToBytes(Z2WLeaveZoneDone{.zoneId = ZoneId{4}});
+        const auto wrapped = WrapPlayerStream(9, 5, static_cast<uint16_t>(PacketId::Z2WLeaveZoneDone), inner);
+        EXPECT_EQ(wrapped, Bytes(int64_t{9}, uint64_t{5}, static_cast<uint16_t>(PacketId::Z2WLeaveZoneDone),
+                                 uint32_t{4}));
+
+        Z2WPlayerStream stream;
+        ASSERT_TRUE(stream.Parse(wrapped));
+        EXPECT_EQ(stream.envelope.playerId, 9);
+        EXPECT_EQ(stream.envelope.clientSessionId, 5u);
+        EXPECT_EQ(stream.innerPayload.size(), inner.size());
+
+        EXPECT_FALSE(stream.Parse(std::span(wrapped).first(sizeof(int64_t) + kRelayEnvelopeBytes - 1)));
     }
 
     TEST(PacketFormatTest, MalformedPayloadsAreRejected)

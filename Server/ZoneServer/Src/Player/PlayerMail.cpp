@@ -50,10 +50,8 @@ namespace
         LOG.Debug(ELogCategory::Zone, "존 이동 중 요청을 World 로 되돌림")
             .KV("PlayerId", context.player.GetPlayerId()).KV("PacketId", static_cast<uint16_t>(context.packetId));
 
-        worldSession->SendPacket(PacketId::Z2WBouncedClientPacket,
-                                 Common::WrapPlayerStream(context.player.GetPlayerId().Value(),
-                                                          static_cast<uint64_t>(context.player.GetClientSessionId()),
-                                                          static_cast<uint16_t>(context.packetId), context.payload));
+        Common::SendPlayerStream(worldSession, PacketId::Z2WPlayerStream, context.player.GetPlayerId(),
+                                 context.player.GetClientSessionId(), context.packetId, context.payload);
     }
 
     // 우편 한 통의 값(골드). **가격은 서버가 정한다** -- 요청에 실린 값은 클라이언트가 본 가격과

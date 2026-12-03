@@ -12,8 +12,6 @@ bool PlayerInfo::LoadFrom(const Core::DbResult& dbResult)
 
 void PlayerInfo::OutEnterZone(Common::W2ZEnterZone& packet) const
 {
-    packet.head.playerId = GetPlayerId();
-
     mailCache.OutEnterZone(packet);
     currencyCache.OutEnterZone(packet);
 }

@@ -100,16 +100,19 @@ namespace Common
         }
     };
 
-    // ── World -> Zone 전용 봉투 ───────────────────────────────────────────────
+    // ── World <-> Zone 사람 단위 봉투 ─────────────────────────────────────────
     //
-    // 공용 RelayEnvelope 와 달리 **playerId 가 앞에 하나 더 붙는다.**
+    // 공용 RelayEnvelope 와 달리 **playerId 가 앞에 하나 더 붙는다.** 로그인 뒤 World 와 Zone 사이를
+    // 오가는 사람 단위 패킷은 전부 이 봉투에 실린다(W2ZPlayerStream, Z2WPlayerStream).
     //
-    // 존의 BASIC 레인은 주인이 playerId 라, 봉투를 까는 단계가 그 값을 알아야 어느 레인으로
-    // 넘길지 정할 수 있다. clientSessionId -> playerId 표를 그 단계에 두는 방법도 되지만,
-    // 그러면 표가 그 레인의 공유 상태가 되고 입·퇴장마다 갱신해야 한다 -- 보내는 쪽이 이미
-    // 아는 값을 8바이트 더 실어 보내는 편이 싸고, 갱신 순서가 어긋날 여지도 없다.
+    // - playerId: 누구 것인가. 양쪽 BASIC 레인의 주인이라, 봉투를 까는 단계가 이 값으로 레인을 고른다.
+    //   보내는 쪽이 이미 아는 값을 실어 보내는 편이 받는 쪽에 세션 -> playerId 표를 두는 것보다 싸고,
+    //   표를 입·퇴장마다 맞출 일도 없다.
+    // - clientSessionId: 어느 접속인가. 재접속하면 playerId 는 같고 이 값만 바뀐다 -- 끊긴 접속의 늦은
+    //   메시지(퇴장 완료, 존 이동 요청)를 새 접속의 것으로 받지 않게 이 값을 비교한다. 클라이언트로
+    //   돌려보낼 때(Z2WRelay)의 주소이기도 하다.
     //
-    // 다른 세 홉(G2W/W2G/Z2W)은 playerId 를 몰라도 되므로 그대로 RelayEnvelope 을 쓴다.
+    // Gateway 홉(G2W/W2G)은 playerId 를 모르므로(로그인 전에도 오간다) RelayEnvelope 을 쓴다.
     struct PlayerStreamEnvelope
     {
         int64_t playerId{};
@@ -135,10 +138,12 @@ namespace Common
         return writer.TakeBuffer();
     }
 
-    // W2ZPlayerStream 의 받는 쪽. 봉투를 까고 안쪽을 그대로 가리킨다.
-    struct W2ZPlayerStream
+    // 사람 단위 봉투의 받는 쪽. 봉투를 까고 안쪽을 그대로 가리킨다. 방향마다 id 가 달라 RelayPacket 처럼
+    // id 를 템플릿 인자로 받는다.
+    template <PacketId TPacketId>
+    struct PlayerStreamPacket
     {
-        static constexpr PacketId kPacketId = PacketId::W2ZPlayerStream;
+        static constexpr PacketId kPacketId = TPacketId;
 
         PlayerStreamEnvelope envelope{};
 
@@ -160,14 +165,8 @@ namespace Common
     using W2ZRelay = RelayPacket<PacketId::W2ZRelay>;
     using Z2WRelay = RelayPacket<PacketId::Z2WRelay>;
 
-    // 존이 처리하지 못하고 되돌려 보낸 요청. **봉투가 W2ZPlayerStream 과 같다** -- World 는 받은
-    // 그대로 그 사람이 지금 있는 존으로 다시 보내면 된다(주인 playerId 가 맨 앞이다).
-    struct Z2WBouncedClientPacket
-    {
-        static constexpr PacketId kPacketId = PacketId::Z2WBouncedClientPacket;
-
-        W2ZPlayerStream stream;
-
-        [[nodiscard]] bool Parse(const std::span<const byte> payload) { return stream.Parse(payload); }
-    };
+    // 안쪽은 W2Z(입장·퇴장) 또는 클라이언트 원본 C2Z.
+    using W2ZPlayerStream = PlayerStreamPacket<PacketId::W2ZPlayerStream>;
+    // 안쪽은 Z2W(존 이동·퇴장 완료·UoW 스트림) 또는 존 이동 중이라 되돌린 클라이언트 원본 C2Z.
+    using Z2WPlayerStream = PlayerStreamPacket<PacketId::Z2WPlayerStream>;
 }

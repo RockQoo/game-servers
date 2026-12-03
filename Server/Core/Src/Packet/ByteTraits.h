@@ -173,7 +173,7 @@ namespace Core
         template <typename Self, typename... Fields>
         consteval bool IsPackedInOrder(const Self& /*self*/, const Fields&... fields)
         {
-            if constexpr (!(Blittable<Fields> && ...) || (sizeof(Fields) + ...) != sizeof(Self))
+            if constexpr (!(Blittable<Fields> && ...) || (sizeof(Fields) + ... + 0) != sizeof(Self))
             {
                 return false;
             }
@@ -218,7 +218,8 @@ namespace Core
 } // namespace Core
 
 // 클래스 안에 적으면 Write/Read 멤버 함수를 만든다. 적은 순서가 곧 직렬화 순서다.
-// 필드는 최소 1개. 쓰는 쪽에서 ByteWriter.h와 ByteReader.h를 include한다.
+// 필드가 없어도 된다(SERIALIZE_FIELDS(): 0바이트, 봉투만으로 뜻이 전해지는 패킷). 쓰는 쪽에서 ByteWriter.h와
+// ByteReader.h를 include한다.
 //
 //     struct Item
 //     {

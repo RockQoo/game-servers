@@ -21,7 +21,7 @@ namespace Common
     // 누가 읽는 틈이 생긴다.
     //
     // **본문이 프레임 상한(8KB)을 넘지 않게 하는 것은 보내는 쪽(World) 몫이다** -- 우편 몇 통만으로도
-    // 넘을 수 있어서 World 가 최신 우편부터 예산 안까지만 싣는다(BasicProcessor::MakeEnterZone).
+    // 넘을 수 있어서 World 가 최신 우편부터 예산 안까지만 싣는다(BasicProcessor::SendEnterZone).
     // 패킷은 읽고 쓰기만 한다.
     //
     // **왜 존이 DB 를 직접 안 읽고 World 가 실어 보내는가**: DB 로 나가는 관문을 World 하나로
@@ -41,7 +41,7 @@ namespace Common
     {
         static constexpr PacketId kPacketId = PacketId::W2ZEnterZone;
 
-        W2ZEnterZoneHead head;          // 맨 앞이어야 한다 -- 존의 수신 단계가 이것만 읽고 주인을 뽑는다
+        W2ZEnterZoneHead head;
         std::vector<MailInfo> mails;
         std::vector<CurrencyInfo> currencies;
 

@@ -38,14 +38,15 @@ void ZoneProcessor::OnFromWorldStream(const Core::OwnerId& /*owner*/, const From
     }
 
     // 존 자신에게 온 것(W2Z). 입장 패킷은 아직 Player 가 없는 쪽이라 여기서 갈린다.
-    _worldDispatcher.Dispatch(body.packetId, body.playerId, body.payload);
+    _worldDispatcher.Dispatch(body.packetId,
+                              WorldStreamContext{.playerId = body.playerId, .clientSessionId = body.clientSessionId},
+                              body.payload);
 }
 
-void ZoneProcessor::HandleEnterZone(const Common::PlayerId& /*playerId*/,
-                                    Common::W2ZEnterZone&& packet)
+void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W2ZEnterZone&& packet)
 {
-    const Core::SessionId clientSessionId = packet.head.clientSessionId;
-    const auto playerId = packet.head.playerId;
+    const auto clientSessionId = context.clientSessionId;
+    const auto playerId = context.playerId;
     const Common::UnitId unitId{playerId.Value()};
 
     auto player = _zone->Units().FindPlayer(unitId);
@@ -86,9 +87,9 @@ void ZoneProcessor::HandleEnterZone(const Common::PlayerId& /*playerId*/,
         .KV("Population", _zone->Units().GetPlayerCount());
 }
 
-void ZoneProcessor::HandleLeaveZone(const Common::PlayerId& playerId,
-                                    const Common::W2ZLeaveZone& packet)
+void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Common::W2ZLeaveZone& /*packet*/)
 {
+    const auto playerId = context.playerId;
     const Common::UnitId unitId{playerId.Value()};
 
     if (const auto player = _zone->Units().FindPlayer(unitId); player)
@@ -107,13 +108,10 @@ void ZoneProcessor::HandleLeaveZone(const Common::PlayerId& playerId,
 
     // **없었어도 응답한다.** World 는 이 응답이 와야 캐시를 지운다(Z2WLeaveZoneDone 주석).
     // 같은 사람의 요청 처리(UnitOfWork 전송)는 이 레인에서 이미 끝났으므로 그 뒤에 나간다.
-    Common::Z2WLeaveZoneDone done{};
-    done.playerId = playerId;
-    done.clientSessionId = packet.clientSessionId;
-    done.zoneId = _zone->GetZoneId();
     if (const auto worldSession = _zone->GetWorldLink().Get(); worldSession)
     {
-        Common::SendPacket(worldSession, done);
+        Common::SendPlayerStream(worldSession, PacketId::Z2WPlayerStream, playerId, context.clientSessionId,
+                                 Common::Z2WLeaveZoneDone{.zoneId = _zone->GetZoneId()});
     }
 }
 

@@ -68,6 +68,9 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - 콘텐츠 패킷 필드에 세션 ID를 두지 않는다. 클라이언트가 받는 패킷은 `playerId`로 누구인지 가린다.
   - 전송 계층(`PacketHeader`, `RelayEnvelope.h`의 봉투)만 다르다: 봉투 필드 뒤의 안쪽 패킷은 길이 없이 "남은 전부"이고
     (헤더에 길이가 있다), 중계 서버는 해석·복사하지 않고 넘긴다. 받는 쪽 봉투 구조체만 `Parse()`를 가진다.
+  - 서버끼리 오가는 사람 단위 패킷은 링크마다 봉투 하나에 싣는다: G2W는 `G2WRelay`(접속·끊김 알림 포함), W2Z는
+    `W2ZPlayerStream`, Z2W는 `Z2WPlayerStream`(playerId + 세션). 누구 것인지는 봉투가 말하고, 핸들러는 그 값을 문맥
+    구조체로 받는다(`PacketDispatcher<PacketId, TContext>`). 안쪽 패킷 본문에는 playerId·세션을 다시 싣지 않는다.
   - 바이트가 클라이언트(`Protocol.cs`)와 같아야 하므로 바꾸면 `ZoneTests`의 `PacketFormatTest`와 클라이언트를 같이 고친다.
 - 클라이언트 자동 확인: `godot --headless --path Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`kills`·`rejected=이유:수` 포함). 순회 중엔 사거리 안 몬스터를 자동으로 때린다.

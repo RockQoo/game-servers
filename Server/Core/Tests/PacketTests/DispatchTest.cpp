@@ -1,12 +1,11 @@
 #include <gtest/gtest.h>
 
 #include "Server/Core/Src/Packet/PacketDispatcher.h"
-#include "Server/Core/Src/Packet/OwnerIdTable.h"
+#include "Server/Core/Src/Packet/OwnerIdPeek.h"
 
 namespace
 {
     using Core::PacketDispatcher;
-    using Core::OwnerIdTable;
 
     enum class ETestPacket : uint16_t
     {
@@ -159,31 +158,23 @@ namespace
     }
 
     // I/O 스레드가 페이로드 앞부분만 보고 주인(레인을 고를 키)을 뽑는다.
-    TEST(OwnerIdTableTest, PeeksOwnerAtRegisteredOffset)
+    TEST(OwnerIdPeekTest, PeeksOwnerAtOffset)
     {
-        OwnerIdTable<ETestPacket> table;
-        table.Register<uint64_t>(ETestPacket::Move);
-        table.Register<uint32_t>(ETestPacket::Chat, 2);
-
         std::array<byte, 12> payload{};
         const uint64_t sessionId = 0x1122334455667788;
         std::memcpy(payload.data(), &sessionId, sizeof(sessionId));
-        EXPECT_EQ(table.Find(ETestPacket::Move, payload), sessionId);
+        EXPECT_EQ(Core::PeekOwnerId<uint64_t>(payload), sessionId);
 
         const uint32_t zoneId = 0xABCD;
         std::memcpy(payload.data() + 2, &zoneId, sizeof(zoneId));
-        EXPECT_EQ(table.Find(ETestPacket::Chat, payload), zoneId);
+        EXPECT_EQ(Core::PeekOwnerId<uint32_t>(payload, 2), zoneId);
     }
 
-    TEST(OwnerIdTableTest, ShortPayloadOrUnknownPacketGivesNothing)
+    TEST(OwnerIdPeekTest, ShortPayloadGivesNothing)
     {
-        OwnerIdTable<ETestPacket> table;
-        table.Register<uint64_t>(ETestPacket::Move, 4);
-
         const std::array<byte, 11> tooShort{};  // offset 4 + 8 = 12 필요
-        EXPECT_FALSE(table.Find(ETestPacket::Move, tooShort).has_value());
+        EXPECT_FALSE(Core::PeekOwnerId<uint64_t>(tooShort, 4).has_value());
         const std::array<byte, 12> exact{};
-        EXPECT_TRUE(table.Find(ETestPacket::Move, exact).has_value());
-        EXPECT_FALSE(table.Find(ETestPacket::Chat, exact).has_value());
+        EXPECT_TRUE(Core::PeekOwnerId<uint64_t>(exact, 4).has_value());
     }
 }

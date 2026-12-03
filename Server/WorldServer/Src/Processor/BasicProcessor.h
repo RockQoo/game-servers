@@ -3,7 +3,6 @@
 #include "Server/Core/Src/Base/BasicTypes.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Packet/PacketDispatcher.h"
-#include "Server/Core/Src/Packet/OwnerIdTable.h"
 #include "Server/Core/Src/Pipeline/MessageProcessor.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/LoginPackets.h"
@@ -75,12 +74,22 @@ private:
 
     void RegisterPackets();
 
-    // 존 링크는 패킷마다 주인도 위치도 다르다. 기동 때 한 번 채우고 이후 읽기만 한다.
-    void RegisterZoneOwnerIds();
-
     // 로그인 전이면 세션 id, 뒤면 playerId (불변 규칙 3).
     [[nodiscard]] Core::OwnerId OwnerOf(const Core::SessionId clientSessionId) const;
-    Core::OwnerIdTable<PacketId> _zoneOwnerIds;
+
+    // 봉투에서 꺼낸 값. 봉투 안의 패킷 핸들러가 문맥으로 받는다 -- 패킷 구조체에는 세션 id 가 없다.
+    struct GatewayStreamContext
+    {
+        Core::Session::SPtr gatewaySession;
+        Core::SessionId clientSessionId{};
+    };
+
+    struct ZoneStreamContext
+    {
+        Core::Session::SPtr zoneSession;
+        Common::PlayerId playerId;
+        Core::SessionId clientSessionId{};
+    };
 
     // Gateway 링크에서 온 패킷 / Zone 링크에서 온 패킷. 표를 둘로 나눠 둔 이유는 **어느
     // 링크로 들어올 수 있는 패킷인지가 표에 드러나게** 하려는 것이다(id는 겹치지 않아서
@@ -98,32 +107,36 @@ private:
     // 디스패치 앞(Core::PacketDispatcher)에서 끝난다.
 
     // --- Gateway 링크 ---
-    void HandleClientConnected(const Core::Session::SPtr& gatewaySession, const Common::G2WClientConnected& packet);
-    void HandleClientDisconnected(const Core::Session::SPtr& gatewaySession, const Common::G2WClientDisconnected& packet);
+    // G2WRelay 봉투를 연다. 안쪽이 접속 알림(G2W)이면 아래 둘로, 클라이언트 패킷이면 로그인 또는 존으로 보낸다.
     void HandleFromClient(const Core::Session::SPtr& gatewaySession, const Common::G2WRelay& packet);
+    void HandleClientConnected(const GatewayStreamContext& context, const Common::G2WClientConnected& packet);
+    void HandleClientDisconnected(const GatewayStreamContext& context, const Common::G2WClientDisconnected& packet);
 
     // --- Zone 링크 ---
     void HandleZoneRegister(const Core::Session::SPtr& zoneSession, const Common::Z2WZoneRegister& registerPacket);
     void HandleForwardToWorld(const Core::Session::SPtr& zoneSession, const Common::Z2WRelay& packet);
-    void HandleZoneTransfer(const Core::Session::SPtr& zoneSession, const Common::Z2WZoneTransfer& transfer);
+
+    // Z2WPlayerStream 봉투를 연다. 안쪽이 Z2W 면 아래 핸들러로, 클라이언트 원본(C2Z)이면 되돌아온 요청이다.
+    void HandleFromZonePlayer(const Core::Session::SPtr& zoneSession, const Common::Z2WPlayerStream& packet);
+    void HandleZoneTransfer(const ZoneStreamContext& context, const Common::Z2WZoneTransfer& transfer);
 
     // 두 단계 퇴장의 끝. 퇴장 중인 사람의 현재 존이 보낸 응답이면 캐시를 지운다.
-    void HandleLeaveZoneDone(const Core::Session::SPtr& zoneSession, const Common::Z2WLeaveZoneDone& packet);
+    void HandleLeaveZoneDone(const ZoneStreamContext& context, const Common::Z2WLeaveZoneDone& packet);
 
     // 존 이동이 시작돼 존이 처리하지 못하고 돌려보낸 요청을 그 사람이 지금 있는 존으로 다시 넣는다.
-    void HandleBouncedClientPacket(const Core::Session::SPtr& zoneSession,
-                                   const Common::Z2WBouncedClientPacket& packet);
+    void BounceToCurrentZone(const ZoneStreamContext& context, const PacketId innerPacketId,
+                             const std::span<const byte> innerPayload);
 
     // 존이 올린 태스크 목록을 World 캐시에 반영하고, 같은 내용을 DB에 쓴다.
     // DB 작업은 AutoSpCommands가 모았다가 스코프 끝에서 playerId를 주인으로 DB 레인에 한
     // 번에 넘긴다 -- UnitOfWork 하나가 트랜잭션 하나다.
-    void HandleUnitOfWorkStream(const Core::Session::SPtr& zoneSession,
-                                const Common::Z2WUnitOfWorkStream& packet);
+    void HandleUnitOfWorkStream(const ZoneStreamContext& context, const Common::Z2WUnitOfWorkStream& packet);
 
-    // W2ZEnterZone 을 캐시의 콘텐츠와 함께 만든다. 입장·핸드오프·되돌림이 모두 여기를 지나고,
-    // 본문이 프레임 상한을 넘지 않게 우편을 잘라 싣는 것도 여기서 한다.
-    [[nodiscard]] Common::W2ZEnterZone MakeEnterZone(const PlayerInfo& player,
-                                                     const Common::W2ZEnterZoneHead& enterZone) const;
+    // W2ZEnterZone 을 캐시의 콘텐츠와 함께 만들어 그 사람의 봉투에 실어 존에 보낸다. 신규 입장·핸드오프·되돌림이
+    // 모두 여기를 지나고, 본문이 프레임 상한을 넘지 않게 우편을 잘라 싣는 것도 여기서 한다.
+    void SendEnterZone(const Core::Session::SPtr& zoneSession, const PlayerInfo& player,
+                       const Common::W2ZEnterZoneHead& enterZone) const;
+
 
     // 이동 대상 존을 못 찾았을 때 플레이어를 원래 존으로 되돌린다. 보낸 존은 그 사람을 존
     // 이동 잠금을 건 채 들고 있어서, 되돌리지 않으면 잠금이 풀리지 않아 경계에 갇힌다.
@@ -158,4 +171,8 @@ private:
 
     Core::PacketDispatcher<PacketId, Core::Session::SPtr> _gatewayDispatcher;
     Core::PacketDispatcher<PacketId, Core::Session::SPtr> _zoneDispatcher;
+
+    // 봉투 안쪽. 접속 알림(G2W 대역)과 존이 보낸 사람 단위 패킷(Z2W 대역).
+    Core::PacketDispatcher<PacketId, GatewayStreamContext> _gatewayStreamDispatcher;
+    Core::PacketDispatcher<PacketId, ZoneStreamContext> _zoneStreamDispatcher;
 };

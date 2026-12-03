@@ -50,9 +50,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
 
         // 성공 경로에서 딱 한 번만 태스크를 바이트로 만들고, World 에 보낸 뒤 같은 목록을 클라이언트 결과로 넘긴다.
         Common::Z2WUnitOfWorkStream stream{
-            .playerId = Common::PlayerId{_ownerUnit->GetUnitId().Value()},
             .requestId = GetRequestId(),
-            .ownerId = GetOwnerId(),
             .tasks = MakeTaskRecords(),
         };
         SendToWorld(stream);
@@ -129,7 +127,9 @@ void ZoneUnitOfWork::SendToWorld(const Common::Z2WUnitOfWorkStream& stream) cons
         return;
     }
 
-    Common::SendPacket(worldSession, stream);
+    // 주인(playerId)과 접속은 봉투에 싣는다. 플레이어의 unitId 가 곧 playerId 다.
+    Common::SendPlayerStream(worldSession, PacketId::Z2WPlayerStream, Common::PlayerId{_ownerUnit->GetUnitId().Value()},
+                             _ownerUnit->GetClientSessionId(), stream);
 }
 
 void ZoneUnitOfWork::SendTaskResult(const int32_t errorCode, std::vector<Common::TaskRecord>&& tasks) const

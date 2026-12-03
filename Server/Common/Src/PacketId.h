@@ -55,27 +55,29 @@ namespace Common
                            // 실패면 playerId=0 + 빈 이름. 성공이면 곧이어 존 입장이 진행된다
 
         // ---- G2W : Gateway -> World (4000 ~ 4999) ----
-        G2WClientConnected = 4001,     // 클라이언트 accept 직후. payload = clientSessionId(8바이트)
-        G2WClientDisconnected = 4002,  // 클라이언트 접속 종료. payload = clientSessionId(8바이트)
-        G2WRelay = 4003,               // RelayEnvelope + 클라이언트 원본 패킷 그대로
+        G2WClientConnected = 4001,     // 클라이언트 accept 직후. G2WRelay 봉투 안에 실린다(본문 없음)
+        G2WClientDisconnected = 4002,  // 클라이언트 접속 종료. G2WRelay 봉투 안에 실린다(본문 없음)
+        G2WRelay = 4003,               // RelayEnvelope + 안쪽 패킷(클라이언트 원본 또는 위 접속 알림)
 
         // ---- W2G : World -> Gateway (5000 ~ 5999) ----
         W2GRelay = 5001,  // RelayEnvelope + 클라이언트에게 보낼 원본 패킷 그대로
 
         // ---- W2Z : World -> Zone (6000 ~ 6999) ----
-        W2ZEnterZone = 6001,  // 플레이어를 이 존에 입장(신규 배정 또는 핸드오프 전입)시킴
-        W2ZLeaveZone = 6002,   // 접속 종료로 이 존에서 플레이어를 제거하라는 지시
+        W2ZEnterZone = 6001,  // 플레이어를 이 존에 입장(신규 배정 또는 핸드오프 전입)시킴. W2ZPlayerStream 안
+        W2ZLeaveZone = 6002,   // 접속 종료로 이 존에서 플레이어를 제거하라는 지시. W2ZPlayerStream 안
         W2ZRelay = 6003,             // RelayEnvelope + 클라이언트 원본 패킷 그대로
-        W2ZPlayerStream = 6004,      // PlayerStreamEnvelope + 클라이언트 원본 패킷 그대로.
+        W2ZPlayerStream = 6004,      // PlayerStreamEnvelope + 안쪽 패킷(클라이언트 원본 C2Z 또는 위 W2Z).
                                      // W2ZRelay 와 달리 playerId 가 봉투에 실린다
 
         // ---- Z2W : Zone -> World (7000 ~ 7999) ----
         Z2WZoneRegister = 7001,         // Zone 접속 직후, 이 Zone이 담당하는 x구간을 알림
         Z2WRelay = 7002,                // RelayEnvelope + 클라이언트에게 보낼 원본 패킷 그대로
-        Z2WZoneTransfer = 7003,  // 존 경계를 넘는 이동. Zone이 로컬 상태를 먼저 지우고 요청한다
-        Z2WUnitOfWorkStream = 7004,     // Mail 등 변경 이벤트 묶음(Core::UnitOfWork가 직렬화)
-        Z2WLeaveZoneDone = 7005,        // W2ZLeaveZone 처리 끝. 이 사람의 변경 스트림은 전부 이보다 먼저 나갔다
-        Z2WBouncedClientPacket = 7006,  // 존 이동이 시작돼 처리하지 못한 요청. World 가 지금 존으로 다시 넣는다
+        Z2WZoneTransfer = 7003,  // 존 경계를 넘는 이동. Zone이 로컬 상태를 먼저 지우고 요청한다. Z2WPlayerStream 안
+        Z2WUnitOfWorkStream = 7004,     // Mail 등 변경 이벤트 묶음(Core::UnitOfWork가 직렬화). Z2WPlayerStream 안
+        Z2WLeaveZoneDone = 7005,        // W2ZLeaveZone 처리 끝. 이 사람의 변경 스트림은 전부 이보다 먼저 나갔다. Z2WPlayerStream 안
+        // 7006(Z2WBouncedClientPacket)은 Z2WPlayerStream 에 합쳐져 폐기됨 -- 번호는 재사용하지 않는다
+        Z2WPlayerStream = 7007,         // PlayerStreamEnvelope + 안쪽 패킷(위 Z2W, 또는 존 이동이 시작돼 처리하지
+                                        // 못하고 되돌린 클라이언트 원본 C2Z -- World 가 지금 존으로 다시 넣는다)
     };
 
     // 대역에서 되뽑은 방향. 타입을 방향별로 쪼개지 않는 대신 이 값으로 검증한다.
