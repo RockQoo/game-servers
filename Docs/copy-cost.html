@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>복사 비용 줄이기와 링크 봉투 통일</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
+    --bad: #cf222e; --bad-bg: #ffebe9; --good: #1a7f37; --good-bg: #dafbe1; --accent: #0969da; --code: #eff2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
+      --bad: #ff7b72; --bad-bg: #3c1618; --good: #56d364; --good-bg: #12261e; --accent: #4493f8; --code: #1f242c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
+  nav ol { margin: 0; padding-left: 20px; }
+  a { color: var(--accent); }
+  .answer { background: var(--card); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .good { color: var(--good); font-weight: 600; }
+  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 Consolas, monospace; }
+  pre { background: var(--code); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 Consolas, monospace; }
+  pre code { background: none; padding: 0; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .compare { grid-template-columns: 1fr; } }
+  .panel { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .panel.before { border-top: 4px solid var(--bad); }
+  .panel.after { border-top: 4px solid var(--good); }
+  .panel h3 { margin-top: 0; }
+  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .box { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .box b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .box.hot { background: var(--bad-bg); border-color: var(--bad); }
+  .box.ok { background: var(--good-bg); border-color: var(--good); }
+  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.2; padding: 3px 0; }
+  .arrow::before { content: "▼"; display: block; font-size: 11px; }
+  .bar { height: 14px; border-radius: 3px; background: var(--bad); }
+  .bar.good { background: var(--good); }
+  .barrow { display: grid; grid-template-columns: 150px 1fr 90px; gap: 10px; align-items: center; font-size: 13px; margin: 4px 0; }
+  .note { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>복사 비용 줄이기와 링크 봉투 통일</h1>
+<p class="sub">2026-12-03 · 커밋 <code>caabe42</code> · <code>014bcb3</code> · <code>2c2073e</code> · 코드를 읽어 찾은 불필요한 복사·두 번 찾기를 없애고, 서버 사이 패킷 모양을 하나로 맞춘 기록</p>
+
+<nav>
+  <ol>
+    <li><a href="#answer">30초 요약</a></li>
+    <li><a href="#move">가져갈 값은 옮긴다 (A)</a></li>
+    <li><a href="#lookup">두 번 찾기를 한 번으로</a></li>
+    <li><a href="#envelope">링크마다 봉투 하나</a></li>
+    <li><a href="#measure">측정</a></li>
+    <li><a href="#pending">남은 것 (B: 구조 변경)</a></li>
+  </ol>
+</nav>
+
+<h2 id="answer">1. 30초 요약</h2>
+<div class="answer">
+  패킷을 풀어 핸들러에 넘길 때 <code>const&amp;</code>로 받아 안의 목록·문자열을 다시 <b>복사</b>하던 곳이 있었습니다(입장 패킷의 우편 목록, 우편·채팅 문장, 통지 본문).
+  디스패처에 <code>TPacket&amp;&amp;</code>로 받는 등록을 더해 <b>옮기게(move)</b> 했고, <code>contains</code> 뒤 <code>operator[]</code>처럼 같은 키를 두 번 찾던 곳을
+  <code>try_emplace</code>·<code>extract</code> 한 번으로 바꿨습니다. 또 서버 사이 사람 단위 패킷마다 따로 들고 있던 세션·playerId 필드를 빼고
+  <b>링크마다 봉투 하나</b>에 담아, 패킷마다 다르던 주인 위치 표(<code>OwnerIdTable</code>)를 없앴습니다.
+  이 셋은 부하 측정 전 코드 읽기로 찾은 것이라 <b>숫자로 잰 효과는 없습니다</b>. 부하에서 크게 줄인 것은 <a href="send-batching.html">송신 묶기</a>입니다.
+</div>
+
+<h2 id="move">2. 가져갈 값은 옮긴다 (A)</h2>
+<div class="compare">
+  <div class="panel before">
+    <h3>이전 (줄인 모양)</h3>
+<pre><code>void HandleEnterZone(const W2ZEnterZone&amp; packet)
+{
+    // 목록을 통째로 복사
+    MailModel mails(packet.mails);
+}</code></pre>
+  </div>
+  <div class="panel after">
+    <h3>지금 (줄인 모양)</h3>
+<pre><code>void HandleEnterZone(W2ZEnterZone&amp;&amp; packet)
+{
+    // 버퍼만 넘겨받는다
+    MailModel mails(std::move(packet.mails));
+}</code></pre>
+  </div>
+</div>
+<table>
+  <tr><th>곳</th><th>옮기는 것</th><th>얼마나 자주</th></tr>
+  <tr><td><code>PacketDispatcher</code></td><td><code>TPacket&amp;&amp;</code> 핸들러 등록(멤버·자유 함수), 해석은 <code>ParsePacket</code> 하나</td><td>-</td></tr>
+  <tr><td><code>ZoneProcessor::HandleEnterZone</code></td><td>우편 목록 → <code>MailModel</code></td><td>입장·존 이동마다</td></tr>
+  <tr><td><code>Zone::Fanout</code>/<code>FanoutTo</code></td><td><code>ToBytes</code> 결과 → 레인 메시지</td><td><b>이동·공격·출현 통지마다</b>(가장 잦음)</td></tr>
+  <tr><td>우편 보내기·구매·채팅</td><td>제목·본문·문장</td><td>요청마다</td></tr>
+  <tr><td>World</td><td>우편 적재 문자열, 비밀번호 해시, <code>ToBytes</code> 결과를 payload로 바로</td><td>요청마다</td></tr>
+</table>
+<p class="note"><code>MailModel::InsertMail</code>은 <code>const&amp;</code>로 남겼습니다. 원본이 롤백 기록의 const 값이라 옮길 수 없습니다.</p>
+
+<h2 id="lookup">3. 두 번 찾기를 한 번으로</h2>
+<table>
+  <tr><th>곳</th><th>이전</th><th>지금</th></tr>
+  <tr><td>우편 목록 넣기</td><td><code>contains</code> + <code>operator[]</code></td><td><code>try_emplace</code></td></tr>
+  <tr><td><code>AoiGrid::Enter</code></td><td>찾기 + 넣기</td><td><code>try_emplace</code></td></tr>
+  <tr><td><code>UnitContainer</code> 넣기</td><td>찾기 + 넣기</td><td><code>insert_or_assign</code></td></tr>
+  <tr><td><code>MailModel::RemoveMail</code>, <code>UnitContainer::RemoveUnit</code></td><td>찾기 + 복사 + 지우기</td><td><code>extract</code>로 빼면서 옮김</td></tr>
+</table>
+
+<h2 id="envelope">4. 링크마다 봉투 하나</h2>
+<div class="compare">
+  <div class="panel before">
+    <h3>이전</h3>
+    <p>사람 단위 패킷마다 <code>sessionId</code>·<code>playerId</code> 필드가 따로 있었고, 위치도 패킷마다 달라서
+       "이 패킷의 주인은 몇 바이트째"를 적은 표(<code>OwnerIdTable</code>)로 레인을 골랐습니다. 새 패킷을 만들 때마다 표에 한 줄을 빠뜨릴 수 있었습니다.
+       Zone이 되돌린 요청은 따로 <code>Z2WBouncedClientPacket</code>(7006)으로 감쌌습니다.</p>
+  </div>
+  <div class="panel after">
+    <h3>지금</h3>
+    <p>링크마다 봉투가 하나입니다: G2W는 <code>G2WRelay</code>, W2Z는 <code>W2ZPlayerStream</code>, Z2W는 <code>Z2WPlayerStream</code>(7007).
+       주인은 늘 봉투 맨 앞에서 읽고, 안쪽 패킷은 내용만 가집니다. 접속·끊김·입장·퇴장도 봉투 안 빈 패킷이 됐고,
+       핸들러는 봉투 값을 문맥 구조체(<code>GatewayStreamContext</code> 등)로 받습니다.</p>
+  </div>
+</div>
+<p>성능보다는 실수할 자리를 없앤 정리입니다. 다만 주인을 읽는 일이 "패킷 id로 표를 찾고 그 위치를 읽기"에서 "맨 앞 8바이트 읽기"로 단순해졌습니다.</p>
+
+<h2 id="measure">5. 측정</h2>
+<div class="answer">
+  <b>재지 않았습니다.</b> 이 셋은 부하 봇(<code>b97e56d</code>)이 생기기 전에 한 것이고, 커밋 단위로 나눠 잰 숫자가 없습니다.
+  효과를 말하려면 같은 조건(봇 500명, 240초)에서 <code>2c2073e</code> 전후를 재야 합니다. 다만 부하 500명에서 막힌 곳은
+  복사가 아니라 송신 횟수와 받는 사람 수였습니다(<a href="send-batching.html">송신 묶기</a>, <a href="near-far.html">Near/Far</a>).
+</div>
+
+<h2 id="pending">6. 남은 것 (B: 구조 변경)</h2>
+<table>
+  <tr><th>항목</th><th>지금 비용</th></tr>
+  <tr><td>팬아웃 송신 경로의 임시 벡터</td><td>대상마다 봉투 감싸기 + 프레임 만들기 → 할당 2번·복사 3번. 앞부분과 본문을 나눠 받아 프레임을 한 번에 만드는 송신(gather)이 후보</td></tr>
+  <tr><td><code>Common::SendRelay&lt;T&gt;</code></td><td><code>ToBytes</code> + 봉투 + 프레임으로 3번 만든다</td></tr>
+  <tr><td><code>BinaryWriter</code></td><td>미리 크기를 잡는 <code>reserve</code>가 없다</td></tr>
+</table>
+<p class="note">B는 구조를 바꾸는 일이라 시작 전에 정하기로 하고 보류했습니다. 시작하면 전·후를 같은 조건으로 재서 이 문서에 붙입니다.</p>
+
+</main>
+</body>
+</html>
