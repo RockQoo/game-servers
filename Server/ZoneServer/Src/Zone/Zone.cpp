@@ -127,10 +127,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
 
         for (const auto& unit : changes.removed)
         {
-            // **존 이동으로 떠난 사람은 고스트로 바꿔 끼운다.** 존 밖 좌표에서 빠졌다면 경계를 넘어 옆 존으로 간 것이다
-            // (접속 종료는 존 안에서 빠진다). 보던 사람에게 사라짐을 보내지 않고, 옆 존 조각이 이어받을 때까지 남긴다.
-            const auto position = unit->GetPosition();
-            if (_ghostEnabled && unit->IsPlayer() && !_def.Contains(position.x, position.y))
+            // **존 이동으로 떠난 사람은 고스트로 바꿔 끼운다.** 이유는 World 의 퇴장 지시가 정한다(W2ZLeaveZone) --
+            // 경계 너머 이동은 틱이 취소해 위치가 존 안에 남으므로 좌표로는 접속 종료와 못 가린다.
+            // 보던 사람에게 사라짐을 보내지 않고, 옆 존 조각이 이어받을 때까지 남긴다.
+            if (_ghostEnabled && unit->IsPlayer() && unit->LeftByHandoff())
             {
                 auto ghost = std::make_shared<GhostUnit>(unit->Describe());
                 aoi->Replace(ghost);

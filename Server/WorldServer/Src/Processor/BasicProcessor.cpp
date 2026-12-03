@@ -380,7 +380,8 @@ void BasicProcessor::HandleClientDisconnected(const GatewayStreamContext& contex
     // 변경을 다 보낸 뒤 퇴장 완료를 보내고, 그걸 받은 HandleLeaveZoneDone 이 지운다.
 
     Common::SendPlayerStream(zoneLink->zoneSession, PacketId::W2ZPlayerStream, client->GetPlayerId(),
-                             clientSessionId, Common::W2ZLeaveZone{});
+                             clientSessionId,
+                             Common::W2ZLeaveZone{.reason = Common::ELeaveReason::Disconnect});
 
     LOG.Info(ELogCategory::Gateway, "클라이언트 접속 종료, 존의 퇴장 완료를 기다림")
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", client->GetPlayerId());
@@ -637,7 +638,8 @@ void BasicProcessor::HandleZoneTransfer(const ZoneStreamContext& context, const 
     if (sourceZoneLink && sourceZoneLink->zoneSession != targetZoneLink->zoneSession)
     {
         Common::SendPlayerStream(sourceZoneLink->zoneSession, PacketId::W2ZPlayerStream, context.playerId,
-                                 context.clientSessionId, Common::W2ZLeaveZone{});
+                                 context.clientSessionId,
+                                 Common::W2ZLeaveZone{.reason = Common::ELeaveReason::Handoff});
     }
 
     // **표를 고치는 게 아니라 그 사람을 고친다** -- 표 자체는 그대로라 쓰기 락이 필요 없다.

@@ -202,10 +202,13 @@ namespace
 
     TEST(PacketFormatTest, PlayerStreamIsPlayerSessionInnerIdThenRestAsIs)
     {
-        // 봉투만으로 뜻이 전해지는 패킷은 본문이 0바이트다.
-        EXPECT_TRUE(ToBytes(W2ZLeaveZone{}).empty());
+        // 퇴장 지시 본문은 이유 1바이트뿐이다(누구인지는 봉투가 말한다).
+        EXPECT_EQ(ToBytes(W2ZLeaveZone{.reason = ELeaveReason::Handoff}), Bytes(uint8_t{1}));
         W2ZLeaveZone leave;
-        EXPECT_TRUE(FromBytes(leave, std::span<const byte>{}));
+        const auto disconnect = Bytes(uint8_t{0});
+        EXPECT_TRUE(FromBytes(leave, disconnect));
+        EXPECT_EQ(leave.reason, ELeaveReason::Disconnect);
+        EXPECT_FALSE(FromBytes(leave, std::span<const byte>{}));
 
         const auto inner = ToBytes(Z2WLeaveZoneDone{.zoneId = ZoneId{4}});
         const auto wrapped = WrapPlayerStream(9, 5, static_cast<uint16_t>(PacketId::Z2WLeaveZoneDone), inner);

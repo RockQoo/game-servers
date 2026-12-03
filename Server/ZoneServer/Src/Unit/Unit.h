@@ -167,6 +167,11 @@ public:
     // 살아 있는 동안 새 변경을 만들지 않게 한다.
     void FreezeContent() noexcept { _crossingZone.store(true, std::memory_order_release); }
 
+    // 존 이동으로 빠졌다는 표시. 퇴장(BASIC)이 지우기 전에 세우고, 시야 갱신(TICK)이 지운 목록을 볼 때 읽는다.
+    void MarkLeftByHandoff() noexcept { _leftByHandoff.store(true, std::memory_order_release); }
+
+    [[nodiscard]] bool LeftByHandoff() const noexcept { return _leftByHandoff.load(std::memory_order_acquire); }
+
 protected:
     // 칸을 채운다. **생성자에서만 부른다** -- 틱이 돌기 시작한 뒤에 칸이 바뀌면 잠금 없이 읽는 배열이 흔들린다.
     template <UnitComponentType T, typename... Args>
@@ -188,5 +193,6 @@ private:
     std::array<std::unique_ptr<IUnitComponentSlot>, kUnitComponentCount> _components{};
 
     std::atomic<bool> _crossingZone{false};
+    std::atomic<bool> _leftByHandoff{false};
     std::shared_mutex _contentGate;
 };

@@ -247,6 +247,7 @@ namespace
         Forget();
 
         leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);   // 경계를 넘은 자리에서
+        leaver->MarkLeftByHandoff();
         _zone.Units().RemoveUnit(leaver->GetUnitId());                  // 존 이동으로 빠졌다
         Tick();
         EXPECT_FALSE(Of(watcher).Lost(5)) << "사라지지 않고 고스트로 남는다";
@@ -261,6 +262,40 @@ namespace
             Tick();
         }
         EXPECT_FALSE(Of(watcher).Lost(5)) << "이어받은 고스트는 남겨 둔 시간이 지나도 그대로다";
+    }
+
+    // 실제 존 이동 흐름: 경계 너머로 가는 이동 요청은 틱이 확정하지 않고(취소 + 신고) 위치는 존 안에 남는다.
+    // 그 뒤 World 의 퇴장 지시(이유 = 존 이동)로 빠져도 고스트로 남아야 한다(리뷰 R03·C1-01).
+    TEST_F(GhostTest, PlayerLeavingThroughTheRealCrossingFlowBecomesAGhost)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        const auto leaver = AddPlayer(5, 101.0f, 50.0f);
+        Tick();
+        Forget();
+
+        leaver->Get<MoveComponent>().WLock()->RequestMove(96.0f, 50.0f);   // 경계 너머로 걷는다
+        Tick();                                                             // 틱이 경계 넘음을 신고한다
+        EXPECT_EQ(_zone.TakeCrossings().size(), 1u);
+        leaver->MarkLeftByHandoff();                                        // World 가 존 이동 퇴장을 지시했다
+        _zone.Units().RemoveUnit(leaver->GetUnitId());
+        Tick();
+        EXPECT_FALSE(Of(watcher).Lost(5)) << "존 이동으로 떠난 사람은 사라지지 않고 고스트로 남는다";
+        EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
+    }
+
+    // 접속 종료로 빠진 사람은 평소대로 사라진다. 존 밖 좌표였어도 이유가 존 이동이 아니면 고스트로 남기지 않는다.
+    TEST_F(GhostTest, PlayerDisconnectingOutsideTheZoneJustDisappears)
+    {
+        const auto watcher = AddPlayer(1, 110.0f, 50.0f);
+        const auto leaver = AddPlayer(5, 101.0f, 50.0f);
+        Tick();
+        Forget();
+
+        leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);
+        _zone.Units().RemoveUnit(leaver->GetUnitId());
+        Tick();
+        EXPECT_TRUE(Of(watcher).Lost(5));
+        EXPECT_FALSE(_zone.IsGhost(UnitId{5}));
     }
 
     // 존 안에서 빠진 사람(접속 종료)은 평소대로 사라진다.

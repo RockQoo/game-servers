@@ -73,7 +73,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `HandleGhostSync`가 링크 레인에서 같은 채널의 옆 존마다 `FilterGhostSyncFor`로 골라 넘긴다) / `off`. 받는 존은 격자를 띠만큼 넓혀
   두고 `GhostUnit`(종류 Ghost, 컨테이너 밖 -- 틱·FindUnit·대상 찾기·받는 사람에서 빠짐)을 넣어 평소 Near/Far 통지를 그대로 탄다.
   조각은 LB → TICK(`EZoneMsg::GhostSync`)로 넘어가 다음 `UpdateAoi`에서 반영한다. 존 이동 깜빡임 방지: 들어온 사람은 고스트 자리에
-  `AoiGrid::Replace`로 끼우고, 존 밖 좌표에서 빠진 사람은 고스트로 바꿔 끼워 `kGhostLingerTicks`(1초) 남긴다(존 이동 중 표시
+  `AoiGrid::Replace`로 끼우고, World의 퇴장 지시 이유가 존 이동(`W2ZLeaveZone::reason` = Handoff)인 사람은 고스트로 바꿔 끼워 `kGhostLingerTicks`(1초) 남긴다(존 이동 중 표시
   `handingOff`인 고스트도 빠지면 남긴다). 받는 LB가 보낸 시각으로 지연을 재 10초마다 `고스트 지연`(Count·AvgMs·P50Ms·P99Ms·MaxMs)을
   남긴다. 고스트는 아직 때릴 수 없다(클라이언트는 다른 존 몬스터를 자동 공격 대상에서 뺀다, 이름 앞 `[존 N]`).
 - **Unit 컴포넌트**(2026-12-03): 유닛마다 고정 칸 배열(`EUnitComponent`, `Unit/UnitComponent.h`), 칸마다 `RwLocked` 하나, 유닛

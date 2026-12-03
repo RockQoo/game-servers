@@ -60,12 +60,23 @@ namespace Common
         SERIALIZE_FIELDS(zoneId, x, y)
     };
 
-    // 접속 종료로 이 존에서 그 사람을 빼라는 지시. 누구인지는 봉투가 말하므로 본문이 없다.
+    // 이 존에서 빠지는 이유. 존 이동이면 받는 존이 보던 사람에게서 지우지 않고 고스트로 바꿔 남긴다.
+    enum class ELeaveReason : uint8_t
+    {
+        Disconnect = 0,   // 접속 종료
+        Handoff = 1,      // 다른 존으로 이동
+    };
+
+    // 이 존에서 그 사람을 빼라는 지시. 누구인지는 봉투가 말하고, 본문은 이유만 싣는다.
+    // **이유는 World 가 정한다** -- 경계 너머로 가는 이동은 틱이 취소하고 위치가 존 안에 남으므로,
+    // 존이 좌표만 보고는 존 이동과 접속 종료를 가릴 수 없다.
     struct W2ZLeaveZone
     {
         static constexpr PacketId kPacketId = PacketId::W2ZLeaveZone;
 
-        SERIALIZE_FIELDS()
+        ELeaveReason reason{ELeaveReason::Disconnect};
+
+        SERIALIZE_FIELDS(reason)
     };
 
     // 존이 W2ZLeaveZone 을 끝냈다는 응답. **두 단계 퇴장의 두 번째 단계다** -- World 는 접속

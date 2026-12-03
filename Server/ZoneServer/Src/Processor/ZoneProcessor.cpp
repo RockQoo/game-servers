@@ -87,7 +87,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         .KV("Population", _zone->Units().GetPlayerCount());
 }
 
-void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Common::W2ZLeaveZone& /*packet*/)
+void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Common::W2ZLeaveZone& packet)
 {
     const auto playerId = context.playerId;
     const Common::UnitId unitId{playerId.Value()};
@@ -99,6 +99,10 @@ void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Com
         // 그래서 아래 퇴장 완료가 이 사람의 마지막 변경보다 먼저 나가지 않는다.
         const auto contentLock = player->LockContentExclusive();
         player->FreezeContent();
+        if (packet.reason == Common::ELeaveReason::Handoff)
+        {
+            player->MarkLeftByHandoff();   // 시야 갱신이 사라짐 대신 고스트로 바꿔 끼운다
+        }
         _zone->Units().RemoveUnit(unitId);
 
         LOG.Info(ELogCategory::Zone, "플레이어 퇴장")
