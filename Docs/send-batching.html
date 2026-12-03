@@ -60,309 +60,193 @@
 <h1>송신 묶기 -- 부하 500명에서 멈춘 원인과 해결</h1>
 <p class="sub">2026-12-03 · 몬스터 사냥·룻 줍기 부하 봇(Tools/StressBot) 500명에서 생긴 멈춤을 덤프로 찾아 고친 기록</p>
 
-<nav>
-  <ol>
-    <li><a href="#answer">30초 요약</a></li>
-    <li><a href="#symptom">증상</a></li>
-    <li><a href="#diagnosis">진단: 덤프 두 개 비교</a></li>
-    <li><a href="#structure">이전 구조와 개선된 구조</a></li>
-    <li><a href="#choice">왜 이 방식인가 (A안과 B안)</a></li>
-    <li><a href="#result">결과</a></li>
-    <li><a href="#remaining">남은 문제: Gateway → 클라이언트</a></li>
-    <li><a href="#tick-batch">2단계: 이동 통지를 틱마다 묶기 (해결)</a></li>
-    <li><a href="#howto">덤프 보는 법</a></li>
-  </ol>
+<nav><ol>
+<li><a href="#answer">30초 요약</a>
+</li>
+<li><a href="#symptom">기존에 무엇이 문제였나</a>
+</li>
+<li><a href="#cause">원인</a>
+</li>
+<li><a href="#change">어떻게 고쳤나</a>
+</li>
+<li><a href="#result">무엇이 올라갔나(내려갔나)</a>
+</li>
+<li><a href="#remaining">대가와 남은 것</a>
+</li></ol>
 </nav>
-
 <h2 id="answer">1. 30초 요약</h2>
-<div class="answer">
-  봇 500명에서 이동 확인이 최대 187초 늦게 오는 멈춤이 있었습니다. 데드락을 의심해 World 덤프를 16초 간격으로 두 번 떴는데,
-  락을 기다리는 스레드는 0개였고 <b>World → Gateway 연결 하나의 송신 큐가 445만 → 1,313만 프레임</b>으로 늘고 있었습니다.
-  원인은 <b>프레임마다 I/O 스레드로 일을 넘기고(Post), 프레임마다 <code>WSASend</code>를 한 번씩</b> 부르던 송신 구조였습니다.
-  보내는 쪽은 잠금 안에서 버퍼에 이어 붙이기만 하고, I/O 스레드가 쌓인 것을 <b>한 번의 <code>WSASend</code>로</b> 보내도록 바꿨습니다.
-  같은 테스트(작은 프레임 20만 개)가 1,720ms → 150ms(약 11배), 500명 부하의 최대 멈춤이 187초 → 40초로 줄었습니다.
-  남은 멈춤은 Gateway가 클라이언트에게 여전히 프레임 하나씩 보내는 데서 왔고, 근본 원인은 이동 통지를
-  <b>입력마다, 받는 사람마다 한 통</b>씩 만들던 Zone이었습니다(사람이 몰리면 통지 한 번에 300명 넘게).
-  2단계로 이동 통지를 <b>존 틱(50ms, 20Hz)마다 받는 사람별 한 통</b>으로 묶었더니 같은 부하에서 멈춤 0, 통과했습니다.
-</div>
-
-<h2 id="symptom">2. 증상</h2>
-<table>
-  <tr><th>항목</th><th>봇 50·200명</th><th>봇 500명</th></tr>
-  <tr><td>끊김</td><td class="num">0</td><td class="num">0</td></tr>
-  <tr><td>이동 확인 최대 공백(STALL 기준 3초)</td><td class="num good">3초 미만</td><td class="num bad">187초</td></tr>
-  <tr><td>WorldServer 메모리</td><td class="num">수백 MB</td><td class="num bad">5.4 GB (계속 증가)</td></tr>
-  <tr><td>World BASIC 레인 쏠림</td><td>-</td><td>넣은 일 2.07억 중 레인 하나가 9,850만</td></tr>
-  <tr><td>새 클라이언트 로그인</td><td>정상</td><td class="bad">"로그인 응답이 없습니다"(서버 로그엔 로그인 성공)</td></tr>
-</table>
-<p class="note">STALL = 움직이는 봇이 서버의 자기 이동 확인을 3초 넘게 못 받은 것. Echo는 수신 스레드가 바로 돌려주므로 기준으로 쓰지 않는다.</p>
-
-<h2 id="diagnosis">3. 진단: 덤프 두 개 비교</h2>
-<p>
-  멈춤이 보일 때 WorldServer 전체 메모리 덤프를 <b>16초 간격으로 두 번</b> 떴습니다. 한 장만 보면 "잠깐 바빴던 것"과 "멈춘 것"을
-  가를 수 없습니다. 두 장의 스택이 같고 락에서 기다리면 데드락, 스택이 바뀌는데 큐만 커지면 병목입니다.
-</p>
-<table>
-  <tr><th>스레드</th><th>덤프 A</th><th>덤프 B (16초 뒤)</th></tr>
-  <tr><td>Basic#0~2, #5~7, Db#0~3, Timer#0</td><td>조건 변수 대기 (일 없음)</td><td>조건 변수 대기 (일 없음)</td></tr>
-  <tr><td>Basic#3, #4</td><td>대기</td><td class="bad"><code>HandleForwardToWorld → SendPacket → IoWorker::Post</code></td></tr>
-  <tr><td>Io#0</td><td class="bad"><code>Session::DoWrite → WSASend</code></td><td class="bad"><code>Session::DoWrite → WSASend</code></td></tr>
-  <tr><td>락(<code>AcquireSRWLock</code>·mutex)을 기다리는 스레드</td><td class="num good">0</td><td class="num good">0</td></tr>
-</table>
-
-<h3>Io#0이 보내던 세션 (SessionId 1 = Gateway 링크)의 송신 큐</h3>
-<div class="barrow"><span>덤프 A</span><div class="bar" style="width:34%"></div><span class="num">445만</span></div>
-<div class="barrow"><span>덤프 B (16초 뒤)</span><div class="bar" style="width:100%"></div><span class="num">1,313만</span></div>
-<p>
-  16초 동안 868만 프레임(초당 약 54만)이 쌓였습니다. 스레드들은 계속 움직이고 있으니 <b>데드락이 아니라 처리량 부족</b>이고,
-  큐에 상한이 없어 메모리가 끝없이 늘었습니다. 새 로그인 응답도 이 큐 맨 뒤에 섰기 때문에 클라이언트가 시간 초과를 냈습니다.
-</p>
-
-<h3>왜 이 연결 하나에 몰리나</h3>
-<p>
-  Zone은 이동 통지를 받는 사람마다 한 통씩 만들어 World로 보내고, World는 그것을 전부 Gateway로 넘깁니다. 서버 사이 연결은
-  하나뿐이라 접속자 전원의 통지가 <b>한 소켓, 한 I/O 스레드</b>로 모입니다. 프레임 하나는 20~40바이트로 작아서, 실제 바이트보다
-  프레임마다 드는 고정 비용(스레드 건너기 + 시스템 호출 + 완료 통지)이 처리량을 정했습니다.
-</p>
-
-<h2 id="structure">4. 이전 구조와 개선된 구조</h2>
-<p>
-  전제: game-servers의 I/O 스레드(<code>IoWorker</code>)는 <b>완료 포트 하나 + 스레드 하나</b>이고, 세션은 만들어질 때 워커 하나에
-  묶입니다. 그 세션의 수신 완료·송신 완료·종료는 전부 그 스레드에서만 돕니다. 그래서 세션 상태에 락이 없고, 별도의 네트워크
-  레인도 두지 않았습니다.
-</p>
-
-<div class="compare">
-  <div class="panel before">
-    <h3>이전: 프레임마다 Post, 프레임마다 WSASend</h3>
-    <div class="flow">
-      <div class="box"><b>Basic 레인</b>SendPacket(프레임 1개)</div>
-      <div class="arrow">프레임마다 IoWorker::Post (PostQueuedCompletionStatus)</div>
-      <div class="box hot"><b>IoWorker</b>deque&lt;vector&gt; 에 push_back</div>
-      <div class="arrow">걸린 송신이 없으면</div>
-      <div class="box hot"><b>IoWorker</b>WSASend(맨 앞 프레임 1개, WSABUF 1개)</div>
-      <div class="arrow">완료 통지</div>
-      <div class="box"><b>IoWorker</b>pop_front → 다음 프레임 1개 WSASend</div>
-    </div>
-    <p class="note">프레임 N개 = Post N번 + WSASend N번 + 완료 N번.</p>
-  </div>
-  <div class="panel after">
-    <h3>개선: 쌓인 것을 한 번에</h3>
-    <div class="flow">
-      <div class="box"><b>Basic 레인 (어느 스레드든)</b>SendPacket → 잠금 안에서 <code>_pending</code>에 이어 붙임</div>
-      <div class="arrow">Flush가 안 걸려 있을 때만 Post (묶음마다 1번)</div>
-      <div class="box ok"><b>IoWorker</b>Flush: <code>_pending</code> ↔ <code>_sending</code> 맞바꿈</div>
-      <div class="arrow">한 번에</div>
-      <div class="box ok"><b>IoWorker</b>WSASend(쌓인 바이트 전부)</div>
-      <div class="arrow">완료 통지</div>
-      <div class="box"><b>IoWorker</b>그사이 쌓인 것을 다시 맞바꿔 한 번에 WSASend</div>
-    </div>
-    <p class="note">프레임 N개 = Post 1번 + WSASend 1번 + 완료 1번 (보내는 동안 쌓인 만큼 묶인다).</p>
-  </div>
-</div>
-
-<h3>코드 (Core/Src/Network/Session.cpp)</h3>
-<div class="compare">
-<pre><code>// 이전: 프레임마다 워커로 넘긴다
-void Session::Enqueue(std::vector&lt;byte&gt; frame)
-{
-    _worker.Post([self, frame = std::move(frame)]() mutable
+<div class="answer">봇 500명에서 연결은 살아 있지만 자기 이동 확인이 최대 187초 늦었습니다. Session에서 송신을 묶어 작은 프레임 20만 개의 전송 시간을 1,720ms에서 150ms로 줄였습니다. 그러나 최대 40초 공백이 남았습니다. Zone에서 이동 통지도 50ms 틱마다 받는 사람별로 묶은 뒤 STALL 0을 기록했습니다. World 메모리는 5.4GB에서 16MB로 줄었습니다.</div>
+<h2 id="symptom">2. 기존에 무엇이 문제였나</h2>
+<p>봇 50·200명에서는 이동 확인 공백이 3초 미만이었습니다. 500명에서는 최대 187초로 늘었습니다. 끊김은 0이었지만 몬스터 위치를 늦게 받아 전투가 제대로 진행되지 않았습니다. 서버가 로그인 성공을 기록한 뒤에도 새 클라이언트는 “로그인 응답이 없습니다”를 표시했습니다.</p>
+<p>STALL은 움직이는 봇이 자기 이동 확인을 3초 넘게 받지 못한 경우입니다. Echo는 수신 스레드에서 바로 응답하므로 게임 처리의 진행 여부를 보여 주지 못합니다.</p>
+<h2 id="cause">3. 원인</h2>
+<p>World 덤프를 16초 간격으로 비교했습니다. 락 대기 스레드는 0이었습니다. Io#0은 두 덤프 모두 <code>Session::DoWrite → WSASend</code>에 있었고, BASIC 스택은 바뀌었습니다. Gateway 링크 큐는 445만에서 1,313만 프레임으로 늘었습니다. 16초 동안 868만 프레임이 추가된 처리량 병목입니다.</p>
+<p>접속자 전원의 통지가 World → Gateway 연결 하나로 모였습니다. 이전 Session은 프레임마다 Post하고, 큐 맨 앞 프레임만 WSASend에 넘겼습니다. 20~40바이트 본문보다 스레드 이동·시스템 호출·완료 통지의 고정 비용이 문제였습니다.</p>
+<h3>Session: 프레임마다 워커에 전달했습니다</h3>
+<p class="note"><code>ff352d4^</code> · <code>Server/Core/Src/Network/Session.cpp</code> · 115행부터 발췌합니다.</p><pre><code>    void Session::Enqueue(std::vector&lt;byte&gt; frame)
     {
-        const auto alreadyWriting = self-&gt;_writing;
-        self-&gt;_sendQueue.push_back(std::move(frame));
-        if (!alreadyWriting)
-            self-&gt;DoWrite();   // front() 하나만 WSASend
-    });
-}</code></pre>
-<pre><code>// 개선: 붙이기만 하고, Flush 는 묶음마다 한 번
-void Session::Enqueue(std::span&lt;const byte&gt; frames)
-{
-    bool needFlush = false;
-    {
-        std::lock_guard lock(_pendingMutex);
-        _pending.insert(_pending.end(), frames.begin(), frames.end());
-        needFlush = !_flushPosted;
-        _flushPosted = true;
+        // 큐에 넣는 일(그리고 _sendQueue/_writing 접근)은 항상 워커 스레드에서 한다. SendPacket 을
+        // 어느 스레드에서 불렀든 상관없이, 이 덕분에 크로스 스레드 전송이 락 없이 안전하다.
+        _worker.Post([self = shared_from_this(), frame = std::move(frame)]() mutable
+        {
+            const auto alreadyWriting = self-&gt;_writing;
+            const auto frameBytes = frame.size();
+            self-&gt;_sendQueue.push_back(std::move(frame));
+
+            // 워커 스레드라 이 세션의 큐 길이는 여기서 정확하다. 합산만 프로세스 전역이다.
+            SendStats::Instance().OnEnqueue(self-&gt;_id, self-&gt;_sendQueue.size(), frameBytes);
+
+            if (!alreadyWriting)
+            {
+                self-&gt;DoWrite();
+            }
+        });
     }
-    if (needFlush)
-        _worker.Post([self] { self-&gt;Flush(); });
-}</code></pre>
-</div>
+// ...</code></pre><h3>Zone: 위치 확정 전에 입력마다 통지했습니다</h3>
+<p>한 통지를 300~370명에게 보내며 초당 약 156만 중계 프레임을 만들었습니다. Gateway의 전달량은 초당 약 16만 프레임이었습니다. Session의 송신을 묶어도 입력 수 × 받는 사람 수로 프레임을 만드는 구조가 남았습니다.</p>
+<p class="note"><code>cc61e88^</code> · <code>Server/ZoneServer/Src/Unit/MoveComponent.cpp</code> · 89행부터 발췌합니다.</p><pre><code>        const float dy = y - move-&gt;GetRequestedY();
+        if (!std::isfinite(x) || !std::isfinite(y) || dx * dx + dy * dy &gt; kMaxMoveStep * kMaxMoveStep)
+        {
+            LOG.Warning(ELogCategory::Zone, &quot;받을 수 없는 이동 좌표, 버림&quot;)
+                .KV(&quot;PlayerId&quot;, context.player.GetPlayerId()).KV(&quot;X&quot;, x).KV(&quot;Y&quot;, y);
+            return;
+        }
+        move-&gt;RequestMove(x, y);
+    }
 
-<h3>지킨 것</h3>
-<ul>
-  <li><b>순서</b>: 잠금 안에서 붙이므로 부른 순서 = 도착 순서. 여러 스레드가 동시에 보내도 스레드마다 순서가 지켜진다(테스트로 확인).</li>
-  <li><b>소유 원칙</b>: <code>WSASend</code>, <code>_writing</code>, 소켓 닫기는 여전히 IoWorker만 만진다. 새로 생긴 잠금은 "붙이기" 구간 하나뿐이다.</li>
-  <li><b>부분 완료</b>: <code>_sendOffset</code>으로 남은 바이트부터 다시 건다(이전과 같은 길).</li>
-  <li><b>메모리</b>: 두 버퍼를 맞바꿔 다시 쓰므로 평소엔 재할당이 없다. 한 번 크게 밀렸던 묶음(4MB 초과)의 용량은 다 보낸 뒤 놓는다.</li>
-  <li><b>계측</b>: <code>SendStats</code>(송신 적체 로그)는 묶음 단위로 빼도록 바꿨다. 다 보내면 0으로 돌아오는지 테스트로 확인.</li>
-</ul>
-
-<h2 id="choice">5. 왜 이 방식인가 (A안과 B안)</h2>
-<table>
-  <tr><th></th><th>A안: 부른 스레드가 바로 WSASend</th><th>B안: 붙이고, IoWorker가 WSASend (채택)</th></tr>
-  <tr><td>WSASend를 부르는 스레드</td><td>Basic 등 보내려는 스레드</td><td>세션이 묶인 IoWorker</td></tr>
-  <tr><td>지연</td><td>스레드 한 번 덜 건넘</td><td>묶음마다 한 번 건넘</td></tr>
-  <tr><td>세션 상태 소유</td><td class="bad">송신 상태를 두 스레드가 만짐 → 송신 상태 전체 잠금, 종료와 송신이 겹치는 자리를 새로 따져야 함</td><td class="good">"세션은 IoWorker만 만진다" 원칙 유지. 잠금은 붙이기 구간만</td></tr>
-  <tr><td>이번 병목 해결</td><td>해결</td><td>해결</td></tr>
-</table>
-<p>
-  둘 다 프레임마다 하던 Post·WSASend를 묶음 단위로 줄이지만, 이 저장소는 네트워크 레인을 두지 않는 대신 "세션은 I/O 스레드 하나가
-  소유한다"는 원칙으로 락을 없앴습니다. 그 원칙을 지키는 B안을 골랐습니다.
-</p>
-<p class="note">
-  흩어진 버퍼 여러 개를 WSABUF 배열로 한 번에 넘기는 gather 방식도 있습니다(복사 없음). 다만 프레임마다 하는 Post는 그대로 남아,
-  Post 횟수까지 줄이는 이어 붙이기 방식을 택했습니다(붙일 때 복사 1번).
-</p>
-
-<h2 id="result">6. 결과</h2>
-<h3>단위 테스트: 4개 스레드가 작은 프레임(본문 4바이트) 20만 개를 보낸다</h3>
-<p class="note"><code>NetworkTests</code> · <code>ManySmallFramesFromManyThreadsAreBatchedAndStatsReturnToZero</code>. 같은 테스트를 이전 코드로도 빌드해 3번 잼.</p>
-<div class="barrow"><span>이전</span><div class="bar" style="width:100%"></div><span class="num">1,720 ms</span></div>
-<div class="barrow"><span>개선</span><div class="bar good" style="width:8.7%"></div><span class="num">150 ms</span></div>
-
-<h3>부하: 봇 500명, 240초 (같은 조건)</h3>
-<table>
-  <tr><th>항목</th><th>이전</th><th>개선</th></tr>
-  <tr><td>이동 확인 최대 공백</td><td class="num bad">187초</td><td class="num">40초</td></tr>
-  <tr><td>봇이 받은 패킷 합</td><td class="num">1,490만</td><td class="num good">3,860만 (2.6배)</td></tr>
-  <tr><td>끊김</td><td class="num">0</td><td class="num">0</td></tr>
-  <tr><td>전체 테스트 (12개 실행 파일)</td><td colspan="2">전부 통과, 빌드 경고 0</td></tr>
-</table>
-<p>World가 보내는 쪽은 풀렸고, 같은 시간에 2.6배를 전달했습니다. 하지만 STALL이 아직 남아 500명 판정은 실패입니다.</p>
-
-<h2 id="remaining">7. 남은 문제: Gateway → 클라이언트</h2>
-<p>같은 방법으로 GatewayServer 덤프를 5초 간격으로 두 번 떴습니다.</p>
-<ul>
-  <li>Gateway의 스레드는 I/O 스레드 2개(<code>io_threads = 2</code>)뿐이고, World에서 받은 중계를 풀어 클라이언트 소켓으로 보내는 일을 전부 한다.</li>
-  <li>두 덤프 모두 두 스레드가 클라이언트 세션으로 <code>WSASend</code> 중이었고, 그 묶음은 <b>프레임 1개, 20바이트</b>였다.</li>
-  <li>이유: 중계를 하나 받으면 바로 그 클라이언트로 넘기므로, 다음 프레임이 오기 전에 그 클라이언트 큐가 비어 묶일 것이 없다.
-      또 World 링크는 소켓 하나라 받는 처리 전부가 스레드 하나에 몰린다.</li>
-  <li>봇 전체가 받은 양(초당 약 16만 프레임)이 Gateway의 한계로 보이고, World는 그보다 많이 만들어 World → Gateway 큐가 다시 늘었다.</li>
-</ul>
-<table>
-  <tr><th>다음 후보</th><th>내용</th><th>비용 / 주의</th></tr>
-  <tr><td>Gateway I/O 스레드 늘리기</td><td><code>io_threads</code> 2 → 8 등</td><td>설정 한 줄. World 링크 수신은 여전히 스레드 하나</td></tr>
-  <tr><td>클라이언트 송신을 짧은 주기로 모으기</td><td>수 ms마다 Flush</td><td>그만큼 지연이 늘어남</td></tr>
-  <tr><td>보내는 양 줄이기</td><td>Zone이 틱마다 받는 사람별 이동 통지를 한 패킷에 모음</td><td>패킷 형식·클라이언트 수정. 효과가 가장 클 것으로 예상(측정 전)</td></tr>
-  <tr><td>송신 큐 상한(역압)</td><td>쌓인 양이 상한을 넘으면 처리</td><td>서버 사이 연결은 끊으면 전원이 영향 → 넘었을 때 처리를 따로 정해야 함</td></tr>
-</table>
-
-<h2 id="tick-batch">8. 2단계: 이동 통지를 틱마다 묶기 (해결)</h2>
-
-<h3>원인: 통지 수가 "입력 x 보는 사람"</h3>
-<p>
-  로그로 역산하니 500명 부하에서 통지가 생기는 횟수는 초당 약 4,200번인데 World가 받은 중계 프레임은 초당 약 156만 통이었습니다.
-  <b>통지 한 번에 300~370명</b>에게 보내고 있었습니다(봇이 시작 존과 몬스터 둘레에 몰려 AOI 3x3 안에 거의 전원이 들어옴).
-  Gateway가 클라이언트에 보낼 수 있는 양(초당 약 16만 통)의 10배였습니다. 대규모 전투에서 그대로 생길 상황입니다.
-</p>
-<table>
-  <tr><th>빠져 있던 로직</th><th>이전 코드</th></tr>
-  <tr><td>이번 틱에 움직인 유닛 모으기</td><td><code>MoveComponent::Tick</code>은 위치를 확정만 하고 "움직였다"를 남기지 않음</td></tr>
-  <tr><td>통지를 틱에서 만들기</td><td>BASIC의 <code>HandleMove</code>가 입력마다 바로 <code>NotifyNear</code>. 한 틱에 입력이 2번이면 위치 확정은 1번, 통지는 2번</td></tr>
-  <tr><td>받는 사람별로 합치기</td><td>BROADCAST는 통지 1건마다 받는 사람 수만큼 프레임을 만듦</td></tr>
-  <tr><td>여러 유닛을 담는 패킷</td><td><code>Z2CMoveNotify</code>가 유닛 1명분(16바이트)</td></tr>
-</table>
-
+    // ③ 통지는 틱을 기다리지 않고 즉시, **움직인 사람 둘레(AOI)에만.** 요청(C2ZMove)과 통지(Z2CMoveNotify)는
+    //    id도 본문도 다르다 -- 받는 쪽은 &quot;누가&quot; 움직였는지 알아야 하므로 유닛 id 를 앞에 붙인다.
+    //    둘레는 격자에 기록된 칸 기준이라 칸을 막 넘은 이동은 한 틱 늦게 반영된다(그 사이 새 둘레는 출현 통지로 받는다).
+    context.zone.NotifyNear(context.player.GetUnitId(), Common::Z2CMoveNotify{context.player.GetUnitId(), packet.move});
+}
+// ...</code></pre><h2 id="change">4. 어떻게 고쳤나</h2>
 <div class="compare">
-  <div class="panel before">
-    <h3>이전: 입력마다 통지</h3>
-    <div class="flow">
-      <div class="box"><b>BASIC</b>C2ZMove → 요청 기록</div>
-      <div class="arrow">입력마다 바로</div>
-      <div class="box hot"><b>BASIC</b>NotifyNear: 둘레 N명에게 1통씩</div>
-      <div class="arrow">통지 1건 = 프레임 N개</div>
-      <div class="box hot"><b>BROADCAST → World → Gateway</b>입력 수 x N 프레임</div>
-    </div>
-    <p class="note">틱(100ms)은 위치 확정만. 통지와 따로 돈다.</p>
-  </div>
-  <div class="panel after">
-    <h3>개선: 틱 끝에 받는 사람별 한 통</h3>
-    <div class="flow">
-      <div class="box"><b>BASIC</b>C2ZMove → 요청 기록만 (마지막 값으로 덮어씀)</div>
-      <div class="arrow">50ms(20Hz) 틱</div>
-      <div class="box ok"><b>TICK</b>요청을 위치로 확정 + "움직였다" 표시</div>
-      <div class="arrow">틱 끝 UpdateAoi</div>
-      <div class="box ok"><b>TICK</b>받는 사람마다 [시야 안에서 이번 틱에 움직인 유닛들] 1통</div>
-      <div class="arrow">바로 Flush</div>
-      <div class="box"><b>BROADCAST → World → Gateway</b>틱당 보는 사람 수만큼</div>
-    </div>
-    <p class="note">순서: 사라짐 → 출현 → 이동. 자기 이동 확인도 같은 통에. 몬스터 이동도 같은 통.</p>
-  </div>
+<div class="panel before">
+<h3>이전 구조</h3>
+<div class="flow">
+<div class="box">입력마다 NotifyNear</div>
+<div class="arrow">받는 사람마다 프레임</div>
+<div class="box hot">Post → 큐에 프레임 적재 → WSASend</div>
+<div class="arrow">완료마다</div>
+<div class="box hot">다음 프레임 송신</div>
 </div>
+</div>
+<div class="panel after">
+<h3>개선 구조</h3>
+<div class="flow">
+<div class="box">BASIC은 마지막 이동 요청만 기록합니다</div>
+<div class="arrow">50ms 틱 끝</div>
+<div class="box ok">확정 위치를 받는 사람별 목록으로 만듭니다</div>
+<div class="arrow">BROADCAST Flush → Session</div>
+<div class="box ok">pending에 합칩니다 → IoWorker가 묶음 송신합니다</div>
+</div>
+</div>
+</div>
+<h3>Session에 송신 묶기를 추가했습니다 · ff352d4</h3>
+<p>보내는 스레드는 잠금 안에서 바이트를 붙입니다. Flush가 예약되지 않았을 때만 Post합니다. IoWorker는 pending과 sending을 맞바꿔 전송합니다. 전송 중 쌓인 바이트는 다음 묶음으로 보냅니다. 묶음 크기는 도착 시점에 따라 달라집니다.</p>
+<p class="note"><code>현재 코드</code> · <code>Server/Core/Src/Network/Session.cpp</code></p><pre><code>        size_t queuedFrames = 0;
+        bool needFlush = false;
+        {
+            const std::lock_guard&lt;std::mutex&gt; lock(_pendingMutex);
+            _pending.insert(_pending.end(), frames.begin(), frames.end());
+            ++_pendingFrames;
+            queuedFrames = ++_queuedFrames;
+            needFlush = !_flushPosted;
+            _flushPosted = true;
+        }
 
-<h3>바꾼 것</h3>
+        SendStats::Instance().OnEnqueue(_id, queuedFrames, frames.size());
+
+        if (needFlush)
+        {
+            _worker.Post([self = shared_from_this()] { self-&gt;Flush(); });
+        }
+    }
+// ...</code></pre><p>WSASend·송신 상태·소켓 종료는 기존처럼 IoWorker가 소유합니다. 부분 완료는 <code>_sendOffset</code>으로 이어 보냅니다. 동시에 호출한 스레드 사이 순서는 잠금 획득 순서이며, 각 스레드 안의 전송 순서를 유지합니다.</p>
+<h3>Zone에 이동 통지 틱 묶기를 추가했습니다 · cc61e88</h3>
+<p>BASIC은 요청만 기록합니다. 틱 끝의 UpdateAoi가 <code>TakeMoved()</code>로 확정된 이동을 걷고, 받는 사람별 목록에 넣습니다. 사라짐 → 출현 → 이동 순으로 보냅니다. 자기 이동 확인과 몬스터 이동도 같은 경로를 씁니다. 목록이 상한을 넘으면 조각으로 나눕니다.</p>
+<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>            if (moved || farMoved)
+            {
+                const Common::UnitMove entry{unit.GetUnitId(), position};
+                aoi-&gt;ForEachVisible(unit.GetUnitId(), [&amp;](const Unit&amp; observer, const AoiGrid::ERange range)
+                {
+                    if (!(range == AoiGrid::ERange::Near ? moved : farMoved))
+                    {
+                        return;
+                    }
+                    if (const auto session = receiverOf(observer))
+                    {
+                        batches[*session].moves.push_back(entry);
+                    }
+                });
+            }
+        };
+// ...</code></pre><p class="note">현재 코드는 이후 Near/Far 개선도 포함합니다. Near는 이번 틱의 이동, Far는 해당 주기 동안의 마지막 이동을 위 목록에 넣습니다.</p>
+<table>
+<tr><th>대안</th><th>선택과 이유</th>
+</tr>
+<tr><td>호출한 스레드에서 WSASend</td><td>채택하지 않았습니다. 송신·종료 상태를 여러 스레드가 만지게 됩니다.</td>
+</tr>
+<tr><td>Session에서 이어 붙이고 IoWorker가 송신</td><td>채택했습니다. Post 횟수를 줄이면서 세션의 소유 스레드를 유지합니다. 붙이는 복사가 필요합니다.</td>
+</tr>
+<tr><td>흩어진 버퍼를 WSABUF 배열로 송신</td><td>이번에는 채택하지 않았습니다. 복사를 줄일 수 있지만 프레임마다 Post하는 경로도 함께 바꿔야 합니다.</td>
+</tr>
+<tr><td>Gateway I/O 스레드 증설·주기적 Flush</td><td>이번에는 채택하지 않았습니다. 먼저 Zone이 만드는 프레임 수를 줄였습니다. World 링크 수신은 한 워커에 모입니다.</td>
+</tr>
+</table>
+<h2 id="result">5. 무엇이 올라갔나(내려갔나)</h2>
+<h3>Session 송신 묶기만의 결과</h3>
+<p class="note">조건: ff352d4 전후의 NetworkTests, 4개 송신 스레드, 본문 4바이트 프레임 20만 개, 3회 측정입니다. 봇 부하는 아닙니다. 실행 시간 자체를 비교합니다. PC·빌드 설정·대표값 선정 방식은 기존 기록에 없습니다.</p>
+<table>
+<tr><th>항목</th><th>이전</th><th>이후</th><th>배율 (이후 ÷ 이전)</th>
+</tr>
+<tr><td>전송 시간</td><td>1,720ms</td><td>150ms</td><td>×0.087 (처리 속도 약 11.47배)</td>
+</tr>
+</table>
+<div class="barrow"><span>이전 전송 시간</span>
+<div class="bar" style="width:100%">
+</div><span>1,720ms</span>
+</div>
+<div class="barrow"><span>Session 송신 묶기</span>
+<div class="bar good" style="width:8.7%">
+</div><span>150ms</span>
+</div>
+<h3>봇 부하: 최종 개선과 처음 상태</h3>
+<p class="note">조건: ff352d4 이전 → ff352d4 → cc61e88의 개선 단계에 대응하는 기존 기록입니다. 봇 500명, 240초이며, 기존 문서는 “같은 조건 세 번”으로 기록합니다. 단계마다 3회 반복한 것인지는 기록이 없습니다. PC·빌드 설정·각 값의 집계 시점도 기록이 없습니다. 표는 처음과 최종 값을 비교하며, 단계별 원자료나 반복 평균으로 해석하지 않습니다.</p>
+<table>
+<tr><th>항목</th><th>이전</th><th>이후</th><th>배율 (이후 ÷ 이전)</th>
+</tr>
+<tr><td>이동 확인 최대 공백</td><td>187초</td><td>3초 미만 (STALL 0)</td><td>×0.017 미만</td>
+</tr>
+<tr><td>World 메모리</td><td>5.4GB</td><td>16MB</td><td>단위 환산 기준 미기록</td>
+</tr>
+<tr><td>Gateway CPU 시간</td><td>477초</td><td>47초</td><td>×0.099</td>
+</tr>
+<tr><td>World CPU 시간</td><td>747초</td><td>38초</td><td>×0.051</td>
+</tr>
+<tr><td>처치 수</td><td>21</td><td>468</td><td>×22.29</td>
+</tr>
+<tr><td>World → Gateway 적체</td><td>1,313만 프레임</td><td>0 (최대 308)</td><td>집계 시점이 불명확하여 계산하지 않습니다</td>
+</tr>
+</table>
+<div class="barrow"><span>이전 World CPU</span>
+<div class="bar" style="width:100%">
+</div><span>747초</span>
+</div>
+<div class="barrow"><span>최종 World CPU</span>
+<div class="bar good" style="width:5.1%">
+</div><span>38초</span>
+</div>
+<p>Session 송신 묶기 직후에는 최대 공백 40초, World 메모리 약 1GB, 적체 2,400만 프레임이 남았습니다. 같은 240초에 전달한 패킷은 1,490만에서 3,860만으로 늘었지만 STALL 판정은 실패했습니다.</p>
+<p>이동 통지까지 묶은 뒤 수신 패킷은 3,860만에서 616만으로 줄었습니다(×0.16). 정보들을 더 적은 패킷에 담은 결과입니다. 처치 수도 36에서 468로 늘었습니다(×13). 봇이 위치를 제때 받아 전투를 진행한 결과이며, 서버의 최대 처리량을 뜻하지는 않습니다. DB와 봇의 골드·아이템 합도 일치했습니다(골드 2,808 / 181명, 아이템 62·35·35).</p>
+<h2 id="remaining">6. 대가와 남은 것</h2>
 <ul>
-  <li>존 틱 100ms(10Hz) → <b>50ms(20Hz)</b>. 클라이언트 이동 전송 주기(50ms)와 맞춤. 몬스터 이동은 경과 시간 기반이라 속도 그대로.</li>
-  <li><code>MoveComponent</code>: 위치가 바뀌면(<code>ApplyRequest</code>·<code>Teleport</code>) 표시, 틱 끝이 <code>TakeMoved()</code>로 걷어감.</li>
-  <li><code>HandleMove</code>·몬스터 <code>MoveTo</code>의 즉시 통지 제거.</li>
-  <li><code>Zone::UpdateAoi</code>: 움직인 유닛의 둘레(<code>AoiGrid::ForEachNear</code>, 목록 할당 없음)에 한 줄씩 받는 사람별로 모음.</li>
-  <li><code>Z2CMoveNotify</code>: 개수(uint16) + [unitId, x, y] 목록(한 통 최대 256). 클라이언트·봇 <code>TryReadMoves</code>.</li>
-  <li>틱이 끝나면 BROADCAST Flush를 바로 넣음(10ms 타이머는 채팅·전투처럼 틱 밖에서 생기는 통지용으로 유지).</li>
-  <li>테스트: 한 틱에 입력 3번 → 받는 사람(움직인 사람·보는 사람)마다 1통, 마지막 위치 1개, 움직이지 않은 틱엔 통지 없음.</li>
+<li>이동 통지는 입력 즉시가 아닌 틱 끝에 나갑니다. 최대 한 틱(50ms)의 대기가 추가될 수 있습니다. 클라이언트 보간으로 틱 사이를 메웁니다.</li>
+<li>존 틱을 100ms에서 50ms로 줄여 틱이 더 자주 돕니다. 기존 기록의 틱 P99는 수십 µs입니다.</li>
+<li>Session에 붙이는 복사와 잠금이 생겼습니다. 두 송신 버퍼를 재사용하며, 4MB를 넘긴 버퍼는 전송 후 용량을 놓습니다.</li>
+<li>송신 큐 상한과 역압 정책은 남아 있습니다. 서버 사이 연결을 끊으면 전원이 영향을 받으므로 초과 시 처리를 정해야 합니다.</li>
+<li>500명에서 통과했지만 한계 인원은 측정 전입니다. Gateway I/O 스레드는 2개이며 World 링크 수신이 한 스레드에 모이는 구조도 남습니다.</li>
 </ul>
-
-<h3>결과: 봇 500명, 240초 (같은 조건 세 번)</h3>
-<table>
-  <tr><th>항목</th><th>처음</th><th>송신 묶기 후</th><th>+ 이동 통지 틱 묶기</th></tr>
-  <tr><td>판정</td><td class="bad">실패</td><td class="bad">실패</td><td class="good">통과</td></tr>
-  <tr><td>이동 확인 최대 공백</td><td class="num bad">187초</td><td class="num">40초</td><td class="num good">3초 미만 (STALL 0)</td></tr>
-  <tr><td>World → Gateway 송신 적체</td><td class="num bad">1,313만 프레임</td><td class="num bad">2,400만 프레임</td><td class="num good">0 (최대 308)</td></tr>
-  <tr><td>WorldServer 메모리</td><td class="num bad">5.4 GB</td><td class="num">약 1 GB</td><td class="num good">16 MB</td></tr>
-  <tr><td>CPU 시간 (Gateway / World)</td><td class="num">477초 / 747초</td><td class="num">345초 / 308초</td><td class="num good">47초 / 38초</td></tr>
-  <tr><td>처치 수 (게임이 제대로 도는가)</td><td class="num">21</td><td class="num">36</td><td class="num good">468</td></tr>
-  <tr><td>DB 골드·아이템 합 = 봇이 받은 합</td><td colspan="2">-</td><td class="good">일치 (골드 2,808 / 181명, 아이템 62·35·35)</td></tr>
-</table>
-<p class="note">
-  봇이 받은 패킷 수는 3,860만 → 616만으로 줄었다. 같은 정보를 더 적은 통에 담았기 때문이다. 처치 수가 13배가 된 것은 봇이 제때 위치를
-  받아 몬스터를 쫓을 수 있게 됐기 때문이다(이전엔 통지가 수십 초 늦어 엉뚱한 곳을 때렸다).
-</p>
-
-<h3>대가</h3>
-<ul>
-  <li>다른 사람의 이동이 입력 즉시가 아니라 <b>틱에 맞춰</b> 나가므로 최대 한 틱(50ms)만큼 늦게 도착할 수 있다. 그 대신 부하에서 수십 초씩
-      밀리던 것이 없어졌다. 틱 사이 움직임은 클라이언트 보간이 메운다.</li>
-  <li>존 틱이 2배 자주 돈다(10Hz → 20Hz). 틱 처리 시간은 P99 수십 µs로 50ms 예산에 비해 여유가 크다.</li>
-  <li>테스트가 팬아웃을 보려고 제품 코드에 관찰 지점(<code>Zone::SetFanoutObserverForTest</code>)을 하나 두었다.</li>
-</ul>
-
-<h3>아직 하지 않은 것</h3>
-<table>
-  <tr><th>항목</th><th>왜 필요한가</th></tr>
-  <tr><td>한계 지점 측정</td><td>500명은 통과했지만 몇 명까지 버티는지는 재지 않았다(봇 수를 늘려 STALL이 처음 나는 지점)</td></tr>
-  <tr><td>송신 큐 상한(역압)</td><td>상한이 없어 한계를 넘으면 다시 메모리가 끝없이 는다. 서버 사이 연결은 끊으면 전원이 영향을 받으므로 넘었을 때의 처리를 따로 정해야 한다</td></tr>
-  <tr><td>Gateway I/O 스레드</td><td>2개 그대로다. World 링크 수신이 스레드 하나에 몰리는 구조도 그대로다</td></tr>
-  <tr><td>보이는 수 상한·먼 사람 덜 자주</td><td>한 곳에 수백 명이 몰리는 대규모 전투에서 받는 사람 수 자체를 줄이는 방법(AOI 쪽). 먼 사람 덜 자주는 <a href="near-far.html">시야 Near/Far</a>로 했다(2026-12-04)</td></tr>
-</table>
-
-<h2 id="howto">9. 덤프 보는 법</h2>
-<h3>뜨기</h3>
-<p>
-  살아 있는 서버의 전체 메모리 덤프를 뜹니다(작업 관리자 → 프로세스 오른쪽 클릭 → "메모리 덤프 파일 만들기"도 같은 결과).
-  <b>몇 초 간격으로 두 장</b> 뜹니다.
-</p>
-<h3>Visual Studio</h3>
-<ol>
-  <li>파일 → 열기 → 파일로 <code>.dmp</code>를 열고 "네이티브 전용으로 디버그".</li>
-  <li>디버그 → 창 → <b>스레드</b>: 이름(<code>Basic#4</code>, <code>Io#0</code>)이 보인다(<code>SetThreadDescription</code>).</li>
-  <li>디버그 → 창 → <b>병렬 스택</b>: 같은 스택끼리 묶여 보인다. 락 대기(<code>AcquireSRWLock…</code>)에 몰려 있으면 데드락 의심.</li>
-  <li>스레드를 골라 호출 스택에서 프레임을 고르고 조사식에 <code>this-&gt;_pending</code> 등을 넣어 큐 크기를 본다.</li>
-</ol>
-<h3>WinDbg / cdb (명령)</h3>
-<pre><code>~*k 25                                    모든 스레드 스택 (스레드 이름 포함)
-~18s                                      18번 스레드로
-.frame 3                                  3번 프레임(예: Session::DoWrite)
-dx this-&gt;_id                              세션 id
-dx this-&gt;_sendingFrames                   보내는 중인 묶음의 프레임 수
-dx this-&gt;_pending._Mypair._Myval2._Mylast - this-&gt;_pending._Mypair._Myval2._Myfirst
-                                          쌓인 바이트 (덤프에선 size() 같은 함수 호출이 안 된다)</code></pre>
-<h3>판정</h3>
-<table>
-  <tr><th>두 장을 비교해 보이는 것</th><th>뜻</th></tr>
-  <tr><td>스택이 같고, 여러 스레드가 락을 기다린다</td><td>데드락: 누가 무엇을 쥐고 무엇을 기다리는지 짝을 찾는다</td></tr>
-  <tr><td>스택이 바뀌고, 큐만 커진다</td><td>병목: 그 스레드가 처리하는 일의 종류와 큐 길이를 본다</td></tr>
-</table>
-
 </main>
 </body>
 </html>

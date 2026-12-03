@@ -273,7 +273,7 @@ aoi->ForEachVisible(unit.GetUnitId(), [&](const Unit& observer, const AoiGrid::E
 | World → Gateway 송신 적체 | 1,313만 프레임 | 2,400만 프레임 | **0** (최대 308) |
 | WorldServer 메모리 | 5.4 GB | 약 1 GB | **16 MB** |
 | CPU 시간 (Gateway / World) | 477초 / 747초 | 345초 / 308초 | **47초 / 38초** |
-| 처치 수 | 213 | 6 | **468** |
+| 처치 수 | 21 | 36 | **468** |
 
 같은 테스트(작은 프레임 20만 개) 송신은 1,720ms → 150ms(약 11배)입니다. 대가는 다른 사람의 이동이 최대 한 틱(50ms) 늦게 나가는 것이고, 클라이언트 보간이 메웁니다.
 

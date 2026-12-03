@@ -60,97 +60,208 @@
 <h1>복사 비용 줄이기와 링크 봉투 통일</h1>
 <p class="sub">2026-12-03 · 커밋 <code>caabe42</code> · <code>014bcb3</code> · <code>2c2073e</code> · 코드를 읽어 찾은 불필요한 복사·두 번 찾기를 없애고, 서버 사이 패킷 모양을 하나로 맞춘 기록</p>
 
-<nav>
-  <ol>
-    <li><a href="#answer">30초 요약</a></li>
-    <li><a href="#move">가져갈 값은 옮긴다 (A)</a></li>
-    <li><a href="#lookup">두 번 찾기를 한 번으로</a></li>
-    <li><a href="#envelope">링크마다 봉투 하나</a></li>
-    <li><a href="#measure">측정</a></li>
-    <li><a href="#pending">남은 것 (B: 구조 변경)</a></li>
-  </ol>
+<nav><ol>
+<li><a href="#answer">30초 요약</a>
+</li>
+<li><a href="#symptom">기존에 무엇이 문제였나</a>
+</li>
+<li><a href="#cause">원인</a>
+</li>
+<li><a href="#change">어떻게 고쳤나</a>
+</li>
+<li><a href="#result">무엇이 올라갔나(내려갔나)</a>
+</li>
+<li><a href="#remaining">대가와 남은 것</a>
+</li></ol>
 </nav>
-
 <h2 id="answer">1. 30초 요약</h2>
-<div class="answer">
-  패킷을 풀어 핸들러에 넘길 때 <code>const&amp;</code>로 받아 안의 목록·문자열을 다시 <b>복사</b>하던 곳이 있었습니다(입장 패킷의 우편 목록, 우편·채팅 문장, 통지 본문).
-  디스패처에 <code>TPacket&amp;&amp;</code>로 받는 등록을 더해 <b>옮기게(move)</b> 했고, <code>contains</code> 뒤 <code>operator[]</code>처럼 같은 키를 두 번 찾던 곳을
-  <code>try_emplace</code>·<code>extract</code> 한 번으로 바꿨습니다. 또 서버 사이 사람 단위 패킷마다 따로 들고 있던 세션·playerId 필드를 빼고
-  <b>링크마다 봉투 하나</b>에 담아, 패킷마다 다르던 주인 위치 표(<code>OwnerIdTable</code>)를 없앴습니다.
-  이 셋은 부하 측정 전 코드 읽기로 찾은 것이라 <b>숫자로 잰 효과는 없습니다</b>. 부하에서 크게 줄인 것은 <a href="send-batching.html">송신 묶기</a>입니다.
-</div>
+<div class="answer">파싱한 패킷을 const&amp;로 넘겨 목록·문자열을 다시 복사하고, 같은 키를 찾은 뒤 다시 넣는 경로가 있었습니다. 소유권을 넘길 수 있는 값은 &amp;&amp;와 std::move로 옮기고, try_emplace·extract로 조회와 변경을 합쳤습니다. 사람 단위 패킷은 링크마다 봉투 하나로 통일해 OwnerIdTable을 없앴습니다. 세 커밋의 CPU·지연·할당 감소량은 측정 전입니다. 숫자로 주장할 성능 향상은 아직 없습니다.</div>
+<h2 id="symptom">2. 기존에 무엇이 문제였나</h2>
+<p>이 작업은 부하 봇을 만들기 전에 코드에서 비용을 찾은 정리입니다. 사용자 멈춤이나 봇 지연을 이 복사 비용의 결과로 확인한 기록은 없습니다. 따라서 이후 500명 부하의 STALL을 이 변경으로 해결했다고 설명할 수 없습니다.</p>
+<p>입장 패킷의 우편 목록, 우편 제목·본문, 채팅 문장, 통지 본문을 새 소유자에게 넘길 때 복사가 남았습니다. 패킷마다 sessionId·playerId 위치가 달라 주인 위치 표에도 등록해야 했습니다. 복사량·할당량과 등록 누락 발생 건수는 측정 전입니다.</p>
+<h2 id="cause">3. 원인</h2>
+<h3>입장 패킷을 소유할 수 없는 인터페이스였습니다 · caabe42 이전</h3>
+<p>디스패처가 해석한 임시 패킷을 const&amp;로 받았습니다. 새 우편 모델을 만들 때 packet.mails를 넘기므로 목록 복사가 발생했습니다. 아래는 신규 입장 분기입니다.</p>
+<p class="note"><code>caabe42^</code> · <code>Server/ZoneServer/Src/Processor/ZoneProcessor.cpp</code> · 68행부터 발췌합니다.</p><pre><code>        // 신규 입장이거나 다른 존에서 넘어온 것이다. **시작 상태는 전부 생성자로 들어간다** --
+        // 존은 DB를 직접 읽지 않으므로 이 패킷(= World 캐시)이 유일한 출처다.
+        // 패킷이 디스패처 소유라 move 하지 않는다. 입장 시 한 번이고 통 수가 바이트
+        // 예산으로 잘려 있어(W2ZEnterZone::Serialize) 복사 비용이 크지 않다.
+        auto mailBox = std::make_shared&lt;MailModel::RwLocked&gt;(packet.mails);
 
-<h2 id="move">2. 가져갈 값은 옮긴다 (A)</h2>
-<div class="compare">
-  <div class="panel before">
-    <h3>이전 (줄인 모양)</h3>
-<pre><code>void HandleEnterZone(const W2ZEnterZone&amp; packet)
+        player = std::make_shared&lt;Player&gt;(_zone-&gt;GetWorldLink(), clientSessionId, playerId,
+                                          _zone-&gt;GetZoneId(), packet.head.x, packet.head.y,
+                                          std::move(mailBox), packet.currencies);
+
+// ...</code></pre><h3>통지 본문도 레인 메시지에서 다시 만들었습니다 · 014bcb3 이전</h3>
+<p class="note"><code>014bcb3^</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code> · 257행부터 발췌합니다.</p><pre><code>void Zone::FanoutTo(std::vector&lt;Core::SessionId&gt; targets, const PacketId innerPacketId,
+                    const std::span&lt;const byte&gt; payload) const
 {
-    // 목록을 통째로 복사
-    MailModel mails(packet.mails);
-}</code></pre>
-  </div>
-  <div class="panel after">
-    <h3>지금 (줄인 모양)</h3>
-<pre><code>void HandleEnterZone(W2ZEnterZone&amp;&amp; packet)
-{
-    // 버퍼만 넘겨받는다
-    MailModel mails(std::move(packet.mails));
-}</code></pre>
-  </div>
-</div>
-<table>
-  <tr><th>곳</th><th>옮기는 것</th><th>얼마나 자주</th></tr>
-  <tr><td><code>PacketDispatcher</code></td><td><code>TPacket&amp;&amp;</code> 핸들러 등록(멤버·자유 함수), 해석은 <code>ParsePacket</code> 하나</td><td>-</td></tr>
-  <tr><td><code>ZoneProcessor::HandleEnterZone</code></td><td>우편 목록 → <code>MailModel</code></td><td>입장·존 이동마다</td></tr>
-  <tr><td><code>Zone::Fanout</code>/<code>FanoutTo</code></td><td><code>ToBytes</code> 결과 → 레인 메시지</td><td><b>이동·공격·출현 통지마다</b>(가장 잦음)</td></tr>
-  <tr><td>우편 보내기·구매·채팅</td><td>제목·본문·문장</td><td>요청마다</td></tr>
-  <tr><td>World</td><td>우편 적재 문자열, 비밀번호 해시, <code>ToBytes</code> 결과를 payload로 바로</td><td>요청마다</td></tr>
-</table>
-<p class="note"><code>MailModel::InsertMail</code>은 <code>const&amp;</code>로 남겼습니다. 원본이 롤백 기록의 const 값이라 옮길 수 없습니다.</p>
+    const auto target = Ids().ZoneTarget(_def.zoneId);
+    if (!target.broadcast.IsValid() || targets.empty())
+    {
+        return;
+    }
 
-<h2 id="lookup">3. 두 번 찾기를 한 번으로</h2>
-<table>
-  <tr><th>곳</th><th>이전</th><th>지금</th></tr>
-  <tr><td>우편 목록 넣기</td><td><code>contains</code> + <code>operator[]</code></td><td><code>try_emplace</code></td></tr>
-  <tr><td><code>AoiGrid::Enter</code></td><td>찾기 + 넣기</td><td><code>try_emplace</code></td></tr>
-  <tr><td><code>UnitContainer</code> 넣기</td><td>찾기 + 넣기</td><td><code>insert_or_assign</code></td></tr>
-  <tr><td><code>MailModel::RemoveMail</code>, <code>UnitContainer::RemoveUnit</code></td><td>찾기 + 복사 + 지우기</td><td><code>extract</code>로 빼면서 옮김</td></tr>
-</table>
+    Core::PushMsg&lt;Core::EProducerType::Broadcast&gt;(
+        EZoneMsg::Fanout, target.broadcast, target.broadcastOwner,
+        FanoutBody{std::move(targets), innerPacketId,
+                   std::vector&lt;byte&gt;(payload.begin(), payload.end())});
+}
+// ...</code></pre><h3>주인 위치는 패킷 id별 표에서 찾았습니다 · 2c2073e 이전</h3>
+<p class="note"><code>2c2073e^</code> · <code>Server/Core/Src/Packet/OwnerIdTable.h</code> · 33행부터 발췌합니다.</p><pre><code>        [[nodiscard]] std::optional&lt;uint64_t&gt; Find(const TPacketId id,
+                                                   const std::span&lt;const byte&gt; payload) const
+        {
+            const auto it = _readers.find(id);
+            if (it == _readers.end())
+            {
+                return std::nullopt;
+            }
 
-<h2 id="envelope">4. 링크마다 봉투 하나</h2>
+            return it-&gt;second(payload);
+        }
+// ...</code></pre><h2 id="change">4. 어떻게 고쳤나</h2>
 <div class="compare">
-  <div class="panel before">
-    <h3>이전</h3>
-    <p>사람 단위 패킷마다 <code>sessionId</code>·<code>playerId</code> 필드가 따로 있었고, 위치도 패킷마다 달라서
-       "이 패킷의 주인은 몇 바이트째"를 적은 표(<code>OwnerIdTable</code>)로 레인을 골랐습니다. 새 패킷을 만들 때마다 표에 한 줄을 빠뜨릴 수 있었습니다.
-       Zone이 되돌린 요청은 따로 <code>Z2WBouncedClientPacket</code>(7006)으로 감쌌습니다.</p>
-  </div>
-  <div class="panel after">
-    <h3>지금</h3>
-    <p>링크마다 봉투가 하나입니다: G2W는 <code>G2WRelay</code>, W2Z는 <code>W2ZPlayerStream</code>, Z2W는 <code>Z2WPlayerStream</code>(7007).
-       주인은 늘 봉투 맨 앞에서 읽고, 안쪽 패킷은 내용만 가집니다. 접속·끊김·입장·퇴장도 봉투 안 빈 패킷이 됐고,
-       핸들러는 봉투 값을 문맥 구조체(<code>GatewayStreamContext</code> 등)로 받습니다.</p>
-  </div>
+<div class="panel before">
+<h3>이전 구조</h3>
+<div class="flow">
+<div class="box hot">임시 패킷 → const&amp; 핸들러 → 목록·문자열 복사</div>
+<div class="arrow">패킷마다 다른 주인 필드</div>
+<div class="box hot">패킷 id → OwnerIdTable → 본문의 해당 위치 → 레인</div>
 </div>
-<p>성능보다는 실수할 자리를 없앤 정리입니다. 다만 주인을 읽는 일이 "패킷 id로 표를 찾고 그 위치를 읽기"에서 "맨 앞 8바이트 읽기"로 단순해졌습니다.</p>
-
-<h2 id="measure">5. 측정</h2>
-<div class="answer">
-  <b>재지 않았습니다.</b> 이 셋은 부하 봇(<code>b97e56d</code>)이 생기기 전에 한 것이고, 커밋 단위로 나눠 잰 숫자가 없습니다.
-  효과를 말하려면 같은 조건(봇 500명, 240초)에서 <code>2c2073e</code> 전후를 재야 합니다. 다만 부하 500명에서 막힌 곳은
-  복사가 아니라 송신 횟수와 받는 사람 수였습니다(<a href="send-batching.html">송신 묶기</a>, <a href="near-far.html">Near/Far</a>).
 </div>
+<div class="panel after">
+<h3>개선 구조</h3>
+<div class="flow">
+<div class="box ok">임시 패킷 → &amp;&amp; 핸들러 → 새 소유자로 move</div>
+<div class="arrow">링크마다 일정한 봉투</div>
+<div class="box ok">봉투의 주인 → 레인 / 안쪽 패킷 → 콘텐츠 핸들러</div>
+</div>
+</div>
+</div>
+<h3>임시 패킷의 데이터를 새 모델로 옮깁니다 · caabe42</h3>
+<p>PacketDispatcher에 &amp;&amp; 핸들러 등록을 추가했습니다. HandleEnterZone도 &amp;&amp;로 받아 우편 목록을 옮깁니다. 현재 코드는 이후 추가된 아이템 목록도 옮깁니다. 재화는 고정 필드를 읽으므로 const&amp;로 충분합니다.</p>
+<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Processor/ZoneProcessor.cpp</code></p><pre><code>        // 신규 입장이거나 다른 존에서 넘어온 것이다. **시작 상태는 전부 생성자로 들어간다** --
+        // 존은 DB를 직접 읽지 않으므로 이 패킷(= World 캐시)이 유일한 출처다.
+        // 패킷은 디스패처가 해석한 임시 객체라 우편 목록을 복사하지 않고 옮겨 간다.
+        // 재화는 모델이 고정 필드에 읽어 넣기만 하므로 const&amp; 로 충분하다.
+        auto mailBox = std::make_shared&lt;MailModel::RwLocked&gt;(std::move(packet.mails));
 
-<h2 id="pending">6. 남은 것 (B: 구조 변경)</h2>
+        player = std::make_shared&lt;Player&gt;(_zone-&gt;GetWorldLink(), clientSessionId, playerId,
+                                          _zone-&gt;GetZoneId(), packet.head.x, packet.head.y,
+                                          std::move(mailBox), packet.currencies, std::move(packet.items));
+
+// ...</code></pre><h3>통지 본문은 레인 메시지가 소유합니다 · 014bcb3</h3>
+<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>    const auto target = Ids().ZoneTarget(_def.zoneId);
+    if (!target.broadcast.IsValid() || targets.empty())
+    {
+        return;
+    }
+
+    Core::PushMsg&lt;Core::EProducerType::Broadcast&gt;(
+        EZoneMsg::Fanout, target.broadcast, target.broadcastOwner,
+        FanoutBody{std::move(targets), innerPacketId,
+                   std::move(payload)});
+}
+// ...</code></pre><p>Fanout·FanoutTo는 벡터를 &amp;&amp;로 받아 payload를 옮깁니다. 우편·채팅의 문자열과 World에서 만든 ToBytes 결과도 같은 원칙을 적용했습니다. 컨테이너에 값을 보관하면서 롤백 기록도 남겨야 하는 곳의 복사까지 없앤 것은 아닙니다.</p>
+<h3>조회와 변경을 합칩니다</h3>
+<div class="compare">
+<div class="panel before">
+<h3>이전 · 014bcb3^</h3>
+<p class="note"><code>014bcb3^</code> · <code>Server/ZoneServer/Src/Unit/UnitContainer.cpp</code> · 32행부터 발췌합니다.</p><pre><code>bool UnitContainer::RemoveUnit(const Common::UnitId unitId)
+{
+    Unit::SPtr removed;
+
+    {
+        std::unique_lock lock(_unitsMutex);
+        const auto found = _units.find(unitId);
+        if (found == _units.end())
+        {
+            return false;
+        }
+
+        removed = found-&gt;second;
+        _units.erase(found);
+    }
+// ...</code></pre></div>
+<div class="panel after">
+<h3>현재</h3>
+<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Unit/UnitContainer.cpp</code></p><pre><code>bool UnitContainer::RemoveUnit(const Common::UnitId unitId)
+{
+    Unit::SPtr removed;
+
+    {
+        std::unique_lock lock(_unitsMutex);
+        const auto found = _units.find(unitId);
+        if (found == _units.end())
+        {
+            return false;
+        }
+
+        removed = std::move(_units.extract(found).mapped());
+    }
+// ...</code></pre></div>
+</div>
+<p>이 발췌는 find 뒤 extract(iterator)로 노드를 빼며 shared_ptr를 옮기는 경로입니다. 모든 경로가 키 조회를 줄인 것은 아닙니다. 우편 삽입의 contains + operator[]는 try_emplace로 합쳤고, AoiGrid::Enter도 try_emplace를 사용합니다. UnitContainer 삽입은 insert_or_assign을 사용합니다.</p>
+<h3>사람 단위 패킷의 주인은 봉투에서 읽습니다 · 2c2073e</h3>
+<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp</code></p><pre><code>    Common::W2ZPlayerStream packet;
+    if (!packet.Parse(body.payload))
+    {
+        LOG.Warning(ELogCategory::Zone, &quot;봉투가 덜 왔다, 버림&quot;)
+            .KV(&quot;Zone&quot;, _zoneId).KV(&quot;Size&quot;, body.payload.size());
+        return;
+    }
+
+    const auto innerPacketId = static_cast&lt;PacketId&gt;(packet.envelope.innerPacketId);
+    const Core::SessionId clientSessionId = packet.envelope.clientSessionId;
+
+    if (innerPacketId == PacketId::C2ZEcho)
+    {
+        ReplyEcho(clientSessionId, packet.innerPayload);
+        return;
+    }
+
+    PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.playerId}, packet.innerPayload);
+}
+// ...</code></pre><p>G2W는 G2WRelay, W2Z는 W2ZPlayerStream, Z2W는 Z2WPlayerStream으로 통일했습니다. 접속·끊김·입장·퇴장도 봉투 안 콘텐츠로 처리합니다. 핸들러는 주인과 세션을 문맥 구조체로 받습니다. 현재 코드에서 고스트 동기화는 사람 단위가 아닌 별도 경로입니다.</p>
 <table>
-  <tr><th>항목</th><th>지금 비용</th></tr>
-  <tr><td>팬아웃 송신 경로의 임시 벡터</td><td>대상마다 봉투 감싸기 + 프레임 만들기 → 할당 2번·복사 3번. 앞부분과 본문을 나눠 받아 프레임을 한 번에 만드는 송신(gather)이 후보</td></tr>
-  <tr><td><code>Common::SendRelay&lt;T&gt;</code></td><td><code>ToBytes</code> + 봉투 + 프레임으로 3번 만든다</td></tr>
-  <tr><td><code>BinaryWriter</code></td><td>미리 크기를 잡는 <code>reserve</code>가 없다</td></tr>
+<tr><th>대안</th><th>선택과 이유</th>
+</tr>
+<tr><td>소유자를 바꿔도 const&amp;로 전달</td><td>채택하지 않았습니다. 원본을 더 쓰지 않는 임시 데이터까지 복사하게 됩니다.</td>
+</tr>
+<tr><td>필요한 데이터는 모두 move</td><td>일괄 적용하지 않았습니다. 롤백의 const 원본이나 여러 소유자가 보관할 값은 복사가 필요합니다. MailModel::InsertMail은 const&amp;를 유지합니다.</td>
+</tr>
+<tr><td>패킷마다 주인 위치 표 유지</td><td>채택하지 않았습니다. 링크 봉투에서 주인 정보를 읽어 새 패킷의 표 등록 부담을 없앴습니다.</td>
+</tr>
+<tr><td>송신 경로 전체를 gather로 변경</td><td>보류했습니다. 소유권 정리보다 범위가 큽니다. 기존 경로의 측정이 필요합니다.</td>
+</tr>
 </table>
-<p class="note">B는 구조를 바꾸는 일이라 시작 전에 정하기로 하고 보류했습니다. 시작하면 전·후를 같은 조건으로 재서 이 문서에 붙입니다.</p>
-
+<h2 id="result">5. 무엇이 올라갔나(내려갔나)</h2>
+<p class="note">대상 커밋: caabe42·014bcb3·2c2073e입니다. 부하 봇(b97e56d) 도입 전 작업이며, 커밋별 성능 측정은 없습니다. 봇 수·시간·반복 횟수·PC 모두 측정 전입니다. 아래는 코드에서 확인한 변화와 측정 상태를 구분합니다.</p>
+<table>
+<tr><th>항목</th><th>이전</th><th>이후</th><th>배율 (이후 ÷ 이전)</th>
+</tr>
+<tr><td>임시 데이터의 소유권 전달</td><td>const&amp;에서 새 값으로 복사</td><td>가능한 경로를 &amp;&amp;·move로 전달</td><td>정량 측정 전</td>
+</tr>
+<tr><td>우편 삽입</td><td>contains + operator[]</td><td>try_emplace</td><td>시간·조회 비용 측정 전</td>
+</tr>
+<tr><td>주인 해석</td><td>패킷 id별 위치 표</td><td>링크 봉투에서 해석</td><td>정량 측정 전</td>
+</tr>
+<tr><td>CPU·지연·할당량</td><td>측정 전</td><td>측정 전</td><td>측정 전</td>
+</tr>
+</table>
+<div class="barrow"><span>이전 CPU·지연</span>
+<div class="bar" style="width:100%;background:var(--card);border:1px dashed var(--muted)">
+</div><span>측정 전</span>
+</div>
+<div class="barrow"><span>이후 CPU·지연</span>
+<div class="bar good" style="width:100%;background:var(--card);border:1px dashed var(--muted)">
+</div><span>측정 전</span>
+</div>
+<p class="note">점선 막대는 미측정 상태 표시입니다. 길이는 값이나 효과의 크기를 나타내지 않습니다. 실제 성능 막대는 측정 후 채워야 합니다.</p>
+<h2 id="remaining">6. 대가와 남은 것</h2>
+<p>move한 값은 이후 다시 원본으로 사용할 수 없습니다. 핸들러와 모델 사이의 소유권 계약을 맞춰야 합니다. 봉투 통일은 서버 사이 패킷 형식을 바꾸므로 송수신 구현과 패킷 형식 검증도 함께 맞춰야 합니다.</p>
+<p>팬아웃 경로에는 대상별 봉투·프레임 생성이 남습니다. 기존 문서는 이 경로를 할당 2번·복사 3번으로 기술했지만, 전체 실행의 계측값은 아닙니다. SendRelay의 ToBytes·봉투·프레임 생성도 남습니다. 크기 예약과 gather 방식은 검토할 항목입니다. 현재 직렬화 도구 이름은 ByteWriter입니다.</p>
+<p>같은 조건으로 전후를 재기 전에는 비용 감소율을 주장할 수 없습니다. 기존에 제시한 비교 조건은 봇 500명·240초이며 실행 결과는 측정 전입니다. 이후 부하에서 확인된 큰 병목과 개선 결과는 <a href="send-batching.html">송신 묶기와 이동 통지 틱 묶기</a> 문서에서 다룹니다.</p>
 </main>
 </body>
 </html>

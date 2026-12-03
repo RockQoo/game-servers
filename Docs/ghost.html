@@ -60,117 +60,164 @@
 <h1>고스트 -- 존 경계 너머 보이기 (경로 A: World 경유)</h1>
 <p class="sub">2026-12-04 · 커밋 <code>b7b3260</code> · 옆 존(다른 프로세스일 수 있음)의 경계 근처 유닛을 복제해 경계 너머까지 보이게 한 기록</p>
 
-<nav>
-  <ol>
-    <li><a href="#answer">30초 요약</a></li>
-    <li><a href="#symptom">문제: 경계에서 시야가 잘린다</a></li>
-    <li><a href="#choice">경로 A와 B</a></li>
-    <li><a href="#flow">흐름</a></li>
-    <li><a href="#handoff">존을 건널 때 깜빡이지 않게</a></li>
-    <li><a href="#result">결과: 지연과 양</a></li>
-    <li><a href="#pending">아직 재지 않은 것</a></li>
-  </ol>
+<nav><ol>
+<li><a href="#answer">30초 요약</a>
+</li>
+<li><a href="#symptom">기존에 무엇이 문제였나</a>
+</li>
+<li><a href="#cause">원인</a>
+</li>
+<li><a href="#change">어떻게 고쳤나</a>
+</li>
+<li><a href="#result">무엇이 올라갔나(내려갔나)</a>
+</li>
+<li><a href="#remaining">대가와 남은 것</a>
+</li></ol>
 </nav>
-
 <h2 id="answer">1. 30초 요약</h2>
-<div class="answer">
-  존마다 따로 도는 구조라 존 경계 바로 옆에 서 있어도 옆 존 것은 보이지 않았습니다.
-  존 경계에서 <b>50(시야 반경 = 칸 2개)</b> 안에 있는 유닛을 틱마다 상태 그대로 묶어 <b>World를 거쳐</b> 옆 존에 보내고,
-  받는 존은 그것을 <b>GhostUnit</b>으로 자기 시야 격자에 넣습니다. 그러면 기존 Near/Far 통지가 그대로 흘러 클라이언트는 따로 할 일이 없습니다.
-  존을 건너는 순간에는 고스트를 진짜 유닛으로 <b>바꿔 끼워</b> 사라졌다 나타나는 깜빡임이 없습니다.
-  한 PC에서 보낸 순간부터 받는 존 틱에 넣기 직전까지 <b>평균 0.11ms, p99 0.3~0.4ms, 최대 4.2ms</b>였습니다.
-</div>
+<div class="answer">존 경계에서는 바로 옆 존의 유닛도 보이지 않았습니다. 경계 50 안의 플레이어·몬스터 상태를 매 틱 World를 통해 이웃 존으로 보내고, 받는 존의 시야 격자에 GhostUnit으로 넣었습니다. 한 PC에서 송신 상태 생성부터 수신 LB 해석까지 평균 0.113ms, 구간별 p99 0.3~0.4ms를 기록했습니다. 봇 100명·60초는 STALL 0이었습니다. 켜고 끈 성능 비교는 측정 전입니다.</div>
+<h2 id="symptom">2. 기존에 무엇이 문제였나</h2>
+<p>존 경계에서 5x5 시야의 일부는 옆 존에 걸칩니다. 기존에는 그쪽 몬스터·사람이 보이지 않았습니다. 경계를 넘으면 새 존의 유닛이 한꺼번에 나타나고 이전 존의 유닛은 사라졌습니다. 시야 반경인 50 안에 있어도 존이 다르면 보이지 않는 구조였습니다. 개선 전 깜빡임 횟수나 지연을 계량한 기록은 없습니다.</p>
+<h2 id="cause">3. 원인</h2>
+<p>기존 격자의 범위는 자기 존의 좌표뿐이었습니다. UpdateAoi는 자기 UnitContainer의 입장·퇴장·이동을 처리했습니다. 다른 프로세스가 소유한 유닛 상태를 받을 길이 없었으므로 시야 범위를 넓히는 것만으로 해결되지 않았습니다.</p>
+<p class="note"><code>b7b3260^</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code> · 13행부터 발췌합니다.</p><pre><code>Zone::Zone(const ZoneDef&amp; def, Core::SessionHolder&amp; worldLink)
+    : _def(def)
+    , _worldLink(worldLink)
+    , _aoi(def.xMin, def.xMax, def.yMin, def.yMax)
+{
+}
 
-<h2 id="symptom">2. 문제: 경계에서 시야가 잘린다</h2>
+void Zone::Tick(const UnitTickContext&amp; context)
+{
+    _unitContainer.Tick(context);
+// ...</code></pre><p class="note"><code>b7b3260^</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code> · 91행부터 발췌합니다.</p><pre><code>        for (const auto&amp; unit : changes.entered)
+        {
+            const auto position = unit-&gt;GetPosition();
+            for (const auto&amp; other : aoi-&gt;Enter(unit, position.x, position.y))
+            {
+                addAppear(*other, *unit);
+                addAppear(*unit, *other);
+            }
+        }
+
+// ...</code></pre><h2 id="change">4. 어떻게 고쳤나</h2>
 <div class="compare">
-  <div class="panel before">
-    <h3>이전</h3>
-    <p>존 1 경계에 서 있으면 시야 5x5 중 절반이 존 2 쪽인데, 그쪽 몬스터·사람이 보이지 않습니다.
-       건너가는 순간 한꺼번에 나타나고, 뒤에 있던 존 1 것은 한꺼번에 사라졌습니다.</p>
-  </div>
-  <div class="panel after">
-    <h3>지금</h3>
-    <p>경계에서 50 안의 것은 옆 존에도 보입니다. 이름표에 <code>[존 N]</code>이 붙고,
-       건너도 보던 것이 그대로 이어집니다. 다른 존 몬스터는 자동 공격 대상에서 뺍니다(경계 너머 전투는 다음 단계).</p>
-  </div>
-</div>
-
-<h2 id="choice">3. 경로 A와 B</h2>
-<table>
-  <tr><th>안</th><th>내용</th><th>좋은 점</th><th>걸리는 점</th></tr>
-  <tr><td class="good">A. World 경유</td><td>존 → World → 옆 존. 이미 있는 링크를 쓴다</td>
-      <td>연결을 새로 만들지 않는다. 누가 이웃인지 World(<code>ZoneRegistry</code>)만 알면 된다. 존이 뜨고 죽는 것도 World가 이미 안다</td>
-      <td>한 번 더 거친다. 고스트 양이 전부 World를 지나간다</td></tr>
-  <tr><td>B. 존끼리 직접</td><td>이웃 존 프로세스끼리 연결</td>
-      <td>한 홉 적다. World 부하가 없다</td>
-      <td>이웃마다 연결·재연결·순서를 관리해야 한다. 존 이동(World 경유)과 고스트(직접)가 다른 길로 가서 순서가 뒤바뀔 수 있다</td></tr>
-</table>
-<p>A를 먼저 했습니다. World 부하가 숫자로 문제가 될 때 B를 <code>ghost.route=direct</code>로 붙여 같은 조건으로 비교할 수 있게 설정을 열어 두었습니다(<code>world | off</code>).</p>
-
-<h2 id="flow">4. 흐름</h2>
+<div class="panel before">
+<h3>이전 구조</h3>
 <div class="flow">
-  <div class="box"><b>보내는 존 · TICK (틱 끝, UpdateAoi 다음)</b>
-    존 안쪽(<code>_ghostInner</code> = 존을 50씩 줄인 사각형) <b>밖</b>의 플레이어·몬스터 전부를 상태로 묶는다 → <code>Z2WGhostSync</code>.
-    160명·32건마다 나누고 마지막 조각에 <code>last</code>. 공격·부활 통지도 띠 안에서 생긴 것은 함께 싣는다</div>
-  <div class="arrow">World 링크</div>
-  <div class="box"><b>World · 링크 레인</b>
-    보낸 존이 맞는지 확인 → <code>FindGhostTargets</code>: 같은 채널의 다른 존 중 (그 존 + 50)이 보낸 존과 겹치는 것(대각선 포함)
-    → 존마다 <code>FilterGhostSyncFor</code>로 그 존 근처 것만 남겨 <code>W2ZGhostSync</code>. 비어도 보낸다(지울 것을 알리려고)</div>
-  <div class="arrow">World 링크</div>
-  <div class="box"><b>받는 존 · LB → TICK</b>
-    LB가 풀고 지연을 기록한 뒤 TICK 레인으로 넘긴다 → 다음 <code>UpdateAoi</code>에서 반영</div>
-  <div class="arrow"></div>
-  <div class="box ok"><b>받는 존 · 시야 격자</b>
-    격자를 존보다 사방 50씩 넓게 만들어 두고 <code>GhostUnit</code>을 넣고 옮기고 뺀다. 이후는 진짜 유닛과 같은 Near/Far 통지</div>
+<div class="box">소유 존의 UnitContainer</div>
+<div class="arrow">자기 존 좌표 안</div>
+<div class="box hot">자기 격자 → 자기 존 클라이언트</div>
+<div class="arrow">존 경계</div>
+<div class="box hot">이웃 유닛 상태가 없습니다</div>
 </div>
-<h3>상태 통째로 보내는 이유</h3>
+</div>
+<div class="panel after">
+<h3>개선 구조</h3>
+<div class="flow">
+<div class="box">소유 존: 경계 띠의 상태·전투 통지를 묶습니다</div>
+<div class="arrow">World: 같은 채널의 이웃별로 필터링합니다</div>
+<div class="box ok">수신 LB → TICK → 확장한 격자에 GhostUnit</div>
+<div class="arrow">기존 Near/Far 경로</div>
+<div class="box ok">수신 존 클라이언트에 출현·이동·전투 통지</div>
+</div>
+</div>
+</div>
+<p>보내는 존은 안쪽 사각형 밖의 플레이어·몬스터 상태를 매 틱 수집합니다. 상태 160명·이벤트 32건마다 조각으로 나누고 마지막에 <code>last</code>를 표시합니다. World는 같은 채널의 이웃 존을 대각선까지 찾고, 각 존 주변의 상태만 넘깁니다. 비어 있는 조각도 보내 이전 고스트를 지울 수 있게 합니다.</p>
+<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>std::vector&lt;Common::Z2WGhostSync&gt; Zone::BuildGhostSync(const int64_t sentAtUs)
+{
+    // 경계 띠 안의 플레이어&#183;몬스터 전부. 죽은 몬스터(시체)도 싣는다 -- 옆 존에서도 쓰러진 채로 보인다.
+    std::vector&lt;Common::GhostState&gt; states;
+    _unitContainer.ForEachReadied([&amp;](const Unit&amp; unit)
+    {
+        if (unit.GetType() != Unit::EType::Player &amp;&amp; unit.GetType() != Unit::EType::Monster)
+        {
+            return;
+        }
+        auto info = unit.Describe();
+        if (_ghostInner.Contains(info.position.x, info.position.y))
+        {
+            return;
+        }
+        states.push_back(Common::GhostState{std::move(info), unit.IsCrossingZone()});
+    });
+// ...</code></pre><p>받는 LB는 지연을 기록하고 TICK으로 넘깁니다. 다음 UpdateAoi에서 반영합니다. GhostUnit은 UnitContainer 밖에 두므로 자체 틱·FindUnit·공격 대상 찾기·수신자 선정에서 빠집니다. 격자만 존 사방으로 50씩 넓혀 기존 Near/Far 통지를 재사용합니다.</p>
+<h3>경계를 넘을 때는 같은 유닛 자리를 교체합니다</h3>
+<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>        for (const auto&amp; unit : changes.entered)
+        {
+            // **고스트로 보이던 사람이 존 이동으로 들어왔다.** 자리에 진짜를 끼운다 -- 보던 사람은 계속 본다.
+            // 들어온 사람 자신은 입장 통지를 받고 시야를 다시 받으므로 둘레 전원을 보낸다.
+            if (const auto ghost = _ghosts.find(unit-&gt;GetUnitId()); ghost != _ghosts.end())
+            {
+                _ghosts.erase(ghost);
+                aoi-&gt;Replace(unit);
+                for (const auto&amp; other : aoi-&gt;Visible(unit-&gt;GetUnitId()))
+                {
+                    if (other-&gt;GetUnitId() != unit-&gt;GetUnitId())
+                    {
+                        addAppear(*unit, *other);
+                    }
+                }
+                continue;
+            }
+            enterGrid(unit, unit-&gt;GetPosition());
+        }
+// ...</code></pre><p>떠나는 플레이어는 고스트로 바꿔 20틱(1초) 남깁니다. 옆 존 상태가 이어받거나 진짜 유닛이 들어올 때까지 표시를 유지합니다. 마지막 상태가 handingOff인 고스트도 같은 유예를 둡니다. 클라이언트는 존 이동 뒤 0.5초 안에 다시 확인되지 않은 유닛만 지웁니다.</p>
+<table>
+<tr><th>대안</th><th>선택과 이유</th>
+</tr>
+<tr><td>World 경유</td><td>채택했습니다. 기존 링크와 ZoneRegistry의 이웃 정보를 사용합니다. 고스트 트래픽이 World에 추가됩니다.</td>
+</tr>
+<tr><td>존끼리 직접 연결</td><td>채택하지 않았습니다. World 부하는 줄지만 이웃 연결·재연결과 존 이동 경로 사이의 순서를 관리해야 합니다. 현재 설정은 world | off이며 direct는 구현 전입니다.</td>
+</tr>
+<tr><td>바뀐 상태만 전송</td><td>이번에는 채택하지 않았습니다. 전체 상태 방식은 다음 스냅샷으로 상태를 다시 맞추기 쉽습니다. 일회성 전투 이벤트의 복구까지 뜻하지는 않습니다.</td>
+</tr>
+</table>
+<h2 id="result">5. 무엇이 올라갔나(내려갔나)</h2>
+<p class="note">조건: b7b3260 구현의 기존 로그, 2026-12-04 00:47~00:58, Release입니다. 한 PC(Ryzen 7 9800X3D, 논리 16), 200×200 존 4개를 2×2로 배치하고 ZoneServer 2개(존 1·2 / 3·4), World, Gateway를 실행했습니다. 틱 50ms, ghost.route=world입니다. 헤드리스 순회·봇 100명 60초·클라이언트 2개를 포함한 로그이며, 모든 집계가 동일한 봇 부하 구간이라는 뜻은 아닙니다. 반복 횟수는 기록이 없습니다.</p>
+<p class="note">지연은 sentAtUs(system_clock)에서 수신 LB가 해석한 시각까지입니다. 다음 틱 반영·클라이언트 전달 시간은 포함하지 않습니다. 10초마다 존별로 집계한 274개 구간, 수신 조각 164,689개를 다룹니다. 이전 기능은 없었으므로 지연 감소 배율을 계산하지 않습니다.</p>
+<table>
+<tr><th>항목</th><th>이전</th><th>이후</th><th>배율 (이후 ÷ 이전)</th>
+</tr>
+<tr><td>경계 너머 표시</td><td>지원하지 않습니다</td><td>경계 50 안 상태를 이웃에 복제합니다</td><td>기능 추가</td>
+</tr>
+<tr><td>평균 전달 지연</td><td>비교 대상 없음</td><td>0.113ms</td><td>계산하지 않습니다</td>
+</tr>
+<tr><td>구간별 p50 / p99</td><td>비교 대상 없음</td><td>0.2ms / 0.3~0.4ms</td><td>계산하지 않습니다</td>
+</tr>
+<tr><td>구간별 최대의 중앙값 / 전체 최대</td><td>비교 대상 없음</td><td>0.37ms / 4.17ms</td><td>계산하지 않습니다</td>
+</tr>
+<tr><td>봇 100명·60초 STALL</td><td>비교 기록 없음</td><td>0</td><td>계산하지 않습니다</td>
+</tr>
+<tr><td>off → world CPU·송신량</td><td>측정 전</td><td>측정 전</td><td>측정 전</td>
+</tr>
+</table>
+<h3>전달 지연을 한 틱 길이와 비교합니다</h3>
+<div class="barrow"><span>틱 길이 (비교 기준)</span>
+<div class="bar" style="width:100%">
+</div><span>50ms</span>
+</div>
+<div class="barrow"><span>평균 전달 지연</span>
+<div class="bar good" style="width:0.226%">
+</div><span>0.113ms</span>
+</div>
+<div class="barrow"><span>틱 길이 (비교 기준)</span>
+<div class="bar" style="width:100%">
+</div><span>50ms</span>
+</div>
+<div class="barrow"><span>최대 전달 지연</span>
+<div class="bar good" style="width:8.34%">
+</div><span>4.17ms</span>
+</div>
+<p>막대는 개선 전후 비교가 아닙니다. 전달 지연이 한 틱보다 작아도 다음 틱을 기다리는 시간은 최대 50ms입니다. p50·p99는 0.1ms 칸의 위쪽 끝을 보고하므로 평균보다 p50이 높을 수 있습니다. 최대 지연이 1ms를 넘은 구간은 12 / 274입니다. 존 하나는 10초에 약 600조각을 받았습니다(이웃 3개 × 20Hz).</p>
+<p>헤드리스 순회에서는 다른 존 유닛 관찰 수 24, 존 이동 8번, 공격 56번, 대상 없음 거절 0을 확인했습니다. 이는 기능 확인 기록이며 전후 성능 비교는 아닙니다.</p>
+<h2 id="remaining">6. 대가와 남은 것</h2>
 <ul>
-  <li>바뀐 것만 보내면 하나가 빠졌을 때 계속 틀린 채로 남습니다. 틱마다 띠 안 전부를 보내면 다음 틱에 저절로 맞습니다.</li>
-  <li>마지막 조각까지 받은 뒤, 이번 스냅샷에 없는 고스트는 지웁니다. 이것이 "사라짐"을 따로 보내지 않는 방법입니다.</li>
-  <li>대가는 양입니다. 띠 안에 사람이 몰리면 매 틱 그 수만큼 실립니다(아래 7장에서 잴 것).</li>
+<li>경계 띠의 전체 상태를 매 틱 보내므로 경계에 사람이 몰리면 World CPU와 송신량이 늘어납니다. 봇 500명에서 off와 world의 비교는 측정 전입니다.</li>
+<li>존 이동 시 유예 상태와 고스트 교체 처리가 추가됐습니다. 이웃의 표시를 위한 복제이며 경계 너머 공격은 지원하지 않습니다. 다른 존 몬스터는 클라이언트 자동 공격 대상에서 뺍니다.</li>
+<li>다른 PC 사이 지연은 측정 전입니다. system_clock의 시계 차이를 처리해야 같은 방식으로 비교할 수 있습니다.</li>
+<li>경계 밀집 부하를 잰 뒤 상태 차이만 전송하거나 직접 연결할 필요를 판단해야 합니다.</li>
 </ul>
-
-<h2 id="handoff">5. 존을 건널 때 깜빡이지 않게</h2>
-<table>
-  <tr><th>경우</th><th>처리</th></tr>
-  <tr><td>고스트로 보이던 유닛이 진짜로 들어옴</td><td><code>AoiGrid::Replace</code>로 같은 id의 고스트를 진짜로 바꿔 끼운다. 보던 사람에게 아무 통지도 하지 않는다</td></tr>
-  <tr><td>내 존의 플레이어가 경계 밖으로 나감</td><td>그 자리에 고스트로 남겨 <b>20틱(1초)</b> 기다린다. 그사이 옆 존 스냅샷이 오면 그것으로 이어진다</td></tr>
-  <tr><td>옆 존 스냅샷에서 빠졌는데 마지막 상태가 "건너는 중"</td><td>바로 지우지 않고 같은 20틱 기다린다(내 존에 진짜로 들어오는 중)</td></tr>
-  <tr><td>클라이언트</td><td>존이 바뀌면 보이던 것을 "확인 대기"로 두고, 0.5초 안에 다시 오지 않은 것만 지운다</td></tr>
-</table>
-
-<h2 id="result">6. 결과: 지연과 양</h2>
-<p class="note">
-  조건: Release, 한 PC(Ryzen 7 9800X3D, 논리 16), 존 4개(200×200, 2×2 배치) = ZoneServer 2개(존 1·2 / 3·4) + World + Gateway,
-  틱 50ms, <code>ghost.route=world</code>. 2026-12-04 00:47 ~ 00:58 로그(헤드리스 클라이언트 순회, 봇 100명 60초, 클라이언트 2개 포함).
-  지연 = 보내는 존이 스냅샷을 만든 시각(<code>sentAtUs</code>, system_clock) → 받는 존 LB가 푼 시각. 같은 PC라 시계가 같다. 10초마다 존별로 집계.
-</p>
-<table>
-  <tr><th>항목</th><th>값</th></tr>
-  <tr><td>집계 구간</td><td class="num">274개(존 4개 × 10초)</td></tr>
-  <tr><td>받은 스냅샷 조각</td><td class="num">164,689</td></tr>
-  <tr><td>평균</td><td class="num good">0.113 ms</td></tr>
-  <tr><td>p50 · p99 (구간별, 0.1ms 칸의 위쪽 끝으로 보고)</td><td class="num">0.2 · 0.3 ~ 0.4 ms</td></tr>
-  <tr><td>구간별 최대의 중앙값</td><td class="num">0.37 ms</td></tr>
-  <tr><td>최대</td><td class="num">4.17 ms</td></tr>
-  <tr><td>최대가 1ms를 넘은 구간</td><td class="num">12 / 274 (같은 시각에 존 여러 개가 함께 튐 → PC 전체가 바빴던 순간)</td></tr>
-  <tr><td>존 하나가 받는 양</td><td class="num">10초에 약 600조각 = 이웃 3개 × 20Hz</td></tr>
-</table>
-<p class="note">p50(0.2)이 평균(0.11)보다 큰 것은 칸의 위쪽 끝으로 보고하기 때문입니다. 실제 중앙값은 0.1 ~ 0.2ms 사이입니다.</p>
-<p>
-  지연은 한 틱(50ms)에 비하면 무시할 만합니다. 받는 존은 다음 틱에 반영하므로, 화면에 보이기까지는 이 지연보다 틱 맞춤(최대 50ms)이 큽니다.
-  확인한 동작: 헤드리스 순회에서 다른 존 유닛을 본 수 24, 존 이동 8번, 공격 56번, 대상 없음 거절 0. 봇 100명 60초 통과(STALL 0).
-</p>
-
-<h2 id="pending">7. 아직 재지 않은 것</h2>
-<table>
-  <tr><th>항목</th><th>왜 필요한가</th></tr>
-  <tr><td>off vs world 부하 비교</td><td>봇 500명에서 고스트를 켜면 World CPU·송신량·멈춤이 얼마나 느는지. <code>bench.ps1</code>에 고스트 지연과 World CPU를 넣고 같은 조건으로 잰다</td></tr>
-  <tr><td>띠에 몰렸을 때</td><td>경계에 수백 명이 서 있으면 매 틱 그만큼 싣는다. 바뀐 것만 보내기(델타)가 필요한지 이 숫자로 판단</td></tr>
-  <tr><td>경로 B</td><td>A의 World 부하가 문제가 되면 직접 연결로 같은 조건 비교</td></tr>
-  <tr><td>다른 PC 사이 지연</td><td>지금은 한 PC라 시계가 같다. 나눠 띄우면 시계 차이를 따로 다뤄야 한다</td></tr>
-</table>
-
 </main>
 </body>
 </html>
