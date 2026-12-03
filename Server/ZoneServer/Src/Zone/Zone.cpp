@@ -182,17 +182,19 @@ void Zone::SendFullView(const Unit& viewer) const
 
 void Zone::SpawnMonsters(const int32_t count)
 {
-    const float centerX = (_def.xMin + _def.xMax) * 0.5f;
-    const float centerY = (_def.yMin + _def.yMax) * 0.5f;
-
-    // 45도 비켜서 시작한다 -- 존 가운데끼리 잇는 길(가로·세로)과 겹치지 않는다.
-    constexpr float kStartAngle = std::numbers::pi_v<float> * 0.25f;
-    for (const auto index : std::views::iota(0, std::max(count, 0)))
+    if (count <= 0)
     {
-        const float angle = kStartAngle + 2.0f * std::numbers::pi_v<float> * static_cast<float>(index)
-                                              / static_cast<float>(count);
-        const Common::Position home{centerX + std::cos(angle) * kMonsterRingRadius,
-                                    centerY + std::sin(angle) * kMonsterRingRadius};
+        return;
+    }
+
+    // 존을 n x n 칸으로 나눠 칸 가운데에 차례로 선다. 존이 시야 칸보다 훨씬 커서 한곳에 모으면 대부분이 빈 땅이다.
+    const auto perSide = static_cast<int32_t>(std::ceil(std::sqrt(static_cast<float>(count))));
+    const float stepX = (_def.xMax - _def.xMin) / static_cast<float>(perSide);
+    const float stepY = (_def.yMax - _def.yMin) / static_cast<float>(perSide);
+    for (const auto index : std::views::iota(0, count))
+    {
+        const Common::Position home{_def.xMin + (static_cast<float>(index % perSide) + 0.5f) * stepX,
+                                    _def.yMin + (static_cast<float>(index / perSide) + 0.5f) * stepY};
         // 약·중·강을 번갈아 세운다.
         _spawner.AddSlot(static_cast<Common::EMonsterKind>(index % static_cast<int32_t>(Common::kMonsterKindCount)), home);
     }

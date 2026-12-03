@@ -109,7 +109,8 @@ public:
     [[nodiscard]] LootSpawner& Loots() noexcept { return _loots; }
     [[nodiscard]] const LootSpawner& Loots() const noexcept { return _loots; }
 
-    // 존이 뜰 때 한 번(레인 시작 전). 존 가운데 둘레에 고르게 세운다. 다음 틱에 편입된다.
+    // 존이 뜰 때 한 번(레인 시작 전). 존 전체에 격자로 흩어 세운다(n x n 칸 가운데, n = ceil(sqrt(count))).
+    // n 이 짝수면 존 가운데(입장 지점)와 가운데끼리 잇는 길 위에 서지 않는다. 다음 틱에 편입된다.
     void SpawnMonsters(const int32_t count);
 
     // 이 존의 한 명에게. Zone 은 클라이언트와 직접 연결되지 않으므로 World 를 거치는
@@ -123,9 +124,6 @@ public:
     // 한 건도 없다) 작은 뮤텍스로 충분하다 -- 여기를 락 없이 만들려고 유닛마다 칸을
     // 잡아두면 접속자 수만큼 빈 칸이 생긴다.
     void ReportCrossing(const Common::UnitId unitId, const float x, const float y);
-
-    // 몬스터 배치 반지름. 입장 지점(존 가운데)에서 어그로 반경보다 멀고, 존 가운데끼리 잇는 길에서 비스듬히 비켜 선다.
-    static constexpr float kMonsterRingRadius = 25.0f;
 
     // 틱이 끝난 뒤 TICK 레인이 한 번에 걷어간다. 걷어가면 통이 빈다.
     [[nodiscard]] std::vector<ZoneCrossing> TakeCrossings();

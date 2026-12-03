@@ -39,7 +39,7 @@ struct ZoneConfig
     std::chrono::milliseconds statsDumpInterval{10000};
 
     // 존마다 띄우는 몬스터 수. 0 이면 몬스터 없이 뜬다.
-    int32_t monstersPerZone{4};
+    int32_t monstersPerZone{16};
 };
 
 // 설정 파일을 읽어 ZoneConfig 하나를 만든다. 담당 존 목록은 실행 인자에서 오므로 받아서 옮긴다.

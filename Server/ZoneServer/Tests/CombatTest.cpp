@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <set>
+
 #include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
@@ -284,6 +286,28 @@ namespace
         const auto ai = monster->Get<MonsterAiComponent>().RLock();
         EXPECT_EQ(ai->GetTarget(), player->GetUnitId());
         EXPECT_EQ(ai->GetLastActivity(), EMonsterActivity::Chase);
+    }
+
+    TEST_F(AttackTest, MonstersAreSpreadOverTheWholeZoneAwayFromTheEntryPoint)
+    {
+        _zone.SpawnMonsters(16);
+        const auto& spawner = _zone.Spawner();
+        ASSERT_EQ(spawner.GetSlotCount(), 16u);
+        _zone.Tick(UnitTickContext{0, 0.1f, Clock::now(), &_zone});   // 편입
+
+        // 존 [0,100) x [0,100), 가운데(입장 지점) (50,50). 4x4 칸 가운데에 하나씩.
+        std::set<std::pair<int32_t, int32_t>> quarters;
+        for (const auto index : std::views::iota(size_t{0}, spawner.GetSlotCount()))
+        {
+            const auto monster = _zone.Units().FindUnit(spawner.GetSlotUnit(index));
+            ASSERT_TRUE(monster);
+            const auto at = monster->GetPosition();
+            EXPECT_TRUE(at.x > 0.0f && at.x < 100.0f && at.y > 0.0f && at.y < 100.0f) << "존 안";
+            EXPECT_GT(std::hypot(at.x - 50.0f, at.y - 50.0f), kMonsterSpecs.back().aggroRadius)
+                << "입장하자마자 쫓기지 않는다";
+            quarters.emplace(static_cast<int32_t>(at.x / 25.0f), static_cast<int32_t>(at.y / 25.0f));
+        }
+        EXPECT_EQ(quarters.size(), 16u) << "한곳에 모이지 않고 칸마다 하나";
     }
 
     TEST_F(AttackTest, DeadMonsterStaysAsACorpseThenIsReplacedByANewUnit)

@@ -27,7 +27,7 @@ public partial class WorldScreen : Node, IPacketScreen
     /// <summary>서버 좌표 1 = 0.25m. 존 한 변(100)이 25m가 된다.</summary>
     private const float WorldScale = 0.25f;
 
-    private const float MoveSpeed = 30f;             // 서버 단위/초. 존 가운데에서 경계까지 2초 정도
+    private const float MoveSpeed = 30f;             // 서버 단위/초. 존 가운데에서 경계까지 3초 남짓
     private const double MoveSendInterval = 0.05;    // 이동 패킷 최대 주기
     private const double HeartbeatInterval = 1.0;    // 서 있어도 좌표를 다시 알리는 주기
     private const double PingInterval = 1.0;
@@ -43,7 +43,9 @@ public partial class WorldScreen : Node, IPacketScreen
     private static readonly Color[] ZoneColors =
         [new("#5e8f57"), new("#7a9a4f"), new("#4d8a74"), new("#6c8a5a")];
 
-    private static readonly (float X, float Y)[] TourPoints = [(50, 150), (150, 150), (150, 50), (50, 50)];
+    // 존 1→2→4→3. 존 가운데에서 한 칸(25)씩 비킨 점이라 몬스터 줄(존을 4x4로 나눈 칸 가운데) 위를 지나며 싸운다.
+    private static readonly (float X, float Y)[] TourPoints =
+        [.. new uint[] { 1, 2, 4, 3 }.Select(zone => (ZoneLayout.CenterOf(zone).X - AoiOverlay.CellSize, ZoneLayout.CenterOf(zone).Y - AoiOverlay.CellSize))];
 
     private readonly Main main_;
     private readonly LoginInfo login_;

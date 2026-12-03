@@ -71,7 +71,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   Player 모델로 둔다. **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
-  `monsters.per_zone`(기본 4)마리를 존 가운데 둘레에 세운다. 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
+  `monsters.per_zone`(기본 16)마리를 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, 클라이언트 `ZoneLayout`과 같아야 함, F3 시야 격자 표시). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
   종류는 `EMonsterKind` 3종(닭·고양이·곰 = 약·중·강, 수치 `kMonsterSpecs`), 출현 통지의 `variant`로 클라이언트에 간다.
   `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초 → `RemoveUnit` → 5초 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
   클라이언트 모델(`Client/Assets/Models/*.glb`)은 idle·walk·attack·hit·die 애니메이션이 구워져 있고, `ModelLibrary`가 장면째 복제해 `CharacterView`가 튼다.

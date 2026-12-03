@@ -492,7 +492,7 @@ public static class ErrorText
 /// </summary>
 public static class ZoneLayout
 {
-    public const float ZoneSize = 100.0f;
+    public const float ZoneSize = 200.0f;
     public const int ZonesPerRow = 2;
     public const int ZoneRows = 2;
     public const uint FirstZoneId = 1;
