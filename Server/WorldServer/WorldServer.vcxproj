@@ -128,6 +128,7 @@ copy /Y "$(RepoRoot)config\world.cfg" "$(OutDir)config\world.cfg"</Command>
     <ClInclude Include="Src\World\CurrencyCache.h" />
     <ClInclude Include="Src\World\ItemCache.h" />
     <ClInclude Include="Src\World\ZoneRegistry.h" />
+    <ClInclude Include="Src\World\EnterZoneFrame.h" />
     <ClInclude Include="Src\Processor\ProcessorIds.h" />
     <ClInclude Include="Src\Processor\WorldMsg.h" />
     <ClInclude Include="Src\Db\AutoSpCommands.h" />
@@ -150,6 +151,7 @@ copy /Y "$(RepoRoot)config\world.cfg" "$(OutDir)config\world.cfg"</Command>
     <ClCompile Include="Src\World\CurrencyCache.cpp" />
     <ClCompile Include="Src\World\ItemCache.cpp" />
     <ClCompile Include="Src\World\ZoneRegistry.cpp" />
+    <ClCompile Include="Src\World\EnterZoneFrame.cpp" />
     <ClCompile Include="Src\Handler\G2WHandler.cpp" />
     <ClCompile Include="Src\Handler\Z2WHandler.cpp" />
     <ClCompile Include="Src\Processor\ProcessorIds.cpp" />

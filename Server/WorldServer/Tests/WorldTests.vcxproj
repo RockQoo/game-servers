@@ -41,10 +41,12 @@
     <ClCompile Include="MailPurchaseDbTest.cpp" />
     <ClCompile Include="LootPickupDbTest.cpp" />
     <ClCompile Include="ZoneRegistryTest.cpp" />
+    <ClCompile Include="EnterZoneFrameTest.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\MailCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\CurrencyCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\ItemCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\ZoneRegistry.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\EnterZoneFrame.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="$(RepoRoot)Server\Core\Tests\CoreTests.targets" />

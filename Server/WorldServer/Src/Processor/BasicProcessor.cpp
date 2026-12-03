@@ -8,6 +8,7 @@
 #include "Processor/DbProcessor.h"
 #include "Packet/LoginResult.h"
 #include "Processor/LoginProcessor.h"
+#include "World/EnterZoneFrame.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/CurrencyType.h"
 #include "Server/Common/Src/TaskKind.h"
@@ -17,57 +18,6 @@
 #include "Server/Common/Src/Packet/WorldPackets.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Core/Src/Packet/PacketHeader.h"
-
-namespace
-{
-    // 직렬화했을 때의 바이트 수. 입장 본문의 예산 계산에만 쓴다(드문 경로라 한 번 써 보는 값이 정확하다).
-    template <typename... TValues>
-    [[nodiscard]] size_t SerializedBytes(const TValues&... values)
-    {
-        Core::ByteWriter writer;
-        (writer << ... << values);
-        return writer.Size();
-    }
-
-    // **입장 본문이 프레임 상한(8KB)을 넘지 않게 우편을 잘라낸다.** 우편함 통 수 상한(kMaxMailCount)만으로는
-    // 부족하다 -- 제목 128 + 본문 1024 바이트가 상한이라 **몇 통만으로도 8192 를 넘는다.** 넘긴 채로 보내면
-    // 받는 쪽 Core::PacketBuffer 가 예외를 던져 **Zone<->World 링크가 끊기고**, 재연결이 없어서 그 프로세스의
-    // 존 전체가 서비스에서 빠진다(재현했다).
-    //
-    // 자르는 순서는 **mailId 내림차순 = 최신순**이다(RUID 는 시간순으로 커진다). 오래된 것이 잘리는 편이
-    // 덜 이상하고, 잘린 우편도 DB 와 World 캐시에는 그대로 남아 있다 -- 존이 그 화면에 못 보여줄 뿐이다.
-    // 근본 해결(페이징)은 범위 밖이라 로그만 남긴다.
-    void FitMailsInFrame(Common::W2ZEnterZone& packet, const Core::SessionId clientSessionId)
-    {
-        // 재화(종류 수 고정)와 가방(칸 수 상한, 300바이트 남짓)은 먼저 자리를 잡아두고, 남는 예산을 우편에 준다(우편 개수 uint16 포함).
-        const size_t fixedBytes = SerializedBytes(packet.head, packet.currencies, packet.items) + sizeof(uint16_t);
-        const size_t maxBodyBytes = Core::PacketHeader::MaxBodySize();
-        const size_t mailBudget = fixedBytes < maxBodyBytes ? maxBodyBytes - fixedBytes : 0;
-
-        std::ranges::sort(packet.mails, std::ranges::greater{}, &Common::MailInfo::mailId);
-
-        size_t usedBytes = 0;
-        size_t keep = 0;
-        for (const auto& mail : packet.mails)
-        {
-            const size_t mailBytes = SerializedBytes(mail);
-            if (usedBytes + mailBytes > mailBudget)
-            {
-                break;
-            }
-            usedBytes += mailBytes;
-            ++keep;
-        }
-
-        if (keep < packet.mails.size())
-        {
-            LOG.Warning(ELogCategory::Zone, "입장 본문이 상한을 넘어 오래된 우편을 잘라낸다")
-                .KV("ClientSessionId", clientSessionId)
-                .KV("Total", packet.mails.size()).KV("Sent", keep);
-            packet.mails.resize(keep);
-        }
-    }
-}
 
 BasicProcessor::BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,
                                LoginProcessor& loginProcessor, const int32_t channelCapacity)

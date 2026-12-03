@@ -122,13 +122,17 @@ namespace Common
         SERIALIZE_FIELDS(playerId, clientSessionId, innerPacketId)
     };
 
+    // 사람 단위 봉투의 와이어 크기(8 + 8 + 2). 서버끼리 오가는 사람 단위 패킷이 쓸 수 있는 본문 예산은
+    // PacketHeader::MaxBodySize() 보다 이만큼 작다.
+    inline constexpr size_t kPlayerStreamEnvelopeBytes = sizeof(int64_t) + kRelayEnvelopeBytes;
+
     [[nodiscard]] inline std::vector<byte> WrapPlayerStream(const int64_t playerId,
                                                             const uint64_t clientSessionId,
                                                             const uint16_t innerPacketId,
                                                             const std::span<const byte> innerPayload)
     {
         Core::ByteWriter writer;
-        writer.Reserve(sizeof(int64_t) + kRelayEnvelopeBytes + innerPayload.size());
+        writer.Reserve(kPlayerStreamEnvelopeBytes + innerPayload.size());
         writer << PlayerStreamEnvelope{
             .playerId = playerId,
             .clientSessionId = clientSessionId,
