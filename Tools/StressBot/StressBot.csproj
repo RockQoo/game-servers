@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    서버 부하 봇. 클라이언트의 패킷 규약(Protocol.cs)과 연결(GameLink.cs)을 **그대로 링크해** 쓴다.
+    봇이 따로 바이트를 적으면 클라이언트와 어긋나도 봇만 통과하는 일이 생긴다. 외부 패키지 없이 .NET 기본 라이브러리만 쓴다.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>StressBot</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Client\Scripts\Net\Protocol.cs" Link="Shared\Protocol.cs" />
+    <Compile Include="..\..\Client\Scripts\Net\GameLink.cs" Link="Shared\GameLink.cs" />
+  </ItemGroup>
+</Project>

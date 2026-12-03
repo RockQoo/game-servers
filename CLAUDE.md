@@ -13,6 +13,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `config/` | 서버 설정(빌드 후 실행 파일 옆으로 복사) |
 | `scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`) |
 | `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터·전투·룻 줍기·채팅 |
+| `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
 | `Server/*/Tests/`, `Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Server/Tests/ServerTests.props` |
 | `vcpkg.json` | 테스트용 gtest만(manifest 모드). 서버 실행 파일은 쓰지 않는다 |
@@ -34,7 +35,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   새 Core 테스트 실행 파일은 `CoreTests.props`를 import하고 `Server.slnx`의 `/Core.Tests/` 폴더에 넣는다. 서버 콘텐츠 테스트는
   `ServerTests.props`(그 서버의 pch, `$(ServerSrcDir)`)를 import하고 `/Server.Tests/` 폴더에 넣는다.
 - 테스트가 실패하면 테스트를 고치기 전에 Core 동작부터 의심한다(예: 연결이 산 채 `Service::Stop` 하면 상대가 끊김을 못 받던 버그를 테스트가 찾았다).
-- 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Server Sql config scripts Client`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
+- 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Server Sql config scripts Client Tools`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
 - `.ps1`은 UTF-8 **BOM 있음**(Windows PowerShell 5.1이 BOM 없는 한글을 CP949로 읽는다). 나머지 소스는 BOM 없음.
 - DB 접근(ODBC 커넥션·풀·커맨드·예외)은 `Core/Src/Db`에 있다(2026-12-03 World에서 옮김). SP 이름과 결과 해석은 서버 쪽이다.
   커넥션은 `Core::DbConnectionPool`이 소유한다. `thread_local` 객체로 되돌리지 않는다(스레드 종료 때 ODBC 교착, 2026-12-03 수정).
@@ -94,6 +95,10 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 클라이언트 자동 확인: `godot --headless --path Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
   순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).
+- 부하 확인: 서버를 띄우고 `dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300`. 봇마다 로그인 → 돌아다니며
+  몬스터 공격·룻 줍기, 5초마다 집계 한 줄. 움직이는 봇이 서버의 자기 이동 확인을 `--stall`(기본 3)초 넘게 못 받으면 `STALL`
+  (Echo는 LB 스레드가 바로 돌려줘 레인이 멈춰도 오므로 기준이 아니다). 계정은 실행마다 새 접두사라 끝에 찍힌 골드·아이템 합을
+  `Tools/StressBot/check-db.ps1 -Prefix <접두사>`의 DB 합과 그대로 비교한다. 끝낼 때는 요청을 멈추고 2초 더 결과를 받은 뒤 끊는다.
 - 리뷰 기록(`.review/`, `code-review/`), `STATUS.md`, `review.md`는 로컬 전용이다.
 - 이름 규칙: Core는 namespace `Core` 한 단이다(모듈은 폴더로만 나눈다, 2026-12-03). Common은 `Common`, 서버 실행 파일은
   전역 namespace. 한 단이라 뜻이 모호한 이름은 모듈을 붙인다(`PacketHeader`, `PacketBuffer`, `PacketDispatcher`, `LogEntry`, `LogProxy`).

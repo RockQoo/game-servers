@@ -1,0 +1,463 @@
+using System.Diagnostics;
+using GameClient.Net;
+
+namespace StressBot;
+
+/// <summary>
+/// 봇 하나 = 접속 하나. 로그인 → 입장 뒤 0.1초마다
+///   1. 받은 패킷을 처리하고(시야, 전투, 줍기 결과)
+///   2. 가까운 룻이 있으면 주우러, 없으면 가까운 몬스터에게, 없으면 아무 곳으로 걸어가고
+///   3. 사거리 안 몬스터를 때리고, 줍는 거리 안 룻에 줍기를 보낸다.
+///
+/// **멈춤 감지**: 움직이는 동안은 서버가 내 이동을 둘레(나 포함)에 돌려준다(TICK 레인이 확정). 그 확인이 오래 안 오면
+/// "이 봇의 존이 멈췄다"로 본다 -- Echo 는 LB 스레드가 바로 돌려주므로 레인이 교착해도 오기 때문에 기준으로 쓰지 않는다.
+/// </summary>
+public sealed class Bot(int index, string name, Options options)
+{
+    private const double TickSeconds = 0.1;
+    private const float MoveSpeed = 30f;
+    private const float LootDetourRange = 25f;
+    private const float MonsterChaseRange = 30f;
+
+    private readonly Random random_ = new(index * 7919 + Environment.TickCount);
+    private readonly Stopwatch clock_ = Stopwatch.StartNew();
+    private readonly Dictionary<long, Unit> units_ = [];
+    private readonly Dictionary<long, double> pickupSentAt_ = [];
+    private readonly double[] skillReadyAt_ = [0, 0];
+
+    private GameLink? link_;
+    private long myId_;
+    private uint zoneId_;
+    private float x_, y_;
+    private float targetX_, targetY_;
+    private int hp_ = 100;
+    private double lastMoveSentAt_;
+    private double lastSelfConfirmAt_;   // 서버가 내 이동을 돌려준 마지막 시각
+    private double movingSince_ = -1;    // 확인을 기다리기 시작한 시각(서 있으면 -1)
+    private double nextChatAt_;
+
+    public int Index => index;
+    public bool Entered { get; private set; }
+    public long Gold { get; private set; } = -1;
+    public Dictionary<ItemType, int> Items { get; } = [];
+    private readonly Dictionary<long, (ItemType Type, int Count)> stacks_ = [];
+
+    private double Now => clock_.Elapsed.TotalSeconds;
+
+    /// <summary>이동 확인이 끊긴 지 몇 초인가(움직이지 않았으면 0).</summary>
+    public double SilentSeconds => Entered && movingSince_ >= 0 ? Now - Math.Max(lastSelfConfirmAt_, movingSince_) : 0;
+
+    private sealed class Unit(UnitKind kind, ItemType variant, float x, float y, int hp)
+    {
+        public UnitKind Kind { get; } = kind;
+        public ItemType Variant { get; } = variant;
+        public float X { get; set; } = x;
+        public float Y { get; set; } = y;
+        public int Hp { get; set; } = hp;
+    }
+
+    /// <param name="stopActing">끝낼 때가 되면 새 요청을 멈춘다. 그 뒤에도 받은 결과는 계속 처리한다.</param>
+    /// <param name="stop">연결을 닫는다. stopActing 뒤 잠시 기다렸다가 온다 -- 마지막 줍기 결과까지 받아야 DB 합과 맞는다.</param>
+    public async Task RunAsync(CancellationToken stopActing, CancellationToken stop)
+    {
+        link_ = new GameLink();
+        var colon = options.Server.LastIndexOf(':');
+        var error = await link_.ConnectAsync(options.Server[..colon], int.Parse(options.Server[(colon + 1)..]), TimeSpan.FromSeconds(10));
+        if (error is not null)
+        {
+            Stats.Count(Stats.CloseReasons, "connect: " + error);
+            return;
+        }
+
+        Interlocked.Increment(ref Stats.Connected);
+        Send(PacketId.C2WLogin, Packets.Login(name, options.Password));
+        nextChatAt_ = Now + random_.NextDouble() * 30;
+
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(TickSeconds));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                if (link_.ClosedReason is { } reason)
+                {
+                    Interlocked.Increment(ref Stats.Disconnected);
+                    Stats.Count(Stats.CloseReasons, reason);
+                    return;
+                }
+
+                Drain();
+                if (Entered && !stopActing.IsCancellationRequested)
+                {
+                    Act();
+                }
+                else
+                {
+                    movingSince_ = -1;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            link_.Dispose();
+        }
+    }
+
+    private void Send(PacketId id, byte[] body)
+    {
+        link_!.Send(id, body);
+        Interlocked.Increment(ref Stats.PacketsOut);
+    }
+
+    // ---- 받기 ----
+
+    private void Drain()
+    {
+        while (link_!.TryDequeue(out var packet))
+        {
+            Interlocked.Increment(ref Stats.PacketsIn);
+            switch (packet.Id)
+            {
+                case PacketId.W2CLogin:
+                    if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _) && loginError == 0)
+                    {
+                        Interlocked.Increment(ref Stats.LoggedIn);
+                    }
+                    else
+                    {
+                        Stats.Count(Stats.CloseReasons, $"login error {loginError}");
+                    }
+
+                    break;
+
+                case PacketId.Z2CEnterZoneNotify:
+                    if (Packets.TryReadEnterZone(packet.Body, out var playerId, out var zoneId))
+                    {
+                        OnEnterZone(playerId, zoneId);
+                    }
+
+                    break;
+
+                case PacketId.Z2CMoveNotify:
+                    if (Packets.TryReadMove(packet.Body, out var mover, out var mx, out var my))
+                    {
+                        if (mover == myId_)
+                        {
+                            lastSelfConfirmAt_ = Now;
+                        }
+                        else if (units_.TryGetValue(mover, out var unit))
+                        {
+                            unit.X = mx;
+                            unit.Y = my;
+                        }
+                    }
+
+                    break;
+
+                case PacketId.Z2CUnitAppear:
+                    if (Packets.TryReadUnitAppear(packet.Body, out var appeared))
+                    {
+                        foreach (var info in appeared.Where(info => info.UnitId != myId_))
+                        {
+                            if (info.Kind == UnitKind.Loot && !units_.ContainsKey(info.UnitId))
+                            {
+                                Interlocked.Increment(ref Stats.LootsSeen);
+                            }
+
+                            units_[info.UnitId] = new Unit(info.Kind, (ItemType)info.Variant, info.X, info.Y, info.Hp);
+                        }
+                    }
+
+                    break;
+
+                case PacketId.Z2CUnitDisappear:
+                    if (Packets.TryReadUnitDisappear(packet.Body, out var gone))
+                    {
+                        foreach (var unitId in gone)
+                        {
+                            units_.Remove(unitId);
+                            pickupSentAt_.Remove(unitId);
+                        }
+                    }
+
+                    break;
+
+                case PacketId.Z2CAttackNotify:
+                    if (Packets.TryReadAttack(packet.Body, out var attacker, out var target, out _, out var targetHp))
+                    {
+                        if (attacker == myId_)
+                        {
+                            Interlocked.Increment(ref Stats.Hits);
+                            if (targetHp == 0)
+                            {
+                                Interlocked.Increment(ref Stats.Kills);
+                            }
+                        }
+
+                        if (target == myId_)
+                        {
+                            hp_ = targetHp;
+                            if (targetHp == 0)
+                            {
+                                Interlocked.Increment(ref Stats.Deaths);
+                            }
+                        }
+                        else if (units_.TryGetValue(target, out var hurt))
+                        {
+                            hurt.Hp = targetHp;
+                        }
+                    }
+
+                    break;
+
+                case PacketId.Z2CAttackRejected:
+                    Interlocked.Increment(ref Stats.AttackRejected);
+                    break;
+
+                case PacketId.Z2CRespawnNotify:
+                    if (Packets.TryReadRespawn(packet.Body, out var revived, out var rx, out var ry, out var rhp))
+                    {
+                        if (revived == myId_)
+                        {
+                            hp_ = rhp;
+                        }
+                        else if (units_.TryGetValue(revived, out var unit))
+                        {
+                            (unit.X, unit.Y, unit.Hp) = (rx, ry, rhp);
+                        }
+                    }
+
+                    break;
+
+                case PacketId.Z2CTaskResult:
+                    if (Packets.TryReadTaskResult(packet.Body, out var errorCode, out var requestPacketId, out var tasks))
+                    {
+                        OnTaskResult(errorCode, requestPacketId, tasks);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    private void OnEnterZone(long playerId, uint zoneId)
+    {
+        if (!Entered)
+        {
+            Entered = true;
+            Interlocked.Increment(ref Stats.Entered);
+            (x_, y_) = ZoneLayout.CenterOf(zoneId);
+            PickWanderTarget();
+        }
+        else if (zoneId != zoneId_)
+        {
+            Interlocked.Increment(ref Stats.Handoffs);
+        }
+
+        myId_ = playerId;
+        zoneId_ = zoneId;
+        units_.Clear();
+        pickupSentAt_.Clear();
+        lastSelfConfirmAt_ = Now;
+        Send(PacketId.C2ZMove, Packets.Move(x_, y_));
+    }
+
+    private void OnTaskResult(int errorCode, ushort requestPacketId, List<Packets.TaskRecord> tasks)
+    {
+        if (requestPacketId != (ushort)PacketId.C2ZPickup)
+        {
+            return;
+        }
+
+        // 가장 오래 기다린 줍기 하나를 이 결과의 짝으로 본다(같은 봇의 요청은 한 레인에서 순서대로 처리된다).
+        if (pickupSentAt_.Count > 0)
+        {
+            var oldest = pickupSentAt_.MinBy(pair => pair.Value);
+            Stats.AddPickupLatency(TimeSpan.FromSeconds(Now - oldest.Value));
+        }
+
+        if (errorCode != 0)
+        {
+            Stats.Count(Stats.PickupRejected, errorCode);
+            return;
+        }
+
+        foreach (var task in tasks)
+        {
+            switch (task.Kind)
+            {
+                case TaskKinds.CurrencyUpdate when TaskKinds.TryReadGold(task.Payload, out var gold, out _):
+                    Gold = gold;
+                    Interlocked.Increment(ref Stats.PickedGold);
+                    break;
+                case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task.Payload, out var itemId, out var type, out var count):
+                    OnStack(itemId, type, count);
+                    break;
+                case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task.Payload, out var itemId, out var type, out var count):
+                    OnStack(itemId, type, count);
+                    break;
+            }
+        }
+    }
+
+    // 새 묶음이든 개수 변경이든 "이 묶음은 이제 이 개수"다.
+    private void OnStack(long itemId, ItemType type, int count)
+    {
+        stacks_[itemId] = (type, count);
+        Items[type] = stacks_.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
+        Interlocked.Increment(ref Stats.PickedItems);
+    }
+
+    // ---- 행동 ----
+
+    private void Act()
+    {
+        var now = Now;
+        if (hp_ <= 0)
+        {
+            movingSince_ = -1;   // 쓰러진 동안은 서버가 이동을 받지 않는다
+            return;
+        }
+
+        var (goalX, goalY, stopAt) = ChooseGoal();
+        var dx = goalX - x_;
+        var dy = goalY - y_;
+        var distance = MathF.Sqrt((dx * dx) + (dy * dy));
+        if (distance > stopAt)
+        {
+            var step = MathF.Min(MoveSpeed * (float)TickSeconds, distance - stopAt);
+            x_ = Math.Clamp(x_ + (dx / distance * step), 0.01f, ZoneLayout.WorldMaxX - 0.01f);
+            y_ = Math.Clamp(y_ + (dy / distance * step), 0.01f, ZoneLayout.WorldMaxY - 0.01f);
+            Send(PacketId.C2ZMove, Packets.Move(x_, y_));
+            Interlocked.Increment(ref Stats.MovesSent);
+            lastMoveSentAt_ = now;
+            if (movingSince_ < 0)
+            {
+                movingSince_ = now;
+            }
+        }
+        else
+        {
+            movingSince_ = -1;
+            if (now - lastMoveSentAt_ > 1.0)
+            {
+                // 서 있어도 가끔 좌표를 다시 알린다(클라이언트의 하트비트와 같다).
+                Send(PacketId.C2ZMove, Packets.Move(x_, y_));
+                lastMoveSentAt_ = now;
+            }
+        }
+
+        TryAttack(now);
+        TryPickup(now);
+
+        if (options.Chat && now >= nextChatAt_)
+        {
+            nextChatAt_ = now + 20 + random_.NextDouble() * 20;
+            Send(PacketId.C2ZChat, Packets.Chat($"{name} 부하 테스트 중"));
+            Interlocked.Increment(ref Stats.Chats);
+        }
+    }
+
+    /// <summary>룻 &gt; 몬스터 &gt; 돌아다니기 순으로 갈 곳을 정한다. stopAt 은 그만큼 가까워지면 멈추는 거리.</summary>
+    private (float X, float Y, float StopAt) ChooseGoal()
+    {
+        if (Nearest(UnitKind.Loot, LootDetourRange) is { } loot)
+        {
+            return (loot.X, loot.Y, 0.5f);
+        }
+
+        if (Nearest(UnitKind.Monster, MonsterChaseRange) is { } monster)
+        {
+            return (monster.X, monster.Y, Skills.RangeOf(Skill.Melee) - 1.5f);
+        }
+
+        if (MathF.Abs(targetX_ - x_) + MathF.Abs(targetY_ - y_) < 2f)
+        {
+            PickWanderTarget();
+        }
+
+        return (targetX_, targetY_, 0f);
+    }
+
+    private void PickWanderTarget()
+    {
+        // 대부분은 지금 존 안에서, 가끔은 월드 아무 곳(존 이동·핸드오프가 일어난다).
+        if (random_.NextDouble() < options.CrossZoneChance)
+        {
+            targetX_ = (float)(random_.NextDouble() * ZoneLayout.WorldMaxX);
+            targetY_ = (float)(random_.NextDouble() * ZoneLayout.WorldMaxY);
+        }
+        else
+        {
+            var zone = ZoneLayout.IsValid(zoneId_) ? zoneId_ : ZoneLayout.ZoneIdOf(x_, y_);
+            targetX_ = ZoneLayout.MinXOf(zone) + 5 + (float)(random_.NextDouble() * (ZoneLayout.ZoneSize - 10));
+            targetY_ = ZoneLayout.MinYOf(zone) + 5 + (float)(random_.NextDouble() * (ZoneLayout.ZoneSize - 10));
+        }
+    }
+
+    private (long Id, float X, float Y, float Distance)? Nearest(UnitKind kind, float within)
+    {
+        (long, float, float, float)? best = null;
+        var bestDistance = within;
+        foreach (var (unitId, unit) in units_)
+        {
+            if (unit.Kind != kind || (kind == UnitKind.Monster && unit.Hp <= 0))
+            {
+                continue;
+            }
+
+            var distance = MathF.Sqrt(((unit.X - x_) * (unit.X - x_)) + ((unit.Y - y_) * (unit.Y - y_)));
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = (unitId, unit.X, unit.Y, distance);
+            }
+        }
+
+        return best;
+    }
+
+    private void TryAttack(double now)
+    {
+        if (Nearest(UnitKind.Monster, Skills.RangeOf(Skill.Ranged)) is not { } target)
+        {
+            return;
+        }
+
+        foreach (var skill in new[] { Skill.Melee, Skill.Ranged })
+        {
+            if (target.Distance <= Skills.RangeOf(skill) && now >= skillReadyAt_[(int)skill])
+            {
+                skillReadyAt_[(int)skill] = now + Skills.CooldownOf(skill);
+                Send(PacketId.C2ZAttack, Packets.Attack(target.Id, skill));
+                Interlocked.Increment(ref Stats.Attacks);
+                return;
+            }
+        }
+    }
+
+    private void TryPickup(double now)
+    {
+        const float reach = Pickup.Range - 0.5f;
+        foreach (var (unitId, unit) in units_)
+        {
+            if (unit.Kind != UnitKind.Loot)
+            {
+                continue;
+            }
+
+            var dx = unit.X - x_;
+            var dy = unit.Y - y_;
+            if ((dx * dx) + (dy * dy) > reach * reach || now - pickupSentAt_.GetValueOrDefault(unitId, -10) < 0.5)
+            {
+                continue;
+            }
+
+            pickupSentAt_[unitId] = now;
+            Send(PacketId.C2ZPickup, Packets.Pickup(unitId));
+            Interlocked.Increment(ref Stats.PickupsSent);
+        }
+    }
+}

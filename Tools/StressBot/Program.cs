@@ -1,0 +1,125 @@
+using System.Diagnostics;
+using StressBot;
+
+// 서버 부하 봇.
+//
+//   dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300
+//
+// 봇 N개가 접속·로그인해 돌아다니며 몬스터를 때리고 룻을 줍는다. 주기마다 한 줄씩 집계를 찍고, 끝나면 요약과
+// "DB 와 맞춰 볼 값"(골드 합, 아이템 개수 합)을 찍는다. 계정 이름은 실행마다 새 접두사라 DB 합계를 그대로 비교할 수 있다.
+//
+// 멈춤(교착 의심): 움직이는 봇이 서버의 이동 확인을 --stall 초 넘게 못 받으면 STALL 로 찍는다. 그때 서버 덤프를 뜬다.
+var options = Options.Parse(args);
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+Console.WriteLine($"[stress] 서버 {options.Server}, 봇 {options.Bots}개, {options.Duration}초, 접두사 {options.Prefix}, 초당 접속 {options.RampPerSecond}");
+
+// 끝낼 때는 두 단계다: 새 요청을 멈추고(stopActing) 2초 동안 남은 결과를 받은 뒤 연결을 닫는다(stop).
+using var stopActing = new CancellationTokenSource(TimeSpan.FromSeconds(options.Duration));
+using var stop = new CancellationTokenSource();
+stopActing.Token.Register(() => stop.CancelAfter(TimeSpan.FromSeconds(2)));
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    stopActing.Cancel();
+};
+
+var bots = Enumerable.Range(0, options.Bots).Select(index => new Bot(index, $"{options.Prefix}{index}", options)).ToList();
+var tasks = new List<Task>();
+var clock = Stopwatch.StartNew();
+var report = Task.Run(() => ReportLoop(bots, options, clock, stopActing.Token));
+
+// 한꺼번에 붙으면 로그인(DB)이 몰린다. 초당 RampPerSecond 개씩 띄운다.
+foreach (var bot in bots)
+{
+    if (stopActing.IsCancellationRequested)
+    {
+        break;
+    }
+
+    tasks.Add(Task.Run(() => bot.RunAsync(stopActing.Token, stop.Token)));
+    await Task.Delay(TimeSpan.FromSeconds(1.0 / options.RampPerSecond)).ConfigureAwait(false);
+}
+
+await Task.WhenAll(tasks).ConfigureAwait(false);
+await report.ConfigureAwait(false);
+
+// 끝날 때는 봇이 멈춰 있어 공백이 0이다. 실행 중에 본 가장 긴 공백으로 판정한다.
+var maxSilent = Math.Max(Stats.MaxSilentSeconds, bots.Max(bot => bot.SilentSeconds));
+Console.WriteLine();
+Console.WriteLine($"[stress] 끝 {clock.Elapsed.TotalSeconds:F0}초 -- {Line(bots, options)}");
+Console.WriteLine($"[stress] 끊김 이유: {Join(Stats.CloseReasons)}");
+Console.WriteLine($"[stress] 줍기 거절(오류 코드:수): {Join(Stats.PickupRejected)}");
+
+// DB 와 맞춰 볼 값. 이번 실행 계정(접두사)만 세면 DB 의 합과 같아야 한다.
+var goldBots = bots.Where(bot => bot.Gold >= 0).ToList();
+var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(group => group.Key)
+    .Select(group => $"{(int)group.Key}:{group.Sum(pair => pair.Value)}");
+Console.WriteLine($"[stress] 봇이 받은 결과 -- 골드 합 {goldBots.Sum(bot => bot.Gold)}(봇 {goldBots.Count}명), 아이템(종류:개수) {string.Join(",", items)}");
+Console.WriteLine($"[stress] DB 확인: Tools/StressBot/check-db.ps1 -Prefix {options.Prefix}");
+
+var failed = Stats.Entered < options.Bots || maxSilent > options.StallSeconds;
+Console.WriteLine(failed
+    ? $"[stress] 실패: 입장 {Stats.Entered}/{options.Bots}, 이동 확인 최대 공백 {maxSilent:F1}초"
+    : "[stress] 통과");
+return failed ? 1 : 0;
+
+static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, CancellationToken stop)
+{
+    try
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(options.ReportSeconds), stop).ConfigureAwait(false);
+            var stalled = bots.Where(bot => bot.SilentSeconds > options.StallSeconds).ToList();
+            Stats.MaxSilentSeconds = Math.Max(Stats.MaxSilentSeconds, bots.Max(bot => bot.SilentSeconds));
+            // 봇은 0.1초마다 받은 것을 꺼내므로 이 값은 0.1초 단위로 뭉툭하다(평균 100 근처가 정상). 레인이 멈추면 크게 뛴다.
+            var (avgMs, maxMs, count) = Stats.TakePickupLatency();
+            Console.WriteLine($"[stress] {clock.Elapsed.TotalSeconds,4:F0}s {Line(bots, options)} " +
+                              $"pickupMs={avgMs:F1}/{maxMs:F0}(n={count})");
+            if (stalled.Count > 0)
+            {
+                Console.WriteLine($"[stress] STALL 봇 {stalled.Count}개가 {options.StallSeconds}초 넘게 이동 확인을 못 받았다 " +
+                                  $"(최대 {stalled.Max(bot => bot.SilentSeconds):F1}초, 예: #{string.Join(",#", stalled.Take(5).Select(bot => bot.Index))})");
+            }
+        }
+    }
+    catch (OperationCanceledException)
+    {
+    }
+}
+
+static string Line(List<Bot> bots, Options options) =>
+    $"conn={Stats.Connected} login={Stats.LoggedIn} entered={Stats.Entered} drop={Stats.Disconnected} " +
+    $"in={Stats.PacketsIn} out={Stats.PacketsOut} handoffs={Stats.Handoffs} attacks={Stats.Attacks} hits={Stats.Hits} " +
+    $"kills={Stats.Kills} deaths={Stats.Deaths} loots={Stats.LootsSeen} pickups={Stats.PickupsSent} " +
+    $"gold={Stats.PickedGold} items={Stats.PickedItems}";
+
+static string Join<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, long> map) where TKey : notnull =>
+    map.IsEmpty ? "-" : string.Join(", ", map.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}:{pair.Value}"));
+
+namespace StressBot
+{
+    public sealed record Options(
+        string Server, int Bots, int Duration, string Prefix, string Password, double RampPerSecond,
+        double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat)
+    {
+        public static Options Parse(string[] args)
+        {
+            string Value(string key, string fallback) =>
+                args.FirstOrDefault(a => a.StartsWith($"--{key}=", StringComparison.Ordinal))?[(key.Length + 3)..] ?? fallback;
+
+            return new Options(
+                Value("server", "127.0.0.1:9000"),
+                int.Parse(Value("bots", "100")),
+                int.Parse(Value("duration", "120")),
+                // 실행마다 새 계정. 이름 상한(32자) 안에 들어간다.
+                Value("prefix", $"sb{DateTime.Now:MMddHHmmss}_"),
+                Value("password", "test1234"),
+                double.Parse(Value("ramp", "50")),
+                double.Parse(Value("report", "5")),
+                double.Parse(Value("stall", "3")),
+                double.Parse(Value("cross", "0.2")),
+                !args.Contains("--no-chat"));
+        }
+    }
+}

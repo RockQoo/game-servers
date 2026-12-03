@@ -1,0 +1,64 @@
+namespace StressBot;
+
+/// <summary>
+/// 봇 전원이 같이 올리는 카운터. 봇마다 자기 Task 에서 Interlocked 로 더하고, 보고 루프가 주기마다 읽는다.
+/// </summary>
+public static class Stats
+{
+    public static long Connected;
+    public static long LoggedIn;
+    public static long Entered;
+    public static long Handoffs;
+    public static long Disconnected;
+    public static long PacketsIn;
+    public static long PacketsOut;
+    public static long MovesSent;
+    public static long Attacks;
+    public static long Hits;
+    public static long Kills;
+    public static long Deaths;
+    public static long AttackRejected;
+    public static long LootsSeen;
+    public static long PickupsSent;
+    public static long PickedGold;
+    public static long PickedItems;
+    public static long Chats;
+
+    // 실행 중 본 이동 확인 공백의 최댓값(초). 보고 루프 하나만 쓴다.
+    public static double MaxSilentSeconds;
+
+    // 줍기 거절 이유(서버 EErrorCode) -> 수
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<int, long> PickupRejected = new();
+
+    // 연결이 끊긴 이유 -> 수
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> CloseReasons = new();
+
+    // 줍기 요청부터 결과(Z2CTaskResult)까지 걸린 시간. BASIC 레인이 멈추면 여기가 먼저 늘어난다.
+    private static long s_pickupLatencyTotalUs;
+    private static long s_pickupLatencyCount;
+    private static long s_pickupLatencyMaxUs;
+
+    public static void AddPickupLatency(TimeSpan elapsed)
+    {
+        var us = (long)elapsed.TotalMicroseconds;
+        Interlocked.Add(ref s_pickupLatencyTotalUs, us);
+        Interlocked.Increment(ref s_pickupLatencyCount);
+        long max;
+        while (us > (max = Interlocked.Read(ref s_pickupLatencyMaxUs))
+               && Interlocked.CompareExchange(ref s_pickupLatencyMaxUs, us, max) != max)
+        {
+        }
+    }
+
+    /// <summary>지난 호출 이후의 평균·최대(ms). 읽으면 0으로 돌린다.</summary>
+    public static (double AvgMs, double MaxMs, long Count) TakePickupLatency()
+    {
+        var total = Interlocked.Exchange(ref s_pickupLatencyTotalUs, 0);
+        var count = Interlocked.Exchange(ref s_pickupLatencyCount, 0);
+        var max = Interlocked.Exchange(ref s_pickupLatencyMaxUs, 0);
+        return (count > 0 ? total / 1000.0 / count : 0, max / 1000.0, count);
+    }
+
+    public static void Count<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, long> map, TKey key)
+        where TKey : notnull => map.AddOrUpdate(key, 1, (_, value) => value + 1);
+}
