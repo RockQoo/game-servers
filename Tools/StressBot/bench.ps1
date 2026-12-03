@@ -1,0 +1,92 @@
+﻿# 부하 벤치 한 번. 서버 4개를 새로 띄우고 봇을 돌린 뒤, 봇이 끝난 직후(같은 시점) 서버 자원을 재고 서버를 내린다.
+# 결과는 -OutFile 에 JSON 한 줄로 붙인다. 개선 전·후 비교는 커밋마다 worktree 를 만들어 -Root 로 넘긴다
+# (서버·봇·설정이 모두 그 커밋 것이 된다).
+#
+#   powershell -ExecutionPolicy Bypass -File Tools\StressBot\bench.ps1 -Label after -OutFile bench.jsonl
+#
+# 재는 것
+#   봇      : 판정(통과/실패), STALL 보고 줄 수와 그 최대 공백(초), 받은 패킷 수, 처치 수
+#   서버    : 프로세스별 CPU 시간(초), 최대·마지막 메모리(MB) -- 서버를 이 실행에서 새로 띄우므로 이 실행만의 값이다
+#   송신 적체: World·Gateway 로그의 "송신 적체" 중 최대 PendingFrames(10초마다 찍힌 값 기준)
+
+[CmdletBinding()]
+param(
+    [string]$Root = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent),
+    [int]$Bots = 500,
+    [int]$Duration = 240,
+    [string]$Label = 'run',
+    [Parameter(Mandatory = $true)][string]$OutFile
+)
+
+$ErrorActionPreference = 'Stop'
+$bin = Join-Path $Root 'bin\x64\Release'
+$logDir = Join-Path $bin 'logs'
+$serverNames = 'GatewayServer', 'WorldServer', 'ZoneServer'
+
+if (Get-Process $serverNames -ErrorAction SilentlyContinue) {
+    throw '서버가 이미 떠 있다. 벤치는 서버를 새로 띄워야 이 실행만의 값이 나온다(scripts\stop-servers.ps1).'
+}
+
+# 로그는 이어 쓰므로 시작 위치를 기억해 두고 이번 실행 몫만 읽는다.
+$logOffsets = @{}
+foreach ($name in 'world_server.log', 'gateway_server.log') {
+    $path = Join-Path $logDir $name
+    $logOffsets[$name] = if (Test-Path $path) { (Get-Item $path).Length } else { 0 }
+}
+
+& (Join-Path $Root 'scripts\start-servers.ps1') | Out-Null
+Start-Sleep -Seconds 3
+
+$botLog = Join-Path ([IO.Path]::GetTempPath()) ("bench-{0}-{1}.log" -f $Label, (Get-Date -Format 'HHmmss'))
+& dotnet run -c Release --project (Join-Path $Root 'Tools\StressBot') -- "--bots=$Bots" "--duration=$Duration" *> $botLog
+
+# 봇이 끝난 직후. 모든 실행이 같은 시점에 잰다.
+$servers = foreach ($process in Get-Process $serverNames) {
+    [ordered]@{
+        name   = $process.Name
+        cpuSec = [math]::Round($process.CPU, 1)
+        peakMB = [math]::Round($process.PeakWorkingSet64 / 1MB)
+        endMB  = [math]::Round($process.WorkingSet64 / 1MB)
+    }
+}
+
+& (Join-Path $Root 'scripts\stop-servers.ps1') | Out-Null
+
+function Get-NewLogText([string]$name) {
+    $path = Join-Path $logDir $name
+    if (-not (Test-Path $path)) { return '' }
+    $stream = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+    try {
+        [void]$stream.Seek($logOffsets[$name], 'Begin')
+        return (New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8)).ReadToEnd()
+    } finally { $stream.Dispose() }
+}
+
+function Get-MaxPending([string]$text) {
+    $values = [regex]::Matches($text, '송신 적체 \. PendingFrames : (\d+)') | ForEach-Object { [int64]$_.Groups[1].Value }
+    if ($values) { ($values | Measure-Object -Maximum).Maximum } else { 0 }
+}
+
+$bot = Get-Content $botLog -Encoding UTF8 -Raw
+$stallLines = [regex]::Matches($bot, 'STALL 봇 \d+개.*?최대 ([\d.]+)초')
+$stallMax = if ($stallLines.Count) { ($stallLines | ForEach-Object { [double]$_.Groups[1].Value } | Measure-Object -Maximum).Maximum } else { 0 }
+$final = [regex]::Match($bot, '\[stress\] 끝 .*')
+
+$result = [ordered]@{
+    label             = $Label
+    commit            = (& git -C $Root rev-parse --short HEAD)
+    bots              = $Bots
+    durationSec       = $Duration
+    verdict           = if ($bot -match '\[stress\] 통과') { 'pass' } else { 'fail' }
+    stallReports      = $stallLines.Count
+    stallMaxSec       = $stallMax
+    packetsIn         = [int64]([regex]::Match($final.Value, ' in=(\d+)').Groups[1].Value)
+    kills             = [int64]([regex]::Match($final.Value, ' kills=(\d+)').Groups[1].Value)
+    worldMaxPending   = Get-MaxPending (Get-NewLogText 'world_server.log')
+    gatewayMaxPending = Get-MaxPending (Get-NewLogText 'gateway_server.log')
+    servers           = $servers
+    botLog            = $botLog
+}
+
+($result | ConvertTo-Json -Compress -Depth 4) | Add-Content -Path $OutFile -Encoding UTF8
+$result | ConvertTo-Json -Depth 4

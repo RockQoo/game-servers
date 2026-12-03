@@ -103,6 +103,9 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   몬스터 공격·룻 줍기, 5초마다 집계 한 줄. 움직이는 봇이 서버의 자기 이동 확인을 `--stall`(기본 3)초 넘게 못 받으면 `STALL`
   (Echo는 LB 스레드가 바로 돌려줘 레인이 멈춰도 오므로 기준이 아니다). 계정은 실행마다 새 접두사라 끝에 찍힌 골드·아이템 합을
   `Tools/StressBot/check-db.ps1 -Prefix <접두사>`의 DB 합과 그대로 비교한다. 끝낼 때는 요청을 멈추고 2초 더 결과를 받은 뒤 끊는다.
+- **성능 개선은 개선 전·후를 같은 조건으로 벤치마크해 기록한다**(2026-12-03 사용자 요청). 개선 전 커밋을 worktree로 빌드해 같은
+  부하(봇 수·시간·설정)·같은 측정 시점으로 돌리고, 표에 조건(커밋, 봇 수, 시간, 측정 시점, 반복 횟수)을 같이 적는다. 다른 실행의 값은 섞지 않는다.
+  부하 벤치는 `Tools/StressBot/bench.ps1`, 기록은 `Docs/`.
 - 리뷰 기록(`.review/`, `code-review/`), `STATUS.md`, `review.md`는 로컬 전용이다.
 - 이름 규칙: Core는 namespace `Core` 한 단이다(모듈은 폴더로만 나눈다, 2026-12-03). Common은 `Common`, 서버 실행 파일은
   전역 namespace. 한 단이라 뜻이 모호한 이름은 모듈을 붙인다(`PacketHeader`, `PacketBuffer`, `PacketDispatcher`, `LogEntry`, `LogProxy`).
