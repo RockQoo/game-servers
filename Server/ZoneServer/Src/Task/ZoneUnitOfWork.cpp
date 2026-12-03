@@ -19,6 +19,7 @@ ZoneUnitOfWork::ZoneUnitOfWork(Unit* const ownerUnit)
     , _ownerUnit(ownerUnit)
     , _contentLock(ownerUnit->LockContentShared())
     , _frozen(ownerUnit->IsCrossingZone())
+    , _uncaughtAtStart(std::uncaught_exceptions())
 {
 }
 
@@ -26,6 +27,12 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
 {
     try
     {
+        // **예외로 빠져나가는 중이면 실패다.** 처리가 중간에 끊겼으므로 기록된 변경까지만 되돌린다.
+        if (std::uncaught_exceptions() > _uncaughtAtStart)
+        {
+            SetError(EErrorCode::RequestAborted);
+        }
+
         if (HasError())
         {
             // **되돌리는 방법은 주인만 안다.** 이 클래스는 모델 목록을 들고 있지 않는다.

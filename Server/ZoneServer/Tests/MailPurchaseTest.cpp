@@ -3,6 +3,7 @@
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
 #include "Player/PlayerMail.h"
+#include "Task/ZoneUnitOfWork.h"
 #include "Zone/Zone.h"
 
 #include "Server/Common/Src/ContentLimit.h"
@@ -137,5 +138,21 @@ namespace
         }
         EXPECT_EQ(MailCount(*player), 3u) << "세 번은 성공하고 나머지 두 번은 되돌려진다";
         EXPECT_EQ(Gold(*player), 50);
+    }
+
+    // 요청 처리 중 예외로 빠져나가면 성공으로 커밋하지 않고 이미 바꾼 것을 되돌린다(리뷰 R07).
+    TEST_F(MailPurchaseTest, RequestAbortedByAnExceptionRollsBack)
+    {
+        const auto player = MakePlayer(250);
+        try
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->GetWallet().DecCurrency(Common::ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            throw std::runtime_error("처리 중 실패");
+        }
+        catch (const std::runtime_error&)
+        {
+        }
+        EXPECT_EQ(Gold(*player), 250) << "예외로 끝난 요청의 변경은 되돌린다";
     }
 }

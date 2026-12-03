@@ -20,6 +20,7 @@ namespace Common
 
         // ---- 공통 (1 ~ 99) ----
         InvalidPayload = 1,  // 패킷 본문 파싱 실패 / 필수 필드 누락
+        RequestAborted = 2,  // 처리 중 예외로 중단됐다(바꾼 것은 되돌렸다)
 
         // ---- Mail (100 ~ 199) ----
         MailNotFound = 100,       // 대상 mailId가 우편함에 없음

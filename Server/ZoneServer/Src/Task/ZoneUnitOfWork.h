@@ -41,6 +41,7 @@ public:
         , _ownerUnit(ownerUnit)
         , _contentLock(ownerUnit->LockContentShared())
         , _frozen(ownerUnit->IsCrossingZone())
+        , _uncaughtAtStart(std::uncaught_exceptions())
     {
     }
 
@@ -78,4 +79,7 @@ private:
     // 소멸자 본문(전송)이 끝난 뒤에 풀린다 -- 멤버는 소멸자 본문 다음에 파괴된다.
     std::shared_lock<std::shared_mutex> _contentLock;
     bool _frozen;
+
+    // 만들 때 진행 중이던 예외 수. 소멸 때 이보다 많으면 요청 처리가 예외로 빠져나간 것이라 커밋하지 않고 되돌린다.
+    int _uncaughtAtStart;
 };
