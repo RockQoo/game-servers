@@ -238,15 +238,17 @@ namespace
         const auto attacker = AddPlayer(_right, 2, 103.0f, 50.0f);
         Step();
         Step();
-        if (!_right.IsGhost(UnitId{kMonster}))
-        {
-            GTEST_SKIP() << "고스트를 끈 존은 고스트를 받지도 않는다 -- 원격 타격이 생길 길이 없다";
-        }
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster})) << "보내기를 끈 존도 옆 존이 보낸 고스트는 받는다";
 
         ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
         Step();
         EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
         EXPECT_EQ(_right.GetOutgoingHitStats().sent, 0u);
+
+        // 쌓여 있지 않은지: 보내기를 다시 켜고 한 틱 돌려도 그 타격이 뒤늦게 실려 나가지 않는다(리뷰 3차 R1).
+        _right.SetGhostEnabled(true);
+        Step();
+        EXPECT_EQ(_right.GetOutgoingHitStats().sent, 0u) << "버린 타격이 큐에 남아 있다가 실렸다";
     }
 
     // 받은 타격의 대상이 존 이동 중(IsCrossingZone)이면 깎지 않고 버리고 센다(결정 ③, 리뷰 C1-02).
