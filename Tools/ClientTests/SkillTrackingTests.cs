@@ -1,0 +1,158 @@
+using GameClient.Net;
+
+[assembly: Parallelize(Scope = ExecutionScope.MethodLevel)]
+
+namespace ClientTests;
+
+/// <summary>
+/// 화면 동기 측정의 예고 짝짓기(<see cref="SkillWarnings"/>). Docs/combat-sync.html 의 예고 비율·선행 시간이 이 판정에 기댄다.
+/// 시전자 7 한 명의 통지·결과를 시각 순서대로 넣고 결과마다 선행 시간(ms, 예고 없으면 null)을 본다.
+/// </summary>
+[TestClass]
+public sealed class SkillWarningsTests
+{
+    private const long Caster = 7;
+
+    private static List<int?> Run(byte skill, params (double T, SkillPhase? Notify)[] events)
+    {
+        var tracker = new SkillWarnings();
+        var leads = new List<int?>();
+        foreach (var (t, notify) in events)
+        {
+            if (notify is { } phase)
+            {
+                tracker.OnNotify(Caster, skill, phase, t);
+            }
+            else
+            {
+                var lead = tracker.OnResult(Caster, skill, t);
+                leads.Add(lead is { } l ? (int)Math.Round(l * 1000) : null);
+            }
+        }
+
+        return leads;
+    }
+
+    // 리뷰 R4: Launch 한 번에 결과 둘(둘째의 Launch 는 시전자 Near 밖이라 못 받음) -- 예고는 첫 결과에만.
+    [TestMethod]
+    public void OneLaunchPairsWithOneResultOnly()
+    {
+        var leads = Run(4, (0.0, SkillPhase.Launch), (0.5, null), (1.5, null));
+        CollectionAssert.AreEqual(new int?[] { 500, null }, leads);
+    }
+
+    // 리뷰 R1(Codex): 같은 기술 투사체 두 개가 결과보다 먼저 날아가면(쿨다운 100ms < 비행 500ms) 둘 다 예고된 것이다.
+    [TestMethod]
+    public void TwoLaunchesInFlightOfTheSameSkillBothPair()
+    {
+        var leads = Run(4, (0.0, SkillPhase.Launch), (0.1, SkillPhase.Launch), (0.5, null), (0.6, null));
+        CollectionAssert.AreEqual(new int?[] { 500, 500 }, leads);
+    }
+
+    // 범위 시전: 같은 틱 결과 셋 + 경계 너머 0.2초 뒤 하나는 같은 시전, 첫 결과에서 창(0.5초)을 넘긴 결과는 예고 없음.
+    [TestMethod]
+    public void AreaCastPairsResultsWithinTheSameCastWindow()
+    {
+        var leads = Run(5, (0.0, SkillPhase.CastStart), (1.0, null), (1.0, null), (1.0, null), (1.2, null), (1.6, null));
+        CollectionAssert.AreEqual(new int?[] { 1000, 1000, 1000, 1200, null }, leads);
+    }
+
+    [TestMethod]
+    public void ResultAfterCastCancelIsNotWarned()
+    {
+        var leads = Run(5, (0.0, SkillPhase.CastStart), (0.3, SkillPhase.CastCancel), (1.0, null));
+        CollectionAssert.AreEqual(new int?[] { null }, leads);
+    }
+
+    [TestMethod]
+    public void WarningOlderThanMaxLeadIsDropped()
+    {
+        var leads = Run(4, (0.0, SkillPhase.Launch), (SkillWarnings.MaxLead + 0.1, null));
+        CollectionAssert.AreEqual(new int?[] { null }, leads);
+    }
+
+    // 리뷰 C1-06: 결과가 오지 않은 예고(대상이 먼저 죽은 Launch, 모두 피한 시전, 사라진 시전자)도 시간이 지나면 지운다.
+    [TestMethod]
+    public void StaleWarningsArePrunedByTime()
+    {
+        var tracker = new SkillWarnings();
+        for (long caster = 1; caster <= 100; ++caster)
+        {
+            tracker.OnNotify(caster, 4, SkillPhase.Launch, 0.0);
+            tracker.OnNotify(caster, 5, SkillPhase.CastStart, 0.0);
+        }
+
+        tracker.OnResult(1, 5, 1.0);   // 시전 하나는 결과를 받아 창이 열린다
+        Assert.AreEqual(200, tracker.Count);
+
+        tracker.OnNotify(999, 4, SkillPhase.Launch, SkillWarnings.MaxLead + 1.0);   // 다른 시전자의 통지 하나가 정리를 부른다
+        Assert.AreEqual(1, tracker.Count);
+    }
+}
+
+/// <summary>내 시전 중 표시(<see cref="CastLock"/>). 리뷰 C1-05(거절되면 미리 막은 시전을 푼다).</summary>
+[TestClass]
+public sealed class CastLockTests
+{
+    private static readonly SkillSpec Lance = new(6, "mage_lance", "번개 창", SkillShape.Line, false, 18, 18, 0, 2.5f, 600, 5, 18, 0, 6);
+    private static readonly SkillSpec Bolt = new(4, "mage_bolt", "마력탄", SkillShape.Single, true, 20, 0, 0, 0, 0, 1, 15, 40, 1);
+
+    [TestMethod]
+    public void RejectedCastSkillUnlocksImmediately()
+    {
+        var castLock = new CastLock();
+        castLock.OnSent(Lance, 10.0);
+        Assert.IsTrue(castLock.IsCasting(10.005), "보낸 직후엔 미리 막는다");
+        Assert.IsTrue(castLock.OnRejected(Lance.Id));
+        Assert.IsFalse(castLock.IsCasting(10.02), "그 기술이 거절되면 바로 풀린다");
+    }
+
+    [TestMethod]
+    public void OtherRejectionsDoNotTouchARunningCast()
+    {
+        var castLock = new CastLock();
+        castLock.OnSent(Lance, 20.0);
+        castLock.OnCastStart(600, 20.01);
+        Assert.IsFalse(castLock.OnRejected(Bolt.Id));
+        Assert.IsTrue(castLock.IsCasting(20.3), "다른 기술 거절은 시전 중 표시를 건드리지 않는다");
+        Assert.IsFalse(castLock.OnRejected(Lance.Id));
+        Assert.IsTrue(castLock.IsCasting(20.3), "CastStart 를 받은 뒤의 거절은 푸는 대상이 아니다");
+        castLock.OnCastCancel();
+        Assert.IsFalse(castLock.IsCasting(20.3), "취소 통지면 풀린다");
+    }
+
+    [TestMethod]
+    public void InstantSkillDoesNotLock()
+    {
+        var castLock = new CastLock();
+        castLock.OnSent(Bolt, 30.0);
+        Assert.IsFalse(castLock.IsCasting(30.0));
+    }
+}
+
+/// <summary>클라이언트 표 검사가 서버 <c>SkillTable::Validate</c>와 같은 것을 막나(리뷰 C1-03·R3).</summary>
+[TestClass]
+public sealed class SkillTableTests
+{
+    [TestMethod]
+    public void WideLineIsLimitedByReach()
+    {
+        var wide = new SkillSpec(1, "a", "a", SkillShape.Line, false, 20, 20, 0, 100, 0, 1, 1, 0, 4);
+        Assert.AreEqual(MathF.Sqrt((20 * 20) + (50 * 50)), wide.Reach, 0.01f);
+        StringAssert.StartsWith(SkillTable.Validate(wide), "range 닿는 곳");
+    }
+
+    [TestMethod]
+    public void SingleTargetWithCastIsRejected()
+    {
+        var castSingle = new SkillSpec(1, "a", "a", SkillShape.Single, true, 5, 0, 0, 0, 500, 1, 1, 0, 1);
+        StringAssert.StartsWith(SkillTable.Validate(castSingle), "cast_ms");
+    }
+
+    [TestMethod]
+    public void LanceIsValid()
+    {
+        var lance = new SkillSpec(6, "mage_lance", "번개 창", SkillShape.Line, false, 18, 18, 0, 2.5f, 600, 5, 18, 0, 6);
+        Assert.IsNull(SkillTable.Validate(lance));
+    }
+}

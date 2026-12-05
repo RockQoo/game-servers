@@ -93,7 +93,7 @@ public:
     Request(Unit& attacker, const Common::UnitId targetId, const Common::SkillId skill, const Common::SkillSpec& spec,
             const Clock::time_point now);
 
-    // 1단계, 기술 하나(skills.csv 줄 -- 한 대상·범위, 시전 있음·없음 모두). 플레이어 공격 요청과 보스 광역이 부른다.
+    // 1단계, 기술 하나(skills.csv 줄 -- 한 대상(시전 없음)·범위(시전 있음·없음)). 플레이어 공격 요청과 보스 광역이 부른다.
     // 대상 없는 기술(시전자 둘레 원)은 targetId 를 보지 않는다.
     [[nodiscard]] std::expected<void, Common::EAttackReject>
     RequestSkill(Unit& attacker, const Common::UnitId targetId, const Common::SkillSpec& spec, const Clock::time_point now);

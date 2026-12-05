@@ -259,9 +259,9 @@ public sealed class Bot(int index, string name, Options options)
                 case PacketId.Z2CAttackRejected:
                     Interlocked.Increment(ref Stats.AttackRejected);
                     // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다 -- 서서 기다리지 않게 푼다.
-                    if (packet.Body.Length >= 10)
+                    if (Packets.TryReadAttackRejected(packet.Body, out _, out var refusedSkill, out _))
                     {
-                        cast_.OnRejected(packet.Body[8]);
+                        cast_.OnRejected(refusedSkill);
                     }
 
                     break;

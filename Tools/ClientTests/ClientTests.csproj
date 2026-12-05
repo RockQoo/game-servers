@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    클라이언트·봇이 같이 쓰는 Godot 을 모르는 코드(Client/Scripts/Net)의 단위 테스트(MSTest). StressBot 처럼 소스를 **그대로 링크해**
+    시험한다. 복사본을 시험하면 원본이 바뀌어도 테스트만 통과한다. 리뷰 사실 확인에 쓴 재현 테스트를 여기에 남긴다.
+    실행: dotnet test Tools/ClientTests -c Release (scripts/qa.ps1 이 같이 돌린다)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>ClientTests</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="MSTest" Version="4.5.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Client\Scripts\Net\Protocol.cs" Link="Shared\Protocol.cs" />
+    <Compile Include="..\..\Client\Scripts\Net\CsvTable.cs" Link="Shared\CsvTable.cs" />
+    <Compile Include="..\..\Client\Scripts\Net\ClassTable.cs" Link="Shared\ClassTable.cs" />
+    <Compile Include="..\..\Client\Scripts\Net\SkillTable.cs" Link="Shared\SkillTable.cs" />
+    <Compile Include="..\..\Client\Scripts\Net\SkillTracking.cs" Link="Shared\SkillTracking.cs" />
+  </ItemGroup>
+</Project>

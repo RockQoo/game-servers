@@ -605,4 +605,54 @@ namespace
         EXPECT_FALSE(IsCasting(*again));
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - flame.damage) << "새 시전은 한 번 맞는다";
     }
+    // 한 대상 기술에 cast_ms 가 있어도(SkillTable::Validate 를 거치지 않은 SkillSpec) 시전 중 표시가 영영 남지 않는다(리뷰 C1-03).
+    // 한 대상 기술은 시전 길이 없어 아무도 EndCast 하지 않으므로, 시전 중 표시는 범위 기술만 켠다.
+    TEST_F(SkillZoneTest, SingleTargetSkillWithCastMsNeverLeavesTheCasterCasting)
+    {
+        const SkillSpec castSingle{.range = 5.0f, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .castMs = 500, .maxTargets = 1};
+        const auto knight = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        const auto target = AddMonster(100, 53.0f, 50.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*knight, target->GetUnitId(), castSingle, _start));
+        EXPECT_FALSE(IsCasting(*knight));
+        _zone.Combat().Resolve(_start + 1000ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - castSingle.damage) << "한 대상 판정은 그대로 바로 나간다";
+        EXPECT_TRUE(_zone.Combat().RequestSkill(*knight, target->GetUnitId(), TestSupport::CsvSkill(SkillId{2}), _start + 2000ms))
+            << "다른 기술이 Casting 으로 막히면 안 된다";
+    }
+
+    // Resolve 의 시전 처리 중 예외가 나도(통지·대상 찾기의 할당) 이미 쏜 시전을 다음 틱에 다시 쏘지 않는다(리뷰 C1-04).
+    // 시전 큐 [화염 폭발(쏨), 관통 찌르기(움직여 취소 -- 그 통지에서 던짐)].
+    TEST_F(SkillZoneTest, ExceptionWhileResolvingCastsDoesNotFireACastTwice)
+    {
+        const auto& flame = TestSupport::CsvSkill(SkillId{5});
+        const auto mage = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto knight = AddPlayer(2, 50.0f, 60.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        const auto target = AddMonster(100, 60.0f, 50.0f);
+        const auto knightTarget = AddMonster(101, 55.0f, 60.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, target->GetUnitId(), flame, _start));
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*knight, knightTarget->GetUnitId(), TestSupport::CsvSkill(SkillId{3}), _start + 600ms));
+        knight->Get<MoveComponent>().WLock()->Teleport(50.0f, 60.0f + Common::kCastMoveTolerance + 1.0f);
+
+        bool thrown = false;
+        _onSkillNotify = [&](const Common::Z2CSkillNotify& notify)
+        {
+            if (notify.phase == ESkillPhase::CastCancel && !thrown)
+            {
+                thrown = true;
+                throw std::bad_alloc{};
+            }
+        };
+        EXPECT_THROW(_zone.Combat().Resolve(_start + 1000ms), std::bad_alloc);
+        ASSERT_TRUE(thrown);
+
+        for (auto at = 1050ms; at <= 1200ms; at += 50ms)
+        {
+            _zone.Combat().Resolve(_start + at);
+        }
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - flame.damage) << "쏜 시전이 남아 다시 쏘면 두 번 맞는다";
+    }
 }

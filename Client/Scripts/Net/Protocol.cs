@@ -435,13 +435,18 @@ public static class Packets
         long Caster, long Target, byte Skill, SkillPhase Phase, int DurationMs, (float X, float Y) CasterAt, (float X, float Y) AimAt);
 
     /// <summary>Z2CAttackRejected: target(8) + skill(1) + reason(1).</summary>
-    public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out byte reason) => TryReadAttackRejected(body, out _, out reason);
+    public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out byte reason) => TryReadAttackRejected(body, out _, out _, out reason);
 
-    public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out long target, out byte reason)
+    public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out long target, out byte reason) =>
+        TryReadAttackRejected(body, out target, out _, out reason);
+
+    public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out long target, out byte skill, out byte reason)
     {
-        target = body.Length >= 10 ? BinaryPrimitives.ReadInt64LittleEndian(body) : 0;
-        reason = body.Length >= 10 ? body[9] : (byte)0;
-        return body.Length >= 10;
+        var ok = body.Length >= 10;
+        target = ok ? BinaryPrimitives.ReadInt64LittleEndian(body) : 0;
+        skill = ok ? body[8] : (byte)0;
+        reason = ok ? body[9] : (byte)0;
+        return ok;
     }
 
     /// <summary>C2ZPickup: 룻 unitId(int64). 결과는 Z2CTaskResult로 온다.</summary>

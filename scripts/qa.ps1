@@ -1,4 +1,4 @@
-﻿# 기본 QA: 서버 솔루션 빌드(경고 0) -> 잠금 패턴 검사 -> 테스트 실행 파일 12개 -> 클라이언트·부하 봇 빌드.
+﻿# 기본 QA: 서버 솔루션 빌드(경고 0) -> 잠금 패턴 검사 -> 테스트 실행 파일 12개 -> 클라이언트·부하 봇 빌드 -> 클라이언트 공용 코드 테스트(ClientTests).
 # 하나라도 실패하면 종료 코드 1. 마지막 줄은 "QA: 테스트 실행 파일 N개, 통과 P, 실패 F, 경고 W".
 # 서버가 떠 있으면 실행 파일을 덮어쓰지 못하므로 먼저 stop-servers.ps1 로 끈다.
 param([string]$Configuration = 'Release')
@@ -52,6 +52,13 @@ foreach ($project in @('Client\GameClient.csproj', 'Tools\StressBot\StressBot.cs
     if ($LASTEXITCODE -ne 0) { Write-Output $out.Trim(); Write-Output "$project : 빌드 실패"; $failed++ }
     else { Write-Output "$project : 빌드 성공" }
 }
+
+# Client/Scripts/Net 의 Godot 을 모르는 코드(예고 짝짓기·시전 잠금·패킷 읽기) 단위 테스트(MSTest).
+Write-Output '== Tools\ClientTests 테스트'
+$out = & dotnet test 'Tools\ClientTests' -c $Configuration -nologo -v:quiet 2>&1 | Out-String
+$summary = ($out -split "`n" | Where-Object { $_ -match '(통과|실패|Passed|Failed)!' }) -join ' / '
+if ($LASTEXITCODE -ne 0) { Write-Output $out.Trim(); Write-Output 'Tools\ClientTests : 실패'; $failed++ }
+else { Write-Output "Tools\ClientTests : $($summary.Trim())" }
 
 Write-Output "QA: 테스트 실행 파일 $($tests.Count)개, 통과 $passedExe, 실패 $failed, 경고 $warnings"
 if ($failed -gt 0) { exit 1 }

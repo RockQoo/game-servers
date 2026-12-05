@@ -665,8 +665,9 @@ namespace
 
     // 원+대상(화염 폭발)을 사거리 + 지연 여유 끝의 대상에 조준하면, 그 원(+ 지연·고스트 여유)이 덮는 고스트가 시전자 Near 밖일 수 있다(리뷰 R1).
     // 리뷰 배치(존 2, y 300: 시전자 225.1, 조준한 몬스터 209.7, 고스트 199.3)를 이 테스트 좌표로 100 당겼다: 시전자 125.1(칸 [125,150)),
-    // 조준 15.4 <= 14 + 1.5, 고스트 99.3(칸 [75,100), 시전자와 칸 차이 2). 판정 모양(시전 시작 통지의 시전자 자리·조준점)이 고스트를 덮으면
-    // 반드시 맞아야 하고(Outgoing), 덮지 않으면 맞지 않아야 한다 -- "모양 안인데 Near 밖이라 빠짐"이 없어야 한다.
+    // 조준 15.4 <= 14 + 1.5, 고스트 99.3(칸 [75,100), 시전자와 칸 차이 2). 수정 뒤에는 중심을 사거리 안(125.1 - 14 = 111.1)으로 당겨
+    // 고스트까지 11.8 > 6 + 1.5 + 3 이라 판정 모양(시전 시작 통지의 시전자 자리·조준점)이 고스트를 덮지 않고, 맞지도 않아야 한다.
+    // 반대쪽(당긴 원이 덮는 고스트는 반드시 맞는다)은 다음 테스트가 본다(리뷰 C1-01).
     TEST_F(BoundaryCombatTest, TargetCircleNeverCoversAGhostOutsideTheCastersNear)
     {
         const auto& flame = TestSupport::CsvSkill(Common::SkillId{5});
@@ -688,10 +689,40 @@ namespace
         {
             Step();
         }
+        ASSERT_FALSE(covers) << "당긴 원이 고스트를 덮는다 -- 조준점 x " << start.aimAt.x;
         EXPECT_EQ(HpOf(*aimed), kMonsterSpec.maxHp - flame.damage) << "조준한 대상은 언제나 원 안";
-        EXPECT_EQ(_right.GetOutgoingHitStats().sent, covers ? 1u : 0u)
-            << "판정 모양이 고스트를 덮는데(" << covers << ") 맞힌 수가 다르다 -- 조준점 x " << start.aimAt.x;
-        EXPECT_EQ(HpOf(*ghostMonster), covers ? kMonsterSpec.maxHp - flame.damage : kMonsterSpec.maxHp);
+        EXPECT_EQ(_right.GetOutgoingHitStats().sent, 0u);
+        EXPECT_EQ(HpOf(*ghostMonster), kMonsterSpec.maxHp);
+    }
+
+    // 당긴 원이 경계 너머 고스트를 덮으면 그 고스트는 반드시 맞는다(리뷰 C1-01 -- 위 테스트만으로는 고스트를 아예 빼는 회귀도 통과한다).
+    // 고스트 97(칸 [75,100) = 시전자 Near), 시전자 120(칸 [100,125)), 조준 105.5: 거리 14.5 <= 14 + 1.5 라 중심을 106 으로 당기고,
+    // 고스트까지 9 <= 6 + 1.5 + 3.
+    TEST_F(BoundaryCombatTest, PulledTargetCircleThatCoversAGhostHitsIt)
+    {
+        const auto& flame = TestSupport::CsvSkill(Common::SkillId{5});
+        const auto ghostMonster = AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
+        const auto mage = AddPlayer(_right, 2, 120.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto aimed = AddMonster(_right, kMonster + 1, 105.5f, 50.0f, DummySpec());
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
+
+        ASSERT_TRUE(_right.Combat().RequestSkill(*mage, aimed->GetUnitId(), flame, _now));
+        ASSERT_EQ(SkillsSeenBy(mage).size(), 1u);
+        const auto start = SkillsSeenBy(mage).front();
+        ASSERT_EQ(start.phase, Common::ESkillPhase::CastStart);
+        EXPECT_NEAR(start.aimAt.x, 106.0f, 0.01f) << "중심을 사거리 안으로 당겼다";
+        const auto area = SkillArea::For(flame, start.casterAt, start.aimAt);
+        ASSERT_TRUE(area.Contains(ghostMonster->GetPosition(), Common::kClientLagSlack + Common::kGhostRangeSlack));
+
+        for (int32_t step = 0; step < 30; ++step)
+        {
+            Step();
+        }
+        EXPECT_EQ(HpOf(*aimed), kMonsterSpec.maxHp - flame.damage);
+        EXPECT_EQ(_right.GetOutgoingHitStats().sent, 1u) << "덮인 고스트를 원래 존으로 보냈다";
+        EXPECT_EQ(HpOf(*ghostMonster), kMonsterSpec.maxHp - flame.damage);
     }
 
     TEST(GhostHitFilterTest, HitsGoOnlyToTheTargetsOwnZone)

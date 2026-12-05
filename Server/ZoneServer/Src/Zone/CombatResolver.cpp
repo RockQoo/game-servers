@@ -369,6 +369,9 @@ void CombatResolver::Resolve(const Clock::time_point now)
     // ── 시전 ── 취소할 것은 취소하고, 때가 된 것은 쏜다(쏜 적중은 바로 아래에서 같은 틱에 들어간다).
     // 잠금 안에서는 버퍼만 바꾼다(_casts 는 빈 채 이전 용량을 받는다). 처리는 잠금 밖에서 제자리로 하고, 아직 시전 중인 것만
     // 앞으로 모아 되돌린다 -- 틱마다 새 벡터를 잡지 않는다(리뷰 C1-08).
+    // 바꾸기 전에 비운다: 지난 처리 중 예외(통지·대상 찾기의 할당)로 끝의 clear 에 못 갔으면 이미 쏜 시전이 남아 있다 -- 그것을
+    // _casts 로 돌려보내면 다음 틱에 다시 쏜다(리뷰 C1-04). 비우면 예외 난 틱의 시전은 사라질 뿐이다(지역 벡터이던 때와 같다).
+    _castsInResolve.clear();
     {
         std::scoped_lock lock(_castMutex);
         _castsInResolve.swap(_casts);

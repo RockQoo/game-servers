@@ -240,11 +240,11 @@ public partial class WorldScreen : Node, IPacketScreen
                 break;
 
             case PacketId.Z2CAttackRejected:
-                if (Packets.TryReadAttackRejected(packet.Body, out var refused, out var reason))
+                if (Packets.TryReadAttackRejected(packet.Body, out var refused, out var refusedSkill, out var reason))
                 {
                     rejected_[reason] = rejected_.GetValueOrDefault(reason) + 1;
                     // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다 -- 시전 중 표시를 푼다.
-                    cast_.OnRejected(packet.Body[8]);
+                    cast_.OnRejected(refusedSkill);
                     if (ViewOf(refused) is { } refusedView)
                     {
                         combat_.ShowRejected(mine_!.Position, refusedView.Position);
