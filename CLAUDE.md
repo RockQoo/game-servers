@@ -89,6 +89,10 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `Core::CsvFile`이 파일·줄 번호와 함께 던져 기동을 멈춘다) `ZoneApp`이 존보다 오래 들고 있다(`MonsterSpawner`가 행 주소를 든다). id는 출현 통지의
   `variant`로 가고 클라이언트 `Game/MonsterTable.cs`가 같은 csv에서 이름·모델·키를 고른다. 서버가 안 쓰는 열(key·name·model·height)은 서버가 무시한다.
   드롭은 그 행의 gold·drop_item(`LootSpawner::Drop(const MonsterSpec&)`).
+  행동 방식은 `ai` 열(`EMonsterAi`: melee·ranged·coward·pack·patrol·boss, 열이 없으면 melee). 방식마다 트리 하나(`MonsterAiComponent::TreeFor`,
+  상태 없는 트리를 같은 방식 몬스터가 같이 씀, 상태는 컴포넌트에)이고 뼈대(죽음 → 대상·줄 → 싸움 → 쉴 때)는 같고 싸움·쉴 때 가지만 다르다.
+  보스 광역 공격은 `CombatResolver::RequestArea`(쿨다운 한 번, 적중마다 PendingHit). pack의 동료 부르기는 남의 AI 칸을 틱 안에서 잠그면
+  교착하므로 `Zone::RequestAssist`로 모았다가 `Resolve` 뒤 `ApplyAssists`에서 한 스레드로 넣는다.
   `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초 → `RemoveUnit` → 5초 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
   클라이언트 모델(`Client/Assets/Models/*.glb`)은 polyfork 저폴리 모델(메시 CC BY 4.0, 출처 `LICENSE.md`)에 클립(CC0)을 넣은 것이다.
   `node Tools/Polyfork/build-models.mjs`가 `models.json`(이름 → polyfork id, idle·walk·attack·hit·die → polyfork 클립)대로 받아 만든다(손으로 고치지 않는다).

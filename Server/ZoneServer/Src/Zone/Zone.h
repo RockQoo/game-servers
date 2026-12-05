@@ -177,6 +177,10 @@ public:
     // 틱이 끝난 뒤 TICK 레인이 한 번에 걷어간다. 걷어가면 통이 빈다.
     [[nodiscard]] std::vector<ZoneCrossing> TakeCrossings();
 
+    // pack 몬스터의 부름. **병렬 틱 중에 여러 스레드가 부른다** -- 받는 몬스터의 AI 칸을 여기서 잠그면 서로 부르는 두 마리가
+    // 교착하므로 모아만 두고, 틱이 끝난 뒤 TICK 레인 한 스레드가 넣는다(ApplyAssists, Tick 안).
+    void RequestAssist(const Common::UnitId helper, const Common::UnitId target);
+
 private:
     // 틱이 끝난 뒤(TICK 레인 하나) 격자를 고치고, 보이기 시작한/그친 짝을 사람마다 한 통씩 모아 보낸다.
     void UpdateAoi(const UnitContainer::TickChanges& changes);
@@ -220,6 +224,10 @@ private:
 
     std::mutex _crossingsMutex;
     std::vector<ZoneCrossing> _crossings;
+
+    void ApplyAssists();
+    std::mutex _assistsMutex;
+    std::vector<std::pair<Common::UnitId, Common::UnitId>> _assists;   // (도울 몬스터, 대상)
 
     // TICK 레인만 쓴다. Far 이동은 _tickCount 가 _farMoveTicks 의 배수인 틱에만 나간다.
     uint32_t _farMoveTicks{kDefaultFarMoveTicks};

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <set>
+
 #include "Monster/MonsterAiComponent.h"
 
 // 몬스터 행동 트리. AI 의 판단(Tick)은 IMonsterWorld 만 알아서 가짜 세계로 한 틱씩 밟아 본다.
@@ -33,11 +35,22 @@ namespace
             return kPlayer;
         }
 
-        bool Attack(const UnitId target) override
+        bool Attack(const UnitId target, const Common::ESkill skill, const Common::SkillSpec& spec) override
         {
             attacks.push_back(target);
+            lastSkill = skill;
+            lastSpec = spec;
             return true;
         }
+
+        int32_t AttackArea(const Common::ESkill, const Common::SkillSpec& spec) override
+        {
+            const bool inside = playerPresent && playerAlive && std::hypot(player.x - self.x, player.y - self.y) <= spec.range;
+            areaAttacks += inside ? 1 : 0;
+            return inside ? 1 : 0;
+        }
+
+        void CallForHelp(const UnitId target, const float radius) override { calls.emplace_back(target, radius); }
 
         void MoveTo(const Position position) override { self = position; }
 
@@ -47,6 +60,11 @@ namespace
         bool playerPresent{true};
         bool playerAlive{true};
         std::vector<UnitId> attacks;
+        Common::ESkill lastSkill{};
+        Common::SkillSpec lastSpec{};
+        int32_t areaAttacks{};
+        std::vector<std::pair<UnitId, float>> calls;
+        float hpRatio{1.0f};
     };
 
     class MonsterAiComponentTest : public ::testing::Test
@@ -54,7 +72,7 @@ namespace
     protected:
         EMonsterActivity Step()
         {
-            return _ai.Tick(_world, MonsterAiComponent::Senses{_world.self, _world.dead, kTick});
+            return _ai.Tick(_world, MonsterAiComponent::Senses{_world.self, _world.dead, kTick, _world.hpRatio});
         }
 
         [[nodiscard]] float DistanceToPlayer() const
@@ -150,5 +168,145 @@ namespace
         EXPECT_EQ(Step(), EMonsterActivity::Dead) << "되살아나지 않는다(새 몬스터는 MonsterSpawner 가 세운다)";
         EXPECT_EQ(_world.attacks.size(), attacksBefore);
         EXPECT_FLOAT_EQ(_world.self.x, 60.0f) << "시체는 움직이지 않는다";
+    }
+
+    // ── 행동 방식(monsters.csv ai 열)마다 ──
+    // 같은 가짜 세계에 방식만 바꾼 몬스터를 세운다.
+    class MonsterAiKindTest : public ::testing::Test
+    {
+    protected:
+        void Make(const EMonsterAi ai, const Common::SkillSpec bite = kMonsterSpec.bite)
+        {
+            auto spec = kMonsterSpec;
+            spec.ai = ai;
+            spec.bite = bite;
+            _ai.emplace(Position{50.0f, 50.0f}, spec);
+        }
+
+        EMonsterActivity Step()
+        {
+            return _ai->Tick(_world, MonsterAiComponent::Senses{_world.self, _world.dead, kTick, _world.hpRatio});
+        }
+
+        [[nodiscard]] float DistanceToPlayer() const
+        {
+            return std::hypot(_world.player.x - _world.self.x, _world.player.y - _world.self.y);
+        }
+
+        FakeWorld _world;
+        std::optional<MonsterAiComponent> _ai;
+    };
+
+    TEST_F(MonsterAiKindTest, RangedShootsFromAfarAndBacksAwayWhenTooClose)
+    {
+        Make(EMonsterAi::Ranged, Common::SkillSpec{10.0f, 1500, 6});
+        _world.player = {58.0f, 50.0f};   // 8 떨어짐: 사거리(10) 안, 물러날 거리(5) 밖
+        EXPECT_EQ(Step(), EMonsterActivity::Attack);
+        EXPECT_EQ(_world.lastSkill, Common::ESkill::Ranged) << "원거리 기술로 판정한다";
+        EXPECT_FLOAT_EQ(_world.self.x, 50.0f) << "사거리 안이면 다가가지 않는다";
+
+        _world.player = {52.0f, 50.0f};   // 2 떨어짐 < 5
+        const auto before = DistanceToPlayer();
+        EXPECT_EQ(Step(), EMonsterActivity::Attack);
+        EXPECT_GT(DistanceToPlayer(), before) << "붙으면 물러나면서 쏜다";
+        EXPECT_EQ(_world.attacks.size(), 2u);
+    }
+
+    TEST_F(MonsterAiKindTest, CowardFleesOnceWhenHpIsLowThenFightsAgain)
+    {
+        Make(EMonsterAi::Coward);
+        _world.player = {54.0f, 50.0f};
+        EXPECT_EQ(Step(), EMonsterActivity::Attack);
+
+        _world.hpRatio = 0.25f;
+        const auto before = DistanceToPlayer();
+        EXPECT_EQ(Step(), EMonsterActivity::Flee);
+        EXPECT_GT(DistanceToPlayer(), before) << "대상 반대쪽으로 뛴다";
+
+        // 줄 끝(35 x 0.8)을 넘지 않는다.
+        // 3초(30틱) 동안 도망친 뒤에는 다시 쫓는다. HP 는 그대로 낮지만 한 생에 한 번만 도망친다.
+        int32_t fleeTicks = 1;
+        while (Step() == EMonsterActivity::Flee && fleeTicks < 100)
+        {
+            ++fleeTicks;
+        }
+        EXPECT_NEAR(fleeTicks, 30, 1);
+        EXPECT_LE(std::hypot(_world.self.x - 50.0f, _world.self.y - 50.0f), kMonsterSpec.leashRadius * 0.8f + 1e-3f);
+        EXPECT_NE(_ai->GetLastActivity(), EMonsterActivity::Flee);
+        EXPECT_NE(Step(), EMonsterActivity::Flee) << "두 번 도망치지 않는다";
+    }
+
+    TEST_F(MonsterAiKindTest, PackCallsForHelpOnlyWhenItFirstTakesATarget)
+    {
+        Make(EMonsterAi::Pack);
+        _world.player = {58.0f, 50.0f};
+        Step();
+        ASSERT_EQ(_world.calls.size(), 1u);
+        EXPECT_EQ(_world.calls[0].first, kPlayer);
+        EXPECT_GT(_world.calls[0].second, 0.0f);
+
+        Step();
+        Step();
+        EXPECT_EQ(_world.calls.size(), 1u) << "같은 대상을 쫓는 동안은 다시 부르지 않는다";
+
+        // 다른 방식은 부르지 않는다.
+        Make(EMonsterAi::Melee);
+        _world.calls.clear();
+        Step();
+        EXPECT_TRUE(_world.calls.empty());
+    }
+
+    TEST_F(MonsterAiKindTest, PatrolWalksAroundHomeAndStillChasesIntruders)
+    {
+        Make(EMonsterAi::Patrol);
+        _world.player = {150.0f, 150.0f};   // 멀리
+        EXPECT_EQ(Step(), EMonsterActivity::Patrol);
+        EXPECT_NEAR(std::hypot(_world.self.x - 50.0f, _world.self.y - 50.0f), kMonsterSpec.speed * 0.5f * kTick, 1e-3f)
+            << "순찰은 반 속도";
+
+        // 한 바퀴를 돈다: 네 꼭짓점(집 +-12)을 모두 지난다.
+        std::set<std::pair<int32_t, int32_t>> corners;
+        for (int32_t step = 0; step < 400; ++step)
+        {
+            Step();
+            if (std::abs(std::abs(_world.self.x - 50.0f) - 12.0f) < 0.6f && std::abs(std::abs(_world.self.y - 50.0f) - 12.0f) < 0.6f)
+            {
+                corners.emplace(_world.self.x > 50.0f, _world.self.y > 50.0f);
+            }
+        }
+        EXPECT_EQ(corners.size(), 4u);
+
+        _world.player = {_world.self.x + 8.0f, _world.self.y};   // 어그로(12) 안, 사거리(5) 밖
+        EXPECT_EQ(Step(), EMonsterActivity::Chase) << "순찰 중에도 어그로 반경 안이면 쫓는다";
+    }
+
+    TEST_F(MonsterAiKindTest, BossEnragesBelowHalfHpAndSlamsAround)
+    {
+        Make(EMonsterAi::Boss);
+        _world.player = {54.0f, 50.0f};
+        EXPECT_EQ(Step(), EMonsterActivity::Attack);
+        EXPECT_EQ(_world.lastSpec.damage, kMonsterSpec.bite.damage);
+        EXPECT_EQ(_world.areaAttacks, 0) << "광폭화 전엔 광역 공격이 없다";
+        EXPECT_FALSE(_ai->IsEnraged());
+
+        _world.hpRatio = 0.5f;
+        EXPECT_EQ(Step(), EMonsterActivity::Slam) << "광폭화하면 둘레 광역 공격부터";
+        EXPECT_TRUE(_ai->IsEnraged());
+        EXPECT_EQ(_world.areaAttacks, 1);
+
+        // 둘레(8) 밖이면 광역 대신 광폭화 수치의 평소 공격.
+        _world.player = {57.0f, 50.0f};
+        Make(EMonsterAi::Boss, Common::SkillSpec{10.0f, 1000, 10});
+        _world.hpRatio = 0.4f;
+        _world.self = {46.0f, 50.0f};   // 11: 어그로(12) 안, 사거리(10) 밖이라 다가간다
+        EXPECT_EQ(Step(), EMonsterActivity::Chase);
+        _world.self = {48.0f, 50.0f};   // 9: 광역(8) 밖, 사거리(10) 안
+        EXPECT_EQ(Step(), EMonsterActivity::Attack);
+        EXPECT_EQ(_world.lastSpec.damage, 15) << "피해 x1.5";
+        EXPECT_EQ(_world.lastSpec.cooldownMs, 600) << "쿨다운 x0.6";
+
+        _world.hpRatio = 1.0f;
+        Step();
+        EXPECT_TRUE(_ai->IsEnraged()) << "광폭화는 되돌리지 않는다";
     }
 }

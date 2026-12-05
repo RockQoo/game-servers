@@ -17,6 +17,27 @@ namespace
                                   std::format("{} 모르는 아이템: '{}'(None·Feather·Fur·Claw)", row.Where("drop_item"), text));
     }
 
+    // ai 열. 없는 표(테스트·옛 파일)는 전부 melee 다.
+    [[nodiscard]] EMonsterAi ParseAi(const Core::CsvFile& file, const Core::CsvFile::Row& row)
+    {
+        if (!file.HasColumn("ai"))
+        {
+            return EMonsterAi::Melee;
+        }
+        constexpr std::array<std::pair<std::string_view, EMonsterAi>, 6> kNames{{
+            {"melee", EMonsterAi::Melee}, {"ranged", EMonsterAi::Ranged}, {"coward", EMonsterAi::Coward},
+            {"pack", EMonsterAi::Pack}, {"patrol", EMonsterAi::Patrol}, {"boss", EMonsterAi::Boss},
+        }};
+        const auto text = row.Text("ai");
+        const auto found = std::ranges::find(kNames, text, &std::pair<std::string_view, EMonsterAi>::first);
+        if (found == kNames.end())
+        {
+            throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument,
+                                      std::format("{} 모르는 ai: '{}'(melee·ranged·coward·pack·patrol·boss)", row.Where("ai"), text));
+        }
+        return found->second;
+    }
+
     [[noreturn]] void Fail(const std::string& message)
     {
         throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, message);
@@ -50,6 +71,7 @@ MonsterTable MonsterTable::Build(const Core::CsvFile& monsters, const Core::CsvF
                                       static_cast<int32_t>(row.Int("damage", 0, 100'000))},
             .dropGold = static_cast<int32_t>(row.Int("gold", 0, 1'000'000)),
             .dropItem = ParseItem(row),
+            .ai = ParseAi(monsters, row),
         };
         if (table.Find(spec.templateId))
         {

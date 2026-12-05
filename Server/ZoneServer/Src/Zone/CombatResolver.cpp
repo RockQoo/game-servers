@@ -55,6 +55,50 @@ CombatResolver::Request(Unit& attacker, const Common::UnitId targetId, const Com
     return hit;
 }
 
+int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets, const Common::ESkill skill,
+                                    const Common::SkillSpec& spec, const Clock::time_point now)
+{
+    if (attacker.IsDead())
+    {
+        return 0;
+    }
+
+    const auto from = attacker.GetPosition();
+    std::vector<Common::UnitId> hits;
+    for (const auto targetId : targets)
+    {
+        const auto target = targetId == attacker.GetUnitId() ? nullptr : _zone.Units().FindUnit(targetId);
+        if (!target || target->Find<CombatComponent>() == nullptr || target->IsDead())
+        {
+            continue;
+        }
+        const auto to = target->GetPosition();
+        if (std::hypot(to.x - from.x, to.y - from.y) <= spec.range)
+        {
+            hits.push_back(targetId);
+        }
+    }
+
+    if (hits.empty() ||
+        !attacker.Get<CombatComponent>().WLock()->TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs}))
+    {
+        return 0;
+    }
+
+    std::scoped_lock lock(_pendingMutex);
+    for (const auto targetId : hits)
+    {
+        _pending.push_back(PendingHit{
+            .attacker = attacker.GetUnitId(),
+            .target = targetId,
+            .skill = skill,
+            .damage = spec.damage,
+            .applyAt = now + std::chrono::milliseconds{spec.hitDelayMs},
+        });
+    }
+    return static_cast<int32_t>(hits.size());
+}
+
 void CombatResolver::Resolve(const Clock::time_point now)
 {
     std::vector<PendingHit> due;

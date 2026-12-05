@@ -8,6 +8,17 @@
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
+// 몬스터 행동 방식. monsters.csv 의 ai 열이고, 방식마다 행동 트리가 하나다(MonsterAiComponent::TreeFor).
+enum class EMonsterAi : uint8_t
+{
+    Melee,    // 쫓아가 근접 공격
+    Ranged,   // 사거리 끝에서 쏘고, 너무 붙으면 물러난다
+    Coward,   // HP 가 낮아지면 잠깐 도망쳤다가 돌아와 싸운다
+    Pack,     // 대상을 잡으면 주변 같은 종류를 부른다
+    Patrol,   // 집 둘레를 돌다가 발견하면 쫓는다
+    Boss,     // HP 절반 아래서 광폭화(빠르고 세게) + 주기적인 광역 공격
+};
+
 // 몬스터 한 종류의 수치. 데이터 테이블 Data/monsters.csv 한 줄이다(Data/MonsterTable).
 struct MonsterSpec
 {
@@ -19,6 +30,7 @@ struct MonsterSpec
     Common::SkillSpec bite{5.0f, 1500, 8};
     int32_t dropGold{6};                    // 죽으면 늘 떨어뜨리는 골드
     EItemType dropItem{EItemType::Fur};     // 확률로 같이 떨어뜨리는 아이템(None 이면 없음)
+    EMonsterAi ai{EMonsterAi::Melee};
 };
 
 // 테이블 없이 몬스터 하나를 세우는 테스트의 기본값.
@@ -44,8 +56,15 @@ public:
     [[nodiscard]] virtual std::optional<Common::UnitId> FindNearestPlayer(const Common::Position from,
                                                                         const float radius) const = 0;
 
-    // 공격을 시도한다(사거리·쿨다운 판정은 존이 한다). 맞혔으면 true.
-    virtual bool Attack(const Common::UnitId target) = 0;
+    // 공격을 시도한다(사거리·쿨다운 판정은 존이 한다). 판정을 통과했으면 true.
+    virtual bool Attack(const Common::UnitId target, const Common::ESkill skill, const Common::SkillSpec& spec) = 0;
+
+    // 나를 중심으로 spec.range 안의 산 플레이어 모두를 한 번에 친다(쿨다운은 한 번만 쓴다). 맞힌 수.
+    virtual int32_t AttackArea(const Common::ESkill skill, const Common::SkillSpec& spec) = 0;
+
+    // radius 안의 같은 종류 몬스터에게 target 을 같이 치자고 부른다. **바로 적용하지 않는다** -- 남의 AI 칸을 틱 안에서
+    // 잠그면 서로 부르는 두 마리가 교착하므로, 존이 모아 두었다가 틱이 끝난 뒤 한 스레드에서 넣는다(Zone::ApplyAssists).
+    virtual void CallForHelp(const Common::UnitId target, const float radius) = 0;
 
     virtual void MoveTo(const Common::Position position) = 0;
 };
@@ -58,15 +77,22 @@ enum class EMonsterActivity : uint8_t
     Attack,
     Return,
     Dead,
+    Flee,      // coward: 도망
+    Patrol,    // patrol: 순찰
+    Slam,      // boss: 광역 공격
 };
 
-// 몬스터 한 마리의 AI 컴포넌트. 행동 트리(BehaviorTree.h)를 틱마다 뿌리부터 평가한다:
+// 몬스터 한 마리의 AI 컴포넌트. 행동 트리(BehaviorTree.h)를 틱마다 뿌리부터 평가한다. 뼈대는 모든 방식이 같고
+// "싸움"과 "쉴 때" 가지만 방식(EMonsterAi)마다 다르다:
 //
 //   Selector
 //   ├─ 죽었나 -> 가만히(시체는 MonsterSpawner 가 치우고 새 몬스터를 세운다)
-//   ├─ Sequence: 대상 유지·획득 -> 줄(leash) 안인가 -> (사거리면 공격, 아니면 추격)
-//   ├─ Sequence: 집에서 떨어졌나 -> 집으로
-//   └─ 대기
+//   ├─ Sequence: 대상 유지·획득(pack 은 새 대상이면 동료를 부른다) -> 줄(leash) 안인가 -> 싸움
+//   │     melee·pack·patrol: 사거리면 공격, 아니면 추격
+//   │     ranged: 너무 붙으면 물러나며 쏘기 > 사거리면 쏘기 > 추격
+//   │     coward: HP 30% 이하면 한 번 3초 도망(줄 안에서) > melee
+//   │     boss:   HP 50% 이하면 광폭화 -> 광역 공격 > melee(광폭화 수치)
+//   └─ 쉴 때: patrol 은 집 둘레 순찰, 나머지는 집으로 -> 대기
 //
 // 줄이 끊기면 대상을 버리고 **집에 닿을 때까지 어그로를 받지 않는다**(줄 끝에서 쫓았다 돌아갔다를 반복하지 않게).
 //
@@ -92,6 +118,7 @@ public:
         Common::Position self{};
         bool dead{};
         float deltaSeconds{};
+        float hpRatio{1.0f};    // 지금 HP / 최대 HP. coward·boss 가 본다
     };
 
     // 판단만. 존을 모르므로 가짜 세계로 테스트한다.
@@ -104,10 +131,11 @@ public:
     [[nodiscard]] Common::UnitId GetTarget() const noexcept { return _target; }
     [[nodiscard]] const MonsterSpec& GetSpec() const noexcept { return _spec; }
     [[nodiscard]] EMonsterActivity GetLastActivity() const noexcept { return _lastActivity; }
+    [[nodiscard]] bool IsEnraged() const noexcept { return _enraged; }
 
 private:
     struct Context;
-    static const Bt::Node<Context>& Tree();
+    static const Bt::Node<Context>& TreeFor(const EMonsterAi ai);
 
     const Common::Position _home;
     const MonsterSpec _spec;
@@ -116,4 +144,10 @@ private:
     bool _returning{false};
     Common::UnitId _aggro{};
     EMonsterActivity _lastActivity{EMonsterActivity::Idle};
+
+    // 방식별 상태. 쓰지 않는 방식이면 그대로 둔다.
+    float _fleeLeft{};          // coward: 남은 도망 시간(초)
+    bool _fled{false};          // coward: 이번 생에 이미 도망쳤나(한 번만)
+    size_t _waypoint{};         // patrol: 다음에 갈 꼭짓점
+    bool _enraged{false};       // boss: 광폭화(한 번 들어가면 죽을 때까지)
 };

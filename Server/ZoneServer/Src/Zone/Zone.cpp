@@ -30,6 +30,9 @@ void Zone::Tick(const UnitTickContext& context)
     // 전투 2단계. 병렬 틱이 끝난 뒤 이 스레드 하나만 HP 를 깎는다. 이번 틱에 몬스터가 판정한 적중도 여기서 바로 들어간다.
     _combat.Resolve(context.now);
 
+    // pack 의 부름을 넣는다. 다음 틱에 대상이 없는 몬스터는 이 대상을 쫓는다(맞았을 때와 같은 길).
+    ApplyAssists();
+
     // 시체 치우기와 다시 세우기. 이번 틱에 죽은 몬스터는 아직 시체라 그대로 둔다.
     _spawner.Tick(context.now);
 
@@ -516,6 +519,31 @@ void Zone::SpawnMonsters(const std::span<const MonsterSpec* const> monsters)
     }
 
     LOG.Info(ELogCategory::Zone, "몬스터 배치").KV("Zone", _def.zoneId).KV("Count", count);
+}
+
+void Zone::RequestAssist(const Common::UnitId helper, const Common::UnitId target)
+{
+    std::scoped_lock lock(_assistsMutex);
+    _assists.emplace_back(helper, target);
+}
+
+void Zone::ApplyAssists()
+{
+    std::vector<std::pair<Common::UnitId, Common::UnitId>> taken;
+    {
+        std::scoped_lock lock(_assistsMutex);
+        taken.swap(_assists);
+    }
+    for (const auto& [helper, target] : taken)
+    {
+        if (const auto unit = _unitContainer.FindUnit(helper))
+        {
+            if (auto* const ai = unit->Find<MonsterAiComponent>())
+            {
+                ai->WLock()->OnAttacked(target);
+            }
+        }
+    }
 }
 
 void Zone::ReportCrossing(const Common::UnitId unitId, const float x, const float y)

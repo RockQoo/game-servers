@@ -57,6 +57,25 @@ namespace
         EXPECT_EQ(moved.Find(2), before);
     }
 
+    TEST(MonsterTableTest, AiColumnPicksTheBehaviorTreeAndDefaultsToMelee)
+    {
+        const auto table = MonsterTable::Parse(
+            "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai\n"
+            "1,40,20,8,25,4,1200,4,3,None,melee\n2,40,20,8,25,4,1200,4,3,None,ranged\n3,40,20,8,25,4,1200,4,3,None,coward\n"
+            "4,40,20,8,25,4,1200,4,3,None,pack\n5,40,20,8,25,4,1200,4,3,None,patrol\n6,40,20,8,25,4,1200,4,3,None,boss\n",
+            "zone,monster,count\n");
+        constexpr std::array kExpected{EMonsterAi::Melee, EMonsterAi::Ranged, EMonsterAi::Coward,
+                                       EMonsterAi::Pack, EMonsterAi::Patrol, EMonsterAi::Boss};
+        for (uint8_t id = 1; id <= kExpected.size(); ++id)
+        {
+            ASSERT_NE(table.Find(id), nullptr);
+            EXPECT_EQ(table.Find(id)->ai, kExpected[id - 1u]) << "id " << int{id};
+        }
+
+        // ai 열이 없는 표는 전부 melee.
+        EXPECT_EQ(MonsterTable::Parse(kMonsters, "zone,monster,count\n").Find(1)->ai, EMonsterAi::Melee);
+    }
+
     TEST(MonsterTableTest, BadRowsStopWithFileAndLine)
     {
         const auto expectThrow = [](const std::string_view monsters, const std::string_view spawns, const std::string_view expected)
@@ -78,5 +97,7 @@ namespace
         expectThrow(header + "1,40,20,8,25,4,1200,4,3,None\n1,40,20,8,25,4,1200,4,3,None\n", "zone,monster,count\n", "겹친다");
         expectThrow(kMonsters, "zone,monster,count\n1,9,1\n", "spawns.csv:2 monster monsters.csv 에 없는 id 9");
         expectThrow(kMonsters, "zone,monster,count\n1,1,40\n1,2,30\n", "64 를 넘는다");
+        expectThrow("id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai\n1,40,20,8,25,4,1200,4,3,None,sniper\n",
+                    "zone,monster,count\n", "monsters.csv:2 ai 모르는 ai: 'sniper'");
     }
 }

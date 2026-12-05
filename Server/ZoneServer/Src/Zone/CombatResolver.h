@@ -47,6 +47,11 @@ public:
     Request(Unit& attacker, const Common::UnitId targetId, const Common::ESkill skill, const Common::SkillSpec& spec,
             const Clock::time_point now);
 
+    // 광역 1단계. 공격자가 살아 있고 쿨다운이 끝났으면 쿨다운을 **한 번만** 쓰고, targets 중 살아 있고 사거리 안인 것마다
+    // 적중을 예약한다. 예약한 수(0 이면 쿨다운도 쓰지 않는다 -- 빈 곳에 헛휘두르지 않는다).
+    int32_t RequestArea(Unit& attacker, std::span<const Common::UnitId> targets, const Common::ESkill skill,
+                        const Common::SkillSpec& spec, const Clock::time_point now);
+
     // 2단계. **TICK 레인에서 유닛 틱이 끝난 뒤에만.** 적용 시각이 now 이하인 것을 처리한다.
     void Resolve(const Clock::time_point now);
 
