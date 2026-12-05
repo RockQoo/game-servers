@@ -248,7 +248,9 @@ namespace
         // 쌓여 있지 않은지: 보내기를 다시 켜고 한 틱 돌려도 그 타격이 뒤늦게 실려 나가지 않는다(리뷰 3차 R1).
         _right.SetGhostEnabled(true);
         Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster})) << "고스트가 남아 있어야 실릴 기회가 있다";
         EXPECT_EQ(_right.GetOutgoingHitStats().sent, 0u) << "버린 타격이 큐에 남아 있다가 실렸다";
+        EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u) << "큐에 남았다가 이번 틱에 다시 버려지지도 않는다";
     }
 
     // 받은 타격의 대상이 존 이동 중(IsCrossingZone)이면 깎지 않고 버리고 센다(결정 ③, 리뷰 C1-02).

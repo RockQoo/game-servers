@@ -312,7 +312,7 @@
     <div class="f a" style="flex:8"><b>target</b><span>UnitId 8</span></div>
     <div class="f a" style="flex:1"><b>skill</b><span>1</span></div>
   </div>
-  <p class="note">홉마다 앞에 봉투가 붙고 안쪽 9바이트는 해석하지 않는다. 다만 새 봉투로 다시 쓸 때(<code>WriteRaw</code>) 안쪽 바이트를 한 번 복사한다. Gateway → World는 <code>RelayEnvelope</code>(<code>clientSessionId</code> 8 + <code>innerPacketId</code> 2 = 10바이트), World → Zone은 <code>PlayerStreamEnvelope</code>(<code>playerId</code> 8이 더 붙어 18바이트)다. Zone은 이 <code>playerId</code>로 그 사람의 주인 레인(BASIC)을 고른다. 그래서 World → Zone 프레임은 헤더 4 + 봉투 18 + 본문 9 = 31바이트다.</p>
+  <p class="note">홉마다 앞에 봉투가 붙고 안쪽 9바이트는 해석하지 않는다. 다만 복사는 있다: 홉마다 새 봉투로 다시 쓸 때(<code>WrapRelay</code>·<code>WrapPlayerStream</code>의 <code>WriteRaw</code>) 한 번, 보낼 프레임을 만들 때(<code>BuildFrame</code>) 또 한 번 복사한다. 이 복사를 줄이는 일은 <a href="copy-cost.html">복사 비용 기록</a>에 남은 할 일로 있다. Gateway → World는 <code>RelayEnvelope</code>(<code>clientSessionId</code> 8 + <code>innerPacketId</code> 2 = 10바이트), World → Zone은 <code>PlayerStreamEnvelope</code>(<code>playerId</code> 8이 더 붙어 18바이트)다. Zone은 이 <code>playerId</code>로 그 사람의 주인 레인(BASIC)을 고른다. 그래서 World → Zone 프레임은 헤더 4 + 봉투 18 + 본문 9 = 31바이트다.</p>
 </div>
 
 <div class="pkt">
