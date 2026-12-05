@@ -357,6 +357,75 @@ namespace
         EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp - boss.bite.damage - boss.bite.damage * 3 / 2);
     }
 
+    // 리뷰 C1-06: 광역 판정(RequestArea). 쿨다운 한 번에 반경 안 산 대상마다 적중 하나, 자기·죽은 대상·반경 밖은 빠진다.
+    TEST_F(AttackTest, AreaAttackHitsEveryoneInsideOnceAndSharesOneCooldown)
+    {
+        const auto monster = AddMonster(100, 50.0f, 50.0f);
+        const auto near1 = AddPlayer(1, 53.0f, 50.0f);   // 3
+        const auto near2 = AddPlayer(2, 50.0f, 56.0f);   // 6
+        const auto outside = AddPlayer(3, 70.0f, 50.0f);     // 20: 반경 밖
+        const auto dead = AddPlayer(4, 52.0f, 50.0f);
+        const auto now = Clock::now();
+        (void)dead->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp, now);
+        const Common::SkillSpec area{.range = 8.0f, .cooldownMs = 1000, .damage = 10};
+        const std::vector targets{monster->GetUnitId(), near1->GetUnitId(), near2->GetUnitId(), outside->GetUnitId(), dead->GetUnitId()};
+
+        EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, ESkill::Ranged, area, now), 2);
+        EXPECT_EQ(_zone.Combat().GetPendingCount(), 2u);
+        EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, ESkill::Ranged, area, now + 999ms), 0) << "쿨다운은 한 번";
+
+        _zone.Combat().Resolve(now);
+        EXPECT_EQ(HpOf(*near1), Common::kPlayerMaxHp - 10);
+        EXPECT_EQ(HpOf(*near2), Common::kPlayerMaxHp - 10);
+        EXPECT_EQ(HpOf(*outside), Common::kPlayerMaxHp);
+        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp) << "자기는 맞지 않는다";
+    }
+
+    // 리뷰 C1-06: 맞힐 대상이 없으면 쿨다운을 쓰지 않는다(보스는 광역을 건너뛰고 평소 공격으로 간다).
+    TEST_F(AttackTest, AreaAttackWithNobodyInsideKeepsTheCooldown)
+    {
+        const auto monster = AddMonster(100, 50.0f, 50.0f);
+        const auto outside = AddPlayer(1, 70.0f, 50.0f);
+        const auto inside = AddPlayer(2, 54.0f, 50.0f);
+        const auto now = Clock::now();
+        const Common::SkillSpec area{.range = 8.0f, .cooldownMs = 1000, .damage = 10};
+        const std::vector outsideOnly{outside->GetUnitId()};
+        const std::vector insideOnly{inside->GetUnitId()};
+
+        EXPECT_EQ(_zone.Combat().RequestArea(*monster, outsideOnly, ESkill::Ranged, area, now), 0);
+        EXPECT_EQ(_zone.Combat().RequestArea(*monster, insideOnly, ESkill::Ranged, area, now + 1ms), 1) << "쿨다운이 남아 있지 않다";
+    }
+
+    // 리뷰 C1-06: 동료 부르기는 같은 종류(monsters.csv id)에게만 간다.
+    TEST_F(AttackTest, PackCallReachesOnlyTheSameKind)
+    {
+        auto pack = kMonsterSpec;
+        pack.ai = EMonsterAi::Pack;
+        auto otherKind = pack;
+        otherKind.templateId = Common::MonsterTemplateId{2};
+        const auto add = [&](const int64_t id, const float x, const MonsterSpec& spec)
+        {
+            auto monster = std::make_shared<Monster>(UnitId{id}, Common::ZoneId{1}, Common::Position{x, 50.0f}, spec);
+            _zone.Units().AddUnit(monster);
+            return monster;
+        };
+        const auto player = AddPlayer(1, 42.0f, 50.0f);   // 첫째만 어그로 반경(12) 안
+        const auto first = add(100, 50.0f, pack);
+        const auto sameKind = add(101, 62.0f, pack);       // 첫째에서 12: 부름 반경(20) 안, 플레이어에서 20
+        const auto other = add(102, 62.0f, otherKind);     // 같은 자리, 다른 종류
+        const auto targetOf = [](const Monster& monster) { return monster.Get<MonsterAiComponent>().RLock()->GetTarget(); };
+
+        const auto start = Clock::now();
+        for (int32_t tick = 0; tick < 4; ++tick)
+        {
+            _zone.Tick(UnitTickContext{0, 0.1f, start + tick * 100ms, &_zone});
+        }
+
+        EXPECT_EQ(targetOf(*first), player->GetUnitId());
+        EXPECT_EQ(targetOf(*sameKind), player->GetUnitId());
+        EXPECT_FALSE(targetOf(*other).IsValid()) << "다른 종류는 부르지 않는다";
+    }
+
     // 피격은 Near(3x3)에만, 죽인 한 방은 Far(5x5 테두리)까지 간다.
     TEST_F(AttackTest, FarObserversSeeOnlyTheKillingHit)
     {
