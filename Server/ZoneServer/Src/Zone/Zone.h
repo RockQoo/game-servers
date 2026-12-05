@@ -160,7 +160,7 @@ public:
 
     // 존이 뜰 때 한 번(레인 시작 전). 존 전체에 격자로 흩어 세운다(n x n 칸, n = ceil(sqrt(count))). 자리는 그 칸 가운데가 든
     // 시야 칸의 가운데라 시야 칸 경계 위에 서지 않는다. 다음 틱에 편입된다.
-    void SpawnMonsters(const int32_t count);
+    void SpawnMonsters(std::span<const MonsterSpec* const> monsters);
 
     // 이 존의 한 명에게. Zone 은 클라이언트와 직접 연결되지 않으므로 World 를 거치는
     // 봉투에 담긴다 -- 부르는 쪽은 그걸 몰라도 된다.

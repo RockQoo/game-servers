@@ -12,9 +12,6 @@ public sealed class ModelLibrary
     /// <summary>캐릭터 모델 이름. 유닛 id(= playerId)로 하나를 고르므로 다른 클라이언트에서도 같은 사람은 같은 모습이다.</summary>
     public static readonly string[] Characters = ["knight", "mage"];
 
-    /// <summary>몬스터 모델 이름. 서버 <c>EMonsterKind</c> 순서(약·중·강)와 같다.</summary>
-    private static readonly string[] Monsters = ["goblin", "ghoul", "orc_brute"];
-
     /// <summary>장면이 없으면 null(분홍 상자로 대신한다).</summary>
     private readonly Dictionary<string, (PackedScene? Scene, Aabb Bounds)> cache_ = [];
 
@@ -42,9 +39,6 @@ public sealed class ModelLibrary
         z = unchecked((z ^ (z >> 27)) * 0x94D049BB133111EBUL);
         return z ^ (z >> 31);
     }
-
-    /// <summary>몬스터 종류(출현 통지의 variant)로 모델을 고른다. 모르는 값은 가장 약한 것.</summary>
-    public static string MonsterFor(byte variant) => Monsters[variant < Monsters.Length ? variant : 0];
 
     /// <summary>바닥 가운데가 원점이고 높이가 <paramref name="height"/>인 모델 노드를 만든다.</summary>
     public Node3D Create(string model, float height)

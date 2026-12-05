@@ -488,9 +488,10 @@ void Zone::SendFullView(const Unit& viewer) const
     }
 }
 
-void Zone::SpawnMonsters(const int32_t count)
+void Zone::SpawnMonsters(const std::span<const MonsterSpec* const> monsters)
 {
-    if (count <= 0)
+    const auto count = static_cast<int32_t>(monsters.size());
+    if (count == 0)
     {
         return;
     }
@@ -510,8 +511,8 @@ void Zone::SpawnMonsters(const int32_t count)
         const Common::Position home{
             _def.xMin + toCellCenter((static_cast<float>(index % perSide) + 0.5f) * stepX),
             _def.yMin + toCellCenter((static_cast<float>(index / perSide) + 0.5f) * stepY)};
-        // 약·중·강을 번갈아 세운다.
-        _spawner.AddSlot(static_cast<Common::EMonsterKind>(index % static_cast<int32_t>(Common::kMonsterKindCount)), home);
+        // 순서는 MonsterTable::SpawnListFor 가 종류를 번갈아 섞어 둔 그대로다.
+        _spawner.AddSlot(*monsters[static_cast<size_t>(index)], home);
     }
 
     LOG.Info(ELogCategory::Zone, "몬스터 배치").KV("Zone", _def.zoneId).KV("Count", count);

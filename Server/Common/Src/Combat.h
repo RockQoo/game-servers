@@ -20,15 +20,9 @@ namespace Common
     // 룻을 주울 수 있는 거리. 클라이언트도 이 안에서만 줍기를 보낸다.
     inline constexpr float kPickupRange = 3.0f;
 
-    // 몬스터 종류. 출현 통지(UnitAppearInfo::variant)에 실려 클라이언트가 모델을 고른다. 약·중·강 순서다.
-    enum class EMonsterKind : uint8_t
-    {
-        Chicken = 0,
-        Cat = 1,
-        Bear = 2,
-    };
-
-    inline constexpr size_t kMonsterKindCount = 3;
+    // 몬스터 종류 번호. 데이터 테이블 Data/monsters.csv 의 id 열이고, 출현 통지(UnitAppearInfo::variant)에 실려
+    // 클라이언트가 같은 csv 에서 모델·이름을 고른다. 0 은 "없음" 예약값이다(id 는 1부터).
+    using MonsterTemplateId = uint8_t;
 
     enum class ESkill : uint8_t
     {

@@ -246,13 +246,13 @@ namespace
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
         const auto monster = std::make_shared<Monster>(UnitId{Core::Ruid::Create()}, Common::ZoneId{1},
-                                                       Common::Position{12.0f, 10.0f}, MonsterSpecOf(Common::EMonsterKind::Bear));
+                                                       Common::Position{12.0f, 10.0f}, kMonsterSpec);
         _zone.Units().AddUnit(monster);
         const auto start = Clock::now();
         Tick(start);   // 편입
 
         // 2단계(적용)를 거쳐 죽인다. 죽은 자리에 골드가 늘 떨어진다(아이템은 확률이라 세지 않는다).
-        (void)monster->Get<CombatComponent>().WLock()->TakeDamage(MonsterSpecOf(Common::EMonsterKind::Bear).maxHp - 1, start);
+        (void)monster->Get<CombatComponent>().WLock()->TakeDamage(kMonsterSpec.maxHp - 1, start);
         ASSERT_TRUE(_zone.Combat().Request(*player, monster->GetUnitId(), Common::ESkill::Melee,
                                            *Common::SkillOf(Common::ESkill::Melee), start));
         Tick(start);
@@ -280,7 +280,7 @@ namespace
         for (int32_t round = 0; round < kRounds; ++round)
         {
             const auto start = base + std::chrono::minutes{round};
-            _zone.Loots().Drop(Common::EMonsterKind::Chicken, Common::Position{50.0f, 50.0f}, start);
+            _zone.Loots().Drop(MonsterSpec{.dropGold = 3, .dropItem = EItemType::Feather}, Common::Position{50.0f, 50.0f}, start);
             Tick(start);   // 편입해 격자에 올린다
 
             std::vector<UnitId> loots;
@@ -295,7 +295,7 @@ namespace
             looted += loots.size();
 
             const auto goldBefore = Gold(*player);
-            const auto itemType = LootSpawner::DropOf(Common::EMonsterKind::Chicken).item;
+            const auto itemType = EItemType::Feather;   // 위 Drop 의 dropItem
             const auto itemsBefore = player->GetBag().RLock()->CountOf(itemType);
             const auto expiredBefore = _zone.Loots().GetExpiredTotal();
             {
@@ -318,15 +318,18 @@ namespace
         EXPECT_GT(looted, 0u);
     }
 
-    TEST_F(PickupTest, DropTableGivesMoreGoldForStrongerMonsters)
+    // 드롭은 monsters.csv 의 gold·drop_item 그대로다. 골드 0 이면 골드 룻이 없고, 아이템 None 이면 확률과 상관없이 아이템이 없다.
+    TEST_F(PickupTest, DropFollowsTheMonsterTableRow)
     {
-        const auto chicken = LootSpawner::DropOf(Common::EMonsterKind::Chicken);
-        const auto cat = LootSpawner::DropOf(Common::EMonsterKind::Cat);
-        const auto bear = LootSpawner::DropOf(Common::EMonsterKind::Bear);
-        EXPECT_LT(chicken.gold, cat.gold);
-        EXPECT_LT(cat.gold, bear.gold);
-        EXPECT_EQ(chicken.item, EItemType::Feather);
-        EXPECT_EQ(cat.item, EItemType::Fur);
-        EXPECT_EQ(bear.item, EItemType::Claw);
+        const auto start = Clock::now();
+        _zone.Loots().Drop(MonsterSpec{.dropGold = 0, .dropItem = EItemType::None}, Common::Position{50.0f, 50.0f}, start);
+        EXPECT_EQ(_zone.Loots().GetDroppedTotal(), 0u) << "떨어뜨릴 것이 없다";
+
+        constexpr uint64_t kDrops = 50;
+        for (uint64_t i = 0; i < kDrops; ++i)
+        {
+            _zone.Loots().Drop(MonsterSpec{.dropGold = 5, .dropItem = EItemType::None}, Common::Position{50.0f, 50.0f}, start);
+        }
+        EXPECT_EQ(_zone.Loots().GetDroppedTotal(), kDrops) << "골드만, 한 번에 하나씩";
     }
 }

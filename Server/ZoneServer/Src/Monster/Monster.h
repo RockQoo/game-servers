@@ -15,9 +15,10 @@ public:
     Monster(const Common::UnitId unitId, const Common::ZoneId zoneId, const Common::Position home,
             const MonsterSpec& spec = kMonsterSpec);
 
-    [[nodiscard]] Common::EMonsterKind GetKind() const noexcept { return _kind; }
-    [[nodiscard]] uint8_t GetVariant() const noexcept override { return std::to_underlying(_kind); }
+    // 읽기 전용 수치(드롭 등). 만든 뒤 바뀌지 않으므로 잠금 없이 읽는다.
+    [[nodiscard]] const MonsterSpec& GetSpec() const noexcept { return _spec; }
+    [[nodiscard]] uint8_t GetVariant() const noexcept override { return _spec.templateId; }
 
 private:
-    const Common::EMonsterKind _kind;
+    const MonsterSpec _spec;
 };

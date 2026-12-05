@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Zone/CombatResolver.h"
 
+#include "Monster/Monster.h"
 #include "Monster/MonsterAiComponent.h"
 #include "Unit/CombatComponent.h"
 #include "Unit/Unit.h"
@@ -124,7 +125,7 @@ void CombatResolver::Resolve(const Clock::time_point now)
             // 몬스터는 죽은 자리에 룻을 떨어뜨린다(같은 TICK 스레드라 LootSpawner 를 바로 부른다).
             if (target->GetType() == Unit::EType::Monster)
             {
-                _zone.Loots().Drop(static_cast<Common::EMonsterKind>(target->GetVariant()), target->GetPosition(), now);
+                _zone.Loots().Drop(static_cast<const Monster&>(*target).GetSpec(), target->GetPosition(), now);
             }
         }
     }

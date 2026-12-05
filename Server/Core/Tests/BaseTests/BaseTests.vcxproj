@@ -37,6 +37,7 @@
   <ItemGroup>
     <ClCompile Include="ConfigFileTest.cpp" />
     <ClCompile Include="CrashDumpTest.cpp" />
+    <ClCompile Include="CsvFileTest.cpp" />
     <ClCompile Include="RuidTest.cpp" />
     <ClCompile Include="StrongIdTest.cpp" />
   </ItemGroup>

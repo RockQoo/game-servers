@@ -167,7 +167,7 @@ public static class Packets
     }
 
     /// <summary>시야에 들어온 유닛 하나(서버 <c>Common::UnitAppearInfo</c>, 26바이트).</summary>
-    /// <param name="Variant">종류 안의 모습. 몬스터는 <see cref="MonsterKind"/>, 플레이어는 0.</param>
+    /// <param name="Variant">종류 안의 모습. 몬스터는 monsters.csv 의 id(<see cref="GameClient.Game.MonsterTable"/>), 플레이어는 0.</param>
     public readonly record struct UnitInfo(long UnitId, UnitKind Kind, byte Variant, float X, float Y, int Hp, int MaxHp);
 
     /// <summary>Z2CUnitAppear: 개수(uint16) + UnitInfo 목록.</summary>
@@ -382,14 +382,6 @@ public enum UnitKind : byte
     Player = 0,
     Monster = 1,
     Loot = 2,
-}
-
-/// <summary>서버 <c>Common::EMonsterKind</c>(약·중·강).</summary>
-public enum MonsterKind : byte
-{
-    Chicken = 0,
-    Cat = 1,
-    Bear = 2,
 }
 
 /// <summary>서버 <c>Common::ESkill</c>.</summary>

@@ -2,6 +2,7 @@
 
 #include <set>
 
+#include "Data/MonsterTable.h"
 #include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
@@ -327,7 +328,8 @@ namespace
 
     TEST_F(AttackTest, MonstersAreSpreadOverTheWholeZoneAwayFromTheEntryPoint)
     {
-        _zone.SpawnMonsters(16);
+        const std::vector<const MonsterSpec*> monsters(16, &kMonsterSpec);
+        _zone.SpawnMonsters(monsters);
         const auto& spawner = _zone.Spawner();
         ASSERT_EQ(spawner.GetSlotCount(), 16u);
         _zone.Tick(UnitTickContext{0, 0.1f, Clock::now(), &_zone});   // 편입
@@ -340,7 +342,7 @@ namespace
             ASSERT_TRUE(monster);
             const auto at = monster->GetPosition();
             EXPECT_TRUE(at.x > 0.0f && at.x < 100.0f && at.y > 0.0f && at.y < 100.0f) << "존 안";
-            EXPECT_GT(std::hypot(at.x - 50.0f, at.y - 50.0f), kMonsterSpecs.back().aggroRadius)
+            EXPECT_GT(std::hypot(at.x - 50.0f, at.y - 50.0f), kMonsterSpec.aggroRadius)
                 << "입장하자마자 쫓기지 않는다";
             EXPECT_NE(std::fmod(at.x, AoiGrid::kCellSize), 0.0f) << "시야 칸 경계 위에 서지 않는다";
             EXPECT_NE(std::fmod(at.y, AoiGrid::kCellSize), 0.0f) << "시야 칸 경계 위에 서지 않는다";
@@ -351,7 +353,14 @@ namespace
 
     TEST_F(AttackTest, DeadMonsterStaysAsACorpseThenIsReplacedByANewUnit)
     {
-        _zone.SpawnMonsters(3);
+        // 존 1 에 종류 1·2·3 을 하나씩. 번갈아 섞여 자리 1 은 종류 2 다.
+        const auto table = MonsterTable::Parse(
+            "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n"
+            "1,40,20,8,25,4,1200,4,3,Feather\n"
+            "2,60,18,12,35,5,1500,8,6,Fur\n"
+            "3,120,14,14,40,6,2000,15,12,Claw\n",
+            "zone,monster,count\n1,1,1\n1,2,1\n1,3,1\n");
+        _zone.SpawnMonsters(table.SpawnListFor(Common::ZoneId{1}));
         const auto& spawner = _zone.Spawner();
         ASSERT_EQ(spawner.GetSlotCount(), 3u);
 
@@ -360,7 +369,7 @@ namespace
         const auto firstId = spawner.GetSlotUnit(1);
         const auto first = _zone.Units().FindUnit(firstId);
         ASSERT_TRUE(first);
-        EXPECT_EQ(first->GetVariant(), std::to_underlying(Common::EMonsterKind::Cat)) << "약·중·강을 번갈아 세운다";
+        EXPECT_EQ(first->GetVariant(), 2) << "spawns.csv 의 종류를 번갈아 세운다";
 
         (void)first->Get<CombatComponent>().WLock()->TakeDamage(1000, start);
         _zone.Tick(UnitTickContext{0, 0.1f, start + 2s, &_zone});
@@ -380,7 +389,7 @@ namespace
         const auto second = _zone.Units().FindUnit(secondId);
         ASSERT_TRUE(second);
         EXPECT_FALSE(second->IsDead());
-        EXPECT_EQ(second->GetVariant(), std::to_underlying(Common::EMonsterKind::Cat));
+        EXPECT_EQ(second->GetVariant(), 2) << "같은 자리엔 같은 종류가 다시 선다";
         EXPECT_EQ(spawner.GetSpawnedTotal(), 4u);
         EXPECT_EQ(spawner.GetDespawnedTotal(), 1u);
     }

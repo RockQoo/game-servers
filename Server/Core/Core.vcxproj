@@ -106,6 +106,7 @@
     <ClInclude Include="Src\Base\BasicTypes.h" />
     <ClInclude Include="Src\Base\StrongId.h" />
     <ClInclude Include="Src\Base\ConfigFile.h" />
+    <ClInclude Include="Src\Base\CsvFile.h" />
     <ClInclude Include="Src\Base\RUID.h" />
     <ClInclude Include="Src\Db\DbCommand.h" />
     <ClInclude Include="Src\Db\DbException.h" />
@@ -182,6 +183,7 @@
     <ClCompile Include="Src\Network\SessionTracker.cpp" />
     <ClCompile Include="Src\Timer\RepeatingTimer.cpp" />
     <ClCompile Include="Src\Base\ConfigFile.cpp" />
+    <ClCompile Include="Src\Base\CsvFile.cpp" />
     <ClCompile Include="Src\Base\RUID.cpp" />
     <ClCompile Include="Src\Base\Utf8.cpp" />
     <ClCompile Include="Src\Packet\ByteWriter.cpp" />

@@ -65,6 +65,9 @@ public partial class Main : Node
 
     public Theme Theme { get; private set; } = null!;
     public ModelLibrary Models { get; } = new();
+
+    /// <summary>몬스터 이름·모델·키. 서버와 같은 <c>Data/monsters.csv</c>.</summary>
+    public MonsterTable Monsters { get; } = MonsterTable.Load(MonsterTable.DefaultPath);
     public ClientOptions Options { get; private set; } = null!;
     public GameLink? Link { get; private set; }
 

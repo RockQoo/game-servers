@@ -4,36 +4,25 @@
 #include "Unit/UnitComponent.h"
 
 #include "Server/Common/Src/Combat.h"
+#include "Server/Common/Src/CurrencyType.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
-// 몬스터 한 종류의 수치. 종류(Common::EMonsterKind)마다 하나씩이다(MonsterSpecOf).
+// 몬스터 한 종류의 수치. 데이터 테이블 Data/monsters.csv 한 줄이다(Data/MonsterTable).
 struct MonsterSpec
 {
-    Common::EMonsterKind kind{Common::EMonsterKind::Cat};
+    Common::MonsterTemplateId templateId{1};   // 출현 통지의 variant 로 클라이언트에 간다(같은 csv 로 모델을 고른다)
     int32_t maxHp{60};
     float aggroRadius{12.0f};   // 이 안에 들어온 플레이어를 쫓기 시작한다
     float leashRadius{35.0f};   // 처음 자리에서 이만큼 멀어지면 포기하고 돌아간다
     float speed{18.0f};         // 단위/초. 플레이어(30)보다 느려서 도망칠 수 있다
     Common::SkillSpec bite{5.0f, 1500, 8};
+    int32_t dropGold{6};                    // 죽으면 늘 떨어뜨리는 골드
+    EItemType dropItem{EItemType::Fur};     // 확률로 같이 떨어뜨리는 아이템(None 이면 없음)
 };
 
-// 약·중·강. 고양이가 기본(테스트가 쓰는 kMonsterSpec)이다.
-inline constexpr std::array kMonsterSpecs{
-    MonsterSpec{Common::EMonsterKind::Chicken, 40, 8.0f, 25.0f, 20.0f, Common::SkillSpec{4.0f, 1200, 4}},
-    MonsterSpec{Common::EMonsterKind::Cat, 60, 12.0f, 35.0f, 18.0f, Common::SkillSpec{5.0f, 1500, 8}},
-    MonsterSpec{Common::EMonsterKind::Bear, 120, 14.0f, 40.0f, 14.0f, Common::SkillSpec{6.0f, 2000, 15}},
-};
-
-[[nodiscard]] constexpr const MonsterSpec& MonsterSpecOf(const Common::EMonsterKind kind) noexcept
-{
-    return kMonsterSpecs[std::to_underlying(kind) % kMonsterSpecs.size()];
-}
-
-static_assert(kMonsterSpecs.size() == Common::kMonsterKindCount);
-static_assert(MonsterSpecOf(Common::EMonsterKind::Bear).kind == Common::EMonsterKind::Bear);
-
-inline constexpr MonsterSpec kMonsterSpec = MonsterSpecOf(Common::EMonsterKind::Cat);
+// 테이블 없이 몬스터 하나를 세우는 테스트의 기본값.
+inline constexpr MonsterSpec kMonsterSpec{};
 
 // 몬스터가 세계에 묻고 시키는 것. 판단(MonsterAiComponent::Tick)은 이것만 안다 -- 존·격자·패킷을 모르므로
 // 가짜 세계로 단위 테스트한다. 실제 구현은 MonsterAiComponent.cpp 의 존 어댑터다.

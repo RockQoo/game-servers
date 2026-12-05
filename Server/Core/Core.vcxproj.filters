@@ -46,6 +46,9 @@
     <ClInclude Include="Src\Base\ConfigFile.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Base\CsvFile.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Base\RUID.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -233,6 +236,9 @@
       <Filter>Timer</Filter>
     </ClCompile>
     <ClCompile Include="Src\Base\ConfigFile.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Base\CsvFile.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="Src\Base\RUID.cpp">

@@ -201,7 +201,11 @@ int main(const int argc, char* argv[])
         // 여러 존 프로세스가 같은 설정 파일을 공유할 수 있다.
         auto config = LoadConfig(std::string(positional.size() > 1 ? positional[1] : "config/zone.cfg"), std::move(zones));
 
-        ZoneApp app(std::move(config));
+        // 데이터 테이블이 틀리면 여기서 멈춘다(파일 이름·줄 번호가 메시지에 있다).
+        auto monsters = MonsterTable::Load(config.monstersPath, config.spawnsPath);
+        LOG.Info(ELogCategory::General, "몬스터 테이블").KV("Kinds", monsters.GetMonsterCount());
+
+        ZoneApp app(std::move(config), std::move(monsters));
         app.Run();
     }
     catch (const std::exception& ex)

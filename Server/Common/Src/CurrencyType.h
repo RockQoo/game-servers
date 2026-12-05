@@ -29,9 +29,9 @@ namespace Common
     enum class EItemType : uint16_t
     {
         None = 0,
-        Feather = 1,   // 닭
-        Fur = 2,       // 고양이
-        Claw = 3,      // 곰
+        Feather = 1,   // 어느 몬스터가 무엇을 떨어뜨리는지는 Data/monsters.csv 의 drop_item 열
+        Fur = 2,
+        Claw = 3,
     };
 }
 

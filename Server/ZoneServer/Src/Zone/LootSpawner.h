@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Monster/MonsterAiComponent.h"
+
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/CurrencyType.h"
 #include "Server/Common/Src/Ids.h"
@@ -39,8 +41,8 @@ public:
     LootSpawner(const LootSpawner&) = delete;
     LootSpawner& operator=(const LootSpawner&) = delete;
 
-    // 그 몬스터 종류의 룻을 그 자리에 떨어뜨린다. 골드는 늘, 아이템은 확률로.
-    void Drop(const Common::EMonsterKind kind, const Common::Position position, const Clock::time_point now);
+    // 그 몬스터 종류의 룻(monsters.csv 의 gold·drop_item)을 그 자리에 떨어뜨린다. 골드는 늘, 아이템은 확률로.
+    void Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now);
 
     // 시간이 지난 룻을 치우고, 주워져 이미 빠진 것을 목록에서 지운다.
     void Tick(const Clock::time_point now);
@@ -49,14 +51,6 @@ public:
     [[nodiscard]] size_t GetActiveCount() const noexcept { return _active.size(); }
     [[nodiscard]] uint64_t GetDroppedTotal() const noexcept { return _droppedTotal; }
     [[nodiscard]] uint64_t GetExpiredTotal() const noexcept { return _expiredTotal; }
-
-    // 몬스터 종류마다 떨어뜨리는 골드와 아이템.
-    struct DropSpec
-    {
-        int32_t gold{};
-        EItemType item{};
-    };
-    [[nodiscard]] static DropSpec DropOf(const Common::EMonsterKind kind) noexcept;
 
 private:
     struct Active

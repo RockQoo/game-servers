@@ -39,7 +39,7 @@ namespace
     TEST(PacketFormatTest, UnitAppearIsCountThen26BytesPerUnit)
     {
         const Z2CUnitAppear packet{.units = {
-            UnitAppearInfo{UnitId{7}, EUnitKind::Monster, std::to_underlying(Common::EMonsterKind::Bear), Position{1.5f, 2.5f}, 40, 60},
+            UnitAppearInfo{UnitId{7}, EUnitKind::Monster, uint8_t{2}, Position{1.5f, 2.5f}, 40, 60},
             UnitAppearInfo{UnitId{9}, EUnitKind::Player, 0, Position{-3.0f, 4.0f}, 100, 100},
         }};
 
@@ -50,7 +50,6 @@ namespace
         ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Player), 0);
         EXPECT_EQ(ToBytes(packet), expected);
         EXPECT_EQ(expected.size(), 2u + 26u * 2u);
-        ASSERT_EQ(static_cast<uint8_t>(Common::EMonsterKind::Bear), 2);
 
         const auto parsed = RoundTrip(packet);
         ASSERT_EQ(parsed.units.size(), 2u);

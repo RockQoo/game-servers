@@ -12,25 +12,16 @@ namespace
     constexpr float kItemOffset = 0.8f;
 }
 
-LootSpawner::DropSpec LootSpawner::DropOf(const Common::EMonsterKind kind) noexcept
+void LootSpawner::Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now)
 {
-    switch (kind)
+    if (spec.dropGold > 0)
     {
-    case Common::EMonsterKind::Chicken: return {3, EItemType::Feather};
-    case Common::EMonsterKind::Cat:     return {6, EItemType::Fur};
-    case Common::EMonsterKind::Bear:    return {12, EItemType::Claw};
-    default:                            return {1, EItemType::None};
+        Spawn(position, EItemType::None, spec.dropGold, now);
     }
-}
 
-void LootSpawner::Drop(const Common::EMonsterKind kind, const Common::Position position, const Clock::time_point now)
-{
-    const auto spec = DropOf(kind);
-    Spawn(position, EItemType::None, spec.gold, now);
-
-    if (spec.item != EItemType::None && std::bernoulli_distribution(_config.itemChance)(_random))
+    if (spec.dropItem != EItemType::None && std::bernoulli_distribution(_config.itemChance)(_random))
     {
-        Spawn(Common::Position{position.x + kItemOffset, position.y}, spec.item, 1, now);
+        Spawn(Common::Position{position.x + kItemOffset, position.y}, spec.dropItem, 1, now);
     }
 }
 

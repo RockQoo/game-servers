@@ -38,9 +38,6 @@ public partial class WorldScreen : Node, IPacketScreen
     private const float CharacterHeight = 1.7f;
     private const int PlayerMaxHp = 100;              // 서버 Common::kPlayerMaxHp
 
-    /// <summary>몬스터 종류(서버 EMonsterKind 순서)별 이름과 키. 약할수록 작다.</summary>
-    private static readonly (string Name, float Height)[] MonsterLooks = [("고블린", 1.2f), ("구울", 1.7f), ("오크 브루트", 2.1f)];
-
     private static readonly Color[] ZoneColors =
         [new("#5e8f57"), new("#7a9a4f"), new("#4d8a74"), new("#6c8a5a")];
 
@@ -341,9 +338,9 @@ public partial class WorldScreen : Node, IPacketScreen
         if (!others_.TryGetValue(unit.UnitId, out var other))
         {
             var monster = unit.Kind == UnitKind.Monster;
-            var look = MonsterLooks[unit.Variant < MonsterLooks.Length ? unit.Variant : 0];
+            var look = main_.Monsters.Find(unit.Variant);   // monsters.csv 의 이름·모델·키
             var height = monster ? look.Height : CharacterHeight;
-            var model = monster ? ModelLibrary.MonsterFor(unit.Variant) : ModelLibrary.CharacterFor(unit.UnitId);
+            var model = monster ? look.Model : ModelLibrary.CharacterFor(unit.UnitId);
             Color? personal = monster ? null : ModelLibrary.ColorFor(unit.UnitId);
             var view = new CharacterView(main_.Models.Create(model, height), height, string.Empty,
                 personal ?? UiKit.Danger, mine: false, ringColor: personal);

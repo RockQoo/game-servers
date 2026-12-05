@@ -7,9 +7,9 @@
 
 #include "Server/Core/Src/Base/RUID.h"
 
-void MonsterSpawner::AddSlot(const Common::EMonsterKind kind, const Common::Position home)
+void MonsterSpawner::AddSlot(const MonsterSpec& spec, const Common::Position home)
 {
-    auto& slot = _slots.emplace_back(Slot{kind, home});
+    auto& slot = _slots.emplace_back(Slot{&spec, home});
     Spawn(slot);
 }
 
@@ -50,6 +50,6 @@ void MonsterSpawner::Tick(const Clock::time_point now)
 void MonsterSpawner::Spawn(Slot& slot)
 {
     slot.unitId = Common::UnitId{Core::Ruid::Create()};
-    _zone.Units().AddUnit(std::make_shared<Monster>(slot.unitId, _zone.GetZoneId(), slot.home, MonsterSpecOf(slot.kind)));
+    _zone.Units().AddUnit(std::make_shared<Monster>(slot.unitId, _zone.GetZoneId(), slot.home, *slot.spec));
     ++_spawnedTotal;
 }

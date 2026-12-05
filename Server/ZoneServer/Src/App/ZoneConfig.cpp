@@ -32,10 +32,8 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     config.farMoveTicks = static_cast<uint32_t>(std::clamp(
         file.GetSize("intervals.far_move_ticks", config.farMoveTicks), size_t{1}, size_t{100}));
 
-    // 존 하나에 너무 많이 세우면 입장 지점이 몬스터로 덮인다. 상한을 넘으면 상한까지만.
-    constexpr size_t kMaxMonstersPerZone = 64;
-    config.monstersPerZone = static_cast<int32_t>(std::min(
-        file.GetSize("monsters.per_zone", static_cast<size_t>(config.monstersPerZone)), kMaxMonstersPerZone));
+    config.monstersPath = file.GetString("data.monsters", config.monstersPath);
+    config.spawnsPath = file.GetString("data.spawns", config.spawnsPath);
 
     // 모르는 값은 기동을 멈춘다 -- 조용히 꺼진 채로 벤치를 돌리면 비교가 틀린다.
     const auto ghostRoute = file.GetString("ghost.route", "world");
