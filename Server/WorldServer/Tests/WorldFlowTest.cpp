@@ -435,6 +435,46 @@ namespace
             EXPECT_NE(result.errorCode, EErrorCode::LoginPreviousSessionClosing) << "그 계정이 다시 로그인하지 못한다";
         }
     }
+
+    // 위 TC 의 반대 순서: 존 프로세스가 재시작해 새 연결의 등록이 옛 링크의 끊김 처리보다 먼저 돌았다(리뷰 C1-01).
+    //
+    // 기대: 끊긴 링크에 있던 사람의 퇴장이 끝난다(캐시가 지워지고 그 계정으로 다시 로그인할 수 있다).
+    // 실제(버그): ZoneRegistry::Add 가 같은 키를 새 연결로 덮어써, 늦게 온 끊김의 RemoveBySession(옛 세션)은 지울 것이 없다.
+    //       RemoveZoneLink 는 "그 사람의 존 키가 등록부에 없는 사람"만 퇴장 완료를 대신 만드는데, Find 가 새 등록을 찾아
+    //       퇴장 완료를 아예 만들지 않는다. 새 존 프로세스는 그 사람의 W2ZLeaveZone 을 받은 적이 없어 퇴장 완료를 보낼 일이
+    //       없으므로 캐시가 퇴장 중인 채 영영 남고, 그 계정의 로그인이 LoginPreviousSessionClosing 으로 계속 거절된다.
+    //       위 TC 의 HandleLeaveZoneDone 만 고쳐서는 이 순서가 통과하지 않는다 -- 고칠 때 두 TC 를 같이 켠다.
+    TEST_F(WorldFlowTest, DISABLED_LeaveCompletesEvenIfTheRestartedZoneRegistersBeforeTheOldLinkCloses)
+    {
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, kPlayer, "flow_link_d"));
+        ClientDisconnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_TRUE(Player(kClient) && Player(kClient)->IsLeaving()) << "존 1 의 퇴장 완료를 기다리는 중이다";
+
+        // 레인을 막아 둔 채 [새 연결 등록, 옛 링크 끊김] 순서로 넣는다(레인이 하나라 넣은 순서 = 처리 순서).
+        const auto restarted = _tap.Make();
+        {
+            const auto hold = HoldBasic();
+            RegisterZone(restarted, ZoneId{1}, 0.0f);
+            ZoneLinkCloses(_zone1);
+        }
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto zone1 = _zoneRegistry->Find(ZoneKey{ZoneId{1}, Common::kFirstChannel});
+        ASSERT_TRUE(zone1.has_value()) << "새 연결의 등록은 옛 링크 끊김에 지워지지 않는다";
+        EXPECT_EQ(zone1->zoneSession, restarted);
+
+        EXPECT_EQ(Player(kClient), nullptr) << "끊긴 존에 있던 사람의 퇴장이 끝나지 않고 캐시가 남았다";
+
+        ClientConnects(kReconnect);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        (void)TakeGateway();
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kReconnect, kPlayer, "flow_link_d"));
+        for (const auto& result : LoginResults(TakeGateway(), kReconnect))
+        {
+            EXPECT_NE(result.errorCode, EErrorCode::LoginPreviousSessionClosing) << "그 계정이 다시 로그인하지 못한다";
+        }
+    }
+
     // ── 6. 주인(owner) 고르기 -- BASIC 레인 여럿 ─────────────────────────────────
     // 위 TC 들은 레인이 하나라 2단 수신이 주인을 잘못 골라도(예: 사람 단위 봉투를 링크 세션 id 로 넣기) 같은 레인이라
     // 통과한다. 여기서는 BASIC 레인을 여럿 띄우고, 단계마다 Pump 로 끝낸 뒤 레인별로 들어온 메시지 수를 본다.
@@ -512,6 +552,28 @@ namespace
         EXPECT_EQ(TakeBasicLaneMessages(), Expect({{zone2, 1}, {player, 1}})) << "퇴장 완료: 링크 레인 -> playerId 레인";
         EXPECT_EQ(Player(kLaneClient), nullptr);
         ExpectPickupWrittenOnce(DbRequests());
+    }
+
+    // 받침 자체: 레인 막기(HoldBasic)가 넣은 메시지는 레인별 메시지 수에 섞이지 않는다(리뷰 C1-02).
+    // 막은 동안 넣은 제품 메시지만 그 주인의 레인에 세어진다.
+    TEST_F(WorldFlowMultiLaneTest, LaneHoldIsNotCountedAsALaneMessage)
+    {
+        const auto gateway = GatewayOwner();
+        const auto client = static_cast<int64_t>(kLaneClient);
+        ASSERT_NO_FATAL_FAILURE(ExpectDistinctLanes({gateway, client}));
+
+        {
+            const auto hold = HoldBasic(Core::OwnerId{gateway});
+        }
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(TakeBasicLaneMessages(), Expect({})) << "막기만 하고 푼 레인은 0 이다";
+
+        {
+            const auto hold = HoldBasic(Core::OwnerId{gateway});
+            ClientConnects(kLaneClient);
+        }
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(TakeBasicLaneMessages(), Expect({{gateway, 1}, {client, 1}})) << "막기는 빼고 접속 알림 두 단만 센다";
     }
 
     // 링크가 끊겨 World 가 대신 만드는 메시지도 그 사람의 레인(playerId)으로 간다: 존 링크 해제의 퇴장 완료,

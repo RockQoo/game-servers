@@ -360,11 +360,15 @@ namespace WorldFlow
 
         // 그 주인의 BASIC 레인을 막는다. 돌려준 것을 쥔 동안 넣은 메시지는 막힌 자리 뒤에 넣은 순서대로 줄 서고,
         // 그 레인이 처리하면서 새로 넣는 메시지는 그것들 뒤에 선다(예: 링크 해제가 대신 만드는 퇴장 완료).
+        // 막는 메시지는 받침이 넣은 것이라 TakeBasicLaneMessages 의 레인별 수에서 뺀다(Pump 의 표시와 같다).
         [[nodiscard]] LaneHold HoldBasic(const Core::OwnerId owner = Core::OwnerId{0})
         {
             auto release = std::make_shared<std::promise<void>>();
             Core::PushMsg<Core::EProducerType::Basic>(ETestMsg::Hold, _basicProbe, owner,
                                                       HoldBody{release->get_future().share()});
+            const auto lane = BasicLaneOf(owner.value);
+            _basicHarnessPushes.resize(std::max(_basicHarnessPushes.size(), lane + 1), 0);
+            ++_basicHarnessPushes[lane];
             return LaneHold{std::move(release)};
         }
 
@@ -375,17 +379,18 @@ namespace WorldFlow
             return Core::LaneIndexOf(Core::OwnerId{owner}, static_cast<size_t>(producer->LaneCount()), true);
         }
 
-        // 지난번 뒤로 BASIC 레인마다 들어온 메시지 수(Pump 의 표시는 뺀다). 메시지가 어느 주인으로 들어갔는지 본다.
+        // 지난번 뒤로 BASIC 레인마다 들어온 메시지 수(받침이 넣은 것 -- Pump 의 표시, HoldBasic 의 막기 -- 는 뺀다).
+        // 메시지가 어느 주인으로 들어갔는지 본다.
         [[nodiscard]] std::vector<uint64_t> TakeBasicLaneMessages()
         {
             const auto* const producer = Core::ProducerHolder::Instance().GetProducer(Core::EProducerType::Basic);
             const auto laneCount = static_cast<size_t>(producer->LaneCount());
             _basicLaneBaseline.resize(laneCount, 0);
-            _basicProbePushes.resize(laneCount, 0);
+            _basicHarnessPushes.resize(laneCount, 0);
             std::vector<uint64_t> messages(laneCount, 0);
             for (size_t lane = 0; lane < laneCount; ++lane)
             {
-                const auto now = producer->PushCount(lane) - _basicProbePushes[lane];
+                const auto now = producer->PushCount(lane) - _basicHarnessPushes[lane];
                 messages[lane] = now - _basicLaneBaseline[lane];
                 _basicLaneBaseline[lane] = now;
             }
@@ -651,7 +656,7 @@ namespace WorldFlow
             const auto laneCount = static_cast<size_t>(producer->LaneCount());
             if constexpr (TProducer == Core::EProducerType::Basic)
             {
-                _basicProbePushes.resize(laneCount, 0);
+                _basicHarnessPushes.resize(laneCount, 0);
             }
             std::vector<std::future<void>> futures;
             for (size_t lane = 0; lane < laneCount; ++lane)
@@ -661,7 +666,7 @@ namespace WorldFlow
                 Core::PushMsg<TProducer>(ETestMsg::Probe, probe, OwnerForLane(lane, laneCount), ProbeBody{std::move(done)});
                 if constexpr (TProducer == Core::EProducerType::Basic)
                 {
-                    ++_basicProbePushes[lane];
+                    ++_basicHarnessPushes[lane];
                 }
             }
             probes += laneCount;
@@ -686,7 +691,7 @@ namespace WorldFlow
         FakeDbProcessor* _fakeDb{};
         Core::ProcessorId _basicProbe{};
         Core::ProcessorId _dbProbe{};
-        std::vector<uint64_t> _basicProbePushes;
+        std::vector<uint64_t> _basicHarnessPushes;
         std::vector<uint64_t> _basicLaneBaseline;
     };
 }

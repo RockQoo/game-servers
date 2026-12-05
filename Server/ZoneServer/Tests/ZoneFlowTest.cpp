@@ -100,13 +100,13 @@ namespace
                 .payload = payload,
             });
             _processor.OnMessage(message);
-            Drain();
+            ASSERT_NO_FATAL_FAILURE(Drain());
         }
 
         template <typename TPacket>
         void FromWorld(const int64_t playerId, const TPacket& packet)
         {
-            FromWorld(playerId, TPacket::kPacketId, Common::ToBytes(packet));
+            ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, TPacket::kPacketId, Common::ToBytes(packet)));
         }
 
         void Enter(const int64_t playerId, const float x, const float y, const int64_t gold = 0)
@@ -116,12 +116,12 @@ namespace
             {
                 enter.currencies.push_back(Common::CurrencyInfo{ECurrencyType::Gold, gold});
             }
-            FromWorld(playerId, enter);
+            ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, enter));
         }
 
         void Leave(const int64_t playerId, const Common::ELeaveReason reason)
         {
-            FromWorld(playerId, Common::W2ZLeaveZone{.reason = reason});
+            ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, Common::W2ZLeaveZone{.reason = reason}));
         }
 
         [[nodiscard]] std::shared_ptr<Player> Find(const int64_t playerId) const
@@ -129,13 +129,17 @@ namespace
             return _zone->Units().FindPlayer(UnitId{playerId});
         }
 
+        // 틱 안의 팬아웃 훅도 Drain 을 부르므로 틱 자체도 감싼다.
         void Tick()
         {
-            _zone->Tick(UnitTickContext{0, 0.05f, std::chrono::steady_clock::now(), _zone.get()});
-            Drain();
+            ASSERT_NO_FATAL_FAILURE(
+                _zone->Tick(UnitTickContext{0, 0.05f, std::chrono::steady_clock::now(), _zone.get()}));
+            ASSERT_NO_FATAL_FAILURE(Drain());
         }
 
-        // 링크로 나간 것을 타임라인에 옮긴다.
+        // 링크로 나간 것을 타임라인에 옮긴다. 프레임을 풀지 못하면 치명적 실패다(남은 프레임은 타임라인에 오르지 않는다):
+        // 이것을 부르는 받침 함수(FromWorld·Enter·Leave·Tick)는 모두 ASSERT_NO_FATAL_FAILURE 로 받아 위로 넘기고,
+        // TC 도 그것들을 감싸 깨진 타임라인으로 다음 단언을 돌리지 않는다.
         void Drain()
         {
             for (const auto& frame : _tap.Take(_worldSession))
@@ -219,13 +223,13 @@ namespace
     // 줍기 UoW 는 World 로 퇴장 완료보다 먼저 나간다(같은 링크). World 는 퇴장 완료를 받아야 캐시를 지우므로 줍기가 빠지지 않는다.
     TEST_F(ZoneFlowTest, LastPickupGoesToWorldBeforeTheLeaveDone)
     {
-        Enter(1, 120.0f, 50.0f);
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
         const UnitId loot{Core::Ruid::Create()};
         _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{121.0f, 50.0f},
                                                       EItemType::Fur, 1));
 
-        FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot}));   // World 가 넘긴 클라이언트 원본
-        Leave(1, Common::ELeaveReason::Disconnect);
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot})));   // World 가 넘긴 클라이언트 원본
+        ASSERT_NO_FATAL_FAILURE(Leave(1, Common::ELeaveReason::Disconnect));
 
         EXPECT_FALSE(Find(1)) << "퇴장 지시로 존에서 빠진다";
         const auto ids = IdsFor(1);
@@ -239,14 +243,14 @@ namespace
 
         // 퇴장 뒤에 늦게 온 같은 사람의 요청은 아무것도 만들지 않는다.
         const auto before = _timeline.size();
-        FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot}));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot})));
         EXPECT_EQ(_timeline.size(), before);
     }
 
     // 존에 없는 사람의 퇴장 지시에도 퇴장 완료로 답한다(World 는 이것이 와야 캐시를 지운다).
     TEST_F(ZoneFlowTest, LeaveForSomeoneNotInTheZoneIsStillAnswered)
     {
-        Leave(9, Common::ELeaveReason::Disconnect);
+        ASSERT_NO_FATAL_FAILURE(Leave(9, Common::ELeaveReason::Disconnect));
         EXPECT_EQ(IdsFor(9), (std::vector{PacketId::Z2WLeaveZoneDone}));
     }
 
@@ -259,12 +263,14 @@ namespace
     protected:
         void CrossTheBoundary()
         {
-            Enter(1, 110.0f, 50.0f);   // 보는 사람
-            Enter(5, 101.0f, 50.0f);   // 떠나는 사람
-            Tick();
+            ASSERT_NO_FATAL_FAILURE(Enter(1, 110.0f, 50.0f));   // 보는 사람
+            ASSERT_NO_FATAL_FAILURE(Enter(5, 101.0f, 50.0f));   // 떠나는 사람
+            ASSERT_NO_FATAL_FAILURE(Tick());
             ASSERT_TRUE(SawAppear(1, 5));
-            Find(5)->Get<MoveComponent>().WLock()->RequestMove(96.0f, 50.0f);
-            Tick();
+            const auto leaver = Find(5);
+            ASSERT_NE(leaver, nullptr) << "떠날 사람이 입장했다";
+            leaver->Get<MoveComponent>().WLock()->RequestMove(96.0f, 50.0f);
+            ASSERT_NO_FATAL_FAILURE(Tick());
             ASSERT_EQ(_zone->TakeCrossings().size(), 1u) << "틱이 존 이동을 신고했다";
             _timeline.clear();
         }
@@ -273,8 +279,8 @@ namespace
     TEST_F(ZoneFlowLeaveReasonTest, HandoffReasonKeepsTheLeaverAsAGhostForWatchers)
     {
         ASSERT_NO_FATAL_FAILURE(CrossTheBoundary());
-        Leave(5, Common::ELeaveReason::Handoff);
-        Tick();
+        ASSERT_NO_FATAL_FAILURE(Leave(5, Common::ELeaveReason::Handoff));
+        ASSERT_NO_FATAL_FAILURE(Tick());
 
         EXPECT_FALSE(SawDisappear(1, 5)) << "존 이동으로 떠난 사람은 사라지지 않는다";
         EXPECT_TRUE(_zone->IsGhost(UnitId{5})) << "고스트로 바꿔 끼운다";
@@ -284,8 +290,8 @@ namespace
     TEST_F(ZoneFlowLeaveReasonTest, DisconnectReasonMakesTheLeaverDisappear)
     {
         ASSERT_NO_FATAL_FAILURE(CrossTheBoundary());
-        Leave(5, Common::ELeaveReason::Disconnect);
-        Tick();
+        ASSERT_NO_FATAL_FAILURE(Leave(5, Common::ELeaveReason::Disconnect));
+        ASSERT_NO_FATAL_FAILURE(Tick());
 
         EXPECT_TRUE(SawDisappear(1, 5)) << "접속 종료면 경계 너머 좌표여도 사라진다";
         EXPECT_FALSE(_zone->IsGhost(UnitId{5}));
@@ -295,8 +301,8 @@ namespace
     TEST_F(ZoneFlowLeaveReasonTest, HandoffReasonFromRawWorldBytesKeepsTheGhost)
     {
         ASSERT_NO_FATAL_FAILURE(CrossTheBoundary());
-        FromWorld(5, PacketId::W2ZLeaveZone, std::vector<byte>{static_cast<byte>(Common::ELeaveReason::Handoff)});
-        Tick();
+        ASSERT_NO_FATAL_FAILURE(FromWorld(5, PacketId::W2ZLeaveZone, std::vector<byte>{static_cast<byte>(Common::ELeaveReason::Handoff)}));
+        ASSERT_NO_FATAL_FAILURE(Tick());
 
         EXPECT_FALSE(SawDisappear(1, 5));
         EXPECT_TRUE(_zone->IsGhost(UnitId{5}));
@@ -307,12 +313,12 @@ namespace
     // 새로 들어온 사람: 입장 통지 -> 스냅샷 -> (다음 틱) 출현. 클라이언트는 입장 통지에서 시야를 비우므로 출현이 먼저 오면 안 된다.
     TEST_F(ZoneFlowTest, NewPlayerGetsEnterNotifyThenSnapshotBeforeAnyAppear)
     {
-        Enter(1, 120.0f, 50.0f);
-        Tick();
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
         _timeline.clear();
 
-        Enter(2, 122.0f, 50.0f, 3);
-        Tick();
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 122.0f, 50.0f, 3));
+        ASSERT_NO_FATAL_FAILURE(Tick());
 
         const auto ids = IdsFor(2);
         ASSERT_GE(ids.size(), 3u);
@@ -330,9 +336,9 @@ namespace
     // 순서는 입장 통지 -> 스냅샷 -> 전체 시야(출현), 이동 잠금이 풀린다.
     TEST_F(ZoneFlowTest, ReturnedPlayerSnapshotCarriesTheLivePlayerValues)
     {
-        Enter(1, 120.0f, 50.0f);
-        Enter(2, 130.0f, 50.0f, 3);
-        Tick();
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 130.0f, 50.0f, 3));
+        ASSERT_NO_FATAL_FAILURE(Tick());
 
         const auto returning = Find(2);
         ASSERT_TRUE(returning);
@@ -341,7 +347,7 @@ namespace
         ASSERT_TRUE(returning->TryBeginZoneCrossing()) << "경계를 넘어 존 이동을 요청한 상태";
         _timeline.clear();
 
-        Enter(2, 130.0f, 50.0f, 3);   // World 가 갈 곳을 못 찾아 되돌려 보냈다(패킷의 골드는 World 캐시 사본 3)
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 130.0f, 50.0f, 3));   // World 가 갈 곳을 못 찾아 되돌려 보냈다(패킷의 골드는 World 캐시 사본 3)
 
         EXPECT_EQ(Find(2), returning) << "같은 Player 를 그대로 쓴다";
         EXPECT_FALSE(returning->IsCrossingZone()) << "이동 잠금이 풀린다";
