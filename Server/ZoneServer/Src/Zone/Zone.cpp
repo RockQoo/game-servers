@@ -399,6 +399,12 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             {
                 AddAttackerSession(sessions, notify.attacker);
             }
+            else
+            {
+                // 둘레에는 그대로 나가고 공격자 본인 통지만 빠진다. 조용히 빠지면 원인을 못 찾으므로 남긴다(리뷰 3차 C1-04).
+                LOG.Warning(ELogCategory::Zone, "고스트 공격 통지를 읽을 수 없다, 공격자 본인 통지 없이 보냄")
+                    .KV("Zone", _def.zoneId).KV("Size", event.payload.size());
+            }
         }
         FanoutTo(std::move(sessions), packetId, std::move(event.payload));
     }

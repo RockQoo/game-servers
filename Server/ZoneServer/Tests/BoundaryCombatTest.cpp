@@ -13,6 +13,7 @@
 
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Base/CsvFile.h"
+#include "Server/Core/Src/Base/RUID.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
@@ -44,6 +45,15 @@ namespace
     class BoundaryCombatTest : public ::testing::Test
     {
     protected:
+        // 몬스터가 쓰러지면 룻이 떨어지고 룻 id 는 RUID 로 발급한다(이 묶음만 따로 돌려도 되게).
+        static void SetUpTestSuite()
+        {
+            if (!Core::Ruid::Initialized())
+            {
+                Core::Ruid::Init(150);
+            }
+        }
+
         BoundaryCombatTest()
             : _left(ZoneDef{kLeft, kLeftRect.xMin, kLeftRect.xMax, kLeftRect.yMin, kLeftRect.yMax}, _leftLink)
             , _right(ZoneDef{kRight, kRightRect.xMin, kRightRect.xMax, kRightRect.yMin, kRightRect.yMax}, _rightLink)
@@ -215,6 +225,51 @@ namespace
         EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u) << "원래 존이 깎았다";
         ASSERT_EQ(AttacksSeenBy(attacker).size(), 1u) << "물러난 공격자가 자기 피격 통지를 못 받았다";
         EXPECT_FLOAT_EQ(AttacksSeenBy(attacker).front().attackerAt.x, 124.4f) << "판정에 쓴 위치";
+    }
+
+    // 죽인 한 방은 대상 둘레 5x5(SessionsVisible)로 간다. 판정 뒤 공격자가 그 5x5 밖으로 나가도 자기 한 방은 정확히 한 통 받는다
+    // (리뷰 3차 C1-03: 고스트 이벤트의 visibleRange 경로에도 본인 더하기가 붙는지).
+    TEST_F(BoundaryCombatTest, AttackerOutsideTheTargetsFiveByFiveStillSeesItsKillingBlowOnce)
+    {
+        MonsterSpec fragile = kMonsterSpec;   // 한 방이면 쓰러진다(immortal 아님)
+        fragile.maxHp = kMelee.damage;
+        const auto monster = AddMonster(_left, kMonster, 97.0f, 50.0f, fragile);   // 칸 [75,100)
+        const auto attacker = AddPlayer(_right, 2, 103.0f, 50.0f);
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
+
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        attacker->Get<MoveComponent>().WLock()->Teleport(160.0f, 50.0f);   // 칸 [150,175) = 대상과 칸 차이 3, 5x5 밖
+        Step();
+        Step();
+        Step();
+        EXPECT_TRUE(monster->IsDead()) << "원래 존이 쓰러뜨렸다";
+        ASSERT_EQ(AttacksSeenBy(attacker).size(), 1u) << "5x5 밖으로 나간 공격자가 자기 죽인 한 방을 정확히 한 통 받아야 한다";
+        EXPECT_EQ(AttacksSeenBy(attacker).front().targetHp, 0);
+    }
+
+    // 경계 너머 공격자가 판정 뒤 대상 존으로 옮겨 가면, 대상 존은 공격자를 컨테이너에서 찾아 보내고 원래 존 고스트 루프는
+    // 공격자가 없어 건너뛴다 -- 합쳐 정확히 한 통(리뷰 3차 C1-03).
+    TEST_F(BoundaryCombatTest, AttackerWhoMovesIntoTheTargetsZoneAfterTheRequestSeesItsHitOnce)
+    {
+        (void)AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
+        const auto attacker = AddPlayer(_right, 2, 103.0f, 50.0f);
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
+        ASSERT_TRUE(_left.IsGhost(attacker->GetUnitId()));
+
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        attacker->PrepareLeave(Common::ELeaveReason::Handoff);   // World 가 존 이동 퇴장을 지시했다
+        ASSERT_TRUE(_right.Units().RemoveUnit(attacker->GetUnitId()));
+        const auto moved = AddPlayer(_left, 2, 99.0f, 50.0f);    // 같은 사람(같은 세션)이 왼쪽 존에 들어왔다
+        ASSERT_EQ(moved->GetClientSessionId(), attacker->GetClientSessionId());
+        Step();
+        Step();
+        Step();
+        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u) << "판정된 원격 타격은 들어간다";
+        EXPECT_EQ(AttacksSeenBy(moved).size(), 1u) << "대상 존·원래 존 두 길을 합쳐 정확히 한 통";
     }
 
     // 같은 존 안에서도 판정과 적용 사이에 공격자가 대상의 Near 밖으로 나가면 자기 통지를 받는다. 이미 Near 안이면 한 번만 간다.

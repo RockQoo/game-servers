@@ -61,7 +61,8 @@ namespace Common
     //       칸 차이가 2 라 공격자는 Far 였다(BoundaryCombatTest, 리뷰 C1-01).
     // 공격자 본인의 자기 피격 통지는 이 상한에 기대지 않는다. 통지 받는 사람은 통지 순간(경계 너머면 판정 3~4틱 뒤) 위치로 고르므로
     // 판정 뒤 물러나면 Near 밖일 수 있어, Zone::NotifyAttack 이 때린 플레이어 본인에게 따로 보낸다(리뷰 2차 C1-01). 경계 너머는 그 사이
-    // 대상 고스트가 공격자 존에서 사라지면(대상이 띠를 떠남) 통지가 오지 않는다.
+    // 대상 고스트가 공격자 존에서 사라지면(대상이 띠를 떠남) 통지가 오지 않는다. 판정 뒤 공격자가 존 이동 중이거나 존을 떠났으면
+    // 본인 통지는 없다(타격은 들어간다).
     // Zone.cpp 의 static_assert 가 "상한 + 여유 <= 칸 크기"를 묶는다. 여유를 바꾸면 이 값도 같이 바뀐다.
     inline constexpr float kMaxPlayerAttackRange = 25.0f - kGhostRangeSlack;
 
