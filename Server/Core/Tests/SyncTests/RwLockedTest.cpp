@@ -215,7 +215,7 @@ namespace
         GTEST_FLAG_SET(death_test_style, "threadsafe");
         EXPECT_EXIT(RunCrossedAndExit([](const RwLocked<Box>& mine, RwLocked<Box>& theirs, std::barrier<>& meet)
                     {
-                        (void)mine->Plus((meet.arrive_and_wait(), theirs.WLock()->Get()));
+                        (void)mine->Plus((meet.arrive_and_wait(), theirs.WLock()->Get()));   // lock-ok: 교착 재현 테스트
                     }),
                     ::testing::ExitedWithCode(kDeadlocked), "");
     }
@@ -247,7 +247,7 @@ namespace
         auto* const done = new std::atomic<int32_t>{0};
         const auto reader = [=](const RwLocked<Box>& mine, const RwLocked<Box>& theirs)
         {
-            (void)mine->Plus((holding->arrive_and_wait(), go->wait(false), theirs->Get()));
+            (void)mine->Plus((holding->arrive_and_wait(), go->wait(false), theirs->Get()));   // lock-ok: 교착 재현 테스트
             ++*done;
         };
         const auto writer = [=](RwLocked<Box>& target)

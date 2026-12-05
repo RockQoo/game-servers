@@ -106,7 +106,9 @@ namespace
             // 광역 반경(8)은 Near(3x3) 안쪽이다.
             const auto self = _self.GetPosition();
             std::vector<Common::UnitId> targets;
-            for (const auto& unit : _zone.Aoi()->Near(_self.GetUnitId()))
+            // 목록을 먼저 받는다 -- 범위 for 의 범위 식에서 잠그면 C++23(P2718)에선 루프 끝까지 격자를 쥔다.
+            const auto nearUnits = _zone.Aoi()->Near(_self.GetUnitId());
+            for (const auto& unit : nearUnits)
             {
                 if (!unit->IsPlayer() || unit->IsCrossingZone() || unit->IsDead())
                 {
@@ -125,7 +127,9 @@ namespace
         {
             // 같은 종류(variant = monsters.csv id)의 산 몬스터만. 적용은 틱이 끝난 뒤(Zone::ApplyAssists).
             const auto self = _self.GetPosition();
-            for (const auto& unit : _zone.Aoi()->Near(_self.GetUnitId()))
+            // 목록을 먼저 받는다 -- 범위 for 의 범위 식에서 잠그면 C++23(P2718)에선 루프 끝까지 격자를 쥔다.
+            const auto nearUnits = _zone.Aoi()->Near(_self.GetUnitId());
+            for (const auto& unit : nearUnits)
             {
                 // Near 는 자기를 포함한다 -- 자기는 이미 대상이 있어 부름을 버리지만, 잠금 한 번을 아끼려고 건너뛴다.
                 if (unit.get() == &_self || unit->GetType() != Unit::EType::Monster || unit->GetVariant() != _self.GetVariant() ||

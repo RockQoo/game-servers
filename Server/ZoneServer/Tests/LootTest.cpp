@@ -284,7 +284,8 @@ namespace
             Tick(start);   // 편입해 격자에 올린다
 
             std::vector<UnitId> loots;
-            for (const auto& unit : _zone.Aoi()->Visible(player->GetUnitId()))
+            const auto visible = _zone.Aoi()->Visible(player->GetUnitId());
+            for (const auto& unit : visible)
             {
                 if (unit->Find<LootComponent>() != nullptr)
                 {

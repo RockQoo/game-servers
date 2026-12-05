@@ -22,9 +22,11 @@ if (-not $buildOk) { Write-Output 'QA: 서버 빌드 실패'; exit 1 }
 if ($warnings -gt 0) { Write-Output "서버 빌드 경고 $warnings 개"; $failed++ }
 
 # 잠금 패턴: 한 식 안의 잠금 두 개(교착 패턴), 같은 칸 여러 번 잠금. 일부러 쓴 줄은 '// lock-ok: 이유'.
-$out = & node (Join-Path $root 'scripts\check-locks.mjs') 2>&1 | Out-String
-Write-Output $out.Trim()
-if ($LASTEXITCODE -ne 0) { $failed++ }
+foreach ($mode in @('--self-test', '')) {
+    $out = & node (Join-Path $root 'scripts\check-locks.mjs') $mode 2>&1 | Out-String
+    Write-Output $out.Trim()
+    if ($LASTEXITCODE -ne 0) { $failed++ }
+}
 
 $tests = @('BaseTests', 'SyncTests', 'MetricsTests', 'TaskTests', 'PacketTests', 'LogTests', 'TimerTests',
            'PipelineTests', 'NetworkTests', 'DbTests', 'WorldTests', 'ZoneTests')

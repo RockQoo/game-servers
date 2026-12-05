@@ -97,7 +97,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   성능·원자성은 같고, 잠금 범위가 함수 안에 고정되며 그 안에서 다른 객체를 잠글 일이 없다. **변수로 받는 잠금(`auto lock = x.WLock();`)은
   두 객체에 걸친 원자 처리에서만** 쓰고 그 자리에 이유를 주석으로 단다(예: `PlayerLoot` 룻 칸을 쥔 채 지갑·가방에 넣기).
   한 식 안에서 서로 다른 객체 잠금 두 개(`a.RLock()->F(b.WLock()->G())`, `a->F(b->G())`)는 교착 패턴이다(재현 `SyncTests` `RwLockedDeathTest`,
-  설명 `Docs/rwlock-read-deadlock.html`) -- 먼저 값을 읽어 지역 변수에 두고 넘긴다. 잠금을 쥔 채 다른 칸 잠금·`Tick`·통지를 부르지 않는다.
+  설명 `Docs/rwlock-read-deadlock.html`) -- 먼저 값을 읽어 지역 변수에 두고 넘긴다. 이 모양과 범위 for 의 범위 식 잠금은
+  `scripts/check-locks.mjs`가 QA에서 찾는다(일부러 쓴 줄은 `// lock-ok: 이유`, 검사기 자체 시험은 `scripts/check-locks-test`). 잠금을 쥔 채 다른 칸 잠금·`Tick`·통지를 부르지 않는다.
   **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
