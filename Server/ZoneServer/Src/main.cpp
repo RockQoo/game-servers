@@ -153,13 +153,13 @@ int main(const int argc, char* argv[])
         // (파일 이름·줄 번호가 메시지에 있다).
         GameData::Load(config.dataDir);
         LOG.Info(ELogCategory::General, "데이터 테이블")
-            .KV("Zones", GetGameData()->GetAll<ZoneDef>().size())
-            .KV("MonsterKinds", GetGameData()->GetAll<MonsterSpec>().size());
+            .KV("Zones", GetGameData().GetAll<ZoneDef>().size())
+            .KV("MonsterKinds", GetGameData().GetAll<MonsterSpec>().size());
 
         // 담당 존은 zones.csv 에 있어야 한다. 좌표 범위는 표에서, 채널은 실행 인자에서.
         for (const auto zoneId : zoneIds)
         {
-            const auto* const def = GetGameData()->Get<ZoneDef>(zoneId);
+            const auto* const def = GetGameData().Get<ZoneDef>(zoneId);
             if (!def)
             {
                 LOG.Error(ELogCategory::Zone, "zones.csv 에 없는 존을 맡으라고 했다").KV("ZoneId", zoneId);

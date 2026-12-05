@@ -4,7 +4,7 @@
 
 #include "Server/Core/Src/Base/CoreException.h"
 
-// 몬스터 표(monsters.csv)와 배치 표(spawns.csv). GameData 를 문자열 표로 읽고 GetGameData()->Get<...> 로 꺼낸다.
+// 몬스터 표(monsters.csv)와 배치 표(spawns.csv). GameData 를 문자열 표로 읽고 GetGameData().Get<...> 로 꺼낸다.
 namespace
 {
     using Common::ZoneId;
@@ -31,9 +31,9 @@ namespace
     TEST_F(MonsterTableTest, ReadsServerColumnsAndIgnoresClientOnlyOnes)
     {
         Load(kMonsters, "zone,monster,count\n");
-        ASSERT_EQ(GetGameData()->GetAll<MonsterSpec>().size(), 2u);
+        ASSERT_EQ(GetGameData().GetAll<MonsterSpec>().size(), 2u);
 
-        const auto* const orc = GetGameData()->Get<MonsterSpec>(2);
+        const auto* const orc = GetGameData().Get<MonsterSpec>(2);
         ASSERT_NE(orc, nullptr);
         EXPECT_EQ(orc->templateId, 2);
         EXPECT_EQ(orc->maxHp, 120);
@@ -45,14 +45,14 @@ namespace
         EXPECT_EQ(orc->bite.damage, 15);
         EXPECT_EQ(orc->dropGold, 12);
         EXPECT_EQ(orc->dropItem, EItemType::Claw);
-        EXPECT_EQ(GetGameData()->Get<MonsterSpec>(3), nullptr);
+        EXPECT_EQ(GetGameData().Get<MonsterSpec>(3), nullptr);
     }
 
     TEST_F(MonsterTableTest, SpawnListInterleavesKindsPerZone)
     {
         Load(kMonsters, "zone,monster,count\n1,1,3\n1,2,1\n2,2,2\n");
 
-        const auto* const zone1 = GetGameData()->Get<ZoneSpawnList>(ZoneId{1});
+        const auto* const zone1 = GetGameData().Get<ZoneSpawnList>(ZoneId{1});
         ASSERT_NE(zone1, nullptr);
         ASSERT_EQ(zone1->monsters.size(), 4u);
         EXPECT_EQ(zone1->monsters[0]->templateId, 1);
@@ -60,15 +60,15 @@ namespace
         EXPECT_EQ(zone1->monsters[2]->templateId, 1);
         EXPECT_EQ(zone1->monsters[3]->templateId, 1);
 
-        EXPECT_EQ(GetGameData()->Get<ZoneSpawnList>(ZoneId{2})->monsters.size(), 2u);
-        EXPECT_EQ(GetGameData()->Get<ZoneSpawnList>(ZoneId{3}), nullptr) << "줄이 없는 존은 몬스터 없이 뜬다";
+        EXPECT_EQ(GetGameData().Get<ZoneSpawnList>(ZoneId{2})->monsters.size(), 2u);
+        EXPECT_EQ(GetGameData().Get<ZoneSpawnList>(ZoneId{3}), nullptr) << "줄이 없는 존은 몬스터 없이 뜬다";
     }
 
     TEST_F(MonsterTableTest, SpawnListPointsAtTheMonsterRow)
     {
         // PostLoad 가 몬스터 id 를 행 주소로 잇는다. MonsterSpawner 가 이 주소를 든다.
         Load(kMonsters, "zone,monster,count\n1,2,1\n");
-        EXPECT_EQ(GetGameData()->Get<ZoneSpawnList>(ZoneId{1})->monsters.front(), GetGameData()->Get<MonsterSpec>(2));
+        EXPECT_EQ(GetGameData().Get<ZoneSpawnList>(ZoneId{1})->monsters.front(), GetGameData().Get<MonsterSpec>(2));
     }
 
     TEST_F(MonsterTableTest, AiColumnPicksTheBehaviorTreeAndDefaultsToMelee)
@@ -81,13 +81,13 @@ namespace
                                        EMonsterAi::Pack, EMonsterAi::Patrol, EMonsterAi::Boss};
         for (uint8_t id = 1; id <= kExpected.size(); ++id)
         {
-            ASSERT_NE(GetGameData()->Get<MonsterSpec>(id), nullptr);
-            EXPECT_EQ(GetGameData()->Get<MonsterSpec>(id)->ai, kExpected[id - 1u]) << "id " << int{id};
+            ASSERT_NE(GetGameData().Get<MonsterSpec>(id), nullptr);
+            EXPECT_EQ(GetGameData().Get<MonsterSpec>(id)->ai, kExpected[id - 1u]) << "id " << int{id};
         }
 
         // ai 열이 없는 표는 전부 melee.
         Load(kMonsters, "zone,monster,count\n");
-        EXPECT_EQ(GetGameData()->Get<MonsterSpec>(1)->ai, EMonsterAi::Melee);
+        EXPECT_EQ(GetGameData().Get<MonsterSpec>(1)->ai, EMonsterAi::Melee);
     }
 
     TEST_F(MonsterTableTest, BadRowsStopWithFileAndLine)

@@ -50,11 +50,11 @@ bool GameData::IsLoaded() noexcept
     return s_instance != nullptr;
 }
 
-const GameData* GetGameData()
+const GameData& GetGameData()
 {
     if (!s_instance)
     {
         throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, "GameData::Load 전에 GetGameData 를 불렀다");
     }
-    return s_instance.get();
+    return *s_instance;
 }

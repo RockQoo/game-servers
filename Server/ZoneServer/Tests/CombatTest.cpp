@@ -435,7 +435,7 @@ namespace
             UnloadAtEnd& operator=(const UnloadAtEnd&) = delete;
             ~UnloadAtEnd() { GameData::Unload(); }
         } const unloadAtEnd;
-        _zone.SpawnMonsters(GetGameData()->Get<ZoneSpawnList>(Common::ZoneId{1})->monsters);
+        _zone.SpawnMonsters(GetGameData().Get<ZoneSpawnList>(Common::ZoneId{1})->monsters);
         const auto& spawner = _zone.Spawner();
         ASSERT_EQ(spawner.GetSlotCount(), 3u);
 

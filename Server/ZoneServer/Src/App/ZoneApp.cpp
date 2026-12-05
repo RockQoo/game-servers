@@ -76,7 +76,7 @@ void ZoneApp::InitProducers()
         runtime.zone = std::make_shared<Zone>(def, *runtime.worldLink);
         runtime.zone->SetFarMoveTicks(_config.farMoveTicks);
         runtime.zone->SetGhostEnabled(_config.ghostRoute != ZoneConfig::EGhostRoute::Off);
-        if (const auto* const spawns = GetGameData()->Get<ZoneSpawnList>(def.zoneId))
+        if (const auto* const spawns = GetGameData().Get<ZoneSpawnList>(def.zoneId))
         {
             runtime.zone->SpawnMonsters(spawns->monsters);
         }

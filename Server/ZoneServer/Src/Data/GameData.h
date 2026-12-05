@@ -6,10 +6,10 @@
 
 // 데이터 테이블(Data/*.csv) 모음. **전역 하나**라 어디서든 꺼내 쓰고, 꺼낸 행은 **읽기 전용(const)** 이다:
 //
-//   GetGameData()->Get<MonsterSpec>(id)          monsters.csv 한 줄. 없으면 nullptr
-//   GetGameData()->Get<ZoneDef>(zoneId)          zones.csv 한 줄(좌표 범위까지 계산된 것)
-//   GetGameData()->Get<ZoneSpawnList>(zoneId)    spawns.csv 를 존마다 모은 것
-//   GetGameData()->GetAll<ZoneDef>()             표 전체(span)
+//   GetGameData().Get<MonsterSpec>(id)          monsters.csv 한 줄. 없으면 nullptr
+//   GetGameData().Get<ZoneDef>(zoneId)          zones.csv 한 줄(좌표 범위까지 계산된 것)
+//   GetGameData().Get<ZoneSpawnList>(zoneId)    spawns.csv 를 존마다 모은 것
+//   GetGameData().GetAll<ZoneDef>()             표 전체(span)
 //
 // 행 타입 하나 = 표 하나다. 행 타입은 `using Key = ...;` 로 찾는 열의 타입을 밝힌다. 없는 표를 Get 하면 컴파일 오류다.
 //
@@ -90,5 +90,5 @@ private:
     SpawnTable _spawns;
 };
 
-// 전역 GameData. GameData::Load 전에 부르면 던진다(nullptr 를 돌려주지 않는다).
-[[nodiscard]] const GameData* GetGameData();
+// 전역 GameData. GameData::Load 전에 부르면 던진다(그래서 참조).
+[[nodiscard]] const GameData& GetGameData();

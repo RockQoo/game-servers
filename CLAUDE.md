@@ -89,7 +89,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   서버 `Data/GameData::Load(dir)`, 클라이언트 `Game/GameData.Load(dir)`(StressBot은 `ZoneLayout.Load`+`PostLoad`)를 화면·네트워크보다
   먼저 부른다. **Load** = 표마다 형식·범위·같은 표 안의 겹침, **PostLoad** = 다 읽은 뒤 표 사이 참조 검사(spawns의 존·몬스터, 클라이언트는
   모델 파일)와 2차 가공(존 좌표 범위, 존별 스폰 순서 `ZoneSpawnList`). 틀리면 파일:줄과 함께 종료 코드 1로 뜨지 않고 전역은 그대로다.
-  쓰는 쪽은 **`GetGameData()->Get<행 타입>(id)`**(클라이언트 `GameData.Instance.Get<T>(id)`) -- 읽기 전용 const 행, 없으면 nullptr.
+  쓰는 쪽은 **`GetGameData().Get<행 타입>(id)`**(클라이언트 `GameData.Instance.Get<T>(id)`) -- 읽기 전용 const 행, 없으면 nullptr.
   행 타입 하나 = 표 하나(`using Key = ...`), 없는 표는 컴파일 오류. 서버 GameData는 `static unique_ptr<const GameData>`, 서버 스레드 전에 읽어 잠금 없이 읽는다.
   존 배치는 `Data/zones.csv`(id·column·row·size, 행 0이 위쪽, 빈 칸 없는 격자, 한 변은 시야 칸 25의 배수) → 서버 `Data/ZoneTable`,
   클라이언트 `Net/ZoneLayout`(Protocol.cs). 실행 인자 담당 존("1,2")도 zones.csv에 있어야 한다. 표를 늘리면 표 클래스(Load·PostLoad·Find·All) + GameData 멤버·Load·PostLoad·Table() 한 줄씩.

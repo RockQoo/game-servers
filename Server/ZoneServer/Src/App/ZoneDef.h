@@ -12,7 +12,7 @@
 // 존 표(zones.csv)에 열이 늘면 여기에 필드가 더 붙기 때문이다(그때 생성자 시그니처를 다시 고치지 않아도 된다).
 struct ZoneDef
 {
-    using Key = Common::ZoneId;   // GetGameData()->Get<ZoneDef>(zoneId)
+    using Key = Common::ZoneId;   // GetGameData().Get<ZoneDef>(zoneId)
 
     Common::ZoneId zoneId;
     float xMin;

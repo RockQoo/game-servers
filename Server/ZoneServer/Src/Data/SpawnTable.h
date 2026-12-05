@@ -11,7 +11,7 @@ namespace Core
 
 class GameData;
 
-// 존 하나에 세울 몬스터(spawns.csv 를 존마다 모아 가공한 것). GetGameData()->Get<ZoneSpawnList>(zoneId).
+// 존 하나에 세울 몬스터(spawns.csv 를 존마다 모아 가공한 것). GetGameData().Get<ZoneSpawnList>(zoneId).
 struct ZoneSpawnList
 {
     using Key = Common::ZoneId;
