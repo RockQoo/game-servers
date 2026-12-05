@@ -654,5 +654,53 @@ namespace
             _zone.Combat().Resolve(_start + at);
         }
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - flame.damage) << "쏜 시전이 남아 다시 쏘면 두 번 맞는다";
+        EXPECT_FALSE(IsCasting(*mage)) << "다른 시전자의 시전 중 표시도 남지 않는다(리뷰 C1-03)";
+        EXPECT_FALSE(IsCasting(*knight));
+    }
+
+    // 시전 처리 중 예외가 나도 아직 끝나지 않은 시전(예외 앞에서 "아직 시전 중"이던 것, 예외 뒤라 처리하지 못한 것)은 사라지지 않고
+    // 제때 쏜다 -- 버리면 그 시전자의 시전 중 표시를 풀 곳이 없어 영영 Casting 으로 거절된다(리뷰 C1-01·R1).
+    // 시전 큐 [화염 폭발 A(아직 시전 중), 관통 찌르기 B(움직여 취소 -- 그 통지에서 던짐), 화염 폭발 C(처리 전)].
+    TEST_F(SkillZoneTest, ExceptionWhileResolvingCastsKeepsTheUnfinishedCasts)
+    {
+        const auto& flame = TestSupport::CsvSkill(SkillId{5});
+        const auto mage = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto knight = AddPlayer(2, 50.0f, 60.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        const auto mage2 = AddPlayer(3, 55.0f, 40.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto target = AddMonster(100, 60.0f, 50.0f);
+        const auto knightTarget = AddMonster(101, 55.0f, 60.0f);
+        const auto target2 = AddMonster(102, 55.0f, 30.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, target->GetUnitId(), flame, _start));
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*knight, knightTarget->GetUnitId(), TestSupport::CsvSkill(SkillId{3}), _start));
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*mage2, target2->GetUnitId(), flame, _start + 200ms));
+        knight->Get<MoveComponent>().WLock()->Teleport(50.0f, 60.0f + Common::kCastMoveTolerance + 1.0f);
+
+        bool thrown = false;
+        _onSkillNotify = [&](const Common::Z2CSkillNotify& notify)
+        {
+            if (notify.phase == ESkillPhase::CastCancel && !thrown)
+            {
+                thrown = true;
+                throw std::bad_alloc{};
+            }
+        };
+        EXPECT_THROW(_zone.Combat().Resolve(_start + 300ms), std::bad_alloc);
+        ASSERT_TRUE(thrown);
+        EXPECT_FALSE(IsCasting(*knight));
+
+        for (auto at = 350ms; at <= 1300ms; at += 50ms)
+        {
+            _zone.Combat().Resolve(_start + at);
+        }
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - flame.damage) << "예외 앞의 아직 시전 중이던 시전은 제때 한 번 쏜다";
+        EXPECT_EQ(HpOf(*target2), kMonsterSpec.maxHp - flame.damage) << "예외 뒤의 처리 못 한 시전도 제때 한 번 쏜다";
+        EXPECT_FALSE(IsCasting(*mage));
+        EXPECT_FALSE(IsCasting(*mage2));
+        EXPECT_FALSE(IsCasting(*knight));
+        EXPECT_TRUE(_zone.Combat().RequestSkill(*mage, target->GetUnitId(), TestSupport::CsvSkill(SkillId{4}), _start + 2000ms))
+            << "남은 시전자가 다시 기술을 쓸 수 있어야 한다";
+        EXPECT_TRUE(_zone.Combat().RequestSkill(*mage2, target2->GetUnitId(), TestSupport::CsvSkill(SkillId{4}), _start + 2000ms));
     }
 }

@@ -369,33 +369,41 @@ void CombatResolver::Resolve(const Clock::time_point now)
     // ── 시전 ── 취소할 것은 취소하고, 때가 된 것은 쏜다(쏜 적중은 바로 아래에서 같은 틱에 들어간다).
     // 잠금 안에서는 버퍼만 바꾼다(_casts 는 빈 채 이전 용량을 받는다). 처리는 잠금 밖에서 제자리로 하고, 아직 시전 중인 것만
     // 앞으로 모아 되돌린다 -- 틱마다 새 벡터를 잡지 않는다(리뷰 C1-08).
-    // 바꾸기 전에 비운다: 지난 처리 중 예외(통지·대상 찾기의 할당)로 끝의 clear 에 못 갔으면 이미 쏜 시전이 남아 있다 -- 그것을
-    // _casts 로 돌려보내면 다음 틱에 다시 쏜다(리뷰 C1-04). 비우면 예외 난 틱의 시전은 사라질 뿐이다(지역 벡터이던 때와 같다).
-    _castsInResolve.clear();
     {
         std::scoped_lock lock(_castMutex);
         _castsInResolve.swap(_casts);
     }
     auto kept = _castsInResolve.begin();
-    for (auto& cast : _castsInResolve)
+    auto cast = _castsInResolve.begin();
+    try
     {
-        if (!ResolveCast(cast, now))
+        for (; cast != _castsInResolve.end(); ++cast)
         {
-            if (&*kept != &cast)
+            if (!ResolveCast(*cast, now))
             {
-                *kept = std::move(cast);
+                if (kept != cast)
+                {
+                    *kept = std::move(*cast);
+                }
+                ++kept;
             }
-            ++kept;
         }
     }
-    _castsInResolve.erase(kept, _castsInResolve.end());
-    if (!_castsInResolve.empty())
+    catch (...)
     {
-        // 그사이 들어온 새 시전보다 앞에(시작 순서대로).
-        std::scoped_lock lock(_castMutex);
-        _casts.insert(_casts.begin(), std::make_move_iterator(_castsInResolve.begin()), std::make_move_iterator(_castsInResolve.end()));
+        // 처리 중 예외(통지·대상 찾기의 할당). 끝난 것(쏨·취소)만 빼고 아직 시전 중인 것 [begin, kept)와 처리 못 한 것 (cast, end)는
+        // 되돌린다 -- 버리면 그 시전자의 시전 중 표시를 풀 곳이 없다(리뷰 C1-01). 던진 시전은 쏘다가 던졌을 수 있어 되돌리지 않는다
+        // (다시 쏘면 두 번 맞는다, 리뷰 C1-04). EndCast 앞에서 던졌어도 표시가 남지 않게 한 번 더 푼다(같은 기술일 때만 푸는 noexcept).
+        if (const auto caster = cast->casterObject.lock())
+        {
+            caster->Get<CombatComponent>().WLock()->EndCast(cast->spec.id);
+        }
+        _castsInResolve.erase(kept, std::next(cast));
+        RequeueCasts();
+        throw;
     }
-    _castsInResolve.clear();
+    _castsInResolve.erase(kept, _castsInResolve.end());
+    RequeueCasts();
 
     // ── 적중 ──
     std::vector<PendingHit> due;
@@ -479,6 +487,17 @@ void CombatResolver::Resolve(const Clock::time_point now)
             }
         }
     }
+}
+
+void CombatResolver::RequeueCasts()
+{
+    if (!_castsInResolve.empty())
+    {
+        // 그사이 들어온 새 시전보다 앞에(시작 순서대로).
+        std::scoped_lock lock(_castMutex);
+        _casts.insert(_casts.begin(), std::make_move_iterator(_castsInResolve.begin()), std::make_move_iterator(_castsInResolve.end()));
+    }
+    _castsInResolve.clear();
 }
 
 bool CombatResolver::ResolveCast(const PendingCast& cast, const Clock::time_point now)

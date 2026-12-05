@@ -716,7 +716,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
             case SkillPhase.CastCancel:
                 skillEffects_.CancelCast(notify.Caster);
-                warnings_.OnNotify(notify.Caster, notify.Skill, notify.Phase, Now);
+                warnings_.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
                 if (mine)
                 {
                     cast_.OnCastCancel();
@@ -738,7 +738,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
         if (!mine)
         {
-            warnings_.OnNotify(notify.Caster, notify.Skill, notify.Phase, Now);
+            warnings_.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
         }
     }
 
@@ -749,7 +749,7 @@ public partial class WorldScreen : Node, IPacketScreen
         if (attacker != myId_)
         {
             othersAttacks_++;
-            if (warnings_.OnResult(attacker, skill, Now) is { } lead)
+            if (warnings_.OnResult(attacker, skill, target, Now) is { } lead)
             {
                 warnedAttacks_++;
                 leadSumMs_ += lead * 1000;

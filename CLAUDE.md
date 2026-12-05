@@ -15,6 +15,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`) |
 | `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
+| `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
 | `Docs/` | 문제 해결 기록(HTML, 한글 목차 `index.html`). 증상 → 진단(덤프) → 이전·개선 구조 → 결과 |
 | `Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
 | `Server/*/Tests/`, `Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Server/Tests/ServerTests.props` |

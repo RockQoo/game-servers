@@ -59,8 +59,10 @@ public sealed class CastLock
 /// 먼저였나. 클라이언트·봇이 같이 쓴다. <b>예고 하나는 공격 한 번에만 짝짓는다</b>(리뷰 R4 -- 전에는 시전자·기술로만 적어 두고 5초 동안
 /// 다시 써서, 출발을 한 번 받고 결과를 두 번 받으면 둘 다 예고된 것으로 세고 둘째의 선행 시간이 부풀었다).
 /// <list type="bullet">
-/// <item>Launch(한 대상 투사체) = 결과 하나. (시전자, 기술)마다 받은 순서대로 줄을 세우고 결과마다 맨 앞 것을 쓰고 지운다(리뷰 R1 --
-///   전에는 하나만 들어 같은 기술 투사체 둘이 결과보다 먼저 날아가면 뒤 Launch 가 앞을 덮어 둘째 결과가 예고 없음이 됐다).</item>
+/// <item>Launch(한 대상 투사체) = 결과 하나. Launch 마다 대상과 예상 도착(받은 시각 + 비행 시간)을 적어 두고, 결과마다 <b>같은 대상</b>의
+///   Launch 중 예상 도착이 가장 이른 것을 쓰고 지운다. 예상 도착 + <see cref="LaunchGrace"/>가 지난 Launch 는 결과가 끝내 안 온 것(대상이
+///   먼저 죽음, 관찰자가 대상 Near 밖, 경계 타격 버림)이라 버린다(리뷰 C1-02·R2 -- 받은 순서 줄이던 때는 이런 Launch 하나가 맨 앞에 남아
+///   뒤 결과가 모두 한 발씩 밀렸다). 같은 기술 투사체 둘이 같이 날아가도(리뷰 R1), 비행 시간이 달라 결과 순서가 뒤집혀도 제 짝을 찾는다.</item>
 /// <item>CastStart(범위 기술) = 같은 시전의 결과 여럿. 시전 결과는 서버 한 틱에 같이 나오고, 경계 너머 대상의 결과만 몇 틱 늦으므로
 ///   첫 결과에서 <see cref="SameCastWindow"/> 안의 결과까지 같은 시전으로 본다(같은 범위 기술의 다음 시전은 쿨다운 4초 이상 뒤).</item>
 /// </list>
@@ -68,8 +70,14 @@ public sealed class CastLock
 /// </summary>
 public sealed class SkillWarnings
 {
-    /// <summary>예고를 받고 이만큼 지나도 결과가 없으면 버린다(초). 시전·비행 시간 상한보다 넉넉하다.</summary>
+    /// <summary>시전 예고를 받고 이만큼 지나도 결과가 없으면 버린다(초). 시전 시간 상한보다 넉넉하다.</summary>
     public const double MaxLead = 5.0;
+
+    /// <summary>
+    /// 투사체 결과가 예상 도착보다 늦어도 되는 폭(초). 서버는 도착 시각 뒤 첫 존 틱(50ms)에 깎고, 경계 너머 대상은 3~4틱 더 늦다.
+    /// 가장 짧은 투사체 쿨다운(마력탄 1초)보다 짧아, 결과 없는 Launch 가 다음 Launch 의 결과를 가져가지 않는다.
+    /// </summary>
+    public const double LaunchGrace = 0.5;
 
     /// <summary>범위 기술 한 번의 결과로 묶는 폭(초). 경계 너머 결과(약 3~4틱 늦음)를 덮고 가장 짧은 범위 쿨다운(4초)보다 훨씬 짧다.</summary>
     public const double SameCastWindow = 0.5;
@@ -77,29 +85,31 @@ public sealed class SkillWarnings
     /// <summary>묵은 예고를 지우는 주기(초).</summary>
     public const double PruneInterval = 1.0;
 
-    // (시전자, 기술) -> 받은 순서대로의 예고. 범위 기술은 늘 하나(새 CastStart 가 바꾼다), 투사체는 날아가는 수만큼.
+    // (시전자, 기술) -> 예고. 범위 기술은 늘 하나(새 CastStart 가 바꾼다), 투사체는 날아가는 수만큼.
     private readonly Dictionary<(long Caster, byte Skill), List<Warning>> warnings_ = [];
     private double nextPruneAt_;
 
-    private record struct Warning(double At, bool ManyResults, double FirstResultAt)
+    // ManyResults = 시전(결과 여럿). 투사체는 Target·ArriveAt(예상 도착)을 쓴다.
+    private record struct Warning(double At, bool ManyResults, double FirstResultAt, long Target, double ArriveAt)
     {
         // 이 예고로 더 짝지을 결과가 없다(시간이 지나 다음 결과도 예고 없음으로 판정될 것).
         public readonly bool IsStale(double now) =>
-            FirstResultAt < 0 ? now - At >= MaxLead : now - FirstResultAt > SameCastWindow;
+            !ManyResults ? now > ArriveAt + LaunchGrace
+            : FirstResultAt < 0 ? now - At >= MaxLead : now - FirstResultAt > SameCastWindow;
     }
 
     /// <summary>들고 있는 예고 수(테스트용).</summary>
     public int Count => warnings_.Values.Sum(list => list.Count);
 
-    /// <summary>남의 시전·투사체 통지 하나.</summary>
-    public void OnNotify(long caster, byte skill, SkillPhase phase, double now)
+    /// <summary>남의 시전·투사체 통지 하나. durationMs 는 통지 그대로(Launch 는 비행 시간).</summary>
+    public void OnNotify(long caster, byte skill, long target, SkillPhase phase, int durationMs, double now)
     {
         Prune(now);
         var key = (caster, skill);
         switch (phase)
         {
             case SkillPhase.CastStart:
-                warnings_[key] = [new Warning(now, ManyResults: true, FirstResultAt: -1)];
+                warnings_[key] = [new Warning(now, ManyResults: true, FirstResultAt: -1, target, ArriveAt: 0)];
                 break;
             case SkillPhase.Launch:
                 if (!warnings_.TryGetValue(key, out var list))
@@ -108,7 +118,7 @@ public sealed class SkillWarnings
                     warnings_[key] = list;
                 }
 
-                list.Add(new Warning(now, ManyResults: false, FirstResultAt: -1));
+                list.Add(new Warning(now, ManyResults: false, FirstResultAt: -1, target, ArriveAt: now + (durationMs / 1000.0)));
                 break;
             case SkillPhase.CastCancel:
                 warnings_.Remove(key);
@@ -117,7 +127,7 @@ public sealed class SkillWarnings
     }
 
     /// <summary>남의 공격 결과 하나. 그 공격의 예고를 먼저 받았으면 몇 초 먼저였는지, 아니면 null.</summary>
-    public double? OnResult(long caster, byte skill, double now)
+    public double? OnResult(long caster, byte skill, long target, double now)
     {
         Prune(now);
         var key = (caster, skill);
@@ -126,31 +136,41 @@ public sealed class SkillWarnings
             return null;
         }
 
-        // 맨 앞부터 MaxLead 가 지난 Launch 는 짝이 끝내 안 온 것 -- 버린다.
-        while (list.Count > 0 && !list[0].ManyResults && now - list[0].At >= MaxLead)
+        if (list.Count > 0 && list[0].ManyResults)
         {
-            list.RemoveAt(0);
+            return OnCastResult(key, list, now);
+        }
+
+        // 투사체: 결과가 끝내 안 온 것을 버리고, 같은 대상 중 예상 도착이 가장 이른 것.
+        list.RemoveAll(warning => warning.IsStale(now));
+        var best = -1;
+        for (var i = 0; i < list.Count; ++i)
+        {
+            if (list[i].Target == target && (best < 0 || list[i].ArriveAt < list[best].ArriveAt))
+            {
+                best = i;
+            }
+        }
+
+        double? lead = null;
+        if (best >= 0)
+        {
+            lead = now - list[best].At;
+            list.RemoveAt(best);
         }
 
         if (list.Count == 0)
         {
             warnings_.Remove(key);
-            return null;
         }
 
+        return lead;
+    }
+
+    private double? OnCastResult((long, byte) key, List<Warning> list, double now)
+    {
         var warning = list[0];
         var lead = now - warning.At;
-        if (!warning.ManyResults)
-        {
-            list.RemoveAt(0);
-            if (list.Count == 0)
-            {
-                warnings_.Remove(key);
-            }
-
-            return lead;
-        }
-
         if (warning.FirstResultAt < 0)
         {
             if (lead >= MaxLead)

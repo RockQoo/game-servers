@@ -228,7 +228,7 @@ public sealed class Bot(int index, string name, Options options)
                     {
                         if (attacker != myId_)
                         {
-                            CountWarned(attacker, packet.Body.Length > 16 ? packet.Body[16] : (byte)0);
+                            CountWarned(attacker, target, packet.Body.Length > 16 ? packet.Body[16] : (byte)0);
                         }
 
                         if (attacker == myId_)
@@ -531,14 +531,14 @@ public sealed class Bot(int index, string name, Options options)
             return;
         }
 
-        warnings_.OnNotify(notify.Caster, notify.Skill, notify.Phase, Now);
+        warnings_.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
     }
 
     // 남의 공격 결과 하나. 그 공격의 예고를 먼저 받았으면 그만큼 미리 본 것이다(예고 하나는 공격 한 번에만 -- SkillWarnings).
-    private void CountWarned(long attacker, byte skill)
+    private void CountWarned(long attacker, long target, byte skill)
     {
         Interlocked.Increment(ref Stats.OthersAttacks);
-        if (warnings_.OnResult(attacker, skill, Now) is { } lead)
+        if (warnings_.OnResult(attacker, skill, target, Now) is { } lead)
         {
             Interlocked.Increment(ref Stats.WarnedAttacks);
             Interlocked.Add(ref Stats.LeadSumMs, (long)(lead * 1000));

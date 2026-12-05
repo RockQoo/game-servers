@@ -163,6 +163,9 @@ private:
     // 시전 하나를 처리한다(취소하거나 때가 됐으면 쏜다). 끝났으면 true, 아직 시전 중이면 false.
     [[nodiscard]] bool ResolveCast(const PendingCast& cast, const Clock::time_point now);
 
+    // _castsInResolve 에 남은 시전(아직 시전 중)을 _casts 맨 앞으로 되돌리고 버퍼를 비운다.
+    void RequeueCasts();
+
     void PushHit(const PendingHit& hit);
     void NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const;
 

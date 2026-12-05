@@ -12,6 +12,8 @@ namespace ClientTests;
 public sealed class SkillWarningsTests
 {
     private const long Caster = 7;
+    private const long Target = 100;
+    private const int FlightMs = 500;   // Run 의 Launch 비행 시간(마력탄 최대 사거리 20 / 속도 40)
 
     private static List<int?> Run(byte skill, params (double T, SkillPhase? Notify)[] events)
     {
@@ -21,11 +23,11 @@ public sealed class SkillWarningsTests
         {
             if (notify is { } phase)
             {
-                tracker.OnNotify(Caster, skill, phase, t);
+                tracker.OnNotify(Caster, skill, Target, phase, FlightMs, t);
             }
             else
             {
-                var lead = tracker.OnResult(Caster, skill, t);
+                var lead = tracker.OnResult(Caster, skill, Target, t);
                 leads.Add(lead is { } l ? (int)Math.Round(l * 1000) : null);
             }
         }
@@ -47,6 +49,52 @@ public sealed class SkillWarningsTests
     {
         var leads = Run(4, (0.0, SkillPhase.Launch), (0.1, SkillPhase.Launch), (0.5, null), (0.6, null));
         CollectionAssert.AreEqual(new int?[] { 500, 500 }, leads);
+    }
+
+    // 대상·비행 시간까지 넣는 판(투사체). 결과 줄의 Target 은 결과의 대상.
+    private static List<int?> RunTargeted(byte skill, params (double T, SkillPhase? Notify, long Target, int DurationMs)[] events)
+    {
+        var tracker = new SkillWarnings();
+        var leads = new List<int?>();
+        foreach (var (t, notify, target, durationMs) in events)
+        {
+            if (notify is { } phase)
+            {
+                tracker.OnNotify(Caster, skill, target, phase, durationMs, t);
+            }
+            else
+            {
+                var lead = tracker.OnResult(Caster, skill, target, t);
+                leads.Add(lead is { } l ? (int)Math.Round(l * 1000) : null);
+            }
+        }
+
+        return leads;
+    }
+
+    // 리뷰 C1-02·R2: 결과가 끝내 오지 않은 Launch(대상이 먼저 죽음, 관찰자가 대상 Near 밖)가 앞에 남아도 뒤 결과가 한 발씩 밀리지 않는다.
+    [TestMethod]
+    public void LaunchWithoutResultDoesNotShiftLaterResults()
+    {
+        var leads = RunTargeted(4, (0.0, SkillPhase.Launch, 100, 500), (1.0, SkillPhase.Launch, 100, 500), (1.5, null, 100, 0),
+                                (2.0, SkillPhase.Launch, 100, 500), (2.5, null, 100, 0));
+        CollectionAssert.AreEqual(new int?[] { 500, 500 }, leads);
+    }
+
+    // 리뷰 R2: 비행 시간이 달라 결과 순서가 Launch 순서와 뒤집혀도(먼 대상 먼저 쏘고 가까운 대상 나중) 제 Launch 와 짝짓는다.
+    [TestMethod]
+    public void ResultsInReverseOrderPairWithTheirOwnLaunch()
+    {
+        var leads = RunTargeted(4, (0.0, SkillPhase.Launch, 100, 800), (0.1, SkillPhase.Launch, 200, 200), (0.3, null, 200, 0), (0.8, null, 100, 0));
+        CollectionAssert.AreEqual(new int?[] { 200, 800 }, leads);
+    }
+
+    // 같은 대상이라도 예상 도착이 이른 것부터(대상이 다가와 둘째 비행이 짧아진 경우).
+    [TestMethod]
+    public void SameTargetResultsPairByExpectedArrival()
+    {
+        var leads = RunTargeted(4, (0.0, SkillPhase.Launch, 100, 800), (0.1, SkillPhase.Launch, 100, 200), (0.3, null, 100, 0), (0.8, null, 100, 0));
+        CollectionAssert.AreEqual(new int?[] { 200, 800 }, leads);
     }
 
     // 범위 시전: 같은 틱 결과 셋 + 경계 너머 0.2초 뒤 하나는 같은 시전, 첫 결과에서 창(0.5초)을 넘긴 결과는 예고 없음.
@@ -78,14 +126,14 @@ public sealed class SkillWarningsTests
         var tracker = new SkillWarnings();
         for (long caster = 1; caster <= 100; ++caster)
         {
-            tracker.OnNotify(caster, 4, SkillPhase.Launch, 0.0);
-            tracker.OnNotify(caster, 5, SkillPhase.CastStart, 0.0);
+            tracker.OnNotify(caster, 4, Target, SkillPhase.Launch, FlightMs, 0.0);
+            tracker.OnNotify(caster, 5, Target, SkillPhase.CastStart, 1000, 0.0);
         }
 
-        tracker.OnResult(1, 5, 1.0);   // 시전 하나는 결과를 받아 창이 열린다
+        tracker.OnResult(1, 5, Target, 1.0);   // 시전 하나는 결과를 받아 창이 열린다
         Assert.AreEqual(200, tracker.Count);
 
-        tracker.OnNotify(999, 4, SkillPhase.Launch, SkillWarnings.MaxLead + 1.0);   // 다른 시전자의 통지 하나가 정리를 부른다
+        tracker.OnNotify(999, 4, Target, SkillPhase.Launch, FlightMs, SkillWarnings.MaxLead + 1.0);   // 다른 시전자의 통지 하나가 정리를 부른다
         Assert.AreEqual(1, tracker.Count);
     }
 }
