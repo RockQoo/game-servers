@@ -2,13 +2,42 @@
 
 #include "World/ZoneRegistry.h"
 
-// 채널 고르기. 존 연결(세션)은 비워 둔다 -- 고르기는 등록된 키와 인원 수만 본다(고스트 주인 확인만 가짜 세션을 쓴다).
+#include "Server/Core/Src/Network/IoWorker.h"
+#include "Server/Core/Src/Network/IPacketHandler.h"
+
+// 채널 고르기. 존 연결(세션)은 비워 둔다 -- 고르기는 등록된 키와 인원 수만 본다(고스트 주인 확인만 소켓 없는 진짜 세션을 쓴다).
 namespace
 {
     using Common::ChannelId;
     using Common::ZoneId;
 
     constexpr int32_t kCapacity = 2;
+
+    // 아무것도 받지 않는 처리기. 시작하지 않은 세션은 이것을 부르지 않는다.
+    class NullPacketHandler final : public Core::IPacketHandler
+    {
+    public:
+        void OnSessionOpened(const Core::Session::SPtr&) override {}
+        void OnPacket(const Core::Session::SPtr&, const Core::PacketHeader&, const std::span<const byte>) override {}
+        void OnClosed(const Core::Session::SPtr&, const std::error_code&) override {}
+    };
+
+    // 소켓 없이(INVALID_SOCKET) 만들고 Start 하지 않은 진짜 Session(리뷰 C1-06). 바이트를 Session 으로 바꿔 읽는 가짜와 달리
+    // Id() 등 세션을 따라가는 함수(RemoveBySession)를 불러도 안전하다. 걸리는 작업이 없어 IoWorker 스레드도 띄우지 않는다.
+    // 워커·처리기는 세션보다 오래 살아야 해서 픽스처 멤버로 세션보다 먼저 둔다.
+    class UnstartedSessions
+    {
+    public:
+        [[nodiscard]] Core::Session::SPtr Make()
+        {
+            return std::make_shared<Core::Session>(_worker, INVALID_SOCKET, ++_lastId, _handler, std::string{});
+        }
+
+    private:
+        Core::IoWorker _worker{0};
+        NullPacketHandler _handler;
+        Core::SessionId _lastId{0};
+    };
 
     class ZoneRegistryTest : public ::testing::Test
     {
@@ -31,6 +60,7 @@ namespace
             return _registry.PickChannel(ZoneId{zone}, ChannelId{preferred}, kCapacity);
         }
 
+        UnstartedSessions _sessions;
         ZoneRegistry _registry;
     };
 
@@ -147,15 +177,9 @@ namespace
     // 옛 연결이 늦게 보낸 조각, 등록 안 된 존은 빈 목록이다.
     TEST_F(ZoneRegistryTest, GhostTargetsFromOnlyAnswerTheOwnerSession)
     {
-        // 세션은 같은지 비교만 하고 따라가지 않는다 -- 서로 다른 주소를 가리키는 shared_ptr 이면 된다(소켓 없이).
-        const auto fakeSession = []
-        {
-            auto owner = std::make_shared<std::byte>();
-            return Core::Session::SPtr(owner, reinterpret_cast<Core::Session*>(owner.get()));
-        };
-        const auto sessionA = fakeSession();
-        const auto sessionB = fakeSession();
-        const auto sessionC = fakeSession();
+        const auto sessionA = _sessions.Make();
+        const auto sessionB = _sessions.Make();
+        const auto sessionC = _sessions.Make();
         const ZoneKey one{ZoneId{1}, ChannelId{1}};
         const ZoneKey two{ZoneId{2}, ChannelId{1}};
         _registry.Add(one, sessionA, 0.0f, 100.0f, 0.0f, 100.0f);
@@ -173,6 +197,11 @@ namespace
         _registry.Add(one, sessionC, 0.0f, 100.0f, 0.0f, 100.0f);   // 존 1 프로세스가 다시 떴다
         EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, sessionA).empty()) << "옛 연결이 늦게 보낸 조각";
         EXPECT_EQ(_registry.FindGhostTargetsFrom(one, sessionC).size(), 1u);
+
+        // 진짜 세션이라 세션을 따라가는(Id()) 정리도 부를 수 있다. 존 1 의 새 연결이 끊기면 존 1 은 대상에서 빠진다.
+        _registry.RemoveBySession(sessionC->Id());
+        EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, sessionC).empty()) << "끊긴 연결의 존은 지워졌다";
+        EXPECT_TRUE(_registry.FindGhostTargets(two).empty()) << "옆 존 1 이 없어 존 2 의 대상도 없다";
     }
 
     // 존 이동: from -1, to +1. from 이 없으면(로그인 뒤 첫 배정) to 만, 등록 안 된 쪽은 무시한다.

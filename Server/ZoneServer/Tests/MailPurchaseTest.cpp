@@ -4,6 +4,7 @@
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
 #include "Player/PlayerMail.h"
+#include "Player/PlayerTask.h"
 #include "Task/ZoneUnitOfWork.h"
 #include "Zone/Zone.h"
 
@@ -161,9 +162,29 @@ namespace
 
 // 우편 만료(MailModel::RemoveExpiredMails). 만료 틱(Player::TickMail)이 쓰기 잠금 한 번 안에서 부르는 묶음 함수를
 // 모델에 바로 대고 본다(리뷰 C1-01). 태스크는 버리는 통(RollbackUnitOfWork)에 받는다 -- 남았는지만 본다.
+// 태스크 수를 세야 하는 곳만 목록을 여는 통(RecordingUnitOfWork)을 쓴다.
 namespace
 {
     constexpr int64_t kNowUt = 1'000;
+
+    // 태스크 목록을 들여다보려고 연다(Core::UnitOfWork 는 목록을 protected 로 둔다). LootTest 와 같은 모양.
+    class RecordingUnitOfWork final : public Core::UnitOfWork
+    {
+    public:
+        RecordingUnitOfWork()
+            : UnitOfWork(1, Core::kInvalidRUID)
+        {
+        }
+
+        [[nodiscard]] const TaskList& GetTasks() const noexcept { return Tasks(); }
+    };
+
+    // 우편 삭제 태스크 수. 상한은 UnitOfWork 하나에 실리는 태스크 수라 Count 가 아니라 이것을 본다(리뷰 C1-03).
+    [[nodiscard]] size_t MailDelTaskCount(const RecordingUnitOfWork& unitOfWork)
+    {
+        return static_cast<size_t>(std::ranges::count(unitOfWork.GetTasks(), static_cast<uint16_t>(Common::ETaskType::MailDel),
+                                                      [](const auto& task) { return task->Kind(); }));
+    }
 
     [[nodiscard]] Common::MailInfo MailEndingAt(const int64_t id, const int64_t endUt)
     {
@@ -182,14 +203,18 @@ namespace
         MailModel mailBox(std::move(mails));
         ASSERT_TRUE(mailBox.HasExpired(kNowUt));
 
-        Core::RollbackUnitOfWork first;
+        RecordingUnitOfWork first;
         EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, first), EErrorCode::Success);
         EXPECT_EQ(mailBox.Count(), kExtra) << "한 틱에는 상한만큼만 지운다";
+        EXPECT_EQ(first.GetTasks().size(), Common::kMaxMailTasksPerUnitOfWork) << "UnitOfWork 하나에 상한만큼만 싣는다";
+        EXPECT_EQ(MailDelTaskCount(first), Common::kMaxMailTasksPerUnitOfWork) << "지운 통마다 삭제 태스크 하나";
         EXPECT_TRUE(mailBox.HasExpired(kNowUt)) << "남은 것도 만료라 다음 틱이 이어서 지운다";
 
-        Core::RollbackUnitOfWork second;
+        RecordingUnitOfWork second;
         EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, second), EErrorCode::Success);
         EXPECT_EQ(mailBox.Count(), 0u);
+        EXPECT_EQ(second.GetTasks().size(), kExtra);
+        EXPECT_EQ(MailDelTaskCount(second), kExtra);
         EXPECT_FALSE(mailBox.HasExpired(kNowUt)) << "비면 다음 만기가 없다";
     }
 
@@ -201,6 +226,10 @@ namespace
 
         Core::RollbackUnitOfWork basic;
         ASSERT_EQ(mailBox.RemoveMail(Common::MailId{1}, basic, false), EErrorCode::Success);
+        // 가장 이른 만기(1번)를 지웠으니 RemoveMail 이 다음 만기를 2번으로 다시 잡았어야 한다(리뷰 C1-02). 못 잡으면 틱마다
+        // HasExpired 가 참이라 헛걸음으로 쓰기 잠금을 잡는다.
+        EXPECT_FALSE(mailBox.HasExpired(kNowUt)) << "남은 2번은 아직 만기 전";
+        EXPECT_TRUE(mailBox.HasExpired(kNowUt + 100)) << "다음 만기는 2번";
 
         Core::RollbackUnitOfWork tick;
         EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, tick), EErrorCode::Success);
@@ -221,5 +250,25 @@ namespace
         EXPECT_FALSE(mailBox.HasExpired(kNowUt)) << "남은 것은 아직 만기 전";
         EXPECT_FALSE(mailBox.HasExpired(kNowUt + 9));
         EXPECT_TRUE(mailBox.HasExpired(kNowUt + 10)) << "다음 만기는 남은 것 중 가장 이른 3번";
+    }
+
+    // 만료 삭제가 든 UnitOfWork 가 실패로 끝나면(Player::RollbackUoW → InsertMail) 지운 우편과 다음 만기가 돌아온다(리뷰 C1-03).
+    // 만료 틱(Player::TickMail)과 같은 모양: 요청 없는 ZoneUnitOfWork 안에서 쓰기 잠금 한 줄로 부른다.
+    TEST_F(MailPurchaseTest, ExpiryRollbackRestoresMailsAndNextExpiry)
+    {
+        const auto player = MakePlayer(0, {MailEndingAt(1, kNowUt - 1), MailEndingAt(2, kNowUt), MailEndingAt(3, kNowUt + 100)});
+        {
+            ZoneUnitOfWork unitOfWork(player.get());
+            ASSERT_EQ(player->GetMailBox()->WLock()->RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, unitOfWork),
+                      EErrorCode::Success);
+            ASSERT_EQ(MailCount(*player), 1u) << "만료된 1·2번을 지웠다";
+            ASSERT_FALSE((*player->GetMailBox())->HasExpired(kNowUt));
+            unitOfWork.SetError(EErrorCode::RequestAborted);
+        }
+        EXPECT_EQ(MailCount(*player), 3u) << "실패로 끝나 지운 우편이 돌아온다";
+        EXPECT_TRUE((*player->GetMailBox())->Contains(Common::MailId{1}));
+        EXPECT_TRUE((*player->GetMailBox())->Contains(Common::MailId{2}));
+        EXPECT_TRUE((*player->GetMailBox())->HasExpired(kNowUt - 1)) << "다음 만기도 1번으로 돌아온다";
+        EXPECT_FALSE((*player->GetMailBox())->HasExpired(kNowUt - 2));
     }
 }

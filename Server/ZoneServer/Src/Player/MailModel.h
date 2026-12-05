@@ -53,12 +53,10 @@ public:
 
     // 만료된 우편을 최대 maxCount 통 지운다(만료 틱). 남은 것은 다음 부를 때 이어서 지운다. 만료된 것이 없으면 Success.
     // 조회와 삭제가 이 함수 안이라 호출부가 잡은 쓰기 잠금 한 번으로 끝난다. 다음 만기는 끝에서 한 번 다시 계산한다.
-    // 실패(불변식이 깨진 경우)는 멈추고 그 오류를 돌려준다 -- SetError는 호출부가 부른다.
+    // 찾은 반복자에서 바로 꺼내므로 지금은 실패할 길이 없어 늘 Success다. 반환형은 다른 변경 함수와 같은 모양으로 둔다
+    // (실패가 생기면 SetError는 호출부가 부른다).
     [[nodiscard]] EErrorCode RemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork);
 
-    // **틱이 매번 먼저 묻는 값이다.** 만기를 그때그때 훑으면 접속자 수 x 통 수 x 틱레이트
-    // 만큼 비교가 도는데, 가장 이른 만기 하나만 들고 있으면 대부분의 틱이 읽기 잠금 한 번과
-    // 비교 한 번으로 끝난다. 통이 늘거나 줄 때만 갱신한다.
     [[nodiscard]] size_t Count() const noexcept { return _mails.size(); }
 
     [[nodiscard]] bool Contains(const Common::MailId mailId) const { return _mails.contains(mailId); }
@@ -66,6 +64,9 @@ public:
     // 우편 전부를 최신(mailId 큰 것)부터. 입장 스냅샷(Z2CPlayerSnapshot)이 쓴다.
     [[nodiscard]] std::vector<Common::MailInfo> Snapshot() const;
 
+    // **틱이 매번 먼저 묻는 값이다.** 만기를 그때그때 훑으면 접속자 수 x 통 수 x 틱레이트
+    // 만큼 비교가 도는데, 가장 이른 만기 하나만 들고 있으면 대부분의 틱이 읽기 잠금 한 번과
+    // 비교 한 번으로 끝난다. 통이 늘거나 줄 때만 갱신한다.
     [[nodiscard]] bool HasExpired(const int64_t nowUt) const noexcept
     {
         return nowUt >= _nextExpireUt;
@@ -73,10 +74,6 @@ public:
 
 private:
     using MailMap = std::unordered_map<Common::MailId, Common::MailInfo>;
-
-    // 만기가 지난 우편 id(순수 조회). RemoveExpiredMails가 같은 잠금 안에서 부른다 -- 밖에 열어 두면 조회와 삭제를
-    // 서로 다른 잠금으로 쪼개 쓸 수 있다.
-    [[nodiscard]] std::vector<Common::MailId> CollectExpiredMailIds(const int64_t nowUt) const;
 
     // 맵에서 빼서 삭제 태스크로 옮기고 지운 통의 만기를 돌려준다. 다음 만기는 다시 계산하지 않는다(호출부가 한다).
     int64_t EraseToTask(const MailMap::iterator it, Core::UnitOfWork& unitOfWork);

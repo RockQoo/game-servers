@@ -87,49 +87,31 @@ int64_t MailModel::EraseToTask(const MailMap::iterator it, Core::UnitOfWork& uni
     return endUt;
 }
 
-std::vector<Common::MailId> MailModel::CollectExpiredMailIds(const int64_t nowUt) const
-{
-    std::vector<Common::MailId> expired;
-    for (const auto& [mailId, info] : _mails)
-    {
-        if (info.endUt <= nowUt)
-        {
-            expired.push_back(mailId);
-        }
-    }
-    return expired;
-}
-
 EErrorCode MailModel::RemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork)
 {
     // 조회와 삭제가 이 함수 하나 안이라 호출부가 잡은 쓰기 잠금 한 번으로 끝난다 -- 그 사이에 BASIC 이
-    // 끼어들 수 없다.
-    const auto expiredIds = CollectExpiredMailIds(nowUt);
-
-    // 비어 있으면 호출부가 HasExpired(읽기 잠금)를 본 뒤 이 쓰기 잠금을 잡기 전에 BASIC 이 먼저 지운 것이다 --
-    // 할 일이 없다(그 RemoveMail 이 다음 만기도 이미 다시 계산했다).
-    const auto removeCount = std::min(expiredIds.size(), maxCount);
-    if (removeCount == 0)
+    // 끼어들 수 없다. 찾은 자리(반복자)에서 바로 꺼내므로 다시 찾지 않는다.
+    // extract 는 꺼낸 원소의 반복자만 무효로 만들어서, 꺼내기 전에 다음 반복자를 받아 두면 이어서 돈다.
+    size_t removed = 0;
+    for (auto it = _mails.begin(); it != _mails.end() && removed < maxCount;)
     {
-        return EErrorCode::Success;
-    }
-
-    // 지울 때마다 다음 만기를 다시 훑지 않고 끝에서 한 번만 한다(만료된 통을 연달아 지우면 매번 그 조건에 걸린다).
-    auto result = EErrorCode::Success;
-    for (const auto mailId : expiredIds | std::views::take(static_cast<std::ptrdiff_t>(removeCount)))
-    {
-        // 방금 같은 잠금 안에서 찾은 id라 없을 수 없다. 없다면 다른 스레드가 아니라 MailModel 자신의 불변식이
-        // 깨진 것이라 조용히 넘기지 않고 오류로 알린다.
-        const auto it = _mails.find(mailId);
-        if (it == _mails.end())
+        const auto next = std::next(it);
+        if (it->second.endUt <= nowUt)
         {
-            result = EErrorCode::MailNotFound;
-            break;
+            EraseToTask(it, unitOfWork);
+            ++removed;
         }
-        EraseToTask(it, unitOfWork);
+        it = next;
     }
-    RecomputeNextExpireUt();
-    return result;
+
+    // 하나도 못 지웠으면 호출부가 HasExpired(읽기 잠금)를 본 뒤 이 쓰기 잠금을 잡기 전에 BASIC 이 먼저 지운 것이다 --
+    // 할 일이 없다(그 RemoveMail 이 다음 만기도 이미 다시 계산했다).
+    // 지울 때마다 다음 만기를 다시 훑지 않고 끝에서 한 번만 한다(만료된 통을 연달아 지우면 매번 그 조건에 걸린다).
+    if (removed > 0)
+    {
+        RecomputeNextExpireUt();
+    }
+    return EErrorCode::Success;
 }
 
 std::vector<Common::MailInfo> MailModel::Snapshot() const
