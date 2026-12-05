@@ -97,6 +97,18 @@ public sealed class SkillWarningsTests
         CollectionAssert.AreEqual(new int?[] { 200, 800 }, leads);
     }
 
+    // 리뷰 C1-01·R1: 결과 없는 Launch(먼 대상, 비행 길게)가 아직 버려지기 전에, 쿨다운 뒤 가까워진 같은 대상에 쏜 다음 Launch 의 결과가 오면
+    // 예상 도착이 결과 시각에 가장 가까운 것(다음 Launch)과 짝짓는다. 가장 이른 예상 도착을 고르던 때는 앞 Launch 와 짝지어 약 1초 부풀었다.
+    [TestMethod]
+    public void ResultAfterLaunchWithoutResultPairsWithTheClosestArrival()
+    {
+        var leads = RunTargeted(4, (0.0, SkillPhase.Launch, 100, 612), (1.0, SkillPhase.Launch, 100, 50), (1.1, null, 100, 0));
+        CollectionAssert.AreEqual(new int?[] { 100 }, leads);
+
+        leads = RunTargeted(4, (0.0, SkillPhase.Launch, 100, 600), (1.0, SkillPhase.Launch, 100, 50), (1.05, null, 100, 0));
+        CollectionAssert.AreEqual(new int?[] { 50 }, leads);
+    }
+
     // 범위 시전: 같은 틱 결과 셋 + 경계 너머 0.2초 뒤 하나는 같은 시전, 첫 결과에서 창(0.5초)을 넘긴 결과는 예고 없음.
     [TestMethod]
     public void AreaCastPairsResultsWithinTheSameCastWindow()

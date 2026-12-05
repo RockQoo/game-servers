@@ -393,13 +393,19 @@ void CombatResolver::Resolve(const Clock::time_point now)
     {
         // 처리 중 예외(통지·대상 찾기의 할당). 끝난 것(쏨·취소)만 빼고 아직 시전 중인 것 [begin, kept)와 처리 못 한 것 (cast, end)는
         // 되돌린다 -- 버리면 그 시전자의 시전 중 표시를 풀 곳이 없다(리뷰 C1-01). 던진 시전은 쏘다가 던졌을 수 있어 되돌리지 않는다
-        // (다시 쏘면 두 번 맞는다, 리뷰 C1-04). EndCast 앞에서 던졌어도 표시가 남지 않게 한 번 더 푼다(같은 기술일 때만 푸는 noexcept).
-        if (const auto caster = cast->casterObject.lock())
-        {
-            caster->Get<CombatComponent>().WLock()->EndCast(cast->spec.id);
-        }
+        // (다시 쏘면 두 번 맞는다, 리뷰 C1-04). 던진 시전의 표시는 한 번 더 푼다(같은 기술일 때만 푸는 noexcept) -- 지금 할당하는 곳
+        // (CastCancel 통지, Fire 의 대상 찾기·RequestArea)은 모두 ResolveCast 의 EndCast 뒤라, 이 줄이 실제로 푸는 것은 EndCast 앞의
+        // 잠금 예외뿐이고 뒤에 EndCast 앞에서 던지는 곳이 생겨도 표시가 남지 않게 둔 방어다.
+        // 순서: 끝난 시전 [kept, cast]를 먼저 빼고 되돌린 뒤 푼다. EndCast 의 WLock 이 던져도 이미 쏜 시전이 _castsInResolve 에 남아
+        // 다음 틱에 다시 나가지 않는다(리뷰 C1-03). 잠금 예외는 일부러 만들 수 없어 이 순서는 TC 가 없다.
+        const std::weak_ptr<Unit> thrownCaster = cast->casterObject;
+        const Common::SkillId thrownSkill = cast->spec.id;
         _castsInResolve.erase(kept, std::next(cast));
         RequeueCasts();
+        if (const auto caster = thrownCaster.lock())
+        {
+            caster->Get<CombatComponent>().WLock()->EndCast(thrownSkill);
+        }
         throw;
     }
     _castsInResolve.erase(kept, _castsInResolve.end());

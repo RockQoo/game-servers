@@ -60,7 +60,8 @@ public sealed class CastLock
 /// 다시 써서, 출발을 한 번 받고 결과를 두 번 받으면 둘 다 예고된 것으로 세고 둘째의 선행 시간이 부풀었다).
 /// <list type="bullet">
 /// <item>Launch(한 대상 투사체) = 결과 하나. Launch 마다 대상과 예상 도착(받은 시각 + 비행 시간)을 적어 두고, 결과마다 <b>같은 대상</b>의
-///   Launch 중 예상 도착이 가장 이른 것을 쓰고 지운다. 예상 도착 + <see cref="LaunchGrace"/>가 지난 Launch 는 결과가 끝내 안 온 것(대상이
+///   Launch 중 예상 도착이 결과 시각에 가장 가까운 것(|결과 시각 - 예상 도착| 최소)을 쓰고 지운다(리뷰 C1-01 -- 가장 이른 것을 고르던 때는
+///   결과 없는 Launch 가 아직 남아 있으면 다음 Launch 의 결과를 가져가 선행 시간이 약 1초 부풀었다). 예상 도착 + <see cref="LaunchGrace"/>가 지난 Launch 는 결과가 끝내 안 온 것(대상이
 ///   먼저 죽음, 관찰자가 대상 Near 밖, 경계 타격 버림)이라 버린다(리뷰 C1-02·R2 -- 받은 순서 줄이던 때는 이런 Launch 하나가 맨 앞에 남아
 ///   뒤 결과가 모두 한 발씩 밀렸다). 같은 기술 투사체 둘이 같이 날아가도(리뷰 R1), 비행 시간이 달라 결과 순서가 뒤집혀도 제 짝을 찾는다.</item>
 /// <item>CastStart(범위 기술) = 같은 시전의 결과 여럿. 시전 결과는 서버 한 틱에 같이 나오고, 경계 너머 대상의 결과만 몇 틱 늦으므로
@@ -75,7 +76,9 @@ public sealed class SkillWarnings
 
     /// <summary>
     /// 투사체 결과가 예상 도착보다 늦어도 되는 폭(초). 서버는 도착 시각 뒤 첫 존 틱(50ms)에 깎고, 경계 너머 대상은 3~4틱 더 늦다.
-    /// 가장 짧은 투사체 쿨다운(마력탄 1초)보다 짧아, 결과 없는 Launch 가 다음 Launch 의 결과를 가져가지 않는다.
+    /// 결과 없는 Launch 를 지우는 시한일 뿐 짝짓기가 맞는 조건은 아니다: 결과는 제 예상 도착 뒤에 오므로(그 차이 d >= 0), 앞 Launch 의
+    /// 예상 도착이 제 예상 도착보다 이르면 앞 것과의 차이는 늘 d 보다 커서 가장 가까운 것이 제 짝이다. 같은 기술의 다음 Launch 는 쿨다운
+    /// 뒤라 최대 비행(마력탄 (20 + 1.5 + 3) / 40 = 약 0.61초)이 쿨다운(1초)보다 짧으면 앞 Launch 의 예상 도착이 늘 더 이르다.
     /// </summary>
     public const double LaunchGrace = 0.5;
 
@@ -141,12 +144,12 @@ public sealed class SkillWarnings
             return OnCastResult(key, list, now);
         }
 
-        // 투사체: 결과가 끝내 안 온 것을 버리고, 같은 대상 중 예상 도착이 가장 이른 것.
+        // 투사체: 결과가 끝내 안 온 것을 버리고, 같은 대상 중 예상 도착이 결과 시각에 가장 가까운 것.
         list.RemoveAll(warning => warning.IsStale(now));
         var best = -1;
         for (var i = 0; i < list.Count; ++i)
         {
-            if (list[i].Target == target && (best < 0 || list[i].ArriveAt < list[best].ArriveAt))
+            if (list[i].Target == target && (best < 0 || Math.Abs(now - list[i].ArriveAt) < Math.Abs(now - list[best].ArriveAt)))
             {
                 best = i;
             }
