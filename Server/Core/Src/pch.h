@@ -35,6 +35,7 @@
 #include <expected>
 #include <execution>
 #include <filesystem>
+#include <flat_map>
 #include <format>
 #include <fstream>
 #include <functional>

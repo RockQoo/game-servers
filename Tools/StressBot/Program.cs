@@ -25,16 +25,19 @@ try
         ? monsters.Rows.Where(row => row.Text("ai") == "dummy").Select(row => row.Int("id", 1, 255)).ToHashSet()
         : [];
 
-    // 직업도 같은 Data/classes.csv. 봇은 번호대로 번갈아 고른다(짝수 기사, 홀수 마법사). 모델 파일 검사(PostLoad)는 클라이언트만 한다.
-    Bot.Classes = GameClient.Net.ClassTable.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "classes.csv")))
-        .Rows.Values.OrderBy(spec => spec.Id).ToList();
+    // 직업도 같은 Data/classes.csv, 기술은 Data/skills.csv. 봇은 번호대로 번갈아 고른다(짝수 기사, 홀수 마법사).
+    // PostLoad 는 기술 수치만 채운다(모델 파일 검사는 클라이언트만 한다).
+    var skills = GameClient.Net.SkillTable.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "skills.csv")));
+    var classes = GameClient.Net.ClassTable.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "classes.csv")));
+    classes.PostLoad(skills, null);
+    Bot.Classes = classes.Rows.Values.OrderBy(spec => spec.Id).ToList();
 }
 catch (InvalidDataException ex)
 {
     Console.Error.WriteLine($"[stress] 데이터 테이블 오류: {ex.Message}");
     return 1;
 }
-Console.WriteLine($"[stress] 서버 {options.Server}, 봇 {options.Bots}개, {options.Duration}초, 접두사 {options.Prefix}, 초당 접속 {options.RampPerSecond}");
+Console.WriteLine($"[stress] 서버 {options.Server}, 봇 {options.Bots}개, {options.Duration}초, 접두사 {options.Prefix}, 초당 접속 {options.RampPerSecond}, 기술 {options.Skills}");
 
 // 끝낼 때는 두 단계다: 새 요청을 멈추고(stopActing) 2초 동안 남은 결과를 받은 뒤 연결을 닫는다(stop).
 using var stopActing = new CancellationTokenSource(TimeSpan.FromSeconds(options.Duration));
@@ -118,7 +121,9 @@ static string Line(List<Bot> bots, Options options) =>
     $"conn={Stats.Connected} login={Stats.LoggedIn} entered={Stats.Entered} drop={Stats.Disconnected} " +
     $"in={Stats.PacketsIn} bytesIn={Stats.BytesIn} attackNotifies={Stats.AttackNotifies} out={Stats.PacketsOut} handoffs={Stats.Handoffs} attacks={Stats.Attacks} hits={Stats.Hits} " +
     $"kills={Stats.Kills} deaths={Stats.Deaths} loots={Stats.LootsSeen} pickups={Stats.PickupsSent} " +
-    $"gold={Stats.PickedGold} items={Stats.PickedItems}";
+    $"gold={Stats.PickedGold} items={Stats.PickedItems} " +
+    $"skillNotifies={Stats.SkillNotifies} castsCanceled={Stats.CastsCanceled} othersAttacks={Stats.OthersAttacks} warned={Stats.WarnedAttacks} " +
+    $"leadMs={(Stats.WarnedAttacks > 0 ? (double)Stats.LeadSumMs / Stats.WarnedAttacks : 0):F0}";
 
 static string Join<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, long> map) where TKey : notnull =>
     map.IsEmpty ? "-" : string.Join(", ", map.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}:{pair.Value}"));
@@ -127,7 +132,7 @@ namespace StressBot
 {
     public sealed record Options(
         string Server, int Bots, int Duration, string Prefix, string Password, double RampPerSecond,
-        double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir)
+        double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir, string Skills)
     {
         public static Options Parse(string[] args)
         {
@@ -146,7 +151,9 @@ namespace StressBot
                 double.Parse(Value("stall", "3")),
                 double.Parse(Value("cross", "0.2")),
                 !args.Contains("--no-chat"),
-                Value("data", FindDataDir()));
+                Value("data", FindDataDir()),
+                // all = 직업 기술 셋 다(시전 중엔 서서 기다린다), basic = 기본 공격(첫 기술)만 -- 통지 형식 변화와 새 행동의 비용을 나눠 잰다.
+                Value("skills", "all") is "basic" ? "basic" : "all");
         }
 
         // 저장소 Data/. 지금 폴더나 실행 파일 폴더에서 위로 올라가며 찾는다(dotnet run 은 저장소 뿌리에서, exe 는 bin 아래에서 뜬다).

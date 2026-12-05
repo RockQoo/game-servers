@@ -28,6 +28,7 @@ public enum PacketId : ushort
     Z2CAttackRejected = 1011,
     Z2CRespawnNotify = 1012,
     Z2CPlayerSnapshot = 1013,
+    Z2CSkillNotify = 1014,
 
     C2WLogin = 2001,
     W2CLogin = 3002,
@@ -71,12 +72,12 @@ public static class Packets
         return body;
     }
 
-    /// <summary>C2ZAttack: 대상 unitId(int64) + 기술(uint8).</summary>
-    public static byte[] Attack(long target, Skill skill)
+    /// <summary>C2ZAttack: 대상 unitId(int64) + 기술(uint8, skills.csv id). 대상 없는 기술(자기 둘레 원)은 대상 0.</summary>
+    public static byte[] Attack(long target, byte skill)
     {
         var body = new byte[9];
         BinaryPrimitives.WriteInt64LittleEndian(body, target);
-        body[8] = (byte)skill;
+        body[8] = skill;
         return body;
     }
 
@@ -394,20 +395,44 @@ public static class Packets
     /// Z2CAttackNotify 뒤의 16바이트: 서버가 사거리 판정에 쓴 공격자·대상 위치(float x, y 둘). 경계 너머 대상이면 대상 위치는
     /// 서버가 본 고스트 위치다. 화면 위치와 나란히 그려 "서버는 어디서 맞았다고 봤나"를 본다. 옛 서버(25바이트)면 false.
     /// </summary>
-    public static bool TryReadAttackPositions(ReadOnlySpan<byte> body, out Skill skill, out (float X, float Y) attackerAt, out (float X, float Y) targetAt)
+    public static bool TryReadAttackPositions(ReadOnlySpan<byte> body, out byte skill, out (float X, float Y) attackerAt, out (float X, float Y) targetAt)
     {
-        skill = Skill.Melee;
+        skill = 0;
         attackerAt = targetAt = default;
         if (body.Length < 41)
         {
             return false;
         }
 
-        skill = (Skill)body[16];
+        skill = body[16];
         attackerAt = (BinaryPrimitives.ReadSingleLittleEndian(body[25..]), BinaryPrimitives.ReadSingleLittleEndian(body[29..]));
         targetAt = (BinaryPrimitives.ReadSingleLittleEndian(body[33..]), BinaryPrimitives.ReadSingleLittleEndian(body[37..]));
         return true;
     }
+
+    /// <summary>
+    /// Z2CSkillNotify: caster(8) + target(8) + skill(1) + phase(1) + durationMs(4) + casterAt(8) + aimAt(8) = 38바이트.
+    /// 시전 시작·취소, 투사체 출발을 시전자 둘레에 알린다(판정 결과는 평소 Z2CAttackNotify).
+    /// </summary>
+    public static bool TryReadSkillNotify(ReadOnlySpan<byte> body, out SkillNotify notify)
+    {
+        notify = default;
+        if (body.Length < 38)
+        {
+            return false;
+        }
+
+        notify = new SkillNotify(
+            BinaryPrimitives.ReadInt64LittleEndian(body), BinaryPrimitives.ReadInt64LittleEndian(body[8..]), body[16], (SkillPhase)body[17],
+            BinaryPrimitives.ReadInt32LittleEndian(body[18..]),
+            (BinaryPrimitives.ReadSingleLittleEndian(body[22..]), BinaryPrimitives.ReadSingleLittleEndian(body[26..])),
+            (BinaryPrimitives.ReadSingleLittleEndian(body[30..]), BinaryPrimitives.ReadSingleLittleEndian(body[34..])));
+        return true;
+    }
+
+    /// <summary><see cref="TryReadSkillNotify"/>가 읽은 값. Target 0 = 대상 없는 기술(자기 둘레 원).</summary>
+    public readonly record struct SkillNotify(
+        long Caster, long Target, byte Skill, SkillPhase Phase, int DurationMs, (float X, float Y) CasterAt, (float X, float Y) AimAt);
 
     /// <summary>Z2CAttackRejected: target(8) + skill(1) + reason(1).</summary>
     public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out byte reason) => TryReadAttackRejected(body, out _, out reason);
@@ -553,13 +578,6 @@ public enum UnitKind : byte
     Loot = 2,
 }
 
-/// <summary>서버 <c>Common::ESkill</c>.</summary>
-public enum Skill : byte
-{
-    Melee = 0,
-    Ranged = 1,
-}
-
 /// <summary>서버 <c>Common::EItemType</c>. 룻의 variant 0은 골드다.</summary>
 public enum ItemType : ushort
 {
@@ -625,12 +643,18 @@ public static class Pickup
 }
 
 /// <summary>
-/// 전투 상수. 기술 수치(사거리·쿨다운·피해)는 직업마다 classes.csv 에 있다(<see cref="ClassSpec"/>, 서버와 같은 파일).
+/// 전투 상수. 기술 수치(모양·사거리·시전·쿨다운·피해)는 skills.csv 에 있다(<see cref="SkillSpec"/>, 서버와 같은 파일).
 /// </summary>
 public static class Skills
 {
     /// <summary>서버 <c>Common::kGhostRangeSlack</c>. 경계 너머(다른 존) 대상은 사거리에 이만큼 더해 판정한다.</summary>
     public const float GhostRangeSlack = 3f;
+
+    /// <summary>서버 <c>Common::kClientLagSlack</c>(최대 이동 속도 30 x 50ms). 플레이어 공격은 사거리·모양에 이만큼 더해 판정한다.</summary>
+    public const float ClientLagSlack = ClassTable.MaxMoveSpeed * 0.05f;
+
+    /// <summary>서버 <c>Common::kCastMoveTolerance</c>. 시전 중 이보다 많이 움직이면 서버가 시전을 취소한다.</summary>
+    public const float CastMoveTolerance = 0.25f;
 }
 
 /// <summary>서버 <c>Common::EErrorCode</c> 중 로그인에 쓰는 값의 설명.</summary>

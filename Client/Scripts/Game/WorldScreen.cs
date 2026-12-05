@@ -12,7 +12,8 @@ namespace GameClient.Game;
 /// 확인하는 것: ① 이동(<c>C2ZMove</c>)이 존을 거쳐 <c>Z2CMoveNotify</c>로 돌아오는지(HUD의 "서버 확인 좌표"),
 /// ② 존 경계를 넘으면 핸드오프가 일어나 <c>Z2CEnterZoneNotify</c>가 새 존 번호로 오는지,
 /// ③ 시야(AOI) 안의 다른 플레이어와 몬스터가 보이는지(<c>Z2CUnitAppear</c>/<c>Z2CUnitDisappear</c>), ④ 같은 존 채팅이 오가는지,
-/// ⑤ 공격(1 근거리, 2 원거리)이 서버 판정을 거쳐 <c>Z2CAttackNotify</c>로 돌아오는지.
+/// ⑤ 기술(키 1·2·3, 직업마다 skills.csv 기술 세 개)이 서버 판정을 거쳐 <c>Z2CAttackNotify</c>로 돌아오는지, 시전·투사체가
+/// <c>Z2CSkillNotify</c>로 미리 보이는지(바닥 예고·날아가는 구, <see cref="SkillEffects"/>).
 /// </para>
 ///
 /// <para>
@@ -31,6 +32,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private const double HeartbeatInterval = 1.0;    // 서 있어도 좌표를 다시 알리는 주기
     private const double PingInterval = 1.0;
     private const double AutoAttackInterval = 0.2;   // 자동 공격이 대상을 다시 고르는 주기
+    private const double StandStillBeforeCast = 0.15; // 자동 공격이 시전 기술을 쓰기 전에 서 있어야 하는 시간(서버 틱 50ms x 3)
     private const double PickupRetryInterval = 0.5;  // 같은 룻에 줍기를 다시 보내기까지(결과를 기다리는 동안)
     private const float LootDetourRange = 25f;       // 자동 순회가 길을 벗어나 주우러 가는 거리
     private const double ViewRefreshGrace = 0.5;     // 존이 바뀐 뒤 새 존이 다시 보내 주기를 기다리는 시간(그 뒤 안 온 것은 지운다)
@@ -42,7 +44,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private readonly Main main_;
     private readonly LoginInfo login_;
-    private readonly ClassSpec myClass_;   // 내 직업(classes.csv): 최대 HP·이동 속도(단위/초)·기본 공격·모델
+    private readonly ClassSpec myClass_;   // 내 직업(classes.csv): 최대 HP·이동 속도(단위/초)·기술(skills.csv)·모델
     private readonly Dictionary<long, Remote> others_ = [];
     private readonly Dictionary<long, (LootView View, float X, float Y, ItemType Type)> loots_ = [];
     private readonly Dictionary<long, double> pickupSentAt_ = [];
@@ -56,7 +58,18 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly HashSet<long> ghostsSeen_ = [];   // 내 존이 아닌 곳(경계 너머)에 있을 때 본 유닛
     private readonly HashSet<long> unconfirmed_ = [];  // 존이 바뀐 뒤 새 존이 아직 다시 보내 주지 않은 유닛
     private double unconfirmedUntil_;
-    private readonly double[] skillReadyAt_ = [0, 0];
+    private readonly double[] skillReadyAt_ = new double[ClassTable.MaxSkills];   // 기술 칸(키 1·2·3)마다 다시 쓸 수 있는 시각
+    private double castingUntil_;
+    private double steppedAt_ = -10;   // 마지막으로 내 위치를 옮긴 시각. 막 멈춘 직후엔 마지막 이동이 서버 틱에 아직 안 들어갔다   // 내 시전이 끝나는 시각(서버 통지로 맞춘다). 그 전엔 다른 기술을 보내지 않는다(서버가 Casting 으로 거절)
+
+    // 화면 동기 측정: 다른 유닛의 공격 결과(Z2CAttackNotify)가 오기 전에 그 기술의 시전·투사체 통지를 먼저 받았나, 얼마나 먼저였나.
+    // 시전자 -> (기술, 받은 시각). 범위 기술은 한 통지에 결과가 여럿 온다.
+    private readonly Dictionary<long, (byte Skill, double At)> warnings_ = [];
+    private int skillNotifies_;
+    private int othersAttacks_;
+    private int warnedAttacks_;
+    private double leadSumMs_;
+    private int myCastsCanceled_;
     private readonly List<uint> zonesVisited_ = [];
     private readonly Stopwatch clock_ = Stopwatch.StartNew();
 
@@ -64,6 +77,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private Node3D actors_ = null!;
     private AoiOverlay aoi_ = null!;
     private CombatOverlay combat_ = null!;
+    private SkillEffects skillEffects_ = null!;
     private bool pvp_;   // P: 다른 플레이어도 공격 대상에 넣는다
     private CharacterView? mine_;
     private Hud hud_ = null!;
@@ -142,6 +156,8 @@ public partial class WorldScreen : Node, IPacketScreen
         world.AddChild(aoi_);
         combat_ = new CombatOverlay(WorldScale, myClass_);
         world.AddChild(combat_);
+        skillEffects_ = new SkillEffects(WorldScale);
+        world.AddChild(skillEffects_);
         actors_ = new Node3D();
         world.AddChild(actors_);
         camera_ = new Camera3D { Fov = 55 };
@@ -149,7 +165,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
         hud_ = new Hud(this, main_, login_);
         AddChild(hud_);
-        hud_.AddSystemLine($"{login_.Name}({myClass_.Name})(으)로 로그인했습니다. 기본 공격은 {myClass_.AttackName}({(myClass_.Attack == Skill.Melee ? 1 : 2)}). 존 배정을 기다립니다...");
+        hud_.AddSystemLine($"{login_.Name}({myClass_.Name})(으)로 로그인했습니다. 기술 {SkillKeys()}. 존 배정을 기다립니다...");
         main_.Summary = () => entered_ ? BuildSummary() : null;
         UpdateCamera(1f);
     }
@@ -211,6 +227,14 @@ public partial class WorldScreen : Node, IPacketScreen
                 {
                     var hasPositions = Packets.TryReadAttackPositions(packet.Body, out var skill, out var attackerAt, out var targetAt);
                     OnAttack(attacker, target, damage, targetHp, skill, hasPositions ? (attackerAt, targetAt) : null);
+                }
+
+                break;
+
+            case PacketId.Z2CSkillNotify:
+                if (Packets.TryReadSkillNotify(packet.Body, out var skillNotify))
+                {
+                    OnSkillNotify(skillNotify);
                 }
 
                 break;
@@ -663,9 +687,73 @@ public partial class WorldScreen : Node, IPacketScreen
         return best;
     }
 
-    private void OnAttack(long attacker, long target, int damage, int targetHp, Skill skill,
+    /// <summary>시전 시작·취소, 투사체 출발. 바닥 예고와 투사체를 그리고, 다른 유닛 것이면 화면 동기 측정에 적어 둔다.</summary>
+    private void OnSkillNotify(Packets.SkillNotify notify)
+    {
+        skillNotifies_++;
+        var spec = GameData.Instance.Get<SkillSpec>(notify.Skill);
+        var mine = notify.Caster == myId_;
+        switch (notify.Phase)
+        {
+            case SkillPhase.CastStart:
+                if (spec is { } cast)
+                {
+                    skillEffects_.ShowCast(notify.Caster, cast, notify.CasterAt, notify.AimAt, notify.DurationMs / 1000.0);
+                }
+
+                if (mine)
+                {
+                    castingUntil_ = Now + (notify.DurationMs / 1000.0);
+                    if (!tour_ && !main_.Options.Fight)
+                    {
+                        hud_.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 시전 중 ({notify.DurationMs / 1000.0:0.0#}초, 움직이면 취소)");
+                    }
+                }
+
+                break;
+
+            case SkillPhase.CastCancel:
+                skillEffects_.CancelCast(notify.Caster);
+                warnings_.Remove(notify.Caster);
+                if (mine)
+                {
+                    castingUntil_ = 0;
+                    myCastsCanceled_++;
+                    if (!tour_ && !main_.Options.Fight)
+                    {
+                        hud_.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 시전이 취소되었습니다.");
+                    }
+                }
+
+                return;
+
+            case SkillPhase.Launch:
+                var from = ViewOf(notify.Caster)?.Position ?? ToWorld(notify.CasterAt.X, notify.CasterAt.Y);
+                var target = notify.Target;
+                skillEffects_.ShowProjectile(from, ToWorld(notify.AimAt.X, notify.AimAt.Y), () => ViewOf(target)?.Position, notify.DurationMs / 1000.0);
+                break;
+        }
+
+        if (!mine)
+        {
+            warnings_[notify.Caster] = (notify.Skill, Now);
+        }
+    }
+
+    private void OnAttack(long attacker, long target, int damage, int targetHp, byte skill,
                           ((float X, float Y) From, (float X, float Y) To)? server)
     {
+        // 화면 동기 측정: 다른 유닛의 공격 결과마다, 같은 기술의 예고(시전·투사체 통지)를 먼저 받았으면 그만큼 미리 본 것이다.
+        if (attacker != myId_)
+        {
+            othersAttacks_++;
+            if (warnings_.TryGetValue(attacker, out var warned) && warned.Skill == skill && Now - warned.At < 5)
+            {
+                warnedAttacks_++;
+                leadSumMs_ += (Now - warned.At) * 1000;
+            }
+        }
+
         // 모습: 때린 쪽은 대상을 보고 공격, 맞은 쪽은 피해 숫자와 움찔(0이면 SetHp가 쓰러뜨린다).
         var attackerView = ViewOf(attacker);
         var targetView = ViewOf(target);
@@ -682,7 +770,8 @@ public partial class WorldScreen : Node, IPacketScreen
         targetView?.PlayHit(damage, mine: target == myId_);
 
         // 바닥에: 화면의 두 캐릭터 사이(흰 선)와 서버가 판정에 쓴 두 위치(초록). 어긋난 만큼이 화면과 서버의 차이다.
-        combat_.ShowAttack(attackerView?.Position, targetView?.Position, server, skill);
+        var skillSpec = GameData.Instance.Get<SkillSpec>(skill);
+        combat_.ShowAttack(attackerView?.Position, targetView?.Position, server, skillSpec?.IsProjectile ?? false);
 
         if (attacker == myId_)
         {
@@ -709,12 +798,14 @@ public partial class WorldScreen : Node, IPacketScreen
                 if (server is { } s)
                 {
                     var distance = MathF.Sqrt(((s.To.X - s.From.X) * (s.To.X - s.From.X)) + ((s.To.Y - s.From.Y) * (s.To.Y - s.From.Y)));
+                    var range = skillSpec?.Range ?? 0f;
                     judged = across
-                        ? $" · 서버 판정 거리 {distance:F1} (사거리 {myClass_.AttackRange:F0} + 경계 여유 {Skills.GhostRangeSlack:F0}, 존 {ZoneLayout.ZoneIdOf(s.To.X, s.To.Y)})"
-                        : $" · 서버 판정 거리 {distance:F1} (사거리 {myClass_.AttackRange:F0})";
+                        ? $" · 서버 판정 거리 {distance:F1} (사거리 {range:0.#} + 경계 여유 {Skills.GhostRangeSlack:F0}, 존 {ZoneLayout.ZoneIdOf(s.To.X, s.To.Y)})"
+                        : $" · 서버 판정 거리 {distance:F1} (사거리 {range:0.#})";
                 }
 
-                hud_.AddSystemLine(targetHp == 0 ? $"{who}에게 {damage} 피해, 쓰러뜨렸습니다.{judged}" : $"{who}에게 {damage} 피해 (남은 HP {targetHp}){judged}");
+                var name = skillSpec?.Name ?? "공격";
+                hud_.AddSystemLine(targetHp == 0 ? $"{name}: {who}에게 {damage} 피해, 쓰러뜨렸습니다.{judged}" : $"{name}: {who}에게 {damage} 피해 (남은 HP {targetHp}){judged}");
             }
         }
         else if (target == myId_)
@@ -767,21 +858,35 @@ public partial class WorldScreen : Node, IPacketScreen
     /// <summary>머리 위 이름 옆의 직업 표시(" [기사]"). 모르면 빈 문자열.</summary>
     private static string ClassTag(ClassSpec? spec) => spec is { } known ? $" [{known.Name}]" : string.Empty;
 
+    /// <summary>"1 베기 · 2 휩쓸기 · 3 관통 찌르기".</summary>
+    private string SkillKeys() => string.Join(" · ", myClass_.Skills.Select((skill, index) => $"{index + 1} {skill.Name}"));
+
     /// <summary>
-    /// 사거리 안의 가장 가까운 산 몬스터에게 내 직업의 기본 공격을 보낸다. 판정은 서버가 한다 --
-    /// 여기서 거르는 것은 사거리 밖·쿨다운 중·직업에 없는 기술처럼 보내 봐야 거절될 것뿐이다.
+    /// 사거리 안의 가장 가까운 산 몬스터에게 내 직업의 기술을 보낸다. 판정은 서버가 한다 -- 여기서 거르는 것은 사거리 밖·쿨다운 중·
+    /// 시전 중처럼 보내 봐야 거절될 것뿐이다. <paramref name="slot"/>이 있으면 그 칸(키 1·2·3)만, 없으면(자동 공격) 쓸 수 있는 것 중
+    /// 뒤 칸부터(큰 기술 먼저) 고른다. 걷는 중엔 시전 없는 기술만 쓴다(움직이면 서버가 시전을 취소한다).
     /// </summary>
-    private void TryAttackNearest(Skill? only = null)
+    private void TryAttackNearest(int? slot = null)
     {
         if (myHp_ <= 0 || main_.Link is not { Connected: true } link)
         {
             return;
         }
 
-        // 직업마다 기본 공격 하나다(classes.csv). 다른 키(기사의 2, 마법사의 1)는 알리기만 한다.
-        if (only is { } pressed && pressed != myClass_.Attack)
+        var manual = slot is not null;
+        if (slot is { } pressed && pressed >= myClass_.Skills.Count)
         {
-            hud_.AddSystemLine($"{myClass_.Name}의 기본 공격은 {myClass_.AttackName}({(myClass_.Attack == Skill.Melee ? 1 : 2)})입니다.");
+            hud_.AddSystemLine($"{myClass_.Name}의 기술은 {SkillKeys()}입니다.");
+            return;
+        }
+
+        if (Now < castingUntil_)
+        {
+            if (manual)
+            {
+                hud_.AddSystemLine($"시전 중입니다 ({castingUntil_ - Now:F1}초).");
+            }
+
             return;
         }
 
@@ -797,8 +902,7 @@ public partial class WorldScreen : Node, IPacketScreen
             .OrderBy(candidate => candidate.Distance)
             .ToList();
         var nearest = candidates.FirstOrDefault();
-        // 키로 누른 공격(only 가 있다)은 안 나간 이유를 알린다. 자동 공격은 조용히 다음 기회를 기다린다.
-        var manual = only is not null;
+        // 키로 누른 공격(slot 이 있다)은 안 나간 이유를 알린다. 자동 공격은 조용히 다음 기회를 기다린다.
         if (nearest.Key == 0)
         {
             if (manual)
@@ -809,36 +913,43 @@ public partial class WorldScreen : Node, IPacketScreen
             return;
         }
 
-        Skill[] order = [myClass_.Attack];
-        foreach (var skill in order)
+        // 자동 공격은 걷는 중(순회, --goto 로 가는 길)엔 시전 없는 기술만 -- 걸으면 서버가 시전을 취소한다.
+        // 막 멈춘 직후(StandStillBeforeCast 안)도 걷는 것으로 본다 -- 마지막 이동 요청이 다음 서버 틱에 들어가 시전이 취소된다.
+        var walking = tour_ || (main_.Options.Goto is not null && !gotoReached_) || Now - steppedAt_ < StandStillBeforeCast;
+        int[] order = slot is { } only
+            ? [only]
+            : [.. Enumerable.Range(0, myClass_.Skills.Count).Reverse().Where(index => !walking || myClass_.Skills[index].CastMs == 0)];
+        foreach (var index in order)
         {
-            var target = candidates.FirstOrDefault(candidate => candidate.Distance <= myClass_.AttackRange + candidate.Slack);
+            var skill = myClass_.Skills[index];
+            var target = candidates.FirstOrDefault(candidate => candidate.Distance <= skill.Range + candidate.Slack);
             if (target.Key == 0)
             {
                 if (manual)
                 {
-                    var name = skill == Skill.Melee ? "근거리" : "원거리";
                     var what = nearest.Kind == UnitKind.Player ? "플레이어" : "몬스터";
                     var slack = nearest.Slack > 0 ? $" + 경계 여유 {nearest.Slack:F0}" : string.Empty;
-                    hud_.AddSystemLine($"{name} 사거리({myClass_.AttackRange:F0}{slack}) 밖입니다. 가장 가까운 {what}까지 {nearest.Distance:F1}");
+                    hud_.AddSystemLine($"{skill.Name} 사거리({skill.Range:0.#}{slack}) 밖입니다. 가장 가까운 {what}까지 {nearest.Distance:F1}");
                 }
 
                 continue;
             }
 
-            if (Now < skillReadyAt_[(int)skill])
+            if (Now < skillReadyAt_[index])
             {
                 if (manual)
                 {
-                    hud_.AddSystemLine($"재사용 대기 중 ({skillReadyAt_[(int)skill] - Now:F1}초)");
+                    hud_.AddSystemLine($"{skill.Name} 재사용 대기 중 ({skillReadyAt_[index] - Now:F1}초)");
                 }
 
                 continue;
             }
 
-            link.Send(PacketId.C2ZAttack, Packets.Attack(target.Key, skill));
+            link.Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Key : 0, skill.Id));
             hud_.CountSent();
-            skillReadyAt_[(int)skill] = Now + myClass_.AttackCooldown;
+            skillReadyAt_[index] = Now + skill.Cooldown;
+            // 서버 시전 통지가 오기 전에도 다른 기술을 보내지 않게 미리 막아 둔다(통지가 오면 그 값으로 맞춘다).
+            castingUntil_ = skill.CastMs > 0 ? Now + (skill.CastMs / 1000.0) : castingUntil_;
             attacksSent_++;
             return;
         }
@@ -935,10 +1046,13 @@ public partial class WorldScreen : Node, IPacketScreen
                 GetViewport().SetInputAsHandled();
                 break;
             case Key.Key1:
-                TryAttackNearest(Skill.Melee);
+                TryAttackNearest(0);
                 break;
             case Key.Key2:
-                TryAttackNearest(Skill.Ranged);
+                TryAttackNearest(1);
+                break;
+            case Key.Key3:
+                TryAttackNearest(2);
                 break;
             case Key.I:
                 hud_.ToggleBag();
@@ -962,7 +1076,7 @@ public partial class WorldScreen : Node, IPacketScreen
             case Key.F4:
                 combat_.Visible = !combat_.Visible;
                 hud_.AddSystemLine(combat_.Visible
-                    ? "전투 표시를 켰습니다. 주황·하늘 원 = 근거리·원거리 사거리, 흰 선 = 화면 위치, 초록 = 서버가 판정한 위치, 빨강 X = 거절."
+                    ? "전투 표시를 켰습니다. 주황·하늘 원 = 기본 공격(근거리·원거리) 사거리, 흰 선 = 화면 위치, 초록 = 서버가 판정한 위치, 빨강 X = 거절."
                     : "전투 표시를 껐습니다.");
                 break;
             case Key.P:
@@ -1023,6 +1137,7 @@ public partial class WorldScreen : Node, IPacketScreen
             {
                 (x_, y_) = point;   // 마지막 한 걸음은 딱 맞춰 선다(넘어가 되돌아오며 떨지 않게)
                 moveDirty_ = true;
+                steppedAt_ = Now;
                 gotoReached_ = true;
                 return;
             }
@@ -1048,6 +1163,7 @@ public partial class WorldScreen : Node, IPacketScreen
         x_ = Math.Clamp(x_ + direction.X, edge, ZoneLayout.WorldMaxX - edge);
         y_ = Math.Clamp(y_ + direction.Y, edge, ZoneLayout.WorldMaxY - edge);
         moveDirty_ = true;
+        steppedAt_ = Now;
     }
 
     /// <summary>지금 카메라 모드(평소 / F3 시야 보기)의 거리 배율.</summary>
@@ -1090,7 +1206,9 @@ public partial class WorldScreen : Node, IPacketScreen
         $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
         $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} gold={gold_} " +
         $"bag={string.Join(",", bag_.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"))} " +
-        $"pickupRejected={string.Join(",", pickupRejected_.Select(pair => $"{pair.Key}:{pair.Value}"))}";
+        $"pickupRejected={string.Join(",", pickupRejected_.Select(pair => $"{pair.Key}:{pair.Value}"))} " +
+        $"skillNotifies={skillNotifies_} myCastsCanceled={myCastsCanceled_} othersAttacks={othersAttacks_} warned={warnedAttacks_} " +
+        $"leadMs={(warnedAttacks_ > 0 ? leadSumMs_ / warnedAttacks_ : 0):F0}";
 
     /// <summary>서버 <c>Common::EAttackReject</c>.</summary>
     private static string RejectName(byte reason) => reason switch
@@ -1101,6 +1219,7 @@ public partial class WorldScreen : Node, IPacketScreen
         4 => "targetDead",
         5 => "range",
         6 => "cooldown",
+        7 => "casting",
         _ => $"#{reason}",
     };
 

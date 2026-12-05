@@ -8,9 +8,9 @@ namespace GameClient.Game;
 ///
 /// <para>
 /// 그리는 것:
-/// ① 내 사거리 원 -- 내 직업의 기본 공격 하나(근거리 주황·원거리 하늘). 다른 존 대상은 서버가 여유(<see cref="Skills.GhostRangeSlack"/>)를 더 준다.
+/// ① 내 사거리 원 -- 내 직업의 기본 공격(키 1, 근거리 주황·투사체 하늘). 범위 기술의 모양은 시전 예고(<see cref="SkillEffects"/>)가 그린다. 다른 존 대상은 서버가 여유(<see cref="Skills.GhostRangeSlack"/>)를 더 준다.
 /// ② 공격 한 번 -- 흰 선은 화면에 보이는 두 캐릭터 사이, 초록 선과 네모는 서버가 사거리 판정에 쓴 두 위치(<c>Z2CAttackNotify</c>
-/// 뒤 16바이트). 둘이 어긋난 만큼이 화면과 서버의 차이다(경계 너머 대상이면 서버의 고스트 위치). 원거리는 흰 선 위로 점이 날아간다.
+/// 뒤 16바이트). 둘이 어긋난 만큼이 화면과 서버의 차이다(경계 너머 대상이면 서버의 고스트 위치). 투사체는 흰 선 위로 점이 날아간다.
 /// ③ 거절 -- 대상까지 빨간 선과 대상 위 X.
 /// 선은 <see cref="Life"/>초 동안 옅어지다 사라진다.
 /// </para>
@@ -36,7 +36,7 @@ public partial class CombatOverlay : Node3D
     private double now_;
 
     /// <param name="scale">서버 좌표 1 = scale 미터(<c>WorldScreen</c>와 같은 값).</param>
-    /// <param name="myClass">내 직업. 그 기본 공격의 사거리만 원으로 그린다(직업마다 기술이 하나다).</param>
+    /// <param name="myClass">내 직업. 그 기본 공격(첫 기술)의 사거리만 원으로 그린다.</param>
     public CombatOverlay(float scale, ClassSpec myClass)
     {
         scale_ = scale;
@@ -44,8 +44,8 @@ public partial class CombatOverlay : Node3D
         AddChild(rings_);
         rings_.AddChild(new MeshInstance3D
         {
-            Mesh = Ring(myClass.AttackRange),
-            MaterialOverride = Flat(myClass.Attack == Skill.Melee ? MeleeColor : RangedColor),
+            Mesh = Ring(myClass.BasicAttack.Range),
+            MaterialOverride = Flat(myClass.BasicAttack.IsProjectile ? RangedColor : MeleeColor),
         });
     }
 
@@ -56,15 +56,15 @@ public partial class CombatOverlay : Node3D
     /// 공격 한 번. <paramref name="viewFrom"/>·<paramref name="viewTo"/>는 화면의 두 캐릭터 위치(모르면 null),
     /// <paramref name="server"/>는 서버가 판정에 쓴 두 위치(서버 좌표, 옛 서버면 null).
     /// </summary>
-    public void ShowAttack(Vector3? viewFrom, Vector3? viewTo, ((float X, float Y) From, (float X, float Y) To)? server, Skill skill)
+    public void ShowAttack(Vector3? viewFrom, Vector3? viewTo, ((float X, float Y) From, (float X, float Y) To)? server, bool projectile)
     {
-        effects_.Add(new Effect(now_, viewFrom, viewTo, server is { } s ? (ToWorld(s.From), ToWorld(s.To)) : null, skill, false));
+        effects_.Add(new Effect(now_, viewFrom, viewTo, server is { } s ? (ToWorld(s.From), ToWorld(s.To)) : null, projectile, false));
     }
 
     /// <summary>서버가 거절했다. 대상까지 빨간 선과 X.</summary>
     public void ShowRejected(Vector3 from, Vector3 to)
     {
-        effects_.Add(new Effect(now_, from, to, null, Skill.Melee, true));
+        effects_.Add(new Effect(now_, from, to, null, false, true));
     }
 
     public override void _Process(double delta)
@@ -97,7 +97,7 @@ public partial class CombatOverlay : Node3D
             if (effect.ViewFrom is { } a && effect.ViewTo is { } b)
             {
                 Line(a, b, Faded(ClientColor, fade * 0.8f));
-                if (effect.Skill == Skill.Ranged && age < ProjectileTime)
+                if (effect.Projectile && age < ProjectileTime)
                 {
                     Square(a.Lerp(b, (float)(age / ProjectileTime)), MarkerSize * 1.4f, Faded(ClientColor, 1));
                 }
@@ -196,5 +196,5 @@ public partial class CombatOverlay : Node3D
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
     };
 
-    private sealed record Effect(double At, Vector3? ViewFrom, Vector3? ViewTo, (Vector3 From, Vector3 To)? Server, Skill Skill, bool Rejected);
+    private sealed record Effect(double At, Vector3? ViewFrom, Vector3? ViewTo, (Vector3 From, Vector3 To)? Server, bool Projectile, bool Rejected);
 }

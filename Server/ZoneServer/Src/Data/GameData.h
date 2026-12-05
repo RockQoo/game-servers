@@ -2,6 +2,7 @@
 
 #include "Data/ClassTable.h"
 #include "Data/MonsterTable.h"
+#include "Data/SkillTable.h"
 #include "Data/SpawnTable.h"
 #include "Data/ZoneTable.h"
 
@@ -10,15 +11,17 @@
 //   GetGameData().Get<MonsterSpec>(id)          monsters.csv 한 줄. 없으면 nullptr
 //   GetGameData().Get<ZoneDef>(zoneId)          zones.csv 한 줄(좌표 범위까지 계산된 것)
 //   GetGameData().Get<ZoneSpawnList>(zoneId)    spawns.csv 를 존마다 모은 것
-//   GetGameData().Get<ClassSpec>(class)         classes.csv 한 줄(직업 수치)
+//   GetGameData().Get<ClassSpec>(class)         classes.csv 한 줄(직업 수치, 기술은 skills.csv 수치로 채워진 것)
+//   GetGameData().Get<Common::SkillSpec>(id)    skills.csv 한 줄(기술)
 //   GetGameData().GetAll<ZoneDef>()             표 전체(span)
 //
 // 행 타입 하나 = 표 하나다. 행 타입은 `using Key = ...;` 로 찾는 열의 타입을 밝힌다. 없는 표를 Get 하면 컴파일 오류다.
 //
 // 기동 때 한 번, 서버를 띄우기 전에 GameData::Load(dataDir) 를 부른다. 두 단계다:
 //
-//   Load     : 표마다 따로 읽는다 -- 형식·범위, 같은 표 안의 겹침(ZoneTable / MonsterTable / SpawnTable / ClassTable::Load)
-//   PostLoad : 다 읽은 뒤 -- 표 사이 참조 검사(spawns 의 존·몬스터)와 2차 가공(존 좌표 범위, 존별 스폰 순서). 표마다 PostLoad(*this)
+//   Load     : 표마다 따로 읽는다 -- 형식·범위, 같은 표 안의 겹침(ZoneTable / MonsterTable / SpawnTable / ClassTable / SkillTable::Load)
+//   PostLoad : 다 읽은 뒤 -- 표 사이 참조 검사(spawns 의 존·몬스터, classes·monsters 의 기술)와 2차 가공(존 좌표 범위, 존별 스폰 순서,
+//              직업·보스 줄에 기술 수치 채우기). 표마다 PostLoad(*this)
 //
 // 틀리면 파일:줄과 함께 던지고 전역은 바꾸지 않는다 -- 기동 때는 비어 있는 채로, 이미 읽은 표가 있으면 그대로다
 // (다 만든 뒤에만 바꾼다, GameDataTest.AFailedLoadKeepsThePreviousData). main 은 로그를 남기고 끝낸다. 조용히 기본값이나 빈 존으로 뜨는 것보다 낫다.
@@ -30,14 +33,14 @@
 class GameData final
 {
 public:
-    // dataDir 의 zones.csv·monsters.csv·spawns.csv·classes.csv 를 읽어 전역에 둔다. 이미 있으면 바꾼다(테스트).
+    // dataDir 의 zones.csv·monsters.csv·spawns.csv·classes.csv·skills.csv 를 읽어 전역에 둔다. 이미 있으면 바꾼다(테스트).
     // **존이 살아 있는 동안 다시 부르지 않는다** -- 바꾸는 순간 이전 표가 사라져 존(MonsterSpawner)이 든 행 주소가 무효가 된다
     // (Unload 와 같다). 핫 리로드는 하지 않는다: 서버는 기동 때 main 이 한 번만 부른다.
     static void Load(const std::string& dataDir);
 
-    // 파일 없이 문자열 표로(테스트). 이름은 오류 메시지용 zones.csv·monsters.csv·spawns.csv·classes.csv.
+    // 파일 없이 문자열 표로(테스트). 이름은 오류 메시지용 zones.csv·monsters.csv·spawns.csv·classes.csv·skills.csv.
     static void LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv,
-                             const std::string_view classesCsv);
+                             const std::string_view classesCsv, const std::string_view skillsCsv);
 
     // 전역을 비운다(테스트). 행 주소를 든 존이 남아 있으면 부르지 않는다.
     static void Unload() noexcept;
@@ -67,7 +70,7 @@ private:
     GameData() = default;
 
     static void Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns,
-                        const Core::CsvFile& classes);
+                        const Core::CsvFile& classes, const Core::CsvFile& skills);
     void PostLoad();
 
     // 행 타입 -> 그 행을 가진 표.
@@ -90,6 +93,10 @@ private:
         {
             return _classes;
         }
+        else if constexpr (std::is_same_v<TRow, Common::SkillSpec>)
+        {
+            return _skills;
+        }
         else
         {
             static_assert(sizeof(TRow) == 0, "GameData 에 없는 표다(Table() 에 분기를 더한다)");
@@ -100,6 +107,7 @@ private:
     MonsterTable _monsters;
     SpawnTable _spawns;
     ClassTable _classes;
+    SkillTable _skills;
 };
 
 // 전역 GameData. GameData::Load 전에 부르면 던진다(그래서 참조).

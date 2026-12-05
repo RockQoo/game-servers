@@ -5,9 +5,10 @@
 #   name·model  화면 이름, 캐릭터 모델 Client/Assets/Models/<model>.glb (클라이언트만)
 #   hp          최대 HP(직업 도입 전 플레이어 100)
 #   move_speed  이동 속도(단위/초, 30 이하 -- 경계 너머 사거리 여유 kGhostRangeSlack 가 30 을 전제로 한다). 서버는 아직 걸음 상한으로 보지 않는다
-#   attack      기본 공격 기술(melee·ranged). 그 직업은 이 기술만 쓴다(다른 기술 요청은 서버가 UnknownSkill 로 거절)
-#   attack_range·attack_cooldown_ms·attack_damage  기본 공격 사거리(22 이하 = 시야 한 칸 25 - 경계 너머 여유 3)·쿨다운·피해
-# 기사: HP 높고 근접(초당 피해 33). 마법사: HP 낮고 사거리 4배, 초당 피해 15 -- 멀리서 맞히는 대신 약하고 맞으면 잘 쓰러진다.
-id,key,name,model,hp,move_speed,attack,attack_range,attack_cooldown_ms,attack_damage
-1,knight,기사,knight,150,30,melee,5,600,20
-2,mage,마법사,mage,90,27,ranged,20,1000,15
+#   skills      이 직업이 쓰는 기술(skills.csv id, | 로 구분, 1~3개). 첫 번째가 기본 공격이고 클라이언트 단축키 1·2·3 이 차례로 맞는다.
+#               다른 기술 요청은 서버가 UnknownSkill 로 거절한다. 수치(사거리·쿨다운·피해·시전·투사체)는 skills.csv 에 있다
+# 기사: HP 높고 근접 -- 베기(즉시) + 휩쓸기(부채꼴, 시전 0.3초) + 관통 찌르기(직선, 시전 0.5초).
+# 마법사: HP 낮고 멀리서 -- 마력탄(투사체) + 화염 폭발(원, 시전 1초) + 번개 창(직선, 시전 0.6초). 시전 중엔 서 있어야 하고 맞으면 잘 쓰러진다.
+id,key,name,model,hp,move_speed,skills
+1,knight,기사,knight,150,30,1|2|3
+2,mage,마법사,mage,90,27,4|5|6

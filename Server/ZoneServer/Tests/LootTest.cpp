@@ -249,8 +249,8 @@ namespace
 
         // 2단계(적용)를 거쳐 죽인다. 죽은 자리에 골드가 늘 떨어진다(아이템은 확률이라 세지 않는다).
         (void)monster->Get<CombatComponent>().WLock()->TakeDamage(kMonsterSpec.maxHp - 1, start);
-        ASSERT_TRUE(_zone.Combat().Request(*player, monster->GetUnitId(), Common::ESkill::Melee,
-                                           kTestClassSpec.attack, start));
+        ASSERT_TRUE(_zone.Combat().Request(*player, monster->GetUnitId(), TestSupport::kMeleeSkill,
+                                           kTestClassSpec.BasicAttack(), start));
         Tick(start);
         ASSERT_TRUE(monster->IsDead());
         const auto dropped = _zone.Loots().GetDroppedTotal();

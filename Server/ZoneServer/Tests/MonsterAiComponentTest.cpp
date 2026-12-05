@@ -36,7 +36,7 @@ namespace
             return kPlayer;
         }
 
-        bool Attack(const UnitId target, const Common::ESkill skill, const Common::SkillSpec& spec) override
+        bool Attack(const UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) override
         {
             attacks.push_back(target);
             lastSkill = skill;
@@ -44,14 +44,16 @@ namespace
             return true;
         }
 
-        int32_t AttackArea(const Common::ESkill, const Common::SkillSpec& spec) override
+        [[nodiscard]] bool IsSkillReady(const Common::SkillSpec&) const override { return !areaOnCooldown; }
+
+        int32_t AttackArea(const Common::SkillSpec& spec) override
         {
             ++areaAsks;
             if (areaOnCooldown)
             {
                 return 0;
             }
-            const bool inside = playerPresent && playerAlive && std::hypot(player.x - self.x, player.y - self.y) <= spec.range;
+            const bool inside = playerPresent && playerAlive && std::hypot(player.x - self.x, player.y - self.y) <= spec.size;
             areaAttacks += inside ? 1 : 0;
             return inside ? 1 : 0;
         }
@@ -66,11 +68,11 @@ namespace
         bool playerPresent{true};
         bool playerAlive{true};
         std::vector<UnitId> attacks;
-        Common::ESkill lastSkill{};
+        Common::SkillId lastSkill{};
         Common::SkillSpec lastSpec{};
         int32_t areaAttacks{};
         int32_t areaAsks{};             // AttackArea 를 부른 횟수(맞혔든 아니든)
-        bool areaOnCooldown{false};     // 존이 "쿨다운이라 0명"이라고 답하는 척
+        bool areaOnCooldown{false};     // 존이 "광역 기술 쿨다운 중"이라고 답하는 척(IsSkillReady false, AttackArea 0명)
         std::vector<std::pair<UnitId, float>> calls;
         float hpRatio{1.0f};
         // 0 이 되면 FindNearestPlayer 가 없다고 답한다(음수 = 제한 없음). 병렬 틱에서 플레이어가 그 사이 떠난 경우.
@@ -212,7 +214,7 @@ namespace
         Make(EMonsterAi::Ranged, Common::SkillSpec{10.0f, 1500, 6});
         _world.player = {58.0f, 50.0f};   // 8 떨어짐: 사거리(10) 안, 물러날 거리(5) 밖
         EXPECT_EQ(Step(), EMonsterActivity::Attack);
-        EXPECT_EQ(_world.lastSkill, Common::ESkill::Ranged) << "원거리 기술로 판정한다";
+        EXPECT_EQ(_world.lastSkill, Common::kMonsterAttackSkill) << "몬스터 기본 공격 칸으로 판정한다(수치는 monsters.csv)";
         EXPECT_FLOAT_EQ(_world.self.x, 50.0f) << "사거리 안이면 다가가지 않는다";
 
         _world.player = {52.0f, 50.0f};   // 2 떨어짐 < 5
@@ -325,10 +327,9 @@ namespace
         EXPECT_EQ(Step(), EMonsterActivity::Chase) << "순찰 중에도 어그로 반경 안이면 쫓는다";
     }
 
-    // 리뷰 C1-08(사실, 2026-12-05 TC: 20틱 중 20번): 광폭화 보스가 광역 쿨다운 중에도 틱마다 AttackArea 를 불러 Near 목록과
-    // 대상 벡터를 새로 만든다(쿨다운은 RequestArea 맨 끝에서야 본다). 사용자 결정으로 3단계 skills.csv 때 광역을 독립 기술로
-    // 바꾸며 쿨다운을 먼저 보게 고친다 -- 그때 DISABLED_ 를 뗀다.
-    TEST_F(MonsterAiKindTest, DISABLED_EnragedBossDoesNotAskForTheSlamWhileItCoolsDown)
+    // 리뷰 C1-08(2026-12-05 TC: 20틱 중 20번 물었다): 광폭화 보스가 광역 쿨다운 중에도 틱마다 AttackArea 를 불러 Near 목록과
+    // 대상 벡터를 새로 만들었다. 3단계에서 광역을 독립 기술(skills.csv boss_slam)로 바꾸며 IsSkillReady 로 쿨다운을 먼저 본다(사용자 결정 #10).
+    TEST_F(MonsterAiKindTest, EnragedBossDoesNotAskForTheSlamWhileItCoolsDown)
     {
         Make(EMonsterAi::Boss);
         _world.player = {54.0f, 50.0f};
@@ -371,6 +372,20 @@ namespace
         _world.hpRatio = 1.0f;
         Step();
         EXPECT_TRUE(_ai->IsEnraged()) << "광폭화는 되돌리지 않는다";
+    }
+
+    // 광역(boss_slam)은 시전이 있다. 시전 중엔 움직이면 취소되므로 서서 기다린다 -- 쫓지도, 평소 공격도, 광역을 다시 묻지도 않는다.
+    TEST_F(MonsterAiKindTest, CastingBossStandsStillUntilTheSlamLands)
+    {
+        Make(EMonsterAi::Boss);
+        _world.hpRatio = 0.4f;
+        _world.player = {58.0f, 50.0f};   // 8: 사거리(5) 밖이라 평소라면 다가간다
+        const auto before = _world.self;
+        const auto activity = _ai->Tick(_world, MonsterAiComponent::Senses{_world.self, false, kTick, _world.hpRatio, true});
+        EXPECT_EQ(activity, EMonsterActivity::Slam);
+        EXPECT_FLOAT_EQ(_world.self.x, before.x) << "시전 중엔 움직이지 않는다";
+        EXPECT_TRUE(_world.attacks.empty());
+        EXPECT_EQ(_world.areaAsks, 0);
     }
 
     // 리뷰 R1: 가장 가까운 플레이어를 한 번 찾고 그 답으로 잡는다 -- 두 번 물으면 그 사이 떠난 경우 빈 값을 꺼낸다.

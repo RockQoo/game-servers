@@ -4,6 +4,8 @@
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
+#include "Data/GameData.h"
+
 namespace
 {
     [[noreturn]] void Fail(std::string message)
@@ -11,13 +13,31 @@ namespace
         throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, std::move(message));
     }
 
-    // attack 열: 이 직업의 기본 공격이 어느 기술인가(와이어의 ESkill).
-    [[nodiscard]] Common::ESkill ParseAttack(const Core::CsvFile::Row& row)
+    // skills 열: skills.csv id 를 | 로 1~3개("1|2|3"). 형식만 본다 -- 그 id 가 표에 있는지는 PostLoad.
+    [[nodiscard]] std::vector<Common::SkillId> ParseSkillIds(const Core::CsvFile::Row& row)
     {
-        const auto text = row.Text("attack");
-        if (text == "melee") { return Common::ESkill::Melee; }
-        if (text == "ranged") { return Common::ESkill::Ranged; }
-        Fail(std::format("{} 모르는 기본 공격: '{}'(melee·ranged)", row.Where("attack"), text));
+        std::vector<Common::SkillId> ids;
+        for (const auto part : row.Text("skills") | std::views::split('|'))
+        {
+            const std::string_view text(part.begin(), part.end());
+            int32_t value = 0;
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+            if (error != std::errc{} || end != text.data() + text.size() || value < 1 || value > 254)
+            {
+                Fail(std::format("{} 기술 id 가 아니다: '{}'(1~254 를 | 로 구분)", row.Where("skills"), text));
+            }
+            const Common::SkillId id{static_cast<uint8_t>(value)};
+            if (std::ranges::contains(ids, id))
+            {
+                Fail(std::format("{} 기술 {} 가 두 번 있다", row.Where("skills"), value));
+            }
+            ids.push_back(id);
+        }
+        if (ids.empty() || ids.size() > Common::kMaxClassSkills)
+        {
+            Fail(std::format("{} 기술은 1~{}개다: {}개", row.Where("skills"), Common::kMaxClassSkills, ids.size()));
+        }
+        return ids;
     }
 }
 
@@ -41,17 +61,13 @@ void ClassTable::Load(const Core::CsvFile& file)
             .maxHp = static_cast<int32_t>(row.Int("hp", 1, 100'000)),
             // 상한은 고스트 사거리 여유의 전제(Common::kMaxPlayerMoveSpeed 주석).
             .moveSpeed = row.Float("move_speed", 1.0f, Common::kMaxPlayerMoveSpeed),
-            .attackSkill = ParseAttack(row),
-            // 사거리 상한 = 시야 한 칸 - 고스트 여유(22). 경계 너머 대상을 맞혀도 공격자가 대상의 Near 안이다(Combat.h).
-            .attack = Common::SkillSpec{row.Float("attack_range", 0.5f, Common::kMaxPlayerAttackRange),
-                                        row.Int("attack_cooldown_ms", 50, 60'000),
-                                        static_cast<int32_t>(row.Int("attack_damage", 0, 100'000))},
         };
         if (Find(spec.classId))
         {
             Fail(std::format("{} id {} 가 겹친다", row.Where("id"), std::to_underlying(spec.classId)));
         }
         _classes.push_back(spec);
+        _skillRefs.push_back(SkillRefs{spec.classId, row.Where("skills"), ParseSkillIds(row)});
     }
     std::ranges::sort(_classes, {}, &ClassSpec::classId);
 
@@ -63,6 +79,25 @@ void ClassTable::Load(const Core::CsvFile& file)
             Fail(std::format("{} 직업 '{}'(id {}) 줄이 없다", file.Name(), Common::ClassKeyOf(id), value));
         }
     }
+}
+
+void ClassTable::PostLoad(const GameData& data)
+{
+    for (const auto& refs : _skillRefs)
+    {
+        auto& spec = *std::ranges::find(_classes, refs.classId, &ClassSpec::classId);
+        spec.skillCount = static_cast<uint8_t>(refs.ids.size());
+        for (const auto [index, id] : std::views::enumerate(refs.ids))
+        {
+            const auto* const skill = data.Get<Common::SkillSpec>(id);
+            if (!skill)
+            {
+                Fail(std::format("{} skills.csv 에 없는 기술 {}", refs.where, id));
+            }
+            spec.skills[static_cast<size_t>(index)] = *skill;
+        }
+    }
+    _skillRefs.clear();
 }
 
 const ClassSpec* ClassTable::Find(const Common::ECharacterClass id) const noexcept

@@ -11,7 +11,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Server/` | Core(정적 라이브러리), Common(공유 계약), Gateway/World/Zone 서버 |
 | `Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `config/` | 서버 설정(빌드 후 실행 파일 옆으로 복사) |
-| `Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`). 서버(빌드가 `bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
+| `Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`). 서버(빌드가 `bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
 | `scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`) |
 | `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
@@ -66,8 +66,10 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   통지가 출현보다 먼저 나가야 한다(`ZoneProcessor::HandleEnterZone` 순서).
   전투는 2단계로 플레이어·몬스터가 같은 길(`Zone/CombatResolver`): 1단계 `Request`(공격자의 주인 레인)가 생존 → 대상 →
   대상 생존 → 사거리 → 쿨다운 순으로 보고 `PendingHit`을 큐에 넣고, 2단계 `Resolve`(존 틱, 유닛 병렬 틱 뒤 한 스레드)가 대상을
-  다시 찾아 HP를 깎고 통지한다. 지연은 `SkillSpec::hitDelayMs`(지금 0). 플레이어 기술 수치는 직업 줄(`Data/classes.csv`, 서버·클라이언트가
-  같은 파일을 읽음, hitDelayMs는 서버 전용), 상한은 `Common/Src/Combat.h`. HP는 존을 옮기면 다시 찬다.
+  다시 찾아 HP를 깎고 통지한다. 기술 수치는 `Data/skills.csv`(서버 `Data/SkillTable`, 클라이언트·봇 `Net/SkillTable.cs`, 직업은 `classes.csv`의 `skills` 열로 id를 고름),
+  상한은 `Common/Src/Combat.h`. HP는 존을 옮기면 다시 찬다.
+- **기술**(2026-12-06, `Docs/combat-sync.html`): 모양 single·circle·fan·line(`Zone/SkillArea`), 시전(`cast_ms`)은 시작 때 `Z2CSkillNotify` CastStart(조준 고정) → 끝날 때 판정, 서버 확정 위치가 `kCastMoveTolerance` 넘게 바뀌면 CastCancel(쿨다운은 시작 때 쓰고 안 돌려줌).
+  투사체는 Launch 통지 후 거리/속도 뒤 판정(쏜 사람이 죽어도 닿음). 플레이어 공격만 `kClientLagSlack`(1.5) 여유, 닿는 곳 상한 `kMaxPlayerAttackRange`(20.5) = 25 - 고스트 3 - 지연 1.5. 범위 대상은 시전자 Near에서 찾아 `RequestArea`(고스트는 Outgoing). 몬스터 기본 공격은 예약 번호 `kMonsterAttackSkill`(255, 수치는 monsters.csv).
 - **고스트(경계 너머 보이기)**(2026-12-04): 존 경계에서 `Common::kGhostBand`(50 = 시야 5x5 반지름) 안의 플레이어·몬스터를 옆 존에
   복제한다. 보내는 존은 틱마다 띠 안 전부를 한 벌(`Z2WGhostSync`, 상태 기반, 많으면 조각 + `last`)로 올리고, 그 유닛들의 공격·피격·부활
   통지(`Zone::NotifyNear/NotifyVisible`이 띠 안이면 같이 싣는다)도 같은 조각에 싣는다. 경로는 `ghost.route`: `world`(경로 A, World의
@@ -85,9 +87,9 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   결과 통지는 평소 고스트 이벤트로 돌아간다. `Z2CAttackNotify` 뒤에 판정에 쓴 두 위치(`attackerAt`·`targetAt`)가 붙는다. 집계는 10초마다 `경계 타격` 로그
   (Sent·DroppedAtSource·Applied·DroppedAtTarget). 테스트 몹은 `monsters.csv`의 `dummy`(서 있기만, `CombatComponent` immortal = HP가 바닥나면 다시 참),
   `spawns.csv`의 x·y 줄(존 왼쪽 아래 기준, count 1)로 존 1·2 경계 양쪽에 선다. 클라이언트: F4 전투 표시(`CombatOverlay`), P PvP, 확인용 `--fight`(제자리 자동 공격)·`--pvp`.
-  몬스터가 경계 너머 플레이어를 때리는 방향과 경계 너머 광역은 아직 없다.
+  몬스터가 경계 너머 플레이어를 때리는 방향(보스 광역 포함)은 아직 없다. 플레이어 범위 기술은 경계 너머 몬스터 고스트마다 같은 Outgoing 길이다.
 - **직업**(2026-12-06, `Docs/classes.html`): 기사·마법사, 수치는 `Data/classes.csv`(서버 `Data/ClassTable` → `ClassSpec`, 클라이언트·StressBot `Net/ClassTable.cs`), id·key는 `Common::ECharacterClass`와 같아야 한다.
-  없는 이름 + 직업 없는 `C2WLogin`은 계정을 만들지 않고 `LoginClassRequired`(307) → 클라이언트 직업 선택 화면이 직업을 실어 다시 보낸다. `players.class_id`(기존 계정 기사, `players.sql` 맨 앞 `COL_LENGTH` 마이그레이션) → `usp_players_load` ④ → `W2ZEnterZone::characterClass` → 플레이어 `variant`. 직업마다 기본 공격 하나(다른 기술은 `UnknownSkill`).
+  없는 이름 + 직업 없는 `C2WLogin`은 계정을 만들지 않고 `LoginClassRequired`(307) → 클라이언트 직업 선택 화면이 직업을 실어 다시 보낸다. `players.class_id`(기존 계정 기사, `players.sql` 맨 앞 `COL_LENGTH` 마이그레이션) → `usp_players_load` ④ → `W2ZEnterZone::characterClass` → 플레이어 `variant`. 직업마다 기술 1~3개(키 1·2·3, 첫 번째가 기본 공격, 다른 기술은 `UnknownSkill`).
 - **Unit 컴포넌트**(2026-12-03): 유닛마다 고정 칸 배열(`EUnitComponent`, `Unit/UnitComponent.h`), 칸마다 `RwLocked` 하나, 유닛
   전체 잠금은 없다. 칸은 생성자에서만 채운다(`AddComponent`), 꺼낼 때 `Get<T>()`/`Find<T>()`. 틱 방식 `ETickMode`
   None/Read/Write/Self(Self는 컴포넌트가 스스로 잠금). 이동 `MoveComponent`, 전투 `CombatComponent`(HP·쿨다운), 몬스터만
@@ -128,7 +130,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   드롭은 그 행의 gold·drop_item(`LootSpawner::Drop(const MonsterSpec&)`).
   행동 방식은 `ai` 열(`EMonsterAi`: melee·ranged·coward·pack·patrol·boss·dummy, 열이 없으면 melee). 방식마다 트리 하나(`MonsterAiComponent::TreeFor`,
   상태 없는 트리를 같은 방식 몬스터가 같이 씀, 상태는 컴포넌트에)이고 뼈대(죽음 → 대상·줄 → 싸움 → 쉴 때)는 같고 싸움·쉴 때 가지만 다르다.
-  보스 광역 공격은 `CombatResolver::RequestArea`(쿨다운 한 번, 적중마다 PendingHit). pack의 동료 부르기는 남의 AI 칸을 틱 안에서 잠그면
+  보스 광역 공격은 `monsters.csv`의 `area_skill`(skills.csv 자기 둘레 원, boss 필수)이고 `IsSkillReady`로 쿨다운을 먼저 본 뒤 `RequestSkill`(시전 중엔 서서 기다림). pack의 동료 부르기는 남의 AI 칸을 틱 안에서 잠그면
   교착하므로 `Zone::RequestAssist`로 모았다가 `Resolve` 뒤 `ApplyAssists`에서 한 스레드로 넣는다.
   `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초 → `RemoveUnit` → 5초 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
   클라이언트 모델(`Client/Assets/Models/*.glb`)은 polyfork 저폴리 모델(메시 CC BY 4.0, 출처 `LICENSE.md`)에 클립(CC0)을 넣은 것이다.

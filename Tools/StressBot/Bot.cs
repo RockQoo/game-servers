@@ -41,7 +41,11 @@ public sealed class Bot(int index, string name, Options options)
     private readonly Dictionary<long, Unit> units_ = [];
     private readonly Dictionary<long, double> pickupSentAt_ = [];   // 룻마다 마지막으로 보낸 시각(다시 보내기 간격용)
     private readonly Queue<double> pickupPending_ = [];             // 보낸 줍기의 시각, 보낸 순서대로(결과 하나에 하나씩 짝)
-    private readonly double[] skillReadyAt_ = [0, 0];
+    private readonly double[] skillReadyAt_ = new double[ClassTable.MaxSkills];   // 기술 칸마다 다시 쓸 수 있는 시각
+    private readonly Dictionary<long, (byte Skill, double At)> warnings_ = [];      // 남의 시전·투사체 예고(시전자 -> 기술, 받은 시각)
+    private double castingUntil_;
+    private double lastStepAt_ = -10;   // 마지막으로 위치를 옮긴 시각
+    private const double StandStillBeforeCast = 0.15;   // 시전 기술 전에 서 있어야 하는 시간(서버 틱 50ms x 3)   // 내 시전이 끝나는 시각. 그동안 서서 기다린다(움직이면 서버가 취소한다)
 
     private GameLink? link_;
     private long myId_;
@@ -209,10 +213,24 @@ public sealed class Bot(int index, string name, Options options)
 
                     break;
 
+                case PacketId.Z2CSkillNotify:
+                    Interlocked.Increment(ref Stats.SkillNotifies);
+                    if (Packets.TryReadSkillNotify(packet.Body, out var notify))
+                    {
+                        OnSkillNotify(notify);
+                    }
+
+                    break;
+
                 case PacketId.Z2CAttackNotify:
                     Interlocked.Increment(ref Stats.AttackNotifies);
                     if (Packets.TryReadAttack(packet.Body, out var attacker, out var target, out _, out var targetHp))
                     {
+                        if (attacker != myId_)
+                        {
+                            CountWarned(attacker, packet.Body.Length > 16 ? packet.Body[16] : (byte)0);
+                        }
+
                         if (attacker == myId_)
                         {
                             Interlocked.Increment(ref Stats.Hits);
@@ -356,6 +374,13 @@ public sealed class Bot(int index, string name, Options options)
             return;
         }
 
+        if (now < castingUntil_)
+        {
+            movingSince_ = -1;   // 시전 중엔 서서 기다린다(움직이면 서버가 취소한다)
+            TryPickup(now);
+            return;
+        }
+
         var (goalX, goalY, stopAt) = ChooseGoal();
         if (Chase.Step(x_, y_, goalX, goalY, stopAt, class_.MoveSpeed * (float)TickSeconds) is { } next)
         {
@@ -364,6 +389,7 @@ public sealed class Bot(int index, string name, Options options)
             Send(PacketId.C2ZMove, Packets.Move(x_, y_));
             Interlocked.Increment(ref Stats.MovesSent);
             lastMoveSentAt_ = now;
+            lastStepAt_ = now;
             if (movingSince_ < 0)
             {
                 movingSince_ = now;
@@ -402,7 +428,7 @@ public sealed class Bot(int index, string name, Options options)
         if (Nearest(UnitKind.Monster, MonsterChaseRange) is { } monster)
         {
             // 기사는 붙고(근거리 5 - 1.5), 마법사는 사거리 끝에서 멈춘다.
-            return (monster.X, monster.Y, Chase.StopDistance(class_.AttackRange));
+            return (monster.X, monster.Y, Chase.StopDistance(class_.BasicAttack.Range));
         }
 
         if (MathF.Abs(targetX_ - x_) + MathF.Abs(targetY_ - y_) < 2f)
@@ -460,16 +486,63 @@ public sealed class Bot(int index, string name, Options options)
 
     private void TryAttack(double now)
     {
-        // 직업의 기본 공격 하나만 쓴다(다른 기술은 서버가 UnknownSkill 로 거절).
-        var skill = class_.Attack;
-        if (Nearest(UnitKind.Monster, class_.AttackRange, includeOtherZones: true) is not { } target || now < skillReadyAt_[(int)skill])
+        // --skills=all: 직업 기술 중 쓸 수 있는 것을 뒤 칸부터(큰 기술 먼저). --skills=basic: 기본 공격(첫 칸)만.
+        var last = options.Skills == "basic" ? 0 : class_.Skills.Count - 1;
+        for (var index = last; index >= 0; index--)
         {
+            var skill = class_.Skills[index];
+            // 시전 기술은 서 있을 때만 -- 막 멈춘 직후엔 마지막 이동 요청이 다음 서버 틱에 들어가 시전이 취소된다.
+            var walking = movingSince_ >= 0 || now - lastStepAt_ < StandStillBeforeCast;
+            if (now < skillReadyAt_[index] || (skill.CastMs > 0 && walking) ||
+                Nearest(UnitKind.Monster, skill.Range, includeOtherZones: true) is not { } target)
+            {
+                continue;
+            }
+
+            skillReadyAt_[index] = now + skill.Cooldown;
+            castingUntil_ = skill.CastMs > 0 ? now + (skill.CastMs / 1000.0) : castingUntil_;
+            Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Id : 0, skill.Id));
+            Interlocked.Increment(ref Stats.Attacks);
+            return;
+        }
+    }
+
+    // 시전 시작·취소, 투사체 출발. 내 것이면 시전 시각을 서버 값으로 맞추고, 남의 것이면 예고로 적어 둔다(화면 동기 측정).
+    private void OnSkillNotify(Packets.SkillNotify notify)
+    {
+        if (notify.Caster == myId_)
+        {
+            if (notify.Phase == SkillPhase.CastStart)
+            {
+                castingUntil_ = Now + (notify.DurationMs / 1000.0);
+            }
+            else if (notify.Phase == SkillPhase.CastCancel)
+            {
+                castingUntil_ = 0;
+                Interlocked.Increment(ref Stats.CastsCanceled);
+            }
+
             return;
         }
 
-        skillReadyAt_[(int)skill] = now + class_.AttackCooldown;
-        Send(PacketId.C2ZAttack, Packets.Attack(target.Id, skill));
-        Interlocked.Increment(ref Stats.Attacks);
+        if (notify.Phase == SkillPhase.CastCancel)
+        {
+            warnings_.Remove(notify.Caster);
+            return;
+        }
+
+        warnings_[notify.Caster] = (notify.Skill, Now);
+    }
+
+    // 남의 공격 결과 하나. 같은 시전자·기술의 예고를 5초 안에 먼저 받았으면 그만큼 미리 본 것이다.
+    private void CountWarned(long attacker, byte skill)
+    {
+        Interlocked.Increment(ref Stats.OthersAttacks);
+        if (warnings_.TryGetValue(attacker, out var warned) && warned.Skill == skill && Now - warned.At < 5)
+        {
+            Interlocked.Increment(ref Stats.WarnedAttacks);
+            Interlocked.Add(ref Stats.LeadSumMs, (long)((Now - warned.At) * 1000));
+        }
     }
 
     private void TryPickup(double now)

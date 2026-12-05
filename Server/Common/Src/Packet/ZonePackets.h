@@ -90,7 +90,7 @@ namespace Common
 
         UnitId attacker;
         UnitId target;
-        ESkill skill{};
+        SkillId skill;
         int32_t damage{};
         int32_t targetHp{};
         Position attackerAt;
@@ -105,10 +105,30 @@ namespace Common
         static constexpr PacketId kPacketId = PacketId::Z2CAttackRejected;
 
         UnitId target;
-        ESkill skill{};
+        SkillId skill;
         EAttackReject reason{};
 
         SERIALIZE_FIELDS(target, skill, reason)
+    };
+
+    // 시전·투사체 통지. 결과(피해)가 나기 **전에** 둘레에 "무엇이 오는가"를 알린다(Docs/combat-sync.html). 시전자 둘레 Near(3x3)에 보내고,
+    // 시전자가 경계 띠 안이면 고스트 이벤트로 옆 존의 관찰자에게도 같은 범위로 간다. 결과는 따로 Z2CAttackNotify 로 온다.
+    //   CastStart   durationMs = 시전 시간. aimAt = 시전 시작 때 정한 조준점(원 중심 또는 부채꼴·직선 방향의 대상 위치)
+    //   CastCancel  시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다
+    //   Launch      투사체가 떠났다. durationMs = 날아가는 시간(거리 / 속도). 닿는 틱에 판정한다
+    struct Z2CSkillNotify
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CSkillNotify;
+
+        UnitId caster;
+        UnitId target;           // 대상 없는 기술(시전자 둘레 원)은 0
+        SkillId skill;
+        ESkillPhase phase{};
+        int32_t durationMs{};
+        Position casterAt;
+        Position aimAt;
+
+        SERIALIZE_FIELDS(caster, target, skill, phase, durationMs, casterAt, aimAt)
     };
 
     // 죽었던 유닛이 다시 일어났다. 몬스터는 처음 자리로 돌아가므로 좌표가 같이 온다.

@@ -87,18 +87,46 @@ namespace
         EXPECT_EQ(RoundTrip(moves).moves.size(), 2u);
 
         // 공격 통지는 앞 25바이트(누가·누구를·기술·피해·남은 HP) 뒤에 서버가 판정에 쓴 두 위치(클라이언트 TryReadAttackPositions).
-        const Z2CAttackNotify attack{.attacker = UnitId{1}, .target = UnitId{2}, .skill = ESkill::Ranged,
+        const Z2CAttackNotify attack{.attacker = UnitId{1}, .target = UnitId{2}, .skill = SkillId{4},
                                      .damage = 30, .targetHp = 70, .attackerAt = Position{1.5f, 2.5f},
                                      .targetAt = Position{-3.0f, 4.0f}};
-        EXPECT_EQ(ToBytes(attack), Bytes(int64_t{1}, int64_t{2}, static_cast<uint8_t>(ESkill::Ranged),
+        EXPECT_EQ(ToBytes(attack), Bytes(int64_t{1}, int64_t{2}, SkillId{4}.Value(),
                                          int32_t{30}, int32_t{70}, 1.5f, 2.5f, -3.0f, 4.0f));
 
-        const Z2CAttackRejected rejected{.target = UnitId{2}, .skill = ESkill::Melee, .reason = EAttackReject::OutOfRange};
-        EXPECT_EQ(ToBytes(rejected), Bytes(int64_t{2}, static_cast<uint8_t>(ESkill::Melee),
+        const Z2CAttackRejected rejected{.target = UnitId{2}, .skill = SkillId{1}, .reason = EAttackReject::OutOfRange};
+        EXPECT_EQ(ToBytes(rejected), Bytes(int64_t{2}, SkillId{1}.Value(),
                                            static_cast<uint8_t>(EAttackReject::OutOfRange)));
 
         EXPECT_EQ(ToBytes(Z2CRespawnNotify{.unitId = UnitId{9}, .position = Position{3.0f, 4.0f}, .hp = 60}),
                   Bytes(int64_t{9}, 3.0f, 4.0f, int32_t{60}));
+    }
+
+    // 기술 통지(시전 시작·취소·투사체 출발) 38바이트: 시전자·대상·기술·단계·시간·시전자 자리·조준점(클라이언트 Packets.TryReadSkillNotify).
+    TEST(PacketFormatTest, SkillNotifyIs38BytesAndRoundTrips)
+    {
+        ASSERT_EQ(static_cast<uint8_t>(ESkillPhase::CastStart), 0);
+        ASSERT_EQ(static_cast<uint8_t>(ESkillPhase::CastCancel), 1);
+        ASSERT_EQ(static_cast<uint8_t>(ESkillPhase::Launch), 2);
+        ASSERT_EQ(static_cast<uint8_t>(EAttackReject::Casting), 7) << "클라이언트 거절 이유 표와 같은 번호";
+
+        const Z2CSkillNotify notify{.caster = UnitId{11}, .target = UnitId{-22}, .skill = SkillId{5}, .phase = ESkillPhase::Launch,
+                                    .durationMs = 375, .casterAt = Position{1.0f, -2.0f}, .aimAt = Position{7.5f, 8.25f}};
+        const auto expected = Bytes(int64_t{11}, int64_t{-22}, uint8_t{5}, uint8_t{2}, int32_t{375}, 1.0f, -2.0f, 7.5f, 8.25f);
+        EXPECT_EQ(ToBytes(notify), expected);
+        EXPECT_EQ(expected.size(), 38u);
+
+        const auto parsed = RoundTrip(notify);
+        EXPECT_EQ(parsed.caster, UnitId{11});
+        EXPECT_EQ(parsed.target, UnitId{-22});
+        EXPECT_EQ(parsed.skill, SkillId{5});
+        EXPECT_EQ(parsed.phase, ESkillPhase::Launch);
+        EXPECT_EQ(parsed.durationMs, 375);
+        EXPECT_FLOAT_EQ(parsed.casterAt.y, -2.0f);
+        EXPECT_FLOAT_EQ(parsed.aimAt.y, 8.25f);
+
+        Z2CSkillNotify cut{};
+        EXPECT_FALSE(FromBytes(cut, std::span(expected).first(37))) << "모자란 바이트는 거절";
+        EXPECT_EQ(static_cast<uint16_t>(PacketId::Z2CSkillNotify), 1014);
     }
 
     TEST(PacketFormatTest, LoginResultWritesErrorCodeAsInt32)
@@ -140,11 +168,11 @@ namespace
         EXPECT_EQ(ToBytes(del), Bytes(int64_t{987654321}));
         EXPECT_EQ(RoundTrip(del).mailId, del.mailId);
 
-        const C2ZAttack attack{.target = UnitId{55}, .skill = ESkill::Ranged};
-        EXPECT_EQ(ToBytes(attack), Bytes(int64_t{55}, static_cast<uint8_t>(ESkill::Ranged)));
+        const C2ZAttack attack{.target = UnitId{55}, .skill = SkillId{4}};
+        EXPECT_EQ(ToBytes(attack), Bytes(int64_t{55}, SkillId{4}.Value()));
         const auto parsed = RoundTrip(attack);
         EXPECT_EQ(parsed.target, UnitId{55});
-        EXPECT_EQ(parsed.skill, ESkill::Ranged);
+        EXPECT_EQ(parsed.skill, SkillId{4});
     }
 
     TEST(PacketFormatTest, StringRequestsAreLengthPrefixed)

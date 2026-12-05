@@ -464,7 +464,7 @@ namespace
         Tick();
         Forget();
 
-        const Common::Z2CAttackNotify attack{UnitId{3}, UnitId{kMonster}, Common::ESkill{}, 10, 40};
+        const Common::Z2CAttackNotify attack{UnitId{3}, UnitId{kMonster}, Common::SkillId{}, 10, 40};
         const Common::Z2CRespawnNotify respawn{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, 100};
         const auto event = [](const auto& packet, const bool visibleRange)
         {
@@ -498,8 +498,8 @@ namespace
         const auto middle = AddPlayer(2, 100.0f, 100.0f);
         Tick();
 
-        _zone.NotifyNear(edge->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, edge->GetUnitId(), Common::ESkill{}, 5, 95});
-        _zone.NotifyNear(middle->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, middle->GetUnitId(), Common::ESkill{}, 5, 95});
+        _zone.NotifyNear(edge->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, edge->GetUnitId(), Common::SkillId{}, 5, 95});
+        _zone.NotifyNear(middle->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, middle->GetUnitId(), Common::SkillId{}, 5, 95});
 
         const auto chunks = _zone.BuildGhostSync(1234);
         ASSERT_EQ(chunks.size(), 1u);

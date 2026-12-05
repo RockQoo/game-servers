@@ -5,6 +5,7 @@
 #include <map>
 
 #include "Data/ClassTable.h"
+#include "Data/SkillTable.h"
 #include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Unit/CombatComponent.h"
@@ -32,7 +33,7 @@ namespace
     constexpr Common::ZoneRect kRightRect{100.0f, 200.0f, 0.0f, 100.0f};
     constexpr int64_t kMonster = 9001;
 
-    const Common::SkillSpec kMelee = kTestClassSpec.attack;
+    const Common::SkillSpec kMelee = kTestClassSpec.BasicAttack();
 
     // 서 있기만 하는 몬스터(테스트 몹). 곁의 사람을 쫓아가 때리면 위치·통지가 섞이므로 과녁은 이것으로 세운다.
     [[nodiscard]] MonsterSpec DummySpec()
@@ -64,6 +65,16 @@ namespace
                 zone->SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
                                                       const std::vector<byte>& payload)
                 {
+                    if (packetId == PacketId::Z2CSkillNotify)
+                    {
+                        Common::Z2CSkillNotify skill{};
+                        ASSERT_TRUE(Common::FromBytes(skill, payload));
+                        for (const auto target : targets)
+                        {
+                            _skills[target].push_back(skill);
+                        }
+                        return;
+                    }
                     if (packetId != PacketId::Z2CAttackNotify)
                     {
                         return;
@@ -125,6 +136,11 @@ namespace
             return _attacks[player->GetClientSessionId()];
         }
 
+        [[nodiscard]] const std::vector<Common::Z2CSkillNotify>& SkillsSeenBy(const std::shared_ptr<Player>& player)
+        {
+            return _skills[player->GetClientSessionId()];
+        }
+
         [[nodiscard]] static int32_t HpOf(const Unit& unit) { return unit.Get<CombatComponent>()->GetHp(); }
 
         Core::SessionHolder _leftLink;
@@ -135,6 +151,7 @@ namespace
         std::vector<Common::Z2WGhostSync> _fromLeft;
         std::vector<Common::Z2WGhostSync> _fromRight;
         std::map<Core::SessionId, std::vector<Common::Z2CAttackNotify>> _attacks;
+        std::map<Core::SessionId, std::vector<Common::Z2CSkillNotify>> _skills;
         std::function<void(Common::Z2WGhostSync&)> _tamperFromLeft;   // 왼쪽 존 조각을 오른쪽에 넘기기 전에 고친다(링크가 깨진 바이트를 보낸 척)
     };
 
@@ -150,7 +167,7 @@ namespace
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster})) << "몬스터가 오른쪽 존에 고스트로 들어왔다";
         EXPECT_EQ(_right.Units().FindUnit(UnitId{kMonster}), nullptr);
 
-        const auto request = _right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now);
+        const auto request = _right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now);
         ASSERT_TRUE(request.has_value()) << "고스트도 판정을 통과한다(전엔 대상 없음)";
         EXPECT_EQ(request->route, PendingHit::ERoute::Outgoing);
 
@@ -175,32 +192,34 @@ namespace
         EXPECT_FLOAT_EQ(seen.targetAt.x, 97.0f) << "서버가 판정에 쓴 대상(고스트) 위치";
     }
 
-    // 사거리를 csv 검증 상한(kMaxPlayerAttackRange)까지 올린 마법사가 경계 너머 고스트를 사거리 + 여유 끝에서 때려도 자기 피격
-    // 통지를 받는다(리뷰 C1-01). 죽이지 않은 한 방은 대상 둘레 Near(3x3)에만 가므로, 상한 + 여유가 시야 한 칸(25)을 넘으면 공격자가
+    // 사거리를 csv 검증 상한(kMaxPlayerAttackRange)까지 올린 기술로 경계 너머 고스트를 사거리 + 여유(고스트 + 지연) 끝에서 때려도 자기
+    // 피격 통지를 받는다(리뷰 C1-01). 죽이지 않은 한 방은 대상 둘레 Near(3x3)에만 가므로, 상한 + 여유가 시야 한 칸(25)을 넘으면 공격자가
     // Far 칸에 서서 못 받는다. 대상은 칸 끝(99.5, 칸 [75,100))에 세워 칸 차이가 가장 크게 나는 자리를 본다.
     TEST_F(BoundaryCombatTest, AttackerAtTheRangeCapPlusSlackStillSeesItsOwnHit)
     {
-        const auto classes = Core::CsvFile::Parse(
-            std::format("id,key,hp,move_speed,attack,attack_range,attack_cooldown_ms,attack_damage\n"
-                        "1,knight,150,30,melee,5,600,20\n"
-                        "2,mage,90,27,ranged,{},1000,15\n",
+        const auto skills = Core::CsvFile::Parse(
+            std::format("id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets\n"
+                        "4,cap,cap,single,target,{},0,0,0,0,1000,15,0,1\n",
                         Common::kMaxPlayerAttackRange),
-            "classes.csv");
-        ClassTable table;
-        table.Load(classes);   // 상한값 그대로는 검증을 통과한다
-        const auto* const mage = table.Find(Common::ECharacterClass::Mage);
-        ASSERT_NE(mage, nullptr);
-        ASSERT_FLOAT_EQ(mage->attack.range, Common::kMaxPlayerAttackRange);
+            "skills.csv");
+        SkillTable table;
+        table.Load(skills);   // 상한값 그대로는 검증을 통과한다
+        const auto* const skill = table.Find(TestSupport::kRangedSkill);
+        ASSERT_NE(skill, nullptr);
+        ASSERT_FLOAT_EQ(skill->range, Common::kMaxPlayerAttackRange);
+        ClassSpec mageSpec = TestSupport::kTestMage;
+        mageSpec.skills[0] = *skill;
+        const auto* const mage = &mageSpec;
 
         constexpr float kTargetX = 99.5f;
-        const float attackerX = kTargetX + mage->attack.range + Common::kGhostRangeSlack - 0.1f;
+        const float attackerX = kTargetX + mage->skills[0].range + Common::kGhostRangeSlack + Common::kClientLagSlack - 0.1f;
         (void)AddMonster(_left, kMonster, kTargetX, 50.0f, DummySpec());
         const auto attacker = AddPlayer(_right, 2, attackerX, 50.0f, *mage);
         Step();
         Step();
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
 
-        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Ranged, mage->attack, _now).has_value())
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kRangedSkill, mage->skills[0], _now).has_value())
             << "사거리 + 여유 안이라 판정은 통과한다";
         Step();
         Step();
@@ -215,14 +234,14 @@ namespace
     TEST_F(BoundaryCombatTest, AttackerWhoStepsBackAfterTheRequestStillSeesItsOwnHit)
     {
         constexpr float kTargetX = 99.5f;   // 칸 [75,100)
-        const ClassSpec mage = [] { ClassSpec spec = kTestClassSpec; spec.attack.range = Common::kMaxPlayerAttackRange; return spec; }();
+        const ClassSpec mage = [] { ClassSpec spec = kTestClassSpec; spec.skills[0].range = Common::kMaxPlayerAttackRange; return spec; }();
         (void)AddMonster(_left, kMonster, kTargetX, 50.0f, DummySpec());
         const auto attacker = AddPlayer(_right, 2, 124.4f, 50.0f, mage);   // 칸 [100,125) = 대상의 Near
         Step();
         Step();
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
 
-        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, mage.attack, _now).has_value());
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, mage.skills[0], _now).has_value());
         attacker->Get<MoveComponent>().WLock()->Teleport(125.5f, 50.0f);   // 1.1 물러나 칸 [125,150) = 대상의 Far
         Step();
         Step();
@@ -244,7 +263,7 @@ namespace
         Step();
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
 
-        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
         attacker->Get<MoveComponent>().WLock()->Teleport(160.0f, 50.0f);   // 칸 [150,175) = 대상과 칸 차이 3, 5x5 밖
         Step();
         Step();
@@ -266,7 +285,7 @@ namespace
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
         ASSERT_TRUE(_left.IsGhost(attacker->GetUnitId()));
 
-        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
         attacker->PrepareLeave(Common::ELeaveReason::Handoff);   // World 가 존 이동 퇴장을 지시했다
         ASSERT_TRUE(_right.Units().RemoveUnit(attacker->GetUnitId()));
         const auto moved = AddPlayer(_left, 2, 20.0f, 50.0f);    // 같은 사람(같은 세션)이 왼쪽 존 대상 Near 밖에 들어왔다
@@ -283,14 +302,14 @@ namespace
     // (Zone::NotifyAttack 주석의 예외, 리뷰 4차 C1-03). 공격자는 대상 Near 밖에 세워 둘레로 받는 길을 막는다.
     TEST_F(BoundaryCombatTest, AttackerCrossingZonesWhenTheResultArrivesGetsNoNoticeButTheHitLands)
     {
-        const ClassSpec mage = [] { ClassSpec spec = kTestClassSpec; spec.attack.range = Common::kMaxPlayerAttackRange; return spec; }();
+        const ClassSpec mage = [] { ClassSpec spec = kTestClassSpec; spec.skills[0].range = Common::kMaxPlayerAttackRange; return spec; }();
         const auto monster = AddMonster(_left, kMonster, 99.5f, 50.0f, DummySpec());   // 칸 [75,100)
         const auto attacker = AddPlayer(_right, 2, 124.4f, 50.0f, mage);              // 칸 [100,125) = 대상의 Near
         Step();
         Step();
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
 
-        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, mage.attack, _now).has_value());
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, mage.skills[0], _now).has_value());
         attacker->Get<MoveComponent>().WLock()->Teleport(125.5f, 50.0f);   // 칸 [125,150) = 대상의 Far
         Step();   // 오른쪽 존이 타격을 조각에 싣는다
         attacker->PrepareLeave(Common::ELeaveReason::Handoff);   // World 가 존 이동 퇴장을 지시했다(컨테이너에는 아직 있다)
@@ -299,7 +318,7 @@ namespace
         Step();
         Step();
         EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u) << "타격은 들어간다";
-        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - mage.attack.damage);
+        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - mage.skills[0].damage);
         EXPECT_TRUE(AttacksSeenBy(attacker).empty()) << "존 이동 중인 공격자에게는 본인 통지가 없다";
     }
 
@@ -325,7 +344,7 @@ namespace
                 }
             }
         };
-        ASSERT_TRUE(_left.Combat().Request(*hitter, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        ASSERT_TRUE(_left.Combat().Request(*hitter, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
         Step();   // 왼쪽 존이 깎고 통지를 조각에 싣는다(여기서 자른다)
         ASSERT_EQ(tampered, 1u);
         EXPECT_EQ(AttacksSeenBy(hitter).size(), 1u) << "왼쪽 존 안 통지는 그대로";
@@ -335,14 +354,14 @@ namespace
     }
 
     // 같은 존 안에서도 판정과 적용 사이에 공격자가 대상의 Near 밖으로 나가면 자기 통지를 받는다. 이미 Near 안이면 한 번만 간다.
-    // 적용을 한 틱 늦춰(hitDelayMs) 그 사이 시야 갱신이 공격자의 새 칸을 격자에 반영하게 한다.
+    // 적용을 한 틱 늦춰(투사체, 거리 20.5 / 속도 300 = 68ms) 그 사이 시야 갱신이 공격자의 새 칸을 격자에 반영하게 한다.
     TEST_F(BoundaryCombatTest, LocalAttackerGetsItsOwnHitOnceEvenOutsideTheTargetsNear)
     {
         const ClassSpec mage = []
         {
             ClassSpec spec = kTestClassSpec;
-            spec.attack.range = Common::kMaxPlayerAttackRange;
-            spec.attack.hitDelayMs = 60;
+            spec.skills[0].range = Common::kMaxPlayerAttackRange;
+            spec.skills[0].projectileSpeed = 300.0f;
             return spec;
         }();
         const auto target = AddMonster(_left, kMonster, 50.5f, 50.0f, DummySpec());   // 칸 [50,75)
@@ -350,8 +369,8 @@ namespace
         const auto leaves = AddPlayer(_left, 2, 30.0f, 50.0f, mage);                    // 칸 [25,50) = Near
         Step();
 
-        ASSERT_TRUE(_left.Combat().Request(*stays, target->GetUnitId(), Common::ESkill::Melee, kMelee, _now).has_value());
-        ASSERT_TRUE(_left.Combat().Request(*leaves, target->GetUnitId(), Common::ESkill::Melee, mage.attack, _now).has_value());
+        ASSERT_TRUE(_left.Combat().Request(*stays, target->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
+        ASSERT_TRUE(_left.Combat().Request(*leaves, target->GetUnitId(), TestSupport::kMeleeSkill, mage.skills[0], _now).has_value());
         leaves->Get<MoveComponent>().WLock()->Teleport(24.0f, 50.0f);   // 칸 [0,25) = Far
         Step();   // 근거리 한 방이 들어가고(아직 격자에선 Near 라 공격자도 본다), 시야 갱신이 공격자를 Far 칸으로 옮긴다
         ASSERT_EQ(AttacksSeenBy(leaves).size(), 1u);
@@ -361,21 +380,21 @@ namespace
         EXPECT_EQ(AttacksSeenBy(leaves).back().attacker, leaves->GetUnitId());
     }
 
-    // 고스트 대상은 사거리에 여유(kGhostRangeSlack)를 더한다. 여유 밖은 거절하고, 거절은 쿨다운을 쓰지 않는다.
+    // 고스트 대상은 사거리에 여유(kGhostRangeSlack)를 더한다(플레이어 공격이라 지연 여유 kClientLagSlack 도). 여유 밖은 거절하고, 거절은 쿨다운을 쓰지 않는다.
     TEST_F(BoundaryCombatTest, GhostTargetsGetTheRangeSlackAndNothingMore)
     {
         (void)AddMonster(_left, kMonster, 95.0f, 50.0f);
-        const auto inside = AddPlayer(_right, 2, 95.0f + kMelee.range + Common::kGhostRangeSlack - 0.1f, 50.0f);
-        const auto outside = AddPlayer(_right, 3, 95.0f + kMelee.range + Common::kGhostRangeSlack + 0.1f, 50.0f);
+        const auto inside = AddPlayer(_right, 2, 95.0f + kMelee.range + Common::kGhostRangeSlack + Common::kClientLagSlack - 0.1f, 50.0f);
+        const auto outside = AddPlayer(_right, 3, 95.0f + kMelee.range + Common::kGhostRangeSlack + Common::kClientLagSlack + 0.1f, 50.0f);
         Step();
         Step();
 
-        const auto tooFar = _right.Combat().Request(*outside, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now);
+        const auto tooFar = _right.Combat().Request(*outside, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now);
         ASSERT_FALSE(tooFar.has_value());
         EXPECT_EQ(tooFar.error(), Common::EAttackReject::OutOfRange);
 
-        EXPECT_TRUE(_right.Combat().Request(*inside, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
-        const auto again = _right.Combat().Request(*inside, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now);
+        EXPECT_TRUE(_right.Combat().Request(*inside, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
+        const auto again = _right.Combat().Request(*inside, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now);
         ASSERT_FALSE(again.has_value());
         EXPECT_EQ(again.error(), Common::EAttackReject::Cooldown) << "쿨다운은 공격자 존이 본다(결정 ①)";
     }
@@ -389,11 +408,11 @@ namespace
         Step();
         Step();
 
-        const auto dead = _right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now);
+        const auto dead = _right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now);
         ASSERT_FALSE(dead.has_value());
         EXPECT_EQ(dead.error(), Common::EAttackReject::TargetDead);
 
-        const auto unknown = _right.Combat().Request(*attacker, UnitId{4242}, Common::ESkill::Melee, kMelee, _now);
+        const auto unknown = _right.Combat().Request(*attacker, UnitId{4242}, TestSupport::kMeleeSkill, kMelee, _now);
         ASSERT_FALSE(unknown.has_value());
         EXPECT_EQ(unknown.error(), Common::EAttackReject::NoTarget);
     }
@@ -410,7 +429,7 @@ namespace
         ASSERT_TRUE(_left.Units().RemoveUnit(UnitId{kMonster}));
         Step();   // 왼쪽 조각에서 빠졌다. 오른쪽 존은 다음 틱에 고스트를 지운다
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster})) << "아직은 남아 있어 판정은 통과한다";
-        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
 
         Step();
         EXPECT_FALSE(_right.IsGhost(UnitId{kMonster}));
@@ -432,7 +451,7 @@ namespace
         Step();
         ASSERT_TRUE(_right.IsGhost(target->GetUnitId())) << "남겨 둔 고스트";
 
-        ASSERT_TRUE(_right.Combat().Request(*attacker, target->GetUnitId(), Common::ESkill::Melee, kMelee, _now).has_value());
+        ASSERT_TRUE(_right.Combat().Request(*attacker, target->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
         Step();
         EXPECT_EQ(_right.GetOutgoingHitStats().sent, 0u);
         EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
@@ -449,7 +468,7 @@ namespace
         Step();
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster})) << "보내기를 끈 존도 옆 존이 보낸 고스트는 받는다";
 
-        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
         Step();
         EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
         EXPECT_EQ(_right.GetOutgoingHitStats().sent, 0u);
@@ -473,7 +492,7 @@ namespace
             .tickSeq = 1,
             .last = true,
             .hits = {Common::GhostHit{.attacker = UnitId{2}, .target = target->GetUnitId(), .targetZone = kLeft,
-                                      .skill = Common::ESkill::Melee, .damage = kMelee.damage}},
+                                      .skill = TestSupport::kMeleeSkill, .damage = kMelee.damage}},
         });
         Step();
         EXPECT_EQ(HpOf(*target), kTestClassSpec.maxHp);
@@ -497,7 +516,7 @@ namespace
         Step();
         for (const auto& attacker : attackers)
         {
-            ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+            ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
         }
 
         // 오른쪽만 한 틱 돌리고 조각을 들여다본다.
@@ -534,7 +553,7 @@ namespace
             .tickSeq = 1,
             .last = true,
             .hits = {Common::GhostHit{.attacker = UnitId{2}, .target = UnitId{4242}, .targetZone = kLeft,
-                                      .skill = Common::ESkill::Melee, .damage = 20}},
+                                      .skill = TestSupport::kMeleeSkill, .damage = 20}},
         });
         Step();
         EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 0u);
@@ -556,7 +575,7 @@ namespace
             .tickSeq = 1,
             .last = true,
             .hits = {Common::GhostHit{.attacker = attacker->GetUnitId(), .target = UnitId{kMonster}, .targetZone = kLeft,
-                                      .skill = Common::ESkill::Melee, .damage = kMelee.damage}},
+                                      .skill = TestSupport::kMeleeSkill, .damage = kMelee.damage}},
         });
         Step();
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - kMelee.damage);
@@ -579,8 +598,8 @@ namespace
         (void)right->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp - 1, _now);
         Step();   // 고스트 HP 를 맞춘다(판정이 "이미 쓰러짐"을 보지 않게 살아 있는 값으로)
 
-        ASSERT_TRUE(_left.Combat().Request(*left, right->GetUnitId(), Common::ESkill::Melee, kMelee, _now).has_value());
-        ASSERT_TRUE(_right.Combat().Request(*right, left->GetUnitId(), Common::ESkill::Melee, kMelee, _now).has_value());
+        ASSERT_TRUE(_left.Combat().Request(*left, right->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
+        ASSERT_TRUE(_right.Combat().Request(*right, left->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
         Step();
         Step();
         EXPECT_TRUE(left->IsDead());
@@ -588,6 +607,62 @@ namespace
     }
 
     // World 는 타격을 위치가 아니라 대상의 원래 존 번호로 고른다 -- 띠가 겹치는 다른 이웃에는 가지 않는다.
+    // 시전·투사체 통지도 시전자 둘레 통지라, 시전자가 경계 띠 안이면 고스트 이벤트로 옆 존 관찰자에게 간다(한 걸음 늦게).
+    TEST_F(BoundaryCombatTest, CastAndProjectileNoticesReachObserversAcrossTheBoundary)
+    {
+        const auto mage = AddPlayer(_left, 1, 95.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        (void)AddMonster(_left, kMonster, 85.0f, 50.0f, DummySpec());
+        const auto watcher = AddPlayer(_right, 2, 105.0f, 50.0f);
+        Step();
+        Step();
+
+        ASSERT_TRUE(_left.Combat().RequestSkill(*mage, UnitId{kMonster}, TestSupport::CsvSkill(Common::SkillId{5}), _now));
+        EXPECT_TRUE(SkillsSeenBy(watcher).empty()) << "옆 존 사람은 고스트 이벤트로 한 걸음 뒤에 본다";
+        Step();
+        Step();
+        ASSERT_EQ(SkillsSeenBy(watcher).size(), 1u);
+        EXPECT_EQ(SkillsSeenBy(watcher).front().phase, Common::ESkillPhase::CastStart);
+        EXPECT_EQ(SkillsSeenBy(watcher).front().caster, mage->GetUnitId());
+        EXPECT_FLOAT_EQ(SkillsSeenBy(watcher).front().aimAt.x, 85.0f);
+
+        for (int32_t step = 0; step < 20; ++step)   // 시전 1초가 끝나고 쿨다운과 상관없는 마력탄을 쏜다
+        {
+            Step();
+        }
+        ASSERT_TRUE(_left.Combat().RequestSkill(*mage, UnitId{kMonster}, TestSupport::CsvSkill(Common::SkillId{4}), _now));
+        Step();
+        Step();
+        ASSERT_EQ(SkillsSeenBy(watcher).size(), 2u);
+        EXPECT_EQ(SkillsSeenBy(watcher).back().phase, Common::ESkillPhase::Launch);
+        EXPECT_EQ(SkillsSeenBy(watcher).back().durationMs, 250) << "거리 10 / 초당 40";
+    }
+
+    // 범위 기술이 경계를 넘으면 고스트 대상마다 평소 경계 너머 타격 길(Outgoing -> 조각 -> 원래 존이 깎음)이다.
+    TEST_F(BoundaryCombatTest, AreaSkillHitsGhostsThroughTheOutgoingPath)
+    {
+        const auto& cleave = TestSupport::CsvSkill(Common::SkillId{2});   // 부채꼴 120도, 반지름 7, 시전 300ms
+        const auto first = AddMonster(_left, kMonster, 98.0f, 50.0f, DummySpec());
+        const auto second = AddMonster(_left, kMonster + 1, 97.0f, 52.0f, DummySpec());
+        const auto behind = AddMonster(_left, kMonster + 2, 90.0f, 50.0f, DummySpec());   // 13: 부채꼴 밖
+        const auto knight = AddPlayer(_right, 2, 103.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster + 1}));
+
+        ASSERT_TRUE(_right.Combat().RequestSkill(*knight, UnitId{kMonster}, cleave, _now));
+        for (int32_t step = 0; step < 10; ++step)
+        {
+            Step();
+        }
+        EXPECT_EQ(_right.GetOutgoingHitStats().sent, 2u) << "고스트 둘을 원래 존으로 보냈다";
+        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 2u);
+        EXPECT_EQ(HpOf(*first), kMonsterSpec.maxHp - cleave.damage);
+        EXPECT_EQ(HpOf(*second), kMonsterSpec.maxHp - cleave.damage);
+        EXPECT_EQ(HpOf(*behind), kMonsterSpec.maxHp);
+        EXPECT_FALSE(AttacksSeenBy(knight).empty()) << "결과는 고스트 통지로 돌아온다";
+    }
+
     TEST(GhostHitFilterTest, HitsGoOnlyToTheTargetsOwnZone)
     {
         Common::Z2WGhostSync sync{.zoneId = kRight, .channel = Common::kFirstChannel, .tickSeq = 3, .last = true};
@@ -624,7 +699,7 @@ namespace
         Step();
         for (int32_t round = 0; round < 6; ++round)
         {
-            (void)_left.Combat().Request(*hitter, dummy->GetUnitId(), Common::ESkill::Melee, kMelee, _now + std::chrono::seconds{round});
+            (void)_left.Combat().Request(*hitter, dummy->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now + std::chrono::seconds{round});
             Step();
         }
         EXPECT_FALSE(dummy->IsDead()) << "체력 60 에 20 x 6 을 맞아도";

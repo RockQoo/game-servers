@@ -300,4 +300,5 @@ private:
     OutgoingHitStats _outgoingStats;
     uint64_t _unreadableGhostNotifies{};   // UpdateAoi(TICK)가 센다
     void LogBoundaryHits();
+    void LogCasts();   // 10초마다 시전 시작·쏨·취소 수(0 이 아닐 때만)
 };

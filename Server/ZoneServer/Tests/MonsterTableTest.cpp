@@ -25,7 +25,7 @@ namespace
 
         static void Load(const std::string_view monsters, const std::string_view spawns)
         {
-            GameData::LoadFromText(kZones, monsters, spawns, TestSupport::kTestClassesCsv);
+            GameData::LoadFromText(kZones, monsters, spawns, TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
         }
     };
 
@@ -74,9 +74,9 @@ namespace
 
     TEST_F(MonsterTableTest, AiColumnPicksTheBehaviorTreeAndDefaultsToMelee)
     {
-        Load("id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai\n"
-             "1,40,20,8,25,4,1200,4,3,None,melee\n2,40,20,8,25,4,1200,4,3,None,ranged\n3,40,20,8,25,4,1200,4,3,None,coward\n"
-             "4,40,20,8,25,4,1200,4,3,None,pack\n5,40,20,8,25,4,1200,4,3,None,patrol\n6,40,20,8,25,4,1200,4,3,None,boss\n",
+        Load("id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai,area_skill\n"
+             "1,40,20,8,25,4,1200,4,3,None,melee,0\n2,40,20,8,25,4,1200,4,3,None,ranged,0\n3,40,20,8,25,4,1200,4,3,None,coward,0\n"
+             "4,40,20,8,25,4,1200,4,3,None,pack,0\n5,40,20,8,25,4,1200,4,3,None,patrol,0\n6,40,20,8,25,4,1200,4,3,None,boss,20\n",
              "zone,monster,count\n");
         constexpr std::array kExpected{EMonsterAi::Melee, EMonsterAi::Ranged, EMonsterAi::Coward,
                                        EMonsterAi::Pack, EMonsterAi::Patrol, EMonsterAi::Boss};
@@ -85,6 +85,13 @@ namespace
             ASSERT_NE(GetGameData().Get<MonsterSpec>(id), nullptr);
             EXPECT_EQ(GetGameData().Get<MonsterSpec>(id)->ai, kExpected[id - 1u]) << "id " << int{id};
         }
+        // 보스 광역은 skills.csv 줄(boss_slam) 수치 그대로다(PostLoad).
+        const auto& slam = GetGameData().Get<MonsterSpec>(6)->areaSkill;
+        EXPECT_EQ(slam.id, Common::SkillId{20});
+        EXPECT_EQ(slam.shape, Common::ESkillShape::Circle);
+        EXPECT_FLOAT_EQ(slam.size, 8.0f);
+        EXPECT_EQ(slam.castMs, 1000);
+        EXPECT_FALSE(GetGameData().Get<MonsterSpec>(1)->areaSkill.id.IsValid()) << "0 = 광역 없음";
 
         // ai 열이 없는 표는 전부 melee.
         Load(kMonsters, "zone,monster,count\n");
@@ -114,6 +121,11 @@ namespace
         expectThrow(header + "1,40,20,8,25,4,1200,4,3,None\n1,40,20,8,25,4,1200,4,3,None\n", "zone,monster,count\n", "겹친다");
         expectThrow("id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai\n1,40,20,8,25,4,1200,4,3,None,sniper\n",
                     "zone,monster,count\n", "monsters.csv:2 ai 모르는 ai: 'sniper'");
+        // 보스 광역(사용자 결정 #7): 보스는 광역 기술이 있어야 하고, 그 기술은 skills.csv 의 자기 둘레 원이다.
+        const std::string bossHeader = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai,area_skill\n";
+        expectThrow(bossHeader + "1,40,20,8,25,4,1200,4,3,None,boss,0\n", "zone,monster,count\n", "boss 는 광역 기술(area_skill)이 있어야 한다");
+        expectThrow(bossHeader + "1,40,20,8,25,4,1200,4,3,None,boss,2\n", "zone,monster,count\n", "circle+self)이 아니다: 2");
+        expectThrow(bossHeader + "1,40,20,8,25,4,1200,4,3,None,boss,99\n", "zone,monster,count\n", "skills.csv 에 없거나");
 
         // PostLoad: 표 사이.
         expectThrow(kMonsters, "zone,monster,count\n1,9,1\n", "spawns.csv:2 monster monsters.csv 에 없는 id 9");

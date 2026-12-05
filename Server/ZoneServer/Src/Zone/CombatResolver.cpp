@@ -8,72 +8,61 @@
 #include "Unit/Unit.h"
 #include "Zone/Zone.h"
 
-std::expected<PendingHit, Common::EAttackReject>
-CombatResolver::Request(Unit& attacker, const Common::UnitId targetId, const Common::ESkill skill,
-                        const Common::SkillSpec& spec, const Clock::time_point now)
+namespace
+{
+    [[nodiscard]] float Distance(const Common::Position a, const Common::Position b) noexcept
+    {
+        return std::hypot(b.x - a.x, b.y - a.y);
+    }
+
+    // 클라이언트가 보낸 공격(플레이어)만 지연 여유를 받는다. 몬스터는 서버 위치로 바로 판정한다.
+    [[nodiscard]] float LagSlackOf(const Unit& attacker) noexcept
+    {
+        return attacker.IsPlayer() ? Common::kClientLagSlack : 0.0f;
+    }
+
+    // 투사체가 거리만큼 날아가는 시간. 투사체가 아니면 0.
+    [[nodiscard]] std::chrono::milliseconds FlightTime(const Common::SkillSpec& spec, const float distance) noexcept
+    {
+        if (spec.projectileSpeed <= 0.0f)
+        {
+            return std::chrono::milliseconds{0};
+        }
+        return std::chrono::milliseconds{static_cast<int64_t>(std::lround(distance / spec.projectileSpeed * 1000.0f))};
+    }
+}
+
+std::expected<CombatResolver::Aim, Common::EAttackReject>
+CombatResolver::FindAim(const Unit& attacker, const Common::UnitId targetId, const float range) const
 {
     using enum Common::EAttackReject;
-
-    if (attacker.IsDead())
-    {
-        return std::unexpected(AttackerDead);
-    }
 
     if (targetId == attacker.GetUnitId())
     {
         return std::unexpected(NoTarget);
     }
 
-    const auto target = _zone.Units().FindUnit(targetId);
-    if (!target)
-    {
-        // 경계 너머(고스트)면 고스트 위치로 판정하고 원래 존에 보낸다. 고스트도 아니면 대상 없음.
-        return RequestGhost(attacker, targetId, skill, spec, now);
-    }
-    if (target->Find<CombatComponent>() == nullptr)
-    {
-        return std::unexpected(NoTarget);
-    }
-    if (target->IsDead())
-    {
-        return std::unexpected(TargetDead);
-    }
-
     const auto from = attacker.GetPosition();
-    const auto to = target->GetPosition();
-    if (std::hypot(to.x - from.x, to.y - from.y) > spec.range)
+    const float lagSlack = LagSlackOf(attacker);
+    if (const auto target = _zone.Units().FindUnit(targetId))
     {
-        return std::unexpected(OutOfRange);
+        if (target->Find<CombatComponent>() == nullptr)
+        {
+            return std::unexpected(NoTarget);
+        }
+        if (target->IsDead())
+        {
+            return std::unexpected(TargetDead);
+        }
+        const auto to = target->GetPosition();
+        if (Distance(from, to) > range + lagSlack)
+        {
+            return std::unexpected(OutOfRange);
+        }
+        return Aim{to, PendingHit::ERoute::Local};
     }
 
-    if (!attacker.Get<CombatComponent>().WLock()->TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs}))
-    {
-        return std::unexpected(Cooldown);
-    }
-
-    const PendingHit hit{
-        .attacker = attacker.GetUnitId(),
-        .target = targetId,
-        .skill = skill,
-        .damage = spec.damage,
-        .applyAt = now + std::chrono::milliseconds{spec.hitDelayMs},
-        .attackerAt = from,
-        .targetAt = to,
-    };
-
-    {
-        std::scoped_lock lock(_pendingMutex);
-        _pending.push_back(hit);
-    }
-    return hit;
-}
-
-std::expected<PendingHit, Common::EAttackReject>
-CombatResolver::RequestGhost(Unit& attacker, const Common::UnitId targetId, const Common::ESkill skill,
-                             const Common::SkillSpec& spec, const Clock::time_point now)
-{
-    using enum Common::EAttackReject;
-
+    // 경계 너머(고스트)면 고스트 위치로 판정하고 원래 존에 보낸다. 고스트도 아니면 대상 없음.
     // 시야 격자에서 찾는다(BASIC 레인이라 고스트 표는 못 본다 -- 그 고스트를 보낸 존은 2단계(TICK)가 고른다).
     const auto ghost = _zone.FindGhost(targetId);
     if (!ghost)
@@ -84,41 +73,304 @@ CombatResolver::RequestGhost(Unit& attacker, const Common::UnitId targetId, cons
     {
         return std::unexpected(TargetDead);
     }
-
     // 고스트 위치는 최대 약 두 틱 늦다. 그만큼 여유를 준다(결정 ②). 공격자 위치는 서버가 확정한 이 존의 값이다(결정 ⑥).
-    const auto from = attacker.GetPosition();
     const auto to = ghost->GetPosition();
-    if (std::hypot(to.x - from.x, to.y - from.y) > spec.range + Common::kGhostRangeSlack)
+    if (Distance(from, to) > range + lagSlack + Common::kGhostRangeSlack)
     {
         return std::unexpected(OutOfRange);
     }
+    return Aim{to, PendingHit::ERoute::Outgoing};
+}
 
-    if (!attacker.Get<CombatComponent>().WLock()->TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs}))
+std::expected<PendingHit, Common::EAttackReject>
+CombatResolver::Request(Unit& attacker, const Common::UnitId targetId, const Common::SkillId skill,
+                        const Common::SkillSpec& spec, const Clock::time_point now)
+{
+    if (attacker.IsDead())
     {
-        return std::unexpected(Cooldown);
+        return std::unexpected(Common::EAttackReject::AttackerDead);
     }
 
+    const auto aim = FindAim(attacker, targetId, spec.range);
+    if (!aim)
+    {
+        return std::unexpected(aim.error());
+    }
+
+    // 쿨다운(과 시전 중인가)은 맨 뒤 -- 거절된 헛손질이 쿨다운을 태우지 않는다.
+    if (const auto begun = attacker.Get<CombatComponent>().WLock()->TryBeginSkill(skill, spec, now); !begun)
+    {
+        return std::unexpected(begun.error());
+    }
+
+    const auto from = attacker.GetPosition();
+    const auto flight = FlightTime(spec, Distance(from, aim->at));
     const PendingHit hit{
         .attacker = attacker.GetUnitId(),
         .target = targetId,
         .skill = skill,
         .damage = spec.damage,
-        .applyAt = now + std::chrono::milliseconds{spec.hitDelayMs},
+        .applyAt = now + flight,
         .attackerAt = from,
-        .targetAt = to,
-        .route = PendingHit::ERoute::Outgoing,
+        .targetAt = aim->at,
+        .route = aim->route,
+        .projectile = spec.projectileSpeed > 0.0f,
     };
+    PushHit(hit);
 
+    if (hit.projectile)
     {
-        std::scoped_lock lock(_pendingMutex);
-        _pending.push_back(hit);
+        NotifySkill(hit.attacker, Common::Z2CSkillNotify{hit.attacker, targetId, skill, Common::ESkillPhase::Launch,
+                                                         static_cast<int32_t>(flight.count()), from, aim->at});
     }
     return hit;
 }
 
+std::expected<void, Common::EAttackReject>
+CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, const Common::SkillSpec& spec,
+                             const Clock::time_point now)
+{
+    // 시전 없는 한 대상 기술은 평소 한 대상 판정 그대로다.
+    if (!spec.IsArea() && spec.castMs == 0)
+    {
+        const auto hit = Request(attacker, targetId, spec.id, spec, now);
+        return hit ? std::expected<void, Common::EAttackReject>{} : std::unexpected(hit.error());
+    }
+
+    if (attacker.IsDead())
+    {
+        return std::unexpected(Common::EAttackReject::AttackerDead);
+    }
+
+    const auto from = attacker.GetPosition();
+    PendingCast cast{
+        .caster = attacker.GetUnitId(),
+        .spec = spec,
+        .casterAt = from,
+        .aimAt = from,
+        .fireAt = now + std::chrono::milliseconds{spec.castMs},
+    };
+    if (spec.NeedsTarget())
+    {
+        const auto aim = FindAim(attacker, targetId, spec.range);
+        if (!aim)
+        {
+            return std::unexpected(aim.error());
+        }
+        cast.target = targetId;
+        cast.aimAt = aim->at;
+    }
+
+    if (const auto begun = attacker.Get<CombatComponent>().WLock()->TryBeginSkill(spec.id, spec, now); !begun)
+    {
+        return std::unexpected(begun.error());
+    }
+
+    if (spec.castMs == 0)
+    {
+        Fire(attacker, cast, now);
+        return {};
+    }
+
+    _castsStarted.fetch_add(1, std::memory_order_relaxed);
+    {
+        std::scoped_lock lock(_castMutex);
+        _casts.push_back(cast);
+    }
+    // 결과보다 먼저 둘레에 "무엇이 어디로 오는가"를 알린다. 클라이언트는 조준점에 모양을 그려 피할 수 있게 한다.
+    NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, spec.id, Common::ESkillPhase::CastStart,
+                                                    static_cast<int32_t>(spec.castMs), cast.casterAt, cast.aimAt});
+    return {};
+}
+
+void CombatResolver::Fire(Unit& attacker, const PendingCast& cast, const Clock::time_point now)
+{
+    const auto& spec = cast.spec;
+    if (!spec.IsArea())
+    {
+        // 시전이 끝난 한 대상 기술: 그사이 대상이 떠났거나 쓰러졌으면 헛손질(쿨다운은 이미 썼다). 사거리는 다시 보지 않는다.
+        const auto target = _zone.Units().FindUnit(cast.target);
+        const auto ghost = target ? nullptr : _zone.FindGhost(cast.target);
+        const bool alive = target ? target->Find<CombatComponent>() != nullptr && !target->IsDead() : ghost && ghost->GetHp() > 0;
+        if (!alive)
+        {
+            return;
+        }
+        const auto from = attacker.GetPosition();
+        const auto to = target ? target->GetPosition() : ghost->GetPosition();
+        const auto flight = FlightTime(spec, Distance(from, to));
+        PushHit(PendingHit{
+            .attacker = cast.caster,
+            .target = cast.target,
+            .skill = spec.id,
+            .damage = spec.damage,
+            .applyAt = now + flight,
+            .attackerAt = from,
+            .targetAt = to,
+            .route = target ? PendingHit::ERoute::Local : PendingHit::ERoute::Outgoing,
+            .projectile = spec.projectileSpeed > 0.0f,
+        });
+        if (spec.projectileSpeed > 0.0f)
+        {
+            NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, spec.id, Common::ESkillPhase::Launch,
+                                                            static_cast<int32_t>(flight.count()), from, to});
+        }
+        return;
+    }
+
+    const auto area = SkillArea::For(spec, cast.casterAt, cast.aimAt);
+    const auto targets = CollectAreaTargets(attacker, area);
+    (void)RequestArea(attacker, targets, spec.id, spec, area, EAreaCooldown::AlreadyUsed, now);
+}
+
+std::vector<Common::UnitId> CombatResolver::CollectAreaTargets(const Unit& attacker, const SkillArea& area) const
+{
+    // 시전자 Near(3x3)면 충분하다: 닿는 곳 + 지연 여유 + 고스트 여유 <= 시야 한 칸(Zone.cpp static_assert).
+    // 목록을 먼저 받는다 -- 범위 for 의 범위 식에서 잠그면 C++23(P2718)에선 루프 끝까지 격자를 쥔다.
+    const auto nearUnits = _zone.Aoi()->Near(attacker.GetUnitId());
+    const bool byPlayer = attacker.IsPlayer();
+    const float maxSlack = LagSlackOf(attacker) + Common::kGhostRangeSlack;
+
+    std::vector<Common::UnitId> targets;
+    for (const auto& unit : nearUnits)
+    {
+        if (unit.get() == &attacker)
+        {
+            continue;
+        }
+        // 플레이어 기술은 몬스터(경계 너머 몬스터 고스트 포함)만, 몬스터 기술은 이 존 플레이어만 맞힌다
+        // (몬스터가 경계 너머를 때리는 방향은 아직 없다 -- Docs/zone-boundary-combat.html 7).
+        bool wanted = false;
+        if (unit->GetType() == Unit::EType::Ghost)
+        {
+            const auto& ghost = static_cast<const GhostUnit&>(*unit);
+            wanted = byPlayer && ghost.GetKind() == Common::EUnitKind::Monster && ghost.GetHp() > 0;
+        }
+        else if (byPlayer)
+        {
+            wanted = unit->GetType() == Unit::EType::Monster && !unit->IsDead();
+        }
+        else
+        {
+            wanted = unit->IsPlayer() && !unit->IsCrossingZone() && !unit->IsDead();
+        }
+        if (wanted && area.Contains(unit->GetPosition(), maxSlack))
+        {
+            targets.push_back(unit->GetUnitId());
+        }
+    }
+    return targets;
+}
+
+int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets, const Common::SkillId skill,
+                                    const Common::SkillSpec& spec, const Clock::time_point now)
+{
+    const SkillArea around{.shape = Common::ESkillShape::Circle, .origin = attacker.GetPosition(), .size = spec.range};
+    return RequestArea(attacker, targets, skill, spec, around, EAreaCooldown::UseIfHit, now);
+}
+
+int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets, const Common::SkillId skill,
+                                    const Common::SkillSpec& spec, const SkillArea& area, const EAreaCooldown cooldown,
+                                    const Clock::time_point now)
+{
+    if (attacker.IsDead())
+    {
+        return 0;
+    }
+
+    struct Candidate
+    {
+        Common::UnitId id;
+        Common::Position at;
+        PendingHit::ERoute route;
+        float fromOrigin;
+    };
+
+    const auto from = attacker.GetPosition();
+    const float lagSlack = LagSlackOf(attacker);
+    std::vector<Candidate> hits;
+    for (const auto targetId : targets)
+    {
+        if (targetId == attacker.GetUnitId())
+        {
+            continue;
+        }
+        Common::Position at{};
+        PendingHit::ERoute route = PendingHit::ERoute::Local;
+        float slack = lagSlack;
+        if (const auto target = _zone.Units().FindUnit(targetId))
+        {
+            if (target->Find<CombatComponent>() == nullptr || target->IsDead())
+            {
+                continue;
+            }
+            at = target->GetPosition();
+        }
+        else if (const auto ghost = _zone.FindGhost(targetId); ghost && ghost->GetHp() > 0)
+        {
+            // 경계 너머 대상: 고스트 위치는 늦으므로 여유를 더하고, 원래 존으로 보낸다.
+            at = ghost->GetPosition();
+            route = PendingHit::ERoute::Outgoing;
+            slack += Common::kGhostRangeSlack;
+        }
+        else
+        {
+            continue;
+        }
+        if (area.Contains(at, slack))
+        {
+            hits.push_back(Candidate{targetId, at, route, area.DistanceFromOrigin(at)});
+        }
+    }
+
+    // 모양 중심에서 가까운 것부터 maxTargets 까지(같은 거리면 id 순서 -- 실행마다 같은 결과).
+    std::ranges::sort(hits, [](const Candidate& a, const Candidate& b) { return std::tie(a.fromOrigin, a.id) < std::tie(b.fromOrigin, b.id); });
+    if (spec.maxTargets > 0 && hits.size() > spec.maxTargets)
+    {
+        hits.resize(spec.maxTargets);
+    }
+
+    if (hits.empty())
+    {
+        return 0;
+    }
+    if (cooldown == EAreaCooldown::UseIfHit &&
+        !attacker.Get<CombatComponent>().WLock()->TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs}))
+    {
+        return 0;
+    }
+
+    std::scoped_lock lock(_pendingMutex);
+    for (const auto& hit : hits)
+    {
+        _pending.push_back(PendingHit{
+            .attacker = attacker.GetUnitId(),
+            .target = hit.id,
+            .skill = skill,
+            .damage = spec.damage,
+            .applyAt = now,
+            .attackerAt = from,
+            .targetAt = hit.at,
+            .route = hit.route,
+        });
+    }
+    return static_cast<int32_t>(hits.size());
+}
+
+void CombatResolver::PushHit(const PendingHit& hit)
+{
+    std::scoped_lock lock(_pendingMutex);
+    _pending.push_back(hit);
+}
+
+void CombatResolver::NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const
+{
+    _zone.NotifyNear(caster, notify);
+}
+
 void CombatResolver::EnqueueIncoming(const Common::GhostHit& hit)
 {
-    // 적용 시각은 "지금 이미 지남" -- 다음 Resolve 에서 바로 깎는다. 지연(hitDelayMs)은 판정한 존이 이미 기다렸다.
+    // 적용 시각은 "지금 이미 지남" -- 다음 Resolve 에서 바로 깎는다. 투사체 시간은 판정한 존이 이미 기다렸다.
     std::scoped_lock lock(_pendingMutex);
     _pending.push_back(PendingHit{
         .attacker = hit.attacker,
@@ -132,54 +384,47 @@ void CombatResolver::EnqueueIncoming(const Common::GhostHit& hit)
     });
 }
 
-int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets, const Common::ESkill skill,
-                                    const Common::SkillSpec& spec, const Clock::time_point now)
-{
-    if (attacker.IsDead())
-    {
-        return 0;
-    }
-
-    const auto from = attacker.GetPosition();
-    std::vector<std::pair<Common::UnitId, Common::Position>> hits;
-    for (const auto targetId : targets)
-    {
-        const auto target = targetId == attacker.GetUnitId() ? nullptr : _zone.Units().FindUnit(targetId);
-        if (!target || target->Find<CombatComponent>() == nullptr || target->IsDead())
-        {
-            continue;
-        }
-        const auto to = target->GetPosition();
-        if (std::hypot(to.x - from.x, to.y - from.y) <= spec.range)
-        {
-            hits.emplace_back(targetId, to);
-        }
-    }
-
-    if (hits.empty() ||
-        !attacker.Get<CombatComponent>().WLock()->TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs}))
-    {
-        return 0;
-    }
-
-    std::scoped_lock lock(_pendingMutex);
-    for (const auto& [targetId, to] : hits)
-    {
-        _pending.push_back(PendingHit{
-            .attacker = attacker.GetUnitId(),
-            .target = targetId,
-            .skill = skill,
-            .damage = spec.damage,
-            .applyAt = now + std::chrono::milliseconds{spec.hitDelayMs},
-            .attackerAt = from,
-            .targetAt = to,
-        });
-    }
-    return static_cast<int32_t>(hits.size());
-}
-
 void CombatResolver::Resolve(const Clock::time_point now)
 {
+    // ── 시전 ── 취소할 것은 취소하고, 때가 된 것은 쏜다(쏜 적중은 바로 아래에서 같은 틱에 들어간다).
+    std::vector<PendingCast> casts;
+    {
+        std::scoped_lock lock(_castMutex);
+        casts.swap(_casts);
+    }
+    std::vector<PendingCast> waiting;
+    for (const auto& cast : casts)
+    {
+        const auto caster = _zone.Units().FindUnit(cast.caster);
+        const bool moved = caster && Distance(caster->GetPosition(), cast.casterAt) > Common::kCastMoveTolerance;
+        if (!caster || caster->IsDead() || caster->IsCrossingZone() || moved)
+        {
+            // 취소. 쿨다운은 돌려주지 않는다(단순한 규칙 -- 시전을 시작한 순간 썼다). 떠난 시전자는 둘레가 없어 알리지 않는다.
+            ++_castsCanceled;
+            if (caster)
+            {
+                caster->Get<CombatComponent>().WLock()->EndCast(cast.spec.id);
+                NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, cast.spec.id,
+                                                                Common::ESkillPhase::CastCancel, 0, cast.casterAt, cast.aimAt});
+            }
+            continue;
+        }
+        if (cast.fireAt > now)
+        {
+            waiting.push_back(cast);
+            continue;
+        }
+        ++_castsFired;
+        caster->Get<CombatComponent>().WLock()->EndCast(cast.spec.id);
+        Fire(*caster, cast, now);
+    }
+    if (!waiting.empty())
+    {
+        std::scoped_lock lock(_castMutex);
+        _casts.insert(_casts.begin(), waiting.begin(), waiting.end());
+    }
+
+    // ── 적중 ──
     std::vector<PendingHit> due;
     {
         std::scoped_lock lock(_pendingMutex);
@@ -217,11 +462,11 @@ void CombatResolver::Resolve(const Clock::time_point now)
         }
 
         // 적용할 때 공격자가 죽어 있으면 그 적중은 버린다(서로 죽이는 공격이 같은 틱에 판정되면 먼저 적용된 쪽만 들어간다).
-        // 지금은 지연이 0이라 같은 Resolve 의 앞선 적중으로 죽은 경우와, 판정(BASIC)과 적용(TICK) 사이의 Resolve 에서 죽은
-        // 경우가 해당한다. hitDelayMs 를 쓰게 되면 날아가던 공격도 버려지므로 그때 다시 정한다. 존을 떠난 공격자는 판정 때 살아 있었으므로 그대로 들어간다.
+        // 같은 Resolve 의 앞선 적중으로 죽은 경우와, 판정(BASIC)과 적용(TICK) 사이의 Resolve 에서 죽은 경우가 해당한다.
+        // 투사체는 이미 날아가고 있으므로 쏜 사람이 그사이 쓰러져도 닿는다. 존을 떠난 공격자는 판정 때 살아 있었으므로 그대로 들어간다.
         // 옆 존 타격(Incoming)은 보지 않는다 -- 경계에서는 서로 동시에 죽을 수 있다(결정 ④). 공격자가 그 사이 이 존으로 옮겨 와
         // 쓰러졌어도 이미 판정된 타격이므로 들어간다.
-        if (const auto attacker = hit.route == PendingHit::ERoute::Local ? _zone.Units().FindUnit(hit.attacker) : nullptr;
+        if (const auto attacker = hit.route == PendingHit::ERoute::Local && !hit.projectile ? _zone.Units().FindUnit(hit.attacker) : nullptr;
             attacker && attacker->IsDead())
         {
             continue;
@@ -252,7 +497,7 @@ void CombatResolver::Resolve(const Clock::time_point now)
         {
             LOG.Info(ELogCategory::Zone, "유닛 사망")
                 .KV("Zone", _zone.GetZoneId()).KV("Attacker", hit.attacker).KV("Target", hit.target)
-                .KV("Skill", std::to_underlying(hit.skill));
+                .KV("Skill", hit.skill.Value());
 
             // 몬스터는 죽은 자리에 룻을 떨어뜨린다(같은 TICK 스레드라 LootSpawner 를 바로 부른다).
             if (target->GetType() == Unit::EType::Monster)
@@ -267,4 +512,19 @@ size_t CombatResolver::GetPendingCount() const
 {
     std::scoped_lock lock(_pendingMutex);
     return _pending.size();
+}
+
+size_t CombatResolver::GetCastingCount() const
+{
+    std::scoped_lock lock(_castMutex);
+    return _casts.size();
+}
+
+CombatResolver::CastStats CombatResolver::TakeCastStats() noexcept
+{
+    return CastStats{
+        .started = _castsStarted.exchange(0, std::memory_order_relaxed),
+        .fired = std::exchange(_castsFired, 0),
+        .canceled = std::exchange(_castsCanceled, 0),
+    };
 }

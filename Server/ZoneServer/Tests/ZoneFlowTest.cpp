@@ -78,7 +78,7 @@ namespace
             // 입장 처리가 입장 패킷의 직업으로 classes.csv 줄을 고른다(ZoneProcessor::HandleEnterZone). 존 배치·몬스터는 쓰지 않는다.
             GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
                                    "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
-                                   "zone,monster,count\n", TestSupport::kTestClassesCsv);
+                                   "zone,monster,count\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
             _worldLink.Set(_worldSession);
             _processor.RegistHandler();
             _zone->SetGhostEnabled(true);
@@ -373,7 +373,7 @@ namespace
         const auto mage = Find(2);
         ASSERT_NE(mage, nullptr);
         EXPECT_EQ(mage->GetClassSpec().classId, Common::ECharacterClass::Mage);
-        EXPECT_EQ(mage->GetClassSpec().attackSkill, Common::ESkill::Ranged);
+        EXPECT_EQ(mage->GetClassSpec().BasicAttack().id, TestSupport::kRangedSkill);
         EXPECT_EQ(mage->Get<CombatComponent>()->GetHpView().maxHp, 90) << "TestClasses.h 의 마법사 HP";
         ASSERT_NE(Find(1), nullptr);
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHpView().maxHp, 150);

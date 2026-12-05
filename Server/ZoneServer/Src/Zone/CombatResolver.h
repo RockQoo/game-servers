@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Zone/SkillArea.h"
+
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
@@ -21,29 +23,49 @@ struct PendingHit final
 
     Common::UnitId attacker{};
     Common::UnitId target{};
-    Common::ESkill skill{};
+    Common::SkillId skill{};
     int32_t damage{};
     std::chrono::steady_clock::time_point applyAt{};
     Common::Position attackerAt{};   // 사거리 판정에 쓴 위치(통지에 실려 클라이언트가 그린다)
     Common::Position targetAt{};
     ERoute route{ERoute::Local};
+    bool projectile{};               // 날아가는 중이다 -- 쏜 뒤 공격자가 죽어도 닿는다
 };
 
-// 존 하나의 전투 2단계 처리기. 플레이어와 몬스터가 같은 길을 지난다.
+// 시전 중인 기술 하나. 시전 시작 때 정한 조준(시전자 위치·조준점)을 끝까지 쓴다.
+struct PendingCast final
+{
+    Common::UnitId caster{};
+    Common::UnitId target{};          // 대상 없는 기술(시전자 둘레 원)은 0
+    Common::SkillSpec spec{};
+    Common::Position casterAt{};      // 시전 시작 자리. 여기서 kCastMoveTolerance 넘게 움직이면 취소
+    Common::Position aimAt{};         // 조준점(시전 시작 때 대상 위치, 대상 없으면 시전자 자리)
+    std::chrono::steady_clock::time_point fireAt{};
+};
+
+// 존 하나의 전투 처리기. 플레이어와 몬스터가 같은 길을 지난다. 기술 정의는 Data/skills.csv(Common::SkillSpec).
 //
-//   1단계 Request  공격한 쪽의 주인 레인(플레이어 BASIC, 몬스터 TICK 병렬 틱). 공격자 생존 -> 대상(이 존, 자기 아님)
-//                  -> 대상 생존 -> 사거리 -> 쿨다운 순으로 보고, 통과하면 적용 시각을 붙여 큐에 넣는다.
-//                  쿨다운을 맨 뒤에 둬서 사거리 밖 같은 헛손질이 쿨다운을 태우지 않는다.
-//   2단계 Resolve  존 틱(TICK, 유닛 병렬 틱이 끝난 뒤 하나의 스레드). 때가 된 것만 꺼내 대상을 다시 찾고, 아직
+//   1단계 Request·RequestSkill  공격한 쪽의 주인 레인(플레이어 BASIC, 몬스터 TICK 병렬 틱). 공격자 생존 -> 대상(이 존 또는 고스트,
+//                  자기 아님) -> 대상 생존 -> 사거리(+ 여유) -> 시전 중·쿨다운 순으로 본다. 쿨다운을 맨 뒤에 둬서 사거리 밖 같은
+//                  헛손질이 쿨다운을 태우지 않는다. 통과하면
+//                    시전 없는 기술   바로 쏜다(Fire): 한 대상이면 적중 하나(투사체면 거리 / 속도 뒤), 범위면 RequestArea
+//                    시전 있는 기술   시전 큐에 넣고 시전자 둘레에 시전 시작(Z2CSkillNotify CastStart)을 알린다
+//   시전 처리      존 틱(Resolve 맨 앞). 시전자가 없거나 죽었거나 존 이동 중이거나 움직였으면 취소(CastCancel), 때가 되면 쏜다
+//   2단계 Resolve  존 틱(TICK, 유닛 병렬 틱이 끝난 뒤 하나의 스레드). 때가 된 적중만 꺼내 대상을 다시 찾고, 아직
 //                  살아 있으면 HP 를 깎고 대상 둘레에 알린다. 몬스터는 이때 때린 사람을 기억한다. 적용 때 공격자가
-//                  죽어 있으면 버린다(지연 0인 지금은 같은 Resolve 의 앞선
-//                  적중, 또는 판정과 적용 사이의 Resolve 로 죽은 경우).
+//                  죽어 있으면 버린다(투사체는 이미 날아가고 있으므로 닿는다).
 //
-// 경계 너머(Docs/zone-boundary-combat.html): 대상이 컨테이너에 없고 시야 격자에 고스트로 있으면 1단계는 고스트 위치로
-// 사거리(+ Common::kGhostRangeSlack)와 쿨다운을 보고 Outgoing 으로 넣는다. 2단계는 그것을 깎지 않고 Zone::ForwardHit 로
-// 넘겨 고스트 조각에 싣는다. 옆 존이 보낸 타격은 EnqueueIncoming 이 Incoming 으로 넣고 2단계가 같은 길로 깎는다.
+// 여러 대상(RequestArea): 모양(SkillArea) 안의 산 대상을 모양 중심에서 가까운 것부터 maxTargets 까지. 플레이어 기술은 몬스터만,
+// 몬스터 기술은 플레이어만 맞힌다. 대상 찾기는 시전자 Near(3x3)다 -- 닿는 곳 + 여유가 시야 한 칸 이하(Combat.h).
 //
-// 큐는 여러 레인이 동시에 넣으므로 작은 뮤텍스로 지킨다. 꺼낼 때는 잠금 안에서 옮겨 담기만 하고, 적용은 잠금 밖에서 한다.
+// 여유(Common/Combat.h): 플레이어 공격은 사거리·모양에 지연 여유(kClientLagSlack), 경계 너머 대상(고스트)은 + 고스트 여유(kGhostRangeSlack).
+//
+// 경계 너머(Docs/zone-boundary-combat.html): 대상이 컨테이너에 없고 시야 격자에 고스트로 있으면 고스트 위치로 판정해 Outgoing 으로
+// 넣는다. 2단계는 그것을 깎지 않고 Zone::ForwardHit 로 넘겨 고스트 조각에 싣는다. 옆 존이 보낸 타격은 EnqueueIncoming 이 Incoming 으로
+// 넣고 2단계가 같은 길로 깎는다. 범위 기술이 경계를 넘어도 고스트마다 같은 길이다. 시전·투사체 통지는 시전자 둘레 통지라 시전자가
+// 경계 띠 안이면 고스트 이벤트로 옆 존 관찰자에게도 간다.
+//
+// 큐는 여러 레인이 동시에 넣으므로 작은 뮤텍스로 지킨다. 꺼낼 때는 잠금 안에서 옮겨 담기만 하고, 적용·통지는 잠금 밖에서 한다.
 class CombatResolver final
 {
 public:
@@ -57,24 +79,46 @@ public:
     CombatResolver(const CombatResolver&) = delete;
     CombatResolver& operator=(const CombatResolver&) = delete;
 
-    // 1단계. 통과하면 예약한 적중을 돌려준다(아직 HP 는 깎이지 않았다). 거절 이유는 돌려주기만 한다 -- 알릴지는
-    // 부른 쪽이 정한다.
+    // 1단계, 한 대상(시전 없는 것). 통과하면 예약한 적중을 돌려준다(아직 HP 는 깎이지 않았다). 거절 이유는 돌려주기만 한다 --
+    // 알릴지는 부른 쪽이 정한다. skill 은 쿨다운 칸이자 통지의 기술 번호다(몬스터 기본 공격은 Common::kMonsterAttackSkill).
+    // 투사체(spec.projectileSpeed)면 거리 / 속도 뒤에 맞고, 둘레에 출발(Launch)을 알린다.
     [[nodiscard]] std::expected<PendingHit, Common::EAttackReject>
-    Request(Unit& attacker, const Common::UnitId targetId, const Common::ESkill skill, const Common::SkillSpec& spec,
+    Request(Unit& attacker, const Common::UnitId targetId, const Common::SkillId skill, const Common::SkillSpec& spec,
             const Clock::time_point now);
 
-    // 광역 1단계. 공격자가 살아 있고 쿨다운이 끝났으면 쿨다운을 **한 번만** 쓰고, targets 중 살아 있고 사거리 안인 것마다
-    // 적중을 예약한다. 예약한 수(0 이면 쿨다운도 쓰지 않는다 -- 빈 곳에 헛휘두르지 않는다).
-    int32_t RequestArea(Unit& attacker, std::span<const Common::UnitId> targets, const Common::ESkill skill,
+    // 1단계, 기술 하나(skills.csv 줄 -- 한 대상·범위, 시전 있음·없음 모두). 플레이어 공격 요청과 보스 광역이 부른다.
+    // 대상 없는 기술(시전자 둘레 원)은 targetId 를 보지 않는다.
+    [[nodiscard]] std::expected<void, Common::EAttackReject>
+    RequestSkill(Unit& attacker, const Common::UnitId targetId, const Common::SkillSpec& spec, const Clock::time_point now);
+
+    // 여러 대상 판정. targets 중 살아 있고 모양(area) 안인 것을 모양 중심에서 가까운 것부터 spec.maxTargets(0 = 제한 없음)까지 예약한다.
+    // 대상이 고스트면 경계 너머 타격(Outgoing)이다. 예약한 수를 돌려준다.
+    //   EAreaCooldown::UseIfHit     맞힐 대상이 있을 때만 쿨다운을 **한 번** 쓴다(0 이면 쿨다운도 쓰지 않는다 -- 빈 곳에 헛휘두르지 않는다)
+    //   EAreaCooldown::AlreadyUsed  시전 시작 때 이미 썼다(RequestSkill)
+    enum class EAreaCooldown : uint8_t
+    {
+        UseIfHit,
+        AlreadyUsed,
+    };
+    int32_t RequestArea(Unit& attacker, std::span<const Common::UnitId> targets, const Common::SkillId skill,
+                        const Common::SkillSpec& spec, const SkillArea& area, const EAreaCooldown cooldown,
+                        const Clock::time_point now);
+
+    // 공격자 둘레 원(반지름 spec.range)으로 RequestArea(UseIfHit). 테스트가 모양 없이 여러 대상 판정을 본다.
+    int32_t RequestArea(Unit& attacker, std::span<const Common::UnitId> targets, const Common::SkillId skill,
                         const Common::SkillSpec& spec, const Clock::time_point now);
 
-    // 2단계. **TICK 레인에서 유닛 틱이 끝난 뒤에만.** 적용 시각이 now 이하인 것을 처리한다.
+    // 모양 안에 들 수 있는 대상 후보(시전자 Near 에서, 맞는 편·산 것만, 여유를 다 준 모양 안). RequestArea 가 다시 정확히 본다.
+    [[nodiscard]] std::vector<Common::UnitId> CollectAreaTargets(const Unit& attacker, const SkillArea& area) const;
+
+    // 2단계. **TICK 레인에서 유닛 틱이 끝난 뒤에만.** 시전을 먼저 처리하고(취소·쏘기), 적용 시각이 now 이하인 적중을 처리한다.
     void Resolve(const Clock::time_point now);
 
     // **TICK 레인.** 옆 존이 판정해 보낸 타격(고스트 조각의 hits). 다음 Resolve 에서 깎는다.
     void EnqueueIncoming(const Common::GhostHit& hit);
 
     [[nodiscard]] size_t GetPendingCount() const;
+    [[nodiscard]] size_t GetCastingCount() const;
 
     // 옆 존이 보낸 타격 중 깎은 수, 대상이 없거나 존 이동 중이라 버린 수(결정 ③). TICK 레인만 쓴다. 꺼내면 0 으로.
     struct IncomingStats
@@ -85,16 +129,43 @@ public:
     [[nodiscard]] IncomingStats GetIncomingStats() const noexcept { return _incoming; }
     IncomingStats TakeIncomingStats() noexcept { return std::exchange(_incoming, {}); }
 
+    // 시전 집계(10초마다 로그). TICK 레인만 쓴다(시작은 BASIC 에서도 세므로 원자 값).
+    struct CastStats
+    {
+        uint64_t started{};
+        uint64_t fired{};
+        uint64_t canceled{};
+    };
+    CastStats TakeCastStats() noexcept;
+
 private:
-    // 대상이 컨테이너에 없을 때. 시야 격자의 고스트면 고스트 위치로 판정해 Outgoing 으로 넣는다.
-    [[nodiscard]] std::expected<PendingHit, Common::EAttackReject>
-    RequestGhost(Unit& attacker, const Common::UnitId targetId, const Common::ESkill skill, const Common::SkillSpec& spec,
-                 const Clock::time_point now);
+    // 조준한 대상. 이 존 유닛이면 Local, 고스트면 Outgoing.
+    struct Aim
+    {
+        Common::Position at{};
+        PendingHit::ERoute route{PendingHit::ERoute::Local};
+    };
+
+    // 대상 찾기와 사거리(+ 여유). 거절 이유 순서는 대상 -> 대상 생존 -> 사거리.
+    [[nodiscard]] std::expected<Aim, Common::EAttackReject>
+    FindAim(const Unit& attacker, const Common::UnitId targetId, const float range) const;
+
+    // 쏜다(시전이 끝났거나 시전이 없다). 한 대상이면 적중 하나(투사체면 출발 통지), 범위면 RequestArea. 쿨다운은 이미 썼다.
+    void Fire(Unit& attacker, const PendingCast& cast, const Clock::time_point now);
+
+    void PushHit(const PendingHit& hit);
+    void NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const;
 
     Zone& _zone;
 
     mutable std::mutex _pendingMutex;
     std::vector<PendingHit> _pending;
 
+    mutable std::mutex _castMutex;
+    std::vector<PendingCast> _casts;
+
     IncomingStats _incoming;
+    std::atomic<uint64_t> _castsStarted{};
+    uint64_t _castsFired{};
+    uint64_t _castsCanceled{};
 };

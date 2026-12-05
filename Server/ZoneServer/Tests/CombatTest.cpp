@@ -23,7 +23,6 @@ namespace
     using namespace std::chrono_literals;
     using Clock = CombatComponent::Clock;
     using Common::EAttackReject;
-    using Common::ESkill;
     using Common::UnitId;
 
     TEST(CombatComponentTest, DamageStopsAtZeroAndOnlyTheKillingHitSaysKilled)
@@ -85,10 +84,10 @@ namespace
         EXPECT_FALSE(combat.CanRevive(diedAt + 9000ms, 3000ms)) << "살아 있으면 부활할 것이 없다";
 
         const auto now = Clock::now();
-        EXPECT_TRUE(combat.TryUseSkill(ESkill::Melee, now, 600ms));
-        EXPECT_FALSE(combat.TryUseSkill(ESkill::Melee, now + 599ms, 600ms));
-        EXPECT_TRUE(combat.TryUseSkill(ESkill::Ranged, now + 1ms, 1000ms)) << "쿨다운은 기술마다 따로다";
-        EXPECT_TRUE(combat.TryUseSkill(ESkill::Melee, now + 600ms, 600ms));
+        EXPECT_TRUE(combat.TryUseSkill(TestSupport::kMeleeSkill, now, 600ms));
+        EXPECT_FALSE(combat.TryUseSkill(TestSupport::kMeleeSkill, now + 599ms, 600ms));
+        EXPECT_TRUE(combat.TryUseSkill(TestSupport::kRangedSkill, now + 1ms, 1000ms)) << "쿨다운은 기술마다 따로다";
+        EXPECT_TRUE(combat.TryUseSkill(TestSupport::kMeleeSkill, now + 600ms, 600ms));
     }
 
     class AttackTest : public ::testing::Test
@@ -115,14 +114,14 @@ namespace
 
         // 1단계만.
         [[nodiscard]] std::expected<PendingHit, EAttackReject>
-        Request(Unit& attacker, const UnitId target, const ESkill skill, const Clock::time_point now)
+        Request(Unit& attacker, const UnitId target, const Common::SkillId skill, const Clock::time_point now)
         {
             return _zone.Combat().Request(attacker, target, skill, TestSupport::TestSkillSpec(skill), now);
         }
 
         // 1단계 + 같은 시각의 2단계. 지연 없는 기술은 바로 들어간다.
         [[nodiscard]] std::expected<PendingHit, EAttackReject>
-        Attack(Unit& attacker, const UnitId target, const ESkill skill, const Clock::time_point now)
+        Attack(Unit& attacker, const UnitId target, const Common::SkillId skill, const Clock::time_point now)
         {
             auto result = Request(attacker, target, skill, now);
             _zone.Combat().Resolve(now);
@@ -141,7 +140,7 @@ namespace
         const auto monster = AddMonster(100, 12.0f, 10.0f);
         const auto now = Clock::now();
 
-        const auto hit = Request(*player, monster->GetUnitId(), ESkill::Melee, now);
+        const auto hit = Request(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now);
         ASSERT_TRUE(hit);
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp) << "판정만으로는 HP 가 깎이지 않는다";
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 1u);
@@ -152,14 +151,15 @@ namespace
         EXPECT_EQ(monster->Get<MonsterAiComponent>()->GetTarget(), UnitId{}) << "어그로는 다음 틱에 AI 가 받아 간다";
     }
 
-    TEST_F(AttackTest, DelayedHitWaitsForItsTime)
+    // 투사체는 거리 / 속도 뒤에 맞는다: 2 떨어진 대상, 초당 4 -> 500ms.
+    TEST_F(AttackTest, ProjectileHitWaitsForItsTravelTime)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
         const auto monster = AddMonster(100, 12.0f, 10.0f);
         const auto now = Clock::now();
-        const Common::SkillSpec slow{.range = 5.0f, .cooldownMs = 0, .damage = 7, .hitDelayMs = 500};
+        const Common::SkillSpec slow{.range = 5.0f, .cooldownMs = 0, .damage = 7, .projectileSpeed = 4.0f};
 
-        ASSERT_TRUE(_zone.Combat().Request(*player, monster->GetUnitId(), ESkill::Melee, slow, now));
+        ASSERT_TRUE(_zone.Combat().Request(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, slow, now));
         _zone.Combat().Resolve(now + 499ms);
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp);
         _zone.Combat().Resolve(now + 500ms);
@@ -176,9 +176,9 @@ namespace
         const auto now = Clock::now();
         const Common::SkillSpec lethal{.range = 5.0f, .cooldownMs = 0, .damage = 1000};
 
-        ASSERT_TRUE(_zone.Combat().Request(*first, monster->GetUnitId(), ESkill::Melee, lethal, now));
-        ASSERT_TRUE(_zone.Combat().Request(*second, monster->GetUnitId(), ESkill::Melee, lethal, now)) << "판정 때는 둘 다 살아 있다";
-        ASSERT_TRUE(_zone.Combat().Request(*first, leaving->GetUnitId(), ESkill::Ranged, lethal, now));
+        ASSERT_TRUE(_zone.Combat().Request(*first, monster->GetUnitId(), TestSupport::kMeleeSkill, lethal, now));
+        ASSERT_TRUE(_zone.Combat().Request(*second, monster->GetUnitId(), TestSupport::kMeleeSkill, lethal, now)) << "판정 때는 둘 다 살아 있다";
+        ASSERT_TRUE(_zone.Combat().Request(*first, leaving->GetUnitId(), TestSupport::kRangedSkill, lethal, now));
         ASSERT_TRUE(_zone.Units().RemoveUnit(leaving->GetUnitId()));
 
         _zone.Combat().Resolve(now);
@@ -194,9 +194,9 @@ namespace
         const auto monster = AddMonster(100, 22.0f, 10.0f);   // 12 떨어져 있다
         const auto now = Clock::now();
 
-        EXPECT_EQ(Attack(*player, monster->GetUnitId(), ESkill::Melee, now).error(), EAttackReject::OutOfRange);
+        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now).error(), EAttackReject::OutOfRange);
 
-        const auto hit = Attack(*player, monster->GetUnitId(), ESkill::Ranged, now);
+        const auto hit = Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now);
         ASSERT_TRUE(hit);
         EXPECT_EQ(hit->damage, TestSupport::kTestRangedAttack.damage);
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - hit->damage);
@@ -208,11 +208,11 @@ namespace
         const auto monster = AddMonster(100, 40.0f, 10.0f);
         const auto now = Clock::now();
 
-        EXPECT_EQ(Attack(*player, monster->GetUnitId(), ESkill::Ranged, now).error(), EAttackReject::OutOfRange);
+        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now).error(), EAttackReject::OutOfRange);
         monster->Get<MoveComponent>().WLock()->Teleport(25.0f, 10.0f);
-        EXPECT_TRUE(Attack(*player, monster->GetUnitId(), ESkill::Ranged, now)) << "헛손질은 쿨다운을 태우지 않는다";
-        EXPECT_EQ(Attack(*player, monster->GetUnitId(), ESkill::Ranged, now + 999ms).error(), EAttackReject::Cooldown);
-        EXPECT_TRUE(Attack(*player, monster->GetUnitId(), ESkill::Ranged, now + 1000ms));
+        EXPECT_TRUE(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now)) << "헛손질은 쿨다운을 태우지 않는다";
+        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now + 999ms).error(), EAttackReject::Cooldown);
+        EXPECT_TRUE(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now + 1000ms));
     }
 
     TEST_F(AttackTest, SelfUnknownAndDeadTargetsAreRejected)
@@ -221,17 +221,17 @@ namespace
         const auto monster = AddMonster(100, 12.0f, 10.0f);
         auto now = Clock::now();
 
-        EXPECT_EQ(Attack(*player, player->GetUnitId(), ESkill::Melee, now).error(), EAttackReject::NoTarget);
-        EXPECT_EQ(Attack(*player, UnitId{999}, ESkill::Melee, now).error(), EAttackReject::NoTarget);
+        EXPECT_EQ(Attack(*player, player->GetUnitId(), TestSupport::kMeleeSkill, now).error(), EAttackReject::NoTarget);
+        EXPECT_EQ(Attack(*player, UnitId{999}, TestSupport::kMeleeSkill, now).error(), EAttackReject::NoTarget);
 
         // 근거리 20 x 3 = 60 = 몬스터 HP.
         for (int32_t hit = 0; hit < 3; ++hit, now += 600ms)
         {
-            ASSERT_TRUE(Attack(*player, monster->GetUnitId(), ESkill::Melee, now));
+            ASSERT_TRUE(Attack(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now));
         }
         EXPECT_TRUE(monster->IsDead());
-        EXPECT_EQ(Attack(*player, monster->GetUnitId(), ESkill::Melee, now).error(), EAttackReject::TargetDead);
-        EXPECT_EQ(Attack(*monster, player->GetUnitId(), ESkill::Melee, now).error(), EAttackReject::AttackerDead);
+        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now).error(), EAttackReject::TargetDead);
+        EXPECT_EQ(Attack(*monster, player->GetUnitId(), TestSupport::kMeleeSkill, now).error(), EAttackReject::AttackerDead);
     }
 
     TEST_F(AttackTest, PacketWithUnknownSkillIsRejectedBeforeAnyRule)
@@ -252,22 +252,24 @@ namespace
 
         send(7);
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u) << "없는 기술";
-        send(std::to_underlying(ESkill::Melee));
+        send(TestSupport::kMeleeSkill.Value());
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 1u);
         _zone.Combat().Resolve(Clock::now());
-        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - kTestClassSpec.attack.damage);
+        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - kTestClassSpec.BasicAttack().damage);
     }
 
-    // 직업마다 쓰는 기술과 수치가 다르다: 기본 공격(classes.csv)만 받고 다른 기술은 UnknownSkill 로 거절한다.
+    // 직업마다 쓰는 기술과 수치가 다르다: 그 직업 기술(classes.csv 의 skills)만 받고 다른 기술은 UnknownSkill 로 거절한다.
     // 클라이언트와 같은 바이트(C2ZAttack)를 같은 디스패처로 넣고, 거절은 그 사람에게 가는 Z2CAttackRejected 대신 예약 수로 본다.
-    TEST_F(AttackTest, EachClassAttacksOnlyWithItsOwnBasicAttackAndItsNumbers)
+    TEST_F(AttackTest, EachClassAttacksOnlyWithItsOwnSkillsAndItsNumbers)
     {
         PlayerPacketDispatcher dispatcher;
         CombatComponent::RegisterHandlers(dispatcher);
         const ClassSpec knightSpec{.classId = Common::ECharacterClass::Knight, .maxHp = 150, .moveSpeed = 30.0f,
-                                   .attackSkill = ESkill::Melee, .attack = Common::SkillSpec{5.0f, 600, 20}};
+                                   .skills = {Common::SkillSpec{.range = 5.0f, .cooldownMs = 600, .damage = 20, .id = TestSupport::kMeleeSkill, .maxTargets = 1}},
+                                   .skillCount = 1};
         const ClassSpec mageSpec{.classId = Common::ECharacterClass::Mage, .maxHp = 90, .moveSpeed = 27.0f,
-                                 .attackSkill = ESkill::Ranged, .attack = Common::SkillSpec{20.0f, 1000, 15}};
+                                 .skills = {Common::SkillSpec{.range = 20.0f, .cooldownMs = 1000, .damage = 15, .id = TestSupport::kRangedSkill, .maxTargets = 1}},
+                                 .skillCount = 1};
         const auto knight = AddPlayer(1, 10.0f, 10.0f, knightSpec);
         const auto mage = AddPlayer(2, 10.0f, 30.0f, mageSpec);
         const auto monster = AddMonster(100, 10.0f, 14.0f);   // 기사에게 4(근거리 안), 마법사에게 16(원거리 안·근거리 밖)
@@ -277,25 +279,25 @@ namespace
         EXPECT_EQ(knight->GetVariant(), std::to_underlying(Common::ECharacterClass::Knight)) << "출현 통지 variant = 직업";
         EXPECT_EQ(mage->GetVariant(), std::to_underlying(Common::ECharacterClass::Mage));
 
-        const auto send = [&](Player& attacker, const ESkill skill)
+        const auto send = [&](Player& attacker, const Common::SkillId skill)
         {
             Core::ByteWriter writer;
-            writer << monster->GetUnitId() << std::to_underlying(skill);
+            writer << monster->GetUnitId() << skill.Value();
             const auto payload = writer.Data();
             dispatcher.Dispatch(PacketId::C2ZAttack, PlayerContext{attacker, _zone, PacketId::C2ZAttack, payload}, payload);
         };
 
-        send(*knight, ESkill::Ranged);
-        send(*mage, ESkill::Melee);
-        EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u) << "직업의 기본 공격이 아닌 기술은 판정 전에 거절";
+        send(*knight, TestSupport::kRangedSkill);
+        send(*mage, TestSupport::kMeleeSkill);
+        EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u) << "그 직업 기술이 아닌 것은 판정 전에 거절";
 
-        send(*knight, ESkill::Melee);
-        send(*mage, ESkill::Ranged);
+        send(*knight, TestSupport::kMeleeSkill);
+        send(*mage, TestSupport::kRangedSkill);
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 2u) << "기사는 근거리 4, 마법사는 원거리 16 에서 맞힌다";
         _zone.Combat().Resolve(Clock::now());
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - 20 - 15) << "피해도 직업 수치";
 
-        send(*mage, ESkill::Ranged);
+        send(*mage, TestSupport::kRangedSkill);
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u) << "쿨다운(1000ms)도 직업 수치";
     }
 
@@ -328,7 +330,7 @@ namespace
         const auto start = Clock::now();
         _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});
 
-        ASSERT_TRUE(Request(*player, monster->GetUnitId(), ESkill::Ranged, start));
+        ASSERT_TRUE(Request(*player, monster->GetUnitId(), TestSupport::kRangedSkill, start));
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});   // 적용 + 어그로 기록
         _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});   // AI 가 어그로를 받아 쫓는다
 
@@ -346,7 +348,7 @@ namespace
         const auto start = Clock::now();
         _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});
 
-        ASSERT_TRUE(Request(*attacker, monster->GetUnitId(), ESkill::Ranged, start));
+        ASSERT_TRUE(Request(*attacker, monster->GetUnitId(), TestSupport::kRangedSkill, start));
         _zone.RequestAssist(monster->GetUnitId(), called->GetUnitId());
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});   // 적용(어그로) + 부름
         _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});   // AI 가 대상을 고른다
@@ -382,7 +384,8 @@ namespace
         EXPECT_FALSE(targetOf(*third).IsValid()) << "부름을 받은 둘째는 다시 부르지 않는다";
     }
 
-    // 리뷰 C1-07: 보스 광역 공격은 원거리 칸을 빌려 쓴다. 보스의 평소 공격(근거리 칸)과 쿨다운이 섞이지 않는다.
+    // 리뷰 C1-07: 보스 광역 공격은 독립 기술(skills.csv boss_slam, 기본값 MonsterSpec::areaSkill -- 시전 없음)이라 자기 쿨다운 칸을 쓴다.
+    // 보스의 평소 공격(몬스터 기본 공격 칸)과 쿨다운이 섞이지 않는다.
     TEST_F(AttackTest, EnragedBossSlamsThenBitesOnItsOwnCooldown)
     {
         auto boss = kMonsterSpec;
@@ -397,11 +400,11 @@ namespace
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
         EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetLastActivity(), EMonsterActivity::Slam);
-        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - boss.bite.damage) << "광역 공격 피해 = 기본 공격";
+        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - boss.areaSkill.damage) << "광역 피해 = 광역 기술 수치";
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});   // 광역은 쿨다운 -> 평소 공격(광폭화 x1.5)
         EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetLastActivity(), EMonsterActivity::Attack);
-        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - boss.bite.damage - boss.bite.damage * 3 / 2);
+        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - boss.areaSkill.damage - boss.bite.damage * 3 / 2);
     }
 
     // 리뷰 C1-06: 광역 판정(RequestArea). 쿨다운 한 번에 반경 안 산 대상마다 적중 하나, 자기·죽은 대상·반경 밖은 빠진다.
@@ -417,9 +420,9 @@ namespace
         const Common::SkillSpec area{.range = 8.0f, .cooldownMs = 1000, .damage = 10};
         const std::vector targets{monster->GetUnitId(), near1->GetUnitId(), near2->GetUnitId(), outside->GetUnitId(), dead->GetUnitId()};
 
-        EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, ESkill::Ranged, area, now), 2);
+        EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, TestSupport::kRangedSkill, area, now), 2);
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 2u);
-        EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, ESkill::Ranged, area, now + 999ms), 0) << "쿨다운은 한 번";
+        EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, TestSupport::kRangedSkill, area, now + 999ms), 0) << "쿨다운은 한 번";
 
         _zone.Combat().Resolve(now);
         EXPECT_EQ(HpOf(*near1), kTestClassSpec.maxHp - 10);
@@ -439,8 +442,8 @@ namespace
         const std::vector outsideOnly{outside->GetUnitId()};
         const std::vector insideOnly{inside->GetUnitId()};
 
-        EXPECT_EQ(_zone.Combat().RequestArea(*monster, outsideOnly, ESkill::Ranged, area, now), 0);
-        EXPECT_EQ(_zone.Combat().RequestArea(*monster, insideOnly, ESkill::Ranged, area, now + 1ms), 1) << "쿨다운이 남아 있지 않다";
+        EXPECT_EQ(_zone.Combat().RequestArea(*monster, outsideOnly, TestSupport::kRangedSkill, area, now), 0);
+        EXPECT_EQ(_zone.Combat().RequestArea(*monster, insideOnly, TestSupport::kRangedSkill, area, now + 1ms), 1) << "쿨다운이 남아 있지 않다";
     }
 
     // 리뷰 C1-06: 동료 부르기는 같은 종류(monsters.csv id)에게만 간다.
@@ -497,7 +500,7 @@ namespace
         auto now = Clock::now();
         while (HpOf(*monster) > 0)
         {
-            ASSERT_TRUE(Attack(*player, monster->GetUnitId(), ESkill::Melee, now));
+            ASSERT_TRUE(Attack(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now));
             now += 5s;
         }
 
@@ -542,7 +545,7 @@ namespace
                                "1,40,20,8,25,4,1200,4,3,Feather\n"
                                "2,60,18,12,35,5,1500,8,6,Fur\n"
                                "3,120,14,14,40,6,2000,15,12,Claw\n",
-                               "zone,monster,count\n1,1,1\n1,2,1\n1,3,1\n", TestSupport::kTestClassesCsv);
+                               "zone,monster,count\n1,1,1\n1,2,1\n1,3,1\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
         // 끝나면 전역을 비운다. 존(_zone)은 그 뒤에 파괴되지만 자리의 행 주소를 따라가지 않는다.
         struct UnloadAtEnd
         {
@@ -614,8 +617,8 @@ namespace
         const auto now = Clock::now();
         const Common::SkillSpec lethal{.range = 5.0f, .cooldownMs = 0, .damage = 1000};
 
-        ASSERT_TRUE(_zone.Combat().Request(*first, second->GetUnitId(), ESkill::Melee, lethal, now));
-        ASSERT_TRUE(_zone.Combat().Request(*second, first->GetUnitId(), ESkill::Melee, lethal, now)) << "판정 때는 둘 다 살아 있다";
+        ASSERT_TRUE(_zone.Combat().Request(*first, second->GetUnitId(), TestSupport::kMeleeSkill, lethal, now));
+        ASSERT_TRUE(_zone.Combat().Request(*second, first->GetUnitId(), TestSupport::kMeleeSkill, lethal, now)) << "판정 때는 둘 다 살아 있다";
 
         _zone.Combat().Resolve(now);
         EXPECT_TRUE(second->IsDead());

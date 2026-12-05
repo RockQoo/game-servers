@@ -169,7 +169,7 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         {
             buttons_.Add(UiKit.Button(box, spec.Name, () => Choose(spec)));
             var stats = UiKit.Label(box,
-                $"HP {spec.MaxHp} · {spec.AttackName} 공격(사거리 {spec.AttackRange:0.#}, {spec.AttackCooldown:0.0#}초마다 피해 {spec.AttackDamage}) · 이동 {spec.MoveSpeed:0.#}",
+                $"HP {spec.MaxHp} · 이동 {spec.MoveSpeed:0.#} · " + string.Join(" · ", spec.Skills.Select((skill, index) => $"{index + 1} {skill.Describe()}")),
                 13, UiKit.Muted);
             stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         }

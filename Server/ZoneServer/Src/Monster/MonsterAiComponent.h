@@ -30,7 +30,11 @@ struct MonsterSpec
     float aggroRadius{12.0f};   // 이 안에 들어온 플레이어를 쫓기 시작한다
     float leashRadius{35.0f};   // 처음 자리에서 이만큼 멀어지면 포기하고 돌아간다
     float speed{18.0f};         // 단위/초. 플레이어(30)보다 느려서 도망칠 수 있다
-    Common::SkillSpec bite{5.0f, 1500, 8};
+    Common::SkillSpec bite{5.0f, 1500, 8};   // 기본 공격(통지의 기술 번호는 Common::kMonsterAttackSkill)
+    // 광역 기술(skills.csv 한 줄, monsters.csv 의 area_skill). boss 만 쓴다 -- 광폭화한 뒤 시전한다. 기본 공격과 쿨다운 칸이 따로다.
+    // 테이블 없이 세우는 테스트는 아래 기본값(skills.csv 의 boss_slam 과 같은 수치, 시전 없음)이다. id 가 0 이면 없음.
+    Common::SkillSpec areaSkill{.range = 0.0f, .cooldownMs = 6000, .damage = 25, .id = Common::SkillId{20},
+                                .shape = Common::ESkillShape::Circle, .origin = Common::ESkillOrigin::Self, .size = 8.0f};
     int32_t dropGold{6};                    // 죽으면 늘 떨어뜨리는 골드
     EItemType dropItem{EItemType::Fur};     // 확률로 같이 떨어뜨리는 아이템(None 이면 없음)
     EMonsterAi ai{EMonsterAi::Melee};
@@ -60,10 +64,16 @@ public:
                                                                         const float radius) const = 0;
 
     // 공격을 시도한다(사거리·쿨다운 판정은 존이 한다). 판정을 통과했으면 true.
-    virtual bool Attack(const Common::UnitId target, const Common::ESkill skill, const Common::SkillSpec& spec) = 0;
+    virtual bool Attack(const Common::UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) = 0;
 
-    // 나를 중심으로 spec.range 안의 산 플레이어 모두를 한 번에 친다(쿨다운은 한 번만 쓴다). 맞힌 수.
-    virtual int32_t AttackArea(const Common::ESkill skill, const Common::SkillSpec& spec) = 0;
+    // 그 기술을 지금 쓸 수 있나(시전 중이 아니고 쿨다운이 끝났나). 광역 대상을 찾기 **전에** 본다 -- 쿨다운 중에 틱마다
+    // 둘레 목록을 새로 만들지 않게(리뷰 C1-08, 사용자 결정 #10).
+    [[nodiscard]] virtual bool IsSkillReady(const Common::SkillSpec& spec) const = 0;
+
+    // 나를 중심으로 한 광역 기술(skills.csv circle+self, spec.size 반지름). 둘레에 산 플레이어가 있으면 기술을 쓰기 시작한다 --
+    // 시전이 있으면 시전 시작(끝날 때 그때 둘레에 있는 사람이 맞는다), 없으면 바로 판정. 쿨다운은 한 번만 쓴다. 쓰기 시작할 때 둘레의
+    // 산 플레이어 수(0 이면 쓰지 않았다 -- 빈 곳에 헛휘두르지 않는다).
+    virtual int32_t AttackArea(const Common::SkillSpec& spec) = 0;
 
     // radius 안의 같은 종류 몬스터에게 target 을 같이 치자고 부른다. **바로 적용하지 않는다** -- 남의 AI 칸을 틱 안에서
     // 잠그면 서로 부르는 두 마리가 교착하므로, 존이 모아 두었다가 틱이 끝난 뒤 한 스레드에서 넣는다(Zone::ApplyAssists).
@@ -82,7 +92,7 @@ enum class EMonsterActivity : uint8_t
     Dead,
     Flee,      // coward: 도망
     Patrol,    // patrol: 순찰
-    Slam,      // boss: 광역 공격
+    Slam,      // boss: 광역 공격(시전 중 포함)
 };
 
 // 몬스터 한 마리의 AI 컴포넌트. 행동 트리(BehaviorTree.h)를 틱마다 뿌리부터 평가한다. 뼈대는 모든 방식이 같고
@@ -94,7 +104,7 @@ enum class EMonsterActivity : uint8_t
 //   │     melee·pack·patrol: 사거리면 공격, 아니면 추격
 //   │     ranged: 너무 붙으면 물러나며 쏘기 > 사거리면 쏘기 > 추격
 //   │     coward: HP 30% 이하면 한 번 3초 도망(줄 안에서) > melee
-//   │     boss:   HP 50% 이하면 광폭화 -> 광역 공격 > melee(광폭화 수치)
+//   │     boss:   시전 중이면 제자리 > HP 50% 이하면 광폭화 -> (쿨다운이 끝났으면) 광역 기술 > melee(광폭화 수치)
 //   └─ 쉴 때: patrol 은 집 둘레 순찰, 나머지는 집으로 -> 대기
 //
 // dummy(테스트 몹)만 뼈대가 다르다: 죽었나 -> 가만히, 아니면 늘 제자리 대기(대상·어그로·부름을 버린다).
@@ -124,6 +134,7 @@ public:
         bool dead{};
         float deltaSeconds{};
         float hpRatio{1.0f};    // 지금 HP / 최대 HP. coward·boss 가 본다
+        bool casting{};         // 기술을 시전하는 중이다(boss 광역). 움직이면 취소되므로 서서 기다린다
     };
 
     // 판단만. 존을 모르므로 가짜 세계로 테스트한다.

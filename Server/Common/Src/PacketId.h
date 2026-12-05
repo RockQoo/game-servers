@@ -25,7 +25,7 @@ namespace Common
         C2ZMailDel = 5,  // mailId, Core::UnitOfWork 경유
         C2ZMailBuy = 6,  // title/body/durationSec/price. 우편 지급 + 골드 차감을 한 트랜잭션으로
                          // 처리한다 -- 뒤(골드)에서 실패하면 앞(우편)이 역순으로 되돌아간다
-        C2ZAttack = 7,   // 대상 unitId + 기술(근거리/원거리). 사거리·쿨다운·생존은 서버가 판정한다
+        C2ZAttack = 7,   // 대상 unitId + 기술 번호(skills.csv id). 사거리·쿨다운·생존은 서버가 판정한다
         C2ZPickup = 8,   // 룻 unitId. 거리·먼저 주운 사람은 서버가 판정하고 결과는 Z2CTaskResult(재화·아이템 태스크)
 
         // ---- Z2C : Zone -> 클라이언트 (1000 ~ 1999) ----
@@ -44,6 +44,7 @@ namespace Common
         Z2CAttackRejected = 1011,   // 공격 거절 이유. 공격한 사람에게만
         Z2CRespawnNotify = 1012,    // 부활(좌표, HP). 부활한 유닛 둘레에 보낸다
         Z2CPlayerSnapshot = 1013,   // 입장 때 내 재화·가방·우편(최신부터, 프레임에 맞게 자름). 그 뒤 변경은 Z2CTaskResult
+        Z2CSkillNotify = 1014,      // 시전 시작·취소, 투사체 출발(결과보다 먼저). 시전자 둘레 Near + 경계 너머 고스트 둘레
 
         // ---- C2W : 클라이언트 -> World (2000 ~ 2999) ----
         // **이 대역만 World가 끝점이다.** Gateway는 여전히 내용을 모르는 릴레이지만, World는

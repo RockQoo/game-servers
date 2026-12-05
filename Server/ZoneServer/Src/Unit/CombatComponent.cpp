@@ -32,13 +32,13 @@ void CombatComponent::Tick(Core::RwLocked<CombatComponent>& self, Unit& owner, c
 
 void CombatComponent::HandleAttack(const PlayerContext& context, const Common::C2ZAttack& packet)
 {
-    // 여기는 1단계(판정)까지다. 맞으면 예약만 되고, HP 는 다음 존 틱에 깎이며 그때 대상 둘레에 알린다.
+    // 여기는 1단계(판정)까지다. 맞으면 예약(시전 있는 기술은 시전 시작)만 되고, HP 는 존 틱에 깎이며 그때 대상 둘레에 알린다.
     // 거절이면 그 사람에게만 이유를 돌려준다.
     //
-    // 플레이어가 쓸 수 있는 기술은 직업의 기본 공격 하나다(classes.csv). 그 밖의 기술(기사의 원거리, 모르는 번호)은 UnknownSkill.
-    const auto& classSpec = context.player.GetClassSpec();
-    const auto result = packet.skill == classSpec.attackSkill
-        ? context.zone.Combat().Request(context.player, packet.target, packet.skill, classSpec.attack, Clock::now())
+    // 플레이어가 쓸 수 있는 기술은 직업 줄(classes.csv skills)이 고른 것뿐이다. 그 밖의 번호(다른 직업 기술, 모르는 번호)는 UnknownSkill.
+    const auto* const spec = context.player.GetClassSpec().FindSkill(packet.skill);
+    const auto result = spec != nullptr
+        ? context.zone.Combat().RequestSkill(context.player, packet.target, *spec, Clock::now())
         : std::unexpected(Common::EAttackReject::UnknownSkill);
     if (result)
     {

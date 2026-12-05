@@ -175,7 +175,7 @@ namespace Common
         UnitId attacker;
         UnitId target;
         ZoneId targetZone;       // 대상의 원래 존. World 는 이 존에만 넘긴다
-        ESkill skill{};
+        SkillId skill;
         int32_t damage{};
         Position attackerAt;
         Position targetAt;

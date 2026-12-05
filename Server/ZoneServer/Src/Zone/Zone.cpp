@@ -15,10 +15,11 @@
 static_assert(Common::kGhostBand == AoiGrid::kCellSize * AoiGrid::kViewRadius,
               "고스트 띠는 시야 5x5 의 반지름이다 -- 경계 칸에 선 사람이 보는 가장 먼 곳까지 옆 존을 복제한다");
 
-// 경계 너머 대상까지(사거리 + 여유) 축 거리가 한 칸 이하여야 판정 순간 공격자가 대상의 Near(3x3) 안에 선다(Combat.h).
+// 경계 너머 대상까지(닿는 곳 + 고스트 여유 + 지연 여유) 축 거리가 한 칸 이하여야 판정 순간 공격자가 대상의 Near(3x3) 안에 서고,
+// 범위 기술의 대상 찾기도 시전자 Near 만 보면 된다(Combat.h, CombatResolver::CollectAreaTargets).
 // 공격자 본인 통지는 이것과 별개로 NotifyAttack 이 따로 보낸다.
-static_assert(Common::kMaxPlayerAttackRange + Common::kGhostRangeSlack <= AoiGrid::kCellSize,
-              "플레이어 사거리 상한 + 고스트 여유가 시야 한 칸을 넘으면 판정 순간 경계 너머 공격자가 대상의 Near 밖에 선다");
+static_assert(Common::kMaxPlayerAttackRange + Common::kGhostRangeSlack + Common::kClientLagSlack <= AoiGrid::kCellSize,
+              "플레이어 기술이 닿는 곳 상한 + 여유가 시야 한 칸을 넘으면 판정 순간 경계 너머 공격자가 대상의 Near 밖에 선다");
 
 Zone::Zone(const ZoneDef& def, Core::SessionHolder& worldLink)
     : _def(def)
@@ -73,6 +74,7 @@ void Zone::Tick(const UnitTickContext& context)
     if (_tickCount % kBoundaryHitLogTicks == kBoundaryHitLogTicks - 1)
     {
         LogBoundaryHits();
+        LogCasts();
     }
     ++_tickCount;
 }
@@ -90,6 +92,17 @@ void Zone::LogBoundaryHits()
     LOG.Info(ELogCategory::Zone, "경계 타격")
         .KV("Zone", _def.zoneId).KV("Sent", outgoing.sent).KV("DroppedAtSource", outgoing.dropped)
         .KV("Applied", incoming.applied).KV("DroppedAtTarget", incoming.dropped).KV("UnreadableNotify", unreadable);
+}
+
+void Zone::LogCasts()
+{
+    const auto casts = _combat.TakeCastStats();
+    if (casts.started == 0 && casts.fired == 0 && casts.canceled == 0)
+    {
+        return;
+    }
+    LOG.Info(ELogCategory::Zone, "시전")
+        .KV("Zone", _def.zoneId).KV("Started", casts.started).KV("Fired", casts.fired).KV("Canceled", casts.canceled);
 }
 
 std::shared_ptr<const GhostUnit> Zone::FindGhost(const Common::UnitId unitId) const
@@ -384,11 +397,12 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         }
     }
 
-    // 고스트 둘레에 옆 존의 전투 통지를 같은 범위로. 클라이언트에게 가는 통지만 받는다(그 밖은 버린다).
+    // 고스트 둘레에 옆 존의 전투 통지(공격·부활·시전/투사체)를 같은 범위로. 클라이언트에게 가는 통지만 받는다(그 밖은 버린다).
     for (auto& event : ghostEvents)
     {
         const auto packetId = static_cast<PacketId>(event.innerPacketId);
-        if ((packetId != PacketId::Z2CAttackNotify && packetId != PacketId::Z2CRespawnNotify) || !_ghosts.contains(event.subject))
+        if ((packetId != PacketId::Z2CAttackNotify && packetId != PacketId::Z2CRespawnNotify && packetId != PacketId::Z2CSkillNotify) ||
+            !_ghosts.contains(event.subject))
         {
             continue;
         }

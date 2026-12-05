@@ -15,6 +15,11 @@ public static class Stats
     public static long PacketsOut;
     public static long BytesIn;         // 서버에서 받은 프레임 크기 합(헤더 포함). 패킷 크기를 바꾼 전·후 비교에 쓴다
     public static long AttackNotifies;  // 받은 Z2CAttackNotify 수(남이 친 것 포함)
+    public static long SkillNotifies;   // 받은 Z2CSkillNotify 수(시전 시작·취소·투사체 출발, 남의 것 포함)
+    public static long CastsCanceled;   // 내 시전이 취소된 수(서버 통지)
+    public static long OthersAttacks;   // 남의 공격 결과(Z2CAttackNotify) 수
+    public static long WarnedAttacks;   // 그중 같은 시전자·기술의 예고(시전·투사체 통지)를 먼저 받은 수
+    public static long LeadSumMs;       // 예고를 결과보다 얼마나 먼저 받았나(ms 합, WarnedAttacks 로 나눠 평균)
     public static long MovesSent;
     public static long Attacks;
     public static long Hits;

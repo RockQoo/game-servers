@@ -15,6 +15,8 @@ param(
     [int]$Bots = 500,
     [int]$Duration = 240,
     [string]$Label = 'run',
+    # 봇에 더 넘길 인자(예: '--skills=basic'). 그 커밋의 봇이 모르는 인자는 봇이 무시한다.
+    [string[]]$BotArgs = @(),
     [Parameter(Mandatory = $true)][string]$OutFile
 )
 
@@ -38,7 +40,8 @@ foreach ($name in 'world_server.log', 'gateway_server.log') {
 Start-Sleep -Seconds 3
 
 $botLog = Join-Path ([IO.Path]::GetTempPath()) ("bench-{0}-{1}.log" -f $Label, (Get-Date -Format 'HHmmss'))
-& dotnet run -c Release --project (Join-Path $Root 'Tools\StressBot') -- "--bots=$Bots" "--duration=$Duration" *> $botLog
+# 데이터 표도 그 커밋 것(-Root 의 Data). 봇은 지금 폴더부터 Data 를 찾으므로 넘기지 않으면 다른 커밋 표를 읽는다.
+& dotnet run -c Release --project (Join-Path $Root 'Tools\StressBot') -- "--bots=$Bots" "--duration=$Duration" "--data=$(Join-Path $Root 'Data')" @BotArgs *> $botLog
 
 # 봇이 끝난 직후. 모든 실행이 같은 시점에 잰다.
 $servers = foreach ($process in Get-Process $serverNames) {
@@ -82,6 +85,15 @@ $result = [ordered]@{
     stallMaxSec       = $stallMax
     packetsIn         = [int64]([regex]::Match($final.Value, ' in=(\d+)').Groups[1].Value)
     kills             = [int64]([regex]::Match($final.Value, ' kills=(\d+)').Groups[1].Value)
+    packetsOut        = [int64]("0" + [regex]::Match($final.Value, ' out=(\d+)').Groups[1].Value)
+    bytesIn           = [int64]("0" + [regex]::Match($final.Value, ' bytesIn=(\d+)').Groups[1].Value)
+    attacks           = [int64]("0" + [regex]::Match($final.Value, ' attacks=(\d+)').Groups[1].Value)
+    attackNotifies    = [int64]("0" + [regex]::Match($final.Value, ' attackNotifies=(\d+)').Groups[1].Value)
+    skillNotifies     = [int64]("0" + [regex]::Match($final.Value, ' skillNotifies=(\d+)').Groups[1].Value)
+    castsCanceled     = [int64]("0" + [regex]::Match($final.Value, ' castsCanceled=(\d+)').Groups[1].Value)
+    othersAttacks     = [int64]("0" + [regex]::Match($final.Value, ' othersAttacks=(\d+)').Groups[1].Value)
+    warned            = [int64]("0" + [regex]::Match($final.Value, ' warned=(\d+)').Groups[1].Value)
+    leadMs            = [int64]("0" + [regex]::Match($final.Value, ' leadMs=(\d+)').Groups[1].Value)
     worldMaxPending   = Get-MaxPending (Get-NewLogText 'world_server.log')
     gatewayMaxPending = Get-MaxPending (Get-NewLogText 'gateway_server.log')
     servers           = $servers

@@ -100,6 +100,12 @@
     <ClInclude Include="Src\Data\ClassTable.h">
       <Filter>Data</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Data\SkillTable.h">
+      <Filter>Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Zone\SkillArea.h">
+      <Filter>Zone</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Data\GameData.h">
       <Filter>Data</Filter>
     </ClInclude>
@@ -216,6 +222,12 @@
     </ClCompile>
     <ClCompile Include="Src\Data\ClassTable.cpp">
       <Filter>Data</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Data\SkillTable.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Zone\SkillArea.cpp">
+      <Filter>Zone</Filter>
     </ClCompile>
     <ClCompile Include="Src\Data\GameData.cpp">
       <Filter>Data</Filter>

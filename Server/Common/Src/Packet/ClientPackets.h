@@ -75,7 +75,7 @@ namespace Common
     {
         static constexpr PacketId kPacketId = PacketId::C2ZAttack;
         UnitId target;
-        ESkill skill{};
+        SkillId skill;
 
         SERIALIZE_FIELDS(target, skill)
     };

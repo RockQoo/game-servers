@@ -6,7 +6,7 @@
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/Packet/ClientPackets.h"
 
-// 유닛 하나의 HP 와 기술 쿨다운. 플레이어와 몬스터가 같은 것을 쓴다.
+// 유닛 하나의 HP 와 기술 쿨다운·시전 상태. 플레이어와 몬스터가 같은 것을 쓴다.
 //
 // **전투는 두 단계다**(CombatResolver.h):
 //   1단계 판정  공격한 쪽의 주인 레인(플레이어 BASIC, 몬스터 TICK) -- 생존·사거리를 보고 자기 쿨다운을 쓴다
@@ -52,6 +52,14 @@ public:
         [[nodiscard]] float Ratio() const noexcept { return maxHp > 0 ? static_cast<float>(hp) / static_cast<float>(maxHp) : 0.0f; }
     };
     [[nodiscard]] HpView GetHpView() const noexcept { return HpView{.hp = _hp, .maxHp = _maxHp}; }
+
+    // HP 와 시전 중인가를 같은 시점에(몬스터 AI 가 틱마다 한 번 읽는다).
+    struct StateView
+    {
+        HpView hp;
+        bool casting{};
+    };
+    [[nodiscard]] StateView GetStateView() const noexcept { return StateView{GetHpView(), _castSkill.IsValid()}; }
 
     struct Hit
     {
@@ -102,17 +110,53 @@ public:
     // 마지막으로 죽은 시각. 살아 있으면 의미 없다(시체를 언제 치울지 정하는 데 쓴다).
     [[nodiscard]] Clock::time_point GetDiedAt() const noexcept { return _diedAt; }
 
-    // 쿨다운이 끝났으면 지금부터 다시 세고 true. 1단계(판정)에서 공격한 쪽이 부른다.
-    [[nodiscard]] bool TryUseSkill(const Common::ESkill skill, const Clock::time_point now,
+    // 쿨다운이 끝났으면 지금부터 다시 세고 true. 1단계(판정)에서 공격한 쪽이 부른다(시전 없는 기술: 몬스터 기본 공격·광역).
+    [[nodiscard]] bool TryUseSkill(const Common::SkillId skill, const Clock::time_point now,
                                    const std::chrono::milliseconds cooldown) noexcept
     {
-        auto& readyAt = _readyAt.at(std::to_underlying(skill));
+        auto& readyAt = _readyAt[skill];
         if (now < readyAt)
         {
             return false;
         }
         readyAt = now + cooldown;
         return true;
+    }
+
+    // 시전 중이 아니고 쿨다운이 끝났나. 몬스터 AI 가 광역을 쓰기 전에 먼저 본다(대상 찾기를 하기 전에, 리뷰 C1-08).
+    [[nodiscard]] bool IsSkillReady(const Common::SkillId skill, const Clock::time_point now) const noexcept
+    {
+        const auto found = _readyAt.find(skill);
+        return !_castSkill.IsValid() && (found == _readyAt.end() || now >= found->second);
+    }
+
+    // 기술을 쓰기 시작한다: 시전 중이면 Casting, 쿨다운이면 Cooldown. 통과하면 쿨다운을 지금부터 세고, 시전이 있는 기술이면 시전 중으로
+    // 표시한다(끝나거나 취소되면 CombatResolver 가 EndCast). 확인과 표시가 한 잠금 안이다.
+    [[nodiscard]] std::expected<void, Common::EAttackReject> TryBeginSkill(const Common::SkillId skill, const Common::SkillSpec& spec,
+                                                                          const Clock::time_point now) noexcept
+    {
+        if (_castSkill.IsValid())
+        {
+            return std::unexpected(Common::EAttackReject::Casting);
+        }
+        if (!TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs}))
+        {
+            return std::unexpected(Common::EAttackReject::Cooldown);
+        }
+        if (spec.castMs > 0)
+        {
+            _castSkill = skill;
+        }
+        return {};
+    }
+
+    // 시전이 끝났거나 취소됐다. 그 기술의 시전일 때만 푼다(늦게 온 다른 시전의 끝이 지금 시전을 풀지 않게).
+    void EndCast(const Common::SkillId skill) noexcept
+    {
+        if (_castSkill == skill)
+        {
+            _castSkill = Common::SkillId{};
+        }
     }
 
 private:
@@ -132,6 +176,9 @@ private:
     const std::optional<std::chrono::milliseconds> _autoReviveDelay;
     const bool _immortal;
 
-    // 기술마다 다음에 쓸 수 있는 시각.
-    std::array<Clock::time_point, Common::kSkillCount> _readyAt{};
+    // 기술마다 다음에 쓸 수 있는 시각. 유닛이 쓰는 기술은 몇 개뿐이라(직업 3, 몬스터 2) 작은 정렬 배열이다.
+    std::flat_map<Common::SkillId, Clock::time_point> _readyAt;
+
+    // 시전 중인 기술(없으면 0). 시전 중엔 다른 기술을 받지 않는다.
+    Common::SkillId _castSkill;
 };

@@ -45,4 +45,8 @@ namespace Common
     using ChannelId = Core::StrongId<struct ChannelIdTag, uint16_t>;
 
     inline constexpr ChannelId kFirstChannel{1};
+
+    // 기술 번호. Data/skills.csv 의 id 열(1~254)이고 공격 요청(C2ZAttack)·결과 통지에 1바이트로 실린다. 서버·클라이언트·봇이
+    // 같은 csv 를 읽는다. 255 는 몬스터 기본 공격 예약값이다(Common::kMonsterAttackSkill, 수치는 monsters.csv 줄).
+    using SkillId = Core::StrongId<struct SkillIdTag, uint8_t>;
 }

@@ -4,6 +4,8 @@
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
+#include "Data/GameData.h"
+
 namespace
 {
     [[nodiscard]] EItemType ParseItem(const Core::CsvFile::Row& row)
@@ -63,8 +65,37 @@ void MonsterTable::Load(const Core::CsvFile& file)
                                       std::format("{} id {} 가 겹친다", row.Where("id"), spec.templateId));
         }
         _monsters.push_back(spec);
+        // area_skill 열이 없는 표(테스트·옛 파일)는 광역 없음. boss 는 PostLoad 가 막는다.
+        const Common::SkillId areaSkill{file.HasColumn("area_skill") ? static_cast<uint8_t>(row.Int("area_skill", 0, 254)) : uint8_t{0}};
+        _areaSkillRefs.push_back(AreaSkillRef{spec.templateId, std::string(row.Where(file.HasColumn("area_skill") ? "area_skill" : "ai")), areaSkill});
     }
     std::ranges::sort(_monsters, {}, &MonsterSpec::templateId);
+}
+
+void MonsterTable::PostLoad(const GameData& data)
+{
+    for (const auto& ref : _areaSkillRefs)
+    {
+        auto& spec = *std::ranges::find(_monsters, ref.templateId, &MonsterSpec::templateId);
+        if (!ref.id.IsValid())
+        {
+            if (spec.ai == EMonsterAi::Boss)
+            {
+                throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument,
+                                          std::format("{} boss 는 광역 기술(area_skill)이 있어야 한다", ref.where));
+            }
+            spec.areaSkill = Common::SkillSpec{};   // 없음(id 0)
+            continue;
+        }
+        const auto* const skill = data.Get<Common::SkillSpec>(ref.id);
+        if (!skill || skill->shape != Common::ESkillShape::Circle || skill->origin != Common::ESkillOrigin::Self)
+        {
+            throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument,
+                                      std::format("{} skills.csv 에 없거나 자기 둘레 원(circle+self)이 아니다: {}", ref.where, ref.id));
+        }
+        spec.areaSkill = *skill;
+    }
+    _areaSkillRefs.clear();
 }
 
 const MonsterSpec* MonsterTable::Find(const Common::MonsterTemplateId id) const noexcept
