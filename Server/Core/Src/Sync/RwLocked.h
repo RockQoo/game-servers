@@ -102,9 +102,11 @@ namespace Core
     //   ref->Foo()          읽기(shared_lock). 흔한 쪽이라 기본 문법을 배정했다
     //   ref.WLock()->Foo()  쓰기(unique_lock). 임시 프록시라 그 호출이 끝나면 바로 풀린다
     //
-    // **여러 호출에 걸쳐 같은 잠금을 유지해야 하면 프록시를 named 변수로 받는다**
-    // (`auto writer = ref.WLock();`) -- 조회한 결과로 바로 삭제까지 이어가야 해서 사이에
-    // 다른 스레드가 끼어들면 안 되는 시퀀스가 그렇다. RLock()도 같은 이유로 쌍을 이룬다.
+    // **잠금은 한 줄이 기본이다.** 같은 객체의 여러 단계(조회한 결과로 바로 삭제, 확인 후 변경)는
+    // T 에 묶음 함수로 만들어 `ref.WLock()->TryX()` 한 줄로 부른다 -- 잠금 범위가 그 함수 안에 고정되고
+    // 그 안에서 다른 객체를 잠글 일이 없다. 프록시를 변수로 받는 것(`auto writer = ref.WLock();`)은
+    // **두 객체에 걸친 원자 처리**(이 객체를 쥔 채 다른 객체에 넣기)에서만 쓰고 그 자리에 이유를 단다.
+    // RLock()은 WLock()과 짝을 맞춘 이름이다(읽기는 보통 `ref->Foo()`).
     template <typename T>
     class RwLocked
     {
@@ -167,7 +169,8 @@ namespace Core
         [[nodiscard]] ReadLock operator->() const { return ReadLock(_value, _mutex); }
 
         // 프록시는 복사도 이동도 막아뒀지만, C++17의 보장된 복사 생략 덕분에 값으로 반환해도
-        // 호출부에서 `auto writer = ref.WLock();`처럼 named 변수로 받을 수 있다.
+        // `ref.WLock()->Foo()`처럼 한 식 안에서 쓸 수 있다. 변수로 받는 것도 컴파일되지만 두 객체에 걸친
+        // 원자 처리에서만 쓴다(위 클래스 주석).
         [[nodiscard]] ReadLock RLock() const { return ReadLock(_value, _mutex); }
         [[nodiscard]] WriteLock WLock() { return WriteLock(_value, _mutex); }
 

@@ -37,9 +37,6 @@ public:
 
     static void Tick(Core::RwLocked<MoveComponent>& self, Unit& owner, const UnitTickContext& context);
 
-    [[nodiscard]] float GetX() const noexcept { return _x; }
-    [[nodiscard]] float GetY() const noexcept { return _y; }
-
     // 위치를 같은 시점 값으로 한 번에(밖에서 move->GetPosition() 하면 잠금 한 번).
     [[nodiscard]] Common::Position GetPosition() const noexcept { return Common::Position{_x, _y}; }
 
@@ -70,25 +67,6 @@ public:
     [[nodiscard]] std::optional<Common::Position> ApplyRequestWithin(const ZoneDef* bounds) noexcept;
 
     [[nodiscard]] bool HasRequest() const noexcept { return _hasRequest; }
-    [[nodiscard]] float GetRequestedX() const noexcept { return _requestedX; }
-    [[nodiscard]] float GetRequestedY() const noexcept { return _requestedY; }
-
-    // 틱이 부른다. 요청을 위치로 확정하고 요청 플래그를 내린다.
-    void ApplyRequest() noexcept
-    {
-        _x = _requestedX;
-        _y = _requestedY;
-        _hasRequest = false;
-        _moved = true;
-        _movedForFar = true;
-    }
-
-    // 마지막으로 걷어간 뒤 위치가 바뀌었는가. 걷어가면 내린다. 틱 끝(Zone::UpdateAoi)이 이걸로 이동 통지를 모은다.
-    [[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_moved, false); }
-
-    // Far 관찰자에게 마지막으로 보낸 뒤 위치가 바뀌었는가. Far 는 몇 틱에 한 번만 받으므로 따로 든다 -- 그 사이에
-    // 멈춘 유닛의 마지막 위치도 다음 Far 틱에 한 번 나간다.
-    [[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_movedForFar, false); }
 
     // 틱 끝(Zone::UpdateAoi)이 한 번에 걷어가는 값. Far 표시는 farTick 일 때만 걷어간다(아니면 다음 Far 틱까지 남긴다).
     struct MovedState
@@ -133,6 +111,26 @@ public:
 
 private:
     static void HandleMove(const PlayerContext& context, const Common::C2ZMove& packet);
+
+    // ── 아래 낱개 단계는 묶음 함수(ApplyRequestWithin·TakeMovedState) 안에서만 부른다. 밖에서 따로 부르면 한 묶음이어야 할
+    // 단계가 서로 다른 잠금으로 갈라진다(예: TakeMoved 와 TakeMovedForFar 사이에 다른 레인이 끼어든다).
+
+    // ApplyRequestWithin 이 부른다. 요청을 위치로 확정하고 요청 플래그를 내린다.
+    void ApplyRequest() noexcept
+    {
+        _x = _requestedX;
+        _y = _requestedY;
+        _hasRequest = false;
+        _moved = true;
+        _movedForFar = true;
+    }
+
+    // 마지막으로 걷어간 뒤 위치가 바뀌었는가. 걷어가면 내린다. TakeMovedState 가 부른다.
+    [[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_moved, false); }
+
+    // Far 관찰자에게 마지막으로 보낸 뒤 위치가 바뀌었는가. Far 는 몇 틱에 한 번만 받으므로 따로 든다 -- 그 사이에
+    // 멈춘 유닛의 마지막 위치도 다음 Far 틱에 한 번 나간다.
+    [[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_movedForFar, false); }
 
     float _x{};
     float _y{};

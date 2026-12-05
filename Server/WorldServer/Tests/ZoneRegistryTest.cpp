@@ -2,7 +2,7 @@
 
 #include "World/ZoneRegistry.h"
 
-// 채널 고르기. 존 연결(세션)은 비워 둔다 -- 고르기는 등록된 키와 인원 수만 본다.
+// 채널 고르기. 존 연결(세션)은 비워 둔다 -- 고르기는 등록된 키와 인원 수만 본다(고스트 주인 확인만 가짜 세션을 쓴다).
 namespace
 {
     using Common::ChannelId;
@@ -141,5 +141,60 @@ namespace
         EXPECT_FALSE(std::ranges::any_of(fromTwo, [](const auto& target) { return target.key.zoneId == ZoneId{9}; }))
             << "60 떨어진 존은 띠 밖";
         EXPECT_TRUE(_registry.FindGhostTargets(ZoneKey{ZoneId{5}, ChannelId{1}}).empty()) << "등록 안 된 존";
+    }
+
+    // 고스트 조각을 보낸 연결이 그 존·채널의 주인일 때만 대상을 돌려준다(리뷰 C1-02). 남의 번호로 보낸 조각, 다시 등록된 존에
+    // 옛 연결이 늦게 보낸 조각, 등록 안 된 존은 빈 목록이다.
+    TEST_F(ZoneRegistryTest, GhostTargetsFromOnlyAnswerTheOwnerSession)
+    {
+        // 세션은 같은지 비교만 하고 따라가지 않는다 -- 서로 다른 주소를 가리키는 shared_ptr 이면 된다(소켓 없이).
+        const auto fakeSession = []
+        {
+            auto owner = std::make_shared<std::byte>();
+            return Core::Session::SPtr(owner, reinterpret_cast<Core::Session*>(owner.get()));
+        };
+        const auto sessionA = fakeSession();
+        const auto sessionB = fakeSession();
+        const auto sessionC = fakeSession();
+        const ZoneKey one{ZoneId{1}, ChannelId{1}};
+        const ZoneKey two{ZoneId{2}, ChannelId{1}};
+        _registry.Add(one, sessionA, 0.0f, 100.0f, 0.0f, 100.0f);
+        _registry.Add(two, sessionB, 100.0f, 200.0f, 0.0f, 100.0f);
+
+        const auto fromOwner = _registry.FindGhostTargetsFrom(one, sessionA);
+        ASSERT_EQ(fromOwner.size(), 1u);
+        EXPECT_EQ(fromOwner.front().key, two);
+        EXPECT_EQ(fromOwner.front().zoneSession, sessionB);
+
+        EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, sessionB).empty()) << "존 2 의 연결이 존 1 번호로 보냈다";
+        EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, nullptr).empty());
+        EXPECT_TRUE(_registry.FindGhostTargetsFrom(ZoneKey{ZoneId{5}, ChannelId{1}}, sessionA).empty()) << "등록 안 된 존";
+
+        _registry.Add(one, sessionC, 0.0f, 100.0f, 0.0f, 100.0f);   // 존 1 프로세스가 다시 떴다
+        EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, sessionA).empty()) << "옛 연결이 늦게 보낸 조각";
+        EXPECT_EQ(_registry.FindGhostTargetsFrom(one, sessionC).size(), 1u);
+    }
+
+    // 존 이동: from -1, to +1. from 이 없으면(로그인 뒤 첫 배정) to 만, 등록 안 된 쪽은 무시한다.
+    TEST_F(ZoneRegistryTest, MovePopulationMovesOnePersonBetweenZones)
+    {
+        Register(1, 1);
+        Register(2, 1);
+        Fill(1, 1, 3);
+        const auto population = [this](const uint32_t zone)
+        {
+            return _registry.Find(ZoneKey{ZoneId{zone}, ChannelId{1}})->Population();
+        };
+
+        _registry.MovePopulation(ZoneKey{ZoneId{1}, ChannelId{1}}, ZoneKey{ZoneId{2}, ChannelId{1}});
+        EXPECT_EQ(population(1), 2);
+        EXPECT_EQ(population(2), 1);
+
+        _registry.MovePopulation(ZoneKey{}, ZoneKey{ZoneId{2}, ChannelId{1}});
+        EXPECT_EQ(population(1), 2);
+        EXPECT_EQ(population(2), 2) << "from 이 IsNone 이면 to 만 오른다";
+
+        _registry.MovePopulation(ZoneKey{ZoneId{2}, ChannelId{1}}, ZoneKey{ZoneId{7}, ChannelId{1}});
+        EXPECT_EQ(population(2), 1) << "to 가 등록 안 된 존이어도 from 은 내린다";
     }
 }

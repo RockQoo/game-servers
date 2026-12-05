@@ -68,21 +68,26 @@ EErrorCode MailModel::RemoveMail(const Common::MailId mailId, Core::UnitOfWork& 
         return EErrorCode::MailNotFound;
     }
 
-    // 지워진 원본을 통째로 실어둔다(Prev) -- 이게 없으면 삭제를 되돌릴 수 없다(제목/본문/기간이
-    // 사라진 우편이 부활한다). 맵에서 빼면서 옮기므로 복사가 없다.
-    auto removed = std::move(_mails.extract(it).mapped());
-
     // 지워진 것이 마침 가장 이른 만기였을 수 있다 -- 그러면 다음 만기를 다시 찾는다.
-    if (removed.endUt <= _nextExpireUt)
+    if (EraseToTask(it, unitOfWork) <= _nextExpireUt)
     {
         RecomputeNextExpireUt();
     }
-    unitOfWork.AddTask<RemoveMailTask>(Common::MailInfo{}, std::move(removed));
 
     return EErrorCode::Success;
 }
 
-std::vector<Common::MailId> MailModel::TakeExpiredMailIds(const int64_t nowUt) const
+int64_t MailModel::EraseToTask(const MailMap::iterator it, Core::UnitOfWork& unitOfWork)
+{
+    // 지워진 원본을 통째로 실어둔다(Prev) -- 이게 없으면 삭제를 되돌릴 수 없다(제목/본문/기간이
+    // 사라진 우편이 부활한다). 맵에서 빼면서 옮기므로 복사가 없다.
+    auto removed = std::move(_mails.extract(it).mapped());
+    const int64_t endUt = removed.endUt;
+    unitOfWork.AddTask<RemoveMailTask>(Common::MailInfo{}, std::move(removed));
+    return endUt;
+}
+
+std::vector<Common::MailId> MailModel::CollectExpiredMailIds(const int64_t nowUt) const
 {
     std::vector<Common::MailId> expired;
     for (const auto& [mailId, info] : _mails)
@@ -97,24 +102,34 @@ std::vector<Common::MailId> MailModel::TakeExpiredMailIds(const int64_t nowUt) c
 
 EErrorCode MailModel::RemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork)
 {
-    // 조회(TakeExpiredMailIds)와 그 결과로 이어지는 삭제(RemoveMail) 사이에 BASIC 이
-    // 끼어들면 "방금 있다고 한 우편이 없다"가 된다. 그래서 둘을 이 함수 하나로 묶어
-    // 호출부가 잡은 쓰기 잠금 한 번 안에서 한다.
-    const auto expiredIds = TakeExpiredMailIds(nowUt);
+    // 조회와 삭제가 이 함수 하나 안이라 호출부가 잡은 쓰기 잠금 한 번으로 끝난다 -- 그 사이에 BASIC 이
+    // 끼어들 수 없다.
+    const auto expiredIds = CollectExpiredMailIds(nowUt);
 
-    // 비어 있으면 HasExpired 를 통과한 뒤 그 사이 BASIC 이 먼저 지운 것이다 -- 할 일이 없다.
+    // 비어 있으면 호출부가 HasExpired(읽기 잠금)를 본 뒤 이 쓰기 잠금을 잡기 전에 BASIC 이 먼저 지운 것이다 --
+    // 할 일이 없다(그 RemoveMail 이 다음 만기도 이미 다시 계산했다).
     const auto removeCount = std::min(expiredIds.size(), maxCount);
+    if (removeCount == 0)
+    {
+        return EErrorCode::Success;
+    }
+
+    // 지울 때마다 다음 만기를 다시 훑지 않고 끝에서 한 번만 한다(만료된 통을 연달아 지우면 매번 그 조건에 걸린다).
+    auto result = EErrorCode::Success;
     for (const auto mailId : expiredIds | std::views::take(static_cast<std::ptrdiff_t>(removeCount)))
     {
-        // 방금 TakeExpiredMailIds가 알려준 id라 실패할 일이 없다 -- 그래도 반환값을 버리지
-        // 않는 이유는, 실패했다면 조회와 삭제 사이에 누가 끼어들었다는 뜻이고(불변식이
-        // 깨졌다는 신호) 조용히 넘기면 원인을 찾을 수 없기 때문이다.
-        if (const auto errorCode = RemoveMail(mailId, unitOfWork, true); errorCode != EErrorCode::Success)
+        // 방금 같은 잠금 안에서 찾은 id라 없을 수 없다. 없다면 다른 스레드가 아니라 MailModel 자신의 불변식이
+        // 깨진 것이라 조용히 넘기지 않고 오류로 알린다.
+        const auto it = _mails.find(mailId);
+        if (it == _mails.end())
         {
-            return errorCode;
+            result = EErrorCode::MailNotFound;
+            break;
         }
+        EraseToTask(it, unitOfWork);
     }
-    return EErrorCode::Success;
+    RecomputeNextExpireUt();
+    return result;
 }
 
 std::vector<Common::MailInfo> MailModel::Snapshot() const

@@ -39,7 +39,6 @@ public:
 
     static void Tick(Core::RwLocked<CombatComponent>& self, Unit& owner, const UnitTickContext& context);
 
-    [[nodiscard]] int32_t GetMaxHp() const noexcept { return _maxHp; }
     [[nodiscard]] int32_t GetHp() const noexcept { return _hp; }
     [[nodiscard]] bool IsDead() const noexcept { return _hp <= 0; }
 
@@ -89,8 +88,6 @@ public:
         return IsDead() && now - _diedAt >= respawnDelay;
     }
 
-    void Revive() noexcept { _hp = _maxHp; }
-
     // 스스로 일어날 때가 됐으면 일으키고 일어난 뒤 HP. 아니면 nullopt. 확인과 부활이 같은 잠금 안이다(Tick).
     [[nodiscard]] std::optional<int32_t> TryAutoRevive(const Clock::time_point now) noexcept
     {
@@ -120,6 +117,9 @@ public:
 
 private:
     static void HandleAttack(const PlayerContext& context, const Common::C2ZAttack& packet);
+
+    // TryAutoRevive 안에서만 부른다(확인과 부활이 한 잠금이어야 한다).
+    void Revive() noexcept { _hp = _maxHp; }
 
     [[nodiscard]] bool ShouldAutoRevive(const Clock::time_point now) const noexcept
     {

@@ -70,13 +70,14 @@ namespace
 
     TEST(CombatComponentTest, ReviveWaitsForTheDelayAndCooldownBlocksUntilReady)
     {
-        CombatComponent combat(10, std::nullopt);
+        CombatComponent combat(10, 3000ms);
         const auto diedAt = Clock::now();
         (void)combat.TakeDamage(10, diedAt);
 
         EXPECT_FALSE(combat.CanRevive(diedAt + 2999ms, 3000ms));
         EXPECT_TRUE(combat.CanRevive(diedAt + 3000ms, 3000ms));
-        combat.Revive();
+        EXPECT_EQ(combat.TryAutoRevive(diedAt + 2999ms), std::nullopt) << "부활 지연 전에는 일어나지 않는다";
+        EXPECT_EQ(combat.TryAutoRevive(diedAt + 3000ms), 10);
         EXPECT_EQ(combat.GetHp(), 10);
         EXPECT_FALSE(combat.CanRevive(diedAt + 9000ms, 3000ms)) << "살아 있으면 부활할 것이 없다";
 

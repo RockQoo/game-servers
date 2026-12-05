@@ -421,6 +421,37 @@ namespace
         EXPECT_FALSE(Of(watcher).Lost(kMonster));
     }
 
+    // 서 있는 고스트는 조각이 틱마다 같은 위치를 실어 와도 이동 통지를 만들지 않는다(TeleportIfChanged, 리뷰 C1-07).
+    // 위치가 바뀌면 Near 는 그 틱에, Far 는 다음 Far 틱에 한 번씩 받는다.
+    TEST_F(GhostTest, StandingGhostSendsNoMovesUntilItsPositionChanges)
+    {
+        constexpr uint32_t kFarMoveTicks = 4;
+        _zone.SetFarMoveTicks(kFarMoveTicks);
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2, 고스트(칸 1)와 Near
+        const auto farWatcher = AddPlayer(2, 140.0f, 50.0f);    // 칸 3, 고스트와 Far
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        ASSERT_TRUE(Of(nearWatcher).Saw(kMonster));
+        ASSERT_TRUE(Of(farWatcher).Saw(kMonster));
+        Forget();
+
+        for (uint32_t tick = 0; tick < kFarMoveTicks * 2; ++tick)
+        {
+            Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+            Tick();
+        }
+        EXPECT_TRUE(Of(nearWatcher).MovesOf(kMonster).empty()) << "같은 위치면 이동 표시를 세우지 않는다";
+        EXPECT_TRUE(Of(farWatcher).MovesOf(kMonster).empty());
+
+        for (uint32_t tick = 0; tick < kFarMoveTicks * 2; ++tick)
+        {
+            Sync({State(kMonster, Common::EUnitKind::Monster, 85.0f, 50.0f)});
+            Tick();
+        }
+        EXPECT_EQ(Of(nearWatcher).MovesOf(kMonster), (std::vector<float>{85.0f})) << "바뀐 틱에 한 번만";
+        EXPECT_EQ(Of(farWatcher).MovesOf(kMonster), (std::vector<float>{85.0f})) << "Far 도 한 번만";
+    }
+
     // 옆 존의 전투 통지는 그 고스트를 보는 사람에게 같은 범위로 간다: 공격·피격은 Near 만, 부활은 Far 까지.
     TEST_F(GhostTest, NeighbourCombatNotifiesReachThoseWhoSeeTheGhost)
     {
