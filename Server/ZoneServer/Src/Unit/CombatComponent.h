@@ -40,6 +40,17 @@ public:
     [[nodiscard]] int32_t GetHp() const noexcept { return _hp; }
     [[nodiscard]] bool IsDead() const noexcept { return _hp <= 0; }
 
+    // HP 를 같은 시점 값으로 한 번에(밖에서 combat->GetHpView() 하면 잠금 한 번). 값을 여러 개 읽으려고 -> 를 여러 번 쓰지 않는다.
+    struct HpView
+    {
+        int32_t hp{};
+        int32_t maxHp{};
+
+        [[nodiscard]] bool IsDead() const noexcept { return hp <= 0; }
+        [[nodiscard]] float Ratio() const noexcept { return maxHp > 0 ? static_cast<float>(hp) / static_cast<float>(maxHp) : 0.0f; }
+    };
+    [[nodiscard]] HpView GetHpView() const noexcept { return HpView{.hp = _hp, .maxHp = _maxHp}; }
+
     struct Hit
     {
         int32_t damage{};

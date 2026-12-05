@@ -81,7 +81,19 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   전체 잠금은 없다. 칸은 생성자에서만 채운다(`AddComponent`), 꺼낼 때 `Get<T>()`/`Find<T>()`. 틱 방식 `ETickMode`
   None/Read/Write/Self(Self는 컴포넌트가 스스로 잠금). 이동 `MoveComponent`, 전투 `CombatComponent`(HP·쿨다운), 몬스터만
   `MonsterAiComponent`. 컴포넌트가 받는 클라이언트 패킷은 그 컴포넌트가 `RegisterHandlers`로 등록한다. 콘텐츠(우편·재화)는
-  Player 모델로 둔다. **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
+  Player 모델로 둔다.
+  **한 칸에서 값 여러 개를 같이 읽을 때는 그 칸에 "묶어 읽기" 함수를 두고 `->` 한 번으로 부른다**(2026-12-05 사용자 결정, 리뷰 C1-09).
+  `RwLocked`의 `->`는 부를 때마다 따로 잠그므로 `combat->IsDead()`, `combat->GetHp()`를 이어 쓰면 잠금이 여러 번이고 값끼리 시점이 다르다.
+  ```cpp
+  // 칸: 같은 시점 값을 이름 있는 작은 구조체로(계산도 같이). 구조 분해도 된다.
+  struct HpView { int32_t hp; int32_t maxHp; bool IsDead() const; float Ratio() const; };
+  HpView GetHpView() const noexcept { return {_hp, _maxHp}; }
+  // 쓰는 곳: 잠금 한 번, 식이 끝나면 풀린다
+  const auto hp = owner.Get<CombatComponent>()->GetHpView();
+  ```
+  돌려주는 값은 이름 있는 구조체를 먼저 쓴다(`[a, b, c]` 순서를 맞춰 받는 tuple보다 덜 틀린다). 읽고 바로 같은 잠금 안에서 써야 하면
+  (확인 후 변경) `WLock()`을 변수로 받고 범위를 블록으로 좁힌다. 잠금을 쥔 채 다른 칸 잠금·`Tick`·통지를 부르지 않는다. 묶어 읽기 함수는 잠금을 겹치지 않게 칸마다 따로 부른다.
+  **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
   `Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
