@@ -16,21 +16,17 @@ void CombatComponent::Tick(Core::RwLocked<CombatComponent>& self, Unit& owner, c
         return;
     }
 
-    int32_t hp = 0;
+    // 읽기 잠금을 놓은 사이에 누가 일으켰으면 nullopt.
+    const auto hp = self.WLock()->TryAutoRevive(context.now);
+    if (!hp)
     {
-        auto combat = self.WLock();
-        if (!combat->ShouldAutoRevive(context.now))
-        {
-            return;
-        }
-        combat->Revive();
-        hp = combat->GetHp();
+        return;
     }
 
     // 죽은 지 정해진 시간이 지나 그 자리에서 일어났다.
     if (context.zone != nullptr)
     {
-        context.zone->NotifyVisible(owner.GetUnitId(), Common::Z2CRespawnNotify{owner.GetUnitId(), owner.GetPosition(), hp});
+        context.zone->NotifyVisible(owner.GetUnitId(), Common::Z2CRespawnNotify{owner.GetUnitId(), owner.GetPosition(), *hp});
     }
 }
 

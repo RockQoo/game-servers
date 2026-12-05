@@ -141,6 +141,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     std::vector<Common::GhostEvent> ghostEvents;
 
     {
+        // **격자 쓰기 잠금을 변수로 쥔다(두 객체에 걸친 처리).** 격자의 나가기·들어오기·바꿔 끼우기와 이 존의 고스트 표
+        // (_ghosts, TICK 전용)·받는 사람별 통을 한 묶음으로 맞춘다 -- 격자를 읽는 BASIC·병렬 틱이 고스트 표와 어긋난
+        // 반쯤 고친 격자를 보면 안 된다. 그 안에서 유닛 이동 칸을 잡는 것은 정해 둔 순서(격자 -> 유닛 이동 모델,
+        // AoiGrid.h)대로다. 통지는 잠금을 놓은 뒤 보낸다.
         auto aoi = _aoi.WLock();
 
         const auto leaveGrid = [&](const Common::UnitId unitId)
@@ -237,11 +241,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     entry.handingOff = state.handingOff;
                     entry.unit->SetHp(state.unit.hp, state.unit.maxHp);
 
-                    auto move = entry.unit->Get<MoveComponent>().WLock();
-                    if (move->GetX() != state.unit.position.x || move->GetY() != state.unit.position.y)
-                    {
-                        move->Teleport(state.unit.position.x, state.unit.position.y);
-                    }
+                    entry.unit->Get<MoveComponent>().WLock()->TeleportIfChanged(state.unit.position.x, state.unit.position.y);
                     continue;
                 }
 
@@ -311,15 +311,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         // 넣었으므로 여기선 그대로다. 잠금 순서는 격자 -> 유닛 이동 모델(AoiGrid 주석)이다.
         const auto updatePosition = [&](Unit& unit)
         {
-            Common::Position position{};
-            bool moved = false;
-            bool farMoved = false;
-            {
-                auto move = unit.Get<MoveComponent>().WLock();
-                position = Common::Position{move->GetX(), move->GetY()};
-                moved = move->TakeMoved();
-                farMoved = farTick && move->TakeMovedForFar();
-            }
+            const auto [position, moved, farMoved] = unit.Get<MoveComponent>().WLock()->TakeMovedState(farTick);
 
             if (const auto cellChange = aoi->Move(unit.GetUnitId(), position.x, position.y))
             {

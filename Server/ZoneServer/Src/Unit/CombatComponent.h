@@ -91,6 +91,17 @@ public:
 
     void Revive() noexcept { _hp = _maxHp; }
 
+    // 스스로 일어날 때가 됐으면 일으키고 일어난 뒤 HP. 아니면 nullopt. 확인과 부활이 같은 잠금 안이다(Tick).
+    [[nodiscard]] std::optional<int32_t> TryAutoRevive(const Clock::time_point now) noexcept
+    {
+        if (!ShouldAutoRevive(now))
+        {
+            return std::nullopt;
+        }
+        Revive();
+        return _hp;
+    }
+
     // 마지막으로 죽은 시각. 살아 있으면 의미 없다(시체를 언제 치울지 정하는 데 쓴다).
     [[nodiscard]] Clock::time_point GetDiedAt() const noexcept { return _diedAt; }
 

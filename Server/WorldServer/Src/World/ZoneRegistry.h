@@ -96,6 +96,9 @@ public:
     // 배정이 바뀔 때 부른다. 등록되지 않은 키(존이 끊겼거나 IsNone)는 무시한다.
     void AddPopulation(const ZoneKey key, const int32_t delta) const;
 
+    // 한 사람이 from 에서 to 로 옮겼다(from -1, to +1). 읽기 잠금 한 번에 두 카운터를 고친다.
+    void MovePopulation(const ZoneKey from, const ZoneKey to) const;
+
     // 신규 접속을 어디에 넣을지 정할 때 쓴다. zoneId가 가장 작은 존을 "첫 존"으로 보고 그
     // 중앙 좌표를 함께 준다 -- 스폰 좌표를 상수로 박아두면 배치가 바뀔 때(존 격자화처럼)
     // 그 좌표가 어느 존에도 속하지 않게 되어 아무도 입장하지 못한다. 실제로 그렇게 깨졌다.
@@ -117,6 +120,11 @@ public:
         Core::Session::SPtr zoneSession;
     };
     [[nodiscard]] std::vector<GhostTarget> FindGhostTargets(const ZoneKey source) const;
+
+    // FindGhostTargets 와 같되 **보낸 연결(sender)이 그 존·채널의 주인일 때만** 돌려준다. 아니면 빈 목록 --
+    // 다른 존이 남의 번호로 보낸 조각은 받는 쪽에서 가를 수 없다. 주인 확인과 대상 고르기가 같은 잠금 안이다.
+    [[nodiscard]] std::vector<GhostTarget> FindGhostTargetsFrom(const ZoneKey source,
+                                                                const Core::Session::SPtr& sender) const;
 
 private:
     std::unordered_map<ZoneKey, ZoneInfo> _zones;

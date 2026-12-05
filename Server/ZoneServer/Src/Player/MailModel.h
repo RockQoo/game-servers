@@ -54,6 +54,10 @@ public:
     // 순수 조회 -- 실제 삭제는 호출자가 DelMail로 한다.
     [[nodiscard]] std::vector<Common::MailId> TakeExpiredMailIds(const int64_t nowUt) const;
 
+    // 만료된 우편을 최대 maxCount 통 지운다(만료 틱). 만료된 것이 없으면 Success.
+    // 첫 실패에서 멈추고 그 오류를 돌려준다 -- SetError는 호출부가 부른다.
+    [[nodiscard]] EErrorCode RemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork);
+
     // **틱이 매번 먼저 묻는 값이다.** 만기를 그때그때 훑으면 접속자 수 x 통 수 x 틱레이트
     // 만큼 비교가 도는데, 가장 이른 만기 하나만 들고 있으면 대부분의 틱이 읽기 잠금 한 번과
     // 비교 한 번으로 끝난다. 통이 늘거나 줄 때만 갱신한다.

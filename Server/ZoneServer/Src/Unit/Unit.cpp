@@ -14,8 +14,7 @@ Unit::Unit(const Common::UnitId unitId, const EType type, const Common::ZoneId z
 
 Common::Position Unit::GetPosition() const
 {
-    const auto move = Get<MoveComponent>().RLock();
-    return Common::Position{move->GetX(), move->GetY()};
+    return Get<MoveComponent>()->GetPosition();
 }
 
 bool Unit::IsDead() const
@@ -30,17 +29,11 @@ Common::UnitAppearInfo Unit::Describe() const
                   && std::to_underlying(EType::Monster) == std::to_underlying(Common::EUnitKind::Monster)
                   && std::to_underlying(EType::Loot) == std::to_underlying(Common::EUnitKind::Loot));
 
-    int32_t hp = 0;
-    int32_t maxHp = 0;
-    if (const auto* combat = Find<CombatComponent>())
-    {
-        const auto reader = combat->RLock();
-        hp = reader->GetHp();
-        maxHp = reader->GetMaxHp();
-    }
+    const auto* combat = Find<CombatComponent>();
+    const auto hp = combat != nullptr ? (*combat)->GetHpView() : CombatComponent::HpView{};
 
     return Common::UnitAppearInfo{_unitId, static_cast<Common::EUnitKind>(std::to_underlying(_type)), GetVariant(),
-                                  GetPosition(), hp, maxHp};
+                                  GetPosition(), hp.hp, hp.maxHp};
 }
 
 void Unit::Tick(const UnitTickContext& context)

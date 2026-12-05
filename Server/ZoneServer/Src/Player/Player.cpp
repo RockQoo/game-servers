@@ -63,39 +63,20 @@ void Player::Tick(const UnitTickContext& context)
 
 void Player::TickMail(const UnitTickContext& context, ZoneUnitOfWork& unitOfWork)
 {
-    // 조회(TakeExpiredMailIds)와 그 결과로 이어지는 삭제(RemoveMail) 사이에 BASIC 이
-    // 끼어들면 "방금 있다고 한 우편이 없다"가 된다. 그래서 잠금을 두 호출에 걸쳐 유지하려고
-    // 매번 새 프록시를 만드는 임시 WLock() 대신 named 프록시를 쓴다.
-    const auto writeProxy = _mailBox->WLock();
-
-    const auto expiredIds = writeProxy->TakeExpiredMailIds(context.nowUt);
-    if (expiredIds.empty())
-    {
-        // HasExpired 를 통과했는데 비어 있다 -- 그 사이 BASIC 이 먼저 지웠다.
-        return;
-    }
-
     // **한 틱에 지우는 통 수를 끊는다.** 삭제 태스크는 지워진 우편 전체(제목·본문)를 싣기
     // 때문에, 한꺼번에 담으면 몇 통만으로 프레임 상한을 넘어 World 보고와 클라이언트 통지가
     // 버려진다(ContentLimit.h). 남은 것은 다음 틱에도 만료 상태라 거기서 이어서 지운다.
-    const auto removeCount = std::min(expiredIds.size(), Common::kMaxMailTasksPerUnitOfWork);
-
+    //
+    // 조회와 삭제는 RemoveExpiredMails 안에서 같은 잠금으로 한다(그 주석).
     // 알려진 경합(설계 한계): 이 잠금은 모델 변경까지만 지키고, 변경 스트림은 UnitOfWork
     // 소멸자가 잠금을 놓은 뒤 보낸다. BASIC 이 같은 우편을 막 추가한 직후라면 World 가 추가보다
     // 삭제를 먼저 받아 삭제 스트림을 거절할 수 있다. 다음 입장 때 그 우편이 다시 실려 와
     // 곧바로 만료되므로 영구적으로 갈라지지는 않는다. 유효 기간 하한(1초)이 이 창을 좁힌다.
-    for (size_t i = 0; i < removeCount; ++i)
+    if (const auto errorCode = _mailBox->WLock()->RemoveExpiredMails(
+            context.nowUt, Common::kMaxMailTasksPerUnitOfWork, unitOfWork);
+        errorCode != EErrorCode::Success)
     {
-        const auto mailId = expiredIds[i];
-        // 방금 TakeExpiredMailIds가 알려준 id라 실패할 일이 없다 -- 그래도 반환값을 버리지
-        // 않는 이유는, 실패했다면 조회와 삭제 사이에 누가 끼어들었다는 뜻이고(불변식이
-        // 깨졌다는 신호) 조용히 넘기면 원인을 찾을 수 없기 때문이다.
-        if (const auto errorCode = writeProxy->RemoveMail(mailId, unitOfWork, true);
-            errorCode != EErrorCode::Success)
-        {
-            unitOfWork.SetError(errorCode);
-            return;
-        }
+        unitOfWork.SetError(errorCode);
     }
 }
 

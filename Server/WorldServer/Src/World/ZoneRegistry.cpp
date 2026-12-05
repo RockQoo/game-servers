@@ -69,6 +69,12 @@ void ZoneRegistry::AddPopulation(const ZoneKey key, const int32_t delta) const
     }
 }
 
+void ZoneRegistry::MovePopulation(const ZoneKey from, const ZoneKey to) const
+{
+    AddPopulation(from, -1);
+    AddPopulation(to, +1);
+}
+
 std::optional<ZoneRegistry::EntryPoint> ZoneRegistry::FindEntryPoint() const
 {
     // unordered_map이라 순회 순서가 정해져 있지 않다 -- "가장 작은 zoneId"를 직접 고른다.
@@ -109,4 +115,15 @@ std::vector<ZoneRegistry::GhostTarget> ZoneRegistry::FindGhostTargets(const Zone
               return GhostTarget{entry.first, entry.second.Rect(), entry.second.zoneSession};
           })
         | std::ranges::to<std::vector>();
+}
+
+std::vector<ZoneRegistry::GhostTarget> ZoneRegistry::FindGhostTargetsFrom(const ZoneKey source,
+                                                                          const Core::Session::SPtr& sender) const
+{
+    const auto found = _zones.find(source);
+    if (found == _zones.end() || found->second.zoneSession != sender)
+    {
+        return {};
+    }
+    return FindGhostTargets(source);
 }

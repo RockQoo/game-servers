@@ -32,36 +32,7 @@ void MoveComponent::Tick(Core::RwLocked<MoveComponent>& self, Unit& owner, const
         return;
     }
 
-    float crossedX = 0.0f;
-    float crossedY = 0.0f;
-    bool crossed = false;
-
-    {
-        auto move = self.WLock();
-        if (!move->HasRequest())
-        {
-            // 읽기 잠금을 놓은 사이에 누가 취소했다.
-            return;
-        }
-
-        const auto requestedX = move->GetRequestedX();
-        const auto requestedY = move->GetRequestedY();
-
-        if (context.zone != nullptr && !context.zone->GetDef().Contains(requestedX, requestedY))
-        {
-            // **아직 위치를 확정하지 않는다.** 대상 존을 찾지 못해 World 가 되돌려 보낼 수도 있으므로,
-            // 확정은 새 존의 입장 처리가 Teleport 로 한다.
-            move->CancelRequest();
-            crossedX = requestedX;
-            crossedY = requestedY;
-            crossed = true;
-        }
-        else
-        {
-            move->ApplyRequest();
-        }
-    }
-
+    const auto crossed = self.WLock()->ApplyRequestWithin(context.zone != nullptr ? &context.zone->GetDef() : nullptr);
     if (!crossed)
     {
         return;
@@ -70,8 +41,29 @@ void MoveComponent::Tick(Core::RwLocked<MoveComponent>& self, Unit& owner, const
     // **쓰기 잠금을 놓은 뒤에 신고한다.** 신고가 존의 수집 통 잠금을 잡는다.
     if (owner.TryBeginZoneCrossing())
     {
-        context.zone->ReportCrossing(owner.GetUnitId(), crossedX, crossedY);
+        context.zone->ReportCrossing(owner.GetUnitId(), crossed->x, crossed->y);
     }
+}
+
+std::optional<Common::Position> MoveComponent::ApplyRequestWithin(const ZoneDef* const bounds) noexcept
+{
+    if (!_hasRequest)
+    {
+        // 읽기 잠금을 놓은 사이에 누가 취소했다.
+        return std::nullopt;
+    }
+
+    if (bounds != nullptr && !bounds->Contains(_requestedX, _requestedY))
+    {
+        // **아직 위치를 확정하지 않는다.** 대상 존을 찾지 못해 World 가 되돌려 보낼 수도 있으므로,
+        // 확정은 새 존의 입장 처리가 Teleport 로 한다.
+        const Common::Position crossed{_requestedX, _requestedY};
+        CancelRequest();
+        return crossed;
+    }
+
+    ApplyRequest();
+    return std::nullopt;
 }
 
 void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMove& packet)
@@ -91,17 +83,11 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
         // 죽은 사람은 부활할 때까지 제자리다. 클라이언트도 막지만 서버가 권위다.
         return;
     }
+    if (!context.player.Get<MoveComponent>().WLock()->TryRequestMove(x, y, kMaxMoveStep))
     {
-        auto move = context.player.Get<MoveComponent>().WLock();
-        const float dx = x - move->GetRequestedX();
-        const float dy = y - move->GetRequestedY();
-        if (!std::isfinite(x) || !std::isfinite(y) || dx * dx + dy * dy > kMaxMoveStep * kMaxMoveStep)
-        {
-            LOG.Warning(ELogCategory::Zone, "받을 수 없는 이동 좌표, 버림")
-                .KV("PlayerId", context.player.GetPlayerId()).KV("X", x).KV("Y", y);
-            return;
-        }
-        move->RequestMove(x, y);
+        LOG.Warning(ELogCategory::Zone, "받을 수 없는 이동 좌표, 버림")
+            .KV("PlayerId", context.player.GetPlayerId()).KV("X", x).KV("Y", y);
+        return;
     }
 
     // ③ 여기서는 통지하지 않는다. 한 틱에 입력이 여러 번 와도 마지막 요청이 그 틱의 위치로 확정되고, 통지는 틱 끝에

@@ -40,13 +40,9 @@ void LootSpawner::Tick(const Clock::time_point now)
         }
 
         // 줍기와 겹쳐도 한쪽만 이긴다 -- 줍는 쪽이 먼저 표시했으면 그쪽이 빼므로 여기서는 손대지 않는다.
+        if (!unit->Get<LootComponent>().WLock()->TryMarkTaken())
         {
-            auto loot = unit->Get<LootComponent>().WLock();
-            if (loot->IsTaken())
-            {
-                return true;
-            }
-            loot->MarkTaken();
+            return true;
         }
         (void)_zone.Units().RemoveUnit(active.unitId);
         ++_expiredTotal;

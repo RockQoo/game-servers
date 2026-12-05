@@ -95,6 +95,28 @@ std::vector<Common::MailId> MailModel::TakeExpiredMailIds(const int64_t nowUt) c
     return expired;
 }
 
+EErrorCode MailModel::RemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork)
+{
+    // 조회(TakeExpiredMailIds)와 그 결과로 이어지는 삭제(RemoveMail) 사이에 BASIC 이
+    // 끼어들면 "방금 있다고 한 우편이 없다"가 된다. 그래서 둘을 이 함수 하나로 묶어
+    // 호출부가 잡은 쓰기 잠금 한 번 안에서 한다.
+    const auto expiredIds = TakeExpiredMailIds(nowUt);
+
+    // 비어 있으면 HasExpired 를 통과한 뒤 그 사이 BASIC 이 먼저 지운 것이다 -- 할 일이 없다.
+    const auto removeCount = std::min(expiredIds.size(), maxCount);
+    for (const auto mailId : expiredIds | std::views::take(static_cast<std::ptrdiff_t>(removeCount)))
+    {
+        // 방금 TakeExpiredMailIds가 알려준 id라 실패할 일이 없다 -- 그래도 반환값을 버리지
+        // 않는 이유는, 실패했다면 조회와 삭제 사이에 누가 끼어들었다는 뜻이고(불변식이
+        // 깨졌다는 신호) 조용히 넘기면 원인을 찾을 수 없기 때문이다.
+        if (const auto errorCode = RemoveMail(mailId, unitOfWork, true); errorCode != EErrorCode::Success)
+        {
+            return errorCode;
+        }
+    }
+    return EErrorCode::Success;
+}
+
 std::vector<Common::MailInfo> MailModel::Snapshot() const
 {
     std::vector<Common::MailInfo> mails;

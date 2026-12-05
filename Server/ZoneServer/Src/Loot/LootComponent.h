@@ -29,6 +29,9 @@ public:
     [[nodiscard]] bool IsTaken() const noexcept { return _taken; }
     void MarkTaken() noexcept { _taken = true; }
 
+    // 아직 아무도 표시하지 않았으면 표시하고 true, 이미 표시돼 있으면 false. 확인과 표시가 같은 잠금 안이다(시간 초과).
+    [[nodiscard]] bool TryMarkTaken() noexcept { return !std::exchange(_taken, true); }
+
 private:
     const EItemType _itemType;
     const int32_t _amount;

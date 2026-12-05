@@ -36,9 +36,7 @@ void BasicProcessor::MoveToZone(PlayerInfo& player, const ZoneKey to) const
         return;
     }
 
-    const auto registry = _zoneRegistry.RLock();
-    registry->AddPopulation(from, -1);
-    registry->AddPopulation(to, +1);
+    _zoneRegistry->MovePopulation(from, to);
     player.SetZoneKey(to);
 }
 
@@ -516,17 +514,13 @@ void BasicProcessor::HandleForwardToWorld(const Core::Session::SPtr& /*zoneSessi
 void BasicProcessor::HandleGhostSync(const Core::Session::SPtr& zoneSession, const Common::Z2WGhostSync& sync)
 {
     // **보낸 연결이 그 존·채널의 주인일 때만 넘긴다.** 다른 존이 남의 번호로 보낸 조각은 받는 쪽에서 가를 수 없다.
+    // 주인이 아니면 빈 목록이다. 보내기는 표 잠금을 놓은 뒤에 한다(대상 목록은 세션을 복사해 들고 있다).
     const ZoneKey source{sync.zoneId, sync.channel};
-    const auto registry = _zoneRegistry.RLock();
-    const auto sourceInfo = registry->Find(source);
-    if (!sourceInfo || sourceInfo->zoneSession != zoneSession)
-    {
-        return;
-    }
+    const auto targets = _zoneRegistry->FindGhostTargetsFrom(source, zoneSession);
 
     // 받을 존마다 그 존 근처 것과 그 존이 대상인 경계 타격만 골라 다시 싼다. 고를 것이 없어도 보낸다(FilterGhostSyncFor 주석).
     // 경로 A 의 비용이 여기다 -- 모든 고스트가 World 에서 풀렸다 다시 묶인다.
-    for (const auto& target : registry->FindGhostTargets(source))
+    for (const auto& target : targets)
     {
         if (target.zoneSession)
         {
