@@ -15,9 +15,10 @@
 static_assert(Common::kGhostBand == AoiGrid::kCellSize * AoiGrid::kViewRadius,
               "고스트 띠는 시야 5x5 의 반지름이다 -- 경계 칸에 선 사람이 보는 가장 먼 곳까지 옆 존을 복제한다");
 
-// 경계 너머 대상까지(사거리 + 여유) 축 거리가 한 칸 이하여야 공격자가 대상의 Near(3x3) 안에 서서 자기 피격 통지를 받는다(Combat.h).
+// 경계 너머 대상까지(사거리 + 여유) 축 거리가 한 칸 이하여야 판정 순간 공격자가 대상의 Near(3x3) 안에 선다(Combat.h).
+// 공격자 본인 통지는 이것과 별개로 NotifyAttack 이 따로 보낸다.
 static_assert(Common::kMaxPlayerAttackRange + Common::kGhostRangeSlack <= AoiGrid::kCellSize,
-              "플레이어 사거리 상한 + 고스트 여유가 시야 한 칸을 넘으면 경계 너머 공격자가 자기 피격 통지를 못 받는다");
+              "플레이어 사거리 상한 + 고스트 여유가 시야 한 칸을 넘으면 판정 순간 경계 너머 공격자가 대상의 Near 밖에 선다");
 
 Zone::Zone(const ZoneDef& def, Core::SessionHolder& worldLink)
     : _def(def)
@@ -390,8 +391,38 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         {
             continue;
         }
-        FanoutTo(event.visibleRange ? SessionsVisible(event.subject) : SessionsNear(event.subject), packetId,
-                 std::move(event.payload));
+        auto sessions = event.visibleRange ? SessionsVisible(event.subject) : SessionsNear(event.subject);
+        if (packetId == PacketId::Z2CAttackNotify)
+        {
+            // 이 존 사람이 경계 너머를 때린 결과면 고스트 둘레 밖으로 물러났어도 본인에게 간다(NotifyAttack 과 같은 규칙).
+            if (Common::Z2CAttackNotify notify{}; Common::FromBytes(notify, event.payload))
+            {
+                AddAttackerSession(sessions, notify.attacker);
+            }
+        }
+        FanoutTo(std::move(sessions), packetId, std::move(event.payload));
+    }
+}
+
+void Zone::NotifyAttack(const Common::Z2CAttackNotify& notify, const bool killed) const
+{
+    auto bytes = Common::ToBytes(notify);
+    QueueGhostEvent(notify.target, killed, Common::Z2CAttackNotify::kPacketId, bytes);
+    auto sessions = killed ? SessionsVisible(notify.target) : SessionsNear(notify.target);
+    AddAttackerSession(sessions, notify.attacker);
+    FanoutTo(std::move(sessions), Common::Z2CAttackNotify::kPacketId, std::move(bytes));
+}
+
+void Zone::AddAttackerSession(std::vector<Core::SessionId>& sessions, const Common::UnitId attackerId) const
+{
+    const auto attacker = _unitContainer.FindUnit(attackerId);
+    if (!attacker || !attacker->IsPlayer() || attacker->IsCrossingZone())
+    {
+        return;
+    }
+    if (const auto session = attacker->GetClientSessionId(); !std::ranges::contains(sessions, session))
+    {
+        sessions.push_back(session);
     }
 }
 

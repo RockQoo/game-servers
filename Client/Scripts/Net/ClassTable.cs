@@ -38,8 +38,8 @@ public sealed class ClassTable
     /// <summary>서버 <c>Common::kMaxPlayerMoveSpeed</c>(경계 너머 사거리 여유의 전제).</summary>
     public const float MaxMoveSpeed = 30f;
 
-    /// <summary>서버 <c>Common::kMaxPlayerAttackRange</c>(시야 한 칸 25 - 고스트 여유 3 = 22, 경계 너머 공격자가 자기 피격 통지를 받는 거리).</summary>
-    public const float MaxAttackRange = 22f;
+    /// <summary>서버 <c>Common::kMaxPlayerAttackRange</c>와 같은 식(시야 한 칸 25 - 고스트 여유 3 = 22, 판정 순간 경계 너머 공격자가 대상의 Near 안인 거리).</summary>
+    public const float MaxAttackRange = ZoneLayout.AoiCellSize - Skills.GhostRangeSlack;
 
     // 서버 Common::kClassKeys 와 같은 목록. 직업을 늘릴 때 같이 고칠 곳(서버 코드·csv·DB CHECK·여기)은 Server/Common/Src/CharacterClass.h 맨 위.
     private static readonly Dictionary<CharacterClass, string> Keys = new()

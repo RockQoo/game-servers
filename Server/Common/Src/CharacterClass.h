@@ -11,8 +11,10 @@
 //      Zone 은 classes.csv 의 새 줄을 "코드에 없는 직업 id" 로 거절한다
 //   2) Data/classes.csv 한 줄(서버·클라이언트·봇이 같은 파일을 읽는다. Zone 이 기동 때 빠진 직업을 막는다)
 //   3) DB CHECK(Sql/players.sql 의 ck_players_class) -- 열을 더하는 문은 "열이 없으면" 안이라 이미 열이 있는 DB 에서는 다시 돌지
-//      않는다. 그래서 그 문을 고치는 것으로는 안 되고, 그 아래에 다시 돌려도 되는 교체 문(IF EXISTS ck_players_class → DROP
-//      CONSTRAINT → ADD CONSTRAINT ... CHECK (class_id IN (1, 2, 새 id)))을 따로 둔다. 빠지면 새 계정 생성이 DB 오류(LoginDbFailure)다
+//      않는다. 그래서 그 문을 고치는 것으로는 안 되고, 그 아래에 **정의가 다를 때만** 바꾸는 교체 문을 따로 둔다(sys.check_constraints 의
+//      definition 이 새 정의와 다르면 DROP CONSTRAINT → ADD CONSTRAINT ... CHECK (class_id IN (1, 2, 새 id)), 모양은 Sql/players.sql).
+//      매번 DROP·ADD 하면 setup 마다 players 전체를 다시 검사하고 그동안 스키마 잠금으로 로그인 생성이 막힌다(리뷰 2차 C1-04).
+//      빠지면 새 계정 생성이 DB 오류(LoginDbFailure)다
 //   4) 클라이언트 Client/Scripts/Net/ClassTable.cs 의 Keys(StressBot 도 같은 파일을 링크한다) -- 빠지면 클라이언트·봇이 뜨지 않는다
 namespace Common
 {

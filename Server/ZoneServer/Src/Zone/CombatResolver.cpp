@@ -243,17 +243,10 @@ void CombatResolver::Resolve(const Clock::time_point now)
             ai->WLock()->OnAttacked(hit.attacker);
         }
 
-        // 피격은 Near 에만. 죽인 한 방은 Far 까지 -- 멀리서도 쓰러지는 것은 보인다.
-        const Common::Z2CAttackNotify notify{hit.attacker, hit.target, hit.skill, result->damage, result->hpAfter,
-                                             hit.attackerAt, hit.targetAt};
-        if (result->killed)
-        {
-            _zone.NotifyVisible(hit.target, notify);
-        }
-        else
-        {
-            _zone.NotifyNear(hit.target, notify);
-        }
+        // 피격은 Near 에만. 죽인 한 방은 Far 까지 -- 멀리서도 쓰러지는 것은 보인다. 때린 사람 본인에게는 둘레와 상관없이 간다.
+        _zone.NotifyAttack(Common::Z2CAttackNotify{hit.attacker, hit.target, hit.skill, result->damage, result->hpAfter,
+                                                   hit.attackerAt, hit.targetAt},
+                           result->killed);
 
         if (result->killed)
         {

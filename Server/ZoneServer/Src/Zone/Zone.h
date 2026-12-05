@@ -114,6 +114,11 @@ public:
         FanoutTo(SessionsVisible(unitId), TPacket::kPacketId, std::move(bytes));
     }
 
+    // 적중 결과. 맞은 쪽 둘레로(죽인 한 방이면 Far 까지, 아니면 Near) 알리고, 때린 사람이 이 존의 플레이어면 그 둘레 밖이어도
+    // 본인에게 한 번 보낸다 -- 받는 사람은 통지 순간 위치로 고르므로 판정 뒤 물러난 공격자가 자기 한 방을 놓치지 않게(리뷰 2차 C1-01).
+    // 경계 너머 공격자는 고스트 이벤트로 돌아온 같은 통지를 공격자 존이 같은 규칙으로 보낸다(UpdateAoi).
+    void NotifyAttack(const Common::Z2CAttackNotify& notify, const bool killed) const;
+
     // Far 관찰자에게 이동을 몇 틱에 한 번 보낼지(1 이면 Near 와 같이 틱마다). 존이 뜰 때 한 번(레인 시작 전).
     void SetFarMoveTicks(const uint32_t ticks) noexcept { _farMoveTicks = std::max(ticks, 1u); }
 
@@ -224,6 +229,9 @@ private:
     // 그 유닛이 경계 띠에 있으면 통지를 이번 틱 조각에 싣는다. 병렬 틱(부활)에서도 불려 잠근다.
     void QueueGhostEvent(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
                          const std::vector<byte>& payload) const;
+
+    // 받는 사람 목록에 그 공격자 본인을 더한다(이 존의 플레이어이고, 존 이동 중이 아니고, 이미 없을 때만).
+    void AddAttackerSession(std::vector<Core::SessionId>& sessions, const Common::UnitId attackerId) const;
 
     // 이번 틱 조각을 만들어 World 로 올린다.
     void SendGhostSync();

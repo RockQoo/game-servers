@@ -195,6 +195,55 @@ namespace
             << "공격자(x " << attackerX << ")가 자기 피격 통지를 못 받았다 -- 대상(x " << kTargetX << ")의 Near 밖";
     }
 
+    // 판정 뒤 통지가 돌아오는 3 걸음 사이에 공격자가 물러나 대상의 Near 밖(Far 칸)이 되어도 자기 피격 통지는 받는다(리뷰 2차 C1-01).
+    // 통지 받는 사람은 통지 순간 위치로 다시 고르므로, 상한 + 여유가 한 칸 안이라는 것만으로는 판정 뒤 움직인 공격자를 덮지 못한다.
+    TEST_F(BoundaryCombatTest, AttackerWhoStepsBackAfterTheRequestStillSeesItsOwnHit)
+    {
+        constexpr float kTargetX = 99.5f;   // 칸 [75,100)
+        const ClassSpec mage = [] { ClassSpec spec = kTestClassSpec; spec.attack.range = Common::kMaxPlayerAttackRange; return spec; }();
+        (void)AddMonster(_left, kMonster, kTargetX, 50.0f, DummySpec());
+        const auto attacker = AddPlayer(_right, 2, 124.4f, 50.0f, mage);   // 칸 [100,125) = 대상의 Near
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
+
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, mage.attack, _now).has_value());
+        attacker->Get<MoveComponent>().WLock()->Teleport(125.5f, 50.0f);   // 1.1 물러나 칸 [125,150) = 대상의 Far
+        Step();
+        Step();
+        Step();
+        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u) << "원래 존이 깎았다";
+        ASSERT_EQ(AttacksSeenBy(attacker).size(), 1u) << "물러난 공격자가 자기 피격 통지를 못 받았다";
+        EXPECT_FLOAT_EQ(AttacksSeenBy(attacker).front().attackerAt.x, 124.4f) << "판정에 쓴 위치";
+    }
+
+    // 같은 존 안에서도 판정과 적용 사이에 공격자가 대상의 Near 밖으로 나가면 자기 통지를 받는다. 이미 Near 안이면 한 번만 간다.
+    // 적용을 한 틱 늦춰(hitDelayMs) 그 사이 시야 갱신이 공격자의 새 칸을 격자에 반영하게 한다.
+    TEST_F(BoundaryCombatTest, LocalAttackerGetsItsOwnHitOnceEvenOutsideTheTargetsNear)
+    {
+        const ClassSpec mage = []
+        {
+            ClassSpec spec = kTestClassSpec;
+            spec.attack.range = Common::kMaxPlayerAttackRange;
+            spec.attack.hitDelayMs = 60;
+            return spec;
+        }();
+        const auto target = AddMonster(_left, kMonster, 50.5f, 50.0f, DummySpec());   // 칸 [50,75)
+        const auto stays = AddPlayer(_left, 1, 55.0f, 50.0f);                           // 같은 칸
+        const auto leaves = AddPlayer(_left, 2, 30.0f, 50.0f, mage);                    // 칸 [25,50) = Near
+        Step();
+
+        ASSERT_TRUE(_left.Combat().Request(*stays, target->GetUnitId(), Common::ESkill::Melee, kMelee, _now).has_value());
+        ASSERT_TRUE(_left.Combat().Request(*leaves, target->GetUnitId(), Common::ESkill::Melee, mage.attack, _now).has_value());
+        leaves->Get<MoveComponent>().WLock()->Teleport(24.0f, 50.0f);   // 칸 [0,25) = Far
+        Step();   // 근거리 한 방이 들어가고(아직 격자에선 Near 라 공격자도 본다), 시야 갱신이 공격자를 Far 칸으로 옮긴다
+        ASSERT_EQ(AttacksSeenBy(leaves).size(), 1u);
+        Step();   // 늦춘 한 방이 들어간다
+        EXPECT_EQ(AttacksSeenBy(stays).size(), 2u) << "Near 안 사람은 두 한 방을 모두 한 번씩";
+        ASSERT_EQ(AttacksSeenBy(leaves).size(), 2u) << "Far 로 나간 공격자도 자기 한 방은 받는다";
+        EXPECT_EQ(AttacksSeenBy(leaves).back().attacker, leaves->GetUnitId());
+    }
+
     // 고스트 대상은 사거리에 여유(kGhostRangeSlack)를 더한다. 여유 밖은 거절하고, 거절은 쿨다운을 쓰지 않는다.
     TEST_F(BoundaryCombatTest, GhostTargetsGetTheRangeSlackAndNothingMore)
     {

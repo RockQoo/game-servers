@@ -53,11 +53,15 @@ namespace Common
     // 서버를 다른 PC로 나누면 다시 정한다. 결정 기록: Docs/zone-boundary-combat.html ②.
     inline constexpr float kGhostRangeSlack = 3.0f;
 
-    // 플레이어 사거리 상한(ClassTable 이 기동 때 막는다). 맞힌 통지(죽이지 않은 한 방)는 대상 둘레 Near(3x3)에만 가므로, 공격자가
-    // 대상과 같은 칸이거나 이웃 칸이어야 자기 통지를 받는다. 축 거리가 시야 한 칸(25, Zone AoiGrid::kCellSize) 이하면 칸 차이가
-    // 1 이하다. 경계 너머 대상은 사거리 + 여유(kGhostRangeSlack)까지 받으므로 상한 = 25 - 3 = 22.
+    // 플레이어 사거리 상한(ClassTable 이 기동 때 막는다). 맞힌 통지(죽이지 않은 한 방)는 대상 둘레 Near(3x3)에만 가므로, 상한은
+    // 판정 순간 공격자가 대상과 같은 칸이거나 이웃 칸이게 잡았다: 축 거리가 시야 한 칸(25, Zone AoiGrid::kCellSize) 이하면 칸 차이가
+    // 1 이하이고, 경계 너머 대상은 사거리 + 여유(kGhostRangeSlack)까지 받으므로 상한 = 25 - 3 = 22. 둘레의 다른 사람이 공격자를 보는
+    // 범위(Near)와 맞힌 범위를 맞추는 값이다.
     //   예) 상한이 25 였을 때: 대상 x 99.5(칸 75~100), 공격자 x 127.4(칸 125~150) = 거리 27.9 <= 25 + 3 이라 판정은 통과하고,
-    //       칸 차이가 2 라 공격자는 Far -- 자기 피격 통지를 못 받았다(BoundaryCombatTest, 리뷰 C1-01).
+    //       칸 차이가 2 라 공격자는 Far 였다(BoundaryCombatTest, 리뷰 C1-01).
+    // 공격자 본인의 자기 피격 통지는 이 상한에 기대지 않는다. 통지 받는 사람은 통지 순간(경계 너머면 판정 3~4틱 뒤) 위치로 고르므로
+    // 판정 뒤 물러나면 Near 밖일 수 있어, Zone::NotifyAttack 이 때린 플레이어 본인에게 따로 보낸다(리뷰 2차 C1-01). 경계 너머는 그 사이
+    // 대상 고스트가 공격자 존에서 사라지면(대상이 띠를 떠남) 통지가 오지 않는다.
     // Zone.cpp 의 static_assert 가 "상한 + 여유 <= 칸 크기"를 묶는다. 여유를 바꾸면 이 값도 같이 바뀐다.
     inline constexpr float kMaxPlayerAttackRange = 25.0f - kGhostRangeSlack;
 
