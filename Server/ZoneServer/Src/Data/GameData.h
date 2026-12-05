@@ -28,6 +28,8 @@ class GameData final
 {
 public:
     // dataDir 의 zones.csv·monsters.csv·spawns.csv 를 읽어 전역에 둔다. 이미 있으면 바꾼다(테스트).
+    // **존이 살아 있는 동안 다시 부르지 않는다** -- 바꾸는 순간 이전 표가 사라져 존(MonsterSpawner)이 든 행 주소가 무효가 된다
+    // (Unload 와 같다). 핫 리로드는 하지 않는다: 서버는 기동 때 main 이 한 번만 부른다.
     static void Load(const std::string& dataDir);
 
     // 파일 없이 문자열 표로(테스트). 이름은 오류 메시지용 zones.csv·monsters.csv·spawns.csv.

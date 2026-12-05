@@ -41,9 +41,6 @@ public partial class WorldScreen : Node, IPacketScreen
     private static readonly Color[] ZoneColors =
         [new("#5e8f57"), new("#7a9a4f"), new("#4d8a74"), new("#6c8a5a")];
 
-    // 존 1→2→4→3. 존 가운데에서 한 칸(25)씩 비킨 점이라 몬스터 줄(존을 4x4로 나눈 칸 가운데) 위를 지나며 싸운다.
-    private static readonly (float X, float Y)[] TourPoints =
-        [.. new uint[] { 1, 2, 4, 3 }.Select(zone => (ZoneLayout.CenterOf(zone).X - AoiOverlay.CellSize, ZoneLayout.CenterOf(zone).Y - AoiOverlay.CellSize))];
 
     private readonly Main main_;
     private readonly LoginInfo login_;
@@ -95,6 +92,11 @@ public partial class WorldScreen : Node, IPacketScreen
     private bool tour_;
     private bool gotoReached_;
     private int tourIndex_;
+
+    // 자동 순회 경로. zones.csv 의 실제 배치에서 만든다(존 수·번호를 가정하지 않는다) -- 격자를 줄마다 지그재그로(지금 배치면 1→2→4→3).
+    // 존 가운데에서 한 칸(25)씩 비킨 점이라 몬스터 줄(존을 4x4로 나눈 칸 가운데) 위를 지나며 싸운다.
+    private readonly (float X, float Y)[] tourPoints_ = [.. TourZones().Select(zone =>
+        (ZoneLayout.CenterOf(zone).X - AoiOverlay.CellSize, ZoneLayout.CenterOf(zone).Y - AoiOverlay.CellSize))];
     private bool greeted_;
     private int handoffs_;
     private int chatsReceived_;
@@ -887,7 +889,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 break;
             case Key.F2:
                 tour_ = !tour_;
-                hud_.AddSystemLine(tour_ ? "자동 순회를 켰습니다. 존 1→2→4→3을 돕니다. (F2로 끄기)" : "자동 순회를 껐습니다.");
+                hud_.AddSystemLine(tour_ ? $"자동 순회를 켰습니다. 존 {string.Join("→", TourZones())}을 돕니다. (F2로 끄기)" : "자동 순회를 껐습니다.");
                 break;
             case Key.F3:
                 aoi_.Visible = !aoi_.Visible;
@@ -909,6 +911,10 @@ public partial class WorldScreen : Node, IPacketScreen
 
     public void ReturnToLogin() => main_.ShowLogin(string.Empty);
 
+    private static IEnumerable<uint> TourZones() =>
+        ZoneLayout.Ids.OrderBy(zone => ZoneLayout.CellOf(zone).Row)
+            .ThenBy(zone => ZoneLayout.CellOf(zone).Row % 2 == 0 ? ZoneLayout.CellOf(zone).Column : -ZoneLayout.CellOf(zone).Column);
+
     private void MoveLocal(float dt)
     {
         var direction = Vector2.Zero;
@@ -927,11 +933,11 @@ public partial class WorldScreen : Node, IPacketScreen
             }
             else
             {
-                var (tx, ty) = TourPoints[tourIndex_];
+                var (tx, ty) = tourPoints_[tourIndex_];
                 var toPoint = new Vector2(tx - x_, ty - y_);
                 if (toPoint.Length() < 2f)
                 {
-                    tourIndex_ = (tourIndex_ + 1) % TourPoints.Length;
+                    tourIndex_ = (tourIndex_ + 1) % tourPoints_.Length;
                 }
 
                 direction = toPoint.Normalized();
@@ -1144,18 +1150,23 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         // 존 안: 존 가운데(입장 지점)와 경계선 근처는 비운다. 경계를 넘는 모습이 가려지지 않게 한다.
+        // 비우는 폭은 지금 크기(50m)에서 8m·3m 이고, 작은 존(zones.csv 는 25 단위부터 허용)에서는 존 크기에 맞춰 줄인다 --
+        // 고정 폭이면 작은 존에서 놓을 자리가 아예 없어 아래 반복이 끝나지 않는다. 시도 횟수에도 상한을 둔다.
+        var centerClear = Mathf.Min(8f, zoneSize * 0.16f);
+        var borderClear = Mathf.Min(3f, zoneSize * 0.06f);
         var columns = Mathf.RoundToInt(width / zoneSize);
         var rows = Mathf.RoundToInt(depth / zoneSize);
         for (var row = 0; row < rows; row++)
         {
             for (var column = 0; column < columns; column++)
             {
-                for (var placed = 0; placed < LowPropsPerZone;)
+                for (int placed = 0, tries = 0; placed < LowPropsPerZone && tries < LowPropsPerZone * 50; tries++)
                 {
                     var inZoneX = (float)random.NextDouble() * zoneSize;
                     var inZoneZ = (float)random.NextDouble() * zoneSize;
-                    var nearCenter = Mathf.Abs(inZoneX - (zoneSize / 2)) < 8 && Mathf.Abs(inZoneZ - (zoneSize / 2)) < 8;
-                    var nearBorder = inZoneX < 3 || inZoneX > zoneSize - 3 || inZoneZ < 3 || inZoneZ > zoneSize - 3;
+                    var nearCenter = Mathf.Abs(inZoneX - (zoneSize / 2)) < centerClear && Mathf.Abs(inZoneZ - (zoneSize / 2)) < centerClear;
+                    var nearBorder = inZoneX < borderClear || inZoneX > zoneSize - borderClear
+                        || inZoneZ < borderClear || inZoneZ > zoneSize - borderClear;
                     if (nearCenter || nearBorder)
                     {
                         continue;

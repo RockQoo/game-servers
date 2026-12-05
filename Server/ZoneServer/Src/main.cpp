@@ -41,7 +41,9 @@ namespace
             // 토큰 전체가 숫자여야 한다("1x"도 거부). 0 은 "존 없음" 예약값이라 거부한다.
             uint32_t zoneId = 0;
             const auto [end, errc] = std::from_chars(token.data(), token.data() + token.size(), zoneId);
-            if (errc != std::errc{} || end != token.data() + token.size() || zoneId == 0)
+            // 같은 존을 두 번 맡으면("1,1") 같은 id 의 존이 둘 생겨 World 등록이 겹친다 -- 두 번째부터는 거부한다.
+            if (errc != std::errc{} || end != token.data() + token.size() || zoneId == 0
+                || std::ranges::contains(result.zoneIds, Common::ZoneId{zoneId}))
             {
                 result.rejectedTokens.push_back(token);
                 continue;

@@ -220,8 +220,9 @@ namespace
                     ::testing::ExitedWithCode(kDeadlocked), "");
     }
 
-    // 만나는 시점을 맞추지 않아도 걸린다: 같은 식을 그냥 되풀이만 해도 2초 안에 교착한다(2026-12-05 5번 중 5번).
+    // 만나는 시점을 맞추지 않아도 걸린다: 같은 식을 그냥 되풀이만 해도 2초 안에 교착한다(2026-12-05 --gtest_repeat=10 으로 10번 중 10번).
     // 위 두 테스트의 barrier 는 타이밍을 고정해 매번 확실히 재현하려는 것이지, 교착의 조건이 아니다.
+    // **이 테스트만 타이밍에 기댄다** -- 두 스레드가 겹치지 않는 기계에서는 교착이 안 나 실패할 수 있다(그때는 "재현 못 함"이지 "안전함"이 아니다).
     TEST(RwLockedDeathTest, ReadAndWriteProxiesInOneExpressionDeadlockEvenWithoutMeeting)
     {
         GTEST_FLAG_SET(death_test_style, "threadsafe");

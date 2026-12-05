@@ -125,7 +125,7 @@ public static class Packets
     public readonly record struct ItemStack(long ItemId, ItemType Type, int Count);
 
     /// <summary>
-    /// Z2CPlayerSnapshot: 재화 목록(개수 uint16 + [종류(1) + 잔액(8)]) + 가방(개수 uint16 + ItemStack) + 자르기 전 우편 수(uint16)
+    /// Z2CPlayerSnapshot: 재화 목록(개수 uint16 + [종류(1) + 잔액(8)]) + 가방(개수 uint16 + ItemStack) + 존이 가진 우편 수(uint16, 존이 자르기 전)
     /// + 우편 목록(개수 uint16 + MailInfo, 최신부터). 존에 들어갈 때마다 오므로 받으면 통째로 덮는다.
     /// </summary>
     public static bool TryReadPlayerSnapshot(ReadOnlySpan<byte> body, out long gold, out List<ItemStack> items,

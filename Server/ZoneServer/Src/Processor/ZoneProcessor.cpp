@@ -129,11 +129,15 @@ void ZoneProcessor::SendEnterZoneNotify(const Core::SessionId clientSessionId,
 void ZoneProcessor::SendPlayerSnapshot(const Core::SessionId clientSessionId, const Player& player) const
 {
     // 입장 통지 바로 뒤, 같은 길(Z2WRelay)로 보낸다 -- 클라이언트는 입장 통지에서 가진 것을 비우고 이것으로 채운 뒤
-    // 이어 오는 Z2CTaskResult 를 그 위에 적용한다. 잠금은 모델마다 한 줄씩(가방·우편함은 각자 다른 객체다).
+    // 이어 오는 Z2CTaskResult 를 그 위에 적용한다.
+    // **잠금은 모델마다 한 문장씩.** 가방·우편함은 다른 객체라, 구조체 초기화 한 식 안에서 같이 읽으면 두 잠금 임시 객체가 식 끝까지
+    // 함께 살아 한 식 두 잠금(교착 패턴, CLAUDE.md)이 된다. 각자 지역 변수로 읽고 옮겨 담는다.
+    auto items = player.GetBag()->Snapshot();
+    auto mails = (*player.GetMailBox())->Snapshot();
     Common::Z2CPlayerSnapshot snapshot{
         .currencies = player.GetWallet().Snapshot(),
-        .items = player.GetBag()->Snapshot(),
-        .mails = (*player.GetMailBox())->Snapshot(),
+        .items = std::move(items),
+        .mails = std::move(mails),
     };
     Common::FitSnapshotMails(snapshot);
 
