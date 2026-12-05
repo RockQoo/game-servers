@@ -17,6 +17,13 @@ try
 {
     GameClient.Net.ZoneLayout.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "zones.csv")));
     GameClient.Net.ZoneLayout.PostLoad();
+
+    // 테스트 몹(ai = dummy)은 때리지 않는다. 죽지 않아 봇이 몰려 계속 때리면 공격 통지가 수십 배로 늘어 부하 모양이 바뀐다
+    // (Docs/zone-boundary-combat.html 6절: 받은 바이트 +196%).
+    var monsters = GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "monsters.csv"));
+    Bot.IgnoredMonsterTemplates = monsters.HasColumn("ai")
+        ? monsters.Rows.Where(row => row.Text("ai") == "dummy").Select(row => row.Int("id", 1, 255)).ToHashSet()
+        : [];
 }
 catch (InvalidDataException ex)
 {
@@ -104,7 +111,7 @@ static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, C
 
 static string Line(List<Bot> bots, Options options) =>
     $"conn={Stats.Connected} login={Stats.LoggedIn} entered={Stats.Entered} drop={Stats.Disconnected} " +
-    $"in={Stats.PacketsIn} out={Stats.PacketsOut} handoffs={Stats.Handoffs} attacks={Stats.Attacks} hits={Stats.Hits} " +
+    $"in={Stats.PacketsIn} bytesIn={Stats.BytesIn} attackNotifies={Stats.AttackNotifies} out={Stats.PacketsOut} handoffs={Stats.Handoffs} attacks={Stats.Attacks} hits={Stats.Hits} " +
     $"kills={Stats.Kills} deaths={Stats.Deaths} loots={Stats.LootsSeen} pickups={Stats.PickupsSent} " +
     $"gold={Stats.PickedGold} items={Stats.PickedItems}";
 

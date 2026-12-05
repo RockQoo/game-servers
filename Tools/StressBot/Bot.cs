@@ -18,6 +18,9 @@ public sealed class Bot(int index, string name, Options options)
     private const float MoveSpeed = 30f;
     private const float LootDetourRange = 25f;
     private const float MonsterChaseRange = 30f;
+    /// <summary>쫓지도 때리지도 않는 몬스터 종류(monsters.csv 의 ai = dummy). Program 이 봇을 띄우기 전에 채운다.</summary>
+    public static IReadOnlySet<int> IgnoredMonsterTemplates { get; set; } = new HashSet<int>();
+
     private const double PickupLostSeconds = 5.0;   // 이만큼 지나도 결과가 없는 줍기는 잃은 것으로 본다(지연 짝 맞추기용)
 
     private readonly Random random_ = new(index * 7919 + Environment.TickCount);
@@ -120,6 +123,7 @@ public sealed class Bot(int index, string name, Options options)
         while (link_!.TryDequeue(out var packet))
         {
             Interlocked.Increment(ref Stats.PacketsIn);
+            Interlocked.Add(ref Stats.BytesIn, Packets.HeaderSize + packet.Body.Length);
             switch (packet.Id)
             {
                 case PacketId.W2CLogin:
@@ -190,6 +194,7 @@ public sealed class Bot(int index, string name, Options options)
                     break;
 
                 case PacketId.Z2CAttackNotify:
+                    Interlocked.Increment(ref Stats.AttackNotifies);
                     if (Packets.TryReadAttack(packet.Body, out var attacker, out var target, out _, out var targetHp))
                     {
                         if (attacker == myId_)
@@ -417,7 +422,7 @@ public sealed class Bot(int index, string name, Options options)
         var bestDistance = within;
         foreach (var (unitId, unit) in units_)
         {
-            if (unit.Kind != kind || (kind == UnitKind.Monster && unit.Hp <= 0))
+            if (unit.Kind != kind || (kind == UnitKind.Monster && (unit.Hp <= 0 || IgnoredMonsterTemplates.Contains((int)unit.Variant))))
             {
                 continue;
             }
