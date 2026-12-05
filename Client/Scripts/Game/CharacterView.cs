@@ -289,16 +289,23 @@ public partial class CharacterView : Node3D
         return s_white;
     }
 
+    /// <summary>주운 것(골드·아이템)을 머리 위에 띄운다. 피해 숫자와 겹치지 않게 조금 높은 곳에서 더 천천히 떠오른다.</summary>
+    public void ShowGain(string text, Color color) =>
+        FloatText(text, color, size: 52, x: (float)GD.RandRange(-0.2, 0.2), fromY: height_ + 0.8f, toY: height_ + 1.7f, seconds: 1.1);
+
     /// <summary>피해 숫자: 머리 위에서 떠오르며 사라진다. 내가 맞은 것은 빨강, 남이 맞은 것은 흰색.</summary>
-    private void ShowDamage(int damage, bool mine)
+    private void ShowDamage(int damage, bool mine) =>
+        FloatText(damage.ToString(), mine ? new Color("#ff5a4e") : Colors.White, size: 64,
+            x: (float)GD.RandRange(-0.3, 0.3), fromY: height_ + 0.4f, toY: height_ + 1.2f, seconds: 0.8);
+
+    private void FloatText(string text, Color color, int size, float x, float fromY, float toY, double seconds)
     {
-        var label = UiKit.Nameplate(damage.ToString(), new Vector3((float)GD.RandRange(-0.3, 0.3), height_ + 0.4f, 0),
-            mine ? new Color("#ff5a4e") : Colors.White, size: 64);
+        var label = UiKit.Nameplate(text, new Vector3(x, fromY, 0), color, size: size);
         label.RenderPriority = 3;
         AddChild(label);
         var tween = label.CreateTween().SetParallel();
-        tween.TweenProperty(label, "position:y", height_ + 1.2f, 0.8).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-        tween.TweenProperty(label, "modulate:a", 0f, 0.8).SetEase(Tween.EaseType.In);
+        tween.TweenProperty(label, "position:y", toY, seconds).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+        tween.TweenProperty(label, "modulate:a", 0f, seconds).SetEase(Tween.EaseType.In);
         tween.Chain().TweenCallback(Callable.From(label.QueueFree));
     }
 }

@@ -20,6 +20,8 @@ public partial class Hud : CanvasLayer
     private Label server_ = null!;
     private Label network_ = null!;
     private Label others_ = null!;
+    private Label gold_ = null!;
+    private Tween? goldTween_;
     private VBoxContainer chatLines_ = null!;
     private LineEdit chatInput_ = null!;
     private Label toastTitle_ = null!;
@@ -61,6 +63,23 @@ public partial class Hud : CanvasLayer
         network_.Text = $"왕복 {(rttMs < 0 ? "-" : $"{rttMs:F1} ms")}  ·  받음 {received_}  ·  보냄 {sent_}";
         others_.Text = $"같은 존 플레이어 {othersInZone}명";
         minimap_.QueueRedraw();
+    }
+
+    /// <summary>골드 잔액을 덮고, 늘었으면 잠깐 밝게 반짝인다.</summary>
+    public void SetGold(long gold, long gained)
+    {
+        gold_.Text = gained > 0 ? $"골드  {gold:N0}  (+{gained:N0})" : $"골드  {gold:N0}";
+        if (gained <= 0)
+        {
+            return;
+        }
+
+        goldTween_?.Kill();
+        gold_.Modulate = new Color(1.6f, 1.6f, 1.6f);
+        goldTween_ = CreateTween();
+        goldTween_.TweenProperty(gold_, "modulate", Colors.White, 0.5);
+        goldTween_.TweenInterval(0.7);
+        goldTween_.TweenCallback(Callable.From(() => gold_.Text = $"골드  {gold:N0}"));
     }
 
     public void AddSystemLine(string text) => AddLine($"· {text}", UiKit.Info);
@@ -108,6 +127,8 @@ public partial class Hud : CanvasLayer
         position_ = UiKit.Label(box, "-", 14);
         server_ = UiKit.Label(box, "-", 14, UiKit.Good);
         others_ = UiKit.Label(box, "-", 14);
+        // 서버는 입장 때 잔액을 보내지 않는다 -- 처음 골드가 바뀔 때(줍기 결과의 새 잔액) 알게 된다.
+        gold_ = UiKit.Label(box, "골드  -", 15, LootView.ColorOf(ItemType.None));
         network_ = UiKit.Label(box, "-", 12, UiKit.Muted);
         foreach (var label in new[] { position_, server_ })
         {

@@ -381,9 +381,50 @@ public partial class WorldScreen : Node, IPacketScreen
 
         if (loots_.Remove(unitId, out var loot))
         {
-            loot.View.QueueFree();
+            // 누가 주웠는지는 통지에 없다. 줍는 거리 안의 가장 가까운 플레이어 쪽으로 날리고, 아무도 없으면 시간이 지난 것이다.
+            if (TakerOf(loot.X, loot.Y) is { } taker)
+            {
+                loot.View.FlyTo(taker, CharacterHeight * 0.6f);
+            }
+            else
+            {
+                loot.View.Vanish();
+            }
+
             pickupSentAt_.Remove(unitId);
         }
+    }
+
+    /// <summary>룻 자리에서 줍는 거리(조금 여유를 둔다) 안의 가장 가까운 산 플레이어(나 포함). 없으면 null.</summary>
+    private CharacterView? TakerOf(float x, float y)
+    {
+        var reach = Pickup.Range + 1f;
+        var bestDistance = reach * reach;
+        CharacterView? best = null;
+        if (mine_ is not null && myHp_ > 0)
+        {
+            var distance = ((x - x_) * (x - x_)) + ((y - y_) * (y - y_));
+            if (distance <= bestDistance)
+            {
+                (best, bestDistance) = (mine_, distance);
+            }
+        }
+
+        foreach (var other in others_.Values)
+        {
+            if (other.Kind != UnitKind.Player)
+            {
+                continue;
+            }
+
+            var distance = ((x - other.X) * (x - other.X)) + ((y - other.Y) * (y - other.Y));
+            if (distance < bestDistance)
+            {
+                (best, bestDistance) = (other.View, distance);
+            }
+        }
+
+        return best;
     }
 
     /// <summary>
@@ -410,10 +451,12 @@ public partial class WorldScreen : Node, IPacketScreen
                 case TaskKinds.CurrencyUpdate when TaskKinds.TryReadGold(task.Payload, out var gold, out var previous):
                     var gained = gold - previous;
                     gold_ = gold;
+                    hud_.SetGold(gold_, gained);
                     if (pickup)
                     {
                         pickedGold_++;
                         hud_.AddSystemLine($"골드 +{gained} (합계 {gold_})");
+                        mine_?.ShowGain($"+{gained} G", LootView.ColorOf(ItemType.None));
                     }
 
                     break;
@@ -441,6 +484,7 @@ public partial class WorldScreen : Node, IPacketScreen
         pickedItems_++;
         var total = bag_.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
         hud_.AddSystemLine($"{LootView.NameOf(type)} 획득 (이번 접속 {total}개)");
+        mine_?.ShowGain($"+{LootView.NameOf(type)}", LootView.ColorOf(type).Lightened(0.2f));
     }
 
     /// <summary>

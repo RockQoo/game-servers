@@ -45,7 +45,7 @@ public partial class LootView : Node3D
         _ => $"아이템#{(int)type}",
     };
 
-    private static Color ColorOf(ItemType type) => type switch
+    public static Color ColorOf(ItemType type) => type switch
     {
         ItemType.None => new Color("#f5c542"),
         ItemType.Feather => new Color("#f2f2f2"),
@@ -53,6 +53,32 @@ public partial class LootView : Node3D
         ItemType.Claw => new Color("#8a8f99"),
         _ => Colors.HotPink,
     };
+
+    /// <summary>
+    /// 주워 간 사람 쪽으로 빨려 들어가며 작아지다 사라진다(연출만, 줍기 판정은 서버가 이미 끝냈다).
+    /// 그 사람이 날아가는 동안 사라지면 그 자리에서 마저 작아진다.
+    /// </summary>
+    public void FlyTo(Node3D taker, float height)
+    {
+        SetProcess(false);
+        var start = GlobalPosition;
+        var tween = CreateTween().SetParallel();
+        tween.TweenMethod(Callable.From<float>(t =>
+        {
+            var end = IsInstanceValid(taker) ? taker.GlobalPosition + new Vector3(0, height, 0) : start;
+            GlobalPosition = start.Lerp(end, t) + new Vector3(0, Mathf.Sin(t * Mathf.Pi) * 0.6f, 0);   // 살짝 포물선
+        }), 0f, 1f, 0.35).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+        tween.TweenProperty(this, "scale", Vector3.One * 0.3f, 0.35).SetEase(Tween.EaseType.In);
+        tween.Chain().TweenCallback(Callable.From(QueueFree));
+    }
+
+    /// <summary>아무도 줍지 않고 시간이 지나 사라질 때: 그 자리에서 작아진다.</summary>
+    public void Vanish()
+    {
+        var tween = CreateTween();
+        tween.TweenProperty(this, "scale", Vector3.Zero, 0.3).SetEase(Tween.EaseType.In);
+        tween.TweenCallback(Callable.From(QueueFree));
+    }
 
     public override void _Process(double delta)
     {
