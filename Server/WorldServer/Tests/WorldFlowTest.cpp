@@ -1,0 +1,422 @@
+#include "WorldFlowHarness.h"
+
+// World 흐름: 두 단계 퇴장·존 이동(핸드오프)·빠른 재접속·존 링크 해제가 서로 엇갈리는 순서(리뷰 R11, C2-01).
+// 받침은 WorldFlowHarness.h. 존·Gateway 가 보내는 것은 바이트로 넣고, World 가 보낸 것은 소켓 없는 세션에서 꺼낸다.
+// DB 는 가짜라 SP 를 실행하지 않는다 -- "DB 에 남는다"는 DB 레인에 나간 요청(트랜잭션 하나 = 요청 하나)으로 본다.
+namespace
+{
+    using namespace WorldFlow;
+
+    constexpr Core::SessionId kClient = 11;
+    constexpr Core::SessionId kReconnect = 12;
+    constexpr PlayerId kPlayer{4'100'000'000'000'000'001};
+    constexpr Common::ItemId kFur{7001};
+
+    // 마지막 줍기(골드 6 + 털 한 묶음)를 존이 World 에 올린 UoW.
+    [[nodiscard]] Common::Z2WUnitOfWorkStream LastPickup()
+    {
+        return Common::Z2WUnitOfWorkStream{
+            .requestId = 1,
+            .tasks = {GoldTask(6, 0), ItemAddTask(Common::ItemInfo{kFur, EItemType::Fur, 1})},
+        };
+    }
+
+    // 줍기 결과를 쓰는 DB 요청 수와, 그것이 하나의 트랜잭션인지.
+    void ExpectPickupWrittenOnce(const std::vector<DbRequest>& requests)
+    {
+        const auto writes = requests | std::views::filter([](const auto& request) { return request.Calls("dbo.usp_items_upsert"); })
+            | std::ranges::to<std::vector>();
+        ASSERT_EQ(writes.size(), 1u) << "줍기 결과는 DB 에 정확히 한 번 나간다";
+        EXPECT_TRUE(writes[0].Calls("dbo.usp_currencies_upsert")) << "골드와 아이템이 한 트랜잭션";
+        EXPECT_TRUE(writes[0].useTransaction);
+        EXPECT_EQ(writes[0].ownerId, kPlayer.Value()) << "DB 레인의 주인은 playerId(재접속 적재와 같은 줄)";
+    }
+
+    // W2ZLeaveZone 들의 이유.
+    [[nodiscard]] std::vector<Common::ELeaveReason> LeaveReasons(const std::vector<ZoneStreamFrame>& frames)
+    {
+        return Only(frames, PacketId::W2ZLeaveZone)
+            | std::views::transform([](const auto& frame) { return frame.template As<Common::W2ZLeaveZone>().reason; })
+            | std::ranges::to<std::vector>();
+    }
+
+    // ── 받침 자체 ────────────────────────────────────────────────────────────────
+
+    // 로그인 한 번이 가짜 DB 두 요청(이름 조회 -> 콘텐츠 적재)을 거쳐 존 1 입장 패킷으로 나간다.
+    TEST_F(WorldFlowTest, HarnessLoginGoesThroughTheFakeDbIntoZoneOne)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_login", 5);
+
+        const auto requests = DbRequests();
+        ASSERT_EQ(requests.size(), 2u);
+        EXPECT_TRUE(requests[0].Calls("dbo.usp_players_select"));
+        EXPECT_EQ(requests[0].ownerId, static_cast<int64_t>(kClient)) << "이름 조회는 접속(세션) 레인";
+        EXPECT_TRUE(requests[1].Calls("dbo.usp_players_load"));
+        EXPECT_EQ(requests[1].ownerId, kPlayer.Value()) << "콘텐츠 적재는 playerId 레인";
+
+        const auto results = LoginResults(TakeGateway(), kClient);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::Success);
+
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        EXPECT_EQ(enters[0].playerId, kPlayer.Value());
+        EXPECT_EQ(enters[0].clientSessionId, kClient);
+        EXPECT_EQ(GoldIn(enters[0].As<Common::W2ZEnterZone>()), 5) << "적재한 캐시가 입장 패킷에 실린다";
+        EXPECT_TRUE(TakeZoneStream(_zone2).empty());
+        EXPECT_EQ(Population(ZoneId{1}), 1);
+    }
+
+    // ── 1. 마지막 줍기 직후 접속 종료 ──────────────────────────────────────────
+
+    // 줍기 UoW 가 접속 종료보다 먼저 도착: 반영 -> 퇴장 지시 -> 퇴장 완료에 지운다.
+    TEST_F(WorldFlowTest, LastPickupBeforeDisconnectIsWrittenOnceAndLeaveCompletes)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_pickup_a");
+        (void)TakeZoneStream(_zone1);
+
+        ZoneSendsFor(_zone1, kPlayer, kClient, LastPickup());
+        ClientDisconnects(kClient);
+        Pump();
+
+        const auto player = Player(kClient);
+        ASSERT_NE(player, nullptr) << "퇴장 완료 전에는 캐시가 남는다";
+        EXPECT_TRUE(player->IsLeaving());
+        EXPECT_EQ(CachedGold(*player), 6);
+        EXPECT_NE(player->itemCache.Find(kFur), nullptr);
+        EXPECT_EQ(LeaveReasons(TakeZoneStream(_zone1)), (std::vector{Common::ELeaveReason::Disconnect}));
+
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        Pump();
+
+        EXPECT_EQ(Player(kClient), nullptr) << "퇴장 완료에 캐시를 지운다";
+        EXPECT_EQ(_playerManager->Get(kPlayer), nullptr);
+        EXPECT_EQ(Population(ZoneId{1}), 0);
+        ExpectPickupWrittenOnce(DbRequests());
+    }
+
+    // 접속 종료가 줍기 UoW 보다 먼저 도착(두 링크 사이 순서가 뒤집힘): 캐시를 남겨 두었다가 늦게 온 UoW 를 반영한다.
+    TEST_F(WorldFlowTest, LastPickupArrivingAfterDisconnectIsStillWrittenOnce)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_pickup_b");
+        (void)TakeZoneStream(_zone1);
+
+        ClientDisconnects(kClient);
+        Pump();
+        EXPECT_EQ(LeaveReasons(TakeZoneStream(_zone1)), (std::vector{Common::ELeaveReason::Disconnect}));
+
+        // 존은 퇴장 지시를 받기 전에 줍기를 끝내 UoW 를 먼저 보냈고, 그 뒤에 퇴장 완료를 보낸다(같은 링크).
+        ZoneSendsFor(_zone1, kPlayer, kClient, LastPickup());
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        Pump();
+
+        EXPECT_EQ(Player(kClient), nullptr);
+        EXPECT_EQ(Population(ZoneId{1}), 0);
+        ExpectPickupWrittenOnce(DbRequests());
+    }
+
+    // 퇴장이 끝난 뒤 다시 로그인하면 콘텐츠 적재가 줍기 쓰기 뒤에(같은 playerId DB 레인, 나중 순서) 나간다.
+    TEST_F(WorldFlowTest, ReloginAfterLeaveLoadsBehindTheLastPickupWrite)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_pickup_c");
+        ClientDisconnects(kClient);
+        ZoneSendsFor(_zone1, kPlayer, kClient, LastPickup());
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        Pump();
+
+        ClientConnects(kReconnect);
+        Pump();
+        LoginUntilLoad(kReconnect, kPlayer, "flow_pickup_c");
+
+        // 요청 번호 = DB 레인에 들어간 순서(레인 하나).
+        std::optional<size_t> write;
+        std::optional<size_t> reload;
+        for (const auto& [index, request] : std::views::enumerate(DbRequests()))
+        {
+            if (request.Calls("dbo.usp_items_upsert"))
+            {
+                write = static_cast<size_t>(index);
+            }
+            if (request.Calls("dbo.usp_players_load"))
+            {
+                reload = static_cast<size_t>(index);   // 마지막 것 = 재접속의 적재
+            }
+        }
+        ASSERT_TRUE(write && reload);
+        EXPECT_LT(*write, *reload) << "다시 읽기가 쓰기 뒤에 줄 선다";
+        EXPECT_EQ(DbRequests()[*write].ownerId, DbRequests()[*reload].ownerId) << "같은 DB 레인(playerId)";
+    }
+
+    // ── 2. 존 이동(핸드오프) 도중 접속 종료 ────────────────────────────────────
+
+    // 이동 요청이 먼저: 존 1 에 퇴장(존 이동), 존 2 에 입장 -> 접속 종료는 존 2 로 퇴장(접속 종료).
+    // 존 1 의 퇴장 완료는 존 이동의 것이라 무시하고, 존 2 의 퇴장 완료에 지운다.
+    TEST_F(WorldFlowTest, DisconnectAfterHandoffLeavesFromTheTargetZone)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_handoff_a");
+        (void)TakeZoneStream(_zone1);
+
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WZoneTransfer{.zoneId = ZoneId{1}, .x = 101.0f, .y = 50.0f});
+        ClientDisconnects(kClient);
+        Pump();
+
+        EXPECT_EQ(LeaveReasons(TakeZoneStream(_zone1)), (std::vector{Common::ELeaveReason::Handoff}));
+        const auto toTarget = TakeZoneStream(_zone2);
+        ASSERT_EQ(toTarget.size(), 2u);
+        EXPECT_EQ(toTarget[0].innerPacketId, PacketId::W2ZEnterZone) << "대상 존에 입장이 먼저";
+        EXPECT_EQ(LeaveReasons(toTarget), (std::vector{Common::ELeaveReason::Disconnect})) << "그 뒤 퇴장(접속 종료)";
+        EXPECT_EQ(Population(ZoneId{1}), 0);
+        EXPECT_EQ(Population(ZoneId{2}), 1);
+
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        Pump();
+        ASSERT_NE(Player(kClient), nullptr) << "떠난 존(존 1)의 퇴장 완료로는 지우지 않는다";
+
+        ZoneSendsFor(_zone2, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{2}});
+        Pump();
+        EXPECT_EQ(Player(kClient), nullptr);
+        EXPECT_EQ(Population(ZoneId{2}), 0);
+    }
+
+    // 접속 종료가 먼저: 늦게 온 이동 요청은 버리고(대상 존에 유령을 만들지 않는다) 존 1 의 퇴장 완료에 지운다.
+    TEST_F(WorldFlowTest, HandoffArrivingAfterDisconnectIsDropped)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_handoff_b");
+        (void)TakeZoneStream(_zone1);
+
+        ClientDisconnects(kClient);
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WZoneTransfer{.zoneId = ZoneId{1}, .x = 101.0f, .y = 50.0f});
+        Pump();
+
+        EXPECT_EQ(LeaveReasons(TakeZoneStream(_zone1)), (std::vector{Common::ELeaveReason::Disconnect}));
+        EXPECT_TRUE(TakeZoneStream(_zone2).empty()) << "대상 존에는 아무것도 가지 않는다";
+        EXPECT_EQ(Population(ZoneId{2}), 0);
+
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        Pump();
+        EXPECT_EQ(Player(kClient), nullptr);
+        EXPECT_EQ(Population(ZoneId{1}), 0);
+    }
+
+    // 이동 직전에 존 1 이 올린 줍기 UoW 는 이동 스냅샷(존 2 입장)에 실린다 -- 같은 링크로 이동 요청보다 먼저 왔다.
+    TEST_F(WorldFlowTest, PickupSentBeforeHandoffIsCarriedIntoTheTargetZone)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_handoff_c");
+        (void)TakeZoneStream(_zone1);
+
+        ZoneSendsFor(_zone1, kPlayer, kClient, LastPickup());
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WZoneTransfer{.zoneId = ZoneId{1}, .x = 101.0f, .y = 50.0f});
+        ClientDisconnects(kClient);
+        Pump();
+
+        const auto enters = Only(TakeZoneStream(_zone2), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        const auto enter = enters[0].As<Common::W2ZEnterZone>();
+        EXPECT_EQ(GoldIn(enter), 6);
+        EXPECT_TRUE(std::ranges::any_of(enter.items, [](const auto& item) { return item.itemId == kFur; }));
+
+        ZoneSendsFor(_zone2, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{2}});
+        Pump();
+        EXPECT_EQ(Player(kClient), nullptr);
+        ExpectPickupWrittenOnce(DbRequests());
+    }
+
+    // ── 3. 퇴장 완료 전 빠른 재접속 ────────────────────────────────────────────
+
+    // 옛 접속이 퇴장 중일 때 같은 계정 로그인은 콘텐츠를 읽기 전에 거절된다. 퇴장 완료 뒤 다시 하면 옛 접속의
+    // 마지막 줍기가 들어간 상태로 들어가고, 옛 접속의 늦은 메시지는 새 접속을 건드리지 않는다.
+    TEST_F(WorldFlowTest, ReconnectWhileLeavingIsRefusedUntilTheOldLeaveCompletes)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_reconnect_a");
+        (void)TakeZoneStream(_zone1);
+        (void)TakeGateway();
+
+        ClientDisconnects(kClient);
+        ClientConnects(kReconnect);
+        Pump();
+        const auto requestsBefore = DbRequests().size();
+        LoginUntilLoad(kReconnect, kPlayer, "flow_reconnect_a");
+
+        const auto refused = LoginResults(TakeGateway(), kReconnect);
+        ASSERT_EQ(refused.size(), 1u);
+        EXPECT_EQ(refused[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+        EXPECT_EQ(DbRequests().size(), requestsBefore + 1) << "이름 조회만 나가고 콘텐츠 적재는 나가지 않는다";
+
+        // 옛 접속의 마지막 줍기와 퇴장 완료.
+        ZoneSendsFor(_zone1, kPlayer, kClient, LastPickup());
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        Pump();
+        ASSERT_EQ(Player(kClient), nullptr);
+
+        LoginUntilLoad(kReconnect, kPlayer, "flow_reconnect_a");
+        const auto load = LastDbRequest();
+        ASSERT_TRUE(DbRequests()[load].Calls("dbo.usp_players_load"));
+        CompleteDb(load, LoadResult(6));   // DB 레인에서 줍기 쓰기 뒤에 읽었으니 6 이다(ReloginAfterLeave... 가 순서를 본다)
+
+        const auto player = _playerManager->Get(kPlayer);
+        ASSERT_NE(player, nullptr);
+        EXPECT_EQ(player->clientSessionId, kReconnect);
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        EXPECT_EQ(enters[0].clientSessionId, kReconnect);
+
+        // 옛 접속의 늦은 메시지(퇴장 완료가 한 번 더, 이동 요청)는 새 접속을 지우거나 옮기지 않는다.
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WZoneTransfer{.zoneId = ZoneId{1}, .x = 101.0f, .y = 50.0f});
+        Pump();
+        EXPECT_EQ(_playerManager->Get(kPlayer), player);
+        EXPECT_FALSE(player->IsLeaving());
+        EXPECT_EQ(player->GetZoneId(), ZoneId{1});
+        EXPECT_TRUE(TakeZoneStream(_zone2).empty());
+    }
+
+    // 재접속의 이름 조회가 끝나 콘텐츠 적재가 DB 에 줄 선 뒤에야 옛 접속의 끊김이 알려진 경우(서버가 옛 TCP 끊김을 늦게 안다).
+    // 옛 접속의 마지막 줍기는 적재 요청 뒤에 DB 에 쓰이므로 적재 결과에 없다.
+    //
+    // 기대: 옛 상태(줍기 전)가 새 접속을 덮지 않는다 -- 새 접속이 존에 들고 들어가는 값과 World 캐시가 마지막 줍기를 포함하거나,
+    //       아니면 옛 접속이 퇴장을 마칠 때까지 새 로그인이 거절된다.
+    // 실제(버그): LoadPlayerContent 의 "앞선 접속이 퇴장 중인가" 검사는 적재 요청을 보내기 전에 한 번뿐이고, 적재 완료
+    //       (OnPlayerLoaded)는 다시 보지 않는다. 줍기 전 값(골드 0)으로 캐시를 채우고 존 1 에 입장시킨다. 옛 접속의 줍기 UoW 는
+    //       아직 색인이 옛 PlayerInfo 를 가리킬 때 와서 옛 캐시에만 반영되고 함께 지워진다. 그 뒤 새 접속이 골드 5 를 주우면
+    //       (재화는 절대값 UPSERT) DB 에 5 가 쓰여 옛 접속의 마지막 줍기(6)가 사라진다(테스트 마지막 검사).
+    TEST_F(WorldFlowTest, DISABLED_LateDisconnectDuringReloginLoadDoesNotLetOldStateWin)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_reconnect_b");
+        (void)TakeZoneStream(_zone1);
+
+        ClientConnects(kReconnect);
+        Pump();
+        LoginUntilLoad(kReconnect, kPlayer, "flow_reconnect_b");
+        const auto load = LastDbRequest();
+        ASSERT_TRUE(DbRequests()[load].Calls("dbo.usp_players_load")) << "옛 접속이 아직 퇴장 중이 아니라 적재가 나간다";
+
+        // 이제야 옛 접속의 끊김이 온다. 존은 마지막 줍기를 올리고 퇴장을 끝낸다.
+        ClientDisconnects(kClient);
+        ZoneSendsFor(_zone1, kPlayer, kClient, LastPickup());
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        Pump();
+
+        // 적재는 DB 레인에서 줍기 쓰기보다 먼저 줄을 섰으니 줍기 전 값이다.
+        CompleteDb(load, LoadResult(0));
+
+        const auto results = LoginResults(TakeGateway(), kReconnect);
+        ASSERT_FALSE(results.empty());
+        if (results.back().errorCode != EErrorCode::Success)
+        {
+            SUCCEED() << "새 로그인이 거절됐다 -- 옛 상태로 들어가지 않았다";
+            return;
+        }
+        const auto player = _playerManager->Get(kPlayer);
+        ASSERT_NE(player, nullptr);
+        EXPECT_EQ(CachedGold(*player), 6) << "새 접속의 World 캐시가 옛 접속의 마지막 줍기를 잃었다";
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_FALSE(enters.empty());
+        const auto enteredGold = GoldIn(enters.back().As<Common::W2ZEnterZone>());
+        EXPECT_EQ(enteredGold, 6) << "새 접속이 줍기 전 값으로 존에 들어갔다";
+
+        // 새 접속이 골드 5 를 더 줍는다. 존은 자기가 받은 값(enteredGold)에서 시작한다.
+        ZoneSendsFor(_zone1, kPlayer, kReconnect,
+                     Common::Z2WUnitOfWorkStream{.requestId = 2, .tasks = {GoldTask(enteredGold + 5, enteredGold)}});
+        Pump();
+        const auto requests = DbRequests();
+        const auto lastGoldWrite = std::ranges::find_if(requests | std::views::reverse, [](const auto& request) {
+            return request.Calls("dbo.usp_currencies_upsert");
+        });
+        ASSERT_NE(lastGoldWrite, (requests | std::views::reverse).end());
+        EXPECT_EQ(std::get<int64_t>(lastGoldWrite->commands.back().params.at(2)), 11)
+            << "DB 에 마지막으로 쓴 골드가 6 + 5 가 아니다 -- 옛 접속의 마지막 줍기(6)를 새 접속의 절대값 쓰기가 덮었다";
+    }
+
+    // ── 4. 퇴장 이유가 World -> Zone 으로 빠지지 않는다 ─────────────────────────
+
+    // 접속 종료면 Disconnect, 존 이동이면 떠난 존에 Handoff. 존 쪽(이유 -> 고스트/사라짐 표시)은 ZoneTests 의 ZoneFlowTest.
+    TEST_F(WorldFlowTest, LeaveReasonIsHandoffForTheSourceZoneAndDisconnectOtherwise)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_reason");
+        (void)TakeZoneStream(_zone1);
+
+        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WZoneTransfer{.zoneId = ZoneId{1}, .x = 101.0f, .y = 50.0f});
+        Pump();
+        const auto fromSource = Only(TakeZoneStream(_zone1), PacketId::W2ZLeaveZone);
+        ASSERT_EQ(fromSource.size(), 1u);
+        EXPECT_EQ(fromSource[0].As<Common::W2ZLeaveZone>().reason, Common::ELeaveReason::Handoff);
+        EXPECT_EQ(fromSource[0].playerId, kPlayer.Value());
+        EXPECT_EQ(fromSource[0].clientSessionId, kClient);
+        // 바이트로도 본다: 이유는 본문의 첫(유일한) 바이트다. 클라이언트·존이 같은 값을 읽는다.
+        ASSERT_EQ(fromSource[0].innerPayload.size(), 1u);
+        EXPECT_EQ(fromSource[0].innerPayload[0], static_cast<byte>(Common::ELeaveReason::Handoff));
+
+        // 존 2 에서 다시 존 1 로 이동하면 이번엔 존 2 가 떠난 존이다.
+        (void)TakeZoneStream(_zone2);
+        ZoneSendsFor(_zone2, kPlayer, kClient, Common::Z2WZoneTransfer{.zoneId = ZoneId{2}, .x = 99.0f, .y = 50.0f});
+        Pump();
+        EXPECT_EQ(LeaveReasons(TakeZoneStream(_zone2)), (std::vector{Common::ELeaveReason::Handoff}));
+
+        ClientDisconnects(kClient);
+        Pump();
+        EXPECT_EQ(LeaveReasons(TakeZoneStream(_zone1)), (std::vector{Common::ELeaveReason::Disconnect}));
+    }
+
+    // ── 5. 퇴장 완료 전 존 링크 해제 ───────────────────────────────────────────
+
+    // 퇴장 완료를 보낼 존이 끊겼다: 그 링크로 먼저 온 UoW 를 반영한 뒤 World 가 대신 퇴장을 끝낸다.
+    TEST_F(WorldFlowTest, ZoneLinkClosingBeforeLeaveDoneStillAppliesItsLastPickupAndRemoves)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_link_a");
+        ClientDisconnects(kClient);
+        Pump();
+        ASSERT_NE(Player(kClient), nullptr);
+
+        ZoneSendsFor(_zone1, kPlayer, kClient, LastPickup());
+        ZoneLinkCloses(_zone1);
+        Pump();
+
+        EXPECT_EQ(Player(kClient), nullptr) << "응답할 존이 없으니 World 가 퇴장을 끝낸다";
+        EXPECT_FALSE(_zoneRegistry->Find(ZoneKey{ZoneId{1}, Common::kFirstChannel}).has_value());
+        ExpectPickupWrittenOnce(DbRequests());
+    }
+
+    // 접속 중에 존 링크가 끊겼다가 접속이 끊기면 기다릴 존이 없어 바로 지운다.
+    TEST_F(WorldFlowTest, DisconnectAfterTheZoneLinkIsGoneRemovesImmediately)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_link_b");
+        ZoneLinkCloses(_zone1);
+        Pump();
+        ASSERT_NE(Player(kClient), nullptr) << "접속 중인 사람은 링크가 끊겨도 남는다";
+
+        ClientDisconnects(kClient);
+        Pump();
+        EXPECT_EQ(Player(kClient), nullptr);
+    }
+
+    // 존 링크가 끊기고, World 가 대신 만든 퇴장 완료가 그 사람의 레인에서 돌기 전에 같은 존이 새 연결로 다시 등록됐다.
+    //
+    // 기대: 끊긴 링크에 있던 사람의 퇴장이 끝난다(캐시가 지워지고 그 계정으로 다시 로그인할 수 있다).
+    // 실제(버그): RemoveZoneLink 가 만든 퇴장 완료는 세션이 비어 있다(RecvStreamBody::session 이 nullptr). 처리할 때 같은
+    //       존 키로 새 연결이 등록돼 있으면 HandleLeaveZoneDone 이 "지금 존의 연결에서 온 응답이 아니다"로 버린다. 새 존 프로세스는
+    //       그 사람을 모르므로 퇴장 완료를 보낼 일이 없고, 캐시가 퇴장 중인 채 영영 남아 그 계정의 로그인이
+    //       LoginPreviousSessionClosing 으로 계속 거절된다.
+    TEST_F(WorldFlowTest, DISABLED_LeaveCompletesEvenIfTheZoneReRegistersBeforeTheSynthesizedDone)
+    {
+        ConnectAndLogin(kClient, kPlayer, "flow_link_c");
+        ClientDisconnects(kClient);
+        Pump();
+
+        // 끊김 처리(링크 레인)가 대신 만든 퇴장 완료를 그 사람의 레인 끝에 넣는다. 그 앞에 새 연결의 등록이 끼어든다.
+        const auto restarted = _tap.Make();
+        ZoneLinkCloses(_zone1);
+        RegisterZone(restarted, ZoneId{1}, 0.0f);
+        Pump();
+
+        EXPECT_EQ(Player(kClient), nullptr) << "끊긴 존에 있던 사람의 퇴장이 끝나지 않고 캐시가 남았다";
+
+        ClientConnects(kReconnect);
+        Pump();
+        (void)TakeGateway();
+        LoginUntilLoad(kReconnect, kPlayer, "flow_link_c");
+        for (const auto& result : LoginResults(TakeGateway(), kReconnect))
+        {
+            EXPECT_NE(result.errorCode, EErrorCode::LoginPreviousSessionClosing) << "그 계정이 다시 로그인하지 못한다";
+        }
+    }
+}

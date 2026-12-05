@@ -22,6 +22,10 @@ namespace Core
     // 해제되지 않는다.
     class Session final : public std::enable_shared_from_this<Session>
     {
+        // 서버 콘텐츠 테스트가 시작하지 않은 세션(워커 스레드 없음)에 쌓인 송신 적재(_pending)를 읽기만 한다.
+        // 정의는 테스트 쪽(Server/Tests/SessionTap.h)에만 있고 제품 코드는 쓰지 않는다. 동작은 바꾸지 않는다.
+        friend class SessionTestAccess;
+
     public:
         // 이 타입은 shared_ptr로만 소유된다(위 주석). 그래서 별칭이 규약을 이름에 드러낸다.
         // **전방 선언만으로는 쓸 수 없다** -- 멤버 별칭이라 이 헤더를 include해야 한다.

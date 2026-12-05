@@ -1,0 +1,519 @@
+#pragma once
+
+#include <gtest/gtest.h>
+
+#include <future>
+
+#include "Db/PasswordHash.h"
+#include "Handler/G2WHandler.h"
+#include "Handler/Z2WHandler.h"
+#include "Processor/BasicProcessor.h"
+#include "Processor/DbProcessor.h"
+#include "Processor/LoginProcessor.h"
+#include "Processor/ProcessorIds.h"
+#include "Processor/WorldMsg.h"
+#include "World/PlayerManager.h"
+#include "World/ZoneRegistry.h"
+
+#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Src/ItemInfo.h"
+#include "Server/Common/Src/Packet/LoginPackets.h"
+#include "Server/Common/Src/Packet/RelayEnvelope.h"
+#include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
+#include "Server/Common/Src/Packet/ZonePackets.h"
+#include "Server/Common/Src/TaskKind.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Core/Src/Packet/PacketHeader.h"
+#include "Server/Core/Src/Pipeline/ProducerHolder.h"
+
+#include "Server/Tests/SessionTap.h"
+
+// World 흐름 테스트 받침(리뷰 R11). 제품의 처리기(BasicProcessor·LoginProcessor)를 진짜 레인(BASIC·DB 각 1개)에 얹고,
+// 바깥 셋만 테스트가 쥔다:
+//
+//   존 링크·Gateway 링크  소켓 없는 진짜 Session(SessionTap). World 가 보낸 패킷은 그 세션의 송신 적재에 남아 꺼내 본다.
+//                        존·Gateway 가 보내는 것은 제품의 수신 처리기(Z2WHandler·G2WHandler::OnPacket)에 바이트로 넣는다.
+//   DB                   DB 레인에 진짜 DbProcessor 대신 FakeDbProcessor 를 얹는다. 요청은 기록만 하고, 완료(콜백)는
+//                        테스트가 CompleteDb 로 원하는 순서·결과로 낸다. 결과를 받지 않는 쓰기(UoW)는 기록만 남는다.
+//   시간                 레인이 하나씩이라 넣은 순서 = 처리 순서다. Pump 가 두 레인이 조용해질 때까지 기다린다.
+//
+// 레인이 하나라 "두 링크 사이 도착 순서"는 테스트가 넣는 순서로 정한다 -- 경합 순서를 하나씩 골라 재현하는 것이 목적이다.
+namespace WorldFlow
+{
+    using Common::ChannelId;
+    using Common::PlayerId;
+    using Common::ZoneId;
+    using TestSupport::SentFrame;
+
+    // 테스트 전용 레인 메시지. 제품 메시지(EWorldMsg, 0x10000~)와 겹치지 않는 대역.
+    enum class ETestMsg : uint32_t
+    {
+        Probe = 0x20000,   // 레인이 여기까지 처리했다는 표시
+        DbComplete,        // 보류해 둔 DB 요청 하나를 끝낸다(DB 레인에서 콜백)
+    };
+
+    struct ProbeBody
+    {
+        std::shared_ptr<std::promise<void>> done;
+    };
+
+    struct DbCompleteBody
+    {
+        size_t index{};
+        bool succeeded{};
+        Core::DbResult result;
+    };
+
+    // 레인 끝에 넣는 표시. 이것이 처리되면 그 앞에 넣은 것은 모두 처리됐다(레인 하나 = 스레드 하나, 넣은 순서).
+    class ProbeProcessor final : public Core::MessageProcessor
+    {
+    public:
+        [[nodiscard]] std::string_view Name() const override { return "Probe"; }
+        void RegistHandler() override { Regist(ETestMsg::Probe, &ProbeProcessor::OnProbe); }
+
+    private:
+        void OnProbe(const Core::OwnerId&, const ProbeBody& body) { body.done->set_value(); }
+    };
+
+    // DB 요청 하나. 테스트가 끝내기 전까지 callback 은 불리지 않는다.
+    struct DbRequest
+    {
+        int64_t ownerId{};
+        std::vector<Core::DbCommand> commands;
+        bool useTransaction{};
+        DbCallback callback;
+        bool completed{};
+
+        [[nodiscard]] bool Calls(const std::string_view procedure) const
+        {
+            return std::ranges::any_of(commands, [procedure](const auto& command) { return command.procedure == procedure; });
+        }
+    };
+
+    // DB 레인의 가짜 처리기. 진짜 DbProcessor 와 같은 메시지(DbExecute·DbInvoke)를 받는다.
+    class FakeDbProcessor final : public Core::MessageProcessor
+    {
+    public:
+        [[nodiscard]] std::string_view Name() const override { return "FakeDb"; }
+
+        void RegistHandler() override
+        {
+            Regist(EWorldMsg::DbExecute, &FakeDbProcessor::OnExecute);
+            Regist(EWorldMsg::DbInvoke, &FakeDbProcessor::OnInvoke);
+            Regist(ETestMsg::DbComplete, &FakeDbProcessor::OnComplete);
+        }
+
+        // 지금까지 들어온 요청 전부(들어온 순서). 콜백은 빼고 복사한다.
+        [[nodiscard]] std::vector<DbRequest> Requests() const
+        {
+            const std::lock_guard lock(_mutex);
+            return _requests;
+        }
+
+        [[nodiscard]] int64_t OwnerOf(const size_t index) const
+        {
+            const std::lock_guard lock(_mutex);
+            return _requests.at(index).ownerId;
+        }
+
+    private:
+        void OnExecute(const Core::OwnerId& owner, const DbExecuteBody& body)
+        {
+            const std::lock_guard lock(_mutex);
+            _requests.push_back(DbRequest{
+                .ownerId = owner.value,
+                .commands = body.commands,
+                .useTransaction = body.useTransaction,
+                .callback = body.callback,
+            });
+        }
+
+        void OnInvoke(const Core::OwnerId&, const DbInvokeBody& body)
+        {
+            if (body.work)
+            {
+                body.work();
+            }
+        }
+
+        // 진짜 DbProcessor::OnExecute 의 끝(콜백 호출)과 같은 자리. DB 레인에서, 그 요청의 주인으로 돈다.
+        void OnComplete(const Core::OwnerId& owner, const DbCompleteBody& body)
+        {
+            DbCallback callback;
+            {
+                const std::lock_guard lock(_mutex);
+                auto& request = _requests.at(body.index);
+                request.completed = true;
+                callback = request.callback;
+            }
+            if (callback)
+            {
+                callback(static_cast<uint64_t>(owner.value), body.succeeded, body.result);
+            }
+        }
+
+        mutable std::mutex _mutex;
+        std::vector<DbRequest> _requests;
+    };
+
+    // World 가 존에 보낸 사람 단위 패킷 하나(W2ZPlayerStream 을 깐 것).
+    struct ZoneStreamFrame
+    {
+        int64_t playerId{};
+        uint64_t clientSessionId{};
+        PacketId innerPacketId{};
+        std::vector<byte> innerPayload;
+
+        template <typename TPacket>
+        [[nodiscard]] TPacket As() const
+        {
+            TPacket packet{};
+            EXPECT_TRUE(Common::FromBytes(packet, innerPayload));
+            return packet;
+        }
+    };
+
+    // 그 목록에서 안쪽 id 가 맞는 것만.
+    [[nodiscard]] inline std::vector<ZoneStreamFrame> Only(const std::vector<ZoneStreamFrame>& frames,
+                                                           const PacketId innerPacketId)
+    {
+        return frames | std::views::filter([innerPacketId](const auto& frame) { return frame.innerPacketId == innerPacketId; })
+            | std::ranges::to<std::vector>();
+    }
+
+    // World 가 Gateway 로 보낸 패킷 하나(W2GRelay 를 깐 것).
+    struct GatewayFrame
+    {
+        uint64_t clientSessionId{};
+        PacketId innerPacketId{};
+        std::vector<byte> innerPayload;
+    };
+
+    // 태스크 본문. 존의 ZoneUnitOfWork 가 만드는 것과 같은 바이트(LootPickupDbTest 와 같다).
+    [[nodiscard]] inline Common::TaskRecord GoldTask(const int64_t newValue, const int64_t prevValue)
+    {
+        Core::ByteWriter writer;
+        writer << ECurrencyType::Gold << newValue << prevValue;
+        return Common::TaskRecord{.kind = static_cast<uint16_t>(Common::ETaskType::CurrencyUpdate),
+                                  .payload = writer.TakeBuffer()};
+    }
+
+    [[nodiscard]] inline Common::TaskRecord ItemAddTask(const Common::ItemInfo& info)
+    {
+        Core::ByteWriter writer;
+        writer << info;
+        return Common::TaskRecord{.kind = static_cast<uint16_t>(Common::ETaskType::ItemAdd), .payload = writer.TakeBuffer()};
+    }
+
+    class WorldFlowTest : public ::testing::Test
+    {
+    protected:
+        static constexpr int32_t kChannelCapacity = 100;
+        static constexpr std::string_view kPassword = "pw";
+
+        void SetUp() override
+        {
+            auto& holder = Core::ProducerHolder::Instance();
+            holder.InitProducer(Core::EProducerType::Basic, 1);
+            holder.InitProducer(Core::EProducerType::Db, 1);
+
+            auto login = std::make_unique<LoginProcessor>(_playerManager);
+            auto& loginRef = *login;
+            auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity);
+            auto fakeDb = std::make_unique<FakeDbProcessor>();
+            _fakeDb = fakeDb.get();
+
+            auto* const basicProducer = holder.GetProducer(Core::EProducerType::Basic);
+            auto* const dbProducer = holder.GetProducer(Core::EProducerType::Db);
+            Ids().login = basicProducer->AddProcessor(std::move(login));
+            Ids().main = basicProducer->AddProcessor(std::move(basic));
+            _basicProbe = basicProducer->AddProcessor(std::make_unique<ProbeProcessor>());
+            Ids().db = dbProducer->AddProcessor(std::move(fakeDb));
+            _dbProbe = dbProducer->AddProcessor(std::make_unique<ProbeProcessor>());
+
+            holder.Start();
+
+            _gateway = _tap.Make();
+            _zone1 = _tap.Make();
+            _zone2 = _tap.Make();
+            RegisterZone(_zone1, ZoneId{1}, 0.0f);
+            RegisterZone(_zone2, ZoneId{2}, 100.0f);
+            Pump();
+        }
+
+        void TearDown() override
+        {
+            auto& holder = Core::ProducerHolder::Instance();
+            holder.Stop();
+            holder.Shutdown();
+            _fakeDb = nullptr;
+            Ids() = WorldProcessorIds{};
+        }
+
+        // ── 레인 ─────────────────────────────────────────────────────────────────
+        // 두 레인이 조용해질 때까지 기다린다: 양쪽 끝에 표시를 넣고, 그동안 표시 말고 새로 들어온 메시지가 없으면 끝.
+        void Pump()
+        {
+            for (int32_t round = 0; round < 100; ++round)
+            {
+                const auto before = TotalPushes();
+                Probe<Core::EProducerType::Basic>(_basicProbe);
+                Probe<Core::EProducerType::Db>(_dbProbe);
+                if (TotalPushes() - before == 2)
+                {
+                    return;
+                }
+            }
+            FAIL() << "레인이 조용해지지 않는다";
+        }
+
+        // ── 존 링크(존 -> World) ─────────────────────────────────────────────────
+        void ZoneSends(const Core::Session::SPtr& zone, const PacketId packetId, const std::vector<byte>& payload)
+        {
+            const Core::PacketHeader header{.bodySize = static_cast<uint16_t>(payload.size()),
+                                            .id = static_cast<uint16_t>(packetId)};
+            _zoneHandler.OnPacket(zone, header, payload);
+        }
+
+        void RegisterZone(const Core::Session::SPtr& zone, const ZoneId zoneId, const float xMin)
+        {
+            ZoneSends(zone, PacketId::Z2WZoneRegister,
+                      Common::ToBytes(Common::Z2WZoneRegister{.zoneId = zoneId, .channel = Common::kFirstChannel,
+                                                              .xMin = xMin, .xMax = xMin + 100.0f,
+                                                              .yMin = 0.0f, .yMax = 100.0f}));
+        }
+
+        // 존이 그 사람 봉투(Z2WPlayerStream)에 실어 보내는 것.
+        template <typename TPacket>
+        void ZoneSendsFor(const Core::Session::SPtr& zone, const PlayerId playerId, const Core::SessionId clientSessionId,
+                          const TPacket& packet)
+        {
+            ZoneSends(zone, PacketId::Z2WPlayerStream,
+                      Common::WrapPlayerStream(playerId.Value(), clientSessionId,
+                                               static_cast<uint16_t>(TPacket::kPacketId), Common::ToBytes(packet)));
+        }
+
+        void ZoneLinkCloses(const Core::Session::SPtr& zone) { _zoneHandler.OnClosed(zone, std::error_code{}); }
+
+        // ── Gateway 링크(Gateway -> World) ───────────────────────────────────────
+        template <typename TPacket>
+        void GatewaySendsFor(const Core::SessionId clientSessionId, const TPacket& packet)
+        {
+            const auto payload = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(TPacket::kPacketId),
+                                                   Common::ToBytes(packet));
+            const Core::PacketHeader header{.bodySize = static_cast<uint16_t>(payload.size()),
+                                            .id = static_cast<uint16_t>(PacketId::G2WRelay)};
+            _gatewayHandler.OnPacket(_gateway, header, payload);
+        }
+
+        void ClientConnects(const Core::SessionId clientSessionId)
+        {
+            GatewaySendsFor(clientSessionId, Common::G2WClientConnected{});
+        }
+
+        void ClientDisconnects(const Core::SessionId clientSessionId)
+        {
+            GatewaySendsFor(clientSessionId, Common::G2WClientDisconnected{});
+        }
+
+        // ── World 가 보낸 것 ─────────────────────────────────────────────────────
+        [[nodiscard]] std::vector<ZoneStreamFrame> TakeZoneStream(const Core::Session::SPtr& zone)
+        {
+            std::vector<ZoneStreamFrame> result;
+            for (const auto& frame : _tap.Take(zone))
+            {
+                if (frame.packetId != PacketId::W2ZPlayerStream)
+                {
+                    continue;
+                }
+                Common::W2ZPlayerStream stream{};
+                EXPECT_TRUE(Common::FromBytes(stream, frame.payload));
+                result.push_back(ZoneStreamFrame{
+                    .playerId = stream.envelope.playerId,
+                    .clientSessionId = stream.envelope.clientSessionId,
+                    .innerPacketId = static_cast<PacketId>(stream.envelope.innerPacketId),
+                    .innerPayload = std::vector<byte>(stream.innerPayload.begin(), stream.innerPayload.end()),
+                });
+            }
+            return result;
+        }
+
+        [[nodiscard]] std::vector<GatewayFrame> TakeGateway()
+        {
+            std::vector<GatewayFrame> result;
+            for (const auto& frame : _tap.Take(_gateway))
+            {
+                const auto view = frame.packetId == PacketId::W2GRelay ? Common::UnwrapRelay(frame.payload)
+                                                                      : std::optional<Common::RelayView>{};
+                if (!view)
+                {
+                    continue;
+                }
+                result.push_back(GatewayFrame{
+                    .clientSessionId = view->envelope.clientSessionId,
+                    .innerPacketId = static_cast<PacketId>(view->envelope.innerPacketId),
+                    .innerPayload = std::vector<byte>(view->innerPayload.begin(), view->innerPayload.end()),
+                });
+            }
+            return result;
+        }
+
+        // 그 접속에 간 로그인 결과들(보낸 순서).
+        [[nodiscard]] static std::vector<Common::W2CLogin> LoginResults(const std::vector<GatewayFrame>& frames,
+                                                                        const Core::SessionId clientSessionId)
+        {
+            std::vector<Common::W2CLogin> results;
+            for (const auto& frame : frames)
+            {
+                if (frame.clientSessionId == clientSessionId && frame.innerPacketId == PacketId::W2CLogin)
+                {
+                    Common::W2CLogin login{};
+                    EXPECT_TRUE(Common::FromBytes(login, frame.innerPayload));
+                    results.push_back(login);
+                }
+            }
+            return results;
+        }
+
+        // ── DB ───────────────────────────────────────────────────────────────────
+        // 보류해 둔 요청 하나를 끝낸다(그 요청의 주인 레인에서 콜백). 끝낸 뒤 레인이 조용해질 때까지 기다린다.
+        void CompleteDb(const size_t index, Core::DbResult result, const bool succeeded = true)
+        {
+            Core::PushMsg<Core::EProducerType::Db>(ETestMsg::DbComplete, Ids().db, Core::OwnerId{_fakeDb->OwnerOf(index)},
+                                                   DbCompleteBody{index, succeeded, std::move(result)});
+            Pump();
+        }
+
+        [[nodiscard]] std::vector<DbRequest> DbRequests() const { return _fakeDb->Requests(); }
+
+        // 이름으로 찾은 플레이어 행(usp_players_select 결과).
+        [[nodiscard]] static Core::DbResult SelectResult(const PlayerId playerId, const std::string& playerName)
+        {
+            return Core::DbResult{Core::DbResultSet{
+                Core::DbRow{playerId.Value(), playerName, HashPassword(std::string(kPassword))}}};
+        }
+
+        // usp_players_load 결과(① 우편 ② 재화 ③ 가방). 골드만 채운다.
+        [[nodiscard]] static Core::DbResult LoadResult(const int64_t gold = 0)
+        {
+            Core::DbResultSet currencies;
+            if (gold != 0)
+            {
+                currencies.push_back(Core::DbRow{static_cast<int64_t>(ECurrencyType::Gold), gold});
+            }
+            return Core::DbResult{Core::DbResultSet{}, std::move(currencies), Core::DbResultSet{}};
+        }
+
+        // 마지막으로 들어온 요청 번호. 요청이 없으면 실패.
+        [[nodiscard]] size_t LastDbRequest() const
+        {
+            const auto requests = DbRequests();
+            EXPECT_FALSE(requests.empty());
+            return requests.empty() ? 0 : requests.size() - 1;
+        }
+
+        // 로그인 요청만 보내고 이름 조회(usp_players_select)까지 끝낸다. 콘텐츠 적재 요청은 보류된 채 남는다(없을 수도 있다).
+        void LoginUntilLoad(const Core::SessionId clientSessionId, const PlayerId playerId, const std::string& playerName)
+        {
+            GatewaySendsFor(clientSessionId, Common::C2WLogin{.playerName = playerName, .password = std::string(kPassword)});
+            Pump();
+            const auto select = LastDbRequest();
+            ASSERT_TRUE(DbRequests()[select].Calls("dbo.usp_players_select"));
+            CompleteDb(select, SelectResult(playerId, playerName));
+        }
+
+        // 접속 + 로그인 전체(이름 조회 -> 콘텐츠 적재 -> 존 배정). 존 1 채널 1 로 들어간다.
+        void ConnectAndLogin(const Core::SessionId clientSessionId, const PlayerId playerId, const std::string& playerName,
+                             const int64_t gold = 0)
+        {
+            ClientConnects(clientSessionId);
+            Pump();
+            LoginUntilLoad(clientSessionId, playerId, playerName);
+            const auto load = LastDbRequest();
+            ASSERT_TRUE(DbRequests()[load].Calls("dbo.usp_players_load"));
+            CompleteDb(load, LoadResult(gold));
+            ASSERT_NE(_playerManager->Get(playerId), nullptr) << "로그인이 끝나 playerId 로 찾혀야 한다";
+        }
+
+        // ── 상태 ─────────────────────────────────────────────────────────────────
+        [[nodiscard]] PlayerInfo::SPtr Player(const Core::SessionId clientSessionId) const
+        {
+            return _playerManager->Get(clientSessionId);
+        }
+
+        [[nodiscard]] int32_t Population(const ZoneId zoneId) const
+        {
+            const auto zone = _zoneRegistry->Find(ZoneKey{zoneId, Common::kFirstChannel});
+            return zone ? zone->Population() : -1;
+        }
+
+        // World 캐시가 다음 입장에 실어 보낼 골드.
+        [[nodiscard]] static int64_t CachedGold(const PlayerInfo& player)
+        {
+            Common::W2ZEnterZone enter;
+            player.currencyCache.OutEnterZone(enter);
+            for (const auto& currency : enter.currencies)
+            {
+                if (currency.type == ECurrencyType::Gold)
+                {
+                    return currency.amount;
+                }
+            }
+            return 0;
+        }
+
+        [[nodiscard]] static int64_t GoldIn(const Common::W2ZEnterZone& enter)
+        {
+            for (const auto& currency : enter.currencies)
+            {
+                if (currency.type == ECurrencyType::Gold)
+                {
+                    return currency.amount;
+                }
+            }
+            return 0;
+        }
+
+        // 세션·워커가 표·레인보다 오래 살아야 해서 맨 위에 둔다.
+        TestSupport::SessionTap _tap;
+
+        PlayerManager::RwLocked _playerManager;
+        ZoneRegistry::RwLocked _zoneRegistry;
+        Z2WHandler _zoneHandler;
+        G2WHandler _gatewayHandler;
+
+        Core::Session::SPtr _gateway;
+        Core::Session::SPtr _zone1;
+        Core::Session::SPtr _zone2;
+
+    private:
+        [[nodiscard]] static uint64_t TotalPushes()
+        {
+            uint64_t total = 0;
+            for (const auto type : {Core::EProducerType::Basic, Core::EProducerType::Db})
+            {
+                const auto* const producer = Core::ProducerHolder::Instance().GetProducer(type);
+                for (size_t lane = 0; lane < static_cast<size_t>(producer->LaneCount()); ++lane)
+                {
+                    total += producer->PushCount(lane);
+                }
+            }
+            return total;
+        }
+
+        template <Core::EProducerType TProducer>
+        static void Probe(const Core::ProcessorId probe)
+        {
+            auto done = std::make_shared<std::promise<void>>();
+            auto future = done->get_future();
+            Core::PushMsg<TProducer>(ETestMsg::Probe, probe, Core::OwnerId{0}, ProbeBody{std::move(done)});
+            ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready) << "레인이 멈췄다";
+        }
+
+        FakeDbProcessor* _fakeDb{};
+        Core::ProcessorId _basicProbe{};
+        Core::ProcessorId _dbProbe{};
+    };
+}

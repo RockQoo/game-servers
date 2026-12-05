@@ -1,0 +1,350 @@
+#include <gtest/gtest.h>
+
+#include "Loot/Loot.h"
+#include "Player/Player.h"
+#include "Player/PlayerStreamHandler.h"
+#include "Processor/ZoneMsg.h"
+#include "Processor/ZoneProcessor.h"
+#include "Unit/MoveComponent.h"
+#include "Zone/Zone.h"
+
+#include "Server/Common/Src/Packet/ClientPackets.h"
+#include "Server/Common/Src/Packet/RelayEnvelope.h"
+#include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
+#include "Server/Common/Src/Packet/ZonePackets.h"
+#include "Server/Core/Src/Base/RUID.h"
+#include "Server/Core/Src/Network/SessionHolder.h"
+#include "Server/Core/Src/Pipeline/Message.h"
+
+#include "Server/Tests/SessionTap.h"
+#include "TestUnitOfWork.h"
+
+// 존 쪽 흐름(리뷰 R11 의 반대 방향, C2-01·C3-02, 12-05 C1-03). World 가 보내는 사람 단위 패킷을 제품의 BASIC 처리기
+// (ZoneProcessor)에 메시지로 넣고, 존이 World 링크로 보낸 것은 소켓 없는 세션(SessionTap)에서 꺼낸다. 시야 통지(팬아웃)는
+// 존의 관찰 훅으로 받는다. 링크로 나간 것과 팬아웃을 한 줄(타임라인)에 받은 순서대로 적어 순서를 본다.
+namespace
+{
+    using Common::UnitId;
+    using TestSupport::RecordingUnitOfWork;
+
+    // 받은 것 하나. 링크(Z2WRelay 로 클라이언트에 가는 것, Z2WPlayerStream 으로 World 에 가는 것)이거나 팬아웃이다.
+    struct Event
+    {
+        enum class ESource : uint8_t { ClientRelay, WorldStream, Fanout };
+
+        ESource source{};
+        uint64_t clientSessionId{};      // 받는 접속(팬아웃은 받는 사람 하나마다 한 줄)
+        PacketId packetId{};             // 안쪽 패킷 id
+        std::vector<byte> payload;
+
+        template <typename TPacket>
+        [[nodiscard]] TPacket As() const
+        {
+            TPacket packet{};
+            EXPECT_TRUE(Common::FromBytes(packet, payload));
+            return packet;
+        }
+    };
+
+    class ZoneFlowTest : public ::testing::Test
+    {
+    protected:
+        static void SetUpTestSuite()
+        {
+            if (!Core::Ruid::Initialized())
+            {
+                Core::Ruid::Init(150);
+            }
+            // 클라이언트 패킷 표(줍기 등). 실행 파일에서는 ZoneApp 이 기동 때 한 번 채운다.
+            static const bool s_handlersReady = [] { PlayerStreamHandler::Init(); return true; }();
+            (void)s_handlersReady;
+        }
+
+        explicit ZoneFlowTest(const ZoneDef def = ZoneDef{Common::ZoneId{2}, 100.0f, 200.0f, 0.0f, 100.0f})
+            : _zone(std::make_shared<Zone>(def, _worldLink))
+            , _processor(_zone)
+        {
+            _worldLink.Set(_worldSession);
+            _processor.RegistHandler();
+            _zone->SetGhostEnabled(true);
+            _zone->SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
+                                                   const std::vector<byte>& payload)
+            {
+                Drain();   // 그 앞에 링크로 나간 것을 먼저 적는다
+                for (const auto target : targets)
+                {
+                    _timeline.push_back(Event{Event::ESource::Fanout, target, packetId, payload});
+                }
+            });
+        }
+
+        // World 가 그 사람 봉투(W2ZPlayerStream)에 실어 보낸 것을 LB 가 깐 모양 그대로 BASIC 처리기에 넣는다.
+        void FromWorld(const int64_t playerId, const PacketId packetId, const std::vector<byte>& payload)
+        {
+            Core::Message message{};
+            message.msgType = static_cast<uint32_t>(EZoneMsg::FromWorldStream);
+            message.msgOwnerId = Core::OwnerId{playerId};
+            message.body = std::make_shared<FromWorldStreamBody>(FromWorldStreamBody{
+                .packetId = packetId,
+                .clientSessionId = ClientOf(playerId),
+                .playerId = Common::PlayerId{playerId},
+                .payload = payload,
+            });
+            _processor.OnMessage(message);
+            Drain();
+        }
+
+        template <typename TPacket>
+        void FromWorld(const int64_t playerId, const TPacket& packet)
+        {
+            FromWorld(playerId, TPacket::kPacketId, Common::ToBytes(packet));
+        }
+
+        void Enter(const int64_t playerId, const float x, const float y, const int64_t gold = 0)
+        {
+            Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = x, .y = y}};
+            if (gold != 0)
+            {
+                enter.currencies.push_back(Common::CurrencyInfo{ECurrencyType::Gold, gold});
+            }
+            FromWorld(playerId, enter);
+        }
+
+        void Leave(const int64_t playerId, const Common::ELeaveReason reason)
+        {
+            FromWorld(playerId, Common::W2ZLeaveZone{.reason = reason});
+        }
+
+        [[nodiscard]] std::shared_ptr<Player> Find(const int64_t playerId) const
+        {
+            return _zone->Units().FindPlayer(UnitId{playerId});
+        }
+
+        void Tick()
+        {
+            _zone->Tick(UnitTickContext{0, 0.05f, std::chrono::steady_clock::now(), _zone.get()});
+            Drain();
+        }
+
+        // 링크로 나간 것을 타임라인에 옮긴다.
+        void Drain()
+        {
+            for (const auto& frame : _tap.Take(_worldSession))
+            {
+                if (frame.packetId == PacketId::Z2WRelay)
+                {
+                    const auto view = Common::UnwrapRelay(frame.payload);
+                    ASSERT_TRUE(view);
+                    _timeline.push_back(Event{Event::ESource::ClientRelay, view->envelope.clientSessionId,
+                                              static_cast<PacketId>(view->envelope.innerPacketId),
+                                              std::vector<byte>(view->innerPayload.begin(), view->innerPayload.end())});
+                }
+                else if (frame.packetId == PacketId::Z2WPlayerStream)
+                {
+                    Common::Z2WPlayerStream stream{};
+                    ASSERT_TRUE(Common::FromBytes(stream, frame.payload));
+                    _timeline.push_back(Event{Event::ESource::WorldStream, stream.envelope.clientSessionId,
+                                              static_cast<PacketId>(stream.envelope.innerPacketId),
+                                              std::vector<byte>(stream.innerPayload.begin(), stream.innerPayload.end())});
+                }
+            }
+        }
+
+        // 그 사람이 받은(또는 그 사람 것으로 World 에 간) 것만, 받은 순서대로의 안쪽 id.
+        [[nodiscard]] std::vector<PacketId> IdsFor(const int64_t playerId) const
+        {
+            return _timeline | std::views::filter([playerId](const auto& event) { return event.clientSessionId == ClientOf(playerId); })
+                | std::views::transform([](const auto& event) { return event.packetId; }) | std::ranges::to<std::vector>();
+        }
+
+        [[nodiscard]] std::vector<Event> EventsFor(const int64_t playerId, const PacketId packetId) const
+        {
+            return _timeline | std::views::filter([playerId, packetId](const auto& event) {
+                       return event.clientSessionId == ClientOf(playerId) && event.packetId == packetId;
+                   })
+                | std::ranges::to<std::vector>();
+        }
+
+        // 팬아웃으로 받은 출현·사라짐에 그 유닛이 들어 있었나.
+        [[nodiscard]] bool SawAppear(const int64_t viewer, const int64_t unit) const
+        {
+            return std::ranges::any_of(EventsFor(viewer, PacketId::Z2CUnitAppear), [unit](const auto& event) {
+                return std::ranges::any_of(event.template As<Common::Z2CUnitAppear>().units,
+                                           [unit](const auto& info) { return info.unitId == UnitId{unit}; });
+            });
+        }
+
+        [[nodiscard]] bool SawDisappear(const int64_t viewer, const int64_t unit) const
+        {
+            return std::ranges::any_of(EventsFor(viewer, PacketId::Z2CUnitDisappear), [unit](const auto& event) {
+                return std::ranges::contains(event.template As<Common::Z2CUnitDisappear>().unitIds, UnitId{unit});
+            });
+        }
+
+        [[nodiscard]] static int64_t GoldOf(const Common::Z2CPlayerSnapshot& snapshot)
+        {
+            for (const auto& currency : snapshot.currencies)
+            {
+                if (currency.type == ECurrencyType::Gold)
+                {
+                    return currency.amount;
+                }
+            }
+            return 0;
+        }
+
+        // 접속 id 는 playerId + 1000 으로 둔다(봉투의 두 값이 다르다는 것을 보이려고).
+        [[nodiscard]] static uint64_t ClientOf(const int64_t playerId) { return static_cast<uint64_t>(playerId) + 1000; }
+
+        // 세션·워커가 링크·존보다 오래 살아야 해서 맨 위에 둔다.
+        TestSupport::SessionTap _tap;
+        Core::Session::SPtr _worldSession = _tap.Make();
+        Core::SessionHolder _worldLink;
+        Zone::SPtr _zone;
+        ZoneProcessor _processor;
+        std::vector<Event> _timeline;
+    };
+
+    // ── 1. 마지막 줍기 직후 퇴장(존 쪽) ──────────────────────────────────────────
+
+    // 줍기 UoW 는 World 로 퇴장 완료보다 먼저 나간다(같은 링크). World 는 퇴장 완료를 받아야 캐시를 지우므로 줍기가 빠지지 않는다.
+    TEST_F(ZoneFlowTest, LastPickupGoesToWorldBeforeTheLeaveDone)
+    {
+        Enter(1, 120.0f, 50.0f);
+        const UnitId loot{Core::Ruid::Create()};
+        _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{121.0f, 50.0f},
+                                                      EItemType::Fur, 1));
+
+        FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot}));   // World 가 넘긴 클라이언트 원본
+        Leave(1, Common::ELeaveReason::Disconnect);
+
+        EXPECT_FALSE(Find(1)) << "퇴장 지시로 존에서 빠진다";
+        const auto ids = IdsFor(1);
+        const auto unitOfWork = std::ranges::find(ids, PacketId::Z2WUnitOfWorkStream);
+        const auto leaveDone = std::ranges::find(ids, PacketId::Z2WLeaveZoneDone);
+        ASSERT_NE(unitOfWork, ids.end()) << "줍기 결과가 World 로 나간다";
+        ASSERT_NE(leaveDone, ids.end());
+        EXPECT_LT(unitOfWork, leaveDone) << "줍기 UoW 가 퇴장 완료보다 먼저";
+        EXPECT_EQ(std::ranges::count(ids, PacketId::Z2WLeaveZoneDone), 1);
+        EXPECT_EQ(EventsFor(1, PacketId::Z2WLeaveZoneDone).front().As<Common::Z2WLeaveZoneDone>().zoneId, _zone->GetZoneId());
+
+        // 퇴장 뒤에 늦게 온 같은 사람의 요청은 아무것도 만들지 않는다.
+        const auto before = _timeline.size();
+        FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot}));
+        EXPECT_EQ(_timeline.size(), before);
+    }
+
+    // 존에 없는 사람의 퇴장 지시에도 퇴장 완료로 답한다(World 는 이것이 와야 캐시를 지운다).
+    TEST_F(ZoneFlowTest, LeaveForSomeoneNotInTheZoneIsStillAnswered)
+    {
+        Leave(9, Common::ELeaveReason::Disconnect);
+        EXPECT_EQ(IdsFor(9), (std::vector{PacketId::Z2WLeaveZoneDone}));
+    }
+
+    // ── 4. 퇴장 이유 -> 표시 ─────────────────────────────────────────────────────
+    // World 가 보낸 퇴장 이유가 ZoneProcessor::HandleLeaveZone -> Unit::PrepareLeave(reason) 을 지나 옆 사람에게 보이는 것까지.
+    // 존 2(x 100~200)의 경계 근처에서 경계 너머(x 96)로 걷다 존 이동을 신고한 사람이 빠진다.
+
+    class ZoneFlowLeaveReasonTest : public ZoneFlowTest
+    {
+    protected:
+        void CrossTheBoundary()
+        {
+            Enter(1, 110.0f, 50.0f);   // 보는 사람
+            Enter(5, 101.0f, 50.0f);   // 떠나는 사람
+            Tick();
+            ASSERT_TRUE(SawAppear(1, 5));
+            Find(5)->Get<MoveComponent>().WLock()->RequestMove(96.0f, 50.0f);
+            Tick();
+            ASSERT_EQ(_zone->TakeCrossings().size(), 1u) << "틱이 존 이동을 신고했다";
+            _timeline.clear();
+        }
+    };
+
+    TEST_F(ZoneFlowLeaveReasonTest, HandoffReasonKeepsTheLeaverAsAGhostForWatchers)
+    {
+        CrossTheBoundary();
+        Leave(5, Common::ELeaveReason::Handoff);
+        Tick();
+
+        EXPECT_FALSE(SawDisappear(1, 5)) << "존 이동으로 떠난 사람은 사라지지 않는다";
+        EXPECT_TRUE(_zone->IsGhost(UnitId{5})) << "고스트로 바꿔 끼운다";
+        EXPECT_EQ(IdsFor(5), (std::vector{PacketId::Z2WLeaveZoneDone}));
+    }
+
+    TEST_F(ZoneFlowLeaveReasonTest, DisconnectReasonMakesTheLeaverDisappear)
+    {
+        CrossTheBoundary();
+        Leave(5, Common::ELeaveReason::Disconnect);
+        Tick();
+
+        EXPECT_TRUE(SawDisappear(1, 5)) << "접속 종료면 경계 너머 좌표여도 사라진다";
+        EXPECT_FALSE(_zone->IsGhost(UnitId{5}));
+    }
+
+    // World 가 실어 보내는 바이트 그대로: 본문 첫 바이트가 이유다(WorldFlowTest 가 같은 바이트를 World 쪽에서 본다).
+    TEST_F(ZoneFlowLeaveReasonTest, HandoffReasonFromRawWorldBytesKeepsTheGhost)
+    {
+        CrossTheBoundary();
+        FromWorld(5, PacketId::W2ZLeaveZone, std::vector<byte>{static_cast<byte>(Common::ELeaveReason::Handoff)});
+        Tick();
+
+        EXPECT_FALSE(SawDisappear(1, 5));
+        EXPECT_TRUE(_zone->IsGhost(UnitId{5}));
+    }
+
+    // ── 6. 입장 순서와 되돌아온 경우의 스냅샷(12-05 C1-03) ─────────────────────
+
+    // 새로 들어온 사람: 입장 통지 -> 스냅샷 -> (다음 틱) 출현. 클라이언트는 입장 통지에서 시야를 비우므로 출현이 먼저 오면 안 된다.
+    TEST_F(ZoneFlowTest, NewPlayerGetsEnterNotifyThenSnapshotBeforeAnyAppear)
+    {
+        Enter(1, 120.0f, 50.0f);
+        Tick();
+        _timeline.clear();
+
+        Enter(2, 122.0f, 50.0f, 3);
+        Tick();
+
+        const auto ids = IdsFor(2);
+        ASSERT_GE(ids.size(), 3u);
+        EXPECT_EQ(ids[0], PacketId::Z2CEnterZoneNotify);
+        EXPECT_EQ(ids[1], PacketId::Z2CPlayerSnapshot);
+        const auto firstAppear = std::ranges::find(ids, PacketId::Z2CUnitAppear);
+        ASSERT_NE(firstAppear, ids.end());
+        EXPECT_GT(firstAppear - ids.begin(), 1) << "출현은 입장 통지·스냅샷 뒤";
+        EXPECT_TRUE(SawAppear(2, 1)) << "먼저 있던 사람이 보인다";
+        EXPECT_EQ(GoldOf(EventsFor(2, PacketId::Z2CPlayerSnapshot).front().As<Common::Z2CPlayerSnapshot>()), 3)
+            << "새 입장은 World 가 실어 준 값";
+    }
+
+    // 존 이동이 막혀 같은 존으로 되돌아왔다: 스냅샷은 패킷(World 캐시 사본)이 아니라 살아 있는 Player 의 값이고,
+    // 순서는 입장 통지 -> 스냅샷 -> 전체 시야(출현), 이동 잠금이 풀린다.
+    TEST_F(ZoneFlowTest, ReturnedPlayerSnapshotCarriesTheLivePlayerValues)
+    {
+        Enter(1, 120.0f, 50.0f);
+        Enter(2, 130.0f, 50.0f, 3);
+        Tick();
+
+        const auto returning = Find(2);
+        ASSERT_TRUE(returning);
+        RecordingUnitOfWork pickup;
+        ASSERT_EQ(returning->GetWallet().AddCurrency(ECurrencyType::Gold, 4, pickup), EErrorCode::Success);   // 아직 World 에 닿지 않은 변경
+        ASSERT_TRUE(returning->TryBeginZoneCrossing()) << "경계를 넘어 존 이동을 요청한 상태";
+        _timeline.clear();
+
+        Enter(2, 130.0f, 50.0f, 3);   // World 가 갈 곳을 못 찾아 되돌려 보냈다(패킷의 골드는 World 캐시 사본 3)
+
+        EXPECT_EQ(Find(2), returning) << "같은 Player 를 그대로 쓴다";
+        EXPECT_FALSE(returning->IsCrossingZone()) << "이동 잠금이 풀린다";
+        const auto ids = IdsFor(2);
+        ASSERT_GE(ids.size(), 3u);
+        EXPECT_EQ(ids[0], PacketId::Z2CEnterZoneNotify);
+        EXPECT_EQ(ids[1], PacketId::Z2CPlayerSnapshot);
+        EXPECT_EQ(ids[2], PacketId::Z2CUnitAppear) << "전체 시야가 스냅샷 뒤에 바로 나간다";
+        EXPECT_TRUE(SawAppear(2, 1));
+        EXPECT_EQ(GoldOf(EventsFor(2, PacketId::Z2CPlayerSnapshot).front().As<Common::Z2CPlayerSnapshot>()), 7)
+            << "되돌아온 사람의 스냅샷은 살아 있는 값(3 + 4)이다";
+    }
+}
