@@ -198,6 +198,14 @@ namespace
         EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, sessionA).empty()) << "옛 연결이 늦게 보낸 조각";
         EXPECT_EQ(_registry.FindGhostTargetsFrom(one, sessionC).size(), 1u);
 
+        // 옛 연결 A 의 끊김 처리가 새 연결 C 의 등록보다 늦게 와도 새 주인의 존은 남는다(리뷰 C1-01).
+        // 존 키로 지우면 C 의 존이 조용히 사라진다 -- 세션 Id 로 비교해야 한다.
+        _registry.RemoveBySession(sessionA->Id());
+        const auto reRegistered = _registry.Find(one);
+        ASSERT_TRUE(reRegistered.has_value()) << "옛 연결의 늦은 끊김이 새 주인의 존을 지웠다";
+        EXPECT_EQ(reRegistered->zoneSession, sessionC);
+        EXPECT_EQ(_registry.FindGhostTargetsFrom(one, sessionC).size(), 1u) << "새 주인의 고스트 대상도 남는다";
+
         // 진짜 세션이라 세션을 따라가는(Id()) 정리도 부를 수 있다. 존 1 의 새 연결이 끊기면 존 1 은 대상에서 빠진다.
         _registry.RemoveBySession(sessionC->Id());
         EXPECT_FALSE(_registry.Find(one).has_value()) << "끊긴 연결의 존은 지워졌다";

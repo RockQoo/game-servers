@@ -244,32 +244,55 @@ namespace
     }
 
     // 만료·미만료가 섞인 채 상한에 걸리면 "지운 수"로 끊는다(리뷰 C1-02). "본 수"로 끊으면 미만료를 지나친 만큼 덜 지운다.
+    // 우편함은 unordered_map 이라 도는 순서는 정해져 있지 않다(해시·버킷 수·표준 라이브러리에 따라 다르다). 처음 상한 통이
+    // 모두 만료면 "본 수"로 끊어도 결과가 같아 어떤 데이터로도 못 가린다. 그래서 순서에 기대지 않게 두 가지를 한다.
+    //  - 미만료를 만료보다 훨씬 많이 넣는다(만료 상한+1통, 미만료 상한x15통): 순서가 뒤섞이면 처음 상한 통에 미만료가 거의 반드시 섞인다.
+    //  - 넣는 순서를 만료 먼저·미만료 먼저 두 번 돌린다: 넣은 순서(또는 그 반대)로 도는 구현이어도 한쪽에서는 미만료가 앞에 온다.
+    //    (MSVC 는 이 키에서 넣은 순서대로 돌아, 만료를 먼저 넣은 쪽만으로는 "본 수" 버그가 통과했다.)
     TEST(MailExpireTest, MixedExpiryStopsAtTheLimitOfRemovedMails)
     {
         constexpr size_t kExpired = Common::kMaxMailTasksPerUnitOfWork + 1;
+        constexpr size_t kNotExpired = Common::kMaxMailTasksPerUnitOfWork * 15;
+        static_assert(kExpired + kNotExpired <= Common::kMaxMailCount);
         constexpr int64_t kLaterUt = kNowUt + 100;
-        std::vector<Common::MailInfo> mails;
-        int64_t nextId = 1;
-        for ([[maybe_unused]] const auto index : std::views::iota(size_t{0}, kExpired))
+
+        for (const bool expiredFirst : {true, false})
         {
-            // 만료 우편 사이마다 미만료를 끼운다(id 순으로 돈다).
-            mails.push_back(MailEndingAt(nextId++, kNowUt - 1));
-            mails.push_back(MailEndingAt(nextId++, kLaterUt));
+            SCOPED_TRACE(expiredFirst ? "만료를 먼저 넣음" : "미만료를 먼저 넣음");
+            std::vector<Common::MailInfo> mails;
+            int64_t nextId = 1;
+            const auto push = [&mails, &nextId](const size_t count, const int64_t endUt)
+            {
+                for ([[maybe_unused]] const auto index : std::views::iota(size_t{0}, count))
+                {
+                    mails.push_back(MailEndingAt(nextId++, endUt));
+                }
+            };
+            if (expiredFirst)
+            {
+                push(kExpired, kNowUt - 1);
+                push(kNotExpired, kLaterUt);
+            }
+            else
+            {
+                push(kNotExpired, kLaterUt);
+                push(kExpired, kNowUt - 1);
+            }
+            MailModel mailBox(std::move(mails));
+
+            RecordingUnitOfWork first;
+            EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, first), EErrorCode::Success);
+            EXPECT_EQ(MailDelTaskCount(first), Common::kMaxMailTasksPerUnitOfWork) << "미만료가 섞여도 상한만큼 지운다";
+            EXPECT_EQ(mailBox.Count(), kNotExpired + 1) << "만료 1통 + 미만료 전부가 남는다";
+            EXPECT_TRUE(mailBox.HasExpired(kNowUt)) << "남은 만료 1통은 다음 틱에";
+
+            RecordingUnitOfWork second;
+            EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, second), EErrorCode::Success);
+            EXPECT_EQ(MailDelTaskCount(second), 1u);
+            EXPECT_EQ(mailBox.Count(), kNotExpired) << "미만료만 남는다";
+            EXPECT_FALSE(mailBox.HasExpired(kNowUt));
+            EXPECT_TRUE(mailBox.HasExpired(kLaterUt)) << "다음 만기는 미만료 우편";
         }
-        MailModel mailBox(std::move(mails));
-
-        RecordingUnitOfWork first;
-        EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, first), EErrorCode::Success);
-        EXPECT_EQ(MailDelTaskCount(first), Common::kMaxMailTasksPerUnitOfWork) << "미만료가 섞여도 상한만큼 지운다";
-        EXPECT_EQ(mailBox.Count(), kExpired + 1) << "만료 1통 + 미만료 전부가 남는다";
-        EXPECT_TRUE(mailBox.HasExpired(kNowUt)) << "남은 만료 1통은 다음 틱에";
-
-        RecordingUnitOfWork second;
-        EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, second), EErrorCode::Success);
-        EXPECT_EQ(MailDelTaskCount(second), 1u);
-        EXPECT_EQ(mailBox.Count(), kExpired) << "미만료만 남는다";
-        EXPECT_FALSE(mailBox.HasExpired(kNowUt));
-        EXPECT_TRUE(mailBox.HasExpired(kLaterUt)) << "다음 만기는 미만료 우편";
     }
 
     // 만료 삭제가 든 UnitOfWork 가 실패로 끝나면(Player::RollbackUoW → InsertMail) 지운 우편과 다음 만기가 돌아온다(리뷰 C1-03).
