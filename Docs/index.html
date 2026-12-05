@@ -45,6 +45,11 @@
     <td><a href="ghost.html">고스트(경계 너머 보이기)</a><br><code>ghost.html</code></td>
     <td>경계 50 안의 유닛을 World 경유로 옆 존에 복제하고, 존 이동 때 고스트와 진짜 유닛을 교체해 표시를 이어갑니다.<br>한 PC의 수신 LB까지 평균 0.113ms를 기록했습니다. 다음 틱 대기는 별도이며, 켜고 끈 부하 비교는 측정 전입니다.</td>
   </tr>
+  <tr>
+    <td>2026-12-05</td>
+    <td><a href="rwlock-read-deadlock.html">읽기 잠금만으로 생기는 교착</a><br><code>rwlock-read-deadlock.html</code></td>
+    <td>한 식 안에서 서로 다른 객체 잠금 두 개(<code>a-&gt;Plus(b-&gt;Get())</code>)를 잡으면, 다른 곳의 쓰기가 줄을 설 때 읽기끼리도 교착합니다(SRW 잠금은 쓰기 대기 뒤에 새 읽기를 세움).<br>네 스레드의 단계별 그림과 기다림 고리, 재현 테스트(10번 중 10번)와 대조군을 정리했습니다.</td>
+  </tr>
 </table>
 </main>
 </body>
