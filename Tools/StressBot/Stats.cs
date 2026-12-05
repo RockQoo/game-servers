@@ -33,6 +33,9 @@ public static class Stats
     // 줍기 거절 이유(서버 EErrorCode) -> 수
     public static readonly System.Collections.Concurrent.ConcurrentDictionary<int, long> PickupRejected = new();
 
+    // 로그인 결과로 서버가 알려 준 직업 -> 수(봇은 반반 고른다)
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> Classes = new();
+
     // 연결이 끊긴 이유 -> 수
     public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> CloseReasons = new();
 

@@ -23,7 +23,8 @@
 //
 //   BASIC(Login, owner=clientSessionId)   패킷 파싱 / 중복 로그인 거절
 //     -> DB(Db,    owner=clientSessionId) usp_players_select + 비밀번호 검증
-//                                         없으면 RUID 발급 + usp_players_upsert (자동 생성)
+//                                         없으면 RUID 발급 + usp_players_upsert (자동 생성, 요청의 직업으로)
+//                                         없는데 직업을 안 골랐으면 LoginClassRequired 로 끝(클라이언트가 골라 다시 보낸다)
 //     -> DB(Db,    owner=clientSessionId) usp_players_load -- 우편/재화를 **캐시에 직접 적재**
 //                                         + CompleteAuth (여기서 주인이 playerId 로 바뀐다)
 //     -> BASIC(Basic, owner=**playerId**)  **BasicProcessor**가 존을 정해 입장시킨다
@@ -75,18 +76,21 @@ private:
     // **ownerId 앞은 호출부가 묶어 보낸 것이고, ownerId 뒤는 DB 레인이 채운다.** 이름과
     // 비밀번호는 요청마다 묶는다 -- 비밀번호는 어디에도 저장되지 않고, 이름을
     // PlayerManager에서 다시 읽으면 같은 연결의 다음 요청이 덮어쓴 값을 볼 수 있다.
+    //
+    // 직업(characterClass)도 요청마다 묶는다 -- 새로 만들 때만 쓰고, None 이면 만들지 않고 고르라고 돌려준다.
     void SelectPlayer(const Core::SessionId clientSessionId, const std::string& playerName,
-                      const std::string& password);
+                      const std::string& password, const Common::ECharacterClass characterClass);
     void OnPlayerSelected(const std::string& playerName, const std::string& password,
+                          const Common::ECharacterClass characterClass,
                           const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);
 
     // 그 이름의 플레이어가 없을 때 그 자리에서 만든다. **실패가 아니라 정상 경로다.**
     // 동시 생성에서 진 쪽은 비밀번호 확인부터 다시 하도록 이름과 비밀번호를 끝까지 나른다.
     void CreatePlayer(const Core::SessionId clientSessionId, const std::string& playerName,
-                      const std::string& password);
+                      const std::string& password, const Common::ECharacterClass characterClass);
     void OnPlayerCreated(const Core::RUID requestedPlayerId, const std::string& playerName,
-                         const std::string& password, const uint64_t ownerId,
-                         const bool succeeded, const Core::DbResult& dbResult);
+                         const std::string& password, const Common::ECharacterClass characterClass,
+                         const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);
 
     // playerId가 확정된 뒤 우편/재화를 적재한다. **이 단계만 playerId 의 DB 레인에서 돈다**
     // (앞선 접속의 쓰기 뒤에 읽으려고). 그래서 ownerId 대신 묶어 보낸 clientSessionId 를 쓴다.

@@ -49,6 +49,8 @@
     <ClCompile Include="ZoneRegistryTest.cpp" />
     <ClCompile Include="EnterZoneFrameTest.cpp" />
     <ClCompile Include="WorldFlowTest.cpp" />
+    <ClCompile Include="ClassLoginFlowTest.cpp" />
+    <ClCompile Include="PlayerClassDbTest.cpp" />
     <ClInclude Include="WorldFlowHarness.h" />
     <ClInclude Include="$(RepoRoot)Server\Tests\SessionTap.h" />
     <ClCompile Include="$(ServerSrcDir)World\PlayerManager.cpp" />

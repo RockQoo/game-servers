@@ -20,8 +20,28 @@ CREATE TABLE dbo.players
     password_hash NVARCHAR(255) NOT NULL,
     created_at    DATETIME2(3)  NOT NULL CONSTRAINT df_players_created DEFAULT SYSUTCDATETIME(),
     last_login_at DATETIME2(3)  NULL,
+    -- 직업(Common::ECharacterClass, Data/classes.csv 의 id). 1 = 기사, 2 = 마법사. 새 DB 에서는 아래 마이그레이션이 붙인다.
     CONSTRAINT pk_players PRIMARY KEY CLUSTERED (player_id)
 );
+GO
+
+-- -----------------------------------------------------------------------------
+-- 마이그레이션: class_id (2026-12-06, 직업 도입)
+--
+-- 이 파일은 몇 번을 다시 돌려도 되게 쓴다(setup-db.ps1 이 매번 전부 적용한다). 그래서 열은 CREATE TABLE 안이 아니라
+-- **"없으면 더한다"** 로 붙인다 -- 새 DB 든 열이 없던 옛 DB 든 같은 한 줄을 지나고, 이미 있으면 아무것도 하지 않는다.
+--
+-- NOT NULL + DEFAULT 를 같은 문장에서 더하면 SQL Server 가 **기존 행 전부를 기본값(1 = 기사)으로 채운다**(Enterprise 는
+-- 메타데이터만 바꿔 바로 끝나고, 그 밖의 판도 한 문장 안에서 끝난다). 기본값은 Common::kDefaultClass 와 같아야 한다.
+-- CHECK 로 모르는 값을 막는다 -- 직업이 늘면 이 제약을 같이 고친다(DROP 후 다시 ADD).
+--
+-- 아래 SP 가 class_id 를 쓰므로 **SP 보다 먼저, 다른 배치(GO)로** 둔다(같은 배치면 SP 를 컴파일할 때 열이 아직 없다).
+-- -----------------------------------------------------------------------------
+IF COL_LENGTH('dbo.players', 'class_id') IS NULL
+    ALTER TABLE dbo.players
+      ADD class_id TINYINT NOT NULL
+          CONSTRAINT df_players_class DEFAULT (1)
+          CONSTRAINT ck_players_class CHECK (class_id IN (1, 2));
 GO
 
 -- 로그인은 이름으로 조회하므로 넌클러스터 인덱스가 필요하다. UNIQUE 로 두면 같은 이름이
@@ -82,6 +102,9 @@ GO
 -- 요청의 것이 아니므로 호출부(LoginProcessor::OnPlayerCreated)가 조회와 비밀번호 확인부터
 -- 다시 한다 -- 그대로 쓰면 비밀번호 없이 남의 계정에 들어간다.
 --
+-- @class_id 는 **새로 만들 때만** 들어간다. 이미 있는 행(MATCHED)의 직업은 바꾸지 않는다 -- 로그인 요청의 직업은
+-- "없으면 이 직업으로 만들어 달라"는 뜻이라, 남이 먼저 만든 같은 이름 행이나 기존 계정의 직업을 덮지 않는다.
+--
 -- MERGE 에 HOLDLOCK 을 붙인 이유: 이 SP 만 여러 세션이 같은 키로 동시에 칠 수 있다(첫 로그인).
 -- 나머지 SP 는 같은 player_id 가 항상 같은 DB 레인으로 가서 동시 실행이 없다.
 -- -----------------------------------------------------------------------------
@@ -89,7 +112,8 @@ CREATE OR ALTER PROCEDURE [dbo].[usp_players_upsert]
     @is_trans_outside TINYINT,
     @player_id        BIGINT,
     @player_name      NVARCHAR(32),
-    @password_hash    NVARCHAR(255)
+    @password_hash    NVARCHAR(255),
+    @class_id         TINYINT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -108,8 +132,8 @@ BEGIN
         WHEN MATCHED THEN
             UPDATE SET last_login_at = SYSUTCDATETIME()
         WHEN NOT MATCHED THEN
-            INSERT (player_id, player_name, password_hash, last_login_at)
-            VALUES (@player_id, @player_name, @password_hash, SYSUTCDATETIME());
+            INSERT (player_id, player_name, password_hash, class_id, last_login_at)
+            VALUES (@player_id, @player_name, @password_hash, @class_id, SYSUTCDATETIME());
 
         -- MERGE 는 한 행을 정확히 한 번 처리해야 한다. 0 이면 조건이 어긋난 것이고 2 이상이면
         -- 이름 유니크 제약이 깨진 것이라, 둘 다 조용히 넘기면 안 된다.
@@ -136,12 +160,13 @@ GO
 -- -----------------------------------------------------------------------------
 -- 로그인 성공 직후 World 가 캐시에 적재할 콘텐츠 전부를 **한 번의 왕복으로** 가져온다.
 --
--- 결과 집합 두 개를 순서대로 낸다:
+-- 결과 집합을 순서대로 낸다:
 --   ① 우편  mail_id, title, body, send_ut, end_ut
 --   ② 재화  currency_type, amount
 --   ③ 가방  item_id, item_type, item_count
+--   ④ 플레이어  class_id (한 행. 행이 없으면 계정이 없는 것이라 World 가 적재 실패로 끊는다)
 --
--- 이 순서가 곧 계약이다 -- World 의 PlayerInfo::LoadFrom 이 인덱스 0/1/2 로 꺼낸다. 집합을
+-- 이 순서가 곧 계약이다 -- World 의 PlayerInfo::LoadFrom 이 인덱스 0/1/2/3 으로 꺼낸다. 집합을
 -- 추가할 일이 생기면 **뒤에 붙인다.** 중간에 끼우면 읽는 쪽이 조용히 밀린다.
 --
 -- **왜 usp_mails_select / usp_currencies_select 둘을 부르지 않고 SP 를 새로 만들었나**:
@@ -191,6 +216,11 @@ BEGIN
           FROM dbo.items
          WHERE player_id = @player_id
          ORDER BY item_id;
+
+        -- ④ 플레이어 행에서 콘텐츠가 아닌 성질(직업). 신규·기존 계정이 같은 자리에서 읽는다(생성 경로에서 따로 나르지 않는다).
+        SELECT class_id
+          FROM dbo.players WITH(NOLOCK)
+         WHERE player_id = @player_id;
 
         IF @is_trans_outside = 0 COMMIT TRANSACTION;
     END TRY

@@ -8,11 +8,30 @@ bool PlayerInfo::LoadFrom(const Core::DbResult& dbResult)
     // 여기에 한 줄이 붙고, 번호는 이 함수 밖으로 나가지 않는다.
     return mailCache.LoadFrom(Core::SetAt(dbResult, 0))
         && currencyCache.LoadFrom(Core::SetAt(dbResult, 1))
-        && itemCache.LoadFrom(Core::SetAt(dbResult, 2));
+        && itemCache.LoadFrom(Core::SetAt(dbResult, 2))
+        && LoadClassFrom(Core::SetAt(dbResult, 3));
+}
+
+bool PlayerInfo::LoadClassFrom(const Core::DbResultSet& rows)
+{
+    // ④ 플레이어 행(class_id) 하나. 없거나 모르는 값이면 적재 실패로 끊는다 -- 직업 없이 들여보내면 존이 수치를 못 고른다.
+    // DB 의 CHECK(ck_players_class)가 1·2 만 받으므로 여기 걸리면 SP·스키마가 이 빌드와 어긋난 것이다(setup-db.ps1 을 다시 돌린다).
+    const auto value = rows.empty() ? std::nullopt : Core::GetInt64(rows.front(), 0);
+    const auto loaded = static_cast<Common::ECharacterClass>(value.value_or(0));
+    if (!value || *value < 0 || *value > 255 || !Common::IsPlayableClass(loaded))
+    {
+        LOG.Error(ELogCategory::Db, "직업 적재 실패 -- usp_players_load ④ 집합이 없거나 모르는 class_id")
+            .KV("Rows", rows.size()).KV("ClassId", value.value_or(-1));
+        return false;
+    }
+
+    characterClass = loaded;
+    return true;
 }
 
 void PlayerInfo::OutEnterZone(Common::W2ZEnterZone& packet) const
 {
+    packet.characterClass = characterClass;
     mailCache.OutEnterZone(packet);
     currencyCache.OutEnterZone(packet);
     itemCache.OutEnterZone(packet);

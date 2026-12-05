@@ -12,8 +12,8 @@ public interface IPacketScreen
     void OnLinkClosed(string reason);
 }
 
-/// <summary>로그인이 확정한 내 정보.</summary>
-public readonly record struct LoginInfo(long PlayerId, string Name);
+/// <summary>로그인이 확정한 내 정보. 직업은 서버가 DB 에서 읽어 로그인 결과에 실어 준 값이다.</summary>
+public readonly record struct LoginInfo(long PlayerId, string Name, CharacterClass Class);
 
 /// <summary>
 /// 실행 인자(<c>-- --name=bot1 --auto --tour</c> 처럼 <c>--</c> 뒤에 준다). 손으로 띄울 때는 하나도 필요 없고,
@@ -22,7 +22,7 @@ public readonly record struct LoginInfo(long PlayerId, string Name);
 public sealed record ClientOptions(
     string Server, string Name, string Password, bool AutoLogin, bool Tour,
     string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
-    string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false)
+    string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight")
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -43,7 +43,8 @@ public sealed record ClientOptions(
             Value("open", string.Empty),   // bag | mail: 스크린샷 확인용으로 그 창을 연 채 시작
             int.TryParse(Value("send-mail", "0"), out var sendMail) ? Math.Clamp(sendMail, 0, 10) : 0,    // 입장 때 나에게 우편 N통(확인용)
             args.Contains("--fight"),      // 순회하지 않고 제자리(--goto)에서 사거리 안의 가장 가까운 대상을 자동으로 때린다(경계 전투 확인용)
-            args.Contains("--pvp"));       // PvP(P)를 켠 채 시작
+            args.Contains("--pvp"),        // PvP(P)를 켠 채 시작
+            Value("class", "knight"));     // 새 이름일 때 자동 로그인이 고를 직업(knight | mage). ask = 직업 선택 화면에서 멈춘다(스크린샷용)
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).
@@ -151,6 +152,13 @@ public partial class Main : Node
     }
 
     public void ShowWorld(LoginInfo login) => Switch(new WorldScreen(this, login));
+
+    /// <summary>
+    /// 없는 이름이라 서버가 직업을 고르라고 했다(<see cref="ErrorText.ClassRequired"/>). 연결은 그대로 두고 화면만 바꾼다 --
+    /// 고르면 같은 연결로 이름·비밀번호에 직업을 붙여 다시 보낸다.
+    /// </summary>
+    public void ShowClassSelect(string server, string name, string password) =>
+        Switch(new ClassSelectScreen(this, server, name, password));
 
     private void Switch(Node screen)
     {

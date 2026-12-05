@@ -9,6 +9,7 @@ namespace GameClient.Game;
 /// <code>
 ///   GameData.Instance.Get&lt;MonsterLook&gt;(id)        monsters.csv 한 줄. 없으면 null
 ///   GameData.Instance.Get&lt;ZoneLayout.Zone&gt;(id)    zones.csv 한 줄
+///   GameData.Instance.Get&lt;ClassSpec&gt;(id)          classes.csv 한 줄(직업)
 ///   GameData.Instance.GetAll&lt;MonsterLook&gt;()
 /// </code>
 /// 행 타입 하나 = 표 하나다(<see cref="IDataRow"/>). 없는 표를 Get 하면 던진다.
@@ -40,21 +41,24 @@ public sealed class GameData
     public static string DefaultDir =>
         Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "Data"));
 
-    /// <summary>zones.csv(→ <see cref="ZoneLayout"/>), monsters.csv.</summary>
+    /// <summary>zones.csv(→ <see cref="ZoneLayout"/>), monsters.csv, classes.csv.</summary>
     public static void Load(string dataDir)
     {
         // Load: 표마다 따로.
         ZoneLayout.Load(CsvTable.Load(Path.Combine(dataDir, "zones.csv")));
         var monsters = MonsterTable.Load(CsvTable.Load(Path.Combine(dataDir, "monsters.csv")));
+        var classes = ClassTable.Load(CsvTable.Load(Path.Combine(dataDir, "classes.csv")));
 
         // PostLoad: 다 읽은 뒤. **전역에 반영하는 ZoneLayout.PostLoad 를 맨 끝에** 둔다 -- 앞의 검사가 던지면 전역은 그대로다
         // (ZoneLayout.Load 는 대기 칸 pending_ 만 채우고 -- 다음 Load 가 덮는다 -- PostLoad 도 검사를 다 끝낸 뒤에야 전역을 바꾼다).
         monsters.PostLoad(model => ResourceLoader.Exists($"res://Assets/Models/{model}.glb"));
+        classes.PostLoad(model => ResourceLoader.Exists($"res://Assets/Models/{model}.glb"));
         ZoneLayout.PostLoad();
 
         var data = new GameData();
         data.tables_[typeof(ZoneLayout.Zone)] = ZoneLayout.Rows;
         data.tables_[typeof(MonsterLook)] = monsters.Rows;
+        data.tables_[typeof(ClassSpec)] = classes.Rows;
         instance_ = data;
     }
 

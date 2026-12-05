@@ -24,6 +24,10 @@ try
     Bot.IgnoredMonsterTemplates = monsters.HasColumn("ai")
         ? monsters.Rows.Where(row => row.Text("ai") == "dummy").Select(row => row.Int("id", 1, 255)).ToHashSet()
         : [];
+
+    // 직업도 같은 Data/classes.csv. 봇은 번호대로 번갈아 고른다(짝수 기사, 홀수 마법사). 모델 파일 검사(PostLoad)는 클라이언트만 한다.
+    Bot.Classes = GameClient.Net.ClassTable.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "classes.csv")))
+        .Rows.Values.OrderBy(spec => spec.Id).ToList();
 }
 catch (InvalidDataException ex)
 {
@@ -67,6 +71,7 @@ var maxSilent = Math.Max(Stats.MaxSilentSeconds, bots.Max(bot => bot.SilentSecon
 Console.WriteLine();
 Console.WriteLine($"[stress] 끝 {clock.Elapsed.TotalSeconds:F0}초 -- {Line(bots, options)}");
 Console.WriteLine($"[stress] 끊김 이유: {Join(Stats.CloseReasons)}");
+Console.WriteLine($"[stress] 직업(서버가 알려 준 것:수): {Join(Stats.Classes)}");
 Console.WriteLine($"[stress] 줍기 거절(오류 코드:수): {Join(Stats.PickupRejected)}");
 Console.WriteLine($"[stress] 결과 없이 버린 줍기(지연 짝 맞추기, 5초): {Stats.PickupsLost}");
 

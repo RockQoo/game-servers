@@ -15,16 +15,18 @@ Player::Player(Core::SessionHolder& worldLink, const Core::SessionId clientSessi
                const float x, const float y,
                std::shared_ptr<MailModel::RwLocked> mailBox,
                const std::vector<Common::CurrencyInfo>& currencies,
-               std::vector<Common::ItemInfo>&& items)
+               std::vector<Common::ItemInfo>&& items,
+               const ClassSpec& classSpec)
     : Unit(Common::UnitId{playerId.Value()}, Unit::EType::Player, zoneId, x, y)
     , _worldLink(worldLink)
     , _clientSessionId(clientSessionId)
+    , _classSpec(classSpec)
     , _mailBox(std::move(mailBox))
     , _wallet(currencies)
     , _bag(std::move(items))
 {
-    // 죽은 지 정해진 시간이 지나면 그 자리에서 스스로 일어난다.
-    AddComponent<CombatComponent>(Common::kPlayerMaxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs});
+    // 최대 HP 는 직업마다 다르다. 죽은 지 정해진 시간이 지나면 그 자리에서 스스로 일어난다.
+    AddComponent<CombatComponent>(_classSpec.maxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs});
 }
 
 void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload)

@@ -11,7 +11,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Server/` | Core(정적 라이브러리), Common(공유 계약), Gateway/World/Zone 서버 |
 | `Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `config/` | 서버 설정(빌드 후 실행 파일 옆으로 복사) |
-| `Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`). 서버(빌드가 `bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
+| `Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`). 서버(빌드가 `bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
 | `scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`) |
 | `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
@@ -31,7 +31,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 경고 0으로 빌드한다: `MSBuild.exe Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
 - 테스트: 위 빌드가 `bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
   서버 콘텐츠 테스트 2개(`WorldTests`, `ZoneTests`)를 같이 만든다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
-  붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot` 만 쓴다.
+  붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot`·`wt_class_mage` 만 쓴다.
   ZoneTests 는 우편 구매·시야 격자·고스트·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
   새 Core 테스트 실행 파일은 `CoreTests.props`를 import하고 `Server.slnx`의 `/Core.Tests/` 폴더에 넣는다. 서버 콘텐츠 테스트는
@@ -66,8 +66,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   통지가 출현보다 먼저 나가야 한다(`ZoneProcessor::HandleEnterZone` 순서).
   전투는 2단계로 플레이어·몬스터가 같은 길(`Zone/CombatResolver`): 1단계 `Request`(공격자의 주인 레인)가 생존 → 대상 →
   대상 생존 → 사거리 → 쿨다운 순으로 보고 `PendingHit`을 큐에 넣고, 2단계 `Resolve`(존 틱, 유닛 병렬 틱 뒤 한 스레드)가 대상을
-  다시 찾아 HP를 깎고 통지한다. 지연은 `SkillSpec::hitDelayMs`(지금 0). 기술 수치는 `Common/Src/Combat.h`(클라이언트 `Skills`와
-  같아야 함, hitDelayMs는 서버 전용). HP는 존을 옮기면 다시 찬다.
+  다시 찾아 HP를 깎고 통지한다. 지연은 `SkillSpec::hitDelayMs`(지금 0). 플레이어 기술 수치는 직업 줄(`Data/classes.csv`, 서버·클라이언트가
+  같은 파일을 읽음, hitDelayMs는 서버 전용), 상한은 `Common/Src/Combat.h`. HP는 존을 옮기면 다시 찬다.
 - **고스트(경계 너머 보이기)**(2026-12-04): 존 경계에서 `Common::kGhostBand`(50 = 시야 5x5 반지름) 안의 플레이어·몬스터를 옆 존에
   복제한다. 보내는 존은 틱마다 띠 안 전부를 한 벌(`Z2WGhostSync`, 상태 기반, 많으면 조각 + `last`)로 올리고, 그 유닛들의 공격·피격·부활
   통지(`Zone::NotifyNear/NotifyVisible`이 띠 안이면 같이 싣는다)도 같은 조각에 싣는다. 경로는 `ghost.route`: `world`(경로 A, World의
@@ -86,6 +86,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   (Sent·DroppedAtSource·Applied·DroppedAtTarget). 테스트 몹은 `monsters.csv`의 `dummy`(서 있기만, `CombatComponent` immortal = HP가 바닥나면 다시 참),
   `spawns.csv`의 x·y 줄(존 왼쪽 아래 기준, count 1)로 존 1·2 경계 양쪽에 선다. 클라이언트: F4 전투 표시(`CombatOverlay`), P PvP, 확인용 `--fight`(제자리 자동 공격)·`--pvp`.
   몬스터가 경계 너머 플레이어를 때리는 방향과 경계 너머 광역은 아직 없다.
+- **직업**(2026-12-06, `Docs/classes.html`): 기사·마법사, 수치는 `Data/classes.csv`(서버 `Data/ClassTable` → `ClassSpec`, 클라이언트·StressBot `Net/ClassTable.cs`), id·key는 `Common::ECharacterClass`와 같아야 한다.
+  없는 이름 + 직업 없는 `C2WLogin`은 계정을 만들지 않고 `LoginClassRequired`(307) → 클라이언트 직업 선택 화면이 직업을 실어 다시 보낸다. `players.class_id`(기존 계정 기사, `players.sql` 맨 앞 `COL_LENGTH` 마이그레이션) → `usp_players_load` ④ → `W2ZEnterZone::characterClass` → 플레이어 `variant`. 직업마다 기본 공격 하나(다른 기술은 `UnknownSkill`).
 - **Unit 컴포넌트**(2026-12-03): 유닛마다 고정 칸 배열(`EUnitComponent`, `Unit/UnitComponent.h`), 칸마다 `RwLocked` 하나, 유닛
   전체 잠금은 없다. 칸은 생성자에서만 채운다(`AddComponent`), 꺼낼 때 `Get<T>()`/`Find<T>()`. 틱 방식 `ETickMode`
   None/Read/Write/Self(Self는 컴포넌트가 스스로 잠금). 이동 `MoveComponent`, 전투 `CombatComponent`(HP·쿨다운), 몬스터만

@@ -18,6 +18,7 @@ $like = $Prefix.Replace('_', '[_]') + '%'
 $query = @"
 SET NOCOUNT ON;
 SELECT COUNT(*) AS players FROM dbo.players WHERE player_name LIKE N'$like';
+SELECT class_id, COUNT(*) AS players FROM dbo.players WHERE player_name LIKE N'$like' GROUP BY class_id ORDER BY class_id;
 SELECT ISNULL(SUM(c.amount), 0) AS gold_sum, COUNT(*) AS gold_rows
   FROM dbo.currencies c JOIN dbo.players p ON p.player_id = c.player_id
  WHERE p.player_name LIKE N'$like' AND c.currency_type = 1;

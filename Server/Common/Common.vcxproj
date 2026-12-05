@@ -91,6 +91,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Src\ContentLimit.h" />
+    <ClInclude Include="Src\CharacterClass.h" />
     <ClInclude Include="Src\CurrencyInfo.h" />
     <ClInclude Include="Src\ItemInfo.h" />
     <ClInclude Include="Src\MailInfo.h" />

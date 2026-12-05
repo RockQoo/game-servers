@@ -34,9 +34,11 @@ void CombatComponent::HandleAttack(const PlayerContext& context, const Common::C
 {
     // 여기는 1단계(판정)까지다. 맞으면 예약만 되고, HP 는 다음 존 틱에 깎이며 그때 대상 둘레에 알린다.
     // 거절이면 그 사람에게만 이유를 돌려준다.
-    const auto spec = Common::SkillOf(packet.skill);
-    const auto result = spec
-        ? context.zone.Combat().Request(context.player, packet.target, packet.skill, *spec, Clock::now())
+    //
+    // 플레이어가 쓸 수 있는 기술은 직업의 기본 공격 하나다(classes.csv). 그 밖의 기술(기사의 원거리, 모르는 번호)은 UnknownSkill.
+    const auto& classSpec = context.player.GetClassSpec();
+    const auto result = packet.skill == classSpec.attackSkill
+        ? context.zone.Combat().Request(context.player, packet.target, packet.skill, classSpec.attack, Clock::now())
         : std::unexpected(Common::EAttackReject::UnknownSkill);
     if (result)
     {

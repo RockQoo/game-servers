@@ -25,7 +25,7 @@ namespace
     constexpr Common::ZoneRect kRightRect{100.0f, 200.0f, 0.0f, 100.0f};
     constexpr int64_t kMonster = 9001;
 
-    const Common::SkillSpec kMelee = *Common::SkillOf(Common::ESkill::Melee);
+    const Common::SkillSpec kMelee = kClassSpec.attack;
 
     // 서 있기만 하는 몬스터(테스트 몹). 곁의 사람을 쫓아가 때리면 위치·통지가 섞이므로 과녁은 이것으로 세운다.
     [[nodiscard]] MonsterSpec DummySpec()
@@ -267,7 +267,7 @@ namespace
                                       .skill = Common::ESkill::Melee, .damage = kMelee.damage}},
         });
         Step();
-        EXPECT_EQ(HpOf(*target), Common::kPlayerMaxHp);
+        EXPECT_EQ(HpOf(*target), kClassSpec.maxHp);
         EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 0u);
         EXPECT_EQ(_left.Combat().GetIncomingStats().dropped, 1u);
     }
@@ -338,7 +338,7 @@ namespace
     {
         const auto target = AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
         const auto attacker = AddPlayer(_left, 2, 99.0f, 50.0f);   // 오른쪽에서 막 넘어온 공격자
-        (void)attacker->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp, _now);
+        (void)attacker->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp, _now);
         ASSERT_TRUE(attacker->IsDead());
 
         _left.ReceiveGhostSync(Common::W2ZGhostSync{
@@ -366,8 +366,8 @@ namespace
         ASSERT_TRUE(_left.IsGhost(right->GetUnitId()));
 
         // 둘 다 한 대면 쓰러지게 남겨 둔다.
-        (void)left->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp - 1, _now);
-        (void)right->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp - 1, _now);
+        (void)left->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp - 1, _now);
+        (void)right->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp - 1, _now);
         Step();   // 고스트 HP 를 맞춘다(판정이 "이미 쓰러짐"을 보지 않게 살아 있는 값으로)
 
         ASSERT_TRUE(_left.Combat().Request(*left, right->GetUnitId(), Common::ESkill::Melee, kMelee, _now).has_value());
@@ -420,6 +420,6 @@ namespace
         }
         EXPECT_FALSE(dummy->IsDead()) << "체력 60 에 20 x 6 을 맞아도";
         EXPECT_FLOAT_EQ(dummy->GetPosition().x, 90.0f);
-        EXPECT_EQ(HpOf(*hitter), Common::kPlayerMaxHp) << "때리지 않는다";
+        EXPECT_EQ(HpOf(*hitter), kClassSpec.maxHp) << "때리지 않는다";
     }
 }

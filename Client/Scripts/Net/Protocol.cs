@@ -49,12 +49,16 @@ public static class Packets
     /// <summary>서버 <c>Common::kMaxChatBytes</c>.</summary>
     public const int MaxChatBytes = 256;
 
-    /// <summary>C2WLogin: playerName + password.</summary>
-    public static byte[] Login(string name, string password)
+    /// <summary>
+    /// C2WLogin: playerName + password + 직업(uint8). 직업은 <b>없는 이름을 새로 만들 때만</b> 쓴다(있는 계정은 그 계정의 직업).
+    /// <see cref="CharacterClass.None"/>이면 서버가 만들지 않고 <see cref="ErrorText.ClassRequired"/>로 고르라고 답한다.
+    /// </summary>
+    public static byte[] Login(string name, string password, CharacterClass characterClass = CharacterClass.None)
     {
         var body = new List<byte>();
         AppendString(body, name);
         AppendString(body, password);
+        body.Add((byte)characterClass);
         return [.. body];
     }
 
@@ -229,12 +233,14 @@ public static class Packets
         return true;
     }
 
-    /// <summary>W2CLogin: errorCode(int32) + playerId(int64) + playerName.</summary>
-    public static bool TryReadLoginResult(ReadOnlySpan<byte> body, out int errorCode, out long playerId, out string name)
+    /// <summary>W2CLogin: errorCode(int32) + playerId(int64) + playerName + 직업(uint8, 실패면 0).</summary>
+    public static bool TryReadLoginResult(ReadOnlySpan<byte> body, out int errorCode, out long playerId, out string name,
+        out CharacterClass characterClass)
     {
         errorCode = 0;
         playerId = 0;
         name = string.Empty;
+        characterClass = CharacterClass.None;
         if (body.Length < 12)
         {
             return false;
@@ -243,7 +249,13 @@ public static class Packets
         errorCode = BinaryPrimitives.ReadInt32LittleEndian(body);
         playerId = BinaryPrimitives.ReadInt64LittleEndian(body[4..]);
         var offset = 12;
-        return TryReadString(body, ref offset, out name);
+        if (!TryReadString(body, ref offset, out name) || offset >= body.Length)
+        {
+            return false;
+        }
+
+        characterClass = (CharacterClass)body[offset];
+        return true;
     }
 
     /// <summary>Z2CEnterZoneNotify: playerId(int64) + zoneId(uint32) = 12바이트.</summary>
@@ -301,7 +313,8 @@ public static class Packets
     }
 
     /// <summary>시야에 들어온 유닛 하나(서버 <c>Common::UnitAppearInfo</c>, 26바이트).</summary>
-    /// <param name="Variant">종류 안의 모습. 몬스터는 monsters.csv 의 id(<see cref="GameClient.Game.MonsterLook"/>), 플레이어는 0.</param>
+    /// <param name="Variant">종류 안의 모습. 몬스터는 monsters.csv 의 id(<see cref="GameClient.Game.MonsterLook"/>),
+    /// 플레이어는 직업(<see cref="CharacterClass"/>, classes.csv 의 id), 룻은 <see cref="ItemType"/>(0 = 골드).</param>
     public readonly record struct UnitInfo(long UnitId, UnitKind Kind, byte Variant, float X, float Y, int Hp, int MaxHp);
 
     /// <summary>Z2CUnitAppear: 개수(uint16) + UnitInfo 목록.</summary>
@@ -547,10 +560,6 @@ public enum Skill : byte
     Ranged = 1,
 }
 
-/// <summary>
-/// 기술 수치. <b>서버 <c>Server/Common/Src/Combat.h</c>의 <c>kSkills</c>와 같아야 한다</b> -- 판정은 서버가 하고,
-/// 클라이언트는 사거리 밖 요청을 미리 거르는 데만 쓴다.
-/// </summary>
 /// <summary>서버 <c>Common::EItemType</c>. 룻의 variant 0은 골드다.</summary>
 public enum ItemType : ushort
 {
@@ -615,12 +624,11 @@ public static class Pickup
     public const float Range = 3f;
 }
 
+/// <summary>
+/// 전투 상수. 기술 수치(사거리·쿨다운·피해)는 직업마다 classes.csv 에 있다(<see cref="ClassSpec"/>, 서버와 같은 파일).
+/// </summary>
 public static class Skills
 {
-    public static float RangeOf(Skill skill) => skill == Skill.Melee ? 5f : 20f;
-
-    public static double CooldownOf(Skill skill) => skill == Skill.Melee ? 0.6 : 1.0;
-
     /// <summary>서버 <c>Common::kGhostRangeSlack</c>. 경계 너머(다른 존) 대상은 사거리에 이만큼 더해 판정한다.</summary>
     public const float GhostRangeSlack = 3f;
 }
@@ -628,6 +636,9 @@ public static class Skills
 /// <summary>서버 <c>Common::EErrorCode</c> 중 로그인에 쓰는 값의 설명.</summary>
 public static class ErrorText
 {
+    /// <summary>서버 <c>LoginClassRequired</c>: 없는 이름이라 새로 만든다 -- 직업을 골라 같은 요청을 다시 보낸다(실패가 아니다).</summary>
+    public const int ClassRequired = 307;
+
     public static string Describe(int code) => code switch
     {
         0 => "성공",
@@ -637,6 +648,9 @@ public static class ErrorText
         302 => "서버가 DB에 접근하지 못했습니다",
         303 => "이미 로그인한 연결입니다",
         304 => "입장할 존 서버가 아직 붙지 않았습니다",
+        305 => "앞선 로그인을 처리하는 중입니다",
+        306 => "같은 계정의 앞선 접속이 아직 나가는 중입니다. 잠시 뒤 다시 시도하세요",
+        ClassRequired => "새 캐릭터입니다. 직업을 고르세요",
         _ => $"알 수 없는 오류({code})",
     };
 }

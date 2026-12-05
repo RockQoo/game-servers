@@ -72,7 +72,8 @@ namespace Common
     {
         UnitId unitId;
         EUnitKind kind{};
-        uint8_t variant{};   // 종류 안의 모양. 몬스터는 MonsterTemplateId(monsters.csv id), 플레이어는 0
+        uint8_t variant{};   // 종류 안의 모양. 몬스터는 MonsterTemplateId(monsters.csv id), 플레이어는 직업(ECharacterClass,
+                             // classes.csv id -- 머리 위 이름 옆 직업 표시), 룻은 EItemType(0 = 골드)
         Position position;
         int32_t hp{};
         int32_t maxHp{};

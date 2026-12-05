@@ -9,7 +9,7 @@ namespace GameClient.Game;
 /// </summary>
 public sealed class ModelLibrary
 {
-    /// <summary>캐릭터 모델 이름. 유닛 id(= playerId)로 하나를 고르므로 다른 클라이언트에서도 같은 사람은 같은 모습이다.</summary>
+    /// <summary>캐릭터 모델 이름(로그인 화면 원판). 플레이어 모델은 직업(classes.csv 의 model)이 정하고, 직업을 모를 때(옛 서버)만 유닛 id(= playerId)로 고른다.</summary>
     public static readonly string[] Characters = ["knight", "mage"];
 
     /// <summary>장면이 없으면 null(분홍 상자로 대신한다).</summary>

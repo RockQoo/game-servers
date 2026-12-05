@@ -133,5 +133,5 @@ private:
     const bool _immortal;
 
     // 기술마다 다음에 쓸 수 있는 시각.
-    std::array<Clock::time_point, Common::kSkills.size()> _readyAt{};
+    std::array<Clock::time_point, Common::kSkillCount> _readyAt{};
 };

@@ -8,7 +8,7 @@
 
 | 파일 | 내용 |
 |------|------|
-| `players.sql` | `players` + `uk_players_name` + `usp_players_select` / `usp_players_upsert` |
+| `players.sql` | `players`(직업 `class_id`, 없던 DB에는 열을 더하는 마이그레이션 포함, 기존 계정은 기사 1) + `uk_players_name` + `usp_players_select` / `usp_players_upsert` / `usp_players_load` |
 | `mails.sql` | `mails` + `ix_mails_player` + `usp_mails_select` / `usp_mails_upsert` / `usp_mails_delete` |
 | `currencies.sql` | `currencies` + `usp_currencies_select` / `usp_currencies_upsert` (감사 로그는 나중에 이 파일에 추가) |
 | `items.sql` | `items`(가방 묶음, item_id = 묶음이 처음 생길 때 발급한 RUID) + `ix_items_player` + `usp_items_upsert` |

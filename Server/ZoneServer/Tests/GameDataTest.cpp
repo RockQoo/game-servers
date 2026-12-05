@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "Data/GameData.h"
+#include "TestClasses.h"
 
 #include "Server/Core/Src/Base/CoreException.h"
 
@@ -12,6 +13,7 @@ namespace
 
     constexpr std::string_view kMonsters = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n";
     constexpr std::string_view kNoSpawns = "zone,monster,count\n";
+    constexpr std::string_view kClasses = TestSupport::kTestClassesCsv;
 
     class GameDataTest : public ::testing::Test
     {
@@ -22,7 +24,7 @@ namespace
         {
             try
             {
-                GameData::LoadFromText(zonesCsv, kMonsters, kNoSpawns);
+                GameData::LoadFromText(zonesCsv, kMonsters, kNoSpawns, kClasses);
                 ADD_FAILURE() << "던지지 않았다: " << expected;
             }
             catch (const Core::CoreException& ex)
@@ -42,7 +44,7 @@ namespace
     TEST_F(GameDataTest, ZoneGridCellsBecomeZoneBoundsWithRowZeroOnTop)
     {
         GameData::LoadFromText("id,key,name,column,row,size\n4,d,라,1,1,200\n1,a,가,0,0,200\n2,b,나,1,0,200\n3,c,다,0,1,200\n",
-                               kMonsters, kNoSpawns);
+                               kMonsters, kNoSpawns, kClasses);
         ASSERT_EQ(GetGameData().GetAll<ZoneDef>().size(), 4u);
         EXPECT_EQ(GetGameData().GetAll<ZoneDef>().front().zoneId, ZoneId{1}) << "id 순서";
 
@@ -76,9 +78,9 @@ namespace
 
     TEST_F(GameDataTest, AFailedLoadKeepsThePreviousData)
     {
-        GameData::LoadFromText("id,column,row,size\n1,0,0,200\n", kMonsters, kNoSpawns);
+        GameData::LoadFromText("id,column,row,size\n1,0,0,200\n", kMonsters, kNoSpawns, kClasses);
         const auto* const before = &GetGameData();
-        EXPECT_THROW(GameData::LoadFromText("id,column,row,size\n", kMonsters, kNoSpawns), Core::CoreException);
+        EXPECT_THROW(GameData::LoadFromText("id,column,row,size\n", kMonsters, kNoSpawns, kClasses), Core::CoreException);
         EXPECT_EQ(&GetGameData(), before) << "다 만든 뒤에만 바꾼다";
     }
 
@@ -91,6 +93,15 @@ namespace
         GameData::Load(dataDir.string());
         EXPECT_FALSE(GetGameData().GetAll<ZoneDef>().empty());
         EXPECT_FALSE(GetGameData().GetAll<MonsterSpec>().empty());
+        // 직업: 기사는 HP 높고 근접, 마법사는 HP 낮고 사거리 길다(classes.csv 의 뜻이 뒤집히면 여기서 걸린다).
+        const auto* const knight = GetGameData().Get<ClassSpec>(Common::ECharacterClass::Knight);
+        const auto* const mage = GetGameData().Get<ClassSpec>(Common::ECharacterClass::Mage);
+        ASSERT_NE(knight, nullptr);
+        ASSERT_NE(mage, nullptr);
+        EXPECT_GT(knight->maxHp, mage->maxHp);
+        EXPECT_EQ(knight->attackSkill, Common::ESkill::Melee);
+        EXPECT_EQ(mage->attackSkill, Common::ESkill::Ranged);
+        EXPECT_LT(knight->attack.range, mage->attack.range);
         for (const auto& def : GetGameData().GetAll<ZoneDef>())
         {
             EXPECT_NE(GetGameData().Get<ZoneSpawnList>(def.zoneId), nullptr) << "존 " << def.zoneId.Value() << " 에 몬스터가 없다";
@@ -101,7 +112,7 @@ namespace
     TEST_F(GameDataTest, SpawnRowsWithAPositionStandThereInsteadOfTheGrid)
     {
         constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
-        GameData::LoadFromText(kZones, kMonsters, "zone,monster,count,x,y\n1,1,3,,\n1,1,1,197,100\n");
+        GameData::LoadFromText(kZones, kMonsters, "zone,monster,count,x,y\n1,1,3,,\n1,1,1,197,100\n", kClasses);
         const auto* const spawns = GetGameData().Get<ZoneSpawnList>(ZoneId{1});
         ASSERT_NE(spawns, nullptr);
         EXPECT_EQ(spawns->monsters.size(), 3u) << "격자 배치는 x·y 없는 줄만";
@@ -114,7 +125,7 @@ namespace
         {
             try
             {
-                GameData::LoadFromText(kZones, kMonsters, spawnsCsv);
+                GameData::LoadFromText(kZones, kMonsters, spawnsCsv, kClasses);
                 ADD_FAILURE() << "던지지 않았다: " << expected;
             }
             catch (const Core::CoreException& ex)
@@ -136,7 +147,7 @@ namespace
         {
             try
             {
-                GameData::LoadFromText(kZones, kMonsters, spawnsCsv);
+                GameData::LoadFromText(kZones, kMonsters, spawnsCsv, kClasses);
                 ADD_FAILURE() << "던지지 않았다: " << spawnsCsv;
             }
             catch (const Core::CoreException& ex)

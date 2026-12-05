@@ -55,6 +55,9 @@
     <ClInclude Include="Src\Zone\Zone.h">
       <Filter>Zone</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Player\ClassSpec.h">
+      <Filter>Player</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Player\Player.h">
       <Filter>Player</Filter>
     </ClInclude>
@@ -93,6 +96,9 @@
     </ClInclude>
     <ClInclude Include="Src\Zone\AoiGrid.h">
       <Filter>Zone</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Data\ClassTable.h">
+      <Filter>Data</Filter>
     </ClInclude>
     <ClInclude Include="Src\Data\GameData.h">
       <Filter>Data</Filter>
@@ -207,6 +213,9 @@
     </ClCompile>
     <ClCompile Include="Src\Zone\CombatResolver.cpp">
       <Filter>Zone</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Data\ClassTable.cpp">
+      <Filter>Data</Filter>
     </ClCompile>
     <ClCompile Include="Src\Data\GameData.cpp">
       <Filter>Data</Filter>

@@ -18,7 +18,8 @@
 // Gateway는 그 값만 보고 어느 소켓으로 내보낼지 정한다.
 inline void SendLoginResult(const Core::Session::SPtr& gatewaySession,
                             const Core::SessionId clientSessionId, const Common::EErrorCode errorCode,
-                            const Core::RUID playerId, const std::string_view playerName)
+                            const Core::RUID playerId, const std::string_view playerName,
+                            const Common::ECharacterClass characterClass = Common::ECharacterClass::None)
 {
     if (!gatewaySession)
     {
@@ -29,5 +30,6 @@ inline void SendLoginResult(const Core::Session::SPtr& gatewaySession,
         .errorCode = errorCode,
         .playerId = playerId,
         .playerName = std::string(playerName),
+        .characterClass = characterClass,
     });
 }

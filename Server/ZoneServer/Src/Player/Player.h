@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Player/BagModel.h"
+#include "Player/ClassSpec.h"
 #include "Player/CurrencyModel.h"
 #include "Player/MailModel.h"
 #include "Unit/Unit.h"
@@ -32,18 +33,28 @@ public:
     // **모델의 시작 상태는 전부 여기로 들어온다.** 값은 W2ZEnterZone 이 실어 온 것이고
     // (Packet/WorldPackets.h), 각 모델이 자기 생성자에서 그것만 받는다. 빈 모델을 만들어
     // 두고 나중에 채우는 경로는 두지 않는다(그 사이에 읽으면 없는 것으로 보인다).
+    //
+    // classSpec: 직업 수치(classes.csv 한 줄, 입장 패킷의 직업으로 존이 고른다). 값으로 들고 있어 표보다 오래 살아도 된다.
+    // 테이블 없이 세우는 테스트는 기본값(kClassSpec)을 쓴다.
     Player(Core::SessionHolder& worldLink, const Core::SessionId clientSessionId,
            const Common::PlayerId playerId, const Common::ZoneId zoneId,
            const float x, const float y,
            std::shared_ptr<MailModel::RwLocked> mailBox,
            const std::vector<Common::CurrencyInfo>& currencies,
-           std::vector<Common::ItemInfo>&& items);
+           std::vector<Common::ItemInfo>&& items,
+           const ClassSpec& classSpec = kClassSpec);
 
     [[nodiscard]] Common::PlayerId GetPlayerId() const noexcept
     {
         // 값을 두 군데 들고 있지 않는다 -- 갈리면 DB 키와 레인 주인이 어긋난다.
         return Common::PlayerId{GetUnitId().Value()};
     }
+
+    // 직업 수치. 만든 뒤 바뀌지 않으므로 잠금 없이 읽는다(기본 공격 판정 CombatComponent::HandleAttack).
+    [[nodiscard]] const ClassSpec& GetClassSpec() const noexcept { return _classSpec; }
+
+    // 출현 통지의 variant = 직업(클라이언트가 머리 위 이름 옆에 직업을 적는다). 고스트로 옆 존에 가도 같은 값이 간다.
+    [[nodiscard]] uint8_t GetVariant() const noexcept override { return std::to_underlying(_classSpec.classId); }
 
     [[nodiscard]] Core::SessionId GetClientSessionId() const noexcept override
     {
@@ -86,6 +97,7 @@ private:
     Core::SessionHolder& _worldLink;
 
     const Core::SessionId _clientSessionId;
+    const ClassSpec _classSpec;
 
     std::shared_ptr<MailModel::RwLocked> _mailBox;
     CurrencyModel _wallet;

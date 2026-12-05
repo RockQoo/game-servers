@@ -6,6 +6,7 @@
 #include "World/MailCache.h"
 #include "World/ZoneRegistry.h"
 
+#include "Server/Common/Src/CharacterClass.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/TaskKind.h"
 #include "Server/Common/Src/Packet/WorldPackets.h"
@@ -143,6 +144,10 @@ struct PlayerInfo
     // 레인이라 원자값이 필요 없다. 성공하면 내리지 않는다 -- 그 뒤로는 인증 플래그가 막는다.
     bool loginInProgress{};
 
+    // 그 계정의 직업. 콘텐츠 적재(usp_players_load ④)가 채우고(LoadFrom) 바뀌지 않는다. 로그인 결과와 입장 패킷에 실린다.
+    // 적재는 인증 플래그보다 앞이라 ③처럼 맨몸이어도 된다(그 뒤로는 playerId 레인이 읽기만 한다).
+    Common::ECharacterClass characterClass{Common::ECharacterClass::None};
+
     // **콘텐츠 하나 = 캐시 객체 하나.** 여기 멤버 목록이 곧 World 가 캐싱하는 콘텐츠
     // 목록이고, 적재/반영/핸드오프 싣기는 각 캐시가 자기 몫을 안다. 콘텐츠가 늘면
     // **여기 한 줄 + 그 파일 하나**이고 아래 세 함수는 위임 한 줄씩만 는다.
@@ -190,6 +195,9 @@ struct PlayerInfo
     void ApplyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream, std::vector<Core::DbCommand>& commands);
 
 private:
+    // usp_players_load 의 ④ 집합(직업). LoadFrom 이 마지막에 부른다.
+    [[nodiscard]] bool LoadClassFrom(const Core::DbResultSet& rows);
+
     std::atomic<Common::PlayerId::ValueType> _playerId{};
     std::atomic<uint64_t> _zoneKey{};
     std::atomic<bool> _authenticated{};

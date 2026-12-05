@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
+#include "Data/GameData.h"
 #include "Loot/Loot.h"
 #include "Player/Player.h"
 #include "Player/PlayerStreamHandler.h"
 #include "Processor/ZoneMsg.h"
 #include "Processor/ZoneProcessor.h"
+#include "Unit/CombatComponent.h"
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
 
@@ -19,6 +21,7 @@
 #include "Server/Core/Src/Pipeline/Message.h"
 
 #include "Server/Tests/SessionTap.h"
+#include "TestClasses.h"
 #include "TestUnitOfWork.h"
 
 // 존 쪽 흐름(리뷰 R11 의 반대 방향, C2-01·C3-02, 12-05 C1-03). World 가 보내는 사람 단위 패킷을 제품의 BASIC 처리기
@@ -72,6 +75,10 @@ namespace
             : _zone(std::make_shared<Zone>(def, _worldLink))
             , _processor(_zone)
         {
+            // 입장 처리가 입장 패킷의 직업으로 classes.csv 줄을 고른다(ZoneProcessor::HandleEnterZone). 존 배치·몬스터는 쓰지 않는다.
+            GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
+                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
+                                   "zone,monster,count\n", TestSupport::kTestClassesCsv);
             _worldLink.Set(_worldSession);
             _processor.RegistHandler();
             _zone->SetGhostEnabled(true);
@@ -98,6 +105,13 @@ namespace
             });
         }
 
+        ~ZoneFlowTest() override { GameData::Unload(); }
+
+        ZoneFlowTest(const ZoneFlowTest&) = delete;
+        ZoneFlowTest& operator=(const ZoneFlowTest&) = delete;
+        ZoneFlowTest(ZoneFlowTest&&) = delete;
+        ZoneFlowTest& operator=(ZoneFlowTest&&) = delete;
+
         // World 가 그 사람 봉투(W2ZPlayerStream)에 실어 보낸 것을 LB 가 깐 모양 그대로 BASIC 처리기에 넣는다.
         void FromWorld(const int64_t playerId, const PacketId packetId, const std::vector<byte>& payload)
         {
@@ -121,9 +135,11 @@ namespace
             ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, TPacket::kPacketId, Common::ToBytes(packet)));
         }
 
-        void Enter(const int64_t playerId, const float x, const float y, const int64_t gold = 0)
+        void Enter(const int64_t playerId, const float x, const float y, const int64_t gold = 0,
+                   const Common::ECharacterClass characterClass = Common::ECharacterClass::Knight)
         {
-            Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = x, .y = y}};
+            Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = x, .y = y},
+                                       .characterClass = characterClass};
             if (gold != 0)
             {
                 enter.currencies.push_back(Common::CurrencyInfo{ECurrencyType::Gold, gold});
@@ -343,6 +359,42 @@ namespace
         EXPECT_TRUE(SawAppear(2, 1)) << "먼저 있던 사람이 보인다";
         EXPECT_EQ(GoldOf(EventsFor(2, PacketId::Z2CPlayerSnapshot).front().As<Common::Z2CPlayerSnapshot>()), 3)
             << "새 입장은 World 가 실어 준 값";
+    }
+
+    // 입장 패킷의 직업으로 classes.csv 줄을 골라 수치를 정하고, 둘레의 출현 통지 variant 에 직업을 싣는다(다른 클라이언트가
+    // 머리 위에 직업을 적는다). 표에 없는 값(None)은 기본 직업(기사)으로 들이고 로그를 남긴다.
+    TEST_F(ZoneFlowTest, EnterZoneClassPicksTheClassRowAndAppearCarriesIt)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f, 0, Common::ECharacterClass::Knight));
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 122.0f, 50.0f, 0, Common::ECharacterClass::Mage));
+        ASSERT_NO_FATAL_FAILURE(Enter(3, 124.0f, 50.0f, 0, Common::ECharacterClass::None));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+
+        const auto mage = Find(2);
+        ASSERT_NE(mage, nullptr);
+        EXPECT_EQ(mage->GetClassSpec().classId, Common::ECharacterClass::Mage);
+        EXPECT_EQ(mage->GetClassSpec().attackSkill, Common::ESkill::Ranged);
+        EXPECT_EQ(mage->Get<CombatComponent>()->GetHpView().maxHp, 90) << "TestClasses.h 의 마법사 HP";
+        ASSERT_NE(Find(1), nullptr);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHpView().maxHp, 150);
+        ASSERT_NE(Find(3), nullptr);
+        EXPECT_EQ(Find(3)->GetClassSpec().classId, Common::ECharacterClass::Knight) << "모르는 직업은 기본 직업으로";
+
+        bool sawMage = false;
+        for (const auto& event : EventsFor(1, PacketId::Z2CUnitAppear))
+        {
+            for (const auto& info : event.As<Common::Z2CUnitAppear>().units)
+            {
+                if (info.unitId == UnitId{2})
+                {
+                    sawMage = true;
+                    EXPECT_EQ(info.kind, Common::EUnitKind::Player);
+                    EXPECT_EQ(info.variant, std::to_underlying(Common::ECharacterClass::Mage)) << "출현 variant = 직업";
+                    EXPECT_EQ(info.maxHp, 90);
+                }
+            }
+        }
+        EXPECT_TRUE(sawMage) << "기사가 마법사의 출현을 받았다";
     }
 
     // 존 이동이 막혀 같은 존으로 되돌아왔다: 스냅샷은 패킷(World 캐시 사본)이 아니라 살아 있는 Player 의 값이고,

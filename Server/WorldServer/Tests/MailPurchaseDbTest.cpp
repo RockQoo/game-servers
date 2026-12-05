@@ -83,7 +83,7 @@ namespace
                 Core::DbConnection connection(ConnectionString());
                 Core::DbResult result;
                 connection.Execute(Core::DbCommand{"dbo.usp_players_upsert",
-                                                   {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-")}},
+                                                   {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"), uint8_t{1}}},
                                    false, &result);
                 s_playerId = Common::PlayerId{Core::GetInt64(*Core::FirstRow(result), 0).value_or(0)};
             }

@@ -6,7 +6,9 @@ namespace GameClient.Ui;
 
 /// <summary>
 /// 접속과 로그인. 뒤에서는 캐릭터 8종이 원판 위에서 돈다.
-/// 로그인은 Gateway를 지나 World가 처리한다(<c>C2WLogin</c> → <c>W2CLogin</c>). 계정이 없으면 서버가 그 자리에서 만든다.
+/// 로그인은 Gateway를 지나 World가 처리한다(<c>C2WLogin</c> → <c>W2CLogin</c>). 계정이 없으면 서버가 그 자리에서 만든다 --
+/// 처음에는 직업 없이 보내고, 서버가 "새 이름이니 직업을 골라라"(<see cref="ErrorText.ClassRequired"/>)로 답하면 연결을 둔 채
+/// 직업 선택 화면(<see cref="ClassSelectScreen"/>)으로 넘어간다. 있는 이름이면 지금처럼 바로 입장한다.
 /// </summary>
 public partial class LoginScreen : Node, IPacketScreen
 {
@@ -60,9 +62,17 @@ public partial class LoginScreen : Node, IPacketScreen
         }
 
         waitingSince_ = -1;
-        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name))
+        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name, out var characterClass))
         {
             Fail("로그인 응답을 읽지 못했습니다");
+            return;
+        }
+
+        if (errorCode == ErrorText.ClassRequired)
+        {
+            // 새 이름. 연결은 그대로 두고(Main.Link) 직업을 고르러 간다.
+            Main.Log($"새 이름 -- 직업 선택 name={name_.Text.Trim()}");
+            main_.ShowClassSelect(server_.Text.Trim(), name_.Text.Trim(), password_.Text);
             return;
         }
 
@@ -72,12 +82,18 @@ public partial class LoginScreen : Node, IPacketScreen
             return;
         }
 
-        Main.Log($"로그인 성공 playerId={playerId} name={name}");
+        Main.Log($"로그인 성공 playerId={playerId} name={name} class={characterClass}");
+        SaveLogin(server_.Text.Trim(), name_.Text.Trim());
+        main_.ShowWorld(new LoginInfo(playerId, name, characterClass));
+    }
+
+    /// <summary>다음 실행 때 채워 둘 서버·이름. 직업 선택 화면에서 입장해도 같이 남긴다.</summary>
+    public static void SaveLogin(string server, string name)
+    {
         var config = new ConfigFile();
-        config.SetValue("login", "server", server_.Text.Trim());
-        config.SetValue("login", "name", name_.Text.Trim());
+        config.SetValue("login", "server", server);
+        config.SetValue("login", "name", name);
         config.Save(ConfigPath);
-        main_.ShowWorld(new LoginInfo(playerId, name));
     }
 
     public void OnLinkClosed(string reason) => Fail(reason);
@@ -142,7 +158,7 @@ public partial class LoginScreen : Node, IPacketScreen
         enter_ = UiKit.Button(box, "입장", Login);
         status_ = UiKit.Label(box, initialMessage_, 14, UiKit.Danger);
         status_.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        UiKit.Label(box, "처음 쓰는 이름이면 서버가 그 자리에서 계정을 만듭니다.", 12, UiKit.Muted);
+        UiKit.Label(box, "처음 쓰는 이름이면 직업을 고른 뒤 서버가 그 자리에서 계정을 만듭니다.", 12, UiKit.Muted);
     }
 
     private async void Login()

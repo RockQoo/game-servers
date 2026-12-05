@@ -13,22 +13,25 @@ void GameData::Load(const std::string& dataDir)
 {
     const auto path = [&dataDir](const std::string_view file) { return (std::filesystem::path(dataDir) / file).string(); };
     Install(Core::CsvFile::Load(path("zones.csv")), Core::CsvFile::Load(path("monsters.csv")),
-            Core::CsvFile::Load(path("spawns.csv")));
+            Core::CsvFile::Load(path("spawns.csv")), Core::CsvFile::Load(path("classes.csv")));
 }
 
-void GameData::LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv)
+void GameData::LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv,
+                            const std::string_view classesCsv)
 {
     Install(Core::CsvFile::Parse(zonesCsv, "zones.csv"), Core::CsvFile::Parse(monstersCsv, "monsters.csv"),
-            Core::CsvFile::Parse(spawnsCsv, "spawns.csv"));
+            Core::CsvFile::Parse(spawnsCsv, "spawns.csv"), Core::CsvFile::Parse(classesCsv, "classes.csv"));
 }
 
-void GameData::Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns)
+void GameData::Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns,
+                       const Core::CsvFile& classes)
 {
     // 다 만든 뒤에만 전역에 둔다 -- 중간에 던지면 전역은 그대로다.
     std::unique_ptr<GameData> data(new GameData());
     data->_zones.Load(zones);
     data->_monsters.Load(monsters);
     data->_spawns.Load(spawns);
+    data->_classes.Load(classes);
     data->PostLoad();
     s_instance = std::move(data);
 }

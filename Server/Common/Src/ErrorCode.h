@@ -41,7 +41,8 @@ namespace Common
         //
         // **그 이름이 없는 것은 실패가 아니다** -- 그 자리에서 만들고 성공으로 돌려준다
         // (Sql/players.sql의 usp_players_upsert가 자동 생성 경로다). 그래서 "없는 플레이어"에
-        // 해당하는 코드가 여기 없고, 있어서도 안 된다.
+        // 해당하는 코드가 여기 없고, 있어서도 안 된다. 다만 만들려면 직업이 있어야 해서, 요청에 직업이 없으면
+        // LoginClassRequired 로 "골라서 다시 보내라"를 돌려준다(아무것도 만들지 않았다).
         LoginInvalidInput = 300,          // 아이디/비밀번호가 비었거나 길이 제한을 넘음
         LoginWrongPassword = 301,         // 그 이름은 있는데 비밀번호가 다름
         LoginDbFailure = 302,             // DB 조회/생성이 실패했다(재시도하면 될 수 있다)
@@ -49,6 +50,7 @@ namespace Common
         LoginNoZoneAvailable = 304,       // 인증은 됐는데 입장시킬 존이 아직 World에 붙지 않음
         LoginInProgress = 305,            // 같은 연결의 앞선 로그인이 아직 DB를 다녀오는 중
         LoginPreviousSessionClosing = 306,  // 같은 계정의 앞선 접속이 아직 퇴장 중(잠시 뒤 다시 보낸다)
+        LoginClassRequired = 307,         // 그 이름이 없어 새로 만든다 -- 직업을 골라 같은 요청을 직업과 함께 다시 보낸다
 
         // ---- Item (400 ~ 499) ----
         BagFull = 400,          // 새 묶음을 만들 칸이 없다(Common::kMaxBagSlots)

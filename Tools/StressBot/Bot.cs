@@ -15,11 +15,24 @@ namespace StressBot;
 public sealed class Bot(int index, string name, Options options)
 {
     private const double TickSeconds = 0.1;
-    private const float MoveSpeed = 30f;
     private const float LootDetourRange = 25f;
     private const float MonsterChaseRange = 30f;
     /// <summary>쫓지도 때리지도 않는 몬스터 종류(monsters.csv 의 ai = dummy). Program 이 봇을 띄우기 전에 채운다.</summary>
     public static IReadOnlySet<int> IgnoredMonsterTemplates { get; set; } = new HashSet<int>();
+
+    /// <summary>직업 표(classes.csv, id 순서). Program 이 봇을 띄우기 전에 채운다. 봇은 번호대로 번갈아 고른다(기사·마법사 반반).</summary>
+    public static IReadOnlyList<ClassSpec> Classes { get; set; } = [];
+
+    /// <summary>
+    /// 이 봇의 직업. 계정은 실행마다 새 이름이라 첫 로그인에 직업을 실어 보내 한 번에 만든다(서버는 새로 만들 때만 이 값을 쓴다).
+    /// 서버가 돌려준 직업(<see cref="Class"/>)이 이것과 다르면 이미 있던 계정이다 -- 수치는 서버 쪽 값을 따른다.
+    /// </summary>
+    private readonly ClassSpec wanted_ = Classes[index % Classes.Count];
+    private ClassSpec class_ = Classes[index % Classes.Count];
+    private int hp_ = Classes[index % Classes.Count].MaxHp;   // 직업 최대 HP(서버 통지로 갱신)
+
+    /// <summary>서버가 로그인 결과로 알려 준 직업(입장 전엔 None).</summary>
+    public CharacterClass Class { get; private set; }
 
     private const double PickupLostSeconds = 5.0;   // 이만큼 지나도 결과가 없는 줍기는 잃은 것으로 본다(지연 짝 맞추기용)
 
@@ -35,7 +48,6 @@ public sealed class Bot(int index, string name, Options options)
     private uint zoneId_;
     private float x_, y_;
     private float targetX_, targetY_;
-    private int hp_ = 100;
     private double lastMoveSentAt_;
     private double lastSelfConfirmAt_;   // 서버가 내 이동을 돌려준 마지막 시각
     private double movingSince_ = -1;    // 확인을 기다리기 시작한 시각(서 있으면 -1)
@@ -75,7 +87,7 @@ public sealed class Bot(int index, string name, Options options)
         }
 
         Interlocked.Increment(ref Stats.Connected);
-        Send(PacketId.C2WLogin, Packets.Login(name, options.Password));
+        Send(PacketId.C2WLogin, Packets.Login(name, options.Password, wanted_.Id));
         nextChatAt_ = Now + random_.NextDouble() * 30;
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(TickSeconds));
@@ -127,9 +139,13 @@ public sealed class Bot(int index, string name, Options options)
             switch (packet.Id)
             {
                 case PacketId.W2CLogin:
-                    if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _) && loginError == 0)
+                    if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out var loginClass) && loginError == 0)
                     {
                         Interlocked.Increment(ref Stats.LoggedIn);
+                        Class = loginClass;
+                        class_ = Classes.FirstOrDefault(spec => spec.Id == loginClass) is { Name.Length: > 0 } known ? known : wanted_;
+                        hp_ = class_.MaxHp;
+                        Stats.Count(Stats.Classes, loginClass.ToString());
                     }
                     else
                     {
@@ -346,7 +362,7 @@ public sealed class Bot(int index, string name, Options options)
         var distance = MathF.Sqrt((dx * dx) + (dy * dy));
         if (distance > stopAt)
         {
-            var step = MathF.Min(MoveSpeed * (float)TickSeconds, distance - stopAt);
+            var step = MathF.Min(class_.MoveSpeed * (float)TickSeconds, distance - stopAt);
             x_ = Math.Clamp(x_ + (dx / distance * step), 0.01f, ZoneLayout.WorldMaxX - 0.01f);
             y_ = Math.Clamp(y_ + (dy / distance * step), 0.01f, ZoneLayout.WorldMaxY - 0.01f);
             Send(PacketId.C2ZMove, Packets.Move(x_, y_));
@@ -389,7 +405,8 @@ public sealed class Bot(int index, string name, Options options)
 
         if (Nearest(UnitKind.Monster, MonsterChaseRange) is { } monster)
         {
-            return (monster.X, monster.Y, Skills.RangeOf(Skill.Melee) - 1.5f);
+            // 기사는 붙고(근거리 5 - 1.5), 마법사는 사거리 끝에서 멈춘다.
+            return (monster.X, monster.Y, class_.AttackRange - 1.5f);
         }
 
         if (MathF.Abs(targetX_ - x_) + MathF.Abs(targetY_ - y_) < 2f)
@@ -447,21 +464,16 @@ public sealed class Bot(int index, string name, Options options)
 
     private void TryAttack(double now)
     {
-        if (Nearest(UnitKind.Monster, Skills.RangeOf(Skill.Ranged), includeOtherZones: true) is not { } target)
+        // 직업의 기본 공격 하나만 쓴다(다른 기술은 서버가 UnknownSkill 로 거절).
+        var skill = class_.Attack;
+        if (Nearest(UnitKind.Monster, class_.AttackRange, includeOtherZones: true) is not { } target || now < skillReadyAt_[(int)skill])
         {
             return;
         }
 
-        foreach (var skill in new[] { Skill.Melee, Skill.Ranged })
-        {
-            if (target.Distance <= Skills.RangeOf(skill) && now >= skillReadyAt_[(int)skill])
-            {
-                skillReadyAt_[(int)skill] = now + Skills.CooldownOf(skill);
-                Send(PacketId.C2ZAttack, Packets.Attack(target.Id, skill));
-                Interlocked.Increment(ref Stats.Attacks);
-                return;
-            }
-        }
+        skillReadyAt_[(int)skill] = now + class_.AttackCooldown;
+        Send(PacketId.C2ZAttack, Packets.Attack(target.Id, skill));
+        Interlocked.Increment(ref Stats.Attacks);
     }
 
     private void TryPickup(double now)

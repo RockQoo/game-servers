@@ -532,15 +532,17 @@ namespace WorldFlow
                 Core::DbRow{playerId.Value(), playerName, HashPassword(std::string(kPassword))}}};
         }
 
-        // usp_players_load 결과(① 우편 ② 재화 ③ 가방). 골드만 채운다.
-        [[nodiscard]] static Core::DbResult LoadResult(const int64_t gold = 0)
+        // usp_players_load 결과(① 우편 ② 재화 ③ 가방 ④ 직업). 골드와 직업만 채운다. 직업은 DB 처럼 TINYINT(uint8_t)로 온다.
+        [[nodiscard]] static Core::DbResult LoadResult(const int64_t gold = 0,
+                                                       const Common::ECharacterClass characterClass = Common::kDefaultClass)
         {
             Core::DbResultSet currencies;
             if (gold != 0)
             {
                 currencies.push_back(Core::DbRow{static_cast<int64_t>(ECurrencyType::Gold), gold});
             }
-            return Core::DbResult{Core::DbResultSet{}, std::move(currencies), Core::DbResultSet{}};
+            return Core::DbResult{Core::DbResultSet{}, std::move(currencies), Core::DbResultSet{},
+                                  Core::DbResultSet{Core::DbRow{std::to_underlying(characterClass)}}};
         }
 
         // 마지막으로 들어온 요청 번호. 요청이 없으면 치명적 실패.

@@ -40,12 +40,13 @@ namespace
     {
         const Z2CUnitAppear packet{.units = {
             UnitAppearInfo{UnitId{7}, EUnitKind::Monster, uint8_t{2}, Position{1.5f, 2.5f}, 40, 60},
-            UnitAppearInfo{UnitId{9}, EUnitKind::Player, 0, Position{-3.0f, 4.0f}, 100, 100},
+            // 플레이어의 variant 는 직업(마법사 = 2). 다른 클라이언트가 머리 위 이름 옆에 직업을 적는다.
+            UnitAppearInfo{UnitId{9}, EUnitKind::Player, std::to_underlying(ECharacterClass::Mage), Position{-3.0f, 4.0f}, 90, 90},
         }};
 
         const auto expected = Bytes(uint16_t{2},
                                     int64_t{7}, uint8_t{1}, uint8_t{2}, 1.5f, 2.5f, int32_t{40}, int32_t{60},
-                                    int64_t{9}, uint8_t{0}, uint8_t{0}, -3.0f, 4.0f, int32_t{100}, int32_t{100});
+                                    int64_t{9}, uint8_t{0}, uint8_t{2}, -3.0f, 4.0f, int32_t{90}, int32_t{90});
         ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Monster), 1);
         ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Player), 0);
         EXPECT_EQ(ToBytes(packet), expected);
@@ -57,6 +58,7 @@ namespace
         EXPECT_FLOAT_EQ(parsed.units[1].position.x, -3.0f);
         EXPECT_EQ(parsed.units[0].hp, 40);
         EXPECT_EQ(parsed.units[0].variant, 2);
+        EXPECT_EQ(static_cast<ECharacterClass>(parsed.units[1].variant), ECharacterClass::Mage);
     }
 
     TEST(PacketFormatTest, UnitDisappearIsCountThenIds)
@@ -104,8 +106,30 @@ namespace
         const W2CLogin packet{.errorCode = EErrorCode::LoginWrongPassword, .playerId = 123456789,
                               .playerName = "tester"};
         EXPECT_EQ(ToBytes(packet), Bytes(static_cast<int32_t>(EErrorCode::LoginWrongPassword), int64_t{123456789},
-                                         std::string("tester")));
+                                         std::string("tester"), uint8_t{0}));
         EXPECT_EQ(RoundTrip(packet).errorCode, EErrorCode::LoginWrongPassword);
+    }
+
+    // 직업: 요청은 이름·비밀번호 뒤에 고른 직업 1바이트(0 = 안 골랐다), 결과는 이름 뒤에 그 계정의 직업 1바이트.
+    // "직업을 골라라"는 오류 코드 307 이다(클라이언트 ErrorText·직업 선택 화면이 이 값을 본다).
+    TEST(PacketFormatTest, LoginCarriesTheClassAfterTheStrings)
+    {
+        const C2WLogin login{.playerName = "새이름", .password = "pw", .characterClass = ECharacterClass::Mage};
+        EXPECT_EQ(ToBytes(login), Bytes(std::string("새이름"), std::string("pw"), uint8_t{2}));
+        EXPECT_EQ(RoundTrip(login).characterClass, ECharacterClass::Mage);
+
+        const W2CLogin result{.errorCode = EErrorCode::Success, .playerId = 77, .playerName = "새이름",
+                              .characterClass = ECharacterClass::Knight};
+        EXPECT_EQ(ToBytes(result), Bytes(int32_t{0}, int64_t{77}, std::string("새이름"), uint8_t{1}));
+        EXPECT_EQ(RoundTrip(result).characterClass, ECharacterClass::Knight);
+
+        EXPECT_EQ(static_cast<int32_t>(EErrorCode::LoginClassRequired), 307);
+        EXPECT_EQ(static_cast<uint8_t>(ECharacterClass::Knight), 1);
+        EXPECT_EQ(static_cast<uint8_t>(ECharacterClass::Mage), 2);
+
+        // 옛 클라이언트(직업 바이트 없음)의 요청은 형식 오류로 거절된다(모자란 바이트).
+        C2WLogin parsed{};
+        EXPECT_FALSE(FromBytes(parsed, Bytes(std::string("이름"), std::string("pw"))));
     }
 
     TEST(PacketFormatTest, FixedRequestsKeepTheirLayout)
@@ -126,7 +150,7 @@ namespace
     TEST(PacketFormatTest, StringRequestsAreLengthPrefixed)
     {
         const C2WLogin login{.playerName = "이름", .password = "pw"};
-        EXPECT_EQ(ToBytes(login), Bytes(std::string("이름"), std::string("pw")));
+        EXPECT_EQ(ToBytes(login), Bytes(std::string("이름"), std::string("pw"), uint8_t{0}));
         EXPECT_EQ(RoundTrip(login).password, "pw");
 
         EXPECT_EQ(ToBytes(C2ZChat{.message = "안녕"}), Bytes(std::string("안녕")));
@@ -158,15 +182,16 @@ namespace
         EXPECT_EQ(parsed.tasks[0].payload, result.tasks[0].payload);
     }
 
-    TEST(PacketFormatTest, EnterZoneIsHeadThenMailsThenCurrenciesThenItems)
+    TEST(PacketFormatTest, EnterZoneIsHeadThenClassThenMailsThenCurrenciesThenItems)
     {
         const W2ZEnterZone enter{
             .head = W2ZEnterZoneHead{.zoneId = ZoneId{2}, .x = 1.0f, .y = 2.0f},
+            .characterClass = ECharacterClass::Mage,
             .mails = {MailInfo{MailId{11}, "제목", "본문", 1000, 2000}},
             .currencies = {CurrencyInfo{ECurrencyType::Gold, 500}},
             .items = {ItemInfo{ItemId{21}, EItemType::Fur, 7}},
         };
-        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f,
+        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f, uint8_t{2},
                                         uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"),
                                         int64_t{1000}, int64_t{2000},
                                         uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500},
@@ -174,6 +199,7 @@ namespace
 
         const auto parsed = RoundTrip(enter);
         EXPECT_EQ(parsed.head.zoneId, ZoneId{2});
+        EXPECT_EQ(parsed.characterClass, ECharacterClass::Mage);
         ASSERT_EQ(parsed.mails.size(), 1u);
         EXPECT_EQ(parsed.mails[0].body, "본문");
         EXPECT_EQ(parsed.currencies[0].amount, 500);

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>직업 두 개(기사·마법사) -- 데이터·로그인·패킷</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
+    --bad: #cf222e; --bad-bg: #ffebe9; --good: #1a7f37; --good-bg: #dafbe1; --accent: #0969da; --code: #eff2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
+      --bad: #ff7b72; --bad-bg: #3c1618; --good: #56d364; --good-bg: #12261e; --accent: #4493f8; --code: #1f242c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
+  nav ol { margin: 0; padding-left: 20px; }
+  a { color: var(--accent); }
+  .answer { background: var(--card); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  .good { color: var(--good); font-weight: 600; }
+  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 Consolas, monospace; }
+  pre { background: var(--code); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 Consolas, monospace; }
+  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 640px; }
+  .box { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .box b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .box.ok { background: var(--good-bg); border-color: var(--good); }
+  .box.hot { background: var(--bad-bg); border-color: var(--bad); }
+  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.2; padding: 3px 0; }
+  .arrow::before { content: "▼"; display: block; font-size: 11px; }
+  .decision { border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px 12px; margin: 16px 0; }
+  .decision h3 { margin-top: 12px; }
+  .note { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>직업 두 개(기사·마법사) -- 데이터·로그인·패킷</h1>
+<p class="sub">2026-12-06 · 새 이름으로 로그인하면 직업을 고르고, 고른 직업이 DB·존·다른 사람 화면까지 이어지게 한 기록. 고른 것마다 버린 쪽을 같이 적는다.</p>
+
+<nav><ol>
+<li><a href="#answer">30초 요약</a></li>
+<li><a href="#flow">로그인 흐름</a></li>
+<li><a href="#data">데이터 표와 수치</a></li>
+<li><a href="#packet">패킷과 DB</a></li>
+<li><a href="#decisions">결정</a></li>
+<li><a href="#verify">확인</a></li>
+<li><a href="#scope">이번에 하지 않은 것</a></li>
+</ol></nav>
+
+<h2 id="answer">1. 30초 요약</h2>
+<div class="answer">직업은 기사(HP 150, 근거리)와 마법사(HP 90, 원거리) 둘입니다. 수치는 서버·클라이언트·부하 봇이 같이 읽는 <code>Data/classes.csv</code> 한 곳에 있습니다. 로그인은 처음에 직업 없이 보내고, 없는 이름이면 World가 계정을 만들지 않고 <code>LoginClassRequired</code>(307)로 답합니다. 클라이언트는 연결을 둔 채 직업 선택 화면을 띄우고, 고르면 같은 <code>C2WLogin</code>에 직업을 실어 다시 보냅니다. 직업은 <code>players.class_id</code>에 저장되고(기존 계정은 기사), 입장 패킷으로 Zone에, 출현 통지의 <code>variant</code>로 다른 사람에게 갑니다. 직업마다 기본 공격은 하나라 다른 기술은 서버가 <code>UnknownSkill</code>로 거절합니다.</div>
+
+<h2 id="flow">2. 로그인 흐름</h2>
+<div class="flow">
+  <div class="box"><b>클라이언트 · 로그인 화면</b><code>C2WLogin{name, password, characterClass = None}</code></div>
+  <div class="arrow">Gateway 중계</div>
+  <div class="box"><b>World · LoginProcessor</b><code>usp_players_select</code> → 줄 없음 + 직업 None</div>
+  <div class="arrow">아무것도 만들지 않고 실패 길(로그인 중 표시 해제)</div>
+  <div class="box hot"><b>World → 클라이언트</b><code>W2CLogin{errorCode = 307}</code></div>
+  <div class="arrow">연결은 그대로</div>
+  <div class="box"><b>클라이언트 · 직업 선택 화면</b>버튼을 누르면 <code>C2WLogin{name, password, characterClass = Mage}</code></div>
+  <div class="arrow"></div>
+  <div class="box"><b>World</b>줄 없음 + 직업 있음 → <code>usp_players_upsert(@class_id)</code> → <code>usp_players_load</code>(④ 집합 = class_id)</div>
+  <div class="arrow"></div>
+  <div class="box ok"><b>World → 클라이언트 / Zone</b><code>W2CLogin{..., characterClass}</code>, <code>W2ZEnterZone{head, characterClass, ...}</code></div>
+  <div class="arrow"></div>
+  <div class="box ok"><b>Zone</b><code>classes.csv</code> 줄로 Player 생성(최대 HP·기본 공격), 출현 통지 <code>variant</code> = 직업 id</div>
+</div>
+<p>있는 이름은 지금과 같습니다: 첫 <code>C2WLogin</code>에서 바로 입장하고, 실어 보낸 직업은 무시합니다(직업은 만든 뒤 바뀌지 않음). 직업 값이 None·기사·마법사가 아니면 <code>LoginInvalidInput</code>입니다.</p>
+
+<h2 id="data">3. 데이터 표와 수치</h2>
+<pre>id,key,name,model,hp,move_speed,attack,attack_range,attack_cooldown_ms,attack_damage
+1,knight,기사,knight,150,30,melee,5,600,20
+2,mage,마법사,mage,90,27,ranged,20,1000,15</pre>
+<table>
+<tr><th>직업</th><th>HP</th><th>기본 공격</th><th>초당 피해</th><th>이동</th><th>이유</th></tr>
+<tr><td>기사</td><td>150</td><td>근거리 5, 0.6초, 20</td><td>33.3</td><td>30</td><td>붙어서 맞으며 싸운다. 예전 근거리 기술 수치(5/600/20)와 이동 30을 그대로 두고 HP만 1.5배로 올렸다.</td></tr>
+<tr><td>마법사</td><td>90</td><td>원거리 20, 1.0초, 15</td><td>15</td><td>27</td><td>멀리서 먼저 때린다. 사거리가 4배라 초당 피해와 HP를 낮춰 값을 치르게 했다. 예전 원거리(20/1000/12)보다 피해만 조금 올려 혼자서도 사냥이 된다.</td></tr>
+</table>
+<p class="note">몬스터 공격 피해는 6~8 수준이라 마법사도 혼자 사냥이 됩니다(클라이언트 순회 20초: 맞음 15·처치 1·사망 0). 이동 속도는 클라이언트·봇이 쓰는 값이고, 서버는 지금도 한 번에 움직이는 거리 상한(<code>kMaxMoveStep</code>)만 봅니다.</p>
+<p>읽는 곳은 셋이고 같은 검사를 합니다: 서버 <code>Zone/Data/ClassTable</code>(GameData Load), 클라이언트 <code>Net/ClassTable.cs</code>(GameData Load·PostLoad에서 모델 파일 확인), StressBot(같은 파일 링크). id·key는 코드(<code>Common::ECharacterClass</code>)와 맞아야 하고, 코드에 있는 직업 줄이 빠지면 파일:줄과 함께 기동을 멈춥니다. 범위는 HP 1~100000, 이동 1~30(<code>kMaxPlayerMoveSpeed</code>), 사거리 0.5~25(<code>kMaxPlayerAttackRange</code>, 시야 한 칸), 쿨다운 50~60000ms입니다. World는 csv를 읽지 않으므로 직업 값 검사는 공용 enum(<code>Common/Src/CharacterClass.h</code>)으로 합니다.</p>
+
+<h2 id="packet">4. 패킷과 DB</h2>
+<table>
+<tr><th>패킷</th><th>바뀐 것</th></tr>
+<tr><td><code>C2WLogin</code></td><td>문자열 둘 뒤에 <code>characterClass</code>(1바이트). 새로 만들 때만 쓴다.</td></tr>
+<tr><td><code>W2CLogin</code></td><td>끝에 <code>characterClass</code>(1바이트).</td></tr>
+<tr><td><code>W2ZEnterZone</code></td><td><code>head</code> 바로 뒤에 <code>characterClass</code>.</td></tr>
+<tr><td>출현 통지</td><td>필드는 그대로. 플레이어의 <code>variant</code>가 0 대신 직업 id다(고스트도 그대로 따라간다).</td></tr>
+</table>
+<p>바이트는 <code>ZoneTests</code>의 <code>PacketFormatTest</code>와 클라이언트 <code>Protocol.cs</code>가 같이 맞춥니다.</p>
+<h3>마이그레이션</h3>
+<pre>IF COL_LENGTH('dbo.players', 'class_id') IS NULL
+    ALTER TABLE dbo.players ADD class_id TINYINT NOT NULL
+        CONSTRAINT df_players_class DEFAULT (1)
+        CONSTRAINT ck_players_class CHECK (class_id IN (1, 2));
+GO</pre>
+<p><code>Sql/players.sql</code>의 SP 정의 앞에 있어 파일을 몇 번 다시 적용해도 됩니다. <code>NOT NULL DEFAULT</code>라 기존 계정은 모두 기사(1)가 됩니다(로컬 DB 31,178줄 확인). <code>usp_players_upsert</code>는 <code>@class_id</code>를 받아 새 줄에만 넣고, 있는 줄은 바꾸지 않습니다. <code>usp_players_load</code>는 ④ 집합으로 class_id를 돌려줍니다.</p>
+
+<h2 id="decisions">5. 결정</h2>
+<div class="decision">
+<h3>직업을 어떻게 받나 -- 로그인에 실어 다시 보내기</h3>
+<p><b>고름</b>: <code>C2WLogin</code>에 직업 1바이트, 없는 이름 + 직업 없음이면 307. <b>버림</b>: 캐릭터 생성 전용 패킷(<code>C2WCreate</code>). 전용 패킷은 생성 중 상태·중복 생성 경합을 따로 다뤄야 하는데, 로그인은 이미 "줄 없으면 만든다"를 한 길로 처리하고 있어 그 길에 값 하나만 더했습니다. 대가: 새 이름은 왕복이 한 번 더 듭니다.</p>
+</div>
+<div class="decision">
+<h3>World가 직업을 아는 방법 -- 적재 결과 ④ 집합</h3>
+<p><b>고름</b>: <code>usp_players_load</code>가 class_id를 돌려주고 <code>PlayerInfo</code>가 담는다. <b>버림</b>: 생성 때 받은 값을 콜백으로 끝까지 넘기기. 있는 계정도 같은 길로 읽어야 하므로 DB를 정답으로 두었습니다.</p>
+</div>
+<div class="decision">
+<h3>다른 사람에게 보이기 -- 출현 통지의 variant</h3>
+<p><b>고름</b>: 플레이어 variant = 직업 id. <b>버림</b>: 출현 통지에 필드 추가. variant는 몬스터 종류·룻 종류를 이미 싣는 자리이고 플레이어만 0이었습니다. 고스트 동기도 같은 값을 그대로 옮겨 경계 너머에서도 보입니다.</p>
+</div>
+<div class="decision">
+<h3>기본 공격 하나 -- 다른 기술은 거절</h3>
+<p><b>고름</b>: <code>CombatComponent</code>가 직업의 <code>attackSkill</code>만 받고 다른 기술은 <code>UnknownSkill</code>. <b>버림</b>: 두 기술 모두 허용(직업 차이가 HP뿐이 됨). 공용 기술 표(<code>Common::kSkills</code>)는 없애고 수치는 직업 줄로 옮겼습니다. 기술 표(skills.csv)는 다음 단계입니다.</p>
+</div>
+<div class="decision">
+<h3>Zone이 모르는 직업을 받으면 -- 기사로 받고 오류 로그</h3>
+<p><b>고름</b>: 기본 직업 줄로 입장시키고 <code>LOG.Error</code>. <b>버림</b>: 입장 거절. World가 이미 enum으로 걸러 보내므로 실제로는 csv와 코드가 어긋난 배포 실수일 때만 생기고, 그때 접속 전체를 막기보다 들어가게 하는 쪽을 골랐습니다.</p>
+</div>
+
+<h2 id="verify">6. 확인</h2>
+<table>
+<tr><th>무엇</th><th>결과</th></tr>
+<tr><td>빌드</td><td><code>Server.slnx</code> Release x64 경고 0, 클라이언트·StressBot <code>dotnet build</code> 경고 0</td></tr>
+<tr><td>테스트</td><td>12개 실행 파일 361개 통과(DISABLED 제외). 새 테스트: <code>ClassTableTest</code> 3(읽기, 코드와 어긋난 줄·빠진 직업, 범위 밖 값), 직업별 공격 수치 1, 입장 직업·출현 variant 1, 패킷 바이트 2, <code>ClassLoginFlowTest</code> 4(새 이름 307 → 직업 로그인 → 입장, 있는 계정은 저장된 직업 그대로, 잘못된 직업 값은 DB 전에 거절, 적재에 직업이 없으면 실패), <code>PlayerClassDbTest</code> 2(SP가 class_id를 넣고 ④로 돌려줌, 기본값 기사·CHECK 제약)</td></tr>
+<tr><td>잠금 검사</td><td><code>node scripts/check-locks.mjs</code> 0건</td></tr>
+<tr><td>부하 봇</td><td>20개 30초 통과: 로그인 20·입장 20·끊김 0, 직업 Knight 10 / Mage 10, DB class_id 1:10 / 2:10, 골드·아이템 합이 DB와 같음</td></tr>
+<tr><td>클라이언트</td><td>새 이름 → 직업 선택 화면 → 마법사로 입장(머리 위 <code>이름 [마법사] HP</code>, 마법사 모델). 같은 이름으로 다시 들어가면 선택 화면 없이 마법사로 바로 입장</td></tr>
+</table>
+
+<h2 id="scope">7. 이번에 하지 않은 것</h2>
+<ul>
+<li>직업별 기술 여러 개(skills.csv), 레벨·성장.</li>
+<li>서버의 이동 속도 검사(지금은 클라이언트 값).</li>
+<li>직업 변경, 계정 하나에 캐릭터 여러 개.</li>
+</ul>
+
+</main>
+</body>
+</html>

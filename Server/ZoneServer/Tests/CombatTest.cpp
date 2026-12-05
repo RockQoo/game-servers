@@ -3,6 +3,7 @@
 #include <set>
 
 #include "Data/GameData.h"
+#include "TestClasses.h"
 #include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
@@ -91,12 +92,14 @@ namespace
     class AttackTest : public ::testing::Test
     {
     protected:
-        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y)
+        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y,
+                                                        const ClassSpec& classSpec = kClassSpec)
         {
             auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                    Common::PlayerId{id}, Common::ZoneId{1}, x, y,
                                                    std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
-                                                   std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{});
+                                                   std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{},
+                                                   classSpec);
             _zone.Units().AddUnit(player);
             return player;
         }
@@ -112,7 +115,7 @@ namespace
         [[nodiscard]] std::expected<PendingHit, EAttackReject>
         Request(Unit& attacker, const UnitId target, const ESkill skill, const Clock::time_point now)
         {
-            return _zone.Combat().Request(attacker, target, skill, *Common::SkillOf(skill), now);
+            return _zone.Combat().Request(attacker, target, skill, TestSupport::TestSkillSpec(skill), now);
         }
 
         // 1단계 + 같은 시각의 2단계. 지연 없는 기술은 바로 들어간다.
@@ -193,7 +196,7 @@ namespace
 
         const auto hit = Attack(*player, monster->GetUnitId(), ESkill::Ranged, now);
         ASSERT_TRUE(hit);
-        EXPECT_EQ(hit->damage, Common::SkillOf(ESkill::Ranged)->damage);
+        EXPECT_EQ(hit->damage, TestSupport::kTestRangedAttack.damage);
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - hit->damage);
     }
 
@@ -250,7 +253,48 @@ namespace
         send(std::to_underlying(ESkill::Melee));
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 1u);
         _zone.Combat().Resolve(Clock::now());
-        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - Common::SkillOf(ESkill::Melee)->damage);
+        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - kClassSpec.attack.damage);
+    }
+
+    // 직업마다 쓰는 기술과 수치가 다르다: 기본 공격(classes.csv)만 받고 다른 기술은 UnknownSkill 로 거절한다.
+    // 클라이언트와 같은 바이트(C2ZAttack)를 같은 디스패처로 넣고, 거절은 그 사람에게 가는 Z2CAttackRejected 대신 예약 수로 본다.
+    TEST_F(AttackTest, EachClassAttacksOnlyWithItsOwnBasicAttackAndItsNumbers)
+    {
+        PlayerPacketDispatcher dispatcher;
+        CombatComponent::RegisterHandlers(dispatcher);
+        const ClassSpec knightSpec{.classId = Common::ECharacterClass::Knight, .maxHp = 150, .moveSpeed = 30.0f,
+                                   .attackSkill = ESkill::Melee, .attack = Common::SkillSpec{5.0f, 600, 20}};
+        const ClassSpec mageSpec{.classId = Common::ECharacterClass::Mage, .maxHp = 90, .moveSpeed = 27.0f,
+                                 .attackSkill = ESkill::Ranged, .attack = Common::SkillSpec{20.0f, 1000, 15}};
+        const auto knight = AddPlayer(1, 10.0f, 10.0f, knightSpec);
+        const auto mage = AddPlayer(2, 10.0f, 30.0f, mageSpec);
+        const auto monster = AddMonster(100, 10.0f, 14.0f);   // 기사에게 4(근거리 안), 마법사에게 16(원거리 안·근거리 밖)
+
+        EXPECT_EQ(knight->Get<CombatComponent>()->GetHpView().maxHp, 150) << "최대 HP 는 직업 수치";
+        EXPECT_EQ(mage->Get<CombatComponent>()->GetHpView().maxHp, 90);
+        EXPECT_EQ(knight->GetVariant(), std::to_underlying(Common::ECharacterClass::Knight)) << "출현 통지 variant = 직업";
+        EXPECT_EQ(mage->GetVariant(), std::to_underlying(Common::ECharacterClass::Mage));
+
+        const auto send = [&](Player& attacker, const ESkill skill)
+        {
+            Core::ByteWriter writer;
+            writer << monster->GetUnitId() << std::to_underlying(skill);
+            const auto payload = writer.Data();
+            dispatcher.Dispatch(PacketId::C2ZAttack, PlayerContext{attacker, _zone, PacketId::C2ZAttack, payload}, payload);
+        };
+
+        send(*knight, ESkill::Ranged);
+        send(*mage, ESkill::Melee);
+        EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u) << "직업의 기본 공격이 아닌 기술은 판정 전에 거절";
+
+        send(*knight, ESkill::Melee);
+        send(*mage, ESkill::Ranged);
+        EXPECT_EQ(_zone.Combat().GetPendingCount(), 2u) << "기사는 근거리 4, 마법사는 원거리 16 에서 맞힌다";
+        _zone.Combat().Resolve(Clock::now());
+        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - 20 - 15) << "피해도 직업 수치";
+
+        send(*mage, ESkill::Ranged);
+        EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u) << "쿨다운(1000ms)도 직업 수치";
     }
 
     TEST_F(AttackTest, MonsterFindsANearbyPlayerThroughTheGridAndBitesOnItsTick)
@@ -262,17 +306,17 @@ namespace
 
         const auto start = Clock::now();
         _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});   // 편입 + 격자에 올림(몬스터는 아직 틱을 안 받았다)
-        EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp);
+        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp);
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
         EXPECT_EQ(ai()->GetLastActivity(), EMonsterActivity::Attack);
         EXPECT_EQ(ai()->GetTarget(), player->GetUnitId());
-        EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp - kMonsterSpec.bite.damage) << "몬스터의 판정은 같은 틱 끝에 적용된다";
+        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - kMonsterSpec.bite.damage) << "몬스터의 판정은 같은 틱 끝에 적용된다";
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});
-        EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp - kMonsterSpec.bite.damage) << "쿨다운 중";
+        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - kMonsterSpec.bite.damage) << "쿨다운 중";
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms + std::chrono::milliseconds{kMonsterSpec.bite.cooldownMs}, &_zone});
-        EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp - 2 * kMonsterSpec.bite.damage);
+        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - 2 * kMonsterSpec.bite.damage);
     }
 
     TEST_F(AttackTest, HitMonsterChasesTheAttackerFromOutsideItsAggroRadius)
@@ -351,11 +395,11 @@ namespace
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
         EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetLastActivity(), EMonsterActivity::Slam);
-        EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp - boss.bite.damage) << "광역 공격 피해 = 기본 공격";
+        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - boss.bite.damage) << "광역 공격 피해 = 기본 공격";
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});   // 광역은 쿨다운 -> 평소 공격(광폭화 x1.5)
         EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetLastActivity(), EMonsterActivity::Attack);
-        EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp - boss.bite.damage - boss.bite.damage * 3 / 2);
+        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - boss.bite.damage - boss.bite.damage * 3 / 2);
     }
 
     // 리뷰 C1-06: 광역 판정(RequestArea). 쿨다운 한 번에 반경 안 산 대상마다 적중 하나, 자기·죽은 대상·반경 밖은 빠진다.
@@ -367,7 +411,7 @@ namespace
         const auto outside = AddPlayer(3, 70.0f, 50.0f);     // 20: 반경 밖
         const auto dead = AddPlayer(4, 52.0f, 50.0f);
         const auto now = Clock::now();
-        (void)dead->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp, now);
+        (void)dead->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp, now);
         const Common::SkillSpec area{.range = 8.0f, .cooldownMs = 1000, .damage = 10};
         const std::vector targets{monster->GetUnitId(), near1->GetUnitId(), near2->GetUnitId(), outside->GetUnitId(), dead->GetUnitId()};
 
@@ -376,9 +420,9 @@ namespace
         EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, ESkill::Ranged, area, now + 999ms), 0) << "쿨다운은 한 번";
 
         _zone.Combat().Resolve(now);
-        EXPECT_EQ(HpOf(*near1), Common::kPlayerMaxHp - 10);
-        EXPECT_EQ(HpOf(*near2), Common::kPlayerMaxHp - 10);
-        EXPECT_EQ(HpOf(*outside), Common::kPlayerMaxHp);
+        EXPECT_EQ(HpOf(*near1), kClassSpec.maxHp - 10);
+        EXPECT_EQ(HpOf(*near2), kClassSpec.maxHp - 10);
+        EXPECT_EQ(HpOf(*outside), kClassSpec.maxHp);
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp) << "자기는 맞지 않는다";
     }
 
@@ -496,7 +540,7 @@ namespace
                                "1,40,20,8,25,4,1200,4,3,Feather\n"
                                "2,60,18,12,35,5,1500,8,6,Fur\n"
                                "3,120,14,14,40,6,2000,15,12,Claw\n",
-                               "zone,monster,count\n1,1,1\n1,2,1\n1,3,1\n");
+                               "zone,monster,count\n1,1,1\n1,2,1\n1,3,1\n", TestSupport::kTestClassesCsv);
         // 끝나면 전역을 비운다. 존(_zone)은 그 뒤에 파괴되지만 자리의 행 주소를 따라가지 않는다.
         struct UnloadAtEnd
         {
@@ -549,11 +593,11 @@ namespace
         EXPECT_TRUE(_zone.Aoi()->Contains(player->GetUnitId())) << "편입된 틱에 격자에도 올라간다";
         EXPECT_TRUE(_zone.Aoi()->Contains(monster->GetUnitId()));
 
-        (void)player->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp, start);
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp, start);
         _zone.Tick(UnitTickContext{0, 0.1f, start + 2s, &_zone});
         EXPECT_TRUE(player->IsDead());
         _zone.Tick(UnitTickContext{0, 0.1f, start + std::chrono::milliseconds{Common::kPlayerRespawnMs}, &_zone});
-        EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp) << "제자리에서 다시 일어난다";
+        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp) << "제자리에서 다시 일어난다";
 
         ASSERT_TRUE(_zone.Units().RemoveUnit(player->GetUnitId()));
         _zone.Tick(UnitTickContext{0, 0.1f, start + 4s, &_zone});
@@ -584,7 +628,7 @@ namespace
         _zone.Tick(UnitTickContext{0, 0.05f, start, &_zone});
 
         player->Get<MoveComponent>().WLock()->RequestMove(20.0f, 10.0f);
-        (void)player->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp, start);
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp, start);
         _zone.Tick(UnitTickContext{0, 0.05f, start + 50ms, &_zone});
         EXPECT_EQ(player->GetPosition().x, 10.0f) << "죽은 사람은 제자리다";
 

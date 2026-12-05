@@ -72,9 +72,12 @@ void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WL
     const auto& playerName = packet.playerName;
     const auto& password = packet.password;
 
+    // 직업은 "안 골랐다"(None)와 고를 수 있는 직업만 받는다. 모르는 값을 그대로 두면 DB CHECK 에 걸려 DB 실패로 보인다.
+    const auto characterClass = packet.characterClass;
     if (playerName.empty() || playerName.size() > kMaxPlayerNameBytes
         || CountUtf16Units(playerName) == 0 || CountUtf16Units(playerName) > kMaxPlayerNameChars
-        || password.empty() || password.size() > kMaxPasswordBytes)
+        || password.empty() || password.size() > kMaxPasswordBytes
+        || (characterClass != Common::ECharacterClass::None && !Common::IsPlayableClass(characterClass)))
     {
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginInvalidInput, 0, {});
         return;
@@ -115,20 +118,21 @@ void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WL
     // 직렬화가 끊겨서, 같은 세션의 로그인 단계들이 서로 다른 레인에서 겹친다.
     //
     // **이름과 비밀번호를 요청에 묶어 보낸다.** 비밀번호는 어디에도 저장되지 않고, 이름은
-    // 이 요청이 조회한 바로 그 값이어야 한다.
-    SelectPlayer(clientSessionId, playerName, password);
+    // 이 요청이 조회한 바로 그 값이어야 한다. 직업도 이 요청의 것이다(새로 만들 때만 쓴다).
+    SelectPlayer(clientSessionId, playerName, password, characterClass);
 }
 
 void LoginProcessor::SelectPlayer(const Core::SessionId clientSessionId, const std::string& playerName,
-                                  const std::string& password)
+                                  const std::string& password, const Common::ECharacterClass characterClass)
 {
     AutoSpCommands autoSpCommands(clientSessionId, false,
-        this, &LoginProcessor::OnPlayerSelected, playerName, password);
+        this, &LoginProcessor::OnPlayerSelected, playerName, password, characterClass);
 
     autoSpCommands.Add(Core::DbCommand{"dbo.usp_players_select", {playerName}});
 }
 
 void LoginProcessor::OnPlayerSelected(const std::string& playerName, const std::string& password,
+                                      const Common::ECharacterClass characterClass,
                                       const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult)
 {
     const auto clientSessionId = static_cast<Core::SessionId>(ownerId);
@@ -171,11 +175,20 @@ void LoginProcessor::OnPlayerSelected(const std::string& playerName, const std::
         return;
     }
 
-    CreatePlayer(clientSessionId, playerName, password);
+    // 그 이름이 없다. 만들려면 직업이 있어야 한다 -- 고르지 않은 요청이면 **아무것도 만들지 않고** 고르라고 돌려준다.
+    // 실패 경로(OnLoginFailure)로 닫으므로 같은 연결이 직업을 붙여 다시 보낼 수 있다. 그 사이 남이 같은 이름을 만들면
+    // 다음 요청은 조회에서 그 행을 찾아 비밀번호부터 본다(여기로 다시 오지 않는다).
+    if (characterClass == Common::ECharacterClass::None)
+    {
+        PostFailure(clientSessionId, EErrorCode::LoginClassRequired);
+        return;
+    }
+
+    CreatePlayer(clientSessionId, playerName, password, characterClass);
 }
 
 void LoginProcessor::CreatePlayer(const Core::SessionId clientSessionId, const std::string& playerName,
-                                  const std::string& password)
+                                  const std::string& password, const Common::ECharacterClass characterClass)
 {
     // 그 이름의 플레이어가 없다 -> **그 자리에서 만든다.** 실패가 아니라 정상 경로다
     // (Sql/players.sql). 이 서버에는 플레이어와 따로 노는 계정 개념이 없고, 이름 하나가
@@ -195,14 +208,15 @@ void LoginProcessor::CreatePlayer(const Core::SessionId clientSessionId, const s
     const auto requestedPlayerId = Core::Ruid::Create();
 
     AutoSpCommands autoSpCommands(clientSessionId, true,
-        this, &LoginProcessor::OnPlayerCreated, requestedPlayerId, playerName, password);
+        this, &LoginProcessor::OnPlayerCreated, requestedPlayerId, playerName, password, characterClass);
 
-    autoSpCommands.Add(Core::DbCommand{"dbo.usp_players_upsert", {requestedPlayerId, playerName, std::move(storedHash)}});
+    autoSpCommands.Add(Core::DbCommand{"dbo.usp_players_upsert",
+                                       {requestedPlayerId, playerName, std::move(storedHash), std::to_underlying(characterClass)}});
 }
 
 void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const std::string& playerName,
-                                     const std::string& password, const uint64_t ownerId,
-                                     const bool succeeded, const Core::DbResult& dbResult)
+                                     const std::string& password, const Common::ECharacterClass characterClass,
+                                     const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult)
 {
     const auto clientSessionId = static_cast<Core::SessionId>(ownerId);
 
@@ -233,13 +247,13 @@ void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const s
         LOG.Info(ELogCategory::Db, "같은 이름이 동시에 생성됨, 비밀번호 확인부터 다시 한다")
             .KV("ClientSessionId", clientSessionId).KV("PlayerId", *confirmedPlayerId)
             .KV("RequestedPlayerId", requestedPlayerId);
-        SelectPlayer(clientSessionId, playerName, password);
+        SelectPlayer(clientSessionId, playerName, password, characterClass);
         return;
     }
 
     LOG.Info(ELogCategory::Db, "플레이어 자동 생성 완료")
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", *confirmedPlayerId)
-        .KV("RequestedPlayerId", requestedPlayerId);
+        .KV("RequestedPlayerId", requestedPlayerId).KV("Class", Common::ClassKeyOf(characterClass));
 
     // 방금 만든 플레이어라 우편도 재화도 없다. 그래도 같은 경로를 타게 두는 이유는, 시드로
     // 미리 넣어둔 플레이어나 나중에 지급 로직이 생겼을 때 여기서만 예외가 생기지 않게 하려는
@@ -316,7 +330,7 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
     LOG.Info(ELogCategory::Db, "플레이어 콘텐츠 적재")
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId)
         .KV("Mails", player->mailCache.Count()).KV("Currencies", player->currencyCache.Count())
-        .KV("Items", player->itemCache.Count());
+        .KV("Items", player->itemCache.Count()).KV("Class", Common::ClassKeyOf(player->characterClass));
 
     PostSuccess(playerId);
 }

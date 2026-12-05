@@ -8,7 +8,7 @@ namespace GameClient.Game;
 ///
 /// <para>
 /// 그리는 것:
-/// ① 내 사거리 원 -- 근거리(주황)·원거리(하늘). 다른 존 대상은 서버가 여유(<see cref="Skills.GhostRangeSlack"/>)를 더 준다.
+/// ① 내 사거리 원 -- 내 직업의 기본 공격 하나(근거리 주황·원거리 하늘). 다른 존 대상은 서버가 여유(<see cref="Skills.GhostRangeSlack"/>)를 더 준다.
 /// ② 공격 한 번 -- 흰 선은 화면에 보이는 두 캐릭터 사이, 초록 선과 네모는 서버가 사거리 판정에 쓴 두 위치(<c>Z2CAttackNotify</c>
 /// 뒤 16바이트). 둘이 어긋난 만큼이 화면과 서버의 차이다(경계 너머 대상이면 서버의 고스트 위치). 원거리는 흰 선 위로 점이 날아간다.
 /// ③ 거절 -- 대상까지 빨간 선과 대상 위 X.
@@ -36,13 +36,17 @@ public partial class CombatOverlay : Node3D
     private double now_;
 
     /// <param name="scale">서버 좌표 1 = scale 미터(<c>WorldScreen</c>와 같은 값).</param>
-    public CombatOverlay(float scale)
+    /// <param name="myClass">내 직업. 그 기본 공격의 사거리만 원으로 그린다(직업마다 기술이 하나다).</param>
+    public CombatOverlay(float scale, ClassSpec myClass)
     {
         scale_ = scale;
         AddChild(new MeshInstance3D { Mesh = mesh_, MaterialOverride = VertexColored() });
         AddChild(rings_);
-        rings_.AddChild(new MeshInstance3D { Mesh = Ring(Skills.RangeOf(Skill.Melee)), MaterialOverride = Flat(MeleeColor) });
-        rings_.AddChild(new MeshInstance3D { Mesh = Ring(Skills.RangeOf(Skill.Ranged)), MaterialOverride = Flat(RangedColor) });
+        rings_.AddChild(new MeshInstance3D
+        {
+            Mesh = Ring(myClass.AttackRange),
+            MaterialOverride = Flat(myClass.Attack == Skill.Melee ? MeleeColor : RangedColor),
+        });
     }
 
     /// <summary>내 발밑(월드 좌표)에 사거리 원을 둔다.</summary>

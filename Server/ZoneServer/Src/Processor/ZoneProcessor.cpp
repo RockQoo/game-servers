@@ -8,6 +8,26 @@
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
+#include "Data/GameData.h"
+
+namespace
+{
+    // 입장 패킷의 직업 -> classes.csv 한 줄. World 가 DB 값(CHECK 로 1·2 만)을 실어 오므로 없을 일이 없지만, 어긋나면
+    // (옛 World, 표에서 지운 직업) 들여보내지 않는 것보다 기본 직업 수치로 들여보내고 크게 남기는 쪽을 고른다 -- 막으면 그 계정은
+    // 게임에 들어올 길이 없다. 기본 직업 줄은 ClassTable::Load 가 기동 때 있음을 보장한다.
+    [[nodiscard]] const ClassSpec& ClassSpecFor(const Common::PlayerId playerId, const Common::ECharacterClass characterClass)
+    {
+        const auto& data = GetGameData();
+        if (const auto* const spec = data.Get<ClassSpec>(characterClass); spec != nullptr)
+        {
+            return *spec;
+        }
+        LOG.Error(ELogCategory::Zone, "입장 패킷의 직업이 classes.csv 에 없다 -- 기본 직업으로 들인다")
+            .KV("PlayerId", playerId).KV("ClassId", std::to_underlying(characterClass));
+        return *data.Get<ClassSpec>(Common::kDefaultClass);
+    }
+}
+
 ZoneProcessor::ZoneProcessor(Zone::SPtr zone)
     : _zone(std::move(zone))
 {
@@ -75,7 +95,8 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
 
         player = std::make_shared<Player>(_zone->GetWorldLink(), clientSessionId, playerId,
                                           _zone->GetZoneId(), packet.head.x, packet.head.y,
-                                          std::move(mailBox), packet.currencies, std::move(packet.items));
+                                          std::move(mailBox), packet.currencies, std::move(packet.items),
+                                          ClassSpecFor(playerId, packet.characterClass));
 
         // **입장 통지를 넣기 전에 보낸다.** 넣는 순간 다음 틱이 이 사람을 격자에 올리고 둘레를 출현 통지로
         // 보내는데, 그게 입장 통지보다 먼저 도착하면 클라이언트가 입장 통지에서 시야를 비워 버린다.
@@ -86,6 +107,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
 
     LOG.Info(ELogCategory::Zone, "플레이어 입장")
         .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId)
+        .KV("Class", Common::ClassKeyOf(player->GetClassSpec().classId))
         .KV("Population", _zone->Units().GetPlayerCount());
 }
 

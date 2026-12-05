@@ -113,7 +113,7 @@ public:
     // 처음 보는 사람에게 보낼 모습(Z2CUnitAppear 한 줄).
     [[nodiscard]] virtual Common::UnitAppearInfo Describe() const;
 
-    // 종류 안의 모양(UnitAppearInfo::variant). 몬스터는 종류 번호, 기본은 0.
+    // 종류 안의 모양(UnitAppearInfo::variant). 몬스터는 종류 번호, 플레이어는 직업, 룻은 아이템 종류, 기본은 0.
     [[nodiscard]] virtual uint8_t GetVariant() const noexcept { return 0; }
 
     // **TICK 레인에서, 다른 유닛들과 동시에 불린다**(UnitContainer::Tick 이 병렬로 돈다).

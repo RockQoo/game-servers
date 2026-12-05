@@ -41,6 +41,7 @@
     <ClCompile Include="MailPurchaseTest.cpp" />
     <ClCompile Include="AoiGridTest.cpp" />
     <ClCompile Include="BoundaryCombatTest.cpp" />
+    <ClCompile Include="ClassTableTest.cpp" />
     <ClCompile Include="CombatTest.cpp" />
     <ClCompile Include="GameDataTest.cpp" />
     <ClCompile Include="GhostTest.cpp" />
@@ -55,6 +56,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestUnitOfWork.h" />
+    <ClInclude Include="TestClasses.h" />
     <ClInclude Include="$(RepoRoot)Server\Tests\SessionTap.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

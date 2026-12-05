@@ -27,7 +27,6 @@ public partial class WorldScreen : Node, IPacketScreen
     /// <summary>서버 좌표 1 = 0.25m. 존 한 변(100)이 25m가 된다.</summary>
     private const float WorldScale = 0.25f;
 
-    private const float MoveSpeed = 30f;             // 서버 단위/초. 존 가운데에서 경계까지 3초 남짓
     private const double MoveSendInterval = 0.05;    // 이동 패킷 최대 주기
     private const double HeartbeatInterval = 1.0;    // 서 있어도 좌표를 다시 알리는 주기
     private const double PingInterval = 1.0;
@@ -36,7 +35,6 @@ public partial class WorldScreen : Node, IPacketScreen
     private const float LootDetourRange = 25f;       // 자동 순회가 길을 벗어나 주우러 가는 거리
     private const double ViewRefreshGrace = 0.5;     // 존이 바뀐 뒤 새 존이 다시 보내 주기를 기다리는 시간(그 뒤 안 온 것은 지운다)
     private const float CharacterHeight = 1.7f;
-    private const int PlayerMaxHp = 100;              // 서버 Common::kPlayerMaxHp
 
     private static readonly Color[] ZoneColors =
         [new("#5e8f57"), new("#7a9a4f"), new("#4d8a74"), new("#6c8a5a")];
@@ -44,6 +42,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private readonly Main main_;
     private readonly LoginInfo login_;
+    private readonly ClassSpec myClass_;   // 내 직업(classes.csv): 최대 HP·이동 속도(단위/초)·기본 공격·모델
     private readonly Dictionary<long, Remote> others_ = [];
     private readonly Dictionary<long, (LootView View, float X, float Y, ItemType Type)> loots_ = [];
     private readonly Dictionary<long, double> pickupSentAt_ = [];
@@ -71,7 +70,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private bool entered_;
     private long myId_;
-    private int myHp_ = 100;
+    private int myHp_;   // 생성자가 직업의 최대 HP 로 채운다
     private double autoAttackAt_;
     private int attacksSent_;
     private int hits_;
@@ -117,6 +116,8 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         main_ = main;
         login_ = login;
+        myClass_ = ClassOf((byte)login.Class) ?? GameData.Instance.Get<ClassSpec>((uint)CharacterClass.Knight)!.Value;
+        myHp_ = myClass_.MaxHp;
         tour_ = main.Options.Tour;
         pvp_ = main.Options.Pvp;
     }
@@ -139,7 +140,7 @@ public partial class WorldScreen : Node, IPacketScreen
         BuildGround(world, main_.Models);
         aoi_ = new AoiOverlay(WorldScale) { Visible = main_.Options.Aoi };
         world.AddChild(aoi_);
-        combat_ = new CombatOverlay(WorldScale);
+        combat_ = new CombatOverlay(WorldScale, myClass_);
         world.AddChild(combat_);
         actors_ = new Node3D();
         world.AddChild(actors_);
@@ -148,7 +149,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
         hud_ = new Hud(this, main_, login_);
         AddChild(hud_);
-        hud_.AddSystemLine($"{login_.Name}(으)로 로그인했습니다. 존 배정을 기다립니다...");
+        hud_.AddSystemLine($"{login_.Name}({myClass_.Name})(으)로 로그인했습니다. 기본 공격은 {myClass_.AttackName}({(myClass_.Attack == Skill.Melee ? 1 : 2)}). 존 배정을 기다립니다...");
         main_.Summary = () => entered_ ? BuildSummary() : null;
         UpdateCamera(1f);
     }
@@ -287,11 +288,11 @@ public partial class WorldScreen : Node, IPacketScreen
             // 서버는 입장 존의 한가운데에 세운다(World의 ZoneLinkRegistry::FindEntryPoint).
             entered_ = true;
             (x_, y_) = ZoneLayout.CenterOf(zoneId);
-            mine_ = new CharacterView(main_.Models.Create(ModelLibrary.CharacterFor(playerId), CharacterHeight),
+            mine_ = new CharacterView(main_.Models.Create(myClass_.Model, CharacterHeight),
                 CharacterHeight, MyLabel(), UiKit.Accent, mine: true);
             actors_.AddChild(mine_);
             mine_.Place(ToWorld(x_, y_));
-            mine_.SetHp(myHp_, PlayerMaxHp);
+            mine_.SetHp(myHp_, myClass_.MaxHp);
             hud_.AddSystemLine($"존 {zoneId}에 입장했습니다 ({ZoneLayout.ProcessOf(zoneId)}).");
             hud_.Toast($"존 {zoneId}", ZoneLayout.ProcessOf(zoneId));
             Main.Log($"입장 zone={zoneId} player={playerId}");
@@ -371,13 +372,15 @@ public partial class WorldScreen : Node, IPacketScreen
             var monster = unit.Kind == UnitKind.Monster;
             var look = GameData.Instance.Get<MonsterLook>(unit.Variant) ?? MonsterLook.Unknown(unit.Variant);   // monsters.csv 의 이름·모델·키
             var height = monster ? look.Height : CharacterHeight;
-            var model = monster ? look.Model : ModelLibrary.CharacterFor(unit.UnitId);
+            // 플레이어의 variant 는 직업(classes.csv id). 모르는 직업이면(옛 서버) 예전처럼 id 로 모델을 고른다.
+            var playerClass = monster ? null : ClassOf(unit.Variant);
+            var model = monster ? look.Model : playerClass?.Model ?? ModelLibrary.CharacterFor(unit.UnitId);
             Color? personal = monster ? null : ModelLibrary.ColorFor(unit.UnitId);
             var view = new CharacterView(main_.Models.Create(model, height), height, string.Empty,
                 personal ?? UiKit.Danger, mine: false, ringColor: personal);
             actors_.AddChild(view);
             view.Place(ToWorld(unit.X, unit.Y));
-            other = new Remote(view, unit.Kind, monster ? look.Name : $"#{unit.UnitId % 10000}");
+            other = new Remote(view, unit.Kind, monster ? look.Name : $"#{unit.UnitId % 10000}{ClassTag(playerClass)}");
             others_[unit.UnitId] = other;
 
             if (monster ? monstersSeen_.Add(unit.UnitId) : othersSeen_.Add(unit.UnitId))
@@ -707,8 +710,8 @@ public partial class WorldScreen : Node, IPacketScreen
                 {
                     var distance = MathF.Sqrt(((s.To.X - s.From.X) * (s.To.X - s.From.X)) + ((s.To.Y - s.From.Y) * (s.To.Y - s.From.Y)));
                     judged = across
-                        ? $" · 서버 판정 거리 {distance:F1} (사거리 {Skills.RangeOf(skill):F0} + 경계 여유 {Skills.GhostRangeSlack:F0}, 존 {ZoneLayout.ZoneIdOf(s.To.X, s.To.Y)})"
-                        : $" · 서버 판정 거리 {distance:F1} (사거리 {Skills.RangeOf(skill):F0})";
+                        ? $" · 서버 판정 거리 {distance:F1} (사거리 {myClass_.AttackRange:F0} + 경계 여유 {Skills.GhostRangeSlack:F0}, 존 {ZoneLayout.ZoneIdOf(s.To.X, s.To.Y)})"
+                        : $" · 서버 판정 거리 {distance:F1} (사거리 {myClass_.AttackRange:F0})";
                 }
 
                 hud_.AddSystemLine(targetHp == 0 ? $"{who}에게 {damage} 피해, 쓰러뜨렸습니다.{judged}" : $"{who}에게 {damage} 피해 (남은 HP {targetHp}){judged}");
@@ -723,7 +726,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             myHp_ = targetHp;
             mine_!.DisplayName = MyLabel();
-            mine_.SetHp(myHp_, PlayerMaxHp);
+            mine_.SetHp(myHp_, myClass_.MaxHp);
             if (targetHp == 0)
             {
                 deaths_++;
@@ -742,7 +745,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             myHp_ = hp;
             mine_!.DisplayName = MyLabel();
-            mine_.SetHp(myHp_, PlayerMaxHp);
+            mine_.SetHp(myHp_, myClass_.MaxHp);
             return;
         }
 
@@ -757,16 +760,28 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private CharacterView? ViewOf(long unitId) => unitId == myId_ ? mine_ : others_.GetValueOrDefault(unitId)?.View;
 
-    private string MyLabel() => $"{login_.Name}  HP {myHp_}";
+    private string MyLabel() => $"{login_.Name}{ClassTag(myClass_)}  HP {myHp_}";
+
+    private static ClassSpec? ClassOf(byte classId) => GameData.Instance.Get<ClassSpec>(classId);
+
+    /// <summary>머리 위 이름 옆의 직업 표시(" [기사]"). 모르면 빈 문자열.</summary>
+    private static string ClassTag(ClassSpec? spec) => spec is { } known ? $" [{known.Name}]" : string.Empty;
 
     /// <summary>
-    /// 사거리 안의 가장 가까운 산 몬스터에게, 쓸 수 있는 기술로 공격을 보낸다. 판정은 서버가 한다 --
-    /// 여기서 거르는 것은 사거리 밖·쿨다운 중처럼 보내 봐야 거절될 것뿐이다.
+    /// 사거리 안의 가장 가까운 산 몬스터에게 내 직업의 기본 공격을 보낸다. 판정은 서버가 한다 --
+    /// 여기서 거르는 것은 사거리 밖·쿨다운 중·직업에 없는 기술처럼 보내 봐야 거절될 것뿐이다.
     /// </summary>
     private void TryAttackNearest(Skill? only = null)
     {
         if (myHp_ <= 0 || main_.Link is not { Connected: true } link)
         {
+            return;
+        }
+
+        // 직업마다 기본 공격 하나다(classes.csv). 다른 키(기사의 2, 마법사의 1)는 알리기만 한다.
+        if (only is { } pressed && pressed != myClass_.Attack)
+        {
+            hud_.AddSystemLine($"{myClass_.Name}의 기본 공격은 {myClass_.AttackName}({(myClass_.Attack == Skill.Melee ? 1 : 2)})입니다.");
             return;
         }
 
@@ -794,10 +809,10 @@ public partial class WorldScreen : Node, IPacketScreen
             return;
         }
 
-        Skill[] order = only is { } fixedSkill ? [fixedSkill] : [Skill.Melee, Skill.Ranged];
+        Skill[] order = [myClass_.Attack];
         foreach (var skill in order)
         {
-            var target = candidates.FirstOrDefault(candidate => candidate.Distance <= Skills.RangeOf(skill) + candidate.Slack);
+            var target = candidates.FirstOrDefault(candidate => candidate.Distance <= myClass_.AttackRange + candidate.Slack);
             if (target.Key == 0)
             {
                 if (manual)
@@ -805,7 +820,7 @@ public partial class WorldScreen : Node, IPacketScreen
                     var name = skill == Skill.Melee ? "근거리" : "원거리";
                     var what = nearest.Kind == UnitKind.Player ? "플레이어" : "몬스터";
                     var slack = nearest.Slack > 0 ? $" + 경계 여유 {nearest.Slack:F0}" : string.Empty;
-                    hud_.AddSystemLine($"{name} 사거리({Skills.RangeOf(skill):F0}{slack}) 밖입니다. 가장 가까운 {what}까지 {nearest.Distance:F1}");
+                    hud_.AddSystemLine($"{name} 사거리({myClass_.AttackRange:F0}{slack}) 밖입니다. 가장 가까운 {what}까지 {nearest.Distance:F1}");
                 }
 
                 continue;
@@ -823,7 +838,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
             link.Send(PacketId.C2ZAttack, Packets.Attack(target.Key, skill));
             hud_.CountSent();
-            skillReadyAt_[(int)skill] = Now + Skills.CooldownOf(skill);
+            skillReadyAt_[(int)skill] = Now + myClass_.AttackCooldown;
             attacksSent_++;
             return;
         }
@@ -1004,7 +1019,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             // --goto=x,y: 그 자리까지 걸어가 멈춘다. 도착한 뒤에는 손으로 움직일 수 있다.
             var toPoint = new Vector2(point.X - x_, point.Y - y_);
-            if (toPoint.Length() <= MoveSpeed * dt)
+            if (toPoint.Length() <= myClass_.MoveSpeed * dt)
             {
                 (x_, y_) = point;   // 마지막 한 걸음은 딱 맞춰 선다(넘어가 되돌아오며 떨지 않게)
                 moveDirty_ = true;
@@ -1027,7 +1042,7 @@ public partial class WorldScreen : Node, IPacketScreen
             return;
         }
 
-        direction = direction.Normalized() * MoveSpeed * dt;
+        direction = direction.Normalized() * myClass_.MoveSpeed * dt;
         // 월드 밖 좌표는 맡는 존이 없어서 서버가 이동을 처리할 곳을 못 찾는다. 처음부터 못 나가게 막는다.
         const float edge = 0.01f;
         x_ = Math.Clamp(x_ + direction.X, edge, ZoneLayout.WorldMaxX - edge);
@@ -1069,7 +1084,7 @@ public partial class WorldScreen : Node, IPacketScreen
     }
 
     private string BuildSummary() =>
-        $"zones={string.Join(">", zonesVisited_)} handoffs={handoffs_} othersSeen={othersSeen_.Count} " +
+        $"class={myClass_.Key} maxHp={myClass_.MaxHp} zones={string.Join(">", zonesVisited_)} handoffs={handoffs_} othersSeen={othersSeen_.Count} " +
         $"chats={chatsReceived_} rttMs={rttMs_:F1} serverConfirmed={(!float.IsNaN(serverX_)).ToString().ToLowerInvariant()} " +
         $"monstersSeen={monstersSeen_.Count} ghostsSeen={ghostsSeen_.Count} attacks={attacksSent_} hits={hits_} hitsAcross={hitsAcross_} kills={kills_} deaths={deaths_} " +
         $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +

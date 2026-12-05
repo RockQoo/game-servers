@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "Data/GameData.h"
+#include "TestClasses.h"
 
 #include "Server/Core/Src/Base/CoreException.h"
 
@@ -24,7 +25,7 @@ namespace
 
         static void Load(const std::string_view monsters, const std::string_view spawns)
         {
-            GameData::LoadFromText(kZones, monsters, spawns);
+            GameData::LoadFromText(kZones, monsters, spawns, TestSupport::kTestClassesCsv);
         }
     };
 
