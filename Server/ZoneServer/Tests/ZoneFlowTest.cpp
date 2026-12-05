@@ -80,6 +80,12 @@ namespace
                                                    const std::vector<byte>& payload)
             {
                 Drain();   // 그 앞에 링크로 나간 것을 먼저 적는다
+                // 훅은 제품 코드(Zone::FanoutTo) 안에서 불려 실패를 위로 넘기지 못한다. Drain 이 실패했으면 더 쌓지 않고 끝내고,
+                // 실패는 훅을 부르는 문장(FromWorld 의 OnMessage, Tick 의 Zone::Tick)을 감싼 ASSERT_NO_FATAL_FAILURE 가 잡는다.
+                if (HasFatalFailure())
+                {
+                    return;
+                }
                 for (const auto target : targets)
                 {
                     _timeline.push_back(Event{Event::ESource::Fanout, target, packetId, payload});
@@ -99,7 +105,8 @@ namespace
                 .playerId = Common::PlayerId{playerId},
                 .payload = payload,
             });
-            _processor.OnMessage(message);
+            // 입장 처리 중에도 팬아웃 훅이 Drain 을 부르므로(되돌아온 입장의 전체 시야) 처리 자체도 감싼다.
+            ASSERT_NO_FATAL_FAILURE(_processor.OnMessage(message));
             ASSERT_NO_FATAL_FAILURE(Drain());
         }
 
@@ -139,7 +146,8 @@ namespace
 
         // 링크로 나간 것을 타임라인에 옮긴다. 프레임을 풀지 못하면 치명적 실패다(남은 프레임은 타임라인에 오르지 않는다):
         // 이것을 부르는 받침 함수(FromWorld·Enter·Leave·Tick)는 모두 ASSERT_NO_FATAL_FAILURE 로 받아 위로 넘기고,
-        // TC 도 그것들을 감싸 깨진 타임라인으로 다음 단언을 돌리지 않는다.
+        // TC 도 그것들을 감싸 깨진 타임라인으로 다음 단언을 돌리지 않는다. 생성자의 팬아웃 훅도 Drain 을 부르지만 제품 코드
+        // 안에서 불려 넘기지 못한다 -- 훅은 실패 뒤 더 쌓지 않고, 훅을 부르는 문장(OnMessage·Zone::Tick)을 감싸 잡는다.
         void Drain()
         {
             for (const auto& frame : _tap.Take(_worldSession))

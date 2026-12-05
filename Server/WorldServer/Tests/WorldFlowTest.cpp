@@ -475,6 +475,48 @@ namespace
         }
     }
 
+    // 접속 중에 존 링크가 끊기고 같은 존이 새 연결로 다시 등록된 뒤, 옛 프로세스에 있던 사람이 접속을 끊었다(리뷰 C1-01).
+    // 위 두 DISABLED TC 와 달리 끊김 처리 때 퇴장 중이 아니어서 대신 만든 퇴장 완료가 없다 -- 퇴장 완료는 새 존 연결에서만 온다.
+    //
+    // 기대: 새 존의 인원은 0 이다(그 사람은 새 존에 들어간 적이 없다).
+    // 실제(버그): ZoneRegistry::Add 가 같은 키를 덮어쓰며 인원 카운터를 0 으로 새로 만든다. RemoveZoneLink 는 퇴장 중인 사람만
+    //       정리하므로 접속 중이던 사람은 존 키(존 1)를 든 채 남는다. 접속을 끊으면 HandleClientDisconnected 가 Find(키)로 새 연결을
+    //       찾아 W2ZLeaveZone 을 보내고, 새 존 프로세스는 모르는 사람에게도 퇴장 완료로 답한다(ZoneFlowTest
+    //       LeaveForSomeoneNotInTheZoneIsStillAnswered). 그 응답은 지금 존의 연결에서 왔으므로 HandleLeaveZoneDone 이 받아
+    //       ReleaseZone 이 새 카운터를 0 -> -1 로 줄인다. PickChannel 이 그만큼 정원을 넘겨 받고 한산한 채널 고르기도 기운다.
+    //       Add 주석의 "이전 프로세스의 사람들은 그 연결이 끊길 때 퇴장 처리됐다"는 접속 중인 사람에게는 맞지 않는다.
+    TEST_F(WorldFlowTest, DISABLED_RestartedZonePopulationStaysZeroWhenAnOldOccupantLeaves)
+    {
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, kPlayer, "flow_link_e"));
+        ASSERT_EQ(Population(ZoneId{1}), 1);
+
+        ZoneLinkCloses(_zone1);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_TRUE(Player(kClient) && !Player(kClient)->IsLeaving()) << "접속 중인 사람은 링크가 끊겨도 남는다";
+
+        const auto restarted = _tap.Make();
+        RegisterZone(restarted, ZoneId{1}, 0.0f);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto registered = _zoneRegistry->Find(ZoneKey{ZoneId{1}, Common::kFirstChannel});
+        ASSERT_TRUE(registered.has_value());
+        ASSERT_EQ(registered->zoneSession, restarted);
+        ASSERT_EQ(registered->Population(), 0) << "재등록은 인원을 0 부터 센다";
+
+        ClientDisconnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_EQ(LeaveReasons(TakeZoneStream(restarted)), (std::vector{Common::ELeaveReason::Disconnect}))
+            << "퇴장 지시가 새 존 연결로 간다";
+
+        // 새 존 프로세스의 실제 답(모르는 사람에게도 퇴장 완료)을 새 연결로 보낸다.
+        ZoneSendsFor(restarted, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_EQ(Player(kClient), nullptr) << "퇴장 완료가 받아들여져 캐시가 지워졌다(이 경로는 막히지 않는다)";
+
+        const auto after = _zoneRegistry->Find(ZoneKey{ZoneId{1}, Common::kFirstChannel});
+        ASSERT_TRUE(after.has_value());
+        EXPECT_EQ(after->Population(), 0) << "새 존에 들어간 적 없는 사람의 퇴장이 새 카운터를 줄였다";
+    }
+
     // ── 6. 주인(owner) 고르기 -- BASIC 레인 여럿 ─────────────────────────────────
     // 위 TC 들은 레인이 하나라 2단 수신이 주인을 잘못 골라도(예: 사람 단위 봉투를 링크 세션 id 로 넣기) 같은 레인이라
     // 통과한다. 여기서는 BASIC 레인을 여럿 띄우고, 단계마다 Pump 로 끝낸 뒤 레인별로 들어온 메시지 수를 본다.
