@@ -220,6 +220,21 @@ namespace
                     ::testing::ExitedWithCode(kDeadlocked), "");
     }
 
+    // 만나는 시점을 맞추지 않아도 걸린다: 같은 식을 그냥 되풀이만 해도 2초 안에 교착한다(2026-12-05 5번 중 5번).
+    // 위 두 테스트의 barrier 는 타이밍을 고정해 매번 확실히 재현하려는 것이지, 교착의 조건이 아니다.
+    TEST(RwLockedDeathTest, ReadAndWriteProxiesInOneExpressionDeadlockEvenWithoutMeeting)
+    {
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+        EXPECT_EXIT(RunCrossedAndExit([](const RwLocked<Box>& mine, RwLocked<Box>& theirs, std::barrier<>&)
+                    {
+                        for (int32_t i = 0; i < 1'000'000; ++i)
+                        {
+                            (void)mine.RLock()->Plus(theirs.WLock()->Get());
+                        }
+                    }),
+                    ::testing::ExitedWithCode(kDeadlocked), "");
+    }
+
     // 대조: 같은 일을 문장 둘로 나누면 만날 때 아무것도 쥐고 있지 않아 끝난다.
     TEST(RwLockedDeathTest, SameWorkSplitIntoTwoStatementsFinishes)
     {

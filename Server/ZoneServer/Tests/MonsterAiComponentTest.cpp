@@ -46,6 +46,11 @@ namespace
 
         int32_t AttackArea(const Common::ESkill, const Common::SkillSpec& spec) override
         {
+            ++areaAsks;
+            if (areaOnCooldown)
+            {
+                return 0;
+            }
             const bool inside = playerPresent && playerAlive && std::hypot(player.x - self.x, player.y - self.y) <= spec.range;
             areaAttacks += inside ? 1 : 0;
             return inside ? 1 : 0;
@@ -64,6 +69,8 @@ namespace
         Common::ESkill lastSkill{};
         Common::SkillSpec lastSpec{};
         int32_t areaAttacks{};
+        int32_t areaAsks{};             // AttackArea 를 부른 횟수(맞혔든 아니든)
+        bool areaOnCooldown{false};     // 존이 "쿨다운이라 0명"이라고 답하는 척
         std::vector<std::pair<UnitId, float>> calls;
         float hpRatio{1.0f};
         // 0 이 되면 FindNearestPlayer 가 없다고 답한다(음수 = 제한 없음). 병렬 틱에서 플레이어가 그 사이 떠난 경우.
@@ -316,6 +323,24 @@ namespace
 
         _world.player = {_world.self.x + 8.0f, _world.self.y};   // 어그로(12) 안, 사거리(5) 밖
         EXPECT_EQ(Step(), EMonsterActivity::Chase) << "순찰 중에도 어그로 반경 안이면 쫓는다";
+    }
+
+    // 리뷰 C1-08(사실, 2026-12-05 TC: 20틱 중 20번): 광폭화 보스가 광역 쿨다운 중에도 틱마다 AttackArea 를 불러 Near 목록과
+    // 대상 벡터를 새로 만든다(쿨다운은 RequestArea 맨 끝에서야 본다). 사용자 결정으로 3단계 skills.csv 때 광역을 독립 기술로
+    // 바꾸며 쿨다운을 먼저 보게 고친다 -- 그때 DISABLED_ 를 뗀다.
+    TEST_F(MonsterAiKindTest, DISABLED_EnragedBossDoesNotAskForTheSlamWhileItCoolsDown)
+    {
+        Make(EMonsterAi::Boss);
+        _world.player = {54.0f, 50.0f};
+        _world.hpRatio = 0.4f;
+        EXPECT_EQ(Step(), EMonsterActivity::Slam);
+        _world.areaOnCooldown = true;
+        _world.areaAsks = 0;
+        for (int32_t tick = 0; tick < 20; ++tick)
+        {
+            Step();
+        }
+        EXPECT_EQ(_world.areaAsks, 0) << "쿨다운 중 광역을 물은 횟수";
     }
 
     TEST_F(MonsterAiKindTest, BossEnragesBelowHalfHpAndSlamsAround)
