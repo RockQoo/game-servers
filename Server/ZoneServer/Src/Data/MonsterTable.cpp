@@ -1,8 +1,6 @@
 #include "pch.h"
 #include "Data/MonsterTable.h"
 
-#include "Data/ZoneTable.h"
-
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
@@ -39,29 +37,12 @@ namespace
         }
         return found->second;
     }
-
-    [[noreturn]] void Fail(const std::string& message)
-    {
-        throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, message);
-    }
 }
 
-MonsterTable MonsterTable::Load(const std::string& monstersPath, const std::string& spawnsPath, const ZoneTable& zones)
+void MonsterTable::Load(const Core::CsvFile& file)
 {
-    return Build(Core::CsvFile::Load(monstersPath), Core::CsvFile::Load(spawnsPath), zones);
-}
-
-MonsterTable MonsterTable::Parse(const std::string_view monstersCsv, const std::string_view spawnsCsv, const ZoneTable& zones)
-{
-    return Build(Core::CsvFile::Parse(monstersCsv, "monsters.csv"), Core::CsvFile::Parse(spawnsCsv, "spawns.csv"), zones);
-}
-
-MonsterTable MonsterTable::Build(const Core::CsvFile& monsters, const Core::CsvFile& spawns, const ZoneTable& zones)
-{
-    MonsterTable table;
-
-    table._monsters.reserve(monsters.Rows().size());
-    for (const auto& row : monsters.Rows())
+    _monsters.reserve(file.Rows().size());
+    for (const auto& row : file.Rows())
     {
         const MonsterSpec spec{
             .templateId = static_cast<Common::MonsterTemplateId>(row.Int("id", 1, 255)),
@@ -73,76 +54,20 @@ MonsterTable MonsterTable::Build(const Core::CsvFile& monsters, const Core::CsvF
                                       static_cast<int32_t>(row.Int("damage", 0, 100'000))},
             .dropGold = static_cast<int32_t>(row.Int("gold", 0, 1'000'000)),
             .dropItem = ParseItem(row),
-            .ai = ParseAi(monsters, row),
+            .ai = ParseAi(file, row),
         };
-        if (table.Find(spec.templateId))
+        if (Find(spec.templateId))
         {
-            Fail(std::format("{} id {} 가 겹친다", row.Where("id"), spec.templateId));
+            throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument,
+                                      std::format("{} id {} 가 겹친다", row.Where("id"), spec.templateId));
         }
-        table._monsters.push_back(spec);
+        _monsters.push_back(spec);
     }
-    std::ranges::sort(table._monsters, {}, &MonsterSpec::templateId);
-
-    // 행 주소는 여기서부터 바뀌지 않는다(위에서 다 넣었다).
-    for (const auto& row : spawns.Rows())
-    {
-        const auto zoneId = Common::ZoneId{static_cast<uint32_t>(row.Int("zone", 1, 10'000))};
-        if (!zones.Find(zoneId))
-        {
-            Fail(std::format("{} zones.csv 에 없는 존 {}", row.Where("zone"), zoneId.Value()));
-        }
-        const auto id = static_cast<Common::MonsterTemplateId>(row.Int("monster", 1, 255));
-        const auto* const spec = table.Find(id);
-        if (!spec)
-        {
-            Fail(std::format("{} monsters.csv 에 없는 id {}", row.Where("monster"), id));
-        }
-        const auto count = row.Int("count", 1, kMaxPerZone);
-        int64_t zoneTotal = count;
-        for (const auto& earlier : table._spawns)
-        {
-            zoneTotal += earlier.zoneId == zoneId ? earlier.count : 0;
-        }
-        if (zoneTotal > kMaxPerZone)
-        {
-            Fail(std::format("{} 존 {} 의 몬스터가 {} 를 넘는다", row.Where("count"), zoneId.Value(), kMaxPerZone));
-        }
-        table._spawns.push_back(SpawnRow{zoneId, spec, static_cast<int32_t>(count)});
-    }
-    return table;
+    std::ranges::sort(_monsters, {}, &MonsterSpec::templateId);
 }
 
 const MonsterSpec* MonsterTable::Find(const Common::MonsterTemplateId id) const noexcept
 {
     const auto found = std::ranges::find(_monsters, id, &MonsterSpec::templateId);
     return found != _monsters.end() ? &*found : nullptr;
-}
-
-std::vector<const MonsterSpec*> MonsterTable::SpawnListFor(const Common::ZoneId zoneId) const
-{
-    // 그 존의 줄마다 남은 수를 들고 한 마리씩 돌아가며 꺼낸다.
-    std::vector<std::pair<const MonsterSpec*, int32_t>> left;
-    for (const auto& row : _spawns)
-    {
-        if (row.zoneId == zoneId)
-        {
-            left.emplace_back(row.spec, row.count);
-        }
-    }
-
-    std::vector<const MonsterSpec*> order;
-    for (bool any = true; any;)
-    {
-        any = false;
-        for (auto& [spec, count] : left)
-        {
-            if (count > 0)
-            {
-                order.push_back(spec);
-                --count;
-                any = true;
-            }
-        }
-    }
-    return order;
 }

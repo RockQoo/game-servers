@@ -100,6 +100,9 @@
     <ClInclude Include="Src\Data\MonsterTable.h">
       <Filter>Data</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Data\SpawnTable.h">
+      <Filter>Data</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Data\ZoneTable.h">
       <Filter>Data</Filter>
     </ClInclude>
@@ -209,6 +212,9 @@
       <Filter>Data</Filter>
     </ClCompile>
     <ClCompile Include="Src\Data\MonsterTable.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Data\SpawnTable.cpp">
       <Filter>Data</Filter>
     </ClCompile>
     <ClCompile Include="Src\Data\ZoneTable.cpp">

@@ -15,7 +15,8 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 // 존 격자는 서버·클라이언트와 같은 Data/zones.csv 에서 읽는다. 틀리거나 없으면 봇을 띄우지 않는다.
 try
 {
-    GameClient.Net.ZoneLayout.Load(Path.Combine(options.DataDir, "zones.csv"));
+    GameClient.Net.ZoneLayout.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "zones.csv")));
+    GameClient.Net.ZoneLayout.PostLoad();
 }
 catch (InvalidDataException ex)
 {

@@ -338,7 +338,7 @@ public partial class WorldScreen : Node, IPacketScreen
         if (!others_.TryGetValue(unit.UnitId, out var other))
         {
             var monster = unit.Kind == UnitKind.Monster;
-            var look = main_.Monsters.Find(unit.Variant);   // monsters.csv 의 이름·모델·키
+            var look = GameData.Instance.Get<MonsterLook>(unit.Variant) ?? MonsterLook.Unknown(unit.Variant);   // monsters.csv 의 이름·모델·키
             var height = monster ? look.Height : CharacterHeight;
             var model = monster ? look.Model : ModelLibrary.CharacterFor(unit.UnitId);
             Color? personal = monster ? null : ModelLibrary.ColorFor(unit.UnitId);

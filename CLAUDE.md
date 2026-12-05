@@ -85,13 +85,16 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
   `Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
-  **CSV를 읽는 곳은 모두 "읽기 → 검사 → 띄우기"다**(2026-12-05 사용자 결정): 서버는 `Data/GameData::Preload`, 클라이언트는
-  `Game/GameData.Preload`(StressBot은 `ZoneLayout.Load`)가 화면·네트워크보다 먼저 표를 전부 읽고 표 사이 참조까지 검사한다
-  (spawns의 존은 zones에, 몬스터는 monsters에, 클라이언트는 모델 파일까지). 틀리면 파일:줄과 함께 종료 코드 1로 뜨지 않는다.
+  **데이터 테이블은 전역 GameData 하나, Load → PostLoad 두 단계다**(2026-12-05 사용자 결정, CSV를 읽는 곳은 모두 이 모양):
+  서버 `Data/GameData::Load(dir)`, 클라이언트 `Game/GameData.Load(dir)`(StressBot은 `ZoneLayout.Load`+`PostLoad`)를 화면·네트워크보다
+  먼저 부른다. **Load** = 표마다 형식·범위·같은 표 안의 겹침, **PostLoad** = 다 읽은 뒤 표 사이 참조 검사(spawns의 존·몬스터, 클라이언트는
+  모델 파일)와 2차 가공(존 좌표 범위, 존별 스폰 순서 `ZoneSpawnList`). 틀리면 파일:줄과 함께 종료 코드 1로 뜨지 않고 전역은 그대로다.
+  쓰는 쪽은 **`GetGameData()->Get<행 타입>(id)`**(클라이언트 `GameData.Instance.Get<T>(id)`) -- 읽기 전용 const 행, 없으면 nullptr.
+  행 타입 하나 = 표 하나(`using Key = ...`), 없는 표는 컴파일 오류. 서버 GameData는 `static unique_ptr<const GameData>`, 서버 스레드 전에 읽어 잠금 없이 읽는다.
   존 배치는 `Data/zones.csv`(id·column·row·size, 행 0이 위쪽, 빈 칸 없는 격자, 한 변은 시야 칸 25의 배수) → 서버 `Data/ZoneTable`,
-  클라이언트 `Net/ZoneLayout`(Protocol.cs). 실행 인자 담당 존("1,2")도 zones.csv에 있어야 한다. 표를 늘리면 GameData에 읽기·참조 검사를 더한다.
+  클라이언트 `Net/ZoneLayout`(Protocol.cs). 실행 인자 담당 존("1,2")도 zones.csv에 있어야 한다. 표를 늘리면 표 클래스(Load·PostLoad·Find·All) + GameData 멤버·Load·PostLoad·Table() 한 줄씩.
   종류는 `Data/monsters.csv` 한 줄 = `MonsterSpec` 하나(id = `Common::MonsterTemplateId`, 수치·공격·드롭). `Data/MonsterTable`이 기동 때 읽고(틀린 값은
-  `Core::CsvFile`이 파일·줄 번호와 함께 던져 기동을 멈춘다) `ZoneApp`이 존보다 오래 들고 있다(`MonsterSpawner`가 행 주소를 든다). id는 출현 통지의
+  `Core::CsvFile`이 파일·줄 번호와 함께 던져 기동을 멈춘다) 전역 GameData가 프로세스 끝까지 들고 있다(`MonsterSpawner`가 행 주소를 든다). id는 출현 통지의
   `variant`로 가고 클라이언트 `Game/MonsterTable.cs`가 같은 csv에서 이름·모델·키를 고른다. 서버가 안 쓰는 열(key·name·model·height)은 서버가 무시한다.
   드롭은 그 행의 gold·drop_item(`LootSpawner::Drop(const MonsterSpec&)`).
   행동 방식은 `ai` 열(`EMonsterAi`: melee·ranged·coward·pack·patrol·boss, 열이 없으면 melee). 방식마다 트리 하나(`MonsterAiComponent::TreeFor`,

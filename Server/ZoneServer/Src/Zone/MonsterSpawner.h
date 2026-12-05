@@ -36,7 +36,7 @@ public:
     MonsterSpawner(const MonsterSpawner&) = delete;
     MonsterSpawner& operator=(const MonsterSpawner&) = delete;
 
-    // 자리를 하나 만들고 바로 세운다. 존이 뜰 때(레인 시작 전) 부른다. spec 은 MonsterTable 의 행이라 존보다 오래 산다.
+    // 자리를 하나 만들고 바로 세운다. 존이 뜰 때(레인 시작 전) 부른다. spec 은 GameData(전역)의 몬스터 행이라 존보다 오래 산다.
     void AddSlot(const MonsterSpec& spec, const Common::Position home);
 
     // 시체 치우기와 다시 세우기. **TICK 레인에서, 유닛 틱과 전투 적용이 끝난 뒤.**

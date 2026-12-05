@@ -154,6 +154,7 @@ copy /Y "$(RepoRoot)Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Zone\AoiGrid.h" />
     <ClInclude Include="Src\Data\GameData.h" />
     <ClInclude Include="Src\Data\MonsterTable.h" />
+    <ClInclude Include="Src\Data\SpawnTable.h" />
     <ClInclude Include="Src\Data\ZoneTable.h" />
     <ClInclude Include="Src\Monster\BehaviorTree.h" />
     <ClInclude Include="Src\Monster\MonsterAiComponent.h" />
@@ -196,6 +197,7 @@ copy /Y "$(RepoRoot)Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Zone\CombatResolver.cpp" />
     <ClCompile Include="Src\Data\GameData.cpp" />
     <ClCompile Include="Src\Data\MonsterTable.cpp" />
+    <ClCompile Include="Src\Data\SpawnTable.cpp" />
     <ClCompile Include="Src\Data\ZoneTable.cpp" />
     <ClCompile Include="Src\Zone\MonsterSpawner.cpp" />
     <ClCompile Include="Src\Zone\LootSpawner.cpp" />

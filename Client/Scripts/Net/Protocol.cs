@@ -167,7 +167,7 @@ public static class Packets
     }
 
     /// <summary>시야에 들어온 유닛 하나(서버 <c>Common::UnitAppearInfo</c>, 26바이트).</summary>
-    /// <param name="Variant">종류 안의 모습. 몬스터는 monsters.csv 의 id(<see cref="GameClient.Game.MonsterTable"/>), 플레이어는 0.</param>
+    /// <param name="Variant">종류 안의 모습. 몬스터는 monsters.csv 의 id(<see cref="GameClient.Game.MonsterLook"/>), 플레이어는 0.</param>
     public readonly record struct UnitInfo(long UnitId, UnitKind Kind, byte Variant, float X, float Y, int Hp, int MaxHp);
 
     /// <summary>Z2CUnitAppear: 개수(uint16) + UnitInfo 목록.</summary>
@@ -475,8 +475,12 @@ public static class ErrorText
 
 /// <summary>
 /// 존 격자. 저장소 <c>Data/zones.csv</c>를 <b>서버(ZoneServer <c>ZoneTable</c>)와 같은 규칙으로</b> 읽는다 -- 같은 파일이라 화면의
-/// 경계와 실제 핸드오프 지점이 어긋나지 않는다. 쓰기 전에 <see cref="Load"/>로 한 번 읽는다(클라이언트 <c>GameData</c>, StressBot 시작).
-/// 표가 틀리면(id 겹침, 같은 칸에 두 존, 존마다 다른 한 변, 시야 칸 25 의 배수가 아닌 한 변, 격자의 빈 칸) 던진다.
+/// 경계와 실제 핸드오프 지점이 어긋나지 않는다. 서버와 같은 두 단계다(클라이언트 <c>GameData.Load</c>, StressBot 시작):
+/// <list type="bullet">
+/// <item><see cref="Load"/>: 줄마다 형식·범위, 같은 표 안의 겹침(id, 같은 칸에 두 존, 존마다 다른 한 변, 시야 칸 25 의 배수가 아닌 한 변)</item>
+/// <item><see cref="PostLoad"/>: 표 전체를 봐야 아는 것(빈 칸 없는 격자) 검사, 좌표 → 존 격자 만들기. 통과해야 바뀐다</item>
+/// </list>
+/// 틀리면 <see cref="InvalidDataException"/>을 던지고 전에 읽은 배치는 그대로다.
 /// <code>
 ///   y:[200,400)   존 1   존 2      (행 0 이 위쪽)
 ///   y:[0,200)     존 3   존 4
@@ -491,7 +495,14 @@ public static class ZoneLayout
     private static Dictionary<uint, Zone> zones_ = [];
     private static uint[,] grid_ = new uint[0, 0];
 
-    public readonly record struct Zone(uint Id, string Name, int Column, int Row);
+    // Load 가 채우고 PostLoad 가 검사해 넘긴다.
+    private static (string Name, Dictionary<uint, Zone> Zones, float Size)? pending_;
+
+    /// <summary>zones.csv 한 줄.</summary>
+    public readonly record struct Zone(uint Id, string Name, int Column, int Row) : IDataRow
+    {
+        public uint Key => Id;
+    }
 
     public static float ZoneSize { get; private set; }
     public static int ZonesPerRow { get; private set; }
@@ -503,9 +514,10 @@ public static class ZoneLayout
     /// <summary>존 id 오름차순.</summary>
     public static IReadOnlyList<uint> Ids { get; private set; } = [];
 
-    public static void Load(string path) => Apply(CsvTable.Load(path));
+    /// <summary>id → 줄. <c>GameData</c>가 <c>Get&lt;Zone&gt;</c>으로 내준다.</summary>
+    public static IReadOnlyDictionary<uint, Zone> Rows => zones_;
 
-    public static void Apply(CsvTable table)
+    public static void Load(CsvTable table)
     {
         var zones = new Dictionary<uint, Zone>();
         var size = 0f;
@@ -538,16 +550,28 @@ public static class ZoneLayout
             zones[id] = zone;
         }
 
+        pending_ = (table.Name, zones, size);
+    }
+
+    public static void PostLoad()
+    {
+        if (pending_ is not { } pending)
+        {
+            throw new InvalidOperationException("ZoneLayout.Load 전에 PostLoad 를 불렀다");
+        }
+
+        pending_ = null;
+        var (name, zones, size) = pending;
         if (zones.Count == 0)
         {
-            throw new InvalidDataException($"{table.Name} 에 존이 하나도 없다");
+            throw new InvalidDataException($"{name} 에 존이 하나도 없다");
         }
 
         var columns = zones.Values.Max(zone => zone.Column) + 1;
         var rows = zones.Values.Max(zone => zone.Row) + 1;
         if (zones.Count != columns * rows)
         {
-            throw new InvalidDataException($"{table.Name} 격자 {columns}x{rows} 에 빈 칸이 있다(존 {zones.Count}개)");
+            throw new InvalidDataException($"{name} 격자 {columns}x{rows} 에 빈 칸이 있다(존 {zones.Count}개)");
         }
 
         var grid = new uint[columns, rows];

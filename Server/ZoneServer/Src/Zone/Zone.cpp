@@ -515,7 +515,7 @@ void Zone::SpawnMonsters(const std::span<const MonsterSpec* const> monsters)
         const Common::Position home{
             _def.xMin + toCellCenter((static_cast<float>(index % perSide) + 0.5f) * stepX),
             _def.yMin + toCellCenter((static_cast<float>(index / perSide) + 0.5f) * stepY)};
-        // 순서는 MonsterTable::SpawnListFor 가 종류를 번갈아 섞어 둔 그대로다.
+        // 순서는 SpawnTable::ListFor 가 종류를 번갈아 섞어 둔 그대로다.
         _spawner.AddSlot(*monsters[static_cast<size_t>(index)], home);
     }
 

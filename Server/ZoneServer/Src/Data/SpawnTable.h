@@ -1,0 +1,57 @@
+#pragma once
+
+#include "Monster/MonsterAiComponent.h"
+
+#include "Server/Common/Src/Ids.h"
+
+namespace Core
+{
+    class CsvFile;
+}
+
+class GameData;
+
+// 존 하나에 세울 몬스터(spawns.csv 를 존마다 모아 가공한 것). GetGameData()->Get<ZoneSpawnList>(zoneId).
+struct ZoneSpawnList
+{
+    using Key = Common::ZoneId;
+
+    Common::ZoneId zoneId{};
+
+    // 세울 순서대로. 여러 종류면 번갈아 섞는다(spawns.csv 에 고블린 6, 구울 4 면 고블린, 구울, 고블린, 구울, ... 고블린, 고블린)
+    // -- 존을 격자로 채울 때 한 종류가 한쪽에 몰리지 않는다. 행은 MonsterTable 의 것이다.
+    std::vector<const MonsterSpec*> monsters;
+};
+
+// 배치 테이블 Data/spawns.csv. 서버만 읽는다.
+//
+//   존마다 무엇을 몇 마리: zone(zones.csv 의 id), monster(monsters.csv 의 id), count
+//
+// Load     : 줄마다 형식·범위(번호만 읽어 둔다)
+// PostLoad : 표 사이 검사 -- 존은 zones.csv 에, 몬스터는 monsters.csv 에 있어야 하고, 존 하나 합계가 kMaxPerZone 이하.
+//            2차 가공 -- 몬스터 id 를 MonsterTable 행 주소로 잇고, 존마다 세울 순서(ZoneSpawnList)를 미리 만든다.
+class SpawnTable final
+{
+public:
+    void Load(const Core::CsvFile& file);
+    void PostLoad(const GameData& data);
+
+    // 줄이 하나도 없는 존이면 nullptr(몬스터 없이 뜬다).
+    [[nodiscard]] const ZoneSpawnList* Find(const Common::ZoneId zoneId) const noexcept;
+    [[nodiscard]] std::span<const ZoneSpawnList> All() const noexcept { return _lists; }
+
+    // 존 하나에 세울 수 있는 최대 수. 넘으면 입장 지점이 몬스터로 덮인다.
+    static constexpr int64_t kMaxPerZone = 64;
+
+private:
+    struct Row
+    {
+        Common::ZoneId zoneId{};
+        Common::MonsterTemplateId monsterId{};
+        int32_t count{};
+        std::string where;   // "spawns.csv:3" -- PostLoad 의 오류 메시지용
+    };
+
+    std::vector<Row> _rows;              // Load 가 채운다
+    std::vector<ZoneSpawnList> _lists;   // PostLoad 가 만든다. 처음 나온 존 순서
+};

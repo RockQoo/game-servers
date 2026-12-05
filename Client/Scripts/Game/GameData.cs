@@ -4,13 +4,34 @@ using Godot;
 namespace GameClient.Game;
 
 /// <summary>
-/// 기동 전에 읽는 데이터 테이블(저장소 <c>Data/*.csv</c>) 모음. 서버 <c>GameData::Preload</c>와 같은 모양이다:
-/// <b>화면을 띄우기 전에 전부 읽고 서로 맞는지 검사하고</b>, 틀리면 "파일:줄 열" 과 함께 던져 클라이언트가 뜨지 않는다(<c>Main</c>).
-/// 표를 늘리면 여기에 읽기 한 줄과 참조 검사를 더한다.
+/// 데이터 테이블(저장소 <c>Data/*.csv</c>) 모음. 서버 <c>GameData</c>와 같은 모양이다 -- <b>전역 하나</b>라 어디서든 꺼내 쓰고,
+/// 꺼낸 행은 읽기 전용(record struct 값)이다:
+/// <code>
+///   GameData.Instance.Get&lt;MonsterLook&gt;(id)        monsters.csv 한 줄. 없으면 null
+///   GameData.Instance.Get&lt;ZoneLayout.Zone&gt;(id)    zones.csv 한 줄
+///   GameData.Instance.GetAll&lt;MonsterLook&gt;()
+/// </code>
+/// 행 타입 하나 = 표 하나다(<see cref="IDataRow"/>). 없는 표를 Get 하면 던진다.
+/// <para>
+/// 화면을 띄우기 전에 <see cref="Load"/>를 한 번 부른다(<c>Main</c>). 두 단계다: <b>Load</b>(표마다 형식·범위·겹침) →
+/// <b>PostLoad</b>(표 사이·표 밖과 맞춰 보기, 2차 가공). 틀리면 "파일:줄 열" 과 함께 <see cref="InvalidDataException"/>을 던지고
+/// 전역은 그대로다. 표를 늘리면 Load 한 줄, PostLoad 한 줄, tables_ 등록 한 줄을 더한다.
+/// </para>
 /// </summary>
 public sealed class GameData
 {
-    private GameData(MonsterTable monsters) => Monsters = monsters;
+    private static GameData? instance_;
+
+    private readonly Dictionary<Type, object> tables_ = [];
+
+    private GameData()
+    {
+    }
+
+    /// <summary>Load 전에 부르면 던진다(null 을 돌려주지 않는다).</summary>
+    public static GameData Instance => instance_ ?? throw new InvalidOperationException("GameData.Load 전에 Instance 를 불렀다");
+
+    public static bool IsLoaded => instance_ is not null;
 
     /// <summary>
     /// 클라이언트 프로젝트(<c>Client/</c>) 옆의 <c>Data/</c>. Godot 의 res:// 밖이라 절대 경로로 연다 -- 저장소에서 바로 띄우는
@@ -19,15 +40,34 @@ public sealed class GameData
     public static string DefaultDir =>
         Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "Data"));
 
-    /// <summary>몬스터 이름·모델·키.</summary>
-    public MonsterTable Monsters { get; }
-
-    /// <summary>zones.csv(→ <see cref="ZoneLayout"/>), monsters.csv. 틀리면 <see cref="InvalidDataException"/>.</summary>
-    public static GameData Preload(string dataDir)
+    /// <summary>zones.csv(→ <see cref="ZoneLayout"/>), monsters.csv.</summary>
+    public static void Load(string dataDir)
     {
-        ZoneLayout.Load(Path.Combine(dataDir, "zones.csv"));
-        var monsters = MonsterTable.Load(Path.Combine(dataDir, "monsters.csv"),
-            model => ResourceLoader.Exists($"res://Assets/Models/{model}.glb"));
-        return new GameData(monsters);
+        // Load: 표마다 따로.
+        ZoneLayout.Load(CsvTable.Load(Path.Combine(dataDir, "zones.csv")));
+        var monsters = MonsterTable.Load(CsvTable.Load(Path.Combine(dataDir, "monsters.csv")));
+
+        // PostLoad: 다 읽은 뒤.
+        ZoneLayout.PostLoad();
+        monsters.PostLoad(model => ResourceLoader.Exists($"res://Assets/Models/{model}.glb"));
+
+        var data = new GameData();
+        data.tables_[typeof(ZoneLayout.Zone)] = ZoneLayout.Rows;
+        data.tables_[typeof(MonsterLook)] = monsters.Rows;
+        instance_ = data;
     }
+
+    public TRow? Get<TRow>(uint key)
+        where TRow : struct, IDataRow =>
+        Table<TRow>().TryGetValue(key, out var row) ? row : null;
+
+    public IEnumerable<TRow> GetAll<TRow>()
+        where TRow : struct, IDataRow =>
+        Table<TRow>().Values;
+
+    private IReadOnlyDictionary<uint, TRow> Table<TRow>()
+        where TRow : struct, IDataRow =>
+        tables_.TryGetValue(typeof(TRow), out var table)
+            ? (IReadOnlyDictionary<uint, TRow>)table
+            : throw new InvalidOperationException($"GameData 에 없는 표다: {typeof(TRow).Name}");
 }

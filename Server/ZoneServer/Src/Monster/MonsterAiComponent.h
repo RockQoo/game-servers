@@ -22,6 +22,8 @@ enum class EMonsterAi : uint8_t
 // 몬스터 한 종류의 수치. 데이터 테이블 Data/monsters.csv 한 줄이다(Data/MonsterTable).
 struct MonsterSpec
 {
+    using Key = Common::MonsterTemplateId;   // GetGameData()->Get<MonsterSpec>(id)
+
     Common::MonsterTemplateId templateId{1};   // 출현 통지의 variant 로 클라이언트에 간다(같은 csv 로 모델을 고른다)
     int32_t maxHp{60};
     float aggroRadius{12.0f};   // 이 안에 들어온 플레이어를 쫓기 시작한다

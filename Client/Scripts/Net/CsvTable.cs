@@ -3,6 +3,12 @@ using System.Text;
 
 namespace GameClient.Net;
 
+/// <summary>데이터 표 한 줄. <c>GameData.Instance.Get&lt;TRow&gt;(key)</c>로 찾는 열(id)을 밝힌다. 행 타입 하나 = 표 하나.</summary>
+public interface IDataRow
+{
+    uint Key { get; }
+}
+
 /// <summary>
 /// 첫 줄이 열 이름인 CSV 표(<c>Data/*.csv</c>). 서버 <c>Core::CsvFile</c>과 같은 규칙이다: # 줄·빈 줄 건너뜀, "..." 안 쉼표,
 /// "" = ", 맨 앞 BOM 제거, <b>열은 이름으로 찾고 모르는 열은 무시</b>(서버·클라이언트가 같은 파일을 읽어 서로 안 쓰는 열이 섞여 있다).

@@ -3,6 +3,7 @@
 #include "Server/Core/Src/Base/CrashDump.h"
 
 #include "App/ZoneConfig.h"
+#include "Data/GameData.h"
 
 #include "Server/Common/Src/NodeId.h"
 #include "Server/Core/Src/Base/RUID.h"
@@ -11,7 +12,7 @@ namespace
 {
     // "1,2" 같은 콤마 구분 zoneId 목록. 한 프로세스가 존 여러 개를 동시에 맡는다는 걸 보여주는 게 목적이라, 실행 인자
     // 하나로 "이 프로세스가 담당할 존 목록"을 받는다. 존의 좌표 범위는 Data/zones.csv(GameData)가 정하고, 여기서는 번호만 읽는다
-    // -- 표에 없는 번호는 GameData 를 읽은 뒤 main 이 오류로 멈춘다.
+    // -- 표에 없는 번호는 GameData::Load 뒤에 main 이 오류로 멈춘다.
     //
     // **zoneId는 1부터 시작한다.** 0을 비워두는 이유는 "존 없음/미배정"을 값 하나로 나타낼 자리가 필요하기 때문이다 --
     // 클라이언트는 입장 전 zoneId를 0으로 들고 있고, World도 라우팅 대상을 못 찾은 상태를 0으로 구분한다.
@@ -150,15 +151,15 @@ int main(const int argc, char* argv[])
 
         // 서버를 띄우기 전에 데이터 테이블을 전부 읽고 서로 맞는지 검사한다. 틀리면 여기서 던져 뜨지 않는다
         // (파일 이름·줄 번호가 메시지에 있다).
-        auto data = GameData::Preload(config.dataDir);
+        GameData::Load(config.dataDir);
         LOG.Info(ELogCategory::General, "데이터 테이블")
-            .KV("Zones", data.Zones().Zones().size())
-            .KV("MonsterKinds", data.Monsters().GetMonsterCount());
+            .KV("Zones", GetGameData()->GetAll<ZoneDef>().size())
+            .KV("MonsterKinds", GetGameData()->GetAll<MonsterSpec>().size());
 
         // 담당 존은 zones.csv 에 있어야 한다. 좌표 범위는 표에서, 채널은 실행 인자에서.
         for (const auto zoneId : zoneIds)
         {
-            const auto* const def = data.Zones().Find(zoneId);
+            const auto* const def = GetGameData()->Get<ZoneDef>(zoneId);
             if (!def)
             {
                 LOG.Error(ELogCategory::Zone, "zones.csv 에 없는 존을 맡으라고 했다").KV("ZoneId", zoneId);
@@ -168,7 +169,7 @@ int main(const int argc, char* argv[])
             config.zones.back().channel = channel;
         }
 
-        ZoneApp app(std::move(config), std::move(data));
+        ZoneApp app(std::move(config));
         app.Run();
     }
     catch (const std::exception& ex)
