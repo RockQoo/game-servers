@@ -49,6 +49,24 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
         throw std::runtime_error("ghost.route 는 world 또는 off 다: " + ghostRoute);
     }
 
+    const auto killGrant = file.GetString("loot.kill_grant", "all");
+    if (killGrant == "all")
+    {
+        config.killLootGrant = EKillLootGrant::All;
+    }
+    else if (killGrant == "reflect")
+    {
+        config.killLootGrant = EKillLootGrant::Reflect;
+    }
+    else if (killGrant == "off")
+    {
+        config.killLootGrant = EKillLootGrant::Off;
+    }
+    else
+    {
+        throw std::runtime_error("loot.kill_grant 는 all·reflect·off 중 하나다: " + killGrant);
+    }
+
     file.WarnUnusedKeys();
 
     return config;

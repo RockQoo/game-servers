@@ -32,6 +32,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private const double HeartbeatInterval = 1.0;    // 서 있어도 좌표를 다시 알리는 주기
     private const double PingInterval = 1.0;
     private const double AutoAttackInterval = 0.2;   // 자동 공격이 대상을 다시 고르는 주기
+    private const float ReflectNear = 10f;            // --reflect: 몬스터가 이 거리 안에 오면 반사 처치를 켠다(사냥터 몹 어그로 10~12 안)
     private const double StandStillBeforeCast = 0.15; // 자동 공격이 시전 기술을 쓰기 전에 서 있어야 하는 시간(서버 틱 50ms x 3)
     private const double PickupRetryInterval = 0.5;  // 같은 룻에 줍기를 다시 보내기까지(결과를 기다리는 동안)
     private const float LootDetourRange = 25f;       // 자동 순회가 길을 벗어나 주우러 가는 거리
@@ -58,7 +59,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly HashSet<long> ghostsSeen_ = [];   // 내 존이 아닌 곳(경계 너머)에 있을 때 본 유닛
     private readonly HashSet<long> unconfirmed_ = [];  // 존이 바뀐 뒤 새 존이 아직 다시 보내 주지 않은 유닛
     private double unconfirmedUntil_;
-    private readonly double[] skillReadyAt_ = new double[ClassTable.MaxSkills];   // 기술 칸(키 1·2·3)마다 다시 쓸 수 있는 시각
+    private readonly double[] skillReadyAt_ = new double[ClassTable.MaxSkills];   // 기술 칸(키 1·2·3·4)마다 다시 쓸 수 있는 시각
     private readonly CastLock cast_ = new();   // 내 시전이 끝나는 시각(서버 통지로 맞추고, 거절되면 푼다). 그 전엔 다른 기술을 보내지 않는다(서버가 Casting 으로 거절)
     private double steppedAt_ = -10;   // 마지막으로 내 위치를 옮긴 시각. 막 멈춘 직후엔 마지막 이동이 서버 틱에 아직 안 들어갔다
 
@@ -124,6 +125,11 @@ public partial class WorldScreen : Node, IPacketScreen
     private int pickupsSent_;
     private int pickedGold_;
     private int pickedItems_;
+    private int grantedGold_;    // 처치 즉시 지급(서버가 먼저 보낸 작업 결과, requestPacketId 0)으로 들어온 골드 횟수
+    private int grantedItems_;   // 같은 길로 들어온 아이템 횟수
+    private int reflectKills_;   // 반사 처치로 쓰러뜨린 몬스터 수
+    private double reflectUntil_;   // 반사 처치가 켜져 있는 끝 시각(Now 기준, 서버 EffectStart 통지의 지속)
+    private int reflectShownSeconds_ = -1;   // 머리 위 이름표에 마지막으로 적은 남은 초(바뀔 때만 다시 쓴다)
     private long gold_ = -1;   // 서버가 처음 알려 주기 전엔 모른다
 
     public WorldScreen(Main main, LoginInfo login)
@@ -307,6 +313,7 @@ public partial class WorldScreen : Node, IPacketScreen
         var previous = zoneId_;
         myId_ = playerId;
         zoneId_ = zoneId;
+        reflectUntil_ = 0;   // 반사 처치는 존을 옮기면 꺼진다(서버의 새 존이 새로 만든 플레이어)
         zonesVisited_.Add(zoneId);
 
         if (!entered_)
@@ -488,10 +495,12 @@ public partial class WorldScreen : Node, IPacketScreen
     /// <summary>
     /// UnitOfWork 결과. 서버가 적용한 변경(태스크)을 그대로 내 상태에 적용한다 -- 골드는 새 잔액으로 덮고,
     /// 아이템은 새 묶음이면 추가, 개수 변경이면 그 묶음의 개수를 덮는다. 실패면 오류 코드만 온다.
+    /// 요청 번호 0 은 서버가 먼저 한 작업이다 -- 골드·아이템이면 처치 즉시 지급(내가 쓰러뜨린 몬스터의 룻, Docs/farming.html).
     /// </summary>
     private void OnTaskResult(int errorCode, ushort requestPacketId, List<Packets.TaskRecord> tasks)
     {
         var pickup = requestPacketId == (ushort)PacketId.C2ZPickup;
+        var granted = requestPacketId == 0;
         if (errorCode != 0)
         {
             if (pickup)
@@ -510,9 +519,14 @@ public partial class WorldScreen : Node, IPacketScreen
                     var gained = gold - previous;
                     gold_ = gold;
                     hud_.SetGold(gold_, gained);
-                    if (pickup)
+                    if (granted)
                     {
-                        pickedGold_++;
+                        grantedGold_++;
+                    }
+
+                    if (pickup || granted)
+                    {
+                        pickedGold_ += pickup ? 1 : 0;
                         hud_.AddSystemLine($"골드 +{gained} (합계 {gold_})");
                         mine_?.ShowGain($"+{gained} G", LootView.ColorOf(ItemType.None));
                         FlyIntoBag(ItemType.None);
@@ -522,12 +536,12 @@ public partial class WorldScreen : Node, IPacketScreen
 
                 case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task.Payload, out var itemId, out var type, out var count):
                     bag_[itemId] = (type, count);
-                    OnItemPicked(pickup, type);
+                    OnItemPicked(pickup, granted, type);
                     break;
 
                 case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task.Payload, out var itemId, out var type, out var count):
                     bag_[itemId] = (type, count);
-                    OnItemPicked(pickup, type);
+                    OnItemPicked(pickup, granted, type);
                     break;
 
                 case TaskKinds.MailAdd when TaskKinds.TryReadMail(task.Payload, out var mail):
@@ -628,14 +642,15 @@ public partial class WorldScreen : Node, IPacketScreen
         }
     }
 
-    private void OnItemPicked(bool pickup, ItemType type)
+    private void OnItemPicked(bool pickup, bool granted, ItemType type)
     {
-        if (!pickup)
+        if (!pickup && !granted)
         {
             return;
         }
 
-        pickedItems_++;
+        pickedItems_ += pickup ? 1 : 0;
+        grantedItems_ += granted ? 1 : 0;
         var total = bag_.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
         hud_.AddSystemLine($"{LootView.NameOf(type)} 획득 (이번 접속 {total}개)");
         mine_?.ShowGain($"+{LootView.NameOf(type)}", LootView.ColorOf(type).Lightened(0.2f));
@@ -734,6 +749,17 @@ public partial class WorldScreen : Node, IPacketScreen
                 var target = notify.Target;
                 skillEffects_.ShowProjectile(from, ToWorld(notify.AimAt.X, notify.AimAt.Y), () => ViewOf(target)?.Position, notify.DurationMs / 1000.0);
                 break;
+
+            case SkillPhase.EffectStart:
+                // 자기 효과(반사 처치)가 켜졌다. 내 것만 머리 위 이름표에 남은 초를 붙인다(예고·투사체가 없어 화면 동기 측정에서 뺀다).
+                if (mine)
+                {
+                    reflectUntil_ = Now + (notify.DurationMs / 1000.0);
+                    hud_.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 켜짐 ({notify.DurationMs / 1000.0:0.#}초 동안 나를 때린 몬스터는 바로 쓰러집니다)");
+                    RefreshReflectLabel();
+                }
+
+                return;
         }
 
         if (!mine)
@@ -781,6 +807,7 @@ public partial class WorldScreen : Node, IPacketScreen
             if (targetHp == 0)
             {
                 kills_++;
+                reflectKills_ += skillSpec is { IsSelf: true } ? 1 : 0;
                 Main.Log($"처치 unit={target}");
             }
 
@@ -797,7 +824,7 @@ public partial class WorldScreen : Node, IPacketScreen
             {
                 var who = others_.GetValueOrDefault(target) is { Kind: UnitKind.Player } ? "플레이어" : "몬스터";
                 var judged = string.Empty;
-                if (server is { } s)
+                if (server is { } s && skillSpec is not { IsSelf: true })   // 반사 처치는 사거리가 없다(때린 몬스터를 되받는다)
                 {
                     var distance = MathF.Sqrt(((s.To.X - s.From.X) * (s.To.X - s.From.X)) + ((s.To.Y - s.From.Y) * (s.To.Y - s.From.Y)));
                     var range = skillSpec?.Range ?? 0f;
@@ -810,7 +837,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 hud_.AddSystemLine(targetHp == 0 ? $"{name}: {who}에게 {damage} 피해, 쓰러뜨렸습니다.{judged}" : $"{name}: {who}에게 {damage} 피해 (남은 HP {targetHp}){judged}");
             }
         }
-        else if (target == myId_)
+        else if (target == myId_ && !(damage == 0 && Now < reflectUntil_))   // 반사로 막은 타격(0)은 처치 줄이 따로 나온다
         {
             hud_.AddSystemLine($"{damage} 피해를 받았습니다 (HP {targetHp})");
         }
@@ -853,20 +880,37 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private CharacterView? ViewOf(long unitId) => unitId == myId_ ? mine_ : others_.GetValueOrDefault(unitId)?.View;
 
-    private string MyLabel() => $"{login_.Name}{ClassTag(myClass_)}  HP {myHp_}";
+    private string MyLabel() => $"{login_.Name}{ClassTag(myClass_)}  HP {myHp_}{ReflectTag()}";
+
+    /// <summary>반사 처치가 켜져 있으면 이름표 끝에 붙는 " [반사 12]"(남은 초, 올림). 꺼져 있으면 빈 문자열.</summary>
+    private string ReflectTag() => ReflectSecondsLeft() is > 0 and var left ? $"  [반사 {left}]" : string.Empty;
+
+    private int ReflectSecondsLeft() => (int)Math.Ceiling(Math.Max(0, reflectUntil_ - Now));
+
+    /// <summary>남은 초가 바뀌었을 때만 이름표를 다시 쓴다(프레임마다 글자를 바꾸지 않게).</summary>
+    private void RefreshReflectLabel()
+    {
+        var left = ReflectSecondsLeft();
+        if (left != reflectShownSeconds_ && mine_ is not null)
+        {
+            reflectShownSeconds_ = left;
+            mine_.DisplayName = MyLabel();
+        }
+    }
 
     private static ClassSpec? ClassOf(byte classId) => GameData.Instance.Get<ClassSpec>(classId);
 
     /// <summary>머리 위 이름 옆의 직업 표시(" [기사]"). 모르면 빈 문자열.</summary>
     private static string ClassTag(ClassSpec? spec) => spec is { } known ? $" [{known.Name}]" : string.Empty;
 
-    /// <summary>"1 베기 · 2 휩쓸기 · 3 관통 찌르기".</summary>
+    /// <summary>"1 베기 · 2 휩쓸기 · 3 관통 찌르기 · 4 반사 처치".</summary>
     private string SkillKeys() => string.Join(" · ", myClass_.Skills.Select((skill, index) => $"{index + 1} {skill.Name}"));
 
     /// <summary>
     /// 사거리 안의 가장 가까운 산 몬스터에게 내 직업의 기술을 보낸다. 판정은 서버가 한다 -- 여기서 거르는 것은 사거리 밖·쿨다운 중·
-    /// 시전 중처럼 보내 봐야 거절될 것뿐이다. <paramref name="slot"/>이 있으면 그 칸(키 1·2·3)만, 없으면(자동 공격) 쓸 수 있는 것 중
-    /// 뒤 칸부터(큰 기술 먼저) 고른다. 걷는 중엔 시전 없는 기술만 쓴다(움직이면 서버가 시전을 취소한다).
+    /// 시전 중처럼 보내 봐야 거절될 것뿐이다. <paramref name="slot"/>이 있으면 그 칸(키 1·2·3·4)만, 없으면(자동 공격) 쓸 수 있는 것 중
+    /// 뒤 칸부터(큰 기술 먼저) 고른다. 걷는 중엔 시전 없는 기술만 쓴다(움직이면 서버가 시전을 취소한다). 자기 효과(반사 처치)는
+    /// 대상이 필요 없어 키로 누를 때(<see cref="TryUseSelfSkill"/>)와 <c>--reflect</c>(<see cref="TryAutoReflect"/>)만 쓴다.
     /// </summary>
     private void TryAttackNearest(int? slot = null)
     {
@@ -879,6 +923,12 @@ public partial class WorldScreen : Node, IPacketScreen
         if (slot is { } pressed && pressed >= myClass_.Skills.Count)
         {
             hud_.AddSystemLine($"{myClass_.Name}의 기술은 {SkillKeys()}입니다.");
+            return;
+        }
+
+        if (slot is { } self && myClass_.Skills[self].IsSelf)
+        {
+            TryUseSelfSkill(self, manual: true);
             return;
         }
 
@@ -920,7 +970,8 @@ public partial class WorldScreen : Node, IPacketScreen
         var walking = tour_ || (main_.Options.Goto is not null && !gotoReached_) || Now - steppedAt_ < StandStillBeforeCast;
         int[] order = slot is { } only
             ? [only]
-            : [.. Enumerable.Range(0, myClass_.Skills.Count).Reverse().Where(index => !walking || myClass_.Skills[index].CastMs == 0)];
+            : [.. Enumerable.Range(0, myClass_.Skills.Count).Reverse()
+                .Where(index => !myClass_.Skills[index].IsSelf && (!walking || myClass_.Skills[index].CastMs == 0))];
         foreach (var index in order)
         {
             var skill = myClass_.Skills[index];
@@ -954,6 +1005,48 @@ public partial class WorldScreen : Node, IPacketScreen
             cast_.OnSent(skill, Now);
             attacksSent_++;
             return;
+        }
+    }
+
+    /// <summary>자기 효과 기술(반사 처치)을 켠다. 대상이 없다(서버는 대상 0 을 받는다). 결과는 EffectStart 통지로 온다.</summary>
+    private void TryUseSelfSkill(int index, bool manual)
+    {
+        if (myHp_ <= 0 || main_.Link is not { Connected: true } link)
+        {
+            return;
+        }
+
+        var skill = myClass_.Skills[index];
+        if (Now < skillReadyAt_[index])
+        {
+            if (manual)
+            {
+                hud_.AddSystemLine($"{skill.Name} 재사용 대기 중 ({skillReadyAt_[index] - Now:F1}초)");
+            }
+
+            return;
+        }
+
+        link.Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id));
+        hud_.CountSent();
+        skillReadyAt_[index] = Now + skill.Cooldown;
+        attacksSent_++;
+    }
+
+    /// <summary><c>--reflect</c>: 반사 처치가 꺼져 있고 쓸 수 있으며 몬스터가 <see cref="ReflectNear"/> 안에 있으면 켠다.</summary>
+    private void TryAutoReflect()
+    {
+        var index = myClass_.Skills.Select((skill, slot) => skill.IsSelf ? slot : -1).FirstOrDefault(slot => slot >= 0, -1);
+        if (index < 0 || Now < reflectUntil_ || Now < skillReadyAt_[index])
+        {
+            return;
+        }
+
+        var near = others_.Values.Any(other => other.Kind == UnitKind.Monster && other.Hp > 0
+            && ((other.X - x_) * (other.X - x_)) + ((other.Y - y_) * (other.Y - y_)) <= ReflectNear * ReflectNear);
+        if (near)
+        {
+            TryUseSelfSkill(index, manual: false);
         }
     }
 
@@ -1002,6 +1095,13 @@ public partial class WorldScreen : Node, IPacketScreen
             autoAttackAt_ = now;
             TryAttackNearest();
         }
+
+        if (main_.Options.Reflect)
+        {
+            TryAutoReflect();
+        }
+
+        RefreshReflectLabel();
 
         // 줍기는 손으로 움직일 때도 저절로 한다(룻 위로 걸어가면 줍는다).
         TryPickupNearby(now);
@@ -1055,6 +1155,9 @@ public partial class WorldScreen : Node, IPacketScreen
                 break;
             case Key.Key3:
                 TryAttackNearest(2);
+                break;
+            case Key.Key4:
+                TryAttackNearest(3);
                 break;
             case Key.I:
                 hud_.ToggleBag();
@@ -1206,7 +1309,8 @@ public partial class WorldScreen : Node, IPacketScreen
         $"chats={chatsReceived_} rttMs={rttMs_:F1} serverConfirmed={(!float.IsNaN(serverX_)).ToString().ToLowerInvariant()} " +
         $"monstersSeen={monstersSeen_.Count} ghostsSeen={ghostsSeen_.Count} attacks={attacksSent_} hits={hits_} hitsAcross={hitsAcross_} kills={kills_} deaths={deaths_} " +
         $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
-        $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} gold={gold_} " +
+        $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} grantedGold={grantedGold_} grantedItems={grantedItems_} " +
+        $"reflectKills={reflectKills_} gold={gold_} " +
         $"bag={string.Join(",", bag_.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"))} " +
         $"pickupRejected={string.Join(",", pickupRejected_.Select(pair => $"{pair.Key}:{pair.Value}"))} " +
         $"skillNotifies={skillNotifies_} myCastsCanceled={myCastsCanceled_} othersAttacks={othersAttacks_} warned={warnedAttacks_} " +

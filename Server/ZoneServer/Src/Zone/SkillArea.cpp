@@ -56,7 +56,8 @@ SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position c
         area.halfWidth = spec.width * 0.5f;
         break;
     case Common::ESkillShape::Single:
-        // 한 대상 기술은 모양이 없다(Contains 는 쓰지 않는다). 대상 자리를 기준점으로 둔다.
+    case Common::ESkillShape::Self:
+        // 한 대상·자기 효과 기술은 모양이 없다(Contains 는 쓰지 않는다). 대상 자리를 기준점으로 둔다.
         area.origin = aim;
         break;
     }
@@ -108,6 +109,7 @@ bool SkillArea::Contains(const Common::Position point, const float slack) const 
     }
 
     case Common::ESkillShape::Single:
+    case Common::ESkillShape::Self:
         return false;
     }
     return false;

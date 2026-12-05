@@ -121,7 +121,8 @@ static string Line(List<Bot> bots, Options options) =>
     $"conn={Stats.Connected} login={Stats.LoggedIn} entered={Stats.Entered} drop={Stats.Disconnected} " +
     $"in={Stats.PacketsIn} bytesIn={Stats.BytesIn} attackNotifies={Stats.AttackNotifies} out={Stats.PacketsOut} handoffs={Stats.Handoffs} attacks={Stats.Attacks} hits={Stats.Hits} " +
     $"kills={Stats.Kills} deaths={Stats.Deaths} loots={Stats.LootsSeen} pickups={Stats.PickupsSent} " +
-    $"gold={Stats.PickedGold} items={Stats.PickedItems} " +
+    $"gold={Stats.PickedGold} items={Stats.PickedItems} grantedGold={Stats.GrantedGold} grantedItems={Stats.GrantedItems} " +
+    $"reflects={Stats.ReflectsUsed} reflectKills={Stats.ReflectKills} " +
     $"skillNotifies={Stats.SkillNotifies} castsCanceled={Stats.CastsCanceled} othersAttacks={Stats.OthersAttacks} warned={Stats.WarnedAttacks} " +
     $"leadMs={(Stats.WarnedAttacks > 0 ? (double)Stats.LeadSumMs / Stats.WarnedAttacks : 0):F0}";
 

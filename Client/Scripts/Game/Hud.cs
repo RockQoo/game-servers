@@ -191,7 +191,7 @@ public partial class Hud : CanvasLayer
     private static void BuildHelp(Control root)
     {
         var panel = UiKit.Panel(root, Control.LayoutPreset.BottomRight, new Vector2(-16, -16), Vector2.Zero);
-        UiKit.Label(panel, "WASD 이동  ·  1·2·3 기술  ·  P PvP  ·  Enter 채팅  ·  I 가방  ·  M 우편  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자  ·  F4 전투 표시", 13, UiKit.Muted);
+        UiKit.Label(panel, "WASD 이동  ·  1~4 기술  ·  P PvP  ·  Enter 채팅  ·  I 가방  ·  M 우편  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자  ·  F4 전투 표시", 13, UiKit.Muted);
     }
 
     private void AddLine(string text, Color color)

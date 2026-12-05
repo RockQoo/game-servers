@@ -131,6 +131,24 @@ std::expected<void, Common::EAttackReject>
 CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, const Common::SkillSpec& spec,
                              const Clock::time_point now)
 {
+    // 자기 효과(반사 처치): 대상·모양 없이 쿨다운을 쓰고 효과를 켠다. 둘레에 켜졌다고 알려 머리 위에 표시하게 한다.
+    if (spec.IsSelf())
+    {
+        if (attacker.IsDead())
+        {
+            return std::unexpected(Common::EAttackReject::AttackerDead);
+        }
+        if (const auto begun = attacker.Get<CombatComponent>().WLock()->TryBeginSelfEffect(spec, now); !begun)
+        {
+            return std::unexpected(begun.error());
+        }
+        const auto at = attacker.GetPosition();
+        NotifySkill(attacker.GetUnitId(), Common::Z2CSkillNotify{attacker.GetUnitId(), Common::UnitId{}, spec.id,
+                                                                 Common::ESkillPhase::EffectStart, static_cast<int32_t>(spec.durationMs),
+                                                                 at, at});
+        return {};
+    }
+
     // 한 대상 기술은 평소 한 대상 판정 그대로다(시전이 없다 -- SkillTable::Validate 가 막는다).
     if (!spec.IsArea())
     {
@@ -459,6 +477,21 @@ void CombatResolver::Resolve(const Clock::time_point now)
             continue;
         }
 
+        // 반사 처치(Docs/farming.html): 켜 둔 플레이어를 이 존의 몬스터가 때리면 그 한 방은 막고 몬스터가 죽는다(처치자 = 그 플레이어).
+        // 플레이어가 때린 것(PvP)과 옆 존이 보낸 타격(Incoming -- 공격자가 다른 존 프로세스에 있어 여기서 죽일 수 없다)은 평소대로 깎는다.
+        if (hit.route == PendingHit::ERoute::Local && target->IsPlayer())
+        {
+            if (const auto reflectSkill = combat->RLock()->ReflectSkillAt(now))
+            {
+                if (const auto attacker = _zone.Units().FindUnit(hit.attacker);
+                    attacker && attacker->GetType() == Unit::EType::Monster && !attacker->IsDead())
+                {
+                    ReflectKill(*target, *attacker, hit, *reflectSkill, now);
+                    continue;
+                }
+            }
+        }
+
         const auto result = combat->WLock()->TakeDamage(hit.damage, now);
         if (hit.route == PendingHit::ERoute::Incoming)
         {
@@ -482,16 +515,48 @@ void CombatResolver::Resolve(const Clock::time_point now)
 
         if (result->killed)
         {
-            LOG.Info(ELogCategory::Zone, "유닛 사망")
-                .KV("Zone", _zone.GetZoneId()).KV("Attacker", hit.attacker).KV("Target", hit.target)
-                .KV("Skill", hit.skill.Value());
-
-            // 몬스터는 죽은 자리에 룻을 떨어뜨린다(같은 TICK 스레드라 LootSpawner 를 바로 부른다).
-            if (target->GetType() == Unit::EType::Monster)
-            {
-                _zone.Loots().Drop(static_cast<const Monster&>(*target).GetSpec(), target->GetPosition(), now);
-            }
+            OnKilled(*target, hit.attacker, hit.skill, hit.route, false, now);
         }
+    }
+}
+
+void CombatResolver::OnKilled(const Unit& target, const Common::UnitId killer, const Common::SkillId skill,
+                              const PendingHit::ERoute route, const bool byReflect, const Clock::time_point now)
+{
+    LOG.Info(ELogCategory::Zone, "유닛 사망")
+        .KV("Zone", _zone.GetZoneId()).KV("Attacker", killer).KV("Target", target.GetUnitId())
+        .KV("Skill", skill.Value()).KV("Reflect", byReflect);
+
+    // 몬스터는 죽은 자리에 룻을 떨어뜨린다(같은 TICK 스레드라 LootSpawner 를 바로 부른다). 처치자가 이 존 플레이어면 존이 그 룻을
+    // 바로 넣어 주도록 처치자의 BASIC 레인으로 넘긴다(Zone::OfferKillLoot -- 못 넣으면 바닥에 그대로 남는다).
+    if (target.GetType() == Unit::EType::Monster)
+    {
+        auto loots = _zone.Loots().Drop(static_cast<const Monster&>(target).GetSpec(), target.GetPosition(), now);
+        _zone.OfferKillLoot(killer, route, byReflect, std::move(loots));
+    }
+}
+
+void CombatResolver::ReflectKill(const Unit& player, Unit& monster, const PendingHit& hit, const Common::SkillId reflectSkill,
+                                 const Clock::time_point now)
+{
+    ++_reflectKills;
+
+    // 막은 한 방도 알린다(피해 0) -- 둘레는 몬스터가 휘두른 것을 보고, 맞은 사람은 0 을 본다.
+    const auto playerHp = player.Get<CombatComponent>()->GetHp();
+    _zone.NotifyAttack(Common::Z2CAttackNotify{hit.attacker, hit.target, hit.skill, 0, playerHp, hit.attackerAt, hit.targetAt}, false);
+
+    // 남은 HP 전부를 깎는다(TakeDamage 가 남은 만큼만 깎는다). 죽지 않는 테스트 몹은 다시 차서 죽지 않는다.
+    const auto result = monster.Get<CombatComponent>().WLock()->TakeDamage(std::numeric_limits<int32_t>::max(), now);
+    if (!result)
+    {
+        return;
+    }
+    _zone.NotifyAttack(Common::Z2CAttackNotify{player.GetUnitId(), monster.GetUnitId(), reflectSkill, result->damage, result->hpAfter,
+                                               player.GetPosition(), monster.GetPosition()},
+                       result->killed);
+    if (result->killed)
+    {
+        OnKilled(monster, player.GetUnitId(), reflectSkill, PendingHit::ERoute::Local, true, now);
     }
 }
 

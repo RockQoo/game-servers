@@ -43,6 +43,7 @@
     <ClCompile Include="BoundaryCombatTest.cpp" />
     <ClCompile Include="ClassTableTest.cpp" />
     <ClCompile Include="CombatTest.cpp" />
+    <ClCompile Include="FarmingTest.cpp" />
     <ClCompile Include="GameDataTest.cpp" />
     <ClCompile Include="GhostTest.cpp" />
     <ClCompile Include="LootTest.cpp" />

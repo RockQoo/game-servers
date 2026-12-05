@@ -30,6 +30,10 @@ public static class Stats
     public static long PickupsSent;
     public static long PickedGold;
     public static long PickedItems;
+    public static long GrantedGold;    // 처치 즉시 지급(요청 번호 0 작업 결과)으로 받은 골드 횟수
+    public static long GrantedItems;   // 같은 길로 받은 아이템 횟수
+    public static long ReflectsUsed;   // 반사 처치를 켠 수
+    public static long ReflectKills;   // 반사 처치로 쓰러뜨린 몬스터 수(내 공격 통지의 기술이 자기 효과이고 대상 HP 0)
     public static long Chats;
 
     // 실행 중 본 이동 확인 공백의 최댓값(초). 보고 루프 하나만 쓴다.

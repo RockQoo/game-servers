@@ -215,4 +215,80 @@ public sealed class SkillTableTests
         var lance = new SkillSpec(6, "mage_lance", "번개 창", SkillShape.Line, false, 18, 18, 0, 2.5f, 600, 5, 18, 0, 6);
         Assert.IsNull(SkillTable.Validate(lance));
     }
+
+    // 자기 효과(반사 처치, Docs/farming.html): 서버와 같은 줄을 받고 같은 줄을 막는다. 대상이 없고 닿는 곳은 0 이다.
+    private static readonly SkillSpec Reflect = new(7, "reflect_kill", "반사 처치", SkillShape.Self, false, 0, 0, 0, 0, 0, 30, 0, 0, 1,
+                                                    SkillEffect.ReflectKill, 15000);
+
+    [TestMethod]
+    public void ReflectIsAValidSelfSkillWithoutTargetOrReach()
+    {
+        Assert.IsNull(SkillTable.Validate(Reflect));
+        Assert.IsTrue(Reflect.IsSelf);
+        Assert.IsFalse(Reflect.NeedsTarget);
+        Assert.IsFalse(Reflect.IsArea);
+        Assert.AreEqual(0f, Reflect.Reach);
+    }
+
+    [TestMethod]
+    public void SelfSkillNeedsAnEffectAndADurationAndNothingElse()
+    {
+        StringAssert.StartsWith(SkillTable.Validate(Reflect with { Effect = SkillEffect.None }), "effect self");
+        StringAssert.StartsWith(SkillTable.Validate(Reflect with { DurationMs = 0 }), "duration_ms self");
+        StringAssert.StartsWith(SkillTable.Validate(Reflect with { OriginTarget = true }), "origin self");
+        StringAssert.StartsWith(SkillTable.Validate(Reflect with { Range = 5 }), "range self");
+        StringAssert.StartsWith(SkillTable.Validate(Reflect with { Damage = 9 }), "damage self");
+        StringAssert.StartsWith(SkillTable.Validate(Reflect with { CastMs = 500 }), "cast_ms self");
+        var bolt = new SkillSpec(4, "mage_bolt", "마력탄", SkillShape.Single, true, 20, 0, 0, 0, 0, 1, 15, 40, 1);
+        StringAssert.StartsWith(SkillTable.Validate(bolt with { Effect = SkillEffect.ReflectKill }), "effect 효과·duration_ms 는 self 모양만");
+        StringAssert.StartsWith(SkillTable.Validate(bolt with { DurationMs = 1000 }), "effect 효과·duration_ms 는 self 모양만");
+    }
+
+    [TestMethod]
+    public void EffectColumnsAreOptionalAndUnknownEffectIsRejected()
+    {
+        const string oldHeader = "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets\n";
+        var old = SkillTable.Load(CsvTable.Parse(oldHeader + "1,a,a,single,target,5,0,0,0,0,600,20,0,1\n", "skills.csv"));
+        Assert.AreEqual(SkillEffect.None, old.Rows[1].Effect, "effect 열이 없는 옛 표는 none");
+
+        const string header = "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms\n";
+        var ex = Assert.ThrowsExactly<InvalidDataException>(() =>
+            SkillTable.Load(CsvTable.Parse(header + "7,r,r,self,self,0,0,0,0,0,30000,0,0,1,shield,15000\n", "skills.csv")));
+        StringAssert.Contains(ex.Message, "skills.csv:2 effect 모르는 효과: 'shield'");
+    }
+
+    // 저장소의 실제 표(Data/skills.csv·classes.csv): 반사 처치가 두 직업의 넷째 칸(키 4)이다. 서버 SkillTest 와 같은 기대.
+    [TestMethod]
+    public void RealTablesGiveBothClassesReflectInTheFourthSlot()
+    {
+        var data = FindDataDir();
+        var skills = SkillTable.Load(CsvTable.Load(Path.Combine(data, "skills.csv")));
+        var reflect = skills.Rows[7];
+        Assert.AreEqual(SkillShape.Self, reflect.Shape);
+        Assert.AreEqual(SkillEffect.ReflectKill, reflect.Effect);
+        Assert.AreEqual(15000, reflect.DurationMs);
+        Assert.AreEqual(30.0, reflect.Cooldown);
+
+        var classes = ClassTable.Load(CsvTable.Load(Path.Combine(data, "classes.csv")));
+        classes.PostLoad(skills, null);
+        foreach (var spec in classes.Rows.Values)
+        {
+            Assert.HasCount(4, spec.Skills, $"{spec.Name} 기술 4칸");
+            Assert.AreEqual((byte)7, spec.Skills[3].Id, $"{spec.Name} 넷째 칸 = 반사 처치");
+        }
+    }
+
+    private static string FindDataDir()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var data = Path.Combine(dir.FullName, "Data");
+            if (File.Exists(Path.Combine(data, "skills.csv")) && File.Exists(Path.Combine(data, "classes.csv")))
+            {
+                return data;
+            }
+        }
+
+        throw new InvalidOperationException("Data/skills.csv 를 찾지 못했다");
+    }
 }

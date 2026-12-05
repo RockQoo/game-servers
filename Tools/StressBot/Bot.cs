@@ -17,6 +17,7 @@ public sealed class Bot(int index, string name, Options options)
     private const double TickSeconds = 0.1;
     private const float LootDetourRange = 25f;
     private const float MonsterChaseRange = 30f;
+    private const float ReflectNear = 10f;   // 반사 처치(자기 효과)는 몬스터가 이 거리 안에 있을 때만 켠다
     /// <summary>쫓지도 때리지도 않는 몬스터 종류(monsters.csv 의 ai = dummy). Program 이 봇을 띄우기 전에 채운다.</summary>
     public static IReadOnlySet<int> IgnoredMonsterTemplates { get; set; } = new HashSet<int>();
 
@@ -237,6 +238,11 @@ public sealed class Bot(int index, string name, Options options)
                             if (targetHp == 0)
                             {
                                 Interlocked.Increment(ref Stats.Kills);
+                                var killSkill = packet.Body.Length > 16 ? packet.Body[16] : (byte)0;
+                                if (class_.Skills.Any(skill => skill.IsSelf && skill.Id == killSkill))
+                                {
+                                    Interlocked.Increment(ref Stats.ReflectKills);
+                                }
                             }
                         }
 
@@ -318,6 +324,18 @@ public sealed class Bot(int index, string name, Options options)
 
     private void OnTaskResult(int errorCode, ushort requestPacketId, List<Packets.TaskRecord> tasks)
     {
+        // 요청 번호 0 = 서버가 먼저 한 작업. 골드·아이템이면 처치 즉시 지급(내가 쓰러뜨린 몬스터의 룻, Docs/farming.html) --
+        // DB 에 들어간 것이라 줍기와 똑같이 잔액·묶음을 덮는다(check-db 대조). 줍기 지연 짝에는 넣지 않는다.
+        if (requestPacketId == 0)
+        {
+            if (errorCode == 0)
+            {
+                ApplyGains(tasks, granted: true);
+            }
+
+            return;
+        }
+
         if (requestPacketId != (ushort)PacketId.C2ZPickup)
         {
             return;
@@ -343,30 +361,36 @@ public sealed class Bot(int index, string name, Options options)
             return;
         }
 
+        ApplyGains(tasks, granted: false);
+    }
+
+    // 줍기·처치 즉시 지급 결과의 골드(새 잔액)와 묶음(이제 이 개수)을 덮는다. granted 면 즉시 지급 쪽 카운터를 올린다.
+    private void ApplyGains(List<Packets.TaskRecord> tasks, bool granted)
+    {
         foreach (var task in tasks)
         {
             switch (task.Kind)
             {
                 case TaskKinds.CurrencyUpdate when TaskKinds.TryReadGold(task.Payload, out var gold, out _):
                     Gold = gold;
-                    Interlocked.Increment(ref Stats.PickedGold);
+                    Interlocked.Increment(ref granted ? ref Stats.GrantedGold : ref Stats.PickedGold);
                     break;
                 case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task.Payload, out var itemId, out var type, out var count):
-                    OnStack(itemId, type, count);
+                    OnStack(itemId, type, count, granted);
                     break;
                 case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task.Payload, out var itemId, out var type, out var count):
-                    OnStack(itemId, type, count);
+                    OnStack(itemId, type, count, granted);
                     break;
             }
         }
     }
 
     // 새 묶음이든 개수 변경이든 "이 묶음은 이제 이 개수"다.
-    private void OnStack(long itemId, ItemType type, int count)
+    private void OnStack(long itemId, ItemType type, int count, bool granted)
     {
         stacks_[itemId] = (type, count);
         Items[type] = stacks_.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
-        Interlocked.Increment(ref Stats.PickedItems);
+        Interlocked.Increment(ref granted ? ref Stats.GrantedItems : ref Stats.PickedItems);
     }
 
     // ---- 행동 ----
@@ -497,6 +521,21 @@ public sealed class Bot(int index, string name, Options options)
         for (var index = last; index >= 0; index--)
         {
             var skill = class_.Skills[index];
+            // 자기 효과(반사 처치)는 대상이 없다 -- 쓸 수 있고 몬스터가 가까이 있으면 켠다(쿨다운 30초라 가끔).
+            if (skill.IsSelf)
+            {
+                if (now >= skillReadyAt_[index] && Nearest(UnitKind.Monster, ReflectNear) is not null)
+                {
+                    skillReadyAt_[index] = now + skill.Cooldown;
+                    Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id));
+                    Interlocked.Increment(ref Stats.Attacks);
+                    Interlocked.Increment(ref Stats.ReflectsUsed);
+                    return;
+                }
+
+                continue;
+            }
+
             // 시전 기술은 서 있을 때만 -- 막 멈춘 직후엔 마지막 이동 요청이 다음 서버 틱에 들어가 시전이 취소된다.
             var walking = movingSince_ >= 0 || now - lastStepAt_ < StandStillBeforeCast;
             if (now < skillReadyAt_[index] || (skill.CastMs > 0 && walking) ||

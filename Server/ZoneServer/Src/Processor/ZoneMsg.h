@@ -29,6 +29,11 @@ enum class EZoneMsg : uint32_t
     // 다음 틱 시야 갱신 때 반영한다 -- 격자를 쓰는 곳을 TICK 하나로 둔다.
     GhostSync,
 
+    // ── TICK -> BASIC ─────────────────────────────────────────────────────────
+    // **owner = 처치자 playerId.** 그 사람이 죽인 몬스터의 룻을 바로 넣는다(본문 KillLootBody, Docs/farming.html).
+    // 지갑은 BASIC 전용 모델이라(Player.h) TICK 이 직접 넣지 않고 그 사람의 레인으로 넘긴다 -- 줍기와 같은 레인·같은 UoW 길.
+    KillLoot,
+
     // ── TIMER -> TICK ─────────────────────────────────────────────────────────
     // **owner = 그 존의 틱 주인.** 만기 판정만 TIMER 가 하고 적분·경계 판정은 여기서.
     ZoneTick,
@@ -77,6 +82,13 @@ struct FromWorldStreamBody final
     Core::SessionId clientSessionId{};
     Common::PlayerId playerId{};
     std::vector<byte> payload;
+};
+
+// `KillLoot`의 본문. 몬스터 한 마리가 떨어뜨린 룻 유닛들(바닥에 이미 있다 -- 못 넣으면 그대로 남는다).
+struct KillLootBody final
+{
+    Common::PlayerId playerId{};
+    std::vector<Common::UnitId> loots;
 };
 
 // `ZoneTick`의 본문.

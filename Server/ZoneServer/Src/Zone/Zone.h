@@ -33,6 +33,13 @@ struct ZoneCrossing final
     float y{};
 };
 
+// 처치자에게 바로 넣어 줄 룻 하나 묶음(몬스터 한 마리). TICK 이 모아 처치자의 BASIC 레인으로 넘긴다(EZoneMsg::KillLoot).
+struct KillLoot final
+{
+    Common::PlayerId killer{};
+    std::vector<Common::UnitId> loots;
+};
+
 // **World 링크를 존이 소유한다.** 연결이 zoneId 하나당 하나라, "이 유닛의 변경을 어디로
 // 올리나"의 답이 곧 그 유닛이 속한 존이다.
 class Zone final
@@ -206,8 +213,10 @@ public:
     // 시야 칸의 가운데라 시야 칸 경계 위에 서지 않는다. 다음 틱에 편입된다.
     void SpawnMonsters(std::span<const MonsterSpec* const> monsters);
 
-    // 존이 뜰 때 한 번(레인 시작 전). 정해진 자리에 한 마리(spawns.csv 의 x·y 줄, 경계 옆 테스트 몹).
-    void SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home);
+    // 존이 뜰 때 한 번(레인 시작 전). 정해진 자리에 한 마리(spawns.csv 의 x·y 줄 -- 경계 옆 테스트 몹, 몰이 스폰 한 자리).
+    // respawn 이 있으면 그 자리는 기본 대신 이만큼 뒤에 다시 선다(몰이 스폰의 짧은 리스폰).
+    void SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home,
+                        const std::optional<std::chrono::milliseconds> respawn = std::nullopt);
 
     // 이 존의 한 명에게. Zone 은 클라이언트와 직접 연결되지 않으므로 World 를 거치는
     // 봉투에 담긴다 -- 부르는 쪽은 그걸 몰라도 된다.
@@ -223,6 +232,21 @@ public:
 
     // 틱이 끝난 뒤 TICK 레인이 한 번에 걷어간다. 걷어가면 통이 빈다.
     [[nodiscard]] std::vector<ZoneCrossing> TakeCrossings();
+
+    // ── 처치 즉시 지급 ── Docs/farming.html
+    //
+    // 존이 뜰 때 한 번(레인 시작 전).
+    void SetKillLootGrant(const EKillLootGrant mode) noexcept { _killLootGrant = mode; }
+    [[nodiscard]] EKillLootGrant GetKillLootGrant() const noexcept { return _killLootGrant; }
+
+    // **TICK 레인(Resolve).** 몬스터가 죽어 떨어진 룻을 처치자에게 바로 넣어 줄지 정해 모은다. 넣지 않는 경우(룻은 바닥에 그대로):
+    // 설정이 끔(또는 반사만인데 평소 처치), 처치자가 이 존 플레이어가 아님(몬스터·떠난 사람), 옆 존이 판정한 타격(Incoming --
+    // 처치자의 지갑·가방이 다른 존 프로세스에 있다). 실제로 넣는 것은 처치자의 BASIC 레인(PlayerLoot::GrantKillLoot)이다.
+    void OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,
+                       std::vector<Common::UnitId>&& loots);
+
+    // **TICK 레인.** 틱 끝에 TickProcessor 가 걷어 가 처치자마다 BASIC 레인으로 넘긴다(테스트는 직접 걷는다). 걷으면 통이 빈다.
+    [[nodiscard]] std::vector<KillLoot> TakeKillLoots() { return std::exchange(_killLoots, {}); }
 
     // pack 몬스터의 부름. **병렬 틱 중에 여러 스레드가 부른다** -- 받는 몬스터의 AI 칸을 여기서 잠그면 서로 부르는 두 마리가
     // 교착하므로 모아만 두고, 틱이 끝난 뒤 TICK 레인 한 스레드가 넣는다(ApplyAssists, Tick 안).
@@ -300,5 +324,10 @@ private:
     OutgoingHitStats _outgoingStats;
     uint64_t _unreadableGhostNotifies{};   // UpdateAoi(TICK)가 센다
     void LogBoundaryHits();
-    void LogCasts();   // 10초마다 시전 시작·쏨·취소 수(0 이 아닐 때만)
+    void LogCasts();   // 10초마다 시전 시작·쏨·취소 수, 반사 처치·즉시 지급 제안 수(0 이 아닐 때만)
+
+    // 처치 즉시 지급. TICK 레인만 쓴다.
+    EKillLootGrant _killLootGrant{EKillLootGrant::All};
+    std::vector<KillLoot> _killLoots;
+    uint64_t _killLootOffered{};
 };

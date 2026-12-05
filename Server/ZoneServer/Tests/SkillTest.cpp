@@ -49,7 +49,8 @@ namespace
         SkillTable real;
         real.Load(Core::CsvFile::Load(path.string()));
 
-        const auto test = LoadSkills(TestSupport::kTestSkillsCsv.substr(kHeader.size()));
+        SkillTable test;
+        test.Load(Core::CsvFile::Parse(TestSupport::kTestSkillsCsv, "skills.csv"));
         ASSERT_EQ(real.All().size(), test.All().size());
         for (const auto& [a, b] : std::views::zip(real.All(), test.All()))
         {
@@ -65,13 +66,24 @@ namespace
             EXPECT_EQ(a.damage, b.damage) << a.id.Value();
             EXPECT_FLOAT_EQ(a.projectileSpeed, b.projectileSpeed) << a.id.Value();
             EXPECT_EQ(a.maxTargets, b.maxTargets) << a.id.Value();
+            EXPECT_EQ(a.effect, b.effect) << a.id.Value();
+            EXPECT_EQ(a.durationMs, b.durationMs) << a.id.Value();
         }
 
         const auto* const slam = real.Find(SkillId{20});
         ASSERT_NE(slam, nullptr);
         EXPECT_EQ(slam->shape, ESkillShape::Circle);
         EXPECT_FALSE(slam->NeedsTarget()) << "자기 둘레 원은 대상이 없다";
-        EXPECT_EQ(real.Find(SkillId{7}), nullptr);
+        // 반사 처치(파밍, Docs/farming.html): 자기 효과, 대상 없음, 범위 아님.
+        const auto* const reflect = real.Find(SkillId{7});
+        ASSERT_NE(reflect, nullptr);
+        EXPECT_EQ(reflect->shape, ESkillShape::Self);
+        EXPECT_EQ(reflect->effect, Common::ESkillEffect::ReflectKill);
+        EXPECT_GT(reflect->durationMs, 0);
+        EXPECT_FALSE(reflect->NeedsTarget());
+        EXPECT_FALSE(reflect->IsArea());
+        EXPECT_FLOAT_EQ(reflect->Reach(), 0.0f);
+        EXPECT_EQ(real.Find(SkillId{8}), nullptr);
         EXPECT_TRUE(std::ranges::is_sorted(real.All(), {}, [](const SkillSpec& s) { return s.id.Value(); })) << "id 순서";
     }
 
@@ -104,6 +116,46 @@ namespace
         expectThrow("1,a,a,single,target,5,0,0,0,0,600,20,0,0\n", "skills.csv:2 max_targets");
         expectThrow("255,a,a,single,target,5,0,0,0,0,600,20,0,1\n", "skills.csv:2 id") ;
         expectThrow("1,a,a,single,target,5,0,0,0,0,600,20,0,1\n1,b,b,single,target,5,0,0,0,0,600,20,0,1\n", "skills.csv:3 id id 1 가 겹친다");
+    }
+
+    // 자기 효과(self, 반사 처치)는 effect·duration_ms 가 있어야 하고 대상·모양·피해·시전이 없다. 다른 모양은 effect 를 쓰지 않는다.
+    // effect·duration_ms 열이 없는 표(옛 파일)는 전부 none·0 이다(위 BadRows 의 줄들).
+    TEST(SkillTableTest, SelfEffectRowsNeedAnEffectAndADurationAndNothingElse)
+    {
+        constexpr std::string_view kEffectHeader =
+            "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms\n";
+        const auto load = [&](const std::string_view rows)
+        {
+            SkillTable table;
+            table.Load(Core::CsvFile::Parse(std::string(kEffectHeader) + std::string(rows), "skills.csv"));
+            return table;
+        };
+        const auto good = load("7,r,r,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000\n");
+        ASSERT_NE(good.Find(SkillId{7}), nullptr);
+        EXPECT_EQ(good.Find(SkillId{7})->effect, Common::ESkillEffect::ReflectKill);
+        EXPECT_EQ(good.Find(SkillId{7})->durationMs, 15000);
+
+        const auto expectThrow = [&](const std::string_view rows, const std::string_view expected)
+        {
+            try
+            {
+                (void)load(rows);
+                ADD_FAILURE() << "던지지 않았다: " << expected;
+            }
+            catch (const Core::CoreException& ex)
+            {
+                EXPECT_NE(std::string_view(ex.what()).find(expected), std::string_view::npos) << ex.what();
+            }
+        };
+        expectThrow("7,r,r,self,self,0,0,0,0,0,30000,0,0,1,none,15000\n", "skills.csv:2 effect self 는 효과가 있어야 한다");
+        expectThrow("7,r,r,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,0\n", "skills.csv:2 duration_ms self 는 지속 시간이 있어야 한다");
+        expectThrow("7,r,r,self,target,0,0,0,0,0,30000,0,0,1,reflect_kill,15000\n", "skills.csv:2 origin self 모양은 self 다");
+        expectThrow("7,r,r,self,self,5,0,0,0,0,30000,0,0,1,reflect_kill,15000\n", "skills.csv:2 range self 는 range·size·angle·width 가 0");
+        expectThrow("7,r,r,self,self,0,0,0,0,0,30000,9,0,1,reflect_kill,15000\n", "skills.csv:2 damage self 는 피해가 없다");
+        expectThrow("7,r,r,self,self,0,0,0,0,500,30000,0,0,1,reflect_kill,15000\n", "skills.csv:2 cast_ms self 는 시전이 없다");
+        expectThrow("7,r,r,self,self,0,0,0,0,0,30000,0,0,1,shield,15000\n", "skills.csv:2 effect 모르는 효과: 'shield'");
+        expectThrow("1,a,a,single,target,5,0,0,0,0,600,20,0,1,reflect_kill,0\n", "skills.csv:2 effect 효과·duration_ms 는 self 모양만");
+        expectThrow("1,a,a,single,target,5,0,0,0,0,600,20,0,1,none,1000\n", "skills.csv:2 effect 효과·duration_ms 는 self 모양만");
     }
 
     // 닿는 곳(Reach) 상한 = kMaxPlayerAttackRange(시야 한 칸 - 고스트 여유 - 지연 여유). 원+대상은 사거리 + 반지름까지 닿는다.

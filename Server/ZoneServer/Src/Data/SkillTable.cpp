@@ -18,7 +18,8 @@ namespace
         if (text == "circle") { return Common::ESkillShape::Circle; }
         if (text == "fan") { return Common::ESkillShape::Fan; }
         if (text == "line") { return Common::ESkillShape::Line; }
-        Fail(std::format("{} 모르는 모양: '{}'(single·circle·fan·line)", row.Where("shape"), text));
+        if (text == "self") { return Common::ESkillShape::Self; }
+        Fail(std::format("{} 모르는 모양: '{}'(single·circle·fan·line·self)", row.Where("shape"), text));
     }
 
     [[nodiscard]] Common::ESkillOrigin ParseOrigin(const Core::CsvFile::Row& row)
@@ -28,6 +29,19 @@ namespace
         if (text == "target") { return Common::ESkillOrigin::Target; }
         Fail(std::format("{} 모르는 중심: '{}'(self·target)", row.Where("origin"), text));
     }
+
+    // effect 열(자기 효과 기술만). 열이 없는 표(테스트·옛 파일)는 전부 none 이다.
+    [[nodiscard]] Common::ESkillEffect ParseEffect(const Core::CsvFile& file, const Core::CsvFile::Row& row)
+    {
+        if (!file.HasColumn("effect"))
+        {
+            return Common::ESkillEffect::None;
+        }
+        const auto text = row.Text("effect");
+        if (text.empty() || text == "none") { return Common::ESkillEffect::None; }
+        if (text == "reflect_kill") { return Common::ESkillEffect::ReflectKill; }
+        Fail(std::format("{} 모르는 효과: '{}'(none·reflect_kill)", row.Where("effect"), text));
+    }
 }
 
 std::string SkillTable::Validate(const Common::SkillSpec& spec)
@@ -35,6 +49,19 @@ std::string SkillTable::Validate(const Common::SkillSpec& spec)
     using enum Common::ESkillShape;
     switch (spec.shape)
     {
+    case Self:
+        // 자기에게 거는 효과. 대상·모양·피해·시전·투사체가 없고 효과와 지속 시간만 있다.
+        if (spec.effect == Common::ESkillEffect::None) { return "effect self 는 효과가 있어야 한다(reflect_kill)"; }
+        if (spec.durationMs <= 0) { return "duration_ms self 는 지속 시간이 있어야 한다"; }
+        if (spec.origin != Common::ESkillOrigin::Self) { return "origin self 모양은 self 다"; }
+        if (spec.range != 0.0f || spec.size != 0.0f || spec.angleDeg != 0.0f || spec.width != 0.0f)
+        {
+            return "range self 는 range·size·angle·width 가 0 이다";
+        }
+        if (spec.damage != 0) { return "damage self 는 피해가 없다(0)"; }
+        if (spec.castMs != 0) { return "cast_ms self 는 시전이 없다(0)"; }
+        if (spec.maxTargets != 1) { return "max_targets self 는 1 이다"; }
+        break;
     case Single:
         if (spec.origin != Common::ESkillOrigin::Target) { return "origin single 은 target 이다"; }
         if (spec.range <= 0.0f) { return "range single 은 사거리가 있어야 한다"; }
@@ -59,6 +86,10 @@ std::string SkillTable::Validate(const Common::SkillSpec& spec)
         }
         if (spec.shape == Line && (spec.width <= 0.0f || spec.angleDeg != 0.0f)) { return "width line 은 폭이 있고 angle 은 0 이다"; }
         break;
+    }
+    if (spec.shape != Self && (spec.effect != Common::ESkillEffect::None || spec.durationMs != 0))
+    {
+        return "effect 효과·duration_ms 는 self 모양만 쓴다(none·0)";
     }
     if (spec.projectileSpeed > 0.0f && spec.shape != Single) { return "projectile_speed 투사체는 single 만(대상을 따라간다)"; }
     // 시전은 범위 기술만. 한 대상 시전은 끝날 때 대상을 다시 찾아 따라가게 되어 "조준은 시전 시작 때 고정"과 어긋난다(리뷰 C1-03).
@@ -92,6 +123,8 @@ void SkillTable::Load(const Core::CsvFile& file)
             .castMs = row.Int("cast_ms", 0, 10'000),
             .projectileSpeed = row.Float("projectile_speed", 0.0f, 1'000.0f),
             .maxTargets = static_cast<uint8_t>(row.Int("max_targets", 1, 16)),
+            .effect = ParseEffect(file, row),
+            .durationMs = file.HasColumn("duration_ms") ? row.Int("duration_ms", 0, 600'000) : 0,
         };
         if (const auto reason = Validate(spec); !reason.empty())
         {

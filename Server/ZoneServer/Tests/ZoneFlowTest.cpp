@@ -2,6 +2,7 @@
 
 #include "Data/GameData.h"
 #include "Loot/Loot.h"
+#include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Player/PlayerStreamHandler.h"
 #include "Processor/ZoneMsg.h"
@@ -10,6 +11,7 @@
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
 
+#include "Server/Common/Src/ContentLimit.h"
 #include "Server/Common/Src/Packet/ClientPackets.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
@@ -281,6 +283,122 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(Leave(9, Common::ELeaveReason::Disconnect));
         EXPECT_EQ(IdsFor(9), (std::vector{PacketId::Z2WLeaveZoneDone}));
+    }
+
+    // ── 2. 처치 즉시 지급(Docs/farming.html) ──────────────────────────────────────
+    // TICK 이 모은 처치 룻(Zone::TakeKillLoots)을 제품의 BASIC 처리기에 EZoneMsg::KillLoot 로 넣는다(TickProcessor 가 하는 일).
+    // 처치자 BASIC 이 줍기와 같은 길(PlayerLoot::TakeLoot)로 넣고, 몬스터 한 마리 = UoW 하나 = World 스트림 하나다.
+
+    class ZoneFlowKillLootTest : public ZoneFlowTest
+    {
+    protected:
+        void KillLoot(const int64_t playerId, std::vector<UnitId> loots)
+        {
+            Core::Message message{};
+            message.msgType = static_cast<uint32_t>(EZoneMsg::KillLoot);
+            message.msgOwnerId = Core::OwnerId{playerId};
+            message.body = std::make_shared<KillLootBody>(KillLootBody{.playerId = Common::PlayerId{playerId}, .loots = std::move(loots)});
+            ASSERT_NO_FATAL_FAILURE(_processor.OnMessage(message));
+            ASSERT_NO_FATAL_FAILURE(Drain());
+        }
+
+        [[nodiscard]] UnitId AddLoot(const float x, const float y, const EItemType itemType, const int32_t amount)
+        {
+            const UnitId loot{Core::Ruid::Create()};
+            _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{x, y}, itemType, amount));
+            return loot;
+        }
+    };
+
+    // 플레이어가 죽인 몬스터: 룻이 처치자에게 바로 들어가고 바닥에서 빠진다. World 로 UoW 하나, 클라이언트로 결과 하나(requestPacketId 0).
+    TEST_F(ZoneFlowKillLootTest, KillersLootGoesStraightToTheWalletInOneUnitOfWork)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
+        static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = EItemType::None};
+        const UnitId monsterId{Core::Ruid::Create()};
+        const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kGoldOnly);
+        _zone->Units().AddUnit(monster);
+        ASSERT_NO_FATAL_FAILURE(Tick());
+
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        const auto now = std::chrono::steady_clock::now();
+        (void)monster->Get<CombatComponent>().WLock()->TakeDamage(kGoldOnly.maxHp - 1, now);
+        const auto& slash = player->GetClassSpec().BasicAttack();
+        ASSERT_TRUE(_zone->Combat().Request(*player, monsterId, slash.id, slash, now));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        ASSERT_TRUE(monster->IsDead());
+
+        auto killLoots = _zone->TakeKillLoots();
+        ASSERT_EQ(killLoots.size(), 1u);
+        ASSERT_EQ(killLoots[0].killer, Common::PlayerId{1});
+        const auto loots = killLoots[0].loots;
+        ASSERT_EQ(loots.size(), 1u) << "골드만 떨어뜨리는 몬스터";
+        ASSERT_TRUE(_zone->Units().FindUnit(loots[0])) << "넣기 전엔 바닥에 있다";
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(KillLoot(1, std::move(killLoots[0].loots)));
+
+        EXPECT_EQ(player->GetWallet().Get(ECurrencyType::Gold), 6);
+        EXPECT_FALSE(_zone->Units().FindUnit(loots[0])) << "넣은 룻은 바닥에서 빠진다";
+        const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
+        ASSERT_EQ(streams.size(), 1u) << "몬스터 한 마리 = UoW 하나";
+        EXPECT_EQ(streams[0].As<Common::Z2WUnitOfWorkStream>().tasks.size(), 1u);
+        const auto results = EventsFor(1, PacketId::Z2CTaskResult);
+        ASSERT_EQ(results.size(), 1u);
+        const auto result = results[0].As<Common::Z2CTaskResult>();
+        EXPECT_EQ(result.errorCode, 0);
+        EXPECT_EQ(result.requestPacketId, 0) << "요청 없이 서버가 넣어 준 것";
+        ASSERT_EQ(result.tasks.size(), 1u);
+        EXPECT_EQ(result.tasks[0].kind, static_cast<uint16_t>(Common::ETaskType::CurrencyUpdate));
+    }
+
+    // 가방이 가득 차면: 골드는 들어가고(같은 UoW), 아이템은 줍기처럼 바닥에 남는다(아무도 표시하지 않아 누구든 주울 수 있다).
+    TEST_F(ZoneFlowKillLootTest, FullBagLeavesTheItemOnTheGroundButTheGoldGoesIn)
+    {
+        Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = 150.0f, .y = 50.0f},
+                                   .characterClass = Common::ECharacterClass::Knight};
+        for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
+        {
+            enter.items.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(7000 + index)}, EItemType::Feather, Common::kMaxItemStack});
+        }
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, enter));
+        // 처치자에게서 멀리 떨어진 룻(즉시 지급은 거리를 보지 않는다).
+        const auto gold = AddLoot(190.0f, 90.0f, EItemType::None, 5);
+        const auto claw = AddLoot(190.8f, 90.0f, EItemType::Claw, 1);
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(KillLoot(1, {gold, claw}));
+
+        EXPECT_EQ(Find(1)->GetWallet().Get(ECurrencyType::Gold), 5);
+        EXPECT_FALSE(_zone->Units().FindUnit(gold));
+        const auto left = _zone->Units().FindUnit(claw);
+        ASSERT_TRUE(left) << "가방이 차서 못 넣은 아이템은 바닥에 남는다";
+        EXPECT_FALSE(left->Get<LootComponent>()->IsTaken());
+        const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
+        ASSERT_EQ(streams.size(), 1u);
+        EXPECT_EQ(streams[0].As<Common::Z2WUnitOfWorkStream>().tasks.size(), 1u) << "골드 하나만";
+    }
+
+    // 넣지 않는 경우(룻은 바닥에): 처치자가 쓰러져 있음, 처치자가 이미 존을 떠남. 아무것도 World 로 가지 않는다.
+    TEST_F(ZoneFlowKillLootTest, DeadOrGoneKillerGetsNothingAndTheLootStays)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 160.0f, 50.0f));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100'000, std::chrono::steady_clock::now());
+        ASSERT_TRUE(Find(1)->IsDead());
+        const auto first = AddLoot(151.0f, 50.0f, EItemType::None, 3);
+        const auto second = AddLoot(161.0f, 50.0f, EItemType::None, 3);
+        ASSERT_NO_FATAL_FAILURE(Leave(2, Common::ELeaveReason::Disconnect));
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(KillLoot(1, {first}));
+        ASSERT_NO_FATAL_FAILURE(KillLoot(2, {second}));
+
+        EXPECT_TRUE(_timeline.empty()) << "UoW 도 결과도 없다";
+        EXPECT_EQ(Find(1)->GetWallet().Get(ECurrencyType::Gold), 0);
+        EXPECT_TRUE(_zone->Units().FindUnit(first));
+        EXPECT_TRUE(_zone->Units().FindUnit(second));
     }
 
     // ── 4. 퇴장 이유 -> 표시 ─────────────────────────────────────────────────────

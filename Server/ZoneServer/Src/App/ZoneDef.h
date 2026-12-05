@@ -2,6 +2,15 @@
 
 #include "Server/Common/Src/Ids.h"
 
+// 처치 즉시 지급(Docs/farming.html, zone.cfg loot.kill_grant). 처치자가 이 존 플레이어일 때 떨어진 룻을 바로 넣어 줄지.
+// 설정(ZoneConfig)과 존(Zone::SetKillLootGrant)이 같이 쓰는 값이라 가벼운 이 헤더에 둔다.
+enum class EKillLootGrant : uint8_t
+{
+    Off,       // 지금처럼 바닥에만(줍기)
+    Reflect,   // 반사 처치로 죽인 것만
+    All,       // 플레이어가 죽인 것 전부(기본)
+};
+
 // 이 존 서버 프로세스가 호스팅하는 존 하나의 정의. 좌표 범위는 Data/zones.csv(ZoneTable)에서, 채널은 실행 인자에서 온다.
 // 여러 개를 나열하면 한 프로세스가 그만큼의 존을 동시에 담당한다 --
 // ZoneConfig::zones 참고.

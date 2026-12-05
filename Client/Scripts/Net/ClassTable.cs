@@ -13,7 +13,7 @@ public enum CharacterClass : byte
 /// 직업 한 줄(classes.csv). <c>GameData.Instance.Get&lt;ClassSpec&gt;(id)</c>. 기술은 skills.csv id 로 적고(skills 열 "1|2|3"),
 /// <see cref="ClassTable.PostLoad"/>가 그 줄 수치(<see cref="SkillSpec"/>, <b>서버 판정과 같은 값</b>)를 채운다.
 /// </summary>
-/// <param name="Skills">이 직업이 쓰는 기술(1~3개, 키 1·2·3 순서, 첫 번째가 기본 공격). 다른 기술을 보내면 서버가 UnknownSkill 로 거절한다.</param>
+/// <param name="Skills">이 직업이 쓰는 기술(1~4개, 키 1·2·3·4 순서, 첫 번째가 기본 공격). 다른 기술을 보내면 서버가 UnknownSkill 로 거절한다.</param>
 public readonly record struct ClassSpec(
     CharacterClass Id, string Key, string Name, string Model, int MaxHp, float MoveSpeed, IReadOnlyList<SkillSpec> Skills) : IDataRow
 {
@@ -37,7 +37,7 @@ public sealed class ClassTable
     public const float MaxMoveSpeed = 30f;
 
     /// <summary>서버 <c>Common::kMaxClassSkills</c>.</summary>
-    public const int MaxSkills = 3;
+    public const int MaxSkills = 4;
 
     // 서버 Common::kClassKeys 와 같은 목록. 직업을 늘릴 때 같이 고칠 곳(서버 코드·csv·DB CHECK·여기)은 Server/Common/Src/CharacterClass.h 맨 위.
     private static readonly Dictionary<CharacterClass, string> Keys = new()
@@ -89,7 +89,7 @@ public sealed class ClassTable
         return result;
     }
 
-    // skills 열: skills.csv id 를 | 로 1~3개("1|2|3"). 형식만 본다 -- 그 id 가 표에 있는지는 PostLoad.
+    // skills 열: skills.csv id 를 | 로 1~4개("1|2|3|7"). 형식만 본다 -- 그 id 가 표에 있는지는 PostLoad.
     private static byte[] ParseSkillIds(CsvTable.Row row)
     {
         var ids = new List<byte>();

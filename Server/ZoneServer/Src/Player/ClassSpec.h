@@ -8,7 +8,7 @@
 //
 //   최대 HP     CombatComponent 의 maxHp
 //   이동 속도   서버는 아직 걸음 상한으로 보지 않는다(MoveComponent 의 kMaxMoveStep). 클라이언트·봇이 같은 csv 에서 읽어 걷는다
-//   기술        classes.csv 의 skills 열이 고른 skills.csv 줄(1~3개, 첫 번째가 기본 공격). ClassTable::PostLoad 가 수치를 채운다.
+//   기술        classes.csv 의 skills 열이 고른 skills.csv 줄(1~4개, 첫 번째가 기본 공격). ClassTable::PostLoad 가 수치를 채운다.
 //               목록에 없는 기술 요청은 UnknownSkill 로 거절한다(CombatComponent::HandleAttack)
 struct ClassSpec
 {

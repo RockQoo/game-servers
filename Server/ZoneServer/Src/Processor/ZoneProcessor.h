@@ -33,6 +33,9 @@ public:
 private:
     void OnFromWorldStream(const Core::OwnerId& owner, const FromWorldStreamBody& body);
 
+    // 처치자에게 룻을 바로 넣는다(TICK 이 넘김, Docs/farming.html). 그 사람이 없으면(떠남) 룻은 바닥에 남는다.
+    void OnKillLoot(const Core::OwnerId& owner, const KillLootBody& body);
+
     // ── World 링크가 존에게 직접 보내는 것(W2Z) ───────────────────────────────
     // 누구 것인지·어느 접속인지는 패킷이 아니라 봉투(W2ZPlayerStream)가 말한다. 핸들러는 그 값을 문맥으로 받는다.
     struct WorldStreamContext

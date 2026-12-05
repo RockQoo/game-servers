@@ -76,12 +76,14 @@ void ZoneApp::InitProducers()
         runtime.zone = std::make_shared<Zone>(def, *runtime.worldLink);
         runtime.zone->SetFarMoveTicks(_config.farMoveTicks);
         runtime.zone->SetGhostEnabled(_config.ghostRoute != ZoneConfig::EGhostRoute::Off);
+        runtime.zone->SetKillLootGrant(_config.killLootGrant);
         if (const auto* const spawns = GetGameData().Get<ZoneSpawnList>(def.zoneId))
         {
             runtime.zone->SpawnMonsters(spawns->monsters);
-            for (const auto& [spec, offset] : spawns->fixed)
+            for (const auto& fixed : spawns->fixed)
             {
-                runtime.zone->SpawnMonsterAt(*spec, Common::Position{def.xMin + offset.x, def.yMin + offset.y});
+                runtime.zone->SpawnMonsterAt(*fixed.spec, Common::Position{def.xMin + fixed.offset.x, def.yMin + fixed.offset.y},
+                                             fixed.respawn);
             }
         }
         runtime.handler = std::make_unique<W2ZHandler>(def, *runtime.worldLink);
@@ -180,7 +182,9 @@ void ZoneApp::Run()
         .KV("TimerLanes", kTimerLaneCount)
         .KV("WorldHost", _config.worldHost).KV("WorldPort", _config.worldPort)
         .KV("TickMs", _config.tickInterval.count())
-        .KV("GhostRoute", _config.ghostRoute == ZoneConfig::EGhostRoute::World ? "world" : "off");
+        .KV("GhostRoute", _config.ghostRoute == ZoneConfig::EGhostRoute::World ? "world" : "off")
+        .KV("KillLootGrant", _config.killLootGrant == EKillLootGrant::All ? "all"
+                                 : _config.killLootGrant == EKillLootGrant::Reflect ? "reflect" : "off");
 
     {
         std::unique_lock lock(_stopMutex);

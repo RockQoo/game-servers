@@ -51,6 +51,9 @@ struct ZoneConfig
         World,
     };
     EGhostRoute ghostRoute{EGhostRoute::World};
+
+    // 처치 즉시 지급(loot.kill_grant = all | reflect | off). 기본 all -- 플레이어가 죽인 몬스터의 룻을 바로 넣는다(Docs/farming.html).
+    EKillLootGrant killLootGrant{EKillLootGrant::All};
 };
 
 // 설정 파일을 읽어 ZoneConfig 하나를 만든다. 담당 존 목록은 실행 인자에서 오므로 받아서 옮긴다.

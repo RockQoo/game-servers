@@ -135,7 +135,49 @@ namespace
         };
         expectThrow("zone,monster,count,x,y\n1,1,1,200,10\n", "spawns.csv:2 x 존 1 가로(200) 밖이다");
         expectThrow("zone,monster,count,x,y\n1,1,1,10,200\n", "spawns.csv:2 y 존 1 세로(200) 밖이다");
-        expectThrow("zone,monster,count,x,y\n1,1,2,10,10\n", "spawns.csv:2 count 자리(x·y)를 적은 줄은 한 마리(count 1)다");
+        expectThrow("zone,monster,count,x,y\n1,1,2,10,10\n", "spawns.csv:2 count 자리(x·y)에 여러 마리(count 2)를 세우려면 radius 가 있어야 한다");
+    }
+
+    // 몰이 스폰(Docs/farming.html): x·y + count > 1 + radius 줄은 그 점 둘레 원 위에 고르게 count 마리, respawn_ms 는 그 자리들의 다시 서기.
+    // 원이 존 밖으로 나가면 막고, radius·respawn_ms 를 격자 줄에 적으면 막는다.
+    TEST_F(GameDataTest, DriveSpawnRowsRingThePointWithTheirOwnRespawn)
+    {
+        constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
+        GameData::LoadFromText(kZones, kMonsters, "zone,monster,count,x,y,radius,respawn_ms\n1,1,2,,,,\n1,1,4,40,160,10,1000\n1,1,1,197,100,,\n",
+                               kClasses, TestSupport::kTestSkillsCsv);
+        const auto* const spawns = GetGameData().Get<ZoneSpawnList>(ZoneId{1});
+        ASSERT_NE(spawns, nullptr);
+        EXPECT_EQ(spawns->monsters.size(), 2u);
+        ASSERT_EQ(spawns->fixed.size(), 5u) << "몰이 4 + 고정 1";
+        for (const auto& fixed : spawns->fixed | std::views::take(4))
+        {
+            EXPECT_NEAR(std::hypot(fixed.offset.x - 40.0f, fixed.offset.y - 160.0f), 10.0f, 0.001f) << "둘레 원 위";
+            ASSERT_TRUE(fixed.respawn.has_value());
+            EXPECT_EQ(fixed.respawn->count(), 1000);
+        }
+        EXPECT_NEAR(spawns->fixed[0].offset.x, 50.0f, 0.001f) << "0도부터 고르게";
+        EXPECT_NEAR(spawns->fixed[1].offset.y, 170.0f, 0.001f) << "90도";
+        EXPECT_FALSE(spawns->fixed[4].respawn.has_value()) << "respawn_ms 를 비운 줄은 기본";
+        GameData::Unload();
+
+        const auto expectThrow = [&](const std::string_view spawnsCsv, const std::string_view expected)
+        {
+            try
+            {
+                GameData::LoadFromText(kZones, kMonsters, spawnsCsv, kClasses, TestSupport::kTestSkillsCsv);
+                ADD_FAILURE() << "던지지 않았다: " << expected;
+            }
+            catch (const Core::CoreException& ex)
+            {
+                EXPECT_NE(std::string_view(ex.what()).find(expected), std::string_view::npos) << ex.what();
+            }
+            EXPECT_FALSE(GameData::IsLoaded()) << expected;
+        };
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,195,100,10,\n", "spawns.csv:2 x 존 1 가로(200) 밖이다");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,100,5,10,\n", "spawns.csv:2 y 존 1 세로(200) 밖이다");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,10,\n", "spawns.csv:2 radius radius·respawn_ms 는 자리(x·y)를 적은 줄만");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,,500\n", "spawns.csv:2 respawn_ms radius·respawn_ms 는 자리(x·y)를 적은 줄만");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,40,40,160,10,\n1,1,30,,,,\n", "count 존 1 의 몬스터가 64 를 넘는다");
     }
 
     // x·y 는 열도 값도 둘이 같이 있어야 한다. 하나만 적은 실수는 격자 배치로 조용히 넘어가지 않고 기동을 멈춘다(리뷰 R4·C1-10).

@@ -37,7 +37,9 @@ public:
     MonsterSpawner& operator=(const MonsterSpawner&) = delete;
 
     // 자리를 하나 만들고 바로 세운다. 존이 뜰 때(레인 시작 전) 부른다. spec 은 GameData(전역)의 몬스터 행이라 존보다 오래 산다.
-    void AddSlot(const MonsterSpec& spec, const Common::Position home);
+    // respawn 이 있으면 이 자리만 Timing::respawn 대신 그 값을 쓴다(spawns.csv respawn_ms -- 몰이 스폰).
+    void AddSlot(const MonsterSpec& spec, const Common::Position home,
+                 const std::optional<std::chrono::milliseconds> respawn = std::nullopt);
 
     // 시체 치우기와 다시 세우기. **TICK 레인에서, 유닛 틱과 전투 적용이 끝난 뒤.**
     void Tick(const Clock::time_point now);
@@ -56,6 +58,7 @@ private:
         Common::Position home{};
         Common::UnitId unitId{};          // 무효면 비어 있다
         Clock::time_point respawnAt{};    // 비어 있을 때 다시 세울 시각
+        std::optional<std::chrono::milliseconds> respawn;   // 이 자리만의 다시 서기(없으면 Timing::respawn)
     };
 
     void Spawn(Slot& slot);

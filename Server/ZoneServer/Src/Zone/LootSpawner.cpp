@@ -12,17 +12,19 @@ namespace
     constexpr float kItemOffset = 0.8f;
 }
 
-void LootSpawner::Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now)
+std::vector<Common::UnitId> LootSpawner::Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now)
 {
+    std::vector<Common::UnitId> dropped;
     if (spec.dropGold > 0)
     {
-        Spawn(position, EItemType::None, spec.dropGold, now);
+        dropped.push_back(Spawn(position, EItemType::None, spec.dropGold, now));
     }
 
     if (spec.dropItem != EItemType::None && std::bernoulli_distribution(_config.itemChance)(_random))
     {
-        Spawn(Common::Position{position.x + kItemOffset, position.y}, spec.dropItem, 1, now);
+        dropped.push_back(Spawn(Common::Position{position.x + kItemOffset, position.y}, spec.dropItem, 1, now));
     }
+    return dropped;
 }
 
 void LootSpawner::Tick(const Clock::time_point now)
@@ -50,7 +52,7 @@ void LootSpawner::Tick(const Clock::time_point now)
     });
 }
 
-void LootSpawner::Spawn(const Common::Position position, const EItemType itemType, const int32_t amount,
+Common::UnitId LootSpawner::Spawn(const Common::Position position, const EItemType itemType, const int32_t amount,
                         const Clock::time_point now)
 {
     // 존 경계 밖으로 나가지 않게 담당 구간 안으로 당긴다(경계 너머는 다른 존이라 아무도 못 줍는다).
@@ -62,4 +64,5 @@ void LootSpawner::Spawn(const Common::Position position, const EItemType itemTyp
     _zone.Units().AddUnit(std::make_shared<Loot>(unitId, _zone.GetZoneId(), inside, itemType, amount));
     _active.push_back(Active{unitId, now + _config.lifetime});
     ++_droppedTotal;
+    return unitId;
 }

@@ -124,6 +124,13 @@ namespace
         EXPECT_FLOAT_EQ(parsed.casterAt.y, -2.0f);
         EXPECT_FLOAT_EQ(parsed.aimAt.y, 8.25f);
 
+        // 자기 효과(반사 처치) 켜짐: 같은 38바이트, 단계 3, 대상 0, 시간 = 지속(Docs/farming.html).
+        ASSERT_EQ(static_cast<uint8_t>(ESkillPhase::EffectStart), 3);
+        const Z2CSkillNotify effect{.caster = UnitId{11}, .target = UnitId{}, .skill = SkillId{7}, .phase = ESkillPhase::EffectStart,
+                                    .durationMs = 15000, .casterAt = Position{1.0f, -2.0f}, .aimAt = Position{1.0f, -2.0f}};
+        EXPECT_EQ(ToBytes(effect), Bytes(int64_t{11}, int64_t{0}, uint8_t{7}, uint8_t{3}, int32_t{15000}, 1.0f, -2.0f, 1.0f, -2.0f));
+        EXPECT_EQ(RoundTrip(effect).phase, ESkillPhase::EffectStart);
+
         Z2CSkillNotify cut{};
         EXPECT_FALSE(FromBytes(cut, std::span(expected).first(37))) << "모자란 바이트는 거절";
         EXPECT_EQ(static_cast<uint16_t>(PacketId::Z2CSkillNotify), 1014);

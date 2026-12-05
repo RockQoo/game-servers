@@ -13,7 +13,7 @@ namespace
         throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, std::move(message));
     }
 
-    // skills 열: skills.csv id 를 | 로 1~3개("1|2|3"). 형식만 본다 -- 그 id 가 표에 있는지는 PostLoad.
+    // skills 열: skills.csv id 를 | 로 1~4개("1|2|3|7"). 형식만 본다 -- 그 id 가 표에 있는지는 PostLoad.
     [[nodiscard]] std::vector<Common::SkillId> ParseSkillIds(const Core::CsvFile::Row& row)
     {
         std::vector<Common::SkillId> ids;

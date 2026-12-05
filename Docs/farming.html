@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사냥터 몰이 -- 반사 처치·처치 즉시 지급·몹 몰이 배치</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
+    --bad: #cf222e; --bad-bg: #ffebe9; --good: #1a7f37; --good-bg: #dafbe1; --accent: #0969da; --code: #eff2f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
+      --bad: #ff7b72; --bad-bg: #3c1618; --good: #56d364; --good-bg: #12261e; --accent: #4493f8; --code: #1f242c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
+  nav ol { margin: 0; padding-left: 20px; }
+  a { color: var(--accent); }
+  .answer { background: var(--card); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  .good { color: var(--good); font-weight: 600; }
+  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 Consolas, monospace; }
+  pre { background: var(--code); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 Consolas, monospace; }
+  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 640px; }
+  .box { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .box b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .box.ok { background: var(--good-bg); border-color: var(--good); }
+  .box.hot { background: var(--bad-bg); border-color: var(--bad); }
+  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.2; padding: 3px 0; }
+  .arrow::before { content: "▼"; display: block; font-size: 11px; }
+  .decision { border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px 12px; margin: 16px 0; }
+  .decision h3 { margin-top: 12px; }
+  .note { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>사냥터 몰이 -- 반사 처치·처치 즉시 지급·몹 몰이 배치</h1>
+<p class="sub">2026-12-06 · 반사 기술을 켜고 몹 무리 한가운데 서 있으면, 나를 때린 몬스터는 죽고 골드·아이템은 줍지 않아도 내게 들어온다. 경험치·레벨은 다음 단계다. 고른 것마다 버린 쪽을 같이 적는다.</p>
+
+<nav><ol>
+<li><a href="#answer">30초 요약</a></li>
+<li><a href="#reflect">반사 처치</a></li>
+<li><a href="#grant">처치 즉시 지급</a></li>
+<li><a href="#spawn">몹 몰이 배치</a></li>
+<li><a href="#decisions">결정</a></li>
+<li><a href="#verify">확인</a></li>
+<li><a href="#scope">이번에 하지 않은 것</a></li>
+</ol></nav>
+
+<h2 id="answer">1. 30초 요약</h2>
+<div class="answer">두 직업 모두 키 4에 <b>반사 처치</b>(<code>skills.csv</code> 7)를 넣었습니다. 15초 동안 켜지고 쿨다운은 30초입니다. 켜져 있는 동안 <b>이 존의 몬스터</b>가 나를 때리면 그 타격은 0으로 막히고, 때린 몬스터는 그 자리에서 죽습니다. 처치자는 나입니다. 플레이어(PvP)와 경계 너머(Incoming) 타격은 반사하지 않습니다. 몬스터가 죽으면 룻은 지금처럼 떨어집니다. 다만 처치자가 이 존 플레이어면, TICK이 그 룻을 처치자의 BASIC 레인에 넘깁니다. BASIC 레인은 <b>줍기와 같은 함수</b>(<code>PlayerLoot::TakeLoot</code>)로 작업 단위 하나에 넣으므로, World 캐시 검증, DB 트랜잭션 하나, 클라이언트 <code>Z2CTaskResult</code>가 모두 줍기와 같습니다. 가방이 차서 못 넣은 것은 바닥에 그대로 남습니다. 몹 무리는 <code>spawns.csv</code>에 <code>radius</code>·<code>respawn_ms</code> 열을 더해 존 1 월드 (40,360) 둘레에 코볼트 12마리와 고블린 암살자 12마리를 세웠습니다. 부활은 1초입니다.</div>
+
+<h2 id="reflect">2. 반사 처치</h2>
+
+<h3>표 한 줄</h3>
+<pre>id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms
+7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000</pre>
+<ul>
+<li>새 모양 <code>self</code>(<code>ESkillShape::Self = 4</code>)를 추가했습니다. 대상·바닥 모양·피해·시전·투사체가 없고, 효과와 지속 시간만 있습니다. 서버 <code>SkillTable::Validate</code>와 클라이언트 <code>SkillTable.Validate</code>가 같은 규칙으로 검사합니다(효과 필수, 지속 &gt; 0, origin self, range·size·angle·width·damage·cast_ms 0, max_targets 1).</li>
+<li>새 열은 <code>effect</code>(none | reflect_kill)와 <code>duration_ms</code>(0~600000) 두 개뿐입니다. 열이 없는 옛 표는 전부 none·0으로 읽고, self가 아닌 줄에 값을 적으면 거절합니다.</li>
+<li><code>classes.csv</code>의 skills 열은 <code>1|2|3|7</code>, <code>4|5|6|7</code>입니다. <code>kMaxClassSkills</code>와 클라이언트 <code>ClassTable.MaxSkills</code>는 4로 바꿨습니다.</li>
+</ul>
+
+<h3>흐름</h3>
+<div class="flow">
+  <div class="box"><b>클라이언트 · 키 4</b><code>C2ZAttack{target = 0, skill = 7}</code></div>
+  <div class="arrow">BASIC · CombatResolver::RequestSkill(Self 갈래)</div>
+  <div class="box ok"><b>CombatComponent::TryBeginSelfEffect</b>쿨다운 확인 → <code>_reflectUntil = max(지금 값, now + 15초)</code>. 확인과 켜기가 한 잠금 안</div>
+  <div class="arrow">둘레에 알림</div>
+  <div class="box"><b>Z2CSkillNotify</b><code>phase = EffectStart(3)</code>, <code>durationMs = 15000</code>, 대상 0. 패킷 모양(38바이트)은 그대로</div>
+  <div class="arrow">몬스터 BT가 다가와 때림 → PendingHit(Local)</div>
+  <div class="box hot"><b>Zone TICK · Resolve</b>대상이 플레이어이고 <code>ReflectSkillAt(now)</code>가 있고, 때린 쪽이 이 존의 산 몬스터면 → <code>ReflectKill</code></div>
+  <div class="arrow"></div>
+  <div class="box ok"><b>ReflectKill</b>막은 타격 통지(피해 0), 몬스터에 남은 HP만큼 피해 → <code>Z2CAttackNotify{나 → 몬스터, skill 7, killed}</code> → <code>OnKilled</code>(룻·즉시 지급)</div>
+</div>
+<p class="note">켜짐 상태는 <code>CombatComponent</code>(유닛마다)에 있으므로, 존을 옮기면(새 존이 Player를 새로 만든다) 꺼집니다. 끄는 통지는 따로 없습니다. 클라이언트는 EffectStart의 지속 시간으로 머리 위 이름표에 <code>[반사 12]</code>(남은 초)를 붙이고, 존을 옮기면 지웁니다.</p>
+
+<h3>반사하지 않는 것</h3>
+<table>
+<tr><th>타격</th><th>반사</th><th>이유</th></tr>
+<tr><td>이 존 몬스터의 기본 공격·광역(보스)</td><td class="good">함</td><td>Resolve 한 스레드에서 공격자 HP를 바로 깎을 수 있다</td></tr>
+<tr><td>플레이어(PvP)</td><td>안 함</td><td>요청한 범위가 몬스터뿐이다. 플레이어끼리 반사하면 서로 즉사시키는 길이 생긴다</td></tr>
+<tr><td>경계 너머(Incoming, 옆 존이 판정해 보낸 타격)</td><td>안 함</td><td>공격자가 다른 존 프로세스에 있어 여기서 죽일 수 없다. 지금 몬스터는 경계 너머를 때리지 않으므로 실제로 이 길로 오는 것은 PvP뿐이다</td></tr>
+<tr><td>지속이 끝난 뒤</td><td>안 함</td><td><code>now &lt; _reflectUntil</code>일 때만 켜져 있다</td></tr>
+</table>
+
+<h2 id="grant">3. 처치 즉시 지급</h2>
+<div class="flow">
+  <div class="box"><b>Zone TICK · OnKilled</b><code>LootSpawner::Drop</code>이 룻 유닛을 바닥에 세우고 그 id들을 돌려준다(지금과 같음)</div>
+  <div class="arrow">Zone::OfferKillLoot -- 설정·처치자·길 확인</div>
+  <div class="box"><b>TickProcessor</b>틱 끝에 <code>EZoneMsg::KillLoot{playerId, loots}</code>를 처치자 BASIC 레인으로(<code>OwnerId = playerId</code>)</div>
+  <div class="arrow">BASIC · ZoneProcessor::OnKillLoot</div>
+  <div class="box ok"><b>PlayerLoot::GrantKillLoot</b><code>ZoneUnitOfWork</code> 하나(서버가 먼저 한 일, 요청 번호 0). 룻마다 줍기와 같은 <code>TakeLoot</code>: 룻 칸 쓰기 잠금 → <code>IsTaken</code> → 지갑 또는 가방 → 성공했을 때만 <code>MarkTaken</code> + <code>RemoveUnit</code></div>
+  <div class="arrow">작업 단위가 끝나면(소멸자)</div>
+  <div class="box ok"><b>World · DB</b><code>Z2WUnitOfWorkStream</code> → 캐시 Verify → Apply → SP 묶음을 트랜잭션 하나로. 클라이언트에는 <code>Z2CTaskResult{requestPacketId = 0}</code></div>
+</div>
+
+<h3>바닥에 남는 경우</h3>
+<table>
+<tr><th>경우</th><th>결과</th><th>어디서 거르나</th></tr>
+<tr><td>설정 off, 또는 reflect인데 반사가 아닌 처치</td><td>바닥</td><td><code>OfferKillLoot</code></td></tr>
+<tr><td>처치자가 없다(몬스터끼리), 이미 존을 떠났다</td><td>바닥</td><td><code>OfferKillLoot</code>(<code>FindPlayer</code>), <code>OnKillLoot</code>(다시 찾기)</td></tr>
+<tr><td>경계 너머 처치자(고스트로 때려 옆 존에서 죽음)</td><td>바닥</td><td><code>OfferKillLoot</code>(길이 Local이 아님)</td></tr>
+<tr><td>가방이 참(그 칸만), 존 이동 중(얼림), 쓰러짐</td><td>바닥</td><td><code>GrantKillLoot</code> / <code>TakeLoot</code>. 실패는 오류가 아니므로 남은 룻은 그대로 30초 뒤 치워진다</td></tr>
+<tr><td>그 사이 다른 사람이 주움</td><td>먼저 잡은 쪽</td><td>룻 칸 잠금 안의 <code>IsTaken</code>. 한 명만 이긴다</td></tr>
+</table>
+<p><b>경계 너머 처치자를 바닥에 두는 이유:</b> 처치자의 지갑·가방은 옆 존 프로세스에 있습니다. 넘기려면 룻을 World를 거쳐 그 존에 보내야 하는데, 그 사이에 처치자가 다시 존을 옮기거나, 넣기에 실패해 룻을 되돌려야 하는 길이 새로 생깁니다. 지금 줍기도 같은 존 룻만 줍습니다. 경계 근처라면 처치자가 걸어가서 주우면 됩니다.</p>
+
+<h3>설정</h3>
+<pre># config/zone.cfg
+loot.kill_grant = all      # all(기본) | reflect | off</pre>
+<p class="note">서버만 아는 동작이므로 데이터 표가 아니라 <code>zone.cfg</code>(<code>ZoneConfig</code>)에 두었습니다. 기동 로그 <code>KillLootGrant</code>와 <code>시전</code> 집계 줄의 <code>ReflectKills</code>·<code>KillLootOffered</code>로 확인합니다.</p>
+
+<h2 id="spawn">4. 몹 몰이 배치</h2>
+<pre>zone,monster,count,x,y,radius,respawn_ms
+1,2,12,40,160,7,1000     # 코볼트(pack, 어그로 10) 12마리, 반지름 7
+1,3,12,40,160,10,1000    # 고블린 암살자(pack, 어그로 12) 12마리, 반지름 10</pre>
+<ul>
+<li>x·y는 존 왼쪽 아래 기준입니다. 존 1의 (40,160)은 월드 (40,360)입니다(<code>--goto=40,360</code>).</li>
+<li>x·y를 적은 줄에 count가 2 이상이면 <code>radius</code>가 있어야 합니다. 0°부터 원 위에 같은 간격으로 count 자리를 펼치고, 자리마다 존 안인지 봅니다. 격자 줄(x·y 없음)에 radius·respawn_ms를 적으면 거절합니다.</li>
+<li><code>respawn_ms</code>는 그 자리의 부활 시간입니다. 비우면 존 기본값(<code>MonsterSpawner</code>의 respawn)입니다. 몰이 자리는 1초로 두어 계속 몰려오게 했습니다.</li>
+<li>몬스터는 기존 BT 그대로입니다. 어그로 안에 들어온 플레이어에게 다가가 때립니다.</li>
+</ul>
+
+<h2 id="decisions">5. 결정</h2>
+
+<div class="decision">
+<h3>반사한 타격을 받는가</h3>
+<p><b>고른 것:</b> 막는다(피해 0). 통지는 피해 0으로 보내 클라이언트가 맞는 모습을 그대로 그린다.</p>
+<p><b>버린 것:</b> 피해는 그대로 받고 공격자만 죽이기. 수십 마리가 한 틱에 때리면 처치 전에 내가 쓰러질 수 있어 요청("나를 때리면 몬스터가 죽는다")과 어긋난다.</p>
+</div>
+
+<div class="decision">
+<h3>켜짐 알림 패킷</h3>
+<p><b>고른 것:</b> 기존 <code>Z2CSkillNotify</code>에 단계 <code>EffectStart = 3</code>을 추가. 바이트 모양은 그대로이고, 클라이언트·봇은 단계 값 하나만 더 안다.</p>
+<p><b>버린 것:</b> 새 버프 패킷(켜짐·꺼짐). 효과가 하나뿐이고 꺼짐은 시간으로 알 수 있어 지금은 과하다. 효과가 늘면(여럿이 겹침, 중간 해제) 그때 만든다.</p>
+</div>
+
+<div class="decision">
+<h3>즉시 지급을 어디서 넣나</h3>
+<p><b>고른 것:</b> 룻은 TICK에서 지금처럼 세우고, 처치자 BASIC 레인이 줍기와 같은 함수로 "대신 줍는다". 지갑(<code>CurrencyModel</code>)은 BASIC 전용(잠금 없음)이라는 규칙을 그대로 지키고, DB·캐시·실패 처리가 줍기와 한 길이다. 가방이 차면 저절로 바닥에 남는다.</p>
+<p><b>대가:</b> 룻 유닛이 한 틱 남짓 생겼다가 사라진다(근처 클라이언트는 출현 → 사라짐을 본다). 그 틱 안에 손으로 보낸 줍기는 <code>LootNotFound</code>(500)으로 거절될 수 있다(확인 실행에서 클라이언트 10~15번, 봇 689번).</p>
+<p><b>버린 것:</b> TICK에서 바로 지갑·가방에 넣기. 지갑에 잠금을 새로 달아야 하고 작업 단위를 TICK에서 만들어야 해서 지금 규칙(지갑 BASIC 전용)이 깨진다. 룻을 세우지 않고 바로 넣기도 버렸다. 가방이 찰 때 바닥에 떨어뜨리는 길을 따로 만들어야 한다.</p>
+</div>
+
+<div class="decision">
+<h3>작업 단위 크기</h3>
+<p><b>고른 것:</b> 처치한 몬스터 하나 = 작업 단위 하나 = DB 트랜잭션 하나(그 몬스터의 골드 + 아이템).</p>
+<p><b>버린 것:</b> 틱마다 그 사람 처치를 모아 하나로. 트랜잭션은 줄지만, 한 묶음에서 실패하면 다른 몬스터 룻까지 같이 되돌아가고 순서 맞추기가 복잡해진다. 측정해서 DB가 막히면 그때 바꾼다.</p>
+</div>
+
+<div class="decision">
+<h3>몹 몰이 배치 방식</h3>
+<p><b>고른 것:</b> <code>spawns.csv</code> 줄(원 둘레 + 자리별 부활). 이미 x·y 고정 줄이 있어 열 두 개만 더했고, 서버를 다시 띄우면 그대로 있다. 테스트는 표 읽기·검사로 끝난다.</p>
+<p><b>버린 것:</b> 채팅 명령(<code>/spawn</code>)·운영 패킷. 이 저장소에는 운영 명령 관례와 권한 검사가 없어 새로 만들어야 한다.</p>
+</div>
+
+<h2 id="verify">6. 확인</h2>
+<table>
+<tr><th>무엇</th><th>결과</th></tr>
+<tr><td>ZoneTests <code>FarmingTest</code>(10개)</td><td>켜짐·쿨다운, 넷째 칸·공격 패킷, 즉사·처치자 = 나, 한 틱에 여러 마리, 보스 광역, 지속 끝, PvP 제외, 경계 너머 제외, 일반 처치도 지급 목록, 설정·Local만</td></tr>
+<tr><td>ZoneTests <code>ZoneFlowKillLootTest</code>(3개)</td><td>골드가 작업 단위 하나로 지갑에, 가방이 차면 아이템은 바닥(골드는 들어감), 죽었거나 없는 처치자는 아무것도 못 받고 룻이 남음</td></tr>
+<tr><td>WorldTests <code>LootPickupDbTest.KillGrantBringsEveryLootOfOneKillInOneStream</code></td><td>골드 + 새 묶음 + 있던 묶음 개수가 스트림 하나 → 실제 <code>game_db</code> 트랜잭션 하나 → 로그인 적재로 다시 읽어 맞음</td></tr>
+<tr><td>표 검사(서버 <code>SkillTest</code>·<code>ClassTableTest</code>·<code>GameDataTest</code>, <code>ClientTests</code>)</td><td>self 줄 규칙, 효과 열 생략·모르는 효과, 기술 1~4개, 몰이 줄 펼치기·자리별 부활, 실제 표에서 두 직업 넷째 칸 = 7</td></tr>
+<tr><td><code>PacketFormatTest</code></td><td>EffectStart 기술 통지 38바이트 왕복</td></tr>
+<tr><td>Godot 클라이언트 45초(<code>--goto=40,360 --reflect</code>)</td><td>기사: 반사 처치 172, 즉시 지급 골드 172번·아이템 47번, 골드 776. 마법사: 171 / 171 / 45, 골드 771. 둘 다 반사가 꺼진 15초 사이에 3~4번 쓰러짐</td></tr>
+<tr><td>StressBot 200개 60초</td><td>통과(끊김 0). 처치 693 중 반사 404, 즉시 지급 골드 690·아이템 222. 봇 합계 골드 4022(178명)와 아이템 1:80·2:98·3:45가 <code>check-db.ps1</code>의 DB 합과 같음. pickupMs 약 100(전과 같음)</td></tr>
+</table>
+
+<h2 id="scope">7. 이번에 하지 않은 것</h2>
+<ul>
+<li>경험치·레벨(다음 단계).</li>
+<li>반사 중 이펙트(빛·고리). 지금은 이름표 글자만 바꾼다(코드로 그린 그림 금지, 기존 배치 유지).</li>
+<li>경계 너머 처치자 지급, 반사 중 경계 너머 몬스터 타격 반사(지금 몬스터는 경계 너머를 때리지 않는다).</li>
+<li>즉시 지급 순간에 룻이 잠깐 보이는 것 없애기(위 "대가").</li>
+</ul>
+
+</main>
+</body>
+</html>

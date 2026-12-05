@@ -98,12 +98,37 @@ void Zone::LogBoundaryHits()
 void Zone::LogCasts()
 {
     const auto casts = _combat.TakeCastStats();
-    if (casts.started == 0 && casts.fired == 0 && casts.canceled == 0)
+    const auto reflectKills = _combat.TakeReflectKills();
+    const auto killLoots = std::exchange(_killLootOffered, 0);
+    if (casts.started == 0 && casts.fired == 0 && casts.canceled == 0 && reflectKills == 0 && killLoots == 0)
     {
         return;
     }
     LOG.Info(ELogCategory::Zone, "시전")
-        .KV("Zone", _def.zoneId).KV("Started", casts.started).KV("Fired", casts.fired).KV("Canceled", casts.canceled);
+        .KV("Zone", _def.zoneId).KV("Started", casts.started).KV("Fired", casts.fired).KV("Canceled", casts.canceled)
+        .KV("ReflectKills", reflectKills).KV("KillLootOffered", killLoots);
+}
+
+void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,
+                         std::vector<Common::UnitId>&& loots)
+{
+    if (loots.empty() || _killLootGrant == EKillLootGrant::Off || (_killLootGrant == EKillLootGrant::Reflect && !byReflect))
+    {
+        return;
+    }
+    // 경계 너머 처치자(옆 존이 판정해 보낸 타격)는 지갑·가방이 다른 존 프로세스에 있다. World 를 거쳐 넘기면 그 사이 존 이동·실패
+    // 되돌리기 길이 새로 생기므로 지금처럼 바닥에 둔다(Docs/farming.html).
+    if (route != PendingHit::ERoute::Local)
+    {
+        return;
+    }
+    const auto player = _unitContainer.FindPlayer(killer);
+    if (!player)
+    {
+        return;   // 처치자가 몬스터이거나 이미 이 존을 떠났다
+    }
+    _killLoots.push_back(KillLoot{player->GetPlayerId(), std::move(loots)});
+    ++_killLootOffered;
 }
 
 std::shared_ptr<const GhostUnit> Zone::FindGhost(const Common::UnitId unitId) const
@@ -643,11 +668,12 @@ void Zone::SpawnMonsters(const std::span<const MonsterSpec* const> monsters)
     LOG.Info(ELogCategory::Zone, "몬스터 배치").KV("Zone", _def.zoneId).KV("Count", count);
 }
 
-void Zone::SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home)
+void Zone::SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home, const std::optional<std::chrono::milliseconds> respawn)
 {
-    _spawner.AddSlot(spec, home);
+    _spawner.AddSlot(spec, home, respawn);
     LOG.Info(ELogCategory::Zone, "몬스터 고정 배치")
-        .KV("Zone", _def.zoneId).KV("Template", static_cast<int32_t>(spec.templateId)).KV("X", home.x).KV("Y", home.y);
+        .KV("Zone", _def.zoneId).KV("Template", static_cast<int32_t>(spec.templateId)).KV("X", home.x).KV("Y", home.y)
+        .KV("RespawnMs", respawn ? respawn->count() : -1);
 }
 
 void Zone::RequestAssist(const Common::UnitId helper, const Common::UnitId target)

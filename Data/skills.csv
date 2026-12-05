@@ -1,7 +1,7 @@
 # 기술. 서버(ZoneServer SkillTable)와 클라이언트·StressBot(SkillTable.cs)이 **같은 파일**을 읽는다. 열 순서는 바꿔도 된다(이름으로 찾는다).
 #   id          기술 번호(1~254). 공격 요청·결과 통지에 실린다. 지우거나 다른 기술에 다시 쓰지 않는다(255 는 몬스터 기본 공격 예약)
 #   key·name    로그·화면 이름
-#   shape       single(고른 대상 하나) circle(원) fan(부채꼴) line(직선)
+#   shape       single(고른 대상 하나) circle(원) fan(부채꼴) line(직선) self(자기에게 거는 효과 -- 대상·모양·피해 없이 effect 만)
 #   origin      원의 중심: self(시전자 둘레, 대상 없이 씀) target(시전 시작 때 대상이 서 있던 자리). single 은 target, fan·line 은 self
 #   range       대상까지 사거리(조준). circle+self 는 0. fan·line 은 size 이하(조준한 대상이 모양 안에 들어야 한다)
 #   size        circle 반지름 / fan 반지름 / line 길이. single 은 0
@@ -12,11 +12,16 @@
 #   max_targets 범위 기술이 한 번에 맞히는 최대 수(모양 중심에서 가까운 것부터). single 은 1
 # 닿는 곳(single = range, circle+target = range + size, fan = size, line = 끝 모서리 hypot(size, width / 2))은 20.5 이하(시야 한 칸 25 - 경계 여유 3 - 지연 여유 1.5, Common::kMaxPlayerAttackRange).
 # 직업이 쓰는 기술은 classes.csv 의 skills 열, 보스 광역은 monsters.csv 의 area_skill 열이 이 id 로 고른다.
-id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets
-1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1
-2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5
-3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4
-4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1
-5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8
-6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6
-20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16
+#   effect      self 기술의 효과: reflect_kill(켜져 있는 동안 나를 때린 이 존의 몬스터가 그 즉시 죽고 처치자는 나, 그 한 방 피해는 받지 않음).
+#               PvP(플레이어가 때림)·경계 너머 공격자(옆 존에서 온 타격)에는 적용하지 않는다. self 가 아니면 none
+#   duration_ms self 효과의 지속 시간(쓰는 순간부터). self 가 아니면 0. 존을 옮기면 꺼진다(HP 처럼 존마다 새로 시작)
+# 반사 처치(7)는 파밍용(Docs/farming.html): 두 직업 모두 4번 칸. 15초 켜짐 / 30초마다 -- 늘 켜 둘 수는 없고 몰이 한 번(약 10~15초)을 받아 낼 만큼.
+id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms
+1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0
+2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0
+3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0
+4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0
+5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0
+6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0
+7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000
+20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0

@@ -42,7 +42,8 @@ public:
     LootSpawner& operator=(const LootSpawner&) = delete;
 
     // 그 몬스터 종류의 룻(monsters.csv 의 gold·drop_item)을 그 자리에 떨어뜨린다. 골드는 늘, 아이템은 확률로.
-    void Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now);
+    // 떨어뜨린 룻 유닛 id 를 돌려준다(처치자 즉시 지급이 이 id 로 줍는다 -- Zone::OfferKillLoot).
+    std::vector<Common::UnitId> Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now);
 
     // 시간이 지난 룻을 치우고, 주워져 이미 빠진 것을 목록에서 지운다.
     void Tick(const Clock::time_point now);
@@ -59,7 +60,8 @@ private:
         Clock::time_point expireAt{};
     };
 
-    void Spawn(const Common::Position position, const EItemType itemType, const int32_t amount, const Clock::time_point now);
+    [[nodiscard]] Common::UnitId Spawn(const Common::Position position, const EItemType itemType, const int32_t amount,
+                                       const Clock::time_point now);
 
     Zone& _zone;
     const Config _config;

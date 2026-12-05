@@ -176,6 +176,29 @@ namespace
         })) << "다음 입장에 묶음이 실려 간다";
     }
 
+    // 처치 즉시 지급(Docs/farming.html): 몬스터 하나의 룻 전부(골드 + 새 묶음 + 있던 묶음 개수)가 존의 작업 단위 하나 =
+    // 스트림 하나로 온다. 줍기와 같은 태스크 바이트라 World 는 구분하지 않고, 트랜잭션 하나로 함께 쓴다.
+    TEST_F(LootPickupDbTest, KillGrantBringsEveryLootOfOneKillInOneStream)
+    {
+        const Common::ItemInfo owned{NewItemId(), EItemType::Fur, 1};
+        ApplyStream({{kItemAdd, ItemAddedPayload(owned)}});
+        const Common::ItemInfo fresh{Common::ItemId{owned.itemId.Value() + 1},EItemType::Claw, 1};
+
+        ApplyStream({{kGold, GoldPayload(9, 0)},
+                     {kItemAdd, ItemAddedPayload(fresh)},
+                     {kItemCount, ItemCountPayload(owned.itemId, EItemType::Fur, 2, 1)}});
+
+        Load();
+        ASSERT_NE(_itemCache.Find(owned.itemId), nullptr);
+        EXPECT_EQ(_itemCache.Find(owned.itemId)->count, 2);
+        ASSERT_NE(_itemCache.Find(fresh.itemId), nullptr);
+        EXPECT_EQ(_itemCache.Find(fresh.itemId)->count, 1);
+        Common::W2ZEnterZone enter;
+        _currencyCache.OutEnterZone(enter);
+        ASSERT_EQ(enter.currencies.size(), 1u);
+        EXPECT_EQ(enter.currencies[0].amount, 9);
+    }
+
     TEST_F(LootPickupDbTest, StaleCountOrDuplicateStackIsRejectedBeforeAnyWrite)
     {
         const Common::ItemInfo stack{NewItemId(), EItemType::Claw, 3};

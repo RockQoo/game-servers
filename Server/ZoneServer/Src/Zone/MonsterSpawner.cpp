@@ -7,9 +7,10 @@
 
 #include "Server/Core/Src/Base/RUID.h"
 
-void MonsterSpawner::AddSlot(const MonsterSpec& spec, const Common::Position home)
+void MonsterSpawner::AddSlot(const MonsterSpec& spec, const Common::Position home,
+                             const std::optional<std::chrono::milliseconds> respawn)
 {
-    auto& slot = _slots.emplace_back(Slot{&spec, home});
+    auto& slot = _slots.emplace_back(Slot{.spec = &spec, .home = home, .respawn = respawn});
     Spawn(slot);
 }
 
@@ -43,7 +44,7 @@ void MonsterSpawner::Tick(const Clock::time_point now)
             ++_despawnedTotal;
         }
         slot.unitId = {};
-        slot.respawnAt = now + _timing.respawn;
+        slot.respawnAt = now + slot.respawn.value_or(_timing.respawn);
     }
 }
 

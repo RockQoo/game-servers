@@ -152,6 +152,29 @@ public:
         return {};
     }
 
+    // 자기 효과 기술(Self, skills.csv effect)을 켠다: 시전 중이면 Casting, 쿨다운이면 Cooldown. 통과하면 쿨다운을 지금부터 세고 효과를
+    // now + durationMs 까지 켠다(이미 켜져 있으면 더 늦은 쪽). 확인과 켜기가 한 잠금 안이다.
+    [[nodiscard]] std::expected<void, Common::EAttackReject> TryBeginSelfEffect(const Common::SkillSpec& spec,
+                                                                               const Clock::time_point now) noexcept
+    {
+        if (const auto begun = TryBeginSkill(spec.id, spec, now); !begun)
+        {
+            return begun;
+        }
+        if (spec.effect == Common::ESkillEffect::ReflectKill)
+        {
+            _reflectSkill = spec.id;
+            _reflectUntil = std::max(_reflectUntil, now + std::chrono::milliseconds{spec.durationMs});
+        }
+        return {};
+    }
+
+    // 반사 처치가 now 에 켜져 있으면 그 기술 번호(처치 통지에 싣는다), 아니면 nullopt. 지속이 끝나면 저절로 꺼진다.
+    [[nodiscard]] std::optional<Common::SkillId> ReflectSkillAt(const Clock::time_point now) const noexcept
+    {
+        return now < _reflectUntil ? std::optional{_reflectSkill} : std::nullopt;
+    }
+
     // 시전이 끝났거나 취소됐다. 그 기술의 시전일 때만 푼다(늦게 온 다른 시전의 끝이 지금 시전을 풀지 않게).
     void EndCast(const Common::SkillId skill) noexcept
     {
@@ -178,9 +201,13 @@ private:
     const std::optional<std::chrono::milliseconds> _autoReviveDelay;
     const bool _immortal;
 
-    // 기술마다 다음에 쓸 수 있는 시각. 유닛이 쓰는 기술은 몇 개뿐이라(직업 3, 몬스터 2) 작은 정렬 배열이다.
+    // 기술마다 다음에 쓸 수 있는 시각. 유닛이 쓰는 기술은 몇 개뿐이라(직업 4, 몬스터 2) 작은 정렬 배열이다.
     std::flat_map<Common::SkillId, Clock::time_point> _readyAt;
 
     // 시전 중인 기술(없으면 0). 시전 중엔 다른 기술을 받지 않는다.
     Common::SkillId _castSkill;
+
+    // 반사 처치가 켜져 있는 끝 시각과 그 기술 번호(Docs/farming.html). 객체마다라 존을 옮기면(새 Player) 꺼진다.
+    Clock::time_point _reflectUntil{};
+    Common::SkillId _reflectSkill;
 };

@@ -3,6 +3,7 @@
 
 #include "Player/MailModel.h"
 #include "Player/Player.h"
+#include "Player/PlayerLoot.h"
 
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Common/Src/Packet/Wire.h"
@@ -38,6 +39,15 @@ ZoneProcessor::ZoneProcessor(Zone::SPtr zone)
 void ZoneProcessor::RegistHandler()
 {
     Regist(EZoneMsg::FromWorldStream, &ZoneProcessor::OnFromWorldStream);
+    Regist(EZoneMsg::KillLoot, &ZoneProcessor::OnKillLoot);
+}
+
+void ZoneProcessor::OnKillLoot(const Core::OwnerId& /*owner*/, const KillLootBody& body)
+{
+    if (const auto player = _zone->Units().FindPlayer(Common::UnitId{body.playerId.Value()}); player)
+    {
+        PlayerLoot::GrantKillLoot(*player, *_zone, body.loots);
+    }
 }
 
 void ZoneProcessor::OnFromWorldStream(const Core::OwnerId& /*owner*/, const FromWorldStreamBody& body)

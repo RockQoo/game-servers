@@ -10,7 +10,7 @@ namespace Core
 // 기술 테이블 Data/skills.csv. 서버와 클라이언트·StressBot(SkillTable.cs)이 **같은 파일**을 읽는다.
 //
 //   기술마다 한 줄: id(1~254, 와이어의 기술 번호), shape·origin(모양), range·size·angle·width(크기), cast_ms(시전),
-//   cooldown_ms·damage, projectile_speed(투사체), max_targets
+//   cooldown_ms·damage, projectile_speed(투사체), max_targets, effect·duration_ms(자기 효과 기술 self 만, 열이 없으면 none·0)
 //
 // Load : 줄마다 형식·범위, id 겹침, 모양마다 맞는 열 조합(Validate). 다른 표를 보지 않으므로 PostLoad 가 없다 --
 //        직업(classes.csv skills)·보스(monsters.csv area_skill)가 이 표를 보는 쪽이다(각자의 PostLoad).

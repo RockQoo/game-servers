@@ -33,12 +33,21 @@ namespace Common
     //   Circle  중심에서 반지름 size 안. 중심은 origin(시전자 자신 또는 시전 시작 때의 대상 위치)
     //   Fan     시전자에서 대상 쪽으로 반지름 size, 전체 각 angleDeg 의 부채꼴
     //   Line    시전자에서 대상 쪽으로 길이 size, 폭 width 의 직사각형
+    //   Self    시전자 자신에게 거는 효과(effect). 대상·범위·피해가 없다(반사 처치 -- Docs/farming.html)
     enum class ESkillShape : uint8_t
     {
         Single = 0,
         Circle = 1,
         Fan = 2,
         Line = 3,
+        Self = 4,
+    };
+
+    // 자기 효과 기술(Self)이 거는 효과. 지속 시간은 SkillSpec::durationMs.
+    enum class ESkillEffect : uint8_t
+    {
+        None = 0,          // 효과 없음(피해 기술)
+        ReflectKill = 1,   // 켜져 있는 동안 나를 때린 이 존의 몬스터는 그 즉시 죽고 처치자는 나다. 그 한 방의 피해는 받지 않는다
     };
 
     // 원의 중심. 부채꼴·직선은 늘 시전자(Self)에서 대상 쪽이다.
@@ -69,9 +78,15 @@ namespace Common
         int64_t castMs{};       // 시전 시간. 0 이면 바로 쓴다. 시전 중 움직이면 취소된다. 범위 기술만(한 대상은 0, 리뷰 C1-03)
         float projectileSpeed{};   // 0 이면 바로 맞는다. 아니면 거리 / 속도 뒤에 맞는다(Single 만, 대상을 따라간다)
         uint8_t maxTargets{};   // 범위 기술이 한 번에 맞히는 최대 수(가까운 것부터). 0 = 제한 없음(몬스터 광역 테스트)
+        ESkillEffect effect{ESkillEffect::None};   // 자기 효과 기술(Self)만. 나머지는 None
+        int64_t durationMs{};   // 효과 지속 시간(Self 만, 쓰는 순간부터)
 
-        [[nodiscard]] constexpr bool IsArea() const noexcept { return shape != ESkillShape::Single; }
-        [[nodiscard]] constexpr bool NeedsTarget() const noexcept { return !(shape == ESkillShape::Circle && origin == ESkillOrigin::Self); }
+        [[nodiscard]] constexpr bool IsSelf() const noexcept { return shape == ESkillShape::Self; }
+        [[nodiscard]] constexpr bool IsArea() const noexcept { return shape != ESkillShape::Single && shape != ESkillShape::Self; }
+        [[nodiscard]] constexpr bool NeedsTarget() const noexcept
+        {
+            return !IsSelf() && !(shape == ESkillShape::Circle && origin == ESkillOrigin::Self);
+        }
 
         // 시전자에서 이 기술이 닿는 가장 먼 곳(여유 전). 플레이어 기술은 kMaxPlayerAttackRange 이하여야 한다(SkillTable).
         // 원+대상은 조준점이 사거리 안이다(조준이 지연 여유만큼 멀어도 SkillArea::AimWithinRange 가 사거리 안으로 당긴다, 리뷰 R1).
@@ -85,13 +100,15 @@ namespace Common
             case ESkillShape::Circle: return origin == ESkillOrigin::Self ? size : range + size;
             case ESkillShape::Fan: return size;
             case ESkillShape::Line: return std::hypot(size, width * 0.5f);
+            case ESkillShape::Self: return 0.0f;
             }
             return range;
         }
     };
 
-    // 직업이 가질 수 있는 기술 수(classes.csv 의 skills 열). 첫 번째가 기본 공격이고, 클라이언트 단축키 1·2·3 이 차례로 맞는다.
-    inline constexpr size_t kMaxClassSkills = 3;
+    // 직업이 가질 수 있는 기술 수(classes.csv 의 skills 열). 첫 번째가 기본 공격이고, 클라이언트 단축키 1·2·3·4 가 차례로 맞는다.
+    // 4번 칸은 두 직업이 같이 쓰는 반사 처치다(2026-12-06, Docs/farming.html).
+    inline constexpr size_t kMaxClassSkills = 4;
 
     // 직업 이동 속도의 상한(단위/초). 아래 여유들(kGhostRangeSlack·kClientLagSlack)이 "플레이어 속도 30"을 전제로 해서
     // classes.csv 의 move_speed 가 이보다 크면 ClassTable 이 기동을 멈춘다. 올리려면 여유도 같이 다시 정한다.
@@ -142,6 +159,7 @@ namespace Common
         CastStart = 0,    // 시전을 시작했다. durationMs = 시전 시간. 끝나면 판정한다(취소되지 않으면)
         CastCancel = 1,   // 시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다
         Launch = 2,       // 투사체가 떠났다. durationMs = 날아가는 시간. 닿을 때 판정한다
+        EffectStart = 3,  // 자기 효과(Self 기술)가 켜졌다. durationMs = 지속 시간. 끄는 통지는 없다(시간이 지나거나 존을 옮기면 꺼진다)
     };
 
     // 죽은 뒤 제자리에서 다시 일어나기까지. 플레이어는 같은 자리, 몬스터는 처음 자리다.

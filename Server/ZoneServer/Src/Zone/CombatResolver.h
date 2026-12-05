@@ -58,6 +58,8 @@ struct PendingCast final
 //   시전 처리      존 틱(Resolve 맨 앞). 시전자가 죽었거나 존 이동 중이거나 움직였으면 취소(CastCancel), 때가 되면 쏜다.
 //                  시전자가 컨테이너에 없거나 같은 id 의 다른 객체로 바뀌었으면(나갔다 다시 들어옴) 알리지 않고 버린다 -- 떠난
 //                  시전자는 둘레가 없고, 새 객체의 시전 중 표시는 건드리지 않는다
+//   자기 효과      RequestSkill 이 Self 기술(반사 처치)이면 쿨다운을 쓰고 효과를 켠 뒤 둘레에 EffectStart 를 알린다. 켜진 동안 이 존 몬스터의
+//                  한 방은 2단계에서 막고 그 몬스터를 죽인다(ReflectKill, Docs/farming.html)
 //   2단계 Resolve  존 틱(TICK, 유닛 병렬 틱이 끝난 뒤 하나의 스레드). 때가 된 적중만 꺼내 대상을 다시 찾고, 아직
 //                  살아 있으면 HP 를 깎고 대상 둘레에 알린다. 몬스터는 이때 때린 사람을 기억한다. 적용 때 공격자가
 //                  죽어 있으면 버린다(투사체는 이미 날아가고 있으므로 닿는다).
@@ -145,6 +147,9 @@ public:
     };
     CastStats TakeCastStats() noexcept;
 
+    // 반사 처치로 죽인 몬스터 수(10초 로그). TICK 레인만 쓴다. 꺼내면 0 으로.
+    uint64_t TakeReflectKills() noexcept { return std::exchange(_reflectKills, 0); }
+
 private:
     // 조준한 대상. 이 존 유닛이면 Local, 고스트면 Outgoing.
     struct Aim
@@ -166,6 +171,14 @@ private:
     // _castsInResolve 에 남은 시전(아직 시전 중)을 _casts 맨 앞으로 되돌리고 버퍼를 비운다.
     void RequeueCasts();
 
+    // 쓰러뜨린 한 방 뒤(TICK). 사망 로그, 몬스터면 룻 떨어뜨리기와 처치자 즉시 지급 제안(Zone::OfferKillLoot).
+    void OnKilled(const Unit& target, const Common::UnitId killer, const Common::SkillId skill, const PendingHit::ERoute route,
+                  const bool byReflect, const Clock::time_point now);
+
+    // 반사 처치(TICK): 플레이어에게 온 몬스터의 한 방을 막고(피해 0 통지) 그 몬스터를 죽인다. 처치자 = 그 플레이어.
+    void ReflectKill(const Unit& player, Unit& monster, const PendingHit& hit, const Common::SkillId reflectSkill,
+                     const Clock::time_point now);
+
     void PushHit(const PendingHit& hit);
     void NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const;
 
@@ -182,4 +195,5 @@ private:
     std::atomic<uint64_t> _castsStarted{};
     uint64_t _castsFired{};
     uint64_t _castsCanceled{};
+    uint64_t _reflectKills{};
 };

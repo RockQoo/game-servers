@@ -31,13 +31,27 @@ void SpawnTable::Load(const Core::CsvFile& file)
             .where = std::format("{}:{}", file.Name(), line.Line()),
         };
         // x·y 는 둘 다 적거나 둘 다 비운다. 존 크기 안인지는 PostLoad 가 존 표를 보고 확인한다.
+        const auto optionalText = [&](const std::string_view column) { return file.HasColumn(column) ? line.Text(column) : std::string_view{}; };
         if (hasPosition && (!line.Text("x").empty() || !line.Text("y").empty()))
         {
             row.offset = Common::Position{line.Float("x", 0.0f, 100'000.0f), line.Float("y", 0.0f, 100'000.0f)};
-            if (row.count != 1)
+            if (!optionalText("radius").empty())
             {
-                Fail(std::format("{} 자리(x·y)를 적은 줄은 한 마리(count 1)다", line.Where("count")));
+                row.radius = line.Float("radius", 0.0f, 100.0f);
             }
+            if (row.count > 1 && row.radius <= 0.0f)
+            {
+                Fail(std::format("{} 자리(x·y)에 여러 마리(count {})를 세우려면 radius 가 있어야 한다(그 둘레 원 위에 선다)",
+                                 line.Where("count"), row.count));
+            }
+            if (!optionalText("respawn_ms").empty())
+            {
+                row.respawn = std::chrono::milliseconds{line.Int("respawn_ms", 0, 600'000)};
+            }
+        }
+        else if (!optionalText("radius").empty() || !optionalText("respawn_ms").empty())
+        {
+            Fail(std::format("{} radius·respawn_ms 는 자리(x·y)를 적은 줄만 쓴다", line.Where(optionalText("radius").empty() ? "respawn_ms" : "radius")));
         }
         _rows.push_back(std::move(row));
     }
@@ -74,16 +88,25 @@ void SpawnTable::PostLoad(const GameData& data)
         }
         if (row.offset)
         {
-            // 오른쪽·위쪽 끝은 존에 들지 않는다(ZoneDef::Contains).
-            if (const auto width = zone->xMax - zone->xMin; row.offset->x >= width)
+            // 한 마리면 그 점, 여러 마리면 그 점 둘레 원 위에 고르게(몰이 스폰). 오른쪽·위쪽 끝은 존에 들지 않는다(ZoneDef::Contains).
+            const auto width = zone->xMax - zone->xMin;
+            const auto height = zone->yMax - zone->yMin;
+            for (const auto index : std::views::iota(0, row.count))
             {
-                Fail(std::format("{} x 존 {} 가로({}) 밖이다", row.where, row.zoneId.Value(), width));
+                const float angle = 2.0f * std::numbers::pi_v<float> * static_cast<float>(index) / static_cast<float>(row.count);
+                const Common::Position at = row.count == 1
+                    ? *row.offset
+                    : Common::Position{row.offset->x + row.radius * std::cos(angle), row.offset->y + row.radius * std::sin(angle)};
+                if (at.x < 0.0f || at.x >= width)
+                {
+                    Fail(std::format("{} x 존 {} 가로({}) 밖이다(x {}, radius {})", row.where, row.zoneId.Value(), width, row.offset->x, row.radius));
+                }
+                if (at.y < 0.0f || at.y >= height)
+                {
+                    Fail(std::format("{} y 존 {} 세로({}) 밖이다(y {}, radius {})", row.where, row.zoneId.Value(), height, row.offset->y, row.radius));
+                }
+                found->fixed.push_back(ZoneSpawnList::Fixed{spec, at, row.respawn});
             }
-            if (const auto height = zone->yMax - zone->yMin; row.offset->y >= height)
-            {
-                Fail(std::format("{} y 존 {} 세로({}) 밖이다", row.where, row.zoneId.Value(), height));
-            }
-            found->fixed.push_back(ZoneSpawnList::Fixed{spec, *row.offset});
         }
         else
         {
