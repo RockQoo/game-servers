@@ -52,6 +52,9 @@
     <!-- 존 소스 전체. main 은 테스트의 main 과 겹치고, pch.cpp 는 pch 를 만드는 빈 파일이라 뺀다. -->
     <ClCompile Include="$(ServerSrcDir)**\*.cpp" Exclude="$(ServerSrcDir)main.cpp;$(ServerSrcDir)pch.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="TestUnitOfWork.h" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="$(RepoRoot)Server\Core\Tests\CoreTests.targets" />
 </Project>

@@ -200,7 +200,12 @@ namespace
 
         // 진짜 세션이라 세션을 따라가는(Id()) 정리도 부를 수 있다. 존 1 의 새 연결이 끊기면 존 1 은 대상에서 빠진다.
         _registry.RemoveBySession(sessionC->Id());
-        EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, sessionC).empty()) << "끊긴 연결의 존은 지워졌다";
+        EXPECT_FALSE(_registry.Find(one).has_value()) << "끊긴 연결의 존은 지워졌다";
+        EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, sessionC).empty());
+        // FindGhostTargets 는 존 2 가 없어도 빈 목록이라, 다른 연결의 존이 남았는지는 직접 본다(리뷰 C1-01).
+        const auto remaining = _registry.Find(two);
+        ASSERT_TRUE(remaining.has_value()) << "다른 연결의 존은 남는다";
+        EXPECT_EQ(remaining->zoneSession, sessionB);
         EXPECT_TRUE(_registry.FindGhostTargets(two).empty()) << "옆 존 1 이 없어 존 2 의 대상도 없다";
     }
 

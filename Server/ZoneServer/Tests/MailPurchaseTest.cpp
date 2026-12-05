@@ -14,6 +14,8 @@
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Core/Src/Task/UnitOfWork.h"
 
+#include "TestUnitOfWork.h"
+
 // 우편 구매(골드로 우편 사기)의 메모리 쪽 트랜잭션.
 //
 // 처리 순서는 "우편 넣기 → 골드 깎기"다. 골드가 모자라면 두 번째에서 실패하고, ZoneUnitOfWork 가 스코프를 벗어나며
@@ -167,23 +169,12 @@ namespace
 {
     constexpr int64_t kNowUt = 1'000;
 
-    // 태스크 목록을 들여다보려고 연다(Core::UnitOfWork 는 목록을 protected 로 둔다). LootTest 와 같은 모양.
-    class RecordingUnitOfWork final : public Core::UnitOfWork
-    {
-    public:
-        RecordingUnitOfWork()
-            : UnitOfWork(1, Core::kInvalidRUID)
-        {
-        }
-
-        [[nodiscard]] const TaskList& GetTasks() const noexcept { return Tasks(); }
-    };
+    using TestSupport::RecordingUnitOfWork;
 
     // 우편 삭제 태스크 수. 상한은 UnitOfWork 하나에 실리는 태스크 수라 Count 가 아니라 이것을 본다(리뷰 C1-03).
     [[nodiscard]] size_t MailDelTaskCount(const RecordingUnitOfWork& unitOfWork)
     {
-        return static_cast<size_t>(std::ranges::count(unitOfWork.GetTasks(), static_cast<uint16_t>(Common::ETaskType::MailDel),
-                                                      [](const auto& task) { return task->Kind(); }));
+        return TestSupport::CountTasks(unitOfWork, Common::ETaskType::MailDel);
     }
 
     [[nodiscard]] Common::MailInfo MailEndingAt(const int64_t id, const int64_t endUt)
@@ -250,6 +241,35 @@ namespace
         EXPECT_FALSE(mailBox.HasExpired(kNowUt)) << "남은 것은 아직 만기 전";
         EXPECT_FALSE(mailBox.HasExpired(kNowUt + 9));
         EXPECT_TRUE(mailBox.HasExpired(kNowUt + 10)) << "다음 만기는 남은 것 중 가장 이른 3번";
+    }
+
+    // 만료·미만료가 섞인 채 상한에 걸리면 "지운 수"로 끊는다(리뷰 C1-02). "본 수"로 끊으면 미만료를 지나친 만큼 덜 지운다.
+    TEST(MailExpireTest, MixedExpiryStopsAtTheLimitOfRemovedMails)
+    {
+        constexpr size_t kExpired = Common::kMaxMailTasksPerUnitOfWork + 1;
+        constexpr int64_t kLaterUt = kNowUt + 100;
+        std::vector<Common::MailInfo> mails;
+        int64_t nextId = 1;
+        for ([[maybe_unused]] const auto index : std::views::iota(size_t{0}, kExpired))
+        {
+            // 만료 우편 사이마다 미만료를 끼운다(id 순으로 돈다).
+            mails.push_back(MailEndingAt(nextId++, kNowUt - 1));
+            mails.push_back(MailEndingAt(nextId++, kLaterUt));
+        }
+        MailModel mailBox(std::move(mails));
+
+        RecordingUnitOfWork first;
+        EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, first), EErrorCode::Success);
+        EXPECT_EQ(MailDelTaskCount(first), Common::kMaxMailTasksPerUnitOfWork) << "미만료가 섞여도 상한만큼 지운다";
+        EXPECT_EQ(mailBox.Count(), kExpired + 1) << "만료 1통 + 미만료 전부가 남는다";
+        EXPECT_TRUE(mailBox.HasExpired(kNowUt)) << "남은 만료 1통은 다음 틱에";
+
+        RecordingUnitOfWork second;
+        EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, second), EErrorCode::Success);
+        EXPECT_EQ(MailDelTaskCount(second), 1u);
+        EXPECT_EQ(mailBox.Count(), kExpired) << "미만료만 남는다";
+        EXPECT_FALSE(mailBox.HasExpired(kNowUt));
+        EXPECT_TRUE(mailBox.HasExpired(kLaterUt)) << "다음 만기는 미만료 우편";
     }
 
     // 만료 삭제가 든 UnitOfWork 가 실패로 끝나면(Player::RollbackUoW → InsertMail) 지운 우편과 다음 만기가 돌아온다(리뷰 C1-03).

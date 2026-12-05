@@ -16,6 +16,8 @@
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Core/Src/Task/UnitOfWork.h"
 
+#include "TestUnitOfWork.h"
+
 // 룻과 가방. 가방은 BagModel 만으로(묶음 쌓기·칸 상한·태스크), 줍기는 실제 Zone 과 플레이어에 클라이언트와 같은
 // 패킷 바이트를 넣어 본다(거리, 한 명만, 골드·아이템이 들어가는 곳, 시간이 지나면 사라짐).
 // World 연결은 비워 둔다 -- 결과 패킷·World 보고는 나가지 않고 메모리 상태만 본다(DB 반영은 WorldTests).
@@ -25,17 +27,7 @@ namespace
     using Clock = std::chrono::steady_clock;
     using Common::UnitId;
 
-    // 태스크 목록을 들여다보려고 연다(Core::UnitOfWork 는 목록을 protected 로 둔다).
-    class RecordingUnitOfWork final : public Core::UnitOfWork
-    {
-    public:
-        RecordingUnitOfWork()
-            : UnitOfWork(1, Core::kInvalidRUID)
-        {
-        }
-
-        [[nodiscard]] const TaskList& GetTasks() const noexcept { return Tasks(); }
-    };
+    using TestSupport::RecordingUnitOfWork;
 
     class LootTestBase : public ::testing::Test
     {
