@@ -6,7 +6,14 @@
 // 직업 계약. 값은 와이어(C2WLogin·W2CLogin·W2ZEnterZone, 플레이어 출현의 variant)와 DB(players.class_id)에 실린다.
 // 수치(HP·이동 속도·기본 공격)는 코드가 아니라 Data/classes.csv 에 있고, 여기는 "어떤 직업이 있는가"만 정한다 --
 // World 는 데이터 표를 읽지 않으므로 새 계정의 직업이 올바른지 이 목록으로 본다(LoginProcessor::HandleLogin).
-// 직업을 늘리면: 열거자 하나, kClassKeys 한 줄, classes.csv 한 줄(Zone 이 기동 때 빠진 직업을 막는다), 클라이언트 csv 그대로.
+// 직업을 늘리면 아래를 **전부** 같이 고친다(하나라도 빠지면 증상이 서로 다르게 나온다):
+//   1) 이 파일: 열거자 하나, kClassKeys 한 줄, IsPlayableClass 의 비교 -- 빠지면 World 는 새 직업을 LoginInvalidInput 으로,
+//      Zone 은 classes.csv 의 새 줄을 "코드에 없는 직업 id" 로 거절한다
+//   2) Data/classes.csv 한 줄(서버·클라이언트·봇이 같은 파일을 읽는다. Zone 이 기동 때 빠진 직업을 막는다)
+//   3) DB CHECK(Sql/players.sql 의 ck_players_class) -- 열을 더하는 문은 "열이 없으면" 안이라 이미 열이 있는 DB 에서는 다시 돌지
+//      않는다. 그래서 그 문을 고치는 것으로는 안 되고, 그 아래에 다시 돌려도 되는 교체 문(IF EXISTS ck_players_class → DROP
+//      CONSTRAINT → ADD CONSTRAINT ... CHECK (class_id IN (1, 2, 새 id)))을 따로 둔다. 빠지면 새 계정 생성이 DB 오류(LoginDbFailure)다
+//   4) 클라이언트 Client/Scripts/Net/ClassTable.cs 의 Keys(StressBot 도 같은 파일을 링크한다) -- 빠지면 클라이언트·봇이 뜨지 않는다
 namespace Common
 {
     enum class ECharacterClass : uint8_t

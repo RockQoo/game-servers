@@ -357,14 +357,10 @@ public sealed class Bot(int index, string name, Options options)
         }
 
         var (goalX, goalY, stopAt) = ChooseGoal();
-        var dx = goalX - x_;
-        var dy = goalY - y_;
-        var distance = MathF.Sqrt((dx * dx) + (dy * dy));
-        if (distance > stopAt)
+        if (Chase.Step(x_, y_, goalX, goalY, stopAt, class_.MoveSpeed * (float)TickSeconds) is { } next)
         {
-            var step = MathF.Min(class_.MoveSpeed * (float)TickSeconds, distance - stopAt);
-            x_ = Math.Clamp(x_ + (dx / distance * step), 0.01f, ZoneLayout.WorldMaxX - 0.01f);
-            y_ = Math.Clamp(y_ + (dy / distance * step), 0.01f, ZoneLayout.WorldMaxY - 0.01f);
+            x_ = Math.Clamp(next.X, 0.01f, ZoneLayout.WorldMaxX - 0.01f);
+            y_ = Math.Clamp(next.Y, 0.01f, ZoneLayout.WorldMaxY - 0.01f);
             Send(PacketId.C2ZMove, Packets.Move(x_, y_));
             Interlocked.Increment(ref Stats.MovesSent);
             lastMoveSentAt_ = now;
@@ -406,7 +402,7 @@ public sealed class Bot(int index, string name, Options options)
         if (Nearest(UnitKind.Monster, MonsterChaseRange) is { } monster)
         {
             // 기사는 붙고(근거리 5 - 1.5), 마법사는 사거리 끝에서 멈춘다.
-            return (monster.X, monster.Y, class_.AttackRange - 1.5f);
+            return (monster.X, monster.Y, Chase.StopDistance(class_.AttackRange));
         }
 
         if (MathF.Abs(targetX_ - x_) + MathF.Abs(targetY_ - y_) < 2f)

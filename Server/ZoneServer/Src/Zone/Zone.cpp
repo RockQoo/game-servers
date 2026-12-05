@@ -15,6 +15,10 @@
 static_assert(Common::kGhostBand == AoiGrid::kCellSize * AoiGrid::kViewRadius,
               "고스트 띠는 시야 5x5 의 반지름이다 -- 경계 칸에 선 사람이 보는 가장 먼 곳까지 옆 존을 복제한다");
 
+// 경계 너머 대상까지(사거리 + 여유) 축 거리가 한 칸 이하여야 공격자가 대상의 Near(3x3) 안에 서서 자기 피격 통지를 받는다(Combat.h).
+static_assert(Common::kMaxPlayerAttackRange + Common::kGhostRangeSlack <= AoiGrid::kCellSize,
+              "플레이어 사거리 상한 + 고스트 여유가 시야 한 칸을 넘으면 경계 너머 공격자가 자기 피격 통지를 못 받는다");
+
 Zone::Zone(const ZoneDef& def, Core::SessionHolder& worldLink)
     : _def(def)
     , _worldLink(worldLink)

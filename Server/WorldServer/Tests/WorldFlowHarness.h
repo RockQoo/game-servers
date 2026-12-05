@@ -573,14 +573,14 @@ namespace WorldFlow
 
         // 접속 + 로그인 전체(이름 조회 -> 콘텐츠 적재 -> 존 배정). 존 1 채널 1 로 들어간다.
         void ConnectAndLogin(const Core::SessionId clientSessionId, const PlayerId playerId, const std::string& playerName,
-                             const int64_t gold = 0)
+                             const int64_t gold = 0, const Common::ECharacterClass characterClass = Common::kDefaultClass)
         {
             ClientConnects(clientSessionId);
             ASSERT_NO_FATAL_FAILURE(Pump());
             ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(clientSessionId, playerId, playerName));
             size_t load = 0;
             ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
-            ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(gold)));
+            ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(gold, characterClass)));
             ASSERT_NE(_playerManager->Get(playerId), nullptr) << "로그인이 끝나 playerId 로 찾혀야 한다";
         }
 

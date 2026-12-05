@@ -81,11 +81,11 @@ namespace
         ExpectThrow("1,knight,기사,knight,150,30,melee,5,600,20\n" + std::string(kMage) + std::string(kMage), "classes.csv:4 id id 2 가 겹친다");
     }
 
-    // 범위: 사거리는 시야 한 칸(25) 이하, 이동 속도는 30 이하(고스트 사거리 여유의 전제), 기본 공격은 melee·ranged.
+    // 범위: 사거리는 시야 한 칸 - 고스트 여유(22) 이하, 이동 속도는 30 이하(고스트 사거리 여유의 전제), 기본 공격은 melee·ranged.
     TEST_F(ClassTableTest, OutOfRangeValuesStopWithFileAndLine)
     {
         constexpr std::string_view kKnight = "1,knight,기사,knight,150,30,melee,5,600,20\n";
-        ExpectThrow(std::string(kKnight) + "2,mage,마법사,mage,90,27,ranged,26,1000,15\n", "classes.csv:3 attack_range");
+        ExpectThrow(std::string(kKnight) + "2,mage,마법사,mage,90,27,ranged,23,1000,15\n", "classes.csv:3 attack_range");
         ExpectThrow(std::string(kKnight) + "2,mage,마법사,mage,90,31,ranged,20,1000,15\n", "classes.csv:3 move_speed");
         ExpectThrow(std::string(kKnight) + "2,mage,마법사,mage,0,27,ranged,20,1000,15\n", "classes.csv:3 hp");
         ExpectThrow(std::string(kKnight) + "2,mage,마법사,mage,90,27,magic,20,1000,15\n", "classes.csv:3 attack 모르는 기본 공격: 'magic'");

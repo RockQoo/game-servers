@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include "TestClasses.h"
+
 #include <map>
 
 #include "Monster/Monster.h"
@@ -45,7 +47,8 @@ namespace
             auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                    Common::PlayerId{id}, Common::ZoneId{1}, x, y,
                                                    std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
-                                                   std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{});
+                                                   std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{},
+                                                   TestSupport::kTestClassSpec);
             _zone.Units().AddUnit(player);
             return player;
         }

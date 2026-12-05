@@ -35,14 +35,15 @@ public:
     // 두고 나중에 채우는 경로는 두지 않는다(그 사이에 읽으면 없는 것으로 보인다).
     //
     // classSpec: 직업 수치(classes.csv 한 줄, 입장 패킷의 직업으로 존이 고른다). 값으로 들고 있어 표보다 오래 살아도 된다.
-    // 테이블 없이 세우는 테스트는 기본값(kClassSpec)을 쓴다.
+    // **기본 인자가 없다** -- 새로 Player 를 만드는 경로가 직업을 빠뜨리면 컴파일 오류다(조용히 다른 수치로 들어가지 않게, 리뷰 C1-06).
+    // 테이블 없이 세우는 테스트는 Tests/TestClasses.h 의 수치를 명시해 넘긴다.
     Player(Core::SessionHolder& worldLink, const Core::SessionId clientSessionId,
            const Common::PlayerId playerId, const Common::ZoneId zoneId,
            const float x, const float y,
            std::shared_ptr<MailModel::RwLocked> mailBox,
            const std::vector<Common::CurrencyInfo>& currencies,
            std::vector<Common::ItemInfo>&& items,
-           const ClassSpec& classSpec = kClassSpec);
+           const ClassSpec& classSpec);
 
     [[nodiscard]] Common::PlayerId GetPlayerId() const noexcept
     {

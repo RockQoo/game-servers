@@ -33,7 +33,10 @@ GO
 --
 -- NOT NULL + DEFAULT 를 같은 문장에서 더하면 SQL Server 가 **기존 행 전부를 기본값(1 = 기사)으로 채운다**(Enterprise 는
 -- 메타데이터만 바꿔 바로 끝나고, 그 밖의 판도 한 문장 안에서 끝난다). 기본값은 Common::kDefaultClass 와 같아야 한다.
--- CHECK 로 모르는 값을 막는다 -- 직업이 늘면 이 제약을 같이 고친다(DROP 후 다시 ADD).
+-- CHECK 로 모르는 값을 막는다. 직업이 늘면 **이 문을 고치는 것으로는 안 된다** -- 이미 열이 있는 DB 에서는 이 문이 다시 돌지
+-- 않는다. 이 배치 아래에 다시 돌려도 되는 교체 배치를 따로 둔다(IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name =
+-- 'ck_players_class') → ALTER TABLE dbo.players DROP CONSTRAINT ck_players_class → ADD CONSTRAINT ck_players_class CHECK (...)).
+-- 같이 고칠 곳 목록은 Server/Common/Src/CharacterClass.h 맨 위.
 --
 -- 아래 SP 가 class_id 를 쓰므로 **SP 보다 먼저, 다른 배치(GO)로** 둔다(같은 배치면 SP 를 컴파일할 때 열이 아직 없다).
 -- -----------------------------------------------------------------------------

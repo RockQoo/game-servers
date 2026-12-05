@@ -42,7 +42,7 @@ void ClassTable::Load(const Core::CsvFile& file)
             // 상한은 고스트 사거리 여유의 전제(Common::kMaxPlayerMoveSpeed 주석).
             .moveSpeed = row.Float("move_speed", 1.0f, Common::kMaxPlayerMoveSpeed),
             .attackSkill = ParseAttack(row),
-            // 사거리 상한 = 시야 한 칸. 때릴 수 있는 대상은 항상 시야 안이다.
+            // 사거리 상한 = 시야 한 칸 - 고스트 여유(22). 경계 너머 대상을 맞혀도 공격자가 대상의 Near 안이다(Combat.h).
             .attack = Common::SkillSpec{row.Float("attack_range", 0.5f, Common::kMaxPlayerAttackRange),
                                         row.Int("attack_cooldown_ms", 50, 60'000),
                                         static_cast<int32_t>(row.Int("attack_damage", 0, 100'000))},

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include "TestClasses.h"
+
 #include "Loot/Loot.h"
 #include "Monster/Monster.h"
 #include "Player/BagModel.h"
@@ -23,6 +25,8 @@
 // World 연결은 비워 둔다 -- 결과 패킷·World 보고는 나가지 않고 메모리 상태만 본다(DB 반영은 WorldTests).
 namespace
 {
+    using TestSupport::kTestClassSpec;
+
     using namespace std::chrono_literals;
     using Clock = std::chrono::steady_clock;
     using Common::UnitId;
@@ -105,7 +109,7 @@ namespace
             auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                    Common::PlayerId{id}, Common::ZoneId{1}, x, y,
                                                    std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
-                                                   std::vector<Common::CurrencyInfo>{}, std::move(items));
+                                                   std::vector<Common::CurrencyInfo>{}, std::move(items), TestSupport::kTestClassSpec);
             _zone.Units().AddUnit(player);
             return player;
         }
@@ -181,7 +185,7 @@ namespace
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
         const auto loot = AddLoot(10.0f, 10.0f, EItemType::None, 3);
-        (void)player->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp, Clock::now());
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, Clock::now());
         ASSERT_TRUE(player->IsDead());
 
         Pickup(*player, loot);
@@ -246,7 +250,7 @@ namespace
         // 2단계(적용)를 거쳐 죽인다. 죽은 자리에 골드가 늘 떨어진다(아이템은 확률이라 세지 않는다).
         (void)monster->Get<CombatComponent>().WLock()->TakeDamage(kMonsterSpec.maxHp - 1, start);
         ASSERT_TRUE(_zone.Combat().Request(*player, monster->GetUnitId(), Common::ESkill::Melee,
-                                           kClassSpec.attack, start));
+                                           kTestClassSpec.attack, start));
         Tick(start);
         ASSERT_TRUE(monster->IsDead());
         const auto dropped = _zone.Loots().GetDroppedTotal();

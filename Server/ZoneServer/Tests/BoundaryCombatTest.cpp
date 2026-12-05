@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
 
+#include "TestClasses.h"
+
 #include <map>
 
+#include "Data/ClassTable.h"
 #include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Unit/CombatComponent.h"
@@ -9,6 +12,7 @@
 #include "Zone/Zone.h"
 
 #include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Core/Src/Base/CsvFile.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
@@ -17,6 +21,8 @@
 // World 처럼 골라(FilterGhostSyncFor) 옆 존에 넣는다.
 namespace
 {
+    using TestSupport::kTestClassSpec;
+
     using Common::UnitId;
 
     constexpr Common::ZoneId kLeft{1};
@@ -25,7 +31,7 @@ namespace
     constexpr Common::ZoneRect kRightRect{100.0f, 200.0f, 0.0f, 100.0f};
     constexpr int64_t kMonster = 9001;
 
-    const Common::SkillSpec kMelee = kClassSpec.attack;
+    const Common::SkillSpec kMelee = kTestClassSpec.attack;
 
     // 서 있기만 하는 몬스터(테스트 몹). 곁의 사람을 쫓아가 때리면 위치·통지가 섞이므로 과녁은 이것으로 세운다.
     [[nodiscard]] MonsterSpec DummySpec()
@@ -64,12 +70,14 @@ namespace
             _right.SetGhostSyncObserverForTest([this](std::vector<Common::Z2WGhostSync>&& chunks) { _fromRight.append_range(chunks); });
         }
 
-        [[nodiscard]] std::shared_ptr<Player> AddPlayer(Zone& zone, const int64_t id, const float x, const float y)
+        [[nodiscard]] std::shared_ptr<Player> AddPlayer(Zone& zone, const int64_t id, const float x, const float y,
+                                                        const ClassSpec& classSpec = kTestClassSpec)
         {
             auto player = std::make_shared<Player>(zone.GetWorldLink(), Core::SessionId{static_cast<uint64_t>(id)},
                                                    Common::PlayerId{id}, zone.GetZoneId(), x, y,
                                                    std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
-                                                   std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{});
+                                                   std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{},
+                                                   classSpec);
             zone.Units().AddUnit(player);
             return player;
         }
@@ -150,6 +158,41 @@ namespace
         EXPECT_EQ(seen.targetHp, kMonsterSpec.maxHp - kMelee.damage);
         EXPECT_FLOAT_EQ(seen.attackerAt.x, 103.0f) << "서버가 판정에 쓴 공격자 위치";
         EXPECT_FLOAT_EQ(seen.targetAt.x, 97.0f) << "서버가 판정에 쓴 대상(고스트) 위치";
+    }
+
+    // 사거리를 csv 검증 상한(kMaxPlayerAttackRange)까지 올린 마법사가 경계 너머 고스트를 사거리 + 여유 끝에서 때려도 자기 피격
+    // 통지를 받는다(리뷰 C1-01). 죽이지 않은 한 방은 대상 둘레 Near(3x3)에만 가므로, 상한 + 여유가 시야 한 칸(25)을 넘으면 공격자가
+    // Far 칸에 서서 못 받는다. 대상은 칸 끝(99.5, 칸 [75,100))에 세워 칸 차이가 가장 크게 나는 자리를 본다.
+    TEST_F(BoundaryCombatTest, AttackerAtTheRangeCapPlusSlackStillSeesItsOwnHit)
+    {
+        const auto classes = Core::CsvFile::Parse(
+            std::format("id,key,hp,move_speed,attack,attack_range,attack_cooldown_ms,attack_damage\n"
+                        "1,knight,150,30,melee,5,600,20\n"
+                        "2,mage,90,27,ranged,{},1000,15\n",
+                        Common::kMaxPlayerAttackRange),
+            "classes.csv");
+        ClassTable table;
+        table.Load(classes);   // 상한값 그대로는 검증을 통과한다
+        const auto* const mage = table.Find(Common::ECharacterClass::Mage);
+        ASSERT_NE(mage, nullptr);
+        ASSERT_FLOAT_EQ(mage->attack.range, Common::kMaxPlayerAttackRange);
+
+        constexpr float kTargetX = 99.5f;
+        const float attackerX = kTargetX + mage->attack.range + Common::kGhostRangeSlack - 0.1f;
+        (void)AddMonster(_left, kMonster, kTargetX, 50.0f, DummySpec());
+        const auto attacker = AddPlayer(_right, 2, attackerX, 50.0f, *mage);
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
+
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Ranged, mage->attack, _now).has_value())
+            << "사거리 + 여유 안이라 판정은 통과한다";
+        Step();
+        Step();
+        Step();
+        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u) << "원래 존이 깎았다";
+        EXPECT_EQ(AttacksSeenBy(attacker).size(), 1u)
+            << "공격자(x " << attackerX << ")가 자기 피격 통지를 못 받았다 -- 대상(x " << kTargetX << ")의 Near 밖";
     }
 
     // 고스트 대상은 사거리에 여유(kGhostRangeSlack)를 더한다. 여유 밖은 거절하고, 거절은 쿨다운을 쓰지 않는다.
@@ -267,7 +310,7 @@ namespace
                                       .skill = Common::ESkill::Melee, .damage = kMelee.damage}},
         });
         Step();
-        EXPECT_EQ(HpOf(*target), kClassSpec.maxHp);
+        EXPECT_EQ(HpOf(*target), kTestClassSpec.maxHp);
         EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 0u);
         EXPECT_EQ(_left.Combat().GetIncomingStats().dropped, 1u);
     }
@@ -338,7 +381,7 @@ namespace
     {
         const auto target = AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
         const auto attacker = AddPlayer(_left, 2, 99.0f, 50.0f);   // 오른쪽에서 막 넘어온 공격자
-        (void)attacker->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp, _now);
+        (void)attacker->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, _now);
         ASSERT_TRUE(attacker->IsDead());
 
         _left.ReceiveGhostSync(Common::W2ZGhostSync{
@@ -366,8 +409,8 @@ namespace
         ASSERT_TRUE(_left.IsGhost(right->GetUnitId()));
 
         // 둘 다 한 대면 쓰러지게 남겨 둔다.
-        (void)left->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp - 1, _now);
-        (void)right->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp - 1, _now);
+        (void)left->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp - 1, _now);
+        (void)right->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp - 1, _now);
         Step();   // 고스트 HP 를 맞춘다(판정이 "이미 쓰러짐"을 보지 않게 살아 있는 값으로)
 
         ASSERT_TRUE(_left.Combat().Request(*left, right->GetUnitId(), Common::ESkill::Melee, kMelee, _now).has_value());
@@ -420,6 +463,6 @@ namespace
         }
         EXPECT_FALSE(dummy->IsDead()) << "체력 60 에 20 x 6 을 맞아도";
         EXPECT_FLOAT_EQ(dummy->GetPosition().x, 90.0f);
-        EXPECT_EQ(HpOf(*hitter), kClassSpec.maxHp) << "때리지 않는다";
+        EXPECT_EQ(HpOf(*hitter), kTestClassSpec.maxHp) << "때리지 않는다";
     }
 }

@@ -1,12 +1,12 @@
 # 직업. 서버(ZoneServer ClassTable)와 클라이언트(ClassTable.cs)·StressBot 이 **같은 파일**을 읽는다. 열 순서는 바꿔도 된다(이름으로 찾는다).
 #   id          Common::ECharacterClass 값(1 기사, 2 마법사). DB players.class_id·로그인 패킷·플레이어 출현 variant 로 간다.
-#               지우거나 다른 직업에 다시 쓰지 않는다. 직업을 늘리면 코드(CharacterClass.h)와 DB CHECK(ck_players_class)를 같이 고친다
+#               지우거나 다른 직업에 다시 쓰지 않는다. 직업을 늘리면 같이 고칠 곳(코드·DB CHECK·클라이언트 Keys)은 Server/Common/Src/CharacterClass.h 맨 위
 #   key         코드의 직업 이름(knight·mage). id 와 어긋나면 서버·클라이언트가 뜨지 않는다
 #   name·model  화면 이름, 캐릭터 모델 Client/Assets/Models/<model>.glb (클라이언트만)
 #   hp          최대 HP(직업 도입 전 플레이어 100)
 #   move_speed  이동 속도(단위/초, 30 이하 -- 경계 너머 사거리 여유 kGhostRangeSlack 가 30 을 전제로 한다). 서버는 아직 걸음 상한으로 보지 않는다
 #   attack      기본 공격 기술(melee·ranged). 그 직업은 이 기술만 쓴다(다른 기술 요청은 서버가 UnknownSkill 로 거절)
-#   attack_range·attack_cooldown_ms·attack_damage  기본 공격 사거리(25 이하 = 시야 한 칸)·쿨다운·피해
+#   attack_range·attack_cooldown_ms·attack_damage  기본 공격 사거리(22 이하 = 시야 한 칸 25 - 경계 너머 여유 3)·쿨다운·피해
 # 기사: HP 높고 근접(초당 피해 33). 마법사: HP 낮고 사거리 4배, 초당 피해 15 -- 멀리서 맞히는 대신 약하고 맞으면 잘 쓰러진다.
 id,key,name,model,hp,move_speed,attack,attack_range,attack_cooldown_ms,attack_damage
 1,knight,기사,knight,150,30,melee,5,600,20

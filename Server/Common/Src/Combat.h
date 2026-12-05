@@ -44,9 +44,6 @@ namespace Common
 
     // 플레이어 기술 수치는 코드가 아니라 직업마다 Data/classes.csv 의 기본 공격 열(attack·attack_range·attack_cooldown_ms·
     // attack_damage)에 있다(Zone ClassTable, 클라이언트 ClassTable.cs 가 같은 파일을 읽는다). 몬스터는 monsters.csv.
-    // 플레이어 사거리는 AOI 한 칸(25) 이하로 둔다 -- 때릴 수 있는 대상이 항상 시야 안에 있다(ClassTable 이 기동 때 막는다).
-    inline constexpr float kMaxPlayerAttackRange = 25.0f;
-
     // 직업 이동 속도의 상한(단위/초). 아래 고스트 여유(kGhostRangeSlack)가 "플레이어 속도 30 x 0.1초"를 전제로 해서
     // classes.csv 의 move_speed 가 이보다 크면 ClassTable 이 기동을 멈춘다. 올리려면 여유도 같이 다시 정한다.
     inline constexpr float kMaxPlayerMoveSpeed = 30.0f;
@@ -55,6 +52,14 @@ namespace Common
     // 반영되므로, 판정 순간까지 최대 약 두 틱(100ms) 늦다. 플레이어 속도 30 x 0.1초 = 3. 링크 지연(한 PC 평균 0.1ms)은 뺐다 --
     // 서버를 다른 PC로 나누면 다시 정한다. 결정 기록: Docs/zone-boundary-combat.html ②.
     inline constexpr float kGhostRangeSlack = 3.0f;
+
+    // 플레이어 사거리 상한(ClassTable 이 기동 때 막는다). 맞힌 통지(죽이지 않은 한 방)는 대상 둘레 Near(3x3)에만 가므로, 공격자가
+    // 대상과 같은 칸이거나 이웃 칸이어야 자기 통지를 받는다. 축 거리가 시야 한 칸(25, Zone AoiGrid::kCellSize) 이하면 칸 차이가
+    // 1 이하다. 경계 너머 대상은 사거리 + 여유(kGhostRangeSlack)까지 받으므로 상한 = 25 - 3 = 22.
+    //   예) 상한이 25 였을 때: 대상 x 99.5(칸 75~100), 공격자 x 127.4(칸 125~150) = 거리 27.9 <= 25 + 3 이라 판정은 통과하고,
+    //       칸 차이가 2 라 공격자는 Far -- 자기 피격 통지를 못 받았다(BoundaryCombatTest, 리뷰 C1-01).
+    // Zone.cpp 의 static_assert 가 "상한 + 여유 <= 칸 크기"를 묶는다. 여유를 바꾸면 이 값도 같이 바뀐다.
+    inline constexpr float kMaxPlayerAttackRange = 25.0f - kGhostRangeSlack;
 
     enum class EAttackReject : uint8_t
     {

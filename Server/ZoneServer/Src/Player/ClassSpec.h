@@ -20,6 +20,5 @@ struct ClassSpec
     Common::ESkill attackSkill{Common::ESkill::Melee};
     Common::SkillSpec attack{5.0f, 600, 20};
 };
-
-// 테이블 없이 플레이어 하나를 세우는 테스트의 기본값(직업 도입 전 플레이어 수치 그대로: HP 100, 근거리 5·600ms·20).
-inline constexpr ClassSpec kClassSpec{};
+// 코드 안에 기본 직업 수치 상수를 두지 않는다 -- 플레이어는 늘 classes.csv 줄로 만든다(Player 생성자에 기본 인자가 없다).
+// 테이블 없이 세우는 테스트의 수치는 Tests/TestClasses.h 의 TestSupport::kTestClassSpec.

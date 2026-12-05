@@ -18,6 +18,8 @@
 // 플레이어가 보내는 패킷 바이트로 본다. 통지는 BROADCAST 레인이 없어(테스트) 나가지 않는다.
 namespace
 {
+    using TestSupport::kTestClassSpec;
+
     using namespace std::chrono_literals;
     using Clock = CombatComponent::Clock;
     using Common::EAttackReject;
@@ -93,7 +95,7 @@ namespace
     {
     protected:
         [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y,
-                                                        const ClassSpec& classSpec = kClassSpec)
+                                                        const ClassSpec& classSpec = kTestClassSpec)
         {
             auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                    Common::PlayerId{id}, Common::ZoneId{1}, x, y,
@@ -253,7 +255,7 @@ namespace
         send(std::to_underlying(ESkill::Melee));
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 1u);
         _zone.Combat().Resolve(Clock::now());
-        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - kClassSpec.attack.damage);
+        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - kTestClassSpec.attack.damage);
     }
 
     // 직업마다 쓰는 기술과 수치가 다르다: 기본 공격(classes.csv)만 받고 다른 기술은 UnknownSkill 로 거절한다.
@@ -306,17 +308,17 @@ namespace
 
         const auto start = Clock::now();
         _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});   // 편입 + 격자에 올림(몬스터는 아직 틱을 안 받았다)
-        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp);
+        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp);
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
         EXPECT_EQ(ai()->GetLastActivity(), EMonsterActivity::Attack);
         EXPECT_EQ(ai()->GetTarget(), player->GetUnitId());
-        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - kMonsterSpec.bite.damage) << "몬스터의 판정은 같은 틱 끝에 적용된다";
+        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - kMonsterSpec.bite.damage) << "몬스터의 판정은 같은 틱 끝에 적용된다";
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});
-        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - kMonsterSpec.bite.damage) << "쿨다운 중";
+        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - kMonsterSpec.bite.damage) << "쿨다운 중";
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms + std::chrono::milliseconds{kMonsterSpec.bite.cooldownMs}, &_zone});
-        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - 2 * kMonsterSpec.bite.damage);
+        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - 2 * kMonsterSpec.bite.damage);
     }
 
     TEST_F(AttackTest, HitMonsterChasesTheAttackerFromOutsideItsAggroRadius)
@@ -395,11 +397,11 @@ namespace
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
         EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetLastActivity(), EMonsterActivity::Slam);
-        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - boss.bite.damage) << "광역 공격 피해 = 기본 공격";
+        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - boss.bite.damage) << "광역 공격 피해 = 기본 공격";
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});   // 광역은 쿨다운 -> 평소 공격(광폭화 x1.5)
         EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetLastActivity(), EMonsterActivity::Attack);
-        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp - boss.bite.damage - boss.bite.damage * 3 / 2);
+        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - boss.bite.damage - boss.bite.damage * 3 / 2);
     }
 
     // 리뷰 C1-06: 광역 판정(RequestArea). 쿨다운 한 번에 반경 안 산 대상마다 적중 하나, 자기·죽은 대상·반경 밖은 빠진다.
@@ -411,7 +413,7 @@ namespace
         const auto outside = AddPlayer(3, 70.0f, 50.0f);     // 20: 반경 밖
         const auto dead = AddPlayer(4, 52.0f, 50.0f);
         const auto now = Clock::now();
-        (void)dead->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp, now);
+        (void)dead->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, now);
         const Common::SkillSpec area{.range = 8.0f, .cooldownMs = 1000, .damage = 10};
         const std::vector targets{monster->GetUnitId(), near1->GetUnitId(), near2->GetUnitId(), outside->GetUnitId(), dead->GetUnitId()};
 
@@ -420,9 +422,9 @@ namespace
         EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, ESkill::Ranged, area, now + 999ms), 0) << "쿨다운은 한 번";
 
         _zone.Combat().Resolve(now);
-        EXPECT_EQ(HpOf(*near1), kClassSpec.maxHp - 10);
-        EXPECT_EQ(HpOf(*near2), kClassSpec.maxHp - 10);
-        EXPECT_EQ(HpOf(*outside), kClassSpec.maxHp);
+        EXPECT_EQ(HpOf(*near1), kTestClassSpec.maxHp - 10);
+        EXPECT_EQ(HpOf(*near2), kTestClassSpec.maxHp - 10);
+        EXPECT_EQ(HpOf(*outside), kTestClassSpec.maxHp);
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp) << "자기는 맞지 않는다";
     }
 
@@ -593,11 +595,11 @@ namespace
         EXPECT_TRUE(_zone.Aoi()->Contains(player->GetUnitId())) << "편입된 틱에 격자에도 올라간다";
         EXPECT_TRUE(_zone.Aoi()->Contains(monster->GetUnitId()));
 
-        (void)player->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp, start);
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, start);
         _zone.Tick(UnitTickContext{0, 0.1f, start + 2s, &_zone});
         EXPECT_TRUE(player->IsDead());
         _zone.Tick(UnitTickContext{0, 0.1f, start + std::chrono::milliseconds{Common::kPlayerRespawnMs}, &_zone});
-        EXPECT_EQ(HpOf(*player), kClassSpec.maxHp) << "제자리에서 다시 일어난다";
+        EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp) << "제자리에서 다시 일어난다";
 
         ASSERT_TRUE(_zone.Units().RemoveUnit(player->GetUnitId()));
         _zone.Tick(UnitTickContext{0, 0.1f, start + 4s, &_zone});
@@ -628,7 +630,7 @@ namespace
         _zone.Tick(UnitTickContext{0, 0.05f, start, &_zone});
 
         player->Get<MoveComponent>().WLock()->RequestMove(20.0f, 10.0f);
-        (void)player->Get<CombatComponent>().WLock()->TakeDamage(kClassSpec.maxHp, start);
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, start);
         _zone.Tick(UnitTickContext{0, 0.05f, start + 50ms, &_zone});
         EXPECT_EQ(player->GetPosition().x, 10.0f) << "죽은 사람은 제자리다";
 
