@@ -46,7 +46,7 @@ namespace TestSupport
     };
 
     // 세션을 만들고, 세션마다 "지난번에 꺼낸 뒤 새로 보낸 것"을 돌려준다.
-    // 워커·처리기는 세션보다 오래 살아야 해서 이 객체를 세션을 쥐는 것들보다 먼저(위에) 둔다.
+    // 워커·처리기는 세션보다 오래 살아야 해서 이 객체를 세션을 쥐는 것들보다 먼저(위에) 둔다(안쪽 멤버 순서는 아래 주석).
     class SessionTap
     {
     public:
@@ -83,8 +83,11 @@ namespace TestSupport
         }
 
     private:
-        Core::IoWorker _worker{0};
+        // 선언 순서 = 파괴의 역순이다. 시작하지 않은 세션도 첫 SendPacket 때 Flush 작업(세션 shared_ptr 를 쥠)을 워커의
+        // IOCP 에 넣고, 그 작업은 ~IoWorker 가 비울 때야 버려져 마지막 참조가 풀린다 -- 세션은 ~IoWorker 안에서 소멸한다.
+        // 세션이 IPacketHandler& 를 들고 있으므로 처리기를 워커보다 먼저(위에) 두어 워커보다 늦게 파괴되게 한다.
         NullPacketHandler _handler;
+        Core::IoWorker _worker{0};
         Core::SessionId _lastId{0};
 
         std::mutex _mutex;

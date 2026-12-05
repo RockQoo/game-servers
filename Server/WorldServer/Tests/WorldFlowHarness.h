@@ -30,16 +30,19 @@
 
 #include "Server/Tests/SessionTap.h"
 
-// World 흐름 테스트 받침(리뷰 R11). 제품의 처리기(BasicProcessor·LoginProcessor)를 진짜 레인(BASIC·DB 각 1개)에 얹고,
+// World 흐름 테스트 받침(리뷰 R11). 제품의 처리기(BasicProcessor·LoginProcessor)를 진짜 레인(BASIC·DB)에 얹고,
 // 바깥 셋만 테스트가 쥔다:
 //
 //   존 링크·Gateway 링크  소켓 없는 진짜 Session(SessionTap). World 가 보낸 패킷은 그 세션의 송신 적재에 남아 꺼내 본다.
 //                        존·Gateway 가 보내는 것은 제품의 수신 처리기(Z2WHandler·G2WHandler::OnPacket)에 바이트로 넣는다.
 //   DB                   DB 레인에 진짜 DbProcessor 대신 FakeDbProcessor 를 얹는다. 요청은 기록만 하고, 완료(콜백)는
 //                        테스트가 CompleteDb 로 원하는 순서·결과로 낸다. 결과를 받지 않는 쓰기(UoW)는 기록만 남는다.
-//   시간                 레인이 하나씩이라 넣은 순서 = 처리 순서다. Pump 가 두 레인이 조용해질 때까지 기다린다.
+//   시간                 기본(WorldFlowTest)은 레인이 하나씩이라 넣은 순서 = 처리 순서다. Pump 가 모든 레인이 조용해질 때까지 기다린다.
 //
 // 레인이 하나라 "두 링크 사이 도착 순서"는 테스트가 넣는 순서로 정한다 -- 경합 순서를 하나씩 골라 재현하는 것이 목적이다.
+// 레인 처리 중에 다음 메시지가 끼어드는 순서는 HoldBasic(레인을 잠시 막음)으로 고정한다.
+// 레인이 하나면 주인(owner)을 잘못 골라도 같은 레인이라 드러나지 않으므로, 주인 확인은 BASIC 레인 여럿을 띄운
+// WorldFlowMultiLaneTest 가 레인별 메시지 수(TakeBasicLaneMessages)로 따로 본다.
 namespace WorldFlow
 {
     using Common::ChannelId;
@@ -52,11 +55,42 @@ namespace WorldFlow
     {
         Probe = 0x20000,   // 레인이 여기까지 처리했다는 표시
         DbComplete,        // 보류해 둔 DB 요청 하나를 끝낸다(DB 레인에서 콜백)
+        Hold,              // 테스트가 풀어 줄 때까지 레인을 막는다
     };
 
     struct ProbeBody
     {
         std::shared_ptr<std::promise<void>> done;
+    };
+
+    struct HoldBody
+    {
+        std::shared_future<void> release;
+    };
+
+    // 레인을 막아 둔 동안 넣은 메시지는 막힌 메시지 뒤에 넣은 순서대로 줄 선다. 소멸(또는 Release)할 때 풀린다.
+    // 테스트가 실패로 빠져나가도 소멸자가 풀어 TearDown 이 멈추지 않는다.
+    class LaneHold
+    {
+    public:
+        explicit LaneHold(std::shared_ptr<std::promise<void>> release) : _release(std::move(release)) {}
+        LaneHold(const LaneHold&) = delete;
+        LaneHold& operator=(const LaneHold&) = delete;
+        LaneHold(LaneHold&&) = default;
+        LaneHold& operator=(LaneHold&&) = delete;
+        ~LaneHold() { Release(); }
+
+        void Release()
+        {
+            if (_release)
+            {
+                _release->set_value();
+                _release.reset();
+            }
+        }
+
+    private:
+        std::shared_ptr<std::promise<void>> _release;
     };
 
     struct DbCompleteBody
@@ -66,15 +100,20 @@ namespace WorldFlow
         Core::DbResult result;
     };
 
-    // 레인 끝에 넣는 표시. 이것이 처리되면 그 앞에 넣은 것은 모두 처리됐다(레인 하나 = 스레드 하나, 넣은 순서).
+    // 레인 끝에 넣는 표시. 이것이 처리되면 그 레인에 그 앞에 넣은 것은 모두 처리됐다(레인 하나 = 스레드 하나, 넣은 순서).
     class ProbeProcessor final : public Core::MessageProcessor
     {
     public:
         [[nodiscard]] std::string_view Name() const override { return "Probe"; }
-        void RegistHandler() override { Regist(ETestMsg::Probe, &ProbeProcessor::OnProbe); }
+        void RegistHandler() override
+        {
+            Regist(ETestMsg::Probe, &ProbeProcessor::OnProbe);
+            Regist(ETestMsg::Hold, &ProbeProcessor::OnHold);
+        }
 
     private:
         void OnProbe(const Core::OwnerId&, const ProbeBody& body) { body.done->set_value(); }
+        void OnHold(const Core::OwnerId&, const HoldBody& body) { body.release.wait(); }
     };
 
     // DB 요청 하나. 테스트가 끝내기 전까지 callback 은 불리지 않는다.
@@ -93,9 +132,19 @@ namespace WorldFlow
     };
 
     // DB 레인의 가짜 처리기. 진짜 DbProcessor 와 같은 메시지(DbExecute·DbInvoke)를 받는다.
+    //
+    // 진짜 DbProcessor 는 같은 레인의 요청을 들어온 순서대로 실행하고 콜백을 한 번만 부른다. 가짜도 그것을 벗어나는
+    // 완료는 콜백을 부르지 않고 오류로 남긴다(CompleteDb 가 테스트 실패로 바꾼다):
+    //   - 이미 끝낸 요청을 다시 끝내기(콜백 두 번)
+    //   - 같은 DB 레인에서 콜백이 있는 앞선 요청이 아직 안 끝났는데 뒤 요청을 끝내기(실제 레인에서는 생기지 않는 순서)
+    // 콜백이 없는 쓰기(UoW)는 끝낼 일이 없으니 들어온 순간 실행된 것으로 친다 -- 앞선 쓰기가 뒤 요청의 완료를 막지 않는다.
+    // 한계: 요청이 들어오는 순서(레인에 줄 서는 순서)는 제품 코드가 정하고 가짜는 기록만 한다. 실행 결과(DbResult)는
+    // 테스트가 주므로, "앞선 쓰기가 반영된 값"을 돌려줄지는 테스트가 요청 번호 순서를 보고 맞게 골라야 한다.
     class FakeDbProcessor final : public Core::MessageProcessor
     {
     public:
+        explicit FakeDbProcessor(const size_t laneCount) : _laneCount(laneCount) {}
+
         [[nodiscard]] std::string_view Name() const override { return "FakeDb"; }
 
         void RegistHandler() override
@@ -105,11 +154,23 @@ namespace WorldFlow
             Regist(ETestMsg::DbComplete, &FakeDbProcessor::OnComplete);
         }
 
-        // 지금까지 들어온 요청 전부(들어온 순서). 콜백은 빼고 복사한다.
+        // 지금까지 들어온 요청 전부(들어온 순서). 콜백은 비우고 복사한다 -- 콜백은 DB 레인에서만 부른다(CompleteDb).
         [[nodiscard]] std::vector<DbRequest> Requests() const
         {
             const std::lock_guard lock(_mutex);
-            return _requests;
+            auto copies = _requests;
+            for (auto& copy : copies)
+            {
+                copy.callback = nullptr;
+            }
+            return copies;
+        }
+
+        // 지난번 뒤로 쌓인 규약 위반(위 주석). 테스트 스레드가 꺼내 실패로 바꾼다.
+        [[nodiscard]] std::vector<std::string> TakeViolations()
+        {
+            const std::lock_guard lock(_mutex);
+            return std::exchange(_violations, {});
         }
 
         [[nodiscard]] int64_t OwnerOf(const size_t index) const
@@ -145,6 +206,23 @@ namespace WorldFlow
             {
                 const std::lock_guard lock(_mutex);
                 auto& request = _requests.at(body.index);
+                if (request.completed)
+                {
+                    _violations.push_back(std::format("DB 요청 {} 을 두 번 끝냈다(콜백은 한 번만)", body.index));
+                    return;
+                }
+                const auto lane = Core::LaneIndexOf(Core::OwnerId{request.ownerId}, _laneCount, true);
+                for (const auto& [earlier, before] : std::views::enumerate(_requests) | std::views::take(body.index))
+                {
+                    if (before.callback && !before.completed &&
+                        Core::LaneIndexOf(Core::OwnerId{before.ownerId}, _laneCount, true) == lane)
+                    {
+                        _violations.push_back(std::format(
+                            "DB 요청 {} 을 같은 레인의 앞선 요청 {} 보다 먼저 끝냈다(실제 레인은 들어온 순서대로 실행)",
+                            body.index, earlier));
+                        return;
+                    }
+                }
                 request.completed = true;
                 callback = request.callback;
             }
@@ -154,8 +232,10 @@ namespace WorldFlow
             }
         }
 
+        const size_t _laneCount;
         mutable std::mutex _mutex;
         std::vector<DbRequest> _requests;
+        std::vector<std::string> _violations;
     };
 
     // World 가 존에 보낸 사람 단위 패킷 하나(W2ZPlayerStream 을 깐 것).
@@ -213,16 +293,22 @@ namespace WorldFlow
         static constexpr int32_t kChannelCapacity = 100;
         static constexpr std::string_view kPassword = "pw";
 
+        // BASIC 레인 수. 기본은 1(넣은 순서 = 처리 순서). 주인 확인용 변형(WorldFlowMultiLaneTest)이 바꾼다.
+        [[nodiscard]] virtual int32_t BasicLaneCount() const { return 1; }
+
+        // DB 레인은 1개로 둔다 -- 요청 번호가 곧 DB 레인에 줄 선 순서다.
+        static constexpr int32_t kDbLaneCount = 1;
+
         void SetUp() override
         {
             auto& holder = Core::ProducerHolder::Instance();
-            holder.InitProducer(Core::EProducerType::Basic, 1);
-            holder.InitProducer(Core::EProducerType::Db, 1);
+            holder.InitProducer(Core::EProducerType::Basic, BasicLaneCount());
+            holder.InitProducer(Core::EProducerType::Db, kDbLaneCount);
 
             auto login = std::make_unique<LoginProcessor>(_playerManager);
             auto& loginRef = *login;
             auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity);
-            auto fakeDb = std::make_unique<FakeDbProcessor>();
+            auto fakeDb = std::make_unique<FakeDbProcessor>(static_cast<size_t>(kDbLaneCount));
             _fakeDb = fakeDb.get();
 
             auto* const basicProducer = holder.GetProducer(Core::EProducerType::Basic);
@@ -240,7 +326,8 @@ namespace WorldFlow
             _zone2 = _tap.Make();
             RegisterZone(_zone1, ZoneId{1}, 0.0f);
             RegisterZone(_zone2, ZoneId{2}, 100.0f);
-            Pump();
+            ASSERT_NO_FATAL_FAILURE(Pump());
+            (void)TakeBasicLaneMessages();
         }
 
         void TearDown() override
@@ -253,20 +340,56 @@ namespace WorldFlow
         }
 
         // ── 레인 ─────────────────────────────────────────────────────────────────
-        // 두 레인이 조용해질 때까지 기다린다: 양쪽 끝에 표시를 넣고, 그동안 표시 말고 새로 들어온 메시지가 없으면 끝.
+        // 모든 레인이 조용해질 때까지 기다린다: 레인마다 끝에 표시를 넣고, 그동안 표시 말고 새로 들어온 메시지가 없으면 끝.
+        // 실패(레인이 멈춤)는 치명적 실패다 -- 부르는 쪽은 ASSERT_NO_FATAL_FAILURE 로 감싼다.
         void Pump()
         {
             for (int32_t round = 0; round < 100; ++round)
             {
                 const auto before = TotalPushes();
-                Probe<Core::EProducerType::Basic>(_basicProbe);
-                Probe<Core::EProducerType::Db>(_dbProbe);
-                if (TotalPushes() - before == 2)
+                uint64_t probes = 0;
+                ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Basic>(_basicProbe, probes));
+                ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Db>(_dbProbe, probes));
+                if (TotalPushes() - before == probes)
                 {
                     return;
                 }
             }
             FAIL() << "레인이 조용해지지 않는다";
+        }
+
+        // 그 주인의 BASIC 레인을 막는다. 돌려준 것을 쥔 동안 넣은 메시지는 막힌 자리 뒤에 넣은 순서대로 줄 서고,
+        // 그 레인이 처리하면서 새로 넣는 메시지는 그것들 뒤에 선다(예: 링크 해제가 대신 만드는 퇴장 완료).
+        [[nodiscard]] LaneHold HoldBasic(const Core::OwnerId owner = Core::OwnerId{0})
+        {
+            auto release = std::make_shared<std::promise<void>>();
+            Core::PushMsg<Core::EProducerType::Basic>(ETestMsg::Hold, _basicProbe, owner,
+                                                      HoldBody{release->get_future().share()});
+            return LaneHold{std::move(release)};
+        }
+
+        // 그 주인이 가는 BASIC 레인 번호(제품과 같은 규칙, Core::LaneIndexOf).
+        [[nodiscard]] static size_t BasicLaneOf(const int64_t owner)
+        {
+            const auto* const producer = Core::ProducerHolder::Instance().GetProducer(Core::EProducerType::Basic);
+            return Core::LaneIndexOf(Core::OwnerId{owner}, static_cast<size_t>(producer->LaneCount()), true);
+        }
+
+        // 지난번 뒤로 BASIC 레인마다 들어온 메시지 수(Pump 의 표시는 뺀다). 메시지가 어느 주인으로 들어갔는지 본다.
+        [[nodiscard]] std::vector<uint64_t> TakeBasicLaneMessages()
+        {
+            const auto* const producer = Core::ProducerHolder::Instance().GetProducer(Core::EProducerType::Basic);
+            const auto laneCount = static_cast<size_t>(producer->LaneCount());
+            _basicLaneBaseline.resize(laneCount, 0);
+            _basicProbePushes.resize(laneCount, 0);
+            std::vector<uint64_t> messages(laneCount, 0);
+            for (size_t lane = 0; lane < laneCount; ++lane)
+            {
+                const auto now = producer->PushCount(lane) - _basicProbePushes[lane];
+                messages[lane] = now - _basicLaneBaseline[lane];
+                _basicLaneBaseline[lane] = now;
+            }
+            return messages;
         }
 
         // ── 존 링크(존 -> World) ─────────────────────────────────────────────────
@@ -296,6 +419,8 @@ namespace WorldFlow
         }
 
         void ZoneLinkCloses(const Core::Session::SPtr& zone) { _zoneHandler.OnClosed(zone, std::error_code{}); }
+
+        void GatewayLinkCloses() { _gatewayHandler.OnClosed(_gateway, std::error_code{}); }
 
         // ── Gateway 링크(Gateway -> World) ───────────────────────────────────────
         template <typename TPacket>
@@ -379,11 +504,18 @@ namespace WorldFlow
 
         // ── DB ───────────────────────────────────────────────────────────────────
         // 보류해 둔 요청 하나를 끝낸다(그 요청의 주인 레인에서 콜백). 끝낸 뒤 레인이 조용해질 때까지 기다린다.
+        // 가짜 DB 가 거절한 완료(두 번 끝내기, 같은 레인 순서 뒤집기)는 치명적 실패다.
         void CompleteDb(const size_t index, Core::DbResult result, const bool succeeded = true)
         {
             Core::PushMsg<Core::EProducerType::Db>(ETestMsg::DbComplete, Ids().db, Core::OwnerId{_fakeDb->OwnerOf(index)},
                                                    DbCompleteBody{index, succeeded, std::move(result)});
-            Pump();
+            ASSERT_NO_FATAL_FAILURE(Pump());
+            const auto violations = _fakeDb->TakeViolations();
+            for (const auto& violation : violations)
+            {
+                ADD_FAILURE() << violation;
+            }
+            ASSERT_TRUE(violations.empty()) << "가짜 DB 가 실제 DB 레인에서 생길 수 없는 완료를 거절했다";
         }
 
         [[nodiscard]] std::vector<DbRequest> DbRequests() const { return _fakeDb->Requests(); }
@@ -406,22 +538,30 @@ namespace WorldFlow
             return Core::DbResult{Core::DbResultSet{}, std::move(currencies), Core::DbResultSet{}};
         }
 
-        // 마지막으로 들어온 요청 번호. 요청이 없으면 실패.
-        [[nodiscard]] size_t LastDbRequest() const
+        // 마지막으로 들어온 요청 번호. 요청이 없으면 치명적 실패.
+        void LastDbRequest(size_t& index) const
         {
             const auto requests = DbRequests();
-            EXPECT_FALSE(requests.empty());
-            return requests.empty() ? 0 : requests.size() - 1;
+            ASSERT_FALSE(requests.empty()) << "DB 요청이 하나도 없다";
+            index = requests.size() - 1;
+        }
+
+        // 마지막으로 들어온 요청이 그 SP 를 부르는지 보고 번호를 돌려준다. 아니면 치명적 실패.
+        void LastDbRequestCalling(const std::string_view procedure, size_t& index) const
+        {
+            ASSERT_NO_FATAL_FAILURE(LastDbRequest(index));
+            ASSERT_TRUE(DbRequests().at(index).Calls(procedure)) << "마지막 DB 요청이 " << procedure << " 가 아니다";
         }
 
         // 로그인 요청만 보내고 이름 조회(usp_players_select)까지 끝낸다. 콘텐츠 적재 요청은 보류된 채 남는다(없을 수도 있다).
+        // 이 함수와 아래 함수의 실패는 치명적이다 -- TC 는 ASSERT_NO_FATAL_FAILURE 로 감싸 깨진 상태로 다음 단계를 돌리지 않는다.
         void LoginUntilLoad(const Core::SessionId clientSessionId, const PlayerId playerId, const std::string& playerName)
         {
             GatewaySendsFor(clientSessionId, Common::C2WLogin{.playerName = playerName, .password = std::string(kPassword)});
-            Pump();
-            const auto select = LastDbRequest();
-            ASSERT_TRUE(DbRequests()[select].Calls("dbo.usp_players_select"));
-            CompleteDb(select, SelectResult(playerId, playerName));
+            ASSERT_NO_FATAL_FAILURE(Pump());
+            size_t select = 0;
+            ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_select", select));
+            ASSERT_NO_FATAL_FAILURE(CompleteDb(select, SelectResult(playerId, playerName)));
         }
 
         // 접속 + 로그인 전체(이름 조회 -> 콘텐츠 적재 -> 존 배정). 존 1 채널 1 로 들어간다.
@@ -429,11 +569,11 @@ namespace WorldFlow
                              const int64_t gold = 0)
         {
             ClientConnects(clientSessionId);
-            Pump();
-            LoginUntilLoad(clientSessionId, playerId, playerName);
-            const auto load = LastDbRequest();
-            ASSERT_TRUE(DbRequests()[load].Calls("dbo.usp_players_load"));
-            CompleteDb(load, LoadResult(gold));
+            ASSERT_NO_FATAL_FAILURE(Pump());
+            ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(clientSessionId, playerId, playerName));
+            size_t load = 0;
+            ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+            ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(gold)));
             ASSERT_NE(_playerManager->Get(playerId), nullptr) << "로그인이 끝나 playerId 로 찾혀야 한다";
         }
 
@@ -503,17 +643,50 @@ namespace WorldFlow
             return total;
         }
 
+        // 레인마다 표시를 하나씩 넣고 전부 처리될 때까지 기다린다. 넣은 표시 수를 probes 에 더한다.
         template <Core::EProducerType TProducer>
-        static void Probe(const Core::ProcessorId probe)
+        void ProbeAllLanes(const Core::ProcessorId probe, uint64_t& probes)
         {
-            auto done = std::make_shared<std::promise<void>>();
-            auto future = done->get_future();
-            Core::PushMsg<TProducer>(ETestMsg::Probe, probe, Core::OwnerId{0}, ProbeBody{std::move(done)});
-            ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready) << "레인이 멈췄다";
+            const auto* const producer = Core::ProducerHolder::Instance().GetProducer(TProducer);
+            const auto laneCount = static_cast<size_t>(producer->LaneCount());
+            if constexpr (TProducer == Core::EProducerType::Basic)
+            {
+                _basicProbePushes.resize(laneCount, 0);
+            }
+            std::vector<std::future<void>> futures;
+            for (size_t lane = 0; lane < laneCount; ++lane)
+            {
+                auto done = std::make_shared<std::promise<void>>();
+                futures.push_back(done->get_future());
+                Core::PushMsg<TProducer>(ETestMsg::Probe, probe, OwnerForLane(lane, laneCount), ProbeBody{std::move(done)});
+                if constexpr (TProducer == Core::EProducerType::Basic)
+                {
+                    ++_basicProbePushes[lane];
+                }
+            }
+            probes += laneCount;
+            for (auto& future : futures)
+            {
+                ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready) << "레인이 멈췄다";
+            }
+        }
+
+        // 그 레인으로 가는 가장 작은 주인 값(제품과 같은 규칙).
+        [[nodiscard]] static Core::OwnerId OwnerForLane(const size_t lane, const size_t laneCount)
+        {
+            for (int64_t value = 0;; ++value)
+            {
+                if (Core::LaneIndexOf(Core::OwnerId{value}, laneCount, true) == lane)
+                {
+                    return Core::OwnerId{value};
+                }
+            }
         }
 
         FakeDbProcessor* _fakeDb{};
         Core::ProcessorId _basicProbe{};
         Core::ProcessorId _dbProbe{};
+        std::vector<uint64_t> _basicProbePushes;
+        std::vector<uint64_t> _basicLaneBaseline;
     };
 }

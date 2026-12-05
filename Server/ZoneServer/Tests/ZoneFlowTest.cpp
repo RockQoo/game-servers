@@ -24,6 +24,12 @@
 // 존 쪽 흐름(리뷰 R11 의 반대 방향, C2-01·C3-02, 12-05 C1-03). World 가 보내는 사람 단위 패킷을 제품의 BASIC 처리기
 // (ZoneProcessor)에 메시지로 넣고, 존이 World 링크로 보낸 것은 소켓 없는 세션(SessionTap)에서 꺼낸다. 시야 통지(팬아웃)는
 // 존의 관찰 훅으로 받는다. 링크로 나간 것과 팬아웃을 한 줄(타임라인)에 받은 순서대로 적어 순서를 본다.
+//
+// 타임라인의 팬아웃 자리는 "존이 팬아웃을 내놓은 시점"이지 실제 링크 바이트 순서가 아니다. 훅이 걸리면 Zone::FanoutTo 가
+// Broadcast 레인(EZoneMsg::Fanout -> outbox -> FanoutFlush 때 전송)을 건너뛰고 바로 훅을 부른다. 제품에서 팬아웃은 그
+// 레인을 거쳐 그 시점보다 늦게만 나가고, 입장 통지·스냅샷(SendToClient)은 바로 링크로 나간다.
+// 그래서 여기 순서 단언은 "링크로 먼저 나간 것 -> 그 뒤에 내놓은 팬아웃" 꼴만 본다(팬아웃이 늦어져도 그대로 맞다).
+// 반대로 앞 틱이 내놓아 아직 Broadcast 레인·outbox 에 있는 팬아웃이 뒤의 입장 통지보다 늦게 도착하는 경우는 보지 않는다.
 namespace
 {
     using Common::UnitId;
@@ -69,6 +75,7 @@ namespace
             _worldLink.Set(_worldSession);
             _processor.RegistHandler();
             _zone->SetGhostEnabled(true);
+            // 팬아웃을 내놓은 시점에 타임라인에 적는다(Broadcast 레인 지연은 없다 -- 파일 머리 주석).
             _zone->SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
                                                    const std::vector<byte>& payload)
             {
@@ -265,7 +272,7 @@ namespace
 
     TEST_F(ZoneFlowLeaveReasonTest, HandoffReasonKeepsTheLeaverAsAGhostForWatchers)
     {
-        CrossTheBoundary();
+        ASSERT_NO_FATAL_FAILURE(CrossTheBoundary());
         Leave(5, Common::ELeaveReason::Handoff);
         Tick();
 
@@ -276,7 +283,7 @@ namespace
 
     TEST_F(ZoneFlowLeaveReasonTest, DisconnectReasonMakesTheLeaverDisappear)
     {
-        CrossTheBoundary();
+        ASSERT_NO_FATAL_FAILURE(CrossTheBoundary());
         Leave(5, Common::ELeaveReason::Disconnect);
         Tick();
 
@@ -287,7 +294,7 @@ namespace
     // World 가 실어 보내는 바이트 그대로: 본문 첫 바이트가 이유다(WorldFlowTest 가 같은 바이트를 World 쪽에서 본다).
     TEST_F(ZoneFlowLeaveReasonTest, HandoffReasonFromRawWorldBytesKeepsTheGhost)
     {
-        CrossTheBoundary();
+        ASSERT_NO_FATAL_FAILURE(CrossTheBoundary());
         FromWorld(5, PacketId::W2ZLeaveZone, std::vector<byte>{static_cast<byte>(Common::ELeaveReason::Handoff)});
         Tick();
 
@@ -342,7 +349,7 @@ namespace
         ASSERT_GE(ids.size(), 3u);
         EXPECT_EQ(ids[0], PacketId::Z2CEnterZoneNotify);
         EXPECT_EQ(ids[1], PacketId::Z2CPlayerSnapshot);
-        EXPECT_EQ(ids[2], PacketId::Z2CUnitAppear) << "전체 시야가 스냅샷 뒤에 바로 나간다";
+        EXPECT_EQ(ids[2], PacketId::Z2CUnitAppear) << "전체 시야가 스냅샷 뒤에 바로 내놓인다(제품에서는 Broadcast 레인을 거쳐 더 늦게 나간다)";
         EXPECT_TRUE(SawAppear(2, 1));
         EXPECT_EQ(GoldOf(EventsFor(2, PacketId::Z2CPlayerSnapshot).front().As<Common::Z2CPlayerSnapshot>()), 7)
             << "되돌아온 사람의 스냅샷은 살아 있는 값(3 + 4)이다";
