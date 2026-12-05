@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <barrier>
+
 #include "Server/Core/Src/Sync/RwLocked.h"
 
 namespace
@@ -161,6 +163,74 @@ namespace
         writer.join();
         EXPECT_TRUE(writerDone);
         EXPECT_EQ(account->gold, 1);
+    }
+
+    // ── 한 식 안의 잠금 두 개 ──
+    // 잠금 프록시는 임시 객체라 식이 끝날 때까지 산다. C++17 부터 함수 호출은 "어느 함수인가"(a.RLock()->Plus)를 인자보다
+    // 먼저 계산하므로, a.RLock()->Plus(b.WLock()->Get()) 은 a 를 쥔 채 b 를 잠근다. 두 스레드가 반대 방향으로 쓰면 교착이다.
+    // 교착은 풀 수 없으므로 자식 프로세스(death test)에서 돌리고, 감시가 시간 안에 안 끝나면 kDeadlocked 로 끝낸다.
+    struct Box
+    {
+        int64_t value{1};
+
+        [[nodiscard]] int64_t Get() const { return value; }
+        [[nodiscard]] int64_t Plus(const int64_t other) const { return value + other; }
+    };
+
+    constexpr int kDeadlocked = 42;
+
+    // 두 스레드가 body(자기 쪽, 상대 쪽, 만남)를 돌린다. 2초 안에 둘 다 끝나면 0, 아니면 kDeadlocked 로 프로세스를 끝낸다.
+    template <typename TBody>
+    [[noreturn]] void RunCrossedAndExit(TBody body)
+    {
+        auto* const first = new RwLocked<Box>();    // 교착한 스레드가 계속 쥐고 있으므로 일부러 해제하지 않는다
+        auto* const second = new RwLocked<Box>();
+        auto* const meet = new std::barrier<>(2);
+        auto* const done = new std::atomic<int32_t>{0};
+        std::thread([=] { body(*first, *second, *meet); ++*done; }).detach();
+        std::thread([=] { body(*second, *first, *meet); ++*done; }).detach();
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (done->load() < 2 && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        std::_Exit(done->load() == 2 ? 0 : kDeadlocked);
+    }
+
+    // 사용자가 짚은 모양: 읽기 프록시의 인자 안에서 쓰기 프록시. 둘 다 자기 쪽을 쥔 채 만난 뒤 상대 쪽 쓰기를 기다린다.
+    TEST(RwLockedDeathTest, ReadAndWriteProxiesInOneExpressionDeadlockAcrossTwoThreads)
+    {
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+        EXPECT_EXIT(RunCrossedAndExit([](const RwLocked<Box>& mine, RwLocked<Box>& theirs, std::barrier<>& meet)
+                    {
+                        (void)mine.RLock()->Plus((meet.arrive_and_wait(), theirs.WLock()->Get()));
+                    }),
+                    ::testing::ExitedWithCode(kDeadlocked), "");
+    }
+
+    // -> 만 써도 같다(RwLocked::operator-> 도 읽기 프록시를 만든다). 조건식 a->X() && b->Y() 도 이 모양이다.
+    TEST(RwLockedDeathTest, ArrowReadInsideArgumentOfAnotherArrowDeadlocksWhenTheOtherSideWrites)
+    {
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+        EXPECT_EXIT(RunCrossedAndExit([](const RwLocked<Box>& mine, RwLocked<Box>& theirs, std::barrier<>& meet)
+                    {
+                        (void)mine->Plus((meet.arrive_and_wait(), theirs.WLock()->Get()));
+                    }),
+                    ::testing::ExitedWithCode(kDeadlocked), "");
+    }
+
+    // 대조: 같은 일을 문장 둘로 나누면 만날 때 아무것도 쥐고 있지 않아 끝난다.
+    TEST(RwLockedDeathTest, SameWorkSplitIntoTwoStatementsFinishes)
+    {
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+        EXPECT_EXIT(RunCrossedAndExit([](const RwLocked<Box>& mine, RwLocked<Box>& theirs, std::barrier<>& meet)
+                    {
+                        meet.arrive_and_wait();
+                        const auto other = theirs.WLock()->Get();
+                        (void)mine.RLock()->Plus(other);
+                    }),
+                    ::testing::ExitedWithCode(0), "");
     }
 
     // 읽기 안에서 같은 객체 쓰기(shared -> unique 승급)는 교착이 되므로 그 자리에서 프로세스를 멈춘다.
