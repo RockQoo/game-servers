@@ -116,13 +116,14 @@ CombatResolver::Request(Unit& attacker, const Common::UnitId targetId, const Com
         .route = aim->route,
         .projectile = spec.projectileSpeed > 0.0f,
     };
-    PushHit(hit);
 
+    // 출발 통지를 적중 큐보다 먼저 -- 큐에 들어가면 Resolve 가 언제든 적용할 수 있어 결과가 출발보다 먼저 나갈 수 있다(리뷰 C1-01).
     if (hit.projectile)
     {
         NotifySkill(hit.attacker, Common::Z2CSkillNotify{hit.attacker, targetId, skill, Common::ESkillPhase::Launch,
                                                          static_cast<int32_t>(flight.count()), from, aim->at});
     }
+    PushHit(hit);
     return hit;
 }
 
@@ -130,8 +131,8 @@ std::expected<void, Common::EAttackReject>
 CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, const Common::SkillSpec& spec,
                              const Clock::time_point now)
 {
-    // 시전 없는 한 대상 기술은 평소 한 대상 판정 그대로다.
-    if (!spec.IsArea() && spec.castMs == 0)
+    // 한 대상 기술은 평소 한 대상 판정 그대로다(시전이 없다 -- SkillTable::Validate 가 막는다).
+    if (!spec.IsArea())
     {
         const auto hit = Request(attacker, targetId, spec.id, spec, now);
         return hit ? std::expected<void, Common::EAttackReject>{} : std::unexpected(hit.error());
@@ -158,7 +159,8 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
             return std::unexpected(aim.error());
         }
         cast.target = targetId;
-        cast.aimAt = aim->at;
+        // 조준은 사거리 + 여유까지 받아 주지만 모양의 중심은 사거리 안으로 당긴다(여유가 두 번 붙어 Near 밖을 덮지 않게, 리뷰 R1).
+        cast.aimAt = SkillArea::AimWithinRange(spec, from, aim->at);
     }
 
     if (const auto begun = attacker.Get<CombatComponent>().WLock()->TryBeginSkill(spec.id, spec, now); !begun)
@@ -172,52 +174,29 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
         return {};
     }
 
+    // 결과보다 먼저 둘레에 "무엇이 어디로 오는가"를 알린다. 클라이언트는 조준점에 모양을 그려 피할 수 있게 한다.
+    // 통지가 시전 큐 적재보다 먼저다 -- 큐에 먼저 넣으면 그 틈에 TICK 의 Resolve 가 꺼내 취소해 CastCancel 이 CastStart 보다
+    // 먼저 BROADCAST 레인에 들어갈 수 있다(리뷰 C1-01). 큐에 들어가기 전엔 취소될 수 없다.
+    NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, spec.id, Common::ESkillPhase::CastStart,
+                                                    static_cast<int32_t>(spec.castMs), cast.casterAt, cast.aimAt});
+
+    // 시전을 시작한 객체를 기억한다(같은 id 로 다시 들어온 다른 객체에 넘기지 않게, 리뷰 R2). 컨테이너에 없는 공격자면 비워 두고
+    // Resolve 가 "떠난 시전자"로 버린다.
+    if (auto self = _zone.Units().FindUnit(cast.caster); self.get() == &attacker)
+    {
+        cast.casterObject = std::move(self);
+    }
     _castsStarted.fetch_add(1, std::memory_order_relaxed);
     {
         std::scoped_lock lock(_castMutex);
-        _casts.push_back(cast);
+        _casts.push_back(std::move(cast));
     }
-    // 결과보다 먼저 둘레에 "무엇이 어디로 오는가"를 알린다. 클라이언트는 조준점에 모양을 그려 피할 수 있게 한다.
-    NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, spec.id, Common::ESkillPhase::CastStart,
-                                                    static_cast<int32_t>(spec.castMs), cast.casterAt, cast.aimAt});
     return {};
 }
 
 void CombatResolver::Fire(Unit& attacker, const PendingCast& cast, const Clock::time_point now)
 {
     const auto& spec = cast.spec;
-    if (!spec.IsArea())
-    {
-        // 시전이 끝난 한 대상 기술: 그사이 대상이 떠났거나 쓰러졌으면 헛손질(쿨다운은 이미 썼다). 사거리는 다시 보지 않는다.
-        const auto target = _zone.Units().FindUnit(cast.target);
-        const auto ghost = target ? nullptr : _zone.FindGhost(cast.target);
-        const bool alive = target ? target->Find<CombatComponent>() != nullptr && !target->IsDead() : ghost && ghost->GetHp() > 0;
-        if (!alive)
-        {
-            return;
-        }
-        const auto from = attacker.GetPosition();
-        const auto to = target ? target->GetPosition() : ghost->GetPosition();
-        const auto flight = FlightTime(spec, Distance(from, to));
-        PushHit(PendingHit{
-            .attacker = cast.caster,
-            .target = cast.target,
-            .skill = spec.id,
-            .damage = spec.damage,
-            .applyAt = now + flight,
-            .attackerAt = from,
-            .targetAt = to,
-            .route = target ? PendingHit::ERoute::Local : PendingHit::ERoute::Outgoing,
-            .projectile = spec.projectileSpeed > 0.0f,
-        });
-        if (spec.projectileSpeed > 0.0f)
-        {
-            NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, spec.id, Common::ESkillPhase::Launch,
-                                                            static_cast<int32_t>(flight.count()), from, to});
-        }
-        return;
-    }
-
     const auto area = SkillArea::For(spec, cast.casterAt, cast.aimAt);
     const auto targets = CollectAreaTargets(attacker, area);
     (void)RequestArea(attacker, targets, spec.id, spec, area, EAreaCooldown::AlreadyUsed, now);
@@ -225,7 +204,8 @@ void CombatResolver::Fire(Unit& attacker, const PendingCast& cast, const Clock::
 
 std::vector<Common::UnitId> CombatResolver::CollectAreaTargets(const Unit& attacker, const SkillArea& area) const
 {
-    // 시전자 Near(3x3)면 충분하다: 닿는 곳 + 지연 여유 + 고스트 여유 <= 시야 한 칸(Zone.cpp static_assert).
+    // 시전자 Near(3x3)면 충분하다: 닿는 곳 + 지연 여유 + 고스트 여유 <= 시야 한 칸(Zone.cpp static_assert). 여유를 준 모양 전체가
+    // 시전자에서 Reach() + 여유 안이라서다(원+대상의 중심은 사거리 안으로 당기고, 직선 모서리는 둥글다 -- SkillArea, 리뷰 R1·R3).
     // 목록을 먼저 받는다 -- 범위 for 의 범위 식에서 잠그면 C++23(P2718)에선 루프 끝까지 격자를 쥔다.
     const auto nearUnits = _zone.Aoi()->Near(attacker.GetUnitId());
     const bool byPlayer = attacker.IsPlayer();
@@ -387,42 +367,32 @@ void CombatResolver::EnqueueIncoming(const Common::GhostHit& hit)
 void CombatResolver::Resolve(const Clock::time_point now)
 {
     // ── 시전 ── 취소할 것은 취소하고, 때가 된 것은 쏜다(쏜 적중은 바로 아래에서 같은 틱에 들어간다).
-    std::vector<PendingCast> casts;
+    // 잠금 안에서는 버퍼만 바꾼다(_casts 는 빈 채 이전 용량을 받는다). 처리는 잠금 밖에서 제자리로 하고, 아직 시전 중인 것만
+    // 앞으로 모아 되돌린다 -- 틱마다 새 벡터를 잡지 않는다(리뷰 C1-08).
     {
         std::scoped_lock lock(_castMutex);
-        casts.swap(_casts);
+        _castsInResolve.swap(_casts);
     }
-    std::vector<PendingCast> waiting;
-    for (const auto& cast : casts)
+    auto kept = _castsInResolve.begin();
+    for (auto& cast : _castsInResolve)
     {
-        const auto caster = _zone.Units().FindUnit(cast.caster);
-        const bool moved = caster && Distance(caster->GetPosition(), cast.casterAt) > Common::kCastMoveTolerance;
-        if (!caster || caster->IsDead() || caster->IsCrossingZone() || moved)
+        if (!ResolveCast(cast, now))
         {
-            // 취소. 쿨다운은 돌려주지 않는다(단순한 규칙 -- 시전을 시작한 순간 썼다). 떠난 시전자는 둘레가 없어 알리지 않는다.
-            ++_castsCanceled;
-            if (caster)
+            if (&*kept != &cast)
             {
-                caster->Get<CombatComponent>().WLock()->EndCast(cast.spec.id);
-                NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, cast.spec.id,
-                                                                Common::ESkillPhase::CastCancel, 0, cast.casterAt, cast.aimAt});
+                *kept = std::move(cast);
             }
-            continue;
+            ++kept;
         }
-        if (cast.fireAt > now)
-        {
-            waiting.push_back(cast);
-            continue;
-        }
-        ++_castsFired;
-        caster->Get<CombatComponent>().WLock()->EndCast(cast.spec.id);
-        Fire(*caster, cast, now);
     }
-    if (!waiting.empty())
+    _castsInResolve.erase(kept, _castsInResolve.end());
+    if (!_castsInResolve.empty())
     {
+        // 그사이 들어온 새 시전보다 앞에(시작 순서대로).
         std::scoped_lock lock(_castMutex);
-        _casts.insert(_casts.begin(), waiting.begin(), waiting.end());
+        _casts.insert(_casts.begin(), std::make_move_iterator(_castsInResolve.begin()), std::make_move_iterator(_castsInResolve.end()));
     }
+    _castsInResolve.clear();
 
     // ── 적중 ──
     std::vector<PendingHit> due;
@@ -506,6 +476,37 @@ void CombatResolver::Resolve(const Clock::time_point now)
             }
         }
     }
+}
+
+bool CombatResolver::ResolveCast(const PendingCast& cast, const Clock::time_point now)
+{
+    // 시전을 시작한 그 객체가 아직 이 존에 있어야 한다. 컨테이너에서 빠졌거나(접속 종료·존 이동 완료) 같은 id 의 다른 객체로
+    // 바뀌었으면(나갔다 다시 들어옴, 리뷰 R2) 알리지 않고 버린다 -- 떠난 시전자는 둘레가 없고, 새 객체의 시전 중 표시는 건드리지 않는다.
+    const auto caster = cast.casterObject.lock();
+    if (!caster || _zone.Units().FindUnit(cast.caster) != caster)
+    {
+        ++_castsCanceled;
+        return true;
+    }
+
+    const bool moved = Distance(caster->GetPosition(), cast.casterAt) > Common::kCastMoveTolerance;
+    if (caster->IsDead() || caster->IsCrossingZone() || moved)
+    {
+        // 취소. 쿨다운은 돌려주지 않는다(단순한 규칙 -- 시전을 시작한 순간 썼다).
+        ++_castsCanceled;
+        caster->Get<CombatComponent>().WLock()->EndCast(cast.spec.id);
+        NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, cast.spec.id,
+                                                        Common::ESkillPhase::CastCancel, 0, cast.casterAt, cast.aimAt});
+        return true;
+    }
+    if (cast.fireAt > now)
+    {
+        return false;
+    }
+    ++_castsFired;
+    caster->Get<CombatComponent>().WLock()->EndCast(cast.spec.id);
+    Fire(*caster, cast, now);
+    return true;
 }
 
 size_t CombatResolver::GetPendingCount() const

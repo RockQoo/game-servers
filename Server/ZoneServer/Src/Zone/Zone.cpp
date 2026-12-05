@@ -16,7 +16,8 @@ static_assert(Common::kGhostBand == AoiGrid::kCellSize * AoiGrid::kViewRadius,
               "고스트 띠는 시야 5x5 의 반지름이다 -- 경계 칸에 선 사람이 보는 가장 먼 곳까지 옆 존을 복제한다");
 
 // 경계 너머 대상까지(닿는 곳 + 고스트 여유 + 지연 여유) 축 거리가 한 칸 이하여야 판정 순간 공격자가 대상의 Near(3x3) 안에 서고,
-// 범위 기술의 대상 찾기도 시전자 Near 만 보면 된다(Combat.h, CombatResolver::CollectAreaTargets).
+// 범위 기술의 대상 찾기도 시전자 Near 만 보면 된다(Combat.h, CombatResolver::CollectAreaTargets). 여유가 한 번만 붙어야 성립한다:
+// 원+대상의 조준 여유는 SkillArea::AimWithinRange 가 중심을 사거리 안으로 당겨 없애고, 직선 모서리는 둥글게 키운다(리뷰 R1·R3).
 // 공격자 본인 통지는 이것과 별개로 NotifyAttack 이 따로 보낸다.
 static_assert(Common::kMaxPlayerAttackRange + Common::kGhostRangeSlack + Common::kClientLagSlack <= AoiGrid::kCellSize,
               "플레이어 기술이 닿는 곳 상한 + 여유가 시야 한 칸을 넘으면 판정 순간 경계 너머 공격자가 대상의 Near 밖에 선다");

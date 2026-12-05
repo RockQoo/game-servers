@@ -43,12 +43,13 @@ public readonly record struct SkillSpec(
 
     public bool IsProjectile => ProjectileSpeed > 0f;
 
-    /// <summary>시전자에서 닿는 가장 먼 곳(여유 전). 서버 <c>SkillSpec::Reach</c>.</summary>
+    /// <summary>시전자에서 닿는 가장 먼 곳(여유 전). 서버 <c>SkillSpec::Reach</c>. 직선은 끝 모서리(길이, 반폭)까지다.</summary>
     public float Reach => Shape switch
     {
         SkillShape.Single => Range,
         SkillShape.Circle => OriginTarget ? Range + Size : Size,
-        _ => Size,
+        SkillShape.Fan => Size,
+        _ => MathF.Sqrt((Size * Size) + (Width * 0.5f * Width * 0.5f)),
     };
 
     /// <summary>"베기(근접 5)"처럼 화면 문구용 한 줄.</summary>
@@ -152,7 +153,8 @@ public sealed class SkillTable
         }
 
         if (spec.IsProjectile && spec.Shape != SkillShape.Single) return "projectile_speed 투사체는 single 만(대상을 따라간다)";
-        if (spec.Reach > MaxReach) return $"range 닿는 곳 {spec.Reach} 이 상한 {MaxReach} 을 넘는다(single = range, circle+target = range + size, 그 밖 = size)";
+        if (spec.CastMs > 0 && spec.Shape == SkillShape.Single) return "cast_ms single 은 시전이 없다(0)";
+        if (spec.Reach > MaxReach) return $"range 닿는 곳 {spec.Reach} 이 상한 {MaxReach} 을 넘는다(single = range, circle+target = range + size, fan = size, line = 끝 모서리 hypot(size, width / 2))";
         return null;
     }
 }

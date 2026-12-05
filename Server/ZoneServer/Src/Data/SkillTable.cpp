@@ -61,10 +61,13 @@ std::string SkillTable::Validate(const Common::SkillSpec& spec)
         break;
     }
     if (spec.projectileSpeed > 0.0f && spec.shape != Single) { return "projectile_speed 투사체는 single 만(대상을 따라간다)"; }
+    // 시전은 범위 기술만. 한 대상 시전은 끝날 때 대상을 다시 찾아 따라가게 되어 "조준은 시전 시작 때 고정"과 어긋난다(리뷰 C1-03).
+    if (spec.castMs > 0 && spec.shape == Single) { return "cast_ms single 은 시전이 없다(0)"; }
     // 닿는 곳 상한 = 시야 한 칸 - 고스트 여유 - 지연 여유(Common::kMaxPlayerAttackRange 주석).
     if (spec.Reach() > Common::kMaxPlayerAttackRange)
     {
-        return std::format("range 닿는 곳 {} 이 상한 {} 을 넘는다(single = range, circle+target = range + size, 그 밖 = size)",
+        return std::format("range 닿는 곳 {} 이 상한 {} 을 넘는다(single = range, circle+target = range + size, fan = size, "
+                           "line = 끝 모서리 hypot(size, width / 2))",
                            spec.Reach(), Common::kMaxPlayerAttackRange);
     }
     return {};

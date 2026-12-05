@@ -663,6 +663,37 @@ namespace
         EXPECT_FALSE(AttacksSeenBy(knight).empty()) << "결과는 고스트 통지로 돌아온다";
     }
 
+    // 원+대상(화염 폭발)을 사거리 + 지연 여유 끝의 대상에 조준하면, 그 원(+ 지연·고스트 여유)이 덮는 고스트가 시전자 Near 밖일 수 있다(리뷰 R1).
+    // 리뷰 배치(존 2, y 300: 시전자 225.1, 조준한 몬스터 209.7, 고스트 199.3)를 이 테스트 좌표로 100 당겼다: 시전자 125.1(칸 [125,150)),
+    // 조준 15.4 <= 14 + 1.5, 고스트 99.3(칸 [75,100), 시전자와 칸 차이 2). 판정 모양(시전 시작 통지의 시전자 자리·조준점)이 고스트를 덮으면
+    // 반드시 맞아야 하고(Outgoing), 덮지 않으면 맞지 않아야 한다 -- "모양 안인데 Near 밖이라 빠짐"이 없어야 한다.
+    TEST_F(BoundaryCombatTest, TargetCircleNeverCoversAGhostOutsideTheCastersNear)
+    {
+        const auto& flame = TestSupport::CsvSkill(Common::SkillId{5});
+        const auto ghostMonster = AddMonster(_left, kMonster, 99.3f, 50.0f, DummySpec());
+        const auto mage = AddPlayer(_right, 2, 125.1f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto aimed = AddMonster(_right, kMonster + 1, 109.7f, 50.0f, DummySpec());
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
+
+        ASSERT_TRUE(_right.Combat().RequestSkill(*mage, aimed->GetUnitId(), flame, _now)) << "조준 15.4 <= 사거리 14 + 지연 여유 1.5";
+        ASSERT_EQ(SkillsSeenBy(mage).size(), 1u);
+        const auto start = SkillsSeenBy(mage).front();
+        ASSERT_EQ(start.phase, Common::ESkillPhase::CastStart);
+        const auto area = SkillArea::For(flame, start.casterAt, start.aimAt);
+        const bool covers = area.Contains(ghostMonster->GetPosition(), Common::kClientLagSlack + Common::kGhostRangeSlack);
+
+        for (int32_t step = 0; step < 30; ++step)
+        {
+            Step();
+        }
+        EXPECT_EQ(HpOf(*aimed), kMonsterSpec.maxHp - flame.damage) << "조준한 대상은 언제나 원 안";
+        EXPECT_EQ(_right.GetOutgoingHitStats().sent, covers ? 1u : 0u)
+            << "판정 모양이 고스트를 덮는데(" << covers << ") 맞힌 수가 다르다 -- 조준점 x " << start.aimAt.x;
+        EXPECT_EQ(HpOf(*ghostMonster), covers ? kMonsterSpec.maxHp - flame.damage : kMonsterSpec.maxHp);
+    }
+
     TEST(GhostHitFilterTest, HitsGoOnlyToTheTargetsOwnZone)
     {
         Common::Z2WGhostSync sync{.zoneId = kRight, .channel = Common::kFirstChannel, .tickSeq = 3, .last = true};

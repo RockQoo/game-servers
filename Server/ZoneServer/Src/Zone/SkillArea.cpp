@@ -16,9 +16,23 @@ namespace
     }
 }
 
-SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position caster, const Common::Position aim) noexcept
+Common::Position SkillArea::AimWithinRange(const Common::SkillSpec& spec, const Common::Position caster, const Common::Position aim) noexcept
+{
+    const float dx = aim.x - caster.x;
+    const float dy = aim.y - caster.y;
+    const float length = std::hypot(dx, dy);
+    if (length <= spec.range || length <= 0.0f)
+    {
+        return aim;
+    }
+    const float scale = spec.range / length;
+    return Common::Position{caster.x + dx * scale, caster.y + dy * scale};
+}
+
+SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position caster, const Common::Position requestedAim) noexcept
 {
     SkillArea area{.shape = spec.shape, .size = spec.size};
+    const auto aim = AimWithinRange(spec, caster, requestedAim);
 
     const float dx = aim.x - caster.x;
     const float dy = aim.y - caster.y;
@@ -85,9 +99,12 @@ bool SkillArea::Contains(const Common::Position point, const float slack) const 
 
     case Common::ESkillShape::Line:
     {
+        // 직사각형까지의 거리가 여유 이하면 안(모서리는 둥글다). 사방으로 같은 만큼 키워야 여유를 준 모양이 Reach() + 여유 안이다(리뷰 R3).
         const float along = dx * dirX + dy * dirY;     // 방향으로 얼마나 갔나
         const float across = dx * -dirY + dy * dirX;   // 옆으로 얼마나 비켰나
-        return along >= -slack && along <= size + slack && std::abs(across) <= halfWidth + slack;
+        const float outAlong = std::max({0.0f, -along, along - size});
+        const float outAcross = std::max(0.0f, std::abs(across) - halfWidth);
+        return std::hypot(outAlong, outAcross) <= slack;
     }
 
     case Common::ESkillShape::Single:

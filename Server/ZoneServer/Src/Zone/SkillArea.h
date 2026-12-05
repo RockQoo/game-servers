@@ -11,7 +11,8 @@
 //   Line    시작 = 시전자, 조준점 쪽으로 길이 size, 전체 폭 width
 //
 // 여유(slack)는 모양을 사방으로 그만큼 키운다(지연 여유·고스트 여유, Common/Combat.h). 부채꼴은 반지름 + 여유 안이면서 각 안이거나
-// 양쪽 변(길이 size 선분)에서 여유 안이면 안이다.
+// 양쪽 변(길이 size 선분)에서 여유 안이면 안이다. 직선은 직사각형까지의 거리가 여유 이하면 안이다(모서리는 둥글다).
+// 그래서 여유를 준 모양 전체가 시전자에서 SkillSpec::Reach() + 여유 안이고, 범위 대상 찾기를 시전자 Near 로 끝낼 수 있다(리뷰 R1·R3).
 struct SkillArea final
 {
     Common::ESkillShape shape{Common::ESkillShape::Circle};
@@ -22,6 +23,13 @@ struct SkillArea final
     float halfAngleRad{};          // 부채꼴 반각
     float halfWidth{};             // 직선 반폭
 
+    // 조준점을 시전자에서 사거리(spec.range) 안으로 당긴다(방향은 그대로). 플레이어 조준은 사거리 + 지연 여유(+ 고스트 여유)까지
+    // 받아 주는데, 원+대상의 중심이 그만큼 멀어지면 모양에 다시 여유를 줄 때 Reach() + 여유를 넘어 시전자 Near 밖까지 덮는다(리뷰 R1).
+    // 조준한 대상은 중심에서 여유 안이라 그대로 맞는다. 부채꼴·직선은 방향만 쓰므로 바뀌지 않는다.
+    [[nodiscard]] static Common::Position AimWithinRange(const Common::SkillSpec& spec, const Common::Position caster,
+                                                         const Common::Position aim) noexcept;
+
+    // aim 은 AimWithinRange 를 거쳐 쓴다(이미 당긴 값이어도 같다).
     [[nodiscard]] static SkillArea For(const Common::SkillSpec& spec, const Common::Position caster, const Common::Position aim) noexcept;
 
     [[nodiscard]] bool Contains(const Common::Position point, const float slack) const noexcept;

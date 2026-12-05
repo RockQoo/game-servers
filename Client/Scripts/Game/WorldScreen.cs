@@ -59,12 +59,12 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly HashSet<long> unconfirmed_ = [];  // 존이 바뀐 뒤 새 존이 아직 다시 보내 주지 않은 유닛
     private double unconfirmedUntil_;
     private readonly double[] skillReadyAt_ = new double[ClassTable.MaxSkills];   // 기술 칸(키 1·2·3)마다 다시 쓸 수 있는 시각
-    private double castingUntil_;
-    private double steppedAt_ = -10;   // 마지막으로 내 위치를 옮긴 시각. 막 멈춘 직후엔 마지막 이동이 서버 틱에 아직 안 들어갔다   // 내 시전이 끝나는 시각(서버 통지로 맞춘다). 그 전엔 다른 기술을 보내지 않는다(서버가 Casting 으로 거절)
+    private readonly CastLock cast_ = new();   // 내 시전이 끝나는 시각(서버 통지로 맞추고, 거절되면 푼다). 그 전엔 다른 기술을 보내지 않는다(서버가 Casting 으로 거절)
+    private double steppedAt_ = -10;   // 마지막으로 내 위치를 옮긴 시각. 막 멈춘 직후엔 마지막 이동이 서버 틱에 아직 안 들어갔다
 
-    // 화면 동기 측정: 다른 유닛의 공격 결과(Z2CAttackNotify)가 오기 전에 그 기술의 시전·투사체 통지를 먼저 받았나, 얼마나 먼저였나.
-    // 시전자 -> (기술, 받은 시각). 범위 기술은 한 통지에 결과가 여럿 온다.
-    private readonly Dictionary<long, (byte Skill, double At)> warnings_ = [];
+    // 화면 동기 측정: 다른 유닛의 공격 결과(Z2CAttackNotify)가 오기 전에 그 공격의 시전·투사체 통지를 먼저 받았나, 얼마나 먼저였나.
+    // 예고 하나는 공격 한 번에만 짝짓는다(범위 기술은 한 시전에 결과가 여럿 온다 -- SkillWarnings).
+    private readonly SkillWarnings warnings_ = new();
     private int skillNotifies_;
     private int othersAttacks_;
     private int warnedAttacks_;
@@ -243,6 +243,8 @@ public partial class WorldScreen : Node, IPacketScreen
                 if (Packets.TryReadAttackRejected(packet.Body, out var refused, out var reason))
                 {
                     rejected_[reason] = rejected_.GetValueOrDefault(reason) + 1;
+                    // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다 -- 시전 중 표시를 푼다.
+                    cast_.OnRejected(packet.Body[8]);
                     if (ViewOf(refused) is { } refusedView)
                     {
                         combat_.ShowRejected(mine_!.Position, refusedView.Position);
@@ -703,7 +705,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
                 if (mine)
                 {
-                    castingUntil_ = Now + (notify.DurationMs / 1000.0);
+                    cast_.OnCastStart(notify.DurationMs, Now);
                     if (!tour_ && !main_.Options.Fight)
                     {
                         hud_.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 시전 중 ({notify.DurationMs / 1000.0:0.0#}초, 움직이면 취소)");
@@ -714,10 +716,10 @@ public partial class WorldScreen : Node, IPacketScreen
 
             case SkillPhase.CastCancel:
                 skillEffects_.CancelCast(notify.Caster);
-                warnings_.Remove(notify.Caster);
+                warnings_.OnNotify(notify.Caster, notify.Skill, notify.Phase, Now);
                 if (mine)
                 {
-                    castingUntil_ = 0;
+                    cast_.OnCastCancel();
                     myCastsCanceled_++;
                     if (!tour_ && !main_.Options.Fight)
                     {
@@ -736,21 +738,21 @@ public partial class WorldScreen : Node, IPacketScreen
 
         if (!mine)
         {
-            warnings_[notify.Caster] = (notify.Skill, Now);
+            warnings_.OnNotify(notify.Caster, notify.Skill, notify.Phase, Now);
         }
     }
 
     private void OnAttack(long attacker, long target, int damage, int targetHp, byte skill,
                           ((float X, float Y) From, (float X, float Y) To)? server)
     {
-        // 화면 동기 측정: 다른 유닛의 공격 결과마다, 같은 기술의 예고(시전·투사체 통지)를 먼저 받았으면 그만큼 미리 본 것이다.
+        // 화면 동기 측정: 다른 유닛의 공격 결과마다, 그 공격의 예고(시전·투사체 통지)를 먼저 받았으면 그만큼 미리 본 것이다.
         if (attacker != myId_)
         {
             othersAttacks_++;
-            if (warnings_.TryGetValue(attacker, out var warned) && warned.Skill == skill && Now - warned.At < 5)
+            if (warnings_.OnResult(attacker, skill, Now) is { } lead)
             {
                 warnedAttacks_++;
-                leadSumMs_ += (Now - warned.At) * 1000;
+                leadSumMs_ += lead * 1000;
             }
         }
 
@@ -880,11 +882,11 @@ public partial class WorldScreen : Node, IPacketScreen
             return;
         }
 
-        if (Now < castingUntil_)
+        if (cast_.IsCasting(Now))
         {
             if (manual)
             {
-                hud_.AddSystemLine($"시전 중입니다 ({castingUntil_ - Now:F1}초).");
+                hud_.AddSystemLine($"시전 중입니다 ({cast_.Until - Now:F1}초).");
             }
 
             return;
@@ -948,8 +950,8 @@ public partial class WorldScreen : Node, IPacketScreen
             link.Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Key : 0, skill.Id));
             hud_.CountSent();
             skillReadyAt_[index] = Now + skill.Cooldown;
-            // 서버 시전 통지가 오기 전에도 다른 기술을 보내지 않게 미리 막아 둔다(통지가 오면 그 값으로 맞춘다).
-            castingUntil_ = skill.CastMs > 0 ? Now + (skill.CastMs / 1000.0) : castingUntil_;
+            // 서버 시전 통지가 오기 전에도 다른 기술을 보내지 않게 미리 막아 둔다(통지가 오면 그 값으로 맞추고, 거절되면 푼다).
+            cast_.OnSent(skill, Now);
             attacksSent_++;
             return;
         }

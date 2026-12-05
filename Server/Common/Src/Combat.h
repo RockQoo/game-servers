@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -65,7 +66,7 @@ namespace Common
         float size{};           // Circle 반지름 / Fan 반지름 / Line 길이
         float angleDeg{};       // Fan 전체 각(도)
         float width{};          // Line 전체 폭
-        int64_t castMs{};       // 시전 시간. 0 이면 바로 쓴다. 시전 중 움직이면 취소된다
+        int64_t castMs{};       // 시전 시간. 0 이면 바로 쓴다. 시전 중 움직이면 취소된다. 범위 기술만(한 대상은 0, 리뷰 C1-03)
         float projectileSpeed{};   // 0 이면 바로 맞는다. 아니면 거리 / 속도 뒤에 맞는다(Single 만, 대상을 따라간다)
         uint8_t maxTargets{};   // 범위 기술이 한 번에 맞히는 최대 수(가까운 것부터). 0 = 제한 없음(몬스터 광역 테스트)
 
@@ -73,14 +74,17 @@ namespace Common
         [[nodiscard]] constexpr bool NeedsTarget() const noexcept { return !(shape == ESkillShape::Circle && origin == ESkillOrigin::Self); }
 
         // 시전자에서 이 기술이 닿는 가장 먼 곳(여유 전). 플레이어 기술은 kMaxPlayerAttackRange 이하여야 한다(SkillTable).
-        [[nodiscard]] constexpr float Reach() const noexcept
+        // 원+대상은 조준점이 사거리 안이다(조준이 지연 여유만큼 멀어도 SkillArea::AimWithinRange 가 사거리 안으로 당긴다, 리뷰 R1).
+        // 직선은 끝 모서리(길이, 반폭)까지 닿는다(리뷰 R3). 여유는 모양을 사방으로 같은 만큼 키우므로(모서리는 둥글게) 여유를 준
+        // 모양 전체가 시전자에서 Reach() + 여유 안이다.
+        [[nodiscard]] float Reach() const noexcept
         {
             switch (shape)
             {
             case ESkillShape::Single: return range;
             case ESkillShape::Circle: return origin == ESkillOrigin::Self ? size : range + size;
-            case ESkillShape::Fan:
-            case ESkillShape::Line: return size;
+            case ESkillShape::Fan: return size;
+            case ESkillShape::Line: return std::hypot(size, width * 0.5f);
             }
             return range;
         }

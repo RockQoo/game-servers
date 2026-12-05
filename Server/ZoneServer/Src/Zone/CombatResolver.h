@@ -32,14 +32,15 @@ struct PendingHit final
     bool projectile{};               // 날아가는 중이다 -- 쏜 뒤 공격자가 죽어도 닿는다
 };
 
-// 시전 중인 기술 하나. 시전 시작 때 정한 조준(시전자 위치·조준점)을 끝까지 쓴다.
+// 시전 중인 범위 기술 하나(한 대상 기술은 시전이 없다 -- SkillTable). 시전 시작 때 정한 조준(시전자 위치·조준점)을 끝까지 쓴다.
 struct PendingCast final
 {
     Common::UnitId caster{};
+    std::weak_ptr<Unit> casterObject;   // 시전을 시작한 그 객체. 같은 id 로 다시 들어온 다른 객체에 시전을 넘기지 않는다(리뷰 R2)
     Common::UnitId target{};          // 대상 없는 기술(시전자 둘레 원)은 0
     Common::SkillSpec spec{};
     Common::Position casterAt{};      // 시전 시작 자리. 여기서 kCastMoveTolerance 넘게 움직이면 취소
-    Common::Position aimAt{};         // 조준점(시전 시작 때 대상 위치, 대상 없으면 시전자 자리)
+    Common::Position aimAt{};         // 조준점(시전 시작 때 대상 위치를 사거리 안으로 당긴 것, 대상 없으면 시전자 자리)
     std::chrono::steady_clock::time_point fireAt{};
 };
 
@@ -48,9 +49,15 @@ struct PendingCast final
 //   1단계 Request·RequestSkill  공격한 쪽의 주인 레인(플레이어 BASIC, 몬스터 TICK 병렬 틱). 공격자 생존 -> 대상(이 존 또는 고스트,
 //                  자기 아님) -> 대상 생존 -> 사거리(+ 여유) -> 시전 중·쿨다운 순으로 본다. 쿨다운을 맨 뒤에 둬서 사거리 밖 같은
 //                  헛손질이 쿨다운을 태우지 않는다. 통과하면
-//                    시전 없는 기술   바로 쏜다(Fire): 한 대상이면 적중 하나(투사체면 거리 / 속도 뒤), 범위면 RequestArea
-//                    시전 있는 기술   시전 큐에 넣고 시전자 둘레에 시전 시작(Z2CSkillNotify CastStart)을 알린다
-//   시전 처리      존 틱(Resolve 맨 앞). 시전자가 없거나 죽었거나 존 이동 중이거나 움직였으면 취소(CastCancel), 때가 되면 쏜다
+//                    한 대상 기술     적중 하나(투사체면 거리 / 속도 뒤). 시전이 없다(SkillTable 이 막는다)
+//                    시전 없는 범위   바로 쏜다(Fire -> RequestArea). 맞힐 대상이 없어도 쿨다운은 쓴다(시전 기술과 같은 규칙)
+//                    시전 있는 범위   시전자 둘레에 시전 시작(Z2CSkillNotify CastStart)을 알리고 시전 큐에 넣는다
+//                  **통지가 큐 적재보다 먼저다**(시전 시작·투사체 출발 모두, 리뷰 C1-01). 큐에 먼저 넣으면 그 틈에 TICK 의 Resolve 가
+//                  시전을 꺼내 취소(또는 적중을 적용)해 BROADCAST 레인에 결과가 예고보다 먼저 쌓일 수 있다. 큐에 들어가기 전엔
+//                  취소·적용될 수 없으므로 예고가 언제나 먼저다.
+//   시전 처리      존 틱(Resolve 맨 앞). 시전자가 죽었거나 존 이동 중이거나 움직였으면 취소(CastCancel), 때가 되면 쏜다.
+//                  시전자가 컨테이너에 없거나 같은 id 의 다른 객체로 바뀌었으면(나갔다 다시 들어옴) 알리지 않고 버린다 -- 떠난
+//                  시전자는 둘레가 없고, 새 객체의 시전 중 표시는 건드리지 않는다
 //   2단계 Resolve  존 틱(TICK, 유닛 병렬 틱이 끝난 뒤 하나의 스레드). 때가 된 적중만 꺼내 대상을 다시 찾고, 아직
 //                  살아 있으면 HP 를 깎고 대상 둘레에 알린다. 몬스터는 이때 때린 사람을 기억한다. 적용 때 공격자가
 //                  죽어 있으면 버린다(투사체는 이미 날아가고 있으므로 닿는다).
@@ -94,7 +101,7 @@ public:
     // 여러 대상 판정. targets 중 살아 있고 모양(area) 안인 것을 모양 중심에서 가까운 것부터 spec.maxTargets(0 = 제한 없음)까지 예약한다.
     // 대상이 고스트면 경계 너머 타격(Outgoing)이다. 예약한 수를 돌려준다.
     //   EAreaCooldown::UseIfHit     맞힐 대상이 있을 때만 쿨다운을 **한 번** 쓴다(0 이면 쿨다운도 쓰지 않는다 -- 빈 곳에 헛휘두르지 않는다)
-    //   EAreaCooldown::AlreadyUsed  시전 시작 때 이미 썼다(RequestSkill)
+    //   EAreaCooldown::AlreadyUsed  쓰는 순간(시전 시작 또는 시전 없는 범위의 요청) 이미 썼다(RequestSkill -- 대상이 없어도 쓴 것이다)
     enum class EAreaCooldown : uint8_t
     {
         UseIfHit,
@@ -150,8 +157,11 @@ private:
     [[nodiscard]] std::expected<Aim, Common::EAttackReject>
     FindAim(const Unit& attacker, const Common::UnitId targetId, const float range) const;
 
-    // 쏜다(시전이 끝났거나 시전이 없다). 한 대상이면 적중 하나(투사체면 출발 통지), 범위면 RequestArea. 쿨다운은 이미 썼다.
+    // 범위 기술을 쏜다(시전이 끝났거나 시전이 없다): 조준대로 모양을 놓고 RequestArea. 쿨다운은 이미 썼다.
     void Fire(Unit& attacker, const PendingCast& cast, const Clock::time_point now);
+
+    // 시전 하나를 처리한다(취소하거나 때가 됐으면 쏜다). 끝났으면 true, 아직 시전 중이면 false.
+    [[nodiscard]] bool ResolveCast(const PendingCast& cast, const Clock::time_point now);
 
     void PushHit(const PendingHit& hit);
     void NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const;
@@ -163,6 +173,7 @@ private:
 
     mutable std::mutex _castMutex;
     std::vector<PendingCast> _casts;
+    std::vector<PendingCast> _castsInResolve;   // TICK 만. Resolve 가 _casts 와 바꿔 들고 처리하는 버퍼(용량을 틱마다 다시 잡지 않게, 리뷰 C1-08)
 
     IncomingStats _incoming;
     std::atomic<uint64_t> _castsStarted{};

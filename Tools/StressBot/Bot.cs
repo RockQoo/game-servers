@@ -42,10 +42,10 @@ public sealed class Bot(int index, string name, Options options)
     private readonly Dictionary<long, double> pickupSentAt_ = [];   // 룻마다 마지막으로 보낸 시각(다시 보내기 간격용)
     private readonly Queue<double> pickupPending_ = [];             // 보낸 줍기의 시각, 보낸 순서대로(결과 하나에 하나씩 짝)
     private readonly double[] skillReadyAt_ = new double[ClassTable.MaxSkills];   // 기술 칸마다 다시 쓸 수 있는 시각
-    private readonly Dictionary<long, (byte Skill, double At)> warnings_ = [];      // 남의 시전·투사체 예고(시전자 -> 기술, 받은 시각)
-    private double castingUntil_;
+    private readonly SkillWarnings warnings_ = new();   // 남의 시전·투사체 예고를 공격 한 번씩 결과와 짝짓는다(화면 동기 측정)
+    private readonly CastLock cast_ = new();            // 내 시전이 끝나는 시각. 그동안 서서 기다린다(움직이면 서버가 취소한다)
     private double lastStepAt_ = -10;   // 마지막으로 위치를 옮긴 시각
-    private const double StandStillBeforeCast = 0.15;   // 시전 기술 전에 서 있어야 하는 시간(서버 틱 50ms x 3)   // 내 시전이 끝나는 시각. 그동안 서서 기다린다(움직이면 서버가 취소한다)
+    private const double StandStillBeforeCast = 0.15;   // 시전 기술 전에 서 있어야 하는 시간(서버 틱 50ms x 3)
 
     private GameLink? link_;
     private long myId_;
@@ -258,6 +258,12 @@ public sealed class Bot(int index, string name, Options options)
 
                 case PacketId.Z2CAttackRejected:
                     Interlocked.Increment(ref Stats.AttackRejected);
+                    // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다 -- 서서 기다리지 않게 푼다.
+                    if (packet.Body.Length >= 10)
+                    {
+                        cast_.OnRejected(packet.Body[8]);
+                    }
+
                     break;
 
                 case PacketId.Z2CRespawnNotify:
@@ -374,7 +380,7 @@ public sealed class Bot(int index, string name, Options options)
             return;
         }
 
-        if (now < castingUntil_)
+        if (cast_.IsCasting(now))
         {
             movingSince_ = -1;   // 시전 중엔 서서 기다린다(움직이면 서버가 취소한다)
             TryPickup(now);
@@ -500,7 +506,7 @@ public sealed class Bot(int index, string name, Options options)
             }
 
             skillReadyAt_[index] = now + skill.Cooldown;
-            castingUntil_ = skill.CastMs > 0 ? now + (skill.CastMs / 1000.0) : castingUntil_;
+            cast_.OnSent(skill, now);
             Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Id : 0, skill.Id));
             Interlocked.Increment(ref Stats.Attacks);
             return;
@@ -514,34 +520,28 @@ public sealed class Bot(int index, string name, Options options)
         {
             if (notify.Phase == SkillPhase.CastStart)
             {
-                castingUntil_ = Now + (notify.DurationMs / 1000.0);
+                cast_.OnCastStart(notify.DurationMs, Now);
             }
             else if (notify.Phase == SkillPhase.CastCancel)
             {
-                castingUntil_ = 0;
+                cast_.OnCastCancel();
                 Interlocked.Increment(ref Stats.CastsCanceled);
             }
 
             return;
         }
 
-        if (notify.Phase == SkillPhase.CastCancel)
-        {
-            warnings_.Remove(notify.Caster);
-            return;
-        }
-
-        warnings_[notify.Caster] = (notify.Skill, Now);
+        warnings_.OnNotify(notify.Caster, notify.Skill, notify.Phase, Now);
     }
 
-    // 남의 공격 결과 하나. 같은 시전자·기술의 예고를 5초 안에 먼저 받았으면 그만큼 미리 본 것이다.
+    // 남의 공격 결과 하나. 그 공격의 예고를 먼저 받았으면 그만큼 미리 본 것이다(예고 하나는 공격 한 번에만 -- SkillWarnings).
     private void CountWarned(long attacker, byte skill)
     {
         Interlocked.Increment(ref Stats.OthersAttacks);
-        if (warnings_.TryGetValue(attacker, out var warned) && warned.Skill == skill && Now - warned.At < 5)
+        if (warnings_.OnResult(attacker, skill, Now) is { } lead)
         {
             Interlocked.Increment(ref Stats.WarnedAttacks);
-            Interlocked.Add(ref Stats.LeadSumMs, (long)((Now - warned.At) * 1000));
+            Interlocked.Add(ref Stats.LeadSumMs, (long)(lead * 1000));
         }
     }
 

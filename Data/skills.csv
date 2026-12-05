@@ -6,11 +6,11 @@
 #   range       대상까지 사거리(조준). circle+self 는 0. fan·line 은 size 이하(조준한 대상이 모양 안에 들어야 한다)
 #   size        circle 반지름 / fan 반지름 / line 길이. single 은 0
 #   angle       fan 전체 각(도). width = line 전체 폭. 안 쓰는 모양은 0
-#   cast_ms     시전 시간. 0 이면 바로. 시전을 시작하면 둘레에 알리고(Z2CSkillNotify) 끝날 때 판정한다. 시전 중 움직이면 취소(쿨다운은 돌려주지 않는다)
+#   cast_ms     시전 시간. 0 이면 바로. 시전을 시작하면 둘레에 알리고(Z2CSkillNotify) 끝날 때 판정한다. 시전 중 움직이면 취소(쿨다운은 돌려주지 않는다). 범위 기술만(single 은 0)
 #   cooldown_ms·damage  재사용 대기(시전 시작 때부터 센다)·한 대상당 피해
 #   projectile_speed    0 이면 바로 맞는다. 아니면 단위/초 -- 거리 / 속도 뒤에 맞는다(single 만, 대상을 따라간다)
 #   max_targets 범위 기술이 한 번에 맞히는 최대 수(모양 중심에서 가까운 것부터). single 은 1
-# 닿는 곳(single = range, circle+target = range + size, 그 밖 = size)은 20.5 이하(시야 한 칸 25 - 경계 여유 3 - 지연 여유 1.5, Common::kMaxPlayerAttackRange).
+# 닿는 곳(single = range, circle+target = range + size, fan = size, line = 끝 모서리 hypot(size, width / 2))은 20.5 이하(시야 한 칸 25 - 경계 여유 3 - 지연 여유 1.5, Common::kMaxPlayerAttackRange).
 # 직업이 쓰는 기술은 classes.csv 의 skills 열, 보스 광역은 monsters.csv 의 area_skill 열이 이 id 로 고른다.
 id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets
 1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1
