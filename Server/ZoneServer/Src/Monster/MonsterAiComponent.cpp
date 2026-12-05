@@ -168,13 +168,18 @@ void MonsterAiComponent::OnTick(Unit& owner, const UnitTickContext& context)
     }
 
     ZoneMonsterWorld world(*context.zone, owner, context.now);
-    const auto& combat = owner.Get<CombatComponent>();
-    const Senses senses{
-        owner.GetPosition(),
-        combat->IsDead(),
-        context.deltaSeconds,
-        combat->GetMaxHp() > 0 ? static_cast<float>(combat->GetHp()) / static_cast<float>(combat->GetMaxHp()) : 0.0f,
-    };
+    const auto position = owner.GetPosition();   // 이동 칸 잠금. 전투 칸 잠금과 겹치지 않게 먼저 읽는다
+    const auto senses = [&]
+    {
+        // 생존·HP 를 같은 시점 값으로(잠금 한 번). RwLocked 의 -> 는 부를 때마다 따로 잠근다.
+        const auto combat = owner.Get<CombatComponent>().RLock();
+        return Senses{
+            position,
+            combat->IsDead(),
+            context.deltaSeconds,
+            combat->GetMaxHp() > 0 ? static_cast<float>(combat->GetHp()) / static_cast<float>(combat->GetMaxHp()) : 0.0f,
+        };
+    }();
 
     const auto activity = Tick(world, senses);
     if (activity != _lastActivity)
