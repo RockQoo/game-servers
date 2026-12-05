@@ -117,7 +117,9 @@ public:
     // 적중 결과. 맞은 쪽 둘레로(죽인 한 방이면 Far 까지, 아니면 Near) 알리고, 때린 사람이 이 존의 플레이어면 그 둘레 밖이어도
     // 본인에게 한 번 보낸다 -- 받는 사람은 통지 순간 위치로 고르므로 판정 뒤 물러난 공격자가 자기 한 방을 놓치지 않게(리뷰 2차 C1-01).
     // 경계 너머 공격자는 고스트 이벤트로 돌아온 같은 통지를 공격자 존이 같은 규칙으로 보낸다(UpdateAoi).
-    // 예외: 판정 뒤 공격자가 존 이동 중이거나 존을 떠났으면 본인 통지는 없다(타격은 들어간다).
+    // 본인을 찾는 곳은 통지를 보내는 존의 컨테이너다. 판정 뒤 공격자가 대상 존으로 옮겨 왔으면 대상 존이, 대상이 고스트로 보이는
+    // 다른 옆 존으로 옮겨 갔으면 그 존이 보낸다. 예외: 통지 순간 공격자가 존 이동 중(IsCrossingZone)이거나 그런 존 어디에도 없으면
+    // 본인 통지는 없다(타격은 들어간다).
     void NotifyAttack(const Common::Z2CAttackNotify& notify, const bool killed) const;
 
     // Far 관찰자에게 이동을 몇 틱에 한 번 보낼지(1 이면 Near 와 같이 틱마다). 존이 뜰 때 한 번(레인 시작 전).
@@ -178,6 +180,9 @@ public:
         uint64_t dropped{};
     };
     [[nodiscard]] OutgoingHitStats GetOutgoingHitStats() const noexcept { return _outgoingStats; }
+
+    // 옆 존이 보낸 고스트 공격 통지 중 읽을 수 없어 버린 수(다음 경계 타격 로그까지). 버린 통지는 클라이언트에 보내지 않는다.
+    [[nodiscard]] uint64_t GetUnreadableGhostNotifies() const noexcept { return _unreadableGhostNotifies; }
 
     // 경계 타격 집계를 로그로 남기는 주기(10초). 0 이 아닌 값이 있을 때만 남긴다.
     static constexpr uint64_t kBoundaryHitLogTicks = 200;
@@ -293,5 +298,6 @@ private:
     // 경계 너머 타격. TICK 레인만 쓴다(Resolve 가 넣고 같은 틱의 BuildGhostSync 가 꺼낸다).
     std::vector<PendingHit> _outgoingHits;
     OutgoingHitStats _outgoingStats;
+    uint64_t _unreadableGhostNotifies{};   // UpdateAoi(TICK)가 센다
     void LogBoundaryHits();
 };

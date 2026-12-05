@@ -81,14 +81,15 @@ void Zone::LogBoundaryHits()
 {
     const auto outgoing = std::exchange(_outgoingStats, {});
     const auto incoming = _combat.TakeIncomingStats();
-    if (outgoing.sent == 0 && outgoing.dropped == 0 && incoming.applied == 0 && incoming.dropped == 0)
+    const auto unreadable = std::exchange(_unreadableGhostNotifies, 0);
+    if (outgoing.sent == 0 && outgoing.dropped == 0 && incoming.applied == 0 && incoming.dropped == 0 && unreadable == 0)
     {
         return;
     }
     // 버림 비율이 크면 존 이동 중 타격을 새 주인 존으로 넘겨주기로 바꾼다(Docs/zone-boundary-combat.html ③).
     LOG.Info(ELogCategory::Zone, "경계 타격")
         .KV("Zone", _def.zoneId).KV("Sent", outgoing.sent).KV("DroppedAtSource", outgoing.dropped)
-        .KV("Applied", incoming.applied).KV("DroppedAtTarget", incoming.dropped);
+        .KV("Applied", incoming.applied).KV("DroppedAtTarget", incoming.dropped).KV("UnreadableNotify", unreadable);
 }
 
 std::shared_ptr<const GhostUnit> Zone::FindGhost(const Common::UnitId unitId) const
@@ -401,9 +402,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             }
             else
             {
-                // 둘레에는 그대로 나가고 공격자 본인 통지만 빠진다. 조용히 빠지면 원인을 못 찾으므로 남긴다(리뷰 3차 C1-04).
-                LOG.Warning(ELogCategory::Zone, "고스트 공격 통지를 읽을 수 없다, 공격자 본인 통지 없이 보냄")
-                    .KV("Zone", _def.zoneId).KV("Size", event.payload.size());
+                // 서버가 읽지 못한 바이트는 클라이언트에도 넘기지 않고 버린다. 이벤트마다 남기면 링크가 계속 깨질 때 로그가 넘치므로
+                // 세어 두고 10초마다 경계 타격 줄(UnreadableNotify)에 같이 남긴다(리뷰 4차 C1-04).
+                ++_unreadableGhostNotifies;
+                continue;
             }
         }
         FanoutTo(std::move(sessions), packetId, std::move(event.payload));

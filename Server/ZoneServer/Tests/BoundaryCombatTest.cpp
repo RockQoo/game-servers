@@ -106,8 +106,12 @@ namespace
             _now += std::chrono::milliseconds{50};
             _left.Tick(UnitTickContext{0, 0.05f, _now, &_left});
             _right.Tick(UnitTickContext{0, 0.05f, _now, &_right});
-            for (const auto& chunk : std::exchange(_fromLeft, {}))
+            for (auto& chunk : std::exchange(_fromLeft, {}))
             {
+                if (_tamperFromLeft)
+                {
+                    _tamperFromLeft(chunk);
+                }
                 _right.ReceiveGhostSync(Common::FilterGhostSyncFor(chunk, kRightRect, kRight));
             }
             for (const auto& chunk : std::exchange(_fromRight, {}))
@@ -131,6 +135,7 @@ namespace
         std::vector<Common::Z2WGhostSync> _fromLeft;
         std::vector<Common::Z2WGhostSync> _fromRight;
         std::map<Core::SessionId, std::vector<Common::Z2CAttackNotify>> _attacks;
+        std::function<void(Common::Z2WGhostSync&)> _tamperFromLeft;   // 왼쪽 존 조각을 오른쪽에 넘기기 전에 고친다(링크가 깨진 바이트를 보낸 척)
     };
 
     // 오른쪽 존 사람이 경계 너머 왼쪽 존 몬스터를 때린다. 왼쪽 존이 깎고, 결과가 고스트 통지로 돌아와 때린 사람에게 보인다.
@@ -250,7 +255,8 @@ namespace
     }
 
     // 경계 너머 공격자가 판정 뒤 대상 존으로 옮겨 가면, 대상 존은 공격자를 컨테이너에서 찾아 보내고 원래 존 고스트 루프는
-    // 공격자가 없어 건너뛴다 -- 합쳐 정확히 한 통(리뷰 3차 C1-03).
+    // 공격자가 없어 건너뛴다 -- 합쳐 정확히 한 통(리뷰 3차 C1-03). 옮긴 공격자는 대상 Near 밖(칸 [0,25), 대상 칸 [75,100)과 3칸 차이)에
+    // 세워 둘레(SessionsNear)가 아니라 본인 더하기(AddAttackerSession)로 받는지 본다(리뷰 4차 C1-02).
     TEST_F(BoundaryCombatTest, AttackerWhoMovesIntoTheTargetsZoneAfterTheRequestSeesItsHitOnce)
     {
         (void)AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
@@ -263,13 +269,69 @@ namespace
         ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
         attacker->PrepareLeave(Common::ELeaveReason::Handoff);   // World 가 존 이동 퇴장을 지시했다
         ASSERT_TRUE(_right.Units().RemoveUnit(attacker->GetUnitId()));
-        const auto moved = AddPlayer(_left, 2, 99.0f, 50.0f);    // 같은 사람(같은 세션)이 왼쪽 존에 들어왔다
+        const auto moved = AddPlayer(_left, 2, 20.0f, 50.0f);    // 같은 사람(같은 세션)이 왼쪽 존 대상 Near 밖에 들어왔다
         ASSERT_EQ(moved->GetClientSessionId(), attacker->GetClientSessionId());
         Step();
         Step();
         Step();
-        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u) << "판정된 원격 타격은 들어간다";
-        EXPECT_EQ(AttacksSeenBy(moved).size(), 1u) << "대상 존·원래 존 두 길을 합쳐 정확히 한 통";
+        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u) << "판정된 원격 타격은 지금 위치가 아니라 판정 결과로 들어간다";
+        ASSERT_EQ(AttacksSeenBy(moved).size(), 1u) << "대상 존·원래 존 두 길을 합쳐 정확히 한 통";
+        EXPECT_FLOAT_EQ(AttacksSeenBy(moved).front().attackerAt.x, 103.0f) << "판정에 쓴 위치";
+    }
+
+    // 통지 순간 공격자가 존 이동 중(IsCrossingZone, 퇴장 지시만 받고 아직 컨테이너에 있음)이면 본인 통지는 없고 타격은 들어간다
+    // (Zone::NotifyAttack 주석의 예외, 리뷰 4차 C1-03). 공격자는 대상 Near 밖에 세워 둘레로 받는 길을 막는다.
+    TEST_F(BoundaryCombatTest, AttackerCrossingZonesWhenTheResultArrivesGetsNoNoticeButTheHitLands)
+    {
+        const ClassSpec mage = [] { ClassSpec spec = kTestClassSpec; spec.attack.range = Common::kMaxPlayerAttackRange; return spec; }();
+        const auto monster = AddMonster(_left, kMonster, 99.5f, 50.0f, DummySpec());   // 칸 [75,100)
+        const auto attacker = AddPlayer(_right, 2, 124.4f, 50.0f, mage);              // 칸 [100,125) = 대상의 Near
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
+
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, mage.attack, _now).has_value());
+        attacker->Get<MoveComponent>().WLock()->Teleport(125.5f, 50.0f);   // 칸 [125,150) = 대상의 Far
+        Step();   // 오른쪽 존이 타격을 조각에 싣는다
+        attacker->PrepareLeave(Common::ELeaveReason::Handoff);   // World 가 존 이동 퇴장을 지시했다(컨테이너에는 아직 있다)
+        ASSERT_TRUE(attacker->IsCrossingZone());
+        ASSERT_NE(_right.Units().FindUnit(attacker->GetUnitId()), nullptr);
+        Step();
+        Step();
+        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u) << "타격은 들어간다";
+        EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - mage.attack.damage);
+        EXPECT_TRUE(AttacksSeenBy(attacker).empty()) << "존 이동 중인 공격자에게는 본인 통지가 없다";
+    }
+
+    // 옆 존에서 온 고스트 공격 통지를 읽을 수 없으면(링크가 깨진 바이트) 둘레 클라이언트에도 보내지 않고 버리고 센다(리뷰 4차 C1-03·C1-04).
+    TEST_F(BoundaryCombatTest, UnreadableGhostAttackNoticeIsDroppedAndCounted)
+    {
+        (void)AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
+        const auto hitter = AddPlayer(_left, 1, 93.0f, 50.0f);       // 왼쪽 존에서 몬스터를 때리는 사람(4 떨어짐)
+        const auto watcher = AddPlayer(_right, 2, 103.0f, 50.0f);    // 오른쪽 존, 몬스터 고스트의 Near
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
+
+        size_t tampered = 0;
+        _tamperFromLeft = [&tampered](Common::Z2WGhostSync& chunk)
+        {
+            for (auto& event : chunk.events)
+            {
+                if (static_cast<PacketId>(event.innerPacketId) == PacketId::Z2CAttackNotify && !event.payload.empty())
+                {
+                    event.payload.resize(event.payload.size() / 2);   // 뒤 절반이 잘렸다
+                    ++tampered;
+                }
+            }
+        };
+        ASSERT_TRUE(_left.Combat().Request(*hitter, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        Step();   // 왼쪽 존이 깎고 통지를 조각에 싣는다(여기서 자른다)
+        ASSERT_EQ(tampered, 1u);
+        EXPECT_EQ(AttacksSeenBy(hitter).size(), 1u) << "왼쪽 존 안 통지는 그대로";
+        Step();   // 오른쪽 존이 고스트 이벤트를 받는다
+        EXPECT_TRUE(AttacksSeenBy(watcher).empty()) << "읽을 수 없는 통지는 클라이언트에 보내지 않는다";
+        EXPECT_EQ(_right.GetUnreadableGhostNotifies(), 1u);
     }
 
     // 같은 존 안에서도 판정과 적용 사이에 공격자가 대상의 Near 밖으로 나가면 자기 통지를 받는다. 이미 Near 안이면 한 번만 간다.
