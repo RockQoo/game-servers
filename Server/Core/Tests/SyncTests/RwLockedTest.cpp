@@ -235,6 +235,61 @@ namespace
                     ::testing::ExitedWithCode(kDeadlocked), "");
     }
 
+    // 매개변수 안이 읽기뿐이어도(a->Plus(b->Get())) 다른 스레드가 쓰기를 기다리고 있으면 교착하는가.
+    // 스레드 1·2 가 a·b 를 읽기로 쥔 채 멈춘 사이 쓰기 둘(변수로 받은 평범한 쓰기)이 b·a 에 줄을 선다. 그 뒤 1·2 가 상대 쪽을 읽는다.
+    [[noreturn]] void RunReadInsideReadAndExit(const bool writersQueued)
+    {
+        auto* const first = new RwLocked<Box>();
+        auto* const second = new RwLocked<Box>();
+        auto* const holding = new std::barrier<>(3);   // 읽기 둘 + 감독
+        auto* const go = new std::atomic<bool>{false};
+        auto* const done = new std::atomic<int32_t>{0};
+        const auto reader = [=](const RwLocked<Box>& mine, const RwLocked<Box>& theirs)
+        {
+            (void)mine->Plus((holding->arrive_and_wait(), go->wait(false), theirs->Get()));
+            ++*done;
+        };
+        const auto writer = [=](RwLocked<Box>& target)
+        {
+            auto lock = target.WLock();
+            ++lock->value;
+            ++*done;
+        };
+        std::thread(reader, std::cref(*first), std::cref(*second)).detach();
+        std::thread(reader, std::cref(*second), std::cref(*first)).detach();
+        holding->arrive_and_wait();                       // 둘 다 자기 쪽 읽기를 쥐었다
+        if (writersQueued)
+        {
+            std::thread(writer, std::ref(*second)).detach();  // 1 이 읽으려는 b 에 쓰기가 줄을 선다
+            std::thread(writer, std::ref(*first)).detach();   // 2 가 읽으려는 a 에 쓰기가 줄을 선다
+        }
+        const int32_t expected = writersQueued ? 4 : 2;
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        go->store(true);
+        go->notify_all();
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (done->load() < expected && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        std::_Exit(done->load() == expected ? 0 : kDeadlocked);
+    }
+
+    TEST(RwLockedDeathTest, ReadInsideReadDeadlocksWhenWritersAreQueued)
+    {
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+        EXPECT_EXIT(RunReadInsideReadAndExit(true), ::testing::ExitedWithCode(kDeadlocked), "");
+    }
+
+    // 대조: 쓰기가 줄을 서지 않으면 읽기끼리는 막지 않아 끝난다.
+    TEST(RwLockedDeathTest, ReadInsideReadFinishesWithoutWriters)
+    {
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+        EXPECT_EXIT(RunReadInsideReadAndExit(false), ::testing::ExitedWithCode(0), "");
+    }
+
+
     // 대조: 같은 일을 문장 둘로 나누면 만날 때 아무것도 쥐고 있지 않아 끝난다.
     TEST(RwLockedDeathTest, SameWorkSplitIntoTwoStatementsFinishes)
     {
