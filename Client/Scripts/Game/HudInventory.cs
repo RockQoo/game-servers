@@ -6,7 +6,7 @@ namespace GameClient.Game;
 
 /// <summary>
 /// 오른쪽 아래 가방·우편 아이콘과 두 창(I 가방, M 우편). 아이콘은 polyfork 모델(<c>icon_bag</c>, <c>icon_mail</c>)을 작은 3D 화면에
-/// 띄워 천천히 돌린다. 줍기 결과가 오면 캐릭터 화면 위치에서 작은 표식이 가방으로 날아 들어가고, 가방이 통 튄다.
+/// 비스듬히 세워 한 번 그린다(돌리지 않는다). 줍기 결과가 오면 캐릭터 화면 위치에서 작은 표식이 가방으로 날아 들어가고, 가방이 통 튄다.
 /// 내용은 서버가 보낸 것만 그린다 -- 입장 스냅샷(Z2CPlayerSnapshot)으로 채우고 태스크(Z2CTaskResult)로 고친다.
 /// </summary>
 public partial class Hud
@@ -92,13 +92,15 @@ public partial class Hud
             OwnWorld3D = true,
             TransparentBg = true,
             Size = new Vector2I(IconSize, IconSize),
-            RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Once,   // 움직이지 않으므로 한 번만 그린다
         };
         container.AddChild(viewport);
 
-        var spin = new IconSpin();
-        viewport.AddChild(spin);
-        spin.AddChild(main_.Models.Create(model, 1f));   // 높이 1로 맞춰 모델마다 크기가 달라도 같은 틀에 들어간다
+        // 높이 1로 맞춰 모델마다 크기가 달라도 같은 틀에 들어간다. Create 는 얼굴을 +X(게임 앞)로 돌려 두므로,
+        // 카메라(+Z) 쪽으로 되돌리고 조금 더 틀어 비스듬한 3/4 모습으로 세운다.
+        var pose = new Node3D { RotationDegrees = new Vector3(0, -65, 0) };
+        viewport.AddChild(pose);
+        pose.AddChild(main_.Models.Create(model, 1f));
 
         viewport.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-45, 30, 0), LightEnergy = 1.2f });
         viewport.AddChild(new WorldEnvironment
@@ -114,12 +116,6 @@ public partial class Hud
         viewport.AddChild(camera);
         camera.LookAtFromPosition(camera.Position, new Vector3(0, 0.45f, 0), Vector3.Up);
         return container;
-    }
-
-    /// <summary>아이콘 모델을 천천히 돌린다.</summary>
-    private sealed partial class IconSpin : Node3D
-    {
-        public override void _Process(double delta) => RotateY((float)delta * 0.8f);
     }
 
     /// <summary>
