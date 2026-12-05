@@ -21,7 +21,8 @@ public readonly record struct LoginInfo(long PlayerId, string Name);
 /// </summary>
 public sealed record ClientOptions(
     string Server, string Name, string Password, bool AutoLogin, bool Tour,
-    string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true)
+    string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
+    string Open = "", int SendMail = 0)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -38,7 +39,9 @@ public sealed record ClientOptions(
             double.TryParse(Value("shot-after", "8"), out var shotAfter) ? shotAfter : 8,
             double.TryParse(Value("quit-after", "0"), out var quitAfter) ? quitAfter : 0,
             ParsePoint(Value("goto", string.Empty)),
-            !args.Contains("--no-aoi"));   // 시야 격자(F3)를 끈 채 시작 = 평소 카메라
+            !args.Contains("--no-aoi"),    // 시야 격자(F3)를 끈 채 시작 = 평소 카메라
+            Value("open", string.Empty),   // bag | mail: 스크린샷 확인용으로 그 창을 연 채 시작
+            int.TryParse(Value("send-mail", "0"), out var sendMail) ? Math.Clamp(sendMail, 0, 10) : 0);   // 입장 때 나에게 우편 N통(확인용)
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).

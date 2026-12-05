@@ -23,6 +23,8 @@
 - `rock_medium.glb`: Medium Rock by Polyfork (https://polyfork.dev/asset/medium-rock-e08405), CC BY 4.0
 - `rock_small.glb`: Small Rock by Polyfork (https://polyfork.dev/asset/small-rock-db33a7), CC BY 4.0
 - `rock_field.glb`: Field rock by Polyfork (https://polyfork.dev/asset/field-rock-5e37c6), CC BY 4.0
+- `icon_bag.glb`: Leather Belt Satchel by Polyfork (https://polyfork.dev/asset/leather-belt-satchel-5bb107), CC BY 4.0
+- `icon_mail.glb`: Curbside Mailbox by Polyfork (https://polyfork.dev/asset/curbside-mailbox-0e0736), CC BY 4.0
 
 https://creativecommons.org/licenses/by/4.0/ -- 캐릭터는 클립을 넣으려고 애니메이션을 바꿨다(메시는 그대로). 소품은 그대로.
 

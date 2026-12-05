@@ -50,7 +50,10 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly Dictionary<long, Remote> others_ = [];
     private readonly Dictionary<long, (LootView View, float X, float Y, ItemType Type)> loots_ = [];
     private readonly Dictionary<long, double> pickupSentAt_ = [];
-    private readonly Dictionary<long, (ItemType Type, int Count)> bag_ = [];   // itemId -> 묶음(이번 접속에 바뀐 것만 안다)
+    private readonly Dictionary<long, (ItemType Type, int Count)> bag_ = [];   // itemId -> 묶음(입장 스냅샷 + 태스크)
+    private readonly Dictionary<long, Packets.MailInfo> mails_ = [];          // mailId -> 우편(입장 스냅샷 + 태스크)
+    private int mailsCutAtEnter_;
+    private bool snapshotSeen_;                                              // 입장 스냅샷이 프레임에 못 실은 통 수
     private readonly SortedDictionary<int, int> pickupRejected_ = [];
     private readonly HashSet<long> othersSeen_ = [];
     private readonly HashSet<long> monstersSeen_ = [];
@@ -151,6 +154,14 @@ public partial class WorldScreen : Node, IPacketScreen
                 if (Packets.TryReadEnterZone(packet.Body, out var playerId, out var zoneId))
                 {
                     OnEnterZone(playerId, zoneId);
+                }
+
+                break;
+
+            case PacketId.Z2CPlayerSnapshot:
+                if (Packets.TryReadPlayerSnapshot(packet.Body, out var snapshotGold, out var items, out var totalMails, out var mails))
+                {
+                    OnSnapshot(snapshotGold, items, totalMails, mails);
                 }
 
                 break;
@@ -457,6 +468,7 @@ public partial class WorldScreen : Node, IPacketScreen
                         pickedGold_++;
                         hud_.AddSystemLine($"골드 +{gained} (합계 {gold_})");
                         mine_?.ShowGain($"+{gained} G", LootView.ColorOf(ItemType.None));
+                        FlyIntoBag(ItemType.None);
                     }
 
                     break;
@@ -470,7 +482,102 @@ public partial class WorldScreen : Node, IPacketScreen
                     bag_[itemId] = (type, count);
                     OnItemPicked(pickup, type);
                     break;
+
+                case TaskKinds.MailAdd when TaskKinds.TryReadMail(task.Payload, out var mail):
+                    mails_[mail.MailId] = mail;
+                    hud_.AddSystemLine($"우편이 왔습니다: {mail.Title} (우편 ID {mail.MailId})");
+                    break;
+
+                case TaskKinds.MailDel when TaskKinds.TryReadMail(task.Payload, out var mail):
+                    mails_.Remove(mail.MailId);
+                    hud_.AddSystemLine(requestPacketId == 0
+                        ? $"우편이 만료되어 사라졌습니다: {mail.Title} (우편 ID {mail.MailId})"
+                        : $"우편을 삭제했습니다: {mail.Title} (우편 ID {mail.MailId})");
+                    break;
             }
+        }
+
+        RefreshInventory();
+    }
+
+    /// <summary>입장 스냅샷: 가진 것을 통째로 덮는다(존을 옮길 때마다 다시 온다).</summary>
+    private void OnSnapshot(long gold, List<Packets.ItemStack> items, int totalMails, List<Packets.MailInfo> mails)
+    {
+        gold_ = gold;
+        hud_.SetGold(gold_, 0);
+        bag_.Clear();
+        foreach (var stack in items)
+        {
+            bag_[stack.ItemId] = (stack.Type, stack.Count);
+        }
+
+        mails_.Clear();
+        foreach (var mail in mails)
+        {
+            mails_[mail.MailId] = mail;
+        }
+
+        mailsCutAtEnter_ = Math.Max(0, totalMails - mails.Count);
+        RefreshInventory();
+        if (!snapshotSeen_)
+        {
+            snapshotSeen_ = true;
+            SendTestMails(main_.Options.SendMail);
+            if (main_.Options.Open == "bag")
+            {
+                hud_.ToggleBag();
+            }
+            else if (main_.Options.Open == "mail")
+            {
+                hud_.ToggleMail();
+            }
+        }
+        Main.Log($"입장 스냅샷 gold={gold} stacks={items.Count} mails={mails.Count}/{totalMails}");
+    }
+
+    private void RefreshInventory()
+    {
+        hud_.SetBag([.. bag_.OrderBy(pair => pair.Key).Select(pair => new Packets.ItemStack(pair.Key, pair.Value.Type, pair.Value.Count))]);
+        hud_.SetMails([.. mails_.Values.OrderByDescending(mail => mail.MailId)], mailsCutAtEnter_);
+    }
+
+    /// <summary>내 캐릭터 머리 근처의 화면 좌표에서 가방 아이콘으로 표식을 날린다.</summary>
+    private void FlyIntoBag(ItemType type)
+    {
+        if (mine_ is null)
+        {
+            return;
+        }
+
+        var head = mine_.GlobalPosition + new Vector3(0, CharacterHeight, 0);
+        if (!camera_.IsPositionBehind(head))
+        {
+            hud_.FlyIntoBag(camera_.UnprojectPosition(head), type);
+        }
+    }
+
+    /// <summary>확인용(<c>--send-mail=N</c>): 서버 우편 추가 요청으로 나에게 N통. 결과는 MailAdd 태스크로 돌아와 우편함에 들어간다.</summary>
+    private void SendTestMails(int count)
+    {
+        if (main_.Link is not { Connected: true } link)
+        {
+            return;
+        }
+
+        for (var index = 1; index <= count; index++)
+        {
+            var title = $"테스트 우편 {index} ({DateTime.Now:HH:mm:ss})";
+            link.Send(PacketId.C2ZMailAdd, Packets.MailAdd(title, $"{login_.Name}에게 보낸 {index}번째 테스트 우편입니다.\n본문 줄바꿈과 한글이 그대로 오는지 확인합니다.", 3600L * index));
+            hud_.CountSent();
+        }
+    }
+
+    public void DeleteMail(long mailId)
+    {
+        if (mailId != 0 && main_.Link is { Connected: true } link)
+        {
+            link.Send(PacketId.C2ZMailDel, Packets.MailDel(mailId));
+            hud_.CountSent();
         }
     }
 
@@ -485,6 +592,7 @@ public partial class WorldScreen : Node, IPacketScreen
         var total = bag_.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
         hud_.AddSystemLine($"{LootView.NameOf(type)} 획득 (이번 접속 {total}개)");
         mine_?.ShowGain($"+{LootView.NameOf(type)}", LootView.ColorOf(type).Lightened(0.2f));
+        FlyIntoBag(type);
     }
 
     /// <summary>
@@ -767,6 +875,15 @@ public partial class WorldScreen : Node, IPacketScreen
                 break;
             case Key.Key2:
                 TryAttackNearest(Skill.Ranged);
+                break;
+            case Key.I:
+                hud_.ToggleBag();
+                break;
+            case Key.M:
+                hud_.ToggleMail();
+                break;
+            case Key.Escape:
+                hud_.CloseWindows();
                 break;
             case Key.F2:
                 tour_ = !tour_;

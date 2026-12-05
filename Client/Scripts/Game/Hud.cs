@@ -5,7 +5,8 @@ using Godot;
 namespace GameClient.Game;
 
 /// <summary>
-/// 월드 화면 위에 겹치는 UI: 왼쪽 위 상태, 오른쪽 위 미니맵, 왼쪽 아래 채팅, 가운데 위 존 이동 알림.
+/// 월드 화면 위에 겹치는 UI: 왼쪽 위 상태, 오른쪽 위 미니맵, 왼쪽 아래 채팅, 가운데 위 존 이동 알림,
+/// 오른쪽 아래 가방·우편(<c>HudInventory.cs</c>).
 /// </summary>
 public partial class Hud : CanvasLayer
 {
@@ -47,6 +48,7 @@ public partial class Hud : CanvasLayer
         BuildChat(root);
         BuildToast(root);
         BuildHelp(root);
+        BuildInventory(root);
     }
 
     public void CountReceived() => received_++;
@@ -69,6 +71,7 @@ public partial class Hud : CanvasLayer
     public void SetGold(long gold, long gained)
     {
         gold_.Text = gained > 0 ? $"골드  {gold:N0}  (+{gained:N0})" : $"골드  {gold:N0}";
+        SetDockGold(gold);
         if (gained <= 0)
         {
             return;
@@ -188,7 +191,7 @@ public partial class Hud : CanvasLayer
     private static void BuildHelp(Control root)
     {
         var panel = UiKit.Panel(root, Control.LayoutPreset.BottomRight, new Vector2(-16, -16), Vector2.Zero);
-        UiKit.Label(panel, "WASD 이동  ·  Enter 채팅  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자", 13, UiKit.Muted);
+        UiKit.Label(panel, "WASD 이동  ·  Enter 채팅  ·  I 가방  ·  M 우편  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자", 13, UiKit.Muted);
     }
 
     private void AddLine(string text, Color color)

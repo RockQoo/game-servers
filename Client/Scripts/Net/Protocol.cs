@@ -12,6 +12,8 @@ public enum PacketId : ushort
     C2ZEcho = 1,
     C2ZChat = 2,
     C2ZMove = 3,
+    C2ZMailAdd = 4,
+    C2ZMailDel = 5,
     C2ZAttack = 7,
     C2ZPickup = 8,
 
@@ -25,6 +27,7 @@ public enum PacketId : ushort
     Z2CAttackNotify = 1010,
     Z2CAttackRejected = 1011,
     Z2CRespawnNotify = 1012,
+    Z2CPlayerSnapshot = 1013,
 
     C2WLogin = 2001,
     W2CLogin = 3002,
@@ -93,6 +96,137 @@ public static class Packets
         BinaryPrimitives.WriteUInt16LittleEndian(body, 8);
         BinaryPrimitives.WriteInt64LittleEndian(body.AsSpan(2), sentTicks);
         return body;
+    }
+
+    /// <summary>C2ZMailAdd: 제목 + 본문 + 보관 기간(int64 초). 나에게 우편 한 통(서버 우편 테스트용 요청).</summary>
+    public static byte[] MailAdd(string title, string text, long durationSec)
+    {
+        var body = new List<byte>();
+        AppendString(body, title);
+        AppendString(body, text);
+        var duration = new byte[8];
+        BinaryPrimitives.WriteInt64LittleEndian(duration, durationSec);
+        body.AddRange(duration);
+        return [.. body];
+    }
+
+    /// <summary>C2ZMailDel: mailId(int64).</summary>
+    public static byte[] MailDel(long mailId)
+    {
+        var body = new byte[8];
+        BinaryPrimitives.WriteInt64LittleEndian(body, mailId);
+        return body;
+    }
+
+    /// <summary>우편 한 통(서버 <c>Common::MailInfo</c>): mailId(8) + 제목 + 본문 + 보낸 시각(8) + 만료 시각(8). 시각은 유닉스 초.</summary>
+    public readonly record struct MailInfo(long MailId, string Title, string Body, long SendUt, long EndUt);
+
+    /// <summary>가방 묶음 하나(서버 <c>Common::ItemInfo</c>): itemId(8) + 종류(2) + 개수(4).</summary>
+    public readonly record struct ItemStack(long ItemId, ItemType Type, int Count);
+
+    /// <summary>
+    /// Z2CPlayerSnapshot: 재화 목록(개수 uint16 + [종류(1) + 잔액(8)]) + 가방(개수 uint16 + ItemStack) + 자르기 전 우편 수(uint16)
+    /// + 우편 목록(개수 uint16 + MailInfo, 최신부터). 존에 들어갈 때마다 오므로 받으면 통째로 덮는다.
+    /// </summary>
+    public static bool TryReadPlayerSnapshot(ReadOnlySpan<byte> body, out long gold, out List<ItemStack> items,
+        out int totalMails, out List<MailInfo> mails)
+    {
+        gold = 0;
+        items = [];
+        totalMails = 0;
+        mails = [];
+        var offset = 0;
+
+        if (!TryReadCount(body, ref offset, out var currencyCount))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < currencyCount; index++)
+        {
+            if (body.Length - offset < 9)
+            {
+                return false;
+            }
+
+            if (body[offset] == 1)   // ECurrencyType::Gold
+            {
+                gold = BinaryPrimitives.ReadInt64LittleEndian(body[(offset + 1)..]);
+            }
+
+            offset += 9;
+        }
+
+        if (!TryReadCount(body, ref offset, out var itemCount))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < itemCount; index++)
+        {
+            if (body.Length - offset < 14)
+            {
+                return false;
+            }
+
+            items.Add(new ItemStack(BinaryPrimitives.ReadInt64LittleEndian(body[offset..]),
+                (ItemType)BinaryPrimitives.ReadUInt16LittleEndian(body[(offset + 8)..]),
+                BinaryPrimitives.ReadInt32LittleEndian(body[(offset + 10)..])));
+            offset += 14;
+        }
+
+        if (!TryReadCount(body, ref offset, out totalMails) || !TryReadCount(body, ref offset, out var mailCount))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < mailCount; index++)
+        {
+            if (!TryReadMail(body, ref offset, out var mail))
+            {
+                return false;
+            }
+
+            mails.Add(mail);
+        }
+
+        return true;
+    }
+
+    /// <summary>MailInfo 하나를 읽는다(스냅샷과 우편 태스크 본문이 같은 모양).</summary>
+    public static bool TryReadMail(ReadOnlySpan<byte> body, ref int offset, out MailInfo mail)
+    {
+        mail = default;
+        if (body.Length - offset < 8)
+        {
+            return false;
+        }
+
+        var mailId = BinaryPrimitives.ReadInt64LittleEndian(body[offset..]);
+        offset += 8;
+        if (!TryReadString(body, ref offset, out var title) || !TryReadString(body, ref offset, out var text) || body.Length - offset < 16)
+        {
+            return false;
+        }
+
+        var sendUt = BinaryPrimitives.ReadInt64LittleEndian(body[offset..]);
+        var endUt = BinaryPrimitives.ReadInt64LittleEndian(body[(offset + 8)..]);
+        offset += 16;
+        mail = new MailInfo(mailId, title, text, sendUt, endUt);
+        return true;
+    }
+
+    private static bool TryReadCount(ReadOnlySpan<byte> body, ref int offset, out int count)
+    {
+        count = 0;
+        if (body.Length - offset < 2)
+        {
+            return false;
+        }
+
+        count = BinaryPrimitives.ReadUInt16LittleEndian(body[offset..]);
+        offset += 2;
+        return true;
     }
 
     /// <summary>W2CLogin: errorCode(int32) + playerId(int64) + playerName.</summary>
@@ -410,7 +544,16 @@ public enum ItemType : ushort
 /// </summary>
 public static class TaskKinds
 {
+    public const ushort MailAdd = 0x0101;
+    public const ushort MailDel = 0x0102;
     public const ushort CurrencyUpdate = 0x0201;
+
+    /// <summary>우편 추가(New)·삭제(Prev): MailInfo 하나 전체.</summary>
+    public static bool TryReadMail(ReadOnlySpan<byte> payload, out Packets.MailInfo mail)
+    {
+        var offset = 0;
+        return Packets.TryReadMail(payload, ref offset, out mail);
+    }
     public const ushort ItemAdd = 0x0301;
     public const ushort ItemCount = 0x0302;
 
