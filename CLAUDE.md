@@ -121,6 +121,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초 → `RemoveUnit` → 5초 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
   클라이언트 모델(`Client/Assets/Models/*.glb`)은 polyfork 저폴리 모델(메시 CC BY 4.0, 출처 `LICENSE.md`)에 클립(CC0)을 넣은 것이다.
   `node Tools/Polyfork/build-models.mjs`가 `models.json`(이름 → polyfork id, idle·walk·attack·hit·die → polyfork 클립)대로 받아 만든다(손으로 고치지 않는다).
+  바닥의 나무도 polyfork 소품(`models.json`의 `props`, 클립 없음, 실제 크기 그대로 `ModelLibrary.CreateProp`)이다. 도구는 끝에 참조하지 않는 데이터를 뺀다(`compact`).
+  카메라는 두 가지다(2026-12-05): 시야 격자(F3)를 켜면 5x5가 다 보이게 멀어지고 발밑 고리·이름표가 커진다, 끄면 가까이(캐릭터·전투). 시작은 켠 채, `--no-aoi`로 끈 채 시작.
   `ModelLibrary`가 장면째 복제하고(+Z 앞인 모델을 +X 앞으로 돌림, 정점 색 켬) `CharacterView`가 튼다.
 - **룻과 가방**(2026-12-03): 몬스터가 죽으면(`CombatResolver::Resolve`) `Zone/LootSpawner`(TICK)가 그 자리에 골드 룻 하나와
   확률(30%)로 아이템 룻 하나를 `Loot` 유닛(`EUnitKind::Loot`, 칸 `LootComponent`, variant 0 = 골드 / 그 밖 = `EItemType`)으로

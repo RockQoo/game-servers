@@ -8,6 +8,8 @@
 // 클립 값을 glTF animation 채널(뼈 노드의 rotation, Hips 의 translation)로 옮겨 적는 것뿐이다.
 // 제자리 재생(in place)이다: 엉덩이의 앞뒤·좌우 이동은 버리고 높이만 쓴다. 캐릭터는 게임이 움직인다.
 //
+// 소품(props: 나무 등)은 클립 없이 메시만 받는다. 둘 다 끝에 참조하지 않는 데이터를 뺀다(compact).
+//
 // 결과: Client/Assets/Models/<name>.glb, 출처 목록 Client/Assets/Models/LICENSE.md(메시 CC BY 4.0, 클립 CC0).
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -108,6 +110,112 @@ function makeAppender(json, binParts, binLength) {
   };
 }
 
+// 참조하는 데이터만 남기고 BIN 을 다시 쌓는다. 원본 애니메이션을 버리면 그 키 데이터(accessor·bufferView·바이트)가 그대로
+// 남기 때문이다(사람형 모델마다 약 455KB). 메시·스킨·애니메이션·이미지가 가리키는 accessor 와 그 bufferView 만 남기고 번호를 다시 매긴다.
+function compact(json, bin) {
+  const blocked = (json.extensionsUsed ?? []).filter((name) => /draco|meshopt/i.test(name));
+  if (blocked.length || (json.buffers ?? []).length > 1) {
+    throw new Error(`정리할 수 없는 glb(${blocked.join(',') || '버퍼 여러 개'})`);
+  }
+
+  const usedAccessors = new Set();
+  const use = (index) => index !== undefined && usedAccessors.add(index);
+  const meshes = json.meshes ?? [];
+  for (const primitive of meshes.flatMap((mesh) => mesh.primitives)) {
+    Object.values(primitive.attributes).forEach(use);
+    use(primitive.indices);
+    (primitive.targets ?? []).forEach((target) => Object.values(target).forEach(use));
+  }
+  (json.skins ?? []).forEach((skin) => use(skin.inverseBindMatrices));
+  (json.animations ?? []).flatMap((animation) => animation.samplers).forEach((sampler) => {
+    use(sampler.input);
+    use(sampler.output);
+  });
+
+  const accessorMap = new Map();
+  const accessors = [...usedAccessors].sort((a, b) => a - b).map((old, index) => {
+    accessorMap.set(old, index);
+    return { ...json.accessors[old] };
+  });
+
+  const usedViews = new Set();
+  for (const accessor of accessors) {
+    if (accessor.bufferView !== undefined) {
+      usedViews.add(accessor.bufferView);
+    }
+    if (accessor.sparse) {
+      usedViews.add(accessor.sparse.indices.bufferView);
+      usedViews.add(accessor.sparse.values.bufferView);
+    }
+  }
+  (json.images ?? []).forEach((image) => image.bufferView !== undefined && usedViews.add(image.bufferView));
+
+  const viewMap = new Map();
+  const views = [];
+  const parts = [];
+  let length = 0;
+  for (const old of [...usedViews].sort((a, b) => a - b)) {
+    const view = { ...json.bufferViews[old], buffer: 0 };
+    const padding = (4 - (length % 4)) % 4;   // accessor 성분 크기(최대 4바이트)에 맞춘다
+    parts.push(new Uint8Array(padding));
+    length += padding;
+    const start = view.byteOffset ?? 0;
+    parts.push(bin.subarray(start, start + view.byteLength));
+    view.byteOffset = length;
+    length += view.byteLength;
+    viewMap.set(old, views.length);
+    views.push(view);
+  }
+
+  for (const accessor of accessors) {
+    if (accessor.bufferView !== undefined) {
+      accessor.bufferView = viewMap.get(accessor.bufferView);
+    }
+    if (accessor.sparse) {
+      accessor.sparse = {
+        ...accessor.sparse,
+        indices: { ...accessor.sparse.indices, bufferView: viewMap.get(accessor.sparse.indices.bufferView) },
+        values: { ...accessor.sparse.values, bufferView: viewMap.get(accessor.sparse.values.bufferView) },
+      };
+    }
+  }
+  (json.images ?? []).forEach((image) => {
+    if (image.bufferView !== undefined) {
+      image.bufferView = viewMap.get(image.bufferView);
+    }
+  });
+
+  const remap = (index) => (index === undefined ? undefined : accessorMap.get(index));
+  for (const primitive of meshes.flatMap((mesh) => mesh.primitives)) {
+    for (const key of Object.keys(primitive.attributes)) {
+      primitive.attributes[key] = remap(primitive.attributes[key]);
+    }
+    if (primitive.indices !== undefined) {
+      primitive.indices = remap(primitive.indices);
+    }
+    for (const target of primitive.targets ?? []) {
+      for (const key of Object.keys(target)) {
+        target[key] = remap(target[key]);
+      }
+    }
+  }
+  for (const skin of json.skins ?? []) {
+    if (skin.inverseBindMatrices !== undefined) {
+      skin.inverseBindMatrices = remap(skin.inverseBindMatrices);
+    }
+  }
+  for (const sampler of (json.animations ?? []).flatMap((animation) => animation.samplers)) {
+    sampler.input = remap(sampler.input);
+    sampler.output = remap(sampler.output);
+  }
+
+  json.accessors = accessors;
+  json.bufferViews = views;
+  const out = concat(parts);
+  json.buffers = [{ byteLength: out.length }];
+  return out;
+}
+
 // 뼈 이름 -> 노드 번호. 같은 이름의 일반 노드(그룹 "Head" 등)와 헷갈리지 않게 스킨 관절에서만 찾는다.
 function boneNodes(json) {
   const joints = new Set((json.skins ?? []).flatMap((skin) => skin.joints));
@@ -134,7 +242,7 @@ async function buildModel(model, clipCache) {
   const rest = json.nodes[hips].translation ?? [0, 0, 0];
   const ratio = (rest[1] || bakedHip) / bakedHip;
 
-  // polyfork 가 넣어 둔 Idle·Walk·Run 은 버리고 우리 이름으로 새로 넣는다(데이터는 버퍼에 남지만 쓰지 않는다).
+  // polyfork 가 넣어 둔 Idle·Walk·Run 은 버리고 우리 이름으로 새로 넣는다(버린 데이터는 끝에 compact 가 뺀다).
   json.animations = [];
   json.bufferViews ??= [];
   json.accessors ??= [];
@@ -172,27 +280,43 @@ async function buildModel(model, clipCache) {
     json.animations.push({ name: ourName, samplers, channels });
   }
 
-  const bin = concat(binParts);
-  json.buffers[0].byteLength = bin.length;
+  const bin = compact(json, concat(binParts));
   await writeFile(join(outDir, `${model.name}.glb`), writeGlb(json, bin));
 
   const info = await (await fetchOk(`${api}${model.id}`)).json();
   return { model, title: info.title, credit: info.credit, page: info.page, bytes: bin.length };
 }
 
+// 소품(나무 등): 클립 없이 메시만. 원본에 애니메이션이 있으면 버리고 정리한다.
+async function buildProp(prop) {
+  const glb = readGlb(new Uint8Array(await (await fetchOk(`${cdn}${prop.id}.glb`)).arrayBuffer()));
+  const { json } = glb;
+  delete json.animations;
+  const bin = compact(json, glb.bin);
+  await writeFile(join(outDir, `${prop.name}.glb`), writeGlb(json, bin));
+
+  const info = await (await fetchOk(`${api}${prop.id}`)).json();
+  return { model: prop, title: info.title, credit: info.credit, page: info.page, bytes: bin.length };
+}
+
 async function main() {
-  const { models } = JSON.parse(await readFile(join(here, 'models.json'), 'utf8'));
+  const { models, props = [] } = JSON.parse(await readFile(join(here, 'models.json'), 'utf8'));
   const only = process.argv[2];
-  const targets = only ? models.filter((model) => model.name === only) : models;
-  if (!targets.length) {
+  const pick = (list) => (only ? list.filter((item) => item.name === only) : list);
+  if (!pick(models).length && !pick(props).length) {
     throw new Error(`models.json 에 ${only} 가 없다`);
   }
 
   const clipCache = new Map();
   const results = [];
-  for (const model of targets) {
+  for (const model of pick(models)) {
     const result = await buildModel(model, clipCache);
-    console.log(`${model.name.padEnd(16)} ${result.title} (${(result.bytes / 1048576).toFixed(1)}MB) clips=${Object.keys(model.clips).join(',')}`);
+    console.log(`${model.name.padEnd(16)} ${result.title} (${(result.bytes / 1048576).toFixed(2)}MB) clips=${Object.keys(model.clips).join(',')}`);
+    results.push(result);
+  }
+  for (const prop of pick(props)) {
+    const result = await buildProp(prop);
+    console.log(`${prop.name.padEnd(16)} ${result.title} (${(result.bytes / 1024).toFixed(0)}KB) 소품`);
     results.push(result);
   }
 
@@ -210,7 +334,7 @@ async function main() {
     '',
     ...results.map((result) => `- \`${result.model.name}.glb\`: ${result.credit ?? `${result.title} by Polyfork (${result.page}), CC BY 4.0`}`),
     '',
-    'https://creativecommons.org/licenses/by/4.0/ -- 클립을 넣으려고 애니메이션을 바꿨다(메시는 그대로).',
+    'https://creativecommons.org/licenses/by/4.0/ -- 캐릭터는 클립을 넣으려고 애니메이션을 바꿨다(메시는 그대로). 소품은 그대로.',
     '',
     '## 애니메이션: CC0 1.0',
     '',

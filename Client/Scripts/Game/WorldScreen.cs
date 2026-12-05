@@ -83,10 +83,12 @@ public partial class WorldScreen : Node, IPacketScreen
     private double moveSentAt_ = -10;
     private double pingSentAt_ = -10;
     private double rttMs_ = -1;
-    // 카메라 거리 배율(휠). 기본은 시야 격자 Far 5x5(약 31m)가 거의 다 들어오는 거리, 최대는 그 너머까지.
+    // 카메라 거리 배율(휠). 두 가지를 따로 기억한다: 평소는 가까이(캐릭터·전투가 잘 보이게, Near 3x3 정도),
+    // F3 시야 보기는 Far 5x5(약 31m)가 화면에 다 들어오는 거리. 멀어질수록 발밑 고리·이름표를 키운다(SetMarkerScale).
     private const float MinZoom = 0.4f;
     private const float MaxZoom = 4f;
-    private float zoom_ = 2f;
+    private float playZoom_ = 0.9f;
+    private float aoiZoom_ = 2.2f;
     private bool tour_;
     private bool gotoReached_;
     private int tourIndex_;
@@ -121,8 +123,8 @@ public partial class WorldScreen : Node, IPacketScreen
         var world = new Node3D();
         AddChild(world);
         Scenery.AddSkyAndSun(world);
-        BuildGround(world);
-        aoi_ = new AoiOverlay(WorldScale);
+        BuildGround(world, main_.Models);
+        aoi_ = new AoiOverlay(WorldScale) { Visible = main_.Options.Aoi };
         world.AddChild(aoi_);
         actors_ = new Node3D();
         world.AddChild(actors_);
@@ -697,11 +699,11 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             if (wheel.ButtonIndex == MouseButton.WheelUp)
             {
-                zoom_ = Mathf.Clamp(zoom_ - 0.15f, MinZoom, MaxZoom);
+                Zoom = Mathf.Clamp(Zoom - 0.15f, MinZoom, MaxZoom);
             }
             else if (wheel.ButtonIndex == MouseButton.WheelDown)
             {
-                zoom_ = Mathf.Clamp(zoom_ + 0.15f, MinZoom, MaxZoom);
+                Zoom = Mathf.Clamp(Zoom + 0.15f, MinZoom, MaxZoom);
             }
         }
 
@@ -729,8 +731,8 @@ public partial class WorldScreen : Node, IPacketScreen
             case Key.F3:
                 aoi_.Visible = !aoi_.Visible;
                 hud_.AddSystemLine(aoi_.Visible
-                    ? "시야 격자를 켰습니다. 빨강 내 칸, 노랑 Near(틱마다·전투까지), 파랑 Far(위치 200ms마다·죽음·부활만)."
-                    : "시야 격자를 껐습니다.");
+                    ? "시야 격자를 켰습니다. 빨강 내 칸, 노랑 Near(틱마다·전투까지), 파랑 Far(위치 200ms마다·죽음·부활만). 카메라가 5x5가 보이게 멀어집니다."
+                    : "시야 격자를 껐습니다. 카메라가 가까이 돌아옵니다.");
                 break;
         }
     }
@@ -809,10 +811,35 @@ public partial class WorldScreen : Node, IPacketScreen
         moveDirty_ = true;
     }
 
+    /// <summary>지금 카메라 모드(평소 / F3 시야 보기)의 거리 배율.</summary>
+    private float Zoom
+    {
+        get => aoi_.Visible ? aoiZoom_ : playZoom_;
+        set
+        {
+            if (aoi_.Visible)
+            {
+                aoiZoom_ = value;
+            }
+            else
+            {
+                playZoom_ = value;
+            }
+        }
+    }
+
     private void UpdateCamera(float dt)
     {
         var focus = mine_?.Position ?? ToWorld(ZoneLayout.WorldMaxX / 2, ZoneLayout.WorldMaxY / 2);
-        var wanted = focus + (new Vector3(0, 13f, 12f) * zoom_);
+        var wanted = focus + (new Vector3(0, 13f, 12f) * Zoom);
+        // 표시 크기는 실제 카메라 거리(따라가는 중인 값)로 정해 줌을 바꿀 때 같이 자연스럽게 커지고 작아진다.
+        var markerScale = Mathf.Clamp(camera_.Position.DistanceTo(focus) / 16f, 1f, 2.5f);
+        mine_?.SetMarkerScale(markerScale);
+        foreach (var other in others_.Values)
+        {
+            other.View.SetMarkerScale(markerScale);
+        }
+
         camera_.Position = camera_.Position.Lerp(wanted, Mathf.Clamp(dt * 6f, 0f, 1f));
         camera_.LookAt(focus + new Vector3(0, 1f, 0), Vector3.Up);
     }
@@ -843,7 +870,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
     // ---- 바닥 ----
 
-    private static void BuildGround(Node3D world)
+    private static void BuildGround(Node3D world, ModelLibrary models)
     {
         var width = ZoneLayout.WorldMaxX * WorldScale;
         var depth = ZoneLayout.WorldMaxY * WorldScale;
@@ -909,7 +936,7 @@ public partial class WorldScreen : Node, IPacketScreen
         world.AddChild(Strip(new Vector3(0, 0.3f, -depth / 2), new Vector3(0.3f, 0.6f, depth), fence));
         world.AddChild(Strip(new Vector3(width, 0.3f, -depth / 2), new Vector3(0.3f, 0.6f, depth), fence));
 
-        AddTrees(world, width, depth, size);
+        AddTrees(world, models, width, depth, size);
     }
 
     private static Label3D FloorText(string text, int size, Vector3 position) => new()
@@ -932,17 +959,13 @@ public partial class WorldScreen : Node, IPacketScreen
         Position = position,
     };
 
-    /// <summary>나무와 바위. 위치는 고정 시드라 창을 여러 개 띄워도 같은 자리에 선다.</summary>
-    private static void AddTrees(Node3D world, float width, float depth, float zoneSize)
+    /// <summary>바닥에 세우는 나무 모델(polyfork, 실제 크기 그대로). 앞쪽일수록 자주 나온다.</summary>
+    private static readonly string[] TreeModels = ["tree_pine", "tree_pine", "tree_oak", "tree_birch", "tree_pine_young", "bush"];
+
+    /// <summary>나무. 위치는 고정 시드라 창을 여러 개 띄워도 같은 자리에 선다.</summary>
+    private static void AddTrees(Node3D world, ModelLibrary models, float width, float depth, float zoneSize)
     {
         var random = new Random(7);
-        var trunk = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.18f, Height = 1.2f };
-        trunk.Material = new StandardMaterial3D { AlbedoColor = new Color("#6b4a2f") };
-        var crown = new CylinderMesh { TopRadius = 0f, BottomRadius = 0.9f, Height = 2.2f, RadialSegments = 8 };
-        crown.Material = new StandardMaterial3D { AlbedoColor = new Color("#2f6b3a") };
-        var rock = new SphereMesh { Radius = 0.45f, Height = 0.5f, RadialSegments = 7, Rings = 4 };
-        rock.Material = new StandardMaterial3D { AlbedoColor = new Color("#8a8f94") };
-
         for (var i = 0; i < 70; i++)
         {
             var position = new Vector3((float)random.NextDouble() * width, 0, -(float)random.NextDouble() * depth);
@@ -951,23 +974,17 @@ public partial class WorldScreen : Node, IPacketScreen
             var inZoneZ = -position.Z % zoneSize;
             var nearCenter = Mathf.Abs(inZoneX - (zoneSize / 2)) < 4 && Mathf.Abs(inZoneZ - (zoneSize / 2)) < 4;
             var nearBorder = inZoneX < 1.5f || inZoneX > zoneSize - 1.5f || inZoneZ < 1.5f || inZoneZ > zoneSize - 1.5f;
+            var model = TreeModels[random.Next(TreeModels.Length)];
+            var turn = (float)random.NextDouble() * Mathf.Tau;
             if (nearCenter || nearBorder)
             {
                 continue;
             }
 
-            var scale = 0.8f + ((float)random.NextDouble() * 0.6f);
-            if (random.NextDouble() < 0.7)
-            {
-                var tree = new Node3D { Position = position, Scale = Vector3.One * scale };
-                tree.AddChild(new MeshInstance3D { Mesh = trunk, Position = new Vector3(0, 0.6f, 0) });
-                tree.AddChild(new MeshInstance3D { Mesh = crown, Position = new Vector3(0, 2.1f, 0) });
-                world.AddChild(tree);
-            }
-            else
-            {
-                world.AddChild(new MeshInstance3D { Mesh = rock, Position = position, Scale = new Vector3(scale, scale * 0.6f, scale) });
-            }
+            var tree = models.CreateProp(model);
+            tree.Position = position;
+            tree.Rotation = new Vector3(0, turn, 0);
+            world.AddChild(tree);
         }
     }
 

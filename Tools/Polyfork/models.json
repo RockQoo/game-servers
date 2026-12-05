@@ -1,5 +1,5 @@
 {
-  "_comment": "클라이언트 모델 목록. name = Client/Assets/Models/<name>.glb, id = polyfork 에셋 id, clips = 클라이언트 이름 -> polyfork 클립 이름(cdn/anim-index.json).",
+  "_comment": "클라이언트 모델 목록. name = Client/Assets/Models/<name>.glb, id = polyfork 에셋 id, clips = 클라이언트 이름 -> polyfork 클립 이름(cdn/anim-index.json). props = 클립 없는 소품(바닥의 나무).",
   "models": [
     { "name": "knight",          "id": "human-knight-f544dd",     "clips": { "idle": "Sword idle",  "walk": "Walk",        "attack": "Sword slash A",  "hit": "Hit chest", "die": "Death" } },
     { "name": "mage",            "id": "elf-mage-de335e",         "clips": { "idle": "Spell idle",  "walk": "Walk",        "attack": "Spell cast",     "hit": "Hit chest", "die": "Death" } },
@@ -12,5 +12,12 @@
     { "name": "orc_brute",       "id": "orc-brute-08c6ca",        "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Sword slash C",  "hit": "Hit chest", "die": "Death" } },
     { "name": "orc_hunter",      "id": "orc-hunter-4f0410",       "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Throw",          "hit": "Hit chest", "die": "Death" } },
     { "name": "troll",           "id": "ashen-troll-312ae4",      "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } }
+  ],
+  "props": [
+    { "name": "tree_pine",       "id": "tall-pine-tree-ab4108" },
+    { "name": "tree_pine_young", "id": "young-pine-0d7695" },
+    { "name": "tree_oak",        "id": "broadleaf-oak-997c22" },
+    { "name": "tree_birch",      "id": "birch-tree-181b33" },
+    { "name": "bush",            "id": "round-bush-cd2ac0" }
   ]
 }

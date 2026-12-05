@@ -60,6 +60,21 @@ public sealed class ModelLibrary
         return root;
     }
 
+    /// <summary>
+    /// 소품(나무 등). 캐릭터와 달리 크기를 맞추지 않는다 -- polyfork 소품은 실제 미터 크기라 그대로 세워야 캐릭터(실제 키)와
+    /// 비율이 맞는다. 바닥 가운데만 원점에 맞춘다.
+    /// </summary>
+    public Node3D CreateProp(string model)
+    {
+        var (scene, bounds) = Load(model);
+        var center = bounds.GetCenter();
+        var root = new Node3D { Name = model };
+        var fit = new Node3D { Position = new Vector3(-center.X, -bounds.Position.Y, -center.Z) };
+        root.AddChild(fit);
+        fit.AddChild(scene?.Instantiate<Node3D>() ?? MissingBox());
+        return root;
+    }
+
     /// <summary>모델 안의 애니메이션 재생기. 애니메이션을 굽지 않은 모델이면 null.</summary>
     public static AnimationPlayer? FindAnimator(Node node)
     {

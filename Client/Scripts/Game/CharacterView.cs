@@ -29,6 +29,9 @@ public partial class CharacterView : Node3D
     private readonly Label3D name_;
     private readonly AnimationPlayer? animator_;
     private readonly Sprite3D barFill_;
+    private readonly Node3D barAnchor_;
+    private readonly MeshInstance3D ring_;
+    private float markerScale_ = 1f;
     private readonly float height_;
     private Vector3 target_;
     private ulong lastMoveAtMs_;
@@ -66,10 +69,10 @@ public partial class CharacterView : Node3D
         name_ = UiKit.Nameplate(name, new Vector3(0, height + 0.6f, 0), nameColor);
         AddChild(name_);
 
-        barFill_ = AddBar(new Vector3(0, height + 0.2f, 0), mine ? UiKit.Accent : new Color("#e0473c"));
+        (barAnchor_, barFill_) = AddBar(new Vector3(0, height + 0.2f, 0), mine ? UiKit.Accent : new Color("#e0473c"));
 
         // 발밑 원: 내 캐릭터는 노란색, 다른 사람은 사람마다 정해진 색(없으면 흰색). 위에서 볼 때 누가 누구인지 바로 보인다.
-        AddChild(new MeshInstance3D
+        ring_ = new MeshInstance3D
         {
             Mesh = new TorusMesh { InnerRadius = 0.5f, OuterRadius = 0.62f, Rings = 32 },
             MaterialOverride = new StandardMaterial3D
@@ -80,12 +83,31 @@ public partial class CharacterView : Node3D
             },
             Position = new Vector3(0, 0.03f, 0),
             Scale = new Vector3(1, 0.15f, 1),
-        });
+        };
+        AddChild(ring_);
     }
 
     public string DisplayName
     {
         set => name_.Text = value;
+    }
+
+    /// <summary>
+    /// 발밑 고리·이름표·HP바 크기(1 = 기본). 카메라가 멀어지면(F3 시야 보기) 키워서 모델이 작아도 누가 어디 있는지 보이게 한다.
+    /// 모델 크기는 그대로다(나무와 비율 유지).
+    /// </summary>
+    public void SetMarkerScale(float scale)
+    {
+        if (Mathf.IsEqualApprox(scale, markerScale_))
+        {
+            return;
+        }
+
+        markerScale_ = scale;
+        ring_.Scale = new Vector3(scale, 0.15f, scale);
+        barAnchor_.Scale = Vector3.One * scale;
+        name_.Scale = Vector3.One * scale;
+        name_.Position = new Vector3(0, height_ + 0.2f + (0.4f * scale), 0);
     }
 
     /// <summary>처음 나타날 때나 순간 이동할 때. 보간 없이 그 자리에 둔다.</summary>
@@ -230,14 +252,14 @@ public partial class CharacterView : Node3D
     }
 
     /// <summary>배경(어두운 칸)과 채움을 겹친다. 채움은 왼쪽 끝을 고정하고 그림 영역 폭으로 줄인다 -- 늘 카메라를 보므로 회전해도 어긋나지 않는다.</summary>
-    private Sprite3D AddBar(Vector3 position, Color fillColor)
+    private (Node3D Anchor, Sprite3D Fill) AddBar(Vector3 position, Color fillColor)
     {
         var anchor = new Node3D { Position = position };
         AddChild(anchor);
         anchor.AddChild(BarSprite(new Color(0, 0, 0, 0.6f), BarWidth + 4, BarHeight + 4, priority: 1));
         var fill = BarSprite(fillColor, BarWidth, BarHeight, priority: 2);
         anchor.AddChild(fill);
-        return fill;
+        return (anchor, fill);
     }
 
     private static Sprite3D BarSprite(Color color, int width, int height, int priority) => new()

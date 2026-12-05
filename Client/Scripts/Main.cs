@@ -21,7 +21,7 @@ public readonly record struct LoginInfo(long PlayerId, string Name);
 /// </summary>
 public sealed record ClientOptions(
     string Server, string Name, string Password, bool AutoLogin, bool Tour,
-    string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null)
+    string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -37,7 +37,8 @@ public sealed record ClientOptions(
             Value("shot", string.Empty) is { Length: > 0 } shot ? shot : null,
             double.TryParse(Value("shot-after", "8"), out var shotAfter) ? shotAfter : 8,
             double.TryParse(Value("quit-after", "0"), out var quitAfter) ? quitAfter : 0,
-            ParsePoint(Value("goto", string.Empty)));
+            ParsePoint(Value("goto", string.Empty)),
+            !args.Contains("--no-aoi"));   // 시야 격자(F3)를 끈 채 시작 = 평소 카메라
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).

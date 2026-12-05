@@ -15,8 +15,13 @@
 - `orc_brute.glb`: Orc Brute by Polyfork (https://polyfork.dev/asset/orc-brute-08c6ca), CC BY 4.0
 - `orc_hunter.glb`: Orc Hunter by Polyfork (https://polyfork.dev/asset/orc-hunter-4f0410), CC BY 4.0
 - `troll.glb`: Ember-Cracked Troll by Polyfork (https://polyfork.dev/asset/ashen-troll-312ae4), CC BY 4.0
+- `tree_pine.glb`: Tall Pine Tree by Polyfork (https://polyfork.dev/asset/tall-pine-tree-ab4108), CC BY 4.0
+- `tree_pine_young.glb`: Young Pine by Polyfork (https://polyfork.dev/asset/young-pine-0d7695), CC BY 4.0
+- `tree_oak.glb`: Broadleaf Oak by Polyfork (https://polyfork.dev/asset/broadleaf-oak-997c22), CC BY 4.0
+- `tree_birch.glb`: Birch Tree by Polyfork (https://polyfork.dev/asset/birch-tree-181b33), CC BY 4.0
+- `bush.glb`: Round Bush by Polyfork (https://polyfork.dev/asset/round-bush-cd2ac0), CC BY 4.0
 
-https://creativecommons.org/licenses/by/4.0/ -- 클립을 넣으려고 애니메이션을 바꿨다(메시는 그대로).
+https://creativecommons.org/licenses/by/4.0/ -- 캐릭터는 클립을 넣으려고 애니메이션을 바꿨다(메시는 그대로). 소품은 그대로.
 
 ## 애니메이션: CC0 1.0
 
