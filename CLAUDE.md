@@ -80,7 +80,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - **경계 너머 전투**(2026-12-06, 설계 결정 `Docs/zone-boundary-combat.html`): 고스트도 때린다. `CombatResolver::Request`가 대상이 컨테이너에 없으면
   격자의 고스트(`Zone::FindGhost`)로 생존·사거리(+ `Common::kGhostRangeSlack` 3)·쿨다운을 보고 `PendingHit::ERoute::Outgoing`으로 넣고, `Resolve`는
   깎지 않고 `Zone::ForwardHit` → 같은 틱 `BuildGhostSync`가 고스트 표에서 원래 존을 골라 조각의 `hits`(`Common::GhostHit`)에 싣는다(고스트가 없거나
-  남겨 둔 것이면 버림). World는 `FilterGhostSyncFor`에서 타격을 `targetZone`으로만 고른다. 받는 존은 다음 틱 맨 앞(`Zone::Tick`)에서 꺼내
+  남겨 둔 것이면 버림). World는 `FilterGhostSyncFor`에서 타격을 `targetZone`으로만 고른다. 받는 존은 다음 틱 유닛 틱 직후·`Resolve` 바로 앞(`Zone::Tick`)에서 꺼내
   `EnqueueIncoming` → 그 틱 `Resolve`가 사거리 재검사 없이 깎는다(대상 없음·존 이동 중·이미 쓰러짐은 버림, 원격 공격자는 "이미 죽었나"를 건너뛰어 서로 동시에 죽을 수 있다).
   결과 통지는 평소 고스트 이벤트로 돌아간다. `Z2CAttackNotify` 뒤에 판정에 쓴 두 위치(`attackerAt`·`targetAt`)가 붙는다. 집계는 10초마다 `경계 타격` 로그
   (Sent·DroppedAtSource·Applied·DroppedAtTarget). 테스트 몹은 `monsters.csv`의 `dummy`(서 있기만, `CombatComponent` immortal = HP가 바닥나면 다시 참),

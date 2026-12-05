@@ -154,7 +154,16 @@ public:
 
     // **TICK 레인(Resolve).** 고스트에게 한 타격을 이번 틱 고스트 조각에 싣는다. 실을 때(BuildGhostSync) 그 고스트를 보내 준
     // 존을 고른다 -- 그때 고스트가 없거나 아무 존도 이어받지 않은(남겨 둔) 고스트면 버리고 센다(결정 ③).
-    void ForwardHit(const PendingHit& hit) { _outgoingHits.push_back(hit); }
+    // 이 존이 고스트 조각을 보내지 않으면(ghost.route = off) 실을 조각이 없으므로 쌓지 않고 바로 버리고 센다.
+    void ForwardHit(const PendingHit& hit)
+    {
+        if (!_ghostEnabled)
+        {
+            ++_outgoingStats.dropped;
+            return;
+        }
+        _outgoingHits.push_back(hit);
+    }
 
     // 경계 타격 수. 보낸 쪽(Sent·DroppedAtSource)은 이 존이 고스트에게 한 것, 받은 쪽은 CombatResolver::GetIncomingStats.
     struct OutgoingHitStats

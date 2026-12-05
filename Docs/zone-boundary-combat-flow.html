@@ -100,7 +100,7 @@
 <h2 id="answer">1. 30초 요약</h2>
 <div class="answer">경계 너머 상대는 내 존에 "고스트"(옆 존이 매 틱 보내 주는 복제)로만 있습니다. 공격 요청이 오면 공격자 존이 고스트 위치로 사거리(+ 여유 3)와 쿨다운을 판정하고,
 통과한 타격을 <b>이미 매 틱 오가는 고스트 동기 조각</b>(<code>Z2WGhostSync</code>)의 <code>hits</code> 목록에 실어 World로 올립니다. World는 타격을 대상의 원래 존 번호로만 골라 넘기고,
-그 존이 다음 틱 맨 앞에서 꺼내 한 존 안의 적중과 같은 <code>Resolve</code>로 체력을 깎습니다. 결과 통지는 대상이 경계 띠 안에 있으므로 다시 고스트 조각의 <code>events</code>를 타고
+그 존이 다음 틱에 유닛 틱이 끝난 직후(<code>Resolve</code> 바로 앞) 꺼내 한 존 안의 적중과 같은 <code>Resolve</code>로 체력을 깎습니다. 결과 통지는 대상이 경계 띠 안에 있으므로 다시 고스트 조각의 <code>events</code>를 타고
 공격자 존으로 돌아와 공격자 화면에 뜹니다. 새 패킷 종류는 없고, 판정부터 공격자 화면까지 존 틱 세 번(약 100~150ms)입니다.</div>
 
 <h2 id="cast">2. 등장하는 서버와 연결</h2>
@@ -264,7 +264,7 @@
   <!-- ⑤ 적용 -->
   <circle class="badge" cx="760" cy="452" r="10"/><text class="badge-t" x="760" y="456" text-anchor="middle">5</text>
   <rect class="box-g" x="580" y="436" width="200" height="66" rx="6"/>
-  <text class="tb" x="590" y="454">TICK t+1 · 맨 앞</text>
+  <text class="tb" x="590" y="454">TICK t+1 · Resolve 앞</text>
   <text class="ts" x="590" y="472">EnqueueIncoming → Resolve</text>
   <text class="ts" x="590" y="489">M HP −20 → NotifyNear</text>
   <line class="ln-g" x1="680" y1="520" x2="838" y2="520" marker-end="url(#ag)"/>
@@ -297,7 +297,7 @@
 <tr><td>2</td><td>Zone 1 · BASIC(공격자의 주인 레인)</td><td>공격자 생존 → 대상 찾기. 컨테이너에 없으면 <code>RequestGhost</code>: 격자에서 고스트를 찾아 HP·사거리(+3)·쿨다운. 통과하면 <code>PendingHit{route = Outgoing}</code>을 뮤텍스 큐에. 실패면 바로 <code>Z2CAttackRejected</code>.</td><td><code>CombatResolver::Request</code>, <code>RequestGhost</code>, <code>Zone::FindGhost</code></td></tr>
 <tr><td>3</td><td>Zone 1 · TICK t</td><td><code>Resolve</code>가 큐를 꺼낸다. Outgoing은 깎지 않고 <code>ForwardHit</code> → 같은 틱 끝 <code>BuildGhostSync</code>가 고스트 표(TICK 전용)에서 M'을 보낸 존(2)을 찾아 <code>GhostHit</code>로 바꿔 싣는다.</td><td><code>Zone::ForwardHit</code>, <code>Zone::BuildGhostSync</code></td></tr>
 <tr><td>4</td><td>World · 링크 레인</td><td>같은 채널의 옆 존마다 <code>FilterGhostSyncFor</code>로 몫을 고른다. 상태·통지는 위치(띠)로, 타격은 <code>targetZone</code>으로.</td><td><code>BasicProcessor</code> <code>HandleGhostSync</code>, <code>ZoneLinkPackets.h</code></td></tr>
-<tr><td>5</td><td>Zone 2 · TICK t+1</td><td>받은 조각은 LB → TICK으로 넘어와 쌓인다. 틱 맨 앞에서 타격만 꺼내 <code>EnqueueIncoming</code>(적용 시각 = 지금) → 같은 틱 <code>Resolve</code>에서 한 존 안 적중과 같은 길로 깎는다. 사거리는 다시 보지 않는다(결정 ①).</td><td><code>Zone::Tick</code>, <code>CombatResolver::EnqueueIncoming</code></td></tr>
+<tr><td>5</td><td>Zone 2 · TICK t+1</td><td>받은 조각은 LB → TICK으로 넘어와 쌓인다. 유닛 틱이 끝난 직후, <code>Resolve</code> 바로 앞에서 타격만 꺼내 <code>EnqueueIncoming</code>(적용 시각 = 지금) → 같은 틱 <code>Resolve</code>에서 한 존 안 적중과 같은 길로 깎는다. 사거리는 다시 보지 않는다(결정 ①).</td><td><code>Zone::Tick</code>, <code>CombatResolver::EnqueueIncoming</code></td></tr>
 <tr><td>6</td><td>Zone 2 · TICK t+1</td><td><code>NotifyNear</code>: 존 2 안의 받는 사람(B)에게 바로 보내고, M이 띠 안이므로 같은 통지를 <code>GhostEvent</code>로 이번 틱 조각의 <code>events</code>에 싣는다. 이건 예전부터 있던 고스트 통지 길이다.</td><td><code>Zone::NotifyNear</code></td></tr>
 <tr><td>7</td><td>Zone 1 · TICK t+2</td><td>받은 <code>events</code>를 고스트 M' 둘레(Near)의 사람에게 그대로 보낸다 → P 화면에 피해 숫자와 서버가 판정에 쓴 두 위치.</td><td><code>Zone::UpdateAoi</code>(고스트 반영)</td></tr>
 </table>
@@ -312,7 +312,7 @@
     <div class="f a" style="flex:8"><b>target</b><span>UnitId 8</span></div>
     <div class="f a" style="flex:1"><b>skill</b><span>1</span></div>
   </div>
-  <p class="note">중계 홉마다 앞에 봉투(<code>clientSessionId</code> 8 + <code>innerPacketId</code> 2)가 붙고, 안쪽 9바이트는 복사·해석 없이 그대로 간다.</p>
+  <p class="note">홉마다 앞에 봉투가 붙고 안쪽 9바이트는 복사·해석 없이 그대로 간다. Gateway → World는 <code>RelayEnvelope</code>(<code>clientSessionId</code> 8 + <code>innerPacketId</code> 2 = 10바이트), World → Zone은 <code>PlayerStreamEnvelope</code>(<code>playerId</code> 8이 더 붙어 18바이트)다. Zone은 이 <code>playerId</code>로 그 사람의 주인 레인(BASIC)을 고른다. 그래서 World → Zone 프레임은 헤더 4 + 봉투 18 + 본문 9 = 31바이트다.</p>
 </div>
 
 <div class="pkt">
@@ -439,7 +439,7 @@
   <line class="ln" x1="160" y1="183" x2="160" y2="213" marker-end="url(#am)"/>
 
   <rect class="box-g" x="350" y="300" width="250" height="70" rx="6"/>
-  <text class="tb" x="362" y="322">Zone::Tick 맨 앞</text>
+  <text class="tb" x="362" y="322">Zone::Tick (Resolve 앞)</text>
   <text class="ts" x="362" y="342">받은 조각의 hits →</text>
   <text class="ts" x="362" y="359">EnqueueIncoming (route = Incoming)</text>
   <path class="ln" d="M 350 335 C 300 335, 300 255, 292 250" marker-end="url(#am)"/>
@@ -469,7 +469,8 @@
 </figure>
 
 <h2 id="drop">9. 버리는 곳과 세는 곳</h2>
-<p>타격은 다시 보내지 않습니다(결정 ③·⑤). 대신 버린 것을 양쪽에서 세어 10초마다 <code>경계 타격</code> 로그로 남깁니다. 존 쌍마다 <b>Sent = Applied + DroppedAtTarget</b>이어야 합니다.</p>
+<p>타격은 다시 보내지 않습니다(결정 ③·⑤). 대신 버린 것을 양쪽에서 세어 10초마다 <code>경계 타격</code> 로그로 남깁니다. 로그는 상대 존을 나누지 않은 <b>존별 합계</b>입니다. 그래서 대조는 관련 존들의 합으로 합니다: 보낸 쪽 Sent 합 = 받은 쪽 Applied + DroppedAtTarget 합.</p>
+<p class="note">이 등식이 맞는 조건: ① 링크 유실이 없을 것 -- Sent는 조각을 만들 때 세고, 그 틱에 World 링크가 끊겨 있으면 조각째 버려지므로(결정 ⑤) 받은 쪽에는 잡히지 않습니다. ② 같은 관측 범위일 것 -- 10초 구간 끝에 걸친 타격은 보낸 쪽과 받은 쪽에서 다른 구간에 찍히므로, 실행 전체를 합쳐 비교합니다.</p>
 <figure>
 <svg viewBox="0 0 920 230" role="img" aria-label="버림 지점">
   <defs>

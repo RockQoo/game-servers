@@ -131,14 +131,24 @@ namespace
     TEST_F(GameDataTest, SpawnPositionNeedsBothXAndY)
     {
         constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
-        const auto expectThrow = [&](const std::string_view spawnsCsv)
+        // 어느 검사가 던졌는지 메시지로 확인한다(리뷰 C1-04).
+        const auto expectThrow = [&](const std::string_view spawnsCsv, const std::string_view expected)
         {
-            EXPECT_THROW(GameData::LoadFromText(kZones, kMonsters, spawnsCsv), Core::CoreException) << spawnsCsv;
+            try
+            {
+                GameData::LoadFromText(kZones, kMonsters, spawnsCsv);
+                ADD_FAILURE() << "던지지 않았다: " << spawnsCsv;
+            }
+            catch (const Core::CoreException& ex)
+            {
+                EXPECT_NE(std::string_view(ex.what()).find(expected), std::string_view::npos) << ex.what();
+            }
             GameData::Unload();
         };
-        expectThrow("zone,monster,count,x\n1,1,1,197\n");
-        expectThrow("zone,monster,count,y\n1,1,1,100\n");
-        expectThrow("zone,monster,count,x,y\n1,1,1,197,\n");
+        expectThrow("zone,monster,count,x\n1,1,1,197\n", "spawns.csv 자리 열은 x·y 를 같이 둔다");
+        expectThrow("zone,monster,count,y\n1,1,1,100\n", "spawns.csv 자리 열은 x·y 를 같이 둔다");
+        expectThrow("zone,monster,count,x,y\n1,1,1,197,\n", "spawns.csv:2 y 실수가 아니다");
+        expectThrow("zone,monster,count,x,y\n1,1,1,,100\n", "spawns.csv:2 x 실수가 아니다");
     }
 
     TEST_F(GameDataTest, MissingFileStopsTheLoad)

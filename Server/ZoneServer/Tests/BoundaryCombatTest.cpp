@@ -229,6 +229,26 @@ namespace
         EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
     }
 
+    // 이 존만 고스트 보내기가 꺼져 있어도(ghost.route = off) 옆 존이 보낸 고스트는 보이고 때릴 수 있다. 그 타격은 실어 보낼
+    // 조각이 없으므로 쌓아 두지 않고 버리고 센다(리뷰 C1-02: 끝없이 쌓이고 어디에도 세지 않던 것).
+    TEST_F(BoundaryCombatTest, HitFromAZoneThatDoesNotSendGhostsIsDroppedNotQueued)
+    {
+        _right.SetGhostEnabled(false);
+        (void)AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
+        const auto attacker = AddPlayer(_right, 2, 103.0f, 50.0f);
+        Step();
+        Step();
+        if (!_right.IsGhost(UnitId{kMonster}))
+        {
+            GTEST_SKIP() << "고스트를 끈 존은 고스트를 받지도 않는다 -- 원격 타격이 생길 길이 없다";
+        }
+
+        ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        Step();
+        EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
+        EXPECT_EQ(_right.GetOutgoingHitStats().sent, 0u);
+    }
+
     // 받은 타격의 대상이 존 이동 중(IsCrossingZone)이면 깎지 않고 버리고 센다(결정 ③, 리뷰 C1-02).
     TEST_F(BoundaryCombatTest, IncomingHitForACrossingTargetIsDroppedAtTheTarget)
     {
