@@ -28,10 +28,11 @@ namespace
 
         [[nodiscard]] std::optional<UnitId> FindNearestPlayer(const Position from, const float radius) const override
         {
-            if (!playerPresent || !playerAlive || std::hypot(player.x - from.x, player.y - from.y) > radius)
+            if (nearestHitsLeft == 0 || !playerPresent || !playerAlive || std::hypot(player.x - from.x, player.y - from.y) > radius)
             {
                 return std::nullopt;
             }
+            nearestHitsLeft -= nearestHitsLeft > 0 ? 1 : 0;
             return kPlayer;
         }
 
@@ -65,6 +66,8 @@ namespace
         int32_t areaAttacks{};
         std::vector<std::pair<UnitId, float>> calls;
         float hpRatio{1.0f};
+        // 0 이 되면 FindNearestPlayer 가 없다고 답한다(음수 = 제한 없음). 병렬 틱에서 플레이어가 그 사이 떠난 경우.
+        mutable int32_t nearestHitsLeft{-1};
     };
 
     class MonsterAiComponentTest : public ::testing::Test
@@ -212,6 +215,20 @@ namespace
         EXPECT_EQ(_world.attacks.size(), 2u);
     }
 
+    // 리뷰 C1-04: 붙어 따라오는 플레이어에게서 물러나도 줄(leash) 밖으로 나가 싸움을 버리지 않는다.
+    TEST_F(MonsterAiKindTest, RangedBackingAwayStaysInsideTheLeash)
+    {
+        Make(EMonsterAi::Ranged, Common::SkillSpec{10.0f, 1500, 6});
+        for (int32_t step = 0; step < 200; ++step)
+        {
+            _world.player = {_world.self.x - 2.0f, _world.self.y};   // 늘 집 쪽에서 2 거리로 붙는다
+            const auto activity = Step();
+            ASSERT_NE(activity, EMonsterActivity::Return) << step << "틱에 줄이 끊겼다";
+            ASSERT_EQ(activity, EMonsterActivity::Attack) << step;
+        }
+        EXPECT_LE(std::hypot(_world.self.x - 50.0f, _world.self.y - 50.0f), kMonsterSpec.leashRadius + 1e-3f);
+    }
+
     TEST_F(MonsterAiKindTest, CowardFleesOnceWhenHpIsLowThenFightsAgain)
     {
         Make(EMonsterAi::Coward);
@@ -234,6 +251,27 @@ namespace
         EXPECT_LE(std::hypot(_world.self.x - 50.0f, _world.self.y - 50.0f), kMonsterSpec.leashRadius * 0.8f + 1e-3f);
         EXPECT_NE(_ai->GetLastActivity(), EMonsterActivity::Flee);
         EXPECT_NE(Step(), EMonsterActivity::Flee) << "두 번 도망치지 않는다";
+    }
+
+    // 리뷰 C1-05: 도망 중에 대상을 놓치면 도망도 끝난다 -- 남은 도망 시간이 나중의 다른 싸움으로 넘어가지 않는다.
+    TEST_F(MonsterAiKindTest, CowardStopsFleeingWhenItLosesItsTarget)
+    {
+        Make(EMonsterAi::Coward);
+        _world.player = {54.0f, 50.0f};
+        _world.hpRatio = 0.25f;
+        Step();
+        EXPECT_EQ(Step(), EMonsterActivity::Flee);
+
+        _world.playerPresent = false;   // 존을 떠났다
+        for (int32_t step = 0; step < 100; ++step)
+        {
+            Step();   // 집으로 돌아가 쉰다
+        }
+        EXPECT_EQ(_ai->GetLastActivity(), EMonsterActivity::Idle);
+
+        _world.playerPresent = true;
+        _world.player = {_world.self.x + 4.0f, _world.self.y};
+        EXPECT_EQ(Step(), EMonsterActivity::Attack) << "새 싸움은 도망부터 하지 않는다(한 생에 한 번은 이미 썼다)";
     }
 
     TEST_F(MonsterAiKindTest, PackCallsForHelpOnlyWhenItFirstTakesATarget)
@@ -308,5 +346,30 @@ namespace
         _world.hpRatio = 1.0f;
         Step();
         EXPECT_TRUE(_ai->IsEnraged()) << "광폭화는 되돌리지 않는다";
+    }
+
+    // 리뷰 R1: 가장 가까운 플레이어를 한 번 찾고 그 답으로 잡는다 -- 두 번 물으면 그 사이 떠난 경우 빈 값을 꺼낸다.
+    TEST_F(MonsterAiComponentTest, NearestPlayerIsAskedOnceSoALeavingPlayerIsNotDereferenced)
+    {
+        _world.player = {58.0f, 50.0f};
+        _world.nearestHitsLeft = 1;   // 첫 질문만 "있다"
+        EXPECT_EQ(Step(), EMonsterActivity::Chase);
+        EXPECT_EQ(_ai.GetTarget(), kPlayer);
+    }
+
+    // 리뷰 C1-03: 부르는 몬스터는 Near(자기 포함)로 자기에게도 부름을 넣는다. 이미 대상이 있으면 부름을 버려서,
+    // 대상을 놓친 뒤 묵은 부름으로 어그로 반경 밖의 사람을 다시 쫓지 않는다.
+    TEST_F(MonsterAiComponentTest, ACallWhileAlreadyChasingIsDropped)
+    {
+        _world.player = {58.0f, 50.0f};
+        EXPECT_EQ(Step(), EMonsterActivity::Chase);
+        _ai.OnCalledForHelp(kPlayer);   // 자기 부름(틱 뒤 ApplyAssists 가 넣는 것과 같다)
+
+        _world.playerPresent = false;   // 존을 떠났다 -> 대상을 놓친다
+        Step();
+        _world.playerPresent = true;    // 돌아왔지만 어그로 반경(12) 밖
+        _world.player = {_world.self.x + 30.0f, _world.self.y};
+        Step();
+        EXPECT_FALSE(_ai.GetTarget().IsValid()) << "묵은 부름으로 다시 쫓지 않는다";
     }
 }

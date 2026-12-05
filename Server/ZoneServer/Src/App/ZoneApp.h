@@ -1,7 +1,7 @@
 #pragma once
 
 #include "App/ZoneConfig.h"
-#include "Data/MonsterTable.h"
+#include "Data/GameData.h"
 #include "Handler/W2ZHandler.h"
 #include "Zone/Zone.h"
 
@@ -29,7 +29,7 @@ class TimerProcessor;
 class ZoneApp
 {
 public:
-    ZoneApp(ZoneConfig config, MonsterTable monsters);
+    ZoneApp(ZoneConfig config, GameData data);
     ~ZoneApp();
 
     void Run();
@@ -53,7 +53,7 @@ private:
     ZoneConfig _config;
 
     // 몬스터 자리(MonsterSpawner)가 행의 주소를 들고 있으므로 존(_zones)보다 먼저 선언한다 -- 존보다 늦게 파괴된다.
-    MonsterTable _monsters;
+    GameData _data;
 
     // 존 서버는 클라이언트를 직접 accept 하지 않아서 Listener 가 없다 -- 나가는 연결뿐이다.
     Core::Service _network;

@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Data/MonsterTable.h"
 
+#include "Data/ZoneTable.h"
+
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
@@ -44,17 +46,17 @@ namespace
     }
 }
 
-MonsterTable MonsterTable::Load(const std::string& monstersPath, const std::string& spawnsPath)
+MonsterTable MonsterTable::Load(const std::string& monstersPath, const std::string& spawnsPath, const ZoneTable& zones)
 {
-    return Build(Core::CsvFile::Load(monstersPath), Core::CsvFile::Load(spawnsPath));
+    return Build(Core::CsvFile::Load(monstersPath), Core::CsvFile::Load(spawnsPath), zones);
 }
 
-MonsterTable MonsterTable::Parse(const std::string_view monstersCsv, const std::string_view spawnsCsv)
+MonsterTable MonsterTable::Parse(const std::string_view monstersCsv, const std::string_view spawnsCsv, const ZoneTable& zones)
 {
-    return Build(Core::CsvFile::Parse(monstersCsv, "monsters.csv"), Core::CsvFile::Parse(spawnsCsv, "spawns.csv"));
+    return Build(Core::CsvFile::Parse(monstersCsv, "monsters.csv"), Core::CsvFile::Parse(spawnsCsv, "spawns.csv"), zones);
 }
 
-MonsterTable MonsterTable::Build(const Core::CsvFile& monsters, const Core::CsvFile& spawns)
+MonsterTable MonsterTable::Build(const Core::CsvFile& monsters, const Core::CsvFile& spawns, const ZoneTable& zones)
 {
     MonsterTable table;
 
@@ -85,6 +87,10 @@ MonsterTable MonsterTable::Build(const Core::CsvFile& monsters, const Core::CsvF
     for (const auto& row : spawns.Rows())
     {
         const auto zoneId = Common::ZoneId{static_cast<uint32_t>(row.Int("zone", 1, 10'000))};
+        if (!zones.Find(zoneId))
+        {
+            Fail(std::format("{} zones.csv 에 없는 존 {}", row.Where("zone"), zoneId.Value()));
+        }
         const auto id = static_cast<Common::MonsterTemplateId>(row.Int("monster", 1, 255));
         const auto* const spec = table.Find(id);
         if (!spec)

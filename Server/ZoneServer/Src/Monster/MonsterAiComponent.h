@@ -127,6 +127,17 @@ public:
     // 맞았다. 다음 틱에 대상이 없으면 이 사람을 쫓는다.
     void OnAttacked(const Common::UnitId attacker) noexcept { _aggro = attacker; }
 
+    // pack 동료가 같이 치자고 불렀다. 맞은 사람·쫓는 대상이 없고 집으로 돌아가는 중도 아닐 때만 받는다 -- 같은 틱에 맞았으면
+    // 때린 사람이 먼저고, 이미 싸우는 몬스터가 묵은 부름을 들고 있다가 나중에 엉뚱한 대상을 쫓지 않게. 부름으로 잡은 대상은
+    // 다시 부르지 않는다(한 단계만).
+    void OnCalledForHelp(const Common::UnitId target) noexcept
+    {
+        if (!_aggro.IsValid() && !_target.IsValid() && !_returning)
+        {
+            _called = target;
+        }
+    }
+
     [[nodiscard]] Common::Position GetHome() const noexcept { return _home; }
     [[nodiscard]] Common::UnitId GetTarget() const noexcept { return _target; }
     [[nodiscard]] const MonsterSpec& GetSpec() const noexcept { return _spec; }
@@ -143,6 +154,7 @@ private:
     Common::UnitId _target{};
     bool _returning{false};
     Common::UnitId _aggro{};
+    Common::UnitId _called{};   // 동료의 부름(OnCalledForHelp)
     EMonsterActivity _lastActivity{EMonsterActivity::Idle};
 
     // 방식별 상태. 쓰지 않는 방식이면 그대로 둔다.

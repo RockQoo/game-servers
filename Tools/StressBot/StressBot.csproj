@@ -15,5 +15,6 @@
   <ItemGroup>
     <Compile Include="..\..\Client\Scripts\Net\Protocol.cs" Link="Shared\Protocol.cs" />
     <Compile Include="..\..\Client\Scripts\Net\GameLink.cs" Link="Shared\GameLink.cs" />
+    <Compile Include="..\..\Client\Scripts\Net\CsvTable.cs" Link="Shared\CsvTable.cs" />
   </ItemGroup>
 </Project>

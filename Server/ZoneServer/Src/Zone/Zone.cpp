@@ -30,7 +30,8 @@ void Zone::Tick(const UnitTickContext& context)
     // 전투 2단계. 병렬 틱이 끝난 뒤 이 스레드 하나만 HP 를 깎는다. 이번 틱에 몬스터가 판정한 적중도 여기서 바로 들어간다.
     _combat.Resolve(context.now);
 
-    // pack 의 부름을 넣는다. 다음 틱에 대상이 없는 몬스터는 이 대상을 쫓는다(맞았을 때와 같은 길).
+    // pack 의 부름을 넣는다. 다음 틱에 대상이 없는 몬스터는 이 대상을 쫓는다. Resolve 뒤라 같은 틱에 맞은 몬스터는
+    // 이미 어그로가 있어 부름을 받지 않는다(때린 사람이 먼저).
     ApplyAssists();
 
     // 시체 치우기와 다시 세우기. 이번 틱에 죽은 몬스터는 아직 시체라 그대로 둔다.
@@ -540,7 +541,7 @@ void Zone::ApplyAssists()
         {
             if (auto* const ai = unit->Find<MonsterAiComponent>())
             {
-                ai->WLock()->OnAttacked(target);
+                ai->WLock()->OnCalledForHelp(target);
             }
         }
     }

@@ -9,40 +9,15 @@
 
 namespace
 {
-    // 존 하나의 크기(월드 단위). 가로세로 같은 정사각형이라 격자가 눈으로 바로 읽힌다.
-    // 시야 칸(AoiGrid::kCellSize 25)의 8배 -- 둘레 3x3(Near)이 존의 일부만 덮어야 시야 효과가 보인다.
-    constexpr float kZoneSize = 200.0f;
-
-    // 한 행에 놓는 존 개수. 2면 존 4개가 2x2 격자가 된다:
+    // "1,2" 같은 콤마 구분 zoneId 목록. 한 프로세스가 존 여러 개를 동시에 맡는다는 걸 보여주는 게 목적이라, 실행 인자
+    // 하나로 "이 프로세스가 담당할 존 목록"을 받는다. 존의 좌표 범위는 Data/zones.csv(GameData)가 정하고, 여기서는 번호만 읽는다
+    // -- 표에 없는 번호는 GameData 를 읽은 뒤 main 이 오류로 멈춘다.
     //
-    //     y:[200,400)   존 1   존 2
-    //     y:[0,200)     존 3   존 4
-    //                   x:[0,200)  x:[200,400)
-    //
-    // 이 값을 바꾸면 배치가 바뀐다(1이면 세로 한 줄, 4면 가로 한 줄). 클라이언트와 테스트
-    // 도구도 같은 값을 갖고 있어야 화면의 격자와 실제 핸드오프 지점이 맞는다.
-    constexpr uint32_t kZonesPerRow = 2;
-
-    // 격자의 행 개수. 행 0을 화면 위쪽(y가 큰 쪽)에 놓으려면 전체 높이를 알아야 해서 필요하다
-    // -- 이 프로세스는 자기가 담당하는 존만 알기 때문에(예: "1,2") 전체 배치를 인자에서 알아낼
-    // 수 없다. zoneId를 이 격자 밖으로 늘리려면(존 5 이상) 이 값을 같이 올려야 하고, 안 올리면
-    // ParseZoneList가 그 존을 거부한다(월드 밖에 존을 만들어 조용히 어긋나는 것보다 낫다).
-    constexpr uint32_t kZoneRows = 2;
-
-    // "1,2" 같은 콤마 구분 zoneId 목록을 파싱해 ZoneDef 목록으로 만든다. 한 프로세스가 zoneId
-    // 여러 개를 동시에 호스팅할 수 있다는 걸 보여주는 게 목적이라, 실행 인자 하나로 "이
-    // 프로세스가 담당할 존 목록"을 그대로 config로 넘긴다.
-    //
-    // 좌표는 zoneId에서 계산한다(격자 규칙). 나중에 크기·위치가 불규칙한 배치가 필요해지면 이
-    // 함수만 CSV 로더로 바꾸면 되고, 아래 계층(Def를 그대로 들고 다니는 구조)은 그대로다.
-    //
-    // **zoneId는 1부터 시작한다.** 0을 비워두는 이유는 "존 없음/미배정"을 값 하나로 나타낼
-    // 자리가 필요하기 때문이다 -- 클라이언트는 입장 전 zoneId를 0으로 들고 있고, World도
-    // 라우팅 대상을 못 찾은 상태를 0으로 구분할 수 있다. 0을 유효한 존으로 쓰면 "0번 존에
-    // 있다"와 "아직 아무 존에도 없다"가 같은 값이 된다.
+    // **zoneId는 1부터 시작한다.** 0을 비워두는 이유는 "존 없음/미배정"을 값 하나로 나타낼 자리가 필요하기 때문이다 --
+    // 클라이언트는 입장 전 zoneId를 0으로 들고 있고, World도 라우팅 대상을 못 찾은 상태를 0으로 구분한다.
     struct ZoneListParseResult
     {
-        std::vector<ZoneDef> zones;
+        std::vector<Common::ZoneId> zoneIds;
         // 무시한 인자 토큰. 로거 초기화가 파싱보다 뒤라서(로그 파일명이 존 목록으로 정해진다)
         // 여기서 바로 못 찍고, main이 초기화 후에 경고로 남긴다.
         std::vector<std::string> rejectedTokens;
@@ -62,39 +37,15 @@ namespace
 
             // **예외를 던지지 않는 파싱을 쓴다.** 이 함수는 로거 초기화와 try 블록보다 앞에서
             // 불려서, std::stoul 이 "abc"·범위 초과에 던지면 이유 없이 프로세스가 죽는다.
-            // 토큰 전체가 숫자여야 한다("1x"도 거부).
+            // 토큰 전체가 숫자여야 한다("1x"도 거부). 0 은 "존 없음" 예약값이라 거부한다.
             uint32_t zoneId = 0;
             const auto [end, errc] = std::from_chars(token.data(), token.data() + token.size(), zoneId);
-            if (errc != std::errc{} || end != token.data() + token.size())
+            if (errc != std::errc{} || end != token.data() + token.size() || zoneId == 0)
             {
                 result.rejectedTokens.push_back(token);
                 continue;
             }
-
-            if (zoneId == 0)
-            {
-                // 여기서 걸러야 격자 첫 칸을 담당하는 존이 둘(0과 1) 생기는 사고를 막는다.
-                result.rejectedTokens.push_back(token);
-                continue;
-            }
-
-            const auto index = zoneId - 1;
-            const auto column = index % kZonesPerRow;
-            const auto row = index / kZonesPerRow;
-            if (row >= kZoneRows)
-            {
-                result.rejectedTokens.push_back(token);
-                continue;
-            }
-
-            ZoneDef def{};
-            def.zoneId = Common::ZoneId{zoneId};
-            def.xMin = static_cast<float>(column) * kZoneSize;
-            def.xMax = def.xMin + kZoneSize;
-            // 행 0이 위쪽이다 -- y는 위로 증가하므로 행 번호가 커질수록 y가 작아진다.
-            def.yMax = static_cast<float>(kZoneRows - row) * kZoneSize;
-            def.yMin = def.yMax - kZoneSize;
-            result.zones.push_back(def);
+            result.zoneIds.push_back(Common::ZoneId{zoneId});
         }
         return result;
     }
@@ -122,23 +73,19 @@ int main(const int argc, char* argv[])
     }
 
     const std::string zoneIdListArg(positional.size() > 0 ? positional[0] : "1");
-    auto [zones, rejectedTokens] = ParseZoneList(zoneIdListArg);
+    auto [zoneIds, rejectedTokens] = ParseZoneList(zoneIdListArg);
     const Common::ChannelId channel{channelValue};
-    for (auto& def : zones)
-    {
-        def.channel = channel;
-    }
 
     // 로그 파일명은 이 프로세스가 담당하는 zoneId 목록으로 구분한다(예: zone_server_1_2.log).
     // 담당 존이 하나도 없으면 파일명이 "zone_server_.log"가 되어버리므로 따로 표시한다.
     std::string zoneIdSuffix;
-    for (const auto& def : zones)
+    for (const auto zoneId : zoneIds)
     {
         if (!zoneIdSuffix.empty())
         {
             zoneIdSuffix += "_";
         }
-        zoneIdSuffix += std::to_string(def.zoneId.Value());
+        zoneIdSuffix += std::to_string(zoneId.Value());
     }
     if (zoneIdSuffix.empty())
     {
@@ -157,7 +104,7 @@ int main(const int argc, char* argv[])
     for (const auto& token : rejectedTokens)
     {
         LOG.Warning(ELogCategory::Zone,
-                    "격자에 없는 zoneId라 무시했다(0은 '존 없음' 예약값, 상한은 kZonesPerRow*kZoneRows)")
+                    "숫자가 아닌 zoneId라 무시했다(0은 '존 없음' 예약값)")
             .KV("Token", token);
     }
 
@@ -173,9 +120,9 @@ int main(const int argc, char* argv[])
     //
     // zoneId를 그대로 쓰지 않는 이유: World 대역이 1번부터라, 예전처럼 zoneId를 그대로 쓰면
     // World 1번과 Zone 1번이 같은 노드 번호가 되어 조용히 같은 id를 발급한다.
-    if (!zones.empty())
+    if (!zoneIds.empty())
     {
-        const auto minZoneId = std::ranges::min(zones, {}, [](const ZoneDef& def) { return def.zoneId; }).zoneId;
+        const auto minZoneId = std::ranges::min(zoneIds);
         const auto nodeId = Common::ZoneNodeId(channel.Value(), minZoneId.Value());
         if (!nodeId)
         {
@@ -186,7 +133,7 @@ int main(const int argc, char* argv[])
         Core::Ruid::Init(*nodeId);
     }
 
-    if (zones.empty())
+    if (zoneIds.empty())
     {
         // 담당 존이 없으면 World에 등록할 것도 없어서 붙어 있어도 아무 일도 하지 않는다.
         // 조용히 도는 대신 인자 오류로 끝낸다.
@@ -199,13 +146,29 @@ int main(const int argc, char* argv[])
     {
         // 담당 존 목록만 인자로 받는다 -- 프로세스마다 달라야 하는 유일한 값이라, 그래야
         // 여러 존 프로세스가 같은 설정 파일을 공유할 수 있다.
-        auto config = LoadConfig(std::string(positional.size() > 1 ? positional[1] : "config/zone.cfg"), std::move(zones));
+        auto config = LoadConfig(std::string(positional.size() > 1 ? positional[1] : "config/zone.cfg"), {});
 
-        // 데이터 테이블이 틀리면 여기서 멈춘다(파일 이름·줄 번호가 메시지에 있다).
-        auto monsters = MonsterTable::Load(config.monstersPath, config.spawnsPath);
-        LOG.Info(ELogCategory::General, "몬스터 테이블").KV("Kinds", monsters.GetMonsterCount());
+        // 서버를 띄우기 전에 데이터 테이블을 전부 읽고 서로 맞는지 검사한다. 틀리면 여기서 던져 뜨지 않는다
+        // (파일 이름·줄 번호가 메시지에 있다).
+        auto data = GameData::Preload(config.dataDir);
+        LOG.Info(ELogCategory::General, "데이터 테이블")
+            .KV("Zones", data.Zones().Zones().size())
+            .KV("MonsterKinds", data.Monsters().GetMonsterCount());
 
-        ZoneApp app(std::move(config), std::move(monsters));
+        // 담당 존은 zones.csv 에 있어야 한다. 좌표 범위는 표에서, 채널은 실행 인자에서.
+        for (const auto zoneId : zoneIds)
+        {
+            const auto* const def = data.Zones().Find(zoneId);
+            if (!def)
+            {
+                LOG.Error(ELogCategory::Zone, "zones.csv 에 없는 존을 맡으라고 했다").KV("ZoneId", zoneId);
+                return EXIT_FAILURE;
+            }
+            config.zones.push_back(*def);
+            config.zones.back().channel = channel;
+        }
+
+        ZoneApp app(std::move(config), std::move(data));
         app.Run();
     }
     catch (const std::exception& ex)

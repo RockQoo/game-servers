@@ -11,7 +11,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Server/` | Core(정적 라이브러리), Common(공유 계약), Gateway/World/Zone 서버 |
 | `Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `config/` | 서버 설정(빌드 후 실행 파일 옆으로 복사) |
-| `Data/` | 데이터 테이블 CSV(`monsters.csv`·`spawns.csv`). 서버(빌드가 `bin/.../data/`로 복사)와 클라이언트가 **같은 파일**을 읽는다 |
+| `Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`). 서버(빌드가 `bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
 | `scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`) |
 | `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
@@ -84,7 +84,12 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   Player 모델로 둔다. **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
-  `Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, 클라이언트 `ZoneLayout`과 같아야 함, F3 시야 격자 표시). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
+  `Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
+  **CSV를 읽는 곳은 모두 "읽기 → 검사 → 띄우기"다**(2026-12-05 사용자 결정): 서버는 `Data/GameData::Preload`, 클라이언트는
+  `Game/GameData.Preload`(StressBot은 `ZoneLayout.Load`)가 화면·네트워크보다 먼저 표를 전부 읽고 표 사이 참조까지 검사한다
+  (spawns의 존은 zones에, 몬스터는 monsters에, 클라이언트는 모델 파일까지). 틀리면 파일:줄과 함께 종료 코드 1로 뜨지 않는다.
+  존 배치는 `Data/zones.csv`(id·column·row·size, 행 0이 위쪽, 빈 칸 없는 격자, 한 변은 시야 칸 25의 배수) → 서버 `Data/ZoneTable`,
+  클라이언트 `Net/ZoneLayout`(Protocol.cs). 실행 인자 담당 존("1,2")도 zones.csv에 있어야 한다. 표를 늘리면 GameData에 읽기·참조 검사를 더한다.
   종류는 `Data/monsters.csv` 한 줄 = `MonsterSpec` 하나(id = `Common::MonsterTemplateId`, 수치·공격·드롭). `Data/MonsterTable`이 기동 때 읽고(틀린 값은
   `Core::CsvFile`이 파일·줄 번호와 함께 던져 기동을 멈춘다) `ZoneApp`이 존보다 오래 들고 있다(`MonsterSpawner`가 행 주소를 든다). id는 출현 통지의
   `variant`로 가고 클라이언트 `Game/MonsterTable.cs`가 같은 csv에서 이름·모델·키를 고른다. 서버가 안 쓰는 열(key·name·model·height)은 서버가 무시한다.

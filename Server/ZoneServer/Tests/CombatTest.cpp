@@ -3,6 +3,7 @@
 #include <set>
 
 #include "Data/MonsterTable.h"
+#include "Data/ZoneTable.h"
 #include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
@@ -290,6 +291,73 @@ namespace
         EXPECT_EQ(ai->GetLastActivity(), EMonsterActivity::Chase);
     }
 
+    // 리뷰 C1-01: 같은 틱에 맞기도 하고 동료의 부름도 받으면, 부름이 자기를 때린 사람을 덮지 않는다(맞은 쪽이 먼저).
+    TEST_F(AttackTest, BeingHitWinsOverAPackCallInTheSameTick)
+    {
+        const auto attacker = AddPlayer(1, 50.0f, 50.0f);
+        const auto called = AddPlayer(2, 90.0f, 90.0f);      // 동료가 부른 대상(멀리)
+        const auto monster = AddMonster(100, 65.0f, 50.0f);   // 15 떨어짐: 원거리 사거리 안, 어그로 반경 밖
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});
+
+        ASSERT_TRUE(Request(*attacker, monster->GetUnitId(), ESkill::Ranged, start));
+        _zone.RequestAssist(monster->GetUnitId(), called->GetUnitId());
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});   // 적용(어그로) + 부름
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});   // AI 가 대상을 고른다
+
+        EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetTarget(), attacker->GetUnitId());
+    }
+
+    // 리뷰 C1-02: 부름은 한 단계만. 부름을 받고 쫓기 시작한 몬스터는 다시 부르지 않는다(반경을 넘어 줄줄이 퍼지지 않게).
+    TEST_F(AttackTest, PackCallReachesOnlyOneHop)
+    {
+        auto pack = kMonsterSpec;
+        pack.ai = EMonsterAi::Pack;
+        const auto addPack = [&](const int64_t id, const float x)
+        {
+            auto monster = std::make_shared<Monster>(UnitId{id}, Common::ZoneId{1}, Common::Position{x, 50.0f}, pack);
+            _zone.Units().AddUnit(monster);
+            return monster;
+        };
+        const auto player = AddPlayer(1, 42.0f, 50.0f);   // 첫째만 어그로 반경(12) 안
+        const auto first = addPack(100, 50.0f);
+        const auto second = addPack(101, 65.0f);          // 첫째에서 15: 부름 반경(20) 안
+        const auto third = addPack(102, 80.0f);           // 첫째에서 30: 밖, 둘째에서 15
+        const auto targetOf = [](const Monster& monster) { return monster.Get<MonsterAiComponent>().RLock()->GetTarget(); };
+
+        const auto start = Clock::now();
+        for (int32_t tick = 0; tick < 5; ++tick)
+        {
+            _zone.Tick(UnitTickContext{0, 0.1f, start + tick * 100ms, &_zone});
+        }
+
+        EXPECT_EQ(targetOf(*first), player->GetUnitId());
+        EXPECT_EQ(targetOf(*second), player->GetUnitId()) << "부름을 받았다";
+        EXPECT_FALSE(targetOf(*third).IsValid()) << "부름을 받은 둘째는 다시 부르지 않는다";
+    }
+
+    // 리뷰 C1-07: 보스 광역 공격은 원거리 칸을 빌려 쓴다. 보스의 평소 공격(근거리 칸)과 쿨다운이 섞이지 않는다.
+    TEST_F(AttackTest, EnragedBossSlamsThenBitesOnItsOwnCooldown)
+    {
+        auto boss = kMonsterSpec;
+        boss.ai = EMonsterAi::Boss;
+        const auto player = AddPlayer(1, 53.0f, 50.0f);   // 3: 광역(8)·근거리 사거리(5) 안
+        auto monster = std::make_shared<Monster>(UnitId{100}, Common::ZoneId{1}, Common::Position{50.0f, 50.0f}, boss);
+        _zone.Units().AddUnit(monster);
+
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});   // 편입
+        (void)monster->Get<CombatComponent>().WLock()->TakeDamage(boss.maxHp / 2 + 1, start);   // HP 절반 아래
+
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
+        EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetLastActivity(), EMonsterActivity::Slam);
+        EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp - boss.bite.damage) << "광역 공격 피해 = 기본 공격";
+
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});   // 광역은 쿨다운 -> 평소 공격(광폭화 x1.5)
+        EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetLastActivity(), EMonsterActivity::Attack);
+        EXPECT_EQ(HpOf(*player), Common::kPlayerMaxHp - boss.bite.damage - boss.bite.damage * 3 / 2);
+    }
+
     // 피격은 Near(3x3)에만, 죽인 한 방은 Far(5x5 테두리)까지 간다.
     TEST_F(AttackTest, FarObserversSeeOnlyTheKillingHit)
     {
@@ -359,7 +427,7 @@ namespace
             "1,40,20,8,25,4,1200,4,3,Feather\n"
             "2,60,18,12,35,5,1500,8,6,Fur\n"
             "3,120,14,14,40,6,2000,15,12,Claw\n",
-            "zone,monster,count\n1,1,1\n1,2,1\n1,3,1\n");
+            "zone,monster,count\n1,1,1\n1,2,1\n1,3,1\n", ZoneTable::Parse("id,column,row,size\n1,0,0,200\n"));
         _zone.SpawnMonsters(table.SpawnListFor(Common::ZoneId{1}));
         const auto& spawner = _zone.Spawner();
         ASSERT_EQ(spawner.GetSlotCount(), 3u);

@@ -20,9 +20,9 @@ namespace
     constexpr int32_t kTimerLaneCount = 1;
 }
 
-ZoneApp::ZoneApp(ZoneConfig config, MonsterTable monsters)
+ZoneApp::ZoneApp(ZoneConfig config, GameData data)
     : _config(std::move(config))
-    , _monsters(std::move(monsters))
+    , _data(std::move(data))
     , _network(_config.ioThreadCount)
 {
 }
@@ -75,7 +75,7 @@ void ZoneApp::InitProducers()
         runtime.zone = std::make_shared<Zone>(def, *runtime.worldLink);
         runtime.zone->SetFarMoveTicks(_config.farMoveTicks);
         runtime.zone->SetGhostEnabled(_config.ghostRoute != ZoneConfig::EGhostRoute::Off);
-        runtime.zone->SpawnMonsters(_monsters.SpawnListFor(def.zoneId));
+        runtime.zone->SpawnMonsters(_data.Monsters().SpawnListFor(def.zoneId));
         runtime.handler = std::make_unique<W2ZHandler>(def, *runtime.worldLink);
 
         // **담당 존마다 처리기가 네 벌이다.** 프로세서 객체의 소유권은 레인으로 넘어가고,

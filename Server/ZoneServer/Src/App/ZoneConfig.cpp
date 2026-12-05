@@ -32,8 +32,7 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     config.farMoveTicks = static_cast<uint32_t>(std::clamp(
         file.GetSize("intervals.far_move_ticks", config.farMoveTicks), size_t{1}, size_t{100}));
 
-    config.monstersPath = file.GetString("data.monsters", config.monstersPath);
-    config.spawnsPath = file.GetString("data.spawns", config.spawnsPath);
+    config.dataDir = file.GetString("data.dir", config.dataDir);
 
     // 모르는 값은 기동을 멈춘다 -- 조용히 꺼진 채로 벤치를 돌리면 비교가 틀린다.
     const auto ghostRoute = file.GetString("ghost.route", "world");

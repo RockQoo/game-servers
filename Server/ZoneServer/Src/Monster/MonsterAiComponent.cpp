@@ -127,7 +127,9 @@ namespace
             const auto self = _self.GetPosition();
             for (const auto& unit : _zone.Aoi()->Near(_self.GetUnitId()))
             {
-                if (unit->GetType() != Unit::EType::Monster || unit->GetVariant() != _self.GetVariant() || unit->IsDead())
+                // Near 는 자기를 포함한다 -- 자기는 이미 대상이 있어 부름을 버리지만, 잠금 한 번을 아끼려고 건너뛴다.
+                if (unit.get() == &_self || unit->GetType() != Unit::EType::Monster || unit->GetVariant() != _self.GetVariant() ||
+                    unit->IsDead())
                 {
                     continue;
                 }
@@ -204,8 +206,6 @@ namespace
     constexpr float kFleeHpRatio = 0.3f;
     constexpr float kFleeSeconds = 3.0f;
     constexpr float kFleeSpeedRatio = 1.3f;
-    // 도망은 줄(leash)의 이 비율 안에서만 -- 밖으로 뛰면 줄이 끊겨 싸움을 버리고 집으로 가 버린다. 끝에 닿으면 그 자리에서 버틴다.
-    constexpr float kFleeLeashRatio = 0.8f;
 
     // patrol: 집 둘레 사각형의 반 변, 순찰 속도 비율.
     constexpr float kPatrolHalfSize = 12.0f;
@@ -217,6 +217,10 @@ namespace
     constexpr float kEnrageCooldownRatio = 0.6f;
     constexpr float kEnrageDamageRatio = 1.5f;
     constexpr Common::SkillSpec kSlamShape{8.0f, 6000, 0};
+
+    // 물러나기(ranged)·도망(coward)은 줄(leash)의 이 비율 안에서만 -- 밖으로 가면 줄이 끊겨 싸움을 버리고 집으로 가 버린다.
+    // 끝에 닿으면 그 자리에서 버틴다.
+    constexpr float kRetreatLeashRatio = 0.8f;
 
     // from 에서 away 반대쪽으로 maxStep 만큼.
     [[nodiscard]] Common::Position StepAway(const Common::Position from, const Common::Position away, const float maxStep) noexcept
@@ -250,8 +254,8 @@ const Bt::Node<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(const E
         };
 
         // ── 대상 ──
-        // 지금 대상이 살아 있으면 그대로, 없으면 때린 사람, 그것도 없으면 주변에서 가장 가까운 플레이어.
-        // pack 은 대상을 **새로** 잡은 순간 주변 같은 종류를 부른다(같은 대상을 쫓는 동안은 다시 부르지 않는다).
+        // 지금 대상이 살아 있으면 그대로, 없으면 때린 사람 > 동료의 부름 > 주변에서 가장 가까운 플레이어.
+        // pack 은 대상을 **스스로 새로** 잡은 순간 주변 같은 종류를 부른다(같은 대상을 쫓는 동안·부름으로 잡은 대상은 다시 부르지 않는다).
         const Node keepOrFindTarget = [](Context& c)
         {
             auto& ai = c.ai;
@@ -259,6 +263,7 @@ const Bt::Node<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(const E
             {
                 // 돌아가는 동안 맞은 것은 버린다 -- 집에 닿은 뒤에 예전 원한으로 다시 뛰쳐나가지 않게.
                 ai._aggro = {};
+                ai._called = {};
                 return EStatus::Failure;
             }
 
@@ -281,14 +286,35 @@ const Bt::Node<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(const E
                 return EStatus::Success;
             }
             ai._target = {};
+            ai._fleeLeft = 0.0f;   // 도망은 그 대상과의 싸움 안에서만. 다음 싸움으로 넘기지 않는다
 
-            const auto nearest = [&c] { return c.world.FindNearestPlayer(c.senses.self, c.ai._spec.aggroRadius); };
-            if (tryTake(std::exchange(ai._aggro, {})) || (nearest() && tryTake(*nearest())))
+            // 가장 가까운 플레이어는 한 번만 묻는다 -- 병렬 틱이라 두 번 물으면 그 사이 떠나 빈 답이 올 수 있다.
+            const auto tryNearest = [&c, &tryTake]
             {
-                if (ai._spec.ai == EMonsterAi::Pack)
+                const auto nearest = c.world.FindNearestPlayer(c.senses.self, c.ai._spec.aggroRadius);
+                return nearest && tryTake(*nearest);
+            };
+            // 맞은 사람 > 부름 > 주변. 부름으로 잡은 대상은 다시 부르지 않는다(부름이 반경을 넘어 줄줄이 퍼지지 않게).
+            const auto callPack = [&c]
+            {
+                if (c.ai._spec.ai == EMonsterAi::Pack)
                 {
-                    c.world.CallForHelp(ai._target, kPackCallRadius);
+                    c.world.CallForHelp(c.ai._target, kPackCallRadius);
                 }
+            };
+            if (tryTake(std::exchange(ai._aggro, {})))
+            {
+                ai._called = {};
+                callPack();
+                return EStatus::Success;
+            }
+            if (tryTake(std::exchange(ai._called, {})))
+            {
+                return EStatus::Success;
+            }
+            if (tryNearest())
+            {
+                callPack();
                 return EStatus::Success;
             }
             return EStatus::Failure;
@@ -336,14 +362,18 @@ const Bt::Node<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(const E
         };
         const Node meleeFight = Bt::Selector<Context>(Bt::Sequence<Context>(inAttackRange, attackWith(Common::ESkill::Melee)), chase);
 
-        // ranged: 너무 붙으면 물러나면서 쏜다(사거리 안이라 쿨다운만 맞으면 맞는다).
+        // ranged: 너무 붙으면 물러나면서 쏜다(사거리 안이라 쿨다운만 맞으면 맞는다). 줄 끝에서는 물러나지 않고 쏜다.
         const Node tooClose = Bt::Condition<Context>([](const Context& c)
         {
             return Distance(c.senses.self, c.target.position) < c.ai._spec.bite.range * kRangedKeepAwayRatio;
         });
         const Node backAway = [](Context& c)
         {
-            c.world.MoveTo(StepAway(c.senses.self, c.target.position, c.MaxStep()));
+            const auto next = StepAway(c.senses.self, c.target.position, c.MaxStep());
+            if (Distance(next, c.ai._home) <= c.ai._spec.leashRadius * kRetreatLeashRatio)
+            {
+                c.world.MoveTo(next);
+            }
             c.world.Attack(c.ai._target, Common::ESkill::Ranged, c.ai._spec.bite);
             c.activity = EMonsterActivity::Attack;
             return EStatus::Running;
@@ -365,7 +395,7 @@ const Bt::Node<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(const E
         const Node flee = [](Context& c)
         {
             const auto next = StepAway(c.senses.self, c.target.position, c.MaxStep() * kFleeSpeedRatio);
-            if (Distance(next, c.ai._home) <= c.ai._spec.leashRadius * kFleeLeashRatio)
+            if (Distance(next, c.ai._home) <= c.ai._spec.leashRadius * kRetreatLeashRatio)
             {
                 c.world.MoveTo(next);
             }

@@ -9,10 +9,12 @@ namespace Core
     class CsvFile;
 }
 
+class ZoneTable;
+
 // 몬스터 데이터 테이블 두 장. 서버와 클라이언트가 **같은 파일**을 읽는다(클라이언트는 id 로 이름·모델·키를 고른다).
 //
 //   Data/monsters.csv  -- 종류마다 한 줄: id, 수치(hp·speed·aggro·leash), 공격(range·cooldown_ms·damage), 드롭(gold·drop_item)
-//   Data/spawns.csv    -- 존마다 무엇을 몇 마리: zone, monster(id), count
+//   Data/spawns.csv    -- 존마다 무엇을 몇 마리: zone(zones.csv 의 id), monster(monsters.csv 의 id), count
 //
 // 서버가 안 쓰는 열(key·name·model·height)은 읽지 않는다. 틀린 값은 기동 때 던진다(CsvFile) -- 몬스터가 조용히 기본값으로
 // 서 있는 것보다 "monsters.csv:5 hp 0 은 1~100000 밖이다" 로 멈추는 편이 낫다.
@@ -21,8 +23,10 @@ namespace Core
 class MonsterTable final
 {
 public:
-    [[nodiscard]] static MonsterTable Load(const std::string& monstersPath, const std::string& spawnsPath);
-    [[nodiscard]] static MonsterTable Parse(const std::string_view monstersCsv, const std::string_view spawnsCsv);
+    // spawns.csv 의 존은 zones 에 있어야 한다(없으면 던진다). zones 는 읽을 때만 보고 들고 있지 않는다.
+    [[nodiscard]] static MonsterTable Load(const std::string& monstersPath, const std::string& spawnsPath, const ZoneTable& zones);
+    [[nodiscard]] static MonsterTable Parse(const std::string_view monstersCsv, const std::string_view spawnsCsv,
+                                            const ZoneTable& zones);
 
     MonsterTable(MonsterTable&&) noexcept = default;
     MonsterTable& operator=(MonsterTable&&) noexcept = default;
@@ -42,7 +46,7 @@ public:
 private:
     MonsterTable() = default;
 
-    [[nodiscard]] static MonsterTable Build(const Core::CsvFile& monsters, const Core::CsvFile& spawns);
+    [[nodiscard]] static MonsterTable Build(const Core::CsvFile& monsters, const Core::CsvFile& spawns, const ZoneTable& zones);
 
     struct SpawnRow
     {

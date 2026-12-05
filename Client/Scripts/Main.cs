@@ -66,8 +66,11 @@ public partial class Main : Node
     public Theme Theme { get; private set; } = null!;
     public ModelLibrary Models { get; } = new();
 
+    /// <summary>데이터 테이블(서버와 같은 <c>Data/*.csv</c>). <see cref="_Ready"/>에서 화면보다 먼저 읽는다.</summary>
+    public GameData Data { get; private set; } = null!;
+
     /// <summary>몬스터 이름·모델·키. 서버와 같은 <c>Data/monsters.csv</c>.</summary>
-    public MonsterTable Monsters { get; } = MonsterTable.Load(MonsterTable.DefaultPath);
+    public MonsterTable Monsters => Data.Monsters;
     public ClientOptions Options { get; private set; } = null!;
     public GameLink? Link { get; private set; }
 
@@ -81,6 +84,20 @@ public partial class Main : Node
     {
         Theme = UiKit.CreateTheme();
         Options = ClientOptions.Parse(OS.GetCmdlineUserArgs());
+
+        // 화면을 띄우기 전에 데이터 테이블을 전부 읽고 검사한다. 틀리면 파일:줄을 남기고 끝낸다(서버와 같다).
+        try
+        {
+            Data = GameData.Preload(GameData.DefaultDir);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            GD.PushError($"데이터 테이블 오류: {ex.Message}");
+            Log($"데이터 테이블 오류: {ex.Message}");
+            GetTree().Quit(1);
+            return;
+        }
+
         ShowLogin(string.Empty);
     }
 

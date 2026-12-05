@@ -474,38 +474,113 @@ public static class ErrorText
 }
 
 /// <summary>
-/// 존 격자. <b>서버가 알려주지 않고 같은 규칙을 복제한 값이다</b>: 서버 <c>Server/ZoneServer/Src/main.cpp</c>의
-/// <c>kZoneSize</c>·<c>kZonesPerRow</c>·<c>kZoneRows</c>와 같아야 화면의 경계와 실제 핸드오프 지점이 맞는다.
+/// 존 격자. 저장소 <c>Data/zones.csv</c>를 <b>서버(ZoneServer <c>ZoneTable</c>)와 같은 규칙으로</b> 읽는다 -- 같은 파일이라 화면의
+/// 경계와 실제 핸드오프 지점이 어긋나지 않는다. 쓰기 전에 <see cref="Load"/>로 한 번 읽는다(클라이언트 <c>GameData</c>, StressBot 시작).
+/// 표가 틀리면(id 겹침, 같은 칸에 두 존, 존마다 다른 한 변, 시야 칸 25 의 배수가 아닌 한 변, 격자의 빈 칸) 던진다.
 /// <code>
-///   y:[100,200)   존 1   존 2
-///   y:[0,100)     존 3   존 4
-///                 x:[0,100)  x:[100,200)
+///   y:[200,400)   존 1   존 2      (행 0 이 위쪽)
+///   y:[0,200)     존 3   존 4
+///                 x:[0,200)  x:[200,400)
 /// </code>
 /// </summary>
 public static class ZoneLayout
 {
-    public const float ZoneSize = 200.0f;
-    public const int ZonesPerRow = 2;
-    public const int ZoneRows = 2;
-    public const uint FirstZoneId = 1;
-    public const int ZoneCount = ZonesPerRow * ZoneRows;
-    public const float WorldMaxX = ZoneSize * ZonesPerRow;
-    public const float WorldMaxY = ZoneSize * ZoneRows;
+    /// <summary>서버 <c>AoiGrid::kCellSize</c>. 한 변은 이 배수여야 시야 칸이 존 경계에서 잘리지 않는다.</summary>
+    public const float AoiCellSize = 25.0f;
 
-    public static bool IsValid(uint zoneId) => zoneId >= FirstZoneId && zoneId < FirstZoneId + ZoneCount;
+    private static Dictionary<uint, Zone> zones_ = [];
+    private static uint[,] grid_ = new uint[0, 0];
 
-    /// <summary>좌표가 속한 존. 행 0이 위쪽이라 y가 큰 쪽이 작은 번호다.</summary>
+    public readonly record struct Zone(uint Id, string Name, int Column, int Row);
+
+    public static float ZoneSize { get; private set; }
+    public static int ZonesPerRow { get; private set; }
+    public static int ZoneRows { get; private set; }
+    public static int ZoneCount => zones_.Count;
+    public static float WorldMaxX => ZoneSize * ZonesPerRow;
+    public static float WorldMaxY => ZoneSize * ZoneRows;
+
+    /// <summary>존 id 오름차순.</summary>
+    public static IReadOnlyList<uint> Ids { get; private set; } = [];
+
+    public static void Load(string path) => Apply(CsvTable.Load(path));
+
+    public static void Apply(CsvTable table)
+    {
+        var zones = new Dictionary<uint, Zone>();
+        var size = 0f;
+        foreach (var row in table.Rows)
+        {
+            var id = (uint)row.Int("id", 1, 10_000);
+            var zone = new Zone(id, row.Text("name"), row.Int("column", 0, 63), row.Int("row", 0, 63));
+            var zoneSize = row.Float("size", AoiCellSize, 10_000f);
+            if (zones.ContainsKey(id))
+            {
+                throw new InvalidDataException($"{row.Where("id")} 존 {id} 이 겹친다");
+            }
+
+            if (zones.Values.FirstOrDefault(other => other.Column == zone.Column && other.Row == zone.Row) is { Id: > 0 } same)
+            {
+                throw new InvalidDataException($"{row.Where("column")} 칸 ({zone.Column},{zone.Row}) 에 존 {same.Id} 이 이미 있다");
+            }
+
+            if (size != 0f && zoneSize != size)
+            {
+                throw new InvalidDataException($"{row.Where("size")} 한 변 {zoneSize} 이 다른 존의 {size} 와 다르다");
+            }
+
+            if (zoneSize % AoiCellSize != 0f)
+            {
+                throw new InvalidDataException($"{row.Where("size")} 한 변 {zoneSize} 이 시야 칸 {AoiCellSize} 의 배수가 아니다");
+            }
+
+            size = zoneSize;
+            zones[id] = zone;
+        }
+
+        if (zones.Count == 0)
+        {
+            throw new InvalidDataException($"{table.Name} 에 존이 하나도 없다");
+        }
+
+        var columns = zones.Values.Max(zone => zone.Column) + 1;
+        var rows = zones.Values.Max(zone => zone.Row) + 1;
+        if (zones.Count != columns * rows)
+        {
+            throw new InvalidDataException($"{table.Name} 격자 {columns}x{rows} 에 빈 칸이 있다(존 {zones.Count}개)");
+        }
+
+        var grid = new uint[columns, rows];
+        foreach (var zone in zones.Values)
+        {
+            grid[zone.Column, zone.Row] = zone.Id;
+        }
+
+        zones_ = zones;
+        grid_ = grid;
+        ZoneSize = size;
+        ZonesPerRow = columns;
+        ZoneRows = rows;
+        Ids = [.. zones.Keys.Order()];
+    }
+
+    public static bool IsValid(uint zoneId) => zones_.ContainsKey(zoneId);
+
+    /// <summary>존 이름(zones.csv 의 name). 모르는 존이면 번호.</summary>
+    public static string NameOf(uint zoneId) => zones_.TryGetValue(zoneId, out var zone) ? zone.Name : $"존 {zoneId}";
+
+    /// <summary>좌표가 속한 존. 행 0이 위쪽이라 y가 큰 쪽이 행 0 이다. 월드 밖 좌표는 가장 가까운 칸.</summary>
     public static uint ZoneIdOf(float x, float y)
     {
         var column = Math.Clamp((int)(x / ZoneSize), 0, ZonesPerRow - 1);
         var row = Math.Clamp(ZoneRows - 1 - (int)(y / ZoneSize), 0, ZoneRows - 1);
-        return FirstZoneId + (uint)((row * ZonesPerRow) + column);
+        return grid_[column, row];
     }
 
     public static (int Column, int Row) CellOf(uint zoneId)
     {
-        var index = (int)(zoneId - FirstZoneId);
-        return (index % ZonesPerRow, index / ZonesPerRow);
+        var zone = zones_[zoneId];
+        return (zone.Column, zone.Row);
     }
 
     public static float MinXOf(uint zoneId) => CellOf(zoneId).Column * ZoneSize;

@@ -191,12 +191,12 @@ public partial class Hud : CanvasLayer
         public override void _Draw()
         {
             var cell = Size.X / ZoneLayout.ZonesPerRow;
-            for (var zoneId = ZoneLayout.FirstZoneId; zoneId < ZoneLayout.FirstZoneId + ZoneLayout.ZoneCount; zoneId++)
+            foreach (var zoneId in ZoneLayout.Ids)
             {
                 var (column, row) = ZoneLayout.CellOf(zoneId);
                 var rect = new Rect2(column * cell, row * cell, cell, cell);
                 var current = world.Entered && zoneId == world.ZoneId;
-                DrawRect(rect, Fill[(zoneId - ZoneLayout.FirstZoneId) % Fill.Length].Lightened(current ? 0.25f : 0f));
+                DrawRect(rect, Fill[(zoneId - 1) % Fill.Length].Lightened(current ? 0.25f : 0f));
                 DrawString(UiKit.Font, rect.Position + new Vector2(8, 22), $"{zoneId}", fontSize: 18,
                     modulate: new Color(1, 1, 1, current ? 0.95f : 0.5f));
             }

@@ -11,6 +11,17 @@ using StressBot;
 // 멈춤(교착 의심): 움직이는 봇이 서버의 이동 확인을 --stall 초 넘게 못 받으면 STALL 로 찍는다. 그때 서버 덤프를 뜬다.
 var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+// 존 격자는 서버·클라이언트와 같은 Data/zones.csv 에서 읽는다. 틀리거나 없으면 봇을 띄우지 않는다.
+try
+{
+    GameClient.Net.ZoneLayout.Load(Path.Combine(options.DataDir, "zones.csv"));
+}
+catch (InvalidDataException ex)
+{
+    Console.Error.WriteLine($"[stress] 데이터 테이블 오류: {ex.Message}");
+    return 1;
+}
 Console.WriteLine($"[stress] 서버 {options.Server}, 봇 {options.Bots}개, {options.Duration}초, 접두사 {options.Prefix}, 초당 접속 {options.RampPerSecond}");
 
 // 끝낼 때는 두 단계다: 새 요청을 멈추고(stopActing) 2초 동안 남은 결과를 받은 뒤 연결을 닫는다(stop).
@@ -103,7 +114,7 @@ namespace StressBot
 {
     public sealed record Options(
         string Server, int Bots, int Duration, string Prefix, string Password, double RampPerSecond,
-        double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat)
+        double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir)
     {
         public static Options Parse(string[] args)
         {
@@ -121,7 +132,26 @@ namespace StressBot
                 double.Parse(Value("report", "5")),
                 double.Parse(Value("stall", "3")),
                 double.Parse(Value("cross", "0.2")),
-                !args.Contains("--no-chat"));
+                !args.Contains("--no-chat"),
+                Value("data", FindDataDir()));
+        }
+
+        // 저장소 Data/. 지금 폴더나 실행 파일 폴더에서 위로 올라가며 찾는다(dotnet run 은 저장소 뿌리에서, exe 는 bin 아래에서 뜬다).
+        private static string FindDataDir()
+        {
+            foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+            {
+                for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
+                {
+                    var candidate = Path.Combine(dir.FullName, "Data");
+                    if (File.Exists(Path.Combine(candidate, "zones.csv")))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            return "Data";
         }
     }
 }

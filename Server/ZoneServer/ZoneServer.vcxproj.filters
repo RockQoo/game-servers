@@ -94,7 +94,13 @@
     <ClInclude Include="Src\Zone\AoiGrid.h">
       <Filter>Zone</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Data\GameData.h">
+      <Filter>Data</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Data\MonsterTable.h">
+      <Filter>Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Data\ZoneTable.h">
       <Filter>Data</Filter>
     </ClInclude>
     <ClInclude Include="Src\Monster\BehaviorTree.h">
@@ -199,7 +205,13 @@
     <ClCompile Include="Src\Zone\CombatResolver.cpp">
       <Filter>Zone</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Data\GameData.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Data\MonsterTable.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Data\ZoneTable.cpp">
       <Filter>Data</Filter>
     </ClCompile>
     <ClCompile Include="Src\Zone\MonsterSpawner.cpp">

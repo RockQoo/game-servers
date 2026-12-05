@@ -857,7 +857,7 @@ public partial class WorldScreen : Node, IPacketScreen
             Position = new Vector3(width / 2, -0.02f, -depth / 2),
         });
 
-        for (var zoneId = ZoneLayout.FirstZoneId; zoneId < ZoneLayout.FirstZoneId + ZoneLayout.ZoneCount; zoneId++)
+        foreach (var zoneId in ZoneLayout.Ids)
         {
             var (cx, cy) = ZoneLayout.CenterOf(zoneId);
             var center = ToWorld(cx, cy);
@@ -866,7 +866,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 Mesh = new PlaneMesh { Size = new Vector2(size, size) },
                 MaterialOverride = new StandardMaterial3D
                 {
-                    AlbedoColor = ZoneColors[(zoneId - ZoneLayout.FirstZoneId) % ZoneColors.Length],
+                    AlbedoColor = ZoneColors[(zoneId - 1) % ZoneColors.Length],
                     Roughness = 1,
                 },
                 Position = center,

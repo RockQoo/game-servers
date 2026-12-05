@@ -1,12 +1,20 @@
 #include <gtest/gtest.h>
 
 #include "Data/MonsterTable.h"
+#include "Data/ZoneTable.h"
 
 #include "Server/Core/Src/Base/CoreException.h"
 
 namespace
 {
     using Common::ZoneId;
+
+    // 2x2 = 존 1~4.
+    [[nodiscard]] MonsterTable ParseTables(const std::string_view monsters, const std::string_view spawns)
+    {
+        static const auto zones = ZoneTable::Parse("id,column,row,size\n1,0,0,200\n2,1,0,200\n3,0,1,200\n4,1,1,200\n");
+        return MonsterTable::Parse(monsters, spawns, zones);
+    }
 
     constexpr std::string_view kMonsters =
         "id,key,name,model,height,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n"
@@ -15,7 +23,7 @@ namespace
 
     TEST(MonsterTableTest, ReadsServerColumnsAndIgnoresClientOnlyOnes)
     {
-        const auto table = MonsterTable::Parse(kMonsters, "zone,monster,count\n");
+        const auto table = ParseTables(kMonsters, "zone,monster,count\n");
         ASSERT_EQ(table.GetMonsterCount(), 2u);
 
         const auto* const orc = table.Find(2);
@@ -35,7 +43,7 @@ namespace
 
     TEST(MonsterTableTest, SpawnListInterleavesKindsPerZone)
     {
-        const auto table = MonsterTable::Parse(kMonsters, "zone,monster,count\n1,1,3\n1,2,1\n2,2,2\n");
+        const auto table = ParseTables(kMonsters, "zone,monster,count\n1,1,3\n1,2,1\n2,2,2\n");
 
         const auto zone1 = table.SpawnListFor(ZoneId{1});
         ASSERT_EQ(zone1.size(), 4u);
@@ -50,7 +58,7 @@ namespace
 
     TEST(MonsterTableTest, SpecAddressesSurviveMovingTheTable)
     {
-        auto table = MonsterTable::Parse(kMonsters, "zone,monster,count\n1,2,1\n");
+        auto table = ParseTables(kMonsters, "zone,monster,count\n1,2,1\n");
         const auto* const before = table.SpawnListFor(ZoneId{1}).front();
         const MonsterTable moved = std::move(table);
         EXPECT_EQ(moved.SpawnListFor(ZoneId{1}).front(), before) << "MonsterSpawner 가 들고 있는 주소가 그대로다";
@@ -59,7 +67,7 @@ namespace
 
     TEST(MonsterTableTest, AiColumnPicksTheBehaviorTreeAndDefaultsToMelee)
     {
-        const auto table = MonsterTable::Parse(
+        const auto table = ParseTables(
             "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai\n"
             "1,40,20,8,25,4,1200,4,3,None,melee\n2,40,20,8,25,4,1200,4,3,None,ranged\n3,40,20,8,25,4,1200,4,3,None,coward\n"
             "4,40,20,8,25,4,1200,4,3,None,pack\n5,40,20,8,25,4,1200,4,3,None,patrol\n6,40,20,8,25,4,1200,4,3,None,boss\n",
@@ -73,7 +81,7 @@ namespace
         }
 
         // ai 열이 없는 표는 전부 melee.
-        EXPECT_EQ(MonsterTable::Parse(kMonsters, "zone,monster,count\n").Find(1)->ai, EMonsterAi::Melee);
+        EXPECT_EQ(ParseTables(kMonsters, "zone,monster,count\n").Find(1)->ai, EMonsterAi::Melee);
     }
 
     TEST(MonsterTableTest, BadRowsStopWithFileAndLine)
@@ -82,7 +90,7 @@ namespace
         {
             try
             {
-                (void)MonsterTable::Parse(monsters, spawns);
+                (void)ParseTables(monsters, spawns);
                 ADD_FAILURE() << "던지지 않았다: " << expected;
             }
             catch (const Core::CoreException& ex)
@@ -99,5 +107,7 @@ namespace
         expectThrow(kMonsters, "zone,monster,count\n1,1,40\n1,2,30\n", "64 를 넘는다");
         expectThrow("id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai\n1,40,20,8,25,4,1200,4,3,None,sniper\n",
                     "zone,monster,count\n", "monsters.csv:2 ai 모르는 ai: 'sniper'");
+        // 리뷰 C1-11: 월드에 없는 존(2x2 = 1~4 밖) 줄은 오타라 조용히 버리지 않고 멈춘다.
+        expectThrow(kMonsters, "zone,monster,count\n5,1,3\n", "spawns.csv:2 zone");
     }
 }
