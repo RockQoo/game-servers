@@ -79,6 +79,10 @@ void ZoneApp::InitProducers()
         if (const auto* const spawns = GetGameData().Get<ZoneSpawnList>(def.zoneId))
         {
             runtime.zone->SpawnMonsters(spawns->monsters);
+            for (const auto& [spec, offset] : spawns->fixed)
+            {
+                runtime.zone->SpawnMonsterAt(*spec, Common::Position{def.xMin + offset.x, def.yMin + offset.y});
+            }
         }
         runtime.handler = std::make_unique<W2ZHandler>(def, *runtime.worldLink);
 

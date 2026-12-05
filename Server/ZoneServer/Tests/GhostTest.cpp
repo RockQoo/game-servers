@@ -520,7 +520,7 @@ namespace
         sync.events = {Common::GhostEvent{UnitId{1}, Common::Position{60.0f, 50.0f}}, Common::GhostEvent{UnitId{3}, Common::Position{10.0f, 50.0f}}};
 
         // 오른쪽 존(x 100~200)은 x 50 부터 본다.
-        const auto right = Common::FilterGhostSyncFor(sync, Common::ZoneRect{100.0f, 200.0f, 0.0f, 100.0f});
+        const auto right = Common::FilterGhostSyncFor(sync, Common::ZoneRect{100.0f, 200.0f, 0.0f, 100.0f}, Common::ZoneId{2});
         ASSERT_EQ(right.units.size(), 1u);
         EXPECT_EQ(right.units.front().unit.unitId, UnitId{1});
         ASSERT_EQ(right.events.size(), 1u);
@@ -528,7 +528,7 @@ namespace
         EXPECT_EQ(right.tickSeq, 7u);
         EXPECT_EQ(right.sentAtUs, 99);
 
-        const auto farAway = Common::FilterGhostSyncFor(sync, Common::ZoneRect{300.0f, 400.0f, 0.0f, 100.0f});
+        const auto farAway = Common::FilterGhostSyncFor(sync, Common::ZoneRect{300.0f, 400.0f, 0.0f, 100.0f}, Common::ZoneId{4});
         EXPECT_TRUE(farAway.units.empty());
         EXPECT_TRUE(farAway.last) << "빈 조각도 마지막 표시는 그대로";
     }

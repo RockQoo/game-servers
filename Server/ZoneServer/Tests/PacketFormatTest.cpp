@@ -84,10 +84,12 @@ namespace
         EXPECT_EQ(ToBytes(moves), Bytes(uint16_t{2}, int64_t{5}, 1.0f, 2.0f, int64_t{9}, -3.0f, 4.5f));
         EXPECT_EQ(RoundTrip(moves).moves.size(), 2u);
 
+        // 공격 통지는 앞 25바이트(누가·누구를·기술·피해·남은 HP) 뒤에 서버가 판정에 쓴 두 위치(클라이언트 TryReadAttackPositions).
         const Z2CAttackNotify attack{.attacker = UnitId{1}, .target = UnitId{2}, .skill = ESkill::Ranged,
-                                     .damage = 30, .targetHp = 70};
+                                     .damage = 30, .targetHp = 70, .attackerAt = Position{1.5f, 2.5f},
+                                     .targetAt = Position{-3.0f, 4.0f}};
         EXPECT_EQ(ToBytes(attack), Bytes(int64_t{1}, int64_t{2}, static_cast<uint8_t>(ESkill::Ranged),
-                                         int32_t{30}, int32_t{70}));
+                                         int32_t{30}, int32_t{70}, 1.5f, 2.5f, -3.0f, 4.0f));
 
         const Z2CAttackRejected rejected{.target = UnitId{2}, .skill = ESkill::Melee, .reason = EAttackReject::OutOfRange};
         EXPECT_EQ(ToBytes(rejected), Bytes(int64_t{2}, static_cast<uint8_t>(ESkill::Melee),

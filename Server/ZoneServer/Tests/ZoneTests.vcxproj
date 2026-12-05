@@ -40,6 +40,7 @@
   <ItemGroup>
     <ClCompile Include="MailPurchaseTest.cpp" />
     <ClCompile Include="AoiGridTest.cpp" />
+    <ClCompile Include="BoundaryCombatTest.cpp" />
     <ClCompile Include="CombatTest.cpp" />
     <ClCompile Include="GameDataTest.cpp" />
     <ClCompile Include="GhostTest.cpp" />

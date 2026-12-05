@@ -21,11 +21,21 @@ struct ZoneSpawnList
     // 세울 순서대로. 여러 종류면 번갈아 섞는다(spawns.csv 에 고블린 6, 구울 4 면 고블린, 구울, 고블린, 구울, ... 고블린, 고블린)
     // -- 존을 격자로 채울 때 한 종류가 한쪽에 몰리지 않는다. 행은 MonsterTable 의 것이다.
     std::vector<const MonsterSpec*> monsters;
+
+    // 정해진 자리에 세우는 것(x·y 를 적은 줄, 한 줄 한 마리). offset 은 존 왼쪽 아래(xMin, yMin)에서 잰 거리다.
+    // 경계 바로 옆에 테스트 몹을 세우는 데 쓴다(격자 배치로는 경계 옆에 서지 않는다).
+    struct Fixed
+    {
+        const MonsterSpec* spec{};
+        Common::Position offset{};
+    };
+    std::vector<Fixed> fixed;
 };
 
 // 배치 테이블 Data/spawns.csv. 서버만 읽는다.
 //
 //   존마다 무엇을 몇 마리: zone(zones.csv 의 id), monster(monsters.csv 의 id), count
+//   x·y(열이 없거나 비면 격자 배치): 존 안의 정해진 자리(존 왼쪽 아래에서 잰 거리). 적으면 count 는 1 이어야 한다
 //
 // Load     : 줄마다 형식·범위(번호만 읽어 둔다)
 // PostLoad : 표 사이 검사 -- 존은 zones.csv 에, 몬스터는 monsters.csv 에 있어야 하고, 존 하나 합계가 kMaxPerZone 이하.
@@ -49,6 +59,7 @@ private:
         Common::ZoneId zoneId{};
         Common::MonsterTemplateId monsterId{};
         int32_t count{};
+        std::optional<Common::Position> offset;   // 정해진 자리(x·y). 없으면 격자 배치
         std::string where;   // "spawns.csv:3" -- PostLoad 의 오류 메시지용
     };
 

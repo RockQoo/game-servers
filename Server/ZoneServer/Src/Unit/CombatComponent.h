@@ -24,10 +24,13 @@ public:
 
     // autoReviveDelay: 죽은 뒤 이만큼 지나면 그 자리에서 스스로 일어난다(플레이어). 없으면 스스로 일어나지 않는다 --
     // 몬스터는 AI 가 처음 자리로 데려가 일으킨다.
-    CombatComponent(const int32_t maxHp, const std::optional<std::chrono::milliseconds> autoReviveDelay) noexcept
+    // immortal: HP 가 바닥나면 쓰러지지 않고 다시 가득 찬다(테스트 몹).
+    CombatComponent(const int32_t maxHp, const std::optional<std::chrono::milliseconds> autoReviveDelay,
+                    const bool immortal = false) noexcept
         : _maxHp(maxHp)
         , _hp(maxHp)
         , _autoReviveDelay(autoReviveDelay)
+        , _immortal(immortal)
     {
     }
 
@@ -68,6 +71,11 @@ public:
 
         const int32_t before = _hp;
         _hp = std::max(_hp - std::max(damage, 0), 0);
+        if (_hp == 0 && _immortal)
+        {
+            _hp = _maxHp;   // 쓰러지지 않고 다시 찬다. 깎인 양은 그대로 알린다
+            return Hit{before, _hp, false};
+        }
         if (_hp == 0)
         {
             _diedAt = now;   // 부활 시각의 기준
@@ -111,6 +119,7 @@ private:
     int32_t _hp;
     Clock::time_point _diedAt{};
     const std::optional<std::chrono::milliseconds> _autoReviveDelay;
+    const bool _immortal;
 
     // 기술마다 다음에 쓸 수 있는 시각.
     std::array<Clock::time_point, Common::kSkills.size()> _readyAt{};

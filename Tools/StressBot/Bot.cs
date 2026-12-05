@@ -411,7 +411,7 @@ public sealed class Bot(int index, string name, Options options)
         }
     }
 
-    private (long Id, float X, float Y, float Distance)? Nearest(UnitKind kind, float within)
+    private (long Id, float X, float Y, float Distance)? Nearest(UnitKind kind, float within, bool includeOtherZones = false)
     {
         (long, float, float, float)? best = null;
         var bestDistance = within;
@@ -422,8 +422,9 @@ public sealed class Bot(int index, string name, Options options)
                 continue;
             }
 
-            // 경계 너머(다른 존) 몬스터는 고스트라 보이기만 하고 때릴 수 없다(서버가 대상 없음으로 거절한다). 클라이언트와 같다.
-            if (kind == UnitKind.Monster && ZoneLayout.ZoneIdOf(unit.X, unit.Y) != zoneId_)
+            // 경계 너머(다른 존) 몬스터는 쫓아가지 않는다(따라가면 존을 넘는다). 때리기는 한다 -- 서버가 고스트로 판정해 그 존에
+            // 넘긴다(경계 타격). 사거리는 여유 없이 같은 값으로 거른다.
+            if (kind == UnitKind.Monster && !includeOtherZones && ZoneLayout.ZoneIdOf(unit.X, unit.Y) != zoneId_)
             {
                 continue;
             }
@@ -441,7 +442,7 @@ public sealed class Bot(int index, string name, Options options)
 
     private void TryAttack(double now)
     {
-        if (Nearest(UnitKind.Monster, Skills.RangeOf(Skill.Ranged)) is not { } target)
+        if (Nearest(UnitKind.Monster, Skills.RangeOf(Skill.Ranged), includeOtherZones: true) is not { } target)
         {
             return;
         }

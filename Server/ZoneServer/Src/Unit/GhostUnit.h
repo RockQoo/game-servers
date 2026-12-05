@@ -27,6 +27,9 @@ public:
 
     [[nodiscard]] uint8_t GetVariant() const noexcept override { return _variant; }
 
+    // 마지막 조각의 HP. 경계 너머 공격 판정(BASIC)이 "이미 쓰러졌나"를 본다.
+    [[nodiscard]] int32_t GetHp() const noexcept { return _hp.load(std::memory_order_relaxed); }
+
     void SetHp(const int32_t hp, const int32_t maxHp) noexcept
     {
         _hp.store(hp, std::memory_order_relaxed);

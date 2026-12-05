@@ -64,6 +64,8 @@ public partial class WorldScreen : Node, IPacketScreen
     private Camera3D camera_ = null!;
     private Node3D actors_ = null!;
     private AoiOverlay aoi_ = null!;
+    private CombatOverlay combat_ = null!;
+    private bool pvp_;   // P: 다른 플레이어도 공격 대상에 넣는다
     private CharacterView? mine_;
     private Hud hud_ = null!;
 
@@ -73,6 +75,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private double autoAttackAt_;
     private int attacksSent_;
     private int hits_;
+    private int hitsAcross_;   // 내가 맞힌 것 중 서버가 경계 너머(다른 존) 대상으로 판정한 것
     private int kills_;
     private int deaths_;
     private readonly SortedDictionary<byte, int> rejected_ = [];
@@ -115,6 +118,7 @@ public partial class WorldScreen : Node, IPacketScreen
         main_ = main;
         login_ = login;
         tour_ = main.Options.Tour;
+        pvp_ = main.Options.Pvp;
     }
 
     private double Now => clock_.Elapsed.TotalSeconds;
@@ -135,6 +139,8 @@ public partial class WorldScreen : Node, IPacketScreen
         BuildGround(world, main_.Models);
         aoi_ = new AoiOverlay(WorldScale) { Visible = main_.Options.Aoi };
         world.AddChild(aoi_);
+        combat_ = new CombatOverlay(WorldScale);
+        world.AddChild(combat_);
         actors_ = new Node3D();
         world.AddChild(actors_);
         camera_ = new Camera3D { Fov = 55 };
@@ -202,15 +208,21 @@ public partial class WorldScreen : Node, IPacketScreen
             case PacketId.Z2CAttackNotify:
                 if (Packets.TryReadAttack(packet.Body, out var attacker, out var target, out var damage, out var targetHp))
                 {
-                    OnAttack(attacker, target, damage, targetHp);
+                    var hasPositions = Packets.TryReadAttackPositions(packet.Body, out var skill, out var attackerAt, out var targetAt);
+                    OnAttack(attacker, target, damage, targetHp, skill, hasPositions ? (attackerAt, targetAt) : null);
                 }
 
                 break;
 
             case PacketId.Z2CAttackRejected:
-                if (Packets.TryReadAttackRejected(packet.Body, out var reason))
+                if (Packets.TryReadAttackRejected(packet.Body, out var refused, out var reason))
                 {
                     rejected_[reason] = rejected_.GetValueOrDefault(reason) + 1;
+                    if (ViewOf(refused) is { } refusedView)
+                    {
+                        combat_.ShowRejected(mine_!.Position, refusedView.Position);
+                    }
+
                     if (!tour_)
                     {
                         hud_.AddSystemLine($"서버가 공격을 거절했습니다: {RejectName(reason)}");
@@ -648,7 +660,8 @@ public partial class WorldScreen : Node, IPacketScreen
         return best;
     }
 
-    private void OnAttack(long attacker, long target, int damage, int targetHp)
+    private void OnAttack(long attacker, long target, int damage, int targetHp, Skill skill,
+                          ((float X, float Y) From, (float X, float Y) To)? server)
     {
         // 모습: 때린 쪽은 대상을 보고 공격, 맞은 쪽은 피해 숫자와 움찔(0이면 SetHp가 쓰러뜨린다).
         var attackerView = ViewOf(attacker);
@@ -665,6 +678,9 @@ public partial class WorldScreen : Node, IPacketScreen
 
         targetView?.PlayHit(damage, mine: target == myId_);
 
+        // 바닥에: 화면의 두 캐릭터 사이(흰 선)와 서버가 판정에 쓴 두 위치(초록). 어긋난 만큼이 화면과 서버의 차이다.
+        combat_.ShowAttack(attackerView?.Position, targetView?.Position, server, skill);
+
         if (attacker == myId_)
         {
             hits_++;
@@ -674,10 +690,28 @@ public partial class WorldScreen : Node, IPacketScreen
                 Main.Log($"처치 unit={target}");
             }
 
+            // 서버가 판정에 쓴 두 위치가 다른 존이면 경계 너머 타격이다(서버가 고스트로 판정해 그 존에 넘겼다).
+            var across = server is { } judgedAt && ZoneLayout.ZoneIdOf(judgedAt.To.X, judgedAt.To.Y) != ZoneLayout.ZoneIdOf(judgedAt.From.X, judgedAt.From.Y);
+            if (across)
+            {
+                hitsAcross_++;
+            }
+
             // 손으로 때릴 때만 알린다(자동 순회 중엔 줄이 너무 많다).
+            // 서버가 판정에 쓴 거리와 사거리도 같이 적는다. 경계 너머(다른 존) 대상이면 여유가 더해진다.
             if (!tour_)
             {
-                hud_.AddSystemLine(targetHp == 0 ? $"몬스터에게 {damage} 피해, 쓰러뜨렸습니다." : $"몬스터에게 {damage} 피해 (남은 HP {targetHp})");
+                var who = others_.GetValueOrDefault(target) is { Kind: UnitKind.Player } ? "플레이어" : "몬스터";
+                var judged = string.Empty;
+                if (server is { } s)
+                {
+                    var distance = MathF.Sqrt(((s.To.X - s.From.X) * (s.To.X - s.From.X)) + ((s.To.Y - s.From.Y) * (s.To.Y - s.From.Y)));
+                    judged = across
+                        ? $" · 서버 판정 거리 {distance:F1} (사거리 {Skills.RangeOf(skill):F0} + 경계 여유 {Skills.GhostRangeSlack:F0}, 존 {ZoneLayout.ZoneIdOf(s.To.X, s.To.Y)})"
+                        : $" · 서버 판정 거리 {distance:F1} (사거리 {Skills.RangeOf(skill):F0})";
+                }
+
+                hud_.AddSystemLine(targetHp == 0 ? $"{who}에게 {damage} 피해, 쓰러뜨렸습니다.{judged}" : $"{who}에게 {damage} 피해 (남은 HP {targetHp}){judged}");
             }
         }
         else if (target == myId_)
@@ -736,11 +770,13 @@ public partial class WorldScreen : Node, IPacketScreen
             return;
         }
 
-        // 경계 너머(다른 존) 몬스터는 보이기만 하고 아직 때릴 수 없다(서버가 대상 없음으로 거절한다).
+        // 경계 너머(다른 존) 대상도 때린다 -- 서버가 고스트 위치로 판정해 그 존에 넘긴다(Docs/zone-boundary-combat.html).
+        // 다른 존 대상은 서버가 사거리에 여유를 더하므로 여기서도 같이 더해 거른다. 플레이어는 PvP(P)를 켰을 때만.
         var nearest = others_
-            .Where(pair => pair.Value.Kind == UnitKind.Monster && pair.Value.Hp > 0
-                && ZoneLayout.ZoneIdOf(pair.Value.X, pair.Value.Y) == zoneId_)
-            .Select(pair => (pair.Key, Distance: MathF.Sqrt(((pair.Value.X - x_) * (pair.Value.X - x_)) + ((pair.Value.Y - y_) * (pair.Value.Y - y_)))))
+            .Where(pair => pair.Value.Hp > 0 && (pair.Value.Kind == UnitKind.Monster || (pvp_ && pair.Value.Kind == UnitKind.Player)))
+            .Select(pair => (pair.Key, pair.Value.Kind,
+                Distance: MathF.Sqrt(((pair.Value.X - x_) * (pair.Value.X - x_)) + ((pair.Value.Y - y_) * (pair.Value.Y - y_))),
+                Slack: ZoneLayout.ZoneIdOf(pair.Value.X, pair.Value.Y) == zoneId_ ? 0f : Skills.GhostRangeSlack))
             .OrderBy(candidate => candidate.Distance)
             .FirstOrDefault();
         // 키로 누른 공격(only 가 있다)은 안 나간 이유를 알린다. 자동 공격은 조용히 다음 기회를 기다린다.
@@ -749,7 +785,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             if (manual)
             {
-                hud_.AddSystemLine("보이는 몬스터가 없습니다.");
+                hud_.AddSystemLine(pvp_ ? "보이는 대상이 없습니다." : "보이는 몬스터가 없습니다. (P: 플레이어도 대상에)");
             }
 
             return;
@@ -758,12 +794,14 @@ public partial class WorldScreen : Node, IPacketScreen
         Skill[] order = only is { } fixedSkill ? [fixedSkill] : [Skill.Melee, Skill.Ranged];
         foreach (var skill in order)
         {
-            if (nearest.Distance > Skills.RangeOf(skill))
+            if (nearest.Distance > Skills.RangeOf(skill) + nearest.Slack)
             {
                 if (manual)
                 {
                     var name = skill == Skill.Melee ? "근거리" : "원거리";
-                    hud_.AddSystemLine($"{name} 사거리({Skills.RangeOf(skill):F0}) 밖입니다. 가장 가까운 몬스터까지 {nearest.Distance:F1}");
+                    var what = nearest.Kind == UnitKind.Player ? "플레이어" : "몬스터";
+                    var slack = nearest.Slack > 0 ? $" + 경계 여유 {nearest.Slack:F0}" : string.Empty;
+                    hud_.AddSystemLine($"{name} 사거리({Skills.RangeOf(skill):F0}{slack}) 밖입니다. 가장 가까운 {what}까지 {nearest.Distance:F1}");
                 }
 
                 continue;
@@ -827,7 +865,7 @@ public partial class WorldScreen : Node, IPacketScreen
             SendChat($"안녕하세요, {login_.Name}입니다");
         }
 
-        if (tour_ && now - autoAttackAt_ >= AutoAttackInterval)
+        if ((tour_ || main_.Options.Fight) && now - autoAttackAt_ >= AutoAttackInterval)
         {
             autoAttackAt_ = now;
             TryAttackNearest();
@@ -847,6 +885,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
         // 서버가 격자에 넣는 좌표는 서버가 확인한 좌표다. 아직 없으면 내 좌표로.
         aoi_.Follow(float.IsNaN(serverX_) ? x_ : serverX_, float.IsNaN(serverY_) ? y_ : serverY_);
+        combat_.Follow(mine_.Position);
         UpdateCamera(dt);
         hud_.Refresh(x_, y_, serverX_, serverY_, rttMs_, others_.Count, tour_);
     }
@@ -900,6 +939,16 @@ public partial class WorldScreen : Node, IPacketScreen
                 hud_.AddSystemLine(aoi_.Visible
                     ? "시야 격자를 켰습니다. 빨강 내 칸, 노랑 Near(틱마다·전투까지), 파랑 Far(위치 200ms마다·죽음·부활만). 카메라가 5x5가 보이게 멀어집니다."
                     : "시야 격자를 껐습니다. 카메라가 가까이 돌아옵니다.");
+                break;
+            case Key.F4:
+                combat_.Visible = !combat_.Visible;
+                hud_.AddSystemLine(combat_.Visible
+                    ? "전투 표시를 켰습니다. 주황·하늘 원 = 근거리·원거리 사거리, 흰 선 = 화면 위치, 초록 = 서버가 판정한 위치, 빨강 X = 거절."
+                    : "전투 표시를 껐습니다.");
+                break;
+            case Key.P:
+                pvp_ = !pvp_;
+                hud_.AddSystemLine(pvp_ ? "PvP를 켰습니다. 1·2가 가장 가까운 플레이어도 때립니다(경계 너머 포함). (P로 끄기)" : "PvP를 껐습니다. 몬스터만 때립니다.");
                 break;
         }
     }
@@ -1018,7 +1067,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private string BuildSummary() =>
         $"zones={string.Join(">", zonesVisited_)} handoffs={handoffs_} othersSeen={othersSeen_.Count} " +
         $"chats={chatsReceived_} rttMs={rttMs_:F1} serverConfirmed={(!float.IsNaN(serverX_)).ToString().ToLowerInvariant()} " +
-        $"monstersSeen={monstersSeen_.Count} ghostsSeen={ghostsSeen_.Count} attacks={attacksSent_} hits={hits_} kills={kills_} deaths={deaths_} " +
+        $"monstersSeen={monstersSeen_.Count} ghostsSeen={ghostsSeen_.Count} attacks={attacksSent_} hits={hits_} hitsAcross={hitsAcross_} kills={kills_} deaths={deaths_} " +
         $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
         $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} gold={gold_} " +
         $"bag={string.Join(",", bag_.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"))} " +

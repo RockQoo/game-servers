@@ -81,6 +81,8 @@ namespace Common
     };
 
     // 공격 한 번의 결과. 대상의 시야 Near(3x3)에 보내고, 죽인 한 방(targetHp 0)만 Far(5x5 테두리)까지 보낸다.
+    // attackerAt·targetAt 은 서버가 사거리 판정(1단계)에 쓴 두 위치다. 클라이언트가 자기 화면의 위치와 나란히 그려
+    // "서버는 어디서 맞았다고 봤나"를 확인한다(경계 너머 대상이면 targetAt 은 고스트 위치). 뒤에 붙여 옛 읽기도 앞 25바이트는 그대로다.
     struct Z2CAttackNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CAttackNotify;
@@ -90,8 +92,10 @@ namespace Common
         ESkill skill{};
         int32_t damage{};
         int32_t targetHp{};
+        Position attackerAt;
+        Position targetAt;
 
-        SERIALIZE_FIELDS(attacker, target, skill, damage, targetHp)
+        SERIALIZE_FIELDS(attacker, target, skill, damage, targetHp, attackerAt, targetAt)
     };
 
     // 공격이 받아들여지지 않았다. 공격한 사람에게만 간다.

@@ -58,6 +58,11 @@ namespace Common
         return kSkills[index];
     }
 
+    // 경계 너머 대상(고스트)을 때릴 때 사거리에 더하는 여유. 고스트 위치는 보낸 존의 틱 끝 값이고 받는 존의 다음 틱에 격자에
+    // 반영되므로, 판정 순간까지 최대 약 두 틱(100ms) 늦다. 플레이어 속도 30 x 0.1초 = 3. 링크 지연(한 PC 평균 0.1ms)은 뺐다 --
+    // 서버를 다른 PC로 나누면 다시 정한다. 결정 기록: Docs/zone-boundary-combat.html ②.
+    inline constexpr float kGhostRangeSlack = 3.0f;
+
     static_assert(SkillOf(ESkill::Melee)->range < SkillOf(ESkill::Ranged)->range);
     static_assert(!SkillOf(static_cast<ESkill>(2)).has_value());
 

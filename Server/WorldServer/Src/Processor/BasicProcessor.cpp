@@ -524,13 +524,13 @@ void BasicProcessor::HandleGhostSync(const Core::Session::SPtr& zoneSession, con
         return;
     }
 
-    // 받을 존마다 그 존 근처 것만 골라 다시 싼다. 고를 것이 없어도 보낸다(FilterGhostSyncFor 주석).
+    // 받을 존마다 그 존 근처 것과 그 존이 대상인 경계 타격만 골라 다시 싼다. 고를 것이 없어도 보낸다(FilterGhostSyncFor 주석).
     // 경로 A 의 비용이 여기다 -- 모든 고스트가 World 에서 풀렸다 다시 묶인다.
     for (const auto& target : registry->FindGhostTargets(source))
     {
         if (target.zoneSession)
         {
-            Common::SendPacket(target.zoneSession, Common::FilterGhostSyncFor(sync, target.rect));
+            Common::SendPacket(target.zoneSession, Common::FilterGhostSyncFor(sync, target.rect, target.key.zoneId));
         }
     }
 }

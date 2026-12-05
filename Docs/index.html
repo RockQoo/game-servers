@@ -50,6 +50,11 @@
     <td><a href="rwlock-read-deadlock.html">읽기 잠금만으로 생기는 교착</a><br><code>rwlock-read-deadlock.html</code></td>
     <td>한 식 안에서 서로 다른 객체 잠금 두 개(<code>a-&gt;Plus(b-&gt;Get())</code>)를 잡으면, 다른 곳의 쓰기가 줄을 설 때 읽기끼리도 교착합니다(SRW 잠금은 쓰기 대기 뒤에 새 읽기를 세움).<br>네 스레드의 단계별 그림과 기다림 고리, 재현 테스트(10번 중 10번)와 대조군을 정리했습니다.</td>
   </tr>
+  <tr>
+    <td>2026-12-06</td>
+    <td><a href="zone-boundary-combat.html">존 경계 전투 설계 결정</a><br><code>zone-boundary-combat.html</code></td>
+    <td>경계 너머 고스트를 때릴 때 판정 주인, 늦은 위치의 사거리 여유, 존 이동 중 타격, 동시 사망, 장애, 위치 조작, 전달 경로를 정했습니다.<br>결정마다 버린 선택지와 대가, 확인 방법을 같이 적었습니다.</td>
+  </tr>
 </table>
 </main>
 </body>

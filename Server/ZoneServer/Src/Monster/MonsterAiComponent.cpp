@@ -481,7 +481,18 @@ const Bt::Node<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(const E
         // 순찰은 늘 집에서 떨어져 있으므로 "줄이 끊겨 돌아가는 중"일 때만 집으로 가고, 그 밖엔 순찰을 잇는다.
         const Node homeThenPatrol = Bt::Selector<Context>(Bt::Sequence<Context>(isReturning, returnHome), patrol);
 
-        std::array<Node, 6> trees{};
+        // 테스트 몹: 죽음(생기지 않지만 뼈대 그대로) 아니면 늘 제자리 대기. 맞아도 원한을 들지 않는다.
+        const Node stand = [](Context& c)
+        {
+            c.ai._aggro = {};
+            c.ai._called = {};
+            c.ai._target = {};
+            c.activity = EMonsterActivity::Idle;
+            return EStatus::Running;
+        };
+
+        std::array<Node, 7> trees{};
+        trees[std::to_underlying(EMonsterAi::Dummy)] = Bt::Selector<Context>(Bt::Sequence<Context>(isDead, stayDead), stand);
         trees[std::to_underlying(EMonsterAi::Melee)] = build(meleeFight, homeThenIdle);
         trees[std::to_underlying(EMonsterAi::Ranged)] = build(rangedFight, homeThenIdle);
         trees[std::to_underlying(EMonsterAi::Coward)] = build(cowardFight, homeThenIdle);

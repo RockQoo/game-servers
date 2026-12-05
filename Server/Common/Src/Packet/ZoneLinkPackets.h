@@ -167,15 +167,33 @@ namespace Common
         SERIALIZE_FIELDS(subject, position, visibleRange, innerPacketId, payload)
     };
 
+    // 경계 너머 타격 하나(Docs/zone-boundary-combat.html). 공격자 존이 고스트를 대상으로 판정(생존·사거리 + 여유·쿨다운)을
+    // 통과시킨 것을, 그 고스트를 보내 준 존(targetZone)에 넘긴다. 받는 존은 자기 적중처럼 다음 틱에 체력을 깎는다 --
+    // 사거리는 다시 보지 않는다(판정은 공격자 존이 한다, 결정 ①). 위치는 판정에 쓴 값이고 통지에 그대로 실린다.
+    struct GhostHit
+    {
+        UnitId attacker;
+        UnitId target;
+        ZoneId targetZone;       // 대상의 원래 존. World 는 이 존에만 넘긴다
+        ESkill skill{};
+        int32_t damage{};
+        Position attackerAt;
+        Position targetAt;
+
+        SERIALIZE_FIELDS(attacker, target, targetZone, skill, damage, attackerAt, targetAt)
+    };
+
     // 한 틱 한 벌의 조각. 유닛이 많으면 여러 조각으로 나누고 마지막 조각에 last 를 세운다(받는 존은 그때 빠진 고스트를 지운다).
     template <PacketId TPacketId>
     struct GhostSyncPacket
     {
         static constexpr PacketId kPacketId = TPacketId;
 
-        // 한 조각의 상한. 상태 27바이트 x 160 = 4.3KB, 통지 약 50바이트 x 32 = 1.6KB 로 프레임 본문 상한(8KB) 안이다.
+        // 한 조각의 상한. 상태 27바이트 x 160 = 4.3KB, 통지 약 64바이트 x 32 = 2.0KB, 타격 41바이트 x 24 = 1.0KB 로
+        // 프레임 본문 상한(8KB) 안이다.
         static constexpr size_t kMaxUnits = 160;
         static constexpr size_t kMaxEvents = 32;
+        static constexpr size_t kMaxHits = 24;
 
         ZoneId zoneId;           // 보낸(원래) 존
         ChannelId channel;
@@ -184,16 +202,18 @@ namespace Common
         bool last{};
         std::vector<GhostState> units;
         std::vector<GhostEvent> events;
+        std::vector<GhostHit> hits;   // 이 존의 사람이 옆 존 유닛(고스트)에게 한 타격
 
-        SERIALIZE_FIELDS(zoneId, channel, tickSeq, sentAtUs, last, units, events)
+        SERIALIZE_FIELDS(zoneId, channel, tickSeq, sentAtUs, last, units, events, hits)
     };
 
     using Z2WGhostSync = GhostSyncPacket<PacketId::Z2WGhostSync>;
     using W2ZGhostSync = GhostSyncPacket<PacketId::W2ZGhostSync>;
 
-    // World 가 받을 존 하나 몫을 고른다: 그 존 사각형을 띠만큼 넓힌 안에 있는 상태와 통지만. 조각 머리(존·틱·시각·last)는
-    // 그대로 둔다 -- **고를 것이 없어도 조각은 보낸다.** 받는 존은 빈 조각을 보고서야 띠를 떠난 고스트를 지운다.
-    [[nodiscard]] inline W2ZGhostSync FilterGhostSyncFor(const Z2WGhostSync& sync, const ZoneRect& target)
+    // World 가 받을 존 하나 몫을 고른다: 그 존 사각형을 띠만큼 넓힌 안에 있는 상태와 통지, 그 존이 대상의 원래 존인 타격만.
+    // 조각 머리(존·틱·시각·last)는 그대로 둔다 -- **고를 것이 없어도 조각은 보낸다.** 받는 존은 빈 조각을 보고서야 띠를 떠난
+    // 고스트를 지운다. 타격은 위치가 아니라 존 번호로 고른다 -- 위치로 고르면 띠가 겹치는 이웃(대각선 포함) 여럿에 같은 타격이 간다.
+    [[nodiscard]] inline W2ZGhostSync FilterGhostSyncFor(const Z2WGhostSync& sync, const ZoneRect& target, const ZoneId targetZone)
     {
         const auto area = target.Inflated(kGhostBand);
         W2ZGhostSync out{
@@ -215,6 +235,13 @@ namespace Common
             if (area.Contains(event.position.x, event.position.y))
             {
                 out.events.push_back(event);
+            }
+        }
+        for (const auto& hit : sync.hits)
+        {
+            if (hit.targetZone == targetZone)
+            {
+                out.hits.push_back(hit);
             }
         }
         return out;

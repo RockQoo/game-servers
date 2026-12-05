@@ -24,16 +24,17 @@ namespace
         {
             return EMonsterAi::Melee;
         }
-        constexpr std::array<std::pair<std::string_view, EMonsterAi>, 6> kNames{{
+        constexpr std::array<std::pair<std::string_view, EMonsterAi>, 7> kNames{{
             {"melee", EMonsterAi::Melee}, {"ranged", EMonsterAi::Ranged}, {"coward", EMonsterAi::Coward},
             {"pack", EMonsterAi::Pack}, {"patrol", EMonsterAi::Patrol}, {"boss", EMonsterAi::Boss},
+            {"dummy", EMonsterAi::Dummy},
         }};
         const auto text = row.Text("ai");
         const auto found = std::ranges::find(kNames, text, &std::pair<std::string_view, EMonsterAi>::first);
         if (found == kNames.end())
         {
             throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument,
-                                      std::format("{} 모르는 ai: '{}'(melee·ranged·coward·pack·patrol·boss)", row.Where("ai"), text));
+                                      std::format("{} 모르는 ai: '{}'(melee·ranged·coward·pack·patrol·boss·dummy)", row.Where("ai"), text));
         }
         return found->second;
     }

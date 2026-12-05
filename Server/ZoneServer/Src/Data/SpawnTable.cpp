@@ -16,25 +16,44 @@ namespace
 
 void SpawnTable::Load(const Core::CsvFile& file)
 {
+    const bool hasPosition = file.HasColumn("x") && file.HasColumn("y");
     _rows.reserve(file.Rows().size());
     for (const auto& line : file.Rows())
     {
-        _rows.push_back(Row{
+        Row row{
             .zoneId = Common::ZoneId{static_cast<uint32_t>(line.Int("zone", 1, 10'000))},
             .monsterId = static_cast<Common::MonsterTemplateId>(line.Int("monster", 1, 255)),
             .count = static_cast<int32_t>(line.Int("count", 1, kMaxPerZone)),
             .where = std::format("{}:{}", file.Name(), line.Line()),
-        });
+        };
+        // x·y 는 둘 다 적거나 둘 다 비운다. 존 크기 안인지는 PostLoad 가 존 표를 보고 확인한다.
+        if (hasPosition && (!line.Text("x").empty() || !line.Text("y").empty()))
+        {
+            row.offset = Common::Position{line.Float("x", 0.0f, 100'000.0f), line.Float("y", 0.0f, 100'000.0f)};
+            if (row.count != 1)
+            {
+                Fail(std::format("{} 자리(x·y)를 적은 줄은 한 마리(count 1)다", line.Where("count")));
+            }
+        }
+        _rows.push_back(std::move(row));
     }
 }
 
 void SpawnTable::PostLoad(const GameData& data)
 {
     // 줄마다 행 주소와 남은 수. 존 순서는 처음 나온 순서 그대로다.
-    std::vector<std::pair<Common::ZoneId, std::vector<std::pair<const MonsterSpec*, int32_t>>>> zones;
+    // 존마다 격자 배치할 (행 주소, 남은 수)와 정해진 자리. 존 순서는 처음 나온 순서 그대로다.
+    struct ZoneRows
+    {
+        Common::ZoneId zoneId{};
+        std::vector<std::pair<const MonsterSpec*, int32_t>> grid;
+        std::vector<ZoneSpawnList::Fixed> fixed;
+    };
+    std::vector<ZoneRows> zones;
     for (const auto& row : _rows)
     {
-        if (!data.Get<ZoneDef>(row.zoneId))
+        const auto* const zone = data.Get<ZoneDef>(row.zoneId);
+        if (!zone)
         {
             Fail(std::format("{} zone zones.csv 에 없는 존 {}", row.where, row.zoneId.Value()));
         }
@@ -44,14 +63,27 @@ void SpawnTable::PostLoad(const GameData& data)
             Fail(std::format("{} monster monsters.csv 에 없는 id {}", row.where, row.monsterId));
         }
 
-        auto found = std::ranges::find(zones, row.zoneId, &decltype(zones)::value_type::first);
+        auto found = std::ranges::find(zones, row.zoneId, &ZoneRows::zoneId);
         if (found == zones.end())
         {
-            found = zones.insert(zones.end(), {row.zoneId, {}});
+            found = zones.insert(zones.end(), ZoneRows{.zoneId = row.zoneId});
         }
-        found->second.emplace_back(spec, row.count);
+        if (row.offset)
+        {
+            // 오른쪽·위쪽 끝은 존에 들지 않는다(ZoneDef::Contains).
+            if (row.offset->x >= zone->xMax - zone->xMin || row.offset->y >= zone->yMax - zone->yMin)
+            {
+                Fail(std::format("{} x·y 존 {} 크기({}) 밖이다", row.where, row.zoneId.Value(), zone->xMax - zone->xMin));
+            }
+            found->fixed.push_back(ZoneSpawnList::Fixed{spec, *row.offset});
+        }
+        else
+        {
+            found->grid.emplace_back(spec, row.count);
+        }
 
-        const auto total = std::ranges::fold_left(found->second | std::views::values, int64_t{0}, std::plus{});
+        const auto total = std::ranges::fold_left(found->grid | std::views::values, int64_t{0}, std::plus{})
+            + static_cast<int64_t>(found->fixed.size());
         if (total > kMaxPerZone)
         {
             Fail(std::format("{} count 존 {} 의 몬스터가 {} 를 넘는다", row.where, row.zoneId.Value(), kMaxPerZone));
@@ -60,9 +92,10 @@ void SpawnTable::PostLoad(const GameData& data)
 
     // 존마다 한 마리씩 돌아가며 꺼내 세울 순서를 만든다.
     _lists.reserve(zones.size());
-    for (auto& [zoneId, left] : zones)
+    for (auto& [zoneId, left, fixed] : zones)
     {
-        auto& order = _lists.emplace_back(ZoneSpawnList{.zoneId = zoneId}).monsters;
+        auto& list = _lists.emplace_back(ZoneSpawnList{.zoneId = zoneId, .fixed = std::move(fixed)});
+        auto& order = list.monsters;
         for (bool any = true; any;)
         {
             any = false;

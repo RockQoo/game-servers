@@ -22,7 +22,7 @@ public readonly record struct LoginInfo(long PlayerId, string Name);
 public sealed record ClientOptions(
     string Server, string Name, string Password, bool AutoLogin, bool Tour,
     string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
-    string Open = "", int SendMail = 0)
+    string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -41,7 +41,9 @@ public sealed record ClientOptions(
             ParsePoint(Value("goto", string.Empty)),
             !args.Contains("--no-aoi"),    // 시야 격자(F3)를 끈 채 시작 = 평소 카메라
             Value("open", string.Empty),   // bag | mail: 스크린샷 확인용으로 그 창을 연 채 시작
-            int.TryParse(Value("send-mail", "0"), out var sendMail) ? Math.Clamp(sendMail, 0, 10) : 0);   // 입장 때 나에게 우편 N통(확인용)
+            int.TryParse(Value("send-mail", "0"), out var sendMail) ? Math.Clamp(sendMail, 0, 10) : 0,    // 입장 때 나에게 우편 N통(확인용)
+            args.Contains("--fight"),      // 순회하지 않고 제자리(--goto)에서 사거리 안의 가장 가까운 대상을 자동으로 때린다(경계 전투 확인용)
+            args.Contains("--pvp"));       // PvP(P)를 켠 채 시작
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).

@@ -76,7 +76,16 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   조각은 LB → TICK(`EZoneMsg::GhostSync`)로 넘어가 다음 `UpdateAoi`에서 반영한다. 존 이동 깜빡임 방지: 들어온 사람은 고스트 자리에
   `AoiGrid::Replace`로 끼우고, World의 퇴장 지시 이유가 존 이동(`W2ZLeaveZone::reason` = Handoff)인 사람은 고스트로 바꿔 끼워 `kGhostLingerTicks`(1초) 남긴다(존 이동 중 표시
   `handingOff`인 고스트도 빠지면 남긴다). 받는 LB가 보낸 시각으로 지연을 재 10초마다 `고스트 지연`(Count·AvgMs·P50Ms·P99Ms·MaxMs)을
-  남긴다. 고스트는 아직 때릴 수 없다(클라이언트는 다른 존 몬스터를 자동 공격 대상에서 뺀다, 이름 앞 `[존 N]`).
+  남긴다. 클라이언트는 다른 존 유닛 이름 앞에 `[존 N]`.
+- **경계 너머 전투**(2026-12-06, 설계 결정 `Docs/zone-boundary-combat.html`): 고스트도 때린다. `CombatResolver::Request`가 대상이 컨테이너에 없으면
+  격자의 고스트(`Zone::FindGhost`)로 생존·사거리(+ `Common::kGhostRangeSlack` 3)·쿨다운을 보고 `PendingHit::ERoute::Outgoing`으로 넣고, `Resolve`는
+  깎지 않고 `Zone::ForwardHit` → 같은 틱 `BuildGhostSync`가 고스트 표에서 원래 존을 골라 조각의 `hits`(`Common::GhostHit`)에 싣는다(고스트가 없거나
+  남겨 둔 것이면 버림). World는 `FilterGhostSyncFor`에서 타격을 `targetZone`으로만 고른다. 받는 존은 다음 틱 맨 앞(`Zone::Tick`)에서 꺼내
+  `EnqueueIncoming` → 그 틱 `Resolve`가 사거리 재검사 없이 깎는다(대상 없음·존 이동 중·이미 쓰러짐은 버림, 원격 공격자는 "이미 죽었나"를 건너뛰어 서로 동시에 죽을 수 있다).
+  결과 통지는 평소 고스트 이벤트로 돌아간다. `Z2CAttackNotify` 뒤에 판정에 쓴 두 위치(`attackerAt`·`targetAt`)가 붙는다. 집계는 10초마다 `경계 타격` 로그
+  (Sent·DroppedAtSource·Applied·DroppedAtTarget). 테스트 몹은 `monsters.csv`의 `dummy`(서 있기만, `CombatComponent` immortal = HP가 바닥나면 다시 참),
+  `spawns.csv`의 x·y 줄(존 왼쪽 아래 기준, count 1)로 존 1·2 경계 양쪽에 선다. 클라이언트: F4 전투 표시(`CombatOverlay`), P PvP, 확인용 `--fight`(제자리 자동 공격)·`--pvp`.
+  몬스터가 경계 너머 플레이어를 때리는 방향과 경계 너머 광역은 아직 없다.
 - **Unit 컴포넌트**(2026-12-03): 유닛마다 고정 칸 배열(`EUnitComponent`, `Unit/UnitComponent.h`), 칸마다 `RwLocked` 하나, 유닛
   전체 잠금은 없다. 칸은 생성자에서만 채운다(`AddComponent`), 꺼낼 때 `Get<T>()`/`Find<T>()`. 틱 방식 `ETickMode`
   None/Read/Write/Self(Self는 컴포넌트가 스스로 잠금). 이동 `MoveComponent`, 전투 `CombatComponent`(HP·쿨다운), 몬스터만
@@ -102,7 +111,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
-  `Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
+  `Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지, x·y를 적은 줄은 그 자리에 한 마리)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
   **데이터 테이블은 전역 GameData 하나, Load → PostLoad 두 단계다**(2026-12-05 사용자 결정, CSV를 읽는 곳은 모두 이 모양):
   서버 `Data/GameData::Load(dir)`, 클라이언트 `Game/GameData.Load(dir)`(StressBot은 `ZoneLayout.Load`+`PostLoad`)를 화면·네트워크보다
   먼저 부른다. **Load** = 표마다 형식·범위·같은 표 안의 겹침, **PostLoad** = 다 읽은 뒤 표 사이 참조 검사(spawns의 존·몬스터, 클라이언트는
@@ -115,7 +124,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `Core::CsvFile`이 파일·줄 번호와 함께 던져 기동을 멈춘다) 전역 GameData가 프로세스 끝까지 들고 있다(`MonsterSpawner`가 행 주소를 든다). id는 출현 통지의
   `variant`로 가고 클라이언트 `Game/MonsterTable.cs`가 같은 csv에서 이름·모델·키를 고른다. 서버가 안 쓰는 열(key·name·model·height)은 서버가 무시한다.
   드롭은 그 행의 gold·drop_item(`LootSpawner::Drop(const MonsterSpec&)`).
-  행동 방식은 `ai` 열(`EMonsterAi`: melee·ranged·coward·pack·patrol·boss, 열이 없으면 melee). 방식마다 트리 하나(`MonsterAiComponent::TreeFor`,
+  행동 방식은 `ai` 열(`EMonsterAi`: melee·ranged·coward·pack·patrol·boss·dummy, 열이 없으면 melee). 방식마다 트리 하나(`MonsterAiComponent::TreeFor`,
   상태 없는 트리를 같은 방식 몬스터가 같이 씀, 상태는 컴포넌트에)이고 뼈대(죽음 → 대상·줄 → 싸움 → 쉴 때)는 같고 싸움·쉴 때 가지만 다르다.
   보스 광역 공격은 `CombatResolver::RequestArea`(쿨다운 한 번, 적중마다 PendingHit). pack의 동료 부르기는 남의 AI 칸을 틱 안에서 잠그면
   교착하므로 `Zone::RequestAssist`로 모았다가 `Resolve` 뒤 `ApplyAssists`에서 한 스레드로 넣는다.
@@ -147,7 +156,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
     구조체로 받는다(`PacketDispatcher<PacketId, TContext>`). 안쪽 패킷 본문에는 playerId·세션을 다시 싣지 않는다.
   - 바이트가 클라이언트(`Protocol.cs`)와 같아야 하므로 바꾸면 `ZoneTests`의 `PacketFormatTest`와 클라이언트를 같이 고친다.
 - 클라이언트 자동 확인: `godot --headless --path Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
-  (`monstersSeen`·`hits`·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
+  (`monstersSeen`·`hits`·`hitsAcross`(경계 너머로 맞힌 수)·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
   순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).
 - 부하 확인: 서버를 띄우고 `dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300`. 봇마다 로그인 → 돌아다니며
   몬스터 공격·룻 줍기, 5초마다 집계 한 줄. 움직이는 봇이 서버의 자기 이동 확인을 `--stall`(기본 3)초 넘게 못 받으면 `STALL`

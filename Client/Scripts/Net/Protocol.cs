@@ -377,9 +377,31 @@ public static class Packets
         return true;
     }
 
-    /// <summary>Z2CAttackRejected: target(8) + skill(1) + reason(1).</summary>
-    public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out byte reason)
+    /// <summary>
+    /// Z2CAttackNotify 뒤의 16바이트: 서버가 사거리 판정에 쓴 공격자·대상 위치(float x, y 둘). 경계 너머 대상이면 대상 위치는
+    /// 서버가 본 고스트 위치다. 화면 위치와 나란히 그려 "서버는 어디서 맞았다고 봤나"를 본다. 옛 서버(25바이트)면 false.
+    /// </summary>
+    public static bool TryReadAttackPositions(ReadOnlySpan<byte> body, out Skill skill, out (float X, float Y) attackerAt, out (float X, float Y) targetAt)
     {
+        skill = Skill.Melee;
+        attackerAt = targetAt = default;
+        if (body.Length < 41)
+        {
+            return false;
+        }
+
+        skill = (Skill)body[16];
+        attackerAt = (BinaryPrimitives.ReadSingleLittleEndian(body[25..]), BinaryPrimitives.ReadSingleLittleEndian(body[29..]));
+        targetAt = (BinaryPrimitives.ReadSingleLittleEndian(body[33..]), BinaryPrimitives.ReadSingleLittleEndian(body[37..]));
+        return true;
+    }
+
+    /// <summary>Z2CAttackRejected: target(8) + skill(1) + reason(1).</summary>
+    public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out byte reason) => TryReadAttackRejected(body, out _, out reason);
+
+    public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out long target, out byte reason)
+    {
+        target = body.Length >= 10 ? BinaryPrimitives.ReadInt64LittleEndian(body) : 0;
         reason = body.Length >= 10 ? body[9] : (byte)0;
         return body.Length >= 10;
     }
@@ -598,6 +620,9 @@ public static class Skills
     public static float RangeOf(Skill skill) => skill == Skill.Melee ? 5f : 20f;
 
     public static double CooldownOf(Skill skill) => skill == Skill.Melee ? 0.6 : 1.0;
+
+    /// <summary>서버 <c>Common::kGhostRangeSlack</c>. 경계 너머(다른 존) 대상은 사거리에 이만큼 더해 판정한다.</summary>
+    public const float GhostRangeSlack = 3f;
 }
 
 /// <summary>서버 <c>Common::EErrorCode</c> 중 로그인에 쓰는 값의 설명.</summary>

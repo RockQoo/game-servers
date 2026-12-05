@@ -38,6 +38,18 @@ void AoiGrid::AppendUnits(const Cell cell, const Common::UnitId exclude, std::ve
     }
 }
 
+Unit::SPtr AoiGrid::Find(const Common::UnitId unitId) const
+{
+    const auto found = _cellOfUnit.find(unitId);
+    if (found == _cellOfUnit.end())
+    {
+        return nullptr;
+    }
+    const auto& units = Cells()[found->second.row, found->second.column];
+    const auto unit = std::ranges::find(units, unitId, &Unit::GetUnitId);
+    return unit != units.end() ? *unit : nullptr;
+}
+
 std::vector<Unit::SPtr> AoiGrid::Enter(const Unit::SPtr& unit, const float x, const float y)
 {
     const auto unitId = unit->GetUnitId();

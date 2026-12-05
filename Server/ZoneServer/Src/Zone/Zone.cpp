@@ -27,6 +27,19 @@ void Zone::Tick(const UnitTickContext& context)
 {
     _unitContainer.Tick(context);
 
+    // 옆 존 사람이 이 존 유닛(그쪽에선 고스트)에게 한 타격. 조각의 나머지(상태·통지)는 시야 갱신 때 반영하지만 타격은 지금
+    // 꺼내 바로 아래 Resolve 에서 깎는다 -- 시야 갱신(Resolve 뒤)에서 넣으면 한 틱(50ms)을 더 기다린다.
+    for (auto& sync : _pendingGhostSyncs)
+    {
+        for (const auto& hit : std::exchange(sync.hits, {}))
+        {
+            if (hit.targetZone == _def.zoneId)
+            {
+                _combat.EnqueueIncoming(hit);
+            }
+        }
+    }
+
     // 전투 2단계. 병렬 틱이 끝난 뒤 이 스레드 하나만 HP 를 깎는다. 이번 틱에 몬스터가 판정한 적중도 여기서 바로 들어간다.
     _combat.Resolve(context.now);
 
@@ -52,7 +65,35 @@ void Zone::Tick(const UnitTickContext& context)
     {
         SendGhostSync();
     }
+    if (_tickCount % kBoundaryHitLogTicks == kBoundaryHitLogTicks - 1)
+    {
+        LogBoundaryHits();
+    }
     ++_tickCount;
+}
+
+void Zone::LogBoundaryHits()
+{
+    const auto outgoing = std::exchange(_outgoingStats, {});
+    const auto incoming = _combat.TakeIncomingStats();
+    if (outgoing.sent == 0 && outgoing.dropped == 0 && incoming.applied == 0 && incoming.dropped == 0)
+    {
+        return;
+    }
+    // 버림 비율이 크면 존 이동 중 타격을 새 주인 존으로 넘겨주기로 바꾼다(Docs/zone-boundary-combat.html ③).
+    LOG.Info(ELogCategory::Zone, "경계 타격")
+        .KV("Zone", _def.zoneId).KV("Sent", outgoing.sent).KV("DroppedAtSource", outgoing.dropped)
+        .KV("Applied", incoming.applied).KV("DroppedAtTarget", incoming.dropped);
+}
+
+std::shared_ptr<const GhostUnit> Zone::FindGhost(const Common::UnitId unitId) const
+{
+    const auto unit = _aoi->Find(unitId);
+    if (!unit || unit->GetType() != Unit::EType::Ghost)
+    {
+        return nullptr;
+    }
+    return std::static_pointer_cast<const GhostUnit>(unit);
 }
 
 void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
@@ -411,10 +452,34 @@ std::vector<Common::Z2WGhostSync> Zone::BuildGhostSync(const int64_t sentAtUs)
         events.swap(_ghostEvents);
     }
 
+    // 고스트에게 한 타격을 그 고스트를 보내 주는 존으로. 고스트가 이미 없거나(띠를 떠남, 이 존으로 들어와 진짜가 됨) 아무 존도
+    // 이어받지 않은 남겨 둔 고스트면 버린다 -- 대상이 존을 옮기는 중이다(결정 ③).
+    std::vector<Common::GhostHit> hits;
+    for (const auto& hit : std::exchange(_outgoingHits, {}))
+    {
+        const auto ghost = _ghosts.find(hit.target);
+        if (ghost == _ghosts.end() || !ghost->second.source.IsValid() || ghost->second.lingerTicks != 0)
+        {
+            ++_outgoingStats.dropped;
+            continue;
+        }
+        ++_outgoingStats.sent;
+        hits.push_back(Common::GhostHit{
+            .attacker = hit.attacker,
+            .target = hit.target,
+            .targetZone = ghost->second.source,
+            .skill = hit.skill,
+            .damage = hit.damage,
+            .attackerAt = hit.attackerAt,
+            .targetAt = hit.targetAt,
+        });
+    }
+
     // 띠가 비었어도 한 조각은 보낸다 -- 받는 존은 그 조각을 보고 띠를 떠난 고스트를 지운다.
     const auto chunkCount = std::max({size_t{1},
                                       (states.size() + Common::Z2WGhostSync::kMaxUnits - 1) / Common::Z2WGhostSync::kMaxUnits,
-                                      (events.size() + Common::Z2WGhostSync::kMaxEvents - 1) / Common::Z2WGhostSync::kMaxEvents});
+                                      (events.size() + Common::Z2WGhostSync::kMaxEvents - 1) / Common::Z2WGhostSync::kMaxEvents,
+                                      (hits.size() + Common::Z2WGhostSync::kMaxHits - 1) / Common::Z2WGhostSync::kMaxHits});
     std::vector<Common::Z2WGhostSync> chunks;
     chunks.reserve(chunkCount);
     for (size_t index = 0; index < chunkCount; ++index)
@@ -435,6 +500,7 @@ std::vector<Common::Z2WGhostSync> Zone::BuildGhostSync(const int64_t sentAtUs)
         };
         take(states, Common::Z2WGhostSync::kMaxUnits, chunk.units);
         take(events, Common::Z2WGhostSync::kMaxEvents, chunk.events);
+        take(hits, Common::Z2WGhostSync::kMaxHits, chunk.hits);
         chunks.push_back(std::move(chunk));
     }
     return chunks;
@@ -445,6 +511,11 @@ void Zone::SendGhostSync()
     const auto sentAtUs = std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
     auto chunks = BuildGhostSync(sentAtUs);
+    if (_ghostSyncObserver)
+    {
+        _ghostSyncObserver(std::move(chunks));
+        return;
+    }
 
     // 링크가 끊겼으면 이번 틱 몫은 버린다(상태 기반이라 다음 틱 조각이 다시 맞춘다).
     if (const auto worldSession = _worldLink.Get())
@@ -520,6 +591,13 @@ void Zone::SpawnMonsters(const std::span<const MonsterSpec* const> monsters)
     }
 
     LOG.Info(ELogCategory::Zone, "몬스터 배치").KV("Zone", _def.zoneId).KV("Count", count);
+}
+
+void Zone::SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home)
+{
+    _spawner.AddSlot(spec, home);
+    LOG.Info(ELogCategory::Zone, "몬스터 고정 배치")
+        .KV("Zone", _def.zoneId).KV("Template", static_cast<int32_t>(spec.templateId)).KV("X", home.x).KV("Y", home.y);
 }
 
 void Zone::RequestAssist(const Common::UnitId helper, const Common::UnitId target)

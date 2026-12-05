@@ -82,6 +82,10 @@ public:
                                               const std::vector<byte>& payload)>;
     void SetFanoutObserverForTest(FanoutObserver observer) { _fanoutObserver = std::move(observer); }
 
+    // **테스트 전용.** 넣으면 틱 끝의 고스트 조각을 World 링크 대신 여기로 넘긴다(존 둘을 띄운 테스트가 World 대신 이어 준다).
+    using GhostSyncObserver = std::function<void(std::vector<Common::Z2WGhostSync>&& chunks)>;
+    void SetGhostSyncObserverForTest(GhostSyncObserver observer) { _ghostSyncObserver = std::move(observer); }
+
     // ── 시야(AOI) ── 어느 레인에서나 부른다(격자 읽기 잠금)
 
     [[nodiscard]] const AoiGrid::RwLocked& Aoi() const noexcept { return _aoi; }
@@ -143,6 +147,26 @@ public:
     // 부하로 조각이 잠깐 밀리는 것과 가리려고 남겨 두는 시간보다 길게 잡는다.
     static constexpr uint32_t kGhostStaleTicks = 40;
 
+    // ── 경계 너머 전투 ── Docs/zone-boundary-combat.html
+    //
+    // 어느 레인에서나. 시야 격자의 고스트(경계 너머 유닛). 없거나 이 존의 진짜 유닛이면 nullptr.
+    [[nodiscard]] std::shared_ptr<const GhostUnit> FindGhost(const Common::UnitId unitId) const;
+
+    // **TICK 레인(Resolve).** 고스트에게 한 타격을 이번 틱 고스트 조각에 싣는다. 실을 때(BuildGhostSync) 그 고스트를 보내 준
+    // 존을 고른다 -- 그때 고스트가 없거나 아무 존도 이어받지 않은(남겨 둔) 고스트면 버리고 센다(결정 ③).
+    void ForwardHit(const PendingHit& hit) { _outgoingHits.push_back(hit); }
+
+    // 경계 타격 수. 보낸 쪽(Sent·DroppedAtSource)은 이 존이 고스트에게 한 것, 받은 쪽은 CombatResolver::GetIncomingStats.
+    struct OutgoingHitStats
+    {
+        uint64_t sent{};
+        uint64_t dropped{};
+    };
+    [[nodiscard]] OutgoingHitStats GetOutgoingHitStats() const noexcept { return _outgoingStats; }
+
+    // 경계 타격 집계를 로그로 남기는 주기(10초). 0 이 아닌 값이 있을 때만 남긴다.
+    static constexpr uint64_t kBoundaryHitLogTicks = 200;
+
     // 지금 보이는 유닛 전부를 그 사람에게 다시 보낸다. 존 이동이 되돌아와 클라이언트가 시야를 비웠을 때.
     void SendFullView(const Unit& viewer) const;
 
@@ -161,6 +185,9 @@ public:
     // 존이 뜰 때 한 번(레인 시작 전). 존 전체에 격자로 흩어 세운다(n x n 칸, n = ceil(sqrt(count))). 자리는 그 칸 가운데가 든
     // 시야 칸의 가운데라 시야 칸 경계 위에 서지 않는다. 다음 틱에 편입된다.
     void SpawnMonsters(std::span<const MonsterSpec* const> monsters);
+
+    // 존이 뜰 때 한 번(레인 시작 전). 정해진 자리에 한 마리(spawns.csv 의 x·y 줄, 경계 옆 테스트 몹).
+    void SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home);
 
     // 이 존의 한 명에게. Zone 은 클라이언트와 직접 연결되지 않으므로 World 를 거치는
     // 봉투에 담긴다 -- 부르는 쪽은 그걸 몰라도 된다.
@@ -234,6 +261,7 @@ private:
     uint64_t _tickCount{};
 
     FanoutObserver _fanoutObserver;
+    GhostSyncObserver _ghostSyncObserver;
 
     // 고스트. 표와 받은 조각은 TICK 레인만 쓴다. 전투 통지는 병렬 틱에서도 쌓여 잠근다.
     bool _ghostEnabled{false};
@@ -243,4 +271,9 @@ private:
     std::vector<Common::W2ZGhostSync> _pendingGhostSyncs;
     mutable std::mutex _ghostEventsMutex;
     mutable std::vector<Common::GhostEvent> _ghostEvents;
+
+    // 경계 너머 타격. TICK 레인만 쓴다(Resolve 가 넣고 같은 틱의 BuildGhostSync 가 꺼낸다).
+    std::vector<PendingHit> _outgoingHits;
+    OutgoingHitStats _outgoingStats;
+    void LogBoundaryHits();
 };

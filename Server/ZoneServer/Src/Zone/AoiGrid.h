@@ -72,6 +72,9 @@ public:
     void ForEachVisible(const Common::UnitId unitId, TFunc&& func) const;
 
     [[nodiscard]] bool Contains(const Common::UnitId unitId) const { return _cellOfUnit.contains(unitId); }
+
+    // 격자에 든 그 유닛(고스트 포함). 없으면 nullptr. 경계 너머 공격이 고스트를 찾는 데 쓴다(고스트는 컨테이너에 없다).
+    [[nodiscard]] Unit::SPtr Find(const Common::UnitId unitId) const;
     [[nodiscard]] size_t Size() const noexcept { return _cellOfUnit.size(); }
 
 private:
