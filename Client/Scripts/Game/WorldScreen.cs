@@ -959,33 +959,67 @@ public partial class WorldScreen : Node, IPacketScreen
         Position = position,
     };
 
-    /// <summary>바닥에 세우는 나무 모델(polyfork, 실제 크기 그대로). 앞쪽일수록 자주 나온다.</summary>
-    private static readonly string[] TreeModels = ["tree_pine", "tree_pine", "tree_oak", "tree_birch", "tree_pine_young", "bush"];
+    /// <summary>존 안에 두는 낮은 것(덤불 0.6m·어린 소나무 3m·바위). 시야와 유닛을 가리지 않게 낮은 것만 둔다.</summary>
+    private static readonly string[] LowProps = ["bush", "bush", "rock_medium", "rock_field", "rock_small", "tree_pine_young"];
 
-    /// <summary>나무. 위치는 고정 시드라 창을 여러 개 띄워도 같은 자리에 선다.</summary>
+    /// <summary>월드 끝 울타리 바깥에 둘러 세우는 큰 나무(6.5~9m). 세계의 테두리일 뿐 안쪽 시야를 가리지 않는다.</summary>
+    private static readonly string[] TallTrees = ["tree_pine", "tree_pine", "tree_oak", "tree_birch"];
+
+    private const int LowPropsPerZone = 5;
+
+    /// <summary>
+    /// 나무와 바위(polyfork 모델, 실제 크기 그대로). 위치는 고정 시드라 창을 여러 개 띄워도 같은 자리에 선다.
+    /// 존 안에는 낮은 것을 몇 개만, 큰 나무는 울타리 바깥에만 -- 위에서 비스듬히 보는 카메라라 큰 나무가 안에 있으면 유닛과 칸을 가린다.
+    /// </summary>
     private static void AddTrees(Node3D world, ModelLibrary models, float width, float depth, float zoneSize)
     {
         var random = new Random(7);
-        for (var i = 0; i < 70; i++)
+        void Put(string model, Vector3 position)
         {
-            var position = new Vector3((float)random.NextDouble() * width, 0, -(float)random.NextDouble() * depth);
-            // 존 가운데(입장 지점)와 경계선 위는 비운다. 경계를 넘는 모습이 가려지지 않게 한다.
-            var inZoneX = position.X % zoneSize;
-            var inZoneZ = -position.Z % zoneSize;
-            var nearCenter = Mathf.Abs(inZoneX - (zoneSize / 2)) < 4 && Mathf.Abs(inZoneZ - (zoneSize / 2)) < 4;
-            var nearBorder = inZoneX < 1.5f || inZoneX > zoneSize - 1.5f || inZoneZ < 1.5f || inZoneZ > zoneSize - 1.5f;
-            var model = TreeModels[random.Next(TreeModels.Length)];
-            var turn = (float)random.NextDouble() * Mathf.Tau;
-            if (nearCenter || nearBorder)
-            {
-                continue;
-            }
-
-            var tree = models.CreateProp(model);
-            tree.Position = position;
-            tree.Rotation = new Vector3(0, turn, 0);
-            world.AddChild(tree);
+            var prop = models.CreateProp(model);
+            prop.Position = position;
+            prop.Rotation = new Vector3(0, (float)random.NextDouble() * Mathf.Tau, 0);
+            world.AddChild(prop);
         }
+
+        // 존 안: 존 가운데(입장 지점)와 경계선 근처는 비운다. 경계를 넘는 모습이 가려지지 않게 한다.
+        var columns = Mathf.RoundToInt(width / zoneSize);
+        var rows = Mathf.RoundToInt(depth / zoneSize);
+        for (var row = 0; row < rows; row++)
+        {
+            for (var column = 0; column < columns; column++)
+            {
+                for (var placed = 0; placed < LowPropsPerZone;)
+                {
+                    var inZoneX = (float)random.NextDouble() * zoneSize;
+                    var inZoneZ = (float)random.NextDouble() * zoneSize;
+                    var nearCenter = Mathf.Abs(inZoneX - (zoneSize / 2)) < 8 && Mathf.Abs(inZoneZ - (zoneSize / 2)) < 8;
+                    var nearBorder = inZoneX < 3 || inZoneX > zoneSize - 3 || inZoneZ < 3 || inZoneZ > zoneSize - 3;
+                    if (nearCenter || nearBorder)
+                    {
+                        continue;
+                    }
+
+                    Put(LowProps[random.Next(LowProps.Length)], new Vector3((column * zoneSize) + inZoneX, 0, -((row * zoneSize) + inZoneZ)));
+                    placed++;
+                }
+            }
+        }
+
+        // 울타리 바깥: 네 변을 따라 8m 남짓 간격으로, 울타리에서 3~10m 떨어뜨려 띄엄띄엄.
+        const float spacing = 8f;
+        void Edge(Vector3 from, Vector3 along, Vector3 outward, float length)
+        {
+            for (var distance = (float)random.NextDouble() * spacing; distance < length; distance += spacing * (0.7f + ((float)random.NextDouble() * 0.6f)))
+            {
+                Put(TallTrees[random.Next(TallTrees.Length)], from + (along * distance) + (outward * (3f + ((float)random.NextDouble() * 7f))));
+            }
+        }
+
+        Edge(Vector3.Zero, Vector3.Right, Vector3.Back, width);                                   // 아래(화면 앞)
+        Edge(new Vector3(0, 0, -depth), Vector3.Right, Vector3.Forward, width);                   // 위(화면 안쪽)
+        Edge(Vector3.Zero, Vector3.Forward, Vector3.Left, depth);                                 // 왼쪽
+        Edge(new Vector3(width, 0, 0), Vector3.Forward, Vector3.Right, depth);                    // 오른쪽
     }
 
     /// <summary>시야 안의 다른 유닛 하나(플레이어나 몬스터).</summary>

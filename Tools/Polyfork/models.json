@@ -18,6 +18,9 @@
     { "name": "tree_pine_young", "id": "young-pine-0d7695" },
     { "name": "tree_oak",        "id": "broadleaf-oak-997c22" },
     { "name": "tree_birch",      "id": "birch-tree-181b33" },
-    { "name": "bush",            "id": "round-bush-cd2ac0" }
+    { "name": "bush",            "id": "round-bush-cd2ac0" },
+    { "name": "rock_medium",     "id": "medium-rock-e08405" },
+    { "name": "rock_small",      "id": "small-rock-db33a7" },
+    { "name": "rock_field",      "id": "field-rock-5e37c6" }
   ]
 }
