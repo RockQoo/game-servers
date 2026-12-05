@@ -204,7 +204,7 @@ namespace
         GTEST_FLAG_SET(death_test_style, "threadsafe");
         EXPECT_EXIT(RunCrossedAndExit([](const RwLocked<Box>& mine, RwLocked<Box>& theirs, std::barrier<>& meet)
                     {
-                        (void)mine.RLock()->Plus((meet.arrive_and_wait(), theirs.WLock()->Get()));
+                        (void)mine.RLock()->Plus((meet.arrive_and_wait(), theirs.WLock()->Get()));   // lock-ok: 교착 재현 테스트
                     }),
                     ::testing::ExitedWithCode(kDeadlocked), "");
     }
@@ -230,7 +230,7 @@ namespace
                     {
                         for (int32_t i = 0; i < 1'000'000; ++i)
                         {
-                            (void)mine.RLock()->Plus(theirs.WLock()->Get());
+                            (void)mine.RLock()->Plus(theirs.WLock()->Get());   // lock-ok: 교착 재현 테스트
                         }
                     }),
                     ::testing::ExitedWithCode(kDeadlocked), "");

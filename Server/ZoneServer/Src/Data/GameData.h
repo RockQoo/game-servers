@@ -18,7 +18,8 @@
 //   Load     : 표마다 따로 읽는다 -- 형식·범위, 같은 표 안의 겹침(ZoneTable / MonsterTable / SpawnTable::Load)
 //   PostLoad : 다 읽은 뒤 -- 표 사이 참조 검사(spawns 의 존·몬스터)와 2차 가공(존 좌표 범위, 존별 스폰 순서). 표마다 PostLoad(*this)
 //
-// 틀리면 파일:줄과 함께 던지고 전역은 비어 있다(main 이 로그를 남기고 끝낸다). 조용히 기본값이나 빈 존으로 뜨는 것보다 낫다.
+// 틀리면 파일:줄과 함께 던지고 전역은 바꾸지 않는다 -- 기동 때는 비어 있는 채로, 이미 읽은 표가 있으면 그대로다
+// (다 만든 뒤에만 바꾼다, GameDataTest.AFailedLoadKeepsThePreviousData). main 은 로그를 남기고 끝낸다. 조용히 기본값이나 빈 존으로 뜨는 것보다 낫다.
 // 표를 늘리면: 표 클래스(Load·필요하면 PostLoad·Find·All), 멤버 하나, Install 의 Load 한 줄, PostLoad 한 줄, Table() 의 분기 한 줄.
 // CSV 를 읽는 서버는 모두 이 모양을 따른다.
 //

@@ -95,8 +95,12 @@ public partial class WorldScreen : Node, IPacketScreen
 
     // 자동 순회 경로. zones.csv 의 실제 배치에서 만든다(존 수·번호를 가정하지 않는다) -- 격자를 줄마다 지그재그로(지금 배치면 1→2→4→3).
     // 존 가운데에서 한 칸(25)씩 비킨 점이라 몬스터 줄(존을 4x4로 나눈 칸 가운데) 위를 지나며 싸운다.
+    // 작은 존(한 변 25·50)에서는 비키는 거리를 한 변의 1/4 로 줄여 목표가 존 안에 있게 한다(밖이면 닿지 못해 순회가 멈춘다).
     private readonly (float X, float Y)[] tourPoints_ = [.. TourZones().Select(zone =>
-        (ZoneLayout.CenterOf(zone).X - AoiOverlay.CellSize, ZoneLayout.CenterOf(zone).Y - AoiOverlay.CellSize))];
+    {
+        var offset = Mathf.Min(AoiOverlay.CellSize, ZoneLayout.ZoneSize / 4);
+        return (ZoneLayout.CenterOf(zone).X - offset, ZoneLayout.CenterOf(zone).Y - offset);
+    })];
     private bool greeted_;
     private int handoffs_;
     private int chatsReceived_;
@@ -1150,7 +1154,7 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         // 존 안: 존 가운데(입장 지점)와 경계선 근처는 비운다. 경계를 넘는 모습이 가려지지 않게 한다.
-        // 비우는 폭은 지금 크기(50m)에서 8m·3m 이고, 작은 존(zones.csv 는 25 단위부터 허용)에서는 존 크기에 맞춰 줄인다 --
+        // 비우는 폭은 50m 이상인 존에서 8m·3m 이고(지금 zones.csv 는 200), 작은 존(zones.csv 는 25 단위부터 허용)에서는 존 크기에 맞춰 줄인다 --
         // 고정 폭이면 작은 존에서 놓을 자리가 아예 없어 아래 반복이 끝나지 않는다. 시도 횟수에도 상한을 둔다.
         var centerClear = Mathf.Min(8f, zoneSize * 0.16f);
         var borderClear = Mathf.Min(3f, zoneSize * 0.06f);

@@ -48,7 +48,7 @@ public sealed class GameData
         var monsters = MonsterTable.Load(CsvTable.Load(Path.Combine(dataDir, "monsters.csv")));
 
         // PostLoad: 다 읽은 뒤. **전역에 반영하는 ZoneLayout.PostLoad 를 맨 끝에** 둔다 -- 앞의 검사가 던지면 전역은 그대로다
-        // (ZoneLayout.PostLoad 자신도 검사를 다 끝낸 뒤에야 전역을 바꾼다).
+        // (ZoneLayout.Load 는 대기 칸 pending_ 만 채우고 -- 다음 Load 가 덮는다 -- PostLoad 도 검사를 다 끝낸 뒤에야 전역을 바꾼다).
         monsters.PostLoad(model => ResourceLoader.Exists($"res://Assets/Models/{model}.glb"));
         ZoneLayout.PostLoad();
 

@@ -1,4 +1,4 @@
-﻿# 기본 QA: 서버 솔루션 빌드(경고 0) -> 테스트 실행 파일 12개 -> 클라이언트·부하 봇 빌드.
+﻿# 기본 QA: 서버 솔루션 빌드(경고 0) -> 잠금 패턴 검사 -> 테스트 실행 파일 12개 -> 클라이언트·부하 봇 빌드.
 # 하나라도 실패하면 종료 코드 1. 마지막 줄은 "QA: 테스트 실행 파일 N개, 통과 P, 실패 F, 경고 W".
 # 서버가 떠 있으면 실행 파일을 덮어쓰지 못하므로 먼저 stop-servers.ps1 로 끈다.
 param([string]$Configuration = 'Release')
@@ -20,6 +20,11 @@ $warnings = ([regex]::Matches($buildLog, ': warning ')).Count
 Write-Output $buildLog.Trim()
 if (-not $buildOk) { Write-Output 'QA: 서버 빌드 실패'; exit 1 }
 if ($warnings -gt 0) { Write-Output "서버 빌드 경고 $warnings 개"; $failed++ }
+
+# 잠금 패턴: 한 식 안의 잠금 두 개(교착 패턴), 같은 칸 여러 번 잠금. 일부러 쓴 줄은 '// lock-ok: 이유'.
+$out = & node (Join-Path $root 'scripts\check-locks.mjs') 2>&1 | Out-String
+Write-Output $out.Trim()
+if ($LASTEXITCODE -ne 0) { $failed++ }
 
 $tests = @('BaseTests', 'SyncTests', 'MetricsTests', 'TaskTests', 'PacketTests', 'LogTests', 'TimerTests',
            'PipelineTests', 'NetworkTests', 'DbTests', 'WorldTests', 'ZoneTests')

@@ -107,7 +107,7 @@ int main(const int argc, char* argv[])
     for (const auto& token : rejectedTokens)
     {
         LOG.Warning(ELogCategory::Zone,
-                    "숫자가 아닌 zoneId라 무시했다(0은 '존 없음' 예약값)")
+                    "잘못된 zoneId라 무시했다(숫자가 아님, 0 = '존 없음' 예약값, 또는 중복)")
             .KV("Token", token);
     }
 
