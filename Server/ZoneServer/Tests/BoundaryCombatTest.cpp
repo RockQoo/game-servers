@@ -5,6 +5,7 @@
 #include "Monster/Monster.h"
 #include "Player/Player.h"
 #include "Unit/CombatComponent.h"
+#include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
 
 #include "Server/Common/Src/Packet/Wire.h"
@@ -208,6 +209,89 @@ namespace
         EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
     }
 
+    // 대상이 공격자 존에서 존 이동으로 막 떠나 "남겨 둔 고스트"(아직 아무 존도 이어받지 않음)이면 판정은 통과하지만
+    // 보낼 존을 모르므로 버리고 센다(결정 ③, 리뷰 C1-02·C1-05: 이 1초 동안은 쿨다운만 쓰고 거절 통지는 없다).
+    TEST_F(BoundaryCombatTest, HitOnALingeringGhostIsDroppedAtTheSource)
+    {
+        const auto target = AddPlayer(_right, 1, 101.0f, 50.0f);
+        const auto attacker = AddPlayer(_right, 2, 102.0f, 50.0f);
+        Step();
+
+        target->Get<MoveComponent>().WLock()->Teleport(98.0f, 50.0f);   // 경계를 넘은 자리에서
+        target->PrepareLeave(Common::ELeaveReason::Handoff);            // World 가 존 이동 퇴장을 지시했다
+        ASSERT_TRUE(_right.Units().RemoveUnit(target->GetUnitId()));
+        Step();
+        ASSERT_TRUE(_right.IsGhost(target->GetUnitId())) << "남겨 둔 고스트";
+
+        ASSERT_TRUE(_right.Combat().Request(*attacker, target->GetUnitId(), Common::ESkill::Melee, kMelee, _now).has_value());
+        Step();
+        EXPECT_EQ(_right.GetOutgoingHitStats().sent, 0u);
+        EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
+    }
+
+    // 받은 타격의 대상이 존 이동 중(IsCrossingZone)이면 깎지 않고 버리고 센다(결정 ③, 리뷰 C1-02).
+    TEST_F(BoundaryCombatTest, IncomingHitForACrossingTargetIsDroppedAtTheTarget)
+    {
+        const auto target = AddPlayer(_left, 1, 97.0f, 50.0f);
+        ASSERT_TRUE(target->TryBeginZoneCrossing());
+        _left.ReceiveGhostSync(Common::W2ZGhostSync{
+            .zoneId = kRight,
+            .channel = Common::kFirstChannel,
+            .tickSeq = 1,
+            .last = true,
+            .hits = {Common::GhostHit{.attacker = UnitId{2}, .target = target->GetUnitId(), .targetZone = kLeft,
+                                      .skill = Common::ESkill::Melee, .damage = kMelee.damage}},
+        });
+        Step();
+        EXPECT_EQ(HpOf(*target), Common::kPlayerMaxHp);
+        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 0u);
+        EXPECT_EQ(_left.Combat().GetIncomingStats().dropped, 1u);
+    }
+
+    // 한 틱의 타격이 조각 상한(kMaxHits)을 넘으면 조각이 늘어난다. 타격만 실린 조각이 와도 받는 존은 고스트를 지우지 않고,
+    // 타격은 모두 정확히 한 번 들어간다(리뷰 R3·C1-08).
+    TEST_F(BoundaryCombatTest, HitsBeyondOneChunkAreSplitAndAllLandOnce)
+    {
+        constexpr int32_t kAttackers = 30;
+        static_assert(kAttackers > static_cast<int32_t>(Common::Z2WGhostSync::kMaxHits));
+        (void)AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
+        std::vector<std::shared_ptr<Player>> attackers;
+        for (int32_t index = 0; index < kAttackers; ++index)
+        {
+            attackers.push_back(AddPlayer(_right, 100 + index, 101.0f, 47.0f + (0.2f * static_cast<float>(index))));
+        }
+        Step();
+        Step();
+        for (const auto& attacker : attackers)
+        {
+            ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, Common::ESkill::Melee, kMelee, _now).has_value());
+        }
+
+        // 오른쪽만 한 틱 돌리고 조각을 들여다본다.
+        _now += std::chrono::milliseconds{50};
+        _right.Tick(UnitTickContext{0, 0.05f, _now, &_right});
+        const auto chunks = std::exchange(_fromRight, {});
+        ASSERT_EQ(chunks.size(), 2u);
+        EXPECT_FALSE(chunks.front().last);
+        EXPECT_TRUE(chunks.back().last);
+        EXPECT_EQ(chunks.front().hits.size(), Common::Z2WGhostSync::kMaxHits);
+        EXPECT_EQ(chunks.back().hits.size(), kAttackers - Common::Z2WGhostSync::kMaxHits);
+        EXPECT_TRUE(chunks.back().units.empty()) << "두 번째 조각은 타격만";
+        for (const auto& chunk : chunks)
+        {
+            _left.ReceiveGhostSync(Common::FilterGhostSyncFor(chunk, kLeftRect, kLeft));
+        }
+
+        _now += std::chrono::milliseconds{50};
+        _left.Tick(UnitTickContext{0, 0.05f, _now, &_left});
+        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, static_cast<uint64_t>(kAttackers));
+        EXPECT_EQ(_left.Combat().GetIncomingStats().dropped, 0u);
+        for (const auto& attacker : attackers)
+        {
+            EXPECT_TRUE(_left.IsGhost(attacker->GetUnitId())) << "타격만 실린 조각이 고스트를 지우지 않는다";
+        }
+    }
+
     // 받은 타격의 대상이 이 존에 없으면 버리고 센다(새 주인 존으로 넘겨주지 않는다, 결정 ③).
     TEST_F(BoundaryCombatTest, IncomingHitForAMissingTargetIsDroppedAtTheTarget)
     {
@@ -222,6 +306,29 @@ namespace
         Step();
         EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 0u);
         EXPECT_EQ(_left.Combat().GetIncomingStats().dropped, 1u);
+    }
+
+    // 타격이 오는 사이 공격자가 대상 존으로 옮겨 와 먼저 쓰러져도, 이미 판정된 원격 타격은 들어가고 집계된다(결정 ④·⑤).
+    // (리뷰 R1: 공격자 사망 검사를 Incoming 에도 적용해 조용히 버리고 집계에서도 빠지던 것)
+    TEST_F(BoundaryCombatTest, IncomingHitStillLandsWhenTheAttackerMovedHereAndDied)
+    {
+        const auto target = AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
+        const auto attacker = AddPlayer(_left, 2, 99.0f, 50.0f);   // 오른쪽에서 막 넘어온 공격자
+        (void)attacker->Get<CombatComponent>().WLock()->TakeDamage(Common::kPlayerMaxHp, _now);
+        ASSERT_TRUE(attacker->IsDead());
+
+        _left.ReceiveGhostSync(Common::W2ZGhostSync{
+            .zoneId = kRight,
+            .channel = Common::kFirstChannel,
+            .tickSeq = 1,
+            .last = true,
+            .hits = {Common::GhostHit{.attacker = attacker->GetUnitId(), .target = UnitId{kMonster}, .targetZone = kLeft,
+                                      .skill = Common::ESkill::Melee, .damage = kMelee.damage}},
+        });
+        Step();
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - kMelee.damage);
+        EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u);
+        EXPECT_EQ(_left.Combat().GetIncomingStats().dropped, 0u);
     }
 
     // 경계에서는 서로 동시에 죽을 수 있다(결정 ④): 원격 공격자는 대상 존에 없어 "공격자가 이미 죽었나"를 건너뛴다.

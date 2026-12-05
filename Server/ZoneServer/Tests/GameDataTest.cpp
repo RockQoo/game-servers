@@ -122,8 +122,23 @@ namespace
                 EXPECT_NE(std::string_view(ex.what()).find(expected), std::string_view::npos) << ex.what();
             }
         };
-        expectThrow("zone,monster,count,x,y\n1,1,1,200,10\n", "spawns.csv:2 x·y 존 1 크기(200) 밖이다");
+        expectThrow("zone,monster,count,x,y\n1,1,1,200,10\n", "spawns.csv:2 x 존 1 가로(200) 밖이다");
+        expectThrow("zone,monster,count,x,y\n1,1,1,10,200\n", "spawns.csv:2 y 존 1 세로(200) 밖이다");
         expectThrow("zone,monster,count,x,y\n1,1,2,10,10\n", "spawns.csv:2 count 자리(x·y)를 적은 줄은 한 마리(count 1)다");
+    }
+
+    // x·y 는 열도 값도 둘이 같이 있어야 한다. 하나만 적은 실수는 격자 배치로 조용히 넘어가지 않고 기동을 멈춘다(리뷰 R4·C1-10).
+    TEST_F(GameDataTest, SpawnPositionNeedsBothXAndY)
+    {
+        constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
+        const auto expectThrow = [&](const std::string_view spawnsCsv)
+        {
+            EXPECT_THROW(GameData::LoadFromText(kZones, kMonsters, spawnsCsv), Core::CoreException) << spawnsCsv;
+            GameData::Unload();
+        };
+        expectThrow("zone,monster,count,x\n1,1,1,197\n");
+        expectThrow("zone,monster,count,y\n1,1,1,100\n");
+        expectThrow("zone,monster,count,x,y\n1,1,1,197,\n");
     }
 
     TEST_F(GameDataTest, MissingFileStopsTheLoad)

@@ -17,6 +17,10 @@ namespace
 void SpawnTable::Load(const Core::CsvFile& file)
 {
     const bool hasPosition = file.HasColumn("x") && file.HasColumn("y");
+    if (file.HasColumn("x") != file.HasColumn("y"))
+    {
+        Fail(std::format("{} 자리 열은 x·y 를 같이 둔다(하나만 있다)", file.Name()));
+    }
     _rows.reserve(file.Rows().size());
     for (const auto& line : file.Rows())
     {
@@ -71,9 +75,13 @@ void SpawnTable::PostLoad(const GameData& data)
         if (row.offset)
         {
             // 오른쪽·위쪽 끝은 존에 들지 않는다(ZoneDef::Contains).
-            if (row.offset->x >= zone->xMax - zone->xMin || row.offset->y >= zone->yMax - zone->yMin)
+            if (const auto width = zone->xMax - zone->xMin; row.offset->x >= width)
             {
-                Fail(std::format("{} x·y 존 {} 크기({}) 밖이다", row.where, row.zoneId.Value(), zone->xMax - zone->xMin));
+                Fail(std::format("{} x 존 {} 가로({}) 밖이다", row.where, row.zoneId.Value(), width));
+            }
+            if (const auto height = zone->yMax - zone->yMin; row.offset->y >= height)
+            {
+                Fail(std::format("{} y 존 {} 세로({}) 밖이다", row.where, row.zoneId.Value(), height));
             }
             found->fixed.push_back(ZoneSpawnList::Fixed{spec, *row.offset});
         }

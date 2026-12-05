@@ -772,13 +772,16 @@ public partial class WorldScreen : Node, IPacketScreen
 
         // 경계 너머(다른 존) 대상도 때린다 -- 서버가 고스트 위치로 판정해 그 존에 넘긴다(Docs/zone-boundary-combat.html).
         // 다른 존 대상은 서버가 사거리에 여유를 더하므로 여기서도 같이 더해 거른다. 플레이어는 PvP(P)를 켰을 때만.
-        var nearest = others_
+        // 기술마다 "사거리 + 대상별 여유" 안의 후보 중 가장 가까운 것을 고른다 -- 가장 가까운 하나만 보면, 그것이 사거리 밖일 때
+        // 조금 더 멀지만 여유 덕에 닿는 다른 존 대상을 놓친다(리뷰 R2).
+        var candidates = others_
             .Where(pair => pair.Value.Hp > 0 && (pair.Value.Kind == UnitKind.Monster || (pvp_ && pair.Value.Kind == UnitKind.Player)))
             .Select(pair => (pair.Key, pair.Value.Kind,
                 Distance: MathF.Sqrt(((pair.Value.X - x_) * (pair.Value.X - x_)) + ((pair.Value.Y - y_) * (pair.Value.Y - y_))),
                 Slack: ZoneLayout.ZoneIdOf(pair.Value.X, pair.Value.Y) == zoneId_ ? 0f : Skills.GhostRangeSlack))
             .OrderBy(candidate => candidate.Distance)
-            .FirstOrDefault();
+            .ToList();
+        var nearest = candidates.FirstOrDefault();
         // 키로 누른 공격(only 가 있다)은 안 나간 이유를 알린다. 자동 공격은 조용히 다음 기회를 기다린다.
         var manual = only is not null;
         if (nearest.Key == 0)
@@ -794,7 +797,8 @@ public partial class WorldScreen : Node, IPacketScreen
         Skill[] order = only is { } fixedSkill ? [fixedSkill] : [Skill.Melee, Skill.Ranged];
         foreach (var skill in order)
         {
-            if (nearest.Distance > Skills.RangeOf(skill) + nearest.Slack)
+            var target = candidates.FirstOrDefault(candidate => candidate.Distance <= Skills.RangeOf(skill) + candidate.Slack);
+            if (target.Key == 0)
             {
                 if (manual)
                 {
@@ -817,7 +821,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 continue;
             }
 
-            link.Send(PacketId.C2ZAttack, Packets.Attack(nearest.Key, skill));
+            link.Send(PacketId.C2ZAttack, Packets.Attack(target.Key, skill));
             hud_.CountSent();
             skillReadyAt_[(int)skill] = Now + Skills.CooldownOf(skill);
             attacksSent_++;
