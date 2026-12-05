@@ -124,7 +124,7 @@ public partial class CharacterView : Node3D
     }
 
     /// <summary>
-    /// 그 방향을 바라보는 Y 회전. 모델은 모두 얼굴이 +X 쪽이다(glb 의 face·nose·beak 노드가 +X 에 있다) -- +Z 를 앞으로 보고
+    /// 그 방향을 바라보는 Y 회전. 모델은 모두 얼굴이 +X 쪽이다(<see cref="ModelLibrary.Create"/>가 +Z 앞인 glb 를 돌려 둔다) -- +Z 를 앞으로 보고
     /// 돌리면 90도 어긋나 옆을 보고 걷는다. Y 회전 θ 는 +X 를 (cos θ, 0, -sin θ) 로 보내므로 θ = atan2(-z, x) 다.
     /// </summary>
     private static float FacingOf(Vector3 direction) => Mathf.Atan2(-direction.Z, direction.X);

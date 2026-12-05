@@ -1,0 +1,16 @@
+{
+  "_comment": "클라이언트 모델 목록. name = Client/Assets/Models/<name>.glb, id = polyfork 에셋 id, clips = 클라이언트 이름 -> polyfork 클립 이름(cdn/anim-index.json).",
+  "models": [
+    { "name": "knight",          "id": "human-knight-f544dd",     "clips": { "idle": "Sword idle",  "walk": "Walk",        "attack": "Sword slash A",  "hit": "Hit chest", "die": "Death" } },
+    { "name": "mage",            "id": "elf-mage-de335e",         "clips": { "idle": "Spell idle",  "walk": "Walk",        "attack": "Spell cast",     "hit": "Hit chest", "die": "Death" } },
+    { "name": "goblin",          "id": "goblin-2461c8",           "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Punch jab",      "hit": "Hit head",  "die": "Death" } },
+    { "name": "goblin_assassin", "id": "goblin-assassin-f8d72b",  "clips": { "idle": "Idle",        "walk": "Crouch walk", "attack": "Sword slash B",  "hit": "Hit chest", "die": "Death" } },
+    { "name": "goblin_mage",     "id": "goblin-mage-60c815",      "clips": { "idle": "Spell idle",  "walk": "Walk",        "attack": "Spell cast",     "hit": "Hit head",  "die": "Death" } },
+    { "name": "kobold",          "id": "rat-kobold-d2974f",       "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Punch cross",    "hit": "Hit head",  "die": "Death" } },
+    { "name": "ghoul",           "id": "shambling-ghoul-256f2f",  "clips": { "idle": "Zombie idle", "walk": "Zombie walk", "attack": "Zombie attack",  "hit": "Hit chest", "die": "Death" } },
+    { "name": "bone_warrior",    "id": "bone-warrior-3a0f95",     "clips": { "idle": "Sword idle",  "walk": "Walk",        "attack": "Sword attack",   "hit": "Hit chest", "die": "Death" } },
+    { "name": "orc_brute",       "id": "orc-brute-08c6ca",        "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Sword slash C",  "hit": "Hit chest", "die": "Death" } },
+    { "name": "orc_hunter",      "id": "orc-hunter-4f0410",       "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Throw",          "hit": "Hit chest", "die": "Death" } },
+    { "name": "troll",           "id": "ashen-troll-312ae4",      "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } }
+  ]
+}

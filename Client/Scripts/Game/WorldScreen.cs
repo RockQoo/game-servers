@@ -39,7 +39,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private const int PlayerMaxHp = 100;              // 서버 Common::kPlayerMaxHp
 
     /// <summary>몬스터 종류(서버 EMonsterKind 순서)별 이름과 키. 약할수록 작다.</summary>
-    private static readonly (string Name, float Height)[] MonsterLooks = [("닭", 0.8f), ("고양이", 1.0f), ("곰", 1.7f)];
+    private static readonly (string Name, float Height)[] MonsterLooks = [("고블린", 1.2f), ("구울", 1.7f), ("오크 브루트", 2.1f)];
 
     private static readonly Color[] ZoneColors =
         [new("#5e8f57"), new("#7a9a4f"), new("#4d8a74"), new("#6c8a5a")];

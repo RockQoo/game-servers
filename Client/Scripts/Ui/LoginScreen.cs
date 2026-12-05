@@ -96,17 +96,23 @@ public partial class LoginScreen : Node, IPacketScreen
             Position = new Vector3(1.6f, -0.15f, 0),
         });
 
-        // 원판 위 캐릭터 8종. 오른쪽에 치우쳐 두어 왼쪽 입력 패널과 겹치지 않게 한다.
+        // 원판 위 캐릭터 전부(직업마다 하나). 오른쪽에 치우쳐 두어 왼쪽 입력 패널과 겹치지 않게 한다.
         turntable_ = new Node3D { Position = new Vector3(1.6f, 0, 0) };
         stage.AddChild(turntable_);
         var count = ModelLibrary.Characters.Length;
         for (var i = 0; i < count; i++)
         {
             var angle = Mathf.Tau * i / count;
-            var model = main_.Models.Create(ModelLibrary.Characters[i], 1.5f);
-            model.Position = new Vector3(Mathf.Sin(angle) * 3f, 0, Mathf.Cos(angle) * 3f);
-            model.Rotation = new Vector3(0, angle, 0);
+            var model = main_.Models.Create(ModelLibrary.Characters[i], 1.8f);
+            model.Position = new Vector3(Mathf.Sin(angle) * 1.4f, 0, Mathf.Cos(angle) * 1.4f);
+            // 모델 앞쪽은 +X 다(ModelLibrary.Create). Y 로 angle - 90도 돌리면 +X 가 원판 바깥(sin, 0, cos)을 본다.
+            model.Rotation = new Vector3(0, angle - Mathf.Pi / 2, 0);
             turntable_.AddChild(model);
+            if (ModelLibrary.FindAnimator(model) is { } animator && animator.HasAnimation("idle"))
+            {
+                animator.GetAnimation("idle").LoopMode = Animation.LoopModeEnum.Linear;
+                animator.Play("idle");
+            }
         }
     }
 

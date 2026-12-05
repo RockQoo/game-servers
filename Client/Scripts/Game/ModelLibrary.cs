@@ -3,25 +3,22 @@ using Godot;
 namespace GameClient.Game;
 
 /// <summary>
-/// 도형 모델(.glb) 창고. 모델마다 크기 단위가 달라서, 처음 읽을 때 메시 경계 상자를 재 두고
+/// 모델(.glb, polyfork 에서 받아 클립을 넣은 것 -- <c>Tools/Polyfork</c>) 창고. 모델마다 크기 단위가 달라서, 처음 읽을 때 메시 경계 상자를 재 두고
 /// 만들 때마다 "바닥 가운데가 원점"이 되게 옮기고 목표 높이에 맞춰 키운다.
 /// glb 장면을 통째로 복제하므로 안에 구워 둔 애니메이션(<see cref="AnimationPlayer"/>, idle·walk·attack·hit·die)도 같이 온다.
 /// </summary>
 public sealed class ModelLibrary
 {
     /// <summary>캐릭터 모델 이름. 유닛 id(= playerId)로 하나를 고르므로 다른 클라이언트에서도 같은 사람은 같은 모습이다.</summary>
-    public static readonly string[] Characters =
-    [
-        "hero_box", "ball_buddy", "star_kid", "dome_mage", "tri_rogue", "pillar_chef", "pyramid_monk", "hex_guard",
-    ];
+    public static readonly string[] Characters = ["knight", "mage"];
 
     /// <summary>몬스터 모델 이름. 서버 <c>EMonsterKind</c> 순서(약·중·강)와 같다.</summary>
-    private static readonly string[] Monsters = ["chicken", "cat", "bear"];
+    private static readonly string[] Monsters = ["goblin", "ghoul", "orc_brute"];
 
     /// <summary>장면이 없으면 null(분홍 상자로 대신한다).</summary>
     private readonly Dictionary<string, (PackedScene? Scene, Aabb Bounds)> cache_ = [];
 
-    /// <summary>사람마다 다른 색(발밑 고리·이름). 모델 8개 x 색 8개라 같은 모습이 잘 겹치지 않는다.</summary>
+    /// <summary>사람마다 다른 색(발밑 고리·이름). 모델이 둘뿐이라 같은 모습끼리는 이 색으로 가린다.</summary>
     private static readonly Color[] PlayerColors =
     [
         new("#4fc3f7"), new("#81c784"), new("#ff8a65"), new("#ba68c8"),
@@ -61,7 +58,10 @@ public sealed class ModelLibrary
             Scale = Vector3.One * scale,
             Position = new Vector3(-center.X, -bounds.Position.Y, -center.Z) * scale,
         };
-        root.AddChild(fit);
+        // polyfork 모델은 얼굴이 +Z 쪽이다(glTF 관례). 게임은 +X 를 앞으로 쓰므로(CharacterView.FacingOf) Y 로 90도 돌려 둔다.
+        var turn = new Node3D { RotationDegrees = new Vector3(0, 90, 0) };
+        root.AddChild(turn);
+        turn.AddChild(fit);
         fit.AddChild(scene?.Instantiate<Node3D>() ?? MissingBox());
         return root;
     }
@@ -97,6 +97,7 @@ public sealed class ModelLibrary
         {
             // 경계는 쉬는 자세(애니메이션 적용 전) 기준이다. 애니메이션이 키를 조금 바꿔도 발이 바닥에서 크게 뜨지 않는다.
             var bounds = MeasureBounds(instance, Transform3D.Identity);
+            UseVertexColors(instance);
             instance.Free();
             if (bounds is { } found)
             {
@@ -107,6 +108,29 @@ public sealed class ModelLibrary
         // 파일이 없으면 상자로 대신한다. 빠진 것이 눈에 띄도록 분홍색이다.
         GD.PushWarning($"모델 없음: {path}");
         return cache_[model] = (null, new Aabb(new Vector3(-0.5f, -0.5f, -0.5f), Vector3.One));
+    }
+
+    /// <summary>
+    /// polyfork 모델은 텍스처 없이 정점 색(glTF COLOR_0)으로 칠해져 있는데, Godot 가져오기는 재질이 있으면 정점 색을 켜지 않아
+    /// 하얗게 나온다. 재질은 장면의 모든 복제가 같이 쓰는 리소스라 처음 읽을 때 한 번 켜 두면 된다.
+    /// </summary>
+    private static void UseVertexColors(Node node)
+    {
+        if (node is MeshInstance3D { Mesh: { } mesh })
+        {
+            for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+            {
+                if (mesh.SurfaceGetMaterial(surface) is BaseMaterial3D material)
+                {
+                    material.VertexColorUseAsAlbedo = true;
+                }
+            }
+        }
+
+        foreach (var child in node.GetChildren())
+        {
+            UseVertexColors(child);
+        }
     }
 
     private static MeshInstance3D MissingBox() => new()

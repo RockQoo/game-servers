@@ -84,9 +84,11 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
   `monsters.per_zone`(기본 16)마리를 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, 클라이언트 `ZoneLayout`과 같아야 함, F3 시야 격자 표시). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
-  종류는 `EMonsterKind` 3종(닭·고양이·곰 = 약·중·강, 수치 `kMonsterSpecs`), 출현 통지의 `variant`로 클라이언트에 간다.
+  종류는 `EMonsterKind` 3종(서버 이름 Chicken·Cat·Bear, 클라이언트 모델 고블린·구울·오크 브루트 = 약·중·강, 수치 `kMonsterSpecs`), 출현 통지의 `variant`로 클라이언트에 간다.
   `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초 → `RemoveUnit` → 5초 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
-  클라이언트 모델(`Client/Assets/Models/*.glb`)은 idle·walk·attack·hit·die 애니메이션이 구워져 있고, `ModelLibrary`가 장면째 복제해 `CharacterView`가 튼다.
+  클라이언트 모델(`Client/Assets/Models/*.glb`)은 polyfork 저폴리 모델(메시 CC BY 4.0, 출처 `LICENSE.md`)에 클립(CC0)을 넣은 것이다.
+  `node Tools/Polyfork/build-models.mjs`가 `models.json`(이름 → polyfork id, idle·walk·attack·hit·die → polyfork 클립)대로 받아 만든다(손으로 고치지 않는다).
+  `ModelLibrary`가 장면째 복제하고(+Z 앞인 모델을 +X 앞으로 돌림, 정점 색 켬) `CharacterView`가 튼다.
 - **룻과 가방**(2026-12-03): 몬스터가 죽으면(`CombatResolver::Resolve`) `Zone/LootSpawner`(TICK)가 그 자리에 골드 룻 하나와
   확률(30%)로 아이템 룻 하나를 `Loot` 유닛(`EUnitKind::Loot`, 칸 `LootComponent`, variant 0 = 골드 / 그 밖 = `EItemType`)으로
   떨어뜨리고 30초 뒤 치운다. 줍기는 `C2ZPickup` → `PlayerLoot`(BASIC): 거리(`kPickupRange`) → 룻 칸 쓰기 잠금 안에서
