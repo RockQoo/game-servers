@@ -79,10 +79,15 @@ namespace
             _zone->SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
                                                    const std::vector<byte>& payload)
             {
-                Drain();   // 그 앞에 링크로 나간 것을 먼저 적는다
-                // 훅은 제품 코드(Zone::FanoutTo) 안에서 불려 실패를 위로 넘기지 못한다. Drain 이 실패했으면 더 쌓지 않고 끝내고,
-                // 실패는 훅을 부르는 문장(FromWorld 의 OnMessage, Tick 의 Zone::Tick)을 감싼 ASSERT_NO_FATAL_FAILURE 가 잡는다.
+                // 훅은 제품 코드(Zone::FanoutTo) 안에서 불려 실패를 위로 넘기지 못한다. 실패는 훅을 부르는 문장(FromWorld 의
+                // OnMessage, Tick 의 Zone::Tick)을 감싼 ASSERT_NO_FATAL_FAILURE 가 잡는다. 한 문장 안에서 훅이 여러 번 불리므로
+                // 앞 훅에서 이미 실패했으면 Drain 도 돌리지 않는다(실패 뒤 타임라인을 더 쌓거나 같은 실패를 또 보고하지 않는다).
                 if (HasFatalFailure())
+                {
+                    return;
+                }
+                Drain();   // 그 앞에 링크로 나간 것을 먼저 적는다
+                if (HasFatalFailure())   // 이번 Drain 이 실패했다
                 {
                     return;
                 }

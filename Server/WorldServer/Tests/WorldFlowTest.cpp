@@ -504,17 +504,68 @@ namespace
 
         ClientDisconnects(kClient);
         ASSERT_NO_FATAL_FAILURE(Pump());
-        ASSERT_EQ(LeaveReasons(TakeZoneStream(restarted)), (std::vector{Common::ELeaveReason::Disconnect}))
-            << "퇴장 지시가 새 존 연결로 간다";
 
-        // 새 존 프로세스의 실제 답(모르는 사람에게도 퇴장 완료)을 새 연결로 보낸다.
-        ZoneSendsFor(restarted, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
-        ASSERT_NO_FATAL_FAILURE(Pump());
-        ASSERT_EQ(Player(kClient), nullptr) << "퇴장 완료가 받아들여져 캐시가 지워졌다(이 경로는 막히지 않는다)";
+        // 퇴장 지시가 어디로 가는지는 단언하지 않는다(리뷰 C1-02) -- 새 존 연결로 가는 것 자체가 버그의 한 원인이라, 링크가
+        // 끊길 때 존 키를 비우는 식으로 고치면 아무것도 가지 않고 바로 지워진다. 지금처럼 퇴장 지시가 새 존 연결로 갔을 때만
+        // 새 존 프로세스의 실제 답(모르는 사람에게도 퇴장 완료, ZoneFlowTest LeaveForSomeoneNotInTheZoneIsStillAnswered)을 흉내 낸다.
+        if (!LeaveReasons(TakeZoneStream(restarted)).empty())
+        {
+            ZoneSendsFor(restarted, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+            ASSERT_NO_FATAL_FAILURE(Pump());
+        }
 
+        EXPECT_EQ(Player(kClient), nullptr) << "접속을 끊은 사람의 캐시가 남았다";
         const auto after = _zoneRegistry->Find(ZoneKey{ZoneId{1}, Common::kFirstChannel});
         ASSERT_TRUE(after.has_value());
         EXPECT_EQ(after->Population(), 0) << "새 존에 들어간 적 없는 사람의 퇴장이 새 카운터를 줄였다";
+    }
+
+    // 접속 중에 존 링크가 끊기고 같은 존이 새 연결로 다시 등록된 뒤, 옛 프로세스에 있던 사람이 접속한 채 계속 움직인다(리뷰 C1-03).
+    //
+    // 기대: 새 존 프로세스는 그 사람을 모르므로, World 는 그 사람의 게임 패킷을 넘기기 전에 다시 입장시키거나(W2ZEnterZone)
+    //       캐시를 정리해야 한다. 어느 존에도 없는 채 접속만 살아 있는 상태로 두면 안 된다.
+    // 실제(버그): RemoveZoneLink 는 퇴장 중인 사람만 정리해, 접속 중이던 사람은 존 키(존 1)를 든 채 남는다. ZoneRegistry::Add 가
+    //       같은 키로 새 연결을 받아 주면 HandleFromClient 의 Find(키)가 새 연결을 찾아 C2Z 를 그대로 넘긴다. 새 존은 입장을 받은
+    //       적이 없는 사람의 패킷이라 아무 일도 하지 않고, 다시 입장시키는 곳도 없어 클라이언트는 접속된 채 멈춘다.
+    //       (클라이언트를 끊는 쪽으로 고치면 Gateway 로 가는 끊기 지시를 보도록 마지막 단언을 바꾼다 -- 지금은 그런 패킷이 없다.)
+    TEST_F(WorldFlowTest, DISABLED_RestartedZoneReentersAnOldOccupantBeforeForwardingTheirPackets)
+    {
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, kPlayer, "flow_link_f"));
+        (void)TakeZoneStream(_zone1);
+
+        ZoneLinkCloses(_zone1);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_TRUE(Player(kClient) && !Player(kClient)->IsLeaving()) << "접속 중인 사람은 링크가 끊겨도 남는다";
+
+        const auto restarted = _tap.Make();
+        RegisterZone(restarted, ZoneId{1}, 0.0f);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto registered = _zoneRegistry->Find(ZoneKey{ZoneId{1}, Common::kFirstChannel});
+        ASSERT_TRUE(registered.has_value());
+        ASSERT_EQ(registered->zoneSession, restarted);
+
+        // 이동 요청(C2ZMove). World 는 C2Z 를 해석하지 않고 넘기므로 안쪽은 id 와 위치 바이트(x, y)만 맞춘다.
+        Core::ByteWriter move;
+        move << 10.0f << 10.0f;
+        const auto relay = Common::WrapRelay(kClient, static_cast<uint16_t>(PacketId::C2ZMove), move.TakeBuffer());
+        _gatewayHandler.OnPacket(_gateway,
+                                 Core::PacketHeader{.bodySize = static_cast<uint16_t>(relay.size()),
+                                                    .id = static_cast<uint16_t>(PacketId::G2WRelay)},
+                                 relay);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        // 새 존이 받은 그 사람의 패킷들(보낸 순서). 무엇이든 받았다면 첫 것은 입장이어야 한다.
+        const auto toRestarted = TakeZoneStream(restarted)
+            | std::views::filter([](const auto& frame) { return frame.playerId == kPlayer.Value(); })
+            | std::ranges::to<std::vector>();
+        const bool entered = !toRestarted.empty() && toRestarted.front().innerPacketId == PacketId::W2ZEnterZone;
+        if (!toRestarted.empty())
+        {
+            EXPECT_TRUE(entered) << "새 존이 입장을 받은 적 없는 사람의 패킷(첫 안쪽 id "
+                                 << std::to_underlying(toRestarted.front().innerPacketId) << ")을 받았다";
+        }
+        EXPECT_TRUE(entered || Player(kClient) == nullptr)
+            << "그 사람이 다시 입장하지도, 정리되지도 않고 어느 존에도 없는 채 접속만 남았다";
     }
 
     // ── 6. 주인(owner) 고르기 -- BASIC 레인 여럿 ─────────────────────────────────
