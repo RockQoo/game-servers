@@ -31,6 +31,9 @@ public:
 
 
     [[nodiscard]] int64_t Get(const Common::ECurrencyType type) const noexcept;
+
+    // 모든 재화의 잔액. 입장 스냅샷(Z2CPlayerSnapshot)이 쓴다.
+    [[nodiscard]] std::vector<Common::CurrencyInfo> Snapshot() const;
     // 증감. 실패는 반환값으로 알리고(호출부가 SetError로 옮긴다) 아무 상태도 바꾸지 않는다.
     // **부분 적용을 하지 않는다** -- 골드 50인데 100을 차감하라면 0으로 깎지 말고 에러로
     // 끊는다. 클라이언트는 "100 썼다"로 알고 서버는 "50 썼다"가 되면 그 순간부터 양쪽

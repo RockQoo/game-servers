@@ -43,6 +43,7 @@ namespace Common
         Z2CAttackNotify = 1010,     // 공격자, 대상, 기술, 피해, 남은 HP. 대상 둘레에 보낸다(HP 0 = 죽음)
         Z2CAttackRejected = 1011,   // 공격 거절 이유. 공격한 사람에게만
         Z2CRespawnNotify = 1012,    // 부활(좌표, HP). 부활한 유닛 둘레에 보낸다
+        Z2CPlayerSnapshot = 1013,   // 입장 때 내 재화·가방·우편(최신부터, 프레임에 맞게 자름). 그 뒤 변경은 Z2CTaskResult
 
         // ---- C2W : 클라이언트 -> World (2000 ~ 2999) ----
         // **이 대역만 World가 끝점이다.** Gateway는 여전히 내용을 모르는 릴레이지만, World는

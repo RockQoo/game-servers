@@ -17,6 +17,11 @@ CurrencyModel::CurrencyModel(const std::vector<Common::CurrencyInfo>& initial) n
     }
 }
 
+std::vector<Common::CurrencyInfo> CurrencyModel::Snapshot() const
+{
+    return {Common::CurrencyInfo{.type = Common::ECurrencyType::Gold, .amount = _gold}};
+}
+
 int64_t CurrencyModel::Get(const Common::ECurrencyType type) const noexcept
 {
     switch (type)

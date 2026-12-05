@@ -8,6 +8,8 @@
 #include "Server/Common/Src/Packet/WorldPackets.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
+class Player;
+
 // **BASIC 레인**의 처리기. 존 하나의 판단과 예약을 맡는다 -- 담당 존마다 하나씩이다.
 //
 // **owner 가 playerId 라 같은 존의 서로 다른 사람이 서로 다른 스레드에서 동시에 처리된다.**
@@ -45,6 +47,7 @@ private:
 
     void SendEnterZoneNotify(const Core::SessionId clientSessionId,
                              const Common::PlayerId playerId) const;
+    void SendPlayerSnapshot(const Core::SessionId clientSessionId, const Player& player) const;
 
     // TICK 레인과 같은 것을 가리킨다.
     const Zone::SPtr _zone;

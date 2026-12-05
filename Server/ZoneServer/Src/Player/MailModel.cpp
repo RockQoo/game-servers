@@ -95,6 +95,19 @@ std::vector<Common::MailId> MailModel::TakeExpiredMailIds(const int64_t nowUt) c
     return expired;
 }
 
+std::vector<Common::MailInfo> MailModel::Snapshot() const
+{
+    std::vector<Common::MailInfo> mails;
+    mails.reserve(_mails.size());
+    for (const auto& [mailId, info] : _mails)
+    {
+        mails.push_back(info);
+    }
+    // mailId 는 시각 기반 RUID 라 큰 것이 최신이다. 받는 쪽이 앞에서부터 잘라도 최신이 남는다.
+    std::ranges::sort(mails, std::ranges::greater{}, &Common::MailInfo::mailId);
+    return mails;
+}
+
 
 void MailModel::RecomputeNextExpireUt() noexcept
 {

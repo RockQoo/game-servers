@@ -61,6 +61,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         // 잠금이 서 있는 동안은 이 사람에게 시야 변화가 나가지 않으므로, 통지보다 먼저 도착하는 출현이 없다.
         player->Get<MoveComponent>().WLock()->Teleport(packet.head.x, packet.head.y);
         SendEnterZoneNotify(clientSessionId, playerId);
+        SendPlayerSnapshot(clientSessionId, *player);
         player->EndZoneCrossing();
         _zone->SendFullView(*player);
     }
@@ -79,6 +80,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         // **입장 통지를 넣기 전에 보낸다.** 넣는 순간 다음 틱이 이 사람을 격자에 올리고 둘레를 출현 통지로
         // 보내는데, 그게 입장 통지보다 먼저 도착하면 클라이언트가 입장 통지에서 시야를 비워 버린다.
         SendEnterZoneNotify(clientSessionId, playerId);
+        SendPlayerSnapshot(clientSessionId, *player);
         _zone->Units().AddUnit(player);
     }
 
@@ -122,4 +124,19 @@ void ZoneProcessor::SendEnterZoneNotify(const Core::SessionId clientSessionId,
 
     Common::AssertDirection<Common::Z2CEnterZoneNotify, Common::EPacketDirection::Z2C>();
     _zone->SendToClient(clientSessionId, Common::Z2CEnterZoneNotify::kPacketId, Common::ToBytes(notify));
+}
+
+void ZoneProcessor::SendPlayerSnapshot(const Core::SessionId clientSessionId, const Player& player) const
+{
+    // 입장 통지 바로 뒤, 같은 길(Z2WRelay)로 보낸다 -- 클라이언트는 입장 통지에서 가진 것을 비우고 이것으로 채운 뒤
+    // 이어 오는 Z2CTaskResult 를 그 위에 적용한다. 잠금은 모델마다 한 줄씩(가방·우편함은 각자 다른 객체다).
+    Common::Z2CPlayerSnapshot snapshot{
+        .currencies = player.GetWallet().Snapshot(),
+        .items = player.GetBag()->Snapshot(),
+        .mails = (*player.GetMailBox())->Snapshot(),
+    };
+    Common::FitSnapshotMails(snapshot);
+
+    Common::AssertDirection<Common::Z2CPlayerSnapshot, Common::EPacketDirection::Z2C>();
+    _zone->SendToClient(clientSessionId, Common::Z2CPlayerSnapshot::kPacketId, Common::ToBytes(snapshot));
 }

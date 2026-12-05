@@ -223,6 +223,49 @@ namespace
         EXPECT_FALSE(stream.Parse(std::span(wrapped).first(sizeof(int64_t) + kRelayEnvelopeBytes - 1)));
     }
 
+    // 입장 스냅샷: 재화 목록, 가방 목록, 자르기 전 우편 수(uint16), 우편 목록. 클라이언트 Protocol.cs 가 이 순서로 읽는다.
+    TEST(PacketFormatTest, PlayerSnapshotIsCurrenciesItemsTotalThenMails)
+    {
+        const Z2CPlayerSnapshot snapshot{
+            .currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = 1234}},
+            .items = {ItemInfo{.itemId = ItemId{77}, .itemType = EItemType::Fur, .count = 5}},
+            .totalMails = 1,
+            .mails = {MailInfo{.mailId = MailId{9}, .title = "t", .body = "b", .sendUt = 10, .endUt = 20}},
+        };
+        EXPECT_EQ(ToBytes(snapshot),
+                  Bytes(uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{1234},
+                        uint16_t{1}, int64_t{77}, static_cast<uint16_t>(EItemType::Fur), int32_t{5},
+                        uint16_t{1},
+                        uint16_t{1}, int64_t{9}, std::string("t"), std::string("b"), int64_t{10}, int64_t{20}));
+    }
+
+    // 우편이 많으면 앞(최신)부터 프레임에 들어가는 만큼만 남기고, 자르기 전 개수는 totalMails 로 남는다.
+    TEST(PacketFormatTest, PlayerSnapshotKeepsNewestMailsThatFitInOneFrame)
+    {
+        Z2CPlayerSnapshot snapshot{.currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = 1}}};
+        for (int64_t id = 100; id >= 1; --id)   // 최신부터(MailModel::Snapshot 순서)
+        {
+            snapshot.mails.push_back(MailInfo{.mailId = MailId{id}, .title = std::string(kMaxMailTitleBytes, 'x'),
+                                              .body = std::string(kMaxMailBodyBytes, 'y'), .sendUt = 1, .endUt = 2});
+        }
+
+        FitSnapshotMails(snapshot);
+
+        EXPECT_EQ(snapshot.totalMails, 100);
+        ASSERT_FALSE(snapshot.mails.empty());
+        EXPECT_LT(snapshot.mails.size(), 100u);
+        EXPECT_EQ(snapshot.mails.front().mailId, MailId{100});
+        EXPECT_LE(ToBytes(snapshot).size() + kRelayEnvelopeBytes, Core::PacketHeader::MaxBodySize());
+    }
+
+    TEST(PacketFormatTest, PlayerSnapshotKeepsEveryMailWhenTheyFit)
+    {
+        Z2CPlayerSnapshot snapshot{.mails = {MailInfo{.mailId = MailId{2}, .title = "a"}, MailInfo{.mailId = MailId{1}, .title = "b"}}};
+        FitSnapshotMails(snapshot);
+        EXPECT_EQ(snapshot.totalMails, 2);
+        EXPECT_EQ(snapshot.mails.size(), 2u);
+    }
+
     TEST(PacketFormatTest, MalformedPayloadsAreRejected)
     {
         C2ZAttack attack;

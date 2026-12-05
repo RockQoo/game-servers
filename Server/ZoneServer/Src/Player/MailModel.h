@@ -61,6 +61,9 @@ public:
 
     [[nodiscard]] bool Contains(const Common::MailId mailId) const { return _mails.contains(mailId); }
 
+    // 우편 전부를 최신(mailId 큰 것)부터. 입장 스냅샷(Z2CPlayerSnapshot)이 쓴다.
+    [[nodiscard]] std::vector<Common::MailInfo> Snapshot() const;
+
     [[nodiscard]] bool HasExpired(const int64_t nowUt) const noexcept
     {
         return nowUt >= _nextExpireUt;
