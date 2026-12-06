@@ -1,0 +1,23 @@
+# 직업(ECharacterClass). 서버·클라이언트 공용, 원본.
+# 여기를 고치고 scripts/codegen.ps1 을 돌리면 Server/Common/Gen/Character.h 와 Client/Scripts/Net/Gen/Character.cs 가 다시 만들어진다.
+# 생성 파일(Gen/)은 손으로 고치지 않는다. 읽는 코드와 검사는 Tools/CodeGen.
+# yml 파일 하나 = 출력 하나다. 쓰임별로 나눠 하나를 고쳐도 그 헤더를 include 하는 곳만 다시 빌드된다(리뷰 C1-09).
+# 열거형 형식은 Schema/packet.yml 머리말.
+
+enums:
+  - name: ECharacterClass
+    cs: CharacterClass
+    type: uint8
+    doc: |
+      직업. 값은 와이어(C2WLogin·W2CLogin·W2ZEnterZone, 플레이어 출현의 variant)와 DB(players.class_id)에 실린다.
+      수치는 Data/classes.csv 에 있다. 직업을 늘릴 때 같이 고칠 곳은 Server/Common/Src/CharacterClass.h 맨 위.
+    values:
+      - name: None
+        value: 0
+        doc: 와이어에서 "고르지 않았다"(로그인 요청) / 예약값. DB 에는 들어가지 않는다
+      - name: Knight
+        value: 1
+        doc: '기사: HP 높고 근접'
+      - name: Mage
+        value: 2
+        doc: '마법사: HP 낮고 사거리 김'

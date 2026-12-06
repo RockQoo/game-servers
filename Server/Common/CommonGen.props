@@ -2,7 +2,7 @@
 <!--
   CodeGen 이 만드는 헤더(Gen/**, 원본 Schema/*.yml)를 Common 프로젝트에 보이게 한다. 와일드카드라 생성기는 vcxproj 를 고치지 않고,
   yml 파일이 늘거나 줄어도 여기는 그대로다. 헤더 전용이라 빌드 결과에는 영향이 없다(VS 탐색기에서 보이기만).
-  include 는 다른 Common 헤더와 같은 전체 경로: #include "Server/Common/Gen/Enum.h"
+  include 는 다른 Common 헤더와 같은 전체 경로: #include "Server/Common/Gen/Packet.h"
 -->
 <Project>
   <ItemGroup>

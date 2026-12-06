@@ -1,0 +1,9 @@
+# expect: a.yml:6: 상수 A: 식의 {B} 이 앞에 나온 상수가 아니다
+# 리뷰 C1-06(d): 식은 앞에 나온 상수만 가리킨다(파일 이름순 → yml 순서). 뒤 파일 상수를 앞 파일이 쓰면 막는다.
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: int32
+    expr: '{B} + 1'
+    cs: K

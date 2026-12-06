@@ -4,7 +4,7 @@ using System.Text;
 namespace GameClient.Net;
 
 // PacketId·UnitKind·ItemType·CurrencyType·ErrorCode·AttackReject 같은 열거형과 TaskKinds 값, Packets.MaxChatBytes·Pickup·Skills·
-// ZoneLayout.AoiCellSize 같은 상수는 서버와 같은 원본(Schema/enum.yml·const.yml)에서 생성된다(Gen/Enum.cs·Gen/Const.cs).
+// ZoneLayout.AoiCellSize 같은 상수는 서버와 같은 원본(Schema/*.yml)에서 생성된다(Gen/*.cs, yml 파일 하나 = 파일 하나).
 // 고칠 때는 yml 을 고치고 scripts/codegen.ps1 을 돌린 뒤 구현한다. 생성 파일은 손으로 고치지 않는다.
 
 /// <summary>

@@ -8,10 +8,9 @@
 
 // 클라이언트·봇과 같이 쓰는 전투 열거형(EUnitKind·ESkillShape·ESkillEffect·ESkillOrigin·EAttackReject·ESkillPhase)과
 // 상수(kPickupRange·kMonsterAttackSkill·kMaxClassSkills·kMaxPlayerMoveSpeed·kGhostRangeSlack·kClientLagSlack·kMaxPlayerAttackRange·
-// kCastMoveTolerance·kAoiCellSize)는 Schema/enum.yml·const.yml 이 원본이고 Gen/ 으로 생성된다(설명 주석도 생성물에 있다).
+// kCastMoveTolerance·kAoiCellSize)는 Schema/combat.yml(칸 크기는 aoi.yml)이 원본이고 Gen/Combat.h 로 생성된다(설명 주석도 생성물에 있다).
 // 고칠 때는 yml 을 고치고 scripts/codegen.ps1 을 돌린 뒤 구현한다. 여기는 서버만 쓰는 것(기술 수치 구조체 등)만 둔다.
-#include "Server/Common/Gen/Const.h"
-#include "Server/Common/Gen/Enum.h"
+#include "Server/Common/Gen/Combat.h"
 
 // 전투 계약. 기술 번호·모양·거절 이유는 와이어에 실리고, 기술 수치는 클라이언트·봇도 같은 Data/skills.csv 에서 읽는다
 // (자동 공격·봇이 "사거리 안인가"를 미리 거르고, 시전 표시·투사체를 그린다). 판정은 언제나 서버가 한다.

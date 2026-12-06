@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <type_traits>
 
-#include "Server/Common/Gen/Enum.h"   // ETaskType
+#include "Server/Common/Gen/Task.h"   // ETaskType
 
 namespace Common
 {
@@ -68,7 +68,7 @@ namespace Common
                                      | static_cast<uint16_t>(static_cast<uint8_t>(subTask)));
     }
 
-    // 태스크 하나를 가리키는 **평면 값** ETaskType 은 Schema/enum.yml 이 원본이고 Gen/Enum.h 로 생성된다(클라이언트 C# 의
+    // 태스크 하나를 가리키는 **평면 값** ETaskType 은 Schema/task.yml 이 원본이고 Gen/Task.h 로 생성된다(클라이언트 C# 의
     // TaskKinds 상수도 같은 원본). MakeTaskKind 의 결과와 같은 값이라 와이어에 그대로 실리고, 읽는 쪽은 2단 분기 대신 이 enum
     // 하나로 switch 할 수 있다. yml 에는 16진 값으로 적고, 아래 static_assert 가 "카테고리 << 8 | 세부 동작"과 같은지 본다 --
     // 태스크를 늘리면 yml 값 + 여기 한 줄을 같이 적는다.

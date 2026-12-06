@@ -1,0 +1,9 @@
+# expect: b.yml:2: C# 클래스 'K' 의 static/instance 가 a.yml:4 와 다르다
+# 리뷰 C1-06(c): 한 C# partial 클래스를 여러 파일이 쓰면 static/instance 가 같아야 한다.
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: int32
+    value: 1
+    cs: K

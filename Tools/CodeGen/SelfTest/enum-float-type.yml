@@ -1,4 +1,4 @@
-# expect: 정수(int8~int64)
+# expect: enum-float-type.yml:3: 열거형 밑 타입은 정수(int8~int64)여야 한다(float)
 enums:
   - name: EA
     cs: EA

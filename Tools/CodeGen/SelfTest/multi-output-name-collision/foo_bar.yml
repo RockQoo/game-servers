@@ -1,0 +1,5 @@
+consts:
+  - name: B
+    type: int32
+    value: 2
+    cs: K

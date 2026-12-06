@@ -1,0 +1,19 @@
+# expect: ok
+# expect-output: Gen/ConstExprIntOk.h contains inline constexpr size_t kC = kA * 2 - 1;
+# expect-output: Gen/ConstExprIntOk.cs contains public const int C = K.A * 2 - 1;
+# 정수 식이 범위 안이면 그대로 나간다(계산은 검사에만 쓴다).
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: size
+    value: 3
+    cs: K
+  - name: C
+    type: size
+    expr: '{A} * 2 - 1'
+    cs: K
+  - name: D
+    type: int32
+    expr: '-(0x10 / 3 % 4) + {C}'
+    cs: K

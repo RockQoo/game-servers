@@ -1,24 +1,69 @@
-// 자동 생성 — 고치지 말 것, 원본: Schema/const.yml
+// 자동 생성 — 고치지 말 것, 원본: Schema/combat.yml
 // 고칠 때는 원본 yml 을 고치고 scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
 namespace GameClient.Net;
 
-public static partial class Packets
+/// <summary>와이어에 실리는 유닛 종류(Z2CUnitAppear). Zone 의 Unit::EType 과 값이 같다.</summary>
+public enum UnitKind : byte
 {
-    /// <summary>
-    /// 채팅 한 줄(UTF-8 바이트). 한글은 글자당 3바이트라 약 85자다.
-    /// 프레임 본문 상한(8192)을 넘으면 그 링크가 끊기므로 Zone/World/클라이언트가 함께 지킨다(이유는 ContentLimit.h 머리말).
-    /// </summary>
-    public const int MaxChatBytes = 256;
+    Player = 0,
+    Monster = 1,
+    /// <summary>바닥에 떨어진 골드·아이템. 주우면(또는 시간이 지나면) 사라진다</summary>
+    Loot = 2,
 }
 
-/// <summary>서버 Common 의 콘텐츠 상한(ContentLimit.h) 중 클라이언트도 쓰는 것.</summary>
-public static partial class ContentLimit
+/// <summary>
+/// 범위 모양. 한 대상(Single)은 고른 대상 하나, 나머지는 모양 안의 대상 여럿(CombatResolver::RequestArea).
+///   Circle  중심에서 반지름 size 안. 중심은 origin(시전자 자신 또는 시전 시작 때의 대상 위치)
+///   Fan     시전자에서 대상 쪽으로 반지름 size, 전체 각 angleDeg 의 부채꼴
+///   Line    시전자에서 대상 쪽으로 길이 size, 폭 width 의 직사각형
+///   Self    시전자 자신에게 거는 효과(effect). 대상·범위·피해가 없다(반사 처치 -- Docs/farming.html)
+/// </summary>
+public enum SkillShape : byte
 {
-    /// <summary>
-    /// 가방 칸 수(묶음 수). 묶음이 가득 차면(kMaxItemStack) 같은 종류라도 새 묶음(새 itemId)을 만든다.
-    /// 아이템 한 개는 W2ZEnterZone 에 14바이트(id 8 + 종류 2 + 개수 4)라 칸이 다 차도 300바이트 남짓이다.
-    /// </summary>
-    public const int MaxBagSlots = 20;
+    Single = 0,
+    Circle = 1,
+    Fan = 2,
+    Line = 3,
+    Self = 4,
+}
+
+/// <summary>자기 효과 기술(Self)이 거는 효과. 지속 시간은 SkillSpec::durationMs.</summary>
+public enum SkillEffect : byte
+{
+    /// <summary>효과 없음(피해 기술)</summary>
+    None = 0,
+    /// <summary>켜져 있는 동안 나를 때린 이 존의 몬스터는 그 즉시 죽고 처치자는 나다. 그 한 방의 피해는 받지 않는다</summary>
+    ReflectKill = 1,
+}
+
+/// <summary>공격 거절 이유(Z2CAttackRejected). 0 은 쓰지 않는다.</summary>
+public enum AttackReject : byte
+{
+    /// <summary>모르는 기술이거나 그 직업의 기술이 아니다(기사가 마법사 기술을 보냄 등)</summary>
+    UnknownSkill = 1,
+    AttackerDead = 2,
+    /// <summary>이 존에 없거나 자기 자신</summary>
+    NoTarget = 3,
+    TargetDead = 4,
+    OutOfRange = 5,
+    Cooldown = 6,
+    /// <summary>다른 기술을 시전하는 중이다</summary>
+    Casting = 7,
+
+    // 예약(쓰지 않는 값, 재사용 금지): 0
+}
+
+/// <summary>시전·투사체 통지(Z2CSkillNotify)의 단계. 결과(피해)는 따로 Z2CAttackNotify 로 온다.</summary>
+public enum SkillPhase : byte
+{
+    /// <summary>시전을 시작했다. durationMs = 시전 시간. 끝나면 판정한다(취소되지 않으면)</summary>
+    CastStart = 0,
+    /// <summary>시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다</summary>
+    CastCancel = 1,
+    /// <summary>투사체가 떠났다. durationMs = 날아가는 시간. 닿을 때 판정한다</summary>
+    Launch = 2,
+    /// <summary>자기 효과(Self 기술)가 켜졌다. durationMs = 지속 시간. 끄는 통지는 없다(시간이 지나거나 존을 옮기면 꺼진다)</summary>
+    EffectStart = 3,
 }
 
 /// <summary>룻 줍기 상수.</summary>
@@ -26,15 +71,6 @@ public static partial class Pickup
 {
     /// <summary>룻을 주울 수 있는 거리. 클라이언트도 이 안에서만 줍기를 보낸다.</summary>
     public const float Range = 3.0f;
-}
-
-public static partial class ZoneLayout
-{
-    /// <summary>
-    /// 시야(AOI) 격자 한 칸(월드 단위, Zone AoiGrid::kCellSize). 원거리 사거리(20)보다 크다 -- 때릴 수 있는 대상은 언제나
-    /// 둘레 3x3(Near) 안에 있다. 존 한 변(zones.csv size)은 이 배수여야 시야 칸이 존 경계에서 잘리지 않는다.
-    /// </summary>
-    public const float AoiCellSize = 25.0f;
 }
 
 public partial class SkillTable

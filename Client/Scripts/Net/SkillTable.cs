@@ -1,6 +1,6 @@
 namespace GameClient.Net;
 
-// SkillShape·SkillEffect·SkillPhase(서버 Common::E*)와 MaxReach·MonsterAttackSkill 은 Schema/enum.yml·const.yml 에서 생성된다(Gen/).
+// SkillShape·SkillEffect·SkillPhase(서버 Common::E*)와 MaxReach·MonsterAttackSkill 은 Schema/combat.yml 에서 생성된다(Gen/Combat.cs).
 
 /// <summary>
 /// 기술 한 줄(skills.csv). <c>GameData.Instance.Get&lt;SkillSpec&gt;(id)</c>. 수치는 <b>서버 판정과 같은 값</b>이다 -- 판정은 서버가

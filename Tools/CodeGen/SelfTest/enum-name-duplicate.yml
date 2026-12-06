@@ -1,4 +1,4 @@
-# expect: 이름이 겹친다
+# expect: enum-name-duplicate.yml:9: EA.A: 이름이 겹친다(처음: enum-name-duplicate.yml:7)
 enums:
   - name: EA
     cs: EA

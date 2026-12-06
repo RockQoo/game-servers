@@ -1,4 +1,4 @@
-# expect: C# 이름 'K.A' 이 겹친다
+# expect: const-cs-name-duplicate.yml:9: C# 이름 'K.A' 이 겹친다(처음: const-cs-name-duplicate.yml:5)
 csClasses:
   K: static
 consts:

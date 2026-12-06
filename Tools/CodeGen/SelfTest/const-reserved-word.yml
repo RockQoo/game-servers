@@ -1,0 +1,14 @@
+# expect: const-reserved-word.yml:11: C# 상수 'event' 는 C# 예약어다
+# 리뷰 C1-04: 상수는 C++ 이름이 k + name 이라 name 자체는 예약어여도 되고(class), C# 이름만 본다.
+csClasses:
+  K: static
+consts:
+  - name: class
+    type: int32
+    value: 1
+    cpp: true
+    cs: K.Class
+  - name: B
+    type: int32
+    value: 2
+    cs: K.event

@@ -1,0 +1,27 @@
+# expect: doc-trailing-backslash.yml:13: EA.None: doc 줄이 \ 로 끝난다
+# expect: doc-trailing-backslash.yml:10: EA 대역 G: doc 줄이 \ 로 끝난다
+# expect: doc-trailing-backslash.yml:21: 상수 A: doc 줄이 \ 로 끝난다
+# 리뷰 C1-03: doc 줄 끝 '\' 는 C++ // 주석이 다음 줄(다음 열거자·상수)을 먹는다. 여러 줄 doc 의 가운데 줄도 같다.
+enums:
+  - name: EA
+    cs: EA
+    type: uint8
+    groups:
+      - name: G
+        doc: 'D:\Data\'
+        values:
+          - name: None
+            value: 0
+            doc: '경로 C:\'
+          - name: Knight
+            value: 1
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: int32
+    value: 1
+    cs: K
+    doc: |
+      첫 줄 \
+      둘째 줄

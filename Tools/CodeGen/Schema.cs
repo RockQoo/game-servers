@@ -4,7 +4,7 @@ using YamlDotNet.RepresentationModel;
 
 namespace CodeGen;
 
-/// <summary>yml 이 틀렸다. <see cref="Where"/>는 "Schema/enum.yml:12" 처럼 파일:줄.</summary>
+/// <summary>yml 이 틀렸다. <see cref="Where"/>는 "Schema/packet.yml:12" 처럼 파일:줄.</summary>
 public sealed class SchemaException(string where, string message) : Exception($"{where}: {message}")
 {
     public string Where { get; } = where;
@@ -50,7 +50,7 @@ public sealed record ConstDef(
 
 public sealed record CsClassDef(string Name, bool IsStatic, string? Doc, string Where);
 
-/// <summary>yml 파일 하나. 출력 파일 이름은 <see cref="OutputName"/>(파일 이름을 PascalCase 로: enum.yml → Enum).</summary>
+/// <summary>yml 파일 하나. 출력 파일 이름은 <see cref="OutputName"/>(파일 이름을 PascalCase 로: packet.yml → Packet).</summary>
 public sealed record SchemaFile(
     string RelPath, string OutputName, List<EnumDef> Enums, List<ConstDef> Consts,
     List<string> CppIncludes, List<CsClassDef> CsClasses);

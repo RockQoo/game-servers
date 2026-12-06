@@ -1,4 +1,4 @@
-# expect: 'cs' 가 없다
+# expect: enum-missing-cs.yml:3: 'cs' 가 없다
 enums:
   - name: EA
     type: uint8

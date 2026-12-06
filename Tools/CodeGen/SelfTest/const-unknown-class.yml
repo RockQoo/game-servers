@@ -1,4 +1,4 @@
-# expect: csClasses 에 없다
+# expect: const-unknown-class.yml:3: C# 클래스 'K' 가 csClasses 에 없다
 consts:
   - name: A
     type: int32

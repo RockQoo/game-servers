@@ -1,27 +1,116 @@
-# 서버(C++)와 클라이언트·봇(C#)이 같이 쓰는 상수의 원본.
-# 여기를 고치고 scripts/codegen.ps1 을 돌리면 Server/Common/Gen/Const.h 와 Client/Scripts/Net/Gen/Const.cs 가 다시 만들어진다.
-# 생성 파일(Gen/)은 손으로 고치지 않는다. 한쪽만 쓰는 상수는 여기 두지 않고 그 쪽 손 코드에 둔다(예: 우편 상한은 ContentLimit.h).
-#
-# 상수 하나:
-#   name     중립 이름. C++ 은 k + name(namespace Common), C# 은 cs 가 정한다
-#   type     int8·uint8·int16·uint16·int32·uint32·int64·size(C++ size_t / C# int)·float
-#   cppType  C++ 에서만 다른 타입(예: StrongId). 그때 C++ 은 중괄호 초기화 `타입 k이름{값};`
-#   value    리터럴(정수 10진·0x16진, float 은 소수)
-#   expr     value 대신 식. {이름} 은 앞에 나온 상수를 가리키고 언어마다 그 이름으로 바뀐다. 나머지는 두 언어에 같이 맞는 문법만
-#   cs       C# 위치 "클래스" 또는 "클래스.이름"(이름을 빼면 name). false 면 C# 에 만들지 않는다
-#   cpp      false 면 C++ 에 만들지 않는다
-#
-# csClasses: C# 상수가 들어가는 클래스. static(static partial class) / instance(partial class). 손 코드 쪽도 partial 이어야 한다.
-#   doc 은 생성기만 만드는 클래스(손 코드 쪽이 없는 것)에만 적는다.
+# 전투 열거형·상수(유닛 종류, 기술 모양·효과·단계, 거절 이유, 사거리 여유, 줍기 거리). 서버·클라이언트 공용, 원본.
+# 여기를 고치고 scripts/codegen.ps1 을 돌리면 Server/Common/Gen/Combat.h 와 Client/Scripts/Net/Gen/Combat.cs 가 다시 만들어진다.
+# 생성 파일(Gen/)은 손으로 고치지 않는다. 읽는 코드와 검사는 Tools/CodeGen.
+# yml 파일 하나 = 출력 하나다. 쓰임별로 나눠 하나를 고쳐도 그 헤더를 include 하는 곳만 다시 빌드된다(리뷰 C1-09).
+# 열거형 형식은 Schema/packet.yml 머리말.
+# 상수 형식은 Schema/limit.yml 머리말.
+# kMaxPlayerAttackRange 가 Schema/aoi.yml 의 칸 크기를 쓰므로 Gen/Combat.h 는 Gen/Aoi.h 를 include 한다.
+
+enums:
+  - name: EUnitKind
+    cs: UnitKind
+    type: uint8
+    doc: 와이어에 실리는 유닛 종류(Z2CUnitAppear). Zone 의 Unit::EType 과 값이 같다.
+    values:
+      - name: Player
+        value: 0
+      - name: Monster
+        value: 1
+      - name: Loot
+        value: 2
+        doc: 바닥에 떨어진 골드·아이템. 주우면(또는 시간이 지나면) 사라진다
+
+  - name: ESkillShape
+    cs: SkillShape
+    type: uint8
+    doc: |
+      범위 모양. 한 대상(Single)은 고른 대상 하나, 나머지는 모양 안의 대상 여럿(CombatResolver::RequestArea).
+        Circle  중심에서 반지름 size 안. 중심은 origin(시전자 자신 또는 시전 시작 때의 대상 위치)
+        Fan     시전자에서 대상 쪽으로 반지름 size, 전체 각 angleDeg 의 부채꼴
+        Line    시전자에서 대상 쪽으로 길이 size, 폭 width 의 직사각형
+        Self    시전자 자신에게 거는 효과(effect). 대상·범위·피해가 없다(반사 처치 -- Docs/farming.html)
+    values:
+      - name: Single
+        value: 0
+      - name: Circle
+        value: 1
+      - name: Fan
+        value: 2
+      - name: Line
+        value: 3
+      - name: Self
+        value: 4
+
+  - name: ESkillEffect
+    cs: SkillEffect
+    type: uint8
+    doc: 자기 효과 기술(Self)이 거는 효과. 지속 시간은 SkillSpec::durationMs.
+    values:
+      - name: None
+        value: 0
+        doc: 효과 없음(피해 기술)
+      - name: ReflectKill
+        value: 1
+        doc: 켜져 있는 동안 나를 때린 이 존의 몬스터는 그 즉시 죽고 처치자는 나다. 그 한 방의 피해는 받지 않는다
+
+  - name: ESkillOrigin
+    cs: false
+    type: uint8
+    doc: 원의 중심. 부채꼴·직선은 늘 시전자(Self)에서 대상 쪽이다. 클라이언트는 bool(OriginTarget)로 든다.
+    values:
+      - name: Self
+        value: 0
+        doc: 시전자 둘레. 대상이 없어도 쓴다(보스 광역)
+      - name: Target
+        value: 1
+        doc: 시전 시작 때 대상이 서 있던 자리(그 뒤 대상이 움직여도 중심은 그대로 -- 피할 수 있다)
+
+  - name: EAttackReject
+    cs: AttackReject
+    type: uint8
+    doc: 공격 거절 이유(Z2CAttackRejected). 0 은 쓰지 않는다.
+    reserved: [0]
+    values:
+      - name: UnknownSkill
+        value: 1
+        doc: 모르는 기술이거나 그 직업의 기술이 아니다(기사가 마법사 기술을 보냄 등)
+      - name: AttackerDead
+        value: 2
+      - name: NoTarget
+        value: 3
+        doc: 이 존에 없거나 자기 자신
+      - name: TargetDead
+        value: 4
+      - name: OutOfRange
+        value: 5
+      - name: Cooldown
+        value: 6
+      - name: Casting
+        value: 7
+        doc: 다른 기술을 시전하는 중이다
+
+  - name: ESkillPhase
+    cs: SkillPhase
+    type: uint8
+    doc: 시전·투사체 통지(Z2CSkillNotify)의 단계. 결과(피해)는 따로 Z2CAttackNotify 로 온다.
+    values:
+      - name: CastStart
+        value: 0
+        doc: 시전을 시작했다. durationMs = 시전 시간. 끝나면 판정한다(취소되지 않으면)
+      - name: CastCancel
+        value: 1
+        doc: 시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다
+      - name: Launch
+        value: 2
+        doc: 투사체가 떠났다. durationMs = 날아가는 시간. 닿을 때 판정한다
+      - name: EffectStart
+        value: 3
+        doc: 자기 효과(Self 기술)가 켜졌다. durationMs = 지속 시간. 끄는 통지는 없다(시간이 지나거나 존을 옮기면 꺼진다)
 
 cppIncludes:
   - Server/Common/Src/Ids.h   # SkillId(kMonsterAttackSkill)
 
 csClasses:
-  Packets: static
-  ContentLimit:
-    kind: static
-    doc: 서버 Common 의 콘텐츠 상한(ContentLimit.h) 중 클라이언트도 쓰는 것.
   Pickup:
     kind: static
     doc: 룻 줍기 상수.
@@ -30,38 +119,13 @@ csClasses:
     doc: 전투 상수. 기술 수치(모양·사거리·시전·쿨다운·피해)는 skills.csv 에 있다(SkillSpec, 서버와 같은 파일).
   ClassTable: instance
   SkillTable: instance
-  ZoneLayout: static
 
 consts:
-  - name: MaxChatBytes
-    type: size
-    value: 256
-    cs: Packets
-    doc: |
-      채팅 한 줄(UTF-8 바이트). 한글은 글자당 3바이트라 약 85자다.
-      프레임 본문 상한(8192)을 넘으면 그 링크가 끊기므로 Zone/World/클라이언트가 함께 지킨다(이유는 ContentLimit.h 머리말).
-
-  - name: MaxBagSlots
-    type: size
-    value: 20
-    cs: ContentLimit
-    doc: |
-      가방 칸 수(묶음 수). 묶음이 가득 차면(kMaxItemStack) 같은 종류라도 새 묶음(새 itemId)을 만든다.
-      아이템 한 개는 W2ZEnterZone 에 14바이트(id 8 + 종류 2 + 개수 4)라 칸이 다 차도 300바이트 남짓이다.
-
   - name: PickupRange
     type: float
     value: 3.0
     cs: Pickup.Range
     doc: 룻을 주울 수 있는 거리. 클라이언트도 이 안에서만 줍기를 보낸다.
-
-  - name: AoiCellSize
-    type: float
-    value: 25.0
-    cs: ZoneLayout
-    doc: |
-      시야(AOI) 격자 한 칸(월드 단위, Zone AoiGrid::kCellSize). 원거리 사거리(20)보다 크다 -- 때릴 수 있는 대상은 언제나
-      둘레 3x3(Near) 안에 있다. 존 한 변(zones.csv size)은 이 배수여야 시야 칸이 존 경계에서 잘리지 않는다.
 
   - name: MonsterAttackSkill
     type: uint8

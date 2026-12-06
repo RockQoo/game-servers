@@ -5,7 +5,7 @@ using CodeGen;
 //   (인자 없음)   만든다. Gen 폴더에 원본에 없는 파일은 지우고, 내용이 바뀐 파일만 다시 쓴다(안 바뀐 헤더는 시각도 그대로라
 //                 C++ 이 통째로 다시 빌드되지 않는다). 결과는 "폴더를 비우고 다시 쓴 것"과 같다.
 //   --check       쓰지 않고, 지금 Gen 폴더가 다시 만든 결과와 바이트까지 같은지만 본다(QA). 다르면 종료 코드 1
-//   --self-test   Tools/CodeGen/SelfTest/*.yml(일부러 틀린 원본)이 기대한 오류로 막히는지 본다(QA)
+//   --self-test   Tools/CodeGen/SelfTest 의 사례(yml 하나 또는 yml 여러 개가 든 폴더)가 기대한 오류·출력인지 본다(QA, 형식은 RunSelfTest 위)
 //   --root <dir>  저장소 루트(기본: 현재 폴더에서 위로 Schema/ 와 Directory.Build.props 가 있는 곳)
 // yml 이 틀리면 파일:줄과 항목을 찍고 아무것도 쓰지 않은 채 종료 코드 1.
 
@@ -222,36 +222,127 @@ static int Check(string root, IReadOnlyDictionary<string, string> outputs, IEnum
     return problems.Count == 0 ? 0 : 1;
 }
 
-// 일부러 틀린 yml 하나씩: 첫 줄 "# expect: <오류 문구 일부>". 그 문구가 든 오류로 막혀야 통과("# expect: ok" 는 오류가 없어야 통과).
+// 셀프 테스트. 사례 하나 = SelfTest/ 의 yml 파일 하나, 또는 하위 폴더 하나(그 안 yml 전부를 한 번에 Build -- 출력 이름 충돌, 다른 파일
+// 상수 참조와 그 #include, csClasses 의 static/instance 불일치처럼 여러 파일에 걸친 검사). 기대는 사례(폴더면 이름순 첫 yml)의
+// 맨 앞 '#' 줄들에 적는다.
+//   # expect: ok                       오류가 없어야 한다
+//   # expect: <파일>:<줄>: <문구>       오류 하나: 위치("파일:줄", 줄이 없는 오류는 "파일" 또는 "파일, 파일")가 같고 그 뒤에 문구가 든다.
+//                                      위치의 파일은 사례 폴더 기준(SelfTest/ 또는 SelfTest/<폴더>/ 를 뗀 이름).
+//                                      여러 줄이면 오류도 정확히 그만큼이어야 한다(빠진 오류도, 기대하지 않은 오류도 실패).
+//   # expect-output: <출력 경로> contains <문구>       오류가 없을 때 그 출력 파일(예: Gen/B.h)에 문구가 있다
+//   # expect-output: <출력 경로> not-contains <문구>   없다
 static int RunSelfTest(string root)
 {
     var dir = Path.Combine(root, "Tools", "CodeGen", "SelfTest");
-    var cases = Directory.GetFiles(dir, "*.yml").Order(StringComparer.Ordinal).ToList();
+    var cases = Directory.GetFiles(dir, "*.yml").Select(path => (Name: Path.GetFileName(path), Files: new List<string> { path }))
+        .Concat(Directory.GetDirectories(dir).Select(sub => (Name: Path.GetFileName(sub) + "/",
+            Files: Directory.GetFiles(sub, "*.yml").Order(StringComparer.Ordinal).ToList())))
+        .OrderBy(c => c.Name, StringComparer.Ordinal)
+        .ToList();
     var failed = 0;
     var targets = new Dictionary<string, Target> { ["cpp"] = new("Gen", "Common"), ["cs"] = new("Gen", "Test") };
-    foreach (var path in cases)
+    foreach (var (name, files) in cases)
     {
-        var name = Path.GetFileName(path);
-        var expect = File.ReadLines(path).FirstOrDefault()?.Replace("# expect:", "").Trim();
-        if (string.IsNullOrEmpty(expect))
-        {
-            Console.WriteLine($"codegen --self-test: {name} 첫 줄에 '# expect: ...' 가 없다");
-            failed++;
-            continue;
-        }
-
-        var (_, errors) = Build(root, [path], targets);
-        if (expect == "ok" ? errors.Count == 0 : errors.Any(error => error.Contains(expect, StringComparison.Ordinal)))
-        {
-            Console.WriteLine($"codegen --self-test: 통과 {name}");
-        }
-        else
-        {
-            Console.WriteLine($"codegen --self-test: 실패 {name} -- '{expect}' 오류를 기대했는데: {(errors.Count == 0 ? "오류 없음" : string.Join(" / ", errors))}");
-            failed++;
-        }
+        var problems = SelfTestCase(root, files, targets);
+        Console.WriteLine(problems.Count == 0
+            ? $"codegen --self-test: 통과 {name}"
+            : $"codegen --self-test: 실패 {name} -- {string.Join(" / ", problems)}");
+        failed += problems.Count == 0 ? 0 : 1;
     }
 
     Console.WriteLine($"codegen --self-test: {cases.Count}개 중 실패 {failed}");
     return cases.Count > 0 && failed == 0 ? 0 : 1;
+}
+
+static List<string> SelfTestCase(string root, List<string> files, IReadOnlyDictionary<string, Target> targets)
+{
+    if (files.Count == 0)
+    {
+        return ["yml 이 없는 사례 폴더"];
+    }
+
+    var header = File.ReadLines(files[0]).TakeWhile(line => line.StartsWith('#')).ToList();
+    var expects = header.Where(line => line.StartsWith("# expect:", StringComparison.Ordinal))
+        .Select(line => line["# expect:".Length..].Trim()).ToList();
+    var outputChecks = header.Where(line => line.StartsWith("# expect-output:", StringComparison.Ordinal))
+        .Select(line => line["# expect-output:".Length..].Trim()).ToList();
+    if (expects.Count == 0)
+    {
+        return ["맨 앞에 '# expect: ...' 줄이 없다"];
+    }
+
+    var expectOk = expects.Count == 1 && expects[0] == "ok";
+    if (!expectOk && expects.Contains("ok"))
+    {
+        return ["'# expect: ok' 는 다른 expect 와 같이 쓰지 않는다"];
+    }
+
+    var (outputs, errors) = Build(root, files, targets);
+    // 사례 폴더 경로를 떼어 "파일:줄: 문구" 로 맞춘다(처음 나온 곳 안내 같은 메시지 안 경로도 같이).
+    var prefix = Rel(root, Path.GetDirectoryName(files[0])!) + "/";
+    var actual = errors.Select(error => error.Replace(prefix, "", StringComparison.Ordinal)).ToList();
+    var problems = new List<string>();
+    if (expectOk)
+    {
+        if (actual.Count > 0)
+        {
+            problems.Add($"오류가 없어야 하는데: {string.Join(" / ", actual)}");
+        }
+    }
+    else
+    {
+        var unmatched = new List<string>(actual);
+        foreach (var expect in expects)
+        {
+            var (expectWhere, expectText) = SplitWhere(expect);
+            var hit = unmatched.FindIndex(error =>
+            {
+                var (where, text) = SplitWhere(error);
+                return where == expectWhere && expectText.Length > 0 && text.Contains(expectText, StringComparison.Ordinal);
+            });
+            if (hit < 0)
+            {
+                problems.Add($"기대한 오류가 없다: '{expect}'");
+            }
+            else
+            {
+                unmatched.RemoveAt(hit);
+            }
+        }
+
+        problems.AddRange(unmatched.Select(error => $"기대하지 않은 오류: '{error}'"));
+        if (problems.Count > 0 && actual.Count > 0)
+        {
+            problems.Add($"실제 오류 전부: {string.Join(" / ", actual)}");
+        }
+    }
+
+    foreach (var check in outputChecks)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(check, @"^(\S+) (contains|not-contains) (.+)$");
+        if (!match.Success)
+        {
+            problems.Add($"expect-output 형식이 틀렸다: '{check}'");
+            continue;
+        }
+
+        var (path, mode, text) = (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value);
+        if (!outputs.TryGetValue(path, out var content))
+        {
+            problems.Add($"출력 {path} 이 없다(만든 것: {string.Join(", ", outputs.Keys)})");
+        }
+        else if (content.Contains(text, StringComparison.Ordinal) != (mode == "contains"))
+        {
+            problems.Add($"출력 {path} 에 '{text}' 이 {(mode == "contains" ? "없다" : "있다")}");
+        }
+    }
+
+    return problems;
+
+    // "위치: 문구" -- 위치는 첫 ": " 앞(파일:줄, 파일, "파일, 파일").
+    static (string Where, string Text) SplitWhere(string message)
+    {
+        var at = message.IndexOf(": ", StringComparison.Ordinal);
+        return at < 0 ? (message, "") : (message[..at], message[(at + 2)..]);
+    }
 }

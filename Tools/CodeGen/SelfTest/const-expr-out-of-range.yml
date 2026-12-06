@@ -1,0 +1,32 @@
+# expect: const-expr-out-of-range.yml:17: 상수 C: 식의 값 -2 이 size 범위(0 ~ 2147483647) 밖이다
+# expect: const-expr-out-of-range.yml:21: 상수 D: 식의 값 -2 이 size 범위(0 ~ 2147483647) 밖이다
+# expect: const-expr-out-of-range.yml:25: 상수 E: 정수 식을 계산할 수 없다({A} * 2u, 7번째 글자부터)
+# expect: const-expr-out-of-range.yml:29: 상수 F: 식이 0 으로 나눈다
+# 리뷰 C1-02: 정수 식은 생성기가 계산해 결과와 중간 값의 범위를 본다(size 는 C++ size_t 가 음수를 감싸고 C# int 는 음수 그대로).
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: size
+    value: 3
+    cs: K
+  - name: B
+    type: size
+    value: 5
+    cs: K
+  - name: C
+    type: size
+    expr: '{A} - {B}'
+    cs: K
+  - name: D
+    type: size
+    expr: '({A} - {B}) + 10'
+    cs: K
+  - name: E
+    type: size
+    expr: '{A} * 2u'
+    cs: K
+  - name: F
+    type: int32
+    expr: '{A} / ({B} - 5)'
+    cs: K

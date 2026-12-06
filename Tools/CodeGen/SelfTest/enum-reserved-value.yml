@@ -1,4 +1,4 @@
-# expect: 은 예약값이다
+# expect: enum-reserved-value.yml:8: 값 1005 은 예약값이다(reserved, enum-reserved-value.yml:6)
 enums:
   - name: EA
     cs: EA

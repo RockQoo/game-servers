@@ -1,0 +1,13 @@
+# expect: ok
+# expect-output: Gen/B.h contains #include "Gen/A.h"
+# expect-output: Gen/B.h contains inline constexpr int32_t kB = kA + 1;
+# expect-output: Gen/B.cs contains public const int B = K.A + 1;
+# expect-output: Gen/A.h not-contains #include "Gen/
+# 리뷰 C1-06(b): 다른 파일 상수를 식에 쓰면 C++ 은 그 헤더를 include 한다(C# 은 같은 이름공간이라 그대로).
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: int32
+    value: 1
+    cs: K

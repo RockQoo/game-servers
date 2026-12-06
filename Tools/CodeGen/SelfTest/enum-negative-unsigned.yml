@@ -1,4 +1,4 @@
-# expect: 범위(0 ~ 65535) 밖이다
+# expect: enum-negative-unsigned.yml:7: 값 -1 이 uint16 범위(0 ~ 65535) 밖이다
 enums:
   - name: EA
     cs: EA

@@ -1,28 +1,88 @@
-// 자동 생성 — 고치지 말 것, 원본: Schema/const.yml
+// 자동 생성 — 고치지 말 것, 원본: Schema/combat.yml
 // 고칠 때는 원본 yml 을 고치고 scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 
+#include "Server/Common/Gen/Aoi.h"
 #include "Server/Common/Src/Ids.h"
 
 namespace Common
 {
-    // 채팅 한 줄(UTF-8 바이트). 한글은 글자당 3바이트라 약 85자다.
-    // 프레임 본문 상한(8192)을 넘으면 그 링크가 끊기므로 Zone/World/클라이언트가 함께 지킨다(이유는 ContentLimit.h 머리말).
-    inline constexpr size_t kMaxChatBytes = 256;
+    // 와이어에 실리는 유닛 종류(Z2CUnitAppear). Zone 의 Unit::EType 과 값이 같다.
+    enum class EUnitKind : uint8_t
+    {
+        Player = 0,
+        Monster = 1,
+        // 바닥에 떨어진 골드·아이템. 주우면(또는 시간이 지나면) 사라진다
+        Loot = 2,
+    };
 
-    // 가방 칸 수(묶음 수). 묶음이 가득 차면(kMaxItemStack) 같은 종류라도 새 묶음(새 itemId)을 만든다.
-    // 아이템 한 개는 W2ZEnterZone 에 14바이트(id 8 + 종류 2 + 개수 4)라 칸이 다 차도 300바이트 남짓이다.
-    inline constexpr size_t kMaxBagSlots = 20;
+    // 범위 모양. 한 대상(Single)은 고른 대상 하나, 나머지는 모양 안의 대상 여럿(CombatResolver::RequestArea).
+    //   Circle  중심에서 반지름 size 안. 중심은 origin(시전자 자신 또는 시전 시작 때의 대상 위치)
+    //   Fan     시전자에서 대상 쪽으로 반지름 size, 전체 각 angleDeg 의 부채꼴
+    //   Line    시전자에서 대상 쪽으로 길이 size, 폭 width 의 직사각형
+    //   Self    시전자 자신에게 거는 효과(effect). 대상·범위·피해가 없다(반사 처치 -- Docs/farming.html)
+    enum class ESkillShape : uint8_t
+    {
+        Single = 0,
+        Circle = 1,
+        Fan = 2,
+        Line = 3,
+        Self = 4,
+    };
+
+    // 자기 효과 기술(Self)이 거는 효과. 지속 시간은 SkillSpec::durationMs.
+    enum class ESkillEffect : uint8_t
+    {
+        // 효과 없음(피해 기술)
+        None = 0,
+        // 켜져 있는 동안 나를 때린 이 존의 몬스터는 그 즉시 죽고 처치자는 나다. 그 한 방의 피해는 받지 않는다
+        ReflectKill = 1,
+    };
+
+    // 원의 중심. 부채꼴·직선은 늘 시전자(Self)에서 대상 쪽이다. 클라이언트는 bool(OriginTarget)로 든다.
+    enum class ESkillOrigin : uint8_t
+    {
+        // 시전자 둘레. 대상이 없어도 쓴다(보스 광역)
+        Self = 0,
+        // 시전 시작 때 대상이 서 있던 자리(그 뒤 대상이 움직여도 중심은 그대로 -- 피할 수 있다)
+        Target = 1,
+    };
+
+    // 공격 거절 이유(Z2CAttackRejected). 0 은 쓰지 않는다.
+    enum class EAttackReject : uint8_t
+    {
+        // 모르는 기술이거나 그 직업의 기술이 아니다(기사가 마법사 기술을 보냄 등)
+        UnknownSkill = 1,
+        AttackerDead = 2,
+        // 이 존에 없거나 자기 자신
+        NoTarget = 3,
+        TargetDead = 4,
+        OutOfRange = 5,
+        Cooldown = 6,
+        // 다른 기술을 시전하는 중이다
+        Casting = 7,
+
+        // 예약(쓰지 않는 값, 재사용 금지): 0
+    };
+
+    // 시전·투사체 통지(Z2CSkillNotify)의 단계. 결과(피해)는 따로 Z2CAttackNotify 로 온다.
+    enum class ESkillPhase : uint8_t
+    {
+        // 시전을 시작했다. durationMs = 시전 시간. 끝나면 판정한다(취소되지 않으면)
+        CastStart = 0,
+        // 시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다
+        CastCancel = 1,
+        // 투사체가 떠났다. durationMs = 날아가는 시간. 닿을 때 판정한다
+        Launch = 2,
+        // 자기 효과(Self 기술)가 켜졌다. durationMs = 지속 시간. 끄는 통지는 없다(시간이 지나거나 존을 옮기면 꺼진다)
+        EffectStart = 3,
+    };
 
     // 룻을 주울 수 있는 거리. 클라이언트도 이 안에서만 줍기를 보낸다.
     inline constexpr float kPickupRange = 3.0f;
-
-    // 시야(AOI) 격자 한 칸(월드 단위, Zone AoiGrid::kCellSize). 원거리 사거리(20)보다 크다 -- 때릴 수 있는 대상은 언제나
-    // 둘레 3x3(Near) 안에 있다. 존 한 변(zones.csv size)은 이 배수여야 시야 칸이 존 경계에서 잘리지 않는다.
-    inline constexpr float kAoiCellSize = 25.0f;
 
     // 몬스터의 기본 공격(물기·쏘기). skills.csv 줄이 아니라 몬스터마다 monsters.csv 의 range·cooldown_ms·damage 다.
     // 통지의 기술 번호로 이 값이 가고, 클라이언트는 "몬스터 공격"으로 그린다. skills.csv 의 id 는 이 값을 쓰지 않는다.

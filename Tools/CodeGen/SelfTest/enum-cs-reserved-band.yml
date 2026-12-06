@@ -1,0 +1,22 @@
+# expect: ok
+# expect-output: Gen/EnumCsReservedBand.h contains // 예약(쓰지 않는 값, 재사용 금지): 5, 1005, 3000
+# expect-output: Gen/EnumCsReservedBand.cs contains // 예약(쓰지 않는 값, 재사용 금지): 5, 3000
+# expect-output: Gen/EnumCsReservedBand.cs not-contains 1005
+# 리뷰 C1-10: C# 예약 주석에는 C# 에 만드는 대역(cs: true)의 예약값만. 대역 range 밖 예약값(3000)은 어느 대역 것인지 몰라 양쪽에 둔다.
+enums:
+  - name: EP
+    cs: EP
+    type: uint16
+    reserved: [5, 1005, 3000]
+    groups:
+      - name: C
+        range: [1, 999]
+        values:
+          - name: A
+            value: 1
+      - name: S
+        range: [1000, 1999]
+        cs: false
+        values:
+          - name: B
+            value: 1001

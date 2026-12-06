@@ -1,4 +1,4 @@
-# expect: 범위(0 ~ 255) 밖이다
+# expect: enum-value-out-of-range.yml:7: 값 256 이 uint8 범위(0 ~ 255) 밖이다
 enums:
   - name: EA
     cs: EA

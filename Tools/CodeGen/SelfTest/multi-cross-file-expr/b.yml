@@ -1,0 +1,5 @@
+consts:
+  - name: B
+    type: int32
+    expr: '{A} + 1'
+    cs: K

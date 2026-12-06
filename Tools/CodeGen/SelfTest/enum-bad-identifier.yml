@@ -1,4 +1,4 @@
-# expect: 는 식별자가 아니다
+# expect: enum-bad-identifier.yml:7: 열거자 '1A' 는 식별자가 아니다
 enums:
   - name: EA
     cs: EA

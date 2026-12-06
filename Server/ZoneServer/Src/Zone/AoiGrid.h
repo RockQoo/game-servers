@@ -2,7 +2,7 @@
 
 #include "Unit/Unit.h"
 
-#include "Server/Common/Gen/Const.h"
+#include "Server/Common/Gen/Aoi.h"
 #include "Server/Core/Src/Sync/RwLocked.h"
 
 // 존 하나의 시야(AOI) 격자. 존 사각형을 kCellSize 칸으로 나누고, 둘레를 두 단계로 본다(칸 거리 = 가로·세로 칸 차이 중 큰 쪽).
@@ -27,7 +27,7 @@ public:
     using RwLocked = Core::RwLocked<AoiGrid>;
 
     // 원거리 사거리(20)보다 크다 -- 때릴 수 있는 대상은 언제나 둘레 3x3(Near) 안에 있다.
-    // 값은 클라이언트(ZoneLayout.AoiCellSize)와 같은 원본 Schema/const.yml 의 Common::kAoiCellSize.
+    // 값은 클라이언트(ZoneLayout.AoiCellSize)와 같은 원본 Schema/aoi.yml 의 Common::kAoiCellSize.
     static constexpr float kCellSize = Common::kAoiCellSize;
     static constexpr int32_t kNearRadius = 1;   // 3x3
     static constexpr int32_t kViewRadius = 2;   // 5x5

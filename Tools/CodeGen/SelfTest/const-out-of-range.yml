@@ -1,4 +1,4 @@
-# expect: 상수 A: 값 300 이 uint8 범위
+# expect: const-out-of-range.yml:5: 상수 A: 값 300 이 uint8 범위(0 ~ 255) 밖이다
 csClasses:
   K: static
 consts:

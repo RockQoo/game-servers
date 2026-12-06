@@ -1,4 +1,4 @@
-# expect: value 와 expr 중 하나만
+# expect: const-value-and-expr.yml:5: value 와 expr 중 하나만 쓴다
 csClasses:
   K: static
 consts:

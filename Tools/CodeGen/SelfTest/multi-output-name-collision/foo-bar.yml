@@ -1,0 +1,9 @@
+# expect: foo-bar.yml, foo_bar.yml: 출력 파일 이름(FooBar)이 겹친다
+# 리뷰 C1-06(a): 출력 이름은 파일 이름을 PascalCase 로 -- 두 파일이 같은 Gen/FooBar.h 를 쓰려 하면 막는다.
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: int32
+    value: 1
+    cs: K

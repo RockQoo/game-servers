@@ -1,4 +1,4 @@
-# expect: 앞에 나온 상수가 아니다
+# expect: const-expr-unknown.yml:5: 식의 {B} 이 앞에 나온 상수가 아니다
 csClasses:
   K: static
 consts:

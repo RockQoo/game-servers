@@ -1,4 +1,4 @@
-# expect: 이 대역 C2Z
+# expect: enum-group-range.yml:10: 값 1000 이 대역 C2Z [1, 999] 밖이다
 enums:
   - name: EA
     cs: EA

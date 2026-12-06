@@ -1,4 +1,4 @@
-# expect: 모르는 키
+# expect: enum-unknown-key.yml:9: 모르는 키 'comment'
 enums:
   - name: EA
     cs: EA

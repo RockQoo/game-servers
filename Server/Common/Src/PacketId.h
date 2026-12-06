@@ -2,10 +2,10 @@
 
 #include <cstdint>
 
-// Common::PacketId 열거형(번호·대역·폐기 번호)은 Schema/enum.yml 이 원본이고 Gen/Enum.h 로 생성된다(클라이언트 C# 도 같은 원본).
+// Common::PacketId 열거형(번호·대역·폐기 번호)은 Schema/packet.yml 이 원본이고 Gen/Packet.h 로 생성된다(클라이언트 C# 도 같은 원본).
 // 패킷을 늘리거나 고칠 때는 yml 을 고치고 scripts/codegen.ps1 을 돌린 뒤 구현한다. 전역 노출(`using Common::PacketId;`)도 생성물에 있다.
 // 이 파일은 그 값으로 하는 판정(방향·클라이언트 패킷인가)만 둔다.
-#include "Server/Common/Gen/Enum.h"
+#include "Server/Common/Gen/Packet.h"
 
 namespace Common
 {

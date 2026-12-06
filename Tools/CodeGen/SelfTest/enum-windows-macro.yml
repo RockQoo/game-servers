@@ -1,0 +1,19 @@
+# expect: enum-windows-macro.yml:10: 열거자 'DELETE' 는 windows.h 매크로다
+# expect: enum-windows-macro.yml:12: 열거자 'ERROR' 는 windows.h 매크로다
+# expect: enum-windows-macro.yml:14: 열거자 'near' 는 windows.h 매크로다
+# 리뷰 C1-04: 서버 pch(windows.h)에서 값 있는 매크로라 열거자 자리에서 치환돼 깨진다. min·max 는 NOMINMAX 라 괜찮다.
+enums:
+  - name: EA
+    cs: EA
+    type: uint8
+    values:
+      - name: DELETE
+        value: 1
+      - name: ERROR
+        value: 2
+      - name: near
+        value: 3
+      - name: min
+        value: 4
+      - name: max
+        value: 5

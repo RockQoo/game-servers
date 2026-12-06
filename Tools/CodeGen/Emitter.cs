@@ -7,7 +7,7 @@ namespace CodeGen;
 public sealed record Target(string Dir, string Namespace);
 
 /// <summary>
-/// yml 파일 하나 → 언어마다 파일 하나(C++ <c>Gen/Enum.h</c>, C# <c>Gen/Enum.cs</c>). 출력은 결정적이다: yml 순서 그대로, 시각·절대 경로 같은
+/// yml 파일 하나 → 언어마다 파일 하나(packet.yml → C++ <c>Gen/Packet.h</c>, C# <c>Gen/Packet.cs</c>). 출력은 결정적이다: yml 순서 그대로, 시각·절대 경로 같은
 /// 실행마다 바뀌는 값을 넣지 않는다. 줄끝은 CRLF(.gitattributes 가 Gen 폴더를 eol=crlf 로 고정), UTF-8 BOM 없음.
 /// </summary>
 public static class Emitter
@@ -133,7 +133,7 @@ public static class Emitter
             }
         }
 
-        if (ReservedLine(def) is { } reserved)
+        if (ReservedLine(def, cs: false) is { } reserved)
         {
             w.Line();
             w.Line(2, reserved);
@@ -242,7 +242,7 @@ public static class Emitter
             }
         }
 
-        if (ReservedLine(def) is { } reserved)
+        if (ReservedLine(def, cs: true) is { } reserved)
         {
             w.Line();
             w.Line(1, reserved);
@@ -304,9 +304,15 @@ public static class Emitter
         ? null
         : group.Range is { } r ? $"// ---- {group.Name} ({r.Min} ~ {r.Max}) ----" : $"// ---- {group.Name} ----";
 
-    private static string? ReservedLine(EnumDef def) => def.Reserved.Count == 0
-        ? null
-        : $"// 예약(쓰지 않는 값, 재사용 금지): {string.Join(", ", def.Reserved.Select(r => r.Value).Order())}";
+    // C# 은 만들지 않는 대역(cs: false)의 range 안 예약값을 빼고 찍는다(리뷰 C1-10). 어느 대역 range 에도 들지 않는 값은 양쪽에 둔다.
+    private static string? ReservedLine(EnumDef def, bool cs)
+    {
+        var values = def.Reserved.Select(r => r.Value)
+            .Where(value => !cs || !def.Groups.Any(g => !g.Cs && g.Range is { } r && value >= r.Min && value <= r.Max))
+            .Order()
+            .ToList();
+        return values.Count == 0 ? null : $"// 예약(쓰지 않는 값, 재사용 금지): {string.Join(", ", values)}";
+    }
 
     private static IEnumerable<string> DocLines(string? doc)
     {

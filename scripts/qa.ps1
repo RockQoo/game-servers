@@ -14,7 +14,7 @@ if (-not $msbuild) { Write-Output 'QA: MSBuild 를 찾지 못했다'; exit 1 }
 $failed = 0
 
 # CodeGen: Schema/*.yml 에서 다시 만든 결과가 Gen 폴더와 바이트까지 같아야 한다(yml 만 고치고 안 돌렸거나 Gen 을 손으로 고치면 실패).
-# 이어서 git 이 있고 Gen 이 이미 커밋돼 있으면 "다시 만든 Gen = 커밋된 Gen"(git diff 0, 빠뜨린 새 파일 없음)까지 본다.
+# 이어서 git 이 있고 Gen 이 이미 커밋돼 있으면 "다시 만든 Gen = 커밋된 Gen"(git diff HEAD 0, 빠뜨린 새 파일 없음)까지 본다.
 Write-Output '== CodeGen 검사'
 # 생성기는 yml 오류를 stderr 로 찍는다. Stop 이면 PowerShell 5.1 이 그 줄을 예외로 바꿔 QA 가 집계 없이 멈추므로 이 절만 Continue.
 $ErrorActionPreference = 'Continue'
@@ -24,17 +24,12 @@ foreach ($mode in @('--self-test', '--check')) {
     Write-Output (($out.Trim() -split "`r?`n") | Select-Object -Last 3)
     if ($code -ne 0) { Write-Output $out.Trim(); Write-Output "CodeGen $mode : 실패"; $failed++ }
 }
-$genDirs = @('Server/Common/Gen', 'Client/Scripts/Net/Gen')
-$null = & git rev-parse --is-inside-work-tree 2>$null
-if ($LASTEXITCODE -eq 0 -and (& git ls-files -- $genDirs)) {
-    $diff = & git diff --name-only -- $genDirs
-    $untracked = & git ls-files --others --exclude-standard -- $genDirs
-    if ($diff -or $untracked) {
-        Write-Output "CodeGen : 커밋과 다른 생성 파일 $(@($diff) + @($untracked) -join ', ') -- 다시 만든 Gen 을 커밋한다"
-        $failed++
-    } else {
-        Write-Output 'CodeGen : 생성 파일이 커밋과 같다(git diff 0)'
-    }
+# 커밋 비교는 HEAD 기준(스테이지만 한 Gen 도 실패, 리뷰 C1-01). 검사 스크립트 자체 시험을 먼저 돌린다.
+foreach ($script in @('check-gen-committed-test.ps1', 'check-gen-committed.ps1')) {
+    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "scripts\$script") 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    Write-Output (($out.Trim() -split "`r?`n") | Select-Object -Last 1)
+    if ($code -ne 0) { Write-Output $out.Trim(); Write-Output "CodeGen $script : 실패"; $failed++ }
 }
 $ErrorActionPreference = 'Stop'
 

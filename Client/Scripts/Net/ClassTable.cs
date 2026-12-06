@@ -1,6 +1,6 @@
 namespace GameClient.Net;
 
-// CharacterClass(서버 Common::ECharacterClass)와 MaxMoveSpeed·MaxSkills 는 Schema/enum.yml·const.yml 에서 생성된다(Gen/).
+// CharacterClass(서버 Common::ECharacterClass)와 MaxMoveSpeed·MaxSkills 는 Schema/character.yml·combat.yml 에서 생성된다(Gen/).
 
 /// <summary>
 /// 직업 한 줄(classes.csv). <c>GameData.Instance.Get&lt;ClassSpec&gt;(id)</c>. 기술은 skills.csv id 로 적고(skills 열 "1|2|3"),
@@ -26,7 +26,7 @@ public readonly record struct ClassSpec(
 /// </summary>
 public sealed partial class ClassTable
 {
-    // 서버 Common::kClassKeys 와 같은 목록. 직업을 늘릴 때 같이 고칠 곳(Schema/enum.yml·서버 코드·csv·DB CHECK·여기)은 Server/Common/Src/CharacterClass.h 맨 위.
+    // 서버 Common::kClassKeys 와 같은 목록. 직업을 늘릴 때 같이 고칠 곳(Schema/character.yml·서버 코드·csv·DB CHECK·여기)은 Server/Common/Src/CharacterClass.h 맨 위.
     private static readonly Dictionary<CharacterClass, string> Keys = new()
     {
         [CharacterClass.Knight] = "knight",

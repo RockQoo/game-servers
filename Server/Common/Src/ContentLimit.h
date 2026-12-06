@@ -3,9 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// 클라이언트도 쓰는 상한(kMaxChatBytes 채팅 한 줄, kMaxBagSlots 가방 칸 수)은 Schema/const.yml 이 원본이고 Gen/Const.h 로
+// 클라이언트도 쓰는 상한(kMaxChatBytes 채팅 한 줄, kMaxBagSlots 가방 칸 수)은 Schema/limit.yml 이 원본이고 Gen/Limit.h 로
 // 생성된다. 고칠 때는 yml 을 고치고 scripts/codegen.ps1 을 돌린 뒤 구현한다. 서버만 쓰는 상한은 아래 그대로 둔다.
-#include "Server/Common/Gen/Const.h"
+#include "Server/Common/Gen/Limit.h"
 
 namespace Common
 {
@@ -33,7 +33,7 @@ namespace Common
     // **바이트 예산으로 한 번 더 잘라낸다**(BasicProcessor::SendEnterZone).
     inline constexpr size_t kMaxMailCount = 100;
 
-    // 묶음 하나의 최대 개수. 묶음이 가득 차면 같은 종류라도 새 묶음(새 itemId)을 만든다(칸 수 kMaxBagSlots 는 Gen/Const.h).
+    // 묶음 하나의 최대 개수. 묶음이 가득 차면 같은 종류라도 새 묶음(새 itemId)을 만든다(칸 수 kMaxBagSlots 는 Gen/Limit.h).
     inline constexpr int32_t kMaxItemStack = 999;
 
     // 우편 유효 기간(초). 클라이언트가 보낸 값을 그대로 현재 시각에 더하므로, 하한이 없으면

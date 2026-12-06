@@ -1,0 +1,18 @@
+# expect: enum-csconsts-same-class.yml:12: EB: csConsts 클래스 'K' 를 다른 열거형도 쓴다(enum-csconsts-same-class.yml:5)
+# expect: enum-csconsts-same-class.yml:17: EB.Updated: C# 이름 'K.Updated' 이 겹친다(처음: enum-csconsts-same-class.yml:10)
+# 리뷰 C1-05: csConsts 열거형 두 개가 한 C# 클래스를 쓰면(값 이름이 겹치면 C# 컴파일 CS0102) 파일:줄로 막는다.
+enums:
+  - name: EA
+    cs: K
+    csConsts: true
+    type: uint16
+    values:
+      - name: Updated
+        value: 1
+  - name: EB
+    cs: K
+    csConsts: true
+    type: uint16
+    values:
+      - name: Updated
+        value: 2

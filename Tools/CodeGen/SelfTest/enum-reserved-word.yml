@@ -1,0 +1,19 @@
+# expect: enum-reserved-word.yml:11: 열거자 'class' 는 C++ 예약어다
+# expect: enum-reserved-word.yml:11: 열거자 'class' 는 C# 예약어다
+# expect: enum-reserved-word.yml:13: 열거자 'event' 는 C# 예약어다
+# expect: enum-reserved-word.yml:15: 열거자 'delete' 는 C++ 예약어다
+# 리뷰 C1-04: 그 이름이 나가는 언어의 예약어만 막는다(cs: false 인 lock 은 C# 에 안 나가 괜찮다).
+enums:
+  - name: EA
+    cs: EA
+    type: uint8
+    values:
+      - name: class
+        value: 1
+      - name: event
+        value: 2
+      - name: delete
+        value: 3
+      - name: lock
+        value: 4
+        cs: false

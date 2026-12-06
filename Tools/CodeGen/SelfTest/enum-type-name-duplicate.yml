@@ -1,4 +1,5 @@
-# expect: C++ 이름 'EA' 이 겹친다
+# expect: enum-type-name-duplicate.yml:10: C++ 이름 'EA' 이 겹친다(처음: enum-type-name-duplicate.yml:4)
+# expect: enum-type-name-duplicate.yml:10: C# 이름 'EA' 이 겹친다(처음: enum-type-name-duplicate.yml:4)
 enums:
   - name: EA
     cs: EA
