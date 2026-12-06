@@ -49,6 +49,27 @@ namespace
         return longest;
     }
 
+    // 직렬화 길이가 값과 무관하게 고정인가. 기본값 크기만큼의 0xFF 바이트를 읽어 본다 -- 고정 길이(정수·실수·열거·id·bool)면
+    // 읽히고 다시 쓴 길이도 같다. 문자열·목록(개수 0xFFFF)·optional·variant(있음·인덱스 0xFF)가 있으면 읽기가 실패한다.
+    template <typename TPacket>
+    [[nodiscard]] bool IsFixedWireSize()
+    {
+        const std::vector<byte> filled(ToBytes(TPacket{}).size(), byte{0xFF});
+        TPacket packet{};
+        return FromBytes(packet, filled) && ToBytes(packet).size() == filled.size();
+    }
+
+    // 목록에 들어오면 안 되는 가변 길이 통지의 예(IsFixedWireSize 시험용).
+    struct VariableLengthNotice
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CUnitDisappear;
+
+        UnitId unitId;
+        std::vector<int32_t> values;
+
+        SERIALIZE_FIELDS(unitId, values)
+    };
+
     TEST(PacketFormatTest, UnitAppearIsCountThen27BytesPerUnit)
     {
         const Z2CUnitAppear packet{.units = {
@@ -122,6 +143,22 @@ namespace
         EXPECT_EQ(MaxGhostNotifyBytes(), 41u) << "주석의 최대(공격 통지 41)와 같다";
         EXPECT_TRUE(GhostNotifies::Contains(PacketId::Z2CLevelUpNotify));
         EXPECT_FALSE(GhostNotifies::Contains(PacketId::Z2CUnitDisappear));
+    }
+
+    // 위 크기 검사는 "목록의 통지는 모두 고정 길이"에 기댄다(기본값으로 직렬화한 크기 = 그 통지의 크기). 가변 길이 통지는 빈 목록으로
+    // 재면 41 이하라 크기 검사를 그냥 통과하므로, 고정 길이를 따로 확인한다(리뷰 3차 C1-05).
+    TEST(PacketFormatTest, EveryGhostNoticeIsFixedLength)
+    {
+        GhostNotifies::ForEach([]<typename TPacket>(std::type_identity<TPacket>)
+        {
+            EXPECT_TRUE(IsFixedWireSize<TPacket>()) << static_cast<uint16_t>(TPacket::kPacketId)
+                                                    << " 번 통지가 가변 길이다 -- 고스트 조각 예산(kMaxEvents)을 다시 정해야 한다";
+        });
+
+        // 확인 방법이 가변 길이를 실제로 잡는지: 크기 검사(41 이하)는 통과하지만 고정 길이 검사에서 걸린다.
+        EXPECT_LE(ToBytes(VariableLengthNotice{}).size(), 41u) << "기본값(빈 목록)으로 재면 크기 검사로는 못 잡는다";
+        EXPECT_GT(ToBytes(VariableLengthNotice{.values = std::vector<int32_t>(32, 1)}).size(), 41u);
+        EXPECT_FALSE(IsFixedWireSize<VariableLengthNotice>());
     }
 
     // 레벨 업 통지 17바이트: 누가·레벨·HP·최대 HP(클라이언트 Packets.TryReadLevelUp). 경험치 태스크 본문은 새 값·이전 값 LevelInfo 두 개(10바이트).

@@ -167,10 +167,12 @@ namespace Common
         SERIALIZE_FIELDS(subject, position, visibleRange, innerPacketId, payload)
     };
 
-    // 고스트로 옆 존에 넘기는 클라이언트 통지 목록. **보내는 쪽과 받는 쪽이 같이 쓰는 한 곳이다**(리뷰 C1-01): 보내는 쪽
-    // Zone::NotifyNear/NotifyVisible 은 목록에 없는 패킷이면 빌드가 막고(static_assert), 받는 쪽 Zone::UpdateAoi 는 목록의
-    // 패킷이고 그 형식으로 읽히는 것만 넘긴다(그 밖은 버리고 센다). 따로 두면 한쪽만 고쳐 레벨 업이 경계를 못 넘던 일이 생긴다.
-    // 통지를 더하면 GhostSyncPacket 의 크기 주석(통지 최대 바이트)도 본다(PacketFormatTest EveryGhostNoticeFitsTheChunkBudget).
+    // 고스트로 옆 존에 넘기는 클라이언트 통지 목록. **보내는 쪽과 받는 쪽이 같이 쓰는 한 곳이다**(리뷰 C1-01): 보내는 쪽은
+    // 조각에 싣는 길(Zone::QueueGhostEvent, NotifyNear/NotifyVisible/NotifyAttack 이 부른다)에서 목록에 없는 패킷이면 빌드가 막고
+    // (static_assert), 받는 쪽 Zone::UpdateAoi 는 목록의 패킷이고 그 형식으로 읽히고 열거값이 정의 안이고 본문의 유닛 id 가
+    // GhostEvent::subject 와 같은 것만 넘긴다(그 밖은 버리고 센다, 패킷마다 Zone.cpp 의 SubjectOf·HasKnownValues). 따로 두면 한쪽만
+    // 고쳐 레벨 업이 경계를 못 넘던 일이 생긴다. 통지는 고정 길이여야 하고, 더하면 GhostSyncPacket 의 크기 주석(통지 최대 바이트)도
+    // 본다(PacketFormatTest EveryGhostNoticeFitsTheChunkBudget, EveryGhostNoticeIsFixedLength).
     template <typename... TPackets>
     struct GhostNotifyList
     {

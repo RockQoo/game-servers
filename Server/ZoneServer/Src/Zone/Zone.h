@@ -130,8 +130,8 @@ public:
     [[nodiscard]] std::vector<Core::SessionId> SessionsNear(const Common::UnitId unitId) const;
     [[nodiscard]] std::vector<Core::SessionId> SessionsVisible(const Common::UnitId unitId) const;
 
-    // 경계 띠에 있으면 옆 존으로도 가므로 받는 쪽이 넘기는 목록(Common::GhostNotifies)의 패킷만 보낸다(리뷰 C1-01). 목록에 없는
-    // 통지를 둘레에 보내려면 목록에 더하거나(옆 존 관찰자도 받아야 하면) FanoutTo(SessionsNear/SessionsVisible(...)) 로 보낸다.
+    // 경계 띠에 있으면 옆 존으로도 가므로 받는 쪽이 넘기는 목록(Common::GhostNotifies)의 패킷만 보낸다(리뷰 C1-01). QueueGhostEvent 가
+    // 부른다. 목록에 없는 통지를 둘레에 보내려면 목록에 더하거나(옆 존 관찰자도 받아야 하면) FanoutTo(SessionsNear/SessionsVisible(...)) 로 보낸다.
     template <typename TPacket>
     static constexpr void AssertGhostNotify()
     {
@@ -144,9 +144,8 @@ public:
     void NotifyNear(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
-        AssertGhostNotify<TPacket>();
         auto bytes = Common::ToBytes(packet);
-        QueueGhostEvent(unitId, false, TPacket::kPacketId, bytes);
+        QueueGhostEvent<TPacket>(unitId, false, bytes);
         FanoutTo(SessionsNear(unitId), TPacket::kPacketId, std::move(bytes));
     }
 
@@ -155,9 +154,8 @@ public:
     void NotifyVisible(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
-        AssertGhostNotify<TPacket>();
         auto bytes = Common::ToBytes(packet);
-        QueueGhostEvent(unitId, true, TPacket::kPacketId, bytes);
+        QueueGhostEvent<TPacket>(unitId, true, bytes);
         FanoutTo(SessionsVisible(unitId), TPacket::kPacketId, std::move(bytes));
     }
 
@@ -298,9 +296,18 @@ private:
     // 틱이 끝난 뒤(TICK 레인 하나) 격자를 고치고, 보이기 시작한/그친 짝을 사람마다 한 통씩 모아 보낸다.
     void UpdateAoi(const UnitContainer::TickChanges& changes);
 
-    // 그 유닛이 경계 띠에 있으면 통지를 이번 틱 조각에 싣는다. 병렬 틱(부활)에서도 불려 잠근다.
-    void QueueGhostEvent(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
-                         const std::vector<byte>& payload) const;
+    // 그 유닛이 경계 띠에 있으면 통지를 이번 틱 조각에 싣는다. 병렬 틱(부활)에서도 불려 잠근다. 고스트 조각에 싣는 길은 모두 여기를
+    // 지나므로 목록(Common::GhostNotifies) 밖 패킷이면 여기서 빌드가 막힌다(NotifyNear/NotifyVisible/NotifyAttack, 리뷰 3차 C1-01).
+    template <typename TPacket>
+    void QueueGhostEvent(const Common::UnitId unitId, const bool visibleRange, const std::vector<byte>& payload) const
+    {
+        AssertGhostNotify<TPacket>();
+        QueueGhostEventBytes(unitId, visibleRange, TPacket::kPacketId, payload);
+    }
+
+    // QueueGhostEvent<TPacket> 의 본체. 직접 부르지 않는다(목록 검사를 건너뛴다).
+    void QueueGhostEventBytes(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
+                              const std::vector<byte>& payload) const;
 
     // 받는 사람 목록에 그 공격자 본인을 더한다(이 존의 플레이어이고, 존 이동 중이 아니고, 이미 없을 때만).
     void AddAttackerSession(std::vector<Core::SessionId>& sessions, const Common::UnitId attackerId) const;

@@ -197,7 +197,7 @@
 </ul>
 
 <h2 id="boundary">5. 경계 너머</h2>
-<p>새 길은 없습니다. 범위 기술이 경계 너머 몬스터 고스트를 덮으면 고스트마다 전 단계와 같은 <code>PendingHit::ERoute::Outgoing</code> → 조각의 <code>hits</code> → 원래 존 <code>EnqueueIncoming</code>입니다(고스트 여유 + 3). 시전·투사체 통지는 시전자 둘레 통지(<code>NotifyNear</code>)라, 시전자가 경계 띠 안이면 평소 공격 통지처럼 고스트 이벤트에 실려 옆 존 관찰자에게도 갑니다(받는 존 <code>UpdateAoi</code>의 고스트 이벤트 허용 목록에 <code>Z2CSkillNotify</code>를 더함). 한 걸음(틱) 늦게 도착하지만, 시전 0.3~1초 안이라 판정 전에 닿습니다.</p>
+<p>새 길은 없습니다. 범위 기술이 경계 너머 몬스터 고스트를 덮으면 고스트마다 전 단계와 같은 <code>PendingHit::ERoute::Outgoing</code> → 조각의 <code>hits</code> → 원래 존 <code>EnqueueIncoming</code>입니다(고스트 여유 + 3). 시전·투사체 통지는 시전자 둘레 통지(<code>NotifyNear</code>)라, 시전자가 경계 띠 안이면 평소 공격 통지처럼 고스트 이벤트에 실려 옆 존 관찰자에게도 갑니다(받는 존 <code>UpdateAoi</code>의 고스트 이벤트 허용 목록에 <code>Z2CSkillNotify</code>를 더함. 지금은 그 목록을 보내는 쪽·받는 쪽이 같이 쓰는 <code>Common::GhostNotifies</code>(<code>ZoneLinkPackets.h</code>)로 옮겼습니다). 한 걸음(틱) 늦게 도착하지만, 시전 0.3~1초 안이라 판정 전에 닿습니다.</p>
 
 <h2 id="boss">6. 보스 광역(결정 #7·#10)</h2>
 <ul>

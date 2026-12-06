@@ -603,6 +603,54 @@ namespace
         EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 1u);
     }
 
+    // 길이는 맞지만 본문의 유닛 id(레벨 업·부활 unitId, 시전 caster, 공격 target)가 이벤트의 subject(고스트)와 다르면 버리고 센다
+    // (리뷰 3차 C1-02). 넘기면 클라이언트는 본문 id 를 보고 고치므로 이 존의 실제 플레이어(nearWatcher)의 머리 위 Lv·HP 가 덮인다.
+    TEST_F(GhostTest, NoticeWhoseBodyNamesAnotherUnitIsDroppedAndCounted)
+    {
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2, 고스트(칸 1)와 Near
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        const auto other = nearWatcher->GetUnitId();
+        const auto event = [](const auto& packet)
+        {
+            return Common::GhostEvent{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, true,
+                                      static_cast<uint16_t>(std::remove_cvref_t<decltype(packet)>::kPacketId), Common::ToBytes(packet)};
+        };
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)},
+             {event(Common::Z2CLevelUpNotify{.unitId = other, .level = 9, .hp = 999, .maxHp = 999}),
+              event(Common::Z2CRespawnNotify{other, Common::Position{90.0f, 50.0f}, 999}),
+              event(Common::Z2CSkillNotify{.caster = other, .skill = Common::SkillId{1}}),
+              event(Common::Z2CAttackNotify{UnitId{kMonster}, other, Common::SkillId{1}, 10, 1})});
+        Tick();
+
+        EXPECT_TRUE(Of(nearWatcher).packets.empty()) << "고스트가 아닌 유닛을 말하는 통지는 넘기지 않는다";
+        EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 4u);
+    }
+
+    // 시전 통지의 phase 가 ESkillPhase 정의 밖이면 길이가 맞아도 버리고 센다(리뷰 3차 C1-03). 정의 안의 마지막 값(EffectStart)은 넘긴다.
+    TEST_F(GhostTest, SkillNoticeWithAnUnknownPhaseIsDroppedAndCounted)
+    {
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        const auto event = [](const Common::ESkillPhase phase)
+        {
+            const Common::Z2CSkillNotify skill{.caster = UnitId{kMonster}, .skill = Common::SkillId{1}, .phase = phase};
+            return Common::GhostEvent{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, false,
+                                      static_cast<uint16_t>(Common::Z2CSkillNotify::kPacketId), Common::ToBytes(skill)};
+        };
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)},
+             {event(Common::ESkillPhase::EffectStart), event(static_cast<Common::ESkillPhase>(4))});
+        Tick();
+
+        EXPECT_EQ(Of(nearWatcher).packets, (std::vector<PacketId>{PacketId::Z2CSkillNotify})) << "정의 안의 phase 만 넘긴다";
+        EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 1u);
+    }
+
     // 보내는 쪽: 경계 띠(존 사각형에서 50 안쪽까지) 안의 유닛과 그 유닛들의 통지만 싣는다.
     class GhostSendTest : public GhostTest
     {

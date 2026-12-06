@@ -13,19 +13,55 @@
 
 namespace
 {
-    // 옆 존이 보낸 고스트 통지가 받는 목록(Common::GhostNotifies)의 패킷이고 그 형식으로 읽히는가. 모자란 바이트는 실패,
-    // 더 긴 것은 FromBytes 규칙대로 통과한다(뒤에 붙은 것은 이 빌드가 모르는 새 필드일 수 있다).
-    [[nodiscard]] bool IsReadableGhostNotify(const PacketId packetId, const std::span<const byte> payload)
+    [[nodiscard]] bool IsKnownSkillPhase(const Common::ESkillPhase phase) noexcept
     {
-        bool readable = false;
+        switch (phase)
+        {
+        case Common::ESkillPhase::CastStart:
+        case Common::ESkillPhase::CastCancel:
+        case Common::ESkillPhase::Launch:
+        case Common::ESkillPhase::EffectStart:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    // 고스트 통지 본문이 말하는 유닛(클라이언트가 고치는 대상)과 열거값 범위. 목록(Common::GhostNotifies)의 패킷마다 하나씩 둔다 --
+    // 목록에 더하고 여기를 빠뜨리면 ReadGhostNotify 가 빌드되지 않는다.
+    [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CAttackNotify& packet) noexcept { return packet.target; }
+    [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CRespawnNotify& packet) noexcept { return packet.unitId; }
+    [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CSkillNotify& packet) noexcept { return packet.caster; }
+    [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CLevelUpNotify& packet) noexcept { return packet.unitId; }
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CAttackNotify& /*packet*/) noexcept { return true; }   // 열거 필드 없음
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CRespawnNotify& /*packet*/) noexcept { return true; }  // 열거 필드 없음
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CSkillNotify& packet) noexcept { return IsKnownSkillPhase(packet.phase); }
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CLevelUpNotify& /*packet*/) noexcept { return true; }  // 열거 필드 없음
+
+    // 읽힌 고스트 통지에서 받는 쪽이 쓰는 값.
+    struct GhostNotifyView
+    {
+        Common::UnitId subject;                  // 본문이 말하는 유닛. GhostEvent::subject 와 같아야 넘긴다
+        std::optional<Common::UnitId> attacker;  // 공격 통지만: 때린 사람(이 존 사람이면 둘레 밖이어도 받는다)
+    };
+
+    // 옆 존이 보낸 고스트 통지가 받는 목록(Common::GhostNotifies)의 패킷이고, 그 형식으로 읽히고(모자란 바이트는 실패, 더 긴 것은
+    // FromBytes 규칙대로 통과 -- 뒤에 붙은 것은 이 빌드가 모르는 새 필드일 수 있다), 열거값이 정의 안인가. 아니면 nullopt.
+    [[nodiscard]] std::optional<GhostNotifyView> ReadGhostNotify(const PacketId packetId, const std::span<const byte> payload)
+    {
+        std::optional<GhostNotifyView> view;
         Common::GhostNotifies::ForEach([&]<typename TPacket>(std::type_identity<TPacket>)
         {
-            if (TPacket packet{}; packetId == TPacket::kPacketId)
+            if (TPacket packet{}; packetId == TPacket::kPacketId && Common::FromBytes(packet, payload) && HasKnownValues(packet))
             {
-                readable = Common::FromBytes(packet, payload);
+                view = GhostNotifyView{.subject = SubjectOf(packet)};
+                if constexpr (std::is_same_v<TPacket, Common::Z2CAttackNotify>)
+                {
+                    view->attacker = packet.attacker;
+                }
             }
         });
-        return readable;
+        return view;
     }
 }
 
@@ -458,10 +494,12 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     for (auto& event : ghostEvents)
     {
         const auto packetId = static_cast<PacketId>(event.innerPacketId);
-        if (!IsReadableGhostNotify(packetId, event.payload))
+        const auto notify = ReadGhostNotify(packetId, event.payload);
+        if (!notify || notify->subject != event.subject)
         {
-            // 목록 밖 번호·서버가 읽지 못한 바이트는 클라이언트에도 넘기지 않고 버린다(공격·부활·시전·레벨 업 모두, 리뷰 C1-03).
-            // 이벤트마다 남기면 링크가 계속 깨질 때 로그가 넘치므로 세어 두고 10초마다 경계 타격 줄(UnreadableNotify)에 같이 남긴다.
+            // 목록 밖 번호·서버가 읽지 못한 바이트·정의 밖 열거값·subject 와 다른 유닛을 말하는 본문은 클라이언트에도 넘기지 않고
+            // 버린다(공격·부활·시전·레벨 업 모두, 리뷰 C1-03, 3차 C1-02·C1-03). 본문 id 가 다르면 클라이언트는 이 존의 다른 유닛을
+            // 고친다. 이벤트마다 남기면 링크가 계속 깨질 때 로그가 넘치므로 세어 두고 10초마다 경계 타격 줄(UnreadableNotify)에 같이 남긴다.
             ++_unreadableGhostNotifies;
             continue;
         }
@@ -471,9 +509,9 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         }
         auto sessions = event.visibleRange ? SessionsVisible(event.subject) : SessionsNear(event.subject);
         // 이 존 사람이 경계 너머를 때린 결과면 고스트 둘레 밖으로 물러났어도 본인에게 간다(NotifyAttack 과 같은 규칙).
-        if (Common::Z2CAttackNotify notify{}; packetId == PacketId::Z2CAttackNotify && Common::FromBytes(notify, event.payload))
+        if (notify->attacker)
         {
-            AddAttackerSession(sessions, notify.attacker);
+            AddAttackerSession(sessions, *notify->attacker);
         }
         FanoutTo(std::move(sessions), packetId, std::move(event.payload));
     }
@@ -482,7 +520,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
 void Zone::NotifyAttack(const Common::Z2CAttackNotify& notify, const bool killed) const
 {
     auto bytes = Common::ToBytes(notify);
-    QueueGhostEvent(notify.target, killed, Common::Z2CAttackNotify::kPacketId, bytes);
+    QueueGhostEvent<Common::Z2CAttackNotify>(notify.target, killed, bytes);
     auto sessions = killed ? SessionsVisible(notify.target) : SessionsNear(notify.target);
     AddAttackerSession(sessions, notify.attacker);
     FanoutTo(std::move(sessions), Common::Z2CAttackNotify::kPacketId, std::move(bytes));
@@ -501,7 +539,7 @@ void Zone::AddAttackerSession(std::vector<Core::SessionId>& sessions, const Comm
     }
 }
 
-void Zone::QueueGhostEvent(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
+void Zone::QueueGhostEventBytes(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
                            const std::vector<byte>& payload) const
 {
     if (!_ghostEnabled)
