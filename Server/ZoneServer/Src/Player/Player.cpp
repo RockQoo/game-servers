@@ -42,7 +42,8 @@ void Player::Tick(const UnitTickContext& context)
     // 모델마다 "이번 틱에 할 일이 있나"를 먼저 묻는다. 하나도 없으면 UoW 를 열지 않는다 --
     // UoW 는 열 때마다 RUID 를 하나 태우는데, 할 일이 없는 틱이 압도적으로 많다.
     // **모델이 늘면 여기에 한 줄, 아래에 한 줄이다.**
-    const bool mailExpired = _mailBox != nullptr && (*_mailBox)->HasExpired(context.nowUt);
+    // 우편 만료가 실패해 미뤄 둔 동안(_mailRetryUt 전)은 묻지도 않는다(아래 PostponeMailExpiry).
+    const bool mailExpired = _mailBox != nullptr && context.nowUt >= _mailRetryUt && (*_mailBox)->HasExpired(context.nowUt);
     if (!mailExpired)
     {
         return;
@@ -59,8 +60,24 @@ void Player::Tick(const UnitTickContext& context)
 
     if (mailExpired)
     {
+        // **실패하면 되돌린 우편이 다음 틱에도 만료라 50ms 마다 같은 실패를 되풀이한다**(3차 리뷰 C1-02, ZoneFlowMailExpireTest).
+        // 그래서 먼저 미뤄 두고 성공했을 때만 푼다 -- 예외로 빠져도(소멸자가 되돌린다) 미룬 것이 남는다.
+        PostponeMailExpiry(context.nowUt);
         TickMail(context, unitOfWork);
+        if (!unitOfWork.HasError())
+        {
+            _mailFailures = 0;
+            _mailRetryUt = 0;
+        }
     }
+}
+
+void Player::PostponeMailExpiry(const int64_t nowUt) noexcept
+{
+    // 연속 실패 n 번째면 2^(n-1)초 뒤(1, 2, 4 ... 상한 kMailRetryMaxSec). 실패 로그(ZoneUnitOfWork 소멸자 Warning)도 이 간격으로만 남는다.
+    const auto delaySec = std::min<int64_t>(int64_t{1} << std::min<uint32_t>(_mailFailures, 6), kMailRetryMaxSec);
+    _mailRetryUt = nowUt + delaySec;
+    ++_mailFailures;
 }
 
 void Player::TickMail(const UnitTickContext& context, ZoneUnitOfWork& unitOfWork)
@@ -74,9 +91,12 @@ void Player::TickMail(const UnitTickContext& context, ZoneUnitOfWork& unitOfWork
     // 소멸자가 잠금을 놓은 뒤 보낸다. BASIC 이 같은 우편을 막 추가한 직후라면 World 가 추가보다
     // 삭제를 먼저 받아 삭제 스트림을 거절할 수 있다. 다음 입장 때 그 우편이 다시 실려 와
     // 곧바로 만료되므로 영구적으로 갈라지지는 않는다. 유효 기간 하한(1초)이 이 창을 좁힌다.
-    if (const auto errorCode = _mailBox->WLock()->RemoveExpiredMails(
-            context.nowUt, Common::kMaxMailTasksPerUnitOfWork, unitOfWork);
-        errorCode != EErrorCode::Success)
+    auto errorCode = _mailBox->WLock()->RemoveExpiredMails(context.nowUt, Common::kMaxMailTasksPerUnitOfWork, unitOfWork);
+    if (errorCode == EErrorCode::Success && context.zone != nullptr)
+    {
+        errorCode = context.zone->NotifyMailExpireForTest(GetUnitId());   // 테스트 훅(제품은 빈 함수 검사 한 번)
+    }
+    if (errorCode != EErrorCode::Success)
     {
         unitOfWork.SetError(errorCode);
     }

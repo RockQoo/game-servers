@@ -37,6 +37,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
         {
             // **되돌리는 방법은 주인만 안다.** 이 클래스는 모델 목록을 들고 있지 않는다.
             _ownerUnit->RollbackUoW(*this);
+            const auto rolledBack = Tasks().size();
             ClearTasks();
 
             // 되돌렸으므로 클라이언트가 적용할 태스크는 없다 -- 에러 코드만 알려준다.
@@ -44,12 +45,18 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             // 바뀐 것도 없다(되돌렸다). 클라이언트·봇도 요청 번호 0 의 오류는 버린다(2차 리뷰 C1-02).
             if (_requestPacketId != 0)
             {
+                // 요청 실패(골드 부족 등)는 흔한 일이라 Debug 로만 남긴다.
                 SendTaskResult(GetError(), {});
+                LOG.Debug(ELogCategory::Zone, "ZoneUnitOfWork 실패로 롤백")
+                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestPacketId", _requestPacketId)
+                    .KV("ErrorCode", GetError());
+                return;
             }
 
-            LOG.Debug(ELogCategory::Zone, "ZoneUnitOfWork 실패로 롤백")
-                .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestPacketId", _requestPacketId)
-                .KV("ErrorCode", GetError());
+            // 서버가 연 작업의 실패는 아무에게도 알리지 않으므로 여기가 유일한 흔적이다 -- Warning 으로 남긴다(3차 리뷰 C1-02).
+            // 되풀이되는 작업(우편 만료)은 주인이 다시 시도를 미뤄(Player::PostponeMailExpiry) 이 로그도 그 간격으로만 남는다.
+            LOG.Warning(ELogCategory::Zone, "서버가 연 작업 실패로 롤백")
+                .KV("UnitId", _ownerUnit->GetUnitId()).KV("ErrorCode", GetError()).KV("RolledBackTasks", rolledBack);
             return;
         }
 

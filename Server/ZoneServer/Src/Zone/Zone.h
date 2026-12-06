@@ -8,6 +8,7 @@
 #include "Zone/MonsterSpawner.h"
 
 #include "Server/Core/Src/Network/SessionHolder.h"
+#include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
@@ -107,6 +108,16 @@ public:
         {
             _killLootGrantObserver(loot);
         }
+    }
+
+    // **테스트 전용.** 우편 만료(Player::TickMail)가 만료된 우편을 지운 뒤(태스크가 쌓인 뒤) 부른다. 오류 코드를 돌려주면 그 작업을 SetError 로
+    // 실패시키고, 던지면 예외로 빠진다 -- 서버가 연 작업(요청 번호 0)이 실패하는 두 길을 흉내 낸다(3차 리뷰 C1-02·C1-03). 위 훅과 같은 규칙이다
+    // (TICK 레인이 읽기만 한다).
+    using MailExpireObserver = std::function<EErrorCode(Common::UnitId player)>;
+    void SetMailExpireObserverForTest(MailExpireObserver observer) { _mailExpireObserver = std::move(observer); }
+    [[nodiscard]] EErrorCode NotifyMailExpireForTest(const Common::UnitId player) const
+    {
+        return _mailExpireObserver ? _mailExpireObserver(player) : EErrorCode::Success;
     }
 
     // ── 시야(AOI) ── 어느 레인에서나 부른다(격자 읽기 잠금)
@@ -327,6 +338,7 @@ private:
     FanoutObserver _fanoutObserver;
     GhostSyncObserver _ghostSyncObserver;
     KillLootGrantObserver _killLootGrantObserver;
+    MailExpireObserver _mailExpireObserver;
 
     // 고스트. 표와 받은 조각은 TICK 레인만 쓴다. 전투 통지는 병렬 틱에서도 쌓여 잠근다.
     bool _ghostEnabled{false};

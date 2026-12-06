@@ -256,6 +256,10 @@ public partial class WorldScreen : Node, IPacketScreen
                     {
                         skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌리거나(Cooldown 이면 잠시 뒤 다시)
                     }
+                    else if (AttackCooldown.OnRejected(myClass_.Skills, skillReadyAt_, refusedSkill, reason, Now) is { } retry)
+                    {
+                        skillReadyAt_[retry.Slot] = retry.ReadyAt;   // 일반 기술의 Cooldown 거절은 잠시 뒤 다시(지연 차이, 3차 리뷰 C1-01)
+                    }
 
                     if (ViewOf(refused) is { } refusedView)
                     {
@@ -1011,7 +1015,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
             link.Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Key : 0, skill.Id));
             hud_.CountSent();
-            skillReadyAt_[index] = Now + skill.Cooldown;
+            skillReadyAt_[index] = AttackCooldown.OnSent(Now, skill.Cooldown);
             // 서버 시전 통지가 오기 전에도 다른 기술을 보내지 않게 미리 막아 둔다(통지가 오면 그 값으로 맞추고, 거절되면 푼다).
             cast_.OnSent(skill, Now);
             attacksSent_++;

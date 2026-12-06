@@ -94,6 +94,11 @@ private:
     // 만료된 우편을 지운다. 지울 것이 있을 때만 불린다.
     void TickMail(const UnitTickContext& context, ZoneUnitOfWork& unitOfWork);
 
+    // 우편 만료를 실패로 보고 다음 시도를 미룬다(연속 실패마다 두 배, 상한 kMailRetryMaxSec). 성공하면 Tick 이 푼다.
+    void PostponeMailExpiry(int64_t nowUt) noexcept;
+
+    static constexpr int64_t kMailRetryMaxSec = 60;
+
     // 존마다 World 연결이 하나라, 같은 존의 플레이어는 모두 같은 링크를 가리킨다.
     Core::SessionHolder& _worldLink;
 
@@ -103,4 +108,8 @@ private:
     std::shared_ptr<MailModel::RwLocked> _mailBox;
     CurrencyModel _wallet;
     BagModel::RwLocked _bag;
+
+    // 우편 만료 다시 시도(3차 리뷰 C1-02). 이 플레이어의 Tick 만 읽고 쓴다(한 유닛의 틱은 한 번에 한 스레드) -- 잠그지 않는다.
+    int64_t _mailRetryUt{};     // 이 시각(초) 전에는 만료를 보지 않는다. 0 = 미루지 않음
+    uint32_t _mailFailures{};   // 연속 실패 수
 };

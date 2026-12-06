@@ -127,6 +127,47 @@ public sealed class SelfSkillCooldown
 }
 
 /// <summary>
+/// 일반 기술(자기 효과가 아닌 것: 베기·마력탄·범위 기술)의 예상 쿨다운. 클라이언트·봇이 같이 쓴다. 보내는 순간 보낸 시각 + 쿨다운을 건다
+/// (결과 통지가 기술 모양마다 달라 확정 시각으로 다시 세지 않는다 -- <see cref="SelfSkillCooldown"/>과 다른 점).
+/// <para>
+/// 서버는 받아 처리한 시각부터 세므로 이번 요청의 지연이 앞 요청보다 짧으면 서버가 아직 쿨다운이라 Cooldown 으로 거절한다(3차 리뷰 C1-01).
+/// 서버는 그 요청의 쿨다운을 쓰지 않았고 남은 쿨다운은 두 지연의 차이(수십 ms)뿐이므로 <see cref="RetryAfterCooldown"/> 뒤에 다시 보낸다 --
+/// 그대로 두면 그 공격이 쿨다운 하나 내내 버려지고(흔들리는 지연 30초 재현: 50번 중 39번만 들어감, 고친 뒤 47번), 되돌리면 매 프레임 다시 보낸다.
+/// 다른 거절(사거리 밖·대상 없음 등)은 지금처럼 쿨다운을 그대로 둔다(매 프레임 다시 보내지 않게).
+/// </para>
+/// </summary>
+public static class AttackCooldown
+{
+    /// <summary>Cooldown 거절 뒤 다시 보내기까지(초). 존 틱 한 번(50ms) -- 매 프레임은 아니고, 가장 짧은 쿨다운(베기 0.6초)보다 훨씬 짧다. 남은 서버 쿨다운은 두 지연의 차이라 대개 이보다 짧다(재현에서 0.1초는 50번 중 45번, 0.05초는 47번).</summary>
+    public const double RetryAfterCooldown = 0.05;
+
+    /// <summary>보냈다. 그 칸의 새 예상 쿨다운.</summary>
+    public static double OnSent(double now, double cooldown) => now + cooldown;
+
+    /// <summary>
+    /// 서버가 기술을 거절했다(now = 받은 시각). 일반 기술의 Cooldown 거절이면 고칠 (칸, min(지금 값, now + <see cref="RetryAfterCooldown"/>)),
+    /// 그 밖(다른 이유, 자기 효과 기술 -- <see cref="SelfSkillCooldown"/>이 맡는다 -- , 이 직업에 없는 기술)은 null.
+    /// </summary>
+    public static (int Slot, double ReadyAt)? OnRejected(IReadOnlyList<SkillSpec> skills, IReadOnlyList<double> readyAt, byte skill, byte reason, double now)
+    {
+        if (reason != SelfSkillCooldown.RejectCooldown)
+        {
+            return null;
+        }
+
+        for (var slot = 0; slot < skills.Count; ++slot)
+        {
+            if (skills[slot].Id == skill)
+            {
+                return skills[slot].IsSelf ? null : (slot, Math.Min(readyAt[slot], now + RetryAfterCooldown));
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>
 /// 화면 동기 측정: 남의 공격 결과(Z2CAttackNotify)가 오기 전에 그 공격의 예고(Z2CSkillNotify CastStart·Launch)를 먼저 받았나, 얼마나
 /// 먼저였나. 클라이언트·봇이 같이 쓴다. <b>예고 하나는 공격 한 번에만 짝짓는다</b>(리뷰 R4 -- 전에는 시전자·기술로만 적어 두고 5초 동안
 /// 다시 써서, 출발을 한 번 받고 결과를 두 번 받으면 둘 다 예고된 것으로 세고 둘째의 선행 시간이 부풀었다).

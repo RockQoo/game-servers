@@ -264,14 +264,19 @@ public sealed class Bot(int index, string name, Options options)
                     break;
 
                 case PacketId.Z2CAttackRejected:
-                    Interlocked.Increment(ref Stats.AttackRejected);
                     // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다 -- 서서 기다리지 않게 푼다.
                     if (Packets.TryReadAttackRejected(packet.Body, out _, out var refusedSkill, out var refusedReason))
                     {
+                        // Cooldown 거절은 서버 문제가 아니라 클라이언트 지연 차이다(보낸 시각 기준 쿨다운) -- 따로 센다(3차 리뷰 C1-01).
+                        Interlocked.Increment(ref refusedReason == SelfSkillCooldown.RejectCooldown ? ref Stats.AttackCooldownRejected : ref Stats.AttackRejected);
                         cast_.OnRejected(refusedSkill);
                         if (selfSkill_.OnRejected(refusedSkill, refusedReason, Now) is { } restore)
                         {
                             skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌리거나(Cooldown 이면 잠시 뒤 다시)
+                        }
+                        else if (AttackCooldown.OnRejected(class_.Skills, skillReadyAt_, refusedSkill, refusedReason, Now) is { } retry)
+                        {
+                            skillReadyAt_[retry.Slot] = retry.ReadyAt;   // 일반 기술의 Cooldown 거절은 잠시 뒤 다시(3차 리뷰 C1-01)
                         }
                     }
 
@@ -548,7 +553,7 @@ public sealed class Bot(int index, string name, Options options)
                 continue;
             }
 
-            skillReadyAt_[index] = now + skill.Cooldown;
+            skillReadyAt_[index] = AttackCooldown.OnSent(now, skill.Cooldown);
             cast_.OnSent(skill, now);
             Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Id : 0, skill.Id));
             Interlocked.Increment(ref Stats.Attacks);

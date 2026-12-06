@@ -372,3 +372,114 @@ public sealed class SkillTableTests
         throw new InvalidOperationException("Data/skills.csv 를 찾지 못했다");
     }
 }
+
+/// <summary>
+/// 일반 기술의 예상 쿨다운(<see cref="AttackCooldown"/>). 3차 리뷰 C1-01: 클라이언트·봇은 보낸 시각부터, 서버는 받아 처리한 시각부터 세므로
+/// 이번 요청의 지연이 앞 요청보다 짧으면 서버가 Cooldown 으로 거절한다. 그 공격을 쿨다운 하나 내내 버리지 않고 잠시 뒤 다시 보낸다.
+/// </summary>
+[TestClass]
+public sealed class AttackCooldownTests
+{
+    private const byte RejectOutOfRange = 5;
+    private static readonly SkillSpec Slash = new(1, "knight_slash", "베기", SkillShape.Single, true, 4, 0, 0, 0, 0, 0.6, 20, 0, 1);
+    private static readonly SkillSpec Reflect = new(7, "reflect_kill", "반사 처치", SkillShape.Self, false, 0, 0, 0, 0, 0, 30, 0, 0, 1,
+                                                    SkillEffect.ReflectKill, 15000);
+    private static readonly SkillSpec[] Knight = [Slash, Reflect];
+
+    // 첫 요청 지연 30ms, 다음 요청 지연 5ms: 다음 요청은 서버 쿨다운이 25ms 남았을 때 닿아 거절된다. 다음 시도는 쿨다운 하나(0.6초) 뒤가 아니라
+    // 서버가 쓸 수 있게 된 직후다.
+    [TestMethod]
+    public void CooldownRejectionIsRetriedSoonNotAfterAWholeCooldown()
+    {
+        const double up1 = 0.03, up2 = 0.005, down = 0.005;
+        var readyAt = new double[2];
+        readyAt[0] = AttackCooldown.OnSent(0, Slash.Cooldown);
+        var serverReadyAt = up1 + Slash.Cooldown;   // 서버는 받아 처리한 때부터 센다
+
+        var sendAt = readyAt[0];
+        readyAt[0] = AttackCooldown.OnSent(sendAt, Slash.Cooldown);
+        Assert.IsLessThan(serverReadyAt, sendAt + up2, "이 조건이면 서버가 Cooldown 으로 거절한다");
+        var rejectedAt = sendAt + up2 + down;
+        if (AttackCooldown.OnRejected(Knight, readyAt, Slash.Id, SelfSkillCooldown.RejectCooldown, rejectedAt) is { } retry)
+        {
+            readyAt[retry.Slot] = retry.ReadyAt;
+        }
+
+        Assert.IsLessThanOrEqualTo(serverReadyAt + 0.2, readyAt[0], $"서버가 쓸 수 있게 된 뒤 0.2초 안에 다시 보낸다 (지금 {readyAt[0]:F3})");
+        Assert.IsGreaterThan(rejectedAt, readyAt[0], "거절 받은 그 프레임에 다시 보내지 않는다(매 프레임 재전송 금지)");
+    }
+
+    // 다른 거절(사거리 밖 등)·자기 효과 기술(SelfSkillCooldown 이 맡는다)·모르는 기술은 고치지 않는다. 이미 더 이른 값이면 늦추지 않는다.
+    [TestMethod]
+    public void OnlyCooldownRejectionOfAnOrdinarySkillIsRetried()
+    {
+        double[] readyAt = [10.6, 40.0];
+        Assert.IsNull(AttackCooldown.OnRejected(Knight, readyAt, Slash.Id, RejectOutOfRange, 10.01));
+        Assert.IsNull(AttackCooldown.OnRejected(Knight, readyAt, Reflect.Id, SelfSkillCooldown.RejectCooldown, 10.01));
+        Assert.IsNull(AttackCooldown.OnRejected(Knight, readyAt, 99, SelfSkillCooldown.RejectCooldown, 10.01));
+        Assert.AreEqual((0, 10.01 + AttackCooldown.RetryAfterCooldown), AttackCooldown.OnRejected(Knight, readyAt, Slash.Id, SelfSkillCooldown.RejectCooldown, 10.01));
+
+        readyAt[0] = 10.05;
+        Assert.AreEqual((0, 10.05), AttackCooldown.OnRejected(Knight, readyAt, Slash.Id, SelfSkillCooldown.RejectCooldown, 10.01), "더 늦추지 않는다");
+    }
+
+    // 지연이 흔들리는(편도 1~40ms) 30초 동안 베기만 쓴다(60fps). 거절된 공격을 쿨다운 하나 내내 버리면 실제 공격이 크게 줄고, 잠시 뒤 다시 보내면
+    // 쿨다운이 허락하는 수(30 / 0.6 = 50)에 가깝다.
+    [TestMethod]
+    public void JitteredLatencyKeepsTheAttackRateNearTheCooldown()
+    {
+        var (accepted, rejected) = Simulate(seconds: 30, seed: 1);
+        Console.WriteLine($"accepted={accepted} rejected={rejected}");
+        Assert.IsGreaterThan(0, rejected, "이 조건이면 Cooldown 거절이 생긴다(재현 조건 확인)");
+        Assert.IsGreaterThanOrEqualTo(46, accepted, $"쿨다운이 허락하는 50번에 가깝다 (받아들여진 공격 {accepted}, 거절 {rejected})");
+    }
+
+    private static (int Accepted, int Rejected) Simulate(double seconds, int seed)
+    {
+        var random = new Random(seed);
+        double Latency() => 0.001 + (random.NextDouble() * 0.039);
+
+        var readyAt = new double[2];
+        readyAt[1] = double.MaxValue;
+        var toServer = new List<double>();    // 서버에 닿는 시각
+        var toClient = new List<double>();    // 거절이 클라이언트에 닿는 시각
+        var serverReadyAt = 0.0;
+        int accepted = 0, rejected = 0;
+        for (var frame = 0; frame <= seconds * 60; ++frame)
+        {
+            var now = frame / 60.0;
+            toServer.Sort();
+            foreach (var arrive in toServer.Where(arrive => arrive <= now).ToList())
+            {
+                toServer.Remove(arrive);
+                if (arrive >= serverReadyAt)
+                {
+                    serverReadyAt = arrive + Slash.Cooldown;
+                    accepted++;
+                }
+                else
+                {
+                    toClient.Add(arrive + Latency());
+                    rejected++;
+                }
+            }
+
+            foreach (var arrive in toClient.Where(arrive => arrive <= now).ToList())
+            {
+                toClient.Remove(arrive);
+                if (AttackCooldown.OnRejected(Knight, readyAt, Slash.Id, SelfSkillCooldown.RejectCooldown, now) is { } retry)
+                {
+                    readyAt[retry.Slot] = retry.ReadyAt;
+                }
+            }
+
+            if (now >= readyAt[0])
+            {
+                readyAt[0] = AttackCooldown.OnSent(now, Slash.Cooldown);
+                toServer.Add(now + Latency());
+            }
+        }
+
+        return (accepted, rejected);
+    }
+}

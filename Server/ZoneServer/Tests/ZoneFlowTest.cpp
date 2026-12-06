@@ -471,6 +471,130 @@ namespace
         EXPECT_TRUE(_zone->Units().FindUnit(only)) << "룻은 바닥에 남는다";
     }
 
+    // ── 우편 만료(Player::Tick -> TickMail, 서버가 연 작업 = 요청 번호 0) ──
+    // 만료된 우편을 지운 뒤(삭제 태스크가 쌓인 뒤) 존의 테스트 훅에서 오류 코드를 돌려주거나 던져 실패를 흉내 낸다(3차 리뷰 C1-02·C1-03).
+    // 틱은 Player::Tick 을 바로 부른다(nowUt 를 정하려고. Zone::Tick 은 UnitContainer 가 예외를 잡아 로그만 남긴다).
+    class ZoneFlowMailExpireTest : public ZoneFlowTest
+    {
+    protected:
+        static constexpr int64_t kExpiredUt = 100;
+        static constexpr int64_t kNowUt = 200;
+
+        // 만료된 우편 둘(1·2)과 아직인 우편 하나(3)를 들고 들어온다.
+        void EnterWithMails(const int64_t playerId)
+        {
+            Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = 150.0f, .y = 50.0f},
+                                       .characterClass = Common::ECharacterClass::Knight};
+            enter.mails = {Mail(1, kExpiredUt), Mail(2, kExpiredUt), Mail(3, kNowUt + 1000)};
+            ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, enter));
+        }
+
+        [[nodiscard]] static Common::MailInfo Mail(const int64_t id, const int64_t endUt)
+        {
+            return Common::MailInfo{Common::MailId{id}, "t", "b", 1, endUt};
+        }
+
+        void TickAt(Player& player, const int64_t nowUt)
+        {
+            player.Tick(UnitTickContext{nowUt, 0.05f, std::chrono::steady_clock::now(), _zone.get()});
+        }
+
+        [[nodiscard]] static size_t MailCount(const Player& player) { return (*player.GetMailBox())->Count(); }
+    };
+
+    // 3차 리뷰 C1-03: SetError 로 실패한 서버 작업(태스크가 쌓인 뒤) -- 지운 우편 둘을 되돌리고, 오류 결과도 World 스트림도 보내지 않는다.
+    TEST_F(ZoneFlowMailExpireTest, SetErrorAfterTasksRollsBackAndSendsNothing)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        int calls = 0;
+        _zone->SetMailExpireObserverForTest([&calls](const UnitId) { ++calls; return EErrorCode::MailNotFound; });
+        _timeline.clear();
+
+        TickAt(*player, kNowUt);
+        _zone->SetMailExpireObserverForTest({});
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(calls, 1) << "만료된 우편을 지운 뒤 훅까지 왔다";
+        EXPECT_EQ(MailCount(*player), 3u) << "지운 둘을 되돌렸다";
+        EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
+    }
+
+    // 3차 리뷰 C1-03: 태스크가 쌓인 뒤 예외로 빠진 서버 작업 -- 같은 id 로 되돌리고 아무것도 보내지 않는다.
+    TEST_F(ZoneFlowMailExpireTest, ExceptionAfterTasksRollsBackAndSendsNothing)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _zone->SetMailExpireObserverForTest([](const UnitId) -> EErrorCode { throw std::bad_alloc{}; });
+        _timeline.clear();
+
+        EXPECT_THROW(TickAt(*player, kNowUt), std::bad_alloc);
+        _zone->SetMailExpireObserverForTest({});
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        const auto mails = (*player->GetMailBox())->Snapshot();
+        ASSERT_EQ(mails.size(), 3u);
+        EXPECT_EQ(mails[1].mailId, Common::MailId{2}) << "같은 id 로 되돌린다";
+        EXPECT_EQ(mails[2].mailId, Common::MailId{1});
+        EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
+    }
+
+    // 3차 리뷰 C1-02: 실패해 되돌린 우편은 다음 틱에도 만료라, 그대로면 50ms 틱마다 같은 실패를 되풀이한다. 실패하면 다시 시도를 1·2·4초... 뒤로 미루고,
+    // 성공하면 바로 지워 보낸다(요청 번호 0 의 성공 결과 하나 + World 스트림 하나).
+    TEST_F(ZoneFlowMailExpireTest, FailedExpiryIsNotRetriedEveryTick)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        int calls = 0;
+        _zone->SetMailExpireObserverForTest([&calls](const UnitId) { ++calls; return EErrorCode::MailNotFound; });
+
+        for (int tick = 0; tick < 3; ++tick)
+        {
+            TickAt(*player, kNowUt);   // 같은 초 안의 틱 셋(50ms 마다)
+        }
+        EXPECT_EQ(calls, 1) << "실패 뒤 같은 초의 다음 틱은 다시 시도하지 않는다";
+        TickAt(*player, kNowUt + 1);
+        EXPECT_EQ(calls, 2) << "1초 뒤 다시";
+        TickAt(*player, kNowUt + 2);
+        EXPECT_EQ(calls, 2) << "두 번째 실패 뒤엔 2초";
+        TickAt(*player, kNowUt + 3);
+        EXPECT_EQ(calls, 3);
+        EXPECT_EQ(MailCount(*player), 3u);
+
+        _zone->SetMailExpireObserverForTest({});
+        _timeline.clear();
+        TickAt(*player, kNowUt + 6);
+        EXPECT_EQ(MailCount(*player), 3u) << "세 번째 실패 뒤엔 4초(7 전에는 안 한다)";
+        TickAt(*player, kNowUt + 7);
+        ASSERT_NO_FATAL_FAILURE(Drain());
+        EXPECT_EQ(MailCount(*player), 1u) << "성공하면 지운다";
+        const auto results = EventsFor(1, PacketId::Z2CTaskResult);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].As<Common::Z2CTaskResult>().errorCode, 0);
+        EXPECT_EQ(results[0].As<Common::Z2CTaskResult>().requestPacketId, 0);
+        EXPECT_EQ(EventsFor(1, PacketId::Z2WUnitOfWorkStream).size(), 1u);
+    }
+
+    // 3차 리뷰 C1-02: 예외로 빠진 실패도 같다(되돌린 우편을 틱마다 다시 지우다 던지지 않는다).
+    TEST_F(ZoneFlowMailExpireTest, ThrowingExpiryIsNotRetriedEveryTick)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        int calls = 0;
+        _zone->SetMailExpireObserverForTest([&calls](const UnitId) -> EErrorCode { ++calls; throw std::bad_alloc{}; });
+
+        EXPECT_THROW(TickAt(*player, kNowUt), std::bad_alloc);
+        EXPECT_NO_THROW(TickAt(*player, kNowUt));
+        EXPECT_NO_THROW(TickAt(*player, kNowUt));
+        _zone->SetMailExpireObserverForTest({});
+        EXPECT_EQ(calls, 1) << "같은 초의 다음 틱은 다시 시도하지 않는다";
+        EXPECT_EQ(MailCount(*player), 3u);
+    }
+
     // 리뷰 R3: TICK 이 처치 룻을 모은 뒤 처치자가 나갔다가 같은 id 로 다시 들어오면, 새 접속(새 Player)은 이전 접속의 룻을 받지 않는다
     // -- "떠난 처치자의 룻은 바닥에 남긴다". 메시지는 처치한 그 객체를 들고 가고 BASIC 이 지금 객체와 같은지 본다.
     TEST_F(ZoneFlowKillLootTest, KillerWhoLeftAndCameBackDoesNotGetTheOldLoot)

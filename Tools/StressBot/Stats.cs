@@ -25,7 +25,8 @@ public static class Stats
     public static long Hits;
     public static long Kills;
     public static long Deaths;
-    public static long AttackRejected;
+    public static long AttackRejected;           // 서버가 거절한 공격(Cooldown 은 빼고 -- 아래)
+    public static long AttackCooldownRejected;   // Cooldown 거절. 보낸 시각 기준 쿨다운이 지연 차이만큼 서버보다 먼저 끝난 것(잠시 뒤 다시 보낸다)
     public static long LootsSeen;
     public static long PickupsSent;
     public static long PickedGold;
