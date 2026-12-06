@@ -7,6 +7,7 @@
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 #include "Server/Common/Src/TaskKind.h"
 
@@ -61,6 +62,36 @@ namespace
         EXPECT_EQ(parsed.units[0].variant, 2);
         EXPECT_EQ(static_cast<ECharacterClass>(parsed.units[1].variant), ECharacterClass::Mage);
         EXPECT_EQ(parsed.units[1].level, 6);
+    }
+
+    // 크기 주석(ZonePackets.h Z2CUnitAppear, ZoneLinkPackets.h GhostSyncPacket)이 맞는지와, 상한만큼 꽉 채운 한 통이 프레임 본문 상한(8KB) 안인지(리뷰 C1-03).
+    // 시야 출현은 클라이언트 패킷이라 Zone -> World 릴레이 봉투 한 겹을 뺀 예산, 고스트 조각은 서버끼리 바로 가는 패킷이라 본문 상한 그대로다.
+    TEST(PacketFormatTest, FullUnitAppearAndGhostSyncChunksFitInOneFrame)
+    {
+        const UnitAppearInfo info{UnitId{1}, EUnitKind::Player, uint8_t{1}, Position{1.0f, 2.0f}, 100, 100, uint8_t{10}};
+        EXPECT_EQ(Bytes(info).size(), 27u) << "출현 정보 한 개";
+        EXPECT_EQ(Bytes(GhostState{info, true}).size(), 28u) << "고스트 상태 한 개 = 출현 정보 + handingOff";
+
+        const Z2CUnitAppear appear{.units = std::vector(Z2CUnitAppear::kMaxUnits, info)};
+        EXPECT_LE(ToBytes(appear).size() + kRelayEnvelopeBytes, Core::PacketHeader::MaxBodySize());
+
+        // 통지는 고스트 둘레로 가는 것 중 가장 긴 공격 통지(41바이트)로 채운다.
+        const auto attackBytes = ToBytes(Z2CAttackNotify{UnitId{1}, UnitId{2}, SkillId{1}, 10, 90});
+        const GhostEvent event{UnitId{2}, Position{1.0f, 2.0f}, true, static_cast<uint16_t>(Z2CAttackNotify::kPacketId), attackBytes};
+        const GhostHit hit{UnitId{1}, UnitId{2}, ZoneId{2}, SkillId{1}, 10, Position{1.0f, 2.0f}, Position{3.0f, 4.0f}};
+        EXPECT_EQ(attackBytes.size(), 41u);
+        EXPECT_EQ(Bytes(event).size(), 21u + 41u) << "통지 하나 = 머리 21바이트 + 본문";
+        EXPECT_EQ(Bytes(hit).size(), 41u) << "타격 하나";
+
+        const Z2WGhostSync full{
+            .zoneId = ZoneId{1},
+            .channel = kFirstChannel,
+            .last = true,
+            .units = std::vector(Z2WGhostSync::kMaxUnits, GhostState{info, false}),
+            .events = std::vector(Z2WGhostSync::kMaxEvents, event),
+            .hits = std::vector(Z2WGhostSync::kMaxHits, hit),
+        };
+        EXPECT_LE(ToBytes(full).size(), Core::PacketHeader::MaxBodySize());
     }
 
     // 레벨 업 통지 17바이트: 누가·레벨·HP·최대 HP(클라이언트 Packets.TryReadLevelUp). 경험치 태스크 본문은 새 값·이전 값 LevelInfo 두 개(10바이트).

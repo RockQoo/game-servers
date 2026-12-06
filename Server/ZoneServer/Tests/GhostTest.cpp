@@ -29,6 +29,7 @@ namespace
         std::vector<Common::UnitMove> moves;
         std::vector<Common::Z2CAttackNotify> attacks;
         std::vector<Common::Z2CRespawnNotify> respawns;
+        std::vector<Common::Z2CLevelUpNotify> levelUps;
         std::vector<std::pair<UnitId, bool>> visibility;   // 받은 순서대로 (유닛, 출현이면 true)
 
         // 받은 출현·사라짐을 순서대로 적용했을 때 마지막에 보이는가.
@@ -48,6 +49,12 @@ namespace
         [[nodiscard]] bool Saw(const int64_t id) const
         {
             return std::ranges::any_of(appeared, [id](const auto& info) { return info.unitId == UnitId{id}; });
+        }
+        // 그 유닛의 마지막 출현 정보(없으면 nullptr).
+        [[nodiscard]] const Common::UnitAppearInfo* LastAppearOf(const int64_t id) const
+        {
+            const auto found = std::ranges::find_last_if(appeared, [id](const auto& info) { return info.unitId == UnitId{id}; });
+            return found.empty() ? nullptr : &found.front();
         }
         [[nodiscard]] bool Lost(const int64_t id) const { return std::ranges::contains(disappeared, UnitId{id}); }
         [[nodiscard]] std::vector<float> MovesOf(const int64_t id) const
@@ -122,18 +129,26 @@ namespace
                 to.respawns.push_back(packet);
                 break;
             }
+            case PacketId::Z2CLevelUpNotify:
+            {
+                Common::Z2CLevelUpNotify packet{};
+                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                to.levelUps.push_back(packet);
+                break;
+            }
             default:
                 break;
             }
         }
 
-        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y)
+        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y,
+                                                        const Common::LevelInfo level = Common::kStartLevel)
         {
             auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                    Common::PlayerId{id}, _zone.GetZoneId(), x, y,
                                                    std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
                                                    std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{},
-                                                   TestSupport::kTestClassSpec, TestSupport::TestLevel());
+                                                   TestSupport::kTestClassSpec, TestSupport::TestLevel(level));
             _zone.Units().AddUnit(player);
             return player;
         }
@@ -482,6 +497,42 @@ namespace
         EXPECT_EQ(Of(farWatcher).respawns.size(), 1u) << "부활은 Far 까지";
     }
 
+    // 옆 존 플레이어의 레벨은 고스트 출현 정보(level)로 보이고, 레벨 업 통지는 그 고스트를 보는 사람에게 Far 까지 간다(리뷰 C1-01·C1-02).
+    // 받는 존이 통지를 버리면 경계 너머 관찰자의 머리 위 Lv·최대 HP 는 다시 출현할 때까지 옛 값이다.
+    TEST_F(GhostTest, NeighbourLevelUpReachesThoseWhoSeeTheGhost)
+    {
+        constexpr int64_t kNeighbour = 77;
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2, 고스트(칸 1)와 Near
+        const auto farWatcher = AddPlayer(2, 140.0f, 50.0f);    // 칸 3, 고스트와 Far
+        const auto state = [](const uint8_t level, const int32_t hp, const int32_t maxHp)
+        {
+            return Common::GhostState{Common::UnitAppearInfo{UnitId{kNeighbour}, Common::EUnitKind::Player, 0,
+                                                             Common::Position{90.0f, 50.0f}, hp, maxHp, level}};
+        };
+        Sync({state(3, 90, 180)});
+        Tick();
+        for (const auto& watcher : {nearWatcher, farWatcher})
+        {
+            const auto* info = Of(watcher).LastAppearOf(kNeighbour);
+            ASSERT_NE(info, nullptr) << "경계 너머 플레이어가 보인다";
+            EXPECT_EQ(info->level, 3) << "고스트 출현 정보에 원래 존의 레벨이 실린다";
+            EXPECT_EQ(info->maxHp, 180);
+        }
+        Forget();
+
+        const Common::Z2CLevelUpNotify levelUp{.unitId = UnitId{kNeighbour}, .level = 4, .hp = 195, .maxHp = 195};
+        Sync({state(4, 195, 195)},
+             {Common::GhostEvent{UnitId{kNeighbour}, Common::Position{90.0f, 50.0f}, true,
+                                 static_cast<uint16_t>(Common::Z2CLevelUpNotify::kPacketId), Common::ToBytes(levelUp)}});
+        Tick();
+
+        ASSERT_EQ(Of(nearWatcher).levelUps.size(), 1u) << "Near 관찰자에게 경계 너머 레벨 업이 온다";
+        EXPECT_EQ(Of(nearWatcher).levelUps.front().level, 4);
+        EXPECT_EQ(Of(nearWatcher).levelUps.front().maxHp, 195);
+        ASSERT_EQ(Of(farWatcher).levelUps.size(), 1u) << "레벨 업은 Far 관찰자까지";
+        EXPECT_EQ(Of(farWatcher).levelUps.front().level, 4);
+    }
+
     // 보내는 쪽: 경계 띠(존 사각형에서 50 안쪽까지) 안의 유닛과 그 유닛들의 통지만 싣는다.
     class GhostSendTest : public GhostTest
     {
@@ -511,6 +562,25 @@ namespace
         ASSERT_EQ(chunk.events.size(), 1u);
         EXPECT_EQ(chunk.events.front().subject, edge->GetUnitId());
         EXPECT_TRUE(_zone.BuildGhostSync(0).front().events.empty()) << "보낸 통지는 비운다";
+    }
+
+    // 보내는 쪽: 띠 안 플레이어의 레벨은 상태(출현 정보 level)에, 레벨 업 통지는 Far 까지(visibleRange) 조각에 실린다(리뷰 C1-02).
+    TEST_F(GhostSendTest, BandPlayerLevelAndLevelUpAreCarried)
+    {
+        const auto edge = AddPlayer(1, 10.0f, 100.0f, Common::LevelInfo{.level = 3, .exp = 0});
+        Tick();
+
+        _zone.NotifyVisible(edge->GetUnitId(),
+                            Common::Z2CLevelUpNotify{.unitId = edge->GetUnitId(), .level = 3, .hp = 180, .maxHp = 180});
+
+        const auto chunks = _zone.BuildGhostSync(0);
+        ASSERT_EQ(chunks.size(), 1u);
+        const auto& chunk = chunks.front();
+        ASSERT_EQ(chunk.units.size(), 1u);
+        EXPECT_EQ(chunk.units.front().unit.level, 3) << "고스트 상태에 레벨이 실린다";
+        ASSERT_EQ(chunk.events.size(), 1u);
+        EXPECT_EQ(chunk.events.front().innerPacketId, static_cast<uint16_t>(Common::Z2CLevelUpNotify::kPacketId));
+        EXPECT_TRUE(chunk.events.front().visibleRange) << "레벨 업은 Far 까지";
     }
 
     TEST_F(GhostSendTest, ManyUnitsSplitIntoChunksAndOnlyTheLastIsMarked)

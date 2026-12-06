@@ -154,8 +154,8 @@ namespace Common
         SERIALIZE_FIELDS(unit, handingOff)
     };
 
-    // 고스트에 대한 클라이언트 통지 하나(Z2CAttackNotify, Z2CRespawnNotify). 받는 존이 그 고스트를 보는 사람에게
-    // 같은 범위(Near 또는 Near + Far)로 그대로 보낸다.
+    // 고스트에 대한 클라이언트 통지 하나(Z2CAttackNotify, Z2CRespawnNotify, Z2CSkillNotify, Z2CLevelUpNotify). 받는 존이 그 고스트를
+    // 보는 사람에게 같은 범위(Near 또는 Near + Far)로 그대로 보낸다. 받는 통지 목록은 Zone::UpdateAoi 에 있다(그 밖은 버린다).
     struct GhostEvent
     {
         UnitId subject;          // 누구 둘레에 보낼까(공격이면 맞은 쪽)
@@ -189,8 +189,8 @@ namespace Common
     {
         static constexpr PacketId kPacketId = TPacketId;
 
-        // 한 조각의 상한. 상태 27바이트 x 160 = 4.3KB, 통지 약 64바이트 x 32 = 2.0KB, 타격 41바이트 x 24 = 1.0KB 로
-        // 프레임 본문 상한(8KB) 안이다.
+        // 한 조각의 상한. 상태 28바이트 x 160 = 4.5KB, 통지 최대 62바이트(머리 21 + 공격 통지 41) x 32 = 2.0KB,
+        // 타격 41바이트 x 24 = 1.0KB 로 프레임 본문 상한(8KB) 안이다(PacketFormatTest FullUnitAppearAndGhostSyncChunksFitInOneFrame).
         static constexpr size_t kMaxUnits = 160;
         static constexpr size_t kMaxEvents = 32;
         static constexpr size_t kMaxHits = 24;

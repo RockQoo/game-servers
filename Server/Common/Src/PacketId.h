@@ -38,7 +38,7 @@ namespace Common
                                     // 성공하면 클라이언트가 그 태스크를 자기 메모리에 그대로
                                     // 적용해 서버와 동기화하고, 실패하면 스트림 없이 에러만 온다.
                                     // requestPacketId=0은 요청 없이 서버가 만든 변경(메일 만료 등).
-        Z2CUnitAppear = 1008,       // 시야에 들어온 유닛 목록(id, 종류, 좌표, HP). 입장 직후엔 둘레 전원
+        Z2CUnitAppear = 1008,       // 시야에 들어온 유닛 목록(id, 종류, 모양, 좌표, HP, 최대 HP, 레벨 -- 유닛마다 27바이트). 입장 직후엔 둘레 전원
         Z2CUnitDisappear = 1009,    // 시야에서 빠진 유닛 id 목록
         Z2CAttackNotify = 1010,     // 공격자, 대상, 기술, 피해, 남은 HP. 대상 둘레 + 때린 플레이어 본인(목록에 없으면 더함, 한 통)에 보낸다(HP 0 = 죽음)
         Z2CAttackRejected = 1011,   // 공격 거절 이유. 공격한 사람에게만
@@ -55,8 +55,8 @@ namespace Common
 
         // ---- W2C : World -> 클라이언트 (3000 ~ 3999) ----
         // 3001은 폐기된 번호다 -- 재사용하지 않는다(옛 클라이언트가 다른 뜻으로 읽지 않게)
-        W2CLogin = 3002,  // C2WLogin의 결과. errorCode(4) + playerId(8) + playerName(길이 접두).
-                           // 실패면 playerId=0 + 빈 이름. 성공이면 곧이어 존 입장이 진행된다
+        W2CLogin = 3002,  // C2WLogin의 결과. errorCode(4) + playerId(8) + playerName(길이 접두) + 직업(1) + LevelInfo(레벨 1 + 경험치 4).
+                           // 실패면 playerId=0 + 빈 이름 + 직업 None + 레벨 1·경험치 0. 성공이면 곧이어 존 입장이 진행된다
 
         // ---- G2W : Gateway -> World (4000 ~ 4999) ----
         G2WClientConnected = 4001,     // 클라이언트 accept 직후. G2WRelay 봉투 안에 실린다(본문 없음)

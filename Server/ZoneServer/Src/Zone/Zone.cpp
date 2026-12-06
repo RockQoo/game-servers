@@ -436,11 +436,13 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         }
     }
 
-    // 고스트 둘레에 옆 존의 전투 통지(공격·부활·시전/투사체)를 같은 범위로. 클라이언트에게 가는 통지만 받는다(그 밖은 버린다).
+    // 고스트 둘레에 옆 존의 통지(공격·부활·시전/투사체·레벨 업)를 같은 범위로. 클라이언트에게 가는 통지만 받는다(그 밖은 버린다).
+    // 레벨 업을 빼면 경계 너머 관찰자의 머리 위 Lv·최대 HP 가 다시 출현할 때까지 옛 값이다(리뷰 C1-01, GhostTest).
     for (auto& event : ghostEvents)
     {
         const auto packetId = static_cast<PacketId>(event.innerPacketId);
-        if ((packetId != PacketId::Z2CAttackNotify && packetId != PacketId::Z2CRespawnNotify && packetId != PacketId::Z2CSkillNotify) ||
+        if ((packetId != PacketId::Z2CAttackNotify && packetId != PacketId::Z2CRespawnNotify && packetId != PacketId::Z2CSkillNotify &&
+             packetId != PacketId::Z2CLevelUpNotify) ||
             !_ghosts.contains(event.subject))
         {
             continue;

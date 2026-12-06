@@ -210,7 +210,7 @@ namespace Common
     {
         static constexpr PacketId kPacketId = PacketId::Z2CUnitAppear;
 
-        // 한 통에 싣는 상한. 26바이트 x 256 = 6.7KB 로 프레임 본문 상한(8KB)과 릴레이 봉투 안에 들어간다.
+        // 한 통에 싣는 상한. 27바이트 x 256 = 6.9KB 로 프레임 본문 상한(8KB)과 릴레이 봉투 안에 들어간다(PacketFormatTest).
         // 더 많으면 보내는 쪽이 나눠 보낸다.
         static constexpr size_t kMaxUnits = 256;
 
