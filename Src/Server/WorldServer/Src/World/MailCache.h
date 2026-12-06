@@ -22,8 +22,9 @@ public:
     [[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);
 
     // 태스크(MailAdd·MailDel, 본문 = MailInfo New + Prev)의 Prev 가 이 캐시와 맞는지 본다. **반영하지 않는다** -- 스트림 전체를
-    // 버릴지 먼저 정해야 하므로 검사와 반영이 두 패스로 갈린다(PlayerInfo::VerifyUnitOfWork). 본문을 못 읽어도 false.
-    [[nodiscard]] bool Verify(const Common::TaskRecord& task) const;
+    // 버릴지 먼저 정해야 하므로 검사와 반영이 두 패스로 갈린다(PlayerInfo::VerifyUnitOfWork). 거절이면 이유를 돌려준다:
+    // 본문을 못 읽음 Malformed, 모르는 세부 종류 UnknownKind, 캐시와 어긋남 Mismatch(Common::ETaskVerifyResult).
+    [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
     // 존이 올린 태스크 하나를 메모리와 DB 양쪽에 반영한다. **메모리가 먼저**다
     // (PlayerInfo::ApplyUnitOfWork 주석).

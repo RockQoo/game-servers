@@ -22,6 +22,8 @@ namespace Common
         InvalidPayload = 1,
         // 처리 중 예외로 중단됐다(바꾼 것은 되돌렸다)
         RequestAborted = 2,
+        // 변경 결과(태스크)를 바이트로 만들지 못했다(길이·개수 상한 초과, 바꾼 것은 되돌렸다)
+        TaskWriteFailed = 3,
 
         // ---- Mail (100 ~ 199) ----
         // 대상 mailId 가 우편함에 없음

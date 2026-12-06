@@ -22,7 +22,7 @@ bool ItemCache::LoadFrom(const Core::DbResultSet& rows)
     return true;
 }
 
-bool ItemCache::Verify(const Common::TaskRecord& task) const
+Common::ETaskVerifyResult ItemCache::Verify(const Common::TaskRecord& task) const
 {
     switch (static_cast<Common::ETaskType>(task.kind))
     {
@@ -30,24 +30,36 @@ bool ItemCache::Verify(const Common::TaskRecord& task) const
         {
             // 새 묶음의 Prev 는 빈 값("그 묶음이 없었다")이다 -- 새 묶음(New)의 itemId 가 캐시에 이미 있으면 어긋난 것이다.
             const auto item = Common::ReadTask<Common::ItemAddTask>(task);
-            return item && item->New().IsValid() && !item->Prev().IsValid() && !_items.contains(item->New().itemId);
+            if (!item)
+            {
+                return Common::ToVerifyResult(item.error());
+            }
+
+            return item->New().IsValid() && !item->Prev().IsValid() && !_items.contains(item->New().itemId)
+                ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
         }
 
     case Common::ETaskType::ItemCount:
         {
             // New·Prev 는 같은 묶음(itemId·종류)이고, Prev 의 개수가 캐시의 지금 개수와 같아야 한다.
             const auto item = Common::ReadTask<Common::ItemCountTask>(task);
-            if (!item || item->New().itemId != item->Prev().itemId || item->New().itemType != item->Prev().itemType)
+            if (!item)
             {
-                return false;
+                return Common::ToVerifyResult(item.error());
+            }
+
+            if (item->New().itemId != item->Prev().itemId || item->New().itemType != item->Prev().itemType)
+            {
+                return Common::ETaskVerifyResult::Mismatch;
             }
 
             const auto it = _items.find(item->Prev().itemId);
-            return it != _items.end() && it->second.itemType == item->Prev().itemType && it->second.count == item->Prev().count;
+            return it != _items.end() && it->second.itemType == item->Prev().itemType && it->second.count == item->Prev().count
+                ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
         }
 
     default:
-        return false;
+        return Common::ETaskVerifyResult::UnknownKind;
     }
 }
 

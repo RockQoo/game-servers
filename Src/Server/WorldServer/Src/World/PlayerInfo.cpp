@@ -45,41 +45,39 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
     {
         const auto& task = stream.tasks[taskIndex];
 
-        bool verified = false;
+        // 모르는 카테고리는 통과시키지 않는다 -- 무엇인지 모르는 변경을 캐시에 반영하면 그 뒤의 검사가 전부 의미를 잃는다.
+        auto result = Common::ETaskVerifyResult::UnknownKind;
         switch (Common::CategoryOf(task.kind))
         {
         case Common::ETaskCategory::Mail:
-            verified = mailCache.Verify(task);
+            result = mailCache.Verify(task);
             break;
 
         case Common::ETaskCategory::Currency:
-            verified = currencyCache.Verify(task);
+            result = currencyCache.Verify(task);
             break;
 
         case Common::ETaskCategory::Item:
-            verified = itemCache.Verify(task);
+            result = itemCache.Verify(task);
             break;
 
         case Common::ETaskCategory::Level:
-            verified = levelCache.Verify(task);
+            result = levelCache.Verify(task);
             break;
 
         default:
-            // 모르는 카테고리는 통과시키지 않는다 -- 무엇인지 모르는 변경을 캐시에 반영하면
-            // 그 뒤의 검사가 전부 의미를 잃는다.
             break;
         }
 
-        if (!verified)
+        if (result != Common::ETaskVerifyResult::Ok)
         {
-            // **왜 버렸는지는 이 줄(과 아래의 읽기 실패 줄)이 유일한 흔적이다.** 존은 이미 클라이언트에 결과를 보낸
-            // 뒤이고, World 가 "안 받았다"를 되돌릴 경로가 없다(Z2W 는 단방향 보고).
-            // RequestId 가 존 로그의 같은 요청과 짝을 맞추는 끈이다.
-            // 원인 가르기: 바로 앞에 "태스크 본문 읽기 실패"(Reason, Common::ReadTask) 줄이 있으면 본문 모양 문제(빌드 불일치)이고,
-            // 없으면 본문은 읽혔는데 New·Prev 가 캐시와 어긋난 것(상태 갈림)이다.
+            // **왜 버렸는지는 이 줄이 유일한 흔적이다.** 존은 이미 클라이언트에 결과를 보낸 뒤이고, World 가 "안 받았다"를
+            // 되돌릴 경로가 없다(Z2W 는 단방향 보고). RequestId 가 존 로그의 같은 요청과 짝을 맞추는 끈이다.
+            // 원인은 Reason 하나로 가른다(3차 리뷰 C1-02): Malformed·UnknownKind 는 존과 빌드가 다른 것, Mismatch 는 본문은 읽혔는데
+            // New·Prev 가 캐시와 어긋난 것(상태 갈림)이다.
             LOG.Error(ELogCategory::Db, "태스크가 World 캐시와 어긋나 스트림 전체를 버린다")
                 .KV("PlayerId", GetPlayerId()).KV("RequestId", stream.requestId)
-                .KV("TaskIndex", taskIndex).KV("TaskKind", task.kind);
+                .KV("TaskIndex", taskIndex).KV("TaskKind", task.kind).KV("Reason", Common::ToString(result));
             return false;
         }
     }

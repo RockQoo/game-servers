@@ -16,10 +16,15 @@ bool LevelCache::LoadFrom(const Core::DbResultSet& rows)
     return true;
 }
 
-bool LevelCache::Verify(const Common::TaskRecord& task) const
+Common::ETaskVerifyResult LevelCache::Verify(const Common::TaskRecord& task) const
 {
     const auto level = Common::ReadTask<Common::LevelUpdateTask>(task);
-    return level && level->Prev() == _level;
+    if (!level)
+    {
+        return Common::ToVerifyResult(level.error());
+    }
+
+    return level->Prev() == _level ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
 }
 
 void LevelCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)

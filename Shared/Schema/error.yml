@@ -30,6 +30,9 @@ enums:
           - name: RequestAborted
             value: 2
             doc: 처리 중 예외로 중단됐다(바꾼 것은 되돌렸다)
+          - name: TaskWriteFailed
+            value: 3
+            doc: 변경 결과(태스크)를 바이트로 만들지 못했다(길이·개수 상한 초과, 바꾼 것은 되돌렸다)
       - name: Mail
         range: [100, 199]
         values:

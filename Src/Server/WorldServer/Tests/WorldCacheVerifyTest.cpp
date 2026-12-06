@@ -12,16 +12,26 @@
 #include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/TaskKind.h"
 
-// World 캐시 Verify 의 거절 조건(리뷰 C1-01·C1-02). DB 없이 돈다 -- 캐시는 기본 상태에서 시작하고, 필요한 우편은 Apply 로 넣는다
-// (Apply 가 채운 DB 명령은 실행하지 않고 버린다). 태스크 기록은 존과 같은 길(태스크 타입 + Common::MakeTaskRecord)로 만든다.
+// World 캐시 Verify 의 거절 조건과 이유(리뷰 C1-01·C1-02, 3차 리뷰 C1-02·C1-04). DB 없이 돈다 -- 캐시는 기본 상태에서 시작하고,
+// 필요한 우편·묶음은 Apply 로 넣는다(Apply 가 채운 DB 명령은 실행하지 않고 버린다). 태스크 기록은 존과 같은 길(태스크 타입 +
+// Common::MakeTaskRecord)로 만든다. 거절은 이유까지 본다: 본문을 못 읽음 Malformed, 모르는 세부 종류 UnknownKind, 캐시와 어긋남 Mismatch.
 namespace
 {
+    using Common::ETaskVerifyResult;
+
     constexpr Common::PlayerId kPlayerId{7};
+
+    // 존과 같은 길로 만든 태스크 기록. 여기 쓰는 값은 모두 상한 안이라 쓰기가 실패하지 않는다.
+    template <typename TTask>
+    [[nodiscard]] Common::TaskRecord Record(const TTask& task)
+    {
+        return Common::MakeTaskRecord(task).value();
+    }
 
     [[nodiscard]] Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
-        return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{ECurrencyType::Gold, newValue},
-                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue}));
+        return Record(Common::CurrencyUpdateTask(Common::CurrencyInfo{ECurrencyType::Gold, newValue},
+                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue}));
     }
 
     [[nodiscard]] Common::MailInfo SampleMail(const int64_t mailId)
@@ -34,7 +44,7 @@ namespace
     {
         MailCache cache;
         std::vector<Core::DbCommand> commands;
-        cache.Apply(Common::MakeTaskRecord(Common::MailAddTask(mail, Common::MailInfo::kEmpty)), kPlayerId, commands);
+        cache.Apply(Record(Common::MailAddTask(mail, Common::MailInfo::kEmpty)), kPlayerId, commands);
         return cache;
     }
 
@@ -43,8 +53,16 @@ namespace
     {
         ItemCache cache;
         std::vector<Core::DbCommand> commands;
-        cache.Apply(Common::MakeTaskRecord(Common::ItemAddTask(item, Common::ItemInfo::kEmpty)), kPlayerId, commands);
+        cache.Apply(Record(Common::ItemAddTask(item, Common::ItemInfo::kEmpty)), kPlayerId, commands);
         return cache;
+    }
+
+    // 같은 카테고리 안의 이 빌드가 모르는 세부 종류로 바꾼 기록. 카테고리로 그 캐시에 오지만 세부 종류는 없다.
+    template <typename TSubTask>
+    [[nodiscard]] Common::TaskRecord WithKind(Common::TaskRecord record, const Common::ETaskCategory category, const TSubTask subTask)
+    {
+        record.kind = Common::MakeTaskKind(category, subTask);
+        return record;
     }
 }
 
@@ -52,34 +70,57 @@ namespace
 TEST(WorldCacheVerifyTest, CurrencyRejectsDifferentTypes)
 {
     const CurrencyCache cache;
-    EXPECT_TRUE(cache.Verify(GoldRecord(10, 0))) << "캐시에 없는 종류는 0 으로 본다(첫 획득)";
+    EXPECT_EQ(cache.Verify(GoldRecord(10, 0)), ETaskVerifyResult::Ok) << "캐시에 없는 종류는 0 으로 본다(첫 획득)";
+    EXPECT_EQ(cache.Verify(GoldRecord(10, 5)), ETaskVerifyResult::Mismatch) << "Prev 잔액이 캐시와 다름";
 
-    const auto mixed = Common::MakeTaskRecord(Common::CurrencyUpdateTask(
+    const auto mixed = Record(Common::CurrencyUpdateTask(
         Common::CurrencyInfo{ECurrencyType::Gold, 10}, Common::CurrencyInfo{static_cast<ECurrencyType>(2), 0}));
-    EXPECT_FALSE(cache.Verify(mixed));
+    EXPECT_EQ(cache.Verify(mixed), ETaskVerifyResult::Mismatch);
 }
 
-// 본문 읽기 실패(남는 바이트, 종류 불일치)는 Verify 가 거절한다.
-TEST(WorldCacheVerifyTest, RejectsTrailingBytesAndKindMismatch)
+// 본문 읽기 실패(모자람, 남는 바이트)는 Malformed, 모르는 세부 종류는 UnknownKind 다 -- 상태 갈림(Mismatch)으로 섞이지 않는다.
+TEST(WorldCacheVerifyTest, RejectsMalformedBodyAndUnknownKindWithTheirReason)
 {
     const CurrencyCache cache;
     auto trailing = GoldRecord(10, 0);
     trailing.payload.push_back(byte{0});
-    EXPECT_FALSE(cache.Verify(trailing)) << "남는 바이트";
+    EXPECT_EQ(cache.Verify(trailing), ETaskVerifyResult::Malformed) << "남는 바이트";
 
-    // 같은 카테고리(재화)지만 세부 동작이 없는 종류 -- 카테고리로 이 캐시에 오지만 CurrencyUpdate 가 아니다.
-    auto otherKind = GoldRecord(10, 0);
-    otherKind.kind = Common::MakeTaskKind(Common::ETaskCategory::Currency, static_cast<Common::ECurrencyTask>(2));
-    EXPECT_FALSE(cache.Verify(otherKind)) << "종류 불일치";
+    auto shortRecord = GoldRecord(10, 0);
+    shortRecord.payload.pop_back();
+    EXPECT_EQ(cache.Verify(shortRecord), ETaskVerifyResult::Malformed) << "모자란 바이트";
+
+    EXPECT_EQ(cache.Verify(WithKind(GoldRecord(10, 0), Common::ETaskCategory::Currency, static_cast<Common::ECurrencyTask>(2))),
+              ETaskVerifyResult::UnknownKind) << "재화의 모르는 세부 종류";
+
+    const LevelCache levelCache;
+    const auto level = Record(Common::LevelUpdateTask(Common::LevelInfo{.level = 1, .exp = 5}, Common::kStartLevel));
+    EXPECT_EQ(levelCache.Verify(WithKind(level, Common::ETaskCategory::Level, static_cast<Common::ELevelTask>(2))),
+              ETaskVerifyResult::UnknownKind) << "레벨의 모르는 세부 종류";
+
+    const MailCache mailCache;
+    const auto mail = Record(Common::MailAddTask(SampleMail(11), Common::MailInfo::kEmpty));
+    EXPECT_EQ(mailCache.Verify(WithKind(mail, Common::ETaskCategory::Mail, static_cast<Common::EMailTask>(3))),
+              ETaskVerifyResult::UnknownKind) << "우편의 모르는 세부 종류";
+
+    const ItemCache itemCache;
+    const auto item = Record(Common::ItemAddTask(Common::ItemInfo{Common::ItemId{31}, EItemType::Fur, 3}, Common::ItemInfo::kEmpty));
+    EXPECT_EQ(itemCache.Verify(WithKind(item, Common::ETaskCategory::Item, static_cast<Common::EItemTask>(3))),
+              ETaskVerifyResult::UnknownKind) << "아이템의 모르는 세부 종류";
 }
 
-// 우편 추가: Prev 는 빈 값이어야 한다.
-TEST(WorldCacheVerifyTest, MailAddRejectsNonEmptyPrev)
+// 우편 추가: Prev 는 빈 값이어야 하고, 새 우편의 mailId 가 캐시에 이미 있으면 안 된다(3차 리뷰 C1-04).
+TEST(WorldCacheVerifyTest, MailAddRejectsNonEmptyPrevAndExistingId)
 {
     const MailCache cache;
     const auto mail = SampleMail(11);
-    EXPECT_TRUE(cache.Verify(Common::MakeTaskRecord(Common::MailAddTask(mail, Common::MailInfo::kEmpty))));
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::MailAddTask(mail, mail))));
+    EXPECT_EQ(cache.Verify(Record(Common::MailAddTask(mail, Common::MailInfo::kEmpty))), ETaskVerifyResult::Ok);
+    EXPECT_EQ(cache.Verify(Record(Common::MailAddTask(mail, mail))), ETaskVerifyResult::Mismatch);
+
+    const auto held = SampleMail(12);
+    const auto withHeld = CacheWith(held);
+    EXPECT_EQ(withHeld.Verify(Record(Common::MailAddTask(held, Common::MailInfo::kEmpty))), ETaskVerifyResult::Mismatch)
+        << "이미 캐시에 있는 mailId 추가";
 }
 
 // 우편 삭제: New 는 빈 값이어야 한다(리뷰 C1-02 -- 추가의 Prev·새 묶음의 Prev 와 같은 규칙).
@@ -87,8 +128,8 @@ TEST(WorldCacheVerifyTest, MailDelRejectsNonEmptyNew)
 {
     const auto mail = SampleMail(12);
     const auto cache = CacheWith(mail);
-    EXPECT_TRUE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(Common::MailInfo::kEmpty, mail))));
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(mail, mail))));
+    EXPECT_EQ(cache.Verify(Record(Common::MailDelTask(Common::MailInfo::kEmpty, mail))), ETaskVerifyResult::Ok);
+    EXPECT_EQ(cache.Verify(Record(Common::MailDelTask(mail, mail))), ETaskVerifyResult::Mismatch);
 }
 
 // 우편 삭제: Prev 는 캐시의 그 우편과 통째로 같아야 한다(재리뷰 C1-03 -- 같은 id 라도 제목·본문·시각이 다르면 존과 어긋난 것이다).
@@ -99,49 +140,69 @@ TEST(WorldCacheVerifyTest, MailDelRejectsPrevDifferentFromCache)
 
     auto otherTitle = mail;
     otherTitle.title = "other";
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(Common::MailInfo::kEmpty, otherTitle)))) << "제목이 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::MailDelTask(Common::MailInfo::kEmpty, otherTitle))), ETaskVerifyResult::Mismatch) << "제목이 다름";
 
     auto otherEnd = mail;
     otherEnd.endUt += 1;
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(Common::MailInfo::kEmpty, otherEnd)))) << "만료 시각이 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::MailDelTask(Common::MailInfo::kEmpty, otherEnd))), ETaskVerifyResult::Mismatch) << "만료 시각이 다름";
 
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(Common::MailInfo::kEmpty, SampleMail(99))))) << "캐시에 없는 우편";
+    EXPECT_EQ(cache.Verify(Record(Common::MailDelTask(Common::MailInfo::kEmpty, SampleMail(99)))), ETaskVerifyResult::Mismatch)
+        << "캐시에 없는 우편";
 }
 
-// 새 묶음: Prev 는 빈 값이어야 한다(재리뷰 C1-02).
-TEST(WorldCacheVerifyTest, ItemAddRejectsNonEmptyPrev)
+// 새 묶음: Prev 는 빈 값이어야 하고(재리뷰 C1-02), 새 묶음의 itemId 가 캐시에 이미 있으면 안 된다(3차 리뷰 C1-04).
+TEST(WorldCacheVerifyTest, ItemAddRejectsNonEmptyPrevAndExistingId)
 {
     const ItemCache cache;
     const Common::ItemInfo stack{Common::ItemId{31}, EItemType::Fur, 3};
-    EXPECT_TRUE(cache.Verify(Common::MakeTaskRecord(Common::ItemAddTask(stack, Common::ItemInfo::kEmpty))));
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::ItemAddTask(stack, stack))));
+    EXPECT_EQ(cache.Verify(Record(Common::ItemAddTask(stack, Common::ItemInfo::kEmpty))), ETaskVerifyResult::Ok);
+    EXPECT_EQ(cache.Verify(Record(Common::ItemAddTask(stack, stack))), ETaskVerifyResult::Mismatch);
+
+    const Common::ItemInfo held{Common::ItemId{32}, EItemType::Fur, 2};
+    const auto withHeld = ItemCacheWith(held);
+    EXPECT_EQ(withHeld.Verify(Record(Common::ItemAddTask(Common::ItemInfo{held.itemId, EItemType::Fur, 1}, Common::ItemInfo::kEmpty))),
+              ETaskVerifyResult::Mismatch) << "이미 캐시에 있는 itemId 추가";
 }
 
-// 묶음 개수: New·Prev 는 같은 종류, Prev 의 종류·개수는 캐시와 같아야 한다(재리뷰 C1-02).
-TEST(WorldCacheVerifyTest, ItemCountRejectsTypeMismatch)
+// 묶음 개수: New·Prev 는 같은 묶음(itemId·종류), Prev 의 종류·개수는 캐시와 같아야 한다(재리뷰 C1-02, 3차 리뷰 C1-04).
+TEST(WorldCacheVerifyTest, ItemCountRejectsMismatch)
 {
     const Common::ItemId itemId{32};
     const auto cache = ItemCacheWith(Common::ItemInfo{itemId, EItemType::Fur, 2});
-    EXPECT_TRUE(cache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
-        Common::ItemInfo{itemId, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Fur, 2})))) << "맞는 개수 변경";
+    EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
+        Common::ItemInfo{itemId, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Fur, 2}))), ETaskVerifyResult::Ok) << "맞는 개수 변경";
 
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
-        Common::ItemInfo{itemId, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Claw, 2})))) << "New·Prev 종류가 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
+        Common::ItemInfo{itemId, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Claw, 2}))), ETaskVerifyResult::Mismatch)
+        << "New·Prev 종류가 다름";
 
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
-        Common::ItemInfo{itemId, EItemType::Claw, 3}, Common::ItemInfo{itemId, EItemType::Claw, 2})))) << "Prev 종류가 캐시와 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
+        Common::ItemInfo{itemId, EItemType::Claw, 3}, Common::ItemInfo{itemId, EItemType::Claw, 2}))), ETaskVerifyResult::Mismatch)
+        << "Prev 종류가 캐시와 다름";
+
+    EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
+        Common::ItemInfo{itemId, EItemType::Fur, 5}, Common::ItemInfo{itemId, EItemType::Fur, 3}))), ETaskVerifyResult::Mismatch)
+        << "Prev 개수가 캐시와 다름";
+
+    EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
+        Common::ItemInfo{Common::ItemId{33}, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Fur, 2}))), ETaskVerifyResult::Mismatch)
+        << "New·Prev itemId 가 다름";
+
+    EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
+        Common::ItemInfo{Common::ItemId{99}, EItemType::Fur, 3}, Common::ItemInfo{Common::ItemId{99}, EItemType::Fur, 2}))),
+              ETaskVerifyResult::Mismatch) << "캐시에 없는 묶음";
 }
 
 // 레벨: Prev 가 캐시와 다르면 거절한다(재리뷰 C1-02 -- 지금까지는 DB 테스트 PlayerLevelDbTest 에만 있었다).
 TEST(WorldCacheVerifyTest, LevelRejectsPrevMismatch)
 {
     const LevelCache cache;   // 시작 값(kStartLevel = 1레벨, 경험치 0)
-    EXPECT_TRUE(cache.Verify(Common::MakeTaskRecord(Common::LevelUpdateTask(
-        Common::LevelInfo{.level = 1, .exp = 5}, Common::kStartLevel))));
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::LevelUpdateTask(
-        Common::LevelInfo{.level = 1, .exp = 9}, Common::LevelInfo{.level = 1, .exp = 5})))) << "경험치가 다름";
-    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::LevelUpdateTask(
-        Common::LevelInfo{.level = 3, .exp = 0}, Common::LevelInfo{.level = 2, .exp = 0})))) << "레벨이 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::LevelUpdateTask(
+        Common::LevelInfo{.level = 1, .exp = 5}, Common::kStartLevel))), ETaskVerifyResult::Ok);
+    EXPECT_EQ(cache.Verify(Record(Common::LevelUpdateTask(
+        Common::LevelInfo{.level = 1, .exp = 9}, Common::LevelInfo{.level = 1, .exp = 5}))), ETaskVerifyResult::Mismatch) << "경험치가 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::LevelUpdateTask(
+        Common::LevelInfo{.level = 3, .exp = 0}, Common::LevelInfo{.level = 2, .exp = 0}))), ETaskVerifyResult::Mismatch) << "레벨이 다름";
 }
 
 // 스트림 가운데 하나라도 어긋나면 PlayerInfo 가 스트림 전체를 버린다(앞의 맞는 태스크까지).
@@ -154,11 +215,16 @@ TEST(WorldCacheVerifyTest, PlayerInfoDropsWholeStreamOnOneBadTask)
     EXPECT_TRUE(player.VerifyUnitOfWork(stream)) << "맞는 태스크만 있으면 통과";
 
     const auto mail = SampleMail(13);
-    stream.tasks.push_back(Common::MakeTaskRecord(Common::MailAddTask(mail, mail)));
+    stream.tasks.push_back(Record(Common::MailAddTask(mail, mail)));
     EXPECT_FALSE(player.VerifyUnitOfWork(stream)) << "MailAdd 의 Prev 가 빈 값이 아님";
 
     auto trailing = GoldRecord(10, 0);
     trailing.payload.push_back(byte{0});
     stream.tasks = {GoldRecord(10, 0), trailing};
     EXPECT_FALSE(player.VerifyUnitOfWork(stream)) << "남는 바이트";
+
+    auto unknownCategory = GoldRecord(10, 0);
+    unknownCategory.kind = Common::MakeTaskKind(static_cast<Common::ETaskCategory>(99), Common::ECurrencyTask::Updated);
+    stream.tasks = {GoldRecord(10, 0), unknownCategory};
+    EXPECT_FALSE(player.VerifyUnitOfWork(stream)) << "모르는 카테고리";
 }

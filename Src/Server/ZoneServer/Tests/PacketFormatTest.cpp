@@ -361,18 +361,18 @@ namespace
         static_assert(std::is_same_v<LevelUpdateTask::ValueType, LevelInfo>);
         static_assert(LevelUpdateTask::kTaskKind == static_cast<uint16_t>(ETaskType::LevelUpdate));
 
-        const auto currency = MakeTaskRecord(CurrencyUpdateTask(CurrencyInfo{ECurrencyType::Gold, 150}, CurrencyInfo{ECurrencyType::Gold, 100}));
+        const auto currency = MakeTaskRecord(CurrencyUpdateTask(CurrencyInfo{ECurrencyType::Gold, 150}, CurrencyInfo{ECurrencyType::Gold, 100})).value();
         EXPECT_EQ(currency.kind, 0x0201);
         EXPECT_EQ(currency.payload, Bytes(uint8_t{1}, int64_t{150}, uint8_t{1}, int64_t{100})) << "종류·새 잔액 + 종류·이전 잔액 = 18";
 
-        const auto count = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, EItemType::Fur, 3}, ItemInfo{ItemId{21}, EItemType::Fur, 1}));
+        const auto count = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, EItemType::Fur, 3}, ItemInfo{ItemId{21}, EItemType::Fur, 1})).value();
         EXPECT_EQ(count.payload, Bytes(int64_t{21}, static_cast<uint16_t>(EItemType::Fur), int32_t{3},
                                        int64_t{21}, static_cast<uint16_t>(EItemType::Fur), int32_t{1})) << "묶음 전체 두 번 = 28";
 
-        const auto level = MakeTaskRecord(LevelUpdateTask(LevelInfo{.level = 2, .exp = 5}, LevelInfo{.level = 1, .exp = 99}));
+        const auto level = MakeTaskRecord(LevelUpdateTask(LevelInfo{.level = 2, .exp = 5}, LevelInfo{.level = 1, .exp = 99})).value();
         EXPECT_EQ(level.payload, Bytes(uint8_t{2}, int32_t{5}, uint8_t{1}, int32_t{99}));
 
-        const auto mailAdd = MakeTaskRecord(MailAddTask(MailInfo{MailId{11}, "t", "b", 1000, 2000}, MailInfo::kEmpty));
+        const auto mailAdd = MakeTaskRecord(MailAddTask(MailInfo{MailId{11}, "t", "b", 1000, 2000}, MailInfo::kEmpty)).value();
         EXPECT_EQ(mailAdd.payload, Bytes(int64_t{11}, std::string("t"), std::string("b"), int64_t{1000}, int64_t{2000},
                                          int64_t{0}, std::string(), std::string(), int64_t{0}, int64_t{0}))
             << "추가의 Prev 는 빈 값(kEmpty, 28바이트)";
@@ -381,7 +381,7 @@ namespace
 
     TEST(PacketFormatTest, ReadTaskReadsTheSameTypeAndRejectsMismatch)
     {
-        const auto record = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, EItemType::Claw, 3}, ItemInfo{ItemId{21}, EItemType::Claw, 1}));
+        const auto record = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, EItemType::Claw, 3}, ItemInfo{ItemId{21}, EItemType::Claw, 1})).value();
         const auto read = ReadTask<ItemCountTask>(record);
         ASSERT_TRUE(read.has_value());
         EXPECT_EQ(read->New().count, 3);
@@ -399,15 +399,14 @@ namespace
         EXPECT_EQ(ReadTask<ItemCountTask>(longRecord).error(), ETaskReadError::TrailingBytes) << "남는 바이트도 실패";
     }
 
-    // 본문 쓰기가 실패하면(문자열 uint16 상한 초과) 잘린 바이트를 싣지 않고 빈 본문으로 둔다 -- ToBytes 와 같은 처리(재리뷰 C1-01).
-    // 받는 쪽(World ReadTask)은 빈 본문을 Malformed 로 거절한다. 실패는 MakeTaskRecord 가 Error 로그(Kind)로 남긴다.
-    TEST(PacketFormatTest, MakeTaskRecordDropsBodyWhenWriteFails)
+    // 본문 쓰기가 실패하면(문자열 uint16 상한 초과) 기록을 내지 않고 TaskWriteFailed 를 돌려준다 -- 잘린 바이트도 빈 본문도 내지 않는다
+    // (3차 리뷰 C1-01). 부른 쪽(ZoneUnitOfWork)이 이 코드로 작업 단위를 롤백한다(ZoneFlowTest.TaskWriteFailureRollsBackTheWholeUnitOfWork).
+    TEST(PacketFormatTest, MakeTaskRecordFailsWhenWriteFails)
     {
         const MailInfo tooLong{MailId{1}, std::string(70000, 'T'), "b", 1, 2};
         const auto record = MakeTaskRecord(MailAddTask(tooLong, MailInfo::kEmpty));
-        EXPECT_EQ(record.kind, static_cast<uint16_t>(ETaskType::MailAdd));
-        EXPECT_TRUE(record.payload.empty()) << "잘린 본문을 싣지 않는다";
-        EXPECT_EQ(ReadTask<MailAddTask>(record).error(), ETaskReadError::Malformed);
+        ASSERT_FALSE(record.has_value()) << "잘린 본문을 싣지 않는다";
+        EXPECT_EQ(record.error(), EErrorCode::TaskWriteFailed);
     }
 
     // 우편 태스크 상한(ContentLimit.h): 둘 다 꽉 찬 우편 태스크를 kMaxMailTasksPerUnitOfWork 개 실어도 World 보고·클라이언트 통지가
@@ -416,7 +415,7 @@ namespace
     {
         const MailInfo full{MailId{1}, std::string(kMaxMailTitleBytes, 'T'), std::string(kMaxMailBodyBytes, 'B'), 1, 2};
         EXPECT_EQ(Bytes(full).size(), kMaxMailInfoBytes);
-        const auto worst = MakeTaskRecord(MailDelTask(full, full));
+        const auto worst = MakeTaskRecord(MailDelTask(full, full)).value();
         Core::ByteWriter one;
         one << worst;
         EXPECT_EQ(one.TakeBuffer().size(), kMaxMailTaskBytes);

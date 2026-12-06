@@ -21,12 +21,17 @@ bool CurrencyCache::LoadFrom(const Core::DbResultSet& rows)
     return true;
 }
 
-bool CurrencyCache::Verify(const Common::TaskRecord& task) const
+Common::ETaskVerifyResult CurrencyCache::Verify(const Common::TaskRecord& task) const
 {
     const auto currency = Common::ReadTask<Common::CurrencyUpdateTask>(task);
-    if (!currency || currency->New().type != currency->Prev().type)
+    if (!currency)
     {
-        return false;
+        return Common::ToVerifyResult(currency.error());
+    }
+
+    if (currency->New().type != currency->Prev().type)
+    {
+        return Common::ETaskVerifyResult::Mismatch;
     }
 
     // **없는 종류는 0으로 본다.** 존의 CurrencyModel 은 종류마다 고정 필드라 처음부터 0이고,
@@ -35,7 +40,7 @@ bool CurrencyCache::Verify(const Common::TaskRecord& task) const
     const auto it = _currencies.find(currency->Prev().type);
     const auto cachedValue = it != _currencies.end() ? it->second : 0;
 
-    return cachedValue == currency->Prev().amount;
+    return cachedValue == currency->Prev().amount ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
 }
 
 void CurrencyCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)

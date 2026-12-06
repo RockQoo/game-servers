@@ -275,12 +275,12 @@ namespace WorldFlow
     [[nodiscard]] inline Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
         return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{ECurrencyType::Gold, newValue},
-                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue}));
+                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue})).value();
     }
 
     [[nodiscard]] inline Common::TaskRecord ItemAddRecord(const Common::ItemInfo& info)
     {
-        return Common::MakeTaskRecord(Common::ItemAddTask(info, Common::ItemInfo::kEmpty));
+        return Common::MakeTaskRecord(Common::ItemAddTask(info, Common::ItemInfo::kEmpty)).value();
     }
 
     class WorldFlowTest : public ::testing::Test

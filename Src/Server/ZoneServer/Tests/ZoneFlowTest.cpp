@@ -296,6 +296,34 @@ namespace
         EXPECT_EQ(IdsFor(9), (std::vector{PacketId::Z2WLeaveZoneDone}));
     }
 
+    // 3차 리뷰 C1-01: 작업 단위의 태스크 하나가 바이트로 안 만들어지면(제목이 uint16 상한을 넘는 우편) 성공으로 보내지 않고 롤백한다.
+    // 같은 작업 단위의 맞는 태스크(골드 차감)도 되돌리고, World 로는 아무것도 가지 않으며, 클라이언트에는 오류 결과만 간다.
+    TEST_F(ZoneFlowTest, TaskWriteFailureRollsBackTheWholeUnitOfWork)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Common::MailInfo{Common::MailId{}, std::string(70000, 'T'), "b", 1, 2},
+                                                                unitOfWork),
+                      EErrorCode::Success);
+        }
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250) << "골드 차감도 되돌린다";
+        EXPECT_EQ(player->Get<MailModel>()->Count(), 0u) << "넣은 우편도 되돌린다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty()) << "World 로는 아무것도 가지 않는다";
+        const auto results = EventsFor(1, PacketId::Z2CTaskResult);
+        ASSERT_EQ(results.size(), 1u);
+        const auto result = results[0].As<Common::Z2CTaskResult>();
+        EXPECT_EQ(result.errorCode, static_cast<int32_t>(EErrorCode::TaskWriteFailed));
+        EXPECT_TRUE(result.tasks.empty());
+    }
+
     // ── 2. 처치 즉시 지급(Docs/farming.html) ──────────────────────────────────────
     // TICK 이 모은 처치 룻(Zone::TakeKillLoots)을 제품의 BASIC 처리기에 EZoneMsg::KillLoot 로 넣는다(TickProcessor 가 하는 일).
     // 처치자 BASIC 이 줍기와 같은 길(PlayerLoot::TakeLoot)로 넣고, 룻 하나 = UoW 하나 = World 스트림 하나다(리뷰 R2·C1-02).

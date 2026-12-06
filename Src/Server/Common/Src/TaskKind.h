@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Server/Common/Gen/Task.h"   // ETaskType, 태스크 타입(MailAddTask 등), TaskRecord(Gen/Info.h)
+#include "Server/Common/Src/ErrorCode.h"   // MakeTaskRecord 실패 코드(TaskWriteFailed)
 
 namespace Common
 {
@@ -103,17 +104,16 @@ namespace Common
     // 태스크 타입(MailAddTask 등)은 Gen/Task.h 가 task.yml 의 payload 로 만든 Core::PairedTask 별칭이다. 본문은 모두 같은 모양
     // (payload 구조체 New + Prev)이라 쓰기도 읽기도 하나다: 쓰기는 PairedTask::Write, 읽기는 같은 TTask::ValueType 두 개.
 
-    // 태스크 하나 → 와이어 기록(kind + 본문). ZoneUnitOfWork 가 성공한 작업 단위에서 부르고, 테스트도 존과 같은 바이트를 이것으로 만든다.
-    [[nodiscard]] inline TaskRecord MakeTaskRecord(const Core::ITask& task)
+    // 태스크 하나 → 와이어 기록(kind + 본문). ZoneUnitOfWork 가 성공 판정 전에 부르고, 테스트도 존과 같은 바이트를 이것으로 만든다.
+    // 쓰기가 실패하면(문자열·목록이 uint16 상한을 넘음) 잘린 바이트를 내지 않고 TaskWriteFailed 를 돌려준다 -- 부른 쪽(ZoneUnitOfWork)이
+    // 작업 단위 문맥(UnitId·RequestId)과 함께 로그를 남기고 작업 단위 전체를 롤백한다(3차 리뷰 C1-01·C1-03).
+    [[nodiscard]] inline std::expected<TaskRecord, EErrorCode> MakeTaskRecord(const Core::ITask& task)
     {
         Core::ByteWriter writer;
         task.Write(writer);
         if (!writer.IsValid())
         {
-            // 문자열이 uint16 상한을 넘었다(ToBytes 와 같은 처리). 잘린 본문 대신 빈 본문을 실어 World ReadTask 가 Malformed 로 거절하게 한다.
-            LOG.Error(ELogCategory::Zone, "태스크 본문 직렬화 실패(길이·개수 상한 초과)")
-                .KV("TaskKind", task.Kind());
-            return TaskRecord{.kind = task.Kind(), .payload = {}};
+            return std::unexpected(EErrorCode::TaskWriteFailed);
         }
         return TaskRecord{.kind = task.Kind(), .payload = writer.TakeBuffer()};
     }
@@ -125,24 +125,15 @@ namespace Common
         TrailingBytes,   // 두 값을 다 읽고도 바이트가 남는다(쓰는 쪽과 모양이 다르다)
     };
 
-    // 읽기 실패를 이유와 함께 남긴다. World 캐시 Verify 는 bool 만 돌려주므로, 스트림을 버린 Error 줄 바로 앞에 이 줄이 있으면
-    // 본문 모양 문제(빌드 불일치)이고 없으면 Prev 가 캐시와 다른 것(상태 갈림)이다(재리뷰 C1-04).
-    [[nodiscard]] inline std::unexpected<ETaskReadError> TaskReadFailed(const TaskRecord& record, const ETaskReadError error,
-                                                                        const std::string_view reason)
-    {
-        LOG.Warning(ELogCategory::Db, "태스크 본문 읽기 실패")
-            .KV("TaskKind", record.kind).KV("PayloadBytes", record.payload.size()).KV("Reason", reason);
-        return std::unexpected(error);
-    }
-
-    // 태스크 하나의 New·Prev. 실패면 이유(로그도 남긴다). 남는 바이트도 실패다 -- 본문 모양은 양쪽이 같은 타입으로 정하므로 남는다면 어긋난 것이다.
+    // 태스크 하나의 New·Prev. 실패면 이유. 남는 바이트도 실패다 -- 본문 모양은 양쪽이 같은 타입으로 정하므로 남는다면 어긋난 것이다.
+    // 로그는 남기지 않는다: 부른 쪽(World 캐시 Verify)이 이유를 ETaskVerifyResult 로 올리고 PlayerInfo 가 Error 한 줄에 싣는다.
     template <typename TTask>
         requires Core::IsPairedTask<TTask>
     [[nodiscard]] std::expected<Core::Paired<typename TTask::ValueType>, ETaskReadError> ReadTask(const TaskRecord& record)
     {
         if (record.kind != TTask::kTaskKind)
         {
-            return TaskReadFailed(record, ETaskReadError::KindMismatch, "KindMismatch");
+            return std::unexpected(ETaskReadError::KindMismatch);
         }
 
         Core::ByteReader reader(record.payload);
@@ -151,14 +142,43 @@ namespace Common
         reader >> next >> prev;
         if (!reader.IsValid())
         {
-            return TaskReadFailed(record, ETaskReadError::Malformed, "Malformed");
+            return std::unexpected(ETaskReadError::Malformed);
         }
 
         if (reader.ReadPos() != reader.Size())
         {
-            return TaskReadFailed(record, ETaskReadError::TrailingBytes, "TrailingBytes");
+            return std::unexpected(ETaskReadError::TrailingBytes);
         }
 
         return Core::Paired<typename TTask::ValueType>(std::move(next), std::move(prev));
+    }
+
+    // World 캐시 Verify 의 결과. 거절이면 PlayerInfo::VerifyUnitOfWork 가 스트림을 버리는 Error 한 줄에 Reason 으로 남긴다(3차 리뷰 C1-02)
+    // -- 원인을 다른 줄에서 찾지 않는다(여러 레인의 로그가 섞여도 그 줄 하나로 가른다).
+    enum class ETaskVerifyResult : uint8_t
+    {
+        Ok,
+        Malformed,     // 본문을 못 읽었다(모자람·거짓 길이·남는 바이트) -- 쓰는 쪽과 빌드가 다르다
+        UnknownKind,   // 이 빌드가 모르는 카테고리·세부 종류 -- 빌드가 다르다
+        Mismatch,      // 본문은 읽혔는데 New·Prev 가 캐시와 어긋난다 -- 존과 World 상태가 갈렸다
+    };
+
+    [[nodiscard]] constexpr std::string_view ToString(const ETaskVerifyResult result) noexcept
+    {
+        switch (result)
+        {
+        case ETaskVerifyResult::Ok:          return "Ok";
+        case ETaskVerifyResult::Malformed:   return "Malformed";
+        case ETaskVerifyResult::UnknownKind: return "UnknownKind";
+        case ETaskVerifyResult::Mismatch:    return "Mismatch";
+        }
+        return "Unknown";
+    }
+
+    // ReadTask 실패 → Verify 결과. 캐시는 세부 종류로 분기한 뒤 읽으므로 KindMismatch 는 "그 캐시가 모르는 세부 종류"다
+    // (세부 종류가 하나뿐인 재화·레벨 캐시는 분기 없이 바로 읽는다).
+    [[nodiscard]] constexpr ETaskVerifyResult ToVerifyResult(const ETaskReadError error) noexcept
+    {
+        return error == ETaskReadError::KindMismatch ? ETaskVerifyResult::UnknownKind : ETaskVerifyResult::Malformed;
     }
 }

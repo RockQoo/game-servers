@@ -37,7 +37,7 @@ bool MailCache::LoadFrom(const Core::DbResultSet& rows)
     return true;
 }
 
-bool MailCache::Verify(const Common::TaskRecord& task) const
+Common::ETaskVerifyResult MailCache::Verify(const Common::TaskRecord& task) const
 {
     switch (static_cast<Common::ETaskType>(task.kind))
     {
@@ -45,7 +45,13 @@ bool MailCache::Verify(const Common::TaskRecord& task) const
         {
             // 추가의 Prev 는 빈 값("그 우편이 없었다")이다 -- 새 우편(New)의 mailId 가 캐시에 이미 있으면 어긋난 것이다.
             const auto mail = Common::ReadTask<Common::MailAddTask>(task);
-            return mail && mail->New().IsValid() && !mail->Prev().IsValid() && !_mails.contains(mail->New().mailId);
+            if (!mail)
+            {
+                return Common::ToVerifyResult(mail.error());
+            }
+
+            return mail->New().IsValid() && !mail->Prev().IsValid() && !_mails.contains(mail->New().mailId)
+                ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
         }
 
     case Common::ETaskType::MailDel:
@@ -53,17 +59,22 @@ bool MailCache::Verify(const Common::TaskRecord& task) const
             // 삭제의 New 는 빈 값("그 우편이 없어졌다"), Prev 는 지워진 원본 전체다 -- 캐시의 그 우편과 통째로 같아야 한다
             // (없으면 없는 것을 지운 것, 제목·본문·시각이 다르면 존과 World 가 어긋난 것이다. 존은 이 Prev 로 되돌린다).
             const auto mail = Common::ReadTask<Common::MailDelTask>(task);
-            if (!mail || mail->New().IsValid())
+            if (!mail)
             {
-                return false;
+                return Common::ToVerifyResult(mail.error());
+            }
+
+            if (mail->New().IsValid())
+            {
+                return Common::ETaskVerifyResult::Mismatch;
             }
 
             const auto it = _mails.find(mail->Prev().mailId);
-            return it != _mails.end() && it->second == mail->Prev();
+            return it != _mails.end() && it->second == mail->Prev() ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
         }
 
     default:
-        return false;
+        return Common::ETaskVerifyResult::UnknownKind;
     }
 }
 

@@ -5,6 +5,7 @@
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Network/SessionId.h"
 #include "Server/Core/Src/Task/UnitOfWork.h"
+#include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
@@ -15,6 +16,7 @@
 //           (Z2CTaskResult) 나간다. 클라이언트는 같은 태스크 목록을 자기 메모리에 적용하므로
 //           서버와 상태가 어긋나지 않는다.
 //   실패 -> 이미 반영된 메모리 변경을 역순으로 되돌리고, 클라이언트에는 에러 코드만 간다
+//           (태스크를 바이트로 못 만든 것도 실패다 -- TaskWriteFailed, MakeTaskRecords)
 //           (요청 없이 서버가 연 작업 -- 요청 번호 0 -- 은 되돌리기만 하고 아무것도 보내지 않는다).
 //
 // **주인은 Unit 이고 포인터로 든다.** 되돌리는 방법을 아는 것은 모델을 가진 파생
@@ -63,10 +65,11 @@ public:
     [[nodiscard]] bool IsFrozen() const noexcept { return _frozen; }
 
 private:
-    // 성공 경로에서만 부른다(실패하면 되돌리므로 내보낼 것이 없다).
+    // 성공 판정 바로 앞에서 부른다(이미 실패면 되돌리므로 내보낼 것이 없다).
     // 태스크마다 {kind, payload(개수 + 바이트)} 하나(Common::TaskRecord). payload 앞에 길이가 있어서
     // 읽는 쪽이 그 kind를 아직 모르더라도(새 콘텐츠 태스크가 추가되기 전 빌드) 건너뛰고 다음으로 넘어갈 수 있다.
-    [[nodiscard]] std::vector<Common::TaskRecord> MakeTaskRecords() const;
+    // 하나라도 바이트로 못 만들면 Error 로그(UnitId·RequestId·TaskKind) 후 그 오류 코드 -- 소멸자가 그 코드로 롤백한다(3차 리뷰 C1-01).
+    [[nodiscard]] std::expected<std::vector<Common::TaskRecord>, EErrorCode> MakeTaskRecords() const;
 
     void SendToWorld(const Common::Z2WUnitOfWorkStream& stream) const;
 

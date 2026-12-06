@@ -16,7 +16,7 @@ public:
 
     // 태스크(CurrencyUpdate, 본문 = CurrencyInfo New + Prev)의 Prev(이전 잔액)가 이 캐시와 같은지 본다. New·Prev 의 종류가 다르면
     // 어긋난 것이다. 규약은 MailCache::Verify 와 같다.
-    [[nodiscard]] bool Verify(const Common::TaskRecord& task) const;
+    [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
     // **세부 태스크가 없다** -- 재화 변경은 "새 값으로 덮는다" 하나뿐이다.
     void Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands);

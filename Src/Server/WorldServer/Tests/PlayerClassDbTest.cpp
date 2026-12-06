@@ -347,7 +347,7 @@ namespace
         [[nodiscard]] static Common::Z2WUnitOfWorkStream LevelStream(const Common::LevelInfo next, const Common::LevelInfo prev)
         {
             Common::Z2WUnitOfWorkStream stream{.requestId = 1};
-            stream.tasks.push_back(Common::MakeTaskRecord(Common::LevelUpdateTask(next, prev)));
+            stream.tasks.push_back(Common::MakeTaskRecord(Common::LevelUpdateTask(next, prev)).value());
             return stream;
         }
 

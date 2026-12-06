@@ -30,6 +30,22 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             SetError(EErrorCode::RequestAborted);
         }
 
+        // **태스크 바이트는 성공 판정 앞에서 만든다**(3차 리뷰 C1-01). 하나라도 못 만들면 실패로 바꿔 아래 롤백 경로를 그대로 탄다 --
+        // 존 메모리·클라이언트·World 가 함께 "없던 일"이 된다. 성공으로 커밋한 뒤 일부만 빠뜨리면 World 가 스트림 전체를 버려 다시
+        // 로그인할 때까지 존과 World 가 갈린다.
+        std::vector<Common::TaskRecord> records;
+        if (!HasError() && !IsEmpty())
+        {
+            if (auto made = MakeTaskRecords())
+            {
+                records = std::move(*made);
+            }
+            else
+            {
+                SetError(made.error());
+            }
+        }
+
         if (HasError())
         {
             // **되돌리는 방법은 주인만 안다.** 이 클래스는 모델 목록을 들고 있지 않는다.
@@ -64,10 +80,10 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             return;
         }
 
-        // 성공 경로에서 딱 한 번만 태스크를 바이트로 만들고, World 에 보낸 뒤 같은 목록을 클라이언트 결과로 넘긴다.
+        // 위에서 한 번 만든 바이트를 World 에 보낸 뒤 같은 목록을 클라이언트 결과로 넘긴다.
         Common::Z2WUnitOfWorkStream stream{
             .requestId = GetRequestId(),
-            .tasks = MakeTaskRecords(),
+            .tasks = std::move(records),
         };
         SendToWorld(stream);
         SendTaskResult(static_cast<int32_t>(EErrorCode::Success), std::move(stream.tasks));
@@ -84,7 +100,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
     }
 }
 
-std::vector<Common::TaskRecord> ZoneUnitOfWork::MakeTaskRecords() const
+std::expected<std::vector<Common::TaskRecord>, EErrorCode> ZoneUnitOfWork::MakeTaskRecords() const
 {
     std::vector<Common::TaskRecord> records;
     records.reserve(Tasks().size());
@@ -92,7 +108,15 @@ std::vector<Common::TaskRecord> ZoneUnitOfWork::MakeTaskRecords() const
     for (const auto& task : Tasks())
     {
         // 본문 모양은 모든 태스크가 같다(Core::PairedTask: 값 구조체 New + Prev). 종류마다 분기할 것이 없다.
-        records.push_back(Common::MakeTaskRecord(*task));
+        auto record = Common::MakeTaskRecord(*task);
+        if (!record)
+        {
+            // 문자열·목록이 uint16 상한을 넘었다. 콘텐츠 길이 제한이 먼저 막아야 하는 값이라 여기 닿았다면 검사가 빠진 것이다.
+            LOG.Error(ELogCategory::Zone, "태스크 본문 직렬화 실패(길이·개수 상한 초과) -- 작업 단위를 롤백한다")
+                .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("TaskKind", task->Kind());
+            return std::unexpected(record.error());
+        }
+        records.push_back(std::move(*record));
     }
 
     return records;

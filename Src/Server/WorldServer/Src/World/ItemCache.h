@@ -18,7 +18,7 @@ public:
 
     // 태스크(ItemAdd·ItemCount, 본문 = ItemInfo New + Prev)의 Prev 가 이 캐시와 맞는지 본다. 새 묶음은 Prev 가 빈 값("그 itemId 가
     // 없었다"), 개수 변경은 Prev 가 캐시의 그 묶음과 같은 개수·종류다(New 와 같은 묶음이어야 한다). 반영하지 않는다(PlayerInfo::VerifyUnitOfWork 의 두 패스).
-    [[nodiscard]] bool Verify(const Common::TaskRecord& task) const;
+    [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
     void Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands);
 

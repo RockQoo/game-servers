@@ -62,13 +62,13 @@ namespace
     [[nodiscard]] Common::TaskRecord MailAddedRecord(const Common::MailId mailId)
     {
         return Common::MakeTaskRecord(Common::MailAddTask(Common::MailInfo{mailId, "산 우편", "본문", NowUt(), NowUt() + 3600},
-                                                          Common::MailInfo::kEmpty));
+                                                          Common::MailInfo::kEmpty)).value();
     }
 
     [[nodiscard]] Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
         return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{Common::ECurrencyType::Gold, newValue},
-                                                                 Common::CurrencyInfo{Common::ECurrencyType::Gold, prevValue}));
+                                                                 Common::CurrencyInfo{Common::ECurrencyType::Gold, prevValue})).value();
     }
 
     class MailPurchaseDbTest : public ::testing::Test
@@ -142,8 +142,8 @@ namespace
             _createdMailIds.push_back(mailId);
             const auto mailRecord = MailAddedRecord(mailId);
             const auto goldRecord = GoldRecord(newGold, kStartGold);
-            EXPECT_TRUE(_mailCache.Verify(mailRecord));
-            EXPECT_TRUE(_currencyCache.Verify(goldRecord)) << "Prev 가 캐시(=DB)의 잔액과 같다";
+            EXPECT_EQ(_mailCache.Verify(mailRecord), Common::ETaskVerifyResult::Ok);
+            EXPECT_EQ(_currencyCache.Verify(goldRecord), Common::ETaskVerifyResult::Ok) << "Prev 가 캐시(=DB)의 잔액과 같다";
 
             std::vector<Core::DbCommand> commands;
             _mailCache.Apply(mailRecord, s_playerId, commands);

@@ -51,20 +51,20 @@ namespace
     // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 길(태스크 타입 + Common::MakeTaskRecord)로 만든 태스크 기록.
     [[nodiscard]] Common::TaskRecord ItemAddedRecord(const Common::ItemInfo& info)
     {
-        return Common::MakeTaskRecord(Common::ItemAddTask(info, Common::ItemInfo::kEmpty));
+        return Common::MakeTaskRecord(Common::ItemAddTask(info, Common::ItemInfo::kEmpty)).value();
     }
 
     [[nodiscard]] Common::TaskRecord ItemCountRecord(const Common::ItemId itemId, const EItemType itemType,
                                                      const int32_t newCount, const int32_t prevCount)
     {
         return Common::MakeTaskRecord(Common::ItemCountTask(Common::ItemInfo{itemId, itemType, newCount},
-                                                            Common::ItemInfo{itemId, itemType, prevCount}));
+                                                            Common::ItemInfo{itemId, itemType, prevCount})).value();
     }
 
     [[nodiscard]] Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
         return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{ECurrencyType::Gold, newValue},
-                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue}));
+                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue})).value();
     }
 
     class LootPickupDbTest : public ::testing::Test
@@ -113,10 +113,10 @@ namespace
         {
             for (const auto& task : tasks)
             {
-                const bool verified = Common::CategoryOf(task.kind) == Common::ETaskCategory::Item
+                const auto verified = Common::CategoryOf(task.kind) == Common::ETaskCategory::Item
                     ? _itemCache.Verify(task)
                     : _currencyCache.Verify(task);
-                ASSERT_TRUE(verified) << "TaskKind " << task.kind;
+                ASSERT_EQ(verified, Common::ETaskVerifyResult::Ok) << "TaskKind " << task.kind;
             }
 
             std::vector<Core::DbCommand> commands;
@@ -196,14 +196,14 @@ namespace
         const Common::ItemInfo stack{NewItemId(), EItemType::Claw, 3};
         ApplyStream({ItemAddedRecord(stack)});
 
-        EXPECT_FALSE(_itemCache.Verify(ItemAddedRecord(stack))) << "같은 itemId 를 또 만들 수 없다";
-        EXPECT_FALSE(_itemCache.Verify(ItemCountRecord(stack.itemId, EItemType::Claw, 5, 4)))
+        EXPECT_EQ(_itemCache.Verify(ItemAddedRecord(stack)), Common::ETaskVerifyResult::Mismatch) << "같은 itemId 를 또 만들 수 없다";
+        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, EItemType::Claw, 5, 4)), Common::ETaskVerifyResult::Mismatch)
             << "이전 개수가 캐시와 다르면 어긋난 스트림이다";
-        EXPECT_FALSE(_itemCache.Verify(ItemCountRecord(NewItemId(), EItemType::Claw, 2, 1)))
+        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(NewItemId(), EItemType::Claw, 2, 1)), Common::ETaskVerifyResult::Mismatch)
             << "없는 묶음의 개수는 바꿀 수 없다";
-        EXPECT_TRUE(_itemCache.Verify(ItemCountRecord(stack.itemId, EItemType::Claw, 4, 3))) << "맞는 이전 개수면 통과";
-        EXPECT_FALSE(_itemCache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
-            Common::ItemInfo{stack.itemId, EItemType::Claw, 4}, Common::ItemInfo{NewItemId(), EItemType::Claw, 3}))))
+        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, EItemType::Claw, 4, 3)), Common::ETaskVerifyResult::Ok) << "맞는 이전 개수면 통과";
+        EXPECT_EQ(_itemCache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
+            Common::ItemInfo{stack.itemId, EItemType::Claw, 4}, Common::ItemInfo{NewItemId(), EItemType::Claw, 3})).value()), Common::ETaskVerifyResult::Mismatch)
             << "New·Prev 가 다른 묶음이면 어긋난 것이다";
     }
 }

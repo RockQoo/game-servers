@@ -17,7 +17,7 @@ public:
     [[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);
 
     // 태스크(LevelUpdate, 본문 = LevelInfo New + Prev)의 Prev(이전 레벨·경험치)가 이 캐시와 같은지 본다. 규약은 CurrencyCache::Verify 와 같다.
-    [[nodiscard]] bool Verify(const Common::TaskRecord& task) const;
+    [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
     // 새 값으로 덮고 usp_players_level_update 를 commands 에 적는다(세부 태스크는 Updated 하나뿐이다).
     void Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands);
