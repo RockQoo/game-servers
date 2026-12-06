@@ -38,6 +38,7 @@ struct MonsterSpec
     int32_t dropGold{6};                    // 죽으면 늘 떨어뜨리는 골드
     EItemType dropItem{EItemType::Fur};     // 확률로 같이 떨어뜨리는 아이템(None 이면 없음)
     EMonsterAi ai{EMonsterAi::Melee};
+    int32_t exp{};                          // 처치한 플레이어가 받는 경험치(monsters.csv exp, Docs/levels.html). 0 이면 주지 않는다
 };
 
 // 테이블 없이 몬스터 하나를 세우는 테스트의 기본값.

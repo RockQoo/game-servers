@@ -58,6 +58,9 @@
     <ClInclude Include="Src\World\CurrencyCache.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="Src\World\LevelCache.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="Src\World\ZoneRegistry.h">
       <Filter>World</Filter>
     </ClInclude>
@@ -104,6 +107,9 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="Src\World\CurrencyCache.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\World\LevelCache.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="Src\World\ZoneRegistry.cpp">

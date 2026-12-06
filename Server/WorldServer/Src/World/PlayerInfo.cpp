@@ -9,7 +9,8 @@ bool PlayerInfo::LoadFrom(const Core::DbResult& dbResult)
     return mailCache.LoadFrom(Core::SetAt(dbResult, 0))
         && currencyCache.LoadFrom(Core::SetAt(dbResult, 1))
         && itemCache.LoadFrom(Core::SetAt(dbResult, 2))
-        && LoadClassFrom(Core::SetAt(dbResult, 3));
+        && LoadClassFrom(Core::SetAt(dbResult, 3))
+        && levelCache.LoadFrom(Core::SetAt(dbResult, 3));   // 같은 ④ 행의 level·exp 열
 }
 
 bool PlayerInfo::LoadClassFrom(const Core::DbResultSet& rows)
@@ -32,6 +33,7 @@ bool PlayerInfo::LoadClassFrom(const Core::DbResultSet& rows)
 void PlayerInfo::OutEnterZone(Common::W2ZEnterZone& packet) const
 {
     packet.characterClass = characterClass;
+    levelCache.OutEnterZone(packet);
     mailCache.OutEnterZone(packet);
     currencyCache.OutEnterZone(packet);
     itemCache.OutEnterZone(packet);
@@ -57,6 +59,10 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
 
         case Common::ETaskCategory::Item:
             verified = itemCache.Verify(static_cast<Common::EItemTask>(Common::SubTaskOf(task.kind)), task.payload);
+            break;
+
+        case Common::ETaskCategory::Level:
+            verified = levelCache.Verify(task.payload);
             break;
 
         default:
@@ -101,6 +107,10 @@ void PlayerInfo::ApplyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream, std:
 
         case Common::ETaskCategory::Item:
             itemCache.Apply(static_cast<Common::EItemTask>(Common::SubTaskOf(task.kind)), task.payload, GetPlayerId(), commands);
+            break;
+
+        case Common::ETaskCategory::Level:
+            levelCache.Apply(task.payload, GetPlayerId(), commands);
             break;
 
         default:

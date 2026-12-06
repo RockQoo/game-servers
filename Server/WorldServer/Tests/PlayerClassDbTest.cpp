@@ -3,7 +3,11 @@
 #include "World/PlayerInfo.h"
 
 #include "Server/Common/Src/CharacterClass.h"
+#include "Server/Common/Src/LevelInfo.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
+#include "Server/Common/Src/TaskKind.h"
 #include "Server/Core/Src/Db/DbConnection.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 
 #include <sql.h>
 #include <sqlext.h>
@@ -15,7 +19,12 @@
 //   열 정의: 직업 없이 넣은 행 = 기사(기본값), CHECK 가 모르는 값을 막는다 -- 트랜잭션 안에서 넣어 보고 되돌린다(행을 남기지 않는다)
 //   마이그레이션 경로: 열이 없던 표에 Sql/players.sql 의 그 ALTER 문을 그대로 돌리면 기존 행이 기사로 채워진다 -- 전역 임시 표(##)에서
 //
-// 남는 행은 테스트 전용 계정 wt_class_mage 하나다(한 번 만들면 남는다 -- 다시 돌려도 직업은 처음 값 그대로여야 한다).
+// 레벨·경험치(players.level, exp, Docs/levels.html)도 같은 모양으로 본다(PlayerLevelDbTest):
+//   존이 올린 LevelUpdate 태스크를 World 처럼 PlayerInfo 로 Verify -> Apply -> 트랜잭션 하나로 실행하면 usp_players_level_update 가 쓰고,
+//   usp_players_load ④ 의 1·2번 열로 다시 읽힌다. 이전 값이 캐시와 다르면 Verify 에서 버린다. 열 기본값(1·0)·CHECK, 마이그레이션 경로.
+//
+// 남는 행은 테스트 전용 계정 wt_class_mage·wt_level 둘이다(한 번 만들면 남는다 -- 다시 돌려도 직업은 처음 값 그대로여야 한다,
+// wt_level 은 테스트마다 레벨 1·경험치 0 으로 되돌리고 시작한다).
 namespace
 {
     constexpr std::string_view kDefaultConnectionString =
@@ -149,8 +158,8 @@ namespace
         bool _connected{false};
     };
 
-    // Sql/players.sql 의 class_id 마이그레이션 문(IF COL_LENGTH ... 부터 GO 앞까지). 테스트가 따로 적으면 파일과 어긋나도 통과한다.
-    [[nodiscard]] std::string ClassMigrationStatement()
+    // Sql/players.sql 의 마이그레이션 문(IF COL_LENGTH('dbo.players', '<열>') ... 부터 GO 앞까지). 테스트가 따로 적으면 파일과 어긋나도 통과한다.
+    [[nodiscard]] std::string MigrationStatement(const std::string_view column)
     {
         const auto path = std::filesystem::path(__FILE__).parent_path() / "../../../Sql/players.sql";
         std::ifstream file(path, std::ios::binary);
@@ -160,12 +169,12 @@ namespace
             return {};
         }
         const std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-        constexpr std::string_view kStart = "IF COL_LENGTH('dbo.players', 'class_id') IS NULL";
-        const auto begin = text.find(kStart);
+        const auto start = std::format("IF COL_LENGTH('dbo.players', '{}') IS NULL", column);
+        const auto begin = text.find(start);
         const auto end = begin == std::string::npos ? std::string::npos : text.find("\nGO", begin);
         if (end == std::string::npos)
         {
-            ADD_FAILURE() << "players.sql 에 class_id 마이그레이션 문이 없다";
+            ADD_FAILURE() << "players.sql 에 " << column << " 마이그레이션 문이 없다";
             return {};
         }
         return text.substr(begin, end - begin);
@@ -271,7 +280,7 @@ namespace
     // 다시 돌려도(setup-db.ps1 은 매번 전부 적용한다) 아무것도 하지 않는다. 옛 표는 전역 임시 표로 흉내 낸다.
     TEST_F(PlayerClassDbTest, MigrationFillsExistingRowsWithKnightAndIsRerunnable)
     {
-        const auto statement = ClassMigrationStatement();
+        const auto statement = MigrationStatement("class_id");
         ASSERT_FALSE(statement.empty());
         auto migration = Retarget(statement, "COL_LENGTH('dbo.players'", "COL_LENGTH('tempdb..##wt_players_old'");
         migration = Retarget(migration, "ALTER TABLE dbo.players", "ALTER TABLE ##wt_players_old");
@@ -294,5 +303,138 @@ namespace
             << "CHECK 도 한 번만 붙었다";
 
         _admin.Run("DROP TABLE ##wt_players_old;");
+    }
+
+    // ── 레벨·경험치 ──────────────────────────────────────────────────────────
+
+    constexpr std::string_view kLevelPlayerName = "wt_level";
+    constexpr int64_t kLevelRequestedPlayerId = 9'000'000'000'000'000'781;
+
+    class PlayerLevelDbTest : public PlayerClassDbTest
+    {
+    protected:
+        void SetUp() override
+        {
+            PlayerClassDbTest::SetUp();
+            if (IsSkipped() || HasFatalFailure())
+            {
+                return;
+            }
+            Core::DbResult result;
+            _connection->Execute(Core::DbCommand{"dbo.usp_players_upsert",
+                                                 {kLevelRequestedPlayerId, std::string(kLevelPlayerName), std::string("-"), uint8_t{1}}},
+                                 false, &result);
+            const auto* const row = Core::FirstRow(result);
+            ASSERT_NE(row, nullptr);
+            _playerId = Common::PlayerId{Core::GetInt64(*row, 0).value_or(0)};
+            ASSERT_NE(_playerId.Value(), 0);
+            // 앞 실행이 남긴 값을 지우고 시작한다(같은 SP, 밖 트랜잭션 없음).
+            _connection->Execute(Core::DbCommand{"dbo.usp_players_level_update", {_playerId.Value(), uint8_t{1}, int64_t{0}}}, false, nullptr);
+        }
+
+        // 로그인 적재와 같은 SP 로 읽어 World 의 PlayerInfo 를 새로 채운다.
+        [[nodiscard]] std::unique_ptr<PlayerInfo> Load()
+        {
+            Core::DbResult loaded;
+            _connection->Execute(Core::DbCommand{"dbo.usp_players_load", {_playerId.Value()}}, false, &loaded);
+            auto player = std::make_unique<PlayerInfo>(Core::SessionId{1}, nullptr);
+            player->SetPlayerId(_playerId);   // 로그인 때 World 가 하는 것(Apply 가 만드는 SP 가 이 id 로 나간다)
+            EXPECT_TRUE(player->LoadFrom(loaded)) << "④ 집합에 level, exp 가 있어야 한다 -- Sql/setup-db.ps1 을 다시 돌렸나";
+            return player;
+        }
+
+        // 존이 올리는 LevelUpdate 태스크 하나짜리 스트림(본문 = 새 값 + 이전 값, ZoneUnitOfWork 와 같다).
+        [[nodiscard]] static Common::Z2WUnitOfWorkStream LevelStream(const Common::LevelInfo next, const Common::LevelInfo prev)
+        {
+            Core::ByteWriter writer;
+            writer << next << prev;
+            Common::Z2WUnitOfWorkStream stream{.requestId = 1};
+            stream.tasks.push_back(Common::TaskRecord{.kind = static_cast<uint16_t>(Common::ETaskType::LevelUpdate),
+                                                      .payload = writer.TakeBuffer()});
+            return stream;
+        }
+
+        Common::PlayerId _playerId{};
+    };
+
+    // World 처럼: Verify -> Apply(메모리 + SP 목록) -> 트랜잭션 하나로 실행. 다시 읽으면 그 값이고 입장 패킷에도 실린다.
+    TEST_F(PlayerLevelDbTest, LevelUpdateTaskIsWrittenAndLoadReadsItBack)
+    {
+        auto player = Load();
+        ASSERT_EQ(player->levelCache.Get(), Common::kStartLevel);
+
+        const auto stream = LevelStream(Common::LevelInfo{.level = 3, .exp = 40}, Common::kStartLevel);
+        ASSERT_TRUE(player->VerifyUnitOfWork(stream));
+        std::vector<Core::DbCommand> commands;
+        player->ApplyUnitOfWork(stream, commands);
+        ASSERT_EQ(commands.size(), 1u);
+        EXPECT_EQ(commands[0].procedure, "dbo.usp_players_level_update");
+        _connection->Execute(commands, true, nullptr);
+        EXPECT_EQ(player->levelCache.Get(), (Common::LevelInfo{.level = 3, .exp = 40})) << "메모리가 먼저 바뀐다";
+
+        const auto reloaded = Load();
+        EXPECT_EQ(reloaded->levelCache.Get(), (Common::LevelInfo{.level = 3, .exp = 40}));
+        Common::W2ZEnterZone enter{};
+        reloaded->OutEnterZone(enter);
+        EXPECT_EQ(enter.level, (Common::LevelInfo{.level = 3, .exp = 40})) << "다음 존 입장 패킷에 실린다";
+
+        // 같은 태스크가 또 오면(이전 값이 캐시와 다르다) 스트림째 버린다.
+        EXPECT_FALSE(reloaded->VerifyUnitOfWork(stream));
+    }
+
+    // 열 정의: 레벨·경험치 없이 넣은 행 = 1·0(Common::kStartLevel), CHECK 가 레벨 0·음수 경험치를 막는다. 없는 계정 갱신은 SP 가 오류로 끊는다.
+    TEST_F(PlayerLevelDbTest, ColumnsDefaultToTheStartLevelAndRejectBadValues)
+    {
+        EXPECT_EQ(TryAndRollBack(std::format(
+                      "INSERT INTO dbo.players (player_id, player_name, password_hash) VALUES ({0}, N'{1}', N'-'); "
+                      "SELECT level * 1000 + exp FROM dbo.players WHERE player_id = {0};",
+                      kProbePlayerId, kProbePlayerName)),
+                  1000)
+            << "레벨 1·경험치 0";
+        EXPECT_EQ(TryAndRollBack(std::format(
+                      "BEGIN TRY INSERT INTO dbo.players (player_id, player_name, password_hash, level) VALUES ({}, N'{}', N'-', 0); "
+                      "SELECT 0; END TRY BEGIN CATCH SELECT ERROR_NUMBER(); END CATCH;",
+                      kProbePlayerId, kProbePlayerName)),
+                  kConstraintViolation);
+        EXPECT_EQ(TryAndRollBack(std::format(
+                      "BEGIN TRY INSERT INTO dbo.players (player_id, player_name, password_hash, exp) VALUES ({}, N'{}', N'-', -1); "
+                      "SELECT 0; END TRY BEGIN CATCH SELECT ERROR_NUMBER(); END CATCH;",
+                      kProbePlayerId, kProbePlayerName)),
+                  kConstraintViolation);
+
+        EXPECT_THROW(_connection->Execute(Core::DbCommand{"dbo.usp_players_level_update", {kProbePlayerId, uint8_t{2}, int64_t{5}}},
+                                          false, nullptr),
+                     std::exception)
+            << "행이 없으면 오류(로그인 때 이미 있어야 한다)";
+    }
+
+    // 마이그레이션 경로: level, exp 가 없던 옛 표(행 둘)에 players.sql 의 ALTER 문을 그대로 돌리면 기존 행이 레벨 1·경험치 0 이 되고,
+    // 다시 돌려도 아무것도 하지 않는다. 두 열은 한 문장이라 CHECK 두 개가 한 번만 붙는다.
+    TEST_F(PlayerLevelDbTest, MigrationFillsExistingRowsWithLevelOneAndIsRerunnable)
+    {
+        const auto statement = MigrationStatement("level");
+        ASSERT_FALSE(statement.empty());
+        auto migration = Retarget(statement, "COL_LENGTH('dbo.players'", "COL_LENGTH('tempdb..##wt_players_lv'");
+        migration = Retarget(migration, "ALTER TABLE dbo.players", "ALTER TABLE ##wt_players_lv");
+        for (const std::string_view name : {"df_players_level", "ck_players_level", "df_players_exp", "ck_players_exp"})
+        {
+            migration = Retarget(migration, name, std::format("{}_wt", name));
+        }
+        ASSERT_EQ(migration.find("dbo.players"), std::string::npos) << "진짜 표를 건드리지 않는다:\n" << migration;
+
+        _admin.Run("IF OBJECT_ID('tempdb..##wt_players_lv') IS NOT NULL DROP TABLE ##wt_players_lv;");
+        _admin.Run("CREATE TABLE ##wt_players_lv (player_id BIGINT NOT NULL PRIMARY KEY, player_name NVARCHAR(32) NOT NULL, class_id TINYINT NOT NULL);");
+        _admin.Run("INSERT INTO ##wt_players_lv (player_id, player_name, class_id) VALUES (1, N'old_a', 1), (2, N'old_b', 2);");
+        ASSERT_EQ(_admin.Scalar("SELECT COL_LENGTH('tempdb..##wt_players_lv', 'level');"), std::nullopt);
+
+        _admin.Run(migration);
+        EXPECT_EQ(_admin.Scalar("SELECT COUNT(*) FROM ##wt_players_lv WHERE level = 1 AND exp = 0;"), 2) << "기존 행 전부 레벨 1·경험치 0";
+        _admin.Run(migration);
+        EXPECT_EQ(_admin.Scalar("SELECT COUNT(*) FROM tempdb.sys.check_constraints "
+                                "WHERE parent_object_id = OBJECT_ID('tempdb..##wt_players_lv');"),
+                  2)
+            << "CHECK 두 개가 한 번만";
+
+        _admin.Run("DROP TABLE ##wt_players_lv;");
     }
 }

@@ -3,6 +3,7 @@
 #include "Server/Core/Src/Db/DbCommand.h"
 #include "World/CurrencyCache.h"
 #include "World/ItemCache.h"
+#include "World/LevelCache.h"
 #include "World/MailCache.h"
 #include "World/ZoneRegistry.h"
 
@@ -154,6 +155,7 @@ struct PlayerInfo
     MailCache mailCache;
     CurrencyCache currencyCache;
     ItemCache itemCache;
+    LevelCache levelCache;   // 레벨·경험치. usp_players_load ④ 집합(직업과 같은 행)에서 적재한다
 
     // 로그인 때 읽어온 DB 결과를 각 캐시에 나눠 준다. **결과 집합의 순서가 usp_players_load 의
     // SELECT 순서와 맺은 계약**이고, 그 계약을 아는 곳은 이 함수 하나다 -- SP 에 SELECT 를

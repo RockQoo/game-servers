@@ -21,6 +21,7 @@ CREATE TABLE dbo.players
     created_at    DATETIME2(3)  NOT NULL CONSTRAINT df_players_created DEFAULT SYSUTCDATETIME(),
     last_login_at DATETIME2(3)  NULL,
     -- 직업(Common::ECharacterClass, Data/classes.csv 의 id). 1 = 기사, 2 = 마법사. 새 DB 에서는 아래 마이그레이션이 붙인다.
+    -- 레벨·경험치(level, exp)도 같은 방식으로 아래 마이그레이션이 붙인다.
     CONSTRAINT pk_players PRIMARY KEY CLUSTERED (player_id)
 );
 GO
@@ -54,6 +55,26 @@ IF COL_LENGTH('dbo.players', 'class_id') IS NULL
       ADD class_id TINYINT NOT NULL
           CONSTRAINT df_players_class DEFAULT (1)
           CONSTRAINT ck_players_class CHECK (class_id IN (1, 2));
+GO
+
+-- -----------------------------------------------------------------------------
+-- 마이그레이션: level, exp (2026-12-06, 경험치·레벨 도입, Docs/levels.html)
+--
+-- class_id 와 같은 모양이다 -- "없으면 더한다", NOT NULL + DEFAULT 라 기존 계정은 모두 레벨 1·경험치 0 이 된다.
+-- 기본값은 Common::kStartLevel 과 같아야 한다. 두 열은 한 쌍(태스크 LevelUpdate 가 같이 바꾼다)이라 한 문장으로 더한다 --
+-- 따로 두면 중간에 끊긴 setup 이 level 만 있고 exp 는 없는 DB 를 남긴다.
+--   level  1~255(Common::LevelInfo::level 이 uint8_t). 실제 최대 레벨은 Data/levels.csv 가 정하므로 DB 는 코드 상한만 막는다 --
+--          표의 최대 레벨을 바꿔도 이 CHECK 를 고치지 않아도 된다
+--   exp    이 레벨 안에서 모은 양(0 이상, int32 상한은 INT 가 막는다)
+-- -----------------------------------------------------------------------------
+IF COL_LENGTH('dbo.players', 'level') IS NULL
+    ALTER TABLE dbo.players
+      ADD level TINYINT NOT NULL
+              CONSTRAINT df_players_level DEFAULT (1)
+              CONSTRAINT ck_players_level CHECK (level >= 1),
+          exp INT NOT NULL
+              CONSTRAINT df_players_exp DEFAULT (0)
+              CONSTRAINT ck_players_exp CHECK (exp >= 0);
 GO
 
 -- 로그인은 이름으로 조회하므로 넌클러스터 인덱스가 필요하다. UNIQUE 로 두면 같은 이름이
@@ -176,7 +197,7 @@ GO
 --   ① 우편  mail_id, title, body, send_ut, end_ut
 --   ② 재화  currency_type, amount
 --   ③ 가방  item_id, item_type, item_count
---   ④ 플레이어  class_id (한 행. 행이 없으면 계정이 없는 것이라 World 가 적재 실패로 끊는다)
+--   ④ 플레이어  class_id, level, exp (한 행. 행이 없으면 계정이 없는 것이라 World 가 적재 실패로 끊는다)
 --
 -- 이 순서가 곧 계약이다 -- World 의 PlayerInfo::LoadFrom 이 인덱스 0/1/2/3 으로 꺼낸다. 집합을
 -- 추가할 일이 생기면 **뒤에 붙인다.** 중간에 끼우면 읽는 쪽이 조용히 밀린다.
@@ -229,10 +250,56 @@ BEGIN
          WHERE player_id = @player_id
          ORDER BY item_id;
 
-        -- ④ 플레이어 행에서 콘텐츠가 아닌 성질(직업). 신규·기존 계정이 같은 자리에서 읽는다(생성 경로에서 따로 나르지 않는다).
-        SELECT class_id
-          FROM dbo.players WITH(NOLOCK)
+        -- ④ 플레이어 행에서 콘텐츠가 아닌 성질(직업)과 레벨·경험치. 신규·기존 계정이 같은 자리에서 읽는다(생성 경로에서 따로 나르지 않는다).
+        -- 열은 뒤에 붙인다(World 는 0 = class_id, 1 = level, 2 = exp 로 꺼낸다). 레벨·경험치는 짝 SP(usp_players_level_update)가
+        -- 절대값으로 쓰므로 재화·가방과 같은 이유로 NOLOCK 을 뺀다(커밋 전 값을 읽어 캐시하면 다음 쓰기에서 그 값이 확정된다).
+        SELECT class_id, level, exp
+          FROM dbo.players
          WHERE player_id = @player_id;
+
+        IF @is_trans_outside = 0 COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        SET @ret_val = 0xA0000000 + ERROR_NUMBER();
+        GOTO ErrorHandler;
+    END CATCH
+
+ErrorHandler:
+    IF @is_trans_outside = 0 AND XACT_STATE() <> 0
+        ROLLBACK TRANSACTION;
+
+    RETURN @ret_val;
+END
+GO
+
+-- -----------------------------------------------------------------------------
+-- 레벨·경험치 갱신(Docs/levels.html). 존이 몬스터 처치로 경험치를 주면 태스크(LevelUpdate)가 World 를 거쳐 여기로 온다.
+-- 재화(usp_currencies_upsert)처럼 증감이 아니라 **절대값**을 쓴다 -- World 캐시가 이전 값과 맞는지 이미 봤고(LevelCache::Verify),
+-- 같은 player_id 는 늘 같은 DB 레인이라 동시 실행이 없다. 행은 로그인 때 이미 있으므로 UPDATE 만 하고, 없으면(⑤) 오류로 끊는다.
+-- -----------------------------------------------------------------------------
+CREATE OR ALTER PROCEDURE [dbo].[usp_players_level_update]
+    @is_trans_outside TINYINT,
+    @player_id        BIGINT,
+    @level            TINYINT,
+    @exp              BIGINT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @ret_val INT = 0;
+
+    IF @is_trans_outside = 0 AND XACT_STATE() = -1
+    BEGIN SET @ret_val = 0xA0000001; GOTO ErrorHandler; END;
+
+    BEGIN TRY
+        IF @is_trans_outside = 0 BEGIN TRANSACTION;
+
+        UPDATE dbo.players
+           SET level = @level, exp = @exp
+         WHERE player_id = @player_id;
+
+        IF @@ROWCOUNT <> 1
+        BEGIN SET @ret_val = 0xA0010001; GOTO ErrorHandler; END;
 
         IF @is_trans_outside = 0 COMMIT TRANSACTION;
     END TRY

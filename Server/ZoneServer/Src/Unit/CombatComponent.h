@@ -25,12 +25,14 @@ public:
     // autoReviveDelay: 죽은 뒤 이만큼 지나면 그 자리에서 스스로 일어난다(플레이어). 없으면 스스로 일어나지 않는다 --
     // 몬스터는 AI 가 처음 자리로 데려가 일으킨다.
     // immortal: HP 가 바닥나면 쓰러지지 않고 다시 가득 찬다(테스트 몹).
+    // level: 둘레에 보이는 레벨(출현 통지의 level). 플레이어만 1 이상, 몬스터는 0(그리지 않는다).
     CombatComponent(const int32_t maxHp, const std::optional<std::chrono::milliseconds> autoReviveDelay,
-                    const bool immortal = false) noexcept
+                    const bool immortal = false, const uint8_t level = 0) noexcept
         : _maxHp(maxHp)
         , _hp(maxHp)
         , _autoReviveDelay(autoReviveDelay)
         , _immortal(immortal)
+        , _level(level)
     {
     }
 
@@ -52,6 +54,29 @@ public:
         [[nodiscard]] float Ratio() const noexcept { return maxHp > 0 ? static_cast<float>(hp) / static_cast<float>(maxHp) : 0.0f; }
     };
     [[nodiscard]] HpView GetHpView() const noexcept { return HpView{.hp = _hp, .maxHp = _maxHp}; }
+
+    // 출현 통지에 싣는 값(HP 와 레벨)을 같은 시점에(Unit::Describe 가 한 번 읽는다).
+    struct AppearView
+    {
+        HpView hp;
+        uint8_t level{};
+    };
+    [[nodiscard]] AppearView GetAppearView() const noexcept { return AppearView{GetHpView(), _level}; }
+
+    // 레벨이 바뀌었다(Docs/levels.html). 레벨·최대 HP 를 바꾸고 바꾼 뒤 HP 를 돌려준다. **현재 HP 규칙**:
+    //   레벨 업(healToFull)  살아 있으면 새 최대 HP 로 가득 채운다(보상). 쓰러져 있으면 0 그대로 -- 부활(TryAutoRevive)하면 새 최대로 찬다
+    //   되돌리기(롤백)        HP 는 그대로 두고 새 최대 HP 를 넘으면 자른다(가득 채운 것은 되돌리지 않는다 -- 이전 HP 를 들고 있지 않다)
+    // 플레이어 BASIC(처치 경험치 지급)이 한 줄로 부른다. 확인과 변경이 한 잠금 안이다.
+    HpView ApplyLevel(const uint8_t level, const int32_t maxHp, const bool healToFull) noexcept
+    {
+        _level = level;
+        _maxHp = std::max(maxHp, 1);
+        if (!IsDead())
+        {
+            _hp = healToFull ? _maxHp : std::min(_hp, _maxHp);
+        }
+        return GetHpView();
+    }
 
     // HP 와 시전 중인가를 같은 시점에(몬스터 AI 가 틱마다 한 번 읽는다).
     struct StateView
@@ -211,11 +236,12 @@ private:
         return _autoReviveDelay && CanRevive(now, *_autoReviveDelay);
     }
 
-    const int32_t _maxHp;
+    int32_t _maxHp;   // 레벨이 오르면 바뀐다(ApplyLevel)
     int32_t _hp;
     Clock::time_point _diedAt{};
     const std::optional<std::chrono::milliseconds> _autoReviveDelay;
     const bool _immortal;
+    uint8_t _level;   // 둘레에 보이는 레벨(플레이어). 정답은 Player 의 LevelModel(BASIC)이고 여기는 TICK 이 읽는 사본이다
 
     // 기술마다 다음에 쓸 수 있는 시각. 유닛이 쓰는 기술은 몇 개뿐이라(직업 4, 몬스터 2) 작은 정렬 배열이다.
     std::flat_map<Common::SkillId, Clock::time_point> _readyAt;

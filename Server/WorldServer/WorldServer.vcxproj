@@ -126,6 +126,7 @@ copy /Y "$(RepoRoot)config\world.cfg" "$(OutDir)config\world.cfg"</Command>
     <ClInclude Include="Src\World\PlayerInfo.h" />
     <ClInclude Include="Src\World\MailCache.h" />
     <ClInclude Include="Src\World\CurrencyCache.h" />
+    <ClInclude Include="Src\World\LevelCache.h" />
     <ClInclude Include="Src\World\ItemCache.h" />
     <ClInclude Include="Src\World\ZoneRegistry.h" />
     <ClInclude Include="Src\World\EnterZoneFrame.h" />
@@ -149,6 +150,7 @@ copy /Y "$(RepoRoot)config\world.cfg" "$(OutDir)config\world.cfg"</Command>
     <ClCompile Include="Src\World\PlayerInfo.cpp" />
     <ClCompile Include="Src\World\MailCache.cpp" />
     <ClCompile Include="Src\World\CurrencyCache.cpp" />
+    <ClCompile Include="Src\World\LevelCache.cpp" />
     <ClCompile Include="Src\World\ItemCache.cpp" />
     <ClCompile Include="Src\World\ZoneRegistry.cpp" />
     <ClCompile Include="Src\World\EnterZoneFrame.cpp" />

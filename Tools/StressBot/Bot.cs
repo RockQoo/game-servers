@@ -62,6 +62,9 @@ public sealed class Bot(int index, string name, Options options)
     public int Index => index;
     public bool Entered { get; private set; }
     public long Gold { get; private set; } = -1;
+
+    /// <summary>레벨·경험치(로그인 결과의 DB 값, 그 뒤 처치 경험치 태스크로 덮는다). 로그인 전엔 default(레벨 0).</summary>
+    public Packets.LevelInfo Level { get; private set; }
     public Dictionary<ItemType, int> Items { get; } = [];
     private readonly Dictionary<long, (ItemType Type, int Count)> stacks_ = [];
 
@@ -145,10 +148,11 @@ public sealed class Bot(int index, string name, Options options)
             switch (packet.Id)
             {
                 case PacketId.W2CLogin:
-                    if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out var loginClass) && loginError == 0)
+                    if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out var loginClass, out var loginLevel) && loginError == 0)
                     {
                         Interlocked.Increment(ref Stats.LoggedIn);
                         Class = loginClass;
+                        Level = loginLevel;
                         class_ = Classes.FirstOrDefault(spec => spec.Id == loginClass) is { Name.Length: > 0 } known ? known : wanted_;
                         hp_ = class_.MaxHp;
                         Stats.Count(Stats.Classes, loginClass.ToString());
@@ -282,6 +286,15 @@ public sealed class Bot(int index, string name, Options options)
 
                     break;
 
+                case PacketId.Z2CLevelUpNotify:
+                    if (Packets.TryReadLevelUp(packet.Body, out var leveled, out _, out var levelHp, out _) && leveled == myId_)
+                    {
+                        hp_ = levelHp;
+                        Interlocked.Increment(ref Stats.LevelUps);
+                    }
+
+                    break;
+
                 case PacketId.Z2CRespawnNotify:
                     if (Packets.TryReadRespawn(packet.Body, out var revived, out var rx, out var ry, out var rhp))
                     {
@@ -374,7 +387,7 @@ public sealed class Bot(int index, string name, Options options)
         ApplyGains(tasks, granted: false);
     }
 
-    // 줍기·처치 즉시 지급 결과의 골드(새 잔액)와 묶음(이제 이 개수)을 덮는다. granted 면 즉시 지급 쪽 카운터를 올린다.
+    // 줍기·처치 즉시 지급 결과의 골드(새 잔액)와 묶음(이제 이 개수), 처치 경험치의 레벨·경험치를 덮는다. granted 면 즉시 지급 쪽 카운터를 올린다.
     private void ApplyGains(List<Packets.TaskRecord> tasks, bool granted)
     {
         foreach (var task in tasks)
@@ -390,6 +403,10 @@ public sealed class Bot(int index, string name, Options options)
                     break;
                 case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task.Payload, out var itemId, out var type, out var count):
                     OnStack(itemId, type, count, granted);
+                    break;
+                case TaskKinds.LevelUpdate when TaskKinds.TryReadLevel(task.Payload, out var level, out _):
+                    Level = level;   // 절대값(DB 에 쓴 값 그대로) -- check-db 의 레벨·경험치 합과 맞춘다
+                    Interlocked.Increment(ref Stats.ExpGrants);
                     break;
             }
         }

@@ -651,7 +651,7 @@ void BasicProcessor::CompleteLogin(const Common::PlayerId playerId)
         LOG.Warning(ELogCategory::Zone, "입장시킬 존이 아직 연결되지 않음")
             .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId);
         SendLoginResult(player->gatewaySession, clientSessionId, EErrorCode::LoginNoZoneAvailable,
-                        playerId.Value(), player->playerName, player->characterClass);
+                        playerId.Value(), player->playerName, player->characterClass, player->levelCache.Get());
         return;
     }
 
@@ -662,7 +662,7 @@ void BasicProcessor::CompleteLogin(const Common::PlayerId playerId)
     // 결과를 먼저 보낸다 -- 클라이언트가 로딩 화면으로 넘어간 뒤에 존 입장 통지를 받는
     // 순서가 되어야 "로그인은 됐는데 화면이 안 넘어간다"가 안 생긴다.
     SendLoginResult(player->gatewaySession, clientSessionId, EErrorCode::Success, playerId.Value(),
-                    player->playerName, player->characterClass);
+                    player->playerName, player->characterClass, player->levelCache.Get());
 
     SendEnterZone(zoneLink->zoneSession, *player, Common::W2ZEnterZoneHead{
         .zoneId = entry->zoneId,
@@ -673,6 +673,7 @@ void BasicProcessor::CompleteLogin(const Common::PlayerId playerId)
     LOG.Info(ELogCategory::Gateway, "로그인 성공, 입장 존 배정")
         .KV("ClientSessionId", clientSessionId).KV("PlayerName", player->playerName)
         .KV("PlayerId", playerId).KV("Class", Common::ClassKeyOf(player->characterClass))
+        .KV("Level", player->levelCache.Get().level).KV("Exp", player->levelCache.Get().exp)
         .KV("ZoneId", entry->zoneId).KV("Channel", entryKey.channel)
         .KV("X", entry->x).KV("Y", entry->y);
 }

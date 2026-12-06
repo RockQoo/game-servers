@@ -133,7 +133,7 @@ namespace
                                                    Common::PlayerId{id}, _zone.GetZoneId(), x, y,
                                                    std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
                                                    std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{},
-                                                   TestSupport::kTestClassSpec);
+                                                   TestSupport::kTestClassSpec, TestSupport::TestLevel());
             _zone.Units().AddUnit(player);
             return player;
         }

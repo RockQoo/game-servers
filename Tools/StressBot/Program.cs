@@ -31,6 +31,9 @@ try
     var classes = GameClient.Net.ClassTable.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "classes.csv")));
     classes.PostLoad(skills, null);
     Bot.Classes = classes.Rows.Values.OrderBy(spec => spec.Id).ToList();
+
+    // 레벨 표는 형식만 본다(클라이언트·서버와 같은 검사). 봇은 서버가 보낸 레벨·경험치를 그대로 들고 끝에 합만 찍는다.
+    _ = GameClient.Net.LevelTable.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "levels.csv")));
 }
 catch (InvalidDataException ex)
 {
@@ -83,6 +86,10 @@ var goldBots = bots.Where(bot => bot.Gold >= 0).ToList();
 var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(group => group.Key)
     .Select(group => $"{(int)group.Key}:{group.Sum(pair => pair.Value)}");
 Console.WriteLine($"[stress] 봇이 받은 결과 -- 골드 합 {goldBots.Sum(bot => bot.Gold)}(봇 {goldBots.Count}명), 아이템(종류:개수) {string.Join(",", items)}");
+var levelBots = bots.Where(bot => bot.Level.Level > 0).ToList();
+var levels = levelBots.GroupBy(bot => bot.Level.Level).OrderBy(group => group.Key).Select(group => $"{group.Key}:{group.Count()}");
+Console.WriteLine($"[stress] 레벨 -- 레벨 합 {levelBots.Sum(bot => bot.Level.Level)}, 경험치 합 {levelBots.Sum(bot => (long)bot.Level.Exp)}(봇 {levelBots.Count}명), " +
+                  $"레벨:명 {string.Join(",", levels)}, 경험치 태스크 {Stats.ExpGrants}, 레벨 업 {Stats.LevelUps}");
 Console.WriteLine($"[stress] DB 확인: Tools/StressBot/check-db.ps1 -Prefix {options.Prefix}");
 
 // 시험 중에 서버가 끊은 연결도 실패다(끝낼 때 봇이 스스로 닫는 것은 세지 않는다).
@@ -121,7 +128,7 @@ static string Line(List<Bot> bots, Options options) =>
     $"conn={Stats.Connected} login={Stats.LoggedIn} entered={Stats.Entered} drop={Stats.Disconnected} " +
     $"in={Stats.PacketsIn} bytesIn={Stats.BytesIn} attackNotifies={Stats.AttackNotifies} out={Stats.PacketsOut} handoffs={Stats.Handoffs} attacks={Stats.Attacks} hits={Stats.Hits} " +
     $"kills={Stats.Kills} deaths={Stats.Deaths} loots={Stats.LootsSeen} pickups={Stats.PickupsSent} " +
-    $"gold={Stats.PickedGold} items={Stats.PickedItems} grantedGold={Stats.GrantedGold} grantedItems={Stats.GrantedItems} " +
+    $"gold={Stats.PickedGold} items={Stats.PickedItems} grantedGold={Stats.GrantedGold} grantedItems={Stats.GrantedItems} expGrants={Stats.ExpGrants} levelUps={Stats.LevelUps} " +
     $"reflects={Stats.ReflectsUsed} reflectKills={Stats.ReflectKills} rejected={Stats.AttackRejected} cooldownRejected={Stats.AttackCooldownRejected} " +
     $"skillNotifies={Stats.SkillNotifies} castsCanceled={Stats.CastsCanceled} othersAttacks={Stats.OthersAttacks} warned={Stats.WarnedAttacks} " +
     $"leadMs={(Stats.WarnedAttacks > 0 ? (double)Stats.LeadSumMs / Stats.WarnedAttacks : 0):F0}";

@@ -92,7 +92,8 @@ struct KillLootBody final
 {
     Common::PlayerId playerId{};
     std::weak_ptr<Player> killer;
-    std::vector<Common::UnitId> loots;
+    std::vector<Common::UnitId> loots;   // 설정(loot.kill_grant)으로 빠졌으면 빈다
+    int32_t exp{};                       // 그 몬스터의 경험치(PlayerLevel::GrantKillExp, Docs/levels.html)
 };
 
 // `ZoneTick`의 본문.

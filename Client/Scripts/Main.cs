@@ -13,7 +13,7 @@ public interface IPacketScreen
 }
 
 /// <summary>로그인이 확정한 내 정보. 직업은 서버가 DB 에서 읽어 로그인 결과에 실어 준 값이다.</summary>
-public readonly record struct LoginInfo(long PlayerId, string Name, CharacterClass Class);
+public readonly record struct LoginInfo(long PlayerId, string Name, CharacterClass Class, Packets.LevelInfo Level);
 
 /// <summary>
 /// 실행 인자(<c>-- --name=bot1 --auto --tour</c> 처럼 <c>--</c> 뒤에 준다). 손으로 띄울 때는 하나도 필요 없고,

@@ -16,7 +16,8 @@ Player::Player(Core::SessionHolder& worldLink, const Core::SessionId clientSessi
                std::shared_ptr<MailModel::RwLocked> mailBox,
                const std::vector<Common::CurrencyInfo>& currencies,
                std::vector<Common::ItemInfo>&& items,
-               const ClassSpec& classSpec)
+               const ClassSpec& classSpec,
+               const LevelModel& level)
     : Unit(Common::UnitId{playerId.Value()}, Unit::EType::Player, zoneId, x, y)
     , _worldLink(worldLink)
     , _clientSessionId(clientSessionId)
@@ -24,9 +25,17 @@ Player::Player(Core::SessionHolder& worldLink, const Core::SessionId clientSessi
     , _mailBox(std::move(mailBox))
     , _wallet(currencies)
     , _bag(std::move(items))
+    , _level(level)
 {
-    // 최대 HP 는 직업마다 다르다. 죽은 지 정해진 시간이 지나면 그 자리에서 스스로 일어난다.
-    AddComponent<CombatComponent>(_classSpec.maxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs});
+    // 최대 HP 는 직업 HP x 레벨 백분율. 죽은 지 정해진 시간이 지나면 그 자리에서 스스로 일어난다. 둘레에 보이는 레벨도 전투 칸에 둔다.
+    AddComponent<CombatComponent>(MaxHpForLevel(), std::chrono::milliseconds{Common::kPlayerRespawnMs}, false, _level.Get().level);
+}
+
+CombatComponent::HpView Player::ApplyLevelStats(const bool healToFull)
+{
+    const auto maxHp = MaxHpForLevel();
+    const auto level = _level.Get().level;
+    return Get<CombatComponent>().WLock()->ApplyLevel(level, maxHp, healToFull);
 }
 
 void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload)
@@ -193,6 +202,15 @@ void Player::RollbackUoW(const ZoneUnitOfWork& unitOfWork) noexcept
                         LOG.Error(ELogCategory::Zone, "아이템 개수 롤백 실패 -- 메모리와 DB가 어긋난다")
                             .KV("ItemId", countTask.ItemId()).KV("ErrorCode", static_cast<int32_t>(errorCode));
                     }
+                }
+                break;
+
+            case Common::ETaskType::LevelUpdate:
+                {
+                    // 이전 레벨·경험치를 그대로 되돌리고, 전투 칸(최대 HP·보이는 레벨)도 그 레벨로 되돌린다. 레벨 업으로 가득 채운 HP 는
+                    // 되돌리지 않고 새 최대 HP 를 넘는 만큼만 자른다(CombatComponent::ApplyLevel 의 현재 HP 규칙).
+                    _level.SetLevel(static_cast<const LevelTask&>(task).Info().Prev(), sink);
+                    (void)ApplyLevelStats(false);
                 }
                 break;
 

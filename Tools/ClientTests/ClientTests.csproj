@@ -21,6 +21,7 @@
     <Compile Include="..\..\Client\Scripts\Net\Protocol.cs" Link="Shared\Protocol.cs" />
     <Compile Include="..\..\Client\Scripts\Net\CsvTable.cs" Link="Shared\CsvTable.cs" />
     <Compile Include="..\..\Client\Scripts\Net\ClassTable.cs" Link="Shared\ClassTable.cs" />
+    <Compile Include="..\..\Client\Scripts\Net\LevelTable.cs" Link="Shared\LevelTable.cs" />
     <Compile Include="..\..\Client\Scripts\Net\SkillTable.cs" Link="Shared\SkillTable.cs" />
     <Compile Include="..\..\Client\Scripts\Net\SkillTracking.cs" Link="Shared\SkillTracking.cs" />
   </ItemGroup>

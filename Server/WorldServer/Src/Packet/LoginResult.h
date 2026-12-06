@@ -19,7 +19,8 @@
 inline void SendLoginResult(const Core::Session::SPtr& gatewaySession,
                             const Core::SessionId clientSessionId, const Common::EErrorCode errorCode,
                             const Core::RUID playerId, const std::string_view playerName,
-                            const Common::ECharacterClass characterClass = Common::ECharacterClass::None)
+                            const Common::ECharacterClass characterClass = Common::ECharacterClass::None,
+                            const Common::LevelInfo level = Common::kStartLevel)
 {
     if (!gatewaySession)
     {
@@ -31,5 +32,6 @@ inline void SendLoginResult(const Core::Session::SPtr& gatewaySession,
         .playerId = playerId,
         .playerName = std::string(playerName),
         .characterClass = characterClass,
+        .level = level,
     });
 }

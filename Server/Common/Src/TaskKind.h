@@ -23,6 +23,7 @@ namespace Common
         Mail = 1,
         Currency = 2,
         Item = 3,
+        Level = 4,   // 레벨·경험치(Docs/levels.html)
     };
 
     // 세부 동작은 카테고리마다 따로 센다(카테고리가 다르면 값이 겹쳐도 무방하다).
@@ -46,6 +47,13 @@ namespace Common
     {
         Added = 1,
         CountChanged = 2,
+    };
+
+    // 레벨·경험치도 재화처럼 "새 값으로 덮는다" 하나뿐이다 -- 레벨과 경험치는 한 쌍(LevelInfo)으로 같이 바뀐다(레벨이 오르면 경험치가
+    // 넘친 만큼으로 줄어든다). 따로 태스크를 두면 둘 사이의 시점이 갈린다.
+    enum class ELevelTask : uint8_t
+    {
+        Updated = 1,
     };
 
     // 카테고리별 세부 동작 enum이 전부 다른 타입이라 템플릿으로 받는다 -- 호출부에서
@@ -72,6 +80,7 @@ namespace Common
         CurrencyUpdate = MakeTaskKind(ETaskCategory::Currency, ECurrencyTask::Updated),
         ItemAdd        = MakeTaskKind(ETaskCategory::Item, EItemTask::Added),
         ItemCount      = MakeTaskKind(ETaskCategory::Item, EItemTask::CountChanged),
+        LevelUpdate    = MakeTaskKind(ETaskCategory::Level, ELevelTask::Updated),
     };
     [[nodiscard]] constexpr ETaskCategory CategoryOf(const uint16_t taskKind) noexcept
     {

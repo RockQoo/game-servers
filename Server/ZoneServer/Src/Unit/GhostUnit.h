@@ -19,6 +19,7 @@ public:
         , _variant(info.variant)
         , _hp(info.hp)
         , _maxHp(info.maxHp)
+        , _level(info.level)
     {
     }
 
@@ -30,16 +31,19 @@ public:
     // 마지막 조각의 HP. 경계 너머 공격 판정(BASIC)이 "이미 쓰러졌나"를 본다.
     [[nodiscard]] int32_t GetHp() const noexcept { return _hp.load(std::memory_order_relaxed); }
 
-    void SetHp(const int32_t hp, const int32_t maxHp) noexcept
+    // 조각마다 HP·최대 HP·레벨을 고친다(레벨이 오르면 최대 HP 와 같이 바뀐다).
+    void SetHp(const int32_t hp, const int32_t maxHp, const uint8_t level) noexcept
     {
         _hp.store(hp, std::memory_order_relaxed);
         _maxHp.store(maxHp, std::memory_order_relaxed);
+        _level.store(level, std::memory_order_relaxed);
     }
 
     [[nodiscard]] Common::UnitAppearInfo Describe() const override
     {
         return Common::UnitAppearInfo{GetUnitId(), _kind, _variant, GetPosition(),
-                                      _hp.load(std::memory_order_relaxed), _maxHp.load(std::memory_order_relaxed)};
+                                      _hp.load(std::memory_order_relaxed), _maxHp.load(std::memory_order_relaxed),
+                                      _level.load(std::memory_order_relaxed)};
     }
 
 private:
@@ -47,4 +51,5 @@ private:
     const uint8_t _variant;
     std::atomic<int32_t> _hp;
     std::atomic<int32_t> _maxHp;
+    std::atomic<uint8_t> _level;
 };

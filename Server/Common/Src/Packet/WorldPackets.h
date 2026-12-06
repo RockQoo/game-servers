@@ -5,6 +5,7 @@
 #include "Server/Common/Src/CharacterClass.h"
 #include "Server/Common/Src/CurrencyInfo.h"
 #include "Server/Common/Src/ItemInfo.h"
+#include "Server/Common/Src/LevelInfo.h"
 #include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
@@ -48,10 +49,12 @@ namespace Common
         // 그 사람의 직업(DB players.class_id). 존이 classes.csv 의 그 줄로 최대 HP·기본 공격을 정하고, 출현 통지의
         // variant 로 둘레에 알린다(ZoneProcessor::HandleEnterZone). 어디로 갈지가 아니라 그 사람의 성질이라 head 밖에 둔다.
         ECharacterClass characterClass{};
+        // 레벨·경험치(DB players.level·exp, World LevelCache). 존이 levels.csv 의 그 줄로 최대 HP·피해 백분율을 정한다.
+        LevelInfo level;
         std::vector<MailInfo> mails;
         std::vector<CurrencyInfo> currencies;
         std::vector<ItemInfo> items;
 
-        SERIALIZE_FIELDS(head, characterClass, mails, currencies, items)
+        SERIALIZE_FIELDS(head, characterClass, level, mails, currencies, items)
     };
 }

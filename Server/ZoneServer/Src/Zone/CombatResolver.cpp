@@ -530,8 +530,9 @@ void CombatResolver::OnKilled(const Unit& target, const Common::UnitId killer, c
     // 바로 넣어 주도록 처치자의 BASIC 레인으로 넘긴다(Zone::OfferKillLoot -- 못 넣으면 바닥에 그대로 남는다).
     if (target.GetType() == Unit::EType::Monster)
     {
-        auto loots = _zone.Loots().Drop(static_cast<const Monster&>(target).GetSpec(), target.GetPosition(), now);
-        _zone.OfferKillLoot(killer, route, byReflect, std::move(loots));
+        const auto& spec = static_cast<const Monster&>(target).GetSpec();
+        auto loots = _zone.Loots().Drop(spec, target.GetPosition(), now);
+        _zone.OfferKillLoot(killer, route, byReflect, std::move(loots), spec.exp);   // 경험치도 같은 길(Docs/levels.html)
     }
 }
 

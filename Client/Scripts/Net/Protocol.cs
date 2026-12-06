@@ -29,6 +29,7 @@ public enum PacketId : ushort
     Z2CRespawnNotify = 1012,
     Z2CPlayerSnapshot = 1013,
     Z2CSkillNotify = 1014,
+    Z2CLevelUpNotify = 1015,
 
     C2WLogin = 2001,
     W2CLogin = 3002,
@@ -129,11 +130,33 @@ public static class Packets
     /// <summary>가방 묶음 하나(서버 <c>Common::ItemInfo</c>): itemId(8) + 종류(2) + 개수(4).</summary>
     public readonly record struct ItemStack(long ItemId, ItemType Type, int Count);
 
+    /// <summary>레벨·경험치(서버 <c>Common::LevelInfo</c>, 5바이트): 레벨(uint8) + 이 레벨에서 모은 경험치(int32).</summary>
+    public readonly record struct LevelInfo(byte Level, int Exp)
+    {
+        public const int Size = 5;
+
+        /// <summary>서버 <c>Common::kStartLevel</c>.</summary>
+        public static readonly LevelInfo Start = new(1, 0);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, ref int offset, out LevelInfo level)
+        {
+            level = default;
+            if (body.Length - offset < Size)
+            {
+                return false;
+            }
+
+            level = new LevelInfo(body[offset], BinaryPrimitives.ReadInt32LittleEndian(body[(offset + 1)..]));
+            offset += Size;
+            return true;
+        }
+    }
+
     /// <summary>
-    /// Z2CPlayerSnapshot: 재화 목록(개수 uint16 + [종류(1) + 잔액(8)]) + 가방(개수 uint16 + ItemStack) + 존이 가진 우편 수(uint16, 존이 자르기 전)
-    /// + 우편 목록(개수 uint16 + MailInfo, 최신부터). 존에 들어갈 때마다 오므로 받으면 통째로 덮는다.
+    /// Z2CPlayerSnapshot: 레벨·경험치(<see cref="LevelInfo"/>) + 재화 목록(개수 uint16 + [종류(1) + 잔액(8)]) + 가방(개수 uint16 + ItemStack)
+    /// + 존이 가진 우편 수(uint16, 존이 자르기 전) + 우편 목록(개수 uint16 + MailInfo, 최신부터). 존에 들어갈 때마다 오므로 받으면 통째로 덮는다.
     /// </summary>
-    public static bool TryReadPlayerSnapshot(ReadOnlySpan<byte> body, out long gold, out List<ItemStack> items,
+    public static bool TryReadPlayerSnapshot(ReadOnlySpan<byte> body, out LevelInfo level, out long gold, out List<ItemStack> items,
         out int totalMails, out List<MailInfo> mails)
     {
         gold = 0;
@@ -142,7 +165,7 @@ public static class Packets
         mails = [];
         var offset = 0;
 
-        if (!TryReadCount(body, ref offset, out var currencyCount))
+        if (!LevelInfo.TryRead(body, ref offset, out level) || !TryReadCount(body, ref offset, out var currencyCount))
         {
             return false;
         }
@@ -234,14 +257,18 @@ public static class Packets
         return true;
     }
 
-    /// <summary>W2CLogin: errorCode(int32) + playerId(int64) + playerName + 직업(uint8, 실패면 0).</summary>
+    /// <summary>W2CLogin: errorCode(int32) + playerId(int64) + playerName + 직업(uint8, 실패면 0) + 레벨·경험치(<see cref="LevelInfo"/>, 실패면 1·0).</summary>
     public static bool TryReadLoginResult(ReadOnlySpan<byte> body, out int errorCode, out long playerId, out string name,
-        out CharacterClass characterClass)
+        out CharacterClass characterClass) => TryReadLoginResult(body, out errorCode, out playerId, out name, out characterClass, out _);
+
+    public static bool TryReadLoginResult(ReadOnlySpan<byte> body, out int errorCode, out long playerId, out string name,
+        out CharacterClass characterClass, out LevelInfo level)
     {
         errorCode = 0;
         playerId = 0;
         name = string.Empty;
         characterClass = CharacterClass.None;
+        level = default;
         if (body.Length < 12)
         {
             return false;
@@ -256,7 +283,8 @@ public static class Packets
         }
 
         characterClass = (CharacterClass)body[offset];
-        return true;
+        offset += 1;
+        return LevelInfo.TryRead(body, ref offset, out level);
     }
 
     /// <summary>Z2CEnterZoneNotify: playerId(int64) + zoneId(uint32) = 12바이트.</summary>
@@ -313,15 +341,16 @@ public static class Packets
         return true;
     }
 
-    /// <summary>시야에 들어온 유닛 하나(서버 <c>Common::UnitAppearInfo</c>, 26바이트).</summary>
+    /// <summary>시야에 들어온 유닛 하나(서버 <c>Common::UnitAppearInfo</c>, 27바이트).</summary>
     /// <param name="Variant">종류 안의 모습. 몬스터는 monsters.csv 의 id(<see cref="GameClient.Game.MonsterLook"/>),
     /// 플레이어는 직업(<see cref="CharacterClass"/>, classes.csv 의 id), 룻은 <see cref="ItemType"/>(0 = 골드).</param>
-    public readonly record struct UnitInfo(long UnitId, UnitKind Kind, byte Variant, float X, float Y, int Hp, int MaxHp);
+    /// <param name="Level">플레이어의 레벨(머리 위 "이름 [직업] Lv N"). 몬스터·룻은 0.</param>
+    public readonly record struct UnitInfo(long UnitId, UnitKind Kind, byte Variant, float X, float Y, int Hp, int MaxHp, byte Level);
 
     /// <summary>Z2CUnitAppear: 개수(uint16) + UnitInfo 목록.</summary>
     public static bool TryReadUnitAppear(ReadOnlySpan<byte> body, out List<UnitInfo> units)
     {
-        const int entrySize = 26;
+        const int entrySize = 27;
         units = [];
         if (body.Length < 2)
         {
@@ -345,7 +374,7 @@ public static class Packets
             }
 
             units.Add(new UnitInfo(BinaryPrimitives.ReadInt64LittleEndian(entry), (UnitKind)entry[8], entry[9], x, y,
-                BinaryPrimitives.ReadInt32LittleEndian(entry[18..]), BinaryPrimitives.ReadInt32LittleEndian(entry[22..])));
+                BinaryPrimitives.ReadInt32LittleEndian(entry[18..]), BinaryPrimitives.ReadInt32LittleEndian(entry[22..]), entry[26]));
         }
 
         return true;
@@ -500,6 +529,20 @@ public static class Packets
         return true;
     }
 
+    /// <summary>
+    /// Z2CLevelUpNotify: unitId(8) + 레벨(1) + hp(4) + maxHp(4) = 17바이트. 레벨이 오른 사람 둘레(나 포함)에 온다. hp·maxHp 는 오른 뒤 값
+    /// (살아 있으면 가득, 쓰러져 있으면 hp 0). 내 경험치·레벨 숫자의 정답은 같은 일의 Z2CTaskResult(<see cref="TaskKinds.LevelUpdate"/>)다.
+    /// </summary>
+    public static bool TryReadLevelUp(ReadOnlySpan<byte> body, out long unitId, out byte level, out int hp, out int maxHp)
+    {
+        var ok = body.Length >= 17;
+        unitId = ok ? BinaryPrimitives.ReadInt64LittleEndian(body) : 0;
+        level = ok ? body[8] : (byte)0;
+        hp = ok ? BinaryPrimitives.ReadInt32LittleEndian(body[9..]) : 0;
+        maxHp = ok ? BinaryPrimitives.ReadInt32LittleEndian(body[13..]) : 0;
+        return ok;
+    }
+
     /// <summary>Z2CRespawnNotify: unitId(8) + Position(8) + hp(4) = 20바이트.</summary>
     public static bool TryReadRespawn(ReadOnlySpan<byte> body, out long unitId, out float x, out float y, out int hp)
     {
@@ -610,6 +653,15 @@ public static class TaskKinds
     }
     public const ushort ItemAdd = 0x0301;
     public const ushort ItemCount = 0x0302;
+    public const ushort LevelUpdate = 0x0401;
+
+    /// <summary>레벨·경험치 갱신: 새 값(<see cref="Packets.LevelInfo"/>) + 이전 값. 처치 경험치로 서버가 스스로 연 일(요청 번호 0)이다.</summary>
+    public static bool TryReadLevel(ReadOnlySpan<byte> payload, out Packets.LevelInfo level, out Packets.LevelInfo previous)
+    {
+        var offset = 0;
+        previous = default;
+        return Packets.LevelInfo.TryRead(payload, ref offset, out level) && Packets.LevelInfo.TryRead(payload, ref offset, out previous);
+    }
 
     /// <summary>재화 갱신: 종류(1) + 새 값(8) + 이전 값(8). 골드만 본다.</summary>
     public static bool TryReadGold(ReadOnlySpan<byte> payload, out long gold, out long previous)

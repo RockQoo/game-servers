@@ -64,6 +64,9 @@ namespace Common
         LootAlreadyTaken = 502,  // 다른 사람이 먼저 주웠다(또는 막 사라지는 중)
         ZoneTransferInProgress = 503,  // 존을 옮기는 중이라 줍지 않았다(룻은 그대로 남는다)
         LootPickerDead = 504,    // 죽은 사람은 줍지 못한다(부활한 뒤 다시)
+
+        // ---- Level (600 ~ 699) ----
+        InvalidExpAmount = 600,  // 경험치 증가량이 음수(LevelModel::AddExp -- 경험치를 깎는 길은 없다)
     };
 }
 

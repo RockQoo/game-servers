@@ -46,7 +46,7 @@ namespace
             return std::make_shared<Player>(_worldLink, Core::SessionId{1}, Common::PlayerId{77}, Common::ZoneId{1},
                                             10.0f, 10.0f, std::move(mailBox),
                                             std::vector{Common::CurrencyInfo{Common::ECurrencyType::Gold, gold}},
-                                            std::vector<Common::ItemInfo>{}, TestSupport::kTestClassSpec);
+                                            std::vector<Common::ItemInfo>{}, TestSupport::kTestClassSpec, TestSupport::TestLevel());
         }
 
         void Buy(Player& player, const int64_t price = kPriceGold)

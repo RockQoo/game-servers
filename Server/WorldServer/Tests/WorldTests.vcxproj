@@ -65,6 +65,7 @@
     <ClCompile Include="$(ServerSrcDir)Db\PasswordHash.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\MailCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\CurrencyCache.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\LevelCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\ItemCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\ZoneRegistry.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\EnterZoneFrame.cpp" />

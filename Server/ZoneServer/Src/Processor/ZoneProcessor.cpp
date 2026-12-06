@@ -3,6 +3,7 @@
 
 #include "Player/MailModel.h"
 #include "Player/Player.h"
+#include "Player/PlayerLevel.h"
 #include "Player/PlayerLoot.h"
 
 #include "Server/Core/Src/Network/Session.h"
@@ -44,9 +45,11 @@ void ZoneProcessor::RegistHandler()
 
 void ZoneProcessor::OnKillLoot(const Core::OwnerId& /*owner*/, const KillLootBody& body)
 {
-    // 처치한 그 객체여야 한다. 모은 뒤 나갔으면(없음) 또는 나갔다 같은 id 로 다시 들어왔으면(다른 객체) 룻은 바닥에 남긴다(리뷰 R3).
+    // 처치한 그 객체여야 한다. 모은 뒤 나갔으면(없음) 또는 나갔다 같은 id 로 다시 들어왔으면(다른 객체) 룻은 바닥에 남기고 경험치는 주지 않는다
+    // (리뷰 R3 -- 새 접속에 옛 보상을 주지 않는다). 경험치를 먼저 준다: 룻과 따로 작업 단위 하나라 룻 예외가 경험치를 되돌리지 않는다.
     if (const auto player = _zone->Units().FindPlayer(Common::UnitId{body.playerId.Value()}); player && player == body.killer.lock())
     {
+        PlayerLevel::GrantKillExp(*player, *_zone, body.exp);
         PlayerLoot::GrantKillLoot(*player, *_zone, body.loots);
     }
 }
@@ -107,7 +110,8 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         player = std::make_shared<Player>(_zone->GetWorldLink(), clientSessionId, playerId,
                                           _zone->GetZoneId(), packet.head.x, packet.head.y,
                                           std::move(mailBox), packet.currencies, std::move(packet.items),
-                                          ClassSpecFor(playerId, packet.characterClass));
+                                          ClassSpecFor(playerId, packet.characterClass),
+                                          LevelModel{packet.level, GetGameData().GetAll<LevelSpec>()});
 
         // **입장 통지를 넣기 전에 보낸다.** 넣는 순간 다음 틱이 이 사람을 격자에 올리고 둘레를 출현 통지로
         // 보내는데, 그게 입장 통지보다 먼저 도착하면 클라이언트가 입장 통지에서 시야를 비워 버린다.
@@ -118,7 +122,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
 
     LOG.Info(ELogCategory::Zone, "플레이어 입장")
         .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId)
-        .KV("Class", Common::ClassKeyOf(player->GetClassSpec().classId))
+        .KV("Class", Common::ClassKeyOf(player->GetClassSpec().classId)).KV("Level", player->GetLevel().Get().level)
         .KV("Population", _zone->Units().GetPlayerCount());
 }
 
@@ -168,6 +172,7 @@ void ZoneProcessor::SendPlayerSnapshot(const Core::SessionId clientSessionId, co
     auto items = player.GetBag()->Snapshot();
     auto mails = (*player.GetMailBox())->Snapshot();
     Common::Z2CPlayerSnapshot snapshot{
+        .level = player.GetLevel().Get(),   // 레벨은 BASIC 전용 모델이라 잠금 없이(이 처리기는 그 사람의 BASIC 레인이다)
         .currencies = player.GetWallet().Snapshot(),
         .items = std::move(items),
         .mails = std::move(mails),

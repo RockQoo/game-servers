@@ -11,6 +11,7 @@
 #include "Server/Common/Src/CurrencyInfo.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/ItemInfo.h"
+#include "Server/Common/Src/LevelInfo.h"
 #include "Server/Common/Src/MailInfo.h"
 
 namespace Common
@@ -67,7 +68,7 @@ namespace Common
         SERIALIZE_FIELDS(moves)
     };
 
-    // 시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 26바이트).
+    // 시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 27바이트).
     struct UnitAppearInfo
     {
         UnitId unitId;
@@ -77,8 +78,9 @@ namespace Common
         Position position;
         int32_t hp{};
         int32_t maxHp{};
+        uint8_t level{};     // 플레이어 레벨(머리 위 "Lv N", Docs/levels.html). 몬스터·룻은 0(그리지 않는다)
 
-        SERIALIZE_FIELDS(unitId, kind, variant, position, hp, maxHp)
+        SERIALIZE_FIELDS(unitId, kind, variant, position, hp, maxHp, level)
     };
 
     // 공격 한 번의 결과. 대상의 시야 Near(3x3)에 보내고, 죽인 한 방(targetHp 0)만 Far(5x5 테두리)까지 보낸다.
@@ -143,6 +145,21 @@ namespace Common
         SERIALIZE_FIELDS(unitId, position, hp)
     };
 
+    // 레벨이 올랐다. 오른 사람 둘레(Near + Far)와 경계 너머 고스트 둘레에 보낸다 -- 둘레는 머리 위 "Lv N"·HP 막대를 고치고,
+    // 본인은 화면에 알린다. 본인의 경험치·레벨 숫자는 같은 일의 Z2CTaskResult(LevelUpdate 태스크)가 정답이다(이 통지는 둘레 표시용).
+    // hp·maxHp 는 오른 뒤 값이다(최대 HP 가 늘고, 살아 있으면 가득 찬다 -- LevelModel 주석).
+    struct Z2CLevelUpNotify
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CLevelUpNotify;
+
+        UnitId unitId;
+        uint8_t level{};
+        int32_t hp{};
+        int32_t maxHp{};
+
+        SERIALIZE_FIELDS(unitId, level, hp, maxHp)
+    };
+
     // 입장 때 내 콘텐츠의 시작 상태. **존 입장 통지 바로 뒤에 한 번** 보내고, 그 뒤의 변경은 Z2CTaskResult 의 태스크로만 온다
     // (클라이언트는 이 값 위에 태스크를 그대로 적용한다). 존을 옮길 때마다 다시 오므로 받으면 통째로 덮는다.
     // 우편은 최신(mailId 큰 것)부터 프레임에 들어가는 만큼만 싣는다 -- 100통 x 본문 1KB 는 한 통(8KB)에 안 들어간다.
@@ -153,12 +170,13 @@ namespace Common
     {
         static constexpr PacketId kPacketId = PacketId::Z2CPlayerSnapshot;
 
+        LevelInfo level;   // 레벨·경험치(맨 앞 5바이트). 로그인 결과(W2CLogin)에도 있지만 존을 옮길 때마다 여기서 다시 맞춘다
         std::vector<CurrencyInfo> currencies;
         std::vector<ItemInfo> items;
         uint16_t totalMails{};
         std::vector<MailInfo> mails;
 
-        SERIALIZE_FIELDS(currencies, items, totalMails, mails)
+        SERIALIZE_FIELDS(level, currencies, items, totalMails, mails)
     };
 
     // 스냅샷의 우편을 한 프레임에 들어가게 자른다(뒤쪽 = 오래된 것부터 버림). totalMails 는 여기서 자르기 전 개수로 채운다.
@@ -169,7 +187,7 @@ namespace Common
 
         const size_t budget = Core::PacketHeader::MaxBodySize() - kRelayEnvelopeBytes;
         Core::ByteWriter fixed;
-        fixed << snapshot.currencies << snapshot.items << snapshot.totalMails << uint16_t{};   // 마지막은 우편 개수 자리
+        fixed << snapshot.level << snapshot.currencies << snapshot.items << snapshot.totalMails << uint16_t{};   // 마지막은 우편 개수 자리
         size_t used = fixed.Size();
 
         size_t keep = 0;

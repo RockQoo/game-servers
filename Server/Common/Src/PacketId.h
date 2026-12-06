@@ -45,6 +45,7 @@ namespace Common
         Z2CRespawnNotify = 1012,    // 부활(좌표, HP). 부활한 유닛 둘레에 보낸다
         Z2CPlayerSnapshot = 1013,   // 입장 때 내 재화·가방·우편(최신부터, 프레임에 맞게 자름). 그 뒤 변경은 Z2CTaskResult
         Z2CSkillNotify = 1014,      // 시전 시작·취소, 투사체 출발(결과보다 먼저). 시전자 둘레 Near + 경계 너머 고스트 둘레
+        Z2CLevelUpNotify = 1015,    // 레벨이 올랐다(unitId, 레벨, HP, 최대 HP). 오른 사람 둘레 Near + Far + 경계 너머 고스트 둘레
 
         // ---- C2W : 클라이언트 -> World (2000 ~ 2999) ----
         // **이 대역만 World가 끝점이다.** Gateway는 여전히 내용을 모르는 릴레이지만, World는

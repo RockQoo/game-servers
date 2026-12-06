@@ -58,6 +58,8 @@ void MonsterTable::Load(const Core::CsvFile& file)
             .dropGold = static_cast<int32_t>(row.Int("gold", 0, 1'000'000)),
             .dropItem = ParseItem(row),
             .ai = ParseAi(file, row),
+            // 열이 없는 옛 표는 0(경험치 없음).
+            .exp = file.HasColumn("exp") ? static_cast<int32_t>(row.Int("exp", 0, 1'000'000)) : 0,
         };
         if (Find(spec.templateId))
         {

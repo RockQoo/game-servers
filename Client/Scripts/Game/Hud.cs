@@ -23,6 +23,9 @@ public partial class Hud : CanvasLayer
     private Label others_ = null!;
     private Label gold_ = null!;
     private Tween? goldTween_;
+    private Label level_ = null!;
+    private ProgressBar exp_ = null!;
+    private Tween? levelTween_;
     private VBoxContainer chatLines_ = null!;
     private LineEdit chatInput_ = null!;
     private Label toastTitle_ = null!;
@@ -85,6 +88,24 @@ public partial class Hud : CanvasLayer
         goldTween_.TweenCallback(Callable.From(() => gold_.Text = $"골드  {gold:N0}"));
     }
 
+    /// <summary>
+    /// 레벨·경험치 줄("Lv 3  50 / 350")과 그 아래 경험치 막대를 덮는다(Docs/levels.html). 레벨이 올랐으면 줄을 잠깐 밝게 반짝인다.
+    /// </summary>
+    public void SetLevel(Packets.LevelInfo level, bool leveledUp)
+    {
+        level_.Text = GameData.Levels.Describe(level);
+        exp_.Value = GameData.Levels.ExpRatio(level);
+        if (!leveledUp)
+        {
+            return;
+        }
+
+        levelTween_?.Kill();
+        level_.Modulate = new Color(1.8f, 1.8f, 1.2f);
+        levelTween_ = CreateTween();
+        levelTween_.TweenProperty(level_, "modulate", Colors.White, 1.2);
+    }
+
     public void AddSystemLine(string text) => AddLine($"· {text}", UiKit.Info);
 
     public void AddChatLine(string who, string text, bool mine) => AddLine($"{who}: {text}", mine ? UiKit.Accent : Colors.White);
@@ -132,6 +153,20 @@ public partial class Hud : CanvasLayer
         others_ = UiKit.Label(box, "-", 14);
         // 서버는 입장 때 잔액을 보내지 않는다 -- 처음 골드가 바뀔 때(줍기 결과의 새 잔액) 알게 된다.
         gold_ = UiKit.Label(box, "골드  -", 15, LootView.ColorOf(ItemType.None));
+        // 레벨·경험치(로그인 결과의 값으로 시작, 입장 스냅샷·처치 경험치 태스크로 덮는다). 막대는 이 레벨에서 다음 레벨까지 모은 비율.
+        level_ = UiKit.Label(box, GameData.Levels.Describe(login_.Level), 15, UiKit.Accent);
+        exp_ = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            Step = 0,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(0, 6),
+            Value = GameData.Levels.ExpRatio(login_.Level),
+        };
+        exp_.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.12f) });
+        exp_.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = UiKit.Accent });
+        box.AddChild(exp_);
         network_ = UiKit.Label(box, "-", 12, UiKit.Muted);
         foreach (var label in new[] { position_, server_ })
         {

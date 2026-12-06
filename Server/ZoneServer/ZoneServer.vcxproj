@@ -142,6 +142,9 @@ copy /Y "$(RepoRoot)Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Player\PlayerStreamHandler.h" />
     <ClInclude Include="Src\Player\PlayerMail.h" />
     <ClInclude Include="Src\Player\PlayerLoot.h" />
+    <ClInclude Include="Src\Player\PlayerLevel.h" />
+    <ClInclude Include="Src\Player\LevelModel.h" />
+    <ClInclude Include="Src\Player\LevelSpec.h" />
     <ClInclude Include="Src\Player\BagModel.h" />
     <ClInclude Include="Src\Loot\Loot.h" />
     <ClInclude Include="Src\Loot\LootComponent.h" />
@@ -155,6 +158,7 @@ copy /Y "$(RepoRoot)Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Zone\AoiGrid.h" />
     <ClInclude Include="Src\Data\GameData.h" />
     <ClInclude Include="Src\Data\ClassTable.h" />
+    <ClInclude Include="Src\Data\LevelTable.h" />
     <ClInclude Include="Src\Data\SkillTable.h" />
     <ClInclude Include="Src\Zone\SkillArea.h" />
     <ClInclude Include="Src\Data\MonsterTable.h" />
@@ -186,6 +190,8 @@ copy /Y "$(RepoRoot)Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Processor\ZoneProcessor.cpp" />
     <ClCompile Include="Src\Player\PlayerMail.cpp" />
     <ClCompile Include="Src\Player\PlayerLoot.cpp" />
+    <ClCompile Include="Src\Player\PlayerLevel.cpp" />
+    <ClCompile Include="Src\Player\LevelModel.cpp" />
     <ClCompile Include="Src\Player\BagModel.cpp" />
     <ClCompile Include="Src\Player\PlayerStreamHandler.cpp" />
     <ClCompile Include="Src\Processor\BroadcastProcessor.cpp" />
@@ -201,6 +207,7 @@ copy /Y "$(RepoRoot)Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Zone\CombatResolver.cpp" />
     <ClCompile Include="Src\Data\GameData.cpp" />
     <ClCompile Include="Src\Data\ClassTable.cpp" />
+    <ClCompile Include="Src\Data\LevelTable.cpp" />
     <ClCompile Include="Src\Data\SkillTable.cpp" />
     <ClCompile Include="Src\Zone\SkillArea.cpp" />
     <ClCompile Include="Src\Data\MonsterTable.cpp" />

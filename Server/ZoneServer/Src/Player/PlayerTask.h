@@ -2,6 +2,7 @@
 
 #include "Server/Common/Src/CurrencyType.h"
 #include "Server/Common/Src/ItemInfo.h"
+#include "Server/Common/Src/LevelInfo.h"
 #include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/TaskKind.h"
 
@@ -141,4 +142,25 @@ private:
     Common::ItemId _itemId{};
     EItemType _itemType{};
     Core::Paired<int32_t> _count;
+};
+
+// 레벨·경험치 변경 기록 하나(Docs/levels.html). 재화처럼 **새 값과 이전 값을 둘 다** 싣는다 -- 클라이언트·World 는 새 값으로 덮고,
+// World 는 이전 값이 캐시와 같은지 보고(LevelCache::Verify), 롤백은 이전 값을 되돌린다. 레벨과 경험치는 한 쌍(LevelInfo)이라 같이 싣는다.
+class LevelTask final : public Core::ITask
+{
+public:
+    void Set(const Common::LevelInfo newInfo, const Common::LevelInfo prevInfo)
+    {
+        _info.Set(newInfo, prevInfo);
+    }
+
+    [[nodiscard]] uint16_t Kind() const noexcept override
+    {
+        return static_cast<uint16_t>(Common::ETaskType::LevelUpdate);
+    }
+
+    [[nodiscard]] const Core::Paired<Common::LevelInfo>& Info() const noexcept { return _info; }
+
+private:
+    Core::Paired<Common::LevelInfo> _info;
 };

@@ -100,19 +100,25 @@ void Zone::LogCasts()
     const auto casts = _combat.TakeCastStats();
     const auto reflectKills = _combat.TakeReflectKills();
     const auto killLoots = std::exchange(_killLootOffered, 0);
-    if (casts.started == 0 && casts.fired == 0 && casts.canceled == 0 && reflectKills == 0 && killLoots == 0)
+    const auto killExps = std::exchange(_killExpOffered, 0);
+    if (casts.started == 0 && casts.fired == 0 && casts.canceled == 0 && reflectKills == 0 && killLoots == 0 && killExps == 0)
     {
         return;
     }
     LOG.Info(ELogCategory::Zone, "시전")
         .KV("Zone", _def.zoneId).KV("Started", casts.started).KV("Fired", casts.fired).KV("Canceled", casts.canceled)
-        .KV("ReflectKills", reflectKills).KV("KillLootOffered", killLoots);
+        .KV("ReflectKills", reflectKills).KV("KillLootOffered", killLoots).KV("KillExpOffered", killExps);
 }
 
 void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,
-                         std::vector<Common::UnitId>&& loots)
+                         std::vector<Common::UnitId>&& loots, const int32_t exp)
 {
-    if (loots.empty() || _killLootGrant == EKillLootGrant::Off || (_killLootGrant == EKillLootGrant::Reflect && !byReflect))
+    // 룻은 설정을 따른다(끄면 바닥에 남긴다). 경험치는 설정과 상관없다 -- 둘 다 없으면 넘길 것이 없다.
+    if (_killLootGrant == EKillLootGrant::Off || (_killLootGrant == EKillLootGrant::Reflect && !byReflect))
+    {
+        loots.clear();
+    }
+    if (loots.empty() && exp <= 0)
     {
         return;
     }
@@ -127,8 +133,15 @@ void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute r
     {
         return;   // 처치자가 몬스터이거나 이미 이 존을 떠났다
     }
-    _killLoots.push_back(KillLoot{.killer = player->GetPlayerId(), .killerObject = player, .loots = std::move(loots)});
-    ++_killLootOffered;
+    if (!loots.empty())
+    {
+        ++_killLootOffered;
+    }
+    if (exp > 0)
+    {
+        ++_killExpOffered;
+    }
+    _killLoots.push_back(KillLoot{.killer = player->GetPlayerId(), .killerObject = player, .loots = std::move(loots), .exp = exp});
 }
 
 std::shared_ptr<const GhostUnit> Zone::FindGhost(const Common::UnitId unitId) const
@@ -284,7 +297,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     entry.source = sync.zoneId;
                     entry.lingerTicks = 0;
                     entry.handingOff = state.handingOff;
-                    entry.unit->SetHp(state.unit.hp, state.unit.maxHp);
+                    entry.unit->SetHp(state.unit.hp, state.unit.maxHp, state.unit.level);
 
                     entry.unit->Get<MoveComponent>().WLock()->TeleportIfChanged(state.unit.position.x, state.unit.position.y);
                     continue;

@@ -11,6 +11,7 @@ namespace GameClient.Game;
 ///   GameData.Instance.Get&lt;ZoneLayout.Zone&gt;(id)    zones.csv 한 줄
 ///   GameData.Instance.Get&lt;ClassSpec&gt;(id)          classes.csv 한 줄(직업, 기술 수치까지)
 ///   GameData.Instance.Get&lt;SkillSpec&gt;(id)          skills.csv 한 줄(기술)
+///   GameData.Instance.Get&lt;LevelSpec&gt;(level)       levels.csv 한 줄(레벨, 경험치 막대는 GameData.Levels)
 ///   GameData.Instance.GetAll&lt;MonsterLook&gt;()
 /// </code>
 /// 행 타입 하나 = 표 하나다(<see cref="IDataRow"/>). 없는 표를 Get 하면 던진다.
@@ -42,7 +43,12 @@ public sealed class GameData
     public static string DefaultDir =>
         Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "Data"));
 
-    /// <summary>zones.csv(→ <see cref="ZoneLayout"/>), monsters.csv, skills.csv, classes.csv.</summary>
+    /// <summary>levels.csv 전체(경험치 막대·"Lv 3  50 / 350" 글자). Load 전에 부르면 던진다.</summary>
+    public static LevelTable Levels => Instance.levels_ ?? throw new InvalidOperationException("levels.csv 를 읽지 않았다");
+
+    private LevelTable? levels_;
+
+    /// <summary>zones.csv(→ <see cref="ZoneLayout"/>), monsters.csv, skills.csv, classes.csv, levels.csv.</summary>
     public static void Load(string dataDir)
     {
         // Load: 표마다 따로.
@@ -50,6 +56,7 @@ public sealed class GameData
         var monsters = MonsterTable.Load(CsvTable.Load(Path.Combine(dataDir, "monsters.csv")));
         var skills = SkillTable.Load(CsvTable.Load(Path.Combine(dataDir, "skills.csv")));
         var classes = ClassTable.Load(CsvTable.Load(Path.Combine(dataDir, "classes.csv")));
+        var levels = LevelTable.Load(CsvTable.Load(Path.Combine(dataDir, "levels.csv")));
 
         // PostLoad: 다 읽은 뒤. **전역에 반영하는 ZoneLayout.PostLoad 를 맨 끝에** 둔다 -- 앞의 검사가 던지면 전역은 그대로다
         // (ZoneLayout.Load 는 대기 칸 pending_ 만 채우고 -- 다음 Load 가 덮는다 -- PostLoad 도 검사를 다 끝낸 뒤에야 전역을 바꾼다).
@@ -62,6 +69,8 @@ public sealed class GameData
         data.tables_[typeof(MonsterLook)] = monsters.Rows;
         data.tables_[typeof(ClassSpec)] = classes.Rows;
         data.tables_[typeof(SkillSpec)] = skills.Rows;
+        data.tables_[typeof(LevelSpec)] = levels.Rows;
+        data.levels_ = levels;
         instance_ = data;
     }
 

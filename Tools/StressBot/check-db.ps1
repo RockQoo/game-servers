@@ -1,4 +1,4 @@
-﻿# 부하 봇 한 번의 결과를 DB 에서 센다. 봇이 끝에 찍은 "봇이 받은 결과"와 같아야 한다.
+﻿# 부하 봇 한 번의 결과를 DB 에서 센다. 봇이 끝에 찍은 "봇이 받은 결과"(골드·아이템)와 "레벨"(레벨 합·경험치 합·레벨:명)과 같아야 한다.
 #
 # 사용법(PowerShell, 저장소 루트에서):
 #   powershell -ExecutionPolicy Bypass -File Tools\StressBot\check-db.ps1 -Prefix sb1203193000_
@@ -19,6 +19,9 @@ $query = @"
 SET NOCOUNT ON;
 SELECT COUNT(*) AS players FROM dbo.players WHERE player_name LIKE N'$like';
 SELECT class_id, COUNT(*) AS players FROM dbo.players WHERE player_name LIKE N'$like' GROUP BY class_id ORDER BY class_id;
+SELECT ISNULL(SUM(CAST(level AS INT)), 0) AS level_sum, ISNULL(SUM(CAST(exp AS BIGINT)), 0) AS exp_sum
+  FROM dbo.players WHERE player_name LIKE N'$like';
+SELECT level, COUNT(*) AS players FROM dbo.players WHERE player_name LIKE N'$like' GROUP BY level ORDER BY level;
 SELECT ISNULL(SUM(c.amount), 0) AS gold_sum, COUNT(*) AS gold_rows
   FROM dbo.currencies c JOIN dbo.players p ON p.player_id = c.player_id
  WHERE p.player_name LIKE N'$like' AND c.currency_type = 1;

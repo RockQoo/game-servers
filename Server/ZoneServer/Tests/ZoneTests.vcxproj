@@ -46,6 +46,7 @@
     <ClCompile Include="FarmingTest.cpp" />
     <ClCompile Include="GameDataTest.cpp" />
     <ClCompile Include="GhostTest.cpp" />
+    <ClCompile Include="LevelTest.cpp" />
     <ClCompile Include="LootTest.cpp" />
     <ClCompile Include="MonsterAiComponentTest.cpp" />
     <ClCompile Include="MonsterTableTest.cpp" />

@@ -50,7 +50,8 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
 
 KillLootBody TickProcessor::ToKillLootBody(KillLoot&& killLoot)
 {
-    return KillLootBody{.playerId = killLoot.killer, .killer = std::move(killLoot.killerObject), .loots = std::move(killLoot.loots)};
+    return KillLootBody{.playerId = killLoot.killer, .killer = std::move(killLoot.killerObject), .loots = std::move(killLoot.loots),
+                        .exp = killLoot.exp};
 }
 
 void TickProcessor::OnGhostSync(const Core::OwnerId& /*owner*/, const Common::W2ZGhostSync& sync)

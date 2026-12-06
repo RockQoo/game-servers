@@ -86,7 +86,11 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private bool entered_;
     private long myId_;
-    private int myHp_;   // 생성자가 직업의 최대 HP 로 채운다
+    private int myHp_;   // 생성자가 직업·레벨의 최대 HP 로 채운다
+    private int myMaxHp_;   // 직업 HP x 레벨 hp_pct(서버와 같은 셈). 레벨 업 통지가 오면 서버 값으로 덮는다
+    private Packets.LevelInfo myLevel_;   // 로그인 결과 -> 입장 스냅샷 -> 처치 경험치 태스크(LevelUpdate)
+    private int levelUps_;
+    private long expGained_;   // 이번 접속에서 받은 경험치(최대 레벨에서 버려진 양은 빠진다)
     private double autoAttackAt_;
     private int attacksSent_;
     private int hits_;
@@ -138,7 +142,9 @@ public partial class WorldScreen : Node, IPacketScreen
         main_ = main;
         login_ = login;
         myClass_ = ClassOf((byte)login.Class) ?? GameData.Instance.Get<ClassSpec>((uint)CharacterClass.Knight)!.Value;
-        myHp_ = myClass_.MaxHp;
+        myLevel_ = login.Level;
+        myMaxHp_ = MaxHpFor(myLevel_);
+        myHp_ = myMaxHp_;
         tour_ = main.Options.Tour;
         pvp_ = main.Options.Pvp;
     }
@@ -195,9 +201,9 @@ public partial class WorldScreen : Node, IPacketScreen
                 break;
 
             case PacketId.Z2CPlayerSnapshot:
-                if (Packets.TryReadPlayerSnapshot(packet.Body, out var snapshotGold, out var items, out var totalMails, out var mails))
+                if (Packets.TryReadPlayerSnapshot(packet.Body, out var snapshotLevel, out var snapshotGold, out var items, out var totalMails, out var mails))
                 {
-                    OnSnapshot(snapshotGold, items, totalMails, mails);
+                    OnSnapshot(snapshotLevel, snapshotGold, items, totalMails, mails);
                 }
 
                 break;
@@ -274,6 +280,14 @@ public partial class WorldScreen : Node, IPacketScreen
 
                 break;
 
+            case PacketId.Z2CLevelUpNotify:
+                if (Packets.TryReadLevelUp(packet.Body, out var leveled, out var newLevel, out var levelHp, out var levelMaxHp))
+                {
+                    OnLevelUp(leveled, newLevel, levelHp, levelMaxHp);
+                }
+
+                break;
+
             case PacketId.Z2CRespawnNotify:
                 if (Packets.TryReadRespawn(packet.Body, out var revived, out var rx, out var ry, out var hp))
                 {
@@ -335,7 +349,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 CharacterHeight, MyLabel(), UiKit.Accent, mine: true);
             actors_.AddChild(mine_);
             mine_.Place(ToWorld(x_, y_));
-            mine_.SetHp(myHp_, myClass_.MaxHp);
+            mine_.SetHp(myHp_, myMaxHp_);
             hud_.AddSystemLine($"존 {zoneId}에 입장했습니다 ({ZoneLayout.ProcessOf(zoneId)}).");
             hud_.Toast($"존 {zoneId}", ZoneLayout.ProcessOf(zoneId));
             Main.Log($"입장 zone={zoneId} player={playerId}");
@@ -435,6 +449,7 @@ public partial class WorldScreen : Node, IPacketScreen
         other.X = unit.X;
         other.Y = unit.Y;
         other.View.MoveTo(ToWorld(unit.X, unit.Y));
+        other.SetLevel(unit.Level);   // 플레이어만 1 이상(몬스터·옛 서버는 0 = 표시 안 함)
         other.SetHp(unit.Hp, unit.MaxHp);
 
         // 내 존 밖이면 옆 존이 넘겨 준 고스트다(서버 ghost.route).
@@ -554,6 +569,10 @@ public partial class WorldScreen : Node, IPacketScreen
                     OnItemPicked(pickup, granted, type);
                     break;
 
+                case TaskKinds.LevelUpdate when TaskKinds.TryReadLevel(task.Payload, out var level, out var previousLevel):
+                    OnLevelTask(level, previousLevel);
+                    break;
+
                 case TaskKinds.MailAdd when TaskKinds.TryReadMail(task.Payload, out var mail):
                     mails_[mail.MailId] = mail;
                     hud_.AddSystemLine($"우편이 왔습니다: {mail.Title} (우편 ID {mail.MailId})");
@@ -572,8 +591,17 @@ public partial class WorldScreen : Node, IPacketScreen
     }
 
     /// <summary>입장 스냅샷: 가진 것을 통째로 덮는다(존을 옮길 때마다 다시 온다).</summary>
-    private void OnSnapshot(long gold, List<Packets.ItemStack> items, int totalMails, List<Packets.MailInfo> mails)
+    private void OnSnapshot(Packets.LevelInfo level, long gold, List<Packets.ItemStack> items, int totalMails, List<Packets.MailInfo> mails)
     {
+        myLevel_ = level;
+        myMaxHp_ = MaxHpFor(level);
+        hud_.SetLevel(myLevel_, leveledUp: false);
+        if (mine_ is not null)
+        {
+            mine_.DisplayName = MyLabel();
+            mine_.SetHp(myHp_, myMaxHp_);
+        }
+
         gold_ = gold;
         hud_.SetGold(gold_, 0);
         bag_.Clear();
@@ -861,7 +889,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             myHp_ = targetHp;
             mine_!.DisplayName = MyLabel();
-            mine_.SetHp(myHp_, myClass_.MaxHp);
+            mine_.SetHp(myHp_, myMaxHp_);
             if (targetHp == 0)
             {
                 deaths_++;
@@ -880,7 +908,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             myHp_ = hp;
             mine_!.DisplayName = MyLabel();
-            mine_.SetHp(myHp_, myClass_.MaxHp);
+            mine_.SetHp(myHp_, myMaxHp_);
             return;
         }
 
@@ -895,7 +923,63 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private CharacterView? ViewOf(long unitId) => unitId == myId_ ? mine_ : others_.GetValueOrDefault(unitId)?.View;
 
-    private string MyLabel() => $"{login_.Name}{ClassTag(myClass_)}  HP {myHp_}{ReflectTag()}";
+    private string MyLabel() => $"{login_.Name}{ClassTag(myClass_)}{LevelTag(myLevel_.Level)}  HP {myHp_}{ReflectTag()}";
+
+    /// <summary>머리 위 이름표의 " Lv 3"(Docs/levels.html: "이름 [직업] Lv N"). 0(몬스터·옛 서버)이면 빈 문자열.</summary>
+    private static string LevelTag(byte level) => level > 0 ? $" Lv {level}" : string.Empty;
+
+    /// <summary>직업 HP 에 레벨의 hp_pct 를 곱한 최대 HP(서버 LevelSpec::ScaleHp 와 같은 셈: 버림, 1 이상). 표에 없는 레벨은 마지막 줄.</summary>
+    private int MaxHpFor(Packets.LevelInfo level)
+    {
+        var levels = GameData.Levels;
+        var spec = levels.Rows.TryGetValue(level.Level, out var row) ? row : levels.All[^1];
+        return Math.Max(1, (int)((long)myClass_.MaxHp * spec.HpPct / 100));
+    }
+
+    /// <summary>
+    /// 처치 경험치(요청 번호 0 작업의 LevelUpdate 태스크): 새 레벨·경험치로 덮는다. 레벨 업 표시(최대 HP·이름표·알림)는 같은 일 뒤에 오는
+    /// <see cref="PacketId.Z2CLevelUpNotify"/>가 한다 -- 태스크는 숫자의 정답, 통지는 둘레 표시용.
+    /// </summary>
+    private void OnLevelTask(Packets.LevelInfo level, Packets.LevelInfo previous)
+    {
+        var gained = GameData.Levels.TotalExp(level) - GameData.Levels.TotalExp(previous);
+        expGained_ += Math.Max(0, gained);
+        myLevel_ = level;
+        hud_.SetLevel(myLevel_, leveledUp: level.Level > previous.Level);
+        if (gained > 0)
+        {
+            mine_?.ShowGain($"+{gained} EXP", new Color("#9fd4ff"));
+        }
+    }
+
+    /// <summary>레벨 업 통지: 나면 최대 HP·이름표·알림, 남이면 그 사람 이름표의 레벨과 HP.</summary>
+    private void OnLevelUp(long unitId, byte level, int hp, int maxHp)
+    {
+        if (unitId == myId_)
+        {
+            levelUps_++;
+            myLevel_ = myLevel_ with { Level = level };
+            (myHp_, myMaxHp_) = (hp, maxHp);
+            mine_!.DisplayName = MyLabel();
+            mine_.SetHp(myHp_, myMaxHp_);
+            mine_.ShowGain($"LEVEL UP!  Lv {level}", UiKit.Accent);
+            hud_.SetLevel(myLevel_, leveledUp: true);
+            hud_.Toast("레벨 업!", $"Lv {level}  ·  최대 HP {maxHp}");
+            hud_.AddSystemLine($"레벨이 올랐습니다: Lv {level} (최대 HP {maxHp})");
+            Main.Log($"레벨 업 level={level} maxHp={maxHp}");
+            return;
+        }
+
+        if (others_.TryGetValue(unitId, out var other))
+        {
+            other.SetLevel(level);
+            other.SetHp(hp, maxHp);
+            if (other.Kind == UnitKind.Player && !tour_)
+            {
+                hud_.AddSystemLine($"#{unitId % 10000} 이(가) Lv {level} 이 되었습니다");
+            }
+        }
+    }
 
     /// <summary>반사 처치가 켜져 있으면 이름표 끝에 붙는 " [반사 12]"(남은 초, 올림). 꺼져 있으면 빈 문자열.</summary>
     private string ReflectTag() => ReflectSecondsLeft() is > 0 and var left ? $"  [반사 {left}]" : string.Empty;
@@ -1323,7 +1407,7 @@ public partial class WorldScreen : Node, IPacketScreen
     }
 
     private string BuildSummary() =>
-        $"class={myClass_.Key} maxHp={myClass_.MaxHp} zones={string.Join(">", zonesVisited_)} handoffs={handoffs_} othersSeen={othersSeen_.Count} " +
+        $"class={myClass_.Key} maxHp={myMaxHp_} level={myLevel_.Level} exp={myLevel_.Exp} expGained={expGained_} levelUps={levelUps_} zones={string.Join(">", zonesVisited_)} handoffs={handoffs_} othersSeen={othersSeen_.Count} " +
         $"chats={chatsReceived_} rttMs={rttMs_:F1} serverConfirmed={(!float.IsNaN(serverX_)).ToString().ToLowerInvariant()} " +
         $"monstersSeen={monstersSeen_.Count} ghostsSeen={ghostsSeen_.Count} attacks={attacksSent_} hits={hits_} hitsAcross={hitsAcross_} kills={kills_} deaths={deaths_} " +
         $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
@@ -1520,11 +1604,15 @@ public partial class WorldScreen : Node, IPacketScreen
         public int MaxHp { get; private set; }
 
         private string zoneTag_ = string.Empty;
+        private string levelTag_ = string.Empty;
+
+        /// <summary>플레이어 이름 뒤의 " Lv N"(출현 통지·레벨 업 통지). 0 이면 붙이지 않는다(몬스터).</summary>
+        public void SetLevel(byte level) => levelTag_ = LevelTag(level);
 
         public void SetHp(int hp, int maxHp)
         {
             (Hp, MaxHp) = (hp, maxHp);
-            View.DisplayName = hp > 0 ? $"{zoneTag_}{name}  HP {hp}/{maxHp}" : $"{zoneTag_}{name}  (쓰러짐)";
+            View.DisplayName = hp > 0 ? $"{zoneTag_}{name}{levelTag_}  HP {hp}/{maxHp}" : $"{zoneTag_}{name}{levelTag_}  (쓰러짐)";
             View.SetFade(hp > 0 ? 1f : 0.35f);
             View.SetHp(hp, maxHp);
         }

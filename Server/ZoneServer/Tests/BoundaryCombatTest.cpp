@@ -98,7 +98,7 @@ namespace
                                                    Common::PlayerId{id}, zone.GetZoneId(), x, y,
                                                    std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
                                                    std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{},
-                                                   classSpec);
+                                                   classSpec, TestSupport::TestLevel());
             zone.Units().AddUnit(player);
             return player;
         }

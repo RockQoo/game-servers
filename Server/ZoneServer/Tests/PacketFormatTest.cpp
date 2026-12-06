@@ -8,6 +8,7 @@
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/WorldPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
+#include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Packet/ByteWriter.h"
 
@@ -36,21 +37,21 @@ namespace
         return parsed;
     }
 
-    TEST(PacketFormatTest, UnitAppearIsCountThen26BytesPerUnit)
+    TEST(PacketFormatTest, UnitAppearIsCountThen27BytesPerUnit)
     {
         const Z2CUnitAppear packet{.units = {
-            UnitAppearInfo{UnitId{7}, EUnitKind::Monster, uint8_t{2}, Position{1.5f, 2.5f}, 40, 60},
-            // 플레이어의 variant 는 직업(마법사 = 2). 다른 클라이언트가 머리 위 이름 옆에 직업을 적는다.
-            UnitAppearInfo{UnitId{9}, EUnitKind::Player, std::to_underlying(ECharacterClass::Mage), Position{-3.0f, 4.0f}, 90, 90},
+            UnitAppearInfo{UnitId{7}, EUnitKind::Monster, uint8_t{2}, Position{1.5f, 2.5f}, 40, 60, uint8_t{0}},
+            // 플레이어의 variant 는 직업(마법사 = 2), 맨 끝은 레벨. 다른 클라이언트가 머리 위에 "이름 [직업] Lv N" 을 적는다(Docs/levels.html).
+            UnitAppearInfo{UnitId{9}, EUnitKind::Player, std::to_underlying(ECharacterClass::Mage), Position{-3.0f, 4.0f}, 90, 90, uint8_t{6}},
         }};
 
         const auto expected = Bytes(uint16_t{2},
-                                    int64_t{7}, uint8_t{1}, uint8_t{2}, 1.5f, 2.5f, int32_t{40}, int32_t{60},
-                                    int64_t{9}, uint8_t{0}, uint8_t{2}, -3.0f, 4.0f, int32_t{90}, int32_t{90});
+                                    int64_t{7}, uint8_t{1}, uint8_t{2}, 1.5f, 2.5f, int32_t{40}, int32_t{60}, uint8_t{0},
+                                    int64_t{9}, uint8_t{0}, uint8_t{2}, -3.0f, 4.0f, int32_t{90}, int32_t{90}, uint8_t{6});
         ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Monster), 1);
         ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Player), 0);
         EXPECT_EQ(ToBytes(packet), expected);
-        EXPECT_EQ(expected.size(), 2u + 26u * 2u);
+        EXPECT_EQ(expected.size(), 2u + 27u * 2u);
 
         const auto parsed = RoundTrip(packet);
         ASSERT_EQ(parsed.units.size(), 2u);
@@ -59,6 +60,24 @@ namespace
         EXPECT_EQ(parsed.units[0].hp, 40);
         EXPECT_EQ(parsed.units[0].variant, 2);
         EXPECT_EQ(static_cast<ECharacterClass>(parsed.units[1].variant), ECharacterClass::Mage);
+        EXPECT_EQ(parsed.units[1].level, 6);
+    }
+
+    // 레벨 업 통지 17바이트: 누가·레벨·HP·최대 HP(클라이언트 Packets.TryReadLevelUp). 경험치 태스크 본문은 새 값·이전 값 LevelInfo 두 개(10바이트).
+    TEST(PacketFormatTest, LevelUpNotifyIs17BytesAndLevelInfoIs5)
+    {
+        const Z2CLevelUpNotify notify{.unitId = UnitId{42}, .level = 3, .hp = 180, .maxHp = 180};
+        const auto expected = Bytes(int64_t{42}, uint8_t{3}, int32_t{180}, int32_t{180});
+        EXPECT_EQ(ToBytes(notify), expected);
+        EXPECT_EQ(expected.size(), 17u);
+        EXPECT_EQ(RoundTrip(notify).level, 3);
+        EXPECT_EQ(static_cast<uint16_t>(PacketId::Z2CLevelUpNotify), 1015);
+
+        EXPECT_EQ(Bytes(LevelInfo{.level = 2, .exp = 37}), Bytes(uint8_t{2}, int32_t{37})) << "LevelInfo 는 5바이트";
+        EXPECT_EQ(static_cast<uint16_t>(ETaskType::LevelUpdate), 0x0401) << "클라이언트 TaskKinds.LevelUpdate 와 같은 값";
+
+        Z2CLevelUpNotify cut{};
+        EXPECT_FALSE(FromBytes(cut, std::span(expected).first(16))) << "모자란 바이트는 거절";
     }
 
     TEST(PacketFormatTest, UnitDisappearIsCountThenIds)
@@ -141,11 +160,11 @@ namespace
         const W2CLogin packet{.errorCode = EErrorCode::LoginWrongPassword, .playerId = 123456789,
                               .playerName = "tester"};
         EXPECT_EQ(ToBytes(packet), Bytes(static_cast<int32_t>(EErrorCode::LoginWrongPassword), int64_t{123456789},
-                                         std::string("tester"), uint8_t{0}));
+                                         std::string("tester"), uint8_t{0}, uint8_t{1}, int32_t{0}));
         EXPECT_EQ(RoundTrip(packet).errorCode, EErrorCode::LoginWrongPassword);
     }
 
-    // 직업: 요청은 이름·비밀번호 뒤에 고른 직업 1바이트(0 = 안 골랐다), 결과는 이름 뒤에 그 계정의 직업 1바이트.
+    // 직업: 요청은 이름·비밀번호 뒤에 고른 직업 1바이트(0 = 안 골랐다), 결과는 이름 뒤에 그 계정의 직업 1바이트 + 레벨 1바이트 + 경험치 4바이트.
     // "직업을 골라라"는 오류 코드 307 이다(클라이언트 ErrorText·직업 선택 화면이 이 값을 본다).
     TEST(PacketFormatTest, LoginCarriesTheClassAfterTheStrings)
     {
@@ -154,9 +173,10 @@ namespace
         EXPECT_EQ(RoundTrip(login).characterClass, ECharacterClass::Mage);
 
         const W2CLogin result{.errorCode = EErrorCode::Success, .playerId = 77, .playerName = "새이름",
-                              .characterClass = ECharacterClass::Knight};
-        EXPECT_EQ(ToBytes(result), Bytes(int32_t{0}, int64_t{77}, std::string("새이름"), uint8_t{1}));
+                              .characterClass = ECharacterClass::Knight, .level = LevelInfo{.level = 4, .exp = 120}};
+        EXPECT_EQ(ToBytes(result), Bytes(int32_t{0}, int64_t{77}, std::string("새이름"), uint8_t{1}, uint8_t{4}, int32_t{120}));
         EXPECT_EQ(RoundTrip(result).characterClass, ECharacterClass::Knight);
+        EXPECT_EQ(RoundTrip(result).level, (LevelInfo{.level = 4, .exp = 120}));
 
         EXPECT_EQ(static_cast<int32_t>(EErrorCode::LoginClassRequired), 307);
         EXPECT_EQ(static_cast<uint8_t>(ECharacterClass::Knight), 1);
@@ -217,16 +237,17 @@ namespace
         EXPECT_EQ(parsed.tasks[0].payload, result.tasks[0].payload);
     }
 
-    TEST(PacketFormatTest, EnterZoneIsHeadThenClassThenMailsThenCurrenciesThenItems)
+    TEST(PacketFormatTest, EnterZoneIsHeadThenClassThenLevelThenMailsThenCurrenciesThenItems)
     {
         const W2ZEnterZone enter{
             .head = W2ZEnterZoneHead{.zoneId = ZoneId{2}, .x = 1.0f, .y = 2.0f},
             .characterClass = ECharacterClass::Mage,
+            .level = LevelInfo{.level = 5, .exp = 300},
             .mails = {MailInfo{MailId{11}, "제목", "본문", 1000, 2000}},
             .currencies = {CurrencyInfo{ECurrencyType::Gold, 500}},
             .items = {ItemInfo{ItemId{21}, EItemType::Fur, 7}},
         };
-        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f, uint8_t{2},
+        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f, uint8_t{2}, uint8_t{5}, int32_t{300},
                                         uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"),
                                         int64_t{1000}, int64_t{2000},
                                         uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500},
@@ -235,6 +256,7 @@ namespace
         const auto parsed = RoundTrip(enter);
         EXPECT_EQ(parsed.head.zoneId, ZoneId{2});
         EXPECT_EQ(parsed.characterClass, ECharacterClass::Mage);
+        EXPECT_EQ(parsed.level, (LevelInfo{.level = 5, .exp = 300}));
         ASSERT_EQ(parsed.mails.size(), 1u);
         EXPECT_EQ(parsed.mails[0].body, "본문");
         EXPECT_EQ(parsed.currencies[0].amount, 500);
@@ -286,17 +308,19 @@ namespace
         EXPECT_FALSE(stream.Parse(std::span(wrapped).first(sizeof(int64_t) + kRelayEnvelopeBytes - 1)));
     }
 
-    // 입장 스냅샷: 재화 목록, 가방 목록, 자르기 전 우편 수(uint16), 우편 목록. 클라이언트 Protocol.cs 가 이 순서로 읽는다.
-    TEST(PacketFormatTest, PlayerSnapshotIsCurrenciesItemsTotalThenMails)
+    // 입장 스냅샷: 레벨·경험치, 재화 목록, 가방 목록, 자르기 전 우편 수(uint16), 우편 목록. 클라이언트 Protocol.cs 가 이 순서로 읽는다.
+    TEST(PacketFormatTest, PlayerSnapshotIsLevelCurrenciesItemsTotalThenMails)
     {
         const Z2CPlayerSnapshot snapshot{
+            .level = LevelInfo{.level = 3, .exp = 42},
             .currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = 1234}},
             .items = {ItemInfo{.itemId = ItemId{77}, .itemType = EItemType::Fur, .count = 5}},
             .totalMails = 1,
             .mails = {MailInfo{.mailId = MailId{9}, .title = "t", .body = "b", .sendUt = 10, .endUt = 20}},
         };
         EXPECT_EQ(ToBytes(snapshot),
-                  Bytes(uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{1234},
+                  Bytes(uint8_t{3}, int32_t{42},
+                        uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{1234},
                         uint16_t{1}, int64_t{77}, static_cast<uint16_t>(EItemType::Fur), int32_t{5},
                         uint16_t{1},
                         uint16_t{1}, int64_t{9}, std::string("t"), std::string("b"), int64_t{10}, int64_t{20}));

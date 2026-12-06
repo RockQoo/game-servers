@@ -162,6 +162,46 @@ namespace
         EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().characterClass, ECharacterClass::Knight);
     }
 
+    // 레벨·경험치(Docs/levels.html): 적재 ④ 의 level, exp 가 로그인 결과와 존 입장 패킷에 그대로 실린다. 범위 밖(레벨 0)이면 적재 실패.
+    TEST_F(ClassLoginFlowTest, StoredLevelGoesIntoTheLoginResultAndTheEnterZone)
+    {
+        ClientConnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(SendLogin("level_old", ECharacterClass::None));
+        size_t select = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_select", select));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(select, SelectResult(kNewPlayer, "level_old")));
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(0, ECharacterClass::Mage, Common::LevelInfo{.level = 4, .exp = 7})));
+
+        const auto results = LoginResults(TakeGateway(), kClient);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::Success);
+        EXPECT_EQ(results[0].level, (Common::LevelInfo{.level = 4, .exp = 7}));
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().level, (Common::LevelInfo{.level = 4, .exp = 7}));
+    }
+
+    TEST_F(ClassLoginFlowTest, LoadWithLevelZeroFailsTheLogin)
+    {
+        ClientConnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(SendLogin("level_bad", ECharacterClass::None));
+        size_t select = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_select", select));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(select, SelectResult(kNewPlayer, "level_bad")));
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(0, ECharacterClass::Knight, Common::LevelInfo{.level = 0, .exp = 0})));
+
+        const auto results = LoginResults(TakeGateway(), kClient);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginDbFailure);
+        EXPECT_TRUE(Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone).empty());
+    }
+
     // 모르는 직업 값은 DB 로 보내지 않는다(DB CHECK 에 걸려 "DB 실패"로 보이는 대신 입력 오류).
     TEST_F(ClassLoginFlowTest, UnknownClassValueIsRejectedBeforeTheDb)
     {

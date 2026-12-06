@@ -132,6 +132,14 @@ std::vector<Common::TaskRecord> ZoneUnitOfWork::MakeTaskRecords() const
             }
             break;
 
+        case Common::ETaskType::LevelUpdate:
+            {
+                // 새 LevelInfo(레벨 1 + 경험치 4) + 이전 LevelInfo = 10바이트. World 는 이전 값으로 캐시와 맞는지 보고, 클라이언트는 새 값으로 덮는다.
+                const auto& levelTask = static_cast<const LevelTask&>(*task);
+                writer << levelTask.Info().New() << levelTask.Info().Prev();
+            }
+            break;
+
         case Common::ETaskType::None:
         default:
             LOG.Error(ELogCategory::Zone, "직렬화할 줄 모르는 태스크 -- 빈 본문으로 나간다")

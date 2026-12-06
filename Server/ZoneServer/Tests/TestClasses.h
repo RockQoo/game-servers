@@ -2,6 +2,7 @@
 
 #include "Data/SkillTable.h"
 #include "Player/ClassSpec.h"
+#include "Player/LevelModel.h"
 
 #include "Server/Core/Src/Base/CsvFile.h"
 
@@ -83,5 +84,24 @@ namespace TestSupport
         spec.skills[3] = CsvSkill(kReflectSkill);
         spec.skillCount = 4;
         return spec;
+    }
+    // 테스트의 레벨 표(Data/levels.csv 와 같은 수치, Docs/levels.html). 1 -> 2 에 100, 2 -> 3 에 200 ... 10 이 최대.
+    inline constexpr std::array<LevelSpec, 10> kTestLevels{{
+        {.level = 1, .expToNext = 100, .hpPct = 100, .attackPct = 100},
+        {.level = 2, .expToNext = 200, .hpPct = 110, .attackPct = 105},
+        {.level = 3, .expToNext = 350, .hpPct = 120, .attackPct = 110},
+        {.level = 4, .expToNext = 550, .hpPct = 130, .attackPct = 115},
+        {.level = 5, .expToNext = 800, .hpPct = 140, .attackPct = 120},
+        {.level = 6, .expToNext = 1100, .hpPct = 150, .attackPct = 125},
+        {.level = 7, .expToNext = 1500, .hpPct = 160, .attackPct = 130},
+        {.level = 8, .expToNext = 2000, .hpPct = 170, .attackPct = 135},
+        {.level = 9, .expToNext = 2600, .hpPct = 180, .attackPct = 140},
+        {.level = 10, .expToNext = 0, .hpPct = 200, .attackPct = 150},
+    }};
+
+    // 플레이어의 레벨 모델(Player 생성자 마지막 인자). 기본은 레벨 1·경험치 0 + 위 표.
+    [[nodiscard]] inline LevelModel TestLevel(const Common::LevelInfo start = Common::kStartLevel)
+    {
+        return LevelModel{start, kTestLevels};
     }
 }

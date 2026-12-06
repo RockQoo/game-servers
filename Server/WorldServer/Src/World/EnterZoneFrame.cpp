@@ -19,9 +19,9 @@ namespace
 
 void FitMailsInFrame(Common::W2ZEnterZone& packet, const Core::SessionId clientSessionId)
 {
-    // 머리·직업, 재화(종류 수 고정)와 가방(칸 수 상한, 300바이트 남짓)은 먼저 자리를 잡아두고, 남는 예산을 우편에 준다(우편 개수 uint16 포함).
+    // 머리·직업·레벨, 재화(종류 수 고정)와 가방(칸 수 상한, 300바이트 남짓)은 먼저 자리를 잡아두고, 남는 예산을 우편에 준다(우편 개수 uint16 포함).
     // 봉투(사람 단위, 18바이트)도 같은 프레임에 실리므로 그만큼 뺀다.
-    const size_t fixedBytes = SerializedBytes(packet.head, packet.characterClass, packet.currencies, packet.items) + sizeof(uint16_t)
+    const size_t fixedBytes = SerializedBytes(packet.head, packet.characterClass, packet.level, packet.currencies, packet.items) + sizeof(uint16_t)
         + Common::kPlayerStreamEnvelopeBytes;
     const size_t maxBodyBytes = Core::PacketHeader::MaxBodySize();
     const size_t mailBudget = fixedBytes < maxBodyBytes ? maxBodyBytes - fixedBytes : 0;

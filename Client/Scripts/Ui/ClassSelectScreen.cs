@@ -66,7 +66,7 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         }
 
         waitingSince_ = -1;
-        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name, out var characterClass))
+        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name, out var characterClass, out var level))
         {
             Fail("로그인 응답을 읽지 못했습니다");
             return;
@@ -79,9 +79,9 @@ public partial class ClassSelectScreen : Node, IPacketScreen
             return;
         }
 
-        Main.Log($"로그인 성공 playerId={playerId} name={name} class={characterClass} (새 캐릭터)");
+        Main.Log($"로그인 성공 playerId={playerId} name={name} class={characterClass} level={level.Level} exp={level.Exp} (새 캐릭터)");
         LoginScreen.SaveLogin(server_, name_);
-        main_.ShowWorld(new LoginInfo(playerId, name, characterClass));
+        main_.ShowWorld(new LoginInfo(playerId, name, characterClass, level));
     }
 
     public void OnLinkClosed(string reason) => main_.ShowLogin(reason);

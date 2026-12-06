@@ -62,7 +62,7 @@ public partial class LoginScreen : Node, IPacketScreen
         }
 
         waitingSince_ = -1;
-        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name, out var characterClass))
+        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name, out var characterClass, out var level))
         {
             Fail("로그인 응답을 읽지 못했습니다");
             return;
@@ -82,9 +82,9 @@ public partial class LoginScreen : Node, IPacketScreen
             return;
         }
 
-        Main.Log($"로그인 성공 playerId={playerId} name={name} class={characterClass}");
+        Main.Log($"로그인 성공 playerId={playerId} name={name} class={characterClass} level={level.Level} exp={level.Exp}");
         SaveLogin(server_.Text.Trim(), name_.Text.Trim());
-        main_.ShowWorld(new LoginInfo(playerId, name, characterClass));
+        main_.ShowWorld(new LoginInfo(playerId, name, characterClass, level));
     }
 
     /// <summary>다음 실행 때 채워 둘 서버·이름. 직업 선택 화면에서 입장해도 같이 남긴다.</summary>

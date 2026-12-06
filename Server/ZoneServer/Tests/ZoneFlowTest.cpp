@@ -10,6 +10,7 @@
 #include "Processor/ZoneMsg.h"
 #include "Processor/TickProcessor.h"
 #include "Processor/ZoneProcessor.h"
+#include "Task/ZoneUnitOfWork.h"
 #include "Unit/CombatComponent.h"
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
@@ -22,6 +23,7 @@
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 #include "Server/Core/Src/Base/RUID.h"
+#include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Core/Src/Pipeline/Message.h"
 
@@ -808,5 +810,274 @@ namespace
         EXPECT_TRUE(SawAppear(2, 1));
         EXPECT_EQ(GoldOf(EventsFor(2, PacketId::Z2CPlayerSnapshot).front().As<Common::Z2CPlayerSnapshot>()), 7)
             << "되돌아온 사람의 스냅샷은 살아 있는 값(3 + 4)이다";
+    }
+
+    // ── 5. 처치 경험치와 레벨(Docs/levels.html) ──────────────────────────────────
+    // 처치 즉시 지급과 같은 메시지(EZoneMsg::KillLoot)에 경험치가 실려 처치자 BASIC 이 PlayerLevel::GrantKillExp 로 넣는다.
+    // 표는 Data/levels.csv 와 같은 수치(TestClasses.h 의 kTestLevels): 1 -> 2 에 100, 2 -> 3 에 200 ... 10 이 최대.
+
+    class ZoneFlowLevelTest : public ZoneFlowKillLootTest
+    {
+    protected:
+        static constexpr std::string_view kLevelsCsv =
+            "level,exp_to_next,hp_pct,attack_pct\n"
+            "1,100,100,100\n2,200,110,105\n3,350,120,110\n4,550,130,115\n5,800,140,120\n"
+            "6,1100,150,125\n7,1500,160,130\n8,2000,170,135\n9,2600,180,140\n10,0,200,150\n";
+
+        ZoneFlowLevelTest()
+        {
+            // 입장 처리가 이 표로 LevelModel 을 세운다(ZoneProcessor::HandleEnterZone). 아직 아무도 입장하지 않았다.
+            GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
+                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
+                                   "zone,monster,count\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv, kLevelsCsv);
+        }
+
+        void EnterAt(const int64_t playerId, const float x, const float y, const Common::LevelInfo level)
+        {
+            ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, Common::W2ZEnterZone{
+                .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = x, .y = y},
+                .characterClass = Common::ECharacterClass::Knight,
+                .level = level,
+            }));
+        }
+
+        void KillExp(const int64_t playerId, const int32_t exp, std::vector<UnitId> loots = {})
+        {
+            ASSERT_NO_FATAL_FAILURE(GrantKillLoot(::KillLoot{.killer = Common::PlayerId{playerId}, .killerObject = Find(playerId),
+                                                             .loots = std::move(loots), .exp = exp}));
+        }
+
+        [[nodiscard]] static Common::LevelInfo LevelOf(const Common::TaskRecord& task)
+        {
+            Common::LevelInfo next{};
+            Common::LevelInfo prev{};
+            Core::ByteReader reader(task.payload);
+            reader >> next >> prev;
+            EXPECT_TRUE(reader.IsValid());
+            return next;
+        }
+    };
+
+    // 경험치만 늘었다: World 로 UoW 하나(LevelUpdate 태스크 하나), 클라이언트로 결과 하나(요청 번호 0). 레벨 업 통지는 없다.
+    TEST_F(ZoneFlowLevelTest, KillExpGoesToTheKillerInOneUnitOfWork)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(KillExp(1, 30));
+
+        EXPECT_EQ(Find(1)->GetLevel().Get(), (Common::LevelInfo{.level = 1, .exp = 30}));
+        const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
+        ASSERT_EQ(streams.size(), 1u);
+        const auto stream = streams[0].As<Common::Z2WUnitOfWorkStream>();
+        ASSERT_EQ(stream.tasks.size(), 1u);
+        EXPECT_EQ(stream.tasks[0].kind, static_cast<uint16_t>(Common::ETaskType::LevelUpdate));
+        EXPECT_EQ(LevelOf(stream.tasks[0]), (Common::LevelInfo{.level = 1, .exp = 30}));
+        const auto results = EventsFor(1, PacketId::Z2CTaskResult);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].As<Common::Z2CTaskResult>().requestPacketId, 0);
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CLevelUpNotify).empty());
+    }
+
+    // 레벨 업: 최대 HP 가 표의 백분율대로 늘고(기사 150 -> 165) 살아 있으면 가득 찬다. 둘레(나 포함)에 Z2CLevelUpNotify,
+    // 뒤에 시야에 들어온 사람은 출현 통지의 level 로 본다.
+    TEST_F(ZoneFlowLevelTest, LevelUpRaisesMaxHpHealsAndTellsTheWatchers)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 155.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(50, std::chrono::steady_clock::now());
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(KillExp(1, 120));
+
+        EXPECT_EQ(Find(1)->GetLevel().Get(), (Common::LevelInfo{.level = 2, .exp = 20}));
+        const auto hp = Find(1)->Get<CombatComponent>()->GetHpView();
+        EXPECT_EQ(hp.maxHp, 165);
+        EXPECT_EQ(hp.hp, 165) << "레벨 업은 가득 채운다";
+        for (const int64_t watcher : {1, 2})
+        {
+            const auto notifies = EventsFor(watcher, PacketId::Z2CLevelUpNotify);
+            ASSERT_EQ(notifies.size(), 1u) << watcher;
+            const auto notify = notifies[0].As<Common::Z2CLevelUpNotify>();
+            EXPECT_EQ(notify.unitId, UnitId{1});
+            EXPECT_EQ(notify.level, 2);
+            EXPECT_EQ(notify.hp, 165);
+            EXPECT_EQ(notify.maxHp, 165);
+        }
+        const auto ids = IdsFor(1);
+        const auto result = std::ranges::find(ids, PacketId::Z2CTaskResult);
+        const auto notify = std::ranges::find(ids, PacketId::Z2CLevelUpNotify);
+        EXPECT_LT(result - ids.begin(), notify - ids.begin()) << "커밋(결과)이 먼저, 통지는 그 뒤";
+
+        ASSERT_NO_FATAL_FAILURE(Enter(3, 158.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        bool sawLevel = false;
+        for (const auto& event : EventsFor(3, PacketId::Z2CUnitAppear))
+        {
+            for (const auto& info : event.As<Common::Z2CUnitAppear>().units)
+            {
+                if (info.unitId == UnitId{1})
+                {
+                    sawLevel = true;
+                    EXPECT_EQ(info.level, 2) << "출현 통지에 지금 레벨";
+                    EXPECT_EQ(info.maxHp, 165);
+                }
+            }
+        }
+        EXPECT_TRUE(sawLevel);
+    }
+
+    // 경험치와 룻은 따로 작업 단위 하나씩이고 경험치가 먼저다(룻 예외가 경험치를 되돌리지 않는다).
+    TEST_F(ZoneFlowLevelTest, ExpAndLootAreSeparateUnitsOfWorkExpFirst)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
+        const auto gold = AddLoot(151.0f, 50.0f, EItemType::None, 5);
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(KillExp(1, 10, {gold}));
+
+        const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
+        ASSERT_EQ(streams.size(), 2u);
+        EXPECT_EQ(streams[0].As<Common::Z2WUnitOfWorkStream>().tasks.at(0).kind, static_cast<uint16_t>(Common::ETaskType::LevelUpdate));
+        EXPECT_EQ(streams[1].As<Common::Z2WUnitOfWorkStream>().tasks.at(0).kind, static_cast<uint16_t>(Common::ETaskType::CurrencyUpdate));
+        EXPECT_EQ(Find(1)->GetWallet().Get(ECurrencyType::Gold), 5);
+    }
+
+    // 처치한 그 객체가 아니면(나갔다 같은 id 로 다시 들어옴) 경험치도 주지 않는다. 존 이동 중(얼림)도 주지 않는다.
+    TEST_F(ZoneFlowLevelTest, ReenteredOrCrossingKillerGetsNoExp)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
+        const auto oldObject = Find(1);
+        ASSERT_NO_FATAL_FAILURE(Leave(1, Common::ELeaveReason::Disconnect));
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
+        ASSERT_NE(Find(1), oldObject);
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(GrantKillLoot(::KillLoot{.killer = Common::PlayerId{1}, .killerObject = oldObject, .exp = 50}));
+        EXPECT_EQ(Find(1)->GetLevel().Get(), Common::kStartLevel) << "새 접속은 옛 처치의 경험치를 받지 않는다";
+        EXPECT_TRUE(_timeline.empty());
+
+        Find(1)->PrepareLeave(Common::ELeaveReason::Handoff);
+        ASSERT_TRUE(Find(1)->IsCrossingZone());
+        ASSERT_NO_FATAL_FAILURE(KillExp(1, 50));
+        EXPECT_EQ(Find(1)->GetLevel().Get(), Common::kStartLevel) << "존 이동 중엔 주지 않는다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
+    }
+
+    // 최대 레벨이면 작업 단위를 열지 않는다(아무것도 나가지 않는다).
+    TEST_F(ZoneFlowLevelTest, MaxLevelKillerSendsNothing)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 10, .exp = 0}));
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHpView().maxHp, 300) << "레벨 10 = 기사 150 x 200%";
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(KillExp(1, 500));
+
+        EXPECT_EQ(Find(1)->GetLevel().Get(), (Common::LevelInfo{.level = 10, .exp = 0}));
+        EXPECT_TRUE(_timeline.empty());
+    }
+
+    // 쓰러져 있어도 경험치는 받는다. 레벨이 올라도 HP 는 0 그대로(최대 HP 만 늘고), 통지의 hp 도 0.
+    TEST_F(ZoneFlowLevelTest, DeadKillerStillGetsExpButStaysDown)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 1, .exp = 90}));
+        ASSERT_NO_FATAL_FAILURE(Tick());   // 시야 격자에 들어간다(통지는 격자로 받는 사람을 고른다)
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100'000, std::chrono::steady_clock::now());
+        ASSERT_TRUE(Find(1)->IsDead());
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(KillExp(1, 10));
+
+        EXPECT_EQ(Find(1)->GetLevel().Get(), (Common::LevelInfo{.level = 2, .exp = 0}));
+        const auto hp = Find(1)->Get<CombatComponent>()->GetHpView();
+        EXPECT_EQ(hp.hp, 0);
+        EXPECT_EQ(hp.maxHp, 165);
+        const auto notifies = EventsFor(1, PacketId::Z2CLevelUpNotify);
+        ASSERT_EQ(notifies.size(), 1u);
+        EXPECT_EQ(notifies[0].As<Common::Z2CLevelUpNotify>().hp, 0);
+    }
+
+    // 작업 단위가 예외로 되돌려지면 레벨·경험치와 전투 칸(최대 HP·보이는 레벨)이 같이 돌아오고 World 로 아무것도 가지 않는다.
+    TEST_F(ZoneFlowLevelTest, RollbackRestoresTheLevelAndTheCombatSlot)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 1, .exp = 90}));
+        const auto player = Find(1);
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(30, std::chrono::steady_clock::now());
+        _timeline.clear();
+
+        EXPECT_THROW(
+            {
+                ZoneUnitOfWork unitOfWork(player.get());
+                ASSERT_EQ(player->GetLevel().AddExp(20, unitOfWork), 1);
+                (void)player->ApplyLevelStats(true);
+                throw std::runtime_error("커밋 전 예외");
+            },
+            std::runtime_error);
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(player->GetLevel().Get(), (Common::LevelInfo{.level = 1, .exp = 90}));
+        const auto hp = player->Get<CombatComponent>()->GetHpView();
+        EXPECT_EQ(hp.maxHp, 150);
+        EXPECT_EQ(hp.hp, 150) << "되돌리기는 최대 HP 를 줄이며 넘친 HP 만 깎는다(채운 HP 는 남는다)";
+        EXPECT_EQ(player->Get<CombatComponent>()->GetAppearView().level, 1);
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
+    }
+
+    // 실제 처치(Resolve): 몬스터의 exp 가 처치 묶음에 실린다. 룻 즉시 지급을 꺼도(off) 경험치는 넘어간다.
+    TEST_F(ZoneFlowLevelTest, RealKillOffersTheMonsterExpEvenWithLootGrantOff)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
+        _zone->SetKillLootGrant(EKillLootGrant::Off);
+        static constexpr MonsterSpec kExpMonster{.dropGold = 6, .dropItem = EItemType::None, .exp = 40};
+        const UnitId monsterId{Core::Ruid::Create()};
+        const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kExpMonster);
+        _zone->Units().AddUnit(monster);
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        const auto player = Find(1);
+        const auto now = std::chrono::steady_clock::now();
+        (void)monster->Get<CombatComponent>().WLock()->TakeDamage(kExpMonster.maxHp - 1, now);
+        const auto& slash = player->GetClassSpec().BasicAttack();
+        ASSERT_TRUE(_zone->Combat().Request(*player, monsterId, slash.id, slash, now));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        ASSERT_TRUE(monster->IsDead());
+
+        auto killLoots = _zone->TakeKillLoots();
+        ASSERT_EQ(killLoots.size(), 1u);
+        EXPECT_TRUE(killLoots[0].loots.empty()) << "룻은 끔 -> 바닥";
+        EXPECT_EQ(killLoots[0].exp, 40);
+        ASSERT_NO_FATAL_FAILURE(GrantKillLoot(std::move(killLoots[0])));
+        EXPECT_EQ(player->GetLevel().Get(), (Common::LevelInfo{.level = 1, .exp = 40}));
+    }
+
+    // 기술 피해는 레벨의 attack_pct 를 곱한다(레벨 5 = 120%: 베기 20 -> 24). 입장 스냅샷은 레벨·경험치를 싣는다.
+    TEST_F(ZoneFlowLevelTest, AttackDamageScalesWithTheLevelAndSnapshotCarriesIt)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 5, .exp = 77}));
+        const auto snapshots = EventsFor(1, PacketId::Z2CPlayerSnapshot);
+        ASSERT_EQ(snapshots.size(), 1u);
+        EXPECT_EQ(snapshots[0].As<Common::Z2CPlayerSnapshot>().level, (Common::LevelInfo{.level = 5, .exp = 77}));
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHpView().maxHp, 210) << "기사 150 x 140%";
+
+        const UnitId monsterId{Core::Ruid::Create()};
+        _zone->Units().AddUnit(std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kMonsterSpec));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZAttack,
+                                          Common::ToBytes(Common::C2ZAttack{.target = monsterId, .skill = TestSupport::kMeleeSkill})));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+
+        bool sawHit = false;
+        for (const auto& event : EventsFor(1, PacketId::Z2CAttackNotify))
+        {
+            const auto notify = event.As<Common::Z2CAttackNotify>();
+            if (notify.attacker == UnitId{1})
+            {
+                sawHit = true;
+                EXPECT_EQ(notify.damage, 24);
+            }
+        }
+        EXPECT_TRUE(sawHit);
     }
 }

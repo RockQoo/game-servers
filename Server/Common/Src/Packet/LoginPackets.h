@@ -4,6 +4,7 @@
 #include "Server/Common/Src/ContentLimit.h"
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/Ids.h"
+#include "Server/Common/Src/LevelInfo.h"
 #include "Server/Common/Src/PacketId.h"
 
 #include "Server/Core/Src/Packet/ByteReader.h"
@@ -38,10 +39,11 @@ namespace Common
         int64_t playerId{};
         std::string playerName;
         ECharacterClass characterClass{};   // 그 계정의 직업(DB players.class_id). 클라이언트가 HP·기본 공격·모델을 고른다
+        LevelInfo level;                    // 그 계정의 레벨·경험치(DB players.level·exp). 실패면 기본값(1, 0)
 
         // 받는 쪽은 서버가 아니라 클라이언트다. 실패면 playerId 는 0 이고 이름이 비고 직업은 None 으로 온다 -- errorCode 로만 판정할 것.
         // errorCode 는 밑바탕이 int32 라 4바이트로 실린다.
-        SERIALIZE_FIELDS(errorCode, playerId, playerName, characterClass)
+        SERIALIZE_FIELDS(errorCode, playerId, playerName, characterClass, level)
     };
 
     // 클라이언트가 붙었다/끊겼다. **보내는 건 GatewayServer 프로세스**라 C2W 가 아니라 G2W 다

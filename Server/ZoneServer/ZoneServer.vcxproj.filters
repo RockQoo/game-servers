@@ -100,6 +100,9 @@
     <ClInclude Include="Src\Data\ClassTable.h">
       <Filter>Data</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Data\LevelTable.h">
+      <Filter>Data</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Data\SkillTable.h">
       <Filter>Data</Filter>
     </ClInclude>
@@ -134,6 +137,15 @@
       <Filter>Zone</Filter>
     </ClInclude>
     <ClInclude Include="Src\Player\PlayerLoot.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Player\PlayerLevel.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Player\LevelModel.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Player\LevelSpec.h">
       <Filter>Player</Filter>
     </ClInclude>
     <ClInclude Include="Src\Player\BagModel.h">
@@ -223,6 +235,9 @@
     <ClCompile Include="Src\Data\ClassTable.cpp">
       <Filter>Data</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Data\LevelTable.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Data\SkillTable.cpp">
       <Filter>Data</Filter>
     </ClCompile>
@@ -245,6 +260,12 @@
       <Filter>Zone</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\PlayerLoot.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Player\PlayerLevel.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Player\LevelModel.cpp">
       <Filter>Player</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\BagModel.cpp">

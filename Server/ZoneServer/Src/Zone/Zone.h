@@ -35,13 +35,15 @@ struct ZoneCrossing final
     float y{};
 };
 
-// 처치자에게 바로 넣어 줄 룻 하나 묶음(몬스터 한 마리). TICK 이 모아 처치자의 BASIC 레인으로 넘긴다(EZoneMsg::KillLoot).
+// 처치자에게 바로 넣어 줄 룻 하나 묶음과 경험치(몬스터 한 마리). TICK 이 모아 처치자의 BASIC 레인으로 넘긴다(EZoneMsg::KillLoot).
+// 룻은 설정(loot.kill_grant)을 따르고 비어 있을 수 있다. 경험치는 설정과 상관없이 늘 실린다(Docs/levels.html).
 // killerObject 는 처치한 그 객체다 -- 모은 뒤 처치자가 나갔다가 같은 id 로 다시 들어오면 새 객체는 받지 않는다(리뷰 R3, 시전의 casterObject 와 같다).
 struct KillLoot final
 {
     Common::PlayerId killer{};
     std::weak_ptr<Player> killerObject;
     std::vector<Common::UnitId> loots;
+    int32_t exp{};   // 그 몬스터의 경험치(monsters.csv exp)
 };
 
 // **World 링크를 존이 소유한다.** 연결이 zoneId 하나당 하나라, "이 유닛의 변경을 어디로
@@ -269,8 +271,10 @@ public:
     // **TICK 레인(Resolve).** 몬스터가 죽어 떨어진 룻을 처치자에게 바로 넣어 줄지 정해 모은다. 넣지 않는 경우(룻은 바닥에 그대로):
     // 설정이 끔(또는 반사만인데 평소 처치), 처치자가 이 존 플레이어가 아님(몬스터·떠난 사람), 옆 존이 판정한 타격(Incoming --
     // 처치자의 지갑·가방이 다른 존 프로세스에 있다). 실제로 넣는 것은 처치자의 BASIC 레인(PlayerLoot::GrantKillLoot)이다.
+    // exp(그 몬스터의 경험치)는 같은 묶음에 실어 같은 길로 보낸다 -- 설정과 상관없이, 처치자가 이 존 플레이어이고 길이 Local 일 때만
+    // (지급은 PlayerLevel::GrantKillExp). 룻이 설정으로 빠져도 경험치가 있으면 묶음을 보낸다.
     void OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,
-                       std::vector<Common::UnitId>&& loots);
+                       std::vector<Common::UnitId>&& loots, const int32_t exp = 0);
 
     // **TICK 레인.** 틱 끝에 TickProcessor 가 걷어 가 처치자마다 BASIC 레인으로 넘긴다(테스트는 직접 걷는다). 걷으면 통이 빈다.
     [[nodiscard]] std::vector<KillLoot> TakeKillLoots() { return std::exchange(_killLoots, {}); }
@@ -360,4 +364,5 @@ private:
     EKillLootGrant _killLootGrant{EKillLootGrant::All};
     std::vector<KillLoot> _killLoots;
     uint64_t _killLootOffered{};
+    uint64_t _killExpOffered{};   // 경험치를 실어 넘긴 처치 수(10초 로그 KillExpOffered). TICK 만
 };
