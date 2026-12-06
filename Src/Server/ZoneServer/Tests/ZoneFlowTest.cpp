@@ -309,7 +309,7 @@ namespace
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
             ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Common::MailInfo{Common::MailId{}, std::string(70000, 'T'), "b", 1, 2},
-                                                                unitOfWork),
+                                                                ZoneLimits{}.maxMailCount, unitOfWork),
                       EErrorCode::Success);
         }
         ASSERT_NO_FATAL_FAILURE(Drain());
@@ -408,7 +408,7 @@ namespace
                                    .characterClass = Common::ECharacterClass::Knight};
         for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
         {
-            enter.items.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(7000 + index)}, EItemType::Feather, Common::kMaxItemStack});
+            enter.items.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(7000 + index)}, EItemType::Feather, ZoneLimits{}.maxItemStack});
         }
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, enter));
         // 처치자에게서 멀리 떨어진 룻(즉시 지급은 거리를 보지 않는다).

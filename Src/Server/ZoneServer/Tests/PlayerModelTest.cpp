@@ -98,12 +98,12 @@ namespace
                                                     });
         {
             ZoneUnitOfWork unitOfWork(player.get());
-            ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Common::MailInfo{{}, "new", "mail", 1, 9'999'999'999}, unitOfWork),
+            ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Common::MailInfo{{}, "new", "mail", 1, 9'999'999'999}, ZoneLimits{}.maxMailCount, unitOfWork),
                       EErrorCode::Success);
             ASSERT_EQ(player->Get<MailModel>().WLock()->RemoveMail(kept.mailId, unitOfWork, false), EErrorCode::Success);
             ASSERT_EQ(player->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 50, unitOfWork), EErrorCode::Success);
-            ASSERT_EQ(player->Get<BagModel>().AddItem(EItemType::Fur, 3, unitOfWork), EErrorCode::Success);    // 있던 묶음 2 -> 5
-            ASSERT_EQ(player->Get<BagModel>().AddItem(EItemType::Claw, 1, unitOfWork), EErrorCode::Success);   // 새 묶음
+            ASSERT_EQ(player->Get<BagModel>().AddItem(EItemType::Fur, 3, ZoneLimits{}.maxItemStack, unitOfWork), EErrorCode::Success);    // 있던 묶음 2 -> 5
+            ASSERT_EQ(player->Get<BagModel>().AddItem(EItemType::Claw, 1, ZoneLimits{}.maxItemStack, unitOfWork), EErrorCode::Success);   // 새 묶음
             player->Get<LevelModel>().SetLevel(Common::LevelInfo{.level = 2, .exp = 0}, unitOfWork);
 
             for (const auto type : {Common::ETaskType::MailAdd, Common::ETaskType::MailDel, Common::ETaskType::CurrencyUpdate,

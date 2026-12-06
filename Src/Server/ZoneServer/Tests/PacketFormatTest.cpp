@@ -413,7 +413,7 @@ namespace
     // 사람 단위 봉투 안에서 한 프레임에 든다. 한 통 더면 넘는다(그래서 나눠 보낸다).
     TEST(PacketFormatTest, MailTaskLimitFitsOneFrame)
     {
-        const MailInfo full{MailId{1}, std::string(kMaxMailTitleBytes, 'T'), std::string(kMaxMailBodyBytes, 'B'), 1, 2};
+        const MailInfo full{MailId{1}, std::string(MailInfo::kMaxTitleBytes, 'T'), std::string(MailInfo::kMaxBodyBytes, 'B'), 1, 2};
         EXPECT_EQ(Bytes(full).size(), kMaxMailInfoBytes);
         const auto worst = MakeTaskRecord(MailDelTask(full, full)).value();
         Core::ByteWriter one;
@@ -526,8 +526,8 @@ namespace
         Z2CPlayerSnapshot snapshot{.currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = 1}}};
         for (int64_t id = 100; id >= 1; --id)   // 최신부터(MailModel::Snapshot 순서)
         {
-            snapshot.mails.push_back(MailInfo{.mailId = MailId{id}, .title = std::string(kMaxMailTitleBytes, 'x'),
-                                              .body = std::string(kMaxMailBodyBytes, 'y'), .sendUt = 1, .endUt = 2});
+            snapshot.mails.push_back(MailInfo{.mailId = MailId{id}, .title = std::string(MailInfo::kMaxTitleBytes, 'x'),
+                                              .body = std::string(MailInfo::kMaxBodyBytes, 'y'), .sendUt = 1, .endUt = 2});
         }
 
         FitSnapshotMails(snapshot);

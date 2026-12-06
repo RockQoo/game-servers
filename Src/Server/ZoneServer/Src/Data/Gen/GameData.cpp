@@ -130,6 +130,7 @@ void ZoneTable::Load(const Core::CsvFile& file)
         row.column = static_cast<int32_t>(line.Int("column", 0, 63));
         row.row = static_cast<int32_t>(line.Int("row", 0, 63));
         row.size = line.Float("size", Common::kAoiCellSize, 10000.0f);
+        row.maxMonsters = !file.HasColumn("max_monsters") ? 64 : static_cast<int32_t>(line.Int("max_monsters", 1, 10000));
         if (FindRow(row.id) != nullptr)
         {
             Fail(std::format("{} 존 {} 이 겹친다", line.Where("id"), row.id.Value()));
@@ -219,7 +220,7 @@ void SpawnTable::Load(const Core::CsvFile& file)
         SpawnRow row{};
         row.zone = Common::ZoneId{static_cast<uint32_t>(line.Int("zone", 1, 10000))};
         row.monster = static_cast<uint8_t>(line.Int("monster", 1, 255));
-        row.count = static_cast<int32_t>(line.Int("count", 1, 64));
+        row.count = static_cast<int32_t>(line.Int("count", 1, 10000));
         row.x = OptionalText(file, line, "x").empty() && OptionalText(file, line, "y").empty() ? std::optional<float>{} : std::optional<float>{line.Float("x", 0.0f, 100000.0f)};
         row.y = OptionalText(file, line, "y").empty() && OptionalText(file, line, "x").empty() ? std::optional<float>{} : std::optional<float>{line.Float("y", 0.0f, 100000.0f)};
         row.radius = OptionalText(file, line, "radius").empty() ? std::optional<float>{} : std::optional<float>{line.Float("radius", 0.0f, 100.0f)};

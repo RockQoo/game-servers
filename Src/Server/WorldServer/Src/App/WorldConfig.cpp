@@ -49,6 +49,17 @@ WorldConfig LoadConfig(const std::string& path)
     config.statsDumpInterval =
         file.GetMilliseconds("intervals.stats_dump_ms", config.statsDumpInterval);
 
+    config.dbMaxAttempts = static_cast<int32_t>(file.GetInt64("db.max_attempts", config.dbMaxAttempts, 1, 10));
+
+    // 이름 글자 수는 DB 컬럼(NVARCHAR(32))보다 크게 잡으면 SP 가 조용히 잘라 다른 이름이 같은 계정이 되므로 32 가 상한이다.
+    auto& login = config.login;
+    login.maxNameBytes = static_cast<size_t>(
+        file.GetInt64("login.max_name_bytes", static_cast<int64_t>(login.maxNameBytes), 1, 4096));
+    login.maxNameChars = static_cast<size_t>(
+        file.GetInt64("login.max_name_chars", static_cast<int64_t>(login.maxNameChars), 1, 32));
+    login.maxPasswordBytes = static_cast<size_t>(
+        file.GetInt64("login.max_password_bytes", static_cast<int64_t>(login.maxPasswordBytes), 1, 4096));
+
     file.WarnUnusedKeys();
 
     // **연결 문자열은 설정 파일이 아니라 환경 변수로 덮는다.** Src/Server/Config/*.cfg 는 저장소에

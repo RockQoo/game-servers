@@ -95,6 +95,13 @@ tables:
         min: AoiCellSize
         max: 10000
         doc: 한 변 길이(월드 단위). 모든 존이 같고 시야 칸의 배수
+      - name: max_monsters
+        type: int32
+        cs: false
+        min: 1
+        max: 10000
+        default: 64
+        doc: 이 존에 세울 수 있는 몬스터 수(spawns.csv 합계, 서버만). 넘으면 입장 지점이 덮인다. zone.cfg spawn.scale 이 1 보다 크면 보지 않는다
 
   - name: monsters
     csv: monsters.csv
@@ -225,8 +232,8 @@ tables:
       - name: count
         type: int32
         min: 1
-        max: 64
-        doc: 세울 수(존 하나 합계도 64 까지 -- PostLoad)
+        max: 10000
+        doc: 세울 수(존 하나 합계는 zones.csv max_monsters 까지 -- PostLoad)
       - name: x
         type: float
         min: 0

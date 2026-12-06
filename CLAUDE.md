@@ -12,7 +12,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Src/Server/Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `Src/Server/Config/` | 서버 설정(빌드 후 실행 파일 옆 `config/`로 복사) |
 | `Shared/Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`·`levels.csv`). 서버(빌드가 `.out/bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
-| `Scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
+| `Scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
 | `Src/Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Src/Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
@@ -150,7 +150,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
-  `Shared/Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). x·y를 적은 줄은 정해진 자리다:
+  `Shared/Data/spawns.csv`(존마다 종류·마리 수, 존 하나 합계는 `zones.csv` `max_monsters`까지 -- `zone.cfg` `spawn.scale`이 1보다 크면 마리 수에 배수를 곱하고 상한은 보지 않는다, `BuildZoneSpawnList`)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). x·y를 적은 줄은 정해진 자리다:
   count 1이면 그 점에 한 마리(radius를 적으면 로드 오류), count 2 이상이면 `radius`(필수) 원 위에 고르게(몰이 스폰), `respawn_ms`는 그 자리들만의 부활 시간(비우면 기본 5초, 격자 줄에 적으면 로드 오류). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
   **데이터 테이블은 전역 GameData 하나, Load → PostLoad 두 단계다**(2026-12-05 사용자 결정, CSV를 읽는 곳은 모두 이 모양):
   서버 `Data/GameData::Load(dir)`, 클라이언트·StressBot `GameData.Load(dir)`(C# `GameClient.Net.GameData`)를 화면·네트워크보다
@@ -188,12 +188,13 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   확률(30%)로 아이템 룻 하나를 `Loot` 유닛(`EUnitKind::Loot`, 칸 `LootComponent`, variant 0 = 골드 / 그 밖 = `EItemType`)으로
   떨어뜨리고 30초 뒤 치운다. 줍기는 `C2ZPickup` → `PlayerLoot`(BASIC): 거리(`kPickupRange`) → 룻 칸 쓰기 잠금 안에서
   `IsTaken` 확인 → 지갑(골드) 또는 가방(아이템)에 넣기 → 성공했을 때만 `MarkTaken` + `RemoveUnit`. 시간 초과도 같은 잠금으로
-  표시하므로 한 명만 이긴다. 가방은 `Player/BagModel`(BASIC 전용, 잠금 없음, 칸 `kMaxBagSlots`, 묶음 `kMaxItemStack`): **itemId(RUID)는
+  표시하므로 한 명만 이긴다. 가방은 `Player/BagModel`(BASIC 전용, 잠금 없음, 칸 `kMaxBagSlots`, 묶음 `zone.cfg` `bag.max_stack`): **itemId(RUID)는
   묶음이 처음 생길 때만** 발급(`ItemAdd` 태스크), 같은 종류는 개수만 바뀐다(`ItemCount` 태스크, 같은 묶음 `ItemInfo`의 새·이전 값). World `ItemCache` →
   `usp_items_upsert`(`Src/Server/Sql/items.sql`), 로그인 적재 `usp_players_load`의 ③ 집합, 입장 패킷 `W2ZEnterZone::items`.
   결과는 `Z2CTaskResult`로 클라이언트에 가고, 클라이언트는 태스크를 그대로 적용해 골드·가방을 표시한다.
 - **사냥터 몰이**(2026-12-06, `Docs/farming.html`): 두 직업 키 4 = 반사 처치(skills.csv `self` 모양 + `effect`·`duration_ms` 열, 15초 켜짐/30초 쿨다운). 켜져 있으면 이 존(Local) 몬스터 타격은 0으로 막고 때린 몬스터가 죽는다(PvP·경계 너머 Incoming 제외, 켜짐은 `Z2CSkillNotify` EffectStart).
   처치 즉시 지급(`zone.cfg` `loot.kill_grant` = all 기본·reflect·off): 룻은 그대로 떨어지고 TICK이 `EZoneMsg::KillLoot`로 처치자 BASIC에 넘겨 줍기와 같은 `PlayerLoot::TakeLoot`로 룻 하나마다 작업 단위 하나(요청 번호 0, 뒤 룻 예외가 앞 룻을 되돌리지 않게), 가방이 차면 바닥에 남는다. 처치자가 다른 존이거나 모은 뒤 나갔다 다시 들어왔으면(메시지의 처치자 객체와 다름) 바닥. 쓰러진 사람은 반사하지 않는다(생존·반사를 `GetReflectView` 한 잠금으로). classes.csv 첫 칸(기본 공격)에 self 기술은 로드 오류. 사냥터는 `spawns.csv` `radius`·`respawn_ms` 줄(존 1 월드 (40,360) 둘레 24마리, 1초 부활).
+- **설정으로 뺀 상한**(2026-12-06): 하드코딩 상수였던 값은 설정·데이터가 원본이다. Zone `zone.cfg`: `move.max_step`(이동 한 번 거리)·`mail.max_count`·`mail.duration_min_sec`/`duration_max_sec`·`bag.max_stack`(묶음 개수)·`spawn.scale`(몬스터 배수). 상한 묶음은 `App/ZoneDef.h` `ZoneLimits`(기본값은 여기에만, 옮기기 전 상수와 같다 -- `CodeGenSnapshotTest`)이고 `ZoneConfig::limits` → `Zone::SetLimits` → 핸들러가 `context.zone.GetLimits()`에서 꺼내 모델 함수에 인자로 준다(`MailModel::AddMail(info, maxCount, uow)`·`BagModel::AddItem(type, count, maxStack, uow)`). World `world.cfg`: `db.max_attempts`(DbProcessor 생성자)·`login.max_name_bytes`/`max_name_chars`/`max_password_bytes`(`App/WorldConfig.h` `LoginLimits` → LoginProcessor 생성자, 글자 수는 DB 컬럼 NVARCHAR(32) 때문에 32가 상한). 존마다 몬스터 상한은 `zones.csv` `max_monsters`(서버만). 우편 제목·본문 바이트는 `info.yml` MailInfo 의 문자열 `max`(→ `Common::MailInfo::kMaxTitleBytes`·`kMaxBodyBytes`, C# `Packets.MailInfo.MaxTitleBytes`). 설정 정수는 `ConfigFile::GetInt64(키, 기본, 최소, 최대)`로 읽는다(범위 밖은 기동 멈춤).
 - **경험치·레벨**(2026-12-06, `Docs/levels.html`): 수치는 `Shared/Data/levels.csv`(레벨마다 exp_to_next·hp_pct·attack_pct, 직업 공통 백분율, 마지막 줄만 exp_to_next 0 = 최대, 서버 `Data/LevelTable`·클라이언트·봇 `Net/LevelTable.cs`), 몬스터 경험치는 `monsters.csv` `exp`. 처치 즉시 지급과 같은 `EZoneMsg::KillLoot`에 `exp`를 실어(룻 설정과 무관, Local 처치자만) 처치자 BASIC이 객체 확인 뒤 `PlayerLevel::GrantKillExp`로 룻보다 먼저 작업 단위 하나(`LevelUpdate` 0x0401) → World `LevelCache` → `usp_players_level_update`.
   `LevelModel`은 BASIC 전용(잠금 없음), 둘레에 보이는 레벨·최대 HP는 전투 칸 사본(`PlayerLevel::ApplyLevelStats` → `CombatComponent::ApplyLevel` 한 줄). 레벨 업: 살아 있으면 새 최대 HP로 가득, 쓰러져 있으면 0 그대로, 최대 레벨은 exp 0에서 멈춤, 공격 백분율은 플레이어 기술 피해에만. 패킷: `W2CLogin`·`W2ZEnterZone`·`Z2CPlayerSnapshot`에 `LevelInfo`, `UnitAppearInfo` 끝 `level`(27바이트), `Z2CLevelUpNotify`(1015, NotifyVisible).
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).

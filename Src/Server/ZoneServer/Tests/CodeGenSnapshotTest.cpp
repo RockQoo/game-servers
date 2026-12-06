@@ -10,6 +10,7 @@
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/TaskKind.h"
+#include "App/ZoneDef.h"
 #include "Zone/AoiGrid.h"
 
 // CodeGen(Shared/Schema/*.yml → Src/Server/Common/Gen) 1단계에서 손 정의를 생성물로 바꿀 때 **값이 하나도 달라지지 않았는지** 컴파일 때 본다.
@@ -100,7 +101,11 @@ namespace
     static_assert(kClientLagSlack == 30.0f * 0.05f);
     static_assert(kMaxPlayerAttackRange == 25.0f - 3.0f - 30.0f * 0.05f && kMaxPlayerAttackRange == 20.5f);
     static_assert(std::is_same_v<decltype(AoiGrid::kCellSize), const float> && AoiGrid::kCellSize == 25.0f);
-    static_assert(kMaxItemStack == 999 && kPlayerRespawnMs == 3000);   // 손에 남은 상수(옮기지 않음)도 그대로
+    static_assert(kPlayerRespawnMs == 3000);   // 손에 남은 상수(옮기지 않음)도 그대로
+    static_assert(MailInfo::kMaxTitleBytes == 128 && MailInfo::kMaxBodyBytes == 1024 && kMaxMailInfoBytes == 1180);   // info.yml 로 옮긴 우편 상한
+    // zone.cfg 로 옮긴 상한의 기본값(설정이 없을 때·테스트)이 옮기기 전 상수와 같다.
+    static_assert(ZoneLimits{}.maxMoveStep == 100.0f && ZoneLimits{}.maxMailCount == 100 && ZoneLimits{}.maxItemStack == 999);
+    static_assert(ZoneLimits{}.mailDurationMinSec == 1 && ZoneLimits{}.mailDurationMaxSec == 365LL * 24 * 60 * 60);
 }
 
 TEST(CodeGenSnapshotTest, GeneratedValuesMatchHandWrittenOnes)

@@ -28,7 +28,7 @@ BagModel::BagModel(std::vector<Common::ItemInfo>&& initial)
 {
 }
 
-EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, Core::UnitOfWork& unitOfWork)
+EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, const int32_t maxStack, Core::UnitOfWork& unitOfWork)
 {
     if (!IsKnownItemType(itemType))
     {
@@ -45,11 +45,11 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, Core
     {
         if (stack.itemType == itemType)
         {
-            room += Common::kMaxItemStack - stack.count;
+            room += maxStack - stack.count;
         }
     }
     const int64_t overflow = std::max<int64_t>(count - room, 0);
-    const auto newStacks = static_cast<size_t>((overflow + Common::kMaxItemStack - 1) / Common::kMaxItemStack);
+    const auto newStacks = static_cast<size_t>((overflow + maxStack - 1) / maxStack);
     if (_stacks.size() + newStacks > Common::kMaxBagSlots)
     {
         return EErrorCode::BagFull;
@@ -63,13 +63,13 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, Core
         {
             break;
         }
-        if (stack.itemType != itemType || stack.count >= Common::kMaxItemStack)
+        if (stack.itemType != itemType || stack.count >= maxStack)
         {
             continue;
         }
 
         const int32_t prevCount = stack.count;
-        const int32_t put = std::min(left, Common::kMaxItemStack - prevCount);
+        const int32_t put = std::min(left, maxStack - prevCount);
         stack.count += put;
         left -= put;
         unitOfWork.AddTask<Common::ItemCountTask>(stack, Common::ItemInfo{stack.itemId, itemType, prevCount});
@@ -78,7 +78,7 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, Core
     // 남은 것은 새 묶음으로. **itemId 는 여기서만 발급한다.**
     while (left > 0)
     {
-        const int32_t put = std::min(left, Common::kMaxItemStack);
+        const int32_t put = std::min(left, maxStack);
         const Common::ItemInfo stack{Common::ItemId{Core::Ruid::Create()}, itemType, put};
         _stacks.push_back(stack);
         left -= put;

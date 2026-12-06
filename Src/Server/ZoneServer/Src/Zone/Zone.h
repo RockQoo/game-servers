@@ -270,6 +270,12 @@ public:
     // 틱이 끝난 뒤 TICK 레인이 한 번에 걷어간다. 걷어가면 통이 빈다.
     [[nodiscard]] std::vector<ZoneCrossing> TakeCrossings();
 
+    // ── 요청·모델 상한 ── zone.cfg move.max_step·mail.*·bag.max_stack(App/ZoneDef.h ZoneLimits)
+    //
+    // 존이 뜰 때 한 번(레인 시작 전). 뒤로는 읽기만 하므로 여러 레인이 잠금 없이 읽는다.
+    void SetLimits(const ZoneLimits& limits) noexcept { _limits = limits; }
+    [[nodiscard]] const ZoneLimits& GetLimits() const noexcept { return _limits; }
+
     // ── 처치 즉시 지급 ── Docs/farming.html
     //
     // 존이 뜰 때 한 번(레인 시작 전).
@@ -376,6 +382,9 @@ private:
     uint64_t _unreadableGhostNotifies{};   // UpdateAoi(TICK)가 센다
     void LogBoundaryHits();
     void LogCasts();   // 10초마다 시전 시작·쏨·취소 수, 반사 처치·즉시 지급 제안 수(0 이 아닐 때만)
+
+    // 요청·모델 상한. 존이 뜰 때만 쓰고 뒤로는 읽기만 한다.
+    ZoneLimits _limits{};
 
     // 처치 즉시 지급. TICK 레인만 쓴다.
     EKillLootGrant _killLootGrant{EKillLootGrant::All};

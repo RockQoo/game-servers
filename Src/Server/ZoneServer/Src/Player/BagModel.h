@@ -31,9 +31,9 @@ public:
     // 도로 DB 에 쓰고 클라이언트에 "주웠다"고 알리게 된다(MailModel 생성자와 같은 이유).
     explicit BagModel(std::vector<Common::ItemInfo>&& initial);
 
-    // count 개를 넣는다. 덜 찬 묶음부터 채우고 남으면 새 묶음을 만든다. 실패하면 **아무것도 바꾸지 않는다** --
+    // count 개를 넣는다. 덜 찬 묶음부터 채우고(묶음 하나 maxStack 까지, zone.cfg bag.max_stack -- 호출부가 Zone::GetLimits 에서 꺼내 준다) 남으면 새 묶음을 만든다. 실패하면 **아무것도 바꾸지 않는다** --
     // 칸이 모자라는지를 먼저 계산하고 나서 바꾼다(반쯤 들어간 채 실패하면 롤백이 할 일이 생긴다).
-    [[nodiscard]] EErrorCode AddItem(const EItemType itemType, const int32_t count, Core::UnitOfWork& unitOfWork);
+    [[nodiscard]] EErrorCode AddItem(const EItemType itemType, const int32_t count, const int32_t maxStack, Core::UnitOfWork& unitOfWork);
 
     // ── 롤백 전용 ── 정상 경로가 남긴 태스크를 거꾸로 적용한다. 태스크는 받은 통(RollbackUnitOfWork)이 버린다.
 

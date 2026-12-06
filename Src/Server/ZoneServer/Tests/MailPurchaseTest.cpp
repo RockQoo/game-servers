@@ -53,7 +53,7 @@ namespace
             const auto payload = Common::ToBytes(Common::C2ZMailBuy{
                 .title = "산 우편",
                 .body = "본문",
-                .durationSec = Common::kMinMailDurationSec,
+                .durationSec = ZoneLimits{}.mailDurationMinSec,
                 .price = price,
             });
             _dispatcher.Dispatch(PacketId::C2ZMailBuy, PlayerContext{player, _zone, PacketId::C2ZMailBuy, payload},
@@ -122,7 +122,7 @@ namespace
     TEST_F(MailPurchaseTest, FullMailboxIsRejectedAndGoldIsKept)
     {
         std::vector<Common::MailInfo> mails;
-        for (const auto index : std::views::iota(size_t{0}, Common::kMaxMailCount))
+        for (const auto index : std::views::iota(size_t{0}, ZoneLimits{}.maxMailCount))
         {
             mails.push_back(Common::MailInfo{Common::MailId{static_cast<int64_t>(index + 1)}, "t", "b", 1,
                                              9'999'999'999});
@@ -131,7 +131,7 @@ namespace
 
         Buy(*player);
 
-        EXPECT_EQ(MailCount(*player), Common::kMaxMailCount);
+        EXPECT_EQ(MailCount(*player), ZoneLimits{}.maxMailCount);
         EXPECT_EQ(Gold(*player), 1000) << "우편을 못 넣었으면 골드도 깎지 않는다";
     }
 
@@ -254,7 +254,7 @@ namespace
     {
         constexpr size_t kExpired = Common::kMaxMailTasksPerUnitOfWork + 1;
         constexpr size_t kNotExpired = Common::kMaxMailTasksPerUnitOfWork * 15;
-        static_assert(kExpired + kNotExpired <= Common::kMaxMailCount);
+        static_assert(kExpired + kNotExpired <= ZoneLimits{}.maxMailCount);
         constexpr int64_t kLaterUt = kNowUt + 100;
 
         for (const bool expiredFirst : {true, false})

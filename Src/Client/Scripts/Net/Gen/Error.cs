@@ -28,11 +28,11 @@ public enum ErrorCode : int
     MailNotFound = 100,
     /// <summary>배정하려는 mailId 가 이미 우편함에 있음(id 발급 버그 신호)</summary>
     MailAlreadyExists = 101,
-    /// <summary>우편함이 상한(Common::kMaxMailCount)에 도달함</summary>
+    /// <summary>우편함이 상한(zone.cfg mail.max_count)에 도달함</summary>
     MailBoxFull = 103,
-    /// <summary>제목/본문이 상한을 넘음(ContentLimit.h -- DB 컬럼과 짝)</summary>
+    /// <summary>제목/본문이 상한을 넘음(info.yml MailInfo 의 max -- DB 컬럼과 짝)</summary>
     MailTextTooLong = 104,
-    /// <summary>유효 기간이 [kMinMailDurationSec, kMaxMailDurationSec] 밖</summary>
+    /// <summary>유효 기간이 [mail.duration_min_sec, mail.duration_max_sec](zone.cfg) 밖</summary>
     MailInvalidDuration = 105,
     /// <summary>요청 가격이 서버가 정한 우편 가격과 다름</summary>
     MailPriceMismatch = 106,

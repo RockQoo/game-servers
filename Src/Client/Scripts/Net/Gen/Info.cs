@@ -22,6 +22,14 @@ public static partial class Packets
     /// <param name="EndUt">만료 시각(유닉스 초)</param>
     public readonly partial record struct MailInfo(long MailId, string Title, string Body, long SendUt, long EndUt) : IPacketData<MailInfo>
     {
+        /// <summary>
+        /// 제목 상한(UTF-8 바이트). **Src/Server/Sql/mails.sql 의 NVARCHAR(128)과 짝이다.** NVARCHAR 는 바이트가 아니라 글자 수라
+        /// ASCII 만 들어와도 넘지 않게 컬럼 크기를 그대로 바이트 상한으로 쓴다(한글이면 42자). 넘겨서 DB 가 "String or binary data
+        /// would be truncated"로 실패하는 것보다 낫다. Zone 이 우편을 넣기 전에 본다(PlayerMail, MailTextTooLong).
+        /// </summary>
+        public const int MaxTitleBytes = 128;
+        /// <summary>본문 상한(UTF-8 바이트). mails.sql 의 NVARCHAR(1024)와 짝이다(한글이면 341자, 제목과 같은 이유).</summary>
+        public const int MaxBodyBytes = 1024;
         /// <summary>빈 값(서버 kEmpty 와 같은 기본 초기화). 태스크 본문의 없던 쪽(추가의 Prev, 삭제의 New)이 이 값이다.</summary>
         public static readonly MailInfo Empty = new(default, "", "", default, default);
 

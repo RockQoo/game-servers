@@ -31,7 +31,8 @@ struct DbInvokeBody final
 class DbProcessor final : public Core::MessageProcessor
 {
 public:
-    explicit DbProcessor(Core::DbConnectionPool& dbPool);
+    // maxAttempts: 일시 오류일 때 한 트랜잭션을 몇 번까지 해 볼지(처음 포함, world.cfg db.max_attempts).
+    DbProcessor(Core::DbConnectionPool& dbPool, const int32_t maxAttempts);
 
     [[nodiscard]] std::string_view Name() const override { return "Db"; }
     void RegistHandler() override;
@@ -54,4 +55,5 @@ private:
     void OnInvoke(const Core::OwnerId& owner, const DbInvokeBody& body);
 
     Core::DbConnectionPool& _dbPool;
+    const int32_t _maxAttempts;
 };

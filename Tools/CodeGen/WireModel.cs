@@ -215,7 +215,7 @@ public sealed class WireModel
         }
 
         // 상한으로 정해지는 가장 긴 본문이 한 프레임에 들어가는가. 봉투는 가장 큰 것(사람 단위 18바이트)을 뺀다 -- 중계 홉이 다시 씌우는 봉투
-        // 안에도 들어가야 한다. 문자열·바이트·상한 없는 목록이 있으면 계산하지 않는다(보내는 쪽이 예산을 본다, 예: FitSnapshotMails).
+        // 안에도 들어가야 한다. 상한 없는 문자열·바이트·목록이 있으면 계산하지 않는다(보내는 쪽이 예산을 본다, 예: FitSnapshotMails).
         const int budget = MaxBodySize - MaxEnvelopeBytes;
         foreach (var info in model.Structs.Values.Where(i => i.Def.IsPacket && i.MaxSize > budget))
         {
@@ -381,13 +381,13 @@ public sealed class WireModel
 
             if (field.Max is { } max)
             {
-                if (type is not ListWire)
+                if (type is not ListWire and not StringWire)
                 {
-                    fail(field.Where, $"{label}: max 는 목록(list<T>)에만 쓴다");
+                    fail(field.Where, $"{label}: max 는 목록(list<T>)·문자열(string)에만 쓴다");
                 }
                 else if (max < 1 || max > ushort.MaxValue)
                 {
-                    fail(field.Where, $"{label}: max {max} 는 1 ~ {ushort.MaxValue}(개수가 uint16) 안이어야 한다");
+                    fail(field.Where, $"{label}: max {max} 는 1 ~ {ushort.MaxValue}(개수·길이가 uint16) 안이어야 한다");
                 }
             }
 
@@ -630,8 +630,10 @@ public sealed class WireModel
             case ListWire list:
                 var (_, elementMax) = SizeOf(list.Element, null, visiting);
                 return (null, max is { } m && elementMax is { } e2 ? 2 + (m * e2) : null);
+            case StringWire:
+                return (null, max is { } bytes ? 2 + bytes : null);   // 길이(uint16) + 상한 바이트. 상한이 없으면 계산하지 않는다
             default:
-                return (null, null);   // 문자열·바이트
+                return (null, null);   // 바이트
         }
     }
 

@@ -77,7 +77,24 @@ void ZoneApp::InitProducers()
         runtime.zone->SetFarMoveTicks(_config.farMoveTicks);
         runtime.zone->SetGhostEnabled(_config.ghostRoute != ZoneConfig::EGhostRoute::Off);
         runtime.zone->SetKillLootGrant(_config.killLootGrant);
-        if (const auto* const spawns = GetGameData().Get<ZoneSpawnList>(def.zoneId))
+        runtime.zone->SetLimits(_config.limits);
+
+        // 몬스터 배수(spawn.scale)가 1 보다 크면 그 배수로 이 존의 목록을 다시 만든다(존 상한 max_monsters 는 보지 않는다).
+        // 목록은 여기서 세우는 데만 쓴다 -- 몬스터는 행 주소(전역 GameData)만 든다.
+        const auto* spawns = GetGameData().Get<ZoneSpawnList>(def.zoneId);
+        std::optional<ZoneSpawnList> scaled;
+        if (spawns != nullptr && _config.spawnScale > 1)
+        {
+            scaled = BuildZoneSpawnList(GetGameData(), GetGameData().GetAll<SpawnRow>(), def.zoneId, _config.spawnScale,
+                                        [](const size_t index) { return std::format("spawns.csv {}번째 줄(spawn.scale)", index + 1); });
+            spawns = &*scaled;
+            LOG.Warning(ELogCategory::General, "spawn.scale 이 1 보다 커서 존 몬스터 상한(zones.csv max_monsters)을 보지 않는다(데모·부하용, 입장 지점이 덮일 수 있다)")
+                .KV("Zone", def.zoneId)
+                .KV("Scale", _config.spawnScale)
+                .KV("Monsters", spawns->monsters.size() + spawns->fixed.size())
+                .KV("MaxMonsters", GetGameData().Get<ZoneRow>(def.zoneId)->maxMonsters);
+        }
+        if (spawns != nullptr)
         {
             runtime.zone->SpawnMonsters(spawns->monsters);
             for (const auto& fixed : spawns->fixed)
@@ -182,7 +199,12 @@ void ZoneApp::Run()
         .KV("TickMs", _config.tickInterval.count())
         .KV("GhostRoute", _config.ghostRoute == ZoneConfig::EGhostRoute::World ? "world" : "off")
         .KV("KillLootGrant", _config.killLootGrant == EKillLootGrant::All ? "all"
-                                 : _config.killLootGrant == EKillLootGrant::Reflect ? "reflect" : "off");
+                                 : _config.killLootGrant == EKillLootGrant::Reflect ? "reflect" : "off")
+        .KV("SpawnScale", _config.spawnScale)
+        .KV("MaxMoveStep", _config.limits.maxMoveStep)
+        .KV("MaxMailCount", _config.limits.maxMailCount)
+        .KV("MaxItemStack", _config.limits.maxItemStack)
+        .KV("MailDurationSec", std::format("{}~{}", _config.limits.mailDurationMinSec, _config.limits.mailDurationMaxSec));
 
     {
         std::unique_lock lock(_stopMutex);

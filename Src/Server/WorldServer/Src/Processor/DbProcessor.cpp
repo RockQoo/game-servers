@@ -4,8 +4,9 @@
 #include "Processor/ProcessorIds.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 
-DbProcessor::DbProcessor(Core::DbConnectionPool& dbPool)
+DbProcessor::DbProcessor(Core::DbConnectionPool& dbPool, const int32_t maxAttempts)
     : _dbPool(dbPool)
+    , _maxAttempts(std::max(maxAttempts, 1))
 {
 }
 
@@ -44,10 +45,9 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
     {
         // 커넥션은 **DB 레인 스레드마다 하나씩**(Core::DbConnectionPool)이라 여기에 락이 없다.
         //
-        // **일시 오류는 몇 번 다시 시도한다.** 연결 끊김(08xxx), 교착 희생(40001), 타임아웃(HYT00)은
+        // **일시 오류는 몇 번 다시 시도한다**(처음 포함 _maxAttempts 번, world.cfg db.max_attempts). 연결 끊김(08xxx), 교착 희생(40001), 타임아웃(HYT00)은
         // 다시 하면 될 수 있는데, 한 번에 버리면 메모리(캐시)에는 있는 변경이 DB 에만 없게 된다.
         // 트랜잭션 하나가 통째로 롤백된 뒤 다시 하므로 반쯤 적용된 채 두 번 쓰이지는 않는다.
-        constexpr int32_t kMaxAttempts = 3;
         for (int32_t attempt = 1;; ++attempt)
         {
             try
@@ -58,7 +58,7 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
             }
             catch (const Core::DbException& ex)
             {
-                if (!ex.IsTransient() || attempt >= kMaxAttempts)
+                if (!ex.IsTransient() || attempt >= _maxAttempts)
                 {
                     throw;
                 }

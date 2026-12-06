@@ -35,6 +35,9 @@ namespace
 
     using TestSupport::RecordingUnitOfWork;
 
+    // 묶음 하나의 최대 개수(zone.cfg bag.max_stack 기본값). 존 없이 가방만 볼 때 AddItem 에 넘긴다.
+    constexpr int32_t kMaxItemStack = ZoneLimits{}.maxItemStack;
+
     class LootTestBase : public ::testing::Test
     {
     protected:
@@ -53,7 +56,7 @@ namespace
     {
         BagModel bag({});
         RecordingUnitOfWork first;
-        ASSERT_EQ(bag.AddItem(EItemType::Fur, 1, first), EErrorCode::Success);
+        ASSERT_EQ(bag.AddItem(EItemType::Fur, 1, kMaxItemStack, first), EErrorCode::Success);
         ASSERT_EQ(first.GetTasks().size(), 1u);
         ASSERT_EQ(first.GetTasks()[0]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemAdd));
         const auto& added = static_cast<const Common::ItemAddTask&>(*first.GetTasks()[0]).Value();
@@ -62,7 +65,7 @@ namespace
         EXPECT_TRUE(itemId.IsValid()) << "처음 생긴 묶음은 RUID 를 받는다";
 
         RecordingUnitOfWork second;
-        ASSERT_EQ(bag.AddItem(EItemType::Fur, 2, second), EErrorCode::Success);
+        ASSERT_EQ(bag.AddItem(EItemType::Fur, 2, kMaxItemStack, second), EErrorCode::Success);
         ASSERT_EQ(second.GetTasks().size(), 1u);
         ASSERT_EQ(second.GetTasks()[0]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemCount));
         const auto& count = static_cast<const Common::ItemCountTask&>(*second.GetTasks()[0]).Value();
@@ -79,32 +82,32 @@ namespace
 
     TEST_F(BagModelTest, FullStackSpillsIntoANewStackAndAFullBagChangesNothing)
     {
-        BagModel bag({Common::ItemInfo{Common::ItemId{4097}, EItemType::Claw, Common::kMaxItemStack - 1}});
+        BagModel bag({Common::ItemInfo{Common::ItemId{4097}, EItemType::Claw, kMaxItemStack - 1}});
         RecordingUnitOfWork spill;
-        ASSERT_EQ(bag.AddItem(EItemType::Claw, 3, spill), EErrorCode::Success);
+        ASSERT_EQ(bag.AddItem(EItemType::Claw, 3, kMaxItemStack, spill), EErrorCode::Success);
         ASSERT_EQ(spill.GetTasks().size(), 2u) << "남은 1칸을 채우고(개수 변경) 나머지 2개로 새 묶음";
         EXPECT_EQ(spill.GetTasks()[0]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemCount));
         EXPECT_EQ(spill.GetTasks()[1]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemAdd));
         EXPECT_EQ(bag.GetStackCount(), 2u);
-        EXPECT_EQ(bag.CountOf(EItemType::Claw), Common::kMaxItemStack + 2);
+        EXPECT_EQ(bag.CountOf(EItemType::Claw), kMaxItemStack + 2);
 
         // 칸을 다 채운다. 다른 종류는 같은 묶음에 쌓이지 않으므로 칸마다 다 찬 묶음을 둔다.
         std::vector<Common::ItemInfo> full;
         for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
         {
             full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(5000 + index)}, EItemType::Feather,
-                                            Common::kMaxItemStack});
+                                            kMaxItemStack});
         }
         BagModel fullBag(std::move(full));
         RecordingUnitOfWork rejected;
-        EXPECT_EQ(fullBag.AddItem(EItemType::Feather, 1, rejected), EErrorCode::BagFull);
-        EXPECT_EQ(fullBag.AddItem(EItemType::Fur, 1, rejected), EErrorCode::BagFull);
+        EXPECT_EQ(fullBag.AddItem(EItemType::Feather, 1, kMaxItemStack, rejected), EErrorCode::BagFull);
+        EXPECT_EQ(fullBag.AddItem(EItemType::Fur, 1, kMaxItemStack, rejected), EErrorCode::BagFull);
         EXPECT_TRUE(rejected.IsEmpty()) << "실패하면 아무것도 바꾸지 않는다";
-        EXPECT_EQ(fullBag.CountOf(EItemType::Feather), static_cast<int64_t>(Common::kMaxBagSlots) * Common::kMaxItemStack);
+        EXPECT_EQ(fullBag.CountOf(EItemType::Feather), static_cast<int64_t>(Common::kMaxBagSlots) * kMaxItemStack);
 
         RecordingUnitOfWork invalid;
-        EXPECT_EQ(bag.AddItem(EItemType::None, 1, invalid), EErrorCode::UnknownItemType);
-        EXPECT_EQ(bag.AddItem(EItemType::Fur, 0, invalid), EErrorCode::InvalidItemCount);
+        EXPECT_EQ(bag.AddItem(EItemType::None, 1, kMaxItemStack, invalid), EErrorCode::UnknownItemType);
+        EXPECT_EQ(bag.AddItem(EItemType::Fur, 0, kMaxItemStack, invalid), EErrorCode::InvalidItemCount);
     }
 
     class PickupTest : public LootTestBase
@@ -174,7 +177,7 @@ namespace
         const auto empty = AddPlayer(1, 10.0f, 10.0f);
         {
             ZoneUnitOfWork unitOfWork(empty.get());
-            ASSERT_EQ(empty->Get<BagModel>().AddItem(EItemType::Claw, 1, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(empty->Get<BagModel>().AddItem(EItemType::Claw, 1, kMaxItemStack, unitOfWork), EErrorCode::Success);
             ASSERT_EQ(empty->Get<BagModel>().GetStackCount(), 1u);
             unitOfWork.SetError(EErrorCode::RequestAborted);
         }
@@ -183,7 +186,7 @@ namespace
         const auto two = AddPlayer(2, 10.0f, 10.0f, {Common::ItemInfo{Common::ItemId{4097}, EItemType::Claw, 2}});
         {
             ZoneUnitOfWork unitOfWork(two.get());
-            ASSERT_EQ(two->Get<BagModel>().AddItem(EItemType::Claw, 3, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(two->Get<BagModel>().AddItem(EItemType::Claw, 3, kMaxItemStack, unitOfWork), EErrorCode::Success);
             ASSERT_EQ(two->Get<BagModel>().CountOf(EItemType::Claw), 5);
             unitOfWork.SetError(EErrorCode::RequestAborted);
         }
@@ -191,15 +194,15 @@ namespace
         EXPECT_EQ(two->Get<BagModel>().GetStackCount(), 1u);
 
         const auto nearlyFull = AddPlayer(3, 10.0f, 10.0f,
-                                          {Common::ItemInfo{Common::ItemId{4098}, EItemType::Claw, Common::kMaxItemStack - 1}});
+                                          {Common::ItemInfo{Common::ItemId{4098}, EItemType::Claw, kMaxItemStack - 1}});
         {
             ZoneUnitOfWork unitOfWork(nearlyFull.get());
-            ASSERT_EQ(nearlyFull->Get<BagModel>().AddItem(EItemType::Claw, 3, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(nearlyFull->Get<BagModel>().AddItem(EItemType::Claw, 3, kMaxItemStack, unitOfWork), EErrorCode::Success);
             ASSERT_EQ(nearlyFull->Get<BagModel>().GetStackCount(), 2u) << "남은 1칸 채우기(ItemCount) + 새 묶음(ItemAdd)";
             unitOfWork.SetError(EErrorCode::RequestAborted);
         }
         EXPECT_EQ(nearlyFull->Get<BagModel>().GetStackCount(), 1u) << "넘쳐 생긴 묶음을 지운다";
-        EXPECT_EQ(nearlyFull->Get<BagModel>().CountOf(EItemType::Claw), Common::kMaxItemStack - 1) << "채운 칸도 이전 개수로";
+        EXPECT_EQ(nearlyFull->Get<BagModel>().CountOf(EItemType::Claw), kMaxItemStack - 1) << "채운 칸도 이전 개수로";
     }
 
     TEST_F(PickupTest, FarMissingAndAlreadyTakenLootIsRefused)
@@ -239,7 +242,7 @@ namespace
         for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
         {
             full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(6000 + index)}, EItemType::Feather,
-                                            Common::kMaxItemStack});
+                                            kMaxItemStack});
         }
         const auto player = AddPlayer(1, 10.0f, 10.0f, std::move(full));
         const auto loot = AddLoot(10.0f, 10.0f, EItemType::Claw, 1);

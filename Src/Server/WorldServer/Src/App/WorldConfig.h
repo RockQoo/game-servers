@@ -2,6 +2,21 @@
 
 #include "Server/Core/Src/Pipeline/Types.h"
 
+// 로그인 입력 상한(world.cfg login.max_name_bytes·login.max_name_chars·login.max_password_bytes). 설정(WorldConfig::login)이 채워
+// LoginProcessor 생성자에 넘긴다. **기본값은 여기에만 적는다**(테스트도 이 기본값으로 돈다).
+struct LoginLimits
+{
+    // players.player_name이 NVARCHAR(32)다. 바이트가 아니라 글자 수 제한이라 한글이면
+    // UTF-8 3바이트씩 늘어나므로, 바이트 상한은 넉넉히 잡고 최종 판정은 글자 수(maxNameChars)로 한다.
+    size_t maxNameBytes{96};
+
+    // **DB 컬럼(players.player_name NVARCHAR(32))과 짝이다.** NVARCHAR 는 UTF-16 글자 수라
+    // 바이트 상한만 보면 ASCII 33~96자가 통과하고, SP 파라미터에 대입될 때 조용히 잘려 서로 다른
+    // 긴 이름이 같은 계정이 된다. 컬럼보다 크게 잡지 않는다.
+    size_t maxNameChars{32};
+    size_t maxPasswordBytes{128};
+};
+
 struct WorldConfig
 {
     uint16_t gatewayPort{9100};
@@ -29,6 +44,12 @@ struct WorldConfig
 
     // 채널 하나의 정원(넘을 수 있는 기준). 차면 같은 존의 가장 한산한 채널로 보낸다(ZoneRegistry::PickChannel).
     int32_t channelCapacity{200};
+
+    // DB 일시 오류(연결 끊김·교착 희생·타임아웃)일 때 한 트랜잭션을 몇 번까지 해 볼지(처음 포함, db.max_attempts, 1~10). DbProcessor.
+    int32_t dbMaxAttempts{3};
+
+    // 로그인 입력 상한(login.*). 기본값은 LoginLimits 에 있다.
+    LoginLimits login{};
 
     // 게임 DB(game_db) ODBC 연결 문자열. Src/Server/Config/*.cfg 는 커밋되는 파일이라 개발 기본값만 소스에
     // 두고 환경 변수 GAME_SERVERS_DB_CONN이 있으면 그걸 우선한다.

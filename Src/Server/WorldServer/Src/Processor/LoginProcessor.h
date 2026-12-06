@@ -6,6 +6,7 @@
 #include "Server/Core/Src/Packet/PacketDispatcher.h"
 #include "Server/Core/Src/Pipeline/MessageProcessor.h"
 #include "Processor/WorldMsg.h"
+#include "App/WorldConfig.h"
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/LoginPackets.h"
@@ -53,7 +54,8 @@ struct LoginContext
 class LoginProcessor final : public Core::MessageProcessor
 {
 public:
-    explicit LoginProcessor(PlayerManager::RwLocked& playerManager);
+    // limits: 이름·비밀번호 길이 상한(world.cfg login.*). 기본값은 LoginLimits(App/WorldConfig.h)에 있다.
+    explicit LoginProcessor(PlayerManager::RwLocked& playerManager, const LoginLimits& limits = {});
 
     [[nodiscard]] std::string_view Name() const override { return "Login"; }
     void RegistHandler() override;
@@ -105,15 +107,8 @@ private:
 
     void OnLoginFailure(const Core::OwnerId& owner, const LoginFailureBody& body);
 
-    // players.player_name이 NVARCHAR(32)다. 바이트가 아니라 글자 수 제한이라 한글이면
-    // UTF-8 3바이트씩 늘어나므로, 여기서는 바이트 상한을 넉넉히 잡고 최종 판정은 DB가 한다.
-    static constexpr size_t kMaxPlayerNameBytes = 96;
-
-    // **DB 컬럼(players.player_name NVARCHAR(32))과 짝이다.** NVARCHAR 는 UTF-16 글자 수라
-    // 바이트 상한만 보면 ASCII 33~96자가 통과하고, SP 파라미터에 대입될 때 조용히 잘려 서로 다른
-    // 긴 이름이 같은 계정이 된다.
-    static constexpr size_t kMaxPlayerNameChars = 32;
-    static constexpr size_t kMaxPasswordBytes = 128;
+    // 이름·비밀번호 길이 상한(world.cfg login.*, 근거는 LoginLimits 주석). 생성 뒤 읽기만 한다.
+    const LoginLimits _limits;
 
     // **BasicProcessor가 소유하는 등록부를 빌려 쓴다.** 여기서 하는 일은 조회와, 로그인
     // 시도에 딸린 이름 기록(BeginLogin)까지다.

@@ -3,7 +3,7 @@
 #include "Server/Common/Src/Packet/WorldPackets.h"
 #include "Server/Core/Src/Network/SessionId.h"
 
-// **입장 본문이 프레임 상한(8KB)을 넘지 않게 우편을 잘라낸다.** 우편함 통 수 상한(kMaxMailCount)만으로는
+// **입장 본문이 프레임 상한(8KB)을 넘지 않게 우편을 잘라낸다.** 우편함 통 수 상한(zone.cfg mail.max_count)만으로는
 // 부족하다 -- 제목 128 + 본문 1024 바이트가 상한이라 **몇 통만으로도 8192 를 넘는다.** 넘긴 채로 보내면
 // 받는 쪽 Core::PacketBuffer 가 예외를 던져 **Zone<->World 링크가 끊기고**, 재연결이 없어서 그 프로세스의
 // 존 전체가 서비스에서 빠진다(재현했다).

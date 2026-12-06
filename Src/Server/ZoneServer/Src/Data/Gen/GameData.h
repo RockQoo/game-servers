@@ -38,6 +38,8 @@ struct ZoneRow
     int32_t row{};
     // size(AoiCellSize~10000): 한 변 길이(월드 단위). 모든 존이 같고 시야 칸의 배수
     float size{};
+    // max_monsters(1~10000, 열이 없으면 64): 이 존에 세울 수 있는 몬스터 수(spawns.csv 합계, 서버만). 넘으면 입장 지점이 덮인다. zone.cfg spawn.scale 이 1 보다 크면 보지 않는다
+    int32_t maxMonsters{};
 };
 
 // Shared/Data/zones.csv.
@@ -145,7 +147,7 @@ struct SpawnRow
     Common::ZoneId zone{};
     // monster(1~255, monsters.csv 의 id)
     uint8_t monster{};
-    // count(1~64): 세울 수(존 하나 합계도 64 까지 -- PostLoad)
+    // count(1~10000): 세울 수(존 하나 합계는 zones.csv max_monsters 까지 -- PostLoad)
     int32_t count{};
     // x(0~100000, 열이 없거나 비면 없음): 정해진 자리(존 왼쪽 아래에서 잰 거리). 비우면 격자 배치
     std::optional<float> x{};

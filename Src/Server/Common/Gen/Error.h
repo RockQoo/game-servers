@@ -30,11 +30,11 @@ namespace Common
         MailNotFound = 100,
         // 배정하려는 mailId 가 이미 우편함에 있음(id 발급 버그 신호)
         MailAlreadyExists = 101,
-        // 우편함이 상한(Common::kMaxMailCount)에 도달함
+        // 우편함이 상한(zone.cfg mail.max_count)에 도달함
         MailBoxFull = 103,
-        // 제목/본문이 상한을 넘음(ContentLimit.h -- DB 컬럼과 짝)
+        // 제목/본문이 상한을 넘음(info.yml MailInfo 의 max -- DB 컬럼과 짝)
         MailTextTooLong = 104,
-        // 유효 기간이 [kMinMailDurationSec, kMaxMailDurationSec] 밖
+        // 유효 기간이 [mail.duration_min_sec, mail.duration_max_sec](zone.cfg) 밖
         MailInvalidDuration = 105,
         // 요청 가격이 서버가 정한 우편 가격과 다름
         MailPriceMismatch = 106,

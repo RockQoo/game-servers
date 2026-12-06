@@ -67,6 +67,24 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
         throw std::runtime_error("loot.kill_grant 는 all·reflect·off 중 하나다: " + killGrant);
     }
 
+    config.spawnScale = static_cast<int32_t>(file.GetInt64("spawn.scale", config.spawnScale, 1, 100));
+
+    auto& limits = config.limits;
+    limits.maxMoveStep = static_cast<float>(
+        file.GetInt64("move.max_step", static_cast<int64_t>(limits.maxMoveStep), 1, 10'000));
+    limits.maxMailCount = static_cast<size_t>(
+        file.GetInt64("mail.max_count", static_cast<int64_t>(limits.maxMailCount), 1, 10'000));
+    limits.maxItemStack = static_cast<int32_t>(file.GetInt64("bag.max_stack", limits.maxItemStack, 1, 1'000'000'000));
+    // 상한의 상한(10년)은 "지금 + 기간" 덧셈이 넘치지 않게 하는 선이다.
+    constexpr int64_t kMailDurationCeilingSec = 10LL * 365 * 24 * 60 * 60;
+    limits.mailDurationMinSec = file.GetInt64("mail.duration_min_sec", limits.mailDurationMinSec, 1, kMailDurationCeilingSec);
+    limits.mailDurationMaxSec = file.GetInt64("mail.duration_max_sec", limits.mailDurationMaxSec, 1, kMailDurationCeilingSec);
+    if (limits.mailDurationMinSec > limits.mailDurationMaxSec)
+    {
+        throw std::runtime_error(std::format("mail.duration_min_sec({}) 가 mail.duration_max_sec({}) 보다 크다",
+                                             limits.mailDurationMinSec, limits.mailDurationMaxSec));
+    }
+
     file.WarnUnusedKeys();
 
     return config;

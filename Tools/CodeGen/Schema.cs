@@ -57,7 +57,7 @@ public sealed record IdDef(string Name, TypeInfo Type, string? Doc, string Where
 
 /// <summary>
 /// 구조체·패킷의 필드 하나. <see cref="TypeText"/>는 yml 에 적은 그대로(int32·string·bytes·id·enum·구조체 이름·list&lt;T&gt;)이고
-/// 뜻은 <see cref="WireModel"/>이 푼다. <see cref="Max"/>는 목록 개수 상한(이름 <see cref="MaxName"/>을 주면 상수로도 나간다).
+/// 뜻은 <see cref="WireModel"/>이 푼다. <see cref="Max"/>는 목록 개수·문자열 바이트 상한(이름 <see cref="MaxName"/>을 주면 상수로도 나간다).
 /// </summary>
 public sealed record FieldDef(
     string Name, string TypeText, string? Doc, long? Max, string? MaxName, string? MaxDoc, string? Default, string Where, string TypeWhere);

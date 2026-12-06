@@ -4,12 +4,6 @@
 #include "Player/Player.h"
 #include "Zone/Zone.h"
 
-namespace
-{
-    // 이동 요청 하나가 옮길 수 있는 최대 거리(월드 단위). 존 한 변(200)의 절반이라 한 번에 존 하나를 건너뛰지 못한다.
-    constexpr float kMaxMoveStep = 100.0f;
-}
-
 void MoveComponent::RegisterHandlers(PlayerPacketDispatcher& packetDispatcher)
 {
     packetDispatcher.Register(&MoveComponent::HandleMove);
@@ -74,8 +68,8 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
     // ② 요청만 기록한다. 실제 위치 확정과 경계 판정은 TICK 이 다음 틱에 한다.
     //
     // **유한한 값이고, 한 번에 존 하나보다 멀리 가지 않는 요청만 받는다.** NaN 은 경계 판정을 통과해 존 이동으로
-    // 번지고(std::clamp 도 NaN 을 그대로 돌려준다), 전원에게 그대로 팬아웃된다. 거리 상한은 시간 기반 속도 검사가
-    // 아니라 "월드 끝에서 끝으로 순간이동"을 막는 선이다.
+    // 번지고(std::clamp 도 NaN 을 그대로 돌려준다), 전원에게 그대로 팬아웃된다. 거리 상한(zone.cfg move.max_step)은 시간 기반
+    // 속도 검사가 아니라 "월드 끝에서 끝으로 순간이동"을 막는 선이다.
     const float x = packet.move.x;
     const float y = packet.move.y;
     if (context.player.IsDead())
@@ -83,7 +77,7 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
         // 죽은 사람은 부활할 때까지 제자리다. 클라이언트도 막지만 서버가 권위다.
         return;
     }
-    if (!context.player.Get<MoveComponent>().WLock()->TryRequestMove(x, y, kMaxMoveStep))
+    if (!context.player.Get<MoveComponent>().WLock()->TryRequestMove(x, y, context.zone.GetLimits().maxMoveStep))
     {
         LOG.Warning(ELogCategory::Zone, "받을 수 없는 이동 좌표, 버림")
             .KV("PlayerId", context.player.GetPlayerId()).KV("X", x).KV("Y", y);

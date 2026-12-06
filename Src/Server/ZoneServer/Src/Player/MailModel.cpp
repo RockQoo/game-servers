@@ -4,7 +4,6 @@
 #include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Task/UnitOfWork.h"
-#include "Server/Common/Src/ContentLimit.h"
 
 MailModel::MailModel(std::vector<Common::MailInfo>&& initial)
 {
@@ -17,12 +16,12 @@ MailModel::MailModel(std::vector<Common::MailInfo>&& initial)
     RecomputeNextExpireUt();
 }
 
-EErrorCode MailModel::AddMail(Common::MailInfo&& info, Core::UnitOfWork& unitOfWork)
+EErrorCode MailModel::AddMail(Common::MailInfo&& info, const size_t maxCount, Core::UnitOfWork& unitOfWork)
 {
     // **상한은 AddMail 에만 있다.** InsertMail(롤백/복원 경로)에 같은 검사를 넣으면
     // 상한에 걸린 상태에서 삭제를 되돌릴 때 "되돌려 넣을 자리가 없다"가 되어 롤백이
     // 실패한다 -- 롤백은 실패할 수 없다는 게 전제다.
-    if (_mails.size() >= Common::kMaxMailCount)
+    if (_mails.size() >= maxCount)
     {
         return EErrorCode::MailBoxFull;
     }

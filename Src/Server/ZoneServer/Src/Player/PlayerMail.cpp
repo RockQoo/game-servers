@@ -32,13 +32,13 @@ namespace
 
     [[nodiscard]] bool IsMailTextTooLong(const std::string& title, const std::string& body)
     {
-        return title.size() > Common::kMaxMailTitleBytes
-            || body.size() > Common::kMaxMailBodyBytes;
+        return title.size() > Common::MailInfo::kMaxTitleBytes
+            || body.size() > Common::MailInfo::kMaxBodyBytes;
     }
 
     // 우편 하나를 만든다. Add와 Buy가 같은 본문을 쓰므로 한 곳에 모았다 -- 만료 시각
     // 계산이 갈리면 "산 우편만 안 사라진다" 같은 증상이 된다.
-    // durationSec 은 부르기 전에 Common::IsValidMailDuration 으로 걸러져 덧셈이 넘치지 않는다.
+    // durationSec 은 부르기 전에 ZoneLimits::IsValidMailDuration(zone.cfg mail.duration_*)으로 걸러져 덧셈이 넘치지 않는다.
     // **존 이동이 시작된 뒤 도착한 요청은 거절하지 않고 World 로 되돌려 보낸다.** World 는 같은
     // 링크로 먼저 온 이동 요청을 처리한 뒤 이것을 받으므로, 그 사람이 지금 있는 존(도착한 존,
     // 또는 되돌려진 원래 존)으로 다시 넣는다. 거절하면 클라이언트는 결과를 받지 못하고
@@ -197,14 +197,15 @@ void PlayerMail::HandleMailAdd(const PlayerContext& context, Common::C2ZMailAdd&
         return;
     }
 
-    if (!Common::IsValidMailDuration(packet.durationSec))
+    if (!context.zone.GetLimits().IsValidMailDuration(packet.durationSec))
     {
         unitOfWork.SetError(EErrorCode::MailInvalidDuration);
         return;
     }
 
     if (const auto errorCode = mailBox.WLock()->AddMail(
-            MakeMailInfo(std::move(packet.title), std::move(packet.body), packet.durationSec), unitOfWork);
+            MakeMailInfo(std::move(packet.title), std::move(packet.body), packet.durationSec),
+            context.zone.GetLimits().maxMailCount, unitOfWork);
         errorCode != EErrorCode::Success)
     {
         unitOfWork.SetError(errorCode);
@@ -256,7 +257,7 @@ void PlayerMail::HandleMailBuy(const PlayerContext& context, Common::C2ZMailBuy&
         return;
     }
 
-    if (!Common::IsValidMailDuration(packet.durationSec))
+    if (!context.zone.GetLimits().IsValidMailDuration(packet.durationSec))
     {
         unitOfWork.SetError(EErrorCode::MailInvalidDuration);
         return;
@@ -272,7 +273,8 @@ void PlayerMail::HandleMailBuy(const PlayerContext& context, Common::C2ZMailBuy&
     // 들어간 우편을 되돌려야 하고, 그게 이 프로젝트에서 역순 롤백이 실제로 밟히는
     // 유일한 경로다(단일 모델 요청은 실패 시점에 되돌릴 것이 없다).
     if (const auto errorCode = mailBox.WLock()->AddMail(
-            MakeMailInfo(std::move(packet.title), std::move(packet.body), packet.durationSec), unitOfWork);
+            MakeMailInfo(std::move(packet.title), std::move(packet.body), packet.durationSec),
+            context.zone.GetLimits().maxMailCount, unitOfWork);
         errorCode != EErrorCode::Success)
     {
         unitOfWork.SetError(errorCode);

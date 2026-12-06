@@ -54,6 +54,13 @@ struct ZoneConfig
 
     // 처치 즉시 지급(loot.kill_grant = all | reflect | off). 기본 all -- 플레이어가 죽인 몬스터의 룻을 바로 넣는다(Docs/farming.html).
     EKillLootGrant killLootGrant{EKillLootGrant::All};
+
+    // 몬스터 배수(spawn.scale, 1~100). spawns.csv 의 마리 수(격자 줄, 원 둘레 줄)에 곱한다. 한 점 자리(count 1)는 그대로.
+    // 1 보다 크면 존의 max_monsters 검사를 건너뛴다(데모·부하용, 입장 지점이 덮일 수 있다).
+    int32_t spawnScale{1};
+
+    // 요청 하나·모델 하나의 상한(move.max_step·mail.max_count·bag.max_stack·mail.duration_*). 기본값은 ZoneLimits 에 있다.
+    ZoneLimits limits{};
 };
 
 // 설정 파일을 읽어 ZoneConfig 하나를 만든다. 담당 존 목록은 실행 인자에서 오므로 받아서 옮긴다.

@@ -27,6 +27,12 @@ namespace Common
     // 기본 생성 = "값 없음"(IsValid false). 같은 값이 kEmpty 이고, 태스크의 없던 쪽(우편 추가의 Prev, 삭제의 New)에 넣는다(task.yml).
     struct MailInfo
     {
+        // 제목 상한(UTF-8 바이트). **Src/Server/Sql/mails.sql 의 NVARCHAR(128)과 짝이다.** NVARCHAR 는 바이트가 아니라 글자 수라
+        // ASCII 만 들어와도 넘지 않게 컬럼 크기를 그대로 바이트 상한으로 쓴다(한글이면 42자). 넘겨서 DB 가 "String or binary data
+        // would be truncated"로 실패하는 것보다 낫다. Zone 이 우편을 넣기 전에 본다(PlayerMail, MailTextTooLong).
+        static constexpr size_t kMaxTitleBytes = 128;
+        // 본문 상한(UTF-8 바이트). mails.sql 의 NVARCHAR(1024)와 짝이다(한글이면 341자, 제목과 같은 이유).
+        static constexpr size_t kMaxBodyBytes = 1024;
         // 빈 값(기본 초기화). 태스크 본문의 없던 쪽(추가의 Prev, 삭제의 New)에 넣는다 -- "없었다"도 상태다.
         static const MailInfo kEmpty;
 

@@ -30,14 +30,16 @@ namespace Core
         [[nodiscard]] std::chrono::microseconds GetMicroseconds(const std::string_view key,
                                                                  const std::chrono::microseconds fallback) const;
 
+        // 정수 하나를 [minValue, maxValue] 안에서 읽는다. 정수가 아니거나 범위 밖이면 던진다(위 Get* 이 모두 이것을 쓴다).
+        [[nodiscard]] int64_t GetInt64(const std::string_view key, const int64_t fallback,
+                                        const int64_t minValue, const int64_t maxValue) const;
+
         // 파일에는 있는데 아무도 읽지 않은 키를 경고로 남긴다. **오타를 잡는 유일한 수단**이다 --
         // `pool.player_threads`라고 잘못 적으면 그냥 기본값으로 뜨고 아무 증상이 없다.
         void WarnUnusedKeys() const;
 
     private:
         [[nodiscard]] const std::string* Find(const std::string_view key) const;
-        [[nodiscard]] int64_t GetInt64(const std::string_view key, const int64_t fallback,
-                                        const int64_t minValue, const int64_t maxValue) const;
 
         std::unordered_map<std::string, std::string> _values;
 

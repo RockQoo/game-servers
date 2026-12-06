@@ -58,7 +58,7 @@ void WorldApp::InitProducers()
     // -- 둘은 같은 레인, 같은 주인에서 이어지는 한 흐름이라 메시지로 돌리면 홉과 페이로드
     // 복사가 하나씩 늘 뿐이다.
     // (DB는 참조가 필요 없다 -- DbProcessor::Execute가 PushMsg로 보내는 static 함수다.)
-    auto loginOwned = std::make_unique<LoginProcessor>(_playerManager);
+    auto loginOwned = std::make_unique<LoginProcessor>(_playerManager, _config.login);
     LoginProcessor& login = *loginOwned;
     ids.login = basicProducer->AddProcessor(std::move(loginOwned));
 
@@ -66,7 +66,7 @@ void WorldApp::InitProducers()
         std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, login, _config.channelCapacity));
 
     auto* const dbProducer = producerHolder.GetProducer(Core::EProducerType::Db);
-    ids.db = dbProducer->AddProcessor(std::make_unique<DbProcessor>(_dbPool));
+    ids.db = dbProducer->AddProcessor(std::make_unique<DbProcessor>(_dbPool, _config.dbMaxAttempts));
 
     auto* const timerProducer = producerHolder.GetProducer(Core::EProducerType::Timer);
     auto timerOwned = std::make_unique<TimerProcessor>();

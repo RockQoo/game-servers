@@ -1,0 +1,71 @@
+﻿# 데모 한 번에 띄우기: 서버 4개(start-servers.ps1) → 부하 봇(새 콘솔 창) → Godot 클라이언트 창.
+#
+# 사용법(저장소 루트에서): powershell -ExecutionPolicy Bypass -File Scripts\demo.ps1
+#   -Bots 50               봇 수(기본 50)
+#   -Minutes 15            봇이 도는 시간(분, 기본 15)
+#   -Name rockqoo          클라이언트 로그인 이름(기본 rockqoo). 없는 이름이면 직업 선택 화면이 뜬다
+#   -Configuration Debug   Debug 서버를 띄운다(기본 Release). 봇은 늘 Release 로 돈다
+#
+# 몬스터 수는 이 스크립트가 아니라 zone.cfg 의 spawn.scale(1~100, 마리 수 배수)로 바꾼다 -- 실행 파일 옆
+# .out\bin\x64\<구성>\config\zone.cfg 를 고치고 띄운다(빌드하면 Src\Server\Config\zone.cfg 로 다시 덮인다).
+# 서버는 끝나도 그대로 둔다. 끄려면 Scripts\stop-servers.ps1.
+
+[CmdletBinding()]
+param(
+    [ValidateRange(1, 2000)]
+    [int]$Bots = 50,
+
+    [ValidateRange(1, 1440)]
+    [int]$Minutes = 15,
+
+    [ValidatePattern('^\S+$')]
+    [string]$Name = 'rockqoo',
+
+    [ValidateSet('Release', 'Debug')]
+    [string]$Configuration = 'Release'
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+
+# Godot: PATH 의 godot 이 있으면 그것, 없으면 winget 설치 폴더의 .NET 판(콘솔 판이 아닌 것).
+function Find-Godot {
+    $onPath = Get-Command godot -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($onPath) {
+        return $onPath.Source
+    }
+    $pattern = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_*\*\Godot_*_mono_win64.exe'
+    $found = Get-ChildItem $pattern -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike '*_console.exe' } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+    if ($found) {
+        return $found.FullName
+    }
+    return $null
+}
+
+$godot = Find-Godot
+if (-not $godot) {
+    Write-Host '[demo] Godot(.NET) 를 찾지 못했습니다. PATH 에 godot 을 두거나 winget 으로 GodotEngine.GodotEngine.Mono 를 설치하세요.'
+    exit 1
+}
+
+# 1. 서버 4개. 이미 떠 있거나 빌드가 없으면 start-servers.ps1 이 알리고 끝낸다.
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-servers.ps1') -Configuration $Configuration
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+Start-Sleep -Seconds 3   # Zone·Gateway 가 World 에 붙을 시간
+
+# 2. 부하 봇(새 콘솔 창). 끝나도 창을 남겨 마지막 집계를 볼 수 있게 한다.
+$seconds = $Minutes * 60
+$botCommand = "Set-Location '$root'; dotnet run -c Release --project Tools/StressBot -- --bots=$Bots --duration=$seconds"
+$bot = Start-Process -FilePath 'powershell' -ArgumentList @('-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $botCommand) -WorkingDirectory $root -PassThru
+Write-Host "[demo] StressBot 봇 $Bots 명, $Minutes 분 (창 pid $($bot.Id))"
+
+# 3. Godot 클라이언트 창.
+$client = Start-Process -FilePath $godot -ArgumentList @('--path', (Join-Path $root 'Src\Client'), '--', "--name=$Name") -WorkingDirectory $root -PassThru
+Write-Host "[demo] 클라이언트 --name=$Name (pid $($client.Id))"
+
+Write-Host '[demo] 서버는 그대로 둡니다. 끄려면 Scripts\stop-servers.ps1 (몬스터 수는 config\zone.cfg 의 spawn.scale).'

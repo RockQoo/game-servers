@@ -15,7 +15,7 @@ public static partial class Packets
 public static partial class ContentLimit
 {
     /// <summary>
-    /// 가방 칸 수(묶음 수). 묶음이 가득 차면(kMaxItemStack) 같은 종류라도 새 묶음(새 itemId)을 만든다.
+    /// 가방 칸 수(묶음 수). 묶음이 가득 차면(zone.cfg bag.max_stack) 같은 종류라도 새 묶음(새 itemId)을 만든다.
     /// 아이템 한 개는 W2ZEnterZone 에 14바이트(id 8 + 종류 2 + 개수 4)라 칸이 다 차도 300바이트 남짓이다.
     /// </summary>
     public const int MaxBagSlots = 20;

@@ -14,8 +14,9 @@
 #include "Server/Common/Src/Packet/LoginPackets.h"
 #include "Server/Common/Src/Packet/Wire.h"
 
-LoginProcessor::LoginProcessor(PlayerManager::RwLocked& playerManager)
-    : _playerManager(playerManager)
+LoginProcessor::LoginProcessor(PlayerManager::RwLocked& playerManager, const LoginLimits& limits)
+    : _limits(limits)
+    , _playerManager(playerManager)
 {
 }
 
@@ -74,9 +75,9 @@ void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WL
 
     // 직업은 "안 골랐다"(None)와 고를 수 있는 직업만 받는다. 모르는 값을 그대로 두면 DB CHECK 에 걸려 DB 실패로 보인다.
     const auto characterClass = packet.characterClass;
-    if (playerName.empty() || playerName.size() > kMaxPlayerNameBytes
-        || CountUtf16Units(playerName) == 0 || CountUtf16Units(playerName) > kMaxPlayerNameChars
-        || password.empty() || password.size() > kMaxPasswordBytes
+    if (playerName.empty() || playerName.size() > _limits.maxNameBytes
+        || CountUtf16Units(playerName) == 0 || CountUtf16Units(playerName) > _limits.maxNameChars
+        || password.empty() || password.size() > _limits.maxPasswordBytes
         || (characterClass != Common::ECharacterClass::None && !Common::IsPlayableClass(characterClass)))
     {
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginInvalidInput, 0, {});

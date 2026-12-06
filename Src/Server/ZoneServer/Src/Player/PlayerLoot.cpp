@@ -107,7 +107,7 @@ EErrorCode PlayerLoot::TakeLoot(Player& player, Zone& zone, const Common::UnitId
 
     const auto errorCode = loot->IsGold()
         ? player.Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, loot->GetAmount(), unitOfWork)
-        : player.Get<BagModel>().AddItem(loot->GetItemType(), loot->GetAmount(), unitOfWork);
+        : player.Get<BagModel>().AddItem(loot->GetItemType(), loot->GetAmount(), zone.GetLimits().maxItemStack, unitOfWork);
     if (errorCode != EErrorCode::Success)
     {
         return errorCode;

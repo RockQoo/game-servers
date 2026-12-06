@@ -42,7 +42,8 @@ public:
     // 실패는 반환값으로 알린다 -- SetError는 호출부가 부른다. 배정된 mailId는 반환하지 않는다: 클라이언트는 MailAdd 태스크를 그대로
     // 받아 적용하므로 그 안에 이미 들어 있다.
     // 우편은 우편함과 롤백 기록(MailAddTask)이 한 벌씩 가지므로 복사 한 번은 피할 수 없다. 받은 것은 기록으로 옮긴다.
-    [[nodiscard]] EErrorCode AddMail(Common::MailInfo&& info, Core::UnitOfWork& unitOfWork);
+    // maxCount 는 우편함 통 수 상한(zone.cfg mail.max_count, 호출부가 Zone::GetLimits 에서 꺼내 준다).
+    [[nodiscard]] EErrorCode AddMail(Common::MailInfo&& info, const size_t maxCount, Core::UnitOfWork& unitOfWork);
 
     // mailId를 서버가 배정하지 않고 **주어진 값 그대로** 되살린다. 삭제를 되돌릴 때
     // (PlayerMail::Rollback 의 MailDelTask) 쓰고, 나중에 DB에서 우편함을 불러올 때도 이 경로를 쓴다 --

@@ -183,6 +183,46 @@ namespace
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,1,40,160,0,\n", "spawns.csv:2 radius radius 는 여러 마리(count 2 이상)일 때만 쓴다");
     }
 
+    // 존 상한은 zones.csv max_monsters(존마다, 열이 없으면 64)다. 몬스터 배수(zone.cfg spawn.scale)는 격자 줄과 원 둘레 줄의 마리 수에 곱하고
+    // 한 점 자리(count 1)는 그대로 둔다. 배수가 1 보다 크면 존 상한을 보지 않는다(ZoneApp 이 경고를 남긴다).
+    TEST_F(GameDataTest, SpawnScaleMultipliesGridAndRingCountsButNotSinglePoints)
+    {
+        constexpr std::string_view kSpawns = "zone,monster,count,x,y,radius,respawn_ms\n1,1,3,,,,\n1,1,4,40,160,10,1000\n1,1,1,197,100,,\n";
+        GameData::LoadFromText("id,column,row,size,max_monsters\n1,0,0,200,8\n", kMonsters, kSpawns, kClasses, TestSupport::kTestSkillsCsv);
+        EXPECT_EQ(GetGameData().Get<ZoneRow>(ZoneId{1})->maxMonsters, 8);
+
+        const auto where = [](const size_t index) { return std::format("spawns.csv {}번째 줄", index + 1); };
+        const auto scaled = BuildZoneSpawnList(GetGameData(), GetGameData().GetAll<SpawnRow>(), ZoneId{1}, 3, where);
+        EXPECT_EQ(scaled.zoneId, ZoneId{1});
+        EXPECT_EQ(scaled.monsters.size(), 9u) << "격자 3 x 3";
+        ASSERT_EQ(scaled.fixed.size(), 13u) << "원 둘레 4 x 3 + 한 점 1(곱하지 않음), 합 22 는 존 상한 8 을 넘어도 막지 않는다";
+        for (const auto& fixed : scaled.fixed | std::views::take(12))
+        {
+            EXPECT_NEAR(std::hypot(fixed.offset.x - 40.0f, fixed.offset.y - 160.0f), 10.0f, 0.001f) << "늘어난 수도 같은 원 위";
+            ASSERT_TRUE(fixed.respawn.has_value());
+            EXPECT_EQ(fixed.respawn->count(), 1000);
+        }
+        EXPECT_NEAR(scaled.fixed[3].offset.y, 170.0f, 0.001f) << "12마리로 다시 고르게 편다(3번째 = 90도)";
+        EXPECT_FLOAT_EQ(scaled.fixed[12].offset.x, 197.0f) << "한 점 자리는 그대로";
+
+        const auto same = BuildZoneSpawnList(GetGameData(), GetGameData().GetAll<SpawnRow>(), ZoneId{1}, 1, where);
+        EXPECT_EQ(same.monsters.size(), GetGameData().Get<ZoneSpawnList>(ZoneId{1})->monsters.size()) << "배수 1 은 읽은 것과 같다";
+        EXPECT_EQ(same.fixed.size(), 5u);
+        GameData::Unload();
+
+        // 배수 1(읽을 때)은 존마다의 상한을 본다.
+        try
+        {
+            GameData::LoadFromText("id,column,row,size,max_monsters\n1,0,0,200,4\n", kMonsters, kSpawns, kClasses, TestSupport::kTestSkillsCsv);
+            ADD_FAILURE() << "던지지 않았다";
+        }
+        catch (const Core::CoreException& ex)
+        {
+            EXPECT_NE(std::string_view(ex.what()).find("spawns.csv:3 count 존 1 의 몬스터가 4 를 넘는다"), std::string_view::npos) << ex.what();
+        }
+        EXPECT_FALSE(GameData::IsLoaded());
+    }
+
     // x·y 는 열도 값도 둘이 같이 있어야 한다. 하나만 적은 실수는 격자 배치로 조용히 넘어가지 않고 기동을 멈춘다(리뷰 R4·C1-10).
     TEST_F(GameDataTest, SpawnPositionNeedsBothXAndY)
     {
