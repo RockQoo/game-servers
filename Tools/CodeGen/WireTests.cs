@@ -5,7 +5,7 @@ namespace CodeGen;
 
 /// <summary>
 /// 언어 간 바이트 테스트를 만든다. 구조체·패킷마다 생성기가 샘플 값을 고르고 **그 값의 와이어 바이트를 생성기가 직접 계산해**(형식은 서버
-/// <c>Core/Src/Packet/ByteTraits.h</c>) C++ gtest(<c>Server/ZoneServer/Tests/Gen</c>, ZoneTests)와 C# MSTest(<c>Tools/ClientTests/Gen</c>)에 같은
+/// <c>Core/Src/Packet/ByteTraits.h</c>) C++ gtest(<c>Src/Server/ZoneServer/Tests/Gen</c>, ZoneTests)와 C# MSTest(<c>Tools/ClientTests/Gen</c>)에 같은
 /// 샘플·같은 기대 바이트로 넣는다. 두 테스트가 각각 "쓰면 이 바이트, 이 바이트를 읽어 다시 쓰면 같은 바이트, 한 바이트 모자라면 읽기 실패"를
 /// 보므로 두 언어의 직렬화가 같다. 패킷을 yml 에 더하면 테스트도 저절로 생긴다.
 /// 샘플은 결정적이다(필드 순서대로 센 번호에서 값을 만든다 -- 부호 있는 정수는 번갈아 음수, 문자열은 한글 섞어 UTF-8, 목록은 원소 2개).
@@ -29,7 +29,7 @@ public static class WireTests
         w.Append("// 같은 샘플·바이트를 C# 생성 테스트(Tools/ClientTests/Gen)도 본다.").Append(Emitter.NewLine);
         w.Append("#include \"Server/ZoneServer/Tests/WireBytesCheck.h\"").Append(Emitter.NewLine);
         w.Append(Emitter.NewLine);
-        w.Append($"#include \"{target.Dir}/{file.OutputName}.h\"").Append(Emitter.NewLine);
+        w.Append($"#include \"{target.IncludeDir}/{file.OutputName}.h\"").Append(Emitter.NewLine);
         w.Append(Emitter.NewLine);
         w.Append("namespace").Append(Emitter.NewLine).Append('{').Append(Emitter.NewLine);
         w.Append("    using namespace Common;").Append(Emitter.NewLine);
@@ -56,7 +56,7 @@ public static class WireTests
         var w = new StringBuilder();
         Header(w, file);
         w.Append("// 쓰면 이 바이트 / 이 바이트를 읽어 다시 쓰면 같은 바이트 / 한 바이트 모자라면 읽기 실패 / 크기 계산이 맞음(PacketBytes.Check).").Append(Emitter.NewLine);
-        w.Append("// 같은 샘플·바이트를 C++ 생성 테스트(Server/ZoneServer/Tests/Gen)도 본다.").Append(Emitter.NewLine);
+        w.Append("// 같은 샘플·바이트를 C++ 생성 테스트(Src/Server/ZoneServer/Tests/Gen)도 본다.").Append(Emitter.NewLine);
         w.Append("using GameClient.Net;").Append(Emitter.NewLine);
         w.Append(Emitter.NewLine);
         w.Append("namespace ClientTests;").Append(Emitter.NewLine);
@@ -86,7 +86,7 @@ public static class WireTests
     private static void Header(StringBuilder w, SchemaFile file)
     {
         w.Append($"// 자동 생성 — 고치지 말 것, 원본: {file.RelPath}").Append(Emitter.NewLine);
-        w.Append("// 고칠 때는 원본 yml 을 고치고 scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).").Append(Emitter.NewLine);
+        w.Append("// 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).").Append(Emitter.NewLine);
         w.Append("// 언어 간 바이트 테스트: 구조체·패킷마다 생성기가 고른 샘플 값과 생성기가 계산한 기대 바이트(16진).").Append(Emitter.NewLine);
     }
 

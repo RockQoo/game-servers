@@ -3,7 +3,7 @@
 # 사용법(PowerShell, 저장소 루트에서):
 #   powershell -ExecutionPolicy Bypass -File Tools\StressBot\check-db.ps1 -Prefix sb1203193000_
 #
-# 접속 정보는 Sql\setup-db.ps1 이 만드는 로컬 개발용 기본값(game_db / 0000)이다.
+# 접속 정보는 Src\Server\Sql\setup-db.ps1 이 만드는 로컬 개발용 기본값(game_db / 0000)이다.
 
 [CmdletBinding()]
 param(

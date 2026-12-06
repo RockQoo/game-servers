@@ -1,5 +1,5 @@
 {
-  "_comment": "클라이언트 모델 목록. name = Client/Assets/Models/<name>.glb, id = polyfork 에셋 id, clips = 클라이언트 이름 -> polyfork 클립 이름(cdn/anim-index.json). props = 클립 없는 소품(바닥의 나무).",
+  "_comment": "클라이언트 모델 목록. name = Src/Client/Assets/Models/<name>.glb, id = polyfork 에셋 id, clips = 클라이언트 이름 -> polyfork 클립 이름(cdn/anim-index.json). props = 클립 없는 소품(바닥의 나무).",
   "models": [
     { "name": "knight",          "id": "human-knight-f544dd",     "clips": { "idle": "Sword idle",  "walk": "Walk",        "attack": "Sword slash A",  "hit": "Hit chest", "die": "Death" } },
     { "name": "mage",            "id": "elf-mage-de335e",         "clips": { "idle": "Spell idle",  "walk": "Walk",        "attack": "Spell cast",     "hit": "Hit chest", "die": "Death" } },

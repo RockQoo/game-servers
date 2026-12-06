@@ -3,8 +3,8 @@ using GameClient.Net;
 namespace ClientTests;
 
 /// <summary>
-/// 생성 바이트 테스트(Gen/*BytesTests.cs, 원본 Schema/*.yml)가 부르는 확인. 같은 샘플·기대 바이트를 C++ 생성 테스트(ZoneTests 의
-/// Server/ZoneServer/Tests/Gen, <c>Tests::CheckWireBytes</c>)도 본다 -- 두 쪽이 생성기가 계산한 바이트와 같으면 서로도 같다.
+/// 생성 바이트 테스트(Gen/*BytesTests.cs, 원본 Shared/Schema/*.yml)가 부르는 확인. 같은 샘플·기대 바이트를 C++ 생성 테스트(ZoneTests 의
+/// Src/Server/ZoneServer/Tests/Gen, <c>Tests::CheckWireBytes</c>)도 본다 -- 두 쪽이 생성기가 계산한 바이트와 같으면 서로도 같다.
 /// </summary>
 public static class PacketBytes
 {

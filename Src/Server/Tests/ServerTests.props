@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  서버 실행 파일(World, Zone)의 콘텐츠 테스트가 공통으로 가져가는 설정. Microsoft.Cpp.props 뒤에서 import 한다.
+  프로젝트가 $(ServerSrcDir)(그 서버의 Src\ 폴더, 끝에 \)를 먼저 정의해야 한다.
+
+  - gtest·출력 경로·경고 수준·TestMain 은 Core 테스트 설정(CoreTests.props)을 그대로 쓴다.
+  - 다른 점은 pch 와 include 경로다: 서버 소스는 자기 pch.h(Common 의 로그 카테고리를 쓴다)를 전제로 쓰여 있어서
+    Core 의 pch.h 대신 그 서버의 pch.h 를 강제 include 하고, include 경로에서 Core\Src 를 뺀다(서버 소스의
+    `#include "pch.h"` 가 Core 의 것을 집지 않게).
+  - 서버 소스는 프로젝트 폴더 밖에 있으므로 obj 를 소스 폴더 구조대로 쌓지 않는다. 대신 이름이 겹치는 파일
+    (ProcessorIds.cpp 같은)을 한 테스트에 같이 넣지 않는다.
+-->
+<Project>
+  <Import Project="$(SrcRoot)Server\Core\Tests\CoreTests.props" />
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(ServerSrcDir);$(SrcRoot)</AdditionalIncludeDirectories>
+      <ForcedIncludeFiles>$(ServerSrcDir)pch.h</ForcedIncludeFiles>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(SrcRoot)Server\Common\Common.vcxproj">
+      <Project>{2c9d5a41-7b3e-4f18-9a6c-0d5e8b41c7f2}</Project>
+    </ProjectReference>
+  </ItemGroup>
+</Project>

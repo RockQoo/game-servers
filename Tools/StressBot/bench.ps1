@@ -21,12 +21,16 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$bin = Join-Path $Root 'bin\x64\Release'
+# 산출물·데이터 위치는 커밋마다 다르다(폴더 정리 전 커밋은 bin\·Data\, 뒤는 .out\bin\·Shared\Data\). 개선 전 커밋 worktree 도 이 스크립트로 잰다.
+$bin = Join-Path $Root '.out\bin\x64\Release'
+if (-not (Test-Path $bin)) { $bin = Join-Path $Root 'bin\x64\Release' }
+$dataDir = Join-Path $Root 'Shared\Data'
+if (-not (Test-Path $dataDir)) { $dataDir = Join-Path $Root 'Data' }
 $logDir = Join-Path $bin 'logs'
 $serverNames = 'GatewayServer', 'WorldServer', 'ZoneServer'
 
 if (Get-Process $serverNames -ErrorAction SilentlyContinue) {
-    throw '서버가 이미 떠 있다. 벤치는 서버를 새로 띄워야 이 실행만의 값이 나온다(scripts\stop-servers.ps1).'
+    throw '서버가 이미 떠 있다. 벤치는 서버를 새로 띄워야 이 실행만의 값이 나온다(Scripts\stop-servers.ps1).'
 }
 
 # 로그는 이어 쓰므로 시작 위치를 기억해 두고 이번 실행 몫만 읽는다.
@@ -36,12 +40,12 @@ foreach ($name in 'world_server.log', 'gateway_server.log') {
     $logOffsets[$name] = if (Test-Path $path) { (Get-Item $path).Length } else { 0 }
 }
 
-& (Join-Path $Root 'scripts\start-servers.ps1') | Out-Null
+& (Join-Path $Root 'Scripts\start-servers.ps1') | Out-Null
 Start-Sleep -Seconds 3
 
 $botLog = Join-Path ([IO.Path]::GetTempPath()) ("bench-{0}-{1}.log" -f $Label, (Get-Date -Format 'HHmmss'))
-# 데이터 표도 그 커밋 것(-Root 의 Data). 봇은 지금 폴더부터 Data 를 찾으므로 넘기지 않으면 다른 커밋 표를 읽는다.
-& dotnet run -c Release --project (Join-Path $Root 'Tools\StressBot') -- "--bots=$Bots" "--duration=$Duration" "--data=$(Join-Path $Root 'Data')" @BotArgs *> $botLog
+# 데이터 표도 그 커밋 것(-Root 의 Shared\Data). 봇은 지금 폴더부터 데이터 폴더를 찾으므로 넘기지 않으면 다른 커밋 표를 읽는다.
+& dotnet run -c Release --project (Join-Path $Root 'Tools\StressBot') -- "--bots=$Bots" "--duration=$Duration" "--data=$dataDir" @BotArgs *> $botLog
 
 # 봇이 끝난 직후. 모든 실행이 같은 시점에 잰다.
 $servers = foreach ($process in Get-Process $serverNames) {
@@ -53,7 +57,7 @@ $servers = foreach ($process in Get-Process $serverNames) {
     }
 }
 
-& (Join-Path $Root 'scripts\stop-servers.ps1') | Out-Null
+& (Join-Path $Root 'Scripts\stop-servers.ps1') | Out-Null
 
 function Get-NewLogText([string]$name) {
     $path = Join-Path $logDir $name

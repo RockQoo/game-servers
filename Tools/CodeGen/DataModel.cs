@@ -152,7 +152,7 @@ public sealed class DataModel
 
             if (!Regex.IsMatch(def.Csv, @"^[A-Za-z0-9_\-]+\.csv$"))
             {
-                fail(def.Where, $"{def.Name}: csv 는 Data/ 안 파일 이름(이름.csv)이다({def.Csv})");
+                fail(def.Where, $"{def.Name}: csv 는 Shared/Data/ 안 파일 이름(이름.csv)이다({def.Csv})");
             }
 
             if (def.Cpp is null && def.Cs is null)

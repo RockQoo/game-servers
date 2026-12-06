@@ -4,7 +4,14 @@ using System.Text;
 namespace CodeGen;
 
 /// <summary>생성 대상 하나(언어). <see cref="Dir"/>는 저장소 루트 기준, 이 폴더는 생성기가 통째로 맡는다(이름이 Gen 이어야 한다).</summary>
-public sealed record Target(string Dir, string Namespace);
+public sealed record Target(string Dir, string Namespace)
+{
+    /// <summary>C++ include 기준 폴더(Directory.Build.props 의 SrcRoot). <c>#include "Server/Common/Gen/Packet.h"</c> 는 저장소의 Src/Server/Common/Gen/Packet.h 다.</summary>
+    public const string CppIncludeRoot = "Src/";
+
+    /// <summary>C++ <c>#include</c> 에 쓰는 경로: <see cref="Dir"/>에서 include 기준(Src/)을 뗀 것.</summary>
+    public string IncludeDir => Dir.StartsWith(CppIncludeRoot, StringComparison.Ordinal) ? Dir[CppIncludeRoot.Length..] : Dir;
+}
 
 /// <summary>
 /// yml 파일 하나 → 언어마다 파일 하나(packet.yml → C++ <c>Gen/Packet.h</c>, C# <c>Gen/Packet.cs</c>). 출력은 결정적이다: yml 순서 그대로, 시각·절대 경로 같은
@@ -16,7 +23,7 @@ public static partial class Emitter
 
     private static string Header(SchemaFile file) =>
         $"// 자동 생성 — 고치지 말 것, 원본: {file.RelPath}" + NewLine +
-        "// 고칠 때는 원본 yml 을 고치고 scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen)." + NewLine;
+        "// 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen)." + NewLine;
 
     // ---- C++ ----
 
@@ -51,7 +58,7 @@ public static partial class Emitter
             {
                 if (constFiles.TryGetValue(name, out var output) && output != file.OutputName)
                 {
-                    includes.Add($"{target.Dir}/{output}.h");
+                    includes.Add($"{target.IncludeDir}/{output}.h");
                 }
             }
         }

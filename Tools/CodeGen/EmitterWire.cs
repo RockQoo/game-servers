@@ -44,12 +44,12 @@ public static partial class Emitter
         quoted.Add("Server/Core/Src/Packet/ByteWriter.h");
         if (file.Packets.Count > 0 && wire.Enums.TryGetValue("PacketId", out var packetId) && packetId.Output != file.OutputName)
         {
-            quoted.Add($"{target.Dir}/{packetId.Output}.h");
+            quoted.Add($"{target.IncludeDir}/{packetId.Output}.h");
         }
 
         foreach (var dep in wire.FileDeps[file.OutputName])
         {
-            quoted.Add($"{target.Dir}/{dep}.h");
+            quoted.Add($"{target.IncludeDir}/{dep}.h");
         }
     }
 

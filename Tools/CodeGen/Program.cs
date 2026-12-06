@@ -1,14 +1,14 @@
 using System.Text;
 using CodeGen;
 
-// Schema/*.yml → Server/Common/Gen/*.h(C++), Client/Scripts/Net/Gen/*.cs(C#, 패킷은 client 에 보이는 것만),
-//   표(tables)가 있는 yml 은 데이터 테이블 읽기: Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp, Client/Scripts/Net/Gen/GameData.cs.
-//   패킷이 있는 yml 은 바이트 테스트도: Server/ZoneServer/Tests/Gen/<이름>BytesTest.cpp(ZoneTests), Tools/ClientTests/Gen/<이름>BytesTests.cs.
+// Shared/Schema/*.yml → Src/Server/Common/Gen/*.h(C++), Src/Client/Scripts/Net/Gen/*.cs(C#, 패킷은 client 에 보이는 것만),
+//   표(tables)가 있는 yml 은 데이터 테이블 읽기: Src/Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp, Src/Client/Scripts/Net/Gen/GameData.cs.
+//   패킷이 있는 yml 은 바이트 테스트도: Src/Server/ZoneServer/Tests/Gen/<이름>BytesTest.cpp(ZoneTests), Tools/ClientTests/Gen/<이름>BytesTests.cs.
 //   (인자 없음)   만든다. Gen 폴더에 원본에 없는 파일은 지우고, 내용이 바뀐 파일만 다시 쓴다(안 바뀐 헤더는 시각도 그대로라
 //                 C++ 이 통째로 다시 빌드되지 않는다). 결과는 "폴더를 비우고 다시 쓴 것"과 같다.
 //   --check       쓰지 않고, 지금 Gen 폴더가 다시 만든 결과와 바이트까지 같은지만 본다(QA). 다르면 종료 코드 1
 //   --self-test   Tools/CodeGen/SelfTest 의 사례(yml 하나 또는 yml 여러 개가 든 폴더)가 기대한 오류·출력인지 본다(QA, 형식은 RunSelfTest 위)
-//   --root <dir>  저장소 루트(기본: 현재 폴더에서 위로 Schema/ 와 Directory.Build.props 가 있는 곳)
+//   --root <dir>  저장소 루트(기본: 현재 폴더에서 위로 Shared/Schema/ 와 Directory.Build.props 가 있는 곳)
 // yml 이 틀리면 파일:줄과 항목을 찍고 아무것도 쓰지 않은 채 종료 코드 1.
 
 Console.OutputEncoding = new UTF8Encoding(false);
@@ -19,17 +19,17 @@ var rootIndex = Array.IndexOf(args, "--root");
 var root = rootIndex >= 0 && rootIndex + 1 < args.Length ? Path.GetFullPath(args[rootIndex + 1]) : FindRoot();
 if (root is null)
 {
-    Console.Error.WriteLine("codegen: 저장소 루트(Schema/ 와 Directory.Build.props 가 있는 폴더)를 찾지 못했다. --root 로 준다");
+    Console.Error.WriteLine("codegen: 저장소 루트(Shared/Schema/ 와 Directory.Build.props 가 있는 폴더)를 찾지 못했다. --root 로 준다");
     return 1;
 }
 
 var targets = new Dictionary<string, Target>
 {
-    ["cpp"] = new("Server/Common/Gen", "Common"),
-    ["cs"] = new("Client/Scripts/Net/Gen", "GameClient.Net"),
-    ["cppTest"] = new("Server/ZoneServer/Tests/Gen", "Common"),
+    ["cpp"] = new("Src/Server/Common/Gen", "Common"),
+    ["cs"] = new("Src/Client/Scripts/Net/Gen", "GameClient.Net"),
+    ["cppTest"] = new("Src/Server/ZoneServer/Tests/Gen", "Common"),
     ["csTest"] = new("Tools/ClientTests/Gen", "ClientTests"),
-    ["cppData"] = new("Server/ZoneServer/Src/Data/Gen", ""),
+    ["cppData"] = new("Src/Server/ZoneServer/Src/Data/Gen", ""),
 };
 
 if (selfTest)
@@ -37,7 +37,7 @@ if (selfTest)
     return RunSelfTest(root);
 }
 
-var schemaDir = Path.Combine(root, "Schema");
+var schemaDir = Path.Combine(root, "Shared", "Schema");
 var ymlPaths = Directory.GetFiles(schemaDir, "*.yml").Order(StringComparer.Ordinal).ToList();
 var (outputs, errors) = Build(root, ymlPaths, targets);
 if (errors.Count > 0)
@@ -57,7 +57,7 @@ static string? FindRoot()
 {
     for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir is not null; dir = dir.Parent)
     {
-        if (Directory.Exists(Path.Combine(dir.FullName, "Schema")) && File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")))
+        if (Directory.Exists(Path.Combine(dir.FullName, "Shared", "Schema")) && File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")))
         {
             return dir.FullName;
         }
@@ -249,7 +249,7 @@ static int Check(string root, IReadOnlyDictionary<string, string> outputs, IEnum
 
     Console.WriteLine(problems.Count == 0
         ? $"codegen --check: 생성 파일 {outputs.Count}개가 원본과 같다"
-        : $"codegen --check: {problems.Count}개 다름 -- scripts/codegen.ps1 로 다시 만든다");
+        : $"codegen --check: {problems.Count}개 다름 -- Scripts/codegen.ps1 로 다시 만든다");
     return problems.Count == 0 ? 0 : 1;
 }
 

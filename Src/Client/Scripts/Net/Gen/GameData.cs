@@ -1,0 +1,631 @@
+// 자동 생성 — 고치지 말 것, 원본: Shared/Schema/game-data.yml
+// 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
+using System.Globalization;
+
+namespace GameClient.Net;
+
+public static partial class ZoneLayout
+{
+    /// <summary>zones.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+    /// <param name="Id">id(1~10000): 1부터(0 = 존 없음 예약값)</param>
+    /// <param name="Name">name: 화면 이름(클라이언트 HUD·지도)</param>
+    /// <param name="Column">column(0~63): 격자의 열(0부터, 왼쪽이 0)</param>
+    /// <param name="Row">row(0~63): 격자의 행(0부터, 위쪽이 0)</param>
+    /// <param name="Size">size(AoiCellSize~10000): 한 변 길이(월드 단위). 모든 존이 같고 시야 칸의 배수</param>
+    public readonly partial record struct Zone(
+        uint Id,
+        string Name,
+        int Column,
+        int Row,
+        float Size) : IDataRow
+    {
+        uint IDataRow.Key => (uint)Id;
+    }
+}
+
+/// <summary>
+/// Shared/Data/zones.csv.
+/// 존 배치. 격자 칸(column·row, 행 0 이 위쪽 = y 가 큰 쪽)과 한 변 길이. 실행 인자의 담당 존 목록과 spawns.csv 의 zone 이 이 id 다.
+/// 표 안 검사(OnLoaded): 같은 칸에 두 존, 존마다 다른 한 변, 시야 칸의 배수가 아닌 한 변, 빈 표, 격자의 빈 칸.
+/// </summary>
+public sealed partial class ZoneTable
+{
+    private readonly List<ZoneLayout.Zone> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, ZoneLayout.Zone> byKey_ = [];
+
+    private ZoneTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<ZoneLayout.Zone> All => rows_;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, ZoneLayout.Zone> Rows => byKey_;
+
+    public ZoneLayout.Zone? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"zones.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static ZoneTable Load(CsvTable table)
+    {
+        var result = new ZoneTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new ZoneLayout.Zone(
+                (uint)line.Int("id", 1, 10000),
+                line.Text("name"),
+                line.Int("column", 0, 63),
+                line.Int("row", 0, 63),
+                line.Float("size", ZoneLayout.AoiCellSize, 10000.0f));
+            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} 존 {row.Id} 이 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        result.OnLoaded(table);
+        return result;
+    }
+
+    /// <summary>사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).</summary>
+    private partial void OnLoaded(CsvTable table);
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, ZoneLayout.Zone row)
+    {
+        rows_[index] = row;
+        byKey_[(uint)row.Id] = row;
+    }
+}
+
+/// <summary>monsters.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+/// <param name="Id">id(1~255): 출현 통지 variant(지우거나 다른 종류에 다시 쓰지 않는다)</param>
+/// <param name="Name">name: 화면 이름</param>
+/// <param name="Model">model: Src/Client/Assets/Models/&lt;model&gt;.glb (클라이언트가 파일이 있나 본다)</param>
+/// <param name="Height">height(0.1~20): 화면 키(이름표 높이)</param>
+/// <param name="Ai">ai(열이 없으면 Melee): 행동 트리(열이 없는 옛 표는 melee). 봇은 dummy 를 때리지 않는다</param>
+public readonly partial record struct MonsterLook(
+    byte Id,
+    string Name,
+    string Model,
+    float Height,
+    MonsterAi Ai) : IDataRow
+{
+    uint IDataRow.Key => (uint)Id;
+}
+
+/// <summary>
+/// Shared/Data/monsters.csv.
+/// 몬스터 종류. id 는 출현 통지의 variant 로 가고 클라이언트가 같은 id 로 이름·모델·키를 고른다.
+/// 서버 공개 타입은 MonsterSpec(PostLoad 가 area_skill 을 skills.csv 수치로 채운다), 클라이언트는 행 MonsterLook 그대로.
+/// </summary>
+public sealed partial class MonsterTable
+{
+    private readonly List<MonsterLook> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, MonsterLook> byKey_ = [];
+
+    private MonsterTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<MonsterLook> All => rows_;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, MonsterLook> Rows => byKey_;
+
+    public MonsterLook? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"monsters.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침. 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static MonsterTable Load(CsvTable table)
+    {
+        var result = new MonsterTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new MonsterLook(
+                (byte)line.Int("id", 1, 255),
+                line.Text("name"),
+                line.Text("model"),
+                line.Float("height", 0.1f, 20.0f),
+                !table.HasColumn("ai") ? MonsterAi.Melee : ReadMonstersAi(line));
+            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        return result;
+    }
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, MonsterLook row)
+    {
+        rows_[index] = row;
+        byKey_[(uint)row.Id] = row;
+    }
+
+    // ai: melee·ranged·coward·pack·patrol·boss·dummy
+    private static MonsterAi ReadMonstersAi(CsvTable.Row line) => line.Text("ai") switch
+    {
+        "melee" => MonsterAi.Melee,
+        "ranged" => MonsterAi.Ranged,
+        "coward" => MonsterAi.Coward,
+        "pack" => MonsterAi.Pack,
+        "patrol" => MonsterAi.Patrol,
+        "boss" => MonsterAi.Boss,
+        "dummy" => MonsterAi.Dummy,
+        var text => throw new InvalidDataException($"{line.Where("ai")} 모르는 ai: '{text}'(melee·ranged·coward·pack·patrol·boss·dummy)"),
+    };
+}
+
+/// <summary>classes.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+/// <param name="Id">id(1~255)</param>
+/// <param name="Key">key: 코드의 직업 이름(knight·mage). id 와 어긋나면 뜨지 않는다</param>
+/// <param name="Name">name: 화면 이름</param>
+/// <param name="Model">model: 캐릭터 모델 Src/Client/Assets/Models/&lt;model&gt;.glb</param>
+/// <param name="MaxHp">hp(1~100000): 최대 HP</param>
+/// <param name="MoveSpeed">move_speed(1~MaxPlayerMoveSpeed): 이동 속도(단위/초). 상한은 경계 너머 사거리 여유의 전제</param>
+/// <param name="SkillIds">skills(항목 1~254, 1~MaxClassSkills개, | 로 구분, skills.csv 의 id): 이 직업의 기술(skills.csv id, | 로 1~4개). 첫 번째가 기본 공격, 단축키 1·2·3·4 순서</param>
+public readonly partial record struct ClassSpec(
+    CharacterClass Id,
+    string Key,
+    string Name,
+    string Model,
+    int MaxHp,
+    float MoveSpeed,
+    IReadOnlyList<byte> SkillIds) : IDataRow
+{
+    uint IDataRow.Key => (uint)Id;
+}
+
+/// <summary>
+/// Shared/Data/classes.csv.
+/// 직업. id 는 Common::ECharacterClass 값(DB players.class_id·로그인 패킷·플레이어 출현 variant).
+/// 표 안 검사(OnLoaded): key 가 코드의 직업 이름과 맞나, 코드의 직업이 전부 있나. 표 사이(PostLoad): 첫 기술(기본 공격)은 self 금지, 기술 수치 채우기.
+/// </summary>
+public sealed partial class ClassTable
+{
+    private readonly List<ClassSpec> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, ClassSpec> byKey_ = [];
+
+    private ClassTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<ClassSpec> All => rows_;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, ClassSpec> Rows => byKey_;
+
+    public ClassSpec? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"classes.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static ClassTable Load(CsvTable table)
+    {
+        var result = new ClassTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new ClassSpec(
+                ReadClassesId(line),
+                line.Text("key"),
+                line.Text("name"),
+                line.Text("model"),
+                line.Int("hp", 1, 100000),
+                line.Float("move_speed", 1.0f, ClassTable.MaxMoveSpeed),
+                ReadClassesSkills(line));
+            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} id {(int)row.Id} 가 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        result.OnLoaded(table);
+        return result;
+    }
+
+    /// <summary>사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).</summary>
+    private partial void OnLoaded(CsvTable table);
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, ClassSpec row)
+    {
+        rows_[index] = row;
+        byKey_[(uint)row.Id] = row;
+    }
+
+    // id: 숫자(ECharacterClass 값)
+    private static CharacterClass ReadClassesId(CsvTable.Row line)
+    {
+        var value = line.Int("id", 1, 255);
+        return value is 1 or 2
+            ? (CharacterClass)value
+            : throw new InvalidDataException($"{line.Where("id")} 코드에 없는 직업 id {value}(CharacterClass 에 먼저 더한다)");
+    }
+
+    // skills: | 로 구분한 목록
+    private static IReadOnlyList<byte> ReadClassesSkills(CsvTable.Row line)
+    {
+        var items = new List<byte>();
+        foreach (var part in line.Text("skills").Split('|'))
+        {
+            if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < 1 || value > 254)
+            {
+                throw new InvalidDataException($"{line.Where("skills")} 기술 id 가 아니다: '{part}'(1~254 를 | 로 구분)");
+            }
+
+            var item = (byte)value;
+            if (items.Contains(item))
+            {
+                throw new InvalidDataException($"{line.Where("skills")} 기술 {value} 가 두 번 있다");
+            }
+
+            items.Add(item);
+        }
+
+        if (items.Count < 1 || items.Count > ClassTable.MaxSkills)
+        {
+            throw new InvalidDataException($"{line.Where("skills")} 기술은 1~{ClassTable.MaxSkills}개다: {items.Count}개");
+        }
+
+        return items;
+    }
+}
+
+/// <summary>skills.csv 한 줄(csv 그대로, 읽기 전용). 쓰는 곳은 공개 타입 SkillSpec(사람 코드가 이 행으로 만든다).</summary>
+/// <param name="Id">id(1~254)</param>
+/// <param name="Key">key: 로그 이름</param>
+/// <param name="Name">name: 화면 이름</param>
+/// <param name="Shape">shape: single·circle·fan·line·self</param>
+/// <param name="Origin">origin: 원의 중심 self·target(single 은 target, fan·line 은 self)</param>
+/// <param name="Range">range(0~100)</param>
+/// <param name="Size">size(0~100)</param>
+/// <param name="AngleDeg">angle(0~360): fan 전체 각(도)</param>
+/// <param name="Width">width(0~100): line 전체 폭</param>
+/// <param name="CastMs">cast_ms(0~10000)</param>
+/// <param name="CooldownMs">cooldown_ms(50~60000)</param>
+/// <param name="Damage">damage(0~100000)</param>
+/// <param name="ProjectileSpeed">projectile_speed(0~1000)</param>
+/// <param name="MaxTargets">max_targets(1~16)</param>
+/// <param name="Effect">effect(열이 없으면 None, 빈 칸이면 None): self 기술의 효과(열이 없거나 비면 none)</param>
+/// <param name="DurationMs">duration_ms(0~600000, 열이 없으면 0): self 효과의 지속 시간(열이 없으면 0)</param>
+public readonly partial record struct SkillRow(
+    byte Id,
+    string Key,
+    string Name,
+    SkillShape Shape,
+    SkillOrigin Origin,
+    float Range,
+    float Size,
+    float AngleDeg,
+    float Width,
+    long CastMs,
+    long CooldownMs,
+    int Damage,
+    float ProjectileSpeed,
+    byte MaxTargets,
+    SkillEffect Effect,
+    long DurationMs) : IDataRow
+{
+    uint IDataRow.Key => (uint)Id;
+}
+
+/// <summary>
+/// Shared/Data/skills.csv.
+/// 기술. id 는 공격 요청·결과 통지에 실린다(255 는 몬스터 기본 공격 예약 -- 1~254).
+/// 표 안 검사(OnLoaded): 모양마다 맞는 열 조합·닿는 곳 상한(ValidateSkill / SkillTable.Validate) 뒤 공개 타입 SkillSpec 을 만든다.
+/// </summary>
+public sealed partial class SkillTable
+{
+    private readonly List<SkillRow> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, SkillRow> byKey_ = [];
+    private readonly List<SkillSpec> specs_ = [];
+    private readonly Dictionary<uint, SkillSpec> specByKey_ = [];
+
+    private SkillTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>공개 타입 SkillSpec(사람 코드가 OnLoaded 에서 <see cref="AddSpec"/>으로 채운다), 채운 순서.</summary>
+    public IReadOnlyList<SkillSpec> All => specs_;
+
+    /// <summary>key → 공개 타입. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, SkillSpec> Rows => specByKey_;
+
+    /// <summary>key → csv 행.</summary>
+    public IReadOnlyDictionary<uint, SkillRow> RowsByKey => byKey_;
+
+    public SkillSpec? Find(uint key) => specByKey_.TryGetValue(key, out var spec) ? spec : null;
+
+    public SkillRow? FindRow(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"skills.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static SkillTable Load(CsvTable table)
+    {
+        var result = new SkillTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new SkillRow(
+                (byte)line.Int("id", 1, 254),
+                line.Text("key"),
+                line.Text("name"),
+                ReadSkillsShape(line),
+                ReadSkillsOrigin(line),
+                line.Float("range", 0.0f, 100.0f),
+                line.Float("size", 0.0f, 100.0f),
+                line.Float("angle", 0.0f, 360.0f),
+                line.Float("width", 0.0f, 100.0f),
+                (long)line.Int("cast_ms", 0, 10000),
+                (long)line.Int("cooldown_ms", 50, 60000),
+                line.Int("damage", 0, 100000),
+                line.Float("projectile_speed", 0.0f, 1000.0f),
+                (byte)line.Int("max_targets", 1, 16),
+                !table.HasColumn("effect") ? SkillEffect.None : line.Text("effect").Length == 0 ? SkillEffect.None : ReadSkillsEffect(line),
+                !table.HasColumn("duration_ms") ? (long)0 : (long)line.Int("duration_ms", 0, 600000));
+            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        result.OnLoaded(table);
+        return result;
+    }
+
+    /// <summary>사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).</summary>
+    private partial void OnLoaded(CsvTable table);
+
+    /// <summary>사람 코드가 공개 타입을 채운다(key 는 IDataRow.Key).</summary>
+    private void AddSpec(SkillSpec spec)
+    {
+        specs_.Add(spec);
+        specByKey_[((IDataRow)spec).Key] = spec;
+    }
+
+    // shape: single·circle·fan·line·self
+    private static SkillShape ReadSkillsShape(CsvTable.Row line) => line.Text("shape") switch
+    {
+        "single" => SkillShape.Single,
+        "circle" => SkillShape.Circle,
+        "fan" => SkillShape.Fan,
+        "line" => SkillShape.Line,
+        "self" => SkillShape.Self,
+        var text => throw new InvalidDataException($"{line.Where("shape")} 모르는 모양: '{text}'(single·circle·fan·line·self)"),
+    };
+
+    // origin: self·target
+    private static SkillOrigin ReadSkillsOrigin(CsvTable.Row line) => line.Text("origin") switch
+    {
+        "self" => SkillOrigin.Self,
+        "target" => SkillOrigin.Target,
+        var text => throw new InvalidDataException($"{line.Where("origin")} 모르는 중심: '{text}'(self·target)"),
+    };
+
+    // effect: none·reflect_kill
+    private static SkillEffect ReadSkillsEffect(CsvTable.Row line) => line.Text("effect") switch
+    {
+        "none" => SkillEffect.None,
+        "reflect_kill" => SkillEffect.ReflectKill,
+        var text => throw new InvalidDataException($"{line.Where("effect")} 모르는 효과: '{text}'(none·reflect_kill)"),
+    };
+}
+
+/// <summary>levels.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+/// <param name="Level">level(1~255)</param>
+/// <param name="ExpToNext">exp_to_next(0~100000000): 다음 레벨까지 모을 경험치(0 = 최대 레벨, 마지막 줄만)</param>
+/// <param name="HpPct">hp_pct(1~10000)</param>
+/// <param name="AttackPct">attack_pct(1~10000)</param>
+public readonly partial record struct LevelSpec(
+    byte Level,
+    int ExpToNext,
+    int HpPct,
+    int AttackPct) : IDataRow
+{
+    uint IDataRow.Key => (uint)Level;
+}
+
+/// <summary>
+/// Shared/Data/levels.csv.
+/// 레벨(직업 공통 백분율). 표 안 검사(OnLoaded): 1 부터 빈 칸 없이, 레벨 1 은 hp_pct·attack_pct 100, exp_to_next 는 마지막 줄만 0.
+/// </summary>
+public sealed partial class LevelTable
+{
+    private readonly List<LevelSpec> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, LevelSpec> byKey_ = [];
+
+    private LevelTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<LevelSpec> All => rows_;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, LevelSpec> Rows => byKey_;
+
+    public LevelSpec? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"levels.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static LevelTable Load(CsvTable table)
+    {
+        var result = new LevelTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new LevelSpec(
+                (byte)line.Int("level", 1, 255),
+                line.Int("exp_to_next", 0, 100000000),
+                line.Int("hp_pct", 1, 10000),
+                line.Int("attack_pct", 1, 10000));
+            if (!result.byKey_.TryAdd((uint)row.Level, row))
+            {
+                throw new InvalidDataException($"{line.Where("level")} 레벨 {row.Level} 이 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        result.OnLoaded(table);
+        return result;
+    }
+
+    /// <summary>사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).</summary>
+    private partial void OnLoaded(CsvTable table);
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, LevelSpec row)
+    {
+        rows_[index] = row;
+        byKey_[(uint)row.Level] = row;
+    }
+}
+
+/// <summary>
+/// 데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 속성 하나). 쓰는 곳은 GameData.Instance.Get&lt;행 타입&gt;(id) / GetAll&lt;행 타입&gt;() --
+/// 읽기 전용 행(record struct 값), 없으면 null. 행 타입 하나 = 표 하나(공개 타입 spec 과 csv 행 둘 다), 없는 표는 던진다.
+/// Load: 표마다 Load(형식·범위·키 겹침 + OnLoaded) → ref 검사 → PostLoad(사람 코드, Net/GameData.cs) → Verify(클라이언트만, 표 밖과 맞춰 보기)
+/// → 전역에 둔다. 틀리면 "파일:줄 열" 과 함께 InvalidDataException 을 던지고 전역은 그대로다. Godot 을 모르는 코드라 StressBot·ClientTests 도 같이 쓴다.
+/// </summary>
+public sealed partial class GameData
+{
+    private static GameData? instance_;
+
+    private readonly Dictionary<Type, object> tables_ = [];
+
+    private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels)
+    {
+        ZoneTable = zones;
+        MonsterTable = monsters;
+        ClassTable = classes;
+        SkillTable = skills;
+        LevelTable = levels;
+    }
+
+    /// <summary>Load 전에 부르면 던진다(null 을 돌려주지 않는다).</summary>
+    public static GameData Instance => instance_ ?? throw new InvalidOperationException("GameData.Load 전에 Instance 를 불렀다");
+
+    public static bool IsLoaded => instance_ is not null;
+
+    /// <summary>zones.csv.</summary>
+    public ZoneTable ZoneTable { get; }
+
+    /// <summary>monsters.csv.</summary>
+    public MonsterTable MonsterTable { get; }
+
+    /// <summary>classes.csv.</summary>
+    public ClassTable ClassTable { get; }
+
+    /// <summary>skills.csv.</summary>
+    public SkillTable SkillTable { get; }
+
+    /// <summary>levels.csv.</summary>
+    public LevelTable LevelTable { get; }
+
+    /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
+    public static void Load(string dataDir) => instance_ = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));
+
+    /// <summary>전역에 두지 않고 읽기만 한다(테스트). open = csv 파일 이름 → 표.</summary>
+    public static GameData Read(Func<string, CsvTable> open)
+    {
+        var data = new GameData(ZoneTable.Load(open("zones.csv")), MonsterTable.Load(open("monsters.csv")), ClassTable.Load(open("classes.csv")), SkillTable.Load(open("skills.csv")), LevelTable.Load(open("levels.csv")));
+        data.CheckRefs();
+        data.PostLoad();
+        data.Verify();
+        data.tables_[typeof(ZoneLayout.Zone)] = data.ZoneTable.Rows;
+        data.tables_[typeof(MonsterLook)] = data.MonsterTable.Rows;
+        data.tables_[typeof(ClassSpec)] = data.ClassTable.Rows;
+        data.tables_[typeof(SkillSpec)] = data.SkillTable.Rows;
+        data.tables_[typeof(SkillRow)] = data.SkillTable.RowsByKey;
+        data.tables_[typeof(LevelSpec)] = data.LevelTable.Rows;
+        return data;
+    }
+
+    public TRow? Get<TRow>(uint key)
+        where TRow : struct, IDataRow =>
+        Table<TRow>().TryGetValue(key, out var row) ? row : null;
+
+    public IEnumerable<TRow> GetAll<TRow>()
+        where TRow : struct, IDataRow =>
+        Table<TRow>().Values;
+
+    /// <summary>사람 코드(Net/GameData.cs): 표의 PostLoad 를 다른 표가 기대는 순서대로 부른다.</summary>
+    private partial void PostLoad();
+
+    /// <summary>표 밖과 맞춰 보기(모델 파일 등). 클라이언트(Game/GameData.cs)만 구현하고, 봇·테스트에는 없다.</summary>
+    partial void Verify();
+
+    // 열의 ref(다른 표의 키에 있어야 한다). PostLoad 전에 본다.
+    private void CheckRefs()
+    {
+        var classesRows = ClassTable.All;
+        for (var index = 0; index < classesRows.Count; index++)
+        {
+            var row = classesRows[index];
+            foreach (var item in row.SkillIds)
+            {
+                if (SkillTable.FindRow((uint)item) is null)
+                {
+                    throw new InvalidDataException($"{ClassTable.Where(index, "skills")} skills.csv 에 없는 기술 {item}");
+                }
+            }
+        }
+    }
+
+    private IReadOnlyDictionary<uint, TRow> Table<TRow>()
+        where TRow : struct, IDataRow =>
+        tables_.TryGetValue(typeof(TRow), out var table)
+            ? (IReadOnlyDictionary<uint, TRow>)table
+            : throw new InvalidOperationException($"GameData 에 없는 표다: {typeof(TRow).Name}");
+}

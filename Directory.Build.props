@@ -8,12 +8,24 @@
 
   $(MSBuildThisFileDirectory) 는 **이 파일의 위치**(= 저장소 루트)라 솔루션과 무관하다.
   vcxproj 를 단독으로 MSBuild 해도 같은 값이 나온다.
+
+  - $(SrcRoot): C++ include 기준(Src\). `#include "Server/Common/..."` 이 Src\Server\Common\... 을 가리킨다.
+  - $(OutRoot): 빌드 산출물 전부(.out\, 커밋 안 함). C++ 는 .out\bin\x64\<구성>\(실행 파일·테스트·로그·data·config 복사본),
+    .out\obj\<프로젝트>\, vcpkg 는 .out\vcpkg_installed\. .NET 은 artifacts 출력으로 .out\bin\<프로젝트>\·.out\obj\<프로젝트>\.
 -->
 <Project>
   <PropertyGroup>
     <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)'))</RepoRoot>
+    <SrcRoot>$(RepoRoot)Src\</SrcRoot>
+    <OutRoot>$(RepoRoot).out\</OutRoot>
     <!-- PC 전역 vcpkg 연동(vcpkg integrate install)을 끈다. 서버는 외부 라이브러리를 쓰지 않고, 테스트는
-         Server/Core/Tests/CoreTests.props 가 VS 에 들어 있는 vcpkg 를 직접 가져온다. PC 마다 결과가 같게 한다. -->
+         Src/Server/Core/Tests/CoreTests.props 가 VS 에 들어 있는 vcpkg 를 직접 가져온다. PC 마다 결과가 같게 한다. -->
     <VCPkgLocalAppDataDisabled>true</VCPkgLocalAppDataDisabled>
+  </PropertyGroup>
+  <!-- .NET 도구(StressBot·CodeGen·ClientTests)의 bin/obj 도 .out 아래로. Godot 클라이언트(GameClient)는 뺀다:
+       Godot 이 .godot\mono\temp 에 빌드한 어셈블리를 읽으므로 출력 위치를 옮기면 편집기·실행이 깨진다. -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and '$(MSBuildProjectName)' != 'GameClient'">
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(OutRoot)</ArtifactsPath>
   </PropertyGroup>
 </Project>

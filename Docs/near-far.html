@@ -122,7 +122,7 @@
 </div>
 </div>
 <p>멀리 있는 유닛은 존재와 대략적인 움직임을 보여 줍니다. 가까이 오면 전투에 필요한 자세한 상태를 다시 맞춥니다. Far에서 Near로 진입하면 <code>MoveResult::promoted</code>에 담고 출현 통지를 다시 보내 HP 등을 갱신합니다. Near에서 Far로 나갈 때는 사라짐 통지가 필요하지 않습니다.</p>
-<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>            if (moved || farMoved)
+<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>            if (moved || farMoved)
             {
                 const Common::UnitMove entry{unit.GetUnitId(), position};
                 aoi-&gt;ForEachVisible(unit.GetUnitId(), [&amp;](const Unit&amp; observer, const AoiGrid::ERange range)

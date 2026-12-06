@@ -4,7 +4,7 @@ using System.Text;
 namespace CodeGen;
 
 /// <summary>
-/// 데이터 테이블(3단계, <see cref="DataModel"/>) → C++ <c>Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp</c>, C# <c>Client/Scripts/Net/Gen/GameData.cs</c>.
+/// 데이터 테이블(3단계, <see cref="DataModel"/>) → C++ <c>Src/Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp</c>, C# <c>Src/Client/Scripts/Net/Gen/GameData.cs</c>.
 /// 표마다 행 구조체 + 표 클래스(Load = 형식·범위·키 겹침 → OnLoaded 훅) + GameData(멤버·Load·참조 검사·Get 분기)를 만든다.
 /// 표 안 특수 검사·공개 타입(spec) 만들기·표 사이 검사는 사람 코드(훅)다. 오류 문구는 손 코드 시절과 같다("파일:줄 열 이유").
 /// </summary>
@@ -14,7 +14,7 @@ public static class EmitterData
 
     private static string Header(SchemaFile file) =>
         $"// 자동 생성 — 고치지 말 것, 원본: {file.RelPath}" + NewLine +
-        "// 고칠 때는 원본 yml 을 고치고 scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen)." + NewLine;
+        "// 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen)." + NewLine;
 
     // ================= C++ =================
 
@@ -45,7 +45,7 @@ public static class EmitterData
         w.Raw(Header(file));
         w.Line("#pragma once");
         w.Line();
-        w.Line("// 데이터 테이블(Data/*.csv) 읽기. 행 구조체·표 클래스·GameData 는 생성물이고, 표 안 특수 검사·공개 타입(spec) 만들기(OnLoaded)와");
+        w.Line("// 데이터 테이블(Shared/Data/*.csv) 읽기. 행 구조체·표 클래스·GameData 는 생성물이고, 표 안 특수 검사·공개 타입(spec) 만들기(OnLoaded)와");
         w.Line("// 표 사이 검사·파생 값(PostLoad)은 사람 코드다(Data/<표 클래스>.cpp, GameData::PostLoad 는 Data/PostLoad.cpp). 쓰는 곳은 Data/GameData.h.");
         w.Line();
         foreach (var output in model.CppOutputs)
@@ -145,7 +145,7 @@ public static class EmitterData
     {
         var lang = Cpp(table);
         var row = lang.Row;
-        Comment(w, 0, $"Data/{table.Def.Csv}.{(table.Def.Doc is { } doc ? NewLine + doc : "")}");
+        Comment(w, 0, $"Shared/Data/{table.Def.Csv}.{(table.Def.Doc is { } doc ? NewLine + doc : "")}");
         w.Line($"class {table.Def.Table} final");
         w.Line("{");
         w.Line("public:");
@@ -211,7 +211,7 @@ public static class EmitterData
     private static void CppGameDataClass(Writer w, List<TableInfo> tables)
     {
         Comment(w, 0, """
-            데이터 테이블 모음(전역 하나, Schema/game-data.yml 의 표마다 멤버 하나). 쓰는 곳은 GetGameData().Get<행 타입>(id) / GetAll<행 타입>() --
+            데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 멤버 하나). 쓰는 곳은 GetGameData().Get<행 타입>(id) / GetAll<행 타입>() --
             읽기 전용 const 행, 없으면 nullptr. 행 타입 하나 = 표 하나(공개 타입 spec 과 csv 행 둘 다 찾을 수 있다), 없는 표는 컴파일 오류.
             Load: 표마다 Load(형식·범위·키 겹침 + OnLoaded) → ref 검사(열의 ref) → PostLoad(사람 코드, Data/PostLoad.cpp) → 전역에 둔다.
             틀리면 파일:줄과 함께 던지고 전역은 그대로다. 서버 스레드가 뜨기 전에 다 읽으므로 잠금 없이 여러 스레드가 읽는다.
@@ -323,7 +323,7 @@ public static class EmitterData
         {
             w.Line(2, "else");
             w.Line(2, "{");
-            w.Line(3, "static_assert(sizeof(TRow) == 0, \"GameData 에 없는 표다(Schema/game-data.yml 에 표를 더한다)\");");
+            w.Line(3, "static_assert(sizeof(TRow) == 0, \"GameData 에 없는 표다(Shared/Schema/game-data.yml 에 표를 더한다)\");");
             w.Line(2, "}");
         }
     }
@@ -782,7 +782,7 @@ public static class EmitterData
         var row = lang.Row;
         var key = table.Key!;
         var cls = table.Def.Table;
-        CsDoc(w, 0, $"Data/{table.Def.Csv}.{(table.Def.Doc is { } doc ? NewLine + doc : "")}");
+        CsDoc(w, 0, $"Shared/Data/{table.Def.Csv}.{(table.Def.Doc is { } doc ? NewLine + doc : "")}");
         w.Line($"public sealed partial class {cls}");
         w.Line("{");
         w.Line(1, $"private readonly List<{row}> rows_ = [];");
@@ -1047,7 +1047,7 @@ public static class EmitterData
     private static void CsGameData(Writer w, List<TableInfo> tables)
     {
         CsDoc(w, 0, """
-            데이터 테이블 모음(전역 하나, Schema/game-data.yml 의 표마다 속성 하나). 쓰는 곳은 GameData.Instance.Get<행 타입>(id) / GetAll<행 타입>() --
+            데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 속성 하나). 쓰는 곳은 GameData.Instance.Get<행 타입>(id) / GetAll<행 타입>() --
             읽기 전용 행(record struct 값), 없으면 null. 행 타입 하나 = 표 하나(공개 타입 spec 과 csv 행 둘 다), 없는 표는 던진다.
             Load: 표마다 Load(형식·범위·키 겹침 + OnLoaded) → ref 검사 → PostLoad(사람 코드, Net/GameData.cs) → Verify(클라이언트만, 표 밖과 맞춰 보기)
             → 전역에 둔다. 틀리면 "파일:줄 열" 과 함께 InvalidDataException 을 던지고 전역은 그대로다. Godot 을 모르는 코드라 StressBot·ClientTests 도 같이 쓴다.

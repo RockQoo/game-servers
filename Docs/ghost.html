@@ -124,7 +124,7 @@ void Zone::Tick(const UnitTickContext&amp; context)
 </div>
 </div>
 <p>보내는 존은 안쪽 사각형 밖의 플레이어·몬스터 상태를 매 틱 수집합니다. 상태 160명·이벤트 32건마다 조각으로 나누고 마지막에 <code>last</code>를 표시합니다. World는 같은 채널의 이웃 존을 대각선까지 찾고, 각 존 주변의 상태만 넘깁니다. 비어 있는 조각도 보내 이전 고스트를 지울 수 있게 합니다.</p>
-<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>std::vector&lt;Common::Z2WGhostSync&gt; Zone::BuildGhostSync(const int64_t sentAtUs)
+<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>std::vector&lt;Common::Z2WGhostSync&gt; Zone::BuildGhostSync(const int64_t sentAtUs)
 {
     // 경계 띠 안의 플레이어&#183;몬스터 전부. 죽은 몬스터(시체)도 싣는다 -- 옆 존에서도 쓰러진 채로 보인다.
     std::vector&lt;Common::GhostState&gt; states;
@@ -143,7 +143,7 @@ void Zone::Tick(const UnitTickContext&amp; context)
     });
 // ...</code></pre><p>받는 LB는 지연을 기록하고 TICK으로 넘깁니다. 다음 UpdateAoi에서 반영합니다. GhostUnit은 UnitContainer 밖에 두므로 자체 틱·FindUnit·공격 대상 찾기·수신자 선정에서 빠집니다. 격자만 존 사방으로 50씩 넓혀 기존 Near/Far 통지를 재사용합니다.</p>
 <h3>경계를 넘을 때는 같은 유닛 자리를 교체합니다</h3>
-<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>        for (const auto&amp; unit : changes.entered)
+<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>        for (const auto&amp; unit : changes.entered)
         {
             // **고스트로 보이던 사람이 존 이동으로 들어왔다.** 자리에 진짜를 끼운다 -- 보던 사람은 계속 본다.
             // 들어온 사람 자신은 입장 통지를 받고 시야를 다시 받으므로 둘레 전원을 보낸다. 보던 사람에게는 사라짐 없이

@@ -1,0 +1,774 @@
+// 자동 생성 — 고치지 말 것, 원본: Shared/Schema/client-zone.yml
+// 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
+namespace GameClient.Net;
+
+public static partial class Packets
+{
+    public readonly partial record struct Position(float X, float Y) : IPacketData<Position>
+    {
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 8;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteSingle(X);
+            writer.WriteSingle(Y);
+        }
+
+        public static Position Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadSingle();
+            var v1 = reader.ReadSingle();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Position value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>유닛 하나의 확정된 위치(와이어 16바이트).</summary>
+    public readonly partial record struct UnitMove(long UnitId, Packets.Position Position) : IPacketData<UnitMove>
+    {
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 16;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(UnitId);
+            Position.Write(ref writer);
+        }
+
+        public static UnitMove Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = Packets.Position.Read(ref reader);
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out UnitMove value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 27바이트).</summary>
+    /// <param name="Variant">종류 안의 모양. 몬스터는 MonsterTemplateId(monsters.csv id), 플레이어는 직업(ECharacterClass, classes.csv id -- 머리 위 이름 옆 직업 표시), 룻은 EItemType(0 = 골드)</param>
+    /// <param name="Level">플레이어 레벨(머리 위 "Lv N", Docs/levels.html). 몬스터·룻은 0(그리지 않는다)</param>
+    public readonly partial record struct UnitInfo(long UnitId, UnitKind Kind, byte Variant, Packets.Position Position, int Hp, int MaxHp, byte Level) : IPacketData<UnitInfo>
+    {
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 27;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(UnitId);
+            writer.WriteByte((byte)Kind);
+            writer.WriteByte(Variant);
+            Position.Write(ref writer);
+            writer.WriteInt32(Hp);
+            writer.WriteInt32(MaxHp);
+            writer.WriteByte(Level);
+        }
+
+        public static UnitInfo Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = (UnitKind)reader.ReadByte();
+            var v2 = reader.ReadByte();
+            var v3 = Packets.Position.Read(ref reader);
+            var v4 = reader.ReadInt32();
+            var v5 = reader.ReadInt32();
+            var v6 = reader.ReadByte();
+            return new(v0, v1, v2, v3, v4, v5, v6);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out UnitInfo value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 왕복 확인용. data 는 **해석하지 않는 바이트**다(개수 uint16 + 바이트) -- 받은 것을 그대로 되돌려
+    /// 보내는 것이 이 패킷의 전부라, 문자열로 규정하지 않는다.
+    /// </summary>
+    public readonly partial record struct C2ZEcho(byte[] Data) : IPacketData<C2ZEcho>
+    {
+        public const PacketId Id = PacketId.C2ZEcho;
+
+        public int GetWireSize() => 2 + (Data?.Length ?? 0);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteBytes(Data);
+        }
+
+        public static C2ZEcho Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadBytes();
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZEcho value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>길이 상한·UTF-8 은 핸들러가 본다(PlayerStreamHandler::HandleChat).</summary>
+    public readonly partial record struct C2ZChat(string Message) : IPacketData<C2ZChat>
+    {
+        public const PacketId Id = PacketId.C2ZChat;
+
+        public int GetWireSize() => PacketWriter.SizeOf(Message);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteString(Message);
+        }
+
+        public static C2ZChat Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadString();
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZChat value) => Packets.TryRead(body, out value);
+    }
+
+    public readonly partial record struct C2ZMove(Packets.Position Move) : IPacketData<C2ZMove>
+    {
+        public const PacketId Id = PacketId.C2ZMove;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 8;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            Move.Write(ref writer);
+        }
+
+        public static C2ZMove Read(ref PacketReader reader)
+        {
+            var v0 = Packets.Position.Read(ref reader);
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZMove value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>우편 요청. 길이 상한·UTF-8 은 핸들러(PlayerMail)가 보고 MailTextTooLong / MailInvalidText 로 답한다.</summary>
+    public readonly partial record struct C2ZMailAdd(string Title, string Body, long DurationSec) : IPacketData<C2ZMailAdd>
+    {
+        public const PacketId Id = PacketId.C2ZMailAdd;
+
+        public int GetWireSize() => 8 + PacketWriter.SizeOf(Title) + PacketWriter.SizeOf(Body);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteString(Title);
+            writer.WriteString(Body);
+            writer.WriteInt64(DurationSec);
+        }
+
+        public static C2ZMailAdd Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadString();
+            var v1 = reader.ReadString();
+            var v2 = reader.ReadInt64();
+            return new(v0, v1, v2);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZMailAdd value) => Packets.TryRead(body, out value);
+    }
+
+    /// <param name="MailId">int64 하나를 감싼 값이라 와이어에서도 8바이트 그대로다</param>
+    public readonly partial record struct C2ZMailDel(long MailId) : IPacketData<C2ZMailDel>
+    {
+        public const PacketId Id = PacketId.C2ZMailDel;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 8;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(MailId);
+        }
+
+        public static C2ZMailDel Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZMailDel value) => Packets.TryRead(body, out value);
+    }
+
+    public readonly partial record struct C2ZMailBuy(string Title, string Body, long DurationSec, long Price) : IPacketData<C2ZMailBuy>
+    {
+        public const PacketId Id = PacketId.C2ZMailBuy;
+
+        public int GetWireSize() => 16 + PacketWriter.SizeOf(Title) + PacketWriter.SizeOf(Body);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteString(Title);
+            writer.WriteString(Body);
+            writer.WriteInt64(DurationSec);
+            writer.WriteInt64(Price);
+        }
+
+        public static C2ZMailBuy Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadString();
+            var v1 = reader.ReadString();
+            var v2 = reader.ReadInt64();
+            var v3 = reader.ReadInt64();
+            return new(v0, v1, v2, v3);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZMailBuy value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>공격 요청. 기술 번호가 표에 있는지는 형식이 아니라 내용이라 핸들러가 본다(EAttackReject). 대상 없는 기술(자기 둘레 원)은 대상 0.</summary>
+    public readonly partial record struct C2ZAttack(long Target, byte Skill) : IPacketData<C2ZAttack>
+    {
+        public const PacketId Id = PacketId.C2ZAttack;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 9;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(Target);
+            writer.WriteByte(Skill);
+        }
+
+        public static C2ZAttack Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = reader.ReadByte();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZAttack value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>룻 줍기. 결과는 UnitOfWork 결과(Z2CTaskResult)로 온다 -- 성공이면 골드·아이템 태스크, 실패면 오류 코드만.</summary>
+    public readonly partial record struct C2ZPickup(long Loot) : IPacketData<C2ZPickup>
+    {
+        public const PacketId Id = PacketId.C2ZPickup;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 8;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(Loot);
+        }
+
+        public static C2ZPickup Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZPickup value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>Echo 응답. **요청과 id 를 공유하지 않는다**(한 id 는 한 방향) -- data 는 받은 것 그대로다.</summary>
+    public readonly partial record struct Z2CEcho(byte[] Data) : IPacketData<Z2CEcho>
+    {
+        public const PacketId Id = PacketId.Z2CEcho;
+
+        public int GetWireSize() => 2 + (Data?.Length ?? 0);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteBytes(Data);
+        }
+
+        public static Z2CEcho Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadBytes();
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CEcho value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// Mail 요청의 결과는 고정 구조체가 아니라 Z2CTaskResult(UnitOfWork 태스크 스트림)로 돌아간다 -- 응답 구조체를 콘텐츠마다
+    /// 새로 만드는 대신, 클라이언트가 서버와 같은 태스크 목록을 그대로 적용하는 방식이다(task.yml 참고).
+    /// </summary>
+    /// <param name="PlayerId">로그인이 확정한 DB의 player_id(RUID). **재접속해도 같다.** 유닛 id 와 같아서, 클라이언트는 이동·전투·시야·채팅 통지 중 자기 것을 이 값으로 가려낸다.</param>
+    public readonly partial record struct Z2CEnterZoneNotify(long PlayerId, uint ZoneId) : IPacketData<Z2CEnterZoneNotify>
+    {
+        public const PacketId Id = PacketId.Z2CEnterZoneNotify;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 12;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(PlayerId);
+            writer.WriteUInt32(ZoneId);
+        }
+
+        public static Z2CEnterZoneNotify Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = reader.ReadUInt32();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CEnterZoneNotify value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 이동 통지. **존 틱마다, 받는 사람마다 한 통**: 그 틱에 위치가 확정된 유닛 중 받는 사람 시야 안의 것을 모은다.
+    /// 개수(uint16) + UnitMove 목록. 입력마다 보내지 않는다 -- 한 틱에 입력이 여러 번 와도 확정 위치는 하나이고,
+    /// 둘레가 몰리면 "움직인 사람 x 보는 사람" 통이 "보는 사람" 통으로 준다(Docs/send-batching.html).
+    /// **요청(C2ZMove)과 본문이 다르다** -- 받는 쪽은 "누가" 움직였는지 알아야 해서 유닛 id 가 붙는다. 플레이어의
+    /// 유닛 id 는 playerId 와 같고(입장 통지로 자기 것을 안다), 자기 이동 확인도 이 통지로 온다. 몬스터도 같다.
+    /// </summary>
+    public readonly partial record struct Z2CMoveNotify(Packets.UnitMove[] Moves) : IPacketData<Z2CMoveNotify>
+    {
+        public const PacketId Id = PacketId.Z2CMoveNotify;
+        /// <summary>한 통에 싣는 상한. 16바이트 x 256 = 4KB 로 프레임 본문 상한(8KB)과 릴레이 봉투 안에 들어간다.</summary>
+        public const int MaxUnits = 256;
+
+        public int GetWireSize() => 2 + ((Moves?.Length ?? 0) * 16);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteCount(Moves?.Length ?? 0);
+            foreach (var item in Moves ?? Array.Empty<Packets.UnitMove>())
+            {
+                item.Write(ref writer);
+            }
+        }
+
+        public static Z2CMoveNotify Read(ref PacketReader reader)
+        {
+            var v0 = new Packets.UnitMove[reader.ReadCount()];
+            for (var i = 0; i < v0.Length; i++)
+            {
+                v0[i] = Packets.UnitMove.Read(ref reader);
+            }
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CMoveNotify value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 공격 한 번의 결과. 대상의 시야 Near(3x3)에 보내고, 죽인 한 방(targetHp 0)만 Far(5x5 테두리)까지 보낸다.
+    /// attackerAt·targetAt 은 서버가 사거리 판정(1단계)에 쓴 두 위치다. 클라이언트가 자기 화면의 위치와 나란히 그려
+    /// "서버는 어디서 맞았다고 봤나"를 확인한다(경계 너머 대상이면 targetAt 은 고스트 위치). 뒤에 붙여 옛 읽기도 앞 25바이트는 그대로다.
+    /// </summary>
+    public readonly partial record struct Z2CAttackNotify(long Attacker, long Target, byte Skill, int Damage, int TargetHp, Packets.Position AttackerAt, Packets.Position TargetAt) : IPacketData<Z2CAttackNotify>
+    {
+        public const PacketId Id = PacketId.Z2CAttackNotify;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 41;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(Attacker);
+            writer.WriteInt64(Target);
+            writer.WriteByte(Skill);
+            writer.WriteInt32(Damage);
+            writer.WriteInt32(TargetHp);
+            AttackerAt.Write(ref writer);
+            TargetAt.Write(ref writer);
+        }
+
+        public static Z2CAttackNotify Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = reader.ReadInt64();
+            var v2 = reader.ReadByte();
+            var v3 = reader.ReadInt32();
+            var v4 = reader.ReadInt32();
+            var v5 = Packets.Position.Read(ref reader);
+            var v6 = Packets.Position.Read(ref reader);
+            return new(v0, v1, v2, v3, v4, v5, v6);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CAttackNotify value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>공격이 받아들여지지 않았다. 공격한 사람에게만 간다.</summary>
+    public readonly partial record struct Z2CAttackRejected(long Target, byte Skill, AttackReject Reason) : IPacketData<Z2CAttackRejected>
+    {
+        public const PacketId Id = PacketId.Z2CAttackRejected;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 10;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(Target);
+            writer.WriteByte(Skill);
+            writer.WriteByte((byte)Reason);
+        }
+
+        public static Z2CAttackRejected Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = reader.ReadByte();
+            var v2 = (AttackReject)reader.ReadByte();
+            return new(v0, v1, v2);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CAttackRejected value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 시전·투사체 통지. 결과(피해)가 나기 **전에** 둘레에 "무엇이 오는가"를 알린다(Docs/combat-sync.html). 시전자 둘레 Near(3x3)에 보내고,
+    /// 시전자가 경계 띠 안이면 고스트 이벤트로 옆 존의 관찰자에게도 같은 범위로 간다. 결과는 따로 Z2CAttackNotify 로 온다.
+    ///   CastStart    durationMs = 시전 시간. aimAt = 시전 시작 때 정한 조준점(원 중심 또는 부채꼴·직선 방향의 대상 위치)
+    ///   CastCancel   시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다
+    ///   Launch       투사체가 떠났다. durationMs = 날아가는 시간(거리 / 속도). 닿는 틱에 판정한다
+    ///   EffectStart  자기 효과(반사 처치)가 켜졌다. 대상 0, durationMs = 지속(Docs/farming.html)
+    /// </summary>
+    /// <param name="Target">대상 없는 기술(시전자 둘레 원)은 0</param>
+    public readonly partial record struct Z2CSkillNotify(long Caster, long Target, byte Skill, SkillPhase Phase, int DurationMs, Packets.Position CasterAt, Packets.Position AimAt) : IPacketData<Z2CSkillNotify>
+    {
+        public const PacketId Id = PacketId.Z2CSkillNotify;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 38;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(Caster);
+            writer.WriteInt64(Target);
+            writer.WriteByte(Skill);
+            writer.WriteByte((byte)Phase);
+            writer.WriteInt32(DurationMs);
+            CasterAt.Write(ref writer);
+            AimAt.Write(ref writer);
+        }
+
+        public static Z2CSkillNotify Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = reader.ReadInt64();
+            var v2 = reader.ReadByte();
+            var v3 = (SkillPhase)reader.ReadByte();
+            var v4 = reader.ReadInt32();
+            var v5 = Packets.Position.Read(ref reader);
+            var v6 = Packets.Position.Read(ref reader);
+            return new(v0, v1, v2, v3, v4, v5, v6);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CSkillNotify value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>죽었던 유닛이 다시 일어났다. 몬스터는 처음 자리로 돌아가므로 좌표가 같이 온다.</summary>
+    public readonly partial record struct Z2CRespawnNotify(long UnitId, Packets.Position Position, int Hp) : IPacketData<Z2CRespawnNotify>
+    {
+        public const PacketId Id = PacketId.Z2CRespawnNotify;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 20;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(UnitId);
+            Position.Write(ref writer);
+            writer.WriteInt32(Hp);
+        }
+
+        public static Z2CRespawnNotify Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = Packets.Position.Read(ref reader);
+            var v2 = reader.ReadInt32();
+            return new(v0, v1, v2);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CRespawnNotify value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 레벨이 올랐다. 오른 사람 둘레(Near + Far)와 경계 너머 고스트 둘레에 보낸다 -- 둘레는 머리 위 "Lv N"·HP 막대를 고치고,
+    /// 본인은 화면에 알린다. 본인의 경험치·레벨 숫자는 같은 일의 Z2CTaskResult(LevelUpdate 태스크)가 정답이다(이 통지는 둘레 표시용).
+    /// hp·maxHp 는 오른 뒤 값이다(최대 HP 가 늘고, 살아 있으면 가득 찬다 -- LevelModel 주석).
+    /// </summary>
+    public readonly partial record struct Z2CLevelUpNotify(long UnitId, byte Level, int Hp, int MaxHp) : IPacketData<Z2CLevelUpNotify>
+    {
+        public const PacketId Id = PacketId.Z2CLevelUpNotify;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 17;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(UnitId);
+            writer.WriteByte(Level);
+            writer.WriteInt32(Hp);
+            writer.WriteInt32(MaxHp);
+        }
+
+        public static Z2CLevelUpNotify Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = reader.ReadByte();
+            var v2 = reader.ReadInt32();
+            var v3 = reader.ReadInt32();
+            return new(v0, v1, v2, v3);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CLevelUpNotify value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 입장 때 내 콘텐츠의 시작 상태. **존 입장 통지 바로 뒤에 한 번** 보내고, 그 뒤의 변경은 Z2CTaskResult 의 태스크로만 온다
+    /// (클라이언트는 이 값 위에 태스크를 그대로 적용한다). 존을 옮길 때마다 다시 오므로 받으면 통째로 덮는다.
+    /// 우편은 최신(mailId 큰 것)부터 프레임에 들어가는 만큼만 싣는다 -- 100통 x 본문 1KB 는 한 통(8KB)에 안 들어간다(FitSnapshotMails).
+    /// totalMails 는 **존이 들고 있는** 우편 수(여기서 자르기 전)다. World 가 입장 패킷을 만들 때 이미 프레임에 맞춰 잘라 낸 오래된
+    /// 우편(FitMailsInFrame, 경고 로그)은 존에 오지 않으므로 이 수에도 들지 않는다 -- 클라이언트가 보이는 "못 받은 통 수"는 존이 한 통에
+    /// 못 실은 것만이다.
+    /// </summary>
+    /// <param name="Level">레벨·경험치(맨 앞 5바이트). 로그인 결과(W2CLogin)에도 있지만 존을 옮길 때마다 여기서 다시 맞춘다</param>
+    public readonly partial record struct Z2CPlayerSnapshot(Packets.LevelInfo Level, Packets.CurrencyInfo[] Currencies, Packets.ItemStack[] Items, ushort TotalMails, Packets.MailInfo[] Mails) : IPacketData<Z2CPlayerSnapshot>
+    {
+        public const PacketId Id = PacketId.Z2CPlayerSnapshot;
+
+        public int GetWireSize() => 7 + 2 + ((Currencies?.Length ?? 0) * 9) + 2 + ((Items?.Length ?? 0) * 14) + PacketWriter.SizeOf(Mails);
+
+        public void Write(ref PacketWriter writer)
+        {
+            Level.Write(ref writer);
+            writer.WriteCount(Currencies?.Length ?? 0);
+            foreach (var item in Currencies ?? Array.Empty<Packets.CurrencyInfo>())
+            {
+                item.Write(ref writer);
+            }
+            writer.WriteCount(Items?.Length ?? 0);
+            foreach (var item in Items ?? Array.Empty<Packets.ItemStack>())
+            {
+                item.Write(ref writer);
+            }
+            writer.WriteUInt16(TotalMails);
+            writer.WriteCount(Mails?.Length ?? 0);
+            foreach (var item in Mails ?? Array.Empty<Packets.MailInfo>())
+            {
+                item.Write(ref writer);
+            }
+        }
+
+        public static Z2CPlayerSnapshot Read(ref PacketReader reader)
+        {
+            var v0 = Packets.LevelInfo.Read(ref reader);
+            var v1 = new Packets.CurrencyInfo[reader.ReadCount()];
+            for (var i = 0; i < v1.Length; i++)
+            {
+                v1[i] = Packets.CurrencyInfo.Read(ref reader);
+            }
+            var v2 = new Packets.ItemStack[reader.ReadCount()];
+            for (var i = 0; i < v2.Length; i++)
+            {
+                v2[i] = Packets.ItemStack.Read(ref reader);
+            }
+            var v3 = reader.ReadUInt16();
+            var v4 = new Packets.MailInfo[reader.ReadCount()];
+            for (var i = 0; i < v4.Length; i++)
+            {
+                v4[i] = Packets.MailInfo.Read(ref reader);
+            }
+            return new(v0, v1, v2, v3, v4);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CPlayerSnapshot value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>시야에 들어온 유닛들. 개수(uint16) + UnitAppearInfo 목록. 입장 직후엔 둘레 전원이 한 통에 온다.</summary>
+    public readonly partial record struct Z2CUnitAppear(Packets.UnitInfo[] Units) : IPacketData<Z2CUnitAppear>
+    {
+        public const PacketId Id = PacketId.Z2CUnitAppear;
+        /// <summary>
+        /// 한 통에 싣는 상한. 27바이트 x 256 = 6.9KB 로 프레임 본문 상한(8KB)과 릴레이 봉투 안에 들어간다(생성기 예산 검사, PacketFormatTest).
+        /// 더 많으면 보내는 쪽이 나눠 보낸다.
+        /// </summary>
+        public const int MaxUnits = 256;
+
+        public int GetWireSize() => 2 + ((Units?.Length ?? 0) * 27);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteCount(Units?.Length ?? 0);
+            foreach (var item in Units ?? Array.Empty<Packets.UnitInfo>())
+            {
+                item.Write(ref writer);
+            }
+        }
+
+        public static Z2CUnitAppear Read(ref PacketReader reader)
+        {
+            var v0 = new Packets.UnitInfo[reader.ReadCount()];
+            for (var i = 0; i < v0.Length; i++)
+            {
+                v0[i] = Packets.UnitInfo.Read(ref reader);
+            }
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CUnitAppear value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>시야에서 빠진 유닛 id 들. 개수(uint16) + UnitId 목록.</summary>
+    public readonly partial record struct Z2CUnitDisappear(long[] UnitIds) : IPacketData<Z2CUnitDisappear>
+    {
+        public const PacketId Id = PacketId.Z2CUnitDisappear;
+        /// <summary>8바이트 x 512 = 4KB</summary>
+        public const int MaxUnits = 512;
+
+        public int GetWireSize() => 2 + ((UnitIds?.Length ?? 0) * 8);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteCount(UnitIds?.Length ?? 0);
+            foreach (var item in UnitIds ?? Array.Empty<long>())
+            {
+                writer.WriteInt64(item);
+            }
+        }
+
+        public static Z2CUnitDisappear Read(ref PacketReader reader)
+        {
+            var v0 = new long[reader.ReadCount()];
+            for (var i = 0; i < v0.Length; i++)
+            {
+                v0[i] = reader.ReadInt64();
+            }
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CUnitDisappear value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>채팅 통지. 보낸 사람(playerId) + 길이 접두 문자열.</summary>
+    public readonly partial record struct Z2CChatNotify(long SenderPlayerId, string Message) : IPacketData<Z2CChatNotify>
+    {
+        public const PacketId Id = PacketId.Z2CChatNotify;
+
+        public int GetWireSize() => 8 + PacketWriter.SizeOf(Message);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(SenderPlayerId);
+            writer.WriteString(Message);
+        }
+
+        public static Z2CChatNotify Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = reader.ReadString();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CChatNotify value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// UnitOfWork 하나의 결말. 성공이면 적용된 태스크 목록이, 실패면 에러 코드만 실린다.
+    ///
+    /// **requestId 가 태스크 목록 "밖"에 있는 이유**: 실패하면 스트림이 비어서, 안에 넣으면
+    /// 클라이언트가 실패한 요청을 짝지을 수 없다. 성공/실패 어느 쪽이든 헤더 자리에 실린다.
+    ///
+    /// 콘텐츠마다 Ack 패킷을 따로 만들지 않는 자리다 -- 받는 쪽은 같은 태스크 목록을 자기
+    /// 메모리에 적용해서 서버와 동기화한다.
+    /// </summary>
+    public readonly partial record struct Z2CTaskResult(int ErrorCode, ushort RequestPacketId, long RequestId, Packets.TaskRecord[] Tasks) : IPacketData<Z2CTaskResult>
+    {
+        public const PacketId Id = PacketId.Z2CTaskResult;
+
+        public int GetWireSize() => 14 + PacketWriter.SizeOf(Tasks);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt32(ErrorCode);
+            writer.WriteUInt16(RequestPacketId);
+            writer.WriteInt64(RequestId);
+            writer.WriteCount(Tasks?.Length ?? 0);
+            foreach (var item in Tasks ?? Array.Empty<Packets.TaskRecord>())
+            {
+                item.Write(ref writer);
+            }
+        }
+
+        public static Z2CTaskResult Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt32();
+            var v1 = reader.ReadUInt16();
+            var v2 = reader.ReadInt64();
+            var v3 = new Packets.TaskRecord[reader.ReadCount()];
+            for (var i = 0; i < v3.Length; i++)
+            {
+                v3[i] = Packets.TaskRecord.Read(ref reader);
+            }
+            return new(v0, v1, v2, v3);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CTaskResult value) => Packets.TryRead(body, out value);
+    }
+}

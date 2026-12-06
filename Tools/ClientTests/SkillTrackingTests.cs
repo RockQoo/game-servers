@@ -257,7 +257,7 @@ public sealed class SkillTableTests
         StringAssert.Contains(ex.Message, "skills.csv:2 effect 모르는 효과: 'shield'");
     }
 
-    // 저장소의 실제 표(Data/skills.csv·classes.csv): 반사 처치가 두 직업의 넷째 칸(키 4)이다. 서버 SkillTest 와 같은 기대.
+    // 저장소의 실제 표(Shared/Data/skills.csv·classes.csv): 반사 처치가 두 직업의 넷째 칸(키 4)이다. 서버 SkillTest 와 같은 기대.
     [TestMethod]
     public void RealTablesGiveBothClassesReflectInTheFourthSlot()
     {
@@ -362,14 +362,14 @@ public sealed class SkillTableTests
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            var data = Path.Combine(dir.FullName, "Data");
+            var data = Path.Combine(dir.FullName, "Shared", "Data");
             if (File.Exists(Path.Combine(data, "skills.csv")) && File.Exists(Path.Combine(data, "classes.csv")))
             {
                 return data;
             }
         }
 
-        throw new InvalidOperationException("Data/skills.csv 를 찾지 못했다");
+        throw new InvalidOperationException("Shared/Data/skills.csv 를 찾지 못했다");
     }
 }
 

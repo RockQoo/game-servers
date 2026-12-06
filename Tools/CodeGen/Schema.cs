@@ -4,7 +4,7 @@ using YamlDotNet.RepresentationModel;
 
 namespace CodeGen;
 
-/// <summary>yml 이 틀렸다. <see cref="Where"/>는 "Schema/packet.yml:12" 처럼 파일:줄.</summary>
+/// <summary>yml 이 틀렸다. <see cref="Where"/>는 "Shared/Schema/packet.yml:12" 처럼 파일:줄.</summary>
 public sealed class SchemaException(string where, string message) : Exception($"{where}: {message}")
 {
     public string Where { get; } = where;

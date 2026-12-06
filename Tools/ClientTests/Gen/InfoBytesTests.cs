@@ -1,8 +1,8 @@
-// 자동 생성 — 고치지 말 것, 원본: Schema/info.yml
-// 고칠 때는 원본 yml 을 고치고 scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
+// 자동 생성 — 고치지 말 것, 원본: Shared/Schema/info.yml
+// 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
 // 언어 간 바이트 테스트: 구조체·패킷마다 생성기가 고른 샘플 값과 생성기가 계산한 기대 바이트(16진).
 // 쓰면 이 바이트 / 이 바이트를 읽어 다시 쓰면 같은 바이트 / 한 바이트 모자라면 읽기 실패 / 크기 계산이 맞음(PacketBytes.Check).
-// 같은 샘플·바이트를 C++ 생성 테스트(Server/ZoneServer/Tests/Gen)도 본다.
+// 같은 샘플·바이트를 C++ 생성 테스트(Src/Server/ZoneServer/Tests/Gen)도 본다.
 using GameClient.Net;
 
 namespace ClientTests;

@@ -10,13 +10,13 @@
 //
 // 소품(props: 나무 등)은 클립 없이 메시만 받는다. 둘 다 끝에 참조하지 않는 데이터를 뺀다(compact).
 //
-// 결과: Client/Assets/Models/<name>.glb, 출처 목록 Client/Assets/Models/LICENSE.md(메시 CC BY 4.0, 클립 CC0).
+// 결과: Src/Client/Assets/Models/<name>.glb, 출처 목록 Src/Client/Assets/Models/LICENSE.md(메시 CC BY 4.0, 클립 CC0).
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const outDir = join(here, '..', '..', 'Client', 'Assets', 'Models');
+const outDir = join(here, '..', '..', 'Src', 'Client', 'Assets', 'Models');
 const cdn = 'https://polyfork.dev/cdn/';
 const api = 'https://polyfork.dev/api/assets/';
 

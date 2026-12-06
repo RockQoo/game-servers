@@ -1,0 +1,96 @@
+// 자동 생성 — 고치지 말 것, 원본: Shared/Schema/error.yml
+// 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
+namespace GameClient.Net;
+
+/// <summary>
+/// 콘텐츠 처리 결과 코드. Zone 이 판정해서 UnitOfWork 에 싣고, 클라이언트가 요청 실패를 표시하는 데 쓴다.
+///
+/// Core(Src/Server/Core/Src/Base/CoreErrorCode.h)에 두지 않는 이유: Core 는 콘텐츠를 모르는 정적 라이브러리라, 메일/인벤 에러가
+/// 하나 늘 때마다 Core.lib 과 그걸 참조하는 실행 파일 전부가 다시 빌드된다. 프레이밍/프로토콜 위반은 Core::ECoreErrorCode 다.
+///
+/// 콘텐츠별로 100 단위 대역을 쓴다 -- 로그에 숫자만 남아도 어느 콘텐츠의 실패인지 바로 알 수 있다.
+/// 대역 안에서는 "대역 시작"부터 세고, 지운 값은 재사용하지 않는다.
+/// </summary>
+public enum ErrorCode : int
+{
+    Success = 0,
+
+    // ---- 공통 (1 ~ 99) ----
+    /// <summary>패킷 본문 파싱 실패 / 필수 필드 누락</summary>
+    InvalidPayload = 1,
+    /// <summary>처리 중 예외로 중단됐다(바꾼 것은 되돌렸다)</summary>
+    RequestAborted = 2,
+
+    // ---- Mail (100 ~ 199) ----
+    /// <summary>대상 mailId 가 우편함에 없음</summary>
+    MailNotFound = 100,
+    /// <summary>배정하려는 mailId 가 이미 우편함에 있음(id 발급 버그 신호)</summary>
+    MailAlreadyExists = 101,
+    /// <summary>이 세션의 우편함 자체가 없음(입장 처리 누락 신호)</summary>
+    MailBoxNotFound = 102,
+    /// <summary>우편함이 상한(Common::kMaxMailCount)에 도달함</summary>
+    MailBoxFull = 103,
+    /// <summary>제목/본문이 상한을 넘음(ContentLimit.h -- DB 컬럼과 짝)</summary>
+    MailTextTooLong = 104,
+    /// <summary>유효 기간이 [kMinMailDurationSec, kMaxMailDurationSec] 밖</summary>
+    MailInvalidDuration = 105,
+    /// <summary>요청 가격이 서버가 정한 우편 가격과 다름</summary>
+    MailPriceMismatch = 106,
+    /// <summary>제목/본문이 올바른 UTF-8 이 아님(DB 에 저장하면 다른 값이 된다)</summary>
+    MailInvalidText = 107,
+
+    // ---- Currency (200 ~ 299) ----
+    /// <summary>잔액 부족. 부분 차감을 하지 않으므로 아무것도 안 바뀐다</summary>
+    NotEnoughCurrency = 200,
+    /// <summary>알 수 없는 재화 종류(None 포함)</summary>
+    UnknownCurrencyType = 201,
+    /// <summary>증감량이 음수(증가/감소를 한 함수로 섞지 않는다)</summary>
+    InvalidCurrencyAmount = 202,
+
+    // ---- Login (300 ~ 399) ----
+    // **그 이름이 없는 것은 실패가 아니다** -- 그 자리에서 만들고 성공으로 돌려준다(Src/Server/Sql/players.sql 의 usp_players_upsert 가
+    // 자동 생성 경로다). 그래서 "없는 플레이어"에 해당하는 코드가 여기 없고, 있어서도 안 된다. 다만 만들려면 직업이 있어야 해서,
+    // 요청에 직업이 없으면 LoginClassRequired 로 "골라서 다시 보내라"를 돌려준다(아무것도 만들지 않았다).
+    /// <summary>아이디/비밀번호가 비었거나 길이 제한을 넘음</summary>
+    LoginInvalidInput = 300,
+    /// <summary>그 이름은 있는데 비밀번호가 다름</summary>
+    LoginWrongPassword = 301,
+    /// <summary>DB 조회/생성이 실패했다(재시도하면 될 수 있다)</summary>
+    LoginDbFailure = 302,
+    /// <summary>이미 로그인한 연결이 또 보냄</summary>
+    LoginAlreadyAuthenticated = 303,
+    /// <summary>인증은 됐는데 입장시킬 존이 아직 World 에 붙지 않음</summary>
+    LoginNoZoneAvailable = 304,
+    /// <summary>같은 연결의 앞선 로그인이 아직 DB 를 다녀오는 중</summary>
+    LoginInProgress = 305,
+    /// <summary>같은 계정의 앞선 접속이 아직 퇴장 중(잠시 뒤 다시 보낸다)</summary>
+    LoginPreviousSessionClosing = 306,
+    /// <summary>그 이름이 없어 새로 만든다 -- 직업을 골라 같은 요청을 직업과 함께 다시 보낸다</summary>
+    LoginClassRequired = 307,
+
+    // ---- Item (400 ~ 499) ----
+    /// <summary>새 묶음을 만들 칸이 없다(Common::kMaxBagSlots)</summary>
+    BagFull = 400,
+    /// <summary>그 itemId 묶음이 가방에 없다</summary>
+    ItemNotFound = 401,
+    /// <summary>알 수 없는 아이템 종류(None 포함)</summary>
+    UnknownItemType = 402,
+    /// <summary>개수가 1보다 작다</summary>
+    InvalidItemCount = 403,
+
+    // ---- Loot (500 ~ 599) ----
+    /// <summary>그 unitId 의 룻이 이 존에 없다(이미 사라졌거나 룻이 아니다)</summary>
+    LootNotFound = 500,
+    /// <summary>줍는 거리(Common::kPickupRange) 밖</summary>
+    LootTooFar = 501,
+    /// <summary>다른 사람이 먼저 주웠다(또는 막 사라지는 중)</summary>
+    LootAlreadyTaken = 502,
+    /// <summary>존을 옮기는 중이라 줍지 않았다(룻은 그대로 남는다)</summary>
+    ZoneTransferInProgress = 503,
+    /// <summary>죽은 사람은 줍지 못한다(부활한 뒤 다시)</summary>
+    LootPickerDead = 504,
+
+    // ---- Level (600 ~ 699) ----
+    /// <summary>경험치 증가량이 음수(LevelModel::AddExp -- 경험치를 깎는 길은 없다)</summary>
+    InvalidExpAmount = 600,
+}

@@ -44,7 +44,7 @@ obj/x86/
 bld/
 [Oo]bj/
 [Oo]ut/
-# 루트 기준으로만 무시한다 -- 앵커(/) 없이 두면 Shared/Core/Src/Log/, Server/ZoneServer/Src/Log/ 같은
+# 루트 기준으로만 무시한다 -- 앵커(/) 없이 두면 Src/Server/Core/Src/Log/, Src/Server/ZoneServer/Src/Log/ 같은
 # 소스 폴더까지 이름이 "Log"라는 이유로 전부 무시돼버린다 (실제로 한 번 이 문제로 Log 관련
 # 소스가 전부 git에서 빠질 뻔한 적이 있음).
 /[Ll]og/
@@ -439,8 +439,8 @@ FodyWeavers.xsd
 /STATUS.md
 /review.md
 
-# vcpkg manifest 설치 결과(테스트용 gtest)
-/vcpkg_installed/
+# 빌드 산출물 전부(Directory.Build.props 의 $(OutRoot)): C++ bin·obj, .NET 도구 bin·obj, vcpkg manifest 설치 결과(테스트용 gtest)
+/.out/
 
 # QA 결과(로컬 전용)
 /QA-LOG.md
@@ -448,4 +448,4 @@ FodyWeavers.xsd
 /.qa/
 
 # Godot 편집기가 생성 C# 파일마다 만들 수 있는 id 파일(생성기 폴더라 올리지 않는다, CodeGen 도 무시)
-/Client/Scripts/Net/Gen/*.uid
+/Src/Client/Scripts/Net/Gen/*.uid

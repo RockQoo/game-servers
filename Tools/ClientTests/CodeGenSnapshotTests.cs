@@ -3,7 +3,7 @@ using GameClient.Net;
 namespace ClientTests;
 
 /// <summary>
-/// CodeGen(Schema/*.yml → Client/Scripts/Net/Gen) 1단계에서 손 정의를 생성물로 바꿀 때 <b>값이 하나도 달라지지 않았는지</b> 본다.
+/// CodeGen(Shared/Schema/*.yml → Src/Client/Scripts/Net/Gen) 1단계에서 손 정의를 생성물로 바꿀 때 <b>값이 하나도 달라지지 않았는지</b> 본다.
 /// 아래 표는 생성 전 손 코드(Protocol.cs·ClassTable.cs·SkillTable.cs·SkillTracking.cs, 서버 Common 헤더)에서 옮겨 적은 값이다 --
 /// yml 을 고쳐 이 값이 바뀌면 와이어·DB 에 실린 옛 값과 어긋나므로 실패한다(일부러 바꾼 것이면 이 표도 같이 고친다).
 /// 와이어에 실리는 열거형은 밑 타입(바이트 수)도 본다. 서버 쪽 같은 검사는 ZoneTests 의 CodeGenSnapshotTest.cpp.

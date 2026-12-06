@@ -3,8 +3,8 @@ using GameClient.Net;
 namespace ClientTests;
 
 /// <summary>
-/// 저장소의 실제 <c>Data/*.csv</c>를 <c>GameData.Read</c>로 읽은 값(대표 행). 서버 ZoneTests 의 <c>GameDataSnapshotTest.cpp</c>와 <b>같은 값</b>이다 --
-/// 표를 읽는 코드를 CodeGen 3단계(Schema/game-data.yml 생성물)로 바꾼 뒤에도, 그리고 서버와 클라이언트·봇이 같은 csv 를 같은 값으로 읽는지 본다
+/// 저장소의 실제 <c>Shared/Data/*.csv</c>를 <c>GameData.Read</c>로 읽은 값(대표 행). 서버 ZoneTests 의 <c>GameDataSnapshotTest.cpp</c>와 <b>같은 값</b>이다 --
+/// 표를 읽는 코드를 CodeGen 3단계(Shared/Schema/game-data.yml 생성물)로 바꾼 뒤에도, 그리고 서버와 클라이언트·봇이 같은 csv 를 같은 값으로 읽는지 본다
 /// (서버 쪽은 바꾸기 전 손 코드에서 먼저 통과시킨 값). csv 수치를 일부러 고치면 두 테스트를 같이 고친다.
 /// </summary>
 [TestClass]
@@ -111,13 +111,13 @@ public sealed class GameDataSnapshotTests
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            var data = Path.Combine(dir.FullName, "Data");
+            var data = Path.Combine(dir.FullName, "Shared", "Data");
             if (File.Exists(Path.Combine(data, "zones.csv")) && File.Exists(Path.Combine(data, "levels.csv")))
             {
                 return data;
             }
         }
 
-        throw new DirectoryNotFoundException("저장소 Data/ 를 찾지 못했다");
+        throw new DirectoryNotFoundException("저장소 Shared/Data/ 를 찾지 못했다");
     }
 }

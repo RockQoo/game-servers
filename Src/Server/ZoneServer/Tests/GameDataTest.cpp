@@ -1,0 +1,215 @@
+#include <gtest/gtest.h>
+
+#include "Data/GameData.h"
+#include "TestClasses.h"
+
+#include "Server/Core/Src/Base/CoreException.h"
+
+// 전역 데이터 테이블(GameData)과 존 배치 표(zones.csv). Load(표마다) -> PostLoad(표 사이 검사·2차 가공) 를 거쳐
+// GetGameData().Get<행 타입>(id) 로 읽기 전용 행을 꺼낸다. 틀린 표는 파일:줄과 함께 던지고 전역은 비어 있다.
+namespace
+{
+    using Common::ZoneId;
+
+    constexpr std::string_view kMonsters = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n";
+    constexpr std::string_view kNoSpawns = "zone,monster,count\n";
+    constexpr std::string_view kClasses = TestSupport::kTestClassesCsv;
+
+    class GameDataTest : public ::testing::Test
+    {
+    protected:
+        void TearDown() override { GameData::Unload(); }
+
+        static void ExpectThrow(const std::string_view zonesCsv, const std::string_view expected)
+        {
+            try
+            {
+                GameData::LoadFromText(zonesCsv, kMonsters, kNoSpawns, kClasses, TestSupport::kTestSkillsCsv);
+                ADD_FAILURE() << "던지지 않았다: " << expected;
+            }
+            catch (const Core::CoreException& ex)
+            {
+                EXPECT_NE(std::string_view(ex.what()).find(expected), std::string_view::npos) << ex.what();
+            }
+            EXPECT_FALSE(GameData::IsLoaded()) << expected;
+        }
+    };
+
+    TEST_F(GameDataTest, GetGameDataBeforeLoadThrowsInsteadOfReturningNull)
+    {
+        EXPECT_FALSE(GameData::IsLoaded());
+        EXPECT_THROW((void)GetGameData(), Core::CoreException);
+    }
+
+    TEST_F(GameDataTest, ZoneGridCellsBecomeZoneBoundsWithRowZeroOnTop)
+    {
+        GameData::LoadFromText("id,key,name,column,row,size\n4,d,라,1,1,200\n1,a,가,0,0,200\n2,b,나,1,0,200\n3,c,다,0,1,200\n",
+                               kMonsters, kNoSpawns, kClasses, TestSupport::kTestSkillsCsv);
+        ASSERT_EQ(GetGameData().GetAll<ZoneDef>().size(), 4u);
+        EXPECT_EQ(GetGameData().GetAll<ZoneDef>().front().zoneId, ZoneId{1}) << "id 순서";
+
+        const auto* const one = GetGameData().Get<ZoneDef>(ZoneId{1});
+        ASSERT_NE(one, nullptr);
+        EXPECT_FLOAT_EQ(one->xMin, 0.0f);
+        EXPECT_FLOAT_EQ(one->xMax, 200.0f);
+        EXPECT_FLOAT_EQ(one->yMin, 200.0f) << "행 0 이 위쪽(y 가 큰 쪽)";
+        EXPECT_FLOAT_EQ(one->yMax, 400.0f);
+
+        const auto* const four = GetGameData().Get<ZoneDef>(ZoneId{4});
+        ASSERT_NE(four, nullptr);
+        EXPECT_FLOAT_EQ(four->xMin, 200.0f);
+        EXPECT_FLOAT_EQ(four->yMin, 0.0f);
+        EXPECT_EQ(GetGameData().Get<ZoneDef>(ZoneId{5}), nullptr);
+    }
+
+    TEST_F(GameDataTest, BadZoneLayoutsStopWithFileAndLine)
+    {
+        const std::string header = "id,column,row,size\n";
+        // Load: 표 하나 안에서.
+        ExpectThrow(header + "0,0,0,200\n", "zones.csv:2 id");
+        ExpectThrow(header + "1,0,0,200\n1,1,0,200\n", "zones.csv:3 id 존 1 이 겹친다");
+        ExpectThrow(header + "1,0,0,200\n2,0,0,200\n", "zones.csv:3 column 칸 (0,0) 에 존 1 이 이미 있다");
+        ExpectThrow(header + "1,0,0,200\n2,1,0,100\n", "zones.csv:3 size 한 변 100 이 존 1 의 200 와 다르다");
+        ExpectThrow(header + "1,0,0,210\n", "zones.csv:2 size 한 변 210 이 시야 칸 25 의 배수가 아니다");
+        // PostLoad: 표 전체를 봐야 아는 것.
+        ExpectThrow(header, "zones.csv 에 존이 하나도 없다");
+        ExpectThrow(header + "1,0,0,200\n2,1,1,200\n", "격자 2x2 에 빈 칸이 있다");
+    }
+
+    TEST_F(GameDataTest, AFailedLoadKeepsThePreviousData)
+    {
+        GameData::LoadFromText("id,column,row,size\n1,0,0,200\n", kMonsters, kNoSpawns, kClasses, TestSupport::kTestSkillsCsv);
+        const auto* const before = &GetGameData();
+        EXPECT_THROW(GameData::LoadFromText("id,column,row,size\n", kMonsters, kNoSpawns, kClasses, TestSupport::kTestSkillsCsv), Core::CoreException);
+        EXPECT_EQ(&GetGameData(), before) << "다 만든 뒤에만 바꾼다";
+    }
+
+    // 저장소에 들어 있는 실제 Shared/Data/*.csv 가 서로 맞는다. 표를 고친 커밋이 서버를 못 뜨게 만들면 여기서 먼저 걸린다.
+    TEST_F(GameDataTest, ShippedDataLoadsAndSpawnsIntoEveryZone)
+    {
+        const auto dataDir = std::filesystem::path(__FILE__).parent_path() / ".." / ".." / ".." / ".." / "Shared" / "Data";
+        ASSERT_TRUE(std::filesystem::exists(dataDir / "zones.csv")) << dataDir.string();
+
+        GameData::Load(dataDir.string());
+        EXPECT_FALSE(GetGameData().GetAll<ZoneDef>().empty());
+        EXPECT_FALSE(GetGameData().GetAll<MonsterSpec>().empty());
+        // 직업: 기사는 HP 높고 근접, 마법사는 HP 낮고 사거리 길다(classes.csv 의 뜻이 뒤집히면 여기서 걸린다).
+        const auto* const knight = GetGameData().Get<ClassSpec>(Common::ECharacterClass::Knight);
+        const auto* const mage = GetGameData().Get<ClassSpec>(Common::ECharacterClass::Mage);
+        ASSERT_NE(knight, nullptr);
+        ASSERT_NE(mage, nullptr);
+        EXPECT_GT(knight->maxHp, mage->maxHp);
+        EXPECT_EQ(knight->BasicAttack().id, TestSupport::kMeleeSkill);
+        EXPECT_EQ(mage->BasicAttack().id, TestSupport::kRangedSkill);
+        EXPECT_LT(knight->BasicAttack().range, mage->BasicAttack().range);
+        for (const auto& def : GetGameData().GetAll<ZoneDef>())
+        {
+            EXPECT_NE(GetGameData().Get<ZoneSpawnList>(def.zoneId), nullptr) << "존 " << def.zoneId.Value() << " 에 몬스터가 없다";
+        }
+    }
+
+    // spawns.csv 의 x·y 를 적은 줄은 격자 배치에서 빠지고 그 자리에 한 마리 선다(경계 옆 테스트 몹). 존 크기 밖, 여러 마리는 막는다.
+    TEST_F(GameDataTest, SpawnRowsWithAPositionStandThereInsteadOfTheGrid)
+    {
+        constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
+        GameData::LoadFromText(kZones, kMonsters, "zone,monster,count,x,y\n1,1,3,,\n1,1,1,197,100\n", kClasses, TestSupport::kTestSkillsCsv);
+        const auto* const spawns = GetGameData().Get<ZoneSpawnList>(ZoneId{1});
+        ASSERT_NE(spawns, nullptr);
+        EXPECT_EQ(spawns->monsters.size(), 3u) << "격자 배치는 x·y 없는 줄만";
+        ASSERT_EQ(spawns->fixed.size(), 1u);
+        EXPECT_FLOAT_EQ(spawns->fixed.front().offset.x, 197.0f);
+        EXPECT_FLOAT_EQ(spawns->fixed.front().offset.y, 100.0f);
+        GameData::Unload();
+
+        const auto expectThrow = [&](const std::string_view spawnsCsv, const std::string_view expected)
+        {
+            try
+            {
+                GameData::LoadFromText(kZones, kMonsters, spawnsCsv, kClasses, TestSupport::kTestSkillsCsv);
+                ADD_FAILURE() << "던지지 않았다: " << expected;
+            }
+            catch (const Core::CoreException& ex)
+            {
+                EXPECT_NE(std::string_view(ex.what()).find(expected), std::string_view::npos) << ex.what();
+            }
+        };
+        expectThrow("zone,monster,count,x,y\n1,1,1,200,10\n", "spawns.csv:2 x 존 1 가로(200) 밖이다");
+        expectThrow("zone,monster,count,x,y\n1,1,1,10,200\n", "spawns.csv:2 y 존 1 세로(200) 밖이다");
+        expectThrow("zone,monster,count,x,y\n1,1,2,10,10\n", "spawns.csv:2 count 자리(x·y)에 여러 마리(count 2)를 세우려면 radius 가 있어야 한다");
+    }
+
+    // 몰이 스폰(Docs/farming.html): x·y + count > 1 + radius 줄은 그 점 둘레 원 위에 고르게 count 마리, respawn_ms 는 그 자리들의 다시 서기.
+    // 원이 존 밖으로 나가면 막고, radius·respawn_ms 를 격자 줄에 적으면 막는다.
+    TEST_F(GameDataTest, DriveSpawnRowsRingThePointWithTheirOwnRespawn)
+    {
+        constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
+        GameData::LoadFromText(kZones, kMonsters, "zone,monster,count,x,y,radius,respawn_ms\n1,1,2,,,,\n1,1,4,40,160,10,1000\n1,1,1,197,100,,\n",
+                               kClasses, TestSupport::kTestSkillsCsv);
+        const auto* const spawns = GetGameData().Get<ZoneSpawnList>(ZoneId{1});
+        ASSERT_NE(spawns, nullptr);
+        EXPECT_EQ(spawns->monsters.size(), 2u);
+        ASSERT_EQ(spawns->fixed.size(), 5u) << "몰이 4 + 고정 1";
+        for (const auto& fixed : spawns->fixed | std::views::take(4))
+        {
+            EXPECT_NEAR(std::hypot(fixed.offset.x - 40.0f, fixed.offset.y - 160.0f), 10.0f, 0.001f) << "둘레 원 위";
+            ASSERT_TRUE(fixed.respawn.has_value());
+            EXPECT_EQ(fixed.respawn->count(), 1000);
+        }
+        EXPECT_NEAR(spawns->fixed[0].offset.x, 50.0f, 0.001f) << "0도부터 고르게";
+        EXPECT_NEAR(spawns->fixed[1].offset.y, 170.0f, 0.001f) << "90도";
+        EXPECT_FALSE(spawns->fixed[4].respawn.has_value()) << "respawn_ms 를 비운 줄은 기본";
+        GameData::Unload();
+
+        const auto expectThrow = [&](const std::string_view spawnsCsv, const std::string_view expected)
+        {
+            try
+            {
+                GameData::LoadFromText(kZones, kMonsters, spawnsCsv, kClasses, TestSupport::kTestSkillsCsv);
+                ADD_FAILURE() << "던지지 않았다: " << expected;
+            }
+            catch (const Core::CoreException& ex)
+            {
+                EXPECT_NE(std::string_view(ex.what()).find(expected), std::string_view::npos) << ex.what();
+            }
+            EXPECT_FALSE(GameData::IsLoaded()) << expected;
+        };
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,195,100,10,\n", "spawns.csv:2 x 존 1 가로(200) 밖이다");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,100,5,10,\n", "spawns.csv:2 y 존 1 세로(200) 밖이다");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,10,\n", "spawns.csv:2 radius radius·respawn_ms 는 자리(x·y)를 적은 줄만");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,,500\n", "spawns.csv:2 respawn_ms radius·respawn_ms 는 자리(x·y)를 적은 줄만");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,40,40,160,10,\n1,1,30,,,,\n", "count 존 1 의 몬스터가 64 를 넘는다");
+        // 리뷰 C1-06: 한 마리(count 1)에 radius 를 적으면 조용히 무시하지 않고 막는다(원 위에 고르게 설 것이 없다). 0 도 마찬가지(비워 둔다).
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,1,40,160,10,\n", "spawns.csv:2 radius radius 는 여러 마리(count 2 이상)일 때만 쓴다");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,1,40,160,0,\n", "spawns.csv:2 radius radius 는 여러 마리(count 2 이상)일 때만 쓴다");
+    }
+
+    // x·y 는 열도 값도 둘이 같이 있어야 한다. 하나만 적은 실수는 격자 배치로 조용히 넘어가지 않고 기동을 멈춘다(리뷰 R4·C1-10).
+    TEST_F(GameDataTest, SpawnPositionNeedsBothXAndY)
+    {
+        constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
+        // 어느 검사가 던졌는지 메시지로 확인한다(리뷰 C1-04).
+        const auto expectThrow = [&](const std::string_view spawnsCsv, const std::string_view expected)
+        {
+            try
+            {
+                GameData::LoadFromText(kZones, kMonsters, spawnsCsv, kClasses, TestSupport::kTestSkillsCsv);
+                ADD_FAILURE() << "던지지 않았다: " << spawnsCsv;
+            }
+            catch (const Core::CoreException& ex)
+            {
+                EXPECT_NE(std::string_view(ex.what()).find(expected), std::string_view::npos) << ex.what();
+            }
+            GameData::Unload();
+        };
+        expectThrow("zone,monster,count,x\n1,1,1,197\n", "spawns.csv 자리 열은 x·y 를 같이 둔다");
+        expectThrow("zone,monster,count,y\n1,1,1,100\n", "spawns.csv 자리 열은 x·y 를 같이 둔다");
+        expectThrow("zone,monster,count,x,y\n1,1,1,197,\n", "spawns.csv:2 y 실수가 아니다");
+        expectThrow("zone,monster,count,x,y\n1,1,1,,100\n", "spawns.csv:2 x 실수가 아니다");
+    }
+
+    TEST_F(GameDataTest, MissingFileStopsTheLoad)
+    {
+        EXPECT_THROW(GameData::Load("no-such-data-dir"), Core::CoreException);
+        EXPECT_FALSE(GameData::IsLoaded());
+    }
+}

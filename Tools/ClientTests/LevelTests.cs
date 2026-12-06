@@ -153,13 +153,13 @@ public sealed class LevelTests
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            var data = Path.Combine(dir.FullName, "Data");
+            var data = Path.Combine(dir.FullName, "Shared", "Data");
             if (File.Exists(Path.Combine(data, "levels.csv")))
             {
                 return data;
             }
         }
 
-        throw new InvalidOperationException("Data/levels.csv 를 찾지 못했다");
+        throw new InvalidOperationException("Shared/Data/levels.csv 를 찾지 못했다");
     }
 }

@@ -144,7 +144,7 @@
 </div>
 <h3>Session에 송신 묶기를 추가했습니다 · ff352d4</h3>
 <p>보내는 스레드는 잠금 안에서 바이트를 붙입니다. Flush가 예약되지 않았을 때만 Post합니다. IoWorker는 pending과 sending을 맞바꿔 전송합니다. 전송 중 쌓인 바이트는 다음 묶음으로 보냅니다. 묶음 크기는 도착 시점에 따라 달라집니다.</p>
-<p class="note"><code>현재 코드</code> · <code>Server/Core/Src/Network/Session.cpp</code></p><pre><code>        size_t queuedFrames = 0;
+<p class="note"><code>현재 코드</code> · <code>Src/Server/Core/Src/Network/Session.cpp</code></p><pre><code>        size_t queuedFrames = 0;
         bool needFlush = false;
         {
             const std::lock_guard&lt;std::mutex&gt; lock(_pendingMutex);
@@ -165,7 +165,7 @@
 // ...</code></pre><p>WSASend·송신 상태·소켓 종료는 기존처럼 IoWorker가 소유합니다. 부분 완료는 <code>_sendOffset</code>으로 이어 보냅니다. 동시에 호출한 스레드 사이 순서는 잠금 획득 순서이며, 각 스레드 안의 전송 순서를 유지합니다.</p>
 <h3>Zone에 이동 통지 틱 묶기를 추가했습니다 · cc61e88</h3>
 <p>BASIC은 요청만 기록합니다. 틱 끝의 UpdateAoi가 <code>MoveComponent::TakeMovedState()</code>(안에서 <code>TakeMoved</code>, Far 틱이면 <code>TakeMovedForFar</code>도 한 잠금에)로 확정된 이동을 걷고, 받는 사람별 목록에 넣습니다. 사라짐 → 출현 → 이동 순으로 보냅니다. 자기 이동 확인과 몬스터 이동도 같은 경로를 씁니다. 목록이 상한을 넘으면 조각으로 나눕니다.</p>
-<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>            if (moved || farMoved)
+<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>            if (moved || farMoved)
             {
                 const Common::UnitMove entry{unit.GetUnitId(), position};
                 aoi-&gt;ForEachVisible(unit.GetUnitId(), [&amp;](const Unit&amp; observer, const AoiGrid::ERange range)

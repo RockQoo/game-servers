@@ -1,0 +1,15 @@
+# 직업. 서버(ZoneServer ClassTable)와 클라이언트(ClassTable.cs)·StressBot 이 **같은 파일**을 읽는다. 열 순서는 바꿔도 된다(이름으로 찾는다).
+#   id          Common::ECharacterClass 값(1 기사, 2 마법사). DB players.class_id·로그인 패킷·플레이어 출현 variant 로 간다.
+#               지우거나 다른 직업에 다시 쓰지 않는다. 직업을 늘리면 같이 고칠 곳(코드·DB CHECK·클라이언트 Keys)은 Src/Server/Common/Src/CharacterClass.h 맨 위
+#   key         코드의 직업 이름(knight·mage). id 와 어긋나면 서버·클라이언트가 뜨지 않는다
+#   name·model  화면 이름, 캐릭터 모델 Src/Client/Assets/Models/<model>.glb (클라이언트만)
+#   hp          최대 HP(직업 도입 전 플레이어 100)
+#   move_speed  이동 속도(단위/초, 30 이하 -- 경계 너머 사거리 여유 kGhostRangeSlack 가 30 을 전제로 한다). 서버는 아직 걸음 상한으로 보지 않는다
+#   skills      이 직업이 쓰는 기술(skills.csv id, | 로 구분, 1~4개). 첫 번째가 기본 공격이고 클라이언트 단축키 1·2·3·4 가 차례로 맞는다.
+#               다른 기술 요청은 서버가 UnknownSkill 로 거절한다. 수치(사거리·쿨다운·피해·시전·투사체)는 skills.csv 에 있다
+# 기사: HP 높고 근접 -- 베기(즉시) + 휩쓸기(부채꼴, 시전 0.3초) + 관통 찌르기(직선, 시전 0.5초).
+# 4번 칸(7 반사 처치)은 두 직업이 같이 쓰는 파밍 기술이다(skills.csv 7, Docs/farming.html).
+# 마법사: HP 낮고 멀리서 -- 마력탄(투사체) + 화염 폭발(원, 시전 1초) + 번개 창(직선, 시전 0.6초). 시전 중엔 서 있어야 하고 맞으면 잘 쓰러진다.
+id,key,name,model,hp,move_speed,skills
+1,knight,기사,knight,150,30,1|2|3|7
+2,mage,마법사,mage,90,27,4|5|6|7

@@ -8,21 +8,22 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 
 | 경로 | 내용 |
 |---|---|
-| `Server/` | Core(정적 라이브러리), Common(공유 계약), Gateway/World/Zone 서버 |
-| `Sql/` | 게임 DB(`game_db`) 스키마와 SP |
-| `config/` | 서버 설정(빌드 후 실행 파일 옆으로 복사) |
-| `Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`·`levels.csv`). 서버(빌드가 `bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
-| `scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`) |
-| `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
+| `Src/Server/` | Core(정적 라이브러리), Common(공유 계약), Gateway/World/Zone 서버, 솔루션 `Server.slnx` |
+| `Src/Server/Sql/` | 게임 DB(`game_db`) 스키마와 SP |
+| `Src/Server/Config/` | 서버 설정(빌드 후 실행 파일 옆 `config/`로 복사) |
+| `Shared/Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`·`levels.csv`). 서버(빌드가 `.out/bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
+| `Scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
+| `Src/Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
-| `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
-| `Schema/` | 서버(C++)·클라이언트·봇(C#)이 같이 쓰는 정의의 원본 yml(쓰임별 파일 하나에 enum·const: `packet`·`error`·`task`·`item`·`character`·`combat`·`limit`·`aoi`.yml, 패킷·구조체는 링크별 `ids`·`info`·`client-zone`·`client-world`·`gateway-world`·`world-zone`.yml, 데이터 테이블은 `game-data`.yml(그 열거형 `monster`.yml). 생성 결과는 `Server/Common/Gen/`·`Client/Scripts/Net/Gen/`, 패킷 바이트 테스트는 `Server/ZoneServer/Tests/Gen/`·`Tools/ClientTests/Gen/`, 데이터 테이블 서버 쪽은 `Server/ZoneServer/Src/Data/Gen/` |
-| `Tools/CodeGen/` | `Schema/*.yml` → 생성 코드(.NET 콘솔, YamlDotNet). 실행 `scripts/codegen.ps1`(`-Check` 비교만, `-SelfTest` 검사기 시험 `SelfTest/`의 yml 하나 또는 yml 여러 개 든 폴더 하나 = 사례, 첫 줄들 `# expect: 파일:줄: 문구`·`# expect-output:`). 이름·값 중복, 밑 타입 범위(정수 식은 생성기가 계산해 중간·결과 범위까지 보고 그 값을 리터럴로 내며 식은 주석으로만 남긴다, 앞자리 0 금지), float 식 모양(`{float 상수}`·`1.5f`·`+ - * / ( )`만), 상수 이름 중복, 예약값, 대역, C++/C# 예약어·서버 pch(windows.h·C 런타임) 매크로 이름, doc 끝 역슬래시(`\`), 패킷(이름·id 중복, 모르는 타입, 목록·문자열 상한 1~65535, 상한대로 채운 본문이 한 프레임에 드는가, C# 쪽이 C++ 전용 타입을 쓰는가), 데이터 테이블(표·csv·열 이름 중복, 모르는 타입·열거자·상수, 범위가 타입 밖·min > max, default·empty 값, 키 열 없음·키 타입, C# 표의 키, ref 대상 표 없음·키 타입 다름, with 짝, 표는 yml 하나에만)을 검사하고 틀리면 파일:줄로 멈춘다 |
+| `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Src/Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
+| `Shared/Schema/` | 서버(C++)·클라이언트·봇(C#)이 같이 쓰는 정의의 원본 yml(쓰임별 파일 하나에 enum·const: `packet`·`error`·`task`·`item`·`character`·`combat`·`limit`·`aoi`.yml, 패킷·구조체는 링크별 `ids`·`info`·`client-zone`·`client-world`·`gateway-world`·`world-zone`.yml, 데이터 테이블은 `game-data`.yml(그 열거형 `monster`.yml). 생성 결과는 `Src/Server/Common/Gen/`·`Src/Client/Scripts/Net/Gen/`, 패킷 바이트 테스트는 `Src/Server/ZoneServer/Tests/Gen/`·`Tools/ClientTests/Gen/`, 데이터 테이블 서버 쪽은 `Src/Server/ZoneServer/Src/Data/Gen/` |
+| `Tools/CodeGen/` | `Shared/Schema/*.yml` → 생성 코드(.NET 콘솔, YamlDotNet). 실행 `Scripts/codegen.ps1`(`-Check` 비교만, `-SelfTest` 검사기 시험 `SelfTest/`의 yml 하나 또는 yml 여러 개 든 폴더 하나 = 사례, 첫 줄들 `# expect: 파일:줄: 문구`·`# expect-output:`). 이름·값 중복, 밑 타입 범위(정수 식은 생성기가 계산해 중간·결과 범위까지 보고 그 값을 리터럴로 내며 식은 주석으로만 남긴다, 앞자리 0 금지), float 식 모양(`{float 상수}`·`1.5f`·`+ - * / ( )`만), 상수 이름 중복, 예약값, 대역, C++/C# 예약어·서버 pch(windows.h·C 런타임) 매크로 이름, doc 끝 역슬래시(`\`), 패킷(이름·id 중복, 모르는 타입, 목록·문자열 상한 1~65535, 상한대로 채운 본문이 한 프레임에 드는가, C# 쪽이 C++ 전용 타입을 쓰는가), 데이터 테이블(표·csv·열 이름 중복, 모르는 타입·열거자·상수, 범위가 타입 밖·min > max, default·empty 값, 키 열 없음·키 타입, C# 표의 키, ref 대상 표 없음·키 타입 다름, with 짝, 표는 yml 하나에만)을 검사하고 틀리면 파일:줄로 멈춘다 |
 | `Docs/` | 문제 해결 기록(HTML, 한글 목차 `index.html`). 증상 → 진단(덤프) → 이전·개선 구조 → 결과 |
-| `Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
-| `Server/*/Tests/`, `Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Server/Tests/ServerTests.props` |
+| `Src/Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
+| `Src/Server/*/Tests/`, `Src/Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Src/Server/Tests/ServerTests.props` |
+| `.out/` | 빌드 산출물 전부(커밋 안 함). `bin/x64/<구성>/`(서버·테스트 exe, 로그, data·config 복사본), `obj/<프로젝트>/`(C++ 중간 파일), `vcpkg_installed/`, .NET 도구 `bin/<프로젝트>/`·`obj/<프로젝트>/`. Godot 클라이언트 빌드만 Godot 방식대로 `Src/Client/.godot/` |
 | `vcpkg.json` | 테스트용 gtest만(manifest 모드). 서버 실행 파일은 쓰지 않는다 |
-| `Directory.Build.props` | `$(RepoRoot)` 정의. 없으면 include·출력 경로가 깨진다 |
+| `Directory.Build.props` | `$(RepoRoot)`, `$(SrcRoot)`(C++ include 기준 `Src\` -- `#include "Server/Common/..."`), `$(OutRoot)`(`.out\`) 정의와 .NET 도구 artifacts 출력. 없으면 include·출력 경로가 깨진다 |
 | `README.md` | 면접관이 이것만 읽고 구조·기능을 파악하게 쓴다. 구조나 기능이 바뀌면 같이 고친다 |
 
 서버에는 외부 라이브러리가 없다(표준 C++ + Windows API). 테스트만 gtest를 vcpkg로 받는다(2026-12-03). 운영툴(GmTool)과 asio::strand 레인 백엔드는 2026-12-03 사용자 결정으로 뺐다.
@@ -31,8 +32,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 
 - 소스 주석의 "불변 규칙 1·2·3"은 README의 "코드 규칙" 절이다. 다른 판단보다 우선한다.
 - 주석·문서는 한국어. 소스는 UTF-8(BOM 없음), 저장소는 LF·작업 사본은 CRLF(`.gitattributes`).
-- 경고 0으로 빌드한다: `MSBuild.exe Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
-- 테스트: 위 빌드가 `bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
+- 경고 0으로 빌드한다: `MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
+- 테스트: 위 빌드가 `.out\bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
   서버 콘텐츠 테스트 2개(`WorldTests`, `ZoneTests`)를 같이 만든다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
   붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot`·`wt_class_mage`·`wt_level` 만 쓴다.
   ZoneTests 는 우편 구매·시야 격자·고스트·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
@@ -40,13 +41,13 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   새 Core 테스트 실행 파일은 `CoreTests.props`를 import하고 `Server.slnx`의 `/Core.Tests/` 폴더에 넣는다. 서버 콘텐츠 테스트는
   `ServerTests.props`(그 서버의 pch, `$(ServerSrcDir)`)를 import하고 `/Server.Tests/` 폴더에 넣는다.
 - **CodeGen**(2026-12-06, 1단계 = enum·const): 서버와 클라이언트가 같이 쓰는 열거형·상수(`PacketId`·`EErrorCode`·`ETaskType`·재화·아이템·직업·전투 enum,
-  채팅·가방·전투·시야 칸 상수 등)는 `Schema/<그룹>.yml`이 원본이고 **yml 파일 하나 = 출력 하나**(C++ `Server/Common/Gen/<그룹>.h`, C# `Client/Scripts/Net/Gen/<그룹>.cs`)로 생성된다. 크기가 아니라 yml 파일 단위로 나누므로, 파일이 커지면 yml 을 나눈다(전투 enum 하나 바꿔도 Gateway 가 다시 컴파일되지 않게).
+  채팅·가방·전투·시야 칸 상수 등)는 `Shared/Schema/<그룹>.yml`이 원본이고 **yml 파일 하나 = 출력 하나**(C++ `Src/Server/Common/Gen/<그룹>.h`, C# `Src/Client/Scripts/Net/Gen/<그룹>.cs`)로 생성된다. 크기가 아니라 yml 파일 단위로 나누므로, 파일이 커지면 yml 을 나눈다(전투 enum 하나 바꿔도 Gateway 가 다시 컴파일되지 않게).
   **`Gen/` 폴더 파일은 손으로 고치지 않는다**(생성기가 원본에 없는 파일을 지우고 다시 쓴다, 맨 위 "자동 생성" 주석).
-  **대상(enum·const·패킷·데이터 테이블)을 추가·수정할 땐 yml 수정 → `scripts/codegen.ps1` → 그 다음 구현** 순서다. 사람 코드는 Gen 밖에 두고
+  **대상(enum·const·패킷·데이터 테이블)을 추가·수정할 땐 yml 수정 → `Scripts/codegen.ps1` → 그 다음 구현** 순서다. 사람 코드는 Gen 밖에 두고
   기존 헤더(`PacketId.h`→`Gen/Packet.h`, `ErrorCode.h`→`Error.h`, `TaskKind.h`→`Task.h`, `CurrencyType.h`→`Item.h`, `CharacterClass.h`→`Character.h`, `Combat.h`→`Combat.h`, `ContentLimit.h`→`Limit.h`, `AoiGrid.h`→`Aoi.h`)가 필요한 Gen 만 include 해 include 자리는 그대로다.
   C# 상수는 기존 클래스(`Packets`·`ClassTable`·`SkillTable`·`ZoneLayout`·`TaskKinds`)의 partial 로 들어가므로 그 손 클래스는 `partial` 이어야 한다.
-  C++ 은 `Server/Common/CommonGen.props`(와일드카드 `Gen/**`)로 Common 에 보이고, StressBot·ClientTests 는 `Client/Scripts/Net/Gen/*.cs`를 와일드카드로 링크한다.
-  생성 파일은 CRLF·UTF-8(BOM 없음), `.gitattributes`가 eol=crlf 로 고정. QA 가 `--self-test`·`--check`(다시 만든 결과 = 지금 Gen)와 `scripts/check-gen-committed.ps1`(`Gen`·`Schema`·`Tools/CodeGen`에 `git diff HEAD`·추적 안 된 파일이 없어야 함, 시험 `check-gen-committed-test.ps1`)를 본다. yml·생성기·다시 만든 Gen 을 같이 커밋해야 QA 가 통과한다.
+  C++ 은 `Src/Server/Common/CommonGen.props`(와일드카드 `Gen/**`)로 Common 에 보이고, StressBot·ClientTests 는 `Src/Client/Scripts/Net/Gen/*.cs`를 와일드카드로 링크한다.
+  생성 파일은 CRLF·UTF-8(BOM 없음), `.gitattributes`가 eol=crlf 로 고정. QA 가 `--self-test`·`--check`(다시 만든 결과 = 지금 Gen)와 `Scripts/check-gen-committed.ps1`(`Gen`·`Schema`·`Tools/CodeGen`에 `git diff HEAD`·추적 안 된 파일이 없어야 함, 시험 `check-gen-committed-test.ps1`)를 본다. yml·생성기·다시 만든 Gen 을 같이 커밋해야 QA 가 통과한다.
   값이 생성 전과 같은지는 `ZoneTests`의 `CodeGenSnapshotTest`(static_assert, 밑 타입 포함)와 `ClientTests`의 `CodeGenSnapshotTests`가 지킨다. 한쪽만 쓰는 enum·상수는 yml 에 넣지 않는다.
 - **CodeGen 2단계 = 패킷**(2026-12-06): 콘텐츠 패킷과 그 안의 구조체·id 타입도 yml 이 원본이다. 링크별 파일: `ids.yml`(StrongId: PlayerId·MailId·ItemId·UnitId·ZoneId·ChannelId·SkillId),
   `info.yml`(MailInfo·CurrencyInfo·ItemInfo·LevelInfo·TaskRecord, 형식 설명은 이 파일 맨 위), `client-zone.yml`, `client-world.yml`, `gateway-world.yml`, `world-zone.yml`(ELeaveReason·고스트 구조체 포함).
@@ -58,20 +59,20 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   전송 계층 봉투(`RelayEnvelope.h`)는 "남은 전부" 꼬리 때문에 손 코드 그대로다.
   C# 은 client 에 보이는 패킷(`cs` 있는 것)만 `Packets` 안 `readonly partial record struct`(`IPacketData<T>`, `Write(ref PacketWriter)`·`Read(ref PacketReader)`·`ToBytes()`·`TryRead(span, out)`, Span·BinaryPrimitives)로 만든다.
   `PacketWriter`·`PacketReader`와 기존 호출 모양 도우미(`Packets.Move`·`TryReadMoves` 등)는 `Protocol.cs`(사람 코드)에 있다.
-  **바이트 테스트**: 패킷·구조체마다 생성기가 정한 샘플과 기대 바이트(16진)를 C++ `Server/ZoneServer/Tests/Gen/<그룹>BytesTest.cpp`(ZoneTests, `Tests::CheckWireBytes`, `WireBytesCheck.h`)와
+  **바이트 테스트**: 패킷·구조체마다 생성기가 정한 샘플과 기대 바이트(16진)를 C++ `Src/Server/ZoneServer/Tests/Gen/<그룹>BytesTest.cpp`(ZoneTests, `Tests::CheckWireBytes`, `WireBytesCheck.h`)와
   C# `Tools/ClientTests/Gen/<그룹>BytesTests.cs`(`PacketBytes.Check`)에 같이 낸다 -- 쓰기·읽어 다시 쓰기·한 바이트 모자라면 실패·고정 크기를 보고, 두 언어가 같은 16진과 맞으면 서로도 같다.
   패킷 예산(상한대로 채운 본문 ≤ 8192 - 봉투 18)은 생성기가 계산하고, 8192 는 두 테스트가 지킨다(`WireBytesCheck.h` static_assert, `PacketLimitTests`).
-- **CodeGen 3단계 = 데이터 테이블**(2026-12-06): `Data/*.csv` 읽는 코드의 원본은 `Schema/game-data.yml`(표 하나에 `name`·`csv`·`table`·`key`·`keyDup`·`refNoun`·`testDefault`, 언어마다 `cpp`/`cs` = false 또는 `row`·`spec`·`hooks`, 열마다 `type`(정수·float·string·id·yml 열거형 snake/exact/number·`list<정수|id>`)·`min`/`max`(숫자 또는 상수)·`minCount`/`maxCount`·`unique`·`label`·`default`(열 없음)·`empty`(빈 칸)·`optional`·`with`·`ref`·`none`·언어별 필드 이름/false, 형식 설명은 그 파일 맨 위).
-  출력은 yml 하나 → C++ `Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp`(ZoneServer 전용, ZoneServer.vcxproj 에 파일로 넣었다), C# `Client/Scripts/Net/Gen/GameData.cs`. 생성물: 표마다 행 구조체(`ZoneRow`… csv 그대로, C# 은 `readonly partial record struct`),
+- **CodeGen 3단계 = 데이터 테이블**(2026-12-06): `Shared/Data/*.csv` 읽는 코드의 원본은 `Shared/Schema/game-data.yml`(표 하나에 `name`·`csv`·`table`·`key`·`keyDup`·`refNoun`·`testDefault`, 언어마다 `cpp`/`cs` = false 또는 `row`·`spec`·`hooks`, 열마다 `type`(정수·float·string·id·yml 열거형 snake/exact/number·`list<정수|id>`)·`min`/`max`(숫자 또는 상수)·`minCount`/`maxCount`·`unique`·`label`·`default`(열 없음)·`empty`(빈 칸)·`optional`·`with`·`ref`·`none`·언어별 필드 이름/false, 형식 설명은 그 파일 맨 위).
+  출력은 yml 하나 → C++ `Src/Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp`(ZoneServer 전용, ZoneServer.vcxproj 에 파일로 넣었다), C# `Src/Client/Scripts/Net/Gen/GameData.cs`. 생성물: 표마다 행 구조체(`ZoneRow`… csv 그대로, C# 은 `readonly partial record struct`),
   표 클래스(`Load` = 형식·범위·열거형·목록·선택 열·키 겹침, 오류 문구는 손 코드 시절 그대로 "파일:줄 열 이유" → 끝에 `OnLoaded` 훅, `Find`/`All` = 공개 타입, `FindRow`/`Rows` = 행, `Where(index, 열)`),
   `GameData`(멤버·`Load`·`LoadFromText`·`kFlatLevelsCsv`·`Get<T>`/`GetAll<T>` 분기 -- 공개 타입과 행 둘 다 찾는다, 열의 `ref` 검사 → `PostLoad` → C# 은 `Verify` → 전역).
   **사람 코드는 훅뿐이다**: 표 안 특수 검사·공개 타입(spec: `ZoneDef`·`MonsterSpec`·`ZoneSpawnList`·`ClassSpec`·`Common::SkillSpec`·`LevelSpec`) 만들기는 `OnLoaded`, 표 사이 검사·파생 값은 `PostLoad`
-  -- C++ `Server/ZoneServer/Src/Data/<표 클래스>.cpp`(+ 부르는 순서 `Data/PostLoad.cpp`), C# `Client/Scripts/Net/<표>.cs` partial(+ `Net/GameData.cs` 의 `PostLoad`, 모델 파일 검사는 클라이언트만 `Game/GameData.cs` 의 `Verify`).
+  -- C++ `Src/Server/ZoneServer/Src/Data/<표 클래스>.cpp`(+ 부르는 순서 `Data/PostLoad.cpp`), C# `Src/Client/Scripts/Net/<표>.cs` partial(+ `Net/GameData.cs` 의 `PostLoad`, 모델 파일 검사는 클라이언트만 `Game/GameData.cs` 의 `Verify`).
   공개 타입이 따로 없으면 행 자체가 공개 타입이다(C# 은 행 이름을 공개 타입 이름 `MonsterLook`·`ClassSpec`·`LevelSpec`·`ZoneLayout.Zone` 으로 두고 partial 로 멤버를 더한다).
   보스 `area_skill` 은 "있나 + 자기 둘레 원인가"를 한 문구로 보므로 ref 를 걸지 않고 `MonsterTable::PostLoad` 가 본다. 기술 열 조합 검사는 `ValidateSkill`(Data/SkillTable.h, C# `SkillTable.Validate`).
   읽은 값이 손 코드 시절과 같은지는 ZoneTests `GameDataSnapshotTest`(바꾸기 전 코드에서 먼저 통과)와 같은 값의 ClientTests `GameDataSnapshotTests`가 본다.
 - 테스트가 실패하면 테스트를 고치기 전에 Core 동작부터 의심한다(예: 연결이 산 채 `Service::Stop` 하면 상대가 끊김을 못 받던 버그를 테스트가 찾았다).
-- 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Schema Server Sql config Data scripts Client Tools Docs`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
+- 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Src Shared Tools Scripts Docs`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
 - `.ps1`은 UTF-8 **BOM 있음**(Windows PowerShell 5.1이 BOM 없는 한글을 CP949로 읽는다). 나머지 소스는 BOM 없음.
 - DB 접근(ODBC 커넥션·풀·커맨드·예외)은 `Core/Src/Db`에 있다(2026-12-03 World에서 옮김). SP 이름과 결과 해석은 서버 쪽이다.
   커넥션은 `Core::DbConnectionPool`이 소유한다. `thread_local` 객체로 되돌리지 않는다(스레드 종료 때 ODBC 교착, 2026-12-03 수정).
@@ -100,7 +101,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   통지가 출현보다 먼저 나가야 한다(`ZoneProcessor::HandleEnterZone` 순서).
   전투는 2단계로 플레이어·몬스터가 같은 길(`Zone/CombatResolver`): 1단계 `Request`(공격자의 주인 레인)가 생존 → 대상 →
   대상 생존 → 사거리 → 쿨다운 순으로 보고 `PendingHit`을 큐에 넣고, 2단계 `Resolve`(존 틱, 유닛 병렬 틱 뒤 한 스레드)가 대상을
-  다시 찾아 HP를 깎고 통지한다. 기술 수치는 `Data/skills.csv`(서버 `Data/SkillTable`, 클라이언트·봇 `Net/SkillTable.cs`, 직업은 `classes.csv`의 `skills` 열로 id를 고름),
+  다시 찾아 HP를 깎고 통지한다. 기술 수치는 `Shared/Data/skills.csv`(서버 `Data/SkillTable`, 클라이언트·봇 `Net/SkillTable.cs`, 직업은 `classes.csv`의 `skills` 열로 id를 고름),
   상한은 `Common/Src/Combat.h`. HP는 존을 옮기면 다시 찬다.
 - **기술**(2026-12-06, `Docs/combat-sync.html`): 모양 single·circle·fan·line(`Zone/SkillArea`), 시전(`cast_ms`)은 시작 때 `Z2CSkillNotify` CastStart(조준 고정) → 끝날 때 판정, 서버 확정 위치가 `kCastMoveTolerance` 넘게 바뀌면 CastCancel(쿨다운은 시작 때 쓰고 안 돌려줌).
   투사체는 Launch 통지 후 거리/속도 뒤 판정(쏜 사람이 죽어도 닿음). 플레이어 공격만 `kClientLagSlack`(1.5) 여유, 닿는 곳 상한 `kMaxPlayerAttackRange`(20.5) = 25 - 고스트 3 - 지연 1.5. 범위 대상은 시전자 Near에서 찾아 `RequestArea`(고스트는 Outgoing). 몬스터 기본 공격은 예약 번호 `kMonsterAttackSkill`(255, 수치는 monsters.csv).
@@ -122,7 +123,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   (Sent·DroppedAtSource·Applied·DroppedAtTarget). 테스트 몹은 `monsters.csv`의 `dummy`(서 있기만, `CombatComponent` immortal = HP가 바닥나면 다시 참),
   `spawns.csv`의 x·y 줄(존 왼쪽 아래 기준, count 1)로 존 1·2 경계 양쪽에 선다. 클라이언트: F4 전투 표시(`CombatOverlay`), P PvP, 확인용 `--fight`(제자리 자동 공격)·`--pvp`.
   몬스터가 경계 너머 플레이어를 때리는 방향(보스 광역 포함)은 아직 없다. 플레이어 범위 기술은 경계 너머 몬스터 고스트마다 같은 Outgoing 길이다.
-- **직업**(2026-12-06, `Docs/classes.html`): 기사·마법사, 수치는 `Data/classes.csv`(서버 `Data/ClassTable` → `ClassSpec`, 클라이언트·StressBot `Net/ClassTable.cs`), id·key는 `Common::ECharacterClass`와 같아야 한다.
+- **직업**(2026-12-06, `Docs/classes.html`): 기사·마법사, 수치는 `Shared/Data/classes.csv`(서버 `Data/ClassTable` → `ClassSpec`, 클라이언트·StressBot `Net/ClassTable.cs`), id·key는 `Common::ECharacterClass`와 같아야 한다.
   없는 이름 + 직업 없는 `C2WLogin`은 계정을 만들지 않고 `LoginClassRequired`(307) → 클라이언트 직업 선택 화면이 직업을 실어 다시 보낸다. `players.class_id`(기존 계정 기사, `players.sql` 맨 앞 `COL_LENGTH` 마이그레이션) → `usp_players_load` ④ → `W2ZEnterZone::characterClass` → 플레이어 `variant`. 직업마다 기술 1~4개(키 1·2·3·4, 첫 번째가 기본 공격, 다른 기술은 `UnknownSkill`).
 - **Unit 컴포넌트**(2026-12-03): 유닛마다 고정 칸 배열(`EUnitComponent`, `Unit/UnitComponent.h`), 칸마다 `RwLocked` 하나, 유닛
   전체 잠금은 없다. 칸은 생성자에서만 채운다(`AddComponent`), 꺼낼 때 `Get<T>()`/`Find<T>()`. 틱 방식 `ETickMode`
@@ -145,11 +146,11 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   두 객체에 걸친 원자 처리에서만** 쓰고 그 자리에 이유를 주석으로 단다(예: `PlayerLoot` 룻 칸을 쥔 채 지갑·가방에 넣기).
   한 식 안에서 서로 다른 객체 잠금 두 개(`a.RLock()->F(b.WLock()->G())`, `a->F(b->G())`)는 교착 패턴이다(재현 `SyncTests` `RwLockedDeathTest`,
   설명 `Docs/rwlock-read-deadlock.html`) -- 먼저 값을 읽어 지역 변수에 두고 넘긴다. 이 모양과 범위 for 의 범위 식 잠금은
-  `scripts/check-locks.mjs`가 QA에서 찾는다(일부러 쓴 줄은 `// lock-ok: 이유`, 검사기 자체 시험은 `scripts/check-locks-test`). 잠금을 쥔 채 다른 칸 잠금·`Tick`·통지를 부르지 않는다.
+  `Scripts/check-locks.mjs`가 QA에서 찾는다(일부러 쓴 줄은 `// lock-ok: 이유`, 검사기 자체 시험은 `Scripts/check-locks-test`). 잠금을 쥔 채 다른 칸 잠금·`Tick`·통지를 부르지 않는다.
   **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
-  `Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). x·y를 적은 줄은 정해진 자리다:
+  `Shared/Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). x·y를 적은 줄은 정해진 자리다:
   count 1이면 그 점에 한 마리(radius를 적으면 로드 오류), count 2 이상이면 `radius`(필수) 원 위에 고르게(몰이 스폰), `respawn_ms`는 그 자리들만의 부활 시간(비우면 기본 5초, 격자 줄에 적으면 로드 오류). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
   **데이터 테이블은 전역 GameData 하나, Load → PostLoad 두 단계다**(2026-12-05 사용자 결정, CSV를 읽는 곳은 모두 이 모양):
   서버 `Data/GameData::Load(dir)`, 클라이언트·StressBot `GameData.Load(dir)`(C# `GameClient.Net.GameData`)를 화면·네트워크보다
@@ -157,9 +158,9 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   직업 기술 수치, 존별 스폰 순서 `ZoneSpawnList`), 클라이언트는 그 뒤 `Verify`(모델 파일). 읽는 코드는 위 "CodeGen 3단계". 틀리면 파일:줄과 함께 종료 코드 1로 뜨지 않고 전역은 그대로다.
   쓰는 쪽은 **`GetGameData().Get<행 타입>(id)`**(클라이언트 `GameData.Instance.Get<T>(id)`) -- 읽기 전용 const 행, 없으면 nullptr.
   행 타입 하나 = 표 하나(`using Key = ...`), 없는 표는 컴파일 오류. 서버 GameData는 `static unique_ptr<const GameData>`, 서버 스레드 전에 읽어 잠금 없이 읽는다.
-  존 배치는 `Data/zones.csv`(id·column·row·size, 행 0이 위쪽, 빈 칸 없는 격자, 한 변은 시야 칸 25의 배수) → 서버 `Data/ZoneTable`,
-  클라이언트 `Net/ZoneTable.cs`(좌표 셈은 `ZoneLayout`, 전역 GameData 의 존 표). 실행 인자 담당 존("1,2")도 zones.csv에 있어야 한다. **표를 늘리면 `Schema/game-data.yml`에 표 하나 → `scripts/codegen.ps1` → 특수 검사·파생 값이 있을 때만 훅 파일(C++ `Data/<표 클래스>.cpp` + vcxproj 한 줄 + `Data/PostLoad.cpp` 한 줄, C# partial)**. 행만으로 되면 사람 코드 없이 `Get<행>(key)`.
-  종류는 `Data/monsters.csv` 한 줄 = `MonsterSpec` 하나(id = `Common::MonsterTemplateId`, 수치·공격·드롭). `Data/MonsterTable`이 기동 때 읽고(틀린 값은
+  존 배치는 `Shared/Data/zones.csv`(id·column·row·size, 행 0이 위쪽, 빈 칸 없는 격자, 한 변은 시야 칸 25의 배수) → 서버 `Data/ZoneTable`,
+  클라이언트 `Net/ZoneTable.cs`(좌표 셈은 `ZoneLayout`, 전역 GameData 의 존 표). 실행 인자 담당 존("1,2")도 zones.csv에 있어야 한다. **표를 늘리면 `Shared/Schema/game-data.yml`에 표 하나 → `Scripts/codegen.ps1` → 특수 검사·파생 값이 있을 때만 훅 파일(C++ `Data/<표 클래스>.cpp` + vcxproj 한 줄 + `Data/PostLoad.cpp` 한 줄, C# partial)**. 행만으로 되면 사람 코드 없이 `Get<행>(key)`.
+  종류는 `Shared/Data/monsters.csv` 한 줄 = `MonsterSpec` 하나(id = `Common::MonsterTemplateId`, 수치·공격·드롭). `Data/MonsterTable`이 기동 때 읽고(틀린 값은
   `Core::CsvFile`이 파일·줄 번호와 함께 던져 기동을 멈춘다) 전역 GameData가 프로세스 끝까지 들고 있다(`MonsterSpawner`가 행 주소를 든다). id는 출현 통지의
   `variant`로 가고 클라이언트 `Net/MonsterTable.cs`(행 `MonsterLook`)가 같은 csv에서 이름·모델·키를 고른다. 서버가 안 쓰는 열(key·name·model·height)은 서버가 무시한다.
   드롭은 그 행의 gold·drop_item(`LootSpawner::Drop(const MonsterSpec&)`).
@@ -168,7 +169,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   보스 광역 공격은 `monsters.csv`의 `area_skill`(skills.csv 자기 둘레 원, boss 필수)이고 `IsSkillReady`로 쿨다운을 먼저 본 뒤 `RequestSkill`(시전 중엔 서서 기다림). pack의 동료 부르기는 남의 AI 칸을 틱 안에서 잠그면
   교착하므로 `Zone::RequestAssist`로 모았다가 `Resolve` 뒤 `ApplyAssists`에서 한 스레드로 넣는다.
   `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초 → `RemoveUnit` → 5초 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
-  클라이언트 모델(`Client/Assets/Models/*.glb`)은 polyfork 저폴리 모델(메시 CC BY 4.0, 출처 `LICENSE.md`)에 클립(CC0)을 넣은 것이다.
+  클라이언트 모델(`Src/Client/Assets/Models/*.glb`)은 polyfork 저폴리 모델(메시 CC BY 4.0, 출처 `LICENSE.md`)에 클립(CC0)을 넣은 것이다.
   `node Tools/Polyfork/build-models.mjs`가 `models.json`(이름 → polyfork id, idle·walk·attack·hit·die → polyfork 클립)대로 받아 만든다(손으로 고치지 않는다).
   바닥의 나무도 polyfork 소품(`models.json`의 `props`, 클립 없음, 실제 크기 그대로 `ModelLibrary.CreateProp`)이다. 도구는 끝에 참조하지 않는 데이터를 뺀다(`compact`).
   카메라는 두 가지다(2026-12-05): 시야 격자(F3)를 켜면 5x5가 다 보이게 멀어지고 발밑 고리·이름표가 커진다, 끄면 가까이(캐릭터·전투). 시작은 켠 채, `--no-aoi`로 끈 채 시작.
@@ -179,11 +180,11 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `IsTaken` 확인 → 지갑(골드) 또는 가방(아이템)에 넣기 → 성공했을 때만 `MarkTaken` + `RemoveUnit`. 시간 초과도 같은 잠금으로
   표시하므로 한 명만 이긴다. 가방은 `Player/BagModel`(우편함처럼 `RwLocked`, 칸 `kMaxBagSlots`, 묶음 `kMaxItemStack`): **itemId(RUID)는
   묶음이 처음 생길 때만** 발급(`ItemAdd` 태스크), 같은 종류는 개수만 바뀐다(`ItemCount` 태스크, 새·이전 개수). World `ItemCache` →
-  `usp_items_upsert`(`Sql/items.sql`), 로그인 적재 `usp_players_load`의 ③ 집합, 입장 패킷 `W2ZEnterZone::items`.
+  `usp_items_upsert`(`Src/Server/Sql/items.sql`), 로그인 적재 `usp_players_load`의 ③ 집합, 입장 패킷 `W2ZEnterZone::items`.
   결과는 `Z2CTaskResult`로 클라이언트에 가고, 클라이언트는 태스크를 그대로 적용해 골드·가방을 표시한다.
 - **사냥터 몰이**(2026-12-06, `Docs/farming.html`): 두 직업 키 4 = 반사 처치(skills.csv `self` 모양 + `effect`·`duration_ms` 열, 15초 켜짐/30초 쿨다운). 켜져 있으면 이 존(Local) 몬스터 타격은 0으로 막고 때린 몬스터가 죽는다(PvP·경계 너머 Incoming 제외, 켜짐은 `Z2CSkillNotify` EffectStart).
   처치 즉시 지급(`zone.cfg` `loot.kill_grant` = all 기본·reflect·off): 룻은 그대로 떨어지고 TICK이 `EZoneMsg::KillLoot`로 처치자 BASIC에 넘겨 줍기와 같은 `PlayerLoot::TakeLoot`로 룻 하나마다 작업 단위 하나(요청 번호 0, 뒤 룻 예외가 앞 룻을 되돌리지 않게), 가방이 차면 바닥에 남는다. 처치자가 다른 존이거나 모은 뒤 나갔다 다시 들어왔으면(메시지의 처치자 객체와 다름) 바닥. 쓰러진 사람은 반사하지 않는다(생존·반사를 `GetReflectView` 한 잠금으로). classes.csv 첫 칸(기본 공격)에 self 기술은 로드 오류. 사냥터는 `spawns.csv` `radius`·`respawn_ms` 줄(존 1 월드 (40,360) 둘레 24마리, 1초 부활).
-- **경험치·레벨**(2026-12-06, `Docs/levels.html`): 수치는 `Data/levels.csv`(레벨마다 exp_to_next·hp_pct·attack_pct, 직업 공통 백분율, 마지막 줄만 exp_to_next 0 = 최대, 서버 `Data/LevelTable`·클라이언트·봇 `Net/LevelTable.cs`), 몬스터 경험치는 `monsters.csv` `exp`. 처치 즉시 지급과 같은 `EZoneMsg::KillLoot`에 `exp`를 실어(룻 설정과 무관, Local 처치자만) 처치자 BASIC이 객체 확인 뒤 `PlayerLevel::GrantKillExp`로 룻보다 먼저 작업 단위 하나(`LevelUpdate` 0x0401) → World `LevelCache` → `usp_players_level_update`.
+- **경험치·레벨**(2026-12-06, `Docs/levels.html`): 수치는 `Shared/Data/levels.csv`(레벨마다 exp_to_next·hp_pct·attack_pct, 직업 공통 백분율, 마지막 줄만 exp_to_next 0 = 최대, 서버 `Data/LevelTable`·클라이언트·봇 `Net/LevelTable.cs`), 몬스터 경험치는 `monsters.csv` `exp`. 처치 즉시 지급과 같은 `EZoneMsg::KillLoot`에 `exp`를 실어(룻 설정과 무관, Local 처치자만) 처치자 BASIC이 객체 확인 뒤 `PlayerLevel::GrantKillExp`로 룻보다 먼저 작업 단위 하나(`LevelUpdate` 0x0401) → World `LevelCache` → `usp_players_level_update`.
   `LevelModel`은 BASIC 전용(잠금 없음), 둘레에 보이는 레벨·최대 HP는 전투 칸 사본(`CombatComponent::ApplyLevel` 한 줄). 레벨 업: 살아 있으면 새 최대 HP로 가득, 쓰러져 있으면 0 그대로, 최대 레벨은 exp 0에서 멈춤, 공격 백분율은 플레이어 기술 피해에만. 패킷: `W2CLogin`·`W2ZEnterZone`·`Z2CPlayerSnapshot`에 `LevelInfo`, `UnitAppearInfo` 끝 `level`(27바이트), `Z2CLevelUpNotify`(1015, NotifyVisible).
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
@@ -197,8 +198,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - 서버끼리 오가는 사람 단위 패킷은 링크마다 봉투 하나에 싣는다: G2W는 `G2WRelay`(접속·끊김 알림 포함), W2Z는
     `W2ZPlayerStream`, Z2W는 `Z2WPlayerStream`(playerId + 세션). 누구 것인지는 봉투가 말하고, 핸들러는 그 값을 문맥
     구조체로 받는다(`PacketDispatcher<PacketId, TContext>`). 안쪽 패킷 본문에는 playerId·세션을 다시 싣지 않는다.
-  - 콘텐츠 패킷은 `Schema/*.yml`에서 C++·C#을 같이 만든다(위 "CodeGen 2단계"). 형식을 바꾸면 yml → codegen → `PacketFormatTest`의 손 크기·생성 바이트 테스트가 같이 바뀐다.
-- 클라이언트 자동 확인: `godot --headless --path Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
+  - 콘텐츠 패킷은 `Shared/Schema/*.yml`에서 C++·C#을 같이 만든다(위 "CodeGen 2단계"). 형식을 바꾸면 yml → codegen → `PacketFormatTest`의 손 크기·생성 바이트 테스트가 같이 바뀐다.
+- 클라이언트 자동 확인: `godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`hitsAcross`(경계 너머로 맞힌 수)·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
   순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).
 - 부하 확인: 서버를 띄우고 `dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300`. 봇마다 로그인 → 돌아다니며

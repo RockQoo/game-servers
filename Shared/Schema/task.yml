@@ -1,0 +1,38 @@
+# UnitOfWork 태스크 평면 값(ETaskType). 서버·클라이언트 공용, 원본.
+# 여기를 고치고 Scripts/codegen.ps1 을 돌리면 Src/Server/Common/Gen/Task.h 와 Src/Client/Scripts/Net/Gen/Task.cs 가 다시 만들어진다.
+# 생성 파일(Gen/)은 손으로 고치지 않는다. 읽는 코드와 검사는 Tools/CodeGen.
+# yml 파일 하나 = 출력 하나다. 쓰임별로 나눠 하나를 고쳐도 그 헤더를 include 하는 곳만 다시 빌드된다(리뷰 C1-09).
+# 열거형 형식은 Shared/Schema/packet.yml 머리말.
+
+enums:
+  - name: ETaskType
+    cs: TaskKinds
+    csConsts: true
+    type: uint16
+    doc: |
+      UnitOfWork 태스크 하나를 가리키는 **평면 값**(와이어에 그대로 실린다). 상위 8비트 = 콘텐츠 카테고리(ETaskCategory),
+      하위 8비트 = 그 안의 세부 동작(EMailTask 등). 카테고리·세부 동작 enum 과 MakeTaskKind 는 Src/Server/Common/Src/TaskKind.h 에
+      있고, 거기 static_assert 가 아래 값이 MakeTaskKind(카테고리, 세부 동작)과 같은지 본다.
+      C# 은 TaskKinds 의 ushort 상수다(본문 해석 함수는 Protocol.cs 의 TaskKinds).
+    values:
+      - name: None
+        value: 0x0000
+        cs: false
+      - name: MailAdd
+        value: 0x0101
+        doc: 우편 추가(Mail, Added)
+      - name: MailDel
+        value: 0x0102
+        doc: 우편 삭제(Mail, Removed)
+      - name: CurrencyUpdate
+        value: 0x0201
+        doc: 재화 갱신(Currency, Updated)
+      - name: ItemAdd
+        value: 0x0301
+        doc: 새 묶음(Item, Added) -- itemId 는 묶음이 처음 생길 때만 발급한다
+      - name: ItemCount
+        value: 0x0302
+        doc: 묶음 개수 변경(Item, CountChanged)
+      - name: LevelUpdate
+        value: 0x0401
+        doc: 레벨·경험치 갱신(Level, Updated)

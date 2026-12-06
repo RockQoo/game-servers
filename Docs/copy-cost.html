@@ -140,7 +140,7 @@
 </div>
 <h3>임시 패킷의 데이터를 새 모델로 옮깁니다 · caabe42</h3>
 <p>PacketDispatcher에 &amp;&amp; 핸들러 등록을 추가했습니다. HandleEnterZone도 &amp;&amp;로 받아 우편 목록을 옮깁니다. 현재 코드는 이후 추가된 아이템 목록도 옮깁니다. 재화는 고정 필드를 읽으므로 const&amp;로 충분합니다.</p>
-<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Processor/ZoneProcessor.cpp</code></p><pre><code>        // 신규 입장이거나 다른 존에서 넘어온 것이다. **시작 상태는 전부 생성자로 들어간다** --
+<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Processor/ZoneProcessor.cpp</code></p><pre><code>        // 신규 입장이거나 다른 존에서 넘어온 것이다. **시작 상태는 전부 생성자로 들어간다** --
         // 존은 DB를 직접 읽지 않으므로 이 패킷(= World 캐시)이 유일한 출처다.
         // 패킷은 디스패처가 해석한 임시 객체라 우편 목록을 복사하지 않고 옮겨 간다.
         // 재화는 모델이 고정 필드에 읽어 넣기만 하므로 const&amp; 로 충분하다.
@@ -151,7 +151,7 @@
                                           std::move(mailBox), packet.currencies, std::move(packet.items));
 
 // ...</code></pre><h3>통지 본문은 레인 메시지가 소유합니다 · 014bcb3</h3>
-<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>    const auto target = Ids().ZoneTarget(_def.zoneId);
+<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>    const auto target = Ids().ZoneTarget(_def.zoneId);
     if (!target.broadcast.IsValid() || targets.empty())
     {
         return;
@@ -185,7 +185,7 @@
 // ...</code></pre></div>
 <div class="panel after">
 <h3>현재</h3>
-<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Unit/UnitContainer.cpp</code></p><pre><code>bool UnitContainer::RemoveUnit(const Common::UnitId unitId)
+<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Unit/UnitContainer.cpp</code></p><pre><code>bool UnitContainer::RemoveUnit(const Common::UnitId unitId)
 {
     Unit::SPtr removed;
 
@@ -203,7 +203,7 @@
 </div>
 <p>이 발췌는 find 뒤 extract(iterator)로 노드를 빼며 shared_ptr를 옮기는 경로입니다. 모든 경로가 키 조회를 줄인 것은 아닙니다. 우편 삽입의 contains + operator[]는 try_emplace로 합쳤고, AoiGrid::Enter도 try_emplace를 사용합니다. UnitContainer 삽입은 insert_or_assign을 사용합니다.</p>
 <h3>사람 단위 패킷의 주인은 봉투에서 읽습니다 · 2c2073e</h3>
-<p class="note"><code>현재 코드</code> · <code>Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp</code></p><pre><code>    Common::W2ZPlayerStream packet;
+<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp</code></p><pre><code>    Common::W2ZPlayerStream packet;
     if (!packet.Parse(body.payload))
     {
         LOG.Warning(ELogCategory::Zone, &quot;봉투가 덜 왔다, 버림&quot;)

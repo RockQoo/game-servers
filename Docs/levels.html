@@ -64,7 +64,7 @@
 </ol></nav>
 
 <h2 id="answer">1. 30초 요약</h2>
-<div class="answer">레벨 수치는 <code>Data/levels.csv</code> 한 곳에 있습니다. 레벨마다 다음 레벨까지 필요한 경험치와, 직업 수치에 곱하는 HP·공격 백분율을 적습니다. 몬스터마다 주는 경험치는 <code>monsters.csv</code>의 <code>exp</code> 열입니다. 몬스터가 죽으면 TICK이 처치 즉시 지급과 <b>같은 메시지</b>(<code>EZoneMsg::KillLoot</code>)에 경험치를 실어 처치자의 BASIC 레인에 넘깁니다. BASIC은 처치한 그 객체인지 확인한 뒤 <code>PlayerLevel::GrantKillExp</code>로 작업 단위 하나(요청 번호 0)를 열어 <code>LevelModel::AddExp</code>를 부릅니다. 레벨이 오르면 같은 작업 단위 안에서 전투 칸의 최대 HP와 보이는 레벨을 바꿉니다. 커밋되면 World가 캐시를 확인하고 <code>usp_players_level_update</code>로 <code>players.level</code>·<code>exp</code>를 씁니다. 클라이언트는 <code>Z2CTaskResult</code>의 <code>LevelUpdate</code> 태스크로 숫자를 받고, 둘레(나 포함)는 <code>Z2CLevelUpNotify</code>로 레벨 업을 봅니다. 다른 사람 머리 위에는 출현 통지에 붙인 레벨로 <b>"이름 [직업] Lv N"</b>을 적습니다.</div>
+<div class="answer">레벨 수치는 <code>Shared/Data/levels.csv</code> 한 곳에 있습니다. 레벨마다 다음 레벨까지 필요한 경험치와, 직업 수치에 곱하는 HP·공격 백분율을 적습니다. 몬스터마다 주는 경험치는 <code>monsters.csv</code>의 <code>exp</code> 열입니다. 몬스터가 죽으면 TICK이 처치 즉시 지급과 <b>같은 메시지</b>(<code>EZoneMsg::KillLoot</code>)에 경험치를 실어 처치자의 BASIC 레인에 넘깁니다. BASIC은 처치한 그 객체인지 확인한 뒤 <code>PlayerLevel::GrantKillExp</code>로 작업 단위 하나(요청 번호 0)를 열어 <code>LevelModel::AddExp</code>를 부릅니다. 레벨이 오르면 같은 작업 단위 안에서 전투 칸의 최대 HP와 보이는 레벨을 바꿉니다. 커밋되면 World가 캐시를 확인하고 <code>usp_players_level_update</code>로 <code>players.level</code>·<code>exp</code>를 씁니다. 클라이언트는 <code>Z2CTaskResult</code>의 <code>LevelUpdate</code> 태스크로 숫자를 받고, 둘레(나 포함)는 <code>Z2CLevelUpNotify</code>로 레벨 업을 봅니다. 다른 사람 머리 위에는 출현 통지에 붙인 레벨로 <b>"이름 [직업] Lv N"</b>을 적습니다.</div>
 
 <h2 id="table">2. 레벨 표</h2>
 <pre>level,exp_to_next,hp_pct,attack_pct
@@ -119,7 +119,7 @@
 </table>
 
 <h2 id="db">5. DB와 World</h2>
-<pre>-- Sql/players.sql (class_id 마이그레이션 바로 뒤, 한 문장)
+<pre>-- Src/Server/Sql/players.sql (class_id 마이그레이션 바로 뒤, 한 문장)
 IF COL_LENGTH('dbo.players', 'level') IS NULL
     ALTER TABLE dbo.players
       ADD level TINYINT NOT NULL CONSTRAINT df_players_level DEFAULT (1) CONSTRAINT ck_players_level CHECK (level >= 1),

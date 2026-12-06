@@ -12,7 +12,7 @@ using StressBot;
 var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-// 데이터 테이블은 서버·클라이언트와 같은 Data/*.csv 를 같은 검사로 읽는다(GameData, Schema/game-data.yml). 틀리거나 없으면 봇을 띄우지 않는다.
+// 데이터 테이블은 서버·클라이언트와 같은 Shared/Data/*.csv 를 같은 검사로 읽는다(GameData, Shared/Schema/game-data.yml). 틀리거나 없으면 봇을 띄우지 않는다.
 // 존 격자(ZoneLayout)·직업·기술·레벨이 다 여기서 온다. 모델 파일 검사는 클라이언트만 한다.
 try
 {
@@ -23,7 +23,7 @@ try
     Bot.IgnoredMonsterTemplates = GameClient.Net.GameData.Instance.GetAll<GameClient.Net.MonsterLook>()
         .Where(look => look.Ai == GameClient.Net.MonsterAi.Dummy).Select(look => (int)look.Id).ToHashSet();
 
-    // 직업은 Data/classes.csv(기술 수치는 skills.csv 에서 채운 것). 봇은 번호대로 번갈아 고른다(짝수 기사, 홀수 마법사).
+    // 직업은 Shared/Data/classes.csv(기술 수치는 skills.csv 에서 채운 것). 봇은 번호대로 번갈아 고른다(짝수 기사, 홀수 마법사).
     Bot.Classes = GameClient.Net.GameData.Instance.ClassTable.All.OrderBy(spec => spec.Id).ToList();
 }
 catch (InvalidDataException ex)
@@ -155,14 +155,14 @@ namespace StressBot
                 Value("skills", "all") is "basic" ? "basic" : "all");
         }
 
-        // 저장소 Data/. 지금 폴더나 실행 파일 폴더에서 위로 올라가며 찾는다(dotnet run 은 저장소 뿌리에서, exe 는 bin 아래에서 뜬다).
+        // 저장소 Shared/Data/. 지금 폴더나 실행 파일 폴더에서 위로 올라가며 찾는다(dotnet run 은 저장소 뿌리에서, exe 는 .out/bin 아래에서 뜬다).
         private static string FindDataDir()
         {
             foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
             {
                 for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
                 {
-                    var candidate = Path.Combine(dir.FullName, "Data");
+                    var candidate = Path.Combine(dir.FullName, "Shared", "Data");
                     if (File.Exists(Path.Combine(candidate, "zones.csv")))
                     {
                         return candidate;
@@ -170,7 +170,7 @@ namespace StressBot
                 }
             }
 
-            return "Data";
+            return Path.Combine("Shared", "Data");
         }
     }
 }

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- World 콘텐츠 테스트(gtest). 우편 구매가 만든 SP 목록을 실제 DB 에 트랜잭션으로 실행하고, 채널 고르기를 본다. WorldFlowTest 는 처리기를 진짜 레인에 얹고 존·Gateway 링크와 DB 를 테스트가 쥐어(WorldFlowHarness.h) 퇴장·존 이동·재접속 순서를 본다. 공통 설정은 Src\Server\Tests\ServerTests.props. -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{8d41c2b7-6a0e-4f3b-b5c9-2e7a91d04f63}</ProjectGuid>
+    <RootNamespace>WorldTests</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <ServerSrcDir>$(SrcRoot)Server\WorldServer\Src\</ServerSrcDir>
+  </PropertyGroup>
+  <Import Project="$(SrcRoot)Server\Tests\ServerTests.props" />
+  <!-- 로그인 흐름 테스트가 비밀번호 해시(PasswordHash.cpp, BCrypt)를 쓴다. -->
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="MailPurchaseDbTest.cpp" />
+    <ClCompile Include="LootPickupDbTest.cpp" />
+    <ClCompile Include="ZoneRegistryTest.cpp" />
+    <ClCompile Include="EnterZoneFrameTest.cpp" />
+    <ClCompile Include="WorldFlowTest.cpp" />
+    <ClCompile Include="ClassLoginFlowTest.cpp" />
+    <ClCompile Include="PlayerClassDbTest.cpp" />
+    <ClInclude Include="WorldFlowHarness.h" />
+    <ClInclude Include="$(SrcRoot)Server\Tests\SessionTap.h" />
+    <ClCompile Include="$(ServerSrcDir)World\PlayerManager.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\PlayerInfo.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Handler\G2WHandler.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Handler\Z2WHandler.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Processor\ProcessorIds.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Processor\DbProcessor.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Processor\LoginProcessor.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Processor\BasicProcessor.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Db\AutoSpCommands.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Db\PasswordHash.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\MailCache.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\CurrencyCache.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\LevelCache.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\ItemCache.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\ZoneRegistry.cpp" />
+    <ClCompile Include="$(ServerSrcDir)World\EnterZoneFrame.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="$(SrcRoot)Server\Core\Tests\CoreTests.targets" />
+</Project>
