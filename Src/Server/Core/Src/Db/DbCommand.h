@@ -88,4 +88,15 @@ namespace Core
 
         return std::nullopt;
     }
+
+    // DB 작업 결과 콜백. **DB 레인 스레드에서 불린다** -- 서버 상태를 만져야 하면 콜백에서
+    // 그 상태의 레인으로 다시 던진다(World 로그인 경로가 하는 일이다).
+    //
+    // **ownerId를 돌려주는 이유**: 이 일을 시킨 주인이 곧 그 사람의 키다. 돌려주지 않으면
+    // 호출부가 같은 값을 콜백 인자로 한 번 더 묶어 보내게 된다. MessageProcessor::Regist가
+    // 핸들러에 OwnerId를 넘기는 것과 같은 이유다.
+    //
+    // succeeded가 false면 dbResult는 비어 있다. 로그인처럼 **실패를 알려야 하는** 경로가 있어
+    // 성공 여부를 넘긴다.
+    using DbCallback = std::function<void(const uint64_t ownerId, const bool succeeded, const DbResult& dbResult)>;
 }

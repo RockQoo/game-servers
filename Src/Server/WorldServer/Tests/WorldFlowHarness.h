@@ -122,7 +122,7 @@ namespace WorldFlow
         int64_t ownerId{};
         std::vector<Core::DbCommand> commands;
         bool useTransaction{};
-        DbCallback callback;
+        Core::DbCallback callback;
         bool completed{};
 
         [[nodiscard]] bool Calls(const std::string_view procedure) const
@@ -202,7 +202,7 @@ namespace WorldFlow
         // 진짜 DbProcessor::OnExecute 의 끝(콜백 호출)과 같은 자리. DB 레인에서, 그 요청의 주인으로 돈다.
         void OnComplete(const Core::OwnerId& owner, const DbCompleteBody& body)
         {
-            DbCallback callback;
+            Core::DbCallback callback;
             {
                 const std::lock_guard lock(_mutex);
                 auto& request = _requests.at(body.index);

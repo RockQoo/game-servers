@@ -108,6 +108,7 @@
     <ClInclude Include="Src\Base\ConfigFile.h" />
     <ClInclude Include="Src\Base\CsvFile.h" />
     <ClInclude Include="Src\Base\RUID.h" />
+    <ClInclude Include="Src\Db\AutoSpCommands.h" />
     <ClInclude Include="Src\Db\DbCommand.h" />
     <ClInclude Include="Src\Db\DbException.h" />
     <ClInclude Include="Src\Db\DbConnection.h" />

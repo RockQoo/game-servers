@@ -124,9 +124,6 @@
     <ClCompile Include="Src\Handler\Z2WHandler.cpp">
       <Filter>Handler</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Db\AutoSpCommands.cpp">
-      <Filter>Db</Filter>
-    </ClCompile>
     <ClCompile Include="Src\Db\PasswordHash.cpp">
       <Filter>Db</Filter>
     </ClCompile>

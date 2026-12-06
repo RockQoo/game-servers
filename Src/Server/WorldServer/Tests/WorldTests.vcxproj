@@ -61,7 +61,6 @@
     <ClCompile Include="$(ServerSrcDir)Processor\DbProcessor.cpp" />
     <ClCompile Include="$(ServerSrcDir)Processor\LoginProcessor.cpp" />
     <ClCompile Include="$(ServerSrcDir)Processor\BasicProcessor.cpp" />
-    <ClCompile Include="$(ServerSrcDir)Db\AutoSpCommands.cpp" />
     <ClCompile Include="$(ServerSrcDir)Db\PasswordHash.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\MailCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\CurrencyCache.cpp" />

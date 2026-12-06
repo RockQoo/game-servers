@@ -157,7 +157,6 @@ copy /Y "$(SrcRoot)Server\Config\world.cfg" "$(OutDir)config\world.cfg"</Command
     <ClCompile Include="Src\Handler\G2WHandler.cpp" />
     <ClCompile Include="Src\Handler\Z2WHandler.cpp" />
     <ClCompile Include="Src\Processor\ProcessorIds.cpp" />
-    <ClCompile Include="Src\Db\AutoSpCommands.cpp" />
     <ClCompile Include="Src\Db\PasswordHash.cpp" />
     <ClCompile Include="Src\Processor\DbProcessor.cpp" />
     <ClCompile Include="Src\Processor\LoginProcessor.cpp" />

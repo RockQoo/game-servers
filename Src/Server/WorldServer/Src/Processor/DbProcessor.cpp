@@ -16,7 +16,7 @@ void DbProcessor::RegistHandler()
 }
 
 void DbProcessor::Execute(const uint64_t ownerId, std::vector<Core::DbCommand> commands,
-                          const bool useTransaction, DbCallback callback)
+                          const bool useTransaction, Core::DbCallback callback)
 {
     if (commands.empty())
     {

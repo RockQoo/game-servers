@@ -271,6 +271,9 @@
     <ClCompile Include="Src\Metrics\LatencyHistogram.cpp">
       <Filter>Metrics</Filter>
     </ClCompile>
+    <ClInclude Include="Src\Db\AutoSpCommands.h">
+      <Filter>Db</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Db\DbCommand.h">
       <Filter>Db</Filter>
     </ClInclude>
