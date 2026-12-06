@@ -31,6 +31,7 @@ namespace
         std::vector<Common::Z2CRespawnNotify> respawns;
         std::vector<Common::Z2CLevelUpNotify> levelUps;
         std::vector<std::pair<UnitId, bool>> visibility;   // 받은 순서대로 (유닛, 출현이면 true)
+        std::vector<PacketId> packets;                       // 받은 모든 통지의 번호(받은 순서대로)
 
         // 받은 출현·사라짐을 순서대로 적용했을 때 마지막에 보이는가.
         [[nodiscard]] bool VisibleAtEnd(const int64_t id) const
@@ -84,6 +85,7 @@ namespace
 
         static void Record(Received& to, const PacketId packetId, const std::vector<byte>& payload)
         {
+            to.packets.push_back(packetId);
             switch (packetId)
             {
             case PacketId::Z2CUnitAppear:
@@ -531,6 +533,74 @@ namespace
         EXPECT_EQ(Of(nearWatcher).levelUps.front().maxHp, 195);
         ASSERT_EQ(Of(farWatcher).levelUps.size(), 1u) << "레벨 업은 Far 관찰자까지";
         EXPECT_EQ(Of(farWatcher).levelUps.front().level, 4);
+    }
+
+    // 고스트가 아닌 유닛(옆 존이 상태를 보내지 않은 유닛)의 레벨 업 통지는 아무에게도 가지 않는다(리뷰 C1-04) -- 받는 존은
+    // 그 유닛을 보는 사람을 모른다.
+    TEST_F(GhostTest, LevelUpOfAUnitThatIsNotAGhostReachesNoOne)
+    {
+        constexpr int64_t kStranger = 78;
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        const Common::Z2CLevelUpNotify levelUp{.unitId = UnitId{kStranger}, .level = 4, .hp = 195, .maxHp = 195};
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)},
+             {Common::GhostEvent{UnitId{kStranger}, Common::Position{92.0f, 50.0f}, true,
+                                 static_cast<uint16_t>(Common::Z2CLevelUpNotify::kPacketId), Common::ToBytes(levelUp)}});
+        Tick();
+
+        EXPECT_FALSE(_zone.IsGhost(UnitId{kStranger}));
+        EXPECT_TRUE(Of(nearWatcher).levelUps.empty()) << "고스트가 아닌 유닛의 통지는 버린다";
+        EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 0u) << "읽을 수 있는 통지라 깨진 바이트로 세지 않는다";
+    }
+
+    // 옆 존이 보낸 레벨 업·부활·시전 통지의 바이트가 모자라면(링크가 깨졌거나 버전이 다르다) 공격 통지와 같이 클라이언트에
+    // 넘기지 않고 버리고 센다(리뷰 C1-03). 넘기면 클라이언트가 그 유닛의 이름표 Lv·HP 를 깨진 값으로 덮는다.
+    TEST_F(GhostTest, TruncatedGhostNoticesAreDroppedAndCounted)
+    {
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2, 고스트(칸 1)와 Near
+        const auto farWatcher = AddPlayer(2, 140.0f, 50.0f);    // 칸 3, 고스트와 Far
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        const auto cut = [](const auto& packet)
+        {
+            auto bytes = Common::ToBytes(packet);
+            bytes.pop_back();   // 마지막 한 바이트가 잘렸다
+            return Common::GhostEvent{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, true,
+                                      static_cast<uint16_t>(std::remove_cvref_t<decltype(packet)>::kPacketId), std::move(bytes)};
+        };
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)},
+             {cut(Common::Z2CLevelUpNotify{.unitId = UnitId{kMonster}, .level = 4, .hp = 195, .maxHp = 195}),
+              cut(Common::Z2CRespawnNotify{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, 100}),
+              cut(Common::Z2CSkillNotify{.caster = UnitId{kMonster}, .skill = Common::SkillId{1}})});
+        Tick();
+
+        EXPECT_TRUE(Of(nearWatcher).packets.empty()) << "모자란 바이트는 Near 관찰자에게 넘기지 않는다";
+        EXPECT_TRUE(Of(farWatcher).packets.empty()) << "Far 관찰자에게도";
+        EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 3u) << "버린 통지는 10초마다 경계 타격 줄(UnreadableNotify)에 남긴다";
+    }
+
+    // 고스트로 받는 목록(Common::GhostNotifies) 밖의 통지 번호는 버리고 센다(리뷰 C1-01) -- 보내는 쪽은 빌드가 막으므로
+    // 이것이 오면 링크 양쪽 버전이 다르다.
+    TEST_F(GhostTest, NoticeOutsideTheGhostListIsDroppedAndCounted)
+    {
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        const Common::Z2CUnitDisappear disappear{{UnitId{kMonster}}};
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)},
+             {Common::GhostEvent{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, true,
+                                 static_cast<uint16_t>(Common::Z2CUnitDisappear::kPacketId), Common::ToBytes(disappear)}});
+        Tick();
+
+        EXPECT_TRUE(Of(nearWatcher).packets.empty()) << "목록 밖 통지는 넘기지 않는다";
+        EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 1u);
     }
 
     // 보내는 쪽: 경계 띠(존 사각형에서 50 안쪽까지) 안의 유닛과 그 유닛들의 통지만 싣는다.

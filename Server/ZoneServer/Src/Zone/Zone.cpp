@@ -11,6 +11,24 @@
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Core/Src/Base/RUID.h"
 
+namespace
+{
+    // 옆 존이 보낸 고스트 통지가 받는 목록(Common::GhostNotifies)의 패킷이고 그 형식으로 읽히는가. 모자란 바이트는 실패,
+    // 더 긴 것은 FromBytes 규칙대로 통과한다(뒤에 붙은 것은 이 빌드가 모르는 새 필드일 수 있다).
+    [[nodiscard]] bool IsReadableGhostNotify(const PacketId packetId, const std::span<const byte> payload)
+    {
+        bool readable = false;
+        Common::GhostNotifies::ForEach([&]<typename TPacket>(std::type_identity<TPacket>)
+        {
+            if (TPacket packet{}; packetId == TPacket::kPacketId)
+            {
+                readable = Common::FromBytes(packet, payload);
+            }
+        });
+        return readable;
+    }
+}
+
 // 격자를 띠만큼 넓힌다. 띠가 칸 크기의 배수라 존 안의 칸 경계는 넓히기 전과 같은 자리다.
 static_assert(Common::kGhostBand == AoiGrid::kCellSize * AoiGrid::kViewRadius,
               "고스트 띠는 시야 5x5 의 반지름이다 -- 경계 칸에 선 사람이 보는 가장 먼 곳까지 옆 존을 복제한다");
@@ -436,32 +454,26 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         }
     }
 
-    // 고스트 둘레에 옆 존의 통지(공격·부활·시전/투사체·레벨 업)를 같은 범위로. 클라이언트에게 가는 통지만 받는다(그 밖은 버린다).
-    // 레벨 업을 빼면 경계 너머 관찰자의 머리 위 Lv·최대 HP 가 다시 출현할 때까지 옛 값이다(리뷰 C1-01, GhostTest).
+    // 고스트 둘레에 옆 존의 통지(Common::GhostNotifies: 공격·부활·시전/투사체·레벨 업)를 같은 범위로.
     for (auto& event : ghostEvents)
     {
         const auto packetId = static_cast<PacketId>(event.innerPacketId);
-        if ((packetId != PacketId::Z2CAttackNotify && packetId != PacketId::Z2CRespawnNotify && packetId != PacketId::Z2CSkillNotify &&
-             packetId != PacketId::Z2CLevelUpNotify) ||
-            !_ghosts.contains(event.subject))
+        if (!IsReadableGhostNotify(packetId, event.payload))
+        {
+            // 목록 밖 번호·서버가 읽지 못한 바이트는 클라이언트에도 넘기지 않고 버린다(공격·부활·시전·레벨 업 모두, 리뷰 C1-03).
+            // 이벤트마다 남기면 링크가 계속 깨질 때 로그가 넘치므로 세어 두고 10초마다 경계 타격 줄(UnreadableNotify)에 같이 남긴다.
+            ++_unreadableGhostNotifies;
+            continue;
+        }
+        if (!_ghosts.contains(event.subject))
         {
             continue;
         }
         auto sessions = event.visibleRange ? SessionsVisible(event.subject) : SessionsNear(event.subject);
-        if (packetId == PacketId::Z2CAttackNotify)
+        // 이 존 사람이 경계 너머를 때린 결과면 고스트 둘레 밖으로 물러났어도 본인에게 간다(NotifyAttack 과 같은 규칙).
+        if (Common::Z2CAttackNotify notify{}; packetId == PacketId::Z2CAttackNotify && Common::FromBytes(notify, event.payload))
         {
-            // 이 존 사람이 경계 너머를 때린 결과면 고스트 둘레 밖으로 물러났어도 본인에게 간다(NotifyAttack 과 같은 규칙).
-            if (Common::Z2CAttackNotify notify{}; Common::FromBytes(notify, event.payload))
-            {
-                AddAttackerSession(sessions, notify.attacker);
-            }
-            else
-            {
-                // 서버가 읽지 못한 바이트는 클라이언트에도 넘기지 않고 버린다. 이벤트마다 남기면 링크가 계속 깨질 때 로그가 넘치므로
-                // 세어 두고 10초마다 경계 타격 줄(UnreadableNotify)에 같이 남긴다(리뷰 4차 C1-04).
-                ++_unreadableGhostNotifies;
-                continue;
-            }
+            AddAttackerSession(sessions, notify.attacker);
         }
         FanoutTo(std::move(sessions), packetId, std::move(event.payload));
     }

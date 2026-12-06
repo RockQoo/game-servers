@@ -154,8 +154,8 @@ namespace Common
         SERIALIZE_FIELDS(unit, handingOff)
     };
 
-    // 고스트에 대한 클라이언트 통지 하나(Z2CAttackNotify, Z2CRespawnNotify, Z2CSkillNotify, Z2CLevelUpNotify). 받는 존이 그 고스트를
-    // 보는 사람에게 같은 범위(Near 또는 Near + Far)로 그대로 보낸다. 받는 통지 목록은 Zone::UpdateAoi 에 있다(그 밖은 버린다).
+    // 고스트에 대한 클라이언트 통지 하나(아래 GhostNotifies 목록의 패킷). 받는 존이 그 고스트를 보는 사람에게 같은 범위
+    // (Near 또는 Near + Far)로 그대로 보낸다.
     struct GhostEvent
     {
         UnitId subject;          // 누구 둘레에 보낼까(공격이면 맞은 쪽)
@@ -166,6 +166,31 @@ namespace Common
 
         SERIALIZE_FIELDS(subject, position, visibleRange, innerPacketId, payload)
     };
+
+    // 고스트로 옆 존에 넘기는 클라이언트 통지 목록. **보내는 쪽과 받는 쪽이 같이 쓰는 한 곳이다**(리뷰 C1-01): 보내는 쪽
+    // Zone::NotifyNear/NotifyVisible 은 목록에 없는 패킷이면 빌드가 막고(static_assert), 받는 쪽 Zone::UpdateAoi 는 목록의
+    // 패킷이고 그 형식으로 읽히는 것만 넘긴다(그 밖은 버리고 센다). 따로 두면 한쪽만 고쳐 레벨 업이 경계를 못 넘던 일이 생긴다.
+    // 통지를 더하면 GhostSyncPacket 의 크기 주석(통지 최대 바이트)도 본다(PacketFormatTest EveryGhostNoticeFitsTheChunkBudget).
+    template <typename... TPackets>
+    struct GhostNotifyList
+    {
+        template <typename TPacket>
+        static constexpr bool kContains = (std::is_same_v<TPacket, TPackets> || ...);
+
+        [[nodiscard]] static constexpr bool Contains(const PacketId packetId) noexcept
+        {
+            return ((packetId == TPackets::kPacketId) || ...);
+        }
+
+        // 목록의 패킷마다 visitor(std::type_identity<패킷>{}) 를 부른다.
+        template <typename TVisitor>
+        static constexpr void ForEach(TVisitor&& visitor)
+        {
+            (visitor(std::type_identity<TPackets>{}), ...);
+        }
+    };
+
+    using GhostNotifies = GhostNotifyList<Z2CAttackNotify, Z2CRespawnNotify, Z2CSkillNotify, Z2CLevelUpNotify>;
 
     // 경계 너머 타격 하나(Docs/zone-boundary-combat.html). 공격자 존이 고스트를 대상으로 판정(생존·사거리 + 여유·쿨다운)을
     // 통과시킨 것을, 그 고스트를 보내 준 존(targetZone)에 넘긴다. 받는 존은 자기 적중처럼 다음 틱에 체력을 깎는다 --
@@ -189,8 +214,9 @@ namespace Common
     {
         static constexpr PacketId kPacketId = TPacketId;
 
-        // 한 조각의 상한. 상태 28바이트 x 160 = 4.5KB, 통지 최대 62바이트(머리 21 + 공격 통지 41) x 32 = 2.0KB,
-        // 타격 41바이트 x 24 = 1.0KB 로 프레임 본문 상한(8KB) 안이다(PacketFormatTest FullUnitAppearAndGhostSyncChunksFitInOneFrame).
+        // 한 조각의 상한. 상태 28바이트 x 160 = 4.5KB, 통지 최대 62바이트(머리 21 + GhostNotifies 중 가장 긴 공격 통지 41) x 32 = 2.0KB,
+        // 타격 41바이트 x 24 = 1.0KB 로 프레임 본문 상한(8KB) 안이다(PacketFormatTest FullUnitAppearAndGhostSyncChunksFitInOneFrame,
+        // EveryGhostNoticeFitsTheChunkBudget).
         static constexpr size_t kMaxUnits = 160;
         static constexpr size_t kMaxEvents = 32;
         static constexpr size_t kMaxHits = 24;

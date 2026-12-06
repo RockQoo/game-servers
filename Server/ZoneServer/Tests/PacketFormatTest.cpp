@@ -38,6 +38,17 @@ namespace
         return parsed;
     }
 
+    // 고스트로 넘기는 통지(GhostNotifies) 중 가장 긴 것의 바이트 수.
+    [[nodiscard]] size_t MaxGhostNotifyBytes()
+    {
+        size_t longest = 0;
+        GhostNotifies::ForEach([&longest]<typename TPacket>(std::type_identity<TPacket>)
+        {
+            longest = std::max(longest, ToBytes(TPacket{}).size());
+        });
+        return longest;
+    }
+
     TEST(PacketFormatTest, UnitAppearIsCountThen27BytesPerUnit)
     {
         const Z2CUnitAppear packet{.units = {
@@ -75,12 +86,13 @@ namespace
         const Z2CUnitAppear appear{.units = std::vector(Z2CUnitAppear::kMaxUnits, info)};
         EXPECT_LE(ToBytes(appear).size() + kRelayEnvelopeBytes, Core::PacketHeader::MaxBodySize());
 
-        // 통지는 고스트 둘레로 가는 것 중 가장 긴 공격 통지(41바이트)로 채운다.
+        // 통지는 고스트 목록(GhostNotifies)에서 가장 긴 것의 크기로 채운다(목록 크기 검사는 EveryGhostNoticeFitsTheChunkBudget).
         const auto attackBytes = ToBytes(Z2CAttackNotify{UnitId{1}, UnitId{2}, SkillId{1}, 10, 90});
-        const GhostEvent event{UnitId{2}, Position{1.0f, 2.0f}, true, static_cast<uint16_t>(Z2CAttackNotify::kPacketId), attackBytes};
+        const GhostEvent event{UnitId{2}, Position{1.0f, 2.0f}, true, static_cast<uint16_t>(Z2CAttackNotify::kPacketId),
+                               std::vector<byte>(MaxGhostNotifyBytes())};
         const GhostHit hit{UnitId{1}, UnitId{2}, ZoneId{2}, SkillId{1}, 10, Position{1.0f, 2.0f}, Position{3.0f, 4.0f}};
         EXPECT_EQ(attackBytes.size(), 41u);
-        EXPECT_EQ(Bytes(event).size(), 21u + 41u) << "통지 하나 = 머리 21바이트 + 본문";
+        EXPECT_EQ(Bytes(event).size(), 21u + MaxGhostNotifyBytes()) << "통지 하나 = 머리 21바이트 + 본문";
         EXPECT_EQ(Bytes(hit).size(), 41u) << "타격 하나";
 
         const Z2WGhostSync full{
@@ -92,6 +104,24 @@ namespace
             .hits = std::vector(Z2WGhostSync::kMaxHits, hit),
         };
         EXPECT_LE(ToBytes(full).size(), Core::PacketHeader::MaxBodySize());
+    }
+
+    // 고스트로 넘기는 통지(GhostNotifies) 하나하나가 조각 예산 안이다(리뷰 C1-02). GhostSyncPacket 의 크기 주석은 "통지 최대 62바이트
+    // (머리 21 + 공격 통지 41)"이고 kMaxEvents 는 그 크기로 정했다 -- 목록에 더 긴 통지가 들어오거나 필드가 늘면 여기서 걸린다.
+    // 목록의 통지는 모두 고정 길이라 기본값으로 직렬화한 크기가 곧 그 통지의 크기다.
+    TEST(PacketFormatTest, EveryGhostNoticeFitsTheChunkBudget)
+    {
+        size_t count = 0;
+        GhostNotifies::ForEach([&count]<typename TPacket>(std::type_identity<TPacket>)
+        {
+            ++count;
+            EXPECT_EQ(DirectionOf(TPacket::kPacketId), EPacketDirection::Z2C) << "클라이언트에게 가는 통지만 넘긴다";
+            EXPECT_LE(ToBytes(TPacket{}).size(), 41u) << static_cast<uint16_t>(TPacket::kPacketId) << " 번 통지가 공격 통지(41)보다 길다";
+        });
+        EXPECT_EQ(count, 4u) << "공격·부활·시전/투사체·레벨 업";
+        EXPECT_EQ(MaxGhostNotifyBytes(), 41u) << "주석의 최대(공격 통지 41)와 같다";
+        EXPECT_TRUE(GhostNotifies::Contains(PacketId::Z2CLevelUpNotify));
+        EXPECT_FALSE(GhostNotifies::Contains(PacketId::Z2CUnitDisappear));
     }
 
     // 레벨 업 통지 17바이트: 누가·레벨·HP·최대 HP(클라이언트 Packets.TryReadLevelUp). 경험치 태스크 본문은 새 값·이전 값 LevelInfo 두 개(10바이트).

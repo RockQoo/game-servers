@@ -130,11 +130,21 @@ public:
     [[nodiscard]] std::vector<Core::SessionId> SessionsNear(const Common::UnitId unitId) const;
     [[nodiscard]] std::vector<Core::SessionId> SessionsVisible(const Common::UnitId unitId) const;
 
+    // 경계 띠에 있으면 옆 존으로도 가므로 받는 쪽이 넘기는 목록(Common::GhostNotifies)의 패킷만 보낸다(리뷰 C1-01). 목록에 없는
+    // 통지를 둘레에 보내려면 목록에 더하거나(옆 존 관찰자도 받아야 하면) FanoutTo(SessionsNear/SessionsVisible(...)) 로 보낸다.
+    template <typename TPacket>
+    static constexpr void AssertGhostNotify()
+    {
+        static_assert(Common::GhostNotifies::kContains<TPacket>,
+                      "고스트 목록(Common::GhostNotifies, ZoneLinkPackets.h)에 없는 통지다 -- 받는 존이 버린다");
+    }
+
     // 자세한 일(공격·피격)은 Near 에만 알린다. 그 유닛이 경계 띠에 있으면 옆 존의 고스트 둘레에도 같은 범위로 간다.
     template <typename TPacket>
     void NotifyNear(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        AssertGhostNotify<TPacket>();
         auto bytes = Common::ToBytes(packet);
         QueueGhostEvent(unitId, false, TPacket::kPacketId, bytes);
         FanoutTo(SessionsNear(unitId), TPacket::kPacketId, std::move(bytes));
@@ -145,6 +155,7 @@ public:
     void NotifyVisible(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        AssertGhostNotify<TPacket>();
         auto bytes = Common::ToBytes(packet);
         QueueGhostEvent(unitId, true, TPacket::kPacketId, bytes);
         FanoutTo(SessionsVisible(unitId), TPacket::kPacketId, std::move(bytes));

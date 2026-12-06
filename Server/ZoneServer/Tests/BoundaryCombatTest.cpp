@@ -8,6 +8,7 @@
 #include "Data/SkillTable.h"
 #include "Monster/Monster.h"
 #include "Player/Player.h"
+#include "Player/PlayerLevel.h"
 #include "Unit/CombatComponent.h"
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
@@ -72,6 +73,16 @@ namespace
                         for (const auto target : targets)
                         {
                             _skills[target].push_back(skill);
+                        }
+                        return;
+                    }
+                    if (packetId == PacketId::Z2CLevelUpNotify)
+                    {
+                        Common::Z2CLevelUpNotify levelUp{};
+                        ASSERT_TRUE(Common::FromBytes(levelUp, payload));
+                        for (const auto target : targets)
+                        {
+                            _levelUps[target].push_back(levelUp);
                         }
                         return;
                     }
@@ -141,6 +152,11 @@ namespace
             return _skills[player->GetClientSessionId()];
         }
 
+        [[nodiscard]] const std::vector<Common::Z2CLevelUpNotify>& LevelUpsSeenBy(const std::shared_ptr<Player>& player)
+        {
+            return _levelUps[player->GetClientSessionId()];
+        }
+
         [[nodiscard]] static int32_t HpOf(const Unit& unit) { return unit.Get<CombatComponent>()->GetHp(); }
 
         Core::SessionHolder _leftLink;
@@ -152,6 +168,7 @@ namespace
         std::vector<Common::Z2WGhostSync> _fromRight;
         std::map<Core::SessionId, std::vector<Common::Z2CAttackNotify>> _attacks;
         std::map<Core::SessionId, std::vector<Common::Z2CSkillNotify>> _skills;
+        std::map<Core::SessionId, std::vector<Common::Z2CLevelUpNotify>> _levelUps;
         std::function<void(Common::Z2WGhostSync&)> _tamperFromLeft;   // 왼쪽 존 조각을 오른쪽에 넘기기 전에 고친다(링크가 깨진 바이트를 보낸 척)
     };
 
@@ -723,6 +740,49 @@ namespace
         EXPECT_EQ(HpOf(*aimed), kMonsterSpec.maxHp - flame.damage);
         EXPECT_EQ(_right.GetOutgoingHitStats().sent, 1u) << "덮인 고스트를 원래 존으로 보냈다";
         EXPECT_EQ(HpOf(*ghostMonster), kMonsterSpec.maxHp - flame.damage);
+    }
+
+    // 왼쪽 존 경계 띠 안 플레이어의 레벨 업이 실제 길(PlayerLevel::GrantKillExp -> NotifyVisible -> 다음 틱 조각 -> World 의
+    // FilterGhostSyncFor -> 오른쪽 존 UpdateAoi)로 오른쪽 존의 Near·Far 관찰자에게 한 통씩 간다(리뷰 C1-04).
+    // 레벨 업 -> 왼쪽 틱(조각에 실음) -> 오른쪽 틱(고스트 둘레로) = 두 걸음.
+    TEST_F(BoundaryCombatTest, LevelUpInTheBandReachesNearAndFarWatchersAcrossTheBoundary)
+    {
+        const auto leveler = AddPlayer(_left, 1, 97.0f, 50.0f);         // 왼쪽 존 띠 안(오른쪽 존 격자 칸 1)
+        const auto nearWatcher = AddPlayer(_right, 2, 110.0f, 50.0f);   // 칸 2, 고스트와 Near
+        const auto farWatcher = AddPlayer(_right, 3, 140.0f, 50.0f);    // 칸 3, 고스트와 Far
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(leveler->GetUnitId()));
+
+        PlayerLevel::GrantKillExp(*leveler, _left, 100);   // 1 -> 2 에 100(TestClasses.h kTestLevels)
+        ASSERT_EQ(leveler->GetLevel().Get().level, 2);
+        ASSERT_EQ(LevelUpsSeenBy(leveler).size(), 1u) << "왼쪽 존 안(본인)은 바로 받는다";
+
+        Step();
+        EXPECT_TRUE(LevelUpsSeenBy(nearWatcher).empty()) << "오른쪽 존은 다음 틱에 반영한다";
+        Step();
+        ASSERT_EQ(LevelUpsSeenBy(nearWatcher).size(), 1u) << "옆 존 Near 관찰자에게 한 통";
+        EXPECT_EQ(LevelUpsSeenBy(nearWatcher).front().unitId, leveler->GetUnitId());
+        EXPECT_EQ(LevelUpsSeenBy(nearWatcher).front().level, 2);
+        ASSERT_EQ(LevelUpsSeenBy(farWatcher).size(), 1u) << "레벨 업은 Far 관찰자까지 한 통";
+        EXPECT_EQ(LevelUpsSeenBy(farWatcher).front().maxHp, LevelUpsSeenBy(leveler).front().maxHp);
+        EXPECT_EQ(LevelUpsSeenBy(leveler).size(), 1u) << "본인에게 다시 돌아오지 않는다";
+    }
+
+    // 띠 밖(경계에서 50 넘게 안쪽)에서 오른 레벨 업은 조각에 실리지 않아 옆 존 누구에게도 가지 않는다(리뷰 C1-04).
+    TEST_F(BoundaryCombatTest, LevelUpOutsideTheBandStaysInItsZone)
+    {
+        const auto leveler = AddPlayer(_left, 1, 40.0f, 50.0f);         // 왼쪽 존 띠(x 50~100) 밖
+        const auto watcher = AddPlayer(_right, 2, 103.0f, 50.0f);
+        Step();
+        Step();
+        ASSERT_FALSE(_right.IsGhost(leveler->GetUnitId()));
+
+        PlayerLevel::GrantKillExp(*leveler, _left, 100);
+        ASSERT_EQ(LevelUpsSeenBy(leveler).size(), 1u);
+        Step();
+        Step();
+        EXPECT_TRUE(LevelUpsSeenBy(watcher).empty()) << "띠 밖 레벨 업은 옆 존에 가지 않는다";
     }
 
     TEST(GhostHitFilterTest, HitsGoOnlyToTheTargetsOwnZone)
