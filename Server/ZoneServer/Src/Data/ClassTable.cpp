@@ -94,6 +94,11 @@ void ClassTable::PostLoad(const GameData& data)
             {
                 Fail(std::format("{} skills.csv 에 없는 기술 {}", refs.where, id));
             }
+            // 첫 칸은 기본 공격(대상에게 쓰는 기술)이다. 자기 효과를 두면 기본 공격이 없어진다(리뷰 C1-05).
+            if (index == 0 && skill->IsSelf())
+            {
+                Fail(std::format("{} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {}", refs.where, id));
+            }
             spec.skills[static_cast<size_t>(index)] = *skill;
         }
     }

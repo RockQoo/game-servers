@@ -116,7 +116,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
-  `Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지, x·y를 적은 줄은 그 자리에 한 마리)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
+  `Data/spawns.csv`(존마다 종류·마리 수, 존 하나 64까지)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). x·y를 적은 줄은 정해진 자리다:
+  count 1이면 그 점에 한 마리(radius를 적으면 로드 오류), count 2 이상이면 `radius`(필수) 원 위에 고르게(몰이 스폰), `respawn_ms`는 그 자리들만의 부활 시간(비우면 기본 5초, 격자 줄에 적으면 로드 오류). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
   **데이터 테이블은 전역 GameData 하나, Load → PostLoad 두 단계다**(2026-12-05 사용자 결정, CSV를 읽는 곳은 모두 이 모양):
   서버 `Data/GameData::Load(dir)`, 클라이언트 `Game/GameData.Load(dir)`(StressBot은 `ZoneLayout.Load`+`PostLoad`)를 화면·네트워크보다
   먼저 부른다. **Load** = 표마다 형식·범위·같은 표 안의 겹침, **PostLoad** = 다 읽은 뒤 표 사이 참조 검사(spawns의 존·몬스터, 클라이언트는
@@ -148,7 +149,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `usp_items_upsert`(`Sql/items.sql`), 로그인 적재 `usp_players_load`의 ③ 집합, 입장 패킷 `W2ZEnterZone::items`.
   결과는 `Z2CTaskResult`로 클라이언트에 가고, 클라이언트는 태스크를 그대로 적용해 골드·가방을 표시한다.
 - **사냥터 몰이**(2026-12-06, `Docs/farming.html`): 두 직업 키 4 = 반사 처치(skills.csv `self` 모양 + `effect`·`duration_ms` 열, 15초 켜짐/30초 쿨다운). 켜져 있으면 이 존(Local) 몬스터 타격은 0으로 막고 때린 몬스터가 죽는다(PvP·경계 너머 Incoming 제외, 켜짐은 `Z2CSkillNotify` EffectStart).
-  처치 즉시 지급(`zone.cfg` `loot.kill_grant` = all 기본·reflect·off): 룻은 그대로 떨어지고 TICK이 `EZoneMsg::KillLoot`로 처치자 BASIC에 넘겨 줍기와 같은 `PlayerLoot::TakeLoot`로 작업 단위 하나(요청 번호 0), 가방이 차면 바닥에 남는다. 처치자가 다른 존이면 바닥. 사냥터는 `spawns.csv` `radius`·`respawn_ms` 줄(존 1 월드 (40,360) 둘레 24마리, 1초 부활).
+  처치 즉시 지급(`zone.cfg` `loot.kill_grant` = all 기본·reflect·off): 룻은 그대로 떨어지고 TICK이 `EZoneMsg::KillLoot`로 처치자 BASIC에 넘겨 줍기와 같은 `PlayerLoot::TakeLoot`로 룻 하나마다 작업 단위 하나(요청 번호 0, 뒤 룻 예외가 앞 룻을 되돌리지 않게), 가방이 차면 바닥에 남는다. 처치자가 다른 존이거나 모은 뒤 나갔다 다시 들어왔으면(메시지의 처치자 객체와 다름) 바닥. 쓰러진 사람은 반사하지 않는다(생존·반사를 `GetReflectView` 한 잠금으로). classes.csv 첫 칸(기본 공격)에 self 기술은 로드 오류. 사냥터는 `spawns.csv` `radius`·`respawn_ms` 줄(존 1 월드 (40,360) 둘레 24마리, 1초 부활).
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
     `Common::ToBytes`/`FromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).

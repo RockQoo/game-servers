@@ -152,11 +152,16 @@ public:
         return {};
     }
 
-    // 자기 효과 기술(Self, skills.csv effect)을 켠다: 시전 중이면 Casting, 쿨다운이면 Cooldown. 통과하면 쿨다운을 지금부터 세고 효과를
-    // now + durationMs 까지 켠다(이미 켜져 있으면 더 늦은 쪽). 확인과 켜기가 한 잠금 안이다.
+    // 자기 효과 기술(Self, skills.csv effect)을 켠다: 쓰러져 있으면 AttackerDead, 시전 중이면 Casting, 쿨다운이면 Cooldown. 통과하면 쿨다운을
+    // 지금부터 세고 효과를 now + durationMs 까지 켠다(이미 켜져 있으면 더 늦은 쪽). 생존 확인과 켜기가 한 잠금 안이다 -- 밖에서 IsDead() 를
+    // 따로 보면 그 사이에 쓰러진 채 켜지고 쿨다운을 쓴다(리뷰 C1-03).
     [[nodiscard]] std::expected<void, Common::EAttackReject> TryBeginSelfEffect(const Common::SkillSpec& spec,
                                                                                const Clock::time_point now) noexcept
     {
+        if (IsDead())
+        {
+            return std::unexpected(Common::EAttackReject::AttackerDead);
+        }
         if (const auto begun = TryBeginSkill(spec.id, spec, now); !begun)
         {
             return begun;
@@ -173,6 +178,23 @@ public:
     [[nodiscard]] std::optional<Common::SkillId> ReflectSkillAt(const Clock::time_point now) const noexcept
     {
         return now < _reflectUntil ? std::optional{_reflectSkill} : std::nullopt;
+    }
+
+    // 반사로 막을 수 있는 상태를 같은 시점에 한 번에(Resolve 가 맞는 사람마다 한 번 읽는다): 살아 있고 반사가 켜져 있으면 그 기술과 지금 HP
+    // (막은 한 방 통지에 싣는다), 아니면 nullopt. 쓰러진 사람은 반사하지 않는다 -- 같은 Resolve 의 앞선 적중으로 쓰러졌으면 뒤 적중은 평소 길로
+    // 가서 TakeDamage 가 버린다(리뷰 R1·C1-01).
+    struct ReflectView
+    {
+        Common::SkillId skill;
+        int32_t hp{};
+    };
+    [[nodiscard]] std::optional<ReflectView> GetReflectView(const Clock::time_point now) const noexcept
+    {
+        if (IsDead() || now >= _reflectUntil)
+        {
+            return std::nullopt;
+        }
+        return ReflectView{.skill = _reflectSkill, .hp = _hp};
     }
 
     // 시전이 끝났거나 취소됐다. 그 기술의 시전일 때만 푼다(늦게 온 다른 시전의 끝이 지금 시전을 풀지 않게).

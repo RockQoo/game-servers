@@ -588,6 +588,39 @@ namespace
         EXPECT_EQ(spawner.GetDespawnedTotal(), 1u);
     }
 
+    // 리뷰 C1-07: 몰이 스폰 자리(spawns.csv respawn_ms)는 그 자리만 기본(5초) 대신 자기 값으로 다시 선다. 같은 존의 기본 자리는 그대로 5초.
+    TEST_F(AttackTest, SlotWithItsOwnRespawnComesBackOnItsOwnTimeAndOthersKeepTheDefault)
+    {
+        _zone.SpawnMonsterAt(kMonsterSpec, Common::Position{20.0f, 20.0f}, std::chrono::milliseconds{1000});   // 자리 0: 1초
+        _zone.SpawnMonsterAt(kMonsterSpec, Common::Position{80.0f, 80.0f});                                   // 자리 1: 기본
+        const auto& spawner = _zone.Spawner();
+        ASSERT_EQ(spawner.GetSlotCount(), 2u);
+
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});   // 편입
+        const auto fastId = spawner.GetSlotUnit(0);
+        const auto slowId = spawner.GetSlotUnit(1);
+        for (const auto id : {fastId, slowId})
+        {
+            (void)_zone.Units().FindUnit(id)->Get<CombatComponent>().WLock()->TakeDamage(1000, start);
+        }
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 3s, &_zone});   // 시체 3초 -> 둘 다 치운다
+        ASSERT_FALSE(spawner.GetSlotUnit(0).IsValid());
+        ASSERT_FALSE(spawner.GetSlotUnit(1).IsValid());
+
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 3999ms, &_zone});
+        EXPECT_FALSE(spawner.GetSlotUnit(0).IsValid()) << "1초가 되기 전";
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 4s, &_zone});
+        EXPECT_TRUE(spawner.GetSlotUnit(0).IsValid()) << "자기 값(1초) 뒤에 다시 선다";
+        EXPECT_NE(spawner.GetSlotUnit(0), fastId);
+        EXPECT_FALSE(spawner.GetSlotUnit(1).IsValid()) << "기본 자리는 아직(5초)";
+
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 7999ms, &_zone});
+        EXPECT_FALSE(spawner.GetSlotUnit(1).IsValid());
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 8s, &_zone});
+        EXPECT_TRUE(spawner.GetSlotUnit(1).IsValid()) << "기본 5초 뒤";
+    }
+
     TEST_F(AttackTest, ZoneTickPutsUnitsOnTheGridAndRevivesDeadPlayers)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);

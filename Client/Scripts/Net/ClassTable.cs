@@ -128,6 +128,12 @@ public sealed class ClassTable
                 list.Add(skills.Rows.TryGetValue(skillId, out var skill)
                     ? skill
                     : throw new InvalidDataException($"{where} skills.csv 에 없는 기술 {skillId}"));
+
+                // 첫 칸은 기본 공격(대상에게 쓰는 기술)이다. 자기 효과를 두면 기본 공격이 없어진다(서버와 같은 검사, 리뷰 C1-05).
+                if (list.Count == 1 && skill.IsSelf)
+                {
+                    throw new InvalidDataException($"{where} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {skillId}");
+                }
             }
 
             classes_[id] = classes_[id] with { Skills = list };

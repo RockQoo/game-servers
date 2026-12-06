@@ -176,8 +176,9 @@ private:
                   const bool byReflect, const Clock::time_point now);
 
     // 반사 처치(TICK): 플레이어에게 온 몬스터의 한 방을 막고(피해 0 통지) 그 몬스터를 죽인다. 처치자 = 그 플레이어.
+    // reflectSkill·playerHp 는 그 플레이어 전투 칸에서 한 번에 읽은 값(살아 있고 켜져 있음, CombatComponent::GetReflectView).
     void ReflectKill(const Unit& player, Unit& monster, const PendingHit& hit, const Common::SkillId reflectSkill,
-                     const Clock::time_point now);
+                     const int32_t playerHp, const Clock::time_point now);
 
     void PushHit(const PendingHit& hit);
     void NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const;

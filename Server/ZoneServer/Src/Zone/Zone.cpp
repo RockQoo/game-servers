@@ -127,7 +127,7 @@ void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute r
     {
         return;   // 처치자가 몬스터이거나 이미 이 존을 떠났다
     }
-    _killLoots.push_back(KillLoot{player->GetPlayerId(), std::move(loots)});
+    _killLoots.push_back(KillLoot{.killer = player->GetPlayerId(), .killerObject = player, .loots = std::move(loots)});
     ++_killLootOffered;
 }
 

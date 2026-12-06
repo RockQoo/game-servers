@@ -11,7 +11,7 @@
 // 줍기 하나가 UnitOfWork 하나다: 골드면 지갑(CurrencyTask), 아이템이면 가방(AddItemTask 또는 ItemCountTask).
 // 성공하면 그 태스크가 World(DB)와 그 클라이언트(Z2CTaskResult)로 같이 나가고, 실패하면 오류 코드만 간다.
 //
-// **처치 즉시 지급**(GrantKillLoot, Docs/farming.html)도 같은 길이다: 몬스터 한 마리의 룻(골드 + 가끔 아이템)이 UnitOfWork 하나,
+// **처치 즉시 지급**(GrantKillLoot, Docs/farming.html)도 같은 길이다: 룻 하나가 UnitOfWork 하나(줍기와 같다, 리뷰 R2·C1-02),
 // 같은 룻 칸 잠금·같은 지갑/가방 함수(TakeLoot). 다른 점은 거리를 보지 않고(처치자는 멀리서 죽였을 수 있다), 못 넣은 룻은 오류로
 // 되돌리지 않고 바닥에 그대로 둔다(가방이 참 -- 지금 줍기와 같다). 요청 패킷이 없으니 결과의 requestPacketId 는 0 이다.
 class LootComponent;

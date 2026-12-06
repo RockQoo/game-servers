@@ -32,7 +32,7 @@ public static class Stats
     public static long PickedItems;
     public static long GrantedGold;    // 처치 즉시 지급(요청 번호 0 작업 결과)으로 받은 골드 횟수
     public static long GrantedItems;   // 같은 길로 받은 아이템 횟수
-    public static long ReflectsUsed;   // 반사 처치를 켠 수
+    public static long ReflectsUsed;   // 반사 처치를 켠 수(보낸 수가 아니라 서버 EffectStart 통지 수)
     public static long ReflectKills;   // 반사 처치로 쓰러뜨린 몬스터 수(내 공격 통지의 기술이 자기 효과이고 대상 HP 0)
     public static long Chats;
 

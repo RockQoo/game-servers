@@ -45,6 +45,7 @@ public sealed class Bot(int index, string name, Options options)
     private readonly double[] skillReadyAt_ = new double[ClassTable.MaxSkills];   // 기술 칸마다 다시 쓸 수 있는 시각
     private readonly SkillWarnings warnings_ = new();   // 남의 시전·투사체 예고를 공격 한 번씩 결과와 짝짓는다(화면 동기 측정)
     private readonly CastLock cast_ = new();            // 내 시전이 끝나는 시각. 그동안 서서 기다린다(움직이면 서버가 취소한다)
+    private readonly SelfSkillCooldown selfSkill_ = new();   // 반사 처치의 예상 쿨다운(서버가 거절하면 되돌린다)
     private double lastStepAt_ = -10;   // 마지막으로 위치를 옮긴 시각
     private const double StandStillBeforeCast = 0.15;   // 시전 기술 전에 서 있어야 하는 시간(서버 틱 50ms x 3)
 
@@ -265,9 +266,13 @@ public sealed class Bot(int index, string name, Options options)
                 case PacketId.Z2CAttackRejected:
                     Interlocked.Increment(ref Stats.AttackRejected);
                     // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다 -- 서서 기다리지 않게 푼다.
-                    if (Packets.TryReadAttackRejected(packet.Body, out _, out var refusedSkill, out _))
+                    if (Packets.TryReadAttackRejected(packet.Body, out _, out var refusedSkill, out var refusedReason))
                     {
                         cast_.OnRejected(refusedSkill);
+                        if (selfSkill_.OnRejected(refusedSkill, refusedReason) is { } restore)
+                        {
+                            skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌린다
+                        }
                     }
 
                     break;
@@ -524,13 +529,12 @@ public sealed class Bot(int index, string name, Options options)
             // 자기 효과(반사 처치)는 대상이 없다 -- 쓸 수 있고 몬스터가 가까이 있으면 켠다(쿨다운 30초라 가끔).
             if (skill.IsSelf)
             {
-                if (now >= skillReadyAt_[index] && Nearest(UnitKind.Monster, ReflectNear) is not null)
+                if (SelfSkillCooldown.CanSend(cast_.IsCasting(now), now, skillReadyAt_[index]) && Nearest(UnitKind.Monster, ReflectNear) is not null)
                 {
-                    skillReadyAt_[index] = now + skill.Cooldown;
+                    skillReadyAt_[index] = selfSkill_.OnSent(skill.Id, index, skillReadyAt_[index], now, skill.Cooldown);
                     Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id));
                     Interlocked.Increment(ref Stats.Attacks);
-                    Interlocked.Increment(ref Stats.ReflectsUsed);
-                    return;
+                    return;   // 켠 수(ReflectsUsed)는 보낸 수가 아니라 서버가 켰다고 알린 수(EffectStart)로 센다(리뷰 R4)
                 }
 
                 continue;
@@ -565,6 +569,10 @@ public sealed class Bot(int index, string name, Options options)
             {
                 cast_.OnCastCancel();
                 Interlocked.Increment(ref Stats.CastsCanceled);
+            }
+            else if (notify.Phase == SkillPhase.EffectStart && selfSkill_.OnEffectStart(notify.Skill))
+            {
+                Interlocked.Increment(ref Stats.ReflectsUsed);   // 서버가 켰다고 알린 것만 센다(거절된 요청은 빠진다)
             }
 
             return;

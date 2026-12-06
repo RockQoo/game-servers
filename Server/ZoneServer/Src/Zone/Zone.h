@@ -13,6 +13,7 @@
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
 class GhostUnit;
+class Player;
 
 // 존 하나의 **게임 세계**. 로스터와 공간 상태가 여기 있고, 그 위에서 도는 처리기
 // (`ZoneProcessor` · `TickProcessor` · `BroadcastProcessor`)는 **데이터를 갖지 않는다.**
@@ -34,9 +35,11 @@ struct ZoneCrossing final
 };
 
 // 처치자에게 바로 넣어 줄 룻 하나 묶음(몬스터 한 마리). TICK 이 모아 처치자의 BASIC 레인으로 넘긴다(EZoneMsg::KillLoot).
+// killerObject 는 처치한 그 객체다 -- 모은 뒤 처치자가 나갔다가 같은 id 로 다시 들어오면 새 객체는 받지 않는다(리뷰 R3, 시전의 casterObject 와 같다).
 struct KillLoot final
 {
     Common::PlayerId killer{};
+    std::weak_ptr<Player> killerObject;
     std::vector<Common::UnitId> loots;
 };
 
@@ -92,6 +95,17 @@ public:
     // **테스트 전용.** 넣으면 틱 끝의 고스트 조각을 World 링크 대신 여기로 넘긴다(존 둘을 띄운 테스트가 World 대신 이어 준다).
     using GhostSyncObserver = std::function<void(std::vector<Common::Z2WGhostSync>&& chunks)>;
     void SetGhostSyncObserverForTest(GhostSyncObserver observer) { _ghostSyncObserver = std::move(observer); }
+
+    // **테스트 전용.** 처치 즉시 지급(PlayerLoot::GrantKillLoot)이 룻 하나를 넣기 직전에 부른다. 여기서 던져 중간 예외를 흉내 낸다(리뷰 R2·C1-02).
+    using KillLootGrantObserver = std::function<void(Common::UnitId loot)>;
+    void SetKillLootGrantObserverForTest(KillLootGrantObserver observer) { _killLootGrantObserver = std::move(observer); }
+    void NotifyKillLootGrantForTest(const Common::UnitId loot) const
+    {
+        if (_killLootGrantObserver)
+        {
+            _killLootGrantObserver(loot);
+        }
+    }
 
     // ── 시야(AOI) ── 어느 레인에서나 부른다(격자 읽기 잠금)
 
@@ -309,6 +323,7 @@ private:
 
     FanoutObserver _fanoutObserver;
     GhostSyncObserver _ghostSyncObserver;
+    KillLootGrantObserver _killLootGrantObserver;
 
     // 고스트. 표와 받은 조각은 TICK 레인만 쓴다. 전투 통지는 병렬 틱에서도 쌓여 잠근다.
     bool _ghostEnabled{false};

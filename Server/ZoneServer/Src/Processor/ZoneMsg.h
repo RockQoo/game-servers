@@ -6,6 +6,8 @@
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/PacketId.h"
 
+class Player;
+
 // 레인 사이를 오가는 **내부 메시지 id**.
 //
 // 프로세서의 핸들러 표는 키가 `uint32` 하나뿐이고 **PacketId와 같은 공간을 쓴다**(한
@@ -85,9 +87,11 @@ struct FromWorldStreamBody final
 };
 
 // `KillLoot`의 본문. 몬스터 한 마리가 떨어뜨린 룻 유닛들(바닥에 이미 있다 -- 못 넣으면 그대로 남는다).
+// killer 는 처치한 그 Player 객체다. BASIC 은 지금 이 존의 그 id 객체가 이것일 때만 넣는다(나갔다 다시 들어온 새 접속은 받지 않는다, 리뷰 R3).
 struct KillLootBody final
 {
     Common::PlayerId playerId{};
+    std::weak_ptr<Player> killer;
     std::vector<Common::UnitId> loots;
 };
 

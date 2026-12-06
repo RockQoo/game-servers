@@ -37,6 +37,11 @@ void SpawnTable::Load(const Core::CsvFile& file)
             row.offset = Common::Position{line.Float("x", 0.0f, 100'000.0f), line.Float("y", 0.0f, 100'000.0f)};
             if (!optionalText("radius").empty())
             {
+                // 한 마리면 원 위에 고르게 설 것이 없다 -- 적어 두면 조용히 무시하지 않고 막는다(리뷰 C1-06). 0 도 비워 둔다.
+                if (row.count == 1)
+                {
+                    Fail(std::format("{} radius 는 여러 마리(count 2 이상)일 때만 쓴다(한 마리는 그 자리에 선다, 비워 둔다)", line.Where("radius")));
+                }
                 row.radius = line.Float("radius", 0.0f, 100.0f);
             }
             if (row.count > 1 && row.radius <= 0.0f)

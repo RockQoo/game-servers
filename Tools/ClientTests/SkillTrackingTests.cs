@@ -278,6 +278,50 @@ public sealed class SkillTableTests
         }
     }
 
+    // 리뷰 R4·C1-04: 자기 효과 기술은 시전 중엔 보내지 않는다(서버가 Casting 으로 거절). 쿨다운 중에도 보내지 않는다.
+    [TestMethod]
+    public void SelfSkillIsNotSentWhileCastingOrCoolingDown()
+    {
+        Assert.IsFalse(SelfSkillCooldown.CanSend(casting: true, now: 10, readyAt: 0), "시전 중");
+        Assert.IsFalse(SelfSkillCooldown.CanSend(casting: false, now: 10, readyAt: 11), "쿨다운 중");
+        Assert.IsTrue(SelfSkillCooldown.CanSend(casting: false, now: 11, readyAt: 11));
+    }
+
+    // 리뷰 R4·C1-04: 보내면 예상 쿨다운을 걸고, 서버가 거절하면(Casting 등) 보내기 전 값으로 되돌린다. Cooldown 거절은 되돌리지 않는다.
+    // 켜졌다는 통지(EffectStart)를 받으면 확정이고 그 뒤 늦은 거절은 건드리지 않는다.
+    [TestMethod]
+    public void RejectedSelfSkillRestoresTheExpectedCooldown()
+    {
+        var tracker = new SelfSkillCooldown();
+        Assert.AreEqual(40.0, tracker.OnSent(7, 3, readyAt: 5, now: 10, cooldown: 30));
+        Assert.AreEqual((3, 5.0), tracker.OnRejected(7, reason: 7), "Casting 거절 -> 칸 3 을 보내기 전 5 로");
+        Assert.IsNull(tracker.OnRejected(7, reason: 7), "한 번만 되돌린다");
+
+        _ = tracker.OnSent(7, 3, readyAt: 5, now: 10, cooldown: 30);
+        Assert.IsNull(tracker.OnRejected(1, reason: 7), "다른 기술의 거절은 상관없다");
+        Assert.IsNull(tracker.OnRejected(7, reason: SelfSkillCooldown.RejectCooldown), "서버도 아직 쿨다운이면 그대로");
+
+        _ = tracker.OnSent(7, 3, readyAt: 5, now: 10, cooldown: 30);
+        Assert.IsTrue(tracker.OnEffectStart(7), "켜짐 = 성공 한 번");
+        Assert.IsFalse(tracker.OnEffectStart(7), "보내지 않은 켜짐은 세지 않는다");
+        Assert.IsNull(tracker.OnRejected(7, reason: 7), "확정된 뒤엔 되돌리지 않는다");
+    }
+
+    // 리뷰 C1-05: 첫 칸(기본 공격)에 자기 효과(self)를 두면 서버처럼 뜨지 않는다. 둘째 칸 이후는 된다.
+    [TestMethod]
+    public void SelfSkillInTheBasicAttackSlotIsRejected()
+    {
+        var skills = SkillTable.Load(CsvTable.Load(Path.Combine(FindDataDir(), "skills.csv")));
+        const string header = "id,key,name,model,hp,move_speed,skills\n";
+        var bad = ClassTable.Load(CsvTable.Parse(header + "1,knight,기사,knight,150,30,7|1\n2,mage,마법사,mage,90,27,4\n", "classes.csv"));
+        var ex = Assert.ThrowsExactly<InvalidDataException>(() => bad.PostLoad(skills, null));
+        StringAssert.Contains(ex.Message, "classes.csv:2 skills 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: 7");
+
+        var good = ClassTable.Load(CsvTable.Parse(header + "1,knight,기사,knight,150,30,1|7\n2,mage,마법사,mage,90,27,4|7\n", "classes.csv"));
+        good.PostLoad(skills, null);
+        Assert.AreEqual((byte)7, good.Rows[1].Skills[1].Id);
+    }
+
     private static string FindDataDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

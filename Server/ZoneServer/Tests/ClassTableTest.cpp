@@ -102,4 +102,13 @@ namespace
         ExpectThrow(std::string(kKnight) + "2,mage,마법사,mage,90,27,4|bolt\n", "classes.csv:3 skills 기술 id 가 아니다: 'bolt'");
         ExpectThrow(std::string(kKnight) + "2,mage,마법사,mage,90,27,4|99\n", "classes.csv:3 skills skills.csv 에 없는 기술 99");
     }
+
+    // 리뷰 C1-05: 첫 칸은 기본 공격(대상에게 쓰는 기술)이다. 자기 효과(self, 반사 처치)를 첫 칸에 두면 기본 공격이 없어 기동을 멈춘다.
+    // 둘째 칸 이후의 self 는 된다(Data/classes.csv 의 4번 칸).
+    TEST_F(ClassTableTest, SelfSkillInTheBasicAttackSlotStopsWithFileAndLine)
+    {
+        ExpectThrow("1,knight,기사,knight,150,30,7|1\n2,mage,마법사,mage,90,27,4\n", "classes.csv:2 skills 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: 7");
+        Load(std::string(kHeader) + "1,knight,기사,knight,150,30,1|7\n2,mage,마법사,mage,90,27,4|7\n");
+        EXPECT_EQ(GetGameData().Get<ClassSpec>(ECharacterClass::Knight)->Skills()[1].id, TestSupport::kReflectSkill);
+    }
 }

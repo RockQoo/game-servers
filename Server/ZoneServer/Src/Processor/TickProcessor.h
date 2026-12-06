@@ -26,6 +26,9 @@ public:
     [[nodiscard]] std::string_view Name() const override { return "Tick"; }
     void RegistHandler() override;
 
+    // 틱 끝에 모은 처치 룻 묶음 하나(Zone::TakeKillLoots)를 처치자 BASIC 레인으로 보낼 본문으로(owner = playerId). 테스트도 이것으로 넣는다.
+    [[nodiscard]] static KillLootBody ToKillLootBody(KillLoot&& killLoot);
+
 private:
     void OnZoneTick(const Core::OwnerId& owner, const ZoneTickBody& body);
     void OnGhostSync(const Core::OwnerId& owner, const Common::W2ZGhostSync& sync);

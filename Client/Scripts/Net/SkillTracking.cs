@@ -55,6 +55,60 @@ public sealed class CastLock
 }
 
 /// <summary>
+/// 자기 효과 기술(반사 처치)의 예상 쿨다운. 클라이언트·봇이 같이 쓴다. 보내는 순간 쿨다운을 미리 걸어(결과 전에 다시 보내지 않게) 두고,
+/// 서버가 거절하면(시전 중·쓰러짐 등) 보내기 전 값으로 되돌린다 -- 서버는 거절한 요청의 쿨다운을 쓰지 않는다. Cooldown 거절은 서버도 아직
+/// 쿨다운이라 되돌리지 않는다(되돌리면 매 프레임 다시 보낸다). 켜졌다는 통지(EffectStart)가 오면 확정한다(리뷰 R4·C1-04).
+/// </summary>
+public sealed class SelfSkillCooldown
+{
+    /// <summary>서버 <c>Common::EAttackReject::Cooldown</c>.</summary>
+    public const byte RejectCooldown = 6;
+
+    private byte pendingSkill_;   // 보냈지만 아직 결과(EffectStart·거절)를 못 받은 자기 효과 기술(0 = 없음)
+    private int pendingSlot_ = -1;
+    private double readyBefore_;
+
+    /// <summary>보내도 되나: 시전 중이 아니고(서버가 Casting 으로 거절한다) 쿨다운이 끝났다.</summary>
+    public static bool CanSend(bool casting, double now, double readyAt) => !casting && now >= readyAt;
+
+    /// <summary>보냈다. 그 칸의 새 예상 쿨다운(now + cooldown)을 돌려준다. 거절되면 되돌릴 값으로 지금 값(readyAt)을 기억한다.</summary>
+    public double OnSent(byte skill, int slot, double readyAt, double now, double cooldown)
+    {
+        pendingSkill_ = skill;
+        pendingSlot_ = slot;
+        readyBefore_ = readyAt;
+        return now + cooldown;
+    }
+
+    /// <summary>내 자기 효과가 켜졌다(서버 통지). 보낸 그 기술이면 확정하고 true(봇이 "켠 수"로 센다).</summary>
+    public bool OnEffectStart(byte skill)
+    {
+        if (pendingSkill_ == 0 || skill != pendingSkill_)
+        {
+            return false;
+        }
+
+        pendingSkill_ = 0;
+        pendingSlot_ = -1;
+        return true;
+    }
+
+    /// <summary>서버가 기술을 거절했다. 보낸 그 자기 효과 기술이고 Cooldown 거절이 아니면 되돌릴 (칸, 쿨다운)을 돌려준다.</summary>
+    public (int Slot, double ReadyAt)? OnRejected(byte skill, byte reason)
+    {
+        if (pendingSkill_ == 0 || skill != pendingSkill_)
+        {
+            return null;
+        }
+
+        var slot = pendingSlot_;
+        pendingSkill_ = 0;
+        pendingSlot_ = -1;
+        return reason == RejectCooldown ? null : (slot, readyBefore_);
+    }
+}
+
+/// <summary>
 /// 화면 동기 측정: 남의 공격 결과(Z2CAttackNotify)가 오기 전에 그 공격의 예고(Z2CSkillNotify CastStart·Launch)를 먼저 받았나, 얼마나
 /// 먼저였나. 클라이언트·봇이 같이 쓴다. <b>예고 하나는 공격 한 번에만 짝짓는다</b>(리뷰 R4 -- 전에는 시전자·기술로만 적어 두고 5초 동안
 /// 다시 써서, 출발을 한 번 받고 결과를 두 번 받으면 둘 다 예고된 것으로 세고 둘째의 선행 시간이 부풀었다).

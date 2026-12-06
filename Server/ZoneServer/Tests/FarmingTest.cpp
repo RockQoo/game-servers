@@ -282,6 +282,49 @@ namespace
         EXPECT_TRUE(_zone.TakeKillLoots().empty()) << "걷으면 통이 빈다";
     }
 
+    // 리뷰 R1·C1-01: 같은 Resolve 에서 치명적 PvP 적중이 먼저 들어가 반사 중인 사람이 쓰러지면, 뒤의 몬스터 적중은 죽은 대상 적중이라 버린다
+    // -- 죽은 사람이 몬스터를 반사 처치하지 않고, HP 0 대상에 피해 0 통지도 즉시 지급 제안도 없다.
+    TEST_F(FarmingTest, DeadReflectingPlayerDoesNotReflectALaterMonsterHitInTheSameResolve)
+    {
+        const auto target = AddPlayer(1, 10.0f, 10.0f);
+        const auto attacker = AddPlayer(2, 12.0f, 10.0f);
+        const auto monster = AddMonster(100, 10.0f, 12.0f);
+        const auto now = Clock::now();
+        ASSERT_TRUE(UseReflect(*target, now));
+        const auto& slash = TestSupport::CsvSkill(TestSupport::kMeleeSkill);
+        (void)target->Get<CombatComponent>().WLock()->TakeDamage(TestSupport::kTestClassSpec.maxHp - slash.damage, now);   // 한 방이면 쓰러진다
+        _skills.clear();
+
+        ASSERT_TRUE(_zone.Combat().Request(*attacker, target->GetUnitId(), slash.id, slash, now));                                   // 먼저: 치명적 PvP
+        ASSERT_TRUE(_zone.Combat().Request(*monster, target->GetUnitId(), Common::kMonsterAttackSkill, monster->GetSpec().bite, now));   // 다음: 몬스터
+        _zone.Combat().Resolve(now);
+
+        EXPECT_TRUE(target->IsDead());
+        EXPECT_FALSE(monster->IsDead()) << "죽은 사람은 반사하지 않는다";
+        EXPECT_EQ(_zone.Combat().TakeReflectKills(), 0u);
+        EXPECT_TRUE(_zone.TakeKillLoots().empty()) << "반사 처치 제안이 없다";
+        ASSERT_EQ(_attacks.size(), 1u) << "PvP 처치 한 통만(죽은 대상에 피해 0 통지 없음)";
+        EXPECT_EQ(_attacks[0].attacker, attacker->GetUnitId());
+        EXPECT_EQ(_attacks[0].targetHp, 0);
+    }
+
+    // 리뷰 C1-03: 자기 효과 켜기는 생존 확인과 켜기가 한 잠금이다(묶음 함수). 쓰러진 칸에서는 AttackerDead 로 거절하고 효과도 쿨다운도 쓰지 않는다
+    // -- RequestSkill 의 IsDead() 와 TryBeginSelfEffect 사이에 쓰러져도 죽은 채 반사가 켜지지 않는다.
+    TEST_F(FarmingTest, SelfEffectIsRefusedOnADeadCombatSlotWithoutUsingTheCooldown)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+        const auto now = Clock::now();
+        const auto& spec = TestSupport::CsvSkill(kReflectSkill);
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(100'000, now);
+        ASSERT_TRUE(player->IsDead());
+
+        const auto begun = player->Get<CombatComponent>().WLock()->TryBeginSelfEffect(spec, now);
+        ASSERT_FALSE(begun) << "쓰러진 채 켜지면 안 된다";
+        EXPECT_EQ(begun.error(), EAttackReject::AttackerDead);
+        EXPECT_EQ(player->Get<CombatComponent>()->ReflectSkillAt(now), std::nullopt);
+        EXPECT_TRUE(player->Get<CombatComponent>()->IsSkillReady(kReflectSkill, now)) << "쿨다운을 쓰지 않는다";
+    }
+
     // 넘기지 않는 경우(룻은 바닥에 그대로): 설정 끔, 반사만인데 평소 처치, 처치자가 플레이어가 아님(몬스터·떠난 사람), 옆 존 타격.
     TEST_F(FarmingTest, KillLootIsOfferedOnlyToALocalPlayerKillerAndFollowsTheSetting)
     {

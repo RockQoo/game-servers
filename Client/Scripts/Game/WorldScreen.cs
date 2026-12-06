@@ -61,6 +61,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private double unconfirmedUntil_;
     private readonly double[] skillReadyAt_ = new double[ClassTable.MaxSkills];   // 기술 칸(키 1·2·3·4)마다 다시 쓸 수 있는 시각
     private readonly CastLock cast_ = new();   // 내 시전이 끝나는 시각(서버 통지로 맞추고, 거절되면 푼다). 그 전엔 다른 기술을 보내지 않는다(서버가 Casting 으로 거절)
+    private readonly SelfSkillCooldown selfSkill_ = new();   // 반사 처치의 예상 쿨다운(서버가 거절하면 되돌린다)
     private double steppedAt_ = -10;   // 마지막으로 내 위치를 옮긴 시각. 막 멈춘 직후엔 마지막 이동이 서버 틱에 아직 안 들어갔다
 
     // 화면 동기 측정: 다른 유닛의 공격 결과(Z2CAttackNotify)가 오기 전에 그 공격의 시전·투사체 통지를 먼저 받았나, 얼마나 먼저였나.
@@ -251,6 +252,11 @@ public partial class WorldScreen : Node, IPacketScreen
                     rejected_[reason] = rejected_.GetValueOrDefault(reason) + 1;
                     // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다 -- 시전 중 표시를 푼다.
                     cast_.OnRejected(refusedSkill);
+                    if (selfSkill_.OnRejected(refusedSkill, reason) is { } restore)
+                    {
+                        skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌린다
+                    }
+
                     if (ViewOf(refused) is { } refusedView)
                     {
                         combat_.ShowRejected(mine_!.Position, refusedView.Position);
@@ -754,6 +760,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 // 자기 효과(반사 처치)가 켜졌다. 내 것만 머리 위 이름표에 남은 초를 붙인다(예고·투사체가 없어 화면 동기 측정에서 뺀다).
                 if (mine)
                 {
+                    selfSkill_.OnEffectStart(notify.Skill);
                     reflectUntil_ = Now + (notify.DurationMs / 1000.0);
                     hud_.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 켜짐 ({notify.DurationMs / 1000.0:0.#}초 동안 나를 때린 몬스터는 바로 쓰러집니다)");
                     RefreshReflectLabel();
@@ -1008,7 +1015,7 @@ public partial class WorldScreen : Node, IPacketScreen
         }
     }
 
-    /// <summary>자기 효과 기술(반사 처치)을 켠다. 대상이 없다(서버는 대상 0 을 받는다). 결과는 EffectStart 통지로 온다.</summary>
+    /// <summary>자기 효과 기술(반사 처치)을 켠다. 대상이 없다(서버는 대상 0 을 받는다). 결과는 EffectStart 통지로 온다. 시전 중엔 보내지 않는다.</summary>
     private void TryUseSelfSkill(int index, bool manual)
     {
         if (myHp_ <= 0 || main_.Link is not { Connected: true } link)
@@ -1017,11 +1024,13 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         var skill = myClass_.Skills[index];
-        if (Now < skillReadyAt_[index])
+        if (!SelfSkillCooldown.CanSend(cast_.IsCasting(Now), Now, skillReadyAt_[index]))
         {
             if (manual)
             {
-                hud_.AddSystemLine($"{skill.Name} 재사용 대기 중 ({skillReadyAt_[index] - Now:F1}초)");
+                hud_.AddSystemLine(cast_.IsCasting(Now)
+                    ? $"시전 중입니다 ({cast_.Until - Now:F1}초)."
+                    : $"{skill.Name} 재사용 대기 중 ({skillReadyAt_[index] - Now:F1}초)");
             }
 
             return;
@@ -1029,7 +1038,8 @@ public partial class WorldScreen : Node, IPacketScreen
 
         link.Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id));
         hud_.CountSent();
-        skillReadyAt_[index] = Now + skill.Cooldown;
+        // 미리 쿨다운을 건다. 서버가 거절하면(Z2CAttackRejected) selfSkill_ 이 보내기 전 값으로 되돌린다(리뷰 R4·C1-04).
+        skillReadyAt_[index] = selfSkill_.OnSent(skill.Id, index, skillReadyAt_[index], Now, skill.Cooldown);
         attacksSent_++;
     }
 

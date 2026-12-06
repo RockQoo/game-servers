@@ -176,9 +176,9 @@ namespace
         })) << "다음 입장에 묶음이 실려 간다";
     }
 
-    // 처치 즉시 지급(Docs/farming.html): 몬스터 하나의 룻 전부(골드 + 새 묶음 + 있던 묶음 개수)가 존의 작업 단위 하나 =
-    // 스트림 하나로 온다. 줍기와 같은 태스크 바이트라 World 는 구분하지 않고, 트랜잭션 하나로 함께 쓴다.
-    TEST_F(LootPickupDbTest, KillGrantBringsEveryLootOfOneKillInOneStream)
+    // 한 스트림에 재화·새 묶음·있던 묶음 개수가 같이 와도 트랜잭션 하나로 함께 쓴다. 처치 즉시 지급은 이제 룻 하나 = 스트림 하나로
+    // 오지만(Docs/farming.html, 리뷰 R2·C1-02) 줍기와 같은 태스크 바이트라 World 는 구분하지 않고, 여러 태스크 스트림도 그대로 받는다.
+    TEST_F(LootPickupDbTest, GoldAndItemTasksInOneStreamAreWrittenInOneTransaction)
     {
         const Common::ItemInfo owned{NewItemId(), EItemType::Fur, 1};
         ApplyStream({{kItemAdd, ItemAddedPayload(owned)}});

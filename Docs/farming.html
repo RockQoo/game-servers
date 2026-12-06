@@ -61,7 +61,7 @@
 </ol></nav>
 
 <h2 id="answer">1. 30초 요약</h2>
-<div class="answer">두 직업 모두 키 4에 <b>반사 처치</b>(<code>skills.csv</code> 7)를 넣었습니다. 15초 동안 켜지고 쿨다운은 30초입니다. 켜져 있는 동안 <b>이 존의 몬스터</b>가 나를 때리면 그 타격은 0으로 막히고, 때린 몬스터는 그 자리에서 죽습니다. 처치자는 나입니다. 플레이어(PvP)와 경계 너머(Incoming) 타격은 반사하지 않습니다. 몬스터가 죽으면 룻은 지금처럼 떨어집니다. 다만 처치자가 이 존 플레이어면, TICK이 그 룻을 처치자의 BASIC 레인에 넘깁니다. BASIC 레인은 <b>줍기와 같은 함수</b>(<code>PlayerLoot::TakeLoot</code>)로 작업 단위 하나에 넣으므로, World 캐시 검증, DB 트랜잭션 하나, 클라이언트 <code>Z2CTaskResult</code>가 모두 줍기와 같습니다. 가방이 차서 못 넣은 것은 바닥에 그대로 남습니다. 몹 무리는 <code>spawns.csv</code>에 <code>radius</code>·<code>respawn_ms</code> 열을 더해 존 1 월드 (40,360) 둘레에 코볼트 12마리와 고블린 암살자 12마리를 세웠습니다. 부활은 1초입니다.</div>
+<div class="answer">두 직업 모두 키 4에 <b>반사 처치</b>(<code>skills.csv</code> 7)를 넣었습니다. 15초 동안 켜지고 쿨다운은 30초입니다. 켜져 있는 동안 <b>이 존의 몬스터</b>가 나를 때리면 그 타격은 0으로 막히고, 때린 몬스터는 그 자리에서 죽습니다. 처치자는 나입니다. 플레이어(PvP)와 경계 너머(Incoming) 타격은 반사하지 않습니다. 몬스터가 죽으면 룻은 지금처럼 떨어집니다. 다만 처치자가 이 존 플레이어면, TICK이 그 룻을 처치자의 BASIC 레인에 넘깁니다. BASIC 레인은 <b>줍기와 같은 함수</b>(<code>PlayerLoot::TakeLoot</code>)로 룻 하나마다 작업 단위 하나에 넣으므로, World 캐시 검증, DB 트랜잭션, 클라이언트 <code>Z2CTaskResult</code>가 모두 줍기와 같습니다. 가방이 차서 못 넣은 것은 바닥에 그대로 남습니다. 몹 무리는 <code>spawns.csv</code>에 <code>radius</code>·<code>respawn_ms</code> 열을 더해 존 1 월드 (40,360) 둘레에 코볼트 12마리와 고블린 암살자 12마리를 세웠습니다. 부활은 1초입니다.</div>
 
 <h2 id="reflect">2. 반사 처치</h2>
 
@@ -78,11 +78,11 @@
 <div class="flow">
   <div class="box"><b>클라이언트 · 키 4</b><code>C2ZAttack{target = 0, skill = 7}</code></div>
   <div class="arrow">BASIC · CombatResolver::RequestSkill(Self 갈래)</div>
-  <div class="box ok"><b>CombatComponent::TryBeginSelfEffect</b>쿨다운 확인 → <code>_reflectUntil = max(지금 값, now + 15초)</code>. 확인과 켜기가 한 잠금 안</div>
+  <div class="box ok"><b>CombatComponent::TryBeginSelfEffect</b>생존·쿨다운 확인 → <code>_reflectUntil = max(지금 값, now + 15초)</code>. 확인과 켜기가 한 잠금 안(쓰러져 있으면 AttackerDead)</div>
   <div class="arrow">둘레에 알림</div>
   <div class="box"><b>Z2CSkillNotify</b><code>phase = EffectStart(3)</code>, <code>durationMs = 15000</code>, 대상 0. 패킷 모양(38바이트)은 그대로</div>
   <div class="arrow">몬스터 BT가 다가와 때림 → PendingHit(Local)</div>
-  <div class="box hot"><b>Zone TICK · Resolve</b>대상이 플레이어이고 <code>ReflectSkillAt(now)</code>가 있고, 때린 쪽이 이 존의 산 몬스터면 → <code>ReflectKill</code></div>
+  <div class="box hot"><b>Zone TICK · Resolve</b>대상이 플레이어이고 <code>GetReflectView(now)</code>(살아 있고 켜져 있음, 한 잠금)가 있고, 때린 쪽이 이 존의 산 몬스터면 → <code>ReflectKill</code></div>
   <div class="arrow"></div>
   <div class="box ok"><b>ReflectKill</b>막은 타격 통지(피해 0), 몬스터에 남은 HP만큼 피해 → <code>Z2CAttackNotify{나 → 몬스터, skill 7, killed}</code> → <code>OnKilled</code>(룻·즉시 지급)</div>
 </div>
@@ -95,15 +95,16 @@
 <tr><td>플레이어(PvP)</td><td>안 함</td><td>요청한 범위가 몬스터뿐이다. 플레이어끼리 반사하면 서로 즉사시키는 길이 생긴다</td></tr>
 <tr><td>경계 너머(Incoming, 옆 존이 판정해 보낸 타격)</td><td>안 함</td><td>공격자가 다른 존 프로세스에 있어 여기서 죽일 수 없다. 지금 몬스터는 경계 너머를 때리지 않으므로 실제로 이 길로 오는 것은 PvP뿐이다</td></tr>
 <tr><td>지속이 끝난 뒤</td><td>안 함</td><td><code>now &lt; _reflectUntil</code>일 때만 켜져 있다</td></tr>
+<tr><td>같은 틱의 앞선 타격(치명적 PvP 등)으로 이미 쓰러진 뒤</td><td>안 함</td><td>죽은 대상 타격이라 버린다(피해 0 통지·즉시 지급 제안도 없음). 생존과 반사 상태를 한 잠금으로 본다(리뷰 R1·C1-01)</td></tr>
 </table>
 
 <h2 id="grant">3. 처치 즉시 지급</h2>
 <div class="flow">
   <div class="box"><b>Zone TICK · OnKilled</b><code>LootSpawner::Drop</code>이 룻 유닛을 바닥에 세우고 그 id들을 돌려준다(지금과 같음)</div>
   <div class="arrow">Zone::OfferKillLoot -- 설정·처치자·길 확인</div>
-  <div class="box"><b>TickProcessor</b>틱 끝에 <code>EZoneMsg::KillLoot{playerId, loots}</code>를 처치자 BASIC 레인으로(<code>OwnerId = playerId</code>)</div>
+  <div class="box"><b>TickProcessor</b>틱 끝에 <code>EZoneMsg::KillLoot{playerId, 처치자 객체, loots}</code>를 처치자 BASIC 레인으로(<code>OwnerId = playerId</code>)</div>
   <div class="arrow">BASIC · ZoneProcessor::OnKillLoot</div>
-  <div class="box ok"><b>PlayerLoot::GrantKillLoot</b><code>ZoneUnitOfWork</code> 하나(서버가 먼저 한 일, 요청 번호 0). 룻마다 줍기와 같은 <code>TakeLoot</code>: 룻 칸 쓰기 잠금 → <code>IsTaken</code> → 지갑 또는 가방 → 성공했을 때만 <code>MarkTaken</code> + <code>RemoveUnit</code></div>
+  <div class="box ok"><b>PlayerLoot::GrantKillLoot</b>룻마다 <code>ZoneUnitOfWork</code> 하나(서버가 먼저 한 일, 요청 번호 0)와 줍기와 같은 <code>TakeLoot</code>: 룻 칸 쓰기 잠금 → <code>IsTaken</code> → 지갑 또는 가방 → 성공했을 때만 <code>MarkTaken</code> + <code>RemoveUnit</code></div>
   <div class="arrow">작업 단위가 끝나면(소멸자)</div>
   <div class="box ok"><b>World · DB</b><code>Z2WUnitOfWorkStream</code> → 캐시 Verify → Apply → SP 묶음을 트랜잭션 하나로. 클라이언트에는 <code>Z2CTaskResult{requestPacketId = 0}</code></div>
 </div>
@@ -112,7 +113,7 @@
 <table>
 <tr><th>경우</th><th>결과</th><th>어디서 거르나</th></tr>
 <tr><td>설정 off, 또는 reflect인데 반사가 아닌 처치</td><td>바닥</td><td><code>OfferKillLoot</code></td></tr>
-<tr><td>처치자가 없다(몬스터끼리), 이미 존을 떠났다</td><td>바닥</td><td><code>OfferKillLoot</code>(<code>FindPlayer</code>), <code>OnKillLoot</code>(다시 찾기)</td></tr>
+<tr><td>처치자가 없다(몬스터끼리), 이미 존을 떠났다, 떠났다가 같은 id로 다시 들어왔다(새 접속)</td><td>바닥</td><td><code>OfferKillLoot</code>(<code>FindPlayer</code>), <code>OnKillLoot</code>(다시 찾아 처치한 그 객체인지 비교, 리뷰 R3)</td></tr>
 <tr><td>경계 너머 처치자(고스트로 때려 옆 존에서 죽음)</td><td>바닥</td><td><code>OfferKillLoot</code>(길이 Local이 아님)</td></tr>
 <tr><td>가방이 참(그 칸만), 존 이동 중(얼림), 쓰러짐</td><td>바닥</td><td><code>GrantKillLoot</code> / <code>TakeLoot</code>. 실패는 오류가 아니므로 남은 룻은 그대로 30초 뒤 치워진다</td></tr>
 <tr><td>그 사이 다른 사람이 주움</td><td>먼저 잡은 쪽</td><td>룻 칸 잠금 안의 <code>IsTaken</code>. 한 명만 이긴다</td></tr>
@@ -130,7 +131,7 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
 1,3,12,40,160,10,1000    # 고블린 암살자(pack, 어그로 12) 12마리, 반지름 10</pre>
 <ul>
 <li>x·y는 존 왼쪽 아래 기준입니다. 존 1의 (40,160)은 월드 (40,360)입니다(<code>--goto=40,360</code>).</li>
-<li>x·y를 적은 줄에 count가 2 이상이면 <code>radius</code>가 있어야 합니다. 0°부터 원 위에 같은 간격으로 count 자리를 펼치고, 자리마다 존 안인지 봅니다. 격자 줄(x·y 없음)에 radius·respawn_ms를 적으면 거절합니다.</li>
+<li>x·y를 적은 줄에 count가 2 이상이면 <code>radius</code>가 있어야 하고, count 1(한 마리)에 radius를 적으면 거절합니다. 0°부터 원 위에 같은 간격으로 count 자리를 펼치고, 자리마다 존 안인지 봅니다. 격자 줄(x·y 없음)에 radius·respawn_ms를 적으면 거절합니다.</li>
 <li><code>respawn_ms</code>는 그 자리의 부활 시간입니다. 비우면 존 기본값(<code>MonsterSpawner</code>의 respawn)입니다. 몰이 자리는 1초로 두어 계속 몰려오게 했습니다.</li>
 <li>몬스터는 기존 BT 그대로입니다. 어그로 안에 들어온 플레이어에게 다가가 때립니다.</li>
 </ul>
@@ -158,8 +159,8 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
 
 <div class="decision">
 <h3>작업 단위 크기</h3>
-<p><b>고른 것:</b> 처치한 몬스터 하나 = 작업 단위 하나 = DB 트랜잭션 하나(그 몬스터의 골드 + 아이템).</p>
-<p><b>버린 것:</b> 틱마다 그 사람 처치를 모아 하나로. 트랜잭션은 줄지만, 한 묶음에서 실패하면 다른 몬스터 룻까지 같이 되돌아가고 순서 맞추기가 복잡해진다. 측정해서 DB가 막히면 그때 바꾼다.</p>
+<p><b>고른 것:</b> 룻 하나 = 작업 단위 하나 = DB 트랜잭션 하나(줍기와 같다). <code>TakeLoot</code>는 넣는 데 성공한 그 자리에서 룻을 바닥에서 빼므로, 예외가 나도 그 룻의 작업 단위만 되돌아가고 앞 룻은 이미 커밋돼 있다.</p>
+<p><b>버린 것:</b> 처치한 몬스터 하나 = 작업 단위 하나(처음 고른 것). 뒤 룻에서 예외가 나면 작업 단위는 앞 룻의 골드까지 되돌리는데 앞 룻은 이미 바닥에 없어 골드가 사라졌다(리뷰 R2·C1-02, <code>ExceptionOnALaterLootKeepsTheEarlierLootsGold</code>로 재현). 룻 빼기를 되돌리기 대상에 넣는 길은 룻 칸 잠금을 여러 개 겹쳐 쥐어야 해 버렸다. 틱마다 그 사람 처치를 모아 하나로 하는 것도 같은 이유로 버렸다.</p>
 </div>
 
 <div class="decision">
@@ -171,9 +172,9 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
 <h2 id="verify">6. 확인</h2>
 <table>
 <tr><th>무엇</th><th>결과</th></tr>
-<tr><td>ZoneTests <code>FarmingTest</code>(10개)</td><td>켜짐·쿨다운, 넷째 칸·공격 패킷, 즉사·처치자 = 나, 한 틱에 여러 마리, 보스 광역, 지속 끝, PvP 제외, 경계 너머 제외, 일반 처치도 지급 목록, 설정·Local만</td></tr>
-<tr><td>ZoneTests <code>ZoneFlowKillLootTest</code>(3개)</td><td>골드가 작업 단위 하나로 지갑에, 가방이 차면 아이템은 바닥(골드는 들어감), 죽었거나 없는 처치자는 아무것도 못 받고 룻이 남음</td></tr>
-<tr><td>WorldTests <code>LootPickupDbTest.KillGrantBringsEveryLootOfOneKillInOneStream</code></td><td>골드 + 새 묶음 + 있던 묶음 개수가 스트림 하나 → 실제 <code>game_db</code> 트랜잭션 하나 → 로그인 적재로 다시 읽어 맞음</td></tr>
+<tr><td>ZoneTests <code>FarmingTest</code>(12개)</td><td>켜짐·쿨다운, 넷째 칸·공격 패킷, 즉사·처치자 = 나, 한 틱에 여러 마리, 보스 광역, 지속 끝, PvP 제외, 경계 너머 제외, 일반 처치도 지급 목록, 설정·Local만, 같은 틱 앞선 타격으로 쓰러진 사람은 반사 안 함, 쓰러진 칸에서 켜기 거절</td></tr>
+<tr><td>ZoneTests <code>ZoneFlowKillLootTest</code>(7개)</td><td>골드가 작업 단위 하나로 지갑에, 가방이 차면 아이템은 바닥(골드는 들어감), 죽었거나 없는 처치자는 아무것도 못 받고 룻이 남음, 뒤 룻 예외에도 앞 룻 골드 유지, 나갔다 다시 들어온 새 접속은 못 받음, 존 이동 중 처치자는 못 받음, 먼저 주운 룻은 다시 주지 않음</td></tr>
+<tr><td>WorldTests <code>LootPickupDbTest.GoldAndItemTasksInOneStreamAreWrittenInOneTransaction</code></td><td>(즉시 지급은 이제 룻 하나 = 스트림 하나) 골드 + 새 묶음 + 있던 묶음 개수가 스트림 하나로 와도 → 실제 <code>game_db</code> 트랜잭션 하나 → 로그인 적재로 다시 읽어 맞음</td></tr>
 <tr><td>표 검사(서버 <code>SkillTest</code>·<code>ClassTableTest</code>·<code>GameDataTest</code>, <code>ClientTests</code>)</td><td>self 줄 규칙, 효과 열 생략·모르는 효과, 기술 1~4개, 몰이 줄 펼치기·자리별 부활, 실제 표에서 두 직업 넷째 칸 = 7</td></tr>
 <tr><td><code>PacketFormatTest</code></td><td>EffectStart 기술 통지 38바이트 왕복</td></tr>
 <tr><td>Godot 클라이언트 45초(<code>--goto=40,360 --reflect</code>)</td><td>기사: 반사 처치 172, 즉시 지급 골드 172번·아이템 47번, 골드 776. 마법사: 171 / 171 / 45, 골드 771. 둘 다 반사가 꺼진 15초 사이에 3~4번 쓰러짐</td></tr>

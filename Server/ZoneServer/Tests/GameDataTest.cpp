@@ -178,6 +178,9 @@ namespace
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,10,\n", "spawns.csv:2 radius radius·respawn_ms 는 자리(x·y)를 적은 줄만");
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,,500\n", "spawns.csv:2 respawn_ms radius·respawn_ms 는 자리(x·y)를 적은 줄만");
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,40,40,160,10,\n1,1,30,,,,\n", "count 존 1 의 몬스터가 64 를 넘는다");
+        // 리뷰 C1-06: 한 마리(count 1)에 radius 를 적으면 조용히 무시하지 않고 막는다(원 위에 고르게 설 것이 없다). 0 도 마찬가지(비워 둔다).
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,1,40,160,10,\n", "spawns.csv:2 radius radius 는 여러 마리(count 2 이상)일 때만 쓴다");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,1,40,160,0,\n", "spawns.csv:2 radius radius 는 여러 마리(count 2 이상)일 때만 쓴다");
     }
 
     // x·y 는 열도 값도 둘이 같이 있어야 한다. 하나만 적은 실수는 격자 배치로 조용히 넘어가지 않고 기동을 멈춘다(리뷰 R4·C1-10).

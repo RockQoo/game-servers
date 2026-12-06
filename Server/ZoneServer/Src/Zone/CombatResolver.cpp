@@ -132,12 +132,9 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
                              const Clock::time_point now)
 {
     // 자기 효과(반사 처치): 대상·모양 없이 쿨다운을 쓰고 효과를 켠다. 둘레에 켜졌다고 알려 머리 위에 표시하게 한다.
+    // 생존 확인은 켜기와 같은 잠금 안(TryBeginSelfEffect)이다 -- 따로 보면 그 사이에 쓰러진 채 켜진다(리뷰 C1-03).
     if (spec.IsSelf())
     {
-        if (attacker.IsDead())
-        {
-            return std::unexpected(Common::EAttackReject::AttackerDead);
-        }
         if (const auto begun = attacker.Get<CombatComponent>().WLock()->TryBeginSelfEffect(spec, now); !begun)
         {
             return std::unexpected(begun.error());
@@ -479,14 +476,16 @@ void CombatResolver::Resolve(const Clock::time_point now)
 
         // 반사 처치(Docs/farming.html): 켜 둔 플레이어를 이 존의 몬스터가 때리면 그 한 방은 막고 몬스터가 죽는다(처치자 = 그 플레이어).
         // 플레이어가 때린 것(PvP)과 옆 존이 보낸 타격(Incoming -- 공격자가 다른 존 프로세스에 있어 여기서 죽일 수 없다)은 평소대로 깎는다.
+        // 생존과 반사 상태는 같은 잠금으로 한 번에 본다: 같은 Resolve 의 앞선 적중(치명적 PvP 등)으로 쓰러졌으면 반사하지 않고 아래 평소 길에서
+        // TakeDamage 가 버린다(리뷰 R1·C1-01 -- 죽은 사람이 몬스터를 반사 처치하고 HP 0 대상에 피해 0 통지·즉시 지급 제안이 나가던 것).
         if (hit.route == PendingHit::ERoute::Local && target->IsPlayer())
         {
-            if (const auto reflectSkill = combat->RLock()->ReflectSkillAt(now))
+            if (const auto reflect = combat->RLock()->GetReflectView(now))
             {
                 if (const auto attacker = _zone.Units().FindUnit(hit.attacker);
                     attacker && attacker->GetType() == Unit::EType::Monster && !attacker->IsDead())
                 {
-                    ReflectKill(*target, *attacker, hit, *reflectSkill, now);
+                    ReflectKill(*target, *attacker, hit, reflect->skill, reflect->hp, now);
                     continue;
                 }
             }
@@ -537,12 +536,11 @@ void CombatResolver::OnKilled(const Unit& target, const Common::UnitId killer, c
 }
 
 void CombatResolver::ReflectKill(const Unit& player, Unit& monster, const PendingHit& hit, const Common::SkillId reflectSkill,
-                                 const Clock::time_point now)
+                                 const int32_t playerHp, const Clock::time_point now)
 {
     ++_reflectKills;
 
-    // 막은 한 방도 알린다(피해 0) -- 둘레는 몬스터가 휘두른 것을 보고, 맞은 사람은 0 을 본다.
-    const auto playerHp = player.Get<CombatComponent>()->GetHp();
+    // 막은 한 방도 알린다(피해 0) -- 둘레는 몬스터가 휘두른 것을 보고, 맞은 사람은 0 을 본다. HP 는 반사를 확인한 그 시점 값이다.
     _zone.NotifyAttack(Common::Z2CAttackNotify{hit.attacker, hit.target, hit.skill, 0, playerHp, hit.attackerAt, hit.targetAt}, false);
 
     // 남은 HP 전부를 깎는다(TakeDamage 가 남은 만큼만 깎는다). 죽지 않는 테스트 몹은 다시 차서 죽지 않는다.

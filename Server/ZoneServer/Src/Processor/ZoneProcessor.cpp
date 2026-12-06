@@ -44,7 +44,8 @@ void ZoneProcessor::RegistHandler()
 
 void ZoneProcessor::OnKillLoot(const Core::OwnerId& /*owner*/, const KillLootBody& body)
 {
-    if (const auto player = _zone->Units().FindPlayer(Common::UnitId{body.playerId.Value()}); player)
+    // 처치한 그 객체여야 한다. 모은 뒤 나갔으면(없음) 또는 나갔다 같은 id 로 다시 들어왔으면(다른 객체) 룻은 바닥에 남긴다(리뷰 R3).
+    if (const auto player = _zone->Units().FindPlayer(Common::UnitId{body.playerId.Value()}); player && player == body.killer.lock())
     {
         PlayerLoot::GrantKillLoot(*player, *_zone, body.loots);
     }

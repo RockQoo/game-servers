@@ -42,10 +42,15 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
     // 이번 틱에 플레이어가 죽인 몬스터의 룻을 처치자의 BASIC 레인으로 넘긴다(그 레인이 줍기와 같은 UoW 로 넣는다).
     for (auto& killLoot : _zone->TakeKillLoots())
     {
-        const auto playerId = killLoot.killer;
-        Core::PushMsg<Core::EProducerType::Basic>(EZoneMsg::KillLoot, target.basic, Core::OwnerId{playerId.Value()},
-                                                  KillLootBody{playerId, std::move(killLoot.loots)});
+        auto killLootBody = ToKillLootBody(std::move(killLoot));
+        const Core::OwnerId owner{killLootBody.playerId.Value()};
+        Core::PushMsg<Core::EProducerType::Basic>(EZoneMsg::KillLoot, target.basic, owner, std::move(killLootBody));
     }
+}
+
+KillLootBody TickProcessor::ToKillLootBody(KillLoot&& killLoot)
+{
+    return KillLootBody{.playerId = killLoot.killer, .killer = std::move(killLoot.killerObject), .loots = std::move(killLoot.loots)};
 }
 
 void TickProcessor::OnGhostSync(const Core::OwnerId& /*owner*/, const Common::W2ZGhostSync& sync)
