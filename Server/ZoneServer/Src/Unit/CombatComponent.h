@@ -174,12 +174,6 @@ public:
         return {};
     }
 
-    // 반사 처치가 now 에 켜져 있으면 그 기술 번호(처치 통지에 싣는다), 아니면 nullopt. 지속이 끝나면 저절로 꺼진다.
-    [[nodiscard]] std::optional<Common::SkillId> ReflectSkillAt(const Clock::time_point now) const noexcept
-    {
-        return now < _reflectUntil ? std::optional{_reflectSkill} : std::nullopt;
-    }
-
     // 반사로 막을 수 있는 상태를 같은 시점에 한 번에(Resolve 가 맞는 사람마다 한 번 읽는다): 살아 있고 반사가 켜져 있으면 그 기술과 지금 HP
     // (막은 한 방 통지에 싣는다), 아니면 nullopt. 쓰러진 사람은 반사하지 않는다 -- 같은 Resolve 의 앞선 적중으로 쓰러졌으면 뒤 적중은 평소 길로
     // 가서 TakeDamage 가 버린다(리뷰 R1·C1-01).

@@ -252,9 +252,9 @@ public partial class WorldScreen : Node, IPacketScreen
                     rejected_[reason] = rejected_.GetValueOrDefault(reason) + 1;
                     // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다 -- 시전 중 표시를 푼다.
                     cast_.OnRejected(refusedSkill);
-                    if (selfSkill_.OnRejected(refusedSkill, reason) is { } restore)
+                    if (selfSkill_.OnRejected(refusedSkill, reason, Now) is { } restore)
                     {
-                        skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌린다
+                        skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌리거나(Cooldown 이면 잠시 뒤 다시)
                     }
 
                     if (ViewOf(refused) is { } refusedView)
@@ -760,7 +760,11 @@ public partial class WorldScreen : Node, IPacketScreen
                 // 자기 효과(반사 처치)가 켜졌다. 내 것만 머리 위 이름표에 남은 초를 붙인다(예고·투사체가 없어 화면 동기 측정에서 뺀다).
                 if (mine)
                 {
-                    selfSkill_.OnEffectStart(notify.Skill);
+                    if (selfSkill_.OnEffectStart(notify.Skill, Now) is { } confirmed)
+                    {
+                        skillReadyAt_[confirmed.Slot] = confirmed.ReadyAt;   // 쿨다운은 받은 시각부터(서버보다 먼저 끝나지 않게, 2차 리뷰 C1-03)
+                    }
+
                     reflectUntil_ = Now + (notify.DurationMs / 1000.0);
                     hud_.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 켜짐 ({notify.DurationMs / 1000.0:0.#}초 동안 나를 때린 몬스터는 바로 쓰러집니다)");
                     RefreshReflectLabel();

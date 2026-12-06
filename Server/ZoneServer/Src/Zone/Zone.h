@@ -97,6 +97,8 @@ public:
     void SetGhostSyncObserverForTest(GhostSyncObserver observer) { _ghostSyncObserver = std::move(observer); }
 
     // **테스트 전용.** 처치 즉시 지급(PlayerLoot::GrantKillLoot)이 룻 하나를 넣기 직전에 부른다. 여기서 던져 중간 예외를 흉내 낸다(리뷰 R2·C1-02).
+    // 팬아웃 훅과 같은 규칙이다: 잠그지 않으므로 **레인이 돌기 전에만** 넣고 뺀다(레인 없이 한 스레드로 처리기를 부르는 테스트는 그 사이 언제든).
+    // 제품은 넣지 않아 여러 BASIC 레인이 읽기만 한다(빈 std::function 검사 한 번, 2차 리뷰 C1-07).
     using KillLootGrantObserver = std::function<void(Common::UnitId loot)>;
     void SetKillLootGrantObserverForTest(KillLootGrantObserver observer) { _killLootGrantObserver = std::move(observer); }
     void NotifyKillLootGrantForTest(const Common::UnitId loot) const
@@ -321,6 +323,7 @@ private:
     uint32_t _farMoveTicks{kDefaultFarMoveTicks};
     uint64_t _tickCount{};
 
+    // 테스트 훅. 레인이 돌기 전에만 쓰고 그 뒤로는 어느 레인이든 읽기만 한다(잠그지 않는다 -- Set*ForTest 주석).
     FanoutObserver _fanoutObserver;
     GhostSyncObserver _ghostSyncObserver;
     KillLootGrantObserver _killLootGrantObserver;

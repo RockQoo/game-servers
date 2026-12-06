@@ -287,24 +287,60 @@ public sealed class SkillTableTests
         Assert.IsTrue(SelfSkillCooldown.CanSend(casting: false, now: 11, readyAt: 11));
     }
 
-    // 리뷰 R4·C1-04: 보내면 예상 쿨다운을 걸고, 서버가 거절하면(Casting 등) 보내기 전 값으로 되돌린다. Cooldown 거절은 되돌리지 않는다.
+    // 리뷰 R4·C1-04: 보내면 예상 쿨다운을 걸고, 서버가 거절하면(Casting 등) 보내기 전 값으로 되돌린다. Cooldown 거절은 잠시 뒤(RetryAfterCooldown) 다시.
     // 켜졌다는 통지(EffectStart)를 받으면 확정이고 그 뒤 늦은 거절은 건드리지 않는다.
     [TestMethod]
     public void RejectedSelfSkillRestoresTheExpectedCooldown()
     {
         var tracker = new SelfSkillCooldown();
         Assert.AreEqual(40.0, tracker.OnSent(7, 3, readyAt: 5, now: 10, cooldown: 30));
-        Assert.AreEqual((3, 5.0), tracker.OnRejected(7, reason: 7), "Casting 거절 -> 칸 3 을 보내기 전 5 로");
-        Assert.IsNull(tracker.OnRejected(7, reason: 7), "한 번만 되돌린다");
+        Assert.AreEqual((3, 5.0), tracker.OnRejected(7, reason: 7, now: 10.1), "Casting 거절 -> 칸 3 을 보내기 전 5 로");
+        Assert.IsNull(tracker.OnRejected(7, reason: 7, now: 10.2), "한 번만 되돌린다");
 
         _ = tracker.OnSent(7, 3, readyAt: 5, now: 10, cooldown: 30);
-        Assert.IsNull(tracker.OnRejected(1, reason: 7), "다른 기술의 거절은 상관없다");
-        Assert.IsNull(tracker.OnRejected(7, reason: SelfSkillCooldown.RejectCooldown), "서버도 아직 쿨다운이면 그대로");
+        Assert.IsNull(tracker.OnRejected(1, reason: 7, now: 10.1), "다른 기술의 거절은 상관없다");
+        Assert.AreEqual((3, 10.1 + SelfSkillCooldown.RetryAfterCooldown), tracker.OnRejected(7, reason: SelfSkillCooldown.RejectCooldown, now: 10.1),
+                        "서버도 아직 쿨다운이면 잠시 뒤 다시(매 프레임은 아니다)");
 
         _ = tracker.OnSent(7, 3, readyAt: 5, now: 10, cooldown: 30);
-        Assert.IsTrue(tracker.OnEffectStart(7), "켜짐 = 성공 한 번");
-        Assert.IsFalse(tracker.OnEffectStart(7), "보내지 않은 켜짐은 세지 않는다");
-        Assert.IsNull(tracker.OnRejected(7, reason: 7), "확정된 뒤엔 되돌리지 않는다");
+        Assert.AreEqual((3, 40.5), tracker.OnEffectStart(7, now: 10.5), "켜짐 = 성공 한 번, 쿨다운은 받은 시각부터");
+        Assert.IsNull(tracker.OnEffectStart(7, now: 10.6), "보내지 않은 켜짐은 세지 않는다");
+        Assert.IsNull(tracker.OnRejected(7, reason: 7, now: 10.7), "확정된 뒤엔 되돌리지 않는다");
+    }
+
+    // 2차 리뷰 C1-03: 쿨다운을 보낸 시각으로 세면, 첫 요청의 지연(0.2초)보다 다음 요청의 지연(0.05초)이 짧을 때 서버가 아직 쿨다운(서버 시작 0.2 + 30)이라
+    // Cooldown 으로 거절하고, 되돌리지 않으면 다음 시도가 다시 30초 뒤(실효 쿨다운 약 60초)가 된다. 지금은 켜짐을 받은 시각부터 세 서버보다 먼저 보내지 않고,
+    // 그래도 Cooldown 거절이 오면(켜짐 통지를 못 받음) 잠시 뒤 다시 보낸다.
+    [TestMethod]
+    public void ShorterLatencyOnTheNextSendDoesNotDoubleTheCooldown()
+    {
+        const double cooldown = 30, up1 = 0.2, down = 0.2, up2 = 0.05;
+        var serverReadyAt = up1 + cooldown;   // 서버는 받아 처리한 때부터 센다
+
+        // 켜짐 통지를 받은 경우: 다음 요청이 서버에 닿는 때는 서버 쿨다운이 끝난 뒤다.
+        var tracker = new SelfSkillCooldown();
+        var readyAt = tracker.OnSent(7, 3, readyAt: 0, now: 0, cooldown);
+        if (tracker.OnEffectStart(7, now: up1 + down) is { } confirmed)
+        {
+            readyAt = confirmed.ReadyAt;
+        }
+        Assert.IsGreaterThanOrEqualTo(serverReadyAt, readyAt + up2, "다음 요청은 서버 쿨다운이 끝난 뒤에 닿는다");
+        Assert.IsLessThanOrEqualTo(serverReadyAt + 1.0, readyAt, "서버가 끝난 뒤 1초 안에 보낸다");
+
+        // 켜짐 통지를 못 받은 경우: 보낸 시각 기준 그대로라 Cooldown 거절이 온다 -- 잠시 뒤 다시 보낸다.
+        tracker = new SelfSkillCooldown();
+        readyAt = tracker.OnSent(7, 3, readyAt: 0, now: 0, cooldown);
+        var sendAt = readyAt;
+        Assert.IsTrue(SelfSkillCooldown.CanSend(false, sendAt, readyAt));
+        readyAt = tracker.OnSent(7, 3, readyAt, sendAt, cooldown);
+        var rejectedAt = sendAt + up2 + down;
+        Assert.IsLessThan(serverReadyAt, sendAt + up2, "이 조건이면 서버가 Cooldown 으로 거절한다");
+        if (tracker.OnRejected(7, SelfSkillCooldown.RejectCooldown, rejectedAt) is { } restore)
+        {
+            readyAt = restore.ReadyAt;
+        }
+        Assert.IsLessThanOrEqualTo(serverReadyAt + 1.0, readyAt, $"서버가 쓸 수 있게 된 뒤 1초 안에 다시 보낸다 (지금 {readyAt})");
+        Assert.IsGreaterThan(rejectedAt, readyAt, "거절 받은 그 프레임에 다시 보내지 않는다");
     }
 
     // 리뷰 C1-05: 첫 칸(기본 공격)에 자기 효과(self)를 두면 서버처럼 뜨지 않는다. 둘째 칸 이후는 된다.

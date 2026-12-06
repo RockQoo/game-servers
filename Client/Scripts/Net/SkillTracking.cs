@@ -56,17 +56,27 @@ public sealed class CastLock
 
 /// <summary>
 /// 자기 효과 기술(반사 처치)의 예상 쿨다운. 클라이언트·봇이 같이 쓴다. 보내는 순간 쿨다운을 미리 걸어(결과 전에 다시 보내지 않게) 두고,
-/// 서버가 거절하면(시전 중·쓰러짐 등) 보내기 전 값으로 되돌린다 -- 서버는 거절한 요청의 쿨다운을 쓰지 않는다. Cooldown 거절은 서버도 아직
-/// 쿨다운이라 되돌리지 않는다(되돌리면 매 프레임 다시 보낸다). 켜졌다는 통지(EffectStart)가 오면 확정한다(리뷰 R4·C1-04).
+/// 결과에 맞춰 고친다(리뷰 R4·C1-04, 2차 리뷰 C1-03).
+/// <list type="bullet">
+/// <item>켜졌다는 통지(EffectStart)가 오면 확정하고 쿨다운을 <b>받은 시각</b>부터 다시 센다. 서버는 요청을 처리한 때부터 세므로 보낸 시각으로
+///   세면 다음 요청의 지연이 이번보다 짧을 때 서버보다 먼저 끝난다. 받은 시각은 서버 시작 + 내려오는 지연이라 서버보다 먼저 끝나지 않는다.</item>
+/// <item>Cooldown 거절은 서버가 아직 쿨다운이란 뜻이다(통지를 못 받았거나 시계가 어긋남). 서버는 그 요청의 쿨다운을 쓰지 않았으므로
+///   <see cref="RetryAfterCooldown"/> 뒤에 다시 보낸다 -- 되돌리면 매 프레임 다시 보내고, 그대로 두면 다음 시도가 쿨다운 하나만큼 밀린다(실효 약 60초).</item>
+/// <item>다른 거절(시전 중·쓰러짐 등)은 서버가 쿨다운을 쓰지 않았으므로 보내기 전 값으로 되돌린다.</item>
+/// </list>
 /// </summary>
 public sealed class SelfSkillCooldown
 {
     /// <summary>서버 <c>Common::EAttackReject::Cooldown</c>.</summary>
     public const byte RejectCooldown = 6;
 
+    /// <summary>Cooldown 거절 뒤 다시 보내기까지(초). 매 프레임 다시 보내지 않을 만큼, 서버가 끝난 뒤 오래 기다리지 않을 만큼.</summary>
+    public const double RetryAfterCooldown = 0.5;
+
     private byte pendingSkill_;   // 보냈지만 아직 결과(EffectStart·거절)를 못 받은 자기 효과 기술(0 = 없음)
     private int pendingSlot_ = -1;
     private double readyBefore_;
+    private double pendingCooldown_;
 
     /// <summary>보내도 되나: 시전 중이 아니고(서버가 Casting 으로 거절한다) 쿨다운이 끝났다.</summary>
     public static bool CanSend(bool casting, double now, double readyAt) => !casting && now >= readyAt;
@@ -77,24 +87,15 @@ public sealed class SelfSkillCooldown
         pendingSkill_ = skill;
         pendingSlot_ = slot;
         readyBefore_ = readyAt;
+        pendingCooldown_ = cooldown;
         return now + cooldown;
     }
 
-    /// <summary>내 자기 효과가 켜졌다(서버 통지). 보낸 그 기술이면 확정하고 true(봇이 "켠 수"로 센다).</summary>
-    public bool OnEffectStart(byte skill)
-    {
-        if (pendingSkill_ == 0 || skill != pendingSkill_)
-        {
-            return false;
-        }
-
-        pendingSkill_ = 0;
-        pendingSlot_ = -1;
-        return true;
-    }
-
-    /// <summary>서버가 기술을 거절했다. 보낸 그 자기 효과 기술이고 Cooldown 거절이 아니면 되돌릴 (칸, 쿨다운)을 돌려준다.</summary>
-    public (int Slot, double ReadyAt)? OnRejected(byte skill, byte reason)
+    /// <summary>
+    /// 내 자기 효과가 켜졌다(서버 통지, now = 받은 시각). 보낸 그 기술이면 확정하고 고칠 (칸, 받은 시각 + 쿨다운)을 돌려준다(봇은 이것을 "켠 수"로 센다).
+    /// 보내지 않은 켜짐이면 null.
+    /// </summary>
+    public (int Slot, double ReadyAt)? OnEffectStart(byte skill, double now)
     {
         if (pendingSkill_ == 0 || skill != pendingSkill_)
         {
@@ -104,7 +105,24 @@ public sealed class SelfSkillCooldown
         var slot = pendingSlot_;
         pendingSkill_ = 0;
         pendingSlot_ = -1;
-        return reason == RejectCooldown ? null : (slot, readyBefore_);
+        return (slot, now + pendingCooldown_);
+    }
+
+    /// <summary>
+    /// 서버가 기술을 거절했다(now = 받은 시각). 보낸 그 자기 효과 기술이면 고칠 (칸, 쿨다운)을 돌려준다: Cooldown 거절은 now + <see cref="RetryAfterCooldown"/>,
+    /// 그 밖은 보내기 전 값. 상관없는 거절이면 null.
+    /// </summary>
+    public (int Slot, double ReadyAt)? OnRejected(byte skill, byte reason, double now)
+    {
+        if (pendingSkill_ == 0 || skill != pendingSkill_)
+        {
+            return null;
+        }
+
+        var slot = pendingSlot_;
+        pendingSkill_ = 0;
+        pendingSlot_ = -1;
+        return reason == RejectCooldown ? (slot, now + RetryAfterCooldown) : (slot, readyBefore_);
     }
 }
 

@@ -112,9 +112,13 @@ namespace
         EXPECT_EQ(_skills[0].caster, player->GetUnitId());
         EXPECT_FALSE(_skills[0].target.IsValid()) << "대상 없는 기술";
 
-        EXPECT_EQ(player->Get<CombatComponent>()->ReflectSkillAt(now), kReflectSkill);
-        EXPECT_EQ(player->Get<CombatComponent>()->ReflectSkillAt(now + std::chrono::milliseconds{spec.durationMs - 1}), kReflectSkill);
-        EXPECT_EQ(player->Get<CombatComponent>()->ReflectSkillAt(now + std::chrono::milliseconds{spec.durationMs}), std::nullopt)
+        for (const auto at : {now, now + std::chrono::milliseconds{spec.durationMs - 1}})
+        {
+            const auto reflect = player->Get<CombatComponent>()->GetReflectView(at);
+            ASSERT_TRUE(reflect) << "지속 안에서는 켜져 있다";
+            EXPECT_EQ(reflect->skill, kReflectSkill);
+        }
+        EXPECT_FALSE(player->Get<CombatComponent>()->GetReflectView(now + std::chrono::milliseconds{spec.durationMs}))
             << "지속이 끝나면 꺼진다";
 
         const auto again = UseReflect(*player, now + 1s);
@@ -140,9 +144,9 @@ namespace
             dispatcher.Dispatch(PacketId::C2ZAttack, PlayerContext{*player, _zone, PacketId::C2ZAttack, payload}, payload);
         }
         const auto now = Clock::now();
-        EXPECT_TRUE(knight->Get<CombatComponent>()->ReflectSkillAt(now));
-        EXPECT_TRUE(mage->Get<CombatComponent>()->ReflectSkillAt(now));
-        EXPECT_FALSE(legacy->Get<CombatComponent>()->ReflectSkillAt(now)) << "기술 목록에 없으면 UnknownSkill 로 거절";
+        EXPECT_TRUE(knight->Get<CombatComponent>()->GetReflectView(now));
+        EXPECT_TRUE(mage->Get<CombatComponent>()->GetReflectView(now));
+        EXPECT_FALSE(legacy->Get<CombatComponent>()->GetReflectView(now)) << "기술 목록에 없으면 UnknownSkill 로 거절";
     }
 
     // 켜진 동안 몬스터가 때리면: 그 한 방은 막고(피해 0 통지), 몬스터는 그 즉시 죽고(처치자 = 나, 기술 = 반사), 룻은 나에게 넘길 목록에.
@@ -321,8 +325,21 @@ namespace
         const auto begun = player->Get<CombatComponent>().WLock()->TryBeginSelfEffect(spec, now);
         ASSERT_FALSE(begun) << "쓰러진 채 켜지면 안 된다";
         EXPECT_EQ(begun.error(), EAttackReject::AttackerDead);
-        EXPECT_EQ(player->Get<CombatComponent>()->ReflectSkillAt(now), std::nullopt);
+        EXPECT_FALSE(player->Get<CombatComponent>()->GetReflectView(now));
         EXPECT_TRUE(player->Get<CombatComponent>()->IsSkillReady(kReflectSkill, now)) << "쿨다운을 쓰지 않는다";
+    }
+
+    // 2차 리뷰 C1-06: 반사를 묻는 길은 GetReflectView 하나다. 켜진 채 쓰러지면 지속 시간이 남아도 반사하지 않는다(생존과 효과를 한 잠금에서).
+    TEST_F(FarmingTest, ReflectViewIsEmptyOnceDownEvenWhileTheEffectLasts)
+    {
+        const auto player = AddPlayer(1, 10.0f, 10.0f);
+        const auto now = Clock::now();
+        ASSERT_TRUE(UseReflect(*player, now));
+        ASSERT_TRUE(player->Get<CombatComponent>()->GetReflectView(now));
+
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(100'000, now);
+        ASSERT_TRUE(player->IsDead());
+        EXPECT_FALSE(player->Get<CombatComponent>()->GetReflectView(now)) << "쓰러지면 반사 없음";
     }
 
     // 넘기지 않는 경우(룻은 바닥에 그대로): 설정 끔, 반사만인데 평소 처치, 처치자가 플레이어가 아님(몬스터·떠난 사람), 옆 존 타격.

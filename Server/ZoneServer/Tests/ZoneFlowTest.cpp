@@ -446,6 +446,29 @@ namespace
         const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
         ASSERT_EQ(streams.size(), 1u) << "넣은 룻 하나의 UoW 만 World 로";
         EXPECT_EQ(streams[0].As<Common::Z2WUnitOfWorkStream>().tasks.size(), 1u);
+        const auto results = EventsFor(1, PacketId::Z2CTaskResult);
+        ASSERT_EQ(results.size(), 1u) << "넣은 룻의 성공 결과 하나만(예외 난 룻의 오류 결과는 없다)";
+        EXPECT_EQ(results[0].As<Common::Z2CTaskResult>().errorCode, 0);
+    }
+
+    // 2차 리뷰 C1-02: 서버가 스스로 연 작업(요청 번호 0)이 예외로 빠지면 되돌리기만 하고 클라이언트에 오류 결과(RequestAborted)를 보내지 않는다
+    // -- 클라이언트는 요청한 적이 없어 짝지을 요청이 없다(클라이언트·봇은 요청 번호 0 의 오류를 버린다). World 로도 아무것도 가지 않는다.
+    TEST_F(ZoneFlowKillLootTest, ExceptionInAServerStartedGrantSendsNoErrorResult)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
+        const auto only = AddLoot(151.0f, 50.0f, EItemType::None, 5);
+        _zone->SetKillLootGrantObserverForTest([](const UnitId) { throw std::bad_alloc{}; });
+        _timeline.clear();
+
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        EXPECT_THROW(PlayerLoot::GrantKillLoot(*player, *_zone, std::vector<UnitId>{only}), std::bad_alloc);
+        _zone->SetKillLootGrantObserverForTest({});
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
+        EXPECT_EQ(player->GetWallet().Get(ECurrencyType::Gold), 0);
+        EXPECT_TRUE(_zone->Units().FindUnit(only)) << "룻은 바닥에 남는다";
     }
 
     // 리뷰 R3: TICK 이 처치 룻을 모은 뒤 처치자가 나갔다가 같은 id 로 다시 들어오면, 새 접속(새 Player)은 이전 접속의 룻을 받지 않는다

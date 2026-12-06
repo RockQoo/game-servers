@@ -40,7 +40,12 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             ClearTasks();
 
             // 되돌렸으므로 클라이언트가 적용할 태스크는 없다 -- 에러 코드만 알려준다.
-            SendTaskResult(GetError(), {});
+            // 서버가 스스로 연 작업(요청 번호 0: 우편 만료·처치 즉시 지급)은 알리지 않는다 -- 클라이언트는 요청한 적이 없어 짝지을 것이 없고
+            // 바뀐 것도 없다(되돌렸다). 클라이언트·봇도 요청 번호 0 의 오류는 버린다(2차 리뷰 C1-02).
+            if (_requestPacketId != 0)
+            {
+                SendTaskResult(GetError(), {});
+            }
 
             LOG.Debug(ELogCategory::Zone, "ZoneUnitOfWork 실패로 롤백")
                 .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestPacketId", _requestPacketId)

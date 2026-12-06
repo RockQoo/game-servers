@@ -106,7 +106,7 @@
   <div class="arrow">BASIC · ZoneProcessor::OnKillLoot</div>
   <div class="box ok"><b>PlayerLoot::GrantKillLoot</b>룻마다 <code>ZoneUnitOfWork</code> 하나(서버가 먼저 한 일, 요청 번호 0)와 줍기와 같은 <code>TakeLoot</code>: 룻 칸 쓰기 잠금 → <code>IsTaken</code> → 지갑 또는 가방 → 성공했을 때만 <code>MarkTaken</code> + <code>RemoveUnit</code></div>
   <div class="arrow">작업 단위가 끝나면(소멸자)</div>
-  <div class="box ok"><b>World · DB</b><code>Z2WUnitOfWorkStream</code> → 캐시 Verify → Apply → SP 묶음을 트랜잭션 하나로. 클라이언트에는 <code>Z2CTaskResult{requestPacketId = 0}</code></div>
+  <div class="box ok"><b>World · DB</b><code>Z2WUnitOfWorkStream</code> → 캐시 Verify → Apply → SP 묶음을 트랜잭션 하나로. 클라이언트에는 <code>Z2CTaskResult{requestPacketId = 0}</code>. 예외로 되돌린 작업 단위는 World에도 클라이언트에도 아무것도 보내지 않는다(요청 번호 0은 오류 결과 없음, 2차 리뷰 C1-02)</div>
 </div>
 
 <h3>바닥에 남는 경우</h3>
@@ -160,6 +160,8 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
 <div class="decision">
 <h3>작업 단위 크기</h3>
 <p><b>고른 것:</b> 룻 하나 = 작업 단위 하나 = DB 트랜잭션 하나(줍기와 같다). <code>TakeLoot</code>는 넣는 데 성공한 그 자리에서 룻을 바닥에서 빼므로, 예외가 나도 그 룻의 작업 단위만 되돌아가고 앞 룻은 이미 커밋돼 있다.</p>
+<p><b>예외: 메모리 부족(<code>bad_alloc</code>).</b> 위 말은 넣기 전·넣은 뒤에 던지는 예외에 맞고, 넣는 도중의 메모리 부족에는 맞지 않는다(줍기도 같은 기존 빈틈, 2차 리뷰 R1·C1-01, 이번엔 고치지 않음). 지갑·가방은 값을 바꾼 뒤 태스크를 기록하므로 기록(<code>AddTask</code>)에서 던지면 작업 단위가 그 변경을 몰라 되돌리지 못한다(메모리의 골드·아이템만 늘고 DB로는 가지 않으며 룻도 남는다). <code>RemoveUnit</code>이 룻을 맵에서 뺀 뒤 지울 목록에 넣다가 던지면 작업 단위는 넣은 것을 되돌리는데 룻은 이미 맵에 없어 그 룻이 사라진다.</p>
+<p><b>대가:</b> 처치 한 번(골드 + 아이템)이 World 스트림·DB 트랜잭션·<code>Z2CTaskResult</code> 두 개가 된다(몬스터 하나 = 하나이던 5be91d2보다 늘어난 양은 6절 측정).</p>
 <p><b>버린 것:</b> 처치한 몬스터 하나 = 작업 단위 하나(처음 고른 것). 뒤 룻에서 예외가 나면 작업 단위는 앞 룻의 골드까지 되돌리는데 앞 룻은 이미 바닥에 없어 골드가 사라졌다(리뷰 R2·C1-02, <code>ExceptionOnALaterLootKeepsTheEarlierLootsGold</code>로 재현). 룻 빼기를 되돌리기 대상에 넣는 길은 룻 칸 잠금을 여러 개 겹쳐 쥐어야 해 버렸다. 틱마다 그 사람 처치를 모아 하나로 하는 것도 같은 이유로 버렸다.</p>
 </div>
 
@@ -172,13 +174,22 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
 <h2 id="verify">6. 확인</h2>
 <table>
 <tr><th>무엇</th><th>결과</th></tr>
-<tr><td>ZoneTests <code>FarmingTest</code>(12개)</td><td>켜짐·쿨다운, 넷째 칸·공격 패킷, 즉사·처치자 = 나, 한 틱에 여러 마리, 보스 광역, 지속 끝, PvP 제외, 경계 너머 제외, 일반 처치도 지급 목록, 설정·Local만, 같은 틱 앞선 타격으로 쓰러진 사람은 반사 안 함, 쓰러진 칸에서 켜기 거절</td></tr>
-<tr><td>ZoneTests <code>ZoneFlowKillLootTest</code>(7개)</td><td>골드가 작업 단위 하나로 지갑에, 가방이 차면 아이템은 바닥(골드는 들어감), 죽었거나 없는 처치자는 아무것도 못 받고 룻이 남음, 뒤 룻 예외에도 앞 룻 골드 유지, 나갔다 다시 들어온 새 접속은 못 받음, 존 이동 중 처치자는 못 받음, 먼저 주운 룻은 다시 주지 않음</td></tr>
+<tr><td>ZoneTests <code>FarmingTest</code>(13개)</td><td>켜짐·쿨다운, 넷째 칸·공격 패킷, 즉사·처치자 = 나, 한 틱에 여러 마리, 보스 광역, 지속 끝, PvP 제외, 경계 너머 제외, 일반 처치도 지급 목록, 설정·Local만, 같은 틱 앞선 타격으로 쓰러진 사람은 반사 안 함, 쓰러진 칸에서 켜기 거절, 켜진 채 쓰러지면 <code>GetReflectView</code>가 비어 있음(반사를 묻는 길은 이것 하나)</td></tr>
+<tr><td>ZoneTests <code>ZoneFlowKillLootTest</code>(8개)</td><td>골드가 작업 단위 하나로 지갑에, 가방이 차면 아이템은 바닥(골드는 들어감), 죽었거나 없는 처치자는 아무것도 못 받고 룻이 남음, 뒤 룻 예외에도 앞 룻 골드 유지, 예외로 되돌린 지급은 오류 결과를 보내지 않음, 나갔다 다시 들어온 새 접속은 못 받음, 존 이동 중 처치자는 못 받음, 먼저 주운 룻은 다시 주지 않음</td></tr>
 <tr><td>WorldTests <code>LootPickupDbTest.GoldAndItemTasksInOneStreamAreWrittenInOneTransaction</code></td><td>(즉시 지급은 이제 룻 하나 = 스트림 하나) 골드 + 새 묶음 + 있던 묶음 개수가 스트림 하나로 와도 → 실제 <code>game_db</code> 트랜잭션 하나 → 로그인 적재로 다시 읽어 맞음</td></tr>
+<tr><td><code>ClientTests</code> <code>ShorterLatencyOnTheNextSendDoesNotDoubleTheCooldown</code></td><td>반사 쿨다운을 보낸 시각으로 세면 다음 요청 지연이 짧을 때 서버가 Cooldown으로 거절하고 다음 시도가 30초 더 밀렸다(실효 약 60초, 2차 리뷰 C1-03). 이제 켜짐(EffectStart)을 받은 시각부터 세고, Cooldown 거절이면 0.5초 뒤 다시 보낸다</td></tr>
 <tr><td>표 검사(서버 <code>SkillTest</code>·<code>ClassTableTest</code>·<code>GameDataTest</code>, <code>ClientTests</code>)</td><td>self 줄 규칙, 효과 열 생략·모르는 효과, 기술 1~4개, 몰이 줄 펼치기·자리별 부활, 실제 표에서 두 직업 넷째 칸 = 7</td></tr>
 <tr><td><code>PacketFormatTest</code></td><td>EffectStart 기술 통지 38바이트 왕복</td></tr>
-<tr><td>Godot 클라이언트 45초(<code>--goto=40,360 --reflect</code>)</td><td>기사: 반사 처치 172, 즉시 지급 골드 172번·아이템 47번, 골드 776. 마법사: 171 / 171 / 45, 골드 771. 둘 다 반사가 꺼진 15초 사이에 3~4번 쓰러짐</td></tr>
-<tr><td>StressBot 200개 60초</td><td>통과(끊김 0). 처치 693 중 반사 404, 즉시 지급 골드 690·아이템 222. 봇 합계 골드 4022(178명)와 아이템 1:80·2:98·3:45가 <code>check-db.ps1</code>의 DB 합과 같음. pickupMs 약 100(전과 같음)</td></tr>
+<tr><td>Godot 클라이언트 45초(<code>--goto=40,360 --reflect</code>, 한 명씩 따로, 룻마다 작업 단위 + 반사 쿨다운 수정 뒤)</td><td>기사: 반사 처치 172, 즉시 지급 골드 172번·아이템 61번, 골드 776. 마법사: 171 / 171 / 52, 골드 771. 반사는 둘 다 2번(0초·30초). 5be91d2 값(172 / 172 / 47, 776 · 171 / 171 / 45, 771)과 처치·골드가 같다(아이템은 30% 확률). 두 명을 같은 자리에 같이 세우면 몬스터를 나눠 50 / 121</td></tr>
+<tr><td>StressBot 200개 60초(전·후 같은 조건, <code>bench.ps1 -Bots 200 -Duration 60</code>, 5be91d2 worktree와 번갈아 2번씩, 같은 DB)</td><td>
+<table>
+<tr><th>커밋</th><th>판정</th><th>처치</th><th>반사 켬 / 반사 처치</th><th>즉시 지급 골드 / 아이템</th><th>World 스트림·DB 트랜잭션·<code>Z2CTaskResult</code>(지급분, 추산)</th><th>봇이 받은 바이트</th><th>DB 합(<code>check-db.ps1</code>)</th></tr>
+<tr><td>5be91d2(몬스터 하나 = 작업 단위 하나) 1회</td><td>통과, 끊김 0, STALL 0</td><td>703</td><td>289 / 435</td><td>703 / 204</td><td>703</td><td>56.9 MB</td><td>골드 4119·아이템 1:70 2:89 3:45 = 봇 합</td></tr>
+<tr><td>5be91d2 2회</td><td>통과, 0, 0</td><td>702</td><td>294 / 446</td><td>702 / 209</td><td>702</td><td>55.5 MB</td><td>4070·70/90/49 = 봇 합</td></tr>
+<tr><td>dad9a69 + 2차 리뷰 수정(룻 하나 = 작업 단위 하나) 1회</td><td>통과, 0, 0</td><td>698</td><td>297 / 424</td><td>696 / 192</td><td>888(+26%)</td><td>60.2 MB</td><td>4031·73/86/34 = 봇 합</td></tr>
+<tr><td>dad9a69 + 수정 2회</td><td>통과, 0, 0</td><td>706</td><td>272 / 463</td><td>704 / 202</td><td>906(+29%)</td><td>56.4 MB</td><td>4093·68/86/49 = 봇 합</td></tr>
+</table>
+지급분 스트림 수는 앞은 골드를 받은 처치 수(한 마리 = 하나), 뒤는 골드 + 아이템 지급 수(룻 하나 = 하나)로 셌다. 늘어난 양은 아이템이 떨어진 처치 수만큼(약 +27%)이고, 끊김·STALL은 그대로 0이다. 받은 바이트 차이(평균 +3.8%)는 같은 커밋 두 번 사이의 차이(2.4~6.7%)보다 작아 이 측정으로는 구분되지 않는다(<code>Z2CTaskResult</code> 하나는 수십 바이트). 서버 CPU 시간은 같은 커밋끼리도 두 배 가까이 흔들려 비교에서 뺐다.</td></tr>
 </table>
 
 <h2 id="scope">7. 이번에 하지 않은 것</h2>

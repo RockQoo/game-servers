@@ -269,9 +269,9 @@ public sealed class Bot(int index, string name, Options options)
                     if (Packets.TryReadAttackRejected(packet.Body, out _, out var refusedSkill, out var refusedReason))
                     {
                         cast_.OnRejected(refusedSkill);
-                        if (selfSkill_.OnRejected(refusedSkill, refusedReason) is { } restore)
+                        if (selfSkill_.OnRejected(refusedSkill, refusedReason, Now) is { } restore)
                         {
-                            skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌린다
+                            skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌리거나(Cooldown 이면 잠시 뒤 다시)
                         }
                     }
 
@@ -570,8 +570,9 @@ public sealed class Bot(int index, string name, Options options)
                 cast_.OnCastCancel();
                 Interlocked.Increment(ref Stats.CastsCanceled);
             }
-            else if (notify.Phase == SkillPhase.EffectStart && selfSkill_.OnEffectStart(notify.Skill))
+            else if (notify.Phase == SkillPhase.EffectStart && selfSkill_.OnEffectStart(notify.Skill, Now) is { } confirmed)
             {
+                skillReadyAt_[confirmed.Slot] = confirmed.ReadyAt;   // 쿨다운은 받은 시각부터(서버보다 먼저 끝나지 않게, 2차 리뷰 C1-03)
                 Interlocked.Increment(ref Stats.ReflectsUsed);   // 서버가 켰다고 알린 것만 센다(거절된 요청은 빠진다)
             }
 
