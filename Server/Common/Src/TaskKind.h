@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <type_traits>
 
+#include "Server/Common/Gen/Enum.h"   // ETaskType
+
 namespace Common
 {
     // Core::UnitOfWork::AddTask 로 기록되는 태스크의 taskKind 인코딩 규약.
@@ -66,22 +68,27 @@ namespace Common
                                      | static_cast<uint16_t>(static_cast<uint8_t>(subTask)));
     }
 
-    // 태스크 하나를 가리키는 **평면 값**. MakeTaskKind 의 결과와 같은 값이라 와이어에 그대로
-    // 실리고, 읽는 쪽은 2단 분기 대신 이 enum 하나로 switch 할 수 있다.
+    // 태스크 하나를 가리키는 **평면 값** ETaskType 은 Schema/enum.yml 이 원본이고 Gen/Enum.h 로 생성된다(클라이언트 C# 의
+    // TaskKinds 상수도 같은 원본). MakeTaskKind 의 결과와 같은 값이라 와이어에 그대로 실리고, 읽는 쪽은 2단 분기 대신 이 enum
+    // 하나로 switch 할 수 있다. yml 에는 16진 값으로 적고, 아래 static_assert 가 "카테고리 << 8 | 세부 동작"과 같은지 본다 --
+    // 태스크를 늘리면 yml 값 + 여기 한 줄을 같이 적는다.
     //
     // 2단 인코딩(카테고리 + 세부 동작)을 없애지 않는 이유: World 는 카테고리만 보고 어느 SP
     // 묶음인지 고르는 자리가 있고, 모르는 카테고리를 통째로 건너뛰는 것도 그 층에서 한다.
-    // 여기는 "그 값 전체를 아는 쪽"이 쓰는 이름표다.
-    enum class ETaskType : uint16_t
+    // ETaskType 은 "그 값 전체를 아는 쪽"이 쓰는 이름표다.
+    template <typename TSubTask>
+    [[nodiscard]] constexpr bool IsTaskType(const ETaskType type, const ETaskCategory category, const TSubTask subTask) noexcept
     {
-        None           = 0,
-        MailAdd        = MakeTaskKind(ETaskCategory::Mail, EMailTask::Added),
-        MailDel        = MakeTaskKind(ETaskCategory::Mail, EMailTask::Removed),
-        CurrencyUpdate = MakeTaskKind(ETaskCategory::Currency, ECurrencyTask::Updated),
-        ItemAdd        = MakeTaskKind(ETaskCategory::Item, EItemTask::Added),
-        ItemCount      = MakeTaskKind(ETaskCategory::Item, EItemTask::CountChanged),
-        LevelUpdate    = MakeTaskKind(ETaskCategory::Level, ELevelTask::Updated),
-    };
+        return static_cast<uint16_t>(type) == MakeTaskKind(category, subTask);
+    }
+    static_assert(static_cast<uint16_t>(ETaskType::None) == 0);
+    static_assert(IsTaskType(ETaskType::MailAdd, ETaskCategory::Mail, EMailTask::Added));
+    static_assert(IsTaskType(ETaskType::MailDel, ETaskCategory::Mail, EMailTask::Removed));
+    static_assert(IsTaskType(ETaskType::CurrencyUpdate, ETaskCategory::Currency, ECurrencyTask::Updated));
+    static_assert(IsTaskType(ETaskType::ItemAdd, ETaskCategory::Item, EItemTask::Added));
+    static_assert(IsTaskType(ETaskType::ItemCount, ETaskCategory::Item, EItemTask::CountChanged));
+    static_assert(IsTaskType(ETaskType::LevelUpdate, ETaskCategory::Level, ELevelTask::Updated));
+
     [[nodiscard]] constexpr ETaskCategory CategoryOf(const uint16_t taskKind) noexcept
     {
         return static_cast<ETaskCategory>(static_cast<uint8_t>(taskKind >> 8));

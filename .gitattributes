@@ -13,3 +13,8 @@
 
 # 3D 모델은 바이너리
 *.glb binary
+
+# CodeGen 생성 파일(원본 Schema/*.yml). 생성기가 CRLF 로 쓰므로 작업 사본도 CRLF 로 고정해 "다시 만들면 바이트까지 같다"를
+# OS·core.autocrlf 설정과 상관없이 지킨다(QA 의 codegen --check).
+Server/Common/Gen/** text eol=crlf
+Client/Scripts/Net/Gen/** text eol=crlf

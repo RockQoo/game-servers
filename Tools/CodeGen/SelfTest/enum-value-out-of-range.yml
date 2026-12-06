@@ -1,0 +1,8 @@
+# expect: 범위(0 ~ 255) 밖이다
+enums:
+  - name: EA
+    cs: EA
+    type: uint8
+    values:
+      - name: A
+        value: 256

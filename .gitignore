@@ -446,3 +446,6 @@ FodyWeavers.xsd
 /QA-LOG.md
 /PERF-LOG.md
 /.qa/
+
+# Godot 편집기가 생성 C# 파일마다 만들 수 있는 id 파일(생성기 폴더라 올리지 않는다, CodeGen 도 무시)
+/Client/Scripts/Net/Gen/*.uid

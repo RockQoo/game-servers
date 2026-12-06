@@ -16,6 +16,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
+| `Schema/` | 서버(C++)·클라이언트·봇(C#)이 같이 쓰는 정의의 원본 yml(`enum.yml` 열거형, `const.yml` 상수. 다음 단계 패킷·game_data). 생성 결과는 `Server/Common/Gen/`·`Client/Scripts/Net/Gen/` |
+| `Tools/CodeGen/` | `Schema/*.yml` → 생성 코드(.NET 콘솔, YamlDotNet). 실행 `scripts/codegen.ps1`(`-Check` 비교만, `-SelfTest` 검사기 시험 `SelfTest/*.yml`). 이름·값 중복, 밑 타입 범위, 예약값, 대역을 검사하고 틀리면 파일:줄로 멈춘다 |
 | `Docs/` | 문제 해결 기록(HTML, 한글 목차 `index.html`). 증상 → 진단(덤프) → 이전·개선 구조 → 결과 |
 | `Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
 | `Server/*/Tests/`, `Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Server/Tests/ServerTests.props` |
@@ -37,8 +39,17 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
   새 Core 테스트 실행 파일은 `CoreTests.props`를 import하고 `Server.slnx`의 `/Core.Tests/` 폴더에 넣는다. 서버 콘텐츠 테스트는
   `ServerTests.props`(그 서버의 pch, `$(ServerSrcDir)`)를 import하고 `/Server.Tests/` 폴더에 넣는다.
+- **CodeGen**(2026-12-06, 1단계 = enum·const): 서버와 클라이언트가 같이 쓰는 열거형·상수(`PacketId`·`EErrorCode`·`ETaskType`·재화·아이템·직업·전투 enum,
+  채팅·가방·전투·시야 칸 상수 등)는 `Schema/enum.yml`·`const.yml` 하나가 원본이고 C++ `Server/Common/Gen/Enum.h`·`Const.h`, C# `Client/Scripts/Net/Gen/Enum.cs`·`Const.cs`로 생성된다.
+  **`Gen/` 폴더 파일은 손으로 고치지 않는다**(생성기가 원본에 없는 파일을 지우고 다시 쓴다, 맨 위 "자동 생성" 주석).
+  **대상(enum·const, 앞으로 패킷·game_data)을 추가·수정할 땐 yml 수정 → `scripts/codegen.ps1` → 그 다음 구현** 순서다. 사람 코드는 Gen 밖에 두고
+  기존 헤더(`PacketId.h`·`ErrorCode.h`·`CurrencyType.h`·`TaskKind.h`·`CharacterClass.h`·`Combat.h`·`ContentLimit.h`)가 Gen 을 include 해 include 자리는 그대로다.
+  C# 상수는 기존 클래스(`Packets`·`ClassTable`·`SkillTable`·`ZoneLayout`·`TaskKinds`)의 partial 로 들어가므로 그 손 클래스는 `partial` 이어야 한다.
+  C++ 은 `Server/Common/CommonGen.props`(와일드카드 `Gen/**`)로 Common 에 보이고, StressBot·ClientTests 는 `Client/Scripts/Net/Gen/*.cs`를 와일드카드로 링크한다.
+  생성 파일은 CRLF·UTF-8(BOM 없음), `.gitattributes`가 eol=crlf 로 고정. QA 가 `--self-test`·`--check`(다시 만든 결과 = 지금 Gen)와 `git diff`(= 커밋된 Gen)를 본다.
+  값이 생성 전과 같은지는 `ZoneTests`의 `CodeGenSnapshotTest`(static_assert, 밑 타입 포함)와 `ClientTests`의 `CodeGenSnapshotTests`가 지킨다. 한쪽만 쓰는 정의는 yml 에 넣지 않는다.
 - 테스트가 실패하면 테스트를 고치기 전에 Core 동작부터 의심한다(예: 연결이 산 채 `Service::Stop` 하면 상대가 끊김을 못 받던 버그를 테스트가 찾았다).
-- 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Server Sql config Data scripts Client Tools Docs`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
+- 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Schema Server Sql config Data scripts Client Tools Docs`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
 - `.ps1`은 UTF-8 **BOM 있음**(Windows PowerShell 5.1이 BOM 없는 한글을 CP949로 읽는다). 나머지 소스는 BOM 없음.
 - DB 접근(ODBC 커넥션·풀·커맨드·예외)은 `Core/Src/Db`에 있다(2026-12-03 World에서 옮김). SP 이름과 결과 해석은 서버 쪽이다.
   커넥션은 `Core::DbConnectionPool`이 소유한다. `thread_local` 객체로 되돌리지 않는다(스레드 종료 때 ODBC 교착, 2026-12-03 수정).

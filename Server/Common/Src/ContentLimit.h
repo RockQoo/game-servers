@@ -3,6 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 
+// 클라이언트도 쓰는 상한(kMaxChatBytes 채팅 한 줄, kMaxBagSlots 가방 칸 수)은 Schema/const.yml 이 원본이고 Gen/Const.h 로
+// 생성된다. 고칠 때는 yml 을 고치고 scripts/codegen.ps1 을 돌린 뒤 구현한다. 서버만 쓰는 상한은 아래 그대로 둔다.
+#include "Server/Common/Gen/Const.h"
+
 namespace Common
 {
     // 가변 길이 본문의 상한. **Zone/World/클라이언트가 함께 지켜야 하는 계약**이라 여기 있다.
@@ -17,9 +21,6 @@ namespace Common
     // 상수는 Packet/RelayEnvelope.h 의 kRelayEnvelopeBytes)에 한 번 더 감싸이므로, 콘텐츠가
     // 쓸 수 있는 실질 예산은 8192보다 그만큼 작다.
 
-    // 채팅 한 줄(UTF-8 바이트). 한글은 글자당 3바이트라 약 85자다.
-    inline constexpr size_t kMaxChatBytes = 256;
-
     // 우편 제목/본문(UTF-8 바이트). **Sql/mails.sql의 NVARCHAR(128)/(1024)와 짝이다.**
     // NVARCHAR는 바이트가 아니라 문자 수라, ASCII만 들어와도 넘지 않도록 **컬럼 크기를 그대로
     // 바이트 상한으로** 쓴다(한글이면 42자/341자가 되지만, 넘겨서 DB가 "String or binary data
@@ -32,9 +33,7 @@ namespace Common
     // **바이트 예산으로 한 번 더 잘라낸다**(BasicProcessor::SendEnterZone).
     inline constexpr size_t kMaxMailCount = 100;
 
-    // 가방 칸 수(묶음 수)와 묶음 하나의 최대 개수. 묶음이 가득 차면 같은 종류라도 새 묶음(새 itemId)을 만든다.
-    // 아이템 한 개는 W2ZEnterZone 에 14바이트(id 8 + 종류 2 + 개수 4)라 칸이 다 차도 300바이트 남짓이다.
-    inline constexpr size_t kMaxBagSlots = 20;
+    // 묶음 하나의 최대 개수. 묶음이 가득 차면 같은 종류라도 새 묶음(새 itemId)을 만든다(칸 수 kMaxBagSlots 는 Gen/Const.h).
     inline constexpr int32_t kMaxItemStack = 999;
 
     // 우편 유효 기간(초). 클라이언트가 보낸 값을 그대로 현재 시각에 더하므로, 하한이 없으면

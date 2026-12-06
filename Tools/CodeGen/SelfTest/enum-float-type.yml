@@ -1,0 +1,8 @@
+# expect: 정수(int8~int64)
+enums:
+  - name: EA
+    cs: EA
+    type: float
+    values:
+      - name: A
+        value: 1

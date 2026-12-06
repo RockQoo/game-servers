@@ -25,4 +25,11 @@
     <Project Path="WorldServer/Tests/WorldTests.vcxproj" Id="8d41c2b7-6a0e-4f3b-b5c9-2e7a91d04f63" />
     <Project Path="ZoneServer/Tests/ZoneTests.vcxproj" Id="f2b9e74d-1c35-4a8e-9d06-5b3c7e18a2d9" />
   </Folder>
+  <!-- 생성기(Schema/*.yml -> Common/Gen, 클라이언트 Gen). 솔루션 빌드에는 넣지 않는다: 생성은 사람이 scripts/codegen.ps1 로 돌리고
+       (빌드가 몰래 다시 만들지 않게), NuGet 복원이 필요한 .NET 프로젝트라 C++ 빌드 명령(restore 없음)을 깨지 않게. QA 가 따로 돌린다. -->
+  <Folder Name="/Tools/">
+    <Project Path="../Tools/CodeGen/CodeGen.csproj">
+      <Build Project="false" />
+    </Project>
+  </Folder>
 </Solution>

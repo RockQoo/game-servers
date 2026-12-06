@@ -1,0 +1,8 @@
+# expect: 상수 A: 값 300 이 uint8 범위
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: uint8
+    value: 300
+    cs: K

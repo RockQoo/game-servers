@@ -1,39 +1,6 @@
 namespace GameClient.Net;
 
-/// <summary>서버 <c>Common::ESkillShape</c>. 한 대상이거나 바닥 모양 하나(원·부채꼴·직선), 또는 자기에게 거는 효과(Self).</summary>
-public enum SkillShape : byte
-{
-    Single = 0,
-    Circle = 1,
-    Fan = 2,
-    Line = 3,
-    Self = 4,
-}
-
-/// <summary>서버 <c>Common::ESkillEffect</c>. 자기 효과 기술(Self)이 켜는 효과.</summary>
-public enum SkillEffect : byte
-{
-    None = 0,
-
-    /// <summary>반사 처치: 켜져 있는 동안 나를 때린 몬스터가 바로 죽는다(맞은 피해는 0, Docs/farming.html).</summary>
-    ReflectKill = 1,
-}
-
-/// <summary>서버 <c>Common::ESkillPhase</c>. <c>Z2CSkillNotify</c>가 알리는 단계.</summary>
-public enum SkillPhase : byte
-{
-    /// <summary>시전을 시작했다. durationMs = 시전 시간, 끝날 때 판정한다.</summary>
-    CastStart = 0,
-
-    /// <summary>시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다.</summary>
-    CastCancel = 1,
-
-    /// <summary>투사체가 떠났다. durationMs = 날아가는 시간, 닿는 틱에 판정한다.</summary>
-    Launch = 2,
-
-    /// <summary>자기 효과(Self 기술)가 켜졌다. durationMs = 지속 시간. 끄는 통지는 없다(시간이 지나거나 존을 옮기면 꺼진다).</summary>
-    EffectStart = 3,
-}
+// SkillShape·SkillEffect·SkillPhase(서버 Common::E*)와 MaxReach·MonsterAttackSkill 은 Schema/enum.yml·const.yml 에서 생성된다(Gen/).
 
 /// <summary>
 /// 기술 한 줄(skills.csv). <c>GameData.Instance.Get&lt;SkillSpec&gt;(id)</c>. 수치는 <b>서버 판정과 같은 값</b>이다 -- 판정은 서버가
@@ -97,14 +64,8 @@ public readonly record struct SkillSpec(
 /// 닿는 곳 상한(<see cref="MaxReach"/>). 다른 표를 보지 않으므로 PostLoad 가 없다(직업 표가 이 표를 본다). Godot 을 모르는 코드라
 /// StressBot 도 같이 쓴다.
 /// </summary>
-public sealed class SkillTable
+public sealed partial class SkillTable
 {
-    /// <summary>서버 <c>Common::kMaxPlayerAttackRange</c>와 같은 식(시야 한 칸 25 - 고스트 여유 3 - 지연 여유 1.5 = 20.5).</summary>
-    public const float MaxReach = ZoneLayout.AoiCellSize - Skills.GhostRangeSlack - Skills.ClientLagSlack;
-
-    /// <summary>서버 <c>Common::kMonsterAttackSkill</c>. 몬스터 기본 공격 번호라 skills.csv 에 쓸 수 없다.</summary>
-    public const byte MonsterAttackSkill = 255;
-
     private readonly Dictionary<uint, SkillSpec> skills_ = [];
 
     /// <summary>id → 줄. <c>GameData</c>가 <c>Get&lt;SkillSpec&gt;</c>으로 내준다.</summary>

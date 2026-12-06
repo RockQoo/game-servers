@@ -68,7 +68,7 @@ public sealed class CastLock
 public sealed class SelfSkillCooldown
 {
     /// <summary>서버 <c>Common::EAttackReject::Cooldown</c>.</summary>
-    public const byte RejectCooldown = 6;
+    public const byte RejectCooldown = (byte)AttackReject.Cooldown;
 
     /// <summary>Cooldown 거절 뒤 다시 보내기까지(초). 매 프레임 다시 보내지 않을 만큼, 서버가 끝난 뒤 오래 기다리지 않을 만큼.</summary>
     public const double RetryAfterCooldown = 0.5;

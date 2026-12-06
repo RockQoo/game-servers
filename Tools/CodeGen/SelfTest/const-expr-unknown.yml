@@ -1,0 +1,12 @@
+# expect: 앞에 나온 상수가 아니다
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: float
+    expr: '{B} * 2.0f'
+    cs: K
+  - name: B
+    type: float
+    value: 1.0
+    cs: K

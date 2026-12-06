@@ -12,7 +12,6 @@ namespace GameClient.Game;
 public partial class Hud
 {
     private const int BagColumns = 5;
-    private const int BagSlots = 20;          // 서버 Common::kMaxBagSlots
     private const int SlotSize = 56;
     private const int IconSize = 76;
 
@@ -208,7 +207,7 @@ public partial class Hud
             child.QueueFree();
         }
 
-        for (var index = 0; index < BagSlots; index++)
+        for (var index = 0; index < ContentLimit.MaxBagSlots; index++)
         {
             bagGrid_.AddChild(index < stacks.Count ? FilledSlot(stacks[index]) : EmptySlot());
         }

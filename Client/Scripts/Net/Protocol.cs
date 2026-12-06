@@ -3,53 +3,22 @@ using System.Text;
 
 namespace GameClient.Net;
 
-/// <summary>
-/// 이 클라이언트가 쓰는 패킷 번호. 서버 <c>Server/Common/Src/PacketId.h</c>와 값이 같아야 한다.
-/// 클라이언트가 보거나 보내는 대역(C2Z·Z2C·C2W·W2C)만 둔다. 서버 내부 링크 대역은 Gateway가 벗겨서 넘긴다.
-/// </summary>
-public enum PacketId : ushort
-{
-    C2ZEcho = 1,
-    C2ZChat = 2,
-    C2ZMove = 3,
-    C2ZMailAdd = 4,
-    C2ZMailDel = 5,
-    C2ZAttack = 7,
-    C2ZPickup = 8,
-
-    Z2CEcho = 1001,
-    Z2CChatNotify = 1002,
-    Z2CMoveNotify = 1003,
-    Z2CEnterZoneNotify = 1004,
-    Z2CTaskResult = 1007,
-    Z2CUnitAppear = 1008,
-    Z2CUnitDisappear = 1009,
-    Z2CAttackNotify = 1010,
-    Z2CAttackRejected = 1011,
-    Z2CRespawnNotify = 1012,
-    Z2CPlayerSnapshot = 1013,
-    Z2CSkillNotify = 1014,
-    Z2CLevelUpNotify = 1015,
-
-    C2WLogin = 2001,
-    W2CLogin = 3002,
-}
+// PacketId·UnitKind·ItemType·CurrencyType·ErrorCode·AttackReject 같은 열거형과 TaskKinds 값, Packets.MaxChatBytes·Pickup·Skills·
+// ZoneLayout.AoiCellSize 같은 상수는 서버와 같은 원본(Schema/enum.yml·const.yml)에서 생성된다(Gen/Enum.cs·Gen/Const.cs).
+// 고칠 때는 yml 을 고치고 scripts/codegen.ps1 을 돌린 뒤 구현한다. 생성 파일은 손으로 고치지 않는다.
 
 /// <summary>
 /// 패킷 본문을 만들고 읽는다. 서버 규약: 정수·실수는 리틀엔디언, 구조체는 <c>#pragma pack(1)</c>(패딩 없음),
 /// 문자열은 길이(<c>uint16</c>, UTF-8 바이트 수) + UTF-8 바이트.
 /// 읽기는 신뢰할 수 없는 바이트라 예외 대신 <c>false</c>를 돌려준다(그 패킷 하나만 버린다).
 /// </summary>
-public static class Packets
+public static partial class Packets
 {
     /// <summary><c>Packet::Header</c>: bodySize(2) + id(2).</summary>
     public const int HeaderSize = 4;
 
     /// <summary>서버 <c>Packet::Header::MaxBodySize()</c>와 같다.</summary>
     public const int MaxBodySize = 8192;
-
-    /// <summary>서버 <c>Common::kMaxChatBytes</c>.</summary>
-    public const int MaxChatBytes = 256;
 
     /// <summary>
     /// C2WLogin: playerName + password + 직업(uint8). 직업은 <b>없는 이름을 새로 만들 때만</b> 쓴다(있는 계정은 그 계정의 직업).
@@ -618,32 +587,12 @@ public static class Packets
     }
 }
 
-/// <summary>서버 <c>Common::EUnitKind</c>.</summary>
-public enum UnitKind : byte
-{
-    Player = 0,
-    Monster = 1,
-    Loot = 2,
-}
-
-/// <summary>서버 <c>Common::EItemType</c>. 룻의 variant 0은 골드다.</summary>
-public enum ItemType : ushort
-{
-    None = 0,
-    Feather = 1,
-    Fur = 2,
-    Claw = 3,
-}
-
 /// <summary>
 /// UnitOfWork 태스크 해석. 종류 값은 서버 <c>Common::ETaskType</c>(상위 8비트 카테고리 + 하위 8비트 세부 동작)과 같다.
 /// 본문 배치는 서버 <c>ZoneUnitOfWork::MakeTaskRecords</c>와 같아야 한다.
 /// </summary>
-public static class TaskKinds
+public static partial class TaskKinds
 {
-    public const ushort MailAdd = 0x0101;
-    public const ushort MailDel = 0x0102;
-    public const ushort CurrencyUpdate = 0x0201;
 
     /// <summary>우편 추가(New)·삭제(Prev): MailInfo 하나 전체.</summary>
     public static bool TryReadMail(ReadOnlySpan<byte> payload, out Packets.MailInfo mail)
@@ -651,9 +600,6 @@ public static class TaskKinds
         var offset = 0;
         return Packets.TryReadMail(payload, ref offset, out mail);
     }
-    public const ushort ItemAdd = 0x0301;
-    public const ushort ItemCount = 0x0302;
-    public const ushort LevelUpdate = 0x0401;
 
     /// <summary>레벨·경험치 갱신: 새 값(<see cref="Packets.LevelInfo"/>) + 이전 값. 처치 경험치로 서버가 스스로 연 일(요청 번호 0)이다.</summary>
     public static bool TryReadLevel(ReadOnlySpan<byte> payload, out Packets.LevelInfo level, out Packets.LevelInfo previous)
@@ -666,7 +612,7 @@ public static class TaskKinds
     /// <summary>재화 갱신: 종류(1) + 새 값(8) + 이전 값(8). 골드만 본다.</summary>
     public static bool TryReadGold(ReadOnlySpan<byte> payload, out long gold, out long previous)
     {
-        var ok = payload.Length >= 17 && payload[0] == 1;
+        var ok = payload.Length >= 17 && payload[0] == (byte)CurrencyType.Gold;
         gold = ok ? BinaryPrimitives.ReadInt64LittleEndian(payload[1..]) : 0;
         previous = ok ? BinaryPrimitives.ReadInt64LittleEndian(payload[9..]) : 0;
         return ok;
@@ -693,44 +639,23 @@ public static class TaskKinds
     }
 }
 
-/// <summary>서버 <c>Common::kPickupRange</c>.</summary>
-public static class Pickup
-{
-    public const float Range = 3f;
-}
-
-/// <summary>
-/// 전투 상수. 기술 수치(모양·사거리·시전·쿨다운·피해)는 skills.csv 에 있다(<see cref="SkillSpec"/>, 서버와 같은 파일).
-/// </summary>
-public static class Skills
-{
-    /// <summary>서버 <c>Common::kGhostRangeSlack</c>. 경계 너머(다른 존) 대상은 사거리에 이만큼 더해 판정한다.</summary>
-    public const float GhostRangeSlack = 3f;
-
-    /// <summary>서버 <c>Common::kClientLagSlack</c>(최대 이동 속도 30 x 50ms). 플레이어 공격은 사거리·모양에 이만큼 더해 판정한다.</summary>
-    public const float ClientLagSlack = ClassTable.MaxMoveSpeed * 0.05f;
-
-    /// <summary>서버 <c>Common::kCastMoveTolerance</c>. 시전 중 이보다 많이 움직이면 서버가 시전을 취소한다.</summary>
-    public const float CastMoveTolerance = 0.25f;
-}
-
 /// <summary>서버 <c>Common::EErrorCode</c> 중 로그인에 쓰는 값의 설명.</summary>
 public static class ErrorText
 {
     /// <summary>서버 <c>LoginClassRequired</c>: 없는 이름이라 새로 만든다 -- 직업을 골라 같은 요청을 다시 보낸다(실패가 아니다).</summary>
-    public const int ClassRequired = 307;
+    public const int ClassRequired = (int)ErrorCode.LoginClassRequired;
 
     public static string Describe(int code) => code switch
     {
-        0 => "성공",
-        1 => "본문 파싱 실패",
-        300 => "이름과 비밀번호를 확인하세요(비었거나 너무 깁니다)",
-        301 => "비밀번호가 다릅니다",
-        302 => "서버가 DB에 접근하지 못했습니다",
-        303 => "이미 로그인한 연결입니다",
-        304 => "입장할 존 서버가 아직 붙지 않았습니다",
-        305 => "앞선 로그인을 처리하는 중입니다",
-        306 => "같은 계정의 앞선 접속이 아직 나가는 중입니다. 잠시 뒤 다시 시도하세요",
+        (int)ErrorCode.Success => "성공",
+        (int)ErrorCode.InvalidPayload => "본문 파싱 실패",
+        (int)ErrorCode.LoginInvalidInput => "이름과 비밀번호를 확인하세요(비었거나 너무 깁니다)",
+        (int)ErrorCode.LoginWrongPassword => "비밀번호가 다릅니다",
+        (int)ErrorCode.LoginDbFailure => "서버가 DB에 접근하지 못했습니다",
+        (int)ErrorCode.LoginAlreadyAuthenticated => "이미 로그인한 연결입니다",
+        (int)ErrorCode.LoginNoZoneAvailable => "입장할 존 서버가 아직 붙지 않았습니다",
+        (int)ErrorCode.LoginInProgress => "앞선 로그인을 처리하는 중입니다",
+        (int)ErrorCode.LoginPreviousSessionClosing => "같은 계정의 앞선 접속이 아직 나가는 중입니다. 잠시 뒤 다시 시도하세요",
         ClassRequired => "새 캐릭터입니다. 직업을 고르세요",
         _ => $"알 수 없는 오류({code})",
     };
@@ -750,11 +675,8 @@ public static class ErrorText
 ///                 x:[0,200)  x:[200,400)
 /// </code>
 /// </summary>
-public static class ZoneLayout
+public static partial class ZoneLayout
 {
-    /// <summary>서버 <c>AoiGrid::kCellSize</c>. 한 변은 이 배수여야 시야 칸이 존 경계에서 잘리지 않는다.</summary>
-    public const float AoiCellSize = 25.0f;
-
     private static Dictionary<uint, Zone> zones_ = [];
     private static uint[,] grid_ = new uint[0, 0];
 

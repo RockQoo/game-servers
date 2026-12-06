@@ -20,5 +20,7 @@
     <Compile Include="..\..\Client\Scripts\Net\LevelTable.cs" Link="Shared\LevelTable.cs" />
     <Compile Include="..\..\Client\Scripts\Net\SkillTable.cs" Link="Shared\SkillTable.cs" />
     <Compile Include="..\..\Client\Scripts\Net\SkillTracking.cs" Link="Shared\SkillTracking.cs" />
+    <!-- 생성 파일(원본 Schema/*.yml, scripts/codegen.ps1). 와일드카드라 yml 파일이 늘어도 여기는 그대로다. -->
+    <Compile Include="..\..\Client\Scripts\Net\Gen\*.cs" Link="Shared\Gen\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

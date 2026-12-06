@@ -1,0 +1,6 @@
+# expect: csClasses 에 없다
+consts:
+  - name: A
+    type: int32
+    value: 1
+    cs: K

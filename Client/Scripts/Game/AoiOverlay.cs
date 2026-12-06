@@ -16,8 +16,8 @@ namespace GameClient.Game;
 /// </summary>
 public partial class AoiOverlay : Node3D
 {
-    /// <summary>서버 <c>AoiGrid::kCellSize</c>.</summary>
-    public const float CellSize = 25f;
+    /// <summary>서버 <c>AoiGrid::kCellSize</c>(같은 원본 <see cref="ZoneLayout.AoiCellSize"/>).</summary>
+    public const float CellSize = ZoneLayout.AoiCellSize;
 
     private const int FarRadius = 2;      // 5x5
     private const float DashLength = 1.2f; // 서버 단위

@@ -42,6 +42,7 @@
     <ClCompile Include="AoiGridTest.cpp" />
     <ClCompile Include="BoundaryCombatTest.cpp" />
     <ClCompile Include="ClassTableTest.cpp" />
+    <ClCompile Include="CodeGenSnapshotTest.cpp" />
     <ClCompile Include="CombatTest.cpp" />
     <ClCompile Include="FarmingTest.cpp" />
     <ClCompile Include="GameDataTest.cpp" />

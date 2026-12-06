@@ -1,0 +1,8 @@
+# expect: 는 식별자가 아니다
+enums:
+  - name: EA
+    cs: EA
+    type: uint8
+    values:
+      - name: 1A
+        value: 1

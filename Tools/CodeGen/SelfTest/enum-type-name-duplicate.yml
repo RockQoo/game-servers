@@ -1,0 +1,14 @@
+# expect: C++ 이름 'EA' 이 겹친다
+enums:
+  - name: EA
+    cs: EA
+    type: uint8
+    values:
+      - name: A
+        value: 1
+  - name: EA
+    cs: EA
+    type: uint8
+    values:
+      - name: B
+        value: 2

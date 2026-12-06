@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Schema/*.yml(서버·클라이언트가 같이 쓰는 enum·상수의 원본)에서 C++(Server/Common/Gen)·C#(Client/Scripts/Net/Gen) 코드를 만든다.
+    실행: scripts/codegen.ps1 (만들기) / -check (다시 만들면 바뀌는지만 본다, QA) / -selftest (검사기 자체 시험, QA)
+    yml 파싱만 NuGet YamlDotNet 을 쓴다(처음 빌드 때 네트워크 필요).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>CodeGen</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+  </ItemGroup>
+</Project>

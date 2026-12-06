@@ -1,0 +1,11 @@
+# expect: 이 대역 C2Z
+enums:
+  - name: EA
+    cs: EA
+    type: uint16
+    groups:
+      - name: C2Z
+        range: [1, 999]
+        values:
+          - name: A
+            value: 1000

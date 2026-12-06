@@ -1,0 +1,7 @@
+# expect: 'cs' 가 없다
+enums:
+  - name: EA
+    type: uint8
+    values:
+      - name: A
+        value: 1

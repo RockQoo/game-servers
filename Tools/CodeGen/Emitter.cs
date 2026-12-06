@@ -1,0 +1,367 @@
+using System.Globalization;
+using System.Text;
+
+namespace CodeGen;
+
+/// <summary>생성 대상 하나(언어). <see cref="Dir"/>는 저장소 루트 기준, 이 폴더는 생성기가 통째로 맡는다(이름이 Gen 이어야 한다).</summary>
+public sealed record Target(string Dir, string Namespace);
+
+/// <summary>
+/// yml 파일 하나 → 언어마다 파일 하나(C++ <c>Gen/Enum.h</c>, C# <c>Gen/Enum.cs</c>). 출력은 결정적이다: yml 순서 그대로, 시각·절대 경로 같은
+/// 실행마다 바뀌는 값을 넣지 않는다. 줄끝은 CRLF(.gitattributes 가 Gen 폴더를 eol=crlf 로 고정), UTF-8 BOM 없음.
+/// </summary>
+public static class Emitter
+{
+    public const string NewLine = "\r\n";
+
+    private static string Header(SchemaFile file) =>
+        $"// 자동 생성 — 고치지 말 것, 원본: {file.RelPath}" + NewLine +
+        "// 고칠 때는 원본 yml 을 고치고 scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen)." + NewLine;
+
+    // ---- C++ ----
+
+    /// <param name="constFiles">상수 이름 → 그 상수가 있는 yml 의 출력 이름(다른 파일 상수를 식에서 쓰면 그 헤더를 include 한다).</param>
+    public static string Cpp(SchemaFile file, Target target, IReadOnlyDictionary<string, string> constFiles)
+    {
+        var w = new Writer();
+        w.Raw(Header(file));
+        w.Line("#pragma once");
+        w.Line();
+
+        var consts = file.Consts.Where(c => c.Cpp).ToList();
+        if (consts.Any(c => c.Type.IsSize))
+        {
+            w.Line("#include <cstddef>");
+        }
+
+        w.Line("#include <cstdint>");
+
+        var includes = new SortedSet<string>(file.CppIncludes, StringComparer.Ordinal);
+        foreach (var def in consts.Where(c => c.Expr is not null))
+        {
+            foreach (var name in Refs(def.Expr!))
+            {
+                if (constFiles.TryGetValue(name, out var output) && output != file.OutputName)
+                {
+                    includes.Add($"{target.Dir}/{output}.h");
+                }
+            }
+        }
+
+        if (includes.Count > 0)
+        {
+            w.Line();
+            foreach (var include in includes)
+            {
+                w.Line($"#include \"{include}\"");
+            }
+        }
+
+        w.Line();
+        w.Line($"namespace {target.Namespace}");
+        w.Line("{");
+        var first = true;
+        foreach (var def in file.Enums)
+        {
+            if (!first)
+            {
+                w.Line();
+            }
+
+            first = false;
+            CppEnum(w, def);
+        }
+
+        foreach (var def in consts)
+        {
+            if (!first)
+            {
+                w.Line();
+            }
+
+            first = false;
+            CppComment(w, 1, def.Doc);
+            var type = def.CppType ?? def.Type.Cpp;
+            var value = def.Expr is { } expr
+                ? Substitute(expr, name => "k" + name)
+                : Literal(def.Literal!, def.Type, cpp: true);
+            w.Line(1, def.CppType is null
+                ? $"inline constexpr {type} {def.CppName} = {value};"
+                : $"inline constexpr {type} {def.CppName}{{{value}}};");
+        }
+
+        w.Line("}");
+
+        var usings = file.Enums.Where(e => e.CppGlobalUsing).ToList();
+        if (usings.Count > 0)
+        {
+            w.Line();
+            w.Line($"// `{target.Namespace}::` 없이 바로 쓰기 위한 전역 노출. enum class 라 열거자는 여전히 타입 이름으로 한정한다.");
+            foreach (var def in usings)
+            {
+                w.Line($"using {target.Namespace}::{def.Name};");
+            }
+        }
+
+        return w.ToString();
+    }
+
+    private static void CppEnum(Writer w, EnumDef def)
+    {
+        CppComment(w, 1, def.Doc);
+        w.Line(1, $"enum class {def.Name} : {def.Type.Cpp}");
+        w.Line(1, "{");
+        var firstGroup = true;
+        foreach (var group in def.Groups)
+        {
+            if (!firstGroup)
+            {
+                w.Line();
+            }
+
+            firstGroup = false;
+            if (GroupTitle(group) is { } title)
+            {
+                w.Line(2, title);
+            }
+
+            CppComment(w, 2, group.Doc);
+            foreach (var value in group.Values)
+            {
+                CppComment(w, 2, value.Doc);
+                w.Line(2, $"{value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: true)},");
+            }
+        }
+
+        if (ReservedLine(def) is { } reserved)
+        {
+            w.Line();
+            w.Line(2, reserved);
+        }
+
+        w.Line(1, "};");
+    }
+
+    private static void CppComment(Writer w, int indent, string? doc)
+    {
+        foreach (var line in DocLines(doc))
+        {
+            w.Line(indent, line.Length == 0 ? "//" : "// " + line);
+        }
+    }
+
+    // ---- C# ----
+
+    public static string Cs(SchemaFile file, Target target, IReadOnlyDictionary<string, CsClassDef> classes,
+                            IReadOnlyDictionary<string, ConstDef> allConsts)
+    {
+        var w = new Writer();
+        w.Raw(Header(file));
+        w.Line($"namespace {target.Namespace};");
+        var any = false;
+
+        foreach (var def in file.Enums.Where(e => e.CsName is not null))
+        {
+            w.Line();
+            any = true;
+            if (def.CsConsts)
+            {
+                CsConstEnum(w, def);
+            }
+            else
+            {
+                CsEnum(w, def);
+            }
+        }
+
+        var consts = file.Consts.Where(c => c.Cs).ToList();
+        foreach (var className in consts.Select(c => c.CsClass!).Distinct())
+        {
+            w.Line();
+            any = true;
+            var cls = classes[className];
+            CsDoc(w, 0, cls.Doc);
+            w.Line(cls.IsStatic ? $"public static partial class {className}" : $"public partial class {className}");
+            w.Line("{");
+            var first = true;
+            foreach (var def in consts.Where(c => c.CsClass == className))
+            {
+                if (!first)
+                {
+                    w.Line();
+                }
+
+                first = false;
+                CsDoc(w, 1, def.Doc);
+                var value = def.Expr is { } expr
+                    ? Substitute(expr, name => allConsts[name].CsQualified)
+                    : Literal(def.Literal!, def.Type, cpp: false);
+                w.Line(1, $"public const {def.Type.Cs} {def.CsName} = {value};");
+            }
+
+            w.Line("}");
+        }
+
+        return any ? w.ToString() : "";
+    }
+
+    private static void CsEnum(Writer w, EnumDef def)
+    {
+        CsDoc(w, 0, def.Doc);
+        w.Line($"public enum {def.CsName} : {def.Type.Cs}");
+        w.Line("{");
+        var firstGroup = true;
+        foreach (var group in def.Groups.Where(g => g.Cs))
+        {
+            var values = group.Values.Where(v => v.Cs).ToList();
+            if (values.Count == 0)
+            {
+                continue;
+            }
+
+            if (!firstGroup)
+            {
+                w.Line();
+            }
+
+            firstGroup = false;
+            if (GroupTitle(group) is { } title)
+            {
+                w.Line(1, title);
+            }
+
+            foreach (var line in DocLines(group.Doc))
+            {
+                w.Line(1, line.Length == 0 ? "//" : "// " + line);
+            }
+
+            foreach (var value in values)
+            {
+                CsDoc(w, 1, value.Doc);
+                w.Line(1, $"{value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: false)},");
+            }
+        }
+
+        if (ReservedLine(def) is { } reserved)
+        {
+            w.Line();
+            w.Line(1, reserved);
+        }
+
+        w.Line("}");
+    }
+
+    /// <summary>csConsts: C# 에서 enum 대신 static partial class 의 상수(와이어 값을 정수 그대로 다루는 쪽, 예: TaskKinds).</summary>
+    private static void CsConstEnum(Writer w, EnumDef def)
+    {
+        w.Line($"// {def.Name}(Schema 열거형)의 값. 손 코드 쪽 partial 클래스가 본문 해석 함수를 가진다.");
+        w.Line($"public static partial class {def.CsName}");
+        w.Line("{");
+        var first = true;
+        foreach (var value in def.Groups.Where(g => g.Cs).SelectMany(g => g.Values).Where(v => v.Cs))
+        {
+            if (!first && value.Doc is not null)
+            {
+                w.Line();
+            }
+
+            first = false;
+            CsDoc(w, 1, value.Doc);
+            w.Line(1, $"public const {def.Type.Cs} {value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: false)};");
+        }
+
+        w.Line("}");
+    }
+
+    private static void CsDoc(Writer w, int indent, string? doc)
+    {
+        var lines = DocLines(doc).Select(EscapeXml).ToList();
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        if (lines.Count == 1)
+        {
+            w.Line(indent, $"/// <summary>{lines[0]}</summary>");
+            return;
+        }
+
+        w.Line(indent, "/// <summary>");
+        foreach (var line in lines)
+        {
+            w.Line(indent, line.Length == 0 ? "///" : "/// " + line);
+        }
+
+        w.Line(indent, "/// </summary>");
+    }
+
+    private static string EscapeXml(string text) => text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+    // ---- 공통 ----
+
+    private static string? GroupTitle(GroupDef group) => group.Name is null
+        ? null
+        : group.Range is { } r ? $"// ---- {group.Name} ({r.Min} ~ {r.Max}) ----" : $"// ---- {group.Name} ----";
+
+    private static string? ReservedLine(EnumDef def) => def.Reserved.Count == 0
+        ? null
+        : $"// 예약(쓰지 않는 값, 재사용 금지): {string.Join(", ", def.Reserved.Select(r => r.Value).Order())}";
+
+    private static IEnumerable<string> DocLines(string? doc)
+    {
+        if (string.IsNullOrWhiteSpace(doc))
+        {
+            return [];
+        }
+
+        return doc.Replace("\r\n", "\n").TrimEnd().Split('\n').Select(line => line.TrimEnd());
+    }
+
+    public static IEnumerable<string> Refs(string expr) =>
+        Validator.ExprRef().Matches(expr).Select(match => match.Groups[1].Value);
+
+    private static string Substitute(string expr, Func<string, string> name) =>
+        Validator.ExprRef().Replace(expr, match => name(match.Groups[1].Value));
+
+    private static string Literal(string literal, TypeInfo type, bool cpp)
+    {
+        if (!type.IsInteger)
+        {
+            var number = (float)double.Parse(literal, NumberStyles.Float, CultureInfo.InvariantCulture);
+            var text = number.ToString("R", CultureInfo.InvariantCulture);
+            if (!text.Contains('.') && !text.Contains('E'))
+            {
+                text += ".0";
+            }
+
+            return text + "f";
+        }
+
+        var hex = literal.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+        var value = hex ? Convert.ToInt64(literal[2..], 16) : long.Parse(literal, CultureInfo.InvariantCulture);
+        return IntLiteral(value, hex, hex ? literal.Length - 2 : 0, type, cpp);
+    }
+
+    private static string IntLiteral(long value, bool hex, int digits, TypeInfo type, bool cpp)
+    {
+        var text = hex && value >= 0
+            ? "0x" + value.ToString("X" + digits, CultureInfo.InvariantCulture)
+            : value.ToString(CultureInfo.InvariantCulture);
+        // C++ 은 int 범위를 넘는 리터럴이 long long 이 되도록 접미사를 붙인다(int64 상수).
+        return cpp && type.Name == "int64" && (value > int.MaxValue || value < int.MinValue) ? text + "LL" : text;
+    }
+
+    private sealed class Writer
+    {
+        private readonly StringBuilder _text = new();
+
+        public void Raw(string text) => _text.Append(text);
+
+        public void Line(string text = "") => _text.Append(text).Append(NewLine);
+
+        public void Line(int indent, string text) => Line(new string(' ', indent * 4) + text);
+
+        public override string ToString() => _text.ToString();
+    }
+}

@@ -114,6 +114,8 @@
   <ItemGroup>
     <ClCompile Include="Src\Common.cpp" />
   </ItemGroup>
+  <!-- 생성 헤더(Gen/**, 원본 Schema/*.yml)는 와일드카드로 가져온다. 생성기가 이 파일을 고치지 않게. -->
+  <Import Project="CommonGen.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

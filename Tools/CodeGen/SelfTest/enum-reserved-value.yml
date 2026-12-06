@@ -1,0 +1,9 @@
+# expect: 은 예약값이다
+enums:
+  - name: EA
+    cs: EA
+    type: uint16
+    reserved: [1005]
+    values:
+      - name: A
+        value: 1005

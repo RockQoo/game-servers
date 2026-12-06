@@ -1,0 +1,10 @@
+# expect: 과 겹친다(일부러면 alias: true)
+enums:
+  - name: EA
+    cs: EA
+    type: uint8
+    values:
+      - name: A
+        value: 1
+      - name: B
+        value: 1

@@ -1,0 +1,12 @@
+# expect: C# 이름 'K.A' 이 겹친다
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: int32
+    value: 1
+    cs: K
+  - name: B
+    type: int32
+    value: 2
+    cs: K.A

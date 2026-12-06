@@ -1418,16 +1418,16 @@ public partial class WorldScreen : Node, IPacketScreen
         $"skillNotifies={skillNotifies_} myCastsCanceled={myCastsCanceled_} othersAttacks={othersAttacks_} warned={warnedAttacks_} " +
         $"leadMs={(warnedAttacks_ > 0 ? leadSumMs_ / warnedAttacks_ : 0):F0}";
 
-    /// <summary>서버 <c>Common::EAttackReject</c>.</summary>
+    /// <summary>서버 <c>Common::EAttackReject</c>(생성된 <see cref="AttackReject"/>). 요약 줄의 이름이라 바꾸지 않는다.</summary>
     private static string RejectName(byte reason) => reason switch
     {
-        1 => "skill",
-        2 => "attackerDead",
-        3 => "noTarget",
-        4 => "targetDead",
-        5 => "range",
-        6 => "cooldown",
-        7 => "casting",
+        (byte)AttackReject.UnknownSkill => "skill",
+        (byte)AttackReject.AttackerDead => "attackerDead",
+        (byte)AttackReject.NoTarget => "noTarget",
+        (byte)AttackReject.TargetDead => "targetDead",
+        (byte)AttackReject.OutOfRange => "range",
+        (byte)AttackReject.Cooldown => "cooldown",
+        (byte)AttackReject.Casting => "casting",
         _ => $"#{reason}",
     };
 

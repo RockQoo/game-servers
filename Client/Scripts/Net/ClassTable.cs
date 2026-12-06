@@ -1,13 +1,6 @@
 namespace GameClient.Net;
 
-/// <summary>서버 <c>Common::ECharacterClass</c>. 로그인 패킷·DB(<c>players.class_id</c>)·플레이어 출현의 variant 에 실린다.</summary>
-public enum CharacterClass : byte
-{
-    /// <summary>로그인 요청에서 "고르지 않았다". 없는 이름이면 서버가 <see cref="ErrorText.ClassRequired"/>로 고르라고 답한다.</summary>
-    None = 0,
-    Knight = 1,
-    Mage = 2,
-}
+// CharacterClass(서버 Common::ECharacterClass)와 MaxMoveSpeed·MaxSkills 는 Schema/enum.yml·const.yml 에서 생성된다(Gen/).
 
 /// <summary>
 /// 직업 한 줄(classes.csv). <c>GameData.Instance.Get&lt;ClassSpec&gt;(id)</c>. 기술은 skills.csv id 로 적고(skills 열 "1|2|3"),
@@ -31,15 +24,9 @@ public readonly record struct ClassSpec(
 /// <item><see cref="PostLoad"/>: 표 사이·밖과 맞춰 보기 -- 기술 id 가 skills.csv 에 있나(수치를 채운다), 모델 파일이 있나(클라이언트만)</item>
 /// </list>
 /// </summary>
-public sealed class ClassTable
+public sealed partial class ClassTable
 {
-    /// <summary>서버 <c>Common::kMaxPlayerMoveSpeed</c>(경계 너머 사거리 여유의 전제).</summary>
-    public const float MaxMoveSpeed = 30f;
-
-    /// <summary>서버 <c>Common::kMaxClassSkills</c>.</summary>
-    public const int MaxSkills = 4;
-
-    // 서버 Common::kClassKeys 와 같은 목록. 직업을 늘릴 때 같이 고칠 곳(서버 코드·csv·DB CHECK·여기)은 Server/Common/Src/CharacterClass.h 맨 위.
+    // 서버 Common::kClassKeys 와 같은 목록. 직업을 늘릴 때 같이 고칠 곳(Schema/enum.yml·서버 코드·csv·DB CHECK·여기)은 Server/Common/Src/CharacterClass.h 맨 위.
     private static readonly Dictionary<CharacterClass, string> Keys = new()
     {
         [CharacterClass.Knight] = "knight",
