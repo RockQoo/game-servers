@@ -84,6 +84,23 @@ namespace
         EXPECT_EQ(value.Prev(), 100);
     }
 
+    // New 는 rvalue 짝에서만 꺼내 옮길 수 있다(재리뷰 C1-05 -- World MailCache::Apply 가 읽은 우편을 복사하지 않고 캐시로 옮긴다).
+    template <typename TPaired>
+    concept CanTakeNew = requires(TPaired&& paired) { std::forward<TPaired>(paired).TakeNew(); };
+    static_assert(CanTakeNew<Paired<std::string>&&>);
+    static_assert(!CanTakeNew<Paired<std::string>&>, "이름 있는 짝에서는 꺼낼 수 없다(std::move 가 드러나야 한다)");
+    static_assert(!CanTakeNew<const Paired<std::string>&&>, "const 짝에서는 꺼낼 수 없다");
+
+    TEST(PairedTest, TakeNewMovesWithoutCopy)
+    {
+        std::string text(1000, 'B');
+        const auto* const buffer = text.data();
+        Paired<std::string> value(std::move(text), std::string{});
+        const auto taken = std::move(value).TakeNew();
+        EXPECT_EQ(taken.size(), 1000u);
+        EXPECT_EQ(taken.data(), buffer) << "같은 버퍼 = 복사하지 않고 옮겼다";
+    }
+
     // 본문 = New 다음 Prev(같은 타입 두 개). 같은 타입 두 번으로 읽으면 그대로 나온다.
     TEST(PairedTaskTest, WritesNewThenPrev)
     {

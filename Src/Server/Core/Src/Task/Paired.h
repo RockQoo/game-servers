@@ -29,6 +29,10 @@ namespace Core
         [[nodiscard]] const T& New() const noexcept { return _new; }
         [[nodiscard]] const T& Prev() const noexcept { return _prev; }
 
+        // 다 쓴 짝에서 New 를 꺼내 옮긴다(rvalue 에서만: `std::move(paired).TakeNew()`). 읽은 값을 캐시에 넣을 때 복사를 피한다.
+        // 짝을 바꾸는 길이 아니다 -- 꺼낸 뒤의 짝은 쓰지 않는다.
+        [[nodiscard]] T TakeNew() && { return std::move(_new); }
+
     private:
         T _new;
         T _prev;

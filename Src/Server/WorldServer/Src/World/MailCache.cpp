@@ -50,9 +50,16 @@ bool MailCache::Verify(const Common::TaskRecord& task) const
 
     case Common::ETaskType::MailDel:
         {
-            // 삭제의 New 는 빈 값("그 우편이 없어졌다"), Prev 는 지워진 원본이다 -- 캐시에 없으면 없는 것을 지운 것이다.
+            // 삭제의 New 는 빈 값("그 우편이 없어졌다"), Prev 는 지워진 원본 전체다 -- 캐시의 그 우편과 통째로 같아야 한다
+            // (없으면 없는 것을 지운 것, 제목·본문·시각이 다르면 존과 World 가 어긋난 것이다. 존은 이 Prev 로 되돌린다).
             const auto mail = Common::ReadTask<Common::MailDelTask>(task);
-            return mail && !mail->New().IsValid() && _mails.contains(mail->Prev().mailId);
+            if (!mail || mail->New().IsValid())
+            {
+                return false;
+            }
+
+            const auto it = _mails.find(mail->Prev().mailId);
+            return it != _mails.end() && it->second == mail->Prev();
         }
 
     default:
@@ -65,14 +72,15 @@ void MailCache::Apply(const Common::TaskRecord& task, const Common::PlayerId pla
     switch (static_cast<Common::ETaskType>(task.kind))
     {
     case Common::ETaskType::MailAdd:
-        if (const auto mail = Common::ReadTask<Common::MailAddTask>(task))
+        if (auto mail = Common::ReadTask<Common::MailAddTask>(task))
         {
             // mailId 는 존이 이미 확정한 RUID 다 -- DB 의 IDENTITY 를 기다리지 않으므로
-            // 클라이언트는 벌써 이 id 로 우편을 들고 있다.
-            const auto& info = mail->New();
+            // 클라이언트는 벌써 이 id 로 우편을 들고 있다. 읽은 우편은 DB 명령에 값을 복사한 뒤 캐시로 옮긴다(본문 복사 한 번 줄임).
+            auto info = std::move(*mail).TakeNew();
             commands.push_back(Core::DbCommand{"dbo.usp_mails_upsert",
                 {info.mailId.Value(), playerId.Value(), info.title, info.body, info.sendUt, info.endUt}});
-            _mails.insert_or_assign(info.mailId, info);
+            const auto mailId = info.mailId;
+            _mails.insert_or_assign(mailId, std::move(info));
         }
         break;
 

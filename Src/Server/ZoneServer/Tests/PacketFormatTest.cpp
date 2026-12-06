@@ -399,6 +399,17 @@ namespace
         EXPECT_EQ(ReadTask<ItemCountTask>(longRecord).error(), ETaskReadError::TrailingBytes) << "남는 바이트도 실패";
     }
 
+    // 본문 쓰기가 실패하면(문자열 uint16 상한 초과) 잘린 바이트를 싣지 않고 빈 본문으로 둔다 -- ToBytes 와 같은 처리(재리뷰 C1-01).
+    // 받는 쪽(World ReadTask)은 빈 본문을 Malformed 로 거절한다. 실패는 MakeTaskRecord 가 Error 로그(Kind)로 남긴다.
+    TEST(PacketFormatTest, MakeTaskRecordDropsBodyWhenWriteFails)
+    {
+        const MailInfo tooLong{MailId{1}, std::string(70000, 'T'), "b", 1, 2};
+        const auto record = MakeTaskRecord(MailAddTask(tooLong, MailInfo::kEmpty));
+        EXPECT_EQ(record.kind, static_cast<uint16_t>(ETaskType::MailAdd));
+        EXPECT_TRUE(record.payload.empty()) << "잘린 본문을 싣지 않는다";
+        EXPECT_EQ(ReadTask<MailAddTask>(record).error(), ETaskReadError::Malformed);
+    }
+
     // 우편 태스크 상한(ContentLimit.h): 둘 다 꽉 찬 우편 태스크를 kMaxMailTasksPerUnitOfWork 개 실어도 World 보고·클라이언트 통지가
     // 사람 단위 봉투 안에서 한 프레임에 든다. 한 통 더면 넘는다(그래서 나눠 보낸다).
     TEST(PacketFormatTest, MailTaskLimitFitsOneFrame)

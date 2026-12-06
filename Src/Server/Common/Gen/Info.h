@@ -43,6 +43,8 @@ namespace Common
 
         SERIALIZE_FIELDS(mailId, title, body, sendUt, endUt)
 
+        [[nodiscard]] constexpr bool operator==(const MailInfo&) const noexcept = default;
+
         // 기본 생성 = "값 없음"(mailId 가 0).
         [[nodiscard]] bool IsValid() const noexcept { return mailId.IsValid(); }
     };

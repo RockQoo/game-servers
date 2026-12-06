@@ -18,7 +18,7 @@ MMORPG 서버를 프로세스 세 종류(Gateway / World / Zone)로 단순화하
 | | |
 |---|---|
 | **언어 / 빌드** | C++23(`/std:c++23preview`), MSVC v145, x64 전용, `.vcxproj` |
-| **규모** | C++ 소스 276개(생성 코드 포함) + 테스트 49개. 정적 라이브러리 2(Core, Common) + 서버 실행 파일 3 + 테스트 실행 파일 12 |
+| **규모** | C++ 소스 276개(생성 코드 포함) + 테스트 51개. 정적 라이브러리 2(Core, Common) + 서버 실행 파일 3 + 테스트 실행 파일 12 |
 | **외부 의존성** | 서버 없음. 네트워크는 IOCP 직접 구현, DB는 SQL Server(ODBC). 테스트만 gtest(vcpkg) |
 | **함께 넣은 것** | DB 스키마·저장 프로시저(`Src/Server/Sql/`), 서버 확인용 Godot 클라이언트(`Src/Client/`), 부하 봇(`Tools/StressBot/`), 서버·클라이언트 공용 정의 코드 생성기(`Shared/Schema/` → `Tools/CodeGen/`), 문제 해결 기록(`Docs/`) |
 
@@ -49,7 +49,7 @@ Client ──▶ GatewayServer ──▶ WorldServer ──▶ ZoneServer
 |---|---|---|
 | **Gateway** | 클라이언트 접속을 받아 World로 중계. 게임 로직 없음 | I/O 2 |
 | **World** | 로그인, "누가 어느 존·채널에 있나" 관리, 존 이동 결정, 고스트 중계, DB 관문 | I/O 2 · Basic 8 · Db 4 · Timer 1 |
-| **Zone** | 존과 플레이어의 권위 상태(이동, 전투, 몬스터, 룻, 우편, 재화) | I/O 2 · LB 2 · Basic 8 · Tick(존마다 1) · Broadcast 4 · Timer 1 |
+| **Zone** | 존과 플레이어의 권위 상태(이동, 전투, 몬스터, 룻, 우편, 재화, 가방, 레벨) | I/O 2 · LB 2 · Basic 8 · Tick(존마다 1) · Broadcast 4 · Timer 1 |
 
 Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니다.
 
@@ -76,9 +76,9 @@ Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니�
 | `Pipeline` | 레인. `LaneSet`(스레드 하나 + 큐 하나를 N개), `ownerId` → 레인 배정(`LaneIndexOf`), `MessageProcessor`/`MessageProducer` | 8 |
 | `Packet` | `PacketHeader`·`PacketFramer`(스트림 자르기), `ByteWriter`/`ByteReader` + `SERIALIZE_FIELDS`(필드만 적으면 읽고 쓰기), `PacketDispatcher`(id → 핸들러, 문맥 구조체 전달) | 53 |
 | `Task` | `UnitOfWork`(변경 Task 기록, 실패 시 역순 되돌리기), `ITask`, `PairedTask`(모든 Task 본문 = 값 구조체 New + Prev) | 7 |
-| `Db` | ODBC `DbConnectionPool`(풀이 커넥션 소유), `DbCommand`(저장 프로시저 호출·결과 집합), `DbException`(재시도 판단) | 18 |
+| `Db` | ODBC `DbConnectionPool`(풀이 커넥션 소유), `DbCommand`(저장 프로시저 호출·결과 집합), `DbException`(재시도 판단), `AutoSpCommands`(SP를 모았다가 스코프 끝에 DB 레인으로 한 번에 넘김) | 18 |
 | `Sync` | `RwLocked<T>`: 값과 `shared_mutex`를 묶어 잠그지 않고는 못 만지게 하는 래퍼 | 15 |
-| `Base` | `RUID`(서버가 정하는 전역 유일 id), `StrongId`, 설정 파일, UTF-8 검사, 크래시 덤프 | 32 |
+| `Base` | `RUID`(서버가 정하는 전역 유일 id), `StrongId`, 설정 파일, CSV 읽기(`CsvFile`), UTF-8 검사, 크래시 덤프 | 32 |
 | `Timer` | 고해상도 대기 타이머(`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION`) 기반 반복 타이머 | 9 |
 | `Log` | 비동기 로거(카테고리·레벨, 키-값 필드) | 6 |
 | `Metrics` | 지연 히스토그램(p50·p99), 구간 타이머 | 9 |
@@ -107,6 +107,7 @@ Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니�
 
 - BASIC은 요청을 기록만 하고, TICK이 위치를 확정합니다. 이동 통지는 입력마다가 아니라 **틱 끝에 받는 사람마다 한 통**으로 모아 나갑니다.
 - 유닛 틱은 `std::execution::par`로 병렬로 돕니다. 유닛은 **컴포넌트**(`MoveComponent`, `CombatComponent`, `MonsterAiComponent`)를 고정 칸 배열로 갖고, 칸마다 `RwLocked` 하나라 유닛 전체 잠금이 없습니다.
+- 플레이어 콘텐츠(우편함·지갑·가방·레벨)도 같은 모양의 **모델 칸**(`EPlayerModel`)에 둡니다. 여러 레인이 만지는 모델(우편함: BASIC 요청 + TICK 만료)만 `RwLocked`로 담고, 나머지는 그 사람 BASIC 레인 전용이라 잠금이 없습니다. 콘텐츠마다 파일 하나(`PlayerMail`·`PlayerBag` 등)가 패킷 등록·입장·틱·되돌리기를 갖고, 부르는 곳은 `PlayerContents.cpp` 하나입니다.
 - 전투는 두 단계입니다. 1단계 `Request`(공격자의 레인)가 생존·대상·사거리·쿨다운을 보고 큐에 넣고, 2단계 `Resolve`(존 틱, 한 스레드)가 HP를 깎습니다. 플레이어와 몬스터가 같은 길을 씁니다.
 
 ### 3. 네트워크: I/O 스레드마다 완료 포트 하나
@@ -127,7 +128,8 @@ IOCP 위에 직접 만들었습니다(`Src/Server/Core/Src/Network`). 레인과 
 
 ### 4. 변경은 UnitOfWork로 기록하고, 실패하면 역순으로 되돌린다
 
-모델(우편함, 지갑, 가방)의 메모리를 바꾸면 그 변경을 반드시 UnitOfWork에 Task로 남깁니다. **UnitOfWork 하나 = DB 트랜잭션 하나**입니다.
+모델(우편함, 지갑, 가방, 레벨)의 메모리를 바꾸면 그 변경을 반드시 UnitOfWork에 Task로 남깁니다. **UnitOfWork 하나 = DB 트랜잭션 하나**입니다.
+Task 본문은 모든 종류가 같은 모양으로, 값 구조체의 새 값과 이전 값 한 쌍입니다(`PairedTask`, 종류마다 값 구조체는 `Shared/Schema/task.yml`에서 정함).
 우편 구매처럼 모델 두 개에 걸친 변경이 중간에 실패하면 남긴 Task를 역순으로 되돌립니다. 커밋을 깜빡할 수 없게 소멸자가 처리합니다.
 Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이 저장 프로시저 호출을 트랜잭션 하나로 실행합니다.
 
@@ -163,12 +165,14 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 ![존 1과 존 2 경계에 선 모습](Docs/img/zone-boundary.png)
 
 *존 1(왼쪽)에 선 내 캐릭터 화면입니다. 하늘색 세로선이 존 경계이고, 오른쪽은 다른 존(같은 ZoneServer 프로세스의 존 2)입니다.
-이름 앞에 `[존 2]`가 붙은 플레이어·몬스터가 고스트입니다. 바닥 색칸은 F3 시야 격자(가운데 내 칸, 노랑 Near 3x3, 파랑 Far 5x5)입니다.*
+이름 앞에 `[존 2]`가 붙은 플레이어·몬스터가 고스트입니다. 바닥 색칸은 F3 시야 격자(가운데 내 칸, 노랑 Near 3x3, 파랑 Far 5x5)입니다.
+경계 양쪽의 `테스트 몹`은 경계 너머 타격을 확인하려고 세운 죽지 않는 몬스터입니다.*
 
 존마다 따로 돌아 경계 바로 옆에서도 옆 존이 보이지 않던 것을 고쳤습니다. 경계에서 50(시야 반경) 안의 유닛을 틱마다
 상태 그대로 묶어 **World를 거쳐** 옆 존에 보내고, 받는 존은 `GhostUnit`으로 자기 격자에 넣습니다. 그러면 7의 통지가 그대로 흘러
 클라이언트는 따로 할 일이 없습니다. 존을 건너는 순간에는 고스트를 진짜 유닛으로 바꿔 끼워(`AoiGrid::Replace`) 깜빡임이 없습니다.
 한 PC에서 지연은 평균 0.11ms, p99 0.3~0.4ms입니다.
+고스트도 때릴 수 있습니다. 타격은 HP를 깎지 않고 다음 고스트 묶음에 실려 원래 존으로 가고, 판정과 HP는 원래 존이 정합니다(`PendingHit::ERoute::Outgoing`).
 
 ### 9. 채널
 
@@ -185,8 +189,8 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 | 이동 | BASIC이 요청을 기록하고, 존 틱(50ms)이 위치 확정·경계 판정 후 시야 안 사람에게 한 통씩 | `C2ZMove` → `Z2CMoveNotify`(목록) |
 | 존 이동(핸드오프) | 경계를 넘으면 존 → World → 새 존. 클라이언트는 새 zoneId만 통지받습니다 | `Z2WZoneTransfer` → `W2ZEnterZone` + `W2ZLeaveZone` |
 | 경계 너머 보이기 | 경계 띠 안의 유닛을 World 경유로 옆 존에 복제 | `Z2WGhostSync` → `W2ZGhostSync` |
-| 전투 · 몬스터 | 직업마다 기술 1~4개(한 대상·원·부채꼴·직선, 시전·투사체), 경계 너머 고스트도 때림. 몬스터 9종(행동 트리, 보스 광역)이 쫓고 때림. 죽으면 3초 뒤 사라지고 5초 뒤 새로 생김. 처치 경험치로 레벨 업 | `C2ZAttack` → `Z2CAttackNotify`, `Z2CSkillNotify`, `Z2CRespawnNotify`, `Z2CLevelUpNotify` |
-| 룻 · 가방 | 몬스터가 골드와 아이템을 떨어뜨리고, 주우면 지갑·가방에 넣고 DB에 저장. 한 명만 줍게 룻 칸 잠금으로 판정 | `C2ZPickup` → `Z2CTaskResult` |
+| 전투 · 몬스터 | 직업마다 기술 1~4개(한 대상·원·부채꼴·직선, 시전·투사체, 키 4 반사 처치 = 켜진 동안 때린 몬스터가 죽음), 경계 너머 고스트도 때림. 몬스터 9종(행동 트리, 보스 광역)이 쫓고 때림. 죽으면 3초 뒤 사라지고 5초 뒤 새로 생김. 처치 경험치로 레벨 업 | `C2ZAttack` → `Z2CAttackNotify`, `Z2CSkillNotify`, `Z2CRespawnNotify`, `Z2CLevelUpNotify` |
+| 룻 · 가방 | 몬스터가 골드와 아이템을 떨어뜨리고, 주우면 지갑·가방에 넣고 DB에 저장. 한 명만 줍게 룻 칸 잠금으로 판정. 처치하면 줍지 않아도 처치자에게 바로 넣음(줍기와 같은 길, `loot.kill_grant`) | `C2ZPickup` → `Z2CTaskResult` |
 | 우편 추가 · 삭제 · 만료 | 존이 메모리를 바꾸고 UnitOfWork로 World에 올리면, World가 캐시에 반영하고 DB에 씁니다 | `C2ZMailAdd`, `C2ZMailDel` → `Z2CTaskResult` |
 | 우편 구매(재화 차감) | 우편 지급과 골드 차감이 한 트랜잭션. 잔액이 모자라면 먼저 넣은 우편을 역순으로 되돌립니다 | `C2ZMailBuy` |
 | 채팅 | 같은 존 전원 | `C2ZChat` → `Z2CChatNotify` |
@@ -233,7 +237,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 | 1 | [IoWorker.cpp](Src/Server/Core/Src/Network/IoWorker.cpp), [Session.cpp](Src/Server/Core/Src/Network/Session.cpp) | 워커마다 완료 포트 하나, 세션 어피니티, 송신 묶기 |
 | 2 | [Pipeline/Types.h](Src/Server/Core/Src/Pipeline/Types.h) (`LaneIndexOf`), [LaneSet.h](Src/Server/Core/Src/Pipeline/LaneSet.h) | `ownerId` → 레인 배정 |
 | 3 | [Task/UnitOfWork.h](Src/Server/Core/Src/Task/UnitOfWork.h), [MailModel.cpp](Src/Server/ZoneServer/Src/Player/MailModel.cpp) | 변경 기록과 역순 롤백, 모델이 Task를 남기는 방식 |
-| 4 | [UnitContainer.cpp](Src/Server/ZoneServer/Src/Unit/UnitContainer.cpp), [Unit.h](Src/Server/ZoneServer/Src/Unit/Unit.h) | 병렬 틱, 컴포넌트 칸 |
+| 4 | [UnitContainer.cpp](Src/Server/ZoneServer/Src/Unit/UnitContainer.cpp), [Unit.h](Src/Server/ZoneServer/Src/Unit/Unit.h), [PlayerContents.cpp](Src/Server/ZoneServer/Src/Player/PlayerContents.cpp) | 병렬 틱, 컴포넌트 칸, 플레이어 모델 칸과 콘텐츠 파일 |
 | 5 | [Zone.cpp](Src/Server/ZoneServer/Src/Zone/Zone.cpp) (`UpdateAoi`), [AoiGrid.cpp](Src/Server/ZoneServer/Src/Zone/AoiGrid.cpp) | 시야 Near/Far, 틱 끝 통지 묶기, 고스트 |
 | 6 | [CombatResolver.cpp](Src/Server/ZoneServer/Src/Zone/CombatResolver.cpp) | 전투 2단계 |
 | 7 | [WorldServer BasicProcessor.cpp](Src/Server/WorldServer/Src/Processor/BasicProcessor.cpp), [ZoneRegistry.cpp](Src/Server/WorldServer/Src/World/ZoneRegistry.cpp) | 존 이동 결정, 채널, 고스트 중계 |
@@ -263,13 +267,13 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 | `Src/Server/Common` | 서버들이 공유하는 계약: 패킷, id, 에러 코드, 콘텐츠 상한, 전투 수치. 클라이언트와 같아야 하는 패킷·id·enum·상수는 `Gen/`(생성물, 손으로 고치지 않음) |
 | `Src/Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개. 콘텐츠 테스트 `WorldServer/Tests`, `ZoneServer/Tests`. 데이터 테이블 읽기는 `ZoneServer/Src/Data/`(생성물 `Gen/`) |
 | `Src/Server/Sql` | 게임 DB(`game_db`) 테이블·저장 프로시저, 개발용 시드, 준비 스크립트. 설계는 [Src/Server/Sql/README.md](Src/Server/Sql/README.md) |
-| `Src/Server/Config` | 서버 설정(스레드 수, 포트, 틱 주기, 시야, 고스트). 빌드할 때 실행 파일 옆으로 복사됩니다 |
+| `Src/Server/Config` | 서버 설정(스레드 수, 포트, 틱 주기, 시야, 고스트, 처치 즉시 지급). 빌드할 때 실행 파일 옆으로 복사됩니다 |
 | `Src/Client` | 서버 확인용 Godot 4.7(.NET) 클라이언트 |
 | `Shared/Schema` | 서버(C++)와 클라이언트·봇(C#)이 같이 쓰는 패킷·id·enum·상수·데이터 테이블 선언의 원본 yml. `Scripts\codegen.ps1`로 `Src/Server/Common/Gen/`·`Src/Server/ZoneServer/Src/Data/Gen/`·`Src/Client/Scripts/Net/Gen/`을 다시 만듭니다 |
 | `Shared/Data` | 데이터 테이블 csv(존·몬스터·스폰·직업·기술·레벨). 서버와 클라이언트·봇이 같은 파일을 읽습니다 |
-| `Scripts` | 서버 실행·종료, 코드 생성(`codegen.ps1`), 기본 QA(`qa.ps1`) |
+| `Scripts` | 서버 실행·종료, 코드 생성(`codegen.ps1`), 기본 QA(`qa.ps1`), 교착 위험 잠금 모양 검사(`check-locks.mjs`) |
 | `Tools/StressBot` | 부하 봇(.NET 콘솔)과 벤치 스크립트 |
-| `Tools/CodeGen` | `Shared/Schema/*.yml` → C++·C# 코드 생성기(.NET 콘솔). 이름·값 중복, 타입 범위, 예약값, 목록·문자열 상한, 상한대로 채운 본문이 한 프레임(8KB)에 드는지를 검사합니다. 패킷마다 같은 샘플을 두 언어로 직렬화해 바이트가 같은지 보는 테스트도 함께 생성합니다 |
+| `Tools/CodeGen` | `Shared/Schema/*.yml` → C++·C# 코드 생성기(.NET 콘솔). 이름·값 중복, 타입 범위, 예약값, 목록·문자열 상한, 상한대로 채운 본문이 한 프레임(8KB)에 드는지, Task 종류마다 값 구조체가 있는지를 검사합니다. 패킷마다 같은 샘플을 두 언어로 직렬화해 바이트가 같은지 보는 테스트도 함께 생성합니다 |
 | `Tools/ClientTests` | 클라이언트·봇 공용 코드 단위 테스트(MSTest) |
 | `Docs` | 성능과 문제 해결 기록(HTML) |
 | `.out` | 빌드 산출물(커밋하지 않음). 실행 파일·테스트·로그는 `.out\bin\x64\<구성>`, 중간 파일·vcpkg·.NET 도구 산출물도 여기 |
@@ -291,7 +295,7 @@ MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m
 산출물은 `.out\bin\x64\Release`에 생깁니다. 같은 빌드가 테스트 실행 파일 12개(Core 모듈 10개 + `WorldTests`, `ZoneTests`)를 만듭니다.
 gtest는 VS에 들어 있는 vcpkg가 받습니다. `DbTests`·`WorldTests`는 로컬 DB에 붙고, 못 붙으면 SKIPPED로 넘어갑니다.
 
-빌드부터 테스트 12개, 클라이언트·부하 봇 빌드, 클라이언트 테스트, 생성 코드가 yml 과 같은지 검사까지 한 번에 돌리려면(**.NET SDK** 필요):
+빌드부터 잠금 모양 검사, 테스트 12개, 클라이언트·부하 봇 빌드, 클라이언트 테스트, 생성 코드가 yml 과 같은지 검사까지 한 번에 돌리려면(**.NET SDK**, **Node.js** 필요):
 
 ```bat
 powershell -ExecutionPolicy Bypass -File Scripts\qa.ps1
@@ -333,10 +337,10 @@ WASD 이동, 1·2·3·4 직업 기술(1이 기본 공격, 가장 가까운 몬�
 
 ```bat
 godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20
-godot --path Src/Client -- --name=shot --auto --goto=196,300 --shot=boundary.png --shot-after=30 --quit-after=35   # 경계까지 걸어가 화면 저장(Src/Client/boundary.png)
+godot --path Src/Client -- --name=shot --auto --goto=196,312 --shot=boundary.png --shot-after=30 --quit-after=35   # 경계까지 걸어가 화면 저장(Src/Client/boundary.png)
 ```
 
-끝날 때 `[client] 요약 ...` 한 줄(존 순회, 핸드오프 수, 본 몬스터·고스트 수, 공격·처치, 주운 골드·가방)을 남깁니다.
+끝날 때 `[client] 요약 ...` 한 줄(존 순회, 핸드오프 수, 본 몬스터·고스트 수, 공격·처치, 경험치·레벨, 주운 골드·가방)을 남깁니다.
 
 `Tools/StressBot`은 수백 연결로 이동·전투·룻 줍기를 하는 부하 봇입니다. 자기 이동 확인이 3초 넘게 안 오면 `STALL`로 세고,
 끝에 봇이 받은 골드·아이템 합을 찍어 `check-db.ps1`의 DB 합과 비교합니다.

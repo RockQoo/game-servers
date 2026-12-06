@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -15,11 +16,11 @@ namespace Common
     // 패킷 id처럼 번호 대역을 자르지 않는 이유: 패킷은 헤더에 id 하나만 실려서 "어느 링크에서
     // 온 값인지"를 값 자체로 판정해야 하지만, 태스크는 이미 어느 UnitOfWork 스트림인지 확정된
     // 뒤에 읽으므로 그럴 필요가 없다. 대신 카테고리를 명시적으로 들고 있으면 읽는 쪽이
-    // switch(카테고리) -> switch(세부동작) 2단 분기를 그대로 쓸 수 있다.
+    // switch(카테고리 CategoryOf) -> switch(ETaskType) 2단 분기를 쓸 수 있다.
     //
     // 이 2단 분기는 같은 모양으로 세 곳에서 재사용된다:
-    //   1) World  : 카테고리로 어느 SP 묶음인지, 세부 동작으로 INSERT/DELETE를 고른다
-    //   2) Zone   : 롤백 시 카테고리로 어느 모델인지, 세부 동작으로 역연산을 고른다
+    //   1) World  : 카테고리로 어느 캐시(SP 묶음)인지, 그 캐시가 ETaskType 으로 INSERT/DELETE를 고른다
+    //   2) Zone   : 롤백 시 카테고리로 어느 콘텐츠 파일인지, 그 파일이 ETaskType 으로 역연산을 고른다
     //   3) 클라이언트 : 내려받은 태스크를 자기 메모리에 그대로 적용한다
     enum class ETaskCategory : uint8_t
     {
@@ -30,7 +31,8 @@ namespace Common
         Level = 4,   // 레벨·경험치(Docs/levels.html)
     };
 
-    // 세부 동작은 카테고리마다 따로 센다(카테고리가 다르면 값이 겹쳐도 무방하다).
+    // 세부 동작은 카테고리마다 따로 센다(카테고리가 다르면 값이 겹쳐도 무방하다). 코드에서 쓰는 이름은 ETaskType 이고,
+    // 이 enum 들은 task.yml 의 값이 "카테고리 << 8 | 세부 동작"과 같은지 아래 static_assert 로 보는 데 쓴다.
     // 0은 "세부 동작 없음"으로 비워둬서 taskKind 0 전체가 유효하지 않은 값이 되게 한다.
     enum class EMailTask : uint8_t
     {
@@ -96,12 +98,6 @@ namespace Common
         return static_cast<ETaskCategory>(static_cast<uint8_t>(taskKind >> 8));
     }
 
-    // 반환값을 그 카테고리의 세부 동작 enum으로 캐스팅해서 쓴다(예: EMailTask).
-    [[nodiscard]] constexpr uint8_t SubTaskOf(const uint16_t taskKind) noexcept
-    {
-        return static_cast<uint8_t>(taskKind & 0xFF);
-    }
-
     // ---- 태스크 본문 쓰기·읽기 ----
     //
     // 태스크 타입(MailAddTask 등)은 Gen/Task.h 가 task.yml 의 payload 로 만든 Core::PairedTask 별칭이다. 본문은 모두 같은 모양
@@ -112,6 +108,13 @@ namespace Common
     {
         Core::ByteWriter writer;
         task.Write(writer);
+        if (!writer.IsValid())
+        {
+            // 문자열이 uint16 상한을 넘었다(ToBytes 와 같은 처리). 잘린 본문 대신 빈 본문을 실어 World ReadTask 가 Malformed 로 거절하게 한다.
+            LOG.Error(ELogCategory::Zone, "태스크 본문 직렬화 실패(길이·개수 상한 초과)")
+                .KV("TaskKind", task.Kind());
+            return TaskRecord{.kind = task.Kind(), .payload = {}};
+        }
         return TaskRecord{.kind = task.Kind(), .payload = writer.TakeBuffer()};
     }
 
@@ -122,14 +125,24 @@ namespace Common
         TrailingBytes,   // 두 값을 다 읽고도 바이트가 남는다(쓰는 쪽과 모양이 다르다)
     };
 
-    // 태스크 하나의 New·Prev. 실패면 이유. 남는 바이트도 실패다 -- 본문 모양은 양쪽이 같은 타입으로 정하므로 남는다면 어긋난 것이다.
+    // 읽기 실패를 이유와 함께 남긴다. World 캐시 Verify 는 bool 만 돌려주므로, 스트림을 버린 Error 줄 바로 앞에 이 줄이 있으면
+    // 본문 모양 문제(빌드 불일치)이고 없으면 Prev 가 캐시와 다른 것(상태 갈림)이다(재리뷰 C1-04).
+    [[nodiscard]] inline std::unexpected<ETaskReadError> TaskReadFailed(const TaskRecord& record, const ETaskReadError error,
+                                                                        const std::string_view reason)
+    {
+        LOG.Warning(ELogCategory::Db, "태스크 본문 읽기 실패")
+            .KV("TaskKind", record.kind).KV("PayloadBytes", record.payload.size()).KV("Reason", reason);
+        return std::unexpected(error);
+    }
+
+    // 태스크 하나의 New·Prev. 실패면 이유(로그도 남긴다). 남는 바이트도 실패다 -- 본문 모양은 양쪽이 같은 타입으로 정하므로 남는다면 어긋난 것이다.
     template <typename TTask>
         requires Core::IsPairedTask<TTask>
     [[nodiscard]] std::expected<Core::Paired<typename TTask::ValueType>, ETaskReadError> ReadTask(const TaskRecord& record)
     {
         if (record.kind != TTask::kTaskKind)
         {
-            return std::unexpected(ETaskReadError::KindMismatch);
+            return TaskReadFailed(record, ETaskReadError::KindMismatch, "KindMismatch");
         }
 
         Core::ByteReader reader(record.payload);
@@ -138,12 +151,12 @@ namespace Common
         reader >> next >> prev;
         if (!reader.IsValid())
         {
-            return std::unexpected(ETaskReadError::Malformed);
+            return TaskReadFailed(record, ETaskReadError::Malformed, "Malformed");
         }
 
         if (reader.ReadPos() != reader.Size())
         {
-            return std::unexpected(ETaskReadError::TrailingBytes);
+            return TaskReadFailed(record, ETaskReadError::TrailingBytes, "TrailingBytes");
         }
 
         return Core::Paired<typename TTask::ValueType>(std::move(next), std::move(prev));

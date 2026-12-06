@@ -20,6 +20,7 @@
 structs:
   - name: MailInfo
     cs: true
+    cppEquality: true
     cppValidBy: mailId
     doc: |
       우편 한 통. **World와 Zone이 같은 타입을 쓴다.**

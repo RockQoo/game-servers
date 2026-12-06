@@ -72,9 +72,11 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
 
         if (!verified)
         {
-            // **왜 버렸는지는 이 줄이 유일한 흔적이다.** 존은 이미 클라이언트에 결과를 보낸
+            // **왜 버렸는지는 이 줄(과 아래의 읽기 실패 줄)이 유일한 흔적이다.** 존은 이미 클라이언트에 결과를 보낸
             // 뒤이고, World 가 "안 받았다"를 되돌릴 경로가 없다(Z2W 는 단방향 보고).
             // RequestId 가 존 로그의 같은 요청과 짝을 맞추는 끈이다.
+            // 원인 가르기: 바로 앞에 "태스크 본문 읽기 실패"(Reason, Common::ReadTask) 줄이 있으면 본문 모양 문제(빌드 불일치)이고,
+            // 없으면 본문은 읽혔는데 New·Prev 가 캐시와 어긋난 것(상태 갈림)이다.
             LOG.Error(ELogCategory::Db, "태스크가 World 캐시와 어긋나 스트림 전체를 버린다")
                 .KV("PlayerId", GetPlayerId()).KV("RequestId", stream.requestId)
                 .KV("TaskIndex", taskIndex).KV("TaskKind", task.kind);

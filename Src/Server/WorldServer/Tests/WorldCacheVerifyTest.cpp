@@ -1,10 +1,14 @@
 #include <gtest/gtest.h>
 
 #include "World/CurrencyCache.h"
+#include "World/ItemCache.h"
+#include "World/LevelCache.h"
 #include "World/MailCache.h"
 #include "World/PlayerInfo.h"
 
 #include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Src/ItemInfo.h"
+#include "Server/Common/Src/LevelInfo.h"
 #include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/TaskKind.h"
 
@@ -31,6 +35,15 @@ namespace
         MailCache cache;
         std::vector<Core::DbCommand> commands;
         cache.Apply(Common::MakeTaskRecord(Common::MailAddTask(mail, Common::MailInfo::kEmpty)), kPlayerId, commands);
+        return cache;
+    }
+
+    // 묶음 하나가 든 캐시. 존이 보낸 ItemAdd 를 반영해 채운다(CacheWith 와 같은 방식).
+    [[nodiscard]] ItemCache ItemCacheWith(const Common::ItemInfo& item)
+    {
+        ItemCache cache;
+        std::vector<Core::DbCommand> commands;
+        cache.Apply(Common::MakeTaskRecord(Common::ItemAddTask(item, Common::ItemInfo::kEmpty)), kPlayerId, commands);
         return cache;
     }
 }
@@ -76,6 +89,59 @@ TEST(WorldCacheVerifyTest, MailDelRejectsNonEmptyNew)
     const auto cache = CacheWith(mail);
     EXPECT_TRUE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(Common::MailInfo::kEmpty, mail))));
     EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(mail, mail))));
+}
+
+// 우편 삭제: Prev 는 캐시의 그 우편과 통째로 같아야 한다(재리뷰 C1-03 -- 같은 id 라도 제목·본문·시각이 다르면 존과 어긋난 것이다).
+TEST(WorldCacheVerifyTest, MailDelRejectsPrevDifferentFromCache)
+{
+    const auto mail = SampleMail(12);
+    const auto cache = CacheWith(mail);
+
+    auto otherTitle = mail;
+    otherTitle.title = "other";
+    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(Common::MailInfo::kEmpty, otherTitle)))) << "제목이 다름";
+
+    auto otherEnd = mail;
+    otherEnd.endUt += 1;
+    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(Common::MailInfo::kEmpty, otherEnd)))) << "만료 시각이 다름";
+
+    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::MailDelTask(Common::MailInfo::kEmpty, SampleMail(99))))) << "캐시에 없는 우편";
+}
+
+// 새 묶음: Prev 는 빈 값이어야 한다(재리뷰 C1-02).
+TEST(WorldCacheVerifyTest, ItemAddRejectsNonEmptyPrev)
+{
+    const ItemCache cache;
+    const Common::ItemInfo stack{Common::ItemId{31}, EItemType::Fur, 3};
+    EXPECT_TRUE(cache.Verify(Common::MakeTaskRecord(Common::ItemAddTask(stack, Common::ItemInfo::kEmpty))));
+    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::ItemAddTask(stack, stack))));
+}
+
+// 묶음 개수: New·Prev 는 같은 종류, Prev 의 종류·개수는 캐시와 같아야 한다(재리뷰 C1-02).
+TEST(WorldCacheVerifyTest, ItemCountRejectsTypeMismatch)
+{
+    const Common::ItemId itemId{32};
+    const auto cache = ItemCacheWith(Common::ItemInfo{itemId, EItemType::Fur, 2});
+    EXPECT_TRUE(cache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
+        Common::ItemInfo{itemId, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Fur, 2})))) << "맞는 개수 변경";
+
+    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
+        Common::ItemInfo{itemId, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Claw, 2})))) << "New·Prev 종류가 다름";
+
+    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
+        Common::ItemInfo{itemId, EItemType::Claw, 3}, Common::ItemInfo{itemId, EItemType::Claw, 2})))) << "Prev 종류가 캐시와 다름";
+}
+
+// 레벨: Prev 가 캐시와 다르면 거절한다(재리뷰 C1-02 -- 지금까지는 DB 테스트 PlayerLevelDbTest 에만 있었다).
+TEST(WorldCacheVerifyTest, LevelRejectsPrevMismatch)
+{
+    const LevelCache cache;   // 시작 값(kStartLevel = 1레벨, 경험치 0)
+    EXPECT_TRUE(cache.Verify(Common::MakeTaskRecord(Common::LevelUpdateTask(
+        Common::LevelInfo{.level = 1, .exp = 5}, Common::kStartLevel))));
+    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::LevelUpdateTask(
+        Common::LevelInfo{.level = 1, .exp = 9}, Common::LevelInfo{.level = 1, .exp = 5})))) << "경험치가 다름";
+    EXPECT_FALSE(cache.Verify(Common::MakeTaskRecord(Common::LevelUpdateTask(
+        Common::LevelInfo{.level = 3, .exp = 0}, Common::LevelInfo{.level = 2, .exp = 0})))) << "레벨이 다름";
 }
 
 // 스트림 가운데 하나라도 어긋나면 PlayerInfo 가 스트림 전체를 버린다(앞의 맞는 태스크까지).

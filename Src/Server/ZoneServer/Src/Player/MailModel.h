@@ -11,8 +11,8 @@ namespace Core
     class UnitOfWork;
 }
 
-// taskKind 값은 Common::MakeTaskKind(ETaskCategory::Mail, EMailTask::Xxx)로 만든다
-// (Src/Server/Common/Src/TaskKind.h). Zone에서 기록하고 World가 DB에 반영하고 클라이언트가
+// 태스크 종류와 본문 모양은 Shared/Schema/task.yml -> Gen/Task.h 의 Common::MailAddTask·MailDelTask(본문 = MailInfo New + Prev)가
+// 정하고, 이 모델은 UnitOfWork::AddTask<그 타입>(next, prev) 만 부른다. Zone에서 기록하고 World가 DB에 반영하고 클라이언트가
 // 자기 메모리에 적용하는, 세 프로세스가 공유하는 값이라 ZoneServer 안에 둘 수 없다.
 
 // 플레이어 한 명의 우편함. 상태를 직접 바꾸고 끝내지 않고, 바뀐 내용을 Core::UnitOfWork에
@@ -39,7 +39,7 @@ public:
     // 목록을 가져간다(&&). 실수로 복사해서 넘기면 컴파일이 막혀 복사가 호출부에 드러난다.
     explicit MailModel(std::vector<Common::MailInfo>&& initial);
 
-    // 실패는 반환값으로 알린다 -- SetError는 호출부가 부른다. 배정된 mailId는 반환하지 않는다: 클라이언트는 Added 태스크를 그대로
+    // 실패는 반환값으로 알린다 -- SetError는 호출부가 부른다. 배정된 mailId는 반환하지 않는다: 클라이언트는 MailAdd 태스크를 그대로
     // 받아 적용하므로 그 안에 이미 들어 있다.
     // 우편은 우편함과 롤백 기록(MailAddTask)이 한 벌씩 가지므로 복사 한 번은 피할 수 없다. 받은 것은 기록으로 옮긴다.
     [[nodiscard]] EErrorCode AddMail(Common::MailInfo&& info, Core::UnitOfWork& unitOfWork);
