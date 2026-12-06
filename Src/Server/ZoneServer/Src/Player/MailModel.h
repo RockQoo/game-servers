@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Server/Core/Src/Sync/RwLocked.h"
+#include "Player/PlayerModel.h"
+
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/MailInfo.h"
@@ -16,13 +17,14 @@ namespace Core
 
 // 플레이어 한 명의 우편함. 상태를 직접 바꾸고 끝내지 않고, 바뀐 내용을 Core::UnitOfWork에
 // 태스크로 기록만 한다(Unit-of-Work) -- 실제 World 전송은 UnitOfWork가 스코프를 벗어날 때
-// 한 번에 처리한다. 평소(BASIC 레인의 클라이언트 요청)와 만료 삭제(존 틱의 Player::TickMail)가
-// 서로 다른 스레드에서 같은 인스턴스를 건드리므로 Player가 이 클래스를 RwLocked(=
-// Core::RwLocked<MailModel>)로 감싸서 보관한다 -- MailModel 자신은 락을 전혀 모른다.
+// 한 번에 처리한다. 평소(BASIC 레인의 클라이언트 요청)와 만료 삭제(존 틱의 PlayerMail::Tick)가
+// 서로 다른 스레드에서 같은 인스턴스를 건드린다. Player 의 모델 칸(EPlayerModel::Mail)이 이 클래스를
+// Core::RwLocked<MailModel> 로 감싸서 보관한다 -- MailModel 자신은 락을 전혀 모른다.
 class MailModel
 {
 public:
-    using RwLocked = Core::RwLocked<MailModel>;
+    static constexpr EPlayerModel kSlot = EPlayerModel::Mail;
+    static constexpr bool kLocked = true;   // BASIC 요청 + TICK 만료, 두 레인이 만진다
 
     // **시작 상태는 생성자로만 들어온다.** W2ZEnterZone이 실어 보낸(= World 캐시의) 우편을
     // 그대로 받는다. 존은 DB를 직접 읽지 않으므로 이 경로가 우편함의 유일한 시작점이다.
@@ -72,6 +74,26 @@ public:
         return nowUt >= _nextExpireUt;
     }
 
+    // ── 만료 다시 시도(3차 리뷰 C1-02) ── 만료 틱(PlayerMail::Tick)만 읽고 쓴다. 우편의 일이라 우편함이 든다.
+
+    // 만료를 지금 볼 때인가. 만료가 실패해 미뤄 둔 동안(PostponeExpiry)은 만료된 우편이 있어도 false -- 틱이 매번 먼저 묻는 값이라
+    // 묶어 읽기 한 번(읽기 잠금 한 번)으로 끝난다.
+    [[nodiscard]] bool IsExpiryDue(const int64_t nowUt) const noexcept
+    {
+        return nowUt >= _expiryRetryUt && HasExpired(nowUt);
+    }
+
+    // 만료 틱의 묶음 함수(쓰기 잠금 한 번, 리뷰 C1-04): **먼저 다음 시도를 미루고**(PostponeExpiry) 만료된 우편을 지운다(RemoveExpiredMails).
+    // 미뤄 둔 채 돌아오므로 그 뒤 실패·예외로 작업이 되돌려져도 미룬 것이 남는다 -- 되돌린 우편을 다음 틱에 또 지우다 실패하지 않는다.
+    // 작업 단위까지 성공했을 때만 호출부가 ClearExpiryRetry 로 푼다(성공 판정은 테스트 훅·HasError 뒤라 잠금 밖이다).
+    [[nodiscard]] EErrorCode PostponeAndRemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork);
+
+    void ClearExpiryRetry() noexcept
+    {
+        _expiryFailures = 0;
+        _expiryRetryUt = 0;
+    }
+
 private:
     using MailMap = std::unordered_map<Common::MailId, Common::MailInfo>;
 
@@ -81,9 +103,16 @@ private:
     // 통이 지워질 때만 전체를 다시 훑는다 -- 지워진 것이 마침 가장 이른 만기였을 수 있다.
     void RecomputeNextExpireUt() noexcept;
 
+    // 만료를 실패로 보고 다음 시도를 미룬다(연속 실패 n 번째면 2^(n-1)초 뒤, 상한 kExpiryRetryMaxSec). 성공하면 ClearExpiryRetry 로 푼다.
+    void PostponeExpiry(const int64_t nowUt) noexcept;
+
     MailMap _mails;
 
     // 우편함이 비면 "영원히 안 온다"로 둔다.
     static constexpr int64_t kNoExpire = std::numeric_limits<int64_t>::max();
     int64_t _nextExpireUt{kNoExpire};
+
+    static constexpr int64_t kExpiryRetryMaxSec = 60;
+    int64_t _expiryRetryUt{};     // 이 시각(초) 전에는 만료를 보지 않는다. 0 = 미루지 않음
+    uint32_t _expiryFailures{};   // 연속 실패 수
 };

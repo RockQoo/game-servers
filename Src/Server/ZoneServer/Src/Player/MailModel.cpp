@@ -114,6 +114,12 @@ EErrorCode MailModel::RemoveExpiredMails(const int64_t nowUt, const size_t maxCo
     return EErrorCode::Success;
 }
 
+EErrorCode MailModel::PostponeAndRemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork)
+{
+    PostponeExpiry(nowUt);
+    return RemoveExpiredMails(nowUt, maxCount, unitOfWork);
+}
+
 std::vector<Common::MailInfo> MailModel::Snapshot() const
 {
     std::vector<Common::MailInfo> mails;
@@ -127,6 +133,13 @@ std::vector<Common::MailInfo> MailModel::Snapshot() const
     return mails;
 }
 
+void MailModel::PostponeExpiry(const int64_t nowUt) noexcept
+{
+    // 연속 실패 n 번째면 2^(n-1)초 뒤(1, 2, 4 ... 상한 kExpiryRetryMaxSec). 실패 로그(ZoneUnitOfWork 소멸자 Warning)도 이 간격으로만 남는다.
+    const auto delaySec = std::min<int64_t>(int64_t{1} << std::min<uint32_t>(_expiryFailures, 6), kExpiryRetryMaxSec);
+    _expiryRetryUt = nowUt + delaySec;
+    ++_expiryFailures;
+}
 
 void MailModel::RecomputeNextExpireUt() noexcept
 {

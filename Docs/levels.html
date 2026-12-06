@@ -87,13 +87,13 @@
   <div class="arrow">설정은 룻에만 적용(<code>loot.kill_grant</code>), 경험치는 늘 · 처치자가 이 존 플레이어(Local)일 때만</div>
   <div class="box"><b>TickProcessor</b>틱 끝에 <code>EZoneMsg::KillLoot{playerId, 처치자 객체, loots, exp}</code>를 처치자 BASIC 레인으로</div>
   <div class="arrow">BASIC · ZoneProcessor::OnKillLoot -- 지금 그 id의 객체가 처치한 그 객체인가(나갔다 다시 들어왔으면 아무것도 안 줌)</div>
-  <div class="box ok"><b>PlayerLevel::GrantKillExp</b>exp 0 이하·최대 레벨이면 작업 단위를 열지 않는다 → <code>ZoneUnitOfWork(요청 번호 0)</code> → 존 이동 중(얼림)이면 그만 → <code>LevelModel::AddExp</code>(LevelTask 하나) → 레벨이 올랐으면 <code>Player::ApplyLevelStats(true)</code>(전투 칸 한 줄 잠금)</div>
+  <div class="box ok"><b>PlayerLevel::GrantKillExp</b>exp 0 이하·최대 레벨이면 작업 단위를 열지 않는다 → <code>ZoneUnitOfWork(요청 번호 0)</code> → 존 이동 중(얼림)이면 그만 → <code>LevelModel::AddExp</code>(LevelTask 하나) → 레벨이 올랐으면 <code>PlayerLevel::ApplyLevelStats(true)</code>(전투 칸 한 줄 잠금)</div>
   <div class="arrow">작업 단위 커밋(소멸자) → 그 뒤에만</div>
   <div class="box ok"><b>둘레 알림</b><code>Zone::NotifyVisible(Z2CLevelUpNotify{unitId, level, hp, maxHp})</code> -- 띠 안이면 고스트 이벤트로 옆 존에도 간다(받는 존 <code>Zone::UpdateAoi</code>가 그 고스트 둘레 Near + Far로 넘긴다). 넘기는 통지 목록은 보내는 쪽·받는 쪽이 같이 쓰는 <code>Common::GhostNotifies</code> 한 곳이고, 목록에 없는 통지를 <code>NotifyNear/NotifyVisible/NotifyAttack</code>로 보내면 빌드가 막는다(셋 다 지나는 <code>Zone::QueueGhostEvent</code>의 <code>static_assert</code>). 로그 <code>레벨 업</code>(From·To·Exp·MaxHp)</div>
   <div class="arrow">그다음</div>
   <div class="box"><b>PlayerLoot::GrantKillLoot</b>룻마다 작업 단위 하나(전 단계 그대로). 경험치가 먼저이고 따로라 룻 예외가 경험치를 되돌리지 않는다</div>
 </div>
-<p class="note">레인·잠금 규칙: <code>LevelModel</code>은 지갑처럼 BASIC 전용이라 잠금이 없습니다. 둘레에 보이는 레벨은 TICK이 출현 통지를 만들 때 읽으므로 전투 칸(<code>CombatComponent</code>)에 사본을 두고, 최대 HP와 같이 <code>ApplyLevel</code> 한 줄 잠금으로 바꿉니다. 출현 통지는 <code>GetAppearView()</code>로 HP·최대 HP·레벨을 한 잠금에 읽습니다. <code>check-locks</code> 0건.</p>
+<p class="note">레인·잠금 규칙: <code>LevelModel</code>은 지갑처럼 BASIC 전용이라 잠금이 없습니다(<code>kLocked</code>를 적지 않은 Player 모델). 둘레에 보이는 레벨은 TICK이 출현 통지를 만들 때 읽으므로 전투 칸(<code>CombatComponent</code>)에 사본을 두고, 최대 HP와 같이 <code>ApplyLevel</code> 한 줄 잠금으로 바꿉니다. 출현 통지는 <code>GetAppearView()</code>로 HP·최대 HP·레벨을 한 잠금에 읽습니다. <code>check-locks</code> 0건.</p>
 
 <h3>경험치를 주지 않는 경우</h3>
 <table>
@@ -113,7 +113,7 @@
 <tr><td>최대 레벨</td><td>닿는 순간 exp 0에 멈추고 넘친 양은 버린다. 그 뒤 처치는 아무것도 바꾸지 않는다(DB 쓰기·패킷 없음). 화면은 "Lv 10 (최대)"</td></tr>
 <tr><td>현재 HP(살아 있음)</td><td>레벨 업 = <b>새 최대 HP로 가득</b>(보상)</td></tr>
 <tr><td>현재 HP(쓰러져 있음)</td><td>0 그대로. 최대 HP만 늘고, 부활하면 새 최대 HP로 찬다</td></tr>
-<tr><td>되돌리기(작업 단위 예외)</td><td><code>Player::RollbackUoW</code>가 레벨·경험치를 이전 값으로, 전투 칸은 <code>ApplyLevel(false)</code> -- 최대 HP를 줄이며 넘친 HP만 깎는다(채운 HP는 남는다)</td></tr>
+<tr><td>되돌리기(작업 단위 예외)</td><td><code>Player::RollbackUoW</code> → <code>PlayerLevel::Rollback</code>이 레벨·경험치를 이전 값으로, 전투 칸은 <code>ApplyLevel(false)</code> -- 최대 HP를 줄이며 넘친 HP만 깎는다(채운 HP는 남는다)</td></tr>
 <tr><td>표보다 높은 저장 레벨(표를 줄였다)</td><td>값은 그대로 두고(바꾸면 World 캐시와 갈린다) 수치는 마지막 줄, 더 모으지 않는다</td></tr>
 <tr><td>존 이동</td><td>새 존은 입장 패킷의 레벨로 Player를 만들고 HP는 새 최대로 찬다(전 단계의 "존을 옮기면 HP가 다시 찬다" 그대로)</td></tr>
 </table>

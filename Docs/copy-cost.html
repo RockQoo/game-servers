@@ -139,18 +139,22 @@
 </div>
 </div>
 <h3>임시 패킷의 데이터를 새 모델로 옮깁니다 · caabe42</h3>
-<p>PacketDispatcher에 &amp;&amp; 핸들러 등록을 추가했습니다. HandleEnterZone도 &amp;&amp;로 받아 우편 목록을 옮깁니다. 현재 코드는 이후 추가된 아이템 목록도 옮깁니다. 재화는 고정 필드를 읽으므로 const&amp;로 충분합니다.</p>
-<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Processor/ZoneProcessor.cpp</code></p><pre><code>        // 신규 입장이거나 다른 존에서 넘어온 것이다. **시작 상태는 전부 생성자로 들어간다** --
-        // 존은 DB를 직접 읽지 않으므로 이 패킷(= World 캐시)이 유일한 출처다.
-        // 패킷은 디스패처가 해석한 임시 객체라 우편 목록을 복사하지 않고 옮겨 간다.
-        // 재화는 모델이 고정 필드에 읽어 넣기만 하므로 const&amp; 로 충분하다.
-        auto mailBox = std::make_shared&lt;MailModel::RwLocked&gt;(std::move(packet.mails));
+<p>PacketDispatcher에 &amp;&amp; 핸들러 등록을 추가했습니다. HandleEnterZone도 &amp;&amp;로 받습니다. 현재 코드에서는 입장 처리가 부르는 콘텐츠 파일의 Init(PlayerContents::Init이 차례로 부름)이 자기 목록을 모델로 옮깁니다. 우편과 이후 추가된 아이템 목록은 옮기고, 재화는 고정 필드를 읽으므로 const&amp;로 충분합니다.</p>
+<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Player/PlayerMail.cpp</code> · <code>PlayerBag.cpp</code> · <code>PlayerCurrency.cpp</code></p><pre><code>void PlayerMail::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
+{
+    // 패킷은 디스패처가 해석한 임시 객체라 우편 목록을 복사하지 않고 옮겨 간다.
+    player.AddModel&lt;MailModel&gt;(std::move(packet.mails));
+}
 
-        player = std::make_shared&lt;Player&gt;(_zone-&gt;GetWorldLink(), clientSessionId, playerId,
-                                          _zone-&gt;GetZoneId(), packet.head.x, packet.head.y,
-                                          std::move(mailBox), packet.currencies, std::move(packet.items));
+void PlayerBag::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
+{
+    player.AddModel&lt;BagModel&gt;(std::move(packet.items));
+}
 
-// ...</code></pre><h3>통지 본문은 레인 메시지가 소유합니다 · 014bcb3</h3>
+void PlayerCurrency::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
+{
+    player.AddModel&lt;CurrencyModel&gt;(packet.currencies);
+}</code></pre><h3>통지 본문은 레인 메시지가 소유합니다 · 014bcb3</h3>
 <p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>    const auto target = Ids().ZoneTarget(_def.zoneId);
     if (!target.broadcast.IsValid() || targets.empty())
     {

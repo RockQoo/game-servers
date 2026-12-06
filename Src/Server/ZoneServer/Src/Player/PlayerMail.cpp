@@ -1,7 +1,9 @@
 #include "pch.h"
 #include "Player/PlayerMail.h"
+#include "Player/CurrencyModel.h"
 #include "Player/Player.h"
 #include "Player/MailModel.h"
+#include "Player/PlayerTask.h"
 #include "Task/ZoneUnitOfWork.h"
 
 #include "Zone/Zone.h"
@@ -11,6 +13,8 @@
 #include "Server/Common/Src/ContentLimit.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
+#include "Server/Common/Src/Packet/ZonePackets.h"
 
 namespace
 {
@@ -79,6 +83,94 @@ void PlayerMail::Register(PlayerPacketDispatcher& packetDispatcher)
     packetDispatcher.Register(&PlayerMail::HandleMailBuy);
 }
 
+void PlayerMail::Init(Player& player, Common::W2ZEnterZone& packet)
+{
+    // 패킷은 디스패처가 해석한 임시 객체라 우편 목록을 복사하지 않고 옮겨 간다.
+    player.AddModel<MailModel>(std::move(packet.mails));
+}
+
+bool PlayerMail::HasTickWork(const Player& player, const UnitTickContext& context)
+{
+    return player.Get<MailModel>()->IsExpiryDue(context.nowUt);
+}
+
+void PlayerMail::Tick(Player& player, const UnitTickContext& context, ZoneUnitOfWork& unitOfWork)
+{
+    auto& mailBox = player.Get<MailModel>();
+
+    // **실패하면 되돌린 우편이 다음 틱에도 만료라 50ms 마다 같은 실패를 되풀이한다**(3차 리뷰 C1-02, ZoneFlowMailExpireTest).
+    // 그래서 먼저 미뤄 두고 성공했을 때만 푼다 -- 예외로 빠져도(소멸자가 되돌린다) 미룬 것이 남는다. 미루기와 지우기는 묶음 함수 하나로
+    // 쓰기 잠금 한 번이다(리뷰 C1-04). 푸는 것은 테스트 훅·HasError 뒤라 따로 한 줄이다(잠금을 쥔 채 훅을 부르지 않는다).
+    //
+    // **한 틱에 지우는 통 수를 끊는다.** 삭제 태스크는 지워진 우편 전체(제목·본문)를 싣기
+    // 때문에, 한꺼번에 담으면 몇 통만으로 프레임 상한을 넘어 World 보고와 클라이언트 통지가
+    // 버려진다(ContentLimit.h). 남은 것은 다음 틱에도 만료 상태라 거기서 이어서 지운다.
+    //
+    // 조회와 삭제도 같은 잠금 안이다(RemoveExpiredMails 주석).
+    // 알려진 경합(설계 한계): 이 잠금은 모델 변경까지만 지키고, 변경 스트림은 UnitOfWork
+    // 소멸자가 잠금을 놓은 뒤 보낸다. BASIC 이 같은 우편을 막 추가한 직후라면 World 가 추가보다
+    // 삭제를 먼저 받아 삭제 스트림을 거절할 수 있다. 다음 입장 때 그 우편이 다시 실려 와
+    // 곧바로 만료되므로 영구적으로 갈라지지는 않는다. 유효 기간 하한(1초)이 이 창을 좁힌다.
+    auto errorCode = mailBox.WLock()->PostponeAndRemoveExpiredMails(context.nowUt, Common::kMaxMailTasksPerUnitOfWork, unitOfWork);
+    if (errorCode == EErrorCode::Success && context.zone != nullptr)
+    {
+        errorCode = context.zone->NotifyMailExpireForTest(player.GetUnitId());   // 테스트 훅(제품은 빈 함수 검사 한 번)
+    }
+    if (errorCode != EErrorCode::Success)
+    {
+        unitOfWork.SetError(errorCode);
+    }
+
+    if (!unitOfWork.HasError())
+    {
+        mailBox.WLock()->ClearExpiryRetry();
+    }
+}
+
+void PlayerMail::Rollback(Player& player, const Core::ITask& task, Core::RollbackUnitOfWork& sink)
+{
+    auto& mailBox = player.Get<MailModel>();
+    switch (static_cast<Common::ETaskType>(task.Kind()))
+    {
+    case Common::ETaskType::MailAdd:
+        {
+            // 추가를 되돌리는 건 삭제다. New의 mailId를 지운다.
+            const auto& info = static_cast<const AddMailTask&>(task).Info().New();
+            if (const auto errorCode = mailBox.WLock()->RemoveMail(info.mailId, sink, false);
+                errorCode != EErrorCode::Success)
+            {
+                LOG.Error(ELogCategory::Zone, "우편 추가 롤백 실패 -- 메모리와 DB가 어긋난다")
+                    .KV("MailId", info.mailId).KV("ErrorCode", static_cast<int32_t>(errorCode));
+            }
+        }
+        break;
+
+    case Common::ETaskType::MailDel:
+        {
+            // 삭제를 되돌리려면 mailId까지 그대로 복원해야 해서 AddMail(서버가 id를
+            // 새로 배정)이 아니라 InsertMail(id 지정)을 쓴다. Prev가 지워진 원본이다.
+            const auto& info = static_cast<const RemoveMailTask&>(task).Info().Prev();
+            if (const auto errorCode = mailBox.WLock()->InsertMail(info, sink);
+                errorCode != EErrorCode::Success)
+            {
+                LOG.Error(ELogCategory::Zone, "우편 삭제 롤백 실패 -- 지워진 우편이 되살아나지 못했다")
+                    .KV("MailId", info.mailId).KV("ErrorCode", static_cast<int32_t>(errorCode));
+            }
+        }
+        break;
+
+    default:
+        LOG.Error(ELogCategory::Zone, "되돌릴 줄 모르는 태스크 -- 메모리와 DB가 어긋난다")
+            .KV("TaskKind", task.Kind());
+        break;
+    }
+}
+
+void PlayerMail::OutSnapshot(const Player& player, Common::Z2CPlayerSnapshot& snapshot)
+{
+    snapshot.mails = player.Get<MailModel>()->Snapshot();
+}
+
 void PlayerMail::HandleMailAdd(const PlayerContext& context, Common::C2ZMailAdd&& packet)
 {
     // 스코프를 벗어나는 순간 소멸자가 결말을 낸다 -- 성공이면 World와 클라이언트로 전송,
@@ -91,12 +183,7 @@ void PlayerMail::HandleMailAdd(const PlayerContext& context, Common::C2ZMailAdd&
         return;
     }
 
-    const auto& mailBox = context.player.GetMailBox();
-    if (!mailBox)
-    {
-        unitOfWork.SetError(EErrorCode::MailBoxNotFound);
-        return;
-    }
+    auto& mailBox = context.player.Get<MailModel>();
 
     if (IsMailTextTooLong(packet.title, packet.body))
     {
@@ -116,7 +203,7 @@ void PlayerMail::HandleMailAdd(const PlayerContext& context, Common::C2ZMailAdd&
         return;
     }
 
-    if (const auto errorCode = mailBox->WLock()->AddMail(
+    if (const auto errorCode = mailBox.WLock()->AddMail(
             MakeMailInfo(std::move(packet.title), std::move(packet.body), packet.durationSec), unitOfWork);
         errorCode != EErrorCode::Success)
     {
@@ -135,14 +222,9 @@ void PlayerMail::HandleMailDel(const PlayerContext& context, const Common::C2ZMa
         return;
     }
 
-    const auto& mailBox = context.player.GetMailBox();
-    if (!mailBox)
-    {
-        unitOfWork.SetError(EErrorCode::MailBoxNotFound);
-        return;
-    }
+    auto& mailBox = context.player.Get<MailModel>();
 
-    if (const auto errorCode = mailBox->WLock()->RemoveMail(packet.mailId, unitOfWork, false);
+    if (const auto errorCode = mailBox.WLock()->RemoveMail(packet.mailId, unitOfWork, false);
         errorCode != EErrorCode::Success)
     {
         unitOfWork.SetError(errorCode);
@@ -160,12 +242,7 @@ void PlayerMail::HandleMailBuy(const PlayerContext& context, Common::C2ZMailBuy&
         return;
     }
 
-    const auto& mailBox = context.player.GetMailBox();
-    if (!mailBox)
-    {
-        unitOfWork.SetError(EErrorCode::MailBoxNotFound);
-        return;
-    }
+    auto& mailBox = context.player.Get<MailModel>();
 
     if (IsMailTextTooLong(packet.title, packet.body))
     {
@@ -194,7 +271,7 @@ void PlayerMail::HandleMailBuy(const PlayerContext& context, Common::C2ZMailBuy&
     // 우편을 **먼저** 넣고 골드를 나중에 깎는 순서가 중요하다 -- 잔액이 부족하면 이미
     // 들어간 우편을 되돌려야 하고, 그게 이 프로젝트에서 역순 롤백이 실제로 밟히는
     // 유일한 경로다(단일 모델 요청은 실패 시점에 되돌릴 것이 없다).
-    if (const auto errorCode = mailBox->WLock()->AddMail(
+    if (const auto errorCode = mailBox.WLock()->AddMail(
             MakeMailInfo(std::move(packet.title), std::move(packet.body), packet.durationSec), unitOfWork);
         errorCode != EErrorCode::Success)
     {
@@ -202,7 +279,7 @@ void PlayerMail::HandleMailBuy(const PlayerContext& context, Common::C2ZMailBuy&
         return;
     }
 
-    if (const auto errorCode = context.player.GetWallet().DecCurrency(
+    if (const auto errorCode = context.player.Get<CurrencyModel>().DecCurrency(
             ECurrencyType::Gold, kMailBuyPriceGold, unitOfWork);
         errorCode != EErrorCode::Success)
     {

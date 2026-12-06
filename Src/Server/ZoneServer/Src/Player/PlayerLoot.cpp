@@ -2,6 +2,8 @@
 #include "Player/PlayerLoot.h"
 
 #include "Loot/LootComponent.h"
+#include "Player/BagModel.h"
+#include "Player/CurrencyModel.h"
 #include "Player/Player.h"
 #include "Task/ZoneUnitOfWork.h"
 #include "Zone/Zone.h"
@@ -104,8 +106,8 @@ EErrorCode PlayerLoot::TakeLoot(Player& player, Zone& zone, const Common::UnitId
     }
 
     const auto errorCode = loot->IsGold()
-        ? player.GetWallet().AddCurrency(ECurrencyType::Gold, loot->GetAmount(), unitOfWork)
-        : player.GetBag().WLock()->AddItem(loot->GetItemType(), loot->GetAmount(), unitOfWork);
+        ? player.Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, loot->GetAmount(), unitOfWork)
+        : player.Get<BagModel>().AddItem(loot->GetItemType(), loot->GetAmount(), unitOfWork);
     if (errorCode != EErrorCode::Success)
     {
         return errorCode;

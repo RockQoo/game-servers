@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
 #include "TestClasses.h"
+#include "TestPlayer.h"
 
+#include "Player/CurrencyModel.h"
 #include "Player/MailModel.h"
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
@@ -42,11 +44,9 @@ namespace
 
         [[nodiscard]] std::shared_ptr<Player> MakePlayer(const int64_t gold, std::vector<Common::MailInfo> mails = {})
         {
-            auto mailBox = std::make_shared<MailModel::RwLocked>(std::move(mails));
-            return std::make_shared<Player>(_worldLink, Core::SessionId{1}, Common::PlayerId{77}, Common::ZoneId{1},
-                                            10.0f, 10.0f, std::move(mailBox),
-                                            std::vector{Common::CurrencyInfo{Common::ECurrencyType::Gold, gold}},
-                                            std::vector<Common::ItemInfo>{}, TestSupport::kTestClassSpec, TestSupport::TestLevel());
+            return TestSupport::MakePlayer(_worldLink, Core::SessionId{1}, Common::PlayerId{77}, Common::ZoneId{1}, 10.0f, 10.0f,
+                                           TestSupport::kTestClassSpec,
+                                           {.currencies = {Common::CurrencyInfo{Common::ECurrencyType::Gold, gold}}, .mails = std::move(mails)});
         }
 
         void Buy(Player& player, const int64_t price = kPriceGold)
@@ -61,11 +61,11 @@ namespace
                                  payload);
         }
 
-        [[nodiscard]] static size_t MailCount(const Player& player) { return (*player.GetMailBox())->Count(); }
+        [[nodiscard]] static size_t MailCount(const Player& player) { return player.Get<MailModel>()->Count(); }
 
         [[nodiscard]] static int64_t Gold(const Player& player)
         {
-            return player.GetWallet().Get(Common::ECurrencyType::Gold);
+            return player.Get<CurrencyModel>().Get(Common::ECurrencyType::Gold);
         }
 
         static PlayerPacketDispatcher MakeDispatcher()
@@ -104,7 +104,7 @@ namespace
 
         Buy(*player);
 
-        const auto& mailBox = *player->GetMailBox();
+        const auto& mailBox = player->Get<MailModel>();
         EXPECT_EQ(mailBox->Count(), 2u);
         EXPECT_TRUE(mailBox->Contains(first.mailId));
         EXPECT_TRUE(mailBox->Contains(second.mailId)) << "되돌리기는 새로 넣은 것만 지운다";
@@ -154,7 +154,7 @@ namespace
         try
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
-            ASSERT_EQ(player->GetWallet().DecCurrency(Common::ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(Common::ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
             throw std::runtime_error("처리 중 실패");
         }
         catch (const std::runtime_error&)
@@ -164,7 +164,7 @@ namespace
     }
 }
 
-// 우편 만료(MailModel::RemoveExpiredMails). 만료 틱(Player::TickMail)이 쓰기 잠금 한 번 안에서 부르는 묶음 함수를
+// 우편 만료(MailModel::RemoveExpiredMails). 만료 틱(PlayerMail::Tick)이 쓰기 잠금 한 번 안에서 부르는 묶음 함수를
 // 모델에 바로 대고 본다(리뷰 C1-01). 태스크는 버리는 통(RollbackUnitOfWork)에 받는다 -- 남았는지만 본다.
 // 태스크 수를 세야 하는 곳만 목록을 여는 통(RecordingUnitOfWork)을 쓴다.
 namespace
@@ -297,23 +297,23 @@ namespace
         }
     }
 
-    // 만료 삭제가 든 UnitOfWork 가 실패로 끝나면(Player::RollbackUoW → InsertMail) 지운 우편과 다음 만기가 돌아온다(리뷰 C1-03).
-    // 만료 틱(Player::TickMail)과 같은 모양: 요청 없는 ZoneUnitOfWork 안에서 쓰기 잠금 한 줄로 부른다.
+    // 만료 삭제가 든 UnitOfWork 가 실패로 끝나면(Player::RollbackUoW → PlayerMail::Rollback → InsertMail) 지운 우편과 다음 만기가 돌아온다(리뷰 C1-03).
+    // 만료 틱(PlayerMail::Tick)과 같은 모양: 요청 없는 ZoneUnitOfWork 안에서 쓰기 잠금 한 줄로 부른다.
     TEST_F(MailPurchaseTest, ExpiryRollbackRestoresMailsAndNextExpiry)
     {
         const auto player = MakePlayer(0, {MailEndingAt(1, kNowUt - 1), MailEndingAt(2, kNowUt), MailEndingAt(3, kNowUt + 100)});
         {
             ZoneUnitOfWork unitOfWork(player.get());
-            ASSERT_EQ(player->GetMailBox()->WLock()->RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, unitOfWork),
+            ASSERT_EQ(player->Get<MailModel>().WLock()->RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, unitOfWork),
                       EErrorCode::Success);
             ASSERT_EQ(MailCount(*player), 1u) << "만료된 1·2번을 지웠다";
-            ASSERT_FALSE((*player->GetMailBox())->HasExpired(kNowUt));
+            ASSERT_FALSE(player->Get<MailModel>()->HasExpired(kNowUt));
             unitOfWork.SetError(EErrorCode::RequestAborted);
         }
         EXPECT_EQ(MailCount(*player), 3u) << "실패로 끝나 지운 우편이 돌아온다";
-        EXPECT_TRUE((*player->GetMailBox())->Contains(Common::MailId{1}));
-        EXPECT_TRUE((*player->GetMailBox())->Contains(Common::MailId{2}));
-        EXPECT_TRUE((*player->GetMailBox())->HasExpired(kNowUt - 1)) << "다음 만기도 1번으로 돌아온다";
-        EXPECT_FALSE((*player->GetMailBox())->HasExpired(kNowUt - 2));
+        EXPECT_TRUE(player->Get<MailModel>()->Contains(Common::MailId{1}));
+        EXPECT_TRUE(player->Get<MailModel>()->Contains(Common::MailId{2}));
+        EXPECT_TRUE(player->Get<MailModel>()->HasExpired(kNowUt - 1)) << "다음 만기도 1번으로 돌아온다";
+        EXPECT_FALSE(player->Get<MailModel>()->HasExpired(kNowUt - 2));
     }
 }

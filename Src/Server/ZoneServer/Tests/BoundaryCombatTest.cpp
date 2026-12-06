@@ -1,12 +1,14 @@
 #include <gtest/gtest.h>
 
 #include "TestClasses.h"
+#include "TestPlayer.h"
 
 #include <map>
 
 #include "Data/GameData.h"
 #include "Data/SkillTable.h"
 #include "Monster/Monster.h"
+#include "Player/LevelModel.h"
 #include "Player/Player.h"
 #include "Player/PlayerLevel.h"
 #include "Unit/CombatComponent.h"
@@ -105,11 +107,8 @@ namespace
         [[nodiscard]] std::shared_ptr<Player> AddPlayer(Zone& zone, const int64_t id, const float x, const float y,
                                                         const ClassSpec& classSpec = kTestClassSpec)
         {
-            auto player = std::make_shared<Player>(zone.GetWorldLink(), Core::SessionId{static_cast<uint64_t>(id)},
-                                                   Common::PlayerId{id}, zone.GetZoneId(), x, y,
-                                                   std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
-                                                   std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{},
-                                                   classSpec, TestSupport::TestLevel());
+            auto player = TestSupport::MakePlayer(zone.GetWorldLink(), Core::SessionId{static_cast<uint64_t>(id)},
+                                                  Common::PlayerId{id}, zone.GetZoneId(), x, y, classSpec);
             zone.Units().AddUnit(player);
             return player;
         }
@@ -755,7 +754,7 @@ namespace
         ASSERT_TRUE(_right.IsGhost(leveler->GetUnitId()));
 
         PlayerLevel::GrantKillExp(*leveler, _left, 100);   // 1 -> 2 에 100(TestClasses.h kTestLevels)
-        ASSERT_EQ(leveler->GetLevel().Get().level, 2);
+        ASSERT_EQ(leveler->Get<LevelModel>().Get().level, 2);
         ASSERT_EQ(LevelUpsSeenBy(leveler).size(), 1u) << "왼쪽 존 안(본인)은 바로 받는다";
 
         Step();

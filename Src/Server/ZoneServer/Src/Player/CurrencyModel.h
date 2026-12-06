@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Player/PlayerModel.h"
+
 #include "Server/Common/Src/CurrencyInfo.h"
 #include "Server/Common/Src/CurrencyType.h"
 #include "Server/Common/Src/ErrorCode.h"
@@ -12,13 +14,15 @@ namespace Core
 // 플레이어 한 명의 재화. 지금은 골드 하나뿐이지만, 재화가 늘어도 필드만 추가하면 되도록
 // 종류를 인자로 받는 형태로 만들었다.
 //
-// 우편함(MailModel)과 달리 RwLocked로 감싸지 않는다 -- 이 모델을 건드리는 건 그 존을
-// 담당하는 BASIC 스레드뿐이고, 우편 만료(존 TICK 의 Player::TickMail)처럼 BASIC 밖에서 도는 작업이 없다.
-// "전부 락"도 "전부 무락"도 아니고 모델마다 실제 접근 스레드 수에 맞추는 게 이 프로젝트의
-// 규약이다.
+// 우편함(MailModel)과 달리 RwLocked로 감싸지 않는다 -- 이 모델을 건드리는 건 그 사람의
+// BASIC 레인뿐이고(줍기·우편 구매·되돌리기), 우편 만료(존 TICK 의 PlayerMail::Tick)처럼 BASIC 밖에서 도는 작업이 없다.
+// "전부 락"도 "전부 무락"도 아니고 모델마다 실제 접근 스레드 수에 맞추는 게 이 프로젝트의 규약이다.
+// 다른 레인에서 만지게 되면 kLocked 를 적는다(Player/PlayerModel.h).
 class CurrencyModel
 {
 public:
+    static constexpr EPlayerModel kSlot = EPlayerModel::Currency;
+
     // **시작 상태는 생성자로만 들어온다.** W2ZEnterZone이 실어 보낸 잔액을 그대로 받는다.
     //
     // 예전에는 빈 모델을 만든 뒤 Seed()로 채웠는데, 그러면 "아직 안 채워진 모델"이 잠깐

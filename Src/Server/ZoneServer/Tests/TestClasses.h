@@ -8,7 +8,7 @@
 
 // 테스트의 직업·기술 수치. 기본 플레이어(kTestClassSpec)는 직업 도입 전 수치 그대로(HP 100, 근거리 5·600ms·20 -- csv 기사와 다르다)이고,
 // 원거리가 필요한 테스트는 kTestMage 로 세운다(원거리 20·1000ms·12 -- 직업 도입 전 원거리 기술 값, 투사체 아님).
-// Player 생성자에는 기본 인자가 없으므로 테스트도 이 중 하나를 명시해 넘긴다.
+// Player 생성자에는 기본 인자가 없으므로 테스트도 이 중 하나를 명시해 넘긴다(TestPlayer.h 의 MakePlayer).
 namespace TestSupport
 {
     inline constexpr ClassSpec kTestClassSpec{};
@@ -99,7 +99,7 @@ namespace TestSupport
         {.level = 10, .expToNext = 0, .hpPct = 200, .attackPct = 150},
     }};
 
-    // 플레이어의 레벨 모델(Player 생성자 마지막 인자). 기본은 레벨 1·경험치 0 + 위 표.
+    // 레벨 모델(LevelTest 가 바로 세운다, 플레이어는 TestPlayer.h 가 같은 표로 넣는다). 기본은 레벨 1·경험치 0 + 위 표.
     [[nodiscard]] inline LevelModel TestLevel(const Common::LevelInfo start = Common::kStartLevel)
     {
         return LevelModel{start, kTestLevels};

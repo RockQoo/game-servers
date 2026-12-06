@@ -6,7 +6,8 @@
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/Packet/ClientPackets.h"
 
-// **룻 줍기의 요청 처리기.** 콘텐츠 하나 = 파일 하나(PlayerMail 과 같은 모양).
+// **룻 줍기의 요청 처리기.** 콘텐츠 하나 = 파일 하나. 모델이 없어 Register 뿐이고, 넣는 일은 지갑·가방 모델에 한다
+// (되돌리기·스냅샷도 그 모델의 콘텐츠 파일 PlayerCurrency·PlayerBag 몫이다).
 //
 // 줍기 하나가 UnitOfWork 하나다: 골드면 지갑(CurrencyTask), 아이템이면 가방(AddItemTask 또는 ItemCountTask).
 // 성공하면 그 태스크가 World(DB)와 그 클라이언트(Z2CTaskResult)로 같이 나가고, 실패하면 오류 코드만 간다.
@@ -24,7 +25,7 @@ public:
 
     static void Register(PlayerPacketDispatcher& packetDispatcher);
 
-    // **그 사람의 BASIC 레인에서만**(지갑은 BASIC 전용, Player.h). 그 사람이 죽인 몬스터의 룻(바닥에 있는 룻 유닛)을 바로 넣는다.
+    // **그 사람의 BASIC 레인에서만**(지갑·가방은 BASIC 전용, Player.h). 그 사람이 죽인 몬스터의 룻(바닥에 있는 룻 유닛)을 바로 넣는다.
     // 존 이동 중이거나 죽어 있으면 아무것도 넣지 않는다. 넣은 것만 바닥에서 빠지고 나머지는 남아 누구든 주울 수 있다.
     static void GrantKillLoot(Player& player, Zone& zone, std::span<const Common::UnitId> loots);
 

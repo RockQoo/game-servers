@@ -146,6 +146,10 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Player\LevelModel.h" />
     <ClInclude Include="Src\Player\LevelSpec.h" />
     <ClInclude Include="Src\Player\BagModel.h" />
+    <ClInclude Include="Src\Player\PlayerModel.h" />
+    <ClInclude Include="Src\Player\PlayerContents.h" />
+    <ClInclude Include="Src\Player\PlayerCurrency.h" />
+    <ClInclude Include="Src\Player\PlayerBag.h" />
     <ClInclude Include="Src\Loot\Loot.h" />
     <ClInclude Include="Src\Loot\LootComponent.h" />
     <ClInclude Include="Src\Processor\BroadcastProcessor.h" />
@@ -190,6 +194,9 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Player\PlayerLevel.cpp" />
     <ClCompile Include="Src\Player\LevelModel.cpp" />
     <ClCompile Include="Src\Player\BagModel.cpp" />
+    <ClCompile Include="Src\Player\PlayerContents.cpp" />
+    <ClCompile Include="Src\Player\PlayerCurrency.cpp" />
+    <ClCompile Include="Src\Player\PlayerBag.cpp" />
     <ClCompile Include="Src\Player\PlayerStreamHandler.cpp" />
     <ClCompile Include="Src\Processor\BroadcastProcessor.cpp" />
     <ClCompile Include="Src\Processor\ZoneNetworkProcessor.cpp" />

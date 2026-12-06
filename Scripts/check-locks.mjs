@@ -10,7 +10,7 @@
 // 도 잡는다. 일부러 그렇게 쓴 줄은 그 줄 끝에 `// lock-ok: 이유` 를 단다.
 //
 // 글자로만 보는 검사라 `x->F()` 의 x 가 RwLocked 인지는 선언으로 안다: 검사하는 파일들에서 `RwLocked<...> 이름` /
-// `RwLocked& 함수()` 로 선언된 이름을 먼저 모으고, 그 이름의 `->`·`()->` 와 `(*...)->`(shared_ptr<RwLocked>) 를 잠금으로 센다.
+// `RwLocked& 함수()` 로 선언된 이름과 `auto& 이름 = x.Get<T>();` 별칭을 먼저 모으고, 그 이름의 `->`·`()->` 와 `(*...)->`(shared_ptr<RwLocked>) 를 잠금으로 센다.
 // 못 잡는 것: 람다 본문(바깥 식과 다른 조각으로 본다 -- 바깥 잠금을 쥔 채 람다가 불리는 경우), 선언이 검사 범위 밖에 있는 이름.
 //
 // 사용: node Scripts/check-locks.mjs [폴더...]   (기본 Src/Server). 찾으면 종료 코드 1.
@@ -35,6 +35,9 @@ const kFixedLockMakers = [
 // RwLocked 로 선언된 변수·멤버·매개변수 이름과, RwLocked 참조를 돌려주는 함수 이름. 템플릿 인자는 세 겹까지 본다.
 const kDeclaration = /RwLocked\s*(?:<(?:[^<>;]|<(?:[^<>;]|<[^<>;]*>)*>)*>)?\s*(?:const\s*)?[&*]?\s*(\w+)\s*(\()?/g;
 const kNotNames = new Set(['const', 'operator', 'final', 'override', 'noexcept']);
+// 칸을 auto 별칭으로 받은 이름(`auto& mailBox = player.Get<MailModel>();`, 리뷰 C1-07). Get<T>() 는 잠금 칸이면 RwLocked&
+// 를 돌려주므로 그 이름의 -> 는 잠금이다. 잠금 없는 모델(T&)은 . 으로만 쓰므로 -> 를 세도 걸리지 않는다.
+const kGetAlias = /\bauto\s*&\s*(\w+)\s*=\s*[\w.>-]*\bGet<[\w:]+(?:<[\w:,\s]+>)?\s*>\(\)\s*;/g;
 
 function* sourceFiles(dir)
 {
@@ -117,6 +120,10 @@ for (const {file, code} of sources)
         {
             (call ? lockGetters : variables).add(name);
         }
+    }
+    for (const [, name] of code.matchAll(kGetAlias))
+    {
+        variables.add(name);
     }
     variablesByFile.set(file, variables);
 }

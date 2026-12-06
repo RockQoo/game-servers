@@ -51,3 +51,11 @@ void RawString(Core::RwLocked<Box>& a, Core::RwLocked<Box>& b)
 {
     const char* text = R"(")"; (void)a->F(b->G()); const char* other = "z";   // expect-lock
 }
+
+void AutoAlias(Player& player, Core::RwLocked<Box>& other)
+{
+    auto& box = player.Get<MailModel>();   // 잠금 칸을 auto 별칭으로 받는다(리뷰 C1-07)
+    (void)box->Count(other.WLock()->G());   // expect-lock
+    const auto& readBox = context.player.Get<MailModel>();
+    (void)(readBox->Count() + box->Count());   // expect-lock
+}

@@ -53,6 +53,7 @@
     <ClCompile Include="MonsterAiComponentTest.cpp" />
     <ClCompile Include="MonsterTableTest.cpp" />
     <ClCompile Include="PacketFormatTest.cpp" />
+    <ClCompile Include="PlayerModelTest.cpp" />
     <ClCompile Include="SkillTest.cpp" />
     <ClCompile Include="UnitComponentTest.cpp" />
     <ClCompile Include="ZoneFlowTest.cpp" />
@@ -64,6 +65,7 @@
   <ItemGroup>
     <ClInclude Include="TestUnitOfWork.h" />
     <ClInclude Include="TestClasses.h" />
+    <ClInclude Include="TestPlayer.h" />
     <ClInclude Include="WireBytesCheck.h" />
     <ClInclude Include="$(SrcRoot)Server\Tests\SessionTap.h" />
   </ItemGroup>

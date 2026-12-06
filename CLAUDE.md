@@ -128,8 +128,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - **Unit 컴포넌트**(2026-12-03): 유닛마다 고정 칸 배열(`EUnitComponent`, `Unit/UnitComponent.h`), 칸마다 `RwLocked` 하나, 유닛
   전체 잠금은 없다. 칸은 생성자에서만 채운다(`AddComponent`), 꺼낼 때 `Get<T>()`/`Find<T>()`. 틱 방식 `ETickMode`
   None/Read/Write/Self(Self는 컴포넌트가 스스로 잠금). 이동 `MoveComponent`, 전투 `CombatComponent`(HP·쿨다운), 몬스터만
-  `MonsterAiComponent`. 컴포넌트가 받는 클라이언트 패킷은 그 컴포넌트가 `RegisterHandlers`로 등록한다. 콘텐츠(우편·재화)는
-  Player 모델로 둔다.
+  `MonsterAiComponent`. 컴포넌트가 받는 클라이언트 패킷은 그 컴포넌트가 `RegisterHandlers`로 등록한다. 콘텐츠(우편·재화·가방·레벨)는
+  아래 Player 모델 칸으로 둔다.
   **한 칸에서 값 여러 개를 같이 읽을 때는 그 칸에 "묶어 읽기" 함수를 두고 `->` 한 번으로 부른다**(2026-12-05 사용자 결정, 리뷰 C1-09).
   `RwLocked`의 `->`는 부를 때마다 따로 잠그므로 `combat->IsDead()`, `combat->GetHp()`를 이어 쓰면 잠금이 여러 번이고 값끼리 시점이 다르다.
   ```cpp
@@ -174,18 +174,28 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   바닥의 나무도 polyfork 소품(`models.json`의 `props`, 클립 없음, 실제 크기 그대로 `ModelLibrary.CreateProp`)이다. 도구는 끝에 참조하지 않는 데이터를 뺀다(`compact`).
   카메라는 두 가지다(2026-12-05): 시야 격자(F3)를 켜면 5x5가 다 보이게 멀어지고 발밑 고리·이름표가 커진다, 끄면 가까이(캐릭터·전투). 시작은 켠 채, `--no-aoi`로 끈 채 시작.
   `ModelLibrary`가 장면째 복제하고(+Z 앞인 모델을 +X 앞으로 돌림, 정점 색 켬) `CharacterView`가 튼다.
+- **Player 모델 칸과 콘텐츠 파일**(2026-12-06 사용자 결정): Player 는 콘텐츠를 모른다. 모델은 Unit 컴포넌트와 같은 모양의 고정 칸
+  (`EPlayerModel`, `Player/PlayerModel.h`, 모델마다 `kSlot`)에 하나씩. **잠금은 여러 레인이 만지는 모델에만**: `static constexpr bool kLocked = true;` 를
+  적은 모델만 칸이 `RwLocked<T>`를 담고(값을 본다 -- `false`면 잠금 없음, 지금은 우편함 -- BASIC 요청 + TICK 만료), 적지 않은 모델(지갑·가방·레벨)은 그 사람 BASIC 레인 전용으로 값 그대로 담는다.
+  꺼내는 법은 모두 같고(`player.Get<T>()`/`AddModel<T>()`, 빈 칸 Get = assert·abort, 입장 때 모든 콘텐츠의 Init 이 칸을 채우므로 빈 칸 경로는 없다) 돌려주는 타입만 다르다(`T&` / `RwLocked<T>&`).
+  **다른 레인에서 만지게 되면 그 모델에 `kLocked`를 적는다** -- 호출부가 컴파일 오류로 다 드러난다. Player 생성자는 공통 값만(링크·세션·id·존·좌표·`ClassSpec`), 칸은 콘텐츠 파일의 `Init` 이 `AddModel` 로 **AddUnit 전에** 채운다.
+  콘텐츠 파일(`PlayerMail`·`PlayerCurrency`·`PlayerBag`·`PlayerLevel`·`PlayerLoot`, 전부 static·상태 없음)이 그 콘텐츠의 일을 다 가진다:
+  `Register`(C2Z 패킷)·`Init`(W2ZEnterZone 에서 자기 필드만)·`HasTickWork`/`Tick`·`Rollback`(자기 태스크 역연산, 모르는 세부 종류는 로그)·`OutSnapshot`. 있는 것만 둔다.
+  부르는 자리는 `PlayerContents.cpp` 하나다(콘텐츠 함수를 이름으로 차례 호출, Rollback 은 `Common::CategoryOf` switch). 입장(`ZoneProcessor`)·틱·`Player::RollbackUoW`·스냅샷·`PlayerStreamHandler::Init` 은 그 함수 하나만 부른다.
+  틱은 **한 틱에 작업 단위 하나**(할 일이 없으면 열지 않음, 지금 틱이 있는 콘텐츠는 우편뿐). **콘텐츠 추가 = 콘텐츠 파일 + `PlayerContents.cpp`의 해당 함수에 한 줄씩**
+  (모델이 있으면 `EPlayerModel` 한 줄 + 모델에 `kSlot` 한 줄 + 모델 목록 `static_assert(CoversEachPlayerModelSlotOnce<...>())`(`PlayerContents.cpp`, 칸이 겹치거나 빠지면 컴파일 오류) 한 줄, 테스트 도우미 `Tests/TestPlayer.h`의 `MakePlayer`·`CountEmptyModels` 한 줄씩). 콘텐츠 파일은 모델과 1:1 이 아니어도 되고 비슷한 것끼리 묶어도 된다.
 - **룻과 가방**(2026-12-03): 몬스터가 죽으면(`CombatResolver::Resolve`) `Zone/LootSpawner`(TICK)가 그 자리에 골드 룻 하나와
   확률(30%)로 아이템 룻 하나를 `Loot` 유닛(`EUnitKind::Loot`, 칸 `LootComponent`, variant 0 = 골드 / 그 밖 = `EItemType`)으로
   떨어뜨리고 30초 뒤 치운다. 줍기는 `C2ZPickup` → `PlayerLoot`(BASIC): 거리(`kPickupRange`) → 룻 칸 쓰기 잠금 안에서
   `IsTaken` 확인 → 지갑(골드) 또는 가방(아이템)에 넣기 → 성공했을 때만 `MarkTaken` + `RemoveUnit`. 시간 초과도 같은 잠금으로
-  표시하므로 한 명만 이긴다. 가방은 `Player/BagModel`(우편함처럼 `RwLocked`, 칸 `kMaxBagSlots`, 묶음 `kMaxItemStack`): **itemId(RUID)는
+  표시하므로 한 명만 이긴다. 가방은 `Player/BagModel`(BASIC 전용, 잠금 없음, 칸 `kMaxBagSlots`, 묶음 `kMaxItemStack`): **itemId(RUID)는
   묶음이 처음 생길 때만** 발급(`ItemAdd` 태스크), 같은 종류는 개수만 바뀐다(`ItemCount` 태스크, 새·이전 개수). World `ItemCache` →
   `usp_items_upsert`(`Src/Server/Sql/items.sql`), 로그인 적재 `usp_players_load`의 ③ 집합, 입장 패킷 `W2ZEnterZone::items`.
   결과는 `Z2CTaskResult`로 클라이언트에 가고, 클라이언트는 태스크를 그대로 적용해 골드·가방을 표시한다.
 - **사냥터 몰이**(2026-12-06, `Docs/farming.html`): 두 직업 키 4 = 반사 처치(skills.csv `self` 모양 + `effect`·`duration_ms` 열, 15초 켜짐/30초 쿨다운). 켜져 있으면 이 존(Local) 몬스터 타격은 0으로 막고 때린 몬스터가 죽는다(PvP·경계 너머 Incoming 제외, 켜짐은 `Z2CSkillNotify` EffectStart).
   처치 즉시 지급(`zone.cfg` `loot.kill_grant` = all 기본·reflect·off): 룻은 그대로 떨어지고 TICK이 `EZoneMsg::KillLoot`로 처치자 BASIC에 넘겨 줍기와 같은 `PlayerLoot::TakeLoot`로 룻 하나마다 작업 단위 하나(요청 번호 0, 뒤 룻 예외가 앞 룻을 되돌리지 않게), 가방이 차면 바닥에 남는다. 처치자가 다른 존이거나 모은 뒤 나갔다 다시 들어왔으면(메시지의 처치자 객체와 다름) 바닥. 쓰러진 사람은 반사하지 않는다(생존·반사를 `GetReflectView` 한 잠금으로). classes.csv 첫 칸(기본 공격)에 self 기술은 로드 오류. 사냥터는 `spawns.csv` `radius`·`respawn_ms` 줄(존 1 월드 (40,360) 둘레 24마리, 1초 부활).
 - **경험치·레벨**(2026-12-06, `Docs/levels.html`): 수치는 `Shared/Data/levels.csv`(레벨마다 exp_to_next·hp_pct·attack_pct, 직업 공통 백분율, 마지막 줄만 exp_to_next 0 = 최대, 서버 `Data/LevelTable`·클라이언트·봇 `Net/LevelTable.cs`), 몬스터 경험치는 `monsters.csv` `exp`. 처치 즉시 지급과 같은 `EZoneMsg::KillLoot`에 `exp`를 실어(룻 설정과 무관, Local 처치자만) 처치자 BASIC이 객체 확인 뒤 `PlayerLevel::GrantKillExp`로 룻보다 먼저 작업 단위 하나(`LevelUpdate` 0x0401) → World `LevelCache` → `usp_players_level_update`.
-  `LevelModel`은 BASIC 전용(잠금 없음), 둘레에 보이는 레벨·최대 HP는 전투 칸 사본(`CombatComponent::ApplyLevel` 한 줄). 레벨 업: 살아 있으면 새 최대 HP로 가득, 쓰러져 있으면 0 그대로, 최대 레벨은 exp 0에서 멈춤, 공격 백분율은 플레이어 기술 피해에만. 패킷: `W2CLogin`·`W2ZEnterZone`·`Z2CPlayerSnapshot`에 `LevelInfo`, `UnitAppearInfo` 끝 `level`(27바이트), `Z2CLevelUpNotify`(1015, NotifyVisible).
+  `LevelModel`은 BASIC 전용(잠금 없음), 둘레에 보이는 레벨·최대 HP는 전투 칸 사본(`PlayerLevel::ApplyLevelStats` → `CombatComponent::ApplyLevel` 한 줄). 레벨 업: 살아 있으면 새 최대 HP로 가득, 쓰러져 있으면 0 그대로, 최대 레벨은 exp 0에서 멈춤, 공격 백분율은 플레이어 기술 피해에만. 패킷: `W2CLogin`·`W2ZEnterZone`·`Z2CPlayerSnapshot`에 `LevelInfo`, `UnitAppearInfo` 끝 `level`(27바이트), `Z2CLevelUpNotify`(1015, NotifyVisible).
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
     `Common::ToBytes`/`FromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).

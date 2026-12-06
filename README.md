@@ -18,7 +18,7 @@ MMORPG 서버를 프로세스 세 종류(Gateway / World / Zone)로 단순화하
 | | |
 |---|---|
 | **언어 / 빌드** | C++23(`/std:c++23preview`), MSVC v145, x64 전용, `.vcxproj` |
-| **규모** | C++ 소스 269개(생성 코드 포함) + 테스트 49개. 정적 라이브러리 2(Core, Common) + 서버 실행 파일 3 + 테스트 실행 파일 12 |
+| **규모** | C++ 소스 276개(생성 코드 포함) + 테스트 49개. 정적 라이브러리 2(Core, Common) + 서버 실행 파일 3 + 테스트 실행 파일 12 |
 | **외부 의존성** | 서버 없음. 네트워크는 IOCP 직접 구현, DB는 SQL Server(ODBC). 테스트만 gtest(vcpkg) |
 | **함께 넣은 것** | DB 스키마·저장 프로시저(`Src/Server/Sql/`), 서버 확인용 Godot 클라이언트(`Src/Client/`), 부하 봇(`Tools/StressBot/`), 서버·클라이언트 공용 정의 코드 생성기(`Shared/Schema/` → `Tools/CodeGen/`), 문제 해결 기록(`Docs/`) |
 

@@ -112,7 +112,7 @@ public:
         }
     }
 
-    // **테스트 전용.** 우편 만료(Player::TickMail)가 만료된 우편을 지운 뒤(태스크가 쌓인 뒤) 부른다. 오류 코드를 돌려주면 그 작업을 SetError 로
+    // **테스트 전용.** 우편 만료(PlayerMail::Tick)가 만료된 우편을 지운 뒤(태스크가 쌓인 뒤) 부른다. 오류 코드를 돌려주면 그 작업을 SetError 로
     // 실패시키고, 던지면 예외로 빠진다 -- 서버가 연 작업(요청 번호 0)이 실패하는 두 길을 흉내 낸다(3차 리뷰 C1-02·C1-03). 위 훅과 같은 규칙이다
     // (TICK 레인이 읽기만 한다).
     using MailExpireObserver = std::function<EErrorCode(Common::UnitId player)>;

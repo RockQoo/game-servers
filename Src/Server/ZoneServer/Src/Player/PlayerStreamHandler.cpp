@@ -3,8 +3,7 @@
 
 #include "Player/Player.h"
 #include "Unit/CombatComponent.h"
-#include "Player/PlayerLoot.h"
-#include "Player/PlayerMail.h"
+#include "Player/PlayerContents.h"
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
 
@@ -27,10 +26,9 @@ void PlayerStreamHandler::Init()
     Table().Register(&PlayerStreamHandler::HandleChat);
 
     // 콘텐츠와 컴포넌트의 패킷은 각자 스스로 등록한다 -- 우편 패킷을 하나 늘릴 때 이 파일을 고칠
-    // 일이 없어야 콘텐츠마다 파일을 나눈 의미가 있다.
+    // 일이 없어야 콘텐츠마다 파일을 나눈 의미가 있다. 콘텐츠는 목록(PlayerContents)이 차례로 부른다.
     MoveComponent::RegisterHandlers(Table());
-    PlayerMail::Register(Table());
-    PlayerLoot::Register(Table());
+    PlayerContents::Register(Table());
     CombatComponent::RegisterHandlers(Table());
 }
 

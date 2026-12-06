@@ -4,7 +4,12 @@
 #include "Loot/Loot.h"
 #include "Monster/Monster.h"
 #include "Loot/LootComponent.h"
+#include "Player/BagModel.h"
+#include "Player/CurrencyModel.h"
+#include "Player/LevelModel.h"
+#include "Player/MailModel.h"
 #include "Player/Player.h"
+#include "Player/PlayerLevel.h"
 #include "Player/PlayerLoot.h"
 #include "Player/PlayerStreamHandler.h"
 #include "Processor/ZoneMsg.h"
@@ -29,6 +34,7 @@
 
 #include "Server/Tests/SessionTap.h"
 #include "TestClasses.h"
+#include "TestPlayer.h"
 #include "TestUnitOfWork.h"
 
 // 존 쪽 흐름(리뷰 R11 의 반대 방향, C2-01·C3-02, 12-05 C1-03). World 가 보내는 사람 단위 패킷을 제품의 BASIC 처리기
@@ -353,7 +359,7 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(GrantKillLoot(std::move(killLoots[0])));   // TICK 이 모은 묶음 그대로(TickProcessor 와 같은 변환)
 
-        EXPECT_EQ(player->GetWallet().Get(ECurrencyType::Gold), 6);
+        EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 6);
         EXPECT_FALSE(_zone->Units().FindUnit(loots[0])) << "넣은 룻은 바닥에서 빠진다";
         const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
         ASSERT_EQ(streams.size(), 1u) << "골드 룻 하나 = UoW 하나";
@@ -384,7 +390,7 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(KillLoot(1, {gold, claw}));
 
-        EXPECT_EQ(Find(1)->GetWallet().Get(ECurrencyType::Gold), 5);
+        EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5);
         EXPECT_FALSE(_zone->Units().FindUnit(gold));
         const auto left = _zone->Units().FindUnit(claw);
         ASSERT_TRUE(left) << "가방이 차서 못 넣은 아이템은 바닥에 남는다";
@@ -410,7 +416,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(KillLoot(2, {second}));
 
         EXPECT_TRUE(_timeline.empty()) << "UoW 도 결과도 없다";
-        EXPECT_EQ(Find(1)->GetWallet().Get(ECurrencyType::Gold), 0);
+        EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 0);
         EXPECT_TRUE(_zone->Units().FindUnit(first));
         EXPECT_TRUE(_zone->Units().FindUnit(second));
     }
@@ -438,7 +444,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Drain());
 
         const bool firstOnFloor = static_cast<bool>(_zone->Units().FindUnit(first));
-        const auto gold = player->GetWallet().Get(ECurrencyType::Gold);
+        const auto gold = player->Get<CurrencyModel>().Get(ECurrencyType::Gold);
         EXPECT_EQ(gold + (firstOnFloor ? 5 : 0) + (_zone->Units().FindUnit(second) ? 7 : 0), 12) << "골드는 지갑이나 바닥 어딘가에 다 있다";
         EXPECT_FALSE(firstOnFloor) << "앞 룻은 넣었다";
         EXPECT_EQ(gold, 5) << "앞 룻의 골드는 되돌리지 않는다";
@@ -469,11 +475,11 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Drain());
 
         EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
-        EXPECT_EQ(player->GetWallet().Get(ECurrencyType::Gold), 0);
+        EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 0);
         EXPECT_TRUE(_zone->Units().FindUnit(only)) << "룻은 바닥에 남는다";
     }
 
-    // ── 우편 만료(Player::Tick -> TickMail, 서버가 연 작업 = 요청 번호 0) ──
+    // ── 우편 만료(Player::Tick -> PlayerContents::Tick -> PlayerMail::Tick, 서버가 연 작업 = 요청 번호 0) ──
     // 만료된 우편을 지운 뒤(삭제 태스크가 쌓인 뒤) 존의 테스트 훅에서 오류 코드를 돌려주거나 던져 실패를 흉내 낸다(3차 리뷰 C1-02·C1-03).
     // 틱은 Player::Tick 을 바로 부른다(nowUt 를 정하려고. Zone::Tick 은 UnitContainer 가 예외를 잡아 로그만 남긴다).
     class ZoneFlowMailExpireTest : public ZoneFlowTest
@@ -501,7 +507,7 @@ namespace
             player.Tick(UnitTickContext{nowUt, 0.05f, std::chrono::steady_clock::now(), _zone.get()});
         }
 
-        [[nodiscard]] static size_t MailCount(const Player& player) { return (*player.GetMailBox())->Count(); }
+        [[nodiscard]] static size_t MailCount(const Player& player) { return player.Get<MailModel>()->Count(); }
     };
 
     // 3차 리뷰 C1-03: SetError 로 실패한 서버 작업(태스크가 쌓인 뒤) -- 지운 우편 둘을 되돌리고, 오류 결과도 World 스트림도 보내지 않는다.
@@ -536,7 +542,7 @@ namespace
         _zone->SetMailExpireObserverForTest({});
         ASSERT_NO_FATAL_FAILURE(Drain());
 
-        const auto mails = (*player->GetMailBox())->Snapshot();
+        const auto mails = player->Get<MailModel>()->Snapshot();
         ASSERT_EQ(mails.size(), 3u);
         EXPECT_EQ(mails[1].mailId, Common::MailId{2}) << "같은 id 로 되돌린다";
         EXPECT_EQ(mails[2].mailId, Common::MailId{1});
@@ -626,7 +632,7 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(GrantKillLoot(std::move(killLoots[0])));
 
-        EXPECT_EQ(again->GetWallet().Get(ECurrencyType::Gold), 0) << "새 접속은 이전 접속의 룻을 받지 않는다";
+        EXPECT_EQ(again->Get<CurrencyModel>().Get(ECurrencyType::Gold), 0) << "새 접속은 이전 접속의 룻을 받지 않는다";
         EXPECT_TRUE(_zone->Units().FindUnit(loot)) << "룻은 바닥에 남는다";
         EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
     }
@@ -642,7 +648,7 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(KillLoot(1, {loot}));
 
-        EXPECT_EQ(Find(1)->GetWallet().Get(ECurrencyType::Gold), 0);
+        EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 0);
         EXPECT_TRUE(_zone->Units().FindUnit(loot));
         EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
     }
@@ -655,14 +661,14 @@ namespace
         const auto gold = AddLoot(160.5f, 50.0f, EItemType::None, 5);
         const auto claw = AddLoot(170.0f, 50.0f, EItemType::Claw, 1);
         ASSERT_NO_FATAL_FAILURE(FromWorld(2, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = gold})));
-        ASSERT_EQ(Find(2)->GetWallet().Get(ECurrencyType::Gold), 5) << "2 가 먼저 주웠다";
+        ASSERT_EQ(Find(2)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5) << "2 가 먼저 주웠다";
         _timeline.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillLoot(1, {gold, claw}));
 
-        EXPECT_EQ(Find(1)->GetWallet().Get(ECurrencyType::Gold), 0) << "먼저 주운 골드는 다시 주지 않는다";
-        EXPECT_EQ(Find(2)->GetWallet().Get(ECurrencyType::Gold), 5);
-        EXPECT_EQ(Find(1)->GetBag()->CountOf(EItemType::Claw), 1) << "남은 아이템은 받는다";
+        EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 0) << "먼저 주운 골드는 다시 주지 않는다";
+        EXPECT_EQ(Find(2)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5);
+        EXPECT_EQ(Find(1)->Get<BagModel>().CountOf(EItemType::Claw), 1) << "남은 아이템은 받는다";
         EXPECT_FALSE(_zone->Units().FindUnit(claw));
         const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
         ASSERT_EQ(streams.size(), 1u);
@@ -747,6 +753,16 @@ namespace
             << "새 입장은 World 가 실어 준 값";
     }
 
+    // 제품 입장 처리(ZoneProcessor -> PlayerContents::Init)가 모델 칸을 전부 채운다(리뷰 C1-06). 한 줄을 빠뜨리면 그 모델을 처음 쓰는
+    // 요청에서야 프로세스가 멈추므로 입장 직후에 본다.
+    TEST_F(ZoneFlowTest, EnterZoneFillsEveryModelSlot)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        EXPECT_EQ(TestSupport::CountEmptyModels(*player), 0);
+    }
+
     // 입장 패킷의 직업으로 classes.csv 줄을 골라 수치를 정하고, 둘레의 출현 통지 variant 에 직업을 싣는다(다른 클라이언트가
     // 머리 위에 직업을 적는다). 표에 없는 값(None)은 기본 직업(기사)으로 들이고 로그를 남긴다.
     TEST_F(ZoneFlowTest, EnterZoneClassPicksTheClassRowAndAppearCarriesIt)
@@ -794,7 +810,7 @@ namespace
         const auto returning = Find(2);
         ASSERT_TRUE(returning);
         RecordingUnitOfWork pickup;
-        ASSERT_EQ(returning->GetWallet().AddCurrency(ECurrencyType::Gold, 4, pickup), EErrorCode::Success);   // 아직 World 에 닿지 않은 변경
+        ASSERT_EQ(returning->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 4, pickup), EErrorCode::Success);   // 아직 World 에 닿지 않은 변경
         ASSERT_TRUE(returning->TryBeginZoneCrossing()) << "경계를 넘어 존 이동을 요청한 상태";
         _timeline.clear();
 
@@ -866,7 +882,7 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 30));
 
-        EXPECT_EQ(Find(1)->GetLevel().Get(), (Common::LevelInfo{.level = 1, .exp = 30}));
+        EXPECT_EQ(Find(1)->Get<LevelModel>().Get(), (Common::LevelInfo{.level = 1, .exp = 30}));
         const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
         ASSERT_EQ(streams.size(), 1u);
         const auto stream = streams[0].As<Common::Z2WUnitOfWorkStream>();
@@ -891,7 +907,7 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 120));
 
-        EXPECT_EQ(Find(1)->GetLevel().Get(), (Common::LevelInfo{.level = 2, .exp = 20}));
+        EXPECT_EQ(Find(1)->Get<LevelModel>().Get(), (Common::LevelInfo{.level = 2, .exp = 20}));
         const auto hp = Find(1)->Get<CombatComponent>()->GetHpView();
         EXPECT_EQ(hp.maxHp, 165);
         EXPECT_EQ(hp.hp, 165) << "레벨 업은 가득 채운다";
@@ -941,7 +957,7 @@ namespace
         ASSERT_EQ(streams.size(), 2u);
         EXPECT_EQ(streams[0].As<Common::Z2WUnitOfWorkStream>().tasks.at(0).kind, static_cast<uint16_t>(Common::ETaskType::LevelUpdate));
         EXPECT_EQ(streams[1].As<Common::Z2WUnitOfWorkStream>().tasks.at(0).kind, static_cast<uint16_t>(Common::ETaskType::CurrencyUpdate));
-        EXPECT_EQ(Find(1)->GetWallet().Get(ECurrencyType::Gold), 5);
+        EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5);
     }
 
     // 처치한 그 객체가 아니면(나갔다 같은 id 로 다시 들어옴) 경험치도 주지 않는다. 존 이동 중(얼림)도 주지 않는다.
@@ -955,13 +971,13 @@ namespace
         _timeline.clear();
 
         ASSERT_NO_FATAL_FAILURE(GrantKillLoot(::KillLoot{.killer = Common::PlayerId{1}, .killerObject = oldObject, .exp = 50}));
-        EXPECT_EQ(Find(1)->GetLevel().Get(), Common::kStartLevel) << "새 접속은 옛 처치의 경험치를 받지 않는다";
+        EXPECT_EQ(Find(1)->Get<LevelModel>().Get(), Common::kStartLevel) << "새 접속은 옛 처치의 경험치를 받지 않는다";
         EXPECT_TRUE(_timeline.empty());
 
         Find(1)->PrepareLeave(Common::ELeaveReason::Handoff);
         ASSERT_TRUE(Find(1)->IsCrossingZone());
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 50));
-        EXPECT_EQ(Find(1)->GetLevel().Get(), Common::kStartLevel) << "존 이동 중엔 주지 않는다";
+        EXPECT_EQ(Find(1)->Get<LevelModel>().Get(), Common::kStartLevel) << "존 이동 중엔 주지 않는다";
         EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
     }
 
@@ -974,7 +990,7 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 500));
 
-        EXPECT_EQ(Find(1)->GetLevel().Get(), (Common::LevelInfo{.level = 10, .exp = 0}));
+        EXPECT_EQ(Find(1)->Get<LevelModel>().Get(), (Common::LevelInfo{.level = 10, .exp = 0}));
         EXPECT_TRUE(_timeline.empty());
     }
 
@@ -989,7 +1005,7 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 10));
 
-        EXPECT_EQ(Find(1)->GetLevel().Get(), (Common::LevelInfo{.level = 2, .exp = 0}));
+        EXPECT_EQ(Find(1)->Get<LevelModel>().Get(), (Common::LevelInfo{.level = 2, .exp = 0}));
         const auto hp = Find(1)->Get<CombatComponent>()->GetHpView();
         EXPECT_EQ(hp.hp, 0);
         EXPECT_EQ(hp.maxHp, 165);
@@ -1009,14 +1025,14 @@ namespace
         EXPECT_THROW(
             {
                 ZoneUnitOfWork unitOfWork(player.get());
-                ASSERT_EQ(player->GetLevel().AddExp(20, unitOfWork), 1);
-                (void)player->ApplyLevelStats(true);
+                ASSERT_EQ(player->Get<LevelModel>().AddExp(20, unitOfWork), 1);
+                (void)PlayerLevel::ApplyLevelStats(*player, true);
                 throw std::runtime_error("커밋 전 예외");
             },
             std::runtime_error);
         ASSERT_NO_FATAL_FAILURE(Drain());
 
-        EXPECT_EQ(player->GetLevel().Get(), (Common::LevelInfo{.level = 1, .exp = 90}));
+        EXPECT_EQ(player->Get<LevelModel>().Get(), (Common::LevelInfo{.level = 1, .exp = 90}));
         const auto hp = player->Get<CombatComponent>()->GetHpView();
         EXPECT_EQ(hp.maxHp, 150);
         EXPECT_EQ(hp.hp, 150) << "되돌리기는 최대 HP 를 줄이며 넘친 HP 만 깎는다(채운 HP 는 남는다)";
@@ -1047,7 +1063,7 @@ namespace
         EXPECT_TRUE(killLoots[0].loots.empty()) << "룻은 끔 -> 바닥";
         EXPECT_EQ(killLoots[0].exp, 40);
         ASSERT_NO_FATAL_FAILURE(GrantKillLoot(std::move(killLoots[0])));
-        EXPECT_EQ(player->GetLevel().Get(), (Common::LevelInfo{.level = 1, .exp = 40}));
+        EXPECT_EQ(player->Get<LevelModel>().Get(), (Common::LevelInfo{.level = 1, .exp = 40}));
     }
 
     // 기술 피해는 레벨의 attack_pct 를 곱한다(레벨 5 = 120%: 베기 20 -> 24). 입장 스냅샷은 레벨·경험치를 싣는다.

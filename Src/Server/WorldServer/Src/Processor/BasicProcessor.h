@@ -131,8 +131,8 @@ private:
                              const std::span<const byte> innerPayload);
 
     // 존이 올린 태스크 목록을 World 캐시에 반영하고, 같은 내용을 DB에 쓴다.
-    // DB 작업은 AutoSpCommands가 모았다가 스코프 끝에서 playerId를 주인으로 DB 레인에 한
-    // 번에 넘긴다 -- UnitOfWork 하나가 트랜잭션 하나다.
+    // DB 작업은 SP 목록으로 모아 playerId를 주인으로 DB 레인에 한 번에 넘긴다(DbProcessor::Execute)
+    // -- UnitOfWork 하나가 트랜잭션 하나다.
     void HandleUnitOfWorkStream(const ZoneStreamContext& context, const Common::Z2WUnitOfWorkStream& packet);
 
     // W2ZEnterZone 을 캐시의 콘텐츠와 함께 만들어 그 사람의 봉투에 실어 존에 보낸다. 신규 입장·핸드오프·되돌림이

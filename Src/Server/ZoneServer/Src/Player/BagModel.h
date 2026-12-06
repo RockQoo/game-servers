@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Server/Core/Src/Sync/RwLocked.h"
+#include "Player/PlayerModel.h"
+
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/ItemInfo.h"
 
@@ -19,12 +20,12 @@ namespace Core
 //
 // 즉 **itemId 는 묶음이 처음 생길 때 한 번만** 생긴다. 줍는 횟수만큼 id 가 늘지 않는다.
 //
-// 잠금은 Player 가 RwLocked 로 감싸서 든다(우편함과 같다). 지금은 줍기(BASIC)만 쓰지만, 칸 정리·만료 같은 일이
-// 다른 레인에서 붙어도 모델은 바뀌지 않게 하려는 것이다 -- BagModel 자신은 잠금을 모른다.
+// 잠금 없이 값 그대로 든다 -- 만지는 곳은 그 사람의 BASIC 레인뿐이다(줍기·처치 즉시 지급·되돌리기·입장 스냅샷).
+// 칸 정리·만료 같은 일이 다른 레인에서 붙으면 kLocked 를 적는다(Player/PlayerModel.h, 호출부가 컴파일 오류로 드러난다).
 class BagModel
 {
 public:
-    using RwLocked = Core::RwLocked<BagModel>;
+    static constexpr EPlayerModel kSlot = EPlayerModel::Bag;
 
     // **시작 상태는 생성자로만 들어온다**(W2ZEnterZone 이 실어 온 World 캐시). AddItem 으로 넣으면 받은 것을
     // 도로 DB 에 쓰고 클라이언트에 "주웠다"고 알리게 된다(MailModel 생성자와 같은 이유).

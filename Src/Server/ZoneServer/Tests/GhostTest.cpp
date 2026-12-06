@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "TestClasses.h"
+#include "TestPlayer.h"
 
 #include <map>
 
@@ -146,11 +147,8 @@ namespace
         [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y,
                                                         const Common::LevelInfo level = Common::kStartLevel)
         {
-            auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
-                                                   Common::PlayerId{id}, _zone.GetZoneId(), x, y,
-                                                   std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
-                                                   std::vector<Common::CurrencyInfo>{}, std::vector<Common::ItemInfo>{},
-                                                   TestSupport::kTestClassSpec, TestSupport::TestLevel(level));
+            auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
+                                                  Common::PlayerId{id}, _zone.GetZoneId(), x, y, TestSupport::kTestClassSpec, {.level = level});
             _zone.Units().AddUnit(player);
             return player;
         }

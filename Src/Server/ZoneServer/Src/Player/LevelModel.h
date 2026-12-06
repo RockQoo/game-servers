@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Player/LevelSpec.h"
+#include "Player/PlayerModel.h"
 
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/LevelInfo.h"
@@ -12,10 +13,10 @@ namespace Core
 
 // 플레이어 한 명의 레벨·경험치(Docs/levels.html). 지갑(CurrencyModel)과 같은 모양이다:
 //
-//   - **BASIC 레인 전용, 잠금 없음.** 바꾸는 곳은 처치 경험치 지급(PlayerLevel::GrantKillExp, 처치자 BASIC)과 그 되돌리기
-//     (Player::RollbackUoW, 같은 레인)뿐이고, 읽는 곳도 BASIC(공격 피해 백분율, 입장 스냅샷)이다. 둘레에 보이는 레벨(출현 통지)은
+//   - **BASIC 레인 전용, 잠금 없음**(kLocked 를 적지 않았다). 바꾸는 곳은 처치 경험치 지급(PlayerLevel::GrantKillExp, 처치자 BASIC)과 그 되돌리기
+//     (PlayerLevel::Rollback, 같은 레인)뿐이고, 읽는 곳도 BASIC(공격 피해 백분율, 입장 스냅샷)이다. 둘레에 보이는 레벨(출현 통지)은
 //     TICK 이 읽으므로 여기가 아니라 전투 칸(CombatComponent::ApplyLevel)에 한 벌 둔다.
-//   - **시작 상태는 생성자로만.** W2ZEnterZone 이 실어 온 값(World 캐시 = DB)을 그대로 받는다.
+//   - **시작 상태는 생성자로만.** W2ZEnterZone 이 실어 온 값(World 캐시 = DB)을 PlayerLevel::Init 이 그대로 넣는다.
 //   - **값을 바꾸는 유일한 통로는 SetTracked** -- 이전 값 포착 -> 태스크(LevelTask) 기록 -> 대입. 롤백은 이전 값을 그대로 되돌린다.
 //
 // 표(levels.csv)는 span 으로 들고 있는다(GameData 가 프로세스 끝까지 산다, 테스트는 자기 배열). level 은 표의 줄 번호 + 1 이다.
@@ -23,6 +24,8 @@ namespace Core
 class LevelModel
 {
 public:
+    static constexpr EPlayerModel kSlot = EPlayerModel::Level;
+
     LevelModel(const Common::LevelInfo start, const std::span<const LevelSpec> table) noexcept
         : _info(start)
         , _table(table)

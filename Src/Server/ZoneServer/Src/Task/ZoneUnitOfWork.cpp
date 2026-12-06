@@ -54,7 +54,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             }
 
             // 서버가 연 작업의 실패는 아무에게도 알리지 않으므로 여기가 유일한 흔적이다 -- Warning 으로 남긴다(3차 리뷰 C1-02).
-            // 되풀이되는 작업(우편 만료)은 주인이 다시 시도를 미뤄(Player::PostponeMailExpiry) 이 로그도 그 간격으로만 남는다.
+            // 되풀이되는 작업(우편 만료)은 주인이 다시 시도를 미뤄(MailModel::PostponeAndRemoveExpiredMails) 이 로그도 그 간격으로만 남는다.
             LOG.Warning(ELogCategory::Zone, "서버가 연 작업 실패로 롤백")
                 .KV("UnitId", _ownerUnit->GetUnitId()).KV("ErrorCode", GetError()).KV("RolledBackTasks", rolledBack);
             return;

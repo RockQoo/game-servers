@@ -1,14 +1,17 @@
 #include <gtest/gtest.h>
 
 #include "TestClasses.h"
+#include "TestPlayer.h"
 
 #include "Loot/Loot.h"
 #include "Monster/Monster.h"
 #include "Player/BagModel.h"
+#include "Player/CurrencyModel.h"
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
 #include "Player/PlayerLoot.h"
 #include "Player/PlayerTask.h"
+#include "Task/ZoneUnitOfWork.h"
 #include "Unit/CombatComponent.h"
 #include "Zone/Zone.h"
 
@@ -106,10 +109,8 @@ namespace
         [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y,
                                                         std::vector<Common::ItemInfo> items = {})
         {
-            auto player = std::make_shared<Player>(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
-                                                   Common::PlayerId{id}, Common::ZoneId{1}, x, y,
-                                                   std::make_shared<MailModel::RwLocked>(std::vector<Common::MailInfo>{}),
-                                                   std::vector<Common::CurrencyInfo>{}, std::move(items), TestSupport::kTestClassSpec, TestSupport::TestLevel());
+            auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
+                                                  Common::PlayerId{id}, Common::ZoneId{1}, x, y, TestSupport::kTestClassSpec, {.items = std::move(items)});
             _zone.Units().AddUnit(player);
             return player;
         }
@@ -129,7 +130,7 @@ namespace
 
         void Tick(const Clock::time_point now) { _zone.Tick(UnitTickContext{0, 0.1f, now, &_zone}); }
 
-        [[nodiscard]] static int64_t Gold(const Player& player) { return player.GetWallet().Get(ECurrencyType::Gold); }
+        [[nodiscard]] static int64_t Gold(const Player& player) { return player.Get<CurrencyModel>().Get(ECurrencyType::Gold); }
 
         static PlayerPacketDispatcher MakeDispatcher()
         {
@@ -155,11 +156,46 @@ namespace
         Pickup(*player, fur2);
 
         EXPECT_EQ(Gold(*player), 6);
-        const auto bag = player->GetBag().RLock();
-        EXPECT_EQ(bag->GetStackCount(), 1u) << "두 번 주운 같은 종류는 묶음 하나";
-        EXPECT_EQ(bag->CountOf(EItemType::Fur), 2);
+        const auto& bag = player->Get<BagModel>();
+        EXPECT_EQ(bag.GetStackCount(), 1u) << "두 번 주운 같은 종류는 묶음 하나";
+        EXPECT_EQ(bag.CountOf(EItemType::Fur), 2);
         EXPECT_FALSE(_zone.Units().FindUnit(gold));
         EXPECT_FALSE(_zone.Units().FindUnit(fur1));
+    }
+
+    // 아이템 태스크가 든 작업 단위가 실패로 끝나면(Player::RollbackUoW -> PlayerContents::Rollback -> PlayerBag::Rollback) 가방이
+    // 돌아온다(리뷰 C1-02). 새 묶음(ItemAdd)은 지우고, 개수(ItemCount)는 이전 값으로, 한 작업에 둘 다 생긴 넘침도 둘 다 되돌린다.
+    TEST_F(PickupTest, FailedUnitOfWorkRollsTheBagBack)
+    {
+        const auto empty = AddPlayer(1, 10.0f, 10.0f);
+        {
+            ZoneUnitOfWork unitOfWork(empty.get());
+            ASSERT_EQ(empty->Get<BagModel>().AddItem(EItemType::Claw, 1, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(empty->Get<BagModel>().GetStackCount(), 1u);
+            unitOfWork.SetError(EErrorCode::RequestAborted);
+        }
+        EXPECT_EQ(empty->Get<BagModel>().GetStackCount(), 0u) << "새 묶음(ItemAdd)을 지운다";
+
+        const auto two = AddPlayer(2, 10.0f, 10.0f, {Common::ItemInfo{Common::ItemId{4097}, EItemType::Claw, 2}});
+        {
+            ZoneUnitOfWork unitOfWork(two.get());
+            ASSERT_EQ(two->Get<BagModel>().AddItem(EItemType::Claw, 3, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(two->Get<BagModel>().CountOf(EItemType::Claw), 5);
+            unitOfWork.SetError(EErrorCode::RequestAborted);
+        }
+        EXPECT_EQ(two->Get<BagModel>().CountOf(EItemType::Claw), 2) << "개수(ItemCount)를 이전 값으로";
+        EXPECT_EQ(two->Get<BagModel>().GetStackCount(), 1u);
+
+        const auto nearlyFull = AddPlayer(3, 10.0f, 10.0f,
+                                          {Common::ItemInfo{Common::ItemId{4098}, EItemType::Claw, Common::kMaxItemStack - 1}});
+        {
+            ZoneUnitOfWork unitOfWork(nearlyFull.get());
+            ASSERT_EQ(nearlyFull->Get<BagModel>().AddItem(EItemType::Claw, 3, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(nearlyFull->Get<BagModel>().GetStackCount(), 2u) << "남은 1칸 채우기(ItemCount) + 새 묶음(ItemAdd)";
+            unitOfWork.SetError(EErrorCode::RequestAborted);
+        }
+        EXPECT_EQ(nearlyFull->Get<BagModel>().GetStackCount(), 1u) << "넘쳐 생긴 묶음을 지운다";
+        EXPECT_EQ(nearlyFull->Get<BagModel>().CountOf(EItemType::Claw), Common::kMaxItemStack - 1) << "채운 칸도 이전 개수로";
     }
 
     TEST_F(PickupTest, FarMissingAndAlreadyTakenLootIsRefused)
@@ -293,7 +329,7 @@ namespace
 
             const auto goldBefore = Gold(*player);
             const auto itemType = EItemType::Feather;   // 위 Drop 의 dropItem
-            const auto itemsBefore = player->GetBag().RLock()->CountOf(itemType);
+            const auto itemsBefore = player->Get<BagModel>().CountOf(itemType);
             const auto expiredBefore = _zone.Loots().GetExpiredTotal();
             {
                 std::jthread picker([&] { for (const auto loot : loots) { Pickup(*player, loot); } });
@@ -302,7 +338,7 @@ namespace
 
             const auto expired = _zone.Loots().GetExpiredTotal() - expiredBefore;
             const bool goldPicked = Gold(*player) != goldBefore;
-            const bool itemPicked = player->GetBag().RLock()->CountOf(itemType) != itemsBefore;
+            const bool itemPicked = player->Get<BagModel>().CountOf(itemType) != itemsBefore;
             EXPECT_EQ(expired + (goldPicked ? 1u : 0u) + (itemPicked ? 1u : 0u), loots.size())
                 << "룻마다 줍기와 만료 중 정확히 한쪽만 처리한다";
             for (const auto loot : loots)

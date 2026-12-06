@@ -142,6 +142,18 @@
     <ClInclude Include="Src\Player\BagModel.h">
       <Filter>Player</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Player\PlayerModel.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Player\PlayerContents.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Player\PlayerCurrency.h">
+      <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Player\PlayerBag.h">
+      <Filter>Player</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Loot\Loot.h">
       <Filter>Loot</Filter>
     </ClInclude>
@@ -260,6 +272,15 @@
       <Filter>Player</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\LevelModel.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Player\PlayerContents.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Player\PlayerCurrency.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Player\PlayerBag.cpp">
       <Filter>Player</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\BagModel.cpp">

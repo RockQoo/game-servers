@@ -39,6 +39,15 @@ void AllowedOnAnyLine(Core::RwLocked<Box>& a, Core::RwLocked<Box>& b)
         b->G());   // lock-ok: 자기 시험(여러 줄 식의 끝줄에 단 표시)
 }
 
+void AliasOneLockPerExpression(Player& player)
+{
+    auto& box = player.Get<MailModel>();   // 별칭 자체는 잠그지 않는다
+    const auto count = box->Count();
+    (void)box.WLock()->Add(count);
+    auto& bag = player.Get<BagModel>();   // 잠금 없는 모델은 . 으로 쓴다
+    (void)bag.AddItem(count);
+}
+
 void StringsAndComments(Core::RwLocked<Box>& a)
 {
     // a->X() && a->Y() 는 주석이다

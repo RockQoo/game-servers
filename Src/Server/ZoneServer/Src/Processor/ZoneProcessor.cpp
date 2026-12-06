@@ -1,8 +1,9 @@
 #include "pch.h"
 #include "Processor/ZoneProcessor.h"
 
-#include "Player/MailModel.h"
+#include "Player/LevelModel.h"
 #include "Player/Player.h"
+#include "Player/PlayerContents.h"
 #include "Player/PlayerLevel.h"
 #include "Player/PlayerLoot.h"
 
@@ -101,17 +102,13 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
     }
     else
     {
-        // 신규 입장이거나 다른 존에서 넘어온 것이다. **시작 상태는 전부 생성자로 들어간다** --
-        // 존은 DB를 직접 읽지 않으므로 이 패킷(= World 캐시)이 유일한 출처다.
-        // 패킷은 디스패처가 해석한 임시 객체라 우편 목록을 복사하지 않고 옮겨 간다.
-        // 재화는 모델이 고정 필드에 읽어 넣기만 하므로 const& 로 충분하다.
-        auto mailBox = std::make_shared<MailModel::RwLocked>(std::move(packet.mails));
-
+        // 신규 입장이거나 다른 존에서 넘어온 것이다. Player 는 공통 값으로 만들고, 콘텐츠 모델은 콘텐츠마다 이 패킷에서 자기 필드만
+        // 꺼내 칸에 넣는다(PlayerContents::Init, 목록은 옮겨 간다). 존은 DB를 직접 읽지 않으므로 이 패킷(= World 캐시)이 유일한 출처다.
+        // **AddUnit 전에 끝난다** -- 칸이 덜 찬 Player 를 다른 레인이 볼 길이 없다.
         player = std::make_shared<Player>(_zone->GetWorldLink(), clientSessionId, playerId,
                                           _zone->GetZoneId(), packet.head.x, packet.head.y,
-                                          std::move(mailBox), packet.currencies, std::move(packet.items),
-                                          ClassSpecFor(playerId, packet.characterClass),
-                                          LevelModel{packet.level, GetGameData().GetAll<LevelSpec>()});
+                                          ClassSpecFor(playerId, packet.characterClass));
+        PlayerContents::Init(*player, packet);
 
         // **입장 통지를 넣기 전에 보낸다.** 넣는 순간 다음 틱이 이 사람을 격자에 올리고 둘레를 출현 통지로
         // 보내는데, 그게 입장 통지보다 먼저 도착하면 클라이언트가 입장 통지에서 시야를 비워 버린다.
@@ -122,7 +119,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
 
     LOG.Info(ELogCategory::Zone, "플레이어 입장")
         .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId)
-        .KV("Class", Common::ClassKeyOf(player->GetClassSpec().classId)).KV("Level", player->GetLevel().Get().level)
+        .KV("Class", Common::ClassKeyOf(player->GetClassSpec().classId)).KV("Level", player->Get<LevelModel>().Get().level)
         .KV("Population", _zone->Units().GetPlayerCount());
 }
 
@@ -167,16 +164,10 @@ void ZoneProcessor::SendPlayerSnapshot(const Core::SessionId clientSessionId, co
 {
     // 입장 통지 바로 뒤, 같은 길(Z2WRelay)로 보낸다 -- 클라이언트는 입장 통지에서 가진 것을 비우고 이것으로 채운 뒤
     // 이어 오는 Z2CTaskResult 를 그 위에 적용한다.
-    // **잠금은 모델마다 한 문장씩.** 가방·우편함은 다른 객체라, 구조체 초기화 한 식 안에서 같이 읽으면 두 잠금 임시 객체가 식 끝까지
-    // 함께 살아 한 식 두 잠금(교착 패턴, CLAUDE.md)이 된다. 각자 지역 변수로 읽고 옮겨 담는다.
-    auto items = player.GetBag()->Snapshot();
-    auto mails = (*player.GetMailBox())->Snapshot();
-    Common::Z2CPlayerSnapshot snapshot{
-        .level = player.GetLevel().Get(),   // 레벨은 BASIC 전용 모델이라 잠금 없이(이 처리기는 그 사람의 BASIC 레인이다)
-        .currencies = player.GetWallet().Snapshot(),
-        .items = std::move(items),
-        .mails = std::move(mails),
-    };
+    // 콘텐츠마다 자기 몫을 채운다(PlayerContents::OutSnapshot). 잠금이 있는 모델(우편함)은 콘텐츠마다 한 문장씩 읽는다 -- 구조체 초기화 한 식 안에서 여러 잠금을
+    // 같이 잡으면 잠금 임시 객체들이 식 끝까지 함께 살아 한 식 두 잠금(교착 패턴, CLAUDE.md)이 된다.
+    Common::Z2CPlayerSnapshot snapshot{};
+    PlayerContents::OutSnapshot(player, snapshot);
     Common::FitSnapshotMails(snapshot);
 
     Common::AssertDirection<Common::Z2CPlayerSnapshot, Common::EPacketDirection::Z2C>();
