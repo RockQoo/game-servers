@@ -10,7 +10,6 @@ namespace Core
 
         InvalidArgument,        // 생성자/함수에 전달된 인자가 유효 범위를 벗어남
         PacketTooLarge,         // 패킷 본문 크기가 PacketHeader::MaxBodySize()를 초과함
-        ProtocolError,          // 그 외 프레이밍/프로토콜 위반
         SystemError,            // OS API(소켓·완료 포트·스레드풀) 호출 실패. 메시지에 GetLastError 값을 싣는다
     };
 }

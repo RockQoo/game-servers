@@ -49,7 +49,7 @@ public sealed class CodeGenSnapshotTests
     {
         AssertEnum<ErrorCode>(typeof(int),
             ("Success", 0), ("InvalidPayload", 1), ("RequestAborted", 2), ("TaskWriteFailed", 3),
-            ("MailNotFound", 100), ("MailAlreadyExists", 101), ("MailBoxNotFound", 102), ("MailBoxFull", 103), ("MailTextTooLong", 104),
+            ("MailNotFound", 100), ("MailAlreadyExists", 101), ("MailBoxFull", 103), ("MailTextTooLong", 104),
             ("MailInvalidDuration", 105), ("MailPriceMismatch", 106), ("MailInvalidText", 107),
             ("NotEnoughCurrency", 200), ("UnknownCurrencyType", 201), ("InvalidCurrencyAmount", 202),
             ("LoginInvalidInput", 300), ("LoginWrongPassword", 301), ("LoginDbFailure", 302), ("LoginAlreadyAuthenticated", 303),

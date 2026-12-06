@@ -45,7 +45,6 @@ public:
     // **func 안에서 Add/Remove 를 부르지 말 것** -- 같은 뮤텍스를 다시 잡는다.
     void ForEachPlayer(const std::function<void(const std::shared_ptr<Player>&)>& func) const;
 
-    [[nodiscard]] size_t GetUnitCount() const;
     [[nodiscard]] size_t GetPlayerCount() const;
 
     // 팬아웃 대상 목록. **사본을 만들어 넘긴다** -- 받는 쪽(BROADCAST)이 이 컨테이너를

@@ -119,7 +119,7 @@ public static class EmitterData
 
         if (col.Ref is { } target)
         {
-            notes.Add($"{target.Def.Csv} 의 {target.Key!.Name}" + (col.None is { } none ? $"(0 이 아닐 때, {none} = 없음)" : ""));
+            notes.Add($"{target.Def.Csv} 의 {target.Key!.Name}");
         }
 
         if (col.Default is not null)
@@ -412,7 +412,7 @@ public static class EmitterData
             w.Line(2, $"const auto value = line.Int({column}, {CppIntBound(col.Min!)}, {CppIntBound(col.Max!)});");
             w.Line(2, "switch (value)");
             w.Line(2, "{");
-            foreach (var value in col.Enum.Values.Where(v => !v.Alias && v.Value >= col.Min!.Value && v.Value <= col.Max!.Value).Select(v => v.Value).Distinct())
+            foreach (var value in col.Enum.Values.Where(v => v.Value >= col.Min!.Value && v.Value <= col.Max!.Value).Select(v => v.Value))
             {
                 w.Line(2, $"case {value}:");
             }
@@ -662,11 +662,6 @@ public static class EmitterData
                 if (col.Def.Optional)
                 {
                     conditions.Add($"row.{col.CppField}.has_value()");
-                }
-
-                if (col.None is { } none)
-                {
-                    conditions.Add($"{(col.Kind == ColumnKind.Id ? $"{value}.Value()" : value)} != {none}");
                 }
 
                 conditions.Add($"{CppMember(target)}.FindRow({value}) == nullptr");
@@ -992,7 +987,7 @@ public static class EmitterData
         if (col.Kind == ColumnKind.Enum)
         {
             var type = CsType(col, withOptional: false);
-            var values = col.Enum!.Values.Where(v => !v.Alias && v.Cs && v.Value >= col.Min!.Value && v.Value <= col.Max!.Value).Select(v => v.Value).Distinct().ToList();
+            var values = col.Enum!.Values.Where(v => v.Cs && v.Value >= col.Min!.Value && v.Value <= col.Max!.Value).Select(v => v.Value).ToList();
             w.Line(1, $"// {col.Name}: 숫자({col.Enum.Name} 값)");
             w.Line(1, $"private static {type} {name}(CsvTable.Row line)");
             w.Line(1, "{");
@@ -1163,11 +1158,6 @@ public static class EmitterData
                     conditions.Add($"row.{col.CsField}.HasValue");
                 }
 
-                if (col.None is { } none)
-                {
-                    conditions.Add($"{value} != {none}");
-                }
-
                 conditions.Add($"{target.Def.Table}.{(Cs(target).SpecType is null ? "Find" : "FindRow")}((uint){value}) is null");
                 w.Line(3, $"if ({string.Join(" && ", conditions)})");
                 w.Line(3, "{");
@@ -1190,9 +1180,9 @@ public static class EmitterData
 
     // ================= 공통 =================
 
-    // 열거형 값과 csv 글자(snake = ReflectKill → reflect_kill, exact = 이름 그대로). 같은 값의 별칭은 뺀다.
+    // 열거형 값과 csv 글자(snake = ReflectKill → reflect_kill, exact = 이름 그대로).
     private static List<(string Text, string Value)> EnumTexts(ColumnInfo col, bool cs) =>
-        col.Enum!.Values.Where(v => !v.Alias && (!cs || v.Cs))
+        col.Enum!.Values.Where(v => !cs || v.Cs)
             .Select(v => (col.Names == EnumNames.Exact ? v.Name : Snake(v.Name), v.Name)).ToList();
 
     public static string Snake(string name)

@@ -184,17 +184,14 @@
     <ClInclude Include="Src\Task\UnitOfWork.h">
       <Filter>Task</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Console\KeyBinder.h">
-      <Filter>Console</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\pch.cpp" />
     <ClCompile Include="Src\Log\Logger.cpp">
       <Filter>Log</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Console\KeyBinder.cpp">
-      <Filter>Console</Filter>
+    <ClCompile Include="Src\Pipeline\MessageProducer.cpp">
+      <Filter>Pipeline</Filter>
     </ClCompile>
     <ClCompile Include="Src\Packet\PacketBuffer.cpp">
       <Filter>Packet</Filter>

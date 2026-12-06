@@ -19,15 +19,11 @@ void GatewayApp::Run()
 
     SetupSignalHandling();
 
-    _keyBinder.Start();
-
     LOG.Info(ELogCategory::General, "GatewayServer 대기 시작")
         .KV("ClientPort", _config.clientPort)
         .KV("WorldHost", _config.worldHost).KV("WorldPort", _config.worldPort);
 
     _network.Join();
-
-    _keyBinder.Stop();
 
     LOG.Info(ELogCategory::General, "GatewayServer 종료 완료");
 }

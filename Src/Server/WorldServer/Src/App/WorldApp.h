@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Server/Core/Src/Console/KeyBinder.h"
 #include "Server/Core/Src/Console/ShutdownSignal.h"
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Timer/RepeatingTimer.h"
@@ -62,8 +61,6 @@ private:
     // Start/Stop을 부르려고 포인터만 들고 있다.
     class TimerProcessor* _timerProcessor{nullptr};
 
-    // F키 입력 스레드. 콜백은 그 스레드에서 돌고, 서버 상태는 PushMsg로 레인에 넘긴다.
-    Core::KeyBinder _keyBinder;
     std::unique_ptr<Core::RepeatingTimer> _statsTimer;
 
     // **마지막 멤버다.** 가장 먼저 소멸하며 도는 Ctrl+C 콜백을 기다리므로, 콜백이 만지는 위 멤버들이

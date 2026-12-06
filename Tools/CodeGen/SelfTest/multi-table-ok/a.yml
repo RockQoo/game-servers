@@ -1,6 +1,6 @@
 # expect: ok
 # 데이터 테이블(3단계) 정상 사례: 열 타입(정수·float·문자열·id·열거형 snake/number·list), 상수 범위, default·empty·optional·with,
-# 키 겹침 문구, ref(목록·none·선택 열), 키 없는 표, 한쪽 언어만 쓰는 열·표, testDefault. 생성물의 핵심 줄을 본다.
+# 키 겹침 문구, ref(목록·선택 열), 키 없는 표, 한쪽 언어만 쓰는 열·표, testDefault. 생성물의 핵심 줄을 본다.
 # expect-output: Gen/GameData.h contains #include "Server/Common/Gen/A.h"
 # expect-output: Gen/GameData.h contains #include "Data/ThingSpec.h"
 # expect-output: Gen/GameData.h contains using Key = Common::ThingId;
@@ -22,7 +22,6 @@
 # expect-output: Gen/GameData.cpp contains Fail(std::format("{} 자리 열은 x·y 를 같이 둔다(하나만 있다)", file.Name()));
 # expect-output: Gen/GameData.cpp contains row.x = OptionalText(file, line, "x").empty() && OptionalText(file, line, "y").empty() ? std::optional<float>{} : std::optional<float>{line.Float("x", 0.0f, 100.0f)};
 # expect-output: Gen/GameData.cpp contains Fail(std::format("{} things.csv 에 없는 물건 {}", _things.Where(index, "parts"), item.Value()));
-# expect-output: Gen/GameData.cpp contains if (row.best.Value() != 0 && _things.FindRow(row.best) == nullptr)
 # expect-output: Gen/GameData.cpp contains if (row.thing.has_value() && _things.FindRow(*row.thing) == nullptr)
 # expect-output: Gen/GameData.cpp contains data->_places.Load(places);
 # expect-output: Gen/GameData.cs contains public readonly partial record struct ThingRow(

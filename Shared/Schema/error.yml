@@ -17,6 +17,8 @@ enums:
 
       콘텐츠별로 100 단위 대역을 쓴다 -- 로그에 숫자만 남아도 어느 콘텐츠의 실패인지 바로 알 수 있다.
       대역 안에서는 "대역 시작"부터 세고, 지운 값은 재사용하지 않는다.
+    reserved:
+      - 102   # MailBoxNotFound -- 돌려주는 곳이 없어 지움(입장 때 우편함 칸을 늘 채운다)
     groups:
       - values:
           - name: Success
@@ -42,9 +44,6 @@ enums:
           - name: MailAlreadyExists
             value: 101
             doc: 배정하려는 mailId 가 이미 우편함에 있음(id 발급 버그 신호)
-          - name: MailBoxNotFound
-            value: 102
-            doc: 이 세션의 우편함 자체가 없음(입장 처리 누락 신호)
           - name: MailBoxFull
             value: 103
             doc: 우편함이 상한(Common::kMaxMailCount)에 도달함

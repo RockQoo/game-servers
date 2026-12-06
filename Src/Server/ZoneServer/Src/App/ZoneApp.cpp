@@ -160,8 +160,6 @@ void ZoneApp::Run()
     }
 
     SetupSignalHandling();
-    _keyBinder.Start();
-
     std::string zoneIdList;
     for (const auto& def : _config.zones)
     {
@@ -195,8 +193,6 @@ void ZoneApp::Run()
     // 나가야 하므로, I/O 를 먼저 세우면 그 전송이 세션 송신 큐에 쌓인 채 사라진다.
     //
     // **일을 주는 쪽부터 끊는다.** 타이머가 살아 있으면 이미 닫히는 레인에 만기가 들어간다.
-    _keyBinder.Stop();
-
     if (_statsTimer)
     {
         _statsTimer->Stop();

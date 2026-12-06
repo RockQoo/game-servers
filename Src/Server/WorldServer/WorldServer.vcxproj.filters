@@ -37,7 +37,10 @@
     <ClInclude Include="Src\Processor\BasicProcessor.h">
       <Filter>Processor</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Processor\NetworkProcessor.h">
+    <ClInclude Include="Src\Processor\ProcessorIds.h">
+      <Filter>Processor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Processor\WorldMsg.h">
       <Filter>Processor</Filter>
     </ClInclude>
     <ClInclude Include="Src\Processor\TimerProcessor.h">
@@ -136,7 +139,7 @@
     <ClCompile Include="Src\Processor\BasicProcessor.cpp">
       <Filter>Processor</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Processor\NetworkProcessor.cpp">
+    <ClCompile Include="Src\Processor\ProcessorIds.cpp">
       <Filter>Processor</Filter>
     </ClCompile>
     <ClCompile Include="Src\Processor\TimerProcessor.cpp">

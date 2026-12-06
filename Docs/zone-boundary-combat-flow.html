@@ -294,7 +294,7 @@
 <table>
 <tr><th>#</th><th>어디서(레인)</th><th>무엇을</th><th>코드</th></tr>
 <tr><td>1</td><td>클라 → Gateway → World → Zone 1</td><td>클라이언트는 대상 id와 기술만 보낸다(위치는 안 보낸다, 결정 ⑥). 중계 서버는 봉투만 보고 안쪽은 열지 않는다.</td><td><code>C2ZAttack</code>, <code>RelayEnvelope.h</code></td></tr>
-<tr><td>2</td><td>Zone 1 · BASIC(공격자의 주인 레인)</td><td>공격자 생존 → 대상 찾기. 컨테이너에 없으면 <code>RequestGhost</code>: 격자에서 고스트를 찾아 HP·사거리(+3)·쿨다운. 통과하면 <code>PendingHit{route = Outgoing}</code>을 뮤텍스 큐에. 실패면 바로 <code>Z2CAttackRejected</code>.</td><td><code>CombatResolver::Request</code>, <code>RequestGhost</code>, <code>Zone::FindGhost</code></td></tr>
+<tr><td>2</td><td>Zone 1 · BASIC(공격자의 주인 레인)</td><td>공격자 생존 → 대상 찾기. 컨테이너에 없으면 같은 <code>Request</code> 안에서 격자의 고스트를 찾아 HP·사거리(+3)·쿨다운. 통과하면 <code>PendingHit{route = Outgoing}</code>을 뮤텍스 큐에. 실패면 바로 <code>Z2CAttackRejected</code>.</td><td><code>CombatResolver::Request</code>, <code>Zone::FindGhost</code></td></tr>
 <tr><td>3</td><td>Zone 1 · TICK t</td><td><code>Resolve</code>가 큐를 꺼낸다. Outgoing은 깎지 않고 <code>ForwardHit</code> → 같은 틱 끝 <code>BuildGhostSync</code>가 고스트 표(TICK 전용)에서 M'을 보낸 존(2)을 찾아 <code>GhostHit</code>로 바꿔 싣는다.</td><td><code>Zone::ForwardHit</code>, <code>Zone::BuildGhostSync</code></td></tr>
 <tr><td>4</td><td>World · 링크 레인</td><td>같은 채널의 옆 존마다 <code>FilterGhostSyncFor</code>로 몫을 고른다. 상태·통지는 위치(띠)로, 타격은 <code>targetZone</code>으로.</td><td><code>BasicProcessor</code> <code>HandleGhostSync</code>, <code>ZoneLinkPackets.h</code></td></tr>
 <tr><td>5</td><td>Zone 2 · TICK t+1</td><td>받은 조각은 LB → TICK으로 넘어와 쌓인다. 유닛 틱이 끝난 직후, <code>Resolve</code> 바로 앞에서 타격만 꺼내 <code>EnqueueIncoming</code>(적용 시각 = 지금) → 같은 틱 <code>Resolve</code>에서 한 존 안 적중과 같은 길로 깎는다. 사거리는 다시 보지 않는다(결정 ①).</td><td><code>Zone::Tick</code>, <code>CombatResolver::EnqueueIncoming</code></td></tr>
@@ -429,7 +429,7 @@
   <text class="tb" x="42" y="72">Request (같은 존 대상)</text>
   <text class="ts" x="42" y="92">사거리 그대로 → route = Local</text>
   <rect class="box-a" x="30" y="125" width="260" height="58" rx="6"/>
-  <text class="tb" x="42" y="147">RequestGhost (고스트 대상)</text>
+  <text class="tb" x="42" y="147">Request (고스트 대상)</text>
   <text class="ts" x="42" y="167">사거리 + 3 → route = Outgoing</text>
 
   <rect class="box" x="30" y="215" width="260" height="58" rx="6"/>

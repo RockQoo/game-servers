@@ -101,7 +101,6 @@ void WorldApp::Run()
     }
 
     SetupSignalHandling();
-    _keyBinder.Start();
 
     LOG.Info(ELogCategory::General, "WorldServer 대기 시작")
         .KV("GatewayPort", _config.gatewayPort).KV("ZonePort", _config.zonePort)
@@ -114,7 +113,6 @@ void WorldApp::Run()
 
     // **일을 주는 쪽부터 끊는다.** MessageProducer::Stop()은 남은 일을 소진한 뒤 스레드를
     // 끝내므로, 주는 쪽이 먼저 서야 받는 쪽이 살아 있는 동안 그 일을 마저 처리한다.
-    _keyBinder.Stop();
     if (_statsTimer)
     {
         _statsTimer->Stop();

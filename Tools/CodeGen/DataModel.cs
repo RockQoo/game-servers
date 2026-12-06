@@ -57,7 +57,6 @@ public sealed class ColumnInfo(ColumnDef def)
 
     public string? Empty { get; set; }
     public TableInfo? Ref { get; set; }
-    public long? None { get; set; }
     public ColumnInfo? With { get; set; }
 }
 
@@ -438,11 +437,6 @@ public sealed class DataModel
 
             info.Default = col.Default is { } d ? ResolveValue(info, d, col.Where, label, "default") : null;
             info.Empty = col.Empty is { } e ? ResolveValue(info, e, col.Where, label, "empty") : null;
-            if (col.None is not null && col.Ref is null)
-            {
-                fail(col.Where, $"{label}: none 은 ref 열만 쓴다");
-            }
-
             if (info.InCpp)
             {
                 AddOutputs(info);
@@ -736,17 +730,6 @@ public sealed class DataModel
             {
                 fail(col.Def.Where, $"{label}: ref 대상 표 '{refName}' 가 이 열을 읽는 언어에 없다");
                 return;
-            }
-
-            if (col.Def.None is { } none)
-            {
-                if (!long.TryParse(none, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var noneValue))
-                {
-                    fail(col.Def.Where, $"{label}: none '{none}' 이 정수가 아니다");
-                    return;
-                }
-
-                col.None = noneValue;
             }
 
             col.Ref = target;

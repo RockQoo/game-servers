@@ -72,7 +72,7 @@ namespace Core
         MessageProcessor() = default;
 
         // 멤버 함수를 그대로 등록한다:
-        //   Regist(PacketId::C2WLogin, &LoginProcessor::OnLogin);
+        //   Regist(EWorldMsg::DbExecute, &DbProcessor::OnExecute);
         //
         // 핸들러 시그니처는 `void (const OwnerId&, const TBody&)` 고정이고 TBody는 메서드
         // 포인터에서 추론된다.

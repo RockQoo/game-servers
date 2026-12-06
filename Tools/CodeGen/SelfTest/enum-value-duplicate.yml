@@ -1,4 +1,4 @@
-# expect: enum-value-duplicate.yml:9: 값 1 이 A 과 겹친다(일부러면 alias: true)
+# expect: enum-value-duplicate.yml:9: 값 1 이 A 과 겹친다
 enums:
   - name: EA
     cs: EA

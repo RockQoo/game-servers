@@ -6,7 +6,7 @@ namespace CodeGen;
 /// 읽은 yml 전체를 검사한다. 틀린 것을 모두 모아 돌려준다(하나라도 있으면 아무 파일도 쓰지 않는다).
 /// <list type="bullet">
 /// <item>이름: 식별자 모양, 같은 열거형 안 이름 중복, 언어마다 같은 이름공간 안 타입·상수 이름 중복</item>
-/// <item>값: 같은 열거형 안 값 중복(일부러면 alias: true), 밑 타입 범위 초과, 예약값(reserved), 대역(range) 밖</item>
+/// <item>값: 같은 열거형 안 값 중복, 밑 타입 범위 초과, 예약값(reserved), 대역(range) 밖</item>
 /// <item>상수: 중립 이름 중복, 범위(정수 식은 생성기가 계산해 중간 값까지, 그 값이 리터럴로 나간다), 식의 {이름}이 앞에 나온 상수인지(두 언어에
 /// 다 있는지), float 식의 모양(<see cref="FloatExpr"/>, float 상수만), C# 클래스가 csClasses 에 있는지</item>
 /// <item>예약어: C++·C# 키워드, 서버 pch(windows.h·C 런타임)의 매크로 이름. doc 줄 끝 '\'(C++ // 주석이 다음 줄을 먹는다)</item>
@@ -295,18 +295,10 @@ public static partial class Validator
 
                     if (values.TryGetValue(value.Value, out var first))
                     {
-                        if (!value.Alias)
-                        {
-                            Fail(value.Where, $"{label}: 값 {value.Value} 이 {first.Name} 과 겹친다(일부러면 alias: true)");
-                        }
+                        Fail(value.Where, $"{label}: 값 {value.Value} 이 {first.Name} 과 겹친다");
                     }
                     else
                     {
-                        if (value.Alias)
-                        {
-                            Fail(value.Where, $"{label}: alias: true 인데 같은 값을 가진 앞 열거자가 없다");
-                        }
-
                         values.Add(value.Value, value);
                     }
                 }

@@ -89,12 +89,6 @@ void UnitContainer::ForEachPlayer(const std::function<void(const std::shared_ptr
     }
 }
 
-size_t UnitContainer::GetUnitCount() const
-{
-    std::shared_lock lock(_unitsMutex);
-    return _units.size();
-}
-
 size_t UnitContainer::GetPlayerCount() const
 {
     std::shared_lock lock(_playersMutex);

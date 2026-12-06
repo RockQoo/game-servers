@@ -120,7 +120,7 @@ public static class WireTests
             case EnumWire e:
             {
                 var n = counter.Next();
-                var values = e.Def.Groups.Where(g => !cs || g.Cs).SelectMany(g => g.Values).Where(v => !v.Alias && (!cs || v.Cs)).ToList();
+                var values = e.Def.Groups.Where(g => !cs || g.Cs).SelectMany(g => g.Values).Where(v => !cs || v.Cs).ToList();
                 var nonZero = values.Where(v => v.Value != 0).ToList();
                 var pool = nonZero.Count > 0 ? nonZero : values;
                 var pick = pool[n % pool.Count];

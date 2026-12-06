@@ -56,8 +56,6 @@ struct ZoneProcessorIds final
     // zoneId -> 그 존의 레인 좌표.
     std::unordered_map<Common::ZoneId, ZoneLaneTarget> zones;
 
-    [[nodiscard]] bool HasZone(const Common::ZoneId zoneId) const { return zones.contains(zoneId); }
-
     // 없는 존이면 무효 id가 담긴 값을 돌려준다 -- 그대로 PushMsg하면 MessageProducer가
     // 경고를 남기고 버리므로, 호출부가 검사를 빠뜨려도 조용히 사라지지는 않는다.
     [[nodiscard]] ZoneLaneTarget ZoneTarget(const Common::ZoneId zoneId) const

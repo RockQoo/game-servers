@@ -28,8 +28,6 @@ public enum ErrorCode : int
     MailNotFound = 100,
     /// <summary>배정하려는 mailId 가 이미 우편함에 있음(id 발급 버그 신호)</summary>
     MailAlreadyExists = 101,
-    /// <summary>이 세션의 우편함 자체가 없음(입장 처리 누락 신호)</summary>
-    MailBoxNotFound = 102,
     /// <summary>우편함이 상한(Common::kMaxMailCount)에 도달함</summary>
     MailBoxFull = 103,
     /// <summary>제목/본문이 상한을 넘음(ContentLimit.h -- DB 컬럼과 짝)</summary>
@@ -95,4 +93,6 @@ public enum ErrorCode : int
     // ---- Level (600 ~ 699) ----
     /// <summary>경험치 증가량이 음수(LevelModel::AddExp -- 경험치를 깎는 길은 없다)</summary>
     InvalidExpAmount = 600,
+
+    // 예약(쓰지 않는 값, 재사용 금지): 102
 }

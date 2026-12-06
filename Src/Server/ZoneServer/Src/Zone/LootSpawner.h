@@ -13,8 +13,8 @@ class Zone;
 // 아무도 줍지 않으면 lifetime 뒤에 치운다.
 //
 //   몬스터 사망(CombatResolver::Resolve) -> Drop -> AddUnit(Loot)   -> 다음 틱에 시야 출현
-//   줍기(그 사람 BASIC, PlayerLoot)       -> MarkTaken + RemoveUnit -> 틱 끝에 시야 사라짐
-//   시간 초과(이 클래스 Tick)             -> MarkTaken + RemoveUnit
+//   줍기(그 사람 BASIC, PlayerLoot)       -> IsTaken 확인 + MarkTaken + RemoveUnit -> 틱 끝에 시야 사라짐
+//   시간 초과(이 클래스 Tick)             -> TryMarkTaken + RemoveUnit
 //
 // 줍기와 시간 초과가 겹쳐도 룻 칸의 잠금 안에서 먼저 표시한 쪽만 이긴다(LootComponent).
 //

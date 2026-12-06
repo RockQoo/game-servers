@@ -85,10 +85,6 @@ public static partial class Emitter
 
             first = false;
             CppEnum(w, def);
-            if (def.CppNameTable)
-            {
-                CppNameTable(w, def);
-            }
         }
 
         foreach (var def in consts)

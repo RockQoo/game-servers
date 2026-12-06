@@ -146,7 +146,6 @@ public:
         }
     }
 
-    [[nodiscard]] Common::Position GetHome() const noexcept { return _home; }
     [[nodiscard]] Common::UnitId GetTarget() const noexcept { return _target; }
     [[nodiscard]] const MonsterSpec& GetSpec() const noexcept { return _spec; }
     [[nodiscard]] EMonsterActivity GetLastActivity() const noexcept { return _lastActivity; }

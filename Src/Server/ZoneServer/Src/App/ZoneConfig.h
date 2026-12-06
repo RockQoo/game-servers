@@ -41,7 +41,7 @@ struct ZoneConfig
     // 시야 Far(5x5 테두리)에 이동을 몇 틱에 한 번 보낼지. 4 = 200ms(틱 50ms 기준). 1 이면 Near 와 같다.
     uint32_t farMoveTicks{4};
 
-    // 데이터 테이블(GameData: zones·monsters·spawns.csv) 폴더. 빌드가 저장소 Shared/Data/ 를 실행 파일 옆 data/ 로 복사한다(Src/Server/Config/ → config/ 와 같다).
+    // 데이터 테이블(GameData: zones·monsters·spawns·classes·skills·levels.csv) 폴더. 빌드가 저장소 Shared/Data/ 를 실행 파일 옆 data/ 로 복사한다(Src/Server/Config/ → config/ 와 같다).
     std::string dataDir{"data"};
 
     // 고스트(경계 너머 보이기)를 옆 존에 넘기는 길. World = World 를 거친다(경로 A). Off = 보내지 않는다(비교용).

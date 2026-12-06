@@ -1,4 +1,4 @@
-# expect: packet-unknown-id.yml:26: 'C2ZC' 는 PacketId 열거자가 아니다
+# expect: packet-unknown-id.yml:25: C2ZC: 'C2ZC' 는 PacketId 열거자가 아니다
 enums:
   - name: PacketId
     cs: PacketId
@@ -22,6 +22,5 @@ enums:
       - { name: None, value: 0 }
       - { name: Big, value: 1 }
 packets:
-  - name: C2ZA
-    id: C2ZC
+  - name: C2ZC
     cs: true

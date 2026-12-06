@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Server/Core/Src/Console/KeyBinder.h"
 #include "Server/Core/Src/Console/ShutdownSignal.h"
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Network/SessionManager.h"
@@ -32,9 +31,6 @@ private:
     Core::SessionHolder _worldLink;
     C2GHandler _clientHandler;
     W2GHandler _worldLinkHandler;
-
-    // F키 테스트 하네스. 콜백은 전용 입력 스레드에서 돈다(서버 레인이 아니다).
-    Core::KeyBinder _keyBinder;
 
     // **마지막 멤버다.** 가장 먼저 소멸하며 도는 Ctrl+C 콜백을 기다리므로, 콜백이 만지는 위 멤버들이
     // 그동안 살아 있다.

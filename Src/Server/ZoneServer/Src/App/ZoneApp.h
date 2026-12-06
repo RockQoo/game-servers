@@ -4,7 +4,6 @@
 #include "Handler/W2ZHandler.h"
 #include "Zone/Zone.h"
 
-#include "Server/Core/Src/Console/KeyBinder.h"
 #include "Server/Core/Src/Console/ShutdownSignal.h"
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
@@ -59,8 +58,6 @@ private:
     // 소유권은 TIMER 레인에 있고 여기 남는 것은 포인터뿐이다. 타이머를 걸고 끄는 데 쓴다.
     TimerProcessor* _timerProcessor{nullptr};
 
-    // F키 테스트 하네스. 콜백은 전용 입력 스레드에서 돈다(레인이 아니다).
-    Core::KeyBinder _keyBinder;
     std::unique_ptr<Core::RepeatingTimer> _statsTimer;
 
     // 종료 요청. Stop() 은 시그널 핸들러(OS 가 만든 스레드)에서 불리고 Run() 이 이것을 기다린다 -- 네트워크를

@@ -4,8 +4,8 @@
 # 사람 코드(FitSnapshotMails 같은 도우미)는 Gen 밖(Src/Server/Common/Src/Packet/ZonePackets.h, Src/Client/Scripts/Net/Protocol.cs)에 둔다.
 #
 # 구조체(structs) 형식은 info.yml 맨 위. 패킷(packets)은 같은 키에 더해:
-#   id    PacketId 열거자 이름(packet.yml). 없으면 패킷 이름과 같다
-#   ids   id 여럿(같은 모양을 두 방향이 쓸 때). C++ 은 template <PacketId> 하나 + id 마다 using, C# 은 만들지 않는다
+#   (PacketId 는 패킷 이름과 같은 packet.yml 열거자다)
+#   ids   PacketId 여럿(같은 모양을 두 방향이 쓸 때). C++ 은 template <PacketId> 하나 + id 마다 using, C# 은 만들지 않는다
 #   (cppEquality·cppValidBy 는 구조체에만)
 #
 # 패킷 규칙(CLAUDE.md "패킷 규칙"): 패킷은 읽고 쓰기만 한다. 값의 타당성(문자열 길이·UTF-8, 음수 가격, 표에 없는 기술 번호 등)은

@@ -2,7 +2,6 @@
 # expect-output: Gen/PacketOk.h contains static constexpr size_t kMaxItems = 4;
 # expect-output: Gen/PacketOk.h contains static constexpr size_t kWireBytes = 9;   // 와이어 고정 크기(생성기 계산)
 # expect-output: Gen/PacketOk.h contains using G2WA = Pair<PacketId::G2WA>;
-# expect-output: Gen/PacketOk.h contains [[nodiscard]] constexpr std::string_view PacketIdName(const PacketId value) noexcept
 # expect-output: Gen/PacketOk.h contains uint8_t level{1};
 # expect-output: Gen/PacketOk.cs contains public readonly partial record struct Item(long Id2, Kind Kind) : IPacketData<Item>
 # expect-output: Gen/PacketOk.cs contains public int GetWireSize() => 2 + ((Items?.Length ?? 0) * 9) + PacketWriter.SizeOf(Name);
@@ -13,7 +12,6 @@ enums:
   - name: PacketId
     cs: PacketId
     type: uint16
-    cppNameTable: true
     groups:
       - name: C2Z
         range: [1, 999]

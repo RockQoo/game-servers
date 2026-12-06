@@ -31,7 +31,7 @@ CREATE NONCLUSTERED INDEX ix_items_player ON dbo.items (player_id);
 GO
 
 -- -----------------------------------------------------------------------------
--- 묶음 저장. 새 묶음(Zone 의 AddItemTask)과 개수 변경(ItemCountTask)이 같은 SP 를 쓴다 -- 둘 다 "이 itemId 의
+-- 묶음 저장. 새 묶음(Zone 의 ItemAddTask)과 개수 변경(ItemCountTask)이 같은 SP 를 쓴다 -- 둘 다 "이 itemId 의
 -- 개수는 이제 이것"이고, 개수는 증감이 아니라 **절대값**이다(Zone 이 이미 확정한 값, usp_currencies_upsert 와 같은 이유).
 -- -----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE [dbo].[usp_items_upsert]

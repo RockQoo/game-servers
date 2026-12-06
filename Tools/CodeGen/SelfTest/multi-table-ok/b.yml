@@ -48,13 +48,6 @@ tables:
         maxCount: MaxParts
         unique: true
         ref: things
-      - name: best
-        type: ThingId
-        min: 0
-        max: 200
-        default: 0
-        ref: things
-        none: 0
   - name: places
     csv: places.csv
     table: PlaceTable

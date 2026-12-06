@@ -9,16 +9,16 @@
 | 파일 | 내용 |
 |------|------|
 | `players.sql` | `players`(직업 `class_id`, 레벨·경험치 `level`·`exp`, 없던 DB에는 열을 더하는 마이그레이션 포함, 기존 계정은 기사 1·레벨 1·경험치 0) + `uk_players_name` + `usp_players_select` / `usp_players_upsert` / `usp_players_load` / `usp_players_level_update` |
-| `mails.sql` | `mails` + `ix_mails_player` + `usp_mails_select` / `usp_mails_upsert` / `usp_mails_delete` |
-| `currencies.sql` | `currencies` + `usp_currencies_select` / `usp_currencies_upsert` (감사 로그는 나중에 이 파일에 추가) |
+| `mails.sql` | `mails` + `ix_mails_player` + `usp_mails_upsert` / `usp_mails_delete` |
+| `currencies.sql` | `currencies` + `usp_currencies_upsert` (감사 로그는 나중에 이 파일에 추가) |
 | `items.sql` | `items`(가방 묶음, item_id = 묶음이 처음 생길 때 발급한 RUID) + `ix_items_player` + `usp_items_upsert` |
 | `unique_keys.sql` | RUID 검증용 `id_tests` / `id_test_randoms` + 삽입 SP **(게임 스키마 아님)** |
 | `seed.sql` | 개발용 시드 계정 2만 4건 (비밀번호 전부 `0000`) |
 | `verify_unique_keys.sql` | 검증 결과 확인 쿼리 (중복/노드 분배/레인 분배/단편화) |
 
 **한 콘텐츠의 테이블과 그 SP를 같은 파일에 둔다.** 테이블 정의와 그걸 만지는 SP가 떨어져
-있으면 컬럼을 하나 바꿀 때 고쳐야 할 자리를 놓친다. `currencies.sql`에 테이블이 두 개인 것도
-같은 이유다 — 잔액 갱신과 감사 로그는 같은 트랜잭션 안에서만 의미가 있다.
+있으면 컬럼을 하나 바꿀 때 고쳐야 할 자리를 놓친다. `currencies.sql`에 감사 로그 테이블을
+나중에 같이 넣기로 한 것도 같은 이유다 — 잔액 갱신과 감사 로그는 같은 트랜잭션 안에서만 의미가 있다.
 
 ## 적용 순서 — FK 때문에 고정이다
 

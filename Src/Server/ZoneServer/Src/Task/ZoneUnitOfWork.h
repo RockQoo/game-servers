@@ -27,8 +27,9 @@
 // 자기 캐시를 찾고 자기 레인을 고른다 -- 그래서 존과 World 가 같은 주인을 쓴다. 세션 id 를
 // 쓰면 재접속마다 주인이 바뀌어서, 같은 사람의 변경이 접속할 때마다 다른 레인으로 간다.
 //
-// **직렬화만 이 클래스가 안다.** Core의 Core::UnitOfWork는 목록과 순서만 들고 있고,
-// 태스크를 바이트로 바꾸는 분기는 여기 있다 -- 그래야 Core가 게임을 모른다는 규칙이 선다.
+// **바이트로 바꾸는 일은 이 클래스에 없다.** Core::UnitOfWork 는 목록과 순서만 들고, 태스크 하나의 바이트는
+// Core::PairedTask::Write(New 다음 Prev)가, 종류 번호를 붙인 기록(TaskRecord)은 Common::MakeTaskRecord 가 만든다.
+// 이 클래스는 커밋 때 그 기록을 모아(MakeTaskRecords) 보내기만 한다 -- 그래서 종류마다의 분기가 어디에도 없다.
 //
 // 커밋이 소멸자인 이유와 final로 닫는 이유는 Core::UnitOfWork 주석 참고.
 class ZoneUnitOfWork final : public Core::UnitOfWork

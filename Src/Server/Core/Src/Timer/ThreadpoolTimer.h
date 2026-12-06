@@ -5,7 +5,8 @@ namespace Core
     // 한 번 울리는 타이머. 울린 뒤 다시 걸 수 있다. **고해상도 대기 타이머 + 스레드풀 대기**로 만든다.
     //
     // **왜 스레드풀 타이머(CreateThreadpoolTimer)가 아닌가**: 그쪽은 시스템 타이머 해상도(기본 약 15.6ms)에
-    // 묶여 있어서, 존의 10ms 주기를 걸면 매 회차가 15ms 남짓으로 늘어나 계속 밀린다(실제로 겪었다).
+    // 묶여 있어서, 존의 팬아웃 플러시 10ms 주기(intervals.fanout_flush_ms)를 걸면 매 회차가 15ms 남짓으로 늘어나 계속 밀린다
+    // (실제로 겪었다). 존 틱 50ms 도 같은 타이머(RepeatingTimer)로 건다.
     // CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 대기 타이머는 1ms 안쪽으로 깨어나고, 프로세스 전체의
     // 타이머 해상도(timeBeginPeriod)를 건드리지 않는다.
     //

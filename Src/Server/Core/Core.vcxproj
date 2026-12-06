@@ -160,7 +160,6 @@
     <ClInclude Include="Src\Task\Paired.h" />
     <ClInclude Include="Src\Task\PairedTask.h" />
     <ClInclude Include="Src\Task\UnitOfWork.h" />
-    <ClInclude Include="Src\Console\KeyBinder.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\pch.cpp">
@@ -169,7 +168,6 @@
     </ClCompile>
     <ClCompile Include="Src\Pipeline\MessageProducer.cpp" />
     <ClCompile Include="Src\Log\Logger.cpp" />
-    <ClCompile Include="Src\Console\KeyBinder.cpp" />
     <ClCompile Include="Src\Packet\PacketBuffer.cpp" />
     <ClCompile Include="Src\Packet\PacketDispatcher.cpp" />
     <ClCompile Include="Src\Network\Session.cpp" />

@@ -1,4 +1,5 @@
-# expect: packet-id-duplicate.yml:28: PacketId.C2ZA 를 다른 패킷도 쓴다
+# expect: packet-id-duplicate.yml:29: C++ 이름 'C2ZA' 이 겹친다
+# expect: packet-id-duplicate.yml:29: Pair: PacketId.C2ZA 를 다른 패킷도 쓴다
 enums:
   - name: PacketId
     cs: PacketId
@@ -24,6 +25,6 @@ enums:
 packets:
   - name: C2ZA
     cs: true
-  - name: Other
-    id: C2ZA
-    cs: true
+  - name: Pair
+    ids: [C2ZA, C2ZB]
+    cs: false

@@ -29,14 +29,14 @@ public sealed record TypeInfo(string Name, string Cpp, string Cs, long Min, long
 }
 
 /// <summary>열거자 하나. <see cref="Payload"/>는 태스크 본문 구조체 이름(task.yml 의 ETaskType, 없으면 null, 검사는 <see cref="WireModel"/>).</summary>
-public sealed record ValueDef(string Name, long Value, bool Hex, int HexDigits, string? Doc, bool Alias, bool Cs, string Where,
+public sealed record ValueDef(string Name, long Value, bool Hex, int HexDigits, string? Doc, bool Cs, string Where,
                               string? Payload = null, string? PayloadWhere = null);
 
 public sealed record GroupDef(string? Name, string? Doc, (long Min, long Max)? Range, bool Cs, List<ValueDef> Values, string Where);
 
 public sealed record EnumDef(
     string Name, string? CsName, bool CsConsts, TypeInfo Type, bool CppGlobalUsing, string? Doc,
-    List<(long Value, string Where)> Reserved, List<GroupDef> Groups, string Where, bool CppNameTable = false)
+    List<(long Value, string Where)> Reserved, List<GroupDef> Groups, string Where)
 {
     public IEnumerable<ValueDef> Values => Groups.SelectMany(group => group.Values);
 }
@@ -77,7 +77,7 @@ public sealed record StructDef(
 public sealed record ColumnDef(
     string Name, string TypeText, string? Doc, bool CppOn, string? Cpp, bool CsOn, string? Cs,
     (string Text, string Where)? Min, (string Text, string Where)? Max, (string Text, string Where)? MinCount, (string Text, string Where)? MaxCount,
-    bool Unique, string? Label, string? Names, string? Default, string? Empty, bool Optional, string? With, string? Ref, string? None,
+    bool Unique, string? Label, string? Names, string? Default, string? Empty, bool Optional, string? With, string? Ref,
     string Where, string TypeWhere);
 
 /// <summary>표의 언어별 설정(cpp·cs 맵). <see cref="SpecType"/>이 있으면 공개 타입은 사람 코드 타입이고 행은 그 재료다.</summary>
@@ -235,7 +235,7 @@ public static class SchemaLoader
 
     private static EnumDef LoadEnum(Ctx ctx, YamlMappingNode map)
     {
-        ctx.Keys(map, "name", "cs", "csConsts", "type", "cppGlobalUsing", "cppNameTable", "doc", "reserved", "groups", "values");
+        ctx.Keys(map, "name", "cs", "csConsts", "type", "cppGlobalUsing", "doc", "reserved", "groups", "values");
         var name = ctx.Str(ctx.Req(map, "name"));
         var where = ctx.At(map);
         var type = ctx.Type(ctx.Req(map, "type"));
@@ -286,7 +286,7 @@ public static class SchemaLoader
         }
 
         return new EnumDef(name, csName, ctx.OptBool(map, "csConsts", false), type, ctx.OptBool(map, "cppGlobalUsing", false),
-            ctx.OptStr(map, "doc"), reserved, groups, where, ctx.OptBool(map, "cppNameTable", false));
+            ctx.OptStr(map, "doc"), reserved, groups, where);
     }
 
     // 구조체·패킷 하나. 모양만 보고(키·형식), 타입 이름 풀기와 값 검사는 WireModel 이 한다.
@@ -294,7 +294,7 @@ public static class SchemaLoader
     {
         if (packet)
         {
-            ctx.Keys(map, "name", "id", "ids", "cs", "doc", "fields");
+            ctx.Keys(map, "name", "ids", "cs", "doc", "fields");
         }
         else
         {
@@ -308,25 +308,19 @@ public static class SchemaLoader
         var template = false;
         if (packet)
         {
-            var idNode = ctx.Opt(map, "id");
             var idsNode = ctx.Opt(map, "ids");
-            if (idNode is not null && idsNode is not null)
-            {
-                throw new SchemaException(where, $"{name}: id 와 ids 중 하나만 쓴다");
-            }
-
             if (idsNode is not null)
             {
                 ids.AddRange(ctx.Seq(idsNode).Select(node => (ctx.Str(node), ctx.At(node))));
                 template = true;
                 if (ids.Count < 2)
                 {
-                    throw new SchemaException(ctx.At(idsNode), $"{name}: ids 는 두 개 이상이다(하나면 id)");
+                    throw new SchemaException(ctx.At(idsNode), $"{name}: ids 는 두 개 이상이다(하나면 ids 없이 패킷 이름이 id)");
                 }
             }
             else
             {
-                ids.Add(idNode is null ? (name, where) : (ctx.Str(idNode), ctx.At(idNode)));
+                ids.Add((name, where));
             }
         }
 
@@ -368,7 +362,7 @@ public static class SchemaLoader
         {
             var col = ctx.Map(item);
             ctx.Keys(col, "name", "type", "doc", "cpp", "cs", "min", "max", "minCount", "maxCount", "unique", "label", "names",
-                "default", "empty", "optional", "with", "ref", "none");
+                "default", "empty", "optional", "with", "ref");
             var typeNode = ctx.Req(col, "type");
             var (cppOn, cpp) = LangName(ctx, col, "cpp");
             var (csOn, cs) = LangName(ctx, col, "cs");
@@ -377,7 +371,7 @@ public static class SchemaLoader
                 Located(ctx, col, "min"), Located(ctx, col, "max"), Located(ctx, col, "minCount"), Located(ctx, col, "maxCount"),
                 ctx.OptBool(col, "unique", false), ctx.OptStr(col, "label"), ctx.OptStr(col, "names"), ctx.OptStr(col, "default"),
                 ctx.OptStr(col, "empty"), ctx.OptBool(col, "optional", false), ctx.OptStr(col, "with"), ctx.OptStr(col, "ref"),
-                ctx.OptStr(col, "none"), ctx.At(col), ctx.At(typeNode)));
+                ctx.At(col), ctx.At(typeNode)));
         }
 
         return new TableDef(name, ctx.Str(ctx.Req(map, "csv")), ctx.Str(ctx.Req(map, "table")), ctx.OptStr(map, "key"),
@@ -434,11 +428,11 @@ public static class SchemaLoader
         foreach (var item in ctx.Seq(node))
         {
             var map = ctx.Map(item);
-            ctx.Keys(map, "name", "value", "doc", "alias", "cs", "payload");
+            ctx.Keys(map, "name", "value", "doc", "cs", "payload");
             var (value, hex, digits) = ctx.Int(ctx.Req(map, "value"));
             var payloadNode = ctx.Opt(map, "payload");
             values.Add(new ValueDef(ctx.Str(ctx.Req(map, "name")), value, hex, digits, ctx.OptStr(map, "doc"),
-                ctx.OptBool(map, "alias", false), ctx.OptBool(map, "cs", true), ctx.At(map),
+                ctx.OptBool(map, "cs", true), ctx.At(map),
                 payloadNode is null ? null : ctx.Str(payloadNode), payloadNode is null ? null : ctx.At(payloadNode)));
         }
 

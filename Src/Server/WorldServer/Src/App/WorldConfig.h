@@ -16,7 +16,7 @@ struct WorldConfig
     size_t ioThreadCount{2};
 
     // BASIC 레인의 스레드 수. 링크 수신과 Main/Login 프로세서가 이 스레드들을 **공유**하고,
-    // 어느 스레드로 갈지는 메시지의 ownerId가 정한다(WorldApp::SetupProducers 참고).
+    // 어느 스레드로 갈지는 메시지의 ownerId가 정한다(WorldApp::InitProducers 참고).
     size_t basicThreadCount{8};
 
     // DB 큐 그룹의 스레드 수. **커넥션 풀 크기와 1:1이 원칙이다** -- 스레드가 커넥션보다

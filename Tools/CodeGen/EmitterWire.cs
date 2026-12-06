@@ -12,11 +12,6 @@ public static partial class Emitter
 
     private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> std, SortedSet<string> quoted)
     {
-        if (file.Enums.Any(e => e.CppNameTable))
-        {
-            std.Add("string_view");
-        }
-
         if (file.Ids.Count > 0)
         {
             quoted.Add("Server/Core/Src/Base/StrongId.h");
@@ -61,24 +56,6 @@ public static partial class Emitter
         {
             quoted.Add($"{target.IncludeDir}/{dep}.h");
         }
-    }
-
-    private static void CppNameTable(Writer w, EnumDef def)
-    {
-        w.Line();
-        w.Line(1, $"// {def.Name} → 이름(로그·지표용). 모르는 값은 빈 문자열.");
-        w.Line(1, $"[[nodiscard]] constexpr std::string_view {def.Name}Name(const {def.Name} value) noexcept");
-        w.Line(1, "{");
-        w.Line(2, "switch (value)");
-        w.Line(2, "{");
-        foreach (var value in def.Values.Where(v => !v.Alias))
-        {
-            w.Line(2, $"case {def.Name}::{value.Name}: return \"{value.Name}\";");
-        }
-
-        w.Line(2, "}");
-        w.Line(2, "return {};");
-        w.Line(1, "}");
     }
 
     private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool first)

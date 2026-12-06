@@ -58,7 +58,7 @@ namespace
     // EErrorCode(전역 노출 그대로)
     static_assert(U(EErrorCode::Success) == 0 && U(EErrorCode::InvalidPayload) == 1 && U(EErrorCode::RequestAborted) == 2
                   && U(EErrorCode::TaskWriteFailed) == 3);
-    static_assert(U(EErrorCode::MailNotFound) == 100 && U(EErrorCode::MailAlreadyExists) == 101 && U(EErrorCode::MailBoxNotFound) == 102);
+    static_assert(U(EErrorCode::MailNotFound) == 100 && U(EErrorCode::MailAlreadyExists) == 101);
     static_assert(U(EErrorCode::MailBoxFull) == 103 && U(EErrorCode::MailTextTooLong) == 104 && U(EErrorCode::MailInvalidDuration) == 105);
     static_assert(U(EErrorCode::MailPriceMismatch) == 106 && U(EErrorCode::MailInvalidText) == 107);
     static_assert(U(EErrorCode::NotEnoughCurrency) == 200 && U(EErrorCode::UnknownCurrencyType) == 201 && U(EErrorCode::InvalidCurrencyAmount) == 202);

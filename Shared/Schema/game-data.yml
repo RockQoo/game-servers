@@ -45,7 +45,6 @@
 #   optional   true = 열이 없거나 칸이 비면 값 없음(C++ std::optional, C# T?)
 #   with       같이 쓰는 선택 열(x·y). 파일에 둘 중 하나만 있으면 오류, 한 줄에서 하나라도 적으면 둘 다 있어야 한다
 #   ref        다른 표 이름. 값이 그 표의 키에 있어야 한다(GameData 가 PostLoad 전에 본다)
-#   none       ref 에서 "없음" 값(이 값이면 찾지 않는다)
 
 cppIncludes:
   - App/ZoneDef.h
@@ -77,11 +76,6 @@ tables:
         min: 1
         max: 10000
         doc: 1부터(0 = 존 없음 예약값)
-      - name: key
-        type: string
-        cpp: false
-        cs: false
-        doc: 코드의 이름(사람이 읽는 표시). 지금은 어느 쪽도 읽지 않는다
       - name: name
         type: string
         cpp: false
@@ -121,11 +115,6 @@ tables:
         min: 1
         max: 255
         doc: 출현 통지 variant(지우거나 다른 종류에 다시 쓰지 않는다)
-      - name: key
-        type: string
-        cpp: false
-        cs: false
-        doc: 로그용 이름. 지금은 어느 쪽도 읽지 않는다
       - name: name
         type: string
         cpp: false

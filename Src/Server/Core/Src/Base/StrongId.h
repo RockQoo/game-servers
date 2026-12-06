@@ -18,10 +18,8 @@ namespace Core
     public:
         using ValueType = TValue;
 
-        // "아직 발급되지 않았다/유효하지 않다"를 나타내는 값. 기본 생성이 이 값이라, 멤버로
-        // 두면 초기화를 빠뜨려도 유효한 id처럼 보이지 않는다.
-        static constexpr TValue kInvalid = kInvalidValue;
-
+        // 기본 생성은 kInvalidValue("아직 발급되지 않았다/유효하지 않다")라, 멤버로 두면 초기화를
+        // 빠뜨려도 유효한 id처럼 보이지 않는다.
         constexpr StrongId() noexcept = default;
 
         // **explicit이 이 클래스의 전부다.** 암묵 변환을 허용하면 raw 정수가 그대로 흘러들어와

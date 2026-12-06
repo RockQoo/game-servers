@@ -148,18 +148,6 @@ namespace Core
             WriteBytes(bytes.data(), bytes.size());
         }
 
-        // 이미 쓴 자리를 덮어쓴다. 길이 접두처럼 뒤를 다 써 봐야 아는 값을 자리만 잡아 두고 나중에 채운다.
-        template <Primitive T>
-        void WriteAt(const std::size_t offset, const T value)
-        {
-            if (!_valid || offset > _buffer.size() || _buffer.size() - offset < sizeof(T))
-            {
-                _valid = false;
-                return;
-            }
-            std::memcpy(_buffer.data() + offset, &value, sizeof(T));
-        }
-
         void Reserve(const std::size_t bytes)
         {
             _buffer.reserve(bytes);

@@ -12,7 +12,7 @@ namespace Core
     // 이 클래스가 그 자리를 메운다.
     //
     // **스레드 규약**: 세션마다 다른 io 스레드에서 동시에 갱신하므로 RMW(fetch_add)가 필요하다.
-    // Processor::Stat 은 쓰는 스레드가 하나라 RMW 없이 store 로 끝냈지만 여기는 다르다.
+    // 레인 적체(LaneSet 의 pending)는 큐 잠금 안에서 store 로 끝나지만 여기는 잠금이 없어 다르다.
     //
     // **전역인 이유**: Session 은 Listener/Connector 가 만들고, 거기까지 참조를 끌고 가려면
     // 순전히 관측용 때문에 생성자 네 개가 바뀐다. 값만 들고 아무것도 소유하지 않으므로

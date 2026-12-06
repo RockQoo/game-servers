@@ -1,9 +1,0 @@
-# expect: enum-alias-without-base.yml:7: 같은 값을 가진 앞 열거자가 없다
-enums:
-  - name: EA
-    cs: EA
-    type: uint8
-    values:
-      - name: A
-        value: 1
-        alias: true

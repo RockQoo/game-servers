@@ -74,7 +74,6 @@ public:
     [[nodiscard]] bool IsPlayer() const noexcept { return _type == EType::Player; }
 
     [[nodiscard]] Common::ZoneId GetZoneId() const noexcept { return _zoneId; }
-    void SetZoneId(const Common::ZoneId zoneId) noexcept { _zoneId = zoneId; }
 
     // 그 칸의 컴포넌트. **칸이 비어 있으면 안 된다**(유닛 종류마다 채우는 칸이 정해져 있다). 있을지 모르면 Find.
     template <UnitComponentType T>

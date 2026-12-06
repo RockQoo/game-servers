@@ -73,7 +73,7 @@ public sealed class StructInfo(StructDef def, string output, string relPath)
 /// <item>패킷 id: PacketId 열거자인가, 한 id 를 두 패킷이 쓰는가, C# 패킷인데 그 id 가 C# 에 없는가</item>
 /// <item>타입: 모르는 타입, 뒤에 정의된 구조체(같은 파일), 파일끼리 순환, C# 패킷이 C# 에 없는 타입을 쓰는가, 목록의 목록·bool 목록·크기 0 원소</item>
 /// <item>크기: 목록 상한(1~65535, 개수가 uint16), 상한으로 정해지는 가장 긴 본문이 프레임 본문 상한(봉투 뺀 값)을 넘는가</item>
-/// <item>태스크 본문(task.yml 열거자의 payload): 모르는 구조체, 값 0(None) 말고 빠짐, None·alias 에 있음, 밑 타입 uint16, C# 은 csConsts 와 C# 구조체</item>
+/// <item>태스크 본문(task.yml 열거자의 payload): 모르는 구조체, 값 0(None) 말고 빠짐, None 에 있음, 밑 타입 uint16, C# 은 csConsts 와 C# 구조체</item>
 /// </list>
 /// </summary>
 public sealed class WireModel
@@ -226,7 +226,7 @@ public sealed class WireModel
     }
 
     // 태스크 본문(task.yml 의 payload). 열거자 하나라도 payload 가 있으면 그 열거형은 태스크 종류다: 값 0(None) 말고 모든 값에 있어야 하고
-    // 0 에는 없어야 한다(같은 값의 alias 는 쓰지 않는다). 대상은 패킷이 아닌 구조체이고, 본문은 그 구조체 New + Prev 두 개다(서버
+    // 0 에는 없어야 한다. 대상은 패킷이 아닌 구조체이고, 본문은 그 구조체 New + Prev 두 개다(서버
     // Core::PairedTask). C++ 은 열거자마다 <이름>Task 별칭, C# 은 상수 클래스(csConsts)에 TryRead<이름>(태스크 하나 → New·Prev)이 나간다.
     private void ResolvePayloads(IReadOnlyList<SchemaFile> files, Failer fail, Action<string, string> claimCpp,
                                  IReadOnlyDictionary<string, string> csConstNames)
@@ -250,13 +250,11 @@ public sealed class WireModel
                     foreach (var value in group.Values)
                     {
                         var label = $"{def.Name}.{value.Name}";
-                        if (value.Value == 0 || value.Alias)
+                        if (value.Value == 0)
                         {
                             if (value.Payload is not null)
                             {
-                                fail(value.PayloadWhere!, value.Alias
-                                    ? $"{label}: alias 에는 payload 를 쓰지 않는다(같은 값의 앞 열거자가 본문을 정한다)"
-                                    : $"{label}: 값 0(None)은 태스크가 아니라 payload 를 쓰지 않는다");
+                                fail(value.PayloadWhere!, $"{label}: 값 0(None)은 태스크가 아니라 payload 를 쓰지 않는다");
                             }
 
                             continue;

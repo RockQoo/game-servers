@@ -5,7 +5,7 @@
 #include "Server/Core/Src/Base/CsvFile.h"
 
 // monsters.csv 의 사람 코드. 형식·범위·drop_item·ai(열이 없으면 melee)·area_skill·exp(열이 없으면 0)·id 겹침은 생성된 MonsterTable::Load.
-// 서버가 안 쓰는 열(key·name·model·height)은 yml 에서 cpp: false 라 읽지 않는다.
+// 서버가 안 쓰는 열(name·model·height)은 yml 에서 cpp: false 라 읽지 않는다.
 
 namespace
 {

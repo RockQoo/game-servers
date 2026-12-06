@@ -191,7 +191,6 @@ public:
 
     // **TICK 레인.** 지금 이 존 격자에 있는 고스트.
     [[nodiscard]] bool IsGhost(const Common::UnitId unitId) const { return _ghosts.contains(unitId); }
-    [[nodiscard]] size_t GhostCount() const noexcept { return _ghosts.size(); }
 
     // 옆 존 조각에서 빠졌지만 존 이동 중이던 고스트, 이 존을 떠나 고스트가 된 사람을 남겨 두는 틱 수(1초).
     static constexpr uint32_t kGhostLingerTicks = 20;

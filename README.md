@@ -75,14 +75,14 @@ Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니�
 | `Network` | IOCP 서버·클라이언트. `IoWorker`(완료 포트 + 스레드), `Session`(수신·송신 묶기·닫힘), `Listener`(AcceptEx), `Connector`(ConnectEx, 재시도), `SessionManager` | 14 |
 | `Pipeline` | 레인. `LaneSet`(스레드 하나 + 큐 하나를 N개), `ownerId` → 레인 배정(`LaneIndexOf`), `MessageProcessor`/`MessageProducer` | 8 |
 | `Packet` | `PacketHeader`·`PacketFramer`(스트림 자르기), `ByteWriter`/`ByteReader` + `SERIALIZE_FIELDS`(필드만 적으면 읽고 쓰기), `PacketDispatcher`(id → 핸들러, 문맥 구조체 전달) | 53 |
-| `Task` | `UnitOfWork`(변경 Task 기록, 실패 시 역순 되돌리기), `ITask`, `PairedTask`(모든 Task 본문 = 값 구조체 New + Prev) | 7 |
+| `Task` | `UnitOfWork`(변경 Task 기록, 실패 시 역순 되돌리기), `ITask`, `PairedTask`(모든 Task 본문 = 값 구조체 New + Prev) | 8 |
 | `Db` | ODBC `DbConnectionPool`(풀이 커넥션 소유), `DbCommand`(저장 프로시저 호출·결과 집합), `DbException`(재시도 판단), `AutoSpCommands`(SP를 모았다가 스코프 끝에 DB 레인으로 한 번에 넘김) | 18 |
 | `Sync` | `RwLocked<T>`: 값과 `shared_mutex`를 묶어 잠그지 않고는 못 만지게 하는 래퍼 | 15 |
 | `Base` | `RUID`(서버가 정하는 전역 유일 id), `StrongId`, 설정 파일, CSV 읽기(`CsvFile`), UTF-8 검사, 크래시 덤프 | 32 |
 | `Timer` | 고해상도 대기 타이머(`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION`) 기반 반복 타이머 | 9 |
 | `Log` | 비동기 로거(카테고리·레벨, 키-값 필드) | 6 |
 | `Metrics` | 지연 히스토그램(p50·p99), 구간 타이머 | 9 |
-| `Console` | Ctrl+C 종료 신호, 콘솔 키 바인딩 | - |
+| `Console` | Ctrl+C 종료 신호 | - |
 
 `Src/Server/Common`은 서버 둘 이상이 함께 쓰는 계약입니다: 패킷 정의, id 타입, 에러 코드, 콘텐츠 상한, 전투 수치, 노드 번호.
 서버끼리는 서로 include하지 않습니다.

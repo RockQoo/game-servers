@@ -21,7 +21,6 @@ namespace Core
 
         [[nodiscard]] IoWorker& Next() noexcept;
         [[nodiscard]] IoWorker& At(const size_t index) noexcept;
-        [[nodiscard]] size_t Size() const noexcept { return _workers.size(); }
 
     private:
         std::vector<std::unique_ptr<IoWorker>> _workers;
