@@ -46,15 +46,18 @@ namespace Common
         return durationSec >= kMinMailDurationSec && durationSec <= kMaxMailDurationSec;
     }
 
-    // 우편 태스크 하나가 UnitOfWork 스트림에서 차지하는 최대 바이트(ZoneUnitOfWork::Serialize):
-    // kind(2) + 길이(4) + mailId(8) + 제목(2+128) + 본문(2+1024) + sendUt(8) + endUt(8) = 1186.
-    inline constexpr size_t kMaxMailTaskBytes =
-        2 + 4 + 8 + (2 + kMaxMailTitleBytes) + (2 + kMaxMailBodyBytes) + 8 + 8;
+    // 우편 한 통(MailInfo)의 최대 와이어 바이트: mailId(8) + 제목(2+128) + 본문(2+1024) + sendUt(8) + endUt(8) = 1180.
+    inline constexpr size_t kMaxMailInfoBytes = 8 + (2 + kMaxMailTitleBytes) + (2 + kMaxMailBodyBytes) + 8 + 8;
+
+    // 우편 태스크 하나(TaskRecord)가 UnitOfWork 스트림에서 차지하는 최대 바이트: kind(2) + 본문 길이(2) + 본문.
+    // 본문은 모든 태스크가 같은 모양 = MailInfo New + Prev 두 개(Core::PairedTask, task.yml)다. 추가·삭제는 한쪽이 빈 값(kEmpty)이지만
+    // 타입이 그걸 보장하지는 않으므로 상한은 둘 다 꽉 찬 값으로 잡는다: 2 + 2 + 1180 * 2 = 2364.
+    inline constexpr size_t kMaxMailTaskBytes = 2 + 2 + (kMaxMailInfoBytes * 2);
 
     // **UnitOfWork 하나에 담는 우편 태스크의 최대 통 수.** 서버가 스스로 만드는 일괄 변경
-    // (만료)은 이 수로 끊어 여러 틱에 나눈다. 끊지 않으면 7통부터 8192를 넘어 World 보고와
+    // (만료)은 이 수로 끊어 여러 틱에 나눈다. 끊지 않으면 상한을 넘는 통부터 8192를 넘어 World 보고와
     // 클라이언트 통지가 버려지고, 존 메모리에서만 지워진 채 상태가 갈린다.
-    // 스트림 머리와 릴레이 봉투 몫으로 512바이트를 남긴다.
+    // 스트림 머리와 릴레이 봉투 몫으로 512바이트를 남긴다: (8192 - 512) / 2364 = 3.
     inline constexpr size_t kMaxMailTasksPerUnitOfWork = (8192 - 512) / kMaxMailTaskBytes;
     static_assert(kMaxMailTasksPerUnitOfWork >= 1);
 }

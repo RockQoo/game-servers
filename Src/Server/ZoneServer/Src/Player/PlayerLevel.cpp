@@ -4,7 +4,7 @@
 #include "Data/GameData.h"
 #include "Player/LevelModel.h"
 #include "Player/Player.h"
-#include "Player/PlayerTask.h"
+#include "Server/Common/Src/TaskKind.h"
 #include "Task/ZoneUnitOfWork.h"
 #include "Zone/Zone.h"
 
@@ -87,7 +87,7 @@ void PlayerLevel::Rollback(Player& player, const Core::ITask& task, Core::Rollba
 
     // 이전 레벨·경험치를 그대로 되돌리고, 전투 칸(최대 HP·보이는 레벨)도 그 레벨로 되돌린다. 레벨 업으로 가득 채운 HP 는
     // 되돌리지 않고 새 최대 HP 를 넘는 만큼만 자른다(CombatComponent::ApplyLevel 의 현재 HP 규칙).
-    player.Get<LevelModel>().SetLevel(static_cast<const LevelTask&>(task).Info().Prev(), sink);
+    player.Get<LevelModel>().SetLevel(static_cast<const Common::LevelUpdateTask&>(task).Value().Prev(), sink);
     (void)ApplyLevelStats(player, false);
 }
 

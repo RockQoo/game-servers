@@ -271,20 +271,16 @@ namespace WorldFlow
         std::vector<byte> innerPayload;
     };
 
-    // 태스크 본문. 존의 ZoneUnitOfWork 가 만드는 것과 같은 바이트(LootPickupDbTest 와 같다).
-    [[nodiscard]] inline Common::TaskRecord GoldTask(const int64_t newValue, const int64_t prevValue)
+    // 태스크 기록. 존의 ZoneUnitOfWork 와 같은 길(태스크 타입 + Common::MakeTaskRecord)로 만든다.
+    [[nodiscard]] inline Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
-        Core::ByteWriter writer;
-        writer << ECurrencyType::Gold << newValue << prevValue;
-        return Common::TaskRecord{.kind = static_cast<uint16_t>(Common::ETaskType::CurrencyUpdate),
-                                  .payload = writer.TakeBuffer()};
+        return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{ECurrencyType::Gold, newValue},
+                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue}));
     }
 
-    [[nodiscard]] inline Common::TaskRecord ItemAddTask(const Common::ItemInfo& info)
+    [[nodiscard]] inline Common::TaskRecord ItemAddRecord(const Common::ItemInfo& info)
     {
-        Core::ByteWriter writer;
-        writer << info;
-        return Common::TaskRecord{.kind = static_cast<uint16_t>(Common::ETaskType::ItemAdd), .payload = writer.TakeBuffer()};
+        return Common::MakeTaskRecord(Common::ItemAddTask(info, Common::ItemInfo::kEmpty));
     }
 
     class WorldFlowTest : public ::testing::Test

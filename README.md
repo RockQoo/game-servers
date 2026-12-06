@@ -75,7 +75,7 @@ Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니�
 | `Network` | IOCP 서버·클라이언트. `IoWorker`(완료 포트 + 스레드), `Session`(수신·송신 묶기·닫힘), `Listener`(AcceptEx), `Connector`(ConnectEx, 재시도), `SessionManager` | 14 |
 | `Pipeline` | 레인. `LaneSet`(스레드 하나 + 큐 하나를 N개), `ownerId` → 레인 배정(`LaneIndexOf`), `MessageProcessor`/`MessageProducer` | 8 |
 | `Packet` | `PacketHeader`·`PacketFramer`(스트림 자르기), `ByteWriter`/`ByteReader` + `SERIALIZE_FIELDS`(필드만 적으면 읽고 쓰기), `PacketDispatcher`(id → 핸들러, 문맥 구조체 전달) | 53 |
-| `Task` | `UnitOfWork`(변경 Task 기록, 실패 시 역순 되돌리기), `ITask` | 6 |
+| `Task` | `UnitOfWork`(변경 Task 기록, 실패 시 역순 되돌리기), `ITask`, `PairedTask`(모든 Task 본문 = 값 구조체 New + Prev) | 7 |
 | `Db` | ODBC `DbConnectionPool`(풀이 커넥션 소유), `DbCommand`(저장 프로시저 호출·결과 집합), `DbException`(재시도 판단) | 18 |
 | `Sync` | `RwLocked<T>`: 값과 `shared_mutex`를 묶어 잠그지 않고는 못 만지게 하는 래퍼 | 15 |
 | `Base` | `RUID`(서버가 정하는 전역 유일 id), `StrongId`, 설정 파일, UTF-8 검사, 크래시 덤프 | 32 |

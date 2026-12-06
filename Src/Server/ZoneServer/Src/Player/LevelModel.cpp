@@ -1,6 +1,6 @@
 #include "pch.h"
 #include "Player/LevelModel.h"
-#include "Player/PlayerTask.h"
+#include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Task/UnitOfWork.h"
 
@@ -64,6 +64,6 @@ void LevelModel::SetTracked(const Common::LevelInfo value, Core::UnitOfWork& uni
 
     // 태스크를 먼저 기록하고 대입한다 -- 기록(할당)에서 던지면 값은 그대로라 되돌릴 것이 없다(지갑·가방의 bad_alloc 빈틈을 여기엔 두지 않는다).
     const auto prev = _info;
-    unitOfWork.AddTask<LevelTask>(value, prev);
+    unitOfWork.AddTask<Common::LevelUpdateTask>(value, prev);
     _info = value;
 }

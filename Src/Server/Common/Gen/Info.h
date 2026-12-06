@@ -24,9 +24,12 @@ namespace Common
     //
     // 나눠야 할 것은 **데이터가 아니라 행위**다. Zone의 Mail::Model(추가/삭제/만료/롤백)과
     // World의 캐시는 여전히 별개 클래스이고, 공유하는 것은 이 구조체 하나뿐이다.
-    // 기본 생성 = "값 없음"(IsValid false). Task의 Prev 자리에 "이전 상태가 없었다"를 넣을 때 쓴다(우편 추가의 Prev는 빈 MailInfo다).
+    // 기본 생성 = "값 없음"(IsValid false). 같은 값이 kEmpty 이고, 태스크의 없던 쪽(우편 추가의 Prev, 삭제의 New)에 넣는다(task.yml).
     struct MailInfo
     {
+        // 빈 값(기본 초기화). 태스크 본문의 없던 쪽(추가의 Prev, 삭제의 New)에 넣는다 -- "없었다"도 상태다.
+        static const MailInfo kEmpty;
+
         // **전역 유일한 RUID다.** 예전에는 우편함마다 1부터 세는 지역 카운터였는데, 그러면
         // 플레이어끼리 같은 값이 나오고 프로세스를 넘는 핸드오프에서 1부터 다시 시작한다 --
         // DB의 mail_id가 단독 PK(Src/Server/Sql/mails.sql)라 그대로는 쓸 수 없었다.
@@ -43,6 +46,8 @@ namespace Common
         // 기본 생성 = "값 없음"(mailId 가 0).
         [[nodiscard]] bool IsValid() const noexcept { return mailId.IsValid(); }
     };
+
+    inline const MailInfo MailInfo::kEmpty{};
 
     // 재화 하나의 잔액. **World와 Zone이 같은 타입을 쓴다**(MailInfo와 같은 근거).
     //
@@ -65,10 +70,12 @@ namespace Common
     // DB에서 읽어 World가 캐시하고, W2ZEnterZone에 실려 Zone으로 가고, UnitOfWork 스트림으로 돌아온다.
     //
     // itemId 는 묶음이 **처음 생길 때만** 발급하는 RUID 다. 같은 종류를 더 주우면 count 만 는다.
-    // 기본 생성 = "값 없음". 새 묶음 태스크의 Prev 자리("그 묶음이 없었다")에 쓴다.
+    // 기본 생성 = "값 없음". 같은 값이 kEmpty 이고, 새 묶음 태스크의 Prev 자리("그 묶음이 없었다")에 쓴다(task.yml).
     struct ItemInfo
     {
         static constexpr size_t kWireBytes = 14;   // 와이어 고정 크기(생성기 계산)
+        // 빈 값(기본 초기화). 태스크 본문의 없던 쪽(추가의 Prev, 삭제의 New)에 넣는다 -- "없었다"도 상태다.
+        static const ItemInfo kEmpty;
 
         ItemId itemId{};
         EItemType itemType{};
@@ -79,6 +86,8 @@ namespace Common
         // 기본 생성 = "값 없음"(itemId 가 0).
         [[nodiscard]] bool IsValid() const noexcept { return itemId.IsValid(); }
     };
+
+    inline const ItemInfo ItemInfo::kEmpty{};
 
     // 플레이어 한 명의 레벨과 경험치(Docs/levels.html). **World 와 Zone 이 같은 타입을 쓴다**(CurrencyInfo 와 같은 근거) --
     // DB(players.level·exp) → World LevelCache → W2ZEnterZone → Zone LevelModel → 태스크(LevelUpdate) → World·클라이언트.

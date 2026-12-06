@@ -1,30 +1,6 @@
 #include "pch.h"
 #include "World/LevelCache.h"
 
-#include "Server/Core/Src/Packet/ByteReader.h"
-
-namespace
-{
-    // 태스크 본문: 새 LevelInfo(5바이트) + 이전 LevelInfo(5바이트). 존 ZoneUnitOfWork::MakeTaskRecords 와 같은 순서.
-    struct LevelPayload
-    {
-        Common::LevelInfo next;
-        Common::LevelInfo prev;
-    };
-
-    [[nodiscard]] std::optional<LevelPayload> ReadPayload(const std::span<const byte> taskPayload)
-    {
-        Core::ByteReader reader(taskPayload);
-        LevelPayload payload;
-        reader >> payload.next >> payload.prev;
-        if (!reader.IsValid())
-        {
-            return std::nullopt;
-        }
-        return payload;
-    }
-}
-
 bool LevelCache::LoadFrom(const Core::DbResultSet& rows)
 {
     const auto level = rows.empty() ? std::nullopt : Core::GetInt64(rows.front(), 1);
@@ -40,27 +16,28 @@ bool LevelCache::LoadFrom(const Core::DbResultSet& rows)
     return true;
 }
 
-bool LevelCache::Verify(const std::span<const byte> taskPayload) const
+bool LevelCache::Verify(const Common::TaskRecord& task) const
 {
-    const auto payload = ReadPayload(taskPayload);
-    return payload && payload->prev == _level;
+    const auto level = Common::ReadTask<Common::LevelUpdateTask>(task);
+    return level && level->Prev() == _level;
 }
 
-void LevelCache::Apply(const std::span<const byte> taskPayload, const Common::PlayerId playerId,
-                       std::vector<Core::DbCommand>& commands)
+void LevelCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
 {
-    const auto payload = ReadPayload(taskPayload);
-    if (!payload)
+    const auto level = Common::ReadTask<Common::LevelUpdateTask>(task);
+    if (!level)
     {
         return;
     }
 
-    _level = payload->next;
+    const auto& next = level->New();
+    const auto& prev = level->Prev();
+    _level = next;
     commands.push_back(Core::DbCommand{"dbo.usp_players_level_update",
-        {playerId.Value(), payload->next.level, static_cast<int64_t>(payload->next.exp)}});
+        {playerId.Value(), next.level, static_cast<int64_t>(next.exp)}});
 
     LOG.Debug(ELogCategory::Db, "Level 태스크 반영")
         .KV("PlayerId", playerId)
-        .KV("PrevLevel", payload->prev.level).KV("PrevExp", payload->prev.exp)
-        .KV("Level", payload->next.level).KV("Exp", payload->next.exp);
+        .KV("PrevLevel", prev.level).KV("PrevExp", prev.exp)
+        .KV("Level", next.level).KV("Exp", next.exp);
 }

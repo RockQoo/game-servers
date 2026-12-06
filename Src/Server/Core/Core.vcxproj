@@ -158,6 +158,7 @@
     <ClInclude Include="Src\Pipeline\ProducerHolder.h" />
     <ClInclude Include="Src\Task\ITask.h" />
     <ClInclude Include="Src\Task\Paired.h" />
+    <ClInclude Include="Src\Task\PairedTask.h" />
     <ClInclude Include="Src\Task\UnitOfWork.h" />
     <ClInclude Include="Src\Console\KeyBinder.h" />
   </ItemGroup>

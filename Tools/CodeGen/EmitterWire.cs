@@ -22,6 +22,16 @@ public static partial class Emitter
             quoted.Add("Server/Core/Src/Base/StrongId.h");
         }
 
+        // 태스크 종류 열거형(payload)은 구조체가 없는 파일이어도 본문 구조체 헤더와 Core::PairedTask 가 필요하다.
+        if (file.Enums.Any(e => wire.PayloadsOf(e).Any()))
+        {
+            quoted.Add("Server/Core/Src/Task/PairedTask.h");
+            foreach (var dep in wire.FileDeps[file.OutputName])
+            {
+                quoted.Add($"{target.IncludeDir}/{dep}.h");
+            }
+        }
+
         var structs = file.AllStructs.Select(wire.Info).ToList();
         if (structs.Count == 0)
         {
@@ -93,13 +103,36 @@ public static partial class Emitter
             }
 
             first = false;
-            CppStruct(w, info);
+            CppStruct(w, info, wire.EmptyStructs.Contains(info.Name));
+        }
+
+        // 태스크 종류마다 태스크 타입 하나. 구조체 정의 뒤에 둔다(같은 파일 구조체를 본문으로 쓸 수 있게).
+        foreach (var def in file.Enums)
+        {
+            var payloads = wire.PayloadsOf(def).ToList();
+            if (payloads.Count == 0)
+            {
+                continue;
+            }
+
+            if (!first)
+            {
+                w.Line();
+            }
+
+            first = false;
+            w.Line(1, $"// {def.Name} 종류마다 태스크 타입 하나. 본문은 모두 같은 모양 = payload 구조체 New + Prev(Core::PairedTask, 짝은 타입이 강제한다).");
+            w.Line(1, "// 기록은 UnitOfWork::AddTask<타입>(next, prev), 읽기는 Common::ReadTask<타입>(record). 없던 쪽(추가의 Prev, 삭제의 New)은 구조체의 kEmpty.");
+            foreach (var (value, payload) in payloads)
+            {
+                w.Line(1, $"using {value.Name}Task = Core::PairedTask<{payload.Name}, {def.Name}::{value.Name}>;");
+            }
         }
 
         return first;
     }
 
-    private static void CppStruct(Writer w, StructInfo info)
+    private static void CppStruct(Writer w, StructInfo info, bool empty)
     {
         var def = info.Def;
         CppComment(w, 1, def.Doc);
@@ -127,6 +160,13 @@ public static partial class Emitter
         if (info.FixedSize is { } size)
         {
             w.Line(2, $"static constexpr size_t kWireBytes = {size};   // 와이어 고정 크기(생성기 계산)");
+            head = true;
+        }
+
+        if (empty)
+        {
+            w.Line(2, "// 빈 값(기본 초기화). 태스크 본문의 없던 쪽(추가의 Prev, 삭제의 New)에 넣는다 -- \"없었다\"도 상태다.");
+            w.Line(2, $"static const {def.Name} kEmpty;");
             head = true;
         }
 
@@ -161,6 +201,12 @@ public static partial class Emitter
         }
 
         w.Line(1, "};");
+        if (empty)
+        {
+            w.Line();
+            w.Line(1, $"inline const {def.Name} {def.Name}::kEmpty{{}};");
+        }
+
         if (def.Template)
         {
             w.Line();
@@ -255,6 +301,12 @@ public static partial class Emitter
             w.Line(2, $"public const int WireSize = {size};");
         }
 
+        if (wire.EmptyStructs.Contains(def.Name))
+        {
+            w.Line(2, "/// <summary>빈 값(서버 kEmpty 와 같은 기본 초기화). 태스크 본문의 없던 쪽(추가의 Prev, 삭제의 New)이 이 값이다.</summary>");
+            w.Line(2, $"public static readonly {name} Empty = new({CsEmptyArgs(info)});");
+        }
+
         w.Line();
         w.Line(2, $"public int GetWireSize() => {CsWireSize(info, wire)};");
         w.Line();
@@ -308,6 +360,35 @@ public static partial class Emitter
         ListWire list => CsType(list.Element) + "[]",
         _ => throw new InvalidOperationException(type.ToString()),
     };
+
+    // Empty 의 생성자 인자: 필드마다 CsEmpty.
+    private static string CsEmptyArgs(StructInfo info) => string.Join(", ", info.Fields.Select(CsEmpty));
+
+    // Empty 의 필드 값: C++ 값 초기화와 같게(default 가 있으면 그 값, 문자열은 "", 목록·바이트는 빈 배열, 중첩 구조체는 그 필드들을 같은
+    // 규칙으로 -- C# default 는 문자열이 null 이고 yml default 를 무시해 C++ 과 달라진다, 리뷰 C1-05).
+    private static string CsEmpty(FieldInfo field) => (field.Type, field.Def.Default) switch
+    {
+        (EnumWire e, { } text) => $"{e.Def.CsName}.{text}",
+        (_, { } text) => text,
+        (StringWire, _) => "\"\"",
+        (BytesWire, _) => "Array.Empty<byte>()",
+        (ListWire list, _) => $"Array.Empty<{CsType(list.Element)}>()",
+        (StructWire s, _) => $"new {CsContainer}.{s.Info.CsName}({CsEmptyArgs(s.Info)})",
+        _ => "default",
+    };
+
+    /// <summary>태스크 종류 열거형(payload)의 C# 읽기 함수: 태스크 하나 → New·Prev. 상수 클래스(<see cref="CsConstEnum"/>) 안에 나간다.</summary>
+    private static void CsPayloadReaders(Writer w, EnumDef def, WireModel wire)
+    {
+        foreach (var (value, payload) in wire.PayloadsOf(def).Where(p => p.Value.Cs && def.Groups.First(g => g.Values.Contains(p.Value)).Cs))
+        {
+            var type = $"{CsContainer}.{payload.CsName}";
+            w.Line();
+            w.Line(1, $"/// <summary>{value.Name} 본문(<see cref=\"{type}\"/> New + Prev)을 읽는다. 종류가 다르거나 바이트가 모자라거나 남으면 false.</summary>");
+            w.Line(1, $"public static bool TryRead{value.Name}({CsContainer}.TaskRecord task, out {type} next, out {type} prev) =>");
+            w.Line(2, $"TryReadPaired(task, {value.Name}, out next, out prev);");
+        }
+    }
 
     // new T[n] 의 T. 배열 원소가 배열인 경우(목록의 목록)는 검사가 막는다.
     private static string CsArrayNew(WireType element) => CsType(element);

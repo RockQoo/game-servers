@@ -15,13 +15,15 @@ public static partial class Packets
     ///
     /// 나눠야 할 것은 **데이터가 아니라 행위**다. Zone의 Mail::Model(추가/삭제/만료/롤백)과
     /// World의 캐시는 여전히 별개 클래스이고, 공유하는 것은 이 구조체 하나뿐이다.
-    /// 기본 생성 = "값 없음"(IsValid false). Task의 Prev 자리에 "이전 상태가 없었다"를 넣을 때 쓴다(우편 추가의 Prev는 빈 MailInfo다).
+    /// 기본 생성 = "값 없음"(IsValid false). 같은 값이 kEmpty 이고, 태스크의 없던 쪽(우편 추가의 Prev, 삭제의 New)에 넣는다(task.yml).
     /// </summary>
     /// <param name="MailId">**전역 유일한 RUID다.** 예전에는 우편함마다 1부터 세는 지역 카운터였는데, 그러면 플레이어끼리 같은 값이 나오고 프로세스를 넘는 핸드오프에서 1부터 다시 시작한다 -- DB의 mail_id가 단독 PK(Src/Server/Sql/mails.sql)라 그대로는 쓸 수 없었다.</param>
     /// <param name="SendUt">보낸 시각(유닉스 초)</param>
     /// <param name="EndUt">만료 시각(유닉스 초)</param>
     public readonly partial record struct MailInfo(long MailId, string Title, string Body, long SendUt, long EndUt) : IPacketData<MailInfo>
     {
+        /// <summary>빈 값(서버 kEmpty 와 같은 기본 초기화). 태스크 본문의 없던 쪽(추가의 Prev, 삭제의 New)이 이 값이다.</summary>
+        public static readonly MailInfo Empty = new(default, "", "", default, default);
 
         public int GetWireSize() => 24 + PacketWriter.SizeOf(Title) + PacketWriter.SizeOf(Body);
 
@@ -88,12 +90,14 @@ public static partial class Packets
     /// DB에서 읽어 World가 캐시하고, W2ZEnterZone에 실려 Zone으로 가고, UnitOfWork 스트림으로 돌아온다.
     ///
     /// itemId 는 묶음이 **처음 생길 때만** 발급하는 RUID 다. 같은 종류를 더 주우면 count 만 는다.
-    /// 기본 생성 = "값 없음". 새 묶음 태스크의 Prev 자리("그 묶음이 없었다")에 쓴다.
+    /// 기본 생성 = "값 없음". 같은 값이 kEmpty 이고, 새 묶음 태스크의 Prev 자리("그 묶음이 없었다")에 쓴다(task.yml).
     /// </summary>
     public readonly partial record struct ItemStack(long ItemId, ItemType ItemType, int Count) : IPacketData<ItemStack>
     {
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
         public const int WireSize = 14;
+        /// <summary>빈 값(서버 kEmpty 와 같은 기본 초기화). 태스크 본문의 없던 쪽(추가의 Prev, 삭제의 New)이 이 값이다.</summary>
+        public static readonly ItemStack Empty = new(default, default, default);
 
         public int GetWireSize() => WireSize;
 

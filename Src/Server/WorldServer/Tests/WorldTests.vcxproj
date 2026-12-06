@@ -51,6 +51,7 @@
     <ClCompile Include="WorldFlowTest.cpp" />
     <ClCompile Include="ClassLoginFlowTest.cpp" />
     <ClCompile Include="PlayerClassDbTest.cpp" />
+    <ClCompile Include="WorldCacheVerifyTest.cpp" />
     <ClInclude Include="WorldFlowHarness.h" />
     <ClInclude Include="$(SrcRoot)Server\Tests\SessionTap.h" />
     <ClCompile Include="$(ServerSrcDir)World\PlayerManager.cpp" />

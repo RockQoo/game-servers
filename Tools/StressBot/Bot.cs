@@ -394,17 +394,18 @@ public sealed class Bot(int index, string name, Options options)
         {
             switch (task.Kind)
             {
-                case TaskKinds.CurrencyUpdate when TaskKinds.TryReadGold(task.Payload, out var gold, out _):
-                    Gold = gold;
+                case TaskKinds.CurrencyUpdate when TaskKinds.TryReadCurrencyUpdate(task, out var currency, out _)
+                                                   && currency.Type == CurrencyType.Gold:
+                    Gold = currency.Amount;
                     Interlocked.Increment(ref granted ? ref Stats.GrantedGold : ref Stats.PickedGold);
                     break;
-                case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task.Payload, out var itemId, out var type, out var count):
-                    OnStack(itemId, type, count, granted);
+                case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task, out var stack, out _):
+                    OnStack(stack.ItemId, stack.ItemType, stack.Count, granted);
                     break;
-                case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task.Payload, out var itemId, out var type, out var count):
-                    OnStack(itemId, type, count, granted);
+                case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task, out var stack, out _):
+                    OnStack(stack.ItemId, stack.ItemType, stack.Count, granted);
                     break;
-                case TaskKinds.LevelUpdate when TaskKinds.TryReadLevel(task.Payload, out var level, out _):
+                case TaskKinds.LevelUpdate when TaskKinds.TryReadLevelUpdate(task, out var level, out _):
                     Level = level;   // 절대값(DB 에 쓴 값 그대로) -- check-db 의 레벨·경험치 합과 맞춘다
                     Interlocked.Increment(ref Stats.ExpGrants);
                     break;

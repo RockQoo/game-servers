@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "Server/Common/Src/ContentLimit.h"
 #include "Server/Common/Src/CurrencyInfo.h"
 #include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/Packet/ClientPackets.h"
@@ -12,6 +13,7 @@
 #include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Core/Src/Packet/PacketHeader.h"
 
 // 패킷의 **와이어 바이트**가 정한 모양인지. 클라이언트(Protocol.cs)가 이 바이트를 직접 읽으므로 필드 순서나
 // 크기가 한 바이트라도 달라지면 안 된다. 기대값은 필드 하나하나를 **크기가 드러나는 타입**(uint16_t, int64_t ...)으로
@@ -347,6 +349,76 @@ namespace
         const auto parsed = RoundTrip(result);
         ASSERT_EQ(parsed.tasks.size(), 1u);
         EXPECT_EQ(parsed.tasks[0].payload, result.tasks[0].payload);
+    }
+
+    // 태스크 본문은 모든 종류가 같은 모양 = payload 구조체 New + Prev(task.yml, Core::PairedTask). 클라이언트 TaskKinds.TryRead<이름>이
+    // 같은 바이트를 읽는다(Tools/ClientTests TaskReadTests 의 바이트와 같다).
+    TEST(PacketFormatTest, TaskBodyIsNewThenPrevOfTheSameType)
+    {
+        static_assert(std::is_same_v<MailAddTask::ValueType, MailInfo> && std::is_same_v<MailDelTask::ValueType, MailInfo>);
+        static_assert(std::is_same_v<CurrencyUpdateTask::ValueType, CurrencyInfo>);
+        static_assert(std::is_same_v<ItemAddTask::ValueType, ItemInfo> && std::is_same_v<ItemCountTask::ValueType, ItemInfo>);
+        static_assert(std::is_same_v<LevelUpdateTask::ValueType, LevelInfo>);
+        static_assert(LevelUpdateTask::kTaskKind == static_cast<uint16_t>(ETaskType::LevelUpdate));
+
+        const auto currency = MakeTaskRecord(CurrencyUpdateTask(CurrencyInfo{ECurrencyType::Gold, 150}, CurrencyInfo{ECurrencyType::Gold, 100}));
+        EXPECT_EQ(currency.kind, 0x0201);
+        EXPECT_EQ(currency.payload, Bytes(uint8_t{1}, int64_t{150}, uint8_t{1}, int64_t{100})) << "종류·새 잔액 + 종류·이전 잔액 = 18";
+
+        const auto count = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, EItemType::Fur, 3}, ItemInfo{ItemId{21}, EItemType::Fur, 1}));
+        EXPECT_EQ(count.payload, Bytes(int64_t{21}, static_cast<uint16_t>(EItemType::Fur), int32_t{3},
+                                       int64_t{21}, static_cast<uint16_t>(EItemType::Fur), int32_t{1})) << "묶음 전체 두 번 = 28";
+
+        const auto level = MakeTaskRecord(LevelUpdateTask(LevelInfo{.level = 2, .exp = 5}, LevelInfo{.level = 1, .exp = 99}));
+        EXPECT_EQ(level.payload, Bytes(uint8_t{2}, int32_t{5}, uint8_t{1}, int32_t{99}));
+
+        const auto mailAdd = MakeTaskRecord(MailAddTask(MailInfo{MailId{11}, "t", "b", 1000, 2000}, MailInfo::kEmpty));
+        EXPECT_EQ(mailAdd.payload, Bytes(int64_t{11}, std::string("t"), std::string("b"), int64_t{1000}, int64_t{2000},
+                                         int64_t{0}, std::string(), std::string(), int64_t{0}, int64_t{0}))
+            << "추가의 Prev 는 빈 값(kEmpty, 28바이트)";
+        EXPECT_EQ(ItemInfo::kEmpty.itemId, ItemId{}) << "kEmpty = 기본 초기화";
+    }
+
+    TEST(PacketFormatTest, ReadTaskReadsTheSameTypeAndRejectsMismatch)
+    {
+        const auto record = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, EItemType::Claw, 3}, ItemInfo{ItemId{21}, EItemType::Claw, 1}));
+        const auto read = ReadTask<ItemCountTask>(record);
+        ASSERT_TRUE(read.has_value());
+        EXPECT_EQ(read->New().count, 3);
+        EXPECT_EQ(read->Prev().count, 1);
+        EXPECT_EQ(read->Prev().itemType, EItemType::Claw);
+
+        EXPECT_EQ(ReadTask<ItemAddTask>(record).error(), ETaskReadError::KindMismatch) << "같은 값 타입이어도 종류가 다르면 실패";
+
+        auto shortRecord = record;
+        shortRecord.payload.pop_back();
+        EXPECT_EQ(ReadTask<ItemCountTask>(shortRecord).error(), ETaskReadError::Malformed);
+
+        auto longRecord = record;
+        longRecord.payload.push_back(byte{0});
+        EXPECT_EQ(ReadTask<ItemCountTask>(longRecord).error(), ETaskReadError::TrailingBytes) << "남는 바이트도 실패";
+    }
+
+    // 우편 태스크 상한(ContentLimit.h): 둘 다 꽉 찬 우편 태스크를 kMaxMailTasksPerUnitOfWork 개 실어도 World 보고·클라이언트 통지가
+    // 사람 단위 봉투 안에서 한 프레임에 든다. 한 통 더면 넘는다(그래서 나눠 보낸다).
+    TEST(PacketFormatTest, MailTaskLimitFitsOneFrame)
+    {
+        const MailInfo full{MailId{1}, std::string(kMaxMailTitleBytes, 'T'), std::string(kMaxMailBodyBytes, 'B'), 1, 2};
+        EXPECT_EQ(Bytes(full).size(), kMaxMailInfoBytes);
+        const auto worst = MakeTaskRecord(MailDelTask(full, full));
+        Core::ByteWriter one;
+        one << worst;
+        EXPECT_EQ(one.TakeBuffer().size(), kMaxMailTaskBytes);
+
+        const auto frameBytes = [&](const size_t taskCount)
+        {
+            const Z2CTaskResult result{.errorCode = 0, .requestPacketId = 0, .requestId = 1,
+                                       .tasks = std::vector<TaskRecord>(taskCount, worst)};
+            const Z2WUnitOfWorkStream stream{.requestId = 1, .tasks = result.tasks};
+            return std::max(ToBytes(result).size(), ToBytes(stream).size()) + kPlayerStreamEnvelopeBytes;
+        };
+        EXPECT_LE(frameBytes(kMaxMailTasksPerUnitOfWork), Core::PacketHeader::MaxBodySize());
+        EXPECT_GT(frameBytes(kMaxMailTasksPerUnitOfWork + 1), Core::PacketHeader::MaxBodySize());
     }
 
     TEST(PacketFormatTest, EnterZoneIsHeadThenClassThenLevelThenMailsThenCurrenciesThenItems)

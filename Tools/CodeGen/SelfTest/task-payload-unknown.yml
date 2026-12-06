@@ -1,0 +1,11 @@
+# expect: task-payload-unknown.yml:10: payload 'Missing' 는 모르는 구조체다
+enums:
+  - name: ETaskType
+    cs: TaskKinds
+    csConsts: true
+    type: uint16
+    values:
+      - { name: None, value: 0, cs: false }
+      - name: Add
+        payload: Missing
+        value: 1

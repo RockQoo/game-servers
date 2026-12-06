@@ -1,0 +1,21 @@
+# expect: task-payload-packet.yml:15: ETaskType.Add: payload 'C2ZA' 는 모르는 구조체다(structs 의 구조체 이름, 패킷은 안 된다)
+enums:
+  - name: PacketId
+    cs: PacketId
+    type: uint16
+    values:
+      - { name: C2ZA, value: 1 }
+  - name: ETaskType
+    cs: TaskKinds
+    csConsts: true
+    type: uint16
+    values:
+      - { name: None, value: 0, cs: false }
+      - name: Add
+        payload: C2ZA
+        value: 1
+packets:
+  - name: C2ZA
+    cs: true
+    fields:
+      - { name: x, type: int32 }

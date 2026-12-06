@@ -70,9 +70,6 @@
     <ClInclude Include="Src\Player\MailModel.h">
       <Filter>Player</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Player\PlayerTask.h">
-      <Filter>Player</Filter>
-    </ClInclude>
     <ClInclude Include="Src\Task\ZoneUnitOfWork.h">
       <Filter>Task</Filter>
     </ClInclude>

@@ -546,9 +546,10 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             switch (task.Kind)
             {
-                case TaskKinds.CurrencyUpdate when TaskKinds.TryReadGold(task.Payload, out var gold, out var previous):
-                    var gained = gold - previous;
-                    gold_ = gold;
+                case TaskKinds.CurrencyUpdate when TaskKinds.TryReadCurrencyUpdate(task, out var currency, out var before)
+                                                   && currency.Type == CurrencyType.Gold:
+                    var gained = currency.Amount - before.Amount;
+                    gold_ = currency.Amount;
                     hud_.SetGold(gold_, gained);
                     if (granted)
                     {
@@ -565,26 +566,26 @@ public partial class WorldScreen : Node, IPacketScreen
 
                     break;
 
-                case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task.Payload, out var itemId, out var type, out var count):
-                    bag_[itemId] = (type, count);
-                    OnItemPicked(pickup, granted, type);
+                case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task, out var stack, out _):
+                    bag_[stack.ItemId] = (stack.ItemType, stack.Count);
+                    OnItemPicked(pickup, granted, stack.ItemType);
                     break;
 
-                case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task.Payload, out var itemId, out var type, out var count):
-                    bag_[itemId] = (type, count);
-                    OnItemPicked(pickup, granted, type);
+                case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task, out var stack, out _):
+                    bag_[stack.ItemId] = (stack.ItemType, stack.Count);
+                    OnItemPicked(pickup, granted, stack.ItemType);
                     break;
 
-                case TaskKinds.LevelUpdate when TaskKinds.TryReadLevel(task.Payload, out var level, out var previousLevel):
+                case TaskKinds.LevelUpdate when TaskKinds.TryReadLevelUpdate(task, out var level, out var previousLevel):
                     OnLevelTask(level, previousLevel);
                     break;
 
-                case TaskKinds.MailAdd when TaskKinds.TryReadMail(task.Payload, out var mail):
+                case TaskKinds.MailAdd when TaskKinds.TryReadMailAdd(task, out var mail, out _):
                     mails_[mail.MailId] = mail;
                     hud_.AddSystemLine($"우편이 왔습니다: {mail.Title} (우편 ID {mail.MailId})");
                     break;
 
-                case TaskKinds.MailDel when TaskKinds.TryReadMail(task.Payload, out var mail):
+                case TaskKinds.MailDel when TaskKinds.TryReadMailDel(task, out _, out var mail):
                     mails_.Remove(mail.MailId);
                     hud_.AddSystemLine(requestPacketId == 0
                         ? $"우편이 만료되어 사라졌습니다: {mail.Title} (우편 ID {mail.MailId})"

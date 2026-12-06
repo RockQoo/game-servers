@@ -41,11 +41,11 @@ public:
 
     // 실패는 반환값으로 알린다 -- SetError는 호출부가 부른다. 배정된 mailId는 반환하지 않는다: 클라이언트는 Added 태스크를 그대로
     // 받아 적용하므로 그 안에 이미 들어 있다.
-    // 우편은 우편함과 롤백 기록(AddMailTask)이 한 벌씩 가지므로 복사 한 번은 피할 수 없다. 받은 것은 기록으로 옮긴다.
+    // 우편은 우편함과 롤백 기록(MailAddTask)이 한 벌씩 가지므로 복사 한 번은 피할 수 없다. 받은 것은 기록으로 옮긴다.
     [[nodiscard]] EErrorCode AddMail(Common::MailInfo&& info, Core::UnitOfWork& unitOfWork);
 
     // mailId를 서버가 배정하지 않고 **주어진 값 그대로** 되살린다. 삭제를 되돌릴 때
-    // (RemoveMailTask::Rollback) 쓰고, 나중에 DB에서 우편함을 불러올 때도 이 경로를 쓴다 --
+    // (PlayerMail::Rollback 의 MailDelTask) 쓰고, 나중에 DB에서 우편함을 불러올 때도 이 경로를 쓴다 --
     // AddMail은 id를 새로 배정해버려서 원래 id를 복원할 수 없다.
     // 원본이 롤백 기록 안의 const 값이라 const& 로 받고, 우편함과 새 기록에 한 벌씩 복사한다.
     [[nodiscard]] EErrorCode InsertMail(const Common::MailInfo& info, Core::UnitOfWork& unitOfWork);

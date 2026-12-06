@@ -161,6 +161,9 @@ public ref struct PacketReader
 
     public readonly bool Ok => ok_;
 
+    /// <summary>아직 읽지 않은 바이트 수. 다 읽었는데 남으면 쓴 쪽과 모양이 다르다(태스크 본문 읽기가 본다).</summary>
+    public readonly int Remaining => body_.Length - offset_;
+
     private ReadOnlySpan<byte> Take(int size)
     {
         if (!ok_ || body_.Length - offset_ < size)
@@ -451,49 +454,32 @@ public static partial class Packets
 
 /// <summary>
 /// UnitOfWork 태스크 해석. 종류 값은 서버 <c>Common::ETaskType</c>(상위 8비트 카테고리 + 하위 8비트 세부 동작)과 같다.
-/// 본문 배치는 서버 <c>ZoneUnitOfWork::MakeTaskRecords</c>와 같아야 한다(값은 생성 구조체 Packets.MailInfo·LevelInfo·CurrencyInfo·ItemStack 로 읽는다).
+/// 본문은 모든 종류가 같은 모양 = payload 구조체 New + Prev(서버 <c>Core::PairedTask</c>, Shared/Schema/task.yml)이고, 종류마다 읽기
+/// 함수 <c>TryRead&lt;이름&gt;</c>(Gen/Task.cs)가 이 공통 읽기를 부른다.
 /// </summary>
 public static partial class TaskKinds
 {
-    /// <summary>우편 추가(New)·삭제(Prev): MailInfo 하나 전체.</summary>
-    public static bool TryReadMail(ReadOnlySpan<byte> payload, out Packets.MailInfo mail) => Packets.MailInfo.TryRead(payload, out mail);
-
-    /// <summary>레벨·경험치 갱신: 새 값(<see cref="Packets.LevelInfo"/>) + 이전 값. 처치 경험치로 서버가 스스로 연 일(요청 번호 0)이다.</summary>
-    public static bool TryReadLevel(ReadOnlySpan<byte> payload, out Packets.LevelInfo level, out Packets.LevelInfo previous)
+    /// <summary>
+    /// 태스크 하나의 New·Prev 를 같은 타입으로 읽는다(서버 <c>Common::ReadTask</c>와 같은 규칙). 종류가 다르거나, 바이트가 모자라거나,
+    /// 두 값을 읽고도 바이트가 남으면 false 와 기본값. 종류부터 보고, 다르면 본문을 읽지 않는다.
+    /// </summary>
+    public static bool TryReadPaired<T>(Packets.TaskRecord task, ushort kind, out T next, out T prev) where T : struct, IPacketData<T>
     {
-        var reader = new PacketReader(payload);
-        level = Packets.LevelInfo.Read(ref reader);
-        previous = Packets.LevelInfo.Read(ref reader);
-        return reader.Ok;
-    }
+        if (task.Kind != kind)
+        {
+            (next, prev) = (default, default);
+            return false;
+        }
 
-    /// <summary>재화 갱신: 종류·새 값(<see cref="Packets.CurrencyInfo"/>) + 이전 값(8). 골드만 본다.</summary>
-    public static bool TryReadGold(ReadOnlySpan<byte> payload, out long gold, out long previous)
-    {
-        var reader = new PacketReader(payload);
-        var currency = Packets.CurrencyInfo.Read(ref reader);
-        var before = reader.ReadInt64();
-        var ok = reader.Ok && currency.Type == CurrencyType.Gold;
-        (gold, previous) = ok ? (currency.Amount, before) : (0, 0);
-        return ok;
-    }
+        var reader = new PacketReader(task.Payload);
+        next = T.Read(ref reader);
+        prev = T.Read(ref reader);
+        var ok = reader.Ok && reader.Remaining == 0;
+        if (!ok)
+        {
+            (next, prev) = (default, default);
+        }
 
-    /// <summary>새 묶음: <see cref="Packets.ItemStack"/>(itemId(8) + 종류(2) + 개수(4)).</summary>
-    public static bool TryReadItemAdd(ReadOnlySpan<byte> payload, out long itemId, out ItemType type, out int count)
-    {
-        var ok = Packets.ItemStack.TryRead(payload, out var stack);
-        (itemId, type, count) = (stack.ItemId, stack.ItemType, stack.Count);
-        return ok;
-    }
-
-    /// <summary>개수 변경: <see cref="Packets.ItemStack"/>(새 개수) + 이전 개수(4).</summary>
-    public static bool TryReadItemCount(ReadOnlySpan<byte> payload, out long itemId, out ItemType type, out int count)
-    {
-        var reader = new PacketReader(payload);
-        var stack = Packets.ItemStack.Read(ref reader);
-        reader.ReadInt32();
-        var ok = reader.Ok;
-        (itemId, type, count) = ok ? (stack.ItemId, stack.ItemType, stack.Count) : (0, ItemType.None, 0);
         return ok;
     }
 }

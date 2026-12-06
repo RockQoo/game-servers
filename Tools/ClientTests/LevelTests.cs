@@ -105,10 +105,10 @@ public sealed class LevelTests
 
         Assert.AreEqual("0401", $"{TaskKinds.LevelUpdate:X4}", "서버 ETaskType::LevelUpdate 와 같은 값");
         var payload = Bytes((byte)2, 20, (byte)1, 90);
-        Assert.IsTrue(TaskKinds.TryReadLevel(payload, out var next, out var previous));
+        Assert.IsTrue(TaskKinds.TryReadLevelUpdate(new Packets.TaskRecord(TaskKinds.LevelUpdate, payload), out var next, out var previous));
         Assert.AreEqual(new Packets.LevelInfo(2, 20), next);
         Assert.AreEqual(new Packets.LevelInfo(1, 90), previous);
-        Assert.IsFalse(TaskKinds.TryReadLevel(payload.AsSpan(0, 9), out _, out _));
+        Assert.IsFalse(TaskKinds.TryReadLevelUpdate(new Packets.TaskRecord(TaskKinds.LevelUpdate, payload[..9]), out _, out _));
     }
 
     // 저장소 levels.csv 를 서버와 같은 검사로 읽는다. 막대·글자·받은 양 셈.

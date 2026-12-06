@@ -3,7 +3,7 @@
 #include "Server/Core/Src/Base/BasicTypes.h"
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Task/ITask.h"
-#include "Server/Core/Src/Task/Paired.h"
+#include "Server/Core/Src/Task/PairedTask.h"
 
 namespace Core
 {
@@ -11,8 +11,8 @@ namespace Core
     // 소멸자**에서 결말을 내는 범용 Unit-of-Work 기반 클래스.
     //
     // **Core는 태스크의 뜻을 모른다.** 목록과 순서, ownerId/requestId/errorCode만 다룬다.
-    // 직렬화(성공 경로)와 롤백(실패 경로)은 둘 다 태스크가 무엇인지 알아야 하므로 파생이
-    // 한다 -- `Tasks()`로 목록을 받아 taskKind로 분기하면 된다.
+    // 태스크 본문 모양(New + Prev, Core::PairedTask)은 Core 가 정하므로 직렬화(성공 경로)는 파생이 태스크마다 Write 를
+    // 부르면 끝이고, 롤백(실패 경로)은 뜻을 알아야 하므로 파생이 `Tasks()`로 목록을 받아 Kind()로 분기한다.
     //
     // **기반 소멸자에 커밋을 두면 안 된다** -- 그 시점에는 파생이 이미 파괴돼 있어(소멸은
     // 파생 -> 기반) 가상 함수가 파생 구현으로 가지 않는다. 그래서 기반은 `= default`이고
@@ -37,17 +37,16 @@ namespace Core
         // **모델 메모리를 바꾼 직후에 부른다.** 태스크 목록이 곧 "실제로 적용된 변경"이어야
         // 역순 롤백이 정확하고 클라이언트 상태가 맞는다(불변 규칙, ITask 주석 참고).
         //
-        //   unitOfWork.AddTask<AddMailTask>(newInfo, prevInfo);
+        //   unitOfWork.AddTask<Common::MailAddTask>(info, Common::MailInfo::kEmpty);
         //
-        // 인자는 그대로 TTask::Set(...)으로 전달된다 -- 태스크마다 필요한 값이 달라서
-        // (재화는 종류가 하나 더 붙는다) 생성자가 아니라 Set으로 받는다.
-        template <typename TTask, typename... TArgs>
-            requires std::is_base_of_v<ITask, TTask>
-        TTask& AddTask(TArgs&&... args)
+        // **받는 값은 New 와 Prev 둘뿐이다**(TTask 는 Core::PairedTask, 값 타입은 TTask::ValueType). 모든 태스크가 같은 모양이라
+        // 곁가지 값(종류, 개수 따로)을 실을 자리가 없다 -- 그런 값은 값 구조체 안 필드로 New·Prev 양쪽에 들어간다.
+        template <typename TTask>
+            requires IsPairedTask<TTask>
+        TTask& AddTask(typename TTask::ValueType next, typename TTask::ValueType prev)
         {
-            auto task = std::make_unique<TTask>();
+            auto task = std::make_unique<TTask>(std::move(next), std::move(prev));
             TTask& ref = *task;
-            ref.Set(std::forward<TArgs>(args)...);
             _tasks.push_back(std::move(task));
             return ref;
         }

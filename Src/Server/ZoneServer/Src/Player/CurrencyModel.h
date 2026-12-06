@@ -47,7 +47,7 @@ public:
     [[nodiscard]] EErrorCode DecCurrency(const Common::ECurrencyType type, const int64_t amount,
                                          Core::UnitOfWork& unitOfWork);
 
-    // 증감이 아니라 절대값을 넣는다. 롤백(CurrencyTask::Rollback)이 이전 값을 되돌릴 때 쓴다.
+    // 증감이 아니라 절대값을 넣는다. 롤백(PlayerCurrency::Rollback, CurrencyUpdateTask 의 Prev)이 이전 값을 되돌릴 때 쓴다.
     [[nodiscard]] EErrorCode SetCurrency(const Common::ECurrencyType type, const int64_t value,
                                          Core::UnitOfWork& unitOfWork);
 

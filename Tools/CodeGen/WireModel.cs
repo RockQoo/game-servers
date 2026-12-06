@@ -73,6 +73,7 @@ public sealed class StructInfo(StructDef def, string output, string relPath)
 /// <item>패킷 id: PacketId 열거자인가, 한 id 를 두 패킷이 쓰는가, C# 패킷인데 그 id 가 C# 에 없는가</item>
 /// <item>타입: 모르는 타입, 뒤에 정의된 구조체(같은 파일), 파일끼리 순환, C# 패킷이 C# 에 없는 타입을 쓰는가, 목록의 목록·bool 목록·크기 0 원소</item>
 /// <item>크기: 목록 상한(1~65535, 개수가 uint16), 상한으로 정해지는 가장 긴 본문이 프레임 본문 상한(봉투 뺀 값)을 넘는가</item>
+/// <item>태스크 본문(task.yml 열거자의 payload): 모르는 구조체, 값 0(None) 말고 빠짐, None·alias 에 있음, 밑 타입 uint16, C# 은 csConsts 와 C# 구조체</item>
 /// </list>
 /// </summary>
 public sealed class WireModel
@@ -84,8 +85,8 @@ public sealed class WireModel
     public const int MaxEnvelopeBytes = 18;
 
     // C# 생성 타입이 쓰는 멤버 이름(필드 속성 이름과 겹치면 안 된다). C++ 은 SERIALIZE_FIELDS 가 만드는 것 + 생성 멤버.
-    private static readonly HashSet<string> CsReservedMembers = ["Id", "WireSize", "GetWireSize", "Write", "Read", "ToBytes", "TryRead"];
-    private static readonly HashSet<string> CppReservedMembers = ["Write", "Read", "IsBlittableLayout", "kPacketId", "kWireBytes", "IsValid"];
+    private static readonly HashSet<string> CsReservedMembers = ["Id", "WireSize", "GetWireSize", "Write", "Read", "ToBytes", "TryRead", "Empty"];
+    private static readonly HashSet<string> CppReservedMembers = ["Write", "Read", "IsBlittableLayout", "kPacketId", "kWireBytes", "IsValid", "kEmpty"];
 
     public Dictionary<string, StructInfo> Structs { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, (IdDef Def, string Output)> Ids { get; } = new(StringComparer.Ordinal);
@@ -94,7 +95,20 @@ public sealed class WireModel
     /// <summary>yml 파일(출력 이름) → 그 파일이 쓰는 다른 파일(출력 이름). C++ include 를 만든다.</summary>
     public Dictionary<string, SortedSet<string>> FileDeps { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>태스크 종류(열거자) → 본문 구조체(task.yml 의 <c>payload</c>). 본문 = 그 구조체 New + Prev 두 개.</summary>
+    public Dictionary<ValueDef, StructInfo> Payloads { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// 빈 값 상수(C++ <c>kEmpty</c>, C# <c>Empty</c>)를 만드는 구조체 이름: 태스크 본문으로 쓰이고 <c>IsValid</c>(cppValidBy)가 있는 것.
+    /// IsValid 가 없는 구조체(레벨·재화)는 기본값이 정상 상태라 "없었다"와 가를 수 없으므로 빈 값을 만들지 않는다(리뷰 C1-06).
+    /// </summary>
+    public HashSet<string> EmptyStructs { get; } = new(StringComparer.Ordinal);
+
     public StructInfo Info(StructDef def) => Structs[def.Name];
+
+    /// <summary>열거자 중 payload 가 있는 것(태스크 종류 열거형이 아니면 빈 목록).</summary>
+    public IEnumerable<(ValueDef Value, StructInfo Payload)> PayloadsOf(EnumDef def) =>
+        def.Values.Where(Payloads.ContainsKey).Select(value => (value, Payloads[value]));
 
     public delegate void Failer(string where, string message);
 
@@ -193,6 +207,7 @@ public sealed class WireModel
             }
         }
 
+        model.ResolvePayloads(files, fail, claimCpp, csConstNames);
         model.CheckCycles(files, fail);
         foreach (var info in model.Structs.Values)
         {
@@ -208,6 +223,81 @@ public sealed class WireModel
         }
 
         return model;
+    }
+
+    // 태스크 본문(task.yml 의 payload). 열거자 하나라도 payload 가 있으면 그 열거형은 태스크 종류다: 값 0(None) 말고 모든 값에 있어야 하고
+    // 0 에는 없어야 한다(같은 값의 alias 는 쓰지 않는다). 대상은 패킷이 아닌 구조체이고, 본문은 그 구조체 New + Prev 두 개다(서버
+    // Core::PairedTask). C++ 은 열거자마다 <이름>Task 별칭, C# 은 상수 클래스(csConsts)에 TryRead<이름>(태스크 하나 → New·Prev)이 나간다.
+    private void ResolvePayloads(IReadOnlyList<SchemaFile> files, Failer fail, Action<string, string> claimCpp,
+                                 IReadOnlyDictionary<string, string> csConstNames)
+    {
+        foreach (var file in files)
+        {
+            foreach (var def in file.Enums.Where(e => e.Values.Any(v => v.Payload is not null)))
+            {
+                if (def.Type.Name != "uint16")
+                {
+                    fail(def.Where, $"{def.Name}: payload 를 쓰는 열거형(태스크 종류)은 밑 타입이 uint16 이다(Core::ITask::Kind)({def.Type.Name})");
+                }
+
+                if (def.CsName is not null && !def.CsConsts)
+                {
+                    fail(def.Where, $"{def.Name}: payload 를 쓰는 열거형은 C# 이 상수 클래스(csConsts: true)여야 한다(본문 읽기 함수가 그 클래스에 들어간다)");
+                }
+
+                foreach (var group in def.Groups)
+                {
+                    foreach (var value in group.Values)
+                    {
+                        var label = $"{def.Name}.{value.Name}";
+                        if (value.Value == 0 || value.Alias)
+                        {
+                            if (value.Payload is not null)
+                            {
+                                fail(value.PayloadWhere!, value.Alias
+                                    ? $"{label}: alias 에는 payload 를 쓰지 않는다(같은 값의 앞 열거자가 본문을 정한다)"
+                                    : $"{label}: 값 0(None)은 태스크가 아니라 payload 를 쓰지 않는다");
+                            }
+
+                            continue;
+                        }
+
+                        if (value.Payload is null)
+                        {
+                            fail(value.Where, $"{label}: payload 가 없다(태스크 종류 열거형은 값 0 말고 모든 값에 본문 구조체를 적는다)");
+                            continue;
+                        }
+
+                        if (!Structs.TryGetValue(value.Payload, out var info) || info.Def.IsPacket)
+                        {
+                            fail(value.PayloadWhere!, $"{label}: payload '{value.Payload}' 는 모르는 구조체다(structs 의 구조체 이름, 패킷은 안 된다)");
+                            continue;
+                        }
+
+                        claimCpp($"{value.Name}Task", value.Where);
+                        if (def.CsName is { } csClass && def.CsConsts && group.Cs && value.Cs)
+                        {
+                            if (info.CsName is null)
+                            {
+                                fail(value.PayloadWhere!, $"{label}: C# 에 만드는 값인데 payload 구조체 {info.Name} 이 C# 에 없다(cs: false)");
+                            }
+
+                            if (csConstNames.TryGetValue($"{csClass}.TryRead{value.Name}", out var clashAt))
+                            {
+                                fail(value.Where, $"{label}: C# 읽기 함수 '{csClass}.TryRead{value.Name}' 이 상수와 겹친다({clashAt})");
+                            }
+                        }
+
+                        Payloads[value] = info;
+                        if (info.Def.CppValidBy is not null)
+                        {
+                            EmptyStructs.Add(info.Name);
+                        }
+                        Depend(file.OutputName, info.Output);
+                    }
+                }
+            }
+        }
     }
 
     private static void CheckPacketIds(StructDef def, EnumDef? packetId, Dictionary<string, string> usedIds, Failer fail,

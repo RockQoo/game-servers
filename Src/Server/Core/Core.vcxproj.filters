@@ -178,6 +178,9 @@
     <ClInclude Include="Src\Task\Paired.h">
       <Filter>Task</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Task\PairedTask.h">
+      <Filter>Task</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Task\UnitOfWork.h">
       <Filter>Task</Filter>
     </ClInclude>

@@ -1,32 +1,6 @@
 #include "pch.h"
 #include "World/ItemCache.h"
 
-#include "Server/Core/Src/Packet/ByteReader.h"
-
-namespace
-{
-    // 개수 변경 태스크의 본문: itemId, 종류(클라이언트 표시용), 새 개수, 이전 개수.
-    struct ItemCountPayload
-    {
-        Common::ItemId itemId{};
-        EItemType itemType{};
-        int32_t newCount{};
-        int32_t prevCount{};
-    };
-
-    [[nodiscard]] std::optional<ItemCountPayload> ReadCount(const std::span<const byte> taskPayload)
-    {
-        Core::ByteReader reader(taskPayload);
-        ItemCountPayload payload;
-        reader >> payload.itemId >> payload.itemType >> payload.newCount >> payload.prevCount;
-        if (!reader.IsValid())
-        {
-            return std::nullopt;
-        }
-        return payload;
-    }
-}
-
 bool ItemCache::LoadFrom(const Core::DbResultSet& rows)
 {
     _items.clear();
@@ -48,27 +22,28 @@ bool ItemCache::LoadFrom(const Core::DbResultSet& rows)
     return true;
 }
 
-bool ItemCache::Verify(const Common::EItemTask subTask, const std::span<const byte> taskPayload) const
+bool ItemCache::Verify(const Common::TaskRecord& task) const
 {
-    switch (subTask)
+    switch (static_cast<Common::ETaskType>(task.kind))
     {
-    case Common::EItemTask::Added:
+    case Common::ETaskType::ItemAdd:
         {
-            Core::ByteReader reader(taskPayload);
-            Common::ItemInfo info;
-            reader >> info;
-            return reader.IsValid() && info.IsValid() && !_items.contains(info.itemId);
+            // 새 묶음의 Prev 는 빈 값("그 묶음이 없었다")이다 -- 새 묶음(New)의 itemId 가 캐시에 이미 있으면 어긋난 것이다.
+            const auto item = Common::ReadTask<Common::ItemAddTask>(task);
+            return item && item->New().IsValid() && !item->Prev().IsValid() && !_items.contains(item->New().itemId);
         }
 
-    case Common::EItemTask::CountChanged:
+    case Common::ETaskType::ItemCount:
         {
-            const auto payload = ReadCount(taskPayload);
-            if (!payload)
+            // New·Prev 는 같은 묶음(itemId·종류)이고, Prev 의 개수가 캐시의 지금 개수와 같아야 한다.
+            const auto item = Common::ReadTask<Common::ItemCountTask>(task);
+            if (!item || item->New().itemId != item->Prev().itemId || item->New().itemType != item->Prev().itemType)
             {
                 return false;
             }
-            const auto it = _items.find(payload->itemId);
-            return it != _items.end() && it->second.count == payload->prevCount;
+
+            const auto it = _items.find(item->Prev().itemId);
+            return it != _items.end() && it->second.itemType == item->Prev().itemType && it->second.count == item->Prev().count;
         }
 
     default:
@@ -76,50 +51,40 @@ bool ItemCache::Verify(const Common::EItemTask subTask, const std::span<const by
     }
 }
 
-void ItemCache::Apply(const Common::EItemTask subTask, const std::span<const byte> taskPayload,
-                      const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
+void ItemCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
 {
-    switch (subTask)
+    switch (static_cast<Common::ETaskType>(task.kind))
     {
-    case Common::EItemTask::Added:
+    case Common::ETaskType::ItemAdd:
+        if (const auto item = Common::ReadTask<Common::ItemAddTask>(task))
         {
-            Core::ByteReader reader(taskPayload);
-            Common::ItemInfo info;
-            reader >> info;
-            if (!reader.IsValid())
-            {
-                return;
-            }
-
             // itemId 는 존이 이미 확정한 RUID 다 -- 클라이언트는 벌써 이 id 로 묶음을 들고 있다.
+            const auto& info = item->New();
             commands.push_back(Core::DbCommand{"dbo.usp_items_upsert",
                 {info.itemId.Value(), playerId.Value(), static_cast<int64_t>(info.itemType), static_cast<int64_t>(info.count)}});
             _items.insert_or_assign(info.itemId, info);
         }
         break;
 
-    case Common::EItemTask::CountChanged:
+    case Common::ETaskType::ItemCount:
+        if (const auto item = Common::ReadTask<Common::ItemCountTask>(task))
         {
-            const auto payload = ReadCount(taskPayload);
-            if (!payload)
-            {
-                return;
-            }
-            const auto it = _items.find(payload->itemId);
+            const auto& next = item->New();
+            const auto it = _items.find(next.itemId);
             if (it == _items.end())
             {
                 return;   // Verify 를 통과했으면 없을 수 없다
             }
 
-            it->second.count = payload->newCount;
+            it->second.count = next.count;
             commands.push_back(Core::DbCommand{"dbo.usp_items_upsert",
-                {payload->itemId.Value(), playerId.Value(), static_cast<int64_t>(it->second.itemType), static_cast<int64_t>(payload->newCount)}});
+                {next.itemId.Value(), playerId.Value(), static_cast<int64_t>(it->second.itemType), static_cast<int64_t>(next.count)}});
         }
         break;
 
     default:
-        LOG.Warning(ELogCategory::Db, "알 수 없는 Item 세부 태스크")
-            .KV("PlayerId", playerId).KV("SubTask", static_cast<uint32_t>(subTask));
+        LOG.Warning(ELogCategory::Db, "알 수 없는 Item 태스크")
+            .KV("PlayerId", playerId).KV("TaskKind", task.kind);
         break;
     }
 }

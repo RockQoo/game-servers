@@ -2,7 +2,6 @@
 
 #include "Data/GameData.h"
 #include "Player/LevelModel.h"
-#include "Player/PlayerTask.h"
 #include "Unit/CombatComponent.h"
 #include "TestClasses.h"
 #include "TestUnitOfWork.h"
@@ -11,7 +10,7 @@
 
 // 경험치와 레벨(Docs/levels.html).
 //   표      levels.csv 를 GameData 로 읽는다. 1 부터 빈 칸 없이, 레벨 1 은 100/100, 마지막 줄만 exp_to_next 0(최대). 틀리면 파일:줄과 함께 던진다.
-//   모델    LevelModel::AddExp 가 경계에서 오르고(넘친 만큼 남김), 한 번에 여러 레벨, 최대 레벨에서 멈추고(exp 0), 바뀌면 LevelTask 하나.
+//   모델    LevelModel::AddExp 가 경계에서 오르고(넘친 만큼 남김), 한 번에 여러 레벨, 최대 레벨에서 멈추고(exp 0), 바뀌면 LevelUpdateTask 하나.
 //   전투 칸 CombatComponent::ApplyLevel 이 최대 HP·보이는 레벨을 바꾼다(살아 있으면 가득/줄이기만, 쓰러져 있으면 0 그대로).
 // 처치 -> 지급 -> World·클라이언트 흐름은 ZoneFlowTest(ZoneFlowLevelTest)가 제품 처리기로 본다.
 namespace
@@ -116,7 +115,7 @@ namespace
 
     // ── LevelModel ──────────────────────────────────────────────────────────
 
-    // 1 -> 2 에 100. 99 는 그대로, 딱 100 이면 레벨 2·경험치 0, 넘치면 넘친 만큼 남는다. 바뀔 때마다 LevelTask 하나(새 값·이전 값).
+    // 1 -> 2 에 100. 99 는 그대로, 딱 100 이면 레벨 2·경험치 0, 넘치면 넘친 만큼 남는다. 바뀔 때마다 LevelUpdateTask 하나(새 값·이전 값).
     TEST(LevelModelTest, LevelsUpExactlyAtTheBoundaryAndKeepsTheRest)
     {
         auto model = TestSupport::TestLevel();
@@ -124,9 +123,9 @@ namespace
         EXPECT_EQ(model.AddExp(99, first), 0);
         EXPECT_EQ(model.Get(), (LevelInfo{.level = 1, .exp = 99}));
         ASSERT_EQ(CountTasks(first, Common::ETaskType::LevelUpdate), 1u);
-        const auto& task = static_cast<const LevelTask&>(*first.GetTasks().front());
-        EXPECT_EQ(task.Info().New(), (LevelInfo{.level = 1, .exp = 99}));
-        EXPECT_EQ(task.Info().Prev(), Common::kStartLevel);
+        const auto& task = static_cast<const Common::LevelUpdateTask&>(*first.GetTasks().front());
+        EXPECT_EQ(task.Value().New(), (LevelInfo{.level = 1, .exp = 99}));
+        EXPECT_EQ(task.Value().Prev(), Common::kStartLevel);
 
         RecordingUnitOfWork second;
         EXPECT_EQ(model.AddExp(1, second), 1) << "딱 채우면 오른다";

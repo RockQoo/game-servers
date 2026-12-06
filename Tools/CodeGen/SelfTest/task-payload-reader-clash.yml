@@ -1,0 +1,15 @@
+# expect: task-payload-reader-clash.yml:9: ETaskType.Add: C# 읽기 함수 'TaskKinds.TryReadAdd' 이 상수와 겹친다(task-payload-reader-clash.yml:10)
+enums:
+  - name: ETaskType
+    cs: TaskKinds
+    csConsts: true
+    type: uint16
+    values:
+      - { name: None, value: 0, cs: false }
+      - { name: Add, value: 1, payload: Info }
+      - { name: TryReadAdd, value: 2, payload: Info }
+structs:
+  - name: Info
+    cs: true
+    fields:
+      - { name: x, type: int32 }

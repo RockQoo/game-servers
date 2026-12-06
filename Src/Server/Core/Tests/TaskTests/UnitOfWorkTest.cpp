@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include "Server/Core/Src/Packet/ByteReader.h"
+#include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Core/Src/Task/UnitOfWork.h"
 
 namespace
@@ -8,28 +10,39 @@ namespace
     using Core::Paired;
     using Core::UnitOfWork;
 
-    // 값 하나를 바꾼 기록. New/Prev 짝으로 들고 있어 성공이면 New 를 내보내고, 실패면 Prev 로 되돌린다.
-    class GoldTask final : public ITask
+    // 콘텐츠 계층의 ETaskType 자리(밑 타입 uint16_t).
+    enum class ETestTaskType : uint16_t
     {
-    public:
-        static constexpr uint16_t kKind = 7;
-        [[nodiscard]] uint16_t Kind() const noexcept override { return kKind; }
-        void Set(const int64_t newGold, const int64_t prevGold) { _gold.Set(newGold, prevGold); }
-        [[nodiscard]] const Paired<int64_t>& Gold() const noexcept { return _gold; }
-
-    private:
-        Paired<int64_t> _gold;
+        Gold = 7,
+        Name = 8,
     };
 
-    class NameTask final : public ITask
+    // 태스크 값은 SERIALIZE_FIELDS 구조체다(Core::TaskValue).
+    struct GoldValue
+    {
+        int64_t amount{};
+
+        SERIALIZE_FIELDS(amount)
+    };
+
+    struct NameValue
+    {
+        std::string name{};
+
+        SERIALIZE_FIELDS(name)
+    };
+
+    using GoldTask = Core::PairedTask<GoldValue, ETestTaskType::Gold>;
+    using NameTask = Core::PairedTask<NameValue, ETestTaskType::Name>;
+
+    // PairedTask 가 아닌 태스크(예전 손 클래스 모양). AddTask 가 받지 않아야 한다.
+    class HandTask final : public ITask
     {
     public:
-        [[nodiscard]] uint16_t Kind() const noexcept override { return 8; }
-        void Set(std::string newName, std::string prevName) { _name.Set(std::move(newName), std::move(prevName)); }
-        [[nodiscard]] const Paired<std::string>& Name() const noexcept { return _name; }
-
-    private:
-        Paired<std::string> _name;
+        using ValueType = GoldValue;
+        HandTask(GoldValue /*next*/, GoldValue /*prev*/) {}
+        [[nodiscard]] uint16_t Kind() const noexcept override { return 9; }
+        void Write(Core::ByteWriter& /*writer*/) const override {}
     };
 
     enum class ETestError : int32_t
@@ -48,12 +61,47 @@ namespace
         using UnitOfWork::Tasks;
     };
 
+    // ── 모양 강제(컴파일 시간) ── 값은 SERIALIZE_FIELDS 구조체만, AddTask 는 PairedTask 에 (next, prev) 두 값만.
+    template <typename TTask, typename... TArgs>
+    concept CanAddTask = requires(TestUnitOfWork& work, TArgs&&... args) { work.template AddTask<TTask>(std::forward<TArgs>(args)...); };
+
+    static_assert(Core::TaskValue<GoldValue> && Core::TaskValue<NameValue>);
+    static_assert(!Core::TaskValue<int64_t>, "맨 정수는 태스크 값이 아니다");
+    static_assert(!Core::TaskValue<std::string>, "맨 문자열도 아니다");
+    static_assert(std::is_same_v<GoldTask::ValueType, GoldValue>);
+    static_assert(GoldTask::kTaskKind == 7);
+    static_assert(Core::IsPairedTask<GoldTask> && !Core::IsPairedTask<HandTask>);
+    static_assert(CanAddTask<GoldTask, GoldValue, GoldValue>);
+    static_assert(!CanAddTask<GoldTask, GoldValue>, "Prev 를 빠뜨릴 수 없다");
+    static_assert(!CanAddTask<GoldTask, GoldValue, GoldValue, int>, "세 번째 값을 받을 자리가 없다");
+    static_assert(!CanAddTask<GoldTask, int64_t, int64_t>, "값 구조체가 아닌 것을 넣을 수 없다");
+    static_assert(!CanAddTask<HandTask, GoldValue, GoldValue>, "PairedTask 가 아닌 태스크는 기록할 수 없다");
+
     TEST(PairedTest, KeepsNewAndPrevTogether)
     {
-        Paired<int64_t> value;
-        value.Set(150, 100);
+        const Paired<int64_t> value(150, 100);
         EXPECT_EQ(value.New(), 150);
         EXPECT_EQ(value.Prev(), 100);
+    }
+
+    // 본문 = New 다음 Prev(같은 타입 두 개). 같은 타입 두 번으로 읽으면 그대로 나온다.
+    TEST(PairedTaskTest, WritesNewThenPrev)
+    {
+        const NameTask task(NameValue{"new"}, NameValue{"old"});
+        Core::ByteWriter writer;
+        task.Write(writer);
+        ASSERT_TRUE(writer.IsValid());
+        const auto bytes = writer.TakeBuffer();
+        EXPECT_EQ(bytes.size(), (2u + 3u) * 2u) << "문자열 길이(2) + 바이트, 두 번";
+
+        Core::ByteReader reader(bytes);
+        NameValue next;
+        NameValue prev;
+        reader >> next >> prev;
+        ASSERT_TRUE(reader.IsValid());
+        EXPECT_EQ(reader.ReadPos(), reader.Size()) << "남는 바이트가 없다";
+        EXPECT_EQ(next.name, "new");
+        EXPECT_EQ(prev.name, "old");
     }
 
     TEST(UnitOfWorkTest, StartsEmptyWithOwnerAndRequest)
@@ -68,18 +116,18 @@ namespace
     TEST(UnitOfWorkTest, AddTaskKeepsOrderAndArguments)
     {
         TestUnitOfWork work(1, 1);
-        auto& gold = work.AddTask<GoldTask>(int64_t{150}, int64_t{100});
-        work.AddTask<NameTask>(std::string("new"), std::string("old"));
+        auto& gold = work.AddTask<GoldTask>(GoldValue{150}, GoldValue{100});
+        work.AddTask<NameTask>(NameValue{"new"}, NameValue{"old"});
 
         EXPECT_FALSE(work.IsEmpty());
         ASSERT_EQ(work.Tasks().size(), 2u);
         EXPECT_EQ(&gold, work.Tasks()[0].get()) << "돌려준 참조가 목록 안의 그 태스크다";
-        EXPECT_EQ(work.Tasks()[0]->Kind(), GoldTask::kKind);
-        EXPECT_EQ(gold.Gold().New(), 150);
-        EXPECT_EQ(gold.Gold().Prev(), 100);
+        EXPECT_EQ(work.Tasks()[0]->Kind(), GoldTask::kTaskKind);
+        EXPECT_EQ(gold.Value().New().amount, 150);
+        EXPECT_EQ(gold.Value().Prev().amount, 100);
         const auto& name = static_cast<const NameTask&>(*work.Tasks()[1]);
-        EXPECT_EQ(name.Name().New(), "new");
-        EXPECT_EQ(name.Name().Prev(), "old");
+        EXPECT_EQ(name.Value().New().name, "new");
+        EXPECT_EQ(name.Value().Prev().name, "old");
     }
 
     // 첫 오류만 남는다: 실패 원인 하나를 클라이언트에 알리는데, 뒤따른 부수 오류가 원인을 덮으면 안 된다.
@@ -95,7 +143,7 @@ namespace
     TEST(UnitOfWorkTest, ClearTasksEmpties)
     {
         TestUnitOfWork work(1, 1);
-        work.AddTask<GoldTask>(int64_t{1}, int64_t{0});
+        work.AddTask<GoldTask>(GoldValue{1}, GoldValue{0});
         work.ClearTasks();
         EXPECT_TRUE(work.IsEmpty());
     }

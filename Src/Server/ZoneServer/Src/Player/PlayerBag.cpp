@@ -3,9 +3,9 @@
 
 #include "Player/BagModel.h"
 #include "Player/Player.h"
-#include "Player/PlayerTask.h"
 
 #include "Server/Core/Src/Task/UnitOfWork.h"
+#include "Server/Common/Src/TaskKind.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
@@ -20,8 +20,8 @@ void PlayerBag::Rollback(Player& player, const Core::ITask& task, Core::Rollback
     {
     case Common::ETaskType::ItemAdd:
         {
-            // 새 묶음을 되돌리는 건 그 묶음을 지우는 것이다.
-            const auto& info = static_cast<const AddItemTask&>(task).Info().New();
+            // 새 묶음을 되돌리는 건 그 묶음(New)을 지우는 것이다.
+            const auto& info = static_cast<const Common::ItemAddTask&>(task).Value().New();
             if (const auto errorCode = player.Get<BagModel>().RemoveStack(info.itemId, sink);
                 errorCode != EErrorCode::Success)
             {
@@ -33,13 +33,13 @@ void PlayerBag::Rollback(Player& player, const Core::ITask& task, Core::Rollback
 
     case Common::ETaskType::ItemCount:
         {
-            // 개수는 재화처럼 이전 값을 그대로 되돌린다.
-            const auto& countTask = static_cast<const ItemCountTask&>(task);
-            if (const auto errorCode = player.Get<BagModel>().SetCount(countTask.ItemId(), countTask.Count().Prev(), sink);
+            // 개수는 재화처럼 이전 값(Prev 의 개수)을 그대로 되돌린다.
+            const auto& prev = static_cast<const Common::ItemCountTask&>(task).Value().Prev();
+            if (const auto errorCode = player.Get<BagModel>().SetCount(prev.itemId, prev.count, sink);
                 errorCode != EErrorCode::Success)
             {
                 LOG.Error(ELogCategory::Zone, "아이템 개수 롤백 실패 -- 메모리와 DB가 어긋난다")
-                    .KV("ItemId", countTask.ItemId()).KV("ErrorCode", static_cast<int32_t>(errorCode));
+                    .KV("ItemId", prev.itemId).KV("ErrorCode", static_cast<int32_t>(errorCode));
             }
         }
         break;

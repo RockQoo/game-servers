@@ -1,9 +1,11 @@
 #pragma once
 
 #include <cstdint>
+#include <expected>
 #include <type_traits>
+#include <utility>
 
-#include "Server/Common/Gen/Task.h"   // ETaskType
+#include "Server/Common/Gen/Task.h"   // ETaskType, 태스크 타입(MailAddTask 등), TaskRecord(Gen/Info.h)
 
 namespace Common
 {
@@ -98,5 +100,52 @@ namespace Common
     [[nodiscard]] constexpr uint8_t SubTaskOf(const uint16_t taskKind) noexcept
     {
         return static_cast<uint8_t>(taskKind & 0xFF);
+    }
+
+    // ---- 태스크 본문 쓰기·읽기 ----
+    //
+    // 태스크 타입(MailAddTask 등)은 Gen/Task.h 가 task.yml 의 payload 로 만든 Core::PairedTask 별칭이다. 본문은 모두 같은 모양
+    // (payload 구조체 New + Prev)이라 쓰기도 읽기도 하나다: 쓰기는 PairedTask::Write, 읽기는 같은 TTask::ValueType 두 개.
+
+    // 태스크 하나 → 와이어 기록(kind + 본문). ZoneUnitOfWork 가 성공한 작업 단위에서 부르고, 테스트도 존과 같은 바이트를 이것으로 만든다.
+    [[nodiscard]] inline TaskRecord MakeTaskRecord(const Core::ITask& task)
+    {
+        Core::ByteWriter writer;
+        task.Write(writer);
+        return TaskRecord{.kind = task.Kind(), .payload = writer.TakeBuffer()};
+    }
+
+    enum class ETaskReadError : uint8_t
+    {
+        KindMismatch,    // record.kind 가 TTask 의 종류가 아니다(부른 쪽이 분기를 잘못했다)
+        Malformed,       // 바이트가 모자라거나 거짓 길이다
+        TrailingBytes,   // 두 값을 다 읽고도 바이트가 남는다(쓰는 쪽과 모양이 다르다)
+    };
+
+    // 태스크 하나의 New·Prev. 실패면 이유. 남는 바이트도 실패다 -- 본문 모양은 양쪽이 같은 타입으로 정하므로 남는다면 어긋난 것이다.
+    template <typename TTask>
+        requires Core::IsPairedTask<TTask>
+    [[nodiscard]] std::expected<Core::Paired<typename TTask::ValueType>, ETaskReadError> ReadTask(const TaskRecord& record)
+    {
+        if (record.kind != TTask::kTaskKind)
+        {
+            return std::unexpected(ETaskReadError::KindMismatch);
+        }
+
+        Core::ByteReader reader(record.payload);
+        typename TTask::ValueType next{};
+        typename TTask::ValueType prev{};
+        reader >> next >> prev;
+        if (!reader.IsValid())
+        {
+            return std::unexpected(ETaskReadError::Malformed);
+        }
+
+        if (reader.ReadPos() != reader.Size())
+        {
+            return std::unexpected(ETaskReadError::TrailingBytes);
+        }
+
+        return Core::Paired<typename TTask::ValueType>(std::move(next), std::move(prev));
     }
 }

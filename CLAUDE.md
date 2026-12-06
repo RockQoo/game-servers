@@ -17,7 +17,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Src/Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
 | `Shared/Schema/` | 서버(C++)·클라이언트·봇(C#)이 같이 쓰는 정의의 원본 yml(쓰임별 파일 하나에 enum·const: `packet`·`error`·`task`·`item`·`character`·`combat`·`limit`·`aoi`.yml, 패킷·구조체는 링크별 `ids`·`info`·`client-zone`·`client-world`·`gateway-world`·`world-zone`.yml, 데이터 테이블은 `game-data`.yml(그 열거형 `monster`.yml). 생성 결과는 `Src/Server/Common/Gen/`·`Src/Client/Scripts/Net/Gen/`, 패킷 바이트 테스트는 `Src/Server/ZoneServer/Tests/Gen/`·`Tools/ClientTests/Gen/`, 데이터 테이블 서버 쪽은 `Src/Server/ZoneServer/Src/Data/Gen/` |
-| `Tools/CodeGen/` | `Shared/Schema/*.yml` → 생성 코드(.NET 콘솔, YamlDotNet). 실행 `Scripts/codegen.ps1`(`-Check` 비교만, `-SelfTest` 검사기 시험 `SelfTest/`의 yml 하나 또는 yml 여러 개 든 폴더 하나 = 사례, 첫 줄들 `# expect: 파일:줄: 문구`·`# expect-output:`). 이름·값 중복, 밑 타입 범위(정수 식은 생성기가 계산해 중간·결과 범위까지 보고 그 값을 리터럴로 내며 식은 주석으로만 남긴다, 앞자리 0 금지), float 식 모양(`{float 상수}`·`1.5f`·`+ - * / ( )`만), 상수 이름 중복, 예약값, 대역, C++/C# 예약어·서버 pch(windows.h·C 런타임) 매크로 이름, doc 끝 역슬래시(`\`), 패킷(이름·id 중복, 모르는 타입, 목록·문자열 상한 1~65535, 상한대로 채운 본문이 한 프레임에 드는가, C# 쪽이 C++ 전용 타입을 쓰는가), 데이터 테이블(표·csv·열 이름 중복, 모르는 타입·열거자·상수, 범위가 타입 밖·min > max, default·empty 값, 키 열 없음·키 타입, C# 표의 키, ref 대상 표 없음·키 타입 다름, with 짝, 표는 yml 하나에만)을 검사하고 틀리면 파일:줄로 멈춘다 |
+| `Tools/CodeGen/` | `Shared/Schema/*.yml` → 생성 코드(.NET 콘솔, YamlDotNet). 실행 `Scripts/codegen.ps1`(`-Check` 비교만, `-SelfTest` 검사기 시험 `SelfTest/`의 yml 하나 또는 yml 여러 개 든 폴더 하나 = 사례, 첫 줄들 `# expect: 파일:줄: 문구`·`# expect-output:`). 이름·값 중복, 밑 타입 범위(정수 식은 생성기가 계산해 중간·결과 범위까지 보고 그 값을 리터럴로 내며 식은 주석으로만 남긴다, 앞자리 0 금지), float 식 모양(`{float 상수}`·`1.5f`·`+ - * / ( )`만), 상수 이름 중복, 예약값, 대역, C++/C# 예약어·서버 pch(windows.h·C 런타임) 매크로 이름, doc 끝 역슬래시(`\`), 패킷(이름·id 중복, 모르는 타입, 목록·문자열 상한 1~65535, 상한대로 채운 본문이 한 프레임에 드는가, C# 쪽이 C++ 전용 타입을 쓰는가), 태스크 본문(`task.yml` 값의 `payload`가 모르는 구조체·패킷, 값 0(None) 말고 빠짐, None·alias 에 있음, 밑 타입 uint16 아님, C# 이 csConsts 아님·payload 구조체가 C# 에 없음, C# 읽기 함수 이름이 상수와 겹침), 데이터 테이블(표·csv·열 이름 중복, 모르는 타입·열거자·상수, 범위가 타입 밖·min > max, default·empty 값, 키 열 없음·키 타입, C# 표의 키, ref 대상 표 없음·키 타입 다름, with 짝, 표는 yml 하나에만)을 검사하고 틀리면 파일:줄로 멈춘다 |
 | `Docs/` | 문제 해결 기록(HTML, 한글 목차 `index.html`). 증상 → 진단(덤프) → 이전·개선 구조 → 결과 |
 | `Src/Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
 | `Src/Server/*/Tests/`, `Src/Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Src/Server/Tests/ServerTests.props` |
@@ -189,7 +189,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   떨어뜨리고 30초 뒤 치운다. 줍기는 `C2ZPickup` → `PlayerLoot`(BASIC): 거리(`kPickupRange`) → 룻 칸 쓰기 잠금 안에서
   `IsTaken` 확인 → 지갑(골드) 또는 가방(아이템)에 넣기 → 성공했을 때만 `MarkTaken` + `RemoveUnit`. 시간 초과도 같은 잠금으로
   표시하므로 한 명만 이긴다. 가방은 `Player/BagModel`(BASIC 전용, 잠금 없음, 칸 `kMaxBagSlots`, 묶음 `kMaxItemStack`): **itemId(RUID)는
-  묶음이 처음 생길 때만** 발급(`ItemAdd` 태스크), 같은 종류는 개수만 바뀐다(`ItemCount` 태스크, 새·이전 개수). World `ItemCache` →
+  묶음이 처음 생길 때만** 발급(`ItemAdd` 태스크), 같은 종류는 개수만 바뀐다(`ItemCount` 태스크, 같은 묶음 `ItemInfo`의 새·이전 값). World `ItemCache` →
   `usp_items_upsert`(`Src/Server/Sql/items.sql`), 로그인 적재 `usp_players_load`의 ③ 집합, 입장 패킷 `W2ZEnterZone::items`.
   결과는 `Z2CTaskResult`로 클라이언트에 가고, 클라이언트는 태스크를 그대로 적용해 골드·가방을 표시한다.
 - **사냥터 몰이**(2026-12-06, `Docs/farming.html`): 두 직업 키 4 = 반사 처치(skills.csv `self` 모양 + `effect`·`duration_ms` 열, 15초 켜짐/30초 쿨다운). 켜져 있으면 이 존(Local) 몬스터 타격은 0으로 막고 때린 몬스터가 죽는다(PvP·경계 너머 Incoming 제외, 켜짐은 `Z2CSkillNotify` EffectStart).
@@ -209,6 +209,10 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
     `W2ZPlayerStream`, Z2W는 `Z2WPlayerStream`(playerId + 세션). 누구 것인지는 봉투가 말하고, 핸들러는 그 값을 문맥
     구조체로 받는다(`PacketDispatcher<PacketId, TContext>`). 안쪽 패킷 본문에는 playerId·세션을 다시 싣지 않는다.
   - 콘텐츠 패킷은 `Shared/Schema/*.yml`에서 C++·C#을 같이 만든다(위 "CodeGen 2단계"). 형식을 바꾸면 yml → codegen → `PacketFormatTest`의 손 크기·생성 바이트 테스트가 같이 바뀐다.
+  - **UnitOfWork 태스크 본문은 모든 종류가 한 모양**(2026-12-06 사용자 결정): `task.yml` 값마다 적은 `payload` 구조체(info.yml)의 New + Prev. Core 가 모양을 정하고(`Core::PairedTask<값, 종류>`, 값은 SERIALIZE_FIELDS 구조체만)
+    생성기가 `Gen/Task.h`에 `<이름>Task` 별칭(`MailAddTask`·`CurrencyUpdateTask` 등)을 만든다. 기록은 `UnitOfWork::AddTask<타입>(next, prev)` 하나뿐(곁가지 값 자리 없음, 식별자도 값 구조체 안),
+    쓰기는 `PairedTask::Write`(`Common::MakeTaskRecord`), 읽기는 `Common::ReadTask<타입>`(종류 불일치·모자람·남는 바이트는 실패, C# `TaskKinds.TryRead<이름>`). 없던 쪽(추가의 Prev, 삭제의 New)은 `T::kEmpty`(C# `Packets.T.Empty`, IsValid(`cppValidBy`)가 있는 payload 구조체에만 생성 -- LevelInfo·CurrencyInfo 는 없음).
+    태스크 종류 추가 = task.yml 값 + payload → codegen → `TaskKind.h` static_assert 한 줄 → 콘텐츠 파일 Rollback·World 캐시 Verify/Apply.
 - 클라이언트 자동 확인: `godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`hitsAcross`(경계 너머로 맞힌 수)·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
   순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).

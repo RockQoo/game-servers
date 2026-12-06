@@ -1,0 +1,16 @@
+# expect: task-payload-cs-missing.yml:10: ETaskType.Add: C# 에 만드는 값인데 payload 구조체 Info 이 C# 에 없다(cs: false)
+enums:
+  - name: ETaskType
+    cs: TaskKinds
+    csConsts: true
+    type: uint16
+    values:
+      - { name: None, value: 0, cs: false }
+      - name: Add
+        payload: Info
+        value: 1
+structs:
+  - name: Info
+    cs: false
+    fields:
+      - { name: x, type: int32 }

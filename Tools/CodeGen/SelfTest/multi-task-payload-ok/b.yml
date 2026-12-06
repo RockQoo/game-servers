@@ -1,0 +1,22 @@
+ids:
+  - name: InfoId
+    type: int64
+structs:
+  - name: Inner
+    cs: true
+    fields:
+      - { name: y, type: int32, default: 5 }
+      - { name: name, type: string }
+  - name: Info
+    cs: true
+    cppValidBy: infoId
+    fields:
+      - { name: infoId, type: InfoId }
+      - { name: level, type: uint8, default: 1 }
+      - { name: title, type: string }
+      - { name: inner, type: Inner }
+  - name: TaskRecord
+    cs: true
+    fields:
+      - { name: kind, type: uint16 }
+      - { name: payload, type: bytes }

@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Player/MailModel.h"
 
-#include "Player/PlayerTask.h"
+#include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Task/UnitOfWork.h"
 #include "Server/Common/Src/ContentLimit.h"
@@ -41,8 +41,8 @@ EErrorCode MailModel::AddMail(Common::MailInfo&& info, Core::UnitOfWork& unitOfW
     _nextExpireUt = std::min(_nextExpireUt, info.endUt);
 
     // **상태를 바꾼 뒤에만 기록한다**(불변 규칙) -- 태스크 목록이 곧 "실제로 적용된 변경"이어야
-    // 역순 롤백이 정확해진다. 추가의 Prev 는 "없었다"라서 빈 MailInfo 다.
-    unitOfWork.AddTask<AddMailTask>(std::move(info), Common::MailInfo{});
+    // 역순 롤백이 정확해진다. 추가의 Prev 는 "없었다"라서 빈 값(MailInfo::kEmpty)이다.
+    unitOfWork.AddTask<Common::MailAddTask>(std::move(info), Common::MailInfo::kEmpty);
 
     return EErrorCode::Success;
 }
@@ -55,7 +55,7 @@ EErrorCode MailModel::InsertMail(const Common::MailInfo& info, Core::UnitOfWork&
     }
 
     _nextExpireUt = std::min(_nextExpireUt, info.endUt);
-    unitOfWork.AddTask<AddMailTask>(info, Common::MailInfo{});
+    unitOfWork.AddTask<Common::MailAddTask>(info, Common::MailInfo::kEmpty);
 
     return EErrorCode::Success;
 }
@@ -83,7 +83,7 @@ int64_t MailModel::EraseToTask(const MailMap::iterator it, Core::UnitOfWork& uni
     // 사라진 우편이 부활한다). 맵에서 빼면서 옮기므로 복사가 없다.
     auto removed = std::move(_mails.extract(it).mapped());
     const int64_t endUt = removed.endUt;
-    unitOfWork.AddTask<RemoveMailTask>(Common::MailInfo{}, std::move(removed));
+    unitOfWork.AddTask<Common::MailDelTask>(Common::MailInfo::kEmpty, std::move(removed));
     return endUt;
 }
 

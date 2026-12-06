@@ -180,6 +180,8 @@ struct PlayerInfo
     // World 에만 반쪽으로 남는다.
     //
     // 반영을 시작하기 전에 답이 나와야 해서 Apply 와 두 패스로 갈린다.
+    // 그래서 태스크 본문(Common::ReadTask)을 Verify 와 Apply 에서 한 번씩, 두 번 읽는다(우편이면 문자열 할당도 두 번).
+    // 감수한 비용이다 -- 읽은 값을 넘기려면 캐시 함수 모양과 종류별 분기가 늘어난다. 측정에서 비용이 보이면 그때 고친다.
     [[nodiscard]] bool VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) const;
 
     // 존이 올린 UnitOfWork 하나를 **이 객체(메모리)와 DB 양쪽에** 반영한다.

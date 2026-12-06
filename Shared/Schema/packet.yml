@@ -13,7 +13,8 @@
 #   reserved        쓰면 안 되는 값(지운 번호 -- 옛 값이 다른 뜻으로 읽히지 않게 재사용하지 않는다)
 #   groups          대역(name·range·cs·doc·values). 대역이 없으면 values 를 바로 쓴다
 #   values          name·value(10진 또는 0x16진)·doc, 같은 값을 일부러 두 이름에 줄 때만 alias: true,
-#                   C# 에만 빼려면 cs: false
+#                   C# 에만 빼려면 cs: false. 태스크 종류 열거형(task.yml 의 ETaskType)만 payload: <info.yml 구조체 이름>
+#                   (그 종류의 본문 = 그 구조체 New + Prev, 형식은 task.yml 머리말)
 #
 # 값을 지워도 번호를 재사용하지 않는다 -- DB·로그에 남은 옛 값이 다른 뜻이 된다(지운 번호는 reserved 에).
 

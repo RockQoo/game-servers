@@ -3,7 +3,6 @@
 #include "Player/CurrencyModel.h"
 #include "Player/Player.h"
 #include "Player/MailModel.h"
-#include "Player/PlayerTask.h"
 #include "Task/ZoneUnitOfWork.h"
 
 #include "Zone/Zone.h"
@@ -11,6 +10,7 @@
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Common/Src/ContentLimit.h"
+#include "Server/Common/Src/TaskKind.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
@@ -135,7 +135,7 @@ void PlayerMail::Rollback(Player& player, const Core::ITask& task, Core::Rollbac
     case Common::ETaskType::MailAdd:
         {
             // 추가를 되돌리는 건 삭제다. New의 mailId를 지운다.
-            const auto& info = static_cast<const AddMailTask&>(task).Info().New();
+            const auto& info = static_cast<const Common::MailAddTask&>(task).Value().New();
             if (const auto errorCode = mailBox.WLock()->RemoveMail(info.mailId, sink, false);
                 errorCode != EErrorCode::Success)
             {
@@ -149,7 +149,7 @@ void PlayerMail::Rollback(Player& player, const Core::ITask& task, Core::Rollbac
         {
             // 삭제를 되돌리려면 mailId까지 그대로 복원해야 해서 AddMail(서버가 id를
             // 새로 배정)이 아니라 InsertMail(id 지정)을 쓴다. Prev가 지워진 원본이다.
-            const auto& info = static_cast<const RemoveMailTask&>(task).Info().Prev();
+            const auto& info = static_cast<const Common::MailDelTask&>(task).Value().Prev();
             if (const auto errorCode = mailBox.WLock()->InsertMail(info, sink);
                 errorCode != EErrorCode::Success)
             {

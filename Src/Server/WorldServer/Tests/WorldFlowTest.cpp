@@ -17,7 +17,7 @@ namespace
     {
         return Common::Z2WUnitOfWorkStream{
             .requestId = 1,
-            .tasks = {GoldTask(6, 0), ItemAddTask(Common::ItemInfo{kFur, EItemType::Fur, 1})},
+            .tasks = {GoldRecord(6, 0), ItemAddRecord(Common::ItemInfo{kFur, EItemType::Fur, 1})},
         };
     }
 
@@ -326,7 +326,7 @@ namespace
 
         // 새 접속이 골드 5 를 더 줍는다. 존은 자기가 받은 값(enteredGold)에서 시작한다.
         ZoneSendsFor(_zone1, kPlayer, kReconnect,
-                     Common::Z2WUnitOfWorkStream{.requestId = 2, .tasks = {GoldTask(enteredGold + 5, enteredGold)}});
+                     Common::Z2WUnitOfWorkStream{.requestId = 2, .tasks = {GoldRecord(enteredGold + 5, enteredGold)}});
         ASSERT_NO_FATAL_FAILURE(Pump());
         const auto requests = DbRequests();
         const auto lastGoldWrite = std::ranges::find_if(requests | std::views::reverse, [](const auto& request) {

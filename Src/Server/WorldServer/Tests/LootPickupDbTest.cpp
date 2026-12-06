@@ -48,27 +48,23 @@ namespace
         return Common::ItemId{base * 16};
     }
 
-    // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 태스크 본문.
-    [[nodiscard]] std::vector<byte> ItemAddedPayload(const Common::ItemInfo& info)
+    // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 길(태스크 타입 + Common::MakeTaskRecord)로 만든 태스크 기록.
+    [[nodiscard]] Common::TaskRecord ItemAddedRecord(const Common::ItemInfo& info)
     {
-        Core::ByteWriter writer;
-        writer << info;
-        return writer.TakeBuffer();
+        return Common::MakeTaskRecord(Common::ItemAddTask(info, Common::ItemInfo::kEmpty));
     }
 
-    [[nodiscard]] std::vector<byte> ItemCountPayload(const Common::ItemId itemId, const EItemType itemType,
+    [[nodiscard]] Common::TaskRecord ItemCountRecord(const Common::ItemId itemId, const EItemType itemType,
                                                      const int32_t newCount, const int32_t prevCount)
     {
-        Core::ByteWriter writer;
-        writer << itemId << itemType << newCount << prevCount;
-        return writer.TakeBuffer();
+        return Common::MakeTaskRecord(Common::ItemCountTask(Common::ItemInfo{itemId, itemType, newCount},
+                                                            Common::ItemInfo{itemId, itemType, prevCount}));
     }
 
-    [[nodiscard]] std::vector<byte> GoldPayload(const int64_t newValue, const int64_t prevValue)
+    [[nodiscard]] Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
-        Core::ByteWriter writer;
-        writer << ECurrencyType::Gold << newValue << prevValue;
-        return writer.TakeBuffer();
+        return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{ECurrencyType::Gold, newValue},
+                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue}));
     }
 
     class LootPickupDbTest : public ::testing::Test
@@ -113,34 +109,30 @@ namespace
         }
 
         // 존이 보낸 스트림 하나를 World 처럼 처리한다: 전부 Verify 를 통과해야 Apply, 나온 SP 를 트랜잭션 하나로 실행.
-        void ApplyStream(const std::vector<std::pair<uint16_t, std::vector<byte>>>& tasks)
+        void ApplyStream(const std::vector<Common::TaskRecord>& tasks)
         {
-            for (const auto& [kind, payload] : tasks)
+            for (const auto& task : tasks)
             {
-                const bool verified = Common::CategoryOf(kind) == Common::ETaskCategory::Item
-                    ? _itemCache.Verify(static_cast<Common::EItemTask>(Common::SubTaskOf(kind)), payload)
-                    : _currencyCache.Verify(payload);
-                ASSERT_TRUE(verified) << "TaskKind " << kind;
+                const bool verified = Common::CategoryOf(task.kind) == Common::ETaskCategory::Item
+                    ? _itemCache.Verify(task)
+                    : _currencyCache.Verify(task);
+                ASSERT_TRUE(verified) << "TaskKind " << task.kind;
             }
 
             std::vector<Core::DbCommand> commands;
-            for (const auto& [kind, payload] : tasks)
+            for (const auto& task : tasks)
             {
-                if (Common::CategoryOf(kind) == Common::ETaskCategory::Item)
+                if (Common::CategoryOf(task.kind) == Common::ETaskCategory::Item)
                 {
-                    _itemCache.Apply(static_cast<Common::EItemTask>(Common::SubTaskOf(kind)), payload, s_playerId, commands);
+                    _itemCache.Apply(task, s_playerId, commands);
                 }
                 else
                 {
-                    _currencyCache.Apply(payload, s_playerId, commands);
+                    _currencyCache.Apply(task, s_playerId, commands);
                 }
             }
             _connection.Execute(commands, true, nullptr);
         }
-
-        static constexpr auto kGold = static_cast<uint16_t>(Common::ETaskType::CurrencyUpdate);
-        static constexpr auto kItemAdd = static_cast<uint16_t>(Common::ETaskType::ItemAdd);
-        static constexpr auto kItemCount = static_cast<uint16_t>(Common::ETaskType::ItemCount);
 
         static inline Common::PlayerId s_playerId{};
         Core::DbConnection _connection{ConnectionString()};
@@ -155,9 +147,9 @@ namespace
         const auto rowsBefore = _itemCache.Count();
 
         // 1) 골드 6 + 털 1개(새 묶음)
-        ApplyStream({{kGold, GoldPayload(6, 0)}, {kItemAdd, ItemAddedPayload(stack)}});
+        ApplyStream({GoldRecord(6, 0), ItemAddedRecord(stack)});
         // 2) 털 1개 더(같은 묶음의 개수만)
-        ApplyStream({{kItemCount, ItemCountPayload(stack.itemId, EItemType::Fur, 2, 1)}});
+        ApplyStream({ItemCountRecord(stack.itemId, EItemType::Fur, 2, 1)});
 
         Load();
         EXPECT_EQ(_itemCache.Count(), rowsBefore + 1) << "두 번 주워도 행은 하나";
@@ -181,12 +173,12 @@ namespace
     TEST_F(LootPickupDbTest, GoldAndItemTasksInOneStreamAreWrittenInOneTransaction)
     {
         const Common::ItemInfo owned{NewItemId(), EItemType::Fur, 1};
-        ApplyStream({{kItemAdd, ItemAddedPayload(owned)}});
+        ApplyStream({ItemAddedRecord(owned)});
         const Common::ItemInfo fresh{Common::ItemId{owned.itemId.Value() + 1},EItemType::Claw, 1};
 
-        ApplyStream({{kGold, GoldPayload(9, 0)},
-                     {kItemAdd, ItemAddedPayload(fresh)},
-                     {kItemCount, ItemCountPayload(owned.itemId, EItemType::Fur, 2, 1)}});
+        ApplyStream({GoldRecord(9, 0),
+                     ItemAddedRecord(fresh),
+                     ItemCountRecord(owned.itemId, EItemType::Fur, 2, 1)});
 
         Load();
         ASSERT_NE(_itemCache.Find(owned.itemId), nullptr);
@@ -202,12 +194,16 @@ namespace
     TEST_F(LootPickupDbTest, StaleCountOrDuplicateStackIsRejectedBeforeAnyWrite)
     {
         const Common::ItemInfo stack{NewItemId(), EItemType::Claw, 3};
-        ApplyStream({{kItemAdd, ItemAddedPayload(stack)}});
+        ApplyStream({ItemAddedRecord(stack)});
 
-        EXPECT_FALSE(_itemCache.Verify(Common::EItemTask::Added, ItemAddedPayload(stack))) << "같은 itemId 를 또 만들 수 없다";
-        EXPECT_FALSE(_itemCache.Verify(Common::EItemTask::CountChanged, ItemCountPayload(stack.itemId, EItemType::Claw, 5, 4)))
+        EXPECT_FALSE(_itemCache.Verify(ItemAddedRecord(stack))) << "같은 itemId 를 또 만들 수 없다";
+        EXPECT_FALSE(_itemCache.Verify(ItemCountRecord(stack.itemId, EItemType::Claw, 5, 4)))
             << "이전 개수가 캐시와 다르면 어긋난 스트림이다";
-        EXPECT_FALSE(_itemCache.Verify(Common::EItemTask::CountChanged, ItemCountPayload(NewItemId(), EItemType::Claw, 2, 1)))
+        EXPECT_FALSE(_itemCache.Verify(ItemCountRecord(NewItemId(), EItemType::Claw, 2, 1)))
             << "없는 묶음의 개수는 바꿀 수 없다";
+        EXPECT_TRUE(_itemCache.Verify(ItemCountRecord(stack.itemId, EItemType::Claw, 4, 3))) << "맞는 이전 개수면 통과";
+        EXPECT_FALSE(_itemCache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
+            Common::ItemInfo{stack.itemId, EItemType::Claw, 4}, Common::ItemInfo{NewItemId(), EItemType::Claw, 3}))))
+            << "New·Prev 가 다른 묶음이면 어긋난 것이다";
     }
 }

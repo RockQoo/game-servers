@@ -1,17 +1,14 @@
 #include "pch.h"
 #include "Task/ZoneUnitOfWork.h"
 
-#include "Player/PlayerTask.h"
-
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
-#include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Common/Src/TaskKind.h"
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
-#include "Server/Common/Src/TaskKind.h"
 
 ZoneUnitOfWork::ZoneUnitOfWork(Unit* const ownerUnit)
     : Core::UnitOfWork(static_cast<uint64_t>(ownerUnit->GetUnitId().Value()), Core::Ruid::Create())
@@ -94,60 +91,8 @@ std::vector<Common::TaskRecord> ZoneUnitOfWork::MakeTaskRecords() const
 
     for (const auto& task : Tasks())
     {
-        Core::ByteWriter writer;
-
-        // **여기가 태스크의 뜻을 아는 유일한 자리다.** 태스크는 값만 들고 있고, 어떤 값을
-        // 어떤 순서로 쓰는지는 이 분기가 정한다. 새 태스크를 추가하면 case를 하나 더 쓴다.
-        switch (static_cast<Common::ETaskType>(task->Kind()))
-        {
-        case Common::ETaskType::MailAdd:
-            // 추가는 New(들어온 우편)를 내보낸다.
-            // 추가/삭제가 같은 포맷(원본 전체)이다 -- 삭제에 지워진 내용이 통째로 있어야 롤백과 클라이언트 적용이 된다.
-            writer << static_cast<const AddMailTask&>(*task).Info().New();
-            break;
-
-        case Common::ETaskType::MailDel:
-            // 삭제는 Prev(지워진 우편)를 내보낸다 -- 받는 쪽이 어느 우편이 사라졌는지
-            // 알아야 하고, 클라이언트는 그 mailId를 자기 목록에서 지운다.
-            writer << static_cast<const RemoveMailTask&>(*task).Info().Prev();
-            break;
-
-        case Common::ETaskType::CurrencyUpdate:
-            {
-                const auto& currencyTask = static_cast<const CurrencyTask&>(*task);
-                writer << currencyTask.Type() << currencyTask.Value().New() << currencyTask.Value().Prev();
-            }
-            break;
-
-        case Common::ETaskType::ItemAdd:
-            // 새 묶음 전체(itemId·종류·개수). 받는 쪽은 그대로 가방에 넣는다.
-            writer << static_cast<const AddItemTask&>(*task).Info().New();
-            break;
-
-        case Common::ETaskType::ItemCount:
-            {
-                // itemId, 종류, 새 개수, 이전 개수. World 는 이전 개수로 캐시와 맞는지 보고, 클라이언트는 새 개수로 덮는다.
-                const auto& countTask = static_cast<const ItemCountTask&>(*task);
-                writer << countTask.ItemId() << countTask.ItemType() << countTask.Count().New() << countTask.Count().Prev();
-            }
-            break;
-
-        case Common::ETaskType::LevelUpdate:
-            {
-                // 새 LevelInfo(레벨 1 + 경험치 4) + 이전 LevelInfo = 10바이트. World 는 이전 값으로 캐시와 맞는지 보고, 클라이언트는 새 값으로 덮는다.
-                const auto& levelTask = static_cast<const LevelTask&>(*task);
-                writer << levelTask.Info().New() << levelTask.Info().Prev();
-            }
-            break;
-
-        case Common::ETaskType::None:
-        default:
-            LOG.Error(ELogCategory::Zone, "직렬화할 줄 모르는 태스크 -- 빈 본문으로 나간다")
-                .KV("TaskKind", task->Kind());
-            break;
-        }
-
-        records.push_back(Common::TaskRecord{.kind = task->Kind(), .payload = writer.TakeBuffer()});
+        // 본문 모양은 모든 태스크가 같다(Core::PairedTask: 값 구조체 New + Prev). 종류마다 분기할 것이 없다.
+        records.push_back(Common::MakeTaskRecord(*task));
     }
 
     return records;

@@ -184,7 +184,7 @@ public static partial class Emitter
             any = true;
             if (def.CsConsts)
             {
-                CsConstEnum(w, def);
+                CsConstEnum(w, def, wire);
             }
             else
             {
@@ -269,9 +269,11 @@ public static partial class Emitter
     }
 
     /// <summary>csConsts: C# 에서 enum 대신 static partial class 의 상수(와이어 값을 정수 그대로 다루는 쪽, 예: TaskKinds).</summary>
-    private static void CsConstEnum(Writer w, EnumDef def)
+    private static void CsConstEnum(Writer w, EnumDef def, WireModel wire)
     {
-        w.Line($"// {def.Name}(Schema 열거형)의 값. 손 코드 쪽 partial 클래스가 본문 해석 함수를 가진다.");
+        w.Line(wire.PayloadsOf(def).Any()
+            ? $"// {def.Name}(Schema 열거형)의 값과 종류마다 본문 읽기(payload 구조체 New + Prev). 공통 읽기 TryReadPaired 는 손 코드 쪽 partial 클래스에 있다."
+            : $"// {def.Name}(Schema 열거형)의 값. 손 코드 쪽 partial 클래스가 본문 해석 함수를 가진다.");
         w.Line($"public static partial class {def.CsName}");
         w.Line("{");
         var first = true;
@@ -287,6 +289,7 @@ public static partial class Emitter
             w.Line(1, $"public const {def.Type.Cs} {value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: false)};");
         }
 
+        CsPayloadReaders(w, def, wire);
         w.Line("}");
     }
 

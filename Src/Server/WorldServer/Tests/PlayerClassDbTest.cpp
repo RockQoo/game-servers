@@ -343,14 +343,11 @@ namespace
             return player;
         }
 
-        // 존이 올리는 LevelUpdate 태스크 하나짜리 스트림(본문 = 새 값 + 이전 값, ZoneUnitOfWork 와 같다).
+        // 존이 올리는 LevelUpdate 태스크 하나짜리 스트림(본문 = 새 값 + 이전 값, ZoneUnitOfWork 와 같은 길로 만든다).
         [[nodiscard]] static Common::Z2WUnitOfWorkStream LevelStream(const Common::LevelInfo next, const Common::LevelInfo prev)
         {
-            Core::ByteWriter writer;
-            writer << next << prev;
             Common::Z2WUnitOfWorkStream stream{.requestId = 1};
-            stream.tasks.push_back(Common::TaskRecord{.kind = static_cast<uint16_t>(Common::ETaskType::LevelUpdate),
-                                                      .payload = writer.TakeBuffer()});
+            stream.tasks.push_back(Common::MakeTaskRecord(Common::LevelUpdateTask(next, prev)));
             return stream;
         }
 

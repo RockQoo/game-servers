@@ -1,0 +1,18 @@
+# expect: task-payload-missing.yml:12: ETaskType.Del: payload 가 없다
+enums:
+  - name: ETaskType
+    cs: TaskKinds
+    csConsts: true
+    type: uint16
+    values:
+      - { name: None, value: 0, cs: false }
+      - name: Add
+        value: 1
+        payload: Info
+      - name: Del
+        value: 2
+structs:
+  - name: Info
+    cs: true
+    fields:
+      - { name: x, type: int32 }

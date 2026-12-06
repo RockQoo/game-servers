@@ -9,7 +9,7 @@
 // **룻 줍기의 요청 처리기.** 콘텐츠 하나 = 파일 하나. 모델이 없어 Register 뿐이고, 넣는 일은 지갑·가방 모델에 한다
 // (되돌리기·스냅샷도 그 모델의 콘텐츠 파일 PlayerCurrency·PlayerBag 몫이다).
 //
-// 줍기 하나가 UnitOfWork 하나다: 골드면 지갑(CurrencyTask), 아이템이면 가방(AddItemTask 또는 ItemCountTask).
+// 줍기 하나가 UnitOfWork 하나다: 골드면 지갑(CurrencyUpdateTask), 아이템이면 가방(ItemAddTask 또는 ItemCountTask).
 // 성공하면 그 태스크가 World(DB)와 그 클라이언트(Z2CTaskResult)로 같이 나가고, 실패하면 오류 코드만 간다.
 //
 // **처치 즉시 지급**(GrantKillLoot, Docs/farming.html)도 같은 길이다: 룻 하나가 UnitOfWork 하나(줍기와 같다, 리뷰 R2·C1-02),

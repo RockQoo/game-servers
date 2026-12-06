@@ -5,6 +5,10 @@
 #include "Player/LevelModel.h"
 #include "Player/MailModel.h"
 #include "Player/Player.h"
+#include "Task/ZoneUnitOfWork.h"
+
+#include "Server/Common/Src/TaskKind.h"
+#include "Server/Core/Src/Base/RUID.h"
 
 #include "TestClasses.h"
 #include "TestPlayer.h"
@@ -71,5 +75,56 @@ namespace
         GTEST_FLAG_SET(death_test_style, "threadsafe");
         const auto player = MakeEmptyPlayer();
         EXPECT_DEATH((void)player->Get<CurrencyModel>(), "");
+    }
+
+    // 태스크 종류 6개가 모두 되돌려진다. 한 작업 단위에 MailAdd·MailDel·CurrencyUpdate·ItemCount·ItemAdd·LevelUpdate 를 다 쌓고 맨 아래
+    // SetError 로 실패시키면 Player::RollbackUoW -> 콘텐츠 파일 Rollback 이 역순으로 각 태스크의 Value().Prev()/New() 로 되돌린다.
+    TEST_F(PlayerModelTest, EveryTaskKindRollsBackWhenTheUnitOfWorkFails)
+    {
+        if (!Core::Ruid::Initialized())
+        {
+            Core::Ruid::Init(151);
+        }
+
+        const Common::MailInfo kept{Common::MailId{2001}, "kept", "body", 1, 9'999'999'999};
+        const Common::LevelInfo startLevel{.level = 1, .exp = 10};
+        const auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{1}, Common::PlayerId{1}, Common::ZoneId{1}, 0.0f, 0.0f,
+                                                    TestSupport::kTestClassSpec,
+                                                    TestSupport::PlayerStart{
+                                                        .level = startLevel,
+                                                        .currencies = {Common::CurrencyInfo{ECurrencyType::Gold, 100}},
+                                                        .items = {Common::ItemInfo{Common::ItemId{4097}, EItemType::Fur, 2}},
+                                                        .mails = {kept},
+                                                    });
+        {
+            ZoneUnitOfWork unitOfWork(player.get());
+            ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Common::MailInfo{{}, "new", "mail", 1, 9'999'999'999}, unitOfWork),
+                      EErrorCode::Success);
+            ASSERT_EQ(player->Get<MailModel>().WLock()->RemoveMail(kept.mailId, unitOfWork, false), EErrorCode::Success);
+            ASSERT_EQ(player->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 50, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(player->Get<BagModel>().AddItem(EItemType::Fur, 3, unitOfWork), EErrorCode::Success);    // 있던 묶음 2 -> 5
+            ASSERT_EQ(player->Get<BagModel>().AddItem(EItemType::Claw, 1, unitOfWork), EErrorCode::Success);   // 새 묶음
+            player->Get<LevelModel>().SetLevel(Common::LevelInfo{.level = 2, .exp = 0}, unitOfWork);
+
+            for (const auto type : {Common::ETaskType::MailAdd, Common::ETaskType::MailDel, Common::ETaskType::CurrencyUpdate,
+                                    Common::ETaskType::ItemCount, Common::ETaskType::ItemAdd, Common::ETaskType::LevelUpdate})
+            {
+                ASSERT_EQ(std::ranges::count(unitOfWork.GetTasks(), static_cast<uint16_t>(type), [](const auto& task) { return task->Kind(); }), 1)
+                    << "종류마다 태스크 하나: " << static_cast<uint16_t>(type);
+            }
+
+            ASSERT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 150);
+            ASSERT_EQ(player->Get<LevelModel>().Get().level, 2);
+            unitOfWork.SetError(EErrorCode::RequestAborted);
+        }
+
+        const auto& mailBox = player->Get<MailModel>();
+        EXPECT_EQ(mailBox->Count(), 1u) << "MailAdd 는 지우고(New 의 mailId)";
+        EXPECT_TRUE(mailBox->Contains(kept.mailId)) << "MailDel 은 Prev 로 되살린다";
+        EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 100) << "CurrencyUpdate 는 Prev 잔액으로";
+        EXPECT_EQ(player->Get<BagModel>().CountOf(EItemType::Fur), 2) << "ItemCount 는 Prev 개수로";
+        EXPECT_EQ(player->Get<BagModel>().CountOf(EItemType::Claw), 0) << "ItemAdd 는 New 묶음을 지운다";
+        EXPECT_EQ(player->Get<BagModel>().GetStackCount(), 1u);
+        EXPECT_EQ(player->Get<LevelModel>().Get(), startLevel) << "LevelUpdate 는 Prev 로";
     }
 }

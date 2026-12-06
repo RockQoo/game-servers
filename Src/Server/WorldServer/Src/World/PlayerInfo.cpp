@@ -49,20 +49,19 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
         switch (Common::CategoryOf(task.kind))
         {
         case Common::ETaskCategory::Mail:
-            verified = mailCache.Verify(static_cast<Common::EMailTask>(Common::SubTaskOf(task.kind)),
-                                        task.payload);
+            verified = mailCache.Verify(task);
             break;
 
         case Common::ETaskCategory::Currency:
-            verified = currencyCache.Verify(task.payload);
+            verified = currencyCache.Verify(task);
             break;
 
         case Common::ETaskCategory::Item:
-            verified = itemCache.Verify(static_cast<Common::EItemTask>(Common::SubTaskOf(task.kind)), task.payload);
+            verified = itemCache.Verify(task);
             break;
 
         case Common::ETaskCategory::Level:
-            verified = levelCache.Verify(task.payload);
+            verified = levelCache.Verify(task);
             break;
 
         default:
@@ -91,26 +90,25 @@ void PlayerInfo::ApplyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream, std:
     for (const auto& task : stream.tasks)
     {
         // taskKind는 "상위 8비트 = 콘텐츠 카테고리 / 하위 8비트 = 세부 동작"이라
-        // (Src/Server/Common/Src/TaskKind.h) 여기서 2단으로 분기한다. 콘텐츠가 늘면
-        // case가 하나씩 붙을 뿐, 태스크를 실어 나르는 Core::UnitOfWork(Core)는
+        // (Src/Server/Common/Src/TaskKind.h) 여기서는 카테고리로 캐시를 고르고, 세부 종류와 본문 읽기(Common::ReadTask)는
+        // 그 캐시가 한다. 콘텐츠가 늘면 case가 하나씩 붙을 뿐, 태스크를 실어 나르는 Core::UnitOfWork(Core)는
         // 여전히 이 의미를 몰라도 된다.
         switch (Common::CategoryOf(task.kind))
         {
         case Common::ETaskCategory::Mail:
-            mailCache.Apply(static_cast<Common::EMailTask>(Common::SubTaskOf(task.kind)),
-                            task.payload, GetPlayerId(), commands);
+            mailCache.Apply(task, GetPlayerId(), commands);
             break;
 
         case Common::ETaskCategory::Currency:
-            currencyCache.Apply(task.payload, GetPlayerId(), commands);
+            currencyCache.Apply(task, GetPlayerId(), commands);
             break;
 
         case Common::ETaskCategory::Item:
-            itemCache.Apply(static_cast<Common::EItemTask>(Common::SubTaskOf(task.kind)), task.payload, GetPlayerId(), commands);
+            itemCache.Apply(task, GetPlayerId(), commands);
             break;
 
         case Common::ETaskCategory::Level:
-            levelCache.Apply(task.payload, GetPlayerId(), commands);
+            levelCache.Apply(task, GetPlayerId(), commands);
             break;
 
         default:

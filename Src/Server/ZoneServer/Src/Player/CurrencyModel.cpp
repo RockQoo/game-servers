@@ -1,6 +1,6 @@
 #include "pch.h"
 #include "Player/CurrencyModel.h"
-#include "Player/PlayerTask.h"
+#include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Task/UnitOfWork.h"
 
@@ -113,7 +113,7 @@ EErrorCode CurrencyModel::SetTracked(const Common::ECurrencyType type, const int
     }
 
     *field = newValue;
-    unitOfWork.AddTask<CurrencyTask>(newValue, oldValue, type);
+    unitOfWork.AddTask<Common::CurrencyUpdateTask>(Common::CurrencyInfo{type, newValue}, Common::CurrencyInfo{type, oldValue});
 
     return EErrorCode::Success;
 }

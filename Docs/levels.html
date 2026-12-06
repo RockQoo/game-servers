@@ -87,7 +87,7 @@
   <div class="arrow">설정은 룻에만 적용(<code>loot.kill_grant</code>), 경험치는 늘 · 처치자가 이 존 플레이어(Local)일 때만</div>
   <div class="box"><b>TickProcessor</b>틱 끝에 <code>EZoneMsg::KillLoot{playerId, 처치자 객체, loots, exp}</code>를 처치자 BASIC 레인으로</div>
   <div class="arrow">BASIC · ZoneProcessor::OnKillLoot -- 지금 그 id의 객체가 처치한 그 객체인가(나갔다 다시 들어왔으면 아무것도 안 줌)</div>
-  <div class="box ok"><b>PlayerLevel::GrantKillExp</b>exp 0 이하·최대 레벨이면 작업 단위를 열지 않는다 → <code>ZoneUnitOfWork(요청 번호 0)</code> → 존 이동 중(얼림)이면 그만 → <code>LevelModel::AddExp</code>(LevelTask 하나) → 레벨이 올랐으면 <code>PlayerLevel::ApplyLevelStats(true)</code>(전투 칸 한 줄 잠금)</div>
+  <div class="box ok"><b>PlayerLevel::GrantKillExp</b>exp 0 이하·최대 레벨이면 작업 단위를 열지 않는다 → <code>ZoneUnitOfWork(요청 번호 0)</code> → 존 이동 중(얼림)이면 그만 → <code>LevelModel::AddExp</code>(LevelUpdateTask 하나) → 레벨이 올랐으면 <code>PlayerLevel::ApplyLevelStats(true)</code>(전투 칸 한 줄 잠금)</div>
   <div class="arrow">작업 단위 커밋(소멸자) → 그 뒤에만</div>
   <div class="box ok"><b>둘레 알림</b><code>Zone::NotifyVisible(Z2CLevelUpNotify{unitId, level, hp, maxHp})</code> -- 띠 안이면 고스트 이벤트로 옆 존에도 간다(받는 존 <code>Zone::UpdateAoi</code>가 그 고스트 둘레 Near + Far로 넘긴다). 넘기는 통지 목록은 보내는 쪽·받는 쪽이 같이 쓰는 <code>Common::GhostNotifies</code> 한 곳이고, 목록에 없는 통지를 <code>NotifyNear/NotifyVisible/NotifyAttack</code>로 보내면 빌드가 막는다(셋 다 지나는 <code>Zone::QueueGhostEvent</code>의 <code>static_assert</code>). 로그 <code>레벨 업</code>(From·To·Exp·MaxHp)</div>
   <div class="arrow">그다음</div>

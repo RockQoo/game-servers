@@ -1,0 +1,24 @@
+# expect: ok
+# expect-output: Gen/A.h contains #include "Gen/B.h"
+# expect-output: Gen/A.h contains #include "Server/Core/Src/Task/PairedTask.h"
+# expect-output: Gen/A.h contains using AddTask = Core::PairedTask<Info, ETaskType::Add>;
+# expect-output: Gen/A.h contains using DelTask = Core::PairedTask<Info, ETaskType::Del>;
+# expect-output: Gen/A.h not-contains NoneTask
+# expect-output: Gen/A.cs contains public static bool TryReadAdd(Packets.TaskRecord task, out Packets.Info next, out Packets.Info prev) =>
+# expect-output: Gen/B.h contains static const Info kEmpty;
+# expect-output: Gen/B.h contains inline const Info Info::kEmpty{};
+# expect-output: Gen/B.h not-contains static const TaskRecord kEmpty;
+# expect-output: Gen/B.cs contains public static readonly Info Empty = new(default, 1, "", new Packets.Inner(5, ""));
+# 리뷰 C1-06: 빈 값은 IsValid(cppValidBy)가 있는 payload 구조체에만 -- Inner 는 payload(Touch)지만 IsValid 가 없어 "없었다"를 가를 수 없다.
+# expect-output: Gen/B.h not-contains static const Inner kEmpty;
+# expect-output: Gen/B.cs not-contains public static readonly Inner Empty
+enums:
+  - name: ETaskType
+    cs: TaskKinds
+    csConsts: true
+    type: uint16
+    values:
+      - { name: None, value: 0, cs: false }
+      - { name: Add, value: 1, payload: Info }
+      - { name: Del, value: 2, payload: Info }
+      - { name: Touch, value: 3, payload: Inner }

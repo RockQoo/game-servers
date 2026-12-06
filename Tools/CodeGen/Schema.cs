@@ -28,7 +28,9 @@ public sealed record TypeInfo(string Name, string Cpp, string Cs, long Min, long
     };
 }
 
-public sealed record ValueDef(string Name, long Value, bool Hex, int HexDigits, string? Doc, bool Alias, bool Cs, string Where);
+/// <summary>열거자 하나. <see cref="Payload"/>는 태스크 본문 구조체 이름(task.yml 의 ETaskType, 없으면 null, 검사는 <see cref="WireModel"/>).</summary>
+public sealed record ValueDef(string Name, long Value, bool Hex, int HexDigits, string? Doc, bool Alias, bool Cs, string Where,
+                              string? Payload = null, string? PayloadWhere = null);
 
 public sealed record GroupDef(string? Name, string? Doc, (long Min, long Max)? Range, bool Cs, List<ValueDef> Values, string Where);
 
@@ -432,10 +434,12 @@ public static class SchemaLoader
         foreach (var item in ctx.Seq(node))
         {
             var map = ctx.Map(item);
-            ctx.Keys(map, "name", "value", "doc", "alias", "cs");
+            ctx.Keys(map, "name", "value", "doc", "alias", "cs", "payload");
             var (value, hex, digits) = ctx.Int(ctx.Req(map, "value"));
+            var payloadNode = ctx.Opt(map, "payload");
             values.Add(new ValueDef(ctx.Str(ctx.Req(map, "name")), value, hex, digits, ctx.OptStr(map, "doc"),
-                ctx.OptBool(map, "alias", false), ctx.OptBool(map, "cs", true), ctx.At(map)));
+                ctx.OptBool(map, "alias", false), ctx.OptBool(map, "cs", true), ctx.At(map),
+                payloadNode is null ? null : ctx.Str(payloadNode), payloadNode is null ? null : ctx.At(payloadNode)));
         }
 
         return values;

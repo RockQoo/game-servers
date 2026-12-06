@@ -133,7 +133,6 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\App\ZoneDef.h" />
     <ClInclude Include="Src\Processor\TickProcessor.h" />
     <ClInclude Include="Src\Player\MailModel.h" />
-    <ClInclude Include="Src\Player\PlayerTask.h" />
     <ClInclude Include="Src\Task\ZoneUnitOfWork.h" />
     <ClInclude Include="Src\Processor\ProcessorIds.h" />
     <ClInclude Include="Src\Processor\ZoneMsg.h" />

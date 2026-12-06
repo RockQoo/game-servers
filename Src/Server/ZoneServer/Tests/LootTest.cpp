@@ -10,7 +10,6 @@
 #include "Player/Player.h"
 #include "Player/PlayerContext.h"
 #include "Player/PlayerLoot.h"
-#include "Player/PlayerTask.h"
 #include "Task/ZoneUnitOfWork.h"
 #include "Unit/CombatComponent.h"
 #include "Zone/Zone.h"
@@ -57,17 +56,22 @@ namespace
         ASSERT_EQ(bag.AddItem(EItemType::Fur, 1, first), EErrorCode::Success);
         ASSERT_EQ(first.GetTasks().size(), 1u);
         ASSERT_EQ(first.GetTasks()[0]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemAdd));
-        const auto itemId = static_cast<const AddItemTask&>(*first.GetTasks()[0]).Info().New().itemId;
+        const auto& added = static_cast<const Common::ItemAddTask&>(*first.GetTasks()[0]).Value();
+        const auto itemId = added.New().itemId;
+        EXPECT_FALSE(added.Prev().IsValid()) << "새 묶음의 Prev 는 빈 값(kEmpty)";
         EXPECT_TRUE(itemId.IsValid()) << "처음 생긴 묶음은 RUID 를 받는다";
 
         RecordingUnitOfWork second;
         ASSERT_EQ(bag.AddItem(EItemType::Fur, 2, second), EErrorCode::Success);
         ASSERT_EQ(second.GetTasks().size(), 1u);
         ASSERT_EQ(second.GetTasks()[0]->Kind(), static_cast<uint16_t>(Common::ETaskType::ItemCount));
-        const auto& count = static_cast<const ItemCountTask&>(*second.GetTasks()[0]);
-        EXPECT_EQ(count.ItemId(), itemId) << "같은 종류는 새 id 없이 같은 묶음에 쌓인다";
-        EXPECT_EQ(count.Count().Prev(), 1);
-        EXPECT_EQ(count.Count().New(), 3);
+        const auto& count = static_cast<const Common::ItemCountTask&>(*second.GetTasks()[0]).Value();
+        EXPECT_EQ(count.New().itemId, itemId) << "같은 종류는 새 id 없이 같은 묶음에 쌓인다";
+        EXPECT_EQ(count.Prev().itemId, itemId) << "New·Prev 는 같은 묶음";
+        EXPECT_EQ(count.New().itemType, EItemType::Fur);
+        EXPECT_EQ(count.Prev().itemType, EItemType::Fur);
+        EXPECT_EQ(count.Prev().count, 1);
+        EXPECT_EQ(count.New().count, 3);
 
         EXPECT_EQ(bag.GetStackCount(), 1u);
         EXPECT_EQ(bag.CountOf(EItemType::Fur), 3);

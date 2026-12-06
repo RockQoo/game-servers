@@ -58,19 +58,17 @@ namespace
         return Common::MailId{base * 16 + (s_sequence.fetch_add(1) % 16)};
     }
 
-    // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 태스크 본문.
-    [[nodiscard]] std::vector<byte> MailAddedPayload(const Common::MailId mailId)
+    // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 길(태스크 타입 + Common::MakeTaskRecord)로 만든 태스크 기록.
+    [[nodiscard]] Common::TaskRecord MailAddedRecord(const Common::MailId mailId)
     {
-        Core::ByteWriter writer;
-        writer << Common::MailInfo{mailId, "산 우편", "본문", NowUt(), NowUt() + 3600};
-        return writer.TakeBuffer();
+        return Common::MakeTaskRecord(Common::MailAddTask(Common::MailInfo{mailId, "산 우편", "본문", NowUt(), NowUt() + 3600},
+                                                          Common::MailInfo::kEmpty));
     }
 
-    [[nodiscard]] std::vector<byte> GoldPayload(const int64_t newValue, const int64_t prevValue)
+    [[nodiscard]] Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
-        Core::ByteWriter writer;
-        writer << Common::ECurrencyType::Gold << newValue << prevValue;
-        return writer.TakeBuffer();
+        return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{Common::ECurrencyType::Gold, newValue},
+                                                                 Common::CurrencyInfo{Common::ECurrencyType::Gold, prevValue}));
     }
 
     class MailPurchaseDbTest : public ::testing::Test
@@ -142,14 +140,14 @@ namespace
         [[nodiscard]] std::vector<Core::DbCommand> ApplyPurchase(const Common::MailId mailId, const int64_t newGold)
         {
             _createdMailIds.push_back(mailId);
-            const auto mailPayload = MailAddedPayload(mailId);
-            const auto goldPayload = GoldPayload(newGold, kStartGold);
-            EXPECT_TRUE(_mailCache.Verify(Common::EMailTask::Added, mailPayload));
-            EXPECT_TRUE(_currencyCache.Verify(goldPayload)) << "Prev 가 캐시(=DB)의 잔액과 같다";
+            const auto mailRecord = MailAddedRecord(mailId);
+            const auto goldRecord = GoldRecord(newGold, kStartGold);
+            EXPECT_TRUE(_mailCache.Verify(mailRecord));
+            EXPECT_TRUE(_currencyCache.Verify(goldRecord)) << "Prev 가 캐시(=DB)의 잔액과 같다";
 
             std::vector<Core::DbCommand> commands;
-            _mailCache.Apply(Common::EMailTask::Added, mailPayload, s_playerId, commands);
-            _currencyCache.Apply(goldPayload, s_playerId, commands);
+            _mailCache.Apply(mailRecord, s_playerId, commands);
+            _currencyCache.Apply(goldRecord, s_playerId, commands);
             EXPECT_EQ(commands.size(), 2u);
             return commands;
         }

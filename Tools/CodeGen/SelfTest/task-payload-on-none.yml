@@ -1,0 +1,16 @@
+# expect: task-payload-on-none.yml:10: ETaskType.None: 값 0(None)은 태스크가 아니라 payload 를 쓰지 않는다
+enums:
+  - name: ETaskType
+    cs: TaskKinds
+    csConsts: true
+    type: uint16
+    values:
+      - name: None
+        value: 0
+        payload: Info
+      - { name: Add, value: 1, payload: Info }
+structs:
+  - name: Info
+    cs: true
+    fields:
+      - { name: x, type: int32 }

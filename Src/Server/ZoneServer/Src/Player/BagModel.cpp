@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Player/BagModel.h"
 
-#include "Player/PlayerTask.h"
+#include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Task/UnitOfWork.h"
@@ -72,7 +72,7 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, Core
         const int32_t put = std::min(left, Common::kMaxItemStack - prevCount);
         stack.count += put;
         left -= put;
-        unitOfWork.AddTask<ItemCountTask>(stack.itemId, itemType, stack.count, prevCount);
+        unitOfWork.AddTask<Common::ItemCountTask>(stack, Common::ItemInfo{stack.itemId, itemType, prevCount});
     }
 
     // 남은 것은 새 묶음으로. **itemId 는 여기서만 발급한다.**
@@ -82,7 +82,7 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, Core
         const Common::ItemInfo stack{Common::ItemId{Core::Ruid::Create()}, itemType, put};
         _stacks.push_back(stack);
         left -= put;
-        unitOfWork.AddTask<AddItemTask>(stack, Common::ItemInfo{});
+        unitOfWork.AddTask<Common::ItemAddTask>(stack, Common::ItemInfo::kEmpty);
     }
 
     return EErrorCode::Success;

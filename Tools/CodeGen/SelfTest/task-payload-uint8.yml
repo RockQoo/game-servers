@@ -1,0 +1,14 @@
+# expect: task-payload-uint8.yml:3: ETaskType: payload 를 쓰는 열거형(태스크 종류)은 밑 타입이 uint16 이다(Core::ITask::Kind)(uint8)
+enums:
+  - name: ETaskType
+    cs: TaskKinds
+    csConsts: true
+    type: uint8
+    values:
+      - { name: None, value: 0, cs: false }
+      - { name: Add, value: 1, payload: Info }
+structs:
+  - name: Info
+    cs: true
+    fields:
+      - { name: x, type: int32 }

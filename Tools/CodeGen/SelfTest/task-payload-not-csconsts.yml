@@ -1,0 +1,13 @@
+# expect: task-payload-not-csconsts.yml:3: ETaskType: payload 를 쓰는 열거형은 C# 이 상수 클래스(csConsts: true)여야 한다
+enums:
+  - name: ETaskType
+    cs: TaskKinds
+    type: uint16
+    values:
+      - { name: None, value: 0, cs: false }
+      - { name: Add, value: 1, payload: Info }
+structs:
+  - name: Info
+    cs: true
+    fields:
+      - { name: x, type: int32 }

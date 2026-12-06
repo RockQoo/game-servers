@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "World/CurrencyCache.h"
 
-#include "Server/Core/Src/Packet/ByteReader.h"
 
 bool CurrencyCache::LoadFrom(const Core::DbResultSet& rows)
 {
@@ -22,14 +21,10 @@ bool CurrencyCache::LoadFrom(const Core::DbResultSet& rows)
     return true;
 }
 
-bool CurrencyCache::Verify(const std::span<const byte> taskPayload) const
+bool CurrencyCache::Verify(const Common::TaskRecord& task) const
 {
-    Core::ByteReader reader(taskPayload);
-    Common::ECurrencyType currencyType{};
-    int64_t newValue{};
-    int64_t prevValue{};
-    reader >> currencyType >> newValue >> prevValue;
-    if (!reader.IsValid())
+    const auto currency = Common::ReadTask<Common::CurrencyUpdateTask>(task);
+    if (!currency || currency->New().type != currency->Prev().type)
     {
         return false;
     }
@@ -37,24 +32,23 @@ bool CurrencyCache::Verify(const std::span<const byte> taskPayload) const
     // **없는 종류는 0으로 본다.** 존의 CurrencyModel 은 종류마다 고정 필드라 처음부터 0이고,
     // usp_players_load 는 행이 있는 것만 돌려준다 -- 그래서 첫 획득은 항상
     // "캐시에 키 없음 + Prev 0" 으로 온다. 없다고 버리면 그 사람의 첫 재화가 매번 버려진다.
-    const auto it = _currencies.find(currencyType);
+    const auto it = _currencies.find(currency->Prev().type);
     const auto cachedValue = it != _currencies.end() ? it->second : 0;
 
-    return cachedValue == prevValue;
+    return cachedValue == currency->Prev().amount;
 }
 
-void CurrencyCache::Apply(const std::span<const byte> taskPayload, const Common::PlayerId playerId,
-                          std::vector<Core::DbCommand>& commands)
+void CurrencyCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
 {
-    Core::ByteReader reader(taskPayload);
-    Common::ECurrencyType currencyType{};
-    int64_t newValue{};
-    int64_t oldValue{};
-    reader >> currencyType >> newValue >> oldValue;
-    if (!reader.IsValid())
+    const auto currency = Common::ReadTask<Common::CurrencyUpdateTask>(task);
+    if (!currency)
     {
         return;
     }
+
+    const auto currencyType = currency->New().type;
+    const auto newValue = currency->New().amount;
+    const auto oldValue = currency->Prev().amount;
 
     _currencies.insert_or_assign(currencyType, newValue);
 

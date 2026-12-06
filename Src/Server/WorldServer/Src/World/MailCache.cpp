@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "World/MailCache.h"
 
-#include "Server/Core/Src/Packet/ByteReader.h"
 
 namespace
 {
@@ -38,57 +37,49 @@ bool MailCache::LoadFrom(const Core::DbResultSet& rows)
     return true;
 }
 
-bool MailCache::Verify(const Common::EMailTask subTask, const std::span<const byte> taskPayload) const
+bool MailCache::Verify(const Common::TaskRecord& task) const
 {
-    // **앞의 mailId 만 읽으면 된다.** 뒤 필드는 내용이지 유/무 판정에 쓰이지 않는다.
-    Core::ByteReader reader(taskPayload);
-    Common::MailId mailId{};
-    reader >> mailId;
-    if (!reader.IsValid())
+    switch (static_cast<Common::ETaskType>(task.kind))
     {
+    case Common::ETaskType::MailAdd:
+        {
+            // 추가의 Prev 는 빈 값("그 우편이 없었다")이다 -- 새 우편(New)의 mailId 가 캐시에 이미 있으면 어긋난 것이다.
+            const auto mail = Common::ReadTask<Common::MailAddTask>(task);
+            return mail && mail->New().IsValid() && !mail->Prev().IsValid() && !_mails.contains(mail->New().mailId);
+        }
+
+    case Common::ETaskType::MailDel:
+        {
+            // 삭제의 New 는 빈 값("그 우편이 없어졌다"), Prev 는 지워진 원본이다 -- 캐시에 없으면 없는 것을 지운 것이다.
+            const auto mail = Common::ReadTask<Common::MailDelTask>(task);
+            return mail && !mail->New().IsValid() && _mails.contains(mail->Prev().mailId);
+        }
+
+    default:
         return false;
-    }
-
-    switch (subTask)
-    {
-    // 추가의 Prev 는 "그 우편이 없었다" 다 -- 캐시에 이미 있으면 어긋난 것이다.
-    case Common::EMailTask::Added:   return !_mails.contains(mailId);
-
-    // 삭제의 Prev 는 지워진 원본이다 -- 캐시에 없으면 없는 것을 지운 것이다.
-    case Common::EMailTask::Removed: return _mails.contains(mailId);
-
-    default: return false;
     }
 }
 
-void MailCache::Apply(const Common::EMailTask subTask, const std::span<const byte> taskPayload,
-                      const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
+void MailCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
 {
-    Core::ByteReader reader(taskPayload);
-    Common::MailInfo info;
-    reader >> info;
-    if (!reader.IsValid())
+    switch (static_cast<Common::ETaskType>(task.kind))
     {
-        return;
-    }
-
-    switch (subTask)
-    {
-    case Common::EMailTask::Added:
+    case Common::ETaskType::MailAdd:
+        if (const auto mail = Common::ReadTask<Common::MailAddTask>(task))
         {
             // mailId 는 존이 이미 확정한 RUID 다 -- DB 의 IDENTITY 를 기다리지 않으므로
             // 클라이언트는 벌써 이 id 로 우편을 들고 있다.
+            const auto& info = mail->New();
             commands.push_back(Core::DbCommand{"dbo.usp_mails_upsert",
                 {info.mailId.Value(), playerId.Value(), info.title, info.body, info.sendUt, info.endUt}});
-
-            const auto mailId = info.mailId;
-            _mails.insert_or_assign(mailId, std::move(info));
+            _mails.insert_or_assign(info.mailId, info);
         }
         break;
 
-    case Common::EMailTask::Removed:
+    case Common::ETaskType::MailDel:
+        if (const auto mail = Common::ReadTask<Common::MailDelTask>(task))
         {
-            const auto mailId = info.mailId;
+            const auto mailId = mail->Prev().mailId;
             _mails.erase(mailId);
 
             // 행을 지우지 않고 삭제 시각만 남긴다(Src/Server/Sql/mails.sql 의 규칙 5).
@@ -97,8 +88,8 @@ void MailCache::Apply(const Common::EMailTask subTask, const std::span<const byt
         break;
 
     default:
-        LOG.Warning(ELogCategory::Db, "알 수 없는 Mail 세부 태스크")
-            .KV("PlayerId", playerId).KV("SubTask", static_cast<uint32_t>(subTask));
+        LOG.Warning(ELogCategory::Db, "알 수 없는 Mail 태스크")
+            .KV("PlayerId", playerId).KV("TaskKind", task.kind);
         break;
     }
 }

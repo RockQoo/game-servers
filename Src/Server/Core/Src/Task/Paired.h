@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 namespace Core
 {
     // 태스크가 들고 있는 값 하나. **New와 Prev를 항상 짝으로 갖는다.**
@@ -13,23 +15,22 @@ namespace Core
     //
     // 이전 상태가 없는 변경(우편 추가 등)은 **Prev에 빈 값을 넣는다** -- "없었다"도 상태다.
     //
-    // 멤버를 이 타입으로 선언하면 짝을 빠뜨릴 수 없다. 태스크에 값을 직접 두면 New만 넣고
-    // 끝내기 쉬운데, 그러면 롤백할 때 되돌릴 대상이 없다.
+    // 만드는 길은 생성자 하나(둘 다 받는다)이고 만든 뒤에는 바꾸지 않는다 -- 짝을 빠뜨리거나 한쪽만 고칠 수 없다.
     template <typename T>
     class Paired
     {
     public:
-        void Set(T newValue, T prevValue)
+        Paired(T newValue, T prevValue)
+            : _new(std::move(newValue))
+            , _prev(std::move(prevValue))
         {
-            _new = std::move(newValue);
-            _prev = std::move(prevValue);
         }
 
         [[nodiscard]] const T& New() const noexcept { return _new; }
         [[nodiscard]] const T& Prev() const noexcept { return _prev; }
 
     private:
-        T _new{};
-        T _prev{};
+        T _new;
+        T _prev;
     };
 }
