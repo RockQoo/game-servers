@@ -20,3 +20,4 @@ Server/Common/Gen/** text eol=crlf
 Client/Scripts/Net/Gen/** text eol=crlf
 Server/ZoneServer/Tests/Gen/** text eol=crlf
 Tools/ClientTests/Gen/** text eol=crlf
+Server/ZoneServer/Src/Data/Gen/** text eol=crlf

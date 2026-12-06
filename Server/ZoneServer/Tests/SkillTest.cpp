@@ -164,16 +164,16 @@ namespace
         constexpr float kCap = Common::kMaxPlayerAttackRange;
         EXPECT_FLOAT_EQ(kCap, 20.5f);
 
-        EXPECT_EQ(SkillTable::Validate(SkillSpec{.range = kCap, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .maxTargets = 1}), "");
-        EXPECT_TRUE(SkillTable::Validate(SkillSpec{.range = kCap + 0.1f, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .maxTargets = 1})
+        EXPECT_EQ(ValidateSkill(SkillSpec{.range = kCap, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .maxTargets = 1}), "");
+        EXPECT_TRUE(ValidateSkill(SkillSpec{.range = kCap + 0.1f, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .maxTargets = 1})
                         .starts_with("range 닿는 곳"));
 
         const SkillSpec circleAtTarget{.range = 14.5f, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .shape = ESkillShape::Circle,
                                        .origin = Common::ESkillOrigin::Target, .size = 6.0f, .maxTargets = 4};
-        EXPECT_EQ(SkillTable::Validate(circleAtTarget), "") << "14.5 + 6 = 20.5";
+        EXPECT_EQ(ValidateSkill(circleAtTarget), "") << "14.5 + 6 = 20.5";
         auto tooFar = circleAtTarget;
         tooFar.size = 6.1f;
-        EXPECT_TRUE(SkillTable::Validate(tooFar).starts_with("range")) << "14.5 + 6.1 > 20.5";
+        EXPECT_TRUE(ValidateSkill(tooFar).starts_with("range")) << "14.5 + 6.1 > 20.5";
     }
 
     // 직선은 길이만이 아니라 끝 모서리(길이, 반폭)까지 닿는다(리뷰 R3). 폭이 큰 줄은 길이가 상한 안이어도 거절한다.
@@ -182,26 +182,26 @@ namespace
         const SkillSpec wide{.range = 20.0f, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .shape = ESkillShape::Line,
                              .origin = Common::ESkillOrigin::Self, .size = 20.0f, .width = 100.0f, .maxTargets = 4};
         EXPECT_NEAR(wide.Reach(), std::hypot(20.0f, 50.0f), 0.01f) << "끝 모서리까지 약 53.85";
-        EXPECT_TRUE(SkillTable::Validate(wide).starts_with("range 닿는 곳")) << SkillTable::Validate(wide);
+        EXPECT_TRUE(ValidateSkill(wide).starts_with("range 닿는 곳")) << ValidateSkill(wide);
 
         // 실제 번개 창(18 x 2.5)은 모서리 hypot(18, 1.25) = 18.04 로 상한 안.
-        EXPECT_EQ(SkillTable::Validate(TestSupport::CsvSkill(SkillId{6})), "");
+        EXPECT_EQ(ValidateSkill(TestSupport::CsvSkill(SkillId{6})), "");
         auto atCap = TestSupport::CsvSkill(SkillId{6});
         atCap.size = 20.4f;
         atCap.width = 4.0f;   // hypot(20.4, 2) = 20.50
-        EXPECT_EQ(SkillTable::Validate(atCap), "");
+        EXPECT_EQ(ValidateSkill(atCap), "");
         atCap.width = 4.4f;   // hypot(20.4, 2.2) = 20.52
-        EXPECT_TRUE(SkillTable::Validate(atCap).starts_with("range 닿는 곳"));
+        EXPECT_TRUE(ValidateSkill(atCap).starts_with("range 닿는 곳"));
     }
 
     // 한 대상 기술은 시전이 없다(리뷰 C1-03). 시전을 붙이면 끝날 때 대상을 다시 찾아 따라가게 되어 "조준은 시전 시작 때 고정"과 어긋난다.
     TEST(SkillTableTest, SingleTargetSkillHasNoCast)
     {
         const SkillSpec single{.range = 5.0f, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .castMs = 500, .maxTargets = 1};
-        EXPECT_TRUE(SkillTable::Validate(single).starts_with("cast_ms")) << SkillTable::Validate(single);
+        EXPECT_TRUE(ValidateSkill(single).starts_with("cast_ms")) << ValidateSkill(single);
         auto projectile = single;
         projectile.projectileSpeed = 40.0f;
-        EXPECT_TRUE(SkillTable::Validate(projectile).starts_with("cast_ms"));
+        EXPECT_TRUE(ValidateSkill(projectile).starts_with("cast_ms"));
     }
 
     // ── 모양 ───────────────────────────────────────────────────────────

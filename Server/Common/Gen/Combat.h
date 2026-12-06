@@ -42,7 +42,7 @@ namespace Common
         ReflectKill = 1,
     };
 
-    // 원의 중심. 부채꼴·직선은 늘 시전자(Self)에서 대상 쪽이다. 클라이언트는 bool(OriginTarget)로 든다.
+    // 원의 중심. 부채꼴·직선은 늘 시전자(Self)에서 대상 쪽이다. C# 은 csv 행(SkillRow)만 이 열거형이고 공개 타입 SkillSpec 은 bool(OriginTarget)로 든다.
     enum class ESkillOrigin : uint8_t
     {
         // 시전자 둘레. 대상이 없어도 쓴다(보스 광역)

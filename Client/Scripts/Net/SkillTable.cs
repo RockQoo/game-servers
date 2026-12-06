@@ -60,77 +60,33 @@ public readonly record struct SkillSpec(
 }
 
 /// <summary>
-/// 저장소 <c>Data/skills.csv</c>. <b>서버(ZoneServer <c>SkillTable</c>)와 같은 파일, 같은 검사</b>를 한다 -- 모양마다 맞는 열 조합,
-/// 닿는 곳 상한(<see cref="MaxReach"/>). 다른 표를 보지 않으므로 PostLoad 가 없다(직업 표가 이 표를 본다). Godot 을 모르는 코드라
-/// StressBot 도 같이 쓴다.
+/// 저장소 <c>Data/skills.csv</c>. <b>서버(ZoneServer <c>SkillTable</c>)와 같은 파일, 같은 검사</b>를 한다. 열 형식·범위·열거형·id 겹침은
+/// <c>Schema/game-data.yml</c>에서 생성되고(Gen/GameData.cs, 행 <see cref="SkillRow"/>), 여기(OnLoaded)는 모양마다 맞는 열 조합과
+/// 닿는 곳 상한(<see cref="MaxReach"/>)을 본 뒤 공개 타입 <see cref="SkillSpec"/>을 만든다. 다른 표를 보지 않으므로 PostLoad 가 없다
+/// (직업 표가 이 표를 본다). Godot 을 모르는 코드라 StressBot 도 같이 쓴다.
 /// </summary>
 public sealed partial class SkillTable
 {
-    private readonly Dictionary<uint, SkillSpec> skills_ = [];
-
-    /// <summary>id → 줄. <c>GameData</c>가 <c>Get&lt;SkillSpec&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, SkillSpec> Rows => skills_;
-
-    public static SkillTable Load(CsvTable table)
+    private partial void OnLoaded(CsvTable table)
     {
-        var result = new SkillTable();
-        foreach (var row in table.Rows)
+        for (var index = 0; index < rows_.Count; index++)
         {
-            var shape = row.Text("shape") switch
-            {
-                "single" => SkillShape.Single,
-                "circle" => SkillShape.Circle,
-                "fan" => SkillShape.Fan,
-                "line" => SkillShape.Line,
-                "self" => SkillShape.Self,
-                var text => throw new InvalidDataException($"{row.Where("shape")} 모르는 모양: '{text}'(single·circle·fan·line·self)"),
-            };
-            var originTarget = row.Text("origin") switch
-            {
-                "self" => false,
-                "target" => true,
-                var text => throw new InvalidDataException($"{row.Where("origin")} 모르는 중심: '{text}'(self·target)"),
-            };
+            var row = rows_[index];
             var spec = new SkillSpec(
-                (byte)row.Int("id", 1, MonsterAttackSkill - 1), row.Text("key"), row.Text("name"), shape, originTarget,
-                row.Float("range", 0f, 100f), row.Float("size", 0f, 100f), row.Float("angle", 0f, 360f), row.Float("width", 0f, 100f),
-                row.Int("cast_ms", 0, 10_000), row.Int("cooldown_ms", 50, 60_000) / 1000.0, row.Int("damage", 0, 100_000),
-                row.Float("projectile_speed", 0f, 1_000f), row.Int("max_targets", 1, 16),
-                ParseEffect(table, row), table.HasColumn("duration_ms") ? row.Int("duration_ms", 0, 600_000) : 0);
-
+                row.Id, row.Key, row.Name, row.Shape, row.Origin == SkillOrigin.Target, row.Range, row.Size, row.AngleDeg, row.Width,
+                (int)row.CastMs, row.CooldownMs / 1000.0, row.Damage, row.ProjectileSpeed, row.MaxTargets, row.Effect, (int)row.DurationMs);
             if (Validate(spec) is { } reason)
             {
                 // 이유의 첫 낱말이 열 이름이다("range ..."). 그 열 자리를 가리킨다.
                 var column = reason[..reason.IndexOf(' ')];
-                throw new InvalidDataException($"{row.Where(column)} {reason[(column.Length + 1)..]}");
+                throw new InvalidDataException($"{Where(index, column)} {reason[(column.Length + 1)..]}");
             }
 
-            if (!result.skills_.TryAdd(spec.Id, spec))
-            {
-                throw new InvalidDataException($"{row.Where("id")} id {spec.Id} 가 겹친다");
-            }
+            AddSpec(spec);
         }
-
-        return result;
     }
 
-    // effect 열(자기 효과 기술만). 열이 없는 표(옛 파일·테스트)는 전부 none 이다. 서버 SkillTable 의 ParseEffect 와 같다.
-    private static SkillEffect ParseEffect(CsvTable table, CsvTable.Row row)
-    {
-        if (!table.HasColumn("effect"))
-        {
-            return SkillEffect.None;
-        }
-
-        return row.Text("effect") switch
-        {
-            "" or "none" => SkillEffect.None,
-            "reflect_kill" => SkillEffect.ReflectKill,
-            var text => throw new InvalidDataException($"{row.Where("effect")} 모르는 효과: '{text}'(none·reflect_kill)"),
-        };
-    }
-
-    /// <summary>모양마다 맞는 열 조합인가. 틀리면 "열 이유", 맞으면 null. 서버 <c>SkillTable::Validate</c>와 같은 규칙.</summary>
+    /// <summary>모양마다 맞는 열 조합인가. 틀리면 "열 이유", 맞으면 null. 서버 <c>ValidateSkill</c>(Data/SkillTable.h)과 같은 규칙.</summary>
     public static string? Validate(SkillSpec spec)
     {
         switch (spec.Shape)

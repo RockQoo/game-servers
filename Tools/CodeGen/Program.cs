@@ -2,6 +2,7 @@ using System.Text;
 using CodeGen;
 
 // Schema/*.yml → Server/Common/Gen/*.h(C++), Client/Scripts/Net/Gen/*.cs(C#, 패킷은 client 에 보이는 것만),
+//   표(tables)가 있는 yml 은 데이터 테이블 읽기: Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp, Client/Scripts/Net/Gen/GameData.cs.
 //   패킷이 있는 yml 은 바이트 테스트도: Server/ZoneServer/Tests/Gen/<이름>BytesTest.cpp(ZoneTests), Tools/ClientTests/Gen/<이름>BytesTests.cs.
 //   (인자 없음)   만든다. Gen 폴더에 원본에 없는 파일은 지우고, 내용이 바뀐 파일만 다시 쓴다(안 바뀐 헤더는 시각도 그대로라
 //                 C++ 이 통째로 다시 빌드되지 않는다). 결과는 "폴더를 비우고 다시 쓴 것"과 같다.
@@ -28,6 +29,7 @@ var targets = new Dictionary<string, Target>
     ["cs"] = new("Client/Scripts/Net/Gen", "GameClient.Net"),
     ["cppTest"] = new("Server/ZoneServer/Tests/Gen", "Common"),
     ["csTest"] = new("Tools/ClientTests/Gen", "ClientTests"),
+    ["cppData"] = new("Server/ZoneServer/Src/Data/Gen", ""),
 };
 
 if (selfTest)
@@ -90,7 +92,7 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
         errors.Add($"{string.Join(", ", group.Select(f => f.RelPath))}: 출력 파일 이름({group.Key})이 겹친다");
     }
 
-    errors.AddRange(Validator.Validate(files, out var intValues, out var wire));
+    errors.AddRange(Validator.Validate(files, out var intValues, out var wire, out var data));
     if (errors.Count > 0)
     {
         return (outputs, errors);
@@ -135,6 +137,21 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
         if (file.AllStructs.Any(s => s.CsName is not null))
         {
             outputs[$"{targets["csTest"].Dir}/{file.OutputName}BytesTests.cs"] = WireTests.Cs(file, wire);
+        }
+    }
+
+    // 데이터 테이블(3단계): 표가 있는 yml 하나 → C++ ZoneServer Data/Gen/GameData.h·.cpp, C# Net/Gen/GameData.cs.
+    if (data.File is { } dataFile)
+    {
+        if (data.Tables.Any(t => t.Def.Cpp is not null))
+        {
+            outputs[$"{targets["cppData"].Dir}/GameData.h"] = EmitterData.CppHeader(data, dataFile);
+            outputs[$"{targets["cppData"].Dir}/GameData.cpp"] = EmitterData.CppSource(data, dataFile);
+        }
+
+        if (data.Tables.Any(t => t.Def.Cs is not null))
+        {
+            outputs[$"{targets["cs"].Dir}/GameData.cs"] = EmitterData.CsFile(data, dataFile);
         }
     }
 
@@ -257,6 +274,7 @@ static int RunSelfTest(string root)
     var targets = new Dictionary<string, Target>
     {
         ["cpp"] = new("Gen", "Common"), ["cs"] = new("Gen", "Test"), ["cppTest"] = new("Gen", "Common"), ["csTest"] = new("Gen", "Test"),
+        ["cppData"] = new("Gen", ""),
     };
     foreach (var (name, files) in cases)
     {

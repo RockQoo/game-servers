@@ -157,7 +157,7 @@ public:
 
     // 기술을 쓰기 시작한다: 시전 중이면 Casting, 쿨다운이면 Cooldown. 통과하면 쿨다운을 지금부터 세고, 시전이 있는 범위 기술이면 시전
     // 중으로 표시한다(끝나거나 취소되면 CombatResolver 가 EndCast). 확인과 표시가 한 잠금 안이다. 한 대상 기술은 시전 길이 없어(바로
-    // 판정, EndCast 를 부를 곳이 없다) castMs 가 있어도 표시하지 않는다 -- SkillTable::Validate 를 거치지 않은 SkillSpec 이 들어와도
+    // 판정, EndCast 를 부를 곳이 없다) castMs 가 있어도 표시하지 않는다 -- ValidateSkill(Data/SkillTable) 을 거치지 않은 SkillSpec 이 들어와도
     // 시전 중 표시가 영영 남지 않게(리뷰 C1-03).
     [[nodiscard]] std::expected<void, Common::EAttackReject> TryBeginSkill(const Common::SkillId skill, const Common::SkillSpec& spec,
                                                                           const Clock::time_point now) noexcept

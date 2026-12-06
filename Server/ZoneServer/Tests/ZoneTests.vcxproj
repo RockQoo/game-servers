@@ -45,6 +45,7 @@
     <ClCompile Include="CodeGenSnapshotTest.cpp" />
     <ClCompile Include="CombatTest.cpp" />
     <ClCompile Include="FarmingTest.cpp" />
+    <ClCompile Include="GameDataSnapshotTest.cpp" />
     <ClCompile Include="GameDataTest.cpp" />
     <ClCompile Include="GhostTest.cpp" />
     <ClCompile Include="LevelTest.cpp" />

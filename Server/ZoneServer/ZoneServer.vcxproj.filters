@@ -97,12 +97,6 @@
     <ClInclude Include="Src\Zone\AoiGrid.h">
       <Filter>Zone</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Data\ClassTable.h">
-      <Filter>Data</Filter>
-    </ClInclude>
-    <ClInclude Include="Src\Data\LevelTable.h">
-      <Filter>Data</Filter>
-    </ClInclude>
     <ClInclude Include="Src\Data\SkillTable.h">
       <Filter>Data</Filter>
     </ClInclude>
@@ -112,13 +106,10 @@
     <ClInclude Include="Src\Data\GameData.h">
       <Filter>Data</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Data\MonsterTable.h">
+    <ClInclude Include="Src\Data\Gen\GameData.h">
       <Filter>Data</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Data\SpawnTable.h">
-      <Filter>Data</Filter>
-    </ClInclude>
-    <ClInclude Include="Src\Data\ZoneTable.h">
+    <ClInclude Include="Src\Data\ZoneSpawnList.h">
       <Filter>Data</Filter>
     </ClInclude>
     <ClInclude Include="Src\Monster\BehaviorTree.h">
@@ -244,7 +235,10 @@
     <ClCompile Include="Src\Zone\SkillArea.cpp">
       <Filter>Zone</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Data\GameData.cpp">
+    <ClCompile Include="Src\Data\Gen\GameData.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Data\PostLoad.cpp">
       <Filter>Data</Filter>
     </ClCompile>
     <ClCompile Include="Src\Data\MonsterTable.cpp">

@@ -68,6 +68,24 @@ public sealed record StructDef(
     string Name, string? CsName, bool IsPacket, List<(string Name, string Where)> Ids, bool Template, string? Doc,
     List<FieldDef> Fields, bool CppEquality, string? CppValidBy, string Where);
 
+/// <summary>
+/// 데이터 테이블(csv) 열 하나(3단계 game_data). 값 검사와 타입 풀기는 <see cref="DataModel"/>이 한다. <see cref="Cpp"/>·<see cref="Cs"/>는
+/// 필드 이름(null = 기본 이름), <see cref="CppOn"/>·<see cref="CsOn"/>이 false 면 그 언어는 이 열을 읽지 않는다.
+/// </summary>
+public sealed record ColumnDef(
+    string Name, string TypeText, string? Doc, bool CppOn, string? Cpp, bool CsOn, string? Cs,
+    (string Text, string Where)? Min, (string Text, string Where)? Max, (string Text, string Where)? MinCount, (string Text, string Where)? MaxCount,
+    bool Unique, string? Label, string? Names, string? Default, string? Empty, bool Optional, string? With, string? Ref, string? None,
+    string Where, string TypeWhere);
+
+/// <summary>표의 언어별 설정(cpp·cs 맵). <see cref="SpecType"/>이 있으면 공개 타입은 사람 코드 타입이고 행은 그 재료다.</summary>
+public sealed record TableLangDef(string Row, string? SpecType, string? SpecKey, List<string> Hooks, string Where);
+
+/// <summary>데이터 테이블 하나(csv 파일 하나). <see cref="Cpp"/>·<see cref="Cs"/>가 null 이면 그 언어에 만들지 않는다.</summary>
+public sealed record TableDef(
+    string Name, string Csv, string Table, string? Key, string? KeyDup, string? RefNoun, string? Doc,
+    (string Name, string Text, string? Doc, string Where)? TestDefault, TableLangDef? Cpp, TableLangDef? Cs, List<ColumnDef> Columns, string Where);
+
 /// <summary>yml 파일 하나. 출력 파일 이름은 <see cref="OutputName"/>(파일 이름을 PascalCase 로: packet.yml → Packet).</summary>
 public sealed record SchemaFile(
     string RelPath, string OutputName, List<EnumDef> Enums, List<ConstDef> Consts,
@@ -81,6 +99,9 @@ public sealed record SchemaFile(
     public List<StructDef> Packets { get; } = [];
 
     public IEnumerable<StructDef> AllStructs => Structs.Concat(Packets);
+
+    /// <summary>데이터 테이블(3단계). 이 파일은 표만 둔다(출력이 C++ ZoneServer Data/Gen 과 C# Net/Gen 의 GameData).</summary>
+    public List<TableDef> Tables { get; } = [];
 }
 
 /// <summary>
@@ -108,7 +129,7 @@ public static class SchemaLoader
         }
 
         var ctx = new Ctx(relPath);
-        ctx.Keys(root, "enums", "consts", "cppIncludes", "csClasses", "ids", "structs", "packets");
+        ctx.Keys(root, "enums", "consts", "cppIncludes", "csClasses", "ids", "structs", "packets", "tables");
         var file = new SchemaFile(relPath, OutputName(relPath), [], [], [], []);
 
         if (ctx.Opt(root, "enums") is { } enums)
@@ -157,6 +178,14 @@ public static class SchemaLoader
             foreach (var node in ctx.Seq(packets))
             {
                 file.Packets.Add(LoadStruct(ctx, ctx.Map(node), packet: true));
+            }
+        }
+
+        if (ctx.Opt(root, "tables") is { } tables)
+        {
+            foreach (var node in ctx.Seq(tables))
+            {
+                file.Tables.Add(LoadTable(ctx, ctx.Map(node)));
             }
         }
 
@@ -316,6 +345,85 @@ public static class SchemaLoader
 
         return new StructDef(name, csName, packet, ids, template, ctx.OptStr(map, "doc"), fields,
             !packet && ctx.OptBool(map, "cppEquality", false), packet ? null : ctx.OptStr(map, "cppValidBy"), where);
+    }
+
+    // 데이터 테이블 하나. 모양만 보고(키·형식), 타입·범위·참조 검사는 DataModel 이 한다.
+    private static TableDef LoadTable(Ctx ctx, YamlMappingNode map)
+    {
+        ctx.Keys(map, "name", "csv", "table", "key", "keyDup", "refNoun", "doc", "testDefault", "cpp", "cs", "columns");
+        var name = ctx.Str(ctx.Req(map, "name"));
+        var where = ctx.At(map);
+        (string, string, string?, string)? testDefault = null;
+        if (ctx.Opt(map, "testDefault") is { } testNode)
+        {
+            var testMap = ctx.Map(testNode);
+            ctx.Keys(testMap, "name", "text", "doc");
+            testDefault = (ctx.Str(ctx.Req(testMap, "name")), ctx.Str(ctx.Req(testMap, "text")), ctx.OptStr(testMap, "doc"), ctx.At(testMap));
+        }
+
+        var columns = new List<ColumnDef>();
+        foreach (var item in ctx.Seq(ctx.Req(map, "columns")))
+        {
+            var col = ctx.Map(item);
+            ctx.Keys(col, "name", "type", "doc", "cpp", "cs", "min", "max", "minCount", "maxCount", "unique", "label", "names",
+                "default", "empty", "optional", "with", "ref", "none");
+            var typeNode = ctx.Req(col, "type");
+            var (cppOn, cpp) = LangName(ctx, col, "cpp");
+            var (csOn, cs) = LangName(ctx, col, "cs");
+            columns.Add(new ColumnDef(
+                ctx.Str(ctx.Req(col, "name")), ctx.Str(typeNode).Replace(" ", ""), ctx.OptStr(col, "doc"), cppOn, cpp, csOn, cs,
+                Located(ctx, col, "min"), Located(ctx, col, "max"), Located(ctx, col, "minCount"), Located(ctx, col, "maxCount"),
+                ctx.OptBool(col, "unique", false), ctx.OptStr(col, "label"), ctx.OptStr(col, "names"), ctx.OptStr(col, "default"),
+                ctx.OptStr(col, "empty"), ctx.OptBool(col, "optional", false), ctx.OptStr(col, "with"), ctx.OptStr(col, "ref"),
+                ctx.OptStr(col, "none"), ctx.At(col), ctx.At(typeNode)));
+        }
+
+        return new TableDef(name, ctx.Str(ctx.Req(map, "csv")), ctx.Str(ctx.Req(map, "table")), ctx.OptStr(map, "key"),
+            ctx.OptStr(map, "keyDup"), ctx.OptStr(map, "refNoun"), ctx.OptStr(map, "doc"), testDefault,
+            LoadTableLang(ctx, map, "cpp"), LoadTableLang(ctx, map, "cs"), columns, where);
+
+        static (bool On, string? Name) LangName(Ctx ctx, YamlMappingNode col, string key) =>
+            ctx.OptStr(col, key) switch
+            {
+                null => (true, null),
+                "false" => (false, null),
+                "true" => (true, null),
+                var text => (true, text),
+            };
+
+        static (string, string)? Located(Ctx ctx, YamlMappingNode col, string key) =>
+            ctx.Opt(col, key) is { } node ? (ctx.Str(node), ctx.At(node)) : null;
+    }
+
+    // 표의 cpp·cs 키: false 면 null(만들지 않는다), 맵이면 row·spec·hooks.
+    private static TableLangDef? LoadTableLang(Ctx ctx, YamlMappingNode table, string key)
+    {
+        var node = ctx.Req(table, key);
+        if (node is YamlScalarNode { Value: "false" })
+        {
+            return null;
+        }
+
+        var map = ctx.Map(node);
+        ctx.Keys(map, "row", "spec", "hooks");
+        string? specType = null;
+        string? specKey = null;
+        if (ctx.Opt(map, "spec") is { } specNode)
+        {
+            if (specNode is YamlMappingNode specMap)
+            {
+                ctx.Keys(specMap, "type", "key");
+                specType = ctx.Str(ctx.Req(specMap, "type"));
+                specKey = ctx.Str(ctx.Req(specMap, "key"));
+            }
+            else
+            {
+                specType = ctx.Str(specNode);
+            }
+        }
+
+        var hooks = ctx.Opt(map, "hooks") is { } hooksNode ? ctx.Seq(hooksNode).Select(ctx.Str).ToList() : [];
+        return new TableLangDef(ctx.Str(ctx.Req(map, "row")), specType, specKey, hooks, ctx.At(map));
     }
 
     private static List<ValueDef> LoadValues(Ctx ctx, YamlNode node)

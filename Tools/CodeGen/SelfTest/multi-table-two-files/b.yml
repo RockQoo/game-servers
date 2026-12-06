@@ -1,0 +1,13 @@
+tables:
+  - name: b
+    csv: b.csv
+    table: BTable
+    key: id
+    cpp:
+      row: BRow
+    cs: false
+    columns:
+      - name: id
+        type: int32
+        min: 1
+        max: 9

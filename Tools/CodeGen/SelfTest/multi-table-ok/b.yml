@@ -1,0 +1,103 @@
+cppIncludes:
+  - Data/ThingSpec.h
+tables:
+  - name: things
+    csv: things.csv
+    table: ThingTable
+    key: id
+    keyDup: 물건 {} 이 겹친다
+    refNoun: 물건
+    doc: 물건
+    cpp:
+      row: ThingRow
+      spec: { type: ThingSpec, key: id }
+      hooks: [onLoaded, postLoad]
+    cs:
+      row: ThingRow
+      hooks: [onLoaded]
+    columns:
+      - name: id
+        type: ThingId
+        min: 1
+        max: 200
+      - name: name
+        type: string
+        cpp: false
+      - name: weight
+        type: float
+        cs: false
+        min: 0.5
+        max: MaxWeight
+      - name: color
+        type: EColor
+        label: 색
+        default: None
+        empty: None
+      - name: stage
+        type: EColor
+        names: number
+        label: 단계
+        min: 0
+        max: 1
+      - name: parts
+        type: list<ThingId>
+        label: 부품
+        min: 1
+        max: 200
+        minCount: 1
+        maxCount: MaxParts
+        unique: true
+        ref: things
+      - name: best
+        type: ThingId
+        min: 0
+        max: 200
+        default: 0
+        ref: things
+        none: 0
+  - name: places
+    csv: places.csv
+    table: PlaceTable
+    doc: 키 없는 표(서버만)
+    cpp:
+      row: PlaceRow
+      spec: { type: PlaceList, key: thing }
+    cs: false
+    columns:
+      - name: thing
+        type: ThingId
+        min: 1
+        max: 200
+        optional: true
+        ref: things
+      - name: x
+        type: float
+        min: 0
+        max: 100
+        optional: true
+        with: y
+        label: 자리
+      - name: y
+        type: float
+        min: 0
+        max: 100
+        optional: true
+        with: x
+        label: 자리
+  - name: tags
+    csv: tags.csv
+    table: TagTable
+    key: id
+    testDefault:
+      name: EmptyTags
+      text: "id\n"
+      doc: 빈 표
+    cpp:
+      row: TagRow
+    cs:
+      row: TagRow
+    columns:
+      - name: id
+        type: int32
+        min: 1
+        max: 10

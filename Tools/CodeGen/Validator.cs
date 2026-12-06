@@ -60,7 +60,9 @@ public static partial class Validator
 
     /// <param name="intValues">정수 상수 이름 → 값(리터럴, 또는 생성기가 계산한 식). 정수 식은 이 값이 리터럴로 나간다(<see cref="Emitter"/>).</param>
     /// <param name="wire">구조체·패킷·id 를 푼 모델(<see cref="WireModel"/>, 검사도 거기서). 오류가 있으면 쓰지 않는다.</param>
-    public static List<string> Validate(IReadOnlyList<SchemaFile> files, out IReadOnlyDictionary<string, long> intValues, out WireModel wire)
+    /// <param name="data">데이터 테이블(3단계) 모델(<see cref="DataModel"/>, 검사도 거기서).</param>
+    public static List<string> Validate(IReadOnlyList<SchemaFile> files, out IReadOnlyDictionary<string, long> intValues, out WireModel wire,
+                                        out DataModel data)
     {
         var errors = new List<string>();
         void Fail(string where, string message) => errors.Add($"{where}: {message}");
@@ -180,6 +182,19 @@ public static partial class Validator
         csTopTypes.Remove("Packets");
         wire = WireModel.Build(files, Fail, (name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs), CheckDoc,
             (name, where) => Claim(cppNames, name, where, "C++"), csTopTypes, csConstNames);
+
+        // 데이터 테이블(3단계). 열 타입은 위 열거형·id, 범위는 위 상수를 가리킨다.
+        var constFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            foreach (var def in file.Consts)
+            {
+                constFiles.TryAdd(def.Name, file.OutputName);
+            }
+        }
+
+        data = DataModel.Build(files, wire, defined, constValues, constFiles, Fail,
+            (name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs), CheckDoc);
         return errors;
 
         void ValidateEnum(EnumDef def)

@@ -1,0 +1,450 @@
+# 데이터 테이블(Data/*.csv) 선언. 서버(ZoneServer)와 클라이언트·봇이 같은 csv 를 읽는 코드의 원본.
+# 여기를 고치고 scripts/codegen.ps1 을 돌리면 Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp 와 Client/Scripts/Net/Gen/GameData.cs 가
+# 다시 만들어진다. 생성 파일(Gen/)은 손으로 고치지 않는다. 읽는 코드와 검사는 Tools/CodeGen(DataModel.cs·EmitterData.cs).
+#
+# 만드는 것(표마다):
+#   행 구조체   csv 한 줄 = 열마다 필드 하나(읽기 전용, const 로만 내준다). C++ cpp.row, C# cs.row(partial record struct)
+#   표 클래스   Load(csv) = 줄마다 형식·범위·열거형·목록·선택 열 + 키 겹침 → 끝에 OnLoaded(사람 코드, hooks 에 있을 때)
+#               Find(key)·All() = 공개 타입(spec 이 있으면 spec, 없으면 행). FindRow·Rows() = 행
+#   GameData    표마다 멤버·Load 한 줄·Get<T>/GetAll<T> 분기. 다 읽은 뒤 ref 검사 → PostLoad(사람 코드) → 전역에 둔다
+# 사람 코드(Gen 밖): 표 안 특수 검사·행 → 공개 타입(spec) 만들기(OnLoaded), 표 사이 검사·파생 값(PostLoad).
+#   C++ 은 Server/ZoneServer/Src/Data/<표 클래스>.cpp, GameData::PostLoad 는 Data/PostLoad.cpp(표 PostLoad 를 부르는 순서).
+#   C# 은 Client/Scripts/Net 의 partial(OnLoaded, GameData.PostLoad), 클라이언트만 하는 검사(모델 파일)는 Game/GameData.cs 의 Verify.
+# 표를 늘리면: 여기에 표 하나 → codegen → 필요하면 사람 파일(hooks). 행만으로 되면 사람 코드 없이 Get<행>(key) 로 쓴다.
+#
+# csv 규칙(서버 Core::CsvFile·클라이언트 CsvTable): # 줄·빈 줄 건너뜀, 열은 이름으로 찾고 모르는 열은 무시(열 순서 무관),
+# 틀리면 "파일:줄 열 이유" 로 던진다. 한쪽만 쓰는 열은 다른 쪽이 읽지 않는다(cpp: false / cs: false).
+#
+# 표 하나(tables):
+#   name       이름(소문자). ref 가 이 이름으로 가리킨다
+#   csv        파일 이름(Data/ 안)
+#   table      표 클래스 이름(C++·C# 같은 이름). C# GameData 의 속성 이름도 이것
+#   key        찾는 열(정수·id·숫자 열거형, 필수 열). 같은 값 두 줄은 Load 가 막는다. 없으면 키 없는 표(Get 은 spec 으로만, ref 대상이 못 된다)
+#   keyDup     키 겹침 문구(std::format, {} = 값). 없으면 "<key> {} 가 겹친다"
+#   refNoun    다른 표가 ref 로 가리킬 때 문구의 이름("zones.csv 에 없는 존 5"). 없으면 id
+#   doc        설명(행 구조체·표 클래스 주석)
+#   testDefault  C++ LoadFromText 에서 이 표를 빼면 쓰는 csv(name = 상수 이름 k<name>, text). 뒤의 표도 모두 있어야 한다
+#   cpp / cs   false = 그 언어에 만들지 않는다. 맵이면:
+#     row      행 구조체 이름(C# 은 Outer.Inner 면 static partial class Outer 안)
+#     spec     공개 타입(사람 코드 타입, 행에서 OnLoaded·PostLoad 가 만든다). C++ 은 {type, key}(key = 그 타입의 키 필드), C# 은 타입 이름
+#     hooks    사람 코드가 구현할 것: onLoaded(Load 끝, 표 안 검사·spec 만들기), postLoad(C++ 만 선언, GameData::PostLoad 가 부른다)
+#   columns    열 목록(적은 순서 = 행 필드 순서 = 읽는 순서)
+#
+# 열 하나(columns):
+#   name       csv 열 이름
+#   type       int8·uint8·int16·uint16·int32·uint32·int64·float·string, id(ids.yml), 열거형 이름, list<정수|id>(| 로 구분)
+#   doc        설명
+#   cpp / cs   필드 이름(없으면 C++ camel, C# Pascal) / false = 그 언어는 이 열을 읽지 않는다
+#   min / max  범위(숫자 또는 Schema 상수 이름). list 는 항목 범위. 정수·id 는 없으면 밑 타입 범위
+#   minCount / maxCount  list 개수(숫자 또는 상수 이름)
+#   unique     list 안 같은 값 금지
+#   label      문구의 이름("모르는 <label>", "<label> 4 가 두 번 있다"). 없으면 열 이름
+#   names      열거형 글자: snake(기본, ReflectKill → reflect_kill) / exact(값 이름 그대로) / number(숫자, 값 목록 안이어야 한다)
+#   default    열이 없을 때의 값(옛 표·테스트). 없으면 열이 있어야 한다
+#   empty      칸이 비었을 때의 값. 없으면 빈 칸은 형식 오류
+#   optional   true = 열이 없거나 칸이 비면 값 없음(C++ std::optional, C# T?)
+#   with       같이 쓰는 선택 열(x·y). 파일에 둘 중 하나만 있으면 오류, 한 줄에서 하나라도 적으면 둘 다 있어야 한다
+#   ref        다른 표 이름. 값이 그 표의 키에 있어야 한다(GameData 가 PostLoad 전에 본다)
+#   none       ref 에서 "없음" 값(이 값이면 찾지 않는다)
+
+cppIncludes:
+  - App/ZoneDef.h
+  - Data/ZoneSpawnList.h
+  - Monster/MonsterAiComponent.h
+  - Player/ClassSpec.h
+  - Player/LevelSpec.h
+
+tables:
+  - name: zones
+    csv: zones.csv
+    table: ZoneTable
+    key: id
+    keyDup: 존 {} 이 겹친다
+    refNoun: 존
+    doc: |
+      존 배치. 격자 칸(column·row, 행 0 이 위쪽 = y 가 큰 쪽)과 한 변 길이. 실행 인자의 담당 존 목록과 spawns.csv 의 zone 이 이 id 다.
+      표 안 검사(OnLoaded): 같은 칸에 두 존, 존마다 다른 한 변, 시야 칸의 배수가 아닌 한 변, 빈 표, 격자의 빈 칸.
+    cpp:
+      row: ZoneRow
+      spec: { type: ZoneDef, key: zoneId }
+      hooks: [onLoaded]
+    cs:
+      row: ZoneLayout.Zone
+      hooks: [onLoaded]
+    columns:
+      - name: id
+        type: ZoneId
+        min: 1
+        max: 10000
+        doc: 1부터(0 = 존 없음 예약값)
+      - name: key
+        type: string
+        cpp: false
+        cs: false
+        doc: 코드의 이름(사람이 읽는 표시). 지금은 어느 쪽도 읽지 않는다
+      - name: name
+        type: string
+        cpp: false
+        doc: 화면 이름(클라이언트 HUD·지도)
+      - name: column
+        type: int32
+        min: 0
+        max: 63
+        doc: 격자의 열(0부터, 왼쪽이 0)
+      - name: row
+        type: int32
+        min: 0
+        max: 63
+        doc: 격자의 행(0부터, 위쪽이 0)
+      - name: size
+        type: float
+        min: AoiCellSize
+        max: 10000
+        doc: 한 변 길이(월드 단위). 모든 존이 같고 시야 칸의 배수
+
+  - name: monsters
+    csv: monsters.csv
+    table: MonsterTable
+    key: id
+    doc: |
+      몬스터 종류. id 는 출현 통지의 variant 로 가고 클라이언트가 같은 id 로 이름·모델·키를 고른다.
+      서버 공개 타입은 MonsterSpec(PostLoad 가 area_skill 을 skills.csv 수치로 채운다), 클라이언트는 행 MonsterLook 그대로.
+    cpp:
+      row: MonsterRow
+      spec: { type: MonsterSpec, key: templateId }
+      hooks: [onLoaded, postLoad]
+    cs:
+      row: MonsterLook
+    columns:
+      - name: id
+        type: uint8
+        min: 1
+        max: 255
+        doc: 출현 통지 variant(지우거나 다른 종류에 다시 쓰지 않는다)
+      - name: key
+        type: string
+        cpp: false
+        cs: false
+        doc: 로그용 이름. 지금은 어느 쪽도 읽지 않는다
+      - name: name
+        type: string
+        cpp: false
+        doc: 화면 이름
+      - name: model
+        type: string
+        cpp: false
+        doc: Client/Assets/Models/<model>.glb (클라이언트가 파일이 있나 본다)
+      - name: height
+        type: float
+        cpp: false
+        min: 0.1
+        max: 20
+        doc: 화면 키(이름표 높이)
+      - name: hp
+        type: int32
+        cs: false
+        min: 1
+        max: 100000
+      - name: speed
+        type: float
+        cs: false
+        min: 0.1
+        max: 100
+        doc: 이동 속도(단위/초, 플레이어 30)
+      - name: aggro
+        type: float
+        cs: false
+        min: 0
+        max: 100
+        doc: 쫓기 시작하는 거리
+      - name: leash
+        type: float
+        cs: false
+        min: 1
+        max: 500
+        doc: 집에서 이만큼 멀어지면 돌아간다
+      - name: range
+        type: float
+        cs: false
+        min: 0.5
+        max: 100
+        doc: 기본 공격 사거리
+      - name: cooldown_ms
+        type: int64
+        cs: false
+        min: 50
+        max: 60000
+      - name: damage
+        type: int32
+        cs: false
+        min: 0
+        max: 100000
+      - name: gold
+        type: int32
+        cs: false
+        min: 0
+        max: 1000000
+        doc: 죽으면 늘 떨어뜨리는 골드
+      - name: drop_item
+        type: EItemType
+        cs: false
+        names: exact
+        empty: None
+        label: 아이템
+        doc: 확률로 떨어뜨리는 아이템(빈 칸 = None)
+      - name: ai
+        type: EMonsterAi
+        default: Melee
+        doc: 행동 트리(열이 없는 옛 표는 melee). 봇은 dummy 를 때리지 않는다
+      - name: area_skill
+        type: SkillId
+        cs: false
+        min: 0
+        max: 254
+        default: 0
+        doc: 광역 기술(skills.csv id, 0 = 없음). ref 를 걸지 않는다 -- "있나"와 "자기 둘레 원인가"를 PostLoad 가 한 문구로 같이 본다(boss 는 있어야 한다, OnLoaded)
+      - name: exp
+        type: int32
+        cs: false
+        min: 0
+        max: 1000000
+        default: 0
+        doc: 처치한 플레이어가 받는 경험치(열이 없으면 0)
+
+  - name: spawns
+    csv: spawns.csv
+    table: SpawnTable
+    doc: |
+      존마다 세울 몬스터(서버만). 공개 타입은 존마다 모은 ZoneSpawnList(PostLoad 가 세울 순서·자리를 만든다).
+      표 안 검사(OnLoaded): radius·respawn_ms 는 x·y 줄만, x·y 줄의 count 가 2 이상이면 radius 필수, count 1 이면 radius 금지.
+    cpp:
+      row: SpawnRow
+      spec: { type: ZoneSpawnList, key: zoneId }
+      hooks: [onLoaded, postLoad]
+    cs: false
+    columns:
+      - name: zone
+        type: ZoneId
+        min: 1
+        max: 10000
+        ref: zones
+      - name: monster
+        type: uint8
+        min: 1
+        max: 255
+        ref: monsters
+      - name: count
+        type: int32
+        min: 1
+        max: 64
+        doc: 세울 수(존 하나 합계도 64 까지 -- PostLoad)
+      - name: x
+        type: float
+        min: 0
+        max: 100000
+        optional: true
+        with: y
+        label: 자리
+        doc: 정해진 자리(존 왼쪽 아래에서 잰 거리). 비우면 격자 배치
+      - name: y
+        type: float
+        min: 0
+        max: 100000
+        optional: true
+        with: x
+        label: 자리
+      - name: radius
+        type: float
+        min: 0
+        max: 100
+        optional: true
+        doc: x·y 줄에서 count 가 2 이상이면 그 둘레 원 위에 고르게(몰이 스폰)
+      - name: respawn_ms
+        type: int32
+        min: 0
+        max: 600000
+        optional: true
+        doc: x·y 줄만. 그 자리가 다시 서기까지(비우면 기본 5초)
+
+  - name: classes
+    csv: classes.csv
+    table: ClassTable
+    key: id
+    doc: |
+      직업. id 는 Common::ECharacterClass 값(DB players.class_id·로그인 패킷·플레이어 출현 variant).
+      표 안 검사(OnLoaded): key 가 코드의 직업 이름과 맞나, 코드의 직업이 전부 있나. 표 사이(PostLoad): 첫 기술(기본 공격)은 self 금지, 기술 수치 채우기.
+    cpp:
+      row: ClassRow
+      spec: { type: ClassSpec, key: classId }
+      hooks: [onLoaded, postLoad]
+    cs:
+      row: ClassSpec
+      hooks: [onLoaded]
+    columns:
+      - name: id
+        type: ECharacterClass
+        names: number
+        min: 1
+        max: 255
+        label: 직업 id
+      - name: key
+        type: string
+        doc: 코드의 직업 이름(knight·mage). id 와 어긋나면 뜨지 않는다
+      - name: name
+        type: string
+        cpp: false
+        doc: 화면 이름
+      - name: model
+        type: string
+        cpp: false
+        doc: 캐릭터 모델 Client/Assets/Models/<model>.glb
+      - name: hp
+        type: int32
+        cs: MaxHp
+        min: 1
+        max: 100000
+        doc: 최대 HP
+      - name: move_speed
+        type: float
+        min: 1
+        max: MaxPlayerMoveSpeed
+        doc: 이동 속도(단위/초). 상한은 경계 너머 사거리 여유의 전제
+      - name: skills
+        type: list<SkillId>
+        cs: SkillIds
+        min: 1
+        max: 254
+        minCount: 1
+        maxCount: MaxClassSkills
+        unique: true
+        ref: skills
+        label: 기술
+        doc: 이 직업의 기술(skills.csv id, | 로 1~4개). 첫 번째가 기본 공격, 단축키 1·2·3·4 순서
+
+  - name: skills
+    csv: skills.csv
+    table: SkillTable
+    key: id
+    refNoun: 기술
+    doc: |
+      기술. id 는 공격 요청·결과 통지에 실린다(255 는 몬스터 기본 공격 예약 -- 1~254).
+      표 안 검사(OnLoaded): 모양마다 맞는 열 조합·닿는 곳 상한(ValidateSkill / SkillTable.Validate) 뒤 공개 타입 SkillSpec 을 만든다.
+    cpp:
+      row: SkillRow
+      spec: { type: Common::SkillSpec, key: id }
+      hooks: [onLoaded]
+    cs:
+      row: SkillRow
+      spec: SkillSpec
+      hooks: [onLoaded]
+    columns:
+      - name: id
+        type: SkillId
+        min: 1
+        max: 254
+      - name: key
+        type: string
+        cpp: false
+        doc: 로그 이름
+      - name: name
+        type: string
+        cpp: false
+        doc: 화면 이름
+      - name: shape
+        type: ESkillShape
+        label: 모양
+        doc: single·circle·fan·line·self
+      - name: origin
+        type: ESkillOrigin
+        label: 중심
+        doc: 원의 중심 self·target(single 은 target, fan·line 은 self)
+      - name: range
+        type: float
+        min: 0
+        max: 100
+      - name: size
+        type: float
+        min: 0
+        max: 100
+      - name: angle
+        type: float
+        cpp: angleDeg
+        cs: AngleDeg
+        min: 0
+        max: 360
+        doc: fan 전체 각(도)
+      - name: width
+        type: float
+        min: 0
+        max: 100
+        doc: line 전체 폭
+      - name: cast_ms
+        type: int64
+        cs: CastMs
+        min: 0
+        max: 10000
+      - name: cooldown_ms
+        type: int64
+        min: 50
+        max: 60000
+      - name: damage
+        type: int32
+        min: 0
+        max: 100000
+      - name: projectile_speed
+        type: float
+        min: 0
+        max: 1000
+      - name: max_targets
+        type: uint8
+        min: 1
+        max: 16
+      - name: effect
+        type: ESkillEffect
+        default: None
+        empty: None
+        label: 효과
+        doc: self 기술의 효과(열이 없거나 비면 none)
+      - name: duration_ms
+        type: int64
+        min: 0
+        max: 600000
+        default: 0
+        doc: self 효과의 지속 시간(열이 없으면 0)
+
+  - name: levels
+    csv: levels.csv
+    table: LevelTable
+    key: level
+    keyDup: 레벨 {} 이 겹친다
+    testDefault:
+      name: FlatLevelsCsv
+      text: "level,exp_to_next,hp_pct,attack_pct\n1,0,100,100\n"
+      doc: 레벨이 하나뿐인 levels.csv(레벨 1 이 곧 최대 -- 경험치를 모으지 않는다). 레벨을 보지 않는 테스트의 기본값
+    doc: |
+      레벨(직업 공통 백분율). 표 안 검사(OnLoaded): 1 부터 빈 칸 없이, 레벨 1 은 hp_pct·attack_pct 100, exp_to_next 는 마지막 줄만 0.
+    cpp:
+      row: LevelRow
+      spec: { type: LevelSpec, key: level }
+      hooks: [onLoaded]
+    cs:
+      row: LevelSpec
+      hooks: [onLoaded]
+    columns:
+      - name: level
+        type: uint8
+        min: 1
+        max: 255
+      - name: exp_to_next
+        type: int32
+        min: 0
+        max: 100000000
+        doc: 다음 레벨까지 모을 경험치(0 = 최대 레벨, 마지막 줄만)
+      - name: hp_pct
+        type: int32
+        min: 1
+        max: 10000
+      - name: attack_pct
+        type: int32
+        min: 1
+        max: 10000

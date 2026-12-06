@@ -146,7 +146,7 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
         return {};
     }
 
-    // 한 대상 기술은 평소 한 대상 판정 그대로다(시전이 없다 -- SkillTable::Validate 가 막는다).
+    // 한 대상 기술은 평소 한 대상 판정 그대로다(시전이 없다 -- ValidateSkill(Data/SkillTable) 이 막는다).
     if (!spec.IsArea())
     {
         const auto hit = Request(attacker, targetId, spec.id, spec, now);

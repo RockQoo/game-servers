@@ -4,7 +4,7 @@
 
 #include <map>
 
-#include "Data/ClassTable.h"
+#include "Data/GameData.h"
 #include "Data/SkillTable.h"
 #include "Monster/Monster.h"
 #include "Player/Player.h"

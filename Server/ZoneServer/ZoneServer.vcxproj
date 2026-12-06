@@ -157,13 +157,10 @@ copy /Y "$(RepoRoot)Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Unit\CombatComponent.h" />
     <ClInclude Include="Src\Zone\AoiGrid.h" />
     <ClInclude Include="Src\Data\GameData.h" />
-    <ClInclude Include="Src\Data\ClassTable.h" />
-    <ClInclude Include="Src\Data\LevelTable.h" />
+    <ClInclude Include="Src\Data\Gen\GameData.h" />
+    <ClInclude Include="Src\Data\ZoneSpawnList.h" />
     <ClInclude Include="Src\Data\SkillTable.h" />
     <ClInclude Include="Src\Zone\SkillArea.h" />
-    <ClInclude Include="Src\Data\MonsterTable.h" />
-    <ClInclude Include="Src\Data\SpawnTable.h" />
-    <ClInclude Include="Src\Data\ZoneTable.h" />
     <ClInclude Include="Src\Monster\BehaviorTree.h" />
     <ClInclude Include="Src\Monster\MonsterAiComponent.h" />
     <ClInclude Include="Src\Monster\Monster.h" />
@@ -205,7 +202,8 @@ copy /Y "$(RepoRoot)Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Monster\MonsterAiComponent.cpp" />
     <ClCompile Include="Src\Monster\Monster.cpp" />
     <ClCompile Include="Src\Zone\CombatResolver.cpp" />
-    <ClCompile Include="Src\Data\GameData.cpp" />
+    <ClCompile Include="Src\Data\Gen\GameData.cpp" />
+    <ClCompile Include="Src\Data\PostLoad.cpp" />
     <ClCompile Include="Src\Data\ClassTable.cpp" />
     <ClCompile Include="Src\Data\LevelTable.cpp" />
     <ClCompile Include="Src\Data\SkillTable.cpp" />

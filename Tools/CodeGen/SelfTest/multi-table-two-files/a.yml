@@ -1,0 +1,22 @@
+# expect: a.yml, b.yml: 표(tables)는 yml 파일 하나에만 둔다
+# expect: a.yml: 표(tables)가 있는 yml 에는 다른 항목(enums·consts·ids·structs·packets·csClasses)을 두지 않는다
+# 데이터 테이블은 출력(GameData)이 하나라 yml 하나에만 두고, 그 파일에는 다른 항목을 두지 않는다(그 항목의 출력과 섞이지 않게).
+consts:
+  - name: One
+    type: int32
+    value: 1
+    cs: false
+    doc: 하나
+tables:
+  - name: a
+    csv: a.csv
+    table: ATable
+    key: id
+    cpp:
+      row: ARow
+    cs: false
+    columns:
+      - name: id
+        type: int32
+        min: 1
+        max: 9

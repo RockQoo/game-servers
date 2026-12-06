@@ -4,47 +4,18 @@
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
+// skills.csv 의 사람 코드. 형식·범위·shape·origin·effect(열이 없거나 비면 none)·duration_ms(열이 없으면 0)·id 겹침은 생성된 SkillTable::Load.
+// 서버가 안 쓰는 열(key·name)은 읽지 않는다.
+
 namespace
 {
     [[noreturn]] void Fail(std::string message)
     {
         throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, std::move(message));
     }
-
-    [[nodiscard]] Common::ESkillShape ParseShape(const Core::CsvFile::Row& row)
-    {
-        const auto text = row.Text("shape");
-        if (text == "single") { return Common::ESkillShape::Single; }
-        if (text == "circle") { return Common::ESkillShape::Circle; }
-        if (text == "fan") { return Common::ESkillShape::Fan; }
-        if (text == "line") { return Common::ESkillShape::Line; }
-        if (text == "self") { return Common::ESkillShape::Self; }
-        Fail(std::format("{} 모르는 모양: '{}'(single·circle·fan·line·self)", row.Where("shape"), text));
-    }
-
-    [[nodiscard]] Common::ESkillOrigin ParseOrigin(const Core::CsvFile::Row& row)
-    {
-        const auto text = row.Text("origin");
-        if (text == "self") { return Common::ESkillOrigin::Self; }
-        if (text == "target") { return Common::ESkillOrigin::Target; }
-        Fail(std::format("{} 모르는 중심: '{}'(self·target)", row.Where("origin"), text));
-    }
-
-    // effect 열(자기 효과 기술만). 열이 없는 표(테스트·옛 파일)는 전부 none 이다.
-    [[nodiscard]] Common::ESkillEffect ParseEffect(const Core::CsvFile& file, const Core::CsvFile::Row& row)
-    {
-        if (!file.HasColumn("effect"))
-        {
-            return Common::ESkillEffect::None;
-        }
-        const auto text = row.Text("effect");
-        if (text.empty() || text == "none") { return Common::ESkillEffect::None; }
-        if (text == "reflect_kill") { return Common::ESkillEffect::ReflectKill; }
-        Fail(std::format("{} 모르는 효과: '{}'(none·reflect_kill)", row.Where("effect"), text));
-    }
 }
 
-std::string SkillTable::Validate(const Common::SkillSpec& spec)
+std::string ValidateSkill(const Common::SkillSpec& spec)
 {
     using enum Common::ESkillShape;
     switch (spec.shape)
@@ -104,45 +75,36 @@ std::string SkillTable::Validate(const Common::SkillSpec& spec)
     return {};
 }
 
-void SkillTable::Load(const Core::CsvFile& file)
+// 표 안: 모양마다 맞는 열 조합(ValidateSkill) 뒤 행으로 Common::SkillSpec 을 만든다. 다른 표를 보지 않으므로 PostLoad 가 없다 --
+// 직업(classes.csv skills)·보스(monsters.csv area_skill)가 이 표를 보는 쪽이다(각자의 PostLoad).
+void SkillTable::OnLoaded(const Core::CsvFile&)
 {
-    _skills.reserve(file.Rows().size());
-    for (const auto& row : file.Rows())
+    _specs.reserve(_rows.size());
+    for (const auto [index, row] : std::views::enumerate(_rows))
     {
         const Common::SkillSpec spec{
-            .range = row.Float("range", 0.0f, 100.0f),
-            .cooldownMs = row.Int("cooldown_ms", 50, 60'000),
-            .damage = static_cast<int32_t>(row.Int("damage", 0, 100'000)),
-            // 255 는 몬스터 기본 공격 예약값(Common::kMonsterAttackSkill).
-            .id = Common::SkillId{static_cast<uint8_t>(row.Int("id", 1, Common::kMonsterAttackSkill.Value() - 1))},
-            .shape = ParseShape(row),
-            .origin = ParseOrigin(row),
-            .size = row.Float("size", 0.0f, 100.0f),
-            .angleDeg = row.Float("angle", 0.0f, 360.0f),
-            .width = row.Float("width", 0.0f, 100.0f),
-            .castMs = row.Int("cast_ms", 0, 10'000),
-            .projectileSpeed = row.Float("projectile_speed", 0.0f, 1'000.0f),
-            .maxTargets = static_cast<uint8_t>(row.Int("max_targets", 1, 16)),
-            .effect = ParseEffect(file, row),
-            .durationMs = file.HasColumn("duration_ms") ? row.Int("duration_ms", 0, 600'000) : 0,
+            .range = row.range,
+            .cooldownMs = row.cooldownMs,
+            .damage = row.damage,
+            .id = row.id,
+            .shape = row.shape,
+            .origin = row.origin,
+            .size = row.size,
+            .angleDeg = row.angleDeg,
+            .width = row.width,
+            .castMs = row.castMs,
+            .projectileSpeed = row.projectileSpeed,
+            .maxTargets = row.maxTargets,
+            .effect = row.effect,
+            .durationMs = row.durationMs,
         };
-        if (const auto reason = Validate(spec); !reason.empty())
+        if (const auto reason = ValidateSkill(spec); !reason.empty())
         {
             // 이유의 첫 낱말이 열 이름이다("range ..."). 그 열 자리를 가리킨다.
             const auto column = reason.substr(0, reason.find(' '));
-            Fail(std::format("{} {}", row.Where(column), reason.substr(column.size() + 1)));
+            Fail(std::format("{} {}", Where(static_cast<size_t>(index), column), reason.substr(column.size() + 1)));
         }
-        if (Find(spec.id))
-        {
-            Fail(std::format("{} id {} 가 겹친다", row.Where("id"), spec.id));
-        }
-        _skills.push_back(spec);
+        _specs.push_back(spec);
     }
-    std::ranges::sort(_skills, {}, &Common::SkillSpec::id);
-}
-
-const Common::SkillSpec* SkillTable::Find(const Common::SkillId id) const noexcept
-{
-    const auto found = std::ranges::find(_skills, id, &Common::SkillSpec::id);
-    return found != _skills.end() ? &*found : nullptr;
+    std::ranges::sort(_specs, {}, &Common::SkillSpec::id);
 }

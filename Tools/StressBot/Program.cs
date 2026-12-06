@@ -12,28 +12,19 @@ using StressBot;
 var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-// 존 격자는 서버·클라이언트와 같은 Data/zones.csv 에서 읽는다. 틀리거나 없으면 봇을 띄우지 않는다.
+// 데이터 테이블은 서버·클라이언트와 같은 Data/*.csv 를 같은 검사로 읽는다(GameData, Schema/game-data.yml). 틀리거나 없으면 봇을 띄우지 않는다.
+// 존 격자(ZoneLayout)·직업·기술·레벨이 다 여기서 온다. 모델 파일 검사는 클라이언트만 한다.
 try
 {
-    GameClient.Net.ZoneLayout.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "zones.csv")));
-    GameClient.Net.ZoneLayout.PostLoad();
+    GameClient.Net.GameData.Load(options.DataDir);
 
     // 테스트 몹(ai = dummy)은 때리지 않는다. 죽지 않아 봇이 몰려 계속 때리면 공격 통지가 수십 배로 늘어 부하 모양이 바뀐다
     // (Docs/zone-boundary-combat.html 6절: 받은 바이트 +196%).
-    var monsters = GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "monsters.csv"));
-    Bot.IgnoredMonsterTemplates = monsters.HasColumn("ai")
-        ? monsters.Rows.Where(row => row.Text("ai") == "dummy").Select(row => row.Int("id", 1, 255)).ToHashSet()
-        : [];
+    Bot.IgnoredMonsterTemplates = GameClient.Net.GameData.Instance.GetAll<GameClient.Net.MonsterLook>()
+        .Where(look => look.Ai == GameClient.Net.MonsterAi.Dummy).Select(look => (int)look.Id).ToHashSet();
 
-    // 직업도 같은 Data/classes.csv, 기술은 Data/skills.csv. 봇은 번호대로 번갈아 고른다(짝수 기사, 홀수 마법사).
-    // PostLoad 는 기술 수치만 채운다(모델 파일 검사는 클라이언트만 한다).
-    var skills = GameClient.Net.SkillTable.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "skills.csv")));
-    var classes = GameClient.Net.ClassTable.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "classes.csv")));
-    classes.PostLoad(skills, null);
-    Bot.Classes = classes.Rows.Values.OrderBy(spec => spec.Id).ToList();
-
-    // 레벨 표는 형식만 본다(클라이언트·서버와 같은 검사). 봇은 서버가 보낸 레벨·경험치를 그대로 들고 끝에 합만 찍는다.
-    _ = GameClient.Net.LevelTable.Load(GameClient.Net.CsvTable.Load(Path.Combine(options.DataDir, "levels.csv")));
+    // 직업은 Data/classes.csv(기술 수치는 skills.csv 에서 채운 것). 봇은 번호대로 번갈아 고른다(짝수 기사, 홀수 마법사).
+    Bot.Classes = GameClient.Net.GameData.Instance.ClassTable.All.OrderBy(spec => spec.Id).ToList();
 }
 catch (InvalidDataException ex)
 {

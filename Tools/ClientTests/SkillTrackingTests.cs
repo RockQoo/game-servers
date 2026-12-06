@@ -270,7 +270,7 @@ public sealed class SkillTableTests
         Assert.AreEqual(30.0, reflect.Cooldown);
 
         var classes = ClassTable.Load(CsvTable.Load(Path.Combine(data, "classes.csv")));
-        classes.PostLoad(skills, null);
+        classes.PostLoad(skills);
         foreach (var spec in classes.Rows.Values)
         {
             Assert.HasCount(4, spec.Skills, $"{spec.Name} 기술 4칸");
@@ -350,11 +350,11 @@ public sealed class SkillTableTests
         var skills = SkillTable.Load(CsvTable.Load(Path.Combine(FindDataDir(), "skills.csv")));
         const string header = "id,key,name,model,hp,move_speed,skills\n";
         var bad = ClassTable.Load(CsvTable.Parse(header + "1,knight,기사,knight,150,30,7|1\n2,mage,마법사,mage,90,27,4\n", "classes.csv"));
-        var ex = Assert.ThrowsExactly<InvalidDataException>(() => bad.PostLoad(skills, null));
+        var ex = Assert.ThrowsExactly<InvalidDataException>(() => bad.PostLoad(skills));
         StringAssert.Contains(ex.Message, "classes.csv:2 skills 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: 7");
 
         var good = ClassTable.Load(CsvTable.Parse(header + "1,knight,기사,knight,150,30,1|7\n2,mage,마법사,mage,90,27,4|7\n", "classes.csv"));
-        good.PostLoad(skills, null);
+        good.PostLoad(skills);
         Assert.AreEqual((byte)7, good.Rows[1].Skills[1].Id);
     }
 

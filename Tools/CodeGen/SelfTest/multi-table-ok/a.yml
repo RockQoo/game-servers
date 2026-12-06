@@ -1,0 +1,62 @@
+# expect: ok
+# 데이터 테이블(3단계) 정상 사례: 열 타입(정수·float·문자열·id·열거형 snake/number·list), 상수 범위, default·empty·optional·with,
+# 키 겹침 문구, ref(목록·none·선택 열), 키 없는 표, 한쪽 언어만 쓰는 열·표, testDefault. 생성물의 핵심 줄을 본다.
+# expect-output: Gen/GameData.h contains #include "Server/Common/Gen/A.h"
+# expect-output: Gen/GameData.h contains #include "Data/ThingSpec.h"
+# expect-output: Gen/GameData.h contains using Key = Common::ThingId;
+# expect-output: Gen/GameData.h contains std::optional<float> x{};
+# expect-output: Gen/GameData.h contains std::vector<Common::ThingId> parts{};
+# expect-output: Gen/GameData.h contains static constexpr std::string_view kEmptyTags = "id\n";
+# expect-output: Gen/GameData.h contains const std::string_view tagsCsv = kEmptyTags
+# expect-output: Gen/GameData.h contains [[nodiscard]] const ThingSpec* Find(const ThingSpec::Key key) const noexcept;
+# expect-output: Gen/GameData.h contains void PostLoad(const GameData& data);
+# expect-output: Gen/GameData.h contains class PlaceTable final
+# expect-output: Gen/GameData.cpp contains Fail(std::format("{} 물건 {} 이 겹친다", line.Where("id"), row.id.Value()));
+# expect-output: Gen/GameData.cpp contains if (text == "big_red") { return Common::EColor::BigRed; }
+# expect-output: Gen/GameData.cpp contains Fail(std::format("{} 모르는 색: '{}'(none·big_red)", line.Where("color"), text));
+# expect-output: Gen/GameData.cpp contains Fail(std::format("{} 코드에 없는 단계 {}(Common::EColor 에 먼저 더한다)", line.Where("stage"), value));
+# expect-output: Gen/GameData.cpp contains row.color = !file.HasColumn("color") ? Common::EColor::None : line.Text("color").empty() ? Common::EColor::None : ReadThingsColor(line);
+# expect-output: Gen/GameData.cpp contains row.weight = line.Float("weight", 0.5f, Common::kMaxWeight);
+# expect-output: Gen/GameData.cpp contains Fail(std::format("{} 부품 id 가 아니다: '{}'({}~{} 를 | 로 구분)", line.Where("parts"), text, 1, 200));
+# expect-output: Gen/GameData.cpp contains Fail(std::format("{} 부품은 {}~{}개다: {}개", line.Where("parts"), 1, static_cast<int64_t>(Common::kMaxParts), items.size()));
+# expect-output: Gen/GameData.cpp contains Fail(std::format("{} 자리 열은 x·y 를 같이 둔다(하나만 있다)", file.Name()));
+# expect-output: Gen/GameData.cpp contains row.x = OptionalText(file, line, "x").empty() && OptionalText(file, line, "y").empty() ? std::optional<float>{} : std::optional<float>{line.Float("x", 0.0f, 100.0f)};
+# expect-output: Gen/GameData.cpp contains Fail(std::format("{} things.csv 에 없는 물건 {}", _things.Where(index, "parts"), item.Value()));
+# expect-output: Gen/GameData.cpp contains if (row.best.Value() != 0 && _things.FindRow(row.best) == nullptr)
+# expect-output: Gen/GameData.cpp contains if (row.thing.has_value() && _things.FindRow(*row.thing) == nullptr)
+# expect-output: Gen/GameData.cpp contains data->_places.Load(places);
+# expect-output: Gen/GameData.cs contains public readonly partial record struct ThingRow(
+# expect-output: Gen/GameData.cs contains throw new InvalidDataException($"{line.Where("id")} 물건 {row.Id} 이 겹친다");
+# expect-output: Gen/GameData.cs contains throw new InvalidDataException($"{ThingTable.Where(index, "parts")} things.csv 에 없는 물건 {item}");
+# expect-output: Gen/GameData.cs contains throw new InvalidDataException($"{line.Where("parts")} 부품은 1~{K.MaxParts}개다: {items.Count}개");
+# expect-output: Gen/GameData.cs not-contains Weight
+# expect-output: Gen/GameData.cs not-contains PlaceTable
+csClasses:
+  K: static
+ids:
+  - name: ThingId
+    type: uint8
+    doc: 물건
+enums:
+  - name: EColor
+    cs: Color
+    type: uint8
+    doc: 색
+    values:
+      - name: None
+        value: 0
+        doc: 없음
+      - name: BigRed
+        value: 1
+        doc: 큰 빨강
+consts:
+  - name: MaxWeight
+    type: float
+    value: 50.0
+    cs: false
+    doc: 무게 상한
+  - name: MaxParts
+    type: int32
+    value: 3
+    cs: K
+    doc: 부품 수 상한

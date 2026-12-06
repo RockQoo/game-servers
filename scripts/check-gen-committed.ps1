@@ -8,7 +8,7 @@ param([string]$Root = (Split-Path -Parent $PSScriptRoot))
 
 $ErrorActionPreference = 'Continue'
 Set-Location $Root
-$genDirs = @('Server/Common/Gen', 'Client/Scripts/Net/Gen', 'Server/ZoneServer/Tests/Gen', 'Tools/ClientTests/Gen')
+$genDirs = @('Server/Common/Gen', 'Client/Scripts/Net/Gen', 'Server/ZoneServer/Tests/Gen', 'Tools/ClientTests/Gen', 'Server/ZoneServer/Src/Data/Gen')
 $paths = $genDirs + @('Schema', 'Tools/CodeGen')
 $null = & git rev-parse --is-inside-work-tree 2>$null
 if ($LASTEXITCODE -ne 0 -or -not (& git ls-files -- $genDirs)) {
