@@ -55,12 +55,15 @@
     <ClCompile Include="SkillTest.cpp" />
     <ClCompile Include="UnitComponentTest.cpp" />
     <ClCompile Include="ZoneFlowTest.cpp" />
+    <!-- 언어 간 바이트 테스트(CodeGen 생성, 원본 Schema/*.yml). 와일드카드라 yml 이 늘어도 여기는 그대로다. -->
+    <ClCompile Include="Gen\*.cpp" />
     <!-- 존 소스 전체. main 은 테스트의 main 과 겹치고, pch.cpp 는 pch 를 만드는 빈 파일이라 뺀다. -->
     <ClCompile Include="$(ServerSrcDir)**\*.cpp" Exclude="$(ServerSrcDir)main.cpp;$(ServerSrcDir)pch.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestUnitOfWork.h" />
     <ClInclude Include="TestClasses.h" />
+    <ClInclude Include="WireBytesCheck.h" />
     <ClInclude Include="$(RepoRoot)Server\Tests\SessionTap.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

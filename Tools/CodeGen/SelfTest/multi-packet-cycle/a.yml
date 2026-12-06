@@ -1,0 +1,6 @@
+# expect: a.yml: 파일끼리 타입 참조가 돈다(A -> B -> A)
+structs:
+  - name: First
+    cs: false
+    fields:
+      - { name: x, type: Second }

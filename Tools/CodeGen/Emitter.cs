@@ -10,7 +10,7 @@ public sealed record Target(string Dir, string Namespace);
 /// yml 파일 하나 → 언어마다 파일 하나(packet.yml → C++ <c>Gen/Packet.h</c>, C# <c>Gen/Packet.cs</c>). 출력은 결정적이다: yml 순서 그대로, 시각·절대 경로 같은
 /// 실행마다 바뀌는 값을 넣지 않는다. 줄끝은 CRLF(.gitattributes 가 Gen 폴더를 eol=crlf 로 고정), UTF-8 BOM 없음.
 /// </summary>
-public static class Emitter
+public static partial class Emitter
 {
     public const string NewLine = "\r\n";
 
@@ -23,7 +23,7 @@ public static class Emitter
     /// <param name="constFiles">상수 이름 → 그 상수가 있는 yml 의 출력 이름(다른 파일 상수를 float 식에서 쓰면 그 헤더를 include 한다).</param>
     /// <param name="intValues">정수 상수 이름 → 값(<see cref="Validator.Validate"/>). 정수 식은 이 값을 리터럴로 내고 식은 주석으로 단다.</param>
     public static string Cpp(SchemaFile file, Target target, IReadOnlyDictionary<string, string> constFiles,
-                             IReadOnlyDictionary<string, long> intValues)
+                             IReadOnlyDictionary<string, long> intValues, WireModel wire)
     {
         var w = new Writer();
         w.Raw(Header(file));
@@ -31,14 +31,19 @@ public static class Emitter
         w.Line();
 
         var consts = file.Consts.Where(c => c.Cpp).ToList();
+        var std = new SortedSet<string>(StringComparer.Ordinal) { "cstdint" };
         if (consts.Any(c => c.Type.IsSize))
         {
-            w.Line("#include <cstddef>");
+            std.Add("cstddef");
         }
 
-        w.Line("#include <cstdint>");
-
         var includes = new SortedSet<string>(file.CppIncludes, StringComparer.Ordinal);
+        CppWireIncludes(file, target, wire, std, includes);
+        foreach (var header in std)
+        {
+            w.Line($"#include <{header}>");
+        }
+
         // 정수 식은 값이 리터럴로 나가 다른 헤더가 필요 없다(주석의 이름은 참고용).
         foreach (var def in consts.Where(c => c.Expr is not null && !c.Type.IsInteger))
         {
@@ -73,6 +78,10 @@ public static class Emitter
 
             first = false;
             CppEnum(w, def);
+            if (def.CppNameTable)
+            {
+                CppNameTable(w, def);
+            }
         }
 
         foreach (var def in consts)
@@ -91,6 +100,7 @@ public static class Emitter
                 : $"inline constexpr {type} {def.CppName}{{{value}}};") + note);
         }
 
+        CppWire(w, file, wire, first);
         w.Line("}");
 
         var usings = file.Enums.Where(e => e.CppGlobalUsing).ToList();
@@ -154,7 +164,7 @@ public static class Emitter
     // ---- C# ----
 
     public static string Cs(SchemaFile file, Target target, IReadOnlyDictionary<string, CsClassDef> classes,
-                            IReadOnlyDictionary<string, ConstDef> allConsts, IReadOnlyDictionary<string, long> intValues)
+                            IReadOnlyDictionary<string, ConstDef> allConsts, IReadOnlyDictionary<string, long> intValues, WireModel wire)
     {
         var w = new Writer();
         w.Raw(Header(file));
@@ -201,6 +211,7 @@ public static class Emitter
             w.Line("}");
         }
 
+        any |= CsWire(w, file, wire);
         return any ? w.ToString() : "";
     }
 

@@ -34,7 +34,7 @@ public sealed record GroupDef(string? Name, string? Doc, (long Min, long Max)? R
 
 public sealed record EnumDef(
     string Name, string? CsName, bool CsConsts, TypeInfo Type, bool CppGlobalUsing, string? Doc,
-    List<(long Value, string Where)> Reserved, List<GroupDef> Groups, string Where)
+    List<(long Value, string Where)> Reserved, List<GroupDef> Groups, string Where, bool CppNameTable = false)
 {
     public IEnumerable<ValueDef> Values => Groups.SelectMany(group => group.Values);
 }
@@ -50,10 +50,38 @@ public sealed record ConstDef(
 
 public sealed record CsClassDef(string Name, bool IsStatic, string? Doc, string Where);
 
+/// <summary>타입 있는 id(C++ <c>Core::StrongId</c>). C# 에는 밑 타입 그대로 나간다(따로 만들지 않는다).</summary>
+public sealed record IdDef(string Name, TypeInfo Type, string? Doc, string Where);
+
+/// <summary>
+/// 구조체·패킷의 필드 하나. <see cref="TypeText"/>는 yml 에 적은 그대로(int32·string·bytes·id·enum·구조체 이름·list&lt;T&gt;)이고
+/// 뜻은 <see cref="WireModel"/>이 푼다. <see cref="Max"/>는 목록 개수 상한(이름 <see cref="MaxName"/>을 주면 상수로도 나간다).
+/// </summary>
+public sealed record FieldDef(
+    string Name, string TypeText, string? Doc, long? Max, string? MaxName, string? MaxDoc, string? Default, string Where, string TypeWhere);
+
+/// <summary>
+/// 직렬화 구조체 하나(<c>SERIALIZE_FIELDS</c>). <see cref="IsPacket"/>면 <see cref="Ids"/>(PacketId 열거자 이름)가 있고 kPacketId 를 갖는다.
+/// id 가 여럿이면 C++ 은 <c>template &lt;PacketId&gt;</c> 하나 + id 마다 using(<see cref="Template"/>).
+/// </summary>
+public sealed record StructDef(
+    string Name, string? CsName, bool IsPacket, List<(string Name, string Where)> Ids, bool Template, string? Doc,
+    List<FieldDef> Fields, bool CppEquality, string? CppValidBy, string Where);
+
 /// <summary>yml 파일 하나. 출력 파일 이름은 <see cref="OutputName"/>(파일 이름을 PascalCase 로: packet.yml → Packet).</summary>
 public sealed record SchemaFile(
     string RelPath, string OutputName, List<EnumDef> Enums, List<ConstDef> Consts,
-    List<string> CppIncludes, List<CsClassDef> CsClasses);
+    List<string> CppIncludes, List<CsClassDef> CsClasses)
+{
+    public List<IdDef> Ids { get; } = [];
+
+    /// <summary>패킷이 아닌 구조체(패킷 필드로 쓰는 데이터). yml 순서 그대로, 패킷보다 먼저 나간다.</summary>
+    public List<StructDef> Structs { get; } = [];
+
+    public List<StructDef> Packets { get; } = [];
+
+    public IEnumerable<StructDef> AllStructs => Structs.Concat(Packets);
+}
 
 /// <summary>
 /// yml 을 읽어 <see cref="SchemaFile"/>로 만든다. 모양(모르는 키, 빠진 키, 숫자 형식)만 보고 값끼리의 검사는 <see cref="Validator"/>가 한다.
@@ -80,7 +108,7 @@ public static class SchemaLoader
         }
 
         var ctx = new Ctx(relPath);
-        ctx.Keys(root, "enums", "consts", "cppIncludes", "csClasses");
+        ctx.Keys(root, "enums", "consts", "cppIncludes", "csClasses", "ids", "structs", "packets");
         var file = new SchemaFile(relPath, OutputName(relPath), [], [], [], []);
 
         if (ctx.Opt(root, "enums") is { } enums)
@@ -96,6 +124,39 @@ public static class SchemaLoader
             foreach (var node in ctx.Seq(consts))
             {
                 file.Consts.Add(LoadConst(ctx, ctx.Map(node)));
+            }
+        }
+
+        if (ctx.Opt(root, "ids") is { } ids)
+        {
+            foreach (var node in ctx.Seq(ids))
+            {
+                var map = ctx.Map(node);
+                ctx.Keys(map, "name", "type", "doc");
+                var name = ctx.Str(ctx.Req(map, "name"));
+                var type = ctx.Type(ctx.Req(map, "type"));
+                if (!type.IsInteger || type.IsSize)
+                {
+                    throw new SchemaException(ctx.At(map), $"{name}: id 밑 타입은 정수(int8~int64)여야 한다({type.Name})");
+                }
+
+                file.Ids.Add(new IdDef(name, type, ctx.OptStr(map, "doc"), ctx.At(map)));
+            }
+        }
+
+        if (ctx.Opt(root, "structs") is { } structs)
+        {
+            foreach (var node in ctx.Seq(structs))
+            {
+                file.Structs.Add(LoadStruct(ctx, ctx.Map(node), packet: false));
+            }
+        }
+
+        if (ctx.Opt(root, "packets") is { } packets)
+        {
+            foreach (var node in ctx.Seq(packets))
+            {
+                file.Packets.Add(LoadStruct(ctx, ctx.Map(node), packet: true));
             }
         }
 
@@ -143,7 +204,7 @@ public static class SchemaLoader
 
     private static EnumDef LoadEnum(Ctx ctx, YamlMappingNode map)
     {
-        ctx.Keys(map, "name", "cs", "csConsts", "type", "cppGlobalUsing", "doc", "reserved", "groups", "values");
+        ctx.Keys(map, "name", "cs", "csConsts", "type", "cppGlobalUsing", "cppNameTable", "doc", "reserved", "groups", "values");
         var name = ctx.Str(ctx.Req(map, "name"));
         var where = ctx.At(map);
         var type = ctx.Type(ctx.Req(map, "type"));
@@ -194,7 +255,67 @@ public static class SchemaLoader
         }
 
         return new EnumDef(name, csName, ctx.OptBool(map, "csConsts", false), type, ctx.OptBool(map, "cppGlobalUsing", false),
-            ctx.OptStr(map, "doc"), reserved, groups, where);
+            ctx.OptStr(map, "doc"), reserved, groups, where, ctx.OptBool(map, "cppNameTable", false));
+    }
+
+    // 구조체·패킷 하나. 모양만 보고(키·형식), 타입 이름 풀기와 값 검사는 WireModel 이 한다.
+    private static StructDef LoadStruct(Ctx ctx, YamlMappingNode map, bool packet)
+    {
+        if (packet)
+        {
+            ctx.Keys(map, "name", "id", "ids", "cs", "doc", "fields");
+        }
+        else
+        {
+            ctx.Keys(map, "name", "cs", "doc", "fields", "cppEquality", "cppValidBy");
+        }
+
+        var name = ctx.Str(ctx.Req(map, "name"));
+        var where = ctx.At(map);
+        var csName = ctx.CsTarget(map, name) is { } target ? (target == "true" ? name : target) : null;
+        var ids = new List<(string, string)>();
+        var template = false;
+        if (packet)
+        {
+            var idNode = ctx.Opt(map, "id");
+            var idsNode = ctx.Opt(map, "ids");
+            if (idNode is not null && idsNode is not null)
+            {
+                throw new SchemaException(where, $"{name}: id 와 ids 중 하나만 쓴다");
+            }
+
+            if (idsNode is not null)
+            {
+                ids.AddRange(ctx.Seq(idsNode).Select(node => (ctx.Str(node), ctx.At(node))));
+                template = true;
+                if (ids.Count < 2)
+                {
+                    throw new SchemaException(ctx.At(idsNode), $"{name}: ids 는 두 개 이상이다(하나면 id)");
+                }
+            }
+            else
+            {
+                ids.Add(idNode is null ? (name, where) : (ctx.Str(idNode), ctx.At(idNode)));
+            }
+        }
+
+        var fields = new List<FieldDef>();
+        if (ctx.Opt(map, "fields") is { } fieldsNode)
+        {
+            foreach (var item in ctx.Seq(fieldsNode))
+            {
+                var fieldMap = ctx.Map(item);
+                ctx.Keys(fieldMap, "name", "type", "doc", "max", "maxName", "maxDoc", "default");
+                var typeNode = ctx.Req(fieldMap, "type");
+                long? max = ctx.Opt(fieldMap, "max") is { } maxNode ? ctx.Int(maxNode).Value : null;
+                fields.Add(new FieldDef(ctx.Str(ctx.Req(fieldMap, "name")), ctx.Str(typeNode).Replace(" ", ""), ctx.OptStr(fieldMap, "doc"),
+                    max, ctx.OptStr(fieldMap, "maxName"), ctx.OptStr(fieldMap, "maxDoc"), ctx.OptStr(fieldMap, "default"),
+                    ctx.At(fieldMap), ctx.At(typeNode)));
+            }
+        }
+
+        return new StructDef(name, csName, packet, ids, template, ctx.OptStr(map, "doc"), fields,
+            !packet && ctx.OptBool(map, "cppEquality", false), packet ? null : ctx.OptStr(map, "cppValidBy"), where);
     }
 
     private static List<ValueDef> LoadValues(Ctx ctx, YamlNode node)

@@ -1,7 +1,8 @@
 using System.Text;
 using CodeGen;
 
-// Schema/*.yml → Server/Common/Gen/*.h(C++), Client/Scripts/Net/Gen/*.cs(C#).
+// Schema/*.yml → Server/Common/Gen/*.h(C++), Client/Scripts/Net/Gen/*.cs(C#, 패킷은 client 에 보이는 것만),
+//   패킷이 있는 yml 은 바이트 테스트도: Server/ZoneServer/Tests/Gen/<이름>BytesTest.cpp(ZoneTests), Tools/ClientTests/Gen/<이름>BytesTests.cs.
 //   (인자 없음)   만든다. Gen 폴더에 원본에 없는 파일은 지우고, 내용이 바뀐 파일만 다시 쓴다(안 바뀐 헤더는 시각도 그대로라
 //                 C++ 이 통째로 다시 빌드되지 않는다). 결과는 "폴더를 비우고 다시 쓴 것"과 같다.
 //   --check       쓰지 않고, 지금 Gen 폴더가 다시 만든 결과와 바이트까지 같은지만 본다(QA). 다르면 종료 코드 1
@@ -25,6 +26,8 @@ var targets = new Dictionary<string, Target>
 {
     ["cpp"] = new("Server/Common/Gen", "Common"),
     ["cs"] = new("Client/Scripts/Net/Gen", "GameClient.Net"),
+    ["cppTest"] = new("Server/ZoneServer/Tests/Gen", "Common"),
+    ["csTest"] = new("Tools/ClientTests/Gen", "ClientTests"),
 };
 
 if (selfTest)
@@ -87,7 +90,7 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
         errors.Add($"{string.Join(", ", group.Select(f => f.RelPath))}: 출력 파일 이름({group.Key})이 겹친다");
     }
 
-    errors.AddRange(Validator.Validate(files, out var intValues));
+    errors.AddRange(Validator.Validate(files, out var intValues, out var wire));
     if (errors.Count > 0)
     {
         return (outputs, errors);
@@ -112,15 +115,26 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
 
     foreach (var file in files)
     {
-        if (file.Enums.Count > 0 || file.Consts.Any(c => c.Cpp))
+        if (file.Enums.Count > 0 || file.Consts.Any(c => c.Cpp) || file.Ids.Count > 0 || file.AllStructs.Any())
         {
-            outputs[$"{targets["cpp"].Dir}/{file.OutputName}.h"] = Emitter.Cpp(file, targets["cpp"], constFiles, intValues);
+            outputs[$"{targets["cpp"].Dir}/{file.OutputName}.h"] = Emitter.Cpp(file, targets["cpp"], constFiles, intValues, wire);
         }
 
-        var cs = Emitter.Cs(file, targets["cs"], classes, allConsts, intValues);
+        var cs = Emitter.Cs(file, targets["cs"], classes, allConsts, intValues, wire);
         if (cs.Length > 0)
         {
             outputs[$"{targets["cs"].Dir}/{file.OutputName}.cs"] = cs;
+        }
+
+        // 언어 간 바이트 테스트: 구조체·패킷마다 생성기가 고른 샘플 값과 그 기대 바이트(C++ gtest, C# MSTest).
+        if (file.AllStructs.Any())
+        {
+            outputs[$"{targets["cppTest"].Dir}/{file.OutputName}BytesTest.cpp"] = WireTests.Cpp(file, targets["cpp"], wire);
+        }
+
+        if (file.AllStructs.Any(s => s.CsName is not null))
+        {
+            outputs[$"{targets["csTest"].Dir}/{file.OutputName}BytesTests.cs"] = WireTests.Cs(file, wire);
         }
     }
 
@@ -240,7 +254,10 @@ static int RunSelfTest(string root)
         .OrderBy(c => c.Name, StringComparer.Ordinal)
         .ToList();
     var failed = 0;
-    var targets = new Dictionary<string, Target> { ["cpp"] = new("Gen", "Common"), ["cs"] = new("Gen", "Test") };
+    var targets = new Dictionary<string, Target>
+    {
+        ["cpp"] = new("Gen", "Common"), ["cs"] = new("Gen", "Test"), ["cppTest"] = new("Gen", "Common"), ["csTest"] = new("Gen", "Test"),
+    };
     foreach (var (name, files) in cases)
     {
         var problems = SelfTestCase(root, files, targets);

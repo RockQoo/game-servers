@@ -213,7 +213,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 {
                     foreach (var move in moves)
                     {
-                        OnMoveNotify(move.UnitId, move.X, move.Y);
+                        OnMoveNotify(move.UnitId, move.Position.X, move.Position.Y);
                     }
                 }
 
@@ -222,7 +222,10 @@ public partial class WorldScreen : Node, IPacketScreen
             case PacketId.Z2CUnitAppear:
                 if (Packets.TryReadUnitAppear(packet.Body, out var units))
                 {
-                    units.ForEach(OnUnitAppear);
+                    foreach (var unit in units)
+                    {
+                        OnUnitAppear(unit);
+                    }
                 }
 
                 break;
@@ -230,22 +233,25 @@ public partial class WorldScreen : Node, IPacketScreen
             case PacketId.Z2CUnitDisappear:
                 if (Packets.TryReadUnitDisappear(packet.Body, out var gone))
                 {
-                    gone.ForEach(OnUnitDisappear);
+                    foreach (var unitId in gone)
+                    {
+                        OnUnitDisappear(unitId);
+                    }
                 }
 
                 break;
 
             case PacketId.Z2CAttackNotify:
-                if (Packets.TryReadAttack(packet.Body, out var attacker, out var target, out var damage, out var targetHp))
+                if (Packets.Z2CAttackNotify.TryRead(packet.Body, out var attack))
                 {
-                    var hasPositions = Packets.TryReadAttackPositions(packet.Body, out var skill, out var attackerAt, out var targetAt);
-                    OnAttack(attacker, target, damage, targetHp, skill, hasPositions ? (attackerAt, targetAt) : null);
+                    OnAttack(attack.Attacker, attack.Target, attack.Damage, attack.TargetHp, attack.Skill,
+                        ((attack.AttackerAt.X, attack.AttackerAt.Y), (attack.TargetAt.X, attack.TargetAt.Y)));
                 }
 
                 break;
 
             case PacketId.Z2CSkillNotify:
-                if (Packets.TryReadSkillNotify(packet.Body, out var skillNotify))
+                if (Packets.Z2CSkillNotify.TryRead(packet.Body, out var skillNotify))
                 {
                     OnSkillNotify(skillNotify);
                 }
@@ -416,8 +422,8 @@ public partial class WorldScreen : Node, IPacketScreen
                 var type = (ItemType)unit.Variant;
                 var view = new LootView(type);
                 actors_.AddChild(view);
-                view.Position = ToWorld(unit.X, unit.Y);
-                loots_[unit.UnitId] = (view, unit.X, unit.Y, type);
+                view.Position = ToWorld(unit.Position.X, unit.Position.Y);
+                loots_[unit.UnitId] = (view, unit.Position.X, unit.Position.Y, type);
                 lootsSeen_++;
             }
 
@@ -436,7 +442,7 @@ public partial class WorldScreen : Node, IPacketScreen
             var view = new CharacterView(main_.Models.Create(model, height), height, string.Empty,
                 personal ?? UiKit.Danger, mine: false, ringColor: personal);
             actors_.AddChild(view);
-            view.Place(ToWorld(unit.X, unit.Y));
+            view.Place(ToWorld(unit.Position.X, unit.Position.Y));
             other = new Remote(view, unit.Kind, monster ? look.Name : $"#{unit.UnitId % 10000}{ClassTag(playerClass)}");
             others_[unit.UnitId] = other;
 
@@ -446,14 +452,14 @@ public partial class WorldScreen : Node, IPacketScreen
             }
         }
 
-        other.X = unit.X;
-        other.Y = unit.Y;
-        other.View.MoveTo(ToWorld(unit.X, unit.Y));
+        other.X = unit.Position.X;
+        other.Y = unit.Position.Y;
+        other.View.MoveTo(ToWorld(unit.Position.X, unit.Position.Y));
         other.SetLevel(unit.Level);   // 플레이어만 1 이상(몬스터·옛 서버는 0 = 표시 안 함)
         other.SetHp(unit.Hp, unit.MaxHp);
 
         // 내 존 밖이면 옆 존이 넘겨 준 고스트다(서버 ghost.route).
-        var unitZone = ZoneLayout.ZoneIdOf(unit.X, unit.Y);
+        var unitZone = ZoneLayout.ZoneIdOf(unit.Position.X, unit.Position.Y);
         other.SetZone(unitZone, zoneId_);
         if (unitZone != zoneId_ && ghostsSeen_.Add(unit.UnitId))
         {
@@ -522,7 +528,7 @@ public partial class WorldScreen : Node, IPacketScreen
     /// 아이템은 새 묶음이면 추가, 개수 변경이면 그 묶음의 개수를 덮는다. 실패면 오류 코드만 온다.
     /// 요청 번호 0 은 서버가 먼저 한 작업이다 -- 골드·아이템이면 처치 즉시 지급(내가 쓰러뜨린 몬스터의 룻, Docs/farming.html).
     /// </summary>
-    private void OnTaskResult(int errorCode, ushort requestPacketId, List<Packets.TaskRecord> tasks)
+    private void OnTaskResult(int errorCode, ushort requestPacketId, Packets.TaskRecord[] tasks)
     {
         var pickup = requestPacketId == (ushort)PacketId.C2ZPickup;
         var granted = requestPacketId == 0;
@@ -607,7 +613,7 @@ public partial class WorldScreen : Node, IPacketScreen
         bag_.Clear();
         foreach (var stack in items)
         {
-            bag_[stack.ItemId] = (stack.Type, stack.Count);
+            bag_[stack.ItemId] = (stack.ItemType, stack.Count);
         }
 
         mails_.Clear();
@@ -743,7 +749,7 @@ public partial class WorldScreen : Node, IPacketScreen
     }
 
     /// <summary>시전 시작·취소, 투사체 출발. 바닥 예고와 투사체를 그리고, 다른 유닛 것이면 화면 동기 측정에 적어 둔다.</summary>
-    private void OnSkillNotify(Packets.SkillNotify notify)
+    private void OnSkillNotify(Packets.Z2CSkillNotify notify)
     {
         skillNotifies_++;
         var spec = GameData.Instance.Get<SkillSpec>(notify.Skill);
@@ -753,7 +759,7 @@ public partial class WorldScreen : Node, IPacketScreen
             case SkillPhase.CastStart:
                 if (spec is { } cast)
                 {
-                    skillEffects_.ShowCast(notify.Caster, cast, notify.CasterAt, notify.AimAt, notify.DurationMs / 1000.0);
+                    skillEffects_.ShowCast(notify.Caster, cast, (notify.CasterAt.X, notify.CasterAt.Y), (notify.AimAt.X, notify.AimAt.Y), notify.DurationMs / 1000.0);
                 }
 
                 if (mine)

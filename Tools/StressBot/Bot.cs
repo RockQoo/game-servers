@@ -183,8 +183,8 @@ public sealed class Bot(int index, string name, Options options)
                             }
                             else if (units_.TryGetValue(move.UnitId, out var unit))
                             {
-                                unit.X = move.X;
-                                unit.Y = move.Y;
+                                unit.X = move.Position.X;
+                                unit.Y = move.Position.Y;
                             }
                         }
                     }
@@ -201,7 +201,7 @@ public sealed class Bot(int index, string name, Options options)
                                 Interlocked.Increment(ref Stats.LootsSeen);
                             }
 
-                            units_[info.UnitId] = new Unit(info.Kind, (ItemType)info.Variant, info.X, info.Y, info.Hp);
+                            units_[info.UnitId] = new Unit(info.Kind, (ItemType)info.Variant, info.Position.X, info.Position.Y, info.Hp);
                         }
                     }
 
@@ -221,7 +221,7 @@ public sealed class Bot(int index, string name, Options options)
 
                 case PacketId.Z2CSkillNotify:
                     Interlocked.Increment(ref Stats.SkillNotifies);
-                    if (Packets.TryReadSkillNotify(packet.Body, out var notify))
+                    if (Packets.Z2CSkillNotify.TryRead(packet.Body, out var notify))
                     {
                         OnSkillNotify(notify);
                     }
@@ -230,11 +230,12 @@ public sealed class Bot(int index, string name, Options options)
 
                 case PacketId.Z2CAttackNotify:
                     Interlocked.Increment(ref Stats.AttackNotifies);
-                    if (Packets.TryReadAttack(packet.Body, out var attacker, out var target, out _, out var targetHp))
+                    if (Packets.Z2CAttackNotify.TryRead(packet.Body, out var attack))
                     {
+                        var (attacker, target, targetHp) = (attack.Attacker, attack.Target, attack.TargetHp);
                         if (attacker != myId_)
                         {
-                            CountWarned(attacker, target, packet.Body.Length > 16 ? packet.Body[16] : (byte)0);
+                            CountWarned(attacker, target, attack.Skill);
                         }
 
                         if (attacker == myId_)
@@ -243,8 +244,7 @@ public sealed class Bot(int index, string name, Options options)
                             if (targetHp == 0)
                             {
                                 Interlocked.Increment(ref Stats.Kills);
-                                var killSkill = packet.Body.Length > 16 ? packet.Body[16] : (byte)0;
-                                if (class_.Skills.Any(skill => skill.IsSelf && skill.Id == killSkill))
+                                if (class_.Skills.Any(skill => skill.IsSelf && skill.Id == attack.Skill))
                                 {
                                     Interlocked.Increment(ref Stats.ReflectKills);
                                 }
@@ -345,7 +345,7 @@ public sealed class Bot(int index, string name, Options options)
         Send(PacketId.C2ZMove, Packets.Move(x_, y_));
     }
 
-    private void OnTaskResult(int errorCode, ushort requestPacketId, List<Packets.TaskRecord> tasks)
+    private void OnTaskResult(int errorCode, ushort requestPacketId, Packets.TaskRecord[] tasks)
     {
         // 요청 번호 0 = 서버가 먼저 한 작업. 골드·아이템이면 처치 즉시 지급(내가 쓰러뜨린 몬스터의 룻, Docs/farming.html) --
         // DB 에 들어간 것이라 줍기와 똑같이 잔액·묶음을 덮는다(check-db 대조). 줍기 지연 짝에는 넣지 않는다.
@@ -388,7 +388,7 @@ public sealed class Bot(int index, string name, Options options)
     }
 
     // 줍기·처치 즉시 지급 결과의 골드(새 잔액)와 묶음(이제 이 개수), 처치 경험치의 레벨·경험치를 덮는다. granted 면 즉시 지급 쪽 카운터를 올린다.
-    private void ApplyGains(List<Packets.TaskRecord> tasks, bool granted)
+    private void ApplyGains(Packets.TaskRecord[] tasks, bool granted)
     {
         foreach (var task in tasks)
         {
@@ -579,7 +579,7 @@ public sealed class Bot(int index, string name, Options options)
     }
 
     // 시전 시작·취소, 투사체 출발. 내 것이면 시전 시각을 서버 값으로 맞추고, 남의 것이면 예고로 적어 둔다(화면 동기 측정).
-    private void OnSkillNotify(Packets.SkillNotify notify)
+    private void OnSkillNotify(Packets.Z2CSkillNotify notify)
     {
         if (notify.Caster == myId_)
         {

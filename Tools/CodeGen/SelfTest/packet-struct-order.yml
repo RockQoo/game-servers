@@ -1,0 +1,33 @@
+# expect: packet-struct-order.yml:29: 구조체 Inner 가 이 파일에서 뒤에 정의된다
+enums:
+  - name: PacketId
+    cs: PacketId
+    type: uint16
+    groups:
+      - name: C2Z
+        range: [1, 999]
+        values:
+          - { name: C2ZA, value: 1 }
+          - { name: C2ZB, value: 2 }
+      - name: G2W
+        range: [4000, 4999]
+        cs: false
+        values:
+          - { name: G2WA, value: 4001 }
+          - { name: G2WB, value: 4002 }
+  - name: EKind
+    cs: Kind
+    type: uint8
+    values:
+      - { name: None, value: 0 }
+      - { name: Big, value: 1 }
+structs:
+  - name: Outer
+    cs: false
+    fields:
+      - name: inner
+        type: Inner
+  - name: Inner
+    cs: false
+    fields:
+      - { name: x, type: int32 }

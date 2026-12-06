@@ -1,28 +1,5 @@
 #pragma once
 
-#include <cstdint>
-
-#include "Server/Common/Src/CurrencyType.h"
-#include "Server/Common/Src/Ids.h"
-
-#include "Server/Core/Src/Packet/ByteReader.h"
-#include "Server/Core/Src/Packet/ByteWriter.h"
-
-namespace Common
-{
-    // 가방의 아이템 묶음(스택) 하나. **World와 Zone이 같은 타입을 쓴다**(MailInfo와 같은 근거) --
-    // DB에서 읽어 World가 캐시하고, W2ZEnterZone에 실려 Zone으로 가고, UnitOfWork 스트림으로 돌아온다.
-    //
-    // itemId 는 묶음이 **처음 생길 때만** 발급하는 RUID 다. 같은 종류를 더 주우면 count 만 는다.
-    struct ItemInfo
-    {
-        ItemId itemId{};
-        EItemType itemType{};
-        int32_t count{};
-
-        SERIALIZE_FIELDS(itemId, itemType, count)
-
-        // 기본 생성 = "값 없음". 새 묶음 태스크의 Prev 자리("그 묶음이 없었다")에 쓴다.
-        [[nodiscard]] bool IsValid() const noexcept { return itemId.IsValid(); }
-    };
-}
+// Common::ItemInfo 은 Schema/info.yml 이 원본이고 Gen/Info.h 로 생성된다(우편·재화·아이템·레벨·태스크 데이터가 한 파일, 클라이언트 C# 도 같은 원본).
+// 필드를 고칠 때는 yml 을 고치고 scripts/codegen.ps1 을 돌린 뒤 구현한다. include 자리를 그대로 두려고 이 파일을 남긴다.
+#include "Server/Common/Gen/Info.h"

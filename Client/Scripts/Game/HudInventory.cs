@@ -230,13 +230,13 @@ public partial class Hud
 
     private static PanelContainer FilledSlot(Packets.ItemStack stack)
     {
-        var slot = Slot($"{LootView.NameOf(stack.Type)} x{stack.Count}\nitemId {stack.ItemId}");
+        var slot = Slot($"{LootView.NameOf(stack.ItemType)} x{stack.Count}\nitemId {stack.ItemId}");
         var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         slot.AddChild(center);
         center.AddChild(new ColorRect
         {
             CustomMinimumSize = new Vector2(26, 26),
-            Color = LootView.ColorOf(stack.Type),
+            Color = LootView.ColorOf(stack.ItemType),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         });
         var count = UiKit.Label(slot, $"{stack.Count}", 13);

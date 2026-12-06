@@ -1,0 +1,9 @@
+structs:
+  - name: Second
+    cs: false
+    fields:
+      - { name: x, type: int32 }
+  - name: Third
+    cs: false
+    fields:
+      - { name: x, type: First }

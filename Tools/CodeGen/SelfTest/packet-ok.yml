@@ -1,0 +1,60 @@
+# expect: ok
+# expect-output: Gen/PacketOk.h contains static constexpr size_t kMaxItems = 4;
+# expect-output: Gen/PacketOk.h contains static constexpr size_t kWireBytes = 9;   // 와이어 고정 크기(생성기 계산)
+# expect-output: Gen/PacketOk.h contains using G2WA = Pair<PacketId::G2WA>;
+# expect-output: Gen/PacketOk.h contains [[nodiscard]] constexpr std::string_view PacketIdName(const PacketId value) noexcept
+# expect-output: Gen/PacketOk.h contains uint8_t level{1};
+# expect-output: Gen/PacketOk.cs contains public readonly partial record struct Item(long Id2, Kind Kind) : IPacketData<Item>
+# expect-output: Gen/PacketOk.cs contains public int GetWireSize() => 2 + ((Items?.Length ?? 0) * 9) + PacketWriter.SizeOf(Name);
+# expect-output: Gen/PacketOk.cs not-contains Pair
+# expect-output: Gen/PacketOkBytesTest.cpp contains TEST(PacketOkBytesTest, G2WB)
+# expect-output: Gen/PacketOkBytesTests.cs contains PacketBytes.Check(new Packets.Item(-1000000007001L, Kind.Big), "A7D45A2B17FFFFFF01");
+enums:
+  - name: PacketId
+    cs: PacketId
+    type: uint16
+    cppNameTable: true
+    groups:
+      - name: C2Z
+        range: [1, 999]
+        values:
+          - { name: C2ZA, value: 1 }
+          - { name: C2ZB, value: 2 }
+      - name: G2W
+        range: [4000, 4999]
+        cs: false
+        values:
+          - { name: G2WA, value: 4001 }
+          - { name: G2WB, value: 4002 }
+  - name: EKind
+    cs: Kind
+    type: uint8
+    values:
+      - { name: None, value: 0 }
+      - { name: Big, value: 1 }
+ids:
+  - name: UnitId
+    type: int64
+structs:
+  - name: Item
+    cs: true
+    fields:
+      - { name: id2, type: UnitId }
+      - { name: kind, type: EKind }
+  - name: Level
+    cs: false
+    cppEquality: true
+    fields:
+      - { name: level, type: uint8, default: 1 }
+packets:
+  - name: C2ZA
+    cs: true
+    fields:
+      - { name: items, type: list<Item>, max: 4, maxName: MaxItems }
+      - { name: name, type: string }
+  - name: Pair
+    ids: [G2WA, G2WB]
+    cs: false
+    fields:
+      - { name: level, type: Level }
+      - { name: payload, type: bytes }

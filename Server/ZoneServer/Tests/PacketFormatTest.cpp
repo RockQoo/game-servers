@@ -20,6 +20,20 @@ namespace
 {
     using namespace Common;
 
+    // 주석·검사·클라이언트가 손으로 적어 온 고정 크기가 생성기(Tools/CodeGen)가 계산한 와이어 크기(kWireBytes)와 같은지.
+    // 필드가 바뀌어 크기가 달라지면 여기서 빌드가 깨진다 -- 그 크기를 전제로 한 주석·상한(kMaxUnits 등)을 같이 본다.
+    static_assert(UnitMove::kWireBytes == 16, "Z2CMoveNotify 크기 주석(16바이트 x 256)");
+    static_assert(UnitAppearInfo::kWireBytes == 27, "Z2CUnitAppear 크기 주석(27바이트 x 256)");
+    static_assert(GhostState::kWireBytes == 28, "GhostSyncPacket 크기 주석(상태 28바이트)");
+    static_assert(Z2CAttackNotify::kWireBytes == 41, "GhostSyncPacket 크기 주석(가장 긴 고스트 통지 41)");
+    static_assert(GhostHit::kWireBytes == 41, "GhostSyncPacket 크기 주석(타격 41바이트)");
+    static_assert(Z2CSkillNotify::kWireBytes == 38);
+    static_assert(Z2CLevelUpNotify::kWireBytes == 17);
+    static_assert(Z2CRespawnNotify::kWireBytes == 20);
+    static_assert(Z2CEnterZoneNotify::kWireBytes == 12);
+    static_assert(LevelInfo::kWireBytes == 5);
+    static_assert(ItemInfo::kWireBytes == 14 && CurrencyInfo::kWireBytes == 9);
+
     // 값들을 순서대로 쓴 바이트. 문자열은 길이(uint16) + 바이트다.
     template <typename... TValues>
     [[nodiscard]] std::vector<byte> Bytes(const TValues&... values)

@@ -18,3 +18,5 @@
 # OS·core.autocrlf 설정과 상관없이 지킨다(QA 의 codegen --check).
 Server/Common/Gen/** text eol=crlf
 Client/Scripts/Net/Gen/** text eol=crlf
+Server/ZoneServer/Tests/Gen/** text eol=crlf
+Tools/ClientTests/Gen/** text eol=crlf

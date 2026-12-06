@@ -16,8 +16,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
-| `Schema/` | 서버(C++)·클라이언트·봇(C#)이 같이 쓰는 정의의 원본 yml(쓰임별 파일 하나에 enum·const: `packet`·`error`·`task`·`item`·`character`·`combat`·`limit`·`aoi`.yml. 다음 단계 패킷·game_data). 생성 결과는 `Server/Common/Gen/`·`Client/Scripts/Net/Gen/` |
-| `Tools/CodeGen/` | `Schema/*.yml` → 생성 코드(.NET 콘솔, YamlDotNet). 실행 `scripts/codegen.ps1`(`-Check` 비교만, `-SelfTest` 검사기 시험 `SelfTest/`의 yml 하나 또는 yml 여러 개 든 폴더 하나 = 사례, 첫 줄들 `# expect: 파일:줄: 문구`·`# expect-output:`). 이름·값 중복, 밑 타입 범위(정수 식은 생성기가 계산해 중간·결과 범위까지 보고 그 값을 리터럴로 내며 식은 주석으로만 남긴다, 앞자리 0 금지), float 식 모양(`{float 상수}`·`1.5f`·`+ - * / ( )`만), 상수 이름 중복, 예약값, 대역, C++/C# 예약어·서버 pch(windows.h·C 런타임) 매크로 이름, doc 끝 역슬래시(`\`)를 검사하고 틀리면 파일:줄로 멈춘다 |
+| `Schema/` | 서버(C++)·클라이언트·봇(C#)이 같이 쓰는 정의의 원본 yml(쓰임별 파일 하나에 enum·const: `packet`·`error`·`task`·`item`·`character`·`combat`·`limit`·`aoi`.yml, 패킷·구조체는 링크별 `ids`·`info`·`client-zone`·`client-world`·`gateway-world`·`world-zone`.yml. 다음 단계 game_data). 생성 결과는 `Server/Common/Gen/`·`Client/Scripts/Net/Gen/`, 패킷 바이트 테스트는 `Server/ZoneServer/Tests/Gen/`·`Tools/ClientTests/Gen/` |
+| `Tools/CodeGen/` | `Schema/*.yml` → 생성 코드(.NET 콘솔, YamlDotNet). 실행 `scripts/codegen.ps1`(`-Check` 비교만, `-SelfTest` 검사기 시험 `SelfTest/`의 yml 하나 또는 yml 여러 개 든 폴더 하나 = 사례, 첫 줄들 `# expect: 파일:줄: 문구`·`# expect-output:`). 이름·값 중복, 밑 타입 범위(정수 식은 생성기가 계산해 중간·결과 범위까지 보고 그 값을 리터럴로 내며 식은 주석으로만 남긴다, 앞자리 0 금지), float 식 모양(`{float 상수}`·`1.5f`·`+ - * / ( )`만), 상수 이름 중복, 예약값, 대역, C++/C# 예약어·서버 pch(windows.h·C 런타임) 매크로 이름, doc 끝 역슬래시(`\`), 패킷(이름·id 중복, 모르는 타입, 목록·문자열 상한 1~65535, 상한대로 채운 본문이 한 프레임에 드는가, C# 쪽이 C++ 전용 타입을 쓰는가)을 검사하고 틀리면 파일:줄로 멈춘다 |
 | `Docs/` | 문제 해결 기록(HTML, 한글 목차 `index.html`). 증상 → 진단(덤프) → 이전·개선 구조 → 결과 |
 | `Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
 | `Server/*/Tests/`, `Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Server/Tests/ServerTests.props` |
@@ -42,12 +42,25 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - **CodeGen**(2026-12-06, 1단계 = enum·const): 서버와 클라이언트가 같이 쓰는 열거형·상수(`PacketId`·`EErrorCode`·`ETaskType`·재화·아이템·직업·전투 enum,
   채팅·가방·전투·시야 칸 상수 등)는 `Schema/<그룹>.yml`이 원본이고 **yml 파일 하나 = 출력 하나**(C++ `Server/Common/Gen/<그룹>.h`, C# `Client/Scripts/Net/Gen/<그룹>.cs`)로 생성된다. 크기가 아니라 yml 파일 단위로 나누므로, 파일이 커지면 yml 을 나눈다(전투 enum 하나 바꿔도 Gateway 가 다시 컴파일되지 않게).
   **`Gen/` 폴더 파일은 손으로 고치지 않는다**(생성기가 원본에 없는 파일을 지우고 다시 쓴다, 맨 위 "자동 생성" 주석).
-  **대상(enum·const, 앞으로 패킷·game_data)을 추가·수정할 땐 yml 수정 → `scripts/codegen.ps1` → 그 다음 구현** 순서다. 사람 코드는 Gen 밖에 두고
+  **대상(enum·const·패킷, 앞으로 game_data)을 추가·수정할 땐 yml 수정 → `scripts/codegen.ps1` → 그 다음 구현** 순서다. 사람 코드는 Gen 밖에 두고
   기존 헤더(`PacketId.h`→`Gen/Packet.h`, `ErrorCode.h`→`Error.h`, `TaskKind.h`→`Task.h`, `CurrencyType.h`→`Item.h`, `CharacterClass.h`→`Character.h`, `Combat.h`→`Combat.h`, `ContentLimit.h`→`Limit.h`, `AoiGrid.h`→`Aoi.h`)가 필요한 Gen 만 include 해 include 자리는 그대로다.
   C# 상수는 기존 클래스(`Packets`·`ClassTable`·`SkillTable`·`ZoneLayout`·`TaskKinds`)의 partial 로 들어가므로 그 손 클래스는 `partial` 이어야 한다.
   C++ 은 `Server/Common/CommonGen.props`(와일드카드 `Gen/**`)로 Common 에 보이고, StressBot·ClientTests 는 `Client/Scripts/Net/Gen/*.cs`를 와일드카드로 링크한다.
   생성 파일은 CRLF·UTF-8(BOM 없음), `.gitattributes`가 eol=crlf 로 고정. QA 가 `--self-test`·`--check`(다시 만든 결과 = 지금 Gen)와 `scripts/check-gen-committed.ps1`(`Gen`·`Schema`·`Tools/CodeGen`에 `git diff HEAD`·추적 안 된 파일이 없어야 함, 시험 `check-gen-committed-test.ps1`)를 본다. yml·생성기·다시 만든 Gen 을 같이 커밋해야 QA 가 통과한다.
-  값이 생성 전과 같은지는 `ZoneTests`의 `CodeGenSnapshotTest`(static_assert, 밑 타입 포함)와 `ClientTests`의 `CodeGenSnapshotTests`가 지킨다. 한쪽만 쓰는 정의는 yml 에 넣지 않는다.
+  값이 생성 전과 같은지는 `ZoneTests`의 `CodeGenSnapshotTest`(static_assert, 밑 타입 포함)와 `ClientTests`의 `CodeGenSnapshotTests`가 지킨다. 한쪽만 쓰는 enum·상수는 yml 에 넣지 않는다.
+- **CodeGen 2단계 = 패킷**(2026-12-06): 콘텐츠 패킷과 그 안의 구조체·id 타입도 yml 이 원본이다. 링크별 파일: `ids.yml`(StrongId: PlayerId·MailId·ItemId·UnitId·ZoneId·ChannelId·SkillId),
+  `info.yml`(MailInfo·CurrencyInfo·ItemInfo·LevelInfo·TaskRecord, 형식 설명은 이 파일 맨 위), `client-zone.yml`, `client-world.yml`, `gateway-world.yml`, `world-zone.yml`(ELeaveReason·고스트 구조체 포함).
+  키: `structs`/`packets` 항목마다 `name`·`doc`·`fields`(필드 `name`·`type`·`doc`, 목록 `list<T>`·문자열·`bytes`는 `max`(+`maxName`·`maxDoc` → C++ `k<이름>`, C# `Max<이름>` 상수), 정수·enum `default`),
+  `cs`(true = C# 도 같은 이름, 문자열 = C# 이름, 없으면 C++ 만), 패킷은 `id`(없으면 이름)·`ids`(같은 모양 두 id → C++ template + using, C# 없음), 구조체는 `cppEquality`·`cppValidBy`(id 필드로 `IsValid()`).
+  타입: int8~uint64·float·bool·string·bytes·ids.yml 의 id·yml enum·앞서 정의한 구조체(파일 사이 순환 금지). 와이어는 손 코드와 같다(LE, 문자열·목록 uint16 길이, bool 1바이트).
+  C++ 은 구조체 + `SERIALIZE_FIELDS` + `kPacketId`, 고정 크기면 생성기가 계산한 `kWireBytes`(`PacketFormatTest`의 손 크기 static_assert 와 맞춘다), `Gen/Packet.h`에 `PacketIdName(PacketId)`(`cppNameTable: true`).
+  기존 헤더(`Ids.h`·`MailInfo.h`·`CurrencyInfo.h`·`ItemInfo.h`·`LevelInfo.h`·`Packet/ClientPackets.h`·`LoginPackets.h`·`WorldPackets.h`·`ZonePackets.h`·`ZoneLinkPackets.h`)는 Gen 을 include 하고 도우미(`FitSnapshotMails`·`FilterGhostSyncFor` 등)만 둔다.
+  전송 계층 봉투(`RelayEnvelope.h`)는 "남은 전부" 꼬리 때문에 손 코드 그대로다.
+  C# 은 client 에 보이는 패킷(`cs` 있는 것)만 `Packets` 안 `readonly partial record struct`(`IPacketData<T>`, `Write(ref PacketWriter)`·`Read(ref PacketReader)`·`ToBytes()`·`TryRead(span, out)`, Span·BinaryPrimitives)로 만든다.
+  `PacketWriter`·`PacketReader`와 기존 호출 모양 도우미(`Packets.Move`·`TryReadMoves` 등)는 `Protocol.cs`(사람 코드)에 있다.
+  **바이트 테스트**: 패킷·구조체마다 생성기가 정한 샘플과 기대 바이트(16진)를 C++ `Server/ZoneServer/Tests/Gen/<그룹>BytesTest.cpp`(ZoneTests, `Tests::CheckWireBytes`, `WireBytesCheck.h`)와
+  C# `Tools/ClientTests/Gen/<그룹>BytesTests.cs`(`PacketBytes.Check`)에 같이 낸다 -- 쓰기·읽어 다시 쓰기·한 바이트 모자라면 실패·고정 크기를 보고, 두 언어가 같은 16진과 맞으면 서로도 같다.
+  패킷 예산(상한대로 채운 본문 ≤ 8192 - 봉투 18)은 생성기가 계산하고, 8192 는 두 테스트가 지킨다(`WireBytesCheck.h` static_assert, `PacketLimitTests`).
 - 테스트가 실패하면 테스트를 고치기 전에 Core 동작부터 의심한다(예: 연결이 산 채 `Service::Stop` 하면 상대가 끊김을 못 받던 버그를 테스트가 찾았다).
 - 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Schema Server Sql config Data scripts Client Tools Docs`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
 - `.ps1`은 UTF-8 **BOM 있음**(Windows PowerShell 5.1이 BOM 없는 한글을 CP949로 읽는다). 나머지 소스는 BOM 없음.
@@ -175,7 +188,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - 서버끼리 오가는 사람 단위 패킷은 링크마다 봉투 하나에 싣는다: G2W는 `G2WRelay`(접속·끊김 알림 포함), W2Z는
     `W2ZPlayerStream`, Z2W는 `Z2WPlayerStream`(playerId + 세션). 누구 것인지는 봉투가 말하고, 핸들러는 그 값을 문맥
     구조체로 받는다(`PacketDispatcher<PacketId, TContext>`). 안쪽 패킷 본문에는 playerId·세션을 다시 싣지 않는다.
-  - 바이트가 클라이언트(`Protocol.cs`)와 같아야 하므로 바꾸면 `ZoneTests`의 `PacketFormatTest`와 클라이언트를 같이 고친다.
+  - 콘텐츠 패킷은 `Schema/*.yml`에서 C++·C#을 같이 만든다(위 "CodeGen 2단계"). 형식을 바꾸면 yml → codegen → `PacketFormatTest`의 손 크기·생성 바이트 테스트가 같이 바뀐다.
 - 클라이언트 자동 확인: `godot --headless --path Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`hitsAcross`(경계 너머로 맞힌 수)·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
   순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).

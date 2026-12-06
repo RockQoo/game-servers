@@ -260,15 +260,15 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 | 폴더 | 내용 |
 |---|---|
 | `Server/Core` | 게임을 모르는 정적 라이브러리(위 "Core에 있는 것"). 테스트 `Server/Core/Tests/` |
-| `Server/Common` | 서버들이 공유하는 계약: 패킷, id, 에러 코드, 콘텐츠 상한, 전투 수치. 클라이언트와 같아야 하는 enum·상수는 `Gen/`(생성물, 손으로 고치지 않음) |
-| `Schema` | 서버(C++)와 클라이언트·봇(C#)이 같이 쓰는 enum·상수의 원본 yml. `scripts\codegen.ps1`로 `Server/Common/Gen/`·`Client/Scripts/Net/Gen/`을 다시 만듭니다 |
+| `Server/Common` | 서버들이 공유하는 계약: 패킷, id, 에러 코드, 콘텐츠 상한, 전투 수치. 클라이언트와 같아야 하는 패킷·id·enum·상수는 `Gen/`(생성물, 손으로 고치지 않음) |
+| `Schema` | 서버(C++)와 클라이언트·봇(C#)이 같이 쓰는 패킷·id·enum·상수의 원본 yml. `scripts\codegen.ps1`로 `Server/Common/Gen/`·`Client/Scripts/Net/Gen/`을 다시 만듭니다 |
 | `Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개. 콘텐츠 테스트 `WorldServer/Tests`, `ZoneServer/Tests` |
 | `Sql` | 게임 DB(`game_db`) 테이블·저장 프로시저, 개발용 시드, 준비 스크립트. 설계는 [Sql/README.md](Sql/README.md) |
 | `config` | 서버 설정(스레드 수, 포트, 틱 주기, 시야, 고스트). 빌드할 때 실행 파일 옆으로 복사됩니다 |
 | `scripts` | 서버 실행·종료, 코드 생성(`codegen.ps1`), 기본 QA(`qa.ps1`) |
 | `Client` | 서버 확인용 Godot 4.7(.NET) 클라이언트 |
 | `Tools/StressBot` | 부하 봇(.NET 콘솔)과 벤치 스크립트 |
-| `Tools/CodeGen` | `Schema/*.yml` → C++·C# 코드 생성기(.NET 콘솔). 이름·값 중복, 타입 범위, 예약값을 검사합니다 |
+| `Tools/CodeGen` | `Schema/*.yml` → C++·C# 코드 생성기(.NET 콘솔). 이름·값 중복, 타입 범위, 예약값, 목록·문자열 상한, 상한대로 채운 본문이 한 프레임(8KB)에 드는지를 검사합니다. 패킷마다 같은 샘플을 두 언어로 직렬화해 바이트가 같은지 보는 테스트도 함께 생성합니다 |
 | `Tools/ClientTests` | 클라이언트·봇 공용 코드 단위 테스트(MSTest) |
 | `Docs` | 성능과 문제 해결 기록(HTML) |
 

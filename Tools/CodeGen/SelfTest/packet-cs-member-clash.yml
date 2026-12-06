@@ -1,0 +1,28 @@
+# expect: packet-cs-member-clash.yml:28: C# 속성 'Id' 이 타입 이름·생성 멤버
+enums:
+  - name: PacketId
+    cs: PacketId
+    type: uint16
+    groups:
+      - name: C2Z
+        range: [1, 999]
+        values:
+          - { name: C2ZA, value: 1 }
+          - { name: C2ZB, value: 2 }
+      - name: G2W
+        range: [4000, 4999]
+        cs: false
+        values:
+          - { name: G2WA, value: 4001 }
+          - { name: G2WB, value: 4002 }
+  - name: EKind
+    cs: Kind
+    type: uint8
+    values:
+      - { name: None, value: 0 }
+      - { name: Big, value: 1 }
+packets:
+  - name: C2ZA
+    cs: true
+    fields:
+      - { name: id, type: int32 }

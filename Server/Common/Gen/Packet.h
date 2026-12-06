@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 namespace Common
 {
@@ -128,6 +129,54 @@ namespace Common
 
         // 예약(쓰지 않는 값, 재사용 금지): 1005, 1006, 3001, 7006
     };
+
+    // PacketId → 이름(로그·지표용). 모르는 값은 빈 문자열.
+    [[nodiscard]] constexpr std::string_view PacketIdName(const PacketId value) noexcept
+    {
+        switch (value)
+        {
+        case PacketId::C2ZEcho: return "C2ZEcho";
+        case PacketId::C2ZChat: return "C2ZChat";
+        case PacketId::C2ZMove: return "C2ZMove";
+        case PacketId::C2ZMailAdd: return "C2ZMailAdd";
+        case PacketId::C2ZMailDel: return "C2ZMailDel";
+        case PacketId::C2ZMailBuy: return "C2ZMailBuy";
+        case PacketId::C2ZAttack: return "C2ZAttack";
+        case PacketId::C2ZPickup: return "C2ZPickup";
+        case PacketId::Z2CEcho: return "Z2CEcho";
+        case PacketId::Z2CChatNotify: return "Z2CChatNotify";
+        case PacketId::Z2CMoveNotify: return "Z2CMoveNotify";
+        case PacketId::Z2CEnterZoneNotify: return "Z2CEnterZoneNotify";
+        case PacketId::Z2CTaskResult: return "Z2CTaskResult";
+        case PacketId::Z2CUnitAppear: return "Z2CUnitAppear";
+        case PacketId::Z2CUnitDisappear: return "Z2CUnitDisappear";
+        case PacketId::Z2CAttackNotify: return "Z2CAttackNotify";
+        case PacketId::Z2CAttackRejected: return "Z2CAttackRejected";
+        case PacketId::Z2CRespawnNotify: return "Z2CRespawnNotify";
+        case PacketId::Z2CPlayerSnapshot: return "Z2CPlayerSnapshot";
+        case PacketId::Z2CSkillNotify: return "Z2CSkillNotify";
+        case PacketId::Z2CLevelUpNotify: return "Z2CLevelUpNotify";
+        case PacketId::C2WLogin: return "C2WLogin";
+        case PacketId::W2CLogin: return "W2CLogin";
+        case PacketId::G2WClientConnected: return "G2WClientConnected";
+        case PacketId::G2WClientDisconnected: return "G2WClientDisconnected";
+        case PacketId::G2WRelay: return "G2WRelay";
+        case PacketId::W2GRelay: return "W2GRelay";
+        case PacketId::W2ZEnterZone: return "W2ZEnterZone";
+        case PacketId::W2ZLeaveZone: return "W2ZLeaveZone";
+        case PacketId::W2ZRelay: return "W2ZRelay";
+        case PacketId::W2ZPlayerStream: return "W2ZPlayerStream";
+        case PacketId::W2ZGhostSync: return "W2ZGhostSync";
+        case PacketId::Z2WZoneRegister: return "Z2WZoneRegister";
+        case PacketId::Z2WRelay: return "Z2WRelay";
+        case PacketId::Z2WZoneTransfer: return "Z2WZoneTransfer";
+        case PacketId::Z2WUnitOfWorkStream: return "Z2WUnitOfWorkStream";
+        case PacketId::Z2WLeaveZoneDone: return "Z2WLeaveZoneDone";
+        case PacketId::Z2WPlayerStream: return "Z2WPlayerStream";
+        case PacketId::Z2WGhostSync: return "Z2WGhostSync";
+        }
+        return {};
+    }
 }
 
 // `Common::` 없이 바로 쓰기 위한 전역 노출. enum class 라 열거자는 여전히 타입 이름으로 한정한다.

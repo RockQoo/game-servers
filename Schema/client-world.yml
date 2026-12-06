@@ -1,0 +1,42 @@
+# 클라이언트 <-> World 패킷(C2W 로그인 요청, W2C 로그인 결과). 서버(C++)·클라이언트·봇(C#) 공용, 원본.
+# 여기를 고치고 scripts/codegen.ps1 을 돌리면 Server/Common/Gen/ClientWorld.h, Client/Scripts/Net/Gen/ClientWorld.cs 와 바이트 테스트가 다시 만들어진다.
+# 형식은 client-zone.yml·info.yml 맨 위.
+
+packets:
+  - name: C2WLogin
+    cs: true
+    doc: |
+      로그인 요청. **World 가 끝점인 유일한 대역(C2W)** 이라 존으로 넘어가지 않는다.
+      계정이 없으면 서버가 그 자리에서 만든다(Sql/players.sql 의 usp_players_upsert).
+
+      characterClass 는 **새로 만들 때만** 쓴다. 이미 있는 계정이면 무엇을 보내든 그 계정의 직업으로 들어간다.
+      없는 계정인데 None 이면 아무것도 만들지 않고 LoginClassRequired 로 답한다 -- 클라이언트가 직업 선택 화면을 띄워
+      같은 이름·비밀번호에 직업을 붙여 다시 보낸다. 처음부터 직업을 실어 보내면(부하 봇) 한 번에 만들어진다.
+      이름의 길이·UTF-8, 비밀번호 길이, 모르는 직업은 핸들러가 보고 LoginInvalidInput 으로 답한다(LoginProcessor::HandleLogin).
+    fields:
+      - name: playerName
+        type: string
+      - name: password
+        type: string
+      - name: characterClass
+        type: ECharacterClass
+
+  - name: W2CLogin
+    cs: true
+    doc: |
+      로그인 결과. **이름만으로 결과임이 분명해 Result 접미사를 안 붙였다**.
+      받는 쪽은 서버가 아니라 클라이언트다. 실패면 playerId 는 0 이고 이름이 비고 직업은 None 으로 온다 -- errorCode 로만 판정할 것.
+      errorCode 는 밑바탕이 int32 라 4바이트로 실린다.
+    fields:
+      - name: errorCode
+        type: EErrorCode
+      - name: playerId
+        type: int64
+      - name: playerName
+        type: string
+      - name: characterClass
+        type: ECharacterClass
+        doc: 그 계정의 직업(DB players.class_id). 클라이언트가 HP·기본 공격·모델을 고른다
+      - name: level
+        type: LevelInfo
+        doc: 그 계정의 레벨·경험치(DB players.level·exp). 실패면 기본값(1, 0)
