@@ -1,0 +1,19 @@
+# expect: const-name-duplicate.yml:11: 상수 이름 'N' 이 겹친다(처음: const-name-duplicate.yml:7)
+# 2차 리뷰 C1-05: 식의 {이름} 은 중립 이름 하나로 푼다. 겹치면 생성물(첫 번째)과 범위 검사(마지막)가 다른 상수를 보게 된다.
+csClasses:
+  K: static
+  K2: static
+consts:
+  - name: N
+    type: int32
+    value: 10
+    cs: K
+  - name: N
+    type: int32
+    value: 1000000
+    cpp: false
+    cs: K2
+  - name: M
+    type: int16
+    expr: '{N} * 2'
+    cs: K

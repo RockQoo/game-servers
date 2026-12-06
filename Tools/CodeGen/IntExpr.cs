@@ -4,9 +4,11 @@ namespace CodeGen;
 
 /// <summary>
 /// 정수 상수 식(expr)을 생성기가 직접 계산한다. 정수(10진, 0x16진), {이름}(앞에 나온 정수 상수), + - * / % ( ), 단항 - 만 받는다.
-/// 계산 결과뿐 아니라 **중간 값도** 상수의 밑 타입 범위 안이어야 한다 -- C++ 은 size_t 같은 부호 없는 타입에서 음수 중간 값을 조용히
-/// 감싸고(그 뒤 / % 는 다른 값이 된다) C# int 는 음수 그대로라, 범위 밖 값이 한 번이라도 나오면 두 언어 값이 갈릴 수 있다.
-/// / 와 % 는 두 언어 모두 0 쪽으로 자르고 나머지 부호가 나뉘는 수를 따르므로 같은 값이다.
+/// **생성 파일에는 이 계산 값이 리터럴로 나가고 식은 주석으로만 남는다**(2차 리뷰 C1-01·C1-02). 식을 그대로 내면 피연산자 타입(size_t·
+/// 부호 없는 타입의 감싸기, C# 은 size 가 int), 리터럴 뜻(0x80000000 의 타입), StrongId 연산 여부가 언어마다 달라 값이 갈린다.
+/// 계산은 수학 정수(64비트)로 하고, / 와 % 는 두 언어처럼 0 쪽으로 자른다.
+/// 중간 값도 상수의 밑 타입 범위 안이어야 하고 앞자리 0 인 여러 자리 10진(C++ 8진)은 받지 않는다 -- 주석으로 남는 식을 어느 언어로
+/// 읽어도 같은 값이게 한다.
 /// </summary>
 public static class IntExpr
 {
@@ -158,6 +160,11 @@ public static class IntExpr
                 if (_pos > start && long.TryParse(text[start.._pos], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
                     && !IsIdentChar())
                 {
+                    if (_pos - start > 1 && text[start] == '0')
+                    {
+                        throw new FormatException($"정수 식의 {text[start.._pos]} 은 앞자리가 0 이다(C++ 은 8진수로, C# 은 10진수로 읽는다, {text})");
+                    }
+
                     return Check(number);
                 }
             }
@@ -181,7 +188,7 @@ public static class IntExpr
         }
 
         private long Check(long value) => value < type.Min || value > type.Max
-            ? throw new FormatException($"식의 값 {value} 이 {type.Name} 범위({type.Min} ~ {type.Max}) 밖이다(중간 계산 포함 -- C++ 과 C# 값이 갈린다, {text})")
+            ? throw new FormatException($"식의 값 {value} 이 {type.Name} 범위({type.Min} ~ {type.Max}) 밖이다(중간 계산 포함, {text})")
             : value;
 
         private void SkipSpace()

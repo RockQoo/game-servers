@@ -1,7 +1,11 @@
-# expect: enum-windows-macro.yml:10: 열거자 'DELETE' 는 windows.h 매크로다
-# expect: enum-windows-macro.yml:12: 열거자 'ERROR' 는 windows.h 매크로다
-# expect: enum-windows-macro.yml:14: 열거자 'near' 는 windows.h 매크로다
+# expect: enum-windows-macro.yml:14: 열거자 'DELETE' 는 서버 pch 의 매크로다
+# expect: enum-windows-macro.yml:16: 열거자 'ERROR' 는 서버 pch 의 매크로다
+# expect: enum-windows-macro.yml:18: 열거자 'near' 는 서버 pch 의 매크로다
+# expect: enum-windows-macro.yml:24: 열거자 'OVERFLOW' 는 서버 pch 의 매크로다
+# expect: enum-windows-macro.yml:26: 열거자 'errno' 는 서버 pch 의 매크로다
+# expect: enum-windows-macro.yml:28: 열거자 'stdin' 는 서버 pch 의 매크로다
 # 리뷰 C1-04: 서버 pch(windows.h)에서 값 있는 매크로라 열거자 자리에서 치환돼 깨진다. min·max 는 NOMINMAX 라 괜찮다.
+# 2차 리뷰 C1-04: pch 의 <cmath>·<cstdio> 등 C 런타임 매크로(OVERFLOW = _OVERFLOW, errno, stdin)도 같다(cl 로 확인).
 enums:
   - name: EA
     cs: EA
@@ -17,3 +21,9 @@ enums:
         value: 4
       - name: max
         value: 5
+      - name: OVERFLOW
+        value: 6
+      - name: errno
+        value: 7
+      - name: stdin
+        value: 8

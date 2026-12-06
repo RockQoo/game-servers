@@ -3,3 +3,7 @@ consts:
     type: int32
     expr: '{A} + 1'
     cs: K
+  - name: F
+    type: float
+    expr: '{E} + 1.0f'
+    cs: K

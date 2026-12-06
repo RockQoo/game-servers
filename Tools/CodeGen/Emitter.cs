@@ -20,8 +20,10 @@ public static class Emitter
 
     // ---- C++ ----
 
-    /// <param name="constFiles">상수 이름 → 그 상수가 있는 yml 의 출력 이름(다른 파일 상수를 식에서 쓰면 그 헤더를 include 한다).</param>
-    public static string Cpp(SchemaFile file, Target target, IReadOnlyDictionary<string, string> constFiles)
+    /// <param name="constFiles">상수 이름 → 그 상수가 있는 yml 의 출력 이름(다른 파일 상수를 float 식에서 쓰면 그 헤더를 include 한다).</param>
+    /// <param name="intValues">정수 상수 이름 → 값(<see cref="Validator.Validate"/>). 정수 식은 이 값을 리터럴로 내고 식은 주석으로 단다.</param>
+    public static string Cpp(SchemaFile file, Target target, IReadOnlyDictionary<string, string> constFiles,
+                             IReadOnlyDictionary<string, long> intValues)
     {
         var w = new Writer();
         w.Raw(Header(file));
@@ -37,7 +39,8 @@ public static class Emitter
         w.Line("#include <cstdint>");
 
         var includes = new SortedSet<string>(file.CppIncludes, StringComparer.Ordinal);
-        foreach (var def in consts.Where(c => c.Expr is not null))
+        // 정수 식은 값이 리터럴로 나가 다른 헤더가 필요 없다(주석의 이름은 참고용).
+        foreach (var def in consts.Where(c => c.Expr is not null && !c.Type.IsInteger))
         {
             foreach (var name in Refs(def.Expr!))
             {
@@ -82,12 +85,10 @@ public static class Emitter
             first = false;
             CppComment(w, 1, def.Doc);
             var type = def.CppType ?? def.Type.Cpp;
-            var value = def.Expr is { } expr
-                ? Substitute(expr, name => "k" + name)
-                : Literal(def.Literal!, def.Type, cpp: true);
-            w.Line(1, def.CppType is null
+            var (value, note) = ConstValue(def, intValues, cpp: true, name => "k" + name);
+            w.Line(1, (def.CppType is null
                 ? $"inline constexpr {type} {def.CppName} = {value};"
-                : $"inline constexpr {type} {def.CppName}{{{value}}};");
+                : $"inline constexpr {type} {def.CppName}{{{value}}};") + note);
         }
 
         w.Line("}");
@@ -153,7 +154,7 @@ public static class Emitter
     // ---- C# ----
 
     public static string Cs(SchemaFile file, Target target, IReadOnlyDictionary<string, CsClassDef> classes,
-                            IReadOnlyDictionary<string, ConstDef> allConsts)
+                            IReadOnlyDictionary<string, ConstDef> allConsts, IReadOnlyDictionary<string, long> intValues)
     {
         var w = new Writer();
         w.Raw(Header(file));
@@ -193,10 +194,8 @@ public static class Emitter
 
                 first = false;
                 CsDoc(w, 1, def.Doc);
-                var value = def.Expr is { } expr
-                    ? Substitute(expr, name => allConsts[name].CsQualified)
-                    : Literal(def.Literal!, def.Type, cpp: false);
-                w.Line(1, $"public const {def.Type.Cs} {def.CsName} = {value};");
+                var (value, note) = ConstValue(def, intValues, cpp: false, name => allConsts[name].CsQualified);
+                w.Line(1, $"public const {def.Type.Cs} {def.CsName} = {value};{note}");
             }
 
             w.Line("}");
@@ -329,6 +328,21 @@ public static class Emitter
 
     private static string Substitute(string expr, Func<string, string> name) =>
         Validator.ExprRef().Replace(expr, match => name(match.Groups[1].Value));
+
+    // 상수 값 자리와 줄 끝 주석. 정수 식은 생성기가 계산한 값을 리터럴로 내고 식은 " // = 식" 주석으로만 남긴다(2차 리뷰 C1-01·C1-02:
+    // 식을 그대로 내면 피연산자 타입·리터럴 뜻이 언어마다 달라 값이 갈린다). float 식은 모양 검사(FloatExpr)를 거쳐 그대로 낸다.
+    private static (string Value, string Note) ConstValue(ConstDef def, IReadOnlyDictionary<string, long> intValues, bool cpp,
+                                                          Func<string, string> name)
+    {
+        if (def.Expr is not { } expr)
+        {
+            return (Literal(def.Literal!, def.Type, cpp), "");
+        }
+
+        return def.Type.IsInteger
+            ? (IntLiteral(intValues[def.Name], false, 0, def.Type, cpp), " // = " + Substitute(expr, name))
+            : (Substitute(expr, name), "");
+    }
 
     private static string Literal(string literal, TypeInfo type, bool cpp)
     {

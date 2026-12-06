@@ -1,13 +1,21 @@
 # expect: ok
 # expect-output: Gen/B.h contains #include "Gen/A.h"
-# expect-output: Gen/B.h contains inline constexpr int32_t kB = kA + 1;
-# expect-output: Gen/B.cs contains public const int B = K.A + 1;
+# expect-output: Gen/B.h contains inline constexpr float kF = kE + 1.0f;
+# expect-output: Gen/B.cs contains public const float F = K.E + 1.0f;
+# expect-output: Gen/B.h contains inline constexpr int32_t kB = 2; // = kA + 1
+# expect-output: Gen/B.cs contains public const int B = 2; // = K.A + 1
 # expect-output: Gen/A.h not-contains #include "Gen/
-# 리뷰 C1-06(b): 다른 파일 상수를 식에 쓰면 C++ 은 그 헤더를 include 한다(C# 은 같은 이름공간이라 그대로).
+# 리뷰 C1-06(b): 다른 파일 상수를 float 식에 쓰면 C++ 은 그 헤더를 include 한다(C# 은 같은 이름공간이라 그대로).
+# 정수 식은 값이 리터럴로 나가 include 가 필요 없다(2차 리뷰 C1-01) -- c.yml 은 정수 식만 써서 include 가 없다.
+# expect-output: Gen/C.h not-contains #include "Gen/
 csClasses:
   K: static
 consts:
   - name: A
     type: int32
     value: 1
+    cs: K
+  - name: E
+    type: float
+    value: 2.0
     cs: K

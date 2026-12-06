@@ -1,0 +1,5 @@
+consts:
+  - name: G
+    type: int32
+    expr: '{A} * 3'
+    cs: K

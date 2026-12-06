@@ -261,7 +261,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 |---|---|
 | `Server/Core` | 게임을 모르는 정적 라이브러리(위 "Core에 있는 것"). 테스트 `Server/Core/Tests/` |
 | `Server/Common` | 서버들이 공유하는 계약: 패킷, id, 에러 코드, 콘텐츠 상한, 전투 수치. 클라이언트와 같아야 하는 enum·상수는 `Gen/`(생성물, 손으로 고치지 않음) |
-| `Schema` | 서버(C++)와 클라이언트·봇(C#)이 같이 쓰는 enum·상수의 원본 yml. `scriptscodegen.ps1`로 `Server/Common/Gen/`·`Client/Scripts/Net/Gen/`을 다시 만듭니다 |
+| `Schema` | 서버(C++)와 클라이언트·봇(C#)이 같이 쓰는 enum·상수의 원본 yml. `scripts\codegen.ps1`로 `Server/Common/Gen/`·`Client/Scripts/Net/Gen/`을 다시 만듭니다 |
 | `Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개. 콘텐츠 테스트 `WorldServer/Tests`, `ZoneServer/Tests` |
 | `Sql` | 게임 DB(`game_db`) 테이블·저장 프로시저, 개발용 시드, 준비 스크립트. 설계는 [Sql/README.md](Sql/README.md) |
 | `config` | 서버 설정(스레드 수, 포트, 틱 주기, 시야, 고스트). 빌드할 때 실행 파일 옆으로 복사됩니다 |

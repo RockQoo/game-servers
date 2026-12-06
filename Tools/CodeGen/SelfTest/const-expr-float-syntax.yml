@@ -1,0 +1,52 @@
+# expect: const-expr-float-syntax.yml:25: 상수 B: float 식의 숫자 0.05 는 1.5f 처럼 소수점과 f 를 붙인다
+# expect: const-expr-float-syntax.yml:29: 상수 C: float 식의 숫자 2 는 1.5f 처럼 소수점과 f 를 붙인다
+# expect: const-expr-float-syntax.yml:33: 상수 D: float 식이 float 이 아닌 상수 {I} 를 쓴다
+# expect: const-expr-float-syntax.yml:37: 상수 E: float 식을 읽을 수 없다
+# expect: const-expr-float-syntax.yml:41: 상수 F: float 식을 읽을 수 없다
+# expect: const-expr-float-syntax.yml:45: 상수 G: float 식의 괄호가 닫히지 않았다
+# expect: const-expr-float-syntax.yml:49: 상수 H: float 식의 숫자 5.f 는 1.5f 처럼 소수점과 f 를 붙인다
+# 2차 리뷰 C1-06: float 식은 두 언어에 똑같이 맞는 모양만 받는다 -- {float 상수}, 1.5f 꼴 숫자, + - * / ( ), 단항 -.
+# f 없는 소수는 C# 에서 double 이라 float 상수에 못 넣고(CS0266), 정수·정수 상수는 정수 연산(1 / 2 = 0, size_t 감싸기)이 섞인다.
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: float
+    value: 30.0
+    cs: K
+  - name: I
+    type: int32
+    value: 3
+    cs: K
+  - name: Ok
+    type: float
+    expr: '-({A} + 1.5f) / 2.0f * {A}'
+    cs: K
+  - name: B
+    type: float
+    expr: '{A} * 0.05'
+    cs: K
+  - name: C
+    type: float
+    expr: '{A} * 2'
+    cs: K
+  - name: D
+    type: float
+    expr: '{I} * 1.0f'
+    cs: K
+  - name: E
+    type: float
+    expr: '{A} % 2.0f'
+    cs: K
+  - name: F
+    type: float
+    expr: '{A} * 2.0f // x'
+    cs: K
+  - name: G
+    type: float
+    expr: '({A} + 1.0f'
+    cs: K
+  - name: H
+    type: float
+    expr: '{A} * 5.f'
+    cs: K

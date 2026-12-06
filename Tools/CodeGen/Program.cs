@@ -87,7 +87,7 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
         errors.Add($"{string.Join(", ", group.Select(f => f.RelPath))}: 출력 파일 이름({group.Key})이 겹친다");
     }
 
-    errors.AddRange(Validator.Validate(files));
+    errors.AddRange(Validator.Validate(files, out var intValues));
     if (errors.Count > 0)
     {
         return (outputs, errors);
@@ -114,10 +114,10 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
     {
         if (file.Enums.Count > 0 || file.Consts.Any(c => c.Cpp))
         {
-            outputs[$"{targets["cpp"].Dir}/{file.OutputName}.h"] = Emitter.Cpp(file, targets["cpp"], constFiles);
+            outputs[$"{targets["cpp"].Dir}/{file.OutputName}.h"] = Emitter.Cpp(file, targets["cpp"], constFiles, intValues);
         }
 
-        var cs = Emitter.Cs(file, targets["cs"], classes, allConsts);
+        var cs = Emitter.Cs(file, targets["cs"], classes, allConsts, intValues);
         if (cs.Length > 0)
         {
             outputs[$"{targets["cs"].Dir}/{file.OutputName}.cs"] = cs;

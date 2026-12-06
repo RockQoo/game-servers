@@ -1,0 +1,44 @@
+# expect: ok
+# expect-output: Gen/ConstExprIntLiteral.h contains inline constexpr int32_t kB = -3; // = (kA - 20) % 7
+# expect-output: Gen/ConstExprIntLiteral.cs contains public const int B = -3; // = (K.A - 20) % 7
+# expect-output: Gen/ConstExprIntLiteral.h contains inline constexpr int32_t kT = 256; // = kS + 1
+# expect-output: Gen/ConstExprIntLiteral.h contains inline constexpr SkillId kU{254}; // = kS - 1
+# expect-output: Gen/ConstExprIntLiteral.cs contains public const byte U = 254; // = K.S - 1
+# expect-output: Gen/ConstExprIntLiteral.h contains inline constexpr int64_t kD = -2147483647; // = 1 - 0x80000000
+# expect-output: Gen/ConstExprIntLiteral.cs contains public const long D = -2147483647; // = 1 - 0x80000000
+# expect-output: Gen/ConstExprIntLiteral.h contains inline constexpr uint32_t kH = 4294967294; // = 0xFFFFFFFF - 1
+# 2차 리뷰 C1-01·C1-02: 정수 식은 생성기가 계산한 값을 리터럴로 내고 식은 주석으로만 남긴다. 식을 그대로 내면 피연산자 타입·리터럴
+# 뜻이 언어마다 달라 값이 갈린다(cl·dotnet 으로 확인: B 는 C++ 6 / C# -3, D 는 C++ 2147483649 / C# CS0220).
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: size
+    value: 10
+    cs: K
+  - name: B
+    type: int32
+    expr: '({A} - 20) % 7'
+    cs: K
+  - name: S
+    type: uint8
+    cppType: SkillId
+    value: 255
+    cs: K
+  - name: T
+    type: int32
+    expr: '{S} + 1'
+    cs: K
+  - name: U
+    type: uint8
+    cppType: SkillId
+    expr: '{S} - 1'
+    cs: K
+  - name: D
+    type: int64
+    expr: '1 - 0x80000000'
+    cs: K
+  - name: H
+    type: uint32
+    expr: '0xFFFFFFFF - 1'
+    cs: K

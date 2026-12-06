@@ -1,0 +1,22 @@
+# expect: const-expr-int-leading-zero.yml:15: 상수 B: 정수 식의 010 은 앞자리가 0 이다
+# expect: const-expr-int-leading-zero.yml:19: 상수 C: 정수 식의 00 은 앞자리가 0 이다
+# 2차 리뷰 C1-02: 010 은 C++ 에서 8진(8), C# 에서 10 이다. 주석으로 남는 식이 읽는 사람마다 다르지 않게 0 하나 말고는 막는다.
+csClasses:
+  K: static
+consts:
+  - name: A
+    type: int32
+    value: 2
+    cs: K
+  - name: Z
+    type: int32
+    expr: '{A} * 0 + 0x0F'
+    cs: K
+  - name: B
+    type: int32
+    expr: '{A} * 010'
+    cs: K
+  - name: C
+    type: int32
+    expr: '00 + {A}'
+    cs: K

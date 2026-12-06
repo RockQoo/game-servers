@@ -7,8 +7,9 @@ namespace CodeGen;
 /// <list type="bullet">
 /// <item>이름: 식별자 모양, 같은 열거형 안 이름 중복, 언어마다 같은 이름공간 안 타입·상수 이름 중복</item>
 /// <item>값: 같은 열거형 안 값 중복(일부러면 alias: true), 밑 타입 범위 초과, 예약값(reserved), 대역(range) 밖</item>
-/// <item>상수: 범위(정수 식은 생성기가 계산해 중간 값까지), 식의 {이름}이 앞에 나온 상수인지(두 언어에 다 있는지), C# 클래스가 csClasses 에 있는지</item>
-/// <item>예약어: C++·C# 키워드, 서버 pch(windows.h)의 매크로 이름. doc 줄 끝 '\'(C++ // 주석이 다음 줄을 먹는다)</item>
+/// <item>상수: 중립 이름 중복, 범위(정수 식은 생성기가 계산해 중간 값까지, 그 값이 리터럴로 나간다), 식의 {이름}이 앞에 나온 상수인지(두 언어에
+/// 다 있는지), float 식의 모양(<see cref="FloatExpr"/>, float 상수만), C# 클래스가 csClasses 에 있는지</item>
+/// <item>예약어: C++·C# 키워드, 서버 pch(windows.h·C 런타임)의 매크로 이름. doc 줄 끝 '\'(C++ // 주석이 다음 줄을 먹는다)</item>
 /// </list>
 /// </summary>
 public static partial class Validator
@@ -42,17 +43,23 @@ public static partial class Validator
         "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
     ];
 
-    // 서버 pch(<winsock2.h> + <windows.h>, WIN32_LEAN_AND_MEAN·NOMINMAX)에서 값 있는 매크로라 열거자 이름 자리에서 치환돼 깨지는 것.
-    // 이 설정으로 "enum class E { 이름 = 1 }" 를 이름마다 컴파일해 깨지는 것만 골랐다(2026-12-06). min·max 는 NOMINMAX 라,
+    // 서버 pch(표준 헤더 + <winsock2.h> + <windows.h>, WIN32_LEAN_AND_MEAN·NOMINMAX)에서 값 있는 매크로라 열거자 이름 자리에서 치환돼
+    // 깨지는 것. 이 설정으로 "enum class E { 이름 = 1 }" 를 이름마다 컴파일해 깨지는 것만 골랐다(2026-12-06). min·max 는 NOMINMAX 라,
     // interface·small·hyper 는 이 설정에서 정의되지 않아, SendMessage 같은 A/W 이름 바꾸기는 쓰는 곳도 같이 바뀌어 깨지지 않아 뺐다.
-    private static readonly HashSet<string> WindowsMacros =
+    // 둘째 묶음은 pch 의 <cmath>·<cstdio>·<cerrno> 등 C 런타임과 winsock 구조체 필드 매크로다(2차 리뷰 C1-04, 같은 방법으로 확인).
+    // 소문자가 섞인 매크로는 전부, 대문자만인 것은 흔한 낱말만 넣었다(WM_·WSAE·HT 같은 접두사 붙은 Win32 상수는 열거자 이름으로 쓸 일이 없다).
+    private static readonly HashSet<string> PchMacros =
     [
         "near", "far", "NEAR", "FAR", "IN", "OUT", "OPTIONAL", "CONST", "VOID", "DELETE", "ERROR", "TRUE", "FALSE", "NULL",
         "pascal", "cdecl", "PASCAL", "CALLBACK", "WINAPI", "APIENTRY", "IGNORE", "INFINITE", "MAX_PATH", "NO_ERROR", "NOERROR",
         "TRANSPARENT", "OPAQUE", "ABSOLUTE", "RELATIVE", "DIFFERENCE", "WINDING", "ALTERNATE",
+        "DOMAIN", "SING", "OVERFLOW", "UNDERFLOW", "TLOSS", "PLOSS", "EOF", "WEOF", "NAN", "INFINITY", "BUFSIZ", "NSIG", "STRICT",
+        "errno", "environ", "stdin", "stdout", "stderr", "math_errhandling", "sys_errlist", "sys_nerr", "h_errno", "h_addr",
+        "s_addr", "s_host", "s_net", "s_imp", "s_impno", "s_lh", "s6_addr", "s6_bytes", "s6_words",
     ];
 
-    public static List<string> Validate(IReadOnlyList<SchemaFile> files)
+    /// <param name="intValues">정수 상수 이름 → 값(리터럴, 또는 생성기가 계산한 식). 정수 식은 이 값이 리터럴로 나간다(<see cref="Emitter"/>).</param>
+    public static List<string> Validate(IReadOnlyList<SchemaFile> files, out IReadOnlyDictionary<string, long> intValues)
     {
         var errors = new List<string>();
         void Fail(string where, string message) => errors.Add($"{where}: {message}");
@@ -76,9 +83,9 @@ public static partial class Validator
                 Fail(where, $"{what} '{name}' 는 C++ 예약어다");
             }
 
-            if (cpp && WindowsMacros.Contains(name))
+            if (cpp && PchMacros.Contains(name))
             {
-                Fail(where, $"{what} '{name}' 는 windows.h 매크로다(서버 pch 를 먼저 include 한 곳에서 치환돼 깨진다)");
+                Fail(where, $"{what} '{name}' 는 서버 pch 의 매크로다(windows.h·C 런타임, 서버 pch 를 먼저 include 한 곳에서 치환돼 깨진다)");
             }
 
             if (cs && CsKeywords.Contains(name))
@@ -136,8 +143,9 @@ public static partial class Validator
         }
 
         // 상수: 파일 순서 + yml 순서로 앞에서부터. 식은 앞에 나온 상수만 가리킨다(C++ inline constexpr 는 정의 순서가 필요하다).
-        var defined = new Dictionary<string, ConstDef>();
-        var intValues = new Dictionary<string, long>();   // 정수 상수의 값(리터럴, 또는 계산한 식). 식 계산이 실패한 상수는 없다
+        var defined = new Dictionary<string, ConstDef>();   // 중립 이름 -> 정의. 이름이 겹치면 처음 것만(겹침은 오류)
+        var constValues = new Dictionary<string, long>();   // 정수 상수의 값(리터럴, 또는 계산한 식). 식 계산이 실패한 상수는 없다
+        intValues = constValues;
         foreach (var file in files)
         {
             foreach (var def in file.Consts)
@@ -278,6 +286,14 @@ public static partial class Validator
         {
             var label = $"상수 {def.Name}";
             CheckIdent(def.Name, def.Where, "상수", cpp: false, cs: false);
+            // 식의 {이름} 은 중립 이름 하나로 푼다. 겹치면 생성물과 범위 검사가 서로 다른 상수를 볼 수 있어 막는다(2차 리뷰 C1-05).
+            // 뒤 것은 더 보지 않는다(값이 앞 것을 덮지 않게).
+            if (defined.TryGetValue(def.Name, out var sameName))
+            {
+                Fail(def.Where, $"상수 이름 '{def.Name}' 이 겹친다(처음: {sameName.Where})");
+                return;
+            }
+
             CheckIdent(def.CppName, def.Where, "C++ 상수", cs: false);
             CheckDoc(def.Doc, def.Where, label);
             if (!def.Cpp && !def.Cs)
@@ -321,7 +337,7 @@ public static partial class Validator
                 }
                 else
                 {
-                    intValues[def.Name] = value;
+                    constValues[def.Name] = value;
                 }
             }
 
@@ -345,6 +361,12 @@ public static partial class Validator
                     {
                         Fail(def.Where, $"{label}: 정수 상수의 식이 float 상수 {{{name}}} 을 쓴다");
                     }
+
+                    if (!def.Type.IsInteger && target.Type.IsInteger)
+                    {
+                        // 정수끼리 먼저 만나면 정수 연산(size_t 감싸기, 정수 나눗셈)이 섞여 두 언어 값이 갈릴 수 있다(2차 리뷰 C1-06).
+                        Fail(def.Where, $"{label}: float 식이 float 이 아닌 상수 {{{name}}} 를 쓴다");
+                    }
                 }
 
                 var rest = ExprRef().Replace(expr, "");
@@ -354,17 +376,21 @@ public static partial class Validator
                 }
                 else if (def.Type.IsInteger)
                 {
-                    // 정수 식은 생성기가 직접 계산해 범위를 본다(리뷰 C1-02). 컴파일러에 맡기면 size 는 C++ size_t 가 음수를 조용히
-                    // 감싸 큰 값이 되고 C# int 는 음수 그대로라, 둘 다 빌드되고 값만 갈린다.
-                    var result = IntExpr.Evaluate(expr, name => intValues.TryGetValue(name, out var v) ? v : null, def.Type);
+                    // 정수 식은 생성기가 직접 계산해 범위를 보고, 그 값이 리터럴로 나간다(리뷰 C1-02, 2차 리뷰 C1-01·C1-02). 식을
+                    // 컴파일러에 맡기면 size 는 C++ size_t 가 음수를 조용히 감싸 큰 값이 되고 C# int 는 음수 그대로라, 둘 다 빌드되고 값만 갈린다.
+                    var result = IntExpr.Evaluate(expr, name => constValues.TryGetValue(name, out var v) ? v : null, def.Type);
                     if (result.Error is { } error)
                     {
                         Fail(def.Where, $"{label}: {error}");
                     }
                     else if (result.Value is { } value)
                     {
-                        intValues[def.Name] = value;
+                        constValues[def.Name] = value;
                     }
+                }
+                else if (FloatExpr.Check(expr) is { } floatError)
+                {
+                    Fail(def.Where, $"{label}: {floatError}");
                 }
             }
         }

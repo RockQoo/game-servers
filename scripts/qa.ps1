@@ -14,7 +14,7 @@ if (-not $msbuild) { Write-Output 'QA: MSBuild 를 찾지 못했다'; exit 1 }
 $failed = 0
 
 # CodeGen: Schema/*.yml 에서 다시 만든 결과가 Gen 폴더와 바이트까지 같아야 한다(yml 만 고치고 안 돌렸거나 Gen 을 손으로 고치면 실패).
-# 이어서 git 이 있고 Gen 이 이미 커밋돼 있으면 "다시 만든 Gen = 커밋된 Gen"(git diff HEAD 0, 빠뜨린 새 파일 없음)까지 본다.
+# 이어서 git 이 있고 Gen 이 이미 커밋돼 있으면 "다시 만든 Gen·Schema·Tools/CodeGen = 커밋"(git diff HEAD 0, 빠뜨린 새 파일 없음)까지 본다.
 Write-Output '== CodeGen 검사'
 # 생성기는 yml 오류를 stderr 로 찍는다. Stop 이면 PowerShell 5.1 이 그 줄을 예외로 바꿔 QA 가 집계 없이 멈추므로 이 절만 Continue.
 $ErrorActionPreference = 'Continue'
