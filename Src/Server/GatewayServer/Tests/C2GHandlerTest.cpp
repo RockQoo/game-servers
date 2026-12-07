@@ -77,7 +77,7 @@ namespace
         }
 
         // 수신 조각 여러 개를 워커의 일 하나 안에서 연달아 넣는다. 조각 사이에 워커의 다른 일(Close 가 넣은 닫기)이 끼지 않으므로
-        // "앞 조각에서 Close 했지만 닫기가 아직 돌지 않은 사이에 다음 조각이 왔다"를 그대로 만든다.
+        // "닫기로 했지만 닫기가 아직 돌지 않은 사이에 다음 조각이 왔다"를 만든다(제품에서는 다른 스레드의 Close 뒤에만 생기는 순서다).
         void ReceiveChunks(const std::vector<Frames>& chunks)
         {
             std::vector<std::vector<byte>> bytes;
@@ -155,20 +155,24 @@ namespace
 
     // 서버가 클라이언트에게 보내는 대역(Z2C·W2C)도 클라이언트가 보낼 수 있는 id 가 아니다(리뷰 C1-02).
     // 예전 판정(1~3999 전부 허용)은 이것을 World 로 릴레이했다.
+    // 연결마다 닫기(워커의 HandleClose → 접속 종료 통지)를 다 돌린 뒤 확인하고 다음 연결을 연다(3차 리뷰 C1-01) --
+    // 안 기다리면 OpenClient 의 접속 통지 확인이 앞 연결의 종료 통지까지 같이 꺼내 워커가 도는 때에 따라 깨진다.
     TEST_F(C2GHandlerTest, ServerToClientIdsFromTheClientCloseAndAreNotRelayed)
     {
         Receive(PacketId::Z2CMoveNotify, {byte{1}});
         EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client)) << "Z2C 대역";
+        DrainWorker();
+        const auto first = _tap.Take(_world);
+        ASSERT_EQ(first.size(), 1u) << "Z2C 대역: 접속 종료 통지만 가야 한다";
+        EXPECT_EQ(InnerIdOf(first[0], kClientId), std::to_underlying(PacketId::G2WClientDisconnected));
 
         const auto other = OpenClient(kClientId + 1);
         Receive(other, std::to_underlying(PacketId::W2CLogin), {});
         EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*other)) << "W2C 대역";
-
         DrainWorker();
-        const auto frames = _tap.Take(_world);
-        ASSERT_EQ(frames.size(), 2u) << "두 연결 모두 접속 종료 통지만 가야 한다";
-        EXPECT_EQ(InnerIdOf(frames[0], kClientId), std::to_underlying(PacketId::G2WClientDisconnected));
-        EXPECT_EQ(InnerIdOf(frames[1], kClientId + 1), std::to_underlying(PacketId::G2WClientDisconnected));
+        const auto second = _tap.Take(_world);
+        ASSERT_EQ(second.size(), 1u) << "W2C 대역: 접속 종료 통지만 가야 한다";
+        EXPECT_EQ(InnerIdOf(second[0], kClientId + 1), std::to_underlying(PacketId::G2WClientDisconnected));
     }
 
     // 경계값을 핸들러에 실제로 넣는다(리뷰 C1-03). 허용 = 클라이언트가 보내는 대역 C2Z [1, 999]·C2W [2000, 2999]의 양 끝,
@@ -229,7 +233,10 @@ namespace
     }
 
     // 금지 패킷이 앞 조각 끝에 있고 허용 패킷이 다음 수신 조각으로 와도 World 로 가지 않는다(리뷰 2차 C1-02).
-    // Close 가 넣은 닫기(HandleClose)가 아직 돌지 않은 사이의 수신이다 -- 이때 막는 것은 Session::OnRecv 가 닫힘 표시를 보는 조건뿐이다.
+    // 제품에서 처리기 안 Close 뒤에는 다음 수신 자체를 걸지 않으므로(NetworkTests CloseInsideHandlerDoesNotPostTheNextReceive)
+    // 이 순서는 생기지 않는다. 다음 조각이 실제로 오는 길은 다른 스레드의 Close 뒤 이미 걸린 수신이 닫기(HandleClose)보다 먼저
+    // 끝날 때다(NetworkTests SessionReceiveAfterCloseTest). 여기서는 OnRecv 를 직접 두 번 불러, 닫기로 한 연결의 수신을
+    // Session::OnRecv 가 닫힘 표시를 보고 버리는지만 본다(3차 리뷰 C1-03).
     TEST_F(C2GHandlerTest, AllowedPacketInTheNextChunkAfterAForbiddenOneIsNotRelayed)
     {
         ReceiveChunks({

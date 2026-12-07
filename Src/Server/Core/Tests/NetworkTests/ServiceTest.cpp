@@ -559,4 +559,50 @@ namespace
         moved = std::vector<byte>{};
         EXPECT_EQ(moved.capacity(), 0u);
     }
+
+    // 다른 스레드가 Close 했지만 그 닫기(HandleClose)가 워커에서 돌기 전에, 이미 걸려 있던 수신이 데이터와 함께 완료되는 순서(3차 리뷰 C1-02).
+    // 처리기 안 Close 는 다음 수신을 걸지 않아 이 순서가 없지만(CloseInsideHandlerDoesNotPostTheNextReceive), 다른 스레드의 Close
+    // (예: Service::Stop 의 CloseAll)는 OnRecv 가 다음 수신을 건 뒤에 올 수 있다. 소켓 없는 세션의 워커를 일 하나로 막아 둔 채
+    // Close 하면 닫기는 그 일 뒤에 줄 서므로, 막은 일 안에서 넣는 수신이 "닫기 전에 도착한 완료"가 된다.
+    // 받은 것은 처리기로 가지 않고 받기 버퍼에도 쌓이지 않으며(꺼내지 않을 바이트), 받기 상한을 넘는 헤더가 와도 프레이밍 오류 로그가 없다.
+    TEST(SessionReceiveAfterCloseTest, ReceiveCompletingAfterACloseFromAnotherThreadIsDropped)
+    {
+        RecordingHandler handler;
+        Core::IoWorker worker{1};
+        worker.Start();
+        const auto session = std::make_shared<Core::Session>(worker, INVALID_SOCKET, Core::SessionId{1}, handler,
+                                                             std::string{"127.0.0.1:50000"}, kTestLimits);
+
+        // 온전한 프레임 하나 + 받기 상한을 넘는 본문 크기를 말하는 헤더.
+        auto bytes = Core::BuildFrame(uint16_t{1}, Bytes("x"), TestSupport::kTestBodyLimit);
+        const Core::PacketHeader tooLarge{.bodySize = TestSupport::kTestBodyLimit + 1, .id = 2};
+        const auto* const headerBytes = reinterpret_cast<const byte*>(&tooLarge);
+        bytes.insert(bytes.end(), headerBytes, headerBytes + Core::PacketHeader::HeaderSize());
+
+        std::promise<void> release;
+        const auto released = release.get_future().share();
+        auto received = std::make_shared<std::promise<void>>();
+        auto receivedFuture = received->get_future();
+        worker.Post([session, released, bytes, received] {
+            static_cast<void>(released.wait_for(5s));
+            Core::SessionTestAccess::Receive(*session, bytes);
+            received->set_value();
+        });
+
+        session->Close();   // 테스트 스레드 = 다른 스레드. 닫기는 위 일 뒤에 워커로 들어간다.
+        testing::internal::CaptureStdout();
+        release.set_value();
+        const bool receivedInTime = receivedFuture.wait_for(5s) == std::future_status::ready;
+        const auto buffered = Core::SessionTestAccess::BufferedReceiveBytes(session);   // 닫기까지 돈 뒤 읽는다
+        const auto output = testing::internal::GetCapturedStdout();
+        worker.Stop();
+        worker.Join();
+
+        ASSERT_TRUE(receivedInTime);
+        ASSERT_TRUE(buffered.has_value());
+        EXPECT_TRUE(handler.Frames().empty()) << "닫기로 한 연결에서 받은 프레임이 처리기로 갔다";
+        EXPECT_EQ(*buffered, 0u) << "닫기로 한 연결의 수신을 받기 버퍼에 쌓았다";
+        EXPECT_EQ(output.find("패킷 프레이밍 오류"), std::string::npos) << "닫기로 한 연결에 프레이밍 오류 로그를 냈다";
+        EXPECT_EQ(handler.closed.load(), 1);
+    }
 }

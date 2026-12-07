@@ -225,6 +225,15 @@ namespace Core
             return;
         }
 
+        // **이미 닫기로 한 연결이면 받은 바이트를 버린다.** 처리기 안 Close 는 다음 수신을 걸지 않지만(아래), 다른 스레드의 Close
+        // (예: Service::Stop 의 CloseAll)는 다음 수신을 건 뒤에 올 수 있어 그 수신이 닫기(HandleClose)보다 먼저 데이터와 함께 끝날 수 있다.
+        // 꺼내지 않을 바이트를 받기 버퍼에 쌓지 않는다. 닫기·종료 통지는 Close 가 넣은 HandleClose 가 그대로 한다.
+        // NetworkTests SessionReceiveAfterCloseTest.
+        if (_closed.load(std::memory_order_acquire))
+        {
+            return;
+        }
+
         try
         {
             _packetBuffer.Append(std::span(_receiveBuffer.data(), bytesTransferred));
