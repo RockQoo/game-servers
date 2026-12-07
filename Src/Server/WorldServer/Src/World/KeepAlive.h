@@ -8,9 +8,12 @@
 //   접속(G2WClientConnected)                  PlayerInfo 가 접속 시각으로 시작한다(로그인 전 연결도 센다)
 //   클라이언트 패킷(C2WPing·C2Z·C2W 무엇이든)  BasicProcessor::HandleFromClient 가 PlayerInfo::TouchReceive
 //   로그인의 결말(실패 응답·인증 확정 직전)     LoginProcessor 가 다시 센다(DB 가 느려도 결말 직후 끊지 않게)
-//   검사 주기마다(TIMER 레인)                  TimerProcessor::OnKeepAliveTick 이 전원을 훑어 IsExpired 인 사람을 그 사람 레인으로
+//   검사 주기마다(TIMER 레인)                  TimerProcessor::OnKeepAliveTick 이 전원을 훑어 IsExpired 인 사람을 그 사람의 Gateway 단계 레인으로
+//   Gateway 단계 레인(BASIC, Gateway 세션 id)  BasicProcessor::OnKeepAliveCandidate 가 그 사람 레인으로 넘긴다 -- 클라이언트 패킷과 같은 두 단계라
+//                                             이미 받아 줄 선 그 사람의 패킷을 앞지르지 않는다(2차 리뷰 C1-02)
 //   그 사람 레인(BASIC, 로그인 전 clientSessionId / 뒤 playerId)
-//                                             BasicProcessor::OnKeepAliveExpired 가 같은 판정을 다시 하고 Gateway 에 W2GDisconnectClient
+//                                             BasicProcessor::OnKeepAliveExpired 가 고를 때의 접속(clientSessionId)을 찾아 같은 판정을 다시 하고
+//                                             Gateway 에 W2GDisconnectClient(같은 계정이 다시 들어와도 옛 접속을 끊는다, 2차 리뷰 C1-01)
 //   Gateway                                   그 세션 Close -> 평소 끊김 길(G2WClientDisconnected -> 로그인 전이면 바로 지움, 뒤면 두 단계 퇴장)
 //
 // 시계를 바꿔 끼울 수 있다 -- 테스트는 가짜 시계로 13초를 기다리지 않고 넘긴다. 처리기 둘(Basic·Timer)이 같은 객체를 빌려 쓰고

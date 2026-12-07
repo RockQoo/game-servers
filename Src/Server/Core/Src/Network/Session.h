@@ -75,6 +75,15 @@ namespace Core
         // 이 연결의 본문 상한. 생성 때 정해지고 바뀌지 않아 어느 스레드에서 읽어도 된다.
         [[nodiscard]] const PacketLimits& Limits() const noexcept { return _limits; }
 
+        // 이 연결에서 **처음 부를 때만 true**, 그 뒤로는 false. 처리기가 "연결마다 첫 패킷에 한 번" 할 일을 패킷마다 공유 표를 찾지 않고
+        // 가르는 데 쓴다(예: Gateway 의 접속 직후 첫 패킷 대기 표 빼기, 2차 리뷰 C1-06). 패킷 내용과 상관없는 표시라 콘텐츠를 모른다.
+        // 어느 스레드에서 불러도 된다. 두 번째부터는 원자값 읽기 하나로 끝난다(쓰기·잠금 없음).
+        [[nodiscard]] bool TryMarkFirstPacket() noexcept
+        {
+            return !_firstPacketMarked.load(std::memory_order_relaxed) &&
+                   !_firstPacketMarked.exchange(true, std::memory_order_relaxed);
+        }
+
     private:
         // 세션 멤버로 두는 겹친 작업(수신 하나, 송신 하나). 걸 때 keepAlive 에 세션을 붙잡고, 완료되면 놓는다.
         struct SessionOperation final : IoOperation
@@ -145,5 +154,8 @@ namespace Core
         // 않는다"는 표시라 Close() 가 먼저 세우는데, 그것으로 통지까지 막으면 서버가 직접 끊은
         // 세션은 OnClosed 가 영영 불리지 않아 SessionManager 같은 표에 남는다.
         std::atomic<bool> _closeNotified{false};
+
+        // TryMarkFirstPacket 이 처음 불렸는가. 한 번 서면 내려가지 않는다.
+        std::atomic<bool> _firstPacketMarked{false};
     };
 }

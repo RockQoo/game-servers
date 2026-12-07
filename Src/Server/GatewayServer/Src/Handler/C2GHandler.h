@@ -20,6 +20,9 @@ namespace Core
 // 지시하고(W2GHandler), Gateway 는 소켓만 닫는다. 둘 다 끊기는 평소 길(Session::Close → OnClosed → G2WClientDisconnected)이다.
 class C2GHandler final : public Core::IPacketHandler
 {
+    // 테스트가 첫 패킷 대기 표의 잠금을 쥐어 수신이 표를 건드리는지 본다. 정의는 테스트(Tests/C2GHandlerTest.cpp)에만 있다.
+    friend class C2GHandlerTestAccess;
+
 public:
     using Clock = std::function<std::chrono::steady_clock::time_point()>;
 
@@ -61,7 +64,8 @@ private:
     const Clock _clock;
 
     // 접속 처리(OnSessionOpened)·수신(OnPacket)은 I/O 워커 여럿, 검사는 스레드풀에서 만지므로 잠근다.
-    // _pendingCount 는 표 크기의 사본이다 -- 기다리는 연결이 없을 때(평소) 패킷마다 잠그지 않으려고 잠금 밖에서 먼저 본다.
+    // 수신은 연결마다 첫 패킷에서 한 번만 표를 본다(Session::TryMarkFirstPacket, 2차 리뷰 C1-06) -- 그 뒤 패킷은 잠그지 않는다.
+    // _pendingCount 는 표 크기의 사본이다 -- 기다리는 연결이 없을 때(평소) 첫 패킷·닫힘·검사가 잠그지 않으려고 잠금 밖에서 먼저 본다.
     std::mutex _pendingMutex;
     std::unordered_map<Core::SessionId, PendingLogin> _pendingLogins;
     std::atomic<size_t> _pendingCount{0};

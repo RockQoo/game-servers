@@ -617,6 +617,41 @@ namespace
         EXPECT_EQ(handler.closed.load(), 1);
     }
 
+    // 첫 패킷 표시(Session::TryMarkFirstPacket): 연결마다 처음 한 번만 true, 그 뒤로는 false(2차 리뷰 C1-06). 여러 스레드가 동시에 불러도
+    // true 는 하나뿐이다. 다른 연결의 표시와 섞이지 않는다.
+    TEST(SessionFirstPacketMarkTest, OnlyTheFirstCallPerSessionReturnsTrue)
+    {
+        RecordingHandler handler;
+        Core::IoWorker worker{1};
+        worker.Start();
+        const auto first = std::make_shared<Core::Session>(worker, INVALID_SOCKET, Core::SessionId{1}, handler,
+                                                           std::string{"127.0.0.1:50000"}, kTestLimits);
+        const auto second = std::make_shared<Core::Session>(worker, INVALID_SOCKET, Core::SessionId{2}, handler,
+                                                            std::string{"127.0.0.1:50001"}, kTestLimits);
+
+        std::atomic<int32_t> trues{0};
+        std::vector<std::jthread> threads;
+        for (int32_t index = 0; index < 8; ++index)
+        {
+            threads.emplace_back([&first, &trues] {
+                for (int32_t call = 0; call < 1000; ++call)
+                {
+                    if (first->TryMarkFirstPacket())
+                    {
+                        ++trues;
+                    }
+                }
+            });
+        }
+        threads.clear();   // jthread 소멸 = join
+        EXPECT_EQ(trues.load(), 1) << "여러 스레드가 불러도 처음 한 번만 true";
+        EXPECT_FALSE(first->TryMarkFirstPacket());
+        EXPECT_TRUE(second->TryMarkFirstPacket()) << "다른 연결은 따로 센다";
+        EXPECT_FALSE(second->TryMarkFirstPacket());
+        worker.Stop();
+        worker.Join();
+    }
+
     // TCP keepalive(Gateway 클라이언트 포트가 켠다): SetKeepAlive 가 켜기·idle·간격을 소켓에 건다. OS 가 돌려주는 값으로 본다
     // (TCP_KEEPIDLE·TCP_KEEPINTVL 은 초 단위로 읽힌다). 꺼진 설정은 소켓을 건드리지 않는다.
     TEST(TcpKeepAliveTest, SetKeepAliveAppliesIdleAndIntervalAndOffLeavesTheSocketAlone)

@@ -130,13 +130,22 @@ void TimerProcessor::OnKeepAliveTick(const Core::OwnerId& /*owner*/)
             continue;
         }
 
+        // 끊기를 보낼 Gateway 링크가 없으면 지시할 곳이 없다(그 사람 레인도 같은 이유로 거른다).
+        if (!player->gatewaySession)
+        {
+            continue;
+        }
+
         // 주인은 그 사람 패킷과 같은 레인이다(불변 규칙 3): 로그인 전 clientSessionId, 뒤 playerId.
+        // **그 레인에 바로 넣지 않고 Gateway 단계 레인(owner = Gateway 세션 id)을 거친다**(2차 리뷰 C1-02). 클라이언트 패킷도 그 레인
+        // (G2WHandler → OnRecvStream)을 지나 사람 레인으로 가고 시각은 거기서 갱신하므로, 같은 줄에 서야 World 가 이미 받았지만 그 레인이
+        // 밀려 아직 못 넘긴 패킷을 후보가 앞지르지 않는다(앞지르면 사람 레인이 낡은 시각으로 다시 판정해 살아 있는 클라이언트를 끊는다).
         ++expired;
         const auto owner = authenticated ? Core::OwnerId{player->GetPlayerId().Value()}
                                          : Core::OwnerId{static_cast<int64_t>(player->clientSessionId)};
         Core::PushMsg<Core::EProducerType::Basic>(
-            EWorldMsg::KeepAliveExpired, Ids().main, owner,
-            KeepAliveExpiredBody{.clientSessionId = player->clientSessionId, .beforeLogin = !authenticated});
+            EWorldMsg::KeepAliveCandidate, Ids().main, Core::OwnerId{static_cast<int64_t>(player->gatewaySession->Id())},
+            KeepAliveExpiredBody{.clientSessionId = player->clientSessionId, .beforeLogin = !authenticated, .owner = owner});
     }
 
     if (expired > 0)

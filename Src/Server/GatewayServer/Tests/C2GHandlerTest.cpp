@@ -12,6 +12,17 @@
 
 #include "Server/Tests/SessionTap.h"
 
+// 테스트 전용 관찰: 첫 패킷 대기 표의 잠금을 테스트가 쥔다(C2GHandler.h 의 friend). 그 잠금을 쥔 동안 수신 처리가 막히는지로
+// "그 패킷이 표를 건드렸는가"를 본다. 제품 코드는 쓰지 않는다.
+class C2GHandlerTestAccess
+{
+public:
+    [[nodiscard]] static std::unique_lock<std::mutex> LockPendingTable(C2GHandler& handler)
+    {
+        return std::unique_lock(handler._pendingMutex);
+    }
+};
+
 // 클라이언트 핸들러(C2GHandler)가 받은 패킷을 어떻게 다루는지 본다.
 //
 //   World 링크   소켓 없는 진짜 Session(SessionTap). Gateway 가 World 로 보낸 것은 그 세션의 송신 적재에 남아 꺼내 본다.
@@ -365,6 +376,33 @@ namespace
         EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client))
             << "첫 패킷을 보낸 연결은 Gateway 가 시간으로 끊지 않는다(그 뒤 로그인 전·뒤 무패킷은 World 가 판단한다)";
         EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*late));
+    }
+
+    // 첫 패킷을 기다리는 연결이 따로 있어도, 이미 첫 패킷을 보낸 연결의 다음 패킷은 기다리는 표(전역 잠금)를 건드리지 않는다(2차 리뷰 C1-06).
+    // 표 빼기는 연결마다 첫 패킷 한 번이면 된다 -- 예전에는 표가 비지 않은 동안(봇 램프업, 접속이 계속 들어오는 공개 서버) 로그인한
+    // 사람들의 이동·ping 패킷까지 전부 I/O 워커끼리 같은 잠금을 잡았다. 테스트가 표 잠금을 쥔 채 다음 패킷을 넣어, 막히지 않고 World 로
+    // 릴레이되는지 본다. 첫 패킷과 닫힘은 여전히 표를 고친다(기다리던 연결의 첫 패킷은 잠금을 놓은 뒤에 처리된다).
+    TEST_F(C2GHandlerTest, PacketsAfterTheFirstDoNotTouchThePendingTable)
+    {
+        Receive(PacketId::C2WPing, {});   // 첫 패킷 -- 표에서 빠진다
+        (void)_tap.Take(_world);
+        const auto waiting = OpenClient(kClientId + 1);   // 첫 패킷을 기다리는 연결이 하나 있다
+        ASSERT_EQ(_handler.PendingLoginCount(), 1u);
+
+        auto tableLock = C2GHandlerTestAccess::LockPendingTable(_handler);
+        auto next = std::async(std::launch::async, [this] { Receive(PacketId::C2WPing, {}); });
+        const auto status = next.wait_for(std::chrono::seconds{1});
+        tableLock.unlock();
+        next.wait();
+        EXPECT_EQ(status, std::future_status::ready) << "첫 패킷 뒤의 패킷이 기다리는 표의 잠금을 기다렸다";
+        const auto relayed = _tap.Take(_world);
+        ASSERT_EQ(relayed.size(), 1u);
+        EXPECT_EQ(InnerIdOf(relayed[0]), std::to_underlying(PacketId::C2WPing));
+
+        Receive(waiting, std::to_underlying(PacketId::C2WPing), {});
+        EXPECT_EQ(_handler.PendingLoginCount(), 0u) << "기다리던 연결의 첫 패킷은 표에서 뺀다";
+        AdvanceClock(kLoginTimeout);
+        EXPECT_EQ(_handler.CloseLoginTimeouts(), 0u);
     }
 
     // 첫 패킷 전에 닫힌 연결은 기다리는 표에서 빠진다(리뷰 C1-05). OnClosed 의 표 빼기가 없으면 닫힌 연결이 시한까지 표에 남는다 --

@@ -3,6 +3,7 @@
 #include "Server/Core/Src/Base/BasicTypes.h"
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Network/Session.h"
+#include "Server/Core/Src/Pipeline/Types.h"
 #include "Server/Common/Src/CurrencyType.h"
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/Ids.h"
@@ -59,9 +60,13 @@ enum class EWorldMsg : uint32_t
     LoginFailure,
     LoginSuccess,
 
-    // ── 무패킷 시간 초과 (TIMER 레인 -> BASIC 레인) ───────────────────────────
-    // **owner = 그 사람의 주인**(로그인 전 clientSessionId / 뒤 playerId, 불변 규칙 3). TIMER 가 훑어 고른 "끊을 후보"를 그 사람 레인으로
-    // 넘긴다. 받는 쪽이 같은 판정을 다시 하고 Gateway 에 끊기를 지시한다(BasicProcessor::OnKeepAliveExpired). 본문 KeepAliveExpiredBody.
+    // ── 무패킷 시간 초과 (TIMER 레인 -> BASIC 레인 두 단계) ─────────────────────
+    // 클라이언트 패킷과 같은 두 단계를 탄다(2차 리뷰 C1-02). TIMER 가 훑어 고른 "끊을 후보"를 먼저 그 사람의 Gateway 단계 레인
+    // (**owner = Gateway 세션 id**, G2WHandler 가 수신을 넣는 레인)에 넣고, 그 레인이 그 사람 레인으로 넘긴다. 같은 FIFO 를 지나므로
+    // World 가 이미 받아 그 레인에 줄 서 있던 그 사람의 패킷이 항상 먼저 사람 레인에 들어가 시각을 갱신한다 -- 후보가 앞지르지 않는다.
+    KeepAliveCandidate,
+    // **owner = 그 사람의 주인**(로그인 전 clientSessionId / 뒤 playerId, 불변 규칙 3, 본문 owner). 받는 쪽이 같은 판정을 다시 하고
+    // Gateway 에 끊기를 지시한다(BasicProcessor::OnKeepAliveExpired). 두 메시지 모두 본문 KeepAliveExpiredBody.
     KeepAliveExpired,
 
     // ── TIMER 레인 ────────────────────────────────────────────────────────────
@@ -103,12 +108,15 @@ struct LoginFailureBody final
     Common::EErrorCode errorCode{};
 };
 
-// `KeepAliveExpired`의 본문. **TIMER 레인 -> BASIC 레인(로그인 전 clientSessionId / 뒤 playerId).** 고를 때 본 접속(clientSessionId)을 싣는다 --
-// 그 사이 같은 계정이 다른 접속으로 다시 들어왔으면 받는 쪽이 새 접속을 끊지 않게 비교한다.
+// `KeepAliveCandidate`·`KeepAliveExpired`의 본문. **TIMER 레인 -> Gateway 단계 레인 -> 그 사람 레인(owner).** 고를 때 본 접속(clientSessionId)을
+// 싣고, 받는 쪽은 그 접속으로 사람을 찾는다 -- 같은 계정이 다른 접속으로 다시 들어와 playerId 색인이 새 접속을 가리켜도 옛 접속을 찾아
+// 끊고, 새 접속은 건드리지 않는다(2차 리뷰 C1-01). 옛 접속과 새 접속은 playerId 가 같아 같은 레인이다.
+// owner: 그 사람 레인의 주인. TIMER 가 고를 때 정한다(로그인 전 clientSessionId / 뒤 playerId). Gateway 단계 레인이 이 값으로 넘긴다.
 // beforeLogin: TIMER 가 고를 때 인증 전이었다 = 이 메시지는 clientSessionId 레인에 있다. 받는 쪽은 이 레인에서 읽어도 되는 것만 본다
 // (로그인 전 연결의 loginInProgress 는 clientSessionId 레인 전용, 로그인 뒤 사람은 playerId 레인 전용).
 struct KeepAliveExpiredBody final
 {
     Core::SessionId clientSessionId{};
     bool beforeLogin{};
+    Core::OwnerId owner{};
 };

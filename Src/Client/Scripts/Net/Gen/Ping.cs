@@ -11,7 +11,8 @@ public static partial class Packets
     public const int LobbyPingIntervalMs = 3000;
 
     /// <summary>
-    /// 존 안 ping 주기(ms). 이 주기에서 두 번 빠져도 World 의 무패킷 시간 초과(keepalive.timeout_ms, 최소 = 이 값 x 2)에 걸리지 않는다.
+    /// 존 안 ping 주기(ms). 이 주기에서 한 번 빠져도 World 의 무패킷 시간 초과(keepalive.timeout_ms, 최소 = 이 값 x 2 + 1초)에 걸리지 않는다
+    /// (다음 수신이 이 값 x 2 에 프레임·봇 틱만큼 더 늦어도 1초 여유 안이다). 기본 13초에서 두 번 빠지면 다음 수신이 15초 뒤라 끊긴다.
     /// 로비 주기보다 길다 -- World 의 시간 초과는 로그인 전·로비에도 같은 값이라, 존 주기로 셈한 최소가 로비도 덮는다.
     /// </summary>
     public const int ZonePingIntervalMs = 5000;

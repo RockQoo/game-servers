@@ -5,7 +5,7 @@
 # 상수 형식은 Shared/Schema/limit.yml 머리말.
 #
 # 클라이언트(Net/PingTimer.cs)가 이 주기로 보내고, 서버 설정 검사가 시간 초과의 최소를 이 주기에서 셈한다
-# (gateway.cfg client.login_timeout_ms ≥ 로비 주기 + 1초, world.cfg keepalive.timeout_ms ≥ 존 주기 x 2 -- GatewayConfig.cpp·WorldConfig.cpp).
+# (gateway.cfg client.login_timeout_ms ≥ 로비 주기 + 1초, world.cfg keepalive.timeout_ms ≥ 존 주기 x 2 + 1초 -- GatewayConfig.cpp·WorldConfig.cpp).
 # 주기를 늘리면 서버 설정의 최소도 같이 올라간다(설정이 최소보다 작으면 기동을 멈춘다).
 
 csClasses:
@@ -25,5 +25,6 @@ consts:
     value: 5000
     cs: Packets
     doc: |
-      존 안 ping 주기(ms). 이 주기에서 두 번 빠져도 World 의 무패킷 시간 초과(keepalive.timeout_ms, 최소 = 이 값 x 2)에 걸리지 않는다.
+      존 안 ping 주기(ms). 이 주기에서 한 번 빠져도 World 의 무패킷 시간 초과(keepalive.timeout_ms, 최소 = 이 값 x 2 + 1초)에 걸리지 않는다
+      (다음 수신이 이 값 x 2 에 프레임·봇 틱만큼 더 늦어도 1초 여유 안이다). 기본 13초에서 두 번 빠지면 다음 수신이 15초 뒤라 끊긴다.
       로비 주기보다 길다 -- World 의 시간 초과는 로그인 전·로비에도 같은 값이라, 존 주기로 셈한 최소가 로비도 덮는다.

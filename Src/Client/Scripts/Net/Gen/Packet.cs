@@ -77,7 +77,8 @@ public enum PacketId : ushort
     C2WLogin = 2001,
     /// <summary>
     /// 살아 있다는 알림(본문 없음, 응답 없음). 로비 3초·존 안 5초마다 보낸다. World 는 받은 시각만 갱신한다 --
-    /// 로그인 뒤 world.cfg keepalive.timeout_ms 동안 클라이언트 패킷이 하나도 없으면 Gateway 에 끊기를 지시한다
+    /// 접속 뒤(로그인 전 포함, 로그인 DB 왕복 중 제외) world.cfg keepalive.timeout_ms 동안 클라이언트 패킷이 하나도 없으면
+    /// Gateway 에 끊기를 지시한다
     /// </summary>
     C2WPing = 2002,
 

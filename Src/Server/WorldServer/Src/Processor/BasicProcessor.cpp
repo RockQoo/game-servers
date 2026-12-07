@@ -67,6 +67,7 @@ void BasicProcessor::RegistHandler()
     Regist(EWorldMsg::OnGatewayLinkClosed, &BasicProcessor::OnGatewayLinkClosed);
 
     Regist(EWorldMsg::LoginSuccess,     &BasicProcessor::OnLoginSuccess);
+    Regist(EWorldMsg::KeepAliveCandidate, &BasicProcessor::OnKeepAliveCandidate);
     Regist(EWorldMsg::KeepAliveExpired, &BasicProcessor::OnKeepAliveExpired);
 
     RegisterPackets();
@@ -632,31 +633,36 @@ void BasicProcessor::OnLoginSuccess(const Core::OwnerId& /*owner*/, const LoginS
     CompleteLogin(Common::PlayerId{body.playerId});
 }
 
+void BasicProcessor::OnKeepAliveCandidate(const Core::OwnerId& /*owner*/, const KeepAliveExpiredBody& body)
+{
+    // **자기 자신에게 다시 넣는다**(OnRecvStream 과 같은 2단). 이 레인(Gateway 세션 id)에 먼저 줄 선 그 사람의 패킷은 이미 그 사람 레인으로
+    // 넘어갔으므로, 거기서도 이 후보가 그 뒤에 선다. 주인은 TIMER 가 고를 때 정한 값이다 -- 그 사이 로그인이 끝나 패킷 주인이 playerId 로
+    // 바뀌었으면 이 후보는 clientSessionId 레인에 가지만, 받는 쪽이 "그 사이 인증됨"으로 거른다(다음 검사가 playerId 레인으로 넣는다).
+    Core::PushMsg<Core::EProducerType::Basic>(EWorldMsg::KeepAliveExpired, GetProcessorId(), body.owner, body);
+}
+
 void BasicProcessor::OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAliveExpiredBody& body)
 {
     // **판정을 이 레인에서 다시 한다.** TIMER 가 고른 뒤 이 메시지가 돌기 전에 패킷이 왔거나(시각 갱신), 접속이 끊겼거나(떠나는 중),
     // 같은 계정이 다른 접속으로 들어왔을 수 있다 -- 셋 다 이 사람의 다른 일과 같은 레인이라 여기서 본 값이 맞다.
     //
+    // **고를 때의 접속(clientSessionId)으로 찾는다**(2차 리뷰 C1-01). playerId 색인으로 찾으면 같은 계정이 다른 접속으로 다시 들어온 뒤에는
+    // 새 접속이 나와 "세션 불일치"로 돌아가므로, 남은 옛 접속은 끊기지 않고 TIMER 가 매 검사 다시 골랐다. 옛 접속과 새 접속은 playerId 가
+    // 같아 같은 레인이고, 끊기 표시(MarkDisconnectRequested)는 찾은 그 접속에만 선다.
+    //
     // 로그인 전 후보(beforeLogin)는 clientSessionId 레인에 있다. 여기서 볼 수 있는 것은 그 레인 전용 값뿐이라:
     //   - 그 사이 인증됐으면(로그인 성공) 그 사람은 이제 playerId 레인 몫이다 -- 손대지 않는다(다음 검사가 playerId 레인으로 넣는다).
     //   - 로그인 DB 왕복 중(loginInProgress)이면 끊지 않는다. 결말(실패 응답·인증 확정)에서 시각을 다시 세므로 그 뒤부터 센다.
     // loginInProgress 가 꺼져 있으면 DB 왕복이 없으니 다른 레인이 인증을 세울 수 없다(세우는 곳이 그 왕복의 끝이다).
+    // 로그인 뒤 후보는 playerId 레인에 있다. 찾은 접속의 playerId 가 이 레인의 주인과 같을 때만 본다(그 사람 레인 전용 값을 읽는 자리라서).
     const auto now = _keepAlive.Now();
-    PlayerInfo::SPtr player;
-    if (body.beforeLogin)
-    {
-        player = _playerManager->Get(body.clientSessionId);
-    }
-    else
-    {
-        player = _playerManager->Get(Common::PlayerId{owner.value});
-    }
-    if (!player || player->clientSessionId != body.clientSessionId || player->IsDisconnectRequested() ||
-        !player->gatewaySession || !_keepAlive.IsExpired(*player, now))
+    const auto player = _playerManager->Get(body.clientSessionId);
+    if (!player || player->IsDisconnectRequested() || !player->gatewaySession || !_keepAlive.IsExpired(*player, now))
     {
         return;
     }
-    if (body.beforeLogin && (player->IsAuthenticated() || player->loginInProgress))
+    if (body.beforeLogin ? (player->IsAuthenticated() || player->loginInProgress)
+                         : player->GetPlayerId().Value() != owner.value)
     {
         return;
     }

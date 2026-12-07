@@ -554,6 +554,19 @@ namespace WorldFlow
             ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Timer>(_timerProbe, probes));
         }
 
+        // 그 주인의 BASIC 레인 끝에 표시를 하나 넣고 처리될 때까지만 기다린다(다른 BASIC 레인을 막아 둔 채 한 레인만 돌릴 때).
+        // 표시는 받침이 넣은 것이라 TakeBasicLaneMessages 의 레인별 수에서 뺀다.
+        void ProbeBasicLane(const Core::OwnerId owner)
+        {
+            auto done = std::make_shared<std::promise<void>>();
+            auto future = done->get_future();
+            Core::PushMsg<Core::EProducerType::Basic>(ETestMsg::Probe, _basicProbe, owner, ProbeBody{std::move(done)});
+            const auto lane = BasicLaneOf(owner.value);
+            _basicHarnessPushes.resize(std::max(_basicHarnessPushes.size(), lane + 1), 0);
+            ++_basicHarnessPushes[lane];
+            ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready) << "그 레인이 멈췄다";
+        }
+
         // 지난번 뒤로 BASIC 레인 전체에 들어온 메시지 수(TakeBasicLaneMessages 의 합).
         [[nodiscard]] uint64_t TakeBasicMessageCount()
         {

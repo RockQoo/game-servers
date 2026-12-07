@@ -56,7 +56,13 @@ void C2GHandler::OnPacket(const Core::Session::SPtr& session,
 {
     // 첫 패킷이 왔다 -- 접속 직후 시간 초과 대상에서 뺀다. 무엇이든 첫 패킷이면 된다(금지 패킷은 아래에서 어차피 끊긴다).
     // 그 뒤 로그인하지 않고 조용해지는 연결은 World 가 같은 무패킷 시간 초과로 끊으라고 지시한다(KeepAlivePolicy, 로그인 전 연결 포함).
-    ForgetPendingLogin(session->Id());
+    // **연결마다 첫 패킷에서 한 번만 표를 본다**(2차 리뷰 C1-06). 패킷마다 보면 첫 패킷을 기다리는 연결이 하나라도 있는 동안(봇 램프업,
+    // 접속이 계속 들어오는 공개 서버) 로그인한 사람들의 이동·ping 까지 전부 I/O 워커끼리 같은 표 잠금을 잡는다. 두 번째 패킷부터는
+    // 세션의 원자값 읽기 하나로 지나간다.
+    if (session->TryMarkFirstPacket())
+    {
+        ForgetPendingLogin(session->Id());
+    }
 
     // **클라이언트가 보낼 수 있는 대역(C2Z·C2W)인지만 본다.** 대역 산술 한 번이라 패킷이 늘어도
     // 이 코드는 안 바뀐다 -- 여기서 패킷별 크기 표를 들면 새 패킷마다 Gateway 도 같이

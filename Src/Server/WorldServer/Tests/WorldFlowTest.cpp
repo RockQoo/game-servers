@@ -648,6 +648,7 @@ namespace
     }
 
     // 무패킷 시간 초과 후보(TIMER 가 고름)는 그 사람의 주인 레인으로 간다(리뷰 C1-01): 로그인 전이면 세션 id, 로그인 뒤면 playerId.
+    // 클라이언트 패킷처럼 Gateway 단계 레인(Gateway 세션 id)을 먼저 거친다(2차 리뷰 C1-02, 아래 TC).
     // 로그인 전 연결의 ③(loginInProgress·끊기 요청)은 세션 id 레인 전용이라 다른 레인에서 다시 보면 경합이다.
     TEST_F(WorldFlowMultiLaneTest, KeepAliveCandidatesGoToTheOwnersLane)
     {
@@ -663,7 +664,7 @@ namespace
         (void)TakeBasicLaneMessages();
         AdvanceClock(kTimeout);
         ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
-        EXPECT_EQ(TakeBasicLaneMessages(), Expect({{client, 1}})) << "로그인 전 후보는 세션 id 레인";
+        EXPECT_EQ(TakeBasicLaneMessages(), Expect({{gateway, 1}, {client, 1}})) << "로그인 전 후보는 Gateway 단계 레인을 거쳐 세션 id 레인";
         EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kLaneClient});
         ClientDisconnects(kLaneClient);
         ASSERT_NO_FATAL_FAILURE(Pump());
@@ -673,8 +674,40 @@ namespace
         (void)TakeBasicLaneMessages();
         AdvanceClock(kTimeout);
         ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
-        EXPECT_EQ(TakeBasicLaneMessages(), Expect({{player, 1}})) << "로그인 뒤 후보는 playerId 레인";
+        EXPECT_EQ(TakeBasicLaneMessages(), Expect({{gateway, 1}, {player, 1}})) << "로그인 뒤 후보는 Gateway 단계 레인을 거쳐 playerId 레인";
         EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kLaneClient});
+    }
+
+    // 무패킷 시간 초과 후보는 World 가 이미 받은 그 사람의 패킷을 앞지르지 않는다(2차 리뷰 C1-02).
+    // 클라이언트 패킷은 Gateway 단계 레인(owner = Gateway 세션) → 사람 레인 두 단계를 거치고 시각 갱신은 둘째 단계에서 한다.
+    // Gateway 단계 레인이 밀린 동안(부하 적체, 디버거로 멈췄다 풀림) 받은 ping 이 그 레인에 줄 서 있고 시계가 timeout 을 넘긴 채 TIMER 가 돌면,
+    // 예전에는 후보가 사람 레인에 바로 들어가 낡은 시각으로 다시 판정하고 살아 있는 클라이언트에 끊기를 지시했다.
+    // TIMER·사람 레인은 돌고 Gateway 단계 레인만 막은 채 사람 레인이 받은 것을 다 처리한 뒤 푼다.
+    TEST_F(WorldFlowMultiLaneTest, KeepAlivePickDoesNotOvertakePacketsQueuedInTheGatewayLane)
+    {
+        constexpr auto kTimeout = KeepAliveSettings{}.timeout;
+        const auto gateway = GatewayOwner();
+        const auto player = kPlayer.Value();
+        ASSERT_NO_FATAL_FAILURE(ExpectDistinctLanes({gateway, static_cast<int64_t>(kLaneClient), player}));
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kLaneClient, kPlayer, "flow_keepalive_order"));
+        (void)TakeGatewayDisconnects();
+
+        AdvanceClock(kTimeout - std::chrono::seconds{1});
+        {
+            const auto hold = HoldBasic(Core::OwnerId{gateway});
+            GatewaySendsFor(kLaneClient, Common::C2WPing{});   // World 가 받았지만 Gateway 단계 레인에 줄 서 있다
+            AdvanceClock(std::chrono::seconds{1});                // 로그인 확정에서 timeout 이 지났다
+            ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheckWhileBasicIsHeld());
+            ASSERT_NO_FATAL_FAILURE(ProbeBasicLane(Core::OwnerId{player}));   // 사람 레인에 이미 들어간 것은 다 돌았다
+        }
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty()) << "이미 받은 ping 보다 후보가 먼저 판정되면 살아 있는 클라이언트를 끊는다";
+        ASSERT_NE(Player(kLaneClient), nullptr);
+        EXPECT_FALSE(Player(kLaneClient)->IsDisconnectRequested());
+
+        AdvanceClock(kTimeout);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kLaneClient}) << "그 뒤 정말 조용하면 끊는다";
     }
 
     // 받침 자체: 레인 막기(HoldBasic)가 넣은 메시지는 레인별 메시지 수에 섞이지 않는다(리뷰 C1-02).

@@ -54,12 +54,14 @@ namespace
         EXPECT_THROW(static_cast<void>(LoadText("keepalive.check_interval_ms = 99\n")), std::exception);
     }
 
-    // keepalive.timeout_ms 는 0(끔)이거나 존 안 ping 주기(ping.yml ZonePingIntervalMs)의 두 배 이상이어야 한다(리뷰 C1-03).
+    // keepalive.timeout_ms 는 0(끔)이거나 존 안 ping 주기(ping.yml ZonePingIntervalMs)의 두 배 + 1초 이상이어야 한다(리뷰 C1-03, 2차 리뷰 C1-03).
     // 그보다 짧으면 서 있는 정상 클라이언트가 ping 하나만 늦어도 끊긴다(리뷰 재현: 8000 → 조용한 봇이 drop). 어기면 기동을 멈춘다.
-    TEST_F(WorldConfigTest, KeepAliveTimeoutIsZeroOrAtLeastTwoZonePings)
+    // 두 배 딱 맞춤(10000)은 판정이 '>=' 라 ping 하나가 빠지고 다음 것이 조금이라도 늦으면 끊는다 -- Gateway 하한처럼 1초 여유를 더한다.
+    TEST_F(WorldConfigTest, KeepAliveTimeoutIsZeroOrAtLeastTwoZonePingsPlusASecond)
     {
-        constexpr int64_t kMinTimeoutMs = 2 * Common::kZonePingIntervalMs;
-        static_assert(kMinKeepAliveTimeout.count() == kMinTimeoutMs, "최소는 존 ping 주기의 두 배");
+        constexpr int64_t kTwoZonePingsMs = 2 * Common::kZonePingIntervalMs;
+        constexpr int64_t kMinTimeoutMs = kTwoZonePingsMs + 1000;
+        EXPECT_EQ(kMinKeepAliveTimeout.count(), kMinTimeoutMs) << "최소는 존 ping 주기의 두 배 + 1초";
         EXPECT_GE(KeepAliveSettings{}.timeout, kMinKeepAliveTimeout) << "기본값도 최소 이상";
 
         EXPECT_EQ(LoadText(std::format("keepalive.timeout_ms = {}\n", kMinTimeoutMs)).keepAlive.timeout,
@@ -68,6 +70,8 @@ namespace
 
         EXPECT_THROW(static_cast<void>(LoadText(std::format("keepalive.timeout_ms = {}\n", kMinTimeoutMs - 1))), std::exception)
             << "최소보다 1ms 짧다";
+        EXPECT_THROW(static_cast<void>(LoadText(std::format("keepalive.timeout_ms = {}\n", kTwoZonePingsMs))), std::exception)
+            << "두 배 딱 맞춤은 여유가 없다(2차 리뷰 재현 값)";
         EXPECT_THROW(static_cast<void>(LoadText("keepalive.timeout_ms = 8000\n")), std::exception) << "리뷰 재현 값";
         EXPECT_THROW(static_cast<void>(LoadText("keepalive.timeout_ms = 1\n")), std::exception);
     }

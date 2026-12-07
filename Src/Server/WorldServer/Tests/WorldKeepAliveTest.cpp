@@ -1,7 +1,7 @@
 #include "WorldFlowHarness.h"
 
-// 무패킷 시간 초과(KeepAlive): 로그인 뒤 클라이언트 패킷이 keepalive.timeout_ms(기본 13초) 동안 없으면 World 가 Gateway 에
-// 끊기(W2GDisconnectClient)를 지시한다. 시계는 받침의 가짜 시계(AdvanceClock), 검사 만기는 RunKeepAliveCheck 가 TIMER 레인에 넣는다.
+// 무패킷 시간 초과(KeepAlive): 접속 뒤(로그인 전 포함 -- 접속 시각부터, 로그인 DB 왕복 중 제외) 클라이언트 패킷이 keepalive.timeout_ms
+// (기본 13초) 동안 없으면 World 가 Gateway 에 끊기(W2GDisconnectClient)를 지시한다. 시계는 받침의 가짜 시계(AdvanceClock), 검사 만기는 RunKeepAliveCheck 가 TIMER 레인에 넣는다.
 namespace WorldFlow
 {
     using namespace std::chrono_literals;
@@ -404,5 +404,69 @@ namespace WorldFlow
                                                   KeepAliveExpiredBody{.clientSessionId = kClient});
         ASSERT_NO_FATAL_FAILURE(Pump());
         EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kClient}) << "지금 접속이고 시간 초과면 끊는다";
+    }
+
+    // ── 같은 계정이 다시 로그인한 뒤 남은 옛 접속(2차 리뷰 C1-01) ───────────────
+    // 중복 로그인 차단이 없어(README 한계) 옛 접속이 떠나는 중이 아니면 같은 계정의 새 로그인이 통과하고, playerId 색인은 새 접속을 가리킨다.
+    // 클라이언트가 죽어(반쯤 열린 연결) 사용자가 timeout 안에 다시 로그인한 경우다. 옛 접속이 조용하면 그것도 끊어야 하고(새 접속은 그대로),
+    // 지시는 한 번이며 그 뒤 TIMER 가 같은 옛 접속을 매 검사 다시 후보로 넣지 않는다.
+    // 예전에는 그 사람 레인이 playerId 색인으로 사람을 꺼내 새 접속을 보고 "세션 불일치"로 돌아가, 옛 접속은 끊기지 않고 매 검사 다시 골랐다.
+    TEST_F(WorldFlowTest, OldConnectionLeftAfterTheSameAccountLogsInAgainIsAlsoCut)
+    {
+        constexpr Core::SessionId kOld = 33;
+        constexpr Core::SessionId kNew = 34;
+        const PlayerId playerId{1033};
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kOld, playerId, "ka_stale"));
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kNew, playerId, "ka_stale"));   // 옛 접속은 떠나는 중이 아니라 통과한다
+        ASSERT_EQ(_playerManager->Get(playerId)->clientSessionId, kNew) << "playerId 색인은 새 접속";
+        ASSERT_NE(Player(kOld), nullptr) << "옛 접속도 표에 남아 있다";
+        (void)TakeGatewayDisconnects();
+
+        AdvanceClock(kTimeout);
+        GatewaySendsFor(kNew, Common::C2WPing{});   // 새 접속만 살아 있다
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kOld}) << "조용한 옛 접속도 끊는다(새 접속은 아님)";
+        (void)TakeBasicMessageCount();
+
+        for (int32_t check = 0; check < 3; ++check)
+        {
+            AdvanceClock(1s);
+            ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        }
+        EXPECT_EQ(TakeBasicMessageCount(), 0u) << "끊기를 지시한 옛 접속을 다시 후보로 넣지 않는다";
+        EXPECT_TRUE(TakeGatewayDisconnects().empty());
+        ASSERT_NE(Player(kNew), nullptr);
+        EXPECT_FALSE(Player(kNew)->IsDisconnectRequested()) << "새 접속에는 끊기 표시가 없다";
+    }
+
+    // ── 하한값에서 ping 하나가 빠지고 다음 것이 늦을 때(2차 리뷰 C1-03) ───────────
+    // 설정 검사가 받는 가장 작은 keepalive.timeout_ms(kMinKeepAliveTimeout)로 돈다. 존 안 ping 은 주기 이상 간격으로만 나가므로(PingTimer.Due)
+    // 하나가 빠지면 다음 수신은 주기 x 2 에 프레임·봇 틱만큼 더 늦다. 하한은 그 경우를 끊지 않아야 한다.
+    // 예전 하한(주기 x 2 = 10초)은 판정이 '>=' 라 주기 x 2 가 되는 순간 끊었다.
+    class WorldFlowKeepAliveMinimumTest : public WorldFlowTest
+    {
+    protected:
+        [[nodiscard]] KeepAliveSettings KeepAlive() const override { return KeepAliveSettings{.timeout = kMinKeepAliveTimeout}; }
+    };
+
+    TEST_F(WorldFlowKeepAliveMinimumTest, OneMissedZonePingFollowedByALateOneIsNotCut)
+    {
+        constexpr Core::SessionId kClient = 35;
+        constexpr std::chrono::milliseconds kZonePing{Common::kZonePingIntervalMs};
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, PlayerId{1035}, "ka_minimum"));
+        GatewaySendsFor(kClient, Common::C2WPing{});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        (void)TakeGatewayDisconnects();
+
+        AdvanceClock(2 * kZonePing + 500ms);   // 다음 ping 하나가 빠지고, 그다음 것이 0.5초 늦다
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty()) << "하한값에서 ping 하나 빠지고 조금 늦었다고 끊으면 안 된다";
+
+        GatewaySendsFor(kClient, Common::C2WPing{});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        AdvanceClock(kMinKeepAliveTimeout);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kClient}) << "하한값만큼 조용하면 끊는다";
     }
 }

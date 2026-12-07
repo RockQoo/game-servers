@@ -194,7 +194,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 | 우편 추가 · 삭제 · 만료 | 존이 메모리를 바꾸고 UnitOfWork로 World에 올리면, World가 캐시에 반영하고 DB에 씁니다 | `C2ZMailAdd`, `C2ZMailDel` → `Z2CTaskResult` |
 | 우편 구매(재화 차감) | 우편 지급과 골드 차감이 한 트랜잭션. 잔액이 모자라면 먼저 넣은 우편을 역순으로 되돌립니다 | `C2ZMailBuy` |
 | 채팅 | 같은 존 전원 | `C2ZChat` → `Z2CChatNotify` |
-| 접속 유지(KeepAlive) | 클라이언트가 로비 3초·존 안 5초마다 ping. 13초 동안 패킷이 없으면(로그인 전 연결도, 로그인 DB 왕복 중만 빼고) World가 판단해 Gateway에 끊기를 지시하고, Gateway는 소켓만 닫아 평소 퇴장 길을 탑니다. Gateway가 직접 보는 것은 접속 뒤 첫 패킷 5초뿐입니다. 시간 초과 설정은 클라이언트 ping 주기에서 셈한 최소(로그인 대기 4초, 무패킷 10초) 밑이면 기동을 멈춥니다. 소켓에는 TCP keepalive(60초 뒤 5초 간격). 값은 `world.cfg`·`gateway.cfg` | `C2WPing`(응답 없음), `W2GDisconnectClient` |
+| 접속 유지(KeepAlive) | 클라이언트가 로비 3초·존 안 5초마다 ping. 13초 동안 패킷이 없으면(로그인 전 연결도, 로그인 DB 왕복 중만 빼고) World가 판단해 Gateway에 끊기를 지시하고, Gateway는 소켓만 닫아 평소 퇴장 길을 탑니다. Gateway가 직접 보는 것은 접속 뒤 첫 패킷 5초뿐입니다. 시간 초과 설정은 클라이언트 ping 주기에서 셈한 최소(로그인 대기 4초, 무패킷 11초) 밑이면 기동을 멈춥니다. 소켓에는 TCP keepalive(60초 뒤 5초 간격). 값은 `world.cfg`·`gateway.cfg` | `C2WPing`(응답 없음), `W2GDisconnectClient` |
 
 요청 결과는 결과 코드로 돌아갑니다(원본 `Shared/Schema/error.yml`, 생성된 `Src/Server/Common/Gen/Error.h`). 존 이동이 시작된 뒤 도착한 요청은 거절하지 않고,
 떠나는 존이 World로 되돌려 보내 새 존에서 처리합니다. 그래서 이동하는 순간에 보낸 요청도 사라지지 않습니다.

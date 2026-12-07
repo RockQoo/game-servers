@@ -26,13 +26,16 @@ struct LoginLimits
 // 패킷을 계속 보내며 로그인하지 않는 연결(로비 ping 만)은 끊지 않는다 -- 직업 고르기 화면에 사람이 머무는 것과 구별하지 않는다.
 // **기본값은 여기에만 적는다**(테스트도 이 기본값으로 돈다).
 // 무패킷 시간 초과(keepalive.timeout_ms)의 최소(0 = 끔은 따로 받는다). 클라이언트가 존 안에서 보내는 ping(ping.yml ZonePingIntervalMs)을
-// 하나 놓쳐도 끊기지 않게 그 주기의 두 배다. 로비 주기는 더 짧아 같이 덮인다. 주기를 늘리면 같이 오른다.
-inline constexpr std::chrono::milliseconds kMinKeepAliveTimeout{2 * Common::kZonePingIntervalMs};
+// 하나 놓쳐도 끊기지 않게 그 주기의 두 배에 1초 여유를 더한다(2차 리뷰 C1-03). ping 은 주기 이상 간격으로만 나가므로(PingTimer.Due)
+// 하나가 빠지면 다음 수신은 주기 x 2 에 프레임·봇 틱만큼 더 늦고, 판정은 '>='(KeepAlivePolicy::IsExpired)라 두 배 딱 맞춤이면 그 순간 끊긴다.
+// 여유 1초는 Gateway 하한(kMinLoginTimeout = 로비 주기 + 1초)과 같다. 로비 주기는 더 짧아 같이 덮인다. 주기를 늘리면 같이 오른다.
+inline constexpr std::chrono::milliseconds kMinKeepAliveTimeout{2 * Common::kZonePingIntervalMs + 1000};
 
 struct KeepAliveSettings
 {
-    // 패킷 없이 버틸 수 있는 시간. 0 이면 끈다, 그 밖은 kMinKeepAliveTimeout(10초) 이상(WorldConfig.cpp 가 기동 때 본다).
-    // 클라이언트는 존 안에서 5초마다 C2WPing 을 보내므로 두 번 빠져도 끊기지 않는 값이다.
+    // 패킷 없이 버틸 수 있는 시간. 0 이면 끈다, 그 밖은 kMinKeepAliveTimeout(11초) 이상(WorldConfig.cpp 가 기동 때 본다).
+    // 클라이언트는 존 안에서 5초마다 C2WPing 을 보내므로 마지막 수신 뒤 5초·10초 ping 중 **한 번** 빠져도 끊기지 않는 값이다
+    // (두 번 빠지면 다음 수신이 15초 뒤라 13초에 끊긴다). 로비(3초 주기)는 세 번까지 빠져도 남는다.
     std::chrono::milliseconds timeout{13000};
 
     // 검사 주기(TIMER 레인). 끊기는 시각은 timeout ~ timeout + 이 값 사이다. timeout 보다 길 수 없다.
