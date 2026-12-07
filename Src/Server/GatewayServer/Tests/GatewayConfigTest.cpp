@@ -40,7 +40,9 @@ namespace
     constexpr auto kClientMin = static_cast<int64_t>(Common::kMaxClientSendBodyBytes);
     constexpr auto kBodyMin = static_cast<int64_t>(Common::kMaxFrameBodyBytes);
     constexpr auto kMax = Common::kMaxConfigBodyBytes;
-    constexpr auto kEnvelope = static_cast<int64_t>(Common::kRelayEnvelopeBytes);
+    // 클라이언트 패킷이 지나는 길에서 가장 큰 봉투: Gateway -> World 릴레이 봉투(10)를 벗긴 뒤 World -> Zone 사람 단위 봉투(18)로 다시 싼다.
+    constexpr auto kEnvelope = static_cast<int64_t>(Common::kPlayerStreamEnvelopeBytes);
+    constexpr auto kRelayEnvelope = static_cast<int64_t>(Common::kRelayEnvelopeBytes);
 
     // 키가 없으면 limit.yml 상수(64KB·1MB) 그대로다.
     TEST_F(GatewayConfigTest, MissingKeysUseTheLimitConstants)
@@ -70,13 +72,32 @@ namespace
         EXPECT_THROW(static_cast<void>(Load(Body(kMax + 1, kMax))), std::exception) << "클라이언트 상한이 64MB 를 넘는다";
     }
 
-    // 클라이언트에게 받은 본문은 릴레이 봉투(10바이트)를 씌워 World 링크(보내기 상한 max_body_bytes)로 넘긴다.
-    // 그래서 max_client_body_bytes + 봉투 > max_body_bytes 면 받아 놓고 넘기지 못하는 패킷이 생긴다 -- 기동 때 멈춘다. 리뷰 C1-04 재현.
+    // 클라이언트 상한의 최대(64MB) 범위 검사가 관계 검사에 가려지지 않고 실제로 걸리는지: 본문 상한도 같이 올려(관계는 맞게) 넣고,
+    // 예외 문구로 어느 검사가 멈췄는지 본다. 범위 검사가 없어지면 다음 키(max_body_bytes)의 범위 검사가 먼저 던져 문구가 달라진다. 재리뷰 C1-05.
+    TEST_F(GatewayConfigTest, ClientLimitAboveMaximumIsStoppedByItsOwnRangeCheck)
+    {
+        try
+        {
+            static_cast<void>(Load(Body(kMax + 1, kMax + 1 + kEnvelope)));
+            FAIL() << "클라이언트 상한이 64MB 를 넘는데 기동했다";
+        }
+        catch (const std::exception& ex)
+        {
+            const std::string_view message = ex.what();
+            EXPECT_NE(message.find("'packet.max_client_body_bytes' 의 값이 범위를 벗어났다"), std::string_view::npos) << message;
+        }
+    }
+
+    // 클라이언트에게 받은 본문은 릴레이 봉투(10바이트)를 씌워 World 링크(보내기 상한 max_body_bytes)로 넘기고, World 는 그것을
+    // 사람 단위 봉투(18바이트)로 다시 싸 Zone 으로 넘긴다(짝 서버는 같은 max_body_bytes). 그래서 max_client_body_bytes + 18 > max_body_bytes 면
+    // 받아 놓고 넘기지 못하는 패킷이 생긴다 -- 기동 때 멈춘다. 리뷰 C1-04, 재리뷰 C1-01 재현.
     TEST_F(GatewayConfigTest, ClientLimitMustFitInTheWorldLinkWithTheRelayEnvelope)
     {
         EXPECT_THROW(static_cast<void>(Load(Body(2 * kBodyMin, kBodyMin))), std::exception) << "클라이언트 상한이 본문 상한보다 크다";
-        EXPECT_THROW(static_cast<void>(Load(Body(kBodyMin, kBodyMin))), std::exception) << "같으면 봉투 10바이트가 넘친다";
-        EXPECT_THROW(static_cast<void>(Load(Body(kBodyMin - kEnvelope + 1, kBodyMin))), std::exception) << "봉투까지 1바이트 넘친다";
+        EXPECT_THROW(static_cast<void>(Load(Body(kBodyMin, kBodyMin))), std::exception) << "같으면 봉투가 넘친다";
+        EXPECT_THROW(static_cast<void>(Load(Body(kBodyMin - kRelayEnvelope, kBodyMin))), std::exception)
+            << "릴레이 봉투(10)까지만 맞으면 World -> Zone 사람 단위 봉투(18)에서 8바이트 넘친다";
+        EXPECT_THROW(static_cast<void>(Load(Body(kBodyMin - kEnvelope + 1, kBodyMin))), std::exception) << "사람 단위 봉투까지 1바이트 넘친다";
 
         const auto fits = Load(Body(kBodyMin - kEnvelope, kBodyMin));
         EXPECT_EQ(fits.maxClientBodyBytes, static_cast<uint32_t>(kBodyMin - kEnvelope)) << "봉투까지 꼭 맞으면 받는다";

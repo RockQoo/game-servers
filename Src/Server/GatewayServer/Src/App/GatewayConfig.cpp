@@ -26,12 +26,16 @@ GatewayConfig LoadConfig(const std::string& path)
         static_cast<int64_t>(Common::kMaxClientSendBodyBytes), Common::kMaxConfigBodyBytes));
     config.maxBodyBytes = static_cast<uint32_t>(file.GetInt64("packet.max_body_bytes", config.maxBodyBytes,
         static_cast<int64_t>(Common::kMaxFrameBodyBytes), Common::kMaxConfigBodyBytes));
-    // 클라이언트에게 받은 본문은 릴레이 봉투를 씌워 World 링크(보내기 상한 max_body_bytes)로 넘긴다. 봉투까지 들어가지 않으면
-    // 받아 놓고 넘기지 못한 채 버리게 되므로(클라이언트는 응답 없이 기다린다) 기동 때 멈춘다.
-    if (static_cast<uint64_t>(config.maxClientBodyBytes) + Common::kRelayEnvelopeBytes > config.maxBodyBytes)
+    // 클라이언트에게 받은 본문은 릴레이 봉투(10)를 씌워 World 링크(보내기 상한 max_body_bytes)로 넘기고, World 는 로그인한 사람의 게임 패킷을
+    // 사람 단위 봉투(18)로 다시 싸 Zone 링크로 넘긴다. 그 길의 어느 홉에서라도 봉투까지 들어가지 않으면 받아 놓고 넘기지 못한 채 버리게 되므로
+    // (클라이언트는 응답 없이 기다린다) 가장 큰 봉투로 기동 때 멈춘다. Gateway 는 World·Zone 설정을 볼 수 없으니 짝 서버끼리 max_body_bytes 가
+    // 같다는 전제(gateway.cfg 주석)를 둔다.
+    static_assert(Common::kPlayerStreamEnvelopeBytes >= Common::kRelayEnvelopeBytes, "클라이언트 패킷 길에서 가장 큰 봉투가 바뀌었다");
+    constexpr auto kLargestEnvelope = Common::kPlayerStreamEnvelopeBytes;
+    if (static_cast<uint64_t>(config.maxClientBodyBytes) + kLargestEnvelope > config.maxBodyBytes)
     {
-        throw std::runtime_error(std::format("packet.max_client_body_bytes({}) + 릴레이 봉투({}) 가 packet.max_body_bytes({}) 보다 크다",
-                                             config.maxClientBodyBytes, Common::kRelayEnvelopeBytes, config.maxBodyBytes));
+        throw std::runtime_error(std::format("packet.max_client_body_bytes({}) + 사람 단위 봉투({}) 가 packet.max_body_bytes({}) 보다 크다",
+                                             config.maxClientBodyBytes, kLargestEnvelope, config.maxBodyBytes));
     }
 
     file.WarnUnusedKeys();

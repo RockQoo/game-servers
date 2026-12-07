@@ -16,8 +16,13 @@ namespace Core
 
         // 완전한 패킷이 있으면 꺼낸다. 헤더가 생성자에서 받은 상한을 넘는 본문 크기를 주장하면 본문을 기다리지 않고
         // CoreException(ECoreErrorCode::PacketTooLarge)을 던진다(손상되었거나 악의적인 스트림으로부터 보호).
-        // 버퍼는 실제로 받은 바이트만큼만 자라므로, 거짓 길이 하나로 큰 메모리를 잡게 할 수 없다.
-        // 실제 큰 프레임으로 64KB 를 넘게 자란 버퍼는 다 비면 놓으므로, 큰 프레임 하나로 연결마다 메모리를 계속 쥐게 할 수도 없다.
+        //
+        // 메모리: 버퍼는 작은 프레임이 쌓일 때 두 배씩, 큰 프레임은 헤더가 말하는 프레임 크기(+ 받은 조각 하나)로 한 번에 자란다(Append).
+        // 상한을 넘는 길이로는 키우지 않지만, **상한 안의 길이를 말하는 헤더 6바이트만으로 그 프레임 크기를 잡게 할 수는 있다** -- 그래서
+        // 연결 하나가 잡을 수 있는 최악은 받기 상한 + 조각 하나다(클라이언트 포트 약 68KB). 64KB 를 넘게 자란 버퍼는 다 비면 놓으므로
+        // 정직한 연결이 큰 프레임 하나를 받은 뒤 그 메모리를 끝까지 쥐지는 않는다. 그러나 **악의적인 연결은 큰 프레임 뒤에 다음 프레임 1바이트만
+        // (또는 헤더 + 본문 일부만) 보내고 멈춰 버퍼를 비우지 않으면 연결이 끝날 때까지 최악만큼 쥔다** -- 이것은 여기서 막지 않는다.
+        // 그런 연결을 끊는 일(유휴·미완성 프레임 연결 정리)은 세션 쪽 몫이고 아직 없다(KeepAlive 예정).
         [[nodiscard]] bool TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayload);
 
         // 지금 잡고 있는 메모리(바이트, 시험·계측용).
@@ -25,6 +30,12 @@ namespace Core
 
     private:
         void Compact();
+
+        // 들어온 조각을 붙일 자리를 만든다: 앞으로 당겨서 들어가면 당기기만, 아니면 키운다(Append).
+        void MakeRoom(std::span<const byte> incoming);
+
+        // 맨 앞 프레임의 헤더가 (쌓인 바이트 + 들어온 조각) 안에 다 있으면 본문 크기를 돌려준다.
+        [[nodiscard]] std::optional<uint32_t> PeekBodySize(std::span<const byte> incoming) const noexcept;
 
         // 다 비었을 때 버퍼가 이보다 크면 놓는다(PacketBuffer.cpp Compact).
         static constexpr size_t kShrinkAbove = 64 * 1024;

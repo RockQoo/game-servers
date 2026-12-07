@@ -14,7 +14,9 @@ struct GatewayConfig
     //   maxClientBodyBytes  클라이언트가 보내는 본문(= 클라이언트 포트에서 받는 것, packet.max_client_body_bytes, 기본 64KB)
     //   maxBodyBytes        그 밖 전부(World 링크 양방향 + 클라이언트에게 보내는 것, packet.max_body_bytes, 기본 1MB)
     // 최소는 각각 Common::kMaxClientSendBodyBytes·kMaxFrameBodyBytes(GatewayConfig.cpp 주석).
-    // maxClientBodyBytes + 릴레이 봉투(Common::kRelayEnvelopeBytes) ≤ maxBodyBytes 여야 한다(받은 본문을 봉투에 싸 World 로 넘기므로, 어기면 기동을 멈춘다).
+    // maxClientBodyBytes + 사람 단위 봉투(Common::kPlayerStreamEnvelopeBytes, 18) ≤ maxBodyBytes 여야 한다(받은 본문을 릴레이 봉투에 싸 World 로,
+    // World 가 다시 사람 단위 봉투에 싸 Zone 으로 넘기므로 그 길에서 가장 큰 봉투로 본다, 어기면 기동을 멈춘다).
+    // 그래서 maxClientBodyBytes 의 실제 끝은 범위 최대(64MB)가 아니라 maxBodyBytes - 18 이다.
     uint32_t maxClientBodyBytes{static_cast<uint32_t>(Common::kMaxClientSendBodyBytes)};
     uint32_t maxBodyBytes{static_cast<uint32_t>(Common::kMaxFrameBodyBytes)};
 };

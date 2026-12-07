@@ -34,7 +34,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 주석·문서는 한국어. 소스는 UTF-8(BOM 없음), 저장소는 LF·작업 사본은 CRLF(`.gitattributes`).
 - 경고 0으로 빌드한다: `MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
 - 테스트: 위 빌드가 `.out\bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
-  서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 릴레이 봉투 ≤ 본문 상한)과 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`)을 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
+  서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 클라이언트 패킷 길에서 가장 큰 봉투(World → Zone 사람 단위 봉투 18) ≤ 본문 상한)과 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`)을 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
   붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot`·`wt_class_mage`·`wt_level` 만 쓴다.
   ZoneTests 는 우편 구매·시야 격자·고스트·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
@@ -204,7 +204,9 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   설정 최소 = `limit.yml` 상수(CodeGen·콘텐츠가 컴파일 시간에 그 값으로 예산을 계산하므로 설정은 올릴 수만 있다), 최대 64MB(`Common::kMaxConfigBodyBytes`). 콘텐츠 바이트 예산(입장·스냅샷 우편 자르기, `kMaxMailTasksPerUnitOfWork`)은 설정값이 아니라 `Common::kMaxFrameBodyBytes`를 쓴다.
   클라이언트·봇 받기 버퍼(`FrameReader`)는 16KB 로 시작해 기다리는 프레임 크기로 한 번에 자라고(조각으로 와도 한 번), 256KB 를 넘게 자랐을 때만
   버퍼가 다 비면(남은 바이트 0) 16KB 로 돌아간다 -- 256KB 이하로 자란 버퍼는 연결이 끝날 때까지 그대로다(`FrameTests`).
-  서버 받기 버퍼(`Core::PacketBuffer`)도 같은 모양이고 기준만 64KB 다: 64KB 를 넘게 자랐으면 다 비었을 때 빈 버퍼로 돌아간다(`PacketBufferTest`).
+  서버 받기 버퍼(`Core::PacketBuffer`)도 같은 모양이고 기준만 64KB 다: 작은 프레임이 쌓일 때는 두 배씩, 맨 앞 프레임이 받은 조각으로도 다 오지 않을 만큼 크면
+  헤더가 말하는 프레임 크기 + 받은 조각(4KB) 하나로 한 번에 자라고(1MB 프레임에 한 번), 64KB 를 넘게 자랐으면 다 비었을 때 빈 버퍼로 돌아간다(`PacketBufferTest`).
+  상한 안의 길이를 말하는 헤더만으로 그 크기를 잡을 수 있고, 버퍼를 비우지 않는(다음 프레임 1바이트를 남기는) 연결은 놓지 않는다 -- 그런 연결 정리는 KeepAlive 예정.
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
     `Common::ToBytes`/`FromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).

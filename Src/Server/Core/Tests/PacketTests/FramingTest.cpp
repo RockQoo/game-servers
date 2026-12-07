@@ -228,7 +228,7 @@ namespace
     }
 
     // 큰 프레임(64KB 를 넘게 자람) 하나를 받은 뒤 다 비면 메모리를 놓는다 -- 클라이언트 포트(받기 64KB)에서 상한대로 채운 프레임 하나로
-    // 연결이 끝날 때까지 약 124KB 를 쥐지 않게. 리뷰 C1-03 재현.
+    // 연결이 끝날 때까지 프레임 크기만큼(지금 약 68KB, 두 배씩 자라던 때 약 124KB) 쥐지 않게. 리뷰 C1-03 재현.
     TEST(PacketBufferTest, ReleasesMemoryWhenEmptyAfterALargeFrame)
     {
         constexpr uint32_t kClientLimit = 64 * 1024;
@@ -240,6 +240,85 @@ namespace
         // 놓은 뒤에도 그대로 다시 받는다
         ASSERT_EQ(FeedInChunks(buffer, frame, 4096), 1);
         EXPECT_EQ(buffer.Capacity(), 0u);
+    }
+
+    // 조각으로 넣으며 버퍼 용량이 몇 번 바뀌었는지(재할당·복사 횟수) 센다. 놓기(용량 0)는 세지 않는다.
+    [[nodiscard]] int32_t CountGrowthsWhileFeeding(PacketBuffer& buffer, const std::span<const byte> data, const size_t chunk,
+                                                   int32_t& extracted)
+    {
+        int32_t growths = 0;
+        PacketHeader header{};
+        std::vector<byte> payload;
+        for (size_t offset = 0; offset < data.size(); offset += chunk)
+        {
+            const auto before = buffer.Capacity();
+            buffer.Append(data.subspan(offset, std::min(chunk, data.size() - offset)));
+            if (buffer.Capacity() > before)
+            {
+                ++growths;
+            }
+            while (buffer.TryExtract(header, payload))
+            {
+                ++extracted;
+            }
+        }
+        return growths;
+    }
+
+    // 큰 프레임은 헤더가 말하는 프레임 크기로 한 번에 자란다(클라이언트 FrameReader 와 같은 모양) -- 4KB 조각마다 두 배씩 키우면
+    // 1MB 프레임 하나에 재할당·복사가 9번이고, 64KB 를 넘게 자란 버퍼는 비면 놓으므로 큰 프레임마다 그것을 되풀이한다. 재리뷰 C1-02 재현.
+    TEST(PacketBufferTest, LargeFrameGrowsOnceToTheFrameSize)
+    {
+        PacketBuffer buffer(kLimit);
+        const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(kLimit), kLimit);
+        int32_t extracted = 0;
+        EXPECT_EQ(CountGrowthsWhileFeeding(buffer, frame, 4096, extracted), 1) << "1MB 프레임 하나에 한 번만 자란다";
+        ASSERT_EQ(extracted, 1);
+        EXPECT_EQ(buffer.Capacity(), 0u) << "64KB 를 넘게 자랐으니 다 비면 놓는다(정책 그대로)";
+
+        // 놓은 뒤 다음 큰 프레임도 한 번
+        EXPECT_EQ(CountGrowthsWhileFeeding(buffer, frame, 4096, extracted), 1);
+        ASSERT_EQ(extracted, 2);
+
+        // 큰 프레임을 끝내는 조각에 다음 프레임 바이트가 붙어 와도 한 번 더 자라지 않는다
+        auto stream = BuildFrame(uint16_t{1}, std::vector<byte>(200'000), kLimit);
+        const auto next = BuildFrame(uint16_t{2}, Bytes("next"), kLimit);
+        stream.insert(stream.end(), next.begin(), next.end());
+        EXPECT_EQ(CountGrowthsWhileFeeding(buffer, stream, 4096, extracted), 1);
+        ASSERT_EQ(extracted, 4);
+
+        // 작은 프레임으로 이미 자란 버퍼에서, 작은 프레임들 뒤에 큰 프레임이 같은 조각으로 이어 와도(앞에 읽은 자리가 있다) 한 번
+        const auto smalls = [](const int32_t count)
+        {
+            std::vector<byte> bytes;
+            for (int32_t i = 0; i < count; ++i)
+            {
+                const auto small = BuildFrame(uint16_t{3}, std::vector<byte>(100), kLimit);
+                bytes.insert(bytes.end(), small.begin(), small.end());
+            }
+            return bytes;
+        };
+        PacketBuffer warm(kLimit);
+        int32_t warmExtracted = 0;
+        static_cast<void>(CountGrowthsWhileFeeding(warm, smalls(50), 4096, warmExtracted));
+        ASSERT_EQ(warmExtracted, 50);
+        auto mixed = smalls(10);
+        const auto big = BuildFrame(uint16_t{4}, std::vector<byte>(300'000), kLimit);
+        mixed.insert(mixed.end(), big.begin(), big.end());
+        EXPECT_EQ(CountGrowthsWhileFeeding(warm, mixed, 4096, warmExtracted), 1);
+        EXPECT_EQ(warmExtracted, 61);
+    }
+
+    // 상한을 넘는 길이를 말하는 헤더로는 버퍼를 키우지 않는다(본문을 기다리기 전에 끊는다).
+    TEST(PacketBufferTest, OversizedHeaderDoesNotGrowTheBuffer)
+    {
+        PacketBuffer buffer(4096);
+        const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(100'000), kLimit);
+        buffer.Append(std::span(frame).first(4096));
+        EXPECT_LE(buffer.Capacity(), 8192u);
+        PacketHeader header{};
+        std::vector<byte> payload;
+        EXPECT_THROW(static_cast<void>(buffer.TryExtract(header, payload)), CoreException);
     }
 
     // 64KB 이하로 자란 버퍼는 비어도 그대로 둔다(평소 수신마다 놓고 다시 잡지 않게).
