@@ -21,6 +21,7 @@ public partial class Hud : CanvasLayer
     private Label server_ = null!;
     private Label network_ = null!;
     private Label others_ = null!;
+    private SightCounts? shownSight_;
     private Label gold_ = null!;
     private Tween? goldTween_;
     private Label level_ = null!;
@@ -66,7 +67,12 @@ public partial class Hud : CanvasLayer
         position_.Text = $"내 좌표     {x,6:F1}, {y,6:F1}";
         server_.Text = float.IsNaN(serverX) ? "서버 확인   (기다리는 중)" : $"서버 확인   {serverX,6:F1}, {serverY,6:F1}";
         network_.Text = $"왕복 {(rttMs < 0 ? "-" : $"{rttMs:F1} ms")}  ·  받음 {received_}  ·  보냄 {sent_}";
-        others_.Text = sight.ToHudText();
+        // 글은 수가 바뀔 때만 다시 만든다(매 프레임 문자열 할당을 줄인다, 리뷰 C1-07).
+        if (shownSight_ != sight)
+        {
+            shownSight_ = sight;
+            others_.Text = sight.ToHudText();
+        }
         minimap_.QueueRedraw();
     }
 

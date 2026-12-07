@@ -33,6 +33,7 @@
 #include "Server/Core/Src/Pipeline/Message.h"
 
 #include "Server/Tests/SessionTap.h"
+#include "AllocFailure.h"
 #include "TestClasses.h"
 #include "TestPlayer.h"
 #include "TestUnitOfWork.h"
@@ -50,6 +51,19 @@ namespace
 {
     using Common::UnitId;
     using TestSupport::RecordingUnitOfWork;
+    using FaultPoint = ZoneUnitOfWork::EFaultPointForTest;
+
+    // ZoneUnitOfWork 의 테스트 주입점은 프로세스 전역이라 테스트가 끝나면 반드시 되돌린다(레인 없이 이 스레드에서만 쓴다).
+    struct FaultHookGuard
+    {
+        explicit FaultHookGuard(void (*const hook)(FaultPoint)) noexcept { ZoneUnitOfWork::s_faultHookForTest.store(hook); }
+        ~FaultHookGuard() { ZoneUnitOfWork::s_faultHookForTest.store(nullptr); }
+
+        FaultHookGuard(const FaultHookGuard&) = delete;
+        FaultHookGuard& operator=(const FaultHookGuard&) = delete;
+        FaultHookGuard(FaultHookGuard&&) = delete;
+        FaultHookGuard& operator=(FaultHookGuard&&) = delete;
+    };
 
     // 받은 것 하나. 링크(Z2WRelay 로 클라이언트에 가는 것, Z2WPlayerStream 으로 World 에 가는 것)이거나 팬아웃이다.
     struct Event
@@ -248,6 +262,20 @@ namespace
             return 0;
         }
 
+        // 250 골드에서 100 을 뺀 요청(C2ZMailBuy)이 바이트 단계에서 실패한 뒤: 골드는 되돌아오고, World 로는 아무것도 안 가고,
+        // 클라이언트는 TaskWriteFailed 결과 하나만 받는다.
+        void ExpectGoldBuyRolledBackWithTaskWriteFailed(const Player& player)
+        {
+            ASSERT_NO_FATAL_FAILURE(Drain());
+            EXPECT_EQ(player.Get<CurrencyModel>().Get(ECurrencyType::Gold), 250) << "골드 차감을 되돌린다";
+            EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty()) << "World 로는 아무것도 가지 않는다";
+            const auto results = EventsFor(1, PacketId::Z2CTaskResult);
+            ASSERT_EQ(results.size(), 1u) << "클라이언트는 오류 결과를 받는다";
+            const auto result = results[0].As<Common::Z2CTaskResult>();
+            EXPECT_EQ(result.errorCode, static_cast<int32_t>(EErrorCode::TaskWriteFailed));
+            EXPECT_TRUE(result.tasks.empty());
+        }
+
         // 접속 id 는 playerId + 1000 으로 둔다(봉투의 두 값이 다르다는 것을 보이려고).
         [[nodiscard]] static uint64_t ClientOf(const int64_t playerId) { return static_cast<uint64_t>(playerId) + 1000; }
 
@@ -333,26 +361,79 @@ namespace
         ASSERT_NE(player, nullptr);
         _timeline.clear();
 
-        // 주입점은 프로세스 전역이라 이 테스트가 끝나면 반드시 되돌린다.
-        struct HookGuard
         {
-            HookGuard() { ZoneUnitOfWork::s_beforeMakeTaskRecordsForTest = [] { throw std::bad_alloc(); }; }
-            ~HookGuard() { ZoneUnitOfWork::s_beforeMakeTaskRecordsForTest = nullptr; }
-        };
-        {
-            const HookGuard hook;
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeMakeTaskRecords)
+                {
+                    throw std::bad_alloc();
+                }
+            });
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
         }
-        ASSERT_NO_FATAL_FAILURE(Drain());
+        ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
+    }
 
-        EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250) << "골드 차감을 되돌린다";
-        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty()) << "World 로는 아무것도 가지 않는다";
-        const auto results = EventsFor(1, PacketId::Z2CTaskResult);
-        ASSERT_EQ(results.size(), 1u) << "클라이언트는 오류 결과를 받는다";
-        const auto result = results[0].As<Common::Z2CTaskResult>();
-        EXPECT_EQ(result.errorCode, static_cast<int32_t>(EErrorCode::TaskWriteFailed));
-        EXPECT_TRUE(result.tasks.empty());
+    // 리뷰 C1-01(2026-12-07 2번 작업): 메모리가 정말 모자라면 예외를 잡은 뒤 로그 줄을 만드는 할당도 실패한다. 전에는 catch 안에서 로그를
+    // SetError 보다 먼저 써서, 로그가 다시 던지면 바깥 catch 로 빠져 롤백을 건너뛰었다(골드 150 으로 남음). 훅이 던지기 직전에
+    // "다음 할당 하나 실패"를 걸어 catch 의 첫 할당(로그 줄)이 실패하게 한다.
+    TEST_F(ZoneFlowTest, TaskWriteExceptionRollsBackEvenWhenTheLogLineAlsoFailsToAllocate)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        {
+            const TestSupport::AllocFailureReset resetAllocations;
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeMakeTaskRecords)
+                {
+                    TestSupport::FailAllocations(0, 1);
+                    throw std::bad_alloc();
+                }
+            });
+            {
+                ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+                ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            }
+            EXPECT_EQ(TestSupport::PendingAllocationFailures(), 0) << "주입한 할당 실패가 실제로 쓰였다(로그 줄)";
+        }
+        ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
+    }
+
+    // 리뷰 C1-01(같은 지적의 뒷부분): 로그 줄을 다 만든 뒤 쓰기(Logger::Write, 시각 문자열 할당)에서 던지면 ~LogEntry 는 암묵적으로
+    // noexcept 라 바로 std::terminate 였다. 짧은 글(작은 문자열 최적화 안, 할당 없음)로 만들기는 할당 없이 지나가게 하고 쓰기의 첫 할당을
+    // 실패시킨다 -- 고치기 전에는 이 테스트에서 프로세스가 죽었다.
+    TEST(LogEntryAllocFailureTest, WriteFailureDropsTheLineInsteadOfTerminating)
+    {
+        const TestSupport::AllocFailureReset resetAllocations;
+        TestSupport::FailAllocations(0, 1);
+        LOG.Error(ELogCategory::Zone, "x");
+        EXPECT_EQ(TestSupport::PendingAllocationFailures(), 0) << "주입한 할당 실패가 쓰기에서 쓰였다";
+    }
+
+    // 리뷰 C1-03(2026-12-07 2번 작업): 태스크 기록을 다 만든 뒤 World 로 갈 봉투 바이트를 만드는 중 예외. 아직 아무것도 보내지 않았으므로
+    // 되돌려도 World 와 어긋나지 않는다 -- 같은 롤백 경로(TaskWriteFailed)를 탄다. 전에는 보내는 함수 안에서 직렬화하다 던져 바깥 catch 로
+    // 빠졌고, 골드 차감이 존 메모리에만 남고 World·클라이언트는 아무것도 받지 못했다.
+    TEST_F(ZoneFlowTest, WorldStreamBytesExceptionRollsBackBeforeAnythingIsSent)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeWorldStreamBytes)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+        }
+        ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
     }
 
     // ── 2. 처치 즉시 지급(Docs/farming.html) ──────────────────────────────────────
@@ -606,6 +687,57 @@ namespace
         EXPECT_EQ(mails[1].mailId, Common::MailId{2}) << "같은 id 로 되돌린다";
         EXPECT_EQ(mails[2].mailId, Common::MailId{1});
         EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
+    }
+
+    // 리뷰 C1-04(2026-12-07 2번 작업): 서버가 연 작업(요청 번호 0)의 태스크 바이트 예외 -- 지운 우편 둘을 되돌리고 오류 결과도 World 스트림도
+    // 보내지 않는다(요청 번호가 있는 쪽과 다른 가지).
+    TEST_F(ZoneFlowMailExpireTest, TaskWriteExceptionRollsBackAndSendsNothing)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeMakeTaskRecords)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            EXPECT_NO_THROW(TickAt(*player, kNowUt)) << "소멸자가 잡아 롤백한다";
+        }
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        const auto mails = player->Get<MailModel>()->Snapshot();
+        ASSERT_EQ(mails.size(), 3u) << "지운 둘을 되돌렸다";
+        EXPECT_EQ(mails[1].mailId, Common::MailId{2}) << "같은 id 로 되돌린다";
+        EXPECT_EQ(mails[2].mailId, Common::MailId{1});
+        EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
+    }
+
+    // 리뷰 C1-04 TC 에서 나온 남은 빈틈(2026-12-07, code-review "나중"): 바이트 단계 실패는 PlayerMail::Tick 이 끝난 뒤(소멸자) 정해져서,
+    // Tick 이 성공으로 보고 이미 ClearExpiryRetry 로 미루기를 풀었다 -- 되돌린 우편을 같은 초의 다음 틱(50ms 뒤)에 바로 다시 지운다.
+    // 실패가 이어지면(바이트 상한 초과처럼 같은 우편에서 매번) 틱마다 되풀이한다. 지금 실패하므로 DISABLED_ 로 남긴다(고치면 켠다).
+    TEST_F(ZoneFlowMailExpireTest, DISABLED_TaskWriteExceptionPostponesTheRetry)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeMakeTaskRecords)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            TickAt(*player, kNowUt);
+        }
+        ASSERT_EQ(MailCount(*player), 3u) << "되돌렸다";
+
+        TickAt(*player, kNowUt);
+        EXPECT_EQ(MailCount(*player), 3u) << "같은 초의 다음 틱은 다시 시도하지 않는다(미뤘다)";
     }
 
     // 3차 리뷰 C1-02: 실패해 되돌린 우편은 다음 틱에도 만료라, 그대로면 50ms 틱마다 같은 실패를 되풀이한다. 실패하면 다시 시도를 1·2·4초... 뒤로 미루고,

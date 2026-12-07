@@ -78,7 +78,7 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
             // **거절은 일어나면 안 되는 일(버그 신호)이다**(리뷰 C1-02, 2026-12-07 결정). 나오면 원인을 쫓으므로 Mismatch 는 그 자리 값
             // (태스크 New·Prev, 캐시 값)을 같은 줄에 싣는다 -- 어느 쪽이 먼저 갈렸는지를 이 줄 하나로 본다.
             const auto values = result == Common::ETaskVerifyResult::Mismatch ? DescribeForLog(task)
-                                                                              : Common::TaskVerifyValues{"-", "-", "-"};
+                                                                              : Common::TaskVerifyValues::NotApplicable();
             LOG.Error(ELogCategory::Db, "태스크가 World 캐시와 어긋나 스트림 전체를 버린다")
                 .KV("PlayerId", GetPlayerId()).KV("RequestId", stream.requestId)
                 .KV("TaskIndex", taskIndex).KV("TaskKind", task.kind).KV("Reason", Common::ToString(result))
@@ -99,7 +99,7 @@ Common::TaskVerifyValues PlayerInfo::DescribeForLog(const Common::TaskRecord& ta
     case Common::ETaskCategory::Currency: return currencyCache.DescribeForLog(task);
     case Common::ETaskCategory::Item:     return itemCache.DescribeForLog(task);
     case Common::ETaskCategory::Level:    return levelCache.DescribeForLog(task);
-    default:                              return {"-", "-", "-"};
+    default:                              return Common::TaskVerifyValues::NotApplicable();
     }
 }
 

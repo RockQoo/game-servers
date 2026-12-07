@@ -3,6 +3,7 @@
 #include "Unit/Unit.h"
 
 #include "Server/Core/Src/Base/RUID.h"
+#include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Network/SessionId.h"
 #include "Server/Core/Src/Task/UnitOfWork.h"
 #include "Server/Common/Src/ErrorCode.h"
@@ -16,7 +17,8 @@
 //           (Z2CTaskResult) 나간다. 클라이언트는 같은 태스크 목록을 자기 메모리에 적용하므로
 //           서버와 상태가 어긋나지 않는다.
 //   실패 -> 이미 반영된 메모리 변경을 역순으로 되돌리고, 클라이언트에는 에러 코드만 간다
-//           (태스크를 바이트로 못 만든 것도, 만드는 중 예외가 난 것도 실패다 -- TaskWriteFailed, MakeTaskRecords)
+//           (태스크를 바이트로 못 만든 것도, 보낼 바이트(태스크 기록·World 스트림·클라이언트 결과)를 만드는 중 예외가 난 것도
+//           실패다 -- TaskWriteFailed, MakeTaskRecords·MakeCommitBytes. 보내기 시작한 뒤의 예외는 되돌리지 않는다)
 //           (요청 없이 서버가 연 작업 -- 요청 번호 0 -- 은 되돌리기만 하고 아무것도 보내지 않는다).
 //
 // **주인은 Unit 이고 포인터로 든다.** 되돌리는 방법을 아는 것은 모델을 가진 파생
@@ -65,9 +67,16 @@ public:
     // 요청 처리는 ZoneTransferInProgress 로 거절하고, 틱의 변경은 건너뛴다.
     [[nodiscard]] bool IsFrozen() const noexcept { return _frozen; }
 
-    // **테스트 전용 주입점.** MakeTaskRecords 맨 앞에서 부른다 -- 바이트를 만드는 중 예외(bad_alloc 등)가 나도
+    // **테스트 전용 주입점.** 결말을 내기 전 바이트를 만드는 두 자리에서 부른다 -- 그 사이 예외(bad_alloc 등)가 나도
     // 롤백 경로를 타는지 보는 테스트(ZoneFlowTest)가 던지는 함수를 넣는다. 제품 코드는 건드리지 않는다(nullptr).
-    static inline void (*s_beforeMakeTaskRecordsForTest)() = nullptr;
+    // **다른 스레드(레인)를 시작하기 전, 한 스레드 테스트에서만 바꾼다**(Zone::Set*ForTest 와 같은 규칙). 모든 레인의 소멸자가
+    // 잠금 없이 읽으므로 경합이 없게 원자 변수로 둔다(리뷰 C1-06, 2026-12-07).
+    enum class EFaultPointForTest : uint8_t
+    {
+        BeforeMakeTaskRecords,   // MakeTaskRecords 맨 앞
+        BeforeWorldStreamBytes,  // 태스크 기록을 다 만든 뒤, World 로 갈 봉투 바이트를 만들기 전
+    };
+    static inline std::atomic<void (*)(EFaultPointForTest)> s_faultHookForTest{nullptr};
 
 private:
     // 성공 판정 바로 앞에서 부른다(이미 실패면 되돌리므로 내보낼 것이 없다).
@@ -76,11 +85,22 @@ private:
     // 하나라도 바이트로 못 만들면 Error 로그(UnitId·RequestId·TaskKind) 후 그 오류 코드 -- 소멸자가 그 코드로 롤백한다(3차 리뷰 C1-01).
     [[nodiscard]] std::expected<std::vector<Common::TaskRecord>, EErrorCode> MakeTaskRecords() const;
 
-    void SendToWorld(const Common::Z2WUnitOfWorkStream& stream) const;
+    // 성공일 때 보낼 바이트. 판정 앞에서 다 만들어 두고(만드는 중 예외 = 롤백), 판정 뒤에는 세션에 넘기기만 한다(리뷰 C1-03).
+    struct CommitBytes
+    {
+        Core::Session::SPtr session;          // World 링크. 없으면(몬스터·끊김) 보낼 곳이 없어 나머지도 비어 있다.
+        std::vector<byte> worldStream;        // Z2WPlayerStream 본문(사람 단위 봉투 + Z2WUnitOfWorkStream)
+        std::vector<byte> taskResult;         // Z2WRelay 본문(중계 봉투 + Z2CTaskResult, 같은 태스크 목록)
+    };
 
-    // 결과 패킷(Z2CTaskResult) 하나를 그 클라이언트에게 보낸다. 성공이면 태스크 목록이
-    // 붙고, 실패면 에러 코드만 나간다(되돌렸으므로 적용할 태스크가 없다).
-    void SendTaskResult(const int32_t errorCode, std::vector<Common::TaskRecord>&& tasks) const;
+    // 태스크 기록으로 World 스트림과 클라이언트 결과 바이트를 만든다. World 링크가 없으면 아무것도 만들지 않는다.
+    [[nodiscard]] CommitBytes MakeCommitBytes(std::vector<Common::TaskRecord>&& records) const;
+
+    // 주인의 World 링크 세션. 주인이 없는 유닛(몬스터)이거나 끊겼으면 nullptr.
+    [[nodiscard]] Core::Session::SPtr WorldSession() const;
+
+    // 실패 결과(Z2CTaskResult, 에러 코드만 -- 되돌렸으므로 적용할 태스크가 없다)를 그 클라이언트에게 보낸다.
+    void SendTaskError(const int32_t errorCode) const;
 
     uint16_t _requestPacketId;
     Unit* _ownerUnit;

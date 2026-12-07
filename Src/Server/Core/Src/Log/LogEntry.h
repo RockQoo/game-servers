@@ -40,11 +40,20 @@ namespace Core
             }
         }
 
+        // **쓰기에서 난 예외는 삼키고 그 줄만 버린다.** 소멸자는 암묵적으로 noexcept 라 Write(시각 문자열 할당 등)가 던지면
+        // 바로 std::terminate 다 -- 메모리가 모자랄 때 로그 한 줄 때문에 프로세스가 죽지 않게 한다(리뷰 C1-01, 2026-12-07, ZoneTests
+        // LogEntryAllocFailureTest). 만들기·KV 에서 난 예외는 부른 쪽으로 그대로 간다.
         ~LogEntry()
         {
             if (_enabled)
             {
-                Logger::Instance().Write(_level, _line);
+                try
+                {
+                    Logger::Instance().Write(_level, _line);
+                }
+                catch (...)
+                {
+                }
             }
         }
 

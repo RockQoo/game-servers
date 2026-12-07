@@ -10,6 +10,23 @@
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
+namespace
+{
+    // 로그 한 줄을 쓰되 그 안의 예외(줄을 만드는 할당 실패 등)는 삼킨다 -- 로그가 결말(롤백)을 건너뛰게 하거나 소멸자의 noexcept 를
+    // 깨지 않게 한다(리뷰 C1-01, 2026-12-07). 쓰기 단계의 예외는 LogEntry 소멸자가 이미 삼킨다.
+    template <typename TWrite>
+    void LogNoThrow(TWrite&& write) noexcept
+    {
+        try
+        {
+            write();
+        }
+        catch (...)
+        {
+        }
+    }
+}
+
 ZoneUnitOfWork::ZoneUnitOfWork(Unit* const ownerUnit)
     : Core::UnitOfWork(static_cast<uint64_t>(ownerUnit->GetUnitId().Value()), Core::Ruid::Create())
     , _requestPacketId(0)
@@ -30,38 +47,41 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             SetError(EErrorCode::RequestAborted);
         }
 
-        // **태스크 바이트는 성공 판정 앞에서 만든다**(3차 리뷰 C1-01). 하나라도 못 만들면 실패로 바꿔 아래 롤백 경로를 그대로 탄다 --
-        // 존 메모리·클라이언트·World 가 함께 "없던 일"이 된다. 성공으로 커밋한 뒤 일부만 빠뜨리면 World 가 스트림 전체를 버려 다시
-        // 로그인할 때까지 존과 World 가 갈린다.
-        // 바이트를 만드는 중 예외(bad_alloc 등)도 같은 실패다(리뷰 C1-01, 2026-12-07) -- 바깥 catch 로 가면 롤백 없이 끝나
-        // 존 메모리에만 변경이 남는다. 여기서 잡아 TaskWriteFailed 로 바꾸고 아래 롤백 경로를 탄다.
-        std::vector<Common::TaskRecord> records;
+        // **보낼 바이트는 전부 성공 판정 앞에서 만든다**(3차 리뷰 C1-01, 리뷰 C1-03 2026-12-07). 태스크 기록 하나라도 못 만들거나,
+        // 만드는 중 예외(bad_alloc 등)가 나면 실패로 바꿔 아래 롤백 경로를 그대로 탄다 -- 아직 아무것도 보내지 않았으므로 존 메모리·
+        // 클라이언트·World 가 함께 "없던 일"이 된다. 성공으로 커밋한 뒤 일부만 빠뜨리면 World 가 스트림 전체를 버려 다시 로그인할 때까지
+        // 존과 World 가 갈린다. World 봉투·클라이언트 결과 바이트도 여기서 만들어, 판정 뒤에는 세션에 넘기기만 한다.
+        CommitBytes bytes;
         if (!HasError() && !IsEmpty())
         {
             try
             {
                 if (auto made = MakeTaskRecords())
                 {
-                    records = std::move(*made);
+                    bytes = MakeCommitBytes(std::move(*made));
                 }
                 else
                 {
                     SetError(made.error());
                 }
             }
+            // **상태부터 바꾸고 로그는 그 뒤, 삼키면서 쓴다**(리뷰 C1-01, 2026-12-07). 메모리가 정말 모자라면 로그 줄을 만드는 할당도
+            // 던지는데, 로그가 앞이면 그 예외가 바깥 catch 로 빠져 롤백을 건너뛴다(ZoneFlowTest ...LogLineAlsoFailsToAllocate).
             catch (const std::exception& ex)
             {
-                records.clear();
-                LOG.Error(ELogCategory::Zone, "태스크 바이트 만드는 중 예외 -- 작업 단위를 롤백한다")
-                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
                 SetError(EErrorCode::TaskWriteFailed);
+                LogNoThrow([&] {
+                    LOG.Error(ELogCategory::Zone, "보낼 바이트 만드는 중 예외 -- 작업 단위를 롤백한다")
+                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
+                });
             }
             catch (...)
             {
-                records.clear();
-                LOG.Error(ELogCategory::Zone, "태스크 바이트 만드는 중 알 수 없는 예외 -- 작업 단위를 롤백한다")
-                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
                 SetError(EErrorCode::TaskWriteFailed);
+                LogNoThrow([&] {
+                    LOG.Error(ELogCategory::Zone, "보낼 바이트 만드는 중 알 수 없는 예외 -- 작업 단위를 롤백한다")
+                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
+                });
             }
         }
 
@@ -78,7 +98,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             if (_requestPacketId != 0)
             {
                 // 요청 실패(골드 부족 등)는 흔한 일이라 Debug 로만 남긴다.
-                SendTaskResult(GetError(), {});
+                SendTaskError(GetError());
                 LOG.Debug(ELogCategory::Zone, "ZoneUnitOfWork 실패로 롤백")
                     .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestPacketId", _requestPacketId)
                     .KV("ErrorCode", GetError());
@@ -92,38 +112,41 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             return;
         }
 
-        if (IsEmpty())
+        if (IsEmpty() || !bytes.session)
         {
             // 상태를 하나도 바꾸지 않은 요청(조회만, 또는 이번 틱에 만료된 우편이 없음) --
             // 보낼 것이 없다. 에러가 아니므로 클라이언트에도 알릴 것이 없다.
+            // World 링크가 없거나 끊긴 유닛(몬스터 등)도 돌려줄 곳이 없다.
             return;
         }
 
-        // 위에서 한 번 만든 바이트를 World 에 보낸 뒤 같은 목록을 클라이언트 결과로 넘긴다.
-        Common::Z2WUnitOfWorkStream stream{
-            .requestId = GetRequestId(),
-            .tasks = std::move(records),
-        };
-        SendToWorld(stream);
-        SendTaskResult(static_cast<int32_t>(EErrorCode::Success), std::move(stream.tasks));
+        // 여기부터는 만든 바이트를 넘기기만 한다: World 에 먼저, 같은 태스크 목록의 결과를 클라이언트에.
+        // 이 뒤의 예외(세션 안 프레임 할당·큐 넣기)는 이미 일부를 보냈을 수 있어 되돌리지 않는다 -- 되돌리면 World 가 받은 스트림과
+        // 존 메모리가 거꾸로 갈린다(리뷰 C1-03 남은 부분, code-review 2026-12-07 "나중"). 바깥 catch 가 Error 로 남긴다.
+        bytes.session->SendPacket(PacketId::Z2WPlayerStream, bytes.worldStream);
+        bytes.session->SendPacket(PacketId::Z2WRelay, bytes.taskResult);
     }
     catch (const std::exception& ex)
     {
-        LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 커밋 중 예외")
-            .KV("UnitId", _ownerUnit->GetUnitId()).KV("What", ex.what());
+        LogNoThrow([&] {
+            LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 커밋 중 예외 -- 성공 판정 뒤라면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있다")
+                .KV("UnitId", _ownerUnit->GetUnitId()).KV("What", ex.what());
+        });
     }
     catch (...)
     {
-        LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 커밋 중 알 수 없는 예외")
-            .KV("UnitId", _ownerUnit->GetUnitId());
+        LogNoThrow([&] {
+            LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 커밋 중 알 수 없는 예외 -- 성공 판정 뒤라면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있다")
+                .KV("UnitId", _ownerUnit->GetUnitId());
+        });
     }
 }
 
 std::expected<std::vector<Common::TaskRecord>, EErrorCode> ZoneUnitOfWork::MakeTaskRecords() const
 {
-    if (s_beforeMakeTaskRecordsForTest != nullptr)
+    if (const auto hook = s_faultHookForTest.load(std::memory_order_relaxed); hook != nullptr)
     {
-        s_beforeMakeTaskRecordsForTest();
+        hook(EFaultPointForTest::BeforeMakeTaskRecords);
     }
 
     std::vector<Common::TaskRecord> records;
@@ -146,46 +169,60 @@ std::expected<std::vector<Common::TaskRecord>, EErrorCode> ZoneUnitOfWork::MakeT
     return records;
 }
 
-void ZoneUnitOfWork::SendToWorld(const Common::Z2WUnitOfWorkStream& stream) const
+ZoneUnitOfWork::CommitBytes ZoneUnitOfWork::MakeCommitBytes(std::vector<Common::TaskRecord>&& records) const
 {
-    auto* const worldLink = _ownerUnit->GetWorldLink();
-    if (worldLink == nullptr)
+    CommitBytes bytes;
+    bytes.session = WorldSession();
+    if (!bytes.session)
     {
-        return;
+        // 주인이 없는 유닛(몬스터)이거나 링크가 끊겼다 -- 돌려줄 곳이 없어 만들 것도 없다.
+        return bytes;
     }
 
-    const auto worldSession = worldLink->Get();
-    if (!worldSession)
+    if (const auto hook = s_faultHookForTest.load(std::memory_order_relaxed); hook != nullptr)
     {
-        return;
+        hook(EFaultPointForTest::BeforeWorldStreamBytes);
     }
 
-    // 주인(playerId)과 접속은 봉투에 싣는다. 플레이어의 unitId 가 곧 playerId 다.
-    Common::SendPlayerStream(worldSession, PacketId::Z2WPlayerStream, Common::PlayerId{_ownerUnit->GetUnitId().Value()},
-                             _ownerUnit->GetClientSessionId(), stream);
+    // World 로 가는 변경 스트림. 주인(playerId)과 접속은 봉투에 싣는다. 플레이어의 unitId 가 곧 playerId 다.
+    const auto clientSessionId = _ownerUnit->GetClientSessionId();
+    Common::Z2WUnitOfWorkStream stream{
+        .requestId = GetRequestId(),
+        .tasks = std::move(records),
+    };
+    bytes.worldStream = Common::WrapPlayerStream(_ownerUnit->GetUnitId().Value(), clientSessionId,
+                                                 static_cast<uint16_t>(Common::Z2WUnitOfWorkStream::kPacketId), Common::ToBytes(stream));
+
+    // 같은 태스크 목록을 클라이언트 결과로(Zone 은 클라이언트와 직접 연결되지 않아 World 를 거치는 봉투에 담는다).
+    bytes.taskResult = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(Common::Z2CTaskResult::kPacketId),
+                                         Common::ToBytes(Common::Z2CTaskResult{
+                                             .errorCode = static_cast<int32_t>(EErrorCode::Success),
+                                             .requestPacketId = _requestPacketId,
+                                             .requestId = GetRequestId(),
+                                             .tasks = std::move(stream.tasks),
+                                         }));
+    return bytes;
 }
 
-void ZoneUnitOfWork::SendTaskResult(const int32_t errorCode, std::vector<Common::TaskRecord>&& tasks) const
+Core::Session::SPtr ZoneUnitOfWork::WorldSession() const
 {
-    const auto clientSessionId = _ownerUnit->GetClientSessionId();
     auto* const worldLink = _ownerUnit->GetWorldLink();
-    if (worldLink == nullptr)
+    return worldLink != nullptr ? worldLink->Get() : nullptr;
+}
+
+void ZoneUnitOfWork::SendTaskError(const int32_t errorCode) const
+{
+    const auto worldSession = WorldSession();
+    if (!worldSession)
     {
         // 주인이 없는 유닛(몬스터)의 변경은 돌려줄 클라이언트가 없다.
         return;
     }
 
-    const auto worldSession = worldLink->Get();
-    if (!worldSession)
-    {
-        return;
-    }
-
-    // Zone은 클라이언트와 직접 연결되지 않으므로 World를 거치는 봉투에 담아 보낸다.
-    Common::SendRelay(worldSession, PacketId::Z2WRelay, clientSessionId, Common::Z2CTaskResult{
+    // Zone은 클라이언트와 직접 연결되지 않으므로 World를 거치는 봉투에 담아 보낸다. 되돌렸으므로 태스크는 없다.
+    Common::SendRelay(worldSession, PacketId::Z2WRelay, _ownerUnit->GetClientSessionId(), Common::Z2CTaskResult{
         .errorCode = errorCode,
         .requestPacketId = _requestPacketId,
         .requestId = GetRequestId(),
-        .tasks = std::move(tasks),
     });
 }

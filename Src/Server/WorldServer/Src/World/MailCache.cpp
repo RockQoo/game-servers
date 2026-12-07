@@ -10,6 +10,19 @@ namespace
         return std::chrono::duration_cast<std::chrono::seconds>(
             std::chrono::system_clock::now().time_since_epoch()).count();
     }
+
+    // 로그용 짧은 해시(FNV-1a 32비트, 16진 8자리). 우편 제목·본문은 원문을 로그에 남기지 않으므로, 길이가 같고 글만 다른 두 값을
+    // 이것으로 가른다(리뷰 C1-02, 2026-12-07). 실행·빌드가 달라도 같은 글이면 같은 값이다(std::hash 는 구현마다 다르다).
+    [[nodiscard]] uint32_t ShortHash(const std::string_view text) noexcept
+    {
+        uint32_t hash = 2166136261u;
+        for (const char ch : text)
+        {
+            hash ^= static_cast<uint8_t>(ch);
+            hash *= 16777619u;
+        }
+        return hash;
+    }
 }
 
 bool MailCache::LoadFrom(const Core::DbResultSet& rows)
@@ -80,10 +93,12 @@ Common::ETaskVerifyResult MailCache::Verify(const Common::TaskRecord& task) cons
 
 Common::TaskVerifyValues MailCache::DescribeForLog(const Common::TaskRecord& task) const
 {
-    // 제목·본문은 글 대신 바이트 수만 적는다(로그 한 줄이 길어지지 않게, Common::TaskVerifyValues 주석).
+    // 제목·본문은 글 대신 바이트 수와 짧은 해시만 적는다(로그 한 줄이 길어지지 않게, 원문을 남기지 않게, Common::TaskVerifyValues 주석).
+    // Verify(MailDel)는 우편을 통째로 비교하므로 길이가 같고 글만 다른 것도 거절한다 -- 해시가 있어야 Prev 와 Cached 가 다르게 찍힌다(리뷰 C1-02).
     const auto describe = [](const Common::MailInfo& info) {
-        return info.IsValid() ? std::format("mailId={} titleBytes={} bodyBytes={} sendUt={} endUt={}", info.mailId.Value(),
-                                            info.title.size(), info.body.size(), info.sendUt, info.endUt)
+        return info.IsValid() ? std::format("mailId={} titleBytes={} titleHash={:08x} bodyBytes={} bodyHash={:08x} sendUt={} endUt={}",
+                                            info.mailId.Value(), info.title.size(), ShortHash(info.title), info.body.size(),
+                                            ShortHash(info.body), info.sendUt, info.endUt)
                               : std::string("없음");
     };
     const auto describeCached = [&](const Common::MailId mailId) {
@@ -112,7 +127,7 @@ Common::TaskVerifyValues MailCache::DescribeForLog(const Common::TaskRecord& tas
         break;
     }
 
-    return {"읽기 실패", "읽기 실패", "읽기 실패"};
+    return Common::TaskVerifyValues::Unreadable();
 }
 
 void MailCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)

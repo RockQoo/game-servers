@@ -48,7 +48,7 @@ Common::TaskVerifyValues CurrencyCache::DescribeForLog(const Common::TaskRecord&
     const auto currency = Common::ReadTask<Common::CurrencyUpdateTask>(task);
     if (!currency)
     {
-        return {"읽기 실패", "읽기 실패", "읽기 실패"};
+        return Common::TaskVerifyValues::Unreadable();
     }
 
     const auto describe = [](const Common::CurrencyInfo& info) {

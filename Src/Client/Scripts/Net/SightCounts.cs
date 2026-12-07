@@ -11,24 +11,32 @@ public readonly record struct SightCounts(int Players, int Monsters, int Loots, 
     /// <summary>시야 안 다른 유닛(종류, 있는 존)과 룻 수로 센다. 나는 넣지 않는다.</summary>
     public static SightCounts Count(IEnumerable<(UnitKind Kind, uint Zone)> units, int loots, uint myZone)
     {
-        int players = 0, monsters = 0, ghosts = 0;
+        var counts = new SightCounts(0, 0, loots, 0);
         foreach (var (kind, zone) in units)
         {
-            if (zone != myZone)
-            {
-                ghosts++;
-            }
-            else if (kind == UnitKind.Player)
-            {
-                players++;
-            }
-            else if (kind == UnitKind.Monster)
-            {
-                monsters++;
-            }
+            counts = counts.Add(kind, zone, myZone);
         }
 
-        return new SightCounts(players, monsters, loots, ghosts);
+        return counts;
+    }
+
+    /// <summary>
+    /// 유닛 하나를 더한 값(할당 없음). HUD 는 매 프레임 시야 안 유닛 사전을 바로 돌며 이것으로 센다 --
+    /// <see cref="Count"/> 에 LINQ 로 넘기면 반복자·열거자 박싱이 프레임마다 생긴다(리뷰 C1-07).
+    /// </summary>
+    public SightCounts Add(UnitKind kind, uint zone, uint myZone)
+    {
+        if (zone != myZone)
+        {
+            return this with { Ghosts = Ghosts + 1 };
+        }
+
+        return kind switch
+        {
+            UnitKind.Player => this with { Players = Players + 1 },
+            UnitKind.Monster => this with { Monsters = Monsters + 1 },
+            _ => this,
+        };
     }
 
     /// <summary>HUD 한 줄.</summary>

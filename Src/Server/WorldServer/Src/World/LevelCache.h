@@ -20,7 +20,7 @@ public:
     [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
     // Verify 가 Mismatch 로 거절한 태스크의 New·Prev 와 이 캐시의 같은 자리 값(로그용, PlayerInfo::VerifyUnitOfWork 의 Error 한 줄).
-    // 본문을 못 읽으면 세 값 모두 "읽기 실패".
+    // 본문을 못 읽으면 Common::TaskVerifyValues::Unreadable().
     [[nodiscard]] Common::TaskVerifyValues DescribeForLog(const Common::TaskRecord& task) const;
 
     // 새 값으로 덮고 usp_players_level_update 를 commands 에 적는다(세부 태스크는 Updated 하나뿐이다).

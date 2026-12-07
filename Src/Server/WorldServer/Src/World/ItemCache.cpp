@@ -95,7 +95,7 @@ Common::TaskVerifyValues ItemCache::DescribeForLog(const Common::TaskRecord& tas
         break;
     }
 
-    return {"읽기 실패", "읽기 실패", "읽기 실패"};
+    return Common::TaskVerifyValues::Unreadable();
 }
 
 void ItemCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)

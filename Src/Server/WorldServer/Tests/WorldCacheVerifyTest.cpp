@@ -292,12 +292,13 @@ TEST(WorldCacheVerifyTest, RejectLogCarriesReasonPrevAndCachedValues)
         EXPECT_NE(line.find("Cached : itemId=99 없음"), std::string::npos) << line;
     }
 
-    // 우편 추가: Prev 가 빈 값이 아님(같은 우편). 제목·본문은 바이트 수만.
+    // 우편 추가: Prev 가 빈 값이 아님(같은 우편). 제목·본문은 바이트 수와 짧은 해시만(원문 없음).
     {
         const auto mail = SampleMail(13);
         const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 44, .tasks = {Record(Common::MailAddTask(mail, mail))}});
         EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << line;
-        EXPECT_NE(line.find("Prev : mailId=13 titleBytes=5 bodyBytes=4 sendUt=1000 endUt=2000"), std::string::npos) << line;
+        // 해시는 FNV-1a 32비트("title" = 9865b509, "body" = dbaa7975) -- 실행·빌드가 달라도 같은 값이다.
+        EXPECT_NE(line.find("Prev : mailId=13 titleBytes=5 titleHash=9865b509 bodyBytes=4 bodyHash=dbaa7975 sendUt=1000 endUt=2000"), std::string::npos) << line;
         EXPECT_NE(line.find("Cached : mailId=13 없음"), std::string::npos) << line;
     }
 
@@ -309,4 +310,72 @@ TEST(WorldCacheVerifyTest, RejectLogCarriesReasonPrevAndCachedValues)
         EXPECT_NE(line.find("Reason : Malformed"), std::string::npos) << line;
         EXPECT_NE(line.find("Prev : -"), std::string::npos) << line;
     }
+}
+
+// 리뷰 C1-05(2026-12-07 2번 작업): ItemAdd·MailDel 은 캐시의 "같은 자리"를 고르는 쪽이 다르다(ItemAdd = New 의 itemId, MailDel = Prev 의 mailId).
+// 둘을 서로 바꿔 쓰면 Cached 자리가 달라지는 값으로 본다.
+TEST(WorldCacheVerifyTest, RejectLogPicksTheSameSlotAsVerifyForItemAddAndMailDel)
+{
+    PlayerInfo player(Core::SessionId{1}, nullptr);
+    player.SetPlayerId(kPlayerId);
+    std::vector<Core::DbCommand> commands;
+    const Common::ItemInfo held{Common::ItemId{31}, EItemType::Fur, 3};
+    player.itemCache.Apply(Record(Common::ItemAddTask(held, Common::ItemInfo::kEmpty)), kPlayerId, commands);   // 캐시에 묶음 31
+
+    // ItemAdd: 캐시에 이미 있는 itemId 31 을 새 묶음으로 추가(Prev 는 빈 값). Cached 는 New 의 itemId 자리 -- 이미 있는 묶음이 찍힌다.
+    {
+        const auto add = Record(Common::ItemAddTask(Common::ItemInfo{held.itemId, EItemType::Fur, 1}, Common::ItemInfo::kEmpty));
+        const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 51, .tasks = {add}});
+        EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << line;
+        EXPECT_NE(line.find(std::format("New : itemId=31 type={} count=1", std::to_underlying(EItemType::Fur))), std::string::npos) << line;
+        EXPECT_NE(line.find("Prev : 없음"), std::string::npos) << line;
+        EXPECT_NE(line.find(std::format("Cached : itemId=31 type={} count=3", std::to_underlying(EItemType::Fur))), std::string::npos) << line;
+    }
+
+    // MailDel: 캐시에 없는 우편 77 을 지움(New 는 빈 값). Cached 는 Prev 의 mailId 자리 -- 없음이 찍힌다.
+    {
+        const auto del = Record(Common::MailDelTask(Common::MailInfo::kEmpty, SampleMail(77)));
+        const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 52, .tasks = {del}});
+        EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << line;
+        EXPECT_NE(line.find("New : 없음"), std::string::npos) << line;
+        EXPECT_NE(line.find("Prev : mailId=77 "), std::string::npos) << line;
+        EXPECT_NE(line.find("Cached : mailId=77 없음"), std::string::npos) << line;
+    }
+}
+
+// 리뷰 C1-02(2026-12-07 2번 작업): 우편 삭제는 캐시 우편과 Prev 를 통째로 비교하므로 mailId·시각·길이는 같고 글만 다른 것도 Mismatch 다.
+// 바이트 수만 적으면 Prev 와 Cached 가 같은 글로 찍혀 어느 쪽이 갈렸는지 못 본다 -- 두 자리가 다르게 찍혀야 한다(본문 원문은 싣지 않는다).
+TEST(WorldCacheVerifyTest, RejectLogTellsMailsApartWhenOnlyTheTextDiffers)
+{
+    PlayerInfo player(Core::SessionId{1}, nullptr);
+    player.SetPlayerId(kPlayerId);
+    std::vector<Core::DbCommand> commands;
+    const Common::MailInfo cached{Common::MailId{13}, "hello", "body", 1000, 2000};
+    player.mailCache.Apply(Record(Common::MailAddTask(cached, Common::MailInfo::kEmpty)), kPlayerId, commands);
+
+    // "제목 : 값" 다음 ", " 또는 줄 끝까지.
+    const auto valueOf = [](const std::string& line, const std::string_view key) {
+        const auto start = line.find(std::format("{} : ", key));
+        if (start == std::string::npos)
+        {
+            return std::string{};
+        }
+        const auto from = start + key.size() + 3;
+        const auto end = line.find(", ", from);
+        return line.substr(from, end == std::string::npos ? std::string::npos : end - from);
+    };
+
+    const auto check = [&](const Common::MailInfo& prev, const std::string_view what) {
+        const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 53, .tasks = {Record(Common::MailDelTask(Common::MailInfo::kEmpty, prev))}});
+        EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << what << ": " << line;
+        const auto prevText = valueOf(line, "Prev");
+        const auto cachedText = valueOf(line, "Cached");
+        ASSERT_FALSE(prevText.empty()) << line;
+        EXPECT_NE(prevText, cachedText) << what << ": " << line;
+        EXPECT_EQ(line.find(prev.title), std::string::npos) << "제목 원문은 싣지 않는다: " << line;
+        EXPECT_EQ(line.find(cached.title), std::string::npos) << "제목 원문은 싣지 않는다: " << line;
+    };
+
+    check(Common::MailInfo{Common::MailId{13}, "world", "body", 1000, 2000}, "제목만 다름(같은 길이)");
+    check(Common::MailInfo{Common::MailId{13}, "hello", "BODY", 1000, 2000}, "본문만 다름(같은 길이)");
 }

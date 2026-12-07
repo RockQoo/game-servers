@@ -32,7 +32,7 @@ Common::TaskVerifyValues LevelCache::DescribeForLog(const Common::TaskRecord& ta
     const auto level = Common::ReadTask<Common::LevelUpdateTask>(task);
     if (!level)
     {
-        return {"읽기 실패", "읽기 실패", "읽기 실패"};
+        return Common::TaskVerifyValues::Unreadable();
     }
 
     const auto describe = [](const Common::LevelInfo& info) { return std::format("level={} exp={}", info.level, info.exp); };

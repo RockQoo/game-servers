@@ -1229,7 +1229,12 @@ public partial class WorldScreen : Node, IPacketScreen
         combat_.Follow(mine_.Position);
         UpdateCamera(dt);
         // 시야 안 유닛 수: 내 존 플레이어·몬스터, 룻, 경계 너머(고스트)를 따로 센다(전에는 다 합쳐 "같은 존 플레이어"로 보였다).
-        var sight = SightCounts.Count(others_.Values.Select(other => (other.Kind, other.Zone)), loots_.Count, zoneId_);
+        // 매 프레임이라 사전을 바로 돌아 할당 없이 센다(리뷰 C1-07).
+        var sight = new SightCounts(0, 0, loots_.Count, 0);
+        foreach (var other in others_.Values)
+        {
+            sight = sight.Add(other.Kind, other.Zone, zoneId_);
+        }
         hud_.Refresh(x_, y_, serverX_, serverY_, rttMs_, sight, tour_);
     }
 
