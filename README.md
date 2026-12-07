@@ -18,7 +18,7 @@ MMORPG 서버를 프로세스 세 종류(Gateway / World / Zone)로 단순화하
 | | |
 |---|---|
 | **언어 / 빌드** | C++23(`/std:c++23preview`), MSVC v145, x64 전용, `.vcxproj` |
-| **규모** | C++ 소스 276개(생성 코드 포함) + 테스트 51개. 정적 라이브러리 2(Core, Common) + 서버 실행 파일 3 + 테스트 실행 파일 12 |
+| **규모** | C++ 소스 276개(생성 코드 포함) + 테스트 54개. 정적 라이브러리 2(Core, Common) + 서버 실행 파일 3 + 테스트 실행 파일 13 |
 | **외부 의존성** | 서버 없음. 네트워크는 IOCP 직접 구현, DB는 SQL Server(ODBC). 테스트만 gtest(vcpkg) |
 | **함께 넣은 것** | DB 스키마·저장 프로시저(`Src/Server/Sql/`), 서버 확인용 Godot 클라이언트(`Src/Client/`), 부하 봇(`Tools/StressBot/`), 서버·클라이언트 공용 정의 코드 생성기(`Shared/Schema/` → `Tools/CodeGen/`), 문제 해결 기록(`Docs/`) |
 
@@ -265,7 +265,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 |---|---|
 | `Src/Server/Core` | 게임을 모르는 정적 라이브러리(위 "Core에 있는 것"). 테스트 `Src/Server/Core/Tests/` |
 | `Src/Server/Common` | 서버들이 공유하는 계약: 패킷, id, 에러 코드, 콘텐츠 상한, 전투 수치. 클라이언트와 같아야 하는 패킷·id·enum·상수는 `Gen/`(생성물, 손으로 고치지 않음) |
-| `Src/Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개. 콘텐츠 테스트 `WorldServer/Tests`, `ZoneServer/Tests`. 데이터 테이블 읽기는 `ZoneServer/Src/Data/`(생성물 `Gen/`) |
+| `Src/Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개. 테스트 `GatewayServer/Tests`(설정·본문 상한), `WorldServer/Tests`, `ZoneServer/Tests`. 데이터 테이블 읽기는 `ZoneServer/Src/Data/`(생성물 `Gen/`) |
 | `Src/Server/Sql` | 게임 DB(`game_db`) 테이블·저장 프로시저, 개발용 시드, 준비 스크립트. 설계는 [Src/Server/Sql/README.md](Src/Server/Sql/README.md) |
 | `Src/Server/Config` | 서버 설정(스레드 수, 포트, 틱 주기, 시야, 고스트, 처치 즉시 지급). 빌드할 때 실행 파일 옆으로 복사됩니다 |
 | `Src/Client` | 서버 확인용 Godot 4.7(.NET) 클라이언트 |
@@ -292,10 +292,10 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m
 ```
 
-산출물은 `.out\bin\x64\Release`에 생깁니다. 같은 빌드가 테스트 실행 파일 12개(Core 모듈 10개 + `WorldTests`, `ZoneTests`)를 만듭니다.
+산출물은 `.out\bin\x64\Release`에 생깁니다. 같은 빌드가 테스트 실행 파일 13개(Core 모듈 10개 + `GatewayTests`, `WorldTests`, `ZoneTests`)를 만듭니다.
 gtest는 VS에 들어 있는 vcpkg가 받습니다. `DbTests`·`WorldTests`는 로컬 DB에 붙고, 못 붙으면 SKIPPED로 넘어갑니다.
 
-빌드부터 잠금 모양 검사, 테스트 12개, 클라이언트·부하 봇 빌드, 클라이언트 테스트, 생성 코드가 yml 과 같은지 검사까지 한 번에 돌리려면(**.NET SDK**, **Node.js** 필요):
+빌드부터 잠금 모양 검사, 테스트 13개, 클라이언트·부하 봇 빌드, 클라이언트 테스트, 생성 코드가 yml 과 같은지 검사까지 한 번에 돌리려면(**.NET SDK**, **Node.js** 필요):
 
 ```bat
 powershell -ExecutionPolicy Bypass -File Scripts\qa.ps1

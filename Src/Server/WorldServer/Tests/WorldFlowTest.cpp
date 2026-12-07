@@ -549,7 +549,7 @@ namespace
         move << 10.0f << 10.0f;
         const auto relay = Common::WrapRelay(kClient, static_cast<uint16_t>(PacketId::C2ZMove), move.TakeBuffer());
         _gatewayHandler.OnPacket(_gateway,
-                                 Core::PacketHeader{.bodySize = static_cast<uint16_t>(relay.size()),
+                                 Core::PacketHeader{.bodySize = static_cast<uint32_t>(relay.size()),
                                                     .id = static_cast<uint16_t>(PacketId::G2WRelay)},
                                  relay);
         ASSERT_NO_FATAL_FAILURE(Pump());

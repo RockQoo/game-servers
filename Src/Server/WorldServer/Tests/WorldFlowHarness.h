@@ -396,7 +396,7 @@ namespace WorldFlow
         // ── 존 링크(존 -> World) ─────────────────────────────────────────────────
         void ZoneSends(const Core::Session::SPtr& zone, const PacketId packetId, const std::vector<byte>& payload)
         {
-            const Core::PacketHeader header{.bodySize = static_cast<uint16_t>(payload.size()),
+            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()),
                                             .id = static_cast<uint16_t>(packetId)};
             _zoneHandler.OnPacket(zone, header, payload);
         }
@@ -429,7 +429,7 @@ namespace WorldFlow
         {
             const auto payload = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(TPacket::kPacketId),
                                                    Common::ToBytes(packet));
-            const Core::PacketHeader header{.bodySize = static_cast<uint16_t>(payload.size()),
+            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()),
                                             .id = static_cast<uint16_t>(PacketId::G2WRelay)};
             _gatewayHandler.OnPacket(_gateway, header, payload);
         }

@@ -54,6 +54,13 @@ namespace Core
         {
             _readPos = 0;
             _writePos = 0;
+            // 큰 프레임 때문에 자란 버퍼는 다 비었을 때 놓는다(빈 vector 를 이동 대입해야 용량이 풀린다). 평소 수신(4KB 씩)으로 자라는 크기는
+            // 이보다 작아 수신마다 놓고 다시 잡지 않는다. 클라이언트 FrameReader 와 같은 모양이고 기준만 다르다(받기 상한 64KB 인 클라이언트 포트에서
+            // 상한대로 채운 프레임 하나로 연결마다 약 124KB 를 끝까지 쥐지 않게).
+            if (_buffer.capacity() > kShrinkAbove)
+            {
+                _buffer = std::vector<byte>{};
+            }
             return;
         }
 

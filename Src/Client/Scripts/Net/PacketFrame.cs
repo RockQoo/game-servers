@@ -127,9 +127,11 @@ public sealed class FrameReader(int maxBodySize)
     }
 
     // 읽을 자리를 만든다. 기다리는 프레임 크기(헤더가 왔으면 그 길이, 상한은 TryRead 가 이미 봤다)까지만 키우고, 그전엔 앞으로 당기기만 한다.
+    // 기다리는 프레임의 나머지가 남은 자리에 다 들어가면 그대로 둔다 -- 프레임 크기로 딱 맞게 키운 뒤 끝 4KB 안쪽에서 한 번 더 키우지 않게.
     private void EnsureReadSpace()
     {
-        if (buffer_.Length - end_ >= MinReadSpace)
+        var free = buffer_.Length - end_;
+        if (free >= MinReadSpace)
         {
             return;
         }
@@ -139,9 +141,16 @@ public sealed class FrameReader(int maxBodySize)
         if (filled >= Packets.HeaderSize)
         {
             var bodySize = BinaryPrimitives.ReadUInt32LittleEndian(buffer_.AsSpan(start_));
-            if (bodySize <= (uint)MaxBodySize)
+            var frameSize = Packets.HeaderSize + (long)bodySize;
+            if (bodySize <= (uint)MaxBodySize && filled < frameSize)
             {
-                needed = Math.Max(needed, Packets.HeaderSize + (int)bodySize);
+                if (free >= frameSize - filled)
+                {
+                    return;
+                }
+
+                // 프레임이 지금 버퍼에 들어가면 앞으로 당기기만 하고, 안 들어가면 그 프레임 크기로 한 번에 키운다.
+                needed = Math.Max((int)frameSize, Math.Min(needed, buffer_.Length));
             }
         }
 

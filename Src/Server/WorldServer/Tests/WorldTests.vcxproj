@@ -52,6 +52,7 @@
     <ClCompile Include="ClassLoginFlowTest.cpp" />
     <ClCompile Include="PlayerClassDbTest.cpp" />
     <ClCompile Include="WorldCacheVerifyTest.cpp" />
+    <ClCompile Include="WorldConfigTest.cpp" />
     <ClInclude Include="WorldFlowHarness.h" />
     <ClInclude Include="$(SrcRoot)Server\Tests\SessionTap.h" />
     <ClCompile Include="$(ServerSrcDir)World\PlayerManager.cpp" />
@@ -69,6 +70,7 @@
     <ClCompile Include="$(ServerSrcDir)World\ItemCache.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\ZoneRegistry.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\EnterZoneFrame.cpp" />
+    <ClCompile Include="$(ServerSrcDir)App\WorldConfig.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="$(SrcRoot)Server\Core\Tests\CoreTests.targets" />

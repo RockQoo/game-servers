@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  서버 실행 파일(World, Zone)의 콘텐츠 테스트가 공통으로 가져가는 설정. Microsoft.Cpp.props 뒤에서 import 한다.
+  서버 실행 파일(Gateway, World, Zone)의 테스트가 공통으로 가져가는 설정. Microsoft.Cpp.props 뒤에서 import 한다.
   프로젝트가 $(ServerSrcDir)(그 서버의 Src\ 폴더, 끝에 \)를 먼저 정의해야 한다.
 
   - gtest·출력 경로·경고 수준·TestMain 은 Core 테스트 설정(CoreTests.props)을 그대로 쓴다.

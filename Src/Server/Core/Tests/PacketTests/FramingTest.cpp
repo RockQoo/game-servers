@@ -210,6 +210,71 @@ namespace
         EXPECT_EQ(payload.size(), kSmall);
     }
 
+    // 실제 수신(Session 은 4096바이트씩 받는다)처럼 조각으로 넣고, 꺼낸 프레임 수를 돌려준다.
+    [[nodiscard]] int32_t FeedInChunks(PacketBuffer& buffer, const std::span<const byte> data, const size_t chunk)
+    {
+        int32_t extracted = 0;
+        PacketHeader header{};
+        std::vector<byte> payload;
+        for (size_t offset = 0; offset < data.size(); offset += chunk)
+        {
+            buffer.Append(data.subspan(offset, std::min(chunk, data.size() - offset)));
+            while (buffer.TryExtract(header, payload))
+            {
+                ++extracted;
+            }
+        }
+        return extracted;
+    }
+
+    // 큰 프레임(64KB 를 넘게 자람) 하나를 받은 뒤 다 비면 메모리를 놓는다 -- 클라이언트 포트(받기 64KB)에서 상한대로 채운 프레임 하나로
+    // 연결이 끝날 때까지 약 124KB 를 쥐지 않게. 리뷰 C1-03 재현.
+    TEST(PacketBufferTest, ReleasesMemoryWhenEmptyAfterALargeFrame)
+    {
+        constexpr uint32_t kClientLimit = 64 * 1024;
+        PacketBuffer buffer(kClientLimit);
+        const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(kClientLimit), kClientLimit);
+        ASSERT_EQ(FeedInChunks(buffer, frame, 4096), 1);
+        EXPECT_EQ(buffer.Capacity(), 0u) << "64KB 를 넘게 자란 버퍼는 다 비면 놓는다";
+
+        // 놓은 뒤에도 그대로 다시 받는다
+        ASSERT_EQ(FeedInChunks(buffer, frame, 4096), 1);
+        EXPECT_EQ(buffer.Capacity(), 0u);
+    }
+
+    // 64KB 이하로 자란 버퍼는 비어도 그대로 둔다(평소 수신마다 놓고 다시 잡지 않게).
+    TEST(PacketBufferTest, KeepsMemoryWhenGrownBelowTheThreshold)
+    {
+        PacketBuffer buffer(kLimit);
+        const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(20'000), kLimit);
+        ASSERT_EQ(FeedInChunks(buffer, frame, 4096), 1);
+        const auto kept = buffer.Capacity();
+        EXPECT_GT(kept, 20'000u);
+        EXPECT_LE(kept, 64u * 1024);
+        ASSERT_EQ(FeedInChunks(buffer, frame, 4096), 1);
+        EXPECT_EQ(buffer.Capacity(), kept) << "같은 크기 프레임에 다시 잡지 않는다";
+    }
+
+    // 다 비지 않았으면(다음 프레임 조각이 남음) 큰 버퍼라도 놓지 않고 남은 바이트를 지킨다.
+    TEST(PacketBufferTest, KeepsPartialNextFrameAfterALargeFrame)
+    {
+        PacketBuffer buffer(kLimit);
+        auto stream = BuildFrame(uint16_t{1}, std::vector<byte>(200'000), kLimit);
+        const auto next = BuildFrame(uint16_t{2}, Bytes("next"), kLimit);
+        stream.insert(stream.end(), next.begin(), next.begin() + 3);
+        ASSERT_EQ(FeedInChunks(buffer, stream, 4096), 1);
+        EXPECT_GT(buffer.Capacity(), 64u * 1024) << "남은 바이트가 있으면 놓지 않는다";
+
+        buffer.Append(std::span(next).subspan(3));
+        PacketHeader header{};
+        std::vector<byte> payload;
+        ASSERT_TRUE(buffer.TryExtract(header, payload));
+        const uint16_t id = header.id;   // pack(1) 필드라 값으로 꺼내 비교한다
+        EXPECT_EQ(id, 2);
+        EXPECT_EQ(payload, Bytes("next"));
+        EXPECT_EQ(buffer.Capacity(), 0u) << "그 뒤 다 비면 놓는다";
+    }
+
     // 오래 쓰면서 앞부분을 당겨 오는(Compact) 경로를 많이 지나도 내용이 깨지지 않는다.
     TEST(PacketBufferTest, LongRunWithPartialFramesStaysConsistent)
     {

@@ -3,6 +3,7 @@
 
 #include "Server/Core/Src/Base/ConfigFile.h"
 #include "Server/Common/Src/ContentLimit.h"
+#include "Server/Common/Src/Packet/RelayEnvelope.h"
 
 GatewayConfig LoadConfig(const std::string& path)
 {
@@ -25,8 +26,25 @@ GatewayConfig LoadConfig(const std::string& path)
         static_cast<int64_t>(Common::kMaxClientSendBodyBytes), Common::kMaxConfigBodyBytes));
     config.maxBodyBytes = static_cast<uint32_t>(file.GetInt64("packet.max_body_bytes", config.maxBodyBytes,
         static_cast<int64_t>(Common::kMaxFrameBodyBytes), Common::kMaxConfigBodyBytes));
+    // 클라이언트에게 받은 본문은 릴레이 봉투를 씌워 World 링크(보내기 상한 max_body_bytes)로 넘긴다. 봉투까지 들어가지 않으면
+    // 받아 놓고 넘기지 못한 채 버리게 되므로(클라이언트는 응답 없이 기다린다) 기동 때 멈춘다.
+    if (static_cast<uint64_t>(config.maxClientBodyBytes) + Common::kRelayEnvelopeBytes > config.maxBodyBytes)
+    {
+        throw std::runtime_error(std::format("packet.max_client_body_bytes({}) + 릴레이 봉투({}) 가 packet.max_body_bytes({}) 보다 크다",
+                                             config.maxClientBodyBytes, Common::kRelayEnvelopeBytes, config.maxBodyBytes));
+    }
 
     file.WarnUnusedKeys();
 
     return config;
+}
+
+Core::PacketLimits ClientPortLimits(const GatewayConfig& config) noexcept
+{
+    return {.maxReceiveBody = config.maxClientBodyBytes, .maxSendBody = config.maxBodyBytes};
+}
+
+Core::PacketLimits WorldLinkLimits(const GatewayConfig& config) noexcept
+{
+    return {.maxReceiveBody = config.maxBodyBytes, .maxSendBody = config.maxBodyBytes};
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Server/Common/Gen/Limit.h"
+#include "Server/Core/Src/Packet/PacketHeader.h"
 
 struct GatewayConfig
 {
@@ -13,6 +14,7 @@ struct GatewayConfig
     //   maxClientBodyBytes  클라이언트가 보내는 본문(= 클라이언트 포트에서 받는 것, packet.max_client_body_bytes, 기본 64KB)
     //   maxBodyBytes        그 밖 전부(World 링크 양방향 + 클라이언트에게 보내는 것, packet.max_body_bytes, 기본 1MB)
     // 최소는 각각 Common::kMaxClientSendBodyBytes·kMaxFrameBodyBytes(GatewayConfig.cpp 주석).
+    // maxClientBodyBytes + 릴레이 봉투(Common::kRelayEnvelopeBytes) ≤ maxBodyBytes 여야 한다(받은 본문을 봉투에 싸 World 로 넘기므로, 어기면 기동을 멈춘다).
     uint32_t maxClientBodyBytes{static_cast<uint32_t>(Common::kMaxClientSendBodyBytes)};
     uint32_t maxBodyBytes{static_cast<uint32_t>(Common::kMaxFrameBodyBytes)};
 };
@@ -24,3 +26,10 @@ struct GatewayConfig
 // 없는 키는 기본값, 틀린 값(정수가 아니거나 범위 밖)은 예외로 기동을 멈춘다(ConfigFile::GetInt64).
 // 오타 키는 WarnUnusedKeys 가 알린다.
 [[nodiscard]] GatewayConfig LoadConfig(const std::string& path);
+
+// 포트·링크마다 Core 에 넘기는 본문 상한(GatewayApp::Run 이 AddListener/AddConnector 에 준다, GatewayTests 가 값을 본다).
+//   ClientPortLimits  클라이언트 포트: 받기 maxClientBodyBytes(클라이언트가 보내는 것), 보내기 maxBodyBytes
+//                     (World 에서 받은 것을 봉투만 벗겨 넘기므로 World 링크 받기와 같은 상한)
+//   WorldLinkLimits   World 링크: 양방향 maxBodyBytes
+[[nodiscard]] Core::PacketLimits ClientPortLimits(const GatewayConfig& config) noexcept;
+[[nodiscard]] Core::PacketLimits WorldLinkLimits(const GatewayConfig& config) noexcept;

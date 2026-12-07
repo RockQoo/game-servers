@@ -111,4 +111,92 @@ public sealed class FrameTests
         Assert.AreEqual(500_000, packet.Body.Length);
         Assert.AreEqual(FrameReader.InitialCapacity, reader.Capacity, "다 비면 처음 크기로 돌아간다");
     }
+
+    // 실제 소켓처럼 WritableMemory 에 조각(chunk 바이트까지)으로 읽어 넣고, 버퍼가 몇 번 자랐는지 센다.
+    private static int FeedInChunks(FrameReader reader, byte[] data, int chunk)
+    {
+        var grows = 0;
+        var offset = 0;
+        while (offset < data.Length)
+        {
+            var before = reader.Capacity;
+            var target = reader.WritableMemory.Span;
+            if (reader.Capacity > before)
+            {
+                ++grows;
+            }
+
+            var count = Math.Min(Math.Min(target.Length, chunk), data.Length - offset);
+            data.AsSpan(offset, count).CopyTo(target);
+            reader.Commit(count);
+            offset += count;
+        }
+
+        return grows;
+    }
+
+    // 큰 프레임 하나는 한 번에 그 프레임 크기로 자란다(조각으로 와서 프레임 끝 4KB 안쪽에 닿아도 두 번째로 자라지 않는다). 리뷰 C1-01 재현.
+    [TestMethod]
+    public void LargeFrameInChunksGrowsOnceToTheFrameSize()
+    {
+        var reader = new FrameReader(Packets.MaxFrameBodyBytes);
+        var frame = Frame(120_000);
+        var grows = FeedInChunks(reader, frame, 4096);
+        Assert.AreEqual(1, grows, $"큰 프레임 하나에 한 번만 자란다(자란 횟수 {grows}, 크기 {reader.Capacity})");
+        Assert.AreEqual(frame.Length, reader.Capacity, "기다리는 프레임 크기만큼만 자란다");
+        Assert.AreEqual(FrameReadResult.Packet, reader.TryRead(out var packet));
+        Assert.AreEqual(120_000, packet.Body.Length);
+    }
+
+    // 줄이는 조건은 "256KB 를 넘게 자랐고 다 비었을 때"다: 그보다 작게 자란 버퍼는 다 비어도 그대로 두고(다음 큰 프레임에 다시 잡지 않게),
+    // 넘게 자란 버퍼는 다 비면 처음 크기로 돌린다. 조각으로 받아도 같다.
+    [TestMethod]
+    public void ShrinksWhenEmptyOnlyAfterGrowingPast256Kb()
+    {
+        var reader = new FrameReader(Packets.MaxFrameBodyBytes);
+        var medium = Frame(120_000);
+        FeedInChunks(reader, medium, 4096);
+        Assert.AreEqual(FrameReadResult.Packet, reader.TryRead(out _));
+        Assert.AreEqual(medium.Length, reader.Capacity, "256KB 이하로 자란 버퍼는 비어도 줄이지 않는다");
+
+        var large = Frame(300_000);
+        Assert.AreEqual(1, FeedInChunks(reader, large, 4096));
+        Assert.AreEqual(FrameReadResult.Packet, reader.TryRead(out var packet));
+        Assert.AreEqual(300_000, packet.Body.Length);
+        Assert.AreEqual(FrameReader.InitialCapacity, reader.Capacity, "256KB 넘게 자란 버퍼는 다 비면 처음 크기로 돌아간다");
+    }
+
+    // 프레임 크기로 딱 맞게 잡은 뒤에도 이어 오는 작은 프레임들을 끝까지 받는다(읽을 자리가 비지 않는다).
+    [TestMethod]
+    public void FramesAfterAnExactSizeGrowthStillArrive()
+    {
+        var reader = new FrameReader(Packets.MaxFrameBodyBytes);
+        var stream = new List<byte>();
+        stream.AddRange(Frame(120_000));
+        for (var i = 0; i < 50; ++i)
+        {
+            stream.AddRange(Frame(1000 + i));
+        }
+
+        var data = stream.ToArray();
+        var received = new List<int>();
+        var offset = 0;
+        while (offset < data.Length)
+        {
+            var target = reader.WritableMemory.Span;
+            Assert.IsTrue(target.Length > 0);
+            var count = Math.Min(Math.Min(target.Length, 4096), data.Length - offset);
+            data.AsSpan(offset, count).CopyTo(target);
+            reader.Commit(count);
+            offset += count;
+            while (reader.TryRead(out var packet) == FrameReadResult.Packet)
+            {
+                received.Add(packet.Body.Length);
+            }
+        }
+
+        Assert.AreEqual(51, received.Count);
+        Assert.AreEqual(120_000, received[0]);
+        Assert.AreEqual(1049, received[^1]);
+    }
 }

@@ -20,7 +20,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Tools/CodeGen/` | `Shared/Schema/*.yml` → 생성 코드(.NET 콘솔, YamlDotNet). 실행 `Scripts/codegen.ps1`(`-Check` 비교만, `-SelfTest` 검사기 시험 `SelfTest/`의 yml 하나 또는 yml 여러 개 든 폴더 하나 = 사례, 첫 줄들 `# expect: 파일:줄: 문구`·`# expect-output:`). 이름·값 중복, 밑 타입 범위(정수 식은 생성기가 계산해 중간·결과 범위까지 보고 그 값을 리터럴로 내며 식은 주석으로만 남긴다, 앞자리 0 금지), float 식 모양(`{float 상수}`·`1.5f`·`+ - * / ( )`만), 상수 이름 중복, 예약값, 대역, C++/C# 예약어·서버 pch(windows.h·C 런타임) 매크로 이름, doc 끝 역슬래시(`\`), 패킷(이름·id 중복, 모르는 타입, 목록·문자열 상한 1~65535, 상한대로 채운 본문이 한 프레임에 드는가, C# 쪽이 C++ 전용 타입을 쓰는가), 태스크 본문(`task.yml` 값의 `payload`가 모르는 구조체·패킷, 값 0(None) 말고 빠짐, None 에 있음, 밑 타입 uint16 아님, C# 이 csConsts 아님·payload 구조체가 C# 에 없음, C# 읽기 함수 이름이 상수와 겹침), 데이터 테이블(표·csv·열 이름 중복, 모르는 타입·열거자·상수, 범위가 타입 밖·min > max, default·empty 값, 키 열 없음·키 타입, C# 표의 키, ref 대상 표 없음·키 타입 다름, with 짝, 표는 yml 하나에만)을 검사하고 틀리면 파일:줄로 멈춘다 |
 | `Docs/` | 문제 해결 기록(HTML, 한글 목차 `index.html`). 증상 → 진단(덤프) → 이전·개선 구조 → 결과 |
 | `Src/Server/Core/Tests/` | Core 모듈별 gtest 실행 파일(`<모듈>Tests`), 공통 설정 `CoreTests.props` |
-| `Src/Server/*/Tests/`, `Src/Server/Tests/` | 서버 콘텐츠 테스트(`WorldTests`, `ZoneTests`), 공통 설정 `Src/Server/Tests/ServerTests.props` |
+| `Src/Server/*/Tests/`, `Src/Server/Tests/` | 서버 테스트(`GatewayTests`, `WorldTests`, `ZoneTests`), 공통 설정 `Src/Server/Tests/ServerTests.props` |
 | `.out/` | 빌드 산출물 전부(커밋 안 함). `bin/x64/<구성>/`(서버·테스트 exe, 로그, data·config 복사본), `obj/<프로젝트>/`(C++ 중간 파일), `vcpkg_installed/`, .NET 도구 `bin/<프로젝트>/`·`obj/<프로젝트>/`. Godot 클라이언트 빌드만 Godot 방식대로 `Src/Client/.godot/` |
 | `vcpkg.json` | 테스트용 gtest만(manifest 모드). 서버 실행 파일은 쓰지 않는다 |
 | `Directory.Build.props` | `$(RepoRoot)`, `$(SrcRoot)`(C++ include 기준 `Src\` -- `#include "Server/Common/..."`), `$(OutRoot)`(`.out\`) 정의와 .NET 도구 artifacts 출력. 없으면 include·출력 경로가 깨진다 |
@@ -34,7 +34,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 주석·문서는 한국어. 소스는 UTF-8(BOM 없음), 저장소는 LF·작업 사본은 CRLF(`.gitattributes`).
 - 경고 0으로 빌드한다: `MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
 - 테스트: 위 빌드가 `.out\bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
-  서버 콘텐츠 테스트 2개(`WorldTests`, `ZoneTests`)를 같이 만든다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
+  서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 릴레이 봉투 ≤ 본문 상한)과 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`)을 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
   붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot`·`wt_class_mage`·`wt_level` 만 쓴다.
   ZoneTests 는 우편 구매·시야 격자·고스트·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
@@ -202,7 +202,9 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   받기는 헤더만 보고 넘으면 끊고(`PacketBuffer` 예외), 보내기는 넘으면 버리고 Error 로그(`BuildFrame`·`Session::SendFrames`의 `FramesFitLimit`).
   값: 클라이언트 → Gateway 64KB(`gateway.cfg` `packet.max_client_body_bytes`), 그 밖 전부(서버끼리 양방향·Gateway → 클라이언트·클라이언트 받기) 1MB(`packet.max_body_bytes`, gateway·world·zone.cfg).
   설정 최소 = `limit.yml` 상수(CodeGen·콘텐츠가 컴파일 시간에 그 값으로 예산을 계산하므로 설정은 올릴 수만 있다), 최대 64MB(`Common::kMaxConfigBodyBytes`). 콘텐츠 바이트 예산(입장·스냅샷 우편 자르기, `kMaxMailTasksPerUnitOfWork`)은 설정값이 아니라 `Common::kMaxFrameBodyBytes`를 쓴다.
-  클라이언트·봇 받기 버퍼(`FrameReader`)는 16KB 로 시작해 기다리는 프레임만큼만 자라고, 다 비면 줄어든다.
+  클라이언트·봇 받기 버퍼(`FrameReader`)는 16KB 로 시작해 기다리는 프레임 크기로 한 번에 자라고(조각으로 와도 한 번), 256KB 를 넘게 자랐을 때만
+  버퍼가 다 비면(남은 바이트 0) 16KB 로 돌아간다 -- 256KB 이하로 자란 버퍼는 연결이 끝날 때까지 그대로다(`FrameTests`).
+  서버 받기 버퍼(`Core::PacketBuffer`)도 같은 모양이고 기준만 64KB 다: 64KB 를 넘게 자랐으면 다 비었을 때 빈 버퍼로 돌아간다(`PacketBufferTest`).
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
     `Common::ToBytes`/`FromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).

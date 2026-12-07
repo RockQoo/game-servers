@@ -87,7 +87,8 @@ public sealed class GameLink : IDisposable
     private async Task ReceiveLoopAsync()
     {
         // TCP는 경계를 지키지 않는다. 받은 바이트를 쌓아 두고 "헤더가 다 왔나 → 본문이 다 왔나"를 매번 본다(FrameReader).
-        // 버퍼는 작게 시작해 큰 프레임이 올 때만 그 크기까지 자란다(봇 수백 개가 연결마다 1MB 를 미리 잡지 않게).
+        // 버퍼는 작게 시작해 큰 프레임이 올 때만 그 크기까지 한 번에 자란다(봇 수백 개가 연결마다 1MB 를 미리 잡지 않게).
+        // 256KB 넘게 자랐으면 버퍼가 다 비었을 때 처음 크기로 돌아가고, 그 이하로 자란 것은 그대로 둔다.
         var reader = new FrameReader(Packets.MaxFrameBodyBytes);
         try
         {

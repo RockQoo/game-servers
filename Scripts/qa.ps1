@@ -1,4 +1,4 @@
-﻿# 기본 QA: CodeGen 검사(자체 시험, 다시 만들어도 Gen 이 그대로인가, 커밋과 같은가) -> 서버 솔루션 빌드(경고 0) -> 잠금 패턴 검사 -> 테스트 실행 파일 12개 -> 클라이언트·부하 봇 빌드 -> 클라이언트 공용 코드 테스트(ClientTests).
+﻿# 기본 QA: CodeGen 검사(자체 시험, 다시 만들어도 Gen 이 그대로인가, 커밋과 같은가) -> 서버 솔루션 빌드(경고 0) -> 잠금 패턴 검사 -> 테스트 실행 파일 13개 -> 클라이언트·부하 봇 빌드 -> 클라이언트 공용 코드 테스트(ClientTests).
 # 하나라도 실패하면 종료 코드 1. 마지막 줄은 "QA: 테스트 실행 파일 N개, 통과 P, 실패 F, 경고 W".
 # 서버가 떠 있으면 실행 파일을 덮어쓰지 못하므로 먼저 stop-servers.ps1 로 끈다.
 param([string]$Configuration = 'Release')
@@ -49,7 +49,7 @@ foreach ($mode in @('--self-test', '')) {
 }
 
 $tests = @('BaseTests', 'SyncTests', 'MetricsTests', 'TaskTests', 'PacketTests', 'LogTests', 'TimerTests',
-           'PipelineTests', 'NetworkTests', 'DbTests', 'WorldTests', 'ZoneTests')
+           'PipelineTests', 'NetworkTests', 'DbTests', 'GatewayTests', 'WorldTests', 'ZoneTests')
 $passedExe = 0
 foreach ($name in $tests) {
     $exe = Join-Path $root ".out\bin\x64\$Configuration\$name.exe"
