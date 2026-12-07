@@ -276,6 +276,18 @@ namespace
             EXPECT_TRUE(result.tasks.empty());
         }
 
+        // 성공한 골드 100 차감(250 -> 150) 작업 단위가 World 스트림 하나와 성공 결과 하나로 나갔다.
+        void ExpectGoldBuyCommittedAndSent(const Player& player)
+        {
+            EXPECT_EQ(player.Get<CurrencyModel>().Get(ECurrencyType::Gold), 150) << "성공으로 커밋했다";
+            EXPECT_EQ(EventsFor(1, PacketId::Z2WUnitOfWorkStream).size(), 1u) << "World 로 간다";
+            const auto results = EventsFor(1, PacketId::Z2CTaskResult);
+            ASSERT_EQ(results.size(), 1u) << "클라이언트도 받는다";
+            const auto result = results[0].As<Common::Z2CTaskResult>();
+            EXPECT_EQ(result.errorCode, static_cast<int32_t>(EErrorCode::Success));
+            EXPECT_EQ(result.tasks.size(), 1u);
+        }
+
         // 접속 id 는 playerId + 1000 으로 둔다(봉투의 두 값이 다르다는 것을 보이려고).
         [[nodiscard]] static uint64_t ClientOf(const int64_t playerId) { return static_cast<uint64_t>(playerId) + 1000; }
 
@@ -523,6 +535,95 @@ namespace
             ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
         }
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
+    }
+
+    // 재리뷰 2회 C1-01(2026-12-07, 82d7518): OnCommitted 콜백이 던져도 성공한 커밋은 반드시 World·클라이언트로 나간다. 전에는 콜백을 보내기 앞에서
+    // 보호 없이 불러, 던지면 바깥 catch 로 빠져 SendFrames 를 건너뛰었다(골드 150 은 존 메모리에만, World·클라이언트는 모름).
+    TEST_F(ZoneFlowTest, ThrowingOnCommittedStillSendsTheCommit)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        std::string log;
+        ::testing::internal::CaptureStdout();
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            EXPECT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            unitOfWork.OnCommitted([] { throw std::bad_alloc(); });
+        }
+        log = ::testing::internal::GetCapturedStdout();
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
+        EXPECT_NE(log.find("OnCommitted 콜백 예외"), std::string::npos) << log;
+        EXPECT_EQ(log.find("ZoneUnitOfWork 결말 중 예외"), std::string::npos) << "바깥 catch 로 빠지지 않는다: " << log;
+    }
+
+    // 같은 지적: 앞 콜백이 던져도 뒤에 건 콜백은 불린다(콜백마다 따로 보호한다).
+    TEST_F(ZoneFlowTest, ThrowingOnCommittedDoesNotSkipTheLaterOnes)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        std::vector<int> calls;
+        ::testing::internal::CaptureStdout();
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            EXPECT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            unitOfWork.OnCommitted([&calls] { calls.push_back(1); });
+            unitOfWork.OnCommitted([] { throw std::bad_alloc(); });
+            unitOfWork.OnCommitted([&calls] { calls.push_back(3); });
+        }
+        static_cast<void>(::testing::internal::GetCapturedStdout());
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(calls, (std::vector<int>{1, 3}));
+        ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
+    }
+
+    // 재리뷰 2회 C1-02(2026-12-07, 82d7518): OnCommitted 를 두 번 걸면 둘 다 건 순서대로 불린다. 전에는 한 칸이라 두 번째가 첫 번째를 지웠다
+    // (같은 틱 작업 단위에 콘텐츠가 늘면 우편의 미루기 풀기가 소리 없이 빠진다).
+    TEST_F(ZoneFlowTest, EveryOnCommittedRunsInRegistrationOrder)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        std::vector<int> calls;
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            unitOfWork.OnCommitted([&calls] { calls.push_back(1); });
+            unitOfWork.OnCommitted([&calls] { calls.push_back(2); });
+        }
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(calls, (std::vector<int>{1, 2}));
+        ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
+    }
+
+    // 실패로 되돌린 작업 단위는 OnCommitted 를 하나도 부르지 않는다.
+    TEST_F(ZoneFlowTest, RolledBackUnitOfWorkRunsNoOnCommitted)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+
+        int calls = 0;
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            unitOfWork.OnCommitted([&calls] { ++calls; });
+            unitOfWork.OnCommitted([&calls] { ++calls; });
+            unitOfWork.SetError(EErrorCode::MailNotFound);
+        }
+        EXPECT_EQ(calls, 0);
+        EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250);
     }
 
     // ── 2. 처치 즉시 지급(Docs/farming.html)──────────────────────────────────────
@@ -857,6 +958,45 @@ namespace
 
         TickAt(*player, kNowUt);
         EXPECT_EQ(MailCount(*player), 3u) << "같은 초의 다음 틱은 다시 시도하지 않는다(미뤘다)";
+    }
+
+    // 재리뷰 2회 C1-04(2026-12-07, 82d7518): '판정 뒤' 단계(성공으로 정한 뒤 보내기 전) 예외. 되돌리지 않고(우편 둘은 지운 채) 아무것도 보내지
+    // 못하며, 로그에 Stage : 판정 뒤 가 남는다. 성공에 묶인 정리(OnCommitted = 미루기 풀기)는 보내기 앞에서 이미 불렸다 -- 같은 초에 새로
+    // 만료된 우편을 다음 틱이 바로 지운다. 누가 콜백을 보내기 뒤로 옮기면(보내기가 던지면 안 불림) 이 TC 가 깨진다.
+    TEST_F(ZoneFlowMailExpireTest, ExceptionAfterTheCommitDecisionLogsTheStageAndStillClearsTheRetry)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        std::string log;
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeSendFrames)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            ::testing::internal::CaptureStdout();
+            EXPECT_NO_THROW(TickAt(*player, kNowUt)) << "소멸자가 잡아 로그만 남긴다";
+            log = ::testing::internal::GetCapturedStdout();
+        }
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(MailCount(*player), 1u) << "성공으로 정한 뒤라 되돌리지 않는다";
+        EXPECT_TRUE(_timeline.empty()) << "보내기 전에 던졌다";
+        EXPECT_NE(log.find("ZoneUnitOfWork 결말 중 예외"), std::string::npos) << log;
+        EXPECT_NE(log.find("Stage : 판정 뒤"), std::string::npos) << log;
+
+        // 같은 초에 만료된 우편을 하나 더 넣는다(그 작업 단위는 그대로 성공해 보낸다).
+        {
+            ZoneUnitOfWork unitOfWork(player.get());
+            ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Mail(0, kExpiredUt), ZoneLimits{}.maxMailCount, unitOfWork), EErrorCode::Success);
+        }
+        ASSERT_EQ(MailCount(*player), 2u);
+        TickAt(*player, kNowUt);
+        EXPECT_EQ(MailCount(*player), 1u) << "미루기가 풀려 같은 초의 다음 틱이 바로 지운다";
     }
 
     // 3차 리뷰 C1-02: 실패해 되돌린 우편은 다음 틱에도 만료라, 그대로면 50ms 틱마다 같은 실패를 되풀이한다. 실패하면 다시 시도를 1·2·4초... 뒤로 미루고,

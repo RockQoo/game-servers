@@ -40,8 +40,8 @@ namespace Common
     inline constexpr size_t kMaxMailTaskBytes = 2 + 2 + (kMaxMailInfoBytes * 2);
 
     // **UnitOfWork 하나에 담는 우편 태스크의 최대 통 수.** 서버가 스스로 만드는 일괄 변경
-    // (만료)은 이 수로 끊어 여러 틱에 나눈다. 끊지 않으면 상한을 넘는 통부터 프레임 본문 상한(kMaxFrameBodyBytes)을 넘어 World 보고와
-    // 클라이언트 통지가 버려지고, 존 메모리에서만 지워진 채 상태가 갈린다.
+    // (만료)은 이 수로 끊어 여러 틱에 나눈다. 끊지 않으면 상한을 넘는 통부터 프레임 본문 상한(kMaxFrameBodyBytes)을 넘어 작업 단위가
+    // 롤백되고(TaskWriteFailed, ZoneUnitOfWork 가 판정 앞에서 프레임을 만든다), 같은 묶음이 매번 실패해 만료가 진행되지 않는다.
     // 스트림 머리와 릴레이 봉투 몫으로 512바이트를 남긴다: (1048576 - 512) / 2364 = 443.
     inline constexpr size_t kMaxMailTasksPerUnitOfWork = (kMaxFrameBodyBytes - 512) / kMaxMailTaskBytes;
     static_assert(kMaxMailTasksPerUnitOfWork >= 1);

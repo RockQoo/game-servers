@@ -90,6 +90,32 @@ namespace
         EXPECT_THROW(static_cast<void>(BuildFrame(uint16_t{1}, body, 64 * 1024)), CoreException);
     }
 
+    // 이어 쓰기(재리뷰 2회 C1-03): 한 번 잡은 버퍼에 이어 쓴 덩어리가 BuildFrame 두 개를 이어 붙인 것과 바이트까지 같다.
+    TEST(AppendFrameTest, AppendedFramesEqualConcatenatedBuildFrames)
+    {
+        std::vector<byte> expected = BuildFrame(uint16_t{3}, Bytes("abc"), kLimit);
+        const auto second = BuildFrame(ETestPacket::Ping, Bytes("hello"), kLimit);
+        expected.insert(expected.end(), second.begin(), second.end());
+
+        std::vector<byte> frames;
+        frames.reserve(expected.size());
+        const auto* const buffer = frames.data();
+        Core::AppendFrame(frames, uint16_t{3}, Bytes("abc"), kLimit);
+        Core::AppendFrame(frames, ETestPacket::Ping, Bytes("hello"), kLimit);
+        EXPECT_EQ(frames, expected);
+        EXPECT_EQ(frames.data(), buffer) << "잡아 둔 버퍼 안에서 이어 쓴다(다시 할당하지 않는다)";
+        EXPECT_TRUE(Core::FramesFitLimit(frames, kLimit));
+    }
+
+    // 상한을 넘으면 던지고 앞에 쓴 것은 그대로 둔다.
+    TEST(AppendFrameTest, OversizedBodyThrowsAndLeavesTheBufferAlone)
+    {
+        std::vector<byte> frames = BuildFrame(uint16_t{1}, Bytes("ok"), kLimit);
+        const auto before = frames;
+        EXPECT_THROW(Core::AppendFrame(frames, uint16_t{2}, std::vector<byte>(size_t{kLimit} + 1), kLimit), CoreException);
+        EXPECT_EQ(frames, before);
+    }
+
     // 미리 만든 프레임 덩어리 검사(Session::SendFrames 가 쓴다): 경계가 맞고 본문이 모두 상한 안일 때만 참.
     TEST(FramesFitLimitTest, AcceptsAlignedFramesWithinTheLimit)
     {

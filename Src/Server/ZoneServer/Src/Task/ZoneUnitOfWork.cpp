@@ -127,11 +127,9 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
 
         stage = "판정 뒤";
 
-        // 성공으로 정했다 -- 성공에 묶인 정리를 한다(우편 만료 미루기 풀기 등, OnCommitted). 보내기 전에 부르므로 보내기가 던져도 빠지지 않는다.
-        if (_onCommitted)
-        {
-            _onCommitted();
-        }
+        // 성공으로 정했다 -- 성공에 묶인 정리를 한다(우편 만료 미루기 풀기 등, OnCommitted). 보내기 전에 부르므로 보내기가 던져도 빠지지 않고,
+        // 콜백의 예외는 RunOnCommitted 가 하나씩 삼키므로(Error 로그) 콜백이 던져도 아래 보내기를 건너뛰지 않는다(재리뷰 2회 C1-01).
+        RunOnCommitted();
 
         if (IsEmpty() || !bytes.session)
         {
@@ -144,6 +142,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
         // 여기부터는 만든 두 프레임을 넘기기만 한다(World 스트림 다음 같은 태스크 목록의 클라이언트 결과). 한 덩어리를 잠금 한 번으로
         // 적재하므로 둘 다 들어가거나(vector insert 의 강한 보장) 둘 다 안 들어간다. 이 뒤의 예외(적재 할당)는 되돌리지 않는다 -- 성공으로
         // 정한 뒤라 되돌리면 판정과 메모리가 거꾸로 갈린다(code-review 2026-12-07 "나중"). 바깥 catch 가 단계(판정 뒤)와 함께 Error 로 남긴다.
+        HitFaultPointForTest(EFaultPointForTest::BeforeSendFrames);
         bytes.session->SendFrames(bytes.frames);
     }
     catch (const std::exception& ex)
@@ -208,25 +207,50 @@ ZoneUnitOfWork::CommitBytes ZoneUnitOfWork::MakeCommitBytes(std::vector<Common::
         .requestId = GetRequestId(),
         .tasks = std::move(records),
     };
-    bytes.frames = Core::BuildFrame(PacketId::Z2WPlayerStream,
-                                    Common::WrapPlayerStream(_ownerUnit->GetUnitId().Value(), clientSessionId,
-                                                             static_cast<uint16_t>(Common::Z2WUnitOfWorkStream::kPacketId), Common::ToBytes(stream)),
-                                    maxSendBody);
+    const auto worldPayload = Common::WrapPlayerStream(_ownerUnit->GetUnitId().Value(), clientSessionId,
+                                                       static_cast<uint16_t>(Common::Z2WUnitOfWorkStream::kPacketId), Common::ToBytes(stream));
 
     HitFaultPointForTest(EFaultPointForTest::BeforeTaskResultBytes);
 
     // 같은 태스크 목록을 클라이언트 결과로(Zone 은 클라이언트와 직접 연결되지 않아 World 를 거치는 봉투에 담는다).
-    const auto resultFrame = Core::BuildFrame(PacketId::Z2WRelay,
-                                              Common::WrapRelay(clientSessionId, static_cast<uint16_t>(Common::Z2CTaskResult::kPacketId),
-                                                                Common::ToBytes(Common::Z2CTaskResult{
-                                                                    .errorCode = static_cast<int32_t>(EErrorCode::Success),
-                                                                    .requestPacketId = _requestPacketId,
-                                                                    .requestId = GetRequestId(),
-                                                                    .tasks = std::move(stream.tasks),
-                                                                })),
-                                              maxSendBody);
-    bytes.frames.insert(bytes.frames.end(), resultFrame.begin(), resultFrame.end());
+    const auto resultPayload = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(Common::Z2CTaskResult::kPacketId),
+                                                 Common::ToBytes(Common::Z2CTaskResult{
+                                                     .errorCode = static_cast<int32_t>(EErrorCode::Success),
+                                                     .requestPacketId = _requestPacketId,
+                                                     .requestId = GetRequestId(),
+                                                     .tasks = std::move(stream.tasks),
+                                                 }));
+
+    // 두 본문을 다 만든 뒤 전체 크기로 한 번 잡고 이어 쓴다 -- 프레임마다 버퍼를 따로 만들어 붙이던 재할당·복사가 없다(재리뷰 2회 C1-03).
+    bytes.frames.reserve(Core::PacketHeader::HeaderSize() * 2 + worldPayload.size() + resultPayload.size());
+    Core::AppendFrame(bytes.frames, PacketId::Z2WPlayerStream, worldPayload, maxSendBody);
+    Core::AppendFrame(bytes.frames, PacketId::Z2WRelay, resultPayload, maxSendBody);
     return bytes;
+}
+
+void ZoneUnitOfWork::RunOnCommitted() noexcept
+{
+    for (auto& onCommitted : _onCommitted)
+    {
+        try
+        {
+            onCommitted();
+        }
+        catch (const std::exception& ex)
+        {
+            LogNoThrow([&] {
+                LOG.Error(ELogCategory::Zone, "OnCommitted 콜백 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다")
+                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
+            });
+        }
+        catch (...)
+        {
+            LogNoThrow([&] {
+                LOG.Error(ELogCategory::Zone, "OnCommitted 콜백 알 수 없는 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다")
+                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
+            });
+        }
+    }
 }
 
 void ZoneUnitOfWork::HitFaultPointForTest(const EFaultPointForTest point)

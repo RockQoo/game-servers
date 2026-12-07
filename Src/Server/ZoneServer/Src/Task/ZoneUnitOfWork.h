@@ -69,8 +69,10 @@ public:
 
     // 작업 단위가 **성공으로 끝났을 때만** 부를 일(소멸자가 성공 판정 뒤, 보내기 전에 부른다). 실패해 되돌리면 부르지 않는다.
     // 성공·실패가 소멸자에서야 정해지는 일(태스크 바이트 단계 실패)이 있어서, 성공에 묶인 정리는 호출부가 판정 전에 하지 않고 여기 맡긴다
-    // -- 우편 만료의 "다시 시도 미루기"를 푸는 것(PlayerMail::Tick, 재리뷰 버그 2026-12-07). 하나만 든다(다시 부르면 바꾼다).
-    void OnCommitted(std::move_only_function<void()> onCommitted) { _onCommitted = std::move(onCommitted); }
+    // -- 우편 만료의 "다시 시도 미루기"를 푸는 것(PlayerMail::Tick, 재리뷰 버그 2026-12-07).
+    // **여러 개를 건 순서대로 부른다**(한 틱 작업 단위에 콘텐츠가 여럿이면 각자 건다. 재리뷰 2회 C1-02). 콜백마다 따로 예외를 잡아 Error 로그만
+    // 남기므로, 하나가 던져도 뒤 콜백과 성공 커밋 보내기는 그대로 간다(재리뷰 2회 C1-01).
+    void OnCommitted(std::move_only_function<void()> onCommitted) { _onCommitted.push_back(std::move(onCommitted)); }
 
     // **테스트 전용 주입점.** 결말을 낼 때 예외가 날 수 있는 자리에서 부른다 -- 그 사이 예외(bad_alloc 등)가 나도
     // 롤백 경로를 타는지(판정 전), 어느 단계였는지 로그에 남는지(롤백 뒤) 보는 테스트(ZoneFlowTest)가 던지는 함수를 넣는다. 제품 코드는 건드리지 않는다(nullptr).
@@ -80,8 +82,9 @@ public:
     {
         BeforeMakeTaskRecords,   // MakeTaskRecords 맨 앞
         BeforeWorldStreamBytes,  // 태스크 기록을 다 만든 뒤, World 로 갈 봉투·프레임을 만들기 전
-        BeforeTaskResultBytes,   // World 프레임을 만든 뒤, 클라이언트 결과 봉투·프레임을 만들기 전(재리뷰 C1-04)
+        BeforeTaskResultBytes,   // World 봉투를 만든 뒤, 클라이언트 결과 봉투를 만들기 전(재리뷰 C1-04)
         BeforeErrorResult,       // 실패로 되돌린 뒤, 클라이언트에 오류 결과를 보내기 전(재리뷰 C1-03, 단계 로그)
+        BeforeSendFrames,        // 성공으로 정하고 OnCommitted 를 부른 뒤, 만든 두 프레임을 세션에 넘기기 전(재리뷰 2회 C1-04, 판정 뒤 단계)
     };
     static inline std::atomic<void (*)(EFaultPointForTest)> s_faultHookForTest{nullptr};
 
@@ -106,6 +109,9 @@ private:
     // World 링크가 없으면 아무것도 만들지 않는다.
     [[nodiscard]] CommitBytes MakeCommitBytes(std::vector<Common::TaskRecord>&& records) const;
 
+    // 성공 판정 뒤 OnCommitted 콜백을 건 순서대로 부른다. 콜백의 예외는 하나씩 잡아 Error 로그만 남긴다(재리뷰 2회 C1-01).
+    void RunOnCommitted() noexcept;
+
     // 테스트 주입점이 걸려 있으면 부른다(제품은 원자 변수 읽기 한 번).
     static void HitFaultPointForTest(EFaultPointForTest point);
 
@@ -125,6 +131,6 @@ private:
     // 만들 때 진행 중이던 예외 수. 소멸 때 이보다 많으면 요청 처리가 예외로 빠져나간 것이라 커밋하지 않고 되돌린다.
     int _uncaughtAtStart;
 
-    // 성공 판정 뒤에 부를 일(OnCommitted). 없으면 빈 값.
-    std::move_only_function<void()> _onCommitted;
+    // 성공 판정 뒤에 부를 일(OnCommitted), 건 순서대로. 대개 비었거나 하나다.
+    std::vector<std::move_only_function<void()>> _onCommitted;
 };

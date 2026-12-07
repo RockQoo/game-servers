@@ -13,9 +13,12 @@ namespace Core
     // 넘는 본문을 보내면 받는 쪽 PacketBuffer 가 예외를 던져 연결을 끊는데, 서버 간 링크는 재연결이 없어서
     // 거기서 끝난다. **보내는 쪽에서 막는 편이 훨씬 싸다**: 여기서 던지면 원인이 보내는 코드에 남는다.
     // 길이 필드가 uint32 라 상한(uint32)을 넘지 않은 크기는 캐스팅해도 값이 잘리지 않는다.
-    [[nodiscard]] inline std::vector<byte> BuildFrame(const uint16_t packetId,
-                                                      const std::span<const byte> payload,
-                                                      const uint32_t maxBodySize)
+    //
+    // **AppendFrame 은 out 뒤에 이어 쓴다** -- 프레임 여러 개를 한 덩어리로 보내는 쪽(ZoneUnitOfWork 의 World 스트림 + 클라이언트 결과)이
+    // 전체 크기로 한 번 reserve 하고 이어 쓰면 프레임마다 버퍼를 따로 만들어 다시 붙이는 할당·복사가 없다(재리뷰 2회 C1-03).
+    // 상한을 넘으면 out 을 건드리지 않고 던진다.
+    inline void AppendFrame(std::vector<byte>& out, const uint16_t packetId, const std::span<const byte> payload,
+                            const uint32_t maxBodySize)
     {
         if (payload.size() > maxBodySize)
         {
@@ -27,13 +30,19 @@ namespace Core
         header.bodySize = static_cast<uint32_t>(payload.size());
         header.id = packetId;
 
-        std::vector<byte> frame(PacketHeader::HeaderSize() + payload.size());
-        std::memcpy(frame.data(), &header, PacketHeader::HeaderSize());
-        if (!payload.empty())
-        {
-            std::memcpy(frame.data() + PacketHeader::HeaderSize(), payload.data(), payload.size());
-        }
+        std::array<byte, PacketHeader::HeaderSize()> headerBytes{};
+        std::memcpy(headerBytes.data(), &header, headerBytes.size());
+        out.insert(out.end(), headerBytes.begin(), headerBytes.end());
+        out.insert(out.end(), payload.begin(), payload.end());
+    }
 
+    [[nodiscard]] inline std::vector<byte> BuildFrame(const uint16_t packetId,
+                                                      const std::span<const byte> payload,
+                                                      const uint32_t maxBodySize)
+    {
+        std::vector<byte> frame;
+        frame.reserve(PacketHeader::HeaderSize() + payload.size());
+        AppendFrame(frame, packetId, payload, maxBodySize);
         return frame;
     }
 
@@ -45,6 +54,13 @@ namespace Core
                                                       const uint32_t maxBodySize)
     {
         return BuildFrame(static_cast<uint16_t>(packetId), payload, maxBodySize);
+    }
+
+    template <typename TPacketId> requires std::is_enum_v<TPacketId>
+    inline void AppendFrame(std::vector<byte>& out, const TPacketId packetId, const std::span<const byte> payload,
+                            const uint32_t maxBodySize)
+    {
+        AppendFrame(out, static_cast<uint16_t>(packetId), payload, maxBodySize);
     }
 
     // 프레임 여러 개를 이어 붙인 덩어리가 프레임 경계에 딱 맞고, 본문이 모두 maxBodySize 이하인가.

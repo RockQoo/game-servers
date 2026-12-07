@@ -105,8 +105,8 @@ void PlayerMail::Tick(Player& player, const UnitTickContext& context, ZoneUnitOf
     // 지웠다(재리뷰 버그 2026-12-07, ZoneFlowMailExpireTest.TaskWriteExceptionPostponesTheRetry).
     //
     // **한 틱에 지우는 통 수를 끊는다.** 삭제 태스크는 지워진 우편 전체(제목·본문)를 싣기
-    // 때문에, 한꺼번에 담으면 몇 통만으로 프레임 상한을 넘어 World 보고와 클라이언트 통지가
-    // 버려진다(ContentLimit.h). 남은 것은 다음 틱에도 만료 상태라 거기서 이어서 지운다.
+    // 때문에, 한꺼번에 담으면 몇 통만으로 프레임 상한을 넘어 작업 단위가 롤백되고(TaskWriteFailed)
+    // 같은 묶음이 매번 실패해 만료가 진행되지 않는다(ContentLimit.h). 남은 것은 다음 틱에도 만료 상태라 거기서 이어서 지운다.
     //
     // 조회와 삭제도 같은 잠금 안이다(RemoveExpiredMails 주석).
     // 알려진 경합(설계 한계): 이 잠금은 모델 변경까지만 지키고, 변경 스트림은 UnitOfWork
