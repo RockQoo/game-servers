@@ -21,8 +21,9 @@ namespace Core
         // 완전한 패킷이 있으면 꺼낸다. 헤더가 생성자에서 받은 상한을 넘는 본문 크기를 주장하면 본문을 기다리지 않고
         // CoreException(ECoreErrorCode::PacketTooLarge)을 던진다(손상되었거나 악의적인 스트림으로부터 보호).
         //
-        // 메모리: 버퍼는 작은 프레임이 쌓일 때 두 배씩, 큰 프레임은 헤더가 말하는 프레임 크기 + 조각 최대(kMaxChunkBytes)로 한 번에 자란다(Append).
-        // 어느 쪽도 '헤더 6 + 받기 상한 + kMaxChunkBytes' 를 넘겨 잡지 않는다(조각이 kMaxChunkBytes 이하일 때, PacketBufferTest.WorstCaseCapacityIsTheLimitPlusOneChunk).
+        // 메모리: 버퍼는 작은 프레임이 쌓일 때 두 배씩, 큰 프레임은 헤더가 말하는 그 프레임 끝까지(앞에 쌓인 프레임 포함) + 조각 최대(kMaxChunkBytes)로 한 번에 자란다(Append).
+        // 어느 쪽도 '헤더 6 + 받기 상한 + kMaxChunkBytes' 를 넘겨 잡지 않는다(전제 둘: 조각이 kMaxChunkBytes 이하이고, Append 마다 TryExtract 를 false 가 나올 때까지 불러 다 꺼낸다 -- Session::OnRecv 가
+        // 그렇게 쓴다. 꺼내지 않고 Append 를 이어 부르면 쌓인 바이트만큼 상한을 넘어 자란다. PacketBufferTest.WorstCaseCapacityIsTheLimitPlusOneChunk).
         // 상한을 넘는 길이로는 키우지 않지만, **상한 안의 길이를 말하는 헤더 6바이트만으로 그 프레임 크기를 잡게 할 수는 있다** -- 그래서
         // 연결 하나가 잡을 수 있는 최악은 그 값이다(클라이언트 포트 64KB 상한: 6 + 65536 + 4096 = 69638바이트, 약 68KB. 서버끼리 1MB: 1052678바이트). 64KB 를 넘게 자란 버퍼는 다 비면 놓으므로
         // 정직한 연결이 큰 프레임 하나를 받은 뒤 그 메모리를 끝까지 쥐지는 않는다. 그러나 **악의적인 연결은 큰 프레임 뒤에 다음 프레임 1바이트만

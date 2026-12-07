@@ -205,9 +205,9 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   클라이언트·봇 받기 버퍼(`FrameReader`)는 16KB 로 시작해 기다리는 프레임 크기로 한 번에 자라고(조각으로 와도 한 번), 256KB 를 넘게 자랐을 때만
   버퍼가 다 비면(남은 바이트 0) 16KB 로 돌아간다 -- 256KB 이하로 자란 버퍼는 연결이 끝날 때까지 그대로다(`FrameTests`).
   서버 받기 버퍼(`Core::PacketBuffer`)도 같은 모양이고 기준만 64KB 다: 작은 프레임이 쌓일 때는 두 배씩, 받은 조각으로도 다 오지 않는 프레임이 있으면
-  그 프레임 크기 + 조각 최대(`PacketBuffer::kMaxChunkBytes` 4096 = `Session` 이 한 번에 받는 크기)로 한 번에 자라고(조각 크기가 섞여도 1MB 프레임에 한 번),
+  그 프레임 끝까지(앞에 쌓인 프레임 포함) + 조각 최대(`PacketBuffer::kMaxChunkBytes` 4096 = `Session` 이 한 번에 받는 크기)로 한 번에 자라고(조각 크기가 섞여도 1MB 프레임에 한 번),
   64KB 를 넘게 자랐으면 다 비었을 때 빈 버퍼로 돌아간다(`PacketBufferTest`).
-  연결 하나의 최악은 헤더 6 + 받기 상한 + 4096 이다(클라이언트 포트 69638바이트 약 68KB, 서버끼리 1MB 링크 1052678바이트, `WorstCaseCapacityIsTheLimitPlusOneChunk`).
+  연결 하나의 최악은 헤더 6 + 받기 상한 + 4096 이다(전제: 조각 4096 이하, Append 마다 TryExtract 로 다 꺼낸다 -- `Session` 이 그렇게 쓴다. 클라이언트 포트 69638바이트 약 68KB, 서버끼리 1MB 링크 1052678바이트, `WorstCaseCapacityIsTheLimitPlusOneChunk`).
   상한 안의 길이를 말하는 헤더만으로 그 크기를 잡을 수 있고, 버퍼를 비우지 않는(다음 프레임 1바이트를 남기는) 연결은 놓지 않는다 -- 그런 연결 정리는 KeepAlive 예정.
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
