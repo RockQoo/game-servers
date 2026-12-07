@@ -343,6 +343,39 @@ namespace
         EXPECT_EQ(_handler.closed.load(), 1);
     }
 
+    // 처리기가 패킷을 받은 자리에서 Close 하면, 같은 수신 조각에 붙어 온 뒤 프레임은 처리기로 가지 않는다(리뷰 C1-01).
+    // Gateway 가 금지 패킷에서 끊을 때 그 뒤에 붙여 보낸 패킷이 World 로 새지 않게 하는 자리다.
+    // 프레임 셋을 send 한 번으로 보낸다(루프백이라 보통 수신 한 번에 다 온다 -- 나눠 와도 닫힌 뒤라 기대는 같다).
+    TEST_F(ServiceTest, CloseInsideHandlerStopsTheRestOfTheSameChunk)
+    {
+        _handler.onPacket = [](const RecordingHandler::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
+            if (header.id == 2)
+            {
+                session->Close();
+            }
+        };
+        StartServer();
+
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        std::vector<byte> burst;
+        for (const uint16_t id : {uint16_t{1}, uint16_t{2}, uint16_t{3}, uint16_t{4}})
+        {
+            const auto frame = Core::BuildFrame(id, Bytes("x"), TestSupport::kTestBodyLimit);
+            burst.insert(burst.end(), frame.begin(), frame.end());
+        }
+        ASSERT_TRUE(client.SendAll(burst));
+
+        EXPECT_TRUE(client.WaitForPeerClose());
+        ASSERT_TRUE(WaitUntil([&] { return _handler.closed.load() == 1; }));
+        std::this_thread::sleep_for(50ms);
+
+        const auto frames = _handler.Frames();
+        ASSERT_EQ(frames.size(), 2u) << "닫은 프레임(2) 뒤의 3·4 는 처리기로 오면 안 된다";
+        EXPECT_EQ(frames[0].id, 1);
+        EXPECT_EQ(frames[1].id, 2);
+    }
+
     // 세션은 워커에 고정되고(어피니티) 그 세션의 콜백은 한 스레드에서만 온다. 여러 세션은 워커들에 나뉜다.
     TEST_F(ServiceTest, ManyClientsAreServedAndSpreadAcrossWorkers)
     {

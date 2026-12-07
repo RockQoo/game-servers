@@ -22,8 +22,8 @@ namespace Core
     // 해제되지 않는다.
     class Session final : public std::enable_shared_from_this<Session>
     {
-        // 서버 콘텐츠 테스트가 시작하지 않은 세션(워커 스레드 없음)에 쌓인 송신 적재(_pending)를 읽기만 한다.
-        // 정의는 테스트 쪽(Src/Server/Tests/SessionTap.h)에만 있고 제품 코드는 쓰지 않는다. 동작은 바꾸지 않는다.
+        // 서버 콘텐츠 테스트가 시작하지 않은 세션(워커 스레드 없음)에 쌓인 송신 적재(_pending)·닫힘 표시를 읽고,
+        // 받은 바이트를 제품 수신 경로(OnRecv)에 넣는다. 정의는 테스트 쪽(Src/Server/Tests/SessionTap.h)에만 있고 제품 코드는 쓰지 않는다.
         friend class SessionTestAccess;
 
     public:

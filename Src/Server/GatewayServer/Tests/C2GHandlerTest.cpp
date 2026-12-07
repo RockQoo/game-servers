@@ -1,0 +1,234 @@
+#include <gtest/gtest.h>
+
+#include <future>
+
+#include "Handler/C2GHandler.h"
+
+#include "Server/Common/Src/Packet/RelayEnvelope.h"
+#include "Server/Core/Src/Network/SessionHolder.h"
+#include "Server/Core/Src/Network/SessionManager.h"
+#include "Server/Core/Src/Packet/PacketFramer.h"
+
+#include "Server/Tests/SessionTap.h"
+
+// 클라이언트 핸들러(C2GHandler)가 받은 패킷을 어떻게 다루는지 본다.
+//
+//   World 링크   소켓 없는 진짜 Session(SessionTap). Gateway 가 World 로 보낸 것은 그 세션의 송신 적재에 남아 꺼내 본다.
+//   클라이언트   소켓 없는 진짜 Session 을 C2GHandler 를 처리기로 만들고, 시작한 워커 하나에 묶는다. 그래서 Close() 가
+//               워커에 넣는 닫기(HandleClose → OnClosed)가 제품과 같은 길로 실제로 돈다. 수신은 둘 중 하나다:
+//               Receive = OnPacket 을 직접 부른다(판정만 볼 때), ReceiveChunk = 받은 바이트를 워커에서 제품 수신 경로
+//               (Session::OnRecv → PacketBuffer → TryExtract 루프 → OnPacket)에 넣는다(한 조각에 여러 프레임이 붙어 올 때).
+namespace
+{
+    constexpr Core::SessionId kClientId = 100;   // SessionTap 이 1 부터 매기는 World 세션 id 와 겹치지 않게
+
+    class C2GHandlerTest : public ::testing::Test
+    {
+    protected:
+        void SetUp() override
+        {
+            _world = _tap.Make();
+            _worldLink.Set(_world);
+            _worker.Start();
+            _client = OpenClient(kClientId);
+        }
+
+        void TearDown() override
+        {
+            _worker.Stop();
+            _worker.Join();
+        }
+
+        // 클라이언트 세션 하나를 만들고 접속 처리(OnSessionOpened)까지 한다. World 로 간 접속 통지는 여기서 꺼내 버린다.
+        [[nodiscard]] Core::Session::SPtr OpenClient(const Core::SessionId id)
+        {
+            auto client = std::make_shared<Core::Session>(
+                _worker, INVALID_SOCKET, id, _handler, std::string{"127.0.0.1:50000"},
+                Core::PacketLimits{.maxReceiveBody = static_cast<uint32_t>(Common::kMaxClientSendBodyBytes),
+                                   .maxSendBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes)});
+            _handler.OnSessionOpened(client);
+            const auto opened = _tap.Take(_world);
+            EXPECT_EQ(opened.size(), 1u);
+            if (opened.size() == 1)
+            {
+                EXPECT_EQ(InnerIdOf(opened[0], id), std::to_underlying(PacketId::G2WClientConnected));
+            }
+            return client;
+        }
+
+        // 클라이언트가 패킷 하나를 보낸 것처럼 핸들러에 넣는다.
+        void Receive(const Core::Session::SPtr& client, const uint16_t id, const std::vector<byte>& payload)
+        {
+            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()), .id = id};
+            _handler.OnPacket(client, header, payload);
+        }
+
+        void Receive(const PacketId id, const std::vector<byte>& payload)
+        {
+            Receive(_client, std::to_underlying(id), payload);
+        }
+
+        // 프레임 여러 개를 이어 붙인 바이트를 소켓에서 한 번에 받은 것처럼 제품 수신 경로에 넣는다(워커 스레드에서).
+        void ReceiveChunk(const std::vector<std::pair<PacketId, std::vector<byte>>>& frames)
+        {
+            std::vector<byte> chunk;
+            for (const auto& [id, payload] : frames)
+            {
+                const auto frame = Core::BuildFrame(id, payload, static_cast<uint32_t>(Common::kMaxClientSendBodyBytes));
+                chunk.insert(chunk.end(), frame.begin(), frame.end());
+            }
+            auto done = std::make_shared<std::promise<void>>();
+            auto future = done->get_future();
+            _worker.Post([client = _client, chunk = std::move(chunk), done] {
+                Core::SessionTestAccess::Receive(*client, chunk);
+                done->set_value();
+            });
+            ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+        }
+
+        // 워커에 이미 들어간 일(Close 가 넣은 닫기)이 다 돌 때까지 기다린다. 워커는 스레드 하나라 넣은 순서대로 돈다.
+        void DrainWorker()
+        {
+            auto done = std::make_shared<std::promise<void>>();
+            auto future = done->get_future();
+            _worker.Post([done] { done->set_value(); });
+            ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+        }
+
+        // World 로 간 G2WRelay 의 안쪽 패킷 id. 봉투의 세션이 clientId 인지도 본다.
+        [[nodiscard]] static uint16_t InnerIdOf(const TestSupport::SentFrame& frame, const Core::SessionId clientId = kClientId)
+        {
+            EXPECT_EQ(frame.packetId, PacketId::G2WRelay);
+            const auto view = Common::UnwrapRelay(frame.payload);
+            EXPECT_TRUE(view.has_value());
+            if (!view)
+            {
+                return 0;
+            }
+            EXPECT_EQ(view->envelope.clientSessionId, clientId);
+            return view->envelope.innerPacketId;
+        }
+
+        // 선언 순서 = 파괴의 역순. 세션이 처리기·워커를 참조하므로 워커를 맨 나중에 선언해 먼저 멈추고 비운다.
+        TestSupport::SessionTap _tap;
+        Core::SessionManager _sessions;
+        Core::SessionHolder _worldLink;
+        C2GHandler _handler{_sessions, _worldLink};
+        Core::IoWorker _worker{1};
+        Core::Session::SPtr _world;
+        Core::Session::SPtr _client;
+    };
+
+    // 클라이언트가 보낼 수 없는 패킷(서버 내부 링크 id)을 받으면 그 패킷은 World 로 가지 않고 연결이 바로 닫힌다.
+    // 닫힘은 평소 끊김과 같은 길(Session::Close → OnClosed)이라 World 에는 접속 종료 통지 하나만 간다.
+    TEST_F(C2GHandlerTest, ForbiddenPacketClosesTheSessionAndIsNotRelayed)
+    {
+        Receive(PacketId::W2ZEnterZone, {byte{1}, byte{2}, byte{3}});
+
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client)) << "금지 패킷을 받은 그 자리에서 닫기를 시작해야 한다";
+
+        DrainWorker();
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 1u) << "금지 패킷은 릴레이되지 않고 접속 종료 통지만 가야 한다";
+        EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::G2WClientDisconnected));
+        EXPECT_EQ(_sessions.Find(kClientId), nullptr) << "닫힌 세션은 세션 표에서 빠진다";
+    }
+
+    // 서버가 클라이언트에게 보내는 대역(Z2C·W2C)도 클라이언트가 보낼 수 있는 id 가 아니다(리뷰 C1-02).
+    // 예전 판정(1~3999 전부 허용)은 이것을 World 로 릴레이했다.
+    TEST_F(C2GHandlerTest, ServerToClientIdsFromTheClientCloseAndAreNotRelayed)
+    {
+        Receive(PacketId::Z2CMoveNotify, {byte{1}});
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client)) << "Z2C 대역";
+
+        const auto other = OpenClient(kClientId + 1);
+        Receive(other, std::to_underlying(PacketId::W2CLogin), {});
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*other)) << "W2C 대역";
+
+        DrainWorker();
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 2u) << "두 연결 모두 접속 종료 통지만 가야 한다";
+        EXPECT_EQ(InnerIdOf(frames[0], kClientId), std::to_underlying(PacketId::G2WClientDisconnected));
+        EXPECT_EQ(InnerIdOf(frames[1], kClientId + 1), std::to_underlying(PacketId::G2WClientDisconnected));
+    }
+
+    // 경계값을 핸들러에 실제로 넣는다(리뷰 C1-03). 허용 = 클라이언트가 보내는 대역 C2Z [1, 999]·C2W [2000, 2999]의 양 끝,
+    // 금지 = 0, 그 사이·바깥 대역(Z2C·W2C·G2W ... Z2W)의 양 끝, 정의된 대역 너머, 65535.
+    TEST_F(C2GHandlerTest, BoundaryIdsAreJudgedByTheClientSendBands)
+    {
+        constexpr std::array<uint16_t, 4> kAllowed{1, 999, 2000, 2999};
+        for (const auto id : kAllowed)
+        {
+            Receive(_client, id, {byte{5}});
+        }
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client)) << "허용 대역의 양 끝에서는 끊지 않는다";
+        DrainWorker();
+        const auto relayed = _tap.Take(_world);
+        ASSERT_EQ(relayed.size(), kAllowed.size());
+        for (const auto [index, id] : std::views::enumerate(kAllowed))
+        {
+            EXPECT_EQ(InnerIdOf(relayed[static_cast<size_t>(index)]), id) << "허용 id 는 같은 id 로 릴레이된다";
+        }
+
+        constexpr std::array<uint16_t, 11> kForbidden{0, 1000, 1999, 3000, 3999, 4000, 4999, 7000, 7999, 8000, 65535};
+        Core::SessionId nextId = kClientId + 1;
+        for (const auto id : kForbidden)
+        {
+            EXPECT_FALSE(Common::IsClientPacket(id)) << id;
+            const auto client = OpenClient(nextId);
+            Receive(client, id, {byte{5}});
+            EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*client)) << "금지 id " << id << " 에서 끊어야 한다";
+            DrainWorker();
+            const auto frames = _tap.Take(_world);
+            ASSERT_EQ(frames.size(), 1u) << "금지 id " << id << " 는 릴레이되지 않고 접속 종료 통지만 간다";
+            EXPECT_EQ(InnerIdOf(frames[0], nextId), std::to_underlying(PacketId::G2WClientDisconnected)) << id;
+            ++nextId;
+        }
+    }
+
+    // 금지 패킷 뒤에 허용 패킷을 붙여 한 번에 보내도 뒤 패킷은 World 로 가지 않는다(리뷰 C1-01).
+    // 실제 수신 루프(Session::OnRecv)를 지난다: 금지 패킷에서 Close 한 뒤 같은 조각의 남은 프레임을 더 꺼내면 안 된다.
+    // 금지 패킷 앞의 허용 패킷은 정상대로 먼저 간다.
+    TEST_F(C2GHandlerTest, AllowedPacketAfterAForbiddenOneInTheSameChunkIsNotRelayed)
+    {
+        ReceiveChunk({
+            {PacketId::C2ZMove, {byte{1}}},
+            {PacketId::W2ZEnterZone, {byte{2}}},
+            {PacketId::C2ZMove, {byte{3}}},
+            {PacketId::C2WLogin, {}},
+        });
+
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client));
+        DrainWorker();
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 2u) << "앞의 허용 패킷 하나와 접속 종료 통지만 가야 한다";
+        EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::C2ZMove));
+        const auto view = Common::UnwrapRelay(frames[0].payload);
+        ASSERT_TRUE(view.has_value());
+        EXPECT_TRUE(std::ranges::equal(view->innerPayload, std::vector<byte>{byte{1}}));
+        EXPECT_EQ(InnerIdOf(frames[1]), std::to_underlying(PacketId::G2WClientDisconnected));
+    }
+
+    // 허용 패킷은 그대로(같은 id, 같은 본문) World 로 가고 연결은 산다. 한 조각에 여러 개가 붙어 와도 전부 순서대로 간다.
+    TEST_F(C2GHandlerTest, AllowedPacketIsRelayedUnchanged)
+    {
+        const std::vector<byte> body{byte{7}, byte{8}, byte{9}};
+        Receive(PacketId::C2ZMove, body);
+        Receive(PacketId::C2WLogin, {});
+        ReceiveChunk({{PacketId::C2ZChat, {byte{4}}}, {PacketId::C2ZAttack, {}}});
+
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client));
+
+        DrainWorker();
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 4u);
+        EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::C2ZMove));
+        const auto view = Common::UnwrapRelay(frames[0].payload);
+        ASSERT_TRUE(view.has_value());
+        EXPECT_TRUE(std::ranges::equal(view->innerPayload, body));
+        EXPECT_EQ(InnerIdOf(frames[1]), std::to_underlying(PacketId::C2WLogin));
+        EXPECT_EQ(InnerIdOf(frames[2]), std::to_underlying(PacketId::C2ZChat));
+        EXPECT_EQ(InnerIdOf(frames[3]), std::to_underlying(PacketId::C2ZAttack));
+        EXPECT_NE(_sessions.Find(kClientId), nullptr);
+    }
+}

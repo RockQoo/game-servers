@@ -229,9 +229,12 @@ namespace Core
         {
             _packetBuffer.Append(std::span(_receiveBuffer.data(), bytesTransferred));
 
+            // **처리기가 Close 했으면 같은 조각의 남은 프레임은 꺼내지 않는다.** Close 는 소켓 닫기를 워커에 넣을 뿐이라
+            // 이 루프는 그대로 돌 수 있는데, 그러면 끊기로 한 연결의 뒤 패킷(예: Gateway 금지 패킷 뒤에 붙여 보낸 것)이
+            // 처리기로 간다. 닫기로 한 연결에서 받은 것은 더 믿지 않는다(다음 수신도 같은 조건으로 막힌다).
             PacketHeader header{};
             std::vector<byte> payload;
-            while (_packetBuffer.TryExtract(header, payload))
+            while (!_closed.load(std::memory_order_acquire) && _packetBuffer.TryExtract(header, payload))
             {
                 _handler.OnPacket(shared_from_this(), header, payload);
             }

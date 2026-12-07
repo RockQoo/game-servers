@@ -32,12 +32,14 @@ namespace Common
         }
     }
 
-    // RelayEnvelope::innerPacketId 검증용. 중계 서버(Gateway/World)는 봉투 안을
-    // 해석하지 않지만, "클라이언트가 주고받는 패킷이 들어 있다"는 것만은 값 하나로 확인할 수
-    // 있다 -- 겉봉투 방향(예: Z2WRelay)과 안쪽 내용물 방향(예: Z2CMoveNotify)은 별개라
-    // 안쪽에 서버 내부 링크 id가 실리면 조작이거나 버그다.
+    // **클라이언트가 보낼 수 있는 id 인가** = 클라이언트 → 서버 대역(C2Z [1, 999]·C2W [2000, 2999]).
+    // Gateway 가 클라이언트에게서 받은 패킷(C2GHandler, 아니면 끊는다)과 World 가 G2WRelay 봉투 안쪽(innerPacketId)을 볼 때 쓴다.
+    // 중계 서버는 봉투 안을 해석하지 않지만 "클라이언트가 보낸 패킷이 들어 있다"는 것만은 값 하나로 확인할 수 있다.
+    // 서버 → 클라이언트 대역(Z2C·W2C)과 서버 내부 링크 대역은 클라이언트가 보낼 일이 없으므로 조작이거나 버그다(리뷰 C1-02).
+    // 0 은 C2Z 몫(DirectionOf)이지만 대역은 1 부터라 뺀다.
     [[nodiscard]] constexpr bool IsClientPacket(const uint16_t rawId) noexcept
     {
-        return rawId >= 1 && rawId < 4000;
+        const auto direction = DirectionOf(static_cast<PacketId>(rawId));
+        return rawId != 0 && (direction == EPacketDirection::C2Z || direction == EPacketDirection::C2W);
     }
 }

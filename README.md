@@ -47,7 +47,7 @@ Client ──▶ GatewayServer ──▶ WorldServer ──▶ ZoneServer
 
 | 프로세스 | 하는 일 | 스레드 (기본 설정) |
 |---|---|---|
-| **Gateway** | 클라이언트 접속을 받아 World로 중계. 게임 로직 없음 | I/O 2 |
+| **Gateway** | 클라이언트 접속을 받아 World로 중계. 게임 로직 없음. 클라이언트가 보낼 수 없는 패킷 id를 받으면 바로 끊고 경고 로그 | I/O 2 |
 | **World** | 로그인, "누가 어느 존·채널에 있나" 관리, 존 이동 결정, 고스트 중계, DB 관문 | I/O 2 · Basic 8 · Db 4 · Timer 1 |
 | **Zone** | 존과 플레이어의 권위 상태(이동, 전투, 몬스터, 룻, 우편, 재화, 가방, 레벨) | I/O 2 · LB 2 · Basic 8 · Tick(존마다 1) · Broadcast 4 · Timer 1 |
 
@@ -265,7 +265,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 |---|---|
 | `Src/Server/Core` | 게임을 모르는 정적 라이브러리(위 "Core에 있는 것"). 테스트 `Src/Server/Core/Tests/` |
 | `Src/Server/Common` | 서버들이 공유하는 계약: 패킷, id, 에러 코드, 콘텐츠 상한, 전투 수치. 클라이언트와 같아야 하는 패킷·id·enum·상수는 `Gen/`(생성물, 손으로 고치지 않음) |
-| `Src/Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개. 테스트 `GatewayServer/Tests`(설정·본문 상한), `WorldServer/Tests`, `ZoneServer/Tests`. 데이터 테이블 읽기는 `ZoneServer/Src/Data/`(생성물 `Gen/`) |
+| `Src/Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개. 테스트 `GatewayServer/Tests`(설정·본문 상한·금지 패킷 끊기), `WorldServer/Tests`, `ZoneServer/Tests`. 데이터 테이블 읽기는 `ZoneServer/Src/Data/`(생성물 `Gen/`) |
 | `Src/Server/Sql` | 게임 DB(`game_db`) 테이블·저장 프로시저, 개발용 시드, 준비 스크립트. 설계는 [Src/Server/Sql/README.md](Src/Server/Sql/README.md) |
 | `Src/Server/Config` | 서버 설정(스레드 수, 포트, 틱 주기, 시야, 고스트, 처치 즉시 지급). 빌드할 때 실행 파일 옆으로 복사됩니다 |
 | `Src/Client` | 서버 확인용 Godot 4.7(.NET) 클라이언트 |

@@ -112,6 +112,7 @@ TEST(CodeGenSnapshotTest, GeneratedValuesMatchHandWrittenOnes)
 {
     // 검사는 위 static_assert 가 컴파일 때 끝냈다. 실행 목록에 남기려는 자리다.
     EXPECT_EQ(Common::DirectionOf(PacketId::Z2CLevelUpNotify), Common::EPacketDirection::Z2C);
-    EXPECT_TRUE(Common::IsClientPacket(std::to_underlying(PacketId::W2CLogin)));
+    EXPECT_TRUE(Common::IsClientPacket(std::to_underlying(PacketId::C2WLogin)));
+    EXPECT_FALSE(Common::IsClientPacket(std::to_underlying(PacketId::W2CLogin)));   // 서버 → 클라이언트 대역은 클라이언트가 보내지 않는다
     EXPECT_FALSE(Common::IsClientPacket(std::to_underlying(PacketId::G2WRelay)));
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gateway 테스트(gtest). 설정 읽기(본문 상한 최소·최대, 두 상한 사이 관계)와 포트·링크마다 넣는 본문 상한(GatewayConfig 의 ClientPortLimits·WorldLinkLimits)을 본다. 공통 설정은 Src\Server\Tests\ServerTests.props. -->
+<!-- Gateway 테스트(gtest). 설정 읽기(본문 상한 최소·최대, 두 상한 사이 관계)와 포트·링크마다 넣는 본문 상한(GatewayConfig 의 ClientPortLimits·WorldLinkLimits), 클라이언트 핸들러의 금지 패킷 끊기·허용 패킷 릴레이(C2GHandlerTest)를 본다. 공통 설정은 Src\Server\Tests\ServerTests.props. -->
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -40,6 +40,9 @@
   <ItemGroup>
     <ClCompile Include="GatewayConfigTest.cpp" />
     <ClCompile Include="$(ServerSrcDir)App\GatewayConfig.cpp" />
+    <ClCompile Include="C2GHandlerTest.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Handler\C2GHandler.cpp" />
+    <ClInclude Include="$(SrcRoot)Server\Tests\SessionTap.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="$(SrcRoot)Server\Core\Tests\CoreTests.targets" />

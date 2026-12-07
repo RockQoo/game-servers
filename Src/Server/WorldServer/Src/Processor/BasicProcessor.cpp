@@ -429,7 +429,7 @@ void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
     // 그 홉을 안 거친 경로가 있고, 봉투 안쪽은 이 시점에 처음 열린다.
     if (!Common::IsClientPacket(packet.envelope.innerPacketId))
     {
-        LOG.Warning(ELogCategory::Gateway, "봉투 안이 클라이언트 대역이 아니다, 버림")
+        LOG.Warning(ELogCategory::Gateway, "봉투 안이 클라이언트가 보내는 대역이 아니다, 버림")
             .KV("ClientSessionId", packet.envelope.clientSessionId)
             .KV("InnerPacketId", packet.envelope.innerPacketId);
         return;
