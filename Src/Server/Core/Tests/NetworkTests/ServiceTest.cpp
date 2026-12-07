@@ -5,6 +5,7 @@
 #include "Server/Core/Src/Network/SendStats.h"
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Network/SessionManager.h"
+#include "Server/Core/Tests/SessionTestAccess.h"
 
 // IOCP 네트워크(Listener·Session·Connector·IoWorker)를 실제 소켓으로 시험한다. 서버 반대편은 블로킹 Winsock
 // 클라이언트(TestSupport::RawClient)다.
@@ -345,7 +346,8 @@ namespace
 
     // 처리기가 패킷을 받은 자리에서 Close 하면, 같은 수신 조각에 붙어 온 뒤 프레임은 처리기로 가지 않는다(리뷰 C1-01).
     // Gateway 가 금지 패킷에서 끊을 때 그 뒤에 붙여 보낸 패킷이 World 로 새지 않게 하는 자리다.
-    // 프레임 셋을 send 한 번으로 보낸다(루프백이라 보통 수신 한 번에 다 온다 -- 나눠 와도 닫힌 뒤라 기대는 같다).
+    // 프레임 넷을 send 한 번으로 보낸다(루프백이라 보통 수신 한 번에 다 온다). 닫기 뒤 다음 수신 조각으로 오는 경우는 바로 아래
+    // CloseInsideHandlerDoesNotPostTheNextReceive 가 일부러 만들어 본다.
     TEST_F(ServiceTest, CloseInsideHandlerStopsTheRestOfTheSameChunk)
     {
         _handler.onPacket = [](const RecordingHandler::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
@@ -374,6 +376,55 @@ namespace
         ASSERT_EQ(frames.size(), 2u) << "닫은 프레임(2) 뒤의 3·4 는 처리기로 오면 안 된다";
         EXPECT_EQ(frames[0].id, 1);
         EXPECT_EQ(frames[1].id, 2);
+    }
+
+    // 처리기가 Close 한 뒤 닫기(HandleClose)가 돌기 전에 상대가 다음 조각을 보내도, 그 조각은 처리기로 가지 않고 받지도 않는다(리뷰 2차 C1-01·C1-02).
+    // 처리기가 Close 한 채 멈춰 있는 동안 클라이언트가 프레임 3 을 따로 보낸다 -- 처리기가 돌아올 때 그 바이트는 이미 서버 소켓에 와 있다.
+    // 닫기로 한 연결에 다음 수신을 걸면 그 수신이 바로 끝나(완료가 닫기 뒤에 줄 선다) 바이트가 받기 버퍼에 쌓인다(꺼내지는 않는다).
+    // 다음 수신을 걸지 않아야 한다: 처리기에 3 이 없고, 받기 버퍼도 비어 있다.
+    TEST_F(ServiceTest, CloseInsideHandlerDoesNotPostTheNextReceive)
+    {
+        auto entered = std::make_shared<std::atomic<bool>>(false);
+        std::promise<void> release;
+        const auto released = release.get_future().share();
+        _handler.onPacket = [entered, released](const RecordingHandler::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
+            if (header.id == 2)
+            {
+                session->Close();
+                entered->store(true);
+                static_cast<void>(released.wait_for(5s));
+            }
+        };
+        StartServer(1);
+
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        std::vector<byte> first;
+        for (const uint16_t id : {uint16_t{1}, uint16_t{2}})
+        {
+            const auto frame = Core::BuildFrame(id, Bytes("x"), TestSupport::kTestBodyLimit);
+            first.insert(first.end(), frame.begin(), frame.end());
+        }
+        ASSERT_TRUE(client.SendAll(first));
+        ASSERT_TRUE(WaitUntil([&] { return entered->load(); }));
+
+        // 처리기가 Close 한 뒤 멈춰 있는 사이에 다음 조각. 루프백이라 기다리는 동안 서버 소켓에 도착한다.
+        ASSERT_TRUE(client.SendAll(Core::BuildFrame(uint16_t{3}, Bytes("x"), TestSupport::kTestBodyLimit)));
+        std::this_thread::sleep_for(100ms);
+        release.set_value();
+
+        ASSERT_TRUE(WaitUntil([&] { return _handler.closed.load() == 1; }));
+        const auto session = _handler.Session(0);
+        ASSERT_NE(session, nullptr);
+        const auto buffered = Core::SessionTestAccess::BufferedReceiveBytes(session);
+        ASSERT_TRUE(buffered.has_value());
+        EXPECT_EQ(*buffered, 0u) << "닫기로 한 연결에 다음 수신을 걸어 뒤 조각을 받았다";
+
+        const auto frames = _handler.Frames();
+        ASSERT_EQ(frames.size(), 2u) << "닫은 뒤 따로 온 조각(3)은 처리기로 오면 안 된다";
+        EXPECT_EQ(frames[0].id, 1);
+        EXPECT_EQ(frames[1].id, 2);
+        EXPECT_EQ(_handler.closed.load(), 1);
     }
 
     // 세션은 워커에 고정되고(어피니티) 그 세션의 콜백은 한 스레드에서만 온다. 여러 세션은 워커들에 나뉜다.

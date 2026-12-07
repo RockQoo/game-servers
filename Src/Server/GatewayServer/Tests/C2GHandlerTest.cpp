@@ -68,19 +68,35 @@ namespace
             Receive(_client, std::to_underlying(id), payload);
         }
 
+        using Frames = std::vector<std::pair<PacketId, std::vector<byte>>>;
+
         // 프레임 여러 개를 이어 붙인 바이트를 소켓에서 한 번에 받은 것처럼 제품 수신 경로에 넣는다(워커 스레드에서).
-        void ReceiveChunk(const std::vector<std::pair<PacketId, std::vector<byte>>>& frames)
+        void ReceiveChunk(const Frames& frames)
         {
-            std::vector<byte> chunk;
-            for (const auto& [id, payload] : frames)
+            ReceiveChunks({frames});
+        }
+
+        // 수신 조각 여러 개를 워커의 일 하나 안에서 연달아 넣는다. 조각 사이에 워커의 다른 일(Close 가 넣은 닫기)이 끼지 않으므로
+        // "앞 조각에서 Close 했지만 닫기가 아직 돌지 않은 사이에 다음 조각이 왔다"를 그대로 만든다.
+        void ReceiveChunks(const std::vector<Frames>& chunks)
+        {
+            std::vector<std::vector<byte>> bytes;
+            for (const auto& frames : chunks)
             {
-                const auto frame = Core::BuildFrame(id, payload, static_cast<uint32_t>(Common::kMaxClientSendBodyBytes));
-                chunk.insert(chunk.end(), frame.begin(), frame.end());
+                auto& chunk = bytes.emplace_back();
+                for (const auto& [id, payload] : frames)
+                {
+                    const auto frame = Core::BuildFrame(id, payload, static_cast<uint32_t>(Common::kMaxClientSendBodyBytes));
+                    chunk.insert(chunk.end(), frame.begin(), frame.end());
+                }
             }
             auto done = std::make_shared<std::promise<void>>();
             auto future = done->get_future();
-            _worker.Post([client = _client, chunk = std::move(chunk), done] {
-                Core::SessionTestAccess::Receive(*client, chunk);
+            _worker.Post([client = _client, bytes = std::move(bytes), done] {
+                for (const auto& chunk : bytes)
+                {
+                    Core::SessionTestAccess::Receive(*client, chunk);
+                }
                 done->set_value();
             });
             ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready);
@@ -109,7 +125,10 @@ namespace
             return view->envelope.innerPacketId;
         }
 
-        // 선언 순서 = 파괴의 역순. 세션이 처리기·워커를 참조하므로 워커를 맨 나중에 선언해 먼저 멈추고 비운다.
+        // 선언 순서 = 파괴의 역순(_client → _world → _worker → _handler → _worldLink → _sessions → _tap).
+        // 워커는 TearDown 에서 먼저 멈추고(Stop·Join), ~IoWorker 는 남은 일(세션 shared_ptr 를 쥔 Post)을 버리기만 한다.
+        // 열린 채 끝난 클라이언트 세션은 _sessions 에도 잡혀 있어 _worker·_handler 보다 늦게 해제된다 -- Session 소멸자는
+        // 워커·처리기를 건드리지 않으므로(소켓 없음, 송신 계측만) 지금은 안전하다. 소멸자에서 워커·처리기를 쓰게 되면 이 순서를 다시 본다.
         TestSupport::SessionTap _tap;
         Core::SessionManager _sessions;
         Core::SessionHolder _worldLink;
@@ -202,6 +221,26 @@ namespace
         DrainWorker();
         const auto frames = _tap.Take(_world);
         ASSERT_EQ(frames.size(), 2u) << "앞의 허용 패킷 하나와 접속 종료 통지만 가야 한다";
+        EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::C2ZMove));
+        const auto view = Common::UnwrapRelay(frames[0].payload);
+        ASSERT_TRUE(view.has_value());
+        EXPECT_TRUE(std::ranges::equal(view->innerPayload, std::vector<byte>{byte{1}}));
+        EXPECT_EQ(InnerIdOf(frames[1]), std::to_underlying(PacketId::G2WClientDisconnected));
+    }
+
+    // 금지 패킷이 앞 조각 끝에 있고 허용 패킷이 다음 수신 조각으로 와도 World 로 가지 않는다(리뷰 2차 C1-02).
+    // Close 가 넣은 닫기(HandleClose)가 아직 돌지 않은 사이의 수신이다 -- 이때 막는 것은 Session::OnRecv 가 닫힘 표시를 보는 조건뿐이다.
+    TEST_F(C2GHandlerTest, AllowedPacketInTheNextChunkAfterAForbiddenOneIsNotRelayed)
+    {
+        ReceiveChunks({
+            Frames{{PacketId::C2ZMove, {byte{1}}}, {PacketId::W2ZEnterZone, {byte{2}}}},
+            Frames{{PacketId::C2ZMove, {byte{3}}}},
+        });
+
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client));
+        DrainWorker();
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 2u) << "앞 조각의 허용 패킷 하나와 접속 종료 통지만 가야 한다";
         EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::C2ZMove));
         const auto view = Common::UnwrapRelay(frames[0].payload);
         ASSERT_TRUE(view.has_value());

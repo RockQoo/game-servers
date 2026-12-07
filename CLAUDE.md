@@ -34,7 +34,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 주석·문서는 한국어. 소스는 UTF-8(BOM 없음), 저장소는 LF·작업 사본은 CRLF(`.gitattributes`).
 - 경고 0으로 빌드한다: `MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
 - 테스트: 위 빌드가 `.out\bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
-  서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 클라이언트 패킷 길에서 가장 큰 봉투(World → Zone 사람 단위 봉투 18) ≤ 본문 상한), 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`), 클라이언트 핸들러(`C2GHandlerTest`: 금지 패킷이면 끊고 World 로 안 감·종료 통지는 감, 허용·금지 대역 양 끝과 0·65535, 한 수신 조각에서 금지 패킷 뒤에 붙은 허용 패킷은 안 감, 허용 패킷은 그대로 릴레이)를 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
+  서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 클라이언트 패킷 길에서 가장 큰 봉투(World → Zone 사람 단위 봉투 18) ≤ 본문 상한), 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`), 클라이언트 핸들러(`C2GHandlerTest`: 금지 패킷이면 끊고 World 로 안 감·종료 통지는 감, 허용·금지 대역 양 끝과 0·65535, 한 수신 조각에서 금지 패킷 뒤에 붙은 허용 패킷과 닫기 전에 온 다음 조각의 허용 패킷은 안 감, 허용 패킷은 그대로 릴레이)를 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
   붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot`·`wt_class_mage`·`wt_level` 만 쓴다.
   ZoneTests 는 우편 구매·시야 격자·고스트·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
@@ -210,7 +210,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   64KB 를 넘게 자랐으면 다 비었을 때 빈 버퍼로 돌아간다(`PacketBufferTest`).
   연결 하나의 최악은 헤더 6 + 받기 상한 + 4096 이다(전제: 조각 4096 이하, Append 마다 TryExtract 로 다 꺼낸다 -- `Session` 이 그렇게 쓴다. 클라이언트 포트 69638바이트 약 68KB, 서버끼리 1MB 링크 1052678바이트, `WorstCaseCapacityIsTheLimitPlusOneChunk`).
   상한 안의 길이를 말하는 헤더만으로 그 크기를 잡을 수 있고, 버퍼를 비우지 않는(다음 프레임 1바이트를 남기는) 연결은 놓지 않는다 -- 그런 연결 정리는 KeepAlive 예정.
-- **Gateway 금지 패킷 = 즉시 끊기 + Warning 로그**(2026-12-07 사용자 결정): 클라이언트가 보낼 수 없는 id(`Common::IsClientPacket` 거짓 = 클라이언트 → 서버 대역 C2Z [1, 999]·C2W [2000, 2999] 밖, 서버 → 클라이언트 대역 Z2C·W2C 도 금지)를 받으면 버리지 않고 `Session::Close`로 바로 끊고 Warning(세션·패킷 id·본문 크기·원격 주소)을 남긴다(`C2GHandler::OnPacket`). 끊김은 평소 길(`OnClosed` → World 에 `G2WClientDisconnected`)이다. 처리기에서 `Close` 하면 `Session::OnRecv` 가 같은 수신 조각의 남은 프레임을 더 꺼내지 않는다(금지 패킷 뒤에 붙여 보낸 패킷도 World 로 안 감, 모든 서버 공통 Core 동작, `NetworkTests` `CloseInsideHandlerStopsTheRestOfTheSameChunk`). World·Zone 의 상태별 처리는 그대로다.
+- **Gateway 금지 패킷 = 즉시 끊기 + Warning 로그**(2026-12-07 사용자 결정): 클라이언트가 보낼 수 없는 id(`Common::IsClientPacket` 거짓 = 클라이언트 → 서버 대역 C2Z [1, 999]·C2W [2000, 2999] 밖, 서버 → 클라이언트 대역 Z2C·W2C 도 금지)를 받으면 버리지 않고 `Session::Close`로 바로 끊고 Warning(세션·패킷 id·본문 크기·원격 주소)을 남긴다(`C2GHandler::OnPacket`). 끊김은 평소 길(`OnClosed` → World 에 `G2WClientDisconnected`)이다. 처리기에서 `Close` 하면 `Session::OnRecv` 가 같은 수신 조각의 남은 프레임을 더 꺼내지 않고 다음 수신도 걸지 않는다(금지 패킷 뒤에 붙여 보낸 패킷도 World 로 안 감, 모든 서버 공통 Core 동작, `NetworkTests` `CloseInsideHandlerStopsTheRestOfTheSameChunk`·`CloseInsideHandlerDoesNotPostTheNextReceive`). World 도 `G2WRelay` 안쪽을 같은 판정으로 버린다(`WorldTests` `RelayWhoseInnerIdIsNotAClientSendIdIsDroppedAtWorld`). World·Zone 의 상태별 처리는 그대로다.
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
     `Common::ToBytes`/`FromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).

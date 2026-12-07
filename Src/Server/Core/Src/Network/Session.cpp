@@ -231,7 +231,7 @@ namespace Core
 
             // **처리기가 Close 했으면 같은 조각의 남은 프레임은 꺼내지 않는다.** Close 는 소켓 닫기를 워커에 넣을 뿐이라
             // 이 루프는 그대로 돌 수 있는데, 그러면 끊기로 한 연결의 뒤 패킷(예: Gateway 금지 패킷 뒤에 붙여 보낸 것)이
-            // 처리기로 간다. 닫기로 한 연결에서 받은 것은 더 믿지 않는다(다음 수신도 같은 조건으로 막힌다).
+            // 처리기로 간다. 닫기로 한 연결에서 받은 것은 더 믿지 않는다(다음 수신도 걸지 않는다 -- 아래).
             PacketHeader header{};
             std::vector<byte> payload;
             while (!_closed.load(std::memory_order_acquire) && _packetBuffer.TryExtract(header, payload))
@@ -257,6 +257,14 @@ namespace Core
             return;
         }
 
+        // **닫기로 했으면 다음 수신을 걸지 않는다.** Close 는 닫기(HandleClose)를 워커에 넣기만 해 소켓이 아직 열려 있으므로,
+        // 걸면 그사이 상대가 보낸 바이트를 받아 버퍼에 쌓는다(꺼내지는 않지만 쓸모없는 수신이고 세션 수명도 한 번 더 잡는다).
+        // 걸린 수신이 없어도 HandleClose 가 소켓을 닫고 OnClosed 를 한 번 부르므로 종료 통지·수명은 그대로다
+        // (세션은 그 닫기 일과 걸린 송신이 쥔 shared_ptr 이 풀릴 때 해제된다). NetworkTests CloseInsideHandlerDoesNotPostTheNextReceive.
+        if (_closed.load(std::memory_order_acquire))
+        {
+            return;
+        }
         DoRead();
     }
 

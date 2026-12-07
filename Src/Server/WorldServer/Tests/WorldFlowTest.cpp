@@ -693,4 +693,49 @@ namespace
         EXPECT_EQ(TakeBasicLaneMessages(), Expect({{zone1, 1}, {player, 1}})) << "존 해제가 만든 퇴장 완료는 playerId 주인";
         EXPECT_EQ(Player(kLaneClient), nullptr);
     }
+
+    // ── 7. G2WRelay 안쪽 대역 판정 ──────────────────────────────────────────────
+    // World 가 봉투 안쪽을 처음 여는 자리(BasicProcessor::HandleFromClient)의 판정(리뷰 2차 C1-03). Gateway 판정을 거치지 않은 경로
+    // (다른 Gateway 구현, 직접 접속 테스트)를 지키는 마지막 줄이다. 로그인한 사람의 봉투 안쪽이 클라이언트가 보내는 대역(C2Z·C2W)이
+    // 아니면 존으로도 Gateway 로도 아무것도 나가지 않고 DB 요청도 없다 -- 버리기만 하고 접속은 그대로다.
+    // 예전 판정(1~3999 전부 허용)이면 Z2CMoveNotify(1003)·W2CLogin(3002)이 판정을 지나고 C2W 분기에도 안 걸려 존 1 로 재전송돼
+    // 이 테스트가 깨진다. W2ZEnterZone(6001)은 예전 판정에서도 버렸다. 끝의 C2ZMove 는 같은 사람·같은 길이 실제로 존까지 간다는 대조군이다.
+    TEST_F(WorldFlowTest, RelayWhoseInnerIdIsNotAClientSendIdIsDroppedAtWorld)
+    {
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, kPlayer, "flow_inner_band"));
+        (void)_tap.Take(_zone1);
+        (void)_tap.Take(_zone2);
+        (void)_tap.Take(_gateway);
+        const auto dbRequests = DbRequests().size();
+
+        const auto relayFromGateway = [this](const uint16_t innerId, const std::vector<byte>& innerPayload) {
+            const auto relay = Common::WrapRelay(kClient, innerId, innerPayload);
+            _gatewayHandler.OnPacket(_gateway,
+                                     Core::PacketHeader{.bodySize = static_cast<uint32_t>(relay.size()),
+                                                        .id = static_cast<uint16_t>(PacketId::G2WRelay)},
+                                     relay);
+        };
+
+        for (const auto id : {PacketId::Z2CMoveNotify, PacketId::W2CLogin, PacketId::W2ZEnterZone})
+        {
+            const auto raw = std::to_underlying(id);
+            relayFromGateway(raw, {byte{1}, byte{2}});
+            ASSERT_NO_FATAL_FAILURE(Pump());
+            EXPECT_TRUE(_tap.Take(_zone1).empty()) << "안쪽 id " << raw << " 가 존 1 로 갔다";
+            EXPECT_TRUE(_tap.Take(_zone2).empty()) << "안쪽 id " << raw << " 가 존 2 로 갔다";
+            EXPECT_TRUE(_tap.Take(_gateway).empty()) << "안쪽 id " << raw << " 에 Gateway 로 응답이 갔다";
+        }
+        EXPECT_EQ(DbRequests().size(), dbRequests) << "버린 패킷이 DB 요청을 만들었다";
+        ASSERT_NE(Player(kClient), nullptr) << "버리기만 하고 접속은 그대로다";
+
+        // 대조군: 같은 사람의 C2ZMove 는 그대로 존 1 로 간다. World 는 C2Z 를 해석하지 않으므로 안쪽은 위치 바이트(x, y)만 맞춘다.
+        Core::ByteWriter move;
+        move << 10.0f << 10.0f;
+        relayFromGateway(std::to_underlying(PacketId::C2ZMove), move.TakeBuffer());
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto forwarded = TakeZoneStream(_zone1);
+        ASSERT_EQ(forwarded.size(), 1u) << "대조군 C2ZMove 가 존 1 로 가지 않았다";
+        EXPECT_EQ(forwarded[0].innerPacketId, PacketId::C2ZMove);
+        EXPECT_EQ(forwarded[0].playerId, kPlayer.Value());
+    }
 }

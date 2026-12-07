@@ -7,45 +7,14 @@
 #include "Server/Core/Src/Network/IPacketHandler.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Packet/PacketHeader.h"
+#include "Server/Core/Tests/SessionTestAccess.h"
 
 // 서버 콘텐츠 테스트(GatewayTests·WorldTests·ZoneTests) 공용: 소켓 없는 진짜 Session 을 만들고, 거기로 "보낸" 패킷을 꺼내 본다.
 //
 // 세션은 INVALID_SOCKET 으로 만들고 Start 하지 않는다. 워커(IoWorker)도 띄우지 않으므로 SendPacket 은 프레임을
 // 세션의 송신 적재(_pending)에 이어 붙이기만 하고 아무 데도 나가지 않는다 -- 보낸 순서 그대로 남는다. 그 바이트를
 // 읽어 [헤더 + 본문] 프레임으로 자른다. 존 링크·Gateway 링크·World 링크를 가짜로 바꾸지 않고 제품 코드가 쓰는
-// 송신 경로(Common::SendPlayerStream 등)를 그대로 지나게 하려는 것이다.
-namespace Core
-{
-    // Session 이 friend 로 연 자리(Session.h). 적재를 복사해 읽기만 하고 세션 상태는 건드리지 않는다.
-    class SessionTestAccess
-    {
-    public:
-        [[nodiscard]] static std::vector<byte> PendingBytes(Session& session)
-        {
-            const std::lock_guard lock(session._pendingMutex);
-            return session._pending;
-        }
-
-        // Close()(또는 끊김)로 "더 보내지 않는다" 표시가 섰는가. 닫기 요청이 그 자리에서 났는지 볼 때 쓴다.
-        [[nodiscard]] static bool IsClosed(const Session& session)
-        {
-            return session._closed.load(std::memory_order_acquire);
-        }
-
-        // 소켓에서 bytes 를 한 번에 받은 것처럼 제품 수신 경로(OnRecv: 받기 버퍼 → PacketBuffer → TryExtract 루프 → 처리기)에 넣는다.
-        // 그 세션이 묶인 워커 스레드에서 불러야 한다(제품에서 OnRecv 가 도는 자리). 소켓이 없어 다음 수신은 걸리지 않는다.
-        static void Receive(Session& session, const std::span<const byte> bytes)
-        {
-            if (bytes.size() > session._receiveBuffer.size())
-            {
-                throw std::invalid_argument("수신 한 번은 받기 버퍼 크기까지다");
-            }
-            std::ranges::copy(bytes, session._receiveBuffer.begin());
-            session.OnRecv(static_cast<DWORD>(bytes.size()), 0);
-        }
-    };
-}
-
+// 송신 경로(Common::SendPlayerStream 등)를 그대로 지나게 하려는 것이다. 세션 안을 보는 자리(Core::SessionTestAccess)는 Core 테스트와 같이 쓴다.
 namespace TestSupport
 {
     // 보낸 프레임 하나.

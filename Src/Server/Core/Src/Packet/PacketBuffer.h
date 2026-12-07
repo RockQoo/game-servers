@@ -34,6 +34,9 @@ namespace Core
         // 지금 잡고 있는 메모리(바이트, 시험·계측용).
         [[nodiscard]] size_t Capacity() const noexcept { return _buffer.capacity(); }
 
+        // 쌓였지만 아직 꺼내지 않은 바이트(시험용).
+        [[nodiscard]] size_t BufferedBytes() const noexcept { return _writePos - _readPos; }
+
     private:
         void Compact();
 
