@@ -225,7 +225,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - **UnitOfWork 태스크 본문은 모든 종류가 한 모양**(2026-12-06 사용자 결정): `task.yml` 값마다 적은 `payload` 구조체(info.yml)의 New + Prev. Core 가 모양을 정하고(`Core::PairedTask<값, 종류>`, 값은 SERIALIZE_FIELDS 구조체만)
     생성기가 `Gen/Task.h`에 `<이름>Task` 별칭(`MailAddTask`·`CurrencyUpdateTask` 등)을 만든다. 기록은 `UnitOfWork::AddTask<타입>(next, prev)` 하나뿐(곁가지 값 자리 없음, 식별자도 값 구조체 안),
     쓰기는 `PairedTask::Write`(`Common::MakeTaskRecord`), 읽기는 `Common::ReadTask<타입>`(종류 불일치·모자람·남는 바이트는 실패, C# `TaskKinds.TryRead<이름>`). 없던 쪽(추가의 Prev, 삭제의 New)은 `T::kEmpty`(C# `Packets.T.Empty`, IsValid(`cppValidBy`)가 있는 payload 구조체에만 생성 -- LevelInfo·CurrencyInfo 는 없음).
-    태스크 종류 추가 = task.yml 값 + payload → codegen → `TaskKind.h` static_assert 한 줄 → 콘텐츠 파일 Rollback·World 캐시 Verify/Apply.
+    태스크 종류 추가 = task.yml 값 + payload → codegen → `TaskKind.h` static_assert 한 줄 → 콘텐츠 파일 Rollback·World 캐시 Verify/Apply/DescribeForLog.
+  - **World Verify 거절은 버그 신호다**(2026-12-07 사용자 결정, 리뷰 C1-02): 일어나면 안 되는 일이라 Error 로그(`PlayerInfo::VerifyUnitOfWork`, Reason + Mismatch 면 태스크 New·Prev·캐시 값)만 남기고, 나오면 원인을 추적한다(재시도·보정으로 덮지 않는다).
 - 클라이언트 자동 확인: `godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`hitsAcross`(경계 너머로 맞힌 수)·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
   순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).

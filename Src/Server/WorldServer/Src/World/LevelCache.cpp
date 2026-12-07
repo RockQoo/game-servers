@@ -27,6 +27,18 @@ Common::ETaskVerifyResult LevelCache::Verify(const Common::TaskRecord& task) con
     return level->Prev() == _level ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
 }
 
+Common::TaskVerifyValues LevelCache::DescribeForLog(const Common::TaskRecord& task) const
+{
+    const auto level = Common::ReadTask<Common::LevelUpdateTask>(task);
+    if (!level)
+    {
+        return {"읽기 실패", "읽기 실패", "읽기 실패"};
+    }
+
+    const auto describe = [](const Common::LevelInfo& info) { return std::format("level={} exp={}", info.level, info.exp); };
+    return {describe(level->New()), describe(level->Prev()), describe(_level)};
+}
+
 void LevelCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
 {
     const auto level = Common::ReadTask<Common::LevelUpdateTask>(task);

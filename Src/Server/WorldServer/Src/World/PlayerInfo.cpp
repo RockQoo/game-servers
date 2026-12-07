@@ -75,14 +75,32 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
             // 되돌릴 경로가 없다(Z2W 는 단방향 보고). RequestId 가 존 로그의 같은 요청과 짝을 맞추는 끈이다.
             // 원인은 Reason 하나로 가른다(3차 리뷰 C1-02): Malformed·UnknownKind 는 존과 빌드가 다른 것, Mismatch 는 본문은 읽혔는데
             // New·Prev 가 캐시와 어긋난 것(상태 갈림)이다.
+            // **거절은 일어나면 안 되는 일(버그 신호)이다**(리뷰 C1-02, 2026-12-07 결정). 나오면 원인을 쫓으므로 Mismatch 는 그 자리 값
+            // (태스크 New·Prev, 캐시 값)을 같은 줄에 싣는다 -- 어느 쪽이 먼저 갈렸는지를 이 줄 하나로 본다.
+            const auto values = result == Common::ETaskVerifyResult::Mismatch ? DescribeForLog(task)
+                                                                              : Common::TaskVerifyValues{"-", "-", "-"};
             LOG.Error(ELogCategory::Db, "태스크가 World 캐시와 어긋나 스트림 전체를 버린다")
                 .KV("PlayerId", GetPlayerId()).KV("RequestId", stream.requestId)
-                .KV("TaskIndex", taskIndex).KV("TaskKind", task.kind).KV("Reason", Common::ToString(result));
+                .KV("TaskIndex", taskIndex).KV("TaskKind", task.kind).KV("Reason", Common::ToString(result))
+                .KV("New", values.next).KV("Prev", values.prev).KV("Cached", values.cached);
             return false;
         }
     }
 
     return true;
+}
+
+Common::TaskVerifyValues PlayerInfo::DescribeForLog(const Common::TaskRecord& task) const
+{
+    // VerifyUnitOfWork 와 같은 카테고리 분기로 그 캐시에 묻는다.
+    switch (Common::CategoryOf(task.kind))
+    {
+    case Common::ETaskCategory::Mail:     return mailCache.DescribeForLog(task);
+    case Common::ETaskCategory::Currency: return currencyCache.DescribeForLog(task);
+    case Common::ETaskCategory::Item:     return itemCache.DescribeForLog(task);
+    case Common::ETaskCategory::Level:    return levelCache.DescribeForLog(task);
+    default:                              return {"-", "-", "-"};
+    }
 }
 
 void PlayerInfo::ApplyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream, std::vector<Core::DbCommand>& commands)

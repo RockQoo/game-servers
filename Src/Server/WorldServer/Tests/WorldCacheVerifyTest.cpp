@@ -228,3 +228,85 @@ TEST(WorldCacheVerifyTest, PlayerInfoDropsWholeStreamOnOneBadTask)
     stream.tasks = {GoldRecord(10, 0), unknownCategory};
     EXPECT_FALSE(player.VerifyUnitOfWork(stream)) << "모르는 카테고리";
 }
+
+// World Verify 거절은 버그 신호라(리뷰 C1-02, 2026-12-07 결정) 스트림을 버리는 Error 한 줄에 Reason 과 태스크 New·Prev·캐시 값이 같이 찍힌다.
+// 로그는 콘솔(std::cout)로 나가므로 그 출력을 잡아 그 줄 하나를 본다.
+namespace
+{
+    // stream 을 VerifyUnitOfWork 에 넣고 "스트림 전체를 버린다" 줄 하나를 돌려준다(없으면 빈 글).
+    [[nodiscard]] std::string RejectLine(const PlayerInfo& player, const Common::Z2WUnitOfWorkStream& stream)
+    {
+        ::testing::internal::CaptureStdout();
+        const bool accepted = player.VerifyUnitOfWork(stream);
+        const auto output = ::testing::internal::GetCapturedStdout();
+        EXPECT_FALSE(accepted);
+
+        std::istringstream lines(output);
+        std::string line;
+        while (std::getline(lines, line))
+        {
+            if (line.find("스트림 전체를 버린다") != std::string::npos)
+            {
+                return line;
+            }
+        }
+        return {};
+    }
+}
+
+TEST(WorldCacheVerifyTest, RejectLogCarriesReasonPrevAndCachedValues)
+{
+    PlayerInfo player(Core::SessionId{1}, nullptr);
+    player.SetPlayerId(kPlayerId);
+    std::vector<Core::DbCommand> commands;
+    player.currencyCache.Apply(GoldRecord(250, 0), kPlayerId, commands);   // 캐시 골드 250
+
+    // 재화: Prev 150 ≠ 캐시 250.
+    {
+        const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 41, .tasks = {GoldRecord(100, 150)}});
+        ASSERT_FALSE(line.empty());
+        EXPECT_NE(line.find("[ERROR]"), std::string::npos) << line;
+        EXPECT_NE(line.find("RequestId : 41"), std::string::npos) << line;
+        EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << line;
+        EXPECT_NE(line.find("New : type=1 amount=100"), std::string::npos) << line;
+        EXPECT_NE(line.find("Prev : type=1 amount=150"), std::string::npos) << line;
+        EXPECT_NE(line.find("Cached : type=1 amount=250"), std::string::npos) << line;
+    }
+
+    // 레벨: Prev 1레벨 경험치 5 ≠ 캐시 시작 값(1레벨 0).
+    {
+        const auto level = Record(Common::LevelUpdateTask(Common::LevelInfo{.level = 1, .exp = 9}, Common::LevelInfo{.level = 1, .exp = 5}));
+        const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 42, .tasks = {level}});
+        EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << line;
+        EXPECT_NE(line.find("Prev : level=1 exp=5"), std::string::npos) << line;
+        EXPECT_NE(line.find("Cached : level=1 exp=0"), std::string::npos) << line;
+    }
+
+    // 묶음 개수: 캐시에 없는 묶음.
+    {
+        const auto count = Record(Common::ItemCountTask(Common::ItemInfo{Common::ItemId{99}, EItemType::Fur, 3},
+                                                        Common::ItemInfo{Common::ItemId{99}, EItemType::Fur, 2}));
+        const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 43, .tasks = {count}});
+        EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << line;
+        EXPECT_NE(line.find(std::format("Prev : itemId=99 type={} count=2", std::to_underlying(EItemType::Fur))), std::string::npos) << line;
+        EXPECT_NE(line.find("Cached : itemId=99 없음"), std::string::npos) << line;
+    }
+
+    // 우편 추가: Prev 가 빈 값이 아님(같은 우편). 제목·본문은 바이트 수만.
+    {
+        const auto mail = SampleMail(13);
+        const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 44, .tasks = {Record(Common::MailAddTask(mail, mail))}});
+        EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << line;
+        EXPECT_NE(line.find("Prev : mailId=13 titleBytes=5 bodyBytes=4 sendUt=1000 endUt=2000"), std::string::npos) << line;
+        EXPECT_NE(line.find("Cached : mailId=13 없음"), std::string::npos) << line;
+    }
+
+    // 본문을 못 읽은 거절은 값 자리가 "-" 다(Reason 이 Malformed).
+    {
+        auto trailing = GoldRecord(10, 250);
+        trailing.payload.push_back(byte{0});
+        const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 45, .tasks = {trailing}});
+        EXPECT_NE(line.find("Reason : Malformed"), std::string::npos) << line;
+        EXPECT_NE(line.find("Prev : -"), std::string::npos) << line;
+    }
+}

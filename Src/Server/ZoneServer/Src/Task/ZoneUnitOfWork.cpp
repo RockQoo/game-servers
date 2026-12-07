@@ -33,16 +33,35 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
         // **태스크 바이트는 성공 판정 앞에서 만든다**(3차 리뷰 C1-01). 하나라도 못 만들면 실패로 바꿔 아래 롤백 경로를 그대로 탄다 --
         // 존 메모리·클라이언트·World 가 함께 "없던 일"이 된다. 성공으로 커밋한 뒤 일부만 빠뜨리면 World 가 스트림 전체를 버려 다시
         // 로그인할 때까지 존과 World 가 갈린다.
+        // 바이트를 만드는 중 예외(bad_alloc 등)도 같은 실패다(리뷰 C1-01, 2026-12-07) -- 바깥 catch 로 가면 롤백 없이 끝나
+        // 존 메모리에만 변경이 남는다. 여기서 잡아 TaskWriteFailed 로 바꾸고 아래 롤백 경로를 탄다.
         std::vector<Common::TaskRecord> records;
         if (!HasError() && !IsEmpty())
         {
-            if (auto made = MakeTaskRecords())
+            try
             {
-                records = std::move(*made);
+                if (auto made = MakeTaskRecords())
+                {
+                    records = std::move(*made);
+                }
+                else
+                {
+                    SetError(made.error());
+                }
             }
-            else
+            catch (const std::exception& ex)
             {
-                SetError(made.error());
+                records.clear();
+                LOG.Error(ELogCategory::Zone, "태스크 바이트 만드는 중 예외 -- 작업 단위를 롤백한다")
+                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
+                SetError(EErrorCode::TaskWriteFailed);
+            }
+            catch (...)
+            {
+                records.clear();
+                LOG.Error(ELogCategory::Zone, "태스크 바이트 만드는 중 알 수 없는 예외 -- 작업 단위를 롤백한다")
+                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
+                SetError(EErrorCode::TaskWriteFailed);
             }
         }
 
@@ -102,6 +121,11 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
 
 std::expected<std::vector<Common::TaskRecord>, EErrorCode> ZoneUnitOfWork::MakeTaskRecords() const
 {
+    if (s_beforeMakeTaskRecordsForTest != nullptr)
+    {
+        s_beforeMakeTaskRecordsForTest();
+    }
+
     std::vector<Common::TaskRecord> records;
     records.reserve(Tasks().size());
 

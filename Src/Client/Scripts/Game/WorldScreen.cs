@@ -1228,7 +1228,9 @@ public partial class WorldScreen : Node, IPacketScreen
         aoi_.Follow(float.IsNaN(serverX_) ? x_ : serverX_, float.IsNaN(serverY_) ? y_ : serverY_);
         combat_.Follow(mine_.Position);
         UpdateCamera(dt);
-        hud_.Refresh(x_, y_, serverX_, serverY_, rttMs_, others_.Count, tour_);
+        // 시야 안 유닛 수: 내 존 플레이어·몬스터, 룻, 경계 너머(고스트)를 따로 센다(전에는 다 합쳐 "같은 존 플레이어"로 보였다).
+        var sight = SightCounts.Count(others_.Values.Select(other => (other.Kind, other.Zone)), loots_.Count, zoneId_);
+        hud_.Refresh(x_, y_, serverX_, serverY_, rttMs_, sight, tour_);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -1610,6 +1612,9 @@ public partial class WorldScreen : Node, IPacketScreen
         public int Hp { get; private set; }
         public int MaxHp { get; private set; }
 
+        /// <summary>지금 있는 존(<see cref="SetZone"/>). 내 존과 다르면 옆 존이 넘겨 준 고스트다.</summary>
+        public uint Zone { get; private set; }
+
         private string zoneTag_ = string.Empty;
         private string levelTag_ = string.Empty;
 
@@ -1627,6 +1632,7 @@ public partial class WorldScreen : Node, IPacketScreen
         /// <summary>내 존이 아닌 곳(경계 너머, 서버의 고스트)에 있으면 이름 앞에 그 존 번호를 붙인다.</summary>
         public void SetZone(uint zone, uint myZone)
         {
+            Zone = zone;
             var tag = zone == myZone ? string.Empty : $"[존 {zone}] ";
             if (tag != zoneTag_)
             {

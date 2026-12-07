@@ -19,6 +19,10 @@ public:
     // 태스크(LevelUpdate, 본문 = LevelInfo New + Prev)의 Prev(이전 레벨·경험치)가 이 캐시와 같은지 본다. 규약은 CurrencyCache::Verify 와 같다.
     [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
+    // Verify 가 Mismatch 로 거절한 태스크의 New·Prev 와 이 캐시의 같은 자리 값(로그용, PlayerInfo::VerifyUnitOfWork 의 Error 한 줄).
+    // 본문을 못 읽으면 세 값 모두 "읽기 실패".
+    [[nodiscard]] Common::TaskVerifyValues DescribeForLog(const Common::TaskRecord& task) const;
+
     // 새 값으로 덮고 usp_players_level_update 를 commands 에 적는다(세부 태스크는 Updated 하나뿐이다).
     void Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands);
 

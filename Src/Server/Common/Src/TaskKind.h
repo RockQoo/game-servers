@@ -175,6 +175,16 @@ namespace Common
         return "Unknown";
     }
 
+    // World 캐시 Verify 가 Mismatch 로 거절한 태스크의 값(로그용 글). **World Verify 거절은 일어나면 안 되는 일(버그 신호)** 이라
+    // 그 Error 한 줄만으로 원인을 쫓을 수 있게 태스크 New·Prev 와 캐시의 같은 자리 값을 같이 싣는다(리뷰 C1-02, 2026-12-07).
+    // 캐시마다 DescribeForLog 가 만든다. 우편 제목·본문은 글 대신 바이트 수만 싣는다(로그 한 줄이 길어지지 않게).
+    struct TaskVerifyValues
+    {
+        std::string next;
+        std::string prev;
+        std::string cached;
+    };
+
     // ReadTask 실패 → Verify 결과. 캐시는 세부 종류로 분기한 뒤 읽으므로 KindMismatch 는 "그 캐시가 모르는 세부 종류"다
     // (세부 종류가 하나뿐인 재화·레벨 캐시는 분기 없이 바로 읽는다).
     [[nodiscard]] constexpr ETaskVerifyResult ToVerifyResult(const ETaskReadError error) noexcept

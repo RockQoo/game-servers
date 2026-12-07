@@ -78,6 +78,43 @@ Common::ETaskVerifyResult MailCache::Verify(const Common::TaskRecord& task) cons
     }
 }
 
+Common::TaskVerifyValues MailCache::DescribeForLog(const Common::TaskRecord& task) const
+{
+    // 제목·본문은 글 대신 바이트 수만 적는다(로그 한 줄이 길어지지 않게, Common::TaskVerifyValues 주석).
+    const auto describe = [](const Common::MailInfo& info) {
+        return info.IsValid() ? std::format("mailId={} titleBytes={} bodyBytes={} sendUt={} endUt={}", info.mailId.Value(),
+                                            info.title.size(), info.body.size(), info.sendUt, info.endUt)
+                              : std::string("없음");
+    };
+    const auto describeCached = [&](const Common::MailId mailId) {
+        const auto it = _mails.find(mailId);
+        return it != _mails.end() ? describe(it->second) : std::format("mailId={} 없음", mailId.Value());
+    };
+
+    // Verify 와 같은 자리를 본다: 추가는 New 의 mailId(캐시에 없어야 한다), 삭제는 Prev 의 mailId(캐시와 같아야 한다).
+    switch (static_cast<Common::ETaskType>(task.kind))
+    {
+    case Common::ETaskType::MailAdd:
+        if (const auto mail = Common::ReadTask<Common::MailAddTask>(task))
+        {
+            return {describe(mail->New()), describe(mail->Prev()), describeCached(mail->New().mailId)};
+        }
+        break;
+
+    case Common::ETaskType::MailDel:
+        if (const auto mail = Common::ReadTask<Common::MailDelTask>(task))
+        {
+            return {describe(mail->New()), describe(mail->Prev()), describeCached(mail->Prev().mailId)};
+        }
+        break;
+
+    default:
+        break;
+    }
+
+    return {"읽기 실패", "읽기 실패", "읽기 실패"};
+}
+
 void MailCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
 {
     switch (static_cast<Common::ETaskType>(task.kind))

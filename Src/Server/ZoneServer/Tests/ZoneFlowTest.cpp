@@ -324,6 +324,37 @@ namespace
         EXPECT_TRUE(result.tasks.empty());
     }
 
+    // 리뷰 C1-01(2026-12-07):태스크 바이트를 만드는 중 예외(bad_alloc 등)가 나도 위와 같은 롤백 경로를 탄다 -- 전에는 소멸자 바깥 catch 가
+    // 로그만 남기고 끝나 골드 차감이 메모리에 남고(World·클라이언트는 모름) 클라이언트는 결과를 받지 못했다.
+    TEST_F(ZoneFlowTest, TaskWriteExceptionRollsBackTheWholeUnitOfWork)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        // 주입점은 프로세스 전역이라 이 테스트가 끝나면 반드시 되돌린다.
+        struct HookGuard
+        {
+            HookGuard() { ZoneUnitOfWork::s_beforeMakeTaskRecordsForTest = [] { throw std::bad_alloc(); }; }
+            ~HookGuard() { ZoneUnitOfWork::s_beforeMakeTaskRecordsForTest = nullptr; }
+        };
+        {
+            const HookGuard hook;
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+        }
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250) << "골드 차감을 되돌린다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty()) << "World 로는 아무것도 가지 않는다";
+        const auto results = EventsFor(1, PacketId::Z2CTaskResult);
+        ASSERT_EQ(results.size(), 1u) << "클라이언트는 오류 결과를 받는다";
+        const auto result = results[0].As<Common::Z2CTaskResult>();
+        EXPECT_EQ(result.errorCode, static_cast<int32_t>(EErrorCode::TaskWriteFailed));
+        EXPECT_TRUE(result.tasks.empty());
+    }
+
     // ── 2. 처치 즉시 지급(Docs/farming.html) ──────────────────────────────────────
     // TICK 이 모은 처치 룻(Zone::TakeKillLoots)을 제품의 BASIC 처리기에 EZoneMsg::KillLoot 로 넣는다(TickProcessor 가 하는 일).
     // 처치자 BASIC 이 줍기와 같은 길(PlayerLoot::TakeLoot)로 넣고, 룻 하나 = UoW 하나 = World 스트림 하나다(리뷰 R2·C1-02).

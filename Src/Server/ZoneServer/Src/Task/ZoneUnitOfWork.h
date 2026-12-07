@@ -16,7 +16,7 @@
 //           (Z2CTaskResult) 나간다. 클라이언트는 같은 태스크 목록을 자기 메모리에 적용하므로
 //           서버와 상태가 어긋나지 않는다.
 //   실패 -> 이미 반영된 메모리 변경을 역순으로 되돌리고, 클라이언트에는 에러 코드만 간다
-//           (태스크를 바이트로 못 만든 것도 실패다 -- TaskWriteFailed, MakeTaskRecords)
+//           (태스크를 바이트로 못 만든 것도, 만드는 중 예외가 난 것도 실패다 -- TaskWriteFailed, MakeTaskRecords)
 //           (요청 없이 서버가 연 작업 -- 요청 번호 0 -- 은 되돌리기만 하고 아무것도 보내지 않는다).
 //
 // **주인은 Unit 이고 포인터로 든다.** 되돌리는 방법을 아는 것은 모델을 가진 파생
@@ -64,6 +64,10 @@ public:
     // 존 이동이나 퇴장이 시작된 뒤라 변경하면 안 된다(Unit::LockContentShared 주석).
     // 요청 처리는 ZoneTransferInProgress 로 거절하고, 틱의 변경은 건너뛴다.
     [[nodiscard]] bool IsFrozen() const noexcept { return _frozen; }
+
+    // **테스트 전용 주입점.** MakeTaskRecords 맨 앞에서 부른다 -- 바이트를 만드는 중 예외(bad_alloc 등)가 나도
+    // 롤백 경로를 타는지 보는 테스트(ZoneFlowTest)가 던지는 함수를 넣는다. 제품 코드는 건드리지 않는다(nullptr).
+    static inline void (*s_beforeMakeTaskRecordsForTest)() = nullptr;
 
 private:
     // 성공 판정 바로 앞에서 부른다(이미 실패면 되돌리므로 내보낼 것이 없다).

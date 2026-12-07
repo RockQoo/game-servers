@@ -26,6 +26,10 @@ public:
     // 본문을 못 읽음 Malformed, 모르는 세부 종류 UnknownKind, 캐시와 어긋남 Mismatch(Common::ETaskVerifyResult).
     [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
+    // Verify 가 Mismatch 로 거절한 태스크의 New·Prev 와 이 캐시의 같은 자리 값(로그용, PlayerInfo::VerifyUnitOfWork 의 Error 한 줄).
+    // 본문을 못 읽으면 세 값 모두 "읽기 실패".
+    [[nodiscard]] Common::TaskVerifyValues DescribeForLog(const Common::TaskRecord& task) const;
+
     // 존이 올린 태스크 하나를 메모리와 DB 양쪽에 반영한다. **메모리가 먼저**다
     // (PlayerInfo::ApplyUnitOfWork 주석).
     void Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands);

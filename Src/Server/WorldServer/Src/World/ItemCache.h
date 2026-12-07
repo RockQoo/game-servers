@@ -20,6 +20,10 @@ public:
     // 없었다"), 개수 변경은 Prev 가 캐시의 그 묶음과 같은 개수·종류다(New 와 같은 묶음이어야 한다). 반영하지 않는다(PlayerInfo::VerifyUnitOfWork 의 두 패스).
     [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
+    // Verify 가 Mismatch 로 거절한 태스크의 New·Prev 와 이 캐시의 같은 자리 값(로그용, PlayerInfo::VerifyUnitOfWork 의 Error 한 줄).
+    // 본문을 못 읽으면 세 값 모두 "읽기 실패".
+    [[nodiscard]] Common::TaskVerifyValues DescribeForLog(const Common::TaskRecord& task) const;
+
     void Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands);
 
     void OutEnterZone(Common::W2ZEnterZone& packet) const;

@@ -18,6 +18,10 @@ public:
     // 어긋난 것이다. 규약은 MailCache::Verify 와 같다.
     [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
+    // Verify 가 Mismatch 로 거절한 태스크의 New·Prev 와 이 캐시의 같은 자리 값(로그용, PlayerInfo::VerifyUnitOfWork 의 Error 한 줄).
+    // 본문을 못 읽으면 세 값 모두 "읽기 실패".
+    [[nodiscard]] Common::TaskVerifyValues DescribeForLog(const Common::TaskRecord& task) const;
+
     // **세부 태스크가 없다** -- 재화 변경은 "새 값으로 덮는다" 하나뿐이다.
     void Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands);
 

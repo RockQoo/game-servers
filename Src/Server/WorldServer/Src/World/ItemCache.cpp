@@ -63,6 +63,41 @@ Common::ETaskVerifyResult ItemCache::Verify(const Common::TaskRecord& task) cons
     }
 }
 
+Common::TaskVerifyValues ItemCache::DescribeForLog(const Common::TaskRecord& task) const
+{
+    const auto describe = [](const Common::ItemInfo& info) {
+        return info.IsValid() ? std::format("itemId={} type={} count={}", info.itemId.Value(), std::to_underlying(info.itemType), info.count)
+                              : std::string("없음");
+    };
+    const auto describeCached = [&](const Common::ItemId itemId) {
+        const auto it = _items.find(itemId);
+        return it != _items.end() ? describe(it->second) : std::format("itemId={} 없음", itemId.Value());
+    };
+
+    // Verify 와 같은 자리를 본다: 새 묶음은 New 의 itemId(캐시에 없어야 한다), 개수 변경은 Prev 의 itemId(캐시와 같아야 한다).
+    switch (static_cast<Common::ETaskType>(task.kind))
+    {
+    case Common::ETaskType::ItemAdd:
+        if (const auto item = Common::ReadTask<Common::ItemAddTask>(task))
+        {
+            return {describe(item->New()), describe(item->Prev()), describeCached(item->New().itemId)};
+        }
+        break;
+
+    case Common::ETaskType::ItemCount:
+        if (const auto item = Common::ReadTask<Common::ItemCountTask>(task))
+        {
+            return {describe(item->New()), describe(item->Prev()), describeCached(item->Prev().itemId)};
+        }
+        break;
+
+    default:
+        break;
+    }
+
+    return {"읽기 실패", "읽기 실패", "읽기 실패"};
+}
+
 void ItemCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
 {
     switch (static_cast<Common::ETaskType>(task.kind))

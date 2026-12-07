@@ -182,6 +182,7 @@ struct PlayerInfo
     // 반영을 시작하기 전에 답이 나와야 해서 Apply 와 두 패스로 갈린다.
     // 그래서 태스크 본문(Common::ReadTask)을 Verify 와 Apply 에서 한 번씩, 두 번 읽는다(우편이면 문자열 할당도 두 번).
     // 감수한 비용이다 -- 읽은 값을 넘기려면 캐시 함수 모양과 종류별 분기가 늘어난다. 측정에서 비용이 보이면 그때 고친다.
+    // 거절은 일어나면 안 되는 일(버그 신호)이라 Error 한 줄에 Reason 과 함께 태스크 New·Prev·캐시 값을 싣는다(Mismatch 일 때, DescribeForLog).
     [[nodiscard]] bool VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) const;
 
     // 존이 올린 UnitOfWork 하나를 **이 객체(메모리)와 DB 양쪽에** 반영한다.
@@ -201,6 +202,9 @@ struct PlayerInfo
 private:
     // usp_players_load 의 ④ 집합(직업). LoadFrom 이 마지막에 부른다.
     [[nodiscard]] bool LoadClassFrom(const Core::DbResultSet& rows);
+
+    // Mismatch 로 거절한 태스크의 New·Prev·캐시 값(VerifyUnitOfWork 의 Error 한 줄용). 카테고리로 그 캐시의 DescribeForLog 를 부른다.
+    [[nodiscard]] Common::TaskVerifyValues DescribeForLog(const Common::TaskRecord& task) const;
 
     std::atomic<Common::PlayerId::ValueType> _playerId{};
     std::atomic<uint64_t> _zoneKey{};

@@ -58,7 +58,7 @@ public partial class Hud : CanvasLayer
 
     public void CountSent() => sent_++;
 
-    public void Refresh(float x, float y, float serverX, float serverY, double rttMs, int othersInZone, bool tour)
+    public void Refresh(float x, float y, float serverX, float serverY, double rttMs, SightCounts sight, bool tour)
     {
         var zoneId = world_.ZoneId;
         zone_.Text = $"존 {zoneId}";
@@ -66,7 +66,7 @@ public partial class Hud : CanvasLayer
         position_.Text = $"내 좌표     {x,6:F1}, {y,6:F1}";
         server_.Text = float.IsNaN(serverX) ? "서버 확인   (기다리는 중)" : $"서버 확인   {serverX,6:F1}, {serverY,6:F1}";
         network_.Text = $"왕복 {(rttMs < 0 ? "-" : $"{rttMs:F1} ms")}  ·  받음 {received_}  ·  보냄 {sent_}";
-        others_.Text = $"같은 존 플레이어 {othersInZone}명";
+        others_.Text = sight.ToHudText();
         minimap_.QueueRedraw();
     }
 

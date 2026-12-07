@@ -43,6 +43,25 @@ Common::ETaskVerifyResult CurrencyCache::Verify(const Common::TaskRecord& task) 
     return cachedValue == currency->Prev().amount ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
 }
 
+Common::TaskVerifyValues CurrencyCache::DescribeForLog(const Common::TaskRecord& task) const
+{
+    const auto currency = Common::ReadTask<Common::CurrencyUpdateTask>(task);
+    if (!currency)
+    {
+        return {"읽기 실패", "읽기 실패", "읽기 실패"};
+    }
+
+    const auto describe = [](const Common::CurrencyInfo& info) {
+        return std::format("type={} amount={}", std::to_underlying(info.type), info.amount);
+    };
+
+    // Verify 와 같은 자리(Prev 의 종류)를 본다. 없는 종류는 Verify 가 0으로 보므로 그렇게 적는다.
+    const auto it = _currencies.find(currency->Prev().type);
+    auto cached = it != _currencies.end() ? std::format("type={} amount={}", std::to_underlying(it->first), it->second)
+                                          : std::format("type={} 없음(0으로 봄)", std::to_underlying(currency->Prev().type));
+    return {describe(currency->New()), describe(currency->Prev()), std::move(cached)};
+}
+
 void CurrencyCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
 {
     const auto currency = Common::ReadTask<Common::CurrencyUpdateTask>(task);
