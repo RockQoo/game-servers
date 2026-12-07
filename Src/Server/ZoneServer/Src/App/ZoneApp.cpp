@@ -113,7 +113,7 @@ void ZoneApp::InitProducers()
         target.basic = basicProducer->AddProcessor(std::make_unique<ZoneProcessor>(runtime.zone));
         target.tick = tickProducer->AddProcessor(std::make_unique<TickProcessor>(runtime.zone));
         target.broadcast = broadcastProducer->AddProcessor(
-            std::make_unique<BroadcastProcessor>(def.zoneId, *runtime.worldLink));
+            std::make_unique<BroadcastProcessor>(def.zoneId, *runtime.worldLink, _config.maxBodyBytes));
 
         // 주인은 서수에서 파생시킨다 -- 어디에도 저장하지 않으므로 갈릴 자리가 없다.
         target.tickOwner = ZoneTickOwner(ordinal);
@@ -156,7 +156,8 @@ void ZoneApp::Run()
     // 받는 쪽이 존을 찾는 표를 들 필요가 없다.
     for (auto& runtime : _zones)
     {
-        _network.AddConnector(_config.worldHost, _config.worldPort, *runtime.handler);
+        _network.AddConnector(_config.worldHost, _config.worldPort, *runtime.handler,
+                              Core::PacketLimits{.maxReceiveBody = _config.maxBodyBytes, .maxSendBody = _config.maxBodyBytes});
     }
     _network.Start();
 

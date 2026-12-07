@@ -16,20 +16,22 @@ namespace Core
         Stop();
     }
 
-    void Service::AddListener(const std::string& bindAddress, const uint16_t port, IPacketHandler& handler)
+    void Service::AddListener(const std::string& bindAddress, const uint16_t port, IPacketHandler& handler,
+                              const PacketLimits limits)
     {
         // **listen 소켓은 항상 0번 워커에 둔다.** accept 자체는 가벼워 한 스레드로 충분하고,
         // 실제 부하가 걸리는 세션은 Listener 가 풀에서 라운드로빈으로 나눠 붙인다.
-        _listeners.push_back(std::make_shared<Listener>(_ioPool.At(0), _ioPool, bindAddress, port, handler,
+        _listeners.push_back(std::make_shared<Listener>(_ioPool.At(0), _ioPool, bindAddress, port, handler, limits,
                                                           _sessionTracker));
     }
 
-    void Service::AddConnector(std::string host, const uint16_t port, IPacketHandler& handler)
+    void Service::AddConnector(std::string host, const uint16_t port, IPacketHandler& handler,
+                               const PacketLimits limits)
     {
         // **연결마다 다음 워커를 고른다.** Connector 가 만든 세션은 이 워커에 묶여 링크의 송수신이
         // 통째로 이 스레드에서 돈다. 0번에 고정하면 Zone 처럼 링크를 여러 개 여는 프로세스에서
         // 모든 링크가 I/O 스레드 하나에 몰린다.
-        _connectors.push_back(std::make_shared<Connector>(_ioPool.Next(), std::move(host), port, handler,
+        _connectors.push_back(std::make_shared<Connector>(_ioPool.Next(), std::move(host), port, handler, limits,
                                                             _sessionTracker));
     }
 

@@ -3,6 +3,7 @@
 #include "App/ZoneDef.h"
 
 #include "Server/Core/Src/Pipeline/Types.h"
+#include "Server/Common/Gen/Limit.h"
 
 struct ZoneConfig
 {
@@ -14,6 +15,10 @@ struct ZoneConfig
 
     // 소켓 I/O 전용 스레드. 게임 로직을 하지 않고 바이트만 옮긴다.
     size_t ioThreadCount{2};
+
+    // 프레임 본문 상한(바이트, packet.max_body_bytes). World 링크 양방향과 팬아웃 프레임(BroadcastProcessor)에 쓴다.
+    // 최소 Common::kMaxFrameBodyBytes(ZoneConfig.cpp 주석).
+    uint32_t maxBodyBytes{static_cast<uint32_t>(Common::kMaxFrameBodyBytes)};
 
     // ── 레인 크기 ─────────────────────────────────────────────────────────────
     // 레인마다 크기를 정하는 기준이 다르다. 근거는 Src/Server/Config/zone.cfg 주석.

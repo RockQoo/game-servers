@@ -12,36 +12,56 @@ namespace
     using Core::BuildFrame;
     using Core::PacketHeader;
 
+    // 시험용 상한. 실제 값(64KB·1MB)은 서버 설정이 정하고 Core 는 숫자만 받는다.
+    constexpr uint32_t kLimit = 1024 * 1024;
+
     [[nodiscard]] std::vector<byte> Bytes(const std::string_view text)
     {
         const auto* const begin = reinterpret_cast<const byte*>(text.data());
         return {begin, begin + text.size()};
     }
 
+    // 헤더는 6바이트: [bodySize:4][id:2] 리틀 엔디안(C# GameLink·PacketFrame 과 같은 형식).
     TEST(BuildFrameTest, HeaderIsBodySizeThenIdLittleEndian)
     {
-        const auto frame = BuildFrame(uint16_t{0x0A0B}, Bytes("abc"));
+        static_assert(PacketHeader::HeaderSize() == 6);
+        const auto frame = BuildFrame(uint16_t{0x0A0B}, Bytes("abc"), kLimit);
         ASSERT_EQ(frame.size(), PacketHeader::HeaderSize() + 3);
         EXPECT_EQ(frame[0], byte{3});
         EXPECT_EQ(frame[1], byte{0});
-        EXPECT_EQ(frame[2], byte{0x0B});
-        EXPECT_EQ(frame[3], byte{0x0A});
-        EXPECT_EQ(frame[4], byte{'a'});
+        EXPECT_EQ(frame[2], byte{0});
+        EXPECT_EQ(frame[3], byte{0});
+        EXPECT_EQ(frame[4], byte{0x0B});
+        EXPECT_EQ(frame[5], byte{0x0A});
+        EXPECT_EQ(frame[6], byte{'a'});
+    }
+
+    // 길이가 uint16 을 넘어도(옛 헤더의 끝 65535) 네 바이트에 그대로 실린다.
+    TEST(BuildFrameTest, BodySizeAbove16BitsIsEncodedInFourBytes)
+    {
+        const std::vector<byte> body(0x012345);
+        const auto frame = BuildFrame(uint16_t{7}, body, kLimit);
+        ASSERT_EQ(frame.size(), PacketHeader::HeaderSize() + body.size());
+        EXPECT_EQ(frame[0], byte{0x45});
+        EXPECT_EQ(frame[1], byte{0x23});
+        EXPECT_EQ(frame[2], byte{0x01});
+        EXPECT_EQ(frame[3], byte{0x00});
     }
 
     TEST(BuildFrameTest, EmptyAndMaxBodyAreAllowed)
     {
-        EXPECT_EQ(BuildFrame(uint16_t{1}, {}).size(), PacketHeader::HeaderSize());
-        const std::vector<byte> max(PacketHeader::MaxBodySize());
-        EXPECT_EQ(BuildFrame(uint16_t{1}, max).size(), PacketHeader::HeaderSize() + PacketHeader::MaxBodySize());
+        EXPECT_EQ(BuildFrame(uint16_t{1}, {}, kLimit).size(), PacketHeader::HeaderSize());
+        const std::vector<byte> max(kLimit);
+        EXPECT_EQ(BuildFrame(uint16_t{1}, max, kLimit).size(), PacketHeader::HeaderSize() + kLimit);
     }
 
+    // 보내기 상한은 부르는 쪽이 준 값이다(연결마다 다르다). 한 바이트만 넘어도 던진다.
     TEST(BuildFrameTest, OversizedBodyThrows)
     {
-        const std::vector<byte> tooBig(size_t{PacketHeader::MaxBodySize()} + 1);
+        const std::vector<byte> tooBig(size_t{kLimit} + 1);
         try
         {
-            static_cast<void>(BuildFrame(uint16_t{1}, tooBig));
+            static_cast<void>(BuildFrame(uint16_t{1}, tooBig, kLimit));
             FAIL() << "예외가 나야 한다";
         }
         catch (const CoreException& ex)
@@ -57,21 +77,45 @@ namespace
 
     TEST(BuildFrameTest, EnumOverloadUsesUnderlyingValue)
     {
-        EXPECT_EQ(BuildFrame(ETestPacket::Ping, {}), BuildFrame(uint16_t{0x1234}, {}));
+        EXPECT_EQ(BuildFrame(ETestPacket::Ping, {}, kLimit), BuildFrame(uint16_t{0x1234}, {}, kLimit));
+    }
+
+    // 같은 본문도 상한이 작은 연결에선 거절된다(클라이언트가 보내는 64KB 와 서버끼리 1MB 처럼 연결마다 다른 값).
+    TEST(BuildFrameTest, LimitIsPerCall)
+    {
+        const std::vector<byte> body(70'000);
+        EXPECT_NO_THROW(static_cast<void>(BuildFrame(uint16_t{1}, body, 1024 * 1024)));
+        EXPECT_THROW(static_cast<void>(BuildFrame(uint16_t{1}, body, 64 * 1024)), CoreException);
+    }
+
+    // 미리 만든 프레임 덩어리 검사(Session::SendFrames 가 쓴다): 경계가 맞고 본문이 모두 상한 안일 때만 참.
+    TEST(FramesFitLimitTest, AcceptsAlignedFramesWithinTheLimit)
+    {
+        std::vector<byte> frames;
+        for (const size_t size : {size_t{0}, size_t{10}, size_t{100}})
+        {
+            const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(size), kLimit);
+            frames.insert(frames.end(), frame.begin(), frame.end());
+        }
+        EXPECT_TRUE(Core::FramesFitLimit(frames, 100));
+        EXPECT_TRUE(Core::FramesFitLimit({}, 100));
+        EXPECT_FALSE(Core::FramesFitLimit(frames, 99)) << "본문 하나가 상한을 넘는다";
+        EXPECT_FALSE(Core::FramesFitLimit(std::span(frames).first(frames.size() - 1), 100)) << "마지막 프레임이 잘렸다";
+        EXPECT_FALSE(Core::FramesFitLimit(std::span(frames).first(3), 100)) << "헤더가 잘렸다";
     }
 
     TEST(PacketBufferTest, ExtractsNothingUntilHeaderAndBodyArrive)
     {
-        PacketBuffer buffer;
-        const auto frame = BuildFrame(uint16_t{5}, Bytes("hello"));
+        PacketBuffer buffer(kLimit);
+        const auto frame = BuildFrame(uint16_t{5}, Bytes("hello"), kLimit);
         PacketHeader header{};
         std::vector<byte> payload;
 
-        buffer.Append(std::span(frame).first(2));  // 헤더 반
+        buffer.Append(std::span(frame).first(3));  // 헤더 반
         EXPECT_FALSE(buffer.TryExtract(header, payload));
-        buffer.Append(std::span(frame).subspan(2, 4));  // 헤더 나머지 + 본문 2바이트
+        buffer.Append(std::span(frame).subspan(3, 5));  // 헤더 나머지 + 본문 2바이트
         EXPECT_FALSE(buffer.TryExtract(header, payload));
-        buffer.Append(std::span(frame).subspan(6));
+        buffer.Append(std::span(frame).subspan(8));
         ASSERT_TRUE(buffer.TryExtract(header, payload));
 
         EXPECT_EQ(header.id, 5);
@@ -87,7 +131,7 @@ namespace
         for (uint16_t id = 0; id < 50; ++id)
         {
             const auto body = std::string(id * 3u, static_cast<char>('a' + id % 26));
-            const auto frame = BuildFrame(id, Bytes(body));
+            const auto frame = BuildFrame(id, Bytes(body), kLimit);
             stream.insert(stream.end(), frame.begin(), frame.end());
         }
 
@@ -100,7 +144,7 @@ namespace
             }
         };
 
-        PacketBuffer oneByOne;
+        PacketBuffer oneByOne(kLimit);
         std::vector<std::pair<uint16_t, size_t>> fromBytes;
         for (const auto b : stream)
         {
@@ -108,7 +152,7 @@ namespace
             drain(oneByOne, fromBytes);
         }
 
-        PacketBuffer coalesced;
+        PacketBuffer coalesced(kLimit);
         std::vector<std::pair<uint16_t, size_t>> fromChunk;
         coalesced.Append(stream);
         drain(coalesced, fromChunk);
@@ -124,9 +168,9 @@ namespace
     // 본문 크기가 상한을 넘는 헤더는 본문을 기다리지 않고 바로 끊는다(메모리를 무한히 쌓지 않는다).
     TEST(PacketBufferTest, OversizedHeaderThrowsImmediately)
     {
-        PacketBuffer buffer;
+        PacketBuffer buffer(kLimit);
         PacketHeader bad{};
-        bad.bodySize = PacketHeader::MaxBodySize() + 1;
+        bad.bodySize = kLimit + 1;
         bad.id = 1;
         buffer.Append(std::span(reinterpret_cast<const byte*>(&bad), sizeof(bad)));
 
@@ -135,10 +179,41 @@ namespace
         EXPECT_THROW(static_cast<void>(buffer.TryExtract(header, payload)), CoreException);
     }
 
+    // 상한은 버퍼마다다: 64KB 를 넘는 본문이 1MB 버퍼에선 나오고, 64KB 버퍼에선 헤더만 보고 던진다.
+    TEST(PacketBufferTest, LimitIsPerBuffer)
+    {
+        const std::vector<byte> body(64 * 1024 + 1, byte{0x5A});
+        const auto frame = BuildFrame(uint16_t{3}, body, kLimit);
+
+        PacketBuffer large(1024 * 1024);
+        large.Append(frame);
+        PacketHeader header{};
+        std::vector<byte> payload;
+        ASSERT_TRUE(large.TryExtract(header, payload));
+        EXPECT_EQ(header.bodySize, body.size());
+        EXPECT_EQ(payload, body);
+
+        PacketBuffer small(64 * 1024);
+        small.Append(std::span(frame).first(PacketHeader::HeaderSize()));
+        EXPECT_THROW(static_cast<void>(small.TryExtract(header, payload)), CoreException) << "본문이 오기 전에 헤더만으로 끊는다";
+    }
+
+    // 상한과 꼭 같은 본문은 받는다(경계 포함).
+    TEST(PacketBufferTest, BodyEqualToTheLimitIsAccepted)
+    {
+        constexpr uint32_t kSmall = 4096;
+        PacketBuffer buffer(kSmall);
+        buffer.Append(BuildFrame(uint16_t{1}, std::vector<byte>(kSmall), kSmall));
+        PacketHeader header{};
+        std::vector<byte> payload;
+        ASSERT_TRUE(buffer.TryExtract(header, payload));
+        EXPECT_EQ(payload.size(), kSmall);
+    }
+
     // 오래 쓰면서 앞부분을 당겨 오는(Compact) 경로를 많이 지나도 내용이 깨지지 않는다.
     TEST(PacketBufferTest, LongRunWithPartialFramesStaysConsistent)
     {
-        PacketBuffer buffer;
+        PacketBuffer buffer(kLimit);
         std::vector<byte> pending;
         uint32_t nextToSend = 0;
         uint32_t nextExpected = 0;
@@ -149,7 +224,7 @@ namespace
             {
                 std::array<byte, sizeof(uint32_t)> body{};
                 std::memcpy(body.data(), &nextToSend, sizeof(nextToSend));
-                const auto frame = BuildFrame(uint16_t{9}, body);
+                const auto frame = BuildFrame(uint16_t{9}, body, kLimit);
                 pending.insert(pending.end(), frame.begin(), frame.end());
                 ++nextToSend;
             }

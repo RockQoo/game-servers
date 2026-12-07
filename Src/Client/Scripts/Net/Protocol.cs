@@ -233,11 +233,8 @@ public ref struct PacketReader
 /// </summary>
 public static partial class Packets
 {
-    /// <summary><c>Packet::Header</c>: bodySize(2) + id(2).</summary>
-    public const int HeaderSize = 4;
-
-    /// <summary>서버 <c>Packet::Header::MaxBodySize()</c>와 같다(생성기 예산 검사·생성 바이트 테스트가 같은 값을 본다).</summary>
-    public const int MaxBodySize = 8192;
+    /// <summary>서버 <c>Core::PacketHeader</c>: bodySize(4) + id(2). 본문 상한은 방향마다 다르다(<see cref="MaxClientSendBodyBytes"/>·<see cref="MaxFrameBodyBytes"/>, Gen/Limit.cs).</summary>
+    public const int HeaderSize = 6;
 
     /// <summary>생성 패킷·구조체 하나를 바이트로. 크기를 먼저 재 한 번만 잡는다.</summary>
     public static byte[] ToBytes<T>(in T value) where T : struct, IPacketData<T>

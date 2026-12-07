@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Server/Common/Src/PacketId.h"
+#include "Server/Common/Gen/Limit.h"
 
 #include "Server/Core/Src/Network/IoWorker.h"
 #include "Server/Core/Src/Network/IPacketHandler.h"
@@ -52,7 +53,9 @@ namespace TestSupport
     public:
         [[nodiscard]] Core::Session::SPtr Make()
         {
-            return std::make_shared<Core::Session>(_worker, INVALID_SOCKET, ++_lastId, _handler, std::string{});
+            return std::make_shared<Core::Session>(_worker, INVALID_SOCKET, ++_lastId, _handler, std::string{},
+                                                   Core::PacketLimits{.maxReceiveBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes),
+                                                                    .maxSendBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes)});
         }
 
         // 지난번 Take 뒤로 그 세션에 보낸 프레임 전부(보낸 순서).

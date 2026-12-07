@@ -32,6 +32,10 @@ namespace TestSupport
         return true;
     }
 
+    // 시험 서버의 기본 본문 상한(받기·보내기 1MB). 상한을 시험하는 테스트만 다른 값을 준다.
+    inline constexpr uint32_t kTestBodyLimit = 1024 * 1024;
+    inline constexpr Core::PacketLimits kTestLimits{.maxReceiveBody = kTestBodyLimit, .maxSendBody = kTestBodyLimit};
+
     struct Frame
     {
         uint16_t id{};
@@ -113,7 +117,8 @@ namespace TestSupport
 
         [[nodiscard]] bool SendFrame(const uint16_t id, const std::span<const byte> payload) const
         {
-            return SendAll(Core::BuildFrame(id, payload));
+            // 시험 클라이언트는 상한 없이 만든다(서버가 받기 상한으로 끊는지를 보려고 일부러 큰 것도 보낸다).
+            return SendAll(Core::BuildFrame(id, payload, std::numeric_limits<uint32_t>::max()));
         }
 
         // n 바이트를 다 받거나 끊기면/시간이 지나면 false.

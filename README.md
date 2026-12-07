@@ -72,9 +72,9 @@ Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니�
 
 | 모듈 | 들어 있는 것 | 테스트 |
 |---|---|---|
-| `Network` | IOCP 서버·클라이언트. `IoWorker`(완료 포트 + 스레드), `Session`(수신·송신 묶기·닫힘), `Listener`(AcceptEx), `Connector`(ConnectEx, 재시도), `SessionManager` | 14 |
+| `Network` | IOCP 서버·클라이언트. `IoWorker`(완료 포트 + 스레드), `Session`(수신·송신 묶기·닫힘), `Listener`(AcceptEx), `Connector`(ConnectEx, 재시도), `SessionManager` | 16 |
 | `Pipeline` | 레인. `LaneSet`(스레드 하나 + 큐 하나를 N개), `ownerId` → 레인 배정(`LaneIndexOf`), `MessageProcessor`/`MessageProducer` | 8 |
-| `Packet` | `PacketHeader`·`PacketFramer`(스트림 자르기), `ByteWriter`/`ByteReader` + `SERIALIZE_FIELDS`(필드만 적으면 읽고 쓰기), `PacketDispatcher`(id → 핸들러, 문맥 구조체 전달) | 53 |
+| `Packet` | `PacketHeader`·`PacketFramer`(스트림 자르기), `ByteWriter`/`ByteReader` + `SERIALIZE_FIELDS`(필드만 적으면 읽고 쓰기), `PacketDispatcher`(id → 핸들러, 문맥 구조체 전달) | 58 |
 | `Task` | `UnitOfWork`(변경 Task 기록, 실패 시 역순 되돌리기), `ITask`, `PairedTask`(모든 Task 본문 = 값 구조체 New + Prev) | 8 |
 | `Db` | ODBC `DbConnectionPool`(풀이 커넥션 소유), `DbCommand`(저장 프로시저 호출·결과 집합), `DbException`(재시도 판단), `AutoSpCommands`(SP를 모았다가 스코프 끝에 DB 레인으로 한 번에 넘김) | 18 |
 | `Sync` | `RwLocked<T>`: 값과 `shared_mutex`를 묶어 잠그지 않고는 못 만지게 하는 래퍼 | 15 |
@@ -273,7 +273,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 | `Shared/Data` | 데이터 테이블 csv(존·몬스터·스폰·직업·기술·레벨). 서버와 클라이언트·봇이 같은 파일을 읽습니다 |
 | `Scripts` | 서버 실행·종료, 코드 생성(`codegen.ps1`), 기본 QA(`qa.ps1`), 교착 위험 잠금 모양 검사(`check-locks.mjs`) |
 | `Tools/StressBot` | 부하 봇(.NET 콘솔)과 벤치 스크립트 |
-| `Tools/CodeGen` | `Shared/Schema/*.yml` → C++·C# 코드 생성기(.NET 콘솔). 이름·값 중복, 타입 범위, 예약값, 목록·문자열 상한, 상한대로 채운 본문이 한 프레임(8KB)에 드는지, Task 종류마다 값 구조체가 있는지를 검사합니다. 패킷마다 같은 샘플을 두 언어로 직렬화해 바이트가 같은지 보는 테스트도 함께 생성합니다 |
+| `Tools/CodeGen` | `Shared/Schema/*.yml` → C++·C# 코드 생성기(.NET 콘솔). 이름·값 중복, 타입 범위, 예약값, 목록·문자열 상한, 상한대로 채운 본문이 한 프레임(클라이언트가 보내는 패킷 64KB, 나머지 1MB)에 드는지, Task 종류마다 값 구조체가 있는지를 검사합니다. 패킷마다 같은 샘플을 두 언어로 직렬화해 바이트가 같은지 보는 테스트도 함께 생성합니다 |
 | `Tools/ClientTests` | 클라이언트·봇 공용 코드 단위 테스트(MSTest) |
 | `Docs` | 성능과 문제 해결 기록(HTML) |
 | `.out` | 빌드 산출물(커밋하지 않음). 실행 파일·테스트·로그는 `.out\bin\x64\<구성>`, 중간 파일·vcpkg·.NET 도구 산출물도 여기 |
@@ -363,7 +363,7 @@ dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300
   다시 시도하지만, 그래도 실패하면 되돌리지 않고 Error 로그만 남깁니다.
 - **Windows 전용입니다.** 네트워크가 IOCP이고 비밀번호 해시가 Windows CNG를 씁니다. 네트워크는 `Src/Server/Core/Src/Network` 안에
   갇혀 있어 Linux로 옮기려면 이 폴더를 epoll로 다시 쓰면 됩니다.
-- **우편함 페이징이 없습니다.** 존에 들어갈 때 우편을 패킷 하나(8KB)에 담을 만큼만 최신순으로 싣습니다.
+- **우편함 페이징이 없습니다.** 존에 들어갈 때 우편을 패킷 하나(1MB)에 담을 만큼만 최신순으로 싣습니다.
 - **서버 간 링크를 다시 잇지 않고, 인증도 없습니다.** 기동 때 한 번 연결하고, World의 내부 포트는 루프백에만 엽니다.
 - **이동 검증이 최소한입니다.** 좌표가 유한한지와 요청 한 번의 거리(100)만 봅니다. 시간 기반 속도 검사는 없습니다.
 - **몬스터는 아직 경계 너머를 때리지 않습니다.** 플레이어는 경계 너머 고스트를 때릴 수 있지만(원래 존이 판정), 몬스터가 경계 너머 플레이어를 때리는 방향(보스 광역 포함)은 다음 단계입니다.

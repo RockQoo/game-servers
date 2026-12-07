@@ -181,7 +181,7 @@ public static partial class Validator
 
         csTopTypes.Remove("Packets");
         wire = WireModel.Build(files, Fail, (name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs), CheckDoc,
-            (name, where) => Claim(cppNames, name, where, "C++"), csTopTypes, csConstNames);
+            (name, where) => Claim(cppNames, name, where, "C++"), csTopTypes, csConstNames, constValues);
 
         // 데이터 테이블(3단계). 열 타입은 위 열거형·id, 범위는 위 상수를 가리킨다.
         var constFiles = new Dictionary<string, string>(StringComparer.Ordinal);

@@ -12,16 +12,21 @@ GatewayApp::GatewayApp(GatewayConfig config)
 
 void GatewayApp::Run()
 {
-    _network.AddConnector(_config.worldHost, _config.worldPort, _worldLinkHandler);
+    // 본문 상한: World 링크는 양방향 packet.max_body_bytes. 클라이언트 포트는 받기만 packet.max_client_body_bytes(클라이언트가 보내는 것),
+    // 보내기(서버 -> 클라이언트)는 packet.max_body_bytes 다 -- World 에서 받은 것을 봉투만 벗겨 넘기므로 같은 상한이어야 한다.
+    _network.AddConnector(_config.worldHost, _config.worldPort, _worldLinkHandler,
+                          Core::PacketLimits{.maxReceiveBody = _config.maxBodyBytes, .maxSendBody = _config.maxBodyBytes});
     // 클라이언트가 붙는 유일한 공개 포트라 모든 인터페이스에 연다.
-    _network.AddListener("0.0.0.0", _config.clientPort, _clientHandler);
+    _network.AddListener("0.0.0.0", _config.clientPort, _clientHandler,
+                         Core::PacketLimits{.maxReceiveBody = _config.maxClientBodyBytes, .maxSendBody = _config.maxBodyBytes});
     _network.Start();
 
     SetupSignalHandling();
 
     LOG.Info(ELogCategory::General, "GatewayServer 대기 시작")
         .KV("ClientPort", _config.clientPort)
-        .KV("WorldHost", _config.worldHost).KV("WorldPort", _config.worldPort);
+        .KV("WorldHost", _config.worldHost).KV("WorldPort", _config.worldPort)
+        .KV("MaxClientBodyBytes", _config.maxClientBodyBytes).KV("MaxBodyBytes", _config.maxBodyBytes);
 
     _network.Join();
 

@@ -34,10 +34,11 @@ namespace Core
     }
 
     Listener::Listener(IoWorker& acceptWorker, IoWorkerPool& sessionWorkers, const std::string& bindAddress,
-                       const uint16_t port, IPacketHandler& handler, SessionTracker& tracker)
+                       const uint16_t port, IPacketHandler& handler, const PacketLimits limits, SessionTracker& tracker)
         : _acceptWorker(acceptWorker)
         , _sessionWorkers(sessionWorkers)
         , _handler(handler)
+        , _limits(limits)
         , _tracker(tracker)
     {
         sockaddr_in address{};
@@ -204,7 +205,7 @@ namespace Core
         }
 
         const auto session = std::make_shared<Session>(sessionWorker, acceptSocket, _nextSessionId.fetch_add(1),
-                                                       _handler, FormatAddress(remoteAddress));
+                                                       _handler, FormatAddress(remoteAddress), _limits);
         if (!_tracker.Add(session))
         {
             return;   // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다

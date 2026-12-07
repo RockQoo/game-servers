@@ -1,4 +1,7 @@
-# expect: packet-budget.yml:25: 상한대로 꽉 채우면 16002바이트로 프레임 본문 예산 8174
+# expect: packet-budget.yml:37: 상한대로 꽉 채우면 65530바이트로 클라이언트가 보내는 프레임 본문 예산 65518(= MaxClientSendBodyBytes 65536 - 봉투 18)
+# expect: packet-budget.yml:45: 상한대로 꽉 채우면 1572848바이트로 프레임 본문 예산 1048558(= MaxFrameBodyBytes 1048576 - 봉투 18)
+# limit.yml 이 없으면 기본값(64KB·1MB)으로 본다. 클라이언트가 보내는 패킷(C2 대역)은 64KB - 봉투, 나머지는 1MB - 봉투.
+# G2WA 는 64KB 를 넘지만 클라이언트가 보내지 않으므로 통과한다.
 enums:
   - name: PacketId
     cs: PacketId
@@ -21,8 +24,25 @@ enums:
     values:
       - { name: None, value: 0 }
       - { name: Big, value: 1 }
+structs:
+  - name: Chunk
+    cs: false
+    fields:
+      - { name: xs, type: list<int64>, max: 65535 }
 packets:
+  - name: C2ZB
+    cs: true
+    fields:
+      - { name: xs, type: list<int64>, max: 8189 }
   - name: C2ZA
     cs: true
     fields:
-      - { name: xs, type: list<int64>, max: 2000 }
+      - { name: xs, type: list<int64>, max: 8191 }
+  - name: G2WA
+    cs: false
+    fields:
+      - { name: xs, type: list<int64>, max: 65535 }
+  - name: G2WB
+    cs: false
+    fields:
+      - { name: chunks, type: list<Chunk>, max: 3 }

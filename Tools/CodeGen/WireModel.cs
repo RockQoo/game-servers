@@ -72,14 +72,29 @@ public sealed class StructInfo(StructDef def, string output, string relPath)
 /// <item>이름: 식별자·예약어, 언어마다 한 이름공간 안 중복(C++ Common, C# Packets 안 + 바깥 타입 이름 가림), 필드 이름 중복, 생성 멤버와 겹침</item>
 /// <item>패킷 id: PacketId 열거자인가, 한 id 를 두 패킷이 쓰는가, C# 패킷인데 그 id 가 C# 에 없는가</item>
 /// <item>타입: 모르는 타입, 뒤에 정의된 구조체(같은 파일), 파일끼리 순환, C# 패킷이 C# 에 없는 타입을 쓰는가, 목록의 목록·bool 목록·크기 0 원소</item>
-/// <item>크기: 목록 상한(1~65535, 개수가 uint16), 상한으로 정해지는 가장 긴 본문이 프레임 본문 상한(봉투 뺀 값)을 넘는가</item>
+/// <item>크기: 목록 상한(1~65535, 개수가 uint16), 상한으로 정해지는 가장 긴 본문이 프레임 본문 상한(봉투 뺀 값)을 넘는가
+/// -- 클라이언트가 보내는 패킷(PacketId 대역 이름이 C2 로 시작)은 <see cref="ClientSendLimitName"/>, 나머지는 <see cref="FrameLimitName"/></item>
 /// <item>태스크 본문(task.yml 열거자의 payload): 모르는 구조체, 값 0(None) 말고 빠짐, None 에 있음, 밑 타입 uint16, C# 은 csConsts 와 C# 구조체</item>
 /// </list>
 /// </summary>
 public sealed class WireModel
 {
-    /// <summary>서버 <c>Core::PacketHeader::MaxBodySize()</c>, 클라이언트 <c>Packets.MaxBodySize</c>. 두 쪽 생성 테스트 도우미가 이 값과 같은지 본다.</summary>
-    public const int MaxBodySize = 8192;
+    /// <summary>
+    /// 클라이언트가 보내는 본문 상한 상수 이름(limit.yml, C++ <c>Common::kMaxClientSendBodyBytes</c>, C# <c>Packets.MaxClientSendBodyBytes</c>).
+    /// 대역 이름이 C2 로 시작하는 PacketId(패킷 이름 앞 3글자 = 보내는 노드 2 받는 노드)를 쓰는 패킷의 예산이다.
+    /// </summary>
+    public const string ClientSendLimitName = "MaxClientSendBodyBytes";
+
+    /// <summary>그 밖의 프레임 본문 상한 상수 이름(limit.yml, C++ <c>Common::kMaxFrameBodyBytes</c>, C# <c>Packets.MaxFrameBodyBytes</c>).</summary>
+    public const string FrameLimitName = "MaxFrameBodyBytes";
+
+    /// <summary>
+    /// 위 상수가 읽은 yml 에 없을 때 쓰는 값(검사기 시험 사례처럼 limit.yml 없이 yml 하나만 돌릴 때). 실제 생성은 limit.yml 값을 쓴다.
+    /// 서버 설정(packet.max_client_body_bytes·packet.max_body_bytes)의 최소가 그 상수라, 여기서 통과한 패킷은 어느 설정에서도 끊기지 않는다.
+    /// </summary>
+    public const long DefaultClientSendBodyBytes = 65536;
+
+    public const long DefaultFrameBodyBytes = 1048576;
 
     /// <summary>가장 큰 봉투(사람 단위 봉투 playerId 8 + 세션 8 + 안쪽 id 2). 상한 계산은 이만큼 뺀 예산으로 본다.</summary>
     public const int MaxEnvelopeBytes = 18;
@@ -119,9 +134,10 @@ public sealed class WireModel
     /// <param name="claimCpp">C++ Common 이름공간에 이름 하나를 넣는다(겹치면 그쪽이 오류를 남긴다).</param>
     /// <param name="csTopTypes">C# GameClient.Net 바로 아래 타입 이름(열거형, 상수 클래스). Packets 안 타입이 이 이름을 가리면 손 코드가 깨진다.</param>
     /// <param name="csConstNames">C# "클래스.이름" 상수. Packets 안 타입 이름이 Packets 상수와 겹치면 안 된다.</param>
+    /// <param name="constValues">정수 상수 값(중립 이름 → 값). 패킷 예산 상수(<see cref="ClientSendLimitName"/>·<see cref="FrameLimitName"/>)를 여기서 읽는다.</param>
     public static WireModel Build(IReadOnlyList<SchemaFile> files, Failer fail, IdentChecker checkIdent, DocChecker checkDoc,
                                   Action<string, string> claimCpp, IReadOnlyDictionary<string, string> csTopTypes,
-                                  IReadOnlyDictionary<string, string> csConstNames)
+                                  IReadOnlyDictionary<string, string> csConstNames, IReadOnlyDictionary<string, long> constValues)
     {
         var model = new WireModel();
         foreach (var file in files)
@@ -216,10 +232,19 @@ public sealed class WireModel
 
         // 상한으로 정해지는 가장 긴 본문이 한 프레임에 들어가는가. 봉투는 가장 큰 것(사람 단위 18바이트)을 뺀다 -- 중계 홉이 다시 씌우는 봉투
         // 안에도 들어가야 한다. 상한 없는 문자열·바이트·목록이 있으면 계산하지 않는다(보내는 쪽이 예산을 본다, 예: FitSnapshotMails).
-        const int budget = MaxBodySize - MaxEnvelopeBytes;
-        foreach (var info in model.Structs.Values.Where(i => i.Def.IsPacket && i.MaxSize > budget))
+        // 클라이언트가 보내는 패킷은 Gateway 가 받는 상한(64KB)이 더 작아 그 값으로, 나머지는 프레임 상한(1MB)으로 본다.
+        var clientLimit = constValues.TryGetValue(ClientSendLimitName, out var clientValue) ? clientValue : DefaultClientSendBodyBytes;
+        var frameLimit = constValues.TryGetValue(FrameLimitName, out var frameValue) ? frameValue : DefaultFrameBodyBytes;
+        foreach (var info in model.Structs.Values.Where(i => i.Def.IsPacket && i.MaxSize is not null))
         {
-            fail(info.Def.Where, $"{info.Name}: 상한대로 꽉 채우면 {info.MaxSize}바이트로 프레임 본문 예산 {budget}(= {MaxBodySize} - 봉투 {MaxEnvelopeBytes})을 넘는다(max 를 줄인다)");
+            var fromClient = IsSentByClient(info.Def, packetId);
+            var (limit, limitName) = fromClient ? (clientLimit, ClientSendLimitName) : (frameLimit, FrameLimitName);
+            var budget = limit - MaxEnvelopeBytes;
+            if (info.MaxSize > budget)
+            {
+                var who = fromClient ? "클라이언트가 보내는 " : "";
+                fail(info.Def.Where, $"{info.Name}: 상한대로 꽉 채우면 {info.MaxSize}바이트로 {who}프레임 본문 예산 {budget}(= {limitName} {limit} - 봉투 {MaxEnvelopeBytes})을 넘는다(max 를 줄인다)");
+            }
         }
 
         return model;
@@ -297,6 +322,11 @@ public sealed class WireModel
             }
         }
     }
+
+    // 클라이언트가 보내는 패킷인가: 쓰는 PacketId 중 하나라도 대역 이름이 C2 로 시작한다(packet.yml 머리말 "이름 앞 3글자 = 보내는 노드 2 받는 노드").
+    private static bool IsSentByClient(StructDef def, EnumDef? packetId) =>
+        packetId is not null && def.Ids.Any(pair =>
+            packetId.Groups.FirstOrDefault(g => g.Values.Any(v => v.Name == pair.Name))?.Name?.StartsWith("C2", StringComparison.Ordinal) == true);
 
     private static void CheckPacketIds(StructDef def, EnumDef? packetId, Dictionary<string, string> usedIds, Failer fail,
                                        Action<string, string> claimCpp)

@@ -1,14 +1,11 @@
-using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net.Sockets;
 
 namespace GameClient.Net;
 
-/// <summary>받은 패킷 하나. 본문은 이 패킷 몫만 잘라 낸 복사본이다.</summary>
-public readonly record struct InboundPacket(PacketId Id, byte[] Body);
-
 /// <summary>
-/// GatewayServer와의 TCP 연결 하나. <c>[bodySize:2][id:2][본문]</c> 프레임을 풀어 큐에 넣는다.
+/// GatewayServer와의 TCP 연결 하나. <c>[bodySize:4][id:2][본문]</c> 프레임(<see cref="PacketFrame"/>·<see cref="FrameReader"/>)을 풀어 큐에 넣는다.
+/// 본문 상한은 보낼 때 <see cref="Packets.MaxClientSendBodyBytes"/>(64KB, Gateway 가 클라이언트에게서 받는 상한), 받을 때 <see cref="Packets.MaxFrameBodyBytes"/>(1MB).
 ///
 /// 수신 Task는 프레임만 자르고 게임 상태를 건드리지 않는다. 상태는 메인 스레드가 <see cref="TryDequeue"/>로
 /// 꺼내며 바꾸므로 화면 쪽 코드에는 잠금이 없다. 송신은 한 프레임을 배열 하나로 합쳐 한 번에 쓰고,
@@ -53,17 +50,14 @@ public sealed class GameLink : IDisposable
 
     public bool TryDequeue(out InboundPacket packet) => inbound_.TryDequeue(out packet);
 
+    /// <summary>보낸다. 본문이 64KB 를 넘으면 보내지 않는다(보냈다면 Gateway 가 연결을 끊는다).</summary>
     public void Send(PacketId id, byte[] body)
     {
-        if (!Connected || body.Length > Packets.MaxBodySize)
+        if (!Connected || PacketFrame.Build(id, body, Packets.MaxClientSendBodyBytes) is not { } frame)
         {
             return;
         }
 
-        var frame = new byte[Packets.HeaderSize + body.Length];
-        BinaryPrimitives.WriteUInt16LittleEndian(frame, (ushort)body.Length);
-        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(2), (ushort)id);
-        body.CopyTo(frame, Packets.HeaderSize);
         _ = SendFrameAsync(frame);
     }
 
@@ -92,46 +86,33 @@ public sealed class GameLink : IDisposable
 
     private async Task ReceiveLoopAsync()
     {
-        // TCP는 경계를 지키지 않는다. 받은 바이트를 쌓아 두고 "헤더가 다 왔나 → 본문이 다 왔나"를 매번 본다.
-        var buffer = new byte[Packets.HeaderSize + Packets.MaxBodySize + 8192];
-        var filled = 0;
+        // TCP는 경계를 지키지 않는다. 받은 바이트를 쌓아 두고 "헤더가 다 왔나 → 본문이 다 왔나"를 매번 본다(FrameReader).
+        // 버퍼는 작게 시작해 큰 프레임이 올 때만 그 크기까지 자란다(봇 수백 개가 연결마다 1MB 를 미리 잡지 않게).
+        var reader = new FrameReader(Packets.MaxFrameBodyBytes);
         try
         {
             while (!shutdown_.IsCancellationRequested)
             {
-                var read = await stream_!.ReadAsync(buffer.AsMemory(filled), shutdown_.Token);
+                var read = await stream_!.ReadAsync(reader.WritableMemory, shutdown_.Token);
                 if (read <= 0)
                 {
                     closedReason_ ??= "서버가 연결을 닫았습니다";
                     return;
                 }
 
-                filled += read;
-                var offset = 0;
-                while (filled - offset >= Packets.HeaderSize)
+                reader.Commit(read);
+                FrameReadResult result;
+                while ((result = reader.TryRead(out var packet)) == FrameReadResult.Packet)
                 {
-                    var bodySize = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(offset));
-                    var id = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(offset + 2));
-                    if (bodySize > Packets.MaxBodySize)
-                    {
-                        // 이 지점부터는 패킷 경계를 알 수 없다. 계속 읽어 봐야 쓰레기라 연결을 끝낸다.
-                        closedReason_ ??= $"본문 크기가 상한을 넘었습니다({bodySize}). 프레임이 깨졌습니다";
-                        return;
-                    }
-
-                    if (filled - offset < Packets.HeaderSize + bodySize)
-                    {
-                        break;
-                    }
-
-                    var body = buffer.AsSpan(offset + Packets.HeaderSize, bodySize).ToArray();
-                    inbound_.Enqueue(new InboundPacket((PacketId)id, body));
-                    offset += Packets.HeaderSize + bodySize;
+                    inbound_.Enqueue(packet);
                 }
 
-                // 남은 조각을 앞으로 당긴다. 버퍼가 최대 프레임보다 커서 다음 읽기 자리는 항상 남는다.
-                Buffer.BlockCopy(buffer, offset, buffer, 0, filled - offset);
-                filled -= offset;
+                if (result == FrameReadResult.TooLarge)
+                {
+                    // 이 지점부터는 패킷 경계를 알 수 없다. 계속 읽어 봐야 쓰레기라 연결을 끝낸다.
+                    closedReason_ ??= $"본문 크기가 상한({Packets.MaxFrameBodyBytes})을 넘었습니다. 프레임이 깨졌습니다";
+                    return;
+                }
             }
         }
         catch (OperationCanceledException)

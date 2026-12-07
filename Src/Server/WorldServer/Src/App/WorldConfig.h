@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Server/Core/Src/Pipeline/Types.h"
+#include "Server/Common/Gen/Limit.h"
 
 // 로그인 입력 상한(world.cfg login.max_name_bytes·login.max_name_chars·login.max_password_bytes). 설정(WorldConfig::login)이 채워
 // LoginProcessor 생성자에 넘긴다. **기본값은 여기에만 적는다**(테스트도 이 기본값으로 돈다).
@@ -29,6 +30,9 @@ struct WorldConfig
     std::string bindAddress{"127.0.0.1"};
 
     size_t ioThreadCount{2};
+
+    // 프레임 본문 상한(바이트, packet.max_body_bytes). Gateway·Zone 링크 양방향에 같은 값을 쓴다. 최소 Common::kMaxFrameBodyBytes(WorldConfig.cpp 주석).
+    uint32_t maxBodyBytes{static_cast<uint32_t>(Common::kMaxFrameBodyBytes)};
 
     // BASIC 레인의 스레드 수. 링크 수신과 Main/Login 프로세서가 이 스레드들을 **공유**하고,
     // 어느 스레드로 갈지는 메시지의 ownerId가 정한다(WorldApp::InitProducers 참고).

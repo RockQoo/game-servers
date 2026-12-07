@@ -5,8 +5,9 @@
 #include "Server/Core/Src/Packet/PacketFramer.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 
-BroadcastProcessor::BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink)
+BroadcastProcessor::BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink, const uint32_t maxSendBody)
     : _zoneId(zoneId)
+    , _maxSendBody(maxSendBody)
     , _worldLink(worldLink)
 {
 }
@@ -28,7 +29,8 @@ void BroadcastProcessor::OnFanout(const Core::OwnerId& /*owner*/, const FanoutBo
 
         try
         {
-            const auto frame = Core::BuildFrame(PacketId::Z2WRelay, relay);
+            // 링크 세션과 같은 상한으로 만든다 -- Session::SendFrames 가 같은 값으로 다시 보므로 여기서 걸러야 덩어리째 버려지지 않는다.
+            const auto frame = Core::BuildFrame(PacketId::Z2WRelay, relay, _maxSendBody);
             _outbox.insert(_outbox.end(), frame.begin(), frame.end());
         }
         catch (const std::exception& ex)

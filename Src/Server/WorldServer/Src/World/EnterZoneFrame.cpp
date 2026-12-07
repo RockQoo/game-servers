@@ -3,7 +3,7 @@
 
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
-#include "Server/Core/Src/Packet/PacketHeader.h"
+#include "Server/Common/Gen/Limit.h"
 
 namespace
 {
@@ -23,7 +23,8 @@ void FitMailsInFrame(Common::W2ZEnterZone& packet, const Core::SessionId clientS
     // 봉투(사람 단위, 18바이트)도 같은 프레임에 실리므로 그만큼 뺀다.
     const size_t fixedBytes = SerializedBytes(packet.head, packet.characterClass, packet.level, packet.currencies, packet.items) + sizeof(uint16_t)
         + Common::kPlayerStreamEnvelopeBytes;
-    const size_t maxBodyBytes = Core::PacketHeader::MaxBodySize();
+    // 설정값(packet.max_body_bytes)이 아니라 상수를 쓴다 -- 설정은 이보다 작을 수 없어서, 상수 안에 들면 받는 Zone 이 어떤 설정이든 끊지 않는다.
+    const size_t maxBodyBytes = Common::kMaxFrameBodyBytes;
     const size_t mailBudget = fixedBytes < maxBodyBytes ? maxBodyBytes - fixedBytes : 0;
 
     std::ranges::sort(packet.mails, std::ranges::greater{}, &Common::MailInfo::mailId);

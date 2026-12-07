@@ -2,6 +2,7 @@
 
 #include "Server/Core/Src/Network/SessionId.h"
 #include "Server/Core/Src/Network/IoOperation.h"
+#include "Server/Core/Src/Packet/PacketHeader.h"
 #include "Server/Core/Src/Timer/ThreadpoolTimer.h"
 
 namespace Core
@@ -23,8 +24,9 @@ namespace Core
     class Listener final : public std::enable_shared_from_this<Listener>
     {
     public:
+        // limits 는 이 포트로 받은 세션 전부의 본문 상한이다(PacketLimits).
         Listener(IoWorker& acceptWorker, IoWorkerPool& sessionWorkers, const std::string& bindAddress,
-                 const uint16_t port, IPacketHandler& handler, SessionTracker& tracker);
+                 const uint16_t port, IPacketHandler& handler, const PacketLimits limits, SessionTracker& tracker);
         ~Listener();
 
         Listener(const Listener&) = delete;
@@ -66,6 +68,7 @@ namespace Core
         IoWorker& _acceptWorker;
         IoWorkerPool& _sessionWorkers;
         IPacketHandler& _handler;
+        const PacketLimits _limits;
         SessionTracker& _tracker;
 
         // Stop() 이 다른 스레드에서 닫으므로 원자적으로 바꾼다. 닫으면 INVALID_SOCKET.

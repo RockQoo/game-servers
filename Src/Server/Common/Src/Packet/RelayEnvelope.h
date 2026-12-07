@@ -26,7 +26,7 @@ namespace Common
     };
 
     // 클라이언트 패킷은 홉을 지날 때마다 이 봉투에 한 번 더 감싸이므로, 콘텐츠가 쓸 수 있는
-    // 실질 예산은 PacketHeader::MaxBodySize()보다 이만큼 작다(ContentLimit.h 의 상한들이 이를 전제한다).
+    // 실질 예산은 프레임 본문 상한(Common::kMaxFrameBodyBytes)보다 이만큼 작다(ContentLimit.h 의 상한들이 이를 전제한다).
     // 와이어 크기(8 + 2)다. 필드가 바뀌면 와이어 포맷과 콘텐츠 예산이 함께 바뀐다.
     inline constexpr size_t kRelayEnvelopeBytes = sizeof(uint64_t) + sizeof(uint16_t);
 
@@ -123,7 +123,7 @@ namespace Common
     };
 
     // 사람 단위 봉투의 와이어 크기(8 + 8 + 2). 서버끼리 오가는 사람 단위 패킷이 쓸 수 있는 본문 예산은
-    // PacketHeader::MaxBodySize() 보다 이만큼 작다.
+    // 프레임 본문 상한(Common::kMaxFrameBodyBytes) 보다 이만큼 작다.
     inline constexpr size_t kPlayerStreamEnvelopeBytes = sizeof(int64_t) + kRelayEnvelopeBytes;
 
     [[nodiscard]] inline std::vector<byte> WrapPlayerStream(const int64_t playerId,

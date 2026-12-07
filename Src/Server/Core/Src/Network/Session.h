@@ -32,9 +32,9 @@ namespace Core
         using SPtr = std::shared_ptr<Session>;
 
         // socket 은 이미 연결됐고 worker 의 완료 포트에 연결된 상태여야 한다(Listener/Connector 가 한다).
-        // 소유권이 세션으로 넘어온다.
+        // 소유권이 세션으로 넘어온다. limits 는 이 연결의 받기·보내기 본문 상한이다(Listener/Connector 에 등록한 값).
         Session(IoWorker& worker, SOCKET socket, const SessionId id, IPacketHandler& handler,
-                std::string remoteAddress);
+                std::string remoteAddress, const PacketLimits limits);
         ~Session();
 
         Session(const Session&) = delete;
@@ -44,6 +44,7 @@ namespace Core
         void Close();
 
         // [헤더 + 페이로드] 프레임을 만들어 비동기 전송 큐에 넣는다. 스레드 세이프하다.
+        // 본문이 보내기 상한(PacketLimits::maxSendBody)을 넘으면 보내지 않고 Error 로그만 남긴다(연결은 산다).
         void SendPacket(const uint16_t packetId, const std::span<const byte> payload);
 
         // **이미 프레임으로 만들어진 바이트를 그대로 큐에 넣는다.** 프레임 여러 개를 이어
@@ -52,6 +53,9 @@ namespace Core
         //
         // 송신은 어차피 묶여 나가므로, SendPacket 을 여러 번 부르는 것과의 차이는 잠금을 한 번만
         // 잡는 정도다. 계측(SendStats)은 이것을 한 장으로 센다.
+        //
+        // 덩어리가 프레임 경계에 맞지 않거나 본문 하나라도 보내기 상한을 넘으면 **덩어리째 보내지 않고** Error 로그를 남긴다
+        // -- 한 바이트라도 어긋난 채 나가면 받는 쪽 스트림 전체가 깨진다. 만드는 쪽이 같은 상한으로 BuildFrame 했으면 오지 않는 길이다.
         void SendFrames(std::span<const byte> frames);
 
         // 패킷 id enum을 그대로 받는 오버로드. 호출부마다 static_cast<uint16_t>를 쓰던 것을
@@ -67,6 +71,9 @@ namespace Core
 
         // 연결될 때 한 번 정해지고 바뀌지 않아 어느 스레드에서 읽어도 된다.
         [[nodiscard]] const std::string& RemoteAddress() const noexcept { return _remoteAddress; }
+
+        // 이 연결의 본문 상한. 생성 때 정해지고 바뀌지 않아 어느 스레드에서 읽어도 된다.
+        [[nodiscard]] const PacketLimits& Limits() const noexcept { return _limits; }
 
     private:
         // 세션 멤버로 두는 겹친 작업(수신 하나, 송신 하나). 걸 때 keepAlive 에 세션을 붙잡고, 완료되면 놓는다.
@@ -108,10 +115,11 @@ namespace Core
         const SessionId _id;
         IPacketHandler& _handler;
         const std::string _remoteAddress;
+        const PacketLimits _limits;   // _packetBuffer 보다 먼저 선언한다(그 초기화가 이 값을 쓴다)
 
         static constexpr size_t kReceiveBufferSize = 4096;
         std::array<byte, kReceiveBufferSize> _receiveBuffer{};
-        PacketBuffer _packetBuffer;
+        PacketBuffer _packetBuffer{_limits.maxReceiveBody};
         SessionOperation _recvOperation{*this, &Session::OnRecv};
 
         // _pendingMutex 가 아래 넷을 지킨다(적재는 어느 스레드에서나).

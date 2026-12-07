@@ -30,10 +30,14 @@ namespace Core
         // **Start() 전에만 부른다.** 여기서 포트를 잡으므로, 이미 쓰는 포트나 잘못된 주소면 이
         // 자리에서 예외가 난다(기동 실패가 드러나는 지점이다). bindAddress 는 "0.0.0.0"(모든
         // 인터페이스) 또는 특정 주소다 -- 서버끼리만 쓰는 포트를 모든 인터페이스에 열지 않는다.
-        void AddListener(const std::string& bindAddress, const uint16_t port, IPacketHandler& handler);
+        //
+        // limits 는 이 포트로 받은 세션 전부의 받기·보내기 본문 상한이다(PacketLimits). Core 는 상대가 누구인지 모르므로
+        // 공개 포트(클라이언트)와 내부 포트(서버)에 다른 값을 주는 것은 부르는 쪽(서버 앱 설정)이 한다.
+        void AddListener(const std::string& bindAddress, const uint16_t port, IPacketHandler& handler,
+                         const PacketLimits limits);
 
-        // 바깥으로 나가는 링크. 상대가 아직 안 떠 있어도 되고, 붙을 때까지 재시도한다.
-        void AddConnector(std::string host, const uint16_t port, IPacketHandler& handler);
+        // 바깥으로 나가는 링크. 상대가 아직 안 떠 있어도 되고, 붙을 때까지 재시도한다. limits 는 AddListener 와 같다.
+        void AddConnector(std::string host, const uint16_t port, IPacketHandler& handler, const PacketLimits limits);
 
         // I/O 스레드를 띄우고 등록된 것을 전부 시작한다. **블로킹하지 않는다.**
         void Start();

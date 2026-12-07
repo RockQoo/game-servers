@@ -2,6 +2,7 @@
 
 #include "Server/Core/Src/Network/SessionId.h"
 #include "Server/Core/Src/Network/IoOperation.h"
+#include "Server/Core/Src/Packet/PacketHeader.h"
 #include "Server/Core/Src/Timer/ThreadpoolTimer.h"
 
 namespace Core
@@ -20,8 +21,9 @@ namespace Core
     class Connector final : public std::enable_shared_from_this<Connector>
     {
     public:
+        // limits 는 이 링크로 맺은 세션의 본문 상한이다(PacketLimits).
         Connector(IoWorker& worker, std::string host, const uint16_t port, IPacketHandler& handler,
-                  SessionTracker& tracker);
+                  const PacketLimits limits, SessionTracker& tracker);
         ~Connector();
 
         Connector(const Connector&) = delete;
@@ -58,6 +60,7 @@ namespace Core
         std::string _host;
         uint16_t _port;
         IPacketHandler& _handler;
+        const PacketLimits _limits;
         SessionTracker& _tracker;
 
         // 연결을 시도 중인 소켓. Stop() 과 완료 처리 중 **먼저 꺼낸 쪽이 닫는다**(exchange).

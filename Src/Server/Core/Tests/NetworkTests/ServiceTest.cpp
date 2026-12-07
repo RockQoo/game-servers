@@ -18,16 +18,17 @@ namespace
     using TestSupport::RawClient;
     using TestSupport::RecordingHandler;
     using TestSupport::WaitUntil;
+    using TestSupport::kTestLimits;
 
     // 핸들러는 서비스보다 오래 살아야 한다(콜백이 핸들러를 가리킨다) -- 멤버 선언 순서가 그 순서다.
     class ServiceTest : public ::testing::Test
     {
     protected:
-        void StartServer(const size_t ioThreads = 2)
+        void StartServer(const size_t ioThreads = 2, const Core::PacketLimits limits = kTestLimits)
         {
             _port = NextPort();
             _service = std::make_unique<Service>(ioThreads);
-            _service->AddListener("127.0.0.1", _port, _handler);
+            _service->AddListener("127.0.0.1", _port, _handler, limits);
             _service->Start();
         }
 
@@ -74,12 +75,12 @@ namespace
         std::vector<byte> burst;
         for (uint16_t id = 1; id <= 100; ++id)
         {
-            const auto frame = Core::BuildFrame(id, BytesOf(uint32_t{id} * 10u));
+            const auto frame = Core::BuildFrame(id, BytesOf(uint32_t{id} * 10u), TestSupport::kTestBodyLimit);
             burst.insert(burst.end(), frame.begin(), frame.end());
         }
         ASSERT_TRUE(client.SendAll(burst));
 
-        const auto last = Core::BuildFrame(uint16_t{101}, Bytes("tail-bytes"));
+        const auto last = Core::BuildFrame(uint16_t{101}, Bytes("tail-bytes"), TestSupport::kTestBodyLimit);
         for (const auto b : last)
         {
             ASSERT_TRUE(client.SendAll(std::span(&b, 1)));
@@ -225,15 +226,16 @@ namespace
     }
 
     // 본문 크기가 상한을 넘는 헤더는 그 연결만 끊는다(서버는 계속 다른 연결을 받는다).
+    // 받기 상한은 리스너에 준 값이다(여기선 클라이언트 포트처럼 64KB). 헤더만 보내도 끊긴다 = 본문을 버퍼에 쌓기 전에 끊는다.
     TEST_F(ServiceTest, OversizedFrameClosesOnlyThatSession)
     {
         _handler.echo = true;
-        StartServer();
+        StartServer(2, Core::PacketLimits{.maxReceiveBody = 64 * 1024, .maxSendBody = TestSupport::kTestBodyLimit});
 
         RawClient bad;
         ASSERT_TRUE(bad.Connect(_port));
         Core::PacketHeader header{};
-        header.bodySize = Core::PacketHeader::MaxBodySize() + 1;
+        header.bodySize = 64 * 1024 + 1;
         header.id = 1;
         ASSERT_TRUE(bad.SendAll(BytesOf(header)));
         EXPECT_TRUE(bad.WaitForPeerClose());
@@ -245,6 +247,62 @@ namespace
         const auto frame = good.ReceiveFrame();
         ASSERT_TRUE(frame.has_value());
         EXPECT_EQ(frame->payload, Bytes("still alive"));
+    }
+
+    // 64KB 를 넘는 본문도 1MB 로 연 연결에서는 그대로 오가고(받기·보내기), 상한과 꼭 같은 본문도 된다.
+    TEST_F(ServiceTest, BodyAbove64KbRoundTripsOnLinkConfiguredFor1Mb)
+    {
+        _handler.echo = true;
+        StartServer();
+
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        for (const size_t size : {size_t{64 * 1024 + 1}, size_t{300'000}, size_t{TestSupport::kTestBodyLimit}})
+        {
+            std::vector<byte> body(size);
+            for (size_t i = 0; i < size; ++i)
+            {
+                body[i] = static_cast<byte>(i * 7);
+            }
+            ASSERT_TRUE(client.SendFrame(5, body));
+            const auto frame = client.ReceiveFrame();
+            ASSERT_TRUE(frame.has_value()) << "size=" << size;
+            EXPECT_EQ(frame->id, 5);
+            EXPECT_EQ(frame->payload, body) << "size=" << size;
+        }
+        EXPECT_EQ(_handler.closed.load(), 0);
+    }
+
+    // 보내기 상한을 넘는 패킷은 소켓에 쓰지 않는다(SendPacket·SendFrames 둘 다). 연결은 살아 있고 뒤의 작은 패킷은 그대로 간다.
+    // 받기(1MB)와 보내기(64KB)가 다른 연결 = Gateway 클라이언트 포트의 반대 방향 꼴로 시험한다.
+    TEST_F(ServiceTest, SendOverTheLimitIsRefusedAndTheLinkStaysUp)
+    {
+        constexpr uint32_t kSendLimit = 64 * 1024;
+        _handler.onPacket = [](const RecordingHandler::SPtr& session, const Core::PacketHeader&, std::span<const byte>) {
+            session->SendPacket(uint16_t{1}, std::vector<byte>(kSendLimit + 1));   // 버린다
+            const auto tooBig = Core::BuildFrame(uint16_t{2}, std::vector<byte>(kSendLimit + 1), kSendLimit + 1);
+            session->SendFrames(tooBig);                                             // 버린다(미리 만든 프레임도 본다)
+            const auto cut = Core::BuildFrame(uint16_t{3}, Bytes("cut"), kSendLimit);
+            session->SendFrames(std::span(cut).first(cut.size() - 1));               // 경계가 안 맞는 덩어리도 버린다
+            session->SendPacket(uint16_t{4}, std::vector<byte>(kSendLimit));        // 상한과 같으면 간다
+            const auto ok = Core::BuildFrame(uint16_t{5}, Bytes("ok"), kSendLimit);
+            session->SendFrames(ok);
+        };
+        StartServer(2, Core::PacketLimits{.maxReceiveBody = TestSupport::kTestBodyLimit, .maxSendBody = kSendLimit});
+
+        RawClient client;
+        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(client.SendFrame(9, Bytes("go")));
+
+        const auto first = client.ReceiveFrame();
+        ASSERT_TRUE(first.has_value());
+        EXPECT_EQ(first->id, 4) << "상한을 넘은 1·2번과 잘린 3번은 오지 않는다";
+        EXPECT_EQ(first->payload.size(), kSendLimit);
+        const auto second = client.ReceiveFrame();
+        ASSERT_TRUE(second.has_value());
+        EXPECT_EQ(second->id, 5);
+        EXPECT_EQ(second->payload, Bytes("ok"));
+        EXPECT_EQ(_handler.closed.load(), 0) << "보내기 거절은 연결을 끊지 않는다";
     }
 
     // 클라이언트가 끊으면 OnClosed 가 정확히 한 번. 그 뒤 다른 스레드가 보내도 안전하다(조용히 버린다).
@@ -321,13 +379,13 @@ namespace
 
         // 연결하는 쪽을 먼저 띄운다. 리스너가 없으니 실패하고 2초 뒤 다시 시도해야 한다.
         Service client(1);
-        client.AddConnector("127.0.0.1", port, clientHandler);
+        client.AddConnector("127.0.0.1", port, clientHandler, kTestLimits);
         client.Start();
         std::this_thread::sleep_for(300ms);
         EXPECT_EQ(clientHandler.opened.load(), 0);
 
         Service server(1);
-        server.AddListener("127.0.0.1", port, serverHandler);
+        server.AddListener("127.0.0.1", port, serverHandler, kTestLimits);
         server.Start();
 
         ASSERT_TRUE(WaitUntil([&] { return clientHandler.opened.load() == 1; }, 5s)) << "재시도로 붙어야 한다";
@@ -352,10 +410,10 @@ namespace
         const uint16_t port = NextPort();
         RecordingHandler handler;
         Service first(1);
-        first.AddListener("127.0.0.1", port, handler);
+        first.AddListener("127.0.0.1", port, handler, kTestLimits);
         Service second(1);
-        EXPECT_THROW(second.AddListener("127.0.0.1", port, handler), Core::CoreException);
-        EXPECT_THROW(second.AddListener("not-an-ip", NextPort(), handler), Core::CoreException);
+        EXPECT_THROW(second.AddListener("127.0.0.1", port, handler, kTestLimits), Core::CoreException);
+        EXPECT_THROW(second.AddListener("not-an-ip", NextPort(), handler, kTestLimits), Core::CoreException);
     }
 
     TEST_F(ServiceTest, SessionManagerTracksSessions)

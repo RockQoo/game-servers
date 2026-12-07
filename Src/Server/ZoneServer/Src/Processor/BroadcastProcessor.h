@@ -22,7 +22,8 @@
 class BroadcastProcessor final : public Core::MessageProcessor
 {
 public:
-    BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink);
+    // maxSendBody = World 링크의 보내기 상한(zone.cfg packet.max_body_bytes). 프레임을 함에 넣기 전에 이 값으로 자른다.
+    BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink, const uint32_t maxSendBody);
 
     [[nodiscard]] std::string_view Name() const override { return "Broadcast"; }
     void RegistHandler() override;
@@ -38,6 +39,7 @@ private:
     static constexpr size_t kFlushThresholdBytes = 1 * 1024 * 1024;
 
     const Common::ZoneId _zoneId;
+    const uint32_t _maxSendBody;
     Core::SessionHolder& _worldLink;
 
     // **이 레인 전용이라 락이 없다.** 이미 프레임으로 만들어진 바이트가 이어 붙는다 --

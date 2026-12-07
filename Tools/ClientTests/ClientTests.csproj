@@ -19,6 +19,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\Src\Client\Scripts\Net\Protocol.cs" Link="Shared\Protocol.cs" />
+    <Compile Include="..\..\Src\Client\Scripts\Net\PacketFrame.cs" Link="Shared\PacketFrame.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\CsvTable.cs" Link="Shared\CsvTable.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\GameData.cs" Link="Shared\GameData.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\MonsterTable.cs" Link="Shared\MonsterTable.cs" />

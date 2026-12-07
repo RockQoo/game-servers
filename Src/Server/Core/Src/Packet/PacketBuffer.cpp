@@ -27,10 +27,10 @@ namespace Core
         PacketHeader header{};
         std::memcpy(&header, _buffer.data() + _readPos, PacketHeader::HeaderSize());
 
-        if (header.bodySize > PacketHeader::MaxBodySize())
+        if (header.bodySize > _maxBodySize)
         {
             throw CoreException(ECoreErrorCode::PacketTooLarge,
-                                         "PacketBuffer: 본문 크기가 MaxBodySize를 초과하여 연결을 종료한다");
+                                         "PacketBuffer: 본문 크기가 받기 상한(maxReceiveBody)을 넘어 연결을 종료한다");
         }
 
         const auto totalSize = PacketHeader::HeaderSize() + header.bodySize;

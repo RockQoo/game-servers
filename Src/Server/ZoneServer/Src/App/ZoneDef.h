@@ -19,8 +19,8 @@ struct ZoneLimits
     // 이동 요청 하나가 옮길 수 있는 최대 거리(월드 단위). 존 한 변(200)의 절반이라 한 번에 존 하나를 건너뛰지 못한다(MoveComponent).
     float maxMoveStep{100.0f};
 
-    // 우편함 한 개가 가질 수 있는 통 수(MailModel::AddMail). 이것만으로는 프레임 상한(8192)을 보장하지 못한다 --
-    // 제목·본문이 길면 몇 통만으로도 넘는다. 그래서 World 가 W2ZEnterZone 본문을 만들 때 **바이트 예산으로 한 번 더 잘라낸다**.
+    // 우편함 한 개가 가질 수 있는 통 수(MailModel::AddMail). 이것만으로는 프레임 상한(Common::kMaxFrameBodyBytes)을 보장하지 못한다 --
+    // 한 통이 최대 1180 바이트라 기본 100 통은 들지만 888 통을 넘게 올리면 넘는다. 그래서 World 가 W2ZEnterZone 본문을 만들 때 **바이트 예산으로 한 번 더 잘라낸다**.
     size_t maxMailCount{100};
 
     // 묶음 하나의 최대 개수(BagModel::AddItem). 묶음이 가득 차면 같은 종류라도 새 묶음(새 itemId)을 만든다(칸 수 kMaxBagSlots 는 Gen/Limit.h).

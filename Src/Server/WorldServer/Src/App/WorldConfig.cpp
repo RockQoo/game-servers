@@ -3,6 +3,7 @@
 
 #include "Server/Core/Src/Base/ConfigFile.h"
 #include "Server/Core/Src/Base/CoreException.h"
+#include "Server/Common/Src/ContentLimit.h"
 
 namespace
 {
@@ -33,6 +34,12 @@ WorldConfig LoadConfig(const std::string& path)
     config.zonePort = file.GetPort("ports.zone", config.zonePort);
     config.bindAddress = file.GetString("ports.bind_address", config.bindAddress);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
+
+    // 최소는 Common 상수(Shared/Schema/limit.yml)다. CodeGen 은 패킷 예산(상한대로 채운 본문)을, 콘텐츠는 바이트 예산(입장 우편 자르기 등)을
+    // 컴파일 시간에 그 상수로 계산하므로, 설정이 상수보다 작으면 검사를 통과한 패킷이 받는 쪽에서 끊긴다. 그래서 설정은 올릴 수만 있다
+    // (상수 밑이면 ConfigFile::GetInt64 가 기동을 멈춘다). 위는 Common::kMaxConfigBodyBytes(64MB).
+    config.maxBodyBytes = static_cast<uint32_t>(file.GetInt64("packet.max_body_bytes", config.maxBodyBytes,
+        static_cast<int64_t>(Common::kMaxFrameBodyBytes), Common::kMaxConfigBodyBytes));
 
     // BASIC은 링크 수신과 Main/Login 프로세서가 공유하는 레인이고, 실제 병렬도는 스레드
     // 수가 아니라 **서로 다른 ownerId의 개수**로 정해진다(로그인 전에는 clientSessionId, 뒤에는

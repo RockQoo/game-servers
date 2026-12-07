@@ -5,7 +5,7 @@
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
-#include "Server/Core/Src/Packet/PacketHeader.h"
+#include "Server/Common/Gen/Limit.h"
 
 // 입장 본문 자르기. 사람 단위 봉투에 싸인 뒤의 프레임 본문이 상한을 넘지 않아야 한다(넘으면 받는 존이 링크를 끊는다).
 namespace
@@ -25,7 +25,7 @@ namespace
     // 봉투를 빼고 계산하면, 본문만 상한에 꼭 맞게 채운 우편이 봉투를 씌운 뒤 상한을 넘는다(리뷰 R01).
     TEST(EnterZoneFrameTest, MailsThatFillTheBodyExactlyStillFitWithTheEnvelope)
     {
-        const size_t maxBody = Core::PacketHeader::MaxBodySize();
+        const size_t maxBody = Common::kMaxFrameBodyBytes;
         const size_t emptyBytes = Common::ToBytes(Common::W2ZEnterZone{}).size();
         Core::ByteWriter writer;
         writer << Mail(1, 0);

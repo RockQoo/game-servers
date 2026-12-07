@@ -80,8 +80,10 @@ void WorldApp::Run()
     Core::ProducerHolder::Instance().Start();
 
     // 포트마다 상대가 다르다. 둘 다 같은 io 스레드 벌을 쓰고, 붙은 세션은 Service가 나눠 붙인다.
-    _network.AddListener(_config.bindAddress, _config.gatewayPort, _gatewayLinkHandler);
-    _network.AddListener(_config.bindAddress, _config.zonePort, _zoneLinkHandler);
+    // 본문 상한은 두 링크 모두 양방향 packet.max_body_bytes(서버끼리라 같은 값).
+    const Core::PacketLimits linkLimits{.maxReceiveBody = _config.maxBodyBytes, .maxSendBody = _config.maxBodyBytes};
+    _network.AddListener(_config.bindAddress, _config.gatewayPort, _gatewayLinkHandler, linkLimits);
+    _network.AddListener(_config.bindAddress, _config.zonePort, _zoneLinkHandler, linkLimits);
     _network.Start();
 
     // **레인이 돌기 시작한 뒤에 건다** -- 타이머가 만기를 TIMER 레인에 넣기 때문이다.

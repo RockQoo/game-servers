@@ -27,8 +27,13 @@ public static class PacketBytes
 [TestClass]
 public sealed class PacketLimitTests
 {
-    // 생성기(Tools/CodeGen WireModel.MaxBodySize)가 패킷 예산(상한대로 채운 본문이 한 프레임에 드는가)을 이 값으로 계산한다.
+    // 생성기(Tools/CodeGen WireModel)는 패킷 예산(상한대로 채운 본문이 한 프레임에 드는가)을 limit.yml 의 이 두 상수로 계산한다 --
+    // 클라이언트가 보내는 패킷은 64KB, 나머지는 1MB(각각 - 봉투 18). 서버 쪽은 ZoneTests WireBytesCheck.h 의 static_assert 가 같은 값을 본다.
     [TestMethod]
-    public void MaxBodySizeMatchesTheGenerator() =>
-        Assert.AreEqual(8192, typeof(Packets).GetField(nameof(Packets.MaxBodySize))!.GetValue(null), "상수라 리플렉션으로 읽는다(항상 참 어설션 경고)");
+    public void BodyLimitsMatchTheDecision()
+    {
+        Assert.AreEqual(65536, typeof(Packets).GetField(nameof(Packets.MaxClientSendBodyBytes))!.GetValue(null), "상수라 리플렉션으로 읽는다(항상 참 어설션 경고)");
+        Assert.AreEqual(1048576, typeof(Packets).GetField(nameof(Packets.MaxFrameBodyBytes))!.GetValue(null));
+        Assert.AreEqual(6, typeof(Packets).GetField(nameof(Packets.HeaderSize))!.GetValue(null), "헤더 [bodySize:4][id:2]");
+    }
 }

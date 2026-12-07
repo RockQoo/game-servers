@@ -3,6 +3,7 @@
 
 #include "Server/Core/Src/Base/ConfigFile.h"
 #include "Server/Core/Src/Base/CoreException.h"
+#include "Server/Common/Src/ContentLimit.h"
 
 ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
 {
@@ -18,6 +19,12 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     config.worldHost = file.GetString("world_host", config.worldHost);
     config.worldPort = file.GetPort("world_port", config.worldPort);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
+
+    // 최소는 Common 상수(Shared/Schema/limit.yml)다. CodeGen 은 패킷 예산(상한대로 채운 본문)을, 콘텐츠는 바이트 예산(입장 우편 자르기 등)을
+    // 컴파일 시간에 그 상수로 계산하므로, 설정이 상수보다 작으면 검사를 통과한 패킷이 받는 쪽에서 끊긴다. 그래서 설정은 올릴 수만 있다
+    // (상수 밑이면 ConfigFile::GetInt64 가 기동을 멈춘다). 위는 Common::kMaxConfigBodyBytes(64MB).
+    config.maxBodyBytes = static_cast<uint32_t>(file.GetInt64("packet.max_body_bytes", config.maxBodyBytes,
+        static_cast<int64_t>(Common::kMaxFrameBodyBytes), Common::kMaxConfigBodyBytes));
 
     config.lbThreadCount = file.GetSize("pools.lb_threads", config.lbThreadCount);
     config.basicThreadCount = file.GetSize("pools.basic_threads", config.basicThreadCount);

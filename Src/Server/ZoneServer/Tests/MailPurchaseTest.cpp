@@ -252,8 +252,11 @@ namespace
     //    (MSVC 는 이 키에서 넣은 순서대로 돌아, 만료를 먼저 넣은 쪽만으로는 "본 수" 버그가 통과했다.)
     TEST(MailExpireTest, MixedExpiryStopsAtTheLimitOfRemovedMails)
     {
-        constexpr size_t kExpired = Common::kMaxMailTasksPerUnitOfWork + 1;
-        constexpr size_t kNotExpired = Common::kMaxMailTasksPerUnitOfWork * 15;
+        // 상한은 인자로 받는 값이라 작은 수(3, 본문 상한이 8192 이던 때의 kMaxMailTasksPerUnitOfWork)로 본다. 지금 상수(1MB 기준 443)는
+        // 기본 우편함 통 수(100)보다 커서 그 값으로는 이 경우를 만들 수 없다(아래 static_assert).
+        constexpr size_t kLimit = 3;
+        constexpr size_t kExpired = kLimit + 1;
+        constexpr size_t kNotExpired = kLimit * 15;
         static_assert(kExpired + kNotExpired <= ZoneLimits{}.maxMailCount);
         constexpr int64_t kLaterUt = kNowUt + 100;
 
@@ -282,13 +285,13 @@ namespace
             MailModel mailBox(std::move(mails));
 
             RecordingUnitOfWork first;
-            EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, first), EErrorCode::Success);
-            EXPECT_EQ(MailDelTaskCount(first), Common::kMaxMailTasksPerUnitOfWork) << "미만료가 섞여도 상한만큼 지운다";
+            EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, kLimit, first), EErrorCode::Success);
+            EXPECT_EQ(MailDelTaskCount(first), kLimit) << "미만료가 섞여도 상한만큼 지운다";
             EXPECT_EQ(mailBox.Count(), kNotExpired + 1) << "만료 1통 + 미만료 전부가 남는다";
             EXPECT_TRUE(mailBox.HasExpired(kNowUt)) << "남은 만료 1통은 다음 틱에";
 
             RecordingUnitOfWork second;
-            EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, second), EErrorCode::Success);
+            EXPECT_EQ(mailBox.RemoveExpiredMails(kNowUt, kLimit, second), EErrorCode::Success);
             EXPECT_EQ(MailDelTaskCount(second), 1u);
             EXPECT_EQ(mailBox.Count(), kNotExpired) << "미만료만 남는다";
             EXPECT_FALSE(mailBox.HasExpired(kNowUt));

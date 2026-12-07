@@ -6,7 +6,7 @@
 // 모두 필드를 SERIALIZE_FIELDS 에 적은 순서대로 싣는다(빈틈 없이 필드 크기만큼, Core/Src/Packet/ByteTraits.h). 만들 때는 지정 초기화로 쓴다.
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
-#include "Server/Core/Src/Packet/PacketHeader.h"
+#include "Server/Common/Gen/Limit.h"
 
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
@@ -23,12 +23,12 @@
 namespace Common
 {
     // 스냅샷의 우편을 한 프레임에 들어가게 자른다(뒤쪽 = 오래된 것부터 버림). totalMails 는 여기서 자르기 전 개수로 채운다.
-    // 예산 = 본문 상한 - 릴레이 봉투(Zone -> World -> Gateway 홉마다 하나씩 다시 씌우므로 한 겹만 뺀다).
+    // 예산 = 본문 상한(kMaxFrameBodyBytes, 설정은 이보다 작을 수 없다) - 릴레이 봉투(Zone -> World -> Gateway 홉마다 하나씩 다시 씌우므로 한 겹만 뺀다).
     inline void FitSnapshotMails(Z2CPlayerSnapshot& snapshot)
     {
         snapshot.totalMails = static_cast<uint16_t>(std::min<size_t>(snapshot.mails.size(), UINT16_MAX));
 
-        const size_t budget = Core::PacketHeader::MaxBodySize() - kRelayEnvelopeBytes;
+        const size_t budget = kMaxFrameBodyBytes - kRelayEnvelopeBytes;
         Core::ByteWriter fixed;
         fixed << snapshot.level << snapshot.currencies << snapshot.items << snapshot.totalMails << uint16_t{};   // 마지막은 우편 개수 자리
         size_t used = fixed.Size();

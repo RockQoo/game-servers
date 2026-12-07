@@ -362,7 +362,7 @@ public static partial class Packets
     public readonly partial record struct Z2CMoveNotify(Packets.UnitMove[] Moves) : IPacketData<Z2CMoveNotify>
     {
         public const PacketId Id = PacketId.Z2CMoveNotify;
-        /// <summary>한 통에 싣는 상한. 16바이트 x 256 = 4KB 로 프레임 본문 상한(8KB)과 릴레이 봉투 안에 들어간다.</summary>
+        /// <summary>한 통에 싣는 상한. 16바이트 x 256 = 4KB 로 프레임 본문 상한(1MB, limit.yml MaxFrameBodyBytes)과 릴레이 봉투 안에 들어간다.</summary>
         public const int MaxUnits = 256;
 
         public int GetWireSize() => 2 + ((Moves?.Length ?? 0) * 16);
@@ -573,7 +573,7 @@ public static partial class Packets
     /// <summary>
     /// 입장 때 내 콘텐츠의 시작 상태. **존 입장 통지 바로 뒤에 한 번** 보내고, 그 뒤의 변경은 Z2CTaskResult 의 태스크로만 온다
     /// (클라이언트는 이 값 위에 태스크를 그대로 적용한다). 존을 옮길 때마다 다시 오므로 받으면 통째로 덮는다.
-    /// 우편은 최신(mailId 큰 것)부터 프레임에 들어가는 만큼만 싣는다 -- 100통 x 본문 1KB 는 한 통(8KB)에 안 들어간다(FitSnapshotMails).
+    /// 우편은 최신(mailId 큰 것)부터 프레임에 들어가는 만큼만 싣는다 -- 꽉 찬 우편(1180바이트)이면 888통 남짓이 한 통(1MB)의 끝이다(FitSnapshotMails).
     /// totalMails 는 **존이 들고 있는** 우편 수(여기서 자르기 전)다. World 가 입장 패킷을 만들 때 이미 프레임에 맞춰 잘라 낸 오래된
     /// 우편(FitMailsInFrame, 경고 로그)은 존에 오지 않으므로 이 수에도 들지 않는다 -- 클라이언트가 보이는 "못 받은 통 수"는 존이 한 통에
     /// 못 실은 것만이다.
@@ -638,7 +638,7 @@ public static partial class Packets
     {
         public const PacketId Id = PacketId.Z2CUnitAppear;
         /// <summary>
-        /// 한 통에 싣는 상한. 27바이트 x 256 = 6.9KB 로 프레임 본문 상한(8KB)과 릴레이 봉투 안에 들어간다(생성기 예산 검사, PacketFormatTest).
+        /// 한 통에 싣는 상한. 27바이트 x 256 = 6.9KB 로 프레임 본문 상한(1MB)과 릴레이 봉투 안에 들어간다(생성기 예산 검사, PacketFormatTest).
         /// 더 많으면 보내는 쪽이 나눠 보낸다.
         /// </summary>
         public const int MaxUnits = 256;

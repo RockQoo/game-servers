@@ -9,16 +9,20 @@ namespace Core
     class PacketBuffer
     {
     public:
+        // maxBodySize = 받을 수 있는 본문 크기 상한(PacketLimits::maxReceiveBody). 연결마다 다르다.
+        explicit PacketBuffer(const uint32_t maxBodySize) noexcept : _maxBodySize(maxBodySize) {}
+
         void Append(std::span<const byte> data);
 
-        // 완전한 패킷이 있으면 꺼낸다. 헤더가 PacketHeader::MaxBodySize()를 넘는 본문 크기를
-        // 주장하면 CoreException(ECoreErrorCode::PacketTooLarge)을 던진다
-        // (손상되었거나 악의적인 스트림으로부터 보호).
+        // 완전한 패킷이 있으면 꺼낸다. 헤더가 생성자에서 받은 상한을 넘는 본문 크기를 주장하면 본문을 기다리지 않고
+        // CoreException(ECoreErrorCode::PacketTooLarge)을 던진다(손상되었거나 악의적인 스트림으로부터 보호).
+        // 버퍼는 실제로 받은 바이트만큼만 자라므로, 거짓 길이 하나로 큰 메모리를 잡게 할 수 없다.
         [[nodiscard]] bool TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayload);
 
     private:
         void Compact();
 
+        const uint32_t _maxBodySize;
         std::vector<byte> _buffer;
         size_t _readPos{0};
         size_t _writePos{0};

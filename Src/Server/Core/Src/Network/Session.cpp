@@ -19,12 +19,13 @@ namespace Core
     }
 
     Session::Session(IoWorker& worker, const SOCKET socket, const SessionId id, IPacketHandler& handler,
-                     std::string remoteAddress)
+                     std::string remoteAddress, const PacketLimits limits)
         : _worker(worker)
         , _socket(socket)
         , _id(id)
         , _handler(handler)
         , _remoteAddress(std::move(remoteAddress))
+        , _limits(limits)
     {
     }
 
@@ -86,13 +87,13 @@ namespace Core
         std::vector<byte> frame;
         try
         {
-            frame = BuildFrame(packetId, payload);
+            frame = BuildFrame(packetId, payload, _limits.maxSendBody);
         }
         catch (const CoreException& ex)
         {
             LOG.Error(ELogCategory::Packet, "패킷이 너무 커서 보내지 않는다")
                 .KV("SessionId", _id).KV("PacketId", packetId)
-                .KV("PayloadBytes", payload.size()).KV("Message", ex.what());
+                .KV("PayloadBytes", payload.size()).KV("MaxSendBody", _limits.maxSendBody).KV("Message", ex.what());
             return;
         }
 
@@ -106,7 +107,14 @@ namespace Core
             return;
         }
 
-        // 이미 프레임이라 BuildFrame 을 거치지 않는다 -- 상한 검사도 만든 쪽이 이미 했다.
+        // 이미 프레임이라 BuildFrame 을 거치지 않는다. 만든 쪽이 같은 상한으로 BuildFrame 했겠지만, 다른 상한으로 만들었거나
+        // 덩어리가 프레임 경계에 맞지 않으면 받는 쪽이 끊으므로 헤더만 건너뛰며 한 번 더 본다(본문은 읽지 않아 싸다).
+        if (!FramesFitLimit(frames, _limits.maxSendBody))
+        {
+            LOG.Error(ELogCategory::Packet, "미리 만든 프레임이 보내기 상한을 넘거나 경계가 맞지 않아 보내지 않는다")
+                .KV("SessionId", _id).KV("Bytes", frames.size()).KV("MaxSendBody", _limits.maxSendBody);
+            return;
+        }
         Enqueue(frames);
     }
 

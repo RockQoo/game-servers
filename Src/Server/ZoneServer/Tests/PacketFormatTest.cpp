@@ -13,7 +13,6 @@
 #include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Packet/ByteWriter.h"
-#include "Server/Core/Src/Packet/PacketHeader.h"
 
 // 패킷의 **와이어 바이트**가 정한 모양인지. 클라이언트(Protocol.cs)가 이 바이트를 직접 읽으므로 필드 순서나
 // 크기가 한 바이트라도 달라지면 안 된다. 기대값은 필드 하나하나를 **크기가 드러나는 타입**(uint16_t, int64_t ...)으로
@@ -112,7 +111,7 @@ namespace
         EXPECT_EQ(parsed.units[1].level, 6);
     }
 
-    // 크기 주석(ZonePackets.h Z2CUnitAppear, ZoneLinkPackets.h GhostSyncPacket)이 맞는지와, 상한만큼 꽉 채운 한 통이 프레임 본문 상한(8KB) 안인지(리뷰 C1-03).
+    // 크기 주석(ZonePackets.h Z2CUnitAppear, ZoneLinkPackets.h GhostSyncPacket)이 맞는지와, 상한만큼 꽉 채운 한 통이 프레임 본문 상한(kMaxFrameBodyBytes) 안인지(리뷰 C1-03).
     // 시야 출현은 클라이언트 패킷이라 Zone -> World 릴레이 봉투 한 겹을 뺀 예산, 고스트 조각은 서버끼리 바로 가는 패킷이라 본문 상한 그대로다.
     TEST(PacketFormatTest, FullUnitAppearAndGhostSyncChunksFitInOneFrame)
     {
@@ -121,7 +120,7 @@ namespace
         EXPECT_EQ(Bytes(GhostState{info, true}).size(), 28u) << "고스트 상태 한 개 = 출현 정보 + handingOff";
 
         const Z2CUnitAppear appear{.units = std::vector(Z2CUnitAppear::kMaxUnits, info)};
-        EXPECT_LE(ToBytes(appear).size() + kRelayEnvelopeBytes, Core::PacketHeader::MaxBodySize());
+        EXPECT_LE(ToBytes(appear).size() + kRelayEnvelopeBytes, kMaxFrameBodyBytes);
 
         // 통지는 고스트 목록(GhostNotifies)에서 가장 긴 것의 크기로 채운다(목록 크기 검사는 EveryGhostNoticeFitsTheChunkBudget).
         const auto attackBytes = ToBytes(Z2CAttackNotify{UnitId{1}, UnitId{2}, SkillId{1}, 10, 90});
@@ -140,7 +139,7 @@ namespace
             .events = std::vector(Z2WGhostSync::kMaxEvents, event),
             .hits = std::vector(Z2WGhostSync::kMaxHits, hit),
         };
-        EXPECT_LE(ToBytes(full).size(), Core::PacketHeader::MaxBodySize());
+        EXPECT_LE(ToBytes(full).size(), kMaxFrameBodyBytes);
     }
 
     // 고스트로 넘기는 통지(GhostNotifies) 하나하나가 조각 예산 안이다(리뷰 C1-02). GhostSyncPacket 의 크기 주석은 "통지 최대 62바이트
@@ -427,8 +426,8 @@ namespace
             const Z2WUnitOfWorkStream stream{.requestId = 1, .tasks = result.tasks};
             return std::max(ToBytes(result).size(), ToBytes(stream).size()) + kPlayerStreamEnvelopeBytes;
         };
-        EXPECT_LE(frameBytes(kMaxMailTasksPerUnitOfWork), Core::PacketHeader::MaxBodySize());
-        EXPECT_GT(frameBytes(kMaxMailTasksPerUnitOfWork + 1), Core::PacketHeader::MaxBodySize());
+        EXPECT_LE(frameBytes(kMaxMailTasksPerUnitOfWork), kMaxFrameBodyBytes);
+        EXPECT_GT(frameBytes(kMaxMailTasksPerUnitOfWork + 1), kMaxFrameBodyBytes);
     }
 
     TEST(PacketFormatTest, EnterZoneIsHeadThenClassThenLevelThenMailsThenCurrenciesThenItems)
@@ -524,7 +523,8 @@ namespace
     TEST(PacketFormatTest, PlayerSnapshotKeepsNewestMailsThatFitInOneFrame)
     {
         Z2CPlayerSnapshot snapshot{.currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = 1}}};
-        for (int64_t id = 100; id >= 1; --id)   // 최신부터(MailModel::Snapshot 순서)
+        // 꽉 찬 우편 한 통이 1180바이트라 1000통(약 1.18MB)이면 프레임 본문 상한(1MB)을 넘는다.
+        for (int64_t id = 1000; id >= 1; --id)   // 최신부터(MailModel::Snapshot 순서)
         {
             snapshot.mails.push_back(MailInfo{.mailId = MailId{id}, .title = std::string(MailInfo::kMaxTitleBytes, 'x'),
                                               .body = std::string(MailInfo::kMaxBodyBytes, 'y'), .sendUt = 1, .endUt = 2});
@@ -532,11 +532,11 @@ namespace
 
         FitSnapshotMails(snapshot);
 
-        EXPECT_EQ(snapshot.totalMails, 100);
+        EXPECT_EQ(snapshot.totalMails, 1000);
         ASSERT_FALSE(snapshot.mails.empty());
-        EXPECT_LT(snapshot.mails.size(), 100u);
-        EXPECT_EQ(snapshot.mails.front().mailId, MailId{100});
-        EXPECT_LE(ToBytes(snapshot).size() + kRelayEnvelopeBytes, Core::PacketHeader::MaxBodySize());
+        EXPECT_LT(snapshot.mails.size(), 1000u);
+        EXPECT_EQ(snapshot.mails.front().mailId, MailId{1000});
+        EXPECT_LE(ToBytes(snapshot).size() + kRelayEnvelopeBytes, kMaxFrameBodyBytes);
     }
 
     TEST(PacketFormatTest, PlayerSnapshotKeepsEveryMailWhenTheyFit)

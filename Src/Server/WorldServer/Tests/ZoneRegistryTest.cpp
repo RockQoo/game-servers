@@ -2,6 +2,7 @@
 
 #include "World/ZoneRegistry.h"
 
+#include "Server/Common/Gen/Limit.h"
 #include "Server/Core/Src/Network/IoWorker.h"
 #include "Server/Core/Src/Network/IPacketHandler.h"
 
@@ -30,7 +31,9 @@ namespace
     public:
         [[nodiscard]] Core::Session::SPtr Make()
         {
-            return std::make_shared<Core::Session>(_worker, INVALID_SOCKET, ++_lastId, _handler, std::string{});
+            return std::make_shared<Core::Session>(_worker, INVALID_SOCKET, ++_lastId, _handler, std::string{},
+                                                   Core::PacketLimits{.maxReceiveBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes),
+                                                                    .maxSendBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes)});
         }
 
     private:

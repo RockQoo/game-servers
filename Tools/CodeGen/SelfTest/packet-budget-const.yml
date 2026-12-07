@@ -1,0 +1,41 @@
+# expect: packet-budget-const.yml:34: 상한대로 꽉 채우면 1602바이트로 클라이언트가 보내는 프레임 본문 예산 1006(= MaxClientSendBodyBytes 1024 - 봉투 18)
+# expect: packet-budget-const.yml:38: 상한대로 꽉 채우면 4802바이트로 프레임 본문 예산 4078(= MaxFrameBodyBytes 4096 - 봉투 18)
+# 예산은 상수 MaxClientSendBodyBytes·MaxFrameBodyBytes(실제로는 limit.yml)의 값을 읽는다(기본값이 아니라).
+# G2WA(1602바이트)는 클라이언트가 보내지 않아 4096 - 봉투 안이라 통과한다.
+enums:
+  - name: PacketId
+    cs: PacketId
+    type: uint16
+    groups:
+      - name: C2Z
+        range: [1, 999]
+        values:
+          - { name: C2ZA, value: 1 }
+      - name: G2W
+        range: [4000, 4999]
+        cs: false
+        values:
+          - { name: G2WA, value: 4001 }
+          - { name: G2WB, value: 4002 }
+consts:
+  - name: MaxClientSendBodyBytes
+    type: size
+    value: 1024
+    cs: false
+  - name: MaxFrameBodyBytes
+    type: size
+    value: 4096
+    cs: false
+packets:
+  - name: G2WA
+    cs: false
+    fields:
+      - { name: xs, type: list<int64>, max: 200 }
+  - name: C2ZA
+    cs: true
+    fields:
+      - { name: xs, type: list<int64>, max: 200 }
+  - name: G2WB
+    cs: false
+    fields:
+      - { name: xs, type: list<int64>, max: 600 }
