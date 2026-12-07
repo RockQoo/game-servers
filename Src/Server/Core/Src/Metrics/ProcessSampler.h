@@ -55,9 +55,16 @@ namespace Core
         // 32비트 한 바퀴로 오인해 문맥 전환이 약 43억 튄다(12-07 리뷰 C1-01). 같은 스레드에서 누적이 줄면 그때만 한 바퀴로 본다.
         [[nodiscard]] static ProcessDelta Diff(const ProcessSample& prev, const ProcessSample& now);
 
+        // 빈 이름을 다시 읽는 기간(스레드 생성 뒤). 막 뜬 스레드는 아직 SetThreadDescription 전일 수 있다.
+        static constexpr std::chrono::milliseconds kNameSettleTime{1000};
+
+        // 지금까지 스레드 이름을 OS 에서 읽은 횟수(OpenThread·GetThreadDescription). 캐시가 듣는지 테스트가 본다.
+        [[nodiscard]] uint64_t NameReadCount() const noexcept { return _nameReads; }
+
     private:
         // 스레드 이름은 (id, 생성 시각)마다 한 번만 읽는다(OpenThread 를 1초마다 수십 번 하지 않게, 12-07 리뷰 C1-02).
-        //   - 빈 이름은 담지 않는다 -- 스레드가 막 떠서 아직 SetThreadDescription 전일 수 있다(다음 표본에서 다시 읽는다)
+        //   - 빈 이름도 담는다(이름이 영영 없는 ODBC·OS 스레드풀 스레드를 표본마다 다시 읽지 않게, 2차 리뷰 C1-03). 다만 생성 뒤
+        //     kNameSettleTime 이 안 된 스레드의 빈 이름은 담지 않는다 -- 막 떠서 아직 SetThreadDescription 전일 수 있다(다음 표본에서 다시 읽는다)
         //   - 키에 생성 시각이 있어 같은 id 를 받은 새 스레드에 옛 이름이 붙지 않는다
         //   - 이번 표본에 없는 스레드의 이름은 지운다(스레드풀 교체가 잦아도 맵이 자라지 않는다)
         struct ThreadKey final
@@ -75,5 +82,6 @@ namespace Core
         };
         std::unordered_map<ThreadKey, std::string, ThreadKeyHash> _names;
         std::vector<std::byte> _buffer;
+        uint64_t _nameReads{0};
     };
 }

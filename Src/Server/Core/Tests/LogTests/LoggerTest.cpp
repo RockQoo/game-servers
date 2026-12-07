@@ -125,4 +125,97 @@ namespace
         }
         EXPECT_EQ(count, kThreads * kPerThread);
     }
+
+    // 12-07 2차 리뷰 C1-02 재현 벤치: [Perf] 한 회차(줄 40개)를 쓰는 동안 다른 스레드(레인 역할)의 Info 한 줄이 Logger 잠금에서 얼마나 기다리나.
+    // 시간을 재므로 QA 에서는 돌리지 않는다. 콘솔 비용을 보려면 **실제 콘솔 창**에서 돌린다(파이프로 받으면 콘솔 쓰기가 싸다):
+    //   start "" /wait LogTests.exe --gtest_also_run_disabled_tests --gtest_filter=*ContentionBench* --gtest_output=xml:<경로>
+    // 결과는 표준 출력 [ContentionBench] 줄과 xml 의 속성(RecordProperty).
+    TEST_F(LoggerTest, DISABLED_PerfRoundContentionBench)
+    {
+        constexpr int32_t kRoundLines = 40;                       // 프로세스 1 + 스레드 약 30 + 기타·할당·레인·네트워크·존
+        constexpr auto kRoundInterval = std::chrono::milliseconds(100);   // intervals.perf_ms 최소값
+        constexpr auto kDuration = std::chrono::seconds(5);
+        const std::string padding(180, 'x');                       // 실제 [Perf] 줄 길이(약 200~300자)
+
+        // None = 지표 스레드 없음(바닥값), Separate = 수정 전(줄마다 Write -- 줄마다 잠금 + 콘솔), OneWrite = 회차를 문자열 하나로 모아
+        // Write 한 번(콘솔 포함, 검토한 대안), Batch = 수정 후(Logger::Batch -- 모아서 잠금 한 번에 파일만).
+        enum class EMode { None, Separate, OneWrite, Batch };
+        const auto run = [&](const EMode mode, const std::string_view label)
+        {
+            std::atomic<bool> stop{false};
+            std::vector<int64_t> lane;      // 레인 스레드 Info 한 줄 쓰기 시간(ns)
+            std::vector<int64_t> rounds;    // 회차 하나 쓰기 시간(ns)
+            std::jthread perf([&] {
+                auto next = std::chrono::steady_clock::now();
+                while (!stop.load())
+                {
+                    next += kRoundInterval;
+                    std::this_thread::sleep_until(next);
+                    const auto started = std::chrono::steady_clock::now();
+                    switch (mode)
+                    {
+                    case EMode::None:
+                        break;
+                    case EMode::OneWrite:
+                    {
+                        std::string block;
+                        for (int32_t index = 0; index < kRoundLines; ++index)
+                        {
+                            block += std::format("[Perf] 스레드 . Name : {}, Index : {}\n", padding, index);
+                        }
+                        Logger::Instance().Write(ELogLevel::Info, block);
+                        break;
+                    }
+                    case EMode::Batch:
+                    {
+                        const Logger::Batch batch;
+                        for (int32_t index = 0; index < kRoundLines; ++index)
+                        {
+                            LOG.Info(ELogCategory::Perf, "스레드").KV("Name", padding).KV("Index", index);
+                        }
+                        break;
+                    }
+                    case EMode::Separate:
+                        for (int32_t index = 0; index < kRoundLines; ++index)
+                        {
+                            LOG.Info(ELogCategory::Perf, "스레드").KV("Name", padding).KV("Index", index);
+                        }
+                        break;
+                    }
+                    rounds.push_back((std::chrono::steady_clock::now() - started).count());
+                }
+            });
+            std::jthread worker([&] {
+                while (!stop.load())
+                {
+                    const auto started = std::chrono::steady_clock::now();
+                    LOG.Info(ELogCategory::General, "유닛 사망").KV("UnitId", 1234).KV("Killer", 5678);
+                    lane.push_back((std::chrono::steady_clock::now() - started).count());
+                    std::this_thread::sleep_for(std::chrono::microseconds(500));
+                }
+            });
+            std::this_thread::sleep_for(kDuration);
+            stop = true;
+            perf.join();
+            worker.join();
+
+            std::ranges::sort(lane);
+            const auto at = [&](const double p) { return lane[std::min(lane.size() - 1, static_cast<size_t>(p * static_cast<double>(lane.size())))] / 1000; };
+            const auto roundAvgUs = rounds.empty() ? 0 : std::accumulate(rounds.begin(), rounds.end(), int64_t{0}) / static_cast<int64_t>(rounds.size()) / 1000;
+            const auto roundMaxUs = rounds.empty() ? 0 : *std::ranges::max_element(rounds) / 1000;
+            std::printf("[ContentionBench] %s lane_n=%zu lane_p50=%lldus lane_p99=%lldus lane_p999=%lldus lane_max=%lldus round_avg=%lldus round_max=%lldus\n",
+                        std::string(label).c_str(), lane.size(), at(0.50), at(0.99), at(0.999), lane.back() / 1000, roundAvgUs, roundMaxUs);
+            RecordProperty(std::format("{}_lane_p50_us", label), std::to_string(at(0.50)));
+            RecordProperty(std::format("{}_lane_p99_us", label), std::to_string(at(0.99)));
+            RecordProperty(std::format("{}_lane_p999_us", label), std::to_string(at(0.999)));
+            RecordProperty(std::format("{}_lane_max_us", label), std::to_string(lane.back() / 1000));
+            RecordProperty(std::format("{}_round_avg_us", label), std::to_string(roundAvgUs));
+            RecordProperty(std::format("{}_round_max_us", label), std::to_string(roundMaxUs));
+        };
+
+        run(EMode::None, "none");
+        run(EMode::Separate, "separate");
+        run(EMode::OneWrite, "onewrite");
+        run(EMode::Batch, "batch");
+    }
 }

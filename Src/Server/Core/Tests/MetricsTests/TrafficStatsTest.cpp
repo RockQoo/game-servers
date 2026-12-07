@@ -123,6 +123,39 @@ namespace
         EXPECT_EQ(counters.Take()[0], 0u);
     }
 
+    // 12-07 2차 리뷰 C1-04 재현: 수명이 짧은 스레드(OS 스레드풀 타이머 콜백 등)가 칸 번호를 쓰고 끝나도, 오래 사는 스레드(레인·io)의 칸을
+    // 살아 있는 다른 스레드가 받지 않는다. 수정 전에는 번호가 전역 증가값 % 64 라 짧은 스레드 64개가 지나가면 같은 칸이 다시 나왔다.
+    TEST(StripedCountersTest, ShortLivedThreadsDoNotLandOnALiveThreadsStripe)
+    {
+        std::atomic<bool> stop{false};
+        std::atomic<size_t> longStripe{Core::StripeDetail::kStripes};
+        std::thread longLived([&] {
+            longStripe = Core::StripeDetail::ThisThreadStripe();
+            while (!stop.load())
+            {
+                std::this_thread::sleep_for(1ms);
+            }
+        });
+        while (longStripe.load() == Core::StripeDetail::kStripes)
+        {
+            std::this_thread::sleep_for(1ms);
+        }
+
+        std::vector<size_t> shared;
+        for (size_t index = 0; index < Core::StripeDetail::kStripes * 3; ++index)
+        {
+            size_t stripe = 0;
+            std::thread([&stripe] { stripe = Core::StripeDetail::ThisThreadStripe(); }).join();
+            if (stripe == longStripe.load())
+            {
+                shared.push_back(index);
+            }
+        }
+        stop = true;
+        longLived.join();
+        EXPECT_TRUE(shared.empty()) << "짧은 스레드 " << shared.size() << "개가 살아 있는 스레드와 같은 칸(" << longStripe.load() << ")을 받았다";
+    }
+
     // 꺼짐/켜짐 비용 비교(리뷰 C1-03·C1-04 숫자). 시간을 재므로 QA 에서는 돌리지 않는다:
     //   MetricsTests.exe --gtest_also_run_disabled_tests --gtest_filter=*CostBench*
     // 스레드 N 개가 같이 더할 때 한 번당 ns: 꺼짐(표시 읽기 + 분기), 칸 나눈 계수기 켜짐, 옛 방식(전역 원자 하나에 fetch_add).

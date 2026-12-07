@@ -53,6 +53,9 @@ namespace
         }
     }
 #endif
+
+    // 이 스레드에서 줄을 모으는 Batch(없으면 nullptr). Logger::Batch 주석.
+    thread_local Core::Logger::Batch* t_batch = nullptr;
 }
 
 namespace Core
@@ -83,6 +86,16 @@ namespace Core
         }
 #endif
 
+        // 다시 부르면 앞 파일을 닫고 새로 연다(빈 경로면 파일 없이). 열린 채 open 하면 실패 표시가 남아 그 뒤 줄이 모두 사라진다.
+        if (_file.is_open())
+        {
+            _file.close();
+        }
+        _file.clear();
+        if (logFilePath.empty())
+        {
+            return;
+        }
         if (!logFilePath.parent_path().empty())
         {
             std::filesystem::create_directories(logFilePath.parent_path());
@@ -98,6 +111,14 @@ namespace Core
         }
 
         const auto line = std::format("[{}] [{}] {}", CurrentTimestamp(), LevelToTag(level), message);
+
+        // 모으는 중이면 잠금 없이 이 스레드의 버퍼에 붙인다(경고 이상은 아래로 -- 바로 보이고 바로 비워져야 한다).
+        if (t_batch != nullptr && level < ELogLevel::Warning)
+        {
+            t_batch->_lines += line;
+            t_batch->_lines += '\n';
+            return;
+        }
 
         std::lock_guard lock(_mutex);
 
@@ -122,6 +143,46 @@ namespace Core
                 _file.flush();
             }
         }
+    }
+
+    Logger::Batch::Batch() noexcept
+        : _active(t_batch == nullptr)
+    {
+        if (_active)
+        {
+            t_batch = this;
+        }
+    }
+
+    // 모은 줄을 잠금 한 번에 파일로 쓴다. 소멸자라 던지지 않는다 -- 쓰기에서 난 예외는 삼키고 그 회차 줄만 버린다(LogEntry 소멸자와 같다).
+    Logger::Batch::~Batch()
+    {
+        if (!_active)
+        {
+            return;
+        }
+        t_batch = nullptr;
+        if (_lines.empty())
+        {
+            return;
+        }
+        try
+        {
+            auto& logger = Logger::Instance();
+            std::lock_guard lock(logger._mutex);
+            if (logger._file.is_open())
+            {
+                logger._file << _lines;
+            }
+        }
+        catch (...)
+        {
+        }
+    }
+
+    void Logger::Batch::Discard() noexcept
+    {
+        _lines.clear();
     }
 
     void Logger::Flush()

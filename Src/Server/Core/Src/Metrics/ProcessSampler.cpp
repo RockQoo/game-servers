@@ -112,6 +112,11 @@ namespace Core
             }
 
             const auto selfId = static_cast<uintptr_t>(::GetCurrentProcessId());
+            // 스레드 생성 시각(시스템 시각, 100ns)과 견줄 지금 시각 -- 빈 이름을 확정할지 고른다.
+            FILETIME nowTime{};
+            ::GetSystemTimeAsFileTime(&nowTime);
+            const int64_t now100ns = ToInt64(nowTime);
+            constexpr int64_t kSettle100ns = std::chrono::duration_cast<std::chrono::nanoseconds>(kNameSettleTime).count() / 100;
             size_t offset = 0;
             for (;;)
             {
@@ -134,14 +139,16 @@ namespace Core
                         if (const auto cached = _names.find(key); cached != _names.end())
                         {
                             name = cached->second;
+                            seen.emplace(key, name);
                         }
                         else
                         {
                             name = ReadThreadName(key.threadId);
-                        }
-                        if (!name.empty())
-                        {
-                            seen.emplace(key, name);
+                            ++_nameReads;
+                            if (!name.empty() || now100ns - key.createTime100ns >= kSettle100ns)
+                            {
+                                seen.emplace(key, name);
+                            }
                         }
                         sample.threads.push_back(ThreadSample{
                             .threadId = key.threadId,
@@ -151,7 +158,7 @@ namespace Core
                             .contextSwitches = thread.contextSwitches,
                         });
                     }
-                    _names = std::move(seen);   // 이번 표본에 있는 이름 붙은 스레드만 남긴다
+                    _names = std::move(seen);   // 이번 표본에 있는 스레드만 남긴다
                     return sample;
                 }
                 if (process->NextEntryOffset == 0)

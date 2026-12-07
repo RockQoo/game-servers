@@ -29,10 +29,15 @@ namespace Core
         {
             return;
         }
-        _thread = std::thread([this, interval, callback = std::move(callback)]() mutable
+        {
+            // Stop 뒤 다시 Start 할 때 앞 Stop 의 표시가 남아 있으면 새 스레드가 바로 끝난다(2차 리뷰 C1-05).
+            const std::lock_guard lock(_mutex);
+            _stopping = false;
+        }
+        _thread = std::thread([this, interval, callback = std::move(callback)]
         {
             ::SetThreadDescription(::GetCurrentThread(), L"Perf");
-            Run(interval, std::move(callback));
+            Run(interval, callback);
         });
     }
 
@@ -49,12 +54,14 @@ namespace Core
         }
     }
 
-    void PerfReporter::Run(const std::chrono::milliseconds interval, Callback callback)
+    void PerfReporter::Run(const std::chrono::milliseconds interval, const Callback& callback)
     {
+        // 기준점: 기동 몫을 털어 내고 표본 시각을 맞춘다(줄은 버린다).
+        RunRound(callback, false);
+
         // 드리프트 없는 박자(다음 절대 시각). 5배 넘게 늦으면 따라잡지 않고 지금부터 다시 센다(RepeatingTimer 와 같은 규칙).
         constexpr int32_t kBypassFactor = 5;
-        auto lastAt = std::chrono::steady_clock::now();
-        auto next = lastAt + interval;
+        auto next = std::chrono::steady_clock::now() + interval;
         for (;;)
         {
             {
@@ -66,23 +73,52 @@ namespace Core
             }
 
             const auto now = std::chrono::steady_clock::now();
-            const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(now - lastAt);
-            lastAt = now;
             next = now > next + interval * kBypassFactor ? now + interval : next + interval;
-
-            Log();
-            if (callback)
-            {
-                callback(elapsed);
-            }
-            Logger::Instance().Flush();
+            RunRound(callback, true);
         }
     }
 
-    void PerfReporter::Log()
+    void PerfReporter::RunRound(const Callback& callback, const bool report) noexcept
+    {
+        {
+            Logger::Batch batch;
+            try
+            {
+                const auto elapsed = Log();
+                if (callback)
+                {
+                    callback(elapsed);
+                }
+                if (!report)
+                {
+                    batch.Discard();
+                }
+            }
+            catch (const std::exception& ex)
+            {
+                batch.Discard();   // 반쪽 회차를 남기지 않는다
+                LOG.Error(ELogCategory::General, "지표 회차 예외, 이 회차를 건너뛴다").KV("Message", ex.what());
+            }
+            catch (...)
+            {
+                batch.Discard();
+                LOG.Error(ELogCategory::General, "지표 회차 알 수 없는 예외, 이 회차를 건너뛴다");
+            }
+        }
+        try
+        {
+            Logger::Instance().Flush();
+        }
+        catch (...)
+        {
+        }
+    }
+
+    std::chrono::nanoseconds PerfReporter::Log()
     {
         auto now = _sampler.Sample();
         const auto delta = ProcessSampler::Diff(_last, now);
+        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(now.at - _last.at);
         _last = std::move(now);
 
         const auto traffic = TrafficStats::Instance().Read();
@@ -120,9 +156,9 @@ namespace Core
             .KV("Name", "기타").KV("Tid", otherThreads)
             .KV("CpuPct", fixed1(otherCpu)).KV("CtxSw", otherSwitches);
 
-        // 초당 값으로 바꿔 남긴다(주기가 1초가 아니어도 같은 단위).
+        // 초당 값으로 바꿔 남긴다(주기가 1초가 아니어도 같은 단위). 분모는 콜백에 넘기는 경과 시간과 같다.
         const auto values = AllocCounters::Instance().Take();
-        const double seconds = std::max(delta.seconds, 1e-3);
+        const double seconds = std::max(static_cast<double>(elapsed.count()) / 1e9, 1e-3);
         auto entry = LOG.Info(ELogCategory::Perf, "할당");
         entry.KV("Enabled", AllocCounters::Instance().IsEnabled());
         for (size_t index = 0; index < kAllocSiteCount; ++index)
@@ -130,5 +166,6 @@ namespace Core
             entry.KV(ToString(static_cast<EAllocSite>(index)),
                      static_cast<uint64_t>(std::llround(static_cast<double>(values[index]) / seconds)));
         }
+        return elapsed;
     }
 }

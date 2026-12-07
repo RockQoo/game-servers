@@ -19,7 +19,7 @@
 #   perf.log       그중 [Perf] 줄만(프로세스·스레드 CPU, 문맥 전환, 할당, 레인, 네트워크, 월드·게이트웨이·존)
 #   resources.csv  1초마다 서버 프로세스별 CPU%(코어 하나 = 100)·Private MB·스레드 수(PowerShell 이 밖에서 잰 값)
 #   summary.txt    조건과 봇 끝 줄들
-# memory 는 .perf/<시각>/memory.csv 에 봇 수·프로세스별 Private MB(봇이 붙어 있는 마지막 표본)를 모은다.
+# memory 는 .perf/<시각>/memory.csv 에 봇 수·프로세스별 Private MB(봇이 살아 있을 때 잰 마지막 표본 -- resources.csv 의 BotAlive)를 모은다.
 # 설정 사본은 .perf/<시각>/config/ (저장소 설정 + 뒤에 덧붙인 intervals.perf_ms·perf.count_allocs -- 같은 키는 뒤 줄이 이긴다).
 
 [CmdletBinding()]
@@ -144,6 +144,7 @@ function Save-NewLogs([hashtable]$offsets, [string]$outDir) {
 }
 
 # 1초마다 서버 프로세스 자원을 잰다. $IsRunning 이 거짓이 되거나 $Seconds 가 지나면 끝난다. 표본 목록을 돌려준다.
+# 표본마다 BotAlive(재기 직전 $IsRunning) -- 1초 자는 사이 봇이 끝날 수 있어 마지막 표본이 봇이 끊은 뒤일 수 있다(12-07 2차 리뷰 C1-08).
 function Watch-Resources([scriptblock]$IsRunning, [double]$Seconds) {
     $samples = New-Object System.Collections.Generic.List[object]
     $previous = @{}
@@ -151,6 +152,7 @@ function Watch-Resources([scriptblock]$IsRunning, [double]$Seconds) {
     while (& $IsRunning) {
         if ($Seconds -gt 0 -and $clock.Elapsed.TotalSeconds -ge $Seconds) { break }
         Start-Sleep -Milliseconds 1000
+        $botAlive = [bool](& $IsRunning)
         $now = $clock.Elapsed.TotalSeconds
         foreach ($process in Get-Process $serverNames -ErrorAction SilentlyContinue) {
             try {
@@ -168,6 +170,7 @@ function Watch-Resources([scriptblock]$IsRunning, [double]$Seconds) {
                         CpuPct    = [math]::Round($cpuPct, 1)
                         PrivateMB = [math]::Round($process.PrivateMemorySize64 / 1MB, 1)
                         Threads   = $process.Threads.Count
+                        BotAlive  = $botAlive
                     })
                 }
             }
@@ -225,9 +228,10 @@ foreach ($item in $Mode) {
         'memory' {
             $rows = foreach ($count in $MemoryBots) {
                 $samples = Invoke-Measure "memory-$count" 'wander' $count @()
-                # 봇이 붙어 있는 마지막 표본(봇이 끝내기 직전, 봇 0 이면 -Duration 끝).
-                $last = ($samples | Measure-Object Second -Maximum).Maximum
-                foreach ($sample in $samples | Where-Object { $_.Second -eq $last }) {
+                # 봇이 살아 있을 때 잰 마지막 표본(봇 0 이면 -Duration 끝). 봇이 끝난 뒤 잰 표본은 세션 정리 중 값이라 쓰지 않는다.
+                $alive = @($samples | Where-Object { $_.BotAlive })
+                $last = ($alive | Measure-Object Second -Maximum).Maximum
+                foreach ($sample in $alive | Where-Object { $_.Second -eq $last }) {
                     [pscustomobject]@{ Bots = $count; Process = $sample.Process -replace '#\d+$', ''; PrivateMB = $sample.PrivateMB; Second = $sample.Second }
                 }
             }

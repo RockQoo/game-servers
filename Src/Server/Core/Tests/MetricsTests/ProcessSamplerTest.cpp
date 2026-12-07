@@ -184,4 +184,32 @@ namespace
         ASSERT_NE(found, sample.threads.end());
         EXPECT_EQ(found->name, "LateName");
     }
+
+    // 12-07 2차 리뷰 C1-03 재현: 이름이 영영 없는 스레드(ODBC·OS 스레드풀)는 표본마다 OpenThread·GetThreadDescription 을 다시 부르지 않는다.
+    // 수정 전에는 빈 이름을 캐시하지 않아 표본마다 이름 없는 스레드 수만큼 다시 읽었다.
+    TEST(ProcessSamplerReuseTest, ThreadWithoutANameIsNotReadEverySample)
+    {
+        std::atomic<bool> stop{false};
+        std::thread unnamed([&stop]
+        {
+            while (!stop.load())
+            {
+                std::this_thread::sleep_for(1ms);
+            }
+        });
+        // 막 뜬 스레드는 아직 이름을 붙이기 전일 수 있어 다시 읽는다(ThreadNamedAfterTheFirstSampleIsSeenByName). 그 기간을 넘긴다.
+        std::this_thread::sleep_for(ProcessSampler::kNameSettleTime + 200ms);
+
+        ProcessSampler sampler;
+        static_cast<void>(sampler.Sample());
+        const auto readsAfterFirst = sampler.NameReadCount();
+        EXPECT_GT(readsAfterFirst, 0u);
+        for (int index = 0; index < 3; ++index)
+        {
+            static_cast<void>(sampler.Sample());
+        }
+        stop = true;
+        unnamed.join();
+        EXPECT_EQ(sampler.NameReadCount(), readsAfterFirst) << "이름 없는 스레드를 표본마다 다시 읽었다";
+    }
 }
