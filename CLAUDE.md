@@ -208,7 +208,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   서버 받기 버퍼(`Core::PacketBuffer`)도 같은 모양이고 기준만 64KB 다: 작은 프레임이 쌓일 때는 두 배씩, 받은 조각으로도 다 오지 않는 프레임이 있으면
   그 프레임 끝까지(앞에 쌓인 프레임 포함) + 조각 최대(`PacketBuffer::kMaxChunkBytes` 4096 = `Session` 이 한 번에 받는 크기)로 한 번에 자라고(조각 크기가 섞여도 1MB 프레임에 한 번),
   64KB 를 넘게 자랐으면 다 비었을 때 빈 버퍼로 돌아간다(`PacketBufferTest`).
-  연결 하나의 최악은 헤더 6 + 받기 상한 + 4096 이다(전제: 조각 4096 이하, Append 마다 TryExtract 로 다 꺼낸다 -- `Session` 이 그렇게 쓴다. 클라이언트 포트 69638바이트 약 68KB, 서버끼리 1MB 링크 1052678바이트, `WorstCaseCapacityIsTheLimitPlusOneChunk`).
+  연결 하나의 최악은 헤더 6 + 받기 상한 + 4096 이다(전제: 조각 4096 이하, 다음 Append 전에 TryExtract 로 다 꺼낸다 -- `Session` 이 닫히지 않은 동안 그렇게 쓰고, 닫기로 한 뒤에는 남은 바이트를 꺼내지 않지만 Append 자체를 하지 않아 전제가 깨지지 않는다. 클라이언트 포트 69638바이트 약 68KB, 서버끼리 1MB 링크 1052678바이트, `WorstCaseCapacityIsTheLimitPlusOneChunk`).
   상한 안의 길이를 말하는 헤더만으로 그 크기를 잡을 수 있고, 버퍼를 비우지 않는(다음 프레임 1바이트를 남기는) 연결은 놓지 않는다 -- 그런 연결 정리는 KeepAlive 예정.
 - **Gateway 금지 패킷 = 즉시 끊기 + Warning 로그**(2026-12-07 사용자 결정): 클라이언트가 보낼 수 없는 id(`Common::IsClientPacket` 거짓 = 클라이언트 → 서버 대역 C2Z [1, 999]·C2W [2000, 2999] 밖, 서버 → 클라이언트 대역 Z2C·W2C 도 금지)를 받으면 버리지 않고 `Session::Close`로 바로 끊고 Warning(세션·패킷 id·본문 크기·원격 주소)을 남긴다(`C2GHandler::OnPacket`). 끊김은 평소 길(`OnClosed` → World 에 `G2WClientDisconnected`)이다. 처리기에서 `Close` 하면 `Session::OnRecv` 가 같은 수신 조각의 남은 프레임을 더 꺼내지 않고 다음 수신도 걸지 않는다(금지 패킷 뒤에 붙여 보낸 패킷도 World 로 안 감, 모든 서버 공통 Core 동작, `NetworkTests` `CloseInsideHandlerStopsTheRestOfTheSameChunk`·`CloseInsideHandlerDoesNotPostTheNextReceive`). World 도 `G2WRelay` 안쪽을 같은 판정으로 버린다(`WorldTests` `RelayWhoseInnerIdIsNotAClientSendIdIsDroppedAtWorld`). World·Zone 의 상태별 처리는 그대로다.
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).

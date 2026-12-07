@@ -19,7 +19,7 @@ namespace Core
             return session._pending;
         }
 
-        // Close()(또는 끊김)로 "더 보내지 않는다" 표시가 섰는가. 닫기 요청이 그 자리에서 났는지 볼 때 쓴다.
+        // Close()(또는 끊김)로 "더 보내지도 받지도 않는다" 표시가 섰는가. 닫기 요청이 그 자리에서 났는지 볼 때 쓴다.
         [[nodiscard]] static bool IsClosed(const Session& session)
         {
             return session._closed.load(std::memory_order_acquire);
@@ -50,6 +50,18 @@ namespace Core
                 return std::nullopt;
             }
             return future.get();
+        }
+
+        // 수신이 걸려 있는가(_recvOperation.keepAlive 가 세션을 붙잡고 있는가). DoRead 가 걸 때 채우고, 그 완료가 워커에서 돌 때
+        // OnRecv 보다 먼저 비운다(Session.h SessionOperation). 읽기를 세션의 워커에 일로 넣고 결과를 future 로 돌려주므로
+        // 워커 스레드(처리기 안)에서 불러도 막히지 않는다. 워커는 스레드 하나가 포트에 들어온 순서대로 돌리므로, 이것보다 먼저
+        // 들어간 일(Close 가 넣은 닫기)은 먼저 돌고, 이것 뒤에 들어온 완료(이것을 넣은 뒤 건 수신의 완료나 그 취소)는 아직 돌지 않았다.
+        [[nodiscard]] static std::future<bool> PostHasPendingReceive(const Session::SPtr& session)
+        {
+            auto result = std::make_shared<std::promise<bool>>();
+            auto future = result->get_future();
+            session->_worker.Post([session, result] { result->set_value(session->_recvOperation.keepAlive != nullptr); });
+            return future;
         }
     };
 }

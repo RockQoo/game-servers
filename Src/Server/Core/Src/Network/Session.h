@@ -136,9 +136,12 @@ namespace Core
         bool _writing{false};
         SessionOperation _sendOperation{*this, &Session::OnSent};
 
+        // **닫기로 했다 = 더 보내지도 받지도 않는다.** Close()(또는 끊김)가 세운다. 보내기는 적재를 받지 않고,
+        // 받기는 OnRecv 가 세 자리에서 본다: 받은 바이트를 Append 하지 않고 버리기(맨 앞), 같은 조각의 남은 프레임을
+        // 꺼내지 않기(꺼내기 루프 조건), 다음 수신을 걸지 않기(끝). 반쯤 닫기 같은 다른 뜻으로 세우면 수신까지 끊긴다.
         std::atomic<bool> _closed{false};
 
-        // **종료 통지(OnClosed)를 이미 했는가.** _closed 와 따로 둔다 -- _closed 는 "더 보내지
+        // **종료 통지(OnClosed)를 이미 했는가.** _closed 와 따로 둔다 -- _closed 는 "더 보내지도 받지도
         // 않는다"는 표시라 Close() 가 먼저 세우는데, 그것으로 통지까지 막으면 서버가 직접 끊은
         // 세션은 OnClosed 가 영영 불리지 않아 SessionManager 같은 표에 남는다.
         std::atomic<bool> _closeNotified{false};

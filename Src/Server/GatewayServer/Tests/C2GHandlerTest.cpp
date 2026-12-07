@@ -235,8 +235,10 @@ namespace
     // 금지 패킷이 앞 조각 끝에 있고 허용 패킷이 다음 수신 조각으로 와도 World 로 가지 않는다(리뷰 2차 C1-02).
     // 제품에서 처리기 안 Close 뒤에는 다음 수신 자체를 걸지 않으므로(NetworkTests CloseInsideHandlerDoesNotPostTheNextReceive)
     // 이 순서는 생기지 않는다. 다음 조각이 실제로 오는 길은 다른 스레드의 Close 뒤 이미 걸린 수신이 닫기(HandleClose)보다 먼저
-    // 끝날 때다(NetworkTests SessionReceiveAfterCloseTest). 여기서는 OnRecv 를 직접 두 번 불러, 닫기로 한 연결의 수신을
-    // Session::OnRecv 가 닫힘 표시를 보고 버리는지만 본다(3차 리뷰 C1-03).
+    // 끝날 때다(NetworkTests SessionReceiveAfterCloseTest). 여기서는 OnRecv 를 직접 두 번 불러, 닫기로 한 연결의 다음 조각이
+    // World 로 가지 않는다는 Gateway 쪽 결과만 본다(3차 리뷰 C1-03). Session::OnRecv 의 두 닫힘 확인(맨 앞에서 Append 전에 버리기,
+    // 꺼내기 루프 조건) 중 하나만 있어도 통과하므로 어느 한 줄을 가르지는 않는다(4차 리뷰 C1-01) -- 맨 앞 확인은
+    // NetworkTests SessionReceiveAfterCloseTest, 루프 조건은 CloseInsideHandlerStopsTheRestOfTheSameChunk 와 바로 위 테스트가 지킨다.
     TEST_F(C2GHandlerTest, AllowedPacketInTheNextChunkAfterAForbiddenOneIsNotRelayed)
     {
         ReceiveChunks({

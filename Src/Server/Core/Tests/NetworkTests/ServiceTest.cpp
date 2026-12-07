@@ -378,19 +378,25 @@ namespace
         EXPECT_EQ(frames[1].id, 2);
     }
 
-    // 처리기가 Close 한 뒤 닫기(HandleClose)가 돌기 전에 상대가 다음 조각을 보내도, 그 조각은 처리기로 가지 않고 받지도 않는다(리뷰 2차 C1-01·C1-02).
-    // 처리기가 Close 한 채 멈춰 있는 동안 클라이언트가 프레임 3 을 따로 보낸다 -- 처리기가 돌아올 때 그 바이트는 이미 서버 소켓에 와 있다.
-    // 닫기로 한 연결에 다음 수신을 걸면 그 수신이 바로 끝나(완료가 닫기 뒤에 줄 선다) 바이트가 받기 버퍼에 쌓인다(꺼내지는 않는다).
-    // 다음 수신을 걸지 않아야 한다: 처리기에 3 이 없고, 받기 버퍼도 비어 있다.
+    // 처리기가 Close 하면 OnRecv 는 다음 수신을 걸지 않는다(리뷰 2차 C1-01·C1-02, 4차 C1-01 -- Session::OnRecv 끝의 닫힘 확인).
+    // 판정은 "수신이 걸렸는가"를 직접 본다: 처리기가 Close 한 바로 뒤 워커에 확인 일을 넣는다. 워커는 스레드 하나가 넣은 순서대로 돌리므로
+    // 그 일은 Close 가 넣은 닫기 다음, 그리고 OnRecv 가 처리기에서 돌아와 (닫힘 확인이 없다면) 건 수신의 완료·취소보다 앞에 돈다.
+    // 그때 수신 작업이 세션을 붙잡고 있으면(keepAlive) 다음 수신을 건 것이다.
+    // 처리기에 3 이 없고 받기 버퍼가 빈 것은 OnRecv 맨 앞 닫힘 확인(SessionReceiveAfterCloseTest)만으로도 지켜져 이 줄을 가르지 못한다 --
+    // 처음엔 그 둘로 판정했지만 맨 앞 확인이 들어온 뒤로 끝의 확인을 지워도 통과했다(4차 리뷰 C1-01). 남겨 두는 것은 끝 결과 확인이다.
+    // 처리기가 Close 한 채 멈춰 있는 동안 클라이언트가 프레임 3 을 따로 보내, 걸었다면 그 수신이 데이터와 함께 바로 끝나는 순서도 만든다.
     TEST_F(ServiceTest, CloseInsideHandlerDoesNotPostTheNextReceive)
     {
         auto entered = std::make_shared<std::atomic<bool>>(false);
         std::promise<void> release;
         const auto released = release.get_future().share();
-        _handler.onPacket = [entered, released](const RecordingHandler::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
+        auto pendingReceive = std::make_shared<std::promise<std::future<bool>>>();
+        auto pendingReceiveProbe = pendingReceive->get_future();
+        _handler.onPacket = [entered, released, pendingReceive](const RecordingHandler::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
             if (header.id == 2)
             {
                 session->Close();
+                pendingReceive->set_value(Core::SessionTestAccess::PostHasPendingReceive(session));
                 entered->store(true);
                 static_cast<void>(released.wait_for(5s));
             }
@@ -413,12 +419,16 @@ namespace
         std::this_thread::sleep_for(100ms);
         release.set_value();
 
+        auto probe = pendingReceiveProbe.get();   // 처리기가 위에서 채웠다(entered 확인 뒤)
+        ASSERT_EQ(probe.wait_for(5s), std::future_status::ready);
+        EXPECT_FALSE(probe.get()) << "처리기 안 Close 뒤 OnRecv 가 다음 수신을 걸었다";
+
         ASSERT_TRUE(WaitUntil([&] { return _handler.closed.load() == 1; }));
         const auto session = _handler.Session(0);
         ASSERT_NE(session, nullptr);
         const auto buffered = Core::SessionTestAccess::BufferedReceiveBytes(session);
         ASSERT_TRUE(buffered.has_value());
-        EXPECT_EQ(*buffered, 0u) << "닫기로 한 연결에 다음 수신을 걸어 뒤 조각을 받았다";
+        EXPECT_EQ(*buffered, 0u) << "닫기로 한 연결의 뒤 조각을 받기 버퍼에 쌓았다";
 
         const auto frames = _handler.Frames();
         ASSERT_EQ(frames.size(), 2u) << "닫은 뒤 따로 온 조각(3)은 처리기로 오면 안 된다";
