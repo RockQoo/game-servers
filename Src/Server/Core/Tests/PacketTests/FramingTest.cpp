@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <random>
+
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Packet/PacketBuffer.h"
 #include "Server/Core/Src/Packet/PacketFramer.h"
@@ -307,6 +309,170 @@ namespace
         mixed.insert(mixed.end(), big.begin(), big.end());
         EXPECT_EQ(CountGrowthsWhileFeeding(warm, mixed, 4096, warmExtracted), 1);
         EXPECT_EQ(warmExtracted, 61);
+    }
+
+    // Session 이 한 번에 받는 크기(= PacketBuffer 가 한 번에 받는 조각의 최대).
+    constexpr size_t kChunk = PacketBuffer::kMaxChunkBytes;
+    static_assert(kChunk == 4096);
+
+    struct FeedResult
+    {
+        int32_t growths{0};       // 용량이 커진 횟수(재할당·복사). 놓기(용량 0)는 세지 않는다
+        int32_t extracted{0};
+        size_t maxCapacity{0};    // 넣는 동안 가장 컸던 용량
+    };
+
+    // 실제 IOCP 수신처럼 조각 크기가 그때그때 다르게 넣는다. nextChunk(offset) 가 이번 조각 크기(1 ~ kChunk)를 돌려준다.
+    template <typename TNextChunk>
+    [[nodiscard]] FeedResult FeedWith(PacketBuffer& buffer, const std::span<const byte> data, TNextChunk nextChunk)
+    {
+        FeedResult result;
+        PacketHeader header{};
+        std::vector<byte> payload;
+        size_t offset = 0;
+        while (offset < data.size())
+        {
+            const auto size = std::min(nextChunk(offset), data.size() - offset);
+            const auto before = buffer.Capacity();
+            buffer.Append(data.subspan(offset, size));
+            offset += size;
+            if (buffer.Capacity() > before)
+            {
+                ++result.growths;
+            }
+            result.maxCapacity = std::max(result.maxCapacity, buffer.Capacity());
+            while (buffer.TryExtract(header, payload))
+            {
+                ++result.extracted;
+            }
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::vector<byte> Concat(std::initializer_list<std::vector<byte>> parts)
+    {
+        std::vector<byte> bytes;
+        for (const auto& part : parts)
+        {
+            bytes.insert(bytes.end(), part.begin(), part.end());
+        }
+        return bytes;
+    }
+
+    // 큰 프레임의 첫 조각이 작고(헤더 + 본문 4바이트), 프레임을 끝내는 조각에 다음 프레임 바이트가 많이 붙어 와도 한 번만 자란다.
+    // 여유분을 '키울 때 들어온 조각 크기'로 잡으면 끝 조각에서 두 배로 한 번 더 자란다. 재리뷰 2회 C1-01 재현.
+    TEST(PacketBufferTest, LargeFrameGrowsOnceWhenTheFirstChunkIsSmall)
+    {
+        const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(kLimit), kLimit);
+        const auto stream = Concat({frame, BuildFrame(uint16_t{2}, std::vector<byte>(8'000), kLimit)});
+        const auto frameSize = frame.size();
+        PacketBuffer buffer(kLimit);
+        const auto result = FeedWith(buffer, stream, [&](const size_t offset) -> size_t
+        {
+            if (offset == 0)
+            {
+                return 10;   // 헤더 + 본문 4바이트만 먼저 완료
+            }
+            if (offset < frameSize - 1)
+            {
+                return std::min(kChunk, frameSize - 1 - offset);   // 프레임 끝 1바이트 앞까지
+            }
+            return kChunk;   // 남은 1바이트 + 다음 프레임 4095바이트를 한 조각으로
+        });
+        EXPECT_EQ(result.growths, 1) << "1MB 프레임 하나에 한 번만 자란다";
+        EXPECT_EQ(result.extracted, 2);
+        EXPECT_LE(result.maxCapacity, frameSize + kChunk);
+    }
+
+    // 조각 크기를 섞어도(고정 1000·1460·3000·4095, 무작위 1~4096) 큰 프레임 하나에 한 번만 자란다.
+    // 헤더가 첫 조각에 다 들어 있는 경우다(헤더 6바이트가 조각에 갈려 크기를 모르는 동안의 키우기는 그 프레임 몫이 아니다).
+    TEST(PacketBufferTest, LargeFrameGrowsOnceWithMixedChunkSizes)
+    {
+        const auto stream = Concat({BuildFrame(uint16_t{1}, std::vector<byte>(kLimit), kLimit),
+                                    BuildFrame(uint16_t{2}, std::vector<byte>(8'000), kLimit)});
+        for (const size_t fixed : {size_t{1000}, size_t{1460}, size_t{3000}, size_t{4095}})
+        {
+            PacketBuffer buffer(kLimit);
+            const auto result = FeedWith(buffer, stream, [&](size_t) { return fixed; });
+            EXPECT_EQ(result.growths, 1) << "조각 " << fixed;
+            EXPECT_EQ(result.extracted, 2) << "조각 " << fixed;
+        }
+        for (uint32_t seed = 1; seed <= 50; ++seed)
+        {
+            std::mt19937 random(seed);
+            std::uniform_int_distribution<size_t> any(1, kChunk);
+            PacketBuffer buffer(kLimit);
+            const auto result = FeedWith(buffer, stream, [&](const size_t offset)
+            {
+                const auto size = any(random);
+                return offset == 0 ? std::max(size, PacketHeader::HeaderSize()) : size;
+            });
+            EXPECT_EQ(result.growths, 1) << "seed " << seed;
+            EXPECT_EQ(result.extracted, 2) << "seed " << seed;
+            EXPECT_LE(result.maxCapacity, PacketHeader::HeaderSize() + kLimit + kChunk) << "seed " << seed;
+        }
+    }
+
+    // 작은 프레임을 끝내는 조각에 큰 프레임 헤더가 같이 와도(프레임 경계에 걸친 조각) 그 큰 프레임에는 한 번만 자란다.
+    TEST(PacketBufferTest, ChunkAcrossASmallAndALargeFrameGrowsOnce)
+    {
+        const auto small = BuildFrame(uint16_t{1}, std::vector<byte>(4'000 - PacketHeader::HeaderSize()), kLimit);
+        const auto stream = Concat({small, BuildFrame(uint16_t{2}, std::vector<byte>(300'000), kLimit),
+                                    BuildFrame(uint16_t{3}, std::vector<byte>(8'000), kLimit)});
+        PacketBuffer buffer(kLimit);
+        buffer.Append(std::span(stream).first(3'000));   // 작은 프레임 앞부분만(이것으로 버퍼가 작은 프레임 크기로 자란다)
+        const auto result = FeedWith(buffer, std::span(stream).subspan(3'000), [](size_t) { return kChunk; });
+        EXPECT_EQ(result.growths, 1) << "작은 프레임 끝 + 큰 프레임 헤더가 한 조각으로 와도 큰 프레임에 한 번";
+        EXPECT_EQ(result.extracted, 3);
+    }
+
+    // 연결 하나의 최악 메모리: 받기 상한(64KB, 클라이언트 포트) 기준으로 어떤 조각 순서로도 '상한 + 헤더 + 조각 하나'를 넘지 않는다.
+    // 첫 조각을 작게, 끝 조각에 다음 프레임을 붙이는 악의적인 순서(재리뷰 2회 C1-02, 고치기 전 131104)도 같다.
+    TEST(PacketBufferTest, WorstCaseCapacityIsTheLimitPlusOneChunk)
+    {
+        constexpr uint32_t kClientLimit = 64 * 1024;
+        constexpr size_t kWorst = PacketHeader::HeaderSize() + kClientLimit + kChunk;   // 69638
+        const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(kClientLimit), kClientLimit);
+        const auto frameSize = frame.size();
+        {
+            const auto stream = Concat({frame, BuildFrame(uint16_t{2}, std::vector<byte>(8'000), kClientLimit)});
+            PacketBuffer buffer(kClientLimit);
+            const auto result = FeedWith(buffer, stream, [&](const size_t offset) -> size_t
+            {
+                if (offset == 0)
+                {
+                    return 10;
+                }
+                if (offset < frameSize - 1)
+                {
+                    return std::min(kChunk, frameSize - 1 - offset);
+                }
+                return kChunk;
+            });
+            EXPECT_EQ(result.maxCapacity, kWorst);
+            EXPECT_EQ(result.extracted, 2);
+        }
+
+        // 상한 안의 무작위 크기 프레임(작은 것·상한대로 채운 것 섞어)을 무작위 조각으로
+        for (uint32_t seed = 1; seed <= 50; ++seed)
+        {
+            std::mt19937 random(seed);
+            std::uniform_int_distribution<uint32_t> bodySize(0, kClientLimit);
+            std::uniform_int_distribution<uint32_t> pick(0, 3);
+            std::vector<byte> stream;
+            int32_t frames = 0;
+            for (; frames < 30; ++frames)
+            {
+                const auto size = pick(random) == 0 ? kClientLimit : (pick(random) == 0 ? bodySize(random) : bodySize(random) % 300);
+                const auto one = BuildFrame(uint16_t{1}, std::vector<byte>(size), kClientLimit);
+                stream.insert(stream.end(), one.begin(), one.end());
+            }
+            std::uniform_int_distribution<size_t> any(1, kChunk);
+            PacketBuffer buffer(kClientLimit);
+            const auto result = FeedWith(buffer, stream, [&](size_t) { return any(random); });
+            EXPECT_EQ(result.extracted, frames) << "seed " << seed;
+            EXPECT_LE(result.maxCapacity, kWorst) << "seed " << seed;
+        }
     }
 
     // 상한을 넘는 길이를 말하는 헤더로는 버퍼를 키우지 않는다(본문을 기다리기 전에 끊는다).

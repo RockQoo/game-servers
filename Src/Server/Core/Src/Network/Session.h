@@ -117,7 +117,7 @@ namespace Core
         const std::string _remoteAddress;
         const PacketLimits _limits;   // _packetBuffer 보다 먼저 선언한다(그 초기화가 이 값을 쓴다)
 
-        static constexpr size_t kReceiveBufferSize = 4096;
+        static constexpr size_t kReceiveBufferSize = PacketBuffer::kMaxChunkBytes;   // 받기 버퍼가 큰 프레임 여유분을 이 크기로 잡는다
         std::array<byte, kReceiveBufferSize> _receiveBuffer{};
         PacketBuffer _packetBuffer{_limits.maxReceiveBody};
         SessionOperation _recvOperation{*this, &Session::OnRecv};

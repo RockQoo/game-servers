@@ -123,7 +123,8 @@ namespace Common
     };
 
     // 사람 단위 봉투의 와이어 크기(8 + 8 + 2). 서버끼리 오가는 사람 단위 패킷이 쓸 수 있는 본문 예산은
-    // 프레임 본문 상한(Common::kMaxFrameBodyBytes) 보다 이만큼 작다.
+    // 프레임 본문 상한(Common::kMaxFrameBodyBytes) 보다 이만큼 작다. Gateway 는 클라이언트 받기 상한 + 이 값 ≤ 서버 링크 상한을 기동 때 본다
+    // (GatewayConfig.cpp kLargestEnvelope) -- 클라이언트 원본을 이보다 큰 봉투로 싸는 길을 만들면 그 검사도 고친다.
     inline constexpr size_t kPlayerStreamEnvelopeBytes = sizeof(int64_t) + kRelayEnvelopeBytes;
 
     [[nodiscard]] inline std::vector<byte> WrapPlayerStream(const int64_t playerId,
