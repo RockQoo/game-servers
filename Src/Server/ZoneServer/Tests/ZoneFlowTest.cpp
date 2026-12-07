@@ -436,7 +436,96 @@ namespace
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
     }
 
-    // ── 2. 처치 즉시 지급(Docs/farming.html) ──────────────────────────────────────
+    // 재리뷰 C1-04(2026-12-07, c8d5861): World 프레임은 다 만들었지만 클라이언트 결과 바이트를 만드는 중 예외. 아직 아무것도 보내지 않았으므로
+    // 같은 롤백 경로를 탄다 -- 누가 World 스트림을 먼저 보내도록 순서를 바꾸면 이 TC 가 깨진다(World 만 받고 클라이언트는 오류).
+    TEST_F(ZoneFlowTest, TaskResultBytesExceptionRollsBackBeforeAnythingIsSent)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeTaskResultBytes)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+        }
+        ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
+    }
+
+    // 재리뷰 C1-03(2026-12-07, c8d5861): 롤백 뒤 오류 결과를 보내다 던진 예외도 소멸자 바깥 catch 로 간다. 전에는 그 로그가 "성공 판정 뒤라면..."
+    // 하나라 어느 단계인지 몰랐다. 지금은 Stage 값(판정 전 / 롤백 중 / 판정 뒤)을 싣는다. 되돌리기는 이미 끝났다(골드 250).
+    TEST_F(ZoneFlowTest, ExceptionWhileSendingTheErrorResultLogsTheRollbackStage)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        std::string log;
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeMakeTaskRecords || point == FaultPoint::BeforeErrorResult)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            ::testing::internal::CaptureStdout();
+            {
+                ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+                EXPECT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            }
+            log = ::testing::internal::GetCapturedStdout();
+        }
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250) << "되돌리기는 끝났다";
+        EXPECT_TRUE(_timeline.empty()) << "오류 결과를 보내기 전에 던졌다";
+        EXPECT_NE(log.find("ZoneUnitOfWork 결말 중 예외"), std::string::npos) << log;
+        EXPECT_NE(log.find("Stage : 롤백 중"), std::string::npos) << log;
+    }
+
+    // 재리뷰 C1-01(2026-12-07, c8d5861): 프레임 만들기·보내기 상한 검사도 성공 판정 앞이어야 한다. World 스트림 본문은 클라이언트 결과 본문보다
+    // 2바이트 크다(봉투 18 + requestId 8 대 봉투 10 + errorCode 4 + requestPacketId 2 + requestId 8). 링크 보내기 상한을 World 스트림 본문 - 1
+    // (= 클라이언트 결과 본문 + 1)로 두면, 전에는 판정 뒤 SendPacket 이 World 스트림만 조용히 버리고 클라이언트에는 성공 결과가 갔다(골드 150,
+    // 존·클라이언트와 World 가 갈림). 지금은 판정 앞에서 두 프레임을 만들다 상한 초과로 실패해 롤백한다.
+    TEST_F(ZoneFlowTest, WorldStreamOverTheSendLimitRollsBackInsteadOfSendingOnlyTheClientResult)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 350));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+
+        // 같은 크기의 작업 단위(골드 100 차감)를 한 번 성공시켜 두 본문 크기를 잰다.
+        _timeline.clear();
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+        }
+        const auto frames = _tap.Take(_worldSession);
+        ASSERT_EQ(frames.size(), 2u);
+        ASSERT_EQ(frames[0].packetId, PacketId::Z2WPlayerStream);
+        ASSERT_EQ(frames[1].packetId, PacketId::Z2WRelay);
+        const auto worldStreamBody = frames[0].payload.size();
+        ASSERT_EQ(worldStreamBody, frames[1].payload.size() + 2) << "World 스트림 본문이 2바이트 크다";
+        ASSERT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250);
+
+        // World 스트림만 상한을 넘는 링크로 바꾼다.
+        _worldSession = _tap.Make(static_cast<uint32_t>(worldStreamBody - 1));
+        _worldLink.Set(_worldSession);
+        _timeline.clear();
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+        }
+        ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
+    }
+
+    // ── 2. 처치 즉시 지급(Docs/farming.html)──────────────────────────────────────
     // TICK 이 모은 처치 룻(Zone::TakeKillLoots)을 제품의 BASIC 처리기에 EZoneMsg::KillLoot 로 넣는다(TickProcessor 가 하는 일).
     // 처치자 BASIC 이 줍기와 같은 길(PlayerLoot::TakeLoot)로 넣고, 룻 하나 = UoW 하나 = World 스트림 하나다(리뷰 R2·C1-02).
 
@@ -716,10 +805,40 @@ namespace
         EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
     }
 
-    // 리뷰 C1-04 TC 에서 나온 남은 빈틈(2026-12-07, code-review "나중"): 바이트 단계 실패는 PlayerMail::Tick 이 끝난 뒤(소멸자) 정해져서,
-    // Tick 이 성공으로 보고 이미 ClearExpiryRetry 로 미루기를 풀었다 -- 되돌린 우편을 같은 초의 다음 틱(50ms 뒤)에 바로 다시 지운다.
-    // 실패가 이어지면(바이트 상한 초과처럼 같은 우편에서 매번) 틱마다 되풀이한다. 지금 실패하므로 DISABLED_ 로 남긴다(고치면 켠다).
-    TEST_F(ZoneFlowMailExpireTest, DISABLED_TaskWriteExceptionPostponesTheRetry)
+    // 재리뷰 C1-04(2026-12-07, c8d5861): 서버가 연 작업(요청 번호 0)도 태스크 기록을 다 만든 뒤 World 봉투를 만드는 중 예외면 같은 롤백 경로를
+    // 탄다 -- 지운 우편 둘을 되돌리고 아무것도 보내지 않으며, 다시 시도는 미룬 채 남는다.
+    TEST_F(ZoneFlowMailExpireTest, WorldStreamBytesExceptionRollsBackAndSendsNothing)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeWorldStreamBytes)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            EXPECT_NO_THROW(TickAt(*player, kNowUt)) << "소멸자가 잡아 롤백한다";
+        }
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        const auto mails = player->Get<MailModel>()->Snapshot();
+        ASSERT_EQ(mails.size(), 3u) << "지운 둘을 되돌렸다";
+        EXPECT_EQ(mails[1].mailId, Common::MailId{2}) << "같은 id 로 되돌린다";
+        EXPECT_EQ(mails[2].mailId, Common::MailId{1});
+        EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
+
+        TickAt(*player, kNowUt);
+        EXPECT_EQ(MailCount(*player), 3u) << "같은 초의 다음 틱은 다시 시도하지 않는다(미뤘다)";
+    }
+
+    // 리뷰 C1-04 TC 에서 나온 빈틈(2026-12-07 재리뷰 버그): 바이트 단계 실패는 PlayerMail::Tick 이 끝난 뒤(소멸자) 정해지는데, 전에는
+    // Tick 이 HasError 만 보고 ClearExpiryRetry 로 미루기를 풀었다 -- 되돌린 우편을 같은 초의 다음 틱(50ms 뒤)에 바로 다시 지웠다(3통 -> 1통).
+    // 실패가 이어지면(바이트 상한 초과처럼 같은 우편에서 매번) 틱마다 되풀이한다. 지금은 소멸자의 성공 판정 뒤(OnCommitted)에만 푼다.
+    TEST_F(ZoneFlowMailExpireTest, TaskWriteExceptionPostponesTheRetry)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
         const auto player = Find(1);

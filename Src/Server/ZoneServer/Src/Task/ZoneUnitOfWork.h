@@ -17,8 +17,8 @@
 //           (Z2CTaskResult) 나간다. 클라이언트는 같은 태스크 목록을 자기 메모리에 적용하므로
 //           서버와 상태가 어긋나지 않는다.
 //   실패 -> 이미 반영된 메모리 변경을 역순으로 되돌리고, 클라이언트에는 에러 코드만 간다
-//           (태스크를 바이트로 못 만든 것도, 보낼 바이트(태스크 기록·World 스트림·클라이언트 결과)를 만드는 중 예외가 난 것도
-//           실패다 -- TaskWriteFailed, MakeTaskRecords·MakeCommitBytes. 보내기 시작한 뒤의 예외는 되돌리지 않는다)
+//           (태스크를 바이트로 못 만든 것도, 보낼 프레임(태스크 기록·World 스트림·클라이언트 결과)을 만드는 중 예외가 나거나 링크
+//           보내기 상한을 넘은 것도 실패다 -- TaskWriteFailed, MakeTaskRecords·MakeCommitBytes. 보내기 시작한 뒤의 예외는 되돌리지 않는다)
 //           (요청 없이 서버가 연 작업 -- 요청 번호 0 -- 은 되돌리기만 하고 아무것도 보내지 않는다).
 //
 // **주인은 Unit 이고 포인터로 든다.** 되돌리는 방법을 아는 것은 모델을 가진 파생
@@ -67,14 +67,21 @@ public:
     // 요청 처리는 ZoneTransferInProgress 로 거절하고, 틱의 변경은 건너뛴다.
     [[nodiscard]] bool IsFrozen() const noexcept { return _frozen; }
 
-    // **테스트 전용 주입점.** 결말을 내기 전 바이트를 만드는 두 자리에서 부른다 -- 그 사이 예외(bad_alloc 등)가 나도
-    // 롤백 경로를 타는지 보는 테스트(ZoneFlowTest)가 던지는 함수를 넣는다. 제품 코드는 건드리지 않는다(nullptr).
+    // 작업 단위가 **성공으로 끝났을 때만** 부를 일(소멸자가 성공 판정 뒤, 보내기 전에 부른다). 실패해 되돌리면 부르지 않는다.
+    // 성공·실패가 소멸자에서야 정해지는 일(태스크 바이트 단계 실패)이 있어서, 성공에 묶인 정리는 호출부가 판정 전에 하지 않고 여기 맡긴다
+    // -- 우편 만료의 "다시 시도 미루기"를 푸는 것(PlayerMail::Tick, 재리뷰 버그 2026-12-07). 하나만 든다(다시 부르면 바꾼다).
+    void OnCommitted(std::move_only_function<void()> onCommitted) { _onCommitted = std::move(onCommitted); }
+
+    // **테스트 전용 주입점.** 결말을 낼 때 예외가 날 수 있는 자리에서 부른다 -- 그 사이 예외(bad_alloc 등)가 나도
+    // 롤백 경로를 타는지(판정 전), 어느 단계였는지 로그에 남는지(롤백 뒤) 보는 테스트(ZoneFlowTest)가 던지는 함수를 넣는다. 제품 코드는 건드리지 않는다(nullptr).
     // **다른 스레드(레인)를 시작하기 전, 한 스레드 테스트에서만 바꾼다**(Zone::Set*ForTest 와 같은 규칙). 모든 레인의 소멸자가
     // 잠금 없이 읽으므로 경합이 없게 원자 변수로 둔다(리뷰 C1-06, 2026-12-07).
     enum class EFaultPointForTest : uint8_t
     {
         BeforeMakeTaskRecords,   // MakeTaskRecords 맨 앞
-        BeforeWorldStreamBytes,  // 태스크 기록을 다 만든 뒤, World 로 갈 봉투 바이트를 만들기 전
+        BeforeWorldStreamBytes,  // 태스크 기록을 다 만든 뒤, World 로 갈 봉투·프레임을 만들기 전
+        BeforeTaskResultBytes,   // World 프레임을 만든 뒤, 클라이언트 결과 봉투·프레임을 만들기 전(재리뷰 C1-04)
+        BeforeErrorResult,       // 실패로 되돌린 뒤, 클라이언트에 오류 결과를 보내기 전(재리뷰 C1-03, 단계 로그)
     };
     static inline std::atomic<void (*)(EFaultPointForTest)> s_faultHookForTest{nullptr};
 
@@ -85,16 +92,22 @@ private:
     // 하나라도 바이트로 못 만들면 Error 로그(UnitId·RequestId·TaskKind) 후 그 오류 코드 -- 소멸자가 그 코드로 롤백한다(3차 리뷰 C1-01).
     [[nodiscard]] std::expected<std::vector<Common::TaskRecord>, EErrorCode> MakeTaskRecords() const;
 
-    // 성공일 때 보낼 바이트. 판정 앞에서 다 만들어 두고(만드는 중 예외 = 롤백), 판정 뒤에는 세션에 넘기기만 한다(리뷰 C1-03).
+    // 성공일 때 보낼 바이트. 판정 앞에서 **프레임까지** 다 만들어 두고(만드는 중 예외·보내기 상한 초과 = 롤백), 판정 뒤에는
+    // 세션에 한 번에 넘기기만 한다(리뷰 C1-03, 재리뷰 C1-01).
     struct CommitBytes
     {
-        Core::Session::SPtr session;          // World 링크. 없으면(몬스터·끊김) 보낼 곳이 없어 나머지도 비어 있다.
-        std::vector<byte> worldStream;        // Z2WPlayerStream 본문(사람 단위 봉투 + Z2WUnitOfWorkStream)
-        std::vector<byte> taskResult;         // Z2WRelay 본문(중계 봉투 + Z2CTaskResult, 같은 태스크 목록)
+        Core::Session::SPtr session;   // World 링크. 없으면(몬스터·끊김) 보낼 곳이 없어 frames 도 비어 있다.
+        // 이어 붙인 두 프레임: Z2WPlayerStream(사람 단위 봉투 + Z2WUnitOfWorkStream) 다음 Z2WRelay(중계 봉투 + Z2CTaskResult,
+        // 같은 태스크 목록). 한 덩어리라 Session::SendFrames 한 번(잠금 한 번)에 둘 다 들어가거나 둘 다 안 들어간다.
+        std::vector<byte> frames;
     };
 
-    // 태스크 기록으로 World 스트림과 클라이언트 결과 바이트를 만든다. World 링크가 없으면 아무것도 만들지 않는다.
+    // 태스크 기록으로 World 스트림과 클라이언트 결과 프레임을 그 링크의 보내기 상한으로 만든다(넘으면 CoreException).
+    // World 링크가 없으면 아무것도 만들지 않는다.
     [[nodiscard]] CommitBytes MakeCommitBytes(std::vector<Common::TaskRecord>&& records) const;
+
+    // 테스트 주입점이 걸려 있으면 부른다(제품은 원자 변수 읽기 한 번).
+    static void HitFaultPointForTest(EFaultPointForTest point);
 
     // 주인의 World 링크 세션. 주인이 없는 유닛(몬스터)이거나 끊겼으면 nullptr.
     [[nodiscard]] Core::Session::SPtr WorldSession() const;
@@ -111,4 +124,7 @@ private:
 
     // 만들 때 진행 중이던 예외 수. 소멸 때 이보다 많으면 요청 처리가 예외로 빠져나간 것이라 커밋하지 않고 되돌린다.
     int _uncaughtAtStart;
+
+    // 성공 판정 뒤에 부를 일(OnCommitted). 없으면 빈 값.
+    std::move_only_function<void()> _onCommitted;
 };

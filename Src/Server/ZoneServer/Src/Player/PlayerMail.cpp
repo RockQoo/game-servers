@@ -99,8 +99,10 @@ void PlayerMail::Tick(Player& player, const UnitTickContext& context, ZoneUnitOf
     auto& mailBox = player.Get<MailModel>();
 
     // **실패하면 되돌린 우편이 다음 틱에도 만료라 50ms 마다 같은 실패를 되풀이한다**(3차 리뷰 C1-02, ZoneFlowMailExpireTest).
-    // 그래서 먼저 미뤄 두고 성공했을 때만 푼다 -- 예외로 빠져도(소멸자가 되돌린다) 미룬 것이 남는다. 미루기와 지우기는 묶음 함수 하나로
-    // 쓰기 잠금 한 번이다(리뷰 C1-04). 푸는 것은 테스트 훅·HasError 뒤라 따로 한 줄이다(잠금을 쥔 채 훅을 부르지 않는다).
+    // 그래서 먼저 미뤄 두고 **작업 단위가 성공으로 끝났을 때만** 푼다 -- 예외로 빠져도(소멸자가 되돌린다) 미룬 것이 남는다. 미루기와 지우기는
+    // 묶음 함수 하나로 쓰기 잠금 한 번이다(리뷰 C1-04). 푸는 것은 소멸자의 성공 판정 뒤(ZoneUnitOfWork::OnCommitted)다 -- 태스크 바이트 단계
+    // 실패(TaskWriteFailed)는 이 함수가 끝난 뒤 소멸자에서야 정해져서, 여기서 HasError 만 보고 풀면 되돌린 우편을 같은 초의 다음 틱에 다시
+    // 지웠다(재리뷰 버그 2026-12-07, ZoneFlowMailExpireTest.TaskWriteExceptionPostponesTheRetry).
     //
     // **한 틱에 지우는 통 수를 끊는다.** 삭제 태스크는 지워진 우편 전체(제목·본문)를 싣기
     // 때문에, 한꺼번에 담으면 몇 통만으로 프레임 상한을 넘어 World 보고와 클라이언트 통지가
@@ -121,10 +123,7 @@ void PlayerMail::Tick(Player& player, const UnitTickContext& context, ZoneUnitOf
         unitOfWork.SetError(errorCode);
     }
 
-    if (!unitOfWork.HasError())
-    {
-        mailBox.WLock()->ClearExpiryRetry();
-    }
+    unitOfWork.OnCommitted([&mailBox] { mailBox.WLock()->ClearExpiryRetry(); });
 }
 
 void PlayerMail::Rollback(Player& player, const Core::ITask& task, Core::RollbackUnitOfWork& sink)

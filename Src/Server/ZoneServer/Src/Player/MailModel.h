@@ -86,7 +86,7 @@ public:
 
     // 만료 틱의 묶음 함수(쓰기 잠금 한 번, 리뷰 C1-04): **먼저 다음 시도를 미루고**(PostponeExpiry) 만료된 우편을 지운다(RemoveExpiredMails).
     // 미뤄 둔 채 돌아오므로 그 뒤 실패·예외로 작업이 되돌려져도 미룬 것이 남는다 -- 되돌린 우편을 다음 틱에 또 지우다 실패하지 않는다.
-    // 작업 단위까지 성공했을 때만 호출부가 ClearExpiryRetry 로 푼다(성공 판정은 테스트 훅·HasError 뒤라 잠금 밖이다).
+    // 작업 단위까지 성공했을 때만 호출부가 ClearExpiryRetry 로 푼다(성공 판정은 작업 단위 소멸자에서 나므로 ZoneUnitOfWork::OnCommitted 로, 잠금 밖이다).
     [[nodiscard]] EErrorCode PostponeAndRemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork);
 
     void ClearExpiryRetry() noexcept

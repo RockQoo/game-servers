@@ -4,6 +4,7 @@
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
+#include "Server/Core/Src/Packet/PacketFramer.h"
 #include "Server/Common/Src/TaskKind.h"
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
@@ -39,6 +40,11 @@ ZoneUnitOfWork::ZoneUnitOfWork(Unit* const ownerUnit)
 
 ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
 {
+    // 바깥 catch 로그에 싣는 결말 단계(재리뷰 C1-03, 2026-12-07). 같은 catch 에 오지만 뜻이 다르다:
+    //   판정 전 -- 아직 아무것도 되돌리거나 보내지 않았다(바이트 만들기 예외는 안쪽 catch 가 롤백으로 바꾸므로 여기 닿을 일은 드물다).
+    //   롤백 중 -- 되돌리기(RollbackUoW, noexcept)는 끝났고 오류 결과 통지·로그에서 났다. 요청한 클라이언트가 결과를 못 받았을 수 있다.
+    //   판정 뒤 -- 성공으로 정했다. 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있다.
+    std::string_view stage = "판정 전";
     try
     {
         // **예외로 빠져나가는 중이면 실패다.** 처리가 중간에 끊겼으므로 기록된 변경까지만 되돌린다.
@@ -47,10 +53,10 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             SetError(EErrorCode::RequestAborted);
         }
 
-        // **보낼 바이트는 전부 성공 판정 앞에서 만든다**(3차 리뷰 C1-01, 리뷰 C1-03 2026-12-07). 태스크 기록 하나라도 못 만들거나,
-        // 만드는 중 예외(bad_alloc 등)가 나면 실패로 바꿔 아래 롤백 경로를 그대로 탄다 -- 아직 아무것도 보내지 않았으므로 존 메모리·
-        // 클라이언트·World 가 함께 "없던 일"이 된다. 성공으로 커밋한 뒤 일부만 빠뜨리면 World 가 스트림 전체를 버려 다시 로그인할 때까지
-        // 존과 World 가 갈린다. World 봉투·클라이언트 결과 바이트도 여기서 만들어, 판정 뒤에는 세션에 넘기기만 한다.
+        // **보낼 바이트는 프레임까지 전부 성공 판정 앞에서 만든다**(3차 리뷰 C1-01, 리뷰 C1-03·재리뷰 C1-01 2026-12-07). 태스크 기록 하나라도
+        // 못 만들거나, 만드는 중 예외(bad_alloc 등)·링크 보내기 상한 초과가 나면 실패로 바꿔 아래 롤백 경로를 그대로 탄다 -- 아직 아무것도
+        // 보내지 않았으므로 존 메모리·클라이언트·World 가 함께 "없던 일"이 된다. 성공으로 커밋한 뒤 한쪽만 빠뜨리면(전에는 판정 뒤 SendPacket 이
+        // 상한을 넘은 World 스트림만 버리고 클라이언트엔 성공을 보냈다) 다시 로그인할 때까지 존·클라이언트와 World 가 갈린다.
         CommitBytes bytes;
         if (!HasError() && !IsEmpty())
         {
@@ -87,6 +93,8 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
 
         if (HasError())
         {
+            stage = "롤백 중";
+
             // **되돌리는 방법은 주인만 안다.** 이 클래스는 모델 목록을 들고 있지 않는다.
             _ownerUnit->RollbackUoW(*this);
             const auto rolledBack = Tasks().size();
@@ -97,19 +105,32 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             // 바뀐 것도 없다(되돌렸다). 클라이언트·봇도 요청 번호 0 의 오류는 버린다(2차 리뷰 C1-02).
             if (_requestPacketId != 0)
             {
-                // 요청 실패(골드 부족 등)는 흔한 일이라 Debug 로만 남긴다.
+                HitFaultPointForTest(EFaultPointForTest::BeforeErrorResult);
                 SendTaskError(GetError());
-                LOG.Debug(ELogCategory::Zone, "ZoneUnitOfWork 실패로 롤백")
-                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestPacketId", _requestPacketId)
-                    .KV("ErrorCode", GetError());
+                // 요청 실패(골드 부족 등)는 흔한 일이라 Debug 로만 남긴다.
+                LogNoThrow([&] {
+                    LOG.Debug(ELogCategory::Zone, "ZoneUnitOfWork 실패로 롤백")
+                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestPacketId", _requestPacketId)
+                        .KV("ErrorCode", GetError());
+                });
                 return;
             }
 
             // 서버가 연 작업의 실패는 아무에게도 알리지 않으므로 여기가 유일한 흔적이다 -- Warning 으로 남긴다(3차 리뷰 C1-02).
             // 되풀이되는 작업(우편 만료)은 주인이 다시 시도를 미뤄(MailModel::PostponeAndRemoveExpiredMails) 이 로그도 그 간격으로만 남는다.
-            LOG.Warning(ELogCategory::Zone, "서버가 연 작업 실패로 롤백")
-                .KV("UnitId", _ownerUnit->GetUnitId()).KV("ErrorCode", GetError()).KV("RolledBackTasks", rolledBack);
+            LogNoThrow([&] {
+                LOG.Warning(ELogCategory::Zone, "서버가 연 작업 실패로 롤백")
+                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("ErrorCode", GetError()).KV("RolledBackTasks", rolledBack);
+            });
             return;
+        }
+
+        stage = "판정 뒤";
+
+        // 성공으로 정했다 -- 성공에 묶인 정리를 한다(우편 만료 미루기 풀기 등, OnCommitted). 보내기 전에 부르므로 보내기가 던져도 빠지지 않는다.
+        if (_onCommitted)
+        {
+            _onCommitted();
         }
 
         if (IsEmpty() || !bytes.session)
@@ -120,34 +141,30 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             return;
         }
 
-        // 여기부터는 만든 바이트를 넘기기만 한다: World 에 먼저, 같은 태스크 목록의 결과를 클라이언트에.
-        // 이 뒤의 예외(세션 안 프레임 할당·큐 넣기)는 이미 일부를 보냈을 수 있어 되돌리지 않는다 -- 되돌리면 World 가 받은 스트림과
-        // 존 메모리가 거꾸로 갈린다(리뷰 C1-03 남은 부분, code-review 2026-12-07 "나중"). 바깥 catch 가 Error 로 남긴다.
-        bytes.session->SendPacket(PacketId::Z2WPlayerStream, bytes.worldStream);
-        bytes.session->SendPacket(PacketId::Z2WRelay, bytes.taskResult);
+        // 여기부터는 만든 두 프레임을 넘기기만 한다(World 스트림 다음 같은 태스크 목록의 클라이언트 결과). 한 덩어리를 잠금 한 번으로
+        // 적재하므로 둘 다 들어가거나(vector insert 의 강한 보장) 둘 다 안 들어간다. 이 뒤의 예외(적재 할당)는 되돌리지 않는다 -- 성공으로
+        // 정한 뒤라 되돌리면 판정과 메모리가 거꾸로 갈린다(code-review 2026-12-07 "나중"). 바깥 catch 가 단계(판정 뒤)와 함께 Error 로 남긴다.
+        bytes.session->SendFrames(bytes.frames);
     }
     catch (const std::exception& ex)
     {
         LogNoThrow([&] {
-            LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 커밋 중 예외 -- 성공 판정 뒤라면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있다")
-                .KV("UnitId", _ownerUnit->GetUnitId()).KV("What", ex.what());
+            LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 결말 중 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다")
+                .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("Stage", stage).KV("What", ex.what());
         });
     }
     catch (...)
     {
         LogNoThrow([&] {
-            LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 커밋 중 알 수 없는 예외 -- 성공 판정 뒤라면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있다")
-                .KV("UnitId", _ownerUnit->GetUnitId());
+            LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 결말 중 알 수 없는 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다")
+                .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("Stage", stage);
         });
     }
 }
 
 std::expected<std::vector<Common::TaskRecord>, EErrorCode> ZoneUnitOfWork::MakeTaskRecords() const
 {
-    if (const auto hook = s_faultHookForTest.load(std::memory_order_relaxed); hook != nullptr)
-    {
-        hook(EFaultPointForTest::BeforeMakeTaskRecords);
-    }
+    HitFaultPointForTest(EFaultPointForTest::BeforeMakeTaskRecords);
 
     std::vector<Common::TaskRecord> records;
     records.reserve(Tasks().size());
@@ -179,10 +196,11 @@ ZoneUnitOfWork::CommitBytes ZoneUnitOfWork::MakeCommitBytes(std::vector<Common::
         return bytes;
     }
 
-    if (const auto hook = s_faultHookForTest.load(std::memory_order_relaxed); hook != nullptr)
-    {
-        hook(EFaultPointForTest::BeforeWorldStreamBytes);
-    }
+    // 그 링크의 보내기 상한으로 프레임을 만든다 -- Session::SendFrames 가 같은 값으로 다시 보므로, 넘는 것은 여기서 던져(CoreException)
+    // 판정 앞 롤백이 된다(재리뷰 C1-01). 두 본문 크기가 달라(World 스트림이 2바이트 크다) 한쪽만 넘을 수 있어 둘 다 여기서 본다.
+    const auto maxSendBody = bytes.session->Limits().maxSendBody;
+
+    HitFaultPointForTest(EFaultPointForTest::BeforeWorldStreamBytes);
 
     // World 로 가는 변경 스트림. 주인(playerId)과 접속은 봉투에 싣는다. 플레이어의 unitId 가 곧 playerId 다.
     const auto clientSessionId = _ownerUnit->GetClientSessionId();
@@ -190,18 +208,33 @@ ZoneUnitOfWork::CommitBytes ZoneUnitOfWork::MakeCommitBytes(std::vector<Common::
         .requestId = GetRequestId(),
         .tasks = std::move(records),
     };
-    bytes.worldStream = Common::WrapPlayerStream(_ownerUnit->GetUnitId().Value(), clientSessionId,
-                                                 static_cast<uint16_t>(Common::Z2WUnitOfWorkStream::kPacketId), Common::ToBytes(stream));
+    bytes.frames = Core::BuildFrame(PacketId::Z2WPlayerStream,
+                                    Common::WrapPlayerStream(_ownerUnit->GetUnitId().Value(), clientSessionId,
+                                                             static_cast<uint16_t>(Common::Z2WUnitOfWorkStream::kPacketId), Common::ToBytes(stream)),
+                                    maxSendBody);
+
+    HitFaultPointForTest(EFaultPointForTest::BeforeTaskResultBytes);
 
     // 같은 태스크 목록을 클라이언트 결과로(Zone 은 클라이언트와 직접 연결되지 않아 World 를 거치는 봉투에 담는다).
-    bytes.taskResult = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(Common::Z2CTaskResult::kPacketId),
-                                         Common::ToBytes(Common::Z2CTaskResult{
-                                             .errorCode = static_cast<int32_t>(EErrorCode::Success),
-                                             .requestPacketId = _requestPacketId,
-                                             .requestId = GetRequestId(),
-                                             .tasks = std::move(stream.tasks),
-                                         }));
+    const auto resultFrame = Core::BuildFrame(PacketId::Z2WRelay,
+                                              Common::WrapRelay(clientSessionId, static_cast<uint16_t>(Common::Z2CTaskResult::kPacketId),
+                                                                Common::ToBytes(Common::Z2CTaskResult{
+                                                                    .errorCode = static_cast<int32_t>(EErrorCode::Success),
+                                                                    .requestPacketId = _requestPacketId,
+                                                                    .requestId = GetRequestId(),
+                                                                    .tasks = std::move(stream.tasks),
+                                                                })),
+                                              maxSendBody);
+    bytes.frames.insert(bytes.frames.end(), resultFrame.begin(), resultFrame.end());
     return bytes;
+}
+
+void ZoneUnitOfWork::HitFaultPointForTest(const EFaultPointForTest point)
+{
+    if (const auto hook = s_faultHookForTest.load(std::memory_order_relaxed); hook != nullptr)
+    {
+        hook(point);
+    }
 }
 
 Core::Session::SPtr ZoneUnitOfWork::WorldSession() const

@@ -51,11 +51,12 @@ namespace TestSupport
     class SessionTap
     {
     public:
-        [[nodiscard]] Core::Session::SPtr Make()
+        // maxSendBody 는 보내기 상한 경계를 보는 테스트만 줄인다(기본 = 링크 상한).
+        [[nodiscard]] Core::Session::SPtr Make(const uint32_t maxSendBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes))
         {
             return std::make_shared<Core::Session>(_worker, INVALID_SOCKET, ++_lastId, _handler, std::string{},
                                                    Core::PacketLimits{.maxReceiveBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes),
-                                                                    .maxSendBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes)});
+                                                                    .maxSendBody = maxSendBody});
         }
 
         // 지난번 Take 뒤로 그 세션에 보낸 프레임 전부(보낸 순서).
