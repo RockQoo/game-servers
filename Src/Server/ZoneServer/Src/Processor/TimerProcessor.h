@@ -35,8 +35,12 @@ public:
     // 여러 번 불려도 안전하다(소멸자도 부른다).
     void Stop();
 
+    // 틱 타이머가 밀려서(5배 넘게 늦음) 건너뛴 박자의 누적 수(RepeatingTimer::BypassCount). 건너뛴 박자는 틱이 아예 돌지 않아 LagMs 에
+    // 나타나지 않으므로 부하 지표가 따로 찍는다. 어느 스레드에서 읽어도 된다.
+    [[nodiscard]] int64_t TickBypassCount() const noexcept;
+
 private:
-    void OnTimerTick(const Core::OwnerId& owner);
+    void OnTimerTick(const Core::OwnerId& owner, const TimerTickBody& body);
     void OnTimerFanoutFlush(const Core::OwnerId& owner);
 
     const std::vector<Common::ZoneId> _zoneIds;

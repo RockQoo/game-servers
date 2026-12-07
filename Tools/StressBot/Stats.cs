@@ -9,6 +9,7 @@ public static class Stats
     public static long LoggedIn;
     public static long Entered;
     public static long Handoffs;
+    public static long HandoffsLost;   // handoff: 경계를 넘었는데 시한(--handoff-every) 안에 새 존 입장 통지가 없었거나 다음 넘기가 먼저 온 수(handoffMs 에서 뺐다)
     public static long Disconnected;
     public static long LoginRetries;   // 306(같은 계정의 앞선 접속이 남음) 뒤 다시 보낸 로그인 수(LoginRetry)
     public static long PickupsLost;   // 5초 넘게 결과가 없어 지연 짝에서 버린 줍기(0이 아니면 그 실행의 pickupMs 는 짧게 섞였을 수 있다)

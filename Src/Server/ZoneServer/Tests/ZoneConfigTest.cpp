@@ -47,4 +47,21 @@ namespace
         EXPECT_THROW(static_cast<void>(LoadBody(kMin - 1)), std::exception) << "상수보다 작다";
         EXPECT_THROW(static_cast<void>(LoadBody(kMax + 1)), std::exception) << "64MB 를 넘는다";
     }
+
+    // 리뷰 C1-11(12-07): intervals.perf_ms 는 0(끔) 또는 100~60000 이다(문서와 같게). 1~99 는 기동을 멈춘다 --
+    // 너무 짧은 주기는 시스템 전체 표본(수 ms)을 매번 돌려 재려는 것을 망가뜨린다.
+    TEST_F(ZoneConfigTest, PerfIntervalIsOffOrBetween100And60000)
+    {
+        const auto load = [this](const int64_t value)
+        {
+            std::ofstream(_path, std::ios::binary) << std::format("intervals.perf_ms = {}\n", value);
+            return LoadConfig(_path.string(), {});
+        };
+        EXPECT_EQ(load(0).perfInterval.count(), 0);
+        EXPECT_EQ(load(100).perfInterval.count(), 100);
+        EXPECT_EQ(load(60'000).perfInterval.count(), 60'000);
+        EXPECT_THROW(static_cast<void>(load(1)), std::exception);
+        EXPECT_THROW(static_cast<void>(load(99)), std::exception);
+        EXPECT_THROW(static_cast<void>(load(60'001)), std::exception);
+    }
 }

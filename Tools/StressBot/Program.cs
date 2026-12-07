@@ -121,7 +121,7 @@ if (options.Mode == "gather")
 }
 else if (options.Mode == "handoff")
 {
-    Console.WriteLine($"[stress] handoff 존 이동 지연 handoffMs {Stats.HandoffLatency.Total()} (존 이동 {Stats.Handoffs})");
+    Console.WriteLine($"[stress] handoff 존 이동 지연 handoffMs {Stats.HandoffLatency.Total()} (존 이동 {Stats.Handoffs}, 응답 없음 {Stats.HandoffsLost})");
 }
 
 // 시험 중에 서버가 끊은 연결도 실패다(끝낼 때 봇이 스스로 닫는 것은 세지 않는다).

@@ -58,6 +58,7 @@
     <ClCompile Include="UnitComponentTest.cpp" />
     <ClCompile Include="ZoneConfigTest.cpp" />
     <ClCompile Include="ZoneFlowTest.cpp" />
+    <ClCompile Include="ZonePerfTest.cpp" />
     <ClCompile Include="AllocFailure.cpp" />
     <!-- 언어 간 바이트 테스트(CodeGen 생성, 원본 Shared/Schema/*.yml). 와일드카드라 yml 이 늘어도 여기는 그대로다. -->
     <ClCompile Include="Gen\*.cpp" />

@@ -1,12 +1,82 @@
 #include "pch.h"
 #include "Server/Core/Src/Metrics/PerfReporter.h"
 
+#include "Server/Core/Src/Pipeline/MessageProducer.h"
+
 namespace Core
 {
+    void EnablePerfMetrics(const bool enabled, const bool countAllocs) noexcept
+    {
+        AllocCounters::Instance().SetEnabled(enabled && countAllocs);
+        TrafficStats::Instance().SetEnabled(enabled);
+        LaneSet::SetActivityEnabled(enabled);
+    }
+
     PerfReporter::PerfReporter()
         : _last(_sampler.Sample())
         , _lastTraffic(TrafficStats::Instance().Read())
     {
+    }
+
+    PerfReporter::~PerfReporter()
+    {
+        Stop();
+    }
+
+    void PerfReporter::Start(const std::chrono::milliseconds interval, Callback callback)
+    {
+        if (_thread.joinable() || interval <= std::chrono::milliseconds::zero())
+        {
+            return;
+        }
+        _thread = std::thread([this, interval, callback = std::move(callback)]() mutable
+        {
+            ::SetThreadDescription(::GetCurrentThread(), L"Perf");
+            Run(interval, std::move(callback));
+        });
+    }
+
+    void PerfReporter::Stop()
+    {
+        {
+            const std::lock_guard lock(_mutex);
+            _stopping = true;
+        }
+        _wake.notify_all();
+        if (_thread.joinable())
+        {
+            _thread.join();
+        }
+    }
+
+    void PerfReporter::Run(const std::chrono::milliseconds interval, Callback callback)
+    {
+        // 드리프트 없는 박자(다음 절대 시각). 5배 넘게 늦으면 따라잡지 않고 지금부터 다시 센다(RepeatingTimer 와 같은 규칙).
+        constexpr int32_t kBypassFactor = 5;
+        auto lastAt = std::chrono::steady_clock::now();
+        auto next = lastAt + interval;
+        for (;;)
+        {
+            {
+                std::unique_lock lock(_mutex);
+                if (_wake.wait_until(lock, next, [this] { return _stopping; }))
+                {
+                    return;
+                }
+            }
+
+            const auto now = std::chrono::steady_clock::now();
+            const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(now - lastAt);
+            lastAt = now;
+            next = now > next + interval * kBypassFactor ? now + interval : next + interval;
+
+            Log();
+            if (callback)
+            {
+                callback(elapsed);
+            }
+            Logger::Instance().Flush();
+        }
     }
 
     void PerfReporter::Log()

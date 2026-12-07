@@ -248,14 +248,23 @@ namespace Core
             PacketHeader header{};
             std::vector<byte> payload;
             size_t frames = 0;
-            while (!_closed.load(std::memory_order_acquire) && _packetBuffer.TryExtract(header, payload))
+            size_t payloadGrowths = 0;
+            while (!_closed.load(std::memory_order_acquire))
             {
+                const auto capacityBefore = payload.capacity();
+                if (!_packetBuffer.TryExtract(header, payload))
+                {
+                    break;
+                }
                 ++frames;
+                payloadGrowths += payload.capacity() != capacityBefore ? 1 : 0;
                 _handler.OnPacket(shared_from_this(), header, payload);
             }
-            // 부하 지표: 수신 처리량(늘 센다, 원자 더하기 둘)과 본문 복사 자리(켰을 때만).
+            // 부하 지표(켰을 때만): 수신 처리량과 본문 버퍼 할당. payload 는 이 수신의 프레임들이 같이 쓰고(처리기에는 span 으로 간다)
+            // 용량이 모자랄 때만 새로 잡으므로, 할당은 프레임 수가 아니라 용량이 커진 횟수다(12-07 리뷰 C1-07 -- 처리기가 넘기는 본문 복사는
+            // PushMsg 의 LaneMessage 가 센다).
             TrafficStats::Instance().OnReceived(bytesTransferred, frames);
-            CountAlloc(EAllocSite::RecvPayload, frames);
+            CountAlloc(EAllocSite::RecvPayload, payloadGrowths);
         }
         catch (const CoreException& ex)
         {

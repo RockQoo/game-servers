@@ -46,11 +46,12 @@ void TimerProcessor::Start()
 
     // 만기 자체는 통계를 남기지 않으므로, 만기 핸들러는 다시 PushMsg 로 이 레인에 넣는다
     // (그래야 다른 메시지와 같은 취급을 받는다).
+    // 틱 만기에는 원래 박자 시각을 싣는다(부하 지표 LagMs 의 시작점). 콜백은 _tickTimer 가 살아 있는 동안만 돈다(Stop 이 기다린다).
     _tickTimer = std::make_unique<Core::RepeatingTimer>();
-    _tickTimer->Start(_tickInterval, []
+    _tickTimer->Start(_tickInterval, [timer = _tickTimer.get()]
     {
         Core::PushMsg<Core::EProducerType::Timer>(
-            EZoneMsg::TimerTick, Ids().timer, Core::OwnerId{kGlobalQueryKey});
+            EZoneMsg::TimerTick, Ids().timer, Core::OwnerId{kGlobalQueryKey}, TimerTickBody{timer->DueAt()});
     });
 
     _fanoutFlushTimer = std::make_unique<Core::RepeatingTimer>();
@@ -83,7 +84,12 @@ void TimerProcessor::Stop()
     }
 }
 
-void TimerProcessor::OnTimerTick(const Core::OwnerId& /*owner*/)
+int64_t TimerProcessor::TickBypassCount() const noexcept
+{
+    return _tickTimer ? _tickTimer->BypassCount() : 0;
+}
+
+void TimerProcessor::OnTimerTick(const Core::OwnerId& /*owner*/, const TimerTickBody& timerBody)
 {
     ++_tickCount;
 
@@ -91,7 +97,7 @@ void TimerProcessor::OnTimerTick(const Core::OwnerId& /*owner*/)
     const auto elapsed = std::chrono::duration_cast<std::chrono::duration<float>>(now - _lastTickAt);
     _lastTickAt = now;
 
-    const ZoneTickBody body{elapsed.count(), NowUt(), now};
+    const ZoneTickBody body{elapsed.count(), NowUt(), timerBody.dueAt};
 
     // **담당 존마다 하나씩, 그 존의 틱 주인으로 넣는다.** 존이 여럿이어도 여기서 갈라지고,
     // 받는 쪽은 레인이 서로 달라 서로를 기다리지 않는다.

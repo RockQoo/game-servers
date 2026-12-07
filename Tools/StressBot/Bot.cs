@@ -58,7 +58,9 @@ public sealed class Bot(int index, string name, Options options)
     private double lastSelfConfirmAt_;   // 서버가 내 이동을 돌려준 마지막 시각
     private double movingSince_ = -1;    // 확인을 기다리기 시작한 시각(서 있으면 -1)
     private double nextChatAt_;
-    private long crossSentAt_;   // handoff: 경계를 넘는 이동을 보낸 시각(Stopwatch 틱, 0 = 기다리는 것 없음)
+    // handoff: 경계를 넘는 이동을 보낸 시각. 입장 통지가 --handoff-every 초 안에 안 오거나 다음 경계 넘기가 먼저 오면 버리고
+    // 응답 없음(Stats.HandoffsLost)으로 센다 -- 남은 옛 시각이 다음 측정을 부풀리지 않게(12-07 리뷰 C1-10).
+    private readonly PendingLatency handoff_ = new((long)(options.HandoffEvery * Stopwatch.Frequency));
     private PingTimer? ping_;   // 살아 있다는 알림(로비 3초·존 안 5초). --no-ping 이면 null
     private readonly LoginRetry loginRetry_ = new();   // 306(같은 계정의 앞선 접속이 남음)이면 잠시 뒤 같은 연결로 다시 로그인
     private bool loginFailed_;   // 로그인이 끝내 실패했다(다른 오류, 또는 306 다시 보내기 상한) -- 연결을 닫고 끝낸다
@@ -197,10 +199,9 @@ public sealed class Bot(int index, string name, Options options)
                 case PacketId.Z2CEnterZoneNotify:
                     if (Packets.TryReadEnterZone(packet.Body, out var playerId, out var zoneId))
                     {
-                        if (Entered && zoneId != zoneId_ && crossSentAt_ != 0)
+                        if (Entered && zoneId != zoneId_ && handoff_.Complete(packet.ReceivedAt) is { } handoffMs)
                         {
-                            Stats.HandoffLatency.Add(LatencyStamp.ElapsedMs(crossSentAt_, packet.ReceivedAt));
-                            crossSentAt_ = 0;
+                            Stats.HandoffLatency.Add(handoffMs);
                         }
 
                         OnEnterZone(playerId, zoneId);
@@ -616,6 +617,8 @@ public sealed class Bot(int index, string name, Options options)
     /// </summary>
     private void ActHandoff(double now)
     {
+        var lostBefore = handoff_.Lost;
+        handoff_.Expire(Stopwatch.GetTimestamp());
         var (_, _, boundaryX, centerY) = HandoffBoundary();
         var eastSide = (long)(RunClock.Elapsed.TotalSeconds / options.HandoffEvery) % 2 == 1;
         var goalX = boundaryX + (eastSide ? HandoffMargin : -HandoffMargin);
@@ -629,13 +632,15 @@ public sealed class Bot(int index, string name, Options options)
                 SendMove(now);   // 서 있어도 가끔 좌표를 다시 알린다(돌아다니기와 같다)
                 movingSince_ = -1;
             }
-
-            return;
+        }
+        else if (ZoneLayout.ZoneIdOf(x_, y_) != before && ZoneLayout.ZoneIdOf(x_, y_) != zoneId_)
+        {
+            handoff_.Start(Stopwatch.GetTimestamp());   // 앞 경계 넘기가 아직 응답이 없으면 그것은 응답 없음으로 센다
         }
 
-        if (ZoneLayout.ZoneIdOf(x_, y_) != before && ZoneLayout.ZoneIdOf(x_, y_) != zoneId_ && crossSentAt_ == 0)
+        if (handoff_.Lost != lostBefore)
         {
-            crossSentAt_ = Stopwatch.GetTimestamp();
+            Interlocked.Add(ref Stats.HandoffsLost, handoff_.Lost - lostBefore);
         }
     }
 

@@ -144,3 +144,56 @@ namespace
         EXPECT_LT(ticks.load(), 10) << "밀린 12번을 한꺼번에 돌리면 안 된다";
     }
 }
+
+namespace
+{
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+
+    // 12-07 리뷰 C1-05·C1-06 재현: 앞 콜백이 오래 걸리면 다음 콜백은 예정 박자보다 늦게 돈다(5배 안이라 건너뛰지 않는다).
+    // 콜백 안에서 찍은 지금 시각을 "예정 시각"으로 쓰면(수정 전 TimerProcessor) 이 늦음이 0 으로 보이고, 콜백 사이 간격도 설정 주기와
+    // 다르다(비율 분모를 설정 주기로 쓰면 틀린다). DueAt() 은 원래 박자 시각을 준다.
+    TEST(RepeatingTimerLatenessTest, LateCallbackRunsAfterItsPlannedBeat)
+    {
+        constexpr auto kInterval = 20ms;
+        std::mutex mutex;
+        std::vector<Clock::time_point> firedAt;
+        std::vector<Clock::time_point> dueAt;
+        Core::RepeatingTimer timer;
+        const auto startedAt = Clock::now();
+        timer.Start(kInterval, [&] {
+            size_t index = 0;
+            {
+                const std::lock_guard lock(mutex);
+                firedAt.push_back(Clock::now());
+                dueAt.push_back(timer.DueAt());
+                index = firedAt.size();
+            }
+            if (index == 1)
+            {
+                std::this_thread::sleep_for(70ms);   // 첫 콜백이 오래 걸린다
+            }
+        });
+        const auto deadline = Clock::now() + 2s;
+        for (;;)
+        {
+            {
+                const std::lock_guard lock(mutex);
+                if (firedAt.size() >= 3 || Clock::now() > deadline)
+                {
+                    break;
+                }
+            }
+            std::this_thread::sleep_for(1ms);
+        }
+        timer.Stop();
+
+        const std::lock_guard lock(mutex);
+        ASSERT_GE(firedAt.size(), 3u);
+        const auto secondPlanned = startedAt + 2 * kInterval;
+        EXPECT_GE(firedAt[1] - secondPlanned, 40ms) << "둘째 콜백은 예정보다 약 50ms 늦다";
+        EXPECT_GE(firedAt[1] - firedAt[0], 60ms) << "콜백 사이 간격이 설정 주기(20ms)와 다르다";
+        EXPECT_LT(std::chrono::abs(dueAt[1] - secondPlanned), 5ms) << "DueAt 은 원래 박자(시작 + 2 x 주기)다";
+        EXPECT_GE(firedAt[1] - dueAt[1], 40ms) << "DueAt 부터 재면 늦음이 보인다";
+    }
+}

@@ -155,6 +155,26 @@ namespace Core
                                                    std::numeric_limits<int32_t>::max()));
     }
 
+    std::chrono::milliseconds ConfigFile::GetMillisecondsOrOff(const std::string_view key,
+                                                                const std::chrono::milliseconds fallback,
+                                                                const std::chrono::milliseconds minValue,
+                                                                const std::chrono::milliseconds maxValue) const
+    {
+        // 없는 키는 호출부 기본값 그대로다(GetInt64 와 같다 -- 범위는 파일에 적은 값만 본다).
+        if (Find(key) == nullptr)
+        {
+            return fallback;
+        }
+        const auto value = std::chrono::milliseconds(GetInt64(key, fallback.count(), 0, maxValue.count()));
+        if (value != std::chrono::milliseconds::zero() && value < minValue)
+        {
+            throw CoreException(ECoreErrorCode::InvalidArgument,
+                                 std::format("{}: '{}' 의 값은 0(끔)이거나 {}~{} 이다 ({})", _path, key, minValue.count(),
+                                             maxValue.count(), value.count()));
+        }
+        return value;
+    }
+
     std::chrono::microseconds ConfigFile::GetMicroseconds(const std::string_view key,
                                                            const std::chrono::microseconds fallback) const
     {

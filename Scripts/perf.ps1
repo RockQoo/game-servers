@@ -89,6 +89,27 @@ function Start-Servers {
     }
 }
 
+# 서버를 내리고 다 끝날 때까지 기다린다. 내리는 방식은 stop-servers.ps1 그대로(프로세스 강제 종료)이고, 서버는 [Perf] 회차마다 로그를
+# 비우므로(Core::PerfReporter) 끝난 회차의 줄은 파일에 온전히 남는다. Stop-Process 는 끝나기를 기다리지 않으므로 프로세스가 사라지고
+# 듣던 포트(클라이언트 9000, Gateway→World 9100, Zone→World 9200 -- README "실행")가 풀릴 때까지 기다린다 -- 안 그러면 다음 모드의
+# 서버가 같은 포트를 열다 실패할 수 있다(12-07 리뷰 C1-08).
+$serverPorts = 9000, 9100, 9200
+function Stop-PerfServers {
+    $running = @(Get-Process $serverNames -ErrorAction SilentlyContinue)
+    & (Join-Path $root 'Scripts\stop-servers.ps1') | Out-Null
+    foreach ($process in $running) {
+        try { [void]$process.WaitForExit(15000) } catch { }
+    }
+    if (Get-Process $serverNames -ErrorAction SilentlyContinue) {
+        throw '서버가 15초 안에 끝나지 않았다'
+    }
+    $deadline = (Get-Date).AddSeconds(30)
+    while (Get-NetTCPConnection -State Listen -LocalPort $serverPorts -ErrorAction SilentlyContinue) {
+        if ((Get-Date) -gt $deadline) { throw "포트($($serverPorts -join ', '))가 30초 안에 풀리지 않았다" }
+        Start-Sleep -Milliseconds 200
+    }
+}
+
 function Get-LogOffsets {
     $offsets = @{}
     if (Test-Path $logDir) {
@@ -111,7 +132,10 @@ function Save-NewLogs([hashtable]$offsets, [string]$outDir) {
         finally { $stream.Dispose() }
         if ($text.Length -eq 0) { continue }
         [IO.File]::WriteAllText((Join-Path $logsOut $file.Name), $text, (New-Object Text.UTF8Encoding($false)))
-        foreach ($line in $text -split "`r?`n") {
+        $lines = @($text -split "`r?`n")
+        # 강제 종료로 마지막 줄이 줄바꿈 없이 잘렸으면(서버가 비우기 전 버퍼 몫) perf.log 에는 넣지 않는다. 끝난 회차의 줄은 서버가 비워 두었다.
+        if (-not $text.EndsWith("`n")) { $lines = @($lines | Select-Object -SkipLast 1) }
+        foreach ($line in $lines) {
             if ($line -match '\[Perf\]') { $perfLines.Add("$($file.BaseName) $line") }
         }
     }
@@ -176,7 +200,7 @@ function Invoke-Measure([string]$name, [string]$botMode, [int]$botCount, [string
         }
     }
     finally {
-        & (Join-Path $root 'Scripts\stop-servers.ps1') | Out-Null
+        Stop-PerfServers
     }
 
     $samples | Export-Csv (Join-Path $outDir 'resources.csv') -NoTypeInformation -Encoding UTF8

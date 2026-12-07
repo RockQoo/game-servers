@@ -38,9 +38,8 @@ private:
     // 그보다 뒤에 선언해 먼저 소멸(타이머 멈춤)한다. 끈 설정이면 비어 있다.
     std::unique_ptr<Core::RepeatingTimer> _loginTimeoutTimer;
 
-    // 부하 지표(intervals.perf_ms 가 0 이면 만들지 않는다). 타이머가 리포터·위 멤버를 부르므로 그보다 뒤에 선언해 먼저 멈춘다.
+    // 부하 지표(intervals.perf_ms 가 0 이면 만들지 않는다). 자기 스레드가 위 멤버를 부르므로 그보다 뒤에 선언해 먼저 멈춘다.
     std::unique_ptr<Core::PerfReporter> _perfReporter;
-    std::unique_ptr<Core::RepeatingTimer> _perfTimer;
 
     // **마지막 멤버다.** 가장 먼저 소멸하며 도는 Ctrl+C 콜백을 기다리므로, 콜백이 만지는 위 멤버들이
     // 그동안 살아 있다.

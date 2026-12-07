@@ -3,11 +3,11 @@
 #include "Server/Core/Src/Metrics/LatencyHistogram.h"
 #include "Server/Common/Src/Ids.h"
 
-// 존 하나의 부하 지표(zone.cfg intervals.perf_ms, README "부하 측정"). 기본은 꺼져 있고 켜면 ZoneApp 의 지표 타이머가 주기마다
+// 존 하나의 부하 지표(zone.cfg intervals.perf_ms, README "부하 측정"). 기본은 꺼져 있고 켜면 ZoneApp 의 지표 스레드(Core::PerfReporter)가 주기마다
 // LogAndReset 으로 한 줄([Perf] 존)을 남긴다. 꺼져 있으면 부르는 쪽이 IsEnabled 로 거르거나 Add* 가 표시 하나만 읽는다.
 //
 // **누가 쓰나**: 틱 시간·지연·단계 시간·유닛 수·처치 수·이동 받는 사람 수는 그 존의 TICK 레인 하나, 팬아웃 수는 그 존의
-// BROADCAST 레인 하나가 쓴다. 읽어 비우는 것은 지표 타이머 하나다. 그래서 잠금 없이 원자 값(relaxed)만 쓴다 -- 재는 일이
+// BROADCAST 레인 하나가 쓴다. 읽어 비우는 것은 지표 스레드 하나다. 그래서 잠금 없이 원자 값(relaxed)만 쓴다 -- 재는 일이
 // 재려는 레인을 붙잡지 않게. 계수기마다 캐시 라인을 띄운다(TICK 과 BROADCAST 가 서로의 줄을 뺏지 않게).
 class ZonePerf final
 {
@@ -26,14 +26,15 @@ public:
     };
 
     Core::LatencyHistogram tick;   // 틱 한 번(TickProcessor::OnZoneTick 전체)
-    Core::LatencyHistogram lag;    // 타이머가 이 틱을 넣은 때부터 틱이 시작할 때까지 -- 박자보다 얼마나 늦게 돌았나
+    Core::LatencyHistogram lag;    // 틱 타이머의 원래 박자 시각부터 틱이 시작할 때까지 -- 박자보다 얼마나 늦게 돌았나(스레드풀 콜백 지연 +
+                                   // TIMER 레인 + TICK 레인 대기). 5배 넘게 늦어 건너뛴 박자는 돌지 않으므로 여기 없고 TickBypass 로 따로 센다
 
     void AddPhase(const EPhase phase, const std::chrono::nanoseconds elapsed) noexcept
     {
         _phaseNs[static_cast<size_t>(phase)].value.fetch_add(elapsed.count(), std::memory_order_relaxed);
     }
 
-    // TICK 레인이 주기적으로(지표가 켜졌을 때만) 센 유닛 수. 컨테이너를 지표 타이머가 직접 훑지 않게 틱이 세어 둔다.
+    // TICK 레인이 주기적으로(지표가 켜졌을 때만) 센 유닛 수. 컨테이너를 지표 스레드가 직접 훑지 않게 틱이 세어 둔다.
     void StoreCounts(const uint32_t players, const uint32_t monsters, const uint32_t loots, const uint32_t ghosts) noexcept
     {
         _players.value.store(players, std::memory_order_relaxed);
@@ -83,8 +84,9 @@ public:
     void SetEnabled(const bool enabled) noexcept { _enabled = enabled; }
     [[nodiscard]] bool IsEnabled() const noexcept { return _enabled; }
 
-    // 지표 타이머가 부른다. interval 은 부르는 주기(단계 비율의 분모)다.
-    void LogAndReset(const Common::ZoneId zoneId, const std::chrono::milliseconds interval);
+    // 지표 스레드가 부른다. elapsed = 앞 호출 뒤로 실제 흐른 시간(단계 비율의 분모, 12-07 리뷰 C1-06), tickBypasses = 그 사이 틱 타이머가
+    // 건너뛴 박자 수(프로세스의 틱 타이머 하나 몫이라 이 프로세스의 존 줄마다 같은 값이다).
+    void LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanoseconds elapsed, const int64_t tickBypasses);
 
 private:
 #pragma warning(push)

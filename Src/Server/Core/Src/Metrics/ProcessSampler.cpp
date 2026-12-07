@@ -121,22 +121,37 @@ namespace Core
                     sample.privateBytes = static_cast<uint64_t>(process->PrivatePageCount);
                     const auto* const threads = reinterpret_cast<const SystemThreadInformation*>(process + 1);
                     sample.threads.reserve(process->NumberOfThreads);
+                    std::unordered_map<ThreadKey, std::string, ThreadKeyHash> seen;
+                    seen.reserve(process->NumberOfThreads);
                     for (ULONG index = 0; index < process->NumberOfThreads; ++index)
                     {
                         const auto& thread = threads[index];
-                        const auto threadId = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(thread.uniqueThread));
-                        auto [named, inserted] = _names.try_emplace(threadId);
-                        if (inserted)
+                        const ThreadKey key{
+                            .threadId = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(thread.uniqueThread)),
+                            .createTime100ns = thread.createTime.QuadPart,
+                        };
+                        std::string name;
+                        if (const auto cached = _names.find(key); cached != _names.end())
                         {
-                            named->second = ReadThreadName(threadId);
+                            name = cached->second;
+                        }
+                        else
+                        {
+                            name = ReadThreadName(key.threadId);
+                        }
+                        if (!name.empty())
+                        {
+                            seen.emplace(key, name);
                         }
                         sample.threads.push_back(ThreadSample{
-                            .threadId = threadId,
-                            .name = named->second,
+                            .threadId = key.threadId,
+                            .createTime100ns = key.createTime100ns,
+                            .name = std::move(name),
                             .cpu100ns = thread.kernelTime.QuadPart + thread.userTime.QuadPart,
                             .contextSwitches = thread.contextSwitches,
                         });
                     }
+                    _names = std::move(seen);   // 이번 표본에 있는 이름 붙은 스레드만 남긴다
                     return sample;
                 }
                 if (process->NextEntryOffset == 0)
@@ -161,6 +176,7 @@ namespace Core
         };
         delta.cpuPct = pct(now.processCpu100ns - prev.processCpu100ns);
 
+        // (id, 생성 시각)이 같아야 같은 스레드다. id 가 같고 생성 시각이 다르면 끝난 스레드의 id 를 받은 새 스레드다(누적 그대로 = 새 스레드 몫).
         std::unordered_map<uint32_t, const ThreadSample*> before;
         before.reserve(prev.threads.size());
         for (const auto& thread : prev.threads)
@@ -173,10 +189,11 @@ namespace Core
         {
             int64_t cpu = thread.cpu100ns;
             uint64_t switches = thread.contextSwitches;
-            if (const auto found = before.find(thread.threadId); found != before.end())
+            if (const auto found = before.find(thread.threadId);
+                found != before.end() && found->second->createTime100ns == thread.createTime100ns)
             {
                 cpu -= found->second->cpu100ns;
-                // 32비트 계수기가 한 바퀴 돌았으면(ULONG) 돈 만큼으로 본다.
+                // 같은 스레드의 32비트 계수기(ULONG)가 한 바퀴 돌았으면 돈 만큼으로 본다(스레드 평생 누적이 약 43억을 넘을 때).
                 switches = thread.contextSwitches >= found->second->contextSwitches
                     ? thread.contextSwitches - found->second->contextSwitches
                     : thread.contextSwitches + (uint64_t{1} << 32) - found->second->contextSwitches;

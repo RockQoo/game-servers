@@ -59,7 +59,7 @@ namespace Core
         void LogStats() const;
 
         // 부하 측정용 지표 한 줄(intervals.perf_ms, 기본 꺼짐): 송신 적체(SendStats -- 최고치를 비우며 읽으므로 LogStats 와 같이
-        // 돌리지 않는다)와 지난번 부른 뒤로 흘러간 양(TrafficStats 차이). 프로세스 전체 합이다. 지표 타이머 하나에서만 부른다.
+        // 돌리지 않는다)와 지난번 부른 뒤로 흘러간 양(TrafficStats 차이). 프로세스 전체 합이다. 지표 스레드 하나에서만 부른다.
         void LogPerf();
 
     private:

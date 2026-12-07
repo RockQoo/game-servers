@@ -62,8 +62,11 @@ public sealed class GameLink : IDisposable
             return;
         }
 
+        // 걸기와 다시 보기 사이는 전체 펜스여야 한다(Interlocked.Exchange). 수신 쪽은 "넣기(Enqueue) → waiter_ 읽기", 여기는
+        // "waiter_ 쓰기 → 큐 읽기"라 서로 쓰고 상대 것을 읽는 모양인데, Volatile.Write(release)는 뒤 읽기가 앞당겨지는 것을 막지 않아
+        // 양쪽이 다 못 보고 시간 초과까지 잘 수 있다(12-07 리뷰 C1-09).
         var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Volatile.Write(ref waiter_, waiter);
+        Interlocked.Exchange(ref waiter_, waiter);
         if (!inbound_.IsEmpty || closedReason_ is not null)   // 걸어 두는 사이에 들어온 것
         {
             Interlocked.Exchange(ref waiter_, null);
@@ -155,6 +158,12 @@ public sealed class GameLink : IDisposable
         catch (Exception ex)
         {
             closedReason_ ??= $"받기 실패: {ex.Message}";
+        }
+        finally
+        {
+            // 어느 길로 끝나든(RST 등 받기 실패 예외, 프레임 깨짐, 닫기) 기다리는 쪽을 깨운다 -- 예외 길에서 깨우지 않아 시간 초과까지
+            // 잤다(12-07 리뷰 C1-09, ClientTests GameLinkTests).
+            WakeWaiter();
         }
     }
 

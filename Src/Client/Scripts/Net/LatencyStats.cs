@@ -99,3 +99,55 @@ public static class LatencyStamp
     public static double ElapsedMs(long sentTimestamp, long nowTimestamp) =>
         (nowTimestamp - sentTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 }
+
+/// <summary>
+/// 응답을 기다리는 요청 하나의 보낸 시각(부하 봇 handoff: 경계를 넘는 이동 → 새 존 입장 통지). 응답이 오지 않은 요청이 남아
+/// 다음 응답의 지연을 부풀리지 않게, 새 요청이 오거나 시한이 지나면 앞 요청을 버리고 "응답 없음"으로 센다(12-07 리뷰 C1-10).
+/// 시각은 <see cref="System.Diagnostics.Stopwatch"/> 틱. 한 스레드(봇 하나의 Task)만 쓴다.
+/// </summary>
+public sealed class PendingLatency(long timeoutTicks)
+{
+    private long sentAt_;   // 0 = 기다리는 것 없음
+
+    /// <summary>응답 없이 버린 요청 수(새 요청이 앞 요청을 덮었거나 시한을 넘김).</summary>
+    public long Lost { get; private set; }
+
+    public bool Pending => sentAt_ != 0;
+
+    /// <summary>요청을 보냈다. 앞 요청이 아직 남아 있으면 응답 없음으로 세고 새 시각으로 바꾼다(다음 응답은 이 요청의 것이다).</summary>
+    public void Start(long now)
+    {
+        if (sentAt_ != 0)
+        {
+            ++Lost;
+        }
+
+        sentAt_ = now == 0 ? 1 : now;
+    }
+
+    /// <summary>응답이 왔다. 기다리던 요청이 있으면 그 지연(ms)을 돌려주고 비운다.</summary>
+    public double? Complete(long receivedAt)
+    {
+        if (sentAt_ == 0)
+        {
+            return null;
+        }
+
+        var elapsed = LatencyStamp.ElapsedMs(sentAt_, receivedAt);
+        sentAt_ = 0;
+        return elapsed;
+    }
+
+    /// <summary>시한을 넘긴 요청이 있으면 버리고 응답 없음으로 센다. 버렸으면 true.</summary>
+    public bool Expire(long now)
+    {
+        if (sentAt_ == 0 || now - sentAt_ < timeoutTicks)
+        {
+            return false;
+        }
+
+        sentAt_ = 0;
+        ++Lost;
+        return true;
+    }
+}

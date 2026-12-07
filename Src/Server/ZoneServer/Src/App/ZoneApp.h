@@ -59,7 +59,8 @@ private:
     // 소유권은 TIMER 레인에 있고 여기 남는 것은 포인터뿐이다. 타이머를 걸고 끄는 데 쓴다.
     TimerProcessor* _timerProcessor{nullptr};
 
-    // 부하 지표(intervals.perf_ms 를 켰을 때만). 아래 타이머가 부르므로 그보다 앞에 선언해 늦게 소멸한다.
+    // 부하 지표(intervals.perf_ms 를 켰을 때만). 자기 스레드("Perf")가 위 멤버를 부르므로 그보다 뒤에 선언해 먼저 멈춘다(소멸자가 스레드를 기다린다).
+    // 아래 10초 통계 타이머는 지표를 끈 때만 돈다.
     std::unique_ptr<Core::PerfReporter> _perfReporter;
     std::unique_ptr<Core::RepeatingTimer> _statsTimer;
 

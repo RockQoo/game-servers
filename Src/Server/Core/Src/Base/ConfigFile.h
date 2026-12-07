@@ -30,6 +30,13 @@ namespace Core
         [[nodiscard]] std::chrono::microseconds GetMicroseconds(const std::string_view key,
                                                                  const std::chrono::microseconds fallback) const;
 
+        // 주기 하나를 읽는다: 0(끔)이거나 [minValue, maxValue] 안이어야 한다. 그 밖(1 ~ minValue - 1 포함)이면 던진다 --
+        // "끌 수 있지만 켜면 너무 짧으면 안 되는" 주기(부하 지표 intervals.perf_ms 등)에 쓴다.
+        [[nodiscard]] std::chrono::milliseconds GetMillisecondsOrOff(const std::string_view key,
+                                                                      const std::chrono::milliseconds fallback,
+                                                                      const std::chrono::milliseconds minValue,
+                                                                      const std::chrono::milliseconds maxValue) const;
+
         // 정수 하나를 [minValue, maxValue] 안에서 읽는다. 정수가 아니거나 범위 밖이면 던진다(위 Get* 이 모두 이것을 쓴다).
         [[nodiscard]] int64_t GetInt64(const std::string_view key, const int64_t fallback,
                                         const int64_t minValue, const int64_t maxValue) const;

@@ -1,11 +1,11 @@
 #include "pch.h"
 #include "Zone/ZonePerf.h"
 
-void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::milliseconds interval)
+void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanoseconds elapsed, const int64_t tickBypasses)
 {
     const auto tickSnapshot = tick.SnapshotAndReset();
     const auto lagSnapshot = lag.SnapshotAndReset();
-    const auto intervalNs = static_cast<double>(std::max<int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(interval).count(), 1));
+    const auto intervalNs = static_cast<double>(std::max<int64_t>(elapsed.count(), 1));
 
     // 시간은 ms(소수 둘째 자리). 틱 50ms 와 바로 견주려는 것이다.
     const auto ms = [](const int64_t ns) { return std::format("{:.2f}", static_cast<double>(ns) / 1'000'000.0); };
@@ -32,6 +32,7 @@ void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::milli
         .KV("Ticks", tickSnapshot.count)
         .KV("TickAvgMs", ms(avg(tickSnapshot))).KV("TickP99Ms", ms(tickSnapshot.p99)).KV("TickMaxMs", ms(tickSnapshot.max))
         .KV("LagAvgMs", ms(avg(lagSnapshot))).KV("LagP99Ms", ms(lagSnapshot.p99)).KV("LagMaxMs", ms(lagSnapshot.max))
+        .KV("TickBypass", tickBypasses)
         .KV("UnitsPct", phase(EPhase::Units)).KV("ResolvePct", phase(EPhase::Resolve)).KV("SpawnPct", phase(EPhase::Spawn))
         .KV("EndTickPct", phase(EPhase::EndTick)).KV("AoiPct", phase(EPhase::Aoi)).KV("GhostPct", phase(EPhase::Ghost))
         .KV("AfterPct", phase(EPhase::After))

@@ -78,9 +78,9 @@ void WorldApp::InitProducers()
 
 void WorldApp::Run()
 {
-    // 부하 지표는 레인·연결보다 먼저 켠다(할당 계수기가 처음부터 센다).
+    // 부하 지표는 레인·연결보다 먼저 켠다(할당 계수기가 처음부터 세고, 레인은 시작할 때 켜짐 표시를 읽는다).
     const bool perfEnabled = _config.perfInterval > std::chrono::milliseconds::zero();
-    Core::AllocCounters::Instance().SetEnabled(perfEnabled && _config.countAllocs);
+    Core::EnablePerfMetrics(perfEnabled, _config.countAllocs);
     WorldPerf::Instance().SetEnabled(perfEnabled);
 
     InitProducers();
@@ -103,14 +103,13 @@ void WorldApp::Run()
     // 설정의 0 은 "끈다"이므로 타이머를 아예 만들지 않는다(RepeatingTimer 는 0 주기를 거절한다).
     //
     // 부하 지표(intervals.perf_ms)를 켜면 10초 통계 대신 그것만 띄운다 -- 둘이 같은 히스토그램·송신 최고치를 비우며 읽는다.
+    // 지표는 자기 스레드("Perf")에서 돌고 회차마다 실제 경과 시간을 넘긴다(Core::PerfReporter).
     if (perfEnabled)
     {
         _perfReporter = std::make_unique<Core::PerfReporter>();
-        _statsTimer = std::make_unique<Core::RepeatingTimer>();
-        _statsTimer->Start(_config.perfInterval, [this]
+        _perfReporter->Start(_config.perfInterval, [this](const std::chrono::nanoseconds elapsed)
         {
-            _perfReporter->Log();
-            Core::ProducerHolder::Instance().LogPerf(_config.perfInterval);
+            Core::ProducerHolder::Instance().LogPerf(elapsed);
             _network.LogPerf();
             WorldPerf::Instance().LogAndReset();
         });
@@ -139,6 +138,10 @@ void WorldApp::Run()
 
     // **일을 주는 쪽부터 끊는다.** MessageProducer::Stop()은 남은 일을 소진한 뒤 스레드를
     // 끝내므로, 주는 쪽이 먼저 서야 받는 쪽이 살아 있는 동안 그 일을 마저 처리한다.
+    if (_perfReporter)
+    {
+        _perfReporter->Stop();
+    }
     if (_statsTimer)
     {
         _statsTimer->Stop();

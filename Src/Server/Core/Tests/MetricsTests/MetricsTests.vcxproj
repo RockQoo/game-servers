@@ -38,6 +38,8 @@
     <ClCompile Include="LatencyHistogramTest.cpp" />
     <ClCompile Include="AllocCountersTest.cpp" />
     <ClCompile Include="ProcessSamplerTest.cpp" />
+    <ClCompile Include="TrafficStatsTest.cpp" />
+    <ClCompile Include="PerfReporterTest.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\CoreTests.targets" />

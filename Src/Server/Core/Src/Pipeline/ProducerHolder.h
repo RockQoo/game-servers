@@ -153,7 +153,9 @@ namespace Core
         }
 
         // 부하 측정용 지표 한 벌(intervals.perf_ms, 기본 꺼짐). 프로듀서마다 한 줄, 빈 레인도 찍는다 -- 시간 축 그래프는
-        // 0 도 값이라 빠지면 선이 끊긴다. interval 은 이 함수를 부르는 주기(바쁜 비율의 분모)다.
+        // 0 도 값이라 빠지면 선이 끊긴다. elapsed 는 앞 호출 뒤로 실제 흐른 시간(바쁜 비율의 분모)이다 -- 설정 주기를 분모로 쓰면
+        // 지표 스레드가 늦게 깬 회차·첫 회차에서 비율이 틀린다(12-07 리뷰 C1-06). busyNs 는 핸들러가 끝날 때 통째로 더하므로 구간 경계를
+        // 걸친 긴 핸들러(DB 레인 SP 등)는 끝난 구간에 몰려 BusyPct 가 100 을 넘을 수 있다(그 핸들러 몫이다).
         //
         // **LogStats 와 같은 히스토그램을 비우며 읽는다**(TakeQueueWait·TakeHandle). 둘을 같이 돌리면 서로 구간을 빼앗으므로
         // 앱이 지표를 켜면 10초 통계 타이머를 띄우지 않는다.
@@ -163,9 +165,9 @@ namespace Core
         //   BusyPct/BusyMaxPct  레인 평균/가장 바쁜 레인의 바쁜 비율(100 = 그 스레드가 쉬지 않았다), BusyMaxLane 그 레인 번호
         //   Wakes               잠들었다 깨어난 횟수(모든 레인 합)    EmptyWakes  깨어났는데 일이 없던 횟수
         //   SingleWakes         깨어나 메시지 하나만 처리하고 다시 잠든 횟수   MsgPerWake  Count / Wakes
-        void LogPerf(const std::chrono::milliseconds interval) const
+        void LogPerf(const std::chrono::nanoseconds elapsed) const
         {
-            const auto intervalNs = std::max<int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(interval).count(), 1);
+            const auto intervalNs = std::max<int64_t>(elapsed.count(), 1);
             for (const auto& producer : _producers)
             {
                 if (!producer)

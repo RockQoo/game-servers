@@ -31,6 +31,11 @@ namespace Core
         // 먼저 볼 값이다.
         [[nodiscard]] int64_t BypassCount() const noexcept { return _bypassCount.load(); }
 
+        // 지금 도는 콜백이 원래 울려야 했던 박자 시각. **콜백 안에서만 부른다**(콜백이 끝나면 다음 박자로 넘어간다).
+        // 콜백 안의 지금 시각에서 빼면 스레드풀이 콜백을 늦게 부른 만큼(앞 콜백이 오래 걸렸거나 OS 가 늦게 깨움)이 나온다 --
+        // 존 틱의 박자 밀림(ZonePerf LagMs)은 이 시각부터 잰다(12-07 리뷰 C1-05).
+        [[nodiscard]] std::chrono::steady_clock::time_point DueAt() const noexcept { return _nextTick; }
+
     private:
         void OnExpire();
         void ScheduleNext();

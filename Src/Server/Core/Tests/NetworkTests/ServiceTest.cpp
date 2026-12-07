@@ -2,7 +2,9 @@
 
 #include "TestSupport.h"
 
+#include "Server/Core/Src/Metrics/AllocCounters.h"
 #include "Server/Core/Src/Network/SendStats.h"
+#include "Server/Core/Src/Network/TrafficStats.h"
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Network/SessionManager.h"
 #include "Server/Core/Src/Network/WinsockExtensions.h"
@@ -712,5 +714,109 @@ namespace
         offHandler.Reset();
         service.Stop();
         service.Join();
+    }
+}
+
+namespace
+{
+    using namespace std::chrono_literals;
+
+    // 12-07 리뷰 C1-07 재현(수정 전 RecvPayload = 10): 수신 한 번에 같은 크기 프레임 10개가 와도 본문 버퍼는 한 번만 커진다(재사용). 할당 계수기 RecvPayload 는
+    // 실제로 버퍼를 새로 잡은 횟수만 세야 한다(프레임 수가 아니라).
+    TEST(SessionRecvAllocCountTest, RecvPayloadCountsBufferGrowthNotFrames)
+    {
+        TestSupport::RecordingHandler handler;
+        Core::IoWorker worker{1};
+        worker.Start();
+        const auto session = std::make_shared<Core::Session>(worker, INVALID_SOCKET, Core::SessionId{1}, handler,
+                                                             std::string{"127.0.0.1:50000"}, TestSupport::kTestLimits);
+        std::vector<byte> bytes;
+        constexpr int kFrames = 10;
+        for (int index = 0; index < kFrames; ++index)
+        {
+            const auto frame = Core::BuildFrame(uint16_t{1}, std::vector<byte>(100, byte{7}), TestSupport::kTestBodyLimit);
+            bytes.insert(bytes.end(), frame.begin(), frame.end());
+        }
+
+        auto& counters = Core::AllocCounters::Instance();
+        counters.SetEnabled(true);
+        static_cast<void>(counters.Take());
+        auto done = std::make_shared<std::promise<void>>();
+        auto doneFuture = done->get_future();
+        worker.Post([session, bytes, done] {
+            Core::SessionTestAccess::Receive(*session, bytes);
+            done->set_value();
+        });
+        const bool doneInTime = doneFuture.wait_for(5s) == std::future_status::ready;
+        const auto values = counters.Take();
+        counters.SetEnabled(false);
+        session->Close();
+        worker.Stop();
+        worker.Join();
+
+        ASSERT_TRUE(doneInTime);
+        EXPECT_EQ(handler.Frames().size(), static_cast<size_t>(kFrames));
+        EXPECT_EQ(values[static_cast<size_t>(Core::EAllocSite::RecvPayload)], 1u) << "같은 크기 본문 10개는 버퍼를 한 번만 잡는다";
+    }
+}
+
+namespace
+{
+    // [Perf] 줄은 Info 다. 테스트 main 은 경고 이상만 남기므로(TestMain.cpp) 줄을 읽는 동안만 Info 를 켠다.
+    struct InfoLogGuard
+    {
+        InfoLogGuard() { Core::Logger::Instance().Initialize({}, Core::ELogLevel::Info); }
+        ~InfoLogGuard() { Core::Logger::Instance().Initialize({}, Core::ELogLevel::Warning); }
+
+        InfoLogGuard(const InfoLogGuard&) = delete;
+        InfoLogGuard& operator=(const InfoLogGuard&) = delete;
+        InfoLogGuard(InfoLogGuard&&) = delete;
+        InfoLogGuard& operator=(InfoLogGuard&&) = delete;
+    };
+
+    // "Key : 값" 의 값. 없으면 빈 문자열.
+    [[nodiscard]] std::string PerfField(const std::string& line, const std::string& key)
+    {
+        const auto marker = key + " : ";
+        const auto at = line.find(marker);
+        if (at == std::string::npos)
+        {
+            return {};
+        }
+        const auto begin = at + marker.size();
+        const auto end = line.find_first_of(",\r\n", begin);
+        return line.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+    }
+
+    // [Perf] 네트워크 줄(Service::LogPerf, 12-07 리뷰 C1-13): 앞 호출 뒤로 흘러간 양(TrafficStats 차이)만 찍고, 다음 호출은 그 뒤 몫만.
+    TEST(ServiceLogPerfTest, LogsTheTrafficSinceTheLastCall)
+    {
+        const InfoLogGuard info;
+        auto& traffic = Core::TrafficStats::Instance();
+        traffic.SetEnabled(true);
+        Core::Service service{1};
+        traffic.OnEnqueued(10);
+        traffic.OnEnqueued(30);
+        traffic.OnSent(40);
+        traffic.OnReceived(64, 2);
+
+        testing::internal::CaptureStdout();
+        service.LogPerf();
+        const auto first = testing::internal::GetCapturedStdout();
+        traffic.OnReceived(16, 1);
+        testing::internal::CaptureStdout();
+        service.LogPerf();
+        const auto second = testing::internal::GetCapturedStdout();
+        traffic.SetEnabled(false);
+
+        EXPECT_EQ(PerfField(first, "Enq"), "2") << first;
+        EXPECT_EQ(PerfField(first, "EnqBytes"), "40");
+        EXPECT_EQ(PerfField(first, "Sends"), "1");
+        EXPECT_EQ(PerfField(first, "SentBytes"), "40");
+        EXPECT_EQ(PerfField(first, "RecvFrames"), "2");
+        EXPECT_EQ(PerfField(first, "RecvBytes"), "64");
+        EXPECT_EQ(PerfField(second, "Enq"), "0") << second;
+        EXPECT_EQ(PerfField(second, "RecvFrames"), "1");
+        EXPECT_EQ(PerfField(second, "RecvBytes"), "16");
     }
 }

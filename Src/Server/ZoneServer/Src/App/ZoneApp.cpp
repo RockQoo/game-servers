@@ -150,9 +150,9 @@ void ZoneApp::Run()
     // 패킷 표를 먼저 채운다. 비어 있으면 모든 클라 패킷이 미등록으로 버려진다.
     PlayerStreamHandler::Init();
 
-    // 부하 지표는 레인·연결보다 먼저 켠다(할당 계수기가 몬스터 배치부터 센다).
+    // 부하 지표는 레인·연결보다 먼저 켠다(할당 계수기가 몬스터 배치부터 세고, 레인은 시작할 때 켜짐 표시를 읽는다).
     const bool perfEnabled = _config.perfInterval > std::chrono::milliseconds::zero();
-    Core::AllocCounters::Instance().SetEnabled(perfEnabled && _config.countAllocs);
+    Core::EnablePerfMetrics(perfEnabled, _config.countAllocs);
 
     InitProducers();
     Core::ProducerHolder::Instance().Start();
@@ -174,18 +174,20 @@ void ZoneApp::Run()
     // 설정의 0 은 "끈다"이므로 타이머를 아예 만들지 않는다(RepeatingTimer 는 0 주기를 거절한다).
     //
     // 부하 지표(intervals.perf_ms)를 켜면 10초 통계 대신 그것만 띄운다 -- 둘이 같은 히스토그램·송신 최고치를 비우며 읽어 서로 구간을 빼앗는다.
+    // 지표는 자기 스레드("Perf")에서 돌고 회차마다 실제 경과 시간을 넘긴다(Core::PerfReporter).
     if (perfEnabled)
     {
         _perfReporter = std::make_unique<Core::PerfReporter>();
-        _statsTimer = std::make_unique<Core::RepeatingTimer>();
-        _statsTimer->Start(_config.perfInterval, [this]
+        _perfReporter->Start(_config.perfInterval,
+                             [this, lastBypass = _timerProcessor->TickBypassCount()](const std::chrono::nanoseconds elapsed) mutable
         {
-            _perfReporter->Log();
-            Core::ProducerHolder::Instance().LogPerf(_config.perfInterval);
+            Core::ProducerHolder::Instance().LogPerf(elapsed);
             _network.LogPerf();
+            const auto bypass = _timerProcessor->TickBypassCount();
+            const auto bypassed = bypass - std::exchange(lastBypass, bypass);
             for (const auto& runtime : _zones)
             {
-                runtime.zone->Perf().LogAndReset(runtime.zone->GetZoneId(), _config.perfInterval);
+                runtime.zone->Perf().LogAndReset(runtime.zone->GetZoneId(), elapsed, bypassed);
             }
         });
     }
@@ -239,6 +241,10 @@ void ZoneApp::Run()
     // 나가야 하므로, I/O 를 먼저 세우면 그 전송이 세션 송신 큐에 쌓인 채 사라진다.
     //
     // **일을 주는 쪽부터 끊는다.** 타이머가 살아 있으면 이미 닫히는 레인에 만기가 들어간다.
+    if (_perfReporter)
+    {
+        _perfReporter->Stop();
+    }
     if (_statsTimer)
     {
         _statsTimer->Stop();

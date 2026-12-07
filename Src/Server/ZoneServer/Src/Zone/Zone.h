@@ -301,7 +301,7 @@ public:
     // 교착하므로 모아만 두고, 틱이 끝난 뒤 TICK 레인 한 스레드가 넣는다(ApplyAssists, Tick 안).
     void RequestAssist(const Common::UnitId helper, const Common::UnitId target);
 
-    // 부하 지표(zone.cfg intervals.perf_ms). TICK·BROADCAST 레인이 더하고 지표 타이머가 읽는다(ZonePerf 주석).
+    // 부하 지표(zone.cfg intervals.perf_ms). TICK·BROADCAST 레인이 더하고 지표 스레드가 읽는다(ZonePerf 주석).
     [[nodiscard]] ZonePerf& Perf() noexcept { return _perf; }
 
 private:

@@ -96,12 +96,21 @@ struct KillLootBody final
     int32_t exp{};                       // 그 몬스터의 경험치(PlayerLevel::GrantKillExp, Docs/levels.html)
 };
 
+// `TimerTick`의 본문.
+struct TimerTickBody final
+{
+    // 이 틱이 원래 울려야 했던 박자 시각(RepeatingTimer::DueAt). 스레드풀 콜백이 늦은 만큼이 여기서부터 보인다.
+    std::chrono::steady_clock::time_point dueAt{};
+};
+
 // `ZoneTick`의 본문.
 struct ZoneTickBody final
 {
     float deltaSeconds{};
     int64_t nowUt{};
-    // 타이머가 이 틱을 넣은 시각. 틱이 시작할 때 빼면 박자보다 얼마나 늦었나(부하 지표 LagMs)다. 비어 있으면 재지 않는다(테스트).
+    // 이 틱이 원래 시작해야 했던 박자 시각(틱 타이머의 만기 예정 시각, TimerTickBody::dueAt). 틱이 시작할 때 빼면 박자보다 얼마나
+    // 늦었나(부하 지표 LagMs) -- 스레드풀 콜백 지연 + TIMER 레인 대기·처리 + TICK 레인 대기가 다 들어간다(12-07 리뷰 C1-05).
+    // 비어 있으면 재지 않는다(테스트).
     std::chrono::steady_clock::time_point scheduledAt{};
 };
 

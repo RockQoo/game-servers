@@ -68,7 +68,7 @@ namespace
 
     TEST(ProcessSamplerTest, ThreadThatWentBackwardsIsClampedToZero)
     {
-        // 같은 id 가 끝난 스레드에서 새 스레드로 재사용되면 누적이 줄어 보일 수 있다 -- 음수 CPU 를 내지 않는다.
+        // 같은 스레드(id·생성 시각이 같다)의 CPU 누적이 줄어 보여도 음수 CPU 를 내지 않는다(id 재사용은 생성 시각으로 가른다 -- 아래 ReuseTest).
         const auto start = std::chrono::steady_clock::time_point{} + 100s;
         const ProcessSample prev{.at = start, .threads = {ThreadSample{.threadId = 3, .cpu100ns = kSecond100ns}}};
         const ProcessSample now{.at = start + 1s, .threads = {ThreadSample{.threadId = 3, .cpu100ns = 0}}};
@@ -110,5 +110,78 @@ namespace
         const auto probe = std::ranges::find(sample.threads, std::string{"SamplerProbe"}, &ThreadSample::name);
         EXPECT_NE(probe, sample.threads.end());
         EXPECT_TRUE(std::ranges::any_of(sample.threads, [](const ThreadSample& thread) { return thread.contextSwitches > 0; }));
+    }
+}
+
+namespace
+{
+    using namespace std::chrono_literals;
+    using Core::ProcessSample;
+    using Core::ProcessSampler;
+    using Core::ThreadSample;
+
+    // 12-07 리뷰 C1-01 재현: 끝난 스레드의 id 를 새 스레드가 받아 누적이 줄면 32비트 한 바퀴가 아니라 새 스레드다(생성 시각이 다르다).
+    // 수정 전에는 id 로만 짝지어 문맥 전환이 4294966301, 새 스레드 CPU 가 0 으로 나왔다.
+    TEST(ProcessSamplerReuseTest, ReusedThreadIdIsANewThreadNotAWrap)
+    {
+        const auto start = std::chrono::steady_clock::time_point{} + 100s;
+        const ProcessSample prev{.at = start, .threads = {ThreadSample{.threadId = 7, .createTime100ns = 111, .cpu100ns = 500, .contextSwitches = 1000}}};
+        const ProcessSample now{.at = start + 1s, .threads = {ThreadSample{.threadId = 7, .createTime100ns = 222, .cpu100ns = 10, .contextSwitches = 5}}};
+
+        const auto delta = ProcessSampler::Diff(prev, now);
+        EXPECT_EQ(delta.contextSwitches, 5u);
+        ASSERT_EQ(delta.threads.size(), 1u);
+        EXPECT_EQ(delta.threads[0].contextSwitches, 5u);
+        EXPECT_GT(delta.threads[0].cpuPct, 0.0);
+    }
+
+    // 같은 스레드(생성 시각까지 같다)에서 누적이 줄면 그때만 32비트 한 바퀴다.
+    TEST(ProcessSamplerReuseTest, SameThreadWithASmallerCounterIsAWrap)
+    {
+        const auto start = std::chrono::steady_clock::time_point{} + 100s;
+        const ProcessSample prev{.at = start, .threads = {ThreadSample{.threadId = 7, .createTime100ns = 111, .contextSwitches = 0xFFFF'FFF0u}}};
+        const ProcessSample now{.at = start + 1s, .threads = {ThreadSample{.threadId = 7, .createTime100ns = 111, .contextSwitches = 0x10u}}};
+        EXPECT_EQ(ProcessSampler::Diff(prev, now).contextSwitches, 0x20u);
+    }
+
+    // 12-07 리뷰 C1-02 재현: 첫 표본 때 아직 이름이 없던 스레드도 이름을 붙인 뒤의 표본에서는 이름이 보인다(수정 전에는 빈 이름이 캐시됐다).
+    TEST(ProcessSamplerReuseTest, ThreadNamedAfterTheFirstSampleIsSeenByName)
+    {
+        std::atomic<int> stage{0};
+        std::atomic<uint32_t> threadId{0};
+        std::thread worker([&]
+        {
+            threadId = ::GetCurrentThreadId();
+            stage = 1;
+            while (stage.load() == 1)
+            {
+                std::this_thread::sleep_for(1ms);
+            }
+            ::SetThreadDescription(::GetCurrentThread(), L"LateName");
+            stage = 3;
+            while (stage.load() == 3)
+            {
+                std::this_thread::sleep_for(1ms);
+            }
+        });
+        while (stage.load() != 1)
+        {
+            std::this_thread::sleep_for(1ms);
+        }
+
+        ProcessSampler sampler;
+        static_cast<void>(sampler.Sample());   // 이름 붙이기 전
+        stage = 2;
+        while (stage.load() != 3)
+        {
+            std::this_thread::sleep_for(1ms);
+        }
+        const auto sample = sampler.Sample();
+        stage = 4;
+        worker.join();
+
+        const auto found = std::ranges::find(sample.threads, threadId.load(), &ThreadSample::threadId);
+        ASSERT_NE(found, sample.threads.end());
+        EXPECT_EQ(found->name, "LateName");
     }
 }

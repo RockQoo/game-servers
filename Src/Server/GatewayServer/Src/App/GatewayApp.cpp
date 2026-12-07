@@ -15,7 +15,7 @@ void GatewayApp::Run()
 {
     // 부하 지표는 연결을 받기 전에 켠다(할당 계수기가 첫 세션부터 센다).
     const bool perfEnabled = _config.perfInterval > std::chrono::milliseconds::zero();
-    Core::AllocCounters::Instance().SetEnabled(perfEnabled && _config.countAllocs);
+    Core::EnablePerfMetrics(perfEnabled, _config.countAllocs);
     GatewayPerf::Instance().SetEnabled(perfEnabled);
 
     // 본문 상한: World 링크는 양방향 packet.max_body_bytes. 클라이언트 포트는 받기만 packet.max_client_body_bytes(클라이언트가 보내는 것),
@@ -33,10 +33,8 @@ void GatewayApp::Run()
     if (perfEnabled)
     {
         _perfReporter = std::make_unique<Core::PerfReporter>();
-        _perfTimer = std::make_unique<Core::RepeatingTimer>();
-        _perfTimer->Start(_config.perfInterval, [this]
+        _perfReporter->Start(_config.perfInterval, [this](const std::chrono::nanoseconds /*elapsed*/)
         {
-            _perfReporter->Log();
             _network.LogPerf();
             GatewayPerf::Instance().LogAndReset(_sessionManager.Count());
         });
@@ -59,9 +57,9 @@ void GatewayApp::Run()
     {
         _loginTimeoutTimer->Stop();
     }
-    if (_perfTimer)
+    if (_perfReporter)
     {
-        _perfTimer->Stop();
+        _perfReporter->Stop();
     }
 
     LOG.Info(ELogCategory::General, "GatewayServer 종료 완료");

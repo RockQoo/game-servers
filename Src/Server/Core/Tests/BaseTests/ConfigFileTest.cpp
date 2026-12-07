@@ -97,4 +97,20 @@ namespace
         const auto config = Write("port = 1\nport = 2\n");
         EXPECT_EQ(config.GetPort("port", 9), 2);
     }
+
+    // 0(끔) 또는 [최소, 최대]인 주기(12-07 리뷰 C1-11). 1 ~ 최소-1 과 최대 초과는 던지고, 키가 없으면 기본값.
+    TEST_F(ConfigFileTest, MillisecondsOrOffAcceptsZeroOrTheRange)
+    {
+        using std::chrono::milliseconds;
+        const auto config = Write("off = 0\nlow = 100\nhigh = 60000\ntiny = 1\nbelow = 99\nover = 60001\n");
+        constexpr milliseconds kMin{100};
+        constexpr milliseconds kMax{60'000};
+        EXPECT_EQ(config.GetMillisecondsOrOff("off", milliseconds{5}, kMin, kMax), milliseconds{0});
+        EXPECT_EQ(config.GetMillisecondsOrOff("low", milliseconds{5}, kMin, kMax), kMin);
+        EXPECT_EQ(config.GetMillisecondsOrOff("high", milliseconds{5}, kMin, kMax), kMax);
+        EXPECT_EQ(config.GetMillisecondsOrOff("missing", milliseconds{5}, kMin, kMax), milliseconds{5});
+        EXPECT_THROW(static_cast<void>(config.GetMillisecondsOrOff("tiny", milliseconds{0}, kMin, kMax)), CoreException);
+        EXPECT_THROW(static_cast<void>(config.GetMillisecondsOrOff("below", milliseconds{0}, kMin, kMax)), CoreException);
+        EXPECT_THROW(static_cast<void>(config.GetMillisecondsOrOff("over", milliseconds{0}, kMin, kMax)), CoreException);
+    }
 }

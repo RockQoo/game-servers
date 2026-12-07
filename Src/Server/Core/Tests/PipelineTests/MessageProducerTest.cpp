@@ -263,9 +263,22 @@ namespace
 
 namespace
 {
+    // 레인 지표 켜짐 표시는 프로세스 전역이다. 레인 시작 전에 켜고 테스트가 끝나면 끈다(레인은 시작할 때 한 번 읽는다).
+    struct LaneActivityGuard
+    {
+        LaneActivityGuard() noexcept { Core::LaneSet::SetActivityEnabled(true); }
+        ~LaneActivityGuard() { Core::LaneSet::SetActivityEnabled(false); }
+
+        LaneActivityGuard(const LaneActivityGuard&) = delete;
+        LaneActivityGuard& operator=(const LaneActivityGuard&) = delete;
+        LaneActivityGuard(LaneActivityGuard&&) = delete;
+        LaneActivityGuard& operator=(LaneActivityGuard&&) = delete;
+    };
+
     // 부하 지표 TakeActivity: 잠들었다 깨어난 횟수, 메시지 하나만 처리하고 다시 잠든 횟수, 바쁜 시간.
     TEST(MessageProducerTest, LaneActivityCountsWakesSingleWakesAndBusyTime)
     {
+        const LaneActivityGuard enabled;
         MessageProducer producer(EProducerType::Basic, 2, false);
         auto processor = std::make_unique<RecordingProcessor>();
         auto* const recorder = processor.get();
@@ -298,6 +311,7 @@ namespace
 
     TEST(MessageProducerTest, LaneActivityBatchIsOneWakeNotSingle)
     {
+        const LaneActivityGuard enabled;
         MessageProducer producer(EProducerType::Basic, 1, false);
         auto processor = std::make_unique<RecordingProcessor>();
         auto* const recorder = processor.get();
@@ -318,6 +332,29 @@ namespace
         EXPECT_GE(activity.wakes, 1u);
         EXPECT_LT(activity.wakes, static_cast<uint64_t>(kBatch));
         EXPECT_EQ(activity.singleWakes, 0u) << "깨어나 하나만 하고 잔 적이 없다(최소 하나는 여러 개를 처리)";
+        producer.Stop();
+    }
+}
+
+namespace
+{
+    // 12-07 리뷰 C1-03 재현: 지표가 꺼져 있으면(기본) 레인 바쁜 시간·깨어남을 세지 않는다(수정 전에는 busyNs 약 1500만, wakes 1).
+    TEST(MessageProducerTest, LaneActivityIsNotCountedWhileMetricsAreOff)
+    {
+        MessageProducer producer(EProducerType::Basic, 1, false);
+        auto processor = std::make_unique<RecordingProcessor>();
+        auto* const recorder = processor.get();
+        const auto target = producer.AddProcessor(std::move(processor));
+        producer.Start();
+        std::this_thread::sleep_for(20ms);
+
+        Push(producer, target, ETestMsg::Slow, 0);
+        ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == 1; }));
+        std::this_thread::sleep_for(20ms);
+
+        const auto activity = producer.TakeActivity(0);
+        EXPECT_EQ(activity.busyNs, 0);
+        EXPECT_EQ(activity.wakes, 0u);
         producer.Stop();
     }
 }

@@ -247,10 +247,14 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   몬스터 공격·룻 줍기, 5초마다 집계 한 줄. 움직이는 봇이 서버의 자기 이동 확인을 `--stall`(기본 3)초 넘게 못 받으면 `STALL`
   (Echo는 LB 스레드가 바로 돌려줘 레인이 멈춰도 오므로 기준이 아니다). 계정은 실행마다 새 접두사라 끝에 찍힌 골드·아이템 합을
   `Tools/StressBot/check-db.ps1 -Prefix <접두사>`의 DB 합과 그대로 비교한다. 끝낼 때는 요청을 멈추고 2초 더 결과를 받은 뒤 끊는다.
-- **부하 측정 지표**(2026-12-08, `Docs/perf-metrics.html`): 기본 꺼짐. gateway·world·zone.cfg `intervals.perf_ms`(0 = 끔)를 주면 그 주기로 `[Perf]` 줄(프로세스·스레드 CPU·문맥 전환·패킷당 문맥 전환, 위치 8곳 할당 수, 레인 대기·처리 P99·Max·깨어남/빈 깨어남/하나만 처리하고 잠듦, 네트워크, 게이트웨이·월드 릴레이 수, 존 틱·밀림·단계 비율·이동 1건당 받은 사람 수)을 남기고 World·Zone은 10초 통계를 띄우지 않는다(같은 히스토그램을 비우며 읽는다).
-  할당 계수기는 `perf.count_allocs`(1 기본, perf_ms 0이면 꺼짐) -- `Core::CountAlloc(EAllocSite)`(Core는 위치 이름만 알고 게임 개념을 모른다), 꺼져 있으면 relaxed 읽기 + 분기 하나. 스레드별 값은 `Core::ProcessSampler`(`NtQuerySystemInformation`, 이름은 `SetThreadDescription`).
+- **부하 측정 지표**(2026-12-08, `Docs/perf-metrics.html`): 기본 꺼짐. gateway·world·zone.cfg `intervals.perf_ms`(0 = 끔, 켜면 100~60000 -- `ConfigFile::GetMillisecondsOrOff`)를 주면 그 주기로 `[Perf]` 줄(프로세스·스레드 CPU·문맥 전환·패킷당 문맥 전환, 위치 8곳 할당 수, 레인 대기·처리 P99·Max·깨어남/빈 깨어남/하나만 처리하고 잠듦, 네트워크, 게이트웨이·월드 릴레이 수, 존 틱·밀림·단계 비율·이동 1건당 받은 사람 수)을 남기고 World·Zone은 10초 통계를 띄우지 않는다(같은 히스토그램을 비우며 읽는다).
+  할당 계수기는 `perf.count_allocs`(1 기본, perf_ms 0이면 꺼짐) -- `Core::CountAlloc(EAllocSite)`(Core는 위치 이름만 알고 게임 개념을 모른다). 스레드별 값은 `Core::ProcessSampler`(`NtQuerySystemInformation`, 이름은 `SetThreadDescription`, 스레드는 id + 생성 시각으로 짝짓는다 -- id 재사용).
+  **계측이 결과를 바꾸지 않게**(12-07 리뷰): Core 계수기는 `Core::EnablePerfMetrics`가 레인·io 시작 전에 한 번에 켠다. 꺼져 있으면 모든 계수기가 relaxed 읽기 + 분기 하나(원자 더하기 없음, 레인은 시작 때 한 번 읽음).
+  켜면 여러 스레드가 더하는 계수기는 `Core::StripedCounters`(스레드마다 다른 칸, 읽을 때 합침), 레인 계수기는 단일 작성자 store + 큐 잠금과 다른 캐시 라인. 줄은 `Core::PerfReporter`의 자기 스레드(`Perf`)가 남기고(계측 비용이 '기타'에 섞이지 않게)
+  비율 분모에 실제 경과 시간을 넘기며 회차마다 로그를 비운다. 존 LagMs는 틱 타이머의 원래 박자(`RepeatingTimer::DueAt`)부터, 건너뛴 박자는 TickBypass. 비용 숫자는 문서 5절(`MetricsTests` `DISABLED_CostBench`).
   봇 측정 모드 `--mode=gather|handoff|login`(기본 wander, 설명은 `Tools/StressBot/Program.cs` 맨 위), 지연 집계는 `Net/LatencyStats.cs`(ClientTests `LatencyStatsTests`), 받은 시각은 `InboundPacket.ReceivedAt`(수신 Task가 찍음).
-  모으기는 `Scripts/perf.ps1 -Mode gather,handoff,login,idle,memory -Bots 50 -Duration 30` → `.perf/<시각>/<모드>/`(로컬 전용, `.gitignore`): 설정 사본에 `intervals.perf_ms` 를 덧붙여 서버를 새로 띄우고(같은 키는 뒤 줄이 이긴다) 끝나면 서버를 내린다.
+  모으기는 `Scripts/perf.ps1 -Mode gather,handoff,login,idle,memory -Bots 50 -Duration 30` → `.perf/<시각>/<모드>/`(로컬 전용, `.gitignore`): 설정 사본에 `intervals.perf_ms` 를 덧붙여 서버를 새로 띄우고(같은 키는 뒤 줄이 이긴다) 끝나면 서버를 내린 뒤 프로세스 끝·포트 9000·9100·9200이 풀릴 때까지 기다린다.
+  handoff 는 시한(`--handoff-every`) 안에 입장 통지가 없거나 다음 넘기가 먼저 오면 응답 없음으로 뺀다(`PendingLatency`, ClientTests). 봇 로그인 측정의 `GameLink.WaitForPacketAsync` 는 걸기를 `Interlocked.Exchange`, 수신 루프가 어떻게 끝나든 깨운다(ClientTests `GameLinkTests`).
 - **성능 개선은 개선 전·후를 같은 조건으로 벤치마크해 기록한다**(2026-12-03 사용자 요청). 개선 전 커밋을 worktree로 빌드해 같은
   부하(봇 수·시간·설정)·같은 측정 시점으로 돌리고, 표에 조건(커밋, 봇 수, 시간, 측정 시점, 반복 횟수)을 같이 적는다. 다른 실행의 값은 섞지 않는다.
   부하 벤치는 `Tools/StressBot/bench.ps1`, 기록은 `Docs/`.
