@@ -232,9 +232,6 @@ public:
     // 경계 타격 집계를 로그로 남기는 주기(10초). 0 이 아닌 값이 있을 때만 남긴다.
     static constexpr uint64_t kBoundaryHitLogTicks = 200;
 
-    // 부하 지표가 켜졌을 때 유닛 수를 세는 주기(20틱 = 1초).
-    static constexpr uint64_t kPerfCountTicks = 20;
-
     // 지금 보이는 유닛 전부를 그 사람에게 다시 보낸다. 존 이동이 되돌아와 클라이언트가 시야를 비웠을 때.
     void SendFullView(const Unit& viewer) const;
 
@@ -400,5 +397,5 @@ private:
     uint64_t _killExpOffered{};   // 경험치를 실어 넘긴 처치 수(10초 로그 KillExpOffered). TICK 만
 
     ZonePerf _perf;
-    void StorePerfCounts();   // 지표가 켜졌을 때 kPerfCountTicks 마다 유닛 수를 센다(TICK)
+    void StorePerfCounts();   // 지표가 켜졌을 때 틱마다 컨테이너가 들고 있는 유닛 수를 옮긴다(TICK, 순회 없음)
 };

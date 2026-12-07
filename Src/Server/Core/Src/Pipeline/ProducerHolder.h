@@ -164,7 +164,8 @@ namespace Core
         //   Wait*Us             큐에서 기다린 시간(평균·p99·최대)     Handle*Us  핸들러 한 번(평균·p99·최대)
         //   BusyPct/BusyMaxPct  레인 평균/가장 바쁜 레인의 바쁜 비율(100 = 그 스레드가 쉬지 않았다), BusyMaxLane 그 레인 번호
         //   Wakes               잠들었다 깨어난 횟수(모든 레인 합)    EmptyWakes  깨어났는데 일이 없던 횟수
-        //   SingleWakes         깨어나 메시지 하나만 처리하고 다시 잠든 횟수   MsgPerWake  Count / Wakes
+        //   SingleWakes         깨어나 메시지 하나만 처리하고 다시 잠든 횟수   SingleWakePct  SingleWakes / Wakes(%)
+        //   MsgPerWake          Count / Wakes
         void LogPerf(const std::chrono::nanoseconds elapsed) const
         {
             const auto intervalNs = std::max<int64_t>(elapsed.count(), 1);
@@ -219,6 +220,7 @@ namespace Core
                     .KV("BusyMaxPct", std::format("{:.1f}", pct(busyMax)))
                     .KV("BusyMaxLane", busyMaxLane)
                     .KV("Wakes", wakes).KV("EmptyWakes", emptyWakes).KV("SingleWakes", singleWakes)
+                    .KV("SingleWakePct", std::format("{:.1f}", wakes > 0 ? static_cast<double>(singleWakes) * 100.0 / static_cast<double>(wakes) : 0.0))
                     .KV("MsgPerWake", std::format("{:.2f}", wakes > 0 ? static_cast<double>(handle.count) / static_cast<double>(wakes) : 0.0));
             }
         }

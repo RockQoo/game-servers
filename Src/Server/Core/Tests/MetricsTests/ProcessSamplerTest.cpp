@@ -213,3 +213,38 @@ namespace
         EXPECT_EQ(sampler.NameReadCount(), readsAfterFirst) << "이름 없는 스레드를 표본마다 다시 읽었다";
     }
 }
+
+// 12-07 3차 리뷰 C1-01 재현: OS 표본이 실패한 회차(스레드 목록이 빈 표본) 다음 회차에 스레드 평생 누적이 그 회차 몫으로 튀지 않는다.
+// 수정 전: 아래 now 의 스레드를 모두 '새 스레드'로 보고 cpuPct 약 360000, 문맥 전환 5,000,000 을 냈다.
+namespace
+{
+    using namespace std::chrono_literals;
+
+    constexpr int64_t kHour100ns = 36'000'000'000;   // 1시간(100ns 단위) -- 몇 시간 띄운 서버의 스레드 누적
+
+    TEST(ProcessSamplerFailedSampleTest, DiffAfterAFailedSampleHasNoThreadDeltas)
+    {
+        const auto start = std::chrono::steady_clock::time_point{} + 100s;
+        const Core::ProcessSample failed{.at = start, .processCpu100ns = 0};   // 스레드 목록을 못 읽은 표본
+        const Core::ProcessSample now{
+            .at = start + 1s,
+            .processCpu100ns = 10'000'000,   // 1초 동안 CPU 1초 = 100%
+            .threads = {Core::ThreadSample{.threadId = 1, .createTime100ns = 1, .name = "Tick#0", .cpu100ns = kHour100ns,
+                                           .contextSwitches = 5'000'000}},
+        };
+
+        const auto delta = Core::ProcessSampler::Diff(failed, now);
+        EXPECT_NEAR(delta.cpuPct, 100.0, 1e-9) << "프로세스 CPU 는 GetProcessTimes 라 실패 표본에서도 맞다";
+        EXPECT_TRUE(delta.threads.empty()) << "앞 표본에 스레드가 없으면 이 회차 스레드 값은 비운다(다음 회차의 기준점)";
+        EXPECT_EQ(delta.contextSwitches, 0u) << "평생 누적이 한 회차 몫으로 튀었다";
+        for (const auto& thread : delta.threads)
+        {
+            EXPECT_LT(thread.cpuPct, 1000.0) << thread.name << " 스레드 CPU 가 평생 누적으로 튀었다";
+        }
+
+        // 실패 표본이 뒤에 와도(이번 회차 실패) 스레드 줄은 비고 문맥 전환은 0 이다.
+        const auto toFailed = Core::ProcessSampler::Diff(now, Core::ProcessSample{.at = start + 2s, .processCpu100ns = 20'000'000});
+        EXPECT_TRUE(toFailed.threads.empty());
+        EXPECT_EQ(toFailed.contextSwitches, 0u);
+    }
+}

@@ -34,7 +34,7 @@ public:
         _phaseNs[static_cast<size_t>(phase)].value.fetch_add(elapsed.count(), std::memory_order_relaxed);
     }
 
-    // TICK 레인이 주기적으로(지표가 켜졌을 때만) 센 유닛 수. 컨테이너를 지표 스레드가 직접 훑지 않게 틱이 세어 둔다.
+    // TICK 레인이 틱마다(지표가 켜졌을 때만) 옮겨 두는 유닛 수(UnitContainer 가 편입·파괴 때 고친 값, 순회 없음). 컨테이너를 지표 스레드가 직접 보지 않게.
     void StoreCounts(const uint32_t players, const uint32_t monsters, const uint32_t loots, const uint32_t ghosts) noexcept
     {
         _players.value.store(players, std::memory_order_relaxed);

@@ -165,6 +165,7 @@ UnitContainer::TickChanges UnitContainer::OnEndTick()
     for (const auto& unit : readying)
     {
         _readiedUnits.push_back(unit.get());
+        ++_readiedCounts[static_cast<size_t>(unit->GetType())];
     }
 
     // ── 파괴 확정 ──
@@ -177,7 +178,15 @@ UnitContainer::TickChanges UnitContainer::OnEndTick()
     const auto removingSet = removing
         | std::views::transform([](const auto& unit) { return static_cast<const Unit*>(unit.get()); })
         | std::ranges::to<std::unordered_set>();
-    std::erase_if(_readiedUnits, [&removingSet](const Unit* unit) { return removingSet.contains(unit); });
+    std::erase_if(_readiedUnits, [this, &removingSet](const Unit* unit)
+    {
+        if (!removingSet.contains(unit))
+        {
+            return false;
+        }
+        --_readiedCounts[static_cast<size_t>(unit->GetType())];   // 스냅샷에서 실제로 빠지는 것만(같은 틱에 들어왔다 나간 것은 위에서 셌다)
+        return true;
+    });
 
     // 같은 틱에 들어왔다 나간 유닛은 편입 목록에서도 뺀다 -- 격자에 넣었다 바로 빼면 아무도 본 적 없는
     // 유닛의 출현·사라짐이 나간다.

@@ -40,7 +40,8 @@ namespace Core
         double seconds{};              // 두 표본 사이 벽시계 시간
         double cpuPct{};               // 100 = 한 코어(코어 16개면 최대 1600)
         uint64_t privateBytes{};       // 뒤 표본 값
-        uint64_t contextSwitches{};    // 두 표본에 다 있는 스레드의 증가분 합 + 새로 생긴 스레드의 누적(사이에 끝난 스레드 몫은 빠진다)
+        uint64_t contextSwitches{};    // 두 표본에 다 있는 스레드의 증가분 합 + 새로 생긴 스레드의 누적(사이에 끝난 스레드 몫은 빠진다).
+                                       // 어느 표본이든 스레드 목록이 비었으면(OS 표본 실패) 0
                                        // 새로 생긴 스레드 = 앞 표본에 (id, 생성 시각)이 같은 스레드가 없다(같은 id 를 다시 받은 새 스레드 포함)
         std::vector<ThreadDelta> threads;   // CPU 를 많이 쓴 순서
     };
@@ -53,6 +54,7 @@ namespace Core
 
         // prev → now 의 증가분. 스레드는 (id, 생성 시각)으로 짝짓는다 -- id 만 보면 끝난 스레드의 id 를 받은 새 스레드의 작은 누적을
         // 32비트 한 바퀴로 오인해 문맥 전환이 약 43억 튄다(12-07 리뷰 C1-01). 같은 스레드에서 누적이 줄면 그때만 한 바퀴로 본다.
+        // 어느 한쪽이 실패 표본(스레드 목록이 빔)이면 스레드 줄과 문맥 전환은 비운다(3차 리뷰 C1-01 -- 평생 누적이 한 회차 몫으로 튀지 않게).
         [[nodiscard]] static ProcessDelta Diff(const ProcessSample& prev, const ProcessSample& now);
 
         // 빈 이름을 다시 읽는 기간(스레드 생성 뒤). 막 뜬 스레드는 아직 SetThreadDescription 전일 수 있다.

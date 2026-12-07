@@ -219,3 +219,106 @@ namespace
         run(EMode::Batch, "batch");
     }
 }
+
+// 12-07 3차 리뷰 C1-05: Logger::Batch 자체의 동작(PerfReporter 가 기댄다). 콘솔은 표준 출력을 받아서 본다.
+namespace
+{
+    // (1) Batch 안의 경고 이상은 모으지 않고 바로 콘솔·파일로 가고 비워진다(Flush 없이 파일에 보인다). PerfReporter 의 예외 Error 줄이 이것에 기댄다.
+    TEST_F(LoggerTest, BatchWarningInsideBatchIsWrittenAndFlushedAtOnce)
+    {
+        const auto warning = Unique("batch-warning");
+        const auto error = Unique("batch-error");
+        testing::internal::CaptureStdout();
+        {
+            const Logger::Batch batch;
+            LOG.Warning(ELogCategory::General, warning);
+            LOG.Error(ELogCategory::General, error);
+            EXPECT_TRUE((ReadFile().find(warning) != std::string::npos)) << "Batch 가 끝나기 전에 경고가 파일에 있어야 한다";
+            EXPECT_TRUE((ReadFile().find(error) != std::string::npos));
+        }
+        const auto console = testing::internal::GetCapturedStdout();
+        EXPECT_NE(console.find(warning), std::string::npos) << "경고는 콘솔에도 나간다";
+        EXPECT_NE(console.find(error), std::string::npos);
+    }
+
+    // (2) Batch 안의 Info 는 Batch 가 끝나기 전에는 파일에 없고(Flush 해도), 끝나면 파일에 있고, 콘솔에는 끝내 나가지 않는다.
+    TEST_F(LoggerTest, BatchInfoInsideBatchGoesToTheFileOnlyWhenTheBatchEnds)
+    {
+        const auto marker = Unique("batch-info");
+        testing::internal::CaptureStdout();
+        {
+            const Logger::Batch batch;
+            LOG.Info(ELogCategory::Perf, marker);
+            Logger::Instance().Flush();
+            EXPECT_FALSE((ReadFile().find(marker) != std::string::npos)) << "Batch 안의 Info 가 끝나기 전에 파일에 나갔다";
+        }
+        Logger::Instance().Flush();
+        const auto console = testing::internal::GetCapturedStdout();
+        EXPECT_TRUE((ReadFile().find(marker) != std::string::npos)) << "Batch 가 끝났는데 파일에 없다";
+        EXPECT_EQ(console.find(marker), std::string::npos) << "Batch 의 Info 가 콘솔로 나갔다";
+    }
+
+    // (3) 안에서 또 만든 Batch 는 모으지 않는다 -- 바깥 것이 계속 모으고, 안쪽이 끝나도 바깥 것의 모으기가 풀리지 않는다.
+    TEST_F(LoggerTest, BatchNestedBatchKeepsTheOuterOneCollecting)
+    {
+        const auto inner = Unique("nested-inner");
+        const auto afterInner = Unique("nested-after-inner");
+        testing::internal::CaptureStdout();
+        {
+            const Logger::Batch outer;
+            {
+                const Logger::Batch nested;
+                LOG.Info(ELogCategory::Perf, inner);
+            }
+            LOG.Info(ELogCategory::Perf, afterInner);   // 안쪽이 끝난 뒤에도 바깥 Batch 가 모은다
+            Logger::Instance().Flush();
+            EXPECT_FALSE((ReadFile().find(inner) != std::string::npos)) << "안쪽 Batch 가 끝나며 줄을 써 버렸다";
+            EXPECT_FALSE((ReadFile().find(afterInner) != std::string::npos)) << "안쪽 Batch 가 끝나며 바깥 것의 모으기를 풀었다";
+        }
+        Logger::Instance().Flush();
+        const auto console = testing::internal::GetCapturedStdout();
+        EXPECT_TRUE((ReadFile().find(inner) != std::string::npos));
+        EXPECT_TRUE((ReadFile().find(afterInner) != std::string::npos));
+        EXPECT_EQ(console.find(inner), std::string::npos);
+        EXPECT_EQ(console.find(afterInner), std::string::npos) << "안쪽 Batch 뒤 줄이 콘솔로 샜다";
+    }
+
+    // (4) Discard 뒤 끝나면 모은 줄을 아무것도 쓰지 않는다. Discard 뒤에 모은 줄은 쓴다.
+    TEST_F(LoggerTest, BatchDiscardDropsWhatWasCollected)
+    {
+        const auto dropped = Unique("discard-dropped");
+        const auto kept = Unique("discard-kept");
+        testing::internal::CaptureStdout();
+        {
+            Logger::Batch batch;
+            LOG.Info(ELogCategory::Perf, dropped);
+            batch.Discard();
+            LOG.Info(ELogCategory::Perf, kept);
+        }
+        Logger::Instance().Flush();
+        const auto console = testing::internal::GetCapturedStdout();
+        EXPECT_FALSE((ReadFile().find(dropped) != std::string::npos)) << "Discard 한 줄이 파일에 나갔다";
+        EXPECT_EQ(console.find(dropped), std::string::npos);
+        EXPECT_TRUE((ReadFile().find(kept) != std::string::npos));
+    }
+
+    // (5) Batch 는 이 스레드 것이다 -- 같은 때 다른 스레드가 쓴 Info 는 Batch 에 섞이지 않고 평소대로 나간다(Flush 하면 파일에 보인다).
+    TEST_F(LoggerTest, BatchOtherThreadsAreNotCollected)
+    {
+        const auto mine = Unique("batch-mine");
+        const auto other = Unique("batch-other");
+        testing::internal::CaptureStdout();
+        {
+            const Logger::Batch batch;
+            LOG.Info(ELogCategory::Perf, mine);
+            std::jthread([&] { LOG.Info(ELogCategory::General, other); }).join();
+            Logger::Instance().Flush();
+            EXPECT_TRUE((ReadFile().find(other) != std::string::npos)) << "다른 스레드의 Info 가 이 스레드 Batch 에 묶였다";
+            EXPECT_FALSE((ReadFile().find(mine) != std::string::npos));
+        }
+        Logger::Instance().Flush();
+        const auto console = testing::internal::GetCapturedStdout();
+        EXPECT_NE(console.find(other), std::string::npos) << "다른 스레드의 Info 는 콘솔에도 나간다";
+        EXPECT_TRUE((ReadFile().find(mine) != std::string::npos));
+    }
+}

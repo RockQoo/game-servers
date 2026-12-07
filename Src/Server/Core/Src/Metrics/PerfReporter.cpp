@@ -57,7 +57,7 @@ namespace Core
     void PerfReporter::Run(const std::chrono::milliseconds interval, const Callback& callback)
     {
         // 기준점: 기동 몫을 털어 내고 표본 시각을 맞춘다(줄은 버린다).
-        RunRound(callback, false);
+        bool lastRoundWhole = RunRound(callback, false);
 
         // 드리프트 없는 박자(다음 절대 시각). 5배 넘게 늦으면 따라잡지 않고 지금부터 다시 센다(RepeatingTimer 와 같은 규칙).
         constexpr int32_t kBypassFactor = 5;
@@ -74,12 +74,15 @@ namespace Core
 
             const auto now = std::chrono::steady_clock::now();
             next = now > next + interval * kBypassFactor ? now + interval : next + interval;
-            RunRound(callback, true);
+            // 앞 회차가 예외로 끝났으면 이번 회차는 기준점처럼 돌고 줄을 버린다(12-07 3차 리뷰 C1-03). 예외 회차가 못 읽은 계수기
+            // (예외 뒤 콜백 몫)는 두 회차 몫이 쌓였는데 분모(경과 시간)는 한 회차라 비율·초당 값이 약 2배가 된다 -- 여기서 털어 낸다.
+            lastRoundWhole = RunRound(callback, lastRoundWhole);
         }
     }
 
-    void PerfReporter::RunRound(const Callback& callback, const bool report) noexcept
+    bool PerfReporter::RunRound(const Callback& callback, const bool report) noexcept
     {
+        bool whole = true;
         {
             Logger::Batch batch;
             try
@@ -97,11 +100,13 @@ namespace Core
             catch (const std::exception& ex)
             {
                 batch.Discard();   // 반쪽 회차를 남기지 않는다
+                whole = false;
                 LOG.Error(ELogCategory::General, "지표 회차 예외, 이 회차를 건너뛴다").KV("Message", ex.what());
             }
             catch (...)
             {
                 batch.Discard();
+                whole = false;
                 LOG.Error(ELogCategory::General, "지표 회차 알 수 없는 예외, 이 회차를 건너뛴다");
             }
         }
@@ -112,6 +117,7 @@ namespace Core
         catch (...)
         {
         }
+        return whole;
     }
 
     std::chrono::nanoseconds PerfReporter::Log()

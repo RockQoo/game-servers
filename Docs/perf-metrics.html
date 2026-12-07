@@ -37,20 +37,20 @@
 <p>줄은 이름 붙은 지표 스레드(<code>Perf</code>) 하나가 주기마다 남기고, 회차가 끝날 때 로그를 파일로 비웁니다(평소 Info 줄은 버퍼에 모였다가 나갑니다). 그래서 서버를 강제로 내려도 끝난 회차의 줄은 온전히 남습니다.
 비율·초당 값의 분모(BusyPct, 단계 Pct, 할당 초당 수)는 설정 주기가 아니라 앞 회차 뒤로 실제 흐른 시간이고, 한 회차의 모든 줄이 같은 값(두 프로세스 표본 시각의 차이)을 씁니다.
 지표 스레드는 뜨자마자 <b>기준점 회차</b>를 한 번 돌고 그 줄은 버립니다 -- 기동 몫(몬스터 배치 할당, 레인 시작 뒤 누적, 히스토그램·존 계수기)이 첫 줄에 섞이지 않고 첫 줄부터 한 주기 몫입니다.
-회차 안에서 예외가 나면 그 회차 줄은 남기지 않고(반쪽 회차 없음) <code>지표 회차 예외</code> Error 한 줄을 남긴 뒤 다음 회차를 돕니다(서버는 죽지 않습니다).</p>
+회차 안에서 예외가 나면 그 회차 줄은 남기지 않고(반쪽 회차 없음) <code>지표 회차 예외</code> Error 한 줄을 남긴 뒤 다음 회차를 돕니다(서버는 죽지 않습니다). 예외 다음 회차는 기준점 회차처럼 돌고 줄을 버립니다 -- 예외 회차가 못 읽은 계수기가 두 회차 몫인데 분모는 한 회차라 비율이 약 2배로 나오지 않게, 그다음 회차부터 다시 한 주기 몫입니다.</p>
 <pre>powershell -ExecutionPolicy Bypass -File Scripts\perf.ps1 -Mode gather,handoff,login,idle,memory -Bots 50 -Duration 30</pre>
 
 <h2>2. <code>[Perf]</code> 줄</h2>
 <table>
   <tr><th>줄</th><th>서버</th><th>필드</th></tr>
   <tr><td><code>프로세스</code></td><td>셋 다</td><td>CpuPct(코어 하나 = 100), PrivateMB(Private Bytes), Threads, CtxSw(주기 동안 문맥 전환 합), RecvFrames(받은 프레임), CtxPerPacket(문맥 전환 / 받은 프레임)</td></tr>
-  <tr><td><code>스레드</code></td><td>셋 다</td><td>이름 있는 스레드마다 Name, Tid, CpuPct, CtxSw. <code>Name : Perf</code>는 계측 자신(표본·줄 만들기)이라 빈 서버(<code>idle</code>)에서 이 몫을 떼어 볼 수 있습니다. 이름 없는 스레드(스레드풀 등)는 <code>Name : 기타</code> 한 줄로 합칩니다(Tid 자리 = 개수). 값은 <code>NtQuerySystemInformation</code>의 스레드별 누적 시간·문맥 전환 차이이고, 스레드는 id와 생성 시각이 둘 다 같아야 같은 스레드로 봅니다(끝난 스레드의 id를 새 스레드가 받아도 값이 튀지 않습니다). 이름은 스레드마다 한 번만 읽고, 생성 뒤 1초가 지나도 이름이 없으면 없는 것으로 확정합니다(막 뜬 스레드만 다음 표본에서 다시 읽습니다).</td></tr>
-  <tr><td><code>할당</code></td><td>셋 다</td><td>위치 8곳의 초당 할당 수: RecvPayload(받은 본문 버퍼를 새로 잡은 횟수 -- 버퍼는 한 수신의 프레임들이 같이 쓰고 모자랄 때만 커지므로 프레임 수가 아닙니다. 처리기로 넘기는 본문 복사는 LaneMessage가 셉니다), SendFrame(보낼 프레임), LaneMessage(레인 메시지), UnitOfWork, Session, Fanout(받는 사람 목록·묶음), Entity(몬스터·룻), Db(결과 행·매개변수)</td></tr>
-  <tr><td><code>레인</code></td><td>World·Zone</td><td>Producer별 Pending·PendingMax, 대기(Wait)·처리(Handle) 시간 Avg·P99·Max(µs), BusyPct(레인 평균)·BusyMaxPct·BusyMaxLane, Wakes(깨어난 수), EmptyWakes(깨어났는데 할 일 없음), SingleWakes(하나만 처리하고 다시 잠듦), MsgPerWake. 바쁜 시간은 핸들러가 끝날 때 통째로 더하므로 회차 경계를 걸친 긴 핸들러(DB SP 등)가 있으면 BusyPct가 100을 넘을 수 있습니다(그 핸들러 몫).</td></tr>
+  <tr><td><code>스레드</code></td><td>셋 다</td><td>이름 있는 스레드마다 Name, Tid, CpuPct, CtxSw. <code>Name : Perf</code>는 계측 자신(표본·줄 만들기)이라 빈 서버(<code>idle</code>)에서 이 몫을 떼어 볼 수 있습니다. 이름 없는 스레드(스레드풀 등)는 <code>Name : 기타</code> 한 줄로 합칩니다(Tid 자리 = 개수). 값은 <code>NtQuerySystemInformation</code>의 스레드별 누적 시간·문맥 전환 차이이고, 스레드는 id와 생성 시각이 둘 다 같아야 같은 스레드로 봅니다(끝난 스레드의 id를 새 스레드가 받아도 값이 튀지 않습니다). 이름은 스레드마다 한 번만 읽고, 생성 뒤 1초가 지나도 이름이 없으면 없는 것으로 확정합니다(막 뜬 스레드만 다음 표본에서 다시 읽습니다). OS 표본이 실패한 회차와 그 다음 회차는 스레드 줄이 비고 CtxSw가 0입니다(실패 표본과 짝을 지으면 스레드 평생 누적이 한 회차 몫으로 튀므로 다음 회차는 기준점으로만 씁니다). 프로세스 CpuPct는 그대로 나옵니다.</td></tr>
+  <tr><td><code>할당</code></td><td>셋 다</td><td>위치 8곳의 초당 할당 수: RecvPayload(받은 본문 버퍼를 새로 잡은 횟수 -- 버퍼는 한 수신의 프레임들이 같이 쓰고 모자랄 때만 커지므로 프레임 수가 아닙니다. 처리기로 넘기는 본문 복사는 LaneMessage가 셉니다), SendFrame(보낼 프레임), LaneMessage(레인 메시지), UnitOfWork, Session, Fanout(받는 사람 목록·묶음 -- 팬아웃 한 번에 대상 목록 1 + 본문 1, 시야 통지는 격자가 돌려준 주변 목록 1을 더해 3), Entity(몬스터·룻), Db(결과 행·매개변수)</td></tr>
+  <tr><td><code>레인</code></td><td>World·Zone</td><td>Producer별 Pending·PendingMax, 대기(Wait)·처리(Handle) 시간 Avg·P99·Max(µs), BusyPct(레인 평균)·BusyMaxPct·BusyMaxLane, Wakes(깨어난 수), EmptyWakes(깨어났는데 할 일 없음), SingleWakes(하나만 처리하고 다시 잠든 횟수), SingleWakePct(SingleWakes / Wakes, %), MsgPerWake. 바쁜 시간은 핸들러가 끝날 때 통째로 더하므로 회차 경계를 걸친 긴 핸들러(DB SP 등)가 있으면 BusyPct가 100을 넘을 수 있습니다(그 핸들러 몫).</td></tr>
   <tr><td><code>네트워크</code></td><td>셋 다</td><td>송신 적체 PendingFrames·PendingBytes·PeakDepth, 주기 동안 Enq·EnqBytes·Sends·SentBytes·RecvFrames·RecvBytes</td></tr>
   <tr><td><code>게이트웨이</code></td><td>Gateway</td><td>Clients, Relays(World → 클라이언트로 넘긴 패킷 수), RelayBytes</td></tr>
   <tr><td><code>월드</code></td><td>World</td><td>Relays(World → Gateway 릴레이 수), RelayBytes, DbExec·DbAvgMs·DbP99Ms·DbMaxMs·DbTx·DbSp·DbFail</td></tr>
-  <tr><td><code>존</code></td><td>Zone(존마다)</td><td>Ticks, 틱 시간 TickAvg·P99·MaxMs, 박자 밀림 LagAvg·P99·MaxMs(틱 타이머의 원래 박자 시각부터 그 틱이 TICK 레인에서 시작할 때까지 -- 스레드풀 콜백 지연, TIMER 레인 대기·처리, TICK 레인 대기가 다 들어갑니다), TickBypass(5배 넘게 늦어 아예 건너뛴 박자 수 -- 건너뛴 틱은 돌지 않아 Lag에 안 나옵니다. 프로세스의 틱 타이머 하나 몫이라 같은 프로세스의 존 줄마다 같은 값), 단계별 비율(Units·Resolve·Spawn·EndTick·Aoi·Ghost·After Pct), 유닛 수, Kills,
+  <tr><td><code>존</code></td><td>Zone(존마다)</td><td>Ticks, 틱 시간 TickAvg·P99·MaxMs, 박자 밀림 LagAvg·P99·MaxMs(틱 타이머의 원래 박자 시각부터 그 틱이 TICK 레인에서 시작할 때까지 -- 스레드풀 콜백 지연, TIMER 레인 대기·처리, TICK 레인 대기가 다 들어갑니다), TickBypass(5배 넘게 늦어 아예 건너뛴 박자 수 -- 건너뛴 틱은 돌지 않아 Lag에 안 나옵니다. 프로세스의 틱 타이머 하나 몫이라 같은 프로세스의 존 줄마다 같은 값), 단계별 비율(Units·Resolve·Spawn·EndTick·Aoi·Ghost·After Pct), 유닛 수(Players·Monsters·Loots·Ghosts -- 컨테이너가 편입·파괴 때 고쳐 둔 수를 틱마다 옮기므로 전 유닛을 훑지 않고 틱 시간에 섞이지 않습니다), Kills,
     MovedUnits·MoveRecipients·RecipientsPerMove(이동 1건당 받은 사람 수), 플레이어만 MovedPlayers·PlayerMoveRecipients·RecipientsPerPlayerMove, Fanouts·FanoutFrames·FanoutBytes</td></tr>
 </table>
 <p>CPU 시간은 OS가 시계 틱(약 15.6ms) 단위로 쌓으므로 1초 주기의 CpuPct는 1.56%의 배수로 나옵니다(가벼운 프로세스는 0.0과 1.6이 번갈아 나옴). 작은 값은 여러 줄을 합쳐 봅니다.</p>
@@ -83,7 +83,7 @@
 <p>재는 일이 재려는 값을 바꾸지 않게 정한 것입니다.</p>
 <table>
   <tr><th>상태</th><th>하는 일</th></tr>
-  <tr><td>꺼짐(기본)</td><td>계수기(할당 자리·송수신·릴레이·DB)는 켜짐 표시를 relaxed로 한 번 읽고 분기만 합니다(원자 더하기 없음). 레인은 시작할 때 표시를 한 번 읽어 바쁜 시간·깨어남을 아예 만지지 않습니다. 존은 시간을 재지 않습니다. 지표 스레드도 없습니다.</td></tr>
+  <tr><td>꺼짐(기본)</td><td>계수기(할당 자리·송수신·릴레이·DB)는 켜짐 표시를 relaxed로 한 번 읽고 분기만 합니다(원자 더하기 없음). 레인은 시작할 때 표시를 한 번 읽어 바쁜 시간·깨어남을 아예 만지지 않습니다. 존은 시간을 재지 않습니다. 지표 스레드도 없습니다. 존 유닛 수는 꺼져 있어도 컨테이너가 편입·파괴 때 정수 하나씩 고칩니다(틱마다 바뀐 유닛만).</td></tr>
   <tr><td>켜짐</td><td>여러 스레드가 더하는 계수기는 스레드마다 다른 칸(캐시 라인)에 더하고 읽을 때 합칩니다(<code>Core::StripedCounters</code>, 칸 64개) -- 계수기 하나를 모든 레인·io 스레드가 다투지 않습니다. 끝난 스레드의 칸은 돌려받아 다음 스레드에 주므로 살아 있는 스레드끼리는 칸이 겹치지 않습니다(스레드풀 콜백 같은 짧은 스레드가 오래 지나가도 그대로). 레인 계수기는 그 레인만 쓰므로 원자 RMW 없이 저장하고, 생산자가 쓰는 큐 잠금과 다른 캐시 라인에 둡니다.</td></tr>
 </table>
 <p>마이크로 벤치(<code>MetricsTests.exe --gtest_also_run_disabled_tests --gtest_filter=*CostBench*</code>, 2026-12-08, 16 논리 코어, Release, 스레드마다 500만 번 더함, 2회 실행 범위). 한 번 더하는 데 든 평균 ns:</p>

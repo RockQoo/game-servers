@@ -35,7 +35,8 @@ namespace Core
     // 한 회차의 Info 줄은 Logger::Batch 로 모아 잠금 한 번에 **파일에만** 쓴다(2차 리뷰 C1-02 -- 줄마다 잠금 + 콘솔이면 같은 잠금으로
     // 로그를 남기는 레인이 회차마다 기다린다). 회차 끝에 로그를 비운다(LOG.Flush) -- 강제 종료돼도 끝난 회차의 줄은 파일에 온전히 남는다
     // (리뷰 C1-08). 회차 안에서 예외가 나면 그 회차 줄은 버리고 Error 한 줄을 남긴 뒤 다음 회차로 간다(2차 리뷰 C1-06 -- 관측 기능이
-    // 서버를 std::terminate 로 죽이지 않게, ThreadpoolTimer 와 같은 규칙).
+    // 서버를 std::terminate 로 죽이지 않게, ThreadpoolTimer 와 같은 규칙). 예외 다음 회차는 기준점 회차처럼 돌고 줄을 버린다(3차 리뷰 C1-03 --
+    // 예외 회차가 못 읽은 계수기가 두 회차 몫으로 한 회차 분모에 들어가지 않게). 그다음 회차부터 다시 한 주기 몫이다.
     class PerfReporter final
     {
     public:
@@ -57,8 +58,8 @@ namespace Core
     private:
         void Run(std::chrono::milliseconds interval, const Callback& callback);
 
-        // 한 회차. report = false 면 기준점 회차(줄을 버린다). 예외는 여기서 끝난다.
-        void RunRound(const Callback& callback, bool report) noexcept;
+        // 한 회차. report = false 면 기준점 회차(줄을 버린다). 예외는 여기서 끝난다. 예외 없이 끝났으면 true(false 면 다음 회차를 기준점으로).
+        bool RunRound(const Callback& callback, bool report) noexcept;
 
         // 프로세스·스레드·할당 줄을 한 번 남기고 앞 표본 뒤로 흐른 시간(이번 회차의 분모)을 돌려준다. 지표 스레드 하나만 부른다.
         [[nodiscard]] std::chrono::nanoseconds Log();

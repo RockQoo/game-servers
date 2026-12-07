@@ -183,6 +183,14 @@ namespace Core
         };
         delta.cpuPct = pct(now.processCpu100ns - prev.processCpu100ns);
 
+        // 스레드 목록이 빈 표본 = OS 표본 실패(살아 있는 프로세스에는 이 함수를 부르는 스레드가 늘 있다). 그 표본을 낀 차이는 스레드 값을
+        // 내지 않는다 -- 앞 표본이 비었는데 짝을 지으면 모든 스레드가 '새 스레드'가 되어 평생 누적이 한 회차 몫으로 튄다(12-07 3차 리뷰
+        // C1-01). 실패 다음 회차는 스레드 쪽의 기준점만 되고 그다음 회차부터 다시 나온다. 프로세스 CPU 는 GetProcessTimes 라 그대로 낸다.
+        if (prev.threads.empty() || now.threads.empty())
+        {
+            return delta;
+        }
+
         // (id, 생성 시각)이 같아야 같은 스레드다. id 가 같고 생성 시각이 다르면 끝난 스레드의 id 를 받은 새 스레드다(누적 그대로 = 새 스레드 몫).
         std::unordered_map<uint32_t, const ThreadSample*> before;
         before.reserve(prev.threads.size());

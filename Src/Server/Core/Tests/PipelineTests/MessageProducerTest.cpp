@@ -2,6 +2,7 @@
 
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Pipeline/MessageProducer.h"
+#include "Server/Core/Src/Pipeline/ProducerHolder.h"
 
 namespace
 {
@@ -356,5 +357,57 @@ namespace
         EXPECT_EQ(activity.busyNs, 0);
         EXPECT_EQ(activity.wakes, 0u);
         producer.Stop();
+    }
+}
+
+// 12-07 3차 리뷰 C1-06: [Perf] 레인 줄은 하나만 처리하고 다시 잠든 횟수(SingleWakes)와 그 비율(SingleWakePct = SingleWakes / Wakes)을 같이 찍는다.
+namespace
+{
+    // "Key : 값" 의 값. 없으면 빈 문자열.
+    [[nodiscard]] std::string LaneField(const std::string& line, const std::string& key)
+    {
+        const auto marker = key + " : ";
+        const auto at = line.find(marker);
+        if (at == std::string::npos)
+        {
+            return {};
+        }
+        const auto begin = at + marker.size();
+        const auto end = line.find_first_of(",\r\n", begin);
+        return line.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+    }
+
+    TEST(ProducerHolderPerfTest, LanePerfLineHasSingleWakeRatio)
+    {
+        const LaneActivityGuard enabled;
+        auto& holder = Core::ProducerHolder::Instance();
+        holder.InitProducer(EProducerType::Basic, 1, false);
+        auto processor = std::make_unique<RecordingProcessor>();
+        auto* const recorder = processor.get();
+        auto* const producer = holder.GetProducer(EProducerType::Basic);
+        const auto target = producer->AddProcessor(std::move(processor));
+        holder.Start();
+
+        // 하나씩 넣어 깨어날 때마다 하나만 처리하게 한다(LaneActivityCountsWakesSingleWakesAndBusyTime 과 같은 방식).
+        std::this_thread::sleep_for(20ms);
+        constexpr int32_t kSingles = 2;
+        for (int32_t i = 0; i < kSingles; ++i)
+        {
+            Push(*producer, target, ETestMsg::Slow, 0);
+            ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == i + 1; }));
+            std::this_thread::sleep_for(20ms);
+        }
+
+        Core::Logger::Instance().Initialize({}, Core::ELogLevel::Info);
+        testing::internal::CaptureStdout();
+        holder.LogPerf(1s);
+        const auto output = testing::internal::GetCapturedStdout();
+        Core::Logger::Instance().Initialize({}, Core::ELogLevel::Warning);
+        holder.Stop();
+        holder.Shutdown();
+
+        EXPECT_EQ(LaneField(output, "Wakes"), std::to_string(kSingles)) << output;
+        EXPECT_EQ(LaneField(output, "SingleWakes"), std::to_string(kSingles)) << output;
+        EXPECT_EQ(LaneField(output, "SingleWakePct"), "100.0") << output;
     }
 }

@@ -146,7 +146,7 @@ void Zone::Tick(const UnitTickContext& context)
         SendGhostSync();
     }
     lap(ZonePerf::EPhase::Ghost);
-    if (timed && _tickCount % kPerfCountTicks == 0)
+    if (timed)
     {
         StorePerfCounts();
     }
@@ -160,20 +160,9 @@ void Zone::Tick(const UnitTickContext& context)
 
 void Zone::StorePerfCounts()
 {
-    uint32_t players = 0;
-    uint32_t monsters = 0;
-    uint32_t loots = 0;
-    _unitContainer.ForEachReadied([&](const Unit& unit)
-    {
-        switch (unit.GetType())
-        {
-        case Unit::EType::Player:  ++players; break;
-        case Unit::EType::Monster: ++monsters; break;
-        case Unit::EType::Loot:    ++loots; break;
-        case Unit::EType::Ghost:   break;
-        }
-    });
-    _perf.StoreCounts(players, monsters, loots, static_cast<uint32_t>(_ghosts.size()));
+    // 컨테이너가 편입·파괴 때 고쳐 둔 수를 옮기기만 한다(전 유닛 순회 없음, 3차 리뷰 C1-04). 그래서 매 틱 해도 틱 시간에 드러나지 않는다.
+    _perf.StoreCounts(_unitContainer.GetReadiedCount(Unit::EType::Player), _unitContainer.GetReadiedCount(Unit::EType::Monster),
+                      _unitContainer.GetReadiedCount(Unit::EType::Loot), static_cast<uint32_t>(_ghosts.size()));
 }
 
 void Zone::LogBoundaryHits()
@@ -731,8 +720,9 @@ namespace
 {
     [[nodiscard]] std::vector<Core::SessionId> ReceiversOf(const std::vector<Unit::SPtr>& units)
     {
-        // 부하 지표(켰을 때만): 격자가 돌려준 주변 목록 하나 + 받는 사람 목록 하나.
-        Core::CountAlloc(Core::EAllocSite::Fanout, 2);
+        // 부하 지표(켰을 때만): 격자가 돌려준 주변 목록 하나. 여기서 만든 받는 사람 목록은 FanoutTo 로 move 되어 거기서 센다
+        // (12-07 3차 리뷰 C1-02 -- 같은 목록을 두 번 세지 않게).
+        Core::CountAlloc(Core::EAllocSite::Fanout, 1);
         return units
             | std::views::filter([](const auto& unit) { return unit->IsPlayer() && !unit->IsCrossingZone(); })
             | std::views::transform([](const auto& unit) { return unit->GetClientSessionId(); })
@@ -868,7 +858,8 @@ void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
 void Zone::FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId innerPacketId,
                     std::vector<byte>&& payload) const
 {
-    // 부하 지표(켰을 때만): 대상 목록 하나 + 본문 하나가 BROADCAST 레인으로 간다(레인 메시지는 PushMsg 가 따로 센다).
+    // 부하 지표(켰을 때만): 대상 목록 하나 + 본문 하나가 BROADCAST 레인으로 간다(레인 메시지는 PushMsg 가 따로 센다). 대상 목록은 부른 쪽이
+    // 만들어 넘긴 것(ReceiversOf·CollectClientSessionIds·{session})이고 여기서만 센다.
     Core::CountAlloc(Core::EAllocSite::Fanout, 2);
     if (_fanoutObserver)
     {

@@ -289,7 +289,7 @@ namespace
                         throw std::runtime_error("콜백 예외(테스트)");
                     }
                 });
-                WaitForCalls(calls, 4);
+                WaitForCalls(calls, 5);   // 기준점·예외·예외 뒤 기준점 다음 회차가 둘 이상
                 reporter.Stop();
             }
             output = log.Read();
@@ -298,7 +298,48 @@ namespace
         const auto appLines = PerfLines(output, "앱");
         ASSERT_GE(appLines.size(), 2u) << output;
         EXPECT_EQ(processLines.size(), appLines.size()) << "회차마다 프로세스 줄과 앱 줄이 짝으로 남는다";
-        EXPECT_EQ(Field(appLines.front(), "Call"), "3") << "기준점(1)과 예외 회차(2)의 줄은 남지 않는다";
+        EXPECT_EQ(Field(appLines.front(), "Call"), "4") << "기준점(1)·예외 회차(2)·그 뒤 기준점 회차(3, 3차 리뷰 C1-03)의 줄은 남지 않는다";
         EXPECT_NE(output.find("지표 회차 예외"), std::string::npos) << output;
+    }
+}
+
+// 12-07 3차 리뷰 C1-03 재현: 회차 중간에 예외가 나면 그 회차에 아직 안 읽은 계수기가 남는다. 다음 회차가 그것을 한 회차 분모로
+// 내면 두 회차 몫(약 2배)이 된다 -- 예외 다음 회차는 기준점처럼 돌려(남은 몫을 털고 줄은 버린다) 그 뒤 줄부터 한 회차 몫이어야 한다.
+// 계수기는 회차마다 같은 양(kPerRound)이 쌓인다고 본다(콜백 앞에서 더한다). 수정 전: 3회차 줄 Taken = 2 * kPerRound.
+namespace
+{
+    using namespace std::chrono_literals;
+
+    TEST(PerfReporterExceptionTest, CounterLeftUnreadByAThrowingRoundIsNotDoubledInTheNextLine)
+    {
+        constexpr int64_t kPerRound = 1000;
+        std::string output;
+        {
+            const PerfLogFile log;
+            std::atomic<int64_t> pending{0};   // 앱이 비우며 읽는 계수기(ZonePerf 단계 시간·Kills 역할)
+            std::atomic<int> calls{0};
+            {
+                Core::PerfReporter reporter;
+                reporter.Start(50ms, [&](std::chrono::nanoseconds) {
+                    pending += kPerRound;      // 이 회차 동안 쌓인 몫
+                    const auto call = ++calls;
+                    if (call == 2)
+                    {
+                        throw std::runtime_error("계수기를 읽기 전 예외(테스트)");
+                    }
+                    LOG.Info(ELogCategory::Perf, "앱").KV("Call", call).KV("Taken", pending.exchange(0));
+                });
+                WaitForCalls(calls, 6);
+                reporter.Stop();
+            }
+            output = log.Read();
+        }
+        const auto appLines = PerfLines(output, "앱");
+        ASSERT_GE(appLines.size(), 2u) << output;
+        for (const auto& line : appLines)
+        {
+            EXPECT_EQ(Field(line, "Taken"), std::to_string(kPerRound)) << "예외 회차가 못 읽은 몫이 다음 줄에 섞였다: " << line;
+        }
+        EXPECT_EQ(Field(appLines.front(), "Call"), "4") << "기준점(1)·예외 회차(2)·그 뒤 기준점 회차(3)의 줄은 남지 않는다";
     }
 }

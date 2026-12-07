@@ -69,6 +69,13 @@ public:
     // 순회가 끝난 뒤에 부른다.** 돌려준 shared_ptr 이 파괴 대상을 붙들고 있으므로 받은 쪽이 다 쓴 뒤에 소멸한다.
     [[nodiscard]] TickChanges OnEndTick();
 
+    // 틱이 도는 목록의 종류별 수(부하 지표 [Perf] 존의 유닛 수). 전 유닛을 훑지 않고 OnEndTick 이 편입·파괴 때 바뀐 만큼만 고친다 --
+    // 지표가 20틱마다 전 유닛을 훑으면 그 틱만 길어져 TickP99·Max 를 계측이 올린다(12-07 3차 리뷰 C1-04). **TICK 레인에서만.**
+    [[nodiscard]] uint32_t GetReadiedCount(const Unit::EType type) const noexcept
+    {
+        return _readiedCounts[static_cast<size_t>(type)];
+    }
+
     // 틱이 도는 목록을 차례로(병렬 아님). **TICK 레인에서 OnEndTick 뒤에만.**
     template <typename TFunc>
     void ForEachReadied(TFunc&& func) const
@@ -97,4 +104,5 @@ private:
 
     // **TICK 전용이라 락이 없다.** 소유권은 _units 와 위 두 대기줄에 있다.
     std::vector<Unit*> _readiedUnits;
+    std::array<uint32_t, static_cast<size_t>(Unit::EType::Ghost) + 1> _readiedCounts{};   // _readiedUnits 의 종류별 수(TICK 전용)
 };
