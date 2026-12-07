@@ -30,4 +30,19 @@ namespace Common
 
         SERIALIZE_FIELDS()
     };
+
+    // World -> Gateway. 그 클라이언트 연결을 끊어라. World 가 로그인 뒤 world.cfg keepalive.timeout_ms 동안 그 클라이언트의
+    // 패킷을 하나도 못 받았을 때 보낸다(조용히 죽은 연결 정리). Gateway 는 소켓만 닫고(Session::Close), 정리는 평소 끊김 길
+    // (OnClosed -> G2WClientDisconnected -> World 두 단계 퇴장)을 탄다. 봉투가 아니라 본문에 세션을 싣는다 -- 안쪽 패킷이 없는
+    // Gateway 앞 지시라 W2GRelay 에 실을 것이 없다.
+    struct W2GDisconnectClient
+    {
+        static constexpr PacketId kPacketId = PacketId::W2GDisconnectClient;
+        static constexpr size_t kWireBytes = 8;   // 와이어 고정 크기(생성기 계산)
+
+        // 끊을 클라이언트 세션(Gateway 가 매긴 번호, G2WRelay 봉투의 clientSessionId 와 같은 값)
+        uint64_t clientSessionId{};
+
+        SERIALIZE_FIELDS(clientSessionId)
+    };
 }

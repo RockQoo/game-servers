@@ -20,10 +20,12 @@
 #include "Server/Core/Src/Packet/PacketHeader.h"
 
 BasicProcessor::BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,
-                               LoginProcessor& loginProcessor, const int32_t channelCapacity)
+                               LoginProcessor& loginProcessor, const int32_t channelCapacity,
+                               const KeepAlivePolicy& keepAlive)
     : _playerManager(playerManager)
     , _zoneRegistry(zoneRegistry)
     , _channelCapacity(channelCapacity)
+    , _keepAlive(keepAlive)
     , _loginProcessor(loginProcessor)
 {
 }
@@ -65,6 +67,7 @@ void BasicProcessor::RegistHandler()
     Regist(EWorldMsg::OnGatewayLinkClosed, &BasicProcessor::OnGatewayLinkClosed);
 
     Regist(EWorldMsg::LoginSuccess,     &BasicProcessor::OnLoginSuccess);
+    Regist(EWorldMsg::KeepAliveExpired, &BasicProcessor::OnKeepAliveExpired);
 
     RegisterPackets();
 }
@@ -435,6 +438,23 @@ void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
         return;
     }
 
+    // **표를 찾을 때만 잠긴다.** 꺼낸 뒤의 읽기는 이 사람의 레인이라 락이 없다 -- 예전에는
+    // 여기서 우편 맵과 재화 맵까지 통째로 복사해 왔다(프레임마다).
+    const auto client = _playerManager->Get(packet.envelope.clientSessionId);
+
+    // **무패킷 시간 초과의 시각을 여기서 갱신한다.** 클라이언트 패킷은 무엇이든(C2WPing·로그인·존으로 갈 C2Z) 이 자리를 지나므로
+    // 존 안에서 움직이는 사람은 ping 이 없어도 끊기지 않는다. 판정은 TIMER 레인이 이 값을 읽어 한다(KeepAlivePolicy).
+    if (client)
+    {
+        client->TouchReceive(_keepAlive.Now());
+    }
+
+    // ping 은 시각 갱신이 전부다. 응답하지 않는다(왕복 시간은 존 안의 C2ZEcho 가 잰다).
+    if (innerPacketId == PacketId::C2WPing)
+    {
+        return;
+    }
+
     // **C2W 대역만 World가 끝점이다.** 봉투를 벗겨 직접 처리하고 존으로 넘기지 않는다.
     // 대역으로 가르므로 로그인 말고 다른 C2W 패킷이 생겨도 이 분기는 그대로다.
     if (Common::DirectionOf(innerPacketId) == Common::EPacketDirection::C2W)
@@ -448,10 +468,6 @@ void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
 
     // 여기부터는 clientSessionId만 보고 나머지는 손대지 않은 채 Zone에 재전송한다.
     // World는 게임 패킷의 내용을 해석할 필요가 없다.
-    //
-    // **표를 찾을 때만 잠긴다.** 꺼낸 뒤의 읽기는 이 사람의 레인이라 락이 없다 -- 예전에는
-    // 여기서 우편 맵과 재화 맵까지 통째로 복사해 왔다(프레임마다).
-    const auto client = _playerManager->Get(packet.envelope.clientSessionId);
     if (!client)
     {
         return;
@@ -614,6 +630,30 @@ void BasicProcessor::OnLoginSuccess(const Core::OwnerId& /*owner*/, const LoginS
     CompleteLogin(Common::PlayerId{body.playerId});
 }
 
+void BasicProcessor::OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAliveExpiredBody& body)
+{
+    // **판정을 이 레인에서 다시 한다.** TIMER 가 고른 뒤 이 메시지가 돌기 전에 패킷이 왔거나(시각 갱신), 접속이 끊겼거나(떠나는 중),
+    // 같은 계정이 다른 접속으로 들어왔을 수 있다 -- 셋 다 이 사람의 다른 일과 같은 레인이라 여기서 본 값이 맞다.
+    const auto now = _keepAlive.Now();
+    const auto player = _playerManager->Get(Common::PlayerId{owner.value});
+    if (!player || player->clientSessionId != body.clientSessionId || player->disconnectRequested ||
+        !player->gatewaySession || !_keepAlive.IsExpired(*player, now))
+    {
+        return;
+    }
+
+    // **Gateway 는 소켓만 닫는다.** 정리(캐시·존 퇴장)는 여기서 하지 않는다 -- 닫힌 뒤 Gateway 가 보내는 G2WClientDisconnected 가
+    // 평소 끊김과 같은 길(두 단계 퇴장)을 탄다. Gateway 링크가 이미 끊겼으면 보내기는 버려지고, 링크 해제 쪽이 같은 정리를 한다.
+    player->disconnectRequested = true;
+    Common::SendPacket(player->gatewaySession,
+                       Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(body.clientSessionId)});
+
+    LOG.Warning(ELogCategory::Gateway, "클라이언트 무패킷 시간 초과, Gateway 에 끊기를 지시한다")
+        .KV("ClientSessionId", body.clientSessionId).KV("PlayerId", player->GetPlayerId())
+        .KV("SilentMs", std::chrono::duration_cast<std::chrono::milliseconds>(now - player->GetLastReceive()).count())
+        .KV("TimeoutMs", _keepAlive.Settings().timeout.count());
+}
+
 void BasicProcessor::CompleteLogin(const Common::PlayerId playerId)
 {
     // **이 조회가 곧 "적재와 인증이 끝났는가"의 확인이다** -- playerId 로 색인된 사람은
@@ -656,6 +696,9 @@ void BasicProcessor::CompleteLogin(const Common::PlayerId playerId)
     }
 
     MoveToZone(*player, entryKey);
+
+    // 무패킷 시간 초과는 로그인이 끝난 이 순간부터 센다 -- 로그인 패킷 시각부터 세면 DB 가 느릴 때 들어가자마자 끊긴다.
+    player->TouchReceive(_keepAlive.Now());
 
     // 어디로 어느 좌표에 들어갈지는 여기가 정하고, 그 사람에게 속한 것은 그 사람이 싣는다.
 

@@ -28,8 +28,31 @@ namespace
             return LoadConfig(_path.string());
         }
 
+        // 설정 본문을 그대로 써서 읽는다.
+        [[nodiscard]] WorldConfig LoadText(const std::string& text) const
+        {
+            std::ofstream(_path, std::ios::binary) << text;
+            return LoadConfig(_path.string());
+        }
+
         std::filesystem::path _path;
     };
+
+    // keepalive.*: 무패킷 시간 초과(기본 13초, 검사 1초). timeout 0 = 끈다, 범위 밖은 기동을 멈춘다.
+    TEST_F(WorldConfigTest, KeepAliveDefaultsAndRange)
+    {
+        EXPECT_EQ(WorldConfig{}.keepAlive.timeout, std::chrono::milliseconds{13000});
+        EXPECT_EQ(WorldConfig{}.keepAlive.checkInterval, std::chrono::milliseconds{1000});
+
+        const auto loaded = LoadText("keepalive.timeout_ms = 20000\nkeepalive.check_interval_ms = 250\n");
+        EXPECT_EQ(loaded.keepAlive.timeout, std::chrono::milliseconds{20000});
+        EXPECT_EQ(loaded.keepAlive.checkInterval, std::chrono::milliseconds{250});
+        EXPECT_EQ(LoadText("keepalive.timeout_ms = 0\n").keepAlive.timeout, std::chrono::milliseconds::zero()) << "0 = 끈다";
+
+        EXPECT_THROW(static_cast<void>(LoadText("keepalive.timeout_ms = -1\n")), std::exception);
+        EXPECT_THROW(static_cast<void>(LoadText("keepalive.timeout_ms = 3600001\n")), std::exception);
+        EXPECT_THROW(static_cast<void>(LoadText("keepalive.check_interval_ms = 99\n")), std::exception);
+    }
 
     constexpr auto kMin = static_cast<int64_t>(Common::kMaxFrameBodyBytes);
     constexpr auto kMax = Common::kMaxConfigBodyBytes;

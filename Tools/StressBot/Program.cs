@@ -9,6 +9,10 @@ using StressBot;
 // "DB 와 맞춰 볼 값"(골드 합, 아이템 개수 합)을 찍는다. 계정 이름은 실행마다 새 접두사라 DB 합계를 그대로 비교할 수 있다.
 //
 // 멈춤(교착 의심): 움직이는 봇이 서버의 이동 확인을 --stall 초 넘게 못 받으면 STALL 로 찍는다. 그때 서버 덤프를 뜬다.
+//
+// 살아 있다는 알림: 봇은 로비 3초·존 안 5초마다 C2WPing 을 보낸다(Net/PingTimer.cs). 서버는 로그인 뒤 13초 동안 아무 패킷도 없으면 끊는다.
+//   --idle=N    앞 번호 봇 N개는 로그인만 하고 아무것도 하지 않는다(ping 만) -- 조용한 봇이 끊기지 않는지 본다
+//   --no-ping   ping 을 보내지 않는다. --idle 과 함께 쓰면 조용한 봇이 서버의 무패킷 시간 초과로 끊기는 것을 본다(끊김이 생기므로 "실패"로 끝난다)
 var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
@@ -116,7 +120,7 @@ static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, C
 }
 
 static string Line(List<Bot> bots, Options options) =>
-    $"conn={Stats.Connected} login={Stats.LoggedIn} entered={Stats.Entered} drop={Stats.Disconnected} " +
+    $"conn={Stats.Connected} login={Stats.LoggedIn} entered={Stats.Entered} drop={Stats.Disconnected} pings={Stats.PingsSent} " +
     $"in={Stats.PacketsIn} bytesIn={Stats.BytesIn} attackNotifies={Stats.AttackNotifies} out={Stats.PacketsOut} handoffs={Stats.Handoffs} attacks={Stats.Attacks} hits={Stats.Hits} " +
     $"kills={Stats.Kills} deaths={Stats.Deaths} loots={Stats.LootsSeen} pickups={Stats.PickupsSent} " +
     $"gold={Stats.PickedGold} items={Stats.PickedItems} grantedGold={Stats.GrantedGold} grantedItems={Stats.GrantedItems} expGrants={Stats.ExpGrants} levelUps={Stats.LevelUps} " +
@@ -131,7 +135,8 @@ namespace StressBot
 {
     public sealed record Options(
         string Server, int Bots, int Duration, string Prefix, string Password, double RampPerSecond,
-        double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir, string Skills)
+        double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir, string Skills,
+        int IdleBots, bool Ping)
     {
         public static Options Parse(string[] args)
         {
@@ -152,7 +157,9 @@ namespace StressBot
                 !args.Contains("--no-chat"),
                 Value("data", FindDataDir()),
                 // all = 직업 기술 셋 다(시전 중엔 서서 기다린다), basic = 기본 공격(첫 기술)만 -- 통지 형식 변화와 새 행동의 비용을 나눠 잰다.
-                Value("skills", "all") is "basic" ? "basic" : "all");
+                Value("skills", "all") is "basic" ? "basic" : "all",
+                int.Parse(Value("idle", "0")),
+                !args.Contains("--no-ping"));
         }
 
         // 저장소 Shared/Data/. 지금 폴더나 실행 파일 폴더에서 위로 올라가며 찾는다(dotnet run 은 저장소 뿌리에서, exe 는 .out/bin 아래에서 뜬다).

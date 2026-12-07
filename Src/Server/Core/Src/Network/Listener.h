@@ -2,6 +2,7 @@
 
 #include "Server/Core/Src/Network/SessionId.h"
 #include "Server/Core/Src/Network/IoOperation.h"
+#include "Server/Core/Src/Network/TcpKeepAlive.h"
 #include "Server/Core/Src/Packet/PacketHeader.h"
 #include "Server/Core/Src/Timer/ThreadpoolTimer.h"
 
@@ -24,9 +25,10 @@ namespace Core
     class Listener final : public std::enable_shared_from_this<Listener>
     {
     public:
-        // limits 는 이 포트로 받은 세션 전부의 본문 상한이다(PacketLimits).
+        // limits 는 이 포트로 받은 세션 전부의 본문 상한이다(PacketLimits). keepAlive 는 받은 소켓마다 거는 TCP keepalive(꺼짐이 기본).
         Listener(IoWorker& acceptWorker, IoWorkerPool& sessionWorkers, const std::string& bindAddress,
-                 const uint16_t port, IPacketHandler& handler, const PacketLimits limits, SessionTracker& tracker);
+                 const uint16_t port, IPacketHandler& handler, const PacketLimits limits, SessionTracker& tracker,
+                 const TcpKeepAlive keepAlive = {});
         ~Listener();
 
         Listener(const Listener&) = delete;
@@ -70,6 +72,7 @@ namespace Core
         IPacketHandler& _handler;
         const PacketLimits _limits;
         SessionTracker& _tracker;
+        const TcpKeepAlive _keepAlive;
 
         // Stop() 이 다른 스레드에서 닫으므로 원자적으로 바꾼다. 닫으면 INVALID_SOCKET.
         std::atomic<SOCKET> _listenSocket{INVALID_SOCKET};

@@ -3,6 +3,7 @@
 #include "Server/Core/Src/Network/IPacketHandler.h"
 #include "Server/Core/Src/Packet/PacketDispatcher.h"
 #include "Server/Common/Src/PacketId.h"
+#include "Server/Common/Src/Packet/LoginPackets.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
@@ -31,6 +32,9 @@ public:
 private:
     void Register();
     void HandleToClient(const Core::Session::SPtr& worldSession, const Common::W2GRelay& packet);
+
+    // World 의 끊기 지시(무패킷 시간 초과). **소켓만 닫는다** -- 정리는 평소 끊김 길(C2GHandler::OnClosed → G2WClientDisconnected)이 한다.
+    void HandleDisconnectClient(const Core::Session::SPtr& worldSession, const Common::W2GDisconnectClient& packet);
 
     Core::SessionManager& _sessionManager;
     Core::SessionHolder& _worldLink;

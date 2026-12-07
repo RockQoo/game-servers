@@ -70,6 +70,7 @@ public partial class Main : Node
     private bool closedReported_;
     private double elapsed_;
     private bool shotTaken_;
+    private PingTimer? pingTimer_;   // 살아 있다는 알림 주기(로비 3초·존 안 5초). 연결을 붙일 때 새로 만든다
 
     public Theme Theme { get; private set; } = null!;
     public ModelLibrary Models { get; } = new();
@@ -112,6 +113,12 @@ public partial class Main : Node
             return;
         }
 
+        // 서버는 로그인 뒤 13초(world.cfg keepalive.timeout_ms) 동안 아무 패킷도 없으면 연결을 끊는다. 서 있어도 끊기지 않게 화면과 상관없이 여기서 보낸다.
+        if (link.Connected && pingTimer_ is { } ping && ping.Due(elapsed_, inZone: screen_ is WorldScreen))
+        {
+            link.Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());
+        }
+
         // 한 프레임에 너무 오래 붙잡지 않게 상한을 둔다. 남은 것은 다음 프레임에 처리한다.
         for (var count = 0; count < 512 && link.TryDequeue(out var packet); count++)
         {
@@ -138,12 +145,14 @@ public partial class Main : Node
         Link?.Dispose();
         Link = link;
         closedReported_ = false;
+        pingTimer_ = new PingTimer(elapsed_);
     }
 
     public void Detach()
     {
         Link?.Dispose();
         Link = null;
+        pingTimer_ = null;
     }
 
     public void ShowLogin(string message)

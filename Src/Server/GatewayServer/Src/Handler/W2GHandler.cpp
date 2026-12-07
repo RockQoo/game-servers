@@ -16,6 +16,7 @@ W2GHandler::W2GHandler(Core::SessionManager& sessionManager, Core::SessionHolder
 void W2GHandler::Register()
 {
     _dispatcher.Register(this, &W2GHandler::HandleToClient);
+    _dispatcher.Register(this, &W2GHandler::HandleDisconnectClient);
 }
 
 void W2GHandler::OnSessionOpened(const Core::Session::SPtr& session)
@@ -50,4 +51,19 @@ void W2GHandler::HandleToClient(const Core::Session::SPtr& /*worldSession*/,
 
     // 알맹이만 보낸다 -- 봉투는 서버 사이에서만 쓰는 것이라 클라이언트가 모른다.
     clientSession->SendPacket(packet.envelope.innerPacketId, packet.innerPayload);
+}
+
+void W2GHandler::HandleDisconnectClient(const Core::Session::SPtr& /*worldSession*/,
+                                        const Common::W2GDisconnectClient& packet)
+{
+    // 이미 닫혔으면(지시와 끊김이 엇갈림) 할 일이 없다 -- 그 접속 종료는 벌써 World 로 갔다.
+    const auto clientSession = _sessionManager.Find(packet.clientSessionId);
+    if (!clientSession)
+    {
+        return;
+    }
+
+    LOG.Info(ELogCategory::Client, "World 의 끊기 지시(무패킷 시간 초과), 연결을 닫는다")
+        .KV("ClientSessionId", packet.clientSessionId).KV("Remote", clientSession->RemoteAddress());
+    clientSession->Close();
 }

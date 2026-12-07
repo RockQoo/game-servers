@@ -73,6 +73,9 @@ namespace Common
         // 봉투 안의 id 가 이 대역이면 존으로 넘기지 않고 직접 처리한다(BasicProcessor::HandleFromClient -> LoginProcessor)
         // playerName + password(둘 다 길이 접두). 계정이 없으면 그 자리에서 만든다
         C2WLogin = 2001,
+        // 살아 있다는 알림(본문 없음, 응답 없음). 로비 3초·존 안 5초마다 보낸다. World 는 받은 시각만 갱신한다 --
+        // 로그인 뒤 world.cfg keepalive.timeout_ms 동안 클라이언트 패킷이 하나도 없으면 Gateway 에 끊기를 지시한다
+        C2WPing = 2002,
 
         // ---- W2C (3000 ~ 3999) ----
         // World -> 클라이언트
@@ -93,6 +96,9 @@ namespace Common
         // World -> Gateway
         // RelayEnvelope + 클라이언트에게 보낼 원본 패킷 그대로
         W2GRelay = 5001,
+        // 그 클라이언트 연결을 끊어라(clientSessionId). World 가 시간 초과(world.cfg keepalive.timeout_ms)로 판단해 보낸다.
+        // Gateway 는 소켓만 닫고, 정리는 평소 끊김 길(G2WClientDisconnected)을 탄다
+        W2GDisconnectClient = 5002,
 
         // ---- W2Z (6000 ~ 6999) ----
         // World -> Zone

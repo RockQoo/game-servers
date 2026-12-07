@@ -58,8 +58,12 @@ public sealed class Bot(int index, string name, Options options)
     private double lastSelfConfirmAt_;   // 서버가 내 이동을 돌려준 마지막 시각
     private double movingSince_ = -1;    // 확인을 기다리기 시작한 시각(서 있으면 -1)
     private double nextChatAt_;
+    private PingTimer? ping_;   // 살아 있다는 알림(로비 3초·존 안 5초). --no-ping 이면 null
 
     public int Index => index;
+
+    /// <summary>로그인만 하고 아무것도 하지 않는 봇(--idle 의 앞 번호들). ping 만 보낸다 -- 무패킷 시간 초과에 걸리지 않는지 본다.</summary>
+    public bool Idle => index < options.IdleBots;
     public bool Entered { get; private set; }
     public long Gold { get; private set; } = -1;
 
@@ -98,6 +102,7 @@ public sealed class Bot(int index, string name, Options options)
         Interlocked.Increment(ref Stats.Connected);
         Send(PacketId.C2WLogin, Packets.Login(name, options.Password, wanted_.Id));
         nextChatAt_ = Now + random_.NextDouble() * 30;
+        ping_ = options.Ping ? new PingTimer(Now) : null;
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(TickSeconds));
         try
@@ -112,7 +117,15 @@ public sealed class Bot(int index, string name, Options options)
                 }
 
                 Drain();
-                if (Entered && !stopActing.IsCancellationRequested)
+
+                // 서버는 로그인 뒤 13초 동안 아무 패킷도 없으면 끊는다(world.cfg keepalive.timeout_ms). 조용한 봇(--idle)도 이것으로 버틴다.
+                if (ping_ is { } ping && ping.Due(Now, inZone: Entered))
+                {
+                    Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());
+                    Interlocked.Increment(ref Stats.PingsSent);
+                }
+
+                if (Entered && !stopActing.IsCancellationRequested && !Idle)
                 {
                     Act();
                 }

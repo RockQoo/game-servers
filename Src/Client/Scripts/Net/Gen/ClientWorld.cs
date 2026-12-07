@@ -75,4 +75,32 @@ public static partial class Packets
 
         public static bool TryRead(ReadOnlySpan<byte> body, out W2CLogin value) => Packets.TryRead(body, out value);
     }
+
+    /// <summary>
+    /// 살아 있다는 알림. 본문도 응답도 없다 -- World 가 받은 시각만 갱신한다(BasicProcessor::HandleFromClient).
+    /// 클라이언트·봇은 로비(로그인 전·직업 선택)에서 3초, 존 안에서 5초마다 보낸다(Net/PingTimer.cs). 로그인 뒤
+    /// world.cfg keepalive.timeout_ms(기본 13초) 동안 이것을 포함해 클라이언트 패킷이 하나도 없으면 World 가 Gateway 에 끊기를 지시한다.
+    /// 왕복 시간은 따로 재지 않는다 -- 존 안에서는 C2ZEcho 가 그 일을 한다.
+    /// </summary>
+    public readonly partial record struct C2WPing() : IPacketData<C2WPing>
+    {
+        public const PacketId Id = PacketId.C2WPing;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 0;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+        }
+
+        public static C2WPing Read(ref PacketReader reader)
+        {
+            return new();
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2WPing value) => Packets.TryRead(body, out value);
+    }
 }

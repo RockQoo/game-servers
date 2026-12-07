@@ -3,6 +3,7 @@
 #include <future>
 
 #include "Handler/C2GHandler.h"
+#include "Handler/W2GHandler.h"
 
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
@@ -18,6 +19,8 @@
 //               워커에 넣는 닫기(HandleClose → OnClosed)가 제품과 같은 길로 실제로 돈다. 수신은 둘 중 하나다:
 //               Receive = OnPacket 을 직접 부른다(판정만 볼 때), ReceiveChunk = 받은 바이트를 워커에서 제품 수신 경로
 //               (Session::OnRecv → PacketBuffer → TryExtract 루프 → OnPacket)에 넣는다(한 조각에 여러 프레임이 붙어 올 때).
+//   시계        접속 직후 첫 패킷 시간 초과(loginTimeout)의 시계는 가짜다(AdvanceClock). 검사는 테스트가 CloseLoginTimeouts 를 직접 부른다.
+//   World 지시  World 가 보내는 끊기 지시(W2GDisconnectClient)는 제품의 World 링크 처리기(W2GHandler::OnPacket)에 바이트로 넣는다.
 namespace
 {
     constexpr Core::SessionId kClientId = 100;   // SessionTap 이 1 부터 매기는 World 세션 id 와 겹치지 않게
@@ -125,14 +128,32 @@ namespace
             return view->envelope.innerPacketId;
         }
 
-        // 선언 순서 = 파괴의 역순(_client → _world → _worker → _handler → _worldLink → _sessions → _tap).
+        void AdvanceClock(const std::chrono::milliseconds by) { _nowMs.fetch_add(by.count()); }
+
+        // World 가 World 링크로 패킷 하나를 보낸 것처럼 Gateway 의 World 링크 처리기에 넣는다.
+        template <typename TPacket>
+        void WorldSends(const TPacket& packet)
+        {
+            const auto payload = Common::ToBytes(packet);
+            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()),
+                                            .id = std::to_underlying(TPacket::kPacketId)};
+            _worldHandler.OnPacket(_world, header, payload);
+        }
+
+        static constexpr std::chrono::milliseconds kLoginTimeout{5000};
+
+        // 선언 순서 = 파괴의 역순(_client → _world → _worker → _worldHandler → _handler → _worldLink → _sessions → _tap).
         // 워커는 TearDown 에서 먼저 멈추고(Stop·Join), ~IoWorker 는 남은 일(세션 shared_ptr 를 쥔 Post)을 버리기만 한다.
         // 열린 채 끝난 클라이언트 세션은 _sessions 에도 잡혀 있어 _worker·_handler 보다 늦게 해제된다 -- Session 소멸자는
         // 워커·처리기를 건드리지 않으므로(소켓 없음, 송신 계측만) 지금은 안전하다. 소멸자에서 워커·처리기를 쓰게 되면 이 순서를 다시 본다.
         TestSupport::SessionTap _tap;
         Core::SessionManager _sessions;
         Core::SessionHolder _worldLink;
-        C2GHandler _handler{_sessions, _worldLink};
+        std::atomic<int64_t> _nowMs{1'000'000};   // 가짜 시계(ms). 검사·접속 처리가 테스트 스레드·워커에서 읽는다
+        C2GHandler _handler{_sessions, _worldLink, kLoginTimeout, [this] {
+            return std::chrono::steady_clock::time_point{std::chrono::milliseconds{_nowMs.load()}};
+        }};
+        W2GHandler _worldHandler{_sessions, _worldLink};
         Core::IoWorker _worker{1};
         Core::Session::SPtr _world;
         Core::Session::SPtr _client;
@@ -278,5 +299,70 @@ namespace
         EXPECT_EQ(InnerIdOf(frames[2]), std::to_underlying(PacketId::C2ZChat));
         EXPECT_EQ(InnerIdOf(frames[3]), std::to_underlying(PacketId::C2ZAttack));
         EXPECT_NE(_sessions.Find(kClientId), nullptr);
+    }
+
+    // World 의 끊기 지시(무패킷 시간 초과)를 받으면 그 클라이언트 세션을 닫는다. 닫힘은 평소 끊김 길이라 World 에는
+    // 접속 종료 통지(G2WClientDisconnected)가 간다 -- Gateway 는 소켓만 닫고 정리 경로를 따로 만들지 않는다.
+    TEST_F(C2GHandlerTest, DisconnectOrderFromWorldClosesTheSessionAndNotifiesWorld)
+    {
+        WorldSends(Common::W2GDisconnectClient{.clientSessionId = kClientId});
+
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client)) << "지시를 받은 그 자리에서 닫기를 시작해야 한다";
+        DrainWorker();
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 1u) << "접속 종료 통지 하나만 가야 한다";
+        EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::G2WClientDisconnected));
+        EXPECT_EQ(_sessions.Find(kClientId), nullptr);
+    }
+
+    // 없는(이미 닫힌) 세션을 끊으라는 지시는 아무것도 하지 않는다 -- 다른 연결은 그대로다.
+    TEST_F(C2GHandlerTest, DisconnectOrderForAnUnknownSessionDoesNothing)
+    {
+        WorldSends(Common::W2GDisconnectClient{.clientSessionId = kClientId + 999});
+
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client));
+        DrainWorker();
+        EXPECT_TRUE(_tap.Take(_world).empty());
+    }
+
+    // 접속 뒤 loginTimeout(5초) 안에 첫 패킷이 없으면 닫는다. 1ms 모자랄 때는 닫지 않는다. 닫힘은 평소 끊김 길이다.
+    TEST_F(C2GHandlerTest, ConnectionWithoutAFirstPacketIsClosedAfterTheLoginTimeout)
+    {
+        AdvanceClock(kLoginTimeout - std::chrono::milliseconds{1});
+        EXPECT_EQ(_handler.CloseLoginTimeouts(), 0u);
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client)) << "시간 전에는 닫지 않는다";
+
+        AdvanceClock(std::chrono::milliseconds{1});
+        EXPECT_EQ(_handler.CloseLoginTimeouts(), 1u);
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client));
+        DrainWorker();
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 1u);
+        EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::G2WClientDisconnected));
+
+        AdvanceClock(kLoginTimeout);
+        EXPECT_EQ(_handler.CloseLoginTimeouts(), 0u) << "한 번 닫은 연결은 다시 고르지 않는다";
+    }
+
+    // 첫 패킷(무엇이든, 로그인이든 ping 이든)이 오면 접속 직후 시간 초과 대상에서 빠진다. 그 뒤 Gateway 는 시간으로 끊지 않는다
+    // (로그인 뒤 무패킷은 World 가 판단한다). 늦게 붙은 연결은 자기 접속 시각부터 센다.
+    TEST_F(C2GHandlerTest, FirstPacketStopsTheLoginTimeoutAndEachConnectionCountsFromItsOwnOpen)
+    {
+        Receive(PacketId::C2WPing, {});
+        const auto relayed = _tap.Take(_world);   // 첫 패킷은 평소처럼 World 로 릴레이된다
+        ASSERT_EQ(relayed.size(), 1u);
+        EXPECT_EQ(InnerIdOf(relayed[0]), std::to_underlying(PacketId::C2WPing));
+        AdvanceClock(kLoginTimeout - std::chrono::milliseconds{1000});
+        const auto late = OpenClient(kClientId + 1);
+
+        AdvanceClock(std::chrono::milliseconds{1000});
+        EXPECT_EQ(_handler.CloseLoginTimeouts(), 0u) << "첫 패킷을 보낸 연결은 대상이 아니고, 늦게 붙은 연결은 아직 시간 전이다";
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client));
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*late));
+
+        AdvanceClock(kLoginTimeout);
+        EXPECT_EQ(_handler.CloseLoginTimeouts(), 1u);
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client)) << "첫 패킷을 보낸 연결은 아무리 지나도 Gateway 가 끊지 않는다";
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*late));
     }
 }

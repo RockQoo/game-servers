@@ -5,6 +5,7 @@
 #include "Server/Core/Src/Network/SendStats.h"
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Network/SessionManager.h"
+#include "Server/Core/Src/Network/WinsockExtensions.h"
 #include "Server/Core/Tests/SessionTestAccess.h"
 
 // IOCP 네트워크(Listener·Session·Connector·IoWorker)를 실제 소켓으로 시험한다. 서버 반대편은 블로킹 Winsock
@@ -614,5 +615,51 @@ namespace
         EXPECT_EQ(*buffered, 0u) << "닫기로 한 연결의 수신을 받기 버퍼에 쌓았다";
         EXPECT_EQ(output.find("패킷 프레이밍 오류"), std::string::npos) << "닫기로 한 연결에 프레이밍 오류 로그를 냈다";
         EXPECT_EQ(handler.closed.load(), 1);
+    }
+
+    // TCP keepalive(Gateway 클라이언트 포트가 켠다): SetKeepAlive 가 켜기·idle·간격을 소켓에 건다. OS 가 돌려주는 값으로 본다
+    // (TCP_KEEPIDLE·TCP_KEEPINTVL 은 초 단위로 읽힌다). 꺼진 설정은 소켓을 건드리지 않는다.
+    TEST(TcpKeepAliveTest, SetKeepAliveAppliesIdleAndIntervalAndOffLeavesTheSocketAlone)
+    {
+        Core::InitWinsock();
+        const auto readInt = [](const SOCKET socket, const int level, const int name)
+        {
+            DWORD value = 0;
+            int length = sizeof(value);
+            EXPECT_EQ(::getsockopt(socket, level, name, reinterpret_cast<char*>(&value), &length), 0) << ::WSAGetLastError();
+            return value;
+        };
+
+        const SOCKET on = Core::CreateOverlappedSocket();
+        ASSERT_NE(on, INVALID_SOCKET);
+        EXPECT_TRUE(Core::SetKeepAlive(on, Core::TcpKeepAlive{.idle = 60s, .interval = 5s}));
+        EXPECT_EQ(readInt(on, SOL_SOCKET, SO_KEEPALIVE), 1u);
+        EXPECT_EQ(readInt(on, IPPROTO_TCP, TCP_KEEPIDLE), 60u);
+        EXPECT_EQ(readInt(on, IPPROTO_TCP, TCP_KEEPINTVL), 5u);
+        ::closesocket(on);
+
+        const SOCKET off = Core::CreateOverlappedSocket();
+        ASSERT_NE(off, INVALID_SOCKET);
+        EXPECT_TRUE(Core::SetKeepAlive(off, Core::TcpKeepAlive{}));
+        EXPECT_EQ(readInt(off, SOL_SOCKET, SO_KEEPALIVE), 0u);
+        ::closesocket(off);
+    }
+
+    // Listener 가 받은 소켓에 keepalive 를 거는지는 받은 쪽 소켓을 밖에서 볼 수 없어 직접 보지 못한다 -- 서비스가 그 설정으로 뜨고
+    // 평소처럼 받는지만 본다(설정 호출이 받기를 깨지 않는다).
+    TEST(TcpKeepAliveTest, ListenerWithKeepAliveStillAccepts)
+    {
+        RecordingHandler handler;
+        Service service(1);
+        const auto port = NextPort();
+        service.AddListener("127.0.0.1", port, handler, kTestLimits, Core::TcpKeepAlive{.idle = 60s, .interval = 5s});
+        service.Start();
+
+        RawClient client;
+        ASSERT_TRUE(client.Connect(port));
+        ASSERT_TRUE(WaitUntil([&] { return handler.opened.load() == 1; }));
+
+        service.Stop();
+        service.Join();
     }
 }

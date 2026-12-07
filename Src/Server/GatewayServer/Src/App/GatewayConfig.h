@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Server/Common/Gen/Limit.h"
+#include "Server/Core/Src/Network/TcpKeepAlive.h"
 #include "Server/Core/Src/Packet/PacketHeader.h"
 
 struct GatewayConfig
@@ -19,6 +20,15 @@ struct GatewayConfig
     // 그래서 maxClientBodyBytes 의 실제 끝은 범위 최대(64MB)가 아니라 maxBodyBytes - 18 이다.
     uint32_t maxClientBodyBytes{static_cast<uint32_t>(Common::kMaxClientSendBodyBytes)};
     uint32_t maxBodyBytes{static_cast<uint32_t>(Common::kMaxFrameBodyBytes)};
+
+    // 접속 직후 첫 패킷 시간 초과(client.login_timeout_ms, 0 = 끈다)와 그 검사 주기(client.login_check_interval_ms).
+    // **Gateway 가 하는 시간 판단은 이것뿐이다** -- 로그인 뒤 무패킷 시간 초과는 World 가 판단해 끊기를 지시한다(world.cfg keepalive.*).
+    std::chrono::milliseconds loginTimeout{5000};
+    std::chrono::milliseconds loginCheckInterval{500};
+
+    // 클라이언트 소켓 TCP keepalive(client.tcp_keepalive_idle_ms·tcp_keepalive_interval_ms, idle 0 = 끈다). 60초 조용하면 5초 간격으로 탐침.
+    // 애플리케이션 ping 이 닿지 않는 반쯤 열린 연결(상대 장비가 사라짐)을 OS 가 정리하게 하는 마지막 그물이다.
+    Core::TcpKeepAlive tcpKeepAlive{.idle = std::chrono::milliseconds{60000}, .interval = std::chrono::milliseconds{5000}};
 };
 
 // 설정 파일을 읽어 GatewayConfig 하나를 만든다.

@@ -17,12 +17,12 @@ namespace Core
     }
 
     void Service::AddListener(const std::string& bindAddress, const uint16_t port, IPacketHandler& handler,
-                              const PacketLimits limits)
+                              const PacketLimits limits, const TcpKeepAlive keepAlive)
     {
         // **listen 소켓은 항상 0번 워커에 둔다.** accept 자체는 가벼워 한 스레드로 충분하고,
         // 실제 부하가 걸리는 세션은 Listener 가 풀에서 라운드로빈으로 나눠 붙인다.
         _listeners.push_back(std::make_shared<Listener>(_ioPool.At(0), _ioPool, bindAddress, port, handler, limits,
-                                                          _sessionTracker));
+                                                          _sessionTracker, keepAlive));
     }
 
     void Service::AddConnector(std::string host, const uint16_t port, IPacketHandler& handler,

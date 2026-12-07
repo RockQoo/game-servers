@@ -47,8 +47,8 @@ Client ──▶ GatewayServer ──▶ WorldServer ──▶ ZoneServer
 
 | 프로세스 | 하는 일 | 스레드 (기본 설정) |
 |---|---|---|
-| **Gateway** | 클라이언트 접속을 받아 World로 중계. 게임 로직 없음. 클라이언트가 보낼 수 없는 패킷 id를 받으면 바로 끊고 경고 로그 | I/O 2 |
-| **World** | 로그인, "누가 어느 존·채널에 있나" 관리, 존 이동 결정, 고스트 중계, DB 관문 | I/O 2 · Basic 8 · Db 4 · Timer 1 |
+| **Gateway** | 클라이언트 접속을 받아 World로 중계. 게임 로직 없음. 클라이언트가 보낼 수 없는 패킷 id를 받으면 바로 끊고 경고 로그. 접속 뒤 5초 안에 첫 패킷이 없거나 World가 지시하면 소켓을 닫음 | I/O 2 |
+| **World** | 로그인, "누가 어느 존·채널에 있나" 관리, 존 이동 결정, 고스트 중계, DB 관문, 로그인 뒤 무패킷 시간 초과(13초) 판단 | I/O 2 · Basic 8 · Db 4 · Timer 1 |
 | **Zone** | 존과 플레이어의 권위 상태(이동, 전투, 몬스터, 룻, 우편, 재화, 가방, 레벨) | I/O 2 · LB 2 · Basic 8 · Tick(존마다 1) · Broadcast 4 · Timer 1 |
 
 Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니다.
@@ -194,6 +194,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 | 우편 추가 · 삭제 · 만료 | 존이 메모리를 바꾸고 UnitOfWork로 World에 올리면, World가 캐시에 반영하고 DB에 씁니다 | `C2ZMailAdd`, `C2ZMailDel` → `Z2CTaskResult` |
 | 우편 구매(재화 차감) | 우편 지급과 골드 차감이 한 트랜잭션. 잔액이 모자라면 먼저 넣은 우편을 역순으로 되돌립니다 | `C2ZMailBuy` |
 | 채팅 | 같은 존 전원 | `C2ZChat` → `Z2CChatNotify` |
+| 접속 유지(KeepAlive) | 클라이언트가 로비 3초·존 안 5초마다 ping. 로그인 뒤 13초 동안 패킷이 없으면 World가 판단해 Gateway에 끊기를 지시하고, Gateway는 소켓만 닫아 평소 퇴장 길을 탑니다. 로그인 전은 Gateway가 접속 뒤 5초만 봅니다. 소켓에는 TCP keepalive(60초 뒤 5초 간격). 값은 `world.cfg`·`gateway.cfg` | `C2WPing`(응답 없음), `W2GDisconnectClient` |
 
 요청 결과는 결과 코드로 돌아갑니다(원본 `Shared/Schema/error.yml`, 생성된 `Src/Server/Common/Gen/Error.h`). 존 이동이 시작된 뒤 도착한 요청은 거절하지 않고,
 떠나는 존이 World로 되돌려 보내 새 존에서 처리합니다. 그래서 이동하는 순간에 보낸 요청도 사라지지 않습니다.
@@ -265,7 +266,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 |---|---|
 | `Src/Server/Core` | 게임을 모르는 정적 라이브러리(위 "Core에 있는 것"). 테스트 `Src/Server/Core/Tests/` |
 | `Src/Server/Common` | 서버들이 공유하는 계약: 패킷, id, 에러 코드, 콘텐츠 상한, 전투 수치. 클라이언트와 같아야 하는 패킷·id·enum·상수는 `Gen/`(생성물, 손으로 고치지 않음) |
-| `Src/Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개. 테스트 `GatewayServer/Tests`(설정·본문 상한·금지 패킷 끊기), `WorldServer/Tests`, `ZoneServer/Tests`. 데이터 테이블 읽기는 `ZoneServer/Src/Data/`(생성물 `Gen/`) |
+| `Src/Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개. 테스트 `GatewayServer/Tests`(설정·본문 상한·금지 패킷 끊기·접속 직후 시간 초과·World 끊기 지시), `WorldServer/Tests`, `ZoneServer/Tests`. 데이터 테이블 읽기는 `ZoneServer/Src/Data/`(생성물 `Gen/`) |
 | `Src/Server/Sql` | 게임 DB(`game_db`) 테이블·저장 프로시저, 개발용 시드, 준비 스크립트. 설계는 [Src/Server/Sql/README.md](Src/Server/Sql/README.md) |
 | `Src/Server/Config` | 서버 설정(스레드 수, 포트, 틱 주기, 시야, 고스트, 처치 즉시 지급). 빌드할 때 실행 파일 옆으로 복사됩니다 |
 | `Src/Client` | 서버 확인용 Godot 4.7(.NET) 클라이언트 |
@@ -344,7 +345,8 @@ godot --path Src/Client -- --name=shot --auto --goto=196,312 --shot=boundary.png
 끝날 때 `[client] 요약 ...` 한 줄(존 순회, 핸드오프 수, 본 몬스터·고스트 수, 공격·처치, 경험치·레벨, 주운 골드·가방)을 남깁니다.
 
 `Tools/StressBot`은 수백 연결로 이동·전투·룻 줍기를 하는 부하 봇입니다. 자기 이동 확인이 3초 넘게 안 오면 `STALL`로 세고,
-끝에 봇이 받은 골드·아이템 합을 찍어 `check-db.ps1`의 DB 합과 비교합니다.
+끝에 봇이 받은 골드·아이템 합을 찍어 `check-db.ps1`의 DB 합과 비교합니다. 봇도 클라이언트와 같은 주기로 ping을 보내고,
+`--idle=N`(앞 N명은 ping만 보내는 조용한 봇)·`--no-ping`(시간 초과 확인용)을 줄 수 있습니다.
 
 ```bat
 dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300
@@ -368,6 +370,7 @@ dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300
 - **이동 검증이 최소한입니다.** 좌표가 유한한지와 요청 한 번의 거리(100)만 봅니다. 시간 기반 속도 검사는 없습니다.
 - **몬스터는 아직 경계 너머를 때리지 않습니다.** 플레이어는 경계 너머 고스트를 때릴 수 있지만(원래 존이 판정), 몬스터가 경계 너머 플레이어를 때리는 방향(보스 광역 포함)은 다음 단계입니다.
 - **HP는 존을 옮기면 다시 찹니다.** 전투 상태를 핸드오프에 싣지 않습니다.
+- **재접속 유예가 없습니다.** 연결이 끊기면(시간 초과 포함) World가 바로 퇴장을 시작합니다. 같은 계정으로 다시 로그인하면 앞 퇴장이 끝날 때까지(보통 왕복 한 번) 잠시 거절합니다.
 
 ### 알려진 경합 하나
 

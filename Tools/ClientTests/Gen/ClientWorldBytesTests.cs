@@ -17,4 +17,8 @@ public sealed class ClientWorldBytesTests
     [TestMethod]
     public void W2CLogin() =>
         PacketBytes.Check(new Packets.W2CLogin(ErrorCode.RequestAborted, 2000000014001L, "가3", CharacterClass.Knight, new Packets.LevelInfo((byte)6, 600019)), "02000000B1564AA9D10100000400EAB080330106D3270900");
+
+    [TestMethod]
+    public void C2WPing() =>
+        PacketBytes.Check(new Packets.C2WPing(), "");
 }

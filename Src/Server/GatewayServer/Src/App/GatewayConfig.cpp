@@ -40,6 +40,15 @@ GatewayConfig LoadConfig(const std::string& path)
                                              config.maxClientBodyBytes, kLargestEnvelope, config.maxBodyBytes));
     }
 
+    config.loginTimeout = std::chrono::milliseconds{
+        file.GetInt64("client.login_timeout_ms", config.loginTimeout.count(), 0, 600'000)};
+    config.loginCheckInterval = std::chrono::milliseconds{
+        file.GetInt64("client.login_check_interval_ms", config.loginCheckInterval.count(), 100, 60'000)};
+    config.tcpKeepAlive.idle = std::chrono::milliseconds{
+        file.GetInt64("client.tcp_keepalive_idle_ms", config.tcpKeepAlive.idle.count(), 0, 3'600'000)};
+    config.tcpKeepAlive.interval = std::chrono::milliseconds{
+        file.GetInt64("client.tcp_keepalive_interval_ms", config.tcpKeepAlive.interval.count(), 100, 600'000)};
+
     file.WarnUnusedKeys();
 
     return config;

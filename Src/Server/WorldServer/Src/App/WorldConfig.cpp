@@ -67,6 +67,13 @@ WorldConfig LoadConfig(const std::string& path)
     login.maxPasswordBytes = static_cast<size_t>(
         file.GetInt64("login.max_password_bytes", static_cast<int64_t>(login.maxPasswordBytes), 1, 4096));
 
+    // 무패킷 시간 초과. timeout 0 = 끈다, 최대 1시간. 검사 주기는 100ms ~ 1분.
+    auto& keepAlive = config.keepAlive;
+    keepAlive.timeout = std::chrono::milliseconds{
+        file.GetInt64("keepalive.timeout_ms", keepAlive.timeout.count(), 0, 3'600'000)};
+    keepAlive.checkInterval = std::chrono::milliseconds{
+        file.GetInt64("keepalive.check_interval_ms", keepAlive.checkInterval.count(), 100, 60'000)};
+
     file.WarnUnusedKeys();
 
     // **연결 문자열은 설정 파일이 아니라 환경 변수로 덮는다.** Src/Server/Config/*.cfg 는 저장소에

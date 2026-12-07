@@ -11,7 +11,9 @@
 #include "Processor/DbProcessor.h"
 #include "Processor/LoginProcessor.h"
 #include "Processor/ProcessorIds.h"
+#include "Processor/TimerProcessor.h"
 #include "Processor/WorldMsg.h"
+#include "World/KeepAlive.h"
 #include "World/PlayerManager.h"
 #include "World/ZoneRegistry.h"
 
@@ -38,6 +40,8 @@
 //   DB                   DB 레인에 진짜 DbProcessor 대신 FakeDbProcessor 를 얹는다. 요청은 기록만 하고, 완료(콜백)는
 //                        테스트가 CompleteDb 로 원하는 순서·결과로 낸다. 결과를 받지 않는 쓰기(UoW)는 기록만 남는다.
 //   시간                 기본(WorldFlowTest)은 레인이 하나씩이라 넣은 순서 = 처리 순서다. Pump 가 모든 레인이 조용해질 때까지 기다린다.
+//   시계                 무패킷 시간 초과(KeepAlivePolicy)의 시계는 가짜다(AdvanceClock). TIMER 레인에 진짜 TimerProcessor 를 얹되
+//                        타이머는 걸지 않고(Start 안 함), 검사 만기는 테스트가 RunKeepAliveCheck 로 넣는다 -- 13초를 실제로 기다리지 않는다.
 //
 // 레인이 하나라 "두 링크 사이 도착 순서"는 테스트가 넣는 순서로 정한다 -- 경합 순서를 하나씩 골라 재현하는 것이 목적이다.
 // 레인 처리 중에 다음 메시지가 끼어드는 순서는 HoldBasic(레인을 잠시 막음)으로 고정한다.
@@ -300,10 +304,11 @@ namespace WorldFlow
             auto& holder = Core::ProducerHolder::Instance();
             holder.InitProducer(Core::EProducerType::Basic, BasicLaneCount());
             holder.InitProducer(Core::EProducerType::Db, kDbLaneCount);
+            holder.InitProducer(Core::EProducerType::Timer, 1);
 
             auto login = std::make_unique<LoginProcessor>(_playerManager);
             auto& loginRef = *login;
-            auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity);
+            auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity, _keepAlive);
             auto fakeDb = std::make_unique<FakeDbProcessor>(static_cast<size_t>(kDbLaneCount));
             _fakeDb = fakeDb.get();
 
@@ -314,6 +319,9 @@ namespace WorldFlow
             _basicProbe = basicProducer->AddProcessor(std::make_unique<ProbeProcessor>());
             Ids().db = dbProducer->AddProcessor(std::move(fakeDb));
             _dbProbe = dbProducer->AddProcessor(std::make_unique<ProbeProcessor>());
+            auto* const timerProducer = holder.GetProducer(Core::EProducerType::Timer);
+            Ids().timer = timerProducer->AddProcessor(std::make_unique<TimerProcessor>(_playerManager, _keepAlive));
+            _timerProbe = timerProducer->AddProcessor(std::make_unique<ProbeProcessor>());
 
             holder.Start();
 
@@ -346,6 +354,7 @@ namespace WorldFlow
                 uint64_t probes = 0;
                 ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Basic>(_basicProbe, probes));
                 ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Db>(_dbProbe, probes));
+                ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Timer>(_timerProbe, probes));
                 if (TotalPushes() - before == probes)
                 {
                     return;
@@ -582,6 +591,32 @@ namespace WorldFlow
             ASSERT_NE(_playerManager->Get(playerId), nullptr) << "로그인이 끝나 playerId 로 찾혀야 한다";
         }
 
+        // ── 시계·무패킷 시간 초과 ────────────────────────────────────────────────
+        void AdvanceClock(const std::chrono::milliseconds by) { _nowMs.fetch_add(by.count()); }
+
+        // TIMER 레인에 검사 만기 하나를 넣고(제품 타이머 콜백과 같은 메시지) 모든 레인이 조용해질 때까지 기다린다.
+        void RunKeepAliveCheck()
+        {
+            Core::PushMsg<Core::EProducerType::Timer>(EWorldMsg::TimerKeepAliveTick, Ids().timer, Core::OwnerId{kGlobalQueryKey});
+            ASSERT_NO_FATAL_FAILURE(Pump());
+        }
+
+        // World 가 Gateway 로 보낸 것 중 끊기 지시(W2GDisconnectClient)의 세션들. 다른 프레임(W2GRelay)은 버린다.
+        [[nodiscard]] std::vector<uint64_t> TakeGatewayDisconnects()
+        {
+            std::vector<uint64_t> sessions;
+            for (const auto& frame : _tap.Take(_gateway))
+            {
+                if (frame.packetId == PacketId::W2GDisconnectClient)
+                {
+                    Common::W2GDisconnectClient packet{};
+                    EXPECT_TRUE(Common::FromBytes(packet, frame.payload));
+                    sessions.push_back(packet.clientSessionId);
+                }
+            }
+            return sessions;
+        }
+
         // ── 상태 ─────────────────────────────────────────────────────────────────
         [[nodiscard]] PlayerInfo::SPtr Player(const Core::SessionId clientSessionId) const
         {
@@ -626,6 +661,12 @@ namespace WorldFlow
 
         PlayerManager::RwLocked _playerManager;
         ZoneRegistry::RwLocked _zoneRegistry;
+
+        // 가짜 시계(ms). 레인 스레드가 읽으므로 원자값이다. 0 에서 시작하지 않는다(아직 갱신하지 않은 마지막 수신 시각 0 과 겹치지 않게).
+        std::atomic<int64_t> _nowMs{1'000'000};
+        KeepAlivePolicy _keepAlive{KeepAliveSettings{}, [this] {
+            return std::chrono::steady_clock::time_point{std::chrono::milliseconds{_nowMs.load()}};
+        }};
         Z2WHandler _zoneHandler;
         G2WHandler _gatewayHandler;
 
@@ -637,7 +678,7 @@ namespace WorldFlow
         [[nodiscard]] static uint64_t TotalPushes()
         {
             uint64_t total = 0;
-            for (const auto type : {Core::EProducerType::Basic, Core::EProducerType::Db})
+            for (const auto type : {Core::EProducerType::Basic, Core::EProducerType::Db, Core::EProducerType::Timer})
             {
                 const auto* const producer = Core::ProducerHolder::Instance().GetProducer(type);
                 for (size_t lane = 0; lane < static_cast<size_t>(producer->LaneCount()); ++lane)
@@ -691,6 +732,7 @@ namespace WorldFlow
         FakeDbProcessor* _fakeDb{};
         Core::ProcessorId _basicProbe{};
         Core::ProcessorId _dbProbe{};
+        Core::ProcessorId _timerProbe{};
         std::vector<uint64_t> _basicHarnessPushes;
         std::vector<uint64_t> _basicLaneBaseline;
     };

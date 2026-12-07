@@ -9,9 +9,12 @@
 #include "Server/Common/Src/Packet/LoginPackets.h"
 #include "Server/Common/Src/Packet/Wire.h"
 
-C2GHandler::C2GHandler(Core::SessionManager& sessionManager, Core::SessionHolder& worldLink)
+C2GHandler::C2GHandler(Core::SessionManager& sessionManager, Core::SessionHolder& worldLink,
+                       const std::chrono::milliseconds loginTimeout, Clock clock)
     : _sessionManager(sessionManager)
     , _worldLink(worldLink)
+    , _loginTimeout(loginTimeout)
+    , _clock(std::move(clock))
 {
 }
 
@@ -31,6 +34,15 @@ void C2GHandler::OnSessionOpened(const Core::Session::SPtr& session)
         return;
     }
 
+    // 첫 패킷(로그인)을 기다리기 시작한다. World 에 접속 통지를 보내기 전에 넣는다 -- 통지 뒤에 넣으면 그 사이 온 첫 패킷이
+    // 표에서 빼기를 먼저 해 버려, 첫 패킷을 보낸 연결이 기다리는 연결로 남는다.
+    if (_loginTimeout > std::chrono::milliseconds::zero())
+    {
+        const std::lock_guard lock(_pendingMutex);
+        _pendingLogins.insert_or_assign(session->Id(), PendingLogin{.session = session, .openedAt = _clock()});
+        _pendingCount.store(_pendingLogins.size(), std::memory_order_release);
+    }
+
     // 누구인지는 봉투의 clientSessionId 가 말한다. 클라이언트 패킷과 같은 G2WRelay 봉투라 World 에서 같은 순서로 처리된다.
     Common::SendRelay(worldSession, PacketId::G2WRelay, session->Id(), Common::G2WClientConnected{});
 
@@ -42,6 +54,9 @@ void C2GHandler::OnPacket(const Core::Session::SPtr& session,
                                      const Core::PacketHeader& header,
                                      const std::span<const byte> payload)
 {
+    // 첫 패킷이 왔다 -- 접속 직후 시간 초과 대상에서 뺀다. 무엇이든 첫 패킷이면 된다(금지 패킷은 아래에서 어차피 끊긴다).
+    ForgetPendingLogin(session->Id());
+
     // **클라이언트가 보낼 수 있는 대역(C2Z·C2W)인지만 본다.** 대역 산술 한 번이라 패킷이 늘어도
     // 이 코드는 안 바뀐다 -- 여기서 패킷별 크기 표를 들면 새 패킷마다 Gateway 도 같이
     // 고쳐야 하고, 잊으면 새 패킷이 여기서 조용히 막힌다.
@@ -76,6 +91,7 @@ void C2GHandler::OnPacket(const Core::Session::SPtr& session,
 void C2GHandler::OnClosed(const Core::Session::SPtr& session, const std::error_code& /*reason*/)
 {
     _sessionManager.Remove(session->Id());
+    ForgetPendingLogin(session->Id());
 
     if (const auto worldSession = _worldLink.Get())
     {
@@ -83,4 +99,55 @@ void C2GHandler::OnClosed(const Core::Session::SPtr& session, const std::error_c
     }
 
     LOG.Info(ELogCategory::Client, "클라이언트 접속 종료").KV("SessionId", session->Id());
+}
+
+void C2GHandler::ForgetPendingLogin(const Core::SessionId sessionId)
+{
+    if (_pendingCount.load(std::memory_order_acquire) == 0)
+    {
+        return;
+    }
+
+    const std::lock_guard lock(_pendingMutex);
+    _pendingLogins.erase(sessionId);
+    _pendingCount.store(_pendingLogins.size(), std::memory_order_release);
+}
+
+size_t C2GHandler::CloseLoginTimeouts()
+{
+    if (_loginTimeout <= std::chrono::milliseconds::zero() || _pendingCount.load(std::memory_order_acquire) == 0)
+    {
+        return 0;
+    }
+
+    // 고르기는 잠금 안에서, 닫기는 잠금 밖에서 한다(Close 가 워커에 일을 넣을 뿐이라 막히지 않지만 잠금을 쥔 채 남의 일을 부르지 않는다).
+    const auto now = _clock();
+    std::vector<std::pair<Core::Session::SPtr, std::chrono::milliseconds>> expired;
+    {
+        const std::lock_guard lock(_pendingMutex);
+        for (auto it = _pendingLogins.begin(); it != _pendingLogins.end();)
+        {
+            const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(now - it->second.openedAt);
+            if (waited < _loginTimeout)
+            {
+                ++it;
+                continue;
+            }
+            if (auto session = it->second.session.lock())
+            {
+                expired.emplace_back(std::move(session), waited);
+            }
+            it = _pendingLogins.erase(it);
+        }
+        _pendingCount.store(_pendingLogins.size(), std::memory_order_release);
+    }
+
+    for (const auto& [session, waited] : expired)
+    {
+        LOG.Warning(ELogCategory::Client, "접속 뒤 첫 패킷이 없어 연결을 끊는다")
+            .KV("ClientSessionId", session->Id()).KV("WaitedMs", waited.count())
+            .KV("TimeoutMs", _loginTimeout.count()).KV("Remote", session->RemoteAddress());
+        session->Close();
+    }
+    return expired.size();
 }

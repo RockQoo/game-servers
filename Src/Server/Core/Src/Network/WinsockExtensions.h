@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Server/Core/Src/Network/TcpKeepAlive.h"
+
 namespace Core
 {
     // Winsock 을 한 번만 초기화한다. 소켓을 만들기 전에 부른다(IoWorkerPool 생성자가 부른다).
@@ -30,4 +32,8 @@ namespace Core
     // 수십 ms 씩 묶일 수 있다. 여러 통을 한 번에 보내야 하는 자리는 애플리케이션이 직접 모은다
     // (Session::SendFrames).
     void SetNoDelay(SOCKET socket);
+
+    // TCP keepalive 를 켠다(idle·interval, TcpKeepAlive 주석). 꺼진 설정이면 아무것도 하지 않는다. 실패하면 Warning 만 남기고 false
+    // -- 연결은 그대로 쓸 수 있다(정리가 늦어질 뿐). Windows 전용 호출(SIO_KEEPALIVE_VALS)은 .cpp 안에만 있다.
+    bool SetKeepAlive(SOCKET socket, const TcpKeepAlive& keepAlive);
 }

@@ -22,4 +22,10 @@ namespace
         const auto sample = G2WClientDisconnected{};
         Tests::CheckWireBytes(sample, "");
     }
+
+    TEST(GatewayWorldBytesTest, W2GDisconnectClient)
+    {
+        const auto sample = W2GDisconnectClient{.clientSessionId = 10000000020ULL};
+        Tests::CheckWireBytes(sample, "14E40B5402000000");
+    }
 }

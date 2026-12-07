@@ -145,6 +145,7 @@
     <ClInclude Include="Src\Network\Connector.h" />
     <ClInclude Include="Src\Network\SessionManager.h" />
     <ClInclude Include="Src\Network\SessionHolder.h" />
+    <ClInclude Include="Src\Network\TcpKeepAlive.h" />
     <ClInclude Include="Src\Network\Service.h" />
     <ClInclude Include="Src\Network\SessionTracker.h" />
     <ClInclude Include="Src\Network\SendStats.h" />

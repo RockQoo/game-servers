@@ -130,6 +130,7 @@ copy /Y "$(SrcRoot)Server\Config\world.cfg" "$(OutDir)config\world.cfg"</Command
     <ClInclude Include="Src\World\ItemCache.h" />
     <ClInclude Include="Src\World\ZoneRegistry.h" />
     <ClInclude Include="Src\World\EnterZoneFrame.h" />
+    <ClInclude Include="Src\World\KeepAlive.h" />
     <ClInclude Include="Src\Processor\ProcessorIds.h" />
     <ClInclude Include="Src\Processor\WorldMsg.h" />
     <ClInclude Include="Src\Db\AutoSpCommands.h" />

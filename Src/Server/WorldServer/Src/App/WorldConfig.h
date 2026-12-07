@@ -18,6 +18,19 @@ struct LoginLimits
     size_t maxPasswordBytes{128};
 };
 
+// 조용히 죽은 클라이언트 연결 정리(world.cfg keepalive.*). **시간 초과는 World 가 판단한다** -- 로그인 뒤(로비·존 안) 클라이언트 패킷이
+// timeout 동안 하나도 없으면 Gateway 에 W2GDisconnectClient 를 보내고, Gateway 는 소켓만 닫는다(정리는 평소 끊김 길).
+// 로그인 전 연결은 Gateway 가 접속 직후 첫 패킷 시간 초과(gateway.cfg client.login_timeout_ms)로 따로 본다.
+// **기본값은 여기에만 적는다**(테스트도 이 기본값으로 돈다).
+struct KeepAliveSettings
+{
+    // 패킷 없이 버틸 수 있는 시간. 0 이면 끈다. 클라이언트는 존 안에서 5초마다 C2WPing 을 보내므로 두 번 빠져도 끊기지 않는 값이다.
+    std::chrono::milliseconds timeout{13000};
+
+    // 검사 주기(TIMER 레인). 끊기는 시각은 timeout ~ timeout + 이 값 사이다.
+    std::chrono::milliseconds checkInterval{1000};
+};
+
 struct WorldConfig
 {
     uint16_t gatewayPort{9100};
@@ -54,6 +67,9 @@ struct WorldConfig
 
     // 로그인 입력 상한(login.*). 기본값은 LoginLimits 에 있다.
     LoginLimits login{};
+
+    // 클라이언트 무패킷 시간 초과(keepalive.*). 기본값은 KeepAliveSettings 에 있다.
+    KeepAliveSettings keepAlive{};
 
     // 게임 DB(game_db) ODBC 연결 문자열. Src/Server/Config/*.cfg 는 커밋되는 파일이라 개발 기본값만 소스에
     // 두고 환경 변수 GAME_SERVERS_DB_CONN이 있으면 그걸 우선한다.

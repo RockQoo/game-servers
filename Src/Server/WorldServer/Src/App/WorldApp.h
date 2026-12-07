@@ -7,6 +7,7 @@
 #include "Server/Core/Src/Db/DbConnectionPool.h"
 #include "Handler/G2WHandler.h"
 #include "Handler/Z2WHandler.h"
+#include "World/KeepAlive.h"
 #include "World/PlayerManager.h"
 #include "World/ZoneRegistry.h"
 
@@ -47,6 +48,9 @@ private:
     // PlayerInfo 의 내용은 락이 아니라 어피니티가 보호한다(그쪽 클래스 주석).
     PlayerManager::RwLocked _playerManager;
     ZoneRegistry::RwLocked _zoneRegistry;
+
+    // 무패킷 시간 초과 판정(world.cfg keepalive.*). Basic(시각 갱신·끊기 지시)과 Timer(훑기)가 빌려 쓴다 -- 레인보다 오래 산다.
+    KeepAlivePolicy _keepAlive;
 
     // 커넥션은 DB 레인 스레드마다 thread_local로 하나씩 만들어진다. 그래서 여기서 만드는
     // 것은 "연결 문자열을 든 팩토리" 하나뿐이고, 실제 연결은 첫 쿼리에서 열린다 --

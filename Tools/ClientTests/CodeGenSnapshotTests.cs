@@ -27,7 +27,7 @@ public sealed class CodeGenSnapshotTests
             ("Z2CEcho", 1001), ("Z2CChatNotify", 1002), ("Z2CMoveNotify", 1003), ("Z2CEnterZoneNotify", 1004), ("Z2CTaskResult", 1007),
             ("Z2CUnitAppear", 1008), ("Z2CUnitDisappear", 1009), ("Z2CAttackNotify", 1010), ("Z2CAttackRejected", 1011), ("Z2CRespawnNotify", 1012),
             ("Z2CPlayerSnapshot", 1013), ("Z2CSkillNotify", 1014), ("Z2CLevelUpNotify", 1015),
-            ("C2WLogin", 2001), ("W2CLogin", 3002));
+            ("C2WLogin", 2001), ("C2WPing", 2002), ("W2CLogin", 3002));
     }
 
     [TestMethod]

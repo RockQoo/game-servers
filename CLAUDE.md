@@ -34,7 +34,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 주석·문서는 한국어. 소스는 UTF-8(BOM 없음), 저장소는 LF·작업 사본은 CRLF(`.gitattributes`).
 - 경고 0으로 빌드한다: `MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
 - 테스트: 위 빌드가 `.out\bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
-  서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 클라이언트 패킷 길에서 가장 큰 봉투(World → Zone 사람 단위 봉투 18) ≤ 본문 상한), 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`), 클라이언트 핸들러(`C2GHandlerTest`: 금지 패킷이면 끊고 World 로 안 감·종료 통지는 감, 허용·금지 대역 양 끝과 0·65535, 한 수신 조각에서 금지 패킷 뒤에 붙은 허용 패킷과 닫기 전에 온 다음 조각의 허용 패킷은 안 감, 허용 패킷은 그대로 릴레이)를 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
+  서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 클라이언트 패킷 길에서 가장 큰 봉투(World → Zone 사람 단위 봉투 18) ≤ 본문 상한), 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`), 클라이언트 핸들러(`C2GHandlerTest`: 금지 패킷이면 끊고 World 로 안 감·종료 통지는 감, 허용·금지 대역 양 끝과 0·65535, 한 수신 조각에서 금지 패킷 뒤에 붙은 허용 패킷과 닫기 전에 온 다음 조각의 허용 패킷은 안 감, 허용 패킷은 그대로 릴레이, 접속 직후 첫 패킷 시간 초과, World 끊기 지시(`W2GHandler`)로 닫기)를 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
   붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot`·`wt_class_mage`·`wt_level` 만 쓴다.
   ZoneTests 는 우편 구매·시야 격자·고스트·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
@@ -209,8 +209,17 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   그 프레임 끝까지(앞에 쌓인 프레임 포함) + 조각 최대(`PacketBuffer::kMaxChunkBytes` 4096 = `Session` 이 한 번에 받는 크기)로 한 번에 자라고(조각 크기가 섞여도 1MB 프레임에 한 번),
   64KB 를 넘게 자랐으면 다 비었을 때 빈 버퍼로 돌아간다(`PacketBufferTest`).
   연결 하나의 최악은 헤더 6 + 받기 상한 + 4096 이다(전제: 조각 4096 이하, 다음 Append 전에 TryExtract 로 다 꺼낸다 -- `Session` 이 닫히지 않은 동안 그렇게 쓰고, 닫기로 한 뒤에는 남은 바이트를 꺼내지 않지만 Append 자체를 하지 않아 전제가 깨지지 않는다. 클라이언트 포트 69638바이트 약 68KB, 서버끼리 1MB 링크 1052678바이트, `WorstCaseCapacityIsTheLimitPlusOneChunk`).
-  상한 안의 길이를 말하는 헤더만으로 그 크기를 잡을 수 있고, 버퍼를 비우지 않는(다음 프레임 1바이트를 남기는) 연결은 놓지 않는다 -- 그런 연결 정리는 KeepAlive 예정.
+  상한 안의 길이를 말하는 헤더만으로 그 크기를 잡을 수 있고, 버퍼를 비우지 않는(다음 프레임 1바이트를 남기는) 연결은 놓지 않는다 -- 완전한 프레임을 하나도 보내지 않는 연결은 아래 "KeepAlive"의 시간 초과(로그인 전 Gateway 5초, 로그인 뒤 World 13초)가 끊지만, 시간 초과 안에 패킷을 계속 보내며 버퍼를 비우지 않는 연결은 여전히 놓지 않는다.
 - **Gateway 금지 패킷 = 즉시 끊기 + Warning 로그**(2026-12-07 사용자 결정): 클라이언트가 보낼 수 없는 id(`Common::IsClientPacket` 거짓 = 클라이언트 → 서버 대역 C2Z [1, 999]·C2W [2000, 2999] 밖, 서버 → 클라이언트 대역 Z2C·W2C 도 금지)를 받으면 버리지 않고 `Session::Close`로 바로 끊고 Warning(세션·패킷 id·본문 크기·원격 주소)을 남긴다(`C2GHandler::OnPacket`). 끊김은 평소 길(`OnClosed` → World 에 `G2WClientDisconnected`)이다. 처리기에서 `Close` 하면 `Session::OnRecv` 가 같은 수신 조각의 남은 프레임을 더 꺼내지 않고 다음 수신도 걸지 않는다(금지 패킷 뒤에 붙여 보낸 패킷도 World 로 안 감, 모든 서버 공통 Core 동작, `NetworkTests` `CloseInsideHandlerStopsTheRestOfTheSameChunk`·`CloseInsideHandlerDoesNotPostTheNextReceive`). World 도 `G2WRelay` 안쪽을 같은 판정으로 버린다(`WorldTests` `RelayWhoseInnerIdIsNotAClientSendIdIsDroppedAtWorld`). World·Zone 의 상태별 처리는 그대로다.
+- **KeepAlive = 시간 초과 판단은 World, Gateway 는 소켓만 닫는다**(2026-12-08): 정리 경로를 새로 만들지 않는다.
+  - **로그인 뒤(로비·존 안)는 World 가 판단한다.** 클라이언트 패킷(G2WRelay 안쪽, C2W·C2Z 무엇이든)마다 그 사람 레인(BASIC)이 `PlayerInfo::TouchReceive`(② 원자값, 로그인 확정 때도 한 번). TIMER 레인이 `keepalive.check_interval_ms`(1초)마다 전원을 훑어(`TimerProcessor::OnKeepAliveTick`, 기존 스레드풀 타이머, 새 스레드 없음) `KeepAlivePolicy::IsExpired`(로그인함·떠나는 중 아님·마지막 수신이 `keepalive.timeout_ms`(13초) 이상 전)인 사람을 그 사람 레인으로 넘기고(`KeepAliveExpired`), 레인이 같은 판정과 세션 일치를 다시 본 뒤 Gateway 에 `W2GDisconnectClient`(5002) + Warning(SilentMs). 한 번만 보낸다(③ `disconnectRequested`).
+  - **Gateway 는 지시받은 세션을 `Session::Close` 할 뿐이다**(`W2GHandler::HandleDisconnectClient`). 그 뒤는 평소 끊김(`OnClosed` → `G2WClientDisconnected` → World 두 단계 퇴장 → Zone `W2ZLeaveZone`)이다.
+  - **Gateway 가 직접 보는 것은 접속 직후 첫 패킷 하나뿐이다**: `client.login_timeout_ms`(5초) 안에 첫 패킷이 없으면 Warning 후 닫는다(`C2GHandler::CloseLoginTimeouts`, `client.login_check_interval_ms` 500ms 반복 타이머). 그 밖의 무패킷 시간 초과는 Gateway 에 두지 않는다.
+  - **ping**: 클라이언트·StressBot 이 `C2WPing`(2002, 필드 없음)을 로비 3초·존 안 5초마다 보낸다(`Net/PingTimer.cs`, `Main`·`Bot`). World 는 시각만 갱신하고 Zone 으로 넘기지도 응답하지도 않는다 -- RTT 는 이미 존 안 `C2ZEcho` → `Z2CEcho`가 잰다. 봇 `--idle=N`(앞 N명은 ping 만), `--no-ping`(시간 초과 확인용).
+  - **TCP keepalive**: Gateway 가 받는 클라이언트 소켓에 `client.tcp_keepalive_idle_ms`(60초) 뒤 `client.tcp_keepalive_interval_ms`(5초) 간격(`Core::TcpKeepAlive` → `Service::AddListener` → `Listener::OnAccept` → `SetKeepAlive`, `SIO_KEEPALIVE_VALS` 는 `WinsockExtensions.cpp` 안에만). 0 이면 끈다.
+  - 값은 모두 설정이다(`world.cfg` `keepalive.*`, `gateway.cfg` `client.*`, 기본값은 `WorldConfig.h`·`GatewayConfig.h`). 주기는 시간 초과보다 짧아야 한다(`PingTimerTests`).
+  - 테스트는 가짜 시계다(실제로 기다리지 않음): WorldTests `WorldKeepAliveTest.cpp`(`WorldFlowHarness::AdvanceClock`·`RunKeepAliveCheck`), GatewayTests `C2GHandlerTest`, NetworkTests `TcpKeepAliveTest`, ClientTests `PingTimerTests`.
+  - 재접속 대기 상태는 없다: 끊기면 World 가 바로 퇴장을 시작하고, 같은 계정의 새 로그인은 앞 퇴장이 끝날 때까지 `LoginPreviousSessionClosing`(306)으로 거절된다.
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
     `Common::ToBytes`/`FromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).

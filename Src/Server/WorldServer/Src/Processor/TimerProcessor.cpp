@@ -4,6 +4,12 @@
 #include "Processor/ProcessorIds.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 
+TimerProcessor::TimerProcessor(PlayerManager::RwLocked& playerManager, const KeepAlivePolicy& keepAlive)
+    : _playerManager(playerManager)
+    , _keepAlive(keepAlive)
+{
+}
+
 TimerProcessor::~TimerProcessor()
 {
     Stop();
@@ -13,6 +19,7 @@ void TimerProcessor::RegistHandler()
 {
     Regist(EWorldMsg::TimerShortTick, &TimerProcessor::OnShortTick);
     Regist(EWorldMsg::TimerLongTick,  &TimerProcessor::OnLongTick);
+    Regist(EWorldMsg::TimerKeepAliveTick, &TimerProcessor::OnKeepAliveTick);
 }
 
 void TimerProcessor::Start()
@@ -42,9 +49,23 @@ void TimerProcessor::Start()
                 EWorldMsg::TimerLongTick, Ids().timer, Core::OwnerId{kGlobalQueryKey});
         });
 
+    // 무패킷 시간 초과 검사. 새 스레드가 아니라 같은 스레드풀 타이머 + TIMER 레인이다. 끈 설정(timeout 0)이면 걸지 않는다.
+    if (_keepAlive.IsEnabled())
+    {
+        _keepAliveTimer = std::make_unique<Core::RepeatingTimer>();
+        _keepAliveTimer->Start(_keepAlive.Settings().checkInterval,
+            []
+            {
+                Core::PushMsg<Core::EProducerType::Timer>(
+                    EWorldMsg::TimerKeepAliveTick, Ids().timer, Core::OwnerId{kGlobalQueryKey});
+            });
+    }
+
     LOG.Info(ELogCategory::General, "주기 작업 타이머 시작")
         .KV("ShortMinutes", kShortInterval.count())
-        .KV("LongMinutes", std::chrono::duration_cast<std::chrono::minutes>(kLongInterval).count());
+        .KV("LongMinutes", std::chrono::duration_cast<std::chrono::minutes>(kLongInterval).count())
+        .KV("KeepAliveTimeoutMs", _keepAlive.Settings().timeout.count())
+        .KV("KeepAliveCheckMs", _keepAlive.IsEnabled() ? _keepAlive.Settings().checkInterval.count() : 0);
 }
 
 void TimerProcessor::Stop()
@@ -54,6 +75,10 @@ void TimerProcessor::Stop()
     //
     // **객체는 여기서 버리지 않는다.** TIMER 레인이 아직 남은 만기를 처리하며 이 포인터를 읽을 수 있다.
     // 레인이 멈춘 뒤 이 처리기와 함께(소멸자에서) 사라진다.
+    if (_keepAliveTimer)
+    {
+        _keepAliveTimer->Stop();
+    }
     if (_longTimer)
     {
         _longTimer->Stop();
@@ -82,4 +107,31 @@ void TimerProcessor::OnLongTick(const Core::OwnerId& /*owner*/)
     LOG.Info(ELogCategory::General, "1시간 주기 만기")
         .KV("Count", _longTickCount)
         .KV("Bypass", _longTimer ? _longTimer->BypassCount() : 0);
+}
+
+void TimerProcessor::OnKeepAliveTick(const Core::OwnerId& /*owner*/)
+{
+    // 표는 목록을 뜰 때만 잠근다. 판정은 원자값(인증·떠나는 중·마지막 수신)만 읽으므로 낡은 값을 볼 수 있다 --
+    // 그래서 여기서는 후보만 고르고, 그 사람 레인이 넣은 순서대로 같은 판정을 다시 한 뒤에야 끊는다.
+    // 목록을 먼저 지역 변수로 받는다 -- 범위 for 의 초기식에 두면 읽기 잠금이 반복 내내 살 수 있다.
+    const auto now = _keepAlive.Now();
+    const auto players = _playerManager->Snapshot();
+    size_t expired = 0;
+    for (const auto& player : players)
+    {
+        if (!_keepAlive.IsExpired(*player, now))
+        {
+            continue;
+        }
+
+        ++expired;
+        Core::PushMsg<Core::EProducerType::Basic>(
+            EWorldMsg::KeepAliveExpired, Ids().main, Core::OwnerId{player->GetPlayerId().Value()},
+            KeepAliveExpiredBody{.clientSessionId = player->clientSessionId});
+    }
+
+    if (expired > 0)
+    {
+        LOG.Debug(ELogCategory::General, "무패킷 시간 초과 후보").KV("Count", expired).KV("Players", players.size());
+    }
 }

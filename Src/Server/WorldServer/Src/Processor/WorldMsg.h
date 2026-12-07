@@ -59,10 +59,16 @@ enum class EWorldMsg : uint32_t
     LoginFailure,
     LoginSuccess,
 
+    // ── 무패킷 시간 초과 (TIMER 레인 -> BASIC 레인) ───────────────────────────
+    // **owner = playerId.** TIMER 가 훑어 고른 "끊을 후보"를 그 사람 레인으로 넘긴다. 받는 쪽이 같은 판정을 다시 하고
+    // Gateway 에 끊기를 지시한다(BasicProcessor::OnKeepAliveExpired). 본문 KeepAliveExpiredBody.
+    KeepAliveExpired,
+
     // ── TIMER 레인 ────────────────────────────────────────────────────────────
     // 만기 통지. **owner = 고정 상수** -- 만기에는 주인이 없다.
     TimerShortTick,
     TimerLongTick,
+    TimerKeepAliveTick,   // 무패킷 시간 초과 검사(world.cfg keepalive.check_interval_ms 마다)
 
 };
 
@@ -95,4 +101,11 @@ struct LoginSuccessBody final
 struct LoginFailureBody final
 {
     Common::EErrorCode errorCode{};
+};
+
+// `KeepAliveExpired`의 본문. **TIMER 레인 -> BASIC 레인(playerId).** 고를 때 본 접속(clientSessionId)을 싣는다 --
+// 그 사이 같은 계정이 다른 접속으로 다시 들어왔으면 받는 쪽이 새 접속을 끊지 않게 비교한다.
+struct KeepAliveExpiredBody final
+{
+    Core::SessionId clientSessionId{};
 };

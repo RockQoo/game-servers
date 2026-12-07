@@ -18,6 +18,7 @@ namespace
 WorldApp::WorldApp(WorldConfig config)
     : _config(std::move(config))
     , _network(_config.ioThreadCount)
+    , _keepAlive(_config.keepAlive)
     , _dbPool(_config.dbConnectionString)
 {
 }
@@ -63,13 +64,13 @@ void WorldApp::InitProducers()
     ids.login = basicProducer->AddProcessor(std::move(loginOwned));
 
     ids.main = basicProducer->AddProcessor(
-        std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, login, _config.channelCapacity));
+        std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, login, _config.channelCapacity, _keepAlive));
 
     auto* const dbProducer = producerHolder.GetProducer(Core::EProducerType::Db);
     ids.db = dbProducer->AddProcessor(std::make_unique<DbProcessor>(_dbPool, _config.dbMaxAttempts));
 
     auto* const timerProducer = producerHolder.GetProducer(Core::EProducerType::Timer);
-    auto timerOwned = std::make_unique<TimerProcessor>();
+    auto timerOwned = std::make_unique<TimerProcessor>(_playerManager, _keepAlive);
     _timerProcessor = timerOwned.get();
     ids.timer = timerProducer->AddProcessor(std::move(timerOwned));
 }

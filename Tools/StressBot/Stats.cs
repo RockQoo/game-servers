@@ -13,6 +13,7 @@ public static class Stats
     public static long PickupsLost;   // 5초 넘게 결과가 없어 지연 짝에서 버린 줍기(0이 아니면 그 실행의 pickupMs 는 짧게 섞였을 수 있다)
     public static long PacketsIn;
     public static long PacketsOut;
+    public static long PingsSent;       // 보낸 C2WPing 수(로비 3초·존 안 5초)
     public static long BytesIn;         // 서버에서 받은 프레임 크기 합(헤더 포함). 패킷 크기를 바꾼 전·후 비교에 쓴다
     public static long AttackNotifies;  // 받은 Z2CAttackNotify 수(남이 친 것 포함)
     public static long SkillNotifies;   // 받은 Z2CSkillNotify 수(시전 시작·취소·투사체 출발, 남의 것 포함)

@@ -22,4 +22,10 @@ namespace
         const auto sample = W2CLogin{.errorCode = EErrorCode::RequestAborted, .playerId = 2000000014001, .playerName = "가3", .characterClass = ECharacterClass::Knight, .level = LevelInfo{.level = 6, .exp = 600019}};
         Tests::CheckWireBytes(sample, "02000000B1564AA9D10100000400EAB080330106D3270900");
     }
+
+    TEST(ClientWorldBytesTest, C2WPing)
+    {
+        const auto sample = C2WPing{};
+        Tests::CheckWireBytes(sample, "");
+    }
 }

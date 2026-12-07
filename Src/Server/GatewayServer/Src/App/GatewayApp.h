@@ -3,6 +3,7 @@
 #include "Server/Core/Src/Console/ShutdownSignal.h"
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Network/SessionManager.h"
+#include "Server/Core/Src/Timer/RepeatingTimer.h"
 #include "Handler/C2GHandler.h"
 #include "Handler/W2GHandler.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
@@ -31,6 +32,10 @@ private:
     Core::SessionHolder _worldLink;
     C2GHandler _clientHandler;
     W2GHandler _worldLinkHandler;
+
+    // 접속 직후 첫 패킷 시간 초과 검사(client.login_check_interval_ms 마다 C2GHandler::CloseLoginTimeouts). 위 핸들러를 부르므로
+    // 그보다 뒤에 선언해 먼저 소멸(타이머 멈춤)한다. 끈 설정이면 비어 있다.
+    std::unique_ptr<Core::RepeatingTimer> _loginTimeoutTimer;
 
     // **마지막 멤버다.** 가장 먼저 소멸하며 도는 Ctrl+C 콜백을 기다리므로, 콜백이 만지는 위 멤버들이
     // 그동안 살아 있다.

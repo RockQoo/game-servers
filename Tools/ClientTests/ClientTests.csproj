@@ -28,6 +28,7 @@
     <Compile Include="..\..\Src\Client\Scripts\Net\LevelTable.cs" Link="Shared\LevelTable.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\SkillTable.cs" Link="Shared\SkillTable.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\SkillTracking.cs" Link="Shared\SkillTracking.cs" />
+    <Compile Include="..\..\Src\Client\Scripts\Net\PingTimer.cs" Link="Shared\PingTimer.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\SightCounts.cs" Link="Shared\SightCounts.cs" />
     <!-- 생성 파일(원본 Shared/Schema/*.yml, Scripts/codegen.ps1). 와일드카드라 yml 파일이 늘어도 여기는 그대로다. -->
     <Compile Include="..\..\Src\Client\Scripts\Net\Gen\*.cs" Link="Shared\Gen\%(Filename)%(Extension)" />

@@ -34,12 +34,14 @@ namespace Core
     }
 
     Listener::Listener(IoWorker& acceptWorker, IoWorkerPool& sessionWorkers, const std::string& bindAddress,
-                       const uint16_t port, IPacketHandler& handler, const PacketLimits limits, SessionTracker& tracker)
+                       const uint16_t port, IPacketHandler& handler, const PacketLimits limits, SessionTracker& tracker,
+                       const TcpKeepAlive keepAlive)
         : _acceptWorker(acceptWorker)
         , _sessionWorkers(sessionWorkers)
         , _handler(handler)
         , _limits(limits)
         , _tracker(tracker)
+        , _keepAlive(keepAlive)
     {
         sockaddr_in address{};
         address.sin_family = AF_INET;
@@ -180,6 +182,7 @@ namespace Core
         ::setsockopt(acceptSocket, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT,
                      reinterpret_cast<const char*>(&listenSocket), sizeof(listenSocket));
         SetNoDelay(acceptSocket);
+        static_cast<void>(SetKeepAlive(acceptSocket, _keepAlive));
 
         sockaddr* localAddress = nullptr;
         sockaddr* remoteAddress = nullptr;

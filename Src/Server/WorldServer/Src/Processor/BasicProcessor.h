@@ -12,6 +12,7 @@
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Processor/DbProcessor.h"
 #include "Processor/WorldMsg.h"
+#include "World/KeepAlive.h"
 #include "World/PlayerManager.h"
 #include "World/ZoneRegistry.h"
 
@@ -43,8 +44,9 @@ class LoginProcessor;
 class BasicProcessor final : public Core::MessageProcessor
 {
 public:
+    // keepAlive: 무패킷 시간 초과 판정(시계·timeout). App 이 소유하고 TimerProcessor 와 같이 빌려 쓴다.
     BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,
-                   LoginProcessor& loginProcessor, const int32_t channelCapacity);
+                   LoginProcessor& loginProcessor, const int32_t channelCapacity, const KeepAlivePolicy& keepAlive);
 
     [[nodiscard]] std::string_view Name() const override { return "Basic"; }
     void RegistHandler() override;
@@ -68,6 +70,10 @@ private:
     // 로그인 성공. **owner = playerId**라 그 사람의 게임 패킷과 같은 레인이다 -- 적재와
     // 인증은 LoginProcessor가 DB 레인에서 이미 끝냈고, 여기 남는 일은 존 배정뿐이다.
     void OnLoginSuccess(const Core::OwnerId& owner, const LoginSuccessBody& body);
+
+    // 무패킷 시간 초과 후보(TIMER 레인이 고름). **owner = playerId** 라 그 사람의 패킷과 같은 레인에서 판정을 다시 하고,
+    // 아직 그 접속이고 여전히 시간 초과면 Gateway 에 W2GDisconnectClient 를 한 번 보낸다. 정리는 Gateway 가 닫은 뒤 평소 끊김 길이 한다.
+    void OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAliveExpiredBody& body);
 
     // 입장할 존을 정해 콘텐츠를 실어 보낸다. 캐시는 이미 채워져 있다.
     void CompleteLogin(const Common::PlayerId playerId);
@@ -169,6 +175,7 @@ private:
     PlayerManager::RwLocked& _playerManager;
     ZoneRegistry::RwLocked& _zoneRegistry;
     const int32_t _channelCapacity;
+    const KeepAlivePolicy& _keepAlive;
 
     LoginProcessor& _loginProcessor;
 

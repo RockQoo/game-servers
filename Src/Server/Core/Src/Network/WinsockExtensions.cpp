@@ -3,6 +3,9 @@
 
 #include "Server/Core/Src/Base/CoreException.h"
 
+// SIO_KEEPALIVE_VALS·tcp_keepalive. 이 파일에서만 쓰는 Windows 전용 헤더라 pch 에 넣지 않는다.
+#include <mstcpip.h>
+
 namespace Core
 {
     void InitWinsock()
@@ -100,5 +103,28 @@ namespace Core
             // 실패해도 연결은 쓸 수 있다. 지연만 늘 수 있으므로 남기고 넘어간다.
             LOG.Warning(ELogCategory::Network, "TCP_NODELAY 설정 실패").KV("Error", ::WSAGetLastError());
         }
+    }
+
+    bool SetKeepAlive(const SOCKET socket, const TcpKeepAlive& keepAlive)
+    {
+        if (!keepAlive.IsEnabled())
+        {
+            return true;
+        }
+
+        // setsockopt(SO_KEEPALIVE) 만으로는 OS 기본값(2시간 뒤 1초 간격)이라 쓸모가 없다. 시간까지 한 번에 정하는 것이 SIO_KEEPALIVE_VALS 다
+        // (ms 단위, 켜기 포함). 탐침 횟수는 Windows 가 정한다(Vista 부터 10회 고정).
+        tcp_keepalive values{};
+        values.onoff = 1;
+        values.keepalivetime = static_cast<ULONG>(keepAlive.idle.count());
+        values.keepaliveinterval = static_cast<ULONG>(keepAlive.interval.count());
+        DWORD returned = 0;
+        if (::WSAIoctl(socket, SIO_KEEPALIVE_VALS, &values, sizeof(values), nullptr, 0, &returned, nullptr, nullptr) ==
+            SOCKET_ERROR)
+        {
+            LOG.Warning(ELogCategory::Network, "TCP keepalive 설정 실패").KV("Error", ::WSAGetLastError());
+            return false;
+        }
+        return true;
     }
 }
