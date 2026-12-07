@@ -1,10 +1,48 @@
 #include <gtest/gtest.h>
 
+#include <cstdlib>
+#include <new>
 #include <random>
 
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Packet/PacketBuffer.h"
 #include "Server/Core/Src/Packet/PacketFramer.h"
+
+// 할당 실패 주입(재리뷰 3회 C1-01): 이 테스트 실행 파일(PacketTests)의 전역 operator new 를 바꿔, 이 스레드의 다음 할당 하나를
+// std::bad_alloc 으로 실패시킨다. 주입이 없으면 malloc/free 그대로다(다른 테스트·스레드에는 닿지 않는다).
+// new[]·nothrow 판은 기본 구현이 이 operator new 를 부르므로 따로 두지 않는다. 정렬 판(align_val_t)은 손대지 않는다.
+namespace
+{
+    thread_local bool t_failNextAllocation = false;
+
+    void FailNextAllocation() noexcept { t_failNextAllocation = true; }
+    [[nodiscard]] bool AllocationFailurePending() noexcept { return t_failNextAllocation; }
+    void StopFailingAllocations() noexcept { t_failNextAllocation = false; }
+}
+
+void* operator new(const std::size_t size)
+{
+    if (t_failNextAllocation)
+    {
+        t_failNextAllocation = false;
+        throw std::bad_alloc();
+    }
+    if (void* const memory = std::malloc(size == 0 ? 1 : size))
+    {
+        return memory;
+    }
+    throw std::bad_alloc();
+}
+
+void operator delete(void* const memory) noexcept
+{
+    std::free(memory);
+}
+
+void operator delete(void* const memory, std::size_t) noexcept
+{
+    std::free(memory);
+}
 
 namespace
 {
@@ -114,6 +152,27 @@ namespace
         const auto before = frames;
         EXPECT_THROW(Core::AppendFrame(frames, uint16_t{2}, std::vector<byte>(size_t{kLimit} + 1), kLimit), CoreException);
         EXPECT_EQ(frames, before);
+    }
+
+    // 재리뷰 3회 C1-01(2026-12-07, 5df0c25): 할당이 실패해도 out 은 그대로다(강한 보장). 전에는 헤더와 본문을 따로 insert 해서,
+    // 남은 용량에 헤더(6)는 들어가고 본문에서 재할당이 실패하면 헤더만 붙은 반쪽 프레임이 남았다(이어 쓰는 덩어리 전체가 깨진다).
+    // 남은 용량 = 헤더보다 크고 프레임보다 작게 만들어 첫 할당 하나를 실패시킨다(아래 FailNextAllocation, 이 실행 파일의 operator new).
+    TEST(AppendFrameTest, AllocationFailureLeavesTheBufferAlone)
+    {
+        std::vector<byte> frames;
+        frames.reserve(16);
+        const auto prefix = Bytes("abcd");
+        frames.insert(frames.end(), prefix.begin(), prefix.end());
+        ASSERT_GE(frames.capacity(), 4u + PacketHeader::HeaderSize()) << "헤더는 재할당 없이 들어갈 자리";
+        const std::vector<byte> payload(frames.capacity() + 64);
+        const auto before = frames;
+
+        FailNextAllocation();
+        EXPECT_THROW(Core::AppendFrame(frames, uint16_t{2}, payload, kLimit), std::bad_alloc);
+        EXPECT_FALSE(AllocationFailurePending()) << "주입한 실패가 쓰였다";
+        StopFailingAllocations();
+
+        EXPECT_EQ(frames, before) << "반쪽 프레임이 남지 않는다";
     }
 
     // 미리 만든 프레임 덩어리 검사(Session::SendFrames 가 쓴다): 경계가 맞고 본문이 모두 상한 안일 때만 참.

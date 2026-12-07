@@ -221,7 +221,9 @@ ZoneUnitOfWork::CommitBytes ZoneUnitOfWork::MakeCommitBytes(std::vector<Common::
                                                      .tasks = std::move(stream.tasks),
                                                  }));
 
-    // 두 본문을 다 만든 뒤 전체 크기로 한 번 잡고 이어 쓴다 -- 프레임마다 버퍼를 따로 만들어 붙이던 재할당·복사가 없다(재리뷰 2회 C1-03).
+    // 두 본문을 다 만든 뒤 전체 크기로 한 번 잡고 이어 쓴다 -- 없앤 것은 프레임 단계의 재할당·복사뿐이다(재리뷰 2회 C1-03).
+    // 본문은 여전히 세 번 복사된다: 직렬화(ToBytes) → 봉투 앞에 붙이기(WrapPlayerStream·WrapRelay) → 프레임으로 복사(AppendFrame).
+    // 그래서 본문이 1MB 에 가까우면 두 본문과 frames 가 잠깐 같이 살아 본문의 약 4배를 잡는다(재리뷰 3회 C1-03, 줄이는 것은 code-review "나중").
     bytes.frames.reserve(Core::PacketHeader::HeaderSize() * 2 + worldPayload.size() + resultPayload.size());
     Core::AppendFrame(bytes.frames, PacketId::Z2WPlayerStream, worldPayload, maxSendBody);
     Core::AppendFrame(bytes.frames, PacketId::Z2WRelay, resultPayload, maxSendBody);
@@ -230,25 +232,32 @@ ZoneUnitOfWork::CommitBytes ZoneUnitOfWork::MakeCommitBytes(std::vector<Common::
 
 void ZoneUnitOfWork::RunOnCommitted() noexcept
 {
-    for (auto& onCommitted : _onCommitted)
+    // 지금 걸린 것을 지역으로 옮겨(이동이라 할당·예외 없음) 돈다 -- 콜백이 같은 작업 단위에 OnCommitted 를 또 걸면 멤버 vector 에 쌓이고,
+    // 이번 묶음을 다 부른 뒤 다음 바퀴에 이어서 부른다(건 순서 그대로). 멤버를 직접 돌면 그 push_back 이 반복자를 무효화했다(재리뷰 3회 C1-04).
+    // 콜백이 매번 자기를 다시 걸면 끝나지 않는다 -- 그런 콜백은 두지 않는다.
+    while (!_onCommitted.empty())
     {
-        try
+        auto callbacks = std::exchange(_onCommitted, {});
+        for (auto& onCommitted : callbacks)
         {
-            onCommitted();
-        }
-        catch (const std::exception& ex)
-        {
-            LogNoThrow([&] {
-                LOG.Error(ELogCategory::Zone, "OnCommitted 콜백 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다")
-                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
-            });
-        }
-        catch (...)
-        {
-            LogNoThrow([&] {
-                LOG.Error(ELogCategory::Zone, "OnCommitted 콜백 알 수 없는 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다")
-                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
-            });
+            try
+            {
+                onCommitted();
+            }
+            catch (const std::exception& ex)
+            {
+                LogNoThrow([&] {
+                    LOG.Error(ELogCategory::Zone, "OnCommitted 콜백 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다")
+                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
+                });
+            }
+            catch (...)
+            {
+                LogNoThrow([&] {
+                    LOG.Error(ELogCategory::Zone, "OnCommitted 콜백 알 수 없는 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다")
+                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
+                });
+            }
         }
     }
 }

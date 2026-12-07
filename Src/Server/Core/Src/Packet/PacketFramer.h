@@ -16,7 +16,8 @@ namespace Core
     //
     // **AppendFrame 은 out 뒤에 이어 쓴다** -- 프레임 여러 개를 한 덩어리로 보내는 쪽(ZoneUnitOfWork 의 World 스트림 + 클라이언트 결과)이
     // 전체 크기로 한 번 reserve 하고 이어 쓰면 프레임마다 버퍼를 따로 만들어 다시 붙이는 할당·복사가 없다(재리뷰 2회 C1-03).
-    // 상한을 넘으면 out 을 건드리지 않고 던진다.
+    // **어떤 예외든(상한 초과, 할당 실패) out 은 그대로다**(강한 보장) -- 프레임 크기만큼 resize 한 번(실패하면 그대로) 뒤 memcpy 로 채우므로
+    // 헤더만 붙은 반쪽 프레임이 남지 않는다(재리뷰 3회 C1-01, FramingTest AllocationFailureLeavesTheBufferAlone).
     inline void AppendFrame(std::vector<byte>& out, const uint16_t packetId, const std::span<const byte> payload,
                             const uint32_t maxBodySize)
     {
@@ -30,10 +31,13 @@ namespace Core
         header.bodySize = static_cast<uint32_t>(payload.size());
         header.id = packetId;
 
-        std::array<byte, PacketHeader::HeaderSize()> headerBytes{};
-        std::memcpy(headerBytes.data(), &header, headerBytes.size());
-        out.insert(out.end(), headerBytes.begin(), headerBytes.end());
-        out.insert(out.end(), payload.begin(), payload.end());
+        const auto offset = out.size();
+        out.resize(offset + PacketHeader::HeaderSize() + payload.size());
+        std::memcpy(out.data() + offset, &header, PacketHeader::HeaderSize());
+        if (!payload.empty())
+        {
+            std::memcpy(out.data() + offset + PacketHeader::HeaderSize(), payload.data(), payload.size());
+        }
     }
 
     [[nodiscard]] inline std::vector<byte> BuildFrame(const uint16_t packetId,

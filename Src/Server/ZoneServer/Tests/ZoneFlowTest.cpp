@@ -626,6 +626,54 @@ namespace
         EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250);
     }
 
+    // 재리뷰 3회 C1-04(2026-12-07, 5df0c25): 콜백 안에서 같은 작업 단위에 OnCommitted 를 또 걸어도 된다 -- 지금 걸린 것을 다 부른 뒤
+    // 이어서 부른다(건 순서). 전에는 멤버 vector 를 범위 for 로 돌던 중 push_back 이 재할당해 반복자가 무효화됐다(정의되지 않은 동작).
+    TEST_F(ZoneFlowTest, OnCommittedRegisteredInsideACallbackRunsAfterTheCurrentOnes)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        std::vector<int> calls;
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            unitOfWork.OnCommitted([&calls, &unitOfWork] {
+                calls.push_back(1);
+                unitOfWork.OnCommitted([&calls, &unitOfWork] {
+                    calls.push_back(3);
+                    unitOfWork.OnCommitted([&calls] { calls.push_back(4); });
+                });
+            });
+            unitOfWork.OnCommitted([&calls] { calls.push_back(2); });
+        }
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(calls, (std::vector<int>{1, 2, 3, 4}));
+        ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
+    }
+
+    // 재리뷰 3회 C1-06(2026-12-07, 5df0c25): 태스크가 하나도 없는 성공 작업 단위(조회만 한 요청 등)도 OnCommitted 를 부른다 --
+    // 보낼 것이 없어 일찍 끝나는 길(IsEmpty)이 콜백보다 뒤에 있어야 한다. 보낼 것도 없다.
+    TEST_F(ZoneFlowTest, OnCommittedRunsForASuccessfulUnitOfWorkWithoutTasks)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _timeline.clear();
+
+        int calls = 0;
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
+            unitOfWork.OnCommitted([&calls] { ++calls; });
+        }
+        ASSERT_NO_FATAL_FAILURE(Drain());
+
+        EXPECT_EQ(calls, 1);
+        EXPECT_TRUE(_timeline.empty()) << "바꾼 것이 없어 보낼 것도 없다";
+    }
+
     // ── 2. 처치 즉시 지급(Docs/farming.html)──────────────────────────────────────
     // TICK 이 모은 처치 룻(Zone::TakeKillLoots)을 제품의 BASIC 처리기에 EZoneMsg::KillLoot 로 넣는다(TickProcessor 가 하는 일).
     // 처치자 BASIC 이 줍기와 같은 길(PlayerLoot::TakeLoot)로 넣고, 룻 하나 = UoW 하나 = World 스트림 하나다(리뷰 R2·C1-02).
@@ -997,6 +1045,33 @@ namespace
         ASSERT_EQ(MailCount(*player), 2u);
         TickAt(*player, kNowUt);
         EXPECT_EQ(MailCount(*player), 1u) << "미루기가 풀려 같은 초의 다음 틱이 바로 지운다";
+    }
+
+    // 재리뷰 3회 C1-06(2026-12-07, 5df0c25): World 링크가 끊긴 플레이어의 우편 만료 -- 보낼 곳이 없어도 성공이고(존 메모리에서 지움),
+    // 성공에 묶인 정리(OnCommitted = 미루기 풀기)도 한다. 누가 콜백을 "보낼 곳 있음" 확인 뒤로 옮기면 미루기가 남아 이 TC 가 깨진다.
+    TEST_F(ZoneFlowMailExpireTest, ExpiryWithoutAWorldLinkStillClearsTheRetry)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        _worldLink.Set(nullptr);   // 링크가 끊겼다
+        _timeline.clear();
+
+        TickAt(*player, kNowUt);
+        EXPECT_EQ(MailCount(*player), 1u) << "만료 둘을 지웠다(보낼 곳이 없어도 성공)";
+
+        // 같은 초에 만료된 우편을 하나 더 넣는다.
+        {
+            ZoneUnitOfWork unitOfWork(player.get());
+            ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Mail(0, kExpiredUt), ZoneLimits{}.maxMailCount, unitOfWork), EErrorCode::Success);
+        }
+        ASSERT_EQ(MailCount(*player), 2u);
+        TickAt(*player, kNowUt);
+        EXPECT_EQ(MailCount(*player), 1u) << "미루기가 풀려 같은 초의 다음 틱이 바로 지운다";
+
+        _worldLink.Set(_worldSession);
+        ASSERT_NO_FATAL_FAILURE(Drain());
+        EXPECT_TRUE(_timeline.empty()) << "링크가 없어 아무것도 나가지 않았다";
     }
 
     // 3차 리뷰 C1-02: 실패해 되돌린 우편은 다음 틱에도 만료라, 그대로면 50ms 틱마다 같은 실패를 되풀이한다. 실패하면 다시 시도를 1·2·4초... 뒤로 미루고,
