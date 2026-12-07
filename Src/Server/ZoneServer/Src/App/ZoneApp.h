@@ -8,6 +8,7 @@
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
+#include "Server/Core/Src/Metrics/PerfReporter.h"
 
 namespace Core
 {
@@ -58,6 +59,8 @@ private:
     // 소유권은 TIMER 레인에 있고 여기 남는 것은 포인터뿐이다. 타이머를 걸고 끄는 데 쓴다.
     TimerProcessor* _timerProcessor{nullptr};
 
+    // 부하 지표(intervals.perf_ms 를 켰을 때만). 아래 타이머가 부르므로 그보다 앞에 선언해 늦게 소멸한다.
+    std::unique_ptr<Core::PerfReporter> _perfReporter;
     std::unique_ptr<Core::RepeatingTimer> _statsTimer;
 
     // 종료 요청. Stop() 은 시그널 핸들러(OS 가 만든 스레드)에서 불리고 Run() 이 이것을 기다린다 -- 네트워크를

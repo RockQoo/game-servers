@@ -5,10 +5,12 @@
 #include "Server/Core/Src/Packet/PacketFramer.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 
-BroadcastProcessor::BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink, const uint32_t maxSendBody)
+BroadcastProcessor::BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink, const uint32_t maxSendBody,
+                                       ZonePerf& perf)
     : _zoneId(zoneId)
     , _maxSendBody(maxSendBody)
     , _worldLink(worldLink)
+    , _perf(perf)
 {
 }
 
@@ -20,6 +22,7 @@ void BroadcastProcessor::RegistHandler()
 
 void BroadcastProcessor::OnFanout(const Core::OwnerId& /*owner*/, const FanoutBody& body)
 {
+    const auto outboxBefore = _outbox.size();
     for (const auto clientSessionId : body.targets)
     {
         // 대상마다 봉투가 다르므로(받는 사람이 다르다) 프레임도 대상 수만큼 만들어진다.
@@ -43,6 +46,7 @@ void BroadcastProcessor::OnFanout(const Core::OwnerId& /*owner*/, const FanoutBo
             return;
         }
     }
+    _perf.AddFanout(body.targets.size(), _outbox.size() - outboxBefore);
 
     if (_outbox.size() >= kFlushThresholdBytes)
     {

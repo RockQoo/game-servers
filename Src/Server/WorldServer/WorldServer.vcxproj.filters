@@ -88,6 +88,9 @@
     <ClInclude Include="Src\App\WorldConfig.h">
       <Filter>App</Filter>
     </ClInclude>
+    <ClInclude Include="Src\App\WorldPerf.h">
+      <Filter>App</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Cli\DbCheck.h">
       <Filter>Cli</Filter>
     </ClInclude>

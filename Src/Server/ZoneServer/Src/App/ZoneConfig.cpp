@@ -36,6 +36,8 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
         file.GetMilliseconds("intervals.fanout_flush_ms", config.fanoutFlushInterval);
     config.statsDumpInterval =
         file.GetMilliseconds("intervals.stats_dump_ms", config.statsDumpInterval);
+    config.perfInterval = std::chrono::milliseconds{file.GetInt64("intervals.perf_ms", config.perfInterval.count(), 0, 60'000)};
+    config.countAllocs = file.GetInt64("perf.count_allocs", config.countAllocs ? 1 : 0, 0, 1) != 0;
     config.farMoveTicks = static_cast<uint32_t>(std::clamp(
         file.GetSize("intervals.far_move_ticks", config.farMoveTicks), size_t{1}, size_t{100}));
 

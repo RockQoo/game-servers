@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "App/WorldApp.h"
+#include "App/WorldPerf.h"
 
 #include "Processor/BasicProcessor.h"
 #include "Processor/DbProcessor.h"
@@ -77,6 +78,11 @@ void WorldApp::InitProducers()
 
 void WorldApp::Run()
 {
+    // 부하 지표는 레인·연결보다 먼저 켠다(할당 계수기가 처음부터 센다).
+    const bool perfEnabled = _config.perfInterval > std::chrono::milliseconds::zero();
+    Core::AllocCounters::Instance().SetEnabled(perfEnabled && _config.countAllocs);
+    WorldPerf::Instance().SetEnabled(perfEnabled);
+
     InitProducers();
     Core::ProducerHolder::Instance().Start();
 
@@ -95,7 +101,21 @@ void WorldApp::Run()
     // 레인 적체와 송신 적체를 나란히 남긴다. **부하에서 "어디가 밀렸나"를 판정할 유일한
     // 수단**이라 켜 둔다 -- 처리량 수치만 보면 느리다는 것까지만 알 수 있다.
     // 설정의 0 은 "끈다"이므로 타이머를 아예 만들지 않는다(RepeatingTimer 는 0 주기를 거절한다).
-    if (_config.statsDumpInterval > std::chrono::milliseconds::zero())
+    //
+    // 부하 지표(intervals.perf_ms)를 켜면 10초 통계 대신 그것만 띄운다 -- 둘이 같은 히스토그램·송신 최고치를 비우며 읽는다.
+    if (perfEnabled)
+    {
+        _perfReporter = std::make_unique<Core::PerfReporter>();
+        _statsTimer = std::make_unique<Core::RepeatingTimer>();
+        _statsTimer->Start(_config.perfInterval, [this]
+        {
+            _perfReporter->Log();
+            Core::ProducerHolder::Instance().LogPerf(_config.perfInterval);
+            _network.LogPerf();
+            WorldPerf::Instance().LogAndReset();
+        });
+    }
+    else if (_config.statsDumpInterval > std::chrono::milliseconds::zero())
     {
         _statsTimer = std::make_unique<Core::RepeatingTimer>();
         _statsTimer->Start(_config.statsDumpInterval, [this]
@@ -112,7 +132,8 @@ void WorldApp::Run()
         .KV("IoThreads", _config.ioThreadCount)
         .KV("BasicLanes", _config.basicThreadCount)
         .KV("DbLanes", _config.dbThreadCount)
-        .KV("TimerLanes", kTimerLaneCount);
+        .KV("TimerLanes", kTimerLaneCount)
+        .KV("PerfMs", _config.perfInterval.count());
 
     _network.Join();
 

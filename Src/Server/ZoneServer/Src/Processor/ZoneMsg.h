@@ -101,6 +101,8 @@ struct ZoneTickBody final
 {
     float deltaSeconds{};
     int64_t nowUt{};
+    // 타이머가 이 틱을 넣은 시각. 틱이 시작할 때 빼면 박자보다 얼마나 늦었나(부하 지표 LagMs)다. 비어 있으면 재지 않는다(테스트).
+    std::chrono::steady_clock::time_point scheduledAt{};
 };
 
 // `Fanout`의 본문. 대상 목록은 **보내는 쪽이 이미 걸러낸 사본**이라 받는 쪽은 로스터를

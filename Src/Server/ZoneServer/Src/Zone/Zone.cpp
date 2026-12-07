@@ -10,6 +10,7 @@
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Core/Src/Base/RUID.h"
+#include "Server/Core/Src/Metrics/AllocCounters.h"
 
 namespace
 {
@@ -86,7 +87,21 @@ Zone::Zone(const ZoneDef& def, Core::SessionHolder& worldLink)
 
 void Zone::Tick(const UnitTickContext& context)
 {
+    // 단계별 시간(부하 지표가 켜졌을 때만 잰다). 앞 표시부터 지금까지를 그 단계에 더한다.
+    const bool timed = _perf.IsEnabled();
+    auto mark = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    const auto lap = [&](const ZonePerf::EPhase phase)
+    {
+        if (timed)
+        {
+            const auto now = std::chrono::steady_clock::now();
+            _perf.AddPhase(phase, now - mark);
+            mark = now;
+        }
+    };
+
     _unitContainer.Tick(context);
+    lap(ZonePerf::EPhase::Units);
 
     // 옆 존 사람이 이 존 유닛(그쪽에선 고스트)에게 한 타격. 조각의 나머지(상태·통지)는 시야 갱신 때 반영하지만 타격은 지금
     // 꺼내 바로 아래 Resolve 에서 깎는다 -- 시야 갱신(Resolve 뒤)에서 넣으면 한 틱(50ms)을 더 기다린다.
@@ -103,6 +118,7 @@ void Zone::Tick(const UnitTickContext& context)
 
     // 전투 2단계. 병렬 틱이 끝난 뒤 이 스레드 하나만 HP 를 깎는다. 이번 틱에 몬스터가 판정한 적중도 여기서 바로 들어간다.
     _combat.Resolve(context.now);
+    lap(ZonePerf::EPhase::Resolve);
 
     // pack 의 부름을 넣는다. 다음 틱에 대상이 없는 몬스터는 이 대상을 쫓는다. Resolve 뒤라 같은 틱에 맞은 몬스터는
     // 이미 어그로가 있어 부름을 받지 않는다(때린 사람이 먼저).
@@ -113,18 +129,26 @@ void Zone::Tick(const UnitTickContext& context)
 
     // 시간이 지난 바닥 룻을 치운다. 이번 틱에 죽은 몬스터의 룻은 방금 떨어졌으므로 남는다.
     _loots.Tick(context.now);
+    lap(ZonePerf::EPhase::Spawn);
 
     // 순회가 끝난 **뒤에** 확정한다 -- 이 줄이 위로 올라가면 병렬 순회 중에 대상 목록이
     // 바뀌고, 그 순간 raw 포인터가 매달린다.
     const auto changes = _unitContainer.OnEndTick();
+    lap(ZonePerf::EPhase::EndTick);
 
     // 시야는 위치가 이번 틱 값으로 확정된 뒤에 맞춘다. 격자를 쓰는 곳은 여기 하나다.
     UpdateAoi(changes);
+    lap(ZonePerf::EPhase::Aoi);
 
     // 시야가 이번 틱 값으로 맞은 뒤, 경계 띠의 상태를 옆 존으로 올린다.
     if (_ghostEnabled)
     {
         SendGhostSync();
+    }
+    lap(ZonePerf::EPhase::Ghost);
+    if (timed && _tickCount % kPerfCountTicks == 0)
+    {
+        StorePerfCounts();
     }
     if (_tickCount % kBoundaryHitLogTicks == kBoundaryHitLogTicks - 1)
     {
@@ -132,6 +156,24 @@ void Zone::Tick(const UnitTickContext& context)
         LogCasts();
     }
     ++_tickCount;
+}
+
+void Zone::StorePerfCounts()
+{
+    uint32_t players = 0;
+    uint32_t monsters = 0;
+    uint32_t loots = 0;
+    _unitContainer.ForEachReadied([&](const Unit& unit)
+    {
+        switch (unit.GetType())
+        {
+        case Unit::EType::Player:  ++players; break;
+        case Unit::EType::Monster: ++monsters; break;
+        case Unit::EType::Loot:    ++loots; break;
+        case Unit::EType::Ghost:   break;
+        }
+    });
+    _perf.StoreCounts(players, monsters, loots, static_cast<uint32_t>(_ghosts.size()));
 }
 
 void Zone::LogBoundaryHits()
@@ -221,6 +263,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     };
     std::unordered_map<Core::SessionId, Batch> batches;
     const bool farTick = _tickCount % _farMoveTicks == 0;
+    ZonePerf::MoveCounts moveCounts;   // 부하 지표(켰을 때만 넘긴다). 세는 것은 지역 변수 더하기라 꺼져도 거의 공짜다
 
     // 받는 쪽이 사람이고 존 이동 중이 아닐 때만 모은다(이동 중인 사람은 새 존이 시야를 다시 채운다).
     // 고스트는 사람이 아니므로(종류가 Ghost) 받지 않는다.
@@ -450,6 +493,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             if (moved || farMoved)
             {
                 const Common::UnitMove entry{unit.GetUnitId(), position};
+                uint64_t recipients = 0;
                 aoi->ForEachVisible(unit.GetUnitId(), [&](const Unit& observer, const AoiGrid::ERange range)
                 {
                     if (!(range == AoiGrid::ERange::Near ? moved : farMoved))
@@ -459,8 +503,20 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     if (const auto session = receiverOf(observer))
                     {
                         batches[*session].moves.push_back(entry);
+                        ++recipients;
                     }
                 });
+                // 부하 지표: 이동 한 건이 몇 명에게 갔나(고스트는 이 존 유닛이 아니라 세지 않는다).
+                if (unit.GetType() != Unit::EType::Ghost)
+                {
+                    ++moveCounts.units;
+                    moveCounts.recipients += recipients;
+                    if (unit.IsPlayer())
+                    {
+                        ++moveCounts.players;
+                        moveCounts.playerRecipients += recipients;
+                    }
+                }
             }
         };
 
@@ -469,6 +525,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         {
             updatePosition(*entry.unit);
         }
+    }
+    if (_perf.IsEnabled())
+    {
+        _perf.AddMoves(moveCounts);
     }
 
     for (auto& [session, batch] : batches)
@@ -671,6 +731,8 @@ namespace
 {
     [[nodiscard]] std::vector<Core::SessionId> ReceiversOf(const std::vector<Unit::SPtr>& units)
     {
+        // 부하 지표(켰을 때만): 격자가 돌려준 주변 목록 하나 + 받는 사람 목록 하나.
+        Core::CountAlloc(Core::EAllocSite::Fanout, 2);
         return units
             | std::views::filter([](const auto& unit) { return unit->IsPlayer() && !unit->IsCrossingZone(); })
             | std::views::transform([](const auto& unit) { return unit->GetClientSessionId(); })
@@ -806,6 +868,8 @@ void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
 void Zone::FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId innerPacketId,
                     std::vector<byte>&& payload) const
 {
+    // 부하 지표(켰을 때만): 대상 목록 하나 + 본문 하나가 BROADCAST 레인으로 간다(레인 메시지는 PushMsg 가 따로 센다).
+    Core::CountAlloc(Core::EAllocSite::Fanout, 2);
     if (_fanoutObserver)
     {
         _fanoutObserver(targets, innerPacketId, payload);

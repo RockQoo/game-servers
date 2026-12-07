@@ -19,6 +19,7 @@ public sealed class GameLink : IDisposable
     private TcpClient? client_;
     private NetworkStream? stream_;
     private volatile string? closedReason_;
+    private TaskCompletionSource? waiter_;   // WaitForPacketAsync 가 기다리는 중이면 있음(부하 봇 로그인 측정만 쓴다)
 
     /// <summary>연결이 끊긴 이유. 살아 있으면 null.</summary>
     public string? ClosedReason => closedReason_;
@@ -49,6 +50,31 @@ public sealed class GameLink : IDisposable
     }
 
     public bool TryDequeue(out InboundPacket packet) => inbound_.TryDequeue(out packet);
+
+    /// <summary>
+    /// 받은 패킷이 큐에 있거나 들어올 때까지(또는 timeout) 기다린다. 주기로 꺼내는 화면·봇은 쓰지 않는다 -- 부하 봇 로그인 측정이
+    /// 응답을 Task.Delay 주기(약 15ms) 없이 바로 보려고 쓴다. 한 번에 한 곳만 기다린다.
+    /// </summary>
+    public async Task WaitForPacketAsync(TimeSpan timeout)
+    {
+        if (!inbound_.IsEmpty || closedReason_ is not null)
+        {
+            return;
+        }
+
+        var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref waiter_, waiter);
+        if (!inbound_.IsEmpty || closedReason_ is not null)   // 걸어 두는 사이에 들어온 것
+        {
+            Interlocked.Exchange(ref waiter_, null);
+            return;
+        }
+
+        await Task.WhenAny(waiter.Task, Task.Delay(timeout)).ConfigureAwait(false);
+        Interlocked.CompareExchange(ref waiter_, null, waiter);
+    }
+
+    private void WakeWaiter() => Interlocked.Exchange(ref waiter_, null)?.TrySetResult();
 
     /// <summary>보낸다. 본문이 64KB 를 넘으면 보내지 않는다(보냈다면 Gateway 가 연결을 끊는다).</summary>
     public void Send(PacketId id, byte[] body)
@@ -98,14 +124,21 @@ public sealed class GameLink : IDisposable
                 if (read <= 0)
                 {
                     closedReason_ ??= "서버가 연결을 닫았습니다";
+                    WakeWaiter();
                     return;
                 }
 
                 reader.Commit(read);
+                var receivedAt = System.Diagnostics.Stopwatch.GetTimestamp();
                 FrameReadResult result;
                 while ((result = reader.TryRead(out var packet)) == FrameReadResult.Packet)
                 {
-                    inbound_.Enqueue(packet);
+                    inbound_.Enqueue(packet with { ReceivedAt = receivedAt });
+                }
+
+                if (Volatile.Read(ref waiter_) is not null)
+                {
+                    WakeWaiter();
                 }
 
                 if (result == FrameReadResult.TooLarge)
@@ -123,6 +156,24 @@ public sealed class GameLink : IDisposable
         {
             closedReason_ ??= $"받기 실패: {ex.Message}";
         }
+    }
+
+    /// <summary>
+    /// RST 로 바로 닫는다(linger 0). 부하 봇 로그인 측정만 쓴다 -- 접속·닫기를 초당 수백 번 되풀이하면 먼저 닫는 쪽(봇)에 TIME_WAIT 가 쌓여
+    /// 임시 포트가 바닥난다("각 소켓 주소는 하나만 사용할 수 있습니다"). 서버에는 평소 끊김과 같은 길(받기 실패 → 닫기)로 간다.
+    /// </summary>
+    public void Abort()
+    {
+        try
+        {
+            // Close(0) = 기다리지 않고 RST(문서: timeout 0 이면 abortive). LingerState 만 세우고 Dispose 하면 TIME_WAIT 가 그대로 남았다.
+            client_?.Client.Close(0);
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+        {
+        }
+
+        Dispose();
     }
 
     public void Dispose()

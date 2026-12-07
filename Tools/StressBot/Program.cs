@@ -17,6 +17,11 @@ using StressBot;
 // 같은 계정: 서버가 306(같은 계정의 앞선 접속이 남음 -- 서버가 그 접속을 끊는다)으로 답하면 0.5초 뒤 같은 연결로 다시 로그인한다(Net/LoginRetry.cs,
 // 상한 10번·10초, 집계 loginRetries). 그래서 같은 --prefix 로 두 번 겹쳐 돌리면 뒤 실행이 앞 실행 봇들을 밀어내고 들어간다(앞 실행은 drop 으로 실패).
 // 다른 로그인 오류나 상한을 넘으면 그 봇은 연결을 닫는다(끊김 이유 "login error N").
+//
+// 측정 모드(--mode, 기본 wander = 위 돌아다니기). 결과 모으기는 Scripts/perf.ps1 이 한다.
+//   gather   전원이 한 점(--gather=x,y, 기본 첫 존 가운데)에 모여 1초마다 이동, 2초마다 보낸 시각을 실은 채팅 -- 받는 봇이 chatMs(P50/P99)를 잰다
+//   handoff  전원이 첫 존과 오른쪽 존의 경계를 --handoff-every 초(기본 5)마다 같이 넘는다 -- handoffMs(경계 넘는 이동 → 새 존 입장 통지)
+//   login    계정 --bots 개를 먼저 만들고, 동시 --login-concurrency 개(기본 4)가 접속·로그인·닫기를 되풀이 -- 초당 로그인 수와 loginMs
 var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
@@ -39,7 +44,27 @@ catch (InvalidDataException ex)
     Console.Error.WriteLine($"[stress] 데이터 테이블 오류: {ex.Message}");
     return 1;
 }
-Console.WriteLine($"[stress] 서버 {options.Server}, 봇 {options.Bots}개, {options.Duration}초, 접두사 {options.Prefix}, 초당 접속 {options.RampPerSecond}, 기술 {options.Skills}");
+
+// --gather 를 비웠으면 첫 존 가운데(존 표를 읽은 뒤라야 안다).
+if (float.IsNaN(options.GatherAt.X))
+{
+    options = options with { GatherAt = GameClient.Net.ZoneLayout.CenterOf(GameClient.Net.ZoneLayout.Ids[0]) };
+}
+Console.WriteLine($"[stress] 서버 {options.Server}, 모드 {options.Mode}, 봇 {options.Bots}개, {options.Duration}초, 접두사 {options.Prefix}, 초당 접속 {options.RampPerSecond}, 기술 {options.Skills}");
+if (options.Mode == "login")
+{
+    return await LoginBench.RunAsync(options).ConfigureAwait(false);
+}
+
+if (options.Mode == "gather")
+{
+    Console.WriteLine($"[stress] gather 지점 ({options.GatherAt.X:F0},{options.GatherAt.Y:F0}) 존 {GameClient.Net.ZoneLayout.ZoneIdOf(options.GatherAt.X, options.GatherAt.Y)}");
+}
+else if (options.Mode == "handoff")
+{
+    var (west, east, boundaryX, _) = Bot.HandoffBoundary();
+    Console.WriteLine($"[stress] handoff 경계 x={boundaryX:F0} (존 {west} <-> 존 {east}), {options.HandoffEvery}초마다 방향을 바꾼다");
+}
 
 // 끝낼 때는 두 단계다: 새 요청을 멈추고(stopActing) 2초 동안 남은 결과를 받은 뒤 연결을 닫는다(stop).
 using var stopActing = new CancellationTokenSource(TimeSpan.FromSeconds(options.Duration));
@@ -90,6 +115,14 @@ var levels = levelBots.GroupBy(bot => bot.Level.Level).OrderBy(group => group.Ke
 Console.WriteLine($"[stress] 레벨 -- 레벨 합 {levelBots.Sum(bot => bot.Level.Level)}, 경험치 합 {levelBots.Sum(bot => (long)bot.Level.Exp)}(봇 {levelBots.Count}명), " +
                   $"레벨:명 {string.Join(",", levels)}, 경험치 태스크 {Stats.ExpGrants}, 레벨 업 {Stats.LevelUps}");
 Console.WriteLine($"[stress] DB 확인: Tools/StressBot/check-db.ps1 -Prefix {options.Prefix}");
+if (options.Mode == "gather")
+{
+    Console.WriteLine($"[stress] gather 받는 쪽 채팅 지연 chatMs {Stats.ChatLatency.Total()} (보낸 채팅 {Stats.Chats}, 받은 남의 채팅 {Stats.StampedChatsIn})");
+}
+else if (options.Mode == "handoff")
+{
+    Console.WriteLine($"[stress] handoff 존 이동 지연 handoffMs {Stats.HandoffLatency.Total()} (존 이동 {Stats.Handoffs})");
+}
 
 // 시험 중에 서버가 끊은 연결도 실패다(끝낼 때 봇이 스스로 닫는 것은 세지 않는다).
 var failed = Stats.Entered < options.Bots || maxSilent > options.StallSeconds || Stats.Disconnected > 0;
@@ -109,8 +142,14 @@ static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, C
             Stats.MaxSilentSeconds = Math.Max(Stats.MaxSilentSeconds, bots.Max(bot => bot.SilentSeconds));
             // 봇은 0.1초마다 받은 것을 꺼내므로 이 값은 0.1초 단위로 뭉툭하다(평균 100 근처가 정상). 레인이 멈추면 크게 뛴다.
             var (avgMs, maxMs, count) = Stats.TakePickupLatency();
+            var measured = options.Mode switch
+            {
+                "gather" => $" chatMs {Stats.ChatLatency.Take()}",
+                "handoff" => $" handoffMs {Stats.HandoffLatency.Take()}",
+                _ => "",
+            };
             Console.WriteLine($"[stress] {clock.Elapsed.TotalSeconds,4:F0}s {Line(bots, options)} " +
-                              $"pickupMs={avgMs:F1}/{maxMs:F0}(n={count})");
+                              $"pickupMs={avgMs:F1}/{maxMs:F0}(n={count}){measured}");
             if (stalled.Count > 0)
             {
                 Console.WriteLine($"[stress] STALL 봇 {stalled.Count}개가 {options.StallSeconds}초 넘게 이동 확인을 못 받았다 " +
@@ -140,7 +179,7 @@ namespace StressBot
     public sealed record Options(
         string Server, int Bots, int Duration, string Prefix, string Password, double RampPerSecond,
         double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir, string Skills,
-        int IdleBots, bool Ping)
+        int IdleBots, bool Ping, string Mode, (float X, float Y) GatherAt, double HandoffEvery, int LoginConcurrency)
     {
         public static Options Parse(string[] args)
         {
@@ -163,7 +202,28 @@ namespace StressBot
                 // all = 직업 기술 셋 다(시전 중엔 서서 기다린다), basic = 기본 공격(첫 기술)만 -- 통지 형식 변화와 새 행동의 비용을 나눠 잰다.
                 Value("skills", "all") is "basic" ? "basic" : "all",
                 int.Parse(Value("idle", "0")),
-                !args.Contains("--no-ping"));
+                !args.Contains("--no-ping"),
+                ParseMode(Value("mode", "wander")),
+                ParseGather(Value("gather", "")),
+                double.Parse(Value("handoff-every", "5")),
+                int.Parse(Value("login-concurrency", "4")));
+        }
+
+        private static string ParseMode(string mode) => mode is "wander" or "gather" or "handoff" or "login"
+            ? mode
+            : throw new ArgumentException($"--mode={mode} 은 모른다(wander, gather, handoff, login)");
+
+        // "x,y". 비우면 NaN -- 존 표를 읽은 뒤 첫 존 가운데로 채운다(Program 위쪽).
+        private static (float X, float Y) ParseGather(string text)
+        {
+            if (text.Length == 0)
+            {
+                return (float.NaN, float.NaN);
+            }
+
+            var parts = text.Split(',');
+            return (float.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture),
+                    float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
         }
 
         // 저장소 Shared/Data/. 지금 폴더나 실행 파일 폴더에서 위로 올라가며 찾는다(dotnet run 은 저장소 뿌리에서, exe 는 .out/bin 아래에서 뜬다).

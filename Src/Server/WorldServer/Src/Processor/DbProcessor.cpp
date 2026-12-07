@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Processor/DbProcessor.h"
+#include "App/WorldPerf.h"
 
 #include "Processor/ProcessorIds.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
@@ -40,6 +41,7 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
 {
     Core::DbResult dbResult;
     bool succeeded = true;
+    const auto startedAt = std::chrono::steady_clock::now();
 
     try
     {
@@ -110,6 +112,9 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
             .KV("OwnerId", owner.value)
             .KV("Message", ex.what());
     }
+
+    // 부하 지표(켰을 때만): 다시 시도까지 포함한 실행 시간(콜백은 빼고).
+    WorldPerf::Instance().AddDbExecute(std::chrono::steady_clock::now() - startedAt, body.commands.size(), body.useTransaction, succeeded);
 
     if (body.callback)
     {

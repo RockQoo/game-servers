@@ -4,6 +4,7 @@
 #include "Server/Core/Src/Network/IoWorkerPool.h"
 #include "Server/Core/Src/Network/Listener.h"
 #include "Server/Core/Src/Network/SessionTracker.h"
+#include "Server/Core/Src/Network/TrafficStats.h"
 
 namespace Core
 {
@@ -57,7 +58,14 @@ namespace Core
         // 최고치는 읽으면서 리셋되므로 덤프 주기마다 한 번만 부른다.
         void LogStats() const;
 
+        // 부하 측정용 지표 한 줄(intervals.perf_ms, 기본 꺼짐): 송신 적체(SendStats -- 최고치를 비우며 읽으므로 LogStats 와 같이
+        // 돌리지 않는다)와 지난번 부른 뒤로 흘러간 양(TrafficStats 차이). 프로세스 전체 합이다. 지표 타이머 하나에서만 부른다.
+        void LogPerf();
+
     private:
+        // LogPerf 가 차이를 내려고 들고 있는 앞 누적값.
+        TrafficStats::Totals _lastTraffic{TrafficStats::Instance().Read()};
+
         // 맨 앞에 둔다: Listener/Connector 가 참조로 들고 있으므로 그들보다 늦게 해제돼야 한다.
         SessionTracker _sessionTracker;
 

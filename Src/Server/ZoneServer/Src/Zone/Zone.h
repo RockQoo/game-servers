@@ -6,6 +6,7 @@
 #include "Zone/CombatResolver.h"
 #include "Zone/LootSpawner.h"
 #include "Zone/MonsterSpawner.h"
+#include "Zone/ZonePerf.h"
 
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Common/Src/ErrorCode.h"
@@ -231,6 +232,9 @@ public:
     // 경계 타격 집계를 로그로 남기는 주기(10초). 0 이 아닌 값이 있을 때만 남긴다.
     static constexpr uint64_t kBoundaryHitLogTicks = 200;
 
+    // 부하 지표가 켜졌을 때 유닛 수를 세는 주기(20틱 = 1초).
+    static constexpr uint64_t kPerfCountTicks = 20;
+
     // 지금 보이는 유닛 전부를 그 사람에게 다시 보낸다. 존 이동이 되돌아와 클라이언트가 시야를 비웠을 때.
     void SendFullView(const Unit& viewer) const;
 
@@ -296,6 +300,9 @@ public:
     // pack 몬스터의 부름. **병렬 틱 중에 여러 스레드가 부른다** -- 받는 몬스터의 AI 칸을 여기서 잠그면 서로 부르는 두 마리가
     // 교착하므로 모아만 두고, 틱이 끝난 뒤 TICK 레인 한 스레드가 넣는다(ApplyAssists, Tick 안).
     void RequestAssist(const Common::UnitId helper, const Common::UnitId target);
+
+    // 부하 지표(zone.cfg intervals.perf_ms). TICK·BROADCAST 레인이 더하고 지표 타이머가 읽는다(ZonePerf 주석).
+    [[nodiscard]] ZonePerf& Perf() noexcept { return _perf; }
 
 private:
     // 틱이 끝난 뒤(TICK 레인 하나) 격자를 고치고, 보이기 시작한/그친 짝을 사람마다 한 통씩 모아 보낸다.
@@ -391,4 +398,7 @@ private:
     std::vector<KillLoot> _killLoots;
     uint64_t _killLootOffered{};
     uint64_t _killExpOffered{};   // 경험치를 실어 넘긴 처치 수(10초 로그 KillExpOffered). TICK 만
+
+    ZonePerf _perf;
+    void StorePerfCounts();   // 지표가 켜졌을 때 kPerfCountTicks 마다 유닛 수를 센다(TICK)
 };

@@ -4,6 +4,7 @@
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Task/ITask.h"
 #include "Server/Core/Src/Task/PairedTask.h"
+#include "Server/Core/Src/Metrics/AllocCounters.h"
 
 namespace Core
 {
@@ -45,6 +46,7 @@ namespace Core
             requires IsPairedTask<TTask>
         TTask& AddTask(typename TTask::ValueType next, typename TTask::ValueType prev)
         {
+            CountAlloc(EAllocSite::UnitOfWork);   // 부하 지표(켰을 때만): 태스크 기록 하나
             auto task = std::make_unique<TTask>(std::move(next), std::move(prev));
             TTask& ref = *task;
             _tasks.push_back(std::move(task));

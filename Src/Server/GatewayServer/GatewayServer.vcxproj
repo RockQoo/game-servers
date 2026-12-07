@@ -121,6 +121,7 @@ copy /Y "$(SrcRoot)Server\Config\gateway.cfg" "$(OutDir)config\gateway.cfg"</Com
     <ClInclude Include="Src\Handler\W2GHandler.h" />
     <ClInclude Include="Src\App\GatewayApp.h" />
     <ClInclude Include="Src\App\GatewayConfig.h" />
+    <ClInclude Include="Src\App\GatewayPerf.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\pch.cpp">

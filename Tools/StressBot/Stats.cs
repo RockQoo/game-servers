@@ -40,6 +40,11 @@ public static class Stats
     public static long ReflectsUsed;   // 반사 처치를 켠 수(보낸 수가 아니라 서버 EffectStart 통지 수)
     public static long ReflectKills;   // 반사 처치로 쓰러뜨린 몬스터 수(내 공격 통지의 기술이 자기 효과이고 대상 HP 0)
     public static long Chats;
+    public static long StampedChatsIn;   // 받은 남의 채팅 중 보낸 시각을 실은 것(--mode=gather)
+
+    // 측정 모드 지연(ms). 받은 시각은 수신 Task 가 찍은 값이라 봇의 0.1초 처리 주기에 뭉툭해지지 않는다.
+    public static readonly GameClient.Net.LatencyStats ChatLatency = new();      // gather: 남이 보낸 채팅 → 내가 받기
+    public static readonly GameClient.Net.LatencyStats HandoffLatency = new();   // handoff: 경계를 넘는 이동을 보냄 → 새 존 입장 통지
 
     // 실행 중 본 이동 확인 공백의 최댓값(초). 보고 루프 하나만 쓴다.
     public static double MaxSilentSeconds;

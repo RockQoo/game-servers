@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부하 측정 지표와 측정 모드</title>
+<style>
+  :root { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa; --accent: #0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23; --accent: #4493f8; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 16px; }
+  h2 { font-size: 18px; margin: 32px 0 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--card); }
+  a { color: var(--accent); }
+  code { font: 13px Consolas, monospace; color: var(--muted); }
+  pre { background: var(--card); border: 1px solid var(--line); padding: 10px 12px; overflow-x: auto; font: 13px Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+<h1>부하 측정 지표와 측정 모드</h1>
+<p>병목을 찾기 전에 "무엇을 어디서 재는가"를 먼저 정해 둔 문서입니다. 이 문서는 재는 방법만 적고, 결과 해석과 개선은 따로 적습니다.
+지표는 기본으로 꺼져 있고(꺼져 있으면 할당 계수기는 원자 읽기와 분기 하나), 켜면 기존 로그에 <code>[Perf]</code> 줄로 남습니다.</p>
+
+<h2>1. 켜는 법</h2>
+<table>
+  <tr><th>설정(gateway·world·zone.cfg)</th><th>뜻</th></tr>
+  <tr><td><code>intervals.perf_ms</code></td><td>0 = 끔(기본). 100~60000이면 그 주기로 <code>[Perf]</code> 줄을 남깁니다. World·Zone은 켜면 10초 레인 통계 대신 이것만 찍습니다(같은 히스토그램을 비우며 읽기 때문).</td></tr>
+  <tr><td><code>perf.count_allocs</code></td><td>1(기본) = 위치별 할당 수도 셉니다. 0 = 계수기를 끈 채 나머지만(계수기 자체의 비용을 빼고 잴 때). <code>intervals.perf_ms</code>가 0이면 이 값과 상관없이 꺼집니다.</td></tr>
+</table>
+<p>보통은 직접 고치지 않고 <code>Scripts/perf.ps1</code>이 실행 폴더에 설정 사본을 만들어 뒤에 덧붙입니다(같은 키는 뒤 줄이 이깁니다).</p>
+<pre>powershell -ExecutionPolicy Bypass -File Scripts\perf.ps1 -Mode gather,handoff,login,idle,memory -Bots 50 -Duration 30</pre>
+
+<h2>2. <code>[Perf]</code> 줄</h2>
+<table>
+  <tr><th>줄</th><th>서버</th><th>필드</th></tr>
+  <tr><td><code>프로세스</code></td><td>셋 다</td><td>CpuPct(코어 하나 = 100), PrivateMB(Private Bytes), Threads, CtxSw(주기 동안 문맥 전환 합), RecvFrames(받은 프레임), CtxPerPacket(문맥 전환 / 받은 프레임)</td></tr>
+  <tr><td><code>스레드</code></td><td>셋 다</td><td>이름 있는 스레드마다 Name, Tid, CpuPct, CtxSw. 이름 없는 스레드(스레드풀 등)는 <code>Name : 기타</code> 한 줄로 합칩니다(Tid 자리 = 개수). 값은 <code>NtQuerySystemInformation</code>의 스레드별 누적 시간·문맥 전환 차이입니다.</td></tr>
+  <tr><td><code>할당</code></td><td>셋 다</td><td>위치 8곳의 주기 동안 할당 수: RecvPayload(받은 프레임), SendFrame(보낼 프레임), LaneMessage(레인 메시지), UnitOfWork, Session, Fanout(받는 사람 목록·묶음), Entity(몬스터·룻), Db(결과 행·매개변수)</td></tr>
+  <tr><td><code>레인</code></td><td>World·Zone</td><td>Producer별 Pending·PendingMax, 대기(Wait)·처리(Handle) 시간 Avg·P99·Max(µs), BusyPct(레인 평균)·BusyMaxPct·BusyMaxLane, Wakes(깨어난 수), EmptyWakes(깨어났는데 할 일 없음), SingleWakes(하나만 처리하고 다시 잠듦), MsgPerWake</td></tr>
+  <tr><td><code>네트워크</code></td><td>셋 다</td><td>송신 적체 PendingFrames·PendingBytes·PeakDepth, 주기 동안 Enq·EnqBytes·Sends·SentBytes·RecvFrames·RecvBytes</td></tr>
+  <tr><td><code>게이트웨이</code></td><td>Gateway</td><td>Clients, Relays(World → 클라이언트로 넘긴 패킷 수), RelayBytes</td></tr>
+  <tr><td><code>월드</code></td><td>World</td><td>Relays(World → Gateway 릴레이 수), RelayBytes, DbExec·DbAvgMs·DbP99Ms·DbMaxMs·DbTx·DbSp·DbFail</td></tr>
+  <tr><td><code>존</code></td><td>Zone(존마다)</td><td>Ticks, 틱 시간 TickAvg·P99·MaxMs, 예정보다 늦게 시작한 밀림 LagAvg·P99·MaxMs, 단계별 비율(Units·Resolve·Spawn·EndTick·Aoi·Ghost·After Pct), 유닛 수, Kills,
+    MovedUnits·MoveRecipients·RecipientsPerMove(이동 1건당 받은 사람 수), 플레이어만 MovedPlayers·PlayerMoveRecipients·RecipientsPerPlayerMove, Fanouts·FanoutFrames·FanoutBytes</td></tr>
+</table>
+<p>CPU 시간은 OS가 시계 틱(약 15.6ms) 단위로 쌓으므로 1초 주기의 CpuPct는 1.56%의 배수로 나옵니다(가벼운 프로세스는 0.0과 1.6이 번갈아 나옴). 작은 값은 여러 줄을 합쳐 봅니다.</p>
+<p>"초당 패킷 수"는 주기를 1000ms로 두면 주기당 값(Relays·RecvFrames)이 그대로 초당 값입니다.</p>
+
+<h2>3. 봇 측정 모드(<code>Tools/StressBot --mode=</code>)</h2>
+<table>
+  <tr><th>모드</th><th>하는 일</th><th>봇이 찍는 값</th></tr>
+  <tr><td><code>wander</code>(기본)</td><td>기존 부하: 돌아다니며 사냥·줍기</td><td>기존 집계 줄</td></tr>
+  <tr><td><code>gather</code></td><td>전원이 한 점(<code>--gather=x,y</code>, 기본 첫 존 가운데) 반지름 5 안에 모여 1초마다 이동, 2초마다 채팅. 채팅 본문에 보낸 시각(<code>Stopwatch</code>)을 싣습니다(프로토콜 변경 없음).</td><td><code>chatMs</code>: 남의 채팅을 받은 봇이 잰 지연 P50·P99·최대. 받은 시각은 수신 Task가 프레임을 자를 때 찍습니다(봇의 0.1초 처리 주기와 무관).</td></tr>
+  <tr><td><code>handoff</code></td><td>전원이 첫 존과 오른쪽 존의 경계 양쪽(± 3)을 <code>--handoff-every</code>초(기본 5)마다 같은 때에 오갑니다.</td><td><code>handoffMs</code>: 경계를 넘는 이동을 보낸 때부터 새 존 입장 통지까지</td></tr>
+  <tr><td><code>login</code></td><td>계정 <code>--bots</code>개를 먼저 만든 뒤, 동시 <code>--login-concurrency</code>개(기본 4)가 접속 → 로그인 → 닫기를 되풀이합니다. 닫기는 RST(<code>GameLink.Abort</code>)입니다 -- 보통 닫기로는 봇 쪽에 TIME_WAIT가 쌓여 30초 안에 임시 포트가 바닥났습니다.</td><td>loginsPerSec, <code>loginMs</code>(첫 로그인 패킷부터 성공 응답까지, 306 다시 보내기 포함), retries</td></tr>
+</table>
+<p><code>perf.ps1</code>의 <code>idle</code>은 봇 0(빈 서버·빈 존 CPU), <code>memory</code>는 봇 수(<code>-MemoryBots</code>, 기본 0·100·300)마다 서버를 새로 띄워 Private Bytes를 잽니다.</p>
+
+<h2>4. 결과 폴더(<code>.perf/&lt;시각&gt;/</code>, 커밋 안 함)</h2>
+<table>
+  <tr><th>파일</th><th>내용</th></tr>
+  <tr><td><code>config/</code></td><td>이번 실행에 쓴 설정 사본(저장소 설정 + 덧붙인 두 줄)</td></tr>
+  <tr><td><code>&lt;모드&gt;/bot.log</code></td><td>봇 출력 전부(5초마다 집계, 끝 요약)</td></tr>
+  <tr><td><code>&lt;모드&gt;/logs/*.log</code></td><td>이번 실행 몫의 서버 로그(로그는 이어 쓰므로 시작 위치부터 잘라 옵니다)</td></tr>
+  <tr><td><code>&lt;모드&gt;/perf.log</code></td><td>그중 <code>[Perf]</code> 줄만, 앞에 서버 로그 이름</td></tr>
+  <tr><td><code>&lt;모드&gt;/resources.csv</code></td><td>1초마다 서버 프로세스별 CpuPct·PrivateMB·Threads(PowerShell이 밖에서 잰 값)</td></tr>
+  <tr><td><code>&lt;모드&gt;/summary.txt</code></td><td>조건과 봇 끝 줄</td></tr>
+  <tr><td><code>memory.csv</code></td><td>봇 수·프로세스별 Private MB(봇이 붙어 있는 마지막 표본)</td></tr>
+</table>
+</main>
+</body>
+</html>

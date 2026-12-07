@@ -3,6 +3,7 @@
 #include "Server/Core/Src/Console/ShutdownSignal.h"
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Timer/RepeatingTimer.h"
+#include "Server/Core/Src/Metrics/PerfReporter.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Core/Src/Db/DbConnectionPool.h"
 #include "Handler/G2WHandler.h"
@@ -65,6 +66,8 @@ private:
     // Start/Stop을 부르려고 포인터만 들고 있다.
     class TimerProcessor* _timerProcessor{nullptr};
 
+    // 부하 지표(intervals.perf_ms 를 켰을 때만). 아래 타이머가 부르므로 그보다 앞에 선언해 늦게 소멸한다.
+    std::unique_ptr<Core::PerfReporter> _perfReporter;
     std::unique_ptr<Core::RepeatingTimer> _statsTimer;
 
     // **마지막 멤버다.** 가장 먼저 소멸하며 도는 Ctrl+C 콜백을 기다리므로, 콜백이 만지는 위 멤버들이

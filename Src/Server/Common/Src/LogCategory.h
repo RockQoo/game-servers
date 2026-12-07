@@ -23,6 +23,7 @@ namespace Common
         World,    // World 링크
         Zone,     // 존 -- 링크든 로직이든 그 존에 관한 것
         Db,       // DB 레인(UnitOfWork 반영, 로그인 적재)
+        Perf,     // 부하 측정용 주기 지표(intervals.perf_ms). Core 의 같은 이름과 같은 뜻
     };
 
     // Core::LogEntry<TCategory> 가 ADL 로 찾아 호출한다 (LogCategoryType concept 참고).
@@ -36,6 +37,7 @@ namespace Common
         case ELogCategory::World:   return "World";
         case ELogCategory::Zone:    return "Zone";
         case ELogCategory::Db:      return "Db";
+        case ELogCategory::Perf:    return "Perf";
         }
         return "Unknown";
     }

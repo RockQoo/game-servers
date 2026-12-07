@@ -72,6 +72,26 @@ namespace Core
             .KV("PeakSessionId", snapshot.peakSessionId);
     }
 
+    void Service::LogPerf()
+    {
+        const auto snapshot = SendStats::Instance().Take();
+        const auto now = TrafficStats::Instance().Read();
+        const auto last = std::exchange(_lastTraffic, now);
+
+        // 송신 바이트는 둘이다: 넣은 양(EnqBytes -- 레인이 만든 양)과 실제로 나간 양(SentBytes -- 소켓이 비운 양). 앞이 뒤보다 계속 크면
+        // 적체(PendingBytes)가 쌓인다. Enq 는 송신 큐에 넣은 횟수(프레임 하나 또는 미리 이어 붙인 묶음 하나), RecvFrames 는 받은 패킷 수다.
+        LOG.Info(ELogCategory::Perf, "네트워크")
+            .KV("PendingFrames", snapshot.pendingFrames)
+            .KV("PendingBytes", snapshot.pendingBytes)
+            .KV("PeakDepth", snapshot.peakDepth)
+            .KV("Enq", now.enqueued - last.enqueued)
+            .KV("EnqBytes", now.enqueuedBytes - last.enqueuedBytes)
+            .KV("Sends", now.sends - last.sends)
+            .KV("SentBytes", now.sentBytes - last.sentBytes)
+            .KV("RecvFrames", now.recvFrames - last.recvFrames)
+            .KV("RecvBytes", now.recvBytes - last.recvBytes);
+    }
+
     void Service::Stop()
     {
         // **받는 쪽부터 끊는다.** 워커를 먼저 세우면 아직 열려 있는 listen 소켓의 완료가

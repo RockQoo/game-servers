@@ -36,6 +36,8 @@
   <Import Project="..\CoreTests.props" />
   <ItemGroup>
     <ClCompile Include="LatencyHistogramTest.cpp" />
+    <ClCompile Include="AllocCountersTest.cpp" />
+    <ClCompile Include="ProcessSamplerTest.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\CoreTests.targets" />

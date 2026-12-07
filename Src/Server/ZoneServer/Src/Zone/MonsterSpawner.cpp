@@ -6,6 +6,7 @@
 #include "Zone/Zone.h"
 
 #include "Server/Core/Src/Base/RUID.h"
+#include "Server/Core/Src/Metrics/AllocCounters.h"
 
 void MonsterSpawner::AddSlot(const MonsterSpec& spec, const Common::Position home,
                              const std::optional<std::chrono::milliseconds> respawn)
@@ -51,6 +52,7 @@ void MonsterSpawner::Tick(const Clock::time_point now)
 void MonsterSpawner::Spawn(Slot& slot)
 {
     slot.unitId = Common::UnitId{Core::Ruid::Create()};
+    Core::CountAlloc(Core::EAllocSite::Entity);   // 부하 지표(켰을 때만): 몬스터 하나(컴포넌트 칸 포함)
     _zone.Units().AddUnit(std::make_shared<Monster>(slot.unitId, _zone.GetZoneId(), slot.home, *slot.spec));
     ++_spawnedTotal;
 }

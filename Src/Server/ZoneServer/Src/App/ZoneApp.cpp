@@ -78,6 +78,7 @@ void ZoneApp::InitProducers()
         runtime.zone->SetGhostEnabled(_config.ghostRoute != ZoneConfig::EGhostRoute::Off);
         runtime.zone->SetKillLootGrant(_config.killLootGrant);
         runtime.zone->SetLimits(_config.limits);
+        runtime.zone->Perf().SetEnabled(_config.perfInterval > std::chrono::milliseconds::zero());
 
         // 몬스터 배수(spawn.scale)가 1 보다 크면 그 배수로 이 존의 목록을 다시 만든다(존 상한 max_monsters 는 보지 않는다).
         // 목록은 여기서 세우는 데만 쓴다 -- 몬스터는 행 주소(전역 GameData)만 든다.
@@ -113,7 +114,7 @@ void ZoneApp::InitProducers()
         target.basic = basicProducer->AddProcessor(std::make_unique<ZoneProcessor>(runtime.zone));
         target.tick = tickProducer->AddProcessor(std::make_unique<TickProcessor>(runtime.zone));
         target.broadcast = broadcastProducer->AddProcessor(
-            std::make_unique<BroadcastProcessor>(def.zoneId, *runtime.worldLink, _config.maxBodyBytes));
+            std::make_unique<BroadcastProcessor>(def.zoneId, *runtime.worldLink, _config.maxBodyBytes, runtime.zone->Perf()));
 
         // 주인은 서수에서 파생시킨다 -- 어디에도 저장하지 않으므로 갈릴 자리가 없다.
         target.tickOwner = ZoneTickOwner(ordinal);
@@ -149,6 +150,10 @@ void ZoneApp::Run()
     // 패킷 표를 먼저 채운다. 비어 있으면 모든 클라 패킷이 미등록으로 버려진다.
     PlayerStreamHandler::Init();
 
+    // 부하 지표는 레인·연결보다 먼저 켠다(할당 계수기가 몬스터 배치부터 센다).
+    const bool perfEnabled = _config.perfInterval > std::chrono::milliseconds::zero();
+    Core::AllocCounters::Instance().SetEnabled(perfEnabled && _config.countAllocs);
+
     InitProducers();
     Core::ProducerHolder::Instance().Start();
 
@@ -167,7 +172,24 @@ void ZoneApp::Run()
     // 레인 적체와 송신 적체를 나란히 남긴다. **부하에서 "어디가 밀렸나"를 판정할 유일한
     // 수단**이라 켜 둔다 -- 처리량 수치만 보면 느리다는 것까지만 알 수 있다.
     // 설정의 0 은 "끈다"이므로 타이머를 아예 만들지 않는다(RepeatingTimer 는 0 주기를 거절한다).
-    if (_config.statsDumpInterval > std::chrono::milliseconds::zero())
+    //
+    // 부하 지표(intervals.perf_ms)를 켜면 10초 통계 대신 그것만 띄운다 -- 둘이 같은 히스토그램·송신 최고치를 비우며 읽어 서로 구간을 빼앗는다.
+    if (perfEnabled)
+    {
+        _perfReporter = std::make_unique<Core::PerfReporter>();
+        _statsTimer = std::make_unique<Core::RepeatingTimer>();
+        _statsTimer->Start(_config.perfInterval, [this]
+        {
+            _perfReporter->Log();
+            Core::ProducerHolder::Instance().LogPerf(_config.perfInterval);
+            _network.LogPerf();
+            for (const auto& runtime : _zones)
+            {
+                runtime.zone->Perf().LogAndReset(runtime.zone->GetZoneId(), _config.perfInterval);
+            }
+        });
+    }
+    else if (_config.statsDumpInterval > std::chrono::milliseconds::zero())
     {
         _statsTimer = std::make_unique<Core::RepeatingTimer>();
         _statsTimer->Start(_config.statsDumpInterval, [this]
@@ -202,6 +224,7 @@ void ZoneApp::Run()
         .KV("KillLootGrant", _config.killLootGrant == EKillLootGrant::All ? "all"
                                  : _config.killLootGrant == EKillLootGrant::Reflect ? "reflect" : "off")
         .KV("SpawnScale", _config.spawnScale)
+        .KV("PerfMs", _config.perfInterval.count())
         .KV("MaxMoveStep", _config.limits.maxMoveStep)
         .KV("MaxMailCount", _config.limits.maxMailCount)
         .KV("MaxItemStack", _config.limits.maxItemStack)

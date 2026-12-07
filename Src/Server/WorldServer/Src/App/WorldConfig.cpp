@@ -55,6 +55,8 @@ WorldConfig LoadConfig(const std::string& path)
         std::clamp<size_t>(file.GetSize("channels.capacity", static_cast<size_t>(config.channelCapacity)), 1, 1'000'000));
     config.statsDumpInterval =
         file.GetMilliseconds("intervals.stats_dump_ms", config.statsDumpInterval);
+    config.perfInterval = std::chrono::milliseconds{file.GetInt64("intervals.perf_ms", config.perfInterval.count(), 0, 60'000)};
+    config.countAllocs = file.GetInt64("perf.count_allocs", config.countAllocs ? 1 : 0, 0, 1) != 0;
 
     config.dbMaxAttempts = static_cast<int32_t>(file.GetInt64("db.max_attempts", config.dbMaxAttempts, 1, 10));
 

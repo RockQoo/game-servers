@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Server/Core/Src/Pipeline/MessageProducer.h"
+#include "Server/Core/Src/Metrics/AllocCounters.h"
 
 namespace Core
 {
@@ -151,6 +152,75 @@ namespace Core
             }
         }
 
+        // 부하 측정용 지표 한 벌(intervals.perf_ms, 기본 꺼짐). 프로듀서마다 한 줄, 빈 레인도 찍는다 -- 시간 축 그래프는
+        // 0 도 값이라 빠지면 선이 끊긴다. interval 은 이 함수를 부르는 주기(바쁜 비율의 분모)다.
+        //
+        // **LogStats 와 같은 히스토그램을 비우며 읽는다**(TakeQueueWait·TakeHandle). 둘을 같이 돌리면 서로 구간을 빼앗으므로
+        // 앱이 지표를 켜면 10초 통계 타이머를 띄우지 않는다.
+        //
+        //   Pending/PendingMax  지금 큐에 남은 수(전체/가장 긴 레인)   Count  이 구간에 처리한 메시지 수
+        //   Wait*Us             큐에서 기다린 시간(평균·p99·최대)     Handle*Us  핸들러 한 번(평균·p99·최대)
+        //   BusyPct/BusyMaxPct  레인 평균/가장 바쁜 레인의 바쁜 비율(100 = 그 스레드가 쉬지 않았다), BusyMaxLane 그 레인 번호
+        //   Wakes               잠들었다 깨어난 횟수(모든 레인 합)    EmptyWakes  깨어났는데 일이 없던 횟수
+        //   SingleWakes         깨어나 메시지 하나만 처리하고 다시 잠든 횟수   MsgPerWake  Count / Wakes
+        void LogPerf(const std::chrono::milliseconds interval) const
+        {
+            const auto intervalNs = std::max<int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(interval).count(), 1);
+            for (const auto& producer : _producers)
+            {
+                if (!producer)
+                {
+                    continue;
+                }
+
+                const auto laneCount = static_cast<size_t>(producer->LaneCount());
+                size_t pending = 0;
+                size_t pendingMax = 0;
+                int64_t busySum = 0;
+                int64_t busyMax = 0;
+                size_t busyMaxLane = 0;
+                uint64_t wakes = 0;
+                uint64_t emptyWakes = 0;
+                uint64_t singleWakes = 0;
+                for (size_t laneIndex = 0; laneIndex < laneCount; ++laneIndex)
+                {
+                    const auto lanePending = producer->PendingCount(laneIndex);
+                    pending += lanePending;
+                    pendingMax = std::max(pendingMax, lanePending);
+
+                    const auto activity = producer->TakeActivity(laneIndex);
+                    busySum += activity.busyNs;
+                    if (activity.busyNs > busyMax)
+                    {
+                        busyMax = activity.busyNs;
+                        busyMaxLane = laneIndex;
+                    }
+                    wakes += activity.wakes;
+                    emptyWakes += activity.emptyWakes;
+                    singleWakes += activity.singleWakes;
+                }
+
+                const auto wait = producer->TakeQueueWait();
+                const auto handle = producer->TakeHandle();
+                constexpr auto toUs = [](const int64_t ns) { return ns / 1000; };
+                const auto avgUs = [](const HistogramSnapshot& s) { return s.count > 0 ? s.sum / s.count / 1000 : 0; };
+                const auto pct = [intervalNs](const int64_t ns) { return static_cast<double>(ns) * 100.0 / static_cast<double>(intervalNs); };
+
+                LOG.Info(ELogCategory::Perf, "레인")
+                    .KV("Producer", ToString(producer->GetProducerType()))
+                    .KV("Lanes", laneCount)
+                    .KV("Pending", pending).KV("PendingMax", pendingMax)
+                    .KV("Count", handle.count)
+                    .KV("WaitAvgUs", avgUs(wait)).KV("WaitP99Us", toUs(wait.p99)).KV("WaitMaxUs", toUs(wait.max))
+                    .KV("HandleAvgUs", avgUs(handle)).KV("HandleP99Us", toUs(handle.p99)).KV("HandleMaxUs", toUs(handle.max))
+                    .KV("BusyPct", std::format("{:.1f}", pct(busySum) / static_cast<double>(std::max<size_t>(laneCount, 1))))
+                    .KV("BusyMaxPct", std::format("{:.1f}", pct(busyMax)))
+                    .KV("BusyMaxLane", busyMaxLane)
+                    .KV("Wakes", wakes).KV("EmptyWakes", emptyWakes).KV("SingleWakes", singleWakes)
+                    .KV("MsgPerWake", std::format("{:.2f}", wakes > 0 ? static_cast<double>(handle.count) / static_cast<double>(wakes) : 0.0));
+            }
+        }
+
         // 레인 객체 자체를 버린다. **Stop() 뒤에 App 종료 경로에서 부른다.**
         void Shutdown()
         {
@@ -191,6 +261,7 @@ namespace Core
             return;
         }
 
+        CountAlloc(EAllocSite::LaneMessage, 2);   // 부하 지표(켰을 때만): 메시지 + 본문
         auto message = std::make_unique<Message>();
         message->msgType = static_cast<uint32_t>(msgType);
         message->targetProcessorId = targetProcessorId;
@@ -214,6 +285,7 @@ namespace Core
             return;
         }
 
+        CountAlloc(EAllocSite::LaneMessage);   // 본문은 공유하므로 메시지 하나만
         auto message = std::make_unique<Message>();
         message->msgType = static_cast<uint32_t>(msgType);
         message->targetProcessorId = targetProcessorId;
@@ -235,6 +307,7 @@ namespace Core
             return;
         }
 
+        CountAlloc(EAllocSite::LaneMessage);
         auto message = std::make_unique<Message>();
         message->msgType = static_cast<uint32_t>(msgType);
         message->targetProcessorId = targetProcessorId;

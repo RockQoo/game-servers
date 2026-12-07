@@ -272,7 +272,7 @@ Zone은 DB를 모르고, Task 묶음을 World로 올리면 World의 DB 레인이
 | `Src/Client` | 서버 확인용 Godot 4.7(.NET) 클라이언트 |
 | `Shared/Schema` | 서버(C++)와 클라이언트·봇(C#)이 같이 쓰는 패킷·id·enum·상수·데이터 테이블 선언의 원본 yml. `Scripts\codegen.ps1`로 `Src/Server/Common/Gen/`·`Src/Server/ZoneServer/Src/Data/Gen/`·`Src/Client/Scripts/Net/Gen/`을 다시 만듭니다 |
 | `Shared/Data` | 데이터 테이블 csv(존·몬스터·스폰·직업·기술·레벨). 서버와 클라이언트·봇이 같은 파일을 읽습니다 |
-| `Scripts` | 서버 실행·종료, 코드 생성(`codegen.ps1`), 기본 QA(`qa.ps1`), 교착 위험 잠금 모양 검사(`check-locks.mjs`) |
+| `Scripts` | 서버 실행·종료, 부하 측정 결과 모으기(`perf.ps1`), 코드 생성(`codegen.ps1`), 기본 QA(`qa.ps1`), 교착 위험 잠금 모양 검사(`check-locks.mjs`) |
 | `Tools/StressBot` | 부하 봇(.NET 콘솔)과 벤치 스크립트 |
 | `Tools/CodeGen` | `Shared/Schema/*.yml` → C++·C# 코드 생성기(.NET 콘솔). 이름·값 중복, 타입 범위, 예약값, 목록·문자열 상한, 상한대로 채운 본문이 한 프레임(클라이언트가 보내는 패킷 64KB, 나머지 1MB)에 드는지, Task 종류마다 값 구조체가 있는지를 검사합니다. 패킷마다 같은 샘플을 두 언어로 직렬화해 바이트가 같은지 보는 테스트도 함께 생성합니다 |
 | `Tools/ClientTests` | 클라이언트·봇 공용 코드 단위 테스트(MSTest) |
@@ -351,6 +351,18 @@ godot --path Src/Client -- --name=shot --auto --goto=196,312 --shot=boundary.png
 
 ```bat
 dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300
+```
+
+### 부하 측정
+
+서버 지표는 기본으로 꺼져 있고 설정 `intervals.perf_ms`(gateway·world·zone.cfg, 0 = 끔)를 주면 그 주기로 `[Perf]` 줄을 로그에 남깁니다.
+프로세스·스레드별 CPU와 문맥 전환(패킷당 문맥 전환 포함), 레인 대기·처리 시간 P99·Max와 깨어난 뒤 하나만 처리하고 다시 잠든 비율, 위치별 할당 수(`perf.count_allocs`, 원자 증가 하나),
+World·Gateway 릴레이 패킷 수, 존 틱 시간·밀림과 이동 1건당 받은 사람 수입니다. 켜면 10초 통계 대신 이것만 찍습니다(필드 뜻은 [부하 측정 지표](Docs/perf-metrics.html)).
+봇은 측정 모드 `--mode=gather`(전원 한곳 + 1초마다 이동 + 2초마다 채팅, 받는 쪽 채팅 지연 P50/P99)·`handoff`(전원 동시 존 이동 지연)·`login`(기존 계정 동시 4 로그인, 초당 로그인 수)이 있습니다.
+`Scripts/perf.ps1`이 지표를 켠 설정 사본으로 서버를 새로 띄워 봇을 돌리고, 그 실행의 로그·`[Perf]` 줄·봇 출력·1초마다 프로세스 자원을 `.perf/<시각>/<모드>/`에 모읍니다(`idle` = 봇 0, `memory` = 봇 0·100·300별 Private Bytes).
+
+```bat
+powershell -ExecutionPolicy Bypass -File Scripts\perf.ps1 -Mode gather,handoff,login,idle,memory -Bots 50 -Duration 30
 ```
 
 ---

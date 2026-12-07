@@ -124,6 +124,9 @@
     <ClInclude Include="Src\Zone\MonsterSpawner.h">
       <Filter>Zone</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Zone\ZonePerf.h">
+      <Filter>Zone</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Player\PlayerLoot.h">
       <Filter>Player</Filter>
     </ClInclude>
@@ -260,6 +263,9 @@
       <Filter>Data</Filter>
     </ClCompile>
     <ClCompile Include="Src\Zone\MonsterSpawner.cpp">
+      <Filter>Zone</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Zone\ZonePerf.cpp">
       <Filter>Zone</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\PlayerLoot.cpp">

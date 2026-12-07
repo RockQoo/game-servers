@@ -70,6 +70,13 @@ struct WorldConfig
     // 레인 통계를 로그로 남기는 주기. 0 이면 끈다.
     std::chrono::milliseconds statsDumpInterval{10000};
 
+    // 부하 측정 지표 주기(intervals.perf_ms, README "부하 측정"). 0 = 끔(기본). 켜면 [Perf] 줄을 이 주기로 남기고(10초 통계는 띄우지 않는다 --
+    // 같은 히스토그램을 비우며 읽는다) 할당 계수기도 켠다.
+    std::chrono::milliseconds perfInterval{0};
+    // 할당 계수기(perf.count_allocs, 1 기본). perf_ms 가 0 이면 이 값과 상관없이 끈다. 0 이면 [Perf] 줄은 찍되 위치별 할당은 세지 않는다
+    // (계수기 자체의 비용을 빼고 재고 싶을 때).
+    bool countAllocs{true};
+
     // 채널 하나의 정원(넘을 수 있는 기준). 차면 같은 존의 가장 한산한 채널로 보낸다(ZoneRegistry::PickChannel).
     int32_t channelCapacity{200};
 

@@ -5,6 +5,7 @@
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Network/SessionManager.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
+#include "App/GatewayPerf.h"
 
 W2GHandler::W2GHandler(Core::SessionManager& sessionManager, Core::SessionHolder& worldLink)
     : _sessionManager(sessionManager)
@@ -51,6 +52,7 @@ void W2GHandler::HandleToClient(const Core::Session::SPtr& /*worldSession*/,
 
     // 알맹이만 보낸다 -- 봉투는 서버 사이에서만 쓰는 것이라 클라이언트가 모른다.
     clientSession->SendPacket(packet.envelope.innerPacketId, packet.innerPayload);
+    GatewayPerf::Instance().AddRelay(packet.innerPayload.size());
 }
 
 void W2GHandler::HandleDisconnectClient(const Core::Session::SPtr& /*worldSession*/,

@@ -80,6 +80,11 @@
     <td><a href="levels.html">경험치와 레벨</a><br><code>levels.html</code></td>
     <td>처치 경험치를 즉시 지급과 같은 메시지로 처치자 BASIC에 넘겨 작업 단위 하나로 더하고, 레벨이 오르면 최대 HP·기술 피해가 <code>Shared/Data/levels.csv</code> 백분율대로 커집니다(살아 있으면 가득, 최대 레벨은 경험치 0에 멈춤).<br><code>players.level</code>·<code>exp</code> 마이그레이션과 SP, 로그인·입장·출현(머리 위 "이름 [직업] Lv N")·레벨 업 통지 패킷, 버린 선택지, 클라이언트·봇 200개·DB 대조 결과를 같이 적었습니다.</td>
   </tr>
+  <tr>
+    <td>2026-12-08</td>
+    <td><a href="perf-metrics.html">부하 측정 지표와 측정 모드</a><br><code>perf-metrics.html</code></td>
+    <td>설정 <code>intervals.perf_ms</code>로 켜는 <code>[Perf]</code> 줄(프로세스·스레드 CPU, 문맥 전환, 위치별 할당, 레인 지연·깨어남, 릴레이 수, 존 틱·이동당 받는 사람)과 봇 측정 모드(gather·handoff·login), <code>Scripts/perf.ps1</code> 결과 폴더를 정리했습니다.<br>재는 방법만 적었고 결과 해석은 따로 적습니다.</td>
+  </tr>
 </table>
 </main>
 </body>

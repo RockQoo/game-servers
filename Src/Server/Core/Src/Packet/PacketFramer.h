@@ -3,6 +3,7 @@
 #include "Server/Core/Src/Base/CoreErrorCode.h"
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Packet/PacketHeader.h"
+#include "Server/Core/Src/Metrics/AllocCounters.h"
 
 namespace Core
 {
@@ -44,6 +45,7 @@ namespace Core
                                                       const std::span<const byte> payload,
                                                       const uint32_t maxBodySize)
     {
+        CountAlloc(EAllocSite::SendFrame);   // 부하 지표(켰을 때만): 프레임 하나 = vector 하나
         std::vector<byte> frame;
         frame.reserve(PacketHeader::HeaderSize() + payload.size());
         AppendFrame(frame, packetId, payload, maxBodySize);

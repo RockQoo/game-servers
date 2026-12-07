@@ -91,7 +91,7 @@ void TimerProcessor::OnTimerTick(const Core::OwnerId& /*owner*/)
     const auto elapsed = std::chrono::duration_cast<std::chrono::duration<float>>(now - _lastTickAt);
     _lastTickAt = now;
 
-    const ZoneTickBody body{elapsed.count(), NowUt()};
+    const ZoneTickBody body{elapsed.count(), NowUt(), now};
 
     // **담당 존마다 하나씩, 그 존의 틱 주인으로 넣는다.** 존이 여럿이어도 여기서 갈라지고,
     // 받는 쪽은 레인이 서로 달라 서로를 기다리지 않는다.

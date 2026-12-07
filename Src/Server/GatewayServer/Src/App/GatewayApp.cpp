@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "App/GatewayApp.h"
+#include "App/GatewayPerf.h"
 
 
 GatewayApp::GatewayApp(GatewayConfig config)
@@ -12,6 +13,11 @@ GatewayApp::GatewayApp(GatewayConfig config)
 
 void GatewayApp::Run()
 {
+    // 부하 지표는 연결을 받기 전에 켠다(할당 계수기가 첫 세션부터 센다).
+    const bool perfEnabled = _config.perfInterval > std::chrono::milliseconds::zero();
+    Core::AllocCounters::Instance().SetEnabled(perfEnabled && _config.countAllocs);
+    GatewayPerf::Instance().SetEnabled(perfEnabled);
+
     // 본문 상한: World 링크는 양방향 packet.max_body_bytes. 클라이언트 포트는 받기만 packet.max_client_body_bytes(클라이언트가 보내는 것),
     // 보내기(서버 -> 클라이언트)는 packet.max_body_bytes 다 -- World 에서 받은 것을 봉투만 벗겨 넘기므로 같은 상한이어야 한다(GatewayConfig.h).
     _network.AddConnector(_config.worldHost, _config.worldPort, _worldLinkHandler, WorldLinkLimits(_config));
@@ -23,6 +29,19 @@ void GatewayApp::Run()
     // 접속 직후 첫 패킷 시간 초과 검사 타이머. 끈 설정(client.login_timeout_ms 0)이면 걸지 않는다(nullptr).
     _loginTimeoutTimer = _clientHandler.StartLoginTimeoutTimer(_config.loginCheckInterval);
 
+    // 부하 지표(intervals.perf_ms, 0 이면 타이머를 만들지 않는다). Gateway 는 레인이 없어 프로세스·네트워크·릴레이만 찍는다.
+    if (perfEnabled)
+    {
+        _perfReporter = std::make_unique<Core::PerfReporter>();
+        _perfTimer = std::make_unique<Core::RepeatingTimer>();
+        _perfTimer->Start(_config.perfInterval, [this]
+        {
+            _perfReporter->Log();
+            _network.LogPerf();
+            GatewayPerf::Instance().LogAndReset(_sessionManager.Count());
+        });
+    }
+
     SetupSignalHandling();
 
     LOG.Info(ELogCategory::General, "GatewayServer 대기 시작")
@@ -31,13 +50,18 @@ void GatewayApp::Run()
         .KV("MaxClientBodyBytes", _config.maxClientBodyBytes).KV("MaxBodyBytes", _config.maxBodyBytes)
         .KV("LoginTimeoutMs", _config.loginTimeout.count())
         .KV("TcpKeepAliveIdleMs", _config.tcpKeepAlive.idle.count())
-        .KV("TcpKeepAliveIntervalMs", _config.tcpKeepAlive.interval.count());
+        .KV("TcpKeepAliveIntervalMs", _config.tcpKeepAlive.interval.count())
+        .KV("PerfMs", _config.perfInterval.count());
 
     _network.Join();
 
     if (_loginTimeoutTimer)
     {
         _loginTimeoutTimer->Stop();
+    }
+    if (_perfTimer)
+    {
+        _perfTimer->Stop();
     }
 
     LOG.Info(ELogCategory::General, "GatewayServer 종료 완료");

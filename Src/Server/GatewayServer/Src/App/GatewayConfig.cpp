@@ -65,6 +65,8 @@ GatewayConfig LoadConfig(const std::string& path)
         file.GetInt64("client.tcp_keepalive_idle_ms", config.tcpKeepAlive.idle.count(), 0, 3'600'000)};
     config.tcpKeepAlive.interval = std::chrono::milliseconds{
         file.GetInt64("client.tcp_keepalive_interval_ms", config.tcpKeepAlive.interval.count(), 100, 600'000)};
+    config.perfInterval = std::chrono::milliseconds{file.GetInt64("intervals.perf_ms", config.perfInterval.count(), 0, 60'000)};
+    config.countAllocs = file.GetInt64("perf.count_allocs", config.countAllocs ? 1 : 0, 0, 1) != 0;
 
     file.WarnUnusedKeys();
 

@@ -5,6 +5,7 @@
 #include "Zone/Zone.h"
 
 #include "Server/Core/Src/Base/RUID.h"
+#include "Server/Core/Src/Metrics/AllocCounters.h"
 
 namespace
 {
@@ -61,6 +62,7 @@ Common::UnitId LootSpawner::Spawn(const Common::Position position, const EItemTy
                                   std::clamp(position.y, def.yMin, def.yMax - 0.01f)};
 
     const Common::UnitId unitId{Core::Ruid::Create()};
+    Core::CountAlloc(Core::EAllocSite::Entity);   // 부하 지표(켰을 때만): 룻 하나
     _zone.Units().AddUnit(std::make_shared<Loot>(unitId, _zone.GetZoneId(), inside, itemType, amount));
     _active.push_back(Active{unitId, now + _config.lifetime});
     ++_droppedTotal;

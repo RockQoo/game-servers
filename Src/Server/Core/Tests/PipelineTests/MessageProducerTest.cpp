@@ -260,3 +260,64 @@ namespace
         EXPECT_EQ(producer.TakeHandle().count, 0) << "읽으면 비운다";
     }
 }
+
+namespace
+{
+    // 부하 지표 TakeActivity: 잠들었다 깨어난 횟수, 메시지 하나만 처리하고 다시 잠든 횟수, 바쁜 시간.
+    TEST(MessageProducerTest, LaneActivityCountsWakesSingleWakesAndBusyTime)
+    {
+        MessageProducer producer(EProducerType::Basic, 2, false);
+        auto processor = std::make_unique<RecordingProcessor>();
+        auto* const recorder = processor.get();
+        const auto target = producer.AddProcessor(std::move(processor));
+        producer.Start();
+
+        // 레인이 잠들 때까지 기다린 뒤 하나씩 넣는다 -- 넣을 때마다 깨어나 하나 처리하고 다시 잔다.
+        std::this_thread::sleep_for(20ms);
+        constexpr int32_t kSingles = 3;
+        for (int32_t i = 0; i < kSingles; ++i)
+        {
+            Push(producer, target, ETestMsg::Slow, 0);
+            ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == i + 1; }));
+            std::this_thread::sleep_for(20ms);   // 다시 잠들 시간
+        }
+
+        const auto activity = producer.TakeActivity(0);
+        EXPECT_EQ(activity.wakes, static_cast<uint64_t>(kSingles));
+        EXPECT_EQ(activity.singleWakes, static_cast<uint64_t>(kSingles));
+        EXPECT_EQ(activity.emptyWakes, 0u);
+        EXPECT_GE(activity.busyNs, std::chrono::nanoseconds{2ms * kSingles}.count()) << "핸들러가 2ms 씩 잔다";
+
+        // 일이 없던 레인 1 은 0 이고, 읽은 레인 0 은 비워진다.
+        const auto idle = producer.TakeActivity(1);
+        EXPECT_EQ(idle.wakes, 0u);
+        EXPECT_EQ(idle.busyNs, 0);
+        EXPECT_EQ(producer.TakeActivity(0).wakes, 0u);
+        producer.Stop();
+    }
+
+    TEST(MessageProducerTest, LaneActivityBatchIsOneWakeNotSingle)
+    {
+        MessageProducer producer(EProducerType::Basic, 1, false);
+        auto processor = std::make_unique<RecordingProcessor>();
+        auto* const recorder = processor.get();
+        const auto target = producer.AddProcessor(std::move(processor));
+        producer.Start();
+        std::this_thread::sleep_for(20ms);
+
+        // 처음 것이 2ms 자는 동안 나머지가 쌓인다 -- 한 번 깨어나 여러 개를 처리한다.
+        constexpr int32_t kBatch = 5;
+        for (int32_t i = 0; i < kBatch; ++i)
+        {
+            Push(producer, target, ETestMsg::Slow, 0);
+        }
+        ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == kBatch; }));
+        std::this_thread::sleep_for(20ms);
+
+        const auto activity = producer.TakeActivity(0);
+        EXPECT_GE(activity.wakes, 1u);
+        EXPECT_LT(activity.wakes, static_cast<uint64_t>(kBatch));
+        EXPECT_EQ(activity.singleWakes, 0u) << "깨어나 하나만 하고 잔 적이 없다(최소 하나는 여러 개를 처리)";
+        producer.Stop();
+    }
+}

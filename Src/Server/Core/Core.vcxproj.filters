@@ -148,6 +148,9 @@
     <ClInclude Include="Src\Network\SendStats.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Network\TrafficStats.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Timer\RepeatingTimer.h">
       <Filter>Timer</Filter>
     </ClInclude>
@@ -265,10 +268,25 @@
     <ClInclude Include="Src\Metrics\ScopedTimer.h">
       <Filter>Metrics</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Metrics\AllocCounters.h">
+      <Filter>Metrics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Metrics\ProcessSampler.h">
+      <Filter>Metrics</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Metrics\PerfReporter.h">
+      <Filter>Metrics</Filter>
+    </ClInclude>
     <ClCompile Include="Src\Base\CrashDump.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="Src\Metrics\LatencyHistogram.cpp">
+      <Filter>Metrics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Metrics\ProcessSampler.cpp">
+      <Filter>Metrics</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Metrics\PerfReporter.cpp">
       <Filter>Metrics</Filter>
     </ClCompile>
     <ClInclude Include="Src\Db\AutoSpCommands.h">

@@ -139,6 +139,7 @@ copy /Y "$(SrcRoot)Server\Config\world.cfg" "$(OutDir)config\world.cfg"</Command
     <ClInclude Include="Src\Handler\Z2WHandler.h" />
     <ClInclude Include="Src\App\WorldApp.h" />
     <ClInclude Include="Src\App\WorldConfig.h" />
+    <ClInclude Include="Src\App\WorldPerf.h" />
     <ClInclude Include="Src\Cli\DbCheck.h" />
     <ClInclude Include="Src\Cli\IdTest.h" />
   </ItemGroup>

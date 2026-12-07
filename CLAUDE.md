@@ -12,7 +12,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Src/Server/Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `Src/Server/Config/` | 서버 설정(빌드 후 실행 파일 옆 `config/`로 복사) |
 | `Shared/Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`·`levels.csv`). 서버(빌드가 `.out/bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
-| `Scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
+| `Scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김), 부하 측정 결과 모으기(`perf.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
 | `Src/Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`PacketFrame.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Src/Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
@@ -247,6 +247,10 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   몬스터 공격·룻 줍기, 5초마다 집계 한 줄. 움직이는 봇이 서버의 자기 이동 확인을 `--stall`(기본 3)초 넘게 못 받으면 `STALL`
   (Echo는 LB 스레드가 바로 돌려줘 레인이 멈춰도 오므로 기준이 아니다). 계정은 실행마다 새 접두사라 끝에 찍힌 골드·아이템 합을
   `Tools/StressBot/check-db.ps1 -Prefix <접두사>`의 DB 합과 그대로 비교한다. 끝낼 때는 요청을 멈추고 2초 더 결과를 받은 뒤 끊는다.
+- **부하 측정 지표**(2026-12-08, `Docs/perf-metrics.html`): 기본 꺼짐. gateway·world·zone.cfg `intervals.perf_ms`(0 = 끔)를 주면 그 주기로 `[Perf]` 줄(프로세스·스레드 CPU·문맥 전환·패킷당 문맥 전환, 위치 8곳 할당 수, 레인 대기·처리 P99·Max·깨어남/빈 깨어남/하나만 처리하고 잠듦, 네트워크, 게이트웨이·월드 릴레이 수, 존 틱·밀림·단계 비율·이동 1건당 받은 사람 수)을 남기고 World·Zone은 10초 통계를 띄우지 않는다(같은 히스토그램을 비우며 읽는다).
+  할당 계수기는 `perf.count_allocs`(1 기본, perf_ms 0이면 꺼짐) -- `Core::CountAlloc(EAllocSite)`(Core는 위치 이름만 알고 게임 개념을 모른다), 꺼져 있으면 relaxed 읽기 + 분기 하나. 스레드별 값은 `Core::ProcessSampler`(`NtQuerySystemInformation`, 이름은 `SetThreadDescription`).
+  봇 측정 모드 `--mode=gather|handoff|login`(기본 wander, 설명은 `Tools/StressBot/Program.cs` 맨 위), 지연 집계는 `Net/LatencyStats.cs`(ClientTests `LatencyStatsTests`), 받은 시각은 `InboundPacket.ReceivedAt`(수신 Task가 찍음).
+  모으기는 `Scripts/perf.ps1 -Mode gather,handoff,login,idle,memory -Bots 50 -Duration 30` → `.perf/<시각>/<모드>/`(로컬 전용, `.gitignore`): 설정 사본에 `intervals.perf_ms` 를 덧붙여 서버를 새로 띄우고(같은 키는 뒤 줄이 이긴다) 끝나면 서버를 내린다.
 - **성능 개선은 개선 전·후를 같은 조건으로 벤치마크해 기록한다**(2026-12-03 사용자 요청). 개선 전 커밋을 worktree로 빌드해 같은
   부하(봇 수·시간·설정)·같은 측정 시점으로 돌리고, 표에 조건(커밋, 봇 수, 시간, 측정 시점, 반복 횟수)을 같이 적는다. 다른 실행의 값은 섞지 않는다.
   부하 벤치는 `Tools/StressBot/bench.ps1`, 기록은 `Docs/`.

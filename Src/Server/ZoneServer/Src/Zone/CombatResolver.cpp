@@ -522,6 +522,7 @@ void CombatResolver::Resolve(const Clock::time_point now)
 void CombatResolver::OnKilled(const Unit& target, const Common::UnitId killer, const Common::SkillId skill,
                               const PendingHit::ERoute route, const bool byReflect, const Clock::time_point now)
 {
+    _zone.Perf().AddKill();
     LOG.Info(ELogCategory::Zone, "유닛 사망")
         .KV("Zone", _zone.GetZoneId()).KV("Attacker", killer).KV("Target", target.GetUnitId())
         .KV("Skill", skill.Value()).KV("Reflect", byReflect);

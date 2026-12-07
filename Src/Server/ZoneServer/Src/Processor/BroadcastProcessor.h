@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Processor/ZoneMsg.h"
+#include "Zone/ZonePerf.h"
 
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Core/Src/Pipeline/MessageProcessor.h"
@@ -23,7 +24,8 @@ class BroadcastProcessor final : public Core::MessageProcessor
 {
 public:
     // maxSendBody = World 링크의 보내기 상한(zone.cfg packet.max_body_bytes). 프레임을 함에 넣기 전에 이 값으로 자른다.
-    BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink, const uint32_t maxSendBody);
+    // perf 는 그 존의 부하 지표(팬아웃 수를 더한다). 존(Zone)이 이 처리기보다 오래 산다(ZoneApp 이 레인을 먼저 버린다).
+    BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink, const uint32_t maxSendBody, ZonePerf& perf);
 
     [[nodiscard]] std::string_view Name() const override { return "Broadcast"; }
     void RegistHandler() override;
@@ -41,6 +43,7 @@ private:
     const Common::ZoneId _zoneId;
     const uint32_t _maxSendBody;
     Core::SessionHolder& _worldLink;
+    ZonePerf& _perf;
 
     // **이 레인 전용이라 락이 없다.** 이미 프레임으로 만들어진 바이트가 이어 붙는다 --
     // 받는 쪽은 스트림에서 헤더를 읽어 자르므로 몇 통이 한 번에 왔는지 알 필요가 없다.

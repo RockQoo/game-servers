@@ -16,6 +16,7 @@ namespace Core
         Network,
         Packet,
         Thread,
+        Perf,      // 부하 측정용 주기 지표(intervals.perf_ms, 기본 꺼짐). Scripts/perf.ps1 이 이 줄을 모은다
     };
 
     // LogEntry<TCategory>가 ADL로 찾아 호출한다 (LogCategoryType concept 참고).
@@ -27,6 +28,7 @@ namespace Core
         case ELogCategory::Network: return "Network";
         case ELogCategory::Packet:  return "Packet";
         case ELogCategory::Thread:  return "Thread";
+        case ELogCategory::Perf:    return "Perf";
         }
         return "Unknown";
     }

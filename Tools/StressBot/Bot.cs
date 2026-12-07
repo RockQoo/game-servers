@@ -58,6 +58,7 @@ public sealed class Bot(int index, string name, Options options)
     private double lastSelfConfirmAt_;   // 서버가 내 이동을 돌려준 마지막 시각
     private double movingSince_ = -1;    // 확인을 기다리기 시작한 시각(서 있으면 -1)
     private double nextChatAt_;
+    private long crossSentAt_;   // handoff: 경계를 넘는 이동을 보낸 시각(Stopwatch 틱, 0 = 기다리는 것 없음)
     private PingTimer? ping_;   // 살아 있다는 알림(로비 3초·존 안 5초). --no-ping 이면 null
     private readonly LoginRetry loginRetry_ = new();   // 306(같은 계정의 앞선 접속이 남음)이면 잠시 뒤 같은 연결로 다시 로그인
     private bool loginFailed_;   // 로그인이 끝내 실패했다(다른 오류, 또는 306 다시 보내기 상한) -- 연결을 닫고 끝낸다
@@ -103,7 +104,7 @@ public sealed class Bot(int index, string name, Options options)
 
         Interlocked.Increment(ref Stats.Connected);
         Send(PacketId.C2WLogin, Packets.Login(name, options.Password, wanted_.Id));
-        nextChatAt_ = Now + random_.NextDouble() * 30;
+        nextChatAt_ = Now + random_.NextDouble() * (options.Mode == "gather" ? GatherChatSeconds : 30);
         ping_ = options.Ping ? new PingTimer(Now) : null;
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(TickSeconds));
@@ -196,6 +197,12 @@ public sealed class Bot(int index, string name, Options options)
                 case PacketId.Z2CEnterZoneNotify:
                     if (Packets.TryReadEnterZone(packet.Body, out var playerId, out var zoneId))
                     {
+                        if (Entered && zoneId != zoneId_ && crossSentAt_ != 0)
+                        {
+                            Stats.HandoffLatency.Add(LatencyStamp.ElapsedMs(crossSentAt_, packet.ReceivedAt));
+                            crossSentAt_ = 0;
+                        }
+
                         OnEnterZone(playerId, zoneId);
                     }
 
@@ -244,6 +251,17 @@ public sealed class Bot(int index, string name, Options options)
                             units_.Remove(unitId);
                             pickupSentAt_.Remove(unitId);
                         }
+                    }
+
+                    break;
+
+                case PacketId.Z2CChatNotify:
+                    // gather: 남이 보낸 시각을 실은 채팅이면 받는 쪽 지연(보낸 봇 → 서버 → 나). 내 채팅은 빼고 받는 쪽만 센다.
+                    if (Packets.TryReadChat(packet.Body, out var chatSender, out var chatText) && chatSender != myId_
+                        && LatencyStamp.TryRead(chatText, out var chatSentAt))
+                    {
+                        Interlocked.Increment(ref Stats.StampedChatsIn);
+                        Stats.ChatLatency.Add(LatencyStamp.ElapsedMs(chatSentAt, packet.ReceivedAt));
                     }
 
                     break;
@@ -461,6 +479,16 @@ public sealed class Bot(int index, string name, Options options)
             return;
         }
 
+        switch (options.Mode)
+        {
+            case "gather":
+                ActGather(now);
+                return;
+            case "handoff":
+                ActHandoff(now);
+                return;
+        }
+
         if (cast_.IsCasting(now))
         {
             movingSince_ = -1;   // 시전 중엔 서서 기다린다(움직이면 서버가 취소한다)
@@ -501,6 +529,113 @@ public sealed class Bot(int index, string name, Options options)
             nextChatAt_ = now + 20 + random_.NextDouble() * 20;
             Send(PacketId.C2ZChat, Packets.Chat($"{name} 부하 테스트 중"));
             Interlocked.Increment(ref Stats.Chats);
+        }
+    }
+
+    // ---- 측정 모드 ----
+
+    private const double GatherChatSeconds = 2.0;   // gather: 채팅 주기
+    private const double GatherMoveSeconds = 1.0;   // gather: 모인 뒤 이동 주기
+    private const float GatherRadius = 5f;          // gather: 모이는 원 반지름
+    private const float HandoffMargin = 3f;         // handoff: 경계에서 이만큼 떨어진 두 점을 오간다
+
+    /// <summary>handoff 모드가 모두 같은 때에 방향을 바꾸도록 실행 전체가 같이 보는 시계.</summary>
+    public static readonly Stopwatch RunClock = Stopwatch.StartNew();
+
+    // 걸어서 한 걸음(이동 속도 x 틱). 도착했으면 false.
+    private bool WalkToward(float goalX, float goalY, double now)
+    {
+        if (Chase.Step(x_, y_, goalX, goalY, 0f, class_.MoveSpeed * (float)TickSeconds) is not { } next)
+        {
+            return false;
+        }
+
+        x_ = Math.Clamp(next.X, 0.01f, ZoneLayout.WorldMaxX - 0.01f);
+        y_ = Math.Clamp(next.Y, 0.01f, ZoneLayout.WorldMaxY - 0.01f);
+        SendMove(now);
+        return true;
+    }
+
+    private void SendMove(double now)
+    {
+        Send(PacketId.C2ZMove, Packets.Move(x_, y_));
+        Interlocked.Increment(ref Stats.MovesSent);
+        lastMoveSentAt_ = now;
+        lastStepAt_ = now;
+        if (movingSince_ < 0)
+        {
+            movingSince_ = now;
+        }
+    }
+
+    /// <summary>
+    /// --mode=gather: 전원이 한 점(--gather=x,y, 기본 첫 존 가운데) 반지름 5 안으로 걸어가 모인 뒤 1초마다 그 원 안의 새 자리로 옮기고,
+    /// 2초마다 보낸 시각을 실은 채팅을 보낸다(채팅은 존 전체라 모두가 받는다 -- 받는 봇이 지연을 잰다). 공격·줍기는 하지 않는다.
+    /// </summary>
+    private void ActGather(double now)
+    {
+        var (gx, gy) = options.GatherAt;
+        var far = MathF.Sqrt(((x_ - gx) * (x_ - gx)) + ((y_ - gy) * (y_ - gy))) > GatherRadius;
+        if (far)
+        {
+            WalkToward(gx, gy, now);
+        }
+        else if (now - lastMoveSentAt_ >= GatherMoveSeconds)
+        {
+            var angle = random_.NextDouble() * Math.PI * 2;
+            var radius = random_.NextDouble() * GatherRadius;
+            x_ = gx + (float)(Math.Cos(angle) * radius);
+            y_ = gy + (float)(Math.Sin(angle) * radius);
+            SendMove(now);
+        }
+        else
+        {
+            movingSince_ = -1;
+        }
+
+        if (now >= nextChatAt_)
+        {
+            nextChatAt_ = now + GatherChatSeconds;
+            Send(PacketId.C2ZChat, Packets.Chat(LatencyStamp.Make(Stopwatch.GetTimestamp())));
+            Interlocked.Increment(ref Stats.Chats);
+        }
+    }
+
+    /// <summary>첫 존과 그 오른쪽 존의 경계 x, 그 경계 위 y(첫 존 세로 가운데).</summary>
+    public static (uint West, uint East, float BoundaryX, float CenterY) HandoffBoundary()
+    {
+        var west = ZoneLayout.Ids[0];
+        var (cx, cy) = ZoneLayout.CenterOf(west);
+        var boundaryX = ZoneLayout.MinXOf(west) + ZoneLayout.ZoneSize;
+        return (west, ZoneLayout.ZoneIdOf(boundaryX + 1, cy), boundaryX, cy);
+    }
+
+    /// <summary>
+    /// --mode=handoff: 전원이 첫 존과 오른쪽 존의 경계 양쪽 두 점(경계 ± 3, 세로는 봇마다 ±40 안)을 --handoff-every 초(기본 5)마다 같은 때에
+    /// 오간다. 경계를 넘는 이동을 보낸 때부터 새 존의 입장 통지까지를 잰다(Stats.HandoffLatency). 공격·줍기·채팅은 하지 않는다.
+    /// </summary>
+    private void ActHandoff(double now)
+    {
+        var (_, _, boundaryX, centerY) = HandoffBoundary();
+        var eastSide = (long)(RunClock.Elapsed.TotalSeconds / options.HandoffEvery) % 2 == 1;
+        var goalX = boundaryX + (eastSide ? HandoffMargin : -HandoffMargin);
+        var goalY = centerY + ((index * 37) % 81) - 40;
+        var before = ZoneLayout.ZoneIdOf(x_, y_);
+        if (!WalkToward(goalX, goalY, now))
+        {
+            movingSince_ = -1;
+            if (now - lastMoveSentAt_ > 1.0)
+            {
+                SendMove(now);   // 서 있어도 가끔 좌표를 다시 알린다(돌아다니기와 같다)
+                movingSince_ = -1;
+            }
+
+            return;
+        }
+
+        if (ZoneLayout.ZoneIdOf(x_, y_) != before && ZoneLayout.ZoneIdOf(x_, y_) != zoneId_ && crossSentAt_ == 0)
+        {
+            crossSentAt_ = Stopwatch.GetTimestamp();
         }
     }
 

@@ -3,7 +3,12 @@ using System.Buffers.Binary;
 namespace GameClient.Net;
 
 /// <summary>받은 패킷 하나. 본문은 이 패킷 몫만 잘라 낸 복사본이다.</summary>
-public readonly record struct InboundPacket(PacketId Id, byte[] Body);
+public readonly record struct InboundPacket(PacketId Id, byte[] Body)
+{
+    /// <summary>수신 Task 가 이 프레임을 잘라 낸 시각(<see cref="System.Diagnostics.Stopwatch.GetTimestamp"/>, 0 = 모름).
+    /// 꺼내는 쪽 주기(봇 0.1초)와 상관없이 받은 쪽 지연을 재는 데 쓴다(부하 봇 측정 모드).</summary>
+    public long ReceivedAt { get; init; }
+}
 
 /// <summary>
 /// 프레임 <c>[bodySize:4][id:2][본문]</c>(리틀 엔디안, 서버 <c>Core::PacketHeader</c>·<c>Core::BuildFrame</c>와 같은 형식) 만들기.

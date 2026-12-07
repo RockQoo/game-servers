@@ -34,6 +34,12 @@ struct GatewayConfig
     // 클라이언트 소켓 TCP keepalive(client.tcp_keepalive_idle_ms·tcp_keepalive_interval_ms, idle 0 = 끈다). 60초 조용하면 5초 간격으로 탐침(Windows 기본 10회, 응답이 없으면 약 110초 뒤 OS 가 끊는다 -- WinsockExtensions.cpp SetKeepAlive 주석).
     // 애플리케이션 ping 이 닿지 않는 반쯤 열린 연결(상대 장비가 사라짐)을 OS 가 정리하게 하는 마지막 그물이다.
     Core::TcpKeepAlive tcpKeepAlive{.idle = std::chrono::milliseconds{60000}, .interval = std::chrono::milliseconds{5000}};
+
+    // 부하 측정 지표 주기(intervals.perf_ms, README "부하 측정"). 0 = 끔(기본). 켜면 [Perf] 줄을 이 주기로 남기고 할당 계수기도 켠다.
+    std::chrono::milliseconds perfInterval{0};
+    // 할당 계수기(perf.count_allocs, 1 기본). perf_ms 가 0 이면 이 값과 상관없이 끈다. 0 이면 [Perf] 줄은 찍되 위치별 할당은 세지 않는다
+    // (계수기 자체의 비용을 빼고 재고 싶을 때).
+    bool countAllocs{true};
 };
 
 // 설정 파일을 읽어 GatewayConfig 하나를 만든다.

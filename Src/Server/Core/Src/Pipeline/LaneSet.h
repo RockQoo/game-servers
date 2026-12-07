@@ -104,6 +104,30 @@ namespace Core
         [[nodiscard]] HistogramSnapshot TakeQueueWait() noexcept { return _queueWait.SnapshotAndReset(); }
         [[nodiscard]] HistogramSnapshot TakeHandle() noexcept { return _handle.SnapshotAndReset(); }
 
+        // 레인 하나의 부하 지표(지난번 부른 뒤로의 양, 읽은 구간을 비운다). 쓰는 것은 그 레인 스레드 하나, 읽는 것은 지표 타이머 하나다.
+        //   busyNs      핸들러 안에 있던 시간 합. 구간 길이로 나누면 그 스레드의 바쁜 비율 -- 묶음 합(TakeHandle().sum)으로는
+        //               "8개 중 한 레인만 100%"가 평균 12.5%로 묻힌다
+        //   wakes       잠들었다 깨어난 횟수(큐가 비어 기다리다가 notify 로 일어남)
+        //   emptyWakes  깨어났는데 일이 없어 그대로 다시 잠든 횟수(가짜 깨어남)
+        //   singleWakes 깨어나 메시지 하나만 처리하고 다시 잠든 횟수 -- 메시지마다 문맥 전환이 한 번씩 드는 모양
+        struct LaneActivity final
+        {
+            int64_t busyNs{};
+            uint64_t wakes{};
+            uint64_t emptyWakes{};
+            uint64_t singleWakes{};
+        };
+        [[nodiscard]] LaneActivity TakeActivity(const size_t laneIndex) noexcept
+        {
+            auto& lane = _lanes[laneIndex];
+            return LaneActivity{
+                .busyNs = lane.busyNs.exchange(0, std::memory_order_relaxed),
+                .wakes = lane.wakes.exchange(0, std::memory_order_relaxed),
+                .emptyWakes = lane.emptyWakes.exchange(0, std::memory_order_relaxed),
+                .singleWakes = lane.singleWakes.exchange(0, std::memory_order_relaxed),
+            };
+        }
+
     private:
         struct Lane
         {
@@ -115,6 +139,12 @@ namespace Core
 
             // 큐 길이를 락 없이 읽으려고 따로 둔다 -- 통계를 보려고 소비자를 멈춰 세울 수는 없다.
             std::atomic<size_t> pending{0};
+
+            // 부하 지표(TakeActivity). 쓰는 것은 이 레인 스레드 하나라 relaxed 로 충분하다.
+            std::atomic<int64_t> busyNs{0};
+            std::atomic<uint64_t> wakes{0};
+            std::atomic<uint64_t> emptyWakes{0};
+            std::atomic<uint64_t> singleWakes{0};
         };
 
         // 프로세스의 모든 레인에 들어 있거나 처리 중인 메시지 수. 레인 묶음(프로듀서)이 여럿이고
@@ -129,14 +159,30 @@ namespace Core
 
         void Run(Lane& lane)
         {
+            // 지난번 깨어난 뒤 처리한 메시지 수(부하 지표 singleWakes). 처음 잠들기 전은 깨어난 것이 아니라 -1 로 둔다.
+            int64_t handledSinceWake = -1;
             for (;;)
             {
                 MessagePtr message;
                 {
                     std::unique_lock<std::mutex> guard(lane.mutex);
-                    if (!lane.stopping)
+                    if (!lane.stopping && lane.queue.empty())
                     {
-                        lane.ready.wait(guard, [&lane] { return !lane.queue.empty() || lane.stopping; });
+                        if (handledSinceWake == 1)
+                        {
+                            lane.singleWakes.fetch_add(1, std::memory_order_relaxed);
+                        }
+                        // wait(조건) 을 풀어 쓴 것이다 -- 깨어난 횟수와 일 없이 깨어난 횟수를 세려고.
+                        while (lane.queue.empty() && !lane.stopping)
+                        {
+                            lane.ready.wait(guard);
+                            lane.wakes.fetch_add(1, std::memory_order_relaxed);
+                            if (lane.queue.empty() && !lane.stopping)
+                            {
+                                lane.emptyWakes.fetch_add(1, std::memory_order_relaxed);
+                            }
+                        }
+                        handledSinceWake = 0;
                     }
 
                     if (lane.queue.empty())
@@ -162,7 +208,13 @@ namespace Core
                 const auto dequeuedAt = std::chrono::steady_clock::now();
                 _queueWait.Record(dequeuedAt - message->enqueuedAt);
                 message->targetProcessor->OnMessage(*message);
-                _handle.Record(std::chrono::steady_clock::now() - dequeuedAt);
+                const auto handled = std::chrono::steady_clock::now() - dequeuedAt;
+                _handle.Record(handled);
+                lane.busyNs.fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(handled).count(), std::memory_order_relaxed);
+                if (handledSinceWake >= 0)
+                {
+                    ++handledSinceWake;
+                }
                 InFlight().fetch_sub(1, std::memory_order_acq_rel);
             }
         }

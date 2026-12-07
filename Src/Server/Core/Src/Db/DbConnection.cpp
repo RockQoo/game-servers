@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "Server/Core/Src/Db/DbConnection.h"
+#include "Server/Core/Src/Metrics/AllocCounters.h"
 
 #include <sql.h>
 #include <sqlext.h>
@@ -235,6 +236,7 @@ namespace
             }
             rows.push_back(std::move(row));
         }
+        Core::CountAlloc(Core::EAllocSite::Db, rows.size());   // 부하 지표(켰을 때만): 결과 행 하나 = vector 하나
         return rows;
     }
 }
@@ -418,6 +420,7 @@ namespace Core
         std::vector<BoundValue> buffers;
         std::vector<SQLLEN> indicators(command.params.size(), 0);
         buffers.reserve(command.params.size());
+        CountAlloc(EAllocSite::Db, command.params.size());   // 부하 지표(켰을 때만): 인자마다 바인딩 칸 하나(문자열은 넓은 문자 사본)
 
         for (const auto [index, param] : std::views::enumerate(command.params))
         {

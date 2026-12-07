@@ -105,6 +105,7 @@ namespace Core
         // 지난번 부른 뒤로의 지연 분포(큐 대기, 처리). 읽은 구간을 비운다.
         [[nodiscard]] HistogramSnapshot TakeQueueWait() noexcept { return _lanes->TakeQueueWait(); }
         [[nodiscard]] HistogramSnapshot TakeHandle() noexcept { return _lanes->TakeHandle(); }
+        [[nodiscard]] LaneSet::LaneActivity TakeActivity(const size_t laneIndex) noexcept { return _lanes->TakeActivity(laneIndex); }
 
         [[nodiscard]] uint64_t PushCount(const size_t laneIndex) const noexcept
         {

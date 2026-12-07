@@ -3,6 +3,8 @@
 #include "Server/Core/Src/Network/IPacketHandler.h"
 #include "Server/Core/Src/Network/IoWorker.h"
 #include "Server/Core/Src/Network/SendStats.h"
+#include "Server/Core/Src/Network/TrafficStats.h"
+#include "Server/Core/Src/Metrics/AllocCounters.h"
 #include "Server/Core/Src/Network/WinsockExtensions.h"
 #include "Server/Core/Src/Packet/PacketFramer.h"
 #include "Server/Core/Src/Base/CoreException.h"
@@ -27,6 +29,7 @@ namespace Core
         , _remoteAddress(std::move(remoteAddress))
         , _limits(limits)
     {
+        CountAlloc(EAllocSite::Session);   // 부하 지표(켰을 때만): 연결 객체 하나(받기 버퍼·주소 문자열 포함)
     }
 
     Session::~Session()
@@ -134,6 +137,7 @@ namespace Core
         }
 
         SendStats::Instance().OnEnqueue(_id, queuedFrames, frames.size());
+        TrafficStats::Instance().OnEnqueued(frames.size());
 
         if (needFlush)
         {
@@ -243,10 +247,15 @@ namespace Core
             // 처리기로 간다. 닫기로 한 연결에서 받은 것은 더 믿지 않는다(다음 수신도 걸지 않는다 -- 아래).
             PacketHeader header{};
             std::vector<byte> payload;
+            size_t frames = 0;
             while (!_closed.load(std::memory_order_acquire) && _packetBuffer.TryExtract(header, payload))
             {
+                ++frames;
                 _handler.OnPacket(shared_from_this(), header, payload);
             }
+            // 부하 지표: 수신 처리량(늘 센다, 원자 더하기 둘)과 본문 복사 자리(켰을 때만).
+            TrafficStats::Instance().OnReceived(bytesTransferred, frames);
+            CountAlloc(EAllocSite::RecvPayload, frames);
         }
         catch (const CoreException& ex)
         {
@@ -326,6 +335,7 @@ namespace Core
         }
 
         SendStats::Instance().OnSent(_sendingFrames, _sending.size());
+        TrafficStats::Instance().OnSent(_sending.size());
         {
             const std::lock_guard<std::mutex> lock(_pendingMutex);
             _queuedFrames -= _sendingFrames;

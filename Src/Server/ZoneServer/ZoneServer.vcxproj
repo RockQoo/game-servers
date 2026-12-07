@@ -169,6 +169,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Monster\Monster.h" />
     <ClInclude Include="Src\Zone\CombatResolver.h" />
     <ClInclude Include="Src\Zone\MonsterSpawner.h" />
+    <ClInclude Include="Src\Zone\ZonePerf.h" />
     <ClInclude Include="Src\Zone\LootSpawner.h" />
   </ItemGroup>
   <ItemGroup>
@@ -218,6 +219,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Data\SpawnTable.cpp" />
     <ClCompile Include="Src\Data\ZoneTable.cpp" />
     <ClCompile Include="Src\Zone\MonsterSpawner.cpp" />
+    <ClCompile Include="Src\Zone\ZonePerf.cpp" />
     <ClCompile Include="Src\Zone\LootSpawner.cpp" />
   </ItemGroup>
   <ItemGroup>

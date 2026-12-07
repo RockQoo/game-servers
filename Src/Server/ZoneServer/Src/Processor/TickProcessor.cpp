@@ -24,8 +24,18 @@ void TickProcessor::RegistHandler()
 
 void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBody& body)
 {
+    // 부하 지표(켜졌을 때만): 박자보다 늦은 정도와 틱 한 번 전체 시간. 틱 뒤 일(아래)은 단계 After 로 따로 센다.
+    auto& perf = _zone->Perf();
+    const bool timed = perf.IsEnabled();
+    const auto startedAt = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    if (timed && body.scheduledAt != std::chrono::steady_clock::time_point{})
+    {
+        perf.lag.Record(startedAt - body.scheduledAt);
+    }
+
     const UnitTickContext context{body.nowUt, body.deltaSeconds, CombatComponent::Clock::now(), _zone.get()};
     _zone->Tick(context);
+    const auto zoneTickedAt = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 
     // 이번 틱의 통지(출현·사라짐·이동)를 10ms 주기 Flush 를 기다리지 않고 바로 내보낸다. 같은 BROADCAST 레인이라
     // 위에서 넣은 팬아웃 뒤에 처리된다.
@@ -45,6 +55,13 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
         auto killLootBody = ToKillLootBody(std::move(killLoot));
         const Core::OwnerId owner{killLootBody.playerId.Value()};
         Core::PushMsg<Core::EProducerType::Basic>(EZoneMsg::KillLoot, target.basic, owner, std::move(killLootBody));
+    }
+
+    if (timed)
+    {
+        const auto endedAt = std::chrono::steady_clock::now();
+        perf.AddPhase(ZonePerf::EPhase::After, endedAt - zoneTickedAt);
+        perf.tick.Record(endedAt - startedAt);
     }
 }
 

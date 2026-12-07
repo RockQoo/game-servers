@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Processor/BasicProcessor.h"
+#include "App/WorldPerf.h"
 
 #include "Processor/ProcessorIds.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
@@ -528,6 +529,7 @@ void BasicProcessor::HandleForwardToWorld(const Core::Session::SPtr& /*zoneSessi
     }
 
     client->gatewaySession->SendPacket(PacketId::W2GRelay, packet.raw);
+    WorldPerf::Instance().AddRelay(packet.raw.size());
 }
 
 void BasicProcessor::HandleGhostSync(const Core::Session::SPtr& zoneSession, const Common::Z2WGhostSync& sync)
