@@ -55,6 +55,7 @@ void C2GHandler::OnPacket(const Core::Session::SPtr& session,
                                      const std::span<const byte> payload)
 {
     // 첫 패킷이 왔다 -- 접속 직후 시간 초과 대상에서 뺀다. 무엇이든 첫 패킷이면 된다(금지 패킷은 아래에서 어차피 끊긴다).
+    // 그 뒤 로그인하지 않고 조용해지는 연결은 World 가 같은 무패킷 시간 초과로 끊으라고 지시한다(KeepAlivePolicy, 로그인 전 연결 포함).
     ForgetPendingLogin(session->Id());
 
     // **클라이언트가 보낼 수 있는 대역(C2Z·C2W)인지만 본다.** 대역 산술 한 번이라 패킷이 늘어도
@@ -111,6 +112,19 @@ void C2GHandler::ForgetPendingLogin(const Core::SessionId sessionId)
     const std::lock_guard lock(_pendingMutex);
     _pendingLogins.erase(sessionId);
     _pendingCount.store(_pendingLogins.size(), std::memory_order_release);
+}
+
+std::unique_ptr<Core::RepeatingTimer> C2GHandler::StartLoginTimeoutTimer(const std::chrono::milliseconds checkInterval)
+{
+    if (_loginTimeout <= std::chrono::milliseconds::zero())
+    {
+        return nullptr;
+    }
+
+    // 콜백은 스레드풀 스레드에서 표를 훑고 Close 만 부른다(닫기는 세션의 I/O 워커가 한다).
+    auto timer = std::make_unique<Core::RepeatingTimer>();
+    timer->Start(checkInterval, [this] { static_cast<void>(CloseLoginTimeouts()); });
+    return timer;
 }
 
 size_t C2GHandler::CloseLoginTimeouts()

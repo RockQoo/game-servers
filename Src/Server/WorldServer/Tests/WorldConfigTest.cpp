@@ -54,6 +54,36 @@ namespace
         EXPECT_THROW(static_cast<void>(LoadText("keepalive.check_interval_ms = 99\n")), std::exception);
     }
 
+    // keepalive.timeout_ms 는 0(끔)이거나 존 안 ping 주기(ping.yml ZonePingIntervalMs)의 두 배 이상이어야 한다(리뷰 C1-03).
+    // 그보다 짧으면 서 있는 정상 클라이언트가 ping 하나만 늦어도 끊긴다(리뷰 재현: 8000 → 조용한 봇이 drop). 어기면 기동을 멈춘다.
+    TEST_F(WorldConfigTest, KeepAliveTimeoutIsZeroOrAtLeastTwoZonePings)
+    {
+        constexpr int64_t kMinTimeoutMs = 2 * Common::kZonePingIntervalMs;
+        static_assert(kMinKeepAliveTimeout.count() == kMinTimeoutMs, "최소는 존 ping 주기의 두 배");
+        EXPECT_GE(KeepAliveSettings{}.timeout, kMinKeepAliveTimeout) << "기본값도 최소 이상";
+
+        EXPECT_EQ(LoadText(std::format("keepalive.timeout_ms = {}\n", kMinTimeoutMs)).keepAlive.timeout,
+                  std::chrono::milliseconds{kMinTimeoutMs});
+        EXPECT_EQ(LoadText("keepalive.timeout_ms = 0\n").keepAlive.timeout, std::chrono::milliseconds::zero()) << "0 = 끈다";
+
+        EXPECT_THROW(static_cast<void>(LoadText(std::format("keepalive.timeout_ms = {}\n", kMinTimeoutMs - 1))), std::exception)
+            << "최소보다 1ms 짧다";
+        EXPECT_THROW(static_cast<void>(LoadText("keepalive.timeout_ms = 8000\n")), std::exception) << "리뷰 재현 값";
+        EXPECT_THROW(static_cast<void>(LoadText("keepalive.timeout_ms = 1\n")), std::exception);
+    }
+
+    // 검사 주기는 timeout 보다 길 수 없다 -- 끊기는 시각이 timeout ~ timeout + 주기라 주기가 더 길면 timeout 의 두 배 넘게 늦는다.
+    // 끈 설정(timeout 0)이면 검사 타이머를 걸지 않으므로 보지 않는다.
+    TEST_F(WorldConfigTest, KeepAliveCheckIntervalMustNotExceedTheTimeout)
+    {
+        const auto equal = LoadText("keepalive.timeout_ms = 20000\nkeepalive.check_interval_ms = 20000\n");
+        EXPECT_EQ(equal.keepAlive.checkInterval, std::chrono::milliseconds{20000});
+        EXPECT_THROW(static_cast<void>(LoadText("keepalive.timeout_ms = 20000\nkeepalive.check_interval_ms = 20001\n")),
+                     std::exception);
+        EXPECT_EQ(LoadText("keepalive.timeout_ms = 0\nkeepalive.check_interval_ms = 60000\n").keepAlive.checkInterval,
+                  std::chrono::milliseconds{60000}) << "끈 설정이면 주기는 보지 않는다";
+    }
+
     constexpr auto kMin = static_cast<int64_t>(Common::kMaxFrameBodyBytes);
     constexpr auto kMax = Common::kMaxConfigBodyBytes;
 

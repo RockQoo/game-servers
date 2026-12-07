@@ -31,7 +31,9 @@ class PlayerManager
 public:
     using RwLocked = Core::RwLocked<PlayerManager>;
 
-    void Add(const Core::SessionId clientSessionId, const Core::Session::SPtr& gatewaySession);
+    // connectedAt: 접속 시각. 무패킷 시간 초과가 로그인 전에도 여기서부터 센다(PlayerInfo 생성자).
+    void Add(const Core::SessionId clientSessionId, const Core::Session::SPtr& gatewaySession,
+             const std::chrono::steady_clock::time_point connectedAt);
     void Remove(const Core::SessionId clientSessionId);
 
     // 로그인 성공을 확정한다. **playerId 를 세우고 색인을 걸고 인증 플래그를 세우는 것까지가
@@ -61,7 +63,8 @@ public:
 
     // 전원을 SPtr 목록으로 뜬다. **락을 잡은 채로 콜백을 돌리지 않는다** -- 예전 ForEach는
     // 읽기 락 안에서 전송까지 해서, 그 안에서 매니저를 다시 조회하면 재진입이었다.
-    // 존 링크가 끊겼을 때처럼 드물게 도는 전수 조회만 쓴다.
+    // 존 링크가 끊겼을 때와 무패킷 시간 초과 검사(TIMER, keepalive.check_interval_ms 마다)가 쓴다 -- 사람 수만큼 shared_ptr 를 복사하므로
+    // 패킷마다 도는 길에는 쓰지 않는다.
     [[nodiscard]] std::vector<PlayerInfo::SPtr> Snapshot() const;
 
 private:

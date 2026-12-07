@@ -647,6 +647,36 @@ namespace
         ExpectPickupWrittenOnce(DbRequests());
     }
 
+    // 무패킷 시간 초과 후보(TIMER 가 고름)는 그 사람의 주인 레인으로 간다(리뷰 C1-01): 로그인 전이면 세션 id, 로그인 뒤면 playerId.
+    // 로그인 전 연결의 ③(loginInProgress·끊기 요청)은 세션 id 레인 전용이라 다른 레인에서 다시 보면 경합이다.
+    TEST_F(WorldFlowMultiLaneTest, KeepAliveCandidatesGoToTheOwnersLane)
+    {
+        constexpr auto kTimeout = KeepAliveSettings{}.timeout;
+        const auto gateway = GatewayOwner();
+        const auto client = static_cast<int64_t>(kLaneClient);
+        const auto player = kPlayer.Value();
+        ASSERT_NO_FATAL_FAILURE(ExpectDistinctLanes({gateway, client, player}));
+
+        ClientConnects(kLaneClient);
+        GatewaySendsFor(kLaneClient, Common::C2WPing{});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        (void)TakeBasicLaneMessages();
+        AdvanceClock(kTimeout);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeBasicLaneMessages(), Expect({{client, 1}})) << "로그인 전 후보는 세션 id 레인";
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kLaneClient});
+        ClientDisconnects(kLaneClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_EQ(Player(kLaneClient), nullptr);
+
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kLaneClient, kPlayer, "flow_owner_keepalive"));
+        (void)TakeBasicLaneMessages();
+        AdvanceClock(kTimeout);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeBasicLaneMessages(), Expect({{player, 1}})) << "로그인 뒤 후보는 playerId 레인";
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kLaneClient});
+    }
+
     // 받침 자체: 레인 막기(HoldBasic)가 넣은 메시지는 레인별 메시지 수에 섞이지 않는다(리뷰 C1-02).
     // 막은 동안 넣은 제품 메시지만 그 주인의 레인에 세어진다.
     TEST_F(WorldFlowMultiLaneTest, LaneHoldIsNotCountedAsALaneMessage)

@@ -3,7 +3,7 @@ using GameClient.Net;
 namespace ClientTests;
 
 /// <summary>
-/// 살아 있다는 알림(C2WPing) 주기(<see cref="PingTimer"/>): 로비 3초·존 안 5초. 서버 시간 초과(Gateway 접속 직후 5초, World 로그인 뒤 13초)가
+/// 살아 있다는 알림(C2WPing) 주기(<see cref="PingTimer"/>): 로비 3초·존 안 5초. 서버 시간 초과(Gateway 접속 직후 5초, World 무패킷 13초 -- 로그인 전 포함)가
 /// 이 주기에 기댄다. 시각(초)을 넣어 보내는 순간을 센다.
 /// </summary>
 [TestClass]
@@ -49,6 +49,7 @@ public sealed class PingTimerTests
     }
 
     // 주기가 서버 시간 초과보다 짧아야 끊기지 않는다(Gateway 접속 직후 5초·World 13초, gateway.cfg·world.cfg 기본값).
+    // 설정을 바꿔도 지켜지게 서버가 기동 때 최소를 본다(로비 주기 + 1초, 존 주기 x 2 -- C++ GatewayConfigTest·WorldConfigTest, 리뷰 C1-03).
     [TestMethod]
     public void IntervalsStayUnderTheServerTimeouts()
     {

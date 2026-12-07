@@ -345,7 +345,7 @@ namespace
     }
 
     // 첫 패킷(무엇이든, 로그인이든 ping 이든)이 오면 접속 직후 시간 초과 대상에서 빠진다. 그 뒤 Gateway 는 시간으로 끊지 않는다
-    // (로그인 뒤 무패킷은 World 가 판단한다). 늦게 붙은 연결은 자기 접속 시각부터 센다.
+    // (첫 패킷 뒤의 무패킷은 로그인 전·뒤 모두 World 가 판단한다). 늦게 붙은 연결은 자기 접속 시각부터 센다.
     TEST_F(C2GHandlerTest, FirstPacketStopsTheLoginTimeoutAndEachConnectionCountsFromItsOwnOpen)
     {
         Receive(PacketId::C2WPing, {});
@@ -362,7 +362,79 @@ namespace
 
         AdvanceClock(kLoginTimeout);
         EXPECT_EQ(_handler.CloseLoginTimeouts(), 1u);
-        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client)) << "첫 패킷을 보낸 연결은 아무리 지나도 Gateway 가 끊지 않는다";
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client))
+            << "첫 패킷을 보낸 연결은 Gateway 가 시간으로 끊지 않는다(그 뒤 로그인 전·뒤 무패킷은 World 가 판단한다)";
         EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*late));
+    }
+
+    // 첫 패킷 전에 닫힌 연결은 기다리는 표에서 빠진다(리뷰 C1-05). OnClosed 의 표 빼기가 없으면 닫힌 연결이 시한까지 표에 남는다 --
+    // 검사는 만료된 약한 참조를 세지 않고 지우기만 하므로 닫기 수로는 드러나지 않아 표 크기를 직접 본다.
+    TEST_F(C2GHandlerTest, ConnectionClosedBeforeItsFirstPacketLeavesThePendingTable)
+    {
+        ASSERT_EQ(_handler.PendingLoginCount(), 1u) << "접속하면 첫 패킷을 기다린다";
+        _client->Close();   // 클라이언트 쪽에서 끊김(또는 다른 이유의 닫기)
+        DrainWorker();
+        EXPECT_EQ(_handler.PendingLoginCount(), 0u) << "닫힌 연결은 시한을 기다리지 않고 바로 표에서 빠진다";
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 1u);
+        EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::G2WClientDisconnected));
+
+        AdvanceClock(kLoginTimeout);
+        EXPECT_EQ(_handler.CloseLoginTimeouts(), 0u);
+    }
+
+    // 첫 패킷이 금지 패킷이면: 표에서 빠지고(첫 패킷이 왔다) 금지 패킷이라 바로 닫힌다. 시한 검사가 같은 연결을 다시 닫지 않는다(리뷰 C1-05).
+    TEST_F(C2GHandlerTest, ForbiddenFirstPacketClosesAndLeavesThePendingTable)
+    {
+        Receive(PacketId::W2ZEnterZone, {byte{1}});
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client));
+        EXPECT_EQ(_handler.PendingLoginCount(), 0u);
+        DrainWorker();
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 1u) << "금지 패킷은 릴레이되지 않고 접속 종료 통지만 간다";
+        EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::G2WClientDisconnected));
+
+        AdvanceClock(kLoginTimeout);
+        EXPECT_EQ(_handler.CloseLoginTimeouts(), 0u) << "이미 닫은 연결을 시한 검사가 다시 고르지 않는다";
+    }
+
+    // loginTimeout 0 = 끈다(리뷰 C1-05): 접속해도 표에 넣지 않고, 아무리 지나도 검사가 닫지 않으며, 타이머도 만들지 않는다.
+    TEST_F(C2GHandlerTest, ZeroLoginTimeoutNeverClosesAndStartsNoTimer)
+    {
+        C2GHandler off{_sessions, _worldLink, std::chrono::milliseconds::zero(), [this] {
+            return std::chrono::steady_clock::time_point{std::chrono::milliseconds{_nowMs.load()}};
+        }};
+        auto client = std::make_shared<Core::Session>(
+            _worker, INVALID_SOCKET, kClientId + 1, off, std::string{"127.0.0.1:50001"},
+            Core::PacketLimits{.maxReceiveBody = static_cast<uint32_t>(Common::kMaxClientSendBodyBytes),
+                               .maxSendBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes)});
+        off.OnSessionOpened(client);
+        (void)_tap.Take(_world);
+
+        EXPECT_EQ(off.PendingLoginCount(), 0u) << "끈 설정이면 기다리는 표에 넣지 않는다";
+        AdvanceClock(std::chrono::hours{1});
+        EXPECT_EQ(off.CloseLoginTimeouts(), 0u);
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*client));
+        EXPECT_EQ(off.StartLoginTimeoutTimer(std::chrono::milliseconds{100}), nullptr) << "끈 설정이면 검사 타이머를 걸지 않는다";
+        _sessions.Remove(client->Id());   // 이 처리기는 테스트가 끝나면 사라지므로 세션 표에 남기지 않는다
+    }
+
+    // 배선(리뷰 C1-05): GatewayApp 이 거는 검사 타이머(StartLoginTimeoutTimer)가 실제로 CloseLoginTimeouts 를 불러 시한이 지난 연결을 닫는다.
+    // 타이머는 진짜 스레드풀 타이머라 실제로 기다린다(최소 주기 100ms, 길어야 몇 백 ms). 시계는 가짜라 시한은 바로 넘긴다.
+    TEST_F(C2GHandlerTest, LoginTimeoutTimerActuallyClosesExpiredConnections)
+    {
+        AdvanceClock(kLoginTimeout);
+        auto timer = _handler.StartLoginTimeoutTimer(std::chrono::milliseconds{100});
+        ASSERT_NE(timer, nullptr) << "시한이 켜져 있으면 타이머를 건다";
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+        while (!Core::SessionTestAccess::IsClosed(*_client) && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds{20});
+        }
+        timer->Stop();
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client)) << "타이머가 검사를 불러 시한이 지난 연결을 닫아야 한다";
+        EXPECT_EQ(_handler.PendingLoginCount(), 0u);
+        DrainWorker();
     }
 }

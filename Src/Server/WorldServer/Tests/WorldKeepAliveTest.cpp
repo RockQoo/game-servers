@@ -98,20 +98,283 @@ namespace WorldFlow
         EXPECT_TRUE(TakeGateway().empty());
     }
 
-    // 로그인 전 연결(접속만, 로그인 DB 왕복 중)은 World 검사 대상이 아니다 -- 그쪽은 Gateway 의 접속 직후 시간 초과가 맡는다.
-    TEST_F(WorldFlowTest, ClientsBeforeLoginAreNotCheckedByWorld)
+    // ── 로그인 전 연결(리뷰 C1-01) ──────────────────────────────────────────────
+    // Gateway 는 첫 패킷이 오면 접속 직후 시간 초과 표에서 뺀다. 그 뒤 로그인하지 않고 조용한 연결은 World 가 같은 timeout 으로 끊는다.
+
+    // 첫 패킷으로 ping 하나만 보내고 조용한 연결. 마지막 수신(ping)에서 timeout 이 지나면 끊기 지시가 한 번 가고,
+    // Gateway 가 닫으면 평소 끊김 길(로그인 전이라 바로 지움)을 탄다.
+    TEST_F(WorldFlowTest, ClientThatPingsOnceWithoutLoggingInIsToldToDisconnect)
     {
-        constexpr Core::SessionId kConnectedOnly = 14;
+        constexpr Core::SessionId kClient = 20;
+        ClientConnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        AdvanceClock(1s);
+        GatewaySendsFor(kClient, Common::C2WPing{});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        AdvanceClock(kTimeout - 1ms);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty()) << "마지막 수신(ping)에서 timeout 전에는 끊지 않는다";
+
+        AdvanceClock(1ms);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kClient}) << "로그인하지 않고 조용한 연결도 끊는다";
+
+        AdvanceClock(1s);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty()) << "두 번 보내지 않는다";
+
+        ClientDisconnects(kClient);   // Gateway 가 닫고 보내는 접속 종료
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(Player(kClient), nullptr) << "로그인 전 연결은 평소 길대로 바로 지운다";
+    }
+
+    // 접속만 하고 아무것도 보내지 않는 연결은 접속 시각부터 센다(Gateway 의 접속 직후 5초가 먼저 끊지만, 그 설정을 꺼도 남지 않는다).
+    TEST_F(WorldFlowTest, ClientThatNeverSendsIsCountedFromTheConnection)
+    {
+        constexpr Core::SessionId kClient = 21;
+        ClientConnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        AdvanceClock(kTimeout - 1ms);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty());
+
+        AdvanceClock(1ms);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kClient});
+    }
+
+    // 틀린 비밀번호로 로그인 한 번 → 실패 응답 → 조용함: 끊는다. DB 가 timeout 넘게 느려도 왕복 중에는 끊지 않고,
+    // 실패 응답 직후에도 끊지 않는다 -- 로그인의 결말(실패)부터 다시 센다(로그인 패킷 시각부터 세면 응답과 거의 같이 끊긴다).
+    TEST_F(WorldFlowTest, ClientSilentAfterAFailedLoginIsToldToDisconnect)
+    {
+        constexpr Core::SessionId kClient = 22;
+        ClientConnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        GatewaySendsFor(kClient, Common::C2WLogin{.playerName = "ka_wrong", .password = "not-the-password"});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        size_t select = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_select", select));
+
+        AdvanceClock(kTimeout + 1s);   // DB 가 느리다
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty()) << "로그인 DB 왕복 중에는 끊지 않는다";
+
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(select, SelectResult(PlayerId{1100}, "ka_wrong")));
+        const auto results = LoginResults(TakeGateway(), kClient);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginWrongPassword);
+
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty()) << "실패 응답 직후에는 끊지 않는다(다시 시도할 시간)";
+
+        AdvanceClock(kTimeout);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kClient}) << "실패 뒤 timeout 동안 조용하면 끊는다";
+    }
+
+    // 로그인 DB 왕복 중(콘텐츠 적재 보류)인 연결은 아무리 지나도 끊지 않는다. 적재가 끝나면 그때부터 센다.
+    TEST_F(WorldFlowTest, ClientStillLoggingInIsNotCut)
+    {
         constexpr Core::SessionId kLoggingIn = 15;
-        ClientConnects(kConnectedOnly);
+        const PlayerId playerId{1005};
         ClientConnects(kLoggingIn);
         ASSERT_NO_FATAL_FAILURE(Pump());
-        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kLoggingIn, PlayerId{1005}, "ka_loading"));   // 콘텐츠 적재가 보류된 채
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kLoggingIn, playerId, "ka_loading"));   // 콘텐츠 적재가 보류된 채
         (void)TakeGatewayDisconnects();
 
         AdvanceClock(kTimeout * 10);
         ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
         EXPECT_TRUE(TakeGatewayDisconnects().empty());
+
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult()));
+        ASSERT_NE(_playerManager->Get(playerId), nullptr);
+        AdvanceClock(kTimeout - 1ms);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty()) << "로그인 확정부터 센다";
+        AdvanceClock(1ms);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kLoggingIn});
+    }
+
+    // ── 느린 로그인 직후(리뷰 C1-02) ────────────────────────────────────────────
+    // 인증 플래그(CompleteAuth, DB 레인)가 켜진 순간 TIMER 가 보면, 마지막 수신 시각이 아직 로그인 패킷 시각이면 후보로 고른다.
+    // 콘텐츠 적재가 timeout 넘게 걸린 로그인에서 그 창을 고정한다: BASIC 을 막아 LoginSuccess 를 세워 둔 채 적재를 끝내고 TIMER 를 돌린다.
+    TEST_F(WorldFlowTest, SlowLoginIsNotPickedTheMomentItIsAuthenticated)
+    {
+        constexpr Core::SessionId kClient = 17;
+        const PlayerId playerId{1007};
+        ClientConnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kClient, playerId, "ka_slow_load"));
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        AdvanceClock(kTimeout + 1s);   // 콘텐츠 적재가 느리다(db.max_attempts 재시도 등)
+
+        {
+            const auto hold = HoldBasic();
+            ASSERT_NO_FATAL_FAILURE(CompleteDbWhileBasicIsHeld(load, LoadResult()));   // CompleteAuth 까지, LoginSuccess 는 막힌 뒤에 줄 선다
+            ASSERT_NE(_playerManager->Get(playerId), nullptr) << "인증이 확정됐다";
+            (void)TakeBasicMessageCount();
+            ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheckWhileBasicIsHeld());
+            EXPECT_EQ(TakeBasicMessageCount(), 0u) << "인증이 보이는 순간 마지막 수신 시각도 새것이라 TIMER 가 후보로 고르지 않는다";
+        }
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty());
+    }
+
+    // 같은 창에서 TIMER 가 고른 후보가 LoginSuccess 보다 먼저 그 사람 레인에 줄 섰다고 치고(직접 넣는다) 레인의 다시 보기를 본다:
+    // 시각이 인증과 함께 새로 섰으므로 방금 로그인한 사람에게 끊기 지시가 가지 않는다.
+    TEST_F(WorldFlowTest, TimeoutPickQueuedBeforeLoginSuccessDoesNotCutTheNewLogin)
+    {
+        constexpr Core::SessionId kClient = 18;
+        const PlayerId playerId{1008};
+        ClientConnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kClient, playerId, "ka_slow_pick"));
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        AdvanceClock(kTimeout + 1s);
+
+        {
+            const auto hold = HoldBasic();
+            Core::PushMsg<Core::EProducerType::Basic>(EWorldMsg::KeepAliveExpired, Ids().main, Core::OwnerId{playerId.Value()},
+                                                      KeepAliveExpiredBody{.clientSessionId = kClient});
+            ASSERT_NO_FATAL_FAILURE(CompleteDbWhileBasicIsHeld(load, LoadResult()));
+        }
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty()) << "방금 로그인한 사람에게 끊기 지시가 가면 안 된다";
+        EXPECT_NE(_playerManager->Get(playerId), nullptr);
+    }
+
+    // ── 끊기 지시 뒤 다시 고르기(리뷰 C1-04) ────────────────────────────────────
+    // 지시를 보낸 사람은 Gateway 가 닫아 접속 종료가 돌아올 때까지 TIMER 가 매 검사 다시 후보로 넣지 않는다(레인 메시지 0).
+    TEST_F(WorldFlowTest, ClientAlreadyToldToDisconnectIsNotPickedAgain)
+    {
+        constexpr Core::SessionId kClient = 19;
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, PlayerId{1009}, "ka_once"));
+        AdvanceClock(kTimeout);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        ASSERT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kClient});
+        (void)TakeBasicMessageCount();
+
+        for (int32_t check = 0; check < 3; ++check)
+        {
+            AdvanceClock(1s);
+            ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        }
+        EXPECT_EQ(TakeBasicMessageCount(), 0u) << "끊기를 지시한 사람은 다시 후보로 넣지 않는다";
+        EXPECT_TRUE(TakeGatewayDisconnects().empty());
+    }
+
+    // ── 존 이동·재로그인·끈 설정(리뷰 C1-06) ────────────────────────────────────
+
+    // 존 이동(핸드오프) 중 timeout: 존 이동은 클라이언트 패킷이 아니라 시각을 갱신하지 않으므로 끊기 지시가 간다. 그 뒤 Gateway 가 닫으면
+    // 두 단계 퇴장이 이동한 존(존 2)으로 가고, 떠난 존(존 1)의 존 이동 퇴장 완료로는 지우지 않으며 존 2 의 퇴장 완료에 지운다.
+    TEST_F(WorldFlowTest, TimeoutDuringHandoffLeavesThroughTheTargetZone)
+    {
+        constexpr Core::SessionId kClient = 30;
+        const PlayerId playerId{1030};
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, playerId, "ka_handoff"));
+        (void)TakeZoneStream(_zone1);
+
+        AdvanceClock(kTimeout);
+        ZoneSendsFor(_zone1, playerId, kClient, Common::Z2WZoneTransfer{.zoneId = ZoneId{1}, .x = 101.0f, .y = 50.0f});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(Population(ZoneId{2}), 1);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kClient}) << "존 이동 중에도 클라이언트 패킷이 없으면 끊는다";
+
+        ClientDisconnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto fromSource = Only(TakeZoneStream(_zone1), PacketId::W2ZLeaveZone);
+        ASSERT_EQ(fromSource.size(), 1u);
+        EXPECT_EQ(fromSource[0].As<Common::W2ZLeaveZone>().reason, Common::ELeaveReason::Handoff);
+        const auto toTarget = TakeZoneStream(_zone2);
+        ASSERT_EQ(toTarget.size(), 2u);
+        EXPECT_EQ(toTarget[0].innerPacketId, PacketId::W2ZEnterZone);
+        EXPECT_EQ(toTarget[1].innerPacketId, PacketId::W2ZLeaveZone);
+        EXPECT_EQ(toTarget[1].As<Common::W2ZLeaveZone>().reason, Common::ELeaveReason::Disconnect);
+
+        ZoneSendsFor(_zone1, playerId, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NE(Player(kClient), nullptr) << "떠난 존의 존 이동 퇴장 완료로는 지우지 않는다";
+        ZoneSendsFor(_zone2, playerId, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{2}});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(Player(kClient), nullptr);
+        EXPECT_EQ(Population(ZoneId{1}), 0);
+        EXPECT_EQ(Population(ZoneId{2}), 0);
+
+        AdvanceClock(kTimeout);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty());
+    }
+
+    // 끊기 지시 → 닫힘 → 퇴장 완료 전 같은 계정 재로그인은 LoginPreviousSessionClosing(306)으로 거절되고, 퇴장 완료 뒤 다시 하면 들어간다.
+    // 새 접속은 새 PlayerInfo 라 앞 접속의 "끊기 요청함"을 물려받지 않고, 시각은 새 로그인 확정부터 센다.
+    TEST_F(WorldFlowTest, SameAccountLoggingInAgainAfterATimeoutStartsFresh)
+    {
+        constexpr Core::SessionId kOld = 31;
+        constexpr Core::SessionId kNew = 32;
+        const PlayerId playerId{1031};
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kOld, playerId, "ka_again"));
+        (void)TakeZoneStream(_zone1);
+        AdvanceClock(kTimeout);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        ASSERT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kOld});
+
+        ClientDisconnects(kOld);
+        ClientConnects(kNew);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kNew, playerId, "ka_again"));
+        const auto refused = LoginResults(TakeGateway(), kNew);
+        ASSERT_EQ(refused.size(), 1u);
+        EXPECT_EQ(refused[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+
+        ZoneSendsFor(_zone1, playerId, kOld, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_EQ(Player(kOld), nullptr);
+
+        AdvanceClock(kTimeout / 2);
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kNew, playerId, "ka_again"));
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult()));
+        ASSERT_NE(_playerManager->Get(playerId), nullptr);
+        EXPECT_EQ(_playerManager->Get(playerId)->clientSessionId, kNew);
+
+        AdvanceClock(kTimeout - 1ms);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty()) << "새 접속은 새 로그인 확정부터 센다";
+        AdvanceClock(1ms);
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kNew}) << "앞 접속의 끊기 요청 표시를 물려받지 않아 새 접속도 끊긴다";
+    }
+
+    // keepalive.timeout_ms 0 = 끈다: 로그인한 사람도 로그인 전 연결도 아무리 지나도 끊지 않고, TIMER 가 후보도 넣지 않는다.
+    class WorldFlowKeepAliveOffTest : public WorldFlowTest
+    {
+    protected:
+        [[nodiscard]] KeepAliveSettings KeepAlive() const override { return KeepAliveSettings{.timeout = 0ms}; }
+    };
+
+    TEST_F(WorldFlowKeepAliveOffTest, NothingIsCutWhenTheTimeoutIsZero)
+    {
+        constexpr Core::SessionId kLoggedIn = 40;
+        constexpr Core::SessionId kBeforeLogin = 41;
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kLoggedIn, PlayerId{1040}, "ka_off"));
+        ClientConnects(kBeforeLogin);
+        GatewaySendsFor(kBeforeLogin, Common::C2WPing{});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        (void)TakeBasicMessageCount();
+
+        AdvanceClock(std::chrono::hours{1});
+        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+        EXPECT_TRUE(TakeGatewayDisconnects().empty());
+        EXPECT_EQ(TakeBasicMessageCount(), 0u) << "끈 설정이면 후보도 넣지 않는다";
     }
 
     // TIMER 가 고른 뒤 그 사람 레인에서 판정을 다시 한다(TIMER 는 원자값을 낡게 볼 수 있다). 늦게 도착한 후보 메시지를 직접 넣어 본다:

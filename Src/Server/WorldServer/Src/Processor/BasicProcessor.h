@@ -71,8 +71,9 @@ private:
     // 인증은 LoginProcessor가 DB 레인에서 이미 끝냈고, 여기 남는 일은 존 배정뿐이다.
     void OnLoginSuccess(const Core::OwnerId& owner, const LoginSuccessBody& body);
 
-    // 무패킷 시간 초과 후보(TIMER 레인이 고름). **owner = playerId** 라 그 사람의 패킷과 같은 레인에서 판정을 다시 하고,
-    // 아직 그 접속이고 여전히 시간 초과면 Gateway 에 W2GDisconnectClient 를 한 번 보낸다. 정리는 Gateway 가 닫은 뒤 평소 끊김 길이 한다.
+    // 무패킷 시간 초과 후보(TIMER 레인이 고름). **owner = 그 사람의 주인**(로그인 전 clientSessionId / 뒤 playerId)이라 그 사람의 패킷과
+    // 같은 레인에서 판정을 다시 하고, 아직 그 접속이고 여전히 시간 초과면(로그인 전이면 로그인 DB 왕복 중도 아니면) Gateway 에
+    // W2GDisconnectClient 를 한 번 보낸다. 정리는 Gateway 가 닫은 뒤 평소 끊김 길이 한다.
     void OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAliveExpiredBody& body);
 
     // 입장할 존을 정해 콘텐츠를 실어 보낸다. 캐시는 이미 채워져 있다.

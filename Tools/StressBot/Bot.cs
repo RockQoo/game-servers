@@ -118,7 +118,7 @@ public sealed class Bot(int index, string name, Options options)
 
                 Drain();
 
-                // 서버는 로그인 뒤 13초 동안 아무 패킷도 없으면 끊는다(world.cfg keepalive.timeout_ms). 조용한 봇(--idle)도 이것으로 버틴다.
+                // 서버는 접속 뒤(로그인 전 포함) 13초 동안 아무 패킷도 없으면 끊는다(world.cfg keepalive.timeout_ms). 조용한 봇(--idle)도 이것으로 버틴다.
                 if (ping_ is { } ping && ping.Due(Now, inZone: Entered))
                 {
                     Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());

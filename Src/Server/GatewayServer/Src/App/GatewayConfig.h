@@ -1,8 +1,13 @@
 #pragma once
 
 #include "Server/Common/Gen/Limit.h"
+#include "Server/Common/Gen/Ping.h"
 #include "Server/Core/Src/Network/TcpKeepAlive.h"
 #include "Server/Core/Src/Packet/PacketHeader.h"
+
+// 접속 직후 첫 패킷 시간 초과(client.login_timeout_ms)의 최소(0 = 끔은 따로 받는다). 첫 패킷은 접속 직후 로그인이 정상이고,
+// 로그인을 보내지 못한 클라이언트도 첫 ping(접속 + 로비 주기, ping.yml)이 1초 여유 안에 닿아야 한다. 주기를 늘리면 같이 오른다.
+inline constexpr std::chrono::milliseconds kMinLoginTimeout{Common::kLobbyPingIntervalMs + 1000};
 
 struct GatewayConfig
 {
@@ -21,8 +26,8 @@ struct GatewayConfig
     uint32_t maxClientBodyBytes{static_cast<uint32_t>(Common::kMaxClientSendBodyBytes)};
     uint32_t maxBodyBytes{static_cast<uint32_t>(Common::kMaxFrameBodyBytes)};
 
-    // 접속 직후 첫 패킷 시간 초과(client.login_timeout_ms, 0 = 끈다)와 그 검사 주기(client.login_check_interval_ms).
-    // **Gateway 가 하는 시간 판단은 이것뿐이다** -- 로그인 뒤 무패킷 시간 초과는 World 가 판단해 끊기를 지시한다(world.cfg keepalive.*).
+    // 접속 직후 첫 패킷 시간 초과(client.login_timeout_ms, 0 = 끈다, 그 밖은 kMinLoginTimeout 이상)와 그 검사 주기(client.login_check_interval_ms, 시한 이하).
+    // **Gateway 가 하는 시간 판단은 이것뿐이다** -- 첫 패킷 뒤의 무패킷 시간 초과(로그인 전·뒤)는 World 가 판단해 끊기를 지시한다(world.cfg keepalive.*).
     std::chrono::milliseconds loginTimeout{5000};
     std::chrono::milliseconds loginCheckInterval{500};
 

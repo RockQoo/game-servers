@@ -40,10 +40,27 @@ GatewayConfig LoadConfig(const std::string& path)
                                              config.maxClientBodyBytes, kLargestEnvelope, config.maxBodyBytes));
     }
 
+    // 접속 직후 첫 패킷 시간 초과. 0 = 끈다, 그 밖은 kMinLoginTimeout(로비 ping 주기 + 1초) ~ 10분. 검사 주기는 100ms ~ 1분이고 시한 이하.
+    // 범위 하나로 "0 또는 최소 이상"을 적을 수 없어 0 ~ 최대로 읽고 최소는 따로 본다(어기면 다른 범위 밖 값처럼 기동을 멈춘다).
     config.loginTimeout = std::chrono::milliseconds{
         file.GetInt64("client.login_timeout_ms", config.loginTimeout.count(), 0, 600'000)};
     config.loginCheckInterval = std::chrono::milliseconds{
         file.GetInt64("client.login_check_interval_ms", config.loginCheckInterval.count(), 100, 60'000)};
+    if (config.loginTimeout > std::chrono::milliseconds::zero())
+    {
+        // 그보다 짧으면 로그인 패킷을 보내기도 전에(또는 로그인을 못 보낸 클라이언트의 첫 ping 전에) 정상 클라이언트가 끊긴다(리뷰 C1-03).
+        if (config.loginTimeout < kMinLoginTimeout)
+        {
+            throw std::runtime_error(std::format(
+                "client.login_timeout_ms({}) 는 0(끔)이거나 {} 이상이어야 한다(클라이언트 로비 ping 주기 {}ms + 1초)",
+                config.loginTimeout.count(), kMinLoginTimeout.count(), Common::kLobbyPingIntervalMs));
+        }
+        if (config.loginCheckInterval > config.loginTimeout)
+        {
+            throw std::runtime_error(std::format("client.login_check_interval_ms({}) 가 client.login_timeout_ms({}) 보다 길다",
+                                                 config.loginCheckInterval.count(), config.loginTimeout.count()));
+        }
+    }
     config.tcpKeepAlive.idle = std::chrono::milliseconds{
         file.GetInt64("client.tcp_keepalive_idle_ms", config.tcpKeepAlive.idle.count(), 0, 3'600'000)};
     config.tcpKeepAlive.interval = std::chrono::milliseconds{

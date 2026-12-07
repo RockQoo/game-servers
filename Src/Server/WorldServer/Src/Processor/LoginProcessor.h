@@ -13,6 +13,7 @@
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Db/DbCommand.h"
 #include "Processor/DbProcessor.h"
+#include "World/KeepAlive.h"
 #include "World/PlayerManager.h"
 
 
@@ -54,8 +55,10 @@ struct LoginContext
 class LoginProcessor final : public Core::MessageProcessor
 {
 public:
+    // keepAlive: 무패킷 시간 초과의 시계. 로그인의 결말(실패 응답·인증 확정 직전)에서 마지막 수신 시각을 다시 센다 -- DB 가 느려도
+    //            결말 직후 끊지 않게(PlayerInfo::TouchReceive 주석). App 이 소유하고 Basic·Timer 와 같이 빌려 쓴다.
     // limits: 이름·비밀번호 길이 상한(world.cfg login.*). 기본값은 LoginLimits(App/WorldConfig.h)에 있다.
-    explicit LoginProcessor(PlayerManager::RwLocked& playerManager, const LoginLimits& limits = {});
+    LoginProcessor(PlayerManager::RwLocked& playerManager, const KeepAlivePolicy& keepAlive, const LoginLimits& limits = {});
 
     [[nodiscard]] std::string_view Name() const override { return "Login"; }
     void RegistHandler() override;
@@ -109,6 +112,8 @@ private:
 
     // 이름·비밀번호 길이 상한(world.cfg login.*, 근거는 LoginLimits 주석). 생성 뒤 읽기만 한다.
     const LoginLimits _limits;
+
+    const KeepAlivePolicy& _keepAlive;
 
     // **BasicProcessor가 소유하는 등록부를 빌려 쓴다.** 여기서 하는 일은 조회와, 로그인
     // 시도에 딸린 이름 기록(BeginLogin)까지다.

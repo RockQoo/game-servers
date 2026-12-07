@@ -292,8 +292,10 @@ void BasicProcessor::HandleClientConnected(const GatewayStreamContext& context,
 
     // **등록만 한다. 존 입장은 여기가 아니라 로그인 성공 시점이다**(CompleteLogin).
     // TCP 연결만으로 게임을 시작하던 예전 동작을 바꾼 지점이고, 그래서 이 시점의
-    // PlayerInfo는 authenticated=false / zoneId=0이다.
-    _playerManager.WLock()->Add(clientSessionId, gatewaySession);
+    // PlayerInfo는 authenticated=false / zoneId=0이다. 무패킷 시간 초과는 로그인 전에도 이 접속 시각부터 센다(KeepAlivePolicy) --
+    // Gateway 는 첫 패킷 하나만 보므로, 첫 패킷 뒤 로그인하지 않고 조용한 연결은 World 가 끊는다.
+    const auto connectedAt = _keepAlive.Now();
+    _playerManager.WLock()->Add(clientSessionId, gatewaySession, connectedAt);
 
     LOG.Info(ELogCategory::Gateway, "클라이언트 접속, 로그인 대기")
         .KV("ClientSessionId", clientSessionId);
@@ -634,22 +636,40 @@ void BasicProcessor::OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAl
 {
     // **판정을 이 레인에서 다시 한다.** TIMER 가 고른 뒤 이 메시지가 돌기 전에 패킷이 왔거나(시각 갱신), 접속이 끊겼거나(떠나는 중),
     // 같은 계정이 다른 접속으로 들어왔을 수 있다 -- 셋 다 이 사람의 다른 일과 같은 레인이라 여기서 본 값이 맞다.
+    //
+    // 로그인 전 후보(beforeLogin)는 clientSessionId 레인에 있다. 여기서 볼 수 있는 것은 그 레인 전용 값뿐이라:
+    //   - 그 사이 인증됐으면(로그인 성공) 그 사람은 이제 playerId 레인 몫이다 -- 손대지 않는다(다음 검사가 playerId 레인으로 넣는다).
+    //   - 로그인 DB 왕복 중(loginInProgress)이면 끊지 않는다. 결말(실패 응답·인증 확정)에서 시각을 다시 세므로 그 뒤부터 센다.
+    // loginInProgress 가 꺼져 있으면 DB 왕복이 없으니 다른 레인이 인증을 세울 수 없다(세우는 곳이 그 왕복의 끝이다).
     const auto now = _keepAlive.Now();
-    const auto player = _playerManager->Get(Common::PlayerId{owner.value});
-    if (!player || player->clientSessionId != body.clientSessionId || player->disconnectRequested ||
+    PlayerInfo::SPtr player;
+    if (body.beforeLogin)
+    {
+        player = _playerManager->Get(body.clientSessionId);
+    }
+    else
+    {
+        player = _playerManager->Get(Common::PlayerId{owner.value});
+    }
+    if (!player || player->clientSessionId != body.clientSessionId || player->IsDisconnectRequested() ||
         !player->gatewaySession || !_keepAlive.IsExpired(*player, now))
+    {
+        return;
+    }
+    if (body.beforeLogin && (player->IsAuthenticated() || player->loginInProgress))
     {
         return;
     }
 
     // **Gateway 는 소켓만 닫는다.** 정리(캐시·존 퇴장)는 여기서 하지 않는다 -- 닫힌 뒤 Gateway 가 보내는 G2WClientDisconnected 가
     // 평소 끊김과 같은 길(두 단계 퇴장)을 탄다. Gateway 링크가 이미 끊겼으면 보내기는 버려지고, 링크 해제 쪽이 같은 정리를 한다.
-    player->disconnectRequested = true;
+    player->MarkDisconnectRequested();
     Common::SendPacket(player->gatewaySession,
                        Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(body.clientSessionId)});
 
     LOG.Warning(ELogCategory::Gateway, "클라이언트 무패킷 시간 초과, Gateway 에 끊기를 지시한다")
         .KV("ClientSessionId", body.clientSessionId).KV("PlayerId", player->GetPlayerId())
+        .KV("BeforeLogin", body.beforeLogin)
         .KV("SilentMs", std::chrono::duration_cast<std::chrono::milliseconds>(now - player->GetLastReceive()).count())
         .KV("TimeoutMs", _keepAlive.Settings().timeout.count());
 }

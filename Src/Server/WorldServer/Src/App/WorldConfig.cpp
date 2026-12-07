@@ -67,12 +67,29 @@ WorldConfig LoadConfig(const std::string& path)
     login.maxPasswordBytes = static_cast<size_t>(
         file.GetInt64("login.max_password_bytes", static_cast<int64_t>(login.maxPasswordBytes), 1, 4096));
 
-    // 무패킷 시간 초과. timeout 0 = 끈다, 최대 1시간. 검사 주기는 100ms ~ 1분.
+    // 무패킷 시간 초과. timeout 0 = 끈다, 그 밖은 kMinKeepAliveTimeout(존 ping 주기 x 2) ~ 1시간. 검사 주기는 100ms ~ 1분이고 timeout 이하.
+    // 범위 하나로 "0 또는 최소 이상"을 적을 수 없어 0 ~ 최대로 읽고 최소는 따로 본다(어기면 다른 범위 밖 값처럼 기동을 멈춘다).
     auto& keepAlive = config.keepAlive;
     keepAlive.timeout = std::chrono::milliseconds{
         file.GetInt64("keepalive.timeout_ms", keepAlive.timeout.count(), 0, 3'600'000)};
     keepAlive.checkInterval = std::chrono::milliseconds{
         file.GetInt64("keepalive.check_interval_ms", keepAlive.checkInterval.count(), 100, 60'000)};
+    if (keepAlive.timeout > std::chrono::milliseconds::zero())
+    {
+        // 클라이언트 ping 주기(ping.yml)보다 짧으면 서 있는 정상 클라이언트가 ping 하나만 늦어도 끊긴다(리뷰 C1-03).
+        if (keepAlive.timeout < kMinKeepAliveTimeout)
+        {
+            throw std::runtime_error(std::format(
+                "keepalive.timeout_ms({}) 는 0(끔)이거나 {} 이상이어야 한다(클라이언트 존 ping 주기 {}ms 의 두 배)",
+                keepAlive.timeout.count(), kMinKeepAliveTimeout.count(), Common::kZonePingIntervalMs));
+        }
+        // 끊기는 시각이 timeout ~ timeout + 검사 주기라, 주기가 timeout 보다 길면 두 배 넘게 늦는다.
+        if (keepAlive.checkInterval > keepAlive.timeout)
+        {
+            throw std::runtime_error(std::format("keepalive.check_interval_ms({}) 가 keepalive.timeout_ms({}) 보다 길다",
+                                                 keepAlive.checkInterval.count(), keepAlive.timeout.count()));
+        }
+    }
 
     file.WarnUnusedKeys();
 

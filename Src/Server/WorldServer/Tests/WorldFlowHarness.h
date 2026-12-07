@@ -296,6 +296,9 @@ namespace WorldFlow
         // BASIC 레인 수. 기본은 1(넣은 순서 = 처리 순서). 주인 확인용 변형(WorldFlowMultiLaneTest)이 바꾼다.
         [[nodiscard]] virtual int32_t BasicLaneCount() const { return 1; }
 
+        // 무패킷 시간 초과 설정. 기본은 제품 기본값(KeepAliveSettings{}), 끈 설정(timeout 0)을 보는 변형이 바꾼다.
+        [[nodiscard]] virtual KeepAliveSettings KeepAlive() const { return KeepAliveSettings{}; }
+
         // DB 레인은 1개로 둔다 -- 요청 번호가 곧 DB 레인에 줄 선 순서다.
         static constexpr int32_t kDbLaneCount = 1;
 
@@ -306,9 +309,13 @@ namespace WorldFlow
             holder.InitProducer(Core::EProducerType::Db, kDbLaneCount);
             holder.InitProducer(Core::EProducerType::Timer, 1);
 
-            auto login = std::make_unique<LoginProcessor>(_playerManager);
+            _keepAlive = std::make_unique<KeepAlivePolicy>(KeepAlive(), [this] {
+                return std::chrono::steady_clock::time_point{std::chrono::milliseconds{_nowMs.load()}};
+            });
+
+            auto login = std::make_unique<LoginProcessor>(_playerManager, *_keepAlive);
             auto& loginRef = *login;
-            auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity, _keepAlive);
+            auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity, *_keepAlive);
             auto fakeDb = std::make_unique<FakeDbProcessor>(static_cast<size_t>(kDbLaneCount));
             _fakeDb = fakeDb.get();
 
@@ -320,7 +327,7 @@ namespace WorldFlow
             Ids().db = dbProducer->AddProcessor(std::move(fakeDb));
             _dbProbe = dbProducer->AddProcessor(std::make_unique<ProbeProcessor>());
             auto* const timerProducer = holder.GetProducer(Core::EProducerType::Timer);
-            Ids().timer = timerProducer->AddProcessor(std::make_unique<TimerProcessor>(_playerManager, _keepAlive));
+            Ids().timer = timerProducer->AddProcessor(std::make_unique<TimerProcessor>(_playerManager, *_keepAlive));
             _timerProbe = timerProducer->AddProcessor(std::make_unique<ProbeProcessor>());
 
             holder.Start();
@@ -528,6 +535,36 @@ namespace WorldFlow
             ASSERT_TRUE(violations.empty()) << "가짜 DB 가 실제 DB 레인에서 생길 수 없는 완료를 거절했다";
         }
 
+        // CompleteDb 와 같지만 BASIC 레인을 기다리지 않는다 -- HoldBasic 으로 BASIC 을 막아 둔 채 DB 콜백까지만 돌릴 때 쓴다.
+        // DB 레인이 조용해질 때까지만 기다린다(콜백이 BASIC 에 넣은 메시지는 막힌 자리 뒤에 줄 선다).
+        void CompleteDbWhileBasicIsHeld(const size_t index, Core::DbResult result, const bool succeeded = true)
+        {
+            Core::PushMsg<Core::EProducerType::Db>(ETestMsg::DbComplete, Ids().db, Core::OwnerId{_fakeDb->OwnerOf(index)},
+                                                   DbCompleteBody{index, succeeded, std::move(result)});
+            uint64_t probes = 0;
+            ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Db>(_dbProbe, probes));
+            ASSERT_TRUE(_fakeDb->TakeViolations().empty());
+        }
+
+        // TIMER 레인에 검사 만기 하나를 넣고 TIMER 레인만 기다린다(BASIC 을 막아 둔 채 TIMER 가 고른 후보가 BASIC 에 줄 서는 것을 볼 때).
+        void RunKeepAliveCheckWhileBasicIsHeld()
+        {
+            Core::PushMsg<Core::EProducerType::Timer>(EWorldMsg::TimerKeepAliveTick, Ids().timer, Core::OwnerId{kGlobalQueryKey});
+            uint64_t probes = 0;
+            ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Timer>(_timerProbe, probes));
+        }
+
+        // 지난번 뒤로 BASIC 레인 전체에 들어온 메시지 수(TakeBasicLaneMessages 의 합).
+        [[nodiscard]] uint64_t TakeBasicMessageCount()
+        {
+            uint64_t total = 0;
+            for (const auto count : TakeBasicLaneMessages())
+            {
+                total += count;
+            }
+            return total;
+        }
+
         [[nodiscard]] std::vector<DbRequest> DbRequests() const { return _fakeDb->Requests(); }
 
         // 이름으로 찾은 플레이어 행(usp_players_select 결과).
@@ -664,9 +701,8 @@ namespace WorldFlow
 
         // 가짜 시계(ms). 레인 스레드가 읽으므로 원자값이다. 0 에서 시작하지 않는다(아직 갱신하지 않은 마지막 수신 시각 0 과 겹치지 않게).
         std::atomic<int64_t> _nowMs{1'000'000};
-        KeepAlivePolicy _keepAlive{KeepAliveSettings{}, [this] {
-            return std::chrono::steady_clock::time_point{std::chrono::milliseconds{_nowMs.load()}};
-        }};
+        // SetUp 이 KeepAlive() 설정과 위 가짜 시계로 만든다(레인보다 오래 산다 -- TearDown 이 레인을 먼저 세운다).
+        std::unique_ptr<KeepAlivePolicy> _keepAlive;
         Z2WHandler _zoneHandler;
         G2WHandler _gatewayHandler;
 

@@ -20,12 +20,8 @@ void GatewayApp::Run()
     _network.AddListener("0.0.0.0", _config.clientPort, _clientHandler, ClientPortLimits(_config), _config.tcpKeepAlive);
     _network.Start();
 
-    // 접속 직후 첫 패킷 시간 초과. 콜백은 스레드풀 스레드에서 표를 훑고 Close 만 부른다(닫기는 세션의 I/O 워커가 한다).
-    if (_config.loginTimeout > std::chrono::milliseconds::zero())
-    {
-        _loginTimeoutTimer = std::make_unique<Core::RepeatingTimer>();
-        _loginTimeoutTimer->Start(_config.loginCheckInterval, [this] { static_cast<void>(_clientHandler.CloseLoginTimeouts()); });
-    }
+    // 접속 직후 첫 패킷 시간 초과 검사 타이머. 끈 설정(client.login_timeout_ms 0)이면 걸지 않는다(nullptr).
+    _loginTimeoutTimer = _clientHandler.StartLoginTimeoutTimer(_config.loginCheckInterval);
 
     SetupSignalHandling();
 

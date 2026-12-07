@@ -129,6 +129,35 @@ namespace
         EXPECT_EQ(configured.maxSendBody, 2'000'000u);
     }
 
+    // client.login_timeout_ms 는 0(끔)이거나 로비 ping 주기(ping.yml LobbyPingIntervalMs) + 1초 이상이어야 한다(리뷰 C1-03).
+    // 접속 직후 첫 패킷은 로그인이 정상이고, 로그인을 못 보낸 클라이언트도 첫 ping(접속 + 로비 주기)이 시한 안에 닿아야 한다.
+    // 그보다 짧으면(예: 수백 ms) 로그인 패킷을 보내기도 전에 정상 클라이언트가 끊긴다. 어기면 기동을 멈춘다.
+    TEST_F(GatewayConfigTest, LoginTimeoutIsZeroOrAtLeastOneLobbyPingPlusASecond)
+    {
+        constexpr int64_t kMinTimeoutMs = Common::kLobbyPingIntervalMs + 1000;
+        static_assert(kMinLoginTimeout.count() == kMinTimeoutMs, "최소는 로비 ping 주기 + 1초");
+        EXPECT_GE(GatewayConfig{}.loginTimeout, kMinLoginTimeout) << "기본값도 최소 이상";
+
+        EXPECT_EQ(Load(std::format("client.login_timeout_ms = {}\n", kMinTimeoutMs)).loginTimeout,
+                  std::chrono::milliseconds{kMinTimeoutMs});
+        EXPECT_EQ(Load("client.login_timeout_ms = 0\n").loginTimeout, std::chrono::milliseconds::zero()) << "0 = 끈다";
+
+        EXPECT_THROW(static_cast<void>(Load(std::format("client.login_timeout_ms = {}\n", kMinTimeoutMs - 1))), std::exception)
+            << "최소보다 1ms 짧다";
+        EXPECT_THROW(static_cast<void>(Load("client.login_timeout_ms = 300\n")), std::exception) << "리뷰 재현 값(수백 ms)";
+    }
+
+    // 검사 주기는 시한보다 길 수 없다(World keepalive 와 같은 규칙). 끈 설정이면 검사 타이머를 걸지 않으므로 보지 않는다.
+    TEST_F(GatewayConfigTest, LoginCheckIntervalMustNotExceedTheLoginTimeout)
+    {
+        EXPECT_EQ(Load("client.login_timeout_ms = 5000\nclient.login_check_interval_ms = 5000\n").loginCheckInterval,
+                  std::chrono::milliseconds{5000});
+        EXPECT_THROW(static_cast<void>(Load("client.login_timeout_ms = 5000\nclient.login_check_interval_ms = 5001\n")),
+                     std::exception);
+        EXPECT_EQ(Load("client.login_timeout_ms = 0\nclient.login_check_interval_ms = 60000\n").loginCheckInterval,
+                  std::chrono::milliseconds{60000}) << "끈 설정이면 주기는 보지 않는다";
+    }
+
     // 설정 파일 → 상한까지 한 번에: 기본 gateway.cfg 값이면 클라이언트 포트 받기 64KB, 나머지 1MB.
     TEST_F(GatewayConfigTest, LoadedConfigFlowsIntoPortLimits)
     {

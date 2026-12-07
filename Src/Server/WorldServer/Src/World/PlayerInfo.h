@@ -32,7 +32,7 @@
 // 그래서 필드가 셋으로 갈린다:
 //
 //   ① 만들 때 확정되고 안 바뀐다      어느 레인에서 읽어도 안전
-//   ② 남의 레인도 읽는다              원자값으로 둔다(아래 다섯뿐이다)
+//   ② 남의 레인도 읽는다              원자값으로 둔다(아래 여섯뿐이다)
 //   ③ 그 사람 레인 전용               맨몸. 락도 원자값도 없다
 //
 // **②를 늘리지 않는 것이 이 구조의 핵심이다.** 새 필드는 기본이 ③이고, 남의 레인에서
@@ -43,9 +43,12 @@ struct PlayerInfo
     // 하므로(접속 종료가 다른 레인에서 표를 지울 수 있다) 소유권을 같이 들고 나간다.
     using SPtr = std::shared_ptr<PlayerInfo>;
 
-    PlayerInfo(const Core::SessionId clientSessionId, const Core::Session::SPtr& gatewaySession)
+    // connectedAt: 접속 시각(무패킷 시간 초과는 로그인 전에도 여기서부터 센다, KeepAlivePolicy). 테스트처럼 시각이 상관없으면 기본값.
+    PlayerInfo(const Core::SessionId clientSessionId, const Core::Session::SPtr& gatewaySession,
+               const std::chrono::steady_clock::time_point connectedAt = {})
         : clientSessionId(clientSessionId)
         , gatewaySession(gatewaySession)
+        , _lastReceive(connectedAt.time_since_epoch().count())
     {
     }
 
@@ -122,8 +125,13 @@ struct PlayerInfo
         _leaving.store(true, std::memory_order_release);
     }
 
-    // **이 클라이언트의 패킷을 마지막으로 받은 시각**(steady_clock, 무패킷 시간 초과용). 그 사람 레인(BASIC)이 클라이언트 패킷마다
-    // 쓰고(BasicProcessor::HandleFromClient, 로그인 확정 때도 한 번), TIMER 레인이 전원을 훑으며 읽는다(TimerProcessor::OnKeepAliveTick).
+    // **이 클라이언트의 패킷을 마지막으로 받은 시각**(steady_clock, 무패킷 시간 초과용). 접속 시각으로 시작하고(생성자), 그 사람 레인(BASIC)이
+    // 클라이언트 패킷마다 쓰고(BasicProcessor::HandleFromClient), 로그인의 결말에서 한 번씩 다시 센다 -- 실패 응답(LoginProcessor::OnLoginFailure)과
+    // 인증 확정 직전(LoginProcessor::OnPlayerLoaded, DB 레인). TIMER 레인이 전원을 훑으며 읽는다(TimerProcessor::OnKeepAliveTick).
+    //
+    // **인증 확정에서는 인증 플래그보다 먼저 쓴다**(리뷰 C1-02). 플래그를 acquire 로 본 TIMER 는 SetAuthenticated 의 release 앞에 쓴 이 값도
+    // 같이 본다 -- 순서가 반대면 DB 가 느린 로그인에서 "인증은 됐는데 마지막 수신은 로그인 패킷 시각"인 순간을 TIMER 가 보고 방금 들어온 사람을
+    // 끊는다. 그래서 TIMER 는 인증 플래그를 이 값보다 먼저 읽는다.
     // ②에 둔 이유: 훑기를 그 사람 레인으로 보내면 검사 주기마다 접속자 수만큼 메시지가 생긴다. 낡은 값을 봐도 되는 자리다 --
     // TIMER 는 "끊을 후보"만 고르고, 실제 끊기 전에 그 사람 레인이 같은 판정을 다시 한다(BasicProcessor::OnKeepAliveExpired).
     [[nodiscard]] std::chrono::steady_clock::time_point GetLastReceive() const noexcept
@@ -134,6 +142,18 @@ struct PlayerInfo
     void TouchReceive(const std::chrono::steady_clock::time_point now) noexcept
     {
         _lastReceive.store(now.time_since_epoch().count(), std::memory_order_relaxed);
+    }
+
+    // **무패킷 시간 초과로 Gateway 에 끊기를 이미 지시했다.** 그 사람 레인(BasicProcessor::OnKeepAliveExpired)이 지시와 함께 세운다.
+    // ②에 둔 이유(리뷰 C1-04): Gateway 가 닫아 접속 종료가 돌아오기 전까지 TIMER 가 매 검사 같은 사람을 다시 후보로 넣지 않게 TIMER 도 읽는다.
+    // 레인은 이 값으로 지시를 두 번 보내지 않는다. 한 번 서면 내려가지 않는다(그 접속은 닫힐 일만 남았다 -- 같은 계정이 다시 들어오면 새 객체다).
+    [[nodiscard]] bool IsDisconnectRequested() const noexcept
+    {
+        return _disconnectRequested.load(std::memory_order_relaxed);
+    }
+    void MarkDisconnectRequested() noexcept
+    {
+        _disconnectRequested.store(true, std::memory_order_relaxed);
     }
 
     // **존 입장 전송과 퇴장 판단을 한 줄로 세운다.** 로그인 확정 순간 주인이 clientSessionId 에서
@@ -159,9 +179,6 @@ struct PlayerInfo
     // 레인이라 원자값이 필요 없다. 성공하면 내리지 않는다 -- 그 뒤로는 인증 플래그가 막는다.
     bool loginInProgress{};
 
-    // **무패킷 시간 초과로 Gateway 에 끊기를 이미 지시했다.** Gateway 가 닫고 접속 종료가 돌아오기 전까지 TIMER 가 다음 검사에서
-    // 같은 사람을 또 고르므로, 지시를 두 번 보내지 않게 그 사람 레인(BasicProcessor::OnKeepAliveExpired)만 세우고 읽는다.
-    bool disconnectRequested{};
 
     // 그 계정의 직업. 콘텐츠 적재(usp_players_load ④)가 채우고(LoadFrom) 바뀌지 않는다. 로그인 결과와 입장 패킷에 실린다.
     // 적재는 인증 플래그보다 앞이라 ③처럼 맨몸이어도 된다(그 뒤로는 playerId 레인이 읽기만 한다).
@@ -229,5 +246,6 @@ private:
     std::atomic<bool> _authenticated{};
     std::atomic<bool> _leaving{};
     std::atomic<std::chrono::steady_clock::rep> _lastReceive{};
+    std::atomic<bool> _disconnectRequested{};
     std::mutex _zoneEntryMutex;
 };

@@ -111,23 +111,32 @@ void TimerProcessor::OnLongTick(const Core::OwnerId& /*owner*/)
 
 void TimerProcessor::OnKeepAliveTick(const Core::OwnerId& /*owner*/)
 {
-    // 표는 목록을 뜰 때만 잠근다. 판정은 원자값(인증·떠나는 중·마지막 수신)만 읽으므로 낡은 값을 볼 수 있다 --
+    // 표는 목록을 뜰 때만 잠근다. 판정은 원자값(인증·떠나는 중·끊기 요청·마지막 수신)만 읽으므로 낡은 값을 볼 수 있다 --
     // 그래서 여기서는 후보만 고르고, 그 사람 레인이 넣은 순서대로 같은 판정을 다시 한 뒤에야 끊는다.
     // 목록을 먼저 지역 변수로 받는다 -- 범위 for 의 초기식에 두면 읽기 잠금이 반복 내내 살 수 있다.
+    // 목록은 사람마다 shared_ptr 복사다. 존 링크 해제(BasicProcessor::RemoveZoneLink)의 전수 조회와 같은 방식이고, 비용이 측정에서 보이면
+    // 잠금 안에서 바로 판정해 후보만 모으는 쪽으로 바꾼다(리뷰 C1-04, 지금 규모에서는 측정 전).
     const auto now = _keepAlive.Now();
     const auto players = _playerManager->Snapshot();
     size_t expired = 0;
     for (const auto& player : players)
     {
+        // **인증 플래그를 판정(마지막 수신)보다 먼저 읽는다.** 인증 확정은 시각을 먼저 새로 쓰고 플래그를 release 로 세우므로(LoginProcessor
+        // ::OnPlayerLoaded), 여기서 인증을 봤으면 뒤에 읽는 시각은 로그인 확정 뒤 값이다(리뷰 C1-02). 인증 전으로 봤으면 로그인 전 레인으로 넣고,
+        // 그 레인이 로그인 진행 중(loginInProgress)인지 다시 본다.
+        const bool authenticated = player->IsAuthenticated();
         if (!_keepAlive.IsExpired(*player, now))
         {
             continue;
         }
 
+        // 주인은 그 사람 패킷과 같은 레인이다(불변 규칙 3): 로그인 전 clientSessionId, 뒤 playerId.
         ++expired;
+        const auto owner = authenticated ? Core::OwnerId{player->GetPlayerId().Value()}
+                                         : Core::OwnerId{static_cast<int64_t>(player->clientSessionId)};
         Core::PushMsg<Core::EProducerType::Basic>(
-            EWorldMsg::KeepAliveExpired, Ids().main, Core::OwnerId{player->GetPlayerId().Value()},
-            KeepAliveExpiredBody{.clientSessionId = player->clientSessionId});
+            EWorldMsg::KeepAliveExpired, Ids().main, owner,
+            KeepAliveExpiredBody{.clientSessionId = player->clientSessionId, .beforeLogin = !authenticated});
     }
 
     if (expired > 0)

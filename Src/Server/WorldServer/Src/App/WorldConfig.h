@@ -2,6 +2,7 @@
 
 #include "Server/Core/Src/Pipeline/Types.h"
 #include "Server/Common/Gen/Limit.h"
+#include "Server/Common/Gen/Ping.h"
 
 // 로그인 입력 상한(world.cfg login.max_name_bytes·login.max_name_chars·login.max_password_bytes). 설정(WorldConfig::login)이 채워
 // LoginProcessor 생성자에 넘긴다. **기본값은 여기에만 적는다**(테스트도 이 기본값으로 돈다).
@@ -18,16 +19,23 @@ struct LoginLimits
     size_t maxPasswordBytes{128};
 };
 
-// 조용히 죽은 클라이언트 연결 정리(world.cfg keepalive.*). **시간 초과는 World 가 판단한다** -- 로그인 뒤(로비·존 안) 클라이언트 패킷이
-// timeout 동안 하나도 없으면 Gateway 에 W2GDisconnectClient 를 보내고, Gateway 는 소켓만 닫는다(정리는 평소 끊김 길).
-// 로그인 전 연결은 Gateway 가 접속 직후 첫 패킷 시간 초과(gateway.cfg client.login_timeout_ms)로 따로 본다.
+// 조용히 죽은 클라이언트 연결 정리(world.cfg keepalive.*). **시간 초과는 World 가 판단한다** -- World 에 등록된 연결(로그인 전·로비·존 안)의
+// 클라이언트 패킷이 timeout 동안 하나도 없으면 Gateway 에 W2GDisconnectClient 를 보내고, Gateway 는 소켓만 닫는다(정리는 평소 끊김 길).
+// 로그인 전은 접속 시각부터 세고 로그인 DB 왕복 중에는 끊지 않는다(그 결말부터 다시 센다). Gateway 의 접속 직후 첫 패킷 시간 초과
+// (gateway.cfg client.login_timeout_ms)는 첫 패킷 하나까지만 보므로, 첫 패킷 뒤 로그인하지 않고 조용한 연결은 여기서 끊긴다.
+// 패킷을 계속 보내며 로그인하지 않는 연결(로비 ping 만)은 끊지 않는다 -- 직업 고르기 화면에 사람이 머무는 것과 구별하지 않는다.
 // **기본값은 여기에만 적는다**(테스트도 이 기본값으로 돈다).
+// 무패킷 시간 초과(keepalive.timeout_ms)의 최소(0 = 끔은 따로 받는다). 클라이언트가 존 안에서 보내는 ping(ping.yml ZonePingIntervalMs)을
+// 하나 놓쳐도 끊기지 않게 그 주기의 두 배다. 로비 주기는 더 짧아 같이 덮인다. 주기를 늘리면 같이 오른다.
+inline constexpr std::chrono::milliseconds kMinKeepAliveTimeout{2 * Common::kZonePingIntervalMs};
+
 struct KeepAliveSettings
 {
-    // 패킷 없이 버틸 수 있는 시간. 0 이면 끈다. 클라이언트는 존 안에서 5초마다 C2WPing 을 보내므로 두 번 빠져도 끊기지 않는 값이다.
+    // 패킷 없이 버틸 수 있는 시간. 0 이면 끈다, 그 밖은 kMinKeepAliveTimeout(10초) 이상(WorldConfig.cpp 가 기동 때 본다).
+    // 클라이언트는 존 안에서 5초마다 C2WPing 을 보내므로 두 번 빠져도 끊기지 않는 값이다.
     std::chrono::milliseconds timeout{13000};
 
-    // 검사 주기(TIMER 레인). 끊기는 시각은 timeout ~ timeout + 이 값 사이다.
+    // 검사 주기(TIMER 레인). 끊기는 시각은 timeout ~ timeout + 이 값 사이다. timeout 보다 길 수 없다.
     std::chrono::milliseconds checkInterval{1000};
 };
 

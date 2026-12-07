@@ -113,7 +113,7 @@ public partial class Main : Node
             return;
         }
 
-        // 서버는 로그인 뒤 13초(world.cfg keepalive.timeout_ms) 동안 아무 패킷도 없으면 연결을 끊는다. 서 있어도 끊기지 않게 화면과 상관없이 여기서 보낸다.
+        // 서버는 접속 뒤(로그인 전 포함) 13초(world.cfg keepalive.timeout_ms) 동안 아무 패킷도 없으면 연결을 끊는다. 서 있어도 끊기지 않게 화면과 상관없이 여기서 보낸다.
         if (link.Connected && pingTimer_ is { } ping && ping.Due(elapsed_, inZone: screen_ is WorldScreen))
         {
             link.Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());

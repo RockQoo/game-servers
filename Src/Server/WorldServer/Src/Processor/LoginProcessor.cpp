@@ -14,8 +14,10 @@
 #include "Server/Common/Src/Packet/LoginPackets.h"
 #include "Server/Common/Src/Packet/Wire.h"
 
-LoginProcessor::LoginProcessor(PlayerManager::RwLocked& playerManager, const LoginLimits& limits)
+LoginProcessor::LoginProcessor(PlayerManager::RwLocked& playerManager, const KeepAlivePolicy& keepAlive,
+                               const LoginLimits& limits)
     : _limits(limits)
+    , _keepAlive(keepAlive)
     , _playerManager(playerManager)
 {
 }
@@ -319,6 +321,11 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
         return;
     }
 
+    // **무패킷 시간 초과는 인증 확정부터 센다 -- 인증 플래그보다 먼저 쓴다**(리뷰 C1-02). 로그인 패킷 시각 그대로 두면 적재가 timeout 넘게
+    // 걸린 로그인에서, 플래그가 선 순간 TIMER 가 "인증됐고 오래 조용함"으로 보고 방금 들어온 사람을 끊는다. 플래그의 release 가 이 값까지
+    // 같이 공개하고 TIMER 는 플래그를 먼저 읽는다(PlayerInfo::TouchReceive 주석). BasicProcessor::CompleteLogin 의 갱신은 존 배정 시각이다.
+    player->TouchReceive(_keepAlive.Now());
+
     // **여기가 주인이 바뀌는 지점이다.** 이 줄 뒤로 그 사람의 메시지는 playerId 레인으로
     // 가므로, 아래 PostSuccess 도 같은 주인으로 보내야 순서가 이어진다.
     if (!_playerManager.WLock()->CompleteAuth(player, Common::PlayerId{playerId}))
@@ -357,7 +364,10 @@ void LoginProcessor::OnLoginFailure(const Core::OwnerId& owner, const LoginFailu
     }
 
     // 실패로 끝난 로그인은 여기서 닫는다. 모든 실패가 이 한 곳으로 모이므로 다시 시도할 수 있다.
+    // 무패킷 시간 초과는 이 결말부터 다시 센다 -- 로그인 패킷 시각 그대로면 DB 가 느릴 때 실패 응답과 거의 같이 끊겨 다시 시도할 틈이 없다
+    // (직업 고르라는 LoginClassRequired 도 이 길이다). 그 뒤 timeout 동안 조용하면 로그인 전 연결로 끊긴다(KeepAlivePolicy).
     client->loginInProgress = false;
+    client->TouchReceive(_keepAlive.Now());
 
     SendLoginResult(client->gatewaySession, clientSessionId, body.errorCode, 0, {});
 }

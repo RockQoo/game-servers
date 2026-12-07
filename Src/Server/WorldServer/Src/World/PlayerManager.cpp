@@ -4,9 +4,10 @@
 #include "Server/Common/Src/Packet/Wire.h"
 
 void PlayerManager::Add(const Core::SessionId clientSessionId,
-                        const Core::Session::SPtr& gatewaySession)
+                        const Core::Session::SPtr& gatewaySession,
+                        const std::chrono::steady_clock::time_point connectedAt)
 {
-    _players[clientSessionId] = std::make_shared<PlayerInfo>(clientSessionId, gatewaySession);
+    _players[clientSessionId] = std::make_shared<PlayerInfo>(clientSessionId, gatewaySession, connectedAt);
 }
 
 void PlayerManager::Remove(const Core::SessionId clientSessionId)

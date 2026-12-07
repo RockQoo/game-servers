@@ -2,6 +2,7 @@
 
 #include "Server/Core/Src/Network/IPacketHandler.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
+#include "Server/Core/Src/Timer/RepeatingTimer.h"
 
 namespace Core
 {
@@ -15,7 +16,7 @@ namespace Core
 // 구현체는 전부 "연결 하나를 관리하는 핸들러"라는 공통점이 있어 XxxLinkHandler로 통일한다.
 //
 // **Gateway 가 하는 시간 판단은 하나뿐이다: 접속 직후 첫 패킷 시간 초과**(gateway.cfg client.login_timeout_ms). 붙고 나서 그 시간 안에
-// 아무것도 보내지 않는 연결(로그인을 안 하는 연결)을 끊는다. 로그인 뒤의 무패킷 시간 초과는 World 가 판단해 W2GDisconnectClient 로
+// 아무것도 보내지 않는 연결을 끊는다. 첫 패킷 뒤의 무패킷 시간 초과(로그인 전·뒤 모두)는 World 가 판단해 W2GDisconnectClient 로
 // 지시하고(W2GHandler), Gateway 는 소켓만 닫는다. 둘 다 끊기는 평소 길(Session::Close → OnClosed → G2WClientDisconnected)이다.
 class C2GHandler final : public Core::IPacketHandler
 {
@@ -35,6 +36,13 @@ public:
     // 접속 뒤 loginTimeout 안에 첫 패킷이 없던 연결을 닫는다. 검사 타이머(GatewayApp, client.login_check_interval_ms)가 스레드풀
     // 스레드에서 부른다 -- Session::Close 는 어느 스레드에서 불러도 되고, 닫기와 종료 통지는 그 세션의 I/O 워커가 한다. 닫은 수를 돌려준다.
     size_t CloseLoginTimeouts();
+
+    // 위 검사를 checkInterval 마다 부르는 타이머를 걸어 돌려준다(GatewayApp 이 쥐고 Join 뒤 Stop). 시한이 0(끔)이면 걸지 않고 nullptr.
+    // 타이머 콜백은 스레드풀 스레드에서 돈다. 돌려준 타이머는 이 처리기보다 먼저 멈춰야 한다(this 를 잡는다).
+    [[nodiscard]] std::unique_ptr<Core::RepeatingTimer> StartLoginTimeoutTimer(const std::chrono::milliseconds checkInterval);
+
+    // 첫 패킷을 기다리는 연결 수(표 크기). 로그·테스트용이다.
+    [[nodiscard]] size_t PendingLoginCount() const noexcept { return _pendingCount.load(std::memory_order_acquire); }
 
 private:
     // 첫 패킷을 기다리는 연결. 세션은 약한 참조로만 든다 -- 표를 쥐었다고 닫힌 세션이 살아 있지 않게.
