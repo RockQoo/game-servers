@@ -148,14 +148,18 @@ struct PlayerInfo
     // **Gateway 에 끊기를 이미 지시했다.** 지시와 함께 세운다: 무패킷 시간 초과는 그 사람 레인(BasicProcessor::OnKeepAliveExpired), 같은 계정의
     // 새 로그인이 이 접속을 밀어낼 때는 로그인 DB 레인(LoginProcessor::RefusePreviousConnection, 4차 리뷰 C1-01).
     // ②에 둔 이유(리뷰 C1-04): Gateway 가 닫아 접속 종료가 돌아오기 전까지 TIMER 가 매 검사 같은 사람을 다시 후보로 넣지 않게 TIMER 도 읽는다.
-    // 레인은 이 값으로 지시를 두 번 보내지 않는다. 한 번 서면 내려가지 않는다(그 접속은 닫힐 일만 남았다 -- 같은 계정이 다시 들어오면 새 객체다).
+    // 한 번 서면 내려가지 않는다(그 접속은 닫힐 일만 남았다 -- 같은 계정이 다시 들어오면 새 객체다).
     [[nodiscard]] bool IsDisconnectRequested() const noexcept
     {
         return _disconnectRequested.load(std::memory_order_relaxed);
     }
-    void MarkDisconnectRequested() noexcept
+
+    // 끊기 표시를 세우고 **내가 세웠으면 true**(5차 리뷰 C1-02). 지시를 보내는 두 곳(위)이 서로 다른 레인이라, "IsDisconnectRequested 가
+    // 거짓이면 세우고 보낸다"처럼 읽기와 쓰기가 따로면 둘이 함께 거짓을 보고 지시가 두 번 갔다. 바꾸기 한 번(exchange)의 결과로 정하므로
+    // 이긴 쪽 하나만 보낸다(PlayerManagerTest ConcurrentMarksHaveExactlyOneWinner). 이 값 하나만 보는 판정이라 relaxed 로 충분하다.
+    [[nodiscard]] bool TryMarkDisconnectRequested() noexcept
     {
-        _disconnectRequested.store(true, std::memory_order_relaxed);
+        return !_disconnectRequested.exchange(true, std::memory_order_relaxed);
     }
 
     // **존 입장 전송과 퇴장 판단을 한 줄로 세운다.** 로그인 확정 순간 주인이 clientSessionId 에서

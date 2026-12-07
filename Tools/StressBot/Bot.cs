@@ -59,6 +59,8 @@ public sealed class Bot(int index, string name, Options options)
     private double movingSince_ = -1;    // 확인을 기다리기 시작한 시각(서 있으면 -1)
     private double nextChatAt_;
     private PingTimer? ping_;   // 살아 있다는 알림(로비 3초·존 안 5초). --no-ping 이면 null
+    private readonly LoginRetry loginRetry_ = new();   // 306(같은 계정의 앞선 접속이 남음)이면 잠시 뒤 같은 연결로 다시 로그인
+    private bool loginFailed_;   // 로그인이 끝내 실패했다(다른 오류, 또는 306 다시 보내기 상한) -- 연결을 닫고 끝낸다
 
     public int Index => index;
 
@@ -118,6 +120,18 @@ public sealed class Bot(int index, string name, Options options)
 
                 Drain();
 
+                if (loginFailed_)
+                {
+                    return;   // 연결은 finally 가 닫는다. 이유는 CloseReasons 에 "login error N" 으로 셌다
+                }
+
+                // 같은 계정의 앞선 접속(같은 --prefix 의 앞 실행, 죽은 봇의 반쯤 열린 연결)이 나가는 중이면 서버가 306 으로 답한다 -- 같은 연결로 다시 보낸다.
+                if (loginRetry_.Due(Now))
+                {
+                    Send(PacketId.C2WLogin, Packets.Login(name, options.Password, wanted_.Id));
+                    Interlocked.Increment(ref Stats.LoginRetries);
+                }
+
                 // 서버는 접속 뒤(로그인 전 포함) 13초 동안 아무 패킷도 없으면 끊는다(world.cfg keepalive.timeout_ms). 조용한 봇(--idle)도 이것으로 버틴다.
                 if (ping_ is { } ping && ping.Due(Now, inZone: Entered))
                 {
@@ -170,9 +184,11 @@ public sealed class Bot(int index, string name, Options options)
                         hp_ = class_.MaxHp;
                         Stats.Count(Stats.Classes, loginClass.ToString());
                     }
-                    else
+                    else if (!loginRetry_.OnRefused(loginError, Now))
                     {
+                        // 다시 보내지 않는 오류이거나 306 다시 보내기 상한을 넘었다. 예전에는 연결을 둔 채 ping 만 보내며 끝까지 남았다(5차 리뷰 C1-01).
                         Stats.Count(Stats.CloseReasons, $"login error {loginError}");
+                        loginFailed_ = true;
                     }
 
                     break;

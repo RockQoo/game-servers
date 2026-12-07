@@ -31,6 +31,14 @@ class PlayerManager
 public:
     using RwLocked = Core::RwLocked<PlayerManager>;
 
+    // CompleteAuth 의 결과.
+    enum class EAuthResult : uint8_t
+    {
+        Completed,       // 색인을 걸고 인증을 세웠다
+        Disconnected,    // 그 사이 접속이 끊겨 표에 그 객체가 없다
+        PlayerIdTaken,   // 다른 접속이 이미 그 playerId 로 색인돼 있다(아무것도 바꾸지 않았다)
+    };
+
     // connectedAt: 접속 시각. 무패킷 시간 초과가 로그인 전에도 여기서부터 센다(PlayerInfo 생성자).
     void Add(const Core::SessionId clientSessionId, const Core::Session::SPtr& gatewaySession,
              const std::chrono::steady_clock::time_point connectedAt);
@@ -42,10 +50,12 @@ public:
     // 하므로 순서가 그렇게 갈린다).
     //
     // **넘긴 SPtr 이 아직 표에 있는 그 객체인지 확인한다** -- 콘텐츠를 채우는 사이에
-    // Remove 가 지나갔으면 색인만 살아남아 "지워진 사람이 playerId 로 찾히는" 상태가 된다.
+    // Remove 가 지나갔으면 색인만 살아남아 "지워진 사람이 playerId 로 찾히는" 상태가 된다(Disconnected).
     //
-    // 그 사이 접속이 끊겼으면 false.
-    [[nodiscard]] bool CompleteAuth(const PlayerInfo::SPtr& player, const Common::PlayerId playerId);
+    // **playerId 하나에 접속 하나를 여기서도 지킨다**(5차 리뷰 C1-04). 다른 접속이 그 playerId 로 이미 색인돼 있으면 덮어쓰지 않고
+    // PlayerIdTaken 이다 -- 덮어쓰면 같은 계정 둘이 존에 들고(존은 이를 막지 않는다) 옛 접속은 색인을 잃는다. 정상 흐름에서는 호출부의
+    // 인증 확정 직전 검사(LoginProcessor::RefusePreviousConnection, 같은 playerId DB 레인)가 먼저 걸러 여기 오지 않는다.
+    [[nodiscard]] EAuthResult CompleteAuth(const PlayerInfo::SPtr& player, const Common::PlayerId playerId);
 
     // **입구가 둘이라 조회도 둘이다.** 게이트웨이 쪽에서 오는 일은 clientSessionId를,
     // 존에서 올라온 일(UnitOfWork 스트림 등)은 playerId를 들고 온다. playerId 쪽은

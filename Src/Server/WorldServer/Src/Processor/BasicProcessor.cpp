@@ -648,7 +648,7 @@ void BasicProcessor::OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAl
     //
     // **고를 때의 접속(clientSessionId)으로 찾는다**(2차 리뷰 C1-01). playerId 색인으로 찾으면 같은 계정이 다른 접속으로 다시 들어온 뒤에는
     // 새 접속이 나와 "세션 불일치"로 돌아가므로, 남은 옛 접속은 끊기지 않고 TIMER 가 매 검사 다시 골랐다. 옛 접속과 새 접속은 playerId 가
-    // 같아 같은 레인이고, 끊기 표시(MarkDisconnectRequested)는 찾은 그 접속에만 선다.
+    // 같아 같은 레인이고, 끊기 표시(TryMarkDisconnectRequested)는 찾은 그 접속에만 선다.
     //
     // 로그인 전 후보(beforeLogin)는 clientSessionId 레인에 있다. 여기서 볼 수 있는 것은 그 레인 전용 값뿐이라:
     //   - 그 사이 인증됐으면(로그인 성공) 그 사람은 이제 playerId 레인 몫이다 -- 손대지 않는다(다음 검사가 playerId 레인으로 넣는다).
@@ -669,7 +669,11 @@ void BasicProcessor::OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAl
 
     // **Gateway 는 소켓만 닫는다.** 정리(캐시·존 퇴장)는 여기서 하지 않는다 -- 닫힌 뒤 Gateway 가 보내는 G2WClientDisconnected 가
     // 평소 끊김과 같은 길(두 단계 퇴장)을 탄다. Gateway 링크가 이미 끊겼으면 보내기는 버려지고, 링크 해제 쪽이 같은 정리를 한다.
-    player->MarkDisconnectRequested();
+    // 끊기 표시는 같은 계정의 새 로그인(로그인 DB 레인)도 세우므로 세우기 한 번의 결과로 정한다 -- 진 쪽은 보내지 않는다(5차 리뷰 C1-02).
+    if (!player->TryMarkDisconnectRequested())
+    {
+        return;
+    }
     Common::SendPacket(player->gatewaySession,
                        Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(body.clientSessionId)});
 

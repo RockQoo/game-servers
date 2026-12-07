@@ -312,7 +312,7 @@ namespace
         EXPECT_NE(_sessions.Find(kClientId), nullptr);
     }
 
-    // World 의 끊기 지시(무패킷 시간 초과)를 받으면 그 클라이언트 세션을 닫는다. 닫힘은 평소 끊김 길이라 World 에는
+    // World 의 끊기 지시(무패킷 시간 초과, 같은 계정 새 로그인)를 받으면 그 클라이언트 세션을 닫는다. 닫힘은 평소 끊김 길이라 World 에는
     // 접속 종료 통지(G2WClientDisconnected)가 간다 -- Gateway 는 소켓만 닫고 정리 경로를 따로 만들지 않는다.
     TEST_F(C2GHandlerTest, DisconnectOrderFromWorldClosesTheSessionAndNotifiesWorld)
     {

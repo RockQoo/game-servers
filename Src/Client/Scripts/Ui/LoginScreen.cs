@@ -9,6 +9,8 @@ namespace GameClient.Ui;
 /// 로그인은 Gateway를 지나 World가 처리한다(<c>C2WLogin</c> → <c>W2CLogin</c>). 계정이 없으면 서버가 그 자리에서 만든다 --
 /// 처음에는 직업 없이 보내고, 서버가 "새 이름이니 직업을 골라라"(<see cref="ErrorText.ClassRequired"/>)로 답하면 연결을 둔 채
 /// 직업 선택 화면(<see cref="ClassSelectScreen"/>)으로 넘어간다. 있는 이름이면 지금처럼 바로 입장한다.
+/// 같은 계정의 앞선 접속이 남아 있으면 서버가 그 접속을 끊고 306 으로 답한다 -- 연결을 둔 채 잠시 뒤 같은 연결로 다시 보낸다(<see cref="LoginRetry"/>,
+/// 자동 로그인 포함). 상한을 넘으면 지금처럼 실패로 닫는다.
 /// </summary>
 public partial class LoginScreen : Node, IPacketScreen
 {
@@ -27,6 +29,9 @@ public partial class LoginScreen : Node, IPacketScreen
     private bool busy_;
     private double waitingSince_ = -1;
     private double now_;
+    private LoginRetry retry_ = new();
+    private string loginName_ = "";       // 이 시도에서 보낸 이름·비밀번호(다시 보낼 때 같은 값 -- 입력 칸을 그사이 고쳐도)
+    private string loginPassword_ = "";
 
     public LoginScreen(Main main, string message)
     {
@@ -52,6 +57,13 @@ public partial class LoginScreen : Node, IPacketScreen
         {
             Fail("로그인 응답이 없습니다. WorldServer가 떠 있는지 확인하세요");
         }
+
+        if (retry_.Due(now_) && main_.Link is { Connected: true } link)
+        {
+            Main.Log($"로그인 다시 보내기 {retry_.Retries}/{LoginRetry.MaxRetries} name={loginName_}");
+            link.Send(PacketId.C2WLogin, Packets.Login(loginName_, loginPassword_));
+            waitingSince_ = now_;
+        }
     }
 
     public void OnPacket(InboundPacket packet)
@@ -73,6 +85,14 @@ public partial class LoginScreen : Node, IPacketScreen
             // 새 이름. 연결은 그대로 두고(Main.Link) 직업을 고르러 간다.
             Main.Log($"새 이름 -- 직업 선택 name={name_.Text.Trim()}");
             main_.ShowClassSelect(server_.Text.Trim(), name_.Text.Trim(), password_.Text);
+            return;
+        }
+
+        if (errorCode != 0 && retry_.OnRefused(errorCode, now_))
+        {
+            // 306: 앞선 접속이 나가는 중. 연결은 그대로 두고 잠시 뒤 다시 보낸다(_Process).
+            Main.Log($"로그인 잠시 거절({errorCode}) -- {LoginRetry.DelaySeconds}초 뒤 다시 보냄 name={loginName_}");
+            SetStatus($"{ErrorText.Describe(errorCode)} -- 자동으로 다시 시도합니다({retry_.Retries + 1}/{LoginRetry.MaxRetries})", UiKit.Muted);
             return;
         }
 
@@ -201,7 +221,10 @@ public partial class LoginScreen : Node, IPacketScreen
         }
 
         main_.Attach(link);
-        link.Send(PacketId.C2WLogin, Packets.Login(name_.Text.Trim(), password_.Text));
+        retry_ = new LoginRetry();
+        loginName_ = name_.Text.Trim();
+        loginPassword_ = password_.Text;
+        link.Send(PacketId.C2WLogin, Packets.Login(loginName_, loginPassword_));
         waitingSince_ = now_;
         SetStatus("로그인 확인 중...", UiKit.Muted);
     }
@@ -210,6 +233,7 @@ public partial class LoginScreen : Node, IPacketScreen
     {
         Main.Log($"로그인 실패: {message}");
         waitingSince_ = -1;
+        retry_ = new LoginRetry();
         main_.Detach();
         busy_ = false;
         enter_.Disabled = false;

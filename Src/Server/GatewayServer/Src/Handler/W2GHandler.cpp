@@ -63,7 +63,9 @@ void W2GHandler::HandleDisconnectClient(const Core::Session::SPtr& /*worldSessio
         return;
     }
 
-    LOG.Info(ELogCategory::Client, "World 의 끊기 지시(무패킷 시간 초과), 연결을 닫는다")
+    // 이유는 싣지 않는다(5차 리뷰 C1-03): 무패킷 시간 초과(World Warning "클라이언트 무패킷 시간 초과")와 같은 계정 새 로그인
+    // (World Info "같은 계정의 앞선 접속이 남아 있어 로그인을 잠시 거절", CutPrevious true) 둘 다 이 지시다 -- 같은 ClientSessionId 로 World 로그와 맞춰 본다.
+    LOG.Info(ELogCategory::Client, "World 의 끊기 지시(이유는 World 로그), 연결을 닫는다")
         .KV("ClientSessionId", packet.clientSessionId).KV("Remote", clientSession->RemoteAddress());
     clientSession->Close();
 }

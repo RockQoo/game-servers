@@ -333,10 +333,21 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
 
     // **여기가 주인이 바뀌는 지점이다.** 이 줄 뒤로 그 사람의 메시지는 playerId 레인으로
     // 가므로, 아래 PostSuccess 도 같은 주인으로 보내야 순서가 이어진다.
-    if (!_playerManager.WLock()->CompleteAuth(player, Common::PlayerId{playerId}))
+    const auto authResult = _playerManager.WLock()->CompleteAuth(player, Common::PlayerId{playerId});
+    if (authResult == PlayerManager::EAuthResult::Disconnected)
     {
         LOG.Info(ELogCategory::Gateway, "인증 확정 직전에 접속이 끊겼다")
             .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId);
+        return;
+    }
+    if (authResult == PlayerManager::EAuthResult::PlayerIdTaken)
+    {
+        // **일어나면 안 되는 일(버그 신호)이다**(5차 리뷰 C1-04). 바로 위 검사(RefusePreviousConnection)와 이 호출이 같은 playerId DB 레인이라
+        // 그 사이 같은 계정의 다른 CompleteAuth 가 끼지 못한다 -- 찍히면 다른 레인에서 색인을 건 경로가 생긴 것이다. 표는 덮어쓰지 않았고,
+        // 이 로그인은 306 으로 돌려 옛 접속이 나간 뒤 다시 하게 한다(옛 접속을 끊지는 않는다: 누구인지 이 레인이 확정할 수 없다).
+        LOG.Error(ELogCategory::Gateway, "인증 확정 때 그 playerId 가 이미 다른 접속에 색인돼 있다, 로그인을 거절")
+            .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId);
+        PostFailure(clientSessionId, EErrorCode::LoginPreviousSessionClosing);
         return;
     }
 
@@ -360,11 +371,11 @@ bool LoginProcessor::RefusePreviousConnection(const Core::SessionId clientSessio
     // 입장을 "되돌아온 같은 사람"으로 보고 옛 접속의 Player 를 그대로 쓰고(통지가 옛 접속으로 간다), 옛 접속의 퇴장이 그 Player 를 지운다.
     // 그래서 새 로그인은 옛 접속을 끊고(평소 끊김 -> 두 단계 퇴장) 퇴장이 끝날 때까지 거절한다 -- 기존 "퇴장 중이면 거절" 규칙 그대로다.
     // 끊기는 Gateway 에 소켓만 닫으라는 지시이고 정리는 평소 길이다(무패킷 시간 초과와 같은 지시, BasicProcessor::OnKeepAliveExpired).
-    // 끊기 표시(②)가 이미 섰거나 떠나는 중이면 다시 보내지 않는다. 표시는 그 사람 레인이 아닌 여기(DB 레인)서도 세우는 원자값이다.
-    const bool cut = !previous->IsLeaving() && !previous->IsDisconnectRequested() && previous->gatewaySession;
+    // 끊기 표시(②)가 이미 섰거나 떠나는 중이면 다시 보내지 않는다. 표시는 그 사람 레인이 아닌 여기(DB 레인)서도 세우므로, 세우기 한 번의
+    // 결과로 보낼지를 정한다(TryMarkDisconnectRequested -- 무패킷 시간 초과와 겹쳐도 이긴 쪽 하나만 보낸다, 5차 리뷰 C1-02).
+    const bool cut = !previous->IsLeaving() && previous->gatewaySession && previous->TryMarkDisconnectRequested();
     if (cut)
     {
-        previous->MarkDisconnectRequested();
         Common::SendPacket(previous->gatewaySession,
                            Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(previous->clientSessionId)});
     }

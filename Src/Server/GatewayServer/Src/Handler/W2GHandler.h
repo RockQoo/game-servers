@@ -33,7 +33,7 @@ private:
     void Register();
     void HandleToClient(const Core::Session::SPtr& worldSession, const Common::W2GRelay& packet);
 
-    // World 의 끊기 지시(무패킷 시간 초과). **소켓만 닫는다** -- 정리는 평소 끊김 길(C2GHandler::OnClosed → G2WClientDisconnected)이 한다.
+    // World 의 끊기 지시(무패킷 시간 초과, 같은 계정 새 로그인이 옛 접속을 밀어낼 때). **소켓만 닫는다** -- 정리는 평소 끊김 길(C2GHandler::OnClosed → G2WClientDisconnected)이 한다.
     void HandleDisconnectClient(const Core::Session::SPtr& worldSession, const Common::W2GDisconnectClient& packet);
 
     Core::SessionManager& _sessionManager;

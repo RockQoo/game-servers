@@ -536,7 +536,148 @@ namespace WorldFlow
         ASSERT_EQ(refused.size(), 1u);
         EXPECT_EQ(refused[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
         EXPECT_EQ(Population(ZoneId{1}), 1);
-        EXPECT_EQ(Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone).size(), 1u) << "존 입장은 하나뿐";
+        auto zoneFrames = TakeZoneStream(_zone1);
+        EXPECT_EQ(Only(zoneFrames, PacketId::W2ZEnterZone).size(), 1u) << "존 입장은 하나뿐";
+
+        // 5차 리뷰 C1-05: 이 결말은 "둘 다 한 번씩 실패"다 -- 이긴 쪽은 로그인 성공(0)을 받은 직후 끊기고, 진 쪽은 306 을 받는다.
+        // 클라이언트·봇은 306 이면 잠시 뒤 같은 연결로 다시 보내므로(LoginRetry) 진 쪽이 이긴 쪽의 퇴장 뒤에 들어간다.
+        const auto winnerResults = LoginResults(sent.relays, winner);
+        ASSERT_EQ(winnerResults.size(), 1u);
+        EXPECT_EQ(winnerResults[0].errorCode, EErrorCode::Success) << "이긴 쪽은 성공을 받는다(그 뒤 끊긴다)";
+
+        // 이긴 쪽 Gateway 가 닫는다 -> 평소 두 단계 퇴장. 존에는 입장 다음에 퇴장이 간다.
+        ClientDisconnects(winner);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        std::ranges::move(TakeZoneStream(_zone1), std::back_inserter(zoneFrames));
+        ASSERT_EQ(zoneFrames.size(), 2u);
+        EXPECT_EQ(zoneFrames[0].innerPacketId, PacketId::W2ZEnterZone);
+        EXPECT_EQ(zoneFrames[1].innerPacketId, PacketId::W2ZLeaveZone);
+        EXPECT_EQ(zoneFrames[0].clientSessionId, winner);
+        EXPECT_EQ(zoneFrames[1].clientSessionId, winner);
+
+        // 퇴장이 끝나기 전 진 쪽이 다시 보내면 또 306(끊기는 이미 지시돼 다시 보내지 않는다).
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(loser, playerId, "ka_twin"));
+        auto again = TakeGatewayAll();
+        EXPECT_TRUE(again.disconnects.empty());
+        ASSERT_EQ(LoginResults(again.relays, loser).size(), 1u);
+        EXPECT_EQ(LoginResults(again.relays, loser)[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+
+        ZoneSendsFor(_zone1, playerId, winner, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(Player(winner), nullptr);
+        EXPECT_EQ(Population(ZoneId{1}), 0);
+
+        // 퇴장 뒤 진 쪽의 다시 보내기는 들어간다(같은 연결).
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(loser, playerId, "ka_twin"));
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult()));
+        again = TakeGatewayAll();
+        EXPECT_TRUE(again.disconnects.empty());
+        ASSERT_EQ(LoginResults(again.relays, loser).size(), 1u);
+        EXPECT_EQ(LoginResults(again.relays, loser)[0].errorCode, EErrorCode::Success);
+        EXPECT_EQ(_playerManager->Get(playerId)->clientSessionId, loser);
+        EXPECT_EQ(Population(ZoneId{1}), 1);
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        EXPECT_EQ(enters[0].clientSessionId, loser);
+    }
+
+    // 같은 동시 로그인에서 끊기 지시는 진 쪽의 DB 레인에서 바로 나가고, 이긴 쪽의 존 배정(LoginSuccess -> CompleteLogin)은 BASIC 에 줄 서 있다.
+    // Gateway 가 그 지시로 닫아 접속 종료가 존 배정보다 먼저 BASIC 에 닿아도(여기선 BASIC 을 막아 그 순서를 만든다) 존에는 입장 다음 퇴장이 가고
+    // (같은 playerId 레인, LockZoneEntry), 퇴장 완료 뒤 진 쪽이 들어간다.
+    TEST_F(WorldFlowTest, SimultaneousLoginsWinnerCutBeforeItsZoneEntryLeavesInOrder)
+    {
+        constexpr Core::SessionId kFirst = 38;
+        constexpr Core::SessionId kSecond = 39;
+        const PlayerId playerId{1038};
+        ClientConnects(kFirst);
+        ClientConnects(kSecond);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        (void)TakeZoneStream(_zone1);
+        const auto base = DbRequests().size();
+        GatewaySendsFor(kFirst, Common::C2WLogin{.playerName = "ka_twin_held", .password = std::string(kPassword)});
+        GatewaySendsFor(kSecond, Common::C2WLogin{.playerName = "ka_twin_held", .password = std::string(kPassword)});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(base, SelectResult(playerId, "ka_twin_held")));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(base + 1, SelectResult(playerId, "ka_twin_held")));
+        ASSERT_EQ(DbRequests().size(), base + 4);
+        (void)TakeGatewayAll();
+
+        {
+            const auto hold = HoldBasic();
+            ASSERT_NO_FATAL_FAILURE(CompleteDbWhileBasicIsHeld(base + 2, LoadResult()));   // kFirst 인증 확정, LoginSuccess 는 막힌 뒤에
+            ASSERT_NO_FATAL_FAILURE(CompleteDbWhileBasicIsHeld(base + 3, LoadResult()));   // kSecond 가 kFirst 를 보고 끊기 + 306
+            EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kFirst}) << "끊기 지시는 DB 레인에서 바로 나간다";
+            ClientDisconnects(kFirst);   // Gateway 가 그 지시로 닫았다 -- 존 배정보다 먼저 줄 선다
+        }
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        const auto zoneFrames = TakeZoneStream(_zone1);
+        ASSERT_EQ(zoneFrames.size(), 2u);
+        EXPECT_EQ(zoneFrames[0].innerPacketId, PacketId::W2ZEnterZone);
+        EXPECT_EQ(zoneFrames[1].innerPacketId, PacketId::W2ZLeaveZone) << "입장 다음 퇴장(퇴장이 입장을 앞지르지 않는다)";
+        EXPECT_EQ(zoneFrames[1].clientSessionId, kFirst);
+        ASSERT_NE(Player(kFirst), nullptr);
+        EXPECT_TRUE(Player(kFirst)->IsLeaving());
+
+        ZoneSendsFor(_zone1, playerId, kFirst, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(Player(kFirst), nullptr);
+        EXPECT_EQ(Population(ZoneId{1}), 0);
+
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kSecond, playerId, "ka_twin_held"));
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult()));
+        EXPECT_EQ(_playerManager->Get(playerId)->clientSessionId, kSecond);
+        EXPECT_EQ(Population(ZoneId{1}), 1);
+        EXPECT_TRUE(TakeGatewayDisconnects().empty());
+    }
+
+    // 옛 접속이 인증은 됐지만 존이 없던 경우(LoginNoZoneAvailable -- 존 키 0). 새 로그인이 끊기를 지시하고 306, Gateway 가 닫으면
+    // 기다릴 존이 없어 바로 표에서 빠지고(두 단계 퇴장 없음), 다시 보내면 들어간다.
+    TEST_F(WorldFlowTest, SameAccountLoginCutsAnAuthenticatedConnectionWithoutAZone)
+    {
+        constexpr Core::SessionId kOld = 40;
+        constexpr Core::SessionId kNew = 41;
+        const PlayerId playerId{1040};
+        ZoneLinkCloses(_zone1);
+        ZoneLinkCloses(_zone2);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kOld, playerId, "ka_nozone"));
+        auto sent = TakeGatewayAll();
+        ASSERT_EQ(LoginResults(sent.relays, kOld).size(), 1u);
+        ASSERT_EQ(LoginResults(sent.relays, kOld)[0].errorCode, EErrorCode::LoginNoZoneAvailable) << "인증은 됐고 존이 없다";
+        ASSERT_TRUE(Player(kOld)->IsAuthenticated());
+
+        // 존이 다시 붙는다(옛 접속은 존 없이 남아 있다).
+        RegisterZone(_zone1, ZoneId{1}, 0.0f);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        ClientConnects(kNew);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kNew, playerId, "ka_nozone"));
+        sent = TakeGatewayAll();
+        EXPECT_EQ(sent.disconnects, std::vector<uint64_t>{kOld}) << "존이 없는 옛 접속도 끊는다";
+        ASSERT_EQ(LoginResults(sent.relays, kNew).size(), 1u);
+        EXPECT_EQ(LoginResults(sent.relays, kNew)[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+
+        ClientDisconnects(kOld);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(Player(kOld), nullptr) << "기다릴 존이 없어 바로 빠진다";
+        EXPECT_TRUE(Only(TakeZoneStream(_zone1), PacketId::W2ZLeaveZone).empty()) << "존에 퇴장을 보내지 않는다";
+        EXPECT_EQ(_playerManager->Get(playerId), nullptr);
+
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kNew, playerId, "ka_nozone"));
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult()));
+        EXPECT_EQ(_playerManager->Get(playerId)->clientSessionId, kNew);
+        EXPECT_EQ(Population(ZoneId{1}), 1);
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        EXPECT_EQ(enters[0].clientSessionId, kNew);
     }
 
     // ── 하한값에서 ping 하나가 빠지고 다음 것이 늦을 때(2차 리뷰 C1-03) ───────────

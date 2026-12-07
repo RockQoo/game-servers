@@ -13,6 +13,10 @@ using StressBot;
 // 살아 있다는 알림: 봇은 로비 3초·존 안 5초마다 C2WPing 을 보낸다(Net/PingTimer.cs). 서버는 접속 뒤(로그인 전 포함) 13초 동안 아무 패킷도 없으면 끊는다.
 //   --idle=N    앞 번호 봇 N개는 로그인만 하고 아무것도 하지 않는다(ping 만) -- 조용한 봇이 끊기지 않는지 본다
 //   --no-ping   ping 을 보내지 않는다. --idle 과 함께 쓰면 조용한 봇이 서버의 무패킷 시간 초과로 끊기는 것을 본다(끊김이 생기므로 "실패"로 끝난다)
+//
+// 같은 계정: 서버가 306(같은 계정의 앞선 접속이 남음 -- 서버가 그 접속을 끊는다)으로 답하면 0.5초 뒤 같은 연결로 다시 로그인한다(Net/LoginRetry.cs,
+// 상한 10번·10초, 집계 loginRetries). 그래서 같은 --prefix 로 두 번 겹쳐 돌리면 뒤 실행이 앞 실행 봇들을 밀어내고 들어간다(앞 실행은 drop 으로 실패).
+// 다른 로그인 오류나 상한을 넘으면 그 봇은 연결을 닫는다(끊김 이유 "login error N").
 var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
@@ -120,7 +124,7 @@ static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, C
 }
 
 static string Line(List<Bot> bots, Options options) =>
-    $"conn={Stats.Connected} login={Stats.LoggedIn} entered={Stats.Entered} drop={Stats.Disconnected} pings={Stats.PingsSent} " +
+    $"conn={Stats.Connected} login={Stats.LoggedIn} loginRetries={Stats.LoginRetries} entered={Stats.Entered} drop={Stats.Disconnected} pings={Stats.PingsSent} " +
     $"in={Stats.PacketsIn} bytesIn={Stats.BytesIn} attackNotifies={Stats.AttackNotifies} out={Stats.PacketsOut} handoffs={Stats.Handoffs} attacks={Stats.Attacks} hits={Stats.Hits} " +
     $"kills={Stats.Kills} deaths={Stats.Deaths} loots={Stats.LootsSeen} pickups={Stats.PickupsSent} " +
     $"gold={Stats.PickedGold} items={Stats.PickedItems} grantedGold={Stats.GrantedGold} grantedItems={Stats.GrantedItems} expGrants={Stats.ExpGrants} levelUps={Stats.LevelUps} " +
