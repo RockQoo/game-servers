@@ -30,7 +30,7 @@ namespace
         {
             _port = NextPort();
             _service = std::make_unique<Service>(ioThreads);
-            _service->AddListener("127.0.0.1", _port, _handler, limits);
+            _service->AddListener("127.0.0.1", _port, _handler, limits, Core::TcpKeepAlive{});
             _service->Start();
         }
 
@@ -480,7 +480,7 @@ namespace
         EXPECT_EQ(clientHandler.opened.load(), 0);
 
         Service server(1);
-        server.AddListener("127.0.0.1", port, serverHandler, kTestLimits);
+        server.AddListener("127.0.0.1", port, serverHandler, kTestLimits, Core::TcpKeepAlive{});
         server.Start();
 
         ASSERT_TRUE(WaitUntil([&] { return clientHandler.opened.load() == 1; }, 5s)) << "재시도로 붙어야 한다";
@@ -505,10 +505,10 @@ namespace
         const uint16_t port = NextPort();
         RecordingHandler handler;
         Service first(1);
-        first.AddListener("127.0.0.1", port, handler, kTestLimits);
+        first.AddListener("127.0.0.1", port, handler, kTestLimits, Core::TcpKeepAlive{});
         Service second(1);
-        EXPECT_THROW(second.AddListener("127.0.0.1", port, handler, kTestLimits), Core::CoreException);
-        EXPECT_THROW(second.AddListener("not-an-ip", NextPort(), handler, kTestLimits), Core::CoreException);
+        EXPECT_THROW(second.AddListener("127.0.0.1", port, handler, kTestLimits, Core::TcpKeepAlive{}), Core::CoreException);
+        EXPECT_THROW(second.AddListener("not-an-ip", NextPort(), handler, kTestLimits, Core::TcpKeepAlive{}), Core::CoreException);
     }
 
     TEST_F(ServiceTest, SessionManagerTracksSessions)
@@ -680,20 +680,36 @@ namespace
         ::closesocket(off);
     }
 
-    // Listener 가 받은 소켓에 keepalive 를 거는지는 받은 쪽 소켓을 밖에서 볼 수 없어 직접 보지 못한다 -- 서비스가 그 설정으로 뜨고
-    // 평소처럼 받는지만 본다(설정 호출이 받기를 깨지 않는다).
-    TEST(TcpKeepAliveTest, ListenerWithKeepAliveStillAccepts)
+    // 배선(Service::AddListener → Listener 생성자 → OnAccept 의 SetKeepAlive): AddListener 에 준 keepalive 가 실제로 받은 소켓까지
+    // 걸리는지 본다. 받은 쪽 소켓은 세션의 워커에서 getsockopt 로 읽는다(SessionTestAccess::SocketOption). 끈 설정으로 연 포트의
+    // 소켓은 꺼진 채다 -- 중간에 인자가 빠지면(꺼짐) 켠 쪽 검사가 실패한다(리뷰 C1-02).
+    TEST(TcpKeepAliveTest, ListenerAppliesKeepAliveToAcceptedSockets)
     {
-        RecordingHandler handler;
+        RecordingHandler onHandler;
+        RecordingHandler offHandler;
         Service service(1);
-        const auto port = NextPort();
-        service.AddListener("127.0.0.1", port, handler, kTestLimits, Core::TcpKeepAlive{.idle = 60s, .interval = 5s});
+        const auto onPort = NextPort();
+        const auto offPort = NextPort();
+        service.AddListener("127.0.0.1", onPort, onHandler, kTestLimits, Core::TcpKeepAlive{.idle = 60s, .interval = 5s});
+        service.AddListener("127.0.0.1", offPort, offHandler, kTestLimits, Core::TcpKeepAlive{});
         service.Start();
 
-        RawClient client;
-        ASSERT_TRUE(client.Connect(port));
-        ASSERT_TRUE(WaitUntil([&] { return handler.opened.load() == 1; }));
+        RawClient onClient;
+        RawClient offClient;
+        ASSERT_TRUE(onClient.Connect(onPort));
+        ASSERT_TRUE(offClient.Connect(offPort));
+        ASSERT_TRUE(WaitUntil([&] { return onHandler.opened.load() == 1 && offHandler.opened.load() == 1; }));
 
+        const auto on = onHandler.Session(0);
+        EXPECT_EQ(Core::SessionTestAccess::SocketOption(on, SOL_SOCKET, SO_KEEPALIVE), std::optional<DWORD>{1u});
+        EXPECT_EQ(Core::SessionTestAccess::SocketOption(on, IPPROTO_TCP, TCP_KEEPIDLE), std::optional<DWORD>{60u});
+        EXPECT_EQ(Core::SessionTestAccess::SocketOption(on, IPPROTO_TCP, TCP_KEEPINTVL), std::optional<DWORD>{5u});
+
+        const auto off = offHandler.Session(0);
+        EXPECT_EQ(Core::SessionTestAccess::SocketOption(off, SOL_SOCKET, SO_KEEPALIVE), std::optional<DWORD>{0u});
+
+        onHandler.Reset();
+        offHandler.Reset();
         service.Stop();
         service.Join();
     }

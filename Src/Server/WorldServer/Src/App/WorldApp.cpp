@@ -82,9 +82,11 @@ void WorldApp::Run()
 
     // 포트마다 상대가 다르다. 둘 다 같은 io 스레드 벌을 쓰고, 붙은 세션은 Service가 나눠 붙인다.
     // 본문 상한은 두 링크 모두 양방향 packet.max_body_bytes(서버끼리라 같은 값).
+    // TCP keepalive 는 끈다(서버끼리 링크, 클라이언트 포트만 Gateway 가 켠다 -- Core::TcpKeepAlive 주석).
     const Core::PacketLimits linkLimits{.maxReceiveBody = _config.maxBodyBytes, .maxSendBody = _config.maxBodyBytes};
-    _network.AddListener(_config.bindAddress, _config.gatewayPort, _gatewayLinkHandler, linkLimits);
-    _network.AddListener(_config.bindAddress, _config.zonePort, _zoneLinkHandler, linkLimits);
+    const Core::TcpKeepAlive linkKeepAlive{};
+    _network.AddListener(_config.bindAddress, _config.gatewayPort, _gatewayLinkHandler, linkLimits, linkKeepAlive);
+    _network.AddListener(_config.bindAddress, _config.zonePort, _zoneLinkHandler, linkLimits, linkKeepAlive);
     _network.Start();
 
     // **레인이 돌기 시작한 뒤에 건다** -- 타이머가 만기를 TIMER 레인에 넣기 때문이다.

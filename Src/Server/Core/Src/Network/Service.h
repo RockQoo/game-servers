@@ -34,9 +34,10 @@ namespace Core
         // limits 는 이 포트로 받은 세션 전부의 받기·보내기 본문 상한이다(PacketLimits). Core 는 상대가 누구인지 모르므로
         // 공개 포트(클라이언트)와 내부 포트(서버)에 다른 값을 주는 것은 부르는 쪽(서버 앱 설정)이 한다.
         //
-        // keepAlive 는 이 포트로 받은 소켓마다 거는 TCP keepalive 다(기본 꺼짐). 공개 포트(클라이언트)만 켜는 것도 부르는 쪽이 정한다.
+        // keepAlive 는 이 포트로 받은 소켓마다 거는 TCP keepalive 다(빈 값 {} 이면 끔). 공개 포트(클라이언트)만 켜는 것도 부르는 쪽이 정한다.
+        // 기본 인자를 두지 않는다 -- 중간에 빠뜨리면 조용히 꺼지지 않고 컴파일 오류가 난다(배선 테스트 TcpKeepAliveTest).
         void AddListener(const std::string& bindAddress, const uint16_t port, IPacketHandler& handler,
-                         const PacketLimits limits, const TcpKeepAlive keepAlive = {});
+                         const PacketLimits limits, const TcpKeepAlive keepAlive);
 
         // 바깥으로 나가는 링크. 상대가 아직 안 떠 있어도 되고, 붙을 때까지 재시도한다. limits 는 AddListener 와 같다.
         void AddConnector(std::string host, const uint16_t port, IPacketHandler& handler, const PacketLimits limits);

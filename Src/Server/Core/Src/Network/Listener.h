@@ -25,10 +25,10 @@ namespace Core
     class Listener final : public std::enable_shared_from_this<Listener>
     {
     public:
-        // limits 는 이 포트로 받은 세션 전부의 본문 상한이다(PacketLimits). keepAlive 는 받은 소켓마다 거는 TCP keepalive(꺼짐이 기본).
+        // limits 는 이 포트로 받은 세션 전부의 본문 상한이다(PacketLimits). keepAlive 는 받은 소켓마다 거는 TCP keepalive(빈 값 {} 이면 끔, 기본 인자 없음 -- Service::AddListener 주석).
         Listener(IoWorker& acceptWorker, IoWorkerPool& sessionWorkers, const std::string& bindAddress,
                  const uint16_t port, IPacketHandler& handler, const PacketLimits limits, SessionTracker& tracker,
-                 const TcpKeepAlive keepAlive = {});
+                 const TcpKeepAlive keepAlive);
         ~Listener();
 
         Listener(const Listener&) = delete;

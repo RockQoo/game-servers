@@ -52,6 +52,27 @@ namespace Core
             return future.get();
         }
 
+        // 세션 소켓의 옵션 값(getsockopt, DWORD 하나)을 세션의 워커에서 읽는다(_socket 은 워커 스레드에서만 읽고 쓴다).
+        // Listener 가 받은 소켓에 건 옵션(TCP keepalive 등)을 볼 때 쓴다. 워커가 돌고 있어야 한다.
+        // 소켓이 닫혔거나 getsockopt 가 실패하거나 시간 안에 못 읽으면 std::nullopt.
+        [[nodiscard]] static std::optional<DWORD> SocketOption(const Session::SPtr& session, const int level, const int name)
+        {
+            auto result = std::make_shared<std::promise<std::optional<DWORD>>>();
+            auto future = result->get_future();
+            session->_worker.Post([session, result, level, name] {
+                DWORD value = 0;
+                int length = sizeof(value);
+                const bool ok = session->_socket != INVALID_SOCKET
+                    && ::getsockopt(session->_socket, level, name, reinterpret_cast<char*>(&value), &length) == 0;
+                result->set_value(ok ? std::optional<DWORD>{value} : std::nullopt);
+            });
+            if (future.wait_for(std::chrono::seconds(5)) != std::future_status::ready)
+            {
+                return std::nullopt;
+            }
+            return future.get();
+        }
+
         // 수신이 걸려 있는가(_recvOperation.keepAlive 가 세션을 붙잡고 있는가). DoRead 가 걸 때 채우고, 그 완료가 워커에서 돌 때
         // OnRecv 보다 먼저 비운다(Session.h SessionOperation). 읽기를 세션의 워커에 일로 넣고 결과를 future 로 돌려주므로
         // 워커 스레드(처리기 안)에서 불러도 막히지 않는다. 워커는 스레드 하나가 포트에 들어온 순서대로 돌리므로, 이것보다 먼저

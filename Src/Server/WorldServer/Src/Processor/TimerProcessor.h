@@ -47,8 +47,9 @@ private:
     void OnLongTick(const Core::OwnerId& owner);
 
     // 무패킷 시간 초과 검사. 전원(로그인 전 연결 포함)을 훑어(PlayerManager::Snapshot) 판정(KeepAlivePolicy::IsExpired)에 걸린 사람마다
-    // **그 사람 레인(BASIC, 로그인 전 clientSessionId / 뒤 playerId)에 KeepAliveExpired 를 넣기만 한다** -- 끊기 지시와 다시 보기는
-    // 그쪽 일이다(이 레인의 규약).
+    // **그 사람의 Gateway 단계 레인(BASIC, owner = Gateway 세션 id)에 KeepAliveCandidate 를 넣기만 한다** -- 그 레인이 그 사람 레인
+    // (BASIC, 로그인 전 clientSessionId / 뒤 playerId)에 KeepAliveExpired 로 넘기고(클라이언트 패킷과 같은 두 단계라 이미 줄 선 그 사람의
+    // 패킷을 앞지르지 않는다), 거기서 같은 판정을 다시 본 뒤 끊기를 지시한다(이 레인의 규약: 사람 일은 사람 레인이 한다).
     void OnKeepAliveTick(const Core::OwnerId& owner);
 
     // 아직 붙은 주기 작업이 없어 간격은 여기 상수로 둔다. 쓰임이 정해지면 그때 config로
