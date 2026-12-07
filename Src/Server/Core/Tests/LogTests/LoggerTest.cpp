@@ -302,6 +302,22 @@ namespace
         EXPECT_TRUE((ReadFile().find(kept) != std::string::npos));
     }
 
+    // 12-07 4차 리뷰 C1-06 재현: 로그 파일이 없으면(빈 경로·열기 실패) Batch 가 모은 Info 줄은 평소 Write 처럼 콘솔로 나간다.
+    // 수정 전: 파일이 열려 있을 때만 써서 줄이 어디에도 남지 않았다. 끝나면 이 시험 묶음의 파일을 다시 연다(append).
+    TEST_F(LoggerTest, BatchWithoutALogFileWritesTheLinesToTheConsole)
+    {
+        const auto marker = Unique("batch-no-file");
+        Logger::Instance().Initialize({}, ELogLevel::Info);
+        testing::internal::CaptureStdout();
+        {
+            const Logger::Batch batch;
+            LOG.Info(ELogCategory::Perf, marker);
+        }
+        const auto console = testing::internal::GetCapturedStdout();
+        Logger::Instance().Initialize(s_path, ELogLevel::Info);
+        EXPECT_NE(console.find(marker), std::string::npos) << "파일이 없는데 Batch 의 줄이 콘솔에도 나가지 않았다";
+    }
+
     // (5) Batch 는 이 스레드 것이다 -- 같은 때 다른 스레드가 쓴 Info 는 Batch 에 섞이지 않고 평소대로 나간다(Flush 하면 파일에 보인다).
     TEST_F(LoggerTest, BatchOtherThreadsAreNotCollected)
     {

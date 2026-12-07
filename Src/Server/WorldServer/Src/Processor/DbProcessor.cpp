@@ -41,7 +41,9 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
 {
     Core::DbResult dbResult;
     bool succeeded = true;
-    const auto startedAt = std::chrono::steady_clock::now();
+    // 부하 지표: 꺼져 있으면 시계를 읽지 않는다(12-07 4차 리뷰 C1-07 -- '꺼짐 = 표시 읽기 + 분기'를 지키게). 표시는 기동 때 한 번 정해진다.
+    const bool timed = WorldPerf::Instance().IsEnabled();
+    const auto startedAt = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 
     try
     {
@@ -114,7 +116,10 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
     }
 
     // 부하 지표(켰을 때만): 다시 시도까지 포함한 실행 시간(콜백은 빼고).
-    WorldPerf::Instance().AddDbExecute(std::chrono::steady_clock::now() - startedAt, body.commands.size(), body.useTransaction, succeeded);
+    if (timed)
+    {
+        WorldPerf::Instance().AddDbExecute(std::chrono::steady_clock::now() - startedAt, body.commands.size(), body.useTransaction, succeeded);
+    }
 
     if (body.callback)
     {

@@ -89,4 +89,40 @@ public sealed class GameLinkTests
             listener.Stop();
         }
     }
+
+    /// <summary>
+    /// 재현(12-07 4차 리뷰 C1-04): 응답이 먼저 와서 깨어나도 시간 초과 타이머가 끝까지 살아 있으면 로그인 측정 중 타이머가 쌓인다.
+    /// 응답으로 깬 기다리기 N 번 뒤 살아 있는 타이머 수(<see cref="Timer.ActiveCount"/>, 프로세스 전체)가 N 만큼 늘지 않아야 한다.
+    /// 프로세스 전체 값이라 다른 시험과 겹치지 않게 혼자 돈다.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public async Task WaitWokenByAPacketDoesNotLeaveItsTimeoutTimerRunning()
+    {
+        var (link, server, listener) = await ConnectAsync();
+        try
+        {
+            var frame = PacketFrame.Build((PacketId)1, [1, 2, 3], Packets.MaxFrameBodyBytes)!;
+            const int rounds = 200;
+            var before = Timer.ActiveCount;
+            for (var round = 0; round < rounds; ++round)
+            {
+                var wait = link.WaitForPacketAsync(TimeSpan.FromSeconds(60));
+                server.Send(frame);
+                await wait;
+                while (link.TryDequeue(out _))
+                {
+                }
+            }
+
+            var grown = Timer.ActiveCount - before;
+            Assert.IsTrue(grown < rounds / 4, $"응답으로 깬 기다리기 {rounds}번 뒤 살아 있는 타이머가 {grown}개 늘었다");
+        }
+        finally
+        {
+            link.Dispose();
+            server.Dispose();
+            listener.Stop();
+        }
+    }
 }

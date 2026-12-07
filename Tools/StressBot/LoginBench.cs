@@ -43,8 +43,15 @@ public static class LoginBench
             return 1;
         }
 
-        // 2. 측정.
+        // 2. 측정. 시작·끝 시각 줄로 측정 구간을 표시한다(준비 몫을 Scripts/perf.ps1 이 잘라 내게, 12-07 4차 리뷰 C1-02).
+        if (options.WarmupSeconds > 0)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(options.WarmupSeconds)).ConfigureAwait(false);
+        }
+
+        Stats.MarkMeasureStart();
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(options.Duration));
+        stop.Token.Register(Stats.MarkMeasureEnd);
         Console.CancelKeyPress += (_, e) =>
         {
             e.Cancel = true;

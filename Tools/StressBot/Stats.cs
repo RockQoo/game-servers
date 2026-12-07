@@ -47,6 +47,37 @@ public static class Stats
     public static readonly GameClient.Net.LatencyStats ChatLatency = new();      // gather: 남이 보낸 채팅 → 내가 받기
     public static readonly GameClient.Net.LatencyStats HandoffLatency = new();   // handoff: 경계를 넘는 이동을 보냄 → 새 존 입장 통지
 
+    // ---- 측정 구간(12-07 4차 리뷰 C1-02) ----
+    // 준비(접속 램프·새 계정 만들기·모이는 곳까지 걷기, login 은 계정 준비)가 끝난 뒤부터 --duration 초가 측정 구간이다. 지연 표본(chatMs·
+    // handoffMs·pickupMs·응답 없음)은 이 구간 안에서만 센다. 시작·끝에 벽시계 시각 줄을 찍어 Scripts/perf.ps1 이 서버 [Perf] 줄·자원 표본을
+    // 같은 구간으로 자른다(서버 로그와 같은 형식 = 로컬 시각 yyyy-MM-dd HH:mm:ss.fff).
+    public const string TimeFormat = "yyyy-MM-dd HH:mm:ss.fff";
+    private static long s_measureStartedAt;   // Stopwatch 틱, 0 = 아직
+    private static int s_measuring;   // 1 = 측정 중
+
+    public static bool Measuring => Volatile.Read(ref s_measuring) == 1;
+
+    /// <summary>측정 중이고 이 시각(Stopwatch 틱)이 측정 시작 뒤인가. 보낸 시각을 실은 표본(gather 채팅)이 준비 중에 보낸 것이면 뺀다.</summary>
+    public static bool InMeasureWindow(long sentTimestamp) => Measuring && sentTimestamp >= Interlocked.Read(ref s_measureStartedAt);
+
+    public static void MarkMeasureStart()
+    {
+        Interlocked.Exchange(ref s_measureStartedAt, System.Diagnostics.Stopwatch.GetTimestamp());
+        Volatile.Write(ref s_measuring, 1);
+        Console.WriteLine($"[stress] measure-start {DateTime.Now.ToString(TimeFormat, System.Globalization.CultureInfo.InvariantCulture)}");
+    }
+
+    /// <summary>측정 구간을 닫는다. 열려 있었을 때만 끝 줄을 찍는다(여러 번 불러도 한 번).</summary>
+    public static void MarkMeasureEnd()
+    {
+        if (Interlocked.Exchange(ref s_measuring, 0) != 1)
+        {
+            return;
+        }
+
+        Console.WriteLine($"[stress] measure-end {DateTime.Now.ToString(TimeFormat, System.Globalization.CultureInfo.InvariantCulture)}");
+    }
+
     // 실행 중 본 이동 확인 공백의 최댓값(초). 보고 루프 하나만 쓴다.
     public static double MaxSilentSeconds;
 

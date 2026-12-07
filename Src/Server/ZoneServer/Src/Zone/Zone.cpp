@@ -252,7 +252,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     };
     std::unordered_map<Core::SessionId, Batch> batches;
     const bool farTick = _tickCount % _farMoveTicks == 0;
-    ZonePerf::MoveCounts moveCounts;   // 부하 지표(켰을 때만 넘긴다). 세는 것은 지역 변수 더하기라 꺼져도 거의 공짜다
+    // 부하 지표: 켰을 때만 이동 수를 세어 넘긴다(12-07 4차 리뷰 C1-07 -- 꺼져 있으면 유닛 종류를 묻지 않는다). 남는 것은 받는 사람마다
+    // 지역 변수 하나 더하기뿐이다(Docs/perf-metrics.html 5절).
+    const bool countMoves = _perf.IsEnabled();
+    ZonePerf::MoveCounts moveCounts;
 
     // 받는 쪽이 사람이고 존 이동 중이 아닐 때만 모은다(이동 중인 사람은 새 존이 시야를 다시 채운다).
     // 고스트는 사람이 아니므로(종류가 Ghost) 받지 않는다.
@@ -496,7 +499,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     }
                 });
                 // 부하 지표: 이동 한 건이 몇 명에게 갔나(고스트는 이 존 유닛이 아니라 세지 않는다).
-                if (unit.GetType() != Unit::EType::Ghost)
+                if (countMoves && unit.GetType() != Unit::EType::Ghost)
                 {
                     ++moveCounts.units;
                     moveCounts.recipients += recipients;
@@ -515,7 +518,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             updatePosition(*entry.unit);
         }
     }
-    if (_perf.IsEnabled())
+    if (countMoves)
     {
         _perf.AddMoves(moveCounts);
     }
@@ -720,9 +723,9 @@ namespace
 {
     [[nodiscard]] std::vector<Core::SessionId> ReceiversOf(const std::vector<Unit::SPtr>& units)
     {
-        // 부하 지표(켰을 때만): 격자가 돌려준 주변 목록 하나. 여기서 만든 받는 사람 목록은 FanoutTo 로 move 되어 거기서 센다
-        // (12-07 3차 리뷰 C1-02 -- 같은 목록을 두 번 세지 않게).
-        Core::CountAlloc(Core::EAllocSite::Fanout, 1);
+        // 부하 지표(켰을 때만): 격자가 돌려준 주변 목록 하나(비었으면 할당이 없어 세지 않는다, 12-07 4차 리뷰 C1-05). 여기서 만든 받는 사람
+        // 목록은 FanoutTo 로 move 되어 거기서 센다(12-07 3차 리뷰 C1-02 -- 같은 목록을 두 번 세지 않게).
+        Core::CountAlloc(Core::EAllocSite::Fanout, units.capacity() > 0 ? 1 : 0);
         return units
             | std::views::filter([](const auto& unit) { return unit->IsPlayer() && !unit->IsCrossingZone(); })
             | std::views::transform([](const auto& unit) { return unit->GetClientSessionId(); })
@@ -858,9 +861,10 @@ void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
 void Zone::FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId innerPacketId,
                     std::vector<byte>&& payload) const
 {
-    // 부하 지표(켰을 때만): 대상 목록 하나 + 본문 하나가 BROADCAST 레인으로 간다(레인 메시지는 PushMsg 가 따로 센다). 대상 목록은 부른 쪽이
-    // 만들어 넘긴 것(ReceiversOf·CollectClientSessionIds·{session})이고 여기서만 센다.
-    Core::CountAlloc(Core::EAllocSite::Fanout, 2);
+    // 부하 지표(켰을 때만): 대상 목록 하나 + 본문 하나(레인 메시지는 PushMsg 가 따로 센다). 대상 목록은 부른 쪽이 만들어 넘긴 것
+    // (ReceiversOf·CollectClientSessionIds·{session})이고 여기서만 센다. 빈 vector 는 힙을 잡지 않으므로 실제로 잡힌 것(용량 > 0)만 센다 --
+    // 시야 안에 사람이 없는 통지가 많은 존에서 할당 수가 부풀지 않게(12-07 4차 리뷰 C1-05, ZoneTests ZonePerfTest).
+    Core::CountAlloc(Core::EAllocSite::Fanout, (targets.capacity() > 0 ? 1 : 0) + (payload.capacity() > 0 ? 1 : 0));
     if (_fanoutObserver)
     {
         _fanoutObserver(targets, innerPacketId, payload);

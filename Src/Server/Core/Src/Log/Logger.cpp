@@ -154,7 +154,7 @@ namespace Core
         }
     }
 
-    // 모은 줄을 잠금 한 번에 파일로 쓴다. 소멸자라 던지지 않는다 -- 쓰기에서 난 예외는 삼키고 그 회차 줄만 버린다(LogEntry 소멸자와 같다).
+    // 모은 줄을 잠금 한 번에 파일로(파일이 없으면 콘솔로) 쓴다. 소멸자라 던지지 않는다 -- 쓰기에서 난 예외는 삼키고 그 회차 줄만 버린다(LogEntry 소멸자와 같다).
     Logger::Batch::~Batch()
     {
         if (!_active)
@@ -173,6 +173,12 @@ namespace Core
             if (logger._file.is_open())
             {
                 logger._file << _lines;
+            }
+            else
+            {
+                // 파일이 없으면(빈 경로·열기 실패) 평소 Write 처럼 콘솔로 -- 조용히 버리면 지표를 켰는데 줄이 0 개인 까닭을 찾기 어렵다
+                // (12-07 4차 리뷰 C1-06, LogTests). 드문 경우라 한 번에 쓰는 동안 잠금을 오래 쥐어도 된다.
+                std::cout << _lines;
             }
         }
         catch (...)

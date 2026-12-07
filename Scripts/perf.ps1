@@ -16,10 +16,16 @@
 # 결과(.perf/<시각>/<모드>/, memory 는 memory-<봇 수>/)
 #   bot.log        봇 출력 전부(5초마다 집계 줄, 끝 요약)
 #   logs/*.log     이번 실행 몫의 서버 로그(로그는 이어 쓰므로 시작 위치부터 잘라 온다)
-#   perf.log       그중 [Perf] 줄만(프로세스·스레드 CPU, 문맥 전환, 할당, 레인, 네트워크, 월드·게이트웨이·존)
-#   resources.csv  1초마다 서버 프로세스별 CPU%(코어 하나 = 100)·Private MB·스레드 수(PowerShell 이 밖에서 잰 값)
-#   summary.txt    조건과 봇 끝 줄들
-# memory 는 .perf/<시각>/memory.csv 에 봇 수·프로세스별 Private MB(봇이 살아 있을 때 잰 마지막 표본 -- resources.csv 의 BotAlive)를 모은다.
+#   perf.log       그중 측정 구간 안의 [Perf] 줄만(프로세스·스레드 CPU, 문맥 전환, 할당, 레인, 네트워크, 월드·게이트웨이·존)
+#   perf-all.log   [Perf] 줄 전부(준비 단계 포함 -- 실패 원인을 볼 때)
+#   resources.csv  1초마다 서버 프로세스별 CPU%(코어 하나 = 100)·Private MB·스레드 수(PowerShell 이 밖에서 잰 값), 재는 구간 From·To, InWindow
+#   summary.txt    조건, 측정 구간 시작·끝, 봇 종료 코드, 구간 안 줄·표본 수와 프로세스별 자원, 실패, 봇 끝 줄들
+# memory 는 .perf/<시각>/memory.csv 에 봇 수·프로세스별 Private MB(측정 구간 안에서 봇이 살아 있을 때 잰 마지막 표본 -- resources.csv 의 BotAlive)를 모은다.
+#
+# 측정 구간(12-07 4차 리뷰 C1-02): 봇은 준비(접속 램프·새 계정·모이는 곳까지 걷기, login 은 계정 만들기)가 끝나면 "[stress] measure-start <시각>",
+# -Duration 초 뒤 "[stress] measure-end <시각>"을 찍는다(-Duration 은 준비 뒤의 측정 시간, -Warmup 초는 준비 끝과 측정 시작 사이). 요약에는 그 구간
+# 안의 [Perf] 회차(줄 시각 - PerfMs >= 시작, 줄 시각 <= 끝 -- 회차 전체가 구간 안)와 자원 표본(From >= 시작, To <= 끝)만 쓴다. idle 은 스크립트가
+# 자원을 재기 시작한 때부터 -Duration 초. 봇이 표시를 남기지 않고 끝나면(준비 실패·빠른 실패) 구간 없음으로 적고, 한 모드가 실패해도 다음 모드를 돈다.
 # 설정 사본은 .perf/<시각>/config/ (저장소 설정 + 뒤에 덧붙인 intervals.perf_ms·perf.count_allocs -- 같은 키는 뒤 줄이 이긴다).
 
 [CmdletBinding()]
@@ -35,6 +41,8 @@ param(
     [string[]]$MemoryBots = @('0', '100', '300'),
     [double]$HandoffEvery = 5,
     [int]$LoginConcurrency = 4,
+    # 봇이 준비를 끝낸 뒤 측정 시작까지 더 기다리는 초(봇 --warmup).
+    [double]$Warmup = 0,
     # 봇에 더 넘길 인자(예: '--skills=basic', '--gather=100,300').
     [string[]]$BotArgs = @()
 )
@@ -118,11 +126,28 @@ function Get-LogOffsets {
     return $offsets
 }
 
-function Save-NewLogs([hashtable]$offsets, [string]$outDir) {
+$timeFormat = 'yyyy-MM-dd HH:mm:ss.fff'   # 서버 로그 줄·봇 측정 표시와 같은 로컬 시각 형식
+
+function ConvertFrom-LogTime([string]$text) {
+    return [datetime]::ParseExact($text, $timeFormat, [Globalization.CultureInfo]::InvariantCulture)
+}
+
+# [Perf] 회차 줄이 측정 구간 안인가. 줄 시각은 그 회차를 닫은 때라 회차는 (줄 시각 - PerfMs, 줄 시각] 이다 -- 회차 전체가 구간 안일 때만 쓴다.
+function Test-PerfLineInWindow([string]$line, $windowStart, $windowEnd) {
+    if ($null -eq $windowStart -or $null -eq $windowEnd) { return $false }
+    if ($line -notmatch '\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\]') { return $false }
+    $at = ConvertFrom-LogTime $Matches[1]
+    return ($at.AddMilliseconds(-$PerfMs) -ge $windowStart) -and ($at -le $windowEnd)
+}
+
+# 이번 실행 몫의 서버 로그를 잘라 오고 [Perf] 줄을 perf-all.log(전부)·perf.log(측정 구간 안)로 나눈다. 줄 수 두 개를 돌려준다.
+function Save-NewLogs([hashtable]$offsets, [string]$outDir, $windowStart, $windowEnd) {
     $logsOut = Join-Path $outDir 'logs'
     New-Item -ItemType Directory -Force $logsOut | Out-Null
     $perfLines = New-Object System.Collections.Generic.List[string]
-    foreach ($file in Get-ChildItem $logDir -Filter '*.log') {
+    $windowLines = New-Object System.Collections.Generic.List[string]
+    $files = if (Test-Path $logDir) { @(Get-ChildItem $logDir -Filter '*.log') } else { @() }
+    foreach ($file in $files) {
         $stream = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite')
         try {
             $start = if ($offsets.ContainsKey($file.Name) -and $offsets[$file.Name] -le $stream.Length) { $offsets[$file.Name] } else { 0 }
@@ -136,15 +161,20 @@ function Save-NewLogs([hashtable]$offsets, [string]$outDir) {
         # 강제 종료로 마지막 줄이 줄바꿈 없이 잘렸으면(서버가 비우기 전 버퍼 몫) perf.log 에는 넣지 않는다. 끝난 회차의 줄은 서버가 비워 두었다.
         if (-not $text.EndsWith("`n")) { $lines = @($lines | Select-Object -SkipLast 1) }
         foreach ($line in $lines) {
-            if ($line -match '\[Perf\]') { $perfLines.Add("$($file.BaseName) $line") }
+            if ($line -notmatch '\[Perf\]') { continue }
+            $perfLines.Add("$($file.BaseName) $line")
+            if (Test-PerfLineInWindow $line $windowStart $windowEnd) { $windowLines.Add("$($file.BaseName) $line") }
         }
     }
-    [IO.File]::WriteAllLines((Join-Path $outDir 'perf.log'), $perfLines, (New-Object Text.UTF8Encoding($false)))
-    return $perfLines.Count
+    $utf8 = New-Object Text.UTF8Encoding($false)
+    [IO.File]::WriteAllLines((Join-Path $outDir 'perf-all.log'), $perfLines, $utf8)
+    [IO.File]::WriteAllLines((Join-Path $outDir 'perf.log'), $windowLines, $utf8)
+    return @{ All = $perfLines.Count; InWindow = $windowLines.Count }
 }
 
 # 1초마다 서버 프로세스 자원을 잰다. $IsRunning 이 거짓이 되거나 $Seconds 가 지나면 끝난다. 표본 목록을 돌려준다.
 # 표본마다 BotAlive(재기 직전 $IsRunning) -- 1초 자는 사이 봇이 끝날 수 있어 마지막 표본이 봇이 끊은 뒤일 수 있다(12-07 2차 리뷰 C1-08).
+# From·To 는 그 CPU% 를 잰 벽시계 구간(앞 표본 ~ 이 표본) -- 측정 구간과 맞춰 자른다. InWindow 는 끝난 뒤 Set-ResourceWindow 가 채운다.
 function Watch-Resources([scriptblock]$IsRunning, [double]$Seconds) {
     $samples = New-Object System.Collections.Generic.List[object]
     $previous = @{}
@@ -154,23 +184,25 @@ function Watch-Resources([scriptblock]$IsRunning, [double]$Seconds) {
         Start-Sleep -Milliseconds 1000
         $botAlive = [bool](& $IsRunning)
         $now = $clock.Elapsed.TotalSeconds
+        $wallNow = Get-Date
         foreach ($process in Get-Process $serverNames -ErrorAction SilentlyContinue) {
             try {
                 $process.Refresh()
                 $cpu = $process.TotalProcessorTime.TotalSeconds
                 $key = $process.Id
-                $cpuPct = if ($previous.ContainsKey($key)) {
-                    ($cpu - $previous[$key].Cpu) / ($now - $previous[$key].At) * 100
-                } else { [double]::NaN }
-                $previous[$key] = @{ Cpu = $cpu; At = $now }
-                if (-not [double]::IsNaN($cpuPct)) {
+                $before = if ($previous.ContainsKey($key)) { $previous[$key] } else { $null }
+                $previous[$key] = @{ Cpu = $cpu; At = $now; Wall = $wallNow }
+                if ($null -ne $before) {
                     $samples.Add([pscustomobject]@{
                         Second    = [math]::Round($now, 1)
                         Process   = "$($process.ProcessName)#$($process.Id)"
-                        CpuPct    = [math]::Round($cpuPct, 1)
+                        CpuPct    = [math]::Round(($cpu - $before.Cpu) / ($now - $before.At) * 100, 1)
                         PrivateMB = [math]::Round($process.PrivateMemorySize64 / 1MB, 1)
                         Threads   = $process.Threads.Count
                         BotAlive  = $botAlive
+                        From      = $before.Wall
+                        To        = $wallNow
+                        InWindow  = $false
                     })
                 }
             }
@@ -180,65 +212,175 @@ function Watch-Resources([scriptblock]$IsRunning, [double]$Seconds) {
     return $samples
 }
 
+function Set-ResourceWindow([object[]]$samples, $windowStart, $windowEnd) {
+    foreach ($sample in $samples) {
+        $sample.InWindow = ($null -ne $windowStart) -and ($null -ne $windowEnd) -and ($sample.From -ge $windowStart) -and ($sample.To -le $windowEnd)
+    }
+}
+
+function Save-Resources([object[]]$samples, [string]$path) {
+    $columns = 'Second', 'Process', 'CpuPct', 'PrivateMB', 'Threads', 'BotAlive', 'From', 'To', 'InWindow'
+    $rows = @($samples | ForEach-Object {
+        $sample = $_
+        [pscustomobject]@{
+            Second = $sample.Second; Process = $sample.Process; CpuPct = $sample.CpuPct; PrivateMB = $sample.PrivateMB; Threads = $sample.Threads
+            BotAlive = $sample.BotAlive; From = $sample.From.ToString($timeFormat); To = $sample.To.ToString($timeFormat); InWindow = $sample.InWindow
+        }
+    })
+    if ($rows.Count -gt 0) {
+        $rows | Select-Object $columns | Export-Csv $path -NoTypeInformation -Encoding UTF8
+    }
+    else {
+        # 표본이 없으면(봇이 2초 안에 끝남 등) 머리줄만 -- 파일 모양이 모드마다 같게(12-07 4차 리뷰 C1-01).
+        [IO.File]::WriteAllText($path, ('"' + ($columns -join '","') + '"' + "`r`n"), (New-Object Text.UTF8Encoding($true)))
+    }
+}
+
+# 봇 출력의 측정 표시 줄(Tools/StressBot Stats.MarkMeasureStart/End).
+function Get-BotWindow([string]$botLog) {
+    $start = $null
+    $end = $null
+    if (Test-Path $botLog) {
+        foreach ($line in [IO.File]::ReadAllLines($botLog, [Text.Encoding]::UTF8)) {
+            if ($line -match '^\[stress\] measure-start (.+)$') { $start = ConvertFrom-LogTime $Matches[1].Trim() }
+            elseif ($line -match '^\[stress\] measure-end (.+)$') { $end = ConvertFrom-LogTime $Matches[1].Trim() }
+        }
+    }
+    return @{ Start = $start; End = $end }
+}
+
 function Invoke-Measure([string]$name, [string]$botMode, [int]$botCount, [string[]]$extraArgs) {
     $outDir = Join-Path $run $name
     New-Item -ItemType Directory -Force $outDir | Out-Null
-    Write-Host "[perf] $name -- 봇 $botCount, $Duration 초, 지표 ${PerfMs}ms$(if ($NoAllocs) { ', 할당 계수기 끔' })"
+    Write-Host "[perf] $name -- 봇 $botCount, 측정 $Duration 초, 지표 ${PerfMs}ms$(if ($NoAllocs) { ', 할당 계수기 끔' })"
 
     $offsets = Get-LogOffsets
     $botLog = Join-Path $outDir 'bot.log'
+    $samples = @()
+    $exitCode = $null
+    $failure = $null
+    $windowStart = $null
+    $windowEnd = $null
+    $windowNote = ''
+    # 한 모드의 실패(서버가 못 뜸, 서버·포트가 안 풀림)가 결과 쓰기와 다음 모드를 막지 않게 여기서 잡는다(12-07 4차 리뷰 C1-01).
     try {
-        Start-Servers   # 하나라도 뜨지 못하면 던진다 -- 아래 finally 가 떠 있는 것을 내린다
-        if ($botCount -gt 0) {
-            $arguments = @("--mode=$botMode", "--bots=$botCount", "--duration=$Duration", "--data=`"$dataDir`"") + $extraArgs + $BotArgs
-            $bot = Start-Process $botExe -ArgumentList $arguments -WorkingDirectory $root -NoNewWindow -PassThru `
-                -RedirectStandardOutput $botLog -RedirectStandardError (Join-Path $outDir 'bot.err.log')
-            # login 은 준비 단계(계정 만들기)가 있어 -Duration 보다 길다. 봇이 끝날 때까지 잰다.
-            $samples = Watch-Resources { -not $bot.HasExited } 0
-            $bot.WaitForExit()
+        try {
+            Start-Servers   # 하나라도 뜨지 못하면 던진다 -- 아래 finally 가 떠 있는 것을 내린다
+            if ($botCount -gt 0) {
+                $arguments = @("--mode=$botMode", "--bots=$botCount", "--duration=$Duration", "--warmup=$Warmup", "--data=`"$dataDir`"") + $extraArgs + $BotArgs
+                $bot = Start-Process $botExe -ArgumentList $arguments -WorkingDirectory $root -NoNewWindow -PassThru `
+                    -RedirectStandardOutput $botLog -RedirectStandardError (Join-Path $outDir 'bot.err.log')
+                $null = $bot.Handle   # 핸들을 잡아 두어야 끝난 뒤 ExitCode 를 읽을 수 있다(Start-Process -PassThru)
+                # 준비 단계(계정 만들기·모이기)가 있어 -Duration 보다 길다. 봇이 끝날 때까지 잰다.
+                $samples = @(Watch-Resources { -not $bot.HasExited } 0)
+                $bot.WaitForExit()
+                $exitCode = $bot.ExitCode
+            }
+            else {
+                [IO.File]::WriteAllText($botLog, "[perf] 봇 없음`r`n", (New-Object Text.UTF8Encoding($false)))
+                $windowStart = Get-Date
+                $samples = @(Watch-Resources { $true } $Duration)
+                $windowEnd = Get-Date
+            }
         }
-        else {
-            Set-Content -Path $botLog -Value '[perf] 봇 없음' -Encoding UTF8
-            $samples = Watch-Resources { $true } $Duration
+        finally {
+            Stop-PerfServers
         }
     }
-    finally {
-        Stop-PerfServers
+    catch {
+        $failure = $_.Exception.Message
+        Write-Warning "[perf] $name 실패: $failure"
     }
 
-    $samples | Export-Csv (Join-Path $outDir 'resources.csv') -NoTypeInformation -Encoding UTF8
-    $perfCount = Save-NewLogs $offsets $outDir
-    $botLines = if (Test-Path $botLog) { Get-Content $botLog -Encoding UTF8 | Where-Object { $_ -match '^\[stress\] (끝|login 끝|gather|handoff|끊김|실패|통과)' } } else { @() }
+    if ($botCount -gt 0) {
+        $window = Get-BotWindow $botLog
+        $windowStart = $window.Start
+        $windowEnd = $window.End
+        if ($null -eq $windowStart) {
+            $windowNote = '봇이 측정 시작 표시를 남기지 않았다(준비 실패·빠른 실패) -- 구간 안 값 없음, perf-all.log 를 보라'
+        }
+        elseif ($null -eq $windowEnd) {
+            # 측정 중에 봇이 죽었다. 끝은 마지막 자원 표본까지로 둔다.
+            $windowEnd = if ($samples.Count -gt 0) { ($samples | Sort-Object To | Select-Object -Last 1).To } else { $windowStart }
+            $windowNote = '봇이 측정 끝 표시를 남기지 않았다 -- 끝은 마지막 자원 표본'
+        }
+    }
+    elseif ($null -eq $windowStart -or $null -eq $windowEnd) {
+        $windowNote = '자원을 재기 전에 실패했다(아래 실패)'
+    }
+    Set-ResourceWindow $samples $windowStart $windowEnd
+    Save-Resources $samples (Join-Path $outDir 'resources.csv')
+    $perfCount = Save-NewLogs $offsets $outDir $windowStart $windowEnd
+    $inWindow = @($samples | Where-Object { $_.InWindow })
+
+    $windowLine = if ($null -ne $windowStart -and $null -ne $windowEnd) {
+        "측정 구간 $($windowStart.ToString($timeFormat)) ~ $($windowEnd.ToString($timeFormat)) ($([math]::Round(($windowEnd - $windowStart).TotalSeconds, 1)) 초)$(if ($windowNote) { " -- $windowNote" })"
+    } else { "측정 구간 없음 -- $windowNote" }
+    $resourceLines = @($inWindow | Group-Object { $_.Process } | Sort-Object Name | ForEach-Object {
+        $cpu = $_.Group | Measure-Object CpuPct -Average -Maximum
+        $memory = $_.Group | Measure-Object PrivateMB -Maximum
+        "  $($_.Name): CpuPct 평균 $([math]::Round($cpu.Average, 1)) 최대 $($cpu.Maximum), PrivateMB 최대 $($memory.Maximum) (표본 $($_.Count))"
+    })
+    $botLines = if (Test-Path $botLog) {
+        @([IO.File]::ReadAllLines($botLog, [Text.Encoding]::UTF8) | Where-Object { $_ -match '^\[stress\] (끝|login 끝|login 준비|준비|gather|handoff|끊김|실패|통과)' })
+    } else { @() }
     $summary = @(
-        "모드 $name (봇 모드 $botMode), 봇 $botCount, $Duration 초, intervals.perf_ms $PerfMs, perf.count_allocs $(if ($NoAllocs) { 0 } else { 1 })",
-        "[Perf] 줄 $perfCount 개, 자원 표본 $($samples.Count) 개"
-    ) + $botLines
+        "모드 $name (봇 모드 $botMode), 봇 $botCount, 측정 $Duration 초, 워밍업 $Warmup 초, intervals.perf_ms $PerfMs, perf.count_allocs $(if ($NoAllocs) { 0 } else { 1 })",
+        $windowLine,
+        "봇 종료 코드 $(if ($botCount -gt 0) { if ($null -ne $exitCode) { $exitCode } else { '-' } } else { '(봇 없음)' })",
+        "[Perf] 줄 구간 안 $($perfCount.InWindow) 개 / 전체 $($perfCount.All) 개, 자원 표본 구간 안 $($inWindow.Count) 개 / 전체 $($samples.Count) 개",
+        "자원(구간 안, 프로세스별):"
+    ) + $resourceLines + @($(if ($failure) { "실패: $failure" })) + $botLines
     [IO.File]::WriteAllLines((Join-Path $outDir 'summary.txt'), [string[]]$summary, (New-Object Text.UTF8Encoding($false)))
     $summary | ForEach-Object { Write-Host "[perf]   $_" }
-    return $samples
+    return [pscustomobject]@{ Samples = $samples; Failure = $failure }
 }
 
+$failedModes = New-Object System.Collections.Generic.List[string]
 foreach ($item in $Mode) {
-    switch ($item) {
-        'wander' { [void](Invoke-Measure 'wander' 'wander' $Bots @()) }
-        'gather' { [void](Invoke-Measure 'gather' 'gather' $Bots @()) }
-        'handoff' { [void](Invoke-Measure 'handoff' 'handoff' $Bots @("--handoff-every=$HandoffEvery")) }
-        'login' { [void](Invoke-Measure 'login' 'login' $Bots @("--login-concurrency=$LoginConcurrency")) }
-        'idle' { [void](Invoke-Measure 'idle' 'wander' 0 @()) }
-        'memory' {
-            $rows = foreach ($count in $MemoryBots) {
-                $samples = Invoke-Measure "memory-$count" 'wander' $count @()
-                # 봇이 살아 있을 때 잰 마지막 표본(봇 0 이면 -Duration 끝). 봇이 끝난 뒤 잰 표본은 세션 정리 중 값이라 쓰지 않는다.
-                $alive = @($samples | Where-Object { $_.BotAlive })
-                $last = ($alive | Measure-Object Second -Maximum).Maximum
-                foreach ($sample in $alive | Where-Object { $_.Second -eq $last }) {
-                    [pscustomobject]@{ Bots = $count; Process = $sample.Process -replace '#\d+$', ''; PrivateMB = $sample.PrivateMB; Second = $sample.Second }
+    $result = $null
+    try {
+        switch ($item) {
+            'wander' { $result = Invoke-Measure 'wander' 'wander' $Bots @() | Select-Object -Last 1 }
+            'gather' { $result = Invoke-Measure 'gather' 'gather' $Bots @() | Select-Object -Last 1 }
+            'handoff' { $result = Invoke-Measure 'handoff' 'handoff' $Bots @("--handoff-every=$HandoffEvery") | Select-Object -Last 1 }
+            'login' { $result = Invoke-Measure 'login' 'login' $Bots @("--login-concurrency=$LoginConcurrency") | Select-Object -Last 1 }
+            'idle' { $result = Invoke-Measure 'idle' 'wander' 0 @() | Select-Object -Last 1 }
+            'memory' {
+                $rows = @(foreach ($count in $MemoryBots) {
+                    $result = Invoke-Measure "memory-$count" 'wander' $count @() | Select-Object -Last 1
+                    if ($result.Failure) { $failedModes.Add("memory-$count") }
+                    # 측정 구간 안에서 봇이 살아 있을 때 잰 마지막 표본(봇 0 이면 -Duration 끝). 봇이 끝난 뒤 잰 표본은 세션 정리 중 값이라 쓰지 않는다.
+                    $alive = @($result.Samples | Where-Object { $_.BotAlive -and $_.InWindow })
+                    if ($alive.Count -eq 0) { continue }
+                    $last = ($alive | Measure-Object Second -Maximum).Maximum
+                    foreach ($sample in $alive | Where-Object { $_.Second -eq $last }) {
+                        [pscustomobject]@{ Bots = $count; Process = $sample.Process -replace '#\d+$', ''; PrivateMB = $sample.PrivateMB; Second = $sample.Second }
+                    }
+                })
+                $memoryCsv = Join-Path $run 'memory.csv'
+                if ($rows.Count -gt 0) {
+                    $rows | Export-Csv $memoryCsv -NoTypeInformation -Encoding UTF8
+                    $rows | Format-Table -AutoSize | Out-String | Write-Host
                 }
+                else {
+                    [IO.File]::WriteAllText($memoryCsv, "`"Bots`",`"Process`",`"PrivateMB`",`"Second`"`r`n", (New-Object Text.UTF8Encoding($true)))
+                    Write-Host '[perf]   memory: 구간 안 표본 없음'
+                }
+                $result = $null
             }
-            $rows | Export-Csv (Join-Path $run 'memory.csv') -NoTypeInformation -Encoding UTF8
-            $rows | Format-Table -AutoSize | Out-String | Write-Host
         }
+        if ($null -ne $result -and $result.Failure) { $failedModes.Add($item) }
+    }
+    catch {
+        # 결과 쓰기에서 난 오류도 다음 모드를 막지 않는다.
+        $failedModes.Add($item)
+        Write-Warning "[perf] $item 실패: $($_.Exception.Message)"
     }
 }
 
 Write-Host "[perf] 결과: $run"
+if ($failedModes.Count -gt 0) {
+    Write-Host "[perf] 실패한 모드: $($failedModes -join ', ')"
+    exit 1
+}

@@ -203,19 +203,22 @@ public static class LatencyStamp
 /// <summary>
 /// 응답을 기다리는 요청 하나의 보낸 시각(부하 봇 handoff: 경계를 넘는 이동 → 새 존 입장 통지). 응답이 오지 않은 요청이 남아
 /// 다음 응답의 지연을 부풀리지 않게, 새 요청이 오거나 시한이 지나면 앞 요청을 버리고 "응답 없음"으로 센다(12-07 리뷰 C1-10).
+/// 응답은 요청과 짝이 맞을 때만 센다: 요청의 표(handoff = 들어갈 존 id)가 같고, 요청을 보낸 뒤에 받은 것이어야 한다 -- 덮어쓴 앞 요청의
+/// 늦은 응답이 새 요청의 지연(짧게, 최악 음수 → 0)으로 잡히지 않게(12-07 4차 리뷰 C1-03). 짝이 아닌 응답은 버리고 계속 기다린다.
 /// 시각은 <see cref="System.Diagnostics.Stopwatch"/> 틱. 한 스레드(봇 하나의 Task)만 쓴다.
 /// </summary>
 public sealed class PendingLatency(long timeoutTicks)
 {
     private long sentAt_;   // 0 = 기다리는 것 없음
+    private long tag_;      // 기다리는 요청의 표(handoff = 들어갈 존 id)
 
     /// <summary>응답 없이 버린 요청 수(새 요청이 앞 요청을 덮었거나 시한을 넘김).</summary>
     public long Lost { get; private set; }
 
     public bool Pending => sentAt_ != 0;
 
-    /// <summary>요청을 보냈다. 앞 요청이 아직 남아 있으면 응답 없음으로 세고 새 시각으로 바꾼다(다음 응답은 이 요청의 것이다).</summary>
-    public void Start(long now)
+    /// <summary>요청을 보냈다. 앞 요청이 아직 남아 있으면 응답 없음으로 세고 새 시각·표로 바꾼다.</summary>
+    public void Start(long now, long tag = 0)
     {
         if (sentAt_ != 0)
         {
@@ -223,12 +226,13 @@ public sealed class PendingLatency(long timeoutTicks)
         }
 
         sentAt_ = now == 0 ? 1 : now;
+        tag_ = tag;
     }
 
-    /// <summary>응답이 왔다. 기다리던 요청이 있으면 그 지연(ms)을 돌려주고 비운다.</summary>
-    public double? Complete(long receivedAt)
+    /// <summary>응답이 왔다. 기다리던 요청과 짝이 맞으면(같은 표, 보낸 뒤에 받음) 그 지연(ms)을 돌려주고 비운다. 아니면 null 이고 계속 기다린다.</summary>
+    public double? Complete(long receivedAt, long tag = 0)
     {
-        if (sentAt_ == 0)
+        if (sentAt_ == 0 || tag != tag_ || receivedAt < sentAt_)
         {
             return null;
         }

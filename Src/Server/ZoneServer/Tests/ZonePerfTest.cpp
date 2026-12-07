@@ -195,6 +195,19 @@ namespace
         EXPECT_EQ(Core::AllocCounters::Instance().Take()[static_cast<size_t>(Core::EAllocSite::Fanout)], 2u);
     }
 
+    // 12-07 4차 리뷰 C1-05 재현: 받는 사람이 없는 통지(시야 안에 사람이 없다)는 격자 목록도 받는 사람 목록도 할당하지 않는다(빈 vector) --
+    // 실제 할당은 ToBytes 가 만든 본문 하나뿐이다. 수정 전: ReceiversOf 1 + FanoutTo 2 = 3 으로 셌다.
+    TEST_F(ZonePerfTest, NotifyWithNoReceiversCountsOnlyThePayload)
+    {
+        const AllocCountGuard counting;
+        _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = Common::UnitId{900}, .target = Common::UnitId{901}}, false);
+        EXPECT_EQ(Core::AllocCounters::Instance().Take()[static_cast<size_t>(Core::EAllocSite::Fanout)], 1u) << "본문 1만";
+
+        // 대상 목록이 빈 전체 팬아웃(존에 사람이 없다)도 본문만.
+        _zone.Fanout(Common::Z2CAttackNotify::kPacketId, std::vector<byte>(4), Core::SessionId{});
+        EXPECT_EQ(Core::AllocCounters::Instance().Take()[static_cast<size_t>(Core::EAllocSite::Fanout)], 1u);
+    }
+
     // C1-04: 유닛 수는 전 유닛을 훑어 20틱마다 세지 않고(그 틱만 길어져 TickP99·Max 를 계측이 올린다) 편입·파괴 때 바뀐 만큼만 고친다 --
     // 그래서 매 틱 맞다. 같은 틱에 들어왔다 나간 유닛은 세지 않는다. 수정 전: 틱 1 의 Players 가 틱 0 에 센 2 그대로였다.
     TEST_F(ZonePerfTest, UnitCountsFollowEnterAndRemoveEveryTick)

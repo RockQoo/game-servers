@@ -45,7 +45,7 @@
   <tr><th>줄</th><th>서버</th><th>필드</th></tr>
   <tr><td><code>프로세스</code></td><td>셋 다</td><td>CpuPct(코어 하나 = 100), PrivateMB(Private Bytes), Threads, CtxSw(주기 동안 문맥 전환 합), RecvFrames(받은 프레임), CtxPerPacket(문맥 전환 / 받은 프레임)</td></tr>
   <tr><td><code>스레드</code></td><td>셋 다</td><td>이름 있는 스레드마다 Name, Tid, CpuPct, CtxSw. <code>Name : Perf</code>는 계측 자신(표본·줄 만들기)이라 빈 서버(<code>idle</code>)에서 이 몫을 떼어 볼 수 있습니다. 이름 없는 스레드(스레드풀 등)는 <code>Name : 기타</code> 한 줄로 합칩니다(Tid 자리 = 개수). 값은 <code>NtQuerySystemInformation</code>의 스레드별 누적 시간·문맥 전환 차이이고, 스레드는 id와 생성 시각이 둘 다 같아야 같은 스레드로 봅니다(끝난 스레드의 id를 새 스레드가 받아도 값이 튀지 않습니다). 이름은 스레드마다 한 번만 읽고, 생성 뒤 1초가 지나도 이름이 없으면 없는 것으로 확정합니다(막 뜬 스레드만 다음 표본에서 다시 읽습니다). OS 표본이 실패한 회차와 그 다음 회차는 스레드 줄이 비고 CtxSw가 0입니다(실패 표본과 짝을 지으면 스레드 평생 누적이 한 회차 몫으로 튀므로 다음 회차는 기준점으로만 씁니다). 프로세스 CpuPct는 그대로 나옵니다.</td></tr>
-  <tr><td><code>할당</code></td><td>셋 다</td><td>위치 8곳의 초당 할당 수: RecvPayload(받은 본문 버퍼를 새로 잡은 횟수 -- 버퍼는 한 수신의 프레임들이 같이 쓰고 모자랄 때만 커지므로 프레임 수가 아닙니다. 처리기로 넘기는 본문 복사는 LaneMessage가 셉니다), SendFrame(보낼 프레임), LaneMessage(레인 메시지), UnitOfWork, Session, Fanout(받는 사람 목록·묶음 -- 팬아웃 한 번에 대상 목록 1 + 본문 1, 시야 통지는 격자가 돌려준 주변 목록 1을 더해 3), Entity(몬스터·룻), Db(결과 행·매개변수)</td></tr>
+  <tr><td><code>할당</code></td><td>셋 다</td><td>위치 8곳의 초당 할당 수: RecvPayload(받은 본문 버퍼를 새로 잡은 횟수 -- 버퍼는 한 수신의 프레임들이 같이 쓰고 모자랄 때만 커지므로 프레임 수가 아닙니다. 처리기로 넘기는 본문 복사는 LaneMessage가 셉니다), SendFrame(보낼 프레임), LaneMessage(레인 메시지), UnitOfWork, Session, Fanout(받는 사람 목록·묶음 -- 팬아웃 한 번에 대상 목록 1 + 본문 1, 시야 통지는 격자가 돌려준 주변 목록 1을 더해 3. 빈 목록은 힙을 잡지 않으므로 실제로 잡힌 것만 셉니다 -- 시야 안에 사람이 없는 통지는 본문 1), Entity(몬스터·룻), Db(결과 행·매개변수)</td></tr>
   <tr><td><code>레인</code></td><td>World·Zone</td><td>Producer별 Pending·PendingMax, 대기(Wait)·처리(Handle) 시간 Avg·P99·Max(µs), BusyPct(레인 평균)·BusyMaxPct·BusyMaxLane, Wakes(깨어난 수), EmptyWakes(깨어났는데 할 일 없음), SingleWakes(하나만 처리하고 다시 잠든 횟수), SingleWakePct(SingleWakes / Wakes, %), MsgPerWake. 바쁜 시간은 핸들러가 끝날 때 통째로 더하므로 회차 경계를 걸친 긴 핸들러(DB SP 등)가 있으면 BusyPct가 100을 넘을 수 있습니다(그 핸들러 몫).</td></tr>
   <tr><td><code>네트워크</code></td><td>셋 다</td><td>송신 적체 PendingFrames·PendingBytes·PeakDepth, 주기 동안 Enq·EnqBytes·Sends·SentBytes·RecvFrames·RecvBytes</td></tr>
   <tr><td><code>게이트웨이</code></td><td>Gateway</td><td>Clients, Relays(World → 클라이언트로 넘긴 패킷 수), RelayBytes</td></tr>
@@ -64,6 +64,8 @@
   <tr><td><code>handoff</code></td><td>전원이 첫 존과 오른쪽 존의 경계 양쪽(± 3)을 <code>--handoff-every</code>초(기본 5)마다 같은 때에 오갑니다.</td><td><code>handoffMs</code>: 경계를 넘는 이동을 보낸 때부터 새 존 입장 통지까지. 통지가 <code>--handoff-every</code>초 안에 안 오거나 다음 경계 넘기가 먼저 오면 그 넘기는 지연에서 빼고 <code>응답 없음</code>으로 따로 셉니다(남은 옛 시각이 다음 값을 부풀리지 않게).</td></tr>
   <tr><td><code>login</code></td><td>계정 <code>--bots</code>개를 먼저 만든 뒤, 동시 <code>--login-concurrency</code>개(기본 4)가 접속 → 로그인 → 닫기를 되풀이합니다. 닫기는 RST(<code>GameLink.Abort</code>)입니다 -- 보통 닫기로는 봇 쪽에 TIME_WAIT가 쌓여 30초 안에 임시 포트가 바닥났습니다.</td><td>loginsPerSec, <code>loginMs</code>(첫 로그인 패킷부터 성공 응답까지, 306 다시 보내기 포함), retries</td></tr>
 </table>
+<p><b>측정 구간</b>: <code>--duration</code>은 준비가 끝난 뒤의 측정 시간입니다. 준비 = 전원 입장(gather는 모이는 원 안에 한 번 도착, handoff는 경계 옆 첫 목표에 한 번 도착, login은 계정 만들기). 준비가 끝나면 <code>--warmup</code>초(기본 0) 뒤 봇이 <code>[stress] measure-start &lt;시각&gt;</code>, <code>--duration</code>초 뒤 <code>[stress] measure-end &lt;시각&gt;</code>을 찍고(서버 로그와 같은 로컬 시각 형식), 지연 표본(chatMs·handoffMs·pickupMs·응답 없음)은 그 사이에서만 셉니다. gather 채팅은 측정 시작 뒤에 보낸 것만 셉니다. <code>--prepare-timeout</code>초(기본 60) 안에 준비가 안 끝나면 측정 없이 실패로 끝납니다. 접속 램프·새 계정 만들기·모이는 곳까지 걷기(존 끝에서 10~19초)가 측정값에 섞이지 않게 한 것입니다(12-07 4차 리뷰 C1-02).
+handoff의 응답은 기다리는 넘기의 들어갈 존과 같은 존의 입장 통지이고 넘기를 보낸 뒤에 받은 것만 짝짓습니다 -- 앞 넘기의 늦은 통지가 새 넘기의 지연(짧게, 최악 0)으로 잡히지 않게(C1-03).</p>
 <p><code>perf.ps1</code>의 <code>idle</code>은 봇 0(빈 서버·빈 존 CPU), <code>memory</code>는 봇 수(<code>-MemoryBots</code>, 기본 0·100·300)마다 서버를 새로 띄워 Private Bytes를 잽니다.</p>
 
 <h2>4. 결과 폴더(<code>.perf/&lt;시각&gt;/</code>, 커밋 안 함)</h2>
@@ -72,18 +74,20 @@
   <tr><td><code>config/</code></td><td>이번 실행에 쓴 설정 사본(저장소 설정 + 덧붙인 두 줄)</td></tr>
   <tr><td><code>&lt;모드&gt;/bot.log</code></td><td>봇 출력 전부(5초마다 집계, 끝 요약)</td></tr>
   <tr><td><code>&lt;모드&gt;/logs/*.log</code></td><td>이번 실행 몫의 서버 로그(로그는 이어 쓰므로 시작 위치부터 잘라 옵니다)</td></tr>
-  <tr><td><code>&lt;모드&gt;/perf.log</code></td><td>그중 <code>[Perf]</code> 줄만, 앞에 서버 로그 이름(강제 종료로 줄바꿈 없이 잘린 마지막 줄은 뺍니다)</td></tr>
-  <tr><td><code>&lt;모드&gt;/resources.csv</code></td><td>1초마다 서버 프로세스별 CpuPct·PrivateMB·Threads(PowerShell이 밖에서 잰 값), BotAlive(재기 직전 봇이 살아 있었나)</td></tr>
-  <tr><td><code>&lt;모드&gt;/summary.txt</code></td><td>조건과 봇 끝 줄</td></tr>
-  <tr><td><code>memory.csv</code></td><td>봇 수·프로세스별 Private MB(봇이 살아 있을 때 잰 마지막 표본 -- 봇이 끝난 뒤 표본은 세션 정리 중이라 쓰지 않습니다)</td></tr>
+  <tr><td><code>&lt;모드&gt;/perf.log</code></td><td>그중 측정 구간 안의 <code>[Perf]</code> 회차 줄만(줄 시각 - PerfMs ≥ 시작, 줄 시각 ≤ 끝 -- 회차 전체가 구간 안), 앞에 서버 로그 이름(강제 종료로 줄바꿈 없이 잘린 마지막 줄은 뺍니다)</td></tr>
+  <tr><td><code>&lt;모드&gt;/perf-all.log</code></td><td><code>[Perf]</code> 줄 전부(준비 단계 포함 -- 실패 원인을 볼 때)</td></tr>
+  <tr><td><code>&lt;모드&gt;/resources.csv</code></td><td>1초마다 서버 프로세스별 CpuPct·PrivateMB·Threads(PowerShell이 밖에서 잰 값), BotAlive(재기 직전 봇이 살아 있었나), From·To(그 CPU%를 잰 벽시계 구간), InWindow(From·To가 측정 구간 안). 표본이 없으면 머리줄만</td></tr>
+  <tr><td><code>&lt;모드&gt;/summary.txt</code></td><td>조건, 측정 구간 시작·끝(봇 표시가 없으면 "없음"과 이유, idle은 스크립트가 잰 -Duration 초), 봇 종료 코드, 구간 안 <code>[Perf]</code> 줄·자원 표본 수, 구간 안 프로세스별 CpuPct 평균·최대와 PrivateMB 최대, 실패, 봇 끝 줄</td></tr>
+  <tr><td><code>memory.csv</code></td><td>봇 수·프로세스별 Private MB(측정 구간 안에서 봇이 살아 있을 때 잰 마지막 표본 -- 봇이 끝난 뒤 표본은 세션 정리 중이라 쓰지 않습니다)</td></tr>
 </table>
-<p>모드가 끝나면 <code>perf.ps1</code>은 서버를 <code>stop-servers.ps1</code>과 같은 방식(강제 종료)으로 내리고, 프로세스가 다 끝나고 포트 9000·9100·9200이 풀릴 때까지 기다린 뒤 다음 모드를 띄웁니다.</p>
+<p>모드가 끝나면 <code>perf.ps1</code>은 서버를 <code>stop-servers.ps1</code>과 같은 방식(강제 종료)으로 내리고, 프로세스가 다 끝나고 포트 9000·9100·9200이 풀릴 때까지 기다린 뒤 다음 모드를 띄웁니다. 한 모드가 실패해도(서버가 못 뜸, 서버·포트가 안 풀림) 그 모드의 결과·summary를 남기고 다음 모드를 돌며, 실패한 모드가 있으면 끝에 이름을 찍고 종료 코드 1로 끝납니다.</p>
 
 <h2>5. 계측 비용</h2>
 <p>재는 일이 재려는 값을 바꾸지 않게 정한 것입니다.</p>
 <table>
   <tr><th>상태</th><th>하는 일</th></tr>
-  <tr><td>꺼짐(기본)</td><td>계수기(할당 자리·송수신·릴레이·DB)는 켜짐 표시를 relaxed로 한 번 읽고 분기만 합니다(원자 더하기 없음). 레인은 시작할 때 표시를 한 번 읽어 바쁜 시간·깨어남을 아예 만지지 않습니다. 존은 시간을 재지 않습니다. 지표 스레드도 없습니다. 존 유닛 수는 꺼져 있어도 컨테이너가 편입·파괴 때 정수 하나씩 고칩니다(틱마다 바뀐 유닛만).</td></tr>
+  <tr><td>꺼짐(기본)</td><td>계수기(할당 자리·송수신·릴레이·DB)는 켜짐 표시를 relaxed로 한 번 읽고 분기만 합니다(원자 더하기 없음). 레인은 시작할 때 표시를 한 번 읽어 바쁜 시간·깨어남을 아예 만지지 않습니다. 존은 시간을 재지 않습니다. 지표 스레드도 없습니다. 존 유닛 수는 꺼져 있어도 컨테이너가 편입·파괴 때 정수 하나씩 고칩니다(틱마다 바뀐 유닛만). DB 실행 시간도 꺼져 있으면 시계를 읽지 않고, 존 이동 수도 세지 않습니다.
+그래도 꺼져 있을 때 남는 것은 지역 변수 다루기뿐입니다: 이동 한 건의 받는 사람 수 더하기(<code>Zone::UpdateAoi</code>), 받은 프레임마다 본문 버퍼 용량 두 번 읽어 비교(<code>Session::OnRecv</code>), 레인이 깬 뒤 처리한 메시지 수 더하기(<code>LaneSet::Run</code>). 원자 연산·시계 읽기·함수 호출은 없습니다(12-07 4차 리뷰 C1-07).</td></tr>
   <tr><td>켜짐</td><td>여러 스레드가 더하는 계수기는 스레드마다 다른 칸(캐시 라인)에 더하고 읽을 때 합칩니다(<code>Core::StripedCounters</code>, 칸 64개) -- 계수기 하나를 모든 레인·io 스레드가 다투지 않습니다. 끝난 스레드의 칸은 돌려받아 다음 스레드에 주므로 살아 있는 스레드끼리는 칸이 겹치지 않습니다(스레드풀 콜백 같은 짧은 스레드가 오래 지나가도 그대로). 레인 계수기는 그 레인만 쓰므로 원자 RMW 없이 저장하고, 생산자가 쓰는 큐 잠금과 다른 캐시 라인에 둡니다.</td></tr>
 </table>
 <p>마이크로 벤치(<code>MetricsTests.exe --gtest_also_run_disabled_tests --gtest_filter=*CostBench*</code>, 2026-12-08, 16 논리 코어, Release, 스레드마다 500만 번 더함, 2회 실행 범위). 한 번 더하는 데 든 평균 ns:</p>

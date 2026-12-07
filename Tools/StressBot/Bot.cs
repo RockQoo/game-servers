@@ -70,6 +70,13 @@ public sealed class Bot(int index, string name, Options options)
     /// <summary>로그인만 하고 아무것도 하지 않는 봇(--idle 의 앞 번호들). ping 만 보낸다 -- 무패킷 시간 초과에 걸리지 않는지 본다.</summary>
     public bool Idle => index < options.IdleBots;
     public bool Entered { get; private set; }
+
+    /// <summary>
+    /// 준비가 끝났다(측정 구간을 열어도 된다, 12-07 4차 리뷰 C1-02). wander·idle 봇은 입장, gather 는 입장 + 모이는 원 안에 한 번 도착,
+    /// handoff 는 입장 + 경계 옆 첫 목표에 한 번 도착. Program 이 전원이 준비되면 측정 시작 표시를 찍는다(다른 스레드가 읽는다).
+    /// </summary>
+    public bool Ready => Entered && (Idle || options.Mode is not ("gather" or "handoff") || Volatile.Read(ref arrived_));
+    private bool arrived_;
     public long Gold { get; private set; } = -1;
 
     /// <summary>레벨·경험치(로그인 결과의 DB 값, 그 뒤 처치 경험치 태스크로 덮는다). 로그인 전엔 default(레벨 0).</summary>
@@ -199,7 +206,8 @@ public sealed class Bot(int index, string name, Options options)
                 case PacketId.Z2CEnterZoneNotify:
                     if (Packets.TryReadEnterZone(packet.Body, out var playerId, out var zoneId))
                     {
-                        if (Entered && zoneId != zoneId_ && handoff_.Complete(packet.ReceivedAt) is { } handoffMs)
+                        // 들어갈 존과 같은 입장 통지만 이 넘기의 응답이다(앞 넘기의 늦은 통지는 PendingLatency 가 버린다, 12-07 4차 리뷰 C1-03).
+                        if (Entered && zoneId != zoneId_ && handoff_.Complete(packet.ReceivedAt, zoneId) is { } handoffMs && Stats.Measuring)
                         {
                             Stats.HandoffLatency.Add(handoffMs);
                         }
@@ -262,7 +270,10 @@ public sealed class Bot(int index, string name, Options options)
                         && LatencyStamp.TryRead(chatText, out var chatSentAt))
                     {
                         Interlocked.Increment(ref Stats.StampedChatsIn);
-                        Stats.ChatLatency.Add(LatencyStamp.ElapsedMs(chatSentAt, packet.ReceivedAt));
+                        if (Stats.InMeasureWindow(chatSentAt))   // 측정 시작 뒤에 보낸 채팅만(준비 중 몫을 섞지 않는다)
+                        {
+                            Stats.ChatLatency.Add(LatencyStamp.ElapsedMs(chatSentAt, packet.ReceivedAt));
+                        }
                     }
 
                     break;
@@ -421,7 +432,7 @@ public sealed class Bot(int index, string name, Options options)
             Interlocked.Increment(ref Stats.PickupsLost);
         }
 
-        if (pickupPending_.TryDequeue(out var sentAt))
+        if (pickupPending_.TryDequeue(out var sentAt) && Stats.Measuring)
         {
             Stats.AddPickupLatency(TimeSpan.FromSeconds(Now - sentAt));
         }
@@ -577,6 +588,11 @@ public sealed class Bot(int index, string name, Options options)
     {
         var (gx, gy) = options.GatherAt;
         var far = MathF.Sqrt(((x_ - gx) * (x_ - gx)) + ((y_ - gy) * (y_ - gy))) > GatherRadius;
+        if (!far && !arrived_)
+        {
+            Volatile.Write(ref arrived_, true);   // 모이는 원 안에 처음 들어왔다(준비 끝)
+        }
+
         if (far)
         {
             WalkToward(gx, gy, now);
@@ -626,6 +642,11 @@ public sealed class Bot(int index, string name, Options options)
         var before = ZoneLayout.ZoneIdOf(x_, y_);
         if (!WalkToward(goalX, goalY, now))
         {
+            if (!arrived_)
+            {
+                Volatile.Write(ref arrived_, true);   // 경계 옆 첫 목표에 처음 닿았다(준비 끝)
+            }
+
             movingSince_ = -1;
             if (now - lastMoveSentAt_ > 1.0)
             {
@@ -635,10 +656,11 @@ public sealed class Bot(int index, string name, Options options)
         }
         else if (ZoneLayout.ZoneIdOf(x_, y_) != before && ZoneLayout.ZoneIdOf(x_, y_) != zoneId_)
         {
-            handoff_.Start(Stopwatch.GetTimestamp());   // 앞 경계 넘기가 아직 응답이 없으면 그것은 응답 없음으로 센다
+            // 앞 경계 넘기가 아직 응답이 없으면 그것은 응답 없음으로 센다. 표 = 들어갈 존(입장 통지의 존과 짝짓는다).
+            handoff_.Start(Stopwatch.GetTimestamp(), ZoneLayout.ZoneIdOf(x_, y_));
         }
 
-        if (handoff_.Lost != lostBefore)
+        if (handoff_.Lost != lostBefore && Stats.Measuring)
         {
             Interlocked.Add(ref Stats.HandoffsLost, handoff_.Lost - lostBefore);
         }

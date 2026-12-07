@@ -22,6 +22,11 @@ using StressBot;
 //   gather   전원이 한 점(--gather=x,y, 기본 첫 존 가운데)에 모여 1초마다 이동, 2초마다 보낸 시각을 실은 채팅 -- 받는 봇이 chatMs(P50/P99)를 잰다
 //   handoff  전원이 첫 존과 오른쪽 존의 경계를 --handoff-every 초(기본 5)마다 같이 넘는다 -- handoffMs(경계 넘는 이동 → 새 존 입장 통지)
 //   login    계정 --bots 개를 먼저 만들고, 동시 --login-concurrency 개(기본 4)가 접속·로그인·닫기를 되풀이 -- 초당 로그인 수와 loginMs
+//
+// 측정 구간(12-07 4차 리뷰 C1-02): --duration 은 준비가 끝난 뒤의 측정 시간이다. 준비 = 전원 입장(+ gather 는 모이는 원 도착, handoff 는 경계 옆
+// 첫 목표 도착, login 은 계정 만들기). 준비가 끝나면 --warmup 초(기본 0) 더 기다린 뒤 "[stress] measure-start <시각>"을 찍고 그때부터 지연 표본을
+// 세며, --duration 초 뒤 "[stress] measure-end <시각>"을 찍고 끝낸다. --prepare-timeout 초(기본 60) 안에 준비가 안 끝나면 측정 없이 실패로 끝난다.
+// 시각은 서버 로그와 같은 로컬 시각 형식이라 Scripts/perf.ps1 이 서버 [Perf] 줄·자원 표본을 같은 구간으로 자른다.
 var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
@@ -67,9 +72,14 @@ else if (options.Mode == "handoff")
 }
 
 // 끝낼 때는 두 단계다: 새 요청을 멈추고(stopActing) 2초 동안 남은 결과를 받은 뒤 연결을 닫는다(stop).
-using var stopActing = new CancellationTokenSource(TimeSpan.FromSeconds(options.Duration));
+// stopActing 은 측정 구간이 열린 뒤 --duration 초에 온다(아래 MeasureLoop). 오면 측정 구간도 닫는다.
+using var stopActing = new CancellationTokenSource();
 using var stop = new CancellationTokenSource();
-stopActing.Token.Register(() => stop.CancelAfter(TimeSpan.FromSeconds(2)));
+stopActing.Token.Register(() =>
+{
+    Stats.MarkMeasureEnd();
+    stop.CancelAfter(TimeSpan.FromSeconds(2));
+});
 Console.CancelKeyPress += (_, e) =>
 {
     e.Cancel = true;
@@ -80,6 +90,7 @@ var bots = Enumerable.Range(0, options.Bots).Select(index => new Bot(index, $"{o
 var tasks = new List<Task>();
 var clock = Stopwatch.StartNew();
 var report = Task.Run(() => ReportLoop(bots, options, clock, stopActing.Token));
+var measure = Task.Run(() => MeasureLoop(bots, options, stopActing));
 
 // 한꺼번에 붙으면 로그인(DB)이 몰린다. 초당 RampPerSecond 개씩 띄운다.
 foreach (var bot in bots)
@@ -94,7 +105,9 @@ foreach (var bot in bots)
 }
 
 await Task.WhenAll(tasks).ConfigureAwait(false);
+stopActing.Cancel();   // 봇이 모두 먼저 끝났으면(접속 실패 등) 준비 기다리기·보고를 멈춘다
 await report.ConfigureAwait(false);
+var prepared = await measure.ConfigureAwait(false);
 
 // 끝날 때는 봇이 멈춰 있어 공백이 0이다. 실행 중에 본 가장 긴 공백으로 판정한다.
 var maxSilent = Math.Max(Stats.MaxSilentSeconds, bots.Max(bot => bot.SilentSeconds));
@@ -125,11 +138,46 @@ else if (options.Mode == "handoff")
 }
 
 // 시험 중에 서버가 끊은 연결도 실패다(끝낼 때 봇이 스스로 닫는 것은 세지 않는다).
-var failed = Stats.Entered < options.Bots || maxSilent > options.StallSeconds || Stats.Disconnected > 0;
+var failed = !prepared || Stats.Entered < options.Bots || maxSilent > options.StallSeconds || Stats.Disconnected > 0;
 Console.WriteLine(failed
-    ? $"[stress] 실패: 입장 {Stats.Entered}/{options.Bots}, 이동 확인 최대 공백 {maxSilent:F1}초, 끊김 {Stats.Disconnected}"
+    ? $"[stress] 실패: 준비 {(prepared ? "끝" : "못 끝냄(측정 없음)")}, 입장 {Stats.Entered}/{options.Bots}, 이동 확인 최대 공백 {maxSilent:F1}초, 끊김 {Stats.Disconnected}"
     : "[stress] 통과");
 return failed ? 1 : 0;
+
+// 전원이 준비되면(Bot.Ready) --warmup 초 뒤 측정 구간을 열고 --duration 초 뒤 stopActing 을 건다. 준비가 --prepare-timeout 초 안에 안 끝나거나
+// 그 전에 끝내라는 신호(Ctrl+C, 봇이 모두 끝남)가 오면 측정 없이 false.
+static async Task<bool> MeasureLoop(List<Bot> bots, Options options, CancellationTokenSource stopActing)
+{
+    var prepareClock = Stopwatch.StartNew();
+    try
+    {
+        while (!bots.All(bot => bot.Ready))
+        {
+            if (prepareClock.Elapsed.TotalSeconds > options.PrepareTimeoutSeconds)
+            {
+                Console.WriteLine($"[stress] 준비 시간 초과 {options.PrepareTimeoutSeconds:F0}초: 준비 {bots.Count(bot => bot.Ready)}/{bots.Count}, 입장 {Stats.Entered}");
+                stopActing.Cancel();
+                return false;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), stopActing.Token).ConfigureAwait(false);
+        }
+
+        Console.WriteLine($"[stress] 준비 끝 {prepareClock.Elapsed.TotalSeconds:F1}초(전원 {bots.Count}), 워밍업 {options.WarmupSeconds:F0}초");
+        if (options.WarmupSeconds > 0)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(options.WarmupSeconds), stopActing.Token).ConfigureAwait(false);
+        }
+
+        Stats.MarkMeasureStart();
+        stopActing.CancelAfter(TimeSpan.FromSeconds(options.Duration));
+        return true;
+    }
+    catch (OperationCanceledException)
+    {
+        return false;
+    }
+}
 
 static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, CancellationToken stop)
 {
@@ -179,7 +227,8 @@ namespace StressBot
     public sealed record Options(
         string Server, int Bots, int Duration, string Prefix, string Password, double RampPerSecond,
         double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir, string Skills,
-        int IdleBots, bool Ping, string Mode, (float X, float Y) GatherAt, double HandoffEvery, int LoginConcurrency)
+        int IdleBots, bool Ping, string Mode, (float X, float Y) GatherAt, double HandoffEvery, int LoginConcurrency,
+        double WarmupSeconds, double PrepareTimeoutSeconds)
     {
         public static Options Parse(string[] args)
         {
@@ -206,7 +255,9 @@ namespace StressBot
                 ParseMode(Value("mode", "wander")),
                 ParseGather(Value("gather", "")),
                 double.Parse(Value("handoff-every", "5")),
-                int.Parse(Value("login-concurrency", "4")));
+                int.Parse(Value("login-concurrency", "4")),
+                double.Parse(Value("warmup", "0"), System.Globalization.CultureInfo.InvariantCulture),
+                double.Parse(Value("prepare-timeout", "60"), System.Globalization.CultureInfo.InvariantCulture));
         }
 
         private static string ParseMode(string mode) => mode is "wander" or "gather" or "handoff" or "login"

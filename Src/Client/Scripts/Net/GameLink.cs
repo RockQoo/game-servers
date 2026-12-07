@@ -73,7 +73,17 @@ public sealed class GameLink : IDisposable
             return;
         }
 
-        await Task.WhenAny(waiter.Task, Task.Delay(timeout)).ConfigureAwait(false);
+        // 응답으로 먼저 깨면 시간 초과 타이머를 바로 취소한다 -- 안 그러면 타이머가 끝까지 살아 로그인 측정(초당 수백 번) 동안 쌓인다
+        // (12-07 4차 리뷰 C1-04, ClientTests GameLinkTests). WaitAsync(timeout) 은 시간 초과마다 예외를 던져 쓰지 않는다.
+        using (var timer = new CancellationTokenSource())
+        {
+            var timeoutTask = Task.Delay(timeout, timer.Token);
+            if (await Task.WhenAny(waiter.Task, timeoutTask).ConfigureAwait(false) != timeoutTask)
+            {
+                timer.Cancel();
+            }
+        }
+
         Interlocked.CompareExchange(ref waiter_, null, waiter);
     }
 
