@@ -31,7 +31,7 @@ struct GatewayConfig
     std::chrono::milliseconds loginTimeout{5000};
     std::chrono::milliseconds loginCheckInterval{500};
 
-    // 클라이언트 소켓 TCP keepalive(client.tcp_keepalive_idle_ms·tcp_keepalive_interval_ms, idle 0 = 끈다). 60초 조용하면 5초 간격으로 탐침.
+    // 클라이언트 소켓 TCP keepalive(client.tcp_keepalive_idle_ms·tcp_keepalive_interval_ms, idle 0 = 끈다). 60초 조용하면 5초 간격으로 탐침(Windows 기본 10회, 응답이 없으면 약 110초 뒤 OS 가 끊는다 -- WinsockExtensions.cpp SetKeepAlive 주석).
     // 애플리케이션 ping 이 닿지 않는 반쯤 열린 연결(상대 장비가 사라짐)을 OS 가 정리하게 하는 마지막 그물이다.
     Core::TcpKeepAlive tcpKeepAlive{.idle = std::chrono::milliseconds{60000}, .interval = std::chrono::milliseconds{5000}};
 };

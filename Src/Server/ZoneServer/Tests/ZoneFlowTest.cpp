@@ -142,12 +142,19 @@ namespace
         // World 가 그 사람 봉투(W2ZPlayerStream)에 실어 보낸 것을 LB 가 깐 모양 그대로 BASIC 처리기에 넣는다.
         void FromWorld(const int64_t playerId, const PacketId packetId, const std::vector<byte>& payload)
         {
+            ASSERT_NO_FATAL_FAILURE(FromWorldAs(playerId, ClientOf(playerId), packetId, payload));
+        }
+
+        // 봉투의 접속 id 를 직접 고른다(같은 계정의 다른 접속을 흉내 낼 때).
+        void FromWorldAs(const int64_t playerId, const uint64_t clientSessionId, const PacketId packetId,
+                         const std::vector<byte>& payload)
+        {
             Core::Message message{};
             message.msgType = static_cast<uint32_t>(EZoneMsg::FromWorldStream);
             message.msgOwnerId = Core::OwnerId{playerId};
             message.body = std::make_shared<FromWorldStreamBody>(FromWorldStreamBody{
                 .packetId = packetId,
-                .clientSessionId = ClientOf(playerId),
+                .clientSessionId = clientSessionId,
                 .playerId = Common::PlayerId{playerId},
                 .payload = payload,
             });
@@ -1252,6 +1259,30 @@ namespace
 
         EXPECT_FALSE(SawDisappear(1, 5));
         EXPECT_TRUE(_zone->IsGhost(UnitId{5}));
+    }
+
+    // ── 4-1. 같은 계정의 두 접속(4차 리뷰 C1-01) ──────────────────────────────────
+    // 존은 playerId 하나에 접속 하나를 전제한다: 같은 playerId 의 입장이 또 오면 "경계에서 되돌아온 같은 사람"으로 보고 살아 있는 Player 를
+    // 그대로 쓰고(접속 id 는 처음 것 그대로), 퇴장은 봉투의 접속 id 를 보지 않고 playerId 로 지운다. 그래서 옛 접속 A 가 존에 있는 채
+    // 같은 계정의 새 접속 B 가 같은 존에 들어오고 A 의 퇴장이 오면 B 가 쓰던 유닛이 사라지고, 그 전에도 B 에게 가야 할 통지가 A 로 간다.
+    // World 가 이 상황을 만들지 않는다(같은 계정의 새 로그인은 살아 있는 옛 접속을 끊고 퇴장이 끝날 때까지 306 으로 거절,
+    // LoginProcessor::RefusePreviousConnection, WorldKeepAliveTest SameAccountLoginCutsTheOldConnectionAndEntersAfterItLeaves).
+    // 존 쪽은 고치지 않았으므로 이 TC 는 여전히 실패한다 -- 존이 이 전제를 스스로 지키게 바꿀 때 켠다.
+    TEST_F(ZoneFlowTest, DISABLED_SecondConnectionOfTheSameAccountSurvivesTheOldConnectionsLeave)
+    {
+        constexpr int64_t kPlayer = 7;
+        constexpr uint64_t kOld = 7001;
+        constexpr uint64_t kNew = 7002;
+        const Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = 150.0f, .y = 50.0f},
+                                         .characterClass = Common::ECharacterClass::Knight};
+        ASSERT_NO_FATAL_FAILURE(FromWorldAs(kPlayer, kOld, PacketId::W2ZEnterZone, Common::ToBytes(enter)));
+        ASSERT_NO_FATAL_FAILURE(FromWorldAs(kPlayer, kNew, PacketId::W2ZEnterZone, Common::ToBytes(enter)));
+        ASSERT_NE(Find(kPlayer), nullptr);
+        EXPECT_EQ(Find(kPlayer)->GetClientSessionId(), kNew) << "새 접속의 유닛은 새 접속으로 통지를 받아야 한다";
+
+        ASSERT_NO_FATAL_FAILURE(FromWorldAs(kPlayer, kOld, PacketId::W2ZLeaveZone,
+                                            Common::ToBytes(Common::W2ZLeaveZone{.reason = Common::ELeaveReason::Disconnect})));
+        EXPECT_NE(Find(kPlayer), nullptr) << "옛 접속의 퇴장이 새 접속의 유닛을 지우면 안 된다";
     }
 
     // ── 6. 입장 순서와 되돌아온 경우의 스냅샷(12-05 C1-03) ─────────────────────

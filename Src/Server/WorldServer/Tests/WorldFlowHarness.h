@@ -482,18 +482,33 @@ namespace WorldFlow
             return result;
         }
 
-        [[nodiscard]] std::vector<GatewayFrame> TakeGateway()
+        // World 가 Gateway 로 보낸 것 전부: 클라이언트에 갈 것(W2GRelay 를 깐 것)과 끊기 지시(W2GDisconnectClient)의 세션. 둘 다 같은 탭에서
+        // 꺼내므로 둘을 함께 봐야 하는 TC 는 이것을 쓴다(TakeGateway·TakeGatewayDisconnects 는 다른 쪽을 버린다).
+        struct GatewayTake
         {
-            std::vector<GatewayFrame> result;
+            std::vector<GatewayFrame> relays;
+            std::vector<uint64_t> disconnects;
+        };
+
+        [[nodiscard]] GatewayTake TakeGatewayAll()
+        {
+            GatewayTake result;
             for (const auto& frame : _tap.Take(_gateway))
             {
+                if (frame.packetId == PacketId::W2GDisconnectClient)
+                {
+                    Common::W2GDisconnectClient packet{};
+                    EXPECT_TRUE(Common::FromBytes(packet, frame.payload));
+                    result.disconnects.push_back(packet.clientSessionId);
+                    continue;
+                }
                 const auto view = frame.packetId == PacketId::W2GRelay ? Common::UnwrapRelay(frame.payload)
                                                                       : std::optional<Common::RelayView>{};
                 if (!view)
                 {
                     continue;
                 }
-                result.push_back(GatewayFrame{
+                result.relays.push_back(GatewayFrame{
                     .clientSessionId = view->envelope.clientSessionId,
                     .innerPacketId = static_cast<PacketId>(view->envelope.innerPacketId),
                     .innerPayload = std::vector<byte>(view->innerPayload.begin(), view->innerPayload.end()),
@@ -501,6 +516,8 @@ namespace WorldFlow
             }
             return result;
         }
+
+        [[nodiscard]] std::vector<GatewayFrame> TakeGateway() { return TakeGatewayAll().relays; }
 
         // 그 접속에 간 로그인 결과들(보낸 순서).
         [[nodiscard]] static std::vector<Common::W2CLogin> LoginResults(const std::vector<GatewayFrame>& frames,
@@ -652,20 +669,7 @@ namespace WorldFlow
         }
 
         // World 가 Gateway 로 보낸 것 중 끊기 지시(W2GDisconnectClient)의 세션들. 다른 프레임(W2GRelay)은 버린다.
-        [[nodiscard]] std::vector<uint64_t> TakeGatewayDisconnects()
-        {
-            std::vector<uint64_t> sessions;
-            for (const auto& frame : _tap.Take(_gateway))
-            {
-                if (frame.packetId == PacketId::W2GDisconnectClient)
-                {
-                    Common::W2GDisconnectClient packet{};
-                    EXPECT_TRUE(Common::FromBytes(packet, frame.payload));
-                    sessions.push_back(packet.clientSessionId);
-                }
-            }
-            return sessions;
-        }
+        [[nodiscard]] std::vector<uint64_t> TakeGatewayDisconnects() { return TakeGatewayAll().disconnects; }
 
         // ── 상태 ─────────────────────────────────────────────────────────────────
         [[nodiscard]] PlayerInfo::SPtr Player(const Core::SessionId clientSessionId) const

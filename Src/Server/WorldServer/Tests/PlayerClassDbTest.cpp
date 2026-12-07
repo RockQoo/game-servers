@@ -247,7 +247,7 @@ namespace
         EXPECT_EQ(Core::GetInt64(*row, 0), std::to_underlying(Common::ECharacterClass::Mage));
 
         // World 가 로그인 때 하는 그대로 읽는다.
-        PlayerInfo player(Core::SessionId{1}, nullptr);
+        PlayerInfo player(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
         ASSERT_TRUE(player.LoadFrom(loaded));
         EXPECT_EQ(player.characterClass, Common::ECharacterClass::Mage);
     }
@@ -337,7 +337,7 @@ namespace
         {
             Core::DbResult loaded;
             _connection->Execute(Core::DbCommand{"dbo.usp_players_load", {_playerId.Value()}}, false, &loaded);
-            auto player = std::make_unique<PlayerInfo>(Core::SessionId{1}, nullptr);
+            auto player = std::make_unique<PlayerInfo>(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
             player->SetPlayerId(_playerId);   // 로그인 때 World 가 하는 것(Apply 가 만드는 SP 가 이 id 로 나간다)
             EXPECT_TRUE(player->LoadFrom(loaded)) << "④ 집합에 level, exp 가 있어야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
             return player;

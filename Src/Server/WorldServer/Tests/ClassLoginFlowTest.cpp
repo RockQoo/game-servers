@@ -261,11 +261,17 @@ namespace
 
     // 같은 이름 동시 생성, 같은 비밀번호(리뷰 R2): 패자는 다시 조회해 비밀번호가 맞으면 승자가 만든 행으로 들어간다.
     // 직업은 패자가 요청한 마법사가 아니라 DB(승자가 만든 기사)다.
+    // 같은 계정의 두 접속은 함께 살지 않으므로(살아 있는 앞 접속이 있으면 끊고 306, 4차 리뷰 C1-01) 승자가 먼저 나간 뒤에 패자의 조회를 끝낸다.
     TEST_F(ClassLoginFlowTest, LoserOfASimultaneousCreateWithTheSamePasswordEntersWithTheStoredClass)
     {
         size_t reselect = 0;
         PlayerId winner{};
         ASSERT_NO_FATAL_FAILURE(RaceToCreate("class_race_same", kPassword, reselect, winner));
+        ClientDisconnects(kClient);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ZoneSendsFor(_zone1, winner, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_EQ(Player(kClient), nullptr) << "승자가 나갔다";
         (void)TakeGateway();
         (void)TakeZoneStream(_zone1);
 

@@ -103,6 +103,10 @@ private:
     void OnPlayerLoaded(const Core::SessionId clientSessionId, const Core::RUID playerId,
                         const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);
 
+    // 같은 계정의 다른 접속이 표에 남아 있으면 이 로그인을 LoginPreviousSessionClosing 으로 거절하고 true. 그 접속이 아직 떠나는 중도
+    // 끊기 요청 뒤도 아니면 Gateway 에 끊기를 지시한다(새 로그인이 옛 접속을 밀어낸다, 4차 리뷰 C1-01). 적재 전과 인증 확정 직전에 본다.
+    [[nodiscard]] bool RefusePreviousConnection(const Core::SessionId clientSessionId, const Core::RUID playerId);
+
     // DB 레인에서 불려 BASIC 레인으로 결말을 되돌린다. 성공은 BasicProcessor가 받으므로
     // 여기 남는 것은 실패뿐이다.
     void PostFailure(const Core::SessionId clientSessionId, const EErrorCode errorCode);

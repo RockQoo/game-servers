@@ -266,14 +266,11 @@ void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const s
 
 void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, const Core::RUID playerId)
 {
-    // **같은 계정의 앞선 접속이 퇴장을 마치기 전이면 받지 않는다.** 그 접속의 마지막 변경은
+    // **같은 계정의 앞선 접속이 표에서 빠지기 전이면 받지 않는다**(살아 있으면 끊는다). 그 접속의 마지막 변경은
     // 아직 존 링크나 World 레인 위에 있을 수 있어서, 지금 읽으면 그 변경이 빠진 옛 상태를 캐시에
     // 올린다. 퇴장 완료(Z2WLeaveZoneDone)는 보통 왕복 한 번이라, 클라이언트가 다시 보내면 된다.
-    if (const auto previous = _playerManager->Get(Common::PlayerId{playerId}); previous && previous->IsLeaving())
+    if (RefusePreviousConnection(clientSessionId, playerId))
     {
-        LOG.Info(ELogCategory::Gateway, "앞선 접속이 퇴장 중이라 로그인을 잠시 거절")
-            .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId);
-        PostFailure(clientSessionId, EErrorCode::LoginPreviousSessionClosing);
         return;
     }
 
@@ -315,6 +312,14 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
         return;
     }
 
+    // **인증 확정 직전에 한 번 더 본다.** 같은 계정의 두 접속이 동시에 로그인하면 둘 다 적재 전 검사(LoadPlayerContent, 각자의
+    // clientSessionId DB 레인)를 지난다. 이 콜백은 playerId 의 DB 레인이라 같은 계정끼리 줄을 서고, 색인을 거는 곳(CompleteAuth)도
+    // 여기뿐이라 뒤에 온 쪽이 앞 접속을 본다.
+    if (RefusePreviousConnection(clientSessionId, playerId))
+    {
+        return;
+    }
+
     if (!player->LoadFrom(dbResult))
     {
         PostFailure(clientSessionId, EErrorCode::LoginDbFailure);
@@ -341,6 +346,34 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
         .KV("Items", player->itemCache.Count()).KV("Class", Common::ClassKeyOf(player->characterClass));
 
     PostSuccess(playerId);
+}
+
+bool LoginProcessor::RefusePreviousConnection(const Core::SessionId clientSessionId, const Core::RUID playerId)
+{
+    const auto previous = _playerManager->Get(Common::PlayerId{playerId});
+    if (!previous || previous->clientSessionId == clientSessionId)
+    {
+        return false;
+    }
+
+    // **같은 계정의 두 접속을 함께 살리지 않는다**(4차 리뷰 C1-01). 둘이 같은 존에 들면 존은 playerId 하나에 Player 하나라 새 접속의
+    // 입장을 "되돌아온 같은 사람"으로 보고 옛 접속의 Player 를 그대로 쓰고(통지가 옛 접속으로 간다), 옛 접속의 퇴장이 그 Player 를 지운다.
+    // 그래서 새 로그인은 옛 접속을 끊고(평소 끊김 -> 두 단계 퇴장) 퇴장이 끝날 때까지 거절한다 -- 기존 "퇴장 중이면 거절" 규칙 그대로다.
+    // 끊기는 Gateway 에 소켓만 닫으라는 지시이고 정리는 평소 길이다(무패킷 시간 초과와 같은 지시, BasicProcessor::OnKeepAliveExpired).
+    // 끊기 표시(②)가 이미 섰거나 떠나는 중이면 다시 보내지 않는다. 표시는 그 사람 레인이 아닌 여기(DB 레인)서도 세우는 원자값이다.
+    const bool cut = !previous->IsLeaving() && !previous->IsDisconnectRequested() && previous->gatewaySession;
+    if (cut)
+    {
+        previous->MarkDisconnectRequested();
+        Common::SendPacket(previous->gatewaySession,
+                           Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(previous->clientSessionId)});
+    }
+
+    LOG.Info(ELogCategory::Gateway, "같은 계정의 앞선 접속이 남아 있어 로그인을 잠시 거절")
+        .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId)
+        .KV("PreviousClientSessionId", previous->clientSessionId).KV("CutPrevious", cut);
+    PostFailure(clientSessionId, EErrorCode::LoginPreviousSessionClosing);
+    return true;
 }
 
 void LoginProcessor::PostFailure(const Core::SessionId clientSessionId, const EErrorCode errorCode)

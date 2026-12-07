@@ -406,38 +406,137 @@ namespace WorldFlow
         EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kClient}) << "지금 접속이고 시간 초과면 끊는다";
     }
 
-    // ── 같은 계정이 다시 로그인한 뒤 남은 옛 접속(2차 리뷰 C1-01) ───────────────
-    // 중복 로그인 차단이 없어(README 한계) 옛 접속이 떠나는 중이 아니면 같은 계정의 새 로그인이 통과하고, playerId 색인은 새 접속을 가리킨다.
-    // 클라이언트가 죽어(반쯤 열린 연결) 사용자가 timeout 안에 다시 로그인한 경우다. 옛 접속이 조용하면 그것도 끊어야 하고(새 접속은 그대로),
-    // 지시는 한 번이며 그 뒤 TIMER 가 같은 옛 접속을 매 검사 다시 후보로 넣지 않는다.
-    // 예전에는 그 사람 레인이 playerId 색인으로 사람을 꺼내 새 접속을 보고 "세션 불일치"로 돌아가, 옛 접속은 끊기지 않고 매 검사 다시 골랐다.
-    TEST_F(WorldFlowTest, OldConnectionLeftAfterTheSameAccountLogsInAgainIsAlsoCut)
+    // ── 같은 계정의 새 로그인과 살아 있는 옛 접속(2차 리뷰 C1-01, 4차 리뷰 C1-01·C1-02) ─────────────
+    // 클라이언트가 죽어(반쯤 열린 연결) 사용자가 timeout 안에 다시 로그인한 경우다. 예전에는 옛 접속이 떠나는 중이 아니면 새 로그인이 통과해
+    // 두 접속이 같은 존에 함께 들었다. 존은 playerId 하나에 Player 하나라 새 접속의 입장을 "되돌아온 같은 사람"으로 보고 옛 접속의 Player 를
+    // 그대로 썼고(통지가 옛 접속으로 간다), KeepAlive 가 옛 접속을 끊으면 그 퇴장(W2ZLeaveZone, 옛 접속 id)이 존에서 playerId 로 그 Player 를
+    // 지워 새 접속은 World 에선 존에 있는데 존에는 없는 채 멈췄다(ZoneFlowTest DISABLED_SecondConnectionOfTheSameAccountSurvivesTheOldConnectionsLeave).
+    // 이제 새 로그인은 옛 접속에 끊기를 지시하고(한 번만) 306 으로 거절된다. 옛 접속이 평소 두 단계 퇴장을 마친 뒤 다시 하면 들어가고, 새 접속의
+    // 입장·릴레이는 새 접속 id 로 그 존에 간다. 끊기를 지시한 옛 접속은 TIMER 가 다시 후보로 넣지 않는다.
+    TEST_F(WorldFlowTest, SameAccountLoginCutsTheOldConnectionAndEntersAfterItLeaves)
     {
         constexpr Core::SessionId kOld = 33;
         constexpr Core::SessionId kNew = 34;
         const PlayerId playerId{1033};
         ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kOld, playerId, "ka_stale"));
-        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kNew, playerId, "ka_stale"));   // 옛 접속은 떠나는 중이 아니라 통과한다
-        ASSERT_EQ(_playerManager->Get(playerId)->clientSessionId, kNew) << "playerId 색인은 새 접속";
-        ASSERT_NE(Player(kOld), nullptr) << "옛 접속도 표에 남아 있다";
-        (void)TakeGatewayDisconnects();
+        (void)TakeZoneStream(_zone1);
+        (void)TakeGatewayAll();
 
-        AdvanceClock(kTimeout);
-        GatewaySendsFor(kNew, Common::C2WPing{});   // 새 접속만 살아 있다
+        ClientConnects(kNew);
         ASSERT_NO_FATAL_FAILURE(Pump());
-        ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
-        EXPECT_EQ(TakeGatewayDisconnects(), std::vector<uint64_t>{kOld}) << "조용한 옛 접속도 끊는다(새 접속은 아님)";
-        (void)TakeBasicMessageCount();
+        const auto requestsBefore = DbRequests().size();
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kNew, playerId, "ka_stale"));
+        auto sent = TakeGatewayAll();
+        EXPECT_EQ(sent.disconnects, std::vector<uint64_t>{kOld}) << "새 로그인이 살아 있는 옛 접속에 끊기를 지시한다";
+        auto results = LoginResults(sent.relays, kNew);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+        EXPECT_EQ(DbRequests().size(), requestsBefore + 1) << "이름 조회만 나가고 콘텐츠 적재는 나가지 않는다";
+        ASSERT_NE(Player(kOld), nullptr);
+        EXPECT_TRUE(Player(kOld)->IsDisconnectRequested());
+        EXPECT_EQ(_playerManager->Get(playerId)->clientSessionId, kOld) << "playerId 색인은 아직 옛 접속";
 
+        // 옛 접속이 닫히기 전에 다시 해도 거절만 하고 끊기는 다시 보내지 않는다.
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kNew, playerId, "ka_stale"));
+        sent = TakeGatewayAll();
+        EXPECT_TRUE(sent.disconnects.empty()) << "끊기 지시는 한 번";
+        results = LoginResults(sent.relays, kNew);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+
+        // 끊기를 지시한 옛 접속은 TIMER 가 다시 후보로 넣지 않는다(새 접속은 ping 으로 살아 있다).
+        (void)TakeBasicMessageCount();
         for (int32_t check = 0; check < 3; ++check)
         {
-            AdvanceClock(1s);
+            AdvanceClock(kTimeout);
+            GatewaySendsFor(kNew, Common::C2WPing{});
+            ASSERT_NO_FATAL_FAILURE(Pump());
+            (void)TakeBasicMessageCount();   // ping 자체
             ASSERT_NO_FATAL_FAILURE(RunKeepAliveCheck());
+            EXPECT_EQ(TakeBasicMessageCount(), 0u) << "끊기를 지시한 옛 접속을 다시 후보로 넣지 않는다";
         }
-        EXPECT_EQ(TakeBasicMessageCount(), 0u) << "끊기를 지시한 옛 접속을 다시 후보로 넣지 않는다";
         EXPECT_TRUE(TakeGatewayDisconnects().empty());
-        ASSERT_NE(Player(kNew), nullptr);
-        EXPECT_FALSE(Player(kNew)->IsDisconnectRequested()) << "새 접속에는 끊기 표시가 없다";
+
+        // 옛 접속이 닫힌다 -> 평소 두 단계 퇴장. 그 사이 다시 해도 거절된다.
+        ClientDisconnects(kOld);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto leaves = Only(TakeZoneStream(_zone1), PacketId::W2ZLeaveZone);
+        ASSERT_EQ(leaves.size(), 1u);
+        EXPECT_EQ(leaves[0].playerId, playerId.Value());
+        EXPECT_EQ(leaves[0].clientSessionId, kOld);
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kNew, playerId, "ka_stale"));
+        sent = TakeGatewayAll();
+        EXPECT_TRUE(sent.disconnects.empty());
+        results = LoginResults(sent.relays, kNew);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+
+        ZoneSendsFor(_zone1, playerId, kOld, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_EQ(Player(kOld), nullptr);
+        EXPECT_EQ(Population(ZoneId{1}), 0);
+
+        // 퇴장 뒤 다시 하면 들어가고, 그 존에는 새 접속 id 로 입장·릴레이가 간다.
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kNew, playerId, "ka_stale"));
+        size_t load = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult()));
+        ASSERT_NE(_playerManager->Get(playerId), nullptr);
+        EXPECT_EQ(_playerManager->Get(playerId)->clientSessionId, kNew);
+        EXPECT_EQ(Population(ZoneId{1}), 1);
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        EXPECT_EQ(enters[0].clientSessionId, kNew);
+
+        GatewaySendsFor(kNew, Common::C2ZEcho{});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto relays = Only(TakeZoneStream(_zone1), PacketId::C2ZEcho);
+        ASSERT_EQ(relays.size(), 1u) << "새 접속의 존 패킷이 그 존으로 간다";
+        EXPECT_EQ(relays[0].playerId, playerId.Value());
+        EXPECT_EQ(relays[0].clientSessionId, kNew);
+        EXPECT_FALSE(Player(kNew)->IsDisconnectRequested());
+    }
+
+    // 같은 계정의 두 접속이 동시에 로그인하면 둘 다 적재 전 검사(각자의 clientSessionId DB 레인)를 지난다. 인증 확정 직전 검사(playerId DB 레인,
+    // 같은 계정끼리 줄 선다)가 뒤에 온 쪽을 거절하고 먼저 들어간 접속을 끊어, 둘이 함께 존에 들지 않는다.
+    TEST_F(WorldFlowTest, SimultaneousLoginsOfTheSameAccountDoNotBothEnter)
+    {
+        constexpr Core::SessionId kFirst = 36;
+        constexpr Core::SessionId kSecond = 37;
+        const PlayerId playerId{1036};
+        ClientConnects(kFirst);
+        ClientConnects(kSecond);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        (void)TakeZoneStream(_zone1);
+        const auto base = DbRequests().size();
+        GatewaySendsFor(kFirst, Common::C2WLogin{.playerName = "ka_twin", .password = std::string(kPassword)});
+        GatewaySendsFor(kSecond, Common::C2WLogin{.playerName = "ka_twin", .password = std::string(kPassword)});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_EQ(DbRequests().size(), base + 2) << "이름 조회 둘";
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(base, SelectResult(playerId, "ka_twin")));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(base + 1, SelectResult(playerId, "ka_twin")));
+        ASSERT_EQ(DbRequests().size(), base + 4) << "둘 다 적재 전 검사를 지나 적재가 둘 나간다";
+        ASSERT_TRUE(DbRequests().at(base + 2).Calls("dbo.usp_players_load"));
+        ASSERT_TRUE(DbRequests().at(base + 3).Calls("dbo.usp_players_load"));
+        (void)TakeGatewayAll();
+
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(base + 2, LoadResult()));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(base + 3, LoadResult()));
+
+        const auto sent = TakeGatewayAll();
+        const auto first = Player(kFirst);
+        const auto second = Player(kSecond);
+        ASSERT_NE(first, nullptr);
+        ASSERT_NE(second, nullptr);
+        EXPECT_TRUE(first->IsAuthenticated() != second->IsAuthenticated()) << "한쪽만 인증된다";
+        const auto winner = first->IsAuthenticated() ? kFirst : kSecond;
+        const auto loser = winner == kFirst ? kSecond : kFirst;
+        EXPECT_EQ(sent.disconnects, std::vector<uint64_t>{winner}) << "뒤에 온 로그인이 먼저 들어간 접속을 끊는다";
+        const auto refused = LoginResults(sent.relays, loser);
+        ASSERT_EQ(refused.size(), 1u);
+        EXPECT_EQ(refused[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+        EXPECT_EQ(Population(ZoneId{1}), 1);
+        EXPECT_EQ(Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone).size(), 1u) << "존 입장은 하나뿐";
     }
 
     // ── 하한값에서 ping 하나가 빠지고 다음 것이 늦을 때(2차 리뷰 C1-03) ───────────

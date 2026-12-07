@@ -113,7 +113,9 @@ namespace Core
         }
 
         // setsockopt(SO_KEEPALIVE) 만으로는 OS 기본값(2시간 뒤 1초 간격)이라 쓸모가 없다. 시간까지 한 번에 정하는 것이 SIO_KEEPALIVE_VALS 다
-        // (ms 단위, 켜기 포함). 탐침 횟수는 Windows 가 정한다(Vista 부터 10회 고정).
+        // (ms 단위, 켜기 포함). 탐침 횟수는 SIO_KEEPALIVE_VALS 로 정하지 못한다 -- MS 문서는 "Vista 이후 10회, 바꿀 수 없음"이라 적지만, Windows 10 1703 부터는
+        // setsockopt(TCP_KEEPCNT)로 바꿀 수 있다(여기서는 바꾸지 않는다). 이 PC(Windows 11)에서 이 호출 뒤 getsockopt(TCP_KEEPCNT) 는 10 이었다.
+        // 그래서 응답 없는 연결을 OS 가 끊는 것은 idle + interval x 10 쯤 뒤다(기본 60초 + 5초 x 10 = 약 110초, 계산값 -- 실제 끊김 시각은 재지 않았다).
         tcp_keepalive values{};
         values.onoff = 1;
         values.keepalivetime = static_cast<ULONG>(keepAlive.idle.count());

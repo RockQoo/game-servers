@@ -43,9 +43,10 @@ struct PlayerInfo
     // 하므로(접속 종료가 다른 레인에서 표를 지울 수 있다) 소유권을 같이 들고 나간다.
     using SPtr = std::shared_ptr<PlayerInfo>;
 
-    // connectedAt: 접속 시각(무패킷 시간 초과는 로그인 전에도 여기서부터 센다, KeepAlivePolicy). 테스트처럼 시각이 상관없으면 기본값.
+    // connectedAt: 접속 시각(무패킷 시간 초과는 로그인 전에도 여기서부터 센다, KeepAlivePolicy). **기본값이 없다**(4차 리뷰 C1-03) --
+    // 빠뜨려 시계 0점이 들어가면 실제 시계에서는 접속하자마자 시간 초과다. 시각이 상관없는 테스트도 명시해 넘긴다.
     PlayerInfo(const Core::SessionId clientSessionId, const Core::Session::SPtr& gatewaySession,
-               const std::chrono::steady_clock::time_point connectedAt = {})
+               const std::chrono::steady_clock::time_point connectedAt)
         : clientSessionId(clientSessionId)
         , gatewaySession(gatewaySession)
         , _lastReceive(connectedAt.time_since_epoch().count())
@@ -144,7 +145,8 @@ struct PlayerInfo
         _lastReceive.store(now.time_since_epoch().count(), std::memory_order_relaxed);
     }
 
-    // **무패킷 시간 초과로 Gateway 에 끊기를 이미 지시했다.** 그 사람 레인(BasicProcessor::OnKeepAliveExpired)이 지시와 함께 세운다.
+    // **Gateway 에 끊기를 이미 지시했다.** 지시와 함께 세운다: 무패킷 시간 초과는 그 사람 레인(BasicProcessor::OnKeepAliveExpired), 같은 계정의
+    // 새 로그인이 이 접속을 밀어낼 때는 로그인 DB 레인(LoginProcessor::RefusePreviousConnection, 4차 리뷰 C1-01).
     // ②에 둔 이유(리뷰 C1-04): Gateway 가 닫아 접속 종료가 돌아오기 전까지 TIMER 가 매 검사 같은 사람을 다시 후보로 넣지 않게 TIMER 도 읽는다.
     // 레인은 이 값으로 지시를 두 번 보내지 않는다. 한 번 서면 내려가지 않는다(그 접속은 닫힐 일만 남았다 -- 같은 계정이 다시 들어오면 새 객체다).
     [[nodiscard]] bool IsDisconnectRequested() const noexcept

@@ -208,7 +208,7 @@ TEST(WorldCacheVerifyTest, LevelRejectsPrevMismatch)
 // 스트림 가운데 하나라도 어긋나면 PlayerInfo 가 스트림 전체를 버린다(앞의 맞는 태스크까지).
 TEST(WorldCacheVerifyTest, PlayerInfoDropsWholeStreamOnOneBadTask)
 {
-    PlayerInfo player(Core::SessionId{1}, nullptr);
+    PlayerInfo player(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
     player.SetPlayerId(kPlayerId);
 
     Common::Z2WUnitOfWorkStream stream{.requestId = 1, .tasks = {GoldRecord(10, 0)}};
@@ -256,7 +256,7 @@ namespace
 
 TEST(WorldCacheVerifyTest, RejectLogCarriesReasonPrevAndCachedValues)
 {
-    PlayerInfo player(Core::SessionId{1}, nullptr);
+    PlayerInfo player(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
     player.SetPlayerId(kPlayerId);
     std::vector<Core::DbCommand> commands;
     player.currencyCache.Apply(GoldRecord(250, 0), kPlayerId, commands);   // 캐시 골드 250
@@ -316,7 +316,7 @@ TEST(WorldCacheVerifyTest, RejectLogCarriesReasonPrevAndCachedValues)
 // 둘을 서로 바꿔 쓰면 Cached 자리가 달라지는 값으로 본다.
 TEST(WorldCacheVerifyTest, RejectLogPicksTheSameSlotAsVerifyForItemAddAndMailDel)
 {
-    PlayerInfo player(Core::SessionId{1}, nullptr);
+    PlayerInfo player(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
     player.SetPlayerId(kPlayerId);
     std::vector<Core::DbCommand> commands;
     const Common::ItemInfo held{Common::ItemId{31}, EItemType::Fur, 3};
@@ -347,7 +347,7 @@ TEST(WorldCacheVerifyTest, RejectLogPicksTheSameSlotAsVerifyForItemAddAndMailDel
 // 바이트 수만 적으면 Prev 와 Cached 가 같은 글로 찍혀 어느 쪽이 갈렸는지 못 본다 -- 두 자리가 다르게 찍혀야 한다(본문 원문은 싣지 않는다).
 TEST(WorldCacheVerifyTest, RejectLogTellsMailsApartWhenOnlyTheTextDiffers)
 {
-    PlayerInfo player(Core::SessionId{1}, nullptr);
+    PlayerInfo player(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
     player.SetPlayerId(kPlayerId);
     std::vector<Core::DbCommand> commands;
     const Common::MailInfo cached{Common::MailId{13}, "hello", "body", 1000, 2000};
