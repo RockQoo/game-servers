@@ -18,9 +18,8 @@ namespace
     {
         const RwLocked<std::vector<int32_t>> values(3, 7);
 
-        const auto read = values.RLock();
-        EXPECT_EQ(read->size(), 3u);
-        EXPECT_EQ((*read)[2], 7);
+        EXPECT_EQ(values->size(), 3u);
+        EXPECT_EQ(values->at(2), 7);
     }
 
     TEST(RwLockedTest, WriteIsVisibleToLaterRead)

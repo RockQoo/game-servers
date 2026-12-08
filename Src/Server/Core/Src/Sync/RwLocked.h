@@ -114,7 +114,6 @@ namespace Core
             ~ReadLock() { t_recursionGuard.UnlockShared(_lockedMutex); }
 
             [[nodiscard]] const T* operator->() const noexcept { return &_value; }
-            [[nodiscard]] const T& operator*() const noexcept { return _value; }
 
         private:
             const T& _value;
@@ -138,7 +137,6 @@ namespace Core
             ~WriteLock() { t_recursionGuard.UnlockUnique(_lockedMutex); }
 
             [[nodiscard]] T* operator->() const noexcept { return &_value; }
-            [[nodiscard]] T& operator*() const noexcept { return _value; }
 
         private:
             T& _value;

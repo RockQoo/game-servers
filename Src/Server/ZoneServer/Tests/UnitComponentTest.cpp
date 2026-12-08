@@ -19,6 +19,13 @@ namespace
 {
     using namespace std::chrono_literals;
 
+    struct TickCounts
+    {
+        int32_t readTicks{};
+        int32_t writeTicks{};
+        int32_t selfTicks{};
+    };
+
     // 틱 방식마다 틀이 어느 함수를 부르는지만 센다. 칸 번호는 아무거나(이 테스트는 칸 하나만 직접 돌린다).
     template <ETickMode TMode>
     struct CountingComponent
@@ -33,6 +40,8 @@ namespace
         {
             ++self.WLock()->selfTicks;
         }
+
+        [[nodiscard]] TickCounts GetCounts() const noexcept { return {readTicks, writeTicks, selfTicks}; }
 
         mutable int32_t readTicks{};
         int32_t writeTicks{};
@@ -66,11 +75,11 @@ namespace
     };
 
     template <ETickMode TMode>
-    [[nodiscard]] CountingComponent<TMode> TickOnce(Unit& owner)
+    [[nodiscard]] TickCounts TickOnce(Unit& owner)
     {
         UnitComponentSlot<CountingComponent<TMode>> slot;
         slot.Tick(owner, UnitTickContext{});
-        return *slot.Get().RLock();
+        return slot.Get()->GetCounts();
     }
 
     TEST_F(UnitComponentTest, EachTickModeCallsItsOwnEntryPoint)
