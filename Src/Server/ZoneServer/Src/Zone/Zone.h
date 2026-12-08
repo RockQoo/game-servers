@@ -314,6 +314,9 @@ private:
 
     UnitContainer _unitContainer;
     Core::WorkerPool* _unitTickPool{nullptr};
+#ifndef NDEBUG
+    std::atomic<bool> _unitsTicking{false};   // AoiGrid 맨 위 전제 검사(디버그 빌드만)
+#endif
     AoiGrid::RwLocked _aoi;
     CombatResolver _combat{*this};
     MonsterSpawner _spawner{*this};

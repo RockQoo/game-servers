@@ -94,7 +94,13 @@ void Zone::Tick(const UnitTickContext& context)
         }
     };
 
+#ifndef NDEBUG
+    _unitsTicking.store(true);
+#endif
     _unitContainer.Tick(context, _unitTickPool);
+#ifndef NDEBUG
+    _unitsTicking.store(false);
+#endif
     lap(ZonePerf::EPhase::Units);
 
     // 경계 너머 타격(Incoming)은 조각의 나머지와 달리 지금 꺼내 바로 아래 Resolve 에서 깎는다(UpdateAoi 에서 넣으면 한 틱 늦다).
@@ -272,6 +278,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     {
         // 격자 쓰기 잠금을 변수로 쥔다(두 객체): 격자 변경과 고스트 표·받는 사람별 통을 한 묶음으로 맞춰, 격자를 읽는 레인이
         // 반쯤 고친 격자를 보지 않게. 안에서 유닛 이동 칸을 잡는 것은 정한 순서(격자 -> 유닛 이동 모델)다. 통지는 놓은 뒤 보낸다.
+        assert(!_unitsTicking.load() && "병렬 유닛 틱 중 격자 쓰기(AoiGrid 맨 위 전제)");
         auto aoi = _aoi.WLock();
 
         const auto leaveGrid = [&](const Common::UnitId unitId)

@@ -23,7 +23,6 @@
 #include <deque>
 #include <exception>
 #include <expected>
-#include <execution>
 #include <filesystem>
 #include <flat_map>
 #include <format>
@@ -35,6 +34,7 @@
 #include <memory>
 #include <mutex>
 #include <numbers>
+#include <numeric>
 #include <optional>
 #include <queue>
 #include <random>

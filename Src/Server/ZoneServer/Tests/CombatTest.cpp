@@ -315,24 +315,44 @@ namespace
         EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - 2 * kMonsterSpec.bite.damage);
     }
 
-    // 운영처럼 워커 풀로 병렬 틱을 돌아도 몬스터마다 가장 가까운 플레이어를 고른다(대상 찾기가 격자 잠금 안에서 raw 포인터만 모은다).
+    // 운영처럼 워커 풀로 병렬 틱을 돌아도 몬스터마다 Near 안 여럿 중 가장 가까운 플레이어를 고르고, 더 가까워도 쓰러졌거나
+    // 존 이동 중인 플레이어는 건너뛴다(대상 찾기가 격자 잠금 안에서 raw 포인터만 모으고 거르기는 잠금 밖에서 한다).
     TEST_F(AttackTest, MonstersPickTheNearestPlayerWhenTickedOnAWorkerPool)
     {
         Core::WorkerPool pool(4);
         pool.Start("TestUnitTick");
         _zone.SetUnitTickPool(&pool);
 
-        const auto left = AddPlayer(1, 20.0f, 50.0f);
-        const auto right = AddPlayer(2, 80.0f, 50.0f);
-        std::vector<std::shared_ptr<Monster>> nearLeft;
-        std::vector<std::shared_ptr<Monster>> nearRight;
-        // 어그로 반경(12) 안: 자기 쪽 플레이어에서 7 이내, 반대쪽은 50 넘게 떨어진다.
-        for (int index = 0; index < 60; ++index)
+        // 아래 두 무리는 칸 거리 3 이라 서로의 Near 가 아니다. 한 무리 안의 플레이어는 모두 몬스터의 Near·어그로 반경(12) 안이다.
+        const auto west = AddPlayer(1, 40.0f, 20.0f);
+        const auto east = AddPlayer(2, 50.0f, 20.0f);
+        const auto alive = AddPlayer(3, 40.0f, 80.0f);
+        const auto dead = AddPlayer(4, 48.0f, 80.0f);
+        const auto crossing = AddPlayer(5, 47.0f, 80.0f);
+        (void)dead->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, Clock::now());
+        ASSERT_TRUE(crossing->TryBeginZoneCrossing());
+
+        struct Expect
         {
-            const float dx = static_cast<float>(index % 10) - 4.5f;
-            const float dy = static_cast<float>(index / 10) - 2.5f;
-            nearLeft.push_back(AddMonster(100 + index, 20.0f + dx, 50.0f + dy));
-            nearRight.push_back(AddMonster(200 + index, 80.0f + dx, 50.0f + dy));
+            std::shared_ptr<Monster> monster;
+            UnitId target;
+        };
+        std::vector<Expect> expects;
+        int64_t nextId = 100;
+        for (int dy = -2; dy <= 2; ++dy)
+        {
+            const auto y = static_cast<float>(dy);
+            // x 41~44 는 west, 46~49 는 east 가 더 가깝다(45 는 같은 거리라 뺀다).
+            for (const int x : {41, 42, 43, 44, 46, 47, 48, 49})
+            {
+                expects.push_back({AddMonster(nextId++, static_cast<float>(x), 20.0f + y),
+                                   x < 45 ? west->GetUnitId() : east->GetUnitId()});
+            }
+            // 모두 쓰러진 사람·존 이동 중인 사람이 alive 보다 가깝다.
+            for (const int x : {45, 46, 47, 48, 49})
+            {
+                expects.push_back({AddMonster(nextId++, static_cast<float>(x), 80.0f + y), alive->GetUnitId()});
+            }
         }
 
         const auto start = Clock::now();
@@ -340,13 +360,11 @@ namespace
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
         _zone.SetUnitTickPool(nullptr);
 
-        for (const auto& monster : nearLeft)
+        for (const auto& [monster, target] : expects)
         {
-            EXPECT_EQ(monster->Get<MonsterAiComponent>()->GetTarget(), left->GetUnitId()) << monster->GetUnitId().Value();
-        }
-        for (const auto& monster : nearRight)
-        {
-            EXPECT_EQ(monster->Get<MonsterAiComponent>()->GetTarget(), right->GetUnitId()) << monster->GetUnitId().Value();
+            const auto position = monster->GetPosition();
+            EXPECT_EQ(monster->Get<MonsterAiComponent>()->GetTarget(), target)
+                << monster->GetUnitId().Value() << " at (" << position.x << ", " << position.y << ")";
         }
     }
 

@@ -88,7 +88,7 @@
   <tr>
     <td>2026-12-08</td>
     <td><a href="thread-tuning.html">스레드 조정: 존 병렬 틱과 레인 수</a><br><code>thread-tuning.html</code></td>
-    <td>몬스터 1,000마리인 빈 Zone 이 코어 하나 가까이 쓰던 원인을 관리자 권한 없이(스레드 시작 주소·사이클·스택 표본·워커 수 실험) 찾았습니다. spin 이 아니라 대상 찾기의 shared_ptr 복사가 병렬에서 다툰 것이었고, 고친 뒤 빈 Zone CPU 74% → 3.4%(사이클), 틱 P99 2.83 → 0.57ms 입니다.<br>병렬 틱을 고정 크기 워커 풀(<code>pools.unit_tick_threads</code>)로 바꾼 판단과 Db 레인 4 vs 8(효과 없음) 측정을 같이 적었습니다.</td>
+    <td>몬스터 1,000마리인 빈 Zone 이 코어 하나 가까이 쓰던 원인을 관리자 권한 없이(스레드 시작 주소·사이클·스택 표본·워커 수 실험) 찾았습니다. spin 이 아니라 대상 찾기의 shared_ptr 복사가 병렬에서 다툰 것이었고, 고친 뒤 빈 Zone CPU 74% → 4.8%(사이클), 틱 P99 2.83 → 0.60ms, 워커 풀(워커 4)까지 넣어 3.4%·0.57ms 입니다.<br>병렬 틱을 고정 크기 워커 풀(<code>pools.unit_tick_threads</code>)로 바꾼 판단과 Db 레인 4 vs 8(효과 없음) 측정을 같이 적었습니다.</td>
   </tr>
 </table>
 </main>

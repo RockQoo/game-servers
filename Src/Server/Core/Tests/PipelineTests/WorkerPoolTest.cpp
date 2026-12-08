@@ -110,6 +110,65 @@ namespace
         EXPECT_GE(seen.size(), 2u);
     }
 
+    // 헤더가 약속하는 Stop 앞당김: 도는 중인 ForEach 가 서지 않고 원소마다 한 번씩 마저 돈다. 호출자 둘이 같이 돌 때도.
+    TEST(WorkerPoolTest, StopDuringForEachStillFinishesEachItemOnce)
+    {
+        constexpr int kCallers = 2;
+        constexpr size_t kItems = 200;
+        WorkerPool pool(3);
+        pool.Start("TestPool");
+
+        std::atomic<int> started{0};
+        std::atomic<int> finished{0};
+        std::vector<std::vector<std::atomic<int>>> visits(kCallers);
+        std::vector<std::thread> callers;
+        for (int caller = 0; caller < kCallers; ++caller)
+        {
+            visits[caller] = std::vector<std::atomic<int>>(kItems);
+            callers.emplace_back([&, caller]
+            {
+                std::vector<size_t> indices(kItems);
+                std::iota(indices.begin(), indices.end(), size_t{0});
+                auto visit = [&](const size_t& index) noexcept
+                {
+                    if (visits[caller][index].fetch_add(1) == 0 && index == 0)
+                    {
+                        started.fetch_add(1);
+                    }
+                    // sleep 은 Windows 에서 ms 단위로 늘어져 바쁜 대기로 원소마다 잠깐 머문다(Stop 이 도는 중에 걸리게).
+                    const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(20);
+                    while (std::chrono::steady_clock::now() < until) {}
+                };
+                pool.ForEach(std::span<size_t>(indices), visit);
+                finished.fetch_add(1);
+            });
+        }
+
+        while (started.load() < kCallers)
+        {
+            std::this_thread::yield();
+        }
+        pool.Stop();
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (finished.load() < kCallers && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::yield();
+        }
+        EXPECT_EQ(finished.load(), kCallers) << "Stop 뒤 ForEach 가 돌아오지 않음";
+        for (auto& thread : callers)
+        {
+            thread.join();
+        }
+        for (int caller = 0; caller < kCallers; ++caller)
+        {
+            for (size_t index = 0; index < kItems; ++index)
+            {
+                ASSERT_EQ(visits[caller][index].load(), 1) << "caller " << caller << " index " << index;
+            }
+        }
+    }
+
     TEST(WorkerPoolTest, StopWithoutStartAndRestart)
     {
         WorkerPool pool(2);

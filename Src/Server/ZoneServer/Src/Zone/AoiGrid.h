@@ -8,6 +8,7 @@
 // 시야 격자(Docs/near-far.html). 칸 거리 1(3x3) = Near, 2(5x5 테두리) = Far, 출현·사라짐은 5x5 경계. 관계가 대칭이라
 // 출현·사라짐 통지가 양쪽으로 짝이 맞는다. 쓰기는 TICK 레인 하나(Zone::UpdateAoi), 읽기는 BASIC·병렬 틱이라 RwLocked 다.
 // 잠금 순서는 격자 -> 유닛 이동 모델 하나뿐이다: 이동 모델을 쥔 채 격자를 잡는 곳이 없어야 한다.
+// 전제: 병렬 유닛 틱 동안 격자에 쓰지 않는다 -- 대상 찾기(MonsterAiComponent)가 ForEachNear 로 받은 포인터를 잠금 밖에서 쓴다.
 // 존 경계 너머는 모른다: Zone 이 격자를 띠(Common::kGhostBand)만큼 넓히고 고스트를 넣어 평소 유닛처럼 다룬다.
 class AoiGrid final
 {

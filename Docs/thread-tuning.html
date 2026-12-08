@@ -109,7 +109,7 @@ _zone.Aoi()-&gt;ForEachNear(id, [](const Unit&amp; unit)
 for (const Unit* unit : t_nearPlayers) { ... }</code></pre>
 <p>격자 잠금 안에서는 플레이어만 raw 포인터로 모으고, 생존·위치는 잠금 밖에서 봅니다. 병렬 틱 동안 격자는 바뀌지 않고(쓰기는 틱 뒤 <code>UpdateAoi</code>) 유닛은 틱 끝까지 삽니다(<code>UnitContainer</code> 지연 파괴) -- 그래서 raw 포인터가 안전합니다. 틱 병렬은 <code>Core::WorkerPool</code>(고정 크기, <code>zone.cfg</code> <code>pools.unit_tick_threads</code>, 0 = TICK 레인 혼자).</p></div>
 </div>
-<p><code>Core::WorkerPool</code> 은 fork-join 풀입니다: <code>ForEach</code> 를 부른 TICK 레인도 조각을 같이 가져가고, 조각은 (워커 + 1) x 4 개로 나눠 원자 카운터로 가져갑니다. 존 두 개의 TICK 레인이 한 풀을 같이 쓰고(일 줄), 워커는 일이 없으면 condition_variable 로 잠듭니다. 부른 쪽은 자기 일을 큐에서 뺀 뒤 붙어 있던 워커가 모두 떠날 때까지 기다리므로 스택에 둔 일 정보가 매달리지 않습니다(<code>PipelineTests</code> <code>WorkerPoolTest</code>: 원소마다 한 번, 0 워커, 시작 전·멈춘 뒤, 동시 호출 4개 x 300회, 다시 시작).</p>
+<p><code>Core::WorkerPool</code> 은 fork-join 풀입니다: <code>ForEach</code> 를 부른 TICK 레인도 조각을 같이 가져가고, 조각은 (워커 + 1) x 4 개로 나눠 원자 카운터로 가져갑니다. 존 두 개의 TICK 레인이 한 풀을 같이 쓰고(일 줄), 워커는 일이 없으면 condition_variable 로 잠듭니다. 부른 쪽은 자기 일을 큐에서 뺀 뒤 붙어 있던 워커가 모두 떠날 때까지 기다리므로 스택에 둔 일 정보가 매달리지 않습니다(<code>PipelineTests</code> <code>WorkerPoolTest</code>: 원소마다 한 번, 0 워커, 시작 전·멈춘 뒤, 동시 호출 4개 x 300회, ForEach 도는 중 Stop, 다시 시작).</p>
 
 
 <h2 id="result">5. 결과</h2>
@@ -130,7 +130,6 @@ for (const Unit* unit : t_nearPlayers) { ... }</code></pre>
 <table>
 <tr><th>지표</th><th>기준</th><th>수정 + par</th><th>워커 0</th><th>워커 2</th><th>워커 4 (기본)</th></tr>
 <tr><td>Zone(1,2) CPU %(OS)</td><td class="num">22.7 (15.0~37.7)</td><td class="num">16.3 (12.8~23.1)</td><td class="num">13.0 (11.0~14.6)</td><td class="num">15.5 (11.3~19.2)</td><td class="num">12.2 (10.0~13.9)</td></tr>
-<tr><td>그중 이름 없는 스레드 %</td><td class="num">7.53 (0.55~20.65)</td><td class="num">3.04 (0.53~8.01)</td><td class="num">0.35 (0.19~0.61)</td><td class="num">0.48 (0.24~0.96)</td><td class="num">0.19 (0.05~0.35)</td></tr>
 <tr><td>존 1 틱 평균 ms</td><td class="num">3.26 (3.14~3.34)</td><td class="num">3.09 (2.94~3.26)</td><td class="num">3.16 (3.04~3.32)</td><td class="num">3.14 (3.09~3.23)</td><td class="num">3.26 (3.17~3.42)</td></tr>
 <tr><td>존 1 틱 P99 ms</td><td class="num">6.23 (5.82~6.66)</td><td class="num">5.89 (5.35~6.25)</td><td class="num">6.00 (5.69~6.45)</td><td class="num">5.94 (5.60~6.26)</td><td class="num">6.42 (5.96~6.92)</td></tr>
 <tr><td>Zone Tick 레인 대기 P99 ms</td><td class="num">4.21 (3.93~4.51)</td><td class="num">3.97 (3.60~4.22)</td><td class="num">4.27 (4.04~4.62)</td><td class="num">4.25 (3.94~4.49)</td><td class="num">4.70 (4.21~5.35)</td></tr>
@@ -138,7 +137,8 @@ for (const Unit* unit : t_nearPlayers) { ... }</code></pre>
 <tr><td>릴레이/초</td><td class="num">61,048</td><td class="num">58,666</td><td class="num">59,409</td><td class="num">60,905</td><td class="num">61,835</td></tr>
 <tr><td>세 서버 합 µs / 릴레이</td><td class="num">20.6 (17.5~24.9)</td><td class="num">17.7 (16.5~18.4)</td><td class="num">17.8 (16.1~20.1)</td><td class="num">18.8 (17.3~20.4)</td><td class="num">17.4 (15.3~18.5)</td></tr>
 </table>
-<p><b>판정</b>: 대상 찾기 수정은 빈 Zone 에서 흔들림을 넘게 좋아졌습니다(CPU 약 15분의 1, 틱 4.5배 짧음). 워커 풀은 par 보다 CPU 가 흔들림을 넘게 적고(4.8 → 3.4%) 틱은 같거나 짧아 남겼고, 기본값은 4 입니다(워커 0 이 CPU 는 가장 적지만 틱 P99 가 0.91ms 로 깁니다). 기준 부하에서는 다섯 변형 모두 범위가 겹칩니다 -- 부하 때 존 1 틱은 유닛 단계보다 다른 단계(통지·고스트 등)가 차지하고, 몬스터 대부분이 대상이 있어 쉴 때 대상 찾기를 덜 부릅니다.</p>
+<p class="note">'이름 없는 스레드 %' 행은 뺐습니다: par 의 워커(OS 스레드풀)는 이름이 없어 그 행에 들어가지만 워커 풀 스레드는 이름(<code>UnitTick#N</code>)이 붙어 따로 잡혀, 두 열이 같은 기준이 아닙니다.</p>
+<p><b>판정</b>: 대상 찾기 수정은 빈 Zone 에서 흔들림을 넘게 좋아졌습니다(CPU 약 15분의 1, 틱 평균 5.7배·P99 4.7배 짧음). 워커 풀은 par 보다 CPU 가 흔들림을 넘게 적고(4.8 → 3.4%) 틱은 같거나 짧아 남겼고, 기본값은 4 입니다(워커 0 이 CPU 는 가장 적지만 틱 P99 가 0.91ms 로 깁니다). 기준 부하에서는 다섯 변형 모두 범위가 겹칩니다 -- 부하 때 존 1 틱은 유닛 단계보다 다른 단계(통지·고스트 등)가 차지하고, 몬스터 대부분이 대상이 있어 쉴 때 대상 찾기를 덜 부릅니다.</p>
 
 <h2 id="lanes">6. 레인 수(Db·Gateway Io·World Basic)</h2>
 <p>"막힌 레인만 늘린다"가 원칙이라 측정에서 막힌 것이 보이는 곳만 재 봤습니다.</p>
@@ -161,7 +161,7 @@ for (const Unit* unit : t_nearPlayers) { ... }</code></pre>
 
 <h2 id="remaining">7. 대가와 남은 것</h2>
 <ul>
-<li><code>FindNearestPlayer</code> 는 raw 포인터를 격자 잠금 밖에서 씁니다. "병렬 틱 동안 격자는 바뀌지 않고 유닛은 틱 끝까지 산다"는 전제가 깨지면(틱 안에서 격자를 쓰거나 유닛을 바로 지우게 바뀌면) 매달린 포인터가 됩니다. 전제는 <code>UnitContainer</code>·<code>AoiGrid</code> 맨 위 주석과 이 함수 주석에 적었습니다.</li>
+<li><code>FindNearestPlayer</code> 는 raw 포인터를 격자 잠금 밖에서 씁니다. "병렬 틱 동안 격자는 바뀌지 않고 유닛은 틱 끝까지 산다"는 전제가 깨지면(틱 안에서 격자를 쓰거나 유닛을 바로 지우게 바뀌면) 매달린 포인터가 됩니다. 전제는 <code>UnitContainer</code>·<code>AoiGrid</code> 맨 위 주석과 이 함수 주석에 적었고, 디버그 빌드는 <code>Zone::UpdateAoi</code> 의 격자 쓰기 자리에서 병렬 틱 중인지 assert 로 봅니다.</li>
 <li>같은 모양(<code>Near()</code> 로 목록을 받아 거르기)이 <code>CallForHelp</code>·<code>CombatResolver::CollectAreaTargets</code>·<code>Zone::SessionsNear</code> 에 남아 있습니다. 모두 공격·피격 때만 불려 이번 측정에선 보이지 않았지만, 몬스터가 더 많은 존·전투가 몰린 곳에서는 같은 문제가 될 수 있습니다.</li>
 <li>워커 풀의 워커는 틱마다(존 두 개 x 20Hz) <code>notify_all</code> 로 모두 깨어납니다. 유닛이 아주 적은 존에서는 깨우는 비용이 일보다 클 수 있습니다(추측, 재지 않음 -- 빈 Zone 워커 4 가 0 보다 사이클 0.8%p 많은 것이 그 몫으로 보임).</li>
 <li>도구: 원자료 <code>.perf/tools-thread/</code>(runs-zone.txt·runs-db.txt·result-*.json·cycles-result.txt), 측정 스크립트 <code>perf-thread.ps1</code>(perf.ps1 사본 + scale·설정 덧붙이기), 사이클 <code>cycles.ps1</code>, 스레드 샘플러는 임시 도구라 저장소에 넣지 않았습니다.</li>

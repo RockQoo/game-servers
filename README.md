@@ -49,7 +49,7 @@ Client ──▶ GatewayServer ──▶ WorldServer ──▶ ZoneServer
 |---|---|---|
 | **Gateway** | 클라이언트 접속을 받아 World로 중계. 게임 로직 없음. 클라이언트가 보낼 수 없는 패킷 id를 받으면 바로 끊고 경고 로그. 접속 뒤 5초 안에 첫 패킷이 없거나 World가 지시하면 소켓을 닫음 | I/O 2 |
 | **World** | 로그인, "누가 어느 존·채널에 있나" 관리, 존 이동 결정, 고스트 중계, DB 관문, 무패킷 시간 초과(13초, 로그인 전 포함) 판단 | I/O 2 · Basic 8 · Db 4 · Timer 1 |
-| **Zone** | 존과 플레이어의 권위 상태(이동, 전투, 몬스터, 룻, 우편, 재화, 가방, 레벨) | I/O 2 · LB 2 · Basic 8 · Tick(존마다 1) · Broadcast 4 · Timer 1 |
+| **Zone** | 존과 플레이어의 권위 상태(이동, 전투, 몬스터, 룻, 우편, 재화, 가방, 레벨) | I/O 2 · LB 2 · Basic 8 · Tick(존마다 1) · UnitTick 4(Tick 과 같이 유닛 병렬 틱) · Broadcast 4 · Timer 1 |
 
 Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니다.
 
@@ -68,12 +68,13 @@ Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니�
 ## Core에 있는 것
 
 `Src/Server/Core`는 **게임을 모르는** 정적 라이브러리입니다(서버 종류·존·플레이어라는 말이 나오지 않습니다).
-모듈은 폴더로만 나누고 namespace는 `Core` 하나입니다. 모듈마다 gtest 실행 파일이 하나씩 있습니다.
+모듈은 폴더로만 나누고 namespace는 `Core` 하나입니다. 모듈마다 gtest 실행 파일이 하나씩 있습니다(Thread 는 PipelineTests 안).
 
 | 모듈 | 들어 있는 것 | 테스트 |
 |---|---|---|
 | `Network` | IOCP 서버·클라이언트. `IoWorker`(완료 포트 + 스레드), `Session`(수신·송신 묶기·닫힘), `Listener`(AcceptEx), `Connector`(ConnectEx, 재시도), `SessionManager` | 16 |
-| `Pipeline` | 레인. `LaneSet`(스레드 하나 + 큐 하나를 N개), `ownerId` → 레인 배정(`LaneIndexOf`), `MessageProcessor`/`MessageProducer` | 8 |
+| `Pipeline` | 레인. `LaneSet`(스레드 하나 + 큐 하나를 N개), `ownerId` → 레인 배정(`LaneIndexOf`), `MessageProcessor`/`MessageProducer` | 12 |
+| `Thread` | `WorkerPool`: 고정 크기 fork-join 풀(부른 스레드도 같이 돎). Zone 유닛 병렬 틱 | 7 |
 | `Packet` | `PacketHeader`·`PacketFramer`(스트림 자르기), `ByteWriter`/`ByteReader` + `SERIALIZE_FIELDS`(필드만 적으면 읽고 쓰기), `PacketDispatcher`(id → 핸들러, 문맥 구조체 전달) | 58 |
 | `Task` | `UnitOfWork`(변경 Task 기록, 실패 시 역순 되돌리기), `ITask`, `PairedTask`(모든 Task 본문 = 값 구조체 New + Prev) | 8 |
 | `Db` | ODBC `DbConnectionPool`(풀이 커넥션 소유), `DbCommand`(저장 프로시저 호출·결과 집합), `DbException`(재시도 판단), `AutoSpCommands`(SP를 모았다가 스코프 끝에 DB 레인으로 한 번에 넘김) | 18 |
