@@ -10,6 +10,21 @@ enum class EKillLootGrant : uint8_t
     All,
 };
 
+// 월드 = zones.csv 격자 전체. 기본은 끝이 없다(검사 안 함).
+struct WorldBounds
+{
+    float xMin{-std::numeric_limits<float>::infinity()};
+    float xMax{std::numeric_limits<float>::infinity()};
+    float yMin{-std::numeric_limits<float>::infinity()};
+    float yMax{std::numeric_limits<float>::infinity()};
+
+    // 존과 같은 반열린 구간이다: 월드 안이면 어느 존인가가 반드시 맡는다.
+    [[nodiscard]] constexpr bool Contains(const float x, const float y) const noexcept
+    {
+        return x >= xMin && x < xMax && y >= yMin && y < yMax;
+    }
+};
+
 // 기본값은 여기에만 적는다: 설정을 읽는 쪽이 이 값을 그대로 fallback 으로 넘기고, 존과 테스트도 이 값으로 돈다(CodeGenSnapshotTest).
 struct ZoneLimits
 {
@@ -20,6 +35,10 @@ struct ZoneLimits
     // 1 보다 커야 받는 시각의 흔들림을 덮는다. 값은 StressBot 측정으로 정했다(zone.cfg 주석).
     float moveSpeedTolerance{1.2f};
     float moveBudgetMaxSec{1.0f};
+
+    // 설정이 아니라 zones.csv 에서 온다(ZoneApp 이 WorldBoundsOf 로 채운다). 밖으로의 이동을 받으면 대상 존이 없어
+    // World 가 원래 존으로 되돌리는 왕복(입장 통지·전체 시야 재전송)을 걸음마다 시킬 수 있다.
+    WorldBounds world{};
 
     // 함정: 이것만으로는 프레임 상한을 못 지킨다(꽉 찬 우편 1180 바이트, 888 통 넘게 올리면 넘는다). 그래서 World 가
     // W2ZEnterZone 을 만들 때 바이트 예산으로 한 번 더 자른다(FitMailsInFrame).
@@ -58,3 +77,20 @@ struct ZoneDef
         return x >= xMin && x < xMax && y >= yMin && y < yMax;
     }
 };
+
+[[nodiscard]] inline WorldBounds WorldBoundsOf(const std::span<const ZoneDef> zones) noexcept
+{
+    if (zones.empty())
+    {
+        return WorldBounds{};
+    }
+    WorldBounds world{zones.front().xMin, zones.front().xMax, zones.front().yMin, zones.front().yMax};
+    for (const auto& zone : zones)
+    {
+        world.xMin = std::min(world.xMin, zone.xMin);
+        world.xMax = std::max(world.xMax, zone.xMax);
+        world.yMin = std::min(world.yMin, zone.yMin);
+        world.yMax = std::max(world.yMax, zone.yMax);
+    }
+    return world;
+}

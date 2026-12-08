@@ -398,7 +398,7 @@ public partial class WorldScreen : Node, IPacketScreen
         }
     }
 
-    // 서버가 내 이동을 거절했다: 서버 좌표로 바로 옮긴다(보간 없음). 서버는 다음 이동을 이 좌표에서 재므로 여기서 다시 걸으면 된다.
+    // 서버가 내 이동을 거절했다: 서버가 받아들인 마지막 요청 좌표로 바로 옮긴다(보간 없음). 서버는 다음 이동을 이 좌표에서 재므로 여기서 다시 걸으면 된다.
     private void OnMoveCorrect(float x, float y)
     {
         (x_, y_) = (x, y);
@@ -900,6 +900,10 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         if (unitId == myId_)
         {
+            // 쓰러지기 직전 보낸 이동은 서버가 지웠을 수 있다: 서버는 다음 이동을 이 좌표에서 잰다.
+            (x_, y_) = (x, y);
+            (serverX_, serverY_) = (x, y);
+            mine_?.Place(ToWorld(x, y));
             myHp_ = hp;
             mine_!.DisplayName = MyLabel();
             mine_.SetHp(myHp_, myMaxHp_);
@@ -1296,6 +1300,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private void MoveLocal(float dt)
     {
+        dt = MoveCorrection.ClampStepSeconds(dt);
         var direction = Vector2.Zero;
         if (myHp_ <= 0)
         {

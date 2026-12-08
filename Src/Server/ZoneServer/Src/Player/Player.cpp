@@ -21,9 +21,10 @@ Player::Player(Core::SessionHolder& worldLink, const ClientRoute route,
     AddComponent<CombatComponent>(_classSpec.maxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs}, false, Common::kStartLevel.level);
 }
 
-void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload)
+void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload,
+                    const std::chrono::steady_clock::time_point receivedAt)
 {
-    PlayerStreamHandler::Dispatch(PlayerContext{*this, zone, packetId, payload}, packetId, payload);
+    PlayerStreamHandler::Dispatch(PlayerContext{*this, zone, packetId, payload, receivedAt}, packetId, payload);
 }
 
 void Player::Tick(const UnitTickContext& context)

@@ -1,11 +1,19 @@
 namespace GameClient.Net;
 
 /// <summary>
-/// 서버가 거절한 내 이동(Z2CMoveCorrect)을 받는다: 내 좌표를 서버 좌표로 바로 바꾸고(보간 없음) 이유별로 센다. 클라이언트·봇 공용.
+/// 서버가 거절한 내 이동(Z2CMoveCorrect)을 받는다: 내 좌표를 서버가 받아들인 마지막 요청 좌표로 바로 바꾸고(보간 없음) 이유별로 센다. 클라이언트·봇 공용.
 /// 다음 이동은 서버가 이 좌표에서 재므로, 받은 뒤 보정 좌표에서 다시 걸으면 연속 거절이 나지 않는다(서버 MoveRequestTest).
 /// </summary>
 public sealed class MoveCorrection
 {
+    /// <summary>
+    /// 한 프레임에 움직일 시간의 상한(초). 프레임이 멈췄다 돌아와도(창 끌기·디버거) 그 시간만큼 한 번에 뛰지 않게 한다:
+    /// 서버 이동 예산은 1초치(zone.cfg move.budget_max_sec)에서 멈춰 그보다 긴 한 걸음은 TooFast 로 보정된다. 0.1초 = 서버 틱 두 번.
+    /// </summary>
+    public const float MaxStepSeconds = 0.1f;
+
+    public static float ClampStepSeconds(float dt) => Math.Clamp(dt, 0f, MaxStepSeconds);
+
     private readonly SortedDictionary<MoveReject, int> counts_ = [];
 
     public int Total { get; private set; }

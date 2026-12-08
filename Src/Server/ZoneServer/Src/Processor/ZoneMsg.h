@@ -65,6 +65,9 @@ struct FromWorldStreamBody final
     Core::SessionId clientSessionId{};
     Common::PlayerId playerId{};
     std::vector<byte> payload;
+
+    // 이동 예산은 이 시각으로 잰다: BASIC 이 꺼낸 시각으로 재면 레인이 밀린 만큼이 정상 사용자의 TooFast 가 된다.
+    std::chrono::steady_clock::time_point receivedAt{};
 };
 
 // 룻은 바닥에 이미 있다(못 넣으면 그대로 남는다). BASIC 은 지금 이 존의 그 id 객체가 killer 일 때만 넣는다:

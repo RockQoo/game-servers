@@ -63,7 +63,7 @@ public:
     //
     // 그 사람이 이 존에 없으면 false(아직 입장 전이거나 이미 퇴장했다).
     [[nodiscard]] bool Handle(const Common::PlayerId playerId, const PacketId packetId,
-                              const std::span<const byte> payload);
+                              const std::span<const byte> payload, std::chrono::steady_clock::time_point receivedAt);
 
     // 대상 목록을 여기서 만들어 BROADCAST 레인으로 넘긴다: 그 레인이 컨테이너를 다시 보면 이 존의 잠금에 묶인다.
     void Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,

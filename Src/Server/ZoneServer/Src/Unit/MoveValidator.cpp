@@ -15,6 +15,12 @@ std::expected<float, Common::EMoveReject> MoveValidator::Validate(const Input& i
         return std::unexpected(Common::EMoveReject::NotFinite);
     }
 
+    // 존 경계 너머는 막지 않는다(존 이동). 월드 밖은 받을 존이 없다.
+    if (!limits.world.Contains(input.to.x, input.to.y))
+    {
+        return std::unexpected(Common::EMoveReject::OutOfWorld);
+    }
+
     const float distance = std::hypot(input.to.x - input.from.x, input.to.y - input.from.y);
     if (distance > limits.maxMoveStep)
     {

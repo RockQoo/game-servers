@@ -58,7 +58,7 @@ void ZoneProcessor::OnFromWorldStream(const Core::OwnerId& /*owner*/, const From
 {
     if (Common::DirectionOf(body.packetId) == Common::EPacketDirection::C2Z)
     {
-        if (!_zone->Handle(body.playerId, body.packetId, body.payload))
+        if (!_zone->Handle(body.playerId, body.packetId, body.payload, body.receivedAt))
         {
             // 입장 전·퇴장 뒤 패킷은 정상 경합이라 에러가 아니지만, 조용히 사라지면 원인을 못 찾아 남긴다.
             LOG.Debug(ELogCategory::Zone, "존에 없는 사람의 패킷")
@@ -128,6 +128,15 @@ void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Com
         LOG.Info(ELogCategory::Zone, "플레이어 퇴장")
             .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId)
             .KV("Population", _zone->Units().GetPlayerCount());
+
+        // 초당 한 줄로 줄인 거절 로그의 마지막 뒤 수(Suppressed)는 다음 거절이 없으면 여기서만 남는다. 존 이동 요청 뒤 이 존에서 난 거절도
+        // 새 존으로 넘긴 누적에는 빠지지만 이 줄에는 들어 있다.
+        if (const auto stats = player->Get<MoveComponent>()->GetRejectStats(); stats.rejects > 0)
+        {
+            LOG.Info(ELogCategory::Zone, "퇴장 시 이동 거절 누적")
+                .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId).KV("Reason", static_cast<uint32_t>(packet.reason))
+                .KV("Rejects", stats.rejects).KV("Suppressed", stats.suppressed);
+        }
     }
 
     // 없었어도 응답한다: World 는 이 응답이 와야 캐시를 지운다(Z2WLeaveZoneDone 주석).

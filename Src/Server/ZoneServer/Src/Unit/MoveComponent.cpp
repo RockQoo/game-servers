@@ -20,7 +20,7 @@ void MoveComponent::Tick(Core::RwLocked<MoveComponent>& self, Unit& owner, const
     // 기록 뒤 맞아 죽었을 수 있다: 남기면 부활 뒤 죽기 전 요청으로 움직인다. 전투 칸을 보고 놓은 뒤 이동 칸을 잡는다(겹쳐 잡지 않음).
     if (owner.IsDead())
     {
-        self.WLock()->CancelRequest();
+        (void)self.WLock()->ResetToPosition();
         return;
     }
 
@@ -68,16 +68,20 @@ std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryRequestMove(
     {
         _budget.Spend(*distance);
         _accepted = request.to;
+        _correctedAt = {};
         RequestMove(request.to.x, request.to.y);
         return {};
     }
 
     MoveRejection rejection{.reason = distance.error(), .correctTo = _accepted};
-    if (rejection.reason == Common::EMoveReject::Dead)
+    if (rejection.reason == Common::EMoveReject::Dead
+        || (_correctedAt != Clock::time_point{} && request.now - _correctedAt < kCorrectionWait))
     {
+        rejection.silent = true;
         return std::unexpected(rejection);
     }
 
+    _correctedAt = request.now;
     rejection.rejects = ++_rejects;
     if (_rejectLoggedAt == Clock::time_point{} || request.now - _rejectLoggedAt >= kRejectLogInterval)
     {
@@ -98,7 +102,7 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
         .to = packet.move,
         .dead = context.player.IsDead(),
         .moveSpeed = context.player.GetClassSpec().moveSpeed,
-        .now = Clock::now(),
+        .now = context.receivedAt != Clock::time_point{} ? context.receivedAt : Clock::now(),
     };
     const auto result = context.player.Get<MoveComponent>().WLock()->TryRequestMove(request, context.zone.GetLimits());
     if (result)
@@ -108,9 +112,9 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
     }
 
     const auto& rejection = result.error();
-    if (rejection.reason == Common::EMoveReject::Dead)
+    if (rejection.silent)
     {
-        // 보정도 로그도 없다: 쓰러지는 순간 날아오던 이동이고 부활은 제자리라 맞출 것이 없다.
+        // Dead 는 쓰러지는 순간 날아오던 이동(부활 통지 좌표로 양쪽이 맞춘다 -- ResetToPosition), 그 밖은 앞서 보낸 보정이 닿기 전 이동이다.
         return;
     }
 
@@ -121,10 +125,10 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
     // 끊지 않는다: 누적 횟수로 차단·원인 조사를 나중에 정할 수 있게 남기기만 한다.
     if (rejection.log)
     {
-        LOG.Warning(ELogCategory::Zone, "이동 거절, 서버 좌표로 되돌림")
+        LOG.Warning(ELogCategory::Zone, "이동 거절, 받아들인 마지막 요청 좌표로 되돌림")
             .KV("PlayerId", context.player.GetPlayerId()).KV("Reason", ToString(rejection.reason))
             .KV("X", packet.move.x).KV("Y", packet.move.y)
-            .KV("ServerX", rejection.correctTo.x).KV("ServerY", rejection.correctTo.y)
+            .KV("AcceptedX", rejection.correctTo.x).KV("AcceptedY", rejection.correctTo.y)
             .KV("Rejects", rejection.rejects).KV("Suppressed", rejection.suppressed);
     }
 }

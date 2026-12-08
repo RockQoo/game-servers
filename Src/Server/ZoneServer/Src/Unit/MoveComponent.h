@@ -20,6 +20,11 @@ public:
     // 같은 사람의 거절 로그는 이 간격에 한 줄만 남긴다(그 사이 수는 다음 줄의 Suppressed).
     static constexpr auto kRejectLogInterval = std::chrono::seconds{1};
 
+    // 보정을 보낸 뒤 이만큼은 거절되는 이동을 조용히 버린다(세지도 다시 보정하지도 않는다): 보정은 RTT 뒤에 닿아 그 사이
+    // 클라이언트가 예측 위치에서 보낸 이동이 같은 사건으로 줄줄이 거절된다. 통과하는 이동(보정 좌표에서 다시 걸음)이 오면 바로 끝난다.
+    // RTT 가 이보다 길면 보정이 한 번 더 나간다(사람당 초당 한 번). 재현: MoveRequestTest.CorrectionArrivingAnRttLaterIsCountedOnce
+    static constexpr auto kCorrectionWait = std::chrono::seconds{1};
+
     MoveComponent(const float x, const float y) noexcept
         : _x(x)
         , _y(y)
@@ -48,7 +53,7 @@ public:
         Common::Position to;
         bool dead{};          // 전투 칸 값. 이 칸 잠금 안에서 전투 칸을 잡지 않으려고 부르는 쪽이 먼저 읽어 넘긴다
         float moveSpeed{};    // 직업 이동 속도
-        Clock::time_point now;
+        Clock::time_point now;   // 존이 받은 시각(PlayerContext::receivedAt)
     };
 
     struct MoveRejection
@@ -58,6 +63,7 @@ public:
         uint32_t rejects{};           // 접속 후 누적(Dead 제외)
         bool log{};                   // 이번 거절을 로그로 남길 차례다(kRejectLogInterval)
         uint32_t suppressed{};        // 지난 로그 뒤 남기지 않은 거절 수
+        bool silent{};                // 보정·집계·로그 없이 버린다(Dead, kCorrectionWait 안)
     };
 
     // 검사(MoveValidator)·기록·거절 집계가 한 잠금 안이다. 보정 전송과 로그는 호출부가 잠금을 놓은 뒤에 한다.
@@ -67,6 +73,22 @@ public:
     void RestoreRejects(const uint32_t rejects) noexcept { _rejects = rejects; }
 
     [[nodiscard]] uint32_t GetRejects() const noexcept { return _rejects; }
+
+    struct RejectStats
+    {
+        uint32_t rejects{};      // 접속 후 누적
+        uint32_t suppressed{};   // 마지막 로그 뒤 남기지 않은 수
+    };
+    [[nodiscard]] RejectStats GetRejectStats() const noexcept { return RejectStats{.rejects = _rejects, .suppressed = _rejectsSinceLog}; }
+
+    // 쓰러짐·부활: 받아들인 요청이 확정 전에 지워졌을 수 있다. 다음 이동은 서버 위치(부활 통지 좌표)에서 잰다.
+    [[nodiscard]] Common::Position ResetToPosition() noexcept
+    {
+        CancelRequest();
+        _accepted = GetPosition();
+        _correctedAt = {};
+        return _accepted;
+    }
 
     [[nodiscard]] float GetBudgetForTest() const noexcept { return _budget.Available(); }
 
@@ -101,6 +123,7 @@ public:
         _x = x;
         _y = y;
         _accepted = Common::Position{x, y};
+        _correctedAt = {};
         CancelRequest();
         _moved = true;
         _movedForFar = true;
@@ -150,4 +173,5 @@ private:
     uint32_t _rejects{};
     uint32_t _rejectsSinceLog{};
     Clock::time_point _rejectLoggedAt{};
+    Clock::time_point _correctedAt{};   // 기다리는 보정이 없으면 기본값
 };

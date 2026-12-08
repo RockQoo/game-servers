@@ -820,7 +820,7 @@ std::vector<ZoneCrossing> Zone::TakeCrossings()
 }
 
 bool Zone::Handle(const Common::PlayerId playerId, const PacketId packetId,
-                  const std::span<const byte> payload)
+                  const std::span<const byte> payload, const std::chrono::steady_clock::time_point receivedAt)
 {
     const auto player = _unitContainer.FindPlayer(Common::UnitId{playerId.Value()});
     if (!player)
@@ -828,7 +828,7 @@ bool Zone::Handle(const Common::PlayerId playerId, const PacketId packetId,
         return false;
     }
 
-    player->Handle(*this, packetId, payload);
+    player->Handle(*this, packetId, payload, receivedAt);
     return true;
 }
 

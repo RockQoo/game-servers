@@ -80,7 +80,8 @@ public:
     }
 
     // 세계를 만지는 일(브로드캐스트·전송)은 zone 으로 올려 보내므로 zone 을 받는다.
-    void Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload);
+    void Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload,
+                std::chrono::steady_clock::time_point receivedAt);
 
     // TICK 레인에서 다른 플레이어와 동시에 불린다: 자기 것만 만진다.
     void Tick(const UnitTickContext& context) override;

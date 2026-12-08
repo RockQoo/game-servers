@@ -24,9 +24,11 @@ void CombatComponent::Tick(Core::RwLocked<CombatComponent>& self, Unit& owner, c
         return;
     }
 
+    // 전투 칸 잠금을 놓은 뒤에 이동 칸을 잡는다. 쓰러지기 전 받아들인 요청은 지워졌을 수 있어 부활 좌표에서 다시 잰다.
+    const auto position = owner.Get<MoveComponent>().WLock()->ResetToPosition();
     if (context.zone != nullptr)
     {
-        context.zone->NotifyVisible(owner.GetUnitId(), Common::Z2CRespawnNotify{owner.GetUnitId(), owner.GetPosition(), *hp});
+        context.zone->NotifyVisible(owner.GetUnitId(), Common::Z2CRespawnNotify{owner.GetUnitId(), position, *hp});
     }
 }
 

@@ -131,7 +131,7 @@ void ZoneNetworkProcessor::PushToBasic(const PacketId packetId, const Core::Sess
     Core::PushMsg<Core::EProducerType::Basic>(
         EZoneMsg::FromWorldStream, target.basic, Core::OwnerId{playerId.Value()},
         FromWorldStreamBody{packetId, clientSessionId, playerId,
-                            std::vector<byte>(payload.begin(), payload.end())});
+                            std::vector<byte>(payload.begin(), payload.end()), std::chrono::steady_clock::now()});
 }
 
 void ZoneNetworkProcessor::ReplyEcho(const Core::SessionId clientSessionId,

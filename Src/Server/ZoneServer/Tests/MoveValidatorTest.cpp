@@ -18,10 +18,14 @@ namespace
 
     [[nodiscard]] float Cap(const ZoneLimits& limits = kLimits) { return kSpeed * limits.moveSpeedTolerance * limits.moveBudgetMaxSec; }
 
+    constexpr WorldBounds kWorld{0.0f, 400.0f, 0.0f, 200.0f};
+
     [[nodiscard]] std::expected<float, EMoveReject> Check(const Position from, const Position to, const float budget,
-                                                          const bool dead = false)
+                                                          const bool dead = false, const WorldBounds world = {})
     {
-        return MoveValidator::Validate(MoveValidator::Input{.dead = dead, .from = from, .to = to, .budget = budget}, kLimits);
+        auto limits = kLimits;
+        limits.world = world;
+        return MoveValidator::Validate(MoveValidator::Input{.dead = dead, .from = from, .to = to, .budget = budget}, limits);
     }
 
     // ── 이유별 거절 ───────────────────────────────────────────────────────────
@@ -38,6 +42,9 @@ namespace
         EXPECT_EQ(Check(from, {10.0f + kLimits.maxMoveStep + 1.0f, 10.0f}, 1'000.0f).error(), EMoveReject::TooFar)
             << "예산이 넉넉해도 한 번에 max_step 을 넘을 수 없다";
         EXPECT_EQ(Check(from, {15.0f, 10.0f}, 4.9f).error(), EMoveReject::TooFast);
+        EXPECT_EQ(Check(from, {-0.5f, 10.0f}, 100.0f, false, kWorld).error(), EMoveReject::OutOfWorld);
+        EXPECT_EQ(Check(from, {10.0f, 200.0f}, 100.0f, false, kWorld).error(), EMoveReject::OutOfWorld) << "끝은 반열린 구간";
+        EXPECT_TRUE(Check(from, {0.0f, 10.0f}, 1'000.0f, false, kWorld)) << "왼쪽 끝은 안";
 
         const auto ok = Check(from, {13.0f, 14.0f}, 5.0f);
         ASSERT_TRUE(ok);
@@ -50,6 +57,7 @@ namespace
         constexpr float nan = std::numeric_limits<float>::quiet_NaN();
         EXPECT_EQ(Check({0, 0}, {nan, nan}, 0.0f, true).error(), EMoveReject::Dead);
         EXPECT_EQ(Check({0, 0}, {500.0f, 0}, 0.0f).error(), EMoveReject::TooFar) << "멀고 빠르면 TooFar";
+        EXPECT_EQ(Check({0, 0}, {500.0f, 0}, 0.0f, false, kWorld).error(), EMoveReject::OutOfWorld) << "월드 밖이 거리보다 먼저";
     }
 
     // ── 이동 예산 ─────────────────────────────────────────────────────────────
@@ -89,22 +97,22 @@ namespace
                                         _limits);
         }
 
-        // 클라이언트처럼 일정한 속도로 걷는다: 0.05초마다 1.5. 받은 시각은 at(i) 가 정한다. 거절 수를 돌려준다.
+        // 클라이언트처럼 일정한 속도로 걷는다: 0.05초마다 speed x 0.05. 받은 시각은 at(i) 가 정한다. 보낸 보정 수를 돌려준다.
         template <typename TArrival>
         int32_t Walk(const int32_t steps, const float speed, TArrival&& at)
         {
-            int32_t rejected = 0;
+            int32_t corrections = 0;
             for (int32_t i = 1; i <= steps; ++i)
             {
                 _x += speed * 0.05f;
-                if (const auto result = Send(_x, 0.0f, at(i)); !result)
+                if (const auto result = Send(_x, 0.0f, at(i)); !result && !result.error().silent)
                 {
-                    ++rejected;
-                    _x = result.error().correctTo.x;   // 클라이언트처럼 보정 좌표로
+                    ++corrections;
+                    _x = result.error().correctTo.x;   // 보정이 곧바로 닿은 클라이언트(RTT 는 CorrectionArrivingAnRttLaterIsCountedOnce)
                 }
                 (void)_move.ApplyRequestWithin(nullptr);
             }
-            return rejected;
+            return corrections;
         }
 
         ZoneLimits _limits{};
@@ -165,6 +173,44 @@ namespace
         EXPECT_LT(_move.GetPosition().x, 10.0f) << "확정은 존 안에서 멈췄다(전제)";
     }
 
+    // 보정은 RTT 뒤에 닿는다. 그 사이 클라이언트가 예측 위치에서 보낸 이동(RTT/0.05초 개)은 같은 사건이다.
+    TEST_F(MoveRequestTest, CorrectionArrivingAnRttLaterIsCountedOnce)
+    {
+        constexpr int32_t kRttSteps = 4;   // RTT 200ms
+        const auto at = [this](const int32_t i) { return _t0 + i * 50ms; };
+        int32_t i = 1;
+        for (; i <= 20; ++i)
+        {
+            _x += 1.5f;
+            ASSERT_TRUE(Send(_x, 0.0f, at(i)));
+            (void)_move.ApplyRequestWithin(nullptr);
+        }
+
+        _x += 60.0f;   // 프레임이 2초 멈춘 클라이언트가 한 번에 보냈다(상한 36 밖)
+        const auto first = Send(_x, 0.0f, at(i++));
+        ASSERT_FALSE(first);
+        const float correctTo = first.error().correctTo.x;
+
+        int32_t corrections = 1;
+        for (int32_t k = 0; k < kRttSteps; ++k, ++i)
+        {
+            _x += 1.5f;
+            const auto late = Send(_x, 0.0f, at(i));
+            ASSERT_FALSE(late) << "예측 위치에서 온 이동은 받지 않는다";
+            corrections += late.error().silent ? 0 : 1;
+        }
+        EXPECT_EQ(corrections, 1) << "보정은 한 번만: 늦게 닿는 보정이 클라이언트를 여러 번 되돌리지 않는다";
+
+        _x = correctTo;   // 보정이 닿았다
+        for (int32_t k = 0; k < 100; ++k, ++i)
+        {
+            _x += 1.5f;
+            ASSERT_TRUE(Send(_x, 0.0f, at(i))) << k;
+            (void)_move.ApplyRequestWithin(nullptr);
+        }
+        EXPECT_EQ(_move.GetRejects(), 1u);
+    }
+
     TEST_F(MoveRequestTest, RejectedMoveKeepsThePositionAndCorrectsToTheLastAccepted)
     {
         ASSERT_TRUE(Send(3.0f, 0.0f, _t0));
@@ -190,6 +236,7 @@ namespace
 
     // ── 거절 집계·로그 줄이기 ──────────────────────────────────────────────────
 
+    // 거절마다 보정 좌표에서 다시 걸어(통과) 기다림이 끝난 클라이언트다: 사건마다 세고 로그는 초당 한 줄.
     TEST_F(MoveRequestTest, RejectsAreCountedAndLoggedAtMostOncePerSecond)
     {
         constexpr float nan = std::numeric_limits<float>::quiet_NaN();
@@ -197,6 +244,8 @@ namespace
         {
             const auto result = Send(nan, 0.0f, at);
             EXPECT_FALSE(result);
+            EXPECT_FALSE(result.error().silent);
+            EXPECT_TRUE(Send(0.0f, 0.0f, at)) << "보정 좌표에서 다시";
             return result.error();
         };
 
@@ -207,6 +256,7 @@ namespace
 
         EXPECT_FALSE(reject(_t0 + 300ms).log);
         EXPECT_FALSE(reject(_t0 + 999ms).log);
+        EXPECT_EQ(_move.GetRejectStats().suppressed, 2u) << "퇴장 로그가 남길 수";
 
         const auto second = reject(_t0 + 1s);
         EXPECT_TRUE(second.log) << "1초 뒤";
@@ -217,6 +267,50 @@ namespace
         EXPECT_TRUE(third.log);
         EXPECT_EQ(third.suppressed, 0u);
         EXPECT_EQ(_move.GetRejects(), 5u);
+    }
+
+    // 보정이 닿기 전 날아오던 이동은 기다리는 동안 조용히 버리고, 기다림이 지나도 다시 걷지 않으면 보정을 한 번 더 보낸다.
+    TEST_F(MoveRequestTest, RejectsWhileWaitingForTheCorrectionAreSilentUntilTheWaitEnds)
+    {
+        constexpr float nan = std::numeric_limits<float>::quiet_NaN();
+        ASSERT_FALSE(Send(nan, 0.0f, _t0));
+        for (const auto at : {_t0 + 10ms, _t0 + 500ms, _t0 + MoveComponent::kCorrectionWait - 1ms})
+        {
+            const auto result = Send(nan, 0.0f, at);
+            ASSERT_FALSE(result);
+            EXPECT_TRUE(result.error().silent);
+        }
+        EXPECT_EQ(_move.GetRejects(), 1u);
+
+        const auto again = Send(nan, 0.0f, _t0 + MoveComponent::kCorrectionWait);
+        ASSERT_FALSE(again);
+        EXPECT_FALSE(again.error().silent) << "보정이 닿지 않았을 수 있어 다시 보낸다";
+        EXPECT_EQ(_move.GetRejects(), 2u);
+    }
+
+    // 되돌림(같은 존 W2ZEnterZone -> Teleport): 기준 좌표는 묶인 좌표가 되고 예산은 존 이동 대기 중 쓴 만큼 줄어든 채 이어진다
+    // (새 존 입장은 새 MoveComponent 라 가득 -- ZoneFlowTest.FirstMoveAfterAHandoffIsMeasuredFromTheHead).
+    TEST_F(MoveRequestTest, TeleportResetsTheReferencePointButKeepsTheBudget)
+    {
+        const ZoneDef zone{Common::ZoneId{1}, -100.0f, 10.0f, -100.0f, 100.0f};
+        for (int32_t i = 1; i <= 40; ++i)   // 존 이동을 2초 기다리는 동안 경계(10)를 넘어 60 까지
+        {
+            _x += 1.5f;
+            ASSERT_TRUE(Send(_x, 0.0f, _t0 + i * 50ms));
+            (void)_move.ApplyRequestWithin(&zone);
+        }
+        const float budgetBefore = _move.GetBudgetForTest();
+
+        _move.Teleport(9.99f, 0.0f);   // World 가 대상 존을 못 찾아 경계 안으로 묶어 되돌렸다
+        EXPECT_FLOAT_EQ(_move.GetBudgetForTest(), budgetBefore) << "예산은 그대로";
+
+        const auto stale = Send(_x + 1.5f, 0.0f, _t0 + 2050ms);   // 넘었던 좌표에서 이어 간 이동(61.5: 묶인 좌표에서 51.5)
+        ASSERT_FALSE(stale);
+        EXPECT_EQ(stale.error().reason, EMoveReject::TooFast);
+        EXPECT_FLOAT_EQ(stale.error().correctTo.x, 9.99f) << "묶인 좌표로 보정";
+        EXPECT_FALSE(stale.error().silent);
+
+        EXPECT_TRUE(Send(9.99f - 1.5f, 0.0f, _t0 + 2100ms)) << "묶인 좌표에서 1.5";
     }
 
     TEST_F(MoveRequestTest, DeadIsNeitherCountedNorLogged)

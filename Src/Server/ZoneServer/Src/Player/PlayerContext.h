@@ -15,6 +15,9 @@ struct PlayerContext
     // 존 이동 중 요청을 World 로 되돌릴 때 쓰는 원본(BounceToWorld). 수신 버퍼를 가리켜 핸들러 밖으로 들고 나가면 안 된다.
     PacketId packetId;
     std::span<const byte> payload;
+
+    // LB 가 받은 시각(FromWorldStreamBody::receivedAt). 기본값이면 처리 시각을 쓴다(테스트가 처리기를 직접 부를 때).
+    std::chrono::steady_clock::time_point receivedAt{};
 };
 
 using PlayerPacketDispatcher = Core::PacketDispatcher<PacketId, PlayerContext>;

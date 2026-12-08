@@ -36,4 +36,14 @@ public sealed class MoveCorrectionTests
         Assert.AreEqual(0, corrections.Total);
         Assert.AreEqual(string.Empty, corrections.Describe());
     }
+
+    // 프레임이 2초 멈췄다 돌아와도 한 걸음은 0.1초치다(기사 30 x 2초 = 60 이면 서버 예산 상한 36 을 넘어 TooFast).
+    [TestMethod]
+    public void FrameHitchDoesNotBecomeOneLongStep()
+    {
+        Assert.AreEqual(MoveCorrection.MaxStepSeconds, MoveCorrection.ClampStepSeconds(2f));
+        Assert.AreEqual(1f / 60f, MoveCorrection.ClampStepSeconds(1f / 60f), "평소 프레임은 그대로");
+        Assert.AreEqual(0f, MoveCorrection.ClampStepSeconds(-1f));
+        Assert.IsTrue(30f * MoveCorrection.ClampStepSeconds(2f) < 30f * 1.2f * 1.0f, "서버 예산 상한(속도 x 1.2 x 1초) 안");
+    }
 }

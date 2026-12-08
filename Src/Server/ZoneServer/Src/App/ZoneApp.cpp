@@ -67,6 +67,9 @@ void ZoneApp::InitProducers()
     _unitTickPool = std::make_unique<Core::WorkerPool>(_config.unitTickThreadCount);
     _unitTickPool->Start("UnitTick");
 
+    auto limits = _config.limits;
+    limits.world = WorldBoundsOf(GetGameData().GetAll<ZoneDef>());
+
     _zones.reserve(zoneCount);
     for (size_t ordinal = 0; ordinal < zoneCount; ++ordinal)
     {
@@ -78,7 +81,7 @@ void ZoneApp::InitProducers()
         runtime.zone->SetFarMoveTicks(_config.farMoveTicks);
         runtime.zone->SetGhostEnabled(_config.ghostRoute != ZoneConfig::EGhostRoute::Off);
         runtime.zone->SetKillLootGrant(_config.killLootGrant);
-        runtime.zone->SetLimits(_config.limits);
+        runtime.zone->SetLimits(limits);
         runtime.zone->SetUnitTickPool(_unitTickPool.get());
         runtime.zone->Perf().SetEnabled(_config.perfInterval > std::chrono::milliseconds::zero());
 

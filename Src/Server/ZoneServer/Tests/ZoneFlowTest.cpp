@@ -142,7 +142,8 @@ namespace
 
         // 봉투의 접속 id 를 직접 고른다(같은 계정의 다른 접속을 흉내 낼 때).
         void FromWorldAs(const int64_t playerId, const uint64_t clientSessionId, const PacketId packetId,
-                         const std::vector<byte>& payload)
+                         const std::vector<byte>& payload,
+                         const std::chrono::steady_clock::time_point receivedAt = std::chrono::steady_clock::now())
         {
             Core::Message message{};
             message.msgType = static_cast<uint32_t>(EZoneMsg::FromWorldStream);
@@ -152,10 +153,18 @@ namespace
                 .clientSessionId = clientSessionId,
                 .playerId = Common::PlayerId{playerId},
                 .payload = payload,
+                .receivedAt = receivedAt,
             });
             // 입장 처리 중에도 팬아웃 훅이 Drain 을 부르므로(되돌아온 입장의 전체 시야) 처리 자체도 감싼다.
             ASSERT_NO_FATAL_FAILURE(_processor.OnMessage(message));
             ASSERT_NO_FATAL_FAILURE(Drain());
+        }
+
+        // LB 가 받은 시각을 직접 고른다(레인이 밀려 늦게 처리된 패킷을 흉내 낼 때).
+        template <typename TPacket>
+        void FromWorldReceivedAt(const int64_t playerId, const TPacket& packet, const std::chrono::steady_clock::time_point receivedAt)
+        {
+            ASSERT_NO_FATAL_FAILURE(FromWorldAs(playerId, ClientOf(playerId), TPacket::kPacketId, Common::ToBytes(packet), receivedAt));
         }
 
         template <typename TPacket>
@@ -187,10 +196,11 @@ namespace
         }
 
         // 틱 안의 팬아웃 훅도 Drain 을 부르므로 틱 자체도 감싼다.
-        void Tick()
+        void Tick() { ASSERT_NO_FATAL_FAILURE(TickAt(std::chrono::steady_clock::now())); }
+
+        void TickAt(const std::chrono::steady_clock::time_point now)
         {
-            ASSERT_NO_FATAL_FAILURE(
-                _zone->Tick(UnitTickContext{0, 0.05f, std::chrono::steady_clock::now(), _zone.get()}));
+            ASSERT_NO_FATAL_FAILURE(_zone->Tick(UnitTickContext{0, 0.05f, now, _zone.get()}));
             ASSERT_NO_FATAL_FAILURE(Drain());
         }
 
@@ -1343,18 +1353,17 @@ namespace
 
         constexpr float nan = std::numeric_limits<float>::quiet_NaN();
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{nan, 50.0f}}));
-        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{195.0f, 50.0f}}));   // 75: 상한(100) 안, 예산(36) 밖
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{nan, 50.0f}}));   // 보정이 닿기 전: 조용히 버린다
 
-        const auto corrections = EventsFor(1, PacketId::Z2CMoveCorrect);
-        ASSERT_EQ(corrections.size(), 2u);
+        auto corrections = EventsFor(1, PacketId::Z2CMoveCorrect);
+        ASSERT_EQ(corrections.size(), 1u);
         EXPECT_EQ(corrections[0].source, Event::ESource::ClientRelay) << "팬아웃이 아니라 그 사람 접속으로";
         const auto first = corrections[0].As<Common::Z2CMoveCorrect>();
         EXPECT_EQ(first.reason, Common::EMoveReject::NotFinite);
-        EXPECT_FLOAT_EQ(first.position.x, 120.0f) << "서버 좌표";
+        EXPECT_FLOAT_EQ(first.position.x, 120.0f) << "받아들인 마지막 요청 좌표(여기서는 입장 좌표)";
         EXPECT_FLOAT_EQ(first.position.y, 50.0f);
-        EXPECT_EQ(corrections[1].As<Common::Z2CMoveCorrect>().reason, Common::EMoveReject::TooFast);
         EXPECT_TRUE(EventsFor(2, PacketId::Z2CMoveCorrect).empty()) << "다른 사람은 받지 않는다";
-        EXPECT_EQ(Find(1)->Get<MoveComponent>()->GetRejects(), 2u);
+        EXPECT_EQ(Find(1)->Get<MoveComponent>()->GetRejects(), 1u);
 
         ASSERT_NO_FATAL_FAILURE(Tick());
         EXPECT_FLOAT_EQ(Find(1)->GetPosition().x, 120.0f) << "거절된 좌표로 가지 않는다";
@@ -1362,8 +1371,16 @@ namespace
         // 보정 좌표에서 다시 걷는 클라이언트는 바로 받는다(연속 거절 없음).
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{121.5f, 50.0f}}));
         ASSERT_NO_FATAL_FAILURE(Tick());
-        EXPECT_EQ(EventsFor(1, PacketId::Z2CMoveCorrect).size(), 2u);
+        EXPECT_EQ(EventsFor(1, PacketId::Z2CMoveCorrect).size(), 1u);
         EXPECT_FLOAT_EQ(Find(1)->GetPosition().x, 121.5f);
+
+        // 다시 걸어 기다림이 끝났으니 다음 거절은 새 사건이다.
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{196.5f, 50.0f}}));   // 75: 상한(100) 안, 예산(36) 밖
+        corrections = EventsFor(1, PacketId::Z2CMoveCorrect);
+        ASSERT_EQ(corrections.size(), 2u);
+        EXPECT_EQ(corrections[1].As<Common::Z2CMoveCorrect>().reason, Common::EMoveReject::TooFast);
+        EXPECT_FLOAT_EQ(corrections[1].As<Common::Z2CMoveCorrect>().position.x, 121.5f);
+        EXPECT_EQ(Find(1)->Get<MoveComponent>()->GetRejects(), 2u);
     }
 
     // 쓰러져 있을 때 온 이동은 예전처럼 조용히 버린다(쓰러지는 순간 날아오던 이동이라 세지도 보정하지도 않는다).
@@ -1400,6 +1417,116 @@ namespace
         const auto transfer = TickProcessor::ToZoneTransfer(_zone->GetZoneId(), *player, 201.0f, 50.0f);
         EXPECT_EQ(transfer.moveRejects, 6u);
         EXPECT_EQ(transfer.zoneId, _zone->GetZoneId());
+    }
+
+    // 0.05초마다 보낸 정상 걸음 60개(3초치)가 BASIC 레인이 밀려 한꺼번에 처리됐다. 예산은 처리 시각이 아니라 받은 시각으로 잰다.
+    TEST_F(ZoneFlowTest, MovesBunchedByALaneStallAreMeasuredByTheirReceiveTime)
+    {
+        using namespace std::chrono_literals;
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 105.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        _timeline.clear();
+
+        const auto receivedFrom = std::chrono::steady_clock::now() - 3s;
+        float x = 105.0f;
+        for (int32_t i = 1; i <= 60; ++i)
+        {
+            x += 1.5f;   // 기사 30 x 0.05초
+            ASSERT_NO_FATAL_FAILURE(FromWorldReceivedAt(1, Common::C2ZMove{.move = Common::Position{x, 50.0f}}, receivedFrom + i * 50ms));
+        }
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CMoveCorrect).empty());
+        EXPECT_EQ(Find(1)->Get<MoveComponent>()->GetRejects(), 0u);
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        EXPECT_FLOAT_EQ(Find(1)->GetPosition().x, x);
+    }
+
+    // 받아들인 이동이 틱에 확정되기 전에 쓰러지면 틱이 요청을 지워 서버 위치가 남는다. 부활 통지 좌표에서 다시 걷는 클라이언트는 거절되지 않는다.
+    TEST_F(ZoneFlowTest, MoveAfterRespawnIsMeasuredFromTheRespawnPosition)
+    {
+        using namespace std::chrono_literals;
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{150.0f, 50.0f}}));   // 30: 예산 36 안
+        const auto diedAt = std::chrono::steady_clock::now();
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(100'000, diedAt);
+        ASSERT_NO_FATAL_FAILURE(TickAt(diedAt));
+        ASSERT_FLOAT_EQ(player->GetPosition().x, 120.0f) << "확정 전에 쓰러져 요청이 지워졌다(전제)";
+
+        _timeline.clear();
+        const auto revivedAt = diedAt + std::chrono::milliseconds{Common::kPlayerRespawnMs} + 50ms;
+        ASSERT_NO_FATAL_FAILURE(TickAt(revivedAt));
+        ASSERT_FALSE(player->IsDead());
+        const auto respawn = EventsFor(1, PacketId::Z2CRespawnNotify);
+        ASSERT_EQ(respawn.size(), 1u);
+        EXPECT_FLOAT_EQ(respawn[0].As<Common::Z2CRespawnNotify>().position.x, 120.0f);
+
+        ASSERT_NO_FATAL_FAILURE(FromWorldReceivedAt(1, Common::C2ZMove{.move = Common::Position{110.0f, 50.0f}}, revivedAt + 50ms));   // 부활 좌표에서 10
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CMoveCorrect).empty()) << "받아들인 요청(150)에서 재면 40 이라 TooFast 다";
+        EXPECT_EQ(player->Get<MoveComponent>()->GetRejects(), 0u);
+    }
+
+    // 존 2(x 100~200, y 0~100)의 오른쪽 변(x 200)은 월드 끝이다. 그 너머로의 작은 걸음은 존 이동(되돌림 왕복)이 되지 않는다.
+    TEST_F(ZoneFlowTest, MoveOutsideTheWorldIsRejectedWithoutAZoneTransfer)
+    {
+        auto limits = _zone->GetLimits();
+        limits.world = WorldBoundsOf(GetGameData().GetAll<ZoneDef>());   // 받침의 존 표: 존 1 하나(0~200)
+        ASSERT_FLOAT_EQ(limits.world.xMax, 200.0f);
+        _zone->SetLimits(limits);
+
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 199.5f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 100.5f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        _timeline.clear();
+
+        for (int32_t i = 0; i < 3; ++i)
+        {
+            ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{200.5f, 50.0f}}));   // 거리 1
+            ASSERT_NO_FATAL_FAILURE(Tick());
+            EXPECT_TRUE(_zone->TakeCrossings().empty()) << "월드 밖은 존 이동이 아니다(받으면 World 가 되돌리는 왕복이 걸음마다 난다)";
+        }
+        EXPECT_FLOAT_EQ(Find(1)->GetPosition().x, 199.5f);
+        const auto corrections = EventsFor(1, PacketId::Z2CMoveCorrect);
+        ASSERT_EQ(corrections.size(), 1u) << "같은 사건(기다림 안)은 보정 한 번";
+        EXPECT_EQ(corrections[0].As<Common::Z2CMoveCorrect>().reason, Common::EMoveReject::OutOfWorld);
+        EXPECT_FLOAT_EQ(corrections[0].As<Common::Z2CMoveCorrect>().position.x, 199.5f);
+
+        // 존 경계(x 100)를 넘는 것은 월드 안이라 그대로 존 이동이다.
+        ASSERT_NO_FATAL_FAILURE(FromWorld(2, Common::C2ZMove{.move = Common::Position{99.5f, 50.0f}}));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        EXPECT_EQ(_zone->TakeCrossings().size(), 1u);
+        EXPECT_TRUE(EventsFor(2, PacketId::Z2CMoveCorrect).empty());
+    }
+
+    // 새 존 입장의 기준 좌표는 head(경계 밖 첫 요청)이고 예산은 첫 이동에서 가득 찬다. 클라이언트는 존 이동 동안 계속 걸었으므로
+    // 존 이동이 상한(기사 36 = 1.2초, 마법사 32.4 = 1.2초)보다 오래 걸리면 첫 이동이 TooFast 로 한 번 보정된다.
+    TEST_F(ZoneFlowTest, FirstMoveAfterAHandoffIsMeasuredFromTheHead)
+    {
+        struct Case
+        {
+            Common::ECharacterClass characterClass;
+            float cap;
+        };
+        for (const auto [index, c] : std::views::enumerate(std::array{Case{Common::ECharacterClass::Knight, 36.0f},
+                                                                      Case{Common::ECharacterClass::Mage, 32.4f}}))
+        {
+            const int64_t below = 10 + index * 2;
+            const int64_t above = below + 1;
+            ASSERT_NO_FATAL_FAILURE(Enter(below, 110.0f, 20.0f, 0, c.characterClass));
+            ASSERT_NO_FATAL_FAILURE(Enter(above, 110.0f, 60.0f, 0, c.characterClass));
+
+            ASSERT_NO_FATAL_FAILURE(FromWorld(below, Common::C2ZMove{.move = Common::Position{110.0f + c.cap - 0.1f, 20.0f}}));
+            EXPECT_TRUE(EventsFor(below, PacketId::Z2CMoveCorrect).empty()) << "상한 바로 아래";
+            EXPECT_EQ(Find(below)->Get<MoveComponent>()->GetRejects(), 0u);
+
+            ASSERT_NO_FATAL_FAILURE(FromWorld(above, Common::C2ZMove{.move = Common::Position{110.0f + c.cap + 0.1f, 60.0f}}));
+            const auto corrections = EventsFor(above, PacketId::Z2CMoveCorrect);
+            ASSERT_EQ(corrections.size(), 1u) << "상한 바로 위";
+            EXPECT_EQ(corrections[0].As<Common::Z2CMoveCorrect>().reason, Common::EMoveReject::TooFast);
+            EXPECT_FLOAT_EQ(corrections[0].As<Common::Z2CMoveCorrect>().position.x, 110.0f) << "head 로";
+        }
     }
 
     // 존 이동이 막혀 되돌아온 사람의 스냅샷은 패킷(World 캐시 사본)이 아니라 살아 있는 Player 의 값이다(World 에 아직 안 닿은 변경 포함).

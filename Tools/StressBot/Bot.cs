@@ -355,7 +355,8 @@ public sealed class Bot(int index, string name, Options options)
                     {
                         if (revived == myId_)
                         {
-                            hp_ = rhp;
+                            // 쓰러지기 직전 보낸 이동은 서버가 지웠을 수 있다: 서버는 다음 걸음을 이 좌표에서 잰다.
+                            (x_, y_, hp_) = (rx, ry, rhp);
                         }
                         else if (units_.TryGetValue(revived, out var unit))
                         {
