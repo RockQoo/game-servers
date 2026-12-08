@@ -10,7 +10,6 @@ namespace
     using ZoneId = Core::StrongId<struct ZoneIdTag, uint32_t>;
     using SlotId = Core::StrongId<struct SlotIdTag, int32_t, -1>;
 
-    // 타입을 나눈 의미가 컴파일 단계에서 지켜지는지: 다른 id·정수와 섞이지 않는다.
     static_assert(!std::is_convertible_v<int64_t, PlayerId>, "정수가 암묵적으로 id 가 되면 안 된다");
     static_assert(!std::is_convertible_v<PlayerId, int64_t>, "id 가 암묵적으로 정수가 되면 안 된다");
     static_assert(!std::is_assignable_v<PlayerId&, ZoneId>, "다른 종류 id 끼리 대입되면 안 된다");

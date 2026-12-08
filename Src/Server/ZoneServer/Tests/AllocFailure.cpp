@@ -3,7 +3,6 @@
 #include <cstdlib>
 #include <new>
 
-// 이 테스트 실행 파일의 전역 operator new/delete 를 바꾼다(표준이 허용하는 교체). 주입이 없으면 malloc/free 그대로다.
 // new[]·nothrow 판은 기본 구현이 이 operator new 를 부르므로 따로 두지 않는다. 정렬 판(align_val_t)은 손대지 않는다.
 namespace
 {

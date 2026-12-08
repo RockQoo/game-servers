@@ -9,7 +9,6 @@ namespace
     using Core::CoreException;
     using Core::ECoreErrorCode;
 
-    // 테스트마다 임시 폴더에 설정 파일 하나를 쓰고 끝나면 지운다.
     class ConfigFileTest : public ::testing::Test
     {
     protected:
@@ -98,7 +97,6 @@ namespace
         EXPECT_EQ(config.GetPort("port", 9), 2);
     }
 
-    // 0(끔) 또는 [최소, 최대]인 주기(12-07 리뷰 C1-11). 1 ~ 최소-1 과 최대 초과는 던지고, 키가 없으면 기본값.
     TEST_F(ConfigFileTest, MillisecondsOrOffAcceptsZeroOrTheRange)
     {
         using std::chrono::milliseconds;

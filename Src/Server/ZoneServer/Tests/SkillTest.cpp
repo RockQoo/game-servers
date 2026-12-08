@@ -16,7 +16,6 @@
 #include "Server/Core/Src/Base/CsvFile.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
-// 기술(Shared/Data/skills.csv): 표 읽기·검증, 모양(SkillArea) 경계값, 시전(시작·취소·끝날 때 판정), 투사체(날아간 뒤 판정), 보스 광역.
 // 경계 너머(고스트 이벤트·Outgoing)는 존 둘을 잇는 BoundaryCombatTest 에 있다.
 namespace
 {
@@ -42,7 +41,7 @@ namespace
 
     // ── 표 ─────────────────────────────────────────────────────────────
 
-    // 실제 Shared/Data/skills.csv 가 읽히고, 테스트가 쓰는 표(TestSupport::kTestSkillsCsv)와 수치가 같다.
+    // 테스트 표(TestSupport::kTestSkillsCsv)가 실제 skills.csv 와 어긋나지 않게 지킨다.
     TEST(SkillTableTest, RealSkillsCsvLoadsAndMatchesTheTestTable)
     {
         const auto path = std::filesystem::path(__FILE__).parent_path() / ".." / ".." / ".." / ".." / "Shared" / "Data" / "skills.csv";
@@ -75,7 +74,7 @@ namespace
         ASSERT_NE(slam, nullptr);
         EXPECT_EQ(slam->shape, ESkillShape::Circle);
         EXPECT_FALSE(slam->NeedsTarget()) << "자기 둘레 원은 대상이 없다";
-        // 반사 처치(파밍, Docs/farming.html): 자기 효과, 대상 없음, 범위 아님.
+        // 반사 처치(Docs/farming.html).
         const auto* const reflect = real.Find(SkillId{7});
         ASSERT_NE(reflect, nullptr);
         EXPECT_EQ(reflect->shape, ESkillShape::Self);
@@ -88,7 +87,6 @@ namespace
         EXPECT_TRUE(std::ranges::is_sorted(real.All(), {}, [](const SkillSpec& s) { return s.id.Value(); })) << "id 순서";
     }
 
-    // 틀린 줄은 파일:줄·열과 함께 던진다. 모양마다 맞는 열 조합만 받는다.
     TEST(SkillTableTest, BadRowsStopWithFileLineAndColumn)
     {
         const auto expectThrow = [](const std::string_view rows, const std::string_view expected)
@@ -119,7 +117,6 @@ namespace
         expectThrow("1,a,a,single,target,5,0,0,0,0,600,20,0,1\n1,b,b,single,target,5,0,0,0,0,600,20,0,1\n", "skills.csv:3 id id 1 가 겹친다");
     }
 
-    // 자기 효과(self, 반사 처치)는 effect·duration_ms 가 있어야 하고 대상·모양·피해·시전이 없다. 다른 모양은 effect 를 쓰지 않는다.
     // effect·duration_ms 열이 없는 표(옛 파일)는 전부 none·0 이다(위 BadRows 의 줄들).
     TEST(SkillTableTest, SelfEffectRowsNeedAnEffectAndADurationAndNothingElse)
     {
@@ -159,7 +156,7 @@ namespace
         expectThrow("1,a,a,single,target,5,0,0,0,0,600,20,0,1,none,1000\n", "skills.csv:2 effect 효과·duration_ms 는 self 모양만");
     }
 
-    // 닿는 곳(Reach) 상한 = kMaxPlayerAttackRange(시야 한 칸 - 고스트 여유 - 지연 여유). 원+대상은 사거리 + 반지름까지 닿는다.
+    // 상한 kMaxPlayerAttackRange = 시야 한 칸 - 고스트 여유 - 지연 여유: 넘으면 피격 통지가 시야 한 칸 밖 공격자에게 못 간다.
     TEST(SkillTableTest, ReachIsCappedSoHitNoticesStayInsideOneCell)
     {
         constexpr float kCap = Common::kMaxPlayerAttackRange;
@@ -177,7 +174,6 @@ namespace
         EXPECT_TRUE(ValidateSkill(tooFar).starts_with("range")) << "14.5 + 6.1 > 20.5";
     }
 
-    // 직선은 길이만이 아니라 끝 모서리(길이, 반폭)까지 닿는다(리뷰 R3). 폭이 큰 줄은 길이가 상한 안이어도 거절한다.
     TEST(SkillTableTest, LineReachIncludesItsHalfWidth)
     {
         const SkillSpec wide{.range = 20.0f, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .shape = ESkillShape::Line,
@@ -195,7 +191,7 @@ namespace
         EXPECT_TRUE(ValidateSkill(atCap).starts_with("range 닿는 곳"));
     }
 
-    // 한 대상 기술은 시전이 없다(리뷰 C1-03). 시전을 붙이면 끝날 때 대상을 다시 찾아 따라가게 되어 "조준은 시전 시작 때 고정"과 어긋난다.
+    // 한 대상 기술에 시전을 붙이면 끝날 때 대상을 다시 찾아 따라가게 되어 "조준은 시전 시작 때 고정"과 어긋난다.
     TEST(SkillTableTest, SingleTargetSkillHasNoCast)
     {
         const SkillSpec single{.range = 5.0f, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .castMs = 500, .maxTargets = 1};
@@ -219,7 +215,6 @@ namespace
         EXPECT_TRUE(area.Contains(Position{59.5f, 50.0f}, 1.5f)) << "여유만큼 넓다";
         EXPECT_FALSE(area.Contains(Position{59.5f + kEps, 50.0f}, 1.5f));
 
-        // 원+대상: 중심은 조준점이다.
         const SkillSpec atTarget{.range = 14.0f, .shape = ESkillShape::Circle, .origin = Common::ESkillOrigin::Target, .size = 6.0f};
         const auto aimed = SkillArea::For(atTarget, Position{0.0f, 0.0f}, Position{10.0f, 0.0f});
         EXPECT_TRUE(aimed.Contains(Position{16.0f, 0.0f}, 0.0f));
@@ -265,13 +260,12 @@ namespace
         EXPECT_TRUE(area.Contains(Position{0.0f, -0.5f}, 0.5f));
         EXPECT_FALSE(area.Contains(Position{2.0f + kEps, 5.0f}, 0.5f));
 
-        // 모서리는 둥글다(모서리에서 여유 안) -- 그래야 여유를 준 모양 전체가 시전자에서 Reach() + 여유 안이다(리뷰 R3).
+        // 모서리는 둥글다: 그래야 여유를 준 모양 전체가 시전자에서 Reach() + 여유 안이다.
         EXPECT_TRUE(area.Contains(Position{1.5f + 0.35f, 10.0f + 0.35f}, 0.5f)) << "모서리에서 0.49";
         EXPECT_FALSE(area.Contains(Position{2.0f, 10.5f}, 0.5f)) << "모서리에서 0.71";
     }
 
-    // 여유를 준 모양 안의 어느 점도 시전자에서 Reach() + 여유를 넘지 않는다 -- 범위 대상 찾기를 시전자 Near 로 끝내는 전제(리뷰 R1·R3).
-    // 원+대상은 조준점이 사거리(range) 안이어야 성립하므로 For 가 조준점을 사거리 안으로 당긴다.
+    // 범위 대상 찾기를 시전자 Near 로 끝내는 전제다. 원+대상은 For 가 조준점을 사거리 안으로 당겨야 성립한다.
     TEST(SkillAreaTest, EverythingInsideTheSlackedShapeIsWithinReachPlusSlack)
     {
         constexpr float kSlack = Common::kClientLagSlack + Common::kGhostRangeSlack;
@@ -279,7 +273,7 @@ namespace
         for (const auto id : {2, 3, 5, 6, 20})
         {
             const auto& spec = TestSupport::CsvSkill(SkillId{static_cast<uint8_t>(id)});
-            // 조준점은 사거리 + 지연 여유 끝(FindAim 이 받아 주는 가장 먼 곳).
+            // 조준점은 FindAim 이 받아 주는 가장 먼 곳(사거리 + 지연 여유).
             const auto area = SkillArea::For(spec, caster, Position{spec.range + Common::kClientLagSlack, 0.0f});
             const float limit = spec.Reach() + kSlack + kEps;
             for (int32_t degrees = 0; degrees < 360; degrees += 3)
@@ -293,7 +287,7 @@ namespace
 
     // ── 존 안의 시전·투사체 ──────────────────────────────────────────────
 
-    // 서 있기만 하는 몬스터(과녁). 곁의 사람을 쫓아가 때리면 위치·통지가 섞인다.
+    // 과녁: 곁의 사람을 쫓아가 때리면 위치·통지가 섞인다.
     [[nodiscard]] MonsterSpec DummySpec()
     {
         MonsterSpec spec = kMonsterSpec;
@@ -339,7 +333,7 @@ namespace
             return monster;
         }
 
-        // 격자에 편입(범위 대상 찾기는 시전자 Near 를 본다).
+        // 범위 대상 찾기는 시전자 Near(격자)를 보므로 먼저 편입한다.
         void Settle() { _zone.Tick(UnitTickContext{0, 0.05f, _start, &_zone}); }
 
         [[nodiscard]] static int32_t HpOf(const Unit& unit) { return unit.Get<CombatComponent>()->GetHp(); }
@@ -353,7 +347,7 @@ namespace
         std::function<void(const Common::Z2CSkillNotify&)> _onSkillNotify;   // 통지가 팬아웃되는 그 순간에 본다(큐 상태 확인)
     };
 
-    // 화염 폭발(원+대상, 시전 1000ms): 시전 시작을 둘레에 알리고, 끝날 때 **시전 시작 때의 조준점** 둘레를 판정한다.
+    // 끝날 때 판정 중심은 지금 대상 자리가 아니라 시전 시작 때의 조준점이다.
     TEST_F(SkillZoneTest, CastStartsWithANoticeAndLandsWhenItEnds)
     {
         const auto& flame = TestSupport::CsvSkill(SkillId{5});
@@ -396,7 +390,6 @@ namespace
         EXPECT_TRUE(_zone.Combat().RequestSkill(*mage, beside->GetUnitId(), flame, _start + 6000ms));
     }
 
-    // 시전 중 움직이면(kCastMoveTolerance 넘게) 취소: 취소를 알리고 판정하지 않는다. 쿨다운은 돌려주지 않는다.
     TEST_F(SkillZoneTest, MovingCancelsTheCast)
     {
         const auto& thrust = TestSupport::CsvSkill(SkillId{3});   // 직선, 시전 500ms
@@ -428,7 +421,6 @@ namespace
         EXPECT_EQ(stats.fired, 0u);
     }
 
-    // 시전자가 쓰러지면 취소.
     TEST_F(SkillZoneTest, DyingCancelsTheCast)
     {
         const auto mage = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
@@ -443,7 +435,6 @@ namespace
         EXPECT_EQ(_notifies.back().phase, ESkillPhase::CastCancel);
     }
 
-    // 직선(번개 창): 시전 끝에 직선 안 대상을 시전자에서 가까운 것부터 max_targets 까지, 몬스터만 맞힌다.
     TEST_F(SkillZoneTest, LineHitsMonstersAlongItUpToMaxTargets)
     {
         auto lance = TestSupport::CsvSkill(SkillId{6});
@@ -467,7 +458,6 @@ namespace
         EXPECT_EQ(HpOf(*ally), TestSupport::kTestClassSpec.maxHp) << "플레이어 기술은 플레이어를 맞히지 않는다";
     }
 
-    // 마력탄(투사체, 초당 40): 출발을 알리고 거리 / 속도 뒤에 판정한다. 날아가는 중 쏜 사람이 쓰러져도 닿는다.
     TEST_F(SkillZoneTest, ProjectileLaunchesThenHitsAfterItsFlightTime)
     {
         const auto& bolt = TestSupport::CsvSkill(SkillId{4});
@@ -489,8 +479,7 @@ namespace
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - bolt.damage) << "쏜 사람이 쓰러져도 이미 떠난 투사체는 닿는다";
     }
 
-    // 보스 광역(boss_slam, 시전 1000ms, 쿨다운 6000ms -- 사용자 결정 #7·#10): 광폭화한 보스가 시전을 시작하고, 시전 중엔 서서 기다리고,
-    // 끝날 때 둘레 사람을 맞힌다. 쿨다운 동안은 다시 시전하지 않고 평소 공격을 한다.
+    // 보스는 광폭화(HP 절반 이하) 뒤에만 광역을 쓰므로 먼저 HP 를 깎는다.
     TEST_F(SkillZoneTest, BossCastsTheSlamThenBitesWhileItCoolsDown)
     {
         MonsterSpec boss = kMonsterSpec;
@@ -525,9 +514,8 @@ namespace
         EXPECT_LT(HpOf(*player), TestSupport::kTestClassSpec.maxHp - boss.areaSkill.damage) << "그사이 평소 공격";
     }
 
-    // 시전 시작 통지는 시전이 큐에 들어가기 **전에** 나간다(리뷰 C1-01). 큐에 먼저 넣으면, 통지를 보내기 전 그 틈에 TICK 레인의
-    // Resolve 가 시전을 꺼내 취소할 수 있어 BROADCAST 레인에 CastCancel 이 CastStart 보다 먼저 쌓인다. 통지가 팬아웃되는 순간
-    // 큐가 비어 있으면 그 틈이 없다(시전은 큐에 들어가기 전엔 취소될 수 없다). 투사체 출발(Launch)과 적중 큐도 같다.
+    // 막는 경합: 큐에 먼저 넣으면 통지 전 틈에 TICK 의 Resolve 가 꺼내 취소해 CastCancel 이 CastStart 보다 먼저 쌓인다.
+    // 통지가 팬아웃되는 순간 큐가 비어 있으면 그 틈이 없다. 투사체 출발(Launch)과 적중 큐도 같다.
     TEST_F(SkillZoneTest, StartAndLaunchNoticesGoOutBeforeTheQueueCanSeeThem)
     {
         const auto mage = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
@@ -551,7 +539,7 @@ namespace
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 1u) << "통지 뒤엔 큐에 들어갔다";
     }
 
-    // 시전 없는 범위 기술은 맞힐 대상이 없어도 쓰는 순간 쿨다운을 쓴다(시전 기술과 같은 규칙 -- 리뷰 C1-03 확인).
+    // 시전 기술과 같은 규칙이다.
     TEST_F(SkillZoneTest, InstantAreaSkillUsesItsCooldownEvenWithNobodyAround)
     {
         auto instant = TestSupport::CsvSkill(SkillId{20});   // 자기 둘레 원 8
@@ -567,8 +555,7 @@ namespace
         EXPECT_TRUE(_notifies.empty()) << "시전이 없으니 시전 통지도 없다";
     }
 
-    // 존 이동 중인 시전자의 시전은 취소하고 시전 중 표시를 푼다(리뷰 C1-04). 존 이동이 되돌아와 같은 Player 객체가 남아도
-    // 다른 기술이 Casting 으로 막히지 않는다.
+    // 존 이동이 되돌아와 같은 Player 객체가 남는 경우: 표시가 남으면 다른 기술이 Casting 으로 막힌다.
     TEST_F(SkillZoneTest, ZoneCrossingCancelsTheCastAndClearsTheCastingMark)
     {
         const auto mage = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
@@ -593,7 +580,7 @@ namespace
         EXPECT_EQ(stats.fired, 0u);
     }
 
-    // 컨테이너에서 빠진 시전자(접속 종료·존 이동 완료)의 시전은 판정 없이 버린다. 둘레가 없어 취소 통지도 없다(리뷰 C1-04).
+    // 둘레가 없어 취소 통지도 없다.
     TEST_F(SkillZoneTest, CasterWhoLeftTheZoneHasTheCastDroppedSilently)
     {
         const auto mage = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
@@ -612,7 +599,6 @@ namespace
         EXPECT_EQ(stats.fired, 0u);
     }
 
-    // 시전 중 같은 id 의 다른 객체로 바뀌면(나갔다가 같은 id 로 다시 들어옴) 이전 시전은 새 객체로 이어지지 않는다(리뷰 R2).
     TEST_F(SkillZoneTest, CastDoesNotCarryOverToANewObjectWithTheSameId)
     {
         const auto& flame = TestSupport::CsvSkill(SkillId{5});
@@ -633,7 +619,6 @@ namespace
         EXPECT_EQ(stats.fired, 0u);
     }
 
-    // 새 객체가 같은 기술을 시전하는 중이면, 이전 시전을 버릴 때 새 시전의 "시전 중" 표시를 건드리지 않는다(리뷰 R2).
     TEST_F(SkillZoneTest, OldCastDoesNotEndTheNewObjectsCastOfTheSameSkill)
     {
         const auto& flame = TestSupport::CsvSkill(SkillId{5});
@@ -655,8 +640,7 @@ namespace
         EXPECT_FALSE(IsCasting(*again));
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - flame.damage) << "새 시전은 한 번 맞는다";
     }
-    // 한 대상 기술에 cast_ms 가 있어도(SkillTable::Validate 를 거치지 않은 SkillSpec) 시전 중 표시가 영영 남지 않는다(리뷰 C1-03).
-    // 한 대상 기술은 시전 길이 없어 아무도 EndCast 하지 않으므로, 시전 중 표시는 범위 기술만 켠다.
+    // Validate 를 거치지 않은 SkillSpec. 한 대상 기술은 시전 길이 없어 아무도 EndCast 하지 않으므로 시전 중 표시는 범위 기술만 켠다.
     TEST_F(SkillZoneTest, SingleTargetSkillWithCastMsNeverLeavesTheCasterCasting)
     {
         const SkillSpec castSingle{.range = 5.0f, .cooldownMs = 600, .damage = 1, .id = SkillId{1}, .castMs = 500, .maxTargets = 1};
@@ -672,8 +656,7 @@ namespace
             << "다른 기술이 Casting 으로 막히면 안 된다";
     }
 
-    // Resolve 의 시전 처리 중 예외가 나도(통지·대상 찾기의 할당) 이미 쏜 시전을 다음 틱에 다시 쏘지 않는다(리뷰 C1-04).
-    // 시전 큐 [화염 폭발(쏨), 관통 찌르기(움직여 취소 -- 그 통지에서 던짐)].
+    // 예외는 통지·대상 찾기의 할당 실패를 흉내 낸다. 시전 큐 [화염 폭발(쏨), 관통 찌르기(움직여 취소 -- 그 통지에서 던짐)].
     TEST_F(SkillZoneTest, ExceptionWhileResolvingCastsDoesNotFireACastTwice)
     {
         const auto& flame = TestSupport::CsvSkill(SkillId{5});
@@ -704,12 +687,11 @@ namespace
             _zone.Combat().Resolve(_start + at);
         }
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - flame.damage) << "쏜 시전이 남아 다시 쏘면 두 번 맞는다";
-        EXPECT_FALSE(IsCasting(*mage)) << "다른 시전자의 시전 중 표시도 남지 않는다(리뷰 C1-03)";
+        EXPECT_FALSE(IsCasting(*mage)) << "다른 시전자의 시전 중 표시도 남지 않는다";
         EXPECT_FALSE(IsCasting(*knight));
     }
 
-    // 시전 처리 중 예외가 나도 아직 끝나지 않은 시전(예외 앞에서 "아직 시전 중"이던 것, 예외 뒤라 처리하지 못한 것)은 사라지지 않고
-    // 제때 쏜다 -- 버리면 그 시전자의 시전 중 표시를 풀 곳이 없어 영영 Casting 으로 거절된다(리뷰 C1-01·R1).
+    // 아직 안 끝난 시전을 버리면 그 시전자의 시전 중 표시를 풀 곳이 없어 영영 Casting 으로 거절된다.
     // 시전 큐 [화염 폭발 A(아직 시전 중), 관통 찌르기 B(움직여 취소 -- 그 통지에서 던짐), 화염 폭발 C(처리 전)].
     TEST_F(SkillZoneTest, ExceptionWhileResolvingCastsKeepsTheUnfinishedCasts)
     {

@@ -15,8 +15,7 @@
 #include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
-// 전투. HP 계산은 CombatComponent 만으로, 두 단계(판정 -> 적용)와 규칙(사거리·쿨다운·생존·자기 자신)은 실제 Zone 과
-// 플레이어가 보내는 패킷 바이트로 본다. 통지는 BROADCAST 레인이 없어(테스트) 나가지 않는다.
+// 전제: BROADCAST 레인이 없어 통지는 나가지 않는다(받는 사람을 보려면 SetFanoutObserverForTest).
 namespace
 {
     using TestSupport::kTestClassSpec;
@@ -46,7 +45,6 @@ namespace
 
     TEST(CombatComponentTest, ConcurrentHitsThroughTheLockKillExactlyOnce)
     {
-        // 칸의 쓰기 잠금으로 여러 스레드가 같은 대상을 때린다. 깎인 양의 합이 최대 HP 와 같고, 죽인 공격은 하나뿐이어야 한다.
         constexpr int32_t kMaxHp = 10'000;
         Core::RwLocked<CombatComponent> combat(kMaxHp, std::nullopt);
         std::atomic<int32_t> totalDamage{0};
@@ -110,14 +108,13 @@ namespace
             return monster;
         }
 
-        // 1단계만.
         [[nodiscard]] std::expected<PendingHit, EAttackReject>
         Request(Unit& attacker, const UnitId target, const Common::SkillId skill, const Clock::time_point now)
         {
             return _zone.Combat().Request(attacker, target, skill, TestSupport::TestSkillSpec(skill), now);
         }
 
-        // 1단계 + 같은 시각의 2단계. 지연 없는 기술은 바로 들어간다.
+        // 같은 시각에 Resolve 까지: 지연 없는 기술만 바로 들어간다.
         [[nodiscard]] std::expected<PendingHit, EAttackReject>
         Attack(Unit& attacker, const UnitId target, const Common::SkillId skill, const Clock::time_point now)
         {
@@ -149,7 +146,7 @@ namespace
         EXPECT_EQ(monster->Get<MonsterAiComponent>()->GetTarget(), UnitId{}) << "어그로는 다음 틱에 AI 가 받아 간다";
     }
 
-    // 투사체는 거리 / 속도 뒤에 맞는다: 2 떨어진 대상, 초당 4 -> 500ms.
+    // 2 떨어진 대상, 초당 4 -> 500ms 뒤.
     TEST_F(AttackTest, ProjectileHitWaitsForItsTravelTime)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -166,7 +163,6 @@ namespace
 
     TEST_F(AttackTest, ResolveRechecksTheTarget)
     {
-        // 판정과 적용 사이에 대상이 떠났거나 이미 죽었다.
         const auto first = AddPlayer(1, 10.0f, 10.0f);
         const auto second = AddPlayer(2, 10.0f, 12.0f);
         const auto monster = AddMonster(100, 12.0f, 10.0f);
@@ -234,7 +230,6 @@ namespace
 
     TEST_F(AttackTest, PacketWithUnknownSkillIsRejectedBeforeAnyRule)
     {
-        // 클라이언트가 보내는 것과 같은 바이트를 같은 디스패처로 넣는다.
         PlayerPacketDispatcher dispatcher;
         CombatComponent::RegisterHandlers(dispatcher);
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -256,8 +251,7 @@ namespace
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp - kTestClassSpec.BasicAttack().damage);
     }
 
-    // 직업마다 쓰는 기술과 수치가 다르다: 그 직업 기술(classes.csv 의 skills)만 받고 다른 기술은 UnknownSkill 로 거절한다.
-    // 클라이언트와 같은 바이트(C2ZAttack)를 같은 디스패처로 넣고, 거절은 그 사람에게 가는 Z2CAttackRejected 대신 예약 수로 본다.
+    // 거절은 Z2CAttackRejected 대신 판정 대기 수(GetPendingCount)로 본다.
     TEST_F(AttackTest, EachClassAttacksOnlyWithItsOwnSkillsAndItsNumbers)
     {
         PlayerPacketDispatcher dispatcher;
@@ -301,7 +295,6 @@ namespace
 
     TEST_F(AttackTest, MonsterFindsANearbyPlayerThroughTheGridAndBitesOnItsTick)
     {
-        // AI -> 존 어댑터 -> 격자(대상 찾기) -> 판정 -> 같은 틱의 적용까지 실제로 잇는다.
         const auto player = AddPlayer(1, 53.0f, 50.0f);
         const auto monster = AddMonster(100, 50.0f, 50.0f);   // 3 떨어짐: 어그로·사거리 안
         const auto ai = [&] { return monster->Get<MonsterAiComponent>().RLock(); };
@@ -337,7 +330,6 @@ namespace
         EXPECT_EQ(ai->GetLastActivity(), EMonsterActivity::Chase);
     }
 
-    // 리뷰 C1-01: 같은 틱에 맞기도 하고 동료의 부름도 받으면, 부름이 자기를 때린 사람을 덮지 않는다(맞은 쪽이 먼저).
     TEST_F(AttackTest, BeingHitWinsOverAPackCallInTheSameTick)
     {
         const auto attacker = AddPlayer(1, 50.0f, 50.0f);
@@ -354,7 +346,7 @@ namespace
         EXPECT_EQ(monster->Get<MonsterAiComponent>().RLock()->GetTarget(), attacker->GetUnitId());
     }
 
-    // 리뷰 C1-02: 부름은 한 단계만. 부름을 받고 쫓기 시작한 몬스터는 다시 부르지 않는다(반경을 넘어 줄줄이 퍼지지 않게).
+    // 부름을 받은 몬스터가 다시 부르면 반경을 넘어 줄줄이 퍼진다.
     TEST_F(AttackTest, PackCallReachesOnlyOneHop)
     {
         auto pack = kMonsterSpec;
@@ -382,8 +374,7 @@ namespace
         EXPECT_FALSE(targetOf(*third).IsValid()) << "부름을 받은 둘째는 다시 부르지 않는다";
     }
 
-    // 리뷰 C1-07: 보스 광역 공격은 독립 기술(skills.csv boss_slam, 기본값 MonsterSpec::areaSkill -- 시전 없음)이라 자기 쿨다운 칸을 쓴다.
-    // 보스의 평소 공격(몬스터 기본 공격 칸)과 쿨다운이 섞이지 않는다.
+    // 광역은 독립 기술이라 자기 쿨다운 칸을 쓴다: 평소 공격(몬스터 기본 공격 칸)과 쿨다운이 섞이지 않는다.
     TEST_F(AttackTest, EnragedBossSlamsThenBitesOnItsOwnCooldown)
     {
         auto boss = kMonsterSpec;
@@ -405,7 +396,6 @@ namespace
         EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - boss.areaSkill.damage - boss.bite.damage * 3 / 2);
     }
 
-    // 리뷰 C1-06: 광역 판정(RequestArea). 쿨다운 한 번에 반경 안 산 대상마다 적중 하나, 자기·죽은 대상·반경 밖은 빠진다.
     TEST_F(AttackTest, AreaAttackHitsEveryoneInsideOnceAndSharesOneCooldown)
     {
         const auto monster = AddMonster(100, 50.0f, 50.0f);
@@ -429,7 +419,7 @@ namespace
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp) << "자기는 맞지 않는다";
     }
 
-    // 리뷰 C1-06: 맞힐 대상이 없으면 쿨다운을 쓰지 않는다(보스는 광역을 건너뛰고 평소 공격으로 간다).
+    // 대상이 없으면 쿨다운을 쓰지 않는다(UseIfHit). 보스 광역은 이 길이 아니라 AttackArea 가 대상 수를 먼저 본다.
     TEST_F(AttackTest, AreaAttackWithNobodyInsideKeepsTheCooldown)
     {
         const auto monster = AddMonster(100, 50.0f, 50.0f);
@@ -444,7 +434,6 @@ namespace
         EXPECT_EQ(_zone.Combat().RequestArea(*monster, insideOnly, TestSupport::kRangedSkill, area, now + 1ms), 1) << "쿨다운이 남아 있지 않다";
     }
 
-    // 리뷰 C1-06: 동료 부르기는 같은 종류(monsters.csv id)에게만 간다.
     TEST_F(AttackTest, PackCallReachesOnlyTheSameKind)
     {
         auto pack = kMonsterSpec;
@@ -474,7 +463,6 @@ namespace
         EXPECT_FALSE(targetOf(*other).IsValid()) << "다른 종류는 부르지 않는다";
     }
 
-    // 피격은 Near(3x3)에만, 죽인 한 방은 Far(5x5 테두리)까지 간다.
     TEST_F(AttackTest, FarObserversSeeOnlyTheKillingHit)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);   // 칸 (0,0)
@@ -586,7 +574,6 @@ namespace
         EXPECT_EQ(spawner.GetDespawnedTotal(), 1u);
     }
 
-    // 리뷰 C1-07: 몰이 스폰 자리(spawns.csv respawn_ms)는 그 자리만 기본(5초) 대신 자기 값으로 다시 선다. 같은 존의 기본 자리는 그대로 5초.
     TEST_F(AttackTest, SlotWithItsOwnRespawnComesBackOnItsOwnTimeAndOthersKeepTheDefault)
     {
         _zone.SpawnMonsterAt(kMonsterSpec, Common::Position{20.0f, 20.0f}, std::chrono::milliseconds{1000});   // 자리 0: 1초
@@ -640,7 +627,6 @@ namespace
         EXPECT_FALSE(_zone.Aoi()->Contains(player->GetUnitId())) << "나간 틱에 격자에서도 빠진다";
     }
 
-    // 서로 죽이는 공격이 같은 틱에 판정되면, 먼저 적용된 쪽이 상대를 죽이고 죽은 쪽의 적중은 버린다(리뷰 C1-06).
     TEST_F(AttackTest, HitFromAnAttackerKilledEarlierInTheSameResolveIsDropped)
     {
         const auto first = AddPlayer(1, 10.0f, 10.0f);
@@ -656,7 +642,6 @@ namespace
         EXPECT_FALSE(first->IsDead()) << "먼저 죽은 공격자의 적중은 들어가지 않는다";
     }
 
-    // 이동 요청을 기록한 뒤 틱 전에 죽으면 그 요청은 적용되지 않고, 부활 뒤에도 남지 않는다(리뷰 R05).
     TEST_F(AttackTest, MoveRequestedBeforeDeathIsNotAppliedAfterIt)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);

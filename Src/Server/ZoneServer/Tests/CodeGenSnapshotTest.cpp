@@ -13,10 +13,8 @@
 #include "App/ZoneDef.h"
 #include "Zone/AoiGrid.h"
 
-// CodeGen(Shared/Schema/*.yml → Src/Server/Common/Gen) 1단계에서 손 정의를 생성물로 바꿀 때 **값이 하나도 달라지지 않았는지** 컴파일 때 본다.
-// 아래 값은 생성 전 손 헤더(PacketId.h·ErrorCode.h·TaskKind.h·CurrencyType.h·CharacterClass.h·Combat.h·ContentLimit.h)에서 옮겨 적은 것이다.
-// yml 을 고쳐 값·밑 타입이 바뀌면 와이어·DB 에 실린 옛 값과 어긋나므로 빌드가 멈춘다(일부러 바꾼 것이면 여기도 같이 고친다).
-// 클라이언트 쪽 같은 검사는 Tools/ClientTests 의 CodeGenSnapshotTests.cs.
+// 아래 값은 CodeGen 전 손 헤더에서 옮겨 적은 것이다. yml 을 고쳐 값·밑 타입이 바뀌면 와이어·DB 에 실린 옛 값과 어긋나므로
+// 빌드가 멈춘다(일부러 바꾼 것이면 여기도 같이 고친다). C# 쪽은 ClientTests CodeGenSnapshotTests.cs.
 namespace
 {
     template <typename TEnum, typename TUnderlying>
@@ -39,7 +37,6 @@ namespace
     template <typename TEnum>
     constexpr auto U(const TEnum value) noexcept { return std::to_underlying(value); }
 
-    // PacketId(전역 노출 그대로)
     static_assert(U(PacketId::C2ZEcho) == 1 && U(PacketId::C2ZChat) == 2 && U(PacketId::C2ZMove) == 3 && U(PacketId::C2ZMailAdd) == 4);
     static_assert(U(PacketId::C2ZMailDel) == 5 && U(PacketId::C2ZMailBuy) == 6 && U(PacketId::C2ZAttack) == 7 && U(PacketId::C2ZPickup) == 8);
     static_assert(U(PacketId::Z2CEcho) == 1001 && U(PacketId::Z2CChatNotify) == 1002 && U(PacketId::Z2CMoveNotify) == 1003);
@@ -56,7 +53,6 @@ namespace
     static_assert(U(PacketId::Z2WUnitOfWorkStream) == 7004 && U(PacketId::Z2WLeaveZoneDone) == 7005 && U(PacketId::Z2WPlayerStream) == 7007);
     static_assert(U(PacketId::Z2WGhostSync) == 7008);
 
-    // EErrorCode(전역 노출 그대로)
     static_assert(U(EErrorCode::Success) == 0 && U(EErrorCode::InvalidPayload) == 1 && U(EErrorCode::RequestAborted) == 2
                   && U(EErrorCode::TaskWriteFailed) == 3);
     static_assert(U(EErrorCode::MailNotFound) == 100 && U(EErrorCode::MailAlreadyExists) == 101);
@@ -71,18 +67,15 @@ namespace
     static_assert(U(EErrorCode::ZoneTransferInProgress) == 503 && U(EErrorCode::LootPickerDead) == 504);
     static_assert(U(EErrorCode::InvalidExpAmount) == 600);
 
-    // ETaskType
     using Common::ETaskType;
     static_assert(U(ETaskType::None) == 0 && U(ETaskType::MailAdd) == 0x0101 && U(ETaskType::MailDel) == 0x0102);
     static_assert(U(ETaskType::CurrencyUpdate) == 0x0201 && U(ETaskType::ItemAdd) == 0x0301 && U(ETaskType::ItemCount) == 0x0302);
     static_assert(U(ETaskType::LevelUpdate) == 0x0401);
 
-    // 콘텐츠 값 목록(전역 노출 그대로)
     static_assert(U(ECurrencyType::None) == 0 && U(ECurrencyType::Gold) == 1);
     static_assert(U(EItemType::None) == 0 && U(EItemType::Feather) == 1 && U(EItemType::Fur) == 2 && U(EItemType::Claw) == 3);
     static_assert(U(Common::ECharacterClass::None) == 0 && U(Common::ECharacterClass::Knight) == 1 && U(Common::ECharacterClass::Mage) == 2);
 
-    // 전투
     using namespace Common;
     static_assert(U(EUnitKind::Player) == 0 && U(EUnitKind::Monster) == 1 && U(EUnitKind::Loot) == 2);
     static_assert(U(ESkillShape::Single) == 0 && U(ESkillShape::Circle) == 1 && U(ESkillShape::Fan) == 2 && U(ESkillShape::Line) == 3 && U(ESkillShape::Self) == 4);
@@ -92,7 +85,6 @@ namespace
     static_assert(U(EAttackReject::TargetDead) == 4 && U(EAttackReject::OutOfRange) == 5 && U(EAttackReject::Cooldown) == 6 && U(EAttackReject::Casting) == 7);
     static_assert(U(ESkillPhase::CastStart) == 0 && U(ESkillPhase::CastCancel) == 1 && U(ESkillPhase::Launch) == 2 && U(ESkillPhase::EffectStart) == 3);
 
-    // 상수: 값과 타입
     static_assert(std::is_same_v<decltype(kMaxChatBytes), const size_t> && kMaxChatBytes == 256);
     static_assert(std::is_same_v<decltype(kMaxBagSlots), const size_t> && kMaxBagSlots == 20);
     static_assert(std::is_same_v<decltype(kMaxClassSkills), const size_t> && kMaxClassSkills == 4);

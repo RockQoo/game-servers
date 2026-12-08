@@ -36,7 +36,7 @@ namespace
         EXPECT_EQ(account.RLock()->items.size(), 1u);
     }
 
-    // 같은 스레드에서 읽기 안에서 다시 읽기: 재귀 가드가 두 번째 잠금을 건너뛴다(shared_mutex 재진입은 UB).
+    // 재귀 가드가 두 번째 잠금을 건너뛴다(shared_mutex 재진입은 UB).
     TEST(RwLockedTest, NestedReadOnSameThreadDoesNotDeadlock)
     {
         const RwLocked<Account> account;
@@ -45,7 +45,7 @@ namespace
         EXPECT_EQ(outer->gold, inner->gold);
     }
 
-    // 쓰기 안에서 읽기와 쓰기(같은 객체): 이미 독점으로 잡았으므로 둘 다 건너뛴다.
+    // 이미 독점으로 잡았으므로 재귀 가드가 둘 다 건너뛴다.
     TEST(RwLockedTest, ReadAndWriteInsideWriteOnSameThreadDoNotDeadlock)
     {
         RwLocked<Account> account;
@@ -85,7 +85,6 @@ namespace
         EXPECT_EQ(second->gold, 12);
     }
 
-    // 여러 스레드가 동시에 쓰기를 해도 증가가 하나도 사라지지 않는다.
     TEST(RwLockedTest, ConcurrentWritersDoNotLoseUpdates)
     {
         constexpr int32_t kThreads = 8;
@@ -111,7 +110,6 @@ namespace
         EXPECT_EQ(account->gold, int64_t{kThreads} * kPerThread);
     }
 
-    // 읽기끼리는 서로 막지 않는다: 한 스레드가 읽기를 쥔 동안 다른 스레드도 읽기를 잡을 수 있다.
     TEST(RwLockedTest, ReadersDoNotBlockEachOther)
     {
         const RwLocked<Account> account;
@@ -127,7 +125,6 @@ namespace
         EXPECT_TRUE(otherEntered);
     }
 
-    // 쓰기는 읽기가 다 풀릴 때까지 기다린다.
     TEST(RwLockedTest, WriterWaitsForReader)
     {
         RwLocked<Account> account;
@@ -165,10 +162,9 @@ namespace
         EXPECT_EQ(account->gold, 1);
     }
 
-    // ── 한 식 안의 잠금 두 개 ──
-    // 잠금 프록시는 임시 객체라 식이 끝날 때까지 산다. C++17 부터 함수 호출은 "어느 함수인가"(a.RLock()->Plus)를 인자보다
-    // 먼저 계산하므로, a.RLock()->Plus(b.WLock()->Get()) 은 a 를 쥔 채 b 를 잠근다. 두 스레드가 반대 방향으로 쓰면 교착이다.
-    // 교착은 풀 수 없으므로 자식 프로세스(death test)에서 돌리고, 감시가 시간 안에 안 끝나면 kDeadlocked 로 끝낸다.
+    // 한 식 안의 잠금 두 개: 프록시는 임시 객체라 식 끝까지 살고, C++17 부터 "어느 함수인가"(a.RLock()->Plus)를 인자보다
+    // 먼저 계산하므로 a.RLock()->Plus(b.WLock()->Get()) 은 a 를 쥔 채 b 를 잠근다. 두 스레드가 반대 방향이면 교착이다.
+    // 교착은 풀 수 없어 death test 자식에서 돌리고 시간 안에 안 끝나면 kDeadlocked 로 끝낸다. 자세히: Docs/rwlock-read-deadlock.html
     struct Box
     {
         int64_t value{1};
@@ -179,7 +175,7 @@ namespace
 
     constexpr int kDeadlocked = 42;
 
-    // 두 스레드가 body(자기 쪽, 상대 쪽, 만남)를 돌린다. 2초 안에 둘 다 끝나면 0, 아니면 kDeadlocked 로 프로세스를 끝낸다.
+    // body(자기 쪽, 상대 쪽, 만남)를 두 스레드가 반대 방향으로 돌린다. 2초 안에 둘 다 끝나면 0, 아니면 kDeadlocked.
     template <typename TBody>
     [[noreturn]] void RunCrossedAndExit(TBody body)
     {
@@ -198,7 +194,7 @@ namespace
         std::_Exit(done->load() == 2 ? 0 : kDeadlocked);
     }
 
-    // 사용자가 짚은 모양: 읽기 프록시의 인자 안에서 쓰기 프록시. 둘 다 자기 쪽을 쥔 채 만난 뒤 상대 쪽 쓰기를 기다린다.
+    // 둘 다 자기 쪽 읽기를 쥔 채 만난 뒤 상대 쪽 쓰기를 기다린다.
     TEST(RwLockedDeathTest, ReadAndWriteProxiesInOneExpressionDeadlockAcrossTwoThreads)
     {
         GTEST_FLAG_SET(death_test_style, "threadsafe");
@@ -220,9 +216,8 @@ namespace
                     ::testing::ExitedWithCode(kDeadlocked), "");
     }
 
-    // 만나는 시점을 맞추지 않아도 걸린다: 같은 식을 그냥 되풀이만 해도 2초 안에 교착한다(2026-12-05 --gtest_repeat=10 으로 10번 중 10번).
-    // 위 두 테스트의 barrier 는 타이밍을 고정해 매번 확실히 재현하려는 것이지, 교착의 조건이 아니다.
-    // **이 테스트만 타이밍에 기댄다** -- 두 스레드가 겹치지 않는 기계에서는 교착이 안 나 실패할 수 있다(그때는 "재현 못 함"이지 "안전함"이 아니다).
+    // barrier 없이 되풀이만 해도 교착한다(위 barrier 는 재현을 확실히 하려는 것이지 교착의 조건이 아니다).
+    // 이 테스트만 타이밍에 기댄다: 두 스레드가 겹치지 않는 기계에서는 실패할 수 있다("재현 못 함"이지 "안전함"이 아니다).
     TEST(RwLockedDeathTest, ReadAndWriteProxiesInOneExpressionDeadlockEvenWithoutMeeting)
     {
         GTEST_FLAG_SET(death_test_style, "threadsafe");

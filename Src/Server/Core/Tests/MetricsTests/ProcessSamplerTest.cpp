@@ -9,7 +9,6 @@ namespace
     using Core::ProcessSampler;
     using Core::ThreadSample;
 
-    // 1초 = 1e7 (100ns 단위).
     constexpr int64_t kSecond100ns = 10'000'000;
 
     TEST(ProcessSamplerTest, DiffComputesCpuPercentPerCoreAndContextSwitches)
@@ -68,7 +67,7 @@ namespace
 
     TEST(ProcessSamplerTest, ThreadThatWentBackwardsIsClampedToZero)
     {
-        // 같은 스레드(id·생성 시각이 같다)의 CPU 누적이 줄어 보여도 음수 CPU 를 내지 않는다(id 재사용은 생성 시각으로 가른다 -- 아래 ReuseTest).
+        // id·생성 시각이 같은 스레드다(id 재사용은 ProcessSamplerReuseTest).
         const auto start = std::chrono::steady_clock::time_point{} + 100s;
         const ProcessSample prev{.at = start, .threads = {ThreadSample{.threadId = 3, .cpu100ns = kSecond100ns}}};
         const ProcessSample now{.at = start + 1s, .threads = {ThreadSample{.threadId = 3, .cpu100ns = 0}}};
@@ -120,8 +119,7 @@ namespace
     using Core::ProcessSampler;
     using Core::ThreadSample;
 
-    // 12-07 리뷰 C1-01 재현: 끝난 스레드의 id 를 새 스레드가 받아 누적이 줄면 32비트 한 바퀴가 아니라 새 스레드다(생성 시각이 다르다).
-    // 수정 전에는 id 로만 짝지어 문맥 전환이 4294966301, 새 스레드 CPU 가 0 으로 나왔다.
+    // 끝난 스레드의 id 를 새 스레드가 받으면 누적이 줄어도 한 바퀴가 아니라 새 스레드다(생성 시각이 다르다).
     TEST(ProcessSamplerReuseTest, ReusedThreadIdIsANewThreadNotAWrap)
     {
         const auto start = std::chrono::steady_clock::time_point{} + 100s;
@@ -135,7 +133,6 @@ namespace
         EXPECT_GT(delta.threads[0].cpuPct, 0.0);
     }
 
-    // 같은 스레드(생성 시각까지 같다)에서 누적이 줄면 그때만 32비트 한 바퀴다.
     TEST(ProcessSamplerReuseTest, SameThreadWithASmallerCounterIsAWrap)
     {
         const auto start = std::chrono::steady_clock::time_point{} + 100s;
@@ -144,7 +141,6 @@ namespace
         EXPECT_EQ(ProcessSampler::Diff(prev, now).contextSwitches, 0x20u);
     }
 
-    // 12-07 리뷰 C1-02 재현: 첫 표본 때 아직 이름이 없던 스레드도 이름을 붙인 뒤의 표본에서는 이름이 보인다(수정 전에는 빈 이름이 캐시됐다).
     TEST(ProcessSamplerReuseTest, ThreadNamedAfterTheFirstSampleIsSeenByName)
     {
         std::atomic<int> stage{0};
@@ -185,8 +181,6 @@ namespace
         EXPECT_EQ(found->name, "LateName");
     }
 
-    // 12-07 2차 리뷰 C1-03 재현: 이름이 영영 없는 스레드(ODBC·OS 스레드풀)는 표본마다 OpenThread·GetThreadDescription 을 다시 부르지 않는다.
-    // 수정 전에는 빈 이름을 캐시하지 않아 표본마다 이름 없는 스레드 수만큼 다시 읽었다.
     TEST(ProcessSamplerReuseTest, ThreadWithoutANameIsNotReadEverySample)
     {
         std::atomic<bool> stop{false};
@@ -214,8 +208,7 @@ namespace
     }
 }
 
-// 12-07 3차 리뷰 C1-01 재현: OS 표본이 실패한 회차(스레드 목록이 빈 표본) 다음 회차에 스레드 평생 누적이 그 회차 몫으로 튀지 않는다.
-// 수정 전: 아래 now 의 스레드를 모두 '새 스레드'로 보고 cpuPct 약 360000, 문맥 전환 5,000,000 을 냈다.
+// OS 표본이 실패한 회차(스레드 목록이 빈 표본)를 낀 차이에서 스레드 평생 누적이 한 회차 몫으로 튀면 안 된다.
 namespace
 {
     using namespace std::chrono_literals;

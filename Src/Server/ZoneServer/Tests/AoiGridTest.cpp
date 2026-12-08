@@ -29,7 +29,7 @@ namespace
     protected:
         AoiGrid _grid{0.0f, 200.0f, 0.0f, 200.0f};
 
-        // 한 행(y=10)의 열 0..5 에 1..6번을 하나씩 세운다.
+        // 열 0..5 에 1..6번.
         void PlaceRow()
         {
             for (const auto id : std::views::iota(1, 7))
@@ -84,15 +84,14 @@ namespace
     {
         PlaceRow();
 
-        // 1번이 열 0 -> 1. 보이는 열이 0..2 -> 0..3: 4번(열 3)이 새로 보이고, 3번(열 2)은 Far 에서 Near 로 들어온다.
+        // 열 0 -> 1: 보이는 열 0..2 -> 0..3.
         auto moved = _grid.Move(UnitId{1}, 30.0f, 10.0f);
         ASSERT_TRUE(moved);
         EXPECT_TRUE(moved->lost.empty());
         EXPECT_EQ(Ids(moved->gained), (std::vector<int64_t>{4}));
         EXPECT_EQ(Ids(moved->promoted), (std::vector<int64_t>{3}));
 
-        // 열 1 -> 4 순간 이동. 보이는 열이 0..3 -> 2..6:
-        //   잃음 2번(열 1) / 새로 5·6번(열 4·5) / Far -> Near 4번(열 3) / Near -> Far 3번(열 2)은 알리지 않는다.
+        // 열 1 -> 4 순간 이동: 보이는 열 0..3 -> 2..6. Near -> Far 로 내려간 3번(열 2)은 알리지 않는다.
         moved = _grid.Move(UnitId{1}, 110.0f, 10.0f);
         ASSERT_TRUE(moved);
         EXPECT_EQ(Ids(moved->lost), (std::vector<int64_t>{2}));
@@ -119,9 +118,8 @@ namespace
         EXPECT_EQ(_grid.Size(), 2u);
     }
 
-    // 이동 한 번당 받는 사람 수. 같은 배치(8x8 칸 존에 200명 고르게)에서 넷을 센다:
-    //   존 전체(AOI 전) / Near 3x3 만(Far 전) / 5x5 전부 틱마다(Far 없이 시야만 넓힌 것) / Near 틱마다 + Far 는 4틱에 한 번(지금).
-    // 둘레 칸 수 평균: 3x3 은 한 변 (2x2 + 3x6) / 8 = 2.75 -> 7.6칸, 5x5 는 (3x2 + 4x2 + 5x4) / 8 = 4.25 -> 18.1칸(64칸 중).
+    // 비교용 수치를 찍는다: 존 전체(AOI 전) / Near 3x3 만(Far 전) / 5x5 전부 틱마다 / Near 틱마다 + Far 4틱에 한 번(지금).
+    // 8x8 칸 끝 칸이 잘려 둘레 칸 평균은 3x3 이 7.6칸, 5x5 가 18.1칸이다(64칸 중).
     TEST_F(AoiGridTest, FanoutTargetsForNearAndFar)
     {
         constexpr int32_t kPlayers = 200;

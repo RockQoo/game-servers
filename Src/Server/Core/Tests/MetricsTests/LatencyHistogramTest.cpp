@@ -19,7 +19,6 @@ namespace
         EXPECT_EQ(snapshot.max, 0);
     }
 
-    // 모든 값이 자기 칸 안에 들어가고, 칸 폭이 값의 1/16 이하(오차 6.25% 이하)이며, 칸 번호가 값 순서대로 늘어난다
     TEST(LatencyHistogramTest, BucketsCoverValuesWithinSixPercent)
     {
         size_t previous = 0;
@@ -116,7 +115,6 @@ namespace
         EXPECT_EQ(third.max, std::chrono::nanoseconds{7ms}.count());
     }
 
-    // 여러 스레드가 넣는 동안 다른 스레드가 구간마다 꺼내도 하나도 잃지 않는다
     TEST(LatencyHistogramTest, KeepsEveryRecordAcrossConcurrentResets)
     {
         constexpr int32_t kThreads = 8;

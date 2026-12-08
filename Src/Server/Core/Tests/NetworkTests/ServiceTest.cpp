@@ -10,8 +10,7 @@
 #include "Server/Core/Src/Network/WinsockExtensions.h"
 #include "Server/Core/Tests/SessionTestAccess.h"
 
-// IOCP 네트워크(Listener·Session·Connector·IoWorker)를 실제 소켓으로 시험한다. 서버 반대편은 블로킹 Winsock
-// 클라이언트(TestSupport::RawClient)다.
+// 실제 소켓으로 시험한다. 서버 반대편은 블로킹 Winsock 클라이언트(TestSupport::RawClient)다.
 namespace
 {
     using namespace std::chrono_literals;
@@ -69,7 +68,6 @@ namespace
         EXPECT_EQ(frame->payload, Bytes("hello"));
     }
 
-    // TCP 는 경계를 지키지 않는다: 한 번에 여러 프레임이 오든, 한 바이트씩 오든 서버는 같은 프레임을 같은 순서로 본다.
     TEST_F(ServiceTest, CoalescedAndFragmentedFramesAreReassembled)
     {
         StartServer();
@@ -101,8 +99,7 @@ namespace
         EXPECT_EQ(frames[100].payload, Bytes("tail-bytes"));
     }
 
-    // 서버가 한꺼번에 많이 보낼 때(약 16MB) 소켓 버퍼가 차서 송신이 부분 완료돼도 빠짐·뒤섞임 없이 순서대로 간다.
-    // 클라이언트가 처음엔 읽지 않아 송신 쪽이 막히게 만든다.
+    // 클라이언트가 처음엔 읽지 않아(받기 버퍼 8KB) 약 16MB 송신이 소켓 버퍼에 막혀 부분 완료되게 한다.
     TEST_F(ServiceTest, LargeOutboundBurstArrivesCompleteAndInOrder)
     {
         constexpr uint32_t kFrames = 2'000;
@@ -137,7 +134,6 @@ namespace
         }
     }
 
-    // 다른 스레드(레인)들이 동시에 SendPacket 해도 프레임이 서로 섞이지 않고, 스레드마다 보낸 순서가 지켜진다.
     TEST_F(ServiceTest, ConcurrentSendsFromManyThreadsKeepFramesIntactAndPerThreadOrder)
     {
         StartServer();
@@ -181,8 +177,7 @@ namespace
         }
     }
 
-    // 작은 프레임을 여러 스레드가 아주 많이 보낸다(서버 사이 중계처럼). 송신은 묶음으로 나가므로 전부 순서대로 도착하고,
-    // 다 나가면 송신 적체 계측(SendStats)이 0으로 돌아온다. 걸린 시간은 [SEND] 줄에 찍는다(판정은 하지 않음).
+    // 걸린 시간은 [SEND] 줄에 찍기만 한다(판정하지 않음).
     TEST_F(ServiceTest, ManySmallFramesFromManyThreadsAreBatchedAndStatsReturnToZero)
     {
         StartServer();
@@ -229,8 +224,7 @@ namespace
                   << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count() << "ms\n";
     }
 
-    // 본문 크기가 상한을 넘는 헤더는 그 연결만 끊는다(서버는 계속 다른 연결을 받는다).
-    // 받기 상한은 리스너에 준 값이다(여기선 클라이언트 포트처럼 64KB). 헤더만 보내도 끊긴다 = 본문을 버퍼에 쌓기 전에 끊는다.
+    // 헤더만 보내도 끊긴다 = 본문을 버퍼에 쌓기 전에 끊는다.
     TEST_F(ServiceTest, OversizedFrameClosesOnlyThatSession)
     {
         _handler.echo = true;
@@ -253,7 +247,6 @@ namespace
         EXPECT_EQ(frame->payload, Bytes("still alive"));
     }
 
-    // 64KB 를 넘는 본문도 1MB 로 연 연결에서는 그대로 오가고(받기·보내기), 상한과 꼭 같은 본문도 된다.
     TEST_F(ServiceTest, BodyAbove64KbRoundTripsOnLinkConfiguredFor1Mb)
     {
         _handler.echo = true;
@@ -277,8 +270,7 @@ namespace
         EXPECT_EQ(_handler.closed.load(), 0);
     }
 
-    // 보내기 상한을 넘는 패킷은 소켓에 쓰지 않는다(SendPacket·SendFrames 둘 다). 연결은 살아 있고 뒤의 작은 패킷은 그대로 간다.
-    // 받기(1MB)와 보내기(64KB)가 다른 연결 = Gateway 클라이언트 포트의 반대 방향 꼴로 시험한다.
+    // 받기(1MB)와 보내기(64KB)가 다른 연결 = Gateway 클라이언트 포트의 반대 방향 꼴.
     TEST_F(ServiceTest, SendOverTheLimitIsRefusedAndTheLinkStaysUp)
     {
         constexpr uint32_t kSendLimit = 64 * 1024;
@@ -309,7 +301,6 @@ namespace
         EXPECT_EQ(_handler.closed.load(), 0) << "보내기 거절은 연결을 끊지 않는다";
     }
 
-    // 클라이언트가 끊으면 OnClosed 가 정확히 한 번. 그 뒤 다른 스레드가 보내도 안전하다(조용히 버린다).
     TEST_F(ServiceTest, PeerDisconnectNotifiesOnceAndLaterSendIsSafe)
     {
         StartServer();
@@ -330,7 +321,6 @@ namespace
         EXPECT_EQ(_handler.closed.load(), 1);
     }
 
-    // 서버가 Close 하면 클라이언트가 끊김을 보고, OnClosed 는 한 번이다(Close 를 여러 번 불러도).
     TEST_F(ServiceTest, ServerCloseDisconnectsPeerOnce)
     {
         StartServer();
@@ -347,10 +337,8 @@ namespace
         EXPECT_EQ(_handler.closed.load(), 1);
     }
 
-    // 처리기가 패킷을 받은 자리에서 Close 하면, 같은 수신 조각에 붙어 온 뒤 프레임은 처리기로 가지 않는다(리뷰 C1-01).
     // Gateway 가 금지 패킷에서 끊을 때 그 뒤에 붙여 보낸 패킷이 World 로 새지 않게 하는 자리다.
-    // 프레임 넷을 send 한 번으로 보낸다(루프백이라 보통 수신 한 번에 다 온다). 닫기 뒤 다음 수신 조각으로 오는 경우는 바로 아래
-    // CloseInsideHandlerDoesNotPostTheNextReceive 가 일부러 만들어 본다.
+    // 프레임 넷을 send 한 번으로 보낸다(루프백이라 보통 수신 한 번에 다 온다). 다음 조각으로 오는 경우는 아래 테스트.
     TEST_F(ServiceTest, CloseInsideHandlerStopsTheRestOfTheSameChunk)
     {
         _handler.onPacket = [](const RecordingHandler::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
@@ -381,13 +369,10 @@ namespace
         EXPECT_EQ(frames[1].id, 2);
     }
 
-    // 처리기가 Close 하면 OnRecv 는 다음 수신을 걸지 않는다(리뷰 2차 C1-01·C1-02, 4차 C1-01 -- Session::OnRecv 끝의 닫힘 확인).
-    // 판정은 "수신이 걸렸는가"를 직접 본다: 처리기가 Close 한 바로 뒤 워커에 확인 일을 넣는다. 워커는 스레드 하나가 넣은 순서대로 돌리므로
-    // 그 일은 Close 가 넣은 닫기 다음, 그리고 OnRecv 가 처리기에서 돌아와 (닫힘 확인이 없다면) 건 수신의 완료·취소보다 앞에 돈다.
-    // 그때 수신 작업이 세션을 붙잡고 있으면(keepAlive) 다음 수신을 건 것이다.
-    // 처리기에 3 이 없고 받기 버퍼가 빈 것은 OnRecv 맨 앞 닫힘 확인(SessionReceiveAfterCloseTest)만으로도 지켜져 이 줄을 가르지 못한다 --
-    // 처음엔 그 둘로 판정했지만 맨 앞 확인이 들어온 뒤로 끝의 확인을 지워도 통과했다(4차 리뷰 C1-01). 남겨 두는 것은 끝 결과 확인이다.
-    // 처리기가 Close 한 채 멈춰 있는 동안 클라이언트가 프레임 3 을 따로 보내, 걸었다면 그 수신이 데이터와 함께 바로 끝나는 순서도 만든다.
+    // Session::OnRecv 끝의 닫힘 확인을 지킨다. "수신이 걸렸는가"를 직접 본다: 처리기가 Close 한 바로 뒤 워커에 확인 일을 넣으면
+    // 워커는 넣은 순서대로 돌므로 그 일은 닫기 다음, (확인이 없다면) OnRecv 가 건 수신의 완료·취소보다 앞에 돈다.
+    // 처리기에 3 이 없고 받기 버퍼가 빈 것만으로는 가르지 못한다: OnRecv 맨 앞 확인(SessionReceiveAfterCloseTest)이 지켜 줘 끝의 확인을 지워도 통과한다.
+    // 처리기가 멈춘 동안 프레임 3 을 따로 보내, 걸었다면 그 수신이 데이터와 함께 바로 끝나는 순서도 만든다.
     TEST_F(ServiceTest, CloseInsideHandlerDoesNotPostTheNextReceive)
     {
         auto entered = std::make_shared<std::atomic<bool>>(false);
@@ -440,7 +425,6 @@ namespace
         EXPECT_EQ(_handler.closed.load(), 1);
     }
 
-    // 세션은 워커에 고정되고(어피니티) 그 세션의 콜백은 한 스레드에서만 온다. 여러 세션은 워커들에 나뉜다.
     TEST_F(ServiceTest, ManyClientsAreServedAndSpreadAcrossWorkers)
     {
         constexpr int32_t kClients = 40;
@@ -540,7 +524,6 @@ namespace
         EXPECT_EQ(manager.Find(first->Id()), nullptr);
     }
 
-    // 연결이 살아 있는 채로 서비스를 멈춰도 제때 끝나고, 클라이언트는 끊김을 본다.
     TEST_F(ServiceTest, StopWithLiveSessionsReturnsAndDisconnectsPeers)
     {
         StartServer();
@@ -560,8 +543,7 @@ namespace
 
 namespace
 {
-    // Session 이 크게 밀렸던 송신 버퍼의 용량을 놓는 방법(리뷰 R13). "= {}" 는 initializer_list 대입이라 원소만 지우고
-    // 용량은 그대로다 -- 그래서 빈 vector 를 이동 대입한다.
+    // Session 이 크게 밀렸던 송신 버퍼의 용량을 놓는 방법: "= {}" 는 initializer_list 대입이라 용량이 남아 빈 vector 를 이동 대입한다.
     TEST(SendBufferReleaseTest, BraceAssignKeepsCapacitySoTheSessionMoveAssignsAnEmptyVector)
     {
         std::vector<byte> braced(8 * 1024 * 1024);
@@ -573,11 +555,8 @@ namespace
         EXPECT_EQ(moved.capacity(), 0u);
     }
 
-    // 다른 스레드가 Close 했지만 그 닫기(HandleClose)가 워커에서 돌기 전에, 이미 걸려 있던 수신이 데이터와 함께 완료되는 순서(3차 리뷰 C1-02).
-    // 처리기 안 Close 는 다음 수신을 걸지 않아 이 순서가 없지만(CloseInsideHandlerDoesNotPostTheNextReceive), 다른 스레드의 Close
-    // (예: Service::Stop 의 CloseAll)는 OnRecv 가 다음 수신을 건 뒤에 올 수 있다. 소켓 없는 세션의 워커를 일 하나로 막아 둔 채
-    // Close 하면 닫기는 그 일 뒤에 줄 서므로, 막은 일 안에서 넣는 수신이 "닫기 전에 도착한 완료"가 된다.
-    // 받은 것은 처리기로 가지 않고 받기 버퍼에도 쌓이지 않으며(꺼내지 않을 바이트), 받기 상한을 넘는 헤더가 와도 프레이밍 오류 로그가 없다.
+    // 다른 스레드의 Close(예: Service::Stop 의 CloseAll)는 OnRecv 가 다음 수신을 건 뒤에 올 수 있어, 닫기(HandleClose)가 워커에서 돌기 전에
+    // 걸린 수신이 데이터와 함께 완료될 수 있다. 워커를 일 하나로 막아 둔 채 Close 하면 닫기가 그 일 뒤에 줄 서 막은 일 안의 수신이 그 순서가 된다.
     TEST(SessionReceiveAfterCloseTest, ReceiveCompletingAfterACloseFromAnotherThreadIsDropped)
     {
         RecordingHandler handler;
@@ -619,8 +598,6 @@ namespace
         EXPECT_EQ(handler.closed.load(), 1);
     }
 
-    // 첫 패킷 표시(Session::TryMarkFirstPacket): 연결마다 처음 한 번만 true, 그 뒤로는 false(2차 리뷰 C1-06). 여러 스레드가 동시에 불러도
-    // true 는 하나뿐이다. 다른 연결의 표시와 섞이지 않는다.
     TEST(SessionFirstPacketMarkTest, OnlyTheFirstCallPerSessionReturnsTrue)
     {
         RecordingHandler handler;
@@ -654,8 +631,7 @@ namespace
         worker.Join();
     }
 
-    // TCP keepalive(Gateway 클라이언트 포트가 켠다): SetKeepAlive 가 켜기·idle·간격을 소켓에 건다. OS 가 돌려주는 값으로 본다
-    // (TCP_KEEPIDLE·TCP_KEEPINTVL 은 초 단위로 읽힌다). 꺼진 설정은 소켓을 건드리지 않는다.
+    // OS 가 돌려주는 값으로 본다: TCP_KEEPIDLE·TCP_KEEPINTVL 은 초 단위로 읽힌다.
     TEST(TcpKeepAliveTest, SetKeepAliveAppliesIdleAndIntervalAndOffLeavesTheSocketAlone)
     {
         Core::InitWinsock();
@@ -682,9 +658,7 @@ namespace
         ::closesocket(off);
     }
 
-    // 배선(Service::AddListener → Listener 생성자 → OnAccept 의 SetKeepAlive): AddListener 에 준 keepalive 가 실제로 받은 소켓까지
-    // 걸리는지 본다. 받은 쪽 소켓은 세션의 워커에서 getsockopt 로 읽는다(SessionTestAccess::SocketOption). 끈 설정으로 연 포트의
-    // 소켓은 꺼진 채다 -- 중간에 인자가 빠지면(꺼짐) 켠 쪽 검사가 실패한다(리뷰 C1-02).
+    // 배선(AddListener → Listener → OnAccept 의 SetKeepAlive)을 본다. 끈 포트도 같이 열어 중간에 인자가 빠지면(꺼짐) 켠 쪽이 실패하게 한다.
     TEST(TcpKeepAliveTest, ListenerAppliesKeepAliveToAcceptedSockets)
     {
         RecordingHandler onHandler;
@@ -721,8 +695,6 @@ namespace
 {
     using namespace std::chrono_literals;
 
-    // 12-07 리뷰 C1-07 재현(수정 전 RecvPayload = 10): 수신 한 번에 같은 크기 프레임 10개가 와도 본문 버퍼는 한 번만 커진다(재사용). 할당 계수기 RecvPayload 는
-    // 실제로 버퍼를 새로 잡은 횟수만 세야 한다(프레임 수가 아니라).
     TEST(SessionRecvAllocCountTest, RecvPayloadCountsBufferGrowthNotFrames)
     {
         TestSupport::RecordingHandler handler;
@@ -774,7 +746,6 @@ namespace
         InfoLogGuard& operator=(InfoLogGuard&&) = delete;
     };
 
-    // "Key : 값" 의 값. 없으면 빈 문자열.
     [[nodiscard]] std::string PerfField(const std::string& line, const std::string& key)
     {
         const auto marker = key + " : ";
@@ -788,7 +759,6 @@ namespace
         return line.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
     }
 
-    // [Perf] 네트워크 줄(Service::LogPerf, 12-07 리뷰 C1-13): 앞 호출 뒤로 흘러간 양(TrafficStats 차이)만 찍고, 다음 호출은 그 뒤 몫만.
     TEST(ServiceLogPerfTest, LogsTheTrafficSinceTheLastCall)
     {
         const InfoLogGuard info;

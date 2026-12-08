@@ -2,8 +2,7 @@
 
 #include "Server/Core/Src/Metrics/PerfReporter.h"
 
-// 지표 스레드(PerfReporter::Start, 12-07 리뷰 C1-06·C1-12): 자기 이름("Perf")이 붙은 스레드에서 돌고, 콜백에 앞 회차 뒤로 실제 흐른
-// 시간을 넘긴다(앞 회차가 오래 걸리면 다음 간격은 설정 주기보다 길다). 첫 콜백은 Start 하자마자 도는 기준점 회차다(2차 리뷰 C1-01).
+// 첫 콜백은 Start 하자마자 도는 기준점 회차다(줄은 남지 않는다).
 namespace
 {
     using namespace std::chrono_literals;
@@ -68,13 +67,11 @@ namespace
     }
 }
 
-// 12-07 2차 리뷰 재현(C1-01·C1-05·C1-06·C1-09).
 namespace
 {
     using namespace std::chrono_literals;
 
-    // [Perf] 회차 줄은 파일에만 간다(Logger::Batch). 테스트 main 은 파일 없이 경고 이상만 남기므로(TestMain.cpp) 줄을 읽는 동안만
-    // 임시 파일을 열고 Info 를 켠다.
+    // [Perf] 회차 줄은 파일에만 가는데 테스트 main 은 파일 없이 경고 이상만 남기므로(TestMain.cpp), 읽는 동안만 임시 파일을 열고 Info 를 켠다.
     class PerfLogFile final
     {
     public:
@@ -109,7 +106,6 @@ namespace
         std::filesystem::path _path;
     };
 
-    // "Key : 값" 의 값. 없으면 빈 문자열.
     [[nodiscard]] std::string Field(const std::string& line, const std::string& key)
     {
         const auto marker = key + " : ";
@@ -123,7 +119,6 @@ namespace
         return line.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
     }
 
-    // 출력에서 "[Perf] <message>" 줄만 차례대로.
     [[nodiscard]] std::vector<std::string> PerfLines(const std::string& output, const std::string_view message)
     {
         std::vector<std::string> lines;
@@ -140,7 +135,6 @@ namespace
         return lines;
     }
 
-    // calls 가 count 에 이를 때까지(최대 5초) 기다린다.
     void WaitForCalls(const std::atomic<int>& calls, const int count)
     {
         const auto deadline = std::chrono::steady_clock::now() + 5s;
@@ -150,8 +144,6 @@ namespace
         }
     }
 
-    // C1-01: Start 전에 쌓인 값(서버 기동 몫 -- 몬스터 배치 할당, 레인 시작 뒤 누적)이 첫 [Perf] 회차에 섞이지 않는다.
-    // 수정 전: 첫 '할당' 줄 Entity 가 1,000,000 / 약 0.1초 = 약 1천만, 첫 콜백이 꺼낸 값이 1,000,000.
     TEST(PerfReporterFirstRoundTest, FirstRoundExcludesWhatAccumulatedBeforeStart)
     {
         auto& allocs = Core::AllocCounters::Instance();
@@ -187,9 +179,7 @@ namespace
         EXPECT_EQ(Field(appLines.front(), "Taken"), "0") << "Start 전 앱 계수기가 첫 회차에 섞였다: " << appLines.front();
     }
 
-    // C1-01(d): 한 회차의 모든 줄이 같은 경과 시간을 분모로 쓴다 -- '할당' 줄의 초당 값 = 그 회차 콜백이 받은 elapsed 로 나눈 값.
-    // 콜백마다 할당 X 번을 더하면 다음 회차 '할당' 줄에 X / elapsed(그 회차) 가 나와야 한다. 수정 전에는 할당 줄이 표본 시각 차이를,
-    // 콜백이 Run 의 시각 차이를 써서 값이 어긋났다.
+    // 한 회차의 모든 줄이 같은 경과 시간을 분모로 쓴다: 콜백에서 더한 X 가 다음 회차 '할당' 줄에 X / elapsed(그 회차)로 나와야 한다.
     TEST(PerfReporterFirstRoundTest, AllocationRateUsesTheSameElapsedAsTheCallback)
     {
         constexpr uint64_t kPerRound = 1'000'000'000;
@@ -244,7 +234,7 @@ namespace
         EXPECT_GE(checked, 2) << output;
     }
 
-    // C1-05: Stop 뒤 Start 를 다시 부르면 다시 돈다(기준점 + 회차 둘 = 콜백 3번). 수정 전에는 _stopping 이 그대로라 새 스레드가 바로 끝났다(콜백 0번).
+    // 기준점 + 회차 둘 = 콜백 3번.
     TEST(PerfReporterRestartTest, StartAfterStopRunsAgain)
     {
         Core::PerfReporter reporter;
@@ -258,7 +248,6 @@ namespace
         EXPECT_GE(calls.load(), 3) << "다시 Start 한 스레드가 회차를 돌지 않았다";
     }
 
-    // C1-06: 회차 안에서 예외가 나도 프로세스가 살아 있고(std::terminate 아님) 다음 회차가 돈다. 수정 전에는 이 테스트에서 실행 파일이 죽었다.
     TEST(PerfReporterExceptionTest, ThrowingCallbackDoesNotKillTheProcessAndNextRoundRuns)
     {
         Core::PerfReporter reporter;
@@ -272,7 +261,7 @@ namespace
         EXPECT_GE(calls.load(), 3);
     }
 
-    // C1-06: 예외가 난 회차의 줄은 반쪽으로 남기지 않고(같은 회차의 '프로세스' 줄도 버린다) 다음 정상 회차는 온전히 남는다.
+    // 예외 회차는 같은 회차의 '프로세스' 줄까지 버려 반쪽 회차를 남기지 않는다.
     TEST(PerfReporterExceptionTest, ThrowingRoundLeavesNoHalfRoundAndLaterRoundsAreWhole)
     {
         std::string output;
@@ -298,14 +287,13 @@ namespace
         const auto appLines = PerfLines(output, "앱");
         ASSERT_GE(appLines.size(), 2u) << output;
         EXPECT_EQ(processLines.size(), appLines.size()) << "회차마다 프로세스 줄과 앱 줄이 짝으로 남는다";
-        EXPECT_EQ(Field(appLines.front(), "Call"), "4") << "기준점(1)·예외 회차(2)·그 뒤 기준점 회차(3, 3차 리뷰 C1-03)의 줄은 남지 않는다";
+        EXPECT_EQ(Field(appLines.front(), "Call"), "4") << "기준점(1)·예외 회차(2)·그 뒤 기준점 회차(3)의 줄은 남지 않는다";
         EXPECT_NE(output.find("지표 회차 예외"), std::string::npos) << output;
     }
 }
 
-// 12-07 3차 리뷰 C1-03 재현: 회차 중간에 예외가 나면 그 회차에 아직 안 읽은 계수기가 남는다. 다음 회차가 그것을 한 회차 분모로
-// 내면 두 회차 몫(약 2배)이 된다 -- 예외 다음 회차는 기준점처럼 돌려(남은 몫을 털고 줄은 버린다) 그 뒤 줄부터 한 회차 몫이어야 한다.
-// 계수기는 회차마다 같은 양(kPerRound)이 쌓인다고 본다(콜백 앞에서 더한다). 수정 전: 3회차 줄 Taken = 2 * kPerRound.
+// 예외 회차가 못 읽은 계수기를 다음 회차가 한 회차 분모로 내면 약 2배가 된다 -- 예외 다음 회차는 기준점처럼 돌고 줄을 버린다.
+// 계수기는 회차마다 같은 양(kPerRound)이 콜백 앞에서 쌓인다.
 namespace
 {
     using namespace std::chrono_literals;

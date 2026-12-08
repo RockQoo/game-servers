@@ -15,7 +15,6 @@
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
-// 유닛 컴포넌트 틀(칸, 틱 방식)과 이동 컴포넌트. 이동은 플레이어가 보내는 패킷 바이트를 같은 디스패처로 넣어 본다.
 namespace
 {
     using namespace std::chrono_literals;
@@ -131,8 +130,7 @@ namespace
         EXPECT_FALSE(player->Get<MoveComponent>()->HasRequest());
     }
 
-    // 한 틱에 이동 입력이 여러 번 와도 통지는 틱 끝에 받는 사람마다 한 통이고, 그 틱의 마지막 위치 하나만 싣는다.
-    // 움직인 사람도 자기 이동 확인을 같은 통지로 받는다. 입력을 받을 때는 아무것도 나가지 않는다.
+    // 움직인 사람도 자기 이동 확인을 같은 통지로 받고, 입력을 받을 때는 아무것도 나가지 않는다.
     TEST_F(UnitComponentTest, MovesAreNotifiedOncePerTickPerReceiverWithTheLastPosition)
     {
         const auto mover = AddPlayer(1, 10.0f, 10.0f);
@@ -175,7 +173,7 @@ namespace
         EXPECT_TRUE(moveNotifies.empty()) << "움직이지 않은 틱엔 이동 통지가 없다";
     }
 
-    // Near(3x3)는 틱마다, Far(5x5 테두리)는 Far 틱(4틱마다)에 그 사이 마지막 위치 하나만 받는다. 멈춘 뒤에도 마지막 위치는 간다.
+    // Far 틱은 4틱마다. 멈춘 뒤에도 마지막 위치는 간다.
     TEST_F(UnitComponentTest, FarObserversGetTheLastPositionOnlyOnFarTicks)
     {
         const auto mover = AddPlayer(1, 10.0f, 10.0f);   // 칸 (0,0)

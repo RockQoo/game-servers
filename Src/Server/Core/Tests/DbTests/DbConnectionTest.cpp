@@ -6,12 +6,9 @@
 #include <sql.h>
 #include <sqlext.h>
 
-// 실제 SQL Server 에 붙는 테스트. 연결 문자열은 서버와 같은 환경 변수 GAME_SERVERS_DB_CONN, 없으면 로컬 개발용
-// 기본값이다. **DB 에 붙지 못하면 건너뛴다(SKIPPED)** -- DB 가 없는 PC 에서도 나머지 테스트는 돈다.
-//
-// 테스트용 테이블·SP 는 **전역 임시 객체(##)** 로 만든다. 게임 스키마를 건드리지 않고, 만든 세션(아래 fixture 의
-// 관리 연결)이 끊기면 SQL Server 가 지운다. SP 는 서버의 SP 와 같은 골격이다: RETURN 코드 + 첫 파라미터
-// @is_trans_outside, 밖에서 트랜잭션을 열었으면 자기 트랜잭션을 열지 않는다, CATCH 가 오류를 코드로 바꾼다.
+// 실제 SQL Server(GAME_SERVERS_DB_CONN, 없으면 로컬 기본값)에 붙고, 못 붙으면 SKIPPED 로 넘어간다.
+// 테이블·SP 는 전역 임시 객체(##)라 게임 스키마를 건드리지 않고, 관리 연결이 끊기면 SQL Server 가 지운다.
+// SP 는 서버 SP 와 같은 골격이다(RETURN 코드 + 첫 파라미터 @is_trans_outside, CATCH 가 오류를 코드로).
 namespace
 {
     using namespace Core;
@@ -44,8 +41,7 @@ namespace
         return result;
     }
 
-    // 임시 객체를 만들고 쥐고 있는 관리 연결. DbConnection 은 SP 호출만 하므로(임의 SQL 통로가 없다) DDL 은
-    // ODBC 로 직접 보낸다.
+    // DbConnection 은 SP 호출만 하므로(임의 SQL 통로가 없다) DDL 은 ODBC 로 직접 보낸다.
     class AdminConnection
     {
     public:
@@ -99,7 +95,6 @@ namespace
         bool _connected{false};
     };
 
-    // SP 골격. 이름·파라미터·본문만 다르다.
     [[nodiscard]] std::string MakeProcedure(const std::string_view name, const std::string_view params,
                                             const std::string_view body)
     {
@@ -237,10 +232,8 @@ END)",
 
     TEST_F(DbConnectionTest, ConstraintViolationInsideTransactionRollsBackEverything)
     {
-        // 같은 키를 두 번 넣는다. **밖에서 연 트랜잭션 안이면 SP 의 RETURN 코드가 아니라 ODBC 오류로 온다.**
-        // SET XACT_ABORT ON 이 오류 순간 트랜잭션을 "커밋할 수 없음"으로 만들고, SP 는 밖의 트랜잭션이라 롤백하지
-        // 않은 채 돌아오므로 SQL Server 가 호출 일괄 끝에서 3998 오류를 내며 직접 롤백한다. 어느 쪽으로 오든
-        // 결과(전부 롤백 + 실패 보고)는 같다는 것을 확인한다.
+        // 밖에서 연 트랜잭션 안이면 RETURN 코드가 아니라 3998 오류로 온다: XACT_ABORT 가 트랜잭션을 커밋할 수 없게 만들고
+        // SP 는 밖의 트랜잭션이라 롤백하지 않은 채 돌아와 SQL Server 가 일괄 끝에서 롤백한다. 어느 쪽이든 결과는 같다.
         try
         {
             _connection.Execute(std::vector{Insert(1), Insert(1)}, true, nullptr);
@@ -285,7 +278,7 @@ END)",
         std::string withNul = "앞";
         withNul.push_back('\0');
         withNul += "뒤";
-        // 읽기 버퍼(511자)보다 길어 여러 조각으로 온다. 우편 본문 상한(1024자)을 넘는 값.
+        // 읽기 버퍼(511자)보다 길어 여러 조각으로 온다(우편 본문 상한 1024자보다도 길다).
         std::string longText;
         for (int32_t i = 0; i < 1500; ++i)
         {

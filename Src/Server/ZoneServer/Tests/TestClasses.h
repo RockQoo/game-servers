@@ -6,14 +6,13 @@
 
 #include "Server/Core/Src/Base/CsvFile.h"
 
-// 테스트의 직업·기술 수치. 기본 플레이어(kTestClassSpec)는 직업 도입 전 수치 그대로(HP 100, 근거리 5·600ms·20 -- csv 기사와 다르다)이고,
-// 원거리가 필요한 테스트는 kTestMage 로 세운다(원거리 20·1000ms·12 -- 직업 도입 전 원거리 기술 값, 투사체 아님).
-// Player 생성자에는 기본 인자가 없으므로 테스트도 이 중 하나를 명시해 넘긴다(TestPlayer.h 의 MakePlayer).
+// 기본 플레이어(kTestClassSpec)는 직업 도입 전 수치(HP 100 -- csv 기사 150 과 다르다)이고, 원거리가 필요한 테스트는
+// kTestMage(원거리 20·1000ms·12, 투사체 아님 -- csv 마력탄과 다르다)로 세운다. Player 생성자에 기본 인자가 없어 늘 하나를 넘긴다.
 namespace TestSupport
 {
     inline constexpr ClassSpec kTestClassSpec{};
 
-    // 판정(CombatResolver::Request)을 직접 부르는 테스트의 기술 번호. skills.csv 의 knight_slash(1)·mage_bolt(4)와 같은 번호다.
+    // skills.csv 의 knight_slash(1)·mage_bolt(4)와 같은 번호다.
     inline constexpr Common::SkillId kMeleeSkill = ClassSpec::kDefaultBasicAttack.id;
     inline constexpr Common::SkillId kRangedSkill{4};
 
@@ -27,13 +26,12 @@ namespace TestSupport
         .skillCount = 1,
     };
 
-    // 판정(CombatResolver::Request)을 직접 부르는 테스트가 기술 번호로 수치를 고른다.
     [[nodiscard]] constexpr Common::SkillSpec TestSkillSpec(const Common::SkillId skill) noexcept
     {
         return skill == kMeleeSkill ? kTestClassSpec.BasicAttack() : kTestRangedAttack;
     }
 
-    // GameData::LoadFromText 에 넣는 skills.csv(Shared/Data/skills.csv 와 같은 줄들).
+    // Shared/Data/skills.csv 와 같은 줄들.
     inline constexpr std::string_view kTestSkillsCsv =
         "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms\n"
         "1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0\n"
@@ -45,16 +43,15 @@ namespace TestSupport
         "7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000\n"
         "20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0\n";
 
-    // 반사 처치(skills.csv 7, 두 직업 모두 4번 칸).
     inline constexpr Common::SkillId kReflectSkill{7};
 
-    // GameData::LoadFromText 에 넣는 classes.csv. 직업이 다 있어야 읽힌다(ClassTable::Load), 기술은 위 표의 id.
+    // 직업이 다 있어야 읽힌다(ClassTable::Load).
     inline constexpr std::string_view kTestClassesCsv =
         "id,key,hp,move_speed,skills\n"
         "1,knight,150,30,1|2|3|7\n"
         "2,mage,90,27,4|5|6|7\n";
 
-    // 위 skills.csv 의 한 줄(SkillTable 로 읽은 수치). 시전·범위·투사체 기술을 쓰는 테스트가 실제 표 수치로 선다.
+    // 시전·범위·투사체 기술을 쓰는 테스트가 실제 표 수치로 선다.
     [[nodiscard]] inline const Common::SkillSpec& CsvSkill(const Common::SkillId id)
     {
         static const SkillTable s_table = []
@@ -71,7 +68,7 @@ namespace TestSupport
         return *found;
     }
 
-    // 위 classes.csv 의 기술 네 개를 단 직업(HP·속도는 kTestClassSpec 그대로). 기사 1|2|3|7, 마법사 4|5|6|7(7 = 반사 처치).
+    // 기술만 위 classes.csv 의 네 개, HP·속도는 kTestClassSpec 그대로.
     [[nodiscard]] inline ClassSpec CsvClass(const Common::ECharacterClass id)
     {
         ClassSpec spec = kTestClassSpec;
@@ -85,7 +82,7 @@ namespace TestSupport
         spec.skillCount = 4;
         return spec;
     }
-    // 테스트의 레벨 표(Shared/Data/levels.csv 와 같은 수치, Docs/levels.html). 1 -> 2 에 100, 2 -> 3 에 200 ... 10 이 최대.
+    // Shared/Data/levels.csv 와 같은 수치.
     inline constexpr std::array<LevelSpec, 10> kTestLevels{{
         {.level = 1, .expToNext = 100, .hpPct = 100, .attackPct = 100},
         {.level = 2, .expToNext = 200, .hpPct = 110, .attackPct = 105},
@@ -99,7 +96,6 @@ namespace TestSupport
         {.level = 10, .expToNext = 0, .hpPct = 200, .attackPct = 150},
     }};
 
-    // 레벨 모델(LevelTest 가 바로 세운다, 플레이어는 TestPlayer.h 가 같은 표로 넣는다). 기본은 레벨 1·경험치 0 + 위 표.
     [[nodiscard]] inline LevelModel TestLevel(const Common::LevelInfo start = Common::kStartLevel)
     {
         return LevelModel{start, kTestLevels};

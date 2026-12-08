@@ -121,7 +121,6 @@ namespace TestSupport
             return SendAll(Core::BuildFrame(id, payload, std::numeric_limits<uint32_t>::max()));
         }
 
-        // n 바이트를 다 받거나 끊기면/시간이 지나면 false.
         [[nodiscard]] bool ReceiveExact(const std::span<byte> out) const
         {
             size_t received = 0;

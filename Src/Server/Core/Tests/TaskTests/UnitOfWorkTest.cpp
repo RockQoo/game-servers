@@ -17,7 +17,6 @@ namespace
         Name = 8,
     };
 
-    // 태스크 값은 SERIALIZE_FIELDS 구조체다(Core::TaskValue).
     struct GoldValue
     {
         int64_t amount{};
@@ -35,7 +34,7 @@ namespace
     using GoldTask = Core::PairedTask<GoldValue, ETestTaskType::Gold>;
     using NameTask = Core::PairedTask<NameValue, ETestTaskType::Name>;
 
-    // PairedTask 가 아닌 태스크(예전 손 클래스 모양). AddTask 가 받지 않아야 한다.
+    // PairedTask 가 아닌 태스크: AddTask 가 받지 않아야 한다.
     class HandTask final : public ITask
     {
     public:
@@ -52,7 +51,7 @@ namespace
         Full = 4,
     };
 
-    // 테스트에서 보호 멤버(Tasks)를 들여다보려고 상속한다. 실제 서버도 이렇게 자기 UnitOfWork 를 만든다.
+    // 보호 멤버(Tasks)를 들여다보려고 상속한다.
     class TestUnitOfWork final : public UnitOfWork
     {
     public:
@@ -61,7 +60,6 @@ namespace
         using UnitOfWork::Tasks;
     };
 
-    // ── 모양 강제(컴파일 시간) ── 값은 SERIALIZE_FIELDS 구조체만, AddTask 는 PairedTask 에 (next, prev) 두 값만.
     template <typename TTask, typename... TArgs>
     concept CanAddTask = requires(TestUnitOfWork& work, TArgs&&... args) { work.template AddTask<TTask>(std::forward<TArgs>(args)...); };
 
@@ -84,7 +82,7 @@ namespace
         EXPECT_EQ(value.Prev(), 100);
     }
 
-    // New 는 rvalue 짝에서만 꺼내 옮길 수 있다(재리뷰 C1-05 -- World MailCache::Apply 가 읽은 우편을 복사하지 않고 캐시로 옮긴다).
+    // TakeNew: World MailCache::Apply 가 읽은 우편을 복사 없이 캐시로 옮기는 길.
     template <typename TPaired>
     concept CanTakeNew = requires(TPaired&& paired) { std::forward<TPaired>(paired).TakeNew(); };
     static_assert(CanTakeNew<Paired<std::string>&&>);
@@ -101,7 +99,6 @@ namespace
         EXPECT_EQ(taken.data(), buffer) << "같은 버퍼 = 복사하지 않고 옮겼다";
     }
 
-    // 본문 = New 다음 Prev(같은 타입 두 개). 같은 타입 두 번으로 읽으면 그대로 나온다.
     TEST(PairedTaskTest, WritesNewThenPrev)
     {
         const NameTask task(NameValue{"new"}, NameValue{"old"});

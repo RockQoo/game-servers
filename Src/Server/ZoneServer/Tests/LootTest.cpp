@@ -22,9 +22,7 @@
 
 #include "TestUnitOfWork.h"
 
-// 룻과 가방. 가방은 BagModel 만으로(묶음 쌓기·칸 상한·태스크), 줍기는 실제 Zone 과 플레이어에 클라이언트와 같은
-// 패킷 바이트를 넣어 본다(거리, 한 명만, 골드·아이템이 들어가는 곳, 시간이 지나면 사라짐).
-// World 연결은 비워 둔다 -- 결과 패킷·World 보고는 나가지 않고 메모리 상태만 본다(DB 반영은 WorldTests).
+// World 연결은 비워 둔다: 결과 패킷·World 보고는 나가지 않고 메모리 상태만 본다(DB 반영은 WorldTests).
 namespace
 {
     using TestSupport::kTestClassSpec;
@@ -35,7 +33,7 @@ namespace
 
     using TestSupport::RecordingUnitOfWork;
 
-    // 묶음 하나의 최대 개수(zone.cfg bag.max_stack 기본값). 존 없이 가방만 볼 때 AddItem 에 넘긴다.
+    // 존 없이 가방만 볼 때 AddItem 에 넘기는 묶음 상한(zone.cfg bag.max_stack 기본값).
     constexpr int32_t kMaxItemStack = ZoneLimits{}.maxItemStack;
 
     class LootTestBase : public ::testing::Test
@@ -170,8 +168,6 @@ namespace
         EXPECT_FALSE(_zone.Units().FindUnit(fur1));
     }
 
-    // 아이템 태스크가 든 작업 단위가 실패로 끝나면(Player::RollbackUoW -> PlayerContents::Rollback -> PlayerBag::Rollback) 가방이
-    // 돌아온다(리뷰 C1-02). 새 묶음(ItemAdd)은 지우고, 개수(ItemCount)는 이전 값으로, 한 작업에 둘 다 생긴 넘침도 둘 다 되돌린다.
     TEST_F(PickupTest, FailedUnitOfWorkRollsTheBagBack)
     {
         const auto empty = AddPlayer(1, 10.0f, 10.0f);
@@ -223,7 +219,6 @@ namespace
         EXPECT_EQ(Gold(*nearPlayer), 3) << "룻이 아닌 유닛은 주울 수 없다";
     }
 
-    // 죽은 사람은 줍지 못한다. 룻은 남는다(리뷰 C1-09).
     TEST_F(PickupTest, DeadPlayerCannotPickUp)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -307,8 +302,7 @@ namespace
         EXPECT_EQ(_zone.Loots().GetExpiredTotal(), dropped);
     }
 
-    // 만료 직전 룻을 줍기(BASIC)와 만료(TICK)가 동시에 잡는다. 어느 쪽이 이기든 지급은 많아야 한 번이고 룻은 빠진다.
-    // 진 줍기는 지갑·가방을 바꾸지 않는다(리뷰 R12).
+    // 만료 직전 룻을 줍기(BASIC)와 만료(TICK)가 동시에 잡는다. 진 줍기는 지갑·가방을 바꾸지 않아야 한다.
     TEST_F(PickupTest, PickupRacingTheExpiryGivesAtMostOnceAndTheLootIsGone)
     {
         constexpr int32_t kRounds = 200;
@@ -358,7 +352,7 @@ namespace
         EXPECT_GT(looted, 0u);
     }
 
-    // 드롭은 monsters.csv 의 gold·drop_item 그대로다. 골드 0 이면 골드 룻이 없고, 아이템 None 이면 확률과 상관없이 아이템이 없다.
+    // 아이템 None 이면 확률과 상관없이 아이템이 없다.
     TEST_F(PickupTest, DropFollowsTheMonsterTableRow)
     {
         const auto start = Clock::now();

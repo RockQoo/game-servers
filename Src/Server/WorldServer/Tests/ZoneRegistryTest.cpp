@@ -6,7 +6,7 @@
 #include "Server/Core/Src/Network/IoWorker.h"
 #include "Server/Core/Src/Network/IPacketHandler.h"
 
-// 채널 고르기. 존 연결(세션)은 비워 둔다 -- 고르기는 등록된 키와 인원 수만 본다(고스트 주인 확인만 소켓 없는 진짜 세션을 쓴다).
+// 존 연결(세션)은 비워 둔다: 고르기는 등록된 키와 인원 수만 본다(고스트 주인 확인만 진짜 세션을 쓴다).
 namespace
 {
     using Common::ChannelId;
@@ -14,7 +14,7 @@ namespace
 
     constexpr int32_t kCapacity = 2;
 
-    // 아무것도 받지 않는 처리기. 시작하지 않은 세션은 이것을 부르지 않는다.
+    // 시작하지 않은 세션은 처리기를 부르지 않는다.
     class NullPacketHandler final : public Core::IPacketHandler
     {
     public:
@@ -23,9 +23,8 @@ namespace
         void OnClosed(const Core::Session::SPtr&, const std::error_code&) override {}
     };
 
-    // 소켓 없이(INVALID_SOCKET) 만들고 Start 하지 않은 진짜 Session(리뷰 C1-06). 바이트를 Session 으로 바꿔 읽는 가짜와 달리
-    // Id() 등 세션을 따라가는 함수(RemoveBySession)를 불러도 안전하다. 걸리는 작업이 없어 IoWorker 스레드도 띄우지 않는다.
-    // 워커·처리기는 세션보다 오래 살아야 해서 픽스처 멤버로 세션보다 먼저 둔다.
+    // 소켓 없이 만들고 Start 하지 않은 진짜 Session: 가짜와 달리 Id() 를 따라가는 RemoveBySession 을 불러도 안전하고,
+    // 걸리는 작업이 없어 IoWorker 스레드도 띄우지 않는다. 워커·처리기는 세션보다 오래 살아야 해서 픽스처 멤버로 세션보다 먼저 둔다.
     class UnstartedSessions
     {
     public:
@@ -45,7 +44,7 @@ namespace
     class ZoneRegistryTest : public ::testing::Test
     {
     protected:
-        // 2x2 격자의 두 존을 채널 수만큼 등록한다. 같은 존의 채널들은 같은 사각형이다.
+        // zone 1~4 를 2x2 격자 칸(한 변 100)에 둔다. 같은 존의 채널들은 같은 사각형이다.
         void Register(const uint32_t zone, const uint16_t channel)
         {
             const float x = static_cast<float>((zone - 1) % 2) * 100.0f;
@@ -149,7 +148,7 @@ namespace
             << "존 프로세스가 다시 뜨면 새로 센다";
     }
 
-    // 고스트를 넘길 옆 존: 같은 채널의 다른 존 중 띠(50)만큼 넓혀 겹치는 것. 2x2 에선 대각선까지 셋 다, 떨어진 존과 다른 채널은 아니다.
+    // 띠(50)만큼 넓혀 겹치는 같은 채널의 존: 2x2 에선 대각선까지 셋 다.
     TEST_F(ZoneRegistryTest, GhostTargetsAreTheSameChannelZonesWithinTheBand)
     {
         for (const uint32_t zone : {1u, 2u, 3u, 4u})
@@ -176,8 +175,6 @@ namespace
         EXPECT_TRUE(_registry.FindGhostTargets(ZoneKey{ZoneId{5}, ChannelId{1}}).empty()) << "등록 안 된 존";
     }
 
-    // 고스트 조각을 보낸 연결이 그 존·채널의 주인일 때만 대상을 돌려준다(리뷰 C1-02). 남의 번호로 보낸 조각, 다시 등록된 존에
-    // 옛 연결이 늦게 보낸 조각, 등록 안 된 존은 빈 목록이다.
     TEST_F(ZoneRegistryTest, GhostTargetsFromOnlyAnswerTheOwnerSession)
     {
         const auto sessionA = _sessions.Make();
@@ -201,26 +198,24 @@ namespace
         EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, sessionA).empty()) << "옛 연결이 늦게 보낸 조각";
         EXPECT_EQ(_registry.FindGhostTargetsFrom(one, sessionC).size(), 1u);
 
-        // 옛 연결 A 의 끊김 처리가 새 연결 C 의 등록보다 늦게 와도 새 주인의 존은 남는다(리뷰 C1-01).
-        // 존 키로 지우면 C 의 존이 조용히 사라진다 -- 세션 Id 로 비교해야 한다.
+        // 옛 연결 A 의 끊김 처리가 새 연결 C 의 등록보다 늦게 온다: 존 키로 지우면 C 의 존이 조용히 사라진다.
         _registry.RemoveBySession(sessionA->Id());
         const auto reRegistered = _registry.Find(one);
         ASSERT_TRUE(reRegistered.has_value()) << "옛 연결의 늦은 끊김이 새 주인의 존을 지웠다";
         EXPECT_EQ(reRegistered->zoneSession, sessionC);
         EXPECT_EQ(_registry.FindGhostTargetsFrom(one, sessionC).size(), 1u) << "새 주인의 고스트 대상도 남는다";
 
-        // 진짜 세션이라 세션을 따라가는(Id()) 정리도 부를 수 있다. 존 1 의 새 연결이 끊기면 존 1 은 대상에서 빠진다.
         _registry.RemoveBySession(sessionC->Id());
         EXPECT_FALSE(_registry.Find(one).has_value()) << "끊긴 연결의 존은 지워졌다";
         EXPECT_TRUE(_registry.FindGhostTargetsFrom(one, sessionC).empty());
-        // FindGhostTargets 는 존 2 가 없어도 빈 목록이라, 다른 연결의 존이 남았는지는 직접 본다(리뷰 C1-01).
+        // FindGhostTargets 는 존 2 가 없어도 빈 목록이라 다른 연결의 존이 남았는지는 직접 본다.
         const auto remaining = _registry.Find(two);
         ASSERT_TRUE(remaining.has_value()) << "다른 연결의 존은 남는다";
         EXPECT_EQ(remaining->zoneSession, sessionB);
         EXPECT_TRUE(_registry.FindGhostTargets(two).empty()) << "옆 존 1 이 없어 존 2 의 대상도 없다";
     }
 
-    // 존 이동: from -1, to +1. from 이 없으면(로그인 뒤 첫 배정) to 만, 등록 안 된 쪽은 무시한다.
+    // from 이 없음 = 로그인 뒤 첫 배정.
     TEST_F(ZoneRegistryTest, MovePopulationMovesOnePersonBetweenZones)
     {
         Register(1, 1);

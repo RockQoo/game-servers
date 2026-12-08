@@ -28,7 +28,6 @@ namespace
         int32_t sequence{};
     };
 
-    // 받은 메시지를 (스레드, 주인, 순번)으로 적어 둔다.
     class RecordingProcessor final : public MessageProcessor
     {
     public:
@@ -128,7 +127,7 @@ namespace
         EXPECT_THROW(MessageProducer(EProducerType::Basic, 0, true), Core::CoreException);
     }
 
-    // 핵심 계약: 같은 주인의 메시지는 언제나 같은 스레드에서, 넣은 순서대로 처리된다(그래서 주인 데이터에 락이 없다).
+    // 핵심 계약: 주인 데이터에 잠금이 없는 근거다.
     TEST(MessageProducerTest, SameOwnerRunsOnOneThreadInOrder)
     {
         MessageProducer producer(EProducerType::Basic, 4, true);
@@ -199,7 +198,7 @@ namespace
         EXPECT_EQ(entries[0].sequence, 42);
     }
 
-    // 핸들러가 던져도 그 메시지만 버리고 레인은 계속 돈다(레인 스레드가 죽으면 그 레인의 주인 전원이 멈춘다).
+    // 레인 스레드가 죽으면 그 레인의 주인 전원이 멈춘다.
     TEST(MessageProducerTest, HandlerExceptionDoesNotKillLane)
     {
         MessageProducer producer(EProducerType::Basic, 1, true);
@@ -214,7 +213,7 @@ namespace
         producer.Stop();
     }
 
-    // Stop 은 큐에 남은 메시지를 다 처리한 뒤 돌아온다(상한 3초 안에서). 종료 때 DB 쓰기를 잃지 않는 근거.
+    // 종료 때 DB 쓰기를 잃지 않는 근거다(상한 kDrainTimeout 3초).
     TEST(MessageProducerTest, StopDrainsQueuedMessages)
     {
         MessageProducer producer(EProducerType::Db, 2, true);
@@ -276,7 +275,6 @@ namespace
         LaneActivityGuard& operator=(LaneActivityGuard&&) = delete;
     };
 
-    // 부하 지표 TakeActivity: 잠들었다 깨어난 횟수, 메시지 하나만 처리하고 다시 잠든 횟수, 바쁜 시간.
     TEST(MessageProducerTest, LaneActivityCountsWakesSingleWakesAndBusyTime)
     {
         const LaneActivityGuard enabled;
@@ -302,7 +300,6 @@ namespace
         EXPECT_EQ(activity.emptyWakes, 0u);
         EXPECT_GE(activity.busyNs, std::chrono::nanoseconds{2ms * kSingles}.count()) << "핸들러가 2ms 씩 잔다";
 
-        // 일이 없던 레인 1 은 0 이고, 읽은 레인 0 은 비워진다.
         const auto idle = producer.TakeActivity(1);
         EXPECT_EQ(idle.wakes, 0u);
         EXPECT_EQ(idle.busyNs, 0);
@@ -339,7 +336,6 @@ namespace
 
 namespace
 {
-    // 12-07 리뷰 C1-03 재현: 지표가 꺼져 있으면(기본) 레인 바쁜 시간·깨어남을 세지 않는다(수정 전에는 busyNs 약 1500만, wakes 1).
     TEST(MessageProducerTest, LaneActivityIsNotCountedWhileMetricsAreOff)
     {
         MessageProducer producer(EProducerType::Basic, 1, false);
@@ -360,10 +356,8 @@ namespace
     }
 }
 
-// 12-07 3차 리뷰 C1-06: [Perf] 레인 줄은 하나만 처리하고 다시 잠든 횟수(SingleWakes)와 그 비율(SingleWakePct = SingleWakes / Wakes)을 같이 찍는다.
 namespace
 {
-    // "Key : 값" 의 값. 없으면 빈 문자열.
     [[nodiscard]] std::string LaneField(const std::string& line, const std::string& key)
     {
         const auto marker = key + " : ";
@@ -388,7 +382,7 @@ namespace
         const auto target = producer->AddProcessor(std::move(processor));
         holder.Start();
 
-        // 하나씩 넣어 깨어날 때마다 하나만 처리하게 한다(LaneActivityCountsWakesSingleWakesAndBusyTime 과 같은 방식).
+        // 하나씩 넣어 깨어날 때마다 하나만 처리하게 한다.
         std::this_thread::sleep_for(20ms);
         constexpr int32_t kSingles = 2;
         for (int32_t i = 0; i < kSingles; ++i)

@@ -19,12 +19,8 @@
 
 #include "TestUnitOfWork.h"
 
-// 우편 구매(골드로 우편 사기)의 메모리 쪽 트랜잭션.
-//
-// 처리 순서는 "우편 넣기 → 골드 깎기"다. 골드가 모자라면 두 번째에서 실패하고, ZoneUnitOfWork 가 스코프를 벗어나며
-// 이미 넣은 우편을 **역순으로 되돌린다**. 여기서는 실제 Player·Zone 에 클라이언트가 보내는 것과 같은 패킷 바이트를
-// 서버와 같은 디스패처(PlayerMail::Register)로 넣고 결과 상태만 본다.
-// World 연결은 비워 둔다(SessionHolder 가 비어 있으면 보낼 곳이 없어 전송을 건너뛴다).
+// 구매는 우편 넣기 → 골드 깎기 순서라, 골드가 모자라면 이미 넣은 우편을 ZoneUnitOfWork 가 스코프를 벗어나며 되돌려야 한다.
+// World 연결은 비워 둔다(SessionHolder 가 비어 있으면 전송을 건너뛴다).
 namespace
 {
     constexpr int64_t kPriceGold = 100;
@@ -146,7 +142,6 @@ namespace
         EXPECT_EQ(Gold(*player), 50);
     }
 
-    // 요청 처리 중 예외로 빠져나가면 성공으로 커밋하지 않고 이미 바꾼 것을 되돌린다(리뷰 R07).
     TEST_F(MailPurchaseTest, RequestAbortedByAnExceptionRollsBack)
     {
         const auto player = MakePlayer(250);
@@ -163,16 +158,15 @@ namespace
     }
 }
 
-// 우편 만료(MailModel::RemoveExpiredMails). 만료 틱(PlayerMail::Tick)이 쓰기 잠금 한 번 안에서 부르는 묶음 함수를
-// 모델에 바로 대고 본다(리뷰 C1-01). 태스크는 버리는 통(RollbackUnitOfWork)에 받는다 -- 남았는지만 본다.
-// 태스크 수를 세야 하는 곳만 목록을 여는 통(RecordingUnitOfWork)을 쓴다.
+// 만료 틱(PlayerMail::Tick)이 쓰기 잠금 한 번 안에서 부르는 묶음 함수를 모델에 바로 대고 본다.
+// 태스크는 버리는 통(RollbackUnitOfWork)에 받고, 수를 세야 하는 곳만 RecordingUnitOfWork 를 쓴다.
 namespace
 {
     constexpr int64_t kNowUt = 1'000;
 
     using TestSupport::RecordingUnitOfWork;
 
-    // 우편 삭제 태스크 수. 상한은 UnitOfWork 하나에 실리는 태스크 수라 Count 가 아니라 이것을 본다(리뷰 C1-03).
+    // 상한은 UnitOfWork 하나에 실리는 태스크 수라 Count 가 아니라 이것을 본다.
     [[nodiscard]] size_t MailDelTaskCount(const RecordingUnitOfWork& unitOfWork)
     {
         return TestSupport::CountTasks(unitOfWork, Common::ETaskType::MailDel);
@@ -183,7 +177,6 @@ namespace
         return Common::MailInfo{Common::MailId{id}, "t", "b", 1, endUt};
     }
 
-    // 한 틱 상한만큼만 지우고 남은 것은 다음 틱에 이어서 지운다.
     TEST(MailExpireTest, RemovesUpToTheLimitAndTheRestOnTheNextTick)
     {
         constexpr size_t kExtra = 2;
@@ -218,8 +211,7 @@ namespace
 
         Core::RollbackUnitOfWork basic;
         ASSERT_EQ(mailBox.RemoveMail(Common::MailId{1}, basic, false), EErrorCode::Success);
-        // 가장 이른 만기(1번)를 지웠으니 RemoveMail 이 다음 만기를 2번으로 다시 잡았어야 한다(리뷰 C1-02). 못 잡으면 틱마다
-        // HasExpired 가 참이라 헛걸음으로 쓰기 잠금을 잡는다.
+        // RemoveMail 이 다음 만기를 다시 잡지 못하면 틱마다 HasExpired 가 참이라 헛걸음으로 쓰기 잠금을 잡는다.
         EXPECT_FALSE(mailBox.HasExpired(kNowUt)) << "남은 2번은 아직 만기 전";
         EXPECT_TRUE(mailBox.HasExpired(kNowUt + 100)) << "다음 만기는 2번";
 
@@ -229,7 +221,6 @@ namespace
         EXPECT_EQ(mailBox.Count(), 1u);
     }
 
-    // 일부만 만료됐으면 지운 뒤 다음 만기를 남은 것 중 가장 이른 것으로 다시 잡는다.
     TEST(MailExpireTest, PartialExpiryRecomputesTheNextExpiry)
     {
         MailModel mailBox({MailEndingAt(1, kNowUt), MailEndingAt(2, kNowUt + 50), MailEndingAt(3, kNowUt + 10)});
@@ -244,16 +235,12 @@ namespace
         EXPECT_TRUE(mailBox.HasExpired(kNowUt + 10)) << "다음 만기는 남은 것 중 가장 이른 3번";
     }
 
-    // 만료·미만료가 섞인 채 상한에 걸리면 "지운 수"로 끊는다(리뷰 C1-02). "본 수"로 끊으면 미만료를 지나친 만큼 덜 지운다.
-    // 우편함은 unordered_map 이라 도는 순서는 정해져 있지 않다(해시·버킷 수·표준 라이브러리에 따라 다르다). 처음 상한 통이
-    // 모두 만료면 "본 수"로 끊어도 결과가 같아 어떤 데이터로도 못 가린다. 그래서 순서에 기대지 않게 두 가지를 한다.
-    //  - 미만료를 만료보다 훨씬 많이 넣는다(만료 상한+1통, 미만료 상한x15통): 순서가 뒤섞이면 처음 상한 통에 미만료가 거의 반드시 섞인다.
-    //  - 넣는 순서를 만료 먼저·미만료 먼저 두 번 돌린다: 넣은 순서(또는 그 반대)로 도는 구현이어도 한쪽에서는 미만료가 앞에 온다.
-    //    (MSVC 는 이 키에서 넣은 순서대로 돌아, 만료를 먼저 넣은 쪽만으로는 "본 수" 버그가 통과했다.)
+    // "본 수"로 끊으면 미만료를 지나친 만큼 덜 지운다. 처음 상한 통이 모두 만료면 그 버그를 못 가리므로 unordered_map 순서에
+    // 기대지 않게 미만료를 훨씬 많이(상한x15) 넣고, 넣는 순서도 두 가지로 돌린다(MSVC 는 넣은 순서대로 돌아 만료 먼저만으로는
+    // "본 수" 버그가 통과했다).
     TEST(MailExpireTest, MixedExpiryStopsAtTheLimitOfRemovedMails)
     {
-        // 상한은 인자로 받는 값이라 작은 수(3, 본문 상한이 8192 이던 때의 kMaxMailTasksPerUnitOfWork)로 본다. 지금 상수(1MB 기준 443)는
-        // 기본 우편함 통 수(100)보다 커서 그 값으로는 이 경우를 만들 수 없다(아래 static_assert).
+        // 상한은 인자라 작은 수로 본다: 지금 kMaxMailTasksPerUnitOfWork 는 우편함 최대 통 수(기본 100)보다 커서 이 경우를 만들 수 없다.
         constexpr size_t kLimit = 3;
         constexpr size_t kExpired = kLimit + 1;
         constexpr size_t kNotExpired = kLimit * 15;
@@ -299,7 +286,6 @@ namespace
         }
     }
 
-    // 만료 삭제가 든 UnitOfWork 가 실패로 끝나면(Player::RollbackUoW → PlayerMail::Rollback → InsertMail) 지운 우편과 다음 만기가 돌아온다(리뷰 C1-03).
     // 만료 틱(PlayerMail::Tick)과 같은 모양: 요청 없는 ZoneUnitOfWork 안에서 쓰기 잠금 한 줄로 부른다.
     TEST_F(MailPurchaseTest, ExpiryRollbackRestoresMailsAndNextExpiry)
     {

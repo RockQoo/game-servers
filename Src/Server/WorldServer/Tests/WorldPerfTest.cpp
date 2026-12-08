@@ -2,13 +2,11 @@
 
 #include "App/WorldPerf.h"
 
-// World 부하 지표(WorldPerf, 12-07 리뷰 C1-13): 여러 BASIC 레인이 동시에 더한 릴레이 수·바이트와 DB 집계가 [Perf] 월드 줄에 그대로
-// 나오고, 읽으면 비워진다. 꺼져 있으면 세지 않는다.
 namespace
 {
     using namespace std::chrono_literals;
 
-    // [Perf] 줄은 Info 다. 테스트 main 은 경고 이상만 남기므로(TestMain.cpp) 줄을 읽는 동안만 Info 를 켠다.
+    // [Perf] 줄은 Info 인데 테스트 main(Core/Tests/TestMain.cpp)은 경고 이상만 남겨 줄을 읽는 동안만 Info 를 켠다.
     struct InfoLogGuard
     {
         InfoLogGuard() { Core::Logger::Instance().Initialize({}, Core::ELogLevel::Info); }

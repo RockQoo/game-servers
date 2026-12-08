@@ -10,7 +10,7 @@ namespace
     using Core::RepeatingTimer;
     using Core::ThreadpoolTimer;
 
-    // 조건이 참이 될 때까지 기다린다(상한 시간 안에). 고정 sleep 보다 빠르고 덜 흔들린다.
+    // 고정 sleep 대신 쓴다: 빠르고 덜 흔들린다.
     template <typename F>
     bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = 2s)
     {
@@ -102,7 +102,7 @@ namespace
         const auto elapsed = Clock::now() - start;
         timer.Stop();
 
-        // 10번에 최소 200ms. 다음 약속을 "이전 약속 + 주기"로 잡아 늦은 만큼 쌓이지 않는다(크게 넘지 않는다).
+        // 다음 약속을 "이전 약속 + 주기"로 잡아 늦음이 쌓이지 않으므로 10번 = 약 200ms.
         EXPECT_GE(elapsed, 190ms);
         EXPECT_LT(elapsed, 1000ms);
     }
@@ -128,7 +128,7 @@ namespace
         EXPECT_EQ(ticks.load(), 0);
     }
 
-    // 콜백 하나가 주기의 5배 넘게 걸리면 밀린 주기를 몰아서 돌리지 않고 건너뛴다(따라잡기 폭주 방지).
+    // 첫 콜백(120ms)이 주기의 5배(kBypassFactor)를 넘긴다.
     TEST(RepeatingTimerTest, LongCallbackCausesBypassInsteadOfBurst)
     {
         std::atomic<int32_t> ticks{0};
@@ -150,9 +150,8 @@ namespace
     using namespace std::chrono_literals;
     using Clock = std::chrono::steady_clock;
 
-    // 12-07 리뷰 C1-05·C1-06 재현: 앞 콜백이 오래 걸리면 다음 콜백은 예정 박자보다 늦게 돈다(5배 안이라 건너뛰지 않는다).
-    // 콜백 안에서 찍은 지금 시각을 "예정 시각"으로 쓰면(수정 전 TimerProcessor) 이 늦음이 0 으로 보이고, 콜백 사이 간격도 설정 주기와
-    // 다르다(비율 분모를 설정 주기로 쓰면 틀린다). DueAt() 은 원래 박자 시각을 준다.
+    // 첫 콜백 70ms 는 주기의 5배 안이라 건너뛰지 않고 다음 콜백이 늦게 돈다. 콜백 안의 지금 시각을 예정 시각으로 쓰면
+    // 이 늦음이 0 으로 보인다 -- DueAt() 은 원래 박자 시각을 준다.
     TEST(RepeatingTimerLatenessTest, LateCallbackRunsAfterItsPlannedBeat)
     {
         constexpr auto kInterval = 20ms;

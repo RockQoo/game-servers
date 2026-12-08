@@ -16,12 +16,8 @@
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
-// 파밍(Docs/farming.html): 반사 처치(skills.csv 7, 자기 효과)와 처치 즉시 지급을 존 하나로 본다.
-//   반사 처치  켜면 지속 동안 나를 때린 이 존 몬스터가 그 즉시 죽고(처치자 = 나) 그 한 방은 막는다. 끝나면 꺼지고, PvP·경계 너머
-//              공격자(옆 존이 보낸 Incoming 타격)에는 적용하지 않는다.
-//   즉시 지급  처치자가 이 존 플레이어면 떨어진 룻을 처치자에게 넘길 목록(Zone::TakeKillLoots)에 싣는다. 실제로 넣는 것(BASIC, UoW)은
-//              ZoneFlowTest 가 제품 처리기로 본다.
-// 레인이 없으므로 통지는 팬아웃 훅으로 받는다.
+// 반사 처치·처치 즉시 지급(Docs/farming.html)을 존 하나로 본다. 즉시 지급은 넘길 목록(Zone::TakeKillLoots)까지만 보고,
+// 실제로 넣는 것(BASIC, UoW)은 ZoneFlowTest 가 제품 처리기로 본다. 레인이 없으므로 통지는 팬아웃 훅으로 받는다.
 namespace
 {
     using namespace std::chrono_literals;
@@ -77,7 +73,6 @@ namespace
             return monster;
         }
 
-        // 몬스터 기본 공격 1단계 + 같은 시각 2단계.
         void MonsterHits(Monster& monster, const UnitId target, const Clock::time_point now)
         {
             ASSERT_TRUE(_zone.Combat().Request(monster, target, Common::kMonsterAttackSkill, monster.GetSpec().bite, now));
@@ -97,7 +92,6 @@ namespace
         std::vector<Common::Z2CSkillNotify> _skills;
     };
 
-    // 켜면 둘레에 EffectStart(지속 시간)를 알리고 쿨다운을 쓴다. 지속이 끝나면 저절로 꺼진다.
     TEST_F(FarmingTest, ReflectTurnsOnForItsDurationAndUsesTheCooldown)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -126,7 +120,7 @@ namespace
         EXPECT_TRUE(UseReflect(*player, now + std::chrono::milliseconds{spec.cooldownMs}));
     }
 
-    // 키 4: 직업 기술 목록에 있어야 쓴다(패킷 길). 목록에 없는 직업이면 UnknownSkill.
+    // 패킷 길(디스패처)로 보낸다: 직업 기술 목록 검사는 거기서 한다.
     TEST_F(FarmingTest, ReflectIsTheFourthClassSkillAndGoesThroughTheAttackPacket)
     {
         PlayerPacketDispatcher dispatcher;
@@ -148,7 +142,6 @@ namespace
         EXPECT_FALSE(legacy->Get<CombatComponent>()->GetReflectView(now)) << "기술 목록에 없으면 UnknownSkill 로 거절";
     }
 
-    // 켜진 동안 몬스터가 때리면: 그 한 방은 막고(피해 0 통지), 몬스터는 그 즉시 죽고(처치자 = 나, 기술 = 반사), 룻은 나에게 넘길 목록에.
     TEST_F(FarmingTest, MonsterHittingAReflectingPlayerDiesAtOnceAndTheKillerIsThePlayer)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -181,7 +174,6 @@ namespace
         EXPECT_EQ(_zone.Combat().TakeReflectKills(), 1u);
     }
 
-    // 몰이: 여러 마리가 같은 틱에 때려도 전부 죽고 나는 한 대도 맞지 않는다. 몬스터마다 룻 묶음 하나.
     TEST_F(FarmingTest, ManyMonstersHittingInOneTickAllDie)
     {
         const auto player = AddPlayer(1, 50.0f, 50.0f);
@@ -205,7 +197,6 @@ namespace
         EXPECT_EQ(_zone.TakeKillLoots().size(), monsters.size());
     }
 
-    // 보스 광역(범위 기술)도 몬스터의 한 방이라 반사된다.
     TEST_F(FarmingTest, BossAreaSkillIsReflectedToo)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -220,7 +211,6 @@ namespace
         EXPECT_EQ(HpOf(*player), TestSupport::kTestClassSpec.maxHp);
     }
 
-    // 지속이 끝난 뒤에는 평소처럼 맞고 몬스터는 산다.
     TEST_F(FarmingTest, AfterTheDurationMonsterHitsLandNormally)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -235,7 +225,6 @@ namespace
         EXPECT_TRUE(_zone.TakeKillLoots().empty());
     }
 
-    // PvP: 플레이어가 반사를 켠 플레이어를 때리면 평소대로 깎이고 때린 사람은 멀쩡하다(몬스터만 반사).
     TEST_F(FarmingTest, PlayerHitsAreNotReflected)
     {
         const auto target = AddPlayer(1, 10.0f, 10.0f);
@@ -251,8 +240,7 @@ namespace
         EXPECT_EQ(_zone.Combat().TakeReflectKills(), 0u);
     }
 
-    // 경계 너머 공격자(옆 존이 판정해 보낸 Incoming 타격): 공격자가 다른 존 프로세스에 있어 여기서 죽일 수 없다 -- 평소대로 깎는다.
-    // (지금 몬스터는 경계 너머를 때리지 않아 실제로는 PvP 만 이 길로 온다.)
+    // 공격자가 다른 존 프로세스에 있어 여기서 죽일 수 없다. 지금 몬스터는 경계 너머를 때리지 않아 실제로는 PvP 만 이 길로 온다.
     TEST_F(FarmingTest, HitsFromBeyondTheBoundaryAreNotReflected)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -267,7 +255,6 @@ namespace
         EXPECT_TRUE(_zone.TakeKillLoots().empty());
     }
 
-    // 평소 처치도 처치자가 이 존 플레이어면 즉시 지급 목록에 오른다(기본 all).
     TEST_F(FarmingTest, NormalKillByAPlayerOffersTheLootToTheKiller)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -285,8 +272,7 @@ namespace
         EXPECT_TRUE(_zone.TakeKillLoots().empty()) << "걷으면 통이 빈다";
     }
 
-    // 리뷰 R1·C1-01: 같은 Resolve 에서 치명적 PvP 적중이 먼저 들어가 반사 중인 사람이 쓰러지면, 뒤의 몬스터 적중은 죽은 대상 적중이라 버린다
-    // -- 죽은 사람이 몬스터를 반사 처치하지 않고, HP 0 대상에 피해 0 통지도 즉시 지급 제안도 없다.
+    // 같은 Resolve 에서 앞 PvP 적중에 쓰러진 사람은 뒤 몬스터 적중을 반사하지 않는다(죽은 대상 적중이라 피해 0 통지도 없다).
     TEST_F(FarmingTest, DeadReflectingPlayerDoesNotReflectALaterMonsterHitInTheSameResolve)
     {
         const auto target = AddPlayer(1, 10.0f, 10.0f);
@@ -311,8 +297,7 @@ namespace
         EXPECT_EQ(_attacks[0].targetHp, 0);
     }
 
-    // 리뷰 C1-03: 자기 효과 켜기는 생존 확인과 켜기가 한 잠금이다(묶음 함수). 쓰러진 칸에서는 AttackerDead 로 거절하고 효과도 쿨다운도 쓰지 않는다
-    // -- RequestSkill 의 IsDead() 와 TryBeginSelfEffect 사이에 쓰러져도 죽은 채 반사가 켜지지 않는다.
+    // RequestSkill 의 IsDead() 와 켜기 사이에 쓰러져도 죽은 채 켜지지 않게, 생존 확인과 켜기를 한 잠금(TryBeginSelfEffect)에서 한다.
     TEST_F(FarmingTest, SelfEffectIsRefusedOnADeadCombatSlotWithoutUsingTheCooldown)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -328,7 +313,7 @@ namespace
         EXPECT_TRUE(player->Get<CombatComponent>()->IsSkillReady(kReflectSkill, now)) << "쿨다운을 쓰지 않는다";
     }
 
-    // 2차 리뷰 C1-06: 반사를 묻는 길은 GetReflectView 하나다. 켜진 채 쓰러지면 지속 시간이 남아도 반사하지 않는다(생존과 효과를 한 잠금에서).
+    // 반사를 묻는 길은 GetReflectView 하나다(생존과 효과를 한 잠금에서 읽는다).
     TEST_F(FarmingTest, ReflectViewIsEmptyOnceDownEvenWhileTheEffectLasts)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
@@ -341,7 +326,6 @@ namespace
         EXPECT_FALSE(player->Get<CombatComponent>()->GetReflectView(now)) << "쓰러지면 반사 없음";
     }
 
-    // 넘기지 않는 경우(룻은 바닥에 그대로): 설정 끔, 반사만인데 평소 처치, 처치자가 플레이어가 아님(몬스터·떠난 사람), 옆 존 타격.
     TEST_F(FarmingTest, KillLootIsOfferedOnlyToALocalPlayerKillerAndFollowsTheSetting)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);

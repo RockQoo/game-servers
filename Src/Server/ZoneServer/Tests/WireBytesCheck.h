@@ -12,12 +12,11 @@
 #include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Common/Gen/Limit.h"
 
-// 생성 바이트 테스트(Gen/*BytesTest.cpp, 원본 Shared/Schema/*.yml)가 부르는 확인. 같은 샘플·기대 바이트를 C# 생성 테스트(Tools/ClientTests/Gen,
-// PacketBytes.Check)도 본다 -- 두 쪽이 생성기가 계산한 바이트와 같으면 서로도 같다.
+// 생성 바이트 테스트(Gen/*BytesTest.cpp)가 부른다. 같은 샘플·기대 바이트를 C# 생성 테스트(PacketBytes.Check)도 본다:
+// 두 쪽이 생성기가 계산한 바이트와 같으면 서로도 같다.
 namespace Tests
 {
-    // 생성기(Tools/CodeGen WireModel)는 패킷 예산(상한대로 채운 본문이 한 프레임에 드는가)을 limit.yml 의 이 두 상수로 계산한다 --
-    // 클라이언트가 보내는 패킷은 64KB, 나머지는 1MB(각각 - 봉투 18). 서버 설정 packet.* 의 최소도 이 값이다(2026-12-07 결정).
+    // 생성기(Tools/CodeGen WireModel)가 패킷 예산을 이 두 상수로 계산하고(각각 - 봉투 18), 서버 설정 packet.* 의 최소도 이 값이다.
     static_assert(Common::kMaxClientSendBodyBytes == 65536, "limit.yml MaxClientSendBodyBytes -- 설정 최소·문서도 같이 고친다");
     static_assert(Common::kMaxFrameBodyBytes == 1048576, "limit.yml MaxFrameBodyBytes -- 설정 최소·문서도 같이 고친다");
 

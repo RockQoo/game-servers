@@ -10,8 +10,7 @@
 #include "Server/Core/Src/Packet/ByteTraits.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
 
-// Core::Blittable: 통째로 복사해도 필드마다 쓴 것과 같은 바이트인 타입만 true.
-// 판별은 컴파일할 때라 static_assert 로 본다.
+// Core::Blittable 판별은 컴파일 때라 static_assert 로 본다.
 namespace
 {
     enum class Grade : uint8_t
@@ -116,7 +115,6 @@ namespace
     }
 } // namespace
 
-// 한 번에 쓴 바이트 = 필드마다 쓴 바이트(형식이 바뀌지 않는다)
 TEST(Blittable, BlockWriteMatchesFieldByFieldBytes)
 {
     const auto slots = std::vector<Slot>{{.itemId = 1, .count = 2, .uid = 3}, {.itemId = 40, .count = 50, .uid = 60}};
@@ -161,7 +159,6 @@ TEST(Blittable, BlockReadRoundTrips)
     EXPECT_EQ(readPoints[2].z, 9.0F);
 }
 
-// 개수만큼의 바이트가 없으면 늘리지 않고 실패, 빈 vector
 TEST(Blittable, ShortBufferFailsWithoutGrowing)
 {
     const auto slots = std::vector<Slot>(4);

@@ -38,15 +38,10 @@
 #include "TestPlayer.h"
 #include "TestUnitOfWork.h"
 
-// 존 쪽 흐름(리뷰 R11 의 반대 방향, C2-01·C3-02, 12-05 C1-03). World 가 보내는 사람 단위 패킷을 제품의 BASIC 처리기
-// (ZoneProcessor)에 메시지로 넣고, 존이 World 링크로 보낸 것은 소켓 없는 세션(SessionTap)에서 꺼낸다. 시야 통지(팬아웃)는
-// 존의 관찰 훅으로 받는다. 링크로 나간 것과 팬아웃을 한 줄(타임라인)에 받은 순서대로 적어 순서를 본다.
-//
-// 타임라인의 팬아웃 자리는 "존이 팬아웃을 내놓은 시점"이지 실제 링크 바이트 순서가 아니다. 훅이 걸리면 Zone::FanoutTo 가
-// Broadcast 레인(EZoneMsg::Fanout -> outbox -> FanoutFlush 때 전송)을 건너뛰고 바로 훅을 부른다. 제품에서 팬아웃은 그
-// 레인을 거쳐 그 시점보다 늦게만 나가고, 입장 통지·스냅샷(SendToClient)은 바로 링크로 나간다.
-// 그래서 여기 순서 단언은 "링크로 먼저 나간 것 -> 그 뒤에 내놓은 팬아웃" 꼴만 본다(팬아웃이 늦어져도 그대로 맞다).
-// 반대로 앞 틱이 내놓아 아직 Broadcast 레인·outbox 에 있는 팬아웃이 뒤의 입장 통지보다 늦게 도착하는 경우는 보지 않는다.
+// World 가 보낸 사람 단위 패킷을 BASIC 처리기(ZoneProcessor)에 넣고, World 링크로 나간 것(SessionTap)과 팬아웃(관찰 훅)을
+// 한 타임라인에 받은 순서대로 적는다.
+// 함정: 훅이 걸리면 팬아웃은 Broadcast 레인을 건너뛰어 "내놓은 시점"에 적힌다(제품은 그 레인을 거쳐 더 늦게 나간다).
+// 그래서 순서 단언은 "링크로 먼저 나간 것 -> 뒤에 내놓은 팬아웃" 꼴만 본다. 앞 틱의 팬아웃이 뒤 입장 통지보다 늦게 닿는 경우는 보지 않는다.
 namespace
 {
     using Common::UnitId;
@@ -65,7 +60,6 @@ namespace
         FaultHookGuard& operator=(FaultHookGuard&&) = delete;
     };
 
-    // 받은 것 하나. 링크(Z2WRelay 로 클라이언트에 가는 것, Z2WPlayerStream 으로 World 에 가는 것)이거나 팬아웃이다.
     struct Event
     {
         enum class ESource : uint8_t { ClientRelay, WorldStream, Fanout };
@@ -93,7 +87,7 @@ namespace
             {
                 Core::Ruid::Init(150);
             }
-            // 클라이언트 패킷 표(줍기 등). 실행 파일에서는 ZoneApp 이 기동 때 한 번 채운다.
+            // 실행 파일에서는 ZoneApp 이 기동 때 한 번 채우는 전역 표다.
             static const bool s_handlersReady = [] { PlayerStreamHandler::Init(); return true; }();
             (void)s_handlersReady;
         }
@@ -109,19 +103,17 @@ namespace
             _worldLink.Set(_worldSession);
             _processor.RegistHandler();
             _zone->SetGhostEnabled(true);
-            // 팬아웃을 내놓은 시점에 타임라인에 적는다(Broadcast 레인 지연은 없다 -- 파일 머리 주석).
             _zone->SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
                                                    const std::vector<byte>& payload)
             {
-                // 훅은 제품 코드(Zone::FanoutTo) 안에서 불려 실패를 위로 넘기지 못한다. 실패는 훅을 부르는 문장(FromWorld 의
-                // OnMessage, Tick 의 Zone::Tick)을 감싼 ASSERT_NO_FATAL_FAILURE 가 잡는다. 한 문장 안에서 훅이 여러 번 불리므로
-                // 앞 훅에서 이미 실패했으면 Drain 도 돌리지 않는다(실패 뒤 타임라인을 더 쌓거나 같은 실패를 또 보고하지 않는다).
+                // 훅은 제품 코드 안에서 불려 실패를 위로 못 넘긴다: 훅을 부르는 문장(OnMessage·Zone::Tick)을 감싼 ASSERT_NO_FATAL_FAILURE 가
+                // 잡는다. 한 문장 안에서 여러 번 불리므로 이미 실패했으면 타임라인을 더 쌓지 않는다.
                 if (HasFatalFailure())
                 {
                     return;
                 }
                 Drain();   // 그 앞에 링크로 나간 것을 먼저 적는다
-                if (HasFatalFailure())   // 이번 Drain 이 실패했다
+                if (HasFatalFailure())
                 {
                     return;
                 }
@@ -139,7 +131,7 @@ namespace
         ZoneFlowTest(ZoneFlowTest&&) = delete;
         ZoneFlowTest& operator=(ZoneFlowTest&&) = delete;
 
-        // World 가 그 사람 봉투(W2ZPlayerStream)에 실어 보낸 것을 LB 가 깐 모양 그대로 BASIC 처리기에 넣는다.
+        // LB 를 거치지 않고 LB 가 봉투(W2ZPlayerStream)를 깐 모양 그대로 BASIC 처리기에 넣는다.
         void FromWorld(const int64_t playerId, const PacketId packetId, const std::vector<byte>& payload)
         {
             ASSERT_NO_FATAL_FAILURE(FromWorldAs(playerId, ClientOf(playerId), packetId, payload));
@@ -199,10 +191,8 @@ namespace
             ASSERT_NO_FATAL_FAILURE(Drain());
         }
 
-        // 링크로 나간 것을 타임라인에 옮긴다. 프레임을 풀지 못하면 치명적 실패다(남은 프레임은 타임라인에 오르지 않는다):
-        // 이것을 부르는 받침 함수(FromWorld·Enter·Leave·Tick)는 모두 ASSERT_NO_FATAL_FAILURE 로 받아 위로 넘기고,
-        // TC 도 그것들을 감싸 깨진 타임라인으로 다음 단언을 돌리지 않는다. 생성자의 팬아웃 훅도 Drain 을 부르지만 제품 코드
-        // 안에서 불려 넘기지 못한다 -- 훅은 실패 뒤 더 쌓지 않고, 훅을 부르는 문장(OnMessage·Zone::Tick)을 감싸 잡는다.
+        // 프레임을 못 풀면 치명적 실패다: 부르는 받침 함수와 TC 가 모두 ASSERT_NO_FATAL_FAILURE 로 감싸
+        // 깨진 타임라인으로 다음 단언을 돌리지 않는다.
         void Drain()
         {
             for (const auto& frame : _tap.Take(_worldSession))
@@ -226,7 +216,7 @@ namespace
             }
         }
 
-        // 그 사람이 받은(또는 그 사람 것으로 World 에 간) 것만, 받은 순서대로의 안쪽 id.
+        // 그 사람 것으로 World 에 간 것도 센다.
         [[nodiscard]] std::vector<PacketId> IdsFor(const int64_t playerId) const
         {
             return _timeline | std::views::filter([playerId](const auto& event) { return event.clientSessionId == ClientOf(playerId); })
@@ -241,7 +231,6 @@ namespace
                 | std::ranges::to<std::vector>();
         }
 
-        // 팬아웃으로 받은 출현·사라짐에 그 유닛이 들어 있었나.
         [[nodiscard]] bool SawAppear(const int64_t viewer, const int64_t unit) const
         {
             return std::ranges::any_of(EventsFor(viewer, PacketId::Z2CUnitAppear), [unit](const auto& event) {
@@ -269,8 +258,6 @@ namespace
             return 0;
         }
 
-        // 250 골드에서 100 을 뺀 요청(C2ZMailBuy)이 바이트 단계에서 실패한 뒤: 골드는 되돌아오고, World 로는 아무것도 안 가고,
-        // 클라이언트는 TaskWriteFailed 결과 하나만 받는다.
         void ExpectGoldBuyRolledBackWithTaskWriteFailed(const Player& player)
         {
             ASSERT_NO_FATAL_FAILURE(Drain());
@@ -283,7 +270,6 @@ namespace
             EXPECT_TRUE(result.tasks.empty());
         }
 
-        // 성공한 골드 100 차감(250 -> 150) 작업 단위가 World 스트림 하나와 성공 결과 하나로 나갔다.
         void ExpectGoldBuyCommittedAndSent(const Player& player)
         {
             EXPECT_EQ(player.Get<CurrencyModel>().Get(ECurrencyType::Gold), 150) << "성공으로 커밋했다";
@@ -317,7 +303,7 @@ namespace
         _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{121.0f, 50.0f},
                                                       EItemType::Fur, 1));
 
-        ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot})));   // World 가 넘긴 클라이언트 원본
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot})));
         ASSERT_NO_FATAL_FAILURE(Leave(1, Common::ELeaveReason::Disconnect));
 
         EXPECT_FALSE(Find(1)) << "퇴장 지시로 존에서 빠진다";
@@ -343,8 +329,7 @@ namespace
         EXPECT_EQ(IdsFor(9), (std::vector{PacketId::Z2WLeaveZoneDone}));
     }
 
-    // 3차 리뷰 C1-01: 작업 단위의 태스크 하나가 바이트로 안 만들어지면(제목이 uint16 상한을 넘는 우편) 성공으로 보내지 않고 롤백한다.
-    // 같은 작업 단위의 맞는 태스크(골드 차감)도 되돌리고, World 로는 아무것도 가지 않으며, 클라이언트에는 오류 결과만 간다.
+    // 우편 제목 70000 바이트 = uint16 길이 상한을 넘겨 태스크 바이트 만들기를 일부러 실패시킨다.
     TEST_F(ZoneFlowTest, TaskWriteFailureRollsBackTheWholeUnitOfWork)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -371,8 +356,7 @@ namespace
         EXPECT_TRUE(result.tasks.empty());
     }
 
-    // 리뷰 C1-01(2026-12-07):태스크 바이트를 만드는 중 예외(bad_alloc 등)가 나도 위와 같은 롤백 경로를 탄다 -- 전에는 소멸자 바깥 catch 가
-    // 로그만 남기고 끝나 골드 차감이 메모리에 남고(World·클라이언트는 모름) 클라이언트는 결과를 받지 못했다.
+    // 막는 버그: 예외가 소멸자 바깥 catch 로 빠져 골드 차감이 존 메모리에만 남고 클라이언트는 결과를 못 받았다.
     TEST_F(ZoneFlowTest, TaskWriteExceptionRollsBackTheWholeUnitOfWork)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -393,9 +377,8 @@ namespace
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
     }
 
-    // 리뷰 C1-01(2026-12-07 2번 작업): 메모리가 정말 모자라면 예외를 잡은 뒤 로그 줄을 만드는 할당도 실패한다. 전에는 catch 안에서 로그를
-    // SetError 보다 먼저 써서, 로그가 다시 던지면 바깥 catch 로 빠져 롤백을 건너뛰었다(골드 150 으로 남음). 훅이 던지기 직전에
-    // "다음 할당 하나 실패"를 걸어 catch 의 첫 할당(로그 줄)이 실패하게 한다.
+    // 막는 버그: catch 안에서 로그를 SetError 보다 먼저 써서, 로그 할당이 다시 던지면 롤백을 건너뛰었다.
+    // 훅이 던지기 직전에 "다음 할당 하나 실패"를 걸어 catch 의 첫 할당(로그 줄)이 실패하게 한다.
     TEST_F(ZoneFlowTest, TaskWriteExceptionRollsBackEvenWhenTheLogLineAlsoFailsToAllocate)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -421,9 +404,8 @@ namespace
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
     }
 
-    // 리뷰 C1-01(같은 지적의 뒷부분): 로그 줄을 다 만든 뒤 쓰기(Logger::Write, 시각 문자열 할당)에서 던지면 ~LogEntry 는 암묵적으로
-    // noexcept 라 바로 std::terminate 였다. 짧은 글(작은 문자열 최적화 안, 할당 없음)로 만들기는 할당 없이 지나가게 하고 쓰기의 첫 할당을
-    // 실패시킨다 -- 고치기 전에는 이 테스트에서 프로세스가 죽었다.
+    // 막는 버그: ~LogEntry 는 암묵적 noexcept 라 쓰기(Logger::Write)의 할당 실패가 std::terminate 였다.
+    // 짧은 글(SSO, 할당 없음)이라 만들기는 지나가고 쓰기의 첫 할당이 실패한다.
     TEST(LogEntryAllocFailureTest, WriteFailureDropsTheLineInsteadOfTerminating)
     {
         const TestSupport::AllocFailureReset resetAllocations;
@@ -432,9 +414,8 @@ namespace
         EXPECT_EQ(TestSupport::PendingAllocationFailures(), 0) << "주입한 할당 실패가 쓰기에서 쓰였다";
     }
 
-    // 리뷰 C1-03(2026-12-07 2번 작업): 태스크 기록을 다 만든 뒤 World 로 갈 봉투 바이트를 만드는 중 예외. 아직 아무것도 보내지 않았으므로
-    // 되돌려도 World 와 어긋나지 않는다 -- 같은 롤백 경로(TaskWriteFailed)를 탄다. 전에는 보내는 함수 안에서 직렬화하다 던져 바깥 catch 로
-    // 빠졌고, 골드 차감이 존 메모리에만 남고 World·클라이언트는 아무것도 받지 못했다.
+    // 막는 버그: 보내는 함수 안에서 직렬화하다 던져 바깥 catch 로 빠졌다(골드 차감이 존 메모리에만 남음).
+    // 아직 아무것도 안 보냈으므로 되돌려도 World 와 어긋나지 않는다.
     TEST_F(ZoneFlowTest, WorldStreamBytesExceptionRollsBackBeforeAnythingIsSent)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -455,8 +436,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
     }
 
-    // 재리뷰 C1-04(2026-12-07, c8d5861): World 프레임은 다 만들었지만 클라이언트 결과 바이트를 만드는 중 예외. 아직 아무것도 보내지 않았으므로
-    // 같은 롤백 경로를 탄다 -- 누가 World 스트림을 먼저 보내도록 순서를 바꾸면 이 TC 가 깨진다(World 만 받고 클라이언트는 오류).
+    // World 스트림을 먼저 보내도록 순서를 바꾸면 깨진다(World 만 받고 클라이언트는 오류).
     TEST_F(ZoneFlowTest, TaskResultBytesExceptionRollsBackBeforeAnythingIsSent)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -477,8 +457,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
     }
 
-    // 재리뷰 C1-03(2026-12-07, c8d5861): 롤백 뒤 오류 결과를 보내다 던진 예외도 소멸자 바깥 catch 로 간다. 전에는 그 로그가 "성공 판정 뒤라면..."
-    // 하나라 어느 단계인지 몰랐다. 지금은 Stage 값(판정 전 / 롤백 중 / 판정 뒤)을 싣는다. 되돌리기는 이미 끝났다(골드 250).
+    // 롤백 뒤 오류 결과를 보내다 던진 예외는 바깥 catch 로 간다: 로그의 Stage 로 어느 단계인지 가린다.
     TEST_F(ZoneFlowTest, ExceptionWhileSendingTheErrorResultLogsTheRollbackStage)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -509,17 +488,15 @@ namespace
         EXPECT_NE(log.find("Stage : 롤백 중"), std::string::npos) << log;
     }
 
-    // 재리뷰 C1-01(2026-12-07, c8d5861): 프레임 만들기·보내기 상한 검사도 성공 판정 앞이어야 한다. World 스트림 본문은 클라이언트 결과 본문보다
-    // 2바이트 크다(봉투 18 + requestId 8 대 봉투 10 + errorCode 4 + requestPacketId 2 + requestId 8). 링크 보내기 상한을 World 스트림 본문 - 1
-    // (= 클라이언트 결과 본문 + 1)로 두면, 전에는 판정 뒤 SendPacket 이 World 스트림만 조용히 버리고 클라이언트에는 성공 결과가 갔다(골드 150,
-    // 존·클라이언트와 World 가 갈림). 지금은 판정 앞에서 두 프레임을 만들다 상한 초과로 실패해 롤백한다.
+    // 막는 버그: 상한 검사가 성공 판정 뒤라 World 스트림만 조용히 버려지고 클라이언트에는 성공이 갔다(World 와 갈림).
+    // World 스트림 본문이 클라이언트 결과 본문보다 2바이트 커서, 상한을 World 스트림 본문 - 1 로 두면 World 스트림만 넘는다.
     TEST_F(ZoneFlowTest, WorldStreamOverTheSendLimitRollsBackInsteadOfSendingOnlyTheClientResult)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 350));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
 
-        // 같은 크기의 작업 단위(골드 100 차감)를 한 번 성공시켜 두 본문 크기를 잰다.
+        // 같은 크기의 작업 단위를 한 번 성공시켜 두 본문 크기를 잰다.
         _timeline.clear();
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
@@ -533,7 +510,6 @@ namespace
         ASSERT_EQ(worldStreamBody, frames[1].payload.size() + 2) << "World 스트림 본문이 2바이트 크다";
         ASSERT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250);
 
-        // World 스트림만 상한을 넘는 링크로 바꾼다.
         _worldSession = _tap.Make(static_cast<uint32_t>(worldStreamBody - 1));
         _worldLink.Set(_worldSession);
         _timeline.clear();
@@ -544,8 +520,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyRolledBackWithTaskWriteFailed(*player));
     }
 
-    // 재리뷰 2회 C1-01(2026-12-07, 82d7518): OnCommitted 콜백이 던져도 성공한 커밋은 반드시 World·클라이언트로 나간다. 전에는 콜백을 보내기 앞에서
-    // 보호 없이 불러, 던지면 바깥 catch 로 빠져 SendFrames 를 건너뛰었다(골드 150 은 존 메모리에만, World·클라이언트는 모름).
+    // 막는 버그: 콜백을 보내기 앞에서 보호 없이 불러, 던지면 SendFrames 를 건너뛰었다(커밋이 존 메모리에만 남음).
     TEST_F(ZoneFlowTest, ThrowingOnCommittedStillSendsTheCommit)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -568,7 +543,6 @@ namespace
         EXPECT_EQ(log.find("ZoneUnitOfWork 결말 중 예외"), std::string::npos) << "바깥 catch 로 빠지지 않는다: " << log;
     }
 
-    // 같은 지적: 앞 콜백이 던져도 뒤에 건 콜백은 불린다(콜백마다 따로 보호한다).
     TEST_F(ZoneFlowTest, ThrowingOnCommittedDoesNotSkipTheLaterOnes)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -592,8 +566,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
     }
 
-    // 재리뷰 2회 C1-02(2026-12-07, 82d7518): OnCommitted 를 두 번 걸면 둘 다 건 순서대로 불린다. 전에는 한 칸이라 두 번째가 첫 번째를 지웠다
-    // (같은 틱 작업 단위에 콘텐츠가 늘면 우편의 미루기 풀기가 소리 없이 빠진다).
+    // 막는 버그: 콜백이 한 칸이라 두 번째가 첫 번째를 지웠다(같은 틱 작업 단위의 우편 미루기 풀기가 소리 없이 빠짐).
     TEST_F(ZoneFlowTest, EveryOnCommittedRunsInRegistrationOrder)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -614,7 +587,6 @@ namespace
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
     }
 
-    // 실패로 되돌린 작업 단위는 OnCommitted 를 하나도 부르지 않는다.
     TEST_F(ZoneFlowTest, RolledBackUnitOfWorkRunsNoOnCommitted)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -633,8 +605,7 @@ namespace
         EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250);
     }
 
-    // 재리뷰 3회 C1-04(2026-12-07, 5df0c25): 콜백 안에서 같은 작업 단위에 OnCommitted 를 또 걸어도 된다 -- 지금 걸린 것을 다 부른 뒤
-    // 이어서 부른다(건 순서). 전에는 멤버 vector 를 범위 for 로 돌던 중 push_back 이 재할당해 반복자가 무효화됐다(정의되지 않은 동작).
+    // 막는 버그: 콜백 vector 를 범위 for 로 돌던 중 콜백 안 push_back 이 재할당해 반복자가 무효화됐다(UB).
     TEST_F(ZoneFlowTest, OnCommittedRegisteredInsideACallbackRunsAfterTheCurrentOnes)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -661,8 +632,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
     }
 
-    // 재리뷰 3회 C1-06(2026-12-07, 5df0c25): 태스크가 하나도 없는 성공 작업 단위(조회만 한 요청 등)도 OnCommitted 를 부른다 --
-    // 보낼 것이 없어 일찍 끝나는 길(IsEmpty)이 콜백보다 뒤에 있어야 한다. 보낼 것도 없다.
+    // 보낼 것이 없어 일찍 끝나는 길(IsEmpty)이 콜백보다 앞에 오면 깨진다.
     TEST_F(ZoneFlowTest, OnCommittedRunsForASuccessfulUnitOfWorkWithoutTasks)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
@@ -682,8 +652,7 @@ namespace
     }
 
     // ── 2. 처치 즉시 지급(Docs/farming.html)──────────────────────────────────────
-    // TICK 이 모은 처치 룻(Zone::TakeKillLoots)을 제품의 BASIC 처리기에 EZoneMsg::KillLoot 로 넣는다(TickProcessor 가 하는 일).
-    // 처치자 BASIC 이 줍기와 같은 길(PlayerLoot::TakeLoot)로 넣고, 룻 하나 = UoW 하나 = World 스트림 하나다(리뷰 R2·C1-02).
+    // 파이프라인 없이 TickProcessor 가 하는 일(TakeKillLoots → EZoneMsg::KillLoot)을 받침이 대신해 BASIC 처리기에 넣는다.
 
     class ZoneFlowKillLootTest : public ZoneFlowTest
     {
@@ -694,8 +663,7 @@ namespace
             ASSERT_NO_FATAL_FAILURE(GrantKillLoot(::KillLoot{.killer = Common::PlayerId{playerId}, .killerObject = Find(playerId), .loots = std::move(loots)}));
         }
 
-        // TICK 이 모은 묶음(Zone::TakeKillLoots) 하나를 TickProcessor 와 같은 변환(ToKillLootBody)·같은 owner 로 BASIC 처리기에 넣는다.
-        // (레인 고르기 PushMsg 는 파이프라인이 있어야 해 보지 않는다.)
+        // TickProcessor 와 같은 변환·같은 owner 로 넣는다(레인 고르기 PushMsg 는 파이프라인이 있어야 해 보지 않는다).
         void GrantKillLoot(::KillLoot&& killLoot)
         {
             auto body = TickProcessor::ToKillLootBody(std::move(killLoot));
@@ -715,7 +683,6 @@ namespace
         }
     };
 
-    // 플레이어가 죽인 몬스터: 룻이 처치자에게 바로 들어가고 바닥에서 빠진다. World 로 UoW 하나, 클라이언트로 결과 하나(requestPacketId 0).
     TEST_F(ZoneFlowKillLootTest, KillersLootGoesStraightToTheWalletInOneUnitOfWork)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
@@ -742,7 +709,7 @@ namespace
         ASSERT_TRUE(_zone->Units().FindUnit(loots[0])) << "넣기 전엔 바닥에 있다";
         _timeline.clear();
 
-        ASSERT_NO_FATAL_FAILURE(GrantKillLoot(std::move(killLoots[0])));   // TICK 이 모은 묶음 그대로(TickProcessor 와 같은 변환)
+        ASSERT_NO_FATAL_FAILURE(GrantKillLoot(std::move(killLoots[0])));
 
         EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 6);
         EXPECT_FALSE(_zone->Units().FindUnit(loots[0])) << "넣은 룻은 바닥에서 빠진다";
@@ -758,7 +725,6 @@ namespace
         EXPECT_EQ(result.tasks[0].kind, static_cast<uint16_t>(Common::ETaskType::CurrencyUpdate));
     }
 
-    // 가방이 가득 차면: 골드는 들어가고(같은 UoW), 아이템은 줍기처럼 바닥에 남는다(아무도 표시하지 않아 누구든 주울 수 있다).
     TEST_F(ZoneFlowKillLootTest, FullBagLeavesTheItemOnTheGroundButTheGoldGoesIn)
     {
         Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = 150.0f, .y = 50.0f},
@@ -768,7 +734,7 @@ namespace
             enter.items.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(7000 + index)}, EItemType::Feather, ZoneLimits{}.maxItemStack});
         }
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, enter));
-        // 처치자에게서 멀리 떨어진 룻(즉시 지급은 거리를 보지 않는다).
+        // 일부러 멀리 둔다: 즉시 지급은 거리를 보지 않는다.
         const auto gold = AddLoot(190.0f, 90.0f, EItemType::None, 5);
         const auto claw = AddLoot(190.8f, 90.0f, EItemType::Claw, 1);
         _timeline.clear();
@@ -785,7 +751,6 @@ namespace
         EXPECT_EQ(streams[0].As<Common::Z2WUnitOfWorkStream>().tasks.size(), 1u) << "골드 하나만";
     }
 
-    // 넣지 않는 경우(룻은 바닥에): 처치자가 쓰러져 있음, 처치자가 이미 존을 떠남. 아무것도 World 로 가지 않는다.
     TEST_F(ZoneFlowKillLootTest, DeadOrGoneKillerGetsNothingAndTheLootStays)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
@@ -806,8 +771,8 @@ namespace
         EXPECT_TRUE(_zone->Units().FindUnit(second));
     }
 
-    // 리뷰 R2·C1-02: 한 마리의 룻 여러 개를 넣다가 뒤 룻에서 예외가 나도 앞 룻의 골드가 사라지지 않는다. 넣은 룻은 지갑에 남고(그 룻의 UoW 는
-    // 커밋), 예외가 난 룻은 바닥에 그대로다. 예외는 두 번째 룻을 넣기 직전 테스트 훅에서 던진다(줍기 전, 아무것도 바꾸지 않은 때).
+    // 룻 하나 = 작업 단위 하나라 뒤 룻의 예외가 앞 룻의 골드를 되돌리지 않아야 한다.
+    // 예외는 두 번째 룻을 줍기 직전 훅에서 던진다(아무것도 바꾸기 전).
     TEST_F(ZoneFlowKillLootTest, ExceptionOnALaterLootKeepsTheEarlierLootsGold)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
@@ -844,8 +809,7 @@ namespace
         EXPECT_EQ(results[0].As<Common::Z2CTaskResult>().errorCode, 0);
     }
 
-    // 2차 리뷰 C1-02: 서버가 스스로 연 작업(요청 번호 0)이 예외로 빠지면 되돌리기만 하고 클라이언트에 오류 결과(RequestAborted)를 보내지 않는다
-    // -- 클라이언트는 요청한 적이 없어 짝지을 요청이 없다(클라이언트·봇은 요청 번호 0 의 오류를 버린다). World 로도 아무것도 가지 않는다.
+    // 서버가 연 작업(요청 번호 0)은 오류 결과(RequestAborted)를 보내지 않는다: 클라이언트에 짝지을 요청이 없다.
     TEST_F(ZoneFlowKillLootTest, ExceptionInAServerStartedGrantSendsNoErrorResult)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
@@ -864,9 +828,9 @@ namespace
         EXPECT_TRUE(_zone->Units().FindUnit(only)) << "룻은 바닥에 남는다";
     }
 
-    // ── 우편 만료(Player::Tick -> PlayerContents::Tick -> PlayerMail::Tick, 서버가 연 작업 = 요청 번호 0) ──
-    // 만료된 우편을 지운 뒤(삭제 태스크가 쌓인 뒤) 존의 테스트 훅에서 오류 코드를 돌려주거나 던져 실패를 흉내 낸다(3차 리뷰 C1-02·C1-03).
-    // 틱은 Player::Tick 을 바로 부른다(nowUt 를 정하려고. Zone::Tick 은 UnitContainer 가 예외를 잡아 로그만 남긴다).
+    // ── 우편 만료(서버가 연 작업 = 요청 번호 0) ──────────────────────────────────
+    // 실패는 만료 우편을 지운 뒤(태스크가 쌓인 뒤) 존의 테스트 훅에서 흉내 낸다. 틱은 Player::Tick 을 바로 부른다:
+    // nowUt 를 정하려고, 그리고 Zone::Tick 은 UnitContainer 가 예외를 잡아 로그만 남긴다.
     class ZoneFlowMailExpireTest : public ZoneFlowTest
     {
     protected:
@@ -895,7 +859,6 @@ namespace
         [[nodiscard]] static size_t MailCount(const Player& player) { return player.Get<MailModel>()->Count(); }
     };
 
-    // 3차 리뷰 C1-03: SetError 로 실패한 서버 작업(태스크가 쌓인 뒤) -- 지운 우편 둘을 되돌리고, 오류 결과도 World 스트림도 보내지 않는다.
     TEST_F(ZoneFlowMailExpireTest, SetErrorAfterTasksRollsBackAndSendsNothing)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
@@ -914,7 +877,6 @@ namespace
         EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
     }
 
-    // 3차 리뷰 C1-03: 태스크가 쌓인 뒤 예외로 빠진 서버 작업 -- 같은 id 로 되돌리고 아무것도 보내지 않는다.
     TEST_F(ZoneFlowMailExpireTest, ExceptionAfterTasksRollsBackAndSendsNothing)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
@@ -934,8 +896,7 @@ namespace
         EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
     }
 
-    // 리뷰 C1-04(2026-12-07 2번 작업): 서버가 연 작업(요청 번호 0)의 태스크 바이트 예외 -- 지운 우편 둘을 되돌리고 오류 결과도 World 스트림도
-    // 보내지 않는다(요청 번호가 있는 쪽과 다른 가지).
+    // 요청 번호 0 은 요청 번호가 있는 쪽과 다른 가지다(오류 결과를 보내지 않음).
     TEST_F(ZoneFlowMailExpireTest, TaskWriteExceptionRollsBackAndSendsNothing)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
@@ -961,8 +922,6 @@ namespace
         EXPECT_TRUE(_timeline.empty()) << "오류 결과도 World 스트림도 없다";
     }
 
-    // 재리뷰 C1-04(2026-12-07, c8d5861): 서버가 연 작업(요청 번호 0)도 태스크 기록을 다 만든 뒤 World 봉투를 만드는 중 예외면 같은 롤백 경로를
-    // 탄다 -- 지운 우편 둘을 되돌리고 아무것도 보내지 않으며, 다시 시도는 미룬 채 남는다.
     TEST_F(ZoneFlowMailExpireTest, WorldStreamBytesExceptionRollsBackAndSendsNothing)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
@@ -991,9 +950,8 @@ namespace
         EXPECT_EQ(MailCount(*player), 3u) << "같은 초의 다음 틱은 다시 시도하지 않는다(미뤘다)";
     }
 
-    // 리뷰 C1-04 TC 에서 나온 빈틈(2026-12-07 재리뷰 버그): 바이트 단계 실패는 PlayerMail::Tick 이 끝난 뒤(소멸자) 정해지는데, 전에는
-    // Tick 이 HasError 만 보고 ClearExpiryRetry 로 미루기를 풀었다 -- 되돌린 우편을 같은 초의 다음 틱(50ms 뒤)에 바로 다시 지웠다(3통 -> 1통).
-    // 실패가 이어지면(바이트 상한 초과처럼 같은 우편에서 매번) 틱마다 되풀이한다. 지금은 소멸자의 성공 판정 뒤(OnCommitted)에만 푼다.
+    // 막는 버그: 바이트 단계 실패는 Tick 이 끝난 뒤(소멸자)에 정해지는데 Tick 이 HasError 만 보고 미루기를 풀어,
+    // 되돌린 우편을 같은 초의 다음 틱에 바로 다시 지웠다(실패가 이어지면 틱마다 되풀이).
     TEST_F(ZoneFlowMailExpireTest, TaskWriteExceptionPostponesTheRetry)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
@@ -1015,9 +973,8 @@ namespace
         EXPECT_EQ(MailCount(*player), 3u) << "같은 초의 다음 틱은 다시 시도하지 않는다(미뤘다)";
     }
 
-    // 재리뷰 2회 C1-04(2026-12-07, 82d7518): '판정 뒤' 단계(성공으로 정한 뒤 보내기 전) 예외. 되돌리지 않고(우편 둘은 지운 채) 아무것도 보내지
-    // 못하며, 로그에 Stage : 판정 뒤 가 남는다. 성공에 묶인 정리(OnCommitted = 미루기 풀기)는 보내기 앞에서 이미 불렸다 -- 같은 초에 새로
-    // 만료된 우편을 다음 틱이 바로 지운다. 누가 콜백을 보내기 뒤로 옮기면(보내기가 던지면 안 불림) 이 TC 가 깨진다.
+    // 성공으로 정한 뒤 보내기 전 예외: OnCommitted(미루기 풀기)는 보내기 앞에서 이미 불렸어야 한다.
+    // 콜백을 보내기 뒤로 옮기면(보내기가 던지면 안 불림) 깨진다.
     TEST_F(ZoneFlowMailExpireTest, ExceptionAfterTheCommitDecisionLogsTheStageAndStillClearsTheRetry)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
@@ -1044,7 +1001,7 @@ namespace
         EXPECT_NE(log.find("ZoneUnitOfWork 결말 중 예외"), std::string::npos) << log;
         EXPECT_NE(log.find("Stage : 판정 뒤"), std::string::npos) << log;
 
-        // 같은 초에 만료된 우편을 하나 더 넣는다(그 작업 단위는 그대로 성공해 보낸다).
+        // 미루기가 풀렸는지 보려고 같은 초에 만료된 우편을 하나 더 넣는다.
         {
             ZoneUnitOfWork unitOfWork(player.get());
             ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Mail(0, kExpiredUt), ZoneLimits{}.maxMailCount, unitOfWork), EErrorCode::Success);
@@ -1054,20 +1011,18 @@ namespace
         EXPECT_EQ(MailCount(*player), 1u) << "미루기가 풀려 같은 초의 다음 틱이 바로 지운다";
     }
 
-    // 재리뷰 3회 C1-06(2026-12-07, 5df0c25): World 링크가 끊긴 플레이어의 우편 만료 -- 보낼 곳이 없어도 성공이고(존 메모리에서 지움),
-    // 성공에 묶인 정리(OnCommitted = 미루기 풀기)도 한다. 누가 콜백을 "보낼 곳 있음" 확인 뒤로 옮기면 미루기가 남아 이 TC 가 깨진다.
+    // 보낼 곳이 없어도 성공이다: 콜백(미루기 풀기)을 "보낼 곳 있음" 확인 뒤로 옮기면 미루기가 남아 깨진다.
     TEST_F(ZoneFlowMailExpireTest, ExpiryWithoutAWorldLinkStillClearsTheRetry)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _worldLink.Set(nullptr);   // 링크가 끊겼다
+        _worldLink.Set(nullptr);
         _timeline.clear();
 
         TickAt(*player, kNowUt);
         EXPECT_EQ(MailCount(*player), 1u) << "만료 둘을 지웠다(보낼 곳이 없어도 성공)";
 
-        // 같은 초에 만료된 우편을 하나 더 넣는다.
         {
             ZoneUnitOfWork unitOfWork(player.get());
             ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Mail(0, kExpiredUt), ZoneLimits{}.maxMailCount, unitOfWork), EErrorCode::Success);
@@ -1081,8 +1036,7 @@ namespace
         EXPECT_TRUE(_timeline.empty()) << "링크가 없어 아무것도 나가지 않았다";
     }
 
-    // 3차 리뷰 C1-02: 실패해 되돌린 우편은 다음 틱에도 만료라, 그대로면 50ms 틱마다 같은 실패를 되풀이한다. 실패하면 다시 시도를 1·2·4초... 뒤로 미루고,
-    // 성공하면 바로 지워 보낸다(요청 번호 0 의 성공 결과 하나 + World 스트림 하나).
+    // 되돌린 우편은 다음 틱에도 만료라 미루지 않으면 50ms 틱마다 같은 실패를 되풀이한다.
     TEST_F(ZoneFlowMailExpireTest, FailedExpiryIsNotRetriedEveryTick)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
@@ -1093,7 +1047,7 @@ namespace
 
         for (int tick = 0; tick < 3; ++tick)
         {
-            TickAt(*player, kNowUt);   // 같은 초 안의 틱 셋(50ms 마다)
+            TickAt(*player, kNowUt);
         }
         EXPECT_EQ(calls, 1) << "실패 뒤 같은 초의 다음 틱은 다시 시도하지 않는다";
         TickAt(*player, kNowUt + 1);
@@ -1118,7 +1072,6 @@ namespace
         EXPECT_EQ(EventsFor(1, PacketId::Z2WUnitOfWorkStream).size(), 1u);
     }
 
-    // 3차 리뷰 C1-02: 예외로 빠진 실패도 같다(되돌린 우편을 틱마다 다시 지우다 던지지 않는다).
     TEST_F(ZoneFlowMailExpireTest, ThrowingExpiryIsNotRetriedEveryTick)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWithMails(1));
@@ -1135,8 +1088,7 @@ namespace
         EXPECT_EQ(MailCount(*player), 3u);
     }
 
-    // 리뷰 R3: TICK 이 처치 룻을 모은 뒤 처치자가 나갔다가 같은 id 로 다시 들어오면, 새 접속(새 Player)은 이전 접속의 룻을 받지 않는다
-    // -- "떠난 처치자의 룻은 바닥에 남긴다". 메시지는 처치한 그 객체를 들고 가고 BASIC 이 지금 객체와 같은지 본다.
+    // 메시지는 처치한 그 객체를 들고 가고 BASIC 이 지금 객체와 같은지 본다(playerId 로만 찾으면 새 접속이 받는다).
     TEST_F(ZoneFlowKillLootTest, KillerWhoLeftAndCameBackDoesNotGetTheOldLoot)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
@@ -1151,7 +1103,7 @@ namespace
         const auto& slash = killer->GetClassSpec().BasicAttack();
         ASSERT_TRUE(_zone->Combat().Request(*killer, monsterId, slash.id, slash, now));
         ASSERT_NO_FATAL_FAILURE(Tick());
-        auto killLoots = _zone->TakeKillLoots();   // TICK 이 모았다(아직 BASIC 에 넘기기 전)
+        auto killLoots = _zone->TakeKillLoots();   // BASIC 에 넘기기 전에 나갔다 들어오게 여기서 멈춘다
         ASSERT_EQ(killLoots.size(), 1u);
         const auto loot = killLoots[0].loots.at(0);
 
@@ -1169,7 +1121,7 @@ namespace
         EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
     }
 
-    // 리뷰 C1-08: 존을 옮기는 중(World 가 존 이동 퇴장을 지시, 아직 컨테이너에 있음)인 처치자는 받지 않고 룻은 바닥에 남는다.
+    // 존 이동 퇴장을 지시받았지만 아직 컨테이너에 있는 처치자.
     TEST_F(ZoneFlowKillLootTest, KillerCrossingZonesGetsNothingAndTheLootStays)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
@@ -1185,7 +1137,6 @@ namespace
         EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
     }
 
-    // 리뷰 C1-08: 처치자에게 넘어가기 전에 다른 사람이 먼저 주웠으면 처치자는 그 룻을 못 받고(두 번 지급 없음) 남은 룻만 받는다.
     TEST_F(ZoneFlowKillLootTest, LootPickedUpByAnotherPlayerFirstIsNotGrantedAgain)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
@@ -1208,8 +1159,7 @@ namespace
     }
 
     // ── 4. 퇴장 이유 -> 표시 ─────────────────────────────────────────────────────
-    // World 가 보낸 퇴장 이유가 ZoneProcessor::HandleLeaveZone -> Unit::PrepareLeave(reason) 을 지나 옆 사람에게 보이는 것까지.
-    // 존 2(x 100~200)의 경계 근처에서 경계 너머(x 96)로 걷다 존 이동을 신고한 사람이 빠진다.
+    // 존 2(x 100~200) 경계 너머(x 96)로 걸어 존 이동을 신고한 사람이 빠진다.
 
     class ZoneFlowLeaveReasonTest : public ZoneFlowTest
     {
@@ -1250,7 +1200,7 @@ namespace
         EXPECT_FALSE(_zone->IsGhost(UnitId{5}));
     }
 
-    // World 가 실어 보내는 바이트 그대로: 본문 첫 바이트가 이유다(WorldFlowTest 가 같은 바이트를 World 쪽에서 본다).
+    // 본문 첫 바이트가 이유다(WorldFlowTest 가 같은 바이트를 World 쪽에서 본다).
     TEST_F(ZoneFlowLeaveReasonTest, HandoffReasonFromRawWorldBytesKeepsTheGhost)
     {
         ASSERT_NO_FATAL_FAILURE(CrossTheBoundary());
@@ -1261,13 +1211,10 @@ namespace
         EXPECT_TRUE(_zone->IsGhost(UnitId{5}));
     }
 
-    // ── 4-1. 같은 계정의 두 접속(4차 리뷰 C1-01) ──────────────────────────────────
-    // 존은 playerId 하나에 접속 하나를 전제한다: 같은 playerId 의 입장이 또 오면 "경계에서 되돌아온 같은 사람"으로 보고 살아 있는 Player 를
-    // 그대로 쓰고(접속 id 는 처음 것 그대로), 퇴장은 봉투의 접속 id 를 보지 않고 playerId 로 지운다. 그래서 옛 접속 A 가 존에 있는 채
-    // 같은 계정의 새 접속 B 가 같은 존에 들어오고 A 의 퇴장이 오면 B 가 쓰던 유닛이 사라지고, 그 전에도 B 에게 가야 할 통지가 A 로 간다.
-    // World 가 이 상황을 만들지 않는다(같은 계정의 새 로그인은 살아 있는 옛 접속을 끊고 퇴장이 끝날 때까지 306 으로 거절,
-    // LoginProcessor::RefusePreviousConnection, WorldKeepAliveTest SameAccountLoginCutsTheOldConnectionAndEntersAfterItLeaves).
-    // 존 쪽은 고치지 않았으므로 이 TC 는 여전히 실패한다 -- 존이 이 전제를 스스로 지키게 바꿀 때 켠다.
+    // ── 4-1. 같은 계정의 두 접속 ─────────────────────────────────────────────────
+    // DISABLED_: 존은 이 전제(playerId 하나에 접속 하나)를 스스로 지키지 않아 아직 실패한다. 같은 playerId 의 두 번째 입장을
+    // "되돌아온 같은 사람"으로 보고 옛 Player·접속 id 를 쓰며, 퇴장은 접속 id 를 보지 않고 playerId 로 지운다.
+    // 지금은 World 가 막는다(LoginProcessor::RefusePreviousConnection). 존이 스스로 지키게 바꿀 때 켠다.
     TEST_F(ZoneFlowTest, DISABLED_SecondConnectionOfTheSameAccountSurvivesTheOldConnectionsLeave)
     {
         constexpr int64_t kPlayer = 7;
@@ -1285,9 +1232,9 @@ namespace
         EXPECT_NE(Find(kPlayer), nullptr) << "옛 접속의 퇴장이 새 접속의 유닛을 지우면 안 된다";
     }
 
-    // ── 6. 입장 순서와 되돌아온 경우의 스냅샷(12-05 C1-03) ─────────────────────
+    // ── 6. 입장 순서와 되돌아온 경우의 스냅샷 ──────────────────────────────────
 
-    // 새로 들어온 사람: 입장 통지 -> 스냅샷 -> (다음 틱) 출현. 클라이언트는 입장 통지에서 시야를 비우므로 출현이 먼저 오면 안 된다.
+    // 클라이언트는 입장 통지에서 시야를 비우므로 출현이 먼저 오면 안 된다.
     TEST_F(ZoneFlowTest, NewPlayerGetsEnterNotifyThenSnapshotBeforeAnyAppear)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
@@ -1309,8 +1256,7 @@ namespace
             << "새 입장은 World 가 실어 준 값";
     }
 
-    // 제품 입장 처리(ZoneProcessor -> PlayerContents::Init)가 모델 칸을 전부 채운다(리뷰 C1-06). 한 줄을 빠뜨리면 그 모델을 처음 쓰는
-    // 요청에서야 프로세스가 멈추므로 입장 직후에 본다.
+    // Init 한 줄을 빠뜨리면 그 모델을 처음 쓰는 요청에서야 프로세스가 멈추므로 입장 직후에 본다.
     TEST_F(ZoneFlowTest, EnterZoneFillsEveryModelSlot)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
@@ -1319,8 +1265,6 @@ namespace
         EXPECT_EQ(TestSupport::CountEmptyModels(*player), 0);
     }
 
-    // 입장 패킷의 직업으로 classes.csv 줄을 골라 수치를 정하고, 둘레의 출현 통지 variant 에 직업을 싣는다(다른 클라이언트가
-    // 머리 위에 직업을 적는다). 표에 없는 값(None)은 기본 직업(기사)으로 들이고 로그를 남긴다.
     TEST_F(ZoneFlowTest, EnterZoneClassPicksTheClassRowAndAppearCarriesIt)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f, 0, Common::ECharacterClass::Knight));
@@ -1355,8 +1299,7 @@ namespace
         EXPECT_TRUE(sawMage) << "기사가 마법사의 출현을 받았다";
     }
 
-    // 존 이동이 막혀 같은 존으로 되돌아왔다: 스냅샷은 패킷(World 캐시 사본)이 아니라 살아 있는 Player 의 값이고,
-    // 순서는 입장 통지 -> 스냅샷 -> 전체 시야(출현), 이동 잠금이 풀린다.
+    // 존 이동이 막혀 되돌아온 사람의 스냅샷은 패킷(World 캐시 사본)이 아니라 살아 있는 Player 의 값이다(World 에 아직 안 닿은 변경 포함).
     TEST_F(ZoneFlowTest, ReturnedPlayerSnapshotCarriesTheLivePlayerValues)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
@@ -1366,11 +1309,11 @@ namespace
         const auto returning = Find(2);
         ASSERT_TRUE(returning);
         RecordingUnitOfWork pickup;
-        ASSERT_EQ(returning->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 4, pickup), EErrorCode::Success);   // 아직 World 에 닿지 않은 변경
+        ASSERT_EQ(returning->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 4, pickup), EErrorCode::Success);
         ASSERT_TRUE(returning->TryBeginZoneCrossing()) << "경계를 넘어 존 이동을 요청한 상태";
         _timeline.clear();
 
-        ASSERT_NO_FATAL_FAILURE(Enter(2, 130.0f, 50.0f, 3));   // World 가 갈 곳을 못 찾아 되돌려 보냈다(패킷의 골드는 World 캐시 사본 3)
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 130.0f, 50.0f, 3));   // World 가 되돌려 보냈다(패킷의 골드 3 은 World 캐시 사본)
 
         EXPECT_EQ(Find(2), returning) << "같은 Player 를 그대로 쓴다";
         EXPECT_FALSE(returning->IsCrossingZone()) << "이동 잠금이 풀린다";
@@ -1385,8 +1328,6 @@ namespace
     }
 
     // ── 5. 처치 경험치와 레벨(Docs/levels.html) ──────────────────────────────────
-    // 처치 즉시 지급과 같은 메시지(EZoneMsg::KillLoot)에 경험치가 실려 처치자 BASIC 이 PlayerLevel::GrantKillExp 로 넣는다.
-    // 표는 Shared/Data/levels.csv 와 같은 수치(TestClasses.h 의 kTestLevels): 1 -> 2 에 100, 2 -> 3 에 200 ... 10 이 최대.
 
     class ZoneFlowLevelTest : public ZoneFlowKillLootTest
     {
@@ -1398,7 +1339,7 @@ namespace
 
         ZoneFlowLevelTest()
         {
-            // 입장 처리가 이 표로 LevelModel 을 세운다(ZoneProcessor::HandleEnterZone). 아직 아무도 입장하지 않았다.
+            // 입장 처리가 전역 GameData 의 레벨 표로 LevelModel 을 세우므로 입장 전에 levels.csv 와 같은 수치로 다시 읽는다.
             GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
                                    "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
                                    "zone,monster,count\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv, kLevelsCsv);
@@ -1430,7 +1371,6 @@ namespace
         }
     };
 
-    // 경험치만 늘었다: World 로 UoW 하나(LevelUpdate 태스크 하나), 클라이언트로 결과 하나(요청 번호 0). 레벨 업 통지는 없다.
     TEST_F(ZoneFlowLevelTest, KillExpGoesToTheKillerInOneUnitOfWork)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
@@ -1451,8 +1391,6 @@ namespace
         EXPECT_TRUE(EventsFor(1, PacketId::Z2CLevelUpNotify).empty());
     }
 
-    // 레벨 업: 최대 HP 가 표의 백분율대로 늘고(기사 150 -> 165) 살아 있으면 가득 찬다. 둘레(나 포함)에 Z2CLevelUpNotify,
-    // 뒤에 시야에 들어온 사람은 출현 통지의 level 로 본다.
     TEST_F(ZoneFlowLevelTest, LevelUpRaisesMaxHpHealsAndTellsTheWatchers)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
@@ -1500,7 +1438,7 @@ namespace
         EXPECT_TRUE(sawLevel);
     }
 
-    // 경험치와 룻은 따로 작업 단위 하나씩이고 경험치가 먼저다(룻 예외가 경험치를 되돌리지 않는다).
+    // 따로 여는 이유: 룻 예외가 경험치를 되돌리지 않게.
     TEST_F(ZoneFlowLevelTest, ExpAndLootAreSeparateUnitsOfWorkExpFirst)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
@@ -1516,7 +1454,6 @@ namespace
         EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5);
     }
 
-    // 처치한 그 객체가 아니면(나갔다 같은 id 로 다시 들어옴) 경험치도 주지 않는다. 존 이동 중(얼림)도 주지 않는다.
     TEST_F(ZoneFlowLevelTest, ReenteredOrCrossingKillerGetsNoExp)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
@@ -1537,7 +1474,6 @@ namespace
         EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
     }
 
-    // 최대 레벨이면 작업 단위를 열지 않는다(아무것도 나가지 않는다).
     TEST_F(ZoneFlowLevelTest, MaxLevelKillerSendsNothing)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 10, .exp = 0}));
@@ -1550,11 +1486,10 @@ namespace
         EXPECT_TRUE(_timeline.empty());
     }
 
-    // 쓰러져 있어도 경험치는 받는다. 레벨이 올라도 HP 는 0 그대로(최대 HP 만 늘고), 통지의 hp 도 0.
     TEST_F(ZoneFlowLevelTest, DeadKillerStillGetsExpButStaysDown)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 1, .exp = 90}));
-        ASSERT_NO_FATAL_FAILURE(Tick());   // 시야 격자에 들어간다(통지는 격자로 받는 사람을 고른다)
+        ASSERT_NO_FATAL_FAILURE(Tick());   // 통지는 시야 격자로 받는 사람을 고르므로 격자에 먼저 넣는다
         (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100'000, std::chrono::steady_clock::now());
         ASSERT_TRUE(Find(1)->IsDead());
         _timeline.clear();
@@ -1570,7 +1505,7 @@ namespace
         EXPECT_EQ(notifies[0].As<Common::Z2CLevelUpNotify>().hp, 0);
     }
 
-    // 작업 단위가 예외로 되돌려지면 레벨·경험치와 전투 칸(최대 HP·보이는 레벨)이 같이 돌아오고 World 로 아무것도 가지 않는다.
+    // 전투 칸(최대 HP·보이는 레벨)은 레벨의 사본이라 되돌리기를 빠뜨리기 쉽다.
     TEST_F(ZoneFlowLevelTest, RollbackRestoresTheLevelAndTheCombatSlot)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 1, .exp = 90}));
@@ -1596,7 +1531,6 @@ namespace
         EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
     }
 
-    // 실제 처치(Resolve): 몬스터의 exp 가 처치 묶음에 실린다. 룻 즉시 지급을 꺼도(off) 경험치는 넘어간다.
     TEST_F(ZoneFlowLevelTest, RealKillOffersTheMonsterExpEvenWithLootGrantOff)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
@@ -1622,7 +1556,7 @@ namespace
         EXPECT_EQ(player->Get<LevelModel>().Get(), (Common::LevelInfo{.level = 1, .exp = 40}));
     }
 
-    // 기술 피해는 레벨의 attack_pct 를 곱한다(레벨 5 = 120%: 베기 20 -> 24). 입장 스냅샷은 레벨·경험치를 싣는다.
+    // 레벨 5 attack_pct 120%: 베기 20 -> 24.
     TEST_F(ZoneFlowLevelTest, AttackDamageScalesWithTheLevelAndSnapshotCarriesIt)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 5, .exp = 77}));

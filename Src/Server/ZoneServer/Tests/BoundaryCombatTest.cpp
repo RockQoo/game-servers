@@ -21,9 +21,8 @@
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
-// 경계 너머 전투(Docs/zone-boundary-combat.html). 존 둘을 띄우고 World 대신 고스트 조각을 서로 이어 준다:
-// 왼쪽 존 1 은 x 0~100, 오른쪽 존 2 는 x 100~200 (y 는 둘 다 0~100). 한 걸음(Step) = 두 존이 한 틱씩 돌고 그 틱의 조각을
-// World 처럼 골라(FilterGhostSyncFor) 옆 존에 넣는다.
+// 경계 너머 전투(Docs/zone-boundary-combat.html). 존 둘(왼쪽 1 = x 0~100, 오른쪽 2 = x 100~200, y 0~100)을 띄우고 World 대신
+// 고스트 조각을 이어 준다. 한 걸음(Step) = 두 존이 한 틱씩 돌고 그 틱 조각을 FilterGhostSyncFor 로 골라 옆 존에 넣는다(받는 존은 다음 틱에 반영).
 namespace
 {
     using TestSupport::kTestClassSpec;
@@ -121,7 +120,6 @@ namespace
             return monster;
         }
 
-        // 두 존이 한 틱씩 돌고, 그 틱 조각을 World 처럼 받을 존 몫만 골라 넘긴다(받는 존은 다음 틱에 반영한다).
         void Step()
         {
             _now += std::chrono::milliseconds{50};
@@ -171,12 +169,11 @@ namespace
         std::function<void(Common::Z2WGhostSync&)> _tamperFromLeft;   // 왼쪽 존 조각을 오른쪽에 넘기기 전에 고친다(링크가 깨진 바이트를 보낸 척)
     };
 
-    // 오른쪽 존 사람이 경계 너머 왼쪽 존 몬스터를 때린다. 왼쪽 존이 깎고, 결과가 고스트 통지로 돌아와 때린 사람에게 보인다.
-    // 판정 -> 오른쪽 틱(조각에 실음) -> 왼쪽 틱(깎고 알림, 통지를 조각에) -> 오른쪽 틱(때린 사람에게) = 세 걸음.
+    // 판정 뒤 세 걸음: 오른쪽 틱(조각에 실음) -> 왼쪽 틱(깎고 통지를 조각에) -> 오른쪽 틱(때린 사람에게).
     TEST_F(BoundaryCombatTest, PlayerHitsAMonsterAcrossTheBoundaryAndSeesTheResult)
     {
         const auto monster = AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
-        const auto watcher = AddPlayer(_left, 1, 90.0f, 50.0f);      // 왼쪽 존에서 몬스터 곁에 선 사람
+        const auto watcher = AddPlayer(_left, 1, 90.0f, 50.0f);
         const auto attacker = AddPlayer(_right, 2, 103.0f, 50.0f);   // 경계 너머, 몬스터와 6 떨어짐(근거리 5 + 여유 3 안)
         Step();
         Step();
@@ -208,9 +205,8 @@ namespace
         EXPECT_FLOAT_EQ(seen.targetAt.x, 97.0f) << "서버가 판정에 쓴 대상(고스트) 위치";
     }
 
-    // 사거리를 csv 검증 상한(kMaxPlayerAttackRange)까지 올린 기술로 경계 너머 고스트를 사거리 + 여유(고스트 + 지연) 끝에서 때려도 자기
-    // 피격 통지를 받는다(리뷰 C1-01). 죽이지 않은 한 방은 대상 둘레 Near(3x3)에만 가므로, 상한 + 여유가 시야 한 칸(25)을 넘으면 공격자가
-    // Far 칸에 서서 못 받는다. 대상은 칸 끝(99.5, 칸 [75,100))에 세워 칸 차이가 가장 크게 나는 자리를 본다.
+    // 죽이지 않은 한 방은 대상 둘레 Near 에만 가므로 사거리 상한 + 여유가 시야 한 칸(25)을 넘으면 공격자가 Far 에 서서 못 받는다.
+    // 대상은 칸 끝(99.5, 칸 [75,100))에 세워 칸 차이가 가장 크게 나는 자리를 본다.
     TEST_F(BoundaryCombatTest, AttackerAtTheRangeCapPlusSlackStillSeesItsOwnHit)
     {
         const auto skills = Core::CsvFile::Parse(
@@ -245,8 +241,7 @@ namespace
             << "공격자(x " << attackerX << ")가 자기 피격 통지를 못 받았다 -- 대상(x " << kTargetX << ")의 Near 밖";
     }
 
-    // 판정 뒤 통지가 돌아오는 3 걸음 사이에 공격자가 물러나 대상의 Near 밖(Far 칸)이 되어도 자기 피격 통지는 받는다(리뷰 2차 C1-01).
-    // 통지 받는 사람은 통지 순간 위치로 다시 고르므로, 상한 + 여유가 한 칸 안이라는 것만으로는 판정 뒤 움직인 공격자를 덮지 못한다.
+    // 받는 사람은 통지 순간 위치로 다시 고르므로, 상한 + 여유가 한 칸 안이라는 것만으로는 판정 뒤 물러난 공격자를 덮지 못한다.
     TEST_F(BoundaryCombatTest, AttackerWhoStepsBackAfterTheRequestStillSeesItsOwnHit)
     {
         constexpr float kTargetX = 99.5f;   // 칸 [75,100)
@@ -267,8 +262,7 @@ namespace
         EXPECT_FLOAT_EQ(AttacksSeenBy(attacker).front().attackerAt.x, 124.4f) << "판정에 쓴 위치";
     }
 
-    // 죽인 한 방은 대상 둘레 5x5(SessionsVisible)로 간다. 판정 뒤 공격자가 그 5x5 밖으로 나가도 자기 한 방은 정확히 한 통 받는다
-    // (리뷰 3차 C1-03: 고스트 이벤트의 visibleRange 경로에도 본인 더하기가 붙는지).
+    // 죽인 한 방은 5x5(SessionsVisible) 길이다: 고스트 이벤트의 visibleRange 경로에도 본인 더하기가 붙는지 본다.
     TEST_F(BoundaryCombatTest, AttackerOutsideTheTargetsFiveByFiveStillSeesItsKillingBlowOnce)
     {
         MonsterSpec fragile = kMonsterSpec;   // 한 방이면 쓰러진다(immortal 아님)
@@ -289,9 +283,8 @@ namespace
         EXPECT_EQ(AttacksSeenBy(attacker).front().targetHp, 0);
     }
 
-    // 경계 너머 공격자가 판정 뒤 대상 존으로 옮겨 가면, 대상 존은 공격자를 컨테이너에서 찾아 보내고 원래 존 고스트 루프는
-    // 공격자가 없어 건너뛴다 -- 합쳐 정확히 한 통(리뷰 3차 C1-03). 옮긴 공격자는 대상 Near 밖(칸 [0,25), 대상 칸 [75,100)과 3칸 차이)에
-    // 세워 둘레(SessionsNear)가 아니라 본인 더하기(AddAttackerSession)로 받는지 본다(리뷰 4차 C1-02).
+    // 대상 존(컨테이너에서 찾음)과 원래 존(고스트 루프, 공격자가 없어 건너뜀) 두 길을 합쳐 한 통이어야 한다.
+    // 옮긴 공격자는 대상 Near 밖에 세워 둘레가 아니라 본인 더하기(AddAttackerSession)로 받는지 본다.
     TEST_F(BoundaryCombatTest, AttackerWhoMovesIntoTheTargetsZoneAfterTheRequestSeesItsHitOnce)
     {
         (void)AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
@@ -302,9 +295,9 @@ namespace
         ASSERT_TRUE(_left.IsGhost(attacker->GetUnitId()));
 
         ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
-        attacker->PrepareLeave(Common::ELeaveReason::Handoff);   // World 가 존 이동 퇴장을 지시했다
+        attacker->PrepareLeave(Common::ELeaveReason::Handoff);
         ASSERT_TRUE(_right.Units().RemoveUnit(attacker->GetUnitId()));
-        const auto moved = AddPlayer(_left, 2, 20.0f, 50.0f);    // 같은 사람(같은 세션)이 왼쪽 존 대상 Near 밖에 들어왔다
+        const auto moved = AddPlayer(_left, 2, 20.0f, 50.0f);    // 같은 세션, 칸 [0,25) = 대상 칸 [75,100)과 3칸 차이
         ASSERT_EQ(moved->GetClientSessionId(), attacker->GetClientSessionId());
         Step();
         Step();
@@ -314,8 +307,8 @@ namespace
         EXPECT_FLOAT_EQ(AttacksSeenBy(moved).front().attackerAt.x, 103.0f) << "판정에 쓴 위치";
     }
 
-    // 통지 순간 공격자가 존 이동 중(IsCrossingZone, 퇴장 지시만 받고 아직 컨테이너에 있음)이면 본인 통지는 없고 타격은 들어간다
-    // (Zone::NotifyAttack 주석의 예외, 리뷰 4차 C1-03). 공격자는 대상 Near 밖에 세워 둘레로 받는 길을 막는다.
+    // Zone::NotifyAttack 의 예외: 존 이동 중(퇴장 지시만 받고 아직 컨테이너에 있음)인 공격자에게는 본인 통지가 없다.
+    // 공격자는 대상 Near 밖에 세워 둘레로 받는 길을 막는다.
     TEST_F(BoundaryCombatTest, AttackerCrossingZonesWhenTheResultArrivesGetsNoNoticeButTheHitLands)
     {
         const ClassSpec mage = [] { ClassSpec spec = kTestClassSpec; spec.skills[0].range = Common::kMaxPlayerAttackRange; return spec; }();
@@ -328,7 +321,7 @@ namespace
         ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, mage.skills[0], _now).has_value());
         attacker->Get<MoveComponent>().WLock()->Teleport(125.5f, 50.0f);   // 칸 [125,150) = 대상의 Far
         Step();   // 오른쪽 존이 타격을 조각에 싣는다
-        attacker->PrepareLeave(Common::ELeaveReason::Handoff);   // World 가 존 이동 퇴장을 지시했다(컨테이너에는 아직 있다)
+        attacker->PrepareLeave(Common::ELeaveReason::Handoff);
         ASSERT_TRUE(attacker->IsCrossingZone());
         ASSERT_NE(_right.Units().FindUnit(attacker->GetUnitId()), nullptr);
         Step();
@@ -338,12 +331,11 @@ namespace
         EXPECT_TRUE(AttacksSeenBy(attacker).empty()) << "존 이동 중인 공격자에게는 본인 통지가 없다";
     }
 
-    // 옆 존에서 온 고스트 공격 통지를 읽을 수 없으면(링크가 깨진 바이트) 둘레 클라이언트에도 보내지 않고 버리고 센다(리뷰 4차 C1-03·C1-04).
     TEST_F(BoundaryCombatTest, UnreadableGhostAttackNoticeIsDroppedAndCounted)
     {
         (void)AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
-        const auto hitter = AddPlayer(_left, 1, 93.0f, 50.0f);       // 왼쪽 존에서 몬스터를 때리는 사람(4 떨어짐)
-        const auto watcher = AddPlayer(_right, 2, 103.0f, 50.0f);    // 오른쪽 존, 몬스터 고스트의 Near
+        const auto hitter = AddPlayer(_left, 1, 93.0f, 50.0f);
+        const auto watcher = AddPlayer(_right, 2, 103.0f, 50.0f);    // 몬스터 고스트의 Near
         Step();
         Step();
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
@@ -355,22 +347,21 @@ namespace
             {
                 if (static_cast<PacketId>(event.innerPacketId) == PacketId::Z2CAttackNotify && !event.payload.empty())
                 {
-                    event.payload.resize(event.payload.size() / 2);   // 뒤 절반이 잘렸다
+                    event.payload.resize(event.payload.size() / 2);   // 링크가 깨진 바이트를 보낸 척
                     ++tampered;
                 }
             }
         };
         ASSERT_TRUE(_left.Combat().Request(*hitter, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
-        Step();   // 왼쪽 존이 깎고 통지를 조각에 싣는다(여기서 자른다)
+        Step();   // 왼쪽 존이 통지를 조각에 싣는다(여기서 자른다)
         ASSERT_EQ(tampered, 1u);
         EXPECT_EQ(AttacksSeenBy(hitter).size(), 1u) << "왼쪽 존 안 통지는 그대로";
-        Step();   // 오른쪽 존이 고스트 이벤트를 받는다
+        Step();
         EXPECT_TRUE(AttacksSeenBy(watcher).empty()) << "읽을 수 없는 통지는 클라이언트에 보내지 않는다";
         EXPECT_EQ(_right.GetUnreadableGhostNotifies(), 1u);
     }
 
-    // 같은 존 안에서도 판정과 적용 사이에 공격자가 대상의 Near 밖으로 나가면 자기 통지를 받는다. 이미 Near 안이면 한 번만 간다.
-    // 적용을 한 틱 늦춰(투사체, 거리 20.5 / 속도 300 = 68ms) 그 사이 시야 갱신이 공격자의 새 칸을 격자에 반영하게 한다.
+    // 투사체(거리 20.5 / 속도 300 = 68ms)로 적용을 한 틱 늦춰, 그 사이 시야 갱신이 공격자의 새 칸을 격자에 반영하게 한다.
     TEST_F(BoundaryCombatTest, LocalAttackerGetsItsOwnHitOnceEvenOutsideTheTargetsNear)
     {
         const ClassSpec mage = []
@@ -388,15 +379,15 @@ namespace
         ASSERT_TRUE(_left.Combat().Request(*stays, target->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
         ASSERT_TRUE(_left.Combat().Request(*leaves, target->GetUnitId(), TestSupport::kMeleeSkill, mage.skills[0], _now).has_value());
         leaves->Get<MoveComponent>().WLock()->Teleport(24.0f, 50.0f);   // 칸 [0,25) = Far
-        Step();   // 근거리 한 방이 들어가고(아직 격자에선 Near 라 공격자도 본다), 시야 갱신이 공격자를 Far 칸으로 옮긴다
+        Step();   // 근거리 한 방은 아직 격자에서 Near 라 공격자도 본다. 이 틱 시야 갱신이 공격자를 Far 칸으로 옮긴다
         ASSERT_EQ(AttacksSeenBy(leaves).size(), 1u);
-        Step();   // 늦춘 한 방이 들어간다
+        Step();
         EXPECT_EQ(AttacksSeenBy(stays).size(), 2u) << "Near 안 사람은 두 한 방을 모두 한 번씩";
         ASSERT_EQ(AttacksSeenBy(leaves).size(), 2u) << "Far 로 나간 공격자도 자기 한 방은 받는다";
         EXPECT_EQ(AttacksSeenBy(leaves).back().attacker, leaves->GetUnitId());
     }
 
-    // 고스트 대상은 사거리에 여유(kGhostRangeSlack)를 더한다(플레이어 공격이라 지연 여유 kClientLagSlack 도). 여유 밖은 거절하고, 거절은 쿨다운을 쓰지 않는다.
+    // 고스트 대상은 사거리에 kGhostRangeSlack 을 더한다(플레이어 공격이라 kClientLagSlack 도).
     TEST_F(BoundaryCombatTest, GhostTargetsGetTheRangeSlackAndNothingMore)
     {
         (void)AddMonster(_left, kMonster, 95.0f, 50.0f);
@@ -415,7 +406,7 @@ namespace
         EXPECT_EQ(again.error(), Common::EAttackReject::Cooldown) << "쿨다운은 공격자 존이 본다(결정 ①)";
     }
 
-    // 쓰러진 고스트는 때릴 수 없다(마지막 조각의 HP). 고스트도 진짜도 아닌 id 는 대상 없음.
+    // 고스트의 생존은 마지막 조각의 HP 로 본다.
     TEST_F(BoundaryCombatTest, DeadOrUnknownGhostIsRejected)
     {
         const auto monster = AddMonster(_left, kMonster, 97.0f, 50.0f);
@@ -433,7 +424,7 @@ namespace
         EXPECT_EQ(unknown.error(), Common::EAttackReject::NoTarget);
     }
 
-    // 판정과 실어 보내기 사이에 고스트가 사라지면(대상이 띠를 떠남·존을 옮김) 버리고 센다(결정 ③).
+    // 판정과 실어 보내기 사이에 고스트가 사라지는 경우(결정 ③).
     TEST_F(BoundaryCombatTest, HitOnAGhostThatVanishedIsDroppedAtTheSource)
     {
         (void)AddMonster(_left, kMonster, 97.0f, 50.0f);
@@ -443,7 +434,7 @@ namespace
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster}));
 
         ASSERT_TRUE(_left.Units().RemoveUnit(UnitId{kMonster}));
-        Step();   // 왼쪽 조각에서 빠졌다. 오른쪽 존은 다음 틱에 고스트를 지운다
+        Step();   // 왼쪽 조각에서 빠졌다. 오른쪽 존은 다음 틱에야 고스트를 지운다
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster})) << "아직은 남아 있어 판정은 통과한다";
         ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
 
@@ -453,8 +444,8 @@ namespace
         EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
     }
 
-    // 대상이 공격자 존에서 존 이동으로 막 떠나 "남겨 둔 고스트"(아직 아무 존도 이어받지 않음)이면 판정은 통과하지만
-    // 보낼 존을 모르므로 버리고 센다(결정 ③, 리뷰 C1-02·C1-05: 이 1초 동안은 쿨다운만 쓰고 거절 통지는 없다).
+    // 남겨 둔 고스트(존 이동으로 막 떠나 아직 아무 존도 이어받지 않음)는 판정을 통과하지만 보낼 존을 몰라 버린다(결정 ③).
+    // 이 1초 동안은 쿨다운만 쓰고 거절 통지는 없다.
     TEST_F(BoundaryCombatTest, HitOnALingeringGhostIsDroppedAtTheSource)
     {
         const auto target = AddPlayer(_right, 1, 101.0f, 50.0f);
@@ -462,7 +453,7 @@ namespace
         Step();
 
         target->Get<MoveComponent>().WLock()->Teleport(98.0f, 50.0f);   // 경계를 넘은 자리에서
-        target->PrepareLeave(Common::ELeaveReason::Handoff);            // World 가 존 이동 퇴장을 지시했다
+        target->PrepareLeave(Common::ELeaveReason::Handoff);
         ASSERT_TRUE(_right.Units().RemoveUnit(target->GetUnitId()));
         Step();
         ASSERT_TRUE(_right.IsGhost(target->GetUnitId())) << "남겨 둔 고스트";
@@ -473,8 +464,7 @@ namespace
         EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
     }
 
-    // 이 존만 고스트 보내기가 꺼져 있어도(ghost.route = off) 옆 존이 보낸 고스트는 보이고 때릴 수 있다. 그 타격은 실어 보낼
-    // 조각이 없으므로 쌓아 두지 않고 버리고 센다(리뷰 C1-02: 끝없이 쌓이고 어디에도 세지 않던 것).
+    // 막는 버그: 보낼 조각이 없는 존(ghost.route = off)에서 고스트를 때린 타격이 끝없이 쌓이고 어디에도 세지 않았다.
     TEST_F(BoundaryCombatTest, HitFromAZoneThatDoesNotSendGhostsIsDroppedNotQueued)
     {
         _right.SetGhostEnabled(false);
@@ -489,7 +479,7 @@ namespace
         EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u);
         EXPECT_EQ(_right.GetOutgoingHitStats().sent, 0u);
 
-        // 쌓여 있지 않은지: 보내기를 다시 켜고 한 틱 돌려도 그 타격이 뒤늦게 실려 나가지 않는다(리뷰 3차 R1).
+        // 쌓여 있지 않은지: 보내기를 다시 켜도 그 타격이 뒤늦게 실려 나가지 않는다.
         _right.SetGhostEnabled(true);
         Step();
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster})) << "고스트가 남아 있어야 실릴 기회가 있다";
@@ -497,7 +487,7 @@ namespace
         EXPECT_EQ(_right.GetOutgoingHitStats().dropped, 1u) << "큐에 남았다가 이번 틱에 다시 버려지지도 않는다";
     }
 
-    // 받은 타격의 대상이 존 이동 중(IsCrossingZone)이면 깎지 않고 버리고 센다(결정 ③, 리뷰 C1-02).
+    // 존 이동 중인 대상은 깎지 않는다(결정 ③).
     TEST_F(BoundaryCombatTest, IncomingHitForACrossingTargetIsDroppedAtTheTarget)
     {
         const auto target = AddPlayer(_left, 1, 97.0f, 50.0f);
@@ -516,8 +506,7 @@ namespace
         EXPECT_EQ(_left.Combat().GetIncomingStats().dropped, 1u);
     }
 
-    // 한 틱의 타격이 조각 상한(kMaxHits)을 넘으면 조각이 늘어난다. 타격만 실린 조각이 와도 받는 존은 고스트를 지우지 않고,
-    // 타격은 모두 정확히 한 번 들어간다(리뷰 R3·C1-08).
+    // 함정: 타격만 실린 조각(units 비어 있음)을 받는 존이 "고스트 없음"으로 읽어 지우면 안 된다.
     TEST_F(BoundaryCombatTest, HitsBeyondOneChunkAreSplitAndAllLandOnce)
     {
         constexpr int32_t kAttackers = 30;
@@ -535,7 +524,7 @@ namespace
             ASSERT_TRUE(_right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
         }
 
-        // 오른쪽만 한 틱 돌리고 조각을 들여다본다.
+        // Step 대신 오른쪽만 한 틱 돌려 조각을 들여다본다.
         _now += std::chrono::milliseconds{50};
         _right.Tick(UnitTickContext{0, 0.05f, _now, &_right});
         const auto chunks = std::exchange(_fromRight, {});
@@ -560,7 +549,7 @@ namespace
         }
     }
 
-    // 받은 타격의 대상이 이 존에 없으면 버리고 센다(새 주인 존으로 넘겨주지 않는다, 결정 ③).
+    // 새 주인 존으로 넘겨주지 않는다(결정 ③).
     TEST_F(BoundaryCombatTest, IncomingHitForAMissingTargetIsDroppedAtTheTarget)
     {
         _left.ReceiveGhostSync(Common::W2ZGhostSync{
@@ -576,8 +565,7 @@ namespace
         EXPECT_EQ(_left.Combat().GetIncomingStats().dropped, 1u);
     }
 
-    // 타격이 오는 사이 공격자가 대상 존으로 옮겨 와 먼저 쓰러져도, 이미 판정된 원격 타격은 들어가고 집계된다(결정 ④·⑤).
-    // (리뷰 R1: 공격자 사망 검사를 Incoming 에도 적용해 조용히 버리고 집계에서도 빠지던 것)
+    // 막는 버그: 공격자 사망 검사를 Incoming 에도 적용해 이미 판정된 원격 타격을 조용히 버리고 집계에서도 뺐다(결정 ④·⑤).
     TEST_F(BoundaryCombatTest, IncomingHitStillLandsWhenTheAttackerMovedHereAndDied)
     {
         const auto target = AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
@@ -599,7 +587,7 @@ namespace
         EXPECT_EQ(_left.Combat().GetIncomingStats().dropped, 0u);
     }
 
-    // 경계에서는 서로 동시에 죽을 수 있다(결정 ④): 원격 공격자는 대상 존에 없어 "공격자가 이미 죽었나"를 건너뛴다.
+    // 원격 공격자는 대상 존에 없어 "공격자가 이미 죽었나"를 건너뛴다(결정 ④).
     TEST_F(BoundaryCombatTest, BothSidesCanKillEachOtherInTheSameExchange)
     {
         const auto left = AddPlayer(_left, 1, 97.0f, 50.0f);
@@ -609,10 +597,9 @@ namespace
         ASSERT_TRUE(_right.IsGhost(left->GetUnitId()));
         ASSERT_TRUE(_left.IsGhost(right->GetUnitId()));
 
-        // 둘 다 한 대면 쓰러지게 남겨 둔다.
         (void)left->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp - 1, _now);
         (void)right->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp - 1, _now);
-        Step();   // 고스트 HP 를 맞춘다(판정이 "이미 쓰러짐"을 보지 않게 살아 있는 값으로)
+        Step();   // 고스트 HP 를 맞춘다(판정이 옛 HP 로 보지 않게)
 
         ASSERT_TRUE(_left.Combat().Request(*left, right->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
         ASSERT_TRUE(_right.Combat().Request(*right, left->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
@@ -622,8 +609,7 @@ namespace
         EXPECT_TRUE(right->IsDead()) << "먼저 친 쪽을 가리지 않는다 -- 둘 다 쓰러진다";
     }
 
-    // World 는 타격을 위치가 아니라 대상의 원래 존 번호로 고른다 -- 띠가 겹치는 다른 이웃에는 가지 않는다.
-    // 시전·투사체 통지도 시전자 둘레 통지라, 시전자가 경계 띠 안이면 고스트 이벤트로 옆 존 관찰자에게 간다(한 걸음 늦게).
+    // 시전·투사체 통지도 시전자 둘레 통지라 시전자가 띠 안이면 고스트 이벤트로 옆 존에 간다.
     TEST_F(BoundaryCombatTest, CastAndProjectileNoticesReachObserversAcrossTheBoundary)
     {
         const auto mage = AddPlayer(_left, 1, 95.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
@@ -641,7 +627,7 @@ namespace
         EXPECT_EQ(SkillsSeenBy(watcher).front().caster, mage->GetUnitId());
         EXPECT_FLOAT_EQ(SkillsSeenBy(watcher).front().aimAt.x, 85.0f);
 
-        for (int32_t step = 0; step < 20; ++step)   // 시전 1초가 끝나고 쿨다운과 상관없는 마력탄을 쏜다
+        for (int32_t step = 0; step < 20; ++step)   // 시전 1초를 끝낸다(마력탄은 쿨다운이 따로다)
         {
             Step();
         }
@@ -653,7 +639,6 @@ namespace
         EXPECT_EQ(SkillsSeenBy(watcher).back().durationMs, 250) << "거리 10 / 초당 40";
     }
 
-    // 범위 기술이 경계를 넘으면 고스트 대상마다 평소 경계 너머 타격 길(Outgoing -> 조각 -> 원래 존이 깎음)이다.
     TEST_F(BoundaryCombatTest, AreaSkillHitsGhostsThroughTheOutgoingPath)
     {
         const auto& cleave = TestSupport::CsvSkill(Common::SkillId{2});   // 부채꼴 120도, 반지름 7, 시전 300ms
@@ -679,11 +664,8 @@ namespace
         EXPECT_FALSE(AttacksSeenBy(knight).empty()) << "결과는 고스트 통지로 돌아온다";
     }
 
-    // 원+대상(화염 폭발)을 사거리 + 지연 여유 끝의 대상에 조준하면, 그 원(+ 지연·고스트 여유)이 덮는 고스트가 시전자 Near 밖일 수 있다(리뷰 R1).
-    // 리뷰 배치(존 2, y 300: 시전자 225.1, 조준한 몬스터 209.7, 고스트 199.3)를 이 테스트 좌표로 100 당겼다: 시전자 125.1(칸 [125,150)),
-    // 조준 15.4 <= 14 + 1.5, 고스트 99.3(칸 [75,100), 시전자와 칸 차이 2). 수정 뒤에는 중심을 사거리 안(125.1 - 14 = 111.1)으로 당겨
-    // 고스트까지 11.8 > 6 + 1.5 + 3 이라 판정 모양(시전 시작 통지의 시전자 자리·조준점)이 고스트를 덮지 않고, 맞지도 않아야 한다.
-    // 반대쪽(당긴 원이 덮는 고스트는 반드시 맞는다)은 다음 테스트가 본다(리뷰 C1-01).
+    // 막는 버그: 원+대상(화염 폭발)을 사거리 + 지연 여유 끝에 조준하면 원(+ 여유)이 시전자 Near 밖 고스트를 덮었다.
+    // 시전자 125.1(칸 [125,150)), 조준 15.4 <= 14 + 1.5, 고스트 99.3(칸 차이 2): 중심을 111.1 로 당기면 고스트까지 11.8 > 6 + 1.5 + 3.
     TEST_F(BoundaryCombatTest, TargetCircleNeverCoversAGhostOutsideTheCastersNear)
     {
         const auto& flame = TestSupport::CsvSkill(Common::SkillId{5});
@@ -711,9 +693,8 @@ namespace
         EXPECT_EQ(HpOf(*ghostMonster), kMonsterSpec.maxHp);
     }
 
-    // 당긴 원이 경계 너머 고스트를 덮으면 그 고스트는 반드시 맞는다(리뷰 C1-01 -- 위 테스트만으로는 고스트를 아예 빼는 회귀도 통과한다).
-    // 고스트 97(칸 [75,100) = 시전자 Near), 시전자 120(칸 [100,125)), 조준 105.5: 거리 14.5 <= 14 + 1.5 라 중심을 106 으로 당기고,
-    // 고스트까지 9 <= 6 + 1.5 + 3.
+    // 위 테스트의 반대쪽: 위만으로는 고스트를 아예 빼는 회귀도 통과한다.
+    // 시전자 120, 조준 105.5(14.5 <= 14 + 1.5)라 중심을 106 으로 당기고, 고스트 97(시전자 Near)까지 9 <= 6 + 1.5 + 3.
     TEST_F(BoundaryCombatTest, PulledTargetCircleThatCoversAGhostHitsIt)
     {
         const auto& flame = TestSupport::CsvSkill(Common::SkillId{5});
@@ -741,19 +722,17 @@ namespace
         EXPECT_EQ(HpOf(*ghostMonster), kMonsterSpec.maxHp - flame.damage);
     }
 
-    // 왼쪽 존 경계 띠 안 플레이어의 레벨 업이 실제 길(PlayerLevel::GrantKillExp -> NotifyVisible -> 다음 틱 조각 -> World 의
-    // FilterGhostSyncFor -> 오른쪽 존 UpdateAoi)로 오른쪽 존의 Near·Far 관찰자에게 한 통씩 간다(리뷰 C1-04).
-    // 레벨 업 -> 왼쪽 틱(조각에 실음) -> 오른쪽 틱(고스트 둘레로) = 두 걸음.
+    // 두 걸음: 왼쪽 틱(조각에 실음) -> 오른쪽 틱(고스트 둘레로).
     TEST_F(BoundaryCombatTest, LevelUpInTheBandReachesNearAndFarWatchersAcrossTheBoundary)
     {
-        const auto leveler = AddPlayer(_left, 1, 97.0f, 50.0f);         // 왼쪽 존 띠 안(오른쪽 존 격자 칸 1)
+        const auto leveler = AddPlayer(_left, 1, 97.0f, 50.0f);         // 띠 안(오른쪽 존 격자 칸 1)
         const auto nearWatcher = AddPlayer(_right, 2, 110.0f, 50.0f);   // 칸 2, 고스트와 Near
         const auto farWatcher = AddPlayer(_right, 3, 140.0f, 50.0f);    // 칸 3, 고스트와 Far
         Step();
         Step();
         ASSERT_TRUE(_right.IsGhost(leveler->GetUnitId()));
 
-        PlayerLevel::GrantKillExp(*leveler, _left, 100);   // 1 -> 2 에 100(TestClasses.h kTestLevels)
+        PlayerLevel::GrantKillExp(*leveler, _left, 100);   // 1 -> 2 에 100(kTestLevels)
         ASSERT_EQ(leveler->Get<LevelModel>().Get().level, 2);
         ASSERT_EQ(LevelUpsSeenBy(leveler).size(), 1u) << "왼쪽 존 안(본인)은 바로 받는다";
 
@@ -768,10 +747,9 @@ namespace
         EXPECT_EQ(LevelUpsSeenBy(leveler).size(), 1u) << "본인에게 다시 돌아오지 않는다";
     }
 
-    // 띠 밖(경계에서 50 넘게 안쪽)에서 오른 레벨 업은 조각에 실리지 않아 옆 존 누구에게도 가지 않는다(리뷰 C1-04).
     TEST_F(BoundaryCombatTest, LevelUpOutsideTheBandStaysInItsZone)
     {
-        const auto leveler = AddPlayer(_left, 1, 40.0f, 50.0f);         // 왼쪽 존 띠(x 50~100) 밖
+        const auto leveler = AddPlayer(_left, 1, 40.0f, 50.0f);         // 띠(x 50~100) 밖
         const auto watcher = AddPlayer(_right, 2, 103.0f, 50.0f);
         Step();
         Step();
@@ -784,6 +762,7 @@ namespace
         EXPECT_TRUE(LevelUpsSeenBy(watcher).empty()) << "띠 밖 레벨 업은 옆 존에 가지 않는다";
     }
 
+    // World 는 타격을 위치가 아니라 대상의 원래 존 번호로 고른다: 띠가 겹치는 다른 이웃에는 가지 않는다.
     TEST(GhostHitFilterTest, HitsGoOnlyToTheTargetsOwnZone)
     {
         Common::Z2WGhostSync sync{.zoneId = kRight, .channel = Common::kFirstChannel, .tickSeq = 3, .last = true};
@@ -798,7 +777,6 @@ namespace
         EXPECT_TRUE(other.hits.empty());
     }
 
-    // 테스트 몹: HP 가 바닥나도 쓰러지지 않고 다시 찬다. 깎인 양은 그대로 알린다.
     TEST(TestDummyTest, ImmortalCombatRefillsInsteadOfDying)
     {
         CombatComponent combat(30, std::nullopt, true);
@@ -810,7 +788,6 @@ namespace
         EXPECT_FALSE(combat.IsDead());
     }
 
-    // 테스트 몹은 맞아도 쫓거나 때리지 않고 제자리에 선다.
     TEST_F(BoundaryCombatTest, DummyStandsStillWhenHit)
     {
         MonsterSpec spec = kMonsterSpec;

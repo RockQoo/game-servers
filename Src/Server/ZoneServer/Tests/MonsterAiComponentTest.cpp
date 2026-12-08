@@ -4,8 +4,7 @@
 
 #include "Monster/MonsterAiComponent.h"
 
-// 몬스터 행동 트리. AI 의 판단(Tick)은 IMonsterWorld 만 알아서 가짜 세계로 한 틱씩 밟아 본다.
-// 플레이어 한 명(id 1)이 있고, 위치와 생존을 테스트가 정한다.
+// AI 는 IMonsterWorld 만 알아 가짜 세계로 한 틱씩 밟는다. 플레이어는 한 명(id 1), 위치와 생존을 테스트가 정한다.
 namespace
 {
     using Common::Position;
@@ -224,7 +223,6 @@ namespace
         EXPECT_EQ(_world.attacks.size(), 2u);
     }
 
-    // 리뷰 C1-04: 붙어 따라오는 플레이어에게서 물러나도 줄(leash) 밖으로 나가 싸움을 버리지 않는다.
     TEST_F(MonsterAiKindTest, RangedBackingAwayStaysInsideTheLeash)
     {
         Make(EMonsterAi::Ranged, Common::SkillSpec{10.0f, 1500, 6});
@@ -262,7 +260,7 @@ namespace
         EXPECT_NE(Step(), EMonsterActivity::Flee) << "두 번 도망치지 않는다";
     }
 
-    // 리뷰 C1-05: 도망 중에 대상을 놓치면 도망도 끝난다 -- 남은 도망 시간이 나중의 다른 싸움으로 넘어가지 않는다.
+    // 남은 도망 시간이 나중의 다른 싸움으로 넘어가지 않게.
     TEST_F(MonsterAiKindTest, CowardStopsFleeingWhenItLosesItsTarget)
     {
         Make(EMonsterAi::Coward);
@@ -327,8 +325,7 @@ namespace
         EXPECT_EQ(Step(), EMonsterActivity::Chase) << "순찰 중에도 어그로 반경 안이면 쫓는다";
     }
 
-    // 리뷰 C1-08(2026-12-05 TC: 20틱 중 20번 물었다): 광폭화 보스가 광역 쿨다운 중에도 틱마다 AttackArea 를 불러 Near 목록과
-    // 대상 벡터를 새로 만들었다. 3단계에서 광역을 독립 기술(skills.csv boss_slam)로 바꾸며 IsSkillReady 로 쿨다운을 먼저 본다(사용자 결정 #10).
+    // 쿨다운 중에도 틱마다 AttackArea 를 부르면 Near 목록과 대상 벡터를 매번 새로 만든다(IsSkillReady 로 먼저 본다).
     TEST_F(MonsterAiKindTest, EnragedBossDoesNotAskForTheSlamWhileItCoolsDown)
     {
         Make(EMonsterAi::Boss);
@@ -374,7 +371,7 @@ namespace
         EXPECT_TRUE(_ai->IsEnraged()) << "광폭화는 되돌리지 않는다";
     }
 
-    // 광역(boss_slam)은 시전이 있다. 시전 중엔 움직이면 취소되므로 서서 기다린다 -- 쫓지도, 평소 공격도, 광역을 다시 묻지도 않는다.
+    // 시전 중 움직이면 취소되므로 쫓지도, 평소 공격도, 광역을 다시 묻지도 않는다.
     TEST_F(MonsterAiKindTest, CastingBossStandsStillUntilTheSlamLands)
     {
         Make(EMonsterAi::Boss);
@@ -388,7 +385,7 @@ namespace
         EXPECT_EQ(_world.areaAsks, 0);
     }
 
-    // 리뷰 R1: 가장 가까운 플레이어를 한 번 찾고 그 답으로 잡는다 -- 두 번 물으면 그 사이 떠난 경우 빈 값을 꺼낸다.
+    // 두 번 물으면 그 사이 떠난 경우 빈 값을 꺼낸다.
     TEST_F(MonsterAiComponentTest, NearestPlayerIsAskedOnceSoALeavingPlayerIsNotDereferenced)
     {
         _world.player = {58.0f, 50.0f};
@@ -397,8 +394,8 @@ namespace
         EXPECT_EQ(_ai.GetTarget(), kPlayer);
     }
 
-    // 리뷰 C1-03: 부르는 몬스터는 Near(자기 포함)로 자기에게도 부름을 넣는다. 이미 대상이 있으면 부름을 버려서,
-    // 대상을 놓친 뒤 묵은 부름으로 어그로 반경 밖의 사람을 다시 쫓지 않는다.
+    // 부르는 몬스터는 Near(자기 포함)로 자기에게도 부름을 넣는다. 이미 대상이 있을 때 버리지 않으면
+    // 대상을 놓친 뒤 묵은 부름으로 어그로 반경 밖의 사람을 다시 쫓는다.
     TEST_F(MonsterAiComponentTest, ACallWhileAlreadyChasingIsDropped)
     {
         _world.player = {58.0f, 50.0f};

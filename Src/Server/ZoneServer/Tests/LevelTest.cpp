@@ -8,11 +8,7 @@
 
 #include "Server/Core/Src/Base/CoreException.h"
 
-// 경험치와 레벨(Docs/levels.html).
-//   표      levels.csv 를 GameData 로 읽는다. 1 부터 빈 칸 없이, 레벨 1 은 100/100, 마지막 줄만 exp_to_next 0(최대). 틀리면 파일:줄과 함께 던진다.
-//   모델    LevelModel::AddExp 가 경계에서 오르고(넘친 만큼 남김), 한 번에 여러 레벨, 최대 레벨에서 멈추고(exp 0), 바뀌면 LevelUpdateTask 하나.
-//   전투 칸 CombatComponent::ApplyLevel 이 최대 HP·보이는 레벨을 바꾼다(살아 있으면 가득/줄이기만, 쓰러져 있으면 0 그대로).
-// 처치 -> 지급 -> World·클라이언트 흐름은 ZoneFlowTest(ZoneFlowLevelTest)가 제품 처리기로 본다.
+// 처치 -> 지급 -> World·클라이언트 흐름은 ZoneFlowLevelTest 가 제품 처리기로 본다. 자세히: Docs/levels.html
 namespace
 {
     using Common::LevelInfo;
@@ -88,7 +84,7 @@ namespace
         ExpectThrow("", "레벨이 하나도 없다");
     }
 
-    // monsters.csv 의 exp 열: 있으면 읽고(0 이상), 없으면 0(옛 표·테스트 표).
+    // exp 열이 없는 옛 표·테스트 표는 0 이다.
     TEST_F(LevelTableTest, MonsterExpColumnIsOptional)
     {
         Load(GameData::kFlatLevelsCsv,
@@ -115,7 +111,7 @@ namespace
 
     // ── LevelModel ──────────────────────────────────────────────────────────
 
-    // 1 -> 2 에 100. 99 는 그대로, 딱 100 이면 레벨 2·경험치 0, 넘치면 넘친 만큼 남는다. 바뀔 때마다 LevelUpdateTask 하나(새 값·이전 값).
+    // 테스트 표: 1 -> 2 에 100.
     TEST(LevelModelTest, LevelsUpExactlyAtTheBoundaryAndKeepsTheRest)
     {
         auto model = TestSupport::TestLevel();
@@ -146,7 +142,6 @@ namespace
         EXPECT_EQ(CountTasks(unitOfWork, Common::ETaskType::LevelUpdate), 1u) << "여러 레벨이어도 태스크는 하나(최종 값)";
     }
 
-    // 최대 레벨(10)에 닿으면 exp 는 0 에 멈추고, 그 뒤 지급은 아무것도 바꾸지 않는다(태스크도 없다).
     TEST(LevelModelTest, StopsAtTheMaxLevelWithZeroExp)
     {
         auto model = TestSupport::TestLevel(LevelInfo{.level = 9, .exp = 2500});
@@ -173,7 +168,7 @@ namespace
         EXPECT_TRUE(unitOfWork.GetTasks().empty());
     }
 
-    // 표보다 높이 저장된 레벨(표를 줄였다): 값은 그대로, 수치는 마지막 줄, 더 모으지 않는다. 표가 비면 kFlatLevelSpec.
+    // 표를 줄여 저장된 레벨이 표보다 높은 경우.
     TEST(LevelModelTest, LevelAboveTheTableUsesTheLastRowAndCollectsNoMore)
     {
         auto model = TestSupport::TestLevel(LevelInfo{.level = 30, .exp = 5});
@@ -202,8 +197,7 @@ namespace
 
     // ── 전투 칸 ─────────────────────────────────────────────────────────────
 
-    // 레벨 업(healToFull): 살아 있으면 새 최대 HP 로 가득. 되돌리기(false): 최대 HP 를 줄이며 넘친 HP 만 깎는다. 쓰러져 있으면 0 그대로,
-    // 부활은 새 최대 HP 로 찬다. 보이는 레벨(출현 통지)도 같이 바뀐다.
+    // 세 번째 인자: true = 레벨 업(가득 채움), false = 되돌리기(넘친 HP 만 깎음).
     TEST(LevelCombatTest, ApplyLevelHealsTheLivingAndLeavesTheDeadAtZero)
     {
         using Clock = CombatComponent::Clock;

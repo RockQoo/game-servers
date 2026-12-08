@@ -8,22 +8,15 @@
 #include "Server/Core/Src/Db/DbConnection.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
 
-// 우편 구매의 DB 쪽 트랜잭션.
-//
-// 존에서 우편 구매가 성공하면 태스크 두 개(우편 추가, 골드 변경)가 한 스트림으로 World 에 온다. World 는 캐시에
-// 반영하면서 같은 변경을 SP 두 개(usp_mails_upsert, usp_currencies_upsert)로 적고, 그 목록을 **트랜잭션 하나**로
-// 실행한다. 여기서는 존이 보내는 것과 같은 바이트로 태스크를 만들어 World 캐시의 Apply 에 넣고, 나온 SP 목록을 실제
-// game_db 에 실행해 본다. DB 에 붙지 못하면 건너뛴다.
-//
-// DB 쪽 실패는 재화 행의 CHECK(amount >= 0)로 만든다. 존은 음수 잔액을 보내지 않으므로 실제로는 "존과 DB 가
-// 어긋난 경우"를 흉내 내는 것이다 -- 그때도 우편만 들어가고 골드는 안 바뀐 반쪽 상태가 남으면 안 된다.
+// 실제 game_db 에 붙는다(못 붙으면 건너뜀). DB 쪽 실패는 재화 행의 CHECK(amount >= 0)로 만든다: 존은 음수 잔액을 보내지 않으므로
+// "존과 DB 가 어긋난 경우"를 흉내 낸 것이다 -- 그때도 우편만 들어간 반쪽 상태가 남으면 안 된다.
 namespace
 {
     constexpr std::string_view kDefaultConnectionString =
         "Driver={ODBC Driver 17 for SQL Server};Server=127.0.0.1,1433;Database=game_db;"
         "UID=game_db;PWD=0000;TrustServerCertificate=yes;";
 
-    // 테스트 전용 계정. 처음 돌 때 한 번 만들어지고 이후로는 같은 행을 쓴다.
+    // 테스트 전용 계정. 처음 돌 때 만들어지고 이후로는 같은 행을 쓴다.
     constexpr std::string_view kTestPlayerName = "wt_mail_buy";
     constexpr int64_t kRequestedPlayerId = 9'000'000'000'000'000'777;
     constexpr int64_t kStartGold = 1000;
@@ -48,7 +41,7 @@ namespace
             .count();
     }
 
-    // 실행마다 다른 우편 id. 실제로는 존이 RUID 로 발급한다.
+    // 실행마다 남은 행과 겹치지 않게 시각으로 만든다(실제로는 존이 RUID 로 발급).
     [[nodiscard]] Common::MailId NewMailId()
     {
         static std::atomic<int64_t> s_sequence{0};
@@ -58,7 +51,7 @@ namespace
         return Common::MailId{base * 16 + (s_sequence.fetch_add(1) % 16)};
     }
 
-    // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 길(태스크 타입 + Common::MakeTaskRecord)로 만든 태스크 기록.
+    // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 길로 만들어 존이 보내는 것과 같은 바이트다.
     [[nodiscard]] Common::TaskRecord MailAddedRecord(const Common::MailId mailId)
     {
         return Common::MakeTaskRecord(Common::MailAddTask(Common::MailInfo{mailId, "산 우편", "본문", NowUt(), NowUt() + 3600},
@@ -106,14 +99,13 @@ namespace
 
         void TearDown() override
         {
-            // 이번 실행이 남긴 우편을 지운다(행은 남기고 삭제 시각만 적는 SP 다).
+            // 행은 남고 삭제 시각만 적힌다(usp_mails_delete).
             for (const auto mailId : _createdMailIds)
             {
                 _connection.Execute(Core::DbCommand{"dbo.usp_mails_delete", {mailId.Value(), NowUt()}}, false, nullptr);
             }
         }
 
-        // 로그인 적재와 같은 SP 로 DB 상태를 다시 읽어 World 캐시를 채운다.
         void Load()
         {
             _connection.Execute(Core::DbCommand{"dbo.usp_players_load", {s_playerId.Value()}}, false, &_loaded);
@@ -136,7 +128,6 @@ namespace
             return it != rows.end() ? Core::GetInt64(*it, 1).value_or(-1) : -1;
         }
 
-        // 존이 보낸 우편 구매 스트림 하나를 World 캐시에 반영하고, 그 결과로 나온 SP 목록을 돌려준다.
         [[nodiscard]] std::vector<Core::DbCommand> ApplyPurchase(const Common::MailId mailId, const int64_t newGold)
         {
             _createdMailIds.push_back(mailId);
@@ -185,8 +176,7 @@ namespace
 
     TEST_F(MailPurchaseDbTest, WithoutTransactionTheMailWouldBeLeftAlone)
     {
-        // 트랜잭션으로 묶지 않으면 어떻게 되는지 보여 주는 대조군. 우편만 들어가고 골드는 그대로인 반쪽 상태가 남는다
-        // -- World 가 UnitOfWork 하나를 트랜잭션 하나로 실행하는 이유다.
+        // 대조군: 트랜잭션 없이는 우편만 들어간 반쪽 상태가 남는다(World 가 UnitOfWork 하나를 트랜잭션 하나로 실행하는 이유).
         const auto mailId = NewMailId();
         const auto commands = ApplyPurchase(mailId, -1);
 

@@ -19,8 +19,6 @@ namespace
         TrafficEnabledGuard& operator=(TrafficEnabledGuard&&) = delete;
     };
 
-    // 12-07 리뷰 C1-03 재현: 지표가 꺼져 있으면(기본) 송수신 계수기가 움직이지 않는다 -- 꺼진 상태에서 원자 더하기가 없다.
-    // 수정 전에는 늘 세어 enqueued 1, sentBytes 100 이 됐다.
     TEST(TrafficStatsTest, DisabledByDefaultCountsNothing)
     {
         auto& stats = Core::TrafficStats::Instance();
@@ -35,7 +33,7 @@ namespace
         EXPECT_EQ(after.recvFrames, before.recvFrames);
     }
 
-    // 켜면 여섯 값을 누적하고, Read 는 비우지 않는다(PerfReporter·Service::LogPerf 가 각자 앞 값을 들고 차이를 낸다).
+    // Read 는 비우지 않는다: PerfReporter·Service::LogPerf 가 각자 앞 값을 들고 차이를 낸다.
     TEST(TrafficStatsTest, EnabledAccumulatesAndReadDoesNotReset)
     {
         const TrafficEnabledGuard guard{true};
@@ -55,7 +53,7 @@ namespace
         EXPECT_EQ(stats.Read().enqueued, after.enqueued) << "Read 는 비우지 않는다";
     }
 
-    // 여러 스레드(레인·io 스레드 흉내)가 동시에 더해도 빠지는 값이 없다(칸 수보다 스레드가 많아 칸을 나눠 써도).
+    // 칸 수보다 스레드를 많이 띄워 칸을 나눠 쓰게 한다.
     TEST(TrafficStatsTest, ConcurrentAddsFromManyThreadsAreNotLost)
     {
         const TrafficEnabledGuard guard{true};
@@ -86,7 +84,6 @@ namespace
         EXPECT_EQ(after.recvBytes - before.recvBytes, kTotal * 5);
     }
 
-    // 칸 나눈 계수기: Take 는 비우고, 읽는 동안 다른 스레드가 더해도 Take 들의 합 = 더한 합.
     TEST(StripedCountersTest, TakeWhileAddingLosesNothing)
     {
         Core::StripedCounters<2> counters;
@@ -123,8 +120,7 @@ namespace
         EXPECT_EQ(counters.Take()[0], 0u);
     }
 
-    // 12-07 2차 리뷰 C1-04 재현: 수명이 짧은 스레드(OS 스레드풀 타이머 콜백 등)가 칸 번호를 쓰고 끝나도, 오래 사는 스레드(레인·io)의 칸을
-    // 살아 있는 다른 스레드가 받지 않는다. 수정 전에는 번호가 전역 증가값 % 64 라 짧은 스레드 64개가 지나가면 같은 칸이 다시 나왔다.
+    // 짧은 스레드(OS 스레드풀 콜백 등)를 칸 수의 3배 지나가게 해, 칸 번호가 한 바퀴 돌아 살아 있는 스레드의 칸을 다시 주면 걸린다.
     TEST(StripedCountersTest, ShortLivedThreadsDoNotLandOnALiveThreadsStripe)
     {
         std::atomic<bool> stop{false};
@@ -156,9 +152,9 @@ namespace
         EXPECT_TRUE(shared.empty()) << "짧은 스레드 " << shared.size() << "개가 살아 있는 스레드와 같은 칸(" << longStripe.load() << ")을 받았다";
     }
 
-    // 꺼짐/켜짐 비용 비교(리뷰 C1-03·C1-04 숫자). 시간을 재므로 QA 에서는 돌리지 않는다:
+    // 꺼짐/켜짐 비용 비교. 시간을 재므로 DISABLED_:
     //   MetricsTests.exe --gtest_also_run_disabled_tests --gtest_filter=*CostBench*
-    // 스레드 N 개가 같이 더할 때 한 번당 ns: 꺼짐(표시 읽기 + 분기), 칸 나눈 계수기 켜짐, 옛 방식(전역 원자 하나에 fetch_add).
+    // 스레드 N 개가 같이 더할 때 한 번당 ns: 꺼짐(표시 읽기 + 분기), 칸 나눈 계수기 켜짐, 전역 원자 하나에 fetch_add.
     TEST(StripedCountersTest, DISABLED_CostBench)
     {
         constexpr int kPerThread = 5'000'000;

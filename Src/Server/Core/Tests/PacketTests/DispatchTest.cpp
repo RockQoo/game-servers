@@ -81,7 +81,7 @@ namespace
         EXPECT_EQ(which, 2);
     }
 
-    // 해석된 구조체를 받는 핸들러. 복사 횟수를 세는 멤버로 "가져가는(&&) 핸들러는 복사가 없다"를 본다.
+    // 복사 횟수를 세어 가져가는(&&) 핸들러에 복사가 없는지 본다.
     struct CopyCounter
     {
         static inline int32_t s_copies = 0;
@@ -99,7 +99,7 @@ namespace
         CopyCounter counter;
     };
 
-    // 디스패처가 ADL 로 찾는다. 첫 바이트가 개수, 그 뒤가 값(바이트 하나씩). 모자라면 실패.
+    // 디스패처가 ADL 로 찾는다.
     [[nodiscard]] bool FromBytes(ItemsPacket& packet, const std::span<const byte> payload)
     {
         if (payload.empty() || payload.size() < 1u + std::to_integer<size_t>(payload[0]))
@@ -157,7 +157,6 @@ namespace
         EXPECT_EQ(handler.read, (std::vector<int32_t>{7}));
     }
 
-    // I/O 스레드가 페이로드 앞부분만 보고 주인(레인을 고를 키)을 뽑는다.
     TEST(OwnerIdPeekTest, PeeksOwnerAtOffset)
     {
         std::array<byte, 12> payload{};

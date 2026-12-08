@@ -26,7 +26,7 @@ namespace
             std::filesystem::remove_all(s_path.parent_path(), error);  // 파일이 열려 있으면 실패해도 그만
         }
 
-        // 파일 내용 전체. Logger 가 쓰는 중에도 읽을 수 있게 공유 모드로 연다.
+        // MSVC ifstream 은 기본이 공유 모드(_SH_DENYNO)라 Logger 가 연 채로도 읽힌다.
         [[nodiscard]] static std::string ReadFile()
         {
             std::ifstream file(s_path, std::ios::binary);
@@ -67,7 +67,6 @@ namespace
         EXPECT_NE(ReadFile().find(marker), std::string::npos);
     }
 
-    // Info 는 버퍼에 모였다가 나간다. Flush(크래시 덤프 뒤 afterCrash 가 부르는 것)를 부르면 파일에 있다.
     TEST_F(LoggerTest, InfoReachesFileAfterFlush)
     {
         const auto marker = Unique("info-marker");
@@ -90,7 +89,6 @@ namespace
         EXPECT_NE(line.find("[Packet] " + marker + " . Session : 7, Name : bot1"), std::string::npos) << line;
     }
 
-    // 여러 스레드가 동시에 써도 줄이 섞이지 않는다(한 줄 = 한 번의 잠금).
     TEST_F(LoggerTest, ConcurrentWritersProduceWholeLines)
     {
         constexpr int32_t kThreads = 8;
@@ -126,10 +124,9 @@ namespace
         EXPECT_EQ(count, kThreads * kPerThread);
     }
 
-    // 12-07 2차 리뷰 C1-02 재현 벤치: [Perf] 한 회차(줄 40개)를 쓰는 동안 다른 스레드(레인 역할)의 Info 한 줄이 Logger 잠금에서 얼마나 기다리나.
-    // 시간을 재므로 QA 에서는 돌리지 않는다. 콘솔 비용을 보려면 **실제 콘솔 창**에서 돌린다(파이프로 받으면 콘솔 쓰기가 싸다):
+    // 벤치: [Perf] 한 회차(줄 40개)를 쓰는 동안 레인 역할 스레드의 Info 한 줄이 Logger 잠금에서 얼마나 기다리나. 시간을 재므로 DISABLED_.
+    // 콘솔 비용은 실제 콘솔 창에서 봐야 한다(파이프로 받으면 콘솔 쓰기가 싸다):
     //   start "" /wait LogTests.exe --gtest_also_run_disabled_tests --gtest_filter=*ContentionBench* --gtest_output=xml:<경로>
-    // 결과는 표준 출력 [ContentionBench] 줄과 xml 의 속성(RecordProperty).
     TEST_F(LoggerTest, DISABLED_PerfRoundContentionBench)
     {
         constexpr int32_t kRoundLines = 40;                       // 프로세스 1 + 스레드 약 30 + 기타·할당·레인·네트워크·존
@@ -137,8 +134,8 @@ namespace
         constexpr auto kDuration = std::chrono::seconds(5);
         const std::string padding(180, 'x');                       // 실제 [Perf] 줄 길이(약 200~300자)
 
-        // None = 지표 스레드 없음(바닥값), Separate = 수정 전(줄마다 Write -- 줄마다 잠금 + 콘솔), OneWrite = 회차를 문자열 하나로 모아
-        // Write 한 번(콘솔 포함, 검토한 대안), Batch = 수정 후(Logger::Batch -- 모아서 잠금 한 번에 파일만).
+        // None = 바닥값, Separate = 줄마다 Write(줄마다 잠금 + 콘솔), OneWrite = 회차를 문자열 하나로 Write 한 번(콘솔 포함),
+        // Batch = Logger::Batch(잠금 한 번에 파일만).
         enum class EMode { None, Separate, OneWrite, Batch };
         const auto run = [&](const EMode mode, const std::string_view label)
         {
@@ -220,10 +217,10 @@ namespace
     }
 }
 
-// 12-07 3차 리뷰 C1-05: Logger::Batch 자체의 동작(PerfReporter 가 기댄다). 콘솔은 표준 출력을 받아서 본다.
+// Logger::Batch 동작(PerfReporter 가 기댄다). 콘솔은 표준 출력을 가로채 본다.
 namespace
 {
-    // (1) Batch 안의 경고 이상은 모으지 않고 바로 콘솔·파일로 가고 비워진다(Flush 없이 파일에 보인다). PerfReporter 의 예외 Error 줄이 이것에 기댄다.
+    // PerfReporter 의 회차 예외 Error 줄이 Batch 안에서도 바로 나가는 데 기댄다.
     TEST_F(LoggerTest, BatchWarningInsideBatchIsWrittenAndFlushedAtOnce)
     {
         const auto warning = Unique("batch-warning");
@@ -241,7 +238,6 @@ namespace
         EXPECT_NE(console.find(error), std::string::npos);
     }
 
-    // (2) Batch 안의 Info 는 Batch 가 끝나기 전에는 파일에 없고(Flush 해도), 끝나면 파일에 있고, 콘솔에는 끝내 나가지 않는다.
     TEST_F(LoggerTest, BatchInfoInsideBatchGoesToTheFileOnlyWhenTheBatchEnds)
     {
         const auto marker = Unique("batch-info");
@@ -258,7 +254,6 @@ namespace
         EXPECT_EQ(console.find(marker), std::string::npos) << "Batch 의 Info 가 콘솔로 나갔다";
     }
 
-    // (3) 안에서 또 만든 Batch 는 모으지 않는다 -- 바깥 것이 계속 모으고, 안쪽이 끝나도 바깥 것의 모으기가 풀리지 않는다.
     TEST_F(LoggerTest, BatchNestedBatchKeepsTheOuterOneCollecting)
     {
         const auto inner = Unique("nested-inner");
@@ -283,7 +278,6 @@ namespace
         EXPECT_EQ(console.find(afterInner), std::string::npos) << "안쪽 Batch 뒤 줄이 콘솔로 샜다";
     }
 
-    // (4) Discard 뒤 끝나면 모은 줄을 아무것도 쓰지 않는다. Discard 뒤에 모은 줄은 쓴다.
     TEST_F(LoggerTest, BatchDiscardDropsWhatWasCollected)
     {
         const auto dropped = Unique("discard-dropped");
@@ -302,8 +296,7 @@ namespace
         EXPECT_TRUE((ReadFile().find(kept) != std::string::npos));
     }
 
-    // 12-07 4차 리뷰 C1-06 재현: 로그 파일이 없으면(빈 경로·열기 실패) Batch 가 모은 Info 줄은 평소 Write 처럼 콘솔로 나간다.
-    // 수정 전: 파일이 열려 있을 때만 써서 줄이 어디에도 남지 않았다. 끝나면 이 시험 묶음의 파일을 다시 연다(append).
+    // 빈 경로로 파일을 닫았다가 끝에 이 묶음의 파일을 다시 연다(append).
     TEST_F(LoggerTest, BatchWithoutALogFileWritesTheLinesToTheConsole)
     {
         const auto marker = Unique("batch-no-file");
@@ -318,7 +311,6 @@ namespace
         EXPECT_NE(console.find(marker), std::string::npos) << "파일이 없는데 Batch 의 줄이 콘솔에도 나가지 않았다";
     }
 
-    // (5) Batch 는 이 스레드 것이다 -- 같은 때 다른 스레드가 쓴 Info 는 Batch 에 섞이지 않고 평소대로 나간다(Flush 하면 파일에 보인다).
     TEST_F(LoggerTest, BatchOtherThreadsAreNotCollected)
     {
         const auto mine = Unique("batch-mine");

@@ -9,14 +9,8 @@
 #include "Server/Core/Src/Db/DbConnection.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
 
-// 룻 줍기의 DB 쪽.
-//
-// 존에서 줍기가 성공하면 골드는 재화 태스크, 아이템은 **처음이면 새 묶음 태스크(itemId 발급), 다음부터는 개수 변경
-// 태스크**로 World 에 온다. 여기서는 존이 보내는 것과 같은 바이트로 태스크를 만들어 World 캐시(Verify -> Apply)에 넣고,
-// 나온 SP 를 실제 game_db 에 실행한 뒤 로그인 적재 SP(usp_players_load)로 다시 읽어 본다. DB 에 붙지 못하면 건너뛴다.
-//
-// 테스트 전용 계정 wt_loot 만 쓴다. 아이템을 지우는 SP 가 아직 없어 실행마다 묶음 행이 하나씩 남는다(테스트는 자기가
-// 만든 itemId 행만 본다).
+// 실제 game_db 에 붙는다(못 붙으면 건너뜀). 테스트 전용 계정 wt_loot 만 쓴다.
+// 아이템을 지우는 SP 가 없어 실행마다 묶음 행이 남으므로 테스트는 자기가 만든 itemId 행만 본다.
 namespace
 {
     constexpr std::string_view kDefaultConnectionString =
@@ -39,7 +33,7 @@ namespace
         return std::string(kDefaultConnectionString);
     }
 
-    // 실행마다 다른 묶음 id. 실제로는 존이 RUID 로 발급한다.
+    // 실행마다 남은 행과 겹치지 않게 시각으로 만든다(실제로는 존이 RUID 로 발급).
     [[nodiscard]] Common::ItemId NewItemId()
     {
         const auto base = std::chrono::duration_cast<std::chrono::microseconds>(
@@ -48,7 +42,7 @@ namespace
         return Common::ItemId{base * 16};
     }
 
-    // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 길(태스크 타입 + Common::MakeTaskRecord)로 만든 태스크 기록.
+    // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 길로 만들어 존이 보내는 것과 같은 바이트다.
     [[nodiscard]] Common::TaskRecord ItemAddedRecord(const Common::ItemInfo& info)
     {
         return Common::MakeTaskRecord(Common::ItemAddTask(info, Common::ItemInfo::kEmpty)).value();
@@ -99,7 +93,6 @@ namespace
             Load();
         }
 
-        // 로그인 적재와 같은 SP 로 다시 읽어 World 캐시를 채운다(③ 가방 집합까지).
         void Load()
         {
             _connection.Execute(Core::DbCommand{"dbo.usp_players_load", {s_playerId.Value()}}, false, &_loaded);
@@ -108,7 +101,6 @@ namespace
             ASSERT_TRUE(_itemCache.LoadFrom(Core::SetAt(_loaded, 2)));
         }
 
-        // 존이 보낸 스트림 하나를 World 처럼 처리한다: 전부 Verify 를 통과해야 Apply, 나온 SP 를 트랜잭션 하나로 실행.
         void ApplyStream(const std::vector<Common::TaskRecord>& tasks)
         {
             for (const auto& task : tasks)
@@ -146,9 +138,7 @@ namespace
         const Common::ItemInfo stack{NewItemId(), EItemType::Fur, 1};
         const auto rowsBefore = _itemCache.Count();
 
-        // 1) 골드 6 + 털 1개(새 묶음)
         ApplyStream({GoldRecord(6, 0), ItemAddedRecord(stack)});
-        // 2) 털 1개 더(같은 묶음의 개수만)
         ApplyStream({ItemCountRecord(stack.itemId, EItemType::Fur, 2, 1)});
 
         Load();
@@ -168,8 +158,7 @@ namespace
         })) << "다음 입장에 묶음이 실려 간다";
     }
 
-    // 한 스트림에 재화·새 묶음·있던 묶음 개수가 같이 와도 트랜잭션 하나로 함께 쓴다. 처치 즉시 지급은 이제 룻 하나 = 스트림 하나로
-    // 오지만(Docs/farming.html, 리뷰 R2·C1-02) 줍기와 같은 태스크 바이트라 World 는 구분하지 않고, 여러 태스크 스트림도 그대로 받는다.
+    // 처치 즉시 지급은 룻 하나 = 스트림 하나로 오지만, World 는 줍기와 구분하지 않고 여러 태스크 스트림도 그대로 받는다.
     TEST_F(LootPickupDbTest, GoldAndItemTasksInOneStreamAreWrittenInOneTransaction)
     {
         const Common::ItemInfo owned{NewItemId(), EItemType::Fur, 1};

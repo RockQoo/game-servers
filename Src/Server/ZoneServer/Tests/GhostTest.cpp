@@ -13,7 +13,7 @@
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
-// 고스트(경계 너머 보이기). 옆 존이 보낸 조각을 넣고 틱을 돌려, 이 존 사람에게 무엇이 나가는지 본다.
+// 옆 존이 보낸 조각을 넣고 틱을 돌려 이 존 사람에게 무엇이 나가는지 본다.
 // 존 2 는 x 100~200, y 0~100 이고 왼쪽(x < 100)이 존 1 이다. 격자는 띠(50)만큼 넓어 x 50 부터 칸이 시작한다.
 namespace
 {
@@ -22,7 +22,6 @@ namespace
     constexpr Common::ZoneId kLeftZone{1};
     constexpr int64_t kMonster = 9001;
 
-    // 한 사람이 받은 것.
     struct Received
     {
         std::vector<Common::UnitAppearInfo> appeared;
@@ -34,7 +33,6 @@ namespace
         std::vector<std::pair<UnitId, bool>> visibility;   // 받은 순서대로 (유닛, 출현이면 true)
         std::vector<PacketId> packets;                       // 받은 모든 통지의 번호(받은 순서대로)
 
-        // 받은 출현·사라짐을 순서대로 적용했을 때 마지막에 보이는가.
         [[nodiscard]] bool VisibleAtEnd(const int64_t id) const
         {
             bool visible = false;
@@ -52,7 +50,6 @@ namespace
         {
             return std::ranges::any_of(appeared, [id](const auto& info) { return info.unitId == UnitId{id}; });
         }
-        // 그 유닛의 마지막 출현 정보(없으면 nullptr).
         [[nodiscard]] const Common::UnitAppearInfo* LastAppearOf(const int64_t id) const
         {
             const auto found = std::ranges::find_last_if(appeared, [id](const auto& info) { return info.unitId == UnitId{id}; });
@@ -160,7 +157,6 @@ namespace
                                       handingOff};
         }
 
-        // 존 1 의 한 틱 조각 하나(마지막 조각).
         void Sync(std::vector<Common::GhostState> units, std::vector<Common::GhostEvent> events = {})
         {
             _zone.ReceiveGhostSync(Common::W2ZGhostSync{
@@ -189,7 +185,6 @@ namespace
         uint64_t _leftTick{};
     };
 
-    // 경계 바로 너머(존 1, x 90)의 몬스터가 경계 근처 사람에게만 나타나고, 움직이고, 띠를 떠나면 사라진다.
     TEST_F(GhostTest, NeighbourUnitAppearsMovesAndDisappearsForPlayersNearTheBoundary)
     {
         const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2 -- 고스트(칸 1)와 Near
@@ -215,7 +210,7 @@ namespace
         EXPECT_FALSE(_zone.IsGhost(UnitId{kMonster}));
     }
 
-    // 조각이 여럿이면 마지막 조각에서만 빠진 고스트를 지운다 -- 앞 조각에 없다고 지우면 다음 조각의 고스트가 깜빡인다.
+    // 앞 조각에 없다고 지우면 다음 조각의 고스트가 깜빡인다.
     TEST_F(GhostTest, OnlyTheLastChunkOfATickRemovesGhosts)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -234,7 +229,6 @@ namespace
         EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
     }
 
-    // 존 이동 중인 사람의 고스트는 조각에서 빠져도 잠깐 남고, 그 사이 진짜로 들어오면 자리만 바뀐다(사라짐이 없다).
     TEST_F(GhostTest, HandingOffGhostIsSwappedForTheRealPlayerWithoutFlicker)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -250,8 +244,7 @@ namespace
         const auto arrived = AddPlayer(7, 101.0f, 50.0f);
         Tick();
         EXPECT_FALSE(Of(watcher).Lost(7)) << "고스트 자리에 진짜를 끼운다";
-        // 보던 사람은 사라짐 없이 진짜의 지금 상태(위치·HP)를 출현 통지로 다시 받는다(리뷰 R04). 클라이언트는 이미
-        // 있는 유닛의 출현을 상태 갱신으로 처리한다.
+        // 클라이언트는 이미 있는 유닛의 출현을 상태 갱신으로 처리하므로 진짜의 지금 상태를 출현으로 다시 보낸다.
         ASSERT_TRUE(Of(watcher).Saw(7));
         const auto real = arrived->Describe();
         EXPECT_EQ(Of(watcher).appeared.back().position.x, 101.0f);
@@ -266,7 +259,6 @@ namespace
         EXPECT_FALSE(_zone.IsGhost(UnitId{7})) << "이 존의 진짜 유닛이 이긴다";
     }
 
-    // 존 이동 중이 아닌 고스트는 바로 지우고, 남겨 둔 고스트도 시간이 지나면 지운다.
     TEST_F(GhostTest, LingeringGhostExpires)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -285,7 +277,6 @@ namespace
         EXPECT_TRUE(Of(watcher).Lost(7)) << "아무도 이어받지 않으면 1초 뒤 사라진다";
     }
 
-    // 경계를 넘어 떠난 사람은 고스트로 바뀌어 남고, 옆 존 조각이 이어받는다.
     TEST_F(GhostTest, PlayerLeavingAcrossTheBoundaryBecomesAGhost)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -295,7 +286,7 @@ namespace
 
         leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);   // 경계를 넘은 자리에서
         leaver->PrepareLeave(Common::ELeaveReason::Handoff);
-        _zone.Units().RemoveUnit(leaver->GetUnitId());                  // 존 이동으로 빠졌다
+        _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
         EXPECT_FALSE(Of(watcher).Lost(5)) << "사라지지 않고 고스트로 남는다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
@@ -311,8 +302,7 @@ namespace
         EXPECT_FALSE(Of(watcher).Lost(5)) << "이어받은 고스트는 남겨 둔 시간이 지나도 그대로다";
     }
 
-    // 실제 존 이동 흐름: 경계 너머로 가는 이동 요청은 틱이 확정하지 않고(취소 + 신고) 위치는 존 안에 남는다.
-    // 그 뒤 World 의 퇴장 지시(이유 = 존 이동)로 빠져도 고스트로 남아야 한다(리뷰 R03·C1-01).
+    // 함정: 경계 너머로 가는 이동은 틱이 확정하지 않아(취소 + 신고) 위치가 존 안에 남는다. 위치가 아니라 퇴장 이유로 고스트를 남겨야 한다.
     TEST_F(GhostTest, PlayerLeavingThroughTheRealCrossingFlowBecomesAGhost)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -323,14 +313,13 @@ namespace
         leaver->Get<MoveComponent>().WLock()->RequestMove(96.0f, 50.0f);   // 경계 너머로 걷는다
         Tick();                                                             // 틱이 경계 넘음을 신고한다
         EXPECT_EQ(_zone.TakeCrossings().size(), 1u);
-        leaver->PrepareLeave(Common::ELeaveReason::Handoff);   // World 가 존 이동 퇴장을 지시했다
+        leaver->PrepareLeave(Common::ELeaveReason::Handoff);
         _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
         EXPECT_FALSE(Of(watcher).Lost(5)) << "존 이동으로 떠난 사람은 사라지지 않고 고스트로 남는다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
     }
 
-    // 접속 종료로 빠진 사람은 평소대로 사라진다. 존 밖 좌표였어도 이유가 존 이동이 아니면 고스트로 남기지 않는다.
     TEST_F(GhostTest, PlayerDisconnectingOutsideTheZoneJustDisappears)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -346,7 +335,6 @@ namespace
         EXPECT_FALSE(_zone.IsGhost(UnitId{5}));
     }
 
-    // 존 안에서 빠진 사람(접속 종료)은 평소대로 사라진다.
     TEST_F(GhostTest, PlayerLeavingInsideTheZoneJustDisappears)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -361,7 +349,6 @@ namespace
         EXPECT_FALSE(_zone.IsGhost(UnitId{5}));
     }
 
-    // 한 틱에 옆 존 조각 두 틱 분량(있음 -> 없음)이 몰려 와도 받는 사람이 본 마지막 상태는 "없음"이다(리뷰 R02·C1-02).
     TEST_F(GhostTest, AppearThenDisappearInOneTickEndsInvisible)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -375,7 +362,7 @@ namespace
         EXPECT_FALSE(_zone.IsGhost(UnitId{kMonster}));
     }
 
-    // 두 사람이 같은 틱에 칸을 바꿔, 한쪽 이동으로는 보이게 되고 다른 쪽 이동으로는 다시 안 보이게 되면 마지막은 "안 보임"이다(리뷰 C1-04).
+    // 한쪽 이동으로는 보이게 되고 다른 쪽 이동으로는 다시 안 보이게 되는 같은 틱.
     TEST_F(GhostTest, TwoUnitsChangingCellsInOneTickEndInTheirFinalVisibility)
     {
         const auto first = AddPlayer(1, 110.0f, 10.0f);    // 칸 (2, 2)
@@ -391,7 +378,6 @@ namespace
         EXPECT_FALSE(Of(second).VisibleAtEnd(1));
     }
 
-    // 사라짐 뒤 다시 출현(같은 틱)은 마지막에 보인다.
     TEST_F(GhostTest, DisappearThenAppearInOneTickEndsVisible)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -406,7 +392,7 @@ namespace
         EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
     }
 
-    // 원본 존의 조각이 끊기면(링크 끊김, 그 존이 고스트를 끔) 그 존의 고스트는 일정 시간 뒤 사라진다(리뷰 R06·C1-03).
+    // 조각이 끊기는 경우: 링크 끊김, 그 존이 고스트를 끔.
     TEST_F(GhostTest, GhostsOfASilentSourceExpire)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -426,7 +412,6 @@ namespace
         EXPECT_TRUE(Of(watcher).Lost(kMonster));
     }
 
-    // 조각이 계속 오면 시간이 지나도 남는다.
     TEST_F(GhostTest, GhostsOfALiveSourceStay)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
@@ -439,8 +424,7 @@ namespace
         EXPECT_FALSE(Of(watcher).Lost(kMonster));
     }
 
-    // 서 있는 고스트는 조각이 틱마다 같은 위치를 실어 와도 이동 통지를 만들지 않는다(TeleportIfChanged, 리뷰 C1-07).
-    // 위치가 바뀌면 Near 는 그 틱에, Far 는 다음 Far 틱에 한 번씩 받는다.
+    // 조각은 서 있는 고스트도 틱마다 같은 위치를 실어 온다(그래서 TeleportIfChanged).
     TEST_F(GhostTest, StandingGhostSendsNoMovesUntilItsPositionChanges)
     {
         constexpr uint32_t kFarMoveTicks = 4;
@@ -470,7 +454,6 @@ namespace
         EXPECT_EQ(Of(farWatcher).MovesOf(kMonster), (std::vector<float>{85.0f})) << "Far 도 한 번만";
     }
 
-    // 옆 존의 전투 통지는 그 고스트를 보는 사람에게 같은 범위로 간다: 공격·피격은 Near 만, 부활은 Far 까지.
     TEST_F(GhostTest, NeighbourCombatNotifiesReachThoseWhoSeeTheGhost)
     {
         const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2, 고스트(칸 1)와 Near
@@ -497,7 +480,6 @@ namespace
         EXPECT_EQ(Of(farWatcher).respawns.size(), 1u) << "부활은 Far 까지";
     }
 
-    // 옆 존 플레이어의 레벨은 고스트 출현 정보(level)로 보이고, 레벨 업 통지는 그 고스트를 보는 사람에게 Far 까지 간다(리뷰 C1-01·C1-02).
     // 받는 존이 통지를 버리면 경계 너머 관찰자의 머리 위 Lv·최대 HP 는 다시 출현할 때까지 옛 값이다.
     TEST_F(GhostTest, NeighbourLevelUpReachesThoseWhoSeeTheGhost)
     {
@@ -533,8 +515,7 @@ namespace
         EXPECT_EQ(Of(farWatcher).levelUps.front().level, 4);
     }
 
-    // 고스트가 아닌 유닛(옆 존이 상태를 보내지 않은 유닛)의 레벨 업 통지는 아무에게도 가지 않는다(리뷰 C1-04) -- 받는 존은
-    // 그 유닛을 보는 사람을 모른다.
+    // 받는 존은 고스트가 아닌 유닛(옆 존이 상태를 보내지 않음)을 보는 사람을 모른다.
     TEST_F(GhostTest, LevelUpOfAUnitThatIsNotAGhostReachesNoOne)
     {
         constexpr int64_t kStranger = 78;
@@ -554,8 +535,7 @@ namespace
         EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 0u) << "읽을 수 있는 통지라 깨진 바이트로 세지 않는다";
     }
 
-    // 옆 존이 보낸 레벨 업·부활·시전 통지의 바이트가 모자라면(링크가 깨졌거나 버전이 다르다) 공격 통지와 같이 클라이언트에
-    // 넘기지 않고 버리고 센다(리뷰 C1-03). 넘기면 클라이언트가 그 유닛의 이름표 Lv·HP 를 깨진 값으로 덮는다.
+    // 넘기면 클라이언트가 그 유닛의 이름표 Lv·HP 를 깨진 값으로 덮는다.
     TEST_F(GhostTest, TruncatedGhostNoticesAreDroppedAndCounted)
     {
         const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2, 고스트(칸 1)와 Near
@@ -567,7 +547,7 @@ namespace
         const auto cut = [](const auto& packet)
         {
             auto bytes = Common::ToBytes(packet);
-            bytes.pop_back();   // 마지막 한 바이트가 잘렸다
+            bytes.pop_back();   // 링크가 깨졌거나 버전이 다른 척
             return Common::GhostEvent{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, true,
                                       static_cast<uint16_t>(std::remove_cvref_t<decltype(packet)>::kPacketId), std::move(bytes)};
         };
@@ -582,8 +562,7 @@ namespace
         EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 3u) << "버린 통지는 10초마다 경계 타격 줄(UnreadableNotify)에 남긴다";
     }
 
-    // 고스트로 받는 목록(Common::GhostNotifies) 밖의 통지 번호는 버리고 센다(리뷰 C1-01) -- 보내는 쪽은 빌드가 막으므로
-    // 이것이 오면 링크 양쪽 버전이 다르다.
+    // 보내는 쪽은 빌드가 막으므로 목록(Common::GhostNotifies) 밖 번호가 오면 링크 양쪽 버전이 다르다.
     TEST_F(GhostTest, NoticeOutsideTheGhostListIsDroppedAndCounted)
     {
         const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);
@@ -601,8 +580,7 @@ namespace
         EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 1u);
     }
 
-    // 길이는 맞지만 본문의 유닛 id(레벨 업·부활 unitId, 시전 caster, 공격 target)가 이벤트의 subject(고스트)와 다르면 버리고 센다
-    // (리뷰 3차 C1-02). 넘기면 클라이언트는 본문 id 를 보고 고치므로 이 존의 실제 플레이어(nearWatcher)의 머리 위 Lv·HP 가 덮인다.
+    // 넘기면 클라이언트는 본문 id 를 보고 고치므로 이 존의 실제 플레이어(nearWatcher)의 머리 위 Lv·HP 가 덮인다.
     TEST_F(GhostTest, NoticeWhoseBodyNamesAnotherUnitIsDroppedAndCounted)
     {
         const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2, 고스트(칸 1)와 Near
@@ -627,7 +605,7 @@ namespace
         EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 4u);
     }
 
-    // 시전 통지의 phase 가 ESkillPhase 정의 밖이면 길이가 맞아도 버리고 센다(리뷰 3차 C1-03). 정의 안의 마지막 값(EffectStart)은 넘긴다.
+    // 정의 안의 마지막 값(EffectStart)은 넘겨 경계값을 같이 본다.
     TEST_F(GhostTest, SkillNoticeWithAnUnknownPhaseIsDroppedAndCounted)
     {
         const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);
@@ -649,7 +627,7 @@ namespace
         EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 1u);
     }
 
-    // 보내는 쪽: 경계 띠(존 사각형에서 50 안쪽까지) 안의 유닛과 그 유닛들의 통지만 싣는다.
+    // 보내는 쪽.
     class GhostSendTest : public GhostTest
     {
     protected:
@@ -680,7 +658,6 @@ namespace
         EXPECT_TRUE(_zone.BuildGhostSync(0).front().events.empty()) << "보낸 통지는 비운다";
     }
 
-    // 보내는 쪽: 띠 안 플레이어의 레벨은 상태(출현 정보 level)에, 레벨 업 통지는 Far 까지(visibleRange) 조각에 실린다(리뷰 C1-02).
     TEST_F(GhostSendTest, BandPlayerLevelAndLevelUpAreCarried)
     {
         const auto edge = AddPlayer(1, 10.0f, 100.0f, Common::LevelInfo{.level = 3, .exp = 0});
@@ -727,7 +704,7 @@ namespace
         EXPECT_TRUE(chunks.front().last);
     }
 
-    // World 가 받을 존 몫을 고른다: 그 존 사각형을 띠만큼 넓힌 안의 것만. 고를 것이 없어도 조각 머리는 그대로 간다.
+    // 고를 것이 없어도 조각 머리는 그대로 간다.
     TEST(GhostFilterTest, WorldKeepsOnlyWhatTheTargetZoneCanSee)
     {
         Common::Z2WGhostSync sync{.zoneId = Common::ZoneId{1}, .channel = Common::kFirstChannel, .tickSeq = 7,

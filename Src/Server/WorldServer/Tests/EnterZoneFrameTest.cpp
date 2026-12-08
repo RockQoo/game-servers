@@ -7,7 +7,7 @@
 #include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Common/Gen/Limit.h"
 
-// 입장 본문 자르기. 사람 단위 봉투에 싸인 뒤의 프레임 본문이 상한을 넘지 않아야 한다(넘으면 받는 존이 링크를 끊는다).
+// 봉투에 싸인 뒤의 프레임 본문이 상한을 넘으면 받는 존이 링크를 끊는다.
 namespace
 {
     [[nodiscard]] Common::MailInfo Mail(const int64_t id, const size_t bodyBytes)
@@ -22,7 +22,7 @@ namespace
                                         Common::ToBytes(packet)).size();
     }
 
-    // 봉투를 빼고 계산하면, 본문만 상한에 꼭 맞게 채운 우편이 봉투를 씌운 뒤 상한을 넘는다(리뷰 R01).
+    // 막는 것: 봉투를 빼고 계산하면 본문만 상한에 꼭 맞게 채운 우편이 봉투를 씌운 뒤 상한을 넘는다.
     TEST(EnterZoneFrameTest, MailsThatFillTheBodyExactlyStillFitWithTheEnvelope)
     {
         const size_t maxBody = Common::kMaxFrameBodyBytes;
@@ -31,7 +31,6 @@ namespace
         writer << Mail(1, 0);
         const size_t mailOverhead = writer.Size();
 
-        // 봉투 없이 본문만 상한에 딱 맞게 우편을 채운다(본문 1024 바이트씩, 마지막 한 통으로 맞춘다).
         Common::W2ZEnterZone packet{};
         size_t remaining = maxBody - emptyBytes;
         int64_t id = 1000;
@@ -49,7 +48,6 @@ namespace
         EXPECT_FALSE(packet.mails.empty());
     }
 
-    // 넉넉하면 하나도 자르지 않는다.
     TEST(EnterZoneFrameTest, SmallMailBoxIsKeptWhole)
     {
         Common::W2ZEnterZone packet{};

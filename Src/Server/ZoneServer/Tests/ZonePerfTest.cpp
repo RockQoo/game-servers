@@ -10,7 +10,6 @@
 #include "Server/Core/Src/Metrics/AllocCounters.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 
-// 존 부하 지표(ZonePerf, 12-07 리뷰 C1-13): 이동 1건당 받은 사람 수(Zone::UpdateAoi 가 센다)와 [Perf] 존 줄의 비율·초기화.
 // 값은 LogAndReset 이 남긴 줄(표준 출력)에서 읽는다 -- 줄 모양까지 같이 본다.
 namespace
 {
@@ -29,7 +28,6 @@ namespace
         InfoLogGuard& operator=(InfoLogGuard&&) = delete;
     };
 
-    // "Key : 값" 에서 값(숫자 문자열). 없으면 빈 문자열.
     [[nodiscard]] std::string Field(const std::string& line, const std::string& key)
     {
         const auto marker = key + " : ";
@@ -65,7 +63,6 @@ namespace
             _now += 50ms;
         }
 
-        // [Perf] 존 줄 하나를 남기고 그 줄을 돌려준다.
         [[nodiscard]] std::string LogLine(const std::chrono::nanoseconds elapsed = 1s, const int64_t bypasses = 0)
         {
             const InfoLogGuard info;
@@ -79,7 +76,6 @@ namespace
         Clock::time_point _now{Clock::now()};
     };
 
-    // 한 사람이 움직이면 Near 의 사람(자기 포함)이 받는다. Far 의 사람은 Far 틱에만 받는다.
     TEST_F(ZonePerfTest, MoveCountsNearRecipientsAndFarOnlyOnFarTicks)
     {
         _zone.SetFarMoveTicks(1000);   // 첫 틱(0) 뒤로는 Far 틱이 아니다
@@ -87,7 +83,7 @@ namespace
         AddPlayer(2, 12.0f, 10.0f);    // 같은 칸 = Near
         AddPlayer(3, 60.0f, 10.0f);    // 칸 거리 2 = Far
         Tick();                        // 편입(틱 0)
-        static_cast<void>(LogLine());  // 편입 틱 몫을 비운다
+        static_cast<void>(LogLine());  // 편입 틱 몫이 섞이지 않게 비운다
 
         mover->Get<MoveComponent>().WLock()->RequestMove(11.0f, 10.0f);
         Tick();
@@ -98,7 +94,7 @@ namespace
         EXPECT_EQ(Field(nearOnly, "PlayerMoveRecipients"), "2");
         EXPECT_EQ(Field(nearOnly, "RecipientsPerMove"), "2.00");
 
-        _zone.SetFarMoveTicks(1);      // 이제 틱마다 Far 틱
+        _zone.SetFarMoveTicks(1);
         mover->Get<MoveComponent>().WLock()->RequestMove(12.0f, 11.0f);
         Tick();
         const auto withFar = LogLine();
@@ -106,14 +102,12 @@ namespace
         EXPECT_EQ(Field(withFar, "MoveRecipients"), "3") << "Far 틱에는 Far 의 사람도 받는다";
         EXPECT_EQ(Field(withFar, "RecipientsPerPlayerMove"), "3.00");
 
-        // 아무도 안 움직이면 0 이고(앞 줄이 비웠다) 비율은 0.00.
         Tick();
         const auto idle = LogLine();
         EXPECT_EQ(Field(idle, "MovedUnits"), "0") << idle;
         EXPECT_EQ(Field(idle, "RecipientsPerMove"), "0.00");
     }
 
-    // 꺼져 있으면 틱이 이동 수를 넘기지 않는다.
     TEST_F(ZonePerfTest, DisabledZoneCountsNoMoves)
     {
         _zone.Perf().SetEnabled(false);
@@ -125,8 +119,7 @@ namespace
         EXPECT_EQ(Field(LogLine(), "MovedUnits"), "0");
     }
 
-    // 단계 비율의 분모는 넘겨준 실제 경과 시간이다(12-07 리뷰 C1-06): 같은 250ms 가 1초 구간이면 25%, 0.5초 구간이면 50%.
-    // 건너뛴 박자 수는 그대로 찍고, 읽은 값은 비운다.
+    // 분모가 정해진 주기가 아니라 넘겨준 실제 경과 시간인지 본다: 같은 250ms 가 1초면 25%, 0.5초면 50%.
     TEST(ZonePerfLogTest, PhasePercentUsesTheElapsedTimeAndResets)
     {
         const InfoLogGuard info;
@@ -152,7 +145,6 @@ namespace
     }
 }
 
-// 12-07 3차 리뷰 재현(C1-02·C1-04).
 namespace
 {
     using namespace std::chrono_literals;
@@ -177,8 +169,7 @@ namespace
         AllocCountGuard& operator=(AllocCountGuard&&) = delete;
     };
 
-    // C1-02: 공격 통지 한 번의 Fanout 할당 = 격자가 돌려준 주변 목록 + 받는 사람 목록 + 본문 = 3. 받는 사람 목록은 ReceiversOf 가
-    // 만들어 FanoutTo 로 move 될 뿐이라 한 번만 센다. 수정 전: ReceiversOf 2 + FanoutTo 2 = 4.
+    // 막는 버그: ReceiversOf 가 만들어 FanoutTo 로 move 만 하는 받는 사람 목록을 두 번 셌다(3 이 아니라 4).
     TEST_F(ZonePerfTest, AttackNotifyCountsEachFanoutAllocationOnce)
     {
         const auto attacker = AddPlayer(1, 10.0f, 10.0f);
@@ -190,49 +181,45 @@ namespace
         const auto values = Core::AllocCounters::Instance().Take();
         EXPECT_EQ(values[static_cast<size_t>(Core::EAllocSite::Fanout)], 3u) << "주변 목록 1 + 받는 사람 목록 1 + 본문 1";
 
-        // 전체 팬아웃(채팅 등): 대상 목록(CollectClientSessionIds) + 본문 = 2.
+        // 전체 팬아웃: 대상 목록 + 본문.
         _zone.Fanout(Common::Z2CAttackNotify::kPacketId, std::vector<byte>(4), Core::SessionId{});
         EXPECT_EQ(Core::AllocCounters::Instance().Take()[static_cast<size_t>(Core::EAllocSite::Fanout)], 2u);
     }
 
-    // 12-07 4차 리뷰 C1-05 재현: 받는 사람이 없는 통지(시야 안에 사람이 없다)는 격자 목록도 받는 사람 목록도 할당하지 않는다(빈 vector) --
-    // 실제 할당은 ToBytes 가 만든 본문 하나뿐이다. 수정 전: ReceiversOf 1 + FanoutTo 2 = 3 으로 셌다.
+    // 막는 버그: 빈 vector(용량 0)는 할당이 아닌데 할당으로 셌다(본문 하나뿐인데 3).
     TEST_F(ZonePerfTest, NotifyWithNoReceiversCountsOnlyThePayload)
     {
         const AllocCountGuard counting;
         _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = Common::UnitId{900}, .target = Common::UnitId{901}}, false);
         EXPECT_EQ(Core::AllocCounters::Instance().Take()[static_cast<size_t>(Core::EAllocSite::Fanout)], 1u) << "본문 1만";
 
-        // 대상 목록이 빈 전체 팬아웃(존에 사람이 없다)도 본문만.
         _zone.Fanout(Common::Z2CAttackNotify::kPacketId, std::vector<byte>(4), Core::SessionId{});
         EXPECT_EQ(Core::AllocCounters::Instance().Take()[static_cast<size_t>(Core::EAllocSite::Fanout)], 1u);
     }
 
-    // C1-04: 유닛 수는 전 유닛을 훑어 20틱마다 세지 않고(그 틱만 길어져 TickP99·Max 를 계측이 올린다) 편입·파괴 때 바뀐 만큼만 고친다 --
-    // 그래서 매 틱 맞다. 같은 틱에 들어왔다 나간 유닛은 세지 않는다. 수정 전: 틱 1 의 Players 가 틱 0 에 센 2 그대로였다.
+    // 유닛 수는 편입·파괴 때 고친다: 20틱마다 전 유닛을 훑으면 그 틱만 길어져 계측이 TickP99·Max 를 올린다.
     TEST_F(ZonePerfTest, UnitCountsFollowEnterAndRemoveEveryTick)
     {
         AddPlayer(1, 10.0f, 10.0f);
         AddPlayer(2, 12.0f, 10.0f);
-        Tick();   // 틱 0
+        Tick();
         EXPECT_EQ(Field(LogLine(), "Players"), "2");
 
         AddPlayer(3, 14.0f, 10.0f);
-        Tick();   // 틱 1
+        Tick();
         EXPECT_EQ(Field(LogLine(), "Players"), "3") << "들어온 다음 틱에 바로 센다";
 
         ASSERT_TRUE(_zone.Units().RemoveUnit(Common::UnitId{1}));
         AddPlayer(4, 16.0f, 10.0f);
         ASSERT_TRUE(_zone.Units().RemoveUnit(Common::UnitId{4}));   // 같은 틱에 들어왔다 나감
-        Tick();   // 틱 2
+        Tick();
         const auto line = LogLine();
         EXPECT_EQ(Field(line, "Players"), "2") << line;
         EXPECT_EQ(Field(line, "Monsters"), "0");
         EXPECT_EQ(Field(line, "Loots"), "0");
     }
 
-    // C1-04 측정(직접 돌릴 때만): 유닛 N 명이 있을 때 유닛 수 세기가 틱 시간에 더하는 몫. 지표를 켠 존을 kTicks 번 돌려 20틱마다 오는
-    // 틱(수정 전 전 유닛 순회가 도는 틱)과 나머지 틱의 평균 시간을 견준다. 수정 뒤에는 둘이 같아야 한다.
+    // DISABLED_: 측정이라 직접 돌릴 때만. 20틱마다 오는 틱(전 유닛을 훑던 틱)과 나머지 틱의 평균이 같아야 한다.
     TEST(ZonePerfCountBench, DISABLED_CountTickVersusOtherTicks)
     {
         constexpr int32_t kUnits = 50'000;

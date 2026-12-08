@@ -3,8 +3,7 @@
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CrashDump.h"
 
-// CrashDump 는 프로세스에 한 번만 설치되므로, 설치하는 시험은 죽음 테스트(자식 프로세스) 안에서 한다.
-// 자식은 덤프를 남긴 뒤 정해진 종료 코드로 끝나고, 부모는 종료 코드와 파일을 확인한다.
+// CrashDump 는 프로세스에 한 번만 설치되므로 설치하는 시험은 죽음 테스트(자식 프로세스) 안에서 한다.
 namespace
 {
     using Core::CrashDump;
@@ -67,7 +66,6 @@ namespace
         EXPECT_THROW(static_cast<void>(CrashDump::Write(EDumpKind::Mini, "x")), Core::CoreException);
     }
 
-    // 살아 있는 프로세스 덤프: 파일이 생기고 프로세스는 계속 돈다. 이름의 reason 은 안전한 문자만 남는다.
     TEST_F(CrashDumpTest, ManualWriteLeavesFileAndProcessContinues)
     {
         EXPECT_EXIT(
@@ -103,7 +101,6 @@ namespace
     }
 
     // 접근 위반은 다른 스레드에서 낸다: 테스트 스레드에서는 gtest 가 SEH 로 먼저 잡아 처리기까지 오지 않는다.
-    // 실제 서버도 크래시는 레인·I/O 스레드에서 난다.
     TEST_F(CrashDumpTest, AccessViolationLeavesDumpAndExitsWithExceptionCode)
     {
         EXPECT_EXIT(
@@ -118,7 +115,6 @@ namespace
         EXPECT_EQ(Dumps().size(), 1u);
     }
 
-    // 다른 스레드의 abort(레인 안의 std::abort 같은)도 SIGABRT 처리기로 잡혀 덤프가 남는다.
     TEST_F(CrashDumpTest, AbortOnOtherThreadLeavesDump)
     {
         EXPECT_EXIT(
@@ -141,7 +137,6 @@ namespace
         EXPECT_EQ(Dumps().size(), 1u);
     }
 
-    // 크래시 뒤 afterCrash(로그 flush 자리)가 불린다: 콜백이 표시 파일을 남기는지로 확인한다.
     TEST_F(CrashDumpTest, AfterCrashCallbackRuns)
     {
         static std::filesystem::path s_marker;

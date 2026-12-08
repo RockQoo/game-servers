@@ -5,8 +5,6 @@
 
 #include "Server/Core/Src/Base/CoreException.h"
 
-// 전역 데이터 테이블(GameData)과 존 배치 표(zones.csv). Load(표마다) -> PostLoad(표 사이 검사·2차 가공) 를 거쳐
-// GetGameData().Get<행 타입>(id) 로 읽기 전용 행을 꺼낸다. 틀린 표는 파일:줄과 함께 던지고 전역은 비어 있다.
 namespace
 {
     using Common::ZoneId;
@@ -84,7 +82,7 @@ namespace
         EXPECT_EQ(&GetGameData(), before) << "다 만든 뒤에만 바꾼다";
     }
 
-    // 저장소에 들어 있는 실제 Shared/Data/*.csv 가 서로 맞는다. 표를 고친 커밋이 서버를 못 뜨게 만들면 여기서 먼저 걸린다.
+    // 실제 Shared/Data/*.csv: 표를 고친 커밋이 서버를 못 뜨게 만들면 여기서 먼저 걸린다.
     TEST_F(GameDataTest, ShippedDataLoadsAndSpawnsIntoEveryZone)
     {
         const auto dataDir = std::filesystem::path(__FILE__).parent_path() / ".." / ".." / ".." / ".." / "Shared" / "Data";
@@ -93,7 +91,7 @@ namespace
         GameData::Load(dataDir.string());
         EXPECT_FALSE(GetGameData().GetAll<ZoneDef>().empty());
         EXPECT_FALSE(GetGameData().GetAll<MonsterSpec>().empty());
-        // 직업: 기사는 HP 높고 근접, 마법사는 HP 낮고 사거리 길다(classes.csv 의 뜻이 뒤집히면 여기서 걸린다).
+        // classes.csv 의 뜻(기사 HP 높고 근접, 마법사 HP 낮고 사거리 길다)이 뒤집히면 걸린다.
         const auto* const knight = GetGameData().Get<ClassSpec>(Common::ECharacterClass::Knight);
         const auto* const mage = GetGameData().Get<ClassSpec>(Common::ECharacterClass::Mage);
         ASSERT_NE(knight, nullptr);
@@ -108,7 +106,6 @@ namespace
         }
     }
 
-    // spawns.csv 의 x·y 를 적은 줄은 격자 배치에서 빠지고 그 자리에 한 마리 선다(경계 옆 테스트 몹). 존 크기 밖, 여러 마리는 막는다.
     TEST_F(GameDataTest, SpawnRowsWithAPositionStandThereInsteadOfTheGrid)
     {
         constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
@@ -138,8 +135,7 @@ namespace
         expectThrow("zone,monster,count,x,y\n1,1,2,10,10\n", "spawns.csv:2 count 자리(x·y)에 여러 마리(count 2)를 세우려면 radius 가 있어야 한다");
     }
 
-    // 몰이 스폰(Docs/farming.html): x·y + count > 1 + radius 줄은 그 점 둘레 원 위에 고르게 count 마리, respawn_ms 는 그 자리들의 다시 서기.
-    // 원이 존 밖으로 나가면 막고, radius·respawn_ms 를 격자 줄에 적으면 막는다.
+    // 몰이 스폰. 자세히: Docs/farming.html
     TEST_F(GameDataTest, DriveSpawnRowsRingThePointWithTheirOwnRespawn)
     {
         constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
@@ -178,13 +174,12 @@ namespace
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,10,\n", "spawns.csv:2 radius radius·respawn_ms 는 자리(x·y)를 적은 줄만");
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,,500\n", "spawns.csv:2 respawn_ms radius·respawn_ms 는 자리(x·y)를 적은 줄만");
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,40,40,160,10,\n1,1,30,,,,\n", "count 존 1 의 몬스터가 64 를 넘는다");
-        // 리뷰 C1-06: 한 마리(count 1)에 radius 를 적으면 조용히 무시하지 않고 막는다(원 위에 고르게 설 것이 없다). 0 도 마찬가지(비워 둔다).
+        // 한 마리(count 1)에 radius 를 적으면 조용히 무시하지 않고 막는다. 0 도 마찬가지(비워 둔다).
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,1,40,160,10,\n", "spawns.csv:2 radius radius 는 여러 마리(count 2 이상)일 때만 쓴다");
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,1,40,160,0,\n", "spawns.csv:2 radius radius 는 여러 마리(count 2 이상)일 때만 쓴다");
     }
 
-    // 존 상한은 zones.csv max_monsters(존마다, 열이 없으면 64)다. 몬스터 배수(zone.cfg spawn.scale)는 격자 줄과 원 둘레 줄의 마리 수에 곱하고
-    // 한 점 자리(count 1)는 그대로 둔다. 배수가 1 보다 크면 존 상한을 보지 않는다(ZoneApp 이 경고를 남긴다).
+    // 배수(zone.cfg spawn.scale)가 1 보다 크면 존 상한(zones.csv max_monsters)을 보지 않는다(ZoneApp 이 경고를 남긴다).
     TEST_F(GameDataTest, SpawnScaleMultipliesGridAndRingCountsButNotSinglePoints)
     {
         constexpr std::string_view kSpawns = "zone,monster,count,x,y,radius,respawn_ms\n1,1,3,,,,\n1,1,4,40,160,10,1000\n1,1,1,197,100,,\n";
@@ -223,11 +218,11 @@ namespace
         EXPECT_FALSE(GameData::IsLoaded());
     }
 
-    // x·y 는 열도 값도 둘이 같이 있어야 한다. 하나만 적은 실수는 격자 배치로 조용히 넘어가지 않고 기동을 멈춘다(리뷰 R4·C1-10).
+    // 하나만 적은 실수가 격자 배치로 조용히 넘어가지 않게 기동을 멈춘다.
     TEST_F(GameDataTest, SpawnPositionNeedsBothXAndY)
     {
         constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
-        // 어느 검사가 던졌는지 메시지로 확인한다(리뷰 C1-04).
+        // 어느 검사가 던졌는지 메시지로 확인한다.
         const auto expectThrow = [&](const std::string_view spawnsCsv, const std::string_view expected)
         {
             try

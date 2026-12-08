@@ -9,15 +9,11 @@
 #include "Server/Core/Src/Packet/PacketHeader.h"
 #include "Server/Core/Tests/SessionTestAccess.h"
 
-// 서버 콘텐츠 테스트(GatewayTests·WorldTests·ZoneTests) 공용: 소켓 없는 진짜 Session 을 만들고, 거기로 "보낸" 패킷을 꺼내 본다.
-//
-// 세션은 INVALID_SOCKET 으로 만들고 Start 하지 않는다. 워커(IoWorker)도 띄우지 않으므로 SendPacket 은 프레임을
-// 세션의 송신 적재(_pending)에 이어 붙이기만 하고 아무 데도 나가지 않는다 -- 보낸 순서 그대로 남는다. 그 바이트를
-// 읽어 [헤더 + 본문] 프레임으로 자른다. 존 링크·Gateway 링크·World 링크를 가짜로 바꾸지 않고 제품 코드가 쓰는
-// 송신 경로(Common::SendPlayerStream 등)를 그대로 지나게 하려는 것이다. 세션 안을 보는 자리(Core::SessionTestAccess)는 Core 테스트와 같이 쓴다.
+// 서버 콘텐츠 테스트(GatewayTests·WorldTests·ZoneTests) 공용: 소켓 없는 진짜 Session 으로 "보낸" 패킷을 꺼내 본다.
+// INVALID_SOCKET 으로 만들고 Start 하지 않으며 워커(IoWorker)도 띄우지 않으므로, SendPacket 은 프레임을 송신 적재(_pending)에
+// 보낸 순서대로 이어 붙이기만 한다. 링크를 가짜로 바꾸지 않고 제품 송신 경로(Common::SendPlayerStream 등)를 그대로 지나게 하려는 것이다.
 namespace TestSupport
 {
-    // 보낸 프레임 하나.
     struct SentFrame
     {
         PacketId packetId{};
@@ -33,8 +29,7 @@ namespace TestSupport
         void OnClosed(const Core::Session::SPtr&, const std::error_code&) override {}
     };
 
-    // 세션을 만들고, 세션마다 "지난번에 꺼낸 뒤 새로 보낸 것"을 돌려준다.
-    // 워커·처리기는 세션보다 오래 살아야 해서 이 객체를 세션을 쥐는 것들보다 먼저(위에) 둔다(안쪽 멤버 순서는 아래 주석).
+    // 워커·처리기는 세션보다 오래 살아야 해서 이 객체를 세션을 쥐는 것들보다 먼저(위에) 둔다.
     class SessionTap
     {
     public:
@@ -46,7 +41,6 @@ namespace TestSupport
                                                                     .maxSendBody = maxSendBody});
         }
 
-        // 지난번 Take 뒤로 그 세션에 보낸 프레임 전부(보낸 순서).
         [[nodiscard]] std::vector<SentFrame> Take(const Core::Session::SPtr& session)
         {
             const auto bytes = Core::SessionTestAccess::PendingBytes(*session);
@@ -74,9 +68,8 @@ namespace TestSupport
         }
 
     private:
-        // 선언 순서 = 파괴의 역순이다. 시작하지 않은 세션도 첫 SendPacket 때 Flush 작업(세션 shared_ptr 를 쥠)을 워커의
-        // IOCP 에 넣고, 그 작업은 ~IoWorker 가 비울 때야 버려져 마지막 참조가 풀린다 -- 세션은 ~IoWorker 안에서 소멸한다.
-        // 세션이 IPacketHandler& 를 들고 있으므로 처리기를 워커보다 먼저(위에) 두어 워커보다 늦게 파괴되게 한다.
+        // 시작하지 않은 세션도 첫 SendPacket 때 세션 shared_ptr 를 쥔 Flush 작업을 워커 IOCP 에 넣고, ~IoWorker 가 그것을 버릴 때야
+        // 세션이 소멸한다. 세션이 IPacketHandler& 를 들고 있으므로 처리기를 워커보다 위에 두어 늦게 파괴되게 한다.
         NullPacketHandler _handler;
         Core::IoWorker _worker{0};
         Core::SessionId _lastId{0};

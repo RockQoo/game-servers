@@ -2,9 +2,7 @@
 
 #include "Data/GameData.h"
 
-// 저장소의 실제 Shared/Data/*.csv 를 읽은 값(대표 행). 표를 읽는 코드가 바뀌어도(CodeGen 3단계 -- 손 표 클래스를 Shared/Schema/game-data.yml 생성물로
-// 바꿈) 읽은 값은 그대로여야 한다. 이 파일은 바꾸기 전 코드에서 먼저 통과시킨 뒤 바꾼 코드에서 다시 통과시켰다.
-// 클라이언트·봇(C#)도 같은 csv 를 읽어 같은 값을 내는지는 Tools/ClientTests 의 GameDataSnapshotTests 가 같은 값으로 본다.
+// 실제 Shared/Data/*.csv 의 대표 행: 표를 읽는 코드가 바뀌어도 읽은 값은 그대로여야 한다(C# 쪽은 ClientTests GameDataSnapshotTests 가 같은 값).
 // csv 수치를 일부러 고치면 이 테스트도 같이 고친다.
 namespace
 {
@@ -61,7 +59,6 @@ namespace
         EXPECT_EQ(troll->dropItem, EItemType::Claw);
         EXPECT_EQ(troll->ai, EMonsterAi::Boss);
         EXPECT_EQ(troll->exp, 200);
-        // 광역 기술 = skills.csv 20(boss_slam) 한 줄 그대로.
         EXPECT_EQ(troll->areaSkill.id, SkillId{20});
         EXPECT_EQ(troll->areaSkill.shape, ESkillShape::Circle);
         EXPECT_EQ(troll->areaSkill.origin, ESkillOrigin::Self);

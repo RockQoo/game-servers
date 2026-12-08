@@ -8,9 +8,8 @@
 #include "Server/Core/Src/Packet/PacketBuffer.h"
 #include "Server/Core/Src/Packet/PacketFramer.h"
 
-// 할당 실패 주입(재리뷰 3회 C1-01): 이 테스트 실행 파일(PacketTests)의 전역 operator new 를 바꿔, 이 스레드의 다음 할당 하나를
-// std::bad_alloc 으로 실패시킨다. 주입이 없으면 malloc/free 그대로다(다른 테스트·스레드에는 닿지 않는다).
-// new[]·nothrow 판은 기본 구현이 이 operator new 를 부르므로 따로 두지 않는다. 정렬 판(align_val_t)은 손대지 않는다.
+// 할당 실패 주입: 이 실행 파일(PacketTests)의 전역 operator new 를 바꿔 이 스레드의 다음 할당 하나를 bad_alloc 으로 실패시킨다.
+// 주입이 없으면 malloc/free 그대로다. new[]·nothrow 판은 기본 구현이 이 operator new 를 부르고, 정렬 판(align_val_t)은 손대지 않는다.
 namespace
 {
     thread_local bool t_failNextAllocation = false;
@@ -61,7 +60,7 @@ namespace
         return {begin, begin + text.size()};
     }
 
-    // 헤더는 6바이트: [bodySize:4][id:2] 리틀 엔디안(C# GameLink·PacketFrame 과 같은 형식).
+    // C# GameLink·PacketFrame 과 같은 형식이어야 한다.
     TEST(BuildFrameTest, HeaderIsBodySizeThenIdLittleEndian)
     {
         static_assert(PacketHeader::HeaderSize() == 6);
@@ -76,7 +75,6 @@ namespace
         EXPECT_EQ(frame[6], byte{'a'});
     }
 
-    // 길이가 uint16 을 넘어도(옛 헤더의 끝 65535) 네 바이트에 그대로 실린다.
     TEST(BuildFrameTest, BodySizeAbove16BitsIsEncodedInFourBytes)
     {
         const std::vector<byte> body(0x012345);
@@ -95,7 +93,6 @@ namespace
         EXPECT_EQ(BuildFrame(uint16_t{1}, max, kLimit).size(), PacketHeader::HeaderSize() + kLimit);
     }
 
-    // 보내기 상한은 부르는 쪽이 준 값이다(연결마다 다르다). 한 바이트만 넘어도 던진다.
     TEST(BuildFrameTest, OversizedBodyThrows)
     {
         const std::vector<byte> tooBig(size_t{kLimit} + 1);
@@ -120,7 +117,6 @@ namespace
         EXPECT_EQ(BuildFrame(ETestPacket::Ping, {}, kLimit), BuildFrame(uint16_t{0x1234}, {}, kLimit));
     }
 
-    // 같은 본문도 상한이 작은 연결에선 거절된다(클라이언트가 보내는 64KB 와 서버끼리 1MB 처럼 연결마다 다른 값).
     TEST(BuildFrameTest, LimitIsPerCall)
     {
         const std::vector<byte> body(70'000);
@@ -128,7 +124,6 @@ namespace
         EXPECT_THROW(static_cast<void>(BuildFrame(uint16_t{1}, body, 64 * 1024)), CoreException);
     }
 
-    // 이어 쓰기(재리뷰 2회 C1-03): 한 번 잡은 버퍼에 이어 쓴 덩어리가 BuildFrame 두 개를 이어 붙인 것과 바이트까지 같다.
     TEST(AppendFrameTest, AppendedFramesEqualConcatenatedBuildFrames)
     {
         std::vector<byte> expected = BuildFrame(uint16_t{3}, Bytes("abc"), kLimit);
@@ -145,7 +140,6 @@ namespace
         EXPECT_TRUE(Core::FramesFitLimit(frames, kLimit));
     }
 
-    // 상한을 넘으면 던지고 앞에 쓴 것은 그대로 둔다.
     TEST(AppendFrameTest, OversizedBodyThrowsAndLeavesTheBufferAlone)
     {
         std::vector<byte> frames = BuildFrame(uint16_t{1}, Bytes("ok"), kLimit);
@@ -154,9 +148,8 @@ namespace
         EXPECT_EQ(frames, before);
     }
 
-    // 재리뷰 3회 C1-01(2026-12-07, 5df0c25): 할당이 실패해도 out 은 그대로다(강한 보장). 전에는 헤더와 본문을 따로 insert 해서,
-    // 남은 용량에 헤더(6)는 들어가고 본문에서 재할당이 실패하면 헤더만 붙은 반쪽 프레임이 남았다(이어 쓰는 덩어리 전체가 깨진다).
-    // 남은 용량 = 헤더보다 크고 프레임보다 작게 만들어 첫 할당 하나를 실패시킨다(아래 FailNextAllocation, 이 실행 파일의 operator new).
+    // 헤더와 본문을 따로 넣으면 헤더만 들어간 뒤 본문 재할당이 실패해 반쪽 프레임이 남는다(이어 쓰는 덩어리 전체가 깨진다).
+    // 남은 용량을 헤더보다 크고 프레임보다 작게 만들어 첫 할당 하나를 실패시킨다.
     TEST(AppendFrameTest, AllocationFailureLeavesTheBufferAlone)
     {
         std::vector<byte> frames;
@@ -175,7 +168,6 @@ namespace
         EXPECT_EQ(frames, before) << "반쪽 프레임이 남지 않는다";
     }
 
-    // 미리 만든 프레임 덩어리 검사(Session::SendFrames 가 쓴다): 경계가 맞고 본문이 모두 상한 안일 때만 참.
     TEST(FramesFitLimitTest, AcceptsAlignedFramesWithinTheLimit)
     {
         std::vector<byte> frames;
@@ -211,7 +203,6 @@ namespace
         EXPECT_FALSE(buffer.TryExtract(header, payload));
     }
 
-    // 받은 바이트가 한 바이트씩 오든, 여러 프레임이 한 번에 오든 같은 순서로 같은 프레임이 나온다.
     TEST(PacketBufferTest, ByteByByteAndCoalescedGiveSameFrames)
     {
         std::vector<byte> stream;
@@ -252,7 +243,6 @@ namespace
         }
     }
 
-    // 본문 크기가 상한을 넘는 헤더는 본문을 기다리지 않고 바로 끊는다(메모리를 무한히 쌓지 않는다).
     TEST(PacketBufferTest, OversizedHeaderThrowsImmediately)
     {
         PacketBuffer buffer(kLimit);
@@ -266,7 +256,6 @@ namespace
         EXPECT_THROW(static_cast<void>(buffer.TryExtract(header, payload)), CoreException);
     }
 
-    // 상한은 버퍼마다다: 64KB 를 넘는 본문이 1MB 버퍼에선 나오고, 64KB 버퍼에선 헤더만 보고 던진다.
     TEST(PacketBufferTest, LimitIsPerBuffer)
     {
         const std::vector<byte> body(64 * 1024 + 1, byte{0x5A});
@@ -285,7 +274,6 @@ namespace
         EXPECT_THROW(static_cast<void>(small.TryExtract(header, payload)), CoreException) << "본문이 오기 전에 헤더만으로 끊는다";
     }
 
-    // 상한과 꼭 같은 본문은 받는다(경계 포함).
     TEST(PacketBufferTest, BodyEqualToTheLimitIsAccepted)
     {
         constexpr uint32_t kSmall = 4096;
@@ -297,7 +285,7 @@ namespace
         EXPECT_EQ(payload.size(), kSmall);
     }
 
-    // 실제 수신(Session 은 4096바이트씩 받는다)처럼 조각으로 넣고, 꺼낸 프레임 수를 돌려준다.
+    // 실제 수신처럼 조각으로 넣는다(Session 은 4096바이트씩 받는다).
     [[nodiscard]] int32_t FeedInChunks(PacketBuffer& buffer, const std::span<const byte> data, const size_t chunk)
     {
         int32_t extracted = 0;
@@ -314,8 +302,7 @@ namespace
         return extracted;
     }
 
-    // 큰 프레임(64KB 를 넘게 자람) 하나를 받은 뒤 다 비면 메모리를 놓는다 -- 클라이언트 포트(받기 64KB)에서 상한대로 채운 프레임 하나로
-    // 연결이 끝날 때까지 프레임 크기만큼(지금 약 68KB, 두 배씩 자라던 때 약 124KB) 쥐지 않게. 리뷰 C1-03 재현.
+    // 클라이언트 포트에서 상한대로 채운 프레임 하나로 연결이 끝날 때까지 약 68KB 를 쥐지 않게.
     TEST(PacketBufferTest, ReleasesMemoryWhenEmptyAfterALargeFrame)
     {
         constexpr uint32_t kClientLimit = 64 * 1024;
@@ -340,8 +327,7 @@ namespace
         size_t maxCapacity{0};    // 넣는 동안 가장 컸던 용량
     };
 
-    // 실제 IOCP 수신처럼 조각으로 넣으며(Append 마다 TryExtract 로 다 꺼낸다, Session 과 같다) 자란 횟수·꺼낸 수를 센다.
-    // nextChunk(offset) 가 이번 조각 크기(1 ~ kChunk)를 돌려준다(고정 크기면 [](size_t) { return 4096; }).
+    // Session 처럼 Append 마다 TryExtract 로 다 꺼낸다. nextChunk(offset) 가 이번 조각 크기(1 ~ kChunk)를 돌려준다.
     template <typename TNextChunk>
     [[nodiscard]] FeedResult FeedWith(PacketBuffer& buffer, const std::span<const byte> data, TNextChunk nextChunk)
     {
@@ -378,7 +364,6 @@ namespace
         return bytes;
     }
 
-    // 본문 100바이트(프레임 106바이트) 작은 프레임 count 개를 이어 붙인다.
     [[nodiscard]] std::vector<byte> SmallFrames(const int32_t count)
     {
         std::vector<byte> bytes;
@@ -392,8 +377,8 @@ namespace
 
     constexpr auto kFixedChunk = [](size_t) { return kChunk; };
 
-    // 큰 프레임은 헤더가 말하는 프레임 크기로 한 번에 자란다(클라이언트 FrameReader 와 같은 모양) -- 4KB 조각마다 두 배씩 키우면
-    // 1MB 프레임 하나에 재할당·복사가 9번이고, 64KB 를 넘게 자란 버퍼는 비면 놓으므로 큰 프레임마다 그것을 되풀이한다. 재리뷰 C1-02 재현.
+    // 4KB 조각마다 두 배씩 키우면 1MB 프레임 하나에 재할당·복사가 9번이고, 64KB 를 넘게 자란 버퍼는 비면 놓으므로
+    // 큰 프레임마다 그것을 되풀이한다.
     TEST(PacketBufferTest, LargeFrameGrowsOnceToTheFrameSize)
     {
         PacketBuffer buffer(kLimit);
@@ -427,8 +412,7 @@ namespace
         EXPECT_EQ(result.extracted, 11);
     }
 
-    // 큰 프레임의 첫 조각이 작고(헤더 + 본문 4바이트), 프레임을 끝내는 조각에 다음 프레임 바이트가 많이 붙어 와도 한 번만 자란다.
-    // 여유분을 '키울 때 들어온 조각 크기'로 잡으면 끝 조각에서 두 배로 한 번 더 자란다. 재리뷰 2회 C1-01 재현.
+    // 여유분을 '키울 때 들어온 조각 크기'로 잡으면 작은 첫 조각 뒤 끝 조각(다음 프레임이 붙음)에서 한 번 더 자란다.
     TEST(PacketBufferTest, LargeFrameGrowsOnceWhenTheFirstChunkIsSmall)
     {
         const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(kLimit), kLimit);
@@ -452,8 +436,7 @@ namespace
         EXPECT_LE(result.maxCapacity, frameSize + kChunk);
     }
 
-    // 조각 크기를 섞어도(고정 1000·1460·3000·4095, 무작위 1~4096) 큰 프레임 하나에 한 번만 자란다.
-    // 헤더가 첫 조각에 다 들어 있는 경우다(헤더 6바이트가 조각에 갈려 크기를 모르는 동안의 키우기는 그 프레임 몫이 아니다).
+    // 헤더가 첫 조각에 다 들어 있는 경우만 본다(헤더가 조각에 갈려 크기를 모르는 동안의 키우기는 그 프레임 몫이 아니다).
     TEST(PacketBufferTest, LargeFrameGrowsOnceWithMixedChunkSizes)
     {
         const auto stream = Concat({BuildFrame(uint16_t{1}, std::vector<byte>(kLimit), kLimit),
@@ -481,9 +464,8 @@ namespace
         }
     }
 
-    // 작은 프레임을 끝내는 조각에 큰 프레임 헤더가 같이 와도(프레임 경계에 걸친 조각) 그 큰 프레임에는 한 번만 자란다.
-    // 이 순서에서는 경계 조각이 이미 자란 버퍼(작은 프레임 + 조각 하나) 안에 들어가 큰 프레임은 맨 앞에 온 뒤 자란다(맨 앞 경로).
-    // 맨 앞이 아닌 큰 프레임으로 자라는 경로는 아래 LargeFrameBehindAFinishingFrameGrowsOnce 가 본다.
+    // 이 순서에서는 경계 조각이 이미 자란 버퍼 안에 들어가 큰 프레임이 맨 앞에 온 뒤 자란다(맨 앞 경로).
+    // 맨 앞이 아닌 경로는 LargeFrameBehindAFinishingFrameGrowsOnce 가 본다.
     TEST(PacketBufferTest, ChunkAcrossASmallAndALargeFrameGrowsOnce)
     {
         const auto small = BuildFrame(uint16_t{1}, std::vector<byte>(4'000 - PacketHeader::HeaderSize()), kLimit);
@@ -496,9 +478,8 @@ namespace
         EXPECT_EQ(result.extracted, 3);
     }
 
-    // 키워야 하는 조각이 맨 앞 프레임을 끝내면서 큰 프레임 헤더를 실어 오면, 맨 앞 프레임을 건너뛰어 큰 프레임 끝 + 조각 하나로 한 번에 자란다
-    // (MakeRoom 의 frameStart > 0 경로). 맨 앞 헤더만 보면 이 조각에서 두 배로 한 번, 큰 프레임이 맨 앞에 온 뒤 한 번 더 자란다
-    // (확인: 루프를 맨 앞만 보게 바꾸면 이 테스트만 growths 2, 최대 용량 304102 로 실패한다). 재리뷰 3회 C1-01 재현.
+    // MakeRoom 의 frameStart > 0 경로: 키워야 하는 조각이 맨 앞 프레임을 끝내며 큰 프레임 헤더를 실어 온다.
+    // 맨 앞 헤더만 보면 이 조각에서 한 번, 큰 프레임이 맨 앞에 온 뒤 한 번 더 자란다.
     TEST(PacketBufferTest, LargeFrameBehindAFinishingFrameGrowsOnce)
     {
         // 4134바이트 프레임 하나로 용량을 8230(4134 + 4096, 맨 앞 경로)으로 데운다. 64KB 이하라 비어도 남는다.
@@ -520,8 +501,7 @@ namespace
         EXPECT_EQ(result.maxCapacity, head.size() + big.size() + kChunk) << "큰 프레임 끝(앞 프레임 포함) + 조각 하나";
     }
 
-    // 연결 하나의 최악 메모리: 받기 상한(64KB, 클라이언트 포트) 기준으로 어떤 조각 순서로도 '상한 + 헤더 + 조각 하나'를 넘지 않는다.
-    // 첫 조각을 작게, 끝 조각에 다음 프레임을 붙이는 악의적인 순서(재리뷰 2회 C1-02, 고치기 전 131104)도 같다.
+    // 연결 하나의 최악 메모리(어떤 조각 순서로도): 첫 조각을 작게, 끝 조각에 다음 프레임을 붙이는 악의적인 순서도 포함한다.
     TEST(PacketBufferTest, WorstCaseCapacityIsTheLimitPlusOneChunk)
     {
         constexpr uint32_t kClientLimit = 64 * 1024;
@@ -569,7 +549,6 @@ namespace
         }
     }
 
-    // 상한을 넘는 길이를 말하는 헤더로는 버퍼를 키우지 않는다(본문을 기다리기 전에 끊는다).
     TEST(PacketBufferTest, OversizedHeaderDoesNotGrowTheBuffer)
     {
         PacketBuffer buffer(4096);
@@ -581,7 +560,7 @@ namespace
         EXPECT_THROW(static_cast<void>(buffer.TryExtract(header, payload)), CoreException);
     }
 
-    // 64KB 이하로 자란 버퍼는 비어도 그대로 둔다(평소 수신마다 놓고 다시 잡지 않게).
+    // 64KB 이하 버퍼는 비어도 둔다: 평소 수신마다 놓고 다시 잡지 않게.
     TEST(PacketBufferTest, KeepsMemoryWhenGrownBelowTheThreshold)
     {
         PacketBuffer buffer(kLimit);
@@ -594,7 +573,6 @@ namespace
         EXPECT_EQ(buffer.Capacity(), kept) << "같은 크기 프레임에 다시 잡지 않는다";
     }
 
-    // 다 비지 않았으면(다음 프레임 조각이 남음) 큰 버퍼라도 놓지 않고 남은 바이트를 지킨다.
     TEST(PacketBufferTest, KeepsPartialNextFrameAfterALargeFrame)
     {
         PacketBuffer buffer(kLimit);
@@ -614,7 +592,7 @@ namespace
         EXPECT_EQ(buffer.Capacity(), 0u) << "그 뒤 다 비면 놓는다";
     }
 
-    // 오래 쓰면서 앞부분을 당겨 오는(Compact) 경로를 많이 지나도 내용이 깨지지 않는다.
+    // 앞부분을 당겨 오는 Compact 경로를 많이 지나게 한다.
     TEST(PacketBufferTest, LongRunWithPartialFramesStaysConsistent)
     {
         PacketBuffer buffer(kLimit);

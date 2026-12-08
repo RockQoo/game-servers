@@ -1,13 +1,5 @@
 #include "WorldFlowHarness.h"
 
-// 직업 선택 로그인(2026-12-06). 받침은 WorldFlowHarness.h(진짜 BASIC·DB 레인 + 가짜 DB).
-//
-//   없는 이름 + 직업 없음  -> 만들지 않고 LoginClassRequired(307). 같은 연결이 직업을 붙여 다시 보낼 수 있다
-//   없는 이름 + 직업       -> usp_players_upsert 에 그 직업 -> 적재(④ 직업) -> 로그인 결과·입장 패킷에 직업
-//   있는 이름              -> 요청의 직업은 무시하고 DB(적재 ④)의 직업으로 들어간다
-//   모르는 직업 값         -> DB 에 가지 않고 LoginInvalidInput
-//   존 이동·원래 존 복귀   -> 다시 보내는 입장 패킷에도 직업
-//   같은 이름 동시 생성    -> 패자는 다시 조회: 같은 비밀번호면 승자가 만든 행(그 직업)으로, 다른 비밀번호면 LoginWrongPassword
 namespace
 {
     using namespace WorldFlow;
@@ -20,7 +12,7 @@ namespace
     class ClassLoginFlowTest : public WorldFlowTest
     {
     protected:
-        // 새 계정의 playerId 는 World 가 RUID 로 발급한다(LoginProcessor::CreatePlayer). 다른 흐름 TC 는 생성까지 가지 않는다.
+        // 새 계정의 playerId 는 RUID 로 발급한다(LoginProcessor::CreatePlayer). 다른 흐름 TC 는 생성까지 가지 않아 여기서만 Init.
         static void SetUpTestSuite()
         {
             if (!Core::Ruid::Initialized())
@@ -37,7 +29,6 @@ namespace
             ASSERT_NO_FATAL_FAILURE(Pump());
         }
 
-        // 그 연결에 간 존 입장 패킷의 직업들.
         [[nodiscard]] static std::vector<ECharacterClass> EnteredClasses(const std::vector<ZoneStreamFrame>& frames,
                                                                          const Core::SessionId clientSessionId)
         {
@@ -52,9 +43,8 @@ namespace
             return classes;
         }
 
-        // 같은 이름을 두 연결이 다른 직업으로 동시에 만든다(리뷰 R2). 두 이름 조회 모두 0행 -> 둘 다 생성 -> 승자(kClient,
-        // 기사)의 upsert 는 제안값, 패자(kRival, 마법사)의 upsert 는 승자의 playerId 를 돌려준다(SP 의 MERGE MATCHED).
-        // 패자는 다시 조회해야 한다 -- 그 조회 요청 번호를 돌려준다(승자의 로그인은 끝까지 끝낸다).
+        // 같은 이름을 두 연결이 다른 직업으로 동시에 만든다: 패자(kRival)의 upsert 는 승자의 playerId 를 돌려준다(SP 의 MERGE MATCHED).
+        // 승자의 로그인은 끝까지 끝내고, 패자가 다시 하는 조회의 요청 번호를 돌려준다.
         void RaceToCreate(const std::string& playerName, const std::string_view rivalPassword, size_t& rivalReselect,
                           PlayerId& winnerId)
         {
@@ -79,7 +69,6 @@ namespace
             ASSERT_NO_FATAL_FAILURE(CompleteDb(2, Core::DbResult{Core::DbResultSet{Core::DbRow{winnerId.Value()}}}));
             ASSERT_NO_FATAL_FAILURE(CompleteDb(3, Core::DbResult{Core::DbResultSet{Core::DbRow{winnerId.Value()}}}));
 
-            // 승자: 적재(4). 패자: 자기 행이 아니라 조회부터 다시(5).
             const auto after = DbRequests();
             ASSERT_EQ(after.size(), 6u);
             ASSERT_TRUE(after[4].Calls("dbo.usp_players_load"));
@@ -89,7 +78,6 @@ namespace
             rivalReselect = 5;
         }
 
-        // 이름 조회까지 보내고, 그 이름이 없다고(0행) 답한다.
         void LoginAsNewName(const std::string& playerName, const ECharacterClass characterClass)
         {
             ASSERT_NO_FATAL_FAILURE(SendLogin(playerName, characterClass));
@@ -104,7 +92,6 @@ namespace
         ClientConnects(kClient);
         ASSERT_NO_FATAL_FAILURE(Pump());
 
-        // 1) 직업 없이: 아무것도 만들지 않고 고르라고 답한다.
         ASSERT_NO_FATAL_FAILURE(LoginAsNewName("class_new", ECharacterClass::None));
         EXPECT_EQ(DbRequests().size(), 1u) << "이름 조회 하나뿐 -- 계정을 만들지 않았다";
         auto results = LoginResults(TakeGateway(), kClient);
@@ -114,7 +101,6 @@ namespace
         ASSERT_NE(Player(kClient), nullptr);
         EXPECT_FALSE(Player(kClient)->loginInProgress) << "같은 연결이 직업을 붙여 다시 보낼 수 있다";
 
-        // 2) 마법사를 골라 다시: 그 직업으로 만든다.
         ASSERT_NO_FATAL_FAILURE(LoginAsNewName("class_new", ECharacterClass::Mage));
         size_t upsert = 0;
         ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_upsert", upsert));
@@ -139,7 +125,6 @@ namespace
         EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().characterClass, ECharacterClass::Mage) << "입장 패킷에 직업";
     }
 
-    // 이미 있는 계정은 요청의 직업과 상관없이 DB 의 직업이다(조회 -> 적재, 생성 없음).
     TEST_F(ClassLoginFlowTest, ExistingAccountKeepsItsStoredClassWhateverTheRequestSays)
     {
         ClientConnects(kClient);
@@ -162,7 +147,6 @@ namespace
         EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().characterClass, ECharacterClass::Knight);
     }
 
-    // 레벨·경험치(Docs/levels.html): 적재 ④ 의 level, exp 가 로그인 결과와 존 입장 패킷에 그대로 실린다. 범위 밖(레벨 0)이면 적재 실패.
     TEST_F(ClassLoginFlowTest, StoredLevelGoesIntoTheLoginResultAndTheEnterZone)
     {
         ClientConnects(kClient);
@@ -202,7 +186,7 @@ namespace
         EXPECT_TRUE(Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone).empty());
     }
 
-    // 모르는 직업 값은 DB 로 보내지 않는다(DB CHECK 에 걸려 "DB 실패"로 보이는 대신 입력 오류).
+    // DB 로 보내면 CHECK 에 걸려 입력 오류가 아니라 "DB 실패"로 보인다.
     TEST_F(ClassLoginFlowTest, UnknownClassValueIsRejectedBeforeTheDb)
     {
         ClientConnects(kClient);
@@ -215,7 +199,7 @@ namespace
         EXPECT_EQ(results[0].errorCode, EErrorCode::LoginInvalidInput);
     }
 
-    // 적재 결과에 직업(④)이 없거나 모르는 값이면 들여보내지 않는다(SP·스키마가 이 빌드와 어긋난 것).
+    // 적재 ④ 에 직업이 없거나 모르는 값 = SP·스키마가 이 빌드와 어긋남.
     TEST_F(ClassLoginFlowTest, LoadWithoutAValidClassFailsTheLogin)
     {
         ClientConnects(kClient);
@@ -235,8 +219,7 @@ namespace
         EXPECT_TRUE(Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone).empty());
     }
 
-    // 존 이동(핸드오프): 새 존의 입장 패킷에도 직업이 실린다. 새 존은 그 직업 줄로 Player 를 다시 만들므로 빠지면 마법사가
-    // 경계를 넘는 순간 기사 수치가 된다(리뷰 C1-05).
+    // 막는 것: 새 존은 그 직업 줄로 Player 를 다시 만들어, 직업이 빠지면 마법사가 경계를 넘는 순간 기사 수치가 된다.
     TEST_F(ClassLoginFlowTest, HandoffCarriesTheClassIntoTheTargetZone)
     {
         ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, kNewPlayer, "class_handoff", 0, ECharacterClass::Mage));
@@ -247,7 +230,7 @@ namespace
         EXPECT_EQ(EnteredClasses(TakeZoneStream(_zone2), kClient), (std::vector{ECharacterClass::Mage})) << "새 존 입장에 직업";
     }
 
-    // 갈 존이 없는 좌표로 넘으면 원래 존으로 되돌려 다시 들여보낸다(BasicProcessor::ReturnToSourceZone). 그 입장에도 직업.
+    // 갈 존이 없는 좌표 -> 원래 존으로 다시 들여보낸다(BasicProcessor::ReturnToSourceZone).
     TEST_F(ClassLoginFlowTest, ReturnToTheSourceZoneCarriesTheClass)
     {
         ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, kNewPlayer, "class_return", 0, ECharacterClass::Mage));
@@ -259,9 +242,7 @@ namespace
         EXPECT_EQ(EnteredClasses(TakeZoneStream(_zone1), kClient), (std::vector{ECharacterClass::Mage})) << "되돌린 입장에 직업";
     }
 
-    // 같은 이름 동시 생성, 같은 비밀번호(리뷰 R2): 패자는 다시 조회해 비밀번호가 맞으면 승자가 만든 행으로 들어간다.
-    // 직업은 패자가 요청한 마법사가 아니라 DB(승자가 만든 기사)다.
-    // 같은 계정의 두 접속은 함께 살지 않으므로(살아 있는 앞 접속이 있으면 끊고 306, 4차 리뷰 C1-01) 승자가 먼저 나간 뒤에 패자의 조회를 끝낸다.
+    // 같은 계정의 두 접속은 함께 살지 않아(앞 접속이 살아 있으면 끊고 306) 승자가 먼저 나간 뒤에 패자의 조회를 끝낸다.
     TEST_F(ClassLoginFlowTest, LoserOfASimultaneousCreateWithTheSamePasswordEntersWithTheStoredClass)
     {
         size_t reselect = 0;
@@ -291,7 +272,6 @@ namespace
         EXPECT_EQ(EnteredClasses(TakeZoneStream(_zone1), kRival), (std::vector{ECharacterClass::Knight}));
     }
 
-    // 같은 이름 동시 생성, 다른 비밀번호(리뷰 R2): 패자는 비밀번호가 틀려 들어가지 못한다(남의 계정으로 들어가지 않는다).
     TEST_F(ClassLoginFlowTest, LoserOfASimultaneousCreateWithAnotherPasswordIsRejected)
     {
         size_t reselect = 0;

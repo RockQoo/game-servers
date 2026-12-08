@@ -60,7 +60,6 @@ namespace
         EXPECT_LE(stamp, after);
     }
 
-    // 여러 스레드가 동시에 발급해도 하나도 겹치지 않는다(CAS 하나로 밀리초·시퀀스를 같이 갱신한다).
     TEST(RuidGeneratorTest, ConcurrentNextNeverDuplicates)
     {
         constexpr int32_t kThreads = 8;
@@ -89,7 +88,6 @@ namespace
         std::vector<RUID> all;
         for (const auto& ids : perThread)
         {
-            // 한 스레드 안에서는 발급 순서대로 커진다
             ASSERT_TRUE(std::ranges::is_sorted(ids));
             all.insert(all.end(), ids.begin(), ids.end());
         }
@@ -98,7 +96,6 @@ namespace
         EXPECT_EQ(all.size(), size_t{kThreads} * kPerThread);
     }
 
-    // 노드가 다르면 같은 밀리초·같은 시퀀스여도 id 가 다르다(대역을 나눈 이유).
     TEST(RuidGeneratorTest, DifferentNodesNeverCollide)
     {
         RuidGenerator a;

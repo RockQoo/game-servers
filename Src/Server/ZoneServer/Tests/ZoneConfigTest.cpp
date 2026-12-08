@@ -5,7 +5,6 @@
 
 namespace
 {
-    // 테스트마다 임시 폴더에 zone.cfg 하나를 쓰고 끝나면 지운다(BaseTests ConfigFileTest 와 같은 모양).
     class ZoneConfigTest : public ::testing::Test
     {
     protected:
@@ -34,7 +33,7 @@ namespace
     constexpr auto kMin = static_cast<int64_t>(Common::kMaxFrameBodyBytes);
     constexpr auto kMax = Common::kMaxConfigBodyBytes;
 
-    // packet.max_body_bytes: 최소 = limit.yml 상수(1MB), 최대 = 64MB, 그 밖은 기동을 멈춘다. 리뷰 C1-05.
+    // 최소 = limit.yml 상수(1MB), 최대 = 64MB.
     TEST_F(ZoneConfigTest, BodyLimitAcceptsItsMinimumAndMaximum)
     {
         EXPECT_EQ(ZoneConfig{}.maxBodyBytes, Common::kMaxFrameBodyBytes) << "키가 없으면 상수 그대로";
@@ -48,7 +47,6 @@ namespace
         EXPECT_THROW(static_cast<void>(LoadBody(kMax + 1)), std::exception) << "64MB 를 넘는다";
     }
 
-    // 리뷰 C1-11(12-07): intervals.perf_ms 는 0(끔) 또는 100~60000 이다(문서와 같게). 1~99 는 기동을 멈춘다 --
     // 너무 짧은 주기는 시스템 전체 표본(수 ms)을 매번 돌려 재려는 것을 망가뜨린다.
     TEST_F(ZoneConfigTest, PerfIntervalIsOffOrBetween100And60000)
     {

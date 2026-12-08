@@ -43,7 +43,6 @@ namespace
         EXPECT_EQ(At(first, EAllocSite::Entity), 1u);
         EXPECT_EQ(At(first, EAllocSite::SendFrame), 0u);
 
-        // 읽은 구간은 비운다.
         const auto second = counters.Take();
         EXPECT_EQ(At(second, EAllocSite::RecvPayload), 0u);
         EXPECT_EQ(At(second, EAllocSite::LaneMessage), 0u);

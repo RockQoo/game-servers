@@ -14,15 +14,13 @@
 
 #include "Server/Core/Src/Packet/ByteWriter.h"
 
-// 패킷의 **와이어 바이트**가 정한 모양인지. 클라이언트(Protocol.cs)가 이 바이트를 직접 읽으므로 필드 순서나
-// 크기가 한 바이트라도 달라지면 안 된다. 기대값은 필드 하나하나를 **크기가 드러나는 타입**(uint16_t, int64_t ...)으로
-// 적어 만든다 -- 패킷 쪽에서 필드 타입이 바뀌면 여기서 걸린다.
+// 클라이언트(Protocol.cs)가 이 바이트를 직접 읽으므로 필드 순서·크기가 한 바이트라도 달라지면 안 된다. 기대값은
+// 크기가 드러나는 타입(uint16_t, int64_t ...)으로 적는다: 패킷 쪽 필드 타입이 바뀌면 여기서 걸린다.
 namespace
 {
     using namespace Common;
 
-    // 주석·검사·클라이언트가 손으로 적어 온 고정 크기가 생성기(Tools/CodeGen)가 계산한 와이어 크기(kWireBytes)와 같은지.
-    // 필드가 바뀌어 크기가 달라지면 여기서 빌드가 깨진다 -- 그 크기를 전제로 한 주석·상한(kMaxUnits 등)을 같이 본다.
+    // 주석·상한(kMaxUnits 등)이 전제한 고정 크기. 깨지면 그 크기를 전제로 한 주석·상한을 같이 본다.
     static_assert(UnitMove::kWireBytes == 16, "Z2CMoveNotify 크기 주석(16바이트 x 256)");
     static_assert(UnitAppearInfo::kWireBytes == 27, "Z2CUnitAppear 크기 주석(27바이트 x 256)");
     static_assert(GhostState::kWireBytes == 28, "GhostSyncPacket 크기 주석(상태 28바이트)");
@@ -53,7 +51,6 @@ namespace
         return parsed;
     }
 
-    // 고스트로 넘기는 통지(GhostNotifies) 중 가장 긴 것의 바이트 수.
     [[nodiscard]] size_t MaxGhostNotifyBytes()
     {
         size_t longest = 0;
@@ -89,7 +86,7 @@ namespace
     {
         const Z2CUnitAppear packet{.units = {
             UnitAppearInfo{UnitId{7}, EUnitKind::Monster, uint8_t{2}, Position{1.5f, 2.5f}, 40, 60, uint8_t{0}},
-            // 플레이어의 variant 는 직업(마법사 = 2), 맨 끝은 레벨. 다른 클라이언트가 머리 위에 "이름 [직업] Lv N" 을 적는다(Docs/levels.html).
+            // 플레이어의 variant 는 직업, 맨 끝은 레벨(다른 클라이언트가 머리 위에 적는다).
             UnitAppearInfo{UnitId{9}, EUnitKind::Player, std::to_underlying(ECharacterClass::Mage), Position{-3.0f, 4.0f}, 90, 90, uint8_t{6}},
         }};
 
@@ -111,7 +108,6 @@ namespace
         EXPECT_EQ(parsed.units[1].level, 6);
     }
 
-    // 크기 주석(ZonePackets.h Z2CUnitAppear, ZoneLinkPackets.h GhostSyncPacket)이 맞는지와, 상한만큼 꽉 채운 한 통이 프레임 본문 상한(kMaxFrameBodyBytes) 안인지(리뷰 C1-03).
     // 시야 출현은 클라이언트 패킷이라 Zone -> World 릴레이 봉투 한 겹을 뺀 예산, 고스트 조각은 서버끼리 바로 가는 패킷이라 본문 상한 그대로다.
     TEST(PacketFormatTest, FullUnitAppearAndGhostSyncChunksFitInOneFrame)
     {
@@ -142,8 +138,7 @@ namespace
         EXPECT_LE(ToBytes(full).size(), kMaxFrameBodyBytes);
     }
 
-    // 고스트로 넘기는 통지(GhostNotifies) 하나하나가 조각 예산 안이다(리뷰 C1-02). GhostSyncPacket 의 크기 주석은 "통지 최대 62바이트
-    // (머리 21 + 공격 통지 41)"이고 kMaxEvents 는 그 크기로 정했다 -- 목록에 더 긴 통지가 들어오거나 필드가 늘면 여기서 걸린다.
+    // GhostSyncPacket 의 kMaxEvents 는 "통지 최대 62바이트(머리 21 + 공격 통지 41)"로 정했다(world-zone.yml).
     // 목록의 통지는 모두 고정 길이라 기본값으로 직렬화한 크기가 곧 그 통지의 크기다.
     TEST(PacketFormatTest, EveryGhostNoticeFitsTheChunkBudget)
     {
@@ -160,8 +155,7 @@ namespace
         EXPECT_FALSE(GhostNotifies::Contains(PacketId::Z2CUnitDisappear));
     }
 
-    // 위 크기 검사는 "목록의 통지는 모두 고정 길이"에 기댄다(기본값으로 직렬화한 크기 = 그 통지의 크기). 가변 길이 통지는 빈 목록으로
-    // 재면 41 이하라 크기 검사를 그냥 통과하므로, 고정 길이를 따로 확인한다(리뷰 3차 C1-05).
+    // 위 크기 검사는 고정 길이에 기댄다: 가변 길이 통지는 빈 목록으로 재면 41 이하라 크기 검사를 그냥 통과한다.
     TEST(PacketFormatTest, EveryGhostNoticeIsFixedLength)
     {
         GhostNotifies::ForEach([]<typename TPacket>(std::type_identity<TPacket>)
@@ -176,7 +170,7 @@ namespace
         EXPECT_FALSE(IsFixedWireSize<VariableLengthNotice>());
     }
 
-    // 레벨 업 통지 17바이트: 누가·레벨·HP·최대 HP(클라이언트 Packets.TryReadLevelUp). 경험치 태스크 본문은 새 값·이전 값 LevelInfo 두 개(10바이트).
+    // 클라이언트 Packets.TryReadLevelUp 과 같아야 한다.
     TEST(PacketFormatTest, LevelUpNotifyIs17BytesAndLevelInfoIs5)
     {
         const Z2CLevelUpNotify notify{.unitId = UnitId{42}, .level = 3, .hp = 180, .maxHp = 180};
@@ -233,7 +227,7 @@ namespace
                   Bytes(int64_t{9}, 3.0f, 4.0f, int32_t{60}));
     }
 
-    // 기술 통지(시전 시작·취소·투사체 출발) 38바이트: 시전자·대상·기술·단계·시간·시전자 자리·조준점(클라이언트 Packets.TryReadSkillNotify).
+    // 클라이언트 Packets.TryReadSkillNotify 와 같아야 한다.
     TEST(PacketFormatTest, SkillNotifyIs38BytesAndRoundTrips)
     {
         ASSERT_EQ(static_cast<uint8_t>(ESkillPhase::CastStart), 0);
@@ -277,7 +271,6 @@ namespace
         EXPECT_EQ(RoundTrip(packet).errorCode, EErrorCode::LoginWrongPassword);
     }
 
-    // 직업: 요청은 이름·비밀번호 뒤에 고른 직업 1바이트(0 = 안 골랐다), 결과는 이름 뒤에 그 계정의 직업 1바이트 + 레벨 1바이트 + 경험치 4바이트.
     // "직업을 골라라"는 오류 코드 307 이다(클라이언트 ErrorText·직업 선택 화면이 이 값을 본다).
     TEST(PacketFormatTest, LoginCarriesTheClassAfterTheStrings)
     {
@@ -350,8 +343,7 @@ namespace
         EXPECT_EQ(parsed.tasks[0].payload, result.tasks[0].payload);
     }
 
-    // 태스크 본문은 모든 종류가 같은 모양 = payload 구조체 New + Prev(task.yml, Core::PairedTask). 클라이언트 TaskKinds.TryRead<이름>이
-    // 같은 바이트를 읽는다(Tools/ClientTests TaskReadTests 의 바이트와 같다).
+    // 클라이언트 TaskKinds.TryRead<이름>이 같은 바이트를 읽는다(ClientTests TaskReadTests 의 바이트와 같다).
     TEST(PacketFormatTest, TaskBodyIsNewThenPrevOfTheSameType)
     {
         static_assert(std::is_same_v<MailAddTask::ValueType, MailInfo> && std::is_same_v<MailDelTask::ValueType, MailInfo>);
@@ -398,8 +390,8 @@ namespace
         EXPECT_EQ(ReadTask<ItemCountTask>(longRecord).error(), ETaskReadError::TrailingBytes) << "남는 바이트도 실패";
     }
 
-    // 본문 쓰기가 실패하면(문자열 uint16 상한 초과) 기록을 내지 않고 TaskWriteFailed 를 돌려준다 -- 잘린 바이트도 빈 본문도 내지 않는다
-    // (3차 리뷰 C1-01). 부른 쪽(ZoneUnitOfWork)이 이 코드로 작업 단위를 롤백한다(ZoneFlowTest.TaskWriteFailureRollsBackTheWholeUnitOfWork).
+    // 잘린 바이트도 빈 본문도 내지 않는다: 부른 쪽(ZoneUnitOfWork)이 이 코드로 작업 단위를 롤백한다
+    // (ZoneFlowTest.TaskWriteFailureRollsBackTheWholeUnitOfWork).
     TEST(PacketFormatTest, MakeTaskRecordFailsWhenWriteFails)
     {
         const MailInfo tooLong{MailId{1}, std::string(70000, 'T'), "b", 1, 2};
@@ -408,8 +400,7 @@ namespace
         EXPECT_EQ(record.error(), EErrorCode::TaskWriteFailed);
     }
 
-    // 우편 태스크 상한(ContentLimit.h): 둘 다 꽉 찬 우편 태스크를 kMaxMailTasksPerUnitOfWork 개 실어도 World 보고·클라이언트 통지가
-    // 사람 단위 봉투 안에서 한 프레임에 든다. 한 통 더면 넘는다(그래서 나눠 보낸다).
+    // 한 통 더면 넘으므로 콘텐츠가 이 상한으로 나눠 보낸다.
     TEST(PacketFormatTest, MailTaskLimitFitsOneFrame)
     {
         const MailInfo full{MailId{1}, std::string(MailInfo::kMaxTitleBytes, 'T'), std::string(MailInfo::kMaxBodyBytes, 'B'), 1, 2};
@@ -501,7 +492,7 @@ namespace
         EXPECT_FALSE(stream.Parse(std::span(wrapped).first(sizeof(int64_t) + kRelayEnvelopeBytes - 1)));
     }
 
-    // 입장 스냅샷: 레벨·경험치, 재화 목록, 가방 목록, 자르기 전 우편 수(uint16), 우편 목록. 클라이언트 Protocol.cs 가 이 순서로 읽는다.
+    // 클라이언트 Protocol.cs 가 이 순서로 읽는다.
     TEST(PacketFormatTest, PlayerSnapshotIsLevelCurrenciesItemsTotalThenMails)
     {
         const Z2CPlayerSnapshot snapshot{
@@ -519,7 +510,6 @@ namespace
                         uint16_t{1}, int64_t{9}, std::string("t"), std::string("b"), int64_t{10}, int64_t{20}));
     }
 
-    // 우편이 많으면 앞(최신)부터 프레임에 들어가는 만큼만 남기고, 자르기 전 개수는 totalMails 로 남는다.
     TEST(PacketFormatTest, PlayerSnapshotKeepsNewestMailsThatFitInOneFrame)
     {
         Z2CPlayerSnapshot snapshot{.currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = 1}}};

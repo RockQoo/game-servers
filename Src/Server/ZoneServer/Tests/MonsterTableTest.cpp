@@ -5,7 +5,6 @@
 
 #include "Server/Core/Src/Base/CoreException.h"
 
-// 몬스터 표(monsters.csv)와 배치 표(spawns.csv). GameData 를 문자열 표로 읽고 GetGameData().Get<...> 로 꺼낸다.
 namespace
 {
     using Common::ZoneId;
@@ -121,7 +120,7 @@ namespace
         expectThrow(header + "1,40,20,8,25,4,1200,4,3,None\n1,40,20,8,25,4,1200,4,3,None\n", "zone,monster,count\n", "겹친다");
         expectThrow("id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai\n1,40,20,8,25,4,1200,4,3,None,sniper\n",
                     "zone,monster,count\n", "monsters.csv:2 ai 모르는 ai: 'sniper'");
-        // 보스 광역(사용자 결정 #7): 보스는 광역 기술이 있어야 하고, 그 기술은 skills.csv 의 자기 둘레 원이다.
+        // 보스는 광역 기술이 있어야 하고, 그 기술은 skills.csv 의 자기 둘레 원이다(뒤 둘은 PostLoad 가 본다).
         const std::string bossHeader = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai,area_skill\n";
         expectThrow(bossHeader + "1,40,20,8,25,4,1200,4,3,None,boss,0\n", "zone,monster,count\n", "boss 는 광역 기술(area_skill)이 있어야 한다");
         expectThrow(bossHeader + "1,40,20,8,25,4,1200,4,3,None,boss,2\n", "zone,monster,count\n", "circle+self)이 아니다: 2");
@@ -130,7 +129,7 @@ namespace
         // PostLoad: 표 사이.
         expectThrow(kMonsters, "zone,monster,count\n1,9,1\n", "spawns.csv:2 monster monsters.csv 에 없는 id 9");
         expectThrow(kMonsters, "zone,monster,count\n1,1,40\n1,2,30\n", "64 를 넘는다");
-        // 리뷰 C1-11: 월드에 없는 존(2x2 = 1~4 밖) 줄은 오타라 조용히 버리지 않고 멈춘다.
+        // 월드에 없는 존 줄은 오타라 조용히 버리지 않고 멈춘다.
         expectThrow(kMonsters, "zone,monster,count\n5,1,3\n", "spawns.csv:2 zone zones.csv 에 없는 존 5");
     }
 }
