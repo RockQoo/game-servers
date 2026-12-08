@@ -1371,7 +1371,8 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Tick());
         EXPECT_FLOAT_EQ(Find(1)->GetPosition().x, 120.0f) << "거절된 좌표로 가지 않는다";
 
-        // 보정 좌표에서 다시 걷는 클라이언트는 바로 받는다(연속 거절 없음).
+        // 보정 좌표를 되보내고 거기서 다시 걷는 클라이언트는 바로 받는다(연속 거절 없음).
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{120.0f, 50.0f}}));
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{121.5f, 50.0f}}));
         ASSERT_NO_FATAL_FAILURE(Tick());
         EXPECT_EQ(EventsFor(1, PacketId::Z2CMoveCorrect).size(), 1u);
@@ -1651,7 +1652,8 @@ namespace
                 ASSERT_NO_FATAL_FAILURE(FromWorldReceivedAt(playerId, Common::C2ZMove{.move = Common::Position{x, y}}, arrivedAt + step * 50ms));
             }
 
-            x = correctTo;   // 보정이 닿았다
+            x = correctTo;   // 보정이 닿아 그 좌표를 되보낸다
+            ASSERT_NO_FATAL_FAILURE(FromWorldReceivedAt(playerId, Common::C2ZMove{.move = Common::Position{x, y}}, arrivedAt + step * 50ms));
             for (int32_t k = 0; k < 20; ++k, ++step)
             {
                 x += 1.5f;

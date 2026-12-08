@@ -2,8 +2,8 @@ namespace GameClient.Net;
 
 /// <summary>
 /// 서버가 거절한 내 이동(Z2CMoveCorrect)을 받는다: 내 좌표를 서버가 받아들인 마지막 요청 좌표로 바로 바꾸고(보간 없음) 이유별로 센다. 클라이언트·봇 공용.
-/// 받자마자 그 좌표를 한 번 보낸다: 서버는 보정 좌표 가까이에서 온 이동이 와야 보정 기다림을 끝내는데, 다음 걸음은 프레임·송신 간격에 따라
-/// 그 가까이(0.1초치) 밖일 수 있다(서버 MoveRequestTest.CorrectionEchoEndsTheWait).
+/// 받자마자 그 좌표를 한 번 보낸다: 서버는 보정 좌표 그대로의 이동(거리 0)이 와야 보정 기다림을 끝내고, 그 전 걸음은 1초 동안 버린다
+/// (서버 MoveRequestTest.CorrectionEchoEndsTheWait).
 /// </summary>
 public sealed class MoveCorrection
 {

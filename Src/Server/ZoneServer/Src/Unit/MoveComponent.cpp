@@ -66,7 +66,7 @@ std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryRequestMove(
         MoveValidator::Input{.dead = request.dead, .from = _accepted, .to = request.to, .budget = _budget.Available()}, limits);
     // 기다리는 동안 _accepted 는 보정 좌표 그대로라 distance 가 곧 보정 좌표에서의 거리다.
     const bool waiting = _correctedAt != Clock::time_point{};
-    if (distance && (!waiting || *distance <= request.moveSpeed * limits.moveSpeedTolerance * kCorrectionNearSec))
+    if (distance && (!waiting || *distance <= kCorrectionEchoEpsilon))
     {
         _budget.Spend(*distance);
         _accepted = request.to;

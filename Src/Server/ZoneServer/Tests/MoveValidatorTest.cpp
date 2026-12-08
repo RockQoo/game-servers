@@ -152,8 +152,6 @@ namespace
             }
         }
 
-        [[nodiscard]] float Near() const { return kSpeed * _limits.moveSpeedTolerance * MoveComponent::kCorrectionNearSec; }
-
         ZoneLimits _limits{};
         MoveComponent _move{0.0f, 0.0f};
         float _x{};
@@ -241,6 +239,7 @@ namespace
         EXPECT_EQ(corrections, 1) << "보정은 한 번만: 늦게 닿는 보정이 클라이언트를 여러 번 되돌리지 않는다";
 
         _x = correctTo;   // 보정이 닿았다
+        ASSERT_TRUE(Send(_x, 0.0f, at(i))) << "보정 좌표를 되보낸다";
         for (int32_t k = 0; k < 100; ++k, ++i)
         {
             _x += 1.5f;
@@ -286,6 +285,7 @@ namespace
         }
 
         _x = correctTo;   // 보정이 닿았다
+        ASSERT_TRUE(Send(_x, 0.0f, at(i))) << "보정 좌표를 되보낸다";
         for (int32_t k = 0; k < 100; ++k, ++i)
         {
             _x += 1.5f;
@@ -301,6 +301,65 @@ namespace
         EXPECT_EQ(_move.GetRejects(), 1u);
         EXPECT_FLOAT_EQ(_move.GetPosition().x, correctTo + 150.0f) << "보정 좌표에서 이어 걸었다";
         EXPECT_EQ(_move.GetRejectStats().dropped, static_cast<uint32_t>(kRttSteps)) << "기다림 중 버린 이동은 따로 센다";
+    }
+
+    // 몰림 끝에 남은 예산이 한 걸음에 조금 모자라 보정되면, 보정이 닿기 전 예측 이동이 보정 좌표 바로 옆(3.0)에서 예산 안으로 온다.
+    // 그 이동으로 기다림이 끝나면 늦게 닿은 보정의 되보내기가 뒤로 가는 이동(TooFast)이 되어 두 번째 보정이 나가고 앞뒤로 튄다.
+    TEST_F(MoveRequestTest, PredictedMoveRightNextToTheCorrectionDoesNotEndTheWait)
+    {
+        constexpr int32_t kRttSteps = 8;   // RTT 400ms
+        const auto at = [this](const int32_t i) { return _t0 + i * 50ms; };
+        for (int32_t i = 1; i <= 20; ++i)
+        {
+            _x += 1.5f;
+            ASSERT_TRUE(Send(_x, 0.0f, at(i)));
+            (void)_move.ApplyRequestWithin(nullptr);
+        }
+
+        const auto bunchAt = at(21);
+        for (int32_t k = 1; k <= 23; ++k)   // 남은 예산 1.5
+        {
+            _x += 1.5f;
+            ASSERT_TRUE(Send(_x, 0.0f, bunchAt)) << k;
+        }
+        _x += 0.2f;   // 남은 예산 1.3
+        ASSERT_TRUE(Send(_x, 0.0f, bunchAt));
+        _x += 1.5f;
+        const auto first = Send(_x, 0.0f, bunchAt);
+        ASSERT_FALSE(first) << "예산 1.3 에 1.5 걸음";
+        ASSERT_FALSE(first.error().silent);
+        const float correctTo = first.error().correctTo.x;
+
+        // 몰림이 끝나 50ms 뒤 예측 이동이 보정 좌표 +3.0 으로 온다(예산 3.1). 그 뒤로도 예측 위치에서 걷는다.
+        int32_t corrections = 1;
+        _x = correctTo;
+        for (int32_t k = 1; k < kRttSteps; ++k)
+        {
+            _x += (k == 1) ? 3.0f : 1.5f;
+            const auto late = Send(_x, 0.0f, bunchAt + k * 50ms);
+            EXPECT_FALSE(late) << "보정이 닿기 전 예측 위치에서 온 이동: " << k;
+            corrections += (!late && !late.error().silent) ? 1 : 0;
+        }
+
+        // 보정이 닿아 클라이언트가 보정 좌표를 그대로 되보내고 거기서 다시 걷는다.
+        _x = correctTo;
+        EXPECT_TRUE(Send(_x, 0.0f, bunchAt + kRttSteps * 50ms)) << "되보내기가 기다림을 끝낸다";
+        EXPECT_EQ(_move.GetRejects(), 1u) << "되보내기에 두 번째 보정이 나가지 않는다";
+        (void)_move.ApplyRequestWithin(nullptr);
+        for (int32_t k = 1; k <= 40; ++k)
+        {
+            _x += 1.5f;
+            const auto result = Send(_x, 0.0f, bunchAt + (kRttSteps + k) * 50ms);
+            if (!result && !result.error().silent)
+            {
+                ++corrections;
+                _x = result.error().correctTo.x;
+            }
+            (void)_move.ApplyRequestWithin(nullptr);
+        }
+        EXPECT_EQ(corrections, 1) << "앞뒤로 튀지 않는다";
+        EXPECT_EQ(_move.GetRejects(), 1u);
+        EXPECT_FLOAT_EQ(_move.GetPosition().x, correctTo + 60.0f) << "보정 좌표에서 이어 걸었다";
     }
 
     // RTT 가 기다림(1초)보다 길어 보정 좌표로 돌아오지 않으면, 예산 안의 이동이어도 기다림이 지난 첫 이동에 보정을 다시 보낸다.
@@ -346,17 +405,16 @@ namespace
         EXPECT_EQ(_move.GetRejectStats().dropped, 29u);
     }
 
-    // 보정을 받은 뒤 첫 송신이 near(0.12초치) 밖이면(프레임 0.1초 + 송신 간격 0.05초 = 0.15초치까지 걸을 수 있다) 정상 걸음이
-    // 1초 동안 버려지고 보정이 한 번 더 나간다. 클라이언트·봇이 보정 좌표를 바로 다시 보내는(아래 TC) 이유다.
-    TEST_F(MoveRequestTest, WithoutTheCorrectionEchoAFirstStepPastNearIsDroppedForTheWholeWait)
+    // 보정 좌표를 되보내지 않고 거기서 바로 걷는 클라이언트는 정상 걸음이 1초 동안 버려지고 보정이 한 번 더 나간다(재보정으로 맞춰진다).
+    // 클라이언트·봇이 보정 좌표를 바로 다시 보내는(아래 TC) 이유다.
+    TEST_F(MoveRequestTest, WithoutTheCorrectionEchoTheFirstStepIsDroppedForTheWholeWait)
     {
         constexpr int32_t kRttSteps = 4;
         const auto [correctTo, correctedAt] = CorrectOnce();
         SendPredicted(kRttSteps, correctedAt);
 
-        _x = correctTo + 3.9f;   // 보정이 닿았고 첫 송신까지 0.13초를 걸었다
+        _x = correctTo + 1.5f;   // 보정이 닿았고 첫 송신까지 0.05초를 걸었다
         int32_t step = kRttSteps + 1;
-        ASSERT_GT(3.9f, Near()) << "전제";
         auto result = Send(_x, 0.0f, correctedAt + step * 50ms);
         ASSERT_FALSE(result);
         EXPECT_TRUE(result.error().silent);
@@ -378,7 +436,7 @@ namespace
         EXPECT_EQ(_move.GetRejects(), 2u) << "한 사건에 보정 두 번";
     }
 
-    // 클라이언트·봇은 보정을 받으면 그 좌표를 바로 한 번 보낸다(거리 0). 그 뒤 첫 걸음이 0.15초치여도 갇히지 않는다.
+    // 클라이언트·봇은 보정을 받으면 그 좌표를 바로 한 번 보낸다(거리 0). 그 뒤 첫 걸음은 길이와 상관없이 예산으로만 잰다.
     TEST_F(MoveRequestTest, CorrectionEchoEndsTheWait)
     {
         constexpr int32_t kRttSteps = 4;
@@ -387,12 +445,12 @@ namespace
 
         int32_t step = kRttSteps + 1;
         _x = correctTo;
-        ASSERT_TRUE(Send(_x, 0.0f, correctedAt + step * 50ms)) << "보정 좌표 그대로 = 거리 0 이라 near 안";
+        ASSERT_TRUE(Send(_x, 0.0f, correctedAt + step * 50ms)) << "보정 좌표 그대로 = 거리 0";
         (void)_move.ApplyRequestWithin(nullptr);
 
         _x += 4.5f;   // 프레임 0.1초 + 송신 간격 0.05초
         ++step;
-        ASSERT_TRUE(Send(_x, 0.0f, correctedAt + step * 50ms)) << "기다림이 끝나 near 밖 걸음도 예산으로만 잰다";
+        ASSERT_TRUE(Send(_x, 0.0f, correctedAt + step * 50ms)) << "기다림이 끝나 예산으로만 잰다";
         (void)_move.ApplyRequestWithin(nullptr);
 
         for (int32_t k = 0; k < 40; ++k)
@@ -406,22 +464,24 @@ namespace
         EXPECT_FLOAT_EQ(_move.GetPosition().x, _x);
     }
 
-    // near 는 보정 좌표에서 직업 속도 x 여유 x kCorrectionNearSec(기사 3.6) 이다. 경계 바로 안은 기다림을 끝내고 바로 밖은 버린다.
-    TEST_F(MoveRequestTest, NearBoundaryDecidesWhetherTheWaitEnds)
+    // 기다림은 보정 좌표 그대로의 이동(부동소수 오차 kCorrectionEchoEpsilon 까지)으로만 끝난다. 예산 안의 한 걸음도 버린다.
+    TEST_F(MoveRequestTest, OnlyTheCorrectedPositionEndsTheWait)
     {
         const auto [correctTo, correctedAt] = CorrectOnce();
-        ASSERT_FLOAT_EQ(Near(), 3.6f);
 
-        const auto outside = Send(correctTo + Near() + 0.01f, 0.0f, correctedAt + 200ms);
-        ASSERT_FALSE(outside);
-        EXPECT_TRUE(outside.error().silent) << "바로 밖";
+        for (const float offset : {0.01f, -0.01f, 1.5f})
+        {
+            const auto step = Send(correctTo + offset, 0.0f, correctedAt + 200ms);
+            ASSERT_FALSE(step) << offset;
+            EXPECT_TRUE(step.error().silent) << offset << ": 예산 안이어도 보정 좌표가 아니면 버린다";
+        }
 
-        EXPECT_TRUE(Send(correctTo + Near() - 0.01f, 0.0f, correctedAt + 250ms)) << "바로 안";
-        EXPECT_TRUE(Send(correctTo + Near() + 8.0f, 0.0f, correctedAt + 500ms)) << "기다림이 끝났다";
+        EXPECT_TRUE(Send(correctTo + MoveComponent::kCorrectionEchoEpsilon * 0.5f, 0.0f, correctedAt + 250ms)) << "부동소수 오차 안";
+        EXPECT_TRUE(Send(correctTo + 8.0f, 0.0f, correctedAt + 500ms)) << "기다림이 끝났다";
         EXPECT_EQ(_move.GetRejects(), 1u);
     }
 
-    // 봇 gather 는 1초마다 모임 원(반지름 5) 안을 최대 10 뛴다. 보정 뒤 그 점프는 near 밖이라, 보정 좌표를 다시 보내지 않으면
+    // 봇 gather 는 1초마다 모임 원(반지름 5) 안을 최대 10 뛴다. 보정 뒤 그 점프는 보정 좌표가 아니라, 보정 좌표를 다시 보내지 않으면
     // "버림 → 기다림이 지난 다음 점프에 재보정 → 버림"이 이어진다.
     TEST_F(MoveRequestTest, GatherJumpsAfterACorrectionAreTrappedOnlyWithoutTheEcho)
     {
@@ -550,6 +610,7 @@ namespace
         (void)_move.ApplyRequestWithin(nullptr);
         EXPECT_FLOAT_EQ(_move.GetPosition().x, 3.0f) << "거절된 좌표로는 가지 않는다";
 
+        ASSERT_TRUE(Send(3.0f, 0.0f, _t0 + 100ms)) << "보정 좌표를 되보낸다";
         EXPECT_TRUE(Send(4.0f, 0.0f, _t0 + 100ms)) << "보정 좌표에서 다시 걸으면 바로 받는다(연속 거절 없음)";
     }
 
@@ -640,6 +701,7 @@ namespace
         EXPECT_FLOAT_EQ(stale.error().correctTo.x, 9.99f) << "묶인 좌표로 보정";
         EXPECT_FALSE(stale.error().silent);
 
+        ASSERT_TRUE(Send(9.99f, 0.0f, _t0 + 2100ms)) << "보정 좌표를 되보낸다";
         EXPECT_TRUE(Send(9.99f - 1.5f, 0.0f, _t0 + 2100ms)) << "묶인 좌표에서 1.5";
     }
 
