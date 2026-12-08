@@ -21,9 +21,8 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     config.worldPort = file.GetPort("world_port", config.worldPort);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
 
-    // 최소는 Common 상수(Shared/Schema/limit.yml)다. CodeGen 은 패킷 예산(상한대로 채운 본문)을, 콘텐츠는 바이트 예산(입장 우편 자르기 등)을
-    // 컴파일 시간에 그 상수로 계산하므로, 설정이 상수보다 작으면 검사를 통과한 패킷이 받는 쪽에서 끊긴다. 그래서 설정은 올릴 수만 있다
-    // (상수 밑이면 ConfigFile::GetInt64 가 기동을 멈춘다). 위는 Common::kMaxConfigBodyBytes(64MB).
+    // 최소가 Common 상수인 이유: CodeGen 의 패킷 예산과 콘텐츠의 바이트 예산(입장 우편 자르기 등)을 컴파일 시간에 그 상수로
+    // 계산하므로, 설정이 더 작으면 검사를 통과한 패킷이 받는 쪽에서 끊긴다. 그래서 설정은 올릴 수만 있다.
     config.maxBodyBytes = static_cast<uint32_t>(file.GetInt64("packet.max_body_bytes", config.maxBodyBytes,
         static_cast<int64_t>(Common::kMaxFrameBodyBytes), Common::kMaxConfigBodyBytes));
 
@@ -85,7 +84,7 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     limits.maxMailCount = static_cast<size_t>(
         file.GetInt64("mail.max_count", static_cast<int64_t>(limits.maxMailCount), 1, 10'000));
     limits.maxItemStack = static_cast<int32_t>(file.GetInt64("bag.max_stack", limits.maxItemStack, 1, 1'000'000'000));
-    // 상한의 상한(10년)은 "지금 + 기간" 덧셈이 넘치지 않게 하는 선이다.
+    // 10년: "지금 + 기간" 덧셈이 넘치지 않게 하는 선이다.
     constexpr int64_t kMailDurationCeilingSec = 10LL * 365 * 24 * 60 * 60;
     limits.mailDurationMinSec = file.GetInt64("mail.duration_min_sec", limits.mailDurationMinSec, 1, kMailDurationCeilingSec);
     limits.mailDurationMaxSec = file.GetInt64("mail.duration_max_sec", limits.mailDurationMaxSec, 1, kMailDurationCeilingSec);

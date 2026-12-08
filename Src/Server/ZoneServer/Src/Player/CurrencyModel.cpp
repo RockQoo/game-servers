@@ -8,8 +8,7 @@ CurrencyModel::CurrencyModel(const std::vector<Common::CurrencyInfo>& initial) n
 {
     for (const auto& info : initial)
     {
-        // 모르는 종류는 조용히 버린다 -- 이 빌드가 아직 모르는 재화가 DB에 있을 수 있고,
-        // 그것 때문에 입장을 막을 이유는 없다(Field가 nullptr을 돌려준다).
+        // 모르는 종류는 버린다: 이 빌드가 모르는 재화가 DB 에 있어도 입장을 막을 이유는 없다.
         if (auto* const field = Field(info.type); field != nullptr)
         {
             *field = info.amount;
@@ -38,8 +37,7 @@ EErrorCode CurrencyModel::AddCurrency(const Common::ECurrencyType type, const in
 {
     if (amount < 0)
     {
-        // 음수를 넘겨 차감하는 걸 허용하면 "증가"와 "감소"가 한 함수로 섞여서, 로그만 보고
-        // 어느 쪽 의도였는지 알 수 없게 된다.
+        // 음수 차감을 막는다: 증가·감소가 섞이면 로그로 의도를 못 가린다.
         return EErrorCode::InvalidCurrencyAmount;
     }
 
@@ -83,8 +81,6 @@ int64_t* CurrencyModel::Field(const Common::ECurrencyType type) noexcept
     case Common::ECurrencyType::Gold:
         return &_gold;
     default:
-        // None을 포함한 알 수 없는 종류. 0을 유효한 재화로 취급하지 않으려고 nullptr을
-        // 돌려주고, 호출부가 UnknownCurrencyType으로 끊는다.
         return nullptr;
     }
 }
@@ -100,15 +96,13 @@ EErrorCode CurrencyModel::SetTracked(const Common::ECurrencyType type, const int
 
     if (newValue < 0)
     {
-        // 잔액 부족. 여기서 0으로 깎지 않는 이유는 CurrencyModel.h 주석 참고(부분 적용 금지).
+        // 0으로 깎지 않는다(부분 적용 금지, CurrencyModel.h 주석).
         return EErrorCode::NotEnoughCurrency;
     }
 
     const auto oldValue = *field;
     if (newValue == oldValue)
     {
-        // 바뀐 게 없으면 태스크를 남기지 않는다 -- 아무 일도 안 한 변경이 DB와 클라이언트로
-        // 나가면 로그만 늘고 읽는 쪽은 매번 무의미한 갱신을 하게 된다.
         return EErrorCode::Success;
     }
 

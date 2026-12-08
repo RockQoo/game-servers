@@ -22,12 +22,11 @@ void PlayerLoot::HandlePickup(const PlayerContext& context, const Common::C2ZPic
 
     if (unitOfWork.IsFrozen())
     {
-        // 존을 옮기는 중이다. 룻은 이 존에 남으므로 되돌려 보내지 않고 거절한다(옮긴 존에는 그 룻이 없다).
+        // 우편과 달리 World 로 되돌리지 않고 거절한다: 룻은 이 존에 있어 옮긴 존에서는 못 줍는다.
         unitOfWork.SetError(EErrorCode::ZoneTransferInProgress);
         return;
     }
 
-    // 죽은 사람은 부활할 때까지 줍지 못한다(이동·공격과 같다). 클라이언트도 막지만 서버가 권위다.
     if (player.IsDead())
     {
         unitOfWork.SetError(EErrorCode::LootPickerDead);
@@ -62,34 +61,28 @@ void PlayerLoot::GrantKillLoot(Player& player, Zone& zone, const std::span<const
 {
     if (player.IsDead())
     {
-        return;   // 쓰러져 있다(줍기와 같은 규칙). 룻은 이 존 바닥에 남는다
+        return;
     }
 
-    // **룻 하나가 UnitOfWork 하나다**(줍기와 같은 모양). TakeLoot 는 넣는 데 성공하면 그 자리에서 룻을 바닥에서 빼므로(MarkTaken + RemoveUnit),
-    // 여러 룻을 UoW 하나로 묶으면 뒤 룻에서 예외가 날 때 UoW 는 앞 룻의 골드까지 되돌리는데 앞 룻은 이미 바닥에 없어 골드가 사라진다
-    // (리뷰 R2·C1-02). 룻마다 끊으면 예외는 그 룻의 UoW 만 되돌리고(그 룻은 아직 표시 전이라 바닥에 남는다) 앞 룻은 이미 커밋됐다.
-    // **메모리 부족(bad_alloc)은 이 말에서 빠진다**(줍기도 같은 기존 빈틈, 2차 리뷰 R1·C1-01, 이번엔 고치지 않음):
-    //  - 지갑·가방은 값을 바꾼 뒤 태스크를 기록한다. 기록(AddTask)에서 던지면 UoW 는 그 변경을 모르므로 되돌리지 못한다 -- 메모리의 골드·아이템은
-    //    늘었는데 DB 로는 가지 않고 룻도 바닥에 남는다.
-    //  - RemoveUnit 이 룻을 맵에서 뺀 뒤 지울 목록(_removingUnits)에 넣다가 던지면 UoW 는 넣은 것을 되돌리는데 룻은 이미 맵에 없어 그 룻이 사라진다.
-    // 요청 패킷이 없는 쪽 생성자 -- 클라이언트는 requestPacketId 0 으로 "서버가 넣어 준 것"을 안다.
+    // 룻 하나가 작업 단위 하나다: 묶으면 뒤 룻 예외가 이미 바닥에서 뺀 앞 룻의 골드까지 되돌려 골드가 사라진다.
+    // 재현: ZoneFlowKillLootTest.ExceptionOnALaterLootKeepsTheEarlierLootsGold
+    // 한계(줍기도 같다): bad_alloc 은 못 막는다 -- 지갑·가방은 대입 뒤 기록해 AddTask 가 던지면 못 되돌리고(메모리만 늘고 룻도 남는다),
+    // RemoveUnit 이 맵에서 뺀 뒤 _removingUnits 에 넣다 던지면 넣은 것만 되돌려 룻이 사라진다.
     for (const auto lootId : loots)
     {
         const auto unit = zone.Units().FindUnit(lootId);
         auto* const lootSlot = unit ? unit->Find<LootComponent>() : nullptr;
         if (lootSlot == nullptr)
         {
-            continue;   // 그사이 누가 주웠거나 시간이 지났다
+            continue;
         }
         ZoneUnitOfWork unitOfWork(&player);
         if (unitOfWork.IsFrozen())
         {
-            return;   // 존을 옮기는 중이다(줍기와 같은 규칙). 남은 룻은 이 존 바닥에 남는다
+            return;
         }
         zone.NotifyKillLootGrantForTest(lootId);
-        // 못 넣은 것(가방이 참, 이미 주워짐)은 오류로 되돌리지 않고 그 룻만 바닥에 남긴다 -- 실패한 넣기는 아무것도 바꾸지 않으므로(지갑·가방
-        // 함수 규약) 이 UoW 는 비어 있고 아무것도 보내지 않는다(줍기처럼 오류 결과를 보내지도 않는다 -- 요청한 적이 없다).
-        // 예외로 빠져 되돌릴 때도 요청 번호 0 이라 오류 결과를 보내지 않는다(ZoneUnitOfWork 소멸자, 2차 리뷰 C1-02).
+        // 결과를 SetError 로 옮기지 않는다: 실패한 넣기는 아무것도 바꾸지 않아 작업 단위가 비고, 그 룻만 바닥에 남는다.
         (void)TakeLoot(player, zone, lootId, *lootSlot, unitOfWork);
     }
 }
@@ -97,8 +90,8 @@ void PlayerLoot::GrantKillLoot(Player& player, Zone& zone, const std::span<const
 EErrorCode PlayerLoot::TakeLoot(Player& player, Zone& zone, const Common::UnitId lootId, Core::RwLocked<LootComponent>& lootSlot,
                                 ZoneUnitOfWork& unitOfWork)
 {
-    // **룻 칸의 쓰기 잠금을 쥔 채 준다.** 다른 사람의 줍기와 시간 초과(LootSpawner)도 이 잠금 안에서 표시를 보므로
-    // 먼저 표시한 한 명만 이긴다. 주는 것이 실패하면(가방이 참) 표시하지 않아 룻이 남는다.
+    // 두 객체 원자 처리라 변수 잠금: 룻 칸을 쥔 채 지갑·가방에 넣는다. 다른 줍기와 시간 초과(LootSpawner)도 이 잠금 안에서 표시를 봐
+    // 한 명만 이긴다. 넣기가 실패하면(가방이 참) 표시하지 않아 룻이 남는다.
     auto loot = lootSlot.WLock();
     if (loot->IsTaken())
     {

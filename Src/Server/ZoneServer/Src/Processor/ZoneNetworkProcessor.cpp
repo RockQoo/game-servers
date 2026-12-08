@@ -112,7 +112,7 @@ void ZoneNetworkProcessor::RecordGhostLatency(const int64_t sentAtUs)
         return;
     }
 
-    // 벤치가 이 줄을 읽는다(Tools/StressBot/bench.ps1). 키 이름을 바꾸면 거기도 고친다.
+    // 줄 이름·키는 CLAUDE.md 고스트 절에 적혀 있다(바꾸면 같이 고친다).
     LOG.Info(ELogCategory::Zone, "고스트 지연")
         .KV("Zone", _zoneId).KV("Count", _ghostLatency.count)
         .KV("AvgMs", static_cast<double>(_ghostLatency.sumUs) / static_cast<double>(_ghostLatency.count) / 1000.0)
@@ -128,8 +128,6 @@ void ZoneNetworkProcessor::PushToBasic(const PacketId packetId, const Core::Sess
 {
     const auto target = Ids().ZoneTarget(_zoneId);
 
-    // **여기서 주인이 playerId 로 바뀐다.** 이 줄 앞까지는 그 존의 수신 전체가 레인 하나로
-    // 직렬화돼 있었고, 이 줄 뒤부터 접속자 수만큼 갈라진다.
     Core::PushMsg<Core::EProducerType::Basic>(
         EZoneMsg::FromWorldStream, target.basic, Core::OwnerId{playerId.Value()},
         FromWorldStreamBody{packetId, clientSessionId, playerId,
@@ -151,8 +149,6 @@ void ZoneNetworkProcessor::ReplyEcho(const Core::SessionId clientSessionId,
         return;   // 형식이 깨진 요청은 다른 패킷처럼 답하지 않는다
     }
 
-    // 요청과 응답이 같은 id 를 공유하지 않는 것이 패킷 id 규약이라 id 만 바꿔 되돌린다
-    // (data 는 받은 것 그대로).
     Common::Z2CEcho reply;
     reply.data = std::move(request.data);
 

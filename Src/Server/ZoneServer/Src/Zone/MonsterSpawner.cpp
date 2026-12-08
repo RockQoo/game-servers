@@ -38,7 +38,7 @@ void MonsterSpawner::Tick(const Clock::time_point now)
             continue;   // 시체로 남아 있는 중
         }
 
-        // 시체를 치운다. 틱이 끝날 때 컨테이너가 실제로 빼고, 시야에서 사라짐이 나간다.
+        // 틱이 끝날 때 컨테이너가 실제로 빼고 시야에서 사라짐이 나간다.
         if (unit)
         {
             (void)_zone.Units().RemoveUnit(slot.unitId);
@@ -52,7 +52,7 @@ void MonsterSpawner::Tick(const Clock::time_point now)
 void MonsterSpawner::Spawn(Slot& slot)
 {
     slot.unitId = Common::UnitId{Core::Ruid::Create()};
-    Core::CountAlloc(Core::EAllocSite::Entity);   // 부하 지표(켰을 때만): 몬스터 하나(컴포넌트 칸 포함)
+    Core::CountAlloc(Core::EAllocSite::Entity);   // 몬스터 하나(컴포넌트 칸 포함)
     _zone.Units().AddUnit(std::make_shared<Monster>(slot.unitId, _zone.GetZoneId(), slot.home, *slot.spec));
     ++_spawnedTotal;
 }

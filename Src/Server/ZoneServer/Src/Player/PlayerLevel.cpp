@@ -34,17 +34,17 @@ void PlayerLevel::GrantKillExp(Player& player, Zone& zone, const int32_t exp)
     auto& level = player.Get<LevelModel>();
     if (exp <= 0 || level.IsMaxLevel())
     {
-        return;   // 줄 것이 없다(작업 단위를 열지 않는다 -- 열 때마다 RUID 하나를 태운다)
+        return;   // 작업 단위를 열지 않는다(열 때마다 RUID 하나를 태운다)
     }
 
     const auto before = level.Get();
 
-    std::optional<CombatComponent::HpView> leveledUp;   // 레벨이 올랐으면 오른 뒤 HP
+    std::optional<CombatComponent::HpView> leveledUp;
     {
-        ZoneUnitOfWork unitOfWork(&player);   // 요청 없이 서버가 연 작업(요청 번호 0) -- 클라이언트는 Z2CTaskResult{0} 로 받는다
+        ZoneUnitOfWork unitOfWork(&player);
         if (unitOfWork.IsFrozen())
         {
-            return;   // 존을 옮기는 중이다(줍기·즉시 지급과 같은 규칙)
+            return;
         }
 
         const auto gained = level.AddExp(exp, unitOfWork);
@@ -55,9 +55,9 @@ void PlayerLevel::GrantKillExp(Player& player, Zone& zone, const int32_t exp)
         }
         if (*gained > 0)
         {
-            leveledUp = ApplyLevelStats(player, true);   // 같은 작업 단위 안 -- 되돌리면 Rollback 이 이것도 되돌린다
+            leveledUp = ApplyLevelStats(player, true);   // 같은 작업 단위 안: 되돌리면 Rollback 이 이것도 되돌린다
         }
-    }   // 커밋(소멸자): World(캐시 Verify -> DB usp_players_level_update), 그 클라이언트에 LevelUpdate 태스크
+    }   // 통지는 커밋 뒤
 
     if (!leveledUp)
     {
@@ -85,8 +85,7 @@ void PlayerLevel::Rollback(Player& player, const Core::ITask& task, Core::Rollba
         return;
     }
 
-    // 이전 레벨·경험치를 그대로 되돌리고, 전투 칸(최대 HP·보이는 레벨)도 그 레벨로 되돌린다. 레벨 업으로 가득 채운 HP 는
-    // 되돌리지 않고 새 최대 HP 를 넘는 만큼만 자른다(CombatComponent::ApplyLevel 의 현재 HP 규칙).
+    // 레벨 업으로 가득 채운 HP 는 되돌리지 않고 최대를 넘는 만큼만 자른다(이전 HP 를 들고 있지 않다).
     player.Get<LevelModel>().SetLevel(static_cast<const Common::LevelUpdateTask&>(task).Value().Prev(), sink);
     (void)ApplyLevelStats(player, false);
 }

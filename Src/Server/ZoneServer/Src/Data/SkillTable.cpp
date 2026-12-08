@@ -4,9 +4,6 @@
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
-// skills.csv 의 사람 코드. 형식·범위·shape·origin·effect(열이 없거나 비면 none)·duration_ms(열이 없으면 0)·id 겹침은 생성된 SkillTable::Load.
-// 서버가 안 쓰는 열(key·name)은 읽지 않는다.
-
 namespace
 {
     [[noreturn]] void Fail(std::string message)
@@ -21,7 +18,6 @@ std::string ValidateSkill(const Common::SkillSpec& spec)
     switch (spec.shape)
     {
     case Self:
-        // 자기에게 거는 효과. 대상·모양·피해·시전·투사체가 없고 효과와 지속 시간만 있다.
         if (spec.effect == Common::ESkillEffect::None) { return "effect self 는 효과가 있어야 한다(reflect_kill)"; }
         if (spec.durationMs <= 0) { return "duration_ms self 는 지속 시간이 있어야 한다"; }
         if (spec.origin != Common::ESkillOrigin::Self) { return "origin self 모양은 self 다"; }
@@ -63,7 +59,7 @@ std::string ValidateSkill(const Common::SkillSpec& spec)
         return "effect 효과·duration_ms 는 self 모양만 쓴다(none·0)";
     }
     if (spec.projectileSpeed > 0.0f && spec.shape != Single) { return "projectile_speed 투사체는 single 만(대상을 따라간다)"; }
-    // 시전은 범위 기술만. 한 대상 시전은 끝날 때 대상을 다시 찾아 따라가게 되어 "조준은 시전 시작 때 고정"과 어긋난다(리뷰 C1-03).
+    // 시전은 범위 기술만. 한 대상 시전은 끝날 때 대상을 다시 찾아 따라가게 되어 "조준은 시전 시작 때 고정"과 어긋난다.
     if (spec.castMs > 0 && spec.shape == Single) { return "cast_ms single 은 시전이 없다(0)"; }
     // 닿는 곳 상한 = 시야 한 칸 - 고스트 여유 - 지연 여유(Common::kMaxPlayerAttackRange 주석).
     if (spec.Reach() > Common::kMaxPlayerAttackRange)
@@ -75,8 +71,6 @@ std::string ValidateSkill(const Common::SkillSpec& spec)
     return {};
 }
 
-// 표 안: 모양마다 맞는 열 조합(ValidateSkill) 뒤 행으로 Common::SkillSpec 을 만든다. 다른 표를 보지 않으므로 PostLoad 가 없다 --
-// 직업(classes.csv skills)·보스(monsters.csv area_skill)가 이 표를 보는 쪽이다(각자의 PostLoad).
 void SkillTable::OnLoaded(const Core::CsvFile&)
 {
     _specs.reserve(_rows.size());
@@ -100,7 +94,7 @@ void SkillTable::OnLoaded(const Core::CsvFile&)
         };
         if (const auto reason = ValidateSkill(spec); !reason.empty())
         {
-            // 이유의 첫 낱말이 열 이름이다("range ..."). 그 열 자리를 가리킨다.
+            // 이유의 첫 낱말이 열 이름이다(ValidateSkill).
             const auto column = reason.substr(0, reason.find(' '));
             Fail(std::format("{} {}", Where(static_cast<size_t>(index), column), reason.substr(column.size() + 1)));
         }

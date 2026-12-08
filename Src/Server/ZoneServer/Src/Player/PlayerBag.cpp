@@ -20,7 +20,6 @@ void PlayerBag::Rollback(Player& player, const Core::ITask& task, Core::Rollback
     {
     case Common::ETaskType::ItemAdd:
         {
-            // 새 묶음을 되돌리는 건 그 묶음(New)을 지우는 것이다.
             const auto& info = static_cast<const Common::ItemAddTask&>(task).Value().New();
             if (const auto errorCode = player.Get<BagModel>().RemoveStack(info.itemId, sink);
                 errorCode != EErrorCode::Success)
@@ -33,7 +32,6 @@ void PlayerBag::Rollback(Player& player, const Core::ITask& task, Core::Rollback
 
     case Common::ETaskType::ItemCount:
         {
-            // 개수는 재화처럼 이전 값(Prev 의 개수)을 그대로 되돌린다.
             const auto& prev = static_cast<const Common::ItemCountTask&>(task).Value().Prev();
             if (const auto errorCode = player.Get<BagModel>().SetCount(prev.itemId, prev.count, sink);
                 errorCode != EErrorCode::Success)

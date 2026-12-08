@@ -4,9 +4,6 @@
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
-// monsters.csv 의 사람 코드. 형식·범위·drop_item·ai(열이 없으면 melee)·area_skill·exp(열이 없으면 0)·id 겹침은 생성된 MonsterTable::Load.
-// 서버가 안 쓰는 열(name·model·height)은 yml 에서 cpp: false 라 읽지 않는다.
-
 namespace
 {
     [[noreturn]] void Fail(std::string message)
@@ -15,7 +12,6 @@ namespace
     }
 }
 
-// 표 안: 보스는 광역 기술이 있어야 한다. 행으로 MonsterSpec 을 만든다(광역 기술 수치는 PostLoad 가 skills.csv 에서 채운다).
 void MonsterTable::OnLoaded(const Core::CsvFile& file)
 {
     // area_skill 열이 없는 표(테스트·옛 파일)는 광역 없음 -- 보스면 ai 열을 가리킨다.
@@ -44,8 +40,7 @@ void MonsterTable::OnLoaded(const Core::CsvFile& file)
     std::ranges::sort(_specs, {}, &MonsterSpec::templateId);
 }
 
-// 표 사이: area_skill 은 skills.csv 의 자기 둘레 원이어야 하고 그 줄 수치를 그대로 쓴다. "있나"와 "모양"을 한 문구로 같이 보므로
-// yml 에 ref 를 걸지 않았다.
+// "있나"와 "모양(circle+self)"을 한 문구로 같이 보려고 yml 에 ref 를 걸지 않았다.
 void MonsterTable::PostLoad(const GameData& data)
 {
     for (const auto [index, row] : std::views::enumerate(_rows))

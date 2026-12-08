@@ -23,8 +23,7 @@ void PlayerCurrency::Rollback(Player& player, const Core::ITask& task, Core::Rol
         return;
     }
 
-    // Prev를 그대로 되돌린다. 검증할 게 없어서(이전 값은 방금까지 유효했던
-    // 값이다) 실패할 수 없고, 그게 값 복원 방식을 고른 이유다.
+    // 증감의 역연산이 아니라 Prev 값 복원이다: 방금까지 유효했던 값이라 검증할 것이 없어 실패하지 않는다.
     const auto& prev = static_cast<const Common::CurrencyUpdateTask&>(task).Value().Prev();
     if (const auto errorCode = player.Get<CurrencyModel>().SetCurrency(prev.type, prev.amount, sink);
         errorCode != EErrorCode::Success)

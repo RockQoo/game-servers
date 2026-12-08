@@ -6,8 +6,6 @@
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
-// zones.csv 의 사람 코드. 형식·범위·id 겹침은 생성된 ZoneTable::Load(Shared/Schema/game-data.yml).
-
 namespace
 {
     [[noreturn]] void Fail(std::string message)
@@ -16,7 +14,6 @@ namespace
     }
 }
 
-// 표 안: 같은 칸에 두 존, 존마다 다른 한 변, 시야 칸의 배수가 아닌 한 변, 빈 표, 격자의 빈 칸. 그 뒤 좌표 범위(ZoneDef)를 만든다.
 void ZoneTable::OnLoaded(const Core::CsvFile&)
 {
     for (const auto [index, row] : std::views::enumerate(_rows))

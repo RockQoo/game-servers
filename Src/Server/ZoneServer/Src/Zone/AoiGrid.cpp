@@ -21,7 +21,7 @@ AoiGrid::AoiGrid(const float xMin, const float xMax, const float yMin, const flo
 
 AoiGrid::Cell AoiGrid::CellOf(const float x, const float y) const noexcept
 {
-    // NaN 은 이동 검증(PlayerStreamHandler::HandleMove)이 막아서 여기 오지 않는다.
+    // NaN 은 이동 검증(MoveComponent::TryRequestMove)이 막아서 여기 오지 않는다.
     const auto column = static_cast<int32_t>(std::floor((x - _xMin) / _cellSize));
     const auto row = static_cast<int32_t>(std::floor((y - _yMin) / _cellSize));
     return Cell{std::clamp(column, 0, _columns - 1), std::clamp(row, 0, _rows - 1)};
@@ -56,7 +56,7 @@ std::vector<Unit::SPtr> AoiGrid::Enter(const Unit::SPtr& unit, const float x, co
     const auto cell = CellOf(x, y);
     if (!_cellOfUnit.try_emplace(unitId, cell).second)
     {
-        // 같은 유닛이 두 번 들어오지 않는다(편입은 한 번). 들어왔다면 위치만 맞추고, 그 차이는 다음 Move 가 알린다.
+        // 편입은 한 번이라 오지 않는다. 오면 위치만 맞추고 그 차이는 다음 Move 가 알린다.
         return {};
     }
     Cells()[cell.row, cell.column].push_back(unit);
@@ -112,7 +112,7 @@ std::optional<AoiGrid::MoveResult> AoiGrid::Move(const Common::UnitId unitId, co
         return std::nullopt;
     }
 
-    // 옮긴다. 칸 안 순서는 의미가 없어서 찾은 자리를 맨 뒤와 바꿔 지운다.
+    // 칸 안 순서는 의미가 없어 찾은 자리를 맨 뒤와 바꿔 지운다.
     auto& fromUnits = Cells()[from.row, from.column];
     const auto it = std::ranges::find_if(fromUnits, [unitId](const auto& unit) { return unit->GetUnitId() == unitId; });
     auto unit = std::move(*it);

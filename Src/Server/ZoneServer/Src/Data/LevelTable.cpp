@@ -4,8 +4,6 @@
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
-// levels.csv 의 사람 코드. 형식·범위·레벨 겹침은 생성된 LevelTable::Load.
-
 namespace
 {
     [[noreturn]] void Fail(std::string message)
@@ -14,8 +12,7 @@ namespace
     }
 }
 
-// 표 안: level 은 1 부터 하나씩(정렬하지 않는다 -- 표를 읽는 사람이 위에서 아래로 레벨을 본다), 레벨 1 은 hp_pct·attack_pct 100,
-// exp_to_next 0(최대)은 마지막 줄만. 행으로 LevelSpec 을 만든다(줄 순서 = 레벨 순서라 GetAll 은 1 부터 빈 칸 없이).
+// 정렬하지 않고 1 부터 하나씩인지 막는다: 사람이 표를 위에서 아래로 레벨 순으로 읽고, GetAll 이 1 부터 빈 칸 없어야 한다.
 void LevelTable::OnLoaded(const Core::CsvFile& file)
 {
     _specs.reserve(_rows.size());

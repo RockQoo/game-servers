@@ -9,7 +9,7 @@
 
 namespace
 {
-    // 골드와 아이템이 한 점에 겹치지 않게 조금 비켜 놓는다(클라이언트에서 둘 다 보이고, 따로 주울 수 있다).
+    // 한 점에 겹치지 않게 비켜 놓는다: 클라이언트에서 둘 다 보이고 따로 주울 수 있게.
     constexpr float kItemOffset = 0.8f;
 }
 
@@ -42,7 +42,7 @@ void LootSpawner::Tick(const Clock::time_point now)
             return false;
         }
 
-        // 줍기와 겹쳐도 한쪽만 이긴다 -- 줍는 쪽이 먼저 표시했으면 그쪽이 빼므로 여기서는 손대지 않는다.
+        // 줍는 쪽이 먼저 표시했으면 그쪽이 빼므로 여기서는 손대지 않는다.
         if (!unit->Get<LootComponent>().WLock()->TryMarkTaken())
         {
             return true;
@@ -56,13 +56,13 @@ void LootSpawner::Tick(const Clock::time_point now)
 Common::UnitId LootSpawner::Spawn(const Common::Position position, const EItemType itemType, const int32_t amount,
                         const Clock::time_point now)
 {
-    // 존 경계 밖으로 나가지 않게 담당 구간 안으로 당긴다(경계 너머는 다른 존이라 아무도 못 줍는다).
+    // 담당 구간 안으로 당긴다: 경계 너머는 다른 존이라 아무도 못 줍는다.
     const auto& def = _zone.GetDef();
     const Common::Position inside{std::clamp(position.x, def.xMin, def.xMax - 0.01f),
                                   std::clamp(position.y, def.yMin, def.yMax - 0.01f)};
 
     const Common::UnitId unitId{Core::Ruid::Create()};
-    Core::CountAlloc(Core::EAllocSite::Entity);   // 부하 지표(켰을 때만): 룻 하나
+    Core::CountAlloc(Core::EAllocSite::Entity);
     _zone.Units().AddUnit(std::make_shared<Loot>(unitId, _zone.GetZoneId(), inside, itemType, amount));
     _active.push_back(Active{unitId, now + _config.lifetime});
     ++_droppedTotal;

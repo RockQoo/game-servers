@@ -39,7 +39,7 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, cons
         return EErrorCode::InvalidItemCount;
     }
 
-    // **먼저 다 들어가는지 센다.** 덜 찬 묶음의 빈자리를 쓰고, 남는 것을 새 묶음 몇 개로 나눌지 계산한다.
+    // 먼저 다 들어가는지 센다: 반쯤 넣고 실패하면 롤백할 일이 생긴다.
     int64_t room = 0;
     for (const auto& stack : _stacks)
     {
@@ -55,7 +55,7 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, cons
         return EErrorCode::BagFull;
     }
 
-    // 덜 찬 묶음부터 채운다. 바꾼 뒤에 기록한다(불변 규칙) -- 태스크 목록이 곧 실제로 일어난 변경이다.
+    // 바꾼 뒤에 기록한다(불변 규칙): 태스크 목록이 곧 실제로 일어난 변경이다.
     int32_t left = count;
     for (auto& stack : _stacks)
     {
@@ -75,7 +75,7 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, cons
         unitOfWork.AddTask<Common::ItemCountTask>(stack, Common::ItemInfo{stack.itemId, itemType, prevCount});
     }
 
-    // 남은 것은 새 묶음으로. **itemId 는 여기서만 발급한다.**
+    // itemId 는 여기서만 발급한다.
     while (left > 0)
     {
         const int32_t put = std::min(left, maxStack);
@@ -90,7 +90,7 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, cons
 
 EErrorCode BagModel::RemoveStack(const Common::ItemId itemId, Core::UnitOfWork& /*unitOfWork*/)
 {
-    // 롤백 전용이라 태스크를 남기지 않는다(남겨도 받은 통이 버린다). 되돌리는 길에 새 검증을 넣지 않는다.
+    // 롤백 전용이라 태스크를 남기지 않고 새 검증도 넣지 않는다(되돌리기가 실패하면 안 된다).
     const auto erased = std::erase_if(_stacks, [itemId](const Common::ItemInfo& stack) { return stack.itemId == itemId; });
     return erased > 0 ? EErrorCode::Success : EErrorCode::ItemNotFound;
 }

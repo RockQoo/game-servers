@@ -5,7 +5,6 @@ namespace
 {
     constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 
-    // 점 p 에서 선분 a-b 까지의 거리.
     [[nodiscard]] float DistanceToSegment(const Common::Position p, const Common::Position a, const Common::Position b) noexcept
     {
         const float abX = b.x - a.x;
@@ -57,7 +56,7 @@ SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position c
         break;
     case Common::ESkillShape::Single:
     case Common::ESkillShape::Self:
-        // 한 대상·자기 효과 기술은 모양이 없다(Contains 는 쓰지 않는다). 대상 자리를 기준점으로 둔다.
+        // 모양이 없다(Contains 는 쓰지 않는다).
         area.origin = aim;
         break;
     }
@@ -85,7 +84,7 @@ bool SkillArea::Contains(const Common::Position point, const float slack) const 
         {
             return true;
         }
-        // 방향과 이루는 각이 반각 이하면 안. 아니면 양쪽 변(꼭짓점에서 size 길이의 선분)까지 여유 안인지 본다.
+        // 각 밖이면 양쪽 변(꼭짓점에서 size 길이의 선분)까지 여유 안인지 본다.
         const float cosAngle = (dx * dirX + dy * dirY) / distance;
         if (cosAngle >= std::cos(halfAngleRad))
         {
@@ -100,7 +99,7 @@ bool SkillArea::Contains(const Common::Position point, const float slack) const 
 
     case Common::ESkillShape::Line:
     {
-        // 직사각형까지의 거리가 여유 이하면 안(모서리는 둥글다). 사방으로 같은 만큼 키워야 여유를 준 모양이 Reach() + 여유 안이다(리뷰 R3).
+        // 모서리를 둥글게(직사각형까지의 거리): 사방으로 같은 만큼 키워야 여유를 준 모양이 Reach() + 여유 안이다.
         const float along = dx * dirX + dy * dirY;     // 방향으로 얼마나 갔나
         const float across = dx * -dirY + dy * dirX;   // 옆으로 얼마나 비켰나
         const float outAlong = std::max({0.0f, -along, along - size});

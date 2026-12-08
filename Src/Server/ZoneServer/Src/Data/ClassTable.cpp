@@ -4,9 +4,6 @@
 #include "Server/Core/Src/Base/CoreException.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
-// classes.csv 의 사람 코드. 형식·범위, id 가 Common::ECharacterClass 에 있나, skills 목록(1~4개·겹침·형식), id 겹침,
-// skills 가 skills.csv 에 있나(ref)는 생성된 코드다. 서버가 안 쓰는 열(name·model)은 읽지 않는다.
-
 namespace
 {
     [[noreturn]] void Fail(std::string message)
@@ -15,7 +12,6 @@ namespace
     }
 }
 
-// 표 안: key 가 코드의 직업 이름과 같은가, 코드의 직업이 전부 있나. 행으로 ClassSpec 을 만든다(기술 수치는 PostLoad).
 void ClassTable::OnLoaded(const Core::CsvFile& file)
 {
     _specs.reserve(_rows.size());
@@ -45,7 +41,7 @@ void ClassTable::OnLoaded(const Core::CsvFile& file)
     }
 }
 
-// 표 사이(ref 검사 뒤라 기술 id 는 skills.csv 에 있다): 기술 수치를 채운다. 첫 칸(기본 공격)은 자기 효과(self)일 수 없다.
+// 전제: ref 검사 뒤라 기술 id 는 skills.csv 에 있다.
 void ClassTable::PostLoad(const GameData& data)
 {
     for (const auto [rowIndex, row] : std::views::enumerate(_rows))
@@ -55,7 +51,7 @@ void ClassTable::PostLoad(const GameData& data)
         for (const auto [index, id] : std::views::enumerate(row.skills))
         {
             const auto* const skill = data.Get<Common::SkillSpec>(id);
-            // 첫 칸은 기본 공격(대상에게 쓰는 기술)이다. 자기 효과를 두면 기본 공격이 없어진다(리뷰 C1-05).
+            // 첫 칸은 기본 공격(대상에게 쓰는 기술)이다. 자기 효과를 두면 기본 공격이 없어진다.
             if (index == 0 && skill->IsSelf())
             {
                 Fail(std::format("{} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {}", Where(static_cast<size_t>(rowIndex), "skills"), id));
