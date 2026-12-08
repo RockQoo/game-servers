@@ -5,97 +5,939 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>game-servers 기록</title>
 <style>
-  :root { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa; --accent: #0969da; }
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23; --accent: #4493f8; }
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
   }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 24px; margin: 0 0 16px; }
-  table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
-  th { background: var(--card); }
-  a { color: var(--accent); }
-  code { font: 13px Consolas, monospace; color: var(--muted); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav .in { max-width:1000px; margin:0 auto; padding:0 20px; display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; color:var(--muted); font:inherit; font-weight:600; padding:12px 14px;
+               cursor:pointer; border-bottom:3px solid transparent; }
+  nav button:hover { color:var(--fg); }
+  nav button.on { color:var(--fg); border-bottom-color:var(--accent); }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  section.tab { display:none; } section.tab.on { display:block; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; background:var(--bg); }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .flow { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:10px 0; }
+  @media (max-width:760px) { .flow { grid-template-columns:1fr 1fr; } }
+  .flow div { border-radius:8px; padding:8px 10px; font-size:14px; }
+  .flow b { display:block; font-size:12px; color:var(--muted); }
+  .f1 { background:var(--badbg); } .f2 { background:var(--warnbg); } .f3 { background:var(--c1); } .f4 { background:var(--goodbg); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  .num s { color:var(--muted); } .num strong { color:var(--good); font-size:18px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .b { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .k2 { fill:var(--c2); stroke:var(--line); stroke-width:1.5; }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k4 { fill:var(--c4); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .ln { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  svg .lnb { stroke:var(--bad); stroke-width:1.6; fill:none; marker-end:url(#ab); }
+  svg .lng { stroke:var(--good); stroke-width:2.4; fill:none; marker-end:url(#ag); }
+  svg .dash { stroke:var(--muted); stroke-width:1.4; fill:none; stroke-dasharray:5 4; marker-end:url(#a); }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); } svg .ta { fill:var(--accent); }
+  img.shot { width:100%; border:1px solid var(--line); border-radius:8px; }
+  .note { color:var(--muted); font-size:13px; }
 </style>
 </head>
 <body>
+<!-- 공용 화살표 머리 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e5534b"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2ea043"/></marker>
+  </defs>
+</svg>
+
+<header>
+  <h1>game-servers 기록</h1>
+  <p class="lead">C++23 · Windows IOCP 분산 게임 서버(Gateway → World → Zone). 그림과 핵심만 두고, 자세한 과정은 각 카드의 "자세히" 문서에 있습니다.</p>
+</header>
+<nav><div class="in">
+  <button data-tab="arch">서버 구조</button>
+  <button data-tab="thread">스레드 구조</button>
+  <button data-tab="packet">패킷</button>
+  <button data-tab="feature">핵심 기능</button>
+  <button data-tab="fix">문제 해결</button>
+  <button data-tab="docs">문서 목록</button>
+</div></nav>
+
 <main>
-<h1>game-servers 기록</h1>
-<table>
-  <tr><th>날짜</th><th>문서</th><th>내용</th>
-</tr>
-  <tr>
-    <td>2026-12-03</td>
-    <td><a href="send-batching.html">송신 묶기</a><br><code>send-batching.html</code></td>
-    <td>500명 부하의 최대 이동 확인 공백 187초를 덤프로 진단했습니다. Session 송신 묶기 뒤 남은 40초 공백을 이동 통지 틱 묶기로 해결해 STALL 0을 기록했습니다.<br>두 단계의 실제 코드·흐름 그림과 CPU·메모리 결과를 구분해 설명합니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-03</td>
-    <td><a href="copy-cost.html">복사 비용 줄이기와 링크 봉투 통일</a><br><code>copy-cost.html</code></td>
-    <td>임시 데이터의 복사를 move로 바꾸고, 조회·변경을 합치며 사람 단위 링크 봉투를 통일했습니다.<br>세 커밋의 실제 전후 코드와 소유권 흐름을 설명합니다. CPU·지연·할당 감소량은 측정 전입니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-04</td>
-    <td><a href="near-far.html">시야 Near/Far</a><br><code>near-far.html</code></td>
-    <td>3x3 시야를 5x5로 넓히고 Far의 이동은 200ms마다 보냅니다. 대상 수 환산은 5x5 전체 매 틱의 60.6명에서 34.4명으로 줄었습니다(×0.57).<br>기존 3x3보다는 ×1.34입니다. 봇 500명 부하에서 World CPU는 5x5 매 틱 대비 ×0.44였습니다(2회 평균).</td>
-  </tr>
-  <tr>
-    <td>2026-12-04</td>
-    <td><a href="ghost.html">고스트(경계 너머 보이기)</a><br><code>ghost.html</code></td>
-    <td>경계 50 안의 유닛을 World 경유로 옆 존에 복제하고, 존 이동 때 고스트와 진짜 유닛을 교체해 표시를 이어갑니다.<br>한 PC의 수신 LB까지 평균 0.113ms를 기록했습니다. 다음 틱 대기는 별도이며, 켜고 끈 부하 비교는 측정 전입니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-05</td>
-    <td><a href="rwlock-read-deadlock.html">읽기 잠금만으로 생기는 교착</a><br><code>rwlock-read-deadlock.html</code></td>
-    <td>한 식 안에서 서로 다른 객체 잠금 두 개(<code>a-&gt;Plus(b-&gt;Get())</code>)를 잡으면, 다른 곳의 쓰기가 줄을 설 때 읽기끼리도 교착합니다(SRW 잠금은 쓰기 대기 뒤에 새 읽기를 세움).<br>네 스레드의 단계별 그림과 기다림 고리, 재현 테스트(10번 중 10번)와 대조군을 정리했습니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-06</td>
-    <td><a href="zone-boundary-combat.html">존 경계 전투 설계 결정</a><br><code>zone-boundary-combat.html</code></td>
-    <td>경계 너머 고스트를 때릴 때 판정 주인, 늦은 위치의 사거리 여유, 존 이동 중 타격, 동시 사망, 장애, 위치 조작, 전달 경로를 정했습니다.<br>결정마다 버린 선택지와 대가, 확인 방법을 같이 적었습니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-06</td>
-    <td><a href="zone-boundary-combat-flow.html">존 경계 전투 패킷 흐름</a><br><code>zone-boundary-combat-flow.html</code></td>
-    <td>경계 너머 공격 한 번이 어떤 패킷으로 어느 서버를 지나는지 그림으로 따라갑니다.<br>시퀀스, 패킷 바이트, World 고르기, 존 안 레인과 세 가지 길, 버리는 곳.</td>
-  </tr>
-  <tr>
-    <td>2026-12-06</td>
-    <td><a href="classes.html">직업 두 개(기사·마법사)</a><br><code>classes.html</code></td>
-    <td>새 이름은 직업 선택 뒤 계정을 만들고(로그인 307 → 직업을 실어 다시 로그인), 직업은 <code>players.class_id</code>·입장 패킷·출현 통지 variant로 이어집니다.<br>수치는 <code>Shared/Data/classes.csv</code> 한 곳, 마이그레이션 방법과 버린 선택지를 같이 적었습니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-06</td>
-    <td><a href="combat-sync.html">기술 표·범위·시전·투사체</a><br><code>combat-sync.html</code></td>
-    <td>직업마다 기술 3개와 보스 광역을 <code>Shared/Data/skills.csv</code> 한 곳에 두고, 원·부채꼴·직선 범위, 시전(시작 때 조준 고정 → 끝날 때 판정, 움직이면 취소), 투사체(비행 시간 뒤 판정)를 넣었습니다.<br>새 <code>Z2CSkillNotify</code>로 둘레·경계 너머 사람이 결과보다 먼저 보고, 같은 조건 전·후 측정(예고 비율·바이트·CPU)을 같이 적었습니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-06</td>
-    <td><a href="farming.html">사냥터 몰이(반사 처치·처치 즉시 지급)</a><br><code>farming.html</code></td>
-    <td>키 4 반사 처치(15초 동안 나를 때린 이 존 몬스터는 즉사, PvP·경계 너머 제외)와, 처치자에게 룻을 줍기와 같은 작업 단위로 바로 넣는 즉시 지급(<code>loot.kill_grant</code>, 가방이 차면 바닥)을 넣었습니다.<br><code>spawns.csv</code> 원 둘레 몰이 줄, 고른 것·버린 것, 클라이언트·봇 200개·DB 대조 결과를 같이 적었습니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-06</td>
-    <td><a href="levels.html">경험치와 레벨</a><br><code>levels.html</code></td>
-    <td>처치 경험치를 즉시 지급과 같은 메시지로 처치자 BASIC에 넘겨 작업 단위 하나로 더하고, 레벨이 오르면 최대 HP·기술 피해가 <code>Shared/Data/levels.csv</code> 백분율대로 커집니다(살아 있으면 가득, 최대 레벨은 경험치 0에 멈춤).<br><code>players.level</code>·<code>exp</code> 마이그레이션과 SP, 로그인·입장·출현(머리 위 "이름 [직업] Lv N")·레벨 업 통지 패킷, 버린 선택지, 클라이언트·봇 200개·DB 대조 결과를 같이 적었습니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-08</td>
-    <td><a href="perf-metrics.html">부하 측정 지표와 측정 모드</a><br><code>perf-metrics.html</code></td>
-    <td>설정 <code>intervals.perf_ms</code>로 켜는 <code>[Perf]</code> 줄(프로세스·스레드 CPU, 문맥 전환, 위치별 할당, 레인 지연·깨어남, 릴레이 수, 존 틱·이동당 받는 사람)과 봇 측정 모드(gather·handoff·login), <code>Scripts/perf.ps1</code> 결과 폴더를 정리했습니다.<br>재는 방법만 적었고 결과 해석은 따로 적습니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-08</td>
-    <td><a href="thread-tuning.html">스레드 조정: 존 병렬 틱과 레인 수</a><br><code>thread-tuning.html</code></td>
-    <td>몬스터 1,000마리인 빈 Zone 이 코어 하나 가까이 쓰던 원인을 관리자 권한 없이(스레드 시작 주소·사이클·스택 표본·워커 수 실험) 찾았습니다. spin 이 아니라 대상 찾기의 shared_ptr 복사가 병렬에서 다툰 것이었고, 고친 뒤 빈 Zone CPU 74% → 4.8%(사이클), 틱 P99 2.83 → 0.60ms, 워커 풀(워커 4)까지 넣어 3.4%·0.57ms 입니다.<br>병렬 틱을 고정 크기 워커 풀(<code>pools.unit_tick_threads</code>)로 바꾼 판단과 Db 레인 4 vs 8(효과 없음) 측정을 같이 적었습니다.</td>
-  </tr>
-  <tr>
-    <td>2026-12-08</td>
-    <td><a href="client-bundle.html">클라이언트행 묶음: Zone → World → Gateway 를 Gateway 별 frame 하나로</a><br><code>client-bundle.html</code></td>
-    <td>받는 사람마다 한 frame 이던 시야 통지를 Zone 이 틱마다 Gateway 별 frame 하나에 묶고, World 는 풀지 않고 그 Gateway 로만 넘깁니다(길은 그대로). wander 봇 300 에서 World 가 받는 frame 6.1만 → 0.8만/초, CPU(사이클) World 41 → 19%·Gateway 41 → 17%, 세 서버 합 µs/릴레이 18.3 → 9.2 입니다.<br>순서를 지키려고 낱개 중계도 존 링크 레인에서 바로 넘기게 한 이유와 바이트·순서 테스트를 같이 적었습니다.</td>
-  </tr>
-</table>
+<!-- ============================== 서버 구조 ============================== -->
+<section class="tab" id="arch">
+  <h2>프로세스 세 종류</h2>
+  <p class="one">Gateway는 중계만, World는 로그인·라우팅·DB, Zone은 게임 로직. 서버에는 외부 라이브러리가 없습니다.</p>
+  <svg viewBox="0 0 960 330" role="img" aria-label="Client, Gateway, World, Zone 두 개와 SQL Server 의 연결도">
+    <rect class="b" x="10" y="120" width="110" height="70" rx="10"/><text x="65" y="150" font-size="15" text-anchor="middle" font-weight="700">Client</text><text x="65" y="172" font-size="12" text-anchor="middle" class="m">Godot · 봇</text>
+    <path class="ln" d="M120,155 L180,155"/>
+    <rect class="k1" x="180" y="95" width="190" height="120" rx="10"/>
+    <text x="275" y="122" font-size="16" text-anchor="middle" font-weight="700">Gateway</text>
+    <text x="275" y="146" font-size="12" text-anchor="middle">클라이언트 접속·중계만</text>
+    <text x="275" y="166" font-size="12" text-anchor="middle">금지 패킷이면 즉시 끊기</text>
+    <text x="275" y="198" font-size="12" text-anchor="middle" class="m">I/O 2</text>
+    <path class="ln" d="M370,155 L430,155"/>
+    <rect class="k2" x="430" y="70" width="220" height="170" rx="10"/>
+    <text x="540" y="98" font-size="16" text-anchor="middle" font-weight="700">World</text>
+    <text x="540" y="122" font-size="12" text-anchor="middle">로그인 · 누가 어느 존에</text>
+    <text x="540" y="142" font-size="12" text-anchor="middle">존 이동 결정 · 고스트 중계</text>
+    <text x="540" y="162" font-size="12" text-anchor="middle">DB 관문 · KeepAlive 판단</text>
+    <text x="540" y="200" font-size="12" text-anchor="middle" class="m">I/O 2 · Basic 8 · Db 4 · Timer 1</text>
+    <path class="ln" d="M540,240 L540,282"/>
+    <rect class="b" x="470" y="282" width="140" height="40" rx="8"/><text x="540" y="307" font-size="13" text-anchor="middle">SQL Server</text>
+    <path class="ln" d="M650,120 L710,90"/><path class="ln" d="M650,190 L710,220"/>
+    <rect class="k3" x="710" y="40" width="240" height="105" rx="10"/>
+    <text x="830" y="66" font-size="15" text-anchor="middle" font-weight="700">ZoneServer 1,2</text>
+    <text x="830" y="88" font-size="12" text-anchor="middle">이동·전투·몬스터·룻·우편·가방</text>
+    <text x="830" y="118" font-size="11.5" text-anchor="middle" class="m">I/O 2 · LB 2 · Basic 8 · Tick 존당 1</text>
+    <text x="830" y="134" font-size="11.5" text-anchor="middle" class="m">UnitTick 4 · Broadcast 4 · Timer 1</text>
+    <rect class="k3" x="710" y="170" width="240" height="105" rx="10"/>
+    <text x="830" y="196" font-size="15" text-anchor="middle" font-weight="700">ZoneServer 3,4</text>
+    <text x="830" y="218" font-size="12" text-anchor="middle">같은 프로그램, 다른 존</text>
+    <text x="830" y="248" font-size="11.5" text-anchor="middle" class="m">채널을 늘리면 프로세스 하나 = 채널 하나</text>
+  </svg>
+
+  <div class="pair">
+    <div class="card">
+      <h3>맵 = 2×2 존</h3>
+      <svg viewBox="0 0 420 300" role="img" aria-label="2x2 존 배치">
+        <rect class="k3" x="40" y="20" width="160" height="120"/><text x="120" y="78" font-size="20" text-anchor="middle" font-weight="700">존 1</text>
+        <rect class="k3" x="200" y="20" width="160" height="120"/><text x="280" y="78" font-size="20" text-anchor="middle" font-weight="700">존 2</text>
+        <rect class="k4" x="40" y="140" width="160" height="120"/><text x="120" y="198" font-size="20" text-anchor="middle" font-weight="700">존 3</text>
+        <rect class="k4" x="200" y="140" width="160" height="120"/><text x="280" y="198" font-size="20" text-anchor="middle" font-weight="700">존 4</text>
+        <text x="120" y="102" font-size="12" text-anchor="middle" class="m">프로세스 A</text><text x="280" y="102" font-size="12" text-anchor="middle" class="m">프로세스 A</text>
+        <text x="120" y="222" font-size="12" text-anchor="middle" class="m">프로세스 B</text><text x="280" y="222" font-size="12" text-anchor="middle" class="m">프로세스 B</text>
+        <text x="200" y="285" font-size="12" text-anchor="middle" class="m">한 변 200 · 경계는 재접속 없이 넘어감</text>
+      </svg>
+    </div>
+    <div class="card">
+      <h3>존 이동(핸드오프)</h3>
+      <svg viewBox="0 0 420 300" role="img" aria-label="존 이동 순서도">
+        <text x="70" y="24" font-size="13" text-anchor="middle" font-weight="700">존 1</text>
+        <text x="210" y="24" font-size="13" text-anchor="middle" font-weight="700">World</text>
+        <text x="350" y="24" font-size="13" text-anchor="middle" font-weight="700">존 3</text>
+        <line x1="70" y1="32" x2="70" y2="280" stroke="#8c959f" stroke-dasharray="3 4"/>
+        <line x1="210" y1="32" x2="210" y2="280" stroke="#8c959f" stroke-dasharray="3 4"/>
+        <line x1="350" y1="32" x2="350" y2="280" stroke="#8c959f" stroke-dasharray="3 4"/>
+        <path class="ln" d="M70,70 L208,70"/><text x="140" y="62" font-size="11.5" text-anchor="middle">① 경계 넘음 (상태 포함)</text>
+        <path class="ln" d="M210,120 L348,120"/><text x="280" y="112" font-size="11.5" text-anchor="middle">② 입장 W2ZEnterZone</text>
+        <path class="ln" d="M210,170 L72,170"/><text x="140" y="162" font-size="11.5" text-anchor="middle">③ 퇴장 W2ZLeaveZone</text>
+        <path class="ln" d="M70,220 L208,220"/><text x="140" y="212" font-size="11.5" text-anchor="middle">④ 변경 다 보냄 → 끝</text>
+        <text x="210" y="262" font-size="11.5" text-anchor="middle" class="m">클라이언트는 새 zoneId 만 받음</text>
+      </svg>
+    </div>
+  </div>
+
+  <h2>락을 줄이는 세 가지 방법</h2>
+  <p class="one">"락을 없앤다"가 아니라 데이터마다 누가 만지는지 세어서 셋 중 하나를 고릅니다.</p>
+  <svg viewBox="0 0 960 170" role="img" aria-label="레인 어피니티, 스냅샷 전달, 명시적 락">
+    <rect class="k1" x="10" y="10" width="300" height="150" rx="10"/>
+    <text x="160" y="40" font-size="15" text-anchor="middle" font-weight="700">① 레인 어피니티</text>
+    <text x="160" y="66" font-size="12.5" text-anchor="middle">주인이 분명한 데이터</text>
+    <text x="160" y="88" font-size="12.5" text-anchor="middle">같은 주인 = 같은 스레드 → 락 없음</text>
+    <text x="160" y="130" font-size="12" text-anchor="middle" class="m">지갑·가방, 세션 소켓 상태</text>
+    <rect class="k3" x="330" y="10" width="300" height="150" rx="10"/>
+    <text x="480" y="40" font-size="15" text-anchor="middle" font-weight="700">② 스냅샷 전달</text>
+    <text x="480" y="66" font-size="12.5" text-anchor="middle">다른 레인이 읽어야 하는 것</text>
+    <text x="480" y="88" font-size="12.5" text-anchor="middle">값을 찍어 넘김 → 공유 안 함</text>
+    <text x="480" y="130" font-size="12" text-anchor="middle" class="m">틱 유닛 목록, 옆 존 고스트</text>
+    <rect class="k4" x="650" y="10" width="300" height="150" rx="10"/>
+    <text x="800" y="40" font-size="15" text-anchor="middle" font-weight="700">③ 명시적 락 RwLocked</text>
+    <text x="800" y="66" font-size="12.5" text-anchor="middle">주인을 가로질러 읽는 자리</text>
+    <text x="800" y="88" font-size="12.5" text-anchor="middle">값 + shared_mutex 묶음, 칸마다 하나</text>
+    <text x="800" y="130" font-size="12" text-anchor="middle" class="m">이동·전투 컴포넌트, 접속자 표</text>
+  </svg>
+
+  <h2>로그인 한 번의 흐름</h2>
+  <p class="one">로그인 전 주인은 클라이언트 세션 id, 확정 순간부터 playerId 입니다. DB 는 World 만 압니다.</p>
+  <svg viewBox="0 0 960 330" role="img" aria-label="로그인 순서도">
+    <text x="70" y="24" font-size="13" text-anchor="middle" font-weight="700">Client</text>
+    <text x="250" y="24" font-size="13" text-anchor="middle" font-weight="700">Gateway</text>
+    <text x="480" y="24" font-size="13" text-anchor="middle" font-weight="700">World</text>
+    <text x="700" y="24" font-size="13" text-anchor="middle" font-weight="700">DB</text>
+    <text x="890" y="24" font-size="13" text-anchor="middle" font-weight="700">Zone</text>
+    <line x1="70" y1="32" x2="70" y2="320" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="250" y1="32" x2="250" y2="320" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="480" y1="32" x2="480" y2="320" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="700" y1="32" x2="700" y2="320" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="890" y1="32" x2="890" y2="320" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <path class="ln" d="M70,60 L248,60"/><text x="160" y="53" font-size="12" text-anchor="middle">① C2WLogin</text>
+    <path class="ln" d="M250,90 L478,90"/><text x="365" y="83" font-size="12" text-anchor="middle">② G2WRelay 봉투</text>
+    <rect class="k1" x="372" y="100" width="216" height="26" rx="5"/><text x="480" y="118" font-size="11.5" text-anchor="middle">주인 = clientSessionId 레인</text>
+    <path class="ln" d="M480,150 L698,150"/><text x="590" y="143" font-size="12" text-anchor="middle">③ usp_players_load</text>
+    <path class="ln" d="M700,185 L482,185"/><text x="590" y="178" font-size="11.5" text-anchor="middle">④ 계정·우편·재화·가방·레벨</text>
+    <rect class="k3" x="372" y="195" width="216" height="26" rx="5"/><text x="480" y="213" font-size="11.5" text-anchor="middle">캐시 · 주인 = playerId 로 바뀜</text>
+    <path class="ln" d="M480,245 L888,245"/><text x="690" y="238" font-size="12" text-anchor="middle">⑤ W2ZEnterZone (캐시째)</text>
+    <path class="ln" d="M480,285 L72,285"/><text x="275" y="278" font-size="12" text-anchor="middle">⑥ W2CLogin (Gateway 경유)</text>
+    <text x="480" y="315" font-size="11.5" text-anchor="middle" class="m">없는 이름이면 직업 선택(307) 뒤 계정 생성 · 같은 계정 접속이 남아 있으면 306 → 0.5초 뒤 자동 재시도</text>
+  </svg>
+
+  <h2>변경이 DB 에 닿는 길</h2>
+  <p class="one">Zone 은 메모리를 먼저 바꾸고 응답합니다. DB 는 World 의 DB 레인이 트랜잭션 하나로 씁니다.</p>
+  <svg viewBox="0 0 960 170" role="img" aria-label="UnitOfWork 가 DB 에 쓰이는 경로">
+    <rect class="k3" x="10" y="40" width="190" height="90" rx="8"/><text x="105" y="66" font-size="13.5" text-anchor="middle" font-weight="700">Zone BASIC</text><text x="105" y="88" font-size="12" text-anchor="middle">모델 변경 + Task 기록</text><text x="105" y="108" font-size="11.5" text-anchor="middle" class="m">클라이언트에 바로 결과</text>
+    <path class="ln" d="M200,85 L260,85"/><text x="230" y="76" font-size="10.5" text-anchor="middle" class="m">Stream</text>
+    <rect class="k2" x="260" y="40" width="210" height="90" rx="8"/><text x="365" y="66" font-size="13.5" text-anchor="middle" font-weight="700">World 사람 레인</text><text x="365" y="88" font-size="12" text-anchor="middle">Task 검증 → 캐시 반영</text><text x="365" y="108" font-size="11.5" text-anchor="middle" class="m">검증 거절 = 버그 신호(Error)</text>
+    <path class="ln" d="M470,85 L530,85"/>
+    <rect class="k4" x="530" y="40" width="220" height="90" rx="8"/><text x="640" y="66" font-size="13.5" text-anchor="middle" font-weight="700">World DB 레인 (playerId)</text><text x="640" y="88" font-size="12" text-anchor="middle">SP 묶음 = 트랜잭션 하나</text><text x="640" y="108" font-size="11.5" text-anchor="middle" class="m">끊김·교착·타임아웃 3회 재시도</text>
+    <path class="ln" d="M750,85 L810,85"/>
+    <rect class="b" x="810" y="55" width="140" height="60" rx="8"/><text x="880" y="90" font-size="13" text-anchor="middle">SQL Server</text>
+    <text x="10" y="160" font-size="12" class="m">같은 사람의 저장은 같은 DB 레인이라 순서가 지켜진다. id 는 응답 전에 필요해서 DB 가 아니라 서버가 만든다(RUID).</text>
+  </svg>
+
+  <div class="pair">
+    <div class="card">
+      <h3>RUID: 서버가 정하는 id</h3>
+      <svg viewBox="0 0 440 150" role="img" aria-label="RUID 비트 배치">
+        <rect class="k1" x="10" y="30" width="230" height="44"/><text x="125" y="57" font-size="12.5" text-anchor="middle">시각 41비트 (ms)</text>
+        <rect class="k2" x="240" y="30" width="90" height="44"/><text x="285" y="57" font-size="12.5" text-anchor="middle">노드 10</text>
+        <rect class="k3" x="330" y="30" width="100" height="44"/><text x="380" y="57" font-size="12.5" text-anchor="middle">시퀀스 12</text>
+        <text x="220" y="100" font-size="12" text-anchor="middle">전역 유일 + 시간순으로 늘어남</text>
+        <text x="220" y="122" font-size="11.5" text-anchor="middle" class="m">클러스터 인덱스 단편화 0.43% (측정)</text>
+      </svg>
+    </div>
+    <div class="card">
+      <h3>채널: 몰린 존을 나누기</h3>
+      <svg viewBox="0 0 440 150" role="img" aria-label="채널 고르기">
+        <rect class="k2" x="10" y="45" width="130" height="60" rx="8"/><text x="75" y="72" font-size="12.5" text-anchor="middle" font-weight="700">World</text><text x="75" y="92" font-size="11" text-anchor="middle" class="m">ZoneRegistry</text>
+        <rect class="k3" x="230" y="10" width="200" height="38" rx="6"/><text x="330" y="34" font-size="12" text-anchor="middle">존 1 · 채널 1 (정원 차면)</text>
+        <rect class="k3" x="230" y="58" width="200" height="38" rx="6"/><text x="330" y="82" font-size="12" text-anchor="middle">존 1 · 채널 2 (가장 한산)</text>
+        <rect class="k3" x="230" y="106" width="200" height="38" rx="6"/><text x="330" y="130" font-size="12" text-anchor="middle">존 1 · 채널 3</text>
+        <path class="dash" d="M140,65 L230,30"/><path class="lng" d="M140,75 L230,77"/>
+      </svg>
+      <p class="note">입장은 1채널 우선, 존 이동은 지금 채널 우선. 클라이언트는 채널을 모릅니다.</p>
+    </div>
+  </div>
+
+  <h2>접속 유지(KeepAlive): 판단은 World, 끊기는 Gateway</h2>
+  <svg viewBox="0 0 960 190" role="img" aria-label="KeepAlive 흐름">
+    <rect class="b" x="10" y="60" width="140" height="60" rx="8"/><text x="80" y="86" font-size="13" text-anchor="middle" font-weight="700">Client</text><text x="80" y="106" font-size="11" text-anchor="middle" class="m">ping 로비 3초 · 존 5초</text>
+    <path class="ln" d="M150,90 L210,90"/>
+    <rect class="k1" x="210" y="60" width="150" height="60" rx="8"/><text x="285" y="86" font-size="13" text-anchor="middle" font-weight="700">Gateway</text><text x="285" y="106" font-size="11" text-anchor="middle" class="m">첫 패킷 5초만 직접 봄</text>
+    <path class="ln" d="M360,90 L420,90"/>
+    <rect class="k2" x="420" y="30" width="270" height="120" rx="8"/><text x="555" y="56" font-size="13" text-anchor="middle" font-weight="700">World</text>
+    <text x="555" y="80" font-size="12" text-anchor="middle">패킷마다 마지막 수신 시각 갱신</text>
+    <text x="555" y="102" font-size="12" text-anchor="middle">TIMER 1초마다 훑기 → 13초 조용하면</text>
+    <text x="555" y="124" font-size="12" text-anchor="middle">그 사람 레인에서 다시 확인 후 끊기 지시</text>
+    <path class="lnb" d="M690,90 L760,90"/><text x="725" y="80" font-size="10.5" text-anchor="middle" class="tb">W2GDisconnect</text>
+    <rect class="bad" x="760" y="60" width="190" height="60" rx="8"/><text x="855" y="86" font-size="12.5" text-anchor="middle">Gateway 가 소켓만 닫음</text><text x="855" y="106" font-size="11" text-anchor="middle" class="m">→ 평소 퇴장 길 그대로</text>
+    <text x="10" y="180" font-size="12" class="m">정리 경로를 새로 만들지 않는다. 마지막 그물은 TCP keepalive(60초 뒤 5초 간격).</text>
+  </svg>
+</section>
+
+<!-- ============================== 스레드 구조 ============================== -->
+<section class="tab" id="thread">
+  <h2>모든 일에는 주인(ownerId)이 있다</h2>
+  <p class="one">같은 주인의 메시지는 항상 같은 레인(스레드 하나 + 큐 하나)으로 갑니다. 그래서 한 사람의 상태에는 락이 필요 없고 순서도 지켜집니다.</p>
+  <svg viewBox="0 0 960 250" role="img" aria-label="ownerId 해시로 레인 고르기">
+    <rect class="k1" x="10" y="20" width="170" height="40" rx="8"/><text x="95" y="45" font-size="13" text-anchor="middle">플레이어 A 패킷 1</text>
+    <rect class="k1" x="10" y="70" width="170" height="40" rx="8"/><text x="95" y="95" font-size="13" text-anchor="middle">플레이어 A 패킷 2</text>
+    <rect class="k2" x="10" y="130" width="170" height="40" rx="8"/><text x="95" y="155" font-size="13" text-anchor="middle">플레이어 B 패킷</text>
+    <rect class="k3" x="10" y="190" width="170" height="40" rx="8"/><text x="95" y="215" font-size="13" text-anchor="middle">존 1 틱</text>
+    <rect class="b" x="260" y="85" width="200" height="80" rx="10"/>
+    <text x="360" y="118" font-size="14" text-anchor="middle" font-weight="700">hash(ownerId) % N</text>
+    <text x="360" y="142" font-size="12" text-anchor="middle" class="m">LaneIndexOf</text>
+    <path class="ln" d="M180,40 L260,110"/><path class="ln" d="M180,90 L260,118"/><path class="ln" d="M180,150 L260,135"/><path class="ln" d="M180,210 L260,150"/>
+    <rect class="k1" x="560" y="20" width="380" height="55" rx="8"/><text x="580" y="45" font-size="13" font-weight="700">레인 0</text><text x="580" y="65" font-size="12" class="m">스레드 1 + 큐 1: [A1] [A2] ← 순서 그대로</text>
+    <rect class="k2" x="560" y="95" width="380" height="55" rx="8"/><text x="580" y="120" font-size="13" font-weight="700">레인 1</text><text x="580" y="140" font-size="12" class="m">[B]</text>
+    <rect class="k3" x="560" y="170" width="380" height="55" rx="8"/><text x="580" y="195" font-size="13" font-weight="700">레인 2</text><text x="580" y="215" font-size="12" class="m">[존 1 틱]</text>
+    <path class="ln" d="M460,110 L558,48"/><path class="ln" d="M460,125 L558,122"/><path class="ln" d="M460,140 L558,197"/>
+  </svg>
+  <p class="note">주인: 로그인 전 = 클라이언트 세션 id, 로그인 뒤 = playerId, 존 틱·통지 = 존 번호, 서버 링크 = 링크 세션 id.</p>
+
+  <h2>Zone 안의 레인 다섯 개</h2>
+  <p class="one">요청 → 확정 → 발송이 서로 다른 레인이라 느린 발송이 패킷 처리를 막지 않습니다.</p>
+  <svg viewBox="0 0 960 260" role="img" aria-label="Zone 레인 파이프라인">
+    <rect class="b" x="10" y="90" width="110" height="60" rx="8"/><text x="65" y="117" font-size="14" text-anchor="middle" font-weight="700">I/O 2</text><text x="65" y="137" font-size="11.5" text-anchor="middle" class="m">받기</text>
+    <path class="ln" d="M120,120 L150,120"/>
+    <rect class="k1" x="150" y="90" width="120" height="60" rx="8"/><text x="210" y="117" font-size="14" text-anchor="middle" font-weight="700">LB 2</text><text x="210" y="137" font-size="11.5" text-anchor="middle" class="m">봉투 보고 분배</text>
+    <path class="ln" d="M270,120 L300,120"/>
+    <rect class="k2" x="300" y="90" width="150" height="60" rx="8"/><text x="375" y="117" font-size="14" text-anchor="middle" font-weight="700">BASIC 8</text><text x="375" y="137" font-size="11.5" text-anchor="middle" class="m">요청 검사·기록 (사람별)</text>
+    <path class="ln" d="M450,120 L480,120"/>
+    <rect class="k3" x="480" y="70" width="190" height="100" rx="8"/><text x="575" y="97" font-size="14" text-anchor="middle" font-weight="700">TICK 존당 1</text>
+    <text x="575" y="118" font-size="11.5" text-anchor="middle" class="m">50ms 마다 위치 확정·전투 판정</text>
+    <rect class="good" x="500" y="130" width="150" height="30" rx="6"/><text x="575" y="150" font-size="11.5" text-anchor="middle">+ WorkerPool 4 (유닛 병렬)</text>
+    <path class="ln" d="M670,120 L700,120"/>
+    <rect class="k4" x="700" y="90" width="140" height="60" rx="8"/><text x="770" y="117" font-size="14" text-anchor="middle" font-weight="700">BROADCAST 4</text><text x="770" y="137" font-size="11.5" text-anchor="middle" class="m">틱 끝 통지 묶어 보냄</text>
+    <path class="ln" d="M840,120 L870,120"/>
+    <rect class="b" x="870" y="90" width="80" height="60" rx="8"/><text x="910" y="125" font-size="13" text-anchor="middle">World</text>
+    <rect class="b" x="480" y="200" width="190" height="45" rx="8"/><text x="575" y="228" font-size="13" text-anchor="middle">TIMER 1 (만료·주기 일)</text>
+    <path class="dash" d="M575,200 L575,172"/>
+    <text x="10" y="40" font-size="13" class="m">이동은 입력마다 보내지 않는다: BASIC 은 검사·기록만, TICK 이 확정한 위치만 틱 끝에 받는 사람마다 한 통.</text>
+  </svg>
+
+  <h2>네트워크: I/O 스레드마다 완료 포트 하나</h2>
+  <p class="one">레인과 같은 원칙을 소켓에도: 세션은 워커 하나에 묶여, 그 세션의 완료는 늘 같은 스레드에서 돕니다.</p>
+  <div class="pair">
+    <div class="card">
+      <h3>세션 어피니티</h3>
+      <svg viewBox="0 0 440 230" role="img" aria-label="워커마다 완료 포트">
+        <rect class="k1" x="10" y="20" width="190" height="90" rx="8"/><text x="105" y="46" font-size="13" text-anchor="middle" font-weight="700">IoWorker 0</text><text x="105" y="68" font-size="12" text-anchor="middle">완료 포트 0 + 스레드</text><text x="105" y="92" font-size="12" text-anchor="middle" class="m">세션 1, 3, 5 …</text>
+        <rect class="k2" x="10" y="125" width="190" height="90" rx="8"/><text x="105" y="151" font-size="13" text-anchor="middle" font-weight="700">IoWorker 1</text><text x="105" y="173" font-size="12" text-anchor="middle">완료 포트 1 + 스레드</text><text x="105" y="197" font-size="12" text-anchor="middle" class="m">세션 2, 4, 6 …</text>
+        <rect class="b" x="260" y="80" width="170" height="70" rx="8"/><text x="345" y="108" font-size="12.5" text-anchor="middle">새 세션</text><text x="345" y="128" font-size="12" text-anchor="middle" class="m">라운드로빈으로 배정</text>
+        <path class="ln" d="M260,105 L202,70"/><path class="ln" d="M260,125 L202,165"/>
+      </svg>
+      <p class="note">대가: 바쁜 세션이 한 워커에 몰려도 다른 워커가 나눠 받지 못함.</p>
+    </div>
+    <div class="card">
+      <h3>송신: 적재는 누구나, 송신은 워커</h3>
+      <svg viewBox="0 0 440 230" role="img" aria-label="송신 묶기">
+        <rect class="b" x="10" y="20" width="120" height="34" rx="6"/><text x="70" y="42" font-size="12" text-anchor="middle">BASIC 스레드</text>
+        <rect class="b" x="10" y="64" width="120" height="34" rx="6"/><text x="70" y="86" font-size="12" text-anchor="middle">TICK 스레드</text>
+        <rect class="b" x="10" y="108" width="120" height="34" rx="6"/><text x="70" y="130" font-size="12" text-anchor="middle">BROADCAST</text>
+        <rect class="k4" x="170" y="40" width="130" height="90" rx="8"/><text x="235" y="70" font-size="12.5" text-anchor="middle" font-weight="700">_pending</text><text x="235" y="92" font-size="11.5" text-anchor="middle" class="m">잠금 안에서</text><text x="235" y="110" font-size="11.5" text-anchor="middle" class="m">이어 붙이기만</text>
+        <path class="ln" d="M130,37 L170,70"/><path class="ln" d="M130,81 L170,85"/><path class="ln" d="M130,125 L170,100"/>
+        <rect class="k1" x="330" y="50" width="100" height="70" rx="8"/><text x="380" y="80" font-size="12.5" text-anchor="middle" font-weight="700">워커</text><text x="380" y="100" font-size="11.5" text-anchor="middle" class="m">WSASend 1번</text>
+        <path class="lng" d="M300,85 L330,85"/>
+        <text x="220" y="180" font-size="12" text-anchor="middle" class="m">완료가 오면 그사이 쌓인 것을 또 한 번에.</text>
+        <text x="220" y="200" font-size="12" text-anchor="middle" class="m">전: 프레임마다 Post + WSASend → 큐 1,300만 적체</text>
+      </svg>
+    </div>
+  </div>
+
+  <h2>유닛 = 컴포넌트 칸 배열, 칸마다 잠금</h2>
+  <p class="one">유닛 전체 잠금이 없습니다. 이동을 읽는 동안 전투 칸은 다른 스레드가 쓸 수 있습니다.</p>
+  <svg viewBox="0 0 960 190" role="img" aria-label="유닛 컴포넌트 칸">
+    <rect class="b" x="10" y="20" width="940" height="150" rx="10"/>
+    <text x="30" y="48" font-size="15" font-weight="700">Unit (몬스터 하나)</text>
+    <rect class="k1" x="30" y="65" width="280" height="85" rx="8"/><text x="170" y="92" font-size="14" text-anchor="middle" font-weight="700">MoveComponent</text><text x="170" y="114" font-size="12" text-anchor="middle">RwLocked&lt;위치·속도&gt;</text><text x="170" y="134" font-size="11.5" text-anchor="middle" class="m">칸 0</text>
+    <rect class="k2" x="330" y="65" width="280" height="85" rx="8"/><text x="470" y="92" font-size="14" text-anchor="middle" font-weight="700">CombatComponent</text><text x="470" y="114" font-size="12" text-anchor="middle">RwLocked&lt;HP·쿨다운&gt;</text><text x="470" y="134" font-size="11.5" text-anchor="middle" class="m">칸 1</text>
+    <rect class="k3" x="630" y="65" width="300" height="85" rx="8"/><text x="780" y="92" font-size="14" text-anchor="middle" font-weight="700">MonsterAiComponent</text><text x="780" y="114" font-size="12" text-anchor="middle">행동 트리 상태</text><text x="780" y="134" font-size="11.5" text-anchor="middle" class="m">칸 2 (몬스터만)</text>
+  </svg>
+  <pre>// 잠금은 한 줄이 기본: 식이 끝나면 풀린다. 같은 시점 값 여러 개는 "묶어 읽기" 함수 하나로.
+const auto hp = owner.Get&lt;CombatComponent&gt;()-&gt;GetHpView();   // 잠금 1번, {hp, maxHp}
+// 금지: a-&gt;F(b-&gt;G())  — 한 식에 다른 객체 잠금 두 개 = 교착 패턴 (QA 검사기가 찾음)</pre>
+  <a class="more" href="rwlock-read-deadlock.html">자세히: 읽기 잠금만으로 생기는 교착 →</a>
+
+  <h2>World 안의 레인: 두 단계로 주인 찾기</h2>
+  <p class="one">Gateway 링크에서 온 패킷은 먼저 링크 레인에서 순서대로 받고, 봉투 앞의 세션·playerId 로 사람 레인에 넘깁니다.</p>
+  <svg viewBox="0 0 960 220" role="img" aria-label="World 레인 흐름">
+    <rect class="b" x="10" y="80" width="110" height="60" rx="8"/><text x="65" y="107" font-size="13.5" text-anchor="middle" font-weight="700">I/O 2</text><text x="65" y="127" font-size="11" text-anchor="middle" class="m">받기</text>
+    <path class="ln" d="M120,110 L160,110"/>
+    <rect class="k1" x="160" y="70" width="190" height="80" rx="8"/><text x="255" y="98" font-size="13.5" text-anchor="middle" font-weight="700">링크 레인</text><text x="255" y="118" font-size="11.5" text-anchor="middle">주인 = Gateway·Zone 링크</text><text x="255" y="136" font-size="11" text-anchor="middle" class="m">접속 목록 · 묶음 중계</text>
+    <path class="ln" d="M350,110 L400,110"/>
+    <rect class="k2" x="400" y="60" width="220" height="100" rx="8"/><text x="510" y="88" font-size="13.5" text-anchor="middle" font-weight="700">사람 레인 BASIC 8</text><text x="510" y="110" font-size="11.5" text-anchor="middle">로그인 전 sessionId · 뒤 playerId</text><text x="510" y="130" font-size="11" text-anchor="middle" class="m">로그인 · 존 배정 · 캐시 반영</text>
+    <path class="ln" d="M620,110 L670,110"/>
+    <rect class="k4" x="670" y="70" width="170" height="80" rx="8"/><text x="755" y="98" font-size="13.5" text-anchor="middle" font-weight="700">DB 레인 4</text><text x="755" y="118" font-size="11.5" text-anchor="middle">주인 = playerId</text><text x="755" y="136" font-size="11" text-anchor="middle" class="m">같은 계정끼리 줄 섬</text>
+    <path class="ln" d="M840,110 L880,110"/><rect class="b" x="880" y="90" width="70" height="40" rx="6"/><text x="915" y="115" font-size="12" text-anchor="middle">DB</text>
+    <rect class="b" x="400" y="175" width="220" height="38" rx="6"/><text x="510" y="199" font-size="12" text-anchor="middle">TIMER 1 (KeepAlive 훑기)</text>
+    <path class="dash" d="M510,175 L510,162"/>
+    <text x="10" y="40" font-size="12" class="m">링크 레인을 먼저 거치는 이유: 같은 Gateway 에서 온 패킷의 도착 순서를 유지한 채 주인을 고르려고.</text>
+  </svg>
+
+  <h2>존 틱 한 번 (50ms)</h2>
+  <p class="one">순서가 곧 규칙입니다. 병렬은 유닛 틱 한 단계뿐이고 나머지는 TICK 스레드 하나라 잠금이 필요 없습니다.</p>
+  <svg viewBox="0 0 960 200" role="img" aria-label="존 틱 단계">
+    <rect class="good" x="10" y="40" width="150" height="80" rx="8"/><text x="85" y="66" font-size="13" text-anchor="middle" font-weight="700">① 유닛 틱</text><text x="85" y="86" font-size="11.5" text-anchor="middle">WorkerPool 병렬</text><text x="85" y="104" font-size="11" text-anchor="middle" class="m">이동·AI·공격 요청</text>
+    <path class="ln" d="M160,80 L180,80"/>
+    <rect class="k2" x="180" y="40" width="150" height="80" rx="8"/><text x="255" y="66" font-size="13" text-anchor="middle" font-weight="700">② 전투 판정</text><text x="255" y="86" font-size="11.5" text-anchor="middle">Resolve: HP 깎기</text><text x="255" y="104" font-size="11" text-anchor="middle" class="m">경계 너머 타격 포함</text>
+    <path class="ln" d="M330,80 L350,80"/>
+    <rect class="k4" x="350" y="40" width="140" height="80" rx="8"/><text x="420" y="66" font-size="13" text-anchor="middle" font-weight="700">③ 스폰·룻</text><text x="420" y="86" font-size="11.5" text-anchor="middle">죽음·부활·치우기</text>
+    <path class="ln" d="M490,80 L510,80"/>
+    <rect class="k1" x="510" y="40" width="140" height="80" rx="8"/><text x="580" y="66" font-size="13" text-anchor="middle" font-weight="700">④ 목록 확정</text><text x="580" y="86" font-size="11.5" text-anchor="middle">편입 → 파괴</text><text x="580" y="104" font-size="11" text-anchor="middle" class="m">순회가 끝난 뒤에만</text>
+    <path class="ln" d="M650,80 L670,80"/>
+    <rect class="k3" x="670" y="40" width="140" height="80" rx="8"/><text x="740" y="66" font-size="13" text-anchor="middle" font-weight="700">⑤ 시야 갱신</text><text x="740" y="86" font-size="11.5" text-anchor="middle">UpdateAoi</text><text x="740" y="104" font-size="11" text-anchor="middle" class="m">통지 → BROADCAST</text>
+    <path class="ln" d="M810,80 L830,80"/>
+    <rect class="b" x="830" y="40" width="120" height="80" rx="8"/><text x="890" y="66" font-size="13" text-anchor="middle" font-weight="700">⑥ 고스트</text><text x="890" y="86" font-size="11.5" text-anchor="middle">띠 안 유닛</text><text x="890" y="104" font-size="11" text-anchor="middle" class="m">→ World</text>
+    <text x="10" y="155" font-size="12" class="m">②가 ① 뒤 한 스레드라 HP 를 쓰는 곳이 하나. ④가 ① 뒤라 병렬 순회 중 목록이 바뀌지 않는다(raw 포인터 안전).</text>
+    <text x="10" y="177" font-size="12" class="m">⑤가 ④ 뒤라 위치가 이번 틱 값으로 확정된 뒤 시야를 맞춘다. 격자를 바꾸는 곳은 ⑤ 하나.</text>
+  </svg>
+
+  <div class="pair">
+    <div class="card">
+      <h3>WorkerPool: fork-join</h3>
+      <svg viewBox="0 0 440 230" role="img" aria-label="워커 풀 조각 나누기">
+        <rect class="k3" x="10" y="15" width="420" height="36" rx="6"/><text x="220" y="38" font-size="12" text-anchor="middle">유닛 목록을 (워커+1)×4 조각으로</text>
+        <rect class="b" x="10" y="65" width="45" height="26"/><rect class="b" x="57" y="65" width="45" height="26"/><rect class="b" x="104" y="65" width="45" height="26"/><rect class="b" x="151" y="65" width="45" height="26"/><rect class="b" x="198" y="65" width="45" height="26"/><rect class="b" x="245" y="65" width="45" height="26"/><rect class="b" x="292" y="65" width="45" height="26"/><rect class="b" x="339" y="65" width="45" height="26"/><rect class="b" x="386" y="65" width="44" height="26"/>
+        <text x="220" y="112" font-size="11.5" text-anchor="middle" class="m">원자 카운터 next++ 로 다음 조각을 가져감</text>
+        <rect class="k1" x="10" y="130" width="95" height="40" rx="6"/><text x="57" y="155" font-size="11.5" text-anchor="middle">TICK (부른 쪽)</text>
+        <rect class="b" x="115" y="130" width="72" height="40" rx="6"/><text x="151" y="155" font-size="11.5" text-anchor="middle">워커 1</text>
+        <rect class="b" x="195" y="130" width="72" height="40" rx="6"/><text x="231" y="155" font-size="11.5" text-anchor="middle">워커 2</text>
+        <rect class="b" x="275" y="130" width="72" height="40" rx="6"/><text x="311" y="155" font-size="11.5" text-anchor="middle">워커 3</text>
+        <rect class="b" x="355" y="130" width="75" height="40" rx="6"/><text x="392" y="155" font-size="11.5" text-anchor="middle">워커 4</text>
+        <text x="220" y="200" font-size="11.5" text-anchor="middle" class="m">다 끝나야 돌아옴 · 일 없으면 잠듦(spin 없음)</text>
+        <text x="220" y="218" font-size="11.5" text-anchor="middle" class="m">존 두 개의 TICK 이 풀 하나를 같이 씀</text>
+      </svg>
+    </div>
+    <div class="card">
+      <h3>플레이어 모델 칸: 필요한 곳만 잠금</h3>
+      <svg viewBox="0 0 440 230" role="img" aria-label="플레이어 모델 칸">
+        <rect class="b" x="10" y="10" width="420" height="160" rx="8"/><text x="25" y="32" font-size="13" font-weight="700">Player</text>
+        <rect class="k4" x="25" y="45" width="190" height="55" rx="6"/><text x="120" y="68" font-size="12" text-anchor="middle" font-weight="700">우편함 (kLocked)</text><text x="120" y="88" font-size="11" text-anchor="middle">RwLocked · BASIC + TICK</text>
+        <rect class="k1" x="225" y="45" width="190" height="55" rx="6"/><text x="320" y="68" font-size="12" text-anchor="middle" font-weight="700">지갑</text><text x="320" y="88" font-size="11" text-anchor="middle" class="m">잠금 없음 · BASIC 전용</text>
+        <rect class="k1" x="25" y="108" width="190" height="52" rx="6"/><text x="120" y="130" font-size="12" text-anchor="middle" font-weight="700">가방</text><text x="120" y="149" font-size="11" text-anchor="middle" class="m">잠금 없음 · BASIC 전용</text>
+        <rect class="k1" x="225" y="108" width="190" height="52" rx="6"/><text x="320" y="130" font-size="12" text-anchor="middle" font-weight="700">레벨</text><text x="320" y="149" font-size="11" text-anchor="middle" class="m">잠금 없음 · BASIC 전용</text>
+        <text x="220" y="196" font-size="11.5" text-anchor="middle" class="m">다른 레인이 만지게 되면 kLocked 한 줄 →</text>
+        <text x="220" y="214" font-size="11.5" text-anchor="middle" class="m">호출부가 컴파일 오류로 다 드러남</text>
+      </svg>
+    </div>
+  </div>
+
+  <h2>종료 순서: 일 주는 쪽부터 멈춘다</h2>
+  <svg viewBox="0 0 960 130" role="img" aria-label="종료 순서">
+    <rect class="k4" x="10" y="30" width="200" height="60" rx="8"/><text x="110" y="56" font-size="13" text-anchor="middle" font-weight="700">① 일 주는 쪽</text><text x="110" y="76" font-size="11" text-anchor="middle" class="m">타이머·지표 멈춤</text>
+    <path class="ln" d="M210,60 L250,60"/>
+    <rect class="k2" x="250" y="30" width="220" height="60" rx="8"/><text x="360" y="56" font-size="13" text-anchor="middle" font-weight="700">② 레인 큐 소진</text><text x="360" y="76" font-size="11" text-anchor="middle" class="m">Basic → Db 순, 밀린 저장 마저</text>
+    <path class="ln" d="M470,60 L510,60"/>
+    <rect class="k1" x="510" y="30" width="200" height="60" rx="8"/><text x="610" y="56" font-size="13" text-anchor="middle" font-weight="700">③ 송신 대기</text><text x="610" y="76" font-size="11" text-anchor="middle" class="m">쌓인 프레임 다 보냄</text>
+    <path class="ln" d="M710,60 L750,60"/>
+    <rect class="b" x="750" y="30" width="200" height="60" rx="8"/><text x="850" y="56" font-size="13" text-anchor="middle" font-weight="700">④ 네트워크</text><text x="850" y="76" font-size="11" text-anchor="middle" class="m">마지막에 닫기</text>
+    <text x="10" y="118" font-size="12" class="m">레인 Stop 은 남은 일을 다 하고 끝나므로, 일을 넣는 쪽이 먼저 서야 마지막 변경이 사라지지 않는다.</text>
+  </svg>
+</section>
+
+<!-- ============================== 패킷 ============================== -->
+<section class="tab" id="packet">
+  <h2>프레임 = 헤더 6바이트 + 본문</h2>
+  <svg viewBox="0 0 960 120" role="img" aria-label="프레임 바이트">
+    <rect class="k1" x="10" y="30" width="200" height="50"/><text x="110" y="60" font-size="13" text-anchor="middle">bodySize u32</text>
+    <rect class="k2" x="210" y="30" width="120" height="50"/><text x="270" y="60" font-size="13" text-anchor="middle">id u16</text>
+    <rect class="b" x="330" y="30" width="620" height="50"/><text x="640" y="60" font-size="13" text-anchor="middle">본문 (SERIALIZE_FIELDS 순서대로, LE, 문자열·목록은 u16 길이)</text>
+    <text x="10" y="106" font-size="12" class="m">본문 상한: 클라이언트 → Gateway 64KB, 그 밖 1MB. 받기는 헤더만 보고 넘으면 끊고, 보내기는 넘으면 버리고 Error 로그.</text>
+  </svg>
+
+  <h2>서버 사이: 봉투에 싣고, 중계는 풀지 않는다</h2>
+  <p class="one">봉투 맨 앞만 읽고 주인 레인을 고릅니다. 안쪽 패킷은 길이 없이 "남은 전부"라 복사·해석 없이 넘깁니다.</p>
+  <svg viewBox="0 0 960 230" role="img" aria-label="링크별 봉투">
+    <text x="10" y="26" font-size="13" font-weight="700">Client → Gateway → World : G2WRelay</text>
+    <rect class="k1" x="10" y="38" width="220" height="40"/><text x="120" y="63" font-size="12.5" text-anchor="middle">clientSessionId u64</text>
+    <rect class="k2" x="230" y="38" width="130" height="40"/><text x="295" y="63" font-size="12.5" text-anchor="middle">innerId u16</text>
+    <rect class="b" x="360" y="38" width="590" height="40"/><text x="655" y="63" font-size="12.5" text-anchor="middle">클라이언트가 보낸 본문 그대로 (10바이트 봉투)</text>
+    <text x="10" y="112" font-size="13" font-weight="700">World ↔ Zone : W2ZPlayerStream / Z2WPlayerStream</text>
+    <rect class="k3" x="10" y="124" width="160" height="40"/><text x="90" y="149" font-size="12.5" text-anchor="middle">playerId i64</text>
+    <rect class="k1" x="170" y="124" width="200" height="40"/><text x="270" y="149" font-size="12.5" text-anchor="middle">clientSessionId u64</text>
+    <rect class="k2" x="370" y="124" width="120" height="40"/><text x="430" y="149" font-size="12.5" text-anchor="middle">innerId u16</text>
+    <rect class="b" x="490" y="124" width="460" height="40"/><text x="720" y="149" font-size="12.5" text-anchor="middle">안쪽 패킷 (18바이트 봉투)</text>
+    <text x="10" y="200" font-size="12" class="m">안쪽 패킷 본문에는 playerId·세션을 다시 싣지 않는다. 누구 것인지는 봉투가 말한다.</text>
+  </svg>
+
+  <h2>클라이언트행 통지: Gateway 별 묶음</h2>
+  <p class="one">시야 통지는 받는 사람마다 따로가 아니라, 틱마다 Gateway 하나당 프레임 하나. World 는 앞 8바이트만 봅니다.</p>
+  <svg viewBox="0 0 960 120" role="img" aria-label="묶음 바이트">
+    <rect class="good" x="10" y="20" width="170" height="44"/><text x="95" y="47" font-size="12.5" text-anchor="middle">gatewayLinkId u64</text>
+    <rect class="k2" x="180" y="20" width="110" height="44"/><text x="235" y="47" font-size="12.5" text-anchor="middle">count u32</text>
+    <rect class="b" x="290" y="20" width="390" height="44"/><text x="485" y="47" font-size="12.5" text-anchor="middle">기록: sessionId u64 · innerId u16 · size u32 · 본문</text>
+    <rect class="b" x="680" y="20" width="160" height="44"/><text x="760" y="47" font-size="12.5" text-anchor="middle">기록 …</text>
+    <rect class="b" x="840" y="20" width="110" height="44"/><text x="895" y="47" font-size="12.5" text-anchor="middle">기록 N</text>
+    <text x="10" y="92" font-size="12" class="tg">↑ World 가 읽는 것은 여기뿐 → 나머지를 그대로 그 Gateway 로</text>
+  </svg>
+  <a class="more" href="client-bundle.html">자세히: 클라이언트행 묶음 →</a>
+
+  <h2>정의는 yml 한 곳 → C++ · C# 생성</h2>
+  <p class="one">서버(C++)와 클라이언트·봇(C#)이 같이 쓰는 enum·상수·패킷·데이터 테이블은 yml 이 원본입니다.</p>
+  <svg viewBox="0 0 960 230" role="img" aria-label="CodeGen 흐름">
+    <rect class="k4" x="10" y="70" width="210" height="90" rx="10"/><text x="115" y="100" font-size="14" text-anchor="middle" font-weight="700">Shared/Schema/*.yml</text><text x="115" y="124" font-size="12" text-anchor="middle" class="m">packet · client-zone</text><text x="115" y="142" font-size="12" text-anchor="middle" class="m">game-data · task …</text>
+    <path class="ln" d="M220,115 L290,115"/>
+    <rect class="b" x="290" y="80" width="180" height="70" rx="10"/><text x="380" y="110" font-size="14" text-anchor="middle" font-weight="700">Tools/CodeGen</text><text x="380" y="132" font-size="11.5" text-anchor="middle" class="m">검사 후 생성 (틀리면 파일:줄)</text>
+    <path class="ln" d="M470,100 L560,45"/><path class="ln" d="M470,115 L560,115"/><path class="ln" d="M470,130 L560,185"/>
+    <rect class="k1" x="560" y="20" width="390" height="50" rx="8"/><text x="755" y="50" font-size="13" text-anchor="middle">C++ Common/Gen · 구조체 + SERIALIZE_FIELDS + kPacketId</text>
+    <rect class="k2" x="560" y="90" width="390" height="50" rx="8"/><text x="755" y="120" font-size="13" text-anchor="middle">C# Net/Gen · readonly record struct + Read/Write</text>
+    <rect class="k3" x="560" y="160" width="390" height="50" rx="8"/><text x="755" y="190" font-size="13" text-anchor="middle">바이트 테스트: 두 언어가 같은 16진과 맞는지</text>
+  </svg>
+  <p class="note">규칙: 패킷은 읽고 쓰기만 한다(검사·자르기는 서버 코드). 지정 초기화로 만든다 <code>Common::W2CLogin{.errorCode = ..., .playerId = ...}</code>.</p>
+</section>
+
+<!-- ============================== 핵심 기능 ============================== -->
+<section class="tab" id="feature">
+  <div class="card">
+    <h3>시야(AOI): Near 와 Far</h3>
+    <p class="one">존을 25 단위 칸으로 나누고 5x5 를 봅니다. 가운데 3x3 은 자주, 테두리는 드물게.</p>
+    <div class="pair">
+      <svg viewBox="0 0 300 300" role="img" aria-label="5x5 시야 격자">
+        <g>
+          <rect class="k1" x="25" y="25" width="250" height="250"/>
+          <rect class="k4" x="75" y="75" width="150" height="150"/>
+          <rect class="good" x="125" y="125" width="50" height="50"/>
+          <path d="M75,25 V275 M125,25 V275 M175,25 V275 M225,25 V275 M25,75 H275 M25,125 H275 M25,175 H275 M25,225 H275" stroke="#8c959f" stroke-width="0.8"/>
+          <text x="150" y="155" font-size="13" text-anchor="middle" font-weight="700">나</text>
+          <text x="150" y="100" font-size="12" text-anchor="middle">Near 3x3</text>
+          <text x="150" y="50" font-size="12" text-anchor="middle">Far 테두리</text>
+        </g>
+      </svg>
+      <table>
+        <tr><th></th><th>Near (3x3)</th><th>Far (테두리)</th></tr>
+        <tr><td>이동</td><td>틱마다 (50ms)</td><td>4틱마다 마지막 위치만</td></tr>
+        <tr><td>전투</td><td>공격·피격 전부</td><td>죽음·부활만</td></tr>
+        <tr><td>Far→Near</td><td colspan="2">출현 통지를 다시 보내 묵은 상태를 맞춤</td></tr>
+        <tr><td>효과</td><td colspan="2">5x5 전부 틱마다 대비 받는 사람 <b>×0.57</b> (60.6 → 34.4명)</td></tr>
+      </table>
+    </div>
+    <a class="more" href="near-far.html">자세히: 시야 Near/Far →</a>
+  </div>
+
+  <div class="card">
+    <h3>고스트: 존 경계 너머 보이기</h3>
+    <p class="one">경계에서 50 안의 유닛을 틱마다 World 를 거쳐 옆 존에 복제합니다. 받는 존은 평소 시야 통지를 그대로 태웁니다.</p>
+    <svg viewBox="0 0 960 220" role="img" aria-label="고스트 복제 흐름">
+      <rect class="k3" x="10" y="20" width="360" height="180" rx="8"/><text x="190" y="46" font-size="14" text-anchor="middle" font-weight="700">존 1</text>
+      <rect class="k4" x="270" y="60" width="100" height="130"/><text x="320" y="130" font-size="12" text-anchor="middle">띠 50</text>
+      <circle cx="320" cy="100" r="10" fill="#e5534b"/><text x="320" y="82" font-size="11" text-anchor="middle">몹</text>
+      <rect class="k3" x="590" y="20" width="360" height="180" rx="8"/><text x="770" y="46" font-size="14" text-anchor="middle" font-weight="700">존 2</text>
+      <circle cx="640" cy="100" r="10" fill="none" stroke="#e5534b" stroke-width="2" stroke-dasharray="3 2"/><text x="640" y="82" font-size="11" text-anchor="middle">고스트</text>
+      <circle cx="700" cy="140" r="9" fill="#2ea043"/><text x="700" y="168" font-size="11" text-anchor="middle">존 2 플레이어가 봄</text>
+      <rect class="k2" x="420" y="70" width="120" height="70" rx="8"/><text x="480" y="100" font-size="13" text-anchor="middle" font-weight="700">World</text><text x="480" y="120" font-size="11" text-anchor="middle" class="m">옆 존만 골라 넘김</text>
+      <path class="ln" d="M370,105 L420,105"/><path class="ln" d="M540,105 L590,105"/>
+      <text x="480" y="180" font-size="12" text-anchor="middle" class="m">지연 평균 0.11ms (한 PC)</text>
+    </svg>
+    <img class="shot" src="img/zone-boundary.png" alt="존 1 과 존 2 경계에서 본 화면. [존 2] 가 붙은 것이 고스트">
+    <p class="note">실제 화면: 하늘색 세로선이 존 경계, 이름 앞 <code>[존 2]</code>가 고스트. 고스트를 때리면 판정·HP 는 원래 존이 정합니다.</p>
+    <a class="more" href="ghost.html">자세히: 고스트 →</a> · <a class="more" href="zone-boundary-combat-flow.html">경계 너머 전투 흐름 →</a>
+  </div>
+
+  <div class="card">
+    <h3>전투: 두 단계 (요청 → 판정)</h3>
+    <svg viewBox="0 0 960 150" role="img" aria-label="전투 두 단계">
+      <rect class="k2" x="10" y="30" width="330" height="90" rx="8"/><text x="175" y="58" font-size="14" text-anchor="middle" font-weight="700">1단계 Request (공격자 레인)</text><text x="175" y="84" font-size="12" text-anchor="middle">생존 → 대상 → 사거리 → 쿨다운</text><text x="175" y="104" font-size="12" text-anchor="middle" class="m">통과하면 PendingHit 큐에</text>
+      <path class="ln" d="M340,75 L420,75"/>
+      <rect class="k3" x="420" y="30" width="330" height="90" rx="8"/><text x="585" y="58" font-size="14" text-anchor="middle" font-weight="700">2단계 Resolve (존 틱, 한 스레드)</text><text x="585" y="84" font-size="12" text-anchor="middle">대상을 다시 찾아 HP 깎기</text><text x="585" y="104" font-size="12" text-anchor="middle" class="m">HP 를 쓰는 곳이 한 곳 = 동시 처리 걱정 없음</text>
+      <path class="ln" d="M750,75 L810,75"/>
+      <rect class="b" x="810" y="45" width="140" height="60" rx="8"/><text x="880" y="80" font-size="13" text-anchor="middle">Near 에 통지</text>
+    </svg>
+    <p class="note">플레이어·몬스터가 같은 길. 기술 모양 single·circle·fan·line, 시전·투사체는 <code>skills.csv</code> 한 곳.</p>
+    <a class="more" href="combat-sync.html">자세히: 기술 표·범위·시전·투사체 →</a>
+  </div>
+
+  <div class="card">
+    <h3>이동 검증: 검사는 한 곳에서</h3>
+    <svg viewBox="0 0 960 170" role="img" aria-label="이동 검증 순서">
+      <rect class="b" x="10" y="55" width="110" height="50" rx="8"/><text x="65" y="85" font-size="13" text-anchor="middle">C2ZMove</text>
+      <path class="ln" d="M120,80 L150,80"/>
+      <rect class="k1" x="150" y="40" width="540" height="80" rx="8"/><text x="420" y="64" font-size="14" text-anchor="middle" font-weight="700">MoveValidator::Validate</text>
+      <text x="420" y="92" font-size="12.5" text-anchor="middle">죽음 → NaN → 월드 밖 → 한 번 거리 → 속도(예산 = 직업 속도 × 1.2 × 경과)</text>
+      <text x="420" y="110" font-size="11.5" text-anchor="middle" class="m">새 검사는 여기에 한 줄 추가</text>
+      <path class="lng" d="M690,65 L760,40"/><rect class="good" x="760" y="15" width="190" height="45" rx="8"/><text x="855" y="43" font-size="12.5" text-anchor="middle">통과 → 틱이 위치 확정</text>
+      <path class="lnb" d="M690,100 L760,120"/><rect class="bad" x="760" y="100" width="190" height="55" rx="8"/><text x="855" y="122" font-size="12.5" text-anchor="middle">거절 → Z2CMoveCorrect</text><text x="855" y="142" font-size="11" text-anchor="middle" class="m">그 사람에게만 · 로그만, 안 끊음</text>
+    </svg>
+    <p class="note">봇 300명(wander·handoff·gather)에서 정상 이동 거절 0건.</p>
+  </div>
+
+  <div class="card">
+    <h3>변경 기록과 되돌리기: UnitOfWork</h3>
+    <svg viewBox="0 0 960 170" role="img" aria-label="UnitOfWork 흐름">
+      <rect class="k4" x="10" y="20" width="420" height="130" rx="8"/><text x="220" y="46" font-size="14" text-anchor="middle" font-weight="700">우편 구매 (UnitOfWork 하나)</text>
+      <rect class="b" x="30" y="62" width="180" height="34" rx="6"/><text x="120" y="84" font-size="12" text-anchor="middle">Task 1: 우편 추가</text>
+      <rect class="b" x="230" y="62" width="180" height="34" rx="6"/><text x="320" y="84" font-size="12" text-anchor="middle">Task 2: 골드 차감</text>
+      <text x="220" y="128" font-size="12" text-anchor="middle" class="m">각 Task = 새 값 + 이전 값 한 쌍</text>
+      <path class="lng" d="M430,55 L520,40"/><rect class="good" x="520" y="15" width="430" height="50" rx="8"/><text x="735" y="45" font-size="12.5" text-anchor="middle">성공 → World 로 올림 → DB 트랜잭션 하나</text>
+      <path class="lnb" d="M430,115 L520,125"/><rect class="bad" x="520" y="100" width="430" height="50" rx="8"/><text x="735" y="130" font-size="12.5" text-anchor="middle">잔액 부족 → Task 를 역순으로 되돌림 (소멸자가 보장)</text>
+    </svg>
+    <p class="note">메모리에서 먼저 확정하고 응답한 뒤 DB 에 쓴다. 그래서 id 는 DB 가 아니라 서버가 정한다(RUID: 시각 41 · 노드 10 · 시퀀스 12 비트).</p>
+  </div>
+
+  <div class="card">
+    <h3>떠나는 순간의 순서: 두 단계 퇴장</h3>
+    <svg viewBox="0 0 960 230" role="img" aria-label="두 단계 퇴장 순서도">
+      <text x="150" y="24" font-size="13" text-anchor="middle" font-weight="700">Gateway</text>
+      <text x="480" y="24" font-size="13" text-anchor="middle" font-weight="700">World</text>
+      <text x="810" y="24" font-size="13" text-anchor="middle" font-weight="700">Zone</text>
+      <line x1="150" y1="32" x2="150" y2="215" stroke="#8c959f" stroke-dasharray="3 4"/>
+      <line x1="480" y1="32" x2="480" y2="215" stroke="#8c959f" stroke-dasharray="3 4"/>
+      <line x1="810" y1="32" x2="810" y2="215" stroke="#8c959f" stroke-dasharray="3 4"/>
+      <path class="ln" d="M150,65 L478,65"/><text x="315" y="58" font-size="12" text-anchor="middle">① 접속 끊김</text>
+      <path class="ln" d="M480,105 L808,105"/><text x="645" y="98" font-size="12" text-anchor="middle">② 퇴장 지시 (캐시는 아직 둠)</text>
+      <path class="ln" d="M810,145 L482,145"/><text x="645" y="138" font-size="12" text-anchor="middle">③ 남은 변경 전부 보냄</text>
+      <path class="lng" d="M810,185 L482,185"/><text x="645" y="178" font-size="12" text-anchor="middle">④ Z2WLeaveZoneDone → 이제 캐시 삭제</text>
+    </svg>
+    <p class="note">막은 버그: 끊김(Gateway 링크)과 마지막 변경(Zone 링크)이 다른 TCP 라 순서가 없어, 요청 직후 끊으면 변경이 DB 에 남지 않았다.</p>
+  </div>
+</section>
+
+<!-- ============================== 문제 해결 ============================== -->
+<section class="tab" id="fix">
+  <p class="one" style="margin-top:20px">모든 성능 숫자는 개선 전 커밋을 같은 조건(봇 수·시간·설정·측정 시점)으로 다시 재서 비교했습니다. 환경: Ryzen 7 9800X3D, Release x64.</p>
+  <div class="grp">바로 가기: <a href="javascript:void 0" onclick="document.getElementById('g-perf').scrollIntoView()">성능 (5)</a> · <a href="javascript:void 0" onclick="document.getElementById('g-bug').scrollIntoView()">버그·동시성 (10)</a></div>
+  <h2 id="g-perf">성능</h2>
+
+  <!-- 7 -->
+  <div class="card">
+    <h3>쉬는 Zone 이 CPU 74% — shared_ptr 참조 카운트 다툼</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>봇 0명, 몬스터 1,000마리인데 Zone 이 코어 하나 가까이 사용</div>
+      <div class="f2"><b>원인</b>몬스터 대상 찾기가 둘레 유닛을 shared_ptr 로 복사 → 워커끼리 같은 참조 카운트 캐시 라인 다툼</div>
+      <div class="f3"><b>수정</b>플레이어만 raw 포인터로 훑기 + 워커 수 고정 풀(4)</div>
+      <div class="f4"><b>결과</b>CPU 74.3 → 3.4%, 틱 2.63 → 0.41ms</div>
+    </div>
+    <svg viewBox="0 0 960 200" role="img" aria-label="캐시 라인 핑퐁">
+      <rect class="b" x="10" y="20" width="150" height="40" rx="8"/><text x="85" y="45" font-size="12.5" text-anchor="middle">코어 1 · 몬스터 A</text>
+      <rect class="b" x="10" y="80" width="150" height="40" rx="8"/><text x="85" y="105" font-size="12.5" text-anchor="middle">코어 2 · 몬스터 B</text>
+      <rect class="b" x="10" y="140" width="150" height="40" rx="8"/><text x="85" y="165" font-size="12.5" text-anchor="middle">코어 3 · 몬스터 C</text>
+      <rect class="bad" x="300" y="60" width="240" height="80" rx="8"/><text x="420" y="88" font-size="13" text-anchor="middle" font-weight="700">유닛 X 의 참조 카운트</text><text x="420" y="110" font-size="12" text-anchor="middle">캐시 라인 64B 하나</text><text x="420" y="128" font-size="11.5" text-anchor="middle" class="m">lock xadd +1 / -1</text>
+      <path class="lnb" d="M160,40 L300,80"/><path class="lnb" d="M160,100 L300,100"/><path class="lnb" d="M160,160 L300,120"/>
+      <text x="580" y="60" font-size="12.5">쓰기 전에 그 라인을 코어가 <tspan font-weight="700">혼자</tspan> 가져야 함 (MESI Modified)</text>
+      <text x="580" y="84" font-size="12.5">→ 코어 1 → 2 → 3 → 1 … 라인이 계속 이사 (핑퐁)</text>
+      <text x="580" y="108" font-size="12.5">→ 혼자면 수 ns, 다투면 매번 수십~100ns+</text>
+      <text x="580" y="132" font-size="12.5">→ 스레드는 잠들지 않아 CPU 사용률만 높게 찍힘</text>
+      <text x="580" y="166" font-size="12.5" class="tg">raw 포인터: 주소 복사뿐, 공유 메모리에 쓰지 않음 → 다툼 없음</text>
+    </svg>
+    <div class="pair">
+      <div class="before"><b>전</b>
+<pre>// 둘레 유닛 전부를 shared_ptr 로 복사
+const auto nearUnits = _zone.Aoi()-&gt;Near(myId);
+for (const auto&amp; unit : nearUnits)
+    if (!unit-&gt;IsPlayer() || unit-&gt;IsDead())
+        continue;</pre></div>
+      <div class="after"><b>후</b>
+<pre>thread_local std::vector&lt;const Unit*&gt; t_nearPlayers;
+t_nearPlayers.clear();
+_zone.Aoi()-&gt;ForEachNear(myId, [](const Unit&amp; u) {
+    if (u.IsPlayer()) t_nearPlayers.push_back(&amp;u);
+});</pre></div>
+    </div>
+    <p class="note">raw 포인터가 안전한 전제: 틱 동안 격자는 바뀌지 않고, 지운 유닛도 틱이 끝날 때까지 산다(지연 파괴).</p>
+    <a class="more" href="thread-tuning.html">자세히: 스레드 조정 →</a>
+  </div>
+
+  <!-- 8 -->
+  <div class="card">
+    <h3>World·Gateway 가 중계만으로 CPU 40% — 받는 사람마다 프레임 하나</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>봇 300명, World·Gateway CPU 각 41%</div>
+      <div class="f2"><b>원인</b>시야 통지를 받는 사람마다 프레임 하나로 Zone → World → Gateway (World 초당 6.1만 프레임)</div>
+      <div class="f3"><b>수정</b>Zone 이 틱마다 Gateway 별로 묶고, World 는 앞 8바이트만 보고 넘김</div>
+      <div class="f4"><b>결과</b>World 41 → 19%, Gateway 41 → 17%</div>
+    </div>
+    <svg viewBox="0 0 960 210" role="img" aria-label="묶기 전후 프레임 수">
+      <text x="10" y="22" font-size="13" font-weight="700" class="tb">전</text>
+      <rect class="b" x="40" y="35" width="110" height="60" rx="8"/><text x="95" y="70" font-size="13" text-anchor="middle">Zone</text>
+      <path class="lnb" d="M150,48 L330,48"/><path class="lnb" d="M150,60 L330,60"/><path class="lnb" d="M150,72 L330,72"/><path class="lnb" d="M150,84 L330,84"/>
+      <text x="240" y="40" font-size="11.5" text-anchor="middle" class="tb">6.1만/초</text>
+      <rect class="bad" x="330" y="35" width="250" height="60" rx="8"/><text x="455" y="60" font-size="12.5" text-anchor="middle">World: 프레임마다 할당·</text><text x="455" y="80" font-size="12.5" text-anchor="middle">사람 레인 이동·다시 보내기</text>
+      <path class="lnb" d="M580,48 L760,48"/><path class="lnb" d="M580,60 L760,60"/><path class="lnb" d="M580,72 L760,72"/><path class="lnb" d="M580,84 L760,84"/>
+      <rect class="b" x="760" y="35" width="190" height="60" rx="8"/><text x="855" y="70" font-size="13" text-anchor="middle">Gateway</text>
+      <text x="10" y="130" font-size="13" font-weight="700" class="tg">후</text>
+      <rect class="b" x="40" y="140" width="110" height="60" rx="8"/><text x="95" y="175" font-size="13" text-anchor="middle">Zone</text>
+      <path class="lng" d="M150,170 L330,170"/><text x="240" y="160" font-size="11.5" text-anchor="middle" class="tg">0.8만/초</text>
+      <rect class="good" x="330" y="140" width="250" height="60" rx="8"/><text x="455" y="165" font-size="12.5" text-anchor="middle">World: 앞 8바이트만 읽고</text><text x="455" y="185" font-size="12.5" text-anchor="middle">그 Gateway 로 그대로</text>
+      <path class="lng" d="M580,170 L760,170"/>
+      <rect class="b" x="760" y="140" width="190" height="60" rx="8"/><text x="855" y="165" font-size="12.5" text-anchor="middle">Gateway: 기록마다</text><text x="855" y="185" font-size="12.5" text-anchor="middle">클라이언트로</text>
+    </svg>
+    <div class="pair">
+      <div class="before"><b>전 — Zone</b>
+<pre>for (const auto sid : body.targets) {   // 받는 사람마다
+    auto relay = WrapRelay(sid, innerId, payload);
+    auto frame = BuildFrame(Z2WRelay, relay, max);
+    _outbox.insert(_outbox.end(), frame.begin(), frame.end());
+}</pre></div>
+      <div class="after"><b>후 — World</b>
+<pre>const auto linkId = PeekClientBundleLink(payload);
+auto gateway = _gatewayLinks.find(*linkId)-&gt;second;
+gateway-&gt;SendPacket(W2GClientBundle,         // 해석 안 함
+    payload.subspan(kClientBundleLinkBytes));</pre></div>
+    </div>
+    <p class="note">함정: 입장 통지(낱개)와 출현(묶음)이 World 에서 다른 레인을 타면 순서가 뒤집힌다 → 둘 다 존 링크 레인에서 넘김.</p>
+    <a class="more" href="client-bundle.html">자세히: 클라이언트행 묶음 →</a>
+  </div>
+
+  <!-- send batching -->
+  <div class="card">
+    <h3>봇 500명에서 이동 확인이 187초 늦음 — 송신 구조</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>이동 확인 최대 187초 지연, World 메모리 5.4GB</div>
+      <div class="f2"><b>원인</b>프레임마다 Post + WSASend, 이동 통지 = 입력 × 보는 사람 수 → 송신 큐 1,300만</div>
+      <div class="f3"><b>수정</b>송신 묶기(쌓인 것 WSASend 1번) + 이동은 틱마다 받는 사람별 한 통</div>
+      <div class="f4"><b>결과</b>멈춤 0, World 16MB, Gateway CPU 시간 477 → 47초</div>
+    </div>
+    <svg viewBox="0 0 960 120" role="img" aria-label="송신 묶기 전후">
+      <text x="10" y="30" font-size="13" font-weight="700" class="tb">전</text>
+      <rect class="bad" x="50" y="12" width="40" height="26"/><rect class="bad" x="95" y="12" width="40" height="26"/><rect class="bad" x="140" y="12" width="40" height="26"/><rect class="bad" x="185" y="12" width="40" height="26"/><rect class="bad" x="230" y="12" width="40" height="26"/>
+      <text x="290" y="30" font-size="12.5">프레임 하나마다 Post + WSASend (시스템 콜 N번)</text>
+      <text x="10" y="90" font-size="13" font-weight="700" class="tg">후</text>
+      <rect class="good" x="50" y="72" width="220" height="26"/><text x="160" y="90" font-size="12" text-anchor="middle">쌓인 프레임 전부</text>
+      <text x="290" y="90" font-size="12.5">WSASend 1번, 완료되면 그사이 쌓인 것을 또 1번</text>
+    </svg>
+    <a class="more" href="send-batching.html">자세히: 송신 묶기 →</a>
+  </div>
+
+  <!-- near far -->
+  <div class="card">
+    <h3>시야를 넓히면 받는 사람 ×2.36 — Near/Far</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>3x3 시야가 좁음</div>
+      <div class="f2"><b>원인</b>5x5 로 넓히면 이동 통지 받는 사람 ×2.36</div>
+      <div class="f3"><b>수정</b>테두리(Far)는 200ms 마다, 전투는 죽음·부활만</div>
+      <div class="f4"><b>결과</b>5x5 를 보면서 받는 사람 ×0.57, World CPU ×0.44</div>
+    </div>
+    <a class="more" href="near-far.html">자세히: 시야 Near/Far →</a>
+  </div>
+
+  <!-- pool -->
+  <div class="card">
+    <h3>메모리 풀 — 재 보고 넣지 않음(보류)</h3>
+    <div class="flow">
+      <div class="f1"><b>의심</b>World 레인 메시지 할당 초당 21만</div>
+      <div class="f2"><b>측정</b>실제 비용은 코어의 3.35%. mutex 풀·pmr 은 new/delete 보다 느림</div>
+      <div class="f3"><b>시도</b>스레드 캐시 + 전역 묶음 128 풀</div>
+      <div class="f4"><b>판정</b>-10% 이지만 측정 범위가 겹치고 메모리 +36MB → 보류</div>
+    </div>
+    <p class="note">교훈: 할당보다 구조(위 두 카드)가 훨씬 컸다. 추측으로 최적화하지 않고 재서 정한다.</p>
+    <a class="more" href="copy-cost.html">자세히: 복사 비용 §7 →</a>
+  </div>
+
+  <h2 id="g-bug">버그·동시성</h2>
+  <p class="one">스레드 하나 안의 순서만으로는 부족한 순간들. 모두 재현 테스트를 먼저 만들고 고쳤습니다.</p>
+  <!-- deadlock -->
+  <div class="card">
+    <h3>읽기 잠금끼리도 교착 — <code>a-&gt;Plus(b-&gt;Get())</code></h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>읽기 잠금만 쓰는데 서버가 멈춤</div>
+      <div class="f2"><b>원인</b>SRW 잠금은 쓰기가 줄 서면 새 읽기도 세운다 → 한 식에서 두 객체를 잠그면 고리</div>
+      <div class="f3"><b>수정</b>값을 먼저 지역 변수로 읽고 넘김 + QA 검사기가 이 모양을 찾음</div>
+      <div class="f4"><b>결과</b>재현 테스트 10번 중 10번 → 0번</div>
+    </div>
+    <svg viewBox="0 0 960 200" role="img" aria-label="교착 고리">
+      <rect class="k1" x="60" y="20" width="200" height="50" rx="8"/><text x="160" y="50" font-size="13" text-anchor="middle">스레드 1: a 읽기 쥠</text>
+      <rect class="k2" x="700" y="20" width="200" height="50" rx="8"/><text x="800" y="50" font-size="13" text-anchor="middle">스레드 2: b 쓰기 대기</text>
+      <rect class="k1" x="700" y="130" width="200" height="50" rx="8"/><text x="800" y="160" font-size="13" text-anchor="middle">스레드 3: b 읽기 쥠</text>
+      <rect class="k2" x="60" y="130" width="200" height="50" rx="8"/><text x="160" y="160" font-size="13" text-anchor="middle">스레드 4: a 쓰기 대기</text>
+      <path class="lnb" d="M260,45 L700,45"/><text x="480" y="38" font-size="12" text-anchor="middle">b 읽기 원함 → 쓰기 대기 뒤에 섬</text>
+      <path class="lnb" d="M800,70 L800,130"/><text x="815" y="105" font-size="12">b 쓰기는 3이 놓길 기다림</text>
+      <path class="lnb" d="M700,155 L260,155"/><text x="480" y="148" font-size="12" text-anchor="middle">a 읽기 원함 → 쓰기 대기 뒤에 섬</text>
+      <path class="lnb" d="M160,130 L160,70"/><text x="175" y="105" font-size="12">a 쓰기는 1이 놓길 기다림</text>
+    </svg>
+    <a class="more" href="rwlock-read-deadlock.html">자세히: 읽기 잠금 교착 →</a>
+  </div>
+
+  <!-- uaf -->
+  <div class="card">
+    <h3>들어왔다 바로 나간 유닛 — 해제된 메모리 읽기</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>같은 틱에 존에 들어왔다 나간 유닛을 다음 틱에 읽다가 크래시</div>
+      <div class="f2"><b>원인</b>틱 끝 정리에서 파괴를 편입보다 먼저 → 편입이 곧 해제될 포인터를 목록에 넣음</div>
+      <div class="f3"><b>수정</b>편입을 먼저 확정한 뒤 파괴</div>
+      <div class="f4"><b>결과</b>틱 목록에 죽은 포인터가 남지 않음</div>
+    </div>
+    <svg viewBox="0 0 960 130" role="img" aria-label="편입과 파괴 순서">
+      <text x="10" y="30" font-size="13" font-weight="700" class="tb">전</text>
+      <rect class="bad" x="50" y="12" width="200" height="30" rx="6"/><text x="150" y="32" font-size="12" text-anchor="middle">① 파괴 목록 처리 (X 해제)</text>
+      <path class="lnb" d="M250,27 L290,27"/>
+      <rect class="bad" x="290" y="12" width="220" height="30" rx="6"/><text x="400" y="32" font-size="12" text-anchor="middle">② 편입 목록 처리 (X 넣음!)</text>
+      <path class="lnb" d="M510,27 L550,27"/>
+      <text x="560" y="32" font-size="12" class="tb">다음 틱: 목록의 X = 해제된 메모리</text>
+      <text x="10" y="90" font-size="13" font-weight="700" class="tg">후</text>
+      <rect class="good" x="50" y="72" width="200" height="30" rx="6"/><text x="150" y="92" font-size="12" text-anchor="middle">① 편입 확정</text>
+      <path class="lng" d="M250,87 L290,87"/>
+      <rect class="good" x="290" y="72" width="220" height="30" rx="6"/><text x="400" y="92" font-size="12" text-anchor="middle">② 파괴 (목록에서도 빠짐)</text>
+      <text x="560" y="92" font-size="12" class="tg">다음 틱 목록에 X 없음</text>
+    </svg>
+  </div>
+
+  <!-- handoff mail -->
+  <div class="card">
+    <h3>존 이동 직후 우편 변경이 새 존에 없음</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>존을 넘는 순간 받은 우편이 새 존에서 사라짐</div>
+      <div class="f2"><b>원인</b>떠나는 존이 이동 요청 뒤에도 변경을 처리 → 그 보고가 World 의 스냅샷보다 늦게 도착</div>
+      <div class="f3"><b>수정</b>유닛 콘텐츠 잠금 + 이동 중 요청은 World 로 되돌려 새 존에서 처리</div>
+      <div class="f4"><b>결과</b>이동하는 순간 보낸 요청도 사라지지 않음</div>
+    </div>
+    <svg viewBox="0 0 960 200" role="img" aria-label="존 이동과 변경 경합">
+      <text x="120" y="22" font-size="13" text-anchor="middle" font-weight="700">존 1</text>
+      <text x="480" y="22" font-size="13" text-anchor="middle" font-weight="700">World</text>
+      <text x="840" y="22" font-size="13" text-anchor="middle" font-weight="700">존 3</text>
+      <line x1="120" y1="30" x2="120" y2="190" stroke="#8c959f" stroke-dasharray="3 4"/><line x1="480" y1="30" x2="480" y2="190" stroke="#8c959f" stroke-dasharray="3 4"/><line x1="840" y1="30" x2="840" y2="190" stroke="#8c959f" stroke-dasharray="3 4"/>
+      <path class="ln" d="M120,55 L478,55"/><text x="300" y="48" font-size="12" text-anchor="middle">① 이동 요청</text>
+      <path class="ln" d="M480,90 L838,90"/><text x="660" y="83" font-size="12" text-anchor="middle">② 스냅샷 (우편 없음)</text>
+      <path class="lnb" d="M120,125 L478,125"/><text x="300" y="118" font-size="12" text-anchor="middle" class="tb">③ 그 사이 처리한 우편 변경 (늦음)</text>
+      <text x="660" y="150" font-size="12" text-anchor="middle" class="tb">존 3 은 우편을 모른 채 시작</text>
+      <text x="480" y="182" font-size="12" text-anchor="middle" class="tg">수정: 변경은 잠금(공유)을 쥔 채 보내고, 이동 요청은 잠금(독점)을 쥔 채 보냄 → ③이 ①보다 늦을 수 없음</text>
+    </svg>
+  </div>
+
+  <!-- two stage leave -->
+  <div class="card">
+    <h3>요청 직후 끊으면 변경이 DB 에 안 남음</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>우편을 받자마자 끊으면 DB 에 그 우편이 없음</div>
+      <div class="f2"><b>원인</b>끊김은 Gateway 링크, 변경은 Zone 링크 — TCP 두 개 사이엔 순서가 없음</div>
+      <div class="f3"><b>수정</b>두 단계 퇴장: 존이 남은 변경을 다 보낸 뒤 LeaveZoneDone</div>
+      <div class="f4"><b>결과</b>World 는 Done 을 받고서야 캐시를 지움</div>
+    </div>
+    <svg viewBox="0 0 960 120" role="img" aria-label="TCP 두 개 순서 없음">
+      <rect class="k1" x="10" y="15" width="150" height="36" rx="6"/><text x="85" y="38" font-size="12" text-anchor="middle">Gateway 링크</text>
+      <rect class="k3" x="10" y="65" width="150" height="36" rx="6"/><text x="85" y="88" font-size="12" text-anchor="middle">Zone 링크</text>
+      <path class="ln" d="M160,33 L560,33"/><text x="360" y="26" font-size="12" text-anchor="middle">끊김 (먼저 도착)</text>
+      <path class="lnb" d="M160,83 L560,83"/><text x="360" y="76" font-size="12" text-anchor="middle" class="tb">마지막 변경 (나중 도착 → 캐시는 이미 없음)</text>
+      <rect class="k2" x="560" y="15" width="150" height="86" rx="8"/><text x="635" y="62" font-size="13" text-anchor="middle" font-weight="700">World</text>
+      <text x="730" y="62" font-size="12" class="tg">→ 끊김에 바로 지우지 않고 존의 Done 을 기다림</text>
+    </svg>
+  </div>
+
+  <!-- login ghost -->
+  <div class="card">
+    <h3>로그인 확정 순간 끊으면 존에 유령 플레이어</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>로그인 직후 끊었는데 존에 캐릭터가 남음</div>
+      <div class="f2"><b>원인</b>확정 순간 주인이 세션 id → playerId 로 바뀌어 옛 레인의 끊김과 새 레인의 입장이 동시에 돎</div>
+      <div class="f3"><b>수정</b>사람마다 작은 잠금으로 "입장 전송"과 "퇴장 판단·전송"을 한 줄로</div>
+      <div class="f4"><b>결과</b>입장을 보냈으면 퇴장도 반드시 보냄</div>
+    </div>
+    <svg viewBox="0 0 960 120" role="img" aria-label="주인 바뀜 경합">
+      <rect class="k1" x="10" y="15" width="220" height="36" rx="6"/><text x="120" y="38" font-size="12" text-anchor="middle">레인(sessionId): 끊김 처리</text>
+      <rect class="k2" x="10" y="65" width="220" height="36" rx="6"/><text x="120" y="88" font-size="12" text-anchor="middle">레인(playerId): 존 입장 전송</text>
+      <text x="250" y="38" font-size="12">"아직 존에 없네 → 퇴장 안 보냄"</text>
+      <text x="250" y="88" font-size="12">"입장 보냄"</text>
+      <text x="560" y="64" font-size="12.5" class="tb">동시에 → 존에는 입장만 도착 = 유령</text>
+    </svg>
+  </div>
+
+  <!-- shutdown -->
+  <div class="card">
+    <h3>종료할 때 마지막 변경이 사라짐</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>Ctrl+C 직전 변경이 DB 에 없음</div>
+      <div class="f2"><b>원인</b>네트워크를 먼저 멈추고 큐를 나중에 비움 → 처리 결과를 보낼 곳이 없음</div>
+      <div class="f3"><b>수정</b>일 주는 쪽 → 큐 → 송신 대기 → 네트워크 순으로</div>
+      <div class="f4"><b>결과</b>큐를 다 비우고 DB 쓰기를 마친 뒤 종료</div>
+    </div>
+    <p class="note">그림: 스레드 구조 탭 "종료 순서".</p>
+  </div>
+
+  <!-- thread_local db -->
+  <div class="card">
+    <h3>로그인이 한 번이라도 있었으면 World 가 안 꺼짐</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>Ctrl+C 뒤 World 가 영원히 멈춤</div>
+      <div class="f2"><b>원인</b>DB 커넥션이 thread_local → 스레드 종료(로더 락 안)에서 SQLDisconnect 가 다시 로더 락을 기다림</div>
+      <div class="f3"><b>수정</b>커넥션은 풀이 소유, 레인이 다 끝난 뒤 메인 스레드에서 닫음</div>
+      <div class="f4"><b>결과</b>정상 종료. thread_local 로 되돌리지 않는 규칙</div>
+    </div>
+    <svg viewBox="0 0 960 110" role="img" aria-label="로더 락 교착">
+      <rect class="k4" x="10" y="30" width="200" height="50" rx="8"/><text x="110" y="52" font-size="12" text-anchor="middle">DB 레인 스레드 종료</text><text x="110" y="70" font-size="11" text-anchor="middle" class="m">OS 가 로더 락을 쥠</text>
+      <path class="ln" d="M210,55 L270,55"/>
+      <rect class="k4" x="270" y="30" width="230" height="50" rx="8"/><text x="385" y="52" font-size="12" text-anchor="middle">thread_local 소멸자</text><text x="385" y="70" font-size="11" text-anchor="middle" class="m">SQLDisconnect 호출</text>
+      <path class="lnb" d="M500,55 L560,55"/>
+      <rect class="bad" x="560" y="30" width="390" height="50" rx="8"/><text x="755" y="52" font-size="12" text-anchor="middle">ODBC 드라이버가 로더 락을 기다림</text><text x="755" y="70" font-size="11" text-anchor="middle">= 자기가 쥔 락을 기다림 → 교착</text>
+    </svg>
+  </div>
+
+  <!-- timer -->
+  <div class="card">
+    <h3>존 틱이 계속 밀림 — 타이머 해상도 15.6ms</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>"타이머가 밀림" 경고 181회</div>
+      <div class="f2"><b>원인</b>스레드풀 타이머 해상도가 15.6ms 라 50ms 를 맞추지 못함(46.8 / 62.4ms 로 튐)</div>
+      <div class="f3"><b>수정</b>고해상도 대기 타이머 CREATE_WAITABLE_TIMER_HIGH_RESOLUTION</div>
+      <div class="f4"><b>결과</b>밀림 경고 0회</div>
+    </div>
+    <svg viewBox="0 0 960 110" role="img" aria-label="타이머 눈금">
+      <text x="10" y="30" font-size="12" font-weight="700">15.6ms 눈금</text>
+      <path d="M120,30 H900" stroke="#8c959f"/>
+      <g stroke="#e5534b"><path d="M120,22 V38"/><path d="M269,22 V38"/><path d="M418,22 V38"/><path d="M567,22 V38"/><path d="M716,22 V38"/><path d="M865,22 V38"/></g>
+      <text x="10" y="80" font-size="12" font-weight="700">목표 50ms</text>
+      <path d="M120,80 H900" stroke="#8c959f"/>
+      <g stroke="#2ea043"><path d="M120,72 V88"/><path d="M598,72 V88"/></g>
+      <text x="598" y="104" font-size="11" text-anchor="middle" class="m">50ms 는 눈금 사이 → 3칸(46.8) 또는 4칸(62.4)</text>
+    </svg>
+  </div>
+
+  <!-- same account -->
+  <div class="card">
+    <h3>같은 계정의 두 접속 — 통지가 옛 접속으로</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>같은 계정으로 다시 들어오면 화면이 안 바뀌고, 옛 접속이 나가면 새 캐릭터가 사라짐</div>
+      <div class="f2"><b>원인</b>존은 playerId 하나에 Player 하나 → 새 입장을 "되돌아온 같은 사람"으로 보고 옛 Player 를 그대로 씀</div>
+      <div class="f3"><b>수정</b>새 로그인이 옛 접속을 끊게 하고 306 으로 거절 → 클라이언트가 0.5초 뒤 자동 재시도</div>
+      <div class="f4"><b>결과</b>두 접속이 함께 살지 않음. 끊기 지시는 원자 표시로 한 번만</div>
+    </div>
+    <svg viewBox="0 0 960 120" role="img" aria-label="같은 계정 재로그인">
+      <rect class="b" x="10" y="40" width="150" height="40" rx="6"/><text x="85" y="65" font-size="12" text-anchor="middle">새 로그인</text>
+      <path class="ln" d="M160,60 L220,60"/>
+      <rect class="k2" x="220" y="25" width="260" height="70" rx="8"/><text x="350" y="52" font-size="12" text-anchor="middle">같은 계정 접속이 남아 있음</text><text x="350" y="72" font-size="12" text-anchor="middle">→ 옛 접속 끊기 지시 + 306</text>
+      <path class="ln" d="M480,60 L540,60"/>
+      <rect class="k1" x="540" y="25" width="190" height="70" rx="8"/><text x="635" y="52" font-size="12" text-anchor="middle">옛 접속 두 단계 퇴장</text><text x="635" y="72" font-size="11" text-anchor="middle" class="m">보통 왕복 한 번</text>
+      <path class="lng" d="M730,60 L790,60"/>
+      <rect class="good" x="790" y="35" width="160" height="50" rx="8"/><text x="870" y="65" font-size="12" text-anchor="middle">재시도 → 입장</text>
+    </svg>
+  </div>
+
+  <!-- enter frame -->
+  <div class="card">
+    <h3>입장 프레임이 상한을 8바이트 넘음</h3>
+    <div class="flow">
+      <div class="f1"><b>증상</b>우편이 많은 사람은 존 입장 패킷이 버려질 수 있음 (리뷰에서 발견)</div>
+      <div class="f2"><b>원인</b>우편을 담을 예산을 고정 필드 나열로 계산 → 새 필드 gatewayLinkId(8B)가 빠짐</div>
+      <div class="f3"><b>수정</b>우편만 비운 패킷을 실제로 써서 고정 바이트를 잼</div>
+      <div class="f4"><b>결과</b>TC 로 1,048,577 &gt; 1,048,576 재현 → 수정 후 통과</div>
+    </div>
+    <div class="pair">
+      <div class="before"><b>전</b>
+<pre>// 필드를 손으로 나열 — gatewayLinkId 가 빠짐
+const size_t fixedBytes = SerializedBytes(packet.head,
+    packet.characterClass, packet.level,
+    packet.currencies, packet.items) + sizeof(uint16_t)
+    + kPlayerStreamEnvelopeBytes;</pre></div>
+      <div class="after"><b>후</b>
+<pre>// 우편만 뺀 패킷을 실제로 써서 잰다 — 필드가 늘어도 맞음
+const size_t fixedBytes = BytesWithoutMails(packet)
+    + kPlayerStreamEnvelopeBytes;</pre></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 문서 목록 ============================== -->
+<section class="tab" id="docs">
+  <h2>전체 문서</h2>
+  <p class="one">문제마다 증상 → 진단 → 이전·개선 구조 → 결과(측정 조건 포함) 순서의 자세한 기록입니다.</p>
+  <table>
+    <tr><th>날짜</th><th>문서</th><th>한 줄</th></tr>
+    <tr><td>12-03</td><td><a href="send-batching.html">송신 묶기</a></td><td>봇 500명 이동 확인 187초 지연 → 멈춤 0</td></tr>
+    <tr><td>12-03</td><td><a href="copy-cost.html">복사 비용·링크 봉투</a></td><td>복사 → move, 링크마다 봉투 하나 (§7 풀 측정)</td></tr>
+    <tr><td>12-04</td><td><a href="near-far.html">시야 Near/Far</a></td><td>5x5 시야에 받는 사람 ×0.57</td></tr>
+    <tr><td>12-04</td><td><a href="ghost.html">고스트</a></td><td>경계 너머 유닛을 World 경유로 복제</td></tr>
+    <tr><td>12-05</td><td><a href="rwlock-read-deadlock.html">읽기 잠금 교착</a></td><td>한 식에 잠금 두 개 = 교착, 재현 10/10</td></tr>
+    <tr><td>12-06</td><td><a href="zone-boundary-combat.html">경계 전투 설계 결정</a></td><td>판정 주인·사거리 여유·동시 사망</td></tr>
+    <tr><td>12-06</td><td><a href="zone-boundary-combat-flow.html">경계 전투 패킷 흐름</a></td><td>공격 한 번이 지나는 길</td></tr>
+    <tr><td>12-06</td><td><a href="classes.html">직업 두 개</a></td><td>기사·마법사, 직업 선택 뒤 계정 생성</td></tr>
+    <tr><td>12-06</td><td><a href="combat-sync.html">기술 표·범위·시전·투사체</a></td><td>원·부채꼴·직선, 시전·투사체</td></tr>
+    <tr><td>12-06</td><td><a href="farming.html">사냥터 몰이</a></td><td>반사 처치·처치 즉시 지급</td></tr>
+    <tr><td>12-06</td><td><a href="levels.html">경험치와 레벨</a></td><td>처치 경험치 → 레벨 업 → 수치</td></tr>
+    <tr><td>12-08</td><td><a href="perf-metrics.html">부하 측정 지표</a></td><td>[Perf] 줄·봇 측정 모드</td></tr>
+    <tr><td>12-08</td><td><a href="thread-tuning.html">스레드 조정</a></td><td>빈 Zone CPU 74 → 3.4%</td></tr>
+    <tr><td>12-08</td><td><a href="client-bundle.html">클라이언트행 묶음</a></td><td>World·Gateway CPU 절반 이하</td></tr>
+  </table>
+</section>
 </main>
+
+<script>
+  const buttons = document.querySelectorAll('nav button');
+  function show(id) {
+    if (!document.getElementById(id)) id = 'arch';
+    document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === id));
+    buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === id));
+  }
+  buttons.forEach(b => b.addEventListener('click', () => { history.replaceState(null, '', '#' + b.dataset.tab); show(b.dataset.tab); }));
+  show(location.hash.slice(1));
+</script>
 </body>
 </html>
