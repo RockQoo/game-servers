@@ -125,6 +125,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Unit\ClientRoute.h" />
     <ClInclude Include="Src\Unit\GhostUnit.h" />
     <ClInclude Include="Src\Unit\MoveComponent.h" />
+    <ClInclude Include="Src\Unit\MoveValidator.h" />
     <ClInclude Include="Src\Unit\UnitComponent.h" />
     <ClInclude Include="Src\Unit\Unit.h" />
     <ClInclude Include="Src\Unit\UnitContainer.h" />
@@ -184,6 +185,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Processor\ProcessorIds.cpp" />
     <ClCompile Include="Src\Unit\Unit.cpp" />
     <ClCompile Include="Src\Unit\MoveComponent.cpp" />
+    <ClCompile Include="Src\Unit\MoveValidator.cpp" />
     <ClCompile Include="Src\Unit\CombatComponent.cpp" />
     <ClCompile Include="Src\Unit\UnitContainer.cpp" />
     <ClCompile Include="Src\Zone\Zone.cpp" />

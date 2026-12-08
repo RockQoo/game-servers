@@ -131,6 +131,36 @@ namespace Core
         return parsed;
     }
 
+    double ConfigFile::GetDouble(const std::string_view key, const double fallback,
+                                 const double minValue, const double maxValue) const
+    {
+        const auto* text = Find(key);
+        if (text == nullptr)
+        {
+            return fallback;
+        }
+
+        double parsed{};
+        const auto* begin = text->data();
+        const auto* end = begin + text->size();
+        const auto result = std::from_chars(begin, end, parsed);
+
+        // from_chars 는 "nan"·"inf" 도 읽는다. NaN 은 아래 범위 비교를 모두 거짓으로 지나가므로 따로 막는다.
+        if (result.ec != std::errc{} || result.ptr != end || !std::isfinite(parsed))
+        {
+            throw CoreException(ECoreErrorCode::InvalidArgument,
+                                 _path + ": '" + std::string(key) + "' 의 값이 실수가 아니다 (" + *text + ")");
+        }
+
+        if (parsed < minValue || parsed > maxValue)
+        {
+            throw CoreException(ECoreErrorCode::InvalidArgument,
+                                 _path + ": '" + std::string(key) + "' 의 값이 범위를 벗어났다 (" + *text + ")");
+        }
+
+        return parsed;
+    }
+
     uint16_t ConfigFile::GetPort(const std::string_view key, const uint16_t fallback) const
     {
         // 0 은 "아무 포트나"가 되므로 받지 않는다.

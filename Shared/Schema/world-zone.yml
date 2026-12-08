@@ -164,11 +164,14 @@ packets:
         type: list<CurrencyInfo>
       - name: items
         type: list<ItemInfo>
+      - name: moveRejects
+        type: uint32
+        doc: 접속 후 이동 거절 누적 횟수(Dead 제외). 떠난 존이 Z2WZoneTransfer 로 올린 값을 World 가 들고 있다가 싣는다 -- 존을 옮겨도 이어서 센다.
 
   - name: Z2WZoneTransfer
     cs: false
     doc: |
-      존이 "이 플레이어가 내 사각형을 벗어났다"고 올린다. **필드는 W2ZEnterZoneHead와 같지만
+      존이 "이 플레이어가 내 사각형을 벗어났다"고 올린다. **앞 세 필드는 W2ZEnterZoneHead와 같지만
       zoneId의 뜻이 반대다** -- 목표 존이 아니라 보내는 쪽(현재) 존이고, World 로그용일 뿐
       실제 라우팅 대상은 x/y로 정해진다. 그래서 구조체를 따로 둔다(ToEnterZoneHead가 그 경계다).
     fields:
@@ -179,6 +182,9 @@ packets:
         type: float
       - name: y
         type: float
+      - name: moveRejects
+        type: uint32
+        doc: 이 사람의 접속 후 이동 거절 누적 횟수(W2ZEnterZone::moveRejects 로 다음 존에 넘어간다)
 
   - name: W2ZLeaveZone
     cs: false

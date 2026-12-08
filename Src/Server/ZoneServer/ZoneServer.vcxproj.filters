@@ -46,6 +46,9 @@
     <ClInclude Include="Src\Unit\MoveComponent.h">
       <Filter>Unit</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Unit\MoveValidator.h">
+      <Filter>Unit</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Unit\UnitComponent.h">
       <Filter>Unit</Filter>
     </ClInclude>
@@ -206,6 +209,9 @@
       <Filter>Unit</Filter>
     </ClCompile>
     <ClCompile Include="Src\Unit\MoveComponent.cpp">
+      <Filter>Unit</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Unit\MoveValidator.cpp">
       <Filter>Unit</Filter>
     </ClCompile>
     <ClCompile Include="Src\Unit\CombatComponent.cpp">

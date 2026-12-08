@@ -88,6 +88,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private uint zoneId_;
     private float x_, y_;
     private float serverX_ = float.NaN, serverY_ = float.NaN;
+    private readonly MoveCorrection moveCorrection_ = new();
     private bool moveDirty_;
     private double moveSentAt_ = -10;
     private double pingSentAt_ = -10;
@@ -199,6 +200,14 @@ public partial class WorldScreen : Node, IPacketScreen
                     {
                         OnMoveNotify(move.UnitId, move.Position.X, move.Position.Y);
                     }
+                }
+
+                break;
+
+            case PacketId.Z2CMoveCorrect:
+                if (moveCorrection_.OnCorrect(packet.Body) is { } corrected)
+                {
+                    OnMoveCorrect(corrected.X, corrected.Y);
                 }
 
                 break;
@@ -387,6 +396,16 @@ public partial class WorldScreen : Node, IPacketScreen
             other.View.MoveTo(ToWorld(x, y));
             other.SetZone(ZoneLayout.ZoneIdOf(x, y), zoneId_);
         }
+    }
+
+    // 서버가 내 이동을 거절했다: 서버 좌표로 바로 옮긴다(보간 없음). 서버는 다음 이동을 이 좌표에서 재므로 여기서 다시 걸으면 된다.
+    private void OnMoveCorrect(float x, float y)
+    {
+        (x_, y_) = (x, y);
+        (serverX_, serverY_) = (x, y);
+        mine_?.Place(ToWorld(x, y));
+        moveDirty_ = true;
+        hud_.AddSystemLine($"서버가 이동을 되돌렸습니다 ({x:F1}, {y:F1}).");
     }
 
     private void OnUnitAppear(Packets.UnitInfo unit)
@@ -1377,6 +1396,7 @@ public partial class WorldScreen : Node, IPacketScreen
         $"chats={chatsReceived_} rttMs={rttMs_:F1} serverConfirmed={(!float.IsNaN(serverX_)).ToString().ToLowerInvariant()} " +
         $"monstersSeen={monstersSeen_.Count} ghostsSeen={ghostsSeen_.Count} attacks={attacksSent_} hits={hits_} hitsAcross={hitsAcross_} kills={kills_} deaths={deaths_} " +
         $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
+        $"moveCorrected={moveCorrection_.Describe()} " +
         $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} grantedGold={grantedGold_} grantedItems={grantedItems_} " +
         $"reflectKills={reflectKills_} gold={gold_} " +
         $"bag={string.Join(",", bag_.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"))} " +

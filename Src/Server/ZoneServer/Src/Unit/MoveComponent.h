@@ -1,13 +1,12 @@
 #pragma once
 
 #include "Player/PlayerContext.h"
+#include "Unit/MoveValidator.h"
 #include "Unit/UnitComponent.h"
 
 #include "Server/Common/Src/Packet/ClientPackets.h"
 
-struct ZoneDef;
-
-// 잠금인 이유: BASIC 이 이동 패킷을 검증·기록하고(거리 상한에 직전 요청 위치가 필요) TICK 이 확정·경계 판정한다.
+// 잠금인 이유: BASIC 이 이동 패킷을 검증·기록하고(마지막 요청 좌표·이동 예산이 필요) TICK 이 확정·경계 판정한다.
 // 존 틱 전용으로 몰면 잠금은 없지만 검증이 틱으로 들어가 이동이 폭주할 때 틱 지연이 된다.
 // 틱이 Self 인 이유: 요청 없는 틱이 대부분이라 읽기 잠금으로 거르고, 경계 신고는 쓰기 잠금을 놓은 뒤에 한다.
 class MoveComponent final
@@ -16,11 +15,17 @@ public:
     static constexpr EUnitComponent kSlot = EUnitComponent::Move;
     static constexpr ETickMode kTickMode = ETickMode::Self;
 
+    using Clock = std::chrono::steady_clock;
+
+    // 같은 사람의 거절 로그는 이 간격에 한 줄만 남긴다(그 사이 수는 다음 줄의 Suppressed).
+    static constexpr auto kRejectLogInterval = std::chrono::seconds{1};
+
     MoveComponent(const float x, const float y) noexcept
         : _x(x)
         , _y(y)
         , _requestedX(x)
         , _requestedY(y)
+        , _accepted{x, y}
     {
     }
 
@@ -38,18 +43,32 @@ public:
         _hasRequest = true;
     }
 
-    // 검증과 기록이 한 잠금 안이다. 거절 로그는 호출부가 잠금을 놓은 뒤 남긴다.
-    [[nodiscard]] bool TryRequestMove(const float x, const float y, const float maxStep) noexcept
+    struct MoveRequest
     {
-        const float dx = x - _requestedX;
-        const float dy = y - _requestedY;
-        if (!std::isfinite(x) || !std::isfinite(y) || dx * dx + dy * dy > maxStep * maxStep)
-        {
-            return false;
-        }
-        RequestMove(x, y);
-        return true;
-    }
+        Common::Position to;
+        bool dead{};          // 전투 칸 값. 이 칸 잠금 안에서 전투 칸을 잡지 않으려고 부르는 쪽이 먼저 읽어 넘긴다
+        float moveSpeed{};    // 직업 이동 속도
+        Clock::time_point now;
+    };
+
+    struct MoveRejection
+    {
+        Common::EMoveReject reason{};
+        Common::Position correctTo;   // 마지막으로 받아들인 요청 좌표(Z2CMoveCorrect)
+        uint32_t rejects{};           // 접속 후 누적(Dead 제외)
+        bool log{};                   // 이번 거절을 로그로 남길 차례다(kRejectLogInterval)
+        uint32_t suppressed{};        // 지난 로그 뒤 남기지 않은 거절 수
+    };
+
+    // 검사(MoveValidator)·기록·거절 집계가 한 잠금 안이다. 보정 전송과 로그는 호출부가 잠금을 놓은 뒤에 한다.
+    [[nodiscard]] std::expected<void, MoveRejection> TryRequestMove(const MoveRequest& request, const ZoneLimits& limits) noexcept;
+
+    // 존을 옮겨도 이어서 센다(W2ZEnterZone::moveRejects). 전제: 입장 처리에서 AddUnit 전에 부른다.
+    void RestoreRejects(const uint32_t rejects) noexcept { _rejects = rejects; }
+
+    [[nodiscard]] uint32_t GetRejects() const noexcept { return _rejects; }
+
+    [[nodiscard]] float GetBudgetForTest() const noexcept { return _budget.Available(); }
 
     // 요청 좌표가 bounds(이 존) 밖이면 확정하지 않고 취소한 뒤 그 좌표를 돌려준다(신고는 호출부가 잠금을 놓은 뒤).
     [[nodiscard]] std::optional<Common::Position> ApplyRequestWithin(const ZoneDef* bounds) noexcept;
@@ -81,6 +100,7 @@ public:
     {
         _x = x;
         _y = y;
+        _accepted = Common::Position{x, y};
         CancelRequest();
         _moved = true;
         _movedForFar = true;
@@ -122,4 +142,12 @@ private:
     bool _hasRequest{false};
     bool _moved{false};
     bool _movedForFar{false};
+
+    // 검사 기준은 _requested 가 아니라 이것이다: 틱이 경계 밖 요청을 지워도(CancelRequest) 클라이언트는 계속 앞으로 보내, 확정 좌표에서 재면
+    // 같은 길을 틱마다 다시 깎아 존 이동 중 정상 이동이 TooFast 가 된다. 재현: MoveRequestTest.MovesWhileCrossingAreMeasuredFromTheLastAcceptedRequest
+    Common::Position _accepted;
+    MoveBudget _budget;
+    uint32_t _rejects{};
+    uint32_t _rejectsSinceLog{};
+    Clock::time_point _rejectLoggedAt{};
 };

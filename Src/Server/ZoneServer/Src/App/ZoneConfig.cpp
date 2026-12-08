@@ -83,6 +83,9 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     auto& limits = config.limits;
     limits.maxMoveStep = static_cast<float>(
         file.GetInt64("move.max_step", static_cast<int64_t>(limits.maxMoveStep), 1, 10'000));
+    // 1 아래면 정상 속도도 예산이 줄어 결국 거절된다.
+    limits.moveSpeedTolerance = static_cast<float>(file.GetDouble("move.speed_tolerance", limits.moveSpeedTolerance, 1.0, 10.0));
+    limits.moveBudgetMaxSec = static_cast<float>(file.GetDouble("move.budget_max_sec", limits.moveBudgetMaxSec, 0.1, 60.0));
     limits.maxMailCount = static_cast<size_t>(
         file.GetInt64("mail.max_count", static_cast<int64_t>(limits.maxMailCount), 1, 10'000));
     limits.maxItemStack = static_cast<int32_t>(file.GetInt64("bag.max_stack", limits.maxItemStack, 1, 1'000'000'000));

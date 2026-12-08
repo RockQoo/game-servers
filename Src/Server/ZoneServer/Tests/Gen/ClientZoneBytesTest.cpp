@@ -125,6 +125,12 @@ namespace
         Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF03166CFBFF8D1A0600");
     }
 
+    TEST(ClientZoneBytesTest, Z2CMoveCorrect)
+    {
+        const auto sample = Z2CMoveCorrect{.position = Position{.x = -1.25f, .y = 2.5f}, .reason = EMoveReject::TooFast};
+        Tests::CheckWireBytes(sample, "0000A0BF0000204004");
+    }
+
     TEST(ClientZoneBytesTest, Z2CPlayerSnapshot)
     {
         const auto sample = Z2CPlayerSnapshot{.level = LevelInfo{.level = 2, .exp = 200007}, .currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = 4000000028001}, CurrencyInfo{.type = ECurrencyType::Gold, .amount = 6000000042001}}, .items = {ItemInfo{.itemId = ItemId{-7000000049001}, .itemType = EItemType::Claw, .count = -900028}, ItemInfo{.itemId = ItemId{10000000070001}, .itemType = EItemType::Claw, .count = 1200037}}, .totalMails = 3342, .mails = {MailInfo{.mailId = MailId{14000000098001}, .title = "가15", .body = "가16", .sendUt = -17000000119001, .endUt = 18000000126001}, MailInfo{.mailId = MailId{-19000000133001}, .title = "가20", .body = "가21", .sendUt = 22000000154001, .endUt = -23000000161001}}};

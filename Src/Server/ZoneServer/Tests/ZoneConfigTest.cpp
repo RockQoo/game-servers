@@ -62,4 +62,25 @@ namespace
         EXPECT_THROW(static_cast<void>(load(99)), std::exception);
         EXPECT_THROW(static_cast<void>(load(60'001)), std::exception);
     }
+
+    // 실수 키. nan 은 범위 비교를 모두 거짓으로 지나가므로 따로 막아야 한다.
+    TEST_F(ZoneConfigTest, MoveBudgetKeysAreRealNumbersInRange)
+    {
+        const auto load = [this](const std::string_view tolerance, const std::string_view budgetSec)
+        {
+            std::ofstream(_path, std::ios::binary)
+                << std::format("move.speed_tolerance = {}\nmove.budget_max_sec = {}\n", tolerance, budgetSec);
+            return LoadConfig(_path.string(), {}).limits;
+        };
+        const auto limits = load("1.5", "2.25");
+        EXPECT_FLOAT_EQ(limits.moveSpeedTolerance, 1.5f);
+        EXPECT_FLOAT_EQ(limits.moveBudgetMaxSec, 2.25f);
+        EXPECT_FLOAT_EQ(load("1", "60").moveBudgetMaxSec, 60.0f) << "정수도 된다";
+
+        EXPECT_THROW(static_cast<void>(load("0.9", "1")), std::exception) << "1 아래면 정상 속도도 예산이 준다";
+        EXPECT_THROW(static_cast<void>(load("1.2", "0.05")), std::exception);
+        EXPECT_THROW(static_cast<void>(load("nan", "1")), std::exception);
+        EXPECT_THROW(static_cast<void>(load("1.2", "inf")), std::exception);
+        EXPECT_THROW(static_cast<void>(load("1.2x", "1")), std::exception);
+    }
 }

@@ -62,6 +62,16 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
     }
 }
 
+Common::Z2WZoneTransfer TickProcessor::ToZoneTransfer(const Common::ZoneId from, const Player& player, const float x, const float y)
+{
+    return Common::Z2WZoneTransfer{
+        .zoneId = from,   // 보내는 쪽 존이다(목표가 아니다)
+        .x = x,
+        .y = y,
+        .moveRejects = player.Get<MoveComponent>()->GetRejects(),
+    };
+}
+
 KillLootBody TickProcessor::ToKillLootBody(KillLoot&& killLoot)
 {
     return KillLootBody{.playerId = killLoot.killer, .killer = std::move(killLoot.killerObject), .loots = std::move(killLoot.loots),
@@ -90,11 +100,7 @@ void TickProcessor::RequestZoneTransfer(const Common::UnitId unitId, const float
         return;
     }
 
-    const Common::Z2WZoneTransfer packet{
-        .zoneId = _zone->GetZoneId(),   // 보내는 쪽 존이다(목표가 아니다)
-        .x = x,
-        .y = y,
-    };
+    const auto packet = ToZoneTransfer(_zone->GetZoneId(), *player, x, y);
 
     // 독점 잠금을 쥐고 보낸다: 앞서 열린 변경은 전송까지 끝났고 뒤에 열리는 변경은 이동 중을 보고 거절되어,
     // World 가 만드는 스냅샷에 떠난 존의 변경이 빠지지 않는다(Unit::LockContentShared 주석).

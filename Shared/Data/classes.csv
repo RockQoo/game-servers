@@ -4,7 +4,7 @@
 #   key         코드의 직업 이름(knight·mage). id 와 어긋나면 서버·클라이언트가 뜨지 않는다
 #   name·model  화면 이름, 캐릭터 모델 Src/Client/Assets/Models/<model>.glb (클라이언트만)
 #   hp          최대 HP(직업 도입 전 플레이어 100)
-#   move_speed  이동 속도(단위/초, 30 이하 -- 경계 너머 사거리 여유 kGhostRangeSlack 가 30 을 전제로 한다). 서버는 아직 걸음 상한으로 보지 않는다
+#   move_speed  이동 속도(단위/초, 30 이하 -- 경계 너머 사거리 여유 kGhostRangeSlack 가 30 을 전제로 한다). 서버 이동 예산이 이 속도로 쌓인다(zone.cfg move.*)
 #   skills      이 직업이 쓰는 기술(skills.csv id, | 로 구분, 1~4개). 첫 번째가 기본 공격이고 클라이언트 단축키 1·2·3·4 가 차례로 맞는다.
 #               다른 기술 요청은 서버가 UnknownSkill 로 거절한다. 수치(사거리·쿨다운·피해·시전·투사체)는 skills.csv 에 있다
 # 기사: HP 높고 근접 -- 베기(즉시) + 휩쓸기(부채꼴, 시전 0.3초) + 관통 찌르기(직선, 시전 0.5초).

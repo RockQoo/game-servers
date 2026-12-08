@@ -101,6 +101,7 @@ Console.WriteLine($"[stress] 끝 {clock.Elapsed.TotalSeconds:F0}초 -- {Line(bot
 Console.WriteLine($"[stress] 끊김 이유: {Join(Stats.CloseReasons)}");
 Console.WriteLine($"[stress] 직업(서버가 알려 준 것:수): {Join(Stats.Classes)}");
 Console.WriteLine($"[stress] 줍기 거절(오류 코드:수): {Join(Stats.PickupRejected)}");
+Console.WriteLine($"[stress] 이동 거절(서버 보정, 이유:수): {Join(Stats.MoveCorrectReasons)} (보낸 이동 {Stats.MovesSent})");
 Console.WriteLine($"[stress] 결과 없이 버린 줍기(지연 짝 맞추기, 5초): {Stats.PickupsLost}");
 
 var goldBots = bots.Where(bot => bot.Gold >= 0).ToList();
@@ -196,7 +197,7 @@ static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, C
 static string Line(List<Bot> bots, Options options) =>
     $"conn={Stats.Connected} login={Stats.LoggedIn} loginRetries={Stats.LoginRetries} entered={Stats.Entered} drop={Stats.Disconnected} pings={Stats.PingsSent} " +
     $"in={Stats.PacketsIn} bytesIn={Stats.BytesIn} attackNotifies={Stats.AttackNotifies} out={Stats.PacketsOut} handoffs={Stats.Handoffs} attacks={Stats.Attacks} hits={Stats.Hits} " +
-    $"kills={Stats.Kills} deaths={Stats.Deaths} loots={Stats.LootsSeen} pickups={Stats.PickupsSent} " +
+    $"kills={Stats.Kills} deaths={Stats.Deaths} moveCorrected={Stats.MoveCorrected} loots={Stats.LootsSeen} pickups={Stats.PickupsSent} " +
     $"gold={Stats.PickedGold} items={Stats.PickedItems} grantedGold={Stats.GrantedGold} grantedItems={Stats.GrantedItems} expGrants={Stats.ExpGrants} levelUps={Stats.LevelUps} " +
     $"reflects={Stats.ReflectsUsed} reflectKills={Stats.ReflectKills} rejected={Stats.AttackRejected} cooldownRejected={Stats.AttackCooldownRejected} " +
     $"skillNotifies={Stats.SkillNotifies} castsCanceled={Stats.CastsCanceled} othersAttacks={Stats.OthersAttacks} warned={Stats.WarnedAttacks} " +

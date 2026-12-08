@@ -30,6 +30,10 @@ namespace Core
         [[nodiscard]] int64_t GetInt64(const std::string_view key, const int64_t fallback,
                                         const int64_t minValue, const int64_t maxValue) const;
 
+        // 실수가 아니거나(nan·inf 포함) 범위 밖이면 던진다.
+        [[nodiscard]] double GetDouble(const std::string_view key, const double fallback,
+                                       const double minValue, const double maxValue) const;
+
         // 키 오타를 잡는 유일한 수단이다: 잘못 적은 키는 기본값으로 뜨고 아무 증상이 없다.
         void WarnUnusedKeys() const;
 

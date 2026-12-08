@@ -571,6 +571,36 @@ public static partial class Packets
     }
 
     /// <summary>
+    /// 이동이 거절됐다(MoveValidator). 거절된 사람에게만 간다. 서버 위치는 그대로이고, 받으면 내 캐릭터를 position 으로 바로 옮긴다(보간 없음).
+    /// position 은 서버가 마지막으로 받아들인 요청 좌표다 -- 다음 이동은 여기서부터 잰다.
+    /// </summary>
+    public readonly partial record struct Z2CMoveCorrect(Packets.Position Position, MoveReject Reason) : IPacketData<Z2CMoveCorrect>
+    {
+        public const PacketId Id = PacketId.Z2CMoveCorrect;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 9;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            Position.Write(ref writer);
+            writer.WriteByte((byte)Reason);
+        }
+
+        public static Z2CMoveCorrect Read(ref PacketReader reader)
+        {
+            var v0 = Packets.Position.Read(ref reader);
+            var v1 = (MoveReject)reader.ReadByte();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CMoveCorrect value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
     /// 입장 때 내 콘텐츠의 시작 상태. **존 입장 통지 바로 뒤에 한 번** 보내고, 그 뒤의 변경은 Z2CTaskResult 의 태스크로만 온다
     /// (클라이언트는 이 값 위에 태스크를 그대로 적용한다). 존을 옮길 때마다 다시 오므로 받으면 통째로 덮는다.
     /// 우편은 최신(mailId 큰 것)부터 프레임에 들어가는 만큼만 싣는다 -- 꽉 찬 우편(1180바이트)이면 888통 남짓이 한 통(1MB)의 끝이다(FitSnapshotMails).

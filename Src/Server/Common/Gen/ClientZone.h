@@ -10,6 +10,7 @@
 #include "Server/Common/Gen/Combat.h"
 #include "Server/Common/Gen/Ids.h"
 #include "Server/Common/Gen/Info.h"
+#include "Server/Common/Gen/Move.h"
 #include "Server/Common/Gen/Packet.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
@@ -268,6 +269,19 @@ namespace Common
         int32_t maxHp{};
 
         SERIALIZE_FIELDS(unitId, level, hp, maxHp)
+    };
+
+    // 이동이 거절됐다(MoveValidator). 거절된 사람에게만 간다. 서버 위치는 그대로이고, 받으면 내 캐릭터를 position 으로 바로 옮긴다(보간 없음).
+    // position 은 서버가 마지막으로 받아들인 요청 좌표다 -- 다음 이동은 여기서부터 잰다.
+    struct Z2CMoveCorrect
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CMoveCorrect;
+        static constexpr size_t kWireBytes = 9;   // 와이어 고정 크기(생성기 계산)
+
+        Position position{};
+        EMoveReject reason{};
+
+        SERIALIZE_FIELDS(position, reason)
     };
 
     // 입장 때 내 콘텐츠의 시작 상태. **존 입장 통지 바로 뒤에 한 번** 보내고, 그 뒤의 변경은 Z2CTaskResult 의 태스크로만 온다

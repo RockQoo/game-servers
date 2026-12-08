@@ -69,6 +69,8 @@ public enum PacketId : ushort
     Z2CSkillNotify = 1014,
     /// <summary>레벨이 올랐다(unitId, 레벨, HP, 최대 HP). 오른 사람 둘레 Near + Far + 경계 너머 고스트 둘레</summary>
     Z2CLevelUpNotify = 1015,
+    /// <summary>이동이 거절됐다(서버 좌표 + 이유). 거절된 사람에게만. 받으면 내 캐릭터를 그 자리로 바로 옮긴다</summary>
+    Z2CMoveCorrect = 1016,
 
     // ---- C2W (2000 ~ 2999) ----
     // 클라이언트 -> World. **이 대역만 World 가 끝점이다.** Gateway 는 여전히 내용을 모르는 릴레이지만, World 는

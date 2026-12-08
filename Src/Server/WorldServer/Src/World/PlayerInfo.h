@@ -138,6 +138,9 @@ struct PlayerInfo
     // 적재가 인증 플래그보다 앞이라 맨몸이어도 된다(그 뒤로는 playerId 레인이 읽기만 한다).
     Common::ECharacterClass characterClass{Common::ECharacterClass::None};
 
+    // 접속 후 이동 거절 누적(존이 검사하고 존 이동 요청에 실어 올린다). 다음 존 입장에 실어 존을 옮겨도 이어서 센다. DB 에는 남기지 않는다.
+    uint32_t moveRejects{};
+
     // 콘텐츠 하나 = 캐시 하나. 콘텐츠가 늘면 여기 한 줄 + 그 파일 하나, 아래 함수들은 위임 한 줄씩.
     MailCache mailCache;
     CurrencyCache currencyCache;

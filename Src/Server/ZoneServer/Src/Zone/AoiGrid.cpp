@@ -21,7 +21,7 @@ AoiGrid::AoiGrid(const float xMin, const float xMax, const float yMin, const flo
 
 AoiGrid::Cell AoiGrid::CellOf(const float x, const float y) const noexcept
 {
-    // NaN 은 이동 검증(MoveComponent::TryRequestMove)이 막아서 여기 오지 않는다.
+    // NaN 은 이동 검증(MoveValidator)이 막아서 여기 오지 않는다.
     const auto column = static_cast<int32_t>(std::floor((x - _xMin) / _cellSize));
     const auto row = static_cast<int32_t>(std::floor((y - _yMin) / _cellSize));
     return Cell{std::clamp(column, 0, _columns - 1), std::clamp(row, 0, _rows - 1)};

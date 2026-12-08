@@ -16,6 +16,11 @@ struct ZoneLimits
     // 존 한 변(200)의 절반이라 한 번에 존 하나를 건너뛰지 못한다.
     float maxMoveStep{100.0f};
 
+    // 이동 예산(MoveBudget): 초당 직업 이동 속도 x moveSpeedTolerance 만큼 쌓이고, moveBudgetMaxSec 초치에서 멈춘다.
+    // 1 보다 커야 받는 시각의 흔들림을 덮는다. 값은 StressBot 측정으로 정했다(zone.cfg 주석).
+    float moveSpeedTolerance{1.2f};
+    float moveBudgetMaxSec{1.0f};
+
     // 함정: 이것만으로는 프레임 상한을 못 지킨다(꽉 찬 우편 1180 바이트, 888 통 넘게 올리면 넘는다). 그래서 World 가
     // W2ZEnterZone 을 만들 때 바이트 예산으로 한 번 더 자른다(FitMailsInFrame).
     size_t maxMailCount{100};

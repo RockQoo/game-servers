@@ -1332,6 +1332,76 @@ namespace
         EXPECT_TRUE(sawMage) << "기사가 마법사의 출현을 받았다";
     }
 
+    // ── 이동 검증: 거절이면 서버 위치는 그대로, 보정은 그 사람에게만 ────────────────────────────
+
+    TEST_F(ZoneFlowTest, RejectedMoveSendsTheCorrectionOnlyToTheMover)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 122.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        _timeline.clear();
+
+        constexpr float nan = std::numeric_limits<float>::quiet_NaN();
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{nan, 50.0f}}));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{195.0f, 50.0f}}));   // 75: 상한(100) 안, 예산(36) 밖
+
+        const auto corrections = EventsFor(1, PacketId::Z2CMoveCorrect);
+        ASSERT_EQ(corrections.size(), 2u);
+        EXPECT_EQ(corrections[0].source, Event::ESource::ClientRelay) << "팬아웃이 아니라 그 사람 접속으로";
+        const auto first = corrections[0].As<Common::Z2CMoveCorrect>();
+        EXPECT_EQ(first.reason, Common::EMoveReject::NotFinite);
+        EXPECT_FLOAT_EQ(first.position.x, 120.0f) << "서버 좌표";
+        EXPECT_FLOAT_EQ(first.position.y, 50.0f);
+        EXPECT_EQ(corrections[1].As<Common::Z2CMoveCorrect>().reason, Common::EMoveReject::TooFast);
+        EXPECT_TRUE(EventsFor(2, PacketId::Z2CMoveCorrect).empty()) << "다른 사람은 받지 않는다";
+        EXPECT_EQ(Find(1)->Get<MoveComponent>()->GetRejects(), 2u);
+
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        EXPECT_FLOAT_EQ(Find(1)->GetPosition().x, 120.0f) << "거절된 좌표로 가지 않는다";
+
+        // 보정 좌표에서 다시 걷는 클라이언트는 바로 받는다(연속 거절 없음).
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{121.5f, 50.0f}}));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        EXPECT_EQ(EventsFor(1, PacketId::Z2CMoveCorrect).size(), 2u);
+        EXPECT_FLOAT_EQ(Find(1)->GetPosition().x, 121.5f);
+    }
+
+    // 쓰러져 있을 때 온 이동은 예전처럼 조용히 버린다(쓰러지는 순간 날아오던 이동이라 세지도 보정하지도 않는다).
+    TEST_F(ZoneFlowTest, MoveWhileDeadIsDroppedWithoutCorrection)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        (void)player->Get<CombatComponent>().WLock()->TakeDamage(100'000, std::chrono::steady_clock::now());
+        ASSERT_TRUE(player->IsDead());
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{121.0f, 50.0f}}));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CMoveCorrect).empty());
+        EXPECT_EQ(player->Get<MoveComponent>()->GetRejects(), 0u);
+        EXPECT_FLOAT_EQ(player->GetPosition().x, 120.0f);
+    }
+
+    // 누적은 접속 후 값이다: 입장 패킷의 값에서 이어 세고, 존 이동 요청에 실어 올린다.
+    TEST_F(ZoneFlowTest, MoveRejectsComeInWithTheEnterAndGoOutWithTheZoneTransfer)
+    {
+        Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = 120.0f, .y = 50.0f},
+                                   .characterClass = Common::ECharacterClass::Knight, .moveRejects = 5};
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, enter));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+        EXPECT_EQ(player->Get<MoveComponent>()->GetRejects(), 5u);
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{1'000.0f, 50.0f}}));
+        EXPECT_EQ(EventsFor(1, PacketId::Z2CMoveCorrect).back().As<Common::Z2CMoveCorrect>().reason, Common::EMoveReject::TooFar);
+
+        const auto transfer = TickProcessor::ToZoneTransfer(_zone->GetZoneId(), *player, 201.0f, 50.0f);
+        EXPECT_EQ(transfer.moveRejects, 6u);
+        EXPECT_EQ(transfer.zoneId, _zone->GetZoneId());
+    }
+
     // 존 이동이 막혀 되돌아온 사람의 스냅샷은 패킷(World 캐시 사본)이 아니라 살아 있는 Player 의 값이다(World 에 아직 안 닿은 변경 포함).
     TEST_F(ZoneFlowTest, ReturnedPlayerSnapshotCarriesTheLivePlayerValues)
     {

@@ -22,6 +22,7 @@ public static class Stats
     public static long WarnedAttacks;   // 그중 예고(시전·투사체 통지)를 먼저 받은 수
     public static long LeadSumMs;       // WarnedAttacks 로 나눠 평균
     public static long MovesSent;
+    public static long MoveCorrected;   // 서버가 거절해 되돌린 내 이동(Z2CMoveCorrect). 정상 봇은 0 이어야 한다(zone.cfg move.* 기본값의 근거)
     public static long Attacks;
     public static long Hits;
     public static long Kills;
@@ -82,6 +83,9 @@ public static class Stats
     public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> Classes = new();
 
     public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> CloseReasons = new();
+
+    // EMoveReject 이름 -> 수
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> MoveCorrectReasons = new();
 
     // BASIC 레인이 멈추면 줍기 지연이 먼저 늘어난다.
     private static long s_pickupLatencyTotalUs;

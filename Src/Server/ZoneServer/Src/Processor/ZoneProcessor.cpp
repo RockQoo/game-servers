@@ -97,6 +97,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
                                           _zone->GetZoneId(), packet.head.x, packet.head.y,
                                           ClassSpecFor(playerId, packet.characterClass));
         PlayerContents::Init(*player, packet);
+        player->Get<MoveComponent>().WLock()->RestoreRejects(packet.moveRejects);
 
         // 입장 통지를 AddUnit 전에 보낸다: 넣는 순간 다음 틱이 출현 통지를 보내는데, 그게 먼저 닿으면 클라이언트가
         // 입장 통지에서 시야를 비워 버린다(깜빡임 방지 순서).

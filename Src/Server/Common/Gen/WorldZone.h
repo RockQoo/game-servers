@@ -145,24 +145,28 @@ namespace Common
         std::vector<MailInfo> mails{};
         std::vector<CurrencyInfo> currencies{};
         std::vector<ItemInfo> items{};
+        // 접속 후 이동 거절 누적 횟수(Dead 제외). 떠난 존이 Z2WZoneTransfer 로 올린 값을 World 가 들고 있다가 싣는다 -- 존을 옮겨도 이어서 센다.
+        uint32_t moveRejects{};
 
-        SERIALIZE_FIELDS(head, gatewayLinkId, characterClass, level, mails, currencies, items)
+        SERIALIZE_FIELDS(head, gatewayLinkId, characterClass, level, mails, currencies, items, moveRejects)
     };
 
-    // 존이 "이 플레이어가 내 사각형을 벗어났다"고 올린다. **필드는 W2ZEnterZoneHead와 같지만
+    // 존이 "이 플레이어가 내 사각형을 벗어났다"고 올린다. **앞 세 필드는 W2ZEnterZoneHead와 같지만
     // zoneId의 뜻이 반대다** -- 목표 존이 아니라 보내는 쪽(현재) 존이고, World 로그용일 뿐
     // 실제 라우팅 대상은 x/y로 정해진다. 그래서 구조체를 따로 둔다(ToEnterZoneHead가 그 경계다).
     struct Z2WZoneTransfer
     {
         static constexpr PacketId kPacketId = PacketId::Z2WZoneTransfer;
-        static constexpr size_t kWireBytes = 12;   // 와이어 고정 크기(생성기 계산)
+        static constexpr size_t kWireBytes = 16;   // 와이어 고정 크기(생성기 계산)
 
         // 보내는 쪽(현재) 존
         ZoneId zoneId{};
         float x{};
         float y{};
+        // 이 사람의 접속 후 이동 거절 누적 횟수(W2ZEnterZone::moveRejects 로 다음 존에 넘어간다)
+        uint32_t moveRejects{};
 
-        SERIALIZE_FIELDS(zoneId, x, y)
+        SERIALIZE_FIELDS(zoneId, x, y, moveRejects)
     };
 
     // 이 존에서 그 사람을 빼라는 지시. 누구인지는 봉투가 말하고, 본문은 이유만 싣는다.

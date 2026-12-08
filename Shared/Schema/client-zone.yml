@@ -251,6 +251,17 @@ packets:
       - name: maxHp
         type: int32
 
+  - name: Z2CMoveCorrect
+    cs: true
+    doc: |
+      이동이 거절됐다(MoveValidator). 거절된 사람에게만 간다. 서버 위치는 그대로이고, 받으면 내 캐릭터를 position 으로 바로 옮긴다(보간 없음).
+      position 은 서버가 마지막으로 받아들인 요청 좌표다 -- 다음 이동은 여기서부터 잰다.
+    fields:
+      - name: position
+        type: Position
+      - name: reason
+        type: EMoveReject
+
   - name: Z2CPlayerSnapshot
     cs: true
     doc: |

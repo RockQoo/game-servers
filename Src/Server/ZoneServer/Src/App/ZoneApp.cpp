@@ -219,6 +219,8 @@ void ZoneApp::Run()
         .KV("SpawnScale", _config.spawnScale)
         .KV("PerfMs", _config.perfInterval.count())
         .KV("MaxMoveStep", _config.limits.maxMoveStep)
+        .KV("MoveSpeedTolerance", _config.limits.moveSpeedTolerance)
+        .KV("MoveBudgetMaxSec", _config.limits.moveBudgetMaxSec)
         .KV("MaxMailCount", _config.limits.maxMailCount)
         .KV("MaxItemStack", _config.limits.maxItemStack)
         .KV("MailDurationSec", std::format("{}~{}", _config.limits.mailDurationMinSec, _config.limits.mailDurationMaxSec));

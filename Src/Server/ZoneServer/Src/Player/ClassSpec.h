@@ -4,7 +4,7 @@
 #include "Server/Common/Src/Combat.h"
 
 // Player 가 값으로 들어 표보다 오래 살아도 된다. 기술 수치는 ClassTable::PostLoad 가 skills.csv 에서 채운다.
-// 한계: 서버는 moveSpeed 를 아직 걸음 상한으로 보지 않는다(zone.cfg move.max_step 이 본다).
+// moveSpeed 는 서버 이동 예산(Unit/MoveValidator.h MoveBudget)이 쌓이는 속도다.
 struct ClassSpec
 {
     using Key = Common::ECharacterClass;   // GetGameData().Get<ClassSpec>(class)

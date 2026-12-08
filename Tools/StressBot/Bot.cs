@@ -38,6 +38,7 @@ public sealed class Bot(int index, string name, Options options)
     private readonly SkillWarnings warnings_ = new();
     private readonly CastLock cast_ = new();            // 시전 중엔 서서 기다린다(움직이면 서버가 취소한다)
     private readonly SelfSkillCooldown selfSkill_ = new();
+    private readonly MoveCorrection moveCorrection_ = new();
     private double lastStepAt_ = -10;
     private const double StandStillBeforeCast = 0.15;   // 서버 틱 50ms x 3
 
@@ -217,6 +218,17 @@ public sealed class Bot(int index, string name, Options options)
                                 unit.Y = move.Position.Y;
                             }
                         }
+                    }
+
+                    break;
+
+                case PacketId.Z2CMoveCorrect:
+                    if (moveCorrection_.OnCorrect(packet.Body) is { } corrected)
+                    {
+                        // 보간 없이 그 자리로: 다음 걸음은 서버가 받아들인 좌표에서 잰다.
+                        (x_, y_) = (corrected.X, corrected.Y);
+                        Interlocked.Increment(ref Stats.MoveCorrected);
+                        Stats.Count(Stats.MoveCorrectReasons, corrected.Reason.ToString());
                     }
 
                     break;

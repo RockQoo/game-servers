@@ -168,6 +168,24 @@ namespace
         EXPECT_EQ(Population(ZoneId{2}), 0);
     }
 
+    // 이동 거절 누적은 접속 후 값이다: 떠난 존이 존 이동 요청에 실어 올린 값을 대상 존 입장에 그대로 싣는다.
+    TEST_F(WorldFlowTest, HandoffCarriesMoveRejectsIntoTheTargetZone)
+    {
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, kPlayer, "flow_handoff_rejects"));
+        const auto firstEnter = TakeZoneStream(_zone1);
+        ASSERT_FALSE(firstEnter.empty());
+        EXPECT_EQ(firstEnter[0].As<Common::W2ZEnterZone>().moveRejects, 0u) << "접속 직후는 0";
+
+        ZoneSendsFor(_zone1, kPlayer, kClient,
+                     Common::Z2WZoneTransfer{.zoneId = ZoneId{1}, .x = 101.0f, .y = 50.0f, .moveRejects = 7});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        const auto toTarget = TakeZoneStream(_zone2);
+        ASSERT_EQ(toTarget.size(), 1u);
+        ASSERT_EQ(toTarget[0].innerPacketId, PacketId::W2ZEnterZone);
+        EXPECT_EQ(toTarget[0].As<Common::W2ZEnterZone>().moveRejects, 7u);
+    }
+
     // 늦게 온 이동 요청을 받으면 대상 존에 유령이 생긴다.
     TEST_F(WorldFlowTest, HandoffArrivingAfterDisconnectIsDropped)
     {

@@ -57,23 +57,74 @@ std::optional<Common::Position> MoveComponent::ApplyRequestWithin(const ZoneDef*
     return std::nullopt;
 }
 
+std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryRequestMove(const MoveRequest& request,
+                                                                               const ZoneLimits& limits) noexcept
+{
+    // 거절돼도 채운다: 시간은 흘렀다.
+    _budget.Refill(request.now, request.moveSpeed, limits);
+    const auto distance = MoveValidator::Validate(
+        MoveValidator::Input{.dead = request.dead, .from = _accepted, .to = request.to, .budget = _budget.Available()}, limits);
+    if (distance)
+    {
+        _budget.Spend(*distance);
+        _accepted = request.to;
+        RequestMove(request.to.x, request.to.y);
+        return {};
+    }
+
+    MoveRejection rejection{.reason = distance.error(), .correctTo = _accepted};
+    if (rejection.reason == Common::EMoveReject::Dead)
+    {
+        return std::unexpected(rejection);
+    }
+
+    rejection.rejects = ++_rejects;
+    if (_rejectLoggedAt == Clock::time_point{} || request.now - _rejectLoggedAt >= kRejectLogInterval)
+    {
+        rejection.log = true;
+        rejection.suppressed = std::exchange(_rejectsSinceLog, 0);
+        _rejectLoggedAt = request.now;
+    }
+    else
+    {
+        ++_rejectsSinceLog;
+    }
+    return std::unexpected(rejection);
+}
+
 void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMove& packet)
 {
-    // NaN 은 경계 판정을 통과해 존 이동으로 번지고(std::clamp 도 NaN 을 돌려준다) 전원에게 팬아웃된다.
-    // 한계: 거리 상한(move.max_step)은 순간이동만 막는 선이고 시간 기반 속도 검사는 아직 없다.
-    const float x = packet.move.x;
-    const float y = packet.move.y;
-    if (context.player.IsDead())
+    const MoveRequest request{
+        .to = packet.move,
+        .dead = context.player.IsDead(),
+        .moveSpeed = context.player.GetClassSpec().moveSpeed,
+        .now = Clock::now(),
+    };
+    const auto result = context.player.Get<MoveComponent>().WLock()->TryRequestMove(request, context.zone.GetLimits());
+    if (result)
     {
-        // 클라이언트도 막지만 서버가 권위다.
-        return;
-    }
-    if (!context.player.Get<MoveComponent>().WLock()->TryRequestMove(x, y, context.zone.GetLimits().maxMoveStep))
-    {
-        LOG.Warning(ELogCategory::Zone, "받을 수 없는 이동 좌표, 버림")
-            .KV("PlayerId", context.player.GetPlayerId()).KV("X", x).KV("Y", y);
+        // 여기서 통지하지 않는다: 틱 끝(Zone::UpdateAoi)에 받는 사람마다 한 통으로 나간다. 입력마다 보내면 "입력 x 보는 사람" 통이 된다.
         return;
     }
 
-    // 여기서 통지하지 않는다: 틱 끝(Zone::UpdateAoi)에 받는 사람마다 한 통으로 나간다. 입력마다 보내면 "입력 x 보는 사람" 통이 된다.
+    const auto& rejection = result.error();
+    if (rejection.reason == Common::EMoveReject::Dead)
+    {
+        // 보정도 로그도 없다: 쓰러지는 순간 날아오던 이동이고 부활은 제자리라 맞출 것이 없다.
+        return;
+    }
+
+    const Common::Z2CMoveCorrect correct{.position = rejection.correctTo, .reason = rejection.reason};
+    Common::AssertDirection<Common::Z2CMoveCorrect, Common::EPacketDirection::Z2C>();
+    context.zone.SendToClient(context.player.GetClientSessionId(), Common::Z2CMoveCorrect::kPacketId, Common::ToBytes(correct));
+
+    // 끊지 않는다: 누적 횟수로 차단·원인 조사를 나중에 정할 수 있게 남기기만 한다.
+    if (rejection.log)
+    {
+        LOG.Warning(ELogCategory::Zone, "이동 거절, 서버 좌표로 되돌림")
+            .KV("PlayerId", context.player.GetPlayerId()).KV("Reason", ToString(rejection.reason))
+            .KV("X", packet.move.x).KV("Y", packet.move.y)
+            .KV("ServerX", rejection.correctTo.x).KV("ServerY", rejection.correctTo.y)
+            .KV("Rejects", rejection.rejects).KV("Suppressed", rejection.suppressed);
+    }
 }

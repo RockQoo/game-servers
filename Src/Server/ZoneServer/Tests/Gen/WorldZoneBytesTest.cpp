@@ -43,14 +43,14 @@ namespace
 
     TEST(WorldZoneBytesTest, W2ZEnterZone)
     {
-        const auto sample = W2ZEnterZone{.head = W2ZEnterZoneHead{.zoneId = ZoneId{100004}, .x = 2.5f, .y = -3.75f}, .gatewayLinkId = 40000000077ULL, .characterClass = ECharacterClass::Mage, .level = LevelInfo{.level = 7, .exp = -700022}, .mails = {MailInfo{.mailId = MailId{8000000056001}, .title = "가9", .body = "가10", .sendUt = -11000000077001, .endUt = 12000000084001}, MailInfo{.mailId = MailId{-13000000091001}, .title = "가14", .body = "가15", .sendUt = 16000000112001, .endUt = -17000000119001}}, .currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = -19000000133001}, CurrencyInfo{.type = ECurrencyType::Gold, .amount = -21000000147001}}, .items = {ItemInfo{.itemId = ItemId{22000000154001}, .itemType = EItemType::Claw, .count = 2400073}, ItemInfo{.itemId = ItemId{-25000000175001}, .itemType = EItemType::Claw, .count = -2700082}}};
-        Tests::CheckWireBytes(sample, "A486010000002040000070C04D902F500900000002078A51F5FF0200C15A29A5460700000400EAB080390500EAB08031303723E7DCFEF5FFFF2108BEF7E90A000087CC9C332DF4FFFF0500EAB08031340500EAB080313581B5524A8D0E0000271F08E189F0FFFF02000177C8BD37B8EEFFFF01C771738EE6ECFFFF020091B93146021400000300499F240067C4DE3B43E9FFFF0300CECCD6FF");
+        const auto sample = W2ZEnterZone{.head = W2ZEnterZoneHead{.zoneId = ZoneId{100004}, .x = 2.5f, .y = -3.75f}, .gatewayLinkId = 40000000077ULL, .characterClass = ECharacterClass::Mage, .level = LevelInfo{.level = 7, .exp = -700022}, .mails = {MailInfo{.mailId = MailId{8000000056001}, .title = "가9", .body = "가10", .sendUt = -11000000077001, .endUt = 12000000084001}, MailInfo{.mailId = MailId{-13000000091001}, .title = "가14", .body = "가15", .sendUt = 16000000112001, .endUt = -17000000119001}}, .currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = -19000000133001}, CurrencyInfo{.type = ECurrencyType::Gold, .amount = -21000000147001}}, .items = {ItemInfo{.itemId = ItemId{22000000154001}, .itemType = EItemType::Claw, .count = 2400073}, ItemInfo{.itemId = ItemId{-25000000175001}, .itemType = EItemType::Claw, .count = -2700082}}, .moveRejects = 2800085};
+        Tests::CheckWireBytes(sample, "A486010000002040000070C04D902F500900000002078A51F5FF0200C15A29A5460700000400EAB080390500EAB08031303723E7DCFEF5FFFF2108BEF7E90A000087CC9C332DF4FFFF0500EAB08031340500EAB080313581B5524A8D0E0000271F08E189F0FFFF02000177C8BD37B8EEFFFF01C771738EE6ECFFFF020091B93146021400000300499F240067C4DE3B43E9FFFF0300CECCD6FFD5B92A00");
     }
 
     TEST(WorldZoneBytesTest, Z2WZoneTransfer)
     {
-        const auto sample = Z2WZoneTransfer{.zoneId = ZoneId{100004}, .x = 2.5f, .y = -3.75f};
-        Tests::CheckWireBytes(sample, "A486010000002040000070C0");
+        const auto sample = Z2WZoneTransfer{.zoneId = ZoneId{100004}, .x = 2.5f, .y = -3.75f, .moveRejects = 400013};
+        Tests::CheckWireBytes(sample, "A486010000002040000070C08D1A0600");
     }
 
     TEST(WorldZoneBytesTest, W2ZLeaveZone)

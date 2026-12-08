@@ -583,6 +583,8 @@ void BasicProcessor::HandleZoneTransfer(const ZoneStreamContext& context, const 
         return;
     }
 
+    player->moveRejects = transfer.moveRejects;
+
     const auto sourceKey = player->GetZoneKey();
     const auto targetZoneId = _zoneRegistry->FindZoneContaining(transfer.x, transfer.y);
     if (!targetZoneId)

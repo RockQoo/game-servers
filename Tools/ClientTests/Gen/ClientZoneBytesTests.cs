@@ -87,6 +87,10 @@ public sealed class ClientZoneBytesTests
         PacketBytes.Check(new Packets.Z2CLevelUpNotify(-1000000007001L, (byte)3, -300010, 400013), "A7D45A2B17FFFFFF03166CFBFF8D1A0600");
 
     [TestMethod]
+    public void Z2CMoveCorrect() =>
+        PacketBytes.Check(new Packets.Z2CMoveCorrect(new Packets.Position(-1.25f, 2.5f), MoveReject.TooFast), "0000A0BF0000204004");
+
+    [TestMethod]
     public void Z2CPlayerSnapshot() =>
         PacketBytes.Check(new Packets.Z2CPlayerSnapshot(new Packets.LevelInfo((byte)2, 200007), new Packets.CurrencyInfo[] { new Packets.CurrencyInfo(CurrencyType.Gold, 4000000028001L), new Packets.CurrencyInfo(CurrencyType.Gold, 6000000042001L) }, new Packets.ItemStack[] { new Packets.ItemStack(-7000000049001L, ItemType.Claw, -900028), new Packets.ItemStack(10000000070001L, ItemType.Claw, 1200037) }, (ushort)3342, new Packets.MailInfo[] { new Packets.MailInfo(14000000098001L, "가15", "가16", -17000000119001L, 18000000126001L), new Packets.MailInfo(-19000000133001L, "가20", "가21", 22000000154001L, -23000000161001L) }), "02470D030002000161AD9452A3030000011104DFFB74050000020097D07B2FA2F9FFFF03004444F2FF71B1734E180900000300A54F12000E0D0200D15E08A1BB0C00000500EAB08031350500EAB0803136271F08E189F0FFFF310C9DF35E10000077C8BD37B8EEFFFF0500EAB08032300500EAB080323191B9314602140000171B29E514EBFFFF");
 

@@ -115,6 +115,9 @@ enums:
           - name: Z2CLevelUpNotify
             value: 1015
             doc: 레벨이 올랐다(unitId, 레벨, HP, 최대 HP). 오른 사람 둘레 Near + Far + 경계 너머 고스트 둘레
+          - name: Z2CMoveCorrect
+            value: 1016
+            doc: 이동이 거절됐다(서버 좌표 + 이유). 거절된 사람에게만. 받으면 내 캐릭터를 그 자리로 바로 옮긴다
 
       - name: C2W
         doc: |

@@ -43,7 +43,7 @@ namespace
     static_assert(U(PacketId::Z2CEnterZoneNotify) == 1004 && U(PacketId::Z2CTaskResult) == 1007 && U(PacketId::Z2CUnitAppear) == 1008);
     static_assert(U(PacketId::Z2CUnitDisappear) == 1009 && U(PacketId::Z2CAttackNotify) == 1010 && U(PacketId::Z2CAttackRejected) == 1011);
     static_assert(U(PacketId::Z2CRespawnNotify) == 1012 && U(PacketId::Z2CPlayerSnapshot) == 1013 && U(PacketId::Z2CSkillNotify) == 1014);
-    static_assert(U(PacketId::Z2CLevelUpNotify) == 1015);
+    static_assert(U(PacketId::Z2CLevelUpNotify) == 1015 && U(PacketId::Z2CMoveCorrect) == 1016);
     static_assert(U(PacketId::C2WLogin) == 2001 && U(PacketId::C2WPing) == 2002 && U(PacketId::W2CLogin) == 3002);
     static_assert(U(PacketId::G2WClientConnected) == 4001 && U(PacketId::G2WClientDisconnected) == 4002 && U(PacketId::G2WRelay) == 4003);
     static_assert(U(PacketId::W2GRelay) == 5001 && U(PacketId::W2GDisconnectClient) == 5002);
