@@ -72,6 +72,8 @@
 <li><a href="#result">무엇이 올라갔나(내려갔나)</a>
 </li>
 <li><a href="#remaining">대가와 남은 것</a>
+</li>
+<li><a href="#lane-pool">레인 메시지 풀과 송신 임시 vector (효과 없음)</a>
 </li></ol>
 </nav>
 <h2 id="answer">1. 30초 요약</h2>
@@ -266,6 +268,49 @@ void PlayerCurrency::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
 <p>move한 값은 이후 다시 원본으로 사용할 수 없습니다. 핸들러와 모델 사이의 소유권 계약을 맞춰야 합니다. 봉투 통일은 서버 사이 패킷 형식을 바꾸므로 송수신 구현과 패킷 형식 검증도 함께 맞춰야 합니다.</p>
 <p>팬아웃 경로에는 대상별 봉투·프레임 생성이 남습니다. 기존 문서는 이 경로를 할당 2번·복사 3번으로 기술했지만, 전체 실행의 계측값은 아닙니다. SendRelay의 ToBytes·봉투·프레임 생성도 남습니다. 크기 예약과 gather 방식은 검토할 항목입니다. 현재 직렬화 도구 이름은 ByteWriter입니다.</p>
 <p>같은 조건으로 전후를 재기 전에는 비용 감소율을 주장할 수 없습니다. 기존에 제시한 비교 조건은 봇 500명·240초이며 실행 결과는 측정 전입니다. 이후 부하에서 확인된 큰 병목과 개선 결과는 <a href="send-batching.html">송신 묶기와 이동 통지 틱 묶기</a> 문서에서 다룹니다.</p>
+<h2 id="lane-pool">7. 레인 메시지 풀과 송신 임시 vector (2026-12-08, 효과 없음 판정 · 브랜치에만)</h2>
+<div class="answer">World 가 받은 프레임 하나마다 new 4번·delete 4번(Message 두 개, 본문, payload)을 하고, 송신은 프레임마다 임시 vector 를 만들어 버렸습니다. 스레드 캐시 + 전역 묶음 128 풀과 "목적 버퍼에 바로 쓰기"를 각각 만들어 같은 세션에서 번갈아 3회씩 쟀습니다. 풀은 World 릴레이 1건당 CPU 가 평균 10% 줄었지만(7.21 → 6.47µs) 흔들림 범위와 겹치고 World 메모리가 약 36MB 늘었습니다. 송신 임시 vector 없애기는 차이가 보이지 않았습니다. 둘 다 main 에 넣지 않고 로컬 브랜치(<code>pool/lane-message</code>, <code>pool/send-frame</code>)에 남겼습니다.</div>
+
+<h3>증상</h3>
+<p>부하 측정(<code>.perf/report-2026-12-08.html</code>)에서 할당 계수기 상위가 World <code>LaneMessage</code> 초당 약 19만, World·Gateway <code>SendFrame</code> 초당 약 6.4만이었습니다. 사전 검증(<code>.perf/pool-preverify-2026-12-08.html</code>)에서 World 수신 프레임 하나의 heap 시간이 약 479ns, 코어의 3.35% 였습니다.</p>
+
+<h3>원인</h3>
+<ul>
+<li>Io 스레드가 <code>Message</code>(56B)·본문(<code>make_shared</code>)·payload vector 를 만들고, 링크 레인이 <code>Message</code> 를 하나 더 만든 뒤 사람 레인이 넷 다 지웁니다. 빌리는 스레드와 반납 스레드가 다릅니다.</li>
+<li><code>Session::SendPacket</code> 은 <code>BuildFrame</code> 으로 만든 vector 를 <code>_pending</code> 에 복사하고 버렸고, Zone 팬아웃은 대상마다 <code>WrapRelay</code> vector 와 <code>BuildFrame</code> vector 두 개를 만들어 <code>_outbox</code> 에 복사했습니다.</li>
+</ul>
+
+<h3>해결(시도)</h3>
+<div class="compare">
+<div class="panel before"><h3>풀 (<code>pool/lane-message</code>)</h3>
+<p><code>Core::LanePool</code>: 크기 구간 21개(≤4096B), 스레드마다 free list, 캐시가 묶음의 2배가 되면 128개를 전역으로, 비면 전역 묶음을 통째로 받습니다. 블록 앞 16B 헤더에 구간과 빌린 스레드를 적어 다른 스레드 반납을 셉니다. <code>Message::operator new</code>, <code>PushMsg</code> 본문(<code>allocate_shared</code>), World <code>RecvStreamBody::payload</code>(<code>Core::LaneBytes</code>)에 씁니다. 스위치 <code>CORE_LANE_POOL</code>, 지표는 <code>[Perf] 풀</code> 줄.</p></div>
+<div class="panel after"><h3>송신 임시 vector 없애기 (<code>pool/send-frame</code>)</h3>
+<p><code>SendPacket</code> 은 상한을 먼저 보고 <code>_pending</code> 잠금 안에서 <code>AppendFrame</code> 으로 바로 씁니다. Zone 팬아웃은 <code>Common::AppendRelayFrame</code> 으로 헤더·봉투·본문을 <code>_outbox</code> 에 바로 씁니다. 바이트가 같은지는 <code>SendFrameBytesTest</code>·<code>RelayFrameBytesTest</code> 가 봅니다.</p></div>
+</div>
+
+<h3>결과</h3>
+<p class="note">조건: AMD Ryzen 7 9800X3D(8코어/16), Windows 11, Release x64. 기준 main <code>0c708cb</code>, 풀 <code>pool/lane-message</code>, 송신 <code>pool/send-frame</code>, 둘 다는 두 커밋을 합친 임시 빌드. wander 봇 300·spawn.scale 25·측정 120초·<code>intervals.perf_ms</code> 1000, 회차마다 서버 새로 띄움. 2026-12-08 13:30~13:59 한 세션에서 네 변형을 순서를 바꿔 가며 번갈아 3회씩(12회). 값은 평균(최소~최대). 릴레이 1건당 CPU = 프로세스 CPU% × 10⁴ ÷ World 릴레이/초.</p>
+<table>
+<tr><th>지표</th><th>기준</th><th>풀</th><th>송신 vector 없앰</th><th>둘 다</th></tr>
+<tr><td>World 릴레이/초</td><td class="num">66,783 (64,500~69,558)</td><td class="num">64,851 (61,552~67,537)</td><td class="num">56,346 (52,293~59,267)</td><td class="num">58,274 (55,155~60,779)</td></tr>
+<tr><td>World CPU %</td><td class="num">48.2 (43.4~54.7)</td><td class="num">42.0 (39.8~46.1)</td><td class="num">43.2 (38.8~46.1)</td><td class="num">41.8 (35.6~44.9)</td></tr>
+<tr><td>Gateway CPU %</td><td class="num">48.0 (45.7~52.5)</td><td class="num">48.2 (45.0~51.1)</td><td class="num">43.0 (40.3~46.5)</td><td class="num">42.7 (39.9~45.3)</td></tr>
+<tr><td>Zone 두 개 합 CPU %</td><td class="num">37.9 (31.4~48.6)</td><td class="num">32.2 (26.3~35.5)</td><td class="num">35.8 (23.5~58.8)</td><td class="num">20.6 (16.6~23.0)</td></tr>
+<tr><td>World µs / 릴레이</td><td class="num">7.21 (6.73~7.86)</td><td class="num">6.47 (6.08~6.83)</td><td class="num">7.71 (6.75~8.82)</td><td class="num">7.19 (6.05~8.12)</td></tr>
+<tr><td>Gateway µs / 릴레이</td><td class="num">7.18 (6.89~7.55)</td><td class="num">7.42 (7.31~7.57)</td><td class="num">7.63 (7.32~7.85)</td><td class="num">7.34 (6.78~7.80)</td></tr>
+<tr><td>세 서버 합 µs / 릴레이</td><td class="num">20.09 (18.99~21.36)</td><td class="num">18.84 (18.08~19.65)</td><td class="num">21.67 (19.37~24.30)</td><td class="num">18.06 (15.64~19.93)</td></tr>
+<tr><td>World 수신 경로 heap 할당/초</td><td class="num">약 28만(프레임당 4)</td><td class="num">약 150(4096B 넘는 것만, 풀 hit 99.4%)</td><td class="num">약 28만</td><td class="num">약 150</td></tr>
+<tr><td>SendFrame 계수기/초 (World·Gateway·Zone)</td><td class="num">7.2만·7.1만·3.3만</td><td class="num">7.0만·6.9만·3.2만</td><td class="num">0·0·0</td><td class="num">0·0·0</td></tr>
+<tr><td>World PrivateMB 최대</td><td class="num">15.3~16.5</td><td class="num bad">51.1~52.9</td><td class="num">13.2~15.3</td><td class="num bad">49.9~52.3</td></tr>
+</table>
+<p>풀 지표(World, <code>[Perf] 풀</code> 평균): 빌리기 초당 28만, hit 99.4%, 전역 교환 초당 약 1,640, 다른 스레드 반납 96.8%, 든 바이트 약 40MB(그중 약 38.6MB 가 캐시·전역에서 노는 블록). 측정 구간 중 새 덩어리는 처음 몇십 초 뒤 0 이었습니다.</p>
+
+<h3>판정과 남은 것</h3>
+<ul>
+<li><b>풀</b>: World µs/릴레이 범위(6.08~6.83)가 기준 범위(6.73~7.86)와 겹쳐 "흔들림을 넘는 개선"이 아닙니다. 평균 감소 0.74µs 는 사전 검증 예상(약 0.5µs)과 방향·크기가 맞지만, 메모리 +36MB 를 치를 만큼 확실하지 않아 main 에 넣지 않았습니다. 메모리는 레인 스레드 8개가 구간마다 최대 255블록을 들고, 큰 구간(≤4096B)도 같은 묶음 128 을 쓰기 때문입니다(추측: 풀 상한을 512B 로 낮추면 대부분 줄어든다, 측정 안 함).</li>
+<li><b>송신 임시 vector</b>: 계수기는 0 이 됐지만 CPU 차이가 보이지 않았습니다. 이 두 변형은 릴레이 수 자체가 15% 적게 나왔고(봇 out·in 도 같이 적음) 원인은 확인하지 못했습니다 -- 와이어 바이트는 시험으로 같음을 확인했습니다.</li>
+<li>둘 다 C# 으로 옮길 때(ArrayPool 등) 참고하려고 지우지 않고 브랜치에 남깁니다. 원자료: <code>.perf/tools-lane-pool/</code>(runs.txt·result.json).</li>
+</ul>
 </main>
 </body>
 </html>
