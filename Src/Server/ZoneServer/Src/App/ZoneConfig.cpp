@@ -30,6 +30,8 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     config.basicThreadCount = file.GetSize("pools.basic_threads", config.basicThreadCount);
     config.broadcastThreadCount =
         file.GetSize("pools.broadcast_threads", config.broadcastThreadCount);
+    config.unitTickThreadCount = static_cast<size_t>(file.GetInt64("pools.unit_tick_threads",
+        static_cast<int64_t>(config.unitTickThreadCount), 0, 64));
 
     config.tickInterval = file.GetMilliseconds("intervals.tick_ms", config.tickInterval);
     config.fanoutFlushInterval =

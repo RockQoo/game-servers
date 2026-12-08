@@ -13,6 +13,7 @@
 namespace Core
 {
     class RepeatingTimer;
+    class WorkerPool;
 }
 
 class TimerProcessor;
@@ -42,6 +43,9 @@ private:
     };
 
     ZoneConfig _config;
+
+    // _zones 보다 먼저 선언해 나중에 소멸한다: 존이 raw 포인터로 든다.
+    std::unique_ptr<Core::WorkerPool> _unitTickPool;
 
     Core::Service _network;
 

@@ -3,6 +3,8 @@
 
 #include "Player/Player.h"
 
+#include "Server/Core/Src/Thread/WorkerPool.h"
+
 void UnitContainer::AddUnit(const Unit::SPtr& unit)
 {
     if (unit == nullptr)
@@ -108,27 +110,33 @@ std::vector<Core::SessionId> UnitContainer::CollectClientSessionIds() const
     return sessionIds;
 }
 
-void UnitContainer::Tick(const UnitTickContext& context)
+void UnitContainer::Tick(const UnitTickContext& context, Core::WorkerPool* const pool)
 {
-    std::for_each(std::execution::par, _readiedUnits.begin(), _readiedUnits.end(),
-                  [&context](Unit* unit)
-                  {
-                      // par 에서 예외가 새면 std::terminate 다: 유닛 하나 때문에 프로세스가 죽지 않게.
-                      try
-                      {
-                          unit->Tick(context);
-                      }
-                      catch (const std::exception& ex)
-                      {
-                          LOG.Error(ELogCategory::Zone, "유닛 틱 중 예외")
-                              .KV("UnitId", unit->GetUnitId()).KV("What", ex.what());
-                      }
-                      catch (...)
-                      {
-                          LOG.Error(ELogCategory::Zone, "유닛 틱 중 알 수 없는 예외")
-                              .KV("UnitId", unit->GetUnitId());
-                      }
-                  });
+    auto tickOne = [&context](Unit* unit) noexcept
+    {
+        // 워커 스레드에서 예외가 새면 std::terminate 다: 유닛 하나 때문에 프로세스가 죽지 않게.
+        try
+        {
+            unit->Tick(context);
+        }
+        catch (const std::exception& ex)
+        {
+            LOG.Error(ELogCategory::Zone, "유닛 틱 중 예외")
+                .KV("UnitId", unit->GetUnitId()).KV("What", ex.what());
+        }
+        catch (...)
+        {
+            LOG.Error(ELogCategory::Zone, "유닛 틱 중 알 수 없는 예외")
+                .KV("UnitId", unit->GetUnitId());
+        }
+    };
+
+    if (pool == nullptr)
+    {
+        std::ranges::for_each(_readiedUnits, tickOne);
+        return;
+    }
+    pool->ForEach(std::span<Unit*>(_readiedUnits), tickOne);
 }
 
 UnitContainer::TickChanges UnitContainer::OnEndTick()

@@ -94,7 +94,7 @@ void Zone::Tick(const UnitTickContext& context)
         }
     };
 
-    _unitContainer.Tick(context);
+    _unitContainer.Tick(context, _unitTickPool);
     lap(ZonePerf::EPhase::Units);
 
     // 경계 너머 타격(Incoming)은 조각의 나머지와 달리 지금 꺼내 바로 아래 Resolve 에서 깎는다(UpdateAoi 에서 넣으면 한 틱 늦다).

@@ -25,6 +25,9 @@
     <Filter Include="Pipeline">
       <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-00000000000a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Thread">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-0000000000f1}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Task">
       <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000008}</UniqueIdentifier>
     </Filter>
@@ -309,6 +312,12 @@
     </ClCompile>
     <ClCompile Include="Src\Db\DbConnectionPool.cpp">
       <Filter>Db</Filter>
+    </ClCompile>
+    <ClInclude Include="Src\Thread\WorkerPool.h">
+      <Filter>Thread</Filter>
+    </ClInclude>
+    <ClCompile Include="Src\Thread\WorkerPool.cpp">
+      <Filter>Thread</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

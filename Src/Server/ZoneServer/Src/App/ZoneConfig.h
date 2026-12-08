@@ -21,6 +21,8 @@ struct ZoneConfig
     size_t lbThreadCount{2};
     size_t basicThreadCount{8};
     size_t broadcastThreadCount{4};
+    // 유닛 병렬 틱 워커(프로세스에 한 벌, 담당 존의 TICK 레인이 같이 쓴다). 0 = TICK 레인 혼자. 근거는 zone.cfg 주석.
+    size_t unitTickThreadCount{4};
     // TICK 은 설정에서 받지 않는다: 존 수에서 계산해야 주인(존 서수)과 레인이 1:1 로 맞는다(ProcessorIds.h TickLaneCount).
 
     std::chrono::milliseconds tickInterval{50};

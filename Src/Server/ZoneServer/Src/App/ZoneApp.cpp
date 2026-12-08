@@ -13,6 +13,7 @@
 #include "Processor/ZoneNetworkProcessor.h"
 #include "Processor/ZoneProcessor.h"
 
+#include "Server/Core/Src/Thread/WorkerPool.h"
 #include "Server/Core/Src/Timer/RepeatingTimer.h"
 
 namespace
@@ -63,6 +64,9 @@ void ZoneApp::InitProducers()
     std::vector<Common::ZoneId> zoneIds;
     zoneIds.reserve(zoneCount);
 
+    _unitTickPool = std::make_unique<Core::WorkerPool>(_config.unitTickThreadCount);
+    _unitTickPool->Start("UnitTick");
+
     _zones.reserve(zoneCount);
     for (size_t ordinal = 0; ordinal < zoneCount; ++ordinal)
     {
@@ -75,6 +79,7 @@ void ZoneApp::InitProducers()
         runtime.zone->SetGhostEnabled(_config.ghostRoute != ZoneConfig::EGhostRoute::Off);
         runtime.zone->SetKillLootGrant(_config.killLootGrant);
         runtime.zone->SetLimits(_config.limits);
+        runtime.zone->SetUnitTickPool(_unitTickPool.get());
         runtime.zone->Perf().SetEnabled(_config.perfInterval > std::chrono::milliseconds::zero());
 
         // scaled 가 이 블록에서 사라져도 된다: 목록은 세우는 데만 쓰고 몬스터는 행 주소(전역 GameData)만 든다.
@@ -204,6 +209,7 @@ void ZoneApp::Run()
         .KV("BasicLanes", _config.basicThreadCount)
         .KV("TickLanes", TickLaneCount(_config.zones.size()))
         .KV("BroadcastLanes", _config.broadcastThreadCount)
+        .KV("UnitTickThreads", _config.unitTickThreadCount)
         .KV("TimerLanes", kTimerLaneCount)
         .KV("WorldHost", _config.worldHost).KV("WorldPort", _config.worldPort)
         .KV("TickMs", _config.tickInterval.count())
@@ -237,6 +243,7 @@ void ZoneApp::Run()
     }
 
     Core::ProducerHolder::Instance().Stop();
+    _unitTickPool->Stop();
 
     // 상한 2초: 상대가 받지 않으면 끝이 없다.
     const auto flushDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);

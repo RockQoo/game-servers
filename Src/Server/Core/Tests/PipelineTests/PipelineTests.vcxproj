@@ -36,6 +36,7 @@
   <Import Project="..\CoreTests.props" />
   <ItemGroup>
     <ClCompile Include="MessageProducerTest.cpp" />
+    <ClCompile Include="WorkerPoolTest.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\CoreTests.targets" />

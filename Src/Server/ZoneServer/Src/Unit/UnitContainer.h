@@ -4,6 +4,11 @@
 
 class Player;
 
+namespace Core
+{
+    class WorkerPool;
+}
+
 // 플레이어는 두 맵에 같이 든다: 전체를 도는 일(틱)과 사람만 도는 일(대상 목록·접속자 수)이 둘 다 잦다.
 // 틱이 도는 동안 맵이 바뀐다(BASIC 입장·퇴장·줍기, TICK 스폰). 잠금으로 버티지 않고 지연 파괴로 푼다: RemoveUnit 은 대기줄에만
 // 넣고 실제로 빠지는 것은 틱 끝(OnEndTick)이다. 그래서 _readiedUnits 는 잠금 없는 스냅샷이고 raw 포인터여도 안전하며
@@ -38,7 +43,8 @@ public:
 
     // ── TICK 레인 ─────────────────────────────────────────────────────────────
 
-    void Tick(const UnitTickContext& context);
+    // pool 이 없으면 이 스레드 혼자 돈다(테스트). 있으면 이 스레드도 같이 돌고 다 끝나야 돌아온다.
+    void Tick(const UnitTickContext& context, Core::WorkerPool* pool);
 
     // 같은 틱에 들어왔다 나간 유닛은 어느 쪽에도 없다(아무도 본 적이 없다).
     struct TickChanges

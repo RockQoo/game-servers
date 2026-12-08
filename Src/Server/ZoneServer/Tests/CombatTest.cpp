@@ -14,6 +14,7 @@
 
 #include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
+#include "Server/Core/Src/Thread/WorkerPool.h"
 
 // 전제: BROADCAST 레인이 없어 통지는 나가지 않는다(받는 사람을 보려면 SetFanoutObserverForTest).
 namespace
@@ -312,6 +313,41 @@ namespace
         EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - kMonsterSpec.bite.damage) << "쿨다운 중";
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms + std::chrono::milliseconds{kMonsterSpec.bite.cooldownMs}, &_zone});
         EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - 2 * kMonsterSpec.bite.damage);
+    }
+
+    // 운영처럼 워커 풀로 병렬 틱을 돌아도 몬스터마다 가장 가까운 플레이어를 고른다(대상 찾기가 격자 잠금 안에서 raw 포인터만 모은다).
+    TEST_F(AttackTest, MonstersPickTheNearestPlayerWhenTickedOnAWorkerPool)
+    {
+        Core::WorkerPool pool(4);
+        pool.Start("TestUnitTick");
+        _zone.SetUnitTickPool(&pool);
+
+        const auto left = AddPlayer(1, 20.0f, 50.0f);
+        const auto right = AddPlayer(2, 80.0f, 50.0f);
+        std::vector<std::shared_ptr<Monster>> nearLeft;
+        std::vector<std::shared_ptr<Monster>> nearRight;
+        // 어그로 반경(12) 안: 자기 쪽 플레이어에서 7 이내, 반대쪽은 50 넘게 떨어진다.
+        for (int index = 0; index < 60; ++index)
+        {
+            const float dx = static_cast<float>(index % 10) - 4.5f;
+            const float dy = static_cast<float>(index / 10) - 2.5f;
+            nearLeft.push_back(AddMonster(100 + index, 20.0f + dx, 50.0f + dy));
+            nearRight.push_back(AddMonster(200 + index, 80.0f + dx, 50.0f + dy));
+        }
+
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
+        _zone.SetUnitTickPool(nullptr);
+
+        for (const auto& monster : nearLeft)
+        {
+            EXPECT_EQ(monster->Get<MonsterAiComponent>()->GetTarget(), left->GetUnitId()) << monster->GetUnitId().Value();
+        }
+        for (const auto& monster : nearRight)
+        {
+            EXPECT_EQ(monster->Get<MonsterAiComponent>()->GetTarget(), right->GetUnitId()) << monster->GetUnitId().Value();
+        }
     }
 
     TEST_F(AttackTest, HitMonsterChasesTheAttackerFromOutsideItsAggroRadius)

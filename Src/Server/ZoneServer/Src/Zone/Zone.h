@@ -243,6 +243,9 @@ public:
     void SetLimits(const ZoneLimits& limits) noexcept { _limits = limits; }
     [[nodiscard]] const ZoneLimits& GetLimits() const noexcept { return _limits; }
 
+    // 존이 뜰 때 한 번(레인 시작 전). 없으면 유닛 틱을 TICK 레인 혼자 돈다. 전제: 풀이 이 존의 TICK 레인보다 오래 산다.
+    void SetUnitTickPool(Core::WorkerPool* const pool) noexcept { _unitTickPool = pool; }
+
     // ── 처치 즉시 지급 ── Docs/farming.html
     //
     // 존이 뜰 때 한 번(레인 시작 전).
@@ -310,6 +313,7 @@ private:
     Core::SessionHolder& _worldLink;
 
     UnitContainer _unitContainer;
+    Core::WorkerPool* _unitTickPool{nullptr};
     AoiGrid::RwLocked _aoi;
     CombatResolver _combat{*this};
     MonsterSpawner _spawner{*this};

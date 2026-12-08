@@ -106,7 +106,7 @@ Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니�
 요청, 확정, 발송이 서로 다른 레인에서 일어나므로 느린 발송이 패킷 처리를 막지 않습니다.
 
 - BASIC은 요청을 기록만 하고, TICK이 위치를 확정합니다. 이동 통지는 입력마다가 아니라 **틱 끝에 받는 사람마다 한 통**으로 모아 나갑니다.
-- 유닛 틱은 `std::execution::par`로 병렬로 돕니다. 유닛은 **컴포넌트**(`MoveComponent`, `CombatComponent`, `MonsterAiComponent`)를 고정 칸 배열로 갖고, 칸마다 `RwLocked` 하나라 유닛 전체 잠금이 없습니다.
+- 유닛 틱은 고정 크기 워커 풀(`Core::WorkerPool`, `zone.cfg` `pools.unit_tick_threads` 기본 4, TICK 레인도 같이 돎)로 병렬로 돕니다(`std::execution::par`에서 바꾼 이유와 측정은 [Docs/thread-tuning.html](Docs/thread-tuning.html)). 유닛은 **컴포넌트**(`MoveComponent`, `CombatComponent`, `MonsterAiComponent`)를 고정 칸 배열로 갖고, 칸마다 `RwLocked` 하나라 유닛 전체 잠금이 없습니다.
 - 플레이어 콘텐츠(우편함·지갑·가방·레벨)도 같은 모양의 **모델 칸**(`EPlayerModel`)에 둡니다. 여러 레인이 만지는 모델(우편함: BASIC 요청 + TICK 만료)만 `RwLocked`로 담고, 나머지는 그 사람 BASIC 레인 전용이라 잠금이 없습니다. 콘텐츠마다 파일 하나(`PlayerMail`·`PlayerBag` 등)가 패킷 등록·입장·틱·되돌리기를 갖고, 부르는 곳은 `PlayerContents.cpp` 하나입니다.
 - 전투는 두 단계입니다. 1단계 `Request`(공격자의 레인)가 생존·대상·사거리·쿨다운을 보고 큐에 넣고, 2단계 `Resolve`(존 틱, 한 스레드)가 HP를 깎습니다. 플레이어와 몬스터가 같은 길을 씁니다.
 
