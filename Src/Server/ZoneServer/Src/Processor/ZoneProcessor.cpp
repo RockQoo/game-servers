@@ -129,13 +129,14 @@ void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Com
             .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId)
             .KV("Population", _zone->Units().GetPlayerCount());
 
-        // 초당 한 줄로 줄인 거절 로그의 마지막 뒤 수(Suppressed)는 다음 거절이 없으면 여기서만 남는다. 존 이동 요청 뒤 이 존에서 난 거절도
-        // 새 존으로 넘긴 누적에는 빠지지만 이 줄에는 들어 있다.
-        if (const auto stats = player->Get<MoveComponent>()->GetRejectStats(); stats.rejects > 0)
+        // 이 존에서 생긴 것이 있을 때만 남긴다(넘겨받은 누적만으로는 존 이동마다 같은 줄이 된다). ZoneRejects·Dropped 는 존마다 더하면
+        // 중복 없이 접속 후 전체다: 존 이동 요청 뒤 이 존에서 난 거절은 새 존으로 넘긴 누적에는 빠지지만 이 줄의 ZoneRejects 에는 있다.
+        if (const auto stats = player->Get<MoveComponent>()->GetRejectStats(); stats.HasZoneActivity())
         {
             LOG.Info(ELogCategory::Zone, "퇴장 시 이동 거절 누적")
                 .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId).KV("Reason", static_cast<uint32_t>(packet.reason))
-                .KV("Rejects", stats.rejects).KV("Suppressed", stats.suppressed);
+                .KV("Rejects", stats.rejects).KV("Carried", stats.carried).KV("ZoneRejects", stats.InZone())
+                .KV("Dropped", stats.dropped).KV("Suppressed", stats.suppressed);
         }
     }
 

@@ -506,7 +506,10 @@ public static partial class Packets
         public static bool TryRead(ReadOnlySpan<byte> body, out Z2CSkillNotify value) => Packets.TryRead(body, out value);
     }
 
-    /// <summary>죽었던 유닛이 다시 일어났다. 몬스터는 처음 자리로 돌아가므로 좌표가 같이 온다.</summary>
+    /// <summary>
+    /// 죽었던 유닛이 다시 일어났다. 몬스터는 처음 자리로 돌아가므로 좌표가 같이 온다.
+    /// 내 캐릭터면 내 좌표를 position 으로 바로 옮긴다: 쓰러지기 직전 보낸 이동은 서버가 지웠을 수 있고, 다음 이동은 여기서부터 잰다(Z2CMoveCorrect 와 같다).
+    /// </summary>
     public readonly partial record struct Z2CRespawnNotify(long UnitId, Packets.Position Position, int Hp) : IPacketData<Z2CRespawnNotify>
     {
         public const PacketId Id = PacketId.Z2CRespawnNotify;

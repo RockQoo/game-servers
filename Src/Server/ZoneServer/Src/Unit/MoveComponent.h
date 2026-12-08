@@ -17,13 +17,19 @@ public:
 
     using Clock = std::chrono::steady_clock;
 
-    // 같은 사람의 거절 로그는 이 간격에 한 줄만 남긴다(그 사이 수는 다음 줄의 Suppressed).
+    // 같은 사람의 거절 로그는 이 간격에 한 줄만 남긴다(그 사이 수는 다음 줄의 Suppressed). 보정 기다림(kCorrectionWait)과 같은
+    // 1초라 사건마다 보정이 하나면 Suppressed 는 보통 0 이다. 기다림 중 버린 이동 수는 Dropped 로 따로 남는다.
     static constexpr auto kRejectLogInterval = std::chrono::seconds{1};
 
-    // 보정을 보낸 뒤 이만큼은 거절되는 이동을 조용히 버린다(세지도 다시 보정하지도 않는다): 보정은 RTT 뒤에 닿아 그 사이
-    // 클라이언트가 예측 위치에서 보낸 이동이 같은 사건으로 줄줄이 거절된다. 통과하는 이동(보정 좌표에서 다시 걸음)이 오면 바로 끝난다.
-    // RTT 가 이보다 길면 보정이 한 번 더 나간다(사람당 초당 한 번). 재현: MoveRequestTest.CorrectionArrivingAnRttLaterIsCountedOnce
+    // 보정을 보낸 뒤 기다림: 보정은 RTT 뒤에 닿아 그 사이 클라이언트가 예측 위치에서 보낸 이동이 같은 사건으로 줄줄이 온다.
+    // 기다림은 보정 좌표 가까이(kCorrectionNearSec)에서 온 통과 이동으로만 끝난다: 예측 이동도 예산을 따라잡으면 통과해, 그것으로
+    // 끝내면 늦게 닿은 보정이 클라이언트를 되돌리고 다음 이동이 새 사건으로 다시 보정된다(앞뒤로 튐). 그 밖의 이동은 이만큼 조용히
+    // 버리고(Dropped), 지나도 보정 좌표로 돌아오지 않으면 보정을 한 번 더 보낸다(누적도 1).
+    // 재현: MoveRequestTest.PredictedMovesCatchingUpWithTheBudgetDoNotEndTheWait, MoveRequestTest.CorrectionIsResentWhenTheWaitRunsOut
     static constexpr auto kCorrectionWait = std::chrono::seconds{1};
+
+    // 보정 좌표에서 직업 속도 x 여유 x 이 시간 안이면 보정을 받은 클라이언트의 걸음으로 본다. 클라이언트 한 프레임 이동 상한(0.1초)과 같다.
+    static constexpr float kCorrectionNearSec = 0.1f;
 
     MoveComponent(const float x, const float y) noexcept
         : _x(x)
@@ -63,6 +69,7 @@ public:
         uint32_t rejects{};           // 접속 후 누적(Dead 제외)
         bool log{};                   // 이번 거절을 로그로 남길 차례다(kRejectLogInterval)
         uint32_t suppressed{};        // 지난 로그 뒤 남기지 않은 거절 수
+        uint32_t dropped{};           // 이 존에서 보정 기다림 중 버린 이동 수
         bool silent{};                // 보정·집계·로그 없이 버린다(Dead, kCorrectionWait 안)
     };
 
@@ -70,16 +77,29 @@ public:
     [[nodiscard]] std::expected<void, MoveRejection> TryRequestMove(const MoveRequest& request, const ZoneLimits& limits) noexcept;
 
     // 존을 옮겨도 이어서 센다(W2ZEnterZone::moveRejects). 전제: 입장 처리에서 AddUnit 전에 부른다.
-    void RestoreRejects(const uint32_t rejects) noexcept { _rejects = rejects; }
+    void RestoreRejects(const uint32_t rejects) noexcept
+    {
+        _rejects = rejects;
+        _carriedRejects = rejects;
+    }
 
     [[nodiscard]] uint32_t GetRejects() const noexcept { return _rejects; }
 
     struct RejectStats
     {
-        uint32_t rejects{};      // 접속 후 누적
+        uint32_t rejects{};      // 접속 후 누적(존 이동이면 새 존으로 넘긴다)
+        uint32_t carried{};      // 그중 입장 때 넘겨받은 몫
         uint32_t suppressed{};   // 마지막 로그 뒤 남기지 않은 수
+        uint32_t dropped{};      // 이 존에서 보정 기다림 중 버린 이동 수(넘기지 않는다)
+
+        // 존마다 이 값을 더하면 중복 없이 접속 후 전체다(존 이동 요청 뒤 떠난 존에서 나 새 존 누적에 빠진 몫도 들어 있다).
+        [[nodiscard]] uint32_t InZone() const noexcept { return rejects - carried; }
+        [[nodiscard]] bool HasZoneActivity() const noexcept { return InZone() > 0 || dropped > 0; }
     };
-    [[nodiscard]] RejectStats GetRejectStats() const noexcept { return RejectStats{.rejects = _rejects, .suppressed = _rejectsSinceLog}; }
+    [[nodiscard]] RejectStats GetRejectStats() const noexcept
+    {
+        return RejectStats{.rejects = _rejects, .carried = _carriedRejects, .suppressed = _rejectsSinceLog, .dropped = _dropped};
+    }
 
     // 쓰러짐·부활: 받아들인 요청이 확정 전에 지워졌을 수 있다. 다음 이동은 서버 위치(부활 통지 좌표)에서 잰다.
     [[nodiscard]] Common::Position ResetToPosition() noexcept
@@ -171,7 +191,10 @@ private:
     Common::Position _accepted;
     MoveBudget _budget;
     uint32_t _rejects{};
+    uint32_t _carriedRejects{};
     uint32_t _rejectsSinceLog{};
+    uint32_t _dropped{};
     Clock::time_point _rejectLoggedAt{};
-    Clock::time_point _correctedAt{};   // 기다리는 보정이 없으면 기본값
+    Clock::time_point _correctedAt{};          // 기다리는 보정이 없으면 기본값
+    Common::EMoveReject _correctionReason{};   // 기다림이 지나 다시 보낼 때의 이유
 };

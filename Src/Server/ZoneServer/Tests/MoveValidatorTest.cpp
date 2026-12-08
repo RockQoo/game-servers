@@ -211,6 +211,102 @@ namespace
         EXPECT_EQ(_move.GetRejects(), 1u);
     }
 
+    // 몰림이 상한을 한 걸음만 넘으면 보정이 닿기 전 예측 이동이 예산을 따라잡는다(예산은 초당 1.2배로 차고 거리는 1배로 는다).
+    // 그 이동으로 기다림이 끝나면 늦게 닿은 보정이 클라이언트를 뒤로 되돌리고 다음 이동이 새 사건으로 다시 보정된다.
+    TEST_F(MoveRequestTest, PredictedMovesCatchingUpWithTheBudgetDoNotEndTheWait)
+    {
+        constexpr int32_t kRttSteps = 6;   // RTT 300ms
+        const auto at = [this](const int32_t i) { return _t0 + i * 50ms; };
+        int32_t i = 1;
+        for (; i <= 20; ++i)
+        {
+            _x += 1.5f;
+            ASSERT_TRUE(Send(_x, 0.0f, at(i)));
+            (void)_move.ApplyRequestWithin(nullptr);
+        }
+
+        const auto bunchAt = at(i++);   // 한 틱 쉬어 예산이 상한까지 찼다
+        for (int32_t k = 1; k <= 24; ++k)   // 상한 36 까지 한 시각에
+        {
+            _x += 1.5f;
+            ASSERT_TRUE(Send(_x, 0.0f, bunchAt)) << k;
+        }
+        _x += 1.5f;
+        const auto first = Send(_x, 0.0f, bunchAt);
+        ASSERT_FALSE(first) << "한 걸음 넘음";
+        ASSERT_EQ(first.error().reason, EMoveReject::TooFast);
+        const float correctTo = first.error().correctTo.x;
+
+        int32_t corrections = 1;
+        for (int32_t k = 0; k < kRttSteps; ++k, ++i)
+        {
+            _x += 1.5f;
+            const auto late = Send(_x, 0.0f, at(i));
+            EXPECT_FALSE(late) << "보정이 닿기 전 예측 위치에서 온 이동: " << k;
+            corrections += (!late && !late.error().silent) ? 1 : 0;
+        }
+
+        _x = correctTo;   // 보정이 닿았다
+        for (int32_t k = 0; k < 100; ++k, ++i)
+        {
+            _x += 1.5f;
+            const auto result = Send(_x, 0.0f, at(i));
+            if (!result && !result.error().silent)
+            {
+                ++corrections;
+                _x = result.error().correctTo.x;
+            }
+            (void)_move.ApplyRequestWithin(nullptr);
+        }
+        EXPECT_EQ(corrections, 1) << "앞뒤로 튀지 않는다";
+        EXPECT_EQ(_move.GetRejects(), 1u);
+        EXPECT_FLOAT_EQ(_move.GetPosition().x, correctTo + 150.0f) << "보정 좌표에서 이어 걸었다";
+        EXPECT_EQ(_move.GetRejectStats().dropped, static_cast<uint32_t>(kRttSteps)) << "기다림 중 버린 이동은 따로 센다";
+    }
+
+    // RTT 가 기다림(1초)보다 길어 보정 좌표로 돌아오지 않으면, 예산 안의 이동이어도 기다림이 지난 첫 이동에 보정을 다시 보낸다.
+    TEST_F(MoveRequestTest, CorrectionIsResentWhenTheWaitRunsOut)
+    {
+        const auto at = [this](const int32_t i) { return _t0 + i * 50ms; };
+        int32_t i = 1;
+        for (; i <= 20; ++i)
+        {
+            _x += 1.5f;
+            ASSERT_TRUE(Send(_x, 0.0f, at(i)));
+        }
+        const auto bunchAt = at(i);
+        for (int32_t k = 1; k <= 24; ++k)
+        {
+            _x += 1.5f;
+            ASSERT_TRUE(Send(_x, 0.0f, bunchAt));
+        }
+        _x += 1.5f;
+        const auto first = Send(_x, 0.0f, bunchAt);
+        ASSERT_FALSE(first);
+        const float correctTo = first.error().correctTo.x;
+
+        int32_t resent = 0;
+        for (int32_t k = 1; k <= 30; ++k)   // 1.5초 동안 보정이 닿지 않은 클라이언트
+        {
+            _x += 1.5f;
+            const auto late = Send(_x, 0.0f, bunchAt + k * 50ms);
+            ASSERT_FALSE(late) << k;
+            if (late.error().silent)
+            {
+                EXPECT_NE(k, 20) << "기다림이 지난 뒤에도 버렸다";
+                continue;
+            }
+            ++resent;
+            EXPECT_EQ(k, 20) << "기다림(1초)이 지난 첫 이동";
+            EXPECT_EQ(late.error().reason, EMoveReject::TooFast) << "처음 이유 그대로";
+            EXPECT_FLOAT_EQ(late.error().correctTo.x, correctTo);
+            EXPECT_EQ(late.error().dropped, 19u) << "로그 줄에 실을 버린 수";
+        }
+        EXPECT_EQ(resent, 1);
+        EXPECT_EQ(_move.GetRejects(), 2u);
+        EXPECT_EQ(_move.GetRejectStats().dropped, 29u);
+    }
+
     TEST_F(MoveRequestTest, RejectedMoveKeepsThePositionAndCorrectsToTheLastAccepted)
     {
         ASSERT_TRUE(Send(3.0f, 0.0f, _t0));
@@ -231,6 +327,7 @@ namespace
         const float before = _move.GetBudgetForTest();
         ASSERT_FALSE(Send(Cap() + 1.0f, 0.0f, _t0));
         EXPECT_FLOAT_EQ(_move.GetBudgetForTest(), before);
+        ASSERT_TRUE(Send(0.0f, 0.0f, _t0)) << "보정 좌표에서 다시(기다림 끝)";
         EXPECT_TRUE(Send(Cap() - 1.0f, 0.0f, _t0)) << "남은 예산 그대로 쓴다";
     }
 
@@ -281,6 +378,7 @@ namespace
             EXPECT_TRUE(result.error().silent);
         }
         EXPECT_EQ(_move.GetRejects(), 1u);
+        EXPECT_EQ(_move.GetRejectStats().dropped, 3u);
 
         const auto again = Send(nan, 0.0f, _t0 + MoveComponent::kCorrectionWait);
         ASSERT_FALSE(again);
@@ -320,6 +418,7 @@ namespace
         EXPECT_EQ(result.error().reason, EMoveReject::Dead);
         EXPECT_FALSE(result.error().log);
         EXPECT_EQ(_move.GetRejects(), 0u);
+        EXPECT_EQ(_move.GetRejectStats().dropped, 0u) << "보정 기다림이 아니다";
     }
 
     TEST_F(MoveRequestTest, RestoredRejectsKeepCountingAcrossZones)
@@ -328,5 +427,27 @@ namespace
         const auto result = Send(_limits.maxMoveStep * 2, 0.0f, _t0);
         ASSERT_FALSE(result);
         EXPECT_EQ(result.error().rejects, 10u);
+    }
+
+    // 퇴장 Info 줄은 이 존에서 생긴 것이 있을 때만, 넘겨받은 몫과 나눠 남긴다(존마다 ZoneRejects 를 더해도 중복이 없게).
+    TEST_F(MoveRequestTest, LeaveStatsSplitTheCarriedRejectsFromThisZones)
+    {
+        _move.RestoreRejects(5);
+        auto stats = _move.GetRejectStats();
+        EXPECT_EQ(stats.InZone(), 0u);
+        EXPECT_FALSE(stats.HasZoneActivity()) << "넘겨받은 누적만이면 이 존의 퇴장 줄은 없다";
+
+        ASSERT_FALSE(Send(_limits.maxMoveStep * 2, 0.0f, _t0));
+        ASSERT_FALSE(Send(_limits.maxMoveStep * 2, 0.0f, _t0 + 50ms));   // 기다림 중: 버림
+        stats = _move.GetRejectStats();
+        EXPECT_EQ(stats.rejects, 6u) << "새 존으로 넘길 값";
+        EXPECT_EQ(stats.carried, 5u);
+        EXPECT_EQ(stats.InZone(), 1u);
+        EXPECT_EQ(stats.dropped, 1u);
+        EXPECT_TRUE(stats.HasZoneActivity());
+
+        MoveComponent next{0.0f, 0.0f};   // 다음 존: 넘겨받은 6 만으로는 남기지 않는다
+        next.RestoreRejects(stats.rejects);
+        EXPECT_FALSE(next.GetRejectStats().HasZoneActivity());
     }
 }

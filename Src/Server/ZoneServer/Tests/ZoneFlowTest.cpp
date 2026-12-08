@@ -17,6 +17,7 @@
 #include "Player/PlayerStreamHandler.h"
 #include "Processor/ZoneMsg.h"
 #include "Processor/TickProcessor.h"
+#include "Processor/ZoneNetworkProcessor.h"
 #include "Processor/ZoneProcessor.h"
 #include "Task/ZoneUnitOfWork.h"
 #include "Unit/CombatComponent.h"
@@ -1440,6 +1441,23 @@ namespace
         EXPECT_FLOAT_EQ(Find(1)->GetPosition().x, x);
     }
 
+    // 위 TC 는 받은 시각을 직접 넣는다. 실제로 그 시각을 찍는 곳은 LB 가 BASIC 으로 넘길 본문을 만들 때다(빠지면 HandleMove 가
+    // 처리 시각으로 대신해 레인 대기가 다시 TooFast 가 된다).
+    TEST_F(ZoneFlowTest, BasicBodyFromTheLbIsStampedWithTheReceiveTime)
+    {
+        const std::vector<byte> payload = Common::ToBytes(Common::C2ZMove{.move = Common::Position{1.0f, 2.0f}});
+        const auto before = std::chrono::steady_clock::now();
+        const auto body = ZoneNetworkProcessor::MakeBasicBody(PacketId::C2ZMove, Core::SessionId{ClientOf(1)}, Common::PlayerId{1}, payload);
+        const auto after = std::chrono::steady_clock::now();
+
+        EXPECT_NE(body.receivedAt, std::chrono::steady_clock::time_point{}) << "받은 시각을 찍는다";
+        EXPECT_GE(body.receivedAt, before);
+        EXPECT_LE(body.receivedAt, after);
+        EXPECT_EQ(body.packetId, PacketId::C2ZMove);
+        EXPECT_EQ(body.playerId, Common::PlayerId{1});
+        EXPECT_EQ(body.payload, payload);
+    }
+
     // 받아들인 이동이 틱에 확정되기 전에 쓰러지면 틱이 요청을 지워 서버 위치가 남는다. 부활 통지 좌표에서 다시 걷는 클라이언트는 거절되지 않는다.
     TEST_F(ZoneFlowTest, MoveAfterRespawnIsMeasuredFromTheRespawnPosition)
     {
@@ -1526,6 +1544,53 @@ namespace
             ASSERT_EQ(corrections.size(), 1u) << "상한 바로 위";
             EXPECT_EQ(corrections[0].As<Common::Z2CMoveCorrect>().reason, Common::EMoveReject::TooFast);
             EXPECT_FLOAT_EQ(corrections[0].As<Common::Z2CMoveCorrect>().position.x, 110.0f) << "head 로";
+        }
+    }
+
+    // 실제 존 이동: 떠난 존이 되돌려 보낸 이동과 클라이언트가 계속 보낸 이동이 새 존 LB 에 거의 같은 시각으로 몰려 들어온다.
+    // 상한(1.2초치)을 넘은 만큼은 보정 한 번으로 끝나야 한다(README "새 존의 첫 이동이 한 번 보정"). 한 걸음만 넘는 경우(25)는
+    // 보정이 닿기 전(RTT 300ms) 예측 이동이 예산을 따라잡는다.
+    TEST_F(ZoneFlowTest, MovesBunchedByAHandoffAreCorrectedOnce)
+    {
+        using namespace std::chrono_literals;
+        constexpr int32_t kRttSteps = 6;
+        for (const auto [index, bunch] : std::views::enumerate(std::array{25, 30}))
+        {
+            const int64_t playerId = 20 + index;
+            const float y = 20.0f + static_cast<float>(index) * 40.0f;
+            constexpr float head = 105.0f;
+            ASSERT_NO_FATAL_FAILURE(Enter(playerId, head, y));
+            ASSERT_NO_FATAL_FAILURE(Tick());
+
+            const auto arrivedAt = std::chrono::steady_clock::now();
+            float x = head;
+            for (int32_t k = 0; k < bunch; ++k)
+            {
+                x += 1.5f;
+                ASSERT_NO_FATAL_FAILURE(FromWorldReceivedAt(playerId, Common::C2ZMove{.move = Common::Position{x, y}}, arrivedAt));
+            }
+            auto corrections = EventsFor(playerId, PacketId::Z2CMoveCorrect);
+            ASSERT_EQ(corrections.size(), 1u) << bunch;
+            const float correctTo = corrections[0].As<Common::Z2CMoveCorrect>().position.x;
+            EXPECT_FLOAT_EQ(correctTo, head + 36.0f) << "상한까지 받았다";
+
+            int32_t step = 1;
+            for (int32_t k = 0; k < kRttSteps; ++k, ++step)
+            {
+                x += 1.5f;
+                ASSERT_NO_FATAL_FAILURE(FromWorldReceivedAt(playerId, Common::C2ZMove{.move = Common::Position{x, y}}, arrivedAt + step * 50ms));
+            }
+
+            x = correctTo;   // 보정이 닿았다
+            for (int32_t k = 0; k < 20; ++k, ++step)
+            {
+                x += 1.5f;
+                ASSERT_NO_FATAL_FAILURE(FromWorldReceivedAt(playerId, Common::C2ZMove{.move = Common::Position{x, y}}, arrivedAt + step * 50ms));
+            }
+            ASSERT_NO_FATAL_FAILURE(Tick());
+            EXPECT_EQ(EventsFor(playerId, PacketId::Z2CMoveCorrect).size(), 1u) << bunch << ": 보정 한 번";
+            EXPECT_EQ(Find(playerId)->Get<MoveComponent>()->GetRejects(), 1u) << bunch;
+            EXPECT_FLOAT_EQ(Find(playerId)->GetPosition().x, correctTo + 30.0f) << bunch << ": 보정 좌표에서 이어 걸었다";
         }
     }
 

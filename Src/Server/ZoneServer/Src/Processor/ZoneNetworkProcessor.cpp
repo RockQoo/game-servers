@@ -122,6 +122,13 @@ void ZoneNetworkProcessor::RecordGhostLatency(const int64_t sentAtUs)
     _ghostLatency = GhostLatency{};
 }
 
+FromWorldStreamBody ZoneNetworkProcessor::MakeBasicBody(const PacketId packetId, const Core::SessionId clientSessionId,
+                                                        const Common::PlayerId playerId, const std::span<const byte> payload)
+{
+    return FromWorldStreamBody{packetId, clientSessionId, playerId, std::vector<byte>(payload.begin(), payload.end()),
+                               std::chrono::steady_clock::now()};
+}
+
 void ZoneNetworkProcessor::PushToBasic(const PacketId packetId, const Core::SessionId clientSessionId,
                                        const Common::PlayerId playerId,
                                        const std::span<const byte> payload) const
@@ -130,8 +137,7 @@ void ZoneNetworkProcessor::PushToBasic(const PacketId packetId, const Core::Sess
 
     Core::PushMsg<Core::EProducerType::Basic>(
         EZoneMsg::FromWorldStream, target.basic, Core::OwnerId{playerId.Value()},
-        FromWorldStreamBody{packetId, clientSessionId, playerId,
-                            std::vector<byte>(payload.begin(), payload.end()), std::chrono::steady_clock::now()});
+        MakeBasicBody(packetId, clientSessionId, playerId, payload));
 }
 
 void ZoneNetworkProcessor::ReplyEcho(const Core::SessionId clientSessionId,

@@ -64,7 +64,9 @@ std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryRequestMove(
     _budget.Refill(request.now, request.moveSpeed, limits);
     const auto distance = MoveValidator::Validate(
         MoveValidator::Input{.dead = request.dead, .from = _accepted, .to = request.to, .budget = _budget.Available()}, limits);
-    if (distance)
+    // 기다리는 동안 _accepted 는 보정 좌표 그대로라 distance 가 곧 보정 좌표에서의 거리다.
+    const bool waiting = _correctedAt != Clock::time_point{};
+    if (distance && (!waiting || *distance <= request.moveSpeed * limits.moveSpeedTolerance * kCorrectionNearSec))
     {
         _budget.Spend(*distance);
         _accepted = request.to;
@@ -73,15 +75,22 @@ std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryRequestMove(
         return {};
     }
 
-    MoveRejection rejection{.reason = distance.error(), .correctTo = _accepted};
-    if (rejection.reason == Common::EMoveReject::Dead
-        || (_correctedAt != Clock::time_point{} && request.now - _correctedAt < kCorrectionWait))
+    MoveRejection rejection{.reason = distance ? _correctionReason : distance.error(), .correctTo = _accepted};
+    if (rejection.reason == Common::EMoveReject::Dead)
     {
         rejection.silent = true;
         return std::unexpected(rejection);
     }
+    if (waiting && request.now - _correctedAt < kCorrectionWait)
+    {
+        rejection.silent = true;
+        rejection.dropped = ++_dropped;
+        return std::unexpected(rejection);
+    }
 
     _correctedAt = request.now;
+    _correctionReason = rejection.reason;
+    rejection.dropped = _dropped;
     rejection.rejects = ++_rejects;
     if (_rejectLoggedAt == Clock::time_point{} || request.now - _rejectLoggedAt >= kRejectLogInterval)
     {
@@ -129,6 +138,6 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
             .KV("PlayerId", context.player.GetPlayerId()).KV("Reason", ToString(rejection.reason))
             .KV("X", packet.move.x).KV("Y", packet.move.y)
             .KV("AcceptedX", rejection.correctTo.x).KV("AcceptedY", rejection.correctTo.y)
-            .KV("Rejects", rejection.rejects).KV("Suppressed", rejection.suppressed);
+            .KV("Rejects", rejection.rejects).KV("Suppressed", rejection.suppressed).KV("Dropped", rejection.dropped);
     }
 }
