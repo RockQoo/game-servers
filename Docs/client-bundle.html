@@ -118,8 +118,12 @@ W2GClientBundle 본문 = [count:u32] + 기록 count 개
 <tr><td><code>ClientBundleTest.BundlerSplitsByGatewayKeepingTheOrderInEach</code></td><td>Gateway 여럿이면 Gateway 하나에 묶음 하나, 각 묶음 안 순서</td></tr>
 <tr><td><code>ClientBundleTest.BundlerClosesABundleExactlyAtTheLimit</code></td><td>상한과 같은 본문은 들어가고 한 바이트 넘으면 나눔, 혼자서도 넘는 통지는 넣지 않음</td></tr>
 <tr><td><code>ClientBundleTest.ClientsReceiveTheSameBytesAsTheOldPerTargetRelay</code></td><td>무작위 통지 400회(Gateway 3개, 작은 상한 160으로 나누기·비우기 경계를 섞음)에서 예전 길(대상마다 봉투 → World 봉투째 → Gateway 알맹이)과 새 길이 <b>클라이언트마다 받는 바이트가 같다</b>(같은 클라이언트 순서 포함), 기록이 다른 Gateway 묶음에 들어가지 않음</td></tr>
+<tr><td><code>ClientBundleTest.IdleGatewaySlotsAreReleased</code></td><td>기록 없이 100번 비운 Gateway 칸(약 5초)은 놓는다 -- 끊긴 Gateway 의 칸이 다 쓴 함 버퍼를 계속 쥐지 않게. 다시 오면 새 칸</td></tr>
+<tr><td><code>ZoneFlowTest.EnterGatewayLinkReachesTheFanoutTargets</code></td><td>입장 패킷의 <code>gatewayLinkId</code> 가 Player → 출현 통지 받는 사람 목록까지 그대로</td></tr>
 <tr><td>WorldTests <code>EnterZoneCarriesTheGatewayLinkOfThatClient</code></td><td>입장 패킷에 그 접속의 Gateway 링크 id</td></tr>
 <tr><td><code>BundleGoesOnlyToItsGatewayWithoutTheLinkHead</code>·<code>BundleForAClosedGatewayLinkIsDropped</code></td><td>Gateway 둘이면 각자 자기 묶음만, 앞 8바이트만 뺀 그대로, 모르는·끊긴 Gateway 몫은 버림</td></tr>
+<tr><td><code>DroppedBundlesAreCountedAndLoggedOncePerSecond</code></td><td>버린 묶음은 <code>[Perf]</code> 월드 줄 <code>DroppedBundles</code>·<code>DroppedRecords</code> 에 세고, Warning 은 초당 한 줄</td></tr>
+<tr><td><code>EnterZoneFrameTest.MailsOneByteOverTheBudgetAreCut</code>·<code>MailsThatFillTheBudgetExactlyAreAllKept</code></td><td>입장 패킷 우편 예산이 <code>gatewayLinkId</code> 를 포함한 고정 바이트를 뺀 값과 바이트 단위로 같다(우편만 비운 패킷을 실제로 써서 잰다)</td></tr>
 <tr><td><code>RelayAndBundleLeaveInTheOrderTheZoneSentThem</code></td><td>레인을 막아 낱개·묶음·낱개를 줄 세운 뒤 Gateway 로 나간 순서가 그대로(이전처럼 낱개가 사람 레인을 타면 깨진다)</td></tr>
 <tr><td>GatewayTests <code>ClientBundleSendsEachRecordToItsClientInOrder</code></td><td>기록마다 그 클라이언트에 알맹이 그대로, 없는 세션 건너뜀, 깨진 묶음은 앞 기록까지만</td></tr>
 </table>
@@ -165,7 +169,7 @@ W2GClientBundle 본문 = [count:u32] + 기록 count 개
 <ul>
 <li>Gateway 는 기록마다 세션 찾기·보내기를 그대로 합니다. 같은 클라이언트의 기록을 모아 한 번에 넣는 것은 하지 않았습니다(순서는 쉽게 지켜지지만 Gateway 쪽 코드가 늘어남).</li>
 <li>Zone 의 낱개 <code>Z2WRelay</code>(작업 결과·에코·공격 거절 등 BASIC 이 바로 보내는 것)는 묶지 않았습니다. 수가 적고, 묶으려면 BASIC 레인 여러 개가 같은 묶음에 쓰게 되어 순서·잠금이 복잡해집니다.</li>
-<li>World 의 Gateway 링크 표(<code>_gatewayLinks</code>)는 접속 통지 때 채우고 링크가 끊길 때 지웁니다. Gateway 재연결은 지금도 없어서(한계) 끊긴 Gateway 의 묶음은 버립니다.</li>
+<li>World 의 Gateway 링크 표(<code>_gatewayLinks</code>)는 접속 통지 때 채우고 링크가 끊길 때 지웁니다. Gateway 재연결은 지금도 없어서(한계) 끊긴 Gateway 의 묶음은 버립니다(<code>[Perf]</code> <code>DroppedBundles</code>, Warning 초당 한 줄).</li>
 <li>도구·원자료: <code>.perf/tools-bundle/</code>(run.ps1 = 변형을 번갈아, perf-bundle.ps1 = perf.ps1 사본 + scale·사이클 CPU, analyze.mjs, runs-bundle.txt, result-bundle.json), 실행 파일 <code>.perf/variants-bundle/</code>.</li>
 </ul>
 

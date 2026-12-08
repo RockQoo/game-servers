@@ -1,5 +1,7 @@
 #include "WorldFlowHarness.h"
 
+#include "App/WorldPerf.h"
+
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 
 // 존이 보낸 클라이언트행 묶음(Z2WClientBundle)을 World 가 풀지 않고 그 Gateway 에만 넘기는지, 낱개 Z2WRelay 와 섞여도 존이 보낸 순서대로인지.
@@ -19,6 +21,17 @@ namespace
         std::vector<byte> frame;
         bundle.MoveTo(frame);
         return {frame.begin() + Core::PacketHeader::HeaderSize(), frame.end()};
+    }
+
+    [[nodiscard]] std::string PerfLine()
+    {
+        // [Perf] 줄은 Info 인데 테스트 main 은 경고 이상만 남긴다.
+        Core::Logger::Instance().Initialize({}, Core::ELogLevel::Info);
+        testing::internal::CaptureStdout();
+        WorldPerf::Instance().LogAndReset();
+        auto line = testing::internal::GetCapturedStdout();
+        Core::Logger::Instance().Initialize({}, Core::ELogLevel::Warning);
+        return line;
     }
 
     [[nodiscard]] std::vector<byte> WithoutLink(const std::vector<byte>& z2w)
@@ -76,6 +89,34 @@ namespace
         ZoneSends(_zone1, PacketId::Z2WClientBundle, Z2WBundle(gatewayId, kClient, 1001));
         ASSERT_NO_FATAL_FAILURE(Pump());
         EXPECT_TRUE(_tap.Take(_gateway).empty());
+    }
+
+    // 버린 묶음은 [Perf] 에 세고, 로그는 몰려와도 초당 한 줄만 남긴다.
+    TEST_F(WorldFlowTest, DroppedBundlesAreCountedAndLoggedOncePerSecond)
+    {
+        auto& perf = WorldPerf::Instance();
+        perf.SetEnabled(true);
+        (void)PerfLine();
+
+        testing::internal::CaptureStdout();
+        for (int index = 0; index < 3; ++index)
+        {
+            ZoneSends(_zone1, PacketId::Z2WClientBundle, Z2WBundle(987'654, kClient, 1001));
+        }
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto log = testing::internal::GetCapturedStdout();
+        size_t lines = 0;
+        for (size_t at = log.find("모르는 Gateway 링크의 묶음"); at != std::string::npos; at = log.find("모르는 Gateway 링크의 묶음", at + 1))
+        {
+            ++lines;
+        }
+        EXPECT_EQ(lines, 1u) << log;
+        EXPECT_NE(log.find("987654"), std::string::npos) << log;
+
+        const auto line = PerfLine();
+        perf.SetEnabled(false);
+        EXPECT_NE(line.find("DroppedBundles : 3,"), std::string::npos) << line;
+        EXPECT_NE(line.find("DroppedRecords : 3,"), std::string::npos) << line;
     }
 
     // 입장 통지는 낱개 Z2WRelay(BASIC), 그 뒤 출현은 묶음(BROADCAST)으로 같은 링크에 온다. 둘이 World 의 다른 레인을 타면

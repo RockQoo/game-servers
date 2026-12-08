@@ -90,6 +90,7 @@ private:
     void HandleZoneRegister(const Core::Session::SPtr& zoneSession, const Common::Z2WZoneRegister& registerPacket);
     void HandleForwardToWorld(const Core::Session::SPtr& zoneSession, const Common::Z2WRelay& packet);
     void ForwardClientBundle(std::span<const byte> payload);
+    void DropClientBundle(uint64_t gatewayLinkId, std::span<const byte> records);
 
     // 링크 레인에서 바로 처리한다(보낸 존의 순서 유지).
     void HandleGhostSync(const Core::Session::SPtr& zoneSession, const Common::Z2WGhostSync& sync);
@@ -132,6 +133,10 @@ private:
     // 존이 보낸 묶음의 gatewayLinkId -> 링크. 쓰기는 Gateway 링크 레인, 읽기는 존 링크 레인들.
     std::mutex _gatewayLinksMutex;
     std::unordered_map<Core::SessionId, Core::Session::SPtr> _gatewayLinks;
+
+    // 버린 묶음 로그는 초당 한 줄: 끊긴 Gateway 몫은 틱마다 존 수만큼 온다. 여러 존 링크 레인이 같이 쓴다.
+    std::atomic<uint64_t> _droppedBundlesSinceLog{0};
+    std::atomic<int64_t> _nextDropLogNs{0};
 
     PlayerManager::RwLocked& _playerManager;
     ZoneRegistry::RwLocked& _zoneRegistry;

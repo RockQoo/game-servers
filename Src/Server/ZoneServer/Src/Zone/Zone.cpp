@@ -846,6 +846,10 @@ void Zone::FanoutTo(std::vector<ClientRoute>&& targets, const PacketId innerPack
     // 대상 목록(부른 쪽이 만든 것)은 여기서만 센다. 빈 vector 는 힙을 잡지 않아 용량 > 0 만 센다.
     // 재현: ZonePerfTest.NotifyWithNoReceiversCountsOnlyThePayload
     Core::CountAlloc(Core::EAllocSite::Fanout, (targets.capacity() > 0 ? 1 : 0) + (payload.capacity() > 0 ? 1 : 0));
+    if (_fanoutRouteObserver)
+    {
+        _fanoutRouteObserver(targets);
+    }
     if (_fanoutObserver)
     {
         const auto sessions = targets

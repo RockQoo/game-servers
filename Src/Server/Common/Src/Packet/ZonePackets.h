@@ -26,8 +26,12 @@ namespace Common
         snapshot.totalMails = static_cast<uint16_t>(std::min<size_t>(snapshot.mails.size(), UINT16_MAX));
 
         const size_t budget = kMaxFrameBodyBytes - kRelayEnvelopeBytes;
+        // 필드를 나열하지 않고 우편만 뺀 패킷을 실제로 쓴다: 필드가 늘어도 빠뜨릴 수 없다.
+        std::vector<MailInfo> mails = std::move(snapshot.mails);
+        snapshot.mails.clear();
         Core::ByteWriter fixed;
-        fixed << snapshot.level << snapshot.currencies << snapshot.items << snapshot.totalMails << uint16_t{};   // 마지막은 우편 개수 자리
+        fixed << snapshot;
+        snapshot.mails = std::move(mails);
         size_t used = fixed.Size();
 
         size_t keep = 0;

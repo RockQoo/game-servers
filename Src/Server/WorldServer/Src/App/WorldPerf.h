@@ -33,6 +33,17 @@ public:
         _counters.Add(kRelayBytes, bytes);
     }
 
+    // 모르는 Gateway 링크라 버린 묶음. records = 그 안의 기록 수.
+    void AddDroppedBundle(const size_t records) noexcept
+    {
+        if (!IsEnabled())
+        {
+            return;
+        }
+        _counters.Add(kDroppedBundles);
+        _counters.Add(kDroppedRecords, records);
+    }
+
     // elapsed 는 다시 시도 포함 전체 시간.
     void AddDbExecute(const std::chrono::nanoseconds elapsed, const size_t commands, const bool transaction, const bool succeeded) noexcept
     {
@@ -62,6 +73,8 @@ public:
             .KV("Relays", values[kRelays])
             .KV("RelayFrames", values[kRelayFrames])
             .KV("RelayBytes", values[kRelayBytes])
+            .KV("DroppedBundles", values[kDroppedBundles])
+            .KV("DroppedRecords", values[kDroppedRecords])
             .KV("DbExec", db.count)
             .KV("DbAvgMs", ms(db.count > 0 ? db.sum / db.count : 0)).KV("DbP99Ms", ms(db.p99)).KV("DbMaxMs", ms(db.max))
             .KV("DbTx", values[kDbTransactions])
@@ -77,6 +90,8 @@ private:
         kRelays,
         kRelayFrames,
         kRelayBytes,
+        kDroppedBundles,
+        kDroppedRecords,
         kDbTransactions,
         kDbCommands,
         kDbFailures,

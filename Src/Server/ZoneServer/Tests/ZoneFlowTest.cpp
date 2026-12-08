@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <map>
+#include <set>
+
 #include "Data/GameData.h"
 #include "Loot/Loot.h"
 #include "Monster/Monster.h"
@@ -296,6 +299,36 @@ namespace
     // ── 1. 마지막 줍기 직후 퇴장(존 쪽) ──────────────────────────────────────────
 
     // 줍기 UoW 는 World 로 퇴장 완료보다 먼저 나간다(같은 링크). World 는 퇴장 완료를 받아야 캐시를 지우므로 줍기가 빠지지 않는다.
+    // 입장 패킷의 gatewayLinkId 가 Player -> 받는 사람 목록까지 그대로 가야 World 가 묶음을 그 Gateway 로 넘긴다
+    // (0 이나 다른 값이면 World 가 모르는 링크로 보고 그 사람의 통지를 다 버린다).
+    TEST_F(ZoneFlowTest, EnterGatewayLinkReachesTheFanoutTargets)
+    {
+        std::map<uint64_t, std::set<uint64_t>> linksOf;
+        _zone->SetFanoutRouteObserverForTest([&linksOf](const std::span<const ClientRoute> targets)
+        {
+            for (const auto& target : targets)
+            {
+                linksOf[target.clientSessionId].insert(target.gatewayLinkId);
+            }
+        });
+
+        const auto enter = [this](const int64_t playerId, const uint64_t gatewayLinkId, const float x)
+        {
+            ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, Common::W2ZEnterZone{
+                .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = x, .y = 50.0f},
+                .gatewayLinkId = gatewayLinkId,
+                .characterClass = Common::ECharacterClass::Knight}));
+        };
+        ASSERT_NO_FATAL_FAILURE(enter(1, 77, 150.0f));
+        ASSERT_NO_FATAL_FAILURE(enter(2, 88, 152.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+
+        ASSERT_NE(Find(1), nullptr);
+        EXPECT_EQ(Find(1)->GetClientRoute(), (ClientRoute{77, ClientOf(1)}));
+        EXPECT_EQ(linksOf[ClientOf(1)], (std::set<uint64_t>{77})) << "서로 출현 통지를 받는다";
+        EXPECT_EQ(linksOf[ClientOf(2)], (std::set<uint64_t>{88}));
+    }
+
     TEST_F(ZoneFlowTest, LastPickupGoesToWorldBeforeTheLeaveDone)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));

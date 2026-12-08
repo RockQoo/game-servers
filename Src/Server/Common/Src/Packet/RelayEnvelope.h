@@ -168,16 +168,13 @@ namespace Common
                 std::memcpy(_frame.data() + Core::PacketHeader::HeaderSize(), &_gatewayLinkId, sizeof(_gatewayLinkId));
             }
             const auto innerSize = static_cast<uint32_t>(inner.size());
-            const size_t at = _frame.size();
-            _frame.resize(at + kClientBundleRecordHeadBytes + inner.size());
-            byte* out = _frame.data() + at;
-            std::memcpy(out, &clientSessionId, sizeof(clientSessionId));
-            std::memcpy(out + 8, &innerPacketId, sizeof(innerPacketId));
-            std::memcpy(out + 10, &innerSize, sizeof(innerSize));
-            if (!inner.empty())
-            {
-                std::memcpy(out + kClientBundleRecordHeadBytes, inner.data(), inner.size());
-            }
+            // resize 로 늘리면 받는 사람마다 기록 크기만큼 0 을 채운 뒤 다시 쓴다: 머리와 안쪽을 차례로 붙인다.
+            std::array<byte, kClientBundleRecordHeadBytes> head{};
+            std::memcpy(head.data(), &clientSessionId, sizeof(clientSessionId));
+            std::memcpy(head.data() + 8, &innerPacketId, sizeof(innerPacketId));
+            std::memcpy(head.data() + 10, &innerSize, sizeof(innerSize));
+            _frame.insert(_frame.end(), head.begin(), head.end());
+            _frame.insert(_frame.end(), inner.begin(), inner.end());
             ++_count;
         }
 

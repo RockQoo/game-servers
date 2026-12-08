@@ -515,13 +515,13 @@ void BasicProcessor::ForwardClientBundle(const std::span<const byte> payload)
             gatewaySession = found->second;
         }
     }
-    // 끊긴 Gateway 몫은 버린다: 그 접속들은 링크 종료 정리로 이미 떠나는 중이다.
+    const auto records = payload.subspan(Common::kClientBundleLinkBytes);
     if (!gatewaySession)
     {
+        DropClientBundle(*gatewayLinkId, records);
         return;
     }
 
-    const auto records = payload.subspan(Common::kClientBundleLinkBytes);
     gatewaySession->SendPacket(PacketId::W2GClientBundle, records);
     if (WorldPerf::Instance().IsEnabled())
     {
@@ -529,6 +529,27 @@ void BasicProcessor::ForwardClientBundle(const std::span<const byte> payload)
         std::memcpy(&count, records.data(), sizeof(count));
         WorldPerf::Instance().AddRelay(count, records.size());
     }
+}
+
+void BasicProcessor::DropClientBundle(const uint64_t gatewayLinkId, const std::span<const byte> records)
+{
+    uint32_t count{};
+    std::memcpy(&count, records.data(), sizeof(count));
+    WorldPerf::Instance().AddDroppedBundle(count);
+
+    // 끊긴 직후라면 정상 경합(그 접속들은 링크 종료 정리로 떠나는 중)이지만, 계속 찍히면 존이 틀린 링크 번호를 싣고 있다.
+    _droppedBundlesSinceLog.fetch_add(1, std::memory_order_relaxed);
+    const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    int64_t due = _nextDropLogNs.load(std::memory_order_relaxed);
+    if (now < due || !_nextDropLogNs.compare_exchange_strong(due, now + std::chrono::nanoseconds{std::chrono::seconds{1}}.count(),
+                                                             std::memory_order_relaxed))
+    {
+        return;
+    }
+    LOG.Warning(ELogCategory::Zone, "모르는 Gateway 링크의 묶음, 버림")
+        .KV("GatewayLinkId", gatewayLinkId).KV("Records", count)
+        .KV("DroppedSinceLastLog", _droppedBundlesSinceLog.exchange(0, std::memory_order_relaxed));
 }
 
 void BasicProcessor::HandleGhostSync(const Core::Session::SPtr& zoneSession, const Common::Z2WGhostSync& sync)

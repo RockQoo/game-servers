@@ -21,12 +21,13 @@ public:
         }
         for (const auto& target : targets)
         {
-            auto& bundle = BundleFor(target.gatewayLinkId);
-            if (!bundle.Fits(payload.size(), _maxBody))
+            auto& slot = SlotFor(target.gatewayLinkId);
+            slot.idleFlushes = 0;
+            if (!slot.bundle.Fits(payload.size(), _maxBody))
             {
-                bundle.MoveTo(outbox);
+                slot.bundle.MoveTo(outbox);
             }
-            bundle.Add(target.clientSessionId, innerPacketId, payload);
+            slot.bundle.Add(target.clientSessionId, innerPacketId, payload);
         }
         _heldBytes += targets.size() * (Common::kClientBundleRecordHeadBytes + payload.size());
         return true;
@@ -34,31 +35,48 @@ public:
 
     void MoveAllTo(std::vector<byte>& outbox)
     {
-        for (auto& bundle : _bundles)
+        for (auto& slot : _slots)
         {
-            bundle.MoveTo(outbox);
+            if (slot.bundle.Empty())
+            {
+                ++slot.idleFlushes;
+            }
+            slot.bundle.MoveTo(outbox);
         }
+        std::erase_if(_slots, [](const Slot& slot) { return slot.idleFlushes >= kIdleFlushesBeforeRelease; });
         _heldBytes = 0;
     }
 
     // 마지막 MoveAllTo 뒤에 넣은 기록 바이트(함으로 먼저 넘어간 것 포함).
     [[nodiscard]] size_t HeldBytes() const noexcept { return _heldBytes; }
 
+    [[nodiscard]] size_t BundleSlotCount() const noexcept { return _slots.size(); }
+    [[nodiscard]] static constexpr uint32_t IdleFlushesBeforeRelease() noexcept { return kIdleFlushesBeforeRelease; }
+
 private:
-    // Gateway 는 몇 개뿐이라 선형으로 찾는다.
-    [[nodiscard]] Common::ClientBundleFrame& BundleFor(const uint64_t gatewayLinkId)
+    // 틱(50ms)마다 비우므로 100번 = 약 5초. 끊긴 Gateway 의 칸이 다 쓴 함 버퍼(1MB 넘게 자란 것)를 계속 쥐지 않게.
+    static constexpr uint32_t kIdleFlushesBeforeRelease = 100;
+
+    struct Slot
     {
-        for (auto& bundle : _bundles)
+        Common::ClientBundleFrame bundle;
+        uint32_t idleFlushes{0};
+    };
+
+    // Gateway 는 몇 개뿐이라 선형으로 찾는다.
+    [[nodiscard]] Slot& SlotFor(const uint64_t gatewayLinkId)
+    {
+        for (auto& slot : _slots)
         {
-            if (bundle.GatewayLinkId() == gatewayLinkId)
+            if (slot.bundle.GatewayLinkId() == gatewayLinkId)
             {
-                return bundle;
+                return slot;
             }
         }
-        return _bundles.emplace_back(gatewayLinkId);
+        return _slots.emplace_back(Slot{Common::ClientBundleFrame{gatewayLinkId}});
     }
 
     const uint32_t _maxBody;
-    std::vector<Common::ClientBundleFrame> _bundles;
+    std::vector<Slot> _slots;
     size_t _heldBytes{0};
 };

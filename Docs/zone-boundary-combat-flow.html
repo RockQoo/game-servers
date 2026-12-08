@@ -285,9 +285,9 @@
   <text class="ts" x="450" y="631">TICK t+2 · M' 둘레에</text>
   <line class="ln-g" x1="500" y1="664" x2="72" y2="664" marker-end="url(#ag)"/>
   <text class="tc" x="286" y="657" text-anchor="middle">Z2CAttackNotify {.., attackerAt, targetAt}</text>
-  <text class="tm" x="286" y="682" text-anchor="middle">Z2WRelay → W2GRelay (봉투만 바뀌고 안쪽은 그대로)</text>
+  <text class="tm" x="286" y="682" text-anchor="middle">Z2WClientBundle → W2GClientBundle (Gateway 별 묶음, 안쪽은 그대로)</text>
 </svg>
-<figcaption>왕복의 길이는 존 틱으로 센다. t(판정 다음 틱)에 보내고, t+1에 대상 존이 깎고, t+2에 공격자 존이 공격자에게 알린다. 50ms 틱이면 약 100~150ms이고, 단위 테스트 <code>PlayerHitsAMonsterAcrossTheBoundaryAndSeesTheResult</code>가 "세 걸음"을 그대로 확인한다.</figcaption>
+<figcaption>왕복의 길이는 존 틱으로 센다. t(판정 다음 틱)에 보내고, t+1에 대상 존이 깎고, t+2에 공격자 존이 공격자에게 알린다. 50ms 틱이면 약 100~150ms이고, 단위 테스트 <code>PlayerHitsAMonsterAcrossTheBoundaryAndSeesTheResult</code>가 "세 걸음"을 그대로 확인한다. ⑦의 묶음 길은 <a href="client-bundle.html">클라이언트행 묶음</a>에 있다.</figcaption>
 </figure>
 
 <h2 id="steps">5. 단계별로 코드에서는</h2>

@@ -48,6 +48,59 @@ namespace
         EXPECT_FALSE(packet.mails.empty());
     }
 
+    // 우편 합이 totalBytes 가 되게 채운다(마지막 한 통의 본문 길이로 맞춘다).
+    void FillMails(Common::W2ZEnterZone& packet, size_t totalBytes)
+    {
+        Core::ByteWriter writer;
+        writer << Mail(1, 0);
+        const size_t mailOverhead = writer.Size();
+        int64_t id = 100000;
+        while (totalBytes > 0)
+        {
+            const size_t bodyBytes = totalBytes >= 2 * (mailOverhead + 1024) ? 1024 : totalBytes - mailOverhead;
+            packet.mails.push_back(Mail(id--, bodyBytes));
+            totalBytes -= mailOverhead + bodyBytes;
+        }
+    }
+
+    [[nodiscard]] Common::W2ZEnterZone PacketWithEveryFixedField()
+    {
+        return Common::W2ZEnterZone{
+            .head = {.zoneId = Common::ZoneId{1}, .x = 1.0f, .y = 2.0f},
+            .gatewayLinkId = 7,
+            .currencies = {Common::CurrencyInfo{.type = Common::ECurrencyType::Gold, .amount = 1}},
+        };
+    }
+
+    [[nodiscard]] size_t MailBudget(Common::W2ZEnterZone packet)
+    {
+        packet.mails.clear();
+        return Common::kMaxFrameBodyBytes - FrameBodyBytes(packet);
+    }
+
+    // 막는 것: 고정 바이트를 필드 나열로 세다 새 필드(gatewayLinkId)를 빠뜨리면 예산이 그만큼 커져 상한을 넘긴다.
+    TEST(EnterZoneFrameTest, MailsOneByteOverTheBudgetAreCut)
+    {
+        Common::W2ZEnterZone packet = PacketWithEveryFixedField();
+        FillMails(packet, MailBudget(packet) + 1);
+        const size_t total = packet.mails.size();
+
+        FitMailsInFrame(packet, Core::SessionId{1});
+        EXPECT_LE(FrameBodyBytes(packet), Common::kMaxFrameBodyBytes);
+        EXPECT_EQ(packet.mails.size(), total - 1);
+    }
+
+    TEST(EnterZoneFrameTest, MailsThatFillTheBudgetExactlyAreAllKept)
+    {
+        Common::W2ZEnterZone packet = PacketWithEveryFixedField();
+        FillMails(packet, MailBudget(packet));
+        const size_t total = packet.mails.size();
+
+        FitMailsInFrame(packet, Core::SessionId{1});
+        EXPECT_EQ(packet.mails.size(), total);
+        EXPECT_EQ(FrameBodyBytes(packet), Common::kMaxFrameBodyBytes);
+    }
+
     TEST(EnterZoneFrameTest, SmallMailBoxIsKeptWhole)
     {
         Common::W2ZEnterZone packet{};

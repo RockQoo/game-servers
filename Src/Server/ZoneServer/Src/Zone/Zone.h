@@ -77,6 +77,9 @@ public:
     using FanoutObserver = std::function<void(const std::vector<Core::SessionId>& targets, PacketId innerPacketId,
                                               const std::vector<byte>& payload)>;
     void SetFanoutObserverForTest(FanoutObserver observer) { _fanoutObserver = std::move(observer); }
+    // 테스트 전용: 받는 사람의 Gateway 링크까지 본다(위 훅은 세션 id 만 넘긴다). 위 훅보다 먼저 불린다.
+    using FanoutRouteObserver = std::function<void(std::span<const ClientRoute> targets)>;
+    void SetFanoutRouteObserverForTest(FanoutRouteObserver observer) { _fanoutRouteObserver = std::move(observer); }
 
     // 테스트 전용: 틱 끝의 고스트 조각을 World 링크 대신 여기로 넘긴다.
     using GhostSyncObserver = std::function<void(std::vector<Common::Z2WGhostSync>&& chunks)>;
@@ -335,6 +338,7 @@ private:
 
     // 테스트 훅. 레인이 돌기 전에만 쓰고 그 뒤로는 어느 레인이든 읽기만 한다(잠그지 않는다 -- Set*ForTest 주석).
     FanoutObserver _fanoutObserver;
+    FanoutRouteObserver _fanoutRouteObserver;
     GhostSyncObserver _ghostSyncObserver;
     KillLootGrantObserver _killLootGrantObserver;
     MailExpireObserver _mailExpireObserver;

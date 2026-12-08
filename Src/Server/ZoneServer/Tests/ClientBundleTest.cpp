@@ -188,6 +188,35 @@ namespace
         EXPECT_EQ(SplitFrames(std::span<const byte>(outbox).subspan(before)).size(), 3u) << "기록 하나에 묶음 하나";
     }
 
+    // 끊긴 Gateway(링크 id 가 다시 오지 않음)의 칸은 한동안 기록이 없으면 놓는다. 쓰이는 칸은 남는다.
+    TEST(ClientBundleTest, IdleGatewaySlotsAreReleased)
+    {
+        ClientBundler bundler{kMaxFrameBodyBytes};
+        std::vector<byte> outbox;
+        for (uint64_t link = 1; link <= 100; ++link)
+        {
+            ASSERT_TRUE(bundler.Add(std::vector<ClientRoute>{{link, link}}, 5, Payload(4, 0), outbox));
+        }
+        bundler.MoveAllTo(outbox);
+        EXPECT_EQ(bundler.BundleSlotCount(), 100u);
+
+        const std::vector<ClientRoute> live{{7, 70}};
+        for (uint32_t flush = 0; flush < ClientBundler::IdleFlushesBeforeRelease(); ++flush)
+        {
+            ASSERT_TRUE(bundler.Add(live, 5, Payload(4, 0), outbox));
+            outbox.clear();
+            bundler.MoveAllTo(outbox);
+        }
+        EXPECT_EQ(bundler.BundleSlotCount(), 1u) << "기록이 계속 오는 링크 7 만 남는다";
+
+        outbox.clear();
+        ASSERT_TRUE(bundler.Add(std::vector<ClientRoute>{{3, 30}}, 5, Payload(4, 0), outbox));
+        bundler.MoveAllTo(outbox);
+        const auto frames = SplitFrames(outbox);
+        ASSERT_EQ(frames.size(), 1u) << "놓은 링크도 다시 오면 새 칸으로 보낸다";
+        EXPECT_EQ(PeekClientBundleLink(frames[0].body), std::optional<uint64_t>{3});
+    }
+
     // 예전 길(대상마다 Z2WRelay -> World 봉투째 -> Gateway 알맹이만)과 새 길(묶음)에서 클라이언트마다 받는 바이트가 같은가.
     // 상한을 작게 잡아 나누기와 비우기 사이 경계가 여러 번 섞이게 한다.
     TEST(ClientBundleTest, ClientsReceiveTheSameBytesAsTheOldPerTargetRelay)

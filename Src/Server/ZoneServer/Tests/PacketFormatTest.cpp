@@ -531,6 +531,35 @@ namespace
         EXPECT_LE(ToBytes(snapshot).size() + kRelayEnvelopeBytes, kMaxFrameBodyBytes);
     }
 
+    // 우편 합이 예산에 꼭 맞으면 다 남고, 1바이트 넘으면 한 통 잘린다(고정 바이트를 하나라도 덜 세면 넘친다).
+    TEST(PacketFormatTest, PlayerSnapshotMailBudgetIsExact)
+    {
+        Z2CPlayerSnapshot base{.level = {.level = 3, .exp = 4}, .currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = 1}}};
+        base.totalMails = 1;   // 자르기 뒤 값과 크기가 같은 자리(uint16)
+        const size_t budget = kMaxFrameBodyBytes - kRelayEnvelopeBytes - ToBytes(base).size();
+        Core::ByteWriter one;
+        one << MailInfo{};
+        const size_t overhead = one.Size();
+
+        for (const size_t extra : {size_t{0}, size_t{1}})
+        {
+            Z2CPlayerSnapshot snapshot = base;
+            size_t remaining = budget + extra;
+            int64_t id = 100000;
+            while (remaining > 0)
+            {
+                const size_t bodyBytes = remaining >= 2 * (overhead + 1024) ? 1024 : remaining - overhead;
+                snapshot.mails.push_back(MailInfo{.mailId = MailId{id--}, .body = std::string(bodyBytes, 'y')});
+                remaining -= overhead + bodyBytes;
+            }
+            const size_t total = snapshot.mails.size();
+
+            FitSnapshotMails(snapshot);
+            EXPECT_EQ(snapshot.mails.size(), extra == 0 ? total : total - 1) << "extra=" << extra;
+            EXPECT_LE(ToBytes(snapshot).size() + kRelayEnvelopeBytes, kMaxFrameBodyBytes) << "extra=" << extra;
+        }
+    }
+
     TEST(PacketFormatTest, PlayerSnapshotKeepsEveryMailWhenTheyFit)
     {
         Z2CPlayerSnapshot snapshot{.mails = {MailInfo{.mailId = MailId{2}, .title = "a"}, MailInfo{.mailId = MailId{1}, .title = "b"}}};
