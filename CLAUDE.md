@@ -24,7 +24,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `.out/` | 빌드 산출물 전부(커밋 안 함). `bin/x64/<구성>/`(서버·테스트 exe, 로그, data·config 복사본), `obj/<프로젝트>/`(C++ 중간 파일), `vcpkg_installed/`, .NET 도구 `bin/<프로젝트>/`·`obj/<프로젝트>/`. Godot 클라이언트 빌드만 Godot 방식대로 `Src/Client/.godot/` |
 | `vcpkg.json` | 테스트용 gtest만(manifest 모드). 서버 실행 파일은 쓰지 않는다 |
 | `Directory.Build.props` | `$(RepoRoot)`, `$(SrcRoot)`(C++ include 기준 `Src\` -- `#include "Server/Common/..."`), `$(OutRoot)`(`.out\`) 정의와 .NET 도구 artifacts 출력. 없으면 include·출력 경로가 깨진다 |
-| `README.md` | 면접관이 이것만 읽고 구조·기능을 파악하게 쓴다. 구조나 기능이 바뀌면 같이 고친다 |
+| `README.md` | 요약(핵심 질문·세 가지 방법·핵심 기술 한 줄씩)과 빌드·실행·코드 읽는 순서·코드 규칙·한계만 둔다. 구조·원리·문제 해결은 문서 사이트(GitHub Pages `https://RockQoo.github.io/game-servers/Docs/`, 원본 `Docs/index.html`, 2026-12-08 사용자 결정)에 그림 위주로 두고 README 는 링크한다. 구조나 기능이 바뀌면 둘 다 고친다. 소스 주석이 README 절("알고 있는 한계"·"핵심 기술" 1·2·"빌드"·"실행"·"코드 규칙")을 가리키므로 그 절 이름은 유지한다 |
 
 서버에는 외부 라이브러리가 없다(표준 C++ + Windows API). 테스트만 gtest를 vcpkg로 받는다(2026-12-03). 운영툴(GmTool)과 asio::strand 레인 백엔드는 2026-12-03 사용자 결정으로 뺐다.
 
@@ -37,6 +37,30 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - 쓰지 않는 것: 리뷰·날짜 경위("2차 리뷰 C1-02", "2026-12-08" → 커밋 메시지), 코드를 말로 다시 쓴 설명, 여러 곳에 되풀이한 설명(한 곳 + `// 자세히: Docs/<문서>.html`), 테스트가 지키는 동작의 긴 설명(`// 재현: <테스트 이름>` 한 줄).
   - 길이: 한 자리 1~2줄, 파일·클래스 맨 위 개요 5줄 이내. 더 길면 Docs 로 옮긴다.
   - 이 CLAUDE.md 와 README 는 규칙 문서라 예외(경위·날짜를 적어도 된다).
+- **`Docs/` 문장은 풀어 쓴 평서문이다**(2026-12-08 사용자 결정). 예: "World 서버가 1초 동안 패킷 61,161개를 받아서, 하나하나 Gateway로 다시 보냈다".
+  - "누가 무엇을 했다"로 쓴다. "A·B·C" 나열이나 "→" 화살표로 문장을 대신하지 않는다(그림 안 이름표는 괜찮다).
+  - 숫자는 그대로 쓴다(6.1만 → 61,161, ×0.57 → "43% 줄었다"). 측정 조건은 본문 문장에서 빼서 따로 적는다.
+  - 문제를 적으면 "그래서 무엇이 나빴나"를 이어서 한 문장 쓴다.
+  - 프로젝트 안에서 지어낸 말(주인, 봉투, 링크, 찍어 넘김, 같은 길 등)을 쓰지 않는다.
+- **문서 용어**(2026-12-08 사용자 결정): 문서마다 **처음 한 번만** 괄호로 코드 이름을 붙이고, 그 뒤는 한글만 쓴다.
+
+  | 문서에서 쓰는 말 | 뜻 / 처음 나올 때 풀이 |
+  |---|---|
+  | 스레드 큐(Lane) | 스레드 하나 + 대기열 하나 |
+  | 패킷(Frame) | 직렬화한 헤더 + 본문. 헤더만 말할 때 "패킷 헤더(6바이트)" |
+  | 세션ID, 플레이어ID | `sessionId`(clientSessionId), `playerId`. "봉투"·"주인" 대신 "패킷 앞에 세션ID를 붙인다", "같은 플레이어ID는 같은 스레드 큐로" |
+  | 틱 | 50ms마다 도는 갱신 |
+  | 시야(AOI) 알림 | 주변 5x5 셀 안 사람에게 보내는 이동·출현·사라짐·전투 알림 |
+  | ClientBundle | 같은 Gateway로 가는 시야 알림을 하나로 묶은 패킷 |
+  | 셀(Cell) | 시야 격자 한 칸(25 단위) |
+  | 스냅샷(Snapshot) | 다른 스레드로 넘기는 그 순간 값의 복사본 |
+  | 세션(Session) | 클라이언트 접속 하나 |
+  | 서버 연결(Link) | 서버끼리의 TCP 연결 |
+
+  스레드 큐 이름(BASIC·TICK·DB·TIMER 등)은 코드 이름 그대로 두되 문장의 주어로 쓰지 않는다("요청 처리 스레드 큐(BASIC)가 검사한다").
+- **`Docs/` 문서 틀**(2026-12-08 사용자 결정, 견본 `client-bundle.html`·`ghost.html`): 그림 위주, 긴 과정은 맨 아래 `<details>`로 접는다.
+  - A. 성능 개선·트러블슈팅: 이슈 → 문제 지점(그림) → 원인 → 구조 전·후(그림) → 핵심 코드 전·후 → 성능 전·후(조건과 함께) → 접어 두기.
+  - B. 기능 구현: 무엇이 들어갔나 → 구조 그림 → 흐름 → 핵심 코드 설명 → 설정·데이터 → 접어 두기.
 - 경고 0으로 빌드한다: `MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
 - 테스트: 위 빌드가 `.out\bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
   서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 클라이언트 패킷 길에서 가장 큰 봉투(World → Zone 사람 단위 봉투 18) ≤ 본문 상한), 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`), 클라이언트 핸들러(`C2GHandlerTest`: 금지 패킷이면 끊고 World 로 안 감·종료 통지는 감, 허용·금지 대역 양 끝과 0·65535, 한 수신 조각에서 금지 패킷 뒤에 붙은 허용 패킷과 닫기 전에 온 다음 조각의 허용 패킷은 안 감, 허용 패킷은 그대로 릴레이, 접속 직후 첫 패킷 시간 초과, World 끊기 지시(`W2GHandler`)로 닫기)를 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에

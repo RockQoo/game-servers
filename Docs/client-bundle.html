@@ -3,175 +3,414 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>클라이언트행 묶음: Zone → World → Gateway 를 Gateway 별 frame 하나로</title>
+<title>ClientBundle: 같은 Gateway로 가는 시야 알림을 패킷 하나로 묶기</title>
 <style>
-  :root {
-    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
-    --bad: #cf222e; --bad-bg: #ffebe9; --good: #1a7f37; --good-bg: #dafbe1; --accent: #0969da; --code: #eff2f5;
-  }
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
-      --bad: #ff7b72; --bad-bg: #3c1618; --good: #56d364; --good-bg: #12261e; --accent: #4493f8; --code: #1f242c;
-    }
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
-  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 26px; margin: 0 0 4px; }
-  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-  h3 { font-size: 16px; margin: 24px 0 8px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
-  nav ol { margin: 0; padding-left: 20px; }
-  a { color: var(--accent); }
-  .answer { background: var(--card); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
-  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
-  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-  th { background: var(--card); }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .bad { color: var(--bad); font-weight: 600; }
-  .good { color: var(--good); font-weight: 600; }
-  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 Consolas, monospace; }
-  pre { background: var(--code); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 Consolas, monospace; }
-  pre code { background: none; padding: 0; }
-  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 760px) { .compare { grid-template-columns: 1fr; } }
-  .panel { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-  .panel.before { border-top: 4px solid var(--bad); }
-  .panel.after { border-top: 4px solid var(--good); }
-  .panel h3 { margin-top: 0; }
-  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
-  .box { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
-  .box b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .box.hot { background: var(--bad-bg); border-color: var(--bad); }
-  .box.ok { background: var(--good-bg); border-color: var(--good); }
-  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.2; padding: 3px 0; }
-  .arrow::before { content: "▼"; display: block; font-size: 11px; }
-  .note { color: var(--muted); font-size: 13px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav .in { max-width:1000px; margin:0 auto; padding:0 20px; display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; color:var(--muted); font:inherit; font-weight:600; padding:12px 14px;
+               cursor:pointer; border-bottom:3px solid transparent; }
+  nav button:hover { color:var(--fg); }
+  nav button.on { color:var(--fg); border-bottom-color:var(--accent); }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  section.tab { display:none; } section.tab.on { display:block; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; background:var(--bg); }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .flow { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:10px 0; }
+  @media (max-width:760px) { .flow { grid-template-columns:1fr 1fr; } }
+  .flow div { border-radius:8px; padding:8px 10px; font-size:14px; }
+  .flow b { display:block; font-size:12px; color:var(--muted); }
+  .f1 { background:var(--badbg); } .f2 { background:var(--warnbg); } .f3 { background:var(--c1); } .f4 { background:var(--goodbg); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  .num s { color:var(--muted); } .num strong { color:var(--good); font-size:18px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .b { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .k2 { fill:var(--c2); stroke:var(--line); stroke-width:1.5; }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k4 { fill:var(--c4); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .ln { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  svg .lnb { stroke:var(--bad); stroke-width:1.6; fill:none; marker-end:url(#ab); }
+  svg .lng { stroke:var(--good); stroke-width:2.4; fill:none; marker-end:url(#ag); }
+  svg .dash { stroke:var(--muted); stroke-width:1.4; fill:none; stroke-dasharray:5 4; marker-end:url(#a); }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); } svg .ta { fill:var(--accent); }
+  img.shot { width:100%; border:1px solid var(--line); border-radius:8px; }
+  .note { color:var(--muted); font-size:13px; }
 </style>
 </head>
 <body>
+<!-- 공용 화살표 머리 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e5534b"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2ea043"/></marker>
+  </defs>
+</svg>
+
+<header>
+  <a class="more" href="index.html#fix">← 기록 목록</a>
+  <h1>ClientBundle: 같은 Gateway로 가는 시야 알림을 패킷 하나로 묶기</h1>
+  <p class="lead">2026-12-08 · 커밋 <code>b9bb3f0</code>(묶음) · <code>b0bf087</code>(리뷰 반영) · 기준 <code>8e006db</code></p>
+</header>
+
 <main>
 
-<h1>클라이언트행 묶음: Zone → World → Gateway 를 Gateway 별 frame 하나로</h1>
-<p class="sub">2026-12-08 · 브랜치 <code>bundle/zone-gateway</code> · STATUS "TODO ④ Gateway·World 중계 부하"의 B안(길은 그대로, Zone 에서 묶어 서버 사이 패킷 수를 줄임)</p>
+<!-- ① 이슈 -->
+<section id="issue">
+  <h2>① 이슈</h2>
+  <p class="one">World 서버가 1초 동안 패킷 <b>61,161개</b>를 받아서, 하나하나 Gateway로 다시 보냈다. 이 일만으로 World는 CPU를 <b>41.4%</b>, Gateway는 <b>40.6%</b> 썼다. 게임 로직은 하나도 없이 패킷을 넘겨 주기만 하는 데 코어 하나의 40% 넘게 쓴 것이다.</p>
+  <div class="nums">
+    <div class="num"><small>World가 1초에 받은 패킷</small>61,161</div>
+    <div class="num"><small>World CPU</small>41.4%</div>
+    <div class="num"><small>Gateway CPU</small>40.6%</div>
+  </div>
+  <p class="note">측정 조건: 봇 300명이 돌아다니며 사냥(wander), 몬스터 배수 <code>spawn.scale</code> 25. CPU는 코어 하나를 100%로 본 값이다.</p>
+</section>
 
-<nav><ol>
-<li><a href="#answer">30초 요약</a></li>
-<li><a href="#before">이전 길</a></li>
-<li><a href="#design">설계</a></li>
-<li><a href="#order">순서 보장</a></li>
-<li><a href="#tests">테스트</a></li>
-<li><a href="#result">결과</a></li>
-<li><a href="#remaining">대가와 남은 것</a></li>
-</ol></nav>
+<!-- ② 문제 지점 -->
+<section id="where">
+  <h2>② 문제 지점</h2>
+  <p class="one">Zone은 시야(AOI) 알림 하나를 <b>받는 사람 수만큼 패킷(Frame)으로</b> 나눠 보냈다. 30명이 보고 있으면 패킷 30개다. World와 Gateway는 이 패킷을 하나씩 받아서, 누구 것인지 찾고, 다시 보냈다. 빨간 곳이 패킷마다 일한 자리다.</p>
+  <svg viewBox="0 0 960 250" role="img" aria-label="받는 사람마다 패킷 하나가 World 와 Gateway 를 지나가는 문제 지점">
+    <rect class="k3" x="10" y="70" width="180" height="110" rx="10"/>
+    <text x="100" y="100" font-size="14" text-anchor="middle" font-weight="700">Zone BROADCAST</text>
+    <text x="100" y="124" font-size="12" text-anchor="middle">대상 N명</text>
+    <text x="100" y="144" font-size="12" text-anchor="middle">→ Z2WRelay N개</text>
+    <path class="lnb" d="M190,100 L250,100"/><path class="lnb" d="M190,125 L250,125"/><path class="lnb" d="M190,150 L250,150"/>
+    <text x="220" y="88" font-size="11.5" text-anchor="middle" class="tb">61,161/초</text>
 
-<h2 id="answer">1. 30초 요약</h2>
-<div class="answer">시야 통지를 받는 사람마다 한 frame 씩 Zone → World → Gateway 로 넘기던 것을, Zone 이 틱마다 <b>Gateway 별로 frame 하나</b>(<code>Z2WClientBundle</code>)에 묶고 World 는 풀지 않고 그 Gateway 로만 넘기게 바꿨습니다(길은 그대로). wander 봇 300·<code>spawn.scale</code> 25 에서 World 가 받는 frame 이 초당 6.1만 → 0.8만, 사이클 기준 CPU 가 World 41.4 → 19.0%·Gateway 40.6 → 17.4% 로 줄었고, 세 서버 합 µs/릴레이가 18.3 → 9.2 입니다(3회씩 번갈아, 범위 겹침 없음). 한곳에 모인 gather 에서는 World 20.8 → 3.5%, 받는 쪽 채팅 지연 P99 16.0 → 11.5ms 입니다. 클라이언트가 받는 바이트는 같습니다(예전 길과 바이트 비교 테스트). 순서를 지키려고 낱개 <code>Z2WRelay</code> 도 World 의 존 링크 레인에서 바로 넘기게 바꿨습니다.</div>
+    <rect class="k2" x="250" y="20" width="440" height="220" rx="10"/>
+    <text x="470" y="46" font-size="15" text-anchor="middle" font-weight="700">World</text>
+    <rect class="b" x="262" y="95" width="125" height="60" rx="8"/>
+    <text x="324" y="121" font-size="12" text-anchor="middle">Zone용 스레드 큐</text>
+    <text x="324" y="140" font-size="11" text-anchor="middle" class="m">앞의 세션ID 읽기</text>
+    <path class="lnb" d="M387,125 L404,125"/>
+    <rect class="bad" x="404" y="95" width="125" height="60" rx="8"/>
+    <text x="466" y="121" font-size="12" text-anchor="middle">OwnerOf + 큐 넣기</text>
+    <text x="466" y="140" font-size="11" text-anchor="middle" class="m">패킷마다 잠금</text>
+    <path class="lnb" d="M529,125 L546,125"/>
+    <rect class="bad" x="546" y="95" width="132" height="60" rx="8"/>
+    <text x="612" y="121" font-size="12" text-anchor="middle">플레이어 스레드 큐</text>
+    <text x="612" y="140" font-size="11" text-anchor="middle" class="m">찾아서 하나씩 보냄</text>
+    <text x="470" y="185" font-size="12" text-anchor="middle" class="tb">① 패킷마다 스레드 큐 두 번 + 플레이어 찾기</text>
+    <text x="470" y="215" font-size="11" text-anchor="middle" class="m">BasicProcessor::OnRecvZoneStream → HandleForwardToWorld</text>
 
-<h2 id="before">2. 이전 길</h2>
-<p>시야 통지(출현·사라짐·이동·공격 등)는 존 틱 끝에 받는 사람마다 한 통씩 BROADCAST 레인으로 갑니다. 레인은 <b>받는 사람마다</b> <code>RelayEnvelope</code>(clientSessionId + 안쪽 id) + 프레임 헤더를 만들어 함에 쌓고, 틱 끝에 World 링크로 한 번에 씁니다(<a href="send-batching.html">송신 묶기</a>). 소켓에 쓰는 횟수는 줄었지만 <b>프레임 수는 받는 사람 수 그대로</b>여서, World 는 프레임마다 링크 레인 → 사람 레인으로 넘기고(<code>OwnerOf</code> 잠금 + 레인 큐), 사람 표에서 찾고, Gateway 링크에 한 통씩 넣었습니다. Gateway 도 프레임마다 받기·분배를 했습니다. 기준 부하(봇 300·<code>spawn.scale</code> 25)에서 World 가 초당 약 6만 통을 이렇게 넘겼습니다.</p>
+    <path class="lnb" d="M690,100 L750,100"/><path class="lnb" d="M690,125 L750,125"/><path class="lnb" d="M690,150 L750,150"/>
+    <text x="720" y="88" font-size="11.5" text-anchor="middle" class="tb">W2GRelay</text>
+    <rect class="bad" x="750" y="70" width="200" height="110" rx="10"/>
+    <text x="850" y="100" font-size="14" text-anchor="middle" font-weight="700">Gateway</text>
+    <text x="850" y="124" font-size="12" text-anchor="middle" class="tb">② 패킷마다 받아서 보냄</text>
+    <text x="850" y="148" font-size="11" text-anchor="middle" class="m">W2GHandler::HandleToClient</text>
+  </svg>
+  <table>
+    <tr><th>자리</th><th>코드 위치 (<code>b9bb3f0^</code>)</th><th>패킷마다 하던 일</th></tr>
+    <tr><td>Zone</td><td><code>ZoneServer/Src/Processor/BroadcastProcessor.cpp</code> 23행 <code>OnFanout</code></td><td>받는 사람마다 세션ID를 붙이고 패킷 헤더를 만들었다</td></tr>
+    <tr><td>World</td><td><code>WorldServer/Src/Processor/BasicProcessor.cpp</code> 123행 <code>OnRecvZoneStream</code>, 479행 <code>HandleForwardToWorld</code></td><td>Zone 연결을 맡은 스레드 큐에서 플레이어 스레드 큐로 넘기고, 플레이어를 찾아 <code>W2GRelay</code> 하나를 보냈다</td></tr>
+    <tr><td>Gateway</td><td><code>GatewayServer/Src/Handler/W2GHandler.cpp</code> 43행 <code>HandleToClient</code></td><td>받아서 세션을 찾고, 앞에 붙은 세션ID를 뗀 패킷을 클라이언트로 보냈다</td></tr>
+  </table>
+</section>
 
-<h2 id="design">3. 설계</h2>
-<div class="compare">
-<div class="panel before"><h3>이전: 받는 사람마다 frame</h3>
-<div class="flow">
-<div class="box"><b>Zone BROADCAST</b>대상 N명 → <code>Z2WRelay</code> frame N개</div>
-<div class="arrow">World 링크</div>
-<div class="box hot"><b>World</b>frame 마다: 링크 레인 → 사람 레인(OwnerOf) → 사람 표 찾기 → <code>W2GRelay</code> 한 통</div>
-<div class="arrow">Gateway 링크</div>
-<div class="box hot"><b>Gateway</b>frame 마다: 받기 → 세션 찾기 → 알맹이를 클라이언트에</div>
-</div></div>
-<div class="panel after"><h3>이후: Gateway 마다 frame 하나</h3>
-<div class="flow">
-<div class="box ok"><b>Zone BROADCAST</b>대상을 gatewayLinkId 별 묶음에 기록 하나씩 → 틱 끝에 Gateway 수만큼 <code>Z2WClientBundle</code></div>
-<div class="arrow">World 링크</div>
-<div class="box ok"><b>World</b>묶음 하나: 링크 레인에서 앞 8바이트(gatewayLinkId)만 읽고 그 Gateway 링크로 <code>W2GClientBundle</code> (풀지 않음)</div>
-<div class="arrow">Gateway 링크</div>
-<div class="box"><b>Gateway</b>기록마다 세션 찾기 → 알맹이를 클라이언트에(예전 <code>W2GRelay</code> 와 같은 바이트)</div>
-</div></div>
-</div>
+<!-- ③ 원인 -->
+<section id="cause">
+  <h2>③ 원인</h2>
+  <ul>
+    <li>앞서 한 <a href="send-batching.html">송신 묶기</a>는 쌓인 패킷을 소켓에 한 번에 쓰게 해서, 소켓에 쓰는 <b>횟수</b>만 줄였다. 패킷 수는 여전히 <b>받는 사람 수</b>만큼이었다.</li>
+    <li>World는 패킷마다 어느 스레드 큐(Lane)로 보낼지 찾고(<code>OwnerOf</code> 잠금과 큐 넣기), 플레이어 스레드 큐로 한 번 더 넘겼다. 그래서 받는 사람이 늘어나는 만큼 World와 Gateway의 일도 같이 늘었다.</li>
+  </ul>
+</section>
 
-<h3>바이트 모양</h3>
-<pre><code>Z2WClientBundle 본문 = [gatewayLinkId:u64] + W2GClientBundle 본문
+<!-- ④ 구조 변경 -->
+<section id="change">
+  <h2>④ 구조 변경</h2>
+  <p class="one">패킷이 지나가는 서버 순서(Zone, World, Gateway)는 그대로 두었다. 대신 Zone이 틱(50ms마다 도는 갱신)마다, 같은 Gateway로 가는 시야 알림을 <b>패킷 하나로 묶어</b> 보낸다. 이 묶음이 ClientBundle이다. World는 묶음을 풀지 않고 그대로 Gateway에 넘긴다.</p>
+  <h3>이전</h3>
+  <svg viewBox="0 0 960 150" role="img" aria-label="이전 구조: 받는 사람마다 패킷 하나">
+    <rect class="k3" x="10" y="30" width="200" height="90" rx="10"/>
+    <text x="110" y="58" font-size="14" text-anchor="middle" font-weight="700">Zone BROADCAST</text>
+    <text x="110" y="82" font-size="12" text-anchor="middle">받는 사람마다 Z2WRelay</text>
+    <text x="110" y="102" font-size="11.5" text-anchor="middle" class="m">패킷 N개</text>
+    <path class="lnb" d="M210,75 L290,75"/><text x="250" y="65" font-size="11.5" text-anchor="middle" class="tb">61,161개/초</text>
+    <rect class="bad" x="290" y="30" width="300" height="90" rx="10"/>
+    <text x="440" y="58" font-size="14" text-anchor="middle" font-weight="700">World</text>
+    <text x="440" y="82" font-size="12" text-anchor="middle">Zone용 → 플레이어 스레드 큐(OwnerOf)</text>
+    <text x="440" y="102" font-size="12" text-anchor="middle">플레이어 찾기 → W2GRelay 하나</text>
+    <path class="lnb" d="M590,75 L670,75"/><text x="630" y="65" font-size="11.5" text-anchor="middle" class="tb">≈ 받는 수</text>
+    <rect class="bad" x="670" y="30" width="170" height="90" rx="10"/>
+    <text x="755" y="58" font-size="14" text-anchor="middle" font-weight="700">Gateway</text>
+    <text x="755" y="82" font-size="12" text-anchor="middle">패킷마다</text>
+    <text x="755" y="102" font-size="12" text-anchor="middle">세션 찾기 → 보내기</text>
+    <path class="ln" d="M840,75 L880,75"/>
+    <rect class="b" x="880" y="45" width="70" height="60" rx="8"/><text x="915" y="80" font-size="12.5" text-anchor="middle">Client</text>
+  </svg>
+  <h3>이후</h3>
+  <svg viewBox="0 0 960 150" role="img" aria-label="이후 구조: Gateway 마다 패킷 하나">
+    <rect class="good" x="10" y="30" width="200" height="90" rx="10"/>
+    <text x="110" y="58" font-size="14" text-anchor="middle" font-weight="700">Zone BROADCAST</text>
+    <text x="110" y="82" font-size="12" text-anchor="middle">ClientBundler: Gateway 별</text>
+    <text x="110" y="102" font-size="12" text-anchor="middle">Z2WClientBundle 하나</text>
+    <path class="lng" d="M210,75 L290,75"/><text x="250" y="65" font-size="11.5" text-anchor="middle" class="tg">8,031개/초</text>
+    <rect class="good" x="290" y="30" width="300" height="90" rx="10"/>
+    <text x="440" y="58" font-size="14" text-anchor="middle" font-weight="700">World (Zone용 스레드 큐)</text>
+    <text x="440" y="82" font-size="12" text-anchor="middle">맨 앞 Gateway 번호(8바이트)만 읽고</text>
+    <text x="440" y="102" font-size="12" text-anchor="middle">W2GClientBundle 로 그대로</text>
+    <path class="lng" d="M590,75 L670,75"/><text x="630" y="65" font-size="11.5" text-anchor="middle" class="tg">2,939개/초</text>
+    <rect class="b" x="670" y="30" width="170" height="90" rx="10"/>
+    <text x="755" y="58" font-size="14" text-anchor="middle" font-weight="700">Gateway</text>
+    <text x="755" y="82" font-size="12" text-anchor="middle">묶음 안 알림마다</text>
+    <text x="755" y="102" font-size="12" text-anchor="middle">세션 찾기 → 보내기</text>
+    <path class="ln" d="M840,75 L880,75"/>
+    <rect class="b" x="880" y="45" width="70" height="60" rx="8"/><text x="915" y="80" font-size="12.5" text-anchor="middle">Client</text>
+  </svg>
+  <table>
+    <tr><th>자리</th><th>이전</th><th>이후</th></tr>
+    <tr><td>Zone BROADCAST</td><td>받는 사람마다 <code>Z2WRelay</code> 패킷 하나</td><td><code>ClientBundler</code>가 받는 사람의 Gateway 번호(<code>gatewayLinkId</code>)별로 모아, 틱 끝에 Gateway 수만큼 <code>Z2WClientBundle</code>을 보낸다</td></tr>
+    <tr><td>World</td><td>플레이어 스레드 큐로 넘겨 하나씩 보냈다</td><td>Zone용 스레드 큐에서 맨 앞 Gateway 번호만 읽고, 그 Gateway로 <code>W2GClientBundle</code>을 보낸다. 묶지 않은 <code>Z2WRelay</code>도 같은 스레드 큐에서 바로 보낸다</td></tr>
+    <tr><td>Gateway</td><td>패킷마다 받았다</td><td>묶음 하나를 받아, 안에 든 알림을 클라이언트마다 보낸다. 클라이언트가 받는 바이트는 예전과 같다</td></tr>
+    <tr><td>패킷</td><td>-</td><td><code>Z2WClientBundle</code> 7009, <code>W2GClientBundle</code> 5003, <code>W2ZEnterZone.gatewayLinkId</code></td></tr>
+  </table>
+</section>
+
+<!-- ⑤ 핵심 코드 전후 -->
+<section id="code">
+  <h2>⑤ 핵심 코드 전후</h2>
+  <h3>Zone: 받는 사람마다 패킷 하나 만들기에서, Gateway별 묶음에 알림 하나 넣기로</h3>
+  <div class="pair" style="grid-template-columns:1fr">
+    <div class="before" style="min-width:0"><b>전 — <code>BroadcastProcessor::OnFanout</code> (b9bb3f0^)</b>
+<pre>for (const auto clientSessionId : body.targets)
+{
+    // 봉투가 대상마다 달라 프레임은 대상 수만큼이다. 줄이는 것은 소켓에 쓰는 횟수다(함).
+    auto relay = Common::WrapRelay(clientSessionId, static_cast&lt;uint16_t&gt;(body.innerPacketId),
+                                   body.payload);
+    // ... (try/catch 생략)
+        const auto frame = Core::BuildFrame(PacketId::Z2WRelay, relay, _maxSendBody);
+        _outbox.insert(_outbox.end(), frame.begin(), frame.end());
+}</pre></div>
+    <div class="after" style="min-width:0"><b>후 — <code>ClientBundler::Add</code> (b0bf087)</b>
+<pre>for (const auto&amp; target : targets)
+{
+    auto&amp; slot = SlotFor(target.gatewayLinkId);
+    slot.idleFlushes = 0;
+    if (!slot.bundle.Fits(payload.size(), _maxBody))
+    {
+        slot.bundle.MoveTo(outbox);
+    }
+    slot.bundle.Add(target.clientSessionId, innerPacketId, payload);
+}</pre></div>
+  </div>
+  <p class="note">왜: 묶음이 패킷 크기 상한을 넘을 것 같으면, 그 묶음을 먼저 보낼 목록(<code>outbox</code>)에 넣고 새 묶음을 시작한다. 그래서 같은 Gateway의 묶음은 넣은 순서대로 나가고, 한 클라이언트가 받는 알림의 순서도 지켜진다. <code>idleFlushes</code>는 b0bf087에서 더한 값이다. 알림 없이 100번(약 5초) 빈 채로 지나간 Gateway 자리를 지운다.</p>
+
+  <h3>World: 플레이어 스레드 큐로 넘기기에서, Zone용 스레드 큐에서 바로 그 Gateway로 보내기로</h3>
+  <div class="pair" style="grid-template-columns:1fr">
+    <div class="before" style="min-width:0"><b>전 — <code>BasicProcessor::OnRecvZoneStream</code> (b9bb3f0^)</b>
+<pre>std::optional&lt;Core::OwnerId&gt; owner;
+if (body-&gt;packetId == PacketId::Z2WRelay)
+{
+    if (const auto clientSessionId = Core::PeekOwnerId&lt;Core::SessionId&gt;(body-&gt;payload))
+    {
+        owner = OwnerOf(*clientSessionId);
+    }
+}
+// ...
+Core::PushMsg&lt;Core::EProducerType::Basic&gt;(
+    EWorldMsg::FromZoneStream, GetProcessorId(), *owner, body);</pre></div>
+    <div class="after" style="min-width:0"><b>후 — <code>BasicProcessor::ForwardClientBundle</code> (b9bb3f0)</b>
+<pre>const auto gatewayLinkId = Common::PeekClientBundleLink(payload);
+// ...
+{
+    const std::lock_guard lock(_gatewayLinksMutex);
+    if (const auto found = _gatewayLinks.find(static_cast&lt;Core::SessionId&gt;(*gatewayLinkId)); found != _gatewayLinks.end())
+    {
+        gatewaySession = found-&gt;second;
+    }
+}
+// ...
+const auto records = payload.subspan(Common::kClientBundleLinkBytes);
+gatewaySession-&gt;SendPacket(PacketId::W2GClientBundle, records);</pre></div>
+  </div>
+  <p class="note">왜: World는 묶음을 풀지 않고, 맨 앞 8바이트(Gateway 번호)만 떼고 넘긴다. 다른 스레드 큐로 옮기지 않으니, 패킷마다 하던 <code>OwnerOf</code> 잠금과 큐 넣기가 없어졌다.</p>
+</section>
+
+<!-- ⑥ 성능 전후 -->
+<section id="perf">
+  <h2>⑥ 성능 전후</h2>
+  <table>
+    <tr><th>부하</th><th>지표</th><th>기준 (8e006db)</th><th>묶음 (b9bb3f0)</th></tr>
+    <tr><td rowspan="4">wander</td><td>World CPU %</td><td>41.4</td><td><b style="color:var(--good)">19.0</b></td></tr>
+    <tr><td>Gateway CPU %</td><td>40.6</td><td><b style="color:var(--good)">17.4</b></td></tr>
+    <tr><td>World가 1초에 받은 패킷</td><td>61,161</td><td><b style="color:var(--good)">8,031</b></td></tr>
+    <tr><td>클라이언트에게 가는 알림 하나에 세 서버가 쓴 CPU 시간(µs)</td><td>18.3</td><td><b style="color:var(--good)">9.2</b></td></tr>
+    <tr><td rowspan="3">gather</td><td>World CPU %</td><td>20.8</td><td><b style="color:var(--good)">3.5</b></td></tr>
+    <tr><td>Gateway CPU %</td><td>42.6</td><td><b style="color:var(--good)">19.8</b></td></tr>
+    <tr><td>채팅을 받기까지 걸린 시간 P99(ms)</td><td>16.0</td><td><b style="color:var(--good)">11.5</b></td></tr>
+  </table>
+  <p class="note">조건: Ryzen 7 9800X3D · Release x64 · 서버 4개 회차마다 새로 띄움 · 봇 300 · <code>spawn.scale</code> 25 · 측정 120초 · 고치기 전과 후를 번갈아 3회씩 돌린 평균(두 쪽 값의 범위가 겹치지 않음) · CPU는 코어 하나를 100%로 본 값. 클라이언트가 받는 바이트가 예전과 같은지는 테스트로 비교했다.</p>
+</section>
+
+<!-- ⑦ 접어 두기 -->
+<section id="more">
+  <h2>⑦ 접어 두기</h2>
+
+  <details>
+    <summary>측정 조건 전체와 지표별 평균(최소~최대)</summary>
+    <p class="note">조건: AMD Ryzen 7 9800X3D(8코어/16), Windows 11, Release x64, 서버 4개(Gateway·World·Zone(1,2)·Zone(3,4)) 회차마다 새로 띄움, 봇 300·<code>spawn.scale</code> 25·측정 120초(준비 뒤), <code>intervals.perf_ms</code> 1000. 2026-12-08 16:47~17:16 한 세션에서 기준(<code>8e006db</code>)과 변경을 순서를 돌려 가며 번갈아 3회씩(<code>.perf/tools-bundle/run.ps1</code>). CPU 는 1초마다 <code>QueryProcessCycleTime</code> 차이 ÷ 4.7GHz(코어 하나 = 100%)를 측정 구간 안에서 평균. frame·릴레이는 <code>[Perf]</code> 1초 회차 평균. 릴레이 = 클라이언트행 패킷 수(묶음이면 기록 수). 값은 평균(최소~최대).</p>
+    <h3>wander (돌아다니며 사냥·줍기)</h3>
+    <table>
+      <tr><th>지표</th><th>기준</th><th>묶음</th></tr>
+      <tr><td>World CPU %(사이클)</td><td>41.4 (40.2~42.8)</td><td>19.0 (18.7~19.2)</td></tr>
+      <tr><td>Gateway CPU %(사이클)</td><td>40.6 (37.6~44.0)</td><td>17.4 (17.2~17.9)</td></tr>
+      <tr><td>Zone(1,2) / Zone(3,4) CPU %(사이클)</td><td>14.2 / 6.8</td><td>14.6 / 6.3</td></tr>
+      <tr><td>World 가 받은 패킷/초(존 + Gateway)</td><td>61,161 (56,651~64,557)</td><td>8,031 (7,946~8,189)</td></tr>
+      <tr><td>World 가 보낸 패킷/초(Gateway + 존)</td><td>60,974</td><td>7,855</td></tr>
+      <tr><td>World → Gateway 클라이언트행 패킷/초</td><td>≈ 릴레이 수</td><td>2,939</td></tr>
+      <tr><td>클라이언트행 릴레이/초</td><td>56,489 (52,162~59,766)</td><td>62,425 (60,299~63,723)</td></tr>
+      <tr><td>세 서버 합 µs / 릴레이</td><td>18.3 (17.9~18.9)</td><td>9.2 (8.9~9.4)</td></tr>
+      <tr><td>World µs / 릴레이</td><td>7.35 (7.15~7.71)</td><td>3.04 (2.96~3.11)</td></tr>
+      <tr><td>Gateway µs / 릴레이</td><td>7.19 (7.00~7.35)</td><td>2.79 (2.69~2.85)</td></tr>
+      <tr><td>World Basic 레인 대기 P99 ms</td><td>2.06 (1.98~2.20)</td><td>0.15 (0.14~0.15)</td></tr>
+      <tr><td>봇이 받은 패킷/초 · 패킷당 바이트</td><td>54,193 · 102.9</td><td>59,750 · 104.4</td></tr>
+      <tr><td>끊김(drop)</td><td>0</td><td>0</td></tr>
+    </table>
+    <p class="note">wander 는 무작위 사냥이라 회차마다 일의 양이 다릅니다. 묶음 쪽이 릴레이를 오히려 10% 많이 넘기고도 CPU 가 절반이라, 일의 양으로 나눈 µs/릴레이로 비교합니다.</p>
+    <h3>gather (전원 한곳 + 1초마다 이동 + 2초마다 채팅)</h3>
+    <table>
+      <tr><th>지표</th><th>기준</th><th>묶음</th></tr>
+      <tr><td>World CPU %(사이클)</td><td>20.8 (20.5~21.1)</td><td>3.5 (3.3~3.6)</td></tr>
+      <tr><td>Gateway CPU %(사이클)</td><td>42.6 (42.4~42.6)</td><td>19.8 (19.6~19.9)</td></tr>
+      <tr><td>Zone(1,2) CPU %(사이클)</td><td>10.0 (9.9~10.0)</td><td>8.6 (7.8~9.0)</td></tr>
+      <tr><td>World 가 받은 패킷/초</td><td>51,107</td><td>794</td></tr>
+      <tr><td>World → Gateway 클라이언트행 패킷/초</td><td>≈ 50,381</td><td>69</td></tr>
+      <tr><td>클라이언트행 릴레이/초</td><td>50,381</td><td>50,340</td></tr>
+      <tr><td>세 서버 합 µs / 릴레이</td><td>15.1 (15.1~15.2)</td><td>6.9 (6.7~7.0)</td></tr>
+      <tr><td>받는 쪽 채팅 지연 P50 / P99 / 최대 ms</td><td>7.7 / 16.0 / 25.8</td><td>6.2 / 11.5 / 17.6</td></tr>
+      <tr><td>봇 패킷당 바이트</td><td>84.7</td><td>84.8</td></tr>
+    </table>
+    <p><b>판정</b>: 두 조건 모두 World·Gateway CPU 와 µs/릴레이가 범위 겹침 없이 절반 아래로 줄었고, 지연은 같거나 짧아졌습니다. 남깁니다. Gateway 가 아직 17~20% 를 쓰는 것은 클라이언트마다 보내기(기록마다 세션 찾기 + 클라이언트 소켓 송신)라 이번 변경으로 줄지 않는 몫입니다.</p>
+  </details>
+
+  <details>
+    <summary>회차별 측정값 (실행 순서대로 12회)</summary>
+    <p class="note">원자료 <code>.perf/tools-bundle/result-bundle.json</code>(로컬 전용)에서 옮겼습니다. 위 평균은 이 값들의 평균과 같습니다. 모든 회차 봇 종료 코드 0, drop 0.</p>
+    <table>
+      <tr><th>순서</th><th>부하 · 변형 · 회차</th><th>World CPU %</th><th>Gateway CPU %</th><th>World 받은 패킷/초</th><th>릴레이/초</th><th>µs/릴레이</th><th>World 대기 P99 ms</th><th>채팅 P99 ms</th></tr>
+      <tr><td>1</td><td style="white-space:nowrap">wander · 기준 · 1</td><td>40.22</td><td>37.59</td><td>56,651</td><td>52,162</td><td>18.90</td><td>1.98</td><td>-</td></tr>
+      <tr><td>2</td><td style="white-space:nowrap">wander · 묶음 · 1</td><td>19.23</td><td>17.88</td><td>8,189</td><td>63,253</td><td>9.25</td><td>0.14</td><td>-</td></tr>
+      <tr><td>3</td><td style="white-space:nowrap">gather · 기준 · 1</td><td>21.09</td><td>42.42</td><td>51,046</td><td>50,322</td><td>15.19</td><td>0.89</td><td>17.3</td></tr>
+      <tr><td>4</td><td style="white-space:nowrap">gather · 묶음 · 1</td><td>3.50</td><td>19.81</td><td>793</td><td>50,494</td><td>6.94</td><td>0.05</td><td>11.5</td></tr>
+      <tr><td>5</td><td style="white-space:nowrap">wander · 묶음 · 2</td><td>18.74</td><td>17.20</td><td>7,946</td><td>60,299</td><td>9.40</td><td>0.15</td><td>-</td></tr>
+      <tr><td>6</td><td style="white-space:nowrap">wander · 기준 · 2</td><td>41.33</td><td>40.26</td><td>62,276</td><td>57,537</td><td>17.87</td><td>2.02</td><td>-</td></tr>
+      <tr><td>7</td><td style="white-space:nowrap">gather · 묶음 · 2</td><td>3.56</td><td>19.87</td><td>793</td><td>50,531</td><td>7.02</td><td>0.06</td><td>11.5</td></tr>
+      <tr><td>8</td><td style="white-space:nowrap">gather · 기준 · 2</td><td>20.46</td><td>42.63</td><td>51,251</td><td>50,525</td><td>15.05</td><td>0.73</td><td>15.6</td></tr>
+      <tr><td>9</td><td style="white-space:nowrap">wander · 기준 · 3</td><td>42.75</td><td>43.95</td><td>64,557</td><td>59,766</td><td>17.99</td><td>2.20</td><td>-</td></tr>
+      <tr><td>10</td><td style="white-space:nowrap">wander · 묶음 · 3</td><td>18.87</td><td>17.15</td><td>7,958</td><td>63,723</td><td>8.85</td><td>0.15</td><td>-</td></tr>
+      <tr><td>11</td><td style="white-space:nowrap">gather · 기준 · 3</td><td>20.88</td><td>42.59</td><td>51,023</td><td>50,296</td><td>15.14</td><td>0.75</td><td>15.2</td></tr>
+      <tr><td>12</td><td style="white-space:nowrap">gather · 묶음 · 3</td><td>3.31</td><td>19.57</td><td>796</td><td>49,995</td><td>6.67</td><td>0.05</td><td>11.4</td></tr>
+    </table>
+  </details>
+
+  <details>
+    <summary>바이트 모양과 상한</summary>
+<pre>Z2WClientBundle 본문 = [gatewayLinkId:u64] + W2GClientBundle 본문
 W2GClientBundle 본문 = [count:u32] + 기록 count 개
-기록                 = [clientSessionId:u64][innerPacketId:u16][innerSize:u32][안쪽 패킷 본문]</code></pre>
-<ul>
-<li><b>gatewayLinkId</b> 는 World 가 아는 Gateway 링크의 세션 id 입니다. World 가 입장 때 <code>W2ZEnterZone.gatewayLinkId</code> 로 알려 주고, Zone 은 Player 에 <code>ClientRoute{gatewayLinkId, clientSessionId}</code> 로 들고 있습니다. Zone 은 Gateway 를 직접 모르고 이 번호만 압니다.</li>
-<li>기록 머리 14바이트는 이전 frame 헤더 6 + 봉투 10 = 16바이트보다 작습니다. 길이 필드를 둔 이유: 봉투처럼 "남은 전부"로 둘 수 없어서(한 frame 에 여럿).</li>
-<li>패킷 id 두 개(<code>Z2WClientBundle</code> 7009, <code>W2GClientBundle</code> 5003)는 <code>Shared/Schema/packet.yml</code> 에, 바이트 읽기·쓰기는 전송 계층이라 <code>RelayEnvelope.h</code> 손 코드(<code>ClientBundleFrame</code>·<code>ForEachClientBundleRecord</code>)에 있습니다.</li>
-<li><b>상한</b>: 묶음 본문이 링크 상한(<code>packet.max_body_bytes</code>, 1MB)을 넘을 것 같으면 그 묶음을 함에 넘기고 새로 시작합니다(<code>ClientBundler</code>). 기록 하나만으로 넘는 통지는 이전처럼 그 한 통만 버리고 Error 로그입니다.</li>
-<li>Zone 이 frame 을 Gateway 별 버퍼에 헤더 자리부터 바로 쌓고, 비울 때 헤더만 채워 함과 맞바꿉니다(다시 복사하지 않음).</li>
-</ul>
+기록                 = [clientSessionId:u64][innerPacketId:u16][innerSize:u32][안쪽 패킷 본문]</pre>
+    <ul>
+      <li><b>gatewayLinkId</b> 는 World 가 아는 Gateway 링크의 세션 id 입니다. World 가 입장 때 <code>W2ZEnterZone.gatewayLinkId</code> 로 알려 주고, Zone 은 Player 에 <code>ClientRoute{gatewayLinkId, clientSessionId}</code> 로 들고 있습니다. Zone 은 Gateway 를 직접 모르고 이 번호만 압니다.</li>
+      <li>묶음 안 알림 하나의 머리 14바이트는, 예전 패킷 하나에 붙던 패킷 헤더 6 + 세션ID·원래 패킷 번호 10 = 16바이트보다 작습니다. 알림마다 길이 필드를 둔 이유: 한 패킷 안에 알림이 여럿이라 "남은 바이트 전부"로 끝을 정할 수 없어서입니다.</li>
+      <li>패킷 id 두 개(<code>Z2WClientBundle</code> 7009, <code>W2GClientBundle</code> 5003)는 <code>Shared/Schema/packet.yml</code> 에, 바이트 읽기·쓰기는 전송 계층이라 <code>RelayEnvelope.h</code> 손 코드(<code>ClientBundleFrame</code>·<code>ForEachClientBundleRecord</code>)에 있습니다.</li>
+      <li><b>상한</b>: 묶음 본문이 링크 상한(<code>packet.max_body_bytes</code>, 1MB)을 넘을 것 같으면 그 묶음을 함에 넘기고 새로 시작합니다(<code>ClientBundler</code>). 기록 하나만으로 넘는 통지는 이전처럼 그 한 통만 버리고 Error 로그입니다.</li>
+      <li>Zone 이 frame 을 Gateway 별 버퍼에 헤더 자리부터 바로 쌓고, 비울 때 헤더만 채워 함과 맞바꿉니다(다시 복사하지 않음).</li>
+    </ul>
+  </details>
 
-<h2 id="order">4. 순서 보장</h2>
-<p>같은 클라이언트에게 가는 통지의 순서가 바뀌면 안 됩니다. 묶음 안에서는 넣은 순서대로, 같은 Gateway 의 묶음은 함에 들어간 순서대로 나갑니다. 위험은 <b>묶음과 낱개 <code>Z2WRelay</code> 사이</b>였습니다: 입장 통지(<code>Z2CEnterZoneNotify</code>)는 BASIC 이 낱개로 보내고 그 뒤 출현 통지는 다음 틱 묶음으로 갑니다. 이전 World 는 낱개를 사람 레인으로 한 번 더 넘겼으므로, 묶음을 링크 레인에서 바로 넘기면 사람 레인에 줄 선 입장 통지를 묶음이 앞지를 수 있습니다(클라이언트는 입장 통지에서 시야를 비우므로 앞서 온 출현을 지웁니다).</p>
-<p>그래서 <b>낱개 <code>Z2WRelay</code> 도 링크 레인에서 바로 넘기게</b> 바꿨습니다. 한 존 링크에서 오는 클라이언트행은 모두 그 링크 레인 하나를 지나 존이 보낸 순서대로 나갑니다. 레인을 하나 덜 거치는 이득도 있습니다. 대가: 작업 단위 스트림(<code>Z2WPlayerStream</code>)은 사람 레인, 그 결과 통지(<code>Z2CTaskResult</code>)는 링크 레인이라 클라이언트가 World 캐시 반영보다 먼저 결과를 받을 수 있습니다 -- 이전에도 결과 통지가 Verify 결과와 상관없이 나갔으므로 클라이언트가 보는 것은 같습니다.</p>
-<p>A안(Zone↔Gateway 직접 링크)은 쓰지 않았습니다: 세션 주인이 World 하나여야 하고, 길이 둘이면 클라이언트행 순서가 깨지고, 링크가 Zone × Gateway 로 늘어납니다.</p>
+  <details>
+    <summary>순서 함정: 묶지 않은 Z2WRelay도 Zone용 스레드 큐로 옮긴 이유</summary>
+    <p>같은 클라이언트에게 가는 통지의 순서가 바뀌면 안 됩니다. 묶음 안에서는 넣은 순서대로, 같은 Gateway 의 묶음은 함에 들어간 순서대로 나갑니다. 위험은 <b>묶음과 낱개 <code>Z2WRelay</code> 사이</b>였습니다: 입장 통지(<code>Z2CEnterZoneNotify</code>)는 BASIC 이 낱개로 보내고 그 뒤 출현 통지는 다음 틱 묶음으로 갑니다. 이전 World 는 낱개를 사람 레인으로 한 번 더 넘겼으므로, 묶음을 링크 레인에서 바로 넘기면 사람 레인에 줄 선 입장 통지를 묶음이 앞지를 수 있습니다(클라이언트는 입장 통지에서 시야를 비우므로 앞서 온 출현을 지웁니다).</p>
+    <p>그래서 <b>낱개 <code>Z2WRelay</code> 도 링크 레인에서 바로 넘기게</b> 바꿨습니다. 한 존 링크에서 오는 클라이언트행은 모두 그 링크 레인 하나를 지나 존이 보낸 순서대로 나갑니다. 레인을 하나 덜 거치는 이득도 있습니다. 대가: 작업 단위 스트림(<code>Z2WPlayerStream</code>)은 사람 레인, 그 결과 통지(<code>Z2CTaskResult</code>)는 링크 레인이라 클라이언트가 World 캐시 반영보다 먼저 결과를 받을 수 있습니다 -- 이전에도 결과 통지가 Verify 결과와 상관없이 나갔으므로 클라이언트가 보는 것은 같습니다.</p>
+    <p class="note">지키는 테스트: WorldTests <code>RelayAndBundleLeaveInTheOrderTheZoneSentThem</code>.</p>
+  </details>
 
-<h2 id="tests">5. 테스트</h2>
-<table>
-<tr><th>테스트</th><th>보는 것</th></tr>
-<tr><td>ZoneTests <code>ClientBundleTest.FrameIsHeaderThenLinkThenCountThenRecords</code></td><td>바이트 모양(헤더·gatewayLinkId·개수·기록)</td></tr>
-<tr><td><code>ClientBundleTest.RecordsComeBackInOrderAndBrokenBundlesStopThere</code></td><td>읽기 순서, 몸이 모자람·남는 바이트·빈 본문은 실패(앞 기록까지만)</td></tr>
-<tr><td><code>ClientBundleTest.BundlerSplitsByGatewayKeepingTheOrderInEach</code></td><td>Gateway 여럿이면 Gateway 하나에 묶음 하나, 각 묶음 안 순서</td></tr>
-<tr><td><code>ClientBundleTest.BundlerClosesABundleExactlyAtTheLimit</code></td><td>상한과 같은 본문은 들어가고 한 바이트 넘으면 나눔, 혼자서도 넘는 통지는 넣지 않음</td></tr>
-<tr><td><code>ClientBundleTest.ClientsReceiveTheSameBytesAsTheOldPerTargetRelay</code></td><td>무작위 통지 400회(Gateway 3개, 작은 상한 160으로 나누기·비우기 경계를 섞음)에서 예전 길(대상마다 봉투 → World 봉투째 → Gateway 알맹이)과 새 길이 <b>클라이언트마다 받는 바이트가 같다</b>(같은 클라이언트 순서 포함), 기록이 다른 Gateway 묶음에 들어가지 않음</td></tr>
-<tr><td><code>ClientBundleTest.IdleGatewaySlotsAreReleased</code></td><td>기록 없이 100번 비운 Gateway 칸(약 5초)은 놓는다 -- 끊긴 Gateway 의 칸이 다 쓴 함 버퍼를 계속 쥐지 않게. 다시 오면 새 칸</td></tr>
-<tr><td><code>ZoneFlowTest.EnterGatewayLinkReachesTheFanoutTargets</code></td><td>입장 패킷의 <code>gatewayLinkId</code> 가 Player → 출현 통지 받는 사람 목록까지 그대로</td></tr>
-<tr><td>WorldTests <code>EnterZoneCarriesTheGatewayLinkOfThatClient</code></td><td>입장 패킷에 그 접속의 Gateway 링크 id</td></tr>
-<tr><td><code>BundleGoesOnlyToItsGatewayWithoutTheLinkHead</code>·<code>BundleForAClosedGatewayLinkIsDropped</code></td><td>Gateway 둘이면 각자 자기 묶음만, 앞 8바이트만 뺀 그대로, 모르는·끊긴 Gateway 몫은 버림</td></tr>
-<tr><td><code>DroppedBundlesAreCountedAndLoggedOncePerSecond</code></td><td>버린 묶음은 <code>[Perf]</code> 월드 줄 <code>DroppedBundles</code>·<code>DroppedRecords</code> 에 세고, Warning 은 초당 한 줄</td></tr>
-<tr><td><code>EnterZoneFrameTest.MailsOneByteOverTheBudgetAreCut</code>·<code>MailsThatFillTheBudgetExactlyAreAllKept</code></td><td>입장 패킷 우편 예산이 <code>gatewayLinkId</code> 를 포함한 고정 바이트를 뺀 값과 바이트 단위로 같다(우편만 비운 패킷을 실제로 써서 잰다)</td></tr>
-<tr><td><code>RelayAndBundleLeaveInTheOrderTheZoneSentThem</code></td><td>레인을 막아 낱개·묶음·낱개를 줄 세운 뒤 Gateway 로 나간 순서가 그대로(이전처럼 낱개가 사람 레인을 타면 깨진다)</td></tr>
-<tr><td>GatewayTests <code>ClientBundleSendsEachRecordToItsClientInOrder</code></td><td>기록마다 그 클라이언트에 알맹이 그대로, 없는 세션 건너뜀, 깨진 묶음은 앞 기록까지만</td></tr>
-</table>
+  <details>
+    <summary>버린 대안과 하지 않은 것</summary>
+    <ul>
+      <li><b>A안(Zone↔Gateway 직접 링크)</b>: 쓰지 않았습니다. 세션 주인이 World 하나여야 하고, 길이 둘이면 클라이언트행 순서가 깨지고, 링크가 Zone × Gateway 로 늘어납니다. 이번 것은 STATUS "TODO ④ Gateway·World 중계 부하"의 B안(길은 그대로, Zone 에서 묶어 서버 사이 패킷 수를 줄임)입니다.</li>
+      <li>Gateway 는 기록마다 세션 찾기·보내기를 그대로 합니다. 같은 클라이언트의 기록을 모아 한 번에 넣는 것은 하지 않았습니다(순서는 쉽게 지켜지지만 Gateway 쪽 코드가 늘어남).</li>
+      <li>Zone 의 낱개 <code>Z2WRelay</code>(작업 결과·에코·공격 거절 등 BASIC 이 바로 보내는 것)는 묶지 않았습니다. 수가 적고, 묶으려면 BASIC 레인 여러 개가 같은 묶음에 쓰게 되어 순서·잠금이 복잡해집니다.</li>
+    </ul>
+  </details>
 
-<h2 id="result">6. 결과</h2>
-<p class="note">조건: AMD Ryzen 7 9800X3D(8코어/16), Windows 11, Release x64, 서버 4개(Gateway·World·Zone(1,2)·Zone(3,4)) 회차마다 새로 띄움, 봇 300·<code>spawn.scale</code> 25·측정 120초(준비 뒤), <code>intervals.perf_ms</code> 1000. 2026-12-08 16:47~17:16 한 세션에서 기준(<code>8e006db</code>)과 변경을 순서를 돌려 가며 번갈아 3회씩(<code>.perf/tools-bundle/run.ps1</code>). CPU 는 1초마다 <code>QueryProcessCycleTime</code> 차이 ÷ 4.7GHz(코어 하나 = 100%)를 측정 구간 안에서 평균. frame·릴레이는 <code>[Perf]</code> 1초 회차 평균. 릴레이 = 클라이언트행 패킷 수(묶음이면 기록 수). 값은 평균(최소~최대).</p>
+  <details>
+    <summary>테스트 목록</summary>
+    <table>
+      <tr><th>테스트</th><th>보는 것</th></tr>
+      <tr><td>ZoneTests <code>ClientBundleTest.FrameIsHeaderThenLinkThenCountThenRecords</code></td><td>바이트 모양(헤더·gatewayLinkId·개수·기록)</td></tr>
+      <tr><td><code>ClientBundleTest.RecordsComeBackInOrderAndBrokenBundlesStopThere</code></td><td>읽기 순서, 몸이 모자람·남는 바이트·빈 본문은 실패(앞 기록까지만)</td></tr>
+      <tr><td><code>ClientBundleTest.BundlerSplitsByGatewayKeepingTheOrderInEach</code></td><td>Gateway 여럿이면 Gateway 하나에 묶음 하나, 각 묶음 안 순서</td></tr>
+      <tr><td><code>ClientBundleTest.BundlerClosesABundleExactlyAtTheLimit</code></td><td>상한과 같은 본문은 들어가고 한 바이트 넘으면 나눔, 혼자서도 넘는 통지는 넣지 않음</td></tr>
+      <tr><td><code>ClientBundleTest.ClientsReceiveTheSameBytesAsTheOldPerTargetRelay</code></td><td>무작위 통지 400회(Gateway 3개, 작은 상한 160으로 나누기·비우기 경계를 섞음)에서 예전 길(대상마다 봉투 → World 봉투째 → Gateway 알맹이)과 새 길이 <b>클라이언트마다 받는 바이트가 같다</b>(같은 클라이언트 순서 포함), 기록이 다른 Gateway 묶음에 들어가지 않음</td></tr>
+      <tr><td><code>ClientBundleTest.IdleGatewaySlotsAreReleased</code></td><td>기록 없이 100번 비운 Gateway 칸(약 5초)은 놓는다 -- 끊긴 Gateway 의 칸이 다 쓴 함 버퍼를 계속 쥐지 않게. 다시 오면 새 칸</td></tr>
+      <tr><td><code>ZoneFlowTest.EnterGatewayLinkReachesTheFanoutTargets</code></td><td>입장 패킷의 <code>gatewayLinkId</code> 가 Player → 출현 통지 받는 사람 목록까지 그대로</td></tr>
+      <tr><td>WorldTests <code>EnterZoneCarriesTheGatewayLinkOfThatClient</code></td><td>입장 패킷에 그 접속의 Gateway 링크 id</td></tr>
+      <tr><td><code>BundleGoesOnlyToItsGatewayWithoutTheLinkHead</code>·<code>BundleForAClosedGatewayLinkIsDropped</code></td><td>Gateway 둘이면 각자 자기 묶음만, 앞 8바이트만 뺀 그대로, 모르는·끊긴 Gateway 몫은 버림</td></tr>
+      <tr><td><code>DroppedBundlesAreCountedAndLoggedOncePerSecond</code></td><td>버린 묶음은 <code>[Perf]</code> 월드 줄 <code>DroppedBundles</code>·<code>DroppedRecords</code> 에 세고, Warning 은 초당 한 줄</td></tr>
+      <tr><td><code>EnterZoneFrameTest.MailsOneByteOverTheBudgetAreCut</code>·<code>MailsThatFillTheBudgetExactlyAreAllKept</code></td><td>입장 패킷 우편 예산이 <code>gatewayLinkId</code> 를 포함한 고정 바이트를 뺀 값과 바이트 단위로 같다(우편만 비운 패킷을 실제로 써서 잰다)</td></tr>
+      <tr><td><code>RelayAndBundleLeaveInTheOrderTheZoneSentThem</code></td><td>레인을 막아 낱개·묶음·낱개를 줄 세운 뒤 Gateway 로 나간 순서가 그대로(이전처럼 낱개가 사람 레인을 타면 깨진다)</td></tr>
+      <tr><td>GatewayTests <code>ClientBundleSendsEachRecordToItsClientInOrder</code></td><td>기록마다 그 클라이언트에 알맹이 그대로, 없는 세션 건너뜀, 깨진 묶음은 앞 기록까지만</td></tr>
+    </table>
+  </details>
 
-<h3>wander (돌아다니며 사냥·줍기)</h3>
-<table>
-<tr><th>지표</th><th>기준</th><th>묶음</th></tr>
-<tr><td>World CPU %(사이클)</td><td class="num">41.4 (40.2~42.8)</td><td class="num good">19.0 (18.7~19.2)</td></tr>
-<tr><td>Gateway CPU %(사이클)</td><td class="num">40.6 (37.6~44.0)</td><td class="num good">17.4 (17.2~17.9)</td></tr>
-<tr><td>Zone(1,2) / Zone(3,4) CPU %(사이클)</td><td class="num">14.2 / 6.8</td><td class="num">14.6 / 6.3</td></tr>
-<tr><td>World 가 받은 frame/초(존 + Gateway)</td><td class="num">61,161 (56,651~64,557)</td><td class="num good">8,031 (7,946~8,189)</td></tr>
-<tr><td>World 가 보낸 frame/초(Gateway + 존)</td><td class="num">60,974</td><td class="num good">7,855</td></tr>
-<tr><td>World → Gateway 클라이언트행 frame/초</td><td class="num">≈ 릴레이 수</td><td class="num good">2,939</td></tr>
-<tr><td>클라이언트행 릴레이/초</td><td class="num">56,489 (52,162~59,766)</td><td class="num">62,425 (60,299~63,723)</td></tr>
-<tr><td>세 서버 합 µs / 릴레이</td><td class="num">18.3 (17.9~18.9)</td><td class="num good">9.2 (8.9~9.4)</td></tr>
-<tr><td>World µs / 릴레이</td><td class="num">7.35 (7.15~7.71)</td><td class="num good">3.04 (2.96~3.11)</td></tr>
-<tr><td>Gateway µs / 릴레이</td><td class="num">7.19 (7.00~7.35)</td><td class="num good">2.79 (2.69~2.85)</td></tr>
-<tr><td>World Basic 레인 대기 P99 ms</td><td class="num">2.06 (1.98~2.20)</td><td class="num good">0.15 (0.14~0.15)</td></tr>
-<tr><td>봇이 받은 패킷/초 · 패킷당 바이트</td><td class="num">54,193 · 102.9</td><td class="num">59,750 · 104.4</td></tr>
-<tr><td>끊김(drop)</td><td class="num">0</td><td class="num">0</td></tr>
-</table>
-<p class="note">wander 는 무작위 사냥이라 회차마다 일의 양이 다릅니다. 묶음 쪽이 릴레이를 오히려 10% 많이 넘기고도 CPU 가 절반이라, 일의 양으로 나눈 µs/릴레이로 비교합니다.</p>
+  <details>
+    <summary>리뷰 반영 (b0bf087)</summary>
+    <ul>
+      <li>입장 패킷 우편 예산의 고정 바이트를 필드 나열 대신 우편만 비운 패킷을 실제로 써서 잽니다. <code>gatewayLinkId</code>(8바이트)가 빠져 우편이 예산에 꼭 차면 입장 프레임이 상한을 넘던 것(테스트로 1048577 &gt; 1048576 재현). <code>FitSnapshotMails</code> 도 같은 방식으로 바꿨습니다(그쪽 계산은 맞았음, 정확 예산 테스트 추가).</li>
+      <li>입장 → Player → 출현 통지 대상까지 <code>gatewayLinkId</code> 가 그대로인지 보는 테스트 훅(<code>SetFanoutRouteObserverForTest</code>).</li>
+      <li>모르는 Gateway 링크의 묶음을 버릴 때 <code>[Perf]</code> 월드 <code>DroppedBundles</code>·<code>DroppedRecords</code>, Warning 은 초당 한 줄.</li>
+      <li><code>ClientBundler</code> 가 기록 없이 100번 비운 Gateway 칸을 놓습니다(끊긴 Gateway 칸이 함 버퍼를 계속 쥐던 것).</li>
+      <li><code>ClientBundleFrame::Add</code> 가 resize(0 채움) 뒤 덮어쓰던 것을 머리·안쪽 차례로 붙이기로 바꿨습니다(기록마다 0 채우기 한 번 줄임, 측정 안 함).</li>
+    </ul>
+  </details>
 
-<h3>gather (전원 한곳 + 1초마다 이동 + 2초마다 채팅)</h3>
-<table>
-<tr><th>지표</th><th>기준</th><th>묶음</th></tr>
-<tr><td>World CPU %(사이클)</td><td class="num">20.8 (20.5~21.1)</td><td class="num good">3.5 (3.3~3.6)</td></tr>
-<tr><td>Gateway CPU %(사이클)</td><td class="num">42.6 (42.4~42.6)</td><td class="num good">19.8 (19.6~19.9)</td></tr>
-<tr><td>Zone(1,2) CPU %(사이클)</td><td class="num">10.0 (9.9~10.0)</td><td class="num">8.6 (7.8~9.0)</td></tr>
-<tr><td>World 가 받은 frame/초</td><td class="num">51,107</td><td class="num good">794</td></tr>
-<tr><td>World → Gateway 클라이언트행 frame/초</td><td class="num">≈ 50,381</td><td class="num good">69</td></tr>
-<tr><td>클라이언트행 릴레이/초</td><td class="num">50,381</td><td class="num">50,340</td></tr>
-<tr><td>세 서버 합 µs / 릴레이</td><td class="num">15.1 (15.1~15.2)</td><td class="num good">6.9 (6.7~7.0)</td></tr>
-<tr><td>받는 쪽 채팅 지연 P50 / P99 / 최대 ms</td><td class="num">7.7 / 16.0 / 25.8</td><td class="num good">6.2 / 11.5 / 17.6</td></tr>
-<tr><td>봇 패킷당 바이트</td><td class="num">84.7</td><td class="num">84.8</td></tr>
-</table>
-<p><b>판정</b>: 두 조건 모두 World·Gateway CPU 와 µs/릴레이가 범위 겹침 없이 절반 아래로 줄었고, 지연은 같거나 짧아졌습니다. 남깁니다. Gateway 가 아직 17~20% 를 쓰는 것은 클라이언트마다 보내기(기록마다 세션 찾기 + 클라이언트 소켓 송신)라 이번 변경으로 줄지 않는 몫입니다.</p>
-
-<h2 id="remaining">7. 대가와 남은 것</h2>
-<ul>
-<li>Gateway 는 기록마다 세션 찾기·보내기를 그대로 합니다. 같은 클라이언트의 기록을 모아 한 번에 넣는 것은 하지 않았습니다(순서는 쉽게 지켜지지만 Gateway 쪽 코드가 늘어남).</li>
-<li>Zone 의 낱개 <code>Z2WRelay</code>(작업 결과·에코·공격 거절 등 BASIC 이 바로 보내는 것)는 묶지 않았습니다. 수가 적고, 묶으려면 BASIC 레인 여러 개가 같은 묶음에 쓰게 되어 순서·잠금이 복잡해집니다.</li>
-<li>World 의 Gateway 링크 표(<code>_gatewayLinks</code>)는 접속 통지 때 채우고 링크가 끊길 때 지웁니다. Gateway 재연결은 지금도 없어서(한계) 끊긴 Gateway 의 묶음은 버립니다(<code>[Perf]</code> <code>DroppedBundles</code>, Warning 초당 한 줄).</li>
-<li>도구·원자료: <code>.perf/tools-bundle/</code>(run.ps1 = 변형을 번갈아, perf-bundle.ps1 = perf.ps1 사본 + scale·사이클 CPU, analyze.mjs, runs-bundle.txt, result-bundle.json), 실행 파일 <code>.perf/variants-bundle/</code>.</li>
-</ul>
+  <details>
+    <summary>대가와 남은 것 · 도구와 원자료</summary>
+    <ul>
+      <li>World 의 Gateway 링크 표(<code>_gatewayLinks</code>)는 접속 통지 때 채우고 링크가 끊길 때 지웁니다. Gateway 재연결은 지금도 없어서(한계) 끊긴 Gateway 의 묶음은 버립니다(<code>[Perf]</code> <code>DroppedBundles</code>, Warning 초당 한 줄).</li>
+      <li>Gateway 는 기록마다 세션 찾기·보내기를 그대로 합니다(위 "버린 대안").</li>
+      <li>도구·원자료: <code>.perf/tools-bundle/</code>(run.ps1 = 변형을 번갈아, perf-bundle.ps1 = perf.ps1 사본 + scale·사이클 CPU, analyze.mjs, runs-bundle.txt, result-bundle.json), 실행 파일 <code>.perf/variants-bundle/</code>.</li>
+    </ul>
+  </details>
+</section>
 
 </main>
 </body>
