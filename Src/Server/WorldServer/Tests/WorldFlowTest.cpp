@@ -264,56 +264,6 @@ namespace
         EXPECT_TRUE(TakeZoneStream(_zone2).empty());
     }
 
-    // 재접속의 적재가 DB 에 줄 선 뒤에야 옛 접속의 끊김이 알려진 경우: 옛 상태(줍기 전)가 새 접속을 덮으면 안 된다.
-    // DISABLED 이유(작성 때): 적재 완료(OnPlayerLoaded)가 앞 접속을 다시 보지 않아 줍기 전 값으로 들어가고, 새 접속의 절대값
-    // 골드 쓰기가 옛 마지막 줍기(6)를 덮었다. 지금은 앞 접속이 살아 있으면 적재 전에 끊고 306(RefusePreviousConnection)이라
-    // 이 TC 의 전제(적재가 나간다)부터 맞지 않는다 -- 켜기 전에 시나리오를 다시 짠다.
-    TEST_F(WorldFlowTest, DISABLED_LateDisconnectDuringReloginLoadDoesNotLetOldStateWin)
-    {
-        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kClient, kPlayer, "flow_reconnect_b"));
-        (void)TakeZoneStream(_zone1);
-
-        ClientConnects(kReconnect);
-        ASSERT_NO_FATAL_FAILURE(Pump());
-        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kReconnect, kPlayer, "flow_reconnect_b"));
-        size_t load = 0;
-        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
-
-        ClientDisconnects(kClient);
-        ZoneSendsFor(_zone1, kPlayer, kClient, LastPickup());
-        ZoneSendsFor(_zone1, kPlayer, kClient, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
-        ASSERT_NO_FATAL_FAILURE(Pump());
-
-        // 적재가 DB 레인에서 줍기 쓰기보다 먼저 줄을 섰으니 줍기 전 값이다.
-        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(0)));
-
-        const auto results = LoginResults(TakeGateway(), kReconnect);
-        ASSERT_FALSE(results.empty());
-        if (results.back().errorCode != EErrorCode::Success)
-        {
-            SUCCEED() << "새 로그인이 거절됐다 -- 옛 상태로 들어가지 않았다";
-            return;
-        }
-        const auto player = _playerManager->Get(kPlayer);
-        ASSERT_NE(player, nullptr);
-        EXPECT_EQ(CachedGold(*player), 6) << "새 접속의 World 캐시가 옛 접속의 마지막 줍기를 잃었다";
-        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
-        ASSERT_FALSE(enters.empty());
-        const auto enteredGold = GoldIn(enters.back().As<Common::W2ZEnterZone>());
-        EXPECT_EQ(enteredGold, 6) << "새 접속이 줍기 전 값으로 존에 들어갔다";
-
-        ZoneSendsFor(_zone1, kPlayer, kReconnect,
-                     Common::Z2WUnitOfWorkStream{.requestId = 2, .tasks = {GoldRecord(enteredGold + 5, enteredGold)}});
-        ASSERT_NO_FATAL_FAILURE(Pump());
-        const auto requests = DbRequests();
-        const auto lastGoldWrite = std::ranges::find_if(requests | std::views::reverse, [](const auto& request) {
-            return request.Calls("dbo.usp_currencies_upsert");
-        });
-        ASSERT_NE(lastGoldWrite, (requests | std::views::reverse).end());
-        EXPECT_EQ(std::get<int64_t>(lastGoldWrite->commands.back().params.at(2)), 11)
-            << "DB 에 마지막으로 쓴 골드가 6 + 5 가 아니다 -- 옛 접속의 마지막 줍기(6)를 새 접속의 절대값 쓰기가 덮었다";
-    }
-
     // ── 4. 퇴장 이유가 World -> Zone 으로 빠지지 않는다 ─────────────────────────
 
     // 존 쪽(이유 -> 고스트/사라짐 표시)은 ZoneTests 의 ZoneFlowTest.
