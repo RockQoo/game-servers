@@ -35,8 +35,7 @@ void W2GHandler::OnPacket(const Core::Session::SPtr& session,
 
 void W2GHandler::OnClosed(const Core::Session::SPtr& /*session*/, const std::error_code& reason)
 {
-    // 최초 연결 실패는 Connector가 알아서 재시도하지만, 한 번 연결된 뒤 끊기는 경우의
-    // 재연결은 학습 범위 밖으로 남겨둔다(재연결하려면 Connector를 다시 Start()해야 함).
+    // 한계: 최초 연결 실패만 Connector 가 재시도한다. 연결된 뒤 끊기면 재연결하지 않는다.
     _worldLink.Clear();
     LOG.Warning(ELogCategory::World, "World 연결 끊김").KV("Message", reason.message());
 }
@@ -50,7 +49,7 @@ void W2GHandler::HandleToClient(const Core::Session::SPtr& /*worldSession*/,
         return;
     }
 
-    // 알맹이만 보낸다 -- 봉투는 서버 사이에서만 쓰는 것이라 클라이언트가 모른다.
+    // 봉투는 서버 사이에서만 쓰므로 클라이언트에는 알맹이만 보낸다.
     clientSession->SendPacket(packet.envelope.innerPacketId, packet.innerPayload);
     GatewayPerf::Instance().AddRelay(packet.innerPayload.size());
 }
@@ -58,15 +57,14 @@ void W2GHandler::HandleToClient(const Core::Session::SPtr& /*worldSession*/,
 void W2GHandler::HandleDisconnectClient(const Core::Session::SPtr& /*worldSession*/,
                                         const Common::W2GDisconnectClient& packet)
 {
-    // 이미 닫혔으면(지시와 끊김이 엇갈림) 할 일이 없다 -- 그 접속 종료는 벌써 World 로 갔다.
+    // 지시와 끊김이 엇갈려 이미 닫혔으면 종료 통지는 벌써 World 로 갔다.
     const auto clientSession = _sessionManager.Find(packet.clientSessionId);
     if (!clientSession)
     {
         return;
     }
 
-    // 이유는 싣지 않는다(5차 리뷰 C1-03): 무패킷 시간 초과(World Warning "클라이언트 무패킷 시간 초과")와 같은 계정 새 로그인
-    // (World Info "같은 계정의 앞선 접속이 남아 있어 로그인을 잠시 거절", CutPrevious true) 둘 다 이 지시다 -- 같은 ClientSessionId 로 World 로그와 맞춰 본다.
+    // 이유는 싣지 않는다: 무패킷 시간 초과와 같은 계정 새 로그인이 같은 지시라 같은 ClientSessionId 의 World 로그로 가린다.
     LOG.Info(ELogCategory::Client, "World 의 끊기 지시(이유는 World 로그), 연결을 닫는다")
         .KV("ClientSessionId", packet.clientSessionId).KV("Remote", clientSession->RemoteAddress());
     clientSession->Close();
