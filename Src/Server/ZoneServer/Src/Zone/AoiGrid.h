@@ -57,6 +57,10 @@ public:
     template <typename TFunc>
     void ForEachVisible(const Common::UnitId unitId, TFunc&& func) const;
 
+    // Near 의 목록 없는 판(자기 포함). 몬스터마다 틱마다 부르는 곳(대상 찾기)에서 쓴다.
+    template <typename TFunc>
+    void ForEachNear(const Common::UnitId unitId, TFunc&& func) const;
+
     [[nodiscard]] bool Contains(const Common::UnitId unitId) const { return _cellOfUnit.contains(unitId); }
 
     // 고스트 포함(고스트는 컨테이너에 없다).
@@ -134,6 +138,23 @@ void AoiGrid::ForEachVisible(const Common::UnitId unitId, TFunc&& func) const
         for (const auto& unit : Cells()[cell.row, cell.column])
         {
             func(static_cast<const Unit&>(*unit), range);
+        }
+    });
+}
+
+template <typename TFunc>
+void AoiGrid::ForEachNear(const Common::UnitId unitId, TFunc&& func) const
+{
+    const auto found = _cellOfUnit.find(unitId);
+    if (found == _cellOfUnit.end())
+    {
+        return;
+    }
+    ForEachCellAround(found->second, kNearRadius, std::nullopt, [&](const Cell cell)
+    {
+        for (const auto& unit : Cells()[cell.row, cell.column])
+        {
+            func(static_cast<const Unit&>(*unit));
         }
     });
 }

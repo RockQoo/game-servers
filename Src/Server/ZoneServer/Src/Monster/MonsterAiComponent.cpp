@@ -73,13 +73,24 @@ namespace
                                                                     const float radius) const override
         {
             // 3x3 칸 밖은 어그로 반경(12)보다 멀다.
-            const auto nearUnits = _zone.Aoi()->Near(_self.GetUnitId());
+            // Near() 로 받지 않는다: 몬스터마다 틱마다 둘레 전부를 shared_ptr 로 복사하면 워커끼리 같은 control block 을
+            // 두드려 병렬 틱이 직렬보다 CPU 를 몇 배 쓴다(자세히: Docs/thread-tuning.html). 격자 잠금 안에서는 종류(불변)만 보고
+            // 플레이어만 raw 포인터로 모은다 -- 병렬 틱 동안 격자는 바뀌지 않고 유닛은 틱 끝까지 산다(UnitContainer 지연 파괴).
+            thread_local std::vector<const Unit*> t_nearPlayers;
+            t_nearPlayers.clear();
+            _zone.Aoi()->ForEachNear(_self.GetUnitId(), [](const Unit& unit)
+            {
+                if (unit.IsPlayer())
+                {
+                    t_nearPlayers.push_back(&unit);
+                }
+            });
 
             std::optional<Common::UnitId> best;
             float bestDistance = radius;
-            for (const auto& unit : nearUnits)
+            for (const Unit* const unit : t_nearPlayers)
             {
-                if (!unit->IsPlayer() || unit->IsCrossingZone() || unit->IsDead())
+                if (unit->IsCrossingZone() || unit->IsDead())
                 {
                     continue;
                 }
