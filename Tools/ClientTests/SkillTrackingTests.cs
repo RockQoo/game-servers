@@ -4,10 +4,7 @@ using GameClient.Net;
 
 namespace ClientTests;
 
-/// <summary>
-/// 화면 동기 측정의 예고 짝짓기(<see cref="SkillWarnings"/>). Docs/combat-sync.html 의 예고 비율·선행 시간이 이 판정에 기댄다.
-/// 시전자 7 한 명의 통지·결과를 시각 순서대로 넣고 결과마다 선행 시간(ms, 예고 없으면 null)을 본다.
-/// </summary>
+// Docs/combat-sync.html 의 예고 비율·선행 시간이 이 판정에 기댄다. 결과마다 선행 시간(ms, 예고 없으면 null)을 본다.
 [TestClass]
 public sealed class SkillWarningsTests
 {
@@ -35,7 +32,7 @@ public sealed class SkillWarningsTests
         return leads;
     }
 
-    // 리뷰 R4: Launch 한 번에 결과 둘(둘째의 Launch 는 시전자 Near 밖이라 못 받음) -- 예고는 첫 결과에만.
+    // 둘째 결과의 Launch 는 시전자 Near 밖이라 못 받은 것이다.
     [TestMethod]
     public void OneLaunchPairsWithOneResultOnly()
     {
@@ -43,7 +40,7 @@ public sealed class SkillWarningsTests
         CollectionAssert.AreEqual(new int?[] { 500, null }, leads);
     }
 
-    // 리뷰 R1(Codex): 같은 기술 투사체 두 개가 결과보다 먼저 날아가면(쿨다운 100ms < 비행 500ms) 둘 다 예고된 것이다.
+    // 쿨다운 100ms < 비행 500ms 라 결과보다 둘 다 먼저 난다.
     [TestMethod]
     public void TwoLaunchesInFlightOfTheSameSkillBothPair()
     {
@@ -51,7 +48,7 @@ public sealed class SkillWarningsTests
         CollectionAssert.AreEqual(new int?[] { 500, 500 }, leads);
     }
 
-    // 대상·비행 시간까지 넣는 판(투사체). 결과 줄의 Target 은 결과의 대상.
+    // 결과 줄의 Target 은 결과의 대상.
     private static List<int?> RunTargeted(byte skill, params (double T, SkillPhase? Notify, long Target, int DurationMs)[] events)
     {
         var tracker = new SkillWarnings();
@@ -72,7 +69,7 @@ public sealed class SkillWarningsTests
         return leads;
     }
 
-    // 리뷰 C1-02·R2: 결과가 끝내 오지 않은 Launch(대상이 먼저 죽음, 관찰자가 대상 Near 밖)가 앞에 남아도 뒤 결과가 한 발씩 밀리지 않는다.
+    // 결과가 안 오는 Launch: 대상이 먼저 죽음, 관찰자가 대상 Near 밖.
     [TestMethod]
     public void LaunchWithoutResultDoesNotShiftLaterResults()
     {
@@ -81,7 +78,7 @@ public sealed class SkillWarningsTests
         CollectionAssert.AreEqual(new int?[] { 500, 500 }, leads);
     }
 
-    // 리뷰 R2: 비행 시간이 달라 결과 순서가 Launch 순서와 뒤집혀도(먼 대상 먼저 쏘고 가까운 대상 나중) 제 Launch 와 짝짓는다.
+    // 먼 대상 먼저 쏘고 가까운 대상 나중.
     [TestMethod]
     public void ResultsInReverseOrderPairWithTheirOwnLaunch()
     {
@@ -97,8 +94,7 @@ public sealed class SkillWarningsTests
         CollectionAssert.AreEqual(new int?[] { 200, 800 }, leads);
     }
 
-    // 리뷰 C1-01·R1: 결과 없는 Launch(먼 대상, 비행 길게)가 아직 버려지기 전에, 쿨다운 뒤 가까워진 같은 대상에 쏜 다음 Launch 의 결과가 오면
-    // 예상 도착이 결과 시각에 가장 가까운 것(다음 Launch)과 짝짓는다. 가장 이른 예상 도착을 고르던 때는 앞 Launch 와 짝지어 약 1초 부풀었다.
+    // 가장 이른 예상 도착을 고르면 결과 없는 앞 Launch 와 짝지어 약 1초 부푼다.
     [TestMethod]
     public void ResultAfterLaunchWithoutResultPairsWithTheClosestArrival()
     {
@@ -109,7 +105,7 @@ public sealed class SkillWarningsTests
         CollectionAssert.AreEqual(new int?[] { 50 }, leads);
     }
 
-    // 범위 시전: 같은 틱 결과 셋 + 경계 너머 0.2초 뒤 하나는 같은 시전, 첫 결과에서 창(0.5초)을 넘긴 결과는 예고 없음.
+    // 경계 너머 결과는 0.2초 늦게 와도 같은 시전, 첫 결과에서 창(0.5초)을 넘긴 결과는 예고 없음.
     [TestMethod]
     public void AreaCastPairsResultsWithinTheSameCastWindow()
     {
@@ -131,7 +127,7 @@ public sealed class SkillWarningsTests
         CollectionAssert.AreEqual(new int?[] { null }, leads);
     }
 
-    // 리뷰 C1-06: 결과가 오지 않은 예고(대상이 먼저 죽은 Launch, 모두 피한 시전, 사라진 시전자)도 시간이 지나면 지운다.
+    // 결과가 안 오는 예고: 대상이 먼저 죽은 Launch, 모두 피한 시전, 사라진 시전자.
     [TestMethod]
     public void StaleWarningsArePrunedByTime()
     {
@@ -150,7 +146,6 @@ public sealed class SkillWarningsTests
     }
 }
 
-/// <summary>내 시전 중 표시(<see cref="CastLock"/>). 리뷰 C1-05(거절되면 미리 막은 시전을 푼다).</summary>
 [TestClass]
 public sealed class CastLockTests
 {
@@ -190,7 +185,7 @@ public sealed class CastLockTests
     }
 }
 
-/// <summary>클라이언트 표 검사가 서버 <c>SkillTable::Validate</c>와 같은 것을 막나(리뷰 C1-03·R3).</summary>
+// 서버 ValidateSkill(Data/SkillTable.h) 과 같은 것을 막나.
 [TestClass]
 public sealed class SkillTableTests
 {
@@ -216,7 +211,6 @@ public sealed class SkillTableTests
         Assert.IsNull(SkillTable.Validate(lance));
     }
 
-    // 자기 효과(반사 처치, Docs/farming.html): 서버와 같은 줄을 받고 같은 줄을 막는다. 대상이 없고 닿는 곳은 0 이다.
     private static readonly SkillSpec Reflect = new(7, "reflect_kill", "반사 처치", SkillShape.Self, false, 0, 0, 0, 0, 0, 30, 0, 0, 1,
                                                     SkillEffect.ReflectKill, 15000);
 
@@ -257,7 +251,7 @@ public sealed class SkillTableTests
         StringAssert.Contains(ex.Message, "skills.csv:2 effect 모르는 효과: 'shield'");
     }
 
-    // 저장소의 실제 표(Shared/Data/skills.csv·classes.csv): 반사 처치가 두 직업의 넷째 칸(키 4)이다. 서버 SkillTest 와 같은 기대.
+    // 서버 SkillTest 와 같은 기대.
     [TestMethod]
     public void RealTablesGiveBothClassesReflectInTheFourthSlot()
     {
@@ -278,7 +272,7 @@ public sealed class SkillTableTests
         }
     }
 
-    // 리뷰 R4·C1-04: 자기 효과 기술은 시전 중엔 보내지 않는다(서버가 Casting 으로 거절). 쿨다운 중에도 보내지 않는다.
+    // 시전 중엔 서버가 Casting 으로 거절한다.
     [TestMethod]
     public void SelfSkillIsNotSentWhileCastingOrCoolingDown()
     {
@@ -287,8 +281,7 @@ public sealed class SkillTableTests
         Assert.IsTrue(SelfSkillCooldown.CanSend(casting: false, now: 11, readyAt: 11));
     }
 
-    // 리뷰 R4·C1-04: 보내면 예상 쿨다운을 걸고, 서버가 거절하면(Casting 등) 보내기 전 값으로 되돌린다. Cooldown 거절은 잠시 뒤(RetryAfterCooldown) 다시.
-    // 켜졌다는 통지(EffectStart)를 받으면 확정이고 그 뒤 늦은 거절은 건드리지 않는다.
+    // Cooldown 거절은 되돌리지 않고 잠시 뒤 다시. EffectStart 를 받으면 확정이라 그 뒤 늦은 거절은 건드리지 않는다.
     [TestMethod]
     public void RejectedSelfSkillRestoresTheExpectedCooldown()
     {
@@ -308,9 +301,7 @@ public sealed class SkillTableTests
         Assert.IsNull(tracker.OnRejected(7, reason: 7, now: 10.7), "확정된 뒤엔 되돌리지 않는다");
     }
 
-    // 2차 리뷰 C1-03: 쿨다운을 보낸 시각으로 세면, 첫 요청의 지연(0.2초)보다 다음 요청의 지연(0.05초)이 짧을 때 서버가 아직 쿨다운(서버 시작 0.2 + 30)이라
-    // Cooldown 으로 거절하고, 되돌리지 않으면 다음 시도가 다시 30초 뒤(실효 쿨다운 약 60초)가 된다. 지금은 켜짐을 받은 시각부터 세 서버보다 먼저 보내지 않고,
-    // 그래도 Cooldown 거절이 오면(켜짐 통지를 못 받음) 잠시 뒤 다시 보낸다.
+    // 보낸 시각으로 세면 다음 요청 지연이 짧을 때 서버가 Cooldown 으로 거절해 실효 쿨다운이 약 60초가 된다.
     [TestMethod]
     public void ShorterLatencyOnTheNextSendDoesNotDoubleTheCooldown()
     {
@@ -343,7 +334,6 @@ public sealed class SkillTableTests
         Assert.IsGreaterThan(rejectedAt, readyAt, "거절 받은 그 프레임에 다시 보내지 않는다");
     }
 
-    // 리뷰 C1-05: 첫 칸(기본 공격)에 자기 효과(self)를 두면 서버처럼 뜨지 않는다. 둘째 칸 이후는 된다.
     [TestMethod]
     public void SelfSkillInTheBasicAttackSlotIsRejected()
     {
@@ -373,10 +363,7 @@ public sealed class SkillTableTests
     }
 }
 
-/// <summary>
-/// 일반 기술의 예상 쿨다운(<see cref="AttackCooldown"/>). 3차 리뷰 C1-01: 클라이언트·봇은 보낸 시각부터, 서버는 받아 처리한 시각부터 세므로
-/// 이번 요청의 지연이 앞 요청보다 짧으면 서버가 Cooldown 으로 거절한다. 그 공격을 쿨다운 하나 내내 버리지 않고 잠시 뒤 다시 보낸다.
-/// </summary>
+// 클라이언트·봇은 보낸 시각부터, 서버는 받아 처리한 시각부터 세므로 이번 지연이 앞보다 짧으면 Cooldown 거절이 온다 -- 잠시 뒤 다시 보낸다.
 [TestClass]
 public sealed class AttackCooldownTests
 {
@@ -386,8 +373,7 @@ public sealed class AttackCooldownTests
                                                     SkillEffect.ReflectKill, 15000);
     private static readonly SkillSpec[] Knight = [Slash, Reflect];
 
-    // 첫 요청 지연 30ms, 다음 요청 지연 5ms: 다음 요청은 서버 쿨다운이 25ms 남았을 때 닿아 거절된다. 다음 시도는 쿨다운 하나(0.6초) 뒤가 아니라
-    // 서버가 쓸 수 있게 된 직후다.
+    // 지연 30ms 뒤 5ms: 서버 쿨다운이 25ms 남았을 때 닿아 거절된다.
     [TestMethod]
     public void CooldownRejectionIsRetriedSoonNotAfterAWholeCooldown()
     {
@@ -409,7 +395,7 @@ public sealed class AttackCooldownTests
         Assert.IsGreaterThan(rejectedAt, readyAt[0], "거절 받은 그 프레임에 다시 보내지 않는다(매 프레임 재전송 금지)");
     }
 
-    // 다른 거절(사거리 밖 등)·자기 효과 기술(SelfSkillCooldown 이 맡는다)·모르는 기술은 고치지 않는다. 이미 더 이른 값이면 늦추지 않는다.
+    // 자기 효과 기술은 SelfSkillCooldown 이 맡는다. 이미 더 이른 값이면 늦추지 않는다.
     [TestMethod]
     public void OnlyCooldownRejectionOfAnOrdinarySkillIsRetried()
     {
@@ -423,8 +409,7 @@ public sealed class AttackCooldownTests
         Assert.AreEqual((0, 10.05), AttackCooldown.OnRejected(Knight, readyAt, Slash.Id, SelfSkillCooldown.RejectCooldown, 10.01), "더 늦추지 않는다");
     }
 
-    // 지연이 흔들리는(편도 1~40ms) 30초 동안 베기만 쓴다(60fps). 거절된 공격을 쿨다운 하나 내내 버리면 실제 공격이 크게 줄고, 잠시 뒤 다시 보내면
-    // 쿨다운이 허락하는 수(30 / 0.6 = 50)에 가깝다.
+    // 편도 1~40ms 로 흔들리는 30초 동안 베기만(60fps): 쿨다운이 허락하는 수(30 / 0.6 = 50)에 가까워야 한다.
     [TestMethod]
     public void JitteredLatencyKeepsTheAttackRateNearTheCooldown()
     {

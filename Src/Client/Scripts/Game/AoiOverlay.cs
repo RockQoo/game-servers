@@ -4,19 +4,12 @@ using Godot;
 namespace GameClient.Game;
 
 /// <summary>
-/// 바닥에 시야(AOI) 격자를 그린다(F3로 켜고 끔). 서버 <c>AoiGrid</c>와 같은 칸이다: 존마다 존 원점에서 <see cref="CellSize"/>
-/// 단위로 자르고 존 한 변이 그 배수라, 월드 전체에서 칸 경계가 25의 배수에 놓인다.
-///
-/// <para>
-/// 칠하는 것: 내 칸(빨강), 둘레 3x3 = Near(노랑, 이동 틱마다·공격·피격까지), 그 바깥 5x5 테두리 = Far(파랑, 이동은
-/// 몇 틱에 한 번·죽음·부활만). 서버 <c>AoiGrid</c>의 두 단계와 같다. 존 경계 너머 칸도 칠한다 -- 서버가 경계 근처 유닛을 옆 존에
-/// 복제(고스트)해 그 칸까지 보여 준다(서버 설정 <c>ghost.route = off</c> 이면 그 칸엔 아무것도 안 보인다). 월드 밖 칸만 칠하지 않는다.
+/// 시야 격자(F3). 서버 <c>AoiGrid</c>는 존 원점에서 자르지만 존 한 변이 <see cref="CellSize"/>의 배수라 월드 좌표로 바로 잘라도 같은 칸이다.
+/// 내 칸·Near 3x3·Far 5x5 를 칠하고 존 경계 너머 칸도 칠한다(고스트로 보인다, 서버 <c>ghost.route = off</c> 면 비어 보인다).
 /// 내 칸은 서버가 확인한 좌표로 정한다(서버가 격자에 넣는 값이 그것이다).
-/// </para>
 /// </summary>
 public partial class AoiOverlay : Node3D
 {
-    /// <summary>서버 <c>AoiGrid::kCellSize</c>(같은 원본 <see cref="ZoneLayout.AoiCellSize"/>).</summary>
     public const float CellSize = ZoneLayout.AoiCellSize;
 
     private const int FarRadius = 2;      // 5x5
@@ -56,7 +49,6 @@ public partial class AoiOverlay : Node3D
         }
     }
 
-    /// <summary>내 칸이 바뀌었을 때만 칠을 옮긴다.</summary>
     public void Follow(float x, float y)
     {
         var column = (int)MathF.Floor(x / CellSize);
@@ -83,7 +75,6 @@ public partial class AoiOverlay : Node3D
 
     private Vector3 ToWorld(float x, float y) => new(x * scale_, 0, -y * scale_);
 
-    /// <summary>월드 전체의 칸 경계를 점선(얇은 사각형 조각)으로 한 메시에 담는다.</summary>
     private ArrayMesh BuildDashedGrid()
     {
         List<Vector3> vertices = [];
@@ -91,7 +82,6 @@ public partial class AoiOverlay : Node3D
 
         void AddDash(float x0, float y0, float x1, float y1)
         {
-            // 가로·세로 선분 하나를 선 굵기만큼 부풀린 바닥 위 사각형(삼각형 둘)으로.
             var (minX, maxX) = x0 == x1 ? (x0 - half, x0 + half) : (x0, x1);
             var (minY, maxY) = y0 == y1 ? (y0 - half, y0 + half) : (y0, y1);
             var a = ToWorld(minX, minY);

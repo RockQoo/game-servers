@@ -5,12 +5,8 @@ using Godot;
 namespace GameClient.Ui;
 
 /// <summary>
-/// 접속과 로그인. 뒤에서는 캐릭터 8종이 원판 위에서 돈다.
-/// 로그인은 Gateway를 지나 World가 처리한다(<c>C2WLogin</c> → <c>W2CLogin</c>). 계정이 없으면 서버가 그 자리에서 만든다 --
-/// 처음에는 직업 없이 보내고, 서버가 "새 이름이니 직업을 골라라"(<see cref="ErrorText.ClassRequired"/>)로 답하면 연결을 둔 채
-/// 직업 선택 화면(<see cref="ClassSelectScreen"/>)으로 넘어간다. 있는 이름이면 지금처럼 바로 입장한다.
-/// 같은 계정의 앞선 접속이 남아 있으면 서버가 그 접속을 끊고 306 으로 답한다 -- 연결을 둔 채 잠시 뒤 같은 연결로 다시 보낸다(<see cref="LoginRetry"/>,
-/// 자동 로그인 포함). 상한을 넘으면 지금처럼 실패로 닫는다.
+/// 처음엔 직업 없이 보낸다: 새 이름이면 서버가 <see cref="ErrorText.ClassRequired"/>로 답하고, 연결을 둔 채 <see cref="ClassSelectScreen"/>으로 간다.
+/// 같은 계정의 앞선 접속이 남아 있으면 서버가 그 접속을 끊고 306 으로 답한다: 연결을 둔 채 잠시 뒤 같은 연결로 다시 보낸다(<see cref="LoginRetry"/>).
 /// </summary>
 public partial class LoginScreen : Node, IPacketScreen
 {
@@ -30,7 +26,7 @@ public partial class LoginScreen : Node, IPacketScreen
     private double waitingSince_ = -1;
     private double now_;
     private LoginRetry retry_ = new();
-    private string loginName_ = "";       // 이 시도에서 보낸 이름·비밀번호(다시 보낼 때 같은 값 -- 입력 칸을 그사이 고쳐도)
+    private string loginName_ = "";       // 306 뒤 다시 보낼 때 같은 값을 쓴다(그사이 입력 칸을 고쳐도)
     private string loginPassword_ = "";
 
     public LoginScreen(Main main, string message)
@@ -82,7 +78,6 @@ public partial class LoginScreen : Node, IPacketScreen
 
         if (errorCode == ErrorText.ClassRequired)
         {
-            // 새 이름. 연결은 그대로 두고(Main.Link) 직업을 고르러 간다.
             Main.Log($"새 이름 -- 직업 선택 name={name_.Text.Trim()}");
             main_.ShowClassSelect(server_.Text.Trim(), name_.Text.Trim(), password_.Text);
             return;
@@ -90,7 +85,7 @@ public partial class LoginScreen : Node, IPacketScreen
 
         if (errorCode != 0 && retry_.OnRefused(errorCode, now_))
         {
-            // 306: 앞선 접속이 나가는 중. 연결은 그대로 두고 잠시 뒤 다시 보낸다(_Process).
+            // 306: 앞선 접속이 나가는 중. 잠시 뒤 같은 연결로 다시 보낸다(_Process).
             Main.Log($"로그인 잠시 거절({errorCode}) -- {LoginRetry.DelaySeconds}초 뒤 다시 보냄 name={loginName_}");
             SetStatus($"{ErrorText.Describe(errorCode)} -- 자동으로 다시 시도합니다({retry_.Retries + 1}/{LoginRetry.MaxRetries})", UiKit.Muted);
             return;
@@ -107,7 +102,7 @@ public partial class LoginScreen : Node, IPacketScreen
         main_.ShowWorld(new LoginInfo(playerId, name, characterClass, level));
     }
 
-    /// <summary>다음 실행 때 채워 둘 서버·이름. 직업 선택 화면에서 입장해도 같이 남긴다.</summary>
+    /// <summary>다음 실행 때 채워 둘 서버·이름. 직업 선택 화면에서 입장할 때도 부른다.</summary>
     public static void SaveLogin(string server, string name)
     {
         var config = new ConfigFile();
@@ -132,7 +127,7 @@ public partial class LoginScreen : Node, IPacketScreen
             Position = new Vector3(1.6f, -0.15f, 0),
         });
 
-        // 원판 위 캐릭터 전부(직업마다 하나). 오른쪽에 치우쳐 두어 왼쪽 입력 패널과 겹치지 않게 한다.
+        // 오른쪽에 치우쳐 두어 왼쪽 입력 패널과 겹치지 않게 한다.
         turntable_ = new Node3D { Position = new Vector3(1.6f, 0, 0) };
         stage.AddChild(turntable_);
         var count = ModelLibrary.Characters.Length;
@@ -141,7 +136,7 @@ public partial class LoginScreen : Node, IPacketScreen
             var angle = Mathf.Tau * i / count;
             var model = main_.Models.Create(ModelLibrary.Characters[i], 1.8f);
             model.Position = new Vector3(Mathf.Sin(angle) * 1.4f, 0, Mathf.Cos(angle) * 1.4f);
-            // 모델 앞쪽은 +X 다(ModelLibrary.Create). Y 로 angle - 90도 돌리면 +X 가 원판 바깥(sin, 0, cos)을 본다.
+            // 모델 앞쪽은 +X 다(ModelLibrary.Create). angle - 90도 돌리면 원판 바깥을 본다.
             model.Rotation = new Vector3(0, angle - Mathf.Pi / 2, 0);
             turntable_.AddChild(model);
             if (ModelLibrary.FindAnimator(model) is { } animator && animator.HasAnimation("idle"))

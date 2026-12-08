@@ -4,18 +4,13 @@ using Godot;
 namespace GameClient.Game;
 
 /// <summary>
-/// 기술 통지(<c>Z2CSkillNotify</c>)를 화면에 보인다. 전투 표시(F4)와 달리 늘 켜져 있다 -- 피할 수 있게 알리는 것이 이 통지의 뜻이다.
-///
-/// <para>
-/// ① 시전 예고 -- 시전 시작 때 서버가 정한 조준(시전자 자리·조준점)으로 바닥에 모양(원·부채꼴·직선)을 옅게 깔고, 안쪽을 시전
-/// 진행만큼 채운다. 다 차는 순간이 서버 판정 시각이다. 취소되면 바로 지운다.
-/// ② 투사체 -- Godot 기본 구(<see cref="SphereMesh"/>)가 시전자에서 대상까지 날아간다. 닿는 시각이 서버 판정 시각이다.
-/// </para>
+/// 기술 통지(<c>Z2CSkillNotify</c>). 전투 표시(F4)와 달리 늘 켜져 있다: 피할 수 있게 알리는 것이 이 통지의 뜻이다.
+/// 시전 예고가 다 차는 순간, 투사체가 닿는 순간이 서버 판정 시각이다. 조준은 시전 시작 때 서버가 정한 것이다.
 /// </summary>
 public partial class SkillEffects : Node3D
 {
-    private const float Lift = 0.08f;               // 바닥 위 높이(미터). 전투 표시(0.06)보다 위
-    private const float ProjectileHeight = 1.0f;    // 투사체가 나는 높이(미터)
+    private const float Lift = 0.08f;               // 미터. 전투 표시(0.06)보다 위
+    private const float ProjectileHeight = 1.0f;    // 미터
     private const int Segments = 40;
 
     private static readonly Color AreaColor = new(1.00f, 0.20f, 0.10f, 0.28f);
@@ -23,7 +18,7 @@ public partial class SkillEffects : Node3D
 
     private readonly float scale_;
     private readonly ImmediateMesh mesh_ = new();
-    private readonly Dictionary<long, Telegraph> casts_ = [];   // 시전자 -> 시전 중인 예고(시전자마다 하나)
+    private readonly Dictionary<long, Telegraph> casts_ = [];   // 시전자마다 하나
     private readonly List<Projectile> projectiles_ = [];
     private readonly SphereMesh sphere_ = new() { Radius = 0.18f, Height = 0.36f };
     private readonly StandardMaterial3D glow_ = new()
@@ -53,10 +48,8 @@ public partial class SkillEffects : Node3D
         });
     }
 
-    /// <summary>지금 그리는 시전 예고 수(요약·확인용).</summary>
     public int CastCount => casts_.Count;
 
-    /// <summary>시전 시작. 범위 기술이면 모양을, 한 대상 기술이면 대상 자리에 작은 원을 깐다.</summary>
     public void ShowCast(long caster, SkillSpec spec, (float X, float Y) casterAt, (float X, float Y) aimAt, double seconds)
     {
         casts_[caster] = new Telegraph(spec, casterAt, aimAt, now_, Math.Max(seconds, 0.05));
@@ -64,7 +57,7 @@ public partial class SkillEffects : Node3D
 
     public void CancelCast(long caster) => casts_.Remove(caster);
 
-    /// <summary>투사체 출발. <paramref name="target"/>은 대상의 지금 화면 위치(없으면 <paramref name="to"/> 고정).</summary>
+    /// <param name="target">대상의 지금 화면 위치(null 이면 <paramref name="to"/> 고정).</param>
     public void ShowProjectile(Vector3 from, Vector3 to, Func<Vector3?> target, double seconds)
     {
         var node = new MeshInstance3D { Mesh = sphere_, MaterialOverride = glow_ };
@@ -91,7 +84,7 @@ public partial class SkillEffects : Node3D
             projectile.Node.Position = projectile.From.Lerp(end, (float)t) + new Vector3(0, ProjectileHeight, 0);
         }
 
-        // 판정 시각이 지난 예고는 조금 더 보였다가 지운다(결과 통지와 겹쳐 보이게).
+        // 판정 시각 뒤에도 조금 더 둔다: 결과 통지와 겹쳐 보이게.
         foreach (var (caster, cast) in casts_.ToArray())
         {
             if (now_ - cast.At > cast.Seconds + 0.15)
@@ -117,7 +110,7 @@ public partial class SkillEffects : Node3D
         mesh_.SurfaceEnd();
     }
 
-    // 모양 하나를 크기 비율 fraction 으로(원·부채꼴은 반지름, 직선은 길이).
+    // fraction: 원·부채꼴은 반지름, 직선은 길이 비율.
     private void DrawShape(Telegraph cast, float fraction, Color color)
     {
         if (fraction <= 0f)

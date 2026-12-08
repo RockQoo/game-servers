@@ -2,11 +2,8 @@ using GameClient.Net;
 
 namespace ClientTests;
 
-/// <summary>
-/// 저장소의 실제 <c>Shared/Data/*.csv</c>를 <c>GameData.Read</c>로 읽은 값(대표 행). 서버 ZoneTests 의 <c>GameDataSnapshotTest.cpp</c>와 <b>같은 값</b>이다 --
-/// 표를 읽는 코드를 CodeGen 3단계(Shared/Schema/game-data.yml 생성물)로 바꾼 뒤에도, 그리고 서버와 클라이언트·봇이 같은 csv 를 같은 값으로 읽는지 본다
-/// (서버 쪽은 바꾸기 전 손 코드에서 먼저 통과시킨 값). csv 수치를 일부러 고치면 두 테스트를 같이 고친다.
-/// </summary>
+// 서버 ZoneTests GameDataSnapshotTest.cpp 와 같은 값이다: 서버와 클라이언트·봇이 같은 csv 를 같은 값으로 읽는지 본다.
+// csv 수치를 일부러 고치면 두 테스트를 같이 고친다.
 [TestClass]
 public sealed class GameDataSnapshotTests
 {
@@ -22,7 +19,7 @@ public sealed class GameDataSnapshotTests
         Assert.AreEqual((0, 0), (one.Value.Column, one.Value.Row));
         Assert.AreEqual(200f, Data.ZoneTable.ZoneSize);
         Assert.AreEqual((2, 2), (Data.ZoneTable.Columns, Data.ZoneTable.GridRows));
-        // 서버 ZoneDef: 존 1 = x 0~200, y 200~400(행 0 이 위쪽), 존 4 = x 200~, y ~200.
+        // 행 0 이 위쪽: 존 1 = x 0~200, y 200~400, 존 4 = x 200~, y ~200.
         Assert.AreEqual(1u, Data.ZoneTable.ZoneIdOf(10, 390));
         Assert.AreEqual(4u, Data.ZoneTable.ZoneIdOf(210, 10));
         Assert.IsNull(Data.Get<ZoneLayout.Zone>(5));
@@ -70,7 +67,7 @@ public sealed class GameDataSnapshotTests
         Assert.AreEqual(30.0, reflect.Cooldown);
         Assert.IsNull(Data.Get<SkillSpec>(8));
 
-        // 서버 MonsterSpec::areaSkill(트롤) = skills.csv 20(boss_slam). 클라이언트는 쓰지 않지만 같은 줄을 읽는다.
+        // 서버 보스 광역 기술(boss_slam). 클라이언트는 쓰지 않지만 같은 줄을 읽는다.
         var slam = Data.Get<SkillSpec>(20)!.Value;
         Assert.AreEqual((SkillShape.Circle, false, 8f), (slam.Shape, slam.OriginTarget, slam.Size));
         Assert.AreEqual((1000, 6.0, 25, 16), (slam.CastMs, slam.Cooldown, slam.Damage, slam.MaxTargets));

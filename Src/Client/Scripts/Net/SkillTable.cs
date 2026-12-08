@@ -1,16 +1,14 @@
 namespace GameClient.Net;
 
-// SkillShape·SkillEffect·SkillPhase(서버 Common::E*)와 MaxReach·MonsterAttackSkill 은 Shared/Schema/combat.yml 에서 생성된다(Gen/Combat.cs).
+// 기술 enum 과 MaxReach·MonsterAttackSkill 은 Shared/Schema/combat.yml 에서 생성된다(Gen/Combat.cs).
 
 /// <summary>
-/// 기술 한 줄(skills.csv). <c>GameData.Instance.Get&lt;SkillSpec&gt;(id)</c>. 수치는 <b>서버 판정과 같은 값</b>이다 -- 판정은 서버가
-/// 하고, 클라이언트·봇은 사거리 밖·쿨다운 중처럼 보내 봐야 거절될 요청을 미리 거르고 모양을 그리는 데만 쓴다.
+/// 판정은 서버가 한다. 클라이언트·봇은 사거리 밖·쿨다운 중처럼 보내 봐야 거절될 요청을 미리 거르고 모양을 그리는 데만 쓴다.
 /// </summary>
 /// <param name="OriginTarget">원의 중심이 조준한 대상인가(false = 시전자 둘레). 부채꼴·직선은 늘 시전자에서 대상 쪽.</param>
 /// <param name="Cooldown">초.</param>
-/// <param name="MaxTargets">범위 기술이 한 번에 맞히는 최대 수.</param>
-/// <param name="Effect">자기 효과(Self 만). 다른 모양은 None.</param>
-/// <param name="DurationMs">자기 효과가 켜져 있는 시간(Self 만). 다른 모양은 0.</param>
+/// <param name="Effect">Self 만. 다른 모양은 None.</param>
+/// <param name="DurationMs">Self 만. 다른 모양은 0.</param>
 public readonly record struct SkillSpec(
     byte Id, string Key, string Name, SkillShape Shape, bool OriginTarget, float Range, float Size, float AngleDeg, float Width,
     int CastMs, double Cooldown, int Damage, float ProjectileSpeed, int MaxTargets,
@@ -21,15 +19,14 @@ public readonly record struct SkillSpec(
 
     public bool IsArea => Shape is not (SkillShape.Single or SkillShape.Self);
 
-    /// <summary>자기에게 거는 효과(반사 처치 등). 대상도 바닥 모양도 없다.</summary>
+    /// <summary>대상도 바닥 모양도 없다(반사 처치 등).</summary>
     public bool IsSelf => Shape == SkillShape.Self;
 
-    /// <summary>대상을 골라야 하나. 자기 둘레 원과 자기 효과는 대상이 없다.</summary>
     public bool NeedsTarget => !(Shape == SkillShape.Self || (Shape == SkillShape.Circle && !OriginTarget));
 
     public bool IsProjectile => ProjectileSpeed > 0f;
 
-    /// <summary>시전자에서 닿는 가장 먼 곳(여유 전). 서버 <c>SkillSpec::Reach</c>. 직선은 끝 모서리(길이, 반폭)까지다.</summary>
+    /// <summary>여유를 더하기 전 값. 서버 <c>SkillSpec::Reach</c>와 같아야 한다.</summary>
     public float Reach => Shape switch
     {
         SkillShape.Single => Range,
@@ -39,7 +36,6 @@ public readonly record struct SkillSpec(
         _ => MathF.Sqrt((Size * Size) + (Width * 0.5f * Width * 0.5f)),
     };
 
-    /// <summary>"베기(근접 5)"처럼 화면 문구용 한 줄.</summary>
     public string Describe()
     {
         if (IsSelf)
@@ -60,10 +56,8 @@ public readonly record struct SkillSpec(
 }
 
 /// <summary>
-/// 저장소 <c>Shared/Data/skills.csv</c>. <b>서버(ZoneServer <c>SkillTable</c>)와 같은 파일, 같은 검사</b>를 한다. 열 형식·범위·열거형·id 겹침은
-/// <c>Shared/Schema/game-data.yml</c>에서 생성되고(Gen/GameData.cs, 행 <see cref="SkillRow"/>), 여기(OnLoaded)는 모양마다 맞는 열 조합과
-/// 닿는 곳 상한(<see cref="MaxReach"/>)을 본 뒤 공개 타입 <see cref="SkillSpec"/>을 만든다. 다른 표를 보지 않으므로 PostLoad 가 없다
-/// (직업 표가 이 표를 본다). Godot 을 모르는 코드라 StressBot 도 같이 쓴다.
+/// 서버(ZoneServer <c>SkillTable</c>)와 같은 파일·같은 검사다. 열 읽기는 game-data.yml 에서 생성되고(행 <see cref="SkillRow"/>),
+/// 여기는 열 조합 검사 뒤 공개 타입 <see cref="SkillSpec"/>을 만든다. Godot 을 모르는 코드라 StressBot 도 같이 쓴다.
 /// </summary>
 public sealed partial class SkillTable
 {
@@ -86,13 +80,12 @@ public sealed partial class SkillTable
         }
     }
 
-    /// <summary>모양마다 맞는 열 조합인가. 틀리면 "열 이유", 맞으면 null. 서버 <c>ValidateSkill</c>(Data/SkillTable.h)과 같은 규칙.</summary>
+    /// <summary>틀리면 "열 이유", 맞으면 null. 서버 <c>ValidateSkill</c>(Data/SkillTable.h)과 같은 규칙.</summary>
     public static string? Validate(SkillSpec spec)
     {
         switch (spec.Shape)
         {
             case SkillShape.Self:
-                // 자기에게 거는 효과. 대상·모양·피해·시전·투사체가 없고 효과와 지속 시간만 있다.
                 if (spec.Effect == SkillEffect.None) return "effect self 는 효과가 있어야 한다(reflect_kill)";
                 if (spec.DurationMs <= 0) return "duration_ms self 는 지속 시간이 있어야 한다";
                 if (spec.OriginTarget) return "origin self 모양은 self 다";

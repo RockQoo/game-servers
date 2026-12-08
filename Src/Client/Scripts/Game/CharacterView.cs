@@ -3,11 +3,7 @@ using Godot;
 
 namespace GameClient.Game;
 
-/// <summary>
-/// 캐릭터 하나의 3D 모습. 목표 위치로 부드럽게 따라가며(보간) 걷고, 서버 통지에 맞춰 공격·피격·쓰러짐 애니메이션을 튼다.
-/// 다른 플레이어는 서버 통지가 올 때마다 목표가 바뀌고, 내 캐릭터는 입력이 바로 목표가 된다.
-/// 머리 위에는 이름표와 HP바가 있고, 맞으면 피해 숫자가 떠오른다.
-/// </summary>
+/// <summary>목표 위치로 보간해 따라간다. 다른 사람은 서버 통지마다, 내 캐릭터는 입력이 바로 목표가 된다.</summary>
 public partial class CharacterView : Node3D
 {
     private const string Idle = "idle";
@@ -16,12 +12,11 @@ public partial class CharacterView : Node3D
     private const string Hit = "hit";
     private const string Die = "die";
 
-    /// <summary>HP바 크기(픽셀). <see cref="BarPixelSize"/>를 곱한 것이 월드 크기다.</summary>
+    // 픽셀. BarPixelSize 를 곱한 것이 월드 크기다.
     private const int BarWidth = 100;
     private const int BarHeight = 10;
     private const float BarPixelSize = 0.009f;
 
-    /// <summary>HP바와 피해 숫자가 같이 쓰는 흰 1색 그림. 색은 Modulate로 입힌다.</summary>
     private static ImageTexture? s_white;
 
     private readonly Node3D body_;
@@ -35,7 +30,7 @@ public partial class CharacterView : Node3D
     private readonly float height_;
     private Vector3 target_;
     private ulong lastMoveAtMs_;
-    private float followTime_ = MinFollowTime;   // 목표를 따라가는 시간 상수(초). 위치가 오는 간격에 맞춘다
+    private float followTime_ = MinFollowTime;   // 위치가 오는 간격에 맞춘다(MoveTo)
     private float facing_;
     private float walkPhase_;
     private float fade_ = 1f;
@@ -53,7 +48,7 @@ public partial class CharacterView : Node3D
         animator_ = ModelLibrary.FindAnimator(model_);
         if (animator_ is not null)
         {
-            // glb에는 반복 여부가 없다. 쉬기·걷기만 되풀이한다.
+            // glb 에는 반복 여부가 없다.
             foreach (var loop in new[] { Idle, Walk })
             {
                 if (animator_.HasAnimation(loop))
@@ -71,7 +66,6 @@ public partial class CharacterView : Node3D
 
         (barAnchor_, barFill_) = AddBar(new Vector3(0, height + 0.2f, 0), mine ? UiKit.Accent : new Color("#e0473c"));
 
-        // 발밑 원: 내 캐릭터는 노란색, 다른 사람은 사람마다 정해진 색(없으면 흰색). 위에서 볼 때 누가 누구인지 바로 보인다.
         ring_ = new MeshInstance3D
         {
             Mesh = new TorusMesh { InnerRadius = 0.5f, OuterRadius = 0.62f, Rings = 32 },
@@ -92,10 +86,7 @@ public partial class CharacterView : Node3D
         set => name_.Text = value;
     }
 
-    /// <summary>
-    /// 발밑 고리·이름표·HP바 크기(1 = 기본). 카메라가 멀어지면(F3 시야 보기) 키워서 모델이 작아도 누가 어디 있는지 보이게 한다.
-    /// 모델 크기는 그대로다(나무와 비율 유지).
-    /// </summary>
+    /// <summary>F3 시야 보기에서 카메라가 멀어질 때 표식만 키운다. 모델 크기는 그대로다(나무와 비율 유지).</summary>
     public void SetMarkerScale(float scale)
     {
         if (Mathf.IsEqualApprox(scale, markerScale_))
@@ -110,11 +101,9 @@ public partial class CharacterView : Node3D
         name_.Position = new Vector3(0, height_ + 0.2f + (0.4f * scale), 0);
     }
 
-    /// <summary>처음 나타날 때나 순간 이동할 때. 보간 없이 그 자리에 둔다.</summary>
     public void Place(Vector3 position) => Position = target_ = position;
 
-    // 위치가 오는 간격이 이것보다 짧으면(Near 틱 50ms, 내 캐릭터는 매 프레임) 이 값으로 따라간다.
-    // 길면(시야 Far 는 200ms) 그 간격으로 늘려 다음 위치가 올 때까지 뚝뚝 끊기지 않게 미끄러진다.
+    // 위치가 오는 간격이 짧으면(Near 50ms) 이 최소값, 길면(Far 200ms) 그 간격으로 늘려 다음 위치가 올 때까지 끊기지 않고 미끄러지게 한다.
     private const float MinFollowTime = 0.1f;
     private const float MaxFollowTime = 0.3f;
 
@@ -135,7 +124,6 @@ public partial class CharacterView : Node3D
         target_ = target;
     }
 
-    /// <summary>그쪽을 바라본다(공격할 때 대상 쪽으로).</summary>
     public void FaceTowards(Vector3 point)
     {
         var toPoint = point - Position;
@@ -145,13 +133,11 @@ public partial class CharacterView : Node3D
         }
     }
 
-    /// <summary>
-    /// 그 방향을 바라보는 Y 회전. 모델은 모두 얼굴이 +X 쪽이다(<see cref="ModelLibrary.Create"/>가 +Z 앞인 glb 를 돌려 둔다) -- +Z 를 앞으로 보고
-    /// 돌리면 90도 어긋나 옆을 보고 걷는다. Y 회전 θ 는 +X 를 (cos θ, 0, -sin θ) 로 보내므로 θ = atan2(-z, x) 다.
-    /// </summary>
+    // 모델은 얼굴이 +X 쪽이다(ModelLibrary.Create 가 돌려 둔다). +Z 기준으로 셈하면 90도 어긋나 옆을 보고 걷는다.
+    // -Z 인 이유: Y 회전 θ 는 +X 를 (cos θ, 0, -sin θ) 로 보낸다.
     private static float FacingOf(Vector3 direction) => Mathf.Atan2(-direction.Z, direction.X);
 
-    /// <summary>HP바를 채운다. 0이 되면 쓰러지고, 다시 차면(부활) 일어난다.</summary>
+    /// <summary>0이 되면 쓰러지고, 다시 차면(부활) 일어난다.</summary>
     public void SetHp(int hp, int maxHp)
     {
         var ratio = maxHp > 0 ? Mathf.Clamp((float)hp / maxHp, 0f, 1f) : 0f;
@@ -172,14 +158,13 @@ public partial class CharacterView : Node3D
 
     public void PlayAttack() => PlayOnce(Attack);
 
-    /// <summary>맞았다. 피해 숫자를 띄우고, 살아 있으면 움찔한다(쓰러지는 것은 <see cref="SetHp"/>가 튼다).</summary>
+    /// <summary>쓰러지는 것은 <see cref="SetHp"/>가 튼다.</summary>
     public void PlayHit(int damage, bool mine)
     {
         ShowDamage(damage, mine);
         PlayOnce(Hit);
     }
 
-    /// <summary>오래 소식이 없는 사람을 흐리게 그린다(0~1).</summary>
     public void SetFade(float alpha)
     {
         if (Mathf.IsEqualApprox(alpha, fade_))
@@ -200,7 +185,7 @@ public partial class CharacterView : Node3D
         if (moving)
         {
             facing_ = FacingOf(toTarget);
-            // 목표가 아주 멀면(존을 건너뛴 순간 이동 등) 미끄러지지 않고 바로 옮긴다.
+            // 아주 멀면(순간 이동 등) 미끄러지지 않고 바로 옮긴다.
             Position = toTarget.LengthSquared() > 100f ? target_ : Position.Lerp(target_, Mathf.Clamp(dt / followTime_, 0f, 1f));
             walkPhase_ += dt * 12f;
         }
@@ -251,7 +236,7 @@ public partial class CharacterView : Node3D
         }
     }
 
-    /// <summary>배경(어두운 칸)과 채움을 겹친다. 채움은 왼쪽 끝을 고정하고 그림 영역 폭으로 줄인다 -- 늘 카메라를 보므로 회전해도 어긋나지 않는다.</summary>
+    // 채움은 크기 대신 그림 영역 폭으로 줄인다: 왼쪽 끝이 고정되고, 빌보드라 회전해도 어긋나지 않는다.
     private (Node3D Anchor, Sprite3D Fill) AddBar(Vector3 position, Color fillColor)
     {
         var anchor = new Node3D { Position = position };
@@ -289,11 +274,10 @@ public partial class CharacterView : Node3D
         return s_white;
     }
 
-    /// <summary>주운 것(골드·아이템)을 머리 위에 띄운다. 피해 숫자와 겹치지 않게 조금 높은 곳에서 더 천천히 떠오른다.</summary>
+    // 피해 숫자와 겹치지 않게 더 높이서 더 천천히 떠오른다.
     public void ShowGain(string text, Color color) =>
         FloatText(text, color, size: 52, x: (float)GD.RandRange(-0.2, 0.2), fromY: height_ + 0.8f, toY: height_ + 1.7f, seconds: 1.1);
 
-    /// <summary>피해 숫자: 머리 위에서 떠오르며 사라진다. 내가 맞은 것은 빨강, 남이 맞은 것은 흰색.</summary>
     private void ShowDamage(int damage, bool mine) =>
         FloatText(damage.ToString(), mine ? new Color("#ff5a4e") : Colors.White, size: 64,
             x: (float)GD.RandRange(-0.3, 0.3), fromY: height_ + 0.4f, toY: height_ + 1.2f, seconds: 0.8);

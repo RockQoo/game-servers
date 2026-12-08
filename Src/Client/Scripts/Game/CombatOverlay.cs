@@ -4,16 +4,9 @@ using Godot;
 namespace GameClient.Game;
 
 /// <summary>
-/// 전투를 바닥에 그린다(F4로 켜고 끔). 존 경계 너머 공격이 "맞는 거리였나, 서버는 어디서 맞았다고 봤나"를 눈으로 맞춰 본다.
-///
-/// <para>
-/// 그리는 것:
-/// ① 내 사거리 원 -- 내 직업의 기본 공격(키 1, 근거리 주황·투사체 하늘). 범위 기술의 모양은 시전 예고(<see cref="SkillEffects"/>)가 그린다. 다른 존 대상은 서버가 여유(<see cref="Skills.GhostRangeSlack"/>)를 더 준다.
-/// ② 공격 한 번 -- 흰 선은 화면에 보이는 두 캐릭터 사이, 초록 선과 네모는 서버가 사거리 판정에 쓴 두 위치(<c>Z2CAttackNotify</c>
-/// 뒤 16바이트). 둘이 어긋난 만큼이 화면과 서버의 차이다(경계 너머 대상이면 서버의 고스트 위치). 투사체는 흰 선 위로 점이 날아간다.
-/// ③ 거절 -- 대상까지 빨간 선과 대상 위 X.
-/// 선은 <see cref="Life"/>초 동안 옅어지다 사라진다.
-/// </para>
+/// 전투 표시(F4): 존 경계 너머 공격이 "맞는 거리였나, 서버는 어디서 맞았다고 봤나"를 눈으로 맞춰 본다.
+/// 흰 선 = 화면의 두 캐릭터, 초록 = 서버가 판정에 쓴 두 위치(경계 너머 대상이면 고스트 위치). 어긋난 만큼이 화면과 서버의 차이다.
+/// 사거리 원은 기본 공격만이다(다른 존 대상은 서버가 <see cref="Skills.GhostRangeSlack"/>를 더 준다).
 /// </summary>
 public partial class CombatOverlay : Node3D
 {
@@ -21,7 +14,7 @@ public partial class CombatOverlay : Node3D
     private const double ProjectileTime = 0.2;
     private const float LineWidth = 0.35f;   // 서버 단위
     private const float MarkerSize = 0.9f;
-    private const float Lift = 0.06f;        // 바닥 위 높이(미터). 시야 격자(0.02)보다 위
+    private const float Lift = 0.06f;        // 미터. 시야 격자(0.02)보다 위
 
     private static readonly Color MeleeColor = new(1.00f, 0.60f, 0.20f, 0.55f);
     private static readonly Color RangedColor = new(0.35f, 0.80f, 1.00f, 0.45f);
@@ -36,7 +29,6 @@ public partial class CombatOverlay : Node3D
     private double now_;
 
     /// <param name="scale">서버 좌표 1 = scale 미터(<c>WorldScreen</c>와 같은 값).</param>
-    /// <param name="myClass">내 직업. 그 기본 공격(첫 기술)의 사거리만 원으로 그린다.</param>
     public CombatOverlay(float scale, ClassSpec myClass)
     {
         scale_ = scale;
@@ -49,19 +41,14 @@ public partial class CombatOverlay : Node3D
         });
     }
 
-    /// <summary>내 발밑(월드 좌표)에 사거리 원을 둔다.</summary>
     public void Follow(Vector3 me) => rings_.Position = new Vector3(me.X, Lift, me.Z);
 
-    /// <summary>
-    /// 공격 한 번. <paramref name="viewFrom"/>·<paramref name="viewTo"/>는 화면의 두 캐릭터 위치(모르면 null),
-    /// <paramref name="server"/>는 서버가 판정에 쓴 두 위치(서버 좌표, 옛 서버면 null).
-    /// </summary>
+    /// <summary><paramref name="viewFrom"/>·<paramref name="viewTo"/>는 화면 위치(모르면 null), <paramref name="server"/>는 서버 좌표.</summary>
     public void ShowAttack(Vector3? viewFrom, Vector3? viewTo, ((float X, float Y) From, (float X, float Y) To)? server, bool projectile)
     {
         effects_.Add(new Effect(now_, viewFrom, viewTo, server is { } s ? (ToWorld(s.From), ToWorld(s.To)) : null, projectile, false));
     }
 
-    /// <summary>서버가 거절했다. 대상까지 빨간 선과 X.</summary>
     public void ShowRejected(Vector3 from, Vector3 to)
     {
         effects_.Add(new Effect(now_, from, to, null, false, true));
@@ -118,7 +105,6 @@ public partial class CombatOverlay : Node3D
 
     private static Color Faded(Color color, float fade) => new(color.R, color.G, color.B, color.A * Mathf.Clamp(fade, 0, 1));
 
-    // 바닥에 놓인 굵은 선(사각형 하나 = 삼각형 둘).
     private void Line(Vector3 from, Vector3 to, Color color)
     {
         var along = new Vector3(to.X - from.X, 0, to.Z - from.Z);
@@ -154,7 +140,7 @@ public partial class CombatOverlay : Node3D
         }
     }
 
-    // 반지름 radius(서버 단위)의 고리. 굵기는 선과 같다.
+    // radius 는 서버 단위.
     private ArrayMesh Ring(float radius)
     {
         const int Segments = 72;

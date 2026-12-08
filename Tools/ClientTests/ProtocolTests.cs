@@ -2,11 +2,11 @@ using GameClient.Net;
 
 namespace ClientTests;
 
-/// <summary>패킷 읽기(<see cref="Packets"/>). 바이트 형식은 서버 <c>Common</c> 패킷의 <c>SERIALIZE_FIELDS</c> 순서와 같아야 한다.</summary>
+// 바이트 형식은 서버 Common 패킷의 SERIALIZE_FIELDS 순서와 같아야 한다.
 [TestClass]
 public sealed class ProtocolTests
 {
-    // Z2CAttackRejected: target(int64) + skill(1) + reason(1). 리뷰 C1-05 -- 기술 번호도 이 함수가 읽는다(바깥에서 오프셋으로 읽지 않는다).
+    // 기술 번호도 이 함수가 읽는다(바깥에서 오프셋으로 읽지 않는다).
     [TestMethod]
     public void AttackRejectedReadsTargetSkillAndReason()
     {
@@ -25,14 +25,10 @@ public sealed class ProtocolTests
     }
 }
 
-/// <summary>
-/// 태스크 본문 읽기(<see cref="TaskKinds"/>.TryRead&lt;이름&gt;, Gen/Task.cs). 본문은 모든 종류가 같은 모양 = payload 구조체 New + Prev 이고,
-/// 바이트는 서버 <c>PacketFormatTest.TaskBodyIsNewThenPrevOfTheSameType</c>·<c>ReadTaskReadsTheSameTypeAndRejectsMismatch</c>와 같다.
-/// </summary>
+// 바이트는 서버 PacketFormatTest.TaskBodyIsNewThenPrevOfTheSameType·ReadTaskReadsTheSameTypeAndRejectsMismatch 와 같다.
 [TestClass]
 public sealed class TaskReadTests
 {
-    // 재화: 종류(1)·새 잔액(8) + 종류(1)·이전 잔액(8) = 18.
     [TestMethod]
     public void CurrencyUpdateIsNewThenPrev()
     {
@@ -42,7 +38,7 @@ public sealed class TaskReadTests
         Assert.AreEqual(new Packets.CurrencyInfo(CurrencyType.Gold, 100), prev);
     }
 
-    // 개수 변경: 묶음 전체(itemId 8 + 종류 2 + 개수 4) 두 번 = 28. 종류가 다르거나, 모자라거나, 남으면 false.
+    // 종류가 다르거나, 모자라거나, 남으면 false.
     [TestMethod]
     public void ItemCountReadsBothStacksAndRejectsMismatch()
     {
@@ -58,7 +54,7 @@ public sealed class TaskReadTests
         Assert.AreEqual(default, left);
     }
 
-    // 우편 추가의 Prev 는 빈 값(Packets.MailInfo.Empty = 서버 kEmpty), 삭제의 New 가 빈 값이다.
+    // Packets.MailInfo.Empty = 서버 kEmpty.
     [TestMethod]
     public void MailAddPrevAndMailDelNextAreEmpty()
     {
@@ -75,7 +71,7 @@ public sealed class TaskReadTests
         Assert.AreEqual(mail.MailId, original.MailId);
     }
 
-    // 리뷰 C1-08: 종류가 다르면 본문을 읽지 않고 false(서버 Common::ReadTask 와 같은 순서 -- 종류부터 본다).
+    // 서버 Common::ReadTask 와 같은 순서(종류부터).
     [TestMethod]
     public void TryReadPairedChecksKindBeforeReading()
     {
@@ -92,7 +88,6 @@ public sealed class TaskReadTests
         Assert.AreEqual(new CountingValue(2), prev);
     }
 
-    // Read 를 몇 번 불렀는지 세는 값(int32 하나).
     private readonly record struct CountingValue(int Value) : IPacketData<CountingValue>
     {
         public static int Reads;

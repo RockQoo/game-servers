@@ -1,15 +1,12 @@
 using System.Text;
 using CodeGen;
 
-// Shared/Schema/*.yml → Src/Server/Common/Gen/*.h(C++), Src/Client/Scripts/Net/Gen/*.cs(C#, 패킷은 client 에 보이는 것만),
-//   표(tables)가 있는 yml 은 데이터 테이블 읽기: Src/Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp, Src/Client/Scripts/Net/Gen/GameData.cs.
-//   패킷이 있는 yml 은 바이트 테스트도: Src/Server/ZoneServer/Tests/Gen/<이름>BytesTest.cpp(ZoneTests), Tools/ClientTests/Gen/<이름>BytesTests.cs.
-//   (인자 없음)   만든다. Gen 폴더에 원본에 없는 파일은 지우고, 내용이 바뀐 파일만 다시 쓴다(안 바뀐 헤더는 시각도 그대로라
-//                 C++ 이 통째로 다시 빌드되지 않는다). 결과는 "폴더를 비우고 다시 쓴 것"과 같다.
-//   --check       쓰지 않고, 지금 Gen 폴더가 다시 만든 결과와 바이트까지 같은지만 본다(QA). 다르면 종료 코드 1
-//   --self-test   Tools/CodeGen/SelfTest 의 사례(yml 하나 또는 yml 여러 개가 든 폴더)가 기대한 오류·출력인지 본다(QA, 형식은 RunSelfTest 위)
+// Shared/Schema/*.yml → Gen 폴더들(아래 targets).
+//   (인자 없음)   만든다. 원본에 없는 파일은 지우고 바뀐 파일만 다시 쓴다(안 바뀐 헤더는 시각도 그대로라 C++ 이 통째로 다시 빌드되지 않는다).
+//   --check       쓰지 않고 지금 Gen 이 다시 만든 결과와 바이트까지 같은지만 본다(QA). 다르면 종료 코드 1
+//   --self-test   Tools/CodeGen/SelfTest 사례가 기대한 오류·출력인지 본다(QA, 형식은 RunSelfTest 위)
 //   --root <dir>  저장소 루트(기본: 현재 폴더에서 위로 Shared/Schema/ 와 Directory.Build.props 가 있는 곳)
-// yml 이 틀리면 파일:줄과 항목을 찍고 아무것도 쓰지 않은 채 종료 코드 1.
+// yml 이 틀리면 파일:줄을 찍고 아무것도 쓰지 않은 채 종료 코드 1.
 
 Console.OutputEncoding = new UTF8Encoding(false);
 
@@ -128,7 +125,6 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
             outputs[$"{targets["cs"].Dir}/{file.OutputName}.cs"] = cs;
         }
 
-        // 언어 간 바이트 테스트: 구조체·패킷마다 생성기가 고른 샘플 값과 그 기대 바이트(C++ gtest, C# MSTest).
         if (file.AllStructs.Any())
         {
             outputs[$"{targets["cppTest"].Dir}/{file.OutputName}BytesTest.cpp"] = WireTests.Cpp(file, targets["cpp"], wire);
@@ -140,7 +136,6 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
         }
     }
 
-    // 데이터 테이블(3단계): 표가 있는 yml 하나 → C++ ZoneServer Data/Gen/GameData.h·.cpp, C# Net/Gen/GameData.cs.
     if (data.File is { } dataFile)
     {
         if (data.Tables.Any(t => t.Def.Cpp is not null))
@@ -253,15 +248,12 @@ static int Check(string root, IReadOnlyDictionary<string, string> outputs, IEnum
     return problems.Count == 0 ? 0 : 1;
 }
 
-// 셀프 테스트. 사례 하나 = SelfTest/ 의 yml 파일 하나, 또는 하위 폴더 하나(그 안 yml 전부를 한 번에 Build -- 출력 이름 충돌, 다른 파일
-// 상수 참조와 그 #include, csClasses 의 static/instance 불일치처럼 여러 파일에 걸친 검사). 기대는 사례(폴더면 이름순 첫 yml)의
-// 맨 앞 '#' 줄들에 적는다.
+// 사례 = SelfTest/ 의 yml 하나 또는 하위 폴더 하나(안의 yml 을 한 번에 Build: 여러 파일에 걸친 검사용).
+// 기대는 사례(폴더면 이름순 첫 yml)의 맨 앞 '#' 줄들에 적는다.
 //   # expect: ok                       오류가 없어야 한다
-//   # expect: <파일>:<줄>: <문구>       오류 하나: 위치("파일:줄", 줄이 없는 오류는 "파일" 또는 "파일, 파일")가 같고 그 뒤에 문구가 든다.
-//                                      위치의 파일은 사례 폴더 기준(SelfTest/ 또는 SelfTest/<폴더>/ 를 뗀 이름).
-//                                      여러 줄이면 오류도 정확히 그만큼이어야 한다(빠진 오류도, 기대하지 않은 오류도 실패).
-//   # expect-output: <출력 경로> contains <문구>       오류가 없을 때 그 출력 파일(예: Gen/B.h)에 문구가 있다
-//   # expect-output: <출력 경로> not-contains <문구>   없다
+//   # expect: <파일>:<줄>: <문구>       오류 하나: 위치가 같고 문구가 든다(줄 없는 오류는 "파일" 또는 "파일, 파일", 파일은 사례 폴더 기준).
+//                                      여러 줄이면 오류도 정확히 그만큼이어야 한다(빠진 것도, 기대하지 않은 것도 실패).
+//   # expect-output: <출력 경로> contains|not-contains <문구>   오류가 없을 때 그 출력 파일(예: Gen/B.h)에 문구가 있다/없다
 static int RunSelfTest(string root)
 {
     var dir = Path.Combine(root, "Tools", "CodeGen", "SelfTest");

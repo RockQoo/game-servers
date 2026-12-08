@@ -5,10 +5,8 @@ using Godot;
 namespace GameClient.Ui;
 
 /// <summary>
-/// 직업 선택. 로그인에서 서버가 "새 이름이니 직업을 골라라"(<see cref="ErrorText.ClassRequired"/>)로 답했을 때만 뜬다.
-/// 연결(<c>Main.Link</c>)은 로그인 화면이 연 것을 그대로 쓰고, 고르면 같은 이름·비밀번호에 직업을 붙여 <c>C2WLogin</c>을 다시 보낸다 --
-/// 서버가 그 직업으로 계정을 만들고 바로 입장시킨다. 직업 목록과 수치는 서버와 같은 <c>Shared/Data/classes.csv</c>에서 읽는다.
-/// 그림은 그리지 않는다: 뒤의 캐릭터는 직업 모델(classes.csv 의 model), 앞은 기본 UI 컨트롤과 글자뿐이다.
+/// 서버가 <see cref="ErrorText.ClassRequired"/>로 답했을 때만 뜬다. 로그인 화면이 연 연결(<c>Main.Link</c>)을 그대로 쓰고,
+/// 고르면 같은 이름·비밀번호에 직업을 붙여 <c>C2WLogin</c>을 다시 보낸다(서버가 그 직업으로 계정을 만들고 바로 입장시킨다).
 /// </summary>
 public partial class ClassSelectScreen : Node, IPacketScreen
 {
@@ -42,7 +40,7 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         BuildForm();
         Main.Log($"직업 선택 화면 name={name_} classes={string.Join(",", Classes.Select(spec => spec.Key))}");
 
-        // 자동 로그인(--auto)은 --class 의 직업을 고른다. --class=ask 면 사람이 고를 때까지(스크린샷용) 기다린다.
+        // --auto 는 --class 의 직업을 고른다. --class=ask 면 사람이 고를 때까지 기다린다(스크린샷용).
         if (main_.Options.AutoLogin && Classes.FirstOrDefault(spec => spec.Key == main_.Options.Class) is { Name.Length: > 0 } auto)
         {
             GetTree().CreateTimer(AutoPickDelaySeconds).Timeout += () => Choose(auto);
@@ -74,7 +72,7 @@ public partial class ClassSelectScreen : Node, IPacketScreen
 
         if (errorCode != 0)
         {
-            // 고르는 사이 남이 같은 이름을 먼저 만들면 비밀번호가 달라 301 이 올 수 있다. 연결은 닫고 로그인 화면으로 돌아간다.
+            // 고르는 사이 남이 같은 이름을 먼저 만들면 비밀번호가 달라 301 이 올 수 있다.
             main_.ShowLogin(ErrorText.Describe(errorCode));
             return;
         }
@@ -122,7 +120,6 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         UiKit.SetColor(status_, color);
     }
 
-    // 뒤: 로그인 화면과 같은 하늘·원판 위에 직업 모델을 나란히 세운다(왼쪽부터 classes.csv id 순서).
     private void BuildStage()
     {
         stage_ = new Node3D();
@@ -155,7 +152,6 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         }
     }
 
-    // 앞: 로그인 화면과 같은 자리·크기의 패널에 직업마다 버튼 하나와 수치 한 줄.
     private void BuildForm()
     {
         var root = UiKit.ScreenRoot(this, main_.Theme);

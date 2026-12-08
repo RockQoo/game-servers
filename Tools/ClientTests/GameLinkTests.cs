@@ -5,9 +5,7 @@ using GameClient.Net;
 
 namespace ClientTests;
 
-/// <summary>
-/// <see cref="GameLink.WaitForPacketAsync"/> 깨움(12-07 리뷰 C1-09). 루프백 소켓 하나를 서버 쪽으로 두고 실제 수신 Task 와 엇갈려 본다.
-/// </summary>
+// 루프백 소켓 하나를 서버 쪽으로 두고 실제 수신 Task 와 엇갈려 본다.
 [TestClass]
 public sealed class GameLinkTests
 {
@@ -24,7 +22,7 @@ public sealed class GameLinkTests
         return (link, server, listener);
     }
 
-    /// <summary>기다리는 중에 서버가 RST 로 끊으면(받기 실패 예외 경로) 시간 초과까지 자지 않고 바로 깬다.</summary>
+    // RST 는 받기 실패 예외 경로다.
     [TestMethod]
     public async Task WaitWakesWhenTheConnectionIsResetWhileWaiting()
     {
@@ -50,10 +48,7 @@ public sealed class GameLinkTests
         }
     }
 
-    /// <summary>
-    /// 기다리기 시작과 패킷 도착을 수천 번 엇갈려도 깨움을 놓치지 않는다(놓치면 그 회차가 시간 초과 1초까지 잔다).
-    /// 놓침은 store-load 재배치가 겹칠 때만 나므로 이 시험이 통과해도 없다는 증명은 아니다 -- 재현용으로 남긴다.
-    /// </summary>
+    // 놓침은 store-load 재배치가 겹칠 때만 나서 통과해도 없다는 증명은 아니다 -- 재현용으로 남긴다.
     [TestMethod]
     public async Task WaitDoesNotMissAPacketArrivingWhileItStartsWaiting()
     {
@@ -90,11 +85,7 @@ public sealed class GameLinkTests
         }
     }
 
-    /// <summary>
-    /// 재현(12-07 4차 리뷰 C1-04): 응답이 먼저 와서 깨어나도 시간 초과 타이머가 끝까지 살아 있으면 로그인 측정 중 타이머가 쌓인다.
-    /// 응답으로 깬 기다리기 N 번 뒤 살아 있는 타이머 수(<see cref="Timer.ActiveCount"/>, 프로세스 전체)가 N 만큼 늘지 않아야 한다.
-    /// 프로세스 전체 값이라 다른 시험과 겹치지 않게 혼자 돈다.
-    /// </summary>
+    // 타이머가 남으면 로그인 측정 중에 쌓인다. Timer.ActiveCount 는 프로세스 전체 값이라 혼자 돈다.
     [TestMethod]
     [DoNotParallelize]
     public async Task WaitWokenByAPacketDoesNotLeaveItsTimeoutTimerRunning()

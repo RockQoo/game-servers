@@ -4,11 +4,9 @@ using System.Text;
 namespace CodeGen;
 
 /// <summary>
-/// 언어 간 바이트 테스트를 만든다. 구조체·패킷마다 생성기가 샘플 값을 고르고 **그 값의 와이어 바이트를 생성기가 직접 계산해**(형식은 서버
-/// <c>Core/Src/Packet/ByteTraits.h</c>) C++ gtest(<c>Src/Server/ZoneServer/Tests/Gen</c>, ZoneTests)와 C# MSTest(<c>Tools/ClientTests/Gen</c>)에 같은
-/// 샘플·같은 기대 바이트로 넣는다. 두 테스트가 각각 "쓰면 이 바이트, 이 바이트를 읽어 다시 쓰면 같은 바이트, 한 바이트 모자라면 읽기 실패"를
-/// 보므로 두 언어의 직렬화가 같다. 패킷을 yml 에 더하면 테스트도 저절로 생긴다.
-/// 샘플은 결정적이다(필드 순서대로 센 번호에서 값을 만든다 -- 부호 있는 정수는 번갈아 음수, 문자열은 한글 섞어 UTF-8, 목록은 원소 2개).
+/// 언어 간 바이트 테스트. 샘플 값의 와이어 바이트를 **생성기가 직접 계산해**(형식은 서버 <c>Core/Src/Packet/ByteTraits.h</c>) C++ gtest 와
+/// C# MSTest 에 같은 기대 바이트로 넣는다: 두 테스트가 각각 "쓰면 이 바이트, 읽어 다시 쓰면 같은 바이트, 한 바이트 모자라면 읽기 실패"를
+/// 보므로 두 언어의 직렬화가 같다. 샘플은 결정적이다(필드 순서대로 센 번호에서 만든다).
 /// </summary>
 public static class WireTests
 {

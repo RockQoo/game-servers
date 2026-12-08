@@ -2,10 +2,7 @@ using GameClient.Net;
 
 namespace ClientTests;
 
-/// <summary>
-/// HUD 의 시야 안 유닛 수(<see cref="SightCounts"/>). 전에는 HUD 가 시야 안 다른 유닛 전부(몬스터·고스트 포함)를 "같은 존 플레이어"로 보였다.
-/// 내 존 플레이어만 플레이어로 세고, 몬스터·룻·경계 너머(다른 존 유닛 = 고스트)는 따로 센다.
-/// </summary>
+// 내 존 플레이어만 플레이어로 센다: 몬스터·룻·고스트(다른 존 유닛)를 같은 존 플레이어로 세지 않는다.
 [TestClass]
 public sealed class SightCountsTests
 {
@@ -27,7 +24,7 @@ public sealed class SightCountsTests
         Assert.AreEqual("시야 안  플레이어 2명 · 몬스터 3 · 룻 4 · 경계 너머 2", counts.ToHudText());
     }
 
-    /// <summary>HUD 는 할당 없이 <see cref="SightCounts.Add"/> 로 접어 센다(리뷰 C1-07) -- <see cref="SightCounts.Count"/> 와 같은 값이다.</summary>
+    // HUD 는 할당 없이 Add 로 접어 센다.
     [TestMethod]
     public void AddingOneByOneMatchesCount()
     {

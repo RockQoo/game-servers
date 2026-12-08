@@ -4,10 +4,7 @@ using Godot;
 
 namespace GameClient.Game;
 
-/// <summary>
-/// 월드 화면 위에 겹치는 UI: 왼쪽 위 상태, 오른쪽 위 미니맵, 왼쪽 아래 채팅, 가운데 위 존 이동 알림,
-/// 오른쪽 아래 가방·우편(<c>HudInventory.cs</c>).
-/// </summary>
+/// <summary>가방·우편은 <c>HudInventory.cs</c>.</summary>
 public partial class Hud : CanvasLayer
 {
     private const int MaxChatLines = 9;
@@ -67,7 +64,7 @@ public partial class Hud : CanvasLayer
         position_.Text = $"내 좌표     {x,6:F1}, {y,6:F1}";
         server_.Text = float.IsNaN(serverX) ? "서버 확인   (기다리는 중)" : $"서버 확인   {serverX,6:F1}, {serverY,6:F1}";
         network_.Text = $"왕복 {(rttMs < 0 ? "-" : $"{rttMs:F1} ms")}  ·  받음 {received_}  ·  보냄 {sent_}";
-        // 글은 수가 바뀔 때만 다시 만든다(매 프레임 문자열 할당을 줄인다, 리뷰 C1-07).
+        // 수가 바뀔 때만 다시 만든다: 매 프레임 문자열을 할당하지 않게.
         if (shownSight_ != sight)
         {
             shownSight_ = sight;
@@ -76,7 +73,6 @@ public partial class Hud : CanvasLayer
         minimap_.QueueRedraw();
     }
 
-    /// <summary>골드 잔액을 덮고, 늘었으면 잠깐 밝게 반짝인다.</summary>
     public void SetGold(long gold, long gained)
     {
         gold_.Text = gained > 0 ? $"골드  {gold:N0}  (+{gained:N0})" : $"골드  {gold:N0}";
@@ -94,9 +90,6 @@ public partial class Hud : CanvasLayer
         goldTween_.TweenCallback(Callable.From(() => gold_.Text = $"골드  {gold:N0}"));
     }
 
-    /// <summary>
-    /// 레벨·경험치 줄("Lv 3  50 / 350")과 그 아래 경험치 막대를 덮는다(Docs/levels.html). 레벨이 올랐으면 줄을 잠깐 밝게 반짝인다.
-    /// </summary>
     public void SetLevel(Packets.LevelInfo level, bool leveledUp)
     {
         level_.Text = GameData.Levels.Describe(level);
@@ -118,7 +111,6 @@ public partial class Hud : CanvasLayer
 
     public void FocusChat() => chatInput_.GrabFocus();
 
-    /// <summary>존 이동 같은 큰 사건을 화면 가운데 위에 잠깐 띄운다.</summary>
     public void Toast(string title, string detail)
     {
         toastTitle_.Text = title;
@@ -157,9 +149,9 @@ public partial class Hud : CanvasLayer
         position_ = UiKit.Label(box, "-", 14);
         server_ = UiKit.Label(box, "-", 14, UiKit.Good);
         others_ = UiKit.Label(box, "-", 14);
-        // 서버는 입장 때 잔액을 보내지 않는다 -- 처음 골드가 바뀔 때(줍기 결과의 새 잔액) 알게 된다.
+        // 잔액은 입장 스냅샷(Z2CPlayerSnapshot)이 채운다.
         gold_ = UiKit.Label(box, "골드  -", 15, LootView.ColorOf(ItemType.None));
-        // 레벨·경험치(로그인 결과의 값으로 시작, 입장 스냅샷·처치 경험치 태스크로 덮는다). 막대는 이 레벨에서 다음 레벨까지 모은 비율.
+        // 로그인 결과의 값으로 시작해 입장 스냅샷·경험치 태스크로 덮는다.
         level_ = UiKit.Label(box, GameData.Levels.Describe(login_.Level), 15, UiKit.Accent);
         exp_ = new ProgressBar
         {
@@ -247,7 +239,6 @@ public partial class Hud : CanvasLayer
         }
     }
 
-    /// <summary>존 격자와 사람 위치를 위에서 내려다본 작은 지도.</summary>
     private sealed partial class Minimap(WorldScreen world) : Control
     {
         private static readonly Color[] Fill =

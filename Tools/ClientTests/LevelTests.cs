@@ -2,10 +2,7 @@ using GameClient.Net;
 
 namespace ClientTests;
 
-/// <summary>
-/// 경험치·레벨(Docs/levels.html)의 클라이언트 쪽: 패킷 읽기(로그인 결과·입장 스냅샷·출현·레벨 업 통지·LevelUpdate 태스크)와 levels.csv 검사.
-/// 바이트는 서버 <c>PacketFormatTest</c>가 보는 것과 같은 배치다.
-/// </summary>
+// 바이트는 서버 PacketFormatTest 가 보는 것과 같은 배치다.
 [TestClass]
 public sealed class LevelTests
 {
@@ -46,7 +43,7 @@ public sealed class LevelTests
         return [.. body];
     }
 
-    // W2CLogin: errorCode + playerId + 이름 + 직업 + 레벨(1) + 경험치(4). 레벨이 없는(잘린) 응답은 읽지 않는다.
+    // 레벨이 없는(잘린) 응답은 읽지 않는다.
     [TestMethod]
     public void LoginResultCarriesTheLevelAfterTheClass()
     {
@@ -61,7 +58,6 @@ public sealed class LevelTests
         Assert.IsFalse(Packets.TryReadLoginResult(body.AsSpan(0, body.Length - 1), out _, out _, out _, out _, out _));
     }
 
-    // Z2CPlayerSnapshot: 레벨·경험치가 맨 앞, 그 뒤 재화·가방·우편.
     [TestMethod]
     public void SnapshotStartsWithTheLevel()
     {
@@ -74,7 +70,7 @@ public sealed class LevelTests
         Assert.IsEmpty(mails);
     }
 
-    // Z2CUnitAppear: 유닛마다 27바이트, 맨 끝이 레벨(몬스터 0).
+    // 몬스터 레벨은 0.
     [TestMethod]
     public void UnitAppearIs27BytesWithTheLevelLast()
     {
@@ -93,7 +89,6 @@ public sealed class LevelTests
         Assert.IsFalse(Packets.TryReadUnitAppear(body.AsSpan(0, body.Length - 1), out _), "모자란 바이트");
     }
 
-    // Z2CLevelUpNotify 17바이트, LevelUpdate 태스크 본문 = 새 값 + 이전 값(10바이트).
     [TestMethod]
     public void LevelUpNotifyAndLevelTaskAreRead()
     {
@@ -111,7 +106,6 @@ public sealed class LevelTests
         Assert.IsFalse(TaskKinds.TryReadLevelUpdate(new Packets.TaskRecord(TaskKinds.LevelUpdate, payload[..9]), out _, out _));
     }
 
-    // 저장소 levels.csv 를 서버와 같은 검사로 읽는다. 막대·글자·받은 양 셈.
     [TestMethod]
     public void RepositoryLevelsLoadAndDescribe()
     {

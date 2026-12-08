@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace CodeGen;
 
-// 2단계(패킷): id·구조체·패킷 출력. 1단계(enum·const)와 같은 파일에 이어서 쓴다(yml 파일 하나 = 출력 하나).
+// id·구조체·패킷 출력. enum·const 와 같은 출력 파일에 이어서 쓴다(yml 파일 하나 = 출력 하나).
 public static partial class Emitter
 {
     /// <summary>C# 생성 타입을 담는 손 클래스(Protocol.cs 의 <c>public static partial class Packets</c>).</summary>
@@ -338,11 +338,9 @@ public static partial class Emitter
         _ => throw new InvalidOperationException(type.ToString()),
     };
 
-    // Empty 의 생성자 인자: 필드마다 CsEmpty.
     private static string CsEmptyArgs(StructInfo info) => string.Join(", ", info.Fields.Select(CsEmpty));
 
-    // Empty 의 필드 값: C++ 값 초기화와 같게(default 가 있으면 그 값, 문자열은 "", 목록·바이트는 빈 배열, 중첩 구조체는 그 필드들을 같은
-    // 규칙으로 -- C# default 는 문자열이 null 이고 yml default 를 무시해 C++ 과 달라진다, 리뷰 C1-05).
+    // C++ 값 초기화와 같아야 한다: C# default 는 문자열이 null 이고 yml default 를 무시해 C++ kEmpty 와 달라진다.
     private static string CsEmpty(FieldInfo field) => (field.Type, field.Def.Default) switch
     {
         (EnumWire e, { } text) => $"{e.Def.CsName}.{text}",
@@ -354,7 +352,7 @@ public static partial class Emitter
         _ => "default",
     };
 
-    /// <summary>태스크 종류 열거형(payload)의 C# 읽기 함수: 태스크 하나 → New·Prev. 상수 클래스(<see cref="CsConstEnum"/>) 안에 나간다.</summary>
+    /// <summary>상수 클래스(<see cref="CsConstEnum"/>) 안에 나간다.</summary>
     private static void CsPayloadReaders(Writer w, EnumDef def, WireModel wire)
     {
         foreach (var (value, payload) in wire.PayloadsOf(def).Where(p => p.Value.Cs && def.Groups.First(g => g.Values.Contains(p.Value)).Cs))

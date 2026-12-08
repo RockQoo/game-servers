@@ -10,7 +10,6 @@ public sealed class SchemaException(string where, string message) : Exception($"
     public string Where { get; } = where;
 }
 
-/// <summary>밑 타입 하나. 정수는 범위(<see cref="Min"/>~<see cref="Max"/>)를 검사한다.</summary>
 public sealed record TypeInfo(string Name, string Cpp, string Cs, long Min, long Max, bool IsInteger, bool IsSize)
 {
     public static readonly IReadOnlyDictionary<string, TypeInfo> All = new Dictionary<string, TypeInfo>
@@ -28,7 +27,7 @@ public sealed record TypeInfo(string Name, string Cpp, string Cs, long Min, long
     };
 }
 
-/// <summary>열거자 하나. <see cref="Payload"/>는 태스크 본문 구조체 이름(task.yml 의 ETaskType, 없으면 null, 검사는 <see cref="WireModel"/>).</summary>
+/// <summary><see cref="Payload"/>는 태스크 본문 구조체 이름(task.yml 의 ETaskType, 없으면 null).</summary>
 public sealed record ValueDef(string Name, long Value, bool Hex, int HexDigits, string? Doc, bool Cs, string Where,
                               string? Payload = null, string? PayloadWhere = null);
 
@@ -52,27 +51,23 @@ public sealed record ConstDef(
 
 public sealed record CsClassDef(string Name, bool IsStatic, string? Doc, string Where);
 
-/// <summary>타입 있는 id(C++ <c>Core::StrongId</c>). C# 에는 밑 타입 그대로 나간다(따로 만들지 않는다).</summary>
+/// <summary>C++ <c>Core::StrongId</c>. C# 에는 밑 타입 그대로 나간다.</summary>
 public sealed record IdDef(string Name, TypeInfo Type, string? Doc, string Where);
 
 /// <summary>
-/// 구조체·패킷의 필드 하나. <see cref="TypeText"/>는 yml 에 적은 그대로(int32·string·bytes·id·enum·구조체 이름·list&lt;T&gt;)이고
-/// 뜻은 <see cref="WireModel"/>이 푼다. <see cref="Max"/>는 목록 개수·문자열 바이트 상한(이름 <see cref="MaxName"/>을 주면 상수로도 나간다).
+/// <see cref="TypeText"/>는 yml 에 적은 그대로이고 뜻은 <see cref="WireModel"/>이 푼다.
+/// <see cref="Max"/>는 목록 개수·문자열 바이트 상한(<see cref="MaxName"/>을 주면 상수로도 나간다).
 /// </summary>
 public sealed record FieldDef(
     string Name, string TypeText, string? Doc, long? Max, string? MaxName, string? MaxDoc, string? Default, string Where, string TypeWhere);
 
-/// <summary>
-/// 직렬화 구조체 하나(<c>SERIALIZE_FIELDS</c>). <see cref="IsPacket"/>면 <see cref="Ids"/>(PacketId 열거자 이름)가 있고 kPacketId 를 갖는다.
-/// id 가 여럿이면 C++ 은 <c>template &lt;PacketId&gt;</c> 하나 + id 마다 using(<see cref="Template"/>).
-/// </summary>
+/// <summary>id 가 여럿이면 C++ 은 <c>template &lt;PacketId&gt;</c> 하나 + id 마다 using(<see cref="Template"/>).</summary>
 public sealed record StructDef(
     string Name, string? CsName, bool IsPacket, List<(string Name, string Where)> Ids, bool Template, string? Doc,
     List<FieldDef> Fields, bool CppEquality, string? CppValidBy, string Where);
 
 /// <summary>
-/// 데이터 테이블(csv) 열 하나(3단계 game_data). 값 검사와 타입 풀기는 <see cref="DataModel"/>이 한다. <see cref="Cpp"/>·<see cref="Cs"/>는
-/// 필드 이름(null = 기본 이름), <see cref="CppOn"/>·<see cref="CsOn"/>이 false 면 그 언어는 이 열을 읽지 않는다.
+/// <see cref="Cpp"/>·<see cref="Cs"/>는 필드 이름(null = 기본 이름), <see cref="CppOn"/>·<see cref="CsOn"/>이 false 면 그 언어는 이 열을 읽지 않는다.
 /// </summary>
 public sealed record ColumnDef(
     string Name, string TypeText, string? Doc, bool CppOn, string? Cpp, bool CsOn, string? Cs,
@@ -83,26 +78,26 @@ public sealed record ColumnDef(
 /// <summary>표의 언어별 설정(cpp·cs 맵). <see cref="SpecType"/>이 있으면 공개 타입은 사람 코드 타입이고 행은 그 재료다.</summary>
 public sealed record TableLangDef(string Row, string? SpecType, string? SpecKey, List<string> Hooks, string Where);
 
-/// <summary>데이터 테이블 하나(csv 파일 하나). <see cref="Cpp"/>·<see cref="Cs"/>가 null 이면 그 언어에 만들지 않는다.</summary>
+/// <summary><see cref="Cpp"/>·<see cref="Cs"/>가 null 이면 그 언어에 만들지 않는다.</summary>
 public sealed record TableDef(
     string Name, string Csv, string Table, string? Key, string? KeyDup, string? RefNoun, string? Doc,
     (string Name, string Text, string? Doc, string Where)? TestDefault, TableLangDef? Cpp, TableLangDef? Cs, List<ColumnDef> Columns, string Where);
 
-/// <summary>yml 파일 하나. 출력 파일 이름은 <see cref="OutputName"/>(파일 이름을 PascalCase 로: packet.yml → Packet).</summary>
+/// <summary><see cref="OutputName"/>은 파일 이름의 PascalCase(packet.yml → Packet).</summary>
 public sealed record SchemaFile(
     string RelPath, string OutputName, List<EnumDef> Enums, List<ConstDef> Consts,
     List<string> CppIncludes, List<CsClassDef> CsClasses)
 {
     public List<IdDef> Ids { get; } = [];
 
-    /// <summary>패킷이 아닌 구조체(패킷 필드로 쓰는 데이터). yml 순서 그대로, 패킷보다 먼저 나간다.</summary>
+    /// <summary>패킷이 아닌 구조체. 패킷보다 먼저 나간다.</summary>
     public List<StructDef> Structs { get; } = [];
 
     public List<StructDef> Packets { get; } = [];
 
     public IEnumerable<StructDef> AllStructs => Structs.Concat(Packets);
 
-    /// <summary>데이터 테이블(3단계). 이 파일은 표만 둔다(출력이 C++ ZoneServer Data/Gen 과 C# Net/Gen 의 GameData).</summary>
+    /// <summary>표가 있는 파일은 표만 둔다(출력이 GameData 하나).</summary>
     public List<TableDef> Tables { get; } = [];
 }
 

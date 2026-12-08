@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace CodeGen;
 
-/// <summary>열 값의 종류. <see cref="List"/>는 항목(<see cref="ColumnInfo.Item"/>)이 정수 또는 id 다.</summary>
+/// <summary><see cref="List"/>의 항목(<see cref="ColumnInfo.Item"/>)은 정수 또는 id 다.</summary>
 public enum ColumnKind
 {
     Int,
@@ -22,10 +22,9 @@ public enum EnumNames
     Number,
 }
 
-/// <summary>범위 한쪽(min·max). 숫자 그대로 또는 Schema 상수(<see cref="Const"/>)이고 <see cref="Value"/>는 생성기가 아는 값(검사용).</summary>
+/// <summary>min·max 한쪽. 숫자 또는 Schema 상수(<see cref="Const"/>), <see cref="Value"/>는 검사용으로 생성기가 아는 값.</summary>
 public sealed record Bound(double Value, string Text, ConstDef? Const);
 
-/// <summary>푼 열 하나.</summary>
 public sealed class ColumnInfo(ColumnDef def)
 {
     public ColumnDef Def { get; } = def;
@@ -60,7 +59,6 @@ public sealed class ColumnInfo(ColumnDef def)
     public ColumnInfo? With { get; set; }
 }
 
-/// <summary>푼 표 하나.</summary>
 public sealed class TableInfo(TableDef def)
 {
     public TableDef Def { get; } = def;
@@ -77,9 +75,8 @@ public sealed class TableInfo(TableDef def)
 }
 
 /// <summary>
-/// 데이터 테이블(3단계, <c>tables:</c>) 모델과 검사. 열 타입(정수·float·문자열·id·열거형·list), 범위(숫자 또는 상수), 선택 열(default·empty·optional·with),
-/// 키·키 겹침, 다른 표 참조(ref)를 풀고, 실제로 깨지는 것(이름 중복, 모르는 타입·열거자·상수, 키·참조 대상 없음, 범위가 타입 밖)을 파일:줄로 모은다.
-/// 표는 yml 파일 하나에만 두고, 그 파일에는 다른 항목(enums·consts·structs·packets)을 두지 않는다(출력 GameData 하나).
+/// 데이터 테이블(<c>tables:</c>) 모델과 검사. 오류는 파일:줄로 모은다.
+/// 표는 yml 파일 하나에만 두고 그 파일에는 다른 항목(enums·consts·structs·packets)을 두지 않는다: 출력이 GameData 하나다.
 /// </summary>
 public sealed class DataModel
 {
@@ -616,7 +613,6 @@ public sealed class DataModel
             }
         }
 
-        // default·empty 값. 열거형은 값 이름, 정수·id 는 범위 안 정수, float 은 숫자, 문자열은 그대로.
         string? ResolveValue(ColumnInfo info, string text, string where, string label, string what)
         {
             switch (info.Kind)

@@ -2,12 +2,8 @@ using GameClient.Net;
 
 namespace ClientTests;
 
-/// <summary>
-/// CodeGen(Shared/Schema/*.yml → Src/Client/Scripts/Net/Gen) 1단계에서 손 정의를 생성물로 바꿀 때 <b>값이 하나도 달라지지 않았는지</b> 본다.
-/// 아래 표는 생성 전 손 코드(Protocol.cs·ClassTable.cs·SkillTable.cs·SkillTracking.cs, 서버 Common 헤더)에서 옮겨 적은 값이다 --
-/// yml 을 고쳐 이 값이 바뀌면 와이어·DB 에 실린 옛 값과 어긋나므로 실패한다(일부러 바꾼 것이면 이 표도 같이 고친다).
-/// 와이어에 실리는 열거형은 밑 타입(바이트 수)도 본다. 서버 쪽 같은 검사는 ZoneTests 의 CodeGenSnapshotTest.cpp.
-/// </summary>
+// 표는 생성 전 손 코드에서 옮겨 적은 값이다: yml 을 고쳐 바뀌면 와이어·DB 의 옛 값과 어긋나 실패한다(일부러 바꿨으면 표도 고친다).
+// 서버 쪽은 ZoneTests CodeGenSnapshotTest.cpp.
 [TestClass]
 public sealed class CodeGenSnapshotTests
 {
@@ -21,7 +17,7 @@ public sealed class CodeGenSnapshotTests
     [TestMethod]
     public void PacketIdKeepsClientBandValues()
     {
-        // 생성 전 C# 에 없던 C2ZMailBuy(6)는 서버에 원래 있던 값이 C# 에도 생긴 것이다(서버 PacketId.h 와 같은 값).
+        // C2ZMailBuy(6)는 생성 전 C# 에 없었다(서버에만 있던 값).
         AssertEnum<PacketId>(typeof(ushort),
             ("C2ZEcho", 1), ("C2ZChat", 2), ("C2ZMove", 3), ("C2ZMailAdd", 4), ("C2ZMailDel", 5), ("C2ZMailBuy", 6), ("C2ZAttack", 7), ("C2ZPickup", 8),
             ("Z2CEcho", 1001), ("Z2CChatNotify", 1002), ("Z2CMoveNotify", 1003), ("Z2CEnterZoneNotify", 1004), ("Z2CTaskResult", 1007),
@@ -62,7 +58,7 @@ public sealed class CodeGenSnapshotTests
         Assert.AreEqual("알 수 없는 오류(999)", ErrorText.Describe(999));
     }
 
-    // 상수는 컴파일 때 접혀 분석기가 "늘 참"이라 하므로, 어셈블리에 실린 const 값을 리플렉션으로 꺼내 본다(타입까지 같아야 통과).
+    // 리플렉션으로 본다: 상수 비교는 컴파일 때 접혀 분석기가 "늘 참"이라 한다. 타입까지 같아야 통과.
     private static void AssertConst<T>(Type owner, string name, T expected)
     {
         var field = owner.GetField(name) ?? throw new AssertFailedException($"{owner.Name}.{name} 이 없다");

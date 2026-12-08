@@ -2,11 +2,7 @@ using GameClient.Net;
 
 namespace ClientTests;
 
-/// <summary>
-/// 부하 봇 측정 모드의 지연 집계(<see cref="LatencyStats"/>)와 채팅에 싣는 보낸 시각(<see cref="LatencyStamp"/>).
-/// 백분위는 가장 가까운 순위 표본이 든 히스토그램 칸의 위쪽 경계(오차 0.8% 이하, 최대보다 크지 않다)라 손으로 셈한 값 이상, 1% 안으로 맞춘다.
-/// 평균·최대·개수는 그대로 맞춘다.
-/// </summary>
+// 백분위는 가장 가까운 순위 표본이 든 칸의 위쪽 경계(오차 0.8% 이하, 최대보다 크지 않다)라 손 계산값 이상·1% 안으로 맞춘다.
 [TestClass]
 public sealed class LatencyStatsTests
 {
@@ -109,10 +105,7 @@ public sealed class LatencyStatsTests
         Assert.AreEqual(80_000, stats.Total().Count);
     }
 
-    /// <summary>
-    /// 12-07 2차 리뷰 C1-07 재현: 표본을 아무리 많이 넣어도 메모리가 늘지 않는다(고정 크기 히스토그램). 수정 전에는 표본을 두 List(구간·전체)에
-    /// 모두 담아 200만 개면 수십 MB 를 할당했다(gather 300봇 x 300초면 표본 약 1,350만 개).
-    /// </summary>
+    // 표본을 List 에 담으면 gather 300봇 x 300초(약 1,350만 개)에 수십~수백 MB 가 된다.
     [TestMethod]
     public void ManySamplesDoNotGrowMemory()
     {
@@ -129,10 +122,7 @@ public sealed class LatencyStatsTests
         Assert.AreEqual(2_000_001, stats.Total().Count);
     }
 
-    /// <summary>
-    /// C1-07: 히스토그램으로 낸 P50·P99 가 정렬한 실제 표본의 가장 가까운 순위 값과 상대 오차 1% 안이고 그 값보다 작지 않다(칸의 위쪽 경계,
-    /// 최대보다 크게 말하지 않는다). 평균·최대·개수는 1us 단위로 정확하다. 실제 지연 모양(대부분 몇 ms, 드물게 수백 ms)을 섞는다.
-    /// </summary>
+    // 실제 지연 모양(대부분 몇 ms, 드물게 수백 ms)을 섞는다.
     [TestMethod]
     public void HistogramPercentilesStayWithinOnePercentOfExact()
     {

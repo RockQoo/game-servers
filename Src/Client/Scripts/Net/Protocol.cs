@@ -3,17 +3,12 @@ using System.Text;
 
 namespace GameClient.Net;
 
-// PacketId·UnitKind·ItemType·CurrencyType·ErrorCode·AttackReject 같은 열거형과 TaskKinds 값, Packets.MaxChatBytes·Pickup·Skills·
-// ZoneLayout.AoiCellSize 같은 상수, **패킷과 그 안의 구조체(Packets.C2ZMove·Packets.Z2CUnitAppear·Packets.MailInfo ... record struct, 읽기·쓰기 포함)**는
-// 서버와 같은 원본(Shared/Schema/*.yml)에서 생성된다(Gen/*.cs, yml 파일 하나 = 파일 하나). 고칠 때는 yml 을 고치고 Scripts/codegen.ps1 을 돌린 뒤 구현한다.
-// 생성 파일은 손으로 고치지 않는다. 여기에는 생성 코드가 쓰는 읽기·쓰기 틀(PacketWriter·PacketReader)과, 화면·봇이 부르는 얇은 함수만 둔다.
+// 열거형·상수·패킷과 그 구조체는 서버와 같은 원본 Shared/Schema/*.yml 에서 생성된다(Gen/*.cs, 손으로 고치지 않는다: yml → Scripts/codegen.ps1 → 구현).
+// 여기는 생성 코드가 쓰는 읽기·쓰기 틀과 화면·봇이 부르는 얇은 함수만 둔다.
 
-/// <summary>
-/// 생성된 패킷·구조체(Gen/*.cs 의 <c>Packets.*</c> record struct)가 구현한다. <see cref="Packets.ToBytes{T}"/>·<see cref="Packets.TryRead{T}"/>가 이것으로 읽고 쓴다.
-/// </summary>
 public interface IPacketData<TSelf> where TSelf : struct, IPacketData<TSelf>
 {
-    /// <summary>와이어 바이트 수(문자열은 UTF-8 바이트 수). 쓰기 전에 버퍼를 한 번에 잡는다.</summary>
+    /// <summary>문자열은 UTF-8 바이트 수로 센다. 쓰기 전에 버퍼를 한 번에 잡으려고 쓴다.</summary>
     int GetWireSize();
 
     void Write(ref PacketWriter writer);
@@ -22,8 +17,7 @@ public interface IPacketData<TSelf> where TSelf : struct, IPacketData<TSelf>
 }
 
 /// <summary>
-/// 패킷 본문 쓰기. 서버 <c>Core::ByteWriter</c>와 같은 형식이다(<c>Core/Src/Packet/ByteTraits.h</c>): 정수·실수는 리틀 엔디안, 빈틈 없이 필드 크기만큼,
-/// 문자열은 길이(uint16, UTF-8 바이트 수) + UTF-8 바이트, 목록·바이트는 개수(uint16) + 원소. 버퍼는 <see cref="IPacketData{TSelf}.GetWireSize"/>로 미리 잡는다.
+/// 서버 <c>Core::ByteWriter</c>와 같은 형식이다(<c>Core/Src/Packet/ByteTraits.h</c>). 전제: 버퍼는 <see cref="IPacketData{TSelf}.GetWireSize"/>로 미리 잡는다.
 /// </summary>
 public ref struct PacketWriter
 {
@@ -86,7 +80,7 @@ public ref struct PacketWriter
         offset_ += 4;
     }
 
-    /// <summary>개수·길이(uint16). 넘으면 보내는 코드의 잘못이라 던진다(서버는 빈 본문을 보내 받는 쪽에서 걸리게 한다).</summary>
+    /// <summary>uint16 을 넘으면 보내는 코드의 잘못이라 던진다(서버는 빈 본문을 보내 받는 쪽에서 걸리게 한다).</summary>
     public void WriteCount(int count)
     {
         if ((uint)count > ushort.MaxValue)
@@ -97,7 +91,7 @@ public ref struct PacketWriter
         WriteUInt16((ushort)count);
     }
 
-    /// <summary>길이 + UTF-8. null 은 빈 문자열(기본값 record struct).</summary>
+    /// <summary>null(기본값 record struct)은 빈 문자열.</summary>
     public void WriteString(string? text)
     {
         text ??= string.Empty;
@@ -107,7 +101,7 @@ public ref struct PacketWriter
         offset_ += length;
     }
 
-    /// <summary>개수 + 바이트. null 은 빈 것.</summary>
+    /// <summary>null 은 빈 것.</summary>
     public void WriteBytes(byte[]? data)
     {
         data ??= [];
@@ -118,7 +112,6 @@ public ref struct PacketWriter
 
     public static int SizeOf(string? text) => 2 + Encoding.UTF8.GetByteCount(text ?? string.Empty);
 
-    /// <summary>가변 길이 원소의 목록: 개수(2) + 원소마다.</summary>
     public static int SizeOf<T>(T[]? items) where T : struct, IPacketData<T>
     {
         var size = 2;
@@ -143,8 +136,8 @@ public ref struct PacketWriter
 }
 
 /// <summary>
-/// 패킷 본문 읽기. 신뢰할 수 없는 바이트라 예외 대신 <see cref="Ok"/>가 false 가 되고 그 뒤 읽기는 기본값을 돌려준다(서버 <c>Core::ByteReader</c>와 같다).
-/// 형식만 본다: 모자란 바이트, 남은 바이트보다 큰 개수(거짓 개수로 큰 할당을 일으키지 않게). 더 길게 온 것은 통과한다(뒤에 붙은 새 필드).
+/// 신뢰할 수 없는 바이트라 예외 대신 <see cref="Ok"/>가 false 가 되고 그 뒤 읽기는 기본값을 돌려준다(서버 <c>Core::ByteReader</c>와 같다).
+/// 형식만 본다. 남은 바이트보다 큰 개수는 실패(거짓 개수로 큰 할당을 일으키지 않게), 더 길게 온 것은 통과한다(뒤에 붙은 새 필드).
 /// </summary>
 public ref struct PacketReader
 {
@@ -161,7 +154,7 @@ public ref struct PacketReader
 
     public readonly bool Ok => ok_;
 
-    /// <summary>아직 읽지 않은 바이트 수. 다 읽었는데 남으면 쓴 쪽과 모양이 다르다(태스크 본문 읽기가 본다).</summary>
+    /// <summary>다 읽었는데 남으면 쓴 쪽과 모양이 다르다(태스크 본문 읽기가 본다).</summary>
     public readonly int Remaining => body_.Length - offset_;
 
     private ReadOnlySpan<byte> Take(int size)
@@ -181,7 +174,6 @@ public ref struct PacketReader
 
     public sbyte ReadSByte() => (sbyte)ReadByte();
 
-    /// <summary>0 이 아니면 true(서버도 같다).</summary>
     public bool ReadBool() => ReadByte() != 0;
 
     public short ReadInt16() => Take(2) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt16LittleEndian(span) : (short)0;
@@ -198,7 +190,7 @@ public ref struct PacketReader
 
     public float ReadSingle() => Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadSingleLittleEndian(span) : 0f;
 
-    /// <summary>개수(uint16). 남은 바이트보다 크면 실패하고 0(원소마다 1바이트 이상이라 그보다 많을 수 없다, 서버 ReadCount 와 같다).</summary>
+    /// <summary>남은 바이트보다 크면 실패하고 0: 원소마다 1바이트 이상이라 그보다 많을 수 없다(서버 ReadCount 와 같다).</summary>
     public int ReadCount()
     {
         var count = ReadUInt16();
@@ -211,7 +203,7 @@ public ref struct PacketReader
         return count;
     }
 
-    /// <summary>길이 + UTF-8. 바이트를 검사하지 않고 그대로 푼다(잘못된 UTF-8 은 대체 문자).</summary>
+    /// <summary>바이트를 검사하지 않고 그대로 푼다(잘못된 UTF-8 은 대체 문자).</summary>
     public string ReadString()
     {
         var length = ReadCount();
@@ -227,16 +219,12 @@ public ref struct PacketReader
     }
 }
 
-/// <summary>
-/// 패킷 본문을 만들고 읽는다. 패킷 구조체와 읽기·쓰기는 생성 코드(Gen/*.cs, <c>Packets.C2ZMove</c> 등)이고, 여기는 화면·봇이 부르는 얇은 함수다.
-/// 읽기는 신뢰할 수 없는 바이트라 예외 대신 <c>false</c>를 돌려준다(그 패킷 하나만 버린다).
-/// </summary>
+/// <summary>읽기는 신뢰할 수 없는 바이트라 예외 대신 <c>false</c>를 돌려준다(그 패킷 하나만 버린다).</summary>
 public static partial class Packets
 {
-    /// <summary>서버 <c>Core::PacketHeader</c>: bodySize(4) + id(2). 본문 상한은 방향마다 다르다(<see cref="MaxClientSendBodyBytes"/>·<see cref="MaxFrameBodyBytes"/>, Gen/Limit.cs).</summary>
+    /// <summary>서버 <c>Core::PacketHeader</c>: bodySize(4) + id(2).</summary>
     public const int HeaderSize = 6;
 
-    /// <summary>생성 패킷·구조체 하나를 바이트로. 크기를 먼저 재 한 번만 잡는다.</summary>
     public static byte[] ToBytes<T>(in T value) where T : struct, IPacketData<T>
     {
         var body = new byte[value.GetWireSize()];
@@ -250,7 +238,7 @@ public static partial class Packets
         return body;
     }
 
-    /// <summary>생성 패킷·구조체 하나를 읽는다. 실패하면 false 와 기본값.</summary>
+    /// <summary>실패하면 false 와 기본값.</summary>
     public static bool TryRead<T>(ReadOnlySpan<byte> body, out T value) where T : struct, IPacketData<T>
     {
         var reader = new PacketReader(body);
@@ -264,19 +252,18 @@ public static partial class Packets
     }
 
     /// <summary>
-    /// C2WLogin: playerName + password + 직업(uint8). 직업은 <b>없는 이름을 새로 만들 때만</b> 쓴다(있는 계정은 그 계정의 직업).
+    /// 직업은 없는 이름을 새로 만들 때만 쓴다(있는 계정은 그 계정의 직업).
     /// <see cref="CharacterClass.None"/>이면 서버가 만들지 않고 <see cref="ErrorText.ClassRequired"/>로 고르라고 답한다.
     /// </summary>
     public static byte[] Login(string name, string password, CharacterClass characterClass = CharacterClass.None) =>
         new C2WLogin(name, password, characterClass).ToBytes();
 
-    /// <summary>C2ZMove: <c>Common::Position</c>(float x, float y).</summary>
     public static byte[] Move(float x, float y) => new C2ZMove(new Position(x, y)).ToBytes();
 
-    /// <summary>C2ZAttack: 대상 unitId(int64) + 기술(uint8, skills.csv id). 대상 없는 기술(자기 둘레 원)은 대상 0.</summary>
+    /// <summary>대상 없는 기술(자기 둘레 원)은 대상 0.</summary>
     public static byte[] Attack(long target, byte skill) => new C2ZAttack(target, skill).ToBytes();
 
-    /// <summary>C2ZChat: 길이 접두 문자열. 서버 상한을 넘으면 글자 단위로 잘라 깨진 UTF-8을 보내지 않는다.</summary>
+    /// <summary>서버 상한을 넘으면 글자 단위로 잘라 깨진 UTF-8을 보내지 않는다.</summary>
     public static byte[] Chat(string text)
     {
         while (Encoding.UTF8.GetByteCount(text) > MaxChatBytes)
@@ -287,7 +274,7 @@ public static partial class Packets
         return new C2ZChat(text).ToBytes();
     }
 
-    /// <summary>C2ZEcho: data 를 그대로 돌려받는다. 보낸 시각(tick) 8바이트를 실어 왕복 시간을 잰다(data 의 뜻은 클라이언트가 정한다).</summary>
+    /// <summary>서버는 data 를 그대로 돌려준다(뜻은 클라이언트가 정한다). 보낸 시각을 실어 왕복 시간을 잰다.</summary>
     public static byte[] Echo(long sentTicks)
     {
         var data = new byte[8];
@@ -295,26 +282,21 @@ public static partial class Packets
         return new C2ZEcho(data).ToBytes();
     }
 
-    /// <summary>C2ZMailAdd: 제목 + 본문 + 보관 기간(int64 초). 나에게 우편 한 통(서버 우편 테스트용 요청).</summary>
+    /// <summary>나에게 우편 한 통(서버 우편 테스트용 요청).</summary>
     public static byte[] MailAdd(string title, string text, long durationSec) => new C2ZMailAdd(title, text, durationSec).ToBytes();
 
-    /// <summary>C2ZMailDel: mailId(int64).</summary>
     public static byte[] MailDel(long mailId) => new C2ZMailDel(mailId).ToBytes();
 
-    /// <summary>C2ZPickup: 룻 unitId(int64). 결과는 Z2CTaskResult로 온다.</summary>
+    /// <summary>결과는 Z2CTaskResult로 온다.</summary>
     public static byte[] Pickup(long loot) => new C2ZPickup(loot).ToBytes();
 
-    /// <summary>레벨·경험치(서버 <c>Common::LevelInfo</c>, 생성)의 손 코드 쪽.</summary>
     public readonly partial record struct LevelInfo
     {
         /// <summary>서버 <c>Common::kStartLevel</c>.</summary>
         public static readonly LevelInfo Start = new(1, 0);
     }
 
-    /// <summary>
-    /// Z2CPlayerSnapshot: 레벨·경험치 + 재화 목록(골드만 본다) + 가방 + 존이 가진 우편 수(존이 자르기 전) + 우편 목록(최신부터).
-    /// 존에 들어갈 때마다 오므로 받으면 통째로 덮는다.
-    /// </summary>
+    /// <summary>존에 들어갈 때마다 오므로 받으면 통째로 덮는다. totalMails 는 존이 자르기 전 수.</summary>
     public static bool TryReadPlayerSnapshot(ReadOnlySpan<byte> body, out LevelInfo level, out long gold, out List<ItemStack> items,
         out int totalMails, out List<MailInfo> mails)
     {
@@ -335,7 +317,6 @@ public static partial class Packets
         return ok;
     }
 
-    /// <summary>W2CLogin: errorCode(int32) + playerId(int64) + playerName + 직업(uint8, 실패면 0) + 레벨·경험치(<see cref="LevelInfo"/>, 실패면 1·0).</summary>
     public static bool TryReadLoginResult(ReadOnlySpan<byte> body, out int errorCode, out long playerId, out string name,
         out CharacterClass characterClass) => TryReadLoginResult(body, out errorCode, out playerId, out name, out characterClass, out _);
 
@@ -351,7 +332,6 @@ public static partial class Packets
         return ok;
     }
 
-    /// <summary>Z2CEnterZoneNotify: playerId(int64) + zoneId(uint32) = 12바이트.</summary>
     public static bool TryReadEnterZone(ReadOnlySpan<byte> body, out long playerId, out uint zoneId)
     {
         var ok = Z2CEnterZoneNotify.TryRead(body, out var enter);
@@ -360,9 +340,8 @@ public static partial class Packets
     }
 
     /// <summary>
-    /// Z2CMoveNotify: 개수(uint16) + [unitId(int64) + Position] 목록. 서버가 존 틱마다 받는 사람별로 시야 안
-    /// 이동을 한 통에 모은다. 플레이어의 unitId는 playerId와 같아서 내 것인지는 입장 통지의 playerId와 비교한다
-    /// (내 이동 확인도 여기 섞여 온다). 몬스터도 같은 통지로 움직인다. 좌표가 유한한 수가 아니면 통째로 버린다.
+    /// 플레이어의 unitId는 playerId와 같아 내 것인지는 입장 통지의 playerId와 비교한다(내 이동 확인도 여기 섞여 온다).
+    /// 좌표가 유한한 수가 아니면 통째로 버린다.
     /// </summary>
     public static bool TryReadMoves(ReadOnlySpan<byte> body, out UnitMove[] moves)
     {
@@ -371,7 +350,7 @@ public static partial class Packets
         return ok;
     }
 
-    /// <summary>Z2CUnitAppear: 개수(uint16) + UnitInfo(27바이트) 목록. 좌표가 유한한 수가 아니면 통째로 버린다.</summary>
+    /// <summary>좌표가 유한한 수가 아니면 통째로 버린다.</summary>
     public static bool TryReadUnitAppear(ReadOnlySpan<byte> body, out UnitInfo[] units)
     {
         var ok = Z2CUnitAppear.TryRead(body, out var appear) && appear.Units.All(unit => IsFinite(unit.Position));
@@ -379,7 +358,6 @@ public static partial class Packets
         return ok;
     }
 
-    /// <summary>Z2CUnitDisappear: 개수(uint16) + unitId(int64) 목록.</summary>
     public static bool TryReadUnitDisappear(ReadOnlySpan<byte> body, out long[] unitIds)
     {
         var ok = Z2CUnitDisappear.TryRead(body, out var disappear);
@@ -387,7 +365,6 @@ public static partial class Packets
         return ok;
     }
 
-    /// <summary>Z2CAttackRejected: target(8) + skill(1) + reason(1).</summary>
     public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out byte reason) => TryReadAttackRejected(body, out _, out _, out reason);
 
     public static bool TryReadAttackRejected(ReadOnlySpan<byte> body, out long target, out byte reason) =>
@@ -400,10 +377,7 @@ public static partial class Packets
         return ok;
     }
 
-    /// <summary>
-    /// Z2CTaskResult: errorCode(int32) + requestPacketId(uint16) + requestId(int64) + 태스크 목록(개수 uint16 + TaskRecord...).
-    /// 성공이면 서버가 적용한 변경이 그대로 오고, 실패면 오류 코드만 오고 목록은 빈다.
-    /// </summary>
+    /// <summary>성공이면 서버가 적용한 변경이 그대로 오고, 실패면 오류 코드만 오고 목록은 빈다.</summary>
     public static bool TryReadTaskResult(ReadOnlySpan<byte> body, out int errorCode, out ushort requestPacketId, out TaskRecord[] tasks)
     {
         var ok = Z2CTaskResult.TryRead(body, out var result);
@@ -412,8 +386,8 @@ public static partial class Packets
     }
 
     /// <summary>
-    /// Z2CLevelUpNotify: unitId(8) + 레벨(1) + hp(4) + maxHp(4) = 17바이트. 레벨이 오른 사람 둘레(나 포함)에 온다. hp·maxHp 는 오른 뒤 값
-    /// (살아 있으면 가득, 쓰러져 있으면 hp 0). 내 경험치·레벨 숫자의 정답은 같은 일의 Z2CTaskResult(<see cref="TaskKinds.LevelUpdate"/>)다.
+    /// 레벨이 오른 사람 둘레(나 포함)에 온다. hp·maxHp 는 오른 뒤 값(살아 있으면 가득, 쓰러져 있으면 hp 0).
+    /// 내 경험치·레벨 숫자의 정답은 같은 일의 Z2CTaskResult(<see cref="TaskKinds.LevelUpdate"/>)다.
     /// </summary>
     public static bool TryReadLevelUp(ReadOnlySpan<byte> body, out long unitId, out byte level, out int hp, out int maxHp)
     {
@@ -422,7 +396,7 @@ public static partial class Packets
         return ok;
     }
 
-    /// <summary>Z2CRespawnNotify: unitId(8) + Position(8) + hp(4) = 20바이트. 좌표가 유한한 수가 아니면 false.</summary>
+    /// <summary>좌표가 유한한 수가 아니면 false.</summary>
     public static bool TryReadRespawn(ReadOnlySpan<byte> body, out long unitId, out float x, out float y, out int hp)
     {
         var ok = Z2CRespawnNotify.TryRead(body, out var notify);
@@ -430,7 +404,6 @@ public static partial class Packets
         return ok && IsFinite(notify.Position);
     }
 
-    /// <summary>Z2CChatNotify: senderPlayerId(int64) + 메시지.</summary>
     public static bool TryReadChat(ReadOnlySpan<byte> body, out long sender, out string text)
     {
         var ok = Z2CChatNotify.TryRead(body, out var chat);
@@ -438,7 +411,7 @@ public static partial class Packets
         return ok;
     }
 
-    /// <summary>Z2CEcho: 보낸 data 그대로. <see cref="Echo"/>가 실은 8바이트 시각이 아니면 false.</summary>
+    /// <summary><see cref="Echo"/>가 실은 8바이트 시각이 아니면 false.</summary>
     public static bool TryReadEcho(ReadOnlySpan<byte> body, out long sentTicks)
     {
         var ok = Z2CEcho.TryRead(body, out var echo) && echo.Data.Length == 8;
@@ -450,15 +423,13 @@ public static partial class Packets
 }
 
 /// <summary>
-/// UnitOfWork 태스크 해석. 종류 값은 서버 <c>Common::ETaskType</c>(상위 8비트 카테고리 + 하위 8비트 세부 동작)과 같다.
-/// 본문은 모든 종류가 같은 모양 = payload 구조체 New + Prev(서버 <c>Core::PairedTask</c>, Shared/Schema/task.yml)이고, 종류마다 읽기
-/// 함수 <c>TryRead&lt;이름&gt;</c>(Gen/Task.cs)가 이 공통 읽기를 부른다.
+/// 태스크 본문은 모든 종류가 payload 구조체 New + Prev 한 모양이다(서버 <c>Core::PairedTask</c>, Shared/Schema/task.yml).
+/// 종류마다 읽기 함수 <c>TryRead&lt;이름&gt;</c>(Gen/Task.cs)가 <see cref="TryReadPaired{T}"/>를 부른다.
 /// </summary>
 public static partial class TaskKinds
 {
     /// <summary>
-    /// 태스크 하나의 New·Prev 를 같은 타입으로 읽는다(서버 <c>Common::ReadTask</c>와 같은 규칙). 종류가 다르거나, 바이트가 모자라거나,
-    /// 두 값을 읽고도 바이트가 남으면 false 와 기본값. 종류부터 보고, 다르면 본문을 읽지 않는다.
+    /// 서버 <c>Common::ReadTask</c>와 같은 규칙: 종류가 다르거나, 바이트가 모자라거나, 두 값을 읽고도 남으면 false 와 기본값.
     /// </summary>
     public static bool TryReadPaired<T>(Packets.TaskRecord task, ushort kind, out T next, out T prev) where T : struct, IPacketData<T>
     {
@@ -481,10 +452,9 @@ public static partial class TaskKinds
     }
 }
 
-/// <summary>서버 <c>Common::EErrorCode</c> 중 로그인에 쓰는 값의 설명.</summary>
 public static class ErrorText
 {
-    /// <summary>서버 <c>LoginClassRequired</c>: 없는 이름이라 새로 만든다 -- 직업을 골라 같은 요청을 다시 보낸다(실패가 아니다).</summary>
+    /// <summary>실패가 아니다: 없는 이름이라 새로 만들려면 직업을 골라 같은 요청을 다시 보낸다.</summary>
     public const int ClassRequired = (int)ErrorCode.LoginClassRequired;
 
     public static string Describe(int code) => code switch

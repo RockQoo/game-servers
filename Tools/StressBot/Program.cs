@@ -1,37 +1,24 @@
 using System.Diagnostics;
 using StressBot;
 
-// 서버 부하 봇.
-//
+// 서버 부하 봇(사용 설명서: CLAUDE.md·Scripts/perf.ps1 이 여기를 가리킨다).
 //   dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300
+// 계정은 실행마다 새 접두사라 끝에 찍는 골드·아이템 합을 DB 합계와 그대로 비교한다. 움직이는 봇이 이동 확인을 --stall 초 넘게 못 받으면 STALL(그때 서버 덤프).
 //
-// 봇 N개가 접속·로그인해 돌아다니며 몬스터를 때리고 룻을 줍는다. 주기마다 한 줄씩 집계를 찍고, 끝나면 요약과
-// "DB 와 맞춰 볼 값"(골드 합, 아이템 개수 합)을 찍는다. 계정 이름은 실행마다 새 접두사라 DB 합계를 그대로 비교할 수 있다.
+//   --idle=N    앞 N개는 로그인 뒤 ping 만 -- 조용한 봇이 끊기지 않는지 본다(서버는 13초 무패킷이면 끊는다)
+//   --no-ping   ping 을 안 보낸다. --idle 과 같이 쓰면 무패킷 시간 초과 끊김을 본다(끊김이 생기므로 "실패"로 끝난다)
+// 306 이면 0.5초 뒤 같은 연결로 다시 로그인한다(Net/LoginRetry.cs, 상한 10번·10초, 집계 loginRetries, 넘거나 다른 오류면 끊김 이유 "login error N"). 그래서 같은 --prefix 로 겹쳐 돌리면 뒤 실행이 앞 실행 봇을 밀어낸다(앞 실행은 drop).
 //
-// 멈춤(교착 의심): 움직이는 봇이 서버의 이동 확인을 --stall 초 넘게 못 받으면 STALL 로 찍는다. 그때 서버 덤프를 뜬다.
-//
-// 살아 있다는 알림: 봇은 로비 3초·존 안 5초마다 C2WPing 을 보낸다(Net/PingTimer.cs). 서버는 접속 뒤(로그인 전 포함) 13초 동안 아무 패킷도 없으면 끊는다.
-//   --idle=N    앞 번호 봇 N개는 로그인만 하고 아무것도 하지 않는다(ping 만) -- 조용한 봇이 끊기지 않는지 본다
-//   --no-ping   ping 을 보내지 않는다. --idle 과 함께 쓰면 조용한 봇이 서버의 무패킷 시간 초과로 끊기는 것을 본다(끊김이 생기므로 "실패"로 끝난다)
-//
-// 같은 계정: 서버가 306(같은 계정의 앞선 접속이 남음 -- 서버가 그 접속을 끊는다)으로 답하면 0.5초 뒤 같은 연결로 다시 로그인한다(Net/LoginRetry.cs,
-// 상한 10번·10초, 집계 loginRetries). 그래서 같은 --prefix 로 두 번 겹쳐 돌리면 뒤 실행이 앞 실행 봇들을 밀어내고 들어간다(앞 실행은 drop 으로 실패).
-// 다른 로그인 오류나 상한을 넘으면 그 봇은 연결을 닫는다(끊김 이유 "login error N").
-//
-// 측정 모드(--mode, 기본 wander = 위 돌아다니기). 결과 모으기는 Scripts/perf.ps1 이 한다.
-//   gather   전원이 한 점(--gather=x,y, 기본 첫 존 가운데)에 모여 1초마다 이동, 2초마다 보낸 시각을 실은 채팅 -- 받는 봇이 chatMs(P50/P99)를 잰다
-//   handoff  전원이 첫 존과 오른쪽 존의 경계를 --handoff-every 초(기본 5)마다 같이 넘는다 -- handoffMs(경계 넘는 이동 → 새 존 입장 통지)
+// --mode(기본 wander = 돌아다니며 몬스터 공격·룻 줍기, 5초마다 집계 한 줄). 결과 모으기는 Scripts/perf.ps1.
+//   gather   전원이 한 점(--gather=x,y, 기본 첫 존 가운데)에 모여 1초마다 이동, 2초마다 보낸 시각을 실은 채팅 -- 받는 봇이 chatMs 를 잰다(공격·줍기 없음)
+//   handoff  전원이 첫 존과 오른쪽 존의 경계(± 3, 세로는 봇마다 ±40 안)를 --handoff-every 초(기본 5)마다 같이 넘는다 -- handoffMs(경계 넘는 이동 → 새 존 입장 통지, 공격·줍기·채팅 없음)
 //   login    계정 --bots 개를 먼저 만들고, 동시 --login-concurrency 개(기본 4)가 접속·로그인·닫기를 되풀이 -- 초당 로그인 수와 loginMs
-//
-// 측정 구간(12-07 4차 리뷰 C1-02): --duration 은 준비가 끝난 뒤의 측정 시간이다. 준비 = 전원 입장(+ gather 는 모이는 원 도착, handoff 는 경계 옆
-// 첫 목표 도착, login 은 계정 만들기). 준비가 끝나면 --warmup 초(기본 0) 더 기다린 뒤 "[stress] measure-start <시각>"을 찍고 그때부터 지연 표본을
-// 세며, --duration 초 뒤 "[stress] measure-end <시각>"을 찍고 끝낸다. --prepare-timeout 초(기본 60) 안에 준비가 안 끝나면 측정 없이 실패로 끝난다.
-// 시각은 서버 로그와 같은 로컬 시각 형식이라 Scripts/perf.ps1 이 서버 [Perf] 줄·자원 표본을 같은 구간으로 자른다.
+// --duration 은 준비(전원 입장 + gather 원 도착·handoff 첫 목표 도착, login 은 계정 만들기) 뒤 --warmup 초(기본 0) 다음의 측정 시간이고, 지연 표본은
+// measure-start ~ measure-end 안에서만 센다. 시각은 서버 로그와 같은 형식이라 perf.ps1 이 [Perf] 줄을 같은 구간으로 자른다. --prepare-timeout(60)초 넘으면 측정 없이 실패.
 var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-// 데이터 테이블은 서버·클라이언트와 같은 Shared/Data/*.csv 를 같은 검사로 읽는다(GameData, Shared/Schema/game-data.yml). 틀리거나 없으면 봇을 띄우지 않는다.
-// 존 격자(ZoneLayout)·직업·기술·레벨이 다 여기서 온다. 모델 파일 검사는 클라이언트만 한다.
+// 서버와 같은 Shared/Data/*.csv 를 같은 검사로 읽는다. 틀리면 봇을 띄우지 않는다.
 try
 {
     GameClient.Net.GameData.Load(options.DataDir);
@@ -41,7 +28,6 @@ try
     Bot.IgnoredMonsterTemplates = GameClient.Net.GameData.Instance.GetAll<GameClient.Net.MonsterLook>()
         .Where(look => look.Ai == GameClient.Net.MonsterAi.Dummy).Select(look => (int)look.Id).ToHashSet();
 
-    // 직업은 Shared/Data/classes.csv(기술 수치는 skills.csv 에서 채운 것). 봇은 번호대로 번갈아 고른다(짝수 기사, 홀수 마법사).
     Bot.Classes = GameClient.Net.GameData.Instance.ClassTable.All.OrderBy(spec => spec.Id).ToList();
 }
 catch (InvalidDataException ex)
@@ -50,7 +36,7 @@ catch (InvalidDataException ex)
     return 1;
 }
 
-// --gather 를 비웠으면 첫 존 가운데(존 표를 읽은 뒤라야 안다).
+// 존 표를 읽은 뒤라야 첫 존 가운데를 안다.
 if (float.IsNaN(options.GatherAt.X))
 {
     options = options with { GatherAt = GameClient.Net.ZoneLayout.CenterOf(GameClient.Net.ZoneLayout.Ids[0]) };
@@ -71,8 +57,7 @@ else if (options.Mode == "handoff")
     Console.WriteLine($"[stress] handoff 경계 x={boundaryX:F0} (존 {west} <-> 존 {east}), {options.HandoffEvery}초마다 방향을 바꾼다");
 }
 
-// 끝낼 때는 두 단계다: 새 요청을 멈추고(stopActing) 2초 동안 남은 결과를 받은 뒤 연결을 닫는다(stop).
-// stopActing 은 측정 구간이 열린 뒤 --duration 초에 온다(아래 MeasureLoop). 오면 측정 구간도 닫는다.
+// 두 단계로 끝낸다: 새 요청을 멈추고(stopActing) 2초 동안 남은 결과를 받은 뒤 닫는다(stop) -- 결과를 다 받아야 DB 합계와 맞는다.
 using var stopActing = new CancellationTokenSource();
 using var stop = new CancellationTokenSource();
 stopActing.Token.Register(() =>
@@ -92,7 +77,7 @@ var clock = Stopwatch.StartNew();
 var report = Task.Run(() => ReportLoop(bots, options, clock, stopActing.Token));
 var measure = Task.Run(() => MeasureLoop(bots, options, stopActing));
 
-// 한꺼번에 붙으면 로그인(DB)이 몰린다. 초당 RampPerSecond 개씩 띄운다.
+// 한꺼번에 붙으면 로그인(DB)이 몰린다.
 foreach (var bot in bots)
 {
     if (stopActing.IsCancellationRequested)
@@ -118,7 +103,6 @@ Console.WriteLine($"[stress] 직업(서버가 알려 준 것:수): {Join(Stats.C
 Console.WriteLine($"[stress] 줍기 거절(오류 코드:수): {Join(Stats.PickupRejected)}");
 Console.WriteLine($"[stress] 결과 없이 버린 줍기(지연 짝 맞추기, 5초): {Stats.PickupsLost}");
 
-// DB 와 맞춰 볼 값. 이번 실행 계정(접두사)만 세면 DB 의 합과 같아야 한다.
 var goldBots = bots.Where(bot => bot.Gold >= 0).ToList();
 var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(group => group.Key)
     .Select(group => $"{(int)group.Key}:{group.Sum(pair => pair.Value)}");
@@ -144,8 +128,7 @@ Console.WriteLine(failed
     : "[stress] 통과");
 return failed ? 1 : 0;
 
-// 전원이 준비되면(Bot.Ready) --warmup 초 뒤 측정 구간을 열고 --duration 초 뒤 stopActing 을 건다. 준비가 --prepare-timeout 초 안에 안 끝나거나
-// 그 전에 끝내라는 신호(Ctrl+C, 봇이 모두 끝남)가 오면 측정 없이 false.
+// false = 측정 없이 끝남(준비 시간 초과, 또는 준비 전에 Ctrl+C·봇이 모두 끝남).
 static async Task<bool> MeasureLoop(List<Bot> bots, Options options, CancellationTokenSource stopActing)
 {
     var prepareClock = Stopwatch.StartNew();
@@ -239,7 +222,7 @@ namespace StressBot
                 Value("server", "127.0.0.1:9000"),
                 int.Parse(Value("bots", "100")),
                 int.Parse(Value("duration", "120")),
-                // 실행마다 새 계정. 이름 상한(32자) 안에 들어간다.
+                // 실행마다 새 계정(DB 합계 비교). 이름 상한(32자) 안에 들어간다.
                 Value("prefix", $"sb{DateTime.Now:MMddHHmmss}_"),
                 Value("password", "test1234"),
                 double.Parse(Value("ramp", "50")),
@@ -264,7 +247,7 @@ namespace StressBot
             ? mode
             : throw new ArgumentException($"--mode={mode} 은 모른다(wander, gather, handoff, login)");
 
-        // "x,y". 비우면 NaN -- 존 표를 읽은 뒤 첫 존 가운데로 채운다(Program 위쪽).
+        // 비우면 NaN -- 존 표를 읽은 뒤 첫 존 가운데로 채운다.
         private static (float X, float Y) ParseGather(string text)
         {
             if (text.Length == 0)
@@ -277,7 +260,7 @@ namespace StressBot
                     float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        // 저장소 Shared/Data/. 지금 폴더나 실행 파일 폴더에서 위로 올라가며 찾는다(dotnet run 은 저장소 뿌리에서, exe 는 .out/bin 아래에서 뜬다).
+        // 두 곳에서 위로 찾는다: dotnet run 은 저장소 뿌리에서, exe 는 .out/bin 아래에서 뜬다.
         private static string FindDataDir()
         {
             foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })

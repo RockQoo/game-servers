@@ -4,11 +4,8 @@ using GameClient.Net;
 namespace StressBot;
 
 /// <summary>
-/// --mode=login: 이미 있는 계정의 로그인 처리량. 두 단계다.
-///   1. 준비: 계정 --bots 개(이름 = 접두사 + 번호)로 한 번씩 로그인해 계정을 만들어 둔다(새 계정 만들기는 재지 않는다).
-///   2. 측정(--duration 초): 동시 --login-concurrency 개(기본 4)가 계정을 차례로 돌며 접속 → C2WLogin → 성공 응답 → 연결 닫기(RST, TIME_WAIT 로 임시 포트가 바닥나지 않게)를 되풀이한다.
-/// 주기마다 초당 로그인 수와 로그인 시간(첫 C2WLogin 을 보낸 때부터 성공 응답까지, 306 다시 보내기 대기 포함) P50/P99 를 찍는다.
-/// 같은 계정이 앞 접속의 퇴장을 마치기 전에 다시 오면 서버가 306 으로 답한다 -- 봇과 같은 LoginRetry 로 다시 보내고 retries 로 센다.
+/// --mode=login: 이미 있는 계정의 로그인 처리량(새 계정 만들기는 준비 단계라 재지 않는다).
+/// loginMs 는 첫 C2WLogin 부터 성공 응답까지라 306 다시 보내기 대기가 들어 있다.
 /// </summary>
 public static class LoginBench
 {
@@ -21,7 +18,7 @@ public static class LoginBench
         var port = int.Parse(options.Server[(colon + 1)..]);
         var names = Enumerable.Range(0, options.Bots).Select(index => $"{options.Prefix}{index}").ToArray();
 
-        // 1. 준비 -- 계정을 만든다. 같은 동시 수로 하면 오래 걸리므로 넉넉히(20) 돈다.
+        // 준비(계정 만들기)는 측정 동시 수로 하면 오래 걸려 20 으로 돈다.
         var prepareClock = Stopwatch.StartNew();
         var prepared = 0;
         var prepareNext = -1;
@@ -43,7 +40,6 @@ public static class LoginBench
             return 1;
         }
 
-        // 2. 측정. 시작·끝 시각 줄로 측정 구간을 표시한다(준비 몫을 Scripts/perf.ps1 이 잘라 내게, 12-07 4차 리뷰 C1-02).
         if (options.WarmupSeconds > 0)
         {
             await Task.Delay(TimeSpan.FromSeconds(options.WarmupSeconds)).ConfigureAwait(false);
@@ -113,7 +109,7 @@ public static class LoginBench
 
     private static CharacterClass ClassOf(int index) => Bot.Classes[index % Bot.Classes.Count].Id;
 
-    /// <summary>접속 → 로그인 → 성공이면 걸린 시간(ms), 아니면 null. 끝나면 RST 로 닫는다.</summary>
+    /// <summary>성공이면 걸린 시간(ms), 아니면 null.</summary>
     private static async Task<double?> LoginOnceAsync(string host, int port, string name, Options options, CharacterClass classId)
     {
         var link = new GameLink();
@@ -123,7 +119,7 @@ public static class LoginBench
         }
         finally
         {
-            link.Abort();   // TIME_WAIT 를 남기지 않는다(GameLink.Abort 주석)
+            link.Abort();   // RST: 접속·닫기를 초당 수백 번 하면 TIME_WAIT 로 임시 포트가 바닥난다
         }
     }
 
@@ -157,7 +153,7 @@ public static class LoginBench
 
                 if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out _, out _) && loginError == 0)
                 {
-                    return LatencyStamp.ElapsedMs(sentAt, packet.ReceivedAt);   // 받은 시각은 수신 Task 가 찍은 것
+                    return LatencyStamp.ElapsedMs(sentAt, packet.ReceivedAt);
                 }
 
                 if (!retry.OnRefused(loginError, clock.Elapsed.TotalSeconds))
@@ -173,7 +169,7 @@ public static class LoginBench
                 Interlocked.Increment(ref Stats.LoginRetries);
             }
 
-            // 받으면 바로 깬다(Task.Delay 주기 약 15ms 를 처리량에 섞지 않게). 0.1초마다는 306 다시 보내기 때를 본다.
+            // Task.Delay 가 아니다: 그 주기(약 15ms)가 처리량에 섞인다. 0.1초 시간 초과는 306 다시 보낼 때를 보려고.
             // 측정이 끝나도 지금 로그인은 끝까지 기다린다.
             await link.WaitForPacketAsync(TimeSpan.FromMilliseconds(100)).ConfigureAwait(false);
         }

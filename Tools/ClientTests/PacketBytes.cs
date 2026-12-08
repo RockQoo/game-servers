@@ -2,10 +2,7 @@ using GameClient.Net;
 
 namespace ClientTests;
 
-/// <summary>
-/// 생성 바이트 테스트(Gen/*BytesTests.cs, 원본 Shared/Schema/*.yml)가 부르는 확인. 같은 샘플·기대 바이트를 C++ 생성 테스트(ZoneTests 의
-/// Src/Server/ZoneServer/Tests/Gen, <c>Tests::CheckWireBytes</c>)도 본다 -- 두 쪽이 생성기가 계산한 바이트와 같으면 서로도 같다.
-/// </summary>
+// C++ 생성 테스트(Tests::CheckWireBytes)도 같은 기대 바이트를 본다 -- 두 쪽이 생성기 값과 같으면 서로도 같다.
 public static class PacketBytes
 {
     public static void Check<T>(T sample, string expectedHex) where T : struct, IPacketData<T>
@@ -27,8 +24,7 @@ public static class PacketBytes
 [TestClass]
 public sealed class PacketLimitTests
 {
-    // 생성기(Tools/CodeGen WireModel)는 패킷 예산(상한대로 채운 본문이 한 프레임에 드는가)을 limit.yml 의 이 두 상수로 계산한다 --
-    // 클라이언트가 보내는 패킷은 64KB, 나머지는 1MB(각각 - 봉투 18). 서버 쪽은 ZoneTests WireBytesCheck.h 의 static_assert 가 같은 값을 본다.
+    // 생성기가 패킷 예산을 이 두 상수로 계산한다. 서버 쪽은 WireBytesCheck.h 의 static_assert.
     [TestMethod]
     public void BodyLimitsMatchTheDecision()
     {

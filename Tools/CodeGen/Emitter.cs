@@ -3,19 +3,18 @@ using System.Text;
 
 namespace CodeGen;
 
-/// <summary>생성 대상 하나(언어). <see cref="Dir"/>는 저장소 루트 기준, 이 폴더는 생성기가 통째로 맡는다(이름이 Gen 이어야 한다).</summary>
+/// <summary><see cref="Dir"/>는 저장소 루트 기준이고 생성기가 통째로 맡는다(원본에 없는 파일을 지운다, 그래서 이름이 Gen 이어야 한다).</summary>
 public sealed record Target(string Dir, string Namespace)
 {
-    /// <summary>C++ include 기준 폴더(Directory.Build.props 의 SrcRoot). <c>#include "Server/Common/Gen/Packet.h"</c> 는 저장소의 Src/Server/Common/Gen/Packet.h 다.</summary>
+    /// <summary>Directory.Build.props 의 SrcRoot 와 같아야 한다.</summary>
     public const string CppIncludeRoot = "Src/";
 
-    /// <summary>C++ <c>#include</c> 에 쓰는 경로: <see cref="Dir"/>에서 include 기준(Src/)을 뗀 것.</summary>
     public string IncludeDir => Dir.StartsWith(CppIncludeRoot, StringComparison.Ordinal) ? Dir[CppIncludeRoot.Length..] : Dir;
 }
 
 /// <summary>
-/// yml 파일 하나 → 언어마다 파일 하나(packet.yml → C++ <c>Gen/Packet.h</c>, C# <c>Gen/Packet.cs</c>). 출력은 결정적이다: yml 순서 그대로, 시각·절대 경로 같은
-/// 실행마다 바뀌는 값을 넣지 않는다. 줄끝은 CRLF(.gitattributes 가 Gen 폴더를 eol=crlf 로 고정), UTF-8 BOM 없음.
+/// yml 파일 하나 → 언어마다 파일 하나. 출력은 결정적이어야 한다(--check 가 바이트로 비교): 시각·절대 경로 같은 실행마다 바뀌는 값을 넣지 않는다.
+/// 줄끝은 CRLF(.gitattributes 가 Gen 을 eol=crlf 로 고정), UTF-8 BOM 없음.
 /// </summary>
 public static partial class Emitter
 {
@@ -28,7 +27,7 @@ public static partial class Emitter
     // ---- C++ ----
 
     /// <param name="constFiles">상수 이름 → 그 상수가 있는 yml 의 출력 이름(다른 파일 상수를 float 식에서 쓰면 그 헤더를 include 한다).</param>
-    /// <param name="intValues">정수 상수 이름 → 값(<see cref="Validator.Validate"/>). 정수 식은 이 값을 리터럴로 내고 식은 주석으로 단다.</param>
+    /// <param name="intValues">정수 상수 이름 → 값(<see cref="Validator.Validate"/>가 계산).</param>
     public static string Cpp(SchemaFile file, Target target, IReadOnlyDictionary<string, string> constFiles,
                              IReadOnlyDictionary<string, long> intValues, WireModel wire)
     {
@@ -320,7 +319,7 @@ public static partial class Emitter
         ? null
         : group.Range is { } r ? $"// ---- {group.Name} ({r.Min} ~ {r.Max}) ----" : $"// ---- {group.Name} ----";
 
-    // C# 은 만들지 않는 대역(cs: false)의 range 안 예약값을 빼고 찍는다(리뷰 C1-10). 어느 대역 range 에도 들지 않는 값은 양쪽에 둔다.
+    // C# 은 만들지 않는 대역(cs: false)의 range 안 예약값을 뺀다. 어느 대역 range 에도 들지 않는 값은 양쪽에 둔다.
     private static string? ReservedLine(EnumDef def, bool cs)
     {
         var values = def.Reserved.Select(r => r.Value)
@@ -346,8 +345,8 @@ public static partial class Emitter
     private static string Substitute(string expr, Func<string, string> name) =>
         Validator.ExprRef().Replace(expr, match => name(match.Groups[1].Value));
 
-    // 상수 값 자리와 줄 끝 주석. 정수 식은 생성기가 계산한 값을 리터럴로 내고 식은 " // = 식" 주석으로만 남긴다(2차 리뷰 C1-01·C1-02:
-    // 식을 그대로 내면 피연산자 타입·리터럴 뜻이 언어마다 달라 값이 갈린다). float 식은 모양 검사(FloatExpr)를 거쳐 그대로 낸다.
+    // 정수 식은 식을 그대로 내면 피연산자 타입·리터럴 뜻이 언어마다 달라 값이 갈리므로 계산한 값을 내고 식은 주석으로만 남긴다.
+    // float 식은 FloatExpr 모양 검사를 거쳐 그대로 낸다.
     private static (string Value, string Note) ConstValue(ConstDef def, IReadOnlyDictionary<string, long> intValues, bool cpp,
                                                           Func<string, string> name)
     {

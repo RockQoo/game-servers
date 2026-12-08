@@ -3,10 +3,6 @@ using Godot;
 
 namespace GameClient.Game;
 
-/// <summary>
-/// 바닥에 떨어진 룻 하나. 골드는 노란 동전, 아이템은 종류별 색의 작은 상자로 그리고, 제자리에서 돌며 살짝 떠오른다.
-/// 서버가 시야에서 빼면(주워졌거나 30초가 지났다) 사라진다.
-/// </summary>
 public partial class LootView : Node3D
 {
     private readonly Node3D spin_;
@@ -31,7 +27,6 @@ public partial class LootView : Node3D
                 EmissionEnabled = true,
                 Emission = ColorOf(type) * 0.25f,
             },
-            // 동전은 세워서 돌린다.
             RotationDegrees = gold ? new Vector3(90, 0, 0) : Vector3.Zero,
         });
     }
@@ -54,10 +49,7 @@ public partial class LootView : Node3D
         _ => Colors.HotPink,
     };
 
-    /// <summary>
-    /// 주워 간 사람 쪽으로 빨려 들어가며 작아지다 사라진다(연출만, 줍기 판정은 서버가 이미 끝냈다).
-    /// 그 사람이 날아가는 동안 사라지면 그 자리에서 마저 작아진다.
-    /// </summary>
+    /// <summary>연출만(줍기 판정은 서버가 이미 끝냈다). 날아가는 동안 taker 가 사라지면 출발 자리에서 마저 작아진다.</summary>
     public void FlyTo(Node3D taker, float height)
     {
         SetProcess(false);
@@ -72,7 +64,6 @@ public partial class LootView : Node3D
         tween.Chain().TweenCallback(Callable.From(QueueFree));
     }
 
-    /// <summary>아무도 줍지 않고 시간이 지나 사라질 때: 그 자리에서 작아진다.</summary>
     public void Vanish()
     {
         var tween = CreateTween();

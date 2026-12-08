@@ -2,10 +2,9 @@ using Godot;
 
 namespace GameClient.Ui;
 
-/// <summary>.tscn 없이 코드로 화면을 짤 때 쓰는 작은 도구 모음.</summary>
 public static class UiKit
 {
-    /// <summary>한글이 나오는 시스템 글꼴. 3D 이름표도 같은 글꼴을 쓴다.</summary>
+    /// <summary>한글이 나오는 시스템 글꼴.</summary>
     public static readonly SystemFont Font = new()
     {
         FontNames = ["Malgun Gothic", "Noto Sans CJK KR", "Apple SD Gothic Neo"],
@@ -55,7 +54,7 @@ public static class UiKit
         return box;
     }
 
-    /// <summary>화면을 꽉 채우는 루트 컨트롤. 마우스는 아래(3D)로 흘려보낸다.</summary>
+    /// <summary>마우스는 아래(3D)로 흘려보낸다.</summary>
     public static Control ScreenRoot(Node parent, Theme theme)
     {
         var root = new Control { Theme = theme, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -65,10 +64,8 @@ public static class UiKit
     }
 
     /// <summary>
-    /// 앵커 점에 붙는 패널. 크기 0인 사각형을 앵커 점(+<paramref name="offset"/>)에 두고, 내용이 차면
-    /// 성장 방향으로 커지게 한다. 그래서 오른쪽·아래 앵커는 화면 안쪽으로 자란다.
-    /// <c>keepOffsets: true</c>가 핵심이다. 기본값(false)은 지금 위치를 지키려고 오프셋을 다시 계산해서
-    /// 패널이 앵커가 아니라 (0,0) 근처에 붙는다.
+    /// 앵커 점에서 성장 방향으로 자란다(오른쪽·아래 앵커는 화면 안쪽으로). <c>keepOffsets: true</c>가 핵심이다:
+    /// 기본값(false)은 지금 위치를 지키려고 오프셋을 다시 계산해서 패널이 (0,0) 근처에 붙는다.
     /// </summary>
     public static PanelContainer Panel(Control parent, Control.LayoutPreset anchor, Vector2 offset, Vector2 minSize)
     {
@@ -155,7 +152,6 @@ public static class UiKit
 
     public static void SetColor(Label label, Color color) => label.AddThemeColorOverride("font_color", color);
 
-    /// <summary>머리 위 이름표. 화면을 늘 바라보고 다른 물체에 가려지지 않는다.</summary>
     public static Label3D Nameplate(string text, Vector3 position, Color color, int size = 48) => new()
     {
         Text = text,
@@ -171,6 +167,6 @@ public static class UiKit
         RenderPriority = 2,
     };
 
-    /// <summary>글자 입력 중인가. 입력 칸에 포커스가 있으면 이동 키를 받지 않는다.</summary>
+    /// <summary>입력 칸에 포커스가 있으면 이동 키를 받지 않는다.</summary>
     public static bool Typing(Viewport viewport) => viewport.GuiGetFocusOwner() is LineEdit;
 }

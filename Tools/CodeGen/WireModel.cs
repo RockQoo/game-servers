@@ -1,9 +1,9 @@
 namespace CodeGen;
 
-/// <summary>필드 타입 하나를 푼 것. 바이트 형식은 서버 <c>Core/Src/Packet/ByteTraits.h</c> 맨 위와 같다(리틀 엔디안, 길이·개수 uint16).</summary>
+/// <summary>바이트 형식은 서버 <c>Core/Src/Packet/ByteTraits.h</c> 맨 위와 같아야 한다(리틀 엔디안, 길이·개수 uint16).</summary>
 public abstract record WireType;
 
-/// <summary>정수·float·bool. <see cref="Method"/>은 C# PacketWriter/Reader 의 Write·Read 뒤 이름(Int64 → WriteInt64).</summary>
+/// <summary><see cref="Method"/>은 C# PacketWriter/Reader 의 Write·Read 뒤 이름(Int64 → WriteInt64).</summary>
 public sealed record PrimWire(string Name, string Cpp, string Cs, int Size, string Method, bool Signed, bool IsFloat, bool IsBool) : WireType
 {
     public bool IsInteger => !IsFloat && !IsBool;
@@ -28,7 +28,7 @@ public sealed record PrimWire(string Name, string Cpp, string Cs, int Size, stri
     };
 }
 
-/// <summary>길이(uint16) + UTF-8 바이트. C++ std::string 은 받은 바이트 그대로(검사는 핸들러), C# string.</summary>
+/// <summary>길이(uint16) + UTF-8 바이트. C++ std::string 은 받은 바이트 그대로다(UTF-8 검사는 핸들러).</summary>
 public sealed record StringWire : WireType;
 
 /// <summary>해석하지 않는 바이트: 개수(uint16) + 바이트. C++ <c>std::vector&lt;std::byte&gt;</c>, C# <c>byte[]</c>.</summary>
@@ -46,11 +46,10 @@ public sealed record ListWire(WireType Element) : WireType;
 
 public sealed record FieldInfo(FieldDef Def, WireType Type)
 {
-    /// <summary>C# 속성 이름(camel → Pascal).</summary>
     public string CsName => char.ToUpperInvariant(Def.Name[0]) + Def.Name[1..];
 }
 
-/// <summary>구조체·패킷 하나를 푼 것. 크기는 생성기가 계산한다(<see cref="FixedSize"/>: 값과 무관하게 같은 바이트 수, 가변이면 null).</summary>
+/// <summary><see cref="FixedSize"/>는 값과 무관하게 같은 바이트 수, 가변이면 null.</summary>
 public sealed class StructInfo(StructDef def, string output, string relPath)
 {
     public StructDef Def { get; } = def;
@@ -67,25 +66,14 @@ public sealed class StructInfo(StructDef def, string output, string relPath)
 }
 
 /// <summary>
-/// 구조체·패킷·id 를 풀고 검사한다(<see cref="Validator.Validate"/>가 enum·const 검사 뒤 부른다). 검사는 실제로 깨지는 것 위주다:
-/// <list type="bullet">
-/// <item>이름: 식별자·예약어, 언어마다 한 이름공간 안 중복(C++ Common, C# Packets 안 + 바깥 타입 이름 가림), 필드 이름 중복, 생성 멤버와 겹침</item>
-/// <item>패킷 id: PacketId 열거자인가, 한 id 를 두 패킷이 쓰는가, C# 패킷인데 그 id 가 C# 에 없는가</item>
-/// <item>타입: 모르는 타입, 뒤에 정의된 구조체(같은 파일), 파일끼리 순환, C# 패킷이 C# 에 없는 타입을 쓰는가, 목록의 목록·bool 목록·크기 0 원소</item>
-/// <item>크기: 목록 상한(1~65535, 개수가 uint16), 상한으로 정해지는 가장 긴 본문이 프레임 본문 상한(봉투 뺀 값)을 넘는가
-/// -- 클라이언트가 보내는 패킷(PacketId 대역 이름이 C2 로 시작)은 <see cref="ClientSendLimitName"/>, 나머지는 <see cref="FrameLimitName"/></item>
-/// <item>태스크 본문(task.yml 열거자의 payload): 모르는 구조체, 값 0(None) 말고 빠짐, None 에 있음, 밑 타입 uint16, C# 은 csConsts 와 C# 구조체</item>
-/// </list>
+/// 구조체·패킷·id 를 풀고 검사한다(<see cref="Validator.Validate"/>가 enum·const 검사 뒤 부른다). 검사는 실제로 깨지는 것 위주다.
 /// </summary>
 public sealed class WireModel
 {
-    /// <summary>
-    /// 클라이언트가 보내는 본문 상한 상수 이름(limit.yml, C++ <c>Common::kMaxClientSendBodyBytes</c>, C# <c>Packets.MaxClientSendBodyBytes</c>).
-    /// 대역 이름이 C2 로 시작하는 PacketId(패킷 이름 앞 3글자 = 보내는 노드 2 받는 노드)를 쓰는 패킷의 예산이다.
-    /// </summary>
+    /// <summary>limit.yml 상수. 대역 이름이 C2 로 시작하는 PacketId 를 쓰는 패킷의 예산이다.</summary>
     public const string ClientSendLimitName = "MaxClientSendBodyBytes";
 
-    /// <summary>그 밖의 프레임 본문 상한 상수 이름(limit.yml, C++ <c>Common::kMaxFrameBodyBytes</c>, C# <c>Packets.MaxFrameBodyBytes</c>).</summary>
+    /// <summary>limit.yml 상수. 그 밖의 패킷의 예산이다.</summary>
     public const string FrameLimitName = "MaxFrameBodyBytes";
 
     /// <summary>
@@ -110,12 +98,12 @@ public sealed class WireModel
     /// <summary>yml 파일(출력 이름) → 그 파일이 쓰는 다른 파일(출력 이름). C++ include 를 만든다.</summary>
     public Dictionary<string, SortedSet<string>> FileDeps { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>태스크 종류(열거자) → 본문 구조체(task.yml 의 <c>payload</c>). 본문 = 그 구조체 New + Prev 두 개.</summary>
+    /// <summary>태스크 종류(열거자) → task.yml 의 <c>payload</c> 구조체. 본문은 그 구조체 New + Prev 두 개다.</summary>
     public Dictionary<ValueDef, StructInfo> Payloads { get; } = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// 빈 값 상수(C++ <c>kEmpty</c>, C# <c>Empty</c>)를 만드는 구조체 이름: 태스크 본문으로 쓰이고 <c>IsValid</c>(cppValidBy)가 있는 것.
-    /// IsValid 가 없는 구조체(레벨·재화)는 기본값이 정상 상태라 "없었다"와 가를 수 없으므로 빈 값을 만들지 않는다(리뷰 C1-06).
+    /// IsValid 가 없는 구조체(레벨·재화)는 기본값이 정상 상태라 "없었다"와 가를 수 없으므로 빈 값을 만들지 않는다.
     /// </summary>
     public HashSet<string> EmptyStructs { get; } = new(StringComparer.Ordinal);
 
@@ -230,9 +218,8 @@ public sealed class WireModel
             model.Size(info, []);
         }
 
-        // 상한으로 정해지는 가장 긴 본문이 한 프레임에 들어가는가. 봉투는 가장 큰 것(사람 단위 18바이트)을 뺀다 -- 중계 홉이 다시 씌우는 봉투
-        // 안에도 들어가야 한다. 상한 없는 문자열·바이트·목록이 있으면 계산하지 않는다(보내는 쪽이 예산을 본다, 예: FitSnapshotMails).
-        // 클라이언트가 보내는 패킷은 Gateway 가 받는 상한(64KB)이 더 작아 그 값으로, 나머지는 프레임 상한(1MB)으로 본다.
+        // 봉투는 가장 큰 것을 뺀다: 중계 홉이 다시 씌우는 봉투 안에도 들어가야 한다. 클라이언트가 보내는 패킷은 Gateway 받기 상한이 더 작다.
+        // 상한 없는 문자열·바이트·목록이 있으면 계산하지 않는다(보내는 쪽이 예산을 본다, 예: FitSnapshotMails).
         var clientLimit = constValues.TryGetValue(ClientSendLimitName, out var clientValue) ? clientValue : DefaultClientSendBodyBytes;
         var frameLimit = constValues.TryGetValue(FrameLimitName, out var frameValue) ? frameValue : DefaultFrameBodyBytes;
         foreach (var info in model.Structs.Values.Where(i => i.Def.IsPacket && i.MaxSize is not null))
@@ -250,9 +237,8 @@ public sealed class WireModel
         return model;
     }
 
-    // 태스크 본문(task.yml 의 payload). 열거자 하나라도 payload 가 있으면 그 열거형은 태스크 종류다: 값 0(None) 말고 모든 값에 있어야 하고
-    // 0 에는 없어야 한다. 대상은 패킷이 아닌 구조체이고, 본문은 그 구조체 New + Prev 두 개다(서버
-    // Core::PairedTask). C++ 은 열거자마다 <이름>Task 별칭, C# 은 상수 클래스(csConsts)에 TryRead<이름>(태스크 하나 → New·Prev)이 나간다.
+    // 열거자 하나라도 payload 가 있으면 그 열거형은 태스크 종류다: 값 0(None) 말고 모든 값에 있어야 하고 0 에는 없어야 한다.
+    // 대상은 패킷이 아닌 구조체다.
     private void ResolvePayloads(IReadOnlyList<SchemaFile> files, Failer fail, Action<string, string> claimCpp,
                                  IReadOnlyDictionary<string, string> csConstNames)
     {

@@ -4,9 +4,8 @@ using System.Text;
 namespace CodeGen;
 
 /// <summary>
-/// 데이터 테이블(3단계, <see cref="DataModel"/>) → C++ <c>Src/Server/ZoneServer/Src/Data/Gen/GameData.h·.cpp</c>, C# <c>Src/Client/Scripts/Net/Gen/GameData.cs</c>.
-/// 표마다 행 구조체 + 표 클래스(Load = 형식·범위·키 겹침 → OnLoaded 훅) + GameData(멤버·Load·참조 검사·Get 분기)를 만든다.
-/// 표 안 특수 검사·공개 타입(spec) 만들기·표 사이 검사는 사람 코드(훅)다. 오류 문구는 손 코드 시절과 같다("파일:줄 열 이유").
+/// 데이터 테이블(<see cref="DataModel"/>) → C++·C# GameData. 표 안 특수 검사·공개 타입(spec) 만들기·표 사이 검사는 사람 코드(훅)다.
+/// 오류 문구는 손 코드 시절 그대로다("파일:줄 열 이유").
 /// </summary>
 public static class EmitterData
 {
@@ -1180,7 +1179,6 @@ public static class EmitterData
 
     // ================= 공통 =================
 
-    // 열거형 값과 csv 글자(snake = ReflectKill → reflect_kill, exact = 이름 그대로).
     private static List<(string Text, string Value)> EnumTexts(ColumnInfo col, bool cs) =>
         col.Enum!.Values.Where(v => !cs || v.Cs)
             .Select(v => (col.Names == EnumNames.Exact ? v.Name : Snake(v.Name), v.Name)).ToList();

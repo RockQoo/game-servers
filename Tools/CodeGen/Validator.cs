@@ -3,14 +3,7 @@ using System.Text.RegularExpressions;
 namespace CodeGen;
 
 /// <summary>
-/// 읽은 yml 전체를 검사한다. 틀린 것을 모두 모아 돌려준다(하나라도 있으면 아무 파일도 쓰지 않는다).
-/// <list type="bullet">
-/// <item>이름: 식별자 모양, 같은 열거형 안 이름 중복, 언어마다 같은 이름공간 안 타입·상수 이름 중복</item>
-/// <item>값: 같은 열거형 안 값 중복, 밑 타입 범위 초과, 예약값(reserved), 대역(range) 밖</item>
-/// <item>상수: 중립 이름 중복, 범위(정수 식은 생성기가 계산해 중간 값까지, 그 값이 리터럴로 나간다), 식의 {이름}이 앞에 나온 상수인지(두 언어에
-/// 다 있는지), float 식의 모양(<see cref="FloatExpr"/>, float 상수만), C# 클래스가 csClasses 에 있는지</item>
-/// <item>예약어: C++·C# 키워드, 서버 pch(windows.h·C 런타임)의 매크로 이름. doc 줄 끝 '\'(C++ // 주석이 다음 줄을 먹는다)</item>
-/// </list>
+/// 틀린 것을 모두 모아 돌려준다(하나라도 있으면 아무 파일도 쓰지 않는다).
 /// </summary>
 public static partial class Validator
 {
@@ -20,7 +13,7 @@ public static partial class Validator
     [GeneratedRegex(@"\{([^{}]*)\}")]
     public static partial Regex ExprRef();
 
-    // 그 언어에서 이름으로 못 쓰는 것(리뷰 C1-04). 생성 파일이 컴파일에서 깨지면 yml 의 파일:줄 대신 생성 파일 줄로 오류가 나므로 여기서 막는다.
+    // 생성 파일이 컴파일에서 깨지면 yml 의 파일:줄 대신 생성 파일 줄로 오류가 나므로 여기서 막는다.
     private static readonly HashSet<string> CppKeywords =
     [
         "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char", "char8_t",
@@ -43,11 +36,9 @@ public static partial class Validator
         "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
     ];
 
-    // 서버 pch(표준 헤더 + <winsock2.h> + <windows.h>, WIN32_LEAN_AND_MEAN·NOMINMAX)에서 값 있는 매크로라 열거자 이름 자리에서 치환돼
-    // 깨지는 것. 이 설정으로 "enum class E { 이름 = 1 }" 를 이름마다 컴파일해 깨지는 것만 골랐다(2026-12-06). min·max 는 NOMINMAX 라,
-    // interface·small·hyper 는 이 설정에서 정의되지 않아, SendMessage 같은 A/W 이름 바꾸기는 쓰는 곳도 같이 바뀌어 깨지지 않아 뺐다.
-    // 둘째 묶음은 pch 의 <cmath>·<cstdio>·<cerrno> 등 C 런타임과 winsock 구조체 필드 매크로다(2차 리뷰 C1-04, 같은 방법으로 확인).
-    // 소문자가 섞인 매크로는 전부, 대문자만인 것은 흔한 낱말만 넣었다(WM_·WSAE·HT 같은 접두사 붙은 Win32 상수는 열거자 이름으로 쓸 일이 없다).
+    // 서버 pch(WIN32_LEAN_AND_MEAN·NOMINMAX 의 windows.h·winsock2.h, C 런타임)에서 열거자 이름 자리에 치환돼 깨지는 매크로. 그 설정으로
+    // "enum class E { 이름 = 1 }" 를 이름마다 컴파일해 깨지는 것만 골랐다. 뺀 것: min·max(NOMINMAX), interface·small·hyper(정의 안 됨),
+    // SendMessage 같은 A/W 이름 바꾸기(쓰는 곳도 같이 바뀌어 안 깨짐). 대문자만인 것은 흔한 낱말만(WM_ 같은 접두사 상수는 이름으로 쓸 일이 없다).
     private static readonly HashSet<string> PchMacros =
     [
         "near", "far", "NEAR", "FAR", "IN", "OUT", "OPTIONAL", "CONST", "VOID", "DELETE", "ERROR", "TRUE", "FALSE", "NULL",
@@ -58,9 +49,8 @@ public static partial class Validator
         "s_addr", "s_host", "s_net", "s_imp", "s_impno", "s_lh", "s6_addr", "s6_bytes", "s6_words",
     ];
 
-    /// <param name="intValues">정수 상수 이름 → 값(리터럴, 또는 생성기가 계산한 식). 정수 식은 이 값이 리터럴로 나간다(<see cref="Emitter"/>).</param>
-    /// <param name="wire">구조체·패킷·id 를 푼 모델(<see cref="WireModel"/>, 검사도 거기서). 오류가 있으면 쓰지 않는다.</param>
-    /// <param name="data">데이터 테이블(3단계) 모델(<see cref="DataModel"/>, 검사도 거기서).</param>
+    /// <param name="intValues">정수 상수 이름 → 값(식이면 생성기가 계산한 값).</param>
+    /// <param name="wire">오류가 있으면 쓰지 않는다.</param>
     public static List<string> Validate(IReadOnlyList<SchemaFile> files, out IReadOnlyDictionary<string, long> intValues, out WireModel wire,
                                         out DataModel data)
     {
@@ -98,7 +88,7 @@ public static partial class Validator
         }
 
         // doc 은 C++ 에 "// 줄" 로 나간다. 줄 끝 '\' 는 C++ 이 다음 줄과 이어 붙여(번역 2단계) 다음 선언까지 주석이 되고 C# 은 멀쩡해
-        // 두 언어가 갈린다(리뷰 C1-03). 고쳐 쓰지 않고 막는다.
+        // 두 언어가 갈린다. 고쳐 쓰지 않고 막는다.
         void CheckDoc(string? doc, string where, string what)
         {
             if (doc is not null && doc.Replace("\r\n", "\n").Split('\n').Any(line => line.TrimEnd().EndsWith('\\')))
@@ -167,7 +157,7 @@ public static partial class Validator
             }
         }
 
-        // 구조체·패킷·id(2단계). C++ 이름은 enum·상수와 같은 Common 이름공간, C# 타입은 Packets 안에 들어가 바깥 타입 이름을 가리면 안 된다.
+        // 구조체·패킷·id. C++ 이름은 enum·상수와 같은 Common 이름공간, C# 타입은 Packets 안에 들어가 바깥 타입 이름을 가리면 안 된다.
         var csTopTypes = new Dictionary<string, string>(csTypes);
         foreach (var (name, def) in csClasses)
         {
@@ -183,7 +173,7 @@ public static partial class Validator
         wire = WireModel.Build(files, Fail, (name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs), CheckDoc,
             (name, where) => Claim(cppNames, name, where, "C++"), csTopTypes, csConstNames, constValues);
 
-        // 데이터 테이블(3단계). 열 타입은 위 열거형·id, 범위는 위 상수를 가리킨다.
+        // 데이터 테이블. 열 타입은 위 열거형·id, 범위는 위 상수를 가리킨다.
         var constFiles = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var file in files)
         {
@@ -215,7 +205,7 @@ public static partial class Validator
                 }
                 else if (!enumConstClasses.TryAdd(csName, def.Where))
                 {
-                    // 두 열거형이 한 클래스에 상수를 섞으면 값 이름이 겹치기 쉽고, 어느 열거형 값인지도 흐려진다(리뷰 C1-05).
+                    // 두 열거형이 한 클래스에 상수를 섞으면 값 이름이 겹치기 쉽고, 어느 열거형 값인지도 흐려진다.
                     Fail(def.Where, $"{def.Name}: csConsts 클래스 '{csName}' 를 다른 열거형도 쓴다({enumConstClasses[csName]})");
                 }
             }
@@ -309,7 +299,7 @@ public static partial class Validator
         {
             var label = $"상수 {def.Name}";
             CheckIdent(def.Name, def.Where, "상수", cpp: false, cs: false);
-            // 식의 {이름} 은 중립 이름 하나로 푼다. 겹치면 생성물과 범위 검사가 서로 다른 상수를 볼 수 있어 막는다(2차 리뷰 C1-05).
+            // 식의 {이름} 은 중립 이름 하나로 푼다: 겹치면 생성물과 범위 검사가 서로 다른 상수를 볼 수 있다.
             // 뒤 것은 더 보지 않는다(값이 앞 것을 덮지 않게).
             if (defined.TryGetValue(def.Name, out var sameName))
             {
@@ -387,7 +377,7 @@ public static partial class Validator
 
                     if (!def.Type.IsInteger && target.Type.IsInteger)
                     {
-                        // 정수끼리 먼저 만나면 정수 연산(size_t 감싸기, 정수 나눗셈)이 섞여 두 언어 값이 갈릴 수 있다(2차 리뷰 C1-06).
+                        // 정수끼리 먼저 만나면 정수 연산(size_t 감싸기, 정수 나눗셈)이 섞여 두 언어 값이 갈릴 수 있다.
                         Fail(def.Where, $"{label}: float 식이 float 이 아닌 상수 {{{name}}} 를 쓴다");
                     }
                 }
@@ -399,8 +389,7 @@ public static partial class Validator
                 }
                 else if (def.Type.IsInteger)
                 {
-                    // 정수 식은 생성기가 직접 계산해 범위를 보고, 그 값이 리터럴로 나간다(리뷰 C1-02, 2차 리뷰 C1-01·C1-02). 식을
-                    // 컴파일러에 맡기면 size 는 C++ size_t 가 음수를 조용히 감싸 큰 값이 되고 C# int 는 음수 그대로라, 둘 다 빌드되고 값만 갈린다.
+                    // 정수 식을 컴파일러에 맡기면 size 는 C++ size_t 가 음수를 조용히 감싸 큰 값이 되고 C# int 는 음수 그대로라, 둘 다 빌드되고 값만 갈린다.
                     var result = IntExpr.Evaluate(expr, name => constValues.TryGetValue(name, out var v) ? v : null, def.Type);
                     if (result.Error is { } error)
                     {

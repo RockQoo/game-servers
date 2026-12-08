@@ -4,11 +4,7 @@ using Godot;
 
 namespace GameClient.Game;
 
-/// <summary>
-/// 오른쪽 아래 가방·우편 아이콘과 두 창(I 가방, M 우편). 아이콘은 polyfork 모델(<c>icon_bag</c>, <c>icon_mail</c>)을 작은 3D 화면에
-/// 비스듬히 세워 한 번 그린다(돌리지 않는다). 줍기 결과가 오면 캐릭터 화면 위치에서 작은 표식이 가방으로 날아 들어가고, 가방이 통 튄다.
-/// 내용은 서버가 보낸 것만 그린다 -- 입장 스냅샷(Z2CPlayerSnapshot)으로 채우고 태스크(Z2CTaskResult)로 고친다.
-/// </summary>
+/// <summary>내용은 서버가 보낸 것만 그린다: 입장 스냅샷(Z2CPlayerSnapshot)으로 채우고 태스크(Z2CTaskResult)로 고친다.</summary>
 public partial class Hud
 {
     private const int BagColumns = 5;
@@ -51,7 +47,6 @@ public partial class Hud
 
     private void BuildDock(Control root)
     {
-        // 도움말(오른쪽 아래, 한 줄) 바로 위.
         var panel = UiKit.Panel(root, Control.LayoutPreset.BottomRight, new Vector2(-16, -64), Vector2.Zero);
         var row = UiKit.HBox(panel, 14);
 
@@ -66,7 +61,6 @@ public partial class Hud
         mailCount_.HorizontalAlignment = HorizontalAlignment.Center;
     }
 
-    /// <summary>모델 하나를 따로 떨어진 3D 세계(작은 화면)에 세워 아이콘으로 쓴다. 누르면 <paramref name="onClick"/>.</summary>
     private Control ModelIcon(Control parent, string model, string tooltip, Action onClick)
     {
         var container = new SubViewportContainer
@@ -95,8 +89,7 @@ public partial class Hud
         };
         container.AddChild(viewport);
 
-        // 높이 1로 맞춰 모델마다 크기가 달라도 같은 틀에 들어간다. Create 는 얼굴을 +X(게임 앞)로 돌려 두므로,
-        // 카메라(+Z) 쪽으로 되돌리고 조금 더 틀어 비스듬한 3/4 모습으로 세운다.
+        // Create 는 얼굴을 +X(게임 앞)로 돌려 두므로 카메라(+Z) 쪽으로 되돌리고 조금 더 틀어 3/4 모습으로 세운다.
         var pose = new Node3D { RotationDegrees = new Vector3(0, -65, 0) };
         viewport.AddChild(pose);
         pose.AddChild(main_.Models.Create(model, 1f));
@@ -117,10 +110,7 @@ public partial class Hud
         return container;
     }
 
-    /// <summary>
-    /// 주운 것이 가방으로 들어가는 연출: 캐릭터 화면 위치(<paramref name="from"/>)에서 작은 표식이 곡선을 그리며 가방 아이콘까지 날아가고,
-    /// 닿으면 가방이 통 튄다. 골드는 동그란 동전, 아이템은 그 색의 네모.
-    /// </summary>
+    /// <param name="from">캐릭터의 화면 위치.</param>
     public void FlyIntoBag(Vector2 from, ItemType type)
     {
         var gold = type == ItemType.None;
@@ -199,7 +189,7 @@ public partial class Hud
         }
     }
 
-    /// <summary>가방 칸을 다시 그린다. 서버가 아는 묶음(itemId 단위)을 그대로 한 칸씩, 나머지는 빈 칸.</summary>
+    /// <summary>서버의 묶음(itemId 단위)을 그대로 한 칸씩 그린다.</summary>
     public void SetBag(IReadOnlyList<Packets.ItemStack> stacks)
     {
         foreach (var child in bagGrid_.GetChildren())
@@ -294,10 +284,7 @@ public partial class Hud
         mailWindow_.Visible = false;
     }
 
-    /// <summary>
-    /// 우편 목록을 다시 그린다(최신부터). <paramref name="cutAtEnter"/>는 입장 스냅샷이 프레임에 다 못 실어 빠진 통 수다
-    /// -- 서버에는 있지만 이 화면에는 없는 우편이 있다는 표시다.
-    /// </summary>
+    /// <param name="cutAtEnter">입장 스냅샷이 프레임에 다 못 실어 빠진 통 수(서버에는 있지만 화면에는 없다).</param>
     public void SetMails(IReadOnlyList<Packets.MailInfo> mails, int cutAtEnter)
     {
         mails_ = mails;
@@ -345,7 +332,7 @@ public partial class Hud
             return;
         }
 
-        // 서버가 보낸 값을 그대로 보인다 -- 정확히 왔는지 확인하는 화면이다.
+        // 서버가 보낸 값 그대로: 정확히 왔는지 확인하는 화면이다.
         mailDetail_.Text =
             $"우편 ID   {found.MailId}\n" +
             $"제목      {found.Title}\n" +
