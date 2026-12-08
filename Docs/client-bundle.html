@@ -343,14 +343,14 @@ gatewaySession-&gt;SendPacket(PacketId::W2GClientBundle, records);</pre></div>
 
   <details>
     <summary>바이트 모양과 상한</summary>
-<pre>Z2WClientBundle 본문 = [gatewayLinkId:u64] + W2GClientBundle 본문
-W2GClientBundle 본문 = [count:u32] + 기록 count 개
-기록                 = [clientSessionId:u64][innerPacketId:u16][innerSize:u32][안쪽 패킷 본문]</pre>
+<pre>Z2WClientBundle 패킷 데이터 = [gatewayLinkId:u64] + W2GClientBundle 패킷 데이터
+W2GClientBundle 패킷 데이터 = [count:u32] + 기록 count 개
+기록                 = [clientSessionId:u64][innerPacketId:u16][innerSize:u32][패킷 데이터]</pre>
     <ul>
       <li><b>gatewayLinkId</b> 는 World 가 아는 Gateway 링크의 세션 id 입니다. World 가 입장 때 <code>W2ZEnterZone.gatewayLinkId</code> 로 알려 주고, Zone 은 Player 에 <code>ClientRoute{gatewayLinkId, clientSessionId}</code> 로 들고 있습니다. Zone 은 Gateway 를 직접 모르고 이 번호만 압니다.</li>
-      <li>묶음 안 알림 하나의 머리 14바이트는, 예전 패킷 하나에 붙던 패킷 헤더 6 + 세션ID·원래 패킷 번호 10 = 16바이트보다 작습니다. 알림마다 길이 필드를 둔 이유: 한 패킷 안에 알림이 여럿이라 "남은 바이트 전부"로 끝을 정할 수 없어서입니다.</li>
+      <li>묶음 안 알림 하나의 머리 14바이트는, 예전 패킷 하나에 붙던 패킷 헤더 6 + 세션ID·패킷ID 10 = 16바이트보다 작습니다. 알림마다 길이 필드를 둔 이유: 한 패킷 안에 알림이 여럿이라 "남은 바이트 전부"로 끝을 정할 수 없어서입니다.</li>
       <li>패킷 id 두 개(<code>Z2WClientBundle</code> 7009, <code>W2GClientBundle</code> 5003)는 <code>Shared/Schema/packet.yml</code> 에, 바이트 읽기·쓰기는 전송 계층이라 <code>RelayEnvelope.h</code> 손 코드(<code>ClientBundleFrame</code>·<code>ForEachClientBundleRecord</code>)에 있습니다.</li>
-      <li><b>상한</b>: 묶음 본문이 링크 상한(<code>packet.max_body_bytes</code>, 1MB)을 넘을 것 같으면 그 묶음을 함에 넘기고 새로 시작합니다(<code>ClientBundler</code>). 기록 하나만으로 넘는 통지는 이전처럼 그 한 통만 버리고 Error 로그입니다.</li>
+      <li><b>상한</b>: 묶음의 패킷 데이터가 링크 상한(<code>packet.max_body_bytes</code>, 1MB)을 넘을 것 같으면 그 묶음을 함에 넘기고 새로 시작합니다(<code>ClientBundler</code>). 기록 하나만으로 넘는 통지는 이전처럼 그 한 통만 버리고 Error 로그입니다.</li>
       <li>Zone 이 frame 을 Gateway 별 버퍼에 헤더 자리부터 바로 쌓고, 비울 때 헤더만 채워 함과 맞바꿉니다(다시 복사하지 않음).</li>
     </ul>
   </details>
@@ -376,9 +376,9 @@ W2GClientBundle 본문 = [count:u32] + 기록 count 개
     <table>
       <tr><th>테스트</th><th>보는 것</th></tr>
       <tr><td>ZoneTests <code>ClientBundleTest.FrameIsHeaderThenLinkThenCountThenRecords</code></td><td>바이트 모양(헤더·gatewayLinkId·개수·기록)</td></tr>
-      <tr><td><code>ClientBundleTest.RecordsComeBackInOrderAndBrokenBundlesStopThere</code></td><td>읽기 순서, 몸이 모자람·남는 바이트·빈 본문은 실패(앞 기록까지만)</td></tr>
+      <tr><td><code>ClientBundleTest.RecordsComeBackInOrderAndBrokenBundlesStopThere</code></td><td>읽기 순서, 몸이 모자람·남는 바이트·빈 패킷 데이터는 실패(앞 기록까지만)</td></tr>
       <tr><td><code>ClientBundleTest.BundlerSplitsByGatewayKeepingTheOrderInEach</code></td><td>Gateway 여럿이면 Gateway 하나에 묶음 하나, 각 묶음 안 순서</td></tr>
-      <tr><td><code>ClientBundleTest.BundlerClosesABundleExactlyAtTheLimit</code></td><td>상한과 같은 본문은 들어가고 한 바이트 넘으면 나눔, 혼자서도 넘는 통지는 넣지 않음</td></tr>
+      <tr><td><code>ClientBundleTest.BundlerClosesABundleExactlyAtTheLimit</code></td><td>상한과 같은 패킷 데이터는 들어가고 한 바이트 넘으면 나눔, 혼자서도 넘는 통지는 넣지 않음</td></tr>
       <tr><td><code>ClientBundleTest.ClientsReceiveTheSameBytesAsTheOldPerTargetRelay</code></td><td>무작위 통지 400회(Gateway 3개, 작은 상한 160으로 나누기·비우기 경계를 섞음)에서 예전 길(대상마다 봉투 → World 봉투째 → Gateway 알맹이)과 새 길이 <b>클라이언트마다 받는 바이트가 같다</b>(같은 클라이언트 순서 포함), 기록이 다른 Gateway 묶음에 들어가지 않음</td></tr>
       <tr><td><code>ClientBundleTest.IdleGatewaySlotsAreReleased</code></td><td>기록 없이 100번 비운 Gateway 칸(약 5초)은 놓는다 -- 끊긴 Gateway 의 칸이 다 쓴 함 버퍼를 계속 쥐지 않게. 다시 오면 새 칸</td></tr>
       <tr><td><code>ZoneFlowTest.EnterGatewayLinkReachesTheFanoutTargets</code></td><td>입장 패킷의 <code>gatewayLinkId</code> 가 Player → 출현 통지 받는 사람 목록까지 그대로</td></tr>

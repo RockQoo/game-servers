@@ -40,8 +40,8 @@ void C2GHandler::OnSessionOpened(const Core::Session::SPtr& session)
         _pendingCount.store(_pendingLogins.size(), std::memory_order_release);
     }
 
-    // 클라이언트 패킷과 같은 G2WRelay 봉투라 World 에서 패킷과 같은 순서로 처리된다.
-    Common::SendRelay(worldSession, PacketId::G2WRelay, session->Id(), Common::G2WClientConnected{});
+    // 클라이언트 패킷과 같은 모양(앞 8바이트 세션ID)이라 World 에서 패킷과 같은 순서로 처리된다.
+    Common::SendForClient(worldSession, session->Id(), Common::G2WClientConnected{});
 
     LOG.Info(ELogCategory::Client, "클라이언트 접속").KV("SessionId", session->Id())
         .KV("Remote", session->RemoteAddress());
@@ -77,8 +77,7 @@ void C2GHandler::OnPacket(const Core::Session::SPtr& session,
         return;
     }
 
-    worldSession->SendPacket(PacketId::G2WRelay,
-                             Common::WrapRelay(session->Id(), header.id, payload));
+    worldSession->SendPacket(header.id, Common::PrependClientSession(session->Id(), payload));
 }
 
 void C2GHandler::OnClosed(const Core::Session::SPtr& session, const std::error_code& /*reason*/)
@@ -88,7 +87,7 @@ void C2GHandler::OnClosed(const Core::Session::SPtr& session, const std::error_c
 
     if (const auto worldSession = _worldLink.Get())
     {
-        Common::SendRelay(worldSession, PacketId::G2WRelay, session->Id(), Common::G2WClientDisconnected{});
+        Common::SendForClient(worldSession, session->Id(), Common::G2WClientDisconnected{});
     }
 
     LOG.Info(ELogCategory::Client, "클라이언트 접속 종료").KV("SessionId", session->Id());

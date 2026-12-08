@@ -70,7 +70,7 @@
 <header>
   <a class="more" href="index.html#fix">← 기록 목록</a>
   <h1>복사 줄이기와 서버 사이 패킷 앞부분 통일</h1>
-  <p class="lead">2026-12-03 · 커밋 <code>caabe42</code>(입장 패킷 옮기기) · <code>014bcb3</code>(알림 본문 옮기기, 조회 합치기) · <code>2c2073e</code>(앞부분 통일) · ⑦ 레인 메시지 풀 시험은 2026-12-08</p>
+  <p class="lead">2026-12-03 · 커밋 <code>caabe42</code>(입장 패킷 옮기기) · <code>014bcb3</code>(알림 패킷 데이터 옮기기, 조회 합치기) · <code>2c2073e</code>(앞부분 통일) · ⑦ 레인 메시지 풀 시험은 2026-12-08</p>
 </header>
 
 <main>
@@ -78,15 +78,15 @@
 <!-- ① 이슈 -->
 <section id="issue">
   <h2>① 이슈</h2>
-  <p class="one">Zone이 입장 패킷을 받으면, 안에 든 우편 목록을 한 번 더 복사해서 플레이어에게 넣었다. 채팅 문장과 시야(AOI) 알림 본문도 다음 단계로 넘길 때 다시 복사했다. 또 서버 사이 패킷은 종류마다 세션ID와 플레이어ID가 적힌 위치가 달라서, 패킷 번호마다 "본문의 어디를 읽을지"를 표에 따로 등록해야 했다. 그래서 필요 없는 복사와 메모리 할당이 생겼고, 새 패킷을 만들 때마다 표 등록을 잊지 않아야 했다.</p>
+  <p class="one">Zone이 입장 패킷을 받으면, 안에 든 우편 목록을 한 번 더 복사해서 플레이어에게 넣었다. 채팅 문장과 시야(AOI) 알림 패킷 데이터도 다음 단계로 넘길 때 다시 복사했다. 또 서버 사이 패킷은 종류마다 세션ID와 플레이어ID가 적힌 위치가 달라서, 패킷ID마다 "패킷 데이터의 어디를 읽을지"를 표에 따로 등록해야 했다. 그래서 필요 없는 복사와 메모리 할당이 생겼고, 새 패킷을 만들 때마다 표 등록을 잊지 않아야 했다.</p>
   <p class="note">부하 봇을 만들기 전에 코드를 읽어 찾은 것이다. 이 복사 때문에 서버가 느려진 것을 측정한 기록은 없다. 나중에 봇 500명에서 생긴 멈춤은 이것과 다른 원인이었다(<a href="send-batching.html">송신 묶기</a>).</p>
 </section>
 
 <!-- ② 문제 지점 -->
 <section id="where">
   <h2>② 문제 지점</h2>
-  <p class="one">문제는 두 군데였다. 위쪽은 받은 패킷의 목록·문자열을 새 주인에게 넘길 때 복사한 자리이고, 아래쪽은 패킷이 누구 것인지 알아내려고 패킷 번호마다 표를 찾던 자리다.</p>
-  <svg viewBox="0 0 960 240" role="img" aria-label="받은 패킷을 복사하는 자리와 패킷 번호마다 표를 찾는 자리">
+  <p class="one">문제는 두 군데였다. 위쪽은 받은 패킷의 목록·문자열을 새 주인에게 넘길 때 복사한 자리이고, 아래쪽은 패킷이 누구 것인지 알아내려고 패킷ID마다 표를 찾던 자리다.</p>
+  <svg viewBox="0 0 960 240" role="img" aria-label="받은 패킷을 복사하는 자리와 패킷ID마다 표를 찾는 자리">
     <text x="10" y="22" font-size="13" font-weight="700">받은 패킷의 데이터 넘기기</text>
     <rect class="b" x="10" y="35" width="170" height="70" rx="8"/>
     <text x="95" y="63" font-size="12.5" text-anchor="middle">디스패처가 해석한</text>
@@ -98,7 +98,7 @@
     <path class="lnb" d="M425,70 L480,70"/>
     <rect class="bad" x="480" y="35" width="230" height="70" rx="8"/>
     <text x="595" y="63" font-size="12.5" text-anchor="middle" class="tb">① 목록·문자열을 복사</text>
-    <text x="595" y="83" font-size="11.5" text-anchor="middle" class="m">우편 목록, 채팅 문장, 알림 본문</text>
+    <text x="595" y="83" font-size="11.5" text-anchor="middle" class="m">우편 목록, 채팅 문장, 알림 패킷 데이터</text>
     <path class="ln" d="M710,70 L765,70"/>
     <rect class="b" x="765" y="35" width="185" height="70" rx="8"/>
     <text x="857" y="63" font-size="12.5" text-anchor="middle">플레이어 모델 /</text>
@@ -110,11 +110,11 @@
     <text x="95" y="208" font-size="11.5" text-anchor="middle" class="m">종류마다 모양이 다름</text>
     <path class="lnb" d="M180,195 L235,195"/>
     <rect class="bad" x="235" y="160" width="250" height="70" rx="8"/>
-    <text x="360" y="188" font-size="12.5" text-anchor="middle" class="tb">② 패킷 번호로 표(OwnerIdTable) 찾기</text>
+    <text x="360" y="188" font-size="12.5" text-anchor="middle" class="tb">② 패킷ID로 표(OwnerIdTable) 찾기</text>
     <text x="360" y="208" font-size="11.5" text-anchor="middle" class="m">새 패킷마다 읽을 위치를 등록</text>
     <path class="ln" d="M485,195 L540,195"/>
     <rect class="b" x="540" y="160" width="190" height="70" rx="8"/>
-    <text x="635" y="188" font-size="12.5" text-anchor="middle">본문의 그 위치에서</text>
+    <text x="635" y="188" font-size="12.5" text-anchor="middle">패킷 데이터의 그 위치에서</text>
     <text x="635" y="208" font-size="12.5" text-anchor="middle">세션ID·플레이어ID 읽기</text>
     <path class="ln" d="M730,195 L785,195"/>
     <rect class="b" x="785" y="160" width="165" height="70" rx="8"/>
@@ -123,8 +123,8 @@
   <table>
     <tr><th>자리</th><th>코드 위치</th><th>하던 일</th></tr>
     <tr><td>Zone 입장</td><td><code>ZoneServer/Src/Processor/ZoneProcessor.cpp</code> (<code>caabe42^</code>)</td><td>입장 패킷을 <code>const&amp;</code>로 받아, 우편 목록(<code>packet.mails</code>)을 복사해서 우편함을 만들었다</td></tr>
-    <tr><td>Zone 알림</td><td><code>ZoneServer/Src/Zone/Zone.cpp</code> <code>FanoutTo</code> (<code>014bcb3^</code>)</td><td>알림 본문(<code>span</code>)으로 새 vector를 만들어 시야 알림 스레드 큐로 넘겼다</td></tr>
-    <tr><td>누구 패킷인지</td><td><code>Server/Core/Src/Packet/OwnerIdTable.h</code> (<code>2c2073e^</code>)</td><td>패킷 번호마다 등록한 읽기 함수로 본문에서 세션ID·플레이어ID를 읽었다</td></tr>
+    <tr><td>Zone 알림</td><td><code>ZoneServer/Src/Zone/Zone.cpp</code> <code>FanoutTo</code> (<code>014bcb3^</code>)</td><td>알림 패킷 데이터(<code>span</code>)으로 새 vector를 만들어 시야 알림 스레드 큐로 넘겼다</td></tr>
+    <tr><td>누구 패킷인지</td><td><code>Server/Core/Src/Packet/OwnerIdTable.h</code> (<code>2c2073e^</code>)</td><td>패킷ID마다 등록한 읽기 함수로 패킷 데이터에서 세션ID·플레이어ID를 읽었다</td></tr>
   </table>
 </section>
 
@@ -133,7 +133,7 @@
   <h2>③ 원인</h2>
   <ul>
     <li>디스패처가 해석한 패킷은 핸들러가 끝나면 버려지는 임시 객체다. 그런데 핸들러가 <code>const&amp;</code>로 받아서 원본을 옮길 수 없었고, 새 주인에게 넘기려면 복사해야 했다.</li>
-    <li>서버 사이 패킷에 세션ID·플레이어ID를 패킷마다 다른 필드로 넣었다. 그래서 받는 쪽은 패킷 번호를 보고, 그 패킷의 어느 위치를 읽어야 하는지 표에서 찾아야 했다.</li>
+    <li>서버 사이 패킷에 세션ID·플레이어ID를 패킷마다 다른 필드로 넣었다. 그래서 받는 쪽은 패킷ID를 보고, 그 패킷의 어느 위치를 읽어야 하는지 표에서 찾아야 했다.</li>
     <li>컨테이너에서 같은 키를 찾은 뒤 다시 넣거나 지우는 자리도 있었다. 한 번 찾으면 될 것을 두 번 찾았다.</li>
   </ul>
 </section>
@@ -143,13 +143,13 @@
   <h2>④ 구조 변경</h2>
   <p class="one">임시 패킷은 <code>&amp;&amp;</code>로 받아 목록·문자열을 새 주인에게 옮긴다(<code>std::move</code>). 서버 사이 패킷은 서버 연결(Link)마다 한 모양으로 맞췄다. 패킷 앞에 세션ID(Zone과 World 사이는 플레이어ID도)를 붙이고, 원래 패킷은 그 뒤에 그대로 싣는다. 받는 쪽은 앞부분만 읽고 스레드 큐를 고른다.</p>
   <h3>이전</h3>
-  <svg viewBox="0 0 960 120" role="img" aria-label="이전 구조: 복사, 패킷 번호마다 표 찾기">
+  <svg viewBox="0 0 960 120" role="img" aria-label="이전 구조: 복사, 패킷ID마다 표 찾기">
     <rect class="bad" x="10" y="25" width="290" height="70" rx="10"/>
     <text x="155" y="53" font-size="13" text-anchor="middle" font-weight="700">임시 패킷 → const&amp; 핸들러</text>
     <text x="155" y="75" font-size="12" text-anchor="middle">목록·문자열을 복사해서 넘김</text>
     <path class="lnb" d="M300,60 L350,60"/>
     <rect class="bad" x="350" y="25" width="330" height="70" rx="10"/>
-    <text x="515" y="53" font-size="13" text-anchor="middle" font-weight="700">패킷 번호 → 표 → 본문의 그 위치</text>
+    <text x="515" y="53" font-size="13" text-anchor="middle" font-weight="700">패킷ID → 표 → 패킷 데이터의 그 위치</text>
     <text x="515" y="75" font-size="12" text-anchor="middle">패킷마다 세션ID·플레이어ID 자리가 다름</text>
     <path class="lnb" d="M680,60 L730,60"/>
     <rect class="b" x="730" y="25" width="220" height="70" rx="10"/>
@@ -163,7 +163,7 @@
     <path class="lng" d="M300,60 L350,60"/>
     <rect class="good" x="350" y="25" width="330" height="70" rx="10"/>
     <text x="515" y="53" font-size="13" text-anchor="middle" font-weight="700">서버 연결마다 한 모양</text>
-    <text x="515" y="75" font-size="12" text-anchor="middle">[세션ID(·플레이어ID)][원래 번호][원래 패킷]</text>
+    <text x="515" y="75" font-size="12" text-anchor="middle">[세션ID(·플레이어ID)][패킷ID][패킷 데이터]</text>
     <path class="lng" d="M680,60 L730,60"/>
     <rect class="b" x="730" y="25" width="220" height="70" rx="10"/>
     <text x="840" y="53" font-size="13" text-anchor="middle">스레드 큐 → 핸들러</text>
@@ -172,7 +172,7 @@
   <table>
     <tr><th>자리</th><th>이전</th><th>이후</th></tr>
     <tr><td>입장 패킷 (<code>caabe42</code>)</td><td><code>const&amp;</code>로 받아 목록 복사</td><td>디스패처에 <code>&amp;&amp;</code> 핸들러 등록을 더했다. 입장 처리가 부르는 콘텐츠 파일의 <code>Init</code>이 자기 목록(우편, 아이템)을 모델로 옮긴다. 재화는 고정 필드라 <code>const&amp;</code>로 읽는다</td></tr>
-    <tr><td>알림 본문 (<code>014bcb3</code>)</td><td>span으로 새 vector를 만듦</td><td><code>Fanout</code>·<code>FanoutTo</code>가 vector를 <code>&amp;&amp;</code>로 받아 그대로 옮긴다. 우편·채팅 문자열과 World의 <code>ToBytes</code> 결과도 같은 원칙이다</td></tr>
+    <tr><td>알림 패킷 데이터 (<code>014bcb3</code>)</td><td>span으로 새 vector를 만듦</td><td><code>Fanout</code>·<code>FanoutTo</code>가 vector를 <code>&amp;&amp;</code>로 받아 그대로 옮긴다. 우편·채팅 문자열과 World의 <code>ToBytes</code> 결과도 같은 원칙이다</td></tr>
     <tr><td>찾고 다시 넣기 (<code>014bcb3</code>)</td><td><code>contains</code> + <code>operator[]</code>, <code>find</code> 뒤 복사하고 <code>erase</code></td><td><code>try_emplace</code>, <code>extract</code>로 한 번에. <code>AoiGrid::Enter</code>도 <code>try_emplace</code>, 유닛 넣기는 <code>insert_or_assign</code></td></tr>
     <tr><td>서버 사이 패킷 (<code>2c2073e</code>)</td><td>패킷마다 다른 필드 + <code>OwnerIdTable</code></td><td>Gateway → World는 <code>G2WRelay</code>, World → Zone은 <code>W2ZPlayerStream</code>, Zone → World는 <code>Z2WPlayerStream</code> 하나에 싣는다. 접속·끊김·입장·퇴장도 이 안에 싣는다. <code>OwnerIdTable</code>은 지웠다</td></tr>
   </table>
@@ -203,7 +203,7 @@ void PlayerBag::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
 }</pre></div>
   </div>
 
-  <h3>알림 본문: 새 vector 만들기에서 옮기기로</h3>
+  <h3>알림 패킷 데이터: 새 vector 만들기에서 옮기기로</h3>
   <div class="pair">
     <div class="before" style="min-width:0"><b>전 — <code>Zone::FanoutTo</code> (014bcb3^)</b>
 <pre>Core::PushMsg&lt;Core::EProducerType::Broadcast&gt;(
@@ -217,7 +217,7 @@ void PlayerBag::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
                std::move(payload)});</pre></div>
   </div>
 
-  <h3>누구 패킷인지: 패킷 번호마다 표 찾기에서 앞부분 읽기로</h3>
+  <h3>누구 패킷인지: 패킷ID마다 표 찾기에서 앞부분 읽기로</h3>
   <div class="pair" style="grid-template-columns:1fr">
     <div class="before" style="min-width:0"><b>전 — <code>OwnerIdTable::Find</code> (2c2073e^)</b>
 <pre>[[nodiscard]] std::optional&lt;uint64_t&gt; Find(const TPacketId id,
@@ -244,7 +244,7 @@ const Core::SessionId clientSessionId = packet.envelope.clientSessionId;
 // ...
 PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.playerId}, packet.innerPayload);</pre></div>
   </div>
-  <p class="note">왜: 앞부분(코드 이름 <code>envelope</code>)의 모양이 서버 연결마다 하나라서, 패킷 종류와 상관없이 같은 자리에서 플레이어ID·세션ID를 읽는다. 핸들러는 이 값을 문맥 구조체로 받으므로, 원래 패킷 본문에 ID를 다시 넣지 않는다.</p>
+  <p class="note">왜: 앞부분(코드 이름 <code>envelope</code>)의 모양이 서버 연결마다 하나라서, 패킷 종류와 상관없이 같은 자리에서 플레이어ID·세션ID를 읽는다. 핸들러는 이 값을 문맥 구조체로 받으므로, 패킷 데이터에 ID를 다시 넣지 않는다.</p>
 </section>
 
 <!-- ⑥ 성능 전후 -->
@@ -255,7 +255,7 @@ PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.pla
     <tr><th>항목</th><th>이전</th><th>이후</th><th>측정</th></tr>
     <tr><td>임시 데이터 넘기기</td><td><code>const&amp;</code>에서 새 값으로 복사</td><td>옮길 수 있는 곳은 <code>&amp;&amp;</code>·<code>std::move</code></td><td>재지 않음</td></tr>
     <tr><td>우편 넣기</td><td><code>contains</code> + <code>operator[]</code> (두 번 찾기)</td><td><code>try_emplace</code> (한 번)</td><td>재지 않음</td></tr>
-    <tr><td>누구 패킷인지 알아내기</td><td>패킷 번호마다 표</td><td>서버 연결마다 같은 앞부분</td><td>재지 않음</td></tr>
+    <tr><td>누구 패킷인지 알아내기</td><td>패킷ID마다 표</td><td>서버 연결마다 같은 앞부분</td><td>재지 않음</td></tr>
   </table>
 </section>
 
@@ -294,8 +294,8 @@ PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.pla
   <h3>시험한 두 가지</h3>
   <table>
     <tr><th>시험</th><th>바꾼 것</th></tr>
-    <tr><td>메모리 풀 (<code>pool/lane-message</code>)</td><td><code>Core::LanePool</code>. 크기 구간 21개(4096B까지), 스레드마다 빈 블록 목록을 두고, 128개 묶음으로 전역과 주고받는다. 스레드 큐 메시지, <code>PushMsg</code> 본문, World의 받은 패킷 본문에 쓴다</td></tr>
-    <tr><td>보내기 임시 vector 없애기 (<code>pool/send-frame</code>)</td><td><code>SendPacket</code>이 임시 vector를 만들지 않고, 잠금 안에서 보낼 버퍼에 바로 쓴다(<code>AppendFrame</code>). Zone 알림도 헤더·앞부분·본문을 보낼 버퍼에 바로 쓴다. 바이트가 같은지는 테스트로 확인했다</td></tr>
+    <tr><td>메모리 풀 (<code>pool/lane-message</code>)</td><td><code>Core::LanePool</code>. 크기 구간 21개(4096B까지), 스레드마다 빈 블록 목록을 두고, 128개 묶음으로 전역과 주고받는다. 스레드 큐 메시지, <code>PushMsg</code> 본문, World의 받은 패킷 데이터에 쓴다</td></tr>
+    <tr><td>보내기 임시 vector 없애기 (<code>pool/send-frame</code>)</td><td><code>SendPacket</code>이 임시 vector를 만들지 않고, 잠금 안에서 보낼 버퍼에 바로 쓴다(<code>AppendFrame</code>). Zone 알림도 헤더·앞부분·패킷 데이터을 보낼 버퍼에 바로 쓴다. 바이트가 같은지는 테스트로 확인했다</td></tr>
   </table>
 
   <h3>결과</h3>

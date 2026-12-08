@@ -1,14 +1,14 @@
 # Gateway <-> World 패킷(서버 내부 링크, C# 에 만들지 않는다). 원본.
 # 여기를 고치고 Scripts/codegen.ps1 을 돌리면 Src/Server/Common/Gen/GatewayWorld.h 와 바이트 테스트가 다시 만들어진다. 형식은 client-zone.yml 맨 위.
-# 중계 봉투(G2WRelay·W2GRelay, Src/Server/Common/Src/Packet/RelayEnvelope.h)는 전송 계층이라 여기 없다 -- 안쪽 패킷을 길이 없이 "남은 전부"로
-# 들고 받는 쪽 구조체가 Parse() 를 가진다.
+# Gateway -> World 는 모든 패킷이 [헤더(패킷ID 그대로)][clientSessionId u64][패킷 데이터]다(Src/Server/Common/Src/Packet/RelayEnvelope.h).
+# World -> Gateway 클라이언트행 봉투(W2GRelay)는 전송 계층이라 여기 없다 -- 안쪽 패킷을 길이 없이 "남은 전부"로 들고 받는 쪽 구조체가 Parse() 를 가진다.
 
 packets:
   - name: G2WClientConnected
     cs: false
     doc: |
       클라이언트가 붙었다. **보내는 건 GatewayServer 프로세스**라 C2W 가 아니라 G2W 다
-      (접두사는 "실제로 소켓에 쓰는 프로세스" 기준이다). 누구인지는 G2WRelay 봉투의 clientSessionId 가 말하므로
+      (접두사는 "실제로 소켓에 쓰는 프로세스" 기준이다). 누구인지는 앞 8바이트 세션ID 가 말하므로
       본문이 없다.
 
   - name: G2WClientDisconnected
@@ -25,4 +25,4 @@ packets:
     fields:
       - name: clientSessionId
         type: uint64
-        doc: 끊을 클라이언트 세션(Gateway 가 매긴 번호, G2WRelay 봉투의 clientSessionId 와 같은 값)
+        doc: 끊을 클라이언트 세션(Gateway 가 매긴 번호, Gateway -> World 패킷 앞 8바이트 세션ID 와 같은 값)

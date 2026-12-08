@@ -45,7 +45,7 @@ namespace
     static_assert(U(PacketId::Z2CRespawnNotify) == 1012 && U(PacketId::Z2CPlayerSnapshot) == 1013 && U(PacketId::Z2CSkillNotify) == 1014);
     static_assert(U(PacketId::Z2CLevelUpNotify) == 1015 && U(PacketId::Z2CMoveCorrect) == 1016);
     static_assert(U(PacketId::C2WLogin) == 2001 && U(PacketId::C2WPing) == 2002 && U(PacketId::W2CLogin) == 3002);
-    static_assert(U(PacketId::G2WClientConnected) == 4001 && U(PacketId::G2WClientDisconnected) == 4002 && U(PacketId::G2WRelay) == 4003);
+    static_assert(U(PacketId::G2WClientConnected) == 4001 && U(PacketId::G2WClientDisconnected) == 4002);
     static_assert(U(PacketId::W2GRelay) == 5001 && U(PacketId::W2GDisconnectClient) == 5002);
     static_assert(U(PacketId::W2ZEnterZone) == 6001 && U(PacketId::W2ZLeaveZone) == 6002 && U(PacketId::W2ZRelay) == 6003);
     static_assert(U(PacketId::W2ZPlayerStream) == 6004 && U(PacketId::W2ZGhostSync) == 6005);
@@ -106,5 +106,5 @@ TEST(CodeGenSnapshotTest, GeneratedValuesMatchHandWrittenOnes)
     EXPECT_EQ(Common::DirectionOf(PacketId::Z2CLevelUpNotify), Common::EPacketDirection::Z2C);
     EXPECT_TRUE(Common::IsClientPacket(std::to_underlying(PacketId::C2WLogin)));
     EXPECT_FALSE(Common::IsClientPacket(std::to_underlying(PacketId::W2CLogin)));   // 서버 → 클라이언트 대역은 클라이언트가 보내지 않는다
-    EXPECT_FALSE(Common::IsClientPacket(std::to_underlying(PacketId::G2WRelay)));
+    EXPECT_FALSE(Common::IsClientPacket(std::to_underlying(PacketId::G2WClientConnected)));
 }

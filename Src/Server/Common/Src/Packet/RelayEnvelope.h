@@ -78,9 +78,44 @@ namespace Common
         }
     };
 
+    // Gateway -> World: 헤더의 패킷ID 는 클라이언트가 보낸 그대로, 패킷 데이터 앞 8바이트만 세션ID 다.
+    // 이 링크로는 한 클라이언트의 일(클라이언트 패킷·접속·끊김)만 가므로 바깥 패킷ID 로 모양을 가를 필요가 없다.
+    inline constexpr size_t kClientSessionPrefixBytes = sizeof(uint64_t);
+
+    [[nodiscard]] inline std::vector<byte> PrependClientSession(const uint64_t clientSessionId,
+                                                                const std::span<const byte> data)
+    {
+        std::vector<byte> bytes(kClientSessionPrefixBytes + data.size());
+        std::memcpy(bytes.data(), &clientSessionId, sizeof(clientSessionId));
+        if (!data.empty())
+        {
+            std::memcpy(bytes.data() + kClientSessionPrefixBytes, data.data(), data.size());
+        }
+        return bytes;
+    }
+
+    // data 는 인자로 받은 버퍼의 subspan 이다 -- 그 버퍼보다 오래 들고 있으면 안 된다.
+    struct ClientSessionView
+    {
+        uint64_t clientSessionId{};
+        std::span<const byte> data;
+    };
+
+    [[nodiscard]] inline std::optional<ClientSessionView> SplitClientSession(const std::span<const byte> payload) noexcept
+    {
+        if (payload.size() < kClientSessionPrefixBytes)
+        {
+            return std::nullopt;
+        }
+        ClientSessionView view;
+        std::memcpy(&view.clientSessionId, payload.data(), sizeof(view.clientSessionId));
+        view.data = payload.subspan(kClientSessionPrefixBytes);
+        return view;
+    }
+
     // World <-> Zone 사람 단위 봉투. playerId 로 받는 쪽이 BASIC 레인을 고른다(받는 쪽에 세션 -> playerId 표가 필요 없다).
     // clientSessionId 는 재접속하면 바뀌므로 끊긴 접속의 늦은 메시지를 새 접속 것으로 받지 않게 비교한다.
-    // Gateway 홉은 로그인 전에도 오가 playerId 를 모르므로 RelayEnvelope 을 쓴다.
+    // Gateway 홉은 로그인 전에도 오가 playerId 를 모르므로 세션ID 만 붙인다.
     struct PlayerStreamEnvelope
     {
         int64_t playerId{};
@@ -278,7 +313,6 @@ namespace Common
         }
     };
 
-    using G2WRelay = RelayPacket<PacketId::G2WRelay>;
     using W2GRelay = RelayPacket<PacketId::W2GRelay>;
     using W2ZRelay = RelayPacket<PacketId::W2ZRelay>;
     using Z2WRelay = RelayPacket<PacketId::Z2WRelay>;

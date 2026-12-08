@@ -114,7 +114,7 @@
     <text x="655" y="108" font-size="12" text-anchor="middle">③ 맨 앞 하나만</text>
     <text x="655" y="126" font-size="11" text-anchor="middle" class="m">WSASend → 완료</text>
     <text x="655" y="143" font-size="11" text-anchor="middle" class="m">→ 다음 하나</text>
-    <text x="510" y="190" font-size="12" text-anchor="middle" class="tb">본문은 20~40바이트인데, 패킷마다 스레드 이동·시스템 호출·완료 알림이 붙음</text>
+    <text x="510" y="190" font-size="12" text-anchor="middle" class="tb">패킷 데이터는 20~40바이트인데, 패킷마다 스레드 이동·시스템 호출·완료 알림이 붙음</text>
     <text x="510" y="212" font-size="11" text-anchor="middle" class="m">Core/Src/Network/Session.cpp Enqueue (ff352d4^)</text>
 
     <path class="lnb" d="M730,125 L790,125"/>
@@ -136,7 +136,7 @@
   <h2>③ 원인</h2>
   <ul>
     <li>World 덤프를 16초 간격으로 두 번 떠서 비교했다. 락을 기다리는 스레드는 0이었다. 네트워크 스레드 하나(Io#0)는 두 번 모두 <code>Session::DoWrite</code> → <code>WSASend</code> 안에 있었다. 그 16초 동안 Gateway로 보낼 큐는 445만 개에서 1,313만 개로 868만 개 늘었다. 멈춘 것이 아니라, 들어오는 양을 보내는 쪽이 따라가지 못한 것이다.</li>
-    <li>접속자 전원의 알림이 World → Gateway 서버 연결 하나로 모였다. 패킷 본문은 20~40바이트로 작은데, 패킷 하나를 보낼 때마다 스레드를 옮기고, 시스템 호출을 하고, 완료 알림을 받는 고정 비용이 붙었다. 이 고정 비용이 본문보다 훨씬 컸다.</li>
+    <li>접속자 전원의 알림이 World → Gateway 서버 연결 하나로 모였다. 패킷 패킷 데이터는 20~40바이트로 작은데, 패킷 하나를 보낼 때마다 스레드를 옮기고, 시스템 호출을 하고, 완료 알림을 받는 고정 비용이 붙었다. 이 고정 비용이 패킷 데이터보다 훨씬 컸다.</li>
     <li>보내는 패킷 수 자체도 많았다. Zone은 이동 입력 수 × 보는 사람 수만큼 패킷을 만들었다. 한 알림을 300~370명에게 보내서 초당 약 156만 개를 만들었고, Gateway가 넘기는 양은 초당 약 16만 개였다. 그래서 세션의 송신만 고쳐서는 부족했다.</li>
   </ul>
 </section>
@@ -277,7 +277,7 @@ context.zone.NotifyNear(context.player.GetUnitId(),
 
   <details>
     <summary>세션 송신 묶기만 따로 잰 시험 (봇 부하 아님)</summary>
-    <p class="note">조건: ff352d4 전후의 NetworkTests, 보내는 스레드 4개, 본문 4바이트 패킷 20만 개, 3회. 봇 부하가 아니라 보내기에 걸린 시간만 비교했다. PC·빌드 설정·대표값을 고른 방식은 기록에 없다.</p>
+    <p class="note">조건: ff352d4 전후의 NetworkTests, 보내는 스레드 4개, 패킷 데이터 4바이트 패킷 20만 개, 3회. 봇 부하가 아니라 보내기에 걸린 시간만 비교했다. PC·빌드 설정·대표값을 고른 방식은 기록에 없다.</p>
     <table>
       <tr><th>항목</th><th>이전</th><th>이후</th><th>배율 (이후 ÷ 이전)</th></tr>
       <tr><td>패킷 20만 개를 보내는 데 걸린 시간</td><td>1,720ms</td><td>150ms</td><td>×0.087 (약 11.47배 빠름)</td></tr>

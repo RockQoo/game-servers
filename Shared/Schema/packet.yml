@@ -37,6 +37,7 @@ enums:
       - 1005   # Z2CMailAddAck -- Z2CTaskResult 로 통합되어 폐기
       - 1006   # Z2CMailDelAck -- 같은 이유
       - 3001   # 옛 W2C 로그인 결과 -- 옛 클라이언트가 다른 뜻으로 읽지 않게
+      - 4003   # G2WRelay -- Gateway -> World 는 헤더의 패킷ID 그대로 + 앞 8바이트 세션ID 로 바뀌어 폐기
       - 7006   # Z2WBouncedClientPacket -- Z2WPlayerStream 에 합쳐져 폐기
     groups:
       - name: C2Z
@@ -152,13 +153,10 @@ enums:
         values:
           - name: G2WClientConnected
             value: 4001
-            doc: 클라이언트 accept 직후. G2WRelay 봉투 안에 실린다(본문 없음)
+            doc: 클라이언트 accept 직후. 앞 8바이트 세션ID 뒤 패킷 데이터 없음
           - name: G2WClientDisconnected
             value: 4002
-            doc: 클라이언트 접속 종료. G2WRelay 봉투 안에 실린다(본문 없음)
-          - name: G2WRelay
-            value: 4003
-            doc: RelayEnvelope + 안쪽 패킷(클라이언트 원본 또는 위 접속 알림)
+            doc: 클라이언트 접속 종료. 앞 8바이트 세션ID 뒤 패킷 데이터 없음
 
       - name: W2G
         doc: World -> Gateway

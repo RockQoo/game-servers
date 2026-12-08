@@ -210,7 +210,7 @@
     <line class="ln-a" x1="70" y1="88" x2="198" y2="88" marker-end="url(#aa)"/>
     <text class="tc" x="134" y="81" text-anchor="middle">C2ZAttack</text>
     <line class="ln-a" x1="200" y1="110" x2="338" y2="110" marker-end="url(#aa)"/>
-    <text class="tc" x="270" y="103" text-anchor="middle">G2WRelay[..]</text>
+    <text class="tc" x="270" y="103" text-anchor="middle">C2ZAttack + 세션ID</text>
     <line class="ln-a" x1="340" y1="132" x2="498" y2="132" marker-end="url(#aa)"/>
     <text class="tc" x="420" y="125" text-anchor="middle">W2ZPlayerStream[..]</text>
     <text class="tm" x="134" y="104" text-anchor="middle">{target=M, skill}</text>
@@ -404,13 +404,13 @@
   <p>모두 리틀 엔디안이고, 목록은 앞에 개수(uint16)가 붙는다. 칸 너비는 바이트 수에 비례한다. 경계 너머 전투로 새로 생긴 부분은 <span style="background:var(--good-bg);padding:0 4px;border-radius:3px">초록</span>이다.</p>
 
   <div class="pkt">
-    <div class="pkt-name">C2ZAttack <small>클라이언트 → 존. 본문 9바이트 + 패킷 헤더 6</small></div>
+    <div class="pkt-name">C2ZAttack <small>클라이언트 → 존. 패킷 데이터 9바이트 + 패킷 헤더 6</small></div>
     <div class="row">
       <div class="f h" style="flex:4"><b>헤더</b><span>6</span></div>
       <div class="f a" style="flex:8"><b>target</b><span>UnitId 8</span></div>
       <div class="f a" style="flex:1"><b>skill</b><span>1</span></div>
     </div>
-    <p class="note">Gateway는 이 패킷 앞에 세션ID와 원래 패킷 번호(10바이트)를 붙여 World로 보낸다. World는 거기에 플레이어ID(8바이트)를 더 붙여 Zone으로 보낸다. Zone은 이 플레이어ID로 그 사람의 스레드 큐(BASIC)를 고른다. 그래서 World → Zone 패킷은 헤더 6 + 앞에 붙은 18 + 본문 9 = 33바이트다. 중계 서버는 안쪽 9바이트를 해석하지 않는다. 다만 복사는 있다. 서버를 지날 때마다 앞부분을 새로 붙이면서 한 번(<code>WrapRelay</code>·<code>WrapPlayerStream</code>의 <code>WriteRaw</code>), 보낼 패킷을 만들 때(<code>BuildFrame</code>) 또 한 번 복사한다. 이 복사를 줄이는 일은 <a href="copy-cost.html">복사 비용 기록</a>에 남은 할 일로 있다.</p>
+    <p class="note">Gateway는 패킷ID를 그대로 두고 패킷 데이터 앞에 세션ID(8바이트)만 붙여 World로 보낸다. World는 세션ID·패킷ID 앞에 플레이어ID(8바이트)를 붙여 Zone으로 보낸다. Zone은 이 플레이어ID로 그 사람의 스레드 큐(BASIC)를 고른다. 그래서 World → Zone 패킷은 헤더 6 + 앞에 붙은 18 + 패킷 데이터 9 = 33바이트다. 중계 서버는 안쪽 9바이트를 해석하지 않는다. 다만 복사는 있다. 서버를 지날 때마다 앞부분을 새로 붙이면서 한 번(<code>PrependClientSession</code>·<code>WrapPlayerStream</code>), 보낼 패킷을 만들 때(<code>BuildFrame</code>) 또 한 번 복사한다. 이 복사를 줄이는 일은 <a href="copy-cost.html">복사 비용 기록</a>에 남은 할 일로 있다.</p>
   </div>
 
   <div class="pkt">
@@ -428,7 +428,7 @@
   </div>
 
   <div class="pkt">
-    <div class="pkt-name">Z2WGhostSync / W2ZGhostSync 조각 <small>머리 23 + 목록 개수 6 + 내용. 목록 상한 때문에 7.5KB 남짓(패킷 본문 상한 1MB)</small></div>
+    <div class="pkt-name">Z2WGhostSync / W2ZGhostSync 조각 <small>머리 23 + 목록 개수 6 + 내용. 목록 상한 때문에 7.5KB 남짓(패킷 데이터 상한 1MB)</small></div>
     <div class="row">
       <div class="f h" style="flex:4"><b>zoneId</b><span>4</span></div>
       <div class="f h" style="flex:2.4"><b>ch</b><span>2</span></div>

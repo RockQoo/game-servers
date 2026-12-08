@@ -18,7 +18,7 @@
 
 class LoginProcessor;
 
-// 수신이 두 단계다: ② OnRecvStream(owner = 링크 세션 id)이 봉투를 열어 주인을 정하고 ③ OnRecvFromClientStream
+// 수신이 두 단계다: ② OnRecvStream(owner = 링크 세션 id)이 앞 세션ID 로 주인을 정하고 ③ OnRecvFromClientStream
 // (owner = 로그인 전 clientSessionId / 뒤 playerId)으로 자기 자신에게 다시 넣는다(스레드를 바꾸려고).
 // 소켓 스레드에서 주인을 뽑지 않는 이유는 WorldMsg.h OnRecvStream(측정으로 정했다).
 // 핸들러는 전부 BASIC 레인에서 불리고, 꺼낸 PlayerInfo 내용은 레인 어피니티가 지킨다.
@@ -73,16 +73,15 @@ private:
         Core::SessionId clientSessionId{};
     };
 
-    // 표를 링크마다 나눈 이유: 어느 링크로 들어올 수 있는 패킷인지 드러나게(id 는 겹치지 않아 합쳐도 돌기는 한다).
-    void DispatchFromGateway(const PacketId packetId, const Core::Session::SPtr& gatewaySession,
-                             const std::span<const byte> payload);
     void DispatchFromZone(const PacketId packetId, const Core::Session::SPtr& zoneSession,
                           const std::span<const byte> payload);
 
     void RemoveZoneLink(const Core::SessionId zoneSessionId);
 
     // --- Gateway 링크 ---
-    void HandleFromClient(const Core::Session::SPtr& gatewaySession, const Common::G2WRelay& packet);
+    // Gateway 링크의 모든 패킷은 [패킷ID 그대로][세션ID 8바이트][패킷 데이터]라 표 대신 여기서 대역으로 가른다.
+    void HandleFromClient(const Core::Session::SPtr& gatewaySession, const PacketId packetId,
+                          const Core::SessionId clientSessionId, const std::span<const byte> data);
     void HandleClientConnected(const GatewayStreamContext& context, const Common::G2WClientConnected& packet);
     void HandleClientDisconnected(const GatewayStreamContext& context, const Common::G2WClientDisconnected& packet);
 
@@ -145,7 +144,6 @@ private:
 
     LoginProcessor& _loginProcessor;
 
-    Core::PacketDispatcher<PacketId, Core::Session::SPtr> _gatewayDispatcher;
     Core::PacketDispatcher<PacketId, Core::Session::SPtr> _zoneDispatcher;
 
     Core::PacketDispatcher<PacketId, GatewayStreamContext> _gatewayStreamDispatcher;

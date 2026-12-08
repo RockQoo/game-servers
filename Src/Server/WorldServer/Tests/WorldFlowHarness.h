@@ -415,11 +415,17 @@ namespace WorldFlow
         template <typename TPacket>
         void GatewaySendsFor(const Core::SessionId clientSessionId, const TPacket& packet)
         {
-            const auto payload = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(TPacket::kPacketId),
-                                                   Common::ToBytes(packet));
+            GatewaySendsRaw(_gateway, clientSessionId, TPacket::kPacketId, Common::ToBytes(packet));
+        }
+
+        // Gateway -> World 모양 그대로: 헤더 id 는 패킷ID, 앞 8바이트는 세션ID.
+        void GatewaySendsRaw(const Core::Session::SPtr& gateway, const Core::SessionId clientSessionId,
+                             const PacketId packetId, const std::span<const byte> data)
+        {
+            const auto payload = Common::PrependClientSession(clientSessionId, data);
             const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()),
-                                            .id = static_cast<uint16_t>(PacketId::G2WRelay)};
-            _gatewayHandler.OnPacket(_gateway, header, payload);
+                                            .id = std::to_underlying(packetId)};
+            _gatewayHandler.OnPacket(gateway, header, payload);
         }
 
         void ClientConnects(const Core::SessionId clientSessionId)

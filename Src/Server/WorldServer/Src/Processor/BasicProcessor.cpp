@@ -88,24 +88,23 @@ Core::OwnerId BasicProcessor::OwnerOf(const Core::SessionId clientSessionId) con
 // 게이트웨이가 1대면 이 단계는 BASIC 스레드 하나만 쓰지만, 소켓 스레드를 PlayerManager 잠금 뒤에 세우지 않으려고 여기서 한다.
 void BasicProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const std::shared_ptr<const RecvStreamBody>& body)
 {
-    const auto relay = body->packetId == PacketId::G2WRelay ? Common::UnwrapRelay(body->payload)
-                                                           : std::optional<Common::RelayView>{};
-    if (!relay)
+    const auto split = Common::SplitClientSession(body->payload);
+    if (!split)
     {
-        LOG.Warning(ELogCategory::Gateway, "봉투를 읽을 수 없는 패킷, 버림")
+        LOG.Warning(ELogCategory::Gateway, "앞 8바이트 세션ID 가 없는 패킷, 버림")
             .KV("PacketId", static_cast<uint16_t>(body->packetId))
             .KV("PayloadSize", body->payload.size());
         return;
     }
-    const auto clientSessionId = static_cast<Core::SessionId>(relay->envelope.clientSessionId);
-    const auto innerPacketId = static_cast<PacketId>(relay->envelope.innerPacketId);
+    const auto clientSessionId = static_cast<Core::SessionId>(split->clientSessionId);
+    const auto packetId = body->packetId;
 
     // 접속 목록은 이 링크 레인에서 고친다: 링크 종료(OnGatewayLinkClosed)가 같은 레인이라 이 뒤에 돈다.
-    if (innerPacketId == PacketId::G2WClientConnected || innerPacketId == PacketId::G2WClientDisconnected)
+    if (packetId == PacketId::G2WClientConnected || packetId == PacketId::G2WClientDisconnected)
     {
         const std::lock_guard lock(_gatewayClientsMutex);
         auto& clients = _gatewayClients[body->session ? body->session->Id() : Core::SessionId{}];
-        if (innerPacketId == PacketId::G2WClientConnected)
+        if (packetId == PacketId::G2WClientConnected)
         {
             clients.insert(clientSessionId);
             if (body->session)
@@ -168,7 +167,11 @@ void BasicProcessor::OnRecvZoneStream(const Core::OwnerId& /*owner*/, const std:
 // ── ③ 콘텐츠 ────────────────────────────────────────────────────────────────
 void BasicProcessor::OnRecvFromClientStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {
-    DispatchFromGateway(body.packetId, body.session, body.payload);
+    // OnRecvStream 이 앞 8바이트를 이미 확인했다.
+    if (const auto split = Common::SplitClientSession(body.payload))
+    {
+        HandleFromClient(body.session, body.packetId, static_cast<Core::SessionId>(split->clientSessionId), split->data);
+    }
 }
 
 void BasicProcessor::OnFromZoneStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
@@ -204,9 +207,8 @@ void BasicProcessor::OnGatewayLinkClosed(const Core::OwnerId& owner)
     for (const auto clientSessionId : clients)
     {
         RecvStreamBody body{};
-        body.packetId = PacketId::G2WRelay;
-        body.payload = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(PacketId::G2WClientDisconnected),
-                                         Common::ToBytes(Common::G2WClientDisconnected{}));
+        body.packetId = PacketId::G2WClientDisconnected;
+        body.payload = Common::PrependClientSession(clientSessionId, Common::ToBytes(Common::G2WClientDisconnected{}));
 
         Core::PushMsg<Core::EProducerType::Basic>(
             EWorldMsg::FromClientStream, GetProcessorId(), OwnerOf(clientSessionId), std::move(body));
@@ -219,7 +221,6 @@ void BasicProcessor::OnGatewayLinkClosed(const Core::OwnerId& owner)
 
 void BasicProcessor::RegisterPackets()
 {
-    _gatewayDispatcher.Register(this, &BasicProcessor::HandleFromClient);
     _gatewayStreamDispatcher.Register(this, &BasicProcessor::HandleClientConnected);
     _gatewayStreamDispatcher.Register(this, &BasicProcessor::HandleClientDisconnected);
 
@@ -230,12 +231,6 @@ void BasicProcessor::RegisterPackets()
     _zoneStreamDispatcher.Register(this, &BasicProcessor::HandleZoneTransfer);
     _zoneStreamDispatcher.Register(this, &BasicProcessor::HandleUnitOfWorkStream);
     _zoneStreamDispatcher.Register(this, &BasicProcessor::HandleLeaveZoneDone);
-}
-
-void BasicProcessor::DispatchFromGateway(const PacketId packetId, const Core::Session::SPtr& gatewaySession,
-                                        const std::span<const byte> payload)
-{
-    _gatewayDispatcher.Dispatch(packetId, gatewaySession, payload);
 }
 
 void BasicProcessor::DispatchFromZone(const PacketId packetId, const Core::Session::SPtr& zoneSession,
@@ -392,34 +387,29 @@ void BasicProcessor::HandleLeaveZoneDone(const ZoneStreamContext& context, const
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", context.playerId);
 }
 
-void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
-                                     const Common::G2WRelay& packet)
+void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession, const PacketId packetId,
+                                     const Core::SessionId clientSessionId, const std::span<const byte> data)
 {
-    const auto innerPacketId = static_cast<PacketId>(packet.envelope.innerPacketId);
-
     // G2W 대역은 Gateway 가 직접 실은 것이다(클라이언트가 실으면 Gateway 가 거른다).
-    if (Common::DirectionOf(innerPacketId) == Common::EPacketDirection::G2W)
+    if (Common::DirectionOf(packetId) == Common::EPacketDirection::G2W)
     {
         _gatewayStreamDispatcher.Dispatch(
-            innerPacketId,
-            GatewayStreamContext{
-                .gatewaySession = gatewaySession,
-                .clientSessionId = static_cast<Core::SessionId>(packet.envelope.clientSessionId),
-            },
-            packet.innerPayload);
+            packetId,
+            GatewayStreamContext{.gatewaySession = gatewaySession, .clientSessionId = clientSessionId},
+            data);
         return;
     }
 
     // Gateway 가 이미 걸렀지만 그 홉을 안 거친 경로(직접 접속 테스트 등)가 있어 여기서도 본다.
-    if (!Common::IsClientPacket(packet.envelope.innerPacketId))
+    if (!Common::IsClientPacket(std::to_underlying(packetId)))
     {
-        LOG.Warning(ELogCategory::Gateway, "봉투 안이 클라이언트가 보내는 대역이 아니다, 버림")
-            .KV("ClientSessionId", packet.envelope.clientSessionId)
-            .KV("InnerPacketId", packet.envelope.innerPacketId);
+        LOG.Warning(ELogCategory::Gateway, "클라이언트가 보내는 대역이 아닌 패킷, 버림")
+            .KV("ClientSessionId", clientSessionId)
+            .KV("PacketId", std::to_underlying(packetId));
         return;
     }
 
-    const auto client = _playerManager->Get(packet.envelope.clientSessionId);
+    const auto client = _playerManager->Get(clientSessionId);
 
     // 무패킷 시간 초과의 시각: 클라이언트 패킷은 무엇이든 여기를 지나므로 존 안에서 움직이는 사람은 ping 없이도 안 끊긴다.
     if (client)
@@ -428,16 +418,15 @@ void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
     }
 
     // ping 은 응답하지 않는다(왕복 시간은 존 안의 C2ZEcho 가 잰다).
-    if (innerPacketId == PacketId::C2WPing)
+    if (packetId == PacketId::C2WPing)
     {
         return;
     }
 
-    if (Common::DirectionOf(innerPacketId) == Common::EPacketDirection::C2W)
+    if (Common::DirectionOf(packetId) == Common::EPacketDirection::C2W)
     {
         // 메시지로 돌리지 않고 같은 레인에서 잇는다(돌리면 홉과 페이로드 복사가 하나씩 는다).
-        _loginProcessor.HandleClientPacket(gatewaySession, packet.envelope.clientSessionId, innerPacketId,
-                                           packet.innerPayload);
+        _loginProcessor.HandleClientPacket(gatewaySession, clientSessionId, packetId, data);
         return;
     }
 
@@ -450,8 +439,8 @@ void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
     if (!client->IsAuthenticated())
     {
         LOG.Warning(ELogCategory::Gateway, "로그인 전 게임 패킷, 버림")
-            .KV("ClientSessionId", packet.envelope.clientSessionId)
-            .KV("InnerPacketId", packet.envelope.innerPacketId);
+            .KV("ClientSessionId", clientSessionId)
+            .KV("PacketId", std::to_underlying(packetId));
         return;
     }
 
@@ -463,7 +452,7 @@ void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
 
     // 존의 BASIC 레인은 주인이 playerId 라 봉투를 다시 씌워 싣는다.
     Common::SendPlayerStream(zoneLink->zoneSession, PacketId::W2ZPlayerStream, client->GetPlayerId(),
-                             packet.envelope.clientSessionId, innerPacketId, packet.innerPayload);
+                             clientSessionId, packetId, data);
 }
 
 void BasicProcessor::HandleZoneRegister(const Core::Session::SPtr& zoneSession,

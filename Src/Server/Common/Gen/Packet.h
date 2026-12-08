@@ -88,12 +88,10 @@ namespace Common
 
         // ---- G2W (4000 ~ 4999) ----
         // Gateway -> World
-        // 클라이언트 accept 직후. G2WRelay 봉투 안에 실린다(본문 없음)
+        // 클라이언트 accept 직후. 앞 8바이트 세션ID 뒤 패킷 데이터 없음
         G2WClientConnected = 4001,
-        // 클라이언트 접속 종료. G2WRelay 봉투 안에 실린다(본문 없음)
+        // 클라이언트 접속 종료. 앞 8바이트 세션ID 뒤 패킷 데이터 없음
         G2WClientDisconnected = 4002,
-        // RelayEnvelope + 안쪽 패킷(클라이언트 원본 또는 위 접속 알림)
-        G2WRelay = 4003,
 
         // ---- W2G (5000 ~ 5999) ----
         // World -> Gateway
@@ -139,7 +137,7 @@ namespace Common
         // Gateway 하나에 갈 클라이언트행 원본 패킷 묶음(BROADCAST 레인이 비울 때마다). World 는 풀지 않고 그 Gateway 로 넘긴다(RelayEnvelope.h)
         Z2WClientBundle = 7009,
 
-        // 예약(쓰지 않는 값, 재사용 금지): 1005, 1006, 3001, 7006
+        // 예약(쓰지 않는 값, 재사용 금지): 1005, 1006, 3001, 4003, 7006
     };
 }
 

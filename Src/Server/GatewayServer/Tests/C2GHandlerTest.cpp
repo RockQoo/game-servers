@@ -116,17 +116,16 @@ namespace
             ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready);
         }
 
+        // World 로 간 패킷은 헤더 id 가 그대로고 앞 8바이트가 세션ID 다.
         [[nodiscard]] static uint16_t InnerIdOf(const TestSupport::SentFrame& frame, const Core::SessionId clientId = kClientId)
         {
-            EXPECT_EQ(frame.packetId, PacketId::G2WRelay);
-            const auto view = Common::UnwrapRelay(frame.payload);
+            const auto view = Common::SplitClientSession(frame.payload);
             EXPECT_TRUE(view.has_value());
-            if (!view)
+            if (view)
             {
-                return 0;
+                EXPECT_EQ(view->clientSessionId, clientId);
             }
-            EXPECT_EQ(view->envelope.clientSessionId, clientId);
-            return view->envelope.innerPacketId;
+            return std::to_underlying(frame.packetId);
         }
 
         void AdvanceClock(const std::chrono::milliseconds by) { _nowMs.fetch_add(by.count()); }
@@ -239,9 +238,9 @@ namespace
         const auto frames = _tap.Take(_world);
         ASSERT_EQ(frames.size(), 2u) << "앞의 허용 패킷 하나와 접속 종료 통지만 가야 한다";
         EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::C2ZMove));
-        const auto view = Common::UnwrapRelay(frames[0].payload);
+        const auto view = Common::SplitClientSession(frames[0].payload);
         ASSERT_TRUE(view.has_value());
-        EXPECT_TRUE(std::ranges::equal(view->innerPayload, std::vector<byte>{byte{1}}));
+        EXPECT_TRUE(std::ranges::equal(view->data, std::vector<byte>{byte{1}}));
         EXPECT_EQ(InnerIdOf(frames[1]), std::to_underlying(PacketId::G2WClientDisconnected));
     }
 
@@ -259,9 +258,9 @@ namespace
         const auto frames = _tap.Take(_world);
         ASSERT_EQ(frames.size(), 2u) << "앞 조각의 허용 패킷 하나와 접속 종료 통지만 가야 한다";
         EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::C2ZMove));
-        const auto view = Common::UnwrapRelay(frames[0].payload);
+        const auto view = Common::SplitClientSession(frames[0].payload);
         ASSERT_TRUE(view.has_value());
-        EXPECT_TRUE(std::ranges::equal(view->innerPayload, std::vector<byte>{byte{1}}));
+        EXPECT_TRUE(std::ranges::equal(view->data, std::vector<byte>{byte{1}}));
         EXPECT_EQ(InnerIdOf(frames[1]), std::to_underlying(PacketId::G2WClientDisconnected));
     }
 
@@ -278,13 +277,30 @@ namespace
         const auto frames = _tap.Take(_world);
         ASSERT_EQ(frames.size(), 4u);
         EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::C2ZMove));
-        const auto view = Common::UnwrapRelay(frames[0].payload);
+        const auto view = Common::SplitClientSession(frames[0].payload);
         ASSERT_TRUE(view.has_value());
-        EXPECT_TRUE(std::ranges::equal(view->innerPayload, body));
+        EXPECT_TRUE(std::ranges::equal(view->data, body));
         EXPECT_EQ(InnerIdOf(frames[1]), std::to_underlying(PacketId::C2WLogin));
         EXPECT_EQ(InnerIdOf(frames[2]), std::to_underlying(PacketId::C2ZChat));
         EXPECT_EQ(InnerIdOf(frames[3]), std::to_underlying(PacketId::C2ZAttack));
         EXPECT_NE(_sessions.Find(kClientId), nullptr);
+    }
+
+    // 모양 고정: [헤더: 크기·클라이언트가 보낸 패킷ID][세션ID u64 LE][패킷 데이터]. 감싸는 바깥 패킷ID·안쪽 패킷ID 칸이 없다.
+    TEST_F(C2GHandlerTest, RelayToWorldIsHeaderIdThenSessionIdThenData)
+    {
+        Receive(PacketId::C2ZMove, {byte{7}, byte{8}, byte{9}});
+
+        DrainWorker();
+        const auto frames = _tap.Take(_world);
+        ASSERT_EQ(frames.size(), 1u);
+        EXPECT_EQ(frames[0].packetId, PacketId::C2ZMove);
+
+        std::vector<byte> expected(sizeof(uint64_t));
+        const uint64_t id = kClientId;
+        std::memcpy(expected.data(), &id, sizeof(id));
+        expected.insert(expected.end(), {byte{7}, byte{8}, byte{9}});
+        EXPECT_EQ(frames[0].payload, expected);
     }
 
     // Gateway 는 소켓만 닫고 정리 경로를 따로 만들지 않는다: 평소 끊김 길로 World 에 접속 종료 통지가 간다.

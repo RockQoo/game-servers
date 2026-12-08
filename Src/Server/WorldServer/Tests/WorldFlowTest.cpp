@@ -465,11 +465,7 @@ namespace
         // World 는 C2Z 를 해석하지 않고 넘기므로 안쪽은 위치 바이트(x, y)만 맞춘다.
         Core::ByteWriter move;
         move << 10.0f << 10.0f;
-        const auto relay = Common::WrapRelay(kClient, static_cast<uint16_t>(PacketId::C2ZMove), move.TakeBuffer());
-        _gatewayHandler.OnPacket(_gateway,
-                                 Core::PacketHeader{.bodySize = static_cast<uint32_t>(relay.size()),
-                                                    .id = static_cast<uint16_t>(PacketId::G2WRelay)},
-                                 relay);
+        GatewaySendsRaw(_gateway, kClient, PacketId::C2ZMove, move.TakeBuffer());
         ASSERT_NO_FATAL_FAILURE(Pump());
 
         const auto toRestarted = TakeZoneStream(restarted)
@@ -664,7 +660,7 @@ namespace
         EXPECT_EQ(Player(kLaneClient), nullptr);
     }
 
-    // ── 7. G2WRelay 안쪽 대역 판정 ──────────────────────────────────────────────
+    // ── 7. Gateway 링크 패킷ID 대역 판정 ──────────────────────────────────────────────
     // Gateway 판정을 거치지 않은 경로(다른 Gateway 구현, 직접 접속)를 지키는 마지막 줄. 막는 것: 1~3999 를 전부 허용하던 판정이
     // Z2CMoveNotify·W2CLogin 을 존 1 로 재전송함. 끝의 C2ZMove 는 같은 길이 실제로 존까지 간다는 대조군이다.
     TEST_F(WorldFlowTest, RelayWhoseInnerIdIsNotAClientSendIdIsDroppedAtWorld)
@@ -676,11 +672,7 @@ namespace
         const auto dbRequests = DbRequests().size();
 
         const auto relayFromGateway = [this](const uint16_t innerId, const std::vector<byte>& innerPayload) {
-            const auto relay = Common::WrapRelay(kClient, innerId, innerPayload);
-            _gatewayHandler.OnPacket(_gateway,
-                                     Core::PacketHeader{.bodySize = static_cast<uint32_t>(relay.size()),
-                                                        .id = static_cast<uint16_t>(PacketId::G2WRelay)},
-                                     relay);
+            GatewaySendsRaw(_gateway, kClient, static_cast<PacketId>(innerId), innerPayload);
         };
 
         for (const auto id : {PacketId::Z2CMoveNotify, PacketId::W2CLogin, PacketId::W2ZEnterZone})

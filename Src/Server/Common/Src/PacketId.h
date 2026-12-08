@@ -30,7 +30,7 @@ namespace Common
         }
     }
 
-    // C2Z [1, 999]·C2W [2000, 2999] 만. 그 밖은 조작이거나 버그다(Gateway 는 끊고, World 는 G2WRelay 안쪽을 버린다).
+    // C2Z [1, 999]·C2W [2000, 2999] 만. 그 밖은 조작이거나 버그다(Gateway 는 끊고, World 는 버린다).
     // 0 은 DirectionOf 로는 C2Z 지만 대역이 1 부터라 뺀다.
     [[nodiscard]] constexpr bool IsClientPacket(const uint16_t rawId) noexcept
     {

@@ -52,9 +52,7 @@ namespace
     {
         const auto other = _tap.Make();
         ClientConnects(kClient);
-        const auto connect = Common::WrapRelay(kOtherClient, static_cast<uint16_t>(PacketId::G2WClientConnected), {});
-        _gatewayHandler.OnPacket(other, Core::PacketHeader{.bodySize = static_cast<uint32_t>(connect.size()),
-                                                           .id = static_cast<uint16_t>(PacketId::G2WRelay)}, connect);
+        GatewaySendsRaw(other, kOtherClient, PacketId::G2WClientConnected, {});
         ASSERT_NO_FATAL_FAILURE(Pump());
         (void)_tap.Take(_gateway);
         (void)_tap.Take(other);

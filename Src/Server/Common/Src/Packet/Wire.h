@@ -59,6 +59,13 @@ namespace Common
         session->SendPacket(TPacket::kPacketId, ToBytes(packet));
     }
 
+    // Gateway -> World(RelayEnvelope.h PrependClientSession).
+    template <typename TPacket>
+    void SendForClient(const Core::Session::SPtr& worldSession, const uint64_t clientSessionId, const TPacket& packet)
+    {
+        worldSession->SendPacket(TPacket::kPacketId, PrependClientSession(clientSessionId, ToBytes(packet)));
+    }
+
     template <typename TPacket>
     void SendRelay(const Core::Session::SPtr& session, const PacketId outerPacketId,
                    const uint64_t clientSessionId, const TPacket& packet)

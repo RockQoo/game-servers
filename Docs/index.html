@@ -447,27 +447,26 @@ const auto hp = owner.Get&lt;CombatComponent&gt;()-&gt;GetHpView();   // 잠금 
 
 <!-- ============================== 패킷 ============================== -->
 <section class="tab" id="packet">
-  <h2>패킷(Frame) = 헤더 6바이트 + 본문</h2>
+  <h2>패킷(Frame) = 헤더 6바이트 + 패킷 데이터</h2>
   <svg viewBox="0 0 960 120" role="img" aria-label="패킷 바이트">
     <rect class="k1" x="10" y="30" width="200" height="50"/><text x="110" y="60" font-size="13" text-anchor="middle">bodySize u32</text>
     <rect class="k2" x="210" y="30" width="120" height="50"/><text x="270" y="60" font-size="13" text-anchor="middle">id u16</text>
-    <rect class="b" x="330" y="30" width="620" height="50"/><text x="640" y="60" font-size="13" text-anchor="middle">본문: 필드를 적은 순서대로 이어 붙임. 문자열·목록은 앞에 길이 2바이트</text>
-    <text x="10" y="106" font-size="12" class="m">클라이언트가 보내는 본문은 64KB, 나머지는 1MB까지다. 받을 때 넘는 크기가 적혀 오면 바로 끊고, 보낼 때 넘으면 그 패킷을 버리고 Error 로그를 남긴다.</text>
+    <rect class="b" x="330" y="30" width="620" height="50"/><text x="640" y="60" font-size="13" text-anchor="middle">패킷 데이터: 필드를 적은 순서대로 이어 붙임. 문자열·목록은 앞에 길이 2바이트</text>
+    <text x="10" y="106" font-size="12" class="m">클라이언트가 보내는 패킷 데이터는 64KB, 나머지는 1MB까지다. 받을 때 넘는 크기가 적혀 오면 바로 끊고, 보낼 때 넘으면 그 패킷을 버리고 Error 로그를 남긴다.</text>
   </svg>
 
   <h2>서버 사이: 패킷 앞에 세션ID를 붙이고, 중계는 열어 보지 않는다</h2>
-  <p class="one">서버 사이의 연결 하나에는 여러 사람의 패킷이 섞여서 다닙니다. 그래서 보내는 서버가 원래 패킷 앞에 세션ID(와 원래 패킷 번호)를 붙입니다. 받는 서버는 이 앞부분만 읽고 담당 스레드 큐를 고르고, 원래 패킷은 열어 보지 않고 그대로 넘깁니다.</p>
+  <p class="one">서버 사이의 연결 하나에는 여러 사람의 패킷이 섞여서 다닙니다. 그래서 보내는 서버가 원래 패킷 앞에 세션ID를 붙입니다. 받는 서버는 이 앞부분만 읽고 담당 스레드 큐를 고르고, 원래 패킷은 열어 보지 않고 그대로 넘깁니다.</p>
   <svg viewBox="0 0 960 230" role="img" aria-label="서버 연결마다 앞에 붙는 번호">
-    <text x="10" y="26" font-size="13" font-weight="700">Gateway → World : 앞에 세션ID를 붙임 (G2WRelay)</text>
+    <text x="10" y="26" font-size="13" font-weight="700">Gateway → World : 헤더의 패킷ID는 클라이언트가 보낸 그대로, 앞에 세션ID만 붙임</text>
     <rect class="k1" x="10" y="38" width="220" height="40"/><text x="120" y="63" font-size="12.5" text-anchor="middle">clientSessionId u64</text>
-    <rect class="k2" x="230" y="38" width="130" height="40"/><text x="295" y="63" font-size="12.5" text-anchor="middle">원래 번호 u16</text>
-    <rect class="b" x="360" y="38" width="590" height="40"/><text x="655" y="63" font-size="12.5" text-anchor="middle">클라이언트가 보낸 본문 그대로 (앞에 10바이트)</text>
+    <rect class="b" x="230" y="38" width="720" height="40"/><text x="590" y="63" font-size="12.5" text-anchor="middle">클라이언트가 보낸 패킷 데이터 그대로 (앞에 8바이트)</text>
     <text x="10" y="112" font-size="13" font-weight="700">World ↔ Zone : 플레이어ID도 붙임 (PlayerStream)</text>
     <rect class="k3" x="10" y="124" width="160" height="40"/><text x="90" y="149" font-size="12.5" text-anchor="middle">playerId i64</text>
     <rect class="k1" x="170" y="124" width="200" height="40"/><text x="270" y="149" font-size="12.5" text-anchor="middle">clientSessionId u64</text>
-    <rect class="k2" x="370" y="124" width="120" height="40"/><text x="430" y="149" font-size="12.5" text-anchor="middle">원래 번호 u16</text>
-    <rect class="b" x="490" y="124" width="460" height="40"/><text x="720" y="149" font-size="12.5" text-anchor="middle">원래 패킷 본문 (앞에 18바이트)</text>
-    <text x="10" y="200" font-size="12" class="m">원래 패킷 본문에는 플레이어ID나 세션ID를 다시 넣지 않는다. 누구 것인지는 앞에 붙은 번호로 안다.</text>
+    <rect class="k2" x="370" y="124" width="120" height="40"/><text x="430" y="149" font-size="12.5" text-anchor="middle">패킷ID u16</text>
+    <rect class="b" x="490" y="124" width="460" height="40"/><text x="720" y="149" font-size="12.5" text-anchor="middle">패킷 데이터 (앞에 18바이트)</text>
+    <text x="10" y="200" font-size="12" class="m">패킷 데이터에는 플레이어ID나 세션ID를 다시 넣지 않는다. 누구 것인지는 앞에 붙은 번호로 안다.</text>
   </svg>
 
   <h2>시야 알림 ClientBundle: Gateway마다 하나로 묶기</h2>
@@ -475,7 +474,7 @@ const auto hp = owner.Get&lt;CombatComponent&gt;()-&gt;GetHpView();   // 잠금 
   <svg viewBox="0 0 960 120" role="img" aria-label="ClientBundle 바이트">
     <rect class="good" x="10" y="20" width="170" height="44"/><text x="95" y="47" font-size="12.5" text-anchor="middle">gatewayLinkId u64</text>
     <rect class="k2" x="180" y="20" width="110" height="44"/><text x="235" y="47" font-size="12.5" text-anchor="middle">count u32</text>
-    <rect class="b" x="290" y="20" width="390" height="44"/><text x="485" y="47" font-size="12.5" text-anchor="middle">기록: 세션ID u64 · 패킷 번호 u16 · 크기 u32 · 본문</text>
+    <rect class="b" x="290" y="20" width="390" height="44"/><text x="485" y="47" font-size="12.5" text-anchor="middle">기록: 세션ID u64 · 패킷ID u16 · 크기 u32 · 패킷 데이터</text>
     <rect class="b" x="680" y="20" width="160" height="44"/><text x="760" y="47" font-size="12.5" text-anchor="middle">기록 …</text>
     <rect class="b" x="840" y="20" width="110" height="44"/><text x="895" y="47" font-size="12.5" text-anchor="middle">기록 N</text>
     <text x="10" y="92" font-size="12" class="tg">↑ World는 여기만 읽고, 나머지는 그대로 그 Gateway로 넘긴다</text>
