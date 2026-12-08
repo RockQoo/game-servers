@@ -3,67 +3,282 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>사냥터 몰이 -- 반사 처치·처치 즉시 지급·몹 몰이 배치</title>
+<title>사냥터 몰이: 반사 처치와 처치 즉시 지급</title>
 <style>
-  :root {
-    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
-    --bad: #cf222e; --bad-bg: #ffebe9; --good: #1a7f37; --good-bg: #dafbe1; --accent: #0969da; --code: #eff2f5;
-  }
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
-      --bad: #ff7b72; --bad-bg: #3c1618; --good: #56d364; --good-bg: #12261e; --accent: #4493f8; --code: #1f242c;
-    }
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
-  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 26px; margin: 0 0 4px; }
-  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-  h3 { font-size: 16px; margin: 24px 0 8px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
-  nav ol { margin: 0; padding-left: 20px; }
-  a { color: var(--accent); }
-  .answer { background: var(--card); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
-  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
-  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-  th { background: var(--card); }
-  .good { color: var(--good); font-weight: 600; }
-  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 Consolas, monospace; }
-  pre { background: var(--code); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 Consolas, monospace; }
-  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 640px; }
-  .box { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
-  .box b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .box.ok { background: var(--good-bg); border-color: var(--good); }
-  .box.hot { background: var(--bad-bg); border-color: var(--bad); }
-  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.2; padding: 3px 0; }
-  .arrow::before { content: "▼"; display: block; font-size: 11px; }
-  .decision { border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px 12px; margin: 16px 0; }
-  .decision h3 { margin-top: 12px; }
-  .note { color: var(--muted); font-size: 13px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav .in { max-width:1000px; margin:0 auto; padding:0 20px; display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; color:var(--muted); font:inherit; font-weight:600; padding:12px 14px;
+               cursor:pointer; border-bottom:3px solid transparent; }
+  nav button:hover { color:var(--fg); }
+  nav button.on { color:var(--fg); border-bottom-color:var(--accent); }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  section.tab { display:none; } section.tab.on { display:block; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; background:var(--bg); }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .flow { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:10px 0; }
+  @media (max-width:760px) { .flow { grid-template-columns:1fr 1fr; } }
+  .flow div { border-radius:8px; padding:8px 10px; font-size:14px; }
+  .flow b { display:block; font-size:12px; color:var(--muted); }
+  .f1 { background:var(--badbg); } .f2 { background:var(--warnbg); } .f3 { background:var(--c1); } .f4 { background:var(--goodbg); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  .num s { color:var(--muted); } .num strong { color:var(--good); font-size:18px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .b { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .k2 { fill:var(--c2); stroke:var(--line); stroke-width:1.5; }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k4 { fill:var(--c4); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .ln { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  svg .lnb { stroke:var(--bad); stroke-width:1.6; fill:none; marker-end:url(#ab); }
+  svg .lng { stroke:var(--good); stroke-width:2.4; fill:none; marker-end:url(#ag); }
+  svg .dash { stroke:var(--muted); stroke-width:1.4; fill:none; stroke-dasharray:5 4; marker-end:url(#a); }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); } svg .ta { fill:var(--accent); }
+  img.shot { width:100%; border:1px solid var(--line); border-radius:8px; }
+  .note { color:var(--muted); font-size:13px; }
+  /* 접어 두기 안의 옛 기록용 */
+  .vflow { display:flex; flex-direction:column; align-items:stretch; max-width:640px; margin:8px 0; }
+  .box { border:1px solid var(--line); background:var(--card); border-radius:6px; padding:6px 10px; font-size:13px; }
+  .box b { display:block; font-size:12px; color:var(--muted); font-weight:600; }
+  .box.ok { background:var(--goodbg); border-color:var(--good); }
+  .box.hot { background:var(--badbg); border-color:var(--bad); }
+  .arrow { text-align:center; color:var(--muted); font-size:12px; line-height:1.2; padding:3px 0; }
+  .arrow::before { content:"▼"; display:block; font-size:11px; }
+  .decision { border:1px solid var(--line); border-radius:8px; padding:4px 16px 12px; margin:12px 0; }
+  .decision h3 { margin-top:12px; }
+  .answer { background:var(--card); border-left:4px solid var(--accent); border-radius:6px; padding:12px 16px; }
+  td.good { color:var(--good); font-weight:600; }
+  details > div.old { padding:4px 0 8px; }
 </style>
+
 </head>
 <body>
+<!-- 공용 화살표 머리 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e5534b"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2ea043"/></marker>
+  </defs>
+</svg>
+
+<header>
+  <a class="more" href="index.html#feature">← 기록 목록</a>
+  <h1>사냥터 몰이: 반사 처치와 처치 즉시 지급</h1>
+  <p class="lead">2026-12-06 · 코드 인용은 지금 HEAD 기준</p>
+</header>
+
 <main>
 
-<h1>사냥터 몰이 -- 반사 처치·처치 즉시 지급·몹 몰이 배치</h1>
-<p class="sub">2026-12-06 · 반사 기술을 켜고 몹 무리 한가운데 서 있으면, 나를 때린 몬스터는 죽고 골드·아이템은 줍지 않아도 내게 들어온다. 경험치·레벨은 다음 단계(<a href="levels.html">levels.html</a>)다. 고른 것마다 버린 쪽을 같이 적는다.</p>
+<!-- ① 무엇이 들어갔나 -->
+<section id="what">
+  <h2>① 무엇이 들어갔나</h2>
+  <p>사냥터 몰이는 서버에 부하를 거는 장치다. 몬스터를 한곳에 많이 모아 한꺼번에 잡게 해서, 서버가 그 부하를 버티는지와 어디가 먼저 병목이 되는지 보려고 만들었다. 세 가지로 되어 있다.</p>
+  <table>
+    <tr><th>무엇</th><th>하는 일</th></tr>
+    <tr><td>반사 처치</td><td>두 직업 모두 키 4에 넣은 기술이다. 켜면 15초 동안, 이 존의 몬스터가 나를 때리면 나는 피해를 받지 않고 때린 몬스터가 그 자리에서 죽는다. 다시 쓰려면 30초를 기다린다.</td></tr>
+    <tr><td>처치 즉시 지급</td><td>몬스터를 죽이면 떨어진 골드·아이템이 줍지 않아도 처치한 사람에게 바로 들어간다. 줍기와 같은 코드를 써서, DB 저장과 클라이언트 결과도 줍기와 똑같다.</td></tr>
+    <tr><td>몰이 배치</td><td>존 1의 월드 좌표 (40,360) 둘레에 코볼트 12마리와 고블린 암살자 12마리를 세웠다. 죽으면 1초 뒤 다시 선다.</td></tr>
+  </table>
+  <p>셋을 합치면, 반사를 켜고 무리 한가운데 서 있기만 해도 몬스터가 계속 다가와 죽고, 보상이 계속 들어온다. 사람이 손으로 하기 어려운 처치 수를 봇 몇 명으로 만들 수 있다.</p>
+</section>
 
-<nav><ol>
-<li><a href="#answer">30초 요약</a></li>
-<li><a href="#reflect">반사 처치</a></li>
-<li><a href="#grant">처치 즉시 지급</a></li>
-<li><a href="#spawn">몹 몰이 배치</a></li>
-<li><a href="#decisions">결정</a></li>
-<li><a href="#verify">확인</a></li>
-<li><a href="#scope">이번에 하지 않은 것</a></li>
-</ol></nav>
+<!-- ② 구조 그림 -->
+<section id="structure">
+  <h2>② 구조: 몬스터가 때린 뒤 보상이 DB에 들어가기까지</h2>
+  <p class="one">반사 판정과 몬스터 처치는 Zone의 틱 스레드 큐(TICK, 50ms마다 도는 갱신)가 한다. 보상은 처치한 사람의 요청 처리 스레드 큐(BASIC)에 넘겨서 넣는다. 지갑과 가방은 그 사람의 BASIC만 만지는 데이터라서, 다른 스레드가 직접 넣지 않는다.</p>
+  <svg viewBox="0 0 960 250" role="img" aria-label="반사 처치에서 즉시 지급까지의 구조">
+    <rect class="k4" x="10" y="30" width="170" height="90" rx="10"/>
+    <text x="95" y="56" font-size="13.5" text-anchor="middle" font-weight="700">몬스터 무리</text>
+    <text x="95" y="80" font-size="12" text-anchor="middle">다가와서 때림</text>
+    <text x="95" y="100" font-size="11" text-anchor="middle" class="m">기존 행동 트리 그대로</text>
+    <path class="ln" d="M180,75 L228,75"/>
 
-<h2 id="answer">1. 30초 요약</h2>
+    <rect class="k1" x="230" y="20" width="230" height="110" rx="10"/>
+    <text x="345" y="46" font-size="13.5" text-anchor="middle" font-weight="700">TICK · Resolve (HP 깎는 단계)</text>
+    <text x="345" y="70" font-size="12" text-anchor="middle">대상이 반사 켜짐 + 살아 있음</text>
+    <text x="345" y="90" font-size="12" text-anchor="middle">→ 피해 0, 때린 몬스터를 죽임</text>
+    <text x="345" y="112" font-size="11" text-anchor="middle" class="m">처치자 = 나</text>
+    <path class="ln" d="M460,75 L508,75"/>
+
+    <rect class="k1" x="510" y="20" width="200" height="110" rx="10"/>
+    <text x="610" y="46" font-size="13.5" text-anchor="middle" font-weight="700">TICK · 처치 처리</text>
+    <text x="610" y="70" font-size="12" text-anchor="middle">룻을 바닥에 떨어뜨림</text>
+    <text x="610" y="90" font-size="12" text-anchor="middle">처치자에게 룻 목록 전달</text>
+    <text x="610" y="112" font-size="11" text-anchor="middle" class="m">EZoneMsg::KillLoot</text>
+    <path class="ln" d="M710,75 L758,75"/>
+
+    <rect class="good" x="760" y="20" width="190" height="110" rx="10"/>
+    <text x="855" y="46" font-size="13.5" text-anchor="middle" font-weight="700">처치자의 BASIC</text>
+    <text x="855" y="70" font-size="12" text-anchor="middle">룻 하나씩 줍기와</text>
+    <text x="855" y="90" font-size="12" text-anchor="middle">같은 함수로 넣음</text>
+    <text x="855" y="112" font-size="11" text-anchor="middle" class="m">PlayerLoot::TakeLoot</text>
+
+    <path class="ln" d="M855,130 L855,168"/>
+    <rect class="k2" x="560" y="170" width="390" height="64" rx="10"/>
+    <text x="755" y="196" font-size="12.5" text-anchor="middle" font-weight="700">World 캐시 확인 → DB 트랜잭션 하나</text>
+    <text x="755" y="218" font-size="11.5" text-anchor="middle" class="m">클라이언트에는 Z2CTaskResult (요청 번호 0 = 서버가 먼저 한 일)</text>
+    <rect class="b" x="230" y="170" width="300" height="64" rx="10"/>
+    <text x="380" y="196" font-size="12" text-anchor="middle">못 넣은 룻(가방이 참 등)은</text>
+    <text x="380" y="218" font-size="12" text-anchor="middle">바닥에 남고 30초 뒤 치워진다</text>
+  </svg>
+</section>
+
+<!-- ③ 흐름 -->
+<section id="flow">
+  <h2>③ 흐름</h2>
+  <h3>반사를 켜고 맞을 때</h3>
+  <svg viewBox="0 0 960 290" role="img" aria-label="반사 처치 순서도">
+    <text x="110" y="24" font-size="13" text-anchor="middle" font-weight="700">클라이언트 (나)</text>
+    <text x="400" y="24" font-size="13" text-anchor="middle" font-weight="700">Zone BASIC</text>
+    <text x="640" y="24" font-size="13" text-anchor="middle" font-weight="700">Zone TICK</text>
+    <text x="870" y="24" font-size="13" text-anchor="middle" font-weight="700">주변 사람</text>
+    <line x1="110" y1="32" x2="110" y2="280" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="400" y1="32" x2="400" y2="280" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="640" y1="32" x2="640" y2="280" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="870" y1="32" x2="870" y2="280" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <path class="ln" d="M110,60 L398,60"/><text x="255" y="52" font-size="12" text-anchor="middle">① 키 4 (기술 7)</text>
+    <rect class="k1" x="320" y="72" width="160" height="40" rx="6"/>
+    <text x="400" y="89" font-size="11.5" text-anchor="middle">② 살아 있나·쿨다운</text>
+    <text x="400" y="105" font-size="11" text-anchor="middle" class="m">15초 켜짐 기록</text>
+    <path class="ln" d="M400,135 L868,135"/><text x="635" y="127" font-size="12" text-anchor="middle">③ 켜짐 알림 (EffectStart, 15초)</text>
+    <rect class="k4" x="560" y="155" width="160" height="40" rx="6"/>
+    <text x="640" y="172" font-size="11.5" text-anchor="middle">④ 몬스터 타격 도착</text>
+    <text x="640" y="188" font-size="11" text-anchor="middle" class="m">반사 켜짐 → 피해 0</text>
+    <path class="ln" d="M640,225 L868,225"/><text x="755" y="217" font-size="12" text-anchor="middle">⑤ 피해 0 알림 + 처치 알림</text>
+    <path class="ln" d="M640,260 L112,260"/><text x="375" y="252" font-size="12" text-anchor="middle">⑥ 보상 (Z2CTaskResult)</text>
+  </svg>
+  <p class="note">②의 확인과 켜기는 한 잠금 안에서 한다. 그래서 쓰러져 있는데 반사가 켜지는 일이 없다. 켜짐은 유닛의 전투 칸에 있어서, 존을 옮기면 새 존이 캐릭터를 새로 만들며 꺼진다. 끄는 알림은 따로 없고, 클라이언트는 ③의 15초로 이름표에 <code>[반사 12]</code>처럼 남은 초를 붙인다.</p>
+
+  <h3>반사하지 않는 타격</h3>
+  <table>
+    <tr><th>타격</th><th>반사</th><th>이유</th></tr>
+    <tr><td>이 존 몬스터의 기본 공격, 보스 광역 공격</td><td class="good">함</td><td>HP를 깎는 단계가 스레드 하나라서, 그 자리에서 공격한 몬스터의 HP도 깎을 수 있다</td></tr>
+    <tr><td>다른 플레이어의 공격(PvP)</td><td>안 함</td><td>반사 대상은 몬스터뿐이다. 플레이어끼리 반사하면 서로를 바로 죽이는 방법이 생긴다</td></tr>
+    <tr><td>옆 존에서 온 경계 너머 타격</td><td>안 함</td><td>공격자가 다른 Zone 프로세스에 있어서 여기서 죽일 수 없다</td></tr>
+    <tr><td>같은 틱에 먼저 맞은 타격으로 이미 쓰러진 뒤</td><td>안 함</td><td>살아 있는지와 반사 상태를 한 잠금으로 같이 본다</td></tr>
+  </table>
+
+  <h3>보상이 바닥에 남는 경우</h3>
+  <table>
+    <tr><th>경우</th><th>이유</th></tr>
+    <tr><td>설정이 off이거나, reflect인데 반사로 죽인 게 아님</td><td>설정 <code>loot.kill_grant</code>대로 거른다</td></tr>
+    <tr><td>처치자가 몬스터이거나, 이미 존을 떠났거나, 떠났다가 다시 들어온 새 접속</td><td>처치한 그 캐릭터 객체가 아니면 주지 않는다</td></tr>
+    <tr><td>옆 존에서 고스트를 때려 죽인 처치자</td><td>처치자의 지갑과 가방이 다른 Zone 프로세스에 있다. 경계 근처라면 걸어가서 주우면 된다</td></tr>
+    <tr><td>가방이 참, 존 이동 중, 쓰러져 있음</td><td>줍기와 같은 규칙이다. 못 넣은 룻만 바닥에 남는다</td></tr>
+    <tr><td>그 사이 다른 사람이 주움</td><td>룻 칸 잠금 안에서 확인해서, 한 명만 가져간다</td></tr>
+  </table>
+</section>
+
+<!-- ④ 핵심 구현 코드 -->
+<section id="code">
+  <h2>④ 핵심 구현 코드</h2>
+
+  <h3>1. HP를 깎기 전에 반사를 먼저 본다</h3>
+<pre>if (hit.route == PendingHit::ERoute::Local &amp;&amp; target-&gt;IsPlayer())
+{
+    if (const auto reflect = combat-&gt;RLock()-&gt;GetReflectView(now))
+    {
+        if (const auto attacker = _zone.Units().FindUnit(hit.attacker);
+            attacker &amp;&amp; attacker-&gt;GetType() == Unit::EType::Monster &amp;&amp; !attacker-&gt;IsDead())
+        {
+            ReflectKill(*target, *attacker, hit, reflect-&gt;skill, reflect-&gt;hp, now);
+            continue;
+        }
+    }
+}
+
+const auto result = combat-&gt;WLock()-&gt;TakeDamage(hit.damage, now);</pre>
+  <p class="note"><code>ZoneServer/Src/Zone/CombatResolver.cpp</code> 461행 <code>Resolve</code>. 왜: <code>GetReflectView</code>는 살아 있는지와 반사가 켜져 있는지를 한 잠금으로 읽는다. 따로 읽으면, 같은 틱에 앞선 타격으로 쓰러진 사람이 반사를 하는 일이 생긴다(재현 테스트 <code>FarmingTest.DeadReflectingPlayerDoesNotReflectALaterMonsterHitInTheSameResolve</code>).</p>
+
+  <h3>2. 룻 하나마다 작업 단위 하나로 넣는다</h3>
+<pre>for (const auto lootId : loots)
+{
+    const auto unit = zone.Units().FindUnit(lootId);
+    auto* const lootSlot = unit ? unit-&gt;Find&lt;LootComponent&gt;() : nullptr;
+    if (lootSlot == nullptr)
+    {
+        continue;
+    }
+    ZoneUnitOfWork unitOfWork(&amp;player);
+    if (unitOfWork.IsFrozen())
+    {
+        return;
+    }
+    // ...
+    (void)TakeLoot(player, zone, lootId, *lootSlot, unitOfWork);
+}</pre>
+  <p class="note"><code>ZoneServer/Src/Player/PlayerLoot.cpp</code> 60행 <code>GrantKillLoot</code>. 왜: 처음에는 몬스터 한 마리의 룻을 작업 단위 하나로 묶었다. 그러자 뒤 룻에서 예외가 나면 앞 룻의 골드까지 되돌리는데, 앞 룻은 이미 바닥에서 사라져 골드가 없어졌다(재현 테스트 <code>ZoneFlowKillLootTest.ExceptionOnALaterLootKeepsTheEarlierLootsGold</code>). 그래서 룻 하나 = 작업 단위 하나 = DB 트랜잭션 하나로 나눴다. <code>TakeLoot</code>는 손으로 주울 때 쓰는 함수와 같다.</p>
+</section>
+
+<!-- ⑤ 설정·데이터 -->
+<section id="config">
+  <h2>⑤ 설정·데이터</h2>
+  <table>
+    <tr><th>이름</th><th>값</th><th>어디</th><th>뜻</th></tr>
+    <tr><td><code>loot.kill_grant</code></td><td><code>all</code>(기본) · <code>reflect</code> · <code>off</code></td><td><code>zone.cfg</code></td><td>all은 모든 처치, reflect는 반사로 죽인 것만 바로 넣는다. off면 지금처럼 바닥에 떨어지기만 한다</td></tr>
+    <tr><td>기술 7 반사 처치</td><td>지속 15000ms, 쿨다운 30000ms</td><td><code>skills.csv</code></td><td>모양 <code>self</code>(대상·범위·피해 없이 효과만), 효과 <code>reflect_kill</code></td></tr>
+    <tr><td>몰이 줄 2개</td><td>12마리씩, 반지름 7·10, 부활 1초</td><td><code>spawns.csv</code></td><td>x·y를 적은 줄에 마리 수가 2 이상이면, 그 점 둘레 원 위에 고르게 세운다</td></tr>
+  </table>
+<pre># skills.csv
+id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms
+7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000
+
+# spawns.csv (x·y 는 존 왼쪽 아래 기준, 존 1 의 (40,160) = 월드 (40,360))
+zone,monster,count,x,y,radius,respawn_ms
+1,2,12,40,160,7,1000
+1,3,12,40,160,10,1000</pre>
+  <p class="note">15초 켜짐, 30초 쿨다운은 늘 켜 둘 수는 없고 몰이 한 번(약 10~15초)을 받아 낼 만큼으로 정했다. 클라이언트로 확인할 때는 <code>--goto=40,360 --reflect</code>로 띄우면 몰이 자리로 가서 반사를 저절로 켠다.</p>
+</section>
+
+<!-- ⑥ 접어 두기 -->
+<section id="more">
+  <h2>⑥ 접어 두기</h2>
+  <p class="note">아래는 만들 때(2026-12-06) 남긴 기록이다. 버린 선택지, 테스트, 전·후 봇 측정이 들어 있다.</p>
+
+  <details>
+    <summary>30초 요약</summary>
+    <div class="old">
 <div class="answer">두 직업 모두 키 4에 <b>반사 처치</b>(<code>skills.csv</code> 7)를 넣었습니다. 15초 동안 켜지고 쿨다운은 30초입니다. 켜져 있는 동안 <b>이 존의 몬스터</b>가 나를 때리면 그 타격은 0으로 막히고, 때린 몬스터는 그 자리에서 죽습니다. 처치자는 나입니다. 플레이어(PvP)와 경계 너머(Incoming) 타격은 반사하지 않습니다. 몬스터가 죽으면 룻은 지금처럼 떨어집니다. 다만 처치자가 이 존 플레이어면, TICK이 그 룻을 처치자의 BASIC 레인에 넘깁니다. BASIC 레인은 <b>줍기와 같은 함수</b>(<code>PlayerLoot::TakeLoot</code>)로 룻 하나마다 작업 단위 하나에 넣으므로, World 캐시 검증, DB 트랜잭션, 클라이언트 <code>Z2CTaskResult</code>가 모두 줍기와 같습니다. 가방이 차서 못 넣은 것은 바닥에 그대로 남습니다. 몹 무리는 <code>spawns.csv</code>에 <code>radius</code>·<code>respawn_ms</code> 열을 더해 존 1 월드 (40,360) 둘레에 코볼트 12마리와 고블린 암살자 12마리를 세웠습니다. 부활은 1초입니다.</div>
+    </div>
+  </details>
 
-<h2 id="reflect">2. 반사 처치</h2>
+  <details>
+    <summary>반사 처치</summary>
+    <div class="old">
 
 <h3>표 한 줄</h3>
 <pre>id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms
@@ -75,7 +290,7 @@
 </ul>
 
 <h3>흐름</h3>
-<div class="flow">
+<div class="vflow">
   <div class="box"><b>클라이언트 · 키 4</b><code>C2ZAttack{target = 0, skill = 7}</code></div>
   <div class="arrow">BASIC · CombatResolver::RequestSkill(Self 갈래)</div>
   <div class="box ok"><b>CombatComponent::TryBeginSelfEffect</b>생존·쿨다운 확인 → <code>_reflectUntil = max(지금 값, now + 15초)</code>. 확인과 켜기가 한 잠금 안(쓰러져 있으면 AttackerDead)</div>
@@ -97,9 +312,13 @@
 <tr><td>지속이 끝난 뒤</td><td>안 함</td><td><code>now &lt; _reflectUntil</code>일 때만 켜져 있다</td></tr>
 <tr><td>같은 틱의 앞선 타격(치명적 PvP 등)으로 이미 쓰러진 뒤</td><td>안 함</td><td>죽은 대상 타격이라 버린다(피해 0 통지·즉시 지급 제안도 없음). 생존과 반사 상태를 한 잠금으로 본다(리뷰 R1·C1-01)</td></tr>
 </table>
+    </div>
+  </details>
 
-<h2 id="grant">3. 처치 즉시 지급</h2>
-<div class="flow">
+  <details>
+    <summary>처치 즉시 지급</summary>
+    <div class="old">
+<div class="vflow">
   <div class="box"><b>Zone TICK · OnKilled</b><code>LootSpawner::Drop</code>이 룻 유닛을 바닥에 세우고 그 id들을 돌려준다(지금과 같음)</div>
   <div class="arrow">Zone::OfferKillLoot -- 설정·처치자·길 확인</div>
   <div class="box"><b>TickProcessor</b>틱 끝에 <code>EZoneMsg::KillLoot{playerId, 처치자 객체, loots}</code>를 처치자 BASIC 레인으로(<code>OwnerId = playerId</code>)</div>
@@ -124,8 +343,12 @@
 <pre># Src/Server/Config/zone.cfg
 loot.kill_grant = all      # all(기본) | reflect | off</pre>
 <p class="note">서버만 아는 동작이므로 데이터 표가 아니라 <code>zone.cfg</code>(<code>ZoneConfig</code>)에 두었습니다. 기동 로그 <code>KillLootGrant</code>와 <code>시전</code> 집계 줄의 <code>ReflectKills</code>·<code>KillLootOffered</code>로 확인합니다.</p>
+    </div>
+  </details>
 
-<h2 id="spawn">4. 몹 몰이 배치</h2>
+  <details>
+    <summary>몹 몰이 배치</summary>
+    <div class="old">
 <pre>zone,monster,count,x,y,radius,respawn_ms
 1,2,12,40,160,7,1000     # 코볼트(pack, 어그로 10) 12마리, 반지름 7
 1,3,12,40,160,10,1000    # 고블린 암살자(pack, 어그로 12) 12마리, 반지름 10</pre>
@@ -135,8 +358,12 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
 <li><code>respawn_ms</code>는 그 자리의 부활 시간입니다. 비우면 존 기본값(<code>MonsterSpawner</code>의 respawn)입니다. 몰이 자리는 1초로 두어 계속 몰려오게 했습니다.</li>
 <li>몬스터는 기존 BT 그대로입니다. 어그로 안에 들어온 플레이어에게 다가가 때립니다.</li>
 </ul>
+    </div>
+  </details>
 
-<h2 id="decisions">5. 결정</h2>
+  <details>
+    <summary>결정</summary>
+    <div class="old">
 
 <div class="decision">
 <h3>반사한 타격을 받는가</h3>
@@ -170,8 +397,12 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
 <p><b>고른 것:</b> <code>spawns.csv</code> 줄(원 둘레 + 자리별 부활). 이미 x·y 고정 줄이 있어 열 두 개만 더했고, 서버를 다시 띄우면 그대로 있다. 테스트는 표 읽기·검사로 끝난다.</p>
 <p><b>버린 것:</b> 채팅 명령(<code>/spawn</code>)·운영 패킷. 이 저장소에는 운영 명령 관례와 권한 검사가 없어 새로 만들어야 한다.</p>
 </div>
+    </div>
+  </details>
 
-<h2 id="verify">6. 확인</h2>
+  <details>
+    <summary>확인</summary>
+    <div class="old">
 <table>
 <tr><th>무엇</th><th>결과</th></tr>
 <tr><td>ZoneTests <code>FarmingTest</code>(13개)</td><td>켜짐·쿨다운, 넷째 칸·공격 패킷, 즉사·처치자 = 나, 한 틱에 여러 마리, 보스 광역, 지속 끝, PvP 제외, 경계 너머 제외, 일반 처치도 지급 목록, 설정·Local만, 같은 틱 앞선 타격으로 쓰러진 사람은 반사 안 함, 쓰러진 칸에서 켜기 거절, 켜진 채 쓰러지면 <code>GetReflectView</code>가 비어 있음(반사를 묻는 길은 이것 하나)</td></tr>
@@ -192,14 +423,22 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
 </table>
 지급분 스트림 수는 앞은 골드를 받은 처치 수(한 마리 = 하나), 뒤는 골드 + 아이템 지급 수(룻 하나 = 하나)로 셌다. 늘어난 양은 아이템이 떨어진 처치 수만큼(약 +27%)이고, 끊김·STALL은 그대로 0이다. 받은 바이트 차이(평균 +3.8%)는 같은 커밋 두 번 사이의 차이(2.4~6.7%)보다 작아 이 측정으로는 구분되지 않는다(<code>Z2CTaskResult</code> 하나는 수십 바이트). 서버 CPU 시간은 같은 커밋끼리도 두 배 가까이 흔들려 비교에서 뺐다.</td></tr>
 </table>
+    </div>
+  </details>
 
-<h2 id="scope">7. 이번에 하지 않은 것</h2>
+  <details>
+    <summary>이번에 하지 않은 것</summary>
+    <div class="old">
 <ul>
 <li>경험치·레벨(다음 단계, <a href="levels.html">levels.html</a>).</li>
 <li>반사 중 이펙트(빛·고리). 지금은 이름표 글자만 바꾼다(코드로 그린 그림 금지, 기존 배치 유지).</li>
 <li>경계 너머 처치자 지급, 반사 중 경계 너머 몬스터 타격 반사(지금 몬스터는 경계 너머를 때리지 않는다).</li>
 <li>즉시 지급 순간에 룻이 잠깐 보이는 것 없애기(위 "대가").</li>
 </ul>
+    </div>
+  </details>
+
+</section>
 
 </main>
 </body>

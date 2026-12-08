@@ -3,68 +3,265 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>직업 두 개(기사·마법사) -- 데이터·로그인·패킷</title>
+<title>직업 두 개: 기사와 마법사</title>
 <style>
-  :root {
-    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
-    --bad: #cf222e; --bad-bg: #ffebe9; --good: #1a7f37; --good-bg: #dafbe1; --accent: #0969da; --code: #eff2f5;
-  }
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
-      --bad: #ff7b72; --bad-bg: #3c1618; --good: #56d364; --good-bg: #12261e; --accent: #4493f8; --code: #1f242c;
-    }
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
-  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 26px; margin: 0 0 4px; }
-  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-  h3 { font-size: 16px; margin: 24px 0 8px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
-  nav ol { margin: 0; padding-left: 20px; }
-  a { color: var(--accent); }
-  .answer { background: var(--card); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
-  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
-  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-  th { background: var(--card); }
-  .good { color: var(--good); font-weight: 600; }
-  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 Consolas, monospace; }
-  pre { background: var(--code); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 Consolas, monospace; }
-  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 640px; }
-  .box { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
-  .box b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .box.ok { background: var(--good-bg); border-color: var(--good); }
-  .box.hot { background: var(--bad-bg); border-color: var(--bad); }
-  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.2; padding: 3px 0; }
-  .arrow::before { content: "▼"; display: block; font-size: 11px; }
-  .decision { border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px 12px; margin: 16px 0; }
-  .decision h3 { margin-top: 12px; }
-  .note { color: var(--muted); font-size: 13px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav .in { max-width:1000px; margin:0 auto; padding:0 20px; display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; color:var(--muted); font:inherit; font-weight:600; padding:12px 14px;
+               cursor:pointer; border-bottom:3px solid transparent; }
+  nav button:hover { color:var(--fg); }
+  nav button.on { color:var(--fg); border-bottom-color:var(--accent); }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  section.tab { display:none; } section.tab.on { display:block; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; background:var(--bg); }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .flow { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:10px 0; }
+  @media (max-width:760px) { .flow { grid-template-columns:1fr 1fr; } }
+  .flow div { border-radius:8px; padding:8px 10px; font-size:14px; }
+  .flow b { display:block; font-size:12px; color:var(--muted); }
+  .f1 { background:var(--badbg); } .f2 { background:var(--warnbg); } .f3 { background:var(--c1); } .f4 { background:var(--goodbg); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  .num s { color:var(--muted); } .num strong { color:var(--good); font-size:18px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .b { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .k2 { fill:var(--c2); stroke:var(--line); stroke-width:1.5; }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k4 { fill:var(--c4); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .ln { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  svg .lnb { stroke:var(--bad); stroke-width:1.6; fill:none; marker-end:url(#ab); }
+  svg .lng { stroke:var(--good); stroke-width:2.4; fill:none; marker-end:url(#ag); }
+  svg .dash { stroke:var(--muted); stroke-width:1.4; fill:none; stroke-dasharray:5 4; marker-end:url(#a); }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); } svg .ta { fill:var(--accent); }
+  img.shot { width:100%; border:1px solid var(--line); border-radius:8px; }
+  .note { color:var(--muted); font-size:13px; }
+  /* 접어 두기 안의 옛 기록용 */
+  .vflow { display:flex; flex-direction:column; align-items:stretch; max-width:640px; margin:8px 0; }
+  .box { border:1px solid var(--line); background:var(--card); border-radius:6px; padding:6px 10px; font-size:13px; }
+  .box b { display:block; font-size:12px; color:var(--muted); font-weight:600; }
+  .box.ok { background:var(--goodbg); border-color:var(--good); }
+  .box.hot { background:var(--badbg); border-color:var(--bad); }
+  .arrow { text-align:center; color:var(--muted); font-size:12px; line-height:1.2; padding:3px 0; }
+  .arrow::before { content:"▼"; display:block; font-size:11px; }
+  .decision { border:1px solid var(--line); border-radius:8px; padding:4px 16px 12px; margin:12px 0; }
+  .decision h3 { margin-top:12px; }
+  .answer { background:var(--card); border-left:4px solid var(--accent); border-radius:6px; padding:12px 16px; }
+  td.good { color:var(--good); font-weight:600; }
+  details > div.old { padding:4px 0 8px; }
 </style>
+
 </head>
 <body>
+<!-- 공용 화살표 머리 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e5534b"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2ea043"/></marker>
+  </defs>
+</svg>
+
+<header>
+  <a class="more" href="index.html#feature">← 기록 목록</a>
+  <h1>직업 두 개: 기사와 마법사</h1>
+  <p class="lead">2026-12-06 · 코드 인용은 지금 HEAD 기준</p>
+</header>
+
 <main>
 
-<h1>직업 두 개(기사·마법사) -- 데이터·로그인·패킷</h1>
-<p class="sub">2026-12-06 · 새 이름으로 로그인하면 직업을 고르고, 고른 직업이 DB·존·다른 사람 화면까지 이어지게 한 기록. 고른 것마다 버린 쪽을 같이 적는다.</p>
+<!-- ① 무엇이 들어갔나 -->
+<section id="what">
+  <h2>① 무엇이 들어갔나</h2>
+  <p>플레이어가 처음 들어올 때 직업을 고르게 했다. 직업은 기사와 마법사 둘이다. 기사는 HP가 150이고 붙어서 싸운다. 마법사는 HP가 90이고 멀리서 먼저 때린다.</p>
+  <p>새 이름으로 로그인하면 World가 "직업을 골라 달라"고 답하고, 클라이언트는 직업 선택 화면을 띄운다. 고른 직업은 DB에 저장되고, Zone에 들어갈 때 그 직업의 HP와 기술로 캐릭터가 만들어진다. 주변 사람 화면에도 그 직업 모델로 보인다. 이미 있는 이름은 선택 화면 없이 저장된 직업으로 바로 들어간다.</p>
+  <p>직업 수치는 <code>Shared/Data/classes.csv</code> 파일 하나에 있다. 서버, 클라이언트, 부하 봇이 모두 이 파일을 읽어서, 세 곳의 수치가 어긋날 일이 없다.</p>
+</section>
 
-<nav><ol>
-<li><a href="#answer">30초 요약</a></li>
-<li><a href="#flow">로그인 흐름</a></li>
-<li><a href="#data">데이터 표와 수치</a></li>
-<li><a href="#packet">패킷과 DB</a></li>
-<li><a href="#decisions">결정</a></li>
-<li><a href="#verify">확인</a></li>
-<li><a href="#scope">이번에 하지 않은 것</a></li>
-</ol></nav>
+<!-- ② 구조 그림 -->
+<section id="structure">
+  <h2>② 구조: 직업 값이 어디서 어디로 가나</h2>
+  <p class="one">직업 번호(1 기사, 2 마법사)는 로그인 때 정해져 DB에 들어간다. 그 뒤로는 DB → World → Zone → 주변 사람 순서로 같은 번호가 전달된다. 수치(HP, 기술)는 번호를 받은 쪽이 <code>classes.csv</code>에서 찾는다.</p>
+  <svg viewBox="0 0 960 300" role="img" aria-label="직업 번호가 DB, World, Zone, 주변 클라이언트로 전달되는 구조">
+    <rect class="k4" x="10" y="20" width="200" height="110" rx="10"/>
+    <text x="110" y="46" font-size="14" text-anchor="middle" font-weight="700">클라이언트</text>
+    <text x="110" y="70" font-size="12" text-anchor="middle">직업 선택 화면</text>
+    <text x="110" y="92" font-size="11.5" text-anchor="middle" class="m">C2WLogin 에 직업 1바이트</text>
+    <text x="110" y="112" font-size="11.5" text-anchor="middle" class="m">(처음엔 None)</text>
 
-<h2 id="answer">1. 30초 요약</h2>
+    <path class="ln" d="M210,75 L268,75"/>
+    <rect class="k2" x="270" y="20" width="200" height="110" rx="10"/>
+    <text x="370" y="46" font-size="14" text-anchor="middle" font-weight="700">World</text>
+    <text x="370" y="70" font-size="12" text-anchor="middle">LoginProcessor</text>
+    <text x="370" y="92" font-size="11.5" text-anchor="middle" class="m">새 이름 + 직업 없음 → 307</text>
+    <text x="370" y="112" font-size="11.5" text-anchor="middle" class="m">직업 값 검사는 공용 enum</text>
+
+    <path class="ln" d="M370,130 L370,178"/>
+    <rect class="b" x="270" y="180" width="200" height="90" rx="10"/>
+    <text x="370" y="206" font-size="14" text-anchor="middle" font-weight="700">DB</text>
+    <text x="370" y="230" font-size="12" text-anchor="middle">players.class_id</text>
+    <text x="370" y="252" font-size="11.5" text-anchor="middle" class="m">기존 계정은 기사(1)</text>
+
+    <path class="ln" d="M470,75 L548,75"/>
+    <text x="509" y="66" font-size="11" text-anchor="middle" class="m">W2ZEnterZone</text>
+    <rect class="k3" x="550" y="20" width="200" height="110" rx="10"/>
+    <text x="650" y="46" font-size="14" text-anchor="middle" font-weight="700">Zone</text>
+    <text x="650" y="70" font-size="12" text-anchor="middle">직업 줄로 Player 생성</text>
+    <text x="650" y="92" font-size="11.5" text-anchor="middle" class="m">최대 HP · 기술 1~4개</text>
+    <text x="650" y="112" font-size="11.5" text-anchor="middle" class="m">다른 기술 요청은 거절</text>
+
+    <path class="ln" d="M750,75 L798,75"/>
+    <rect class="good" x="800" y="20" width="150" height="110" rx="10"/>
+    <text x="875" y="46" font-size="14" text-anchor="middle" font-weight="700">주변 사람</text>
+    <text x="875" y="70" font-size="12" text-anchor="middle">출현 알림의</text>
+    <text x="875" y="90" font-size="12" text-anchor="middle">variant = 직업 번호</text>
+    <text x="875" y="112" font-size="11.5" text-anchor="middle" class="m">직업 모델로 그림</text>
+
+    <rect class="k1" x="550" y="180" width="400" height="90" rx="10"/>
+    <text x="750" y="206" font-size="14" text-anchor="middle" font-weight="700">Shared/Data/classes.csv (파일 하나)</text>
+    <text x="750" y="230" font-size="12" text-anchor="middle">서버 Data/ClassTable · 클라이언트·봇 Net/ClassTable.cs</text>
+    <text x="750" y="252" font-size="11.5" text-anchor="middle" class="m">World 는 이 파일을 읽지 않는다</text>
+    <path class="dash" d="M650,180 L650,132"/>
+  </svg>
+  <p class="note">World는 csv를 읽지 않는다. 그래서 직업 값이 맞는지는 서버끼리 같이 쓰는 enum(<code>Common::ECharacterClass</code>)으로만 본다. 출현 알림의 <code>variant</code>는 몬스터 종류와 룻 종류를 싣던 자리인데, 플레이어만 0이었다. 이 자리에 직업 번호를 실어서 패킷 모양을 바꾸지 않았다.</p>
+</section>
+
+<!-- ③ 흐름 -->
+<section id="flow">
+  <h2>③ 흐름: 새 이름으로 처음 로그인할 때</h2>
+  <svg viewBox="0 0 960 370" role="img" aria-label="새 이름 로그인 순서도: 307 응답 뒤 직업을 실어 다시 보낸다">
+    <text x="110" y="24" font-size="13" text-anchor="middle" font-weight="700">클라이언트</text>
+    <text x="420" y="24" font-size="13" text-anchor="middle" font-weight="700">World</text>
+    <text x="640" y="24" font-size="13" text-anchor="middle" font-weight="700">DB</text>
+    <text x="850" y="24" font-size="13" text-anchor="middle" font-weight="700">Zone</text>
+    <line x1="110" y1="32" x2="110" y2="360" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="420" y1="32" x2="420" y2="360" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="640" y1="32" x2="640" y2="360" stroke="#8c959f" stroke-dasharray="3 4"/>
+    <line x1="850" y1="32" x2="850" y2="360" stroke="#8c959f" stroke-dasharray="3 4"/>
+
+    <path class="ln" d="M110,60 L418,60"/><text x="265" y="52" font-size="12" text-anchor="middle">① C2WLogin (직업 None)</text>
+    <path class="ln" d="M420,90 L638,90"/><text x="530" y="82" font-size="11.5" text-anchor="middle">② 이름 찾기</text>
+    <path class="dash" d="M640,112 L422,112"/><text x="530" y="128" font-size="11" text-anchor="middle" class="m">없음 → 아무것도 만들지 않음</text>
+    <path class="lnb" d="M420,150 L112,150"/><text x="265" y="142" font-size="12" text-anchor="middle" class="tb">③ W2CLogin (307 직업을 골라 달라)</text>
+    <rect class="k4" x="20" y="164" width="180" height="34" rx="6"/><text x="110" y="186" font-size="12" text-anchor="middle">④ 직업 선택 화면</text>
+    <text x="265" y="186" font-size="11" text-anchor="middle" class="m">연결은 끊지 않음</text>
+    <path class="ln" d="M110,225 L418,225"/><text x="265" y="217" font-size="12" text-anchor="middle">⑤ C2WLogin (직업 마법사)</text>
+    <path class="ln" d="M420,255 L638,255"/><text x="530" y="247" font-size="11.5" text-anchor="middle">⑥ 계정 만들기 + 읽기</text>
+    <path class="dash" d="M640,277 L422,277"/><text x="530" y="293" font-size="11" text-anchor="middle" class="m">class_id = 2</text>
+    <path class="lng" d="M420,315 L112,315"/><text x="265" y="307" font-size="12" text-anchor="middle" class="tg">⑦ W2CLogin (성공, 직업)</text>
+    <path class="lng" d="M420,340 L848,340"/><text x="635" y="332" font-size="12" text-anchor="middle" class="tg">⑦ W2ZEnterZone (직업)</text>
+  </svg>
+  <p class="note">③에서 World는 로그인 실패 경로로 끝낸다. 실패 경로는 "로그인 처리 중" 표시를 내리므로, 같은 연결로 ⑤를 다시 보낼 수 있다. 이미 있는 이름은 ①에서 바로 ⑦로 간다. 이때 실어 보낸 직업은 무시한다(직업은 만든 뒤 바뀌지 않는다). 직업 값이 None·기사·마법사 셋 중 하나가 아니면 <code>LoginInvalidInput</code>으로 거절한다.</p>
+</section>
+
+<!-- ④ 핵심 구현 코드 -->
+<section id="code">
+  <h2>④ 핵심 구현 코드</h2>
+
+  <h3>1. 새 이름인데 직업이 없으면 계정을 만들지 않는다</h3>
+<pre>// 실패 경로로 닫아야 같은 연결이 직업을 붙여 다시 보낼 수 있다(loginInProgress 를 내린다).
+if (characterClass == Common::ECharacterClass::None)
+{
+    PostFailure(clientSessionId, EErrorCode::LoginClassRequired);
+    return;
+}
+
+CreatePlayer(clientSessionId, playerName, password, characterClass);</pre>
+  <p class="note"><code>WorldServer/Src/Processor/LoginProcessor.cpp</code> 166행. 왜: 직업 선택용 패킷을 따로 만들지 않고, 로그인 패킷에 직업 1바이트를 더했다. 로그인은 이미 "이름이 없으면 만든다"를 한 경로로 처리하고 있어서, 그 경로에 값 하나만 더하면 됐다. 대신 새 이름은 왕복이 한 번 더 든다.</p>
+
+  <h3>2. 직업이 고른 기술 밖의 번호는 거절한다</h3>
+<pre>const auto* const classSkill = context.player.GetClassSpec().FindSkill(packet.skill);
+std::optional&lt;Common::SkillSpec&gt; spec;
+if (classSkill != nullptr)
+{
+    spec = *classSkill;
+    spec-&gt;damage = context.player.Get&lt;LevelModel&gt;().Spec().ScaleDamage(classSkill-&gt;damage);
+}
+const auto result = spec
+    ? context.zone.Combat().RequestSkill(context.player, packet.target, *spec, Clock::now())
+    : std::unexpected(Common::EAttackReject::UnknownSkill);</pre>
+  <p class="note"><code>ZoneServer/Src/Unit/CombatComponent.cpp</code> 35행 <code>HandleAttack</code>. 왜: 직업마다 쓸 수 있는 기술이 정해져 있다. 클라이언트가 다른 직업의 기술 번호를 보내도 서버가 <code>UnknownSkill</code>로 거절한다. 피해에 레벨 배율을 곱하는 줄은 나중에 레벨이 들어오며 더해졌다(<a href="levels.html">경험치와 레벨</a>).</p>
+
+  <h3>3. 기존 계정은 기사로 채운다</h3>
+<pre>IF COL_LENGTH('dbo.players', 'class_id') IS NULL
+    ALTER TABLE dbo.players ADD class_id TINYINT NOT NULL
+        CONSTRAINT df_players_class DEFAULT (1)
+        CONSTRAINT ck_players_class CHECK (class_id IN (1, 2));
+GO</pre>
+  <p class="note"><code>Src/Server/Sql/players.sql</code> SP 정의 앞. 왜: 열이 없을 때만 더하므로 파일을 몇 번 다시 적용해도 된다. <code>NOT NULL DEFAULT (1)</code>이라 직업이 생기기 전 계정은 모두 기사가 된다(로컬 DB 31,178줄 확인).</p>
+</section>
+
+<!-- ⑤ 설정·데이터 -->
+<section id="config">
+  <h2>⑤ 설정·데이터</h2>
+<pre>id,key,name,model,hp,move_speed,skills
+1,knight,기사,knight,150,30,1|2|3|7
+2,mage,마법사,mage,90,27,4|5|6|7</pre>
+  <table>
+    <tr><th>열</th><th>뜻</th></tr>
+    <tr><td><code>id</code>·<code>key</code></td><td>직업 번호와 코드 이름. 코드(<code>Common::ECharacterClass</code>)와 다르거나 코드에 있는 직업 줄이 빠지면, 파일:줄과 함께 서버·클라이언트가 뜨지 않는다</td></tr>
+    <tr><td><code>name</code>·<code>model</code></td><td>화면 이름과 캐릭터 모델 파일. 클라이언트만 쓴다</td></tr>
+    <tr><td><code>hp</code></td><td>최대 HP(레벨 1 값). 직업이 생기기 전 플레이어는 100이었다</td></tr>
+    <tr><td><code>move_speed</code></td><td>이동 속도(30 이하). 서버는 이 속도로 이동 검사를 해서 더 빠른 이동을 거절한다</td></tr>
+    <tr><td><code>skills</code></td><td>쓸 수 있는 기술 번호 1~4개(<code>skills.csv</code>). 첫 번째가 기본 공격이고 키 1·2·3·4에 차례로 맞는다</td></tr>
+  </table>
+  <table>
+    <tr><th>직업</th><th>기술 (<code>skills.csv</code>)</th></tr>
+    <tr><td>기사</td><td>1 베기(바로 맞음), 2 휩쓸기(부채꼴, 시전 0.3초), 3 관통 찌르기(직선, 시전 0.5초), 7 반사 처치</td></tr>
+    <tr><td>마법사</td><td>4 마력탄(투사체), 5 화염 폭발(원, 시전 1초), 6 번개 창(직선, 시전 0.6초), 7 반사 처치</td></tr>
+  </table>
+  <p class="note">7 반사 처치는 두 직업이 같이 쓰는 사냥터 기술이다(<a href="farming.html">사냥터 몰이</a>). 처음 만들 때는 직업마다 기본 공격 하나뿐이었고, 기술 표(<code>skills.csv</code>)는 그다음 단계에서 들어왔다(<a href="combat-sync.html">기술</a>). 아래 접어 두기의 수치는 처음 만들 때 값이다.</p>
+</section>
+
+<!-- ⑥ 접어 두기 -->
+<section id="more">
+  <h2>⑥ 접어 두기</h2>
+  <p class="note">아래는 처음 만들 때(2026-12-06) 남긴 기록이다. 그때는 직업마다 기본 공격 하나였고, csv 열도 지금과 다르다.</p>
+
+  <details>
+    <summary>30초 요약</summary>
+    <div class="old">
 <div class="answer">직업은 기사(HP 150, 근거리)와 마법사(HP 90, 원거리) 둘입니다. 수치는 서버·클라이언트·부하 봇이 같이 읽는 <code>Shared/Data/classes.csv</code> 한 곳에 있습니다. 로그인은 처음에 직업 없이 보내고, 없는 이름이면 World가 계정을 만들지 않고 <code>LoginClassRequired</code>(307)로 답합니다. 클라이언트는 연결을 둔 채 직업 선택 화면을 띄우고, 고르면 같은 <code>C2WLogin</code>에 직업을 실어 다시 보냅니다. 직업은 <code>players.class_id</code>에 저장되고(기존 계정은 기사), 입장 패킷으로 Zone에, 출현 통지의 <code>variant</code>로 다른 사람에게 갑니다. 직업마다 기본 공격은 하나라 다른 기술은 서버가 <code>UnknownSkill</code>로 거절합니다.</div>
+    </div>
+  </details>
 
-<h2 id="flow">2. 로그인 흐름</h2>
-<div class="flow">
+  <details>
+    <summary>로그인 흐름</summary>
+    <div class="old">
+<div class="vflow">
   <div class="box"><b>클라이언트 · 로그인 화면</b><code>C2WLogin{name, password, characterClass = None}</code></div>
   <div class="arrow">Gateway 중계</div>
   <div class="box"><b>World · LoginProcessor</b><code>usp_players_select</code> → 줄 없음 + 직업 None</div>
@@ -80,8 +277,12 @@
   <div class="box ok"><b>Zone</b><code>classes.csv</code> 줄로 Player 생성(최대 HP·기본 공격), 출현 통지 <code>variant</code> = 직업 id</div>
 </div>
 <p>있는 이름은 지금과 같습니다: 첫 <code>C2WLogin</code>에서 바로 입장하고, 실어 보낸 직업은 무시합니다(직업은 만든 뒤 바뀌지 않음). 직업 값이 None·기사·마법사가 아니면 <code>LoginInvalidInput</code>입니다.</p>
+    </div>
+  </details>
 
-<h2 id="data">3. 데이터 표와 수치</h2>
+  <details>
+    <summary>데이터 표와 수치</summary>
+    <div class="old">
 <pre>id,key,name,model,hp,move_speed,attack,attack_range,attack_cooldown_ms,attack_damage
 1,knight,기사,knight,150,30,melee,5,600,20
 2,mage,마법사,mage,90,27,ranged,20,1000,15</pre>
@@ -92,8 +293,12 @@
 </table>
 <p class="note">몬스터 공격 피해는 6~8 수준이라 마법사도 혼자 사냥이 됩니다(클라이언트 순회 20초: 맞음 15·처치 1·사망 0). 이동 속도는 클라이언트·봇이 걷는 값이고, 서버는 같은 값으로 이동 예산을 쌓아 그보다 빠른 이동을 거절합니다(<code>Unit/MoveValidator</code>, <code>zone.cfg</code> <code>move.*</code>).</p>
 <p>읽는 곳은 셋이고 같은 검사를 합니다: 서버 <code>Data/ClassTable</code>(GameData Load), 클라이언트 <code>Net/ClassTable.cs</code>(GameData Load·PostLoad에서 모델 파일 확인), StressBot(같은 파일 링크). id·key는 코드(<code>Common::ECharacterClass</code>)와 맞아야 하고, 코드에 있는 직업 줄이 빠지면 파일:줄과 함께 기동을 멈춥니다. 범위는 HP 1~100000, 이동 1~30(<code>kMaxPlayerMoveSpeed</code>), 사거리 0.5~22(<code>kMaxPlayerAttackRange</code> = 시야 한 칸 25 - 고스트 여유 3: 판정 순간에는 경계 너머 대상을 사거리 + 여유 끝에서 맞혀도 공격자가 대상의 Near 안입니다. 자기 피격 통지는 이것에 기대지 않습니다 -- 통지 받는 사람은 통지 순간 위치로 고르므로 판정 뒤 물러난 공격자는 Near 밖일 수 있어, 때린 사람이 플레이어면 둘레와 상관없이 받는 사람 목록에 본인이 없으면 더합니다(한 통, <code>Zone::NotifyAttack</code>, 경계 너머는 공격자 존이 고스트 이벤트를 받을 때 같은 규칙). 단 그 사이 대상 고스트가 공격자 존에서 사라지면(대상이 띠를 떠남) 경계 너머 통지는 오지 않고, 판정 뒤 공격자가 대상 존이나 대상이 고스트로 보이는 옆 존으로 옮겨 갔으면 그 존이 본인에게 보내고, 통지 순간 존 이동 중이거나 그런 존 어디에도 없으면 본인 통지는 없습니다(타격은 들어갑니다)), 쿨다운 50~60000ms입니다. World는 csv를 읽지 않으므로 직업 값 검사는 공용 enum(<code>Common/Src/CharacterClass.h</code>)으로 합니다.</p>
+    </div>
+  </details>
 
-<h2 id="packet">4. 패킷과 DB</h2>
+  <details>
+    <summary>패킷과 DB</summary>
+    <div class="old">
 <table>
 <tr><th>패킷</th><th>바뀐 것</th></tr>
 <tr><td><code>C2WLogin</code></td><td>문자열 둘 뒤에 <code>characterClass</code>(1바이트). 새로 만들 때만 쓴다.</td></tr>
@@ -109,8 +314,12 @@
         CONSTRAINT ck_players_class CHECK (class_id IN (1, 2));
 GO</pre>
 <p><code>Src/Server/Sql/players.sql</code>의 SP 정의 앞에 있어 파일을 몇 번 다시 적용해도 됩니다. <code>NOT NULL DEFAULT</code>라 기존 계정은 모두 기사(1)가 됩니다(로컬 DB 31,178줄 확인). <code>usp_players_upsert</code>는 <code>@class_id</code>를 받아 새 줄에만 넣고, 있는 줄은 바꾸지 않습니다. <code>usp_players_load</code>는 ④ 집합으로 class_id를 돌려줍니다.</p>
+    </div>
+  </details>
 
-<h2 id="decisions">5. 결정</h2>
+  <details>
+    <summary>결정</summary>
+    <div class="old">
 <div class="decision">
 <h3>직업을 어떻게 받나 -- 로그인에 실어 다시 보내기</h3>
 <p><b>고름</b>: <code>C2WLogin</code>에 직업 1바이트, 없는 이름 + 직업 없음이면 307. <b>버림</b>: 캐릭터 생성 전용 패킷(<code>C2WCreate</code>). 전용 패킷은 생성 중 상태·중복 생성 경합을 따로 다뤄야 하는데, 로그인은 이미 "줄 없으면 만든다"를 한 길로 처리하고 있어 그 길에 값 하나만 더했습니다. 대가: 새 이름은 왕복이 한 번 더 듭니다.</p>
@@ -131,8 +340,12 @@ GO</pre>
 <h3>Zone이 모르는 직업을 받으면 -- 기사로 받고 오류 로그</h3>
 <p><b>고름</b>: 기본 직업 줄로 입장시키고 <code>LOG.Error</code>. <b>버림</b>: 입장 거절. World가 이미 enum으로 걸러 보내므로 실제로는 csv와 코드가 어긋난 배포 실수일 때만 생기고, 그때 접속 전체를 막기보다 들어가게 하는 쪽을 골랐습니다.</p>
 </div>
+    </div>
+  </details>
 
-<h2 id="verify">6. 확인</h2>
+  <details>
+    <summary>확인</summary>
+    <div class="old">
 <table>
 <tr><th>무엇</th><th>결과</th></tr>
 <tr><td>빌드</td><td><code>Server.slnx</code> Release x64 경고 0, 클라이언트·StressBot <code>dotnet build</code> 경고 0</td></tr>
@@ -141,13 +354,21 @@ GO</pre>
 <tr><td>부하 봇</td><td>20개 30초 통과: 로그인 20·입장 20·끊김 0, 직업 Knight 10 / Mage 10, DB class_id 1:10 / 2:10, 골드·아이템 합이 DB와 같음</td></tr>
 <tr><td>클라이언트</td><td>새 이름 → 직업 선택 화면 → 마법사로 입장(머리 위 <code>이름 [마법사] HP</code>, 마법사 모델). 같은 이름으로 다시 들어가면 선택 화면 없이 마법사로 바로 입장</td></tr>
 </table>
+    </div>
+  </details>
 
-<h2 id="scope">7. 이번에 하지 않은 것</h2>
+  <details>
+    <summary>이번에 하지 않은 것</summary>
+    <div class="old">
 <ul>
 <li>직업별 기술 여러 개(skills.csv), 레벨·성장.</li>
 <li>서버의 이동 속도 검사(지금은 클라이언트 값). → 2026-12-08 이동 검증(<code>MoveValidator</code>)으로 들어갔습니다.</li>
 <li>직업 변경, 계정 하나에 캐릭터 여러 개.</li>
 </ul>
+    </div>
+  </details>
+
+</section>
 
 </main>
 </body>

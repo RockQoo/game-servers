@@ -3,322 +3,251 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>시야 Near/Far -- 5x5를 보면서 받는 사람은 x0.57</title>
+<title>시야 Near/Far: 5x5 셀을 보면서 알림 받는 사람은 43% 줄이기</title>
 <style>
-  :root {
-    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
-    --bad: #cf222e; --bad-bg: #ffebe9; --good: #1a7f37; --good-bg: #dafbe1; --accent: #0969da; --code: #eff2f5;
-  }
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
-      --bad: #ff7b72; --bad-bg: #3c1618; --good: #56d364; --good-bg: #12261e; --accent: #4493f8; --code: #1f242c;
-    }
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
-  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 26px; margin: 0 0 4px; }
-  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-  h3 { font-size: 16px; margin: 24px 0 8px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
-  nav ol { margin: 0; padding-left: 20px; }
-  a { color: var(--accent); }
-  .answer { background: var(--card); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
-  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
-  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-  th { background: var(--card); }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .bad { color: var(--bad); font-weight: 600; }
-  .good { color: var(--good); font-weight: 600; }
-  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 Consolas, monospace; }
-  pre { background: var(--code); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 Consolas, monospace; }
-  pre code { background: none; padding: 0; }
-  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 760px) { .compare { grid-template-columns: 1fr; } }
-  .panel { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-  .panel.before { border-top: 4px solid var(--bad); }
-  .panel.after { border-top: 4px solid var(--good); }
-  .panel h3 { margin-top: 0; }
-  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
-  .box { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
-  .box b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .box.hot { background: var(--bad-bg); border-color: var(--bad); }
-  .box.ok { background: var(--good-bg); border-color: var(--good); }
-  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.2; padding: 3px 0; }
-  .arrow::before { content: "▼"; display: block; font-size: 11px; }
-  .bar { height: 14px; border-radius: 3px; background: var(--bad); }
-  .bar.good { background: var(--good); }
-  .barrow { display: grid; grid-template-columns: 150px 1fr 90px; gap: 10px; align-items: center; font-size: 13px; margin: 4px 0; }
-  .note { color: var(--muted); font-size: 13px; }
-  .cells { display: grid; grid-template-columns: repeat(5, 44px); grid-auto-rows: 44px; gap: 3px; margin: 4px 0; }
-  .cell { border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
-  .cell.near { background: var(--good-bg); border: 1px solid var(--good); }
-  .cell.far { background: var(--card); border: 1px dashed var(--accent); }
-  .cell.me { background: var(--good); color: var(--bg); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .b { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k4 { fill:var(--c4); stroke:var(--line); stroke-width:1.5; }
+  svg .off { fill:var(--bg); stroke:var(--line); stroke-width:1.2; stroke-dasharray:4 3; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .me { fill:var(--good); stroke:var(--good); stroke-width:1.5; }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); }
+  .note { color:var(--muted); font-size:13px; }
+  .goodt { color:var(--good); font-weight:600; }
 </style>
 </head>
 <body>
+
+<header>
+  <a class="more" href="index.html#feature">← 기록 목록</a>
+  <h1>시야 Near/Far: 5x5 셀을 보면서 알림 받는 사람은 43% 줄이기</h1>
+  <p class="lead">2026-12-04 · 커밋 <code>354ff40</code> · 비교 기준 <code>9e3a49b</code>(3x3 시야)</p>
+</header>
+
 <main>
 
-<h1>시야 Near/Far -- 5x5를 보면서 받는 사람은 x0.57</h1>
-<p class="sub">2026-12-04 · 커밋 <code>354ff40</code> · 시야를 3x3 칸에서 5x5 칸으로 넓히되, 바깥 테두리(Far)는 이동을 덜 자주 보내 비용을 줄인 기록</p>
+<!-- ① 이슈 -->
+<section id="issue">
+  <h2>① 이슈</h2>
+  <p class="one">시야가 3x3 셀이라, 자기 셀 가장자리에 서면 앞쪽으로 25밖에 보이지 않았다. 그래서 화면 안에 있어야 할 몬스터와 사람이 갑자기 나타나고 사라졌다. 시야를 5x5 셀로 넓히면 이 문제는 없어지지만, 이동 하나를 알려 줘야 하는 사람이 25.7명에서 60.6명으로 2.36배가 된다.</p>
+  <div class="nums">
+    <div class="num"><small>한쪽으로 보이는 거리 (3x3)</small>25~50</div>
+    <div class="num"><small>이동 하나를 받는 사람 (3x3)</small>25.7명</div>
+    <div class="num"><small>이동 하나를 받는 사람 (5x5 전부)</small>60.6명</div>
+  </div>
+  <p class="note">계산 조건: 존 한 변 200(셀 8×8), 플레이어 200명을 고르게 세웠을 때(시드 7) 유닛마다 받는 사람 수의 평균. 부하 봇이 아니라 ZoneTests <code>FanoutTargetsForNearAndFar</code>의 계산이다. 셀(Cell)은 시야 격자 한 칸으로, 한 변이 25다.</p>
+</section>
 
-<nav><ol>
-<li><a href="#answer">30초 요약</a>
-</li>
-<li><a href="#symptom">기존에 무엇이 문제였나</a>
-</li>
-<li><a href="#cause">원인</a>
-</li>
-<li><a href="#change">어떻게 고쳤나</a>
-</li>
-<li><a href="#result">무엇이 올라갔나(내려갔나)</a>
-</li>
-<li><a href="#remaining">대가와 남은 것</a>
-</li></ol>
-</nav>
-<h2 id="answer">1. 30초 요약</h2>
-<div class="answer">3x3 시야에서는 화면 안의 유닛이 갑자기 나타났습니다. 시야를 5x5로 넓히고, 안쪽 Near는 50ms마다, 바깥 Far는 4틱(200ms)마다 마지막 이동만 보냈습니다. 고른 분포의 대상 수 계산에서 5x5 전체를 매 틱 보내면 60.6명, Near/Far를 적용하면 34.4명입니다(×0.57). 기존 3x3의 25.7명보다는 늘었습니다(×1.34). 봇 500명·240초 부하에서는 셋 다 STALL 0으로 통과했고, 5x5 전체를 매 틱 보낼 때보다 World CPU가 ×0.44, Gateway CPU가 ×0.88이었습니다(2회 평균).</div>
-<h2 id="symptom">2. 기존에 무엇이 문제였나</h2>
-<p>존 한 변을 100에서 200으로 넓혔지만 시야 칸 크기는 25×25, 시야 범위는 3x3으로 유지했습니다. 자기 칸 가장자리에서는 앞쪽으로 25밖에 보이지 않았습니다. 카메라 안에 있어야 할 몬스터와 사람이 갑자기 나타나고 사라졌습니다.</p>
-<p>5x5로 넓히면 한쪽으로 보이는 거리가 25~50에서 50~75로 늘어납니다. 그러나 200명을 고르게 세운 대상 수 계산에서는 매 이동의 수신 대상이 25.7명에서 60.6명으로 늘어납니다(×2.36). 화면은 넓히면서 이동 통지 증가를 줄여야 했습니다.</p>
-<h2 id="cause">3. 원인</h2>
-<p>기존 UpdateAoi는 움직인 유닛의 3x3 Near에만 이동을 보냈습니다. 처음 시야를 채우는 SendFullView도 Near를 사용했습니다. 이 구조에서 범위만 넓히면 새로 보이는 모든 사람에게 같은 빈도로 통지가 나갑니다.</p>
-<p class="note"><code>354ff40^</code> · <code>Server/ZoneServer/Src/Zone/Zone.cpp</code> · 125행부터 발췌합니다.</p><pre><code>            // 이번 틱에 위치가 확정된 유닛은 지금 둘레(자기 포함)에 한 줄씩. 입력이 몇 번 왔든 틱마다 한 번이다.
-            if (moved)
-            {
-                const Common::UnitMove entry{unit.GetUnitId(), position};
-                aoi-&gt;ForEachNear(unit.GetUnitId(), [&amp;](const Unit&amp; observer)
-                {
-                    if (const auto session = receiverOf(observer))
-                    {
-                        batches[*session].moves.push_back(entry);
-                    }
-                });
-            }
-        });
-    }
-// ...</code></pre><h2 id="change">4. 어떻게 고쳤나</h2>
-<div class="compare">
-<div class="panel before">
-<h3>이전 구조</h3>
-<div class="flow">
-<div class="box">보임: 3x3</div>
-<div class="arrow">같은 범위</div>
-<div class="box hot">이동·공격·피격을 모두 매 틱 대상에 전달합니다</div>
-</div>
-</div>
-<div class="panel after">
-<h3>개선 구조</h3>
-<div class="flow">
-<div class="box ok">보임: 5x5 / 안쪽 3x3은 Near</div>
-<div class="arrow">거리별로 구분합니다</div>
-<div class="box ok">Near: 50ms 이동·공격·피격</div>
-<div class="arrow">바깥 Far 테두리</div>
-<div class="box">Far: 200ms 마지막 이동·죽음·부활</div>
-</div>
-</div>
-</div>
-<p>멀리 있는 유닛은 존재와 대략적인 움직임을 보여 줍니다. 가까이 오면 전투에 필요한 자세한 상태를 다시 맞춥니다. Far에서 Near로 진입하면 <code>MoveResult::promoted</code>에 담고 출현 통지를 다시 보내 HP 등을 갱신합니다. Near에서 Far로 나갈 때는 사라짐 통지가 필요하지 않습니다.</p>
-<p class="note"><code>현재 코드</code> · <code>Src/Server/ZoneServer/Src/Zone/Zone.cpp</code></p><pre><code>            if (moved || farMoved)
-            {
-                const Common::UnitMove entry{unit.GetUnitId(), position};
-                aoi-&gt;ForEachVisible(unit.GetUnitId(), [&amp;](const Unit&amp; observer, const AoiGrid::ERange range)
-                {
-                    if (!(range == AoiGrid::ERange::Near ? moved : farMoved))
-                    {
-                        return;
-                    }
-                    if (const auto session = receiverOf(observer))
-                    {
-                        batches[*session].moves.push_back(entry);
-                    }
-                });
-            }
-        };
-// ...</code></pre><p><code>TakeMovedForFar()</code>는 지난 Far 전송 뒤 이동 여부를 유지합니다. Far 전송 틱에는 그 사이 마지막 확정 위치만 보냅니다. 현재 발췌는 고스트에도 같은 규칙을 적용하는 공통 경로입니다.</p>
-<div class="compare">
-<div class="panel before">
-<h3>이전: 안쪽만 보입니다</h3>
-<div class="cells">
-      <div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-      <div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell near">
-</div>
-<div class="cell near">
-</div>
-<div class="cell near">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-      <div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell near">
-</div>
-<div class="cell me">나</div>
-<div class="cell near">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-      <div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell near">
-</div>
-<div class="cell near">
-</div>
-<div class="cell near">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-      <div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-<div class="cell far" style="opacity:0.35">
-</div>
-    </div>
-    <p class="note">흐린 바깥 칸은 서버 시야 밖입니다.</p>
-</div>
-<div class="panel after">
-<h3>개선: 바깥도 덜 자주 받습니다</h3>
-<div class="cells">
-      <div class="cell far">
-</div>
-<div class="cell far">
-</div>
-<div class="cell far">
-</div>
-<div class="cell far">
-</div>
-<div class="cell far">
-</div>
-      <div class="cell far">
-</div>
-<div class="cell near">
-</div>
-<div class="cell near">
-</div>
-<div class="cell near">
-</div>
-<div class="cell far">
-</div>
-      <div class="cell far">
-</div>
-<div class="cell near">
-</div>
-<div class="cell me">나</div>
-<div class="cell near">
-</div>
-<div class="cell far">
-</div>
-      <div class="cell far">
-</div>
-<div class="cell near">
-</div>
-<div class="cell near">
-</div>
-<div class="cell near">
-</div>
-<div class="cell far">
-</div>
-      <div class="cell far">
-</div>
-<div class="cell far">
-</div>
-<div class="cell far">
-</div>
-<div class="cell far">
-</div>
-<div class="cell far">
-</div>
-    </div>
-    <p class="note">초록은 Near, 테두리는 Far입니다. 출현·사라짐은 전체 5x5 경계에서 판정합니다.</p>
-</div>
-</div>
-<table>
-<tr><th>대안</th><th>선택과 이유</th>
-</tr>
-<tr><td>5x5 전체를 매 틱 전송</td><td>채택하지 않았습니다. 대상 수가 기존 3x3의 ×2.36입니다.</td>
-</tr>
-<tr><td>칸을 40×40으로 확대</td><td>채택하지 않았습니다. 칸 넓이 증가(×2.56)만큼 대상도 늘어나는 문제가 있습니다.</td>
-</tr>
-<tr><td>Near/Far로 빈도와 통지 종류 구분</td><td>채택했습니다. 보이는 범위를 확보하며 Far의 이동·전투 통지를 줄입니다.</td>
-</tr>
-</table>
-<h2 id="result">5. 무엇이 올라갔나(내려갔나)</h2>
-<p class="note">조건: 354ff40의 ZoneTests, FanoutTargetsForNearAndFar입니다. 200×200 존(8×8칸)에 200명을 고르게 배치합니다(시드 7). 부하 봇 실행이 아니라 각 유닛의 Near·Far 대상 수 평균입니다. Far는 4틱마다 보내므로 틱당 1/4로 계산합니다. 측정 시간·반복 횟수·PC는 기존 기록에 없습니다.</p>
-<table>
-<tr><th>항목</th><th>이전</th><th>이후</th><th>배율 (이후 ÷ 이전)</th>
-</tr>
-<tr><td>같은 5x5의 이동 수신 대상 환산</td><td>전체 매 틱: 60.6명</td><td>Near/Far: 34.4명</td><td>×0.57</td>
-</tr>
-<tr><td>실제 이전 3x3과 비교</td><td>25.7명</td><td>34.4명</td><td>×1.34</td>
-</tr>
-<tr><td>한쪽 가시 거리</td><td>25~50</td><td>50~75</td><td>위치에 따라 달라 계산하지 않습니다</td>
-</tr>
-<tr><td>부하 봇 500명 World CPU(아래 표)</td><td>5x5 전체 매 틱: 74.4초</td><td>Near/Far: 33.0초</td><td>×0.44</td>
-</tr>
-</table>
-<div class="barrow"><span>5x5 전체 매 틱</span>
-<div class="bar" style="width:100%">
-</div><span>60.6명</span>
-</div>
-<div class="barrow"><span>Near/Far</span>
-<div class="bar good" style="width:56.8%">
-</div><span>34.4명</span>
-</div>
-<p>막대는 대상 수 환산이며 실제 패킷 수나 CPU 감소율이 아닙니다. 5x5 전체 매 틱은 비교용 기준이고, 개선 전 제품은 3x3이었습니다.</p>
-<h3>부하 봇 500명으로 잰 결과</h3>
-<p class="note">조건: 2026-12-04 04:07~04:32, <code>Tools/StressBot/bench.ps1</code>, 봇 500명·240초, Release, 한 PC(Ryzen 7 9800X3D, 논리 16), 존 4개·Zone 프로세스 2개·World·Gateway. 커밋마다 worktree를 빌드해 서버·봇·설정을 그 커밋 것으로 돌렸습니다. 순서는 A → B → C → A → B → C(2회). 서버를 실행마다 새로 띄우고, 봇이 끝난 직후 같은 시점에 프로세스 CPU 시간을 쟀습니다. A = 9e3a49b(3x3 Near만), B = 354ff40 <code>far_move_ticks=4</code>(지금 설정), C = 354ff40 <code>far_move_ticks=1</code>(5x5 전체 매 틱).</p>
-<table>
-<tr><th>항목 (1회 / 2회 → 평균)</th><th>A 3x3</th><th>B Near/Far</th><th>C 5x5 매 틱</th><th>B ÷ C</th><th>B ÷ A</th>
-</tr>
-<tr><td>판정 · STALL</td><td>통과 · 0 / 0</td><td>통과 · 0 / 0</td><td>통과 · 0 / 0</td><td>-</td><td>-</td>
-</tr>
-<tr><td>World CPU(초)</td><td>24.6 / 24.2 → 24.4</td><td>37.8 / 28.2 → 33.0</td><td>77.2 / 71.6 → 74.4</td><td>×0.44</td><td>×1.35</td>
-</tr>
-<tr><td>Gateway CPU(초)</td><td>37.5 / 41.2 → 39.4</td><td>67.5 / 49.5 → 58.5</td><td>65.6 / 66.9 → 66.3</td><td>×0.88</td><td>×1.48</td>
-</tr>
-<tr><td>Zone CPU 합(초, 프로세스 2개)</td><td>28.4 / 27.4 → 27.9</td><td>17.5 / 34.4 → 26.0</td><td>41.5 / 33.3 → 37.4</td><td>×0.70</td><td>×0.93</td>
-</tr>
-<tr><td>봇이 받은 패킷(백만)</td><td>4.650 / 4.622 → 4.636</td><td>5.357 / 5.361 → 5.359</td><td>5.381 / 5.307 → 5.344</td><td>×1.00</td><td>×1.16</td>
-</tr>
-<tr><td>처치 수</td><td>1697 / 1691</td><td>1712 / 1720</td><td>1728 / 1734</td><td>-</td><td>-</td>
-</tr>
-</table>
-<div class="barrow"><span>World CPU · C 5x5 매 틱</span>
-<div class="bar" style="width:100%">
-</div><span>74.4초</span>
-</div>
-<div class="barrow"><span>World CPU · B Near/Far</span>
-<div class="bar good" style="width:44.4%">
-</div><span>33.0초</span>
-</div>
-<div class="barrow"><span>World CPU · A 3x3</span>
-<div class="bar" style="width:32.8%">
-</div><span>24.4초</span>
-</div>
-<p>World는 클라이언트로 가는 통지를 Gateway로 넘기는 중계라서, 받는 사람이 늘면 가장 먼저 늘어납니다. Far를 4틱마다 보내면 5x5를 매 틱 보낼 때의 절반 아래로 내려가고, 3x3보다는 ×1.35 늘어 대상 수 환산(×1.34)과 거의 같습니다. 봇이 받은 패킷 수가 B와 C에서 같은 것은 이동 통지가 받는 사람마다 틱당 한 통(목록)이라 통 수는 그대로이고 목록 길이만 달라지기 때문입니다(바이트는 재지 않았습니다).</p>
-<p>2회뿐이라 흔들림이 큽니다. B의 Gateway(67.5 / 49.5)와 Zone(17.5 / 34.4)은 두 실행 차이가 평균의 30%를 넘습니다. 차이가 두 실행 모두에서 같은 방향인 World CPU(C가 B의 2배 이상)만 결론으로 씁니다.</p>
-<h2 id="remaining">6. 대가와 남은 것</h2>
-<p>Far의 이동 위치는 200ms마다 갱신하며 일반 공격·피격 통지를 받지 않습니다. 클라이언트는 수신 간격에 맞춰 보간 시간을 0.1~0.3초로 조절합니다. Near는 0.1초, Far는 0.2초로 따라갑니다. Far에서 Near로 올 때 상태를 다시 보내는 처리도 필요합니다.</p>
-<p>봇 500명 부하는 위 표처럼 2회씩 쟀습니다. 송신 바이트와 반복 횟수를 늘린 측정, 봇을 늘려 한계 인원을 찾는 것은 남았습니다.</p>
+<!-- ② 문제 지점 -->
+<section id="where">
+  <h2>② 문제 지점</h2>
+  <p class="one">틱(50ms마다 도는 갱신) 끝의 <code>Zone::UpdateAoi</code>가 움직인 유닛의 위치를 주변 3x3 셀 안 사람에게만 보냈다. 처음 들어올 때 시야를 채우는 <code>SendFullView</code>도 3x3만 썼다. 그래서 3x3 바깥의 유닛은 서버가 알려 주지 않아 화면에 없었다.</p>
+  <svg viewBox="0 0 960 230" role="img" aria-label="3x3 시야와 보이지 않는 바깥 셀">
+    <g transform="translate(40,10)">
+      <rect class="off" x="0" y="0" width="40" height="40"/><rect class="off" x="42" y="0" width="40" height="40"/><rect class="off" x="84" y="0" width="40" height="40"/><rect class="off" x="126" y="0" width="40" height="40"/><rect class="off" x="168" y="0" width="40" height="40"/>
+      <rect class="off" x="0" y="42" width="40" height="40"/><rect class="k3" x="42" y="42" width="40" height="40"/><rect class="k3" x="84" y="42" width="40" height="40"/><rect class="k3" x="126" y="42" width="40" height="40"/><rect class="off" x="168" y="42" width="40" height="40"/>
+      <rect class="off" x="0" y="84" width="40" height="40"/><rect class="k3" x="42" y="84" width="40" height="40"/><rect class="me" x="84" y="84" width="40" height="40"/><rect class="k3" x="126" y="84" width="40" height="40"/><rect class="off" x="168" y="84" width="40" height="40"/>
+      <rect class="off" x="0" y="126" width="40" height="40"/><rect class="k3" x="42" y="126" width="40" height="40"/><rect class="k3" x="84" y="126" width="40" height="40"/><rect class="k3" x="126" y="126" width="40" height="40"/><rect class="off" x="168" y="126" width="40" height="40"/>
+      <rect class="off" x="0" y="168" width="40" height="40"/><rect class="off" x="42" y="168" width="40" height="40"/><rect class="off" x="84" y="168" width="40" height="40"/><rect class="off" x="126" y="168" width="40" height="40"/><rect class="off" x="168" y="168" width="40" height="40"/>
+      <text x="104" y="109" font-size="13" text-anchor="middle" font-weight="700" style="fill:var(--bg)">나</text>
+      <circle cx="188" cy="20" r="6" fill="var(--bad)"/>
+    </g>
+    <text x="290" y="50" font-size="14" font-weight="700">3x3 셀만 보였다</text>
+    <text x="290" y="76" font-size="13">초록 셀 안의 사람에게만 이동·공격·피격을 50ms마다 보냈다.</text>
+    <text x="290" y="100" font-size="13">점선 셀은 서버가 알려 주지 않아 화면에 없다.</text>
+    <text x="290" y="132" font-size="13" class="tb">빨간 점: 화면 안인데 안 보이던 몬스터.</text>
+    <text x="290" y="156" font-size="13" class="tb">셀 하나를 넘는 순간 갑자기 나타난다.</text>
+    <text x="290" y="196" font-size="12" class="m">354ff40^ · Src/Server/ZoneServer/Src/Zone/Zone.cpp UpdateAoi (aoi-&gt;ForEachNear)</text>
+  </svg>
+</section>
+
+<!-- ③ 원인 -->
+<section id="cause">
+  <h2>③ 원인</h2>
+  <ul>
+    <li>존 한 변을 100에서 200으로 넓혔지만, 셀 크기(25)와 시야 범위(3x3)는 그대로 두었다. 그래서 넓어진 화면에 비해 보이는 범위가 좁았다.</li>
+    <li>시야 안의 모든 사람에게 같은 빈도로 같은 알림을 보내는 구조였다. 이 구조에서 범위만 5x5로 넓히면, 새로 보이게 된 사람 모두에게 50ms마다 이동을 보내게 되어 받는 사람이 2.36배가 된다.</li>
+  </ul>
+</section>
+
+<!-- ④ 구조 전후 -->
+<section id="change">
+  <h2>④ 구조 전·후</h2>
+  <p class="one">보이는 범위는 5x5 셀로 넓혔다. 대신 가까운 3x3(Near)과 바깥 테두리(Far)에 보내는 알림을 나눴다. 멀리 있는 사람은 조금 늦게 움직여도 눈에 띄지 않으므로, Far에는 200ms마다 그 사이 마지막 위치만 보낸다.</p>
+  <svg viewBox="0 0 960 250" role="img" aria-label="이전 3x3 시야와 이후 Near Far 시야 비교">
+    <text x="40" y="22" font-size="14" font-weight="700" class="tb">전: 3x3 셀</text>
+    <g transform="translate(40,34)">
+      <rect class="off" x="0" y="0" width="38" height="38"/><rect class="off" x="40" y="0" width="38" height="38"/><rect class="off" x="80" y="0" width="38" height="38"/><rect class="off" x="120" y="0" width="38" height="38"/><rect class="off" x="160" y="0" width="38" height="38"/>
+      <rect class="off" x="0" y="40" width="38" height="38"/><rect class="k3" x="40" y="40" width="38" height="38"/><rect class="k3" x="80" y="40" width="38" height="38"/><rect class="k3" x="120" y="40" width="38" height="38"/><rect class="off" x="160" y="40" width="38" height="38"/>
+      <rect class="off" x="0" y="80" width="38" height="38"/><rect class="k3" x="40" y="80" width="38" height="38"/><rect class="me" x="80" y="80" width="38" height="38"/><rect class="k3" x="120" y="80" width="38" height="38"/><rect class="off" x="160" y="80" width="38" height="38"/>
+      <rect class="off" x="0" y="120" width="38" height="38"/><rect class="k3" x="40" y="120" width="38" height="38"/><rect class="k3" x="80" y="120" width="38" height="38"/><rect class="k3" x="120" y="120" width="38" height="38"/><rect class="off" x="160" y="120" width="38" height="38"/>
+      <rect class="off" x="0" y="160" width="38" height="38"/><rect class="off" x="40" y="160" width="38" height="38"/><rect class="off" x="80" y="160" width="38" height="38"/><rect class="off" x="120" y="160" width="38" height="38"/><rect class="off" x="160" y="160" width="38" height="38"/>
+      <text x="99" y="104" font-size="12" text-anchor="middle" font-weight="700" style="fill:var(--bg)">나</text>
+    </g>
+    <text x="40" y="250" font-size="12" class="m">초록 = 50ms마다 전부, 점선 = 안 보임</text>
+
+    <text x="420" y="22" font-size="14" font-weight="700" class="tg">후: 5x5 셀 = Near 3x3 + Far 테두리</text>
+    <g transform="translate(420,34)">
+      <rect class="k1" x="0" y="0" width="38" height="38"/><rect class="k1" x="40" y="0" width="38" height="38"/><rect class="k1" x="80" y="0" width="38" height="38"/><rect class="k1" x="120" y="0" width="38" height="38"/><rect class="k1" x="160" y="0" width="38" height="38"/>
+      <rect class="k1" x="0" y="40" width="38" height="38"/><rect class="k3" x="40" y="40" width="38" height="38"/><rect class="k3" x="80" y="40" width="38" height="38"/><rect class="k3" x="120" y="40" width="38" height="38"/><rect class="k1" x="160" y="40" width="38" height="38"/>
+      <rect class="k1" x="0" y="80" width="38" height="38"/><rect class="k3" x="40" y="80" width="38" height="38"/><rect class="me" x="80" y="80" width="38" height="38"/><rect class="k3" x="120" y="80" width="38" height="38"/><rect class="k1" x="160" y="80" width="38" height="38"/>
+      <rect class="k1" x="0" y="120" width="38" height="38"/><rect class="k3" x="40" y="120" width="38" height="38"/><rect class="k3" x="80" y="120" width="38" height="38"/><rect class="k3" x="120" y="120" width="38" height="38"/><rect class="k1" x="160" y="120" width="38" height="38"/>
+      <rect class="k1" x="0" y="160" width="38" height="38"/><rect class="k1" x="40" y="160" width="38" height="38"/><rect class="k1" x="80" y="160" width="38" height="38"/><rect class="k1" x="120" y="160" width="38" height="38"/><rect class="k1" x="160" y="160" width="38" height="38"/>
+      <text x="99" y="104" font-size="12" text-anchor="middle" font-weight="700" style="fill:var(--bg)">나</text>
+    </g>
+    <rect class="k3" x="660" y="60" width="18" height="18"/><text x="688" y="74" font-size="13">Near(3x3): 50ms마다 이동, 공격·피격 전부</text>
+    <rect class="k1" x="660" y="100" width="18" height="18"/><text x="688" y="114" font-size="13">Far(테두리): 200ms마다 마지막 위치,</text>
+    <text x="688" y="134" font-size="13">죽은 한 방·부활만</text>
+    <text x="660" y="172" font-size="13">출현·사라짐은 5x5 경계에서 정한다.</text>
+    <text x="660" y="196" font-size="13">Far에서 Near로 들어오면 출현 알림을</text>
+    <text x="660" y="216" font-size="13">다시 보내 HP 같은 상태를 맞춘다.</text>
+  </svg>
+  <table>
+    <tr><th>알림</th><th>전 (3x3)</th><th>후 Near (안쪽 3x3)</th><th>후 Far (바깥 테두리)</th></tr>
+    <tr><td>이동</td><td>50ms마다</td><td>50ms마다</td><td>200ms마다, 그 사이 마지막 위치만 (<code>intervals.far_move_ticks</code> = 4틱)</td></tr>
+    <tr><td>공격·피격</td><td>전부</td><td>전부</td><td>보내지 않음</td></tr>
+    <tr><td>죽은 한 방·부활</td><td>전부</td><td>전부</td><td>보냄</td></tr>
+    <tr><td>출현·사라짐</td><td>3x3 경계</td><td colspan="2">5x5 경계. Far에서 Near로 들어오면 출현 알림을 다시 보냄(<code>MoveResult::promoted</code>). Near에서 Far로 나갈 때는 사라짐 알림이 필요 없음</td></tr>
+  </table>
+</section>
+
+<!-- ⑤ 핵심 코드 전후 -->
+<section id="code">
+  <h2>⑤ 핵심 코드 전·후</h2>
+  <div class="pair" style="grid-template-columns:1fr">
+    <div class="before" style="min-width:0"><b>전 — <code>Zone.cpp</code> UpdateAoi (354ff40^, 125행부터)</b>
+<pre>// 이번 틱에 위치가 확정된 유닛은 지금 둘레(자기 포함)에 한 줄씩. 입력이 몇 번 왔든 틱마다 한 번이다.
+if (moved)
+{
+    const Common::UnitMove entry{unit.GetUnitId(), position};
+    aoi-&gt;ForEachNear(unit.GetUnitId(), [&amp;](const Unit&amp; observer)
+    {
+        if (const auto session = receiverOf(observer))
+        {
+            batches[*session].moves.push_back(entry);
+        }
+    });
+}</pre></div>
+    <div class="after" style="min-width:0"><b>후 — <code>Zone.cpp</code> UpdateAoi (지금 코드)</b>
+<pre>if (moved || farMoved)
+{
+    const Common::UnitMove entry{unit.GetUnitId(), position};
+    aoi-&gt;ForEachVisible(unit.GetUnitId(), [&amp;](const Unit&amp; observer, const AoiGrid::ERange range)
+    {
+        if (!(range == AoiGrid::ERange::Near ? moved : farMoved))
+        {
+            return;
+        }
+        if (const auto session = receiverOf(observer))
+        {
+            batchOf(*session).moves.push_back(entry);
+        }
+    });
+}</pre></div>
+  </div>
+  <p class="note">왜: <code>ForEachVisible</code>은 5x5 안의 사람을 Near인지 Far인지와 함께 넘긴다. Near에게는 이번 틱에 움직였을 때(<code>moved</code>), Far에게는 Far 전송 틱이고 지난 Far 전송 뒤 움직였을 때(<code>farMoved</code> = <code>MoveComponent::TakeMovedForFar()</code>)만 보낸다. 고스트(옆 존 유닛의 복사본)도 같은 코드를 탄다.</p>
+</section>
+
+<!-- ⑥ 성능 전후 -->
+<section id="perf">
+  <h2>⑥ 성능 전·후</h2>
+  <h3 style="font-size:16px;margin:14px 0 4px">이동 하나를 받는 사람 수 (계산)</h3>
+  <table>
+    <tr><th>방식</th><th>받는 사람</th><th>5x5 전부와 비교</th></tr>
+    <tr><td>3x3 (전)</td><td>25.7명</td><td>-</td></tr>
+    <tr><td>5x5 전부, 50ms마다</td><td>60.6명</td><td>기준</td></tr>
+    <tr><td>5x5 Near/Far (후)</td><td class="goodt">34.4명</td><td class="goodt">43% 줄었다</td></tr>
+  </table>
+  <p class="note">조건: ①의 계산 조건과 같다. Far는 4틱마다 보내므로 틱 하나당 1/4로 계산했다. 3x3보다는 34% 늘었다(25.7명에서 34.4명).</p>
+
+  <h3 style="font-size:16px;margin:18px 0 4px">봇 500명 부하에서 서버가 쓴 CPU 시간</h3>
+  <table>
+    <tr><th>지표 (2회 평균)</th><th>A 3x3 (전)</th><th>B Near/Far (후)</th><th>C 5x5 전부</th><th>B와 C 비교</th></tr>
+    <tr><td>World CPU(초)</td><td>24.4</td><td class="goodt">33.0</td><td>74.4</td><td class="goodt">56% 줄었다</td></tr>
+    <tr><td>Gateway CPU(초)</td><td>39.4</td><td>58.5</td><td>66.3</td><td>12% 줄었다</td></tr>
+    <tr><td>Zone CPU 합(초, 프로세스 2개)</td><td>27.9</td><td>26.0</td><td>37.4</td><td>30% 줄었다</td></tr>
+    <tr><td>멈춤(STALL)</td><td>0</td><td>0</td><td>0</td><td>-</td></tr>
+  </table>
+  <p class="note">조건: 2026-12-04, <code>Tools/StressBot/bench.ps1</code>, 봇 500명 · 240초 · Release · Ryzen 7 9800X3D(논리 16) 한 대 · 존 4개(Zone 프로세스 2개) · World · Gateway. 커밋마다 따로 빌드해 A → B → C 순서를 2번 돌렸다. A = <code>9e3a49b</code>, B = <code>354ff40</code> <code>far_move_ticks=4</code>(지금 설정), C = <code>354ff40</code> <code>far_move_ticks=1</code>. 봇이 끝난 직후 프로세스 CPU 시간을 쟀다.</p>
+  <p>World는 클라이언트로 가는 알림을 Gateway로 넘기는 서버라서, 받는 사람이 늘면 가장 먼저 늘어난다. 2회만 재서 흔들림이 크다. 두 실행 모두 같은 방향인 World CPU(C가 B의 2배 이상)만 결론으로 쓴다.</p>
+</section>
+
+<!-- ⑦ 접어 두기 -->
+<section id="more">
+  <h2>⑦ 접어 두기</h2>
+
+  <details>
+    <summary>부하 측정 회차별 값 (1회 / 2회)</summary>
+    <table>
+      <tr><th>항목 (1회 / 2회 → 평균)</th><th>A 3x3</th><th>B Near/Far</th><th>C 5x5 매 틱</th><th>B ÷ C</th><th>B ÷ A</th></tr>
+      <tr><td>판정 · STALL</td><td>통과 · 0 / 0</td><td>통과 · 0 / 0</td><td>통과 · 0 / 0</td><td>-</td><td>-</td></tr>
+      <tr><td>World CPU(초)</td><td>24.6 / 24.2 → 24.4</td><td>37.8 / 28.2 → 33.0</td><td>77.2 / 71.6 → 74.4</td><td>×0.44</td><td>×1.35</td></tr>
+      <tr><td>Gateway CPU(초)</td><td>37.5 / 41.2 → 39.4</td><td>67.5 / 49.5 → 58.5</td><td>65.6 / 66.9 → 66.3</td><td>×0.88</td><td>×1.48</td></tr>
+      <tr><td>Zone CPU 합(초, 프로세스 2개)</td><td>28.4 / 27.4 → 27.9</td><td>17.5 / 34.4 → 26.0</td><td>41.5 / 33.3 → 37.4</td><td>×0.70</td><td>×0.93</td></tr>
+      <tr><td>봇이 받은 패킷(백만)</td><td>4.650 / 4.622 → 4.636</td><td>5.357 / 5.361 → 5.359</td><td>5.381 / 5.307 → 5.344</td><td>×1.00</td><td>×1.16</td></tr>
+      <tr><td>처치 수</td><td>1697 / 1691</td><td>1712 / 1720</td><td>1728 / 1734</td><td>-</td><td>-</td></tr>
+    </table>
+    <p class="note">측정 시각 2026-12-04 04:07~04:32. 서버는 실행마다 새로 띄웠다. B의 Gateway(67.5 / 49.5)와 Zone(17.5 / 34.4)은 두 실행 차이가 평균의 30%를 넘는다. 봇이 받은 패킷 수가 B와 C에서 같은 것은, 이동 알림이 받는 사람마다 틱당 한 통(목록)이라 통 수는 그대로이고 목록 길이만 달라지기 때문이다(바이트는 재지 않았다). 계산 쪽 측정 시간·반복 횟수·PC는 옛 기록에 없다.</p>
+  </details>
+
+  <details>
+    <summary>버린 대안</summary>
+    <table>
+      <tr><th>대안</th><th>판단</th></tr>
+      <tr><td>5x5 전부에 50ms마다 보내기</td><td>쓰지 않았다. 받는 사람이 3x3의 2.36배다.</td></tr>
+      <tr><td>셀을 40×40으로 키우기</td><td>쓰지 않았다. 셀 넓이가 2.56배가 되는 만큼 받는 사람도 늘어난다.</td></tr>
+      <tr><td>Near/Far로 보내는 빈도와 알림 종류를 나누기</td><td>썼다. 보이는 범위를 넓히면서 Far의 이동·전투 알림을 줄인다.</td></tr>
+    </table>
+  </details>
+
+  <details>
+    <summary>대가와 남은 것</summary>
+    <ul>
+      <li>Far의 위치는 200ms마다 바뀌고, Far에는 평범한 공격·피격 알림이 가지 않는다.</li>
+      <li>클라이언트는 받는 간격에 맞춰 따라가는 시간(보간)을 0.1~0.3초로 조절한다. Near는 0.1초, Far는 0.2초로 따라간다.</li>
+      <li>Far에서 Near로 들어올 때 상태를 다시 보내는 처리가 필요하다(<code>MoveResult::promoted</code>).</li>
+      <li>봇 500명 부하는 2회씩만 쟀다. 보낸 바이트, 반복 횟수를 늘린 측정, 봇을 늘려 한계 인원을 찾는 것은 남았다.</li>
+    </ul>
+  </details>
+</section>
+
 </main>
 </body>
 </html>

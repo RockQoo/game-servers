@@ -5,192 +5,403 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>존 경계 전투 -- 설계 결정 기록</title>
 <style>
-  :root {
-    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa;
-    --bad: #cf222e; --bad-bg: #ffebe9; --good: #1a7f37; --good-bg: #dafbe1; --accent: #0969da; --code: #eff2f5;
-  }
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23;
-      --bad: #ff7b72; --bad-bg: #3c1618; --good: #56d364; --good-bg: #12261e; --accent: #4493f8; --code: #1f242c;
-    }
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
-  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 26px; margin: 0 0 4px; }
-  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-  h3 { font-size: 16px; margin: 24px 0 8px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  nav { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
-  nav ol { margin: 0; padding-left: 20px; }
-  a { color: var(--accent); }
-  .answer { background: var(--card); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px 16px; }
-  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
-  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
-  th { background: var(--card); }
-  .good { color: var(--good); font-weight: 600; }
-  .bad { color: var(--bad); font-weight: 600; }
-  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.5 Consolas, monospace; }
-  pre { background: var(--code); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 Consolas, monospace; }
-  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 640px; }
-  .box { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
-  .box b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .box.ok { background: var(--good-bg); border-color: var(--good); }
-  .box.hot { background: var(--bad-bg); border-color: var(--bad); }
-  .arrow { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.2; padding: 3px 0; }
-  .arrow::before { content: "▼"; display: block; font-size: 11px; }
-  .decision { border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px 12px; margin: 16px 0; }
-  .decision h3 { margin-top: 12px; }
-  .note { color: var(--muted); font-size: 13px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  .num s { color:var(--muted); } .num strong { color:var(--good); font-size:18px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  td.good, span.good { color:var(--good); font-weight:600; } span.bad { color:var(--bad); font-weight:600; }
+  .decision { border:1px solid var(--line); border-radius:8px; padding:4px 16px 12px; margin:12px 0; }
+  .decision h3 { margin-top:12px; }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .b { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .k2 { fill:var(--c2); stroke:var(--line); stroke-width:1.5; }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k4 { fill:var(--c4); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .ln { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  svg .lnb { stroke:var(--bad); stroke-width:1.6; fill:none; marker-end:url(#ab); }
+  svg .lng { stroke:var(--good); stroke-width:2.4; fill:none; marker-end:url(#ag); }
+  svg .dash { stroke:var(--muted); stroke-width:1.4; fill:none; stroke-dasharray:5 4; marker-end:url(#a); }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); } svg .ta { fill:var(--accent); }
+  .note { color:var(--muted); font-size:13px; }
 </style>
 </head>
 <body>
+<!-- 공용 화살표 머리 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e5534b"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2ea043"/></marker>
+  </defs>
+</svg>
+
+<header>
+  <a class="more" href="index.html#feature">← 기록 목록</a>
+  <h1>경계 너머 전투: 판정을 누가, 어떻게 하나</h1>
+  <p class="lead">2026-12-06 · 설계 결정 기록 · 코드 인용은 지금 HEAD 기준 · 패킷이 어느 서버를 지나는지는 <a href="zone-boundary-combat-flow.html">패킷 흐름 그림 설명</a></p>
+</header>
+
 <main>
 
-<h1>존 경계 전투 -- 설계 결정 기록</h1>
-<p class="sub">2026-12-06 · 경계 너머의 상대(고스트)를 때릴 때 판정을 누가, 어떻게 하는지 정한 기록. 고른 것마다 버린 쪽과 그 대가를 같이 적는다.</p>
+<!-- ① 무엇이 들어갔나 -->
+<section id="what">
+  <h2>① 무엇이 들어갔나</h2>
+  <p>존 경계 너머에 있는 상대는 내 존에 고스트(옆 존이 틱마다 보내 주는 복사본)로만 있다. 고스트는 복사본이라서, 원래는 경계 너머 상대를 때릴 수 없었다. 바로 앞에 보이는데 공격하면 "대상 없음"으로 거절됐다.</p>
+  <p>지금은 공격한 쪽 존이 고스트의 위치로 사거리와 쿨다운을 판정한다. 통과한 타격은 틱마다 이미 오가는 고스트 패킷에 실어, World를 거쳐 상대의 원래 존으로 보낸다. HP는 그 존이 깎는다. 결과 알림은 다시 고스트 패킷을 타고 공격한 사람 화면으로 돌아온다. 새 패킷 종류는 없다.</p>
+  <div class="nums">
+    <div class="num"><small>테스트 몹을 30초 때림: 맞힘 68 중</small><strong>경계 너머 58</strong></div>
+    <div class="num"><small>같은 30초, 서버가 센 경계 타격</small>보냄 110 · <strong>버림 0</strong></div>
+    <div class="num"><small>봇 200명 180초, 버려진 타격</small><strong>2.4% ~ 6.2%</strong></div>
+    <div class="num"><small>판정부터 공격자 화면까지</small><strong>틱 3번</strong> (약 100~150ms)</div>
+  </div>
+  <p class="note">같은 존 안의 공격은 다음 틱(50ms 안)에 결과가 나온다. 경계 너머는 그보다 늦다. 이것이 기존 고스트 패킷에 실어 보내기로 한 대가다(결정 ⑦).</p>
+</section>
 
-<nav><ol>
-<li><a href="#answer">30초 요약</a></li>
-<li><a href="#problem">왜 어려운가</a></li>
-<li><a href="#flow">흐름</a></li>
-<li><a href="#decisions">결정 일곱 가지</a></li>
-<li><a href="#verify">어떻게 확인하나</a></li>
-<li><a href="#result">결과</a></li>
-<li><a href="#scope">이번에 하지 않은 것</a></li>
-</ol></nav>
+<!-- ② 고른 방식과 버린 방식 -->
+<section id="decisions">
+  <h2>② 고른 방식과 버린 방식</h2>
+  <p class="one">판정을 단순하게 두는 대신 생기는 일(조금 먼 데서도 맞음, 존을 옮기는 상대에게는 드물게 빗나감, 서로 동시에 죽음)은 규칙으로 인정했다. 소스 주석의 "결정 ②·③"은 아래 번호다.</p>
+  <table>
+    <tr><th>결정</th><th>고른 것</th><th>버린 것</th><th>대가</th></tr>
+    <tr><td>① 판정은 어느 서버가</td><td>공격한 쪽 존이 생존·사거리·쿨다운을 보고, 대상 존이 HP·사망을 정한다</td><td>대상 존이 다 판정한다. 공격자의 쿨다운을 모르니 묻는 왕복이 는다</td><td>판정이 두 서버로 나뉜다. 대상 존은 공격자 존의 판정을 믿는다</td></tr>
+    <tr><td>② 고스트 위치가 늦은데 사거리는</td><td>고스트 대상이면 사거리에 여유 3을 더한다</td><td>과거 위치로 되감아 판정(lag compensation). 위치 기록과 존 사이 시각 맞추기가 필요하다</td><td>최대 3만큼 먼 데서도 맞는다</td></tr>
+    <tr><td>③ 가는 사이 대상이 존을 넘으면</td><td>버리고, 버린 수를 센다</td><td>새로 옮겨 간 존으로 한 번 넘겨준다. 넘겨주는 길과 중복 방지가 필요하다</td><td>드물게 타격이 사라진다</td></tr>
+    <tr><td>④ 양쪽이 동시에 죽이면</td><td>각 존이 자기 대상만 처리한다. 둘 다 죽을 수 있다</td><td>한쪽이 순서를 정한다. 공격마다 확인 왕복이 는다</td><td>"서로 죽음"이 생긴다</td></tr>
+    <tr><td>⑤ 서버가 죽거나 서버 연결이 끊기면</td><td>그 틱의 타격은 사라진다</td><td>확인 응답과 재전송. 중복 적용을 막을 번호가 필요하다</td><td>장애 순간의 피해가 빠진다</td></tr>
+    <tr><td>⑥ 위치를 조작하는 클라이언트는</td><td>서버가 아는 위치로만 판정한다. 판정에 쓴 두 위치를 결과 알림에 붙인다</td><td>클라이언트가 보낸 위치로 판정한다. 핵에 약하다</td><td>모든 공격 알림이 25바이트에서 41바이트로 커졌다</td></tr>
+    <tr><td>⑦ 타격은 어느 길로</td><td>기존 고스트 패킷에 <code>hits</code> 목록을 더한다</td><td>타격 전용 패킷. 고스트와 순서가 어긋날 수 있다</td><td>틱 끝까지 기다렸다 간다(최대 한 틱)</td></tr>
+  </table>
+  <p class="note">여유 3의 근거: 고스트 위치는 보낸 존의 틱 끝 값이고, 받는 존의 다음 틱(최대 50ms 뒤)에 격자에 들어간다. 판정 순간까지 최대 약 두 틱(100ms) 늦다. 플레이어 최대 속도 30 × 0.1초 = 3이다. 각 결정의 자세한 표는 맨 아래 접어 두기에 있다.</p>
+</section>
 
-<h2 id="answer">1. 30초 요약</h2>
-<div class="answer">존 경계 너머의 상대는 내 존에 고스트(복제)로만 있어서 기존에는 때릴 수 없었습니다. 공격자 존이 고스트 위치로 사거리와 쿨다운을 보고, 통과한 타격을 고스트 동기 조각에 실어 상대의 원래 존으로 보냅니다. 그 존이 체력을 깎고, 결과 통지는 다시 고스트 동기를 타고 공격자 쪽 화면에 돌아옵니다. 고스트 위치가 최대 약 100ms 늦으므로 사거리에 3(플레이어 속도 30 x 0.1초)의 여유를 줍니다. 판정을 단순하게 두는 대신 생기는 일(조금 먼 데서도 맞음, 존 이동 중인 상대에게는 드물게 빗나감, 서로 동시에 죽음)은 규칙으로 인정했습니다.</div>
+<!-- ③ 구조 그림 -->
+<section id="structure">
+  <h2>③ 구조: 판정은 공격한 쪽, HP는 맞는 쪽</h2>
+  <svg viewBox="0 0 960 270" role="img" aria-label="경계 너머 전투 구조: 공격자 존, World, 대상 존">
+    <rect class="k1" x="10" y="20" width="320" height="230" rx="10"/>
+    <text x="170" y="46" font-size="15" text-anchor="middle" font-weight="700">존 1 (공격한 쪽)</text>
+    <circle cx="70" cy="90" r="14" fill="#0969da"/><text x="70" y="95" font-size="12" text-anchor="middle" fill="#fff" style="fill:#fff">P</text>
+    <text x="70" y="124" font-size="11" text-anchor="middle" class="m">진짜</text>
+    <circle cx="270" cy="90" r="14" fill="none" stroke="#2ea043" stroke-width="2" stroke-dasharray="4 3"/><text x="270" y="95" font-size="12" text-anchor="middle">M'</text>
+    <text x="270" y="124" font-size="11" text-anchor="middle" class="m">고스트(복사본)</text>
+    <path class="ln" d="M88,90 L252,90"/>
+    <text x="170" y="82" font-size="11.5" text-anchor="middle">공격</text>
+    <rect class="b" x="30" y="148" width="280" height="86" rx="8"/>
+    <text x="170" y="170" font-size="12.5" text-anchor="middle" font-weight="700">여기서 보는 것</text>
+    <text x="170" y="192" font-size="11.5" text-anchor="middle">P가 살아 있나 · 고스트 위치로 사거리(+3)</text>
+    <text x="170" y="212" font-size="11.5" text-anchor="middle">P의 쿨다운 → 통과하면 타격을 실어 보냄</text>
 
-<h2 id="problem">2. 왜 어려운가</h2>
-<p>한 존 안에서는 공격자와 대상이 같은 서버, 같은 틱에 있습니다(<code>CombatResolver</code>: 판정 → 다음 틱 적용). 경계에서는 둘이 다른 존 서버(다른 프로세스일 수 있음)에 있고, 누구도 상대의 진짜 상태를 바로 보지 못합니다.</p>
-<table>
-<tr><th>문제</th><th>경계에서 생기는 일</th></tr>
-<tr><td>판정 주인</td><td>사거리·쿨다운은 공격자 존이, 체력·생사는 대상 존이 압니다.</td></tr>
-<tr><td>늦은 위치</td><td>고스트 위치는 보낸 존의 틱 끝 값이고, 받는 존의 다음 틱에 반영됩니다. 그사이 대상은 움직입니다.</td></tr>
-<tr><td>오가는 중</td><td>타격이 가는 사이 대상이 또 다른 존으로 넘어갈 수 있습니다.</td></tr>
-<tr><td>결과 전달</td><td>피해·사망을 양쪽 존 사람 모두에게 보여 줘야 합니다.</td></tr>
-<tr><td>동시에 맞음</td><td>양쪽이 같은 순간 서로 죽이는 공격을 하면 순서를 누가 정하는지.</td></tr>
-</table>
+    <path class="ln" d="M330,135 L398,135"/>
+    <rect class="k2" x="400" y="85" width="170" height="100" rx="10"/>
+    <text x="485" y="113" font-size="14" text-anchor="middle" font-weight="700">World</text>
+    <text x="485" y="137" font-size="11.5" text-anchor="middle">타격은 대상 존 번호로</text>
+    <text x="485" y="157" font-size="11.5" text-anchor="middle">골라 그 존에만 넘김</text>
+    <path class="ln" d="M570,135 L628,135"/>
 
-<h2 id="flow">3. 흐름</h2>
-<div class="flow">
-  <div class="box"><b>존 A · BASIC (공격자의 주인 레인)</b>C2ZAttack(대상 = 고스트 id) → <code>CombatResolver::Request</code>: 대상이 컨테이너에 없고 시야 격자에 고스트로 있다 → 사거리(고스트 위치, + 여유 3) → 쿨다운 → 원격 적중으로 큐에</div>
-  <div class="arrow">다음 존 틱</div>
-  <div class="box"><b>존 A · TICK</b><code>Resolve</code>: 원격 적중은 체력을 깎지 않는다. 고스트 표에서 그 고스트를 보내 준 존을 찾아 이번 틱 고스트 조각의 <code>hits</code>에 싣는다(고스트가 이미 없으면 버리고 센다)</div>
-  <div class="arrow">Z2WGhostSync (기존 고스트 조각과 같은 길)</div>
-  <div class="box"><b>World · 링크 레인</b><code>FilterGhostSyncFor</code>: 타격은 받는 존 번호가 같은 것만 그 존에 넘긴다</div>
-  <div class="arrow">W2ZGhostSync</div>
-  <div class="box ok"><b>존 B · TICK</b>다음 틱에서 유닛 틱 뒤 <code>Resolve</code> 앞에 받은 조각의 타격을 꺼내 바로 그 틱 <code>Resolve</code>에서 한 존 안의 적중과 같은 길로 체력을 깎는다(대상이 없거나 존 이동 중이거나 이미 쓰러졌으면 버리고 센다) → <code>NotifyNear</code></div>
-  <div class="arrow">대상이 경계 띠 안이므로 통지가 고스트 조각의 events 로</div>
-  <div class="box"><b>존 A · TICK</b>고스트 둘레(공격자 포함)에 Z2CAttackNotify. 공격자 화면에 피해 숫자, 서버가 판정한 두 위치</div>
-</div>
-<p class="note">패킷 바이트와 서버 안 레인까지 그림으로 따라가는 설명은 <a href="zone-boundary-combat-flow.html">패킷 흐름 그림 설명</a>에 있습니다.</p>
-<p class="note">왕복은 존 틱 두세 번(100~150ms)입니다. 한 존 안의 공격(다음 틱, 50ms 이내)보다 늦습니다. 이것이 결정 ⑦의 대가입니다.</p>
+    <rect class="k3" x="630" y="20" width="320" height="230" rx="10"/>
+    <text x="790" y="46" font-size="15" text-anchor="middle" font-weight="700">존 2 (맞는 쪽)</text>
+    <circle cx="690" cy="90" r="14" fill="none" stroke="#0969da" stroke-width="2" stroke-dasharray="4 3"/><text x="690" y="95" font-size="12" text-anchor="middle">P'</text>
+    <text x="690" y="124" font-size="11" text-anchor="middle" class="m">고스트</text>
+    <circle cx="890" cy="90" r="14" fill="#2ea043"/><text x="890" y="95" font-size="12" text-anchor="middle" style="fill:#fff">M</text>
+    <text x="890" y="124" font-size="11" text-anchor="middle" class="m">진짜</text>
+    <rect class="good" x="650" y="148" width="280" height="86" rx="8"/>
+    <text x="790" y="170" font-size="12.5" text-anchor="middle" font-weight="700">여기서 정하는 것</text>
+    <text x="790" y="192" font-size="11.5" text-anchor="middle">M이 아직 있나 · 존을 옮기는 중인가</text>
+    <text x="790" y="212" font-size="11.5" text-anchor="middle">HP를 깎고 결과를 알림 (사거리는 다시 안 봄)</text>
+  </svg>
+  <p class="note">한 존 안의 전투도 원래 두 단계다. 판정은 공격한 사람의 스레드 큐(Lane)가 하고, HP 깎기는 틱 스레드 큐 하나가 한다. 경계 너머 전투는 이 두 단계가 다른 존 서버에서 일어나는 것뿐이다.</p>
+</section>
 
-<h2 id="decisions">4. 결정 일곱 가지</h2>
+<!-- ④ 흐름 -->
+<section id="flow">
+  <h2>④ 흐름: 한 번 때리기</h2>
+  <svg viewBox="0 0 960 150" role="img" aria-label="경계 너머 공격 다섯 단계">
+    <rect class="k1" x="10" y="20" width="170" height="90" rx="8"/>
+    <text x="95" y="44" font-size="12.5" text-anchor="middle" font-weight="700">① 존 1 · 요청 처리</text>
+    <text x="95" y="66" font-size="11.5" text-anchor="middle">대상이 고스트면</text>
+    <text x="95" y="86" font-size="11.5" text-anchor="middle">사거리 +3 · 쿨다운</text>
+    <path class="ln" d="M180,65 L203,65"/>
+    <rect class="k1" x="205" y="20" width="170" height="90" rx="8"/>
+    <text x="290" y="44" font-size="12.5" text-anchor="middle" font-weight="700">② 존 1 · 틱 t</text>
+    <text x="290" y="66" font-size="11.5" text-anchor="middle">HP를 깎지 않고</text>
+    <text x="290" y="86" font-size="11.5" text-anchor="middle">고스트 패킷 hits 에</text>
+    <path class="ln" d="M375,65 L398,65"/>
+    <rect class="k2" x="400" y="20" width="170" height="90" rx="8"/>
+    <text x="485" y="44" font-size="12.5" text-anchor="middle" font-weight="700">③ World</text>
+    <text x="485" y="66" font-size="11.5" text-anchor="middle">대상 존 번호가 같은</text>
+    <text x="485" y="86" font-size="11.5" text-anchor="middle">타격만 그 존에</text>
+    <path class="ln" d="M570,65 L593,65"/>
+    <rect class="good" x="595" y="20" width="170" height="90" rx="8"/>
+    <text x="680" y="44" font-size="12.5" text-anchor="middle" font-weight="700">④ 존 2 · 틱 t+1</text>
+    <text x="680" y="66" font-size="11.5" text-anchor="middle">Resolve 바로 앞에 꺼내</text>
+    <text x="680" y="86" font-size="11.5" text-anchor="middle">HP를 깎고 알림</text>
+    <path class="ln" d="M765,65 L788,65"/>
+    <rect class="k1" x="790" y="20" width="160" height="90" rx="8"/>
+    <text x="870" y="44" font-size="12.5" text-anchor="middle" font-weight="700">⑤ 존 1 · 틱 t+2</text>
+    <text x="870" y="66" font-size="11.5" text-anchor="middle">고스트 패킷으로 온</text>
+    <text x="870" y="86" font-size="11.5" text-anchor="middle">알림을 P에게</text>
+    <text x="480" y="138" font-size="11.5" text-anchor="middle" class="m">②·⑤는 기존 고스트 패킷(Z2WGhostSync → W2ZGhostSync)을 그대로 탄다. 단위 테스트가 "세 걸음"을 확인한다.</text>
+  </svg>
+  <p class="note">패킷 바이트, 서버 안 스레드 큐, 버리는 곳까지 그림으로 따라가는 설명은 <a href="zone-boundary-combat-flow.html">패킷 흐름 그림 설명</a>에 있다.</p>
+</section>
 
-<div class="decision">
-<h3>① 판정은 어느 서버가 하나</h3>
-<table>
-<tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
-<tr><td class="good">공격자 존이 생존·사거리·쿨다운, 대상 존이 체력·사망 (고름)</td><td>한 존 안의 2단계 구조(판정은 공격자 레인, 적용은 대상 틱)와 같은 모양이다. 쿨다운이 공격자 칸에 그대로 있다.</td><td>판정이 두 서버에 나뉜다. 대상 존은 공격자 존의 판정을 믿는다(서버끼리는 믿는다).</td></tr>
-<tr><td>대상 존이 모두 판정</td><td>한 곳에서 판정한다.</td><td>공격자의 쿨다운·생존을 대상 존이 모른다. 넘겨받거나 공격자 존에 다시 묻는 왕복이 필요하다.</td></tr>
-</table>
-</div>
+<!-- ⑤ 핵심 구현 코드 -->
+<section id="code">
+  <h2>⑤ 핵심 구현 코드</h2>
 
-<div class="decision">
-<h3>② 고스트 위치가 늦은데 사거리는</h3>
-<table>
-<tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
-<tr><td class="good">고스트 대상이면 사거리에 고정 여유 3 (고름)</td><td>단순하다. 기록이 필요 없다.</td><td>대상이 움직이는 쪽에 따라 최대 3만큼 먼 데서도 맞는다.</td></tr>
-<tr><td>과거 위치로 되감아 판정(lag compensation)</td><td>정확하다.</td><td>유닛마다 위치 기록, 존 사이 시각 맞추기가 필요하다.</td></tr>
-</table>
-<p>여유 값의 근거: 고스트 위치는 보낸 존의 틱 끝 값이고 받는 존의 다음 틱(최대 50ms 뒤)에 격자에 반영됩니다. 링크 지연은 한 PC에서 평균 0.113ms라(<a href="ghost.html">ghost.html</a>) 무시하면, 판정 순간까지 최대 약 두 틱(100ms) 늦습니다. 플레이어 속도 30 x 0.1초 = 3입니다(<code>Common::kGhostRangeSlack</code>). 몬스터는 플레이어보다 느려 이 안에 듭니다. 서버가 다른 PC로 나뉘어 링크 지연이 커지면 이 값을 다시 정합니다.</p>
-</div>
+  <h3>1. 대상이 이 존에 없으면 고스트로 판정한다</h3>
+<pre>// 고스트 표(Zone::_ghosts)는 UpdateAoi(TICK 한 스레드) 전용이라 병렬 틱에서 잠금 없이 못 읽는다. 격자에서 찾는다. 보낼 존은 2단계(BuildGhostSync)가 고른다.
+const auto ghost = _zone.FindGhost(targetId);
+if (!ghost)
+{
+    return std::unexpected(NoTarget);
+}
+if (ghost-&gt;GetHp() &lt;= 0)
+{
+    return std::unexpected(TargetDead);
+}
+// 고스트 위치는 최대 약 두 틱 늦어 그만큼 여유를 준다.
+const auto to = ghost-&gt;GetPosition();
+if (Distance(from, to) &gt; range + lagSlack + Common::kGhostRangeSlack)
+{
+    return std::unexpected(OutOfRange);
+}
+return Aim{to, PendingHit::ERoute::Outgoing};</pre>
+  <p class="note"><code>ZoneServer/Src/Zone/CombatResolver.cpp</code> 64행 <code>FindAim</code>. 왜: 판정은 요청 처리 스레드 큐에서 돈다. 그런데 "이 고스트를 어느 존이 보냈나"를 적은 고스트 표는 틱 스레드 큐 전용이라 여기서 읽을 수 없다. 그래서 판정은 격자의 고스트로만 하고, 보낼 존은 틱 끝에 정한다(결정 ⑦).</p>
 
-<div class="decision">
-<h3>③ 타격이 가는 사이 대상이 존을 넘어가면</h3>
-<table>
-<tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
-<tr><td class="good">버린다(빗나감) + 버린 수를 센다 (고름)</td><td>단순하다. 두 번 처리될 일이 없다.</td><td>드물게 타격이 사라진다.</td></tr>
-<tr><td>받은 존이 새 주인 존으로 한 번 넘겨준다</td><td>잃지 않는다.</td><td>넘겨주는 길과 중복 방지가 필요하다.</td></tr>
-</table>
-<p>버리는 곳은 두 군데입니다. 공격자 존이 실으려는데 고스트가 이미 없거나 존 이동으로 남겨 둔 고스트(아직 아무 존도 이어받지 않음)일 때, 대상 존이 적용하려는데 대상이 없거나 존 이동 중일 때(이미 쓰러진 대상도 여기에 셉니다)입니다. 둘 다 존마다 세어 10초마다 로그(<code>경계 타격</code>: Sent·Applied·DroppedAtSource·DroppedAtTarget)로 남깁니다. 옆 존에서 온 고스트 통지(<code>Common::GhostNotifies</code>의 공격·부활·시전·레벨 업)가 목록 밖 번호이거나, 읽을 수 없거나(모자란 바이트·정의 밖 열거값), 본문의 유닛 id가 그 고스트와 다르면 클라이언트에 보내지 않고 버리며, 그 수도 같은 줄(UnreadableNotify)에 남깁니다. 버림 비율이 크면 넘겨주기로 바꿉니다.</p>
-<p class="note">대가: 판정(BASIC)은 고스트 표(TICK 전용)를 보지 않으므로, 남겨 둔 고스트도 최대 1초(<code>kGhostLingerTicks</code>) 동안 판정은 통과하고 쿨다운을 씁니다. 그 타격은 공격자 존에서 버려지고 거절 통지는 가지 않습니다(빗나감으로 보입니다).</p>
-</div>
+  <h3>2. 틱 끝에 보낼 존을 정해 고스트 패킷에 싣는다</h3>
+<pre>// 고스트가 이미 없거나(띠를 떠남, 이 존으로 들어와 진짜가 됨) 이어받은 존이 없는 남겨 둔 고스트면 버린다(대상이 존을 옮기는 중).
+std::vector&lt;Common::GhostHit&gt; hits;
+for (const auto&amp; hit : std::exchange(_outgoingHits, {}))
+{
+    const auto ghost = _ghosts.find(hit.target);
+    if (ghost == _ghosts.end() || !ghost-&gt;second.source.IsValid() || ghost-&gt;second.lingerTicks != 0)
+    {
+        ++_outgoingStats.dropped;
+        continue;
+    }
+    ++_outgoingStats.sent;
+    hits.push_back(Common::GhostHit{
+        .attacker = hit.attacker,
+        .target = hit.target,
+        .targetZone = ghost-&gt;second.source,
+        // ...</pre>
+  <p class="note"><code>Zone/Zone.cpp</code> 634행 <code>BuildGhostSync</code>. 고스트가 그 사이 사라졌으면 타격을 버리고 센다(결정 ③). 버린 수와 보낸 수는 10초마다 <code>경계 타격</code> 로그로 남는다.</p>
 
-<div class="decision">
-<h3>④ 양쪽이 동시에 죽이면</h3>
-<table>
-<tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
-<tr><td class="good">각 존이 자기 대상만 처리한다 -- 둘 다 죽을 수 있다 (고름)</td><td>왕복이 늘지 않는다.</td><td>"서로 죽음"이 생긴다.</td></tr>
-<tr><td>한쪽이 순서를 정한다</td><td>먼저 친 쪽만 산다.</td><td>공격마다 확인 왕복이 늘어 느려진다.</td></tr>
-</table>
-<p>한 존 안에서는 "적용할 때 공격자가 죽어 있으면 버린다"가 있습니다(<code>Resolve</code>). 원격 타격은 이 검사를 건너뛰고 그대로 들어갑니다. 공격자가 그사이 대상 존으로 옮겨 와 쓰러져 있어도 이미 판정된 타격이므로 들어갑니다. 경계에서는 둘 다 죽는 것을 규칙으로 인정한 것입니다.</p>
-</div>
+  <h3>3. 받은 타격은 Resolve 바로 앞에 꺼낸다</h3>
+<pre>// 경계 너머 타격(Incoming)은 조각의 나머지와 달리 지금 꺼내 바로 아래 Resolve 에서 깎는다(UpdateAoi 에서 넣으면 한 틱 늦다).
+for (auto&amp; sync : _pendingGhostSyncs)
+{
+    for (const auto&amp; hit : std::exchange(sync.hits, {}))
+    {
+        if (hit.targetZone == _def.zoneId)
+        {
+            _combat.EnqueueIncoming(hit);
+        }
+    }
+}
 
-<div class="decision">
-<h3>⑤ 서버가 죽거나 링크가 끊기면</h3>
-<table>
-<tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
-<tr><td class="good">그 틱의 타격은 사라진다 (고름)</td><td>재전송·중복 방지가 없다. 고스트 조각도 링크가 끊기면 그 틱 몫을 버린다(같은 규칙).</td><td>장애 순간의 피해가 빠진다.</td></tr>
-<tr><td>확인 응답과 재전송</td><td>정확하다.</td><td>중복 적용 방지(번호)가 필요하다.</td></tr>
-</table>
-<p>전투 피해는 다음 타격이 덮습니다. 아이템·돈처럼 사라지면 안 되는 것은 이 길로 보내지 않습니다. 일반 몬스터도 경계 너머 타격으로 쓰러질 수 있지만, 전리품은 대상 존이 자기 자리에 떨어뜨리고(평소 <code>LootSpawner</code>) 링크로는 체력 피해만 오갑니다. 그 전리품은 공격자가 존을 건너가야 줍습니다.</p>
-</div>
+// 병렬 틱이 끝난 뒤 이 스레드 하나만 HP 를 깎는다.
+_combat.Resolve(context.now);</pre>
+  <p class="note"><code>Zone.cpp</code> 106행 <code>Zone::Tick</code>. 왜: 고스트 상태는 다음 틱의 시야 갱신(UpdateAoi)에서 반영한다. 타격까지 거기서 넣으면 한 틱이 더 늦는다.</p>
 
-<div class="decision">
-<h3>⑥ 위치를 조작하는 클라이언트는</h3>
-<table>
-<tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
-<tr><td class="good">서버가 아는 위치로만 판정 (고름, 지금도 같음)</td><td>클라이언트는 대상 id 와 기술만 보낸다. 공격자 위치는 서버가 검증해 확정한 이동 칸 값이다.</td><td>클라이언트 화면과 서버 판정이 조금 다를 수 있다. 그래서 서버가 판정에 쓴 두 위치를 통지에 실어 화면에 그린다. 대가: 모든 공격 통지(<code>Z2CAttackNotify</code>)가 25바이트에서 41바이트로 커졌다(받는 바이트 변화는 6. 결과의 "공격 통지 +16바이트" 줄).</td></tr>
-<tr><td>클라이언트가 보낸 위치로 판정</td><td>체감이 좋다.</td><td>핵에 약하다.</td></tr>
-</table>
-</div>
+  <h3>4. 받은 타격은 "공격자가 이미 죽었나"를 보지 않는다</h3>
+<pre>// 공격자가 죽어 있으면 버린다(서로 죽이는 공격은 먼저 적용된 쪽만). 투사체·존을 떠난 공격자·Incoming 은 보지 않는다 --
+// 경계에서는 서로 동시에 죽을 수 있다(재현: BoundaryCombatTest.BothSidesCanKillEachOtherInTheSameExchange).
+if (const auto attacker = hit.route == PendingHit::ERoute::Local &amp;&amp; !hit.projectile ? _zone.Units().FindUnit(hit.attacker) : nullptr;
+    attacker &amp;&amp; attacker-&gt;IsDead())
+{
+    continue;
+}</pre>
+  <p class="note"><code>CombatResolver.cpp</code> 450행 <code>Resolve</code>. 공격자는 다른 존에 있어서 이 존이 생사를 모른다. 그래서 양쪽이 같은 순간 서로 죽이면 둘 다 죽는다(결정 ④).</p>
+</section>
 
-<div class="decision">
-<h3>⑦ 타격은 어느 길로 보내나</h3>
-<table>
-<tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
-<tr><td class="good">기존 고스트 조각(<code>GhostSyncPacket</code>)에 <code>hits</code> 목록 추가 (고름)</td><td>새 패킷·새 경로가 없다. 고스트 상태·통지와 같은 링크·같은 순서로 간다.</td><td>고스트 주기(틱 끝)에 묶여 바로 가지 않는다(최대 한 틱).</td></tr>
-<tr><td>전용 패킷(Z2W/W2ZRemoteHit)</td><td>틱을 기다리지 않는다.</td><td>고스트 동기와 순서가 어긋날 수 있다(아직 안 보이는 고스트에 대한 타격). World 중계 코드가 하나 더.</td></tr>
-</table>
-</div>
+<!-- ⑥ 설정·데이터와 측정 결과 -->
+<section id="result">
+  <h2>⑥ 설정·데이터와 측정 결과</h2>
+  <table>
+    <tr><th>이름</th><th>값</th><th>뜻</th></tr>
+    <tr><td><code>Common::kGhostRangeSlack</code></td><td>3</td><td>고스트 대상에 더 주는 사거리 여유(결정 ②). 서버를 다른 PC로 나눠 서버 연결 지연이 커지면 다시 정한다</td></tr>
+    <tr><td><code>kGhostLingerTicks</code></td><td>20 (1초)</td><td>존을 옮겨 간 사람의 고스트를 남겨 두는 틱 수. 이 동안 판정은 통과하지만 타격은 보낼 존이 없어 버려진다</td></tr>
+    <tr><td>조각 하나의 타격 상한 <code>MaxHits</code></td><td>24</td><td>한 틱 타격이 24를 넘으면 조각이 나뉜다. 타격 하나는 41바이트</td></tr>
+    <tr><td><code>경계 타격</code> 로그</td><td>10초마다</td><td>Sent·Applied·DroppedAtSource·DroppedAtTarget, 그리고 읽지 못한 고스트 알림 수(UnreadableNotify)</td></tr>
+    <tr><td>테스트 몹</td><td><code>monsters.csv</code> <code>dummy</code></td><td>서 있기만 하고 죽지 않는다(HP가 바닥나면 다시 찬다). <code>spawns.csv</code>의 고정 좌표로 존 1·2 경계 양쪽에 선다</td></tr>
+  </table>
+  <table>
+    <tr><th>무엇을 쟀나</th><th>결과</th></tr>
+    <tr><td>단위 테스트 <code>BoundaryCombatTest</code> 11개 + 4개</td><td>모두 통과. 판정 뒤 틱 세 번에 때린 사람 화면까지 온다</td></tr>
+    <tr><td>테스트 몹 때리기 (한 PC, 30초)</td><td>맞힘 68 중 경계 너머 58, 거절 0</td></tr>
+    <tr><td>PvP 두 사람 (같은 30초)</td><td>존 1 쪽: 맞힘 36(경계 너머 26)·처치 6. 존 2 쪽: 맞힘 32(경계 너머 26)·처치 5</td></tr>
+    <tr><td>서버 집계 (위 30초)</td><td>보냄 110(존 1→2 84, 존 2→1 26), 적용 110, 버림 0</td></tr>
+    <tr><td>봇 200명 180초, 2회</td><td>버려진 타격 6.2%, 2.4%. 모두 대상 존 쪽에서 버렸다</td></tr>
+    <tr><td>공격 알림 +16바이트의 비용</td><td>테스트 몹을 뺀 실행에서 봇이 받은 바이트 <b>+0.8%</b></td></tr>
+  </table>
+  <p class="note"><b>받은 바이트 +196%에 대해</b>: 처음 잰 값은 +196%였다. 이것은 16바이트 때문이 아니었다. 같은 커밋에 죽지 않는 테스트 몹 2마리가 생겼고, 봇이 거기 몰려 계속 때리면서 공격 알림이 70배로 늘었다. 테스트 몹을 빼고 다시 재니 +0.8%였고, 알림 수 × 16바이트로 계산한 몫(0.7%)과 맞았다. 그래서 그 뒤로 부하 봇은 테스트 몹을 때리지 않는다. 측정 조건 전체는 맨 아래 접어 두기에 있다.</p>
+</section>
 
-<h2 id="verify">5. 어떻게 확인하나</h2>
-<table>
-<tr><th>무엇을</th><th>어떻게</th></tr>
-<tr><td>판정과 전달</td><td><code>ZoneTests</code>의 <code>BoundaryCombatTest</code>: 고스트 대상 판정(여유 안·밖, 쿨다운), 조각에 실림, World 고르기(받는 존만), 대상 존 적용, 버림(고스트가 사라짐·남겨 둔 고스트·대상 존 이동 중·대상 없음)과 버린 수, 공격자가 대상 존으로 옮겨 와 쓰러져도 들어감, 타격이 조각 상한(24)을 넘을 때 나뉘어 한 번씩 들어감.</td></tr>
-<tr><td>눈으로</td><td>존 경계 양쪽에 죽지 않는 테스트 몹(<code>monsters.csv</code> 의 <code>dummy</code>, <code>spawns.csv</code> 의 고정 좌표). 클라이언트(F4)가 사거리 원, 클라이언트가 본 공격선, 서버가 판정에 쓴 두 위치, 거절 표시를 그린다.</td></tr>
-<tr><td>사람끼리</td><td>클라이언트 P 로 플레이어도 대상에 넣는다(PvP). 같은 길을 탄다.</td></tr>
-<tr><td>측정</td><td>존 로그 <code>경계 타격</code> 10초마다. 버림 비율과 고스트 지연(<code>고스트 지연</code>)을 같이 본다.</td></tr>
-</table>
+<!-- ⑦ 이번에 하지 않은 것 -->
+<section id="scope">
+  <h2>⑦ 이번에 하지 않은 것</h2>
+  <ul>
+    <li>몬스터가 경계 너머 플레이어를 때리는 방향. 몬스터는 존을 넘지 않고(위치를 존 안으로 자른다), 대상도 자기 존 플레이어 중에서만 고른다.</li>
+    <li>경계 너머 광역 공격(보스). 보스 광역은 자기 존 유닛만 맞힌다.</li>
+    <li>몬스터의 반격. 경계 너머에서 맞은 몬스터는 공격자를 자기 존에서 찾지 못해 쫓아가지 않는다. 몬스터 쪽 방향을 넣을 때 같이 정한다.</li>
+  </ul>
+</section>
 
-<h2 id="result">6. 결과</h2>
-<table>
-<tr><th>무엇을</th><th>조건</th><th>결과</th></tr>
-<tr><td>단위 테스트</td><td><code>ZoneTests</code> <code>BoundaryCombatTest</code> 11개 + 고르기·테스트 몹·배치 표 4개</td><td class="good">모두 통과. 존 둘을 잇는 왕복은 판정 뒤 세 걸음(존 틱 세 번)에 때린 사람 화면까지 온다</td></tr>
-<tr><td>테스트 몹 때리기</td><td>한 PC, 서버 4개, 헤드리스 클라이언트가 존 1 (199, 338)에 서서 30초 자동 공격(<code>--fight</code>). 경계 너머 존 2 테스트 몹까지 4.5</td><td>맞힘 68 중 경계 너머 58, 거절 0</td></tr>
-<tr><td>PvP</td><td>같은 30초, 존 1 (199, 250)과 존 2 (202, 250)에 선 둘이 서로 자동 공격(<code>--pvp</code>)</td><td>존 1 쪽: 맞힘 36(경계 너머 26)·처치 6·죽음 5, 존 2 쪽: 맞힘 32(경계 너머 26)·처치 5·죽음 5. 사거리 거절 1(걸어가는 중)</td></tr>
-<tr><td>서버 집계</td><td>위 30초의 존 로그 <code>경계 타격</code> 합</td><td>존 1→2 보냄 84(= 58 + 26), 존 2→1 보냄 26, 받은 쪽 적용 110, <span class="good">버림 0</span></td></tr>
-<tr><td>부하</td><td>봇 100명 60초(<code>StressBot</code>, 봇도 경계 너머 몬스터를 때린다 -- 이 커밋부터 부하 모양이 달라져 이전 부하 기록과 그대로 비교하지 않는다). 존 1·2 프로세스와 3·4 프로세스 사이도 오간다</td><td>STALL 0, 부하 봇 통과. 경계 타격 10초 구간마다 0~6건, 버림 0</td></tr>
-<tr><td>경계 타격 버림(부하)</td><td>541a002 서버(Release) + 같은 커밋 StressBot(받은 바이트 수만 더함), 봇 200명 180초, 2회. 한 PC, 서버 4개. 측정: 봇을 띄운 뒤 찍힌 존 로그 <code>경계 타격</code> 줄 합(봇이 끝나고 12초 기다려 마지막 10초 줄까지). 버림 비율 = (DroppedAtSource + DroppedAtTarget) / (Sent + DroppedAtSource)</td><td>1회: 보냄 113, 적용 106, 대상 쪽 버림 7, 보낸 쪽 버림 0 → <b>6.2%</b>(존 이동 461). 2회: 124, 119, 3, 0 → <b>2.4%</b>(존 이동 477). 버림은 모두 대상 존 쪽(두 번 합: 존 3 5건, 존 4 3건, 존 1 2건). 보냄 = 적용 + 대상 쪽 버림이 1회는 같고 2회는 2 모자람(끝날 때 오가던 것). 두 번 다 STALL 0, 통과</td></tr>
-<tr><td>공격 통지 +16바이트</td><td>같은 StressBot(541a002 + 받은 바이트 수)을 두 서버에 붙임: 전 = 532a896(통지 25바이트, worktree 빌드), 후 = 541a002(41바이트). 봇 200명 120초, 각 2회, 전·후·전·후 번갈아. 측정: 봇 끝 줄의 <code>bytesIn</code>(받은 프레임 크기 합, 헤더 포함)·<code>in</code>·<code>attackNotifies</code>·<code>kills</code>, 초당은 끝 줄 시간 122초로 나눔(MB = 10<sup>6</sup>바이트)</td><td>전: 95.2·93.5MB(0.78·0.77MB/s), 패킷 92.2만·91.6만, 공격 통지 4.23만·4.11만, 처치 741·746. 후: 280.9·277.8MB(2.30·2.28MB/s), 패킷 370만·367만, 공격 통지 295만·291만, 처치 614·623 → <span class="bad">+196%</span>. 16바이트 몫이 아니다: 후 커밋에서 생긴 죽지 않는 테스트 몹 2마리에 봇이 몰려 계속 때리고, 그 통지가 시야 안 봇 모두에게 가서 공격 통지가 70배가 됐다. 16바이트 몫(통지 수 × 16)은 후 실행 바이트의 16.8%</td></tr>
-<tr><td>공격 통지 +16바이트(테스트 몹 뺌)</td><td>위 후 서버(541a002) 그대로, 실행 폴더 <code>data/spawns.csv</code>에서 테스트 몹 두 줄만 빼고(끝나고 되돌림) 봇 200명 120초 2회. 위 네 번 뒤에 이어서 돌림(번갈아 돌리지 않음). 같은 측정</td><td>95.0·95.2MB(0.78·0.78MB/s), 패킷 91.8만·91.9만, 공격 통지 4.23만·4.18만, 처치 743·734 → 전 평균(94.35MB) 대비 <b>+0.8%</b>. 통지 수 × 16으로 계산한 몫(0.67MB = 0.7%)과 맞는다</td></tr>
-</table>
-<p class="note">"경계 너머" 맞힘 수는 클라이언트가 서버가 판정에 쓴 두 위치의 존을 비교해 센 추정값입니다(경로를 통지에 싣지 않음). 기준값은 서버 집계이고, 이번 실행에서는 둘이 맞았습니다(84 = 58 + 26).</p>
-<p class="note">버림 0은 손으로 돌린 30초 조건(한 PC, 존 이동 중인 대상을 일부러 때리지 않음)의 값입니다. 봇 200명 부하에서는 2.4~6.2%가 버려졌습니다("경계 타격 버림(부하)" 줄). 다만 봇은 몬스터만 때리고 몬스터는 존을 옮기지 않으므로, 이 버림은 존 이동 중인 대상 때문이 아니라 타격이 옆 존에 닿기 전에 대상이 다른 공격에 쓰러졌거나 치워진 경우로 봅니다(버림 이유를 나눠 세지 않아 추측). 존 이동 중인 플레이어를 노리는 시나리오의 버림 비율은 여전히 재지 않았습니다.</p>
-<p class="note">통지 크기만의 비용은 테스트 몹을 뺀 실행의 +0.8%입니다. 테스트 몹이 있으면 봇 부하 모양이 크게 바뀌어(공격 통지 70배) 이 커밋 전후 부하 기록을 그대로 비교할 수 없습니다. 그래서 이 측정을 올린 커밋부터 <code>StressBot</code>은 <code>monsters.csv</code>의 <code>ai=dummy</code> 몹을 때리지 않습니다(봇 200명 60초 확인: 공격 통지 1.98만, 받은 바이트 55.2MB, 통과). 위 "+196%"는 이 변경 전 값입니다.</p>
+<!-- ⑧ 접어 두기 -->
+<section id="more">
+  <h2>⑧ 접어 두기</h2>
 
-<h2 id="scope">7. 이번에 하지 않은 것</h2>
-<ul>
-<li>몬스터가 경계 너머 플레이어를 때리는 방향. 몬스터는 존을 넘지 않고(위치를 존 안으로 자름) 대상도 자기 존 플레이어에서만 고릅니다.</li>
-<li>경계 너머 광역 공격(보스). 광역 대상은 자기 존 유닛만 셉니다.</li>
-<li>몬스터의 반격. 경계 너머에서 맞은 몬스터는 공격자를 자기 존에서 찾지 못해 쫓지 않습니다(몬스터 쪽 방향을 넣을 때 같이 정합니다).</li>
-</ul>
+  <details>
+    <summary>왜 어려운가 (한 존 안과 경계의 차이)</summary>
+    <p>한 존 안에서는 공격자와 대상이 같은 서버, 같은 틱에 있습니다(<code>CombatResolver</code>: 판정 → 다음 틱 적용). 경계에서는 둘이 다른 존 서버(다른 프로세스일 수 있음)에 있고, 누구도 상대의 진짜 상태를 바로 보지 못합니다.</p>
+    <table>
+      <tr><th>문제</th><th>경계에서 생기는 일</th></tr>
+      <tr><td>판정하는 곳</td><td>사거리·쿨다운은 공격자 존이, 체력·생사는 대상 존이 압니다.</td></tr>
+      <tr><td>늦은 위치</td><td>고스트 위치는 보낸 존의 틱 끝 값이고, 받는 존의 다음 틱에 반영됩니다. 그사이 대상은 움직입니다.</td></tr>
+      <tr><td>오가는 중</td><td>타격이 가는 사이 대상이 또 다른 존으로 넘어갈 수 있습니다.</td></tr>
+      <tr><td>결과 전달</td><td>피해·사망을 양쪽 존 사람 모두에게 보여 줘야 합니다.</td></tr>
+      <tr><td>동시에 맞음</td><td>양쪽이 같은 순간 서로 죽이는 공격을 하면 순서를 누가 정하는지.</td></tr>
+    </table>
+  </details>
+
+  <details>
+    <summary>흐름을 글로 (단계마다 스레드 큐와 함수)</summary>
+    <ol>
+      <li><b>존 A · BASIC(공격자의 스레드 큐)</b>: C2ZAttack(대상 = 고스트 id) → <code>CombatResolver::Request</code>: 대상이 컨테이너에 없고 시야 격자에 고스트로 있다 → 사거리(고스트 위치, + 여유 3) → 쿨다운 → 원격 적중으로 큐에.</li>
+      <li><b>존 A · TICK (다음 존 틱)</b>: <code>Resolve</code>: 원격 적중은 체력을 깎지 않는다. 고스트 표에서 그 고스트를 보내 준 존을 찾아 이번 틱 고스트 조각의 <code>hits</code>에 싣는다(고스트가 이미 없으면 버리고 센다). → Z2WGhostSync(기존 고스트 조각과 같은 길)</li>
+      <li><b>World · Zone 연결 스레드 큐</b>: <code>FilterGhostSyncFor</code>: 타격은 받는 존 번호가 같은 것만 그 존에 넘긴다. → W2ZGhostSync</li>
+      <li><b>존 B · TICK</b>: 다음 틱에서 유닛 틱 뒤 <code>Resolve</code> 앞에 받은 조각의 타격을 꺼내 바로 그 틱 <code>Resolve</code>에서 한 존 안의 적중과 같은 길로 체력을 깎는다(대상이 없거나 존 이동 중이거나 이미 쓰러졌으면 버리고 센다) → <code>NotifyNear</code>. 대상이 경계 띠 안이므로 알림이 고스트 조각의 events 로 간다.</li>
+      <li><b>존 A · TICK</b>: 고스트 둘레(공격자 포함)에 Z2CAttackNotify. 공격자 화면에 피해 숫자, 서버가 판정한 두 위치.</li>
+    </ol>
+    <p class="note">왕복은 존 틱 두세 번(100~150ms)입니다. 한 존 안의 공격(다음 틱, 50ms 이내)보다 늦습니다. 이것이 결정 ⑦의 대가입니다.</p>
+  </details>
+
+  <details>
+    <summary>결정 일곱 가지 자세히 (얻는 것 · 잃는 것)</summary>
+    <div class="decision">
+      <h3>① 판정은 어느 서버가 하나</h3>
+      <table>
+        <tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
+        <tr><td class="good">공격자 존이 생존·사거리·쿨다운, 대상 존이 체력·사망 (고름)</td><td>한 존 안의 2단계 구조(판정은 공격자 스레드 큐, 적용은 대상 틱)와 같은 모양이다. 쿨다운이 공격자 칸에 그대로 있다.</td><td>판정이 두 서버에 나뉜다. 대상 존은 공격자 존의 판정을 믿는다(서버끼리는 믿는다).</td></tr>
+        <tr><td>대상 존이 모두 판정</td><td>한 곳에서 판정한다.</td><td>공격자의 쿨다운·생존을 대상 존이 모른다. 넘겨받거나 공격자 존에 다시 묻는 왕복이 필요하다.</td></tr>
+      </table>
+    </div>
+    <div class="decision">
+      <h3>② 고스트 위치가 늦은데 사거리는</h3>
+      <table>
+        <tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
+        <tr><td class="good">고스트 대상이면 사거리에 고정 여유 3 (고름)</td><td>단순하다. 기록이 필요 없다.</td><td>대상이 움직이는 쪽에 따라 최대 3만큼 먼 데서도 맞는다.</td></tr>
+        <tr><td>과거 위치로 되감아 판정(lag compensation)</td><td>정확하다.</td><td>유닛마다 위치 기록, 존 사이 시각 맞추기가 필요하다.</td></tr>
+      </table>
+      <p>여유 값의 근거: 고스트 위치는 보낸 존의 틱 끝 값이고 받는 존의 다음 틱(최대 50ms 뒤)에 격자에 반영됩니다. 서버 연결 지연은 한 PC에서 평균 0.113ms라(<a href="ghost.html">ghost.html</a>) 무시하면, 판정 순간까지 최대 약 두 틱(100ms) 늦습니다. 플레이어 속도 30 x 0.1초 = 3입니다(<code>Common::kGhostRangeSlack</code>). 몬스터는 플레이어보다 느려 이 안에 듭니다. 서버가 다른 PC로 나뉘어 서버 연결 지연이 커지면 이 값을 다시 정합니다.</p>
+    </div>
+    <div class="decision">
+      <h3>③ 타격이 가는 사이 대상이 존을 넘어가면</h3>
+      <table>
+        <tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
+        <tr><td class="good">버린다(빗나감) + 버린 수를 센다 (고름)</td><td>단순하다. 두 번 처리될 일이 없다.</td><td>드물게 타격이 사라진다.</td></tr>
+        <tr><td>받은 존이 새로 옮겨 간 존으로 한 번 넘겨준다</td><td>잃지 않는다.</td><td>넘겨주는 길과 중복 방지가 필요하다.</td></tr>
+      </table>
+      <p>버리는 곳은 두 군데입니다. 공격자 존이 실으려는데 고스트가 이미 없거나 존 이동으로 남겨 둔 고스트(아직 아무 존도 이어받지 않음)일 때, 대상 존이 적용하려는데 대상이 없거나 존 이동 중일 때(이미 쓰러진 대상도 여기에 셉니다)입니다. 둘 다 존마다 세어 10초마다 로그(<code>경계 타격</code>: Sent·Applied·DroppedAtSource·DroppedAtTarget)로 남깁니다. 옆 존에서 온 고스트 통지(<code>Common::GhostNotifies</code>의 공격·부활·시전·레벨 업)가 목록 밖 번호이거나, 읽을 수 없거나(모자란 바이트·정의 밖 열거값), 본문의 유닛 id가 그 고스트와 다르면 클라이언트에 보내지 않고 버리며, 그 수도 같은 줄(UnreadableNotify)에 남깁니다. 버림 비율이 크면 넘겨주기로 바꿉니다.</p>
+      <p class="note">대가: 판정(BASIC)은 고스트 표(TICK 전용)를 보지 않으므로, 남겨 둔 고스트도 최대 1초(<code>kGhostLingerTicks</code>) 동안 판정은 통과하고 쿨다운을 씁니다. 그 타격은 공격자 존에서 버려지고 거절 통지는 가지 않습니다(빗나감으로 보입니다).</p>
+    </div>
+    <div class="decision">
+      <h3>④ 양쪽이 동시에 죽이면</h3>
+      <table>
+        <tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
+        <tr><td class="good">각 존이 자기 대상만 처리한다 -- 둘 다 죽을 수 있다 (고름)</td><td>왕복이 늘지 않는다.</td><td>"서로 죽음"이 생긴다.</td></tr>
+        <tr><td>한쪽이 순서를 정한다</td><td>먼저 친 쪽만 산다.</td><td>공격마다 확인 왕복이 늘어 느려진다.</td></tr>
+      </table>
+      <p>한 존 안에서는 "적용할 때 공격자가 죽어 있으면 버린다"가 있습니다(<code>Resolve</code>). 원격 타격은 이 검사를 건너뛰고 그대로 들어갑니다. 공격자가 그사이 대상 존으로 옮겨 와 쓰러져 있어도 이미 판정된 타격이므로 들어갑니다. 경계에서는 둘 다 죽는 것을 규칙으로 인정한 것입니다.</p>
+    </div>
+    <div class="decision">
+      <h3>⑤ 서버가 죽거나 서버 연결이 끊기면</h3>
+      <table>
+        <tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
+        <tr><td class="good">그 틱의 타격은 사라진다 (고름)</td><td>재전송·중복 방지가 없다. 고스트 조각도 서버 연결이 끊기면 그 틱 몫을 버린다(같은 규칙).</td><td>장애 순간의 피해가 빠진다.</td></tr>
+        <tr><td>확인 응답과 재전송</td><td>정확하다.</td><td>중복 적용 방지(번호)가 필요하다.</td></tr>
+      </table>
+      <p>전투 피해는 다음 타격이 덮습니다. 아이템·돈처럼 사라지면 안 되는 것은 이 길로 보내지 않습니다. 일반 몬스터도 경계 너머 타격으로 쓰러질 수 있지만, 전리품은 대상 존이 자기 자리에 떨어뜨리고(평소 <code>LootSpawner</code>) 서버 연결로는 체력 피해만 오갑니다. 그 전리품은 공격자가 존을 건너가야 줍습니다.</p>
+    </div>
+    <div class="decision">
+      <h3>⑥ 위치를 조작하는 클라이언트는</h3>
+      <table>
+        <tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
+        <tr><td class="good">서버가 아는 위치로만 판정 (고름, 지금도 같음)</td><td>클라이언트는 대상 id 와 기술만 보낸다. 공격자 위치는 서버가 검증해 확정한 이동 칸 값이다.</td><td>클라이언트 화면과 서버 판정이 조금 다를 수 있다. 그래서 서버가 판정에 쓴 두 위치를 통지에 실어 화면에 그린다. 대가: 모든 공격 통지(<code>Z2CAttackNotify</code>)가 25바이트에서 41바이트로 커졌다(받는 바이트 변화는 ⑥의 "공격 알림 +16바이트" 줄).</td></tr>
+        <tr><td>클라이언트가 보낸 위치로 판정</td><td>체감이 좋다.</td><td>핵에 약하다.</td></tr>
+      </table>
+    </div>
+    <div class="decision">
+      <h3>⑦ 타격은 어느 길로 보내나</h3>
+      <table>
+        <tr><th>선택지</th><th>얻는 것</th><th>잃는 것</th></tr>
+        <tr><td class="good">기존 고스트 조각(<code>GhostSyncPacket</code>)에 <code>hits</code> 목록 추가 (고름)</td><td>새 패킷·새 경로가 없다. 고스트 상태·통지와 같은 서버 연결·같은 순서로 간다.</td><td>고스트 주기(틱 끝)에 묶여 바로 가지 않는다(최대 한 틱).</td></tr>
+        <tr><td>전용 패킷(Z2W/W2ZRemoteHit)</td><td>틱을 기다리지 않는다.</td><td>고스트 동기와 순서가 어긋날 수 있다(아직 안 보이는 고스트에 대한 타격). World 중계 코드가 하나 더.</td></tr>
+      </table>
+    </div>
+  </details>
+
+  <details>
+    <summary>어떻게 확인하나</summary>
+    <table>
+      <tr><th>무엇을</th><th>어떻게</th></tr>
+      <tr><td>판정과 전달</td><td><code>ZoneTests</code>의 <code>BoundaryCombatTest</code>: 고스트 대상 판정(여유 안·밖, 쿨다운), 조각에 실림, World 고르기(받는 존만), 대상 존 적용, 버림(고스트가 사라짐·남겨 둔 고스트·대상 존 이동 중·대상 없음)과 버린 수, 공격자가 대상 존으로 옮겨 와 쓰러져도 들어감, 타격이 조각 상한(24)을 넘을 때 나뉘어 한 번씩 들어감.</td></tr>
+      <tr><td>눈으로</td><td>존 경계 양쪽에 죽지 않는 테스트 몹(<code>monsters.csv</code> 의 <code>dummy</code>, <code>spawns.csv</code> 의 고정 좌표). 클라이언트(F4)가 사거리 원, 클라이언트가 본 공격선, 서버가 판정에 쓴 두 위치, 거절 표시를 그린다.</td></tr>
+      <tr><td>사람끼리</td><td>클라이언트 P 로 플레이어도 대상에 넣는다(PvP). 같은 길을 탄다.</td></tr>
+      <tr><td>측정</td><td>존 로그 <code>경계 타격</code> 10초마다. 버림 비율과 고스트 지연(<code>고스트 지연</code>)을 같이 본다.</td></tr>
+    </table>
+  </details>
+
+  <details>
+    <summary>측정 조건과 결과 전체</summary>
+    <table>
+      <tr><th>무엇을</th><th>조건</th><th>결과</th></tr>
+      <tr><td>단위 테스트</td><td><code>ZoneTests</code> <code>BoundaryCombatTest</code> 11개 + 고르기·테스트 몹·배치 표 4개</td><td class="good">모두 통과. 존 둘을 잇는 왕복은 판정 뒤 세 걸음(존 틱 세 번)에 때린 사람 화면까지 온다</td></tr>
+      <tr><td>테스트 몹 때리기</td><td>한 PC, 서버 4개, 헤드리스 클라이언트가 존 1 (199, 338)에 서서 30초 자동 공격(<code>--fight</code>). 경계 너머 존 2 테스트 몹까지 4.5</td><td>맞힘 68 중 경계 너머 58, 거절 0</td></tr>
+      <tr><td>PvP</td><td>같은 30초, 존 1 (199, 250)과 존 2 (202, 250)에 선 둘이 서로 자동 공격(<code>--pvp</code>)</td><td>존 1 쪽: 맞힘 36(경계 너머 26)·처치 6·죽음 5, 존 2 쪽: 맞힘 32(경계 너머 26)·처치 5·죽음 5. 사거리 거절 1(걸어가는 중)</td></tr>
+      <tr><td>서버 집계</td><td>위 30초의 존 로그 <code>경계 타격</code> 합</td><td>존 1→2 보냄 84(= 58 + 26), 존 2→1 보냄 26, 받은 쪽 적용 110, <span class="good">버림 0</span></td></tr>
+      <tr><td>부하</td><td>봇 100명 60초(<code>StressBot</code>, 봇도 경계 너머 몬스터를 때린다 -- 이 커밋부터 부하 모양이 달라져 이전 부하 기록과 그대로 비교하지 않는다). 존 1·2 프로세스와 3·4 프로세스 사이도 오간다</td><td>STALL 0, 부하 봇 통과. 경계 타격 10초 구간마다 0~6건, 버림 0</td></tr>
+      <tr><td>경계 타격 버림(부하)</td><td>541a002 서버(Release) + 같은 커밋 StressBot(받은 바이트 수만 더함), 봇 200명 180초, 2회. 한 PC, 서버 4개. 측정: 봇을 띄운 뒤 찍힌 존 로그 <code>경계 타격</code> 줄 합(봇이 끝나고 12초 기다려 마지막 10초 줄까지). 버림 비율 = (DroppedAtSource + DroppedAtTarget) / (Sent + DroppedAtSource)</td><td>1회: 보냄 113, 적용 106, 대상 쪽 버림 7, 보낸 쪽 버림 0 → <b>6.2%</b>(존 이동 461). 2회: 124, 119, 3, 0 → <b>2.4%</b>(존 이동 477). 버림은 모두 대상 존 쪽(두 번 합: 존 3 5건, 존 4 3건, 존 1 2건). 보냄 = 적용 + 대상 쪽 버림이 1회는 같고 2회는 2 모자람(끝날 때 오가던 것). 두 번 다 STALL 0, 통과</td></tr>
+      <tr><td>공격 통지 +16바이트</td><td>같은 StressBot(541a002 + 받은 바이트 수)을 두 서버에 붙임: 전 = 532a896(통지 25바이트, worktree 빌드), 후 = 541a002(41바이트). 봇 200명 120초, 각 2회, 전·후·전·후 번갈아. 측정: 봇 끝 줄의 <code>bytesIn</code>(받은 패킷 크기 합, 헤더 포함)·<code>in</code>·<code>attackNotifies</code>·<code>kills</code>, 초당은 끝 줄 시간 122초로 나눔(MB = 10<sup>6</sup>바이트)</td><td>전: 95.2·93.5MB(0.78·0.77MB/s), 패킷 92.2만·91.6만, 공격 통지 4.23만·4.11만, 처치 741·746. 후: 280.9·277.8MB(2.30·2.28MB/s), 패킷 370만·367만, 공격 통지 295만·291만, 처치 614·623 → <span class="bad">+196%</span>. 16바이트 몫이 아니다: 후 커밋에서 생긴 죽지 않는 테스트 몹 2마리에 봇이 몰려 계속 때리고, 그 통지가 시야 안 봇 모두에게 가서 공격 통지가 70배가 됐다. 16바이트 몫(통지 수 × 16)은 후 실행 바이트의 16.8%</td></tr>
+      <tr><td>공격 통지 +16바이트(테스트 몹 뺌)</td><td>위 후 서버(541a002) 그대로, 실행 폴더 <code>data/spawns.csv</code>에서 테스트 몹 두 줄만 빼고(끝나고 되돌림) 봇 200명 120초 2회. 위 네 번 뒤에 이어서 돌림(번갈아 돌리지 않음). 같은 측정</td><td>95.0·95.2MB(0.78·0.78MB/s), 패킷 91.8만·91.9만, 공격 통지 4.23만·4.18만, 처치 743·734 → 전 평균(94.35MB) 대비 <b>+0.8%</b>. 통지 수 × 16으로 계산한 몫(0.67MB = 0.7%)과 맞는다</td></tr>
+    </table>
+    <p class="note">"경계 너머" 맞힘 수는 클라이언트가 서버가 판정에 쓴 두 위치의 존을 비교해 센 추정값입니다(경로를 통지에 싣지 않음). 기준값은 서버 집계이고, 이번 실행에서는 둘이 맞았습니다(84 = 58 + 26).</p>
+    <p class="note">버림 0은 손으로 돌린 30초 조건(한 PC, 존 이동 중인 대상을 일부러 때리지 않음)의 값입니다. 봇 200명 부하에서는 2.4~6.2%가 버려졌습니다("경계 타격 버림(부하)" 줄). 다만 봇은 몬스터만 때리고 몬스터는 존을 옮기지 않으므로, 이 버림은 존 이동 중인 대상 때문이 아니라 타격이 옆 존에 닿기 전에 대상이 다른 공격에 쓰러졌거나 치워진 경우로 봅니다(버림 이유를 나눠 세지 않아 추측). 존 이동 중인 플레이어를 노리는 시나리오의 버림 비율은 여전히 재지 않았습니다.</p>
+    <p class="note">통지 크기만의 비용은 테스트 몹을 뺀 실행의 +0.8%입니다. 테스트 몹이 있으면 봇 부하 모양이 크게 바뀌어(공격 통지 70배) 이 커밋 전후 부하 기록을 그대로 비교할 수 없습니다. 그래서 이 측정을 올린 커밋부터 <code>StressBot</code>은 <code>monsters.csv</code>의 <code>ai=dummy</code> 몹을 때리지 않습니다(봇 200명 60초 확인: 공격 통지 1.98만, 받은 바이트 55.2MB, 통과). 위 "+196%"는 이 변경 전 값입니다.</p>
+  </details>
+</section>
 
 </main>
 </body>
