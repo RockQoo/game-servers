@@ -28,7 +28,9 @@ public:
     // 재현: MoveRequestTest.PredictedMovesCatchingUpWithTheBudgetDoNotEndTheWait, MoveRequestTest.CorrectionIsResentWhenTheWaitRunsOut
     static constexpr auto kCorrectionWait = std::chrono::seconds{1};
 
-    // 보정 좌표에서 직업 속도 x 여유 x 이 시간 안이면 보정을 받은 클라이언트의 걸음으로 본다. 클라이언트 한 프레임 이동 상한(0.1초)과 같다.
+    // 보정 좌표에서 직업 속도 x 여유 x 이 시간 안이면 보정을 받은 클라이언트의 걸음으로 본다. 클라이언트·봇은 받자마자 보정 좌표를 그대로
+    // 보내(거리 0) 이 값에 기대지 않는다 -- 다음 걸음은 프레임 + 송신 간격(0.15초치)까지 걸어 이 밖일 수 있다.
+    // 재현: MoveRequestTest.WithoutTheCorrectionEchoAFirstStepPastNearIsDroppedForTheWholeWait, MoveRequestTest.CorrectionEchoEndsTheWait
     static constexpr float kCorrectionNearSec = 0.1f;
 
     MoveComponent(const float x, const float y) noexcept
@@ -70,7 +72,7 @@ public:
         bool log{};                   // 이번 거절을 로그로 남길 차례다(kRejectLogInterval)
         uint32_t suppressed{};        // 지난 로그 뒤 남기지 않은 거절 수
         uint32_t dropped{};           // 이 존에서 보정 기다림 중 버린 이동 수
-        bool silent{};                // 보정·집계·로그 없이 버린다(Dead, kCorrectionWait 안)
+        bool silent{};                // 보정·누적·로그 없이 버린다(Dead, kCorrectionWait 안 -- 이것은 dropped 로만 센다)
     };
 
     // 검사(MoveValidator)·기록·거절 집계가 한 잠금 안이다. 보정 전송과 로그는 호출부가 잠금을 놓은 뒤에 한다.

@@ -205,7 +205,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 break;
 
             case PacketId.Z2CMoveCorrect:
-                if (moveCorrection_.OnCorrect(packet.Body) is { } corrected)
+                if (moveCorrection_.OnCorrect(packet.Body, SendCorrectedMove) is { } corrected)
                 {
                     OnMoveCorrect(corrected.X, corrected.Y);
                 }
@@ -398,13 +398,24 @@ public partial class WorldScreen : Node, IPacketScreen
         }
     }
 
-    // 서버가 내 이동을 거절했다: 서버가 받아들인 마지막 요청 좌표로 바로 옮긴다(보간 없음). 서버는 다음 이동을 이 좌표에서 재므로 여기서 다시 걸으면 된다.
+    // 송신 간격을 기다리지 않는다: 기다리는 동안 걸은 거리만큼 보정 좌표에서 멀어져 서버가 보정 기다림을 끝내지 않는다.
+    private void SendCorrectedMove(PacketId id, byte[] body)
+    {
+        if (main_.Link is { Connected: true } link)
+        {
+            link.Send(id, body);
+            hud_.CountSent();
+        }
+    }
+
+    // 서버가 내 이동을 거절했다: 서버가 받아들인 마지막 요청 좌표로 바로 옮긴다(보간 없음). 그 좌표는 SendCorrectedMove 가 이미 보냈다.
     private void OnMoveCorrect(float x, float y)
     {
         (x_, y_) = (x, y);
         (serverX_, serverY_) = (x, y);
         mine_?.Place(ToWorld(x, y));
-        moveDirty_ = true;
+        moveDirty_ = false;
+        moveSentAt_ = Now;
         hud_.AddSystemLine($"서버가 이동을 되돌렸습니다 ({x:F1}, {y:F1}).");
     }
 

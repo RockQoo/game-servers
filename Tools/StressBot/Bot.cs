@@ -223,10 +223,11 @@ public sealed class Bot(int index, string name, Options options)
                     break;
 
                 case PacketId.Z2CMoveCorrect:
-                    if (moveCorrection_.OnCorrect(packet.Body) is { } corrected)
+                    if (moveCorrection_.OnCorrect(packet.Body, Send) is { } corrected)
                     {
-                        // 보간 없이 그 자리로: 다음 걸음은 서버가 받아들인 좌표에서 잰다.
+                        // 보간 없이 그 자리로(그 좌표는 OnCorrect 가 이미 보냈다): 다음 걸음은 서버가 받아들인 좌표에서 잰다.
                         (x_, y_) = (corrected.X, corrected.Y);
+                        lastMoveSentAt_ = Now;
                         Interlocked.Increment(ref Stats.MoveCorrected);
                         Stats.Count(Stats.MoveCorrectReasons, corrected.Reason.ToString());
                     }

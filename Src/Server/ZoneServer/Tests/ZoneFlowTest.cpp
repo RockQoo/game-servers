@@ -15,6 +15,7 @@
 #include "Player/PlayerLevel.h"
 #include "Player/PlayerLoot.h"
 #include "Player/PlayerStreamHandler.h"
+#include "Processor/ProcessorIds.h"
 #include "Processor/ZoneMsg.h"
 #include "Processor/TickProcessor.h"
 #include "Processor/ZoneNetworkProcessor.h"
@@ -35,6 +36,7 @@
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Core/Src/Pipeline/Message.h"
+#include "Server/Core/Src/Pipeline/ProducerHolder.h"
 
 #include "Server/Tests/SessionTap.h"
 #include "AllocFailure.h"
@@ -1441,21 +1443,89 @@ namespace
         EXPECT_FLOAT_EQ(Find(1)->GetPosition().x, x);
     }
 
-    // 위 TC 는 받은 시각을 직접 넣는다. 실제로 그 시각을 찍는 곳은 LB 가 BASIC 으로 넘길 본문을 만들 때다(빠지면 HandleMove 가
-    // 처리 시각으로 대신해 레인 대기가 다시 TooFast 가 된다).
-    TEST_F(ZoneFlowTest, BasicBodyFromTheLbIsStampedWithTheReceiveTime)
+    // 위 TC 는 받은 시각을 직접 넣는다. 실제로 그 시각을 찍는 곳은 LB 가 BASIC 으로 넘길 때다(빠지면 HandleMove 가 처리 시각으로
+    // 대신해 레인 대기가 다시 TooFast 가 된다). 실제 레인(LB → BASIC)에 봉투를 넣어 BASIC 이 받은 본문을 본다.
+    class ZoneLbToBasicTest : public ::testing::Test
     {
-        const std::vector<byte> payload = Common::ToBytes(Common::C2ZMove{.move = Common::Position{1.0f, 2.0f}});
-        const auto before = std::chrono::steady_clock::now();
-        const auto body = ZoneNetworkProcessor::MakeBasicBody(PacketId::C2ZMove, Core::SessionId{ClientOf(1)}, Common::PlayerId{1}, payload);
-        const auto after = std::chrono::steady_clock::now();
+    protected:
+        // BASIC 에서 FromWorldStream 본문을 받아 둔다.
+        class RecordingBasic final : public Core::MessageProcessor
+        {
+        public:
+            [[nodiscard]] std::string_view Name() const override { return "RecordingBasic"; }
+            void RegistHandler() override { Regist(EZoneMsg::FromWorldStream, &RecordingBasic::OnFromWorld); }
 
-        EXPECT_NE(body.receivedAt, std::chrono::steady_clock::time_point{}) << "받은 시각을 찍는다";
-        EXPECT_GE(body.receivedAt, before);
-        EXPECT_LE(body.receivedAt, after);
-        EXPECT_EQ(body.packetId, PacketId::C2ZMove);
-        EXPECT_EQ(body.playerId, Common::PlayerId{1});
-        EXPECT_EQ(body.payload, payload);
+            [[nodiscard]] std::optional<FromWorldStreamBody> Received() const
+            {
+                const std::lock_guard lock(_mutex);
+                return _received;
+            }
+
+        private:
+            void OnFromWorld(const Core::OwnerId& /*owner*/, const FromWorldStreamBody& body)
+            {
+                const std::lock_guard lock(_mutex);
+                _received = body;
+            }
+
+            mutable std::mutex _mutex;
+            std::optional<FromWorldStreamBody> _received;
+        };
+
+        void SetUp() override
+        {
+            auto& holder = Core::ProducerHolder::Instance();
+            holder.InitProducer(Core::EProducerType::Lb, 1);
+            holder.InitProducer(Core::EProducerType::Basic, 1);
+            ZoneLaneTarget target;
+            target.lb = holder.GetProducer(Core::EProducerType::Lb)->AddProcessor(
+                std::make_unique<ZoneNetworkProcessor>(kZone, _worldLink));
+            auto basic = std::make_unique<RecordingBasic>();
+            _basic = basic.get();
+            target.basic = holder.GetProducer(Core::EProducerType::Basic)->AddProcessor(std::move(basic));
+            Ids().zones[kZone] = target;
+            holder.Start();
+        }
+
+        void TearDown() override
+        {
+            auto& holder = Core::ProducerHolder::Instance();
+            holder.Stop();
+            holder.Shutdown();
+            Ids() = ZoneProcessorIds{};
+        }
+
+        static constexpr Common::ZoneId kZone{1};
+        Core::SessionHolder _worldLink;
+        RecordingBasic* _basic{};
+    };
+
+    TEST_F(ZoneLbToBasicTest, BasicBodyFromTheLbIsStampedWithTheReceiveTime)
+    {
+        using namespace std::chrono_literals;
+        const std::vector<byte> inner = Common::ToBytes(Common::C2ZMove{.move = Common::Position{1.0f, 2.0f}});
+        const auto before = std::chrono::steady_clock::now();
+        Core::PushMsg<Core::EProducerType::Lb>(
+            EZoneMsg::OnRecvStream, Ids().ZoneTarget(kZone).lb, Core::OwnerId{1},
+            RecvStreamBody{nullptr, PacketId::W2ZPlayerStream,
+                           Common::WrapPlayerStream(7, 70, static_cast<uint16_t>(PacketId::C2ZMove), inner)});
+
+        std::optional<FromWorldStreamBody> body;
+        for (int32_t i = 0; i < 500 && !body; ++i)
+        {
+            std::this_thread::sleep_for(2ms);
+            body = _basic->Received();
+        }
+        const auto after = std::chrono::steady_clock::now();
+        ASSERT_TRUE(body) << "LB 가 BASIC 으로 넘겼다";
+
+        EXPECT_NE(body->receivedAt, std::chrono::steady_clock::time_point{}) << "받은 시각을 찍는다";
+        EXPECT_GE(body->receivedAt, before);
+        EXPECT_LE(body->receivedAt, after);
+        EXPECT_EQ(body->packetId, PacketId::C2ZMove);
+        EXPECT_EQ(body->playerId, Common::PlayerId{7});
+        EXPECT_EQ(body->clientSessionId, Core::SessionId{70});
+        EXPECT_EQ(body->payload, inner);
     }
 
     // 받아들인 이동이 틱에 확정되기 전에 쓰러지면 틱이 요청을 지워 서버 위치가 남는다. 부활 통지 좌표에서 다시 걷는 클라이언트는 거절되지 않는다.

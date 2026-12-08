@@ -17,12 +17,12 @@ public:
     [[nodiscard]] std::string_view Name() const override { return "ZoneNetwork"; }
     void RegistHandler() override;
 
-    // 이동 예산의 기준 시각(receivedAt)을 여기서 찍는다. 재현: ZoneFlowTest.BasicBodyFromTheLbIsStampedWithTheReceiveTime
-    [[nodiscard]] static FromWorldStreamBody MakeBasicBody(PacketId packetId, Core::SessionId clientSessionId, Common::PlayerId playerId,
-                                                           std::span<const byte> payload);
-
 private:
     void OnRecvStream(const Core::OwnerId& owner, const RecvStreamBody& body);
+
+    // 이동 예산의 기준 시각(receivedAt)을 여기서 찍는다. 재현: ZoneLbToBasicTest.BasicBodyFromTheLbIsStampedWithTheReceiveTime
+    [[nodiscard]] static FromWorldStreamBody MakeBasicBody(PacketId packetId, Core::SessionId clientSessionId, Common::PlayerId playerId,
+                                                           std::span<const byte> payload);
 
     void PushToBasic(const PacketId packetId, const Core::SessionId clientSessionId,
                      const Common::PlayerId playerId, const std::span<const byte> payload) const;
