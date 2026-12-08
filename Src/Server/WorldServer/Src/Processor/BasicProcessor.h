@@ -89,6 +89,7 @@ private:
     // --- Zone 링크 ---
     void HandleZoneRegister(const Core::Session::SPtr& zoneSession, const Common::Z2WZoneRegister& registerPacket);
     void HandleForwardToWorld(const Core::Session::SPtr& zoneSession, const Common::Z2WRelay& packet);
+    void ForwardClientBundle(std::span<const byte> payload);
 
     // 링크 레인에서 바로 처리한다(보낸 존의 순서 유지).
     void HandleGhostSync(const Core::Session::SPtr& zoneSession, const Common::Z2WGhostSync& sync);
@@ -127,6 +128,10 @@ private:
     // PlayerManager 를 보면 아직 각자의 레인에서 등록되지 않은 접속을 놓친다. 링크마다 레인이 달라 잠금이 있다.
     std::mutex _gatewayClientsMutex;
     std::unordered_map<Core::SessionId, std::unordered_set<Core::SessionId>> _gatewayClients;
+
+    // 존이 보낸 묶음의 gatewayLinkId -> 링크. 쓰기는 Gateway 링크 레인, 읽기는 존 링크 레인들.
+    std::mutex _gatewayLinksMutex;
+    std::unordered_map<Core::SessionId, Core::Session::SPtr> _gatewayLinks;
 
     PlayerManager::RwLocked& _playerManager;
     ZoneRegistry::RwLocked& _zoneRegistry;

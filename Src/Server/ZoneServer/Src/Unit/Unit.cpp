@@ -56,6 +56,11 @@ Core::SessionId Unit::GetClientSessionId() const noexcept
     return Core::SessionId{};
 }
 
+ClientRoute Unit::GetClientRoute() const noexcept
+{
+    return ClientRoute{};
+}
+
 Core::SessionHolder* Unit::GetWorldLink() const noexcept
 {
     return nullptr;

@@ -20,7 +20,7 @@ public:
 
     // 전제: 콘텐츠 칸은 PlayerContents::Init 이 AddUnit 전에 채운다(칸이 빈 Player 를 다른 레인이 볼 길이 없게). 저장된 레벨의 전투 칸 반영도 그때다.
     // classSpec 에 기본 인자를 두지 않는다: 직업을 빠뜨린 경로가 조용히 다른 수치로 들어가지 않고 컴파일 오류가 되게.
-    Player(Core::SessionHolder& worldLink, const Core::SessionId clientSessionId,
+    Player(Core::SessionHolder& worldLink, const ClientRoute route,
            const Common::PlayerId playerId, const Common::ZoneId zoneId,
            const float x, const float y,
            const ClassSpec& classSpec);
@@ -38,7 +38,12 @@ public:
 
     [[nodiscard]] Core::SessionId GetClientSessionId() const noexcept override
     {
-        return _clientSessionId;
+        return _route.clientSessionId;
+    }
+
+    [[nodiscard]] ClientRoute GetClientRoute() const noexcept override
+    {
+        return _route;
     }
 
     [[nodiscard]] Core::SessionHolder* GetWorldLink() const noexcept override
@@ -98,7 +103,7 @@ private:
 
     Core::SessionHolder& _worldLink;
 
-    const Core::SessionId _clientSessionId;
+    const ClientRoute _route;
     const ClassSpec _classSpec;
 
     std::array<std::unique_ptr<IPlayerModelSlot>, kPlayerModelCount> _models{};

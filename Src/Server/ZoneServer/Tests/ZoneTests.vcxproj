@@ -53,6 +53,7 @@
     <ClCompile Include="MonsterAiComponentTest.cpp" />
     <ClCompile Include="MonsterTableTest.cpp" />
     <ClCompile Include="PacketFormatTest.cpp" />
+    <ClCompile Include="ClientBundleTest.cpp" />
     <ClCompile Include="PlayerModelTest.cpp" />
     <ClCompile Include="SkillTest.cpp" />
     <ClCompile Include="UnitComponentTest.cpp" />

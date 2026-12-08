@@ -134,6 +134,9 @@ namespace Common
         static constexpr PacketId kPacketId = PacketId::W2ZEnterZone;
 
         W2ZEnterZoneHead head{};
+        // 그 사람이 붙은 Gateway 링크의 World 쪽 세션 id. 존은 클라이언트행 통지를 이 값별로 묶고(Z2WClientBundle),
+        // World 는 묶음을 풀지 않고 이 링크로 넘긴다. 존이 아는 것은 이 번호뿐이다(Gateway 를 직접 모른다).
+        uint64_t gatewayLinkId{};
         // 그 사람의 직업(DB players.class_id). 존이 classes.csv 의 그 줄로 최대 HP·기본 공격을 정하고, 출현 통지의
         // variant 로 둘레에 알린다(ZoneProcessor::HandleEnterZone). 어디로 갈지가 아니라 그 사람의 성질이라 head 밖에 둔다.
         ECharacterClass characterClass{};
@@ -143,7 +146,7 @@ namespace Common
         std::vector<CurrencyInfo> currencies{};
         std::vector<ItemInfo> items{};
 
-        SERIALIZE_FIELDS(head, characterClass, level, mails, currencies, items)
+        SERIALIZE_FIELDS(head, gatewayLinkId, characterClass, level, mails, currencies, items)
     };
 
     // 존이 "이 플레이어가 내 사각형을 벗어났다"고 올린다. **필드는 W2ZEnterZoneHead와 같지만

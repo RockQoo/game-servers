@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Unit/ClientRoute.h"
+
 #include "Server/Core/Src/Base/BasicTypes.h"
 #include "Server/Core/Src/Network/SessionId.h"
 #include "Server/Core/Src/Network/Session.h"
@@ -92,7 +94,7 @@ struct ZoneTickBody final
 // 대상 목록은 보내는 쪽이 걸러낸 사본이다: BROADCAST 레인이 존의 컨테이너 잠금에 묶이지 않게.
 struct FanoutBody final
 {
-    std::vector<Core::SessionId> targets;
+    std::vector<ClientRoute> targets;
     PacketId innerPacketId{};
     std::vector<byte> payload;
 };

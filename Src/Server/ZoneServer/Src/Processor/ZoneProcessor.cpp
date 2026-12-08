@@ -93,7 +93,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
     else
     {
         // 모델 칸은 AddUnit 전에 다 채운다: 칸이 덜 찬 Player 를 다른 레인이 볼 길이 없게.
-        player = std::make_shared<Player>(_zone->GetWorldLink(), clientSessionId, playerId,
+        player = std::make_shared<Player>(_zone->GetWorldLink(), ClientRoute{packet.gatewayLinkId, clientSessionId}, playerId,
                                           _zone->GetZoneId(), packet.head.x, packet.head.y,
                                           ClassSpecFor(playerId, packet.characterClass));
         PlayerContents::Init(*player, packet);

@@ -37,6 +37,9 @@
     <ClInclude Include="Src\Player\CurrencyModel.h">
       <Filter>Player</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Unit\ClientRoute.h">
+      <Filter>Unit</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Unit\GhostUnit.h">
       <Filter>Unit</Filter>
     </ClInclude>
@@ -167,6 +170,9 @@
       <Filter>Player</Filter>
     </ClInclude>
     <ClInclude Include="Src\Processor\BroadcastProcessor.h">
+      <Filter>Processor</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Processor\ClientBundler.h">
       <Filter>Processor</Filter>
     </ClInclude>
     <ClInclude Include="Src\Processor\ZoneNetworkProcessor.h">

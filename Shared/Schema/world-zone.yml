@@ -145,6 +145,11 @@ packets:
     fields:
       - name: head
         type: W2ZEnterZoneHead
+      - name: gatewayLinkId
+        type: uint64
+        doc: |
+          그 사람이 붙은 Gateway 링크의 World 쪽 세션 id. 존은 클라이언트행 통지를 이 값별로 묶고(Z2WClientBundle),
+          World 는 묶음을 풀지 않고 이 링크로 넘긴다. 존이 아는 것은 이 번호뿐이다(Gateway 를 직접 모른다).
       - name: characterClass
         type: ECharacterClass
         doc: |

@@ -108,6 +108,11 @@ void BasicProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const std::sha
         if (innerPacketId == PacketId::G2WClientConnected)
         {
             clients.insert(clientSessionId);
+            if (body->session)
+            {
+                const std::lock_guard linksLock(_gatewayLinksMutex);
+                _gatewayLinks.try_emplace(body->session->Id(), body->session);
+            }
         }
         else
         {
@@ -124,22 +129,22 @@ void BasicProcessor::OnRecvZoneStream(const Core::OwnerId& /*owner*/, const std:
 {
     // 존 등록은 이 링크 레인에서 바로 한다: 해제(OnZoneLinkClosed)와 같은 레인이라 등록이 해제보다 늦게 돌아
     // 끊긴 링크가 되살아나지 않는다.
-    if (body->packetId == PacketId::Z2WZoneRegister || body->packetId == PacketId::Z2WGhostSync)
+    // 클라이언트행(Z2WRelay·묶음)도 여기서 바로 넘긴다: 둘이 같은 레인이어야 존이 보낸 순서대로 나간다
+    // (입장 통지는 Z2WRelay, 그 뒤 출현은 묶음이다). 사람 레인을 거치지 않아 World 캐시 반영보다 먼저 나갈 수 있다.
+    if (body->packetId == PacketId::Z2WZoneRegister || body->packetId == PacketId::Z2WGhostSync
+        || body->packetId == PacketId::Z2WRelay)
     {
         DispatchFromZone(body->packetId, body->session, body->payload);
         return;
     }
-
-    // 주인은 봉투 맨 앞에 있다: Z2WRelay 는 세션 id 라 playerId 를 찾고, Z2WPlayerStream 은 playerId 가 바로 있다.
-    std::optional<Core::OwnerId> owner;
-    if (body->packetId == PacketId::Z2WRelay)
+    if (body->packetId == PacketId::Z2WClientBundle)
     {
-        if (const auto clientSessionId = Core::PeekOwnerId<Core::SessionId>(body->payload))
-        {
-            owner = OwnerOf(*clientSessionId);
-        }
+        ForwardClientBundle(body->payload);
+        return;
     }
-    else if (body->packetId == PacketId::Z2WPlayerStream)
+
+    std::optional<Core::OwnerId> owner;
+    if (body->packetId == PacketId::Z2WPlayerStream)
     {
         if (const auto playerId = Core::PeekOwnerId<int64_t>(body->payload))
         {
@@ -181,6 +186,10 @@ void BasicProcessor::OnGatewayLinkClosed(const Core::OwnerId& owner)
     // Gateway 대신 접속 종료를 만든다. 대상은 PlayerManager 가 아니라 이 링크 레인의 접속 목록이다: 접속 통지를
     // 이미 각자의 레인에 넣은 뒤라 같은 주인으로 넣는 종료는 그 뒤에 돌아, 아직 등록 전인 접속도 빠지지 않는다.
     const auto gatewaySessionId = static_cast<Core::SessionId>(owner.value);
+    {
+        const std::lock_guard linksLock(_gatewayLinksMutex);
+        _gatewayLinks.erase(gatewaySessionId);
+    }
 
     std::unordered_set<Core::SessionId> clients;
     {
@@ -486,7 +495,40 @@ void BasicProcessor::HandleForwardToWorld(const Core::Session::SPtr& /*zoneSessi
     }
 
     client->gatewaySession->SendPacket(PacketId::W2GRelay, packet.raw);
-    WorldPerf::Instance().AddRelay(packet.raw.size());
+    WorldPerf::Instance().AddRelay(1, packet.raw.size());
+}
+
+void BasicProcessor::ForwardClientBundle(const std::span<const byte> payload)
+{
+    const auto gatewayLinkId = Common::PeekClientBundleLink(payload);
+    if (!gatewayLinkId)
+    {
+        LOG.Warning(ELogCategory::Zone, "묶음 머리를 읽을 수 없는 패킷, 버림").KV("PayloadSize", payload.size());
+        return;
+    }
+
+    Core::Session::SPtr gatewaySession;
+    {
+        const std::lock_guard lock(_gatewayLinksMutex);
+        if (const auto found = _gatewayLinks.find(static_cast<Core::SessionId>(*gatewayLinkId)); found != _gatewayLinks.end())
+        {
+            gatewaySession = found->second;
+        }
+    }
+    // 끊긴 Gateway 몫은 버린다: 그 접속들은 링크 종료 정리로 이미 떠나는 중이다.
+    if (!gatewaySession)
+    {
+        return;
+    }
+
+    const auto records = payload.subspan(Common::kClientBundleLinkBytes);
+    gatewaySession->SendPacket(PacketId::W2GClientBundle, records);
+    if (WorldPerf::Instance().IsEnabled())
+    {
+        uint32_t count{};
+        std::memcpy(&count, records.data(), sizeof(count));
+        WorldPerf::Instance().AddRelay(count, records.size());
+    }
 }
 
 void BasicProcessor::HandleGhostSync(const Core::Session::SPtr& zoneSession, const Common::Z2WGhostSync& sync)
@@ -674,7 +716,10 @@ void BasicProcessor::CompleteLogin(const Common::PlayerId playerId)
 void BasicProcessor::SendEnterZone(const Core::Session::SPtr& zoneSession, const PlayerInfo& player,
                                    const Common::W2ZEnterZoneHead& enterZone) const
 {
-    Common::W2ZEnterZone packet{.head = enterZone};
+    Common::W2ZEnterZone packet{
+        .head = enterZone,
+        .gatewayLinkId = player.gatewaySession ? static_cast<uint64_t>(player.gatewaySession->Id()) : 0,
+    };
 
     // 전제: 캐시가 없는 사람은 부르는 쪽이 걸렀다(빈 몸으로 보내면 대상 존에 빈 모델의 Player 가 생긴다).
     player.OutEnterZone(packet);

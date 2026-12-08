@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Unit/ClientRoute.h"
 #include "Unit/CombatComponent.h"
 #include "Unit/MoveComponent.h"
 #include "Unit/UnitComponent.h"
@@ -107,6 +108,7 @@ public:
 
     // 주인 없는 유닛(몬스터)은 무효 id.
     [[nodiscard]] virtual Core::SessionId GetClientSessionId() const noexcept;
+    [[nodiscard]] virtual ClientRoute GetClientRoute() const noexcept;
 
     // 올릴 곳이 없는 유닛은 nullptr.
     [[nodiscard]] virtual Core::SessionHolder* GetWorldLink() const noexcept;

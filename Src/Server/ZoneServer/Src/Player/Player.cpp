@@ -8,13 +8,13 @@
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/LevelInfo.h"
 
-Player::Player(Core::SessionHolder& worldLink, const Core::SessionId clientSessionId,
+Player::Player(Core::SessionHolder& worldLink, const ClientRoute route,
                const Common::PlayerId playerId, const Common::ZoneId zoneId,
                const float x, const float y,
                const ClassSpec& classSpec)
     : Unit(Common::UnitId{playerId.Value()}, Unit::EType::Player, zoneId, x, y)
     , _worldLink(worldLink)
-    , _clientSessionId(clientSessionId)
+    , _route(route)
     , _classSpec(classSpec)
 {
     // 시작 레벨로 세운다: 저장된 레벨은 PlayerLevel::Init 이 AddUnit 전에 옮긴다.

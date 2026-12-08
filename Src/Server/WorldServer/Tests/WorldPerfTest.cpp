@@ -53,7 +53,7 @@ namespace
             threads.emplace_back([&perf] {
                 for (int count = 0; count < kPerThread; ++count)
                 {
-                    perf.AddRelay(10);
+                    perf.AddRelay(2, 10);
                 }
             });
         }
@@ -65,7 +65,8 @@ namespace
         perf.AddDbExecute(4ms, 1, false, false);
 
         const auto line = LogLine();
-        EXPECT_EQ(Field(line, "Relays"), std::to_string(kThreads * kPerThread)) << line;
+        EXPECT_EQ(Field(line, "Relays"), std::to_string(kThreads * kPerThread * 2)) << line;
+        EXPECT_EQ(Field(line, "RelayFrames"), std::to_string(kThreads * kPerThread));
         EXPECT_EQ(Field(line, "RelayBytes"), std::to_string(kThreads * kPerThread * 10));
         EXPECT_EQ(Field(line, "DbExec"), "2");
         EXPECT_EQ(Field(line, "DbTx"), "1");
@@ -77,7 +78,7 @@ namespace
         EXPECT_EQ(Field(next, "DbExec"), "0");
 
         perf.SetEnabled(false);
-        perf.AddRelay(10);
+        perf.AddRelay(1, 10);
         EXPECT_EQ(Field(LogLine(), "Relays"), "0") << "꺼지면 세지 않는다";
     }
 }

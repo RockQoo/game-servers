@@ -96,18 +96,18 @@ size_t UnitContainer::GetPlayerCount() const
     return _players.size();
 }
 
-std::vector<Core::SessionId> UnitContainer::CollectClientSessionIds() const
+std::vector<ClientRoute> UnitContainer::CollectClientRoutes() const
 {
-    std::vector<Core::SessionId> sessionIds;
+    std::vector<ClientRoute> routes;
 
     std::shared_lock lock(_playersMutex);
-    sessionIds.reserve(_players.size());
+    routes.reserve(_players.size());
     for (const auto& [unitId, unit] : _players)
     {
-        sessionIds.push_back(unit->GetClientSessionId());
+        routes.push_back(unit->GetClientRoute());
     }
 
-    return sessionIds;
+    return routes;
 }
 
 void UnitContainer::Tick(const UnitTickContext& context, Core::WorkerPool* const pool)

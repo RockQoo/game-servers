@@ -31,7 +31,7 @@ namespace TestSupport
                                                             const float x, const float y, const ClassSpec& classSpec,
                                                             PlayerStart start = {})
     {
-        auto player = std::make_shared<Player>(worldLink, clientSessionId, playerId, zoneId, x, y, classSpec);
+        auto player = std::make_shared<Player>(worldLink, ClientRoute{.clientSessionId = clientSessionId}, playerId, zoneId, x, y, classSpec);
         Common::W2ZEnterZone packet{
             .level = start.level,
             .mails = std::move(start.mails),

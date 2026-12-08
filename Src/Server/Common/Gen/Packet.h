@@ -100,6 +100,8 @@ namespace Common
         // 그 클라이언트 연결을 끊어라(clientSessionId). World 가 시간 초과(world.cfg keepalive.timeout_ms)로 판단해 보낸다.
         // Gateway 는 소켓만 닫고, 정리는 평소 끊김 길(G2WClientDisconnected)을 탄다
         W2GDisconnectClient = 5002,
+        // Z2WClientBundle 의 묶음을 그대로(머리의 gatewayLinkId 만 뺌). 클라이언트별 원본 패킷 여러 개(RelayEnvelope.h)
+        W2GClientBundle = 5003,
 
         // ---- W2Z (6000 ~ 6999) ----
         // World -> Zone
@@ -132,6 +134,8 @@ namespace Common
         Z2WPlayerStream = 7007,
         // 이 존 경계 띠의 유닛 상태와 전투 통지. 틱마다 한 벌(고스트, ZoneLinkPackets.h)
         Z2WGhostSync = 7008,
+        // Gateway 하나에 갈 클라이언트행 원본 패킷 묶음(BROADCAST 레인이 비울 때마다). World 는 풀지 않고 그 Gateway 로 넘긴다(RelayEnvelope.h)
+        Z2WClientBundle = 7009,
 
         // 예약(쓰지 않는 값, 재사용 금지): 1005, 1006, 3001, 7006
     };

@@ -440,4 +440,46 @@ namespace
         EXPECT_EQ(_handler.PendingLoginCount(), 0u);
         DrainWorker();
     }
+    // 묶음의 기록을 클라이언트마다 알맹이 그대로(예전 W2GRelay 와 같은 바이트) 앞에서부터 보낸다. 없는 세션 몫은 건너뛴다.
+    TEST_F(C2GHandlerTest, ClientBundleSendsEachRecordToItsClientInOrder)
+    {
+        const auto first = _tap.Make();
+        const auto second = _tap.Make();
+        _sessions.Add(first);
+        _sessions.Add(second);
+
+        Common::ClientBundleFrame bundle{1};
+        const std::array a{byte{1}};
+        const std::array b{byte{2}, byte{3}};
+        bundle.Add(first->Id(), 1001, a);
+        bundle.Add(second->Id(), 1002, b);
+        bundle.Add(kClientId + 999, 1003, a);
+        bundle.Add(first->Id(), 1004, {});
+        std::vector<byte> frame;
+        bundle.MoveTo(frame);
+        const std::vector<byte> w2g(frame.begin() + Core::PacketHeader::HeaderSize() + Common::kClientBundleLinkBytes, frame.end());
+        _worldHandler.OnPacket(_world, Core::PacketHeader{.bodySize = static_cast<uint32_t>(w2g.size()),
+                                                          .id = std::to_underlying(PacketId::W2GClientBundle)}, w2g);
+
+        const auto toFirst = _tap.Take(first);
+        ASSERT_EQ(toFirst.size(), 2u);
+        EXPECT_EQ(std::to_underlying(toFirst[0].packetId), 1001);
+        EXPECT_EQ(toFirst[0].payload, (std::vector<byte>{byte{1}}));
+        EXPECT_EQ(std::to_underlying(toFirst[1].packetId), 1004);
+        EXPECT_TRUE(toFirst[1].payload.empty());
+        const auto toSecond = _tap.Take(second);
+        ASSERT_EQ(toSecond.size(), 1u);
+        EXPECT_EQ(std::to_underlying(toSecond[0].packetId), 1002);
+        EXPECT_EQ(toSecond[0].payload, (std::vector<byte>{byte{2}, byte{3}}));
+        EXPECT_TRUE(_tap.Take(_world).empty());
+
+        // 깨진 묶음(마지막 바이트 빠짐)은 앞 기록까지만 보낸다.
+        const std::vector<byte> broken(w2g.begin(), w2g.end() - 1);
+        _worldHandler.OnPacket(_world, Core::PacketHeader{.bodySize = static_cast<uint32_t>(broken.size()),
+                                                          .id = std::to_underlying(PacketId::W2GClientBundle)}, broken);
+        EXPECT_EQ(_tap.Take(first).size(), 1u) << "넷째 기록 머리가 잘려 첫째만 간다";
+        EXPECT_EQ(_tap.Take(second).size(), 1u);
+        _sessions.Remove(first->Id());
+        _sessions.Remove(second->Id());
+    }
 }

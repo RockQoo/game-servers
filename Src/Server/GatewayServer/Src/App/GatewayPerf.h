@@ -29,12 +29,22 @@ public:
         _counters.Add(kRelayBytes, bytes);
     }
 
+    void AddWorldFrame() noexcept
+    {
+        if (!_counters.IsEnabled())
+        {
+            return;
+        }
+        _counters.Add(kWorldFrames);
+    }
+
     void LogAndReset(const size_t clients)
     {
         const auto values = _counters.Take();
         LOG.Info(ELogCategory::Perf, "게이트웨이")
             .KV("Clients", clients)
             .KV("Relays", values[kRelays])
+            .KV("WorldFrames", values[kWorldFrames])
             .KV("RelayBytes", values[kRelayBytes]);
     }
 
@@ -44,6 +54,7 @@ private:
     enum : size_t
     {
         kRelays,
+        kWorldFrames,
         kRelayBytes,
         kCount,
     };

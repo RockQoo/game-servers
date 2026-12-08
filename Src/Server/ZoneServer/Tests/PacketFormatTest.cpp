@@ -421,17 +421,18 @@ namespace
         EXPECT_GT(frameBytes(kMaxMailTasksPerUnitOfWork + 1), kMaxFrameBodyBytes);
     }
 
-    TEST(PacketFormatTest, EnterZoneIsHeadThenClassThenLevelThenMailsThenCurrenciesThenItems)
+    TEST(PacketFormatTest, EnterZoneIsHeadThenGatewayThenClassThenLevelThenMailsThenCurrenciesThenItems)
     {
         const W2ZEnterZone enter{
             .head = W2ZEnterZoneHead{.zoneId = ZoneId{2}, .x = 1.0f, .y = 2.0f},
+            .gatewayLinkId = 77,
             .characterClass = ECharacterClass::Mage,
             .level = LevelInfo{.level = 5, .exp = 300},
             .mails = {MailInfo{MailId{11}, "제목", "본문", 1000, 2000}},
             .currencies = {CurrencyInfo{ECurrencyType::Gold, 500}},
             .items = {ItemInfo{ItemId{21}, EItemType::Fur, 7}},
         };
-        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f, uint8_t{2}, uint8_t{5}, int32_t{300},
+        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f, uint64_t{77}, uint8_t{2}, uint8_t{5}, int32_t{300},
                                         uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"),
                                         int64_t{1000}, int64_t{2000},
                                         uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500},
@@ -439,6 +440,7 @@ namespace
 
         const auto parsed = RoundTrip(enter);
         EXPECT_EQ(parsed.head.zoneId, ZoneId{2});
+        EXPECT_EQ(parsed.gatewayLinkId, 77u);
         EXPECT_EQ(parsed.characterClass, ECharacterClass::Mage);
         EXPECT_EQ(parsed.level, (LevelInfo{.level = 5, .exp = 300}));
         ASSERT_EQ(parsed.mails.size(), 1u);

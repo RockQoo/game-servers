@@ -29,6 +29,7 @@ public:
 private:
     void Register();
     void HandleToClient(const Core::Session::SPtr& worldSession, const Common::W2GRelay& packet);
+    void HandleClientBundle(const Core::Session::SPtr& worldSession, const Common::W2GClientBundle& packet);
 
     // 소켓만 닫는다 -- 정리는 평소 끊김 길(C2GHandler::OnClosed → G2WClientDisconnected)이 한다.
     void HandleDisconnectClient(const Core::Session::SPtr& worldSession, const Common::W2GDisconnectClient& packet);

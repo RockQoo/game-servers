@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Processor/ClientBundler.h"
 #include "Processor/ZoneMsg.h"
 #include "Zone/ZonePerf.h"
 
@@ -8,7 +9,8 @@
 #include "Server/Common/Src/Ids.h"
 
 // 컨테이너를 보지 않는다: 대상 목록은 보내는 쪽(BASIC/TICK)이 만든 사본이다. 로스터를 다시 훑으면 이 레인이 존 잠금에 묶인다.
-// 프레임을 함에 모았다가 비우기 만기에 한 번에 소켓에 넣는다: 건건이 보내면 같은 소켓에 초당 수십만 번 쓴다.
+// 받는 사람마다 한 프레임이던 것을 Gateway 별 묶음(Z2WClientBundle)에 쌓았다가 비우기 만기(틱 끝)에 한 번에 소켓에 넣는다:
+// World·Gateway 가 프레임마다 치르는 일(레인 넘기기·찾기·보내기)을 묶음 하나로 줄인다. 자세히: Docs/client-bundle.html
 // owner = zoneId: 같은 존의 편지는 보낸 순서대로 나가야 한다.
 class BroadcastProcessor final : public Core::MessageProcessor
 {
@@ -29,10 +31,10 @@ private:
     static constexpr size_t kFlushThresholdBytes = 1 * 1024 * 1024;
 
     const Common::ZoneId _zoneId;
-    const uint32_t _maxSendBody;
     Core::SessionHolder& _worldLink;
     ZonePerf& _perf;
 
     // 이 레인 전용이라 잠금이 없다.
+    ClientBundler _bundler;
     std::vector<byte> _outbox;
 };

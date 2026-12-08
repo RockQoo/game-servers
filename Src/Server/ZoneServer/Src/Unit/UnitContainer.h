@@ -39,7 +39,7 @@ public:
     [[nodiscard]] size_t GetPlayerCount() const;
 
     // 사본으로 넘긴다: BROADCAST 가 이 컨테이너를 다시 보면 그 레인이 이 잠금에 묶인다.
-    [[nodiscard]] std::vector<Core::SessionId> CollectClientSessionIds() const;
+    [[nodiscard]] std::vector<ClientRoute> CollectClientRoutes() const;
 
     // ── TICK 레인 ─────────────────────────────────────────────────────────────
 

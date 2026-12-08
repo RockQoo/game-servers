@@ -2,15 +2,13 @@
 #include "Processor/BroadcastProcessor.h"
 
 #include "Server/Core/Src/Network/Session.h"
-#include "Server/Core/Src/Packet/PacketFramer.h"
-#include "Server/Common/Src/Packet/RelayEnvelope.h"
 
 BroadcastProcessor::BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink, const uint32_t maxSendBody,
                                        ZonePerf& perf)
     : _zoneId(zoneId)
-    , _maxSendBody(maxSendBody)
     , _worldLink(worldLink)
     , _perf(perf)
+    , _bundler(maxSendBody)
 {
 }
 
@@ -22,31 +20,19 @@ void BroadcastProcessor::RegistHandler()
 
 void BroadcastProcessor::OnFanout(const Core::OwnerId& /*owner*/, const FanoutBody& body)
 {
-    const auto outboxBefore = _outbox.size();
-    for (const auto clientSessionId : body.targets)
+    // 링크 세션과 같은 상한으로 본다: Session::SendFrames 가 같은 값으로 다시 보므로 여기서 걸러야 묶음째 버려지지 않는다.
+    const auto heldBefore = _bundler.HeldBytes();
+    if (!_bundler.Add(body.targets, static_cast<uint16_t>(body.innerPacketId), body.payload, _outbox))
     {
-        // 봉투가 대상마다 달라 프레임은 대상 수만큼이다. 줄이는 것은 소켓에 쓰는 횟수다(함).
-        auto relay = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(body.innerPacketId),
-                                       body.payload);
-
-        try
-        {
-            // 링크 세션과 같은 상한으로 만든다: Session::SendFrames 가 같은 값으로 다시 보므로 여기서 걸러야 덩어리째 버려지지 않는다.
-            const auto frame = Core::BuildFrame(PacketId::Z2WRelay, relay, _maxSendBody);
-            _outbox.insert(_outbox.end(), frame.begin(), frame.end());
-        }
-        catch (const std::exception& ex)
-        {
-            // 그 한 통만 버린다: 이 존의 팬아웃 전체가 멈추지 않게.
-            LOG.Error(ELogCategory::Zone, "팬아웃 프레임이 너무 커서 버린다")
-                .KV("Zone", _zoneId).KV("InnerPacketId", static_cast<uint16_t>(body.innerPacketId))
-                .KV("What", ex.what());
-            return;
-        }
+        // 그 한 통만 버린다: 이 존의 팬아웃 전체가 멈추지 않게.
+        LOG.Error(ELogCategory::Zone, "팬아웃 프레임이 너무 커서 버린다")
+            .KV("Zone", _zoneId).KV("InnerPacketId", static_cast<uint16_t>(body.innerPacketId))
+            .KV("PayloadSize", body.payload.size());
+        return;
     }
-    _perf.AddFanout(body.targets.size(), _outbox.size() - outboxBefore);
+    _perf.AddFanout(body.targets.size(), _bundler.HeldBytes() - heldBefore);
 
-    if (_outbox.size() >= kFlushThresholdBytes)
+    if (_bundler.HeldBytes() >= kFlushThresholdBytes)
     {
         Flush();
     }
@@ -59,6 +45,7 @@ void BroadcastProcessor::OnFanoutFlush(const Core::OwnerId& /*owner*/)
 
 void BroadcastProcessor::Flush()
 {
+    _bundler.MoveAllTo(_outbox);
     if (_outbox.empty())
     {
         return;

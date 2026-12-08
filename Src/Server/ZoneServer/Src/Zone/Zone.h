@@ -70,7 +70,7 @@ public:
                 const Core::SessionId excludeClientSessionId = 0) const;
 
     // 같은 BROADCAST 레인을 지나므로 존 안의 다른 통지와 보낸 순서가 지켜진다.
-    void FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId innerPacketId,
+    void FanoutTo(std::vector<ClientRoute>&& targets, const PacketId innerPacketId,
                   std::vector<byte>&& payload) const;
 
     // 테스트 전용: 팬아웃을 BROADCAST 레인 대신 여기로 넘긴다. 레인이 돌기 전에 한 번 넣는다.
@@ -108,8 +108,8 @@ public:
     [[nodiscard]] const AoiGrid::RwLocked& Aoi() const noexcept { return _aoi; }
 
     // 자기 포함, 존 이동 중인 사람 제외.
-    [[nodiscard]] std::vector<Core::SessionId> SessionsNear(const Common::UnitId unitId) const;
-    [[nodiscard]] std::vector<Core::SessionId> SessionsVisible(const Common::UnitId unitId) const;
+    [[nodiscard]] std::vector<ClientRoute> SessionsNear(const Common::UnitId unitId) const;
+    [[nodiscard]] std::vector<ClientRoute> SessionsVisible(const Common::UnitId unitId) const;
 
     // 경계 띠의 통지는 옆 존으로도 가는데 받는 존은 목록(Common::GhostNotifies)의 패킷만 넘긴다. 목록 밖 통지를 둘레에
     // 보내려면 목록에 더하거나(옆 존 관찰자도 받아야 하면) FanoutTo(SessionsNear/SessionsVisible(...)) 로 보낸다.
@@ -285,7 +285,7 @@ private:
     void QueueGhostEventBytes(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
                               const std::vector<byte>& payload) const;
 
-    void AddAttackerSession(std::vector<Core::SessionId>& sessions, const Common::UnitId attackerId) const;
+    void AddAttackerSession(std::vector<ClientRoute>& sessions, const Common::UnitId attackerId) const;
 
     void SendGhostSync();
 

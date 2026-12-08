@@ -236,6 +236,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - 콘텐츠 패킷 필드에 세션 ID를 두지 않는다. 클라이언트가 받는 패킷은 `playerId`로 누구인지 가린다.
   - 전송 계층(`PacketHeader`, `RelayEnvelope.h`의 봉투)만 다르다: 봉투 필드 뒤의 안쪽 패킷은 길이 없이 "남은 전부"이고
     (헤더에 길이가 있다), 중계 서버는 해석·복사하지 않고 넘긴다. 받는 쪽 봉투 구조체만 `Parse()`를 가진다.
+  - **클라이언트행 시야 통지는 Gateway 별 묶음이다**(2026-12-08, `Docs/client-bundle.html`): Zone BROADCAST 가 대상의 `ClientRoute{gatewayLinkId, clientSessionId}`(입장 패킷 `W2ZEnterZone.gatewayLinkId` = World 쪽 Gateway 링크 세션 id)로 묶어 틱 끝에 `Z2WClientBundle`(`[gatewayLinkId][count][기록...]`, 상한 넘으면 나눔, `ClientBundler`), World 는 앞 8바이트만 보고 `W2GClientBundle` 로 넘기고, Gateway 가 기록마다 알맹이를 보낸다(`RelayEnvelope.h` `ClientBundleFrame`·`ForEachClientBundleRecord`). World 는 낱개 `Z2WRelay` 도 존 링크 레인에서 바로 넘긴다 -- 묶음과 같은 레인이어야 입장 통지(낱개)를 출현(묶음)이 앞지르지 않는다(`WorldTests` `RelayAndBundleLeaveInTheOrderTheZoneSentThem`).
   - 서버끼리 오가는 사람 단위 패킷은 링크마다 봉투 하나에 싣는다: G2W는 `G2WRelay`(접속·끊김 알림 포함), W2Z는
     `W2ZPlayerStream`, Z2W는 `Z2WPlayerStream`(playerId + 세션). 누구 것인지는 봉투가 말하고, 핸들러는 그 값을 문맥
     구조체로 받는다(`PacketDispatcher<PacketId, TContext>`). 안쪽 패킷 본문에는 playerId·세션을 다시 싣지 않는다.

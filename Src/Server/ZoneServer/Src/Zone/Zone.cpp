@@ -240,33 +240,40 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         std::vector<Common::UnitId> disappeared;
         std::vector<Common::UnitAppearInfo> appeared;
         std::vector<Common::UnitMove> moves;
+        ClientRoute route;
     };
     std::unordered_map<Core::SessionId, Batch> batches;
+    const auto batchOf = [&batches](const ClientRoute route) -> Batch&
+    {
+        auto& batch = batches[route.clientSessionId];
+        batch.route = route;
+        return batch;
+    };
     const bool farTick = _tickCount % _farMoveTicks == 0;
     const bool countMoves = _perf.IsEnabled();
     ZonePerf::MoveCounts moveCounts;
 
     // 존 이동 중인 사람은 새 존이 시야를 다시 채우므로 받지 않는다.
-    const auto receiverOf = [](const Unit& observer) -> std::optional<Core::SessionId>
+    const auto receiverOf = [](const Unit& observer) -> std::optional<ClientRoute>
     {
         if (!observer.IsPlayer() || observer.IsCrossingZone())
         {
             return std::nullopt;
         }
-        return observer.GetClientSessionId();
+        return observer.GetClientRoute();
     };
     const auto addAppear = [&](const Unit& observer, const Unit& subject)
     {
         if (const auto session = receiverOf(observer))
         {
-            batches[*session].appeared.push_back(subject.Describe());
+            batchOf(*session).appeared.push_back(subject.Describe());
         }
     };
     const auto addDisappear = [&](const Unit& observer, const Common::UnitId subjectId)
     {
         if (const auto session = receiverOf(observer))
         {
-            auto& batch = batches[*session];
+            auto& batch = batchOf(*session);
             std::erase_if(batch.appeared, [subjectId](const auto& info) { return info.unitId == subjectId; });
             batch.disappeared.push_back(subjectId);
         }
@@ -476,7 +483,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     }
                     if (const auto session = receiverOf(observer))
                     {
-                        batches[*session].moves.push_back(entry);
+                        batchOf(*session).moves.push_back(entry);
                         ++recipients;
                     }
                 });
@@ -505,22 +512,22 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         _perf.AddMoves(moveCounts);
     }
 
-    for (auto& [session, batch] : batches)
+    for (auto& [sessionId, batch] : batches)
     {
         for (const auto chunk : batch.disappeared | std::views::chunk(Common::Z2CUnitDisappear::kMaxUnits))
         {
             const Common::Z2CUnitDisappear packet{std::ranges::to<std::vector>(chunk)};
-            FanoutTo({session}, Common::Z2CUnitDisappear::kPacketId, Common::ToBytes(packet));
+            FanoutTo({batch.route}, Common::Z2CUnitDisappear::kPacketId, Common::ToBytes(packet));
         }
         for (const auto chunk : batch.appeared | std::views::chunk(Common::Z2CUnitAppear::kMaxUnits))
         {
             const Common::Z2CUnitAppear packet{std::ranges::to<std::vector>(chunk)};
-            FanoutTo({session}, Common::Z2CUnitAppear::kPacketId, Common::ToBytes(packet));
+            FanoutTo({batch.route}, Common::Z2CUnitAppear::kPacketId, Common::ToBytes(packet));
         }
         for (const auto chunk : batch.moves | std::views::chunk(Common::Z2CMoveNotify::kMaxUnits))
         {
             const Common::Z2CMoveNotify packet{std::ranges::to<std::vector>(chunk)};
-            FanoutTo({session}, Common::Z2CMoveNotify::kPacketId, Common::ToBytes(packet));
+            FanoutTo({batch.route}, Common::Z2CMoveNotify::kPacketId, Common::ToBytes(packet));
         }
     }
 
@@ -558,14 +565,14 @@ void Zone::NotifyAttack(const Common::Z2CAttackNotify& notify, const bool killed
     FanoutTo(std::move(sessions), Common::Z2CAttackNotify::kPacketId, std::move(bytes));
 }
 
-void Zone::AddAttackerSession(std::vector<Core::SessionId>& sessions, const Common::UnitId attackerId) const
+void Zone::AddAttackerSession(std::vector<ClientRoute>& sessions, const Common::UnitId attackerId) const
 {
     const auto attacker = _unitContainer.FindUnit(attackerId);
     if (!attacker || !attacker->IsPlayer() || attacker->IsCrossingZone())
     {
         return;
     }
-    if (const auto session = attacker->GetClientSessionId(); !std::ranges::contains(sessions, session))
+    if (const auto session = attacker->GetClientRoute(); !std::ranges::contains(sessions, session))
     {
         sessions.push_back(session);
     }
@@ -700,23 +707,23 @@ void Zone::SendGhostSync()
 
 namespace
 {
-    [[nodiscard]] std::vector<Core::SessionId> ReceiversOf(const std::vector<Unit::SPtr>& units)
+    [[nodiscard]] std::vector<ClientRoute> ReceiversOf(const std::vector<Unit::SPtr>& units)
     {
         // 격자가 돌려준 목록만 센다. 여기서 만든 받는 사람 목록은 FanoutTo 로 move 되어 거기서 센다(두 번 세지 않게).
         Core::CountAlloc(Core::EAllocSite::Fanout, units.capacity() > 0 ? 1 : 0);
         return units
             | std::views::filter([](const auto& unit) { return unit->IsPlayer() && !unit->IsCrossingZone(); })
-            | std::views::transform([](const auto& unit) { return unit->GetClientSessionId(); })
+            | std::views::transform([](const auto& unit) { return unit->GetClientRoute(); })
             | std::ranges::to<std::vector>();
     }
 }
 
-std::vector<Core::SessionId> Zone::SessionsNear(const Common::UnitId unitId) const
+std::vector<ClientRoute> Zone::SessionsNear(const Common::UnitId unitId) const
 {
     return ReceiversOf(_aoi->Near(unitId));
 }
 
-std::vector<Core::SessionId> Zone::SessionsVisible(const Common::UnitId unitId) const
+std::vector<ClientRoute> Zone::SessionsVisible(const Common::UnitId unitId) const
 {
     return ReceiversOf(_aoi->Visible(unitId));
 }
@@ -732,7 +739,7 @@ void Zone::SendFullView(const Unit& viewer) const
     for (const auto chunk : units | std::views::chunk(Common::Z2CUnitAppear::kMaxUnits))
     {
         const Common::Z2CUnitAppear packet{std::ranges::to<std::vector>(chunk)};
-        FanoutTo({viewer.GetClientSessionId()}, Common::Z2CUnitAppear::kPacketId, Common::ToBytes(packet));
+        FanoutTo({viewer.GetClientRoute()}, Common::Z2CUnitAppear::kPacketId, Common::ToBytes(packet));
     }
 }
 
@@ -828,12 +835,12 @@ bool Zone::Handle(const Common::PlayerId playerId, const PacketId packetId,
 void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
                   const Core::SessionId excludeClientSessionId) const
 {
-    auto targets = _unitContainer.CollectClientSessionIds();
-    std::erase(targets, excludeClientSessionId);
+    auto targets = _unitContainer.CollectClientRoutes();
+    std::erase_if(targets, [excludeClientSessionId](const ClientRoute& route) { return route.clientSessionId == excludeClientSessionId; });
     FanoutTo(std::move(targets), innerPacketId, std::move(payload));
 }
 
-void Zone::FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId innerPacketId,
+void Zone::FanoutTo(std::vector<ClientRoute>&& targets, const PacketId innerPacketId,
                     std::vector<byte>&& payload) const
 {
     // 대상 목록(부른 쪽이 만든 것)은 여기서만 센다. 빈 vector 는 힙을 잡지 않아 용량 > 0 만 센다.
@@ -841,7 +848,10 @@ void Zone::FanoutTo(std::vector<Core::SessionId>&& targets, const PacketId inner
     Core::CountAlloc(Core::EAllocSite::Fanout, (targets.capacity() > 0 ? 1 : 0) + (payload.capacity() > 0 ? 1 : 0));
     if (_fanoutObserver)
     {
-        _fanoutObserver(targets, innerPacketId, payload);
+        const auto sessions = targets
+            | std::views::transform([](const ClientRoute& route) { return route.clientSessionId; })
+            | std::ranges::to<std::vector>();
+        _fanoutObserver(sessions, innerPacketId, payload);
         return;
     }
 

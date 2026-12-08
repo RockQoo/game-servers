@@ -90,6 +90,11 @@
     <td><a href="thread-tuning.html">스레드 조정: 존 병렬 틱과 레인 수</a><br><code>thread-tuning.html</code></td>
     <td>몬스터 1,000마리인 빈 Zone 이 코어 하나 가까이 쓰던 원인을 관리자 권한 없이(스레드 시작 주소·사이클·스택 표본·워커 수 실험) 찾았습니다. spin 이 아니라 대상 찾기의 shared_ptr 복사가 병렬에서 다툰 것이었고, 고친 뒤 빈 Zone CPU 74% → 4.8%(사이클), 틱 P99 2.83 → 0.60ms, 워커 풀(워커 4)까지 넣어 3.4%·0.57ms 입니다.<br>병렬 틱을 고정 크기 워커 풀(<code>pools.unit_tick_threads</code>)로 바꾼 판단과 Db 레인 4 vs 8(효과 없음) 측정을 같이 적었습니다.</td>
   </tr>
+  <tr>
+    <td>2026-12-08</td>
+    <td><a href="client-bundle.html">클라이언트행 묶음: Zone → World → Gateway 를 Gateway 별 frame 하나로</a><br><code>client-bundle.html</code></td>
+    <td>받는 사람마다 한 frame 이던 시야 통지를 Zone 이 틱마다 Gateway 별 frame 하나에 묶고, World 는 풀지 않고 그 Gateway 로만 넘깁니다(길은 그대로). wander 봇 300 에서 World 가 받는 frame 6.1만 → 0.8만/초, CPU(사이클) World 41 → 19%·Gateway 41 → 17%, 세 서버 합 µs/릴레이 18.3 → 9.2 입니다.<br>순서를 지키려고 낱개 중계도 존 링크 레인에서 바로 넘기게 한 이유와 바이트·순서 테스트를 같이 적었습니다.</td>
+  </tr>
 </table>
 </main>
 </body>

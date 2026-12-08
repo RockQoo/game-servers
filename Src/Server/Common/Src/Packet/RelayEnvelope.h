@@ -4,6 +4,7 @@
 
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Core/Src/Packet/PacketHeader.h"
 
 // 전송 계층. 봉투 뒤의 안쪽 패킷은 길이 없이 "남은 전부"다(프레임 헤더에 길이가 이미 있다).
 // 중계 서버는 안쪽을 해석·복사하지 않고 clientSessionId 만 보고 넘긴다(링크 하나로 여러 플레이어를 다중화).
@@ -125,6 +126,158 @@ namespace Common
             reader >> envelope;
             innerPayload = reader.ReadRemaining();
             return reader.IsValid();
+        }
+    };
+
+    // 클라이언트행 묶음(Z2WClientBundle -> W2GClientBundle). Gateway 하나에 갈 원본 패킷을 프레임 하나에 싣는다.
+    // Z2W 본문 = [gatewayLinkId:u64] + W2G 본문, W2G 본문 = [count:u32] + 기록 count 개, 기록 = [clientSessionId:u64][innerPacketId:u16][innerSize:u32][안쪽].
+    // World 는 앞 8바이트만 읽고 나머지를 복사 없이 넘긴다. 같은 클라이언트의 기록은 넣은 순서대로 Gateway 가 앞에서부터 보낸다.
+    // 자세히: Docs/client-bundle.html
+    inline constexpr size_t kClientBundleLinkBytes = sizeof(uint64_t);
+    inline constexpr size_t kClientBundleCountBytes = sizeof(uint32_t);
+    inline constexpr size_t kClientBundleRecordHeadBytes = sizeof(uint64_t) + sizeof(uint16_t) + sizeof(uint32_t);
+
+    // 한 Gateway 몫의 Z2W 프레임(헤더 포함)을 바로 쌓는다: 비울 때 헤더만 채워 소켓 함에 넘긴다(다시 복사하지 않게).
+    class ClientBundleFrame
+    {
+    public:
+        explicit ClientBundleFrame(const uint64_t gatewayLinkId) noexcept : _gatewayLinkId(gatewayLinkId) {}
+
+        [[nodiscard]] uint64_t GatewayLinkId() const noexcept { return _gatewayLinkId; }
+        [[nodiscard]] bool Empty() const noexcept { return _count == 0; }
+
+        // 기록 하나만 든 묶음도 maxBody 를 넘으면 보낼 수 없다.
+        [[nodiscard]] static constexpr bool FitsAlone(const size_t innerSize, const uint32_t maxBody) noexcept
+        {
+            return kClientBundleLinkBytes + kClientBundleCountBytes + kClientBundleRecordHeadBytes + innerSize <= maxBody;
+        }
+
+        [[nodiscard]] bool Fits(const size_t innerSize, const uint32_t maxBody) const noexcept
+        {
+            const size_t body = _count == 0 ? kClientBundleLinkBytes + kClientBundleCountBytes
+                                            : _frame.size() - Core::PacketHeader::HeaderSize();
+            return body + kClientBundleRecordHeadBytes + innerSize <= maxBody;
+        }
+
+        // 전제: Fits 가 참.
+        void Add(const uint64_t clientSessionId, const uint16_t innerPacketId, const std::span<const byte> inner)
+        {
+            if (_count == 0)
+            {
+                _frame.resize(kFirstRecordOffset);
+                std::memcpy(_frame.data() + Core::PacketHeader::HeaderSize(), &_gatewayLinkId, sizeof(_gatewayLinkId));
+            }
+            const auto innerSize = static_cast<uint32_t>(inner.size());
+            const size_t at = _frame.size();
+            _frame.resize(at + kClientBundleRecordHeadBytes + inner.size());
+            byte* out = _frame.data() + at;
+            std::memcpy(out, &clientSessionId, sizeof(clientSessionId));
+            std::memcpy(out + 8, &innerPacketId, sizeof(innerPacketId));
+            std::memcpy(out + 10, &innerSize, sizeof(innerSize));
+            if (!inner.empty())
+            {
+                std::memcpy(out + kClientBundleRecordHeadBytes, inner.data(), inner.size());
+            }
+            ++_count;
+        }
+
+        // 헤더·개수를 채워 out 뒤에 붙이고 빈 묶음으로 돌아간다. out 이 비었으면 버퍼를 맞바꿔 복사하지 않는다.
+        void MoveTo(std::vector<byte>& out)
+        {
+            if (_count == 0)
+            {
+                return;
+            }
+            const Core::PacketHeader header{
+                .bodySize = static_cast<uint32_t>(_frame.size() - Core::PacketHeader::HeaderSize()),
+                .id = static_cast<uint16_t>(PacketId::Z2WClientBundle),
+            };
+            std::memcpy(_frame.data(), &header, sizeof(header));
+            std::memcpy(_frame.data() + Core::PacketHeader::HeaderSize() + kClientBundleLinkBytes, &_count, sizeof(_count));
+            if (out.empty())
+            {
+                out.swap(_frame);
+            }
+            else
+            {
+                out.insert(out.end(), _frame.begin(), _frame.end());
+            }
+            _frame.clear();
+            _count = 0;
+        }
+
+    private:
+        static constexpr size_t kFirstRecordOffset =
+            Core::PacketHeader::HeaderSize() + kClientBundleLinkBytes + kClientBundleCountBytes;
+
+        uint64_t _gatewayLinkId{};
+        uint32_t _count{};
+        std::vector<byte> _frame;
+    };
+
+    [[nodiscard]] inline std::optional<uint64_t> PeekClientBundleLink(const std::span<const byte> z2wPayload) noexcept
+    {
+        if (z2wPayload.size() < kClientBundleLinkBytes + kClientBundleCountBytes)
+        {
+            return std::nullopt;
+        }
+        uint64_t gatewayLinkId{};
+        std::memcpy(&gatewayLinkId, z2wPayload.data(), sizeof(gatewayLinkId));
+        return gatewayLinkId;
+    }
+
+    struct ClientBundleRecord
+    {
+        uint64_t clientSessionId{};
+        uint16_t innerPacketId{};
+        std::span<const byte> innerPayload;   // 받은 버퍼의 subspan
+    };
+
+    // W2G 본문의 기록을 앞에서부터 넘긴다. 형식이 틀리면(개수·길이가 남은 바이트와 안 맞음) 거기서 멈추고 false -- 앞 기록은 이미 넘겼다.
+    template <typename TFunc>
+    [[nodiscard]] bool ForEachClientBundleRecord(const std::span<const byte> w2gPayload, TFunc&& func)
+    {
+        if (w2gPayload.size() < kClientBundleCountBytes)
+        {
+            return false;
+        }
+        uint32_t count{};
+        std::memcpy(&count, w2gPayload.data(), sizeof(count));
+        size_t at = kClientBundleCountBytes;
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            if (w2gPayload.size() - at < kClientBundleRecordHeadBytes)
+            {
+                return false;
+            }
+            ClientBundleRecord record;
+            uint32_t innerSize{};
+            std::memcpy(&record.clientSessionId, w2gPayload.data() + at, sizeof(record.clientSessionId));
+            std::memcpy(&record.innerPacketId, w2gPayload.data() + at + 8, sizeof(record.innerPacketId));
+            std::memcpy(&innerSize, w2gPayload.data() + at + 10, sizeof(innerSize));
+            at += kClientBundleRecordHeadBytes;
+            if (w2gPayload.size() - at < innerSize)
+            {
+                return false;
+            }
+            record.innerPayload = w2gPayload.subspan(at, innerSize);
+            at += innerSize;
+            func(record);
+        }
+        return at == w2gPayload.size();
+    }
+
+    struct W2GClientBundle
+    {
+        static constexpr PacketId kPacketId = PacketId::W2GClientBundle;
+
+        // 수신 버퍼의 subspan 이다 -- 핸들러 밖으로 들고 나가면 안 된다. 기록은 ForEachClientBundleRecord 로 읽는다.
+        std::span<const byte> payload;
+
+        [[nodiscard]] bool Parse(const std::span<const byte> bytes)
+        {
+            payload = bytes;
+            return bytes.size() >= kClientBundleCountBytes;
         }
     };
 

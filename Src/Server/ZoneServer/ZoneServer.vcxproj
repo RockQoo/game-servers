@@ -122,6 +122,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
   <ItemGroup>
     <ClInclude Include="Src\pch.h" />
     <ClInclude Include="Src\Player\CurrencyModel.h" />
+    <ClInclude Include="Src\Unit\ClientRoute.h" />
     <ClInclude Include="Src\Unit\GhostUnit.h" />
     <ClInclude Include="Src\Unit\MoveComponent.h" />
     <ClInclude Include="Src\Unit\UnitComponent.h" />
@@ -152,6 +153,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Loot\Loot.h" />
     <ClInclude Include="Src\Loot\LootComponent.h" />
     <ClInclude Include="Src\Processor\BroadcastProcessor.h" />
+    <ClInclude Include="Src\Processor\ClientBundler.h" />
     <ClInclude Include="Src\Processor\ZoneNetworkProcessor.h" />
     <ClInclude Include="Src\Processor\TimerProcessor.h" />
     <ClInclude Include="Src\Handler\W2ZHandler.h" />

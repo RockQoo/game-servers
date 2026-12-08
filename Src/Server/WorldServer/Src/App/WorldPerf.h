@@ -21,13 +21,15 @@ public:
     void SetEnabled(const bool enabled) noexcept { _counters.SetEnabled(enabled); }
     [[nodiscard]] bool IsEnabled() const noexcept { return _counters.IsEnabled(); }
 
-    void AddRelay(const size_t bytes) noexcept
+    // packets = 넘긴 클라이언트행 패킷 수(묶음이면 기록 수), 프레임은 한 번 부를 때 하나.
+    void AddRelay(const size_t packets, const size_t bytes) noexcept
     {
         if (!IsEnabled())
         {
             return;
         }
-        _counters.Add(kRelays);
+        _counters.Add(kRelays, packets);
+        _counters.Add(kRelayFrames);
         _counters.Add(kRelayBytes, bytes);
     }
 
@@ -58,6 +60,7 @@ public:
         const auto ms = [](const int64_t ns) { return std::format("{:.2f}", static_cast<double>(ns) / 1'000'000.0); };
         LOG.Info(ELogCategory::Perf, "월드")
             .KV("Relays", values[kRelays])
+            .KV("RelayFrames", values[kRelayFrames])
             .KV("RelayBytes", values[kRelayBytes])
             .KV("DbExec", db.count)
             .KV("DbAvgMs", ms(db.count > 0 ? db.sum / db.count : 0)).KV("DbP99Ms", ms(db.p99)).KV("DbMaxMs", ms(db.max))
@@ -72,6 +75,7 @@ private:
     enum : size_t
     {
         kRelays,
+        kRelayFrames,
         kRelayBytes,
         kDbTransactions,
         kDbCommands,

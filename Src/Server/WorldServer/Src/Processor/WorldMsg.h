@@ -25,7 +25,7 @@ enum class EWorldMsg : uint32_t
     // owner = 존 세션 id. 같은 이유로 2단이다.
     OnRecvZoneStream,
 
-    // owner = playerId(Z2WRelay 는 OwnerOf 로 찾는다).
+    // owner = playerId.
     FromZoneStream,
 
     // owner = 링크 세션 id(body 없음).
