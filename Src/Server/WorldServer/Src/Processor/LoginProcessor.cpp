@@ -22,11 +22,9 @@ LoginProcessor::LoginProcessor(PlayerManager::RwLocked& playerManager, const Kee
 {
 }
 
-// AddProcessor가 기동 때 한 번 부른다. **DB 레인에서 되돌아오는 실패 하나**가 레인 사이
-// 메시지이고, C2W 패킷 표는 아래 Register()가 채운다.
 namespace
 {
-    // UTF-8 문자열이 UTF-16(NVARCHAR) 몇 글자인지. 잘못된 UTF-8 이면 0 이다.
+    // NVARCHAR 글자 수(UTF-16). 잘못된 UTF-8 이면 0.
     [[nodiscard]] size_t CountUtf16Units(const std::string& text)
     {
         if (text.empty())
@@ -57,7 +55,6 @@ void LoginProcessor::HandleClientPacket(const Core::Session::SPtr& gatewaySessio
 {
     if (!_clientDispatcher.HasHandler(packetId))
     {
-        // 이 빌드가 모르는 C2W id. 조작이거나 클라이언트가 앞서 나간 것이라 버리기만 한다.
         LOG.Warning(ELogCategory::Gateway, "처리하지 않는 C2W 패킷")
             .KV("ClientSessionId", clientSessionId).KV("PacketId", static_cast<uint16_t>(packetId));
         return;
@@ -71,11 +68,10 @@ void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WL
     const auto& gatewaySession = context.gatewaySession;
     const auto clientSessionId = context.clientSessionId;
 
-    // 형식 검증은 디스패치 앞에서 끝났다 -- 여기 남는 판단은 **내용이 타당한가**뿐이다.
     const auto& playerName = packet.playerName;
     const auto& password = packet.password;
 
-    // 직업은 "안 골랐다"(None)와 고를 수 있는 직업만 받는다. 모르는 값을 그대로 두면 DB CHECK 에 걸려 DB 실패로 보인다.
+    // 모르는 직업을 그대로 두면 DB CHECK 에 걸려 DB 실패로 보인다.
     const auto characterClass = packet.characterClass;
     if (playerName.empty() || playerName.size() > _limits.maxNameBytes
         || CountUtf16Units(playerName) == 0 || CountUtf16Units(playerName) > _limits.maxNameChars
@@ -89,8 +85,7 @@ void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WL
     const auto client = _playerManager->Get(clientSessionId);
     if (!client)
     {
-        // G2WClientConnected보다 먼저 도착할 수는 없다 -- 둘 다 owner가 clientSessionId라
-        // 같은 레인에서 순서대로 처리된다. 그래도 찍히면 그 전제가 깨진 것이니 남긴다.
+        // 접속 알림과 같은 레인이라 먼저 올 수 없다. 찍히면 그 전제가 깨진 것이다.
         LOG.Warning(ELogCategory::Gateway, "등록되지 않은 세션의 로그인 시도")
             .KV("ClientSessionId", clientSessionId);
         return;
@@ -102,8 +97,6 @@ void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WL
         return;
     }
 
-    // **같은 연결의 로그인은 한 번에 하나다.** 앞 요청이 DB를 다녀오는 사이에 다음 요청을
-    // 받으면 두 요청의 이름과 결과가 섞인다(PlayerInfo::loginInProgress).
     if (client->loginInProgress)
     {
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginInProgress, 0, {});
@@ -111,17 +104,9 @@ void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WL
     }
     client->loginInProgress = true;
 
-    // 표가 아니라 그 사람을 고치는 것이라 쓰기 락이 필요 없다(owner 가 이 세션이다).
+    // 표가 아니라 그 사람을 고치는 것이라 쓰기 잠금이 필요 없다(이 세션 레인 전용).
     client->playerName = playerName;
 
-    // 스코프를 벗어나는 순간 DB 그룹으로 나간다(AutoSpCommands는 소멸자에서 넘긴다).
-    //
-    // **로그인 경로의 주인은 처음부터 끝까지 clientSessionId다.** 지금은 아직 playerId를
-    // 모르고, 알게 된 뒤에도 바꾸지 않는다 -- 중간에 갈아타면 그 지점부터 앞 구간과
-    // 직렬화가 끊겨서, 같은 세션의 로그인 단계들이 서로 다른 레인에서 겹친다.
-    //
-    // **이름과 비밀번호를 요청에 묶어 보낸다.** 비밀번호는 어디에도 저장되지 않고, 이름은
-    // 이 요청이 조회한 바로 그 값이어야 한다. 직업도 이 요청의 것이다(새로 만들 때만 쓴다).
     SelectPlayer(clientSessionId, playerName, password, characterClass);
 }
 
@@ -154,8 +139,7 @@ void LoginProcessor::OnPlayerSelected(const std::string& playerName, const std::
         return;
     }
 
-    // 그 이름의 플레이어가 있다 -- 비밀번호를 **서버에서** 비교한다. SP에서 하면 평문이
-    // 와이어와 DB 로그에 남는다(Src/Server/Sql/players.sql의 usp_players_select 주석).
+    // 비밀번호는 서버에서 비교한다: SP 에서 하면 평문이 와이어와 DB 로그에 남는다.
     if (const auto* const row = Core::FirstRow(dbResult); row != nullptr)
     {
         const auto playerId = Core::GetInt64(*row, 0);
@@ -178,9 +162,7 @@ void LoginProcessor::OnPlayerSelected(const std::string& playerName, const std::
         return;
     }
 
-    // 그 이름이 없다. 만들려면 직업이 있어야 한다 -- 고르지 않은 요청이면 **아무것도 만들지 않고** 고르라고 돌려준다.
-    // 실패 경로(OnLoginFailure)로 닫으므로 같은 연결이 직업을 붙여 다시 보낼 수 있다. 그 사이 남이 같은 이름을 만들면
-    // 다음 요청은 조회에서 그 행을 찾아 비밀번호부터 본다(여기로 다시 오지 않는다).
+    // 실패 경로로 닫아야 같은 연결이 직업을 붙여 다시 보낼 수 있다(loginInProgress 를 내린다).
     if (characterClass == Common::ECharacterClass::None)
     {
         PostFailure(clientSessionId, EErrorCode::LoginClassRequired);
@@ -193,21 +175,16 @@ void LoginProcessor::OnPlayerSelected(const std::string& playerName, const std::
 void LoginProcessor::CreatePlayer(const Core::SessionId clientSessionId, const std::string& playerName,
                                   const std::string& password, const Common::ECharacterClass characterClass)
 {
-    // 그 이름의 플레이어가 없다 -> **그 자리에서 만든다.** 실패가 아니라 정상 경로다
-    // (Src/Server/Sql/players.sql). 이 서버에는 플레이어와 따로 노는 계정 개념이 없고, 이름 하나가
-    // 곧 그 사람이다.
     auto storedHash = HashPassword(password);
     if (storedHash.empty())
     {
-        // 빈 해시를 넣으면 그 플레이어는 영원히 로그인할 수 없게 된다 -- 만들지 않고 끊는다.
+        // 빈 해시를 넣으면 그 플레이어는 영원히 로그인할 수 없다.
         LOG.Error(ELogCategory::Db, "비밀번호 해시 생성 실패, 플레이어 생성 중단").KV("PlayerName", playerName);
         PostFailure(clientSessionId, EErrorCode::LoginDbFailure);
         return;
     }
 
-    // playerId는 DB의 IDENTITY가 아니라 여기서 발급한다(Core::Ruid).
-    // 같은 이름으로 동시에 첫 로그인이 들어오면 한쪽만 INSERT되고, 그때 실제로 확정된 값은
-    // SP가 돌려주므로 이 값은 "제안"일 뿐이다.
+    // 제안값일 뿐이다: 같은 이름 동시 생성이면 한쪽만 INSERT 되고 확정값은 SP 가 돌려준다.
     const auto requestedPlayerId = Core::Ruid::Create();
 
     AutoSpCommands autoSpCommands(clientSessionId, true,
@@ -229,8 +206,6 @@ void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const s
         return;
     }
 
-    // **SP가 돌려준 값을 쓴다.** 동시 첫 로그인에서 진 쪽은 자기가 발급한 id가 들어가지
-    // 않았으므로, 제안값을 그대로 쓰면 존재하지 않는 playerId로 게임을 시작하게 된다.
     const auto* const row = Core::FirstRow(dbResult);
     const auto confirmedPlayerId = row != nullptr ? Core::GetInt64(*row, 0) : std::nullopt;
     if (!confirmedPlayerId)
@@ -241,10 +216,8 @@ void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const s
         return;
     }
 
-    // **확정값이 제안값과 다르면 이 요청이 만든 행이 아니다.** 같은 이름으로 동시에 첫
-    // 로그인이 들어와 다른 연결이 먼저 INSERT 한 것이고, 그 행의 비밀번호는 이 요청의 것이
-    // 아니다. 여기서 그대로 적재하면 비밀번호 확인 없이 남의 계정으로 들어가므로, 조회부터
-    // 다시 해 저장된 해시와 비교하게 한다. 이제 행이 있으므로 다시 생성으로 오지 않는다.
+    // 확정값이 다르면 다른 연결이 먼저 만든 행이다: 그대로 적재하면 비밀번호 확인 없이 남의 계정으로 들어가므로
+    // 조회부터 다시 한다(이제 행이 있어 생성으로 다시 오지 않는다).
     if (*confirmedPlayerId != requestedPlayerId)
     {
         LOG.Info(ELogCategory::Db, "같은 이름이 동시에 생성됨, 비밀번호 확인부터 다시 한다")
@@ -258,30 +231,21 @@ void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const s
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", *confirmedPlayerId)
         .KV("RequestedPlayerId", requestedPlayerId).KV("Class", Common::ClassKeyOf(characterClass));
 
-    // 방금 만든 플레이어라 우편도 재화도 없다. 그래도 같은 경로를 타게 두는 이유는, 시드로
-    // 미리 넣어둔 플레이어나 나중에 지급 로직이 생겼을 때 여기서만 예외가 생기지 않게 하려는
-    // 것이다 -- "새 플레이어는 적재를 건너뛴다"가 한 번 들어가면 그 가정이 언젠가 깨진다.
+    // 새 플레이어도 적재를 건너뛰지 않는다: 그 가정은 지급 로직이 생기면 깨진다(직업·레벨 행도 여기서 읽는다).
     LoadPlayerContent(clientSessionId, *confirmedPlayerId);
 }
 
 void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, const Core::RUID playerId)
 {
-    // **같은 계정의 앞선 접속이 표에서 빠지기 전이면 받지 않는다**(살아 있으면 끊는다). 그 접속의 마지막 변경은
-    // 아직 존 링크나 World 레인 위에 있을 수 있어서, 지금 읽으면 그 변경이 빠진 옛 상태를 캐시에
-    // 올린다. 퇴장 완료(Z2WLeaveZoneDone)는 보통 왕복 한 번이라, 클라이언트가 다시 보내면 된다.
+    // 앞선 접속이 표에서 빠지기 전이면 받지 않는다: 그 접속의 마지막 변경이 아직 존 링크·World 레인 위에 있을 수 있어
+    // 지금 읽으면 옛 상태를 캐시에 올린다. 퇴장 완료는 보통 왕복 한 번이라 클라이언트가 다시 보내면 된다.
     if (RefusePreviousConnection(clientSessionId, playerId))
     {
         return;
     }
 
-    // **콘텐츠 조회만은 playerId 의 DB 레인에서 한다.** 그 사람의 게임 변경(UnitOfWork)이
-    // playerId 를 주인으로 DB 에 쓰이므로, 같은 레인에 줄을 서야 **앞선 접속이 남긴 쓰기가
-    // 끝난 뒤에** 읽는다. clientSessionId 레인에서 읽으면 재접속이 빠를 때 아직 큐에 남은 쓰기를
-    // 추월해 옛 잔액·우편을 캐시에 올리고, 그 뒤의 변경이 옛 값을 기준으로 저장된다.
-    //
-    // 로그인 한 건의 순서는 레인이 아니라 콜백 사슬이 지킨다(앞 단계의 콜백이 다음 단계를
-    // 연다). 같은 연결의 두 번째 로그인은 loginInProgress 가 막는다. 그래서 여기서 주인을
-    // 바꿔도 로그인 단계끼리 겹치지 않는다. clientSessionId 는 콜백에 묶어서 나른다.
+    // playerId 의 DB 레인에서 읽는다: UnitOfWork 쓰기와 같은 줄에 서야 앞선 접속이 남긴 쓰기가 끝난 뒤에 읽는다
+    // (아니면 재접속이 빠를 때 옛 잔액·우편을 캐시에 올린다). 로그인 단계 순서는 콜백 사슬이 지켜 주인을 바꿔도 겹치지 않는다.
     AutoSpCommands autoSpCommands(static_cast<uint64_t>(playerId), false,
         this, &LoginProcessor::OnPlayerLoaded, clientSessionId, playerId);
 
@@ -293,28 +257,23 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
 {
     if (!succeeded)
     {
-        // **적재 실패는 로그인 실패로 끊는다.** 빈 캐시로 들여보내면 그 사람의 우편과 재화가
-        // 없는 것으로 보이고, 그 상태에서 뭔가를 쓰면(재화는 절대값 UPDATE다) DB의 실제
-        // 값을 덮어써 잔액이 사라진다.
+        // 빈 캐시로 들여보내면 다음 쓰기(재화는 절대값 UPDATE)가 DB 의 실제 값을 덮어쓴다.
         PostFailure(clientSessionId, EErrorCode::LoginDbFailure);
         return;
     }
 
-    // **DB 레인에서 바로 캐시에 채운다.** 메시지로 실어 보내면 콘텐츠가 늘 때마다 본문
-    // 구조체와 그것을 나르는 시그니처가 같이 늘고, 받는 쪽은 본문이 const 라 맵을 한 번 더
-    // 복사한다. 여기서 채우면 둘 다 없어진다.
+    // DB 레인에서 바로 캐시에 채운다(인증 플래그 전이라 다른 레인이 안 본다, PlayerInfo::LoadFrom 주석).
     const auto player = _playerManager->Get(clientSessionId);
     if (!player)
     {
-        // DB 를 다녀오는 사이에 끊겼다. 보낼 곳이 없으므로 사실만 남긴다.
         LOG.Info(ELogCategory::Gateway, "콘텐츠 적재 중 접속이 끊겼다")
             .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId);
         return;
     }
 
-    // **인증 확정 직전에 한 번 더 본다.** 같은 계정의 두 접속이 동시에 로그인하면 둘 다 적재 전 검사(LoadPlayerContent, 각자의
-    // clientSessionId DB 레인)를 지난다. 이 콜백은 playerId 의 DB 레인이라 같은 계정끼리 줄을 서고, 색인을 거는 곳(CompleteAuth)도
-    // 여기뿐이라 뒤에 온 쪽이 앞 접속을 본다.
+    // 인증 확정 직전에 한 번 더 본다: 동시 로그인은 둘 다 적재 전 검사를 지나지만, 여기는 playerId DB 레인이라 같은 계정끼리
+    // 줄을 서고 색인(CompleteAuth)도 여기서만 걸어 뒤에 온 쪽이 앞 접속을 본다.
+    // 재현: WorldFlowTest.SimultaneousLoginsOfTheSameAccountDoNotBothEnter
     if (RefusePreviousConnection(clientSessionId, playerId))
     {
         return;
@@ -326,13 +285,10 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
         return;
     }
 
-    // **무패킷 시간 초과는 인증 확정부터 센다 -- 인증 플래그보다 먼저 쓴다**(리뷰 C1-02). 로그인 패킷 시각 그대로 두면 적재가 timeout 넘게
-    // 걸린 로그인에서, 플래그가 선 순간 TIMER 가 "인증됐고 오래 조용함"으로 보고 방금 들어온 사람을 끊는다. 플래그의 release 가 이 값까지
-    // 같이 공개하고 TIMER 는 플래그를 먼저 읽는다(PlayerInfo::TouchReceive 주석). BasicProcessor::CompleteLogin 의 갱신은 존 배정 시각이다.
+    // 인증 플래그보다 먼저 쓴다: 플래그를 본 TIMER 가 새 시각도 보게(PlayerInfo::TouchReceive 주석).
     player->TouchReceive(_keepAlive.Now());
 
-    // **여기가 주인이 바뀌는 지점이다.** 이 줄 뒤로 그 사람의 메시지는 playerId 레인으로
-    // 가므로, 아래 PostSuccess 도 같은 주인으로 보내야 순서가 이어진다.
+    // 여기서 주인이 playerId 로 바뀐다(PostSuccess 도 같은 주인).
     const auto authResult = _playerManager.WLock()->CompleteAuth(player, Common::PlayerId{playerId});
     if (authResult == PlayerManager::EAuthResult::Disconnected)
     {
@@ -342,9 +298,8 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
     }
     if (authResult == PlayerManager::EAuthResult::PlayerIdTaken)
     {
-        // **일어나면 안 되는 일(버그 신호)이다**(5차 리뷰 C1-04). 바로 위 검사(RefusePreviousConnection)와 이 호출이 같은 playerId DB 레인이라
-        // 그 사이 같은 계정의 다른 CompleteAuth 가 끼지 못한다 -- 찍히면 다른 레인에서 색인을 건 경로가 생긴 것이다. 표는 덮어쓰지 않았고,
-        // 이 로그인은 306 으로 돌려 옛 접속이 나간 뒤 다시 하게 한다(옛 접속을 끊지는 않는다: 누구인지 이 레인이 확정할 수 없다).
+        // 버그 신호다: 위 검사와 같은 playerId DB 레인이라 끼어들 수 없으니, 찍히면 다른 레인에서 색인을 건 경로가 생긴 것이다.
+        // 옛 접속은 끊지 않는다(누구인지 이 레인이 확정할 수 없다).
         LOG.Error(ELogCategory::Gateway, "인증 확정 때 그 playerId 가 이미 다른 접속에 색인돼 있다, 로그인을 거절")
             .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId);
         PostFailure(clientSessionId, EErrorCode::LoginPreviousSessionClosing);
@@ -367,12 +322,8 @@ bool LoginProcessor::RefusePreviousConnection(const Core::SessionId clientSessio
         return false;
     }
 
-    // **같은 계정의 두 접속을 함께 살리지 않는다**(4차 리뷰 C1-01). 둘이 같은 존에 들면 존은 playerId 하나에 Player 하나라 새 접속의
-    // 입장을 "되돌아온 같은 사람"으로 보고 옛 접속의 Player 를 그대로 쓰고(통지가 옛 접속으로 간다), 옛 접속의 퇴장이 그 Player 를 지운다.
-    // 그래서 새 로그인은 옛 접속을 끊고(평소 끊김 -> 두 단계 퇴장) 퇴장이 끝날 때까지 거절한다 -- 기존 "퇴장 중이면 거절" 규칙 그대로다.
-    // 끊기는 Gateway 에 소켓만 닫으라는 지시이고 정리는 평소 길이다(무패킷 시간 초과와 같은 지시, BasicProcessor::OnKeepAliveExpired).
-    // 끊기 표시(②)가 이미 섰거나 떠나는 중이면 다시 보내지 않는다. 표시는 그 사람 레인이 아닌 여기(DB 레인)서도 세우므로, 세우기 한 번의
-    // 결과로 보낼지를 정한다(TryMarkDisconnectRequested -- 무패킷 시간 초과와 겹쳐도 이긴 쪽 하나만 보낸다, 5차 리뷰 C1-02).
+    // 같은 계정의 두 접속을 함께 살리지 않는다: 존은 playerId 하나에 Player 하나라 새 접속이 옛 Player 를 쓰고 옛 접속 퇴장이 그것을 지운다.
+    // 보낼지는 exchange 결과로 정한다(TryMarkDisconnectRequested): 무패킷 시간 초과(그 사람 BASIC)와 겹쳐도 하나만 보낸다.
     const bool cut = !previous->IsLeaving() && previous->gatewaySession && previous->TryMarkDisconnectRequested();
     if (cut)
     {
@@ -389,8 +340,7 @@ bool LoginProcessor::RefusePreviousConnection(const Core::SessionId clientSessio
 
 void LoginProcessor::PostFailure(const Core::SessionId clientSessionId, const EErrorCode errorCode)
 {
-    // 전송뿐이라 BASIC을 거치지 않아도 되지만, 로그인의 모든 결말이 같은 레인에서 나가야
-    // 클라이언트가 받는 순서가 흔들리지 않는다(성공 경로는 존 입장 때문에 반드시 BASIC이다).
+    // 전송뿐이지만 BASIC 을 거친다: 결말이 같은 레인에서 나가야 클라이언트가 받는 순서가 흔들리지 않는다.
     Core::PushMsg<Core::EProducerType::Basic>(
         EWorldMsg::LoginFailure, GetProcessorId(), Core::OwnerId{static_cast<int64_t>(clientSessionId)},
         LoginFailureBody{errorCode});
@@ -400,16 +350,14 @@ void LoginProcessor::OnLoginFailure(const Core::OwnerId& owner, const LoginFailu
 {
     const auto clientSessionId = static_cast<Core::SessionId>(owner.value);
 
-    // 게이트웨이 링크는 표에서 꺼낸다 -- 이미 끊긴 세션이면 보낼 곳이 없는 게 맞다.
     const auto client = _playerManager->Get(clientSessionId);
     if (!client)
     {
         return;
     }
 
-    // 실패로 끝난 로그인은 여기서 닫는다. 모든 실패가 이 한 곳으로 모이므로 다시 시도할 수 있다.
-    // 무패킷 시간 초과는 이 결말부터 다시 센다 -- 로그인 패킷 시각 그대로면 DB 가 느릴 때 실패 응답과 거의 같이 끊겨 다시 시도할 틈이 없다
-    // (직업 고르라는 LoginClassRequired 도 이 길이다). 그 뒤 timeout 동안 조용하면 로그인 전 연결로 끊긴다(KeepAlivePolicy).
+    // 모든 실패가 여기 모여 loginInProgress 를 내리므로 같은 연결로 다시 시도할 수 있다.
+    // 시각을 다시 센다: 로그인 패킷 시각 그대로면 DB 가 느릴 때 실패 응답과 거의 같이 끊겨 다시 시도할 틈이 없다.
     client->loginInProgress = false;
     client->TouchReceive(_keepAlive.Now());
 
@@ -418,12 +366,7 @@ void LoginProcessor::OnLoginFailure(const Core::OwnerId& owner, const LoginFailu
 
 void LoginProcessor::PostSuccess(const Core::RUID playerId)
 {
-    // **BasicProcessor로 넘긴다.** 남은 일이 존 배정과 입장 패킷 전송이라, 존 링크 등록부를
-    // 가진 쪽이 해야 한다. 캐시는 이미 채워져 있으므로 playerId 하나만 싣는다.
-    //
-    // **주인이 playerId 다.** 인증 플래그가 방금 섰으니 이 뒤로 그 사람의 게임 패킷도
-    // playerId 레인으로 온다 -- 여기서 clientSessionId 로 보내면 입장 처리와 그 사람의
-    // 패킷이 서로 다른 레인에서 겹친다.
+    // 주인이 playerId 다: 인증 뒤 그 사람의 게임 패킷도 playerId 레인으로 오므로 clientSessionId 로 보내면 입장 처리와 겹친다.
     Core::PushMsg<Core::EProducerType::Basic>(
         EWorldMsg::LoginSuccess, Ids().main, Core::OwnerId{playerId},
         LoginSuccessBody{playerId});

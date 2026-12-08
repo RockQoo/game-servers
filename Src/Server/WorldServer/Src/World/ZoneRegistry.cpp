@@ -6,8 +6,7 @@
 void ZoneRegistry::Add(const ZoneKey key, const Core::Session::SPtr& zoneSession,
                        const float xMin, const float xMax, const float yMin, const float yMax)
 {
-    // 같은 키로 다시 등록하면(존 프로세스 재시작) 인원을 0부터 센다 -- 이전 프로세스의 사람들은 그 연결이
-    // 끊길 때 퇴장 처리됐다.
+    // 다시 등록하면(존 재시작) 인원을 0부터 센다: 이전 프로세스의 사람들은 연결이 끊길 때 퇴장 처리됐다.
     _zones[key] = ZoneInfo{zoneSession, xMin, xMax, yMin, yMax, std::make_shared<std::atomic<int32_t>>(0)};
 }
 
@@ -49,7 +48,7 @@ std::optional<Common::ChannelId> ZoneRegistry::PickChannel(const Common::ZoneId 
         return preferred;
     }
 
-    // 그 존의 채널들 중 가장 한산한 곳. 인원이 같으면 번호가 작은 채널 -- 매번 같은 답이 나와야 로그로 추적된다.
+    // 인원이 같으면 번호가 작은 채널: 매번 같은 답이 나와야 로그로 추적된다.
     auto channels = _zones | std::views::filter([zoneId](const auto& entry) { return entry.first.zoneId == zoneId; });
     const auto best = std::ranges::min_element(channels, {}, [](const auto& entry) {
         return std::pair{entry.second.Population(), entry.first.channel.Value()};
@@ -77,16 +76,14 @@ void ZoneRegistry::MovePopulation(const ZoneKey from, const ZoneKey to) const
 
 std::optional<ZoneRegistry::EntryPoint> ZoneRegistry::FindEntryPoint() const
 {
-    // unordered_map이라 순회 순서가 정해져 있지 않다 -- "가장 작은 zoneId"를 직접 고른다.
-    // 그래야 서버를 다시 띄울 때마다 입장 존이 바뀌지 않는다.
+    // unordered_map 순서는 정해져 있지 않아 가장 작은 zoneId 를 직접 고른다(다시 띄워도 입장 존이 같게).
     const auto best = std::ranges::min_element(_zones, {}, [](const auto& entry) { return entry.first.zoneId; });
     if (best == _zones.end())
     {
         return std::nullopt;
     }
 
-    // 경계가 아니라 중앙에 스폰한다 -- 경계에 정확히 놓으면 첫 이동에서 바로 핸드오프가
-    // 일어나 "입장했는데 곧 다른 존"이 되어 로그가 읽기 어려워진다.
+    // 중앙에 스폰한다: 경계면 첫 이동에서 바로 핸드오프가 일어나 로그가 읽기 어렵다.
     const auto& info = best->second;
     return EntryPoint{
         best->first.zoneId,

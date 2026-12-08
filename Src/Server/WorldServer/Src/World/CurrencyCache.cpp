@@ -34,9 +34,7 @@ Common::ETaskVerifyResult CurrencyCache::Verify(const Common::TaskRecord& task) 
         return Common::ETaskVerifyResult::Mismatch;
     }
 
-    // **없는 종류는 0으로 본다.** 존의 CurrencyModel 은 종류마다 고정 필드라 처음부터 0이고,
-    // usp_players_load 는 행이 있는 것만 돌려준다 -- 그래서 첫 획득은 항상
-    // "캐시에 키 없음 + Prev 0" 으로 온다. 없다고 버리면 그 사람의 첫 재화가 매번 버려진다.
+    // 없는 종류는 0으로 본다: DB 는 행이 있는 종류만 주므로 첫 획득은 "키 없음 + Prev 0"으로 온다(버리면 첫 재화가 매번 버려진다).
     const auto it = _currencies.find(currency->Prev().type);
     const auto cachedValue = it != _currencies.end() ? it->second : 0;
 
@@ -55,7 +53,7 @@ Common::TaskVerifyValues CurrencyCache::DescribeForLog(const Common::TaskRecord&
         return std::format("type={} amount={}", std::to_underlying(info.type), info.amount);
     };
 
-    // Verify 와 같은 자리(Prev 의 종류)를 본다. 없는 종류는 Verify 가 0으로 보므로 그렇게 적는다.
+    // Verify 와 같은 자리를 본다(없는 종류는 0).
     const auto it = _currencies.find(currency->Prev().type);
     auto cached = it != _currencies.end() ? std::format("type={} amount={}", std::to_underlying(it->first), it->second)
                                           : std::format("type={} 없음(0으로 봄)", std::to_underlying(currency->Prev().type));
@@ -76,7 +74,7 @@ void CurrencyCache::Apply(const Common::TaskRecord& task, const Common::PlayerId
 
     _currencies.insert_or_assign(currencyType, newValue);
 
-    // 이전 값은 감사/추적용이다 -- 지금 SP 는 새 값만 받으므로 로그로만 남긴다.
+    // SP 는 새 값만 받아 이전 값은 로그로만 남긴다.
     commands.push_back(Core::DbCommand{"dbo.usp_currencies_upsert",
         {playerId.Value(), static_cast<uint8_t>(currencyType), newValue}});
 

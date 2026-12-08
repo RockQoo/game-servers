@@ -14,8 +14,7 @@ namespace
 {
     constexpr size_t kHashLength = 32;  // SHA-256
 
-    // base64 디코더를 직접 둔 이유: CryptStringToBinary를 쓰면 crypt32.lib 의존이 하나 늘고,
-    // 하는 일은 30줄이라 링크 대상을 늘릴 만한 값이 아니다.
+    // base64 를 직접 둔 이유: CryptStringToBinary 는 crypt32.lib 의존이 늘고 하는 일은 30줄이다.
     [[nodiscard]] int32_t DecodeChar(const char character) noexcept
     {
         if (character >= 'A' && character <= 'Z') { return character - 'A'; }
@@ -46,8 +45,7 @@ namespace
             out.push_back(kAlphabet[triple & 0x3F]);
         }
 
-        // 남은 1~2바이트는 0으로 채워 4글자를 만들고 모자란 만큼 '='로 덮는다 --
-        // .NET Convert.ToBase64String과 같은 규약이라 시드 해시와 형식이 섞여도 된다.
+        // .NET Convert.ToBase64String 과 같은 '=' 채움이라 시드 해시와 형식이 섞여도 된다.
         if (const auto remaining = data.size() - index; remaining > 0)
         {
             uint32_t triple = static_cast<uint32_t>(data[index]) << 16;
@@ -99,8 +97,7 @@ namespace
         return true;
     }
 
-    // 길이가 같은 두 바이트열을 **시간 차이 없이** 비교한다. 앞에서부터 다르면 바로 반환하는
-    // memcmp를 쓰면, 응답 시간으로 해시 앞부분을 한 바이트씩 맞춰볼 수 있다.
+    // memcmp 를 쓰지 않는다: 일찍 반환하면 응답 시간으로 해시 앞부분을 한 바이트씩 맞춰볼 수 있다.
     [[nodiscard]] bool EqualsConstantTime(const std::vector<uint8_t>& left,
                                           const std::array<uint8_t, kHashLength>& right) noexcept
     {
@@ -143,17 +140,14 @@ namespace
         return BCRYPT_SUCCESS(status);
     }
 
-    // 플레이어 자동 생성이 쓰는 값들. **반복 횟수는 시드(Src/Server/Sql/seed.sql)와 같은 1000이고, 실서비스
-    // 값이 아니다** -- 로그인이 한꺼번에 몰리는 부하 테스트에서 PBKDF2 CPU가 DB 커넥션
-    // 대기 시간을 가려버리면 정작 재려던 값을 못 잰다. 값을 올리려면 저장 형식이 횟수를
-    // 품고 있으므로 기존 플레이어는 그대로 두고 새로 만드는 쪽부터 올라간다.
+    // 반복 1000 은 시드와 같고 실서비스 값이 아니다: 로그인이 몰리는 부하 테스트에서 PBKDF2 CPU 가
+    // DB 대기 시간을 가리지 않게. 올려도 형식이 횟수를 품어 기존 플레이어는 그대로 둔다.
     constexpr uint64_t kSignUpIterations = 1000;
     constexpr size_t kSaltLength = 16;
 }
 
 bool VerifyPassword(const std::string& password, const std::string& storedHash)
 {
-    // "반복횟수.솔트.해시" -- 구분자가 정확히 둘이 아니면 형식이 아니다.
     const auto firstDot = storedHash.find('.');
     if (firstDot == std::string::npos)
     {
@@ -194,7 +188,7 @@ bool VerifyPassword(const std::string& password, const std::string& storedHash)
 
 std::string HashPassword(const std::string& password)
 {
-    // 솔트는 암호학적 난수여야 한다. std::mt19937은 시드만 알면 재현되므로 여기 쓸 수 없다.
+    // std::mt19937 은 시드만 알면 재현되므로 솔트에 쓸 수 없다.
     std::vector<uint8_t> salt(kSaltLength);
     if (!BCRYPT_SUCCESS(BCryptGenRandom(nullptr, salt.data(), static_cast<ULONG>(salt.size()),
                                         BCRYPT_USE_SYSTEM_PREFERRED_RNG)))

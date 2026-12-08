@@ -41,17 +41,14 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
 {
     Core::DbResult dbResult;
     bool succeeded = true;
-    // 부하 지표: 꺼져 있으면 시계를 읽지 않는다(12-07 4차 리뷰 C1-07 -- '꺼짐 = 표시 읽기 + 분기'를 지키게). 표시는 기동 때 한 번 정해진다.
+    // 꺼져 있으면 시계를 읽지 않는다(꺼짐 = 표시 읽기 + 분기만).
     const bool timed = WorldPerf::Instance().IsEnabled();
     const auto startedAt = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 
     try
     {
-        // 커넥션은 **DB 레인 스레드마다 하나씩**(Core::DbConnectionPool)이라 여기에 락이 없다.
-        //
-        // **일시 오류는 몇 번 다시 시도한다**(처음 포함 _maxAttempts 번, world.cfg db.max_attempts). 연결 끊김(08xxx), 교착 희생(40001), 타임아웃(HYT00)은
-        // 다시 하면 될 수 있는데, 한 번에 버리면 메모리(캐시)에는 있는 변경이 DB 에만 없게 된다.
-        // 트랜잭션 하나가 통째로 롤백된 뒤 다시 하므로 반쯤 적용된 채 두 번 쓰이지는 않는다.
+        // 일시 오류는 다시 시도한다: 한 번에 버리면 캐시에는 있는 변경이 DB 에만 없게 된다.
+        // 트랜잭션이 통째로 롤백된 뒤 다시 하므로 반쯤 적용된 채 두 번 쓰이지는 않는다.
         for (int32_t attempt = 1;; ++attempt)
         {
             try
@@ -77,10 +74,8 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
             }
         }
     }
-    // **예외는 전부 여기서 실패로 바꾼다.** 새어 나가면 콜백이 불리지 않아 로그인처럼 결과를
-    // 기다리는 쪽이 영영 답을 못 받는다. 다시 시도해도 실패하면 되돌리지 않는다. 메모리를
-    // 권위로 보고, 어긋난 사실만 남겨 운영이 대응한다 -- 그래서 이 로그가 찍힌다는 것 자체가
-    // 사고 신호이고, Debug가 아니라 Error 레벨이어야 한다.
+    // 예외는 전부 실패로 바꾼다: 새면 콜백이 안 불려 로그인처럼 기다리는 쪽이 영영 답을 못 받는다.
+    // 실패해도 되돌리지 않고(메모리가 권위) 어긋난 사실만 남기므로 이 로그는 사고 신호라 Error 다.
     catch (const Core::DbException& ex)
     {
         succeeded = false;
@@ -89,8 +84,7 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
             .KV("SqlState", ex.SqlState())
             .KV("Message", ex.what());
 
-        // SQLSTATE 08xxx 는 연결 자체가 죽었다는 뜻이다. 핸들을 버려 두지 않으면 이 레인은
-        // DB 가 살아나도 죽은 핸들을 계속 써서 영영 실패한다 -- 다음 작업이 새로 연결하게 한다.
+        // 버리지 않으면 DB 가 살아나도 이 레인은 죽은 핸들을 계속 써서 영영 실패한다.
         if (ex.IsConnectionLost())
         {
             _dbPool.ForCurrentThread().Disconnect();
@@ -100,7 +94,7 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
     }
     catch (const Core::DbProcedureException& ex)
     {
-        // SP 가 스스로 알린 실패(업무 거절, CATCH 가 잡은 오류). 연결은 멀쩡하다.
+        // SP 가 스스로 알린 실패라 연결은 멀쩡하다.
         succeeded = false;
         LOG.Error(ELogCategory::Db, "SP가 오류 코드를 돌려줬다")
             .KV("OwnerId", owner.value)
@@ -115,7 +109,6 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
             .KV("Message", ex.what());
     }
 
-    // 부하 지표(켰을 때만): 다시 시도까지 포함한 실행 시간(콜백은 빼고).
     if (timed)
     {
         WorldPerf::Instance().AddDbExecute(std::chrono::steady_clock::now() - startedAt, body.commands.size(), body.useTransaction, succeeded);

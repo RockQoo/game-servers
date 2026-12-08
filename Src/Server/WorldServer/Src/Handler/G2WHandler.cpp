@@ -16,8 +16,7 @@ void G2WHandler::OnPacket(const Core::Session::SPtr& session,
                           const Core::PacketHeader& header,
                           const std::span<const byte> payload)
 {
-    // 여기는 이 연결의 I/O 워커 스레드다. **바이트만 넘긴다** -- 페이로드를
-    // 들여다보기 시작하면 수신 자체가 그만큼 밀린다.
+    // I/O 워커 스레드라 바이트만 넘긴다: 페이로드를 들여다보면 그만큼 수신이 밀린다.
     RecvStreamBody body{};
     body.session = session;
     body.packetId = static_cast<PacketId>(header.id);

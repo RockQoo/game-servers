@@ -28,7 +28,7 @@ Common::ETaskVerifyResult ItemCache::Verify(const Common::TaskRecord& task) cons
     {
     case Common::ETaskType::ItemAdd:
         {
-            // 새 묶음의 Prev 는 빈 값("그 묶음이 없었다")이다 -- 새 묶음(New)의 itemId 가 캐시에 이미 있으면 어긋난 것이다.
+            // Prev 는 빈 값이라 New 의 itemId 가 캐시에 이미 있으면 어긋난 것이다.
             const auto item = Common::ReadTask<Common::ItemAddTask>(task);
             if (!item)
             {
@@ -41,7 +41,6 @@ Common::ETaskVerifyResult ItemCache::Verify(const Common::TaskRecord& task) cons
 
     case Common::ETaskType::ItemCount:
         {
-            // New·Prev 는 같은 묶음(itemId·종류)이고, Prev 의 개수가 캐시의 지금 개수와 같아야 한다.
             const auto item = Common::ReadTask<Common::ItemCountTask>(task);
             if (!item)
             {
@@ -74,7 +73,7 @@ Common::TaskVerifyValues ItemCache::DescribeForLog(const Common::TaskRecord& tas
         return it != _items.end() ? describe(it->second) : std::format("itemId={} 없음", itemId.Value());
     };
 
-    // Verify 와 같은 자리를 본다: 새 묶음은 New 의 itemId(캐시에 없어야 한다), 개수 변경은 Prev 의 itemId(캐시와 같아야 한다).
+    // Verify 와 같은 자리를 본다.
     switch (static_cast<Common::ETaskType>(task.kind))
     {
     case Common::ETaskType::ItemAdd:
@@ -105,7 +104,7 @@ void ItemCache::Apply(const Common::TaskRecord& task, const Common::PlayerId pla
     case Common::ETaskType::ItemAdd:
         if (const auto item = Common::ReadTask<Common::ItemAddTask>(task))
         {
-            // itemId 는 존이 이미 확정한 RUID 다 -- 클라이언트는 벌써 이 id 로 묶음을 들고 있다.
+            // itemId 는 존이 확정한 RUID 다(클라이언트가 벌써 이 id 로 들고 있다).
             const auto& info = item->New();
             commands.push_back(Core::DbCommand{"dbo.usp_items_upsert",
                 {info.itemId.Value(), playerId.Value(), static_cast<int64_t>(info.itemType), static_cast<int64_t>(info.count)}});

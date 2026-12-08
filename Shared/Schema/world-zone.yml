@@ -136,8 +136,8 @@ packets:
       **이동 요청 전의 변경은 캐시에 들어 있다** -- 존이 올린 UnitOfWork 를 World 가 BASIC
       레인에서 계속 반영한다(BasicProcessor::HandleUnitOfWorkStream). 스트림과 핸드오프 요청이
       같은 TCP 링크로 오고 같은 주인(playerId)의 같은 레인에서 처리되므로, 요청 직전에 만든
-      우편도 이미 캐시에 있다. 요청 **뒤에** 떠난 존이 만든 변경은 담기지 않는다(알려진 경합,
-      BasicProcessor::HandleZoneTransfer 주석).
+      우편도 이미 캐시에 있다. 요청 **뒤에는** 떠난 존이 콘텐츠 잠금으로 변경을 막으므로 이
+      스냅샷이 마지막 상태다(Unit::LockContentShared, BasicProcessor::HandleZoneTransfer 주석).
 
       존이 다르면 World 가 떠난 존의 링크에 W2ZLeaveZone 도 보낸다 -- 안 보내면 그쪽에 Player 와
       우편함이 유령으로 남는다. 예외는 이동이 취소되어 원래 존으로 되돌아올 때뿐이고, 그때는
