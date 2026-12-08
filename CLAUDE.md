@@ -32,6 +32,11 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 
 - 소스 주석의 "불변 규칙 1·2·3"은 README의 "코드 규칙" 절이다. 다른 판단보다 우선한다.
 - 주석·문서는 한국어. 소스는 UTF-8(BOM 없음), 저장소는 LF·작업 사본은 CRLF(`.gitattributes`).
+- **주석은 코드에 드러나지 않는 "왜"만 쓴다**(2026-12-08 사용자 결정, 주석이 많아 읽기 어려움). 무엇을 하는지는 이름과 코드가 말한다.
+  - 남기는 것: ① 이유 -- 순서·방식을 바꾸면 버그가 나는 곳(`// 인증 플래그보다 먼저 쓴다: 플래그를 본 TIMER 가 새 시각도 보게`) ② 전제·불변 조건 -- 부르는 쪽이 지켜야 하는 것(`// 전제: playerId 하나에 접속 하나(World 가 보장)`) ③ 함정 -- 모르고 고치면 깨지는 것(`// near·far 는 windows.h 매크로`).
+  - 쓰지 않는 것: 리뷰·날짜 경위("2차 리뷰 C1-02", "2026-12-08" → 커밋 메시지), 코드를 말로 다시 쓴 설명, 여러 곳에 되풀이한 설명(한 곳 + `// 자세히: Docs/<문서>.html`), 테스트가 지키는 동작의 긴 설명(`// 재현: <테스트 이름>` 한 줄).
+  - 길이: 한 자리 1~2줄, 파일·클래스 맨 위 개요 5줄 이내. 더 길면 Docs 로 옮긴다.
+  - 이 CLAUDE.md 와 README 는 규칙 문서라 예외(경위·날짜를 적어도 된다).
 - 경고 0으로 빌드한다: `MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
 - 테스트: 위 빌드가 `.out\bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
   서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 클라이언트 패킷 길에서 가장 큰 봉투(World → Zone 사람 단위 봉투 18) ≤ 본문 상한), 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`), 클라이언트 핸들러(`C2GHandlerTest`: 금지 패킷이면 끊고 World 로 안 감·종료 통지는 감, 허용·금지 대역 양 끝과 0·65535, 한 수신 조각에서 금지 패킷 뒤에 붙은 허용 패킷과 닫기 전에 온 다음 조각의 허용 패킷은 안 감, 허용 패킷은 그대로 릴레이, 접속 직후 첫 패킷 시간 초과, World 끊기 지시(`W2GHandler`)로 닫기)를 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
