@@ -39,9 +39,7 @@ namespace
     }
 
 #ifdef _WIN32
-    // 콘솔에서 레벨을 눈에 띄게 구분하기 위한 색상: Error=빨강, Warning=노랑(레거시 콘솔 16색
-    // API(SetConsoleTextAttribute)에는 주황이 없어 노랑으로 대체), Info=초록. Debug는 콘솔
-    // 기본색을 그대로 쓴다.
+    // Warning 이 노랑인 것은 콘솔 16색 API 에 주황이 없어서다.
     WORD LevelToConsoleAttributes(const Core::ELogLevel level, const WORD defaultAttributes)
     {
         switch (level)
@@ -54,7 +52,6 @@ namespace
     }
 #endif
 
-    // 이 스레드에서 줄을 모으는 Batch(없으면 nullptr). Logger::Batch 주석.
     thread_local Core::Logger::Batch* t_batch = nullptr;
 }
 
@@ -73,9 +70,7 @@ namespace Core
         _minLevel.store(minLevel, std::memory_order_relaxed);
 
 #ifdef _WIN32
-        // MSVC 콘솔은 기본적으로 시스템 ANSI 코드페이지(한글 로케일에서는 CP949)로 출력을
-        // 해석한다. 소스 파일은 /utf-8로 컴파일되어 문자열 리터럴이 UTF-8 바이트로 남기 때문에,
-        // 콘솔 코드페이지를 맞춰주지 않으면 한글 로그가 깨져 보인다.
+        // 콘솔 기본 코드페이지는 CP949 라 UTF-8(/utf-8) 리터럴 한글이 깨진다.
         ::SetConsoleOutputCP(CP_UTF8);
         ::SetConsoleCP(CP_UTF8);
 
@@ -86,7 +81,7 @@ namespace Core
         }
 #endif
 
-        // 다시 부르면 앞 파일을 닫고 새로 연다(빈 경로면 파일 없이). 열린 채 open 하면 실패 표시가 남아 그 뒤 줄이 모두 사라진다.
+        // 열린 채 open 하면 실패 표시가 남아 그 뒤 줄이 모두 사라진다.
         if (_file.is_open())
         {
             _file.close();
@@ -112,7 +107,7 @@ namespace Core
 
         const auto line = std::format("[{}] [{}] {}", CurrentTimestamp(), LevelToTag(level), message);
 
-        // 모으는 중이면 잠금 없이 이 스레드의 버퍼에 붙인다(경고 이상은 아래로 -- 바로 보이고 바로 비워져야 한다).
+        // 경고 이상은 모으지 않는다: 바로 보이고 바로 비워져야 한다.
         if (t_batch != nullptr && level < ELogLevel::Warning)
         {
             t_batch->_lines += line;
@@ -135,9 +130,8 @@ namespace Core
         {
             _file << line << '\n';
 
-            // **경고 이상만 바로 비운다.** 매 줄 flush 하면 모든 레인이 이 잠금 안에서 디스크를 기다린다.
-            // Info/Debug 는 버퍼에 모였다가 나가고(ofstream 소멸 때도 비운다), 사고 원인이 되는 경고·오류는
-            // 프로세스가 죽어도 남게 바로 쓴다.
+            // 경고 이상만 바로 비운다: 매 줄 flush 하면 모든 레인이 이 잠금 안에서 디스크를 기다린다.
+            // 경고·오류는 프로세스가 죽어도 남아야 한다.
             if (level >= ELogLevel::Warning)
             {
                 _file.flush();
@@ -154,7 +148,7 @@ namespace Core
         }
     }
 
-    // 모은 줄을 잠금 한 번에 파일로(파일이 없으면 콘솔로) 쓴다. 소멸자라 던지지 않는다 -- 쓰기에서 난 예외는 삼키고 그 회차 줄만 버린다(LogEntry 소멸자와 같다).
+    // 소멸자라 던지면 terminate 다 -- 예외는 삼키고 그 줄들만 버린다.
     Logger::Batch::~Batch()
     {
         if (!_active)
@@ -176,8 +170,7 @@ namespace Core
             }
             else
             {
-                // 파일이 없으면(빈 경로·열기 실패) 평소 Write 처럼 콘솔로 -- 조용히 버리면 지표를 켰는데 줄이 0 개인 까닭을 찾기 어렵다
-                // (12-07 4차 리뷰 C1-06, LogTests). 드문 경우라 한 번에 쓰는 동안 잠금을 오래 쥐어도 된다.
+                // 조용히 버리면 지표를 켰는데 줄이 0 개인 까닭을 찾기 어렵다. 드문 경우라 잠금을 오래 쥐어도 된다.
                 std::cout << _lines;
             }
         }

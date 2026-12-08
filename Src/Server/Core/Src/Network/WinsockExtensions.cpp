@@ -3,7 +3,7 @@
 
 #include "Server/Core/Src/Base/CoreException.h"
 
-// SIO_KEEPALIVE_VALS·tcp_keepalive. 이 파일에서만 쓰는 Windows 전용 헤더라 pch 에 넣지 않는다.
+// 이 파일에서만 쓰는 Windows 전용 헤더라 pch 에 넣지 않는다.
 #include <mstcpip.h>
 
 namespace Core
@@ -66,7 +66,6 @@ namespace Core
 
     const WinsockExtensions& GetWinsockExtensions()
     {
-        // 정적 지역 변수 초기화는 스레드 세이프하다(C++11). 처음 부르는 스레드가 채운다.
         static const WinsockExtensions extensions = []
         {
             const SOCKET probe = CreateOverlappedSocket();
@@ -100,7 +99,7 @@ namespace Core
         if (::setsockopt(socket, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&enable), sizeof(enable)) ==
             SOCKET_ERROR)
         {
-            // 실패해도 연결은 쓸 수 있다. 지연만 늘 수 있으므로 남기고 넘어간다.
+            // 실패해도 연결은 쓸 수 있다(지연만 는다).
             LOG.Warning(ELogCategory::Network, "TCP_NODELAY 설정 실패").KV("Error", ::WSAGetLastError());
         }
     }
@@ -112,10 +111,8 @@ namespace Core
             return true;
         }
 
-        // setsockopt(SO_KEEPALIVE) 만으로는 OS 기본값(2시간 뒤 1초 간격)이라 쓸모가 없다. 시간까지 한 번에 정하는 것이 SIO_KEEPALIVE_VALS 다
-        // (ms 단위, 켜기 포함). 탐침 횟수는 SIO_KEEPALIVE_VALS 로 정하지 못한다 -- MS 문서는 "Vista 이후 10회, 바꿀 수 없음"이라 적지만, Windows 10 1703 부터는
-        // setsockopt(TCP_KEEPCNT)로 바꿀 수 있다(여기서는 바꾸지 않는다). 이 PC(Windows 11)에서 이 호출 뒤 getsockopt(TCP_KEEPCNT) 는 10 이었다.
-        // 그래서 응답 없는 연결을 OS 가 끊는 것은 idle + interval x 10 쯤 뒤다(기본 60초 + 5초 x 10 = 약 110초, 계산값 -- 실제 끊김 시각은 재지 않았다).
+        // SO_KEEPALIVE 만으로는 OS 기본값(2시간 뒤)이라 쓸모없어 시간까지 정하는 SIO_KEEPALIVE_VALS 를 쓴다.
+        // 탐침 횟수는 여기서 못 정하고 10회 그대로다(TCP_KEEPCNT 는 안 바꾼다) → 끊김은 idle + interval x 10 쯤 뒤.
         tcp_keepalive values{};
         values.onoff = 1;
         values.keepalivetime = static_cast<ULONG>(keepAlive.idle.count());

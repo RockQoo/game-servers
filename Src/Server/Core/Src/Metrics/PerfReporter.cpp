@@ -30,7 +30,7 @@ namespace Core
             return;
         }
         {
-            // Stop 뒤 다시 Start 할 때 앞 Stop 의 표시가 남아 있으면 새 스레드가 바로 끝난다(2차 리뷰 C1-05).
+            // 앞 Stop 의 표시가 남아 있으면 새 스레드가 바로 끝난다.
             const std::lock_guard lock(_mutex);
             _stopping = false;
         }
@@ -56,10 +56,9 @@ namespace Core
 
     void PerfReporter::Run(const std::chrono::milliseconds interval, const Callback& callback)
     {
-        // 기준점: 기동 몫을 털어 내고 표본 시각을 맞춘다(줄은 버린다).
         bool lastRoundWhole = RunRound(callback, false);
 
-        // 드리프트 없는 박자(다음 절대 시각). 5배 넘게 늦으면 따라잡지 않고 지금부터 다시 센다(RepeatingTimer 와 같은 규칙).
+        // 5배 넘게 늦으면 따라잡지 않고 지금부터 다시 센다(RepeatingTimer 와 같은 규칙).
         constexpr int32_t kBypassFactor = 5;
         auto next = std::chrono::steady_clock::now() + interval;
         for (;;)
@@ -74,8 +73,7 @@ namespace Core
 
             const auto now = std::chrono::steady_clock::now();
             next = now > next + interval * kBypassFactor ? now + interval : next + interval;
-            // 앞 회차가 예외로 끝났으면 이번 회차는 기준점처럼 돌고 줄을 버린다(12-07 3차 리뷰 C1-03). 예외 회차가 못 읽은 계수기
-            // (예외 뒤 콜백 몫)는 두 회차 몫이 쌓였는데 분모(경과 시간)는 한 회차라 비율·초당 값이 약 2배가 된다 -- 여기서 털어 낸다.
+            // 앞 회차가 예외였으면 기준점으로 돈다: 못 읽은 계수기는 두 회차 몫인데 분모는 한 회차라 값이 약 2배가 된다.
             lastRoundWhole = RunRound(callback, lastRoundWhole);
         }
     }
@@ -110,6 +108,7 @@ namespace Core
                 LOG.Error(ELogCategory::General, "지표 회차 알 수 없는 예외, 이 회차를 건너뛴다");
             }
         }
+        // Info 줄은 버퍼에 남으므로 회차마다 비운다: 강제 종료돼도 끝난 회차 줄이 파일에 남게.
         try
         {
             Logger::Instance().Flush();

@@ -4,10 +4,9 @@
 
 namespace
 {
-    // 풀마다 다른 번호. 0은 "아직 어느 풀의 커넥션도 아니다"로 쓴다.
+    // 0 은 "아직 어느 풀의 커넥션도 아니다"로 쓴다.
     std::atomic<uint64_t> s_nextGeneration{1};
 
-    // 이 스레드가 마지막으로 받은 커넥션과 그 커넥션을 준 풀의 번호.
     struct ThreadConnection
     {
         uint64_t generation{};
@@ -25,8 +24,7 @@ namespace Core
 
     DbConnection& DbConnectionPool::ForCurrentThread()
     {
-        // 포인터만 스레드에 붙인다. 커넥션은 _connections 가 소유하고, 풀이 소멸할 때(레인 join 뒤,
-        // 메인 스레드) 닫힌다 -- 이유는 헤더의 클래스 주석.
+        // 포인터만 붙인다. 자세히: DbConnectionPool.h 클래스 주석
         thread_local ThreadConnection t_connection;
         if (t_connection.generation != _generation)
         {

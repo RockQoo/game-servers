@@ -16,19 +16,16 @@ namespace Core
 {
     class ByteWriter;
 
-    // SERIALIZE_FIELDS로 Write(ByteWriter&)를 가진 클래스
     template <typename T>
     concept ByteWritable = requires(const T& object, ByteWriter& writer) { object.Write(writer); };
 
-    // 값을 바이트로 쓴다(<<). 데이터는 자기 vector에 담는다(소유). 형식은 ByteTraits.h 맨 위.
-    // 실패하면(길이·개수 초과, 잘못된 UTF-16/32, null 문자열 포인터) 실패 표시를 남기고 이후 쓰기는 모두 무시한다.
-    // 보내기 전에 IsValid()로 확인한다.
+    // 실패하면(길이·개수 초과, 잘못된 UTF-16/32, null 포인터) 실패 표시 후 이후 쓰기는 모두 무시한다.
+    // 전제: 보내기 전에 IsValid() 를 본다.
     class ByteWriter
     {
     public:
         static constexpr std::size_t kMaxCount{kByteMaxCount};
 
-        // 지원하는 타입을 위에서부터 차례로 판별한다. 원소가 다시 이 함수를 불러 중첩이 된다.
         template <typename T>
         ByteWriter& operator<<(const T& value)
         {
@@ -126,7 +123,6 @@ namespace Core
             return *this;
         }
 
-        // SERIALIZE_FIELDS가 부른다. 필드를 순서대로 쓴다(fold expression).
         template <typename... Ts>
         void WriteFields(const Ts&... fields)
         {
@@ -138,11 +134,10 @@ namespace Core
         std::size_t Capacity() const;
         bool IsValid() const;
 
-        // 내용을 비우고 실패 표시를 지우되 확보한 메모리(capacity)는 유지한다. 재사용과 나중의 풀링을 위한 것.
+        // 실패 표시도 지우되 capacity 는 유지한다(재사용용).
         void Clear();
 
-        // ---- 형식 밖의 바이트(길이 접두 없음). 봉투 뒤 본문, 이미 직렬화된 태스크 스트림처럼 받는 쪽이
-        // 길이를 따로 알거나 "남은 전부"로 읽는 자리에만 쓴다.
+        // 길이 접두 없음: 받는 쪽이 길이를 따로 알거나 "남은 전부"로 읽는 자리(봉투 뒤 본문 등)에만 쓴다.
         void WriteRaw(const std::span<const std::byte> bytes)
         {
             WriteBytes(bytes.data(), bytes.size());
@@ -153,7 +148,6 @@ namespace Core
             _buffer.reserve(bytes);
         }
 
-        // 쓴 바이트를 넘겨주고 빈 상태가 된다.
         [[nodiscard]] std::vector<std::byte> TakeBuffer() noexcept
         {
             auto taken = std::move(_buffer);
@@ -162,8 +156,7 @@ namespace Core
         }
 
     private:
-        // 모든 쓰기가 마지막에 여기로 온다(필드마다 한 번). 헤더에 두어 인라인한다: .cpp 에 두면 4바이트 하나에도
-        // 함수 호출이 생겼다.
+        // 모든 쓰기가 필드마다 여기를 지나므로 헤더에 두어 인라인한다(.cpp 에 두면 4바이트 하나에도 함수 호출이 생겼다).
         void WriteBytes(const void* src, const std::size_t size)
         {
             if (!_valid)
@@ -174,11 +167,9 @@ namespace Core
             _buffer.resize(used + size);
             std::memcpy(_buffer.data() + used, src, size);
         }
-        // 길이·개수를 uint16으로 쓴다. kMaxCount를 넘으면 실패 표시 후 false.
         bool WriteCount(const std::size_t count);
-        // 길이 + 바이트. data는 UTF-8 문자열(char 또는 char8_t).
+        // 전제: data 는 UTF-8(char 또는 char8_t).
         void WriteString(const void* data, const std::size_t size);
-        // null이면 실패
         void WriteCString(const char* value);
 
         template <typename C>
@@ -226,7 +217,6 @@ namespace Core
             }
             if constexpr (Blittable<Element> && std::ranges::contiguous_range<C>)
             {
-                // 원소마다 쓰지 않고 한 번에(vector<Slot>, array<int32_t, N>, T[N] ...)
                 WriteBytes(std::ranges::data(values), count * sizeof(Element));
             }
             else

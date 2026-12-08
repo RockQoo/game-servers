@@ -11,17 +11,12 @@ namespace Core
     class IoWorker;
     class SessionTracker;
 
-    // 아웃바운드 TCP 연결(다른 서버에 "클라이언트"로 접속, ConnectEx). Listener와 대칭 구조지만
-    // accept 대신 connect라는 점만 다르다 -- 성공하면 똑같이 Session을 만들어
-    // IPacketHandler::OnSessionOpened를 호출한다. accept와 connect 둘 다 "세션이 막 시작됐다"는
-    // 의미는 동일해서 인터페이스에 별도 OnConnected를 추가하지 않고 재사용했다. **최초 연결에
-    // 실패하는 동안만** 재시도 타이머로 계속 시도한다 -- Zone/Gateway가 World보다 먼저 뜨는
-    // 기동 순서를 신경 쓰지 않아도 되게 하기 위함이다. 한 번 맺어진 연결이 나중에 끊기는 경우의
-    // 재연결은 구현하지 않았다(README "알고 있는 한계" 참고).
+    // 나가는 TCP 연결(ConnectEx). 성공하면 Listener 와 같이 OnSessionOpened 를 부른다.
+    // 최초 연결이 실패하는 동안만 재시도한다(기동 순서를 신경 쓰지 않게). 맺은 뒤 끊긴 연결의
+    // 재연결은 없다(README "알고 있는 한계").
     class Connector final : public std::enable_shared_from_this<Connector>
     {
     public:
-        // limits 는 이 링크로 맺은 세션의 본문 상한이다(PacketLimits).
         Connector(IoWorker& worker, std::string host, const uint16_t port, IPacketHandler& handler,
                   const PacketLimits limits, SessionTracker& tracker);
         ~Connector();
@@ -51,7 +46,7 @@ namespace Core
             std::shared_ptr<Connector> keepAlive;
         };
 
-        // 주소를 풀고 ConnectEx 를 건다. Start() 를 부른 스레드나 재시도 타이머 스레드에서 돈다.
+        // Start() 를 부른 스레드나 재시도 타이머 스레드에서 돈다.
         void DoConnect();
         void OnConnect(DWORD error);
         void ScheduleRetry();
@@ -63,7 +58,7 @@ namespace Core
         const PacketLimits _limits;
         SessionTracker& _tracker;
 
-        // 연결을 시도 중인 소켓. Stop() 과 완료 처리 중 **먼저 꺼낸 쪽이 닫는다**(exchange).
+        // Stop() 과 완료 처리 중 먼저 꺼낸(exchange) 쪽이 닫는다.
         std::atomic<SOCKET> _connectSocket{INVALID_SOCKET};
         std::atomic<bool> _stopped{false};
         std::atomic<SessionId> _nextSessionId{1};

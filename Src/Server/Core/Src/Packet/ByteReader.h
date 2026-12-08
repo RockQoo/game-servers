@@ -15,20 +15,12 @@ namespace Core
 {
     class ByteReader;
 
-    // SERIALIZE_FIELDS로 Read(ByteReader&)를 가진 클래스
     template <typename T>
     concept ByteReadable = requires(T& object, ByteReader& reader) { object.Read(reader); };
 
-    // 바이트를 값으로 읽는다(>>). ByteWriter가 쓴 순서대로 읽어야 한다. 형식은 ByteTraits.h 맨 위.
-    //
-    // 받은 버퍼를 복사하지 않고 가리키기만 한다(string_view와 같다).
-    // 그래서 읽는 동안 원본 버퍼가 살아 있어야 한다. 받은 자리에서 읽고 끝내고, 다른 곳에 넘길 때는 읽은 객체를 넘긴다.
-    //
-    // **형식만 본다.** 데이터가 모자라거나 개수·인덱스가 맞지 않으면 실패 표시를 남기고 이후 읽기는 모두 무시한다.
-    // std::string 은 받은 바이트 그대로 담는다 -- 올바른 UTF-8 인지, 길이가 적당한지는 내용 판단이라 받는 쪽(핸들러)이
-    // 보고 오류로 답한다. wstring 등은 바꿔야 값이 생기므로 잘못된 UTF-8 이면 실패한다.
-    // 실패한 값은 빈 값(T{}, 빈 컨테이너, nullopt)이 된다. 끝에서 IsValid()로 한 번 확인한다.
-    // 읽는 타입은 기본 생성할 수 있어야 한다.
+    // 전제: 받은 버퍼를 복사하지 않고 가리키므로 읽는 동안 원본이 살아 있어야 한다(다른 곳엔 읽은 객체를 넘긴다).
+    // 형식만 본다: 모자라거나 개수·인덱스가 틀리면 실패 표시 후 이후 읽기는 무시하고 빈 값이 된다. 끝에서 IsValid() 를 본다.
+    // std::string 은 바이트 그대로(UTF-8·길이 판단은 핸들러 몫), wstring 등은 잘못된 UTF-8 이면 실패. 읽는 타입은 기본 생성 가능해야 한다.
     class ByteReader
     {
     public:
@@ -36,7 +28,7 @@ namespace Core
 
         explicit ByteReader(const std::span<const std::byte> data);
 
-        // 판별 순서는 ByteWriter와 같다. 쓰기만 되는 타입(string_view, 리터럴, 포인터)은 읽을 수 없다.
+        // 판별 순서는 ByteWriter 와 같아야 한다.
         template <typename T>
         ByteReader& operator>>(T& value)
         {
@@ -134,7 +126,6 @@ namespace Core
             return *this;
         }
 
-        // SERIALIZE_FIELDS가 부른다. 필드를 순서대로 읽는다(fold expression).
         template <typename... Ts>
         void ReadFields(Ts&... fields)
         {
@@ -145,8 +136,7 @@ namespace Core
         std::size_t ReadPos() const;
         bool IsValid() const;
 
-        // ---- 형식 밖의 바이트(ByteWriter::WriteRaw 의 반대편). 복사하지 않고 받은 버퍼를 가리킨다.
-        // 정확히 size 바이트. 모자라면 실패 표시 후 빈 span.
+        // ByteWriter::WriteRaw 의 반대편. 복사 없이 받은 버퍼를 가리킨다.
         [[nodiscard]] std::span<const std::byte> ReadRaw(const std::size_t size)
         {
             if (!_valid || _data.size() - _readPos < size)
@@ -159,15 +149,13 @@ namespace Core
             return bytes;
         }
 
-        // 남은 전부. 읽은 뒤에는 끝에 있다.
         [[nodiscard]] std::span<const std::byte> ReadRemaining()
         {
             return ReadRaw(_valid ? _data.size() - _readPos : 0);
         }
 
     private:
-        // 모든 읽기가 마지막에 여기로 온다(필드마다 한 번).
-        // 헤더에 두어 인라인한다(ByteWriter::WriteBytes 와 같은 이유).
+        // 모든 읽기가 필드마다 여기를 지나므로 헤더에 두어 인라인한다.
         bool ReadBytes(void* dst, const std::size_t size)
         {
             if (!_valid || _data.size() - _readPos < size)
@@ -179,11 +167,9 @@ namespace Core
             _readPos += size;
             return true;
         }
-        // 길이·개수를 읽는다. 남은 바이트보다 크면 실패 표시 후 0.
-        // 원소는 최소 1바이트이므로, 거짓 개수로 큰 메모리를 잡게 하는 패킷을 여기서 막는다.
+        // 남은 바이트보다 크면 실패 후 0: 원소는 최소 1바이트라 거짓 개수로 큰 메모리를 잡게 하는 패킷을 여기서 막는다.
         std::size_t ReadCount();
 
-        // 길이 + 바이트를 그대로 읽는다(검사 없음).
         template <typename S>
         void ReadRawString(S& value)
         {
@@ -196,7 +182,6 @@ namespace Core
             }
         }
 
-        // UTF-8로 읽어 wstring/u16string/u32string으로 바꾼다. 잘못된 UTF-8이면 실패(검사는 DecodeUtf8이 한다).
         template <typename S>
         void ReadWideString(S& value)
         {
@@ -270,7 +255,6 @@ namespace Core
             }
         }
 
-        // 개수를 읽어 배열 크기와 같은지 확인한다. 다르면 실패.
         template <typename A>
         void ReadFixedArray(A& values)
         {
@@ -301,7 +285,7 @@ namespace Core
             }
         }
 
-        // 빈 값으로 되돌린다. C 배열은 대입이 안 되므로 원소마다 재귀로(다차원 배열 int[2][2] 포함).
+        // C 배열은 대입이 안 돼 원소마다 재귀로 비운다(다차원 포함).
         template <typename T>
         static void ResetValue(T& value)
         {
@@ -328,7 +312,7 @@ namespace Core
             const auto count = ReadCount();
             if constexpr (Blittable<Element> && std::ranges::contiguous_range<C> && requires { values.resize(count); })
             {
-                // 한 번에 읽는다(vector<Slot> ...). 바이트가 모자라면 늘리기 전에 실패한다(큰 개수로 할당하지 않게).
+                // 바이트가 모자라면 늘리기 전에 실패한다(거짓 큰 개수로 할당하지 않게).
                 const auto bytes = count * sizeof(Element);
                 if (!_valid || bytes > _data.size() - _readPos)
                 {
@@ -342,8 +326,8 @@ namespace Core
             {
                 if constexpr (requires { values.reserve(count); })
                 {
-                    // 미리 잡는 메모리는 남은 바이트 이하로(원소의 메모리 크기가 선로 크기보다 커서,
-                    // 거짓 개수로 패킷보다 몇십 배 큰 할당을 일으키지 않게). 모자라면 넣으면서 늘어난다.
+                    // 남은 바이트 이하로만 미리 잡는다: 원소의 메모리 크기가 선로 크기보다 커서 거짓 개수가
+                    // 패킷보다 몇십 배 큰 할당을 일으키지 않게.
                     values.reserve(std::min(count, (_data.size() - _readPos) / sizeof(Element)));
                 }
                 for (auto i = std::size_t{}; i < count && _valid; ++i)

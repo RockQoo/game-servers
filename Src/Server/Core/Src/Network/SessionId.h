@@ -4,6 +4,6 @@
 
 namespace Core
 {
-    // TCP 연결(세션)을 수락할 때마다 하나씩 증가하며 부여되는 고유 식별자
+    // Listener·Connector 마다 따로 1부터 센다(프로세스 전체에서 유일하지 않다).
     using SessionId = uint64_t;
 }

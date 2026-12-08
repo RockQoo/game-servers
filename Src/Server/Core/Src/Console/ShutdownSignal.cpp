@@ -5,7 +5,7 @@ namespace Core
 {
     namespace
     {
-        // 처리기는 전역 함수라 콜백을 전역에 둔다. 콜백 호출과 해제가 겹치지 않게 같은 뮤텍스로 막는다.
+        // 콜백 호출과 해제가 겹치지 않게 같은 뮤텍스로 막는다.
         std::mutex s_mutex;
         ShutdownSignal::Callback s_callback;
     }
@@ -45,7 +45,7 @@ namespace Core
         {
             s_callback(name);
         }
-        // TRUE = 처리했다. 기본 처리(즉시 종료)를 막고, 서버가 순서대로 내려가게 한다.
+        // TRUE: 기본 처리(즉시 종료)를 막아 서버가 순서대로 내려가게 한다.
         return TRUE;
     }
 }

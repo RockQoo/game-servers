@@ -14,7 +14,7 @@ namespace Core
                                       "IoWorkerPool: size는 0보다 커야 한다");
         }
 
-        // 소켓을 만드는 쪽(Listener/Connector)보다 이 풀이 먼저 생기므로 여기서 초기화한다.
+        // 소켓을 만드는 Listener/Connector 보다 이 풀이 먼저 생긴다.
         InitWinsock();
 
         _workers.reserve(size);

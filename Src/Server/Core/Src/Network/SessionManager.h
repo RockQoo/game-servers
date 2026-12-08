@@ -5,9 +5,7 @@
 
 namespace Core
 {
-    // 현재 연결된 모든 세션을 관리하는 스레드 세이프 레지스트리.
-    // 조회(Find/ForEach)는 shared lock을 사용하므로 여러 로직 스레드가 동시에 전송해도
-    // 서로 직렬화되어 막히지 않는다.
+    // 어느 스레드에서든 부를 수 있다. 조회는 shared lock 이라 여러 레인이 동시에 보내도 막히지 않는다.
     class SessionManager
     {
     public:

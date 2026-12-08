@@ -16,8 +16,7 @@ namespace Core
             return text;
         }
 
-        // 값 뒤에 붙은 주석을 떼어낸다. **공백 뒤의 # 만** 주석으로 본다 -- 값 자체에 #이
-        // 들어갈 여지를 남기려는 것이고, 줄 맨 앞의 #은 호출부에서 이미 걸렀다.
+        // 공백 뒤의 # 만 주석으로 본다: 값 자체에 # 이 들어갈 수 있게.
         [[nodiscard]] std::string_view StripInlineComment(const std::string_view value) noexcept
         {
             for (size_t i = 1; i < value.size(); ++i)
@@ -50,11 +49,8 @@ namespace Core
         {
             ++lineNo;
 
-            // **첫 줄의 UTF-8 BOM 을 떼고 본다.** 이 저장소의 소스는 BOM 없이 저장하는 것이
-            // 규칙이지만 cfg 는 사람이 아무 편집기로나 여는 파일이라 BOM 이 붙어 온다
-            // (PowerShell 의 Set-Content -Encoding UTF8 이 대표적이다). 떼지 않으면 첫 줄이
-            // 주석으로 인식되지 않아 "1번 줄에 '=' 가 없다"로 서버가 기동을 포기하는데,
-            // 정작 그 줄은 눈으로 보면 멀쩡한 주석이라 원인을 찾기가 매우 어렵다.
+            // cfg 는 아무 편집기로나 열어 BOM 이 붙어 온다. 안 떼면 멀쩡해 보이는 첫 줄 주석이
+            // "1번 줄에 '=' 가 없다"로 기동을 멈춘다.
             if (lineNo == 1 && line.starts_with("\xEF\xBB\xBF"))
             {
                 line.erase(0, 3);
@@ -119,8 +115,7 @@ namespace Core
         const auto* end = begin + text->size();
         const auto result = std::from_chars(begin, end, parsed);
 
-        // 뒤에 뭐가 더 붙어 있으면(`8 threads`) 실패로 본다 -- from_chars 는 앞부분만 읽고
-        // 성공을 돌려주므로, ptr 이 끝까지 갔는지 직접 확인해야 오타가 조용히 통과하지 않는다.
+        // from_chars 는 앞부분만 읽고 성공한다: ptr 이 끝까지 갔는지 봐야 `8 threads` 가 통과하지 않는다.
         if (result.ec != std::errc{} || result.ptr != end)
         {
             throw CoreException(ECoreErrorCode::InvalidArgument,
@@ -138,7 +133,7 @@ namespace Core
 
     uint16_t ConfigFile::GetPort(const std::string_view key, const uint16_t fallback) const
     {
-        // 0은 "아무 포트나"라는 뜻이 되어버려서 설정으로는 받지 않는다.
+        // 0 은 "아무 포트나"가 되므로 받지 않는다.
         return static_cast<uint16_t>(GetInt64(key, fallback, 1, std::numeric_limits<uint16_t>::max()));
     }
 
@@ -160,7 +155,7 @@ namespace Core
                                                                 const std::chrono::milliseconds minValue,
                                                                 const std::chrono::milliseconds maxValue) const
     {
-        // 없는 키는 호출부 기본값 그대로다(GetInt64 와 같다 -- 범위는 파일에 적은 값만 본다).
+        // 범위는 파일에 적은 값만 본다(없는 키는 기본값 그대로).
         if (Find(key) == nullptr)
         {
             return fallback;

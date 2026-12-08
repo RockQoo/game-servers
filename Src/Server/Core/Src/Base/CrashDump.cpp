@@ -15,16 +15,13 @@ namespace Core
 {
     namespace
     {
-        // 처리 안 된 예외가 아닌 이유로 죽을 때의 종료 코드(덤프의 예외 코드로도 남는다).
         constexpr DWORD kTerminateCode{0xE0007E70};
         constexpr DWORD kAbortCode{0xE0007E71};
         constexpr DWORD kPureCallCode{0xE0007E72};
         constexpr DWORD kInvalidParameterCode{0xE0007E73};
 
-        // 같은 초·같은 이유 덤프 이름 뒤에 붙일 번호의 상한(넘으면 실패)
         constexpr int32_t kMaxSameNameDumps = 100;
 
-        // 스레드·스택·전역 변수(DataSegs)·핸들·스택이 가리키는 메모리 조금. 보통 수 MB.
         constexpr auto kMiniFlags =
             static_cast<MINIDUMP_TYPE>(MiniDumpWithDataSegs | MiniDumpWithHandleData | MiniDumpWithThreadInfo |
                                        MiniDumpWithUnloadedModules | MiniDumpWithIndirectlyReferencedMemory);
@@ -32,8 +29,7 @@ namespace Core
             static_cast<MINIDUMP_TYPE>(MiniDumpWithFullMemory | MiniDumpWithFullMemoryInfo | MiniDumpWithHandleData |
                                        MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);
 
-        // 덤프 전용 스레드와 요청 한 칸. 요청하는 쪽(크래시 난 스레드 포함)은 칸을 채우고 신호를 보낸 뒤 끝날 때까지
-        // 기다린다. 이벤트(SetEvent/Wait)가 칸의 쓰기를 상대 스레드에 보이게 한다. 요청은 mutex 로 하나씩.
+        // 요청 칸 하나(mutex 로 하나씩). 이벤트(SetEvent/Wait)가 칸의 쓰기를 상대 스레드에 보이게 한다.
         class Dumper final
         {
         public:
@@ -71,8 +67,7 @@ namespace Core
 
             [[nodiscard]] EDumpKind CrashKind() const noexcept { return _crashKind; }
 
-            // 덤프 전용 스레드에 쓰게 하고 끝날 때까지 기다린다. exception 이 있으면 덤프가 그 지점을 가리킨다.
-            // method 는 exception 이 없을 때(살아 있는 서버)만 쓴다: 크래시는 어차피 끝날 프로세스라 바로 쓴다.
+            // method 는 exception 이 없을 때만 쓴다: 크래시는 어차피 끝날 프로세스라 바로(Direct) 쓴다.
             std::filesystem::path Write(const EDumpKind kind, const std::string_view reason,
                                         EXCEPTION_POINTERS* const exception,
                                         const EDumpMethod method = EDumpMethod::Direct)
@@ -82,7 +77,7 @@ namespace Core
                 _method = exception == nullptr ? method : EDumpMethod::Direct;
                 _exception = exception;
                 _threadId = ::GetCurrentThreadId();
-                // 파일 이름에 쓸 수 있는 영문·숫자·-만 남긴다(나머지는 _). 고정 크기라 크래시 중에 할당하지 않는다
+                // 고정 크기 배열: 크래시 중에 할당하지 않는다
                 _reason.fill(L'\0');
                 for (size_t i = 0; i < reason.size() && i + 1 < _reason.size(); ++i)
                 {
@@ -101,7 +96,7 @@ namespace Core
                 return _ok ? _path : std::filesystem::path{};
             }
 
-            // 덤프 스레드 자신이 크래시 났나. 그때는 덤프를 요청하지 않는다: 요청한 쪽이 _mutex 를 쥐고 이 스레드를
+            // 덤프 스레드 자신의 크래시는 덤프를 요청하지 않는다: 요청한 쪽이 _mutex 를 쥐고 이 스레드를
             // 기다리고 있을 수 있어 Write 가 영원히 끝나지 않는다.
             [[nodiscard]] bool IsDumpThread() const noexcept
             {
@@ -140,8 +135,7 @@ namespace Core
                 }
             }
 
-            // 경로 만들기(std::format, path)는 할당 실패로 던질 수 있다. 던지면 이 스레드가 terminate 되고 요청한
-            // 쪽은 _done 을 영원히 기다리므로 실패로 바꾼다.
+            // 던지면 이 스레드가 terminate 되고 요청한 쪽은 _done 을 영원히 기다리므로 실패로 바꾼다.
             bool TryWriteDumpFile() noexcept
             {
                 try
@@ -161,7 +155,7 @@ namespace Core
                 const auto stem = std::format(L"{}_{:04}{:02}{:02}_{:02}{:02}{:02}_pid{}_{}", _processName, now.wYear,
                                               now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond,
                                               ::GetCurrentProcessId(), std::wstring_view{_reason.data()});
-                // 같은 초에 같은 이유로 또 남기면 덮어쓰지 않고 _2, _3 … 을 붙인다(연달아 뜬 덤프를 비교하는 일이 있다)
+                // 같은 초·같은 이유여도 덮어쓰지 않는다(연달아 뜬 덤프를 비교하는 일이 있다)
                 HANDLE file = INVALID_HANDLE_VALUE;
                 for (int32_t n = 1; n <= kMaxSameNameDumps && file == INVALID_HANDLE_VALUE; ++n)
                 {
@@ -193,8 +187,6 @@ namespace Core
                 return ok;
             }
 
-            // 순간 복사본(copy-on-write)을 떠서 덤프한다. 복사본을 뜨는 동안만 스레드가 멈추고, 파일 쓰기는
-            // 복사본에서 하므로 서버는 그동안 계속 돈다(procdump -r 과 같은 방법).
             static bool WriteFromSnapshot(const HANDLE file, const MINIDUMP_TYPE type)
             {
                 constexpr auto kCaptureFlags =
@@ -235,7 +227,7 @@ namespace Core
             HANDLE _afterCrashDone;
             std::atomic<DWORD> _dumpThreadId{};
             std::mutex _mutex;
-            // 요청 칸(_mutex 를 잡은 쪽이 채우고, 덤프 스레드가 읽는다)
+            // 요청 칸: _mutex 를 잡은 쪽이 채우고 덤프 스레드가 읽는다
             EDumpKind _kind{};
             EDumpMethod _method{};
             EXCEPTION_POINTERS* _exception{};
@@ -248,8 +240,7 @@ namespace Core
 
         std::atomic<Dumper*> s_dumper{};
 
-        // 크래시 덤프. 덤프 중 예외(할당 실패 등)가 나도 처리기 밖으로 내보내지 않는다: 덤프는 못 남겨도 프로세스는
-        // 원래 종료 코드로 끝나야 한다.
+        // 예외를 처리기 밖으로 내보내지 않는다: 덤프는 못 남겨도 프로세스는 원래 종료 코드로 끝나야 한다.
         void WriteCrashDump(Dumper& dumper, const std::string_view reason, EXCEPTION_POINTERS* const exception) noexcept
         {
             if (dumper.IsDumpThread())
@@ -268,7 +259,6 @@ namespace Core
         }
 
         // 처리기는 모두 noexcept: C 함수(SetUnhandledExceptionFilter 등)에 넘기므로 예외가 나가면 안 된다.
-        // 예외가 아닌 이유(terminate 등)로 죽을 때: 지금 위치로 예외 정보를 만들어 덤프에 남기고 끝낸다.
         [[noreturn]] void DumpAndExit(const std::string_view reason, const DWORD code) noexcept
         {
             CONTEXT context{};
@@ -299,9 +289,8 @@ namespace Core
             DumpAndExit("terminate", kTerminateCode);
         }
 
-        // std::terminate 처리기는 MSVC 에서 스레드마다 따로라 Install 한 스레드만 덮는다. 다른 스레드(레인 등)의 기본
-        // terminate 는 abort 를 부르고, SIGABRT 처리기는 프로세스 전체라 여기서 잡는다. 코드 안의 std::abort()
-        // (RwLocked 승급, RUID 잘못된 노드 번호)도 여기로 와서 덤프가 남는다.
+        // terminate 처리기는 MSVC 에서 스레드마다 따로라 Install 한 스레드만 덮는다. 다른 스레드의 terminate 는
+        // abort 를 부르고 SIGABRT 처리기는 프로세스 전체라 여기서 잡는다(코드 안의 std::abort() 도).
         void OnAbortSignal(int) noexcept
         {
             DumpAndExit("abort", kAbortCode);
@@ -326,7 +315,7 @@ namespace Core
         }
         s_dumper.store(new Dumper(options), std::memory_order_release);  // 지우지 않는다(위 Dumper 소멸자)
 
-        // Windows 오류 보고 창과 abort 메시지 창을 띄우지 않는다(서버는 창을 기다리면 안 된다)
+        // 오류 보고·abort 메시지 창을 띄우지 않는다(서버는 창을 기다리면 안 된다)
         ::SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
         static_cast<void>(_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT));
 

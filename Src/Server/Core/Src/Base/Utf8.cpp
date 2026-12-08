@@ -55,8 +55,7 @@ namespace Core
             return true;
         }
 
-        // 첫 바이트로 길이를 정한다. 각 길이로 표현해야 하는 최솟값보다 작으면 overlong(같은 문자를 길게 쓴 것)이라
-        // 거부한다.
+        // 길이별 최솟값보다 작으면 overlong(같은 문자를 길게 쓴 것)이라 거부한다.
         auto length = std::size_t{};
         auto minimum = char32_t{};
         if ((lead & 0xE0) == 0xC0)

@@ -7,7 +7,6 @@ namespace Core
     {
         using Counts = std::array<int64_t, LatencyHistogram::kBucketCount>;
 
-        // 칸별 개수로 분위수를 낸다: 순위 ceil(q × count) 가 들어 있는 칸의 위쪽 경계(단, max 를 넘지 않는다)
         int64_t Percentile(const Counts& counts, const int64_t total, const int64_t max, const int64_t permille) noexcept
         {
             if (total == 0)
@@ -77,7 +76,6 @@ namespace Core
         const auto value = std::max(int64_t{0}, static_cast<int64_t>(elapsed.count()));
         _buckets[BucketOf(static_cast<uint64_t>(value))].fetch_add(1, std::memory_order_relaxed);
         _sum.fetch_add(value, std::memory_order_relaxed);
-        // max: 더 클 때만 바꾼다(대부분은 읽기 한 번으로 끝난다)
         auto current = _max.load(std::memory_order_relaxed);
         while (value > current && !_max.compare_exchange_weak(current, value, std::memory_order_relaxed))
         {

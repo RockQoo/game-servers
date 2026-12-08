@@ -58,9 +58,7 @@ namespace Core
             ThrowSocketError(INVALID_SOCKET, "listen 소켓 생성 실패");
         }
 
-        // **SO_EXCLUSIVEADDRUSE 를 건다.** Windows 의 SO_REUSEADDR 는 다른 프로세스가 같은 포트에
-        // 또 bind 하는 것을 허용해서, 서버를 두 번 띄워도 실패하지 않고 접속이 아무 쪽으로나 간다.
-        // 이 옵션이면 이미 쓰는 포트에서 bind 가 실패해 기동이 멈춘다.
+        // 함정: 이것 없이는 서버를 두 번 띄워도 bind 가 성공해 접속이 아무 쪽으로나 간다. 이 옵션이면 기동이 멈춘다.
         const BOOL exclusive = TRUE;
         if (::setsockopt(listenSocket, SOL_SOCKET, SO_EXCLUSIVEADDRUSE,
                          reinterpret_cast<const char*>(&exclusive), sizeof(exclusive)) == SOCKET_ERROR)
@@ -106,7 +104,7 @@ namespace Core
         _stopped.store(true, std::memory_order_release);
         _retryTimer.Cancel();
 
-        // listen 소켓을 닫으면 걸려 있던 AcceptEx 가 실패로 완료되고, OnAccept 가 _stopped 를 보고 끝낸다.
+        // 닫으면 걸린 AcceptEx 가 실패로 완료되고 OnAccept 가 _stopped 를 보고 끝낸다.
         const SOCKET listenSocket = _listenSocket.exchange(INVALID_SOCKET);
         if (listenSocket != INVALID_SOCKET)
         {
@@ -169,16 +167,14 @@ namespace Core
 
         if (error != 0)
         {
-            // **곧바로 다시 걸지 않는다.** 소켓 고갈(WSAEMFILE/WSAENOBUFS)처럼 계속되는 오류에서는 즉시
-            // 재시도가 같은 실패를 끝없이 되풀이하며 그 I/O 스레드를 태우고 로그를 쏟아낸다.
+            // 곧바로 다시 걸지 않는다: 소켓 고갈 같은 지속 오류에서 I/O 스레드를 태우고 로그를 쏟아낸다.
             ::closesocket(acceptSocket);
             LOG.Error(ELogCategory::Network, "accept 오류, 잠시 뒤 다시 받는다").KV("Error", error);
             ScheduleRetry();
             return;
         }
 
-        // AcceptEx 로 받은 소켓은 listen 소켓의 속성을 물려받지 않은 상태라, 이 옵션을 걸어야
-        // getpeername · shutdown 같은 일반 소켓 함수가 제대로 동작한다.
+        // AcceptEx 소켓은 이것 없이는 getpeername·shutdown 이 제대로 동작하지 않는다.
         ::setsockopt(acceptSocket, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT,
                      reinterpret_cast<const char*>(&listenSocket), sizeof(listenSocket));
         SetNoDelay(acceptSocket);
@@ -192,8 +188,6 @@ namespace Core
             _acceptOperation.addressBuffer.data(), 0, AcceptOperation::kAddressLength, AcceptOperation::kAddressLength,
             &localAddress, &localLength, &remoteAddress, &remoteLength);
 
-        // **세션은 accept 워커가 아니라 풀에서 고른 워커에 붙인다.** accept 자체는 가벼워 한 스레드로
-        // 충분하고, 실제 부하가 걸리는 세션 송수신만 여러 워커로 나눈다.
         auto& sessionWorker = _sessionWorkers.Next();
         try
         {

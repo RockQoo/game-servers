@@ -22,8 +22,7 @@ namespace Core
 
     void SessionTracker::CloseAll()
     {
-        // 잠금 안에서 Close 를 부르지 않는다. Close 는 워커에 일을 넣을 뿐이지만, 꺼내 둔 뒤 부르면
-        // 그동안 accept 스레드의 Add 가 기다리지 않는다.
+        // 꺼낸 뒤 잠금 밖에서 Close 한다(그동안 accept 스레드의 Add 가 기다리지 않게).
         std::vector<Session::SPtr> live;
         {
             const std::lock_guard lock(_mutex);

@@ -44,7 +44,7 @@ namespace Core
         _stopped.store(true, std::memory_order_release);
         _retryTimer.Cancel();
 
-        // 시도 중인 연결을 끊는다. 걸려 있던 ConnectEx 가 실패로 완료되고 OnConnect 가 _stopped 를 본다.
+        // 닫으면 걸린 ConnectEx 가 실패로 완료되고 OnConnect 가 _stopped 를 본다.
         const SOCKET socket = _connectSocket.exchange(INVALID_SOCKET);
         if (socket != INVALID_SOCKET)
         {
@@ -59,7 +59,7 @@ namespace Core
             return;
         }
 
-        // 주소 풀기는 블로킹이다. 기동 때 한 번, 실패하면 2초마다 한 번이라 별도 스레드로 빼지 않는다.
+        // 블로킹이지만 기동 때와 재시도(2초)마다 한 번이라 별도 스레드로 빼지 않는다.
         addrinfo hints{};
         hints.ai_family = AF_INET;
         hints.ai_socktype = SOCK_STREAM;
@@ -85,7 +85,7 @@ namespace Core
             return;
         }
 
-        // ConnectEx 는 **bind 된 소켓**만 받는다. 로컬 주소·포트는 OS 가 고르게 둔다(0).
+        // ConnectEx 는 bind 된 소켓만 받는다.
         sockaddr_in local{};
         local.sin_family = AF_INET;
         local.sin_addr.s_addr = INADDR_ANY;
@@ -151,7 +151,7 @@ namespace Core
             return;
         }
 
-        // ConnectEx 로 맺은 소켓은 이 옵션을 걸어야 getpeername · shutdown 같은 함수가 제대로 동작한다.
+        // ConnectEx 소켓은 이것 없이는 getpeername·shutdown 이 제대로 동작하지 않는다.
         ::setsockopt(socket, SOL_SOCKET, SO_UPDATE_CONNECT_CONTEXT, nullptr, 0);
         SetNoDelay(socket);
 

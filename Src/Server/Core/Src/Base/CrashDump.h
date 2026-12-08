@@ -2,30 +2,21 @@
 
 namespace Core
 {
-    // 덤프 파일(.dmp)을 남긴다. 두 가지 쓰임:
-    // - 자동(크래시): Install() 뒤로는 처리 안 된 예외(접근 위반 등), std::terminate, abort, 순수 가상 함수 호출,
-    //   CRT 잘못된 인자가 모두 덤프를 남기고 프로세스를 끝낸다.
-    // - 수동(살아 있는 서버): Write(kind, reason). 서버는 계속 돈다. 멈춤·메모리 문제를 죽이지 않고 조사할 때 쓴다.
-    //
-    // 덤프는 미리 만든 덤프 전용 스레드가 쓴다. 크래시 난 스레드는 요청만 하고 기다린다: 스택 오버플로처럼 그
-    // 스레드의 스택이 거의 없어도 덤프를 쓸 수 있고, 덤프에 그 스레드의 스택이 멈춘 그대로 남는다.
-    //
-    // 파일: <directory>/<프로세스 이름>_<날짜>_<시각>_pid<번호>_<reason>.dmp
-    //   예: ZoneServer_20261203_153012_pid1234_crash.dmp
-    // 디버거가 붙어 있으면 처리 안 된 예외는 디버거가 먼저 받는다(덤프 대신 그 자리에서 멈춤).
+    // Install 뒤 크래시(처리 안 된 예외·terminate·abort·purecall·CRT 잘못된 인자)는 덤프 후 종료, Write 는 서버를 살린 채 덤프.
+    // 덤프는 미리 만든 전용 스레드가 쓴다: 크래시 난 스레드는 요청만 하고 기다려 스택 오버플로에도
+    // 쓸 수 있고 그 스레드 스택이 멈춘 그대로 남는다.
+    // 디버거가 붙어 있으면 처리 안 된 예외는 디버거가 먼저 받는다.
     enum class EDumpKind : uint8_t
     {
         Mini,  // 스레드·스택·전역 변수·핸들(수 MB). 크래시 기본
         Full,  // 프로세스 메모리 전체(GB 단위일 수 있음)
     };
 
-    // 살아 있는 서버 덤프(Write)의 방법
     enum class EDumpMethod : uint8_t
     {
-        // 프로세스의 순간 복사본(PssCaptureSnapshot, copy-on-write)을 떠서 그것을 쓴다. 서버가 멈추는 것은 복사본을
-        // 뜨는 짧은 순간뿐이다(Full 덤프도). 기본
+        // copy-on-write 복사본에서 쓴다. 멈추는 것은 복사본을 뜨는 순간뿐(Full 도).
         Snapshot,
-        // 프로세스를 바로 쓴다. 덤프를 쓰는 동안(Full 이면 메모리 크기에 비례해 수 초) 모든 스레드가 멈춘다.
+        // 쓰는 동안(Full 이면 수 초) 모든 스레드가 멈춘다.
         Direct,
     };
 
@@ -33,9 +24,8 @@ namespace Core
     {
         std::filesystem::path directory = "dumps";
         EDumpKind crashKind = EDumpKind::Mini;
-        // 크래시 덤프를 쓴 뒤 프로세스를 끝내기 전에 부른다(남은 로그 flush 등). 크래시 난 스레드가 아니라 덤프 전용
-        // 스레드가 부르고, 예외는 삼킨다. afterCrashTimeout 안에 끝나지 않으면 기다리지 않고 끝낸다: 크래시 난
-        // 스레드가 로그 잠금을 쥔 채 죽었으면 flush 는 영원히 끝나지 않는다. 수동 덤프(Write)에는 부르지 않는다.
+        // 크래시 덤프 뒤 덤프 전용 스레드가 부른다(로그 flush 등). afterCrashTimeout 을 넘으면 기다리지 않는다:
+        // 크래시 난 스레드가 로그 잠금을 쥔 채 죽었으면 flush 가 영원히 끝나지 않는다.
         void (*afterCrash)() = nullptr;
         std::chrono::milliseconds afterCrashTimeout{1000};
     };
@@ -45,14 +35,12 @@ namespace Core
     public:
         CrashDump() = delete;
 
-        // 처리기를 등록하고 덤프 전용 스레드를 만든다. 프로세스 시작 때 한 번(두 번 부르면 CoreException).
+        // 프로세스 시작 때 한 번(두 번 부르면 CoreException).
         static void Install(const CrashDumpOptions& options);
 
         [[nodiscard]] static bool IsInstalled() noexcept;
 
-        // 지금 덤프를 남긴다(서버는 계속 돈다). reason 은 파일 이름에 들어간다(영문·숫자·- 만 남고 나머지는 _).
-        // 남긴 파일 경로, 실패면 빈 경로. 파일을 다 쓸 때까지 부른 스레드는 기다린다(레인 안에서 부르면 그 레인이
-        // 그동안 멈춘다). Install 전에 부르면 CoreException.
+        // 실패면 빈 경로. 다 쓸 때까지 부른 스레드가 기다린다(레인 안에서 부르면 그 레인이 멈춘다).
         static std::filesystem::path Write(EDumpKind kind, std::string_view reason,
                                            EDumpMethod method = EDumpMethod::Snapshot);
     };

@@ -4,9 +4,7 @@
 #include <string>
 #include <string_view>
 
-// UTF-8 ↔ UTF-16/UTF-32 변환. 직렬화 형식은 문자열을 항상 UTF-8로 쓰므로,
-// wstring(Windows는 UTF-16, Linux는 UTF-32), u16string, u32string을 쓰고 읽을 때 여기서 바꾼다.
-// 잘못된 입력(짝이 안 맞는 서로게이트, 범위 밖 코드 포인트, overlong, 잘린 바이트)은 고치지 않고 실패로 돌려준다.
+// 잘못된 입력(짝 안 맞는 서로게이트, 범위 밖, overlong, 잘린 바이트)은 고치지 않고 실패로 돌려준다.
 namespace Core
 {
     // 코드 포인트 하나를 UTF-8로 붙인다. 서로게이트 범위나 0x10FFFF를 넘으면 false.
