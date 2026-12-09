@@ -84,8 +84,9 @@ $servers = foreach ($process in Get-Process $serverNames -ErrorAction SilentlyCo
 # 이 -Root 의 실행 파일만 내린다: 이름으로 내리면 다른 worktree 에서 띄운 서버까지 내린다. 받는 쪽부터(stop-servers.ps1 과 같은 순서).
 $stopped = foreach ($name in @('BotServer', 'GatewayServer', 'ZoneServer', 'WorldServer')) {
     Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { Test-InBin $_ } |
-        ForEach-Object { Stop-Process -Id $_.Id -Force; $_ }
+        ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue; $_ }
 }
+# 사이에 스스로 끝난 프로세스로 Stop-Process 가 실패해도 멈추지 않는다: 못 내린 것은 아래 남은 서버 경고가 알린다.
 # Stop-Process 는 끝나기를 기다리지 않는다. 바로 이어 도는 다음 실행이 끝나는 중인 프로세스를 시작 전 검사에서 보지 않게 기다린다.
 if ($stopped) { $stopped | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue }
 $left = @(Get-Process -Name $allNames -ErrorAction SilentlyContinue)
