@@ -59,12 +59,12 @@ void PlayerBag::HandleItemUse(const PlayerContext& context, const Common::C2ZIte
         unitOfWork.SetError(errorCode);
         return;
     }
-    // 생존 확인과 채우기가 전투 칸 한 잠금이다: 따로 보면 그 사이 쓰러진 채 찬다. 쓰러져 있으면 오류로 물약이 되돌아간다.
+    // 쓰러졌거나 하나도 차지 않으면 오류로 물약이 되돌아간다(확인과 채우기가 전투 칸 한 잠금).
     // HP·MP 는 작업 단위의 태스크가 아니라(저장하지 않는 값) 판정 뒤 실패(바이트 단계)에도 되돌리지 않는다.
     const auto healed = player.Get<CombatComponent>().WLock()->TryHeal(item->hp, item->mp);
     if (!healed)
     {
-        unitOfWork.SetError(EErrorCode::ItemUserDead);
+        unitOfWork.SetError(healed.error() == CombatComponent::EHealRefusal::Dead ? EErrorCode::ItemUserDead : EErrorCode::ItemNoEffect);
         return;
     }
     used = templateId;

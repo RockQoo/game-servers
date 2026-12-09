@@ -129,6 +129,9 @@ enums:
           - name: ItemNotSellable
             value: 406
             doc: 상점이 사지 않는 아이템이다(items.csv sell_price 0)
+          - name: ItemNoEffect
+            value: 407
+            doc: 먹어도 하나도 차지 않는다(HP 물약에 HP 가득, MP 물약에 MP 가득). 물약은 줄지 않는다
       - name: Loot
         range: [500, 599]
         values:

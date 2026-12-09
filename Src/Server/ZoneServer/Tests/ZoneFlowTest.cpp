@@ -2340,4 +2340,31 @@ namespace
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetMpView().mp, 7) << "옛 존의 틱은 회복을 계속 돈다";
         EXPECT_TRUE(EventsFor(1, PacketId::Z2CMpNotify).empty()) << "존 이동 중에는 MP 를 보내지 않는다";
     }
+
+    // 하나도 차지 않을 물약은 거절하고 물약을 돌려준다(가득 찬 HP 에 HP 물약, 가득 찬 MP 에 MP 물약).
+    TEST_F(ZoneFlowShopTest, PotionThatWouldFillNothingIsRefusedAndKept)
+    {
+        const Common::ItemId hpPotion{9001};
+        const Common::ItemId mpPotion{9002};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0,
+                                          {Common::ItemInfo{hpPotion, Common::ItemTemplateId{4}, 1},
+                                           Common::ItemInfo{mpPotion, Common::ItemTemplateId{5}, 2}},
+                                          Common::ECharacterClass::Mage));
+
+        const auto fullHp = Use(hpPotion);
+        EXPECT_EQ(fullHp.errorCode, Code(EErrorCode::ItemNoEffect));
+        EXPECT_EQ(fullHp.templateId, 0);
+        ASSERT_NE(Find(1)->Get<BagModel>().Find(hpPotion), nullptr) << "마지막 하나도 지우지 않는다";
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(hpPotion)->count, 1);
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty()) << "World·DB 로 아무것도 가지 않는다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CHpNotify).empty());
+
+        EXPECT_EQ(Use(mpPotion).errorCode, Code(EErrorCode::ItemNoEffect));
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(mpPotion)->count, 2);
+
+        // HP 가 조금이라도 비면 먹는다(MP 가 가득이어도 HP 물약은 HP 만 본다).
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(1, std::chrono::steady_clock::now());
+        EXPECT_EQ(Use(hpPotion).errorCode, 0);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 90);
+    }
 }

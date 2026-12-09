@@ -58,7 +58,7 @@ public sealed class CodeGenSnapshotTests
             ("LoginNoZoneAvailable", 304), ("LoginInProgress", 305), ("LoginPreviousSessionClosing", 306), ("LoginClassRequired", 307),
             ("LoginOfflineTokenInvalid", 308),
             ("BagFull", 400), ("ItemNotFound", 401), ("UnknownItemType", 402), ("InvalidItemCount", 403),
-            ("ItemNotUsable", 404), ("ItemUserDead", 405), ("ItemNotSellable", 406),
+            ("ItemNotUsable", 404), ("ItemUserDead", 405), ("ItemNotSellable", 406), ("ItemNoEffect", 407),
             ("LootNotFound", 500), ("LootTooFar", 501), ("LootAlreadyTaken", 502), ("ZoneTransferInProgress", 503), ("LootPickerDead", 504),
             ("InvalidExpAmount", 600),
             ("OfflineNotInZone", 700), ("OfflineBotServerDown", 701), ("OfflineInvalidPath", 702), ("OfflineInvalidSkill", 703),

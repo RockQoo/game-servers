@@ -164,9 +164,9 @@
   <table>
     <tr><th>요청</th><th>서버가 보는 것</th><th>바뀌는 것</th></tr>
     <tr><td>팔기 <code>C2ZNpcShopSell{itemId, count}</code></td><td>내 묶음인가, 개수가 1 이상이고 가진 수 이하인가, 상점이 사는 아이템인가(<code>sell_price</code> 0이면 <code>ItemNotSellable</code>). 패킷에 NPC가 없어서 거리는 보지 않는다</td><td>묶음 개수가 줄거나(ItemCount) 묶음이 지워지고(ItemDel), 골드가 는다(CurrencyUpdate)</td></tr>
-    <tr><td>먹기 <code>C2ZItemUse{itemId}</code></td><td>내 묶음인가, 물약인가(<code>ItemNotUsable</code>), 쓰러져 있지 않은가(<code>ItemUserDead</code>)</td><td>물약 하나가 줄고, 커밋 뒤 HP는 <code>Z2CHpNotify</code>(둘레 Near, 본인 포함), MP는 <code>Z2CMpNotify</code>(본인만)로 알린다</td></tr>
+    <tr><td>먹기 <code>C2ZItemUse{itemId}</code></td><td>내 묶음인가, 물약인가(<code>ItemNotUsable</code>), 쓰러져 있지 않은가(<code>ItemUserDead</code>), 먹으면 조금이라도 차는가(<code>ItemNoEffect</code>, HP 물약은 HP, MP 물약은 MP를 본다)</td><td>물약 하나가 줄고, 커밋 뒤 HP는 <code>Z2CHpNotify</code>(둘레 Near, 본인 포함), MP는 <code>Z2CMpNotify</code>(본인만)로 알린다</td></tr>
   </table>
-  <p class="note">먹기의 HP·MP 회복은 태스크가 아니라 전투 칸의 값이다. 쓰러져 있으면 회복을 거절하고(<code>TryHeal</code>이 빈 값), 그때 줄인 물약은 작업 단위가 되돌린다. HP·MP는 DB에 저장하지 않으므로(존을 옮기면 다시 찬다) 레벨 업의 최대 HP처럼 커밋 직전 실패에도 되돌리지 않는다.</p>
+  <p class="note">먹기의 HP·MP 회복은 태스크가 아니라 전투 칸의 값이다. 쓰러져 있거나 하나도 차지 않으면 회복을 거절하고(<code>TryHeal</code>이 거절 이유를 돌려준다), 그때 줄인 물약은 작업 단위가 되돌린다. HP·MP는 DB에 저장하지 않으므로(존을 옮기면 다시 찬다) 레벨 업의 최대 HP처럼 커밋 직전 실패에도 되돌리지 않는다.</p>
   <h3>MP</h3>
   <table>
     <tr><th>때</th><th>MP</th></tr>
@@ -265,7 +265,8 @@ id,key,...,max_mp,hp_regen,mp_regen
 <tr><th>무엇</th><th>고른 것</th><th>이유</th></tr>
 <tr><td>팔기의 거리</td><td>보지 않는다</td><td>패킷(<code>C2ZNpcShopSell{itemId, count}</code>)에 NPC가 없다. 클라이언트는 상점 창을 연 동안만 팔기를 보낸다</td></tr>
 <tr><td>결과 패킷 순서</td><td>태스크 결과 뒤</td><td>클라이언트가 결과를 받는 순간 가방·골드가 이미 맞아 있게. 작업 단위에 끝날 때 부르는 함수 하나(<code>OnFinished</code>)를 두었다</td></tr>
-<tr><td>물약 HP·MP 되돌리기</td><td>쓰러짐만 거절하고, 커밋 직전 실패는 되돌리지 않는다</td><td>HP·MP는 DB에 없는 값이다. 레벨 업의 최대 HP와 같은 규칙</td></tr>
+<tr><td>가득 찬 채 물약 먹기</td><td>거절한다(<code>ItemNoEffect</code>), 물약은 그대로</td><td>흔한 MMORPG처럼 "이미 가득 차 있습니다"를 보이고 물약을 잃지 않게 한다. 확인과 채우기가 전투 칸 한 잠금이라 그 사이 HP가 바뀌어도 어긋나지 않는다</td></tr>
+<tr><td>물약 HP·MP 되돌리기</td><td>쓰러짐·가득 참만 거절하고, 커밋 직전 실패는 되돌리지 않는다</td><td>HP·MP는 DB에 없는 값이다. 레벨 업의 최대 HP와 같은 규칙</td></tr>
 <tr><td>HP 통지 범위</td><td>둘레 Near + 본인, 고스트로 넘기지 않음</td><td>경계 너머 화면은 다음 피격·부활 통지가 맞춘다. 새로 넣은 통지를 고스트 목록에 넣으면 옆 존 처리도 바꿔야 한다</td></tr>
 <tr><td>MP 통지 순서</td><td>BASIC(기술·물약)과 TICK(회복)에서 따로 나간다</td><td>두 통지가 뒤바뀌어도 다음 통지가 맞춘다. 값 하나뿐인 표시라 순서를 맞추려 레인을 하나로 모으지 않았다</td></tr>
 <tr><td>DB 삭제</td><td>소프트 삭제(<code>delete_ut</code>)</td><td>DB 규칙. 적재는 지운 줄을 빼고 읽는다</td></tr>

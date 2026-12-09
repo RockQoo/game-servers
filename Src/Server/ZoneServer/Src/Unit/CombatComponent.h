@@ -105,15 +105,22 @@ public:
         return GetResourceView();
     }
 
-    // 물약. 쓰러져 있으면 채우지 않는다(nullopt) -- 생존 확인과 채우기가 한 잠금이어야 그 사이 쓰러진 채 차지 않는다.
-    [[nodiscard]] std::optional<ResourceView> TryHeal(const int32_t hp, const int32_t mp) noexcept
+    // 물약. 생존·"찰 것이 있나" 확인과 채우기가 한 잠금이어야 그 사이 쓰러지거나 가득 찬 채 먹지 않는다.
+    enum class EHealRefusal : uint8_t { Dead, NothingToFill };
+    [[nodiscard]] std::expected<ResourceView, EHealRefusal> TryHeal(const int32_t hp, const int32_t mp) noexcept
     {
         if (IsDead())
         {
-            return std::nullopt;
+            return std::unexpected(EHealRefusal::Dead);
         }
-        _hp = std::min(_maxHp, _hp + std::max(hp, 0));
-        _mp = std::min(_maxMp, _mp + std::max(mp, 0));
+        const auto nextHp = std::min(_maxHp, _hp + std::max(hp, 0));
+        const auto nextMp = std::min(_maxMp, _mp + std::max(mp, 0));
+        if (nextHp == _hp && nextMp == _mp)
+        {
+            return std::unexpected(EHealRefusal::NothingToFill);
+        }
+        _hp = nextHp;
+        _mp = nextMp;
         return GetResourceView();
     }
 

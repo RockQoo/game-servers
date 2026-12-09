@@ -483,6 +483,7 @@ public static class ErrorText
         (int)ErrorCode.ItemNotUsable => "먹을 수 없는 아이템입니다",
         (int)ErrorCode.ItemUserDead => "쓰러진 동안은 먹을 수 없습니다",
         (int)ErrorCode.ItemNotSellable => "상점이 사지 않는 아이템입니다",
+        (int)ErrorCode.ItemNoEffect => "이미 가득 차 있습니다",
         (int)ErrorCode.ZoneTransferInProgress => "존을 옮기는 중입니다",
         (int)ErrorCode.NpcNotFound => "상점 주인이 없습니다",
         (int)ErrorCode.NpcTooFar => "상점 주인과 너무 멉니다",

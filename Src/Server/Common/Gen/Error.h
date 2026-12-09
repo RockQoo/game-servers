@@ -87,6 +87,8 @@ namespace Common
         ItemUserDead = 405,
         // 상점이 사지 않는 아이템이다(items.csv sell_price 0)
         ItemNotSellable = 406,
+        // 먹어도 하나도 차지 않는다(HP 물약에 HP 가득, MP 물약에 MP 가득). 물약은 줄지 않는다
+        ItemNoEffect = 407,
 
         // ---- Loot (500 ~ 599) ----
         // 그 unitId 의 룻이 이 존에 없다(이미 사라졌거나 룻이 아니다)

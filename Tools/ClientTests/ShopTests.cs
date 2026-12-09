@@ -102,6 +102,7 @@ public sealed class ShopTests
     {
         Assert.AreEqual("상점 주인과 너무 멉니다", ErrorText.Describe((int)ErrorCode.NpcTooFar));
         Assert.AreEqual("쓰러진 동안은 먹을 수 없습니다", ErrorText.Describe((int)ErrorCode.ItemUserDead));
+        Assert.AreEqual("이미 가득 차 있습니다", ErrorText.Describe((int)ErrorCode.ItemNoEffect));
         Assert.AreEqual("골드가 모자랍니다", ErrorText.Describe((int)ErrorCode.NotEnoughCurrency));
     }
 }
