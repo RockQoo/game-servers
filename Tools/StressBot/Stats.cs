@@ -56,8 +56,12 @@ public static class Stats
     /// <summary>보낸 시각을 실은 표본(gather 채팅)이 준비 중에 보낸 것이면 뺀다.</summary>
     public static bool InMeasureWindow(long sentTimestamp) => Measuring && sentTimestamp >= Interlocked.Read(ref s_measureStartedAt);
 
+    // Kills 는 실행 전체 누적이라 준비·끝맺음 몫이 섞인다. 측정 구간 처치는 두 시점 값의 차이로 낸다.
+    private static long s_killsAtMeasureStart;
+
     public static void MarkMeasureStart()
     {
+        Interlocked.Exchange(ref s_killsAtMeasureStart, Interlocked.Read(ref Kills));
         Interlocked.Exchange(ref s_measureStartedAt, System.Diagnostics.Stopwatch.GetTimestamp());
         Volatile.Write(ref s_measuring, 1);
         Console.WriteLine($"[stress] measure-start {DateTime.Now.ToString(TimeFormat, System.Globalization.CultureInfo.InvariantCulture)}");
@@ -71,7 +75,10 @@ public static class Stats
             return;
         }
 
+        var kills = Interlocked.Read(ref Kills) - Interlocked.Read(ref s_killsAtMeasureStart);
+        var seconds = System.Diagnostics.Stopwatch.GetElapsedTime(Interlocked.Read(ref s_measureStartedAt)).TotalSeconds;
         Console.WriteLine($"[stress] measure-end {DateTime.Now.ToString(TimeFormat, System.Globalization.CultureInfo.InvariantCulture)}");
+        Console.WriteLine($"[stress] 측정 구간 처치 {kills}마리, {seconds:F1}초, 초당 {kills / seconds:F1}");
     }
 
     // 보고 루프 하나만 쓴다(Interlocked 없음).

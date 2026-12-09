@@ -6,7 +6,8 @@ using StressBot;
 // 계정은 실행마다 새 접두사라 끝에 찍는 골드·아이템 합을 DB 합계와 그대로 비교한다. 움직이는 봇이 이동 확인을 --stall 초 넘게 못 받으면 STALL(그때 서버 덤프).
 //
 //   --idle=N    앞 N개는 로그인 뒤 ping 만 -- 조용한 봇이 끊기지 않는지 본다(서버는 13초 무패킷이면 끊는다)
-//   --home-zone=N  wander 에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다(들어가자마자 그 존으로 걸어간다). 0(기본) = 지금 존
+//   --home-zone=N  wander 에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다(들어가자마자 그 존으로 걸어가고, 준비 = 전원이 존 N 입장).
+//                  --cross(기본 0.2) 확률로는 여전히 월드 아무 지점을 고르므로 그 존 안에만 두려면 --cross=0 을 같이 준다. 0(기본) = 지금 존
 //   --no-ping   ping 을 안 보낸다. --idle 과 같이 쓰면 무패킷 시간 초과 끊김을 본다(끊김이 생기므로 "실패"로 끝난다)
 // 306 이면 0.5초 뒤 같은 연결로 다시 로그인한다(Net/LoginRetry.cs, 상한 10번·10초, 집계 loginRetries, 넘거나 다른 오류면 끊김 이유 "login error N"). 그래서 같은 --prefix 로 겹쳐 돌리면 뒤 실행이 앞 실행 봇을 밀어낸다(앞 실행은 drop).
 //
@@ -14,7 +15,7 @@ using StressBot;
 //   gather   전원이 한 점(--gather=x,y, 기본 첫 존 가운데)에 모여 1초마다 이동, 2초마다 보낸 시각을 실은 채팅 -- 받는 봇이 chatMs 를 잰다(공격·줍기 없음)
 //   handoff  전원이 첫 존과 오른쪽 존의 경계(± 3, 세로는 봇마다 ±40 안)를 --handoff-every 초(기본 5)마다 같이 넘는다 -- handoffMs(경계 넘는 이동 → 새 존 입장 통지, 공격·줍기·채팅 없음)
 //   login    계정 --bots 개를 먼저 만들고, 동시 --login-concurrency 개(기본 4)가 접속·로그인·닫기를 되풀이 -- 초당 로그인 수와 loginMs
-// --duration 은 준비(전원 입장 + gather 원 도착·handoff 첫 목표 도착, login 은 계정 만들기) 뒤 --warmup 초(기본 0) 다음의 측정 시간이고, 지연 표본은
+// --duration 은 준비(전원 입장 + gather 원 도착·handoff 첫 목표 도착·wander --home-zone 그 존 입장, login 은 계정 만들기) 뒤 --warmup 초(기본 0) 다음의 측정 시간이고, 지연 표본은
 // measure-start ~ measure-end 안에서만 센다. 시각은 서버 로그와 같은 형식이라 perf.ps1 이 [Perf] 줄을 같은 구간으로 자른다. --prepare-timeout(60)초 넘으면 측정 없이 실패.
 var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;

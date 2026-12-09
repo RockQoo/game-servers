@@ -63,8 +63,10 @@ public sealed class Bot(int index, string name, Options options)
     public bool Idle => index < options.IdleBots;
     public bool Entered { get; private set; }
 
-    /// <summary>측정 구간을 열어도 된다(gather·handoff 는 첫 목표 도착까지). Program 의 다른 Task 가 읽는다.</summary>
-    public bool Ready => Entered && (Idle || options.Mode is not ("gather" or "handoff") || Volatile.Read(ref arrived_));
+    /// <summary>측정 구간을 열어도 된다(gather·handoff 는 첫 목표 도착, wander --home-zone 은 그 존 입장 통지까지 -- 걸어가는 시간이 측정에 섞이지 않게).
+    /// Program 의 다른 Task 가 읽는다.</summary>
+    public bool Ready => Entered && (Idle || !WaitsForArrival || Volatile.Read(ref arrived_));
+    private bool WaitsForArrival => options.Mode is "gather" or "handoff" || (options.Mode == "wander" && options.HomeZone != 0);
     private bool arrived_;
     public long Gold { get; private set; } = -1;
 
@@ -392,6 +394,11 @@ public sealed class Bot(int index, string name, Options options)
             Interlocked.Increment(ref Stats.Handoffs);
         }
 
+        if (options.HomeZone != 0 && zoneId == options.HomeZone && !arrived_)
+        {
+            Volatile.Write(ref arrived_, true);
+        }
+
         myId_ = playerId;
         zoneId_ = zoneId;
         units_.Clear();
@@ -672,7 +679,9 @@ public sealed class Bot(int index, string name, Options options)
     private void PickWanderTarget()
     {
         // 대부분은 지금 존(--home-zone 이면 그 존) 안에서, 가끔은 월드 아무 곳(존 이동·핸드오프가 일어난다).
-        if (random_.NextDouble() < options.CrossZoneChance)
+        // --home-zone 은 그 존에 처음 들어갈 때까지 곧장 간다: 도중에 월드 아무 곳을 고르면 준비(전원 도착)가 늦어진다.
+        var headingHome = options.HomeZone != 0 && !arrived_;
+        if (!headingHome && random_.NextDouble() < options.CrossZoneChance)
         {
             targetX_ = (float)(random_.NextDouble() * ZoneLayout.WorldMaxX);
             targetY_ = (float)(random_.NextDouble() * ZoneLayout.WorldMaxY);
