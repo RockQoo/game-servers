@@ -85,23 +85,23 @@ var clock = Stopwatch.StartNew();
 var report = Task.Run(() => ReportLoop(bots, options, clock, stopActing.Token));
 var measure = Task.Run(() => MeasureLoop(bots, options, stopActing));
 
-// 한꺼번에 붙으면 로그인(DB)이 몰린다.
 // 간격마다 Delay 하면 Windows 타이머 해상도(약 15.6ms)로 깨어나 --ramp=50 이 초당 약 32명이 된다.
-// 그래서 i 번째 봇은 "시작 + i / ramp" 시각까지만 기다리고, 늦었으면 바로 붙여 평균 속도를 맞춘다.
+// 그래서 예정 시각까지 남은 시간만 기다리고, 늦었으면 바로 붙여 평균 속도를 맞춘다(RampSchedule).
 var rampClock = Stopwatch.StartNew();
-for (var index = 0; index < bots.Count; ++index)
+var due = TimeSpan.Zero;
+foreach (var bot in bots)
 {
     if (stopActing.IsCancellationRequested)
     {
         break;
     }
 
-    var bot = bots[index];
     tasks.Add(Task.Run(() => bot.RunAsync(stopActing.Token, stop.Token)));
-    var wait = TimeSpan.FromSeconds((index + 1) / options.RampPerSecond) - rampClock.Elapsed;
-    if (wait > TimeSpan.Zero)
+    var now = rampClock.Elapsed;
+    due = RampSchedule.NextDue(due, options.RampPerSecond, now);
+    if (due > now)
     {
-        await Task.Delay(wait).ConfigureAwait(false);
+        await Task.Delay(due - now).ConfigureAwait(false);
     }
 }
 
@@ -242,7 +242,7 @@ namespace StressBot
                 // 실행마다 새 계정(DB 합계 비교). 이름 상한(32자) 안에 들어간다.
                 Value("prefix", $"sb{DateTime.Now:MMddHHmmss}_"),
                 Value("password", "test1234"),
-                double.Parse(Value("ramp", "50")),
+                RampSchedule.ParseRate(Value("ramp", "50")),
                 double.Parse(Value("report", "5")),
                 double.Parse(Value("stall", "3")),
                 double.Parse(Value("cross", "0.2")),
