@@ -47,4 +47,27 @@ namespace Common
 
         SERIALIZE_FIELDS(playerName, token)
     };
+
+    // 개발 봇 이름(B2WDevBotRegister)을 다 보냈다. 같은 링크로 이름 뒤에 가므로 World 는 이것을 받을 때 앞 이름을 이미 기억했다.
+    struct B2WDevBotRegisterDone
+    {
+        static constexpr PacketId kPacketId = PacketId::B2WDevBotRegisterDone;
+        static constexpr size_t kWireBytes = 4;   // 와이어 고정 크기(생성기 계산)
+
+        uint32_t count{};
+
+        SERIALIZE_FIELDS(count)
+    };
+
+    // B2WDevBotRegisterDone 의 답. BotServer 는 이것을 받은 뒤에 개발 봇을 Gateway 로 붙인다:
+    // 이름 알림(이 링크)과 로그인(Gateway 를 거치는 길)은 순서가 보장되지 않아, 시간을 기다리는 것으로는 로그인이 알림을 앞지를 수 있다.
+    struct W2BDevBotRegistered
+    {
+        static constexpr PacketId kPacketId = PacketId::W2BDevBotRegistered;
+        static constexpr size_t kWireBytes = 4;   // 와이어 고정 크기(생성기 계산)
+
+        uint32_t count{};
+
+        SERIALIZE_FIELDS(count)
+    };
 }

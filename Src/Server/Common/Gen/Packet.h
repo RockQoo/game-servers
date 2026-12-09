@@ -153,11 +153,15 @@ namespace Common
         // World -> BotServer(봇 제어 링크, world.cfg ports.bot)
         // 이 캐릭터의 오프라인 봇을 띄워라(playerId, 이름, 직업, 일회용 토큰, 기술, 경로)
         W2BOfflineStart = 8001,
+        // 앞서 받은 개발 봇 이름을 다 기억했다. BotServer 는 이것을 받은 뒤에 개발 봇을 붙인다
+        W2BDevBotRegistered = 8002,
 
         // ---- B2W (9000 ~ 9999) ----
         // BotServer -> World
         // 이 계정 이름은 개발 봇이다. World 는 그 이름의 로그인을 개발 봇(EBotKind::Dev)으로 표시한다. 링크가 끊기면 잊는다
         B2WDevBotRegister = 9001,
+        // 개발 봇 이름을 다 보냈다. World 는 앞 이름을 다 기억한 뒤 W2BDevBotRegistered 로 답한다
+        B2WDevBotRegisterDone = 9002,
 
         // 예약(쓰지 않는 값, 재사용 금지): 1005, 1006, 3001, 4003, 7006
     };

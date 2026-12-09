@@ -38,3 +38,20 @@ packets:
         max: 96
       - name: token
         type: BotToken
+
+  - name: B2WDevBotRegisterDone
+    cs: false
+    doc: |
+      개발 봇 이름(B2WDevBotRegister)을 다 보냈다. 같은 링크로 이름 뒤에 가므로 World 는 이것을 받을 때 앞 이름을 이미 기억했다.
+    fields:
+      - name: count
+        type: uint32
+
+  - name: W2BDevBotRegistered
+    cs: false
+    doc: |
+      B2WDevBotRegisterDone 의 답. BotServer 는 이것을 받은 뒤에 개발 봇을 Gateway 로 붙인다:
+      이름 알림(이 링크)과 로그인(Gateway 를 거치는 길)은 순서가 보장되지 않아, 시간을 기다리는 것으로는 로그인이 알림을 앞지를 수 있다.
+    fields:
+      - name: count
+        type: uint32

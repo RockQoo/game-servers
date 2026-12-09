@@ -828,6 +828,18 @@ void BasicProcessor::OnBotLinkOpened(const Core::OwnerId& /*owner*/, const RecvS
 
 void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {
+    if (body.packetId == PacketId::B2WDevBotRegisterDone)
+    {
+        // 같은 링크 레인에서 이름 뒤에 처리되므로 여기 오면 앞 이름은 다 기억했다. 지금 링크에만 답한다(닫힌 연결의 이름은 버렸다).
+        // 재현: WorldDevBotTest.RegisterDoneIsAnsweredAfterTheNamesOnlyOnTheLiveLink
+        Common::B2WDevBotRegisterDone packet{};
+        if (body.session && Common::FromBytes(packet, body.payload) && _botRegistry.GetLink() == body.session)
+        {
+            Common::SendPacket(body.session, Common::W2BDevBotRegistered{.count = packet.count});
+            LOG.Info(ELogCategory::General, "개발 봇 이름 등록 확인").KV("Count", packet.count);
+        }
+        return;
+    }
     if (body.packetId != PacketId::B2WDevBotRegister)
     {
         LOG.Warning(ELogCategory::General, "BotServer 링크로 모르는 패킷, 버림").KV("PacketId", std::to_underlying(body.packetId));
@@ -902,13 +914,12 @@ void BasicProcessor::HandleOfflineStart(const Core::Session::SPtr& gatewaySessio
     {
         // 링크 닫힘은 링크 레인에서 처리되어 검사 뒤에 링크가 없어지거나 닫혔을 수 있다. 성공을 받은 클라이언트는 접속을 닫으므로
         // 보내지 못했으면 성공이라 답하지 않는다. 재현: WorldOfflineTest.StartIsRefusedWhenTheLinkClosedBeforeTheSendAndLeavesNoToken
-        const auto token = _botRegistry.IssueTicket(client->GetPlayerId(), client->playerName, _keepAlive.Now());
-        const auto link = _botRegistry.GetLink();
-        if (!link || !Common::SendPacket(link, Common::W2BOfflineStart{
+        const auto issued = _botRegistry.IssueTicketOnLink(client->GetPlayerId(), client->playerName, _keepAlive.Now());
+        if (!issued || !Common::SendPacket(issued->link, Common::W2BOfflineStart{
                 .playerId = client->GetPlayerId().Value(),
                 .playerName = client->playerName,
                 .characterClass = client->characterClass,
-                .token = token,
+                .token = issued->token,
                 .attackSkill = packet.attackSkill,
                 .waypoints = packet.waypoints,
             }))

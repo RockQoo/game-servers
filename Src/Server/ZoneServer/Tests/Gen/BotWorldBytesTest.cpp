@@ -22,4 +22,16 @@ namespace
         const auto sample = B2WDevBotRegister{.playerName = "가1", .token = BotToken{.high = 20000000039ULL, .low = 30000000058ULL}};
         Tests::CheckWireBytes(sample, "0400EAB0803127C817A8040000003AAC23FC06000000");
     }
+
+    TEST(BotWorldBytesTest, B2WDevBotRegisterDone)
+    {
+        const auto sample = B2WDevBotRegisterDone{.count = 100004};
+        Tests::CheckWireBytes(sample, "A4860100");
+    }
+
+    TEST(BotWorldBytesTest, W2BDevBotRegistered)
+    {
+        const auto sample = W2BDevBotRegistered{.count = 100004};
+        Tests::CheckWireBytes(sample, "A4860100");
+    }
 }

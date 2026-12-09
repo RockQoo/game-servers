@@ -145,6 +145,9 @@ struct PlayerInfo
     // 로그인 전 C2WDevBotProof 로 보인 값(같은 접속 레인에서만 쓴다). 로그인이 끝날 때 계정 이름과 함께 BotRegistry 에 대조한다.
     std::optional<Common::BotToken> devBotProof;
 
+    // 로그인 전 이 접속이 보낸 틀린 오프라인 토큰 수(같은 접속 레인에서만 쓴다). LoginLimits::maxOfflineTokenFailures 를 넘으면 끊는다.
+    uint32_t offlineTokenFailures{};
+
     // 접속 후 이동 거절 누적(존이 검사하고 존 이동 요청에 실어 올린다). 다음 존 입장에 실어 존을 옮겨도 이어서 센다. DB 에는 남기지 않는다.
     uint32_t moveRejects{};
 

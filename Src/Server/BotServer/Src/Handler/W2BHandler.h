@@ -17,6 +17,8 @@ public:
         Core::Session::SPtr link;
         // 링크가 새로 열릴 때마다 오른다. 틱 스레드가 바뀐 것을 보고 개발 봇 이름을 다시 보낸다.
         uint64_t generation{0};
+        // World 가 개발 봇 이름을 다 기억했다고 답한 링크의 generation(없으면 0).
+        uint64_t confirmedGeneration{0};
         std::vector<Common::W2BOfflineStart> starts;
     };
 
@@ -29,5 +31,6 @@ private:
     std::mutex _mutex;
     Core::Session::SPtr _link;
     uint64_t _generation{0};
+    uint64_t _confirmedGeneration{0};
     std::vector<Common::W2BOfflineStart> _starts;
 };

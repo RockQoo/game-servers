@@ -15,6 +15,8 @@ struct LoginLimits
     static constexpr size_t kMaxNameCharsLimit = 32;
     size_t maxNameChars{kMaxNameCharsLimit};
     size_t maxPasswordBytes{128};
+    // 로그인 전 한 접속이 틀린 오프라인 토큰을 이만큼 넘게 보내면 끊는다. 토큰은 BotServer 만 알아 사람 접속이 보낸 것 자체가 이상 신호다.
+    size_t maxOfflineTokenFailures{3};
 };
 
 // 로그인을 지난 이름은 BotServer 링크(오프라인 시작)에 다 들어가야 한다: UTF-16 한 단위는 UTF-8 로 3바이트까지라

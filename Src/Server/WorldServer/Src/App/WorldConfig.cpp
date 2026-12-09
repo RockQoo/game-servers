@@ -69,6 +69,8 @@ WorldConfig LoadConfig(const std::string& path)
                       static_cast<int64_t>(LoginLimits::kMaxNameCharsLimit)));
     login.maxPasswordBytes = static_cast<size_t>(
         file.GetInt64("login.max_password_bytes", static_cast<int64_t>(login.maxPasswordBytes), 1, 4096));
+    login.maxOfflineTokenFailures = static_cast<size_t>(
+        file.GetInt64("login.max_offline_token_failures", static_cast<int64_t>(login.maxOfflineTokenFailures), 1, 1000));
 
     // 범위 하나로 "0(끔) 또는 최소 이상"을 적을 수 없어 0 ~ 최대로 읽고 최소는 따로 본다.
     auto& keepAlive = config.keepAlive;

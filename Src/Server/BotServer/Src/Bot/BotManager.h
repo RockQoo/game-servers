@@ -48,7 +48,7 @@ private:
         bool givenUp{false};
     };
 
-    void OnWorldLink(const W2BHandler::Taken& taken, Clock::time_point now);
+    void OnWorldLink(const W2BHandler::Taken& taken);
     void StartOffline(const Common::W2BOfflineStart& start, Clock::time_point now);
     void TickDevBots(Clock::time_point now);
     void Retire(std::unique_ptr<BotAgent> agent);
@@ -61,6 +61,7 @@ private:
 
     Core::Session::SPtr _link;
     uint64_t _registeredGeneration{0};
+    uint64_t _confirmedGeneration{0};
     bool _shutdown{false};
 
     std::vector<std::unique_ptr<BotAgent>> _offline;

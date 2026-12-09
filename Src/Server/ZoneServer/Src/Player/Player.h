@@ -45,6 +45,10 @@ public:
     void SetBotState(const Common::EBotState state) noexcept { _botState.store(state, std::memory_order_relaxed); }
     [[nodiscard]] Common::EBotState GetBotState() const noexcept { return _botState.load(std::memory_order_relaxed); }
 
+    // 버린 봇 상태 알림을 센다(그 사람 BASIC 레인 전용). 처음 한 번만 참: Warning 은 접속마다 한 번만 남긴다.
+    [[nodiscard]] bool NoteRejectedBotState() noexcept { return ++_rejectedBotStates == 1; }
+    [[nodiscard]] uint32_t GetRejectedBotStates() const noexcept { return _rejectedBotStates; }
+
     [[nodiscard]] Common::UnitAppearInfo Describe() const override;
 
     [[nodiscard]] Core::SessionId GetClientSessionId() const noexcept override
@@ -120,6 +124,7 @@ private:
 
     Common::EBotKind _botKind{Common::EBotKind::None};
     std::atomic<Common::EBotState> _botState{Common::EBotState::None};
+    uint32_t _rejectedBotStates{0};
 
     std::array<std::unique_ptr<IPlayerModelSlot>, kPlayerModelCount> _models{};
 };

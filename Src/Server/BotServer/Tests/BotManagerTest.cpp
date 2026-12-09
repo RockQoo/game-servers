@@ -48,10 +48,15 @@ namespace
             return session;
         }
 
-        void OpenWorldLink()
+        // confirm: World 가 개발 봇 이름을 다 기억했다고 답한 것까지(같은 링크 몫이면 BotServer 가 이름을 보낸 틱보다 먼저 와도 된다).
+        void OpenWorldLink(const bool confirm = true)
         {
             _worldLink = _tap.Make();
             _worldLinkHandler.OnSessionOpened(_worldLink);
+            if (confirm)
+            {
+                BotTest::Deliver(_worldLinkHandler, _worldLink, Common::W2BDevBotRegistered{.count = 0});
+            }
         }
 
         void EnterGame(const size_t index, const Core::Session::SPtr& session, const int64_t playerId,
@@ -117,6 +122,27 @@ namespace
 
         Tick();
         EXPECT_EQ(_connects.size(), 3u);
+    }
+
+    // 이름 알림(World 링크)과 로그인(Gateway)은 다른 길이라 시간을 기다려도 로그인이 알림을 앞지를 수 있다. World 의 확인을 받은 뒤에만 붙는다.
+    TEST_F(BotManagerTest, DevBotsConnectOnlyAfterTheWorldConfirmsTheirNames)
+    {
+        _config.devBots.count = 1;
+        _config.devBots.connectInterval = 200ms;
+        OpenWorldLink(false);
+        Tick();
+        Tick(1s);
+        Tick(1s);
+        EXPECT_TRUE(_connects.empty()) << "확인 전에는 접속 간격이 지나도 붙지 않는다";
+        const auto sent = _tap.Take(_worldLink);
+        EXPECT_EQ(BotTest::SentOf<Common::B2WDevBotRegister>(sent).size(), 1u);
+        const auto done = BotTest::SentOf<Common::B2WDevBotRegisterDone>(sent);
+        ASSERT_EQ(done.size(), 1u) << "이름 뒤에 다 보냈다는 표시";
+        EXPECT_EQ(done[0].count, 1u);
+
+        BotTest::Deliver(_worldLinkHandler, _worldLink, Common::W2BDevBotRegistered{.count = 1});
+        Tick();
+        EXPECT_EQ(_connects.size(), 1u);
     }
 
     TEST_F(BotManagerTest, DevBotLogsInWithoutAClassThenResendsWithItOn307)
@@ -185,8 +211,8 @@ namespace
         EXPECT_EQ(Manager().DevConnectAttempts(0), 1u);
     }
 
-    // World 는 링크가 끊긴 사이 개발 봇 이름을 잊었다. 다시 알린 뒤에도 기다리지 않고 붙으면 로그인이 알림보다 먼저 닿을 수 있다.
-    TEST_F(BotManagerTest, DevBotsWaitTheConnectIntervalAgainAfterTheWorldLinkComesBack)
+    // World 는 링크가 끊긴 사이 개발 봇 이름을 잊었다. 새 링크에 다시 알리고, 그 링크의 확인을 받은 뒤에 붙는다.
+    TEST_F(BotManagerTest, DevBotsWaitForTheConfirmAgainAfterTheWorldLinkComesBack)
     {
         _config.devBots.count = 1;
         _config.devBots.connectInterval = 200ms;
@@ -204,11 +230,13 @@ namespace
         Tick(2s);
         EXPECT_EQ(_connects.size(), 1u) << "링크가 없으면 붙지 않는다";
 
-        OpenWorldLink();
+        OpenWorldLink(false);
         Tick();
         EXPECT_EQ(BotTest::SentOf<Common::B2WDevBotRegister>(_tap.Take(_worldLink)).size(), 1u) << "새 링크에 다시 알린다";
-        EXPECT_EQ(_connects.size(), 1u) << "알린 틱에는 붙지 않는다";
-        Tick(200ms);
+        Tick(2s);
+        EXPECT_EQ(_connects.size(), 1u) << "새 링크의 확인 전에는 붙지 않는다(앞 링크의 확인은 세지 않는다)";
+        BotTest::Deliver(_worldLinkHandler, _worldLink, Common::W2BDevBotRegistered{.count = 1});
+        Tick();
         EXPECT_EQ(_connects.size(), 2u);
     }
 
@@ -236,8 +264,7 @@ namespace
         _config.devBots.connectInterval = 200ms;
         OpenWorldLink();
         Tick();
-        Tick(200ms);
-        EXPECT_EQ(_connects.size(), 1u);
+        EXPECT_EQ(_connects.size(), 1u) << "확인이 있으면 첫 봇은 바로";
         Tick(100ms);
         EXPECT_EQ(_connects.size(), 1u);
         Tick(100ms);

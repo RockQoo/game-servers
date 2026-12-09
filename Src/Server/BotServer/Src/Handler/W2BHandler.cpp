@@ -28,6 +28,15 @@ void W2BHandler::OnSessionOpened(const Core::Session::SPtr& session)
 
 void W2BHandler::OnPacket(const Core::Session::SPtr& session, const Core::PacketHeader& header, const std::span<const byte> payload)
 {
+    if (static_cast<PacketId>(header.id) == PacketId::W2BDevBotRegistered)
+    {
+        const std::lock_guard lock(_mutex);
+        if (_link == session)
+        {
+            _confirmedGeneration = _generation;
+        }
+        return;
+    }
     if (static_cast<PacketId>(header.id) != PacketId::W2BOfflineStart)
     {
         LOG.Warning(ELogCategory::General, "World 링크에서 모르는 패킷").KV("PacketId", header.id).KV("SessionId", session->Id());
@@ -64,5 +73,5 @@ bool W2BHandler::HasLink()
 W2BHandler::Taken W2BHandler::Take()
 {
     const std::lock_guard lock(_mutex);
-    return Taken{_link, _generation, std::exchange(_starts, {})};
+    return Taken{_link, _generation, _confirmedGeneration, std::exchange(_starts, {})};
 }

@@ -2002,6 +2002,12 @@ namespace
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZBotState{.state = Common::EBotState::Hunting}));
         EXPECT_TRUE(StateNotifiesFor(2).empty()) << "사람이 스스로 봇이라 주장해 머리 위 표시를 바꾸지 못한다";
         EXPECT_EQ(Find(1)->GetBotState(), Common::EBotState::None);
+
+        // Warning 은 접속마다 처음 한 번만 남기고 그 뒤는 센다(NoteRejectedBotState 가 처음만 참).
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZBotState{.state = Common::EBotState::Looting}));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZBotState{.state = Common::EBotState::Moving}));
+        EXPECT_EQ(Find(1)->GetRejectedBotStates(), 3u);
+        EXPECT_FALSE(Find(1)->NoteRejectedBotState()) << "처음이 아니면 Warning 을 남기지 않는다";
     }
 
     TEST_F(ZoneFlowBotStateTest, BotStateGoesToEveryoneWhoSeesTheBotOnlyWhenItChanges)

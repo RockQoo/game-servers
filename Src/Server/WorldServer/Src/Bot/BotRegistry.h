@@ -34,8 +34,18 @@ public:
     // 쓰지 않았고 아직 유효한 토큰이 있다.
     [[nodiscard]] bool HasTicket(Common::PlayerId playerId, Clock::time_point now) const;
 
-    // 앞 토큰이 남았으면(시간이 지나 HasTicket 이 거짓) 덮어쓴다.
-    [[nodiscard]] Common::BotToken IssueTicket(Common::PlayerId playerId, const std::string& playerName, Clock::time_point now);
+    struct IssuedTicket
+    {
+        Common::BotToken token;
+        // 토큰이 속한 링크. 이 링크로만 보낸다: 그 사이 링크가 바뀌었으면 토큰은 지워졌고 이 링크는 닫혀 보내기가 실패한다.
+        Core::Session::SPtr link;
+    };
+
+    // 링크가 있을 때만 토큰을 만들고 그 링크를 같이 돌려준다(잠금 한 번). 앞 토큰이 남았으면(시간이 지나 HasTicket 이 거짓) 덮어쓴다.
+    // 발급과 링크 읽기를 나누면 그 사이 링크가 바뀌어 지워진 토큰을 새 링크로 보내고 성공이라 답한다.
+    // 재현: BotRegistryLinkTest.ATicketGoesOnlyToTheLinkItWasIssuedOn
+    [[nodiscard]] std::optional<IssuedTicket> IssueTicketOnLink(Common::PlayerId playerId, const std::string& playerName,
+                                                                Clock::time_point now);
 
     // 맞고 아직 유효하면 그 계정 이름. 지우지 않는다(같은 계정의 앞 접속이 남아 306 으로 다시 올 수 있다).
     [[nodiscard]] std::optional<std::string> PeekTicket(Common::PlayerId playerId, const Common::BotToken& token,

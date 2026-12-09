@@ -72,7 +72,7 @@ void BotManager::Tick(const Clock::time_point now)
     }
 
     const auto taken = _worldLink.Take();
-    OnWorldLink(taken, now);
+    OnWorldLink(taken);
     for (const auto& start : taken.starts)
     {
         StartOffline(start, now);
@@ -101,27 +101,28 @@ void BotManager::Tick(const Clock::time_point now)
     std::erase_if(_retired, [](const std::unique_ptr<BotAgent>& agent) { return agent->IsSafeToDelete(); });
 }
 
-void BotManager::OnWorldLink(const W2BHandler::Taken& taken, const Clock::time_point now)
+void BotManager::OnWorldLink(const W2BHandler::Taken& taken)
 {
     _link = taken.link;
+    _confirmedGeneration = taken.confirmedGeneration;
     if (!_link || taken.generation == _registeredGeneration)
     {
         return;
     }
     // 새 링크: World 는 앞 링크 몫의 이름을 잊었다(BotRegistry::ClearLink). 개발 봇이 로그인하기 전에 이름부터 알린다.
-    // 같은 링크로 보내므로 World 는 이름을 받은 뒤에 봇의 로그인 결과를 낸다 -- 다만 로그인은 Gateway 를 거치는 다른 길이라
-    // 순서가 보장되지 않아, 이름을 보낸 뒤 connect_interval 만큼 기다렸다가 첫 개발 봇을 붙인다(아래 _nextDevConnectAt).
+    // 로그인은 Gateway 를 거치는 다른 길이라 시간을 기다려서는 순서가 보장되지 않는다. 이름 뒤에 끝 표시를 보내고
+    // World 의 답(W2BDevBotRegistered)을 받은 뒤에 붙는다(TickDevBots). 재현: BotManagerTest.DevBotsConnectOnlyAfterTheWorldConfirmsTheirNames
     _registeredGeneration = taken.generation;
+    if (_devSlots.empty())
+    {
+        return;
+    }
     for (const auto& slot : _devSlots)
     {
         Common::SendPacket(_link, Common::B2WDevBotRegister{.playerName = slot.playerName, .token = slot.token});
     }
-    if (!_devSlots.empty())
-    {
-        LOG.Info(ELogCategory::General, "개발 봇 이름 알림").KV("Count", _devSlots.size());
-    }
-    // 다시 붙은 링크에도 건다. 재현: BotManagerTest.DevBotsWaitTheConnectIntervalAgainAfterTheWorldLinkComesBack
-    _nextDevConnectAt = now + _config.devBots.connectInterval;
+    Common::SendPacket(_link, Common::B2WDevBotRegisterDone{.count = static_cast<uint32_t>(_devSlots.size())});
+    LOG.Info(ELogCategory::General, "개발 봇 이름 알림").KV("Count", _devSlots.size());
 }
 
 void BotManager::StartOffline(const Common::W2BOfflineStart& start, const Clock::time_point now)
@@ -164,8 +165,8 @@ std::unique_ptr<BotAgent> BotManager::Open(BotAgent::Setup setup, const Clock::t
 
 void BotManager::TickDevBots(const Clock::time_point now)
 {
-    // 이름을 알리기 전엔 붙지 않는다: 알리지 않은 이름으로 들어가면 World 가 사람으로 본다(머리 위 표시 없음, 봇 상태 거절).
-    const auto registered = _link && _registeredGeneration != 0;
+    // World 가 이름을 다 기억했다고 답하기 전엔 붙지 않는다: 모르는 이름으로 들어가면 World 가 사람으로 본다(머리 위 표시 없음, 봇 상태 거절).
+    const auto registered = _link && _registeredGeneration != 0 && _confirmedGeneration == _registeredGeneration;
 
     for (auto& slot : _devSlots)
     {

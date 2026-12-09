@@ -363,6 +363,23 @@ namespace
         EXPECT_NE(_playerManager->Get(kPlayer), nullptr);
     }
 
+    // 로그인 전 접속은 누구나 토큰 로그인을 보낼 수 있다. 틀린 토큰을 끝없이 보내면 그만큼 레인 일과 Warning 이 생기므로 상한을 넘으면 끊는다.
+    TEST_F(WorldOfflineTest, RepeatedWrongOfflineTokensOnOneConnectionGetItCut)
+    {
+        BotLinkOpens();
+        ClientConnects(kBot);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        for (int i = 0; i < 10; ++i)
+        {
+            GatewaySendsFor(kBot, Common::C2WOfflineLogin{.playerId = kPlayer.Value(), .token = Common::BotToken{.high = 1, .low = 2}});
+        }
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto take = TakeGatewayAll();
+        EXPECT_EQ(take.disconnects, std::vector<uint64_t>{kBot}) << "끊기 지시는 한 번";
+        EXPECT_EQ(LoginResults(take.relays, kBot).size(), LoginLimits{}.maxOfflineTokenFailures + 1)
+            << "상한까지는 거절로 답하고, 넘은 시도에서 끊은 뒤로는 답하지 않는다";
+    }
+
     TEST_F(WorldOfflineTest, BotLinkClosingDropsPendingTickets)
     {
         Common::W2BOfflineStart start{};
@@ -377,6 +394,29 @@ namespace
         const auto results = LoginResults(TakeGateway(), kBot);
         ASSERT_EQ(results.size(), 1u);
         EXPECT_EQ(results[0].errorCode, EErrorCode::LoginOfflineTokenInvalid);
+    }
+
+    // 발급과 보내기 사이에 링크가 바뀌면(옛 링크 닫힘 → 새 링크 열림) 새 링크가 토큰을 지운다. 발급한 링크가 아닌 새 링크로 보내면
+    // 보내기는 성공해 유저는 0 을 받고 접속을 닫지만, 봇은 지워진 토큰으로 들어와 308 을 받는다.
+    TEST(BotRegistryLinkTest, ATicketGoesOnlyToTheLinkItWasIssuedOn)
+    {
+        TestSupport::SessionTap tap;
+        BotRegistry registry{std::chrono::milliseconds{30000}};
+        const auto now = BotRegistry::Clock::now();
+        EXPECT_FALSE(registry.IssueTicketOnLink(kPlayer, "u", now).has_value()) << "링크가 없으면 토큰도 없다";
+
+        const auto oldLink = tap.Make();
+        const auto newLink = tap.Make();
+        ASSERT_TRUE(registry.TryTakeLink(oldLink));
+        const auto issued = registry.IssueTicketOnLink(kPlayer, "u", now);
+        ASSERT_TRUE(issued.has_value());
+        EXPECT_EQ(issued->link, oldLink);
+
+        oldLink->Close();
+        registry.ClearLink(oldLink->Id());
+        ASSERT_TRUE(registry.TryTakeLink(newLink));
+        EXPECT_FALSE(registry.PeekTicket(kPlayer, issued->token, now).has_value()) << "새 링크가 앞 링크 몫 토큰을 지웠다";
+        EXPECT_FALSE(Common::SendPacket(issued->link, Common::W2BOfflineStart{})) << "발급한 링크는 닫혀 보내지 못한다(그래서 701)";
     }
 
     // 토큰은 OS 난수에서 바로 128비트를 받는다. 예전처럼 random_device 한 번(32비트)을 씨앗으로 mt19937_64 를 돌리면
@@ -517,6 +557,33 @@ namespace
         EXPECT_EQ(LoginWith(kUser, kOther, "bot_2", kSecret), Common::EBotKind::None) << "닫은 연결의 알림은 버린다";
         (void)TakeGateway();
         EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}})), EErrorCode::Success) << "오프라인 시작이 701 이 되지 않는다";
+    }
+
+    // BotServer 는 이 답을 받은 뒤에 개발 봇을 붙인다. 같은 링크 레인에서 이름 뒤에 처리되므로 답이 나갈 때 이름은 이미 기억했다.
+    TEST_F(WorldDevBotTest, RegisterDoneIsAnsweredAfterTheNamesOnlyOnTheLiveLink)
+    {
+        BotLinkOpens();
+        const auto intruder = _tap.Make();
+        _botHandler.OnSessionOpened(intruder);
+        SendOn(intruder, Common::B2WDevBotRegisterDone{.count = 0});
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1", .token = kSecret});
+        BotSends(Common::B2WDevBotRegisterDone{.count = 1});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        std::vector<uint32_t> answers;
+        for (const auto& frame : _tap.Take(_botLink))
+        {
+            Common::W2BDevBotRegistered answer{};
+            if (frame.packetId == PacketId::W2BDevBotRegistered && Common::FromBytes(answer, frame.payload))
+            {
+                answers.push_back(answer.count);
+            }
+        }
+        EXPECT_EQ(answers, std::vector<uint32_t>{1});
+        EXPECT_TRUE(std::ranges::none_of(_tap.Take(intruder), [](const auto& frame) { return frame.packetId == PacketId::W2BDevBotRegistered; }))
+            << "닫는 연결에는 답하지 않는다";
+        EXPECT_EQ(LoginWith(kBot, kPlayer, "bot_1", kSecret), Common::EBotKind::Dev);
+        _botHandler.OnClosed(intruder, std::error_code{});
     }
 
     // 앞 링크가 정말 끊겼으면(평소 끊김) 다음 연결을 받는다. 닫힌 옛 링크의 늦은 알림은 새 링크 몫에 섞이지 않는다.

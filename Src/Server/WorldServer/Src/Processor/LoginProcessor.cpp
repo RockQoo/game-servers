@@ -124,6 +124,10 @@ void LoginProcessor::HandleOfflineLogin(const LoginContext& context, const Commo
         LOG.Warning(ELogCategory::Gateway, "등록되지 않은 세션의 오프라인 로그인 시도").KV("ClientSessionId", clientSessionId);
         return;
     }
+    if (client->IsDisconnectRequested())
+    {
+        return;
+    }
     if (client->IsAuthenticated())
     {
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginAlreadyAuthenticated, 0, {});
@@ -140,9 +144,18 @@ void LoginProcessor::HandleOfflineLogin(const LoginContext& context, const Commo
     const auto playerName = _botRegistry.PeekTicket(playerId, packet.token, _keepAlive.Now());
     if (!playerId.IsValid() || !playerName)
     {
+        ++client->offlineTokenFailures;
         LOG.Warning(ELogCategory::Gateway, "오프라인 로그인 토큰이 맞지 않아 거절")
-            .KV("ClientSessionId", clientSessionId).KV("PlayerId", packet.playerId);
+            .KV("ClientSessionId", clientSessionId).KV("PlayerId", packet.playerId).KV("Failures", client->offlineTokenFailures);
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginOfflineTokenInvalid, 0, {});
+        // 토큰은 BotServer 만 알고 128비트라 맞힐 수 없다. 되풀이하는 접속은 레인 일과 로그만 늘리므로 끊는다.
+        // 재현: WorldOfflineTest.RepeatedWrongOfflineTokensOnOneConnectionGetItCut
+        if (client->offlineTokenFailures > _limits.maxOfflineTokenFailures && gatewaySession && client->TryMarkDisconnectRequested())
+        {
+            LOG.Warning(ELogCategory::Gateway, "틀린 오프라인 토큰을 상한보다 많이 보내 끊는다")
+                .KV("ClientSessionId", clientSessionId).KV("Failures", client->offlineTokenFailures);
+            Common::SendPacket(gatewaySession, Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(clientSessionId)});
+        }
         return;
     }
 

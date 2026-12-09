@@ -34,16 +34,20 @@ Core::Session::SPtr BotRegistry::GetLink() const
     return _link;
 }
 
-Common::BotToken BotRegistry::IssueTicket(const Common::PlayerId playerId, const std::string& playerName,
-                                              const Clock::time_point now)
+std::optional<BotRegistry::IssuedTicket> BotRegistry::IssueTicketOnLink(const Common::PlayerId playerId,
+                                                                       const std::string& playerName, const Clock::time_point now)
 {
     const std::lock_guard lock(_mutex);
+    if (!_link)
+    {
+        return std::nullopt;
+    }
     // 쓰지 않고 지난 것은 여기서 걸러 표가 끝없이 자라지 않게 한다.
     std::erase_if(_tickets, [now](const auto& entry) { return entry.second.expiresAt <= now; });
     // 추측할 수 없어야 한다: OS 난수 128비트라 맞혀 들어오는 일은 셈에 넣지 않는다.
     const Common::BotToken token{.high = Core::SecureRandom64(), .low = Core::SecureRandom64()};
     _tickets[playerId.Value()] = Ticket{.token = token, .expiresAt = now + _ticketTtl, .playerName = playerName};
-    return token;
+    return IssuedTicket{.token = token, .link = _link};
 }
 
 bool BotRegistry::HasTicket(const Common::PlayerId playerId, const Clock::time_point now) const
