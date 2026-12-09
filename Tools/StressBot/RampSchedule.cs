@@ -39,4 +39,28 @@ public static class RampSchedule
         var earliest = now - MaxLag;
         return due < earliest ? earliest : due;
     }
+
+    // 봇 접속 루프(Program.cs 와 테스트가 같이 부른다, 시계·기다리기는 바꿔 끼운다).
+    // 간격마다 Delay 하면 Windows 타이머 해상도(약 15.6ms)로 깨어나 --ramp=50 이 초당 약 32명이 된다.
+    // 그래서 예정 시각까지 남은 시간만 기다리고, 늦었으면 바로 띄워 평균 속도를 맞춘다(NextDue).
+    public static async Task RunAsync<T>(IEnumerable<T> items, double perSecond, Func<TimeSpan> clock,
+                                         Func<TimeSpan, Task> delay, Action<T> launch, CancellationToken token)
+    {
+        var due = TimeSpan.Zero;
+        foreach (var item in items)
+        {
+            if (token.IsCancellationRequested)
+            {
+                break;
+            }
+
+            launch(item);
+            var now = clock();
+            due = NextDue(due, perSecond, now);
+            if (due > now)
+            {
+                await delay(due - now).ConfigureAwait(false);
+            }
+        }
+    }
 }

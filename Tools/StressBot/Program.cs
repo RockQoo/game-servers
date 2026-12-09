@@ -85,25 +85,9 @@ var clock = Stopwatch.StartNew();
 var report = Task.Run(() => ReportLoop(bots, options, clock, stopActing.Token));
 var measure = Task.Run(() => MeasureLoop(bots, options, stopActing));
 
-// 간격마다 Delay 하면 Windows 타이머 해상도(약 15.6ms)로 깨어나 --ramp=50 이 초당 약 32명이 된다.
-// 그래서 예정 시각까지 남은 시간만 기다리고, 늦었으면 바로 붙여 평균 속도를 맞춘다(RampSchedule).
 var rampClock = Stopwatch.StartNew();
-var due = TimeSpan.Zero;
-foreach (var bot in bots)
-{
-    if (stopActing.IsCancellationRequested)
-    {
-        break;
-    }
-
-    tasks.Add(Task.Run(() => bot.RunAsync(stopActing.Token, stop.Token)));
-    var now = rampClock.Elapsed;
-    due = RampSchedule.NextDue(due, options.RampPerSecond, now);
-    if (due > now)
-    {
-        await Task.Delay(due - now).ConfigureAwait(false);
-    }
-}
+await RampSchedule.RunAsync(bots, options.RampPerSecond, () => rampClock.Elapsed, interval => Task.Delay(interval),
+                            bot => tasks.Add(Task.Run(() => bot.RunAsync(stopActing.Token, stop.Token))), stopActing.Token).ConfigureAwait(false);
 
 await Task.WhenAll(tasks).ConfigureAwait(false);
 stopActing.Cancel();   // 봇이 모두 먼저 끝났으면(접속 실패 등) 준비 기다리기·보고를 멈춘다

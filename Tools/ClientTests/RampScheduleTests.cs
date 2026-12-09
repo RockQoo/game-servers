@@ -2,7 +2,7 @@ using StressBot;
 
 namespace ClientTests;
 
-// 봇 접속 루프(Tools/StressBot/Program.cs)를 시계를 흉내 내 돌린다. Task.Delay 는 Windows 타이머 해상도(15.625ms) 칸 끝에서 깬다.
+// 봇 접속 루프(RampSchedule.RunAsync, Program.cs 가 부르는 그 함수)를 가짜 시계로 돌린다. Task.Delay 는 Windows 타이머 해상도(15.625ms) 칸 끝에서 깬다.
 [TestClass]
 public sealed class RampScheduleTests
 {
@@ -11,22 +11,20 @@ public sealed class RampScheduleTests
     private static TimeSpan WakeOnTimerTick(TimeSpan due) =>
         TimeSpan.FromTicks((due.Ticks + TimerTick.Ticks - 1) / TimerTick.Ticks * TimerTick.Ticks);
 
-    // Program.cs 접속 루프와 같은 순서: 띄우고 → 다음 예정 시각 → 남았으면 기다린다. 봇마다 띄운 시각을 돌려준다.
+    // 기다리기는 시계를 wake(지금, 깨울 시각)로 옮기고 바로 끝난다(실제로 기다리지 않음). 봇마다 띄운 시각을 돌려준다.
     private static List<TimeSpan> Launch(double perSecond, int bots, Func<TimeSpan, TimeSpan, TimeSpan> wake)
     {
         var launched = new List<TimeSpan>();
         var now = TimeSpan.Zero;
-        var due = TimeSpan.Zero;
-        for (var index = 0; index < bots; ++index)
-        {
-            launched.Add(now);
-            due = RampSchedule.NextDue(due, perSecond, now);
-            if (due > now)
-            {
-                now = wake(now, due);
-            }
-        }
-
+        var run = RampSchedule.RunAsync(Enumerable.Range(0, bots), perSecond, () => now,
+                                        interval =>
+                                        {
+                                            now = wake(now, now + interval);
+                                            return Task.CompletedTask;
+                                        },
+                                        _ => launched.Add(now), CancellationToken.None);
+        Assert.IsTrue(run.IsCompleted);
+        run.GetAwaiter().GetResult();
         return launched;
     }
 
