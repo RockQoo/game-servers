@@ -249,9 +249,9 @@ public partial class WorldScreen
     private void OnMpNotify(Packets.Z2CMpNotify notify)
     {
         mpNotifies_++;
-        if (!mpOrder_.Accept(notify.Seq))
+        if (!mpOrder_.Accept(notify.ZoneId, notify.Seq))
         {
-            return;   // 다른 스레드 큐에서 먼저 읽고 늦게 닿은 옛 값
+            return;   // 늦게 닿은 옛 값이나 옛 존 통지
         }
 
         if (notify.MaxMp == myMaxMp_ && notify.Mp < myMp_)

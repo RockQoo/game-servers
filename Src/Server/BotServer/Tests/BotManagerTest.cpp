@@ -454,7 +454,7 @@ namespace
         ASSERT_EQ(attacks.size(), 1u);
         EXPECT_EQ(attacks[0].skill, Common::SkillId{1}) << "MP 통지 전(0)은 기본 기술";
 
-        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 20, .maxMp = 20});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 20, .maxMp = 20, .zoneId = Common::ZoneId{1}});
         Tick(5s);
         attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
         ASSERT_EQ(attacks.size(), 1u);
@@ -482,21 +482,29 @@ namespace
         appear.units.push_back(Common::UnitAppearInfo{.unitId = Common::UnitId{901}, .kind = Common::EUnitKind::Monster, .variant = 1,
                                                       .position = {102.0f, 100.0f}, .hp = 40, .maxHp = 40});
         BotTest::Deliver(*_connects[0], session, appear);
-        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 20, .maxMp = 20, .seq = 7});
-        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 0, .maxMp = 20, .seq = 6});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 20, .maxMp = 20, .seq = 7, .zoneId = Common::ZoneId{1}});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 0, .maxMp = 20, .seq = 6, .zoneId = Common::ZoneId{1}});
         (void)_tap.Take(session);
         Tick();
         auto attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
         ASSERT_EQ(attacks.size(), 1u);
         EXPECT_EQ(attacks[0].skill, Common::SkillId{2}) << "늦게 닿은 옛 값(0)을 버려 MP 20 으로 고른 기술";
 
-        BotTest::Deliver(*_connects[0], session, Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{42}, .zoneId = Common::ZoneId{1}});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{42}, .zoneId = Common::ZoneId{2}});
         BotTest::Deliver(*_connects[0], session, appear);
-        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 0, .maxMp = 20, .seq = 0});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 0, .maxMp = 20, .seq = 0, .zoneId = Common::ZoneId{2}});
         Tick(5s);
         attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
         ASSERT_EQ(attacks.size(), 1u);
         EXPECT_EQ(attacks[0].skill, Common::SkillId{1}) << "새 존의 순번 0 은 받는다(MP 0 이라 기본 기술)";
+
+        // 옛 존(1)의 큰 순번 통지가 늦게 닿아도 버리고, 새 존 다음 통지를 받는다.
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 0, .maxMp = 20, .seq = 500, .zoneId = Common::ZoneId{1}});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 20, .maxMp = 20, .seq = 1, .zoneId = Common::ZoneId{2}});
+        Tick(5s);
+        attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
+        ASSERT_EQ(attacks.size(), 1u);
+        EXPECT_EQ(attacks[0].skill, Common::SkillId{2}) << "옛 존 순번 500 이 새 존 순번 1 을 막지 않는다";
     }
 
     // 서버가 그 대상을 모르거나 이미 죽었다고 거절하면, 같은 대상 앞에 서서 거절만 받지 않고 다른 일을 한다.

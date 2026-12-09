@@ -319,8 +319,8 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
         break;
 
     case PacketId::Z2CMpNotify:
-        // 넘침을 견디게 차이로 비교한다.
-        if (Common::Z2CMpNotify notify{}; Common::FromBytes(notify, frame.payload)
+        // 옛 존 통지는 새 존 입장보다 늦게 닿을 수 있어 존 번호로 먼저 버린다. 순번은 넘침을 견디게 차이로 비교한다.
+        if (Common::Z2CMpNotify notify{}; Common::FromBytes(notify, frame.payload) && notify.zoneId == _zoneId
             && (!_mpSeq || static_cast<int32_t>(notify.seq - *_mpSeq) >= 0))
         {
             _mpSeq = notify.seq;

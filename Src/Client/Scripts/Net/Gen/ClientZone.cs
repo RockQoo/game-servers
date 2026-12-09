@@ -904,13 +904,16 @@ public static partial class Packets
     /// 내 MP. **본인에게만** 보낸다(둘레는 남의 MP 를 그리지 않는다): 입장 직후, 기술을 쓴 뒤, 자연 회복·물약·레벨 업 뒤.
     /// maxMp 0 = 이 직업은 MP 를 쓰지 않는다(classes.csv max_mp).
     /// 기술·물약(요청 처리 스레드 큐)과 자연 회복(틱)이 따로 보내 늦게 닿을 수 있어 seq 로 옛 값을 가린다.
+    /// seq 는 존의 Player 마다 0 부터 센다(되돌아온 입장은 같은 Player 라 이어서 센다). 받는 쪽은 입장 통지에서 다시 세고,
+    /// zoneId 가 마지막 입장 통지의 존과 다르면 옛 존 통지라 버린다(옛 존 큰 순번이 새 존 통지를 막지 않게).
     /// </summary>
-    /// <param name="Seq">존 서버가 이 사람의 MP·최대 MP 를 바꿀 때마다 1 올린다(존에 들어올 때 0 부터). 받는 쪽은 입장 통지 뒤 받은 가장 큰 값보다 작은 것을 버린다(넘침은 차이로 비교)</param>
-    public readonly partial record struct Z2CMpNotify(int Mp, int MaxMp, uint Seq) : IPacketData<Z2CMpNotify>
+    /// <param name="Seq">존 서버가 이 사람의 MP·최대 MP 를 바꿀 때마다 1 올린다. 받는 쪽은 입장 통지 뒤 같은 존에서 받은 가장 큰 값보다 작은 것을 버린다(넘침은 차이로 비교)</param>
+    /// <param name="ZoneId">보낸 존. 받는 쪽은 마지막 입장 통지의 존과 다르면 버린다</param>
+    public readonly partial record struct Z2CMpNotify(int Mp, int MaxMp, uint Seq, uint ZoneId) : IPacketData<Z2CMpNotify>
     {
         public const PacketId Id = PacketId.Z2CMpNotify;
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
-        public const int WireSize = 12;
+        public const int WireSize = 16;
 
         public int GetWireSize() => WireSize;
 
@@ -919,6 +922,7 @@ public static partial class Packets
             writer.WriteInt32(Mp);
             writer.WriteInt32(MaxMp);
             writer.WriteUInt32(Seq);
+            writer.WriteUInt32(ZoneId);
         }
 
         public static Z2CMpNotify Read(ref PacketReader reader)
@@ -926,7 +930,8 @@ public static partial class Packets
             var v0 = reader.ReadInt32();
             var v1 = reader.ReadInt32();
             var v2 = reader.ReadUInt32();
-            return new(v0, v1, v2);
+            var v3 = reader.ReadUInt32();
+            return new(v0, v1, v2, v3);
         }
 
         public byte[] ToBytes() => Packets.ToBytes(this);

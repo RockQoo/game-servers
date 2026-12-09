@@ -17,7 +17,7 @@ void CombatComponent::SendMp(const Zone& zone, const Unit& owner, const MpView m
     {
         return;
     }
-    const Common::Z2CMpNotify notify{.mp = mp.mp, .maxMp = mp.maxMp, .seq = mp.seq};
+    const Common::Z2CMpNotify notify{.mp = mp.mp, .maxMp = mp.maxMp, .seq = mp.seq, .zoneId = zone.GetZoneId()};
     Common::AssertDirection<Common::Z2CMpNotify, Common::EPacketDirection::Z2C>();
     zone.SendToClient(owner.GetClientSessionId(), Common::Z2CMpNotify::kPacketId, Common::ToBytes(notify));
 }

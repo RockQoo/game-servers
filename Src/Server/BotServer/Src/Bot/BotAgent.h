@@ -144,6 +144,7 @@ private:
     // 서버가 Z2CMpNotify 로 알려 준 값. 받기 전엔 0 이라 기본 기술(MP 0)만 쓴다.
     int32_t _mp{0};
     // 이번 존에서 받은 가장 큰 MP 순번(Z2CMpNotify::seq). 기술과 회복의 통지가 따로 나가 늦게 닿은 옛 값을 버린다. 입장 통지에서 비운다.
+    // _zoneId(마지막 입장 존)와 다른 존의 통지는 순번을 보지 않고 버린다.
     std::optional<uint32_t> _mpSeq;
 
     struct Unit

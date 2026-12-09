@@ -2483,6 +2483,7 @@ namespace
         EXPECT_EQ(skill.mp, 5);
         EXPECT_EQ(full.mp, 30);
         EXPECT_LT(skill.seq, full.seq) << "기술 통지가 가득 찬 회복 통지보다 늦게 닿아도 받는 쪽이 옛 값으로 알아본다";
+        EXPECT_EQ(full.zoneId, _zone->GetZoneId()) << "옛 존 통지를 받는 쪽이 존 번호로 버리게";
     }
 
     // 존 이동 표시가 서 있는 동안 본인 HP·MP 통지는 막힌다. World 가 되돌려 보내면 표시를 푼 뒤 지금 값으로 한 번 맞춘다:

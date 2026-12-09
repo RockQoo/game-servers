@@ -124,7 +124,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void Z2CMpNotify() =>
-        PacketBytes.Check(new Packets.Z2CMpNotify(-100004, 200007, 300010u), "5C79FEFF470D0300EA930400");
+        PacketBytes.Check(new Packets.Z2CMpNotify(-100004, 200007, 300010u, 400013u), "5C79FEFF470D0300EA9304008D1A0600");
 
     [TestMethod]
     public void C2ZNpcShopBuy() =>

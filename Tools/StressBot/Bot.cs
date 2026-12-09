@@ -346,7 +346,7 @@ public sealed class Bot(int index, string name, Options options)
                     break;
 
                 case PacketId.Z2CMpNotify:
-                    if (Packets.Z2CMpNotify.TryRead(packet.Body, out var mpNotify) && mpOrder_.Accept(mpNotify.Seq))
+                    if (Packets.Z2CMpNotify.TryRead(packet.Body, out var mpNotify) && mpOrder_.Accept(mpNotify.ZoneId, mpNotify.Seq))
                     {
                         mp_ = mpNotify.Mp;
                     }
@@ -406,7 +406,7 @@ public sealed class Bot(int index, string name, Options options)
 
     private void OnEnterZone(long playerId, uint zoneId)
     {
-        mpOrder_.Reset();   // 새 존은 MP 순번을 0 부터 센다
+        mpOrder_.Reset(zoneId);
         if (!Entered)
         {
             Entered = true;
