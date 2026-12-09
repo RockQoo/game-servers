@@ -86,15 +86,23 @@ var report = Task.Run(() => ReportLoop(bots, options, clock, stopActing.Token));
 var measure = Task.Run(() => MeasureLoop(bots, options, stopActing));
 
 // 한꺼번에 붙으면 로그인(DB)이 몰린다.
-foreach (var bot in bots)
+// 간격마다 Delay 하면 Windows 타이머 해상도(약 15.6ms)로 깨어나 --ramp=50 이 초당 약 32명이 된다.
+// 그래서 i 번째 봇은 "시작 + i / ramp" 시각까지만 기다리고, 늦었으면 바로 붙여 평균 속도를 맞춘다.
+var rampClock = Stopwatch.StartNew();
+for (var index = 0; index < bots.Count; ++index)
 {
     if (stopActing.IsCancellationRequested)
     {
         break;
     }
 
+    var bot = bots[index];
     tasks.Add(Task.Run(() => bot.RunAsync(stopActing.Token, stop.Token)));
-    await Task.Delay(TimeSpan.FromSeconds(1.0 / options.RampPerSecond)).ConfigureAwait(false);
+    var wait = TimeSpan.FromSeconds((index + 1) / options.RampPerSecond) - rampClock.Elapsed;
+    if (wait > TimeSpan.Zero)
+    {
+        await Task.Delay(wait).ConfigureAwait(false);
+    }
 }
 
 await Task.WhenAll(tasks).ConfigureAwait(false);

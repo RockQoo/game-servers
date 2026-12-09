@@ -1,7 +1,7 @@
 ﻿# 데모 한 번에 띄우기: 서버 6개(start-servers.ps1) → 부하 봇(새 콘솔 창) → Godot 클라이언트 창.
 #
 # 사용법(저장소 루트에서): powershell -ExecutionPolicy Bypass -File Scripts\demo.ps1
-#   -Bots 50               봇 수(기본 50). 봇은 초당 50명씩 붙고, 준비 시한은 봇 수에 맞춰 늘린다(2000명이면 40 + 60 = 100초)
+#   -Bots 50               봇 수(기본 50). 봇은 초당 50명씩 붙고(봇 600명 실측 10초에 502명), 준비 시한은 봇 수에 맞춰 늘린다(2000명이면 40 + 60 = 100초)
 #   -Minutes 15            봇이 도는 시간(분, 기본 15)
 #   -Name rockqoo          클라이언트 로그인 이름(기본 rockqoo). 없는 이름이면 직업 선택 화면이 뜬다
 #   -Configuration Debug   Debug 서버를 띄운다(기본 Release). 봇은 늘 Release 로 돈다
@@ -69,6 +69,7 @@ $seconds = $Minutes * 60
 $zoneArgs = if ($HomeZone -ne 0) { "--home-zone=$HomeZone --cross=0" } else { '--home-zone=0' }
 # 준비(전원 접속·로그인, --home-zone 이면 그 존까지 걷기)가 --prepare-timeout 안에 안 끝나면 봇이 모두 멈춘다.
 # 준비 시계는 접속 전에 시작하므로 시한 = 접속에 걸리는 시간(봇 수 / 접속 속도) + 로그인·걷기 여유 60초.
+# 봇은 i 번째를 "시작 + i / ramp" 시각에 붙이므로 타이머 해상도와 관계없이 평균 접속 속도가 ramp 다.
 $ramp = 50
 $prepareTimeout = [math]::Ceiling($Bots / $ramp) + 60
 $botCommand = "Set-Location '$root'; dotnet run -c Release --project Tools/StressBot -- --bots=$Bots --duration=$seconds --ramp=$ramp --prepare-timeout=$prepareTimeout $zoneArgs"
