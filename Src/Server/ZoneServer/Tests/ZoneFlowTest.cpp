@@ -56,6 +56,34 @@ namespace
     using TestSupport::RecordingUnitOfWork;
     using FaultPoint = ZoneUnitOfWork::EFaultPointForTest;
 
+    // ASSERT 로 일찍 돌아가도 캡처를 푼다: 켜진 채 남으면 다음 CaptureStdout 이 FATAL 로 테스트 실행 전체를 끝내 원래 실패가 묻힌다.
+    class StdoutCapture
+    {
+    public:
+        StdoutCapture() { ::testing::internal::CaptureStdout(); }
+        ~StdoutCapture()
+        {
+            if (!_taken)
+            {
+                static_cast<void>(::testing::internal::GetCapturedStdout());
+            }
+        }
+
+        StdoutCapture(const StdoutCapture&) = delete;
+        StdoutCapture& operator=(const StdoutCapture&) = delete;
+        StdoutCapture(StdoutCapture&&) = delete;
+        StdoutCapture& operator=(StdoutCapture&&) = delete;
+
+        [[nodiscard]] std::string Take()
+        {
+            _taken = true;
+            return ::testing::internal::GetCapturedStdout();
+        }
+
+    private:
+        bool _taken = false;
+    };
+
     // ZoneUnitOfWork 의 테스트 주입점은 프로세스 전역이라 테스트가 끝나면 반드시 되돌린다(레인 없이 이 스레드에서만 쓴다).
     struct FaultHookGuard
     {
@@ -531,12 +559,12 @@ namespace
                     throw std::bad_alloc();
                 }
             });
-            ::testing::internal::CaptureStdout();
+            StdoutCapture capture;
             {
                 ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
                 EXPECT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
             }
-            log = ::testing::internal::GetCapturedStdout();
+            log = capture.Take();
         }
         ASSERT_NO_FATAL_FAILURE(Drain());
 
@@ -587,13 +615,13 @@ namespace
         _timeline.clear();
 
         std::string log;
-        ::testing::internal::CaptureStdout();
+        StdoutCapture capture;
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             EXPECT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
             unitOfWork.OnCommitted([] { throw std::bad_alloc(); });
         }
-        log = ::testing::internal::GetCapturedStdout();
+        log = capture.Take();
         ASSERT_NO_FATAL_FAILURE(Drain());
 
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
@@ -609,7 +637,7 @@ namespace
         _timeline.clear();
 
         std::vector<int> calls;
-        ::testing::internal::CaptureStdout();
+        StdoutCapture capture;
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             EXPECT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
@@ -617,7 +645,7 @@ namespace
             unitOfWork.OnCommitted([] { throw std::bad_alloc(); });
             unitOfWork.OnCommitted([&calls] { calls.push_back(3); });
         }
-        static_cast<void>(::testing::internal::GetCapturedStdout());
+        (void)capture.Take();
         ASSERT_NO_FATAL_FAILURE(Drain());
 
         EXPECT_EQ(calls, (std::vector<int>{1, 3}));
@@ -1048,9 +1076,9 @@ namespace
                     throw std::bad_alloc();
                 }
             });
-            ::testing::internal::CaptureStdout();
+            StdoutCapture capture;
             EXPECT_NO_THROW(TickAt(*player, kNowUt)) << "소멸자가 잡아 로그만 남긴다";
-            log = ::testing::internal::GetCapturedStdout();
+            log = capture.Take();
         }
         ASSERT_NO_FATAL_FAILURE(Drain());
 
@@ -1587,7 +1615,7 @@ namespace
         _timeline.clear();
 
         _worldLink.Clear();
-        ::testing::internal::CaptureStdout();   // BROADCAST 레인이 없는 받침이라 비우기 요청이 경고를 남긴다
+        StdoutCapture capture;   // BROADCAST 레인이 없는 받침이라 비우기 요청이 경고를 남긴다
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{99.5f, 50.0f}}));
         ASSERT_NO_FATAL_FAILURE(runTick());
         EXPECT_FALSE(Find(1)->IsCrossingZone()) << "표시를 풀어 다시 시도할 수 있게";
@@ -1596,7 +1624,7 @@ namespace
         _worldLink.Set(_worldSession);
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{99.5f, 50.0f}}));
         ASSERT_NO_FATAL_FAILURE(runTick());
-        (void)::testing::internal::GetCapturedStdout();
+        (void)capture.Take();
         EXPECT_TRUE(Find(1)->IsCrossingZone());
         EXPECT_EQ(EventsFor(1, PacketId::Z2WZoneTransfer).size(), 1u) << "링크가 돌아온 뒤 다음 경계 넘기는 존 이동 요청을 보낸다";
     }
@@ -2613,9 +2641,9 @@ namespace
                     throw std::bad_alloc();
                 }
             });
-            ::testing::internal::CaptureStdout();
+            StdoutCapture capture;
             errorCode = Buy(1, 4, 1);
-            (void)::testing::internal::GetCapturedStdout();
+            (void)capture.Take();
         }
         EXPECT_TRUE(EventsFor(1, PacketId::Z2CTaskResult).empty()) << "태스크 결과는 못 나갔다";
         EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
@@ -2632,9 +2660,9 @@ namespace
                 throw std::bad_alloc();
             }
         });
-        ::testing::internal::CaptureStdout();
+        StdoutCapture capture;
         const auto errorCode = Buy(1, 4, 2);
-        (void)::testing::internal::GetCapturedStdout();
+        (void)capture.Take();
         EXPECT_EQ(errorCode, Code(EErrorCode::TaskWriteFailed));
         EXPECT_EQ(Gold(1), 100);
         EXPECT_EQ(Find(1)->Get<BagModel>().GetStackCount(), 0u);
@@ -2651,10 +2679,10 @@ namespace
                 throw std::bad_alloc();
             }
         });
-        ::testing::internal::CaptureStdout();
+        StdoutCapture capture;
         const auto all = Sell(fur, 5);
         const auto part = Sell(fur, 2);
-        (void)::testing::internal::GetCapturedStdout();
+        (void)capture.Take();
 
         EXPECT_EQ(all.errorCode, Code(EErrorCode::TaskWriteFailed));
         EXPECT_EQ(all.gold, 0) << "되돌렸으면 받은 골드는 0";
@@ -2681,9 +2709,9 @@ namespace
                 throw std::bad_alloc();
             }
         });
-        ::testing::internal::CaptureStdout();
+        StdoutCapture capture;
         const auto used = Use(potion);
-        (void)::testing::internal::GetCapturedStdout();
+        (void)capture.Take();
 
         EXPECT_EQ(used.errorCode, Code(EErrorCode::TaskWriteFailed));
         EXPECT_EQ(used.templateId, 0);
@@ -2710,9 +2738,9 @@ namespace
             }
         });
 
-        ::testing::internal::CaptureStdout();
+        StdoutCapture capture;
         const auto used = Use(potion);
-        (void)::testing::internal::GetCapturedStdout();
+        (void)capture.Take();
 
         ASSERT_EQ(throws, 1) << "HP 통지가 실제로 던졌다(전제)";
         EXPECT_EQ(used.errorCode, 0) << "결과 패킷이 나갔다";
@@ -2732,9 +2760,9 @@ namespace
                 throw std::bad_alloc();
             }
         });
-        ::testing::internal::CaptureStdout();
+        StdoutCapture capture;
         const auto used = Use(potion);
-        (void)::testing::internal::GetCapturedStdout();
+        (void)capture.Take();
 
         EXPECT_EQ(used.errorCode, Code(EErrorCode::TaskSendFailed));
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100);
