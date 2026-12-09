@@ -7,6 +7,7 @@
 #include "Processor/ZoneMsg.h"
 #include "Unit/GhostUnit.h"
 
+#include "Server/Common/Src/BotState.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Core/Src/Base/RUID.h"
@@ -40,8 +41,8 @@ namespace
     [[nodiscard]] bool HasKnownValues(const Common::Z2CLevelUpNotify& /*packet*/) noexcept { return true; }  // 열거 필드 없음
     [[nodiscard]] bool HasKnownValues(const Common::Z2CBotStateNotify& packet) noexcept
     {
-        return packet.botKind != Common::EBotKind::None && packet.botKind <= Common::EBotKind::Dev
-            && packet.botState <= Common::EBotState::Moving;
+        return packet.botKind != Common::EBotKind::None && Common::IsKnownBotKind(packet.botKind)
+            && Common::IsKnownBotState(packet.botState);
     }
 
     struct GhostNotifyView

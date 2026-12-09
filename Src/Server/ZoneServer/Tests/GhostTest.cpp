@@ -30,6 +30,7 @@ namespace
         std::vector<Common::Z2CAttackNotify> attacks;
         std::vector<Common::Z2CRespawnNotify> respawns;
         std::vector<Common::Z2CLevelUpNotify> levelUps;
+        std::vector<Common::Z2CBotStateNotify> botStates;
         std::vector<std::pair<UnitId, bool>> visibility;   // 받은 순서대로 (유닛, 출현이면 true)
         std::vector<PacketId> packets;                       // 받은 모든 통지의 번호(받은 순서대로)
 
@@ -134,6 +135,13 @@ namespace
                 Common::Z2CLevelUpNotify packet{};
                 ASSERT_TRUE(Common::FromBytes(packet, payload));
                 to.levelUps.push_back(packet);
+                break;
+            }
+            case PacketId::Z2CBotStateNotify:
+            {
+                Common::Z2CBotStateNotify packet{};
+                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                to.botStates.push_back(packet);
                 break;
             }
             default:
@@ -515,6 +523,69 @@ namespace
         EXPECT_EQ(Of(farWatcher).levelUps.front().level, 4);
     }
 
+    // 경계 너머 봇: 출현 정보에 봇 종류·상태가 실리고, 상태가 바뀌면 그 고스트를 보는 사람에게 알림이 간다.
+    TEST_F(GhostTest, NeighbourBotStateReachesThoseWhoSeeTheGhost)
+    {
+        constexpr int64_t kBot = 79;
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2, 고스트(칸 1)와 Near
+        const auto farWatcher = AddPlayer(2, 140.0f, 50.0f);    // 칸 3, 고스트와 Far
+        const auto state = [](const Common::EBotState botState)
+        {
+            return Common::GhostState{Common::UnitAppearInfo{UnitId{kBot}, Common::EUnitKind::Player, 0, Common::Position{90.0f, 50.0f},
+                                                             100, 100, 1, Common::EBotKind::Offline, botState}};
+        };
+        Sync({state(Common::EBotState::Hunting)});
+        Tick();
+        const auto* info = Of(nearWatcher).LastAppearOf(kBot);
+        ASSERT_NE(info, nullptr);
+        EXPECT_EQ(info->botKind, Common::EBotKind::Offline);
+        EXPECT_EQ(info->botState, Common::EBotState::Hunting);
+        Forget();
+
+        const Common::Z2CBotStateNotify notify{.unitId = UnitId{kBot}, .botKind = Common::EBotKind::Offline, .botState = Common::EBotState::Resting};
+        Sync({state(Common::EBotState::Resting)},
+             {Common::GhostEvent{UnitId{kBot}, Common::Position{90.0f, 50.0f}, true,
+                                 static_cast<uint16_t>(Common::Z2CBotStateNotify::kPacketId), Common::ToBytes(notify)}});
+        Tick();
+        for (const auto& watcher : {nearWatcher, farWatcher})
+        {
+            ASSERT_EQ(Of(watcher).botStates.size(), 1u) << "Near·Far 관찰자 모두";
+            EXPECT_EQ(Of(watcher).botStates.front().botState, Common::EBotState::Resting);
+        }
+
+        // 나중에 들어온 사람은 고스트의 지금 상태(마지막 조각 값)를 출현 정보로 받는다.
+        const auto late = AddPlayer(3, 112.0f, 52.0f);
+        Tick();
+        const auto* lateInfo = Of(late).LastAppearOf(kBot);
+        ASSERT_NE(lateInfo, nullptr);
+        EXPECT_EQ(lateInfo->botState, Common::EBotState::Resting);
+    }
+
+    // 정의 안의 마지막 값(Dev·Moving)은 넘기고, 사람(None)·정의 밖 값은 버리고 센다.
+    TEST_F(GhostTest, BotStateNoticeOutsideTheDefinedValuesIsDroppedAndCounted)
+    {
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
+        Tick();
+        Forget();
+
+        const auto event = [](const Common::EBotKind kind, const Common::EBotState botState)
+        {
+            const Common::Z2CBotStateNotify notify{.unitId = UnitId{kMonster}, .botKind = kind, .botState = botState};
+            return Common::GhostEvent{UnitId{kMonster}, Common::Position{90.0f, 50.0f}, true,
+                                      static_cast<uint16_t>(Common::Z2CBotStateNotify::kPacketId), Common::ToBytes(notify)};
+        };
+        Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)},
+             {event(Common::EBotKind::Dev, Common::EBotState::Moving),
+              event(Common::EBotKind::None, Common::EBotState::Moving),
+              event(static_cast<Common::EBotKind>(3), Common::EBotState::Moving),
+              event(Common::EBotKind::Offline, static_cast<Common::EBotState>(6))});
+        Tick();
+
+        EXPECT_EQ(Of(nearWatcher).botStates.size(), 1u);
+        EXPECT_EQ(_zone.GetUnreadableGhostNotifies(), 3u);
+    }
+
     // 받는 존은 고스트가 아닌 유닛(옆 존이 상태를 보내지 않음)을 보는 사람을 모른다.
     TEST_F(GhostTest, LevelUpOfAUnitThatIsNotAGhostReachesNoOne)
     {
@@ -674,6 +745,27 @@ namespace
         ASSERT_EQ(chunk.events.size(), 1u);
         EXPECT_EQ(chunk.events.front().innerPacketId, static_cast<uint16_t>(Common::Z2CLevelUpNotify::kPacketId));
         EXPECT_TRUE(chunk.events.front().visibleRange) << "레벨 업은 Far 까지";
+    }
+
+    TEST_F(GhostSendTest, BandBotKindStateAndStateNoticeAreCarried)
+    {
+        auto bot = TestSupport::MakePlayer(_worldLink, Core::SessionId{1}, Common::PlayerId{1}, _zone.GetZoneId(), 10.0f, 100.0f,
+                                           TestSupport::kTestClassSpec, {});
+        bot->SetBotKind(Common::EBotKind::Dev);
+        bot->SetBotState(Common::EBotState::Looting);
+        _zone.Units().AddUnit(bot);
+        Tick();
+
+        _zone.NotifyVisible(bot->GetUnitId(), Common::Z2CBotStateNotify{.unitId = bot->GetUnitId(), .botKind = Common::EBotKind::Dev,
+                                                                        .botState = Common::EBotState::Looting});
+        const auto chunks = _zone.BuildGhostSync(0);
+        ASSERT_EQ(chunks.size(), 1u);
+        ASSERT_EQ(chunks.front().units.size(), 1u);
+        EXPECT_EQ(chunks.front().units.front().unit.botKind, Common::EBotKind::Dev);
+        EXPECT_EQ(chunks.front().units.front().unit.botState, Common::EBotState::Looting);
+        ASSERT_EQ(chunks.front().events.size(), 1u);
+        EXPECT_EQ(chunks.front().events.front().innerPacketId, static_cast<uint16_t>(Common::Z2CBotStateNotify::kPacketId));
+        EXPECT_TRUE(chunks.front().events.front().visibleRange) << "봇 상태는 Far 까지";
     }
 
     TEST_F(GhostSendTest, ManyUnitsSplitIntoChunksAndOnlyTheLastIsMarked)

@@ -7,6 +7,7 @@
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
 
+#include "Server/Common/Src/BotState.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
@@ -63,7 +64,7 @@ void PlayerStreamHandler::HandleBotState(const PlayerContext& context, const Com
 {
     auto& player = context.player;
     const auto kind = player.GetBotKind();
-    if (kind == Common::EBotKind::None || packet.state == Common::EBotState::None || packet.state > Common::EBotState::Moving)
+    if (kind == Common::EBotKind::None || packet.state == Common::EBotState::None || !Common::IsKnownBotState(packet.state))
     {
         LOG.Warning(ELogCategory::Zone, "봇이 아닌 접속의 봇 상태 알림 또는 모르는 상태, 버림")
             .KV("PlayerId", player.GetPlayerId()).KV("BotKind", std::to_underlying(kind))

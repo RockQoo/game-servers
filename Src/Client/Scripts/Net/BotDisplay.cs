@@ -8,7 +8,7 @@ namespace GameClient.Net;
 public static class BotDisplay
 {
     /// <summary>오프라인 시작에 실을 수 있는 경로 지점 수(C2WOfflineStart).</summary>
-    public const int MaxWaypoints = 32;
+    public const int MaxWaypoints = Packets.C2WOfflineStart.MaxWaypoints;
 
     /// <summary>이 거리 안에 같은 지점을 또 찍으면 무시한다(키를 두 번 눌러 같은 자리가 겹치지 않게).</summary>
     public const float MinWaypointGap = 2f;

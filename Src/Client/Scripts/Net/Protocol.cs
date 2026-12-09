@@ -472,7 +472,7 @@ public static class ErrorText
         (int)ErrorCode.LoginOfflineTokenInvalid => "오프라인 봇 토큰이 틀렸거나 시간이 지났습니다",
         (int)ErrorCode.OfflineNotInZone => "존에 들어간 뒤에 오프라인 모드를 켤 수 있습니다",
         (int)ErrorCode.OfflineBotServerDown => "봇 서버가 붙어 있지 않습니다",
-        (int)ErrorCode.OfflineInvalidPath => "경로가 틀렸습니다(1~32개, 월드 안 좌표)",
+        (int)ErrorCode.OfflineInvalidPath => $"경로가 틀렸습니다(1~{Packets.C2WOfflineStart.MaxWaypoints}개, 월드 안 좌표)",
         (int)ErrorCode.OfflineInvalidSkill => "공격 기술이 틀렸습니다",
         (int)ErrorCode.OfflineAlreadyBot => "이미 봇이 조종하는 접속입니다",
         (int)ErrorCode.OfflineAlreadyStarted => "앞서 시작한 오프라인 모드를 기다리는 중입니다",
