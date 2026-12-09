@@ -2272,7 +2272,7 @@ namespace
 
     // 물약 HP 통지는 둘레 묶음이라 링크에는 결과 패킷 뒤에 나간다(MP 는 직접 보내 결과 앞). 그래서 "HP 는 결과 바로 앞"을 약속하지 않는다.
     // 관찰 훅 받침(ZoneFlowTest)은 팬아웃을 내놓은 시점에 적어 이 차이를 못 잡는다.
-    TEST_F(ZoneFlowWireTest, PotionHpNotifyReachesTheLinkAfterTheResultButBeforeAnythingElse)
+    TEST_F(ZoneFlowWireTest, PotionHpNotifyReachesTheLinkAfterTheResult)
     {
         const Common::ItemId potion{9001};
         ASSERT_NO_FATAL_FAILURE(EnterWithNeighbour(potion));
