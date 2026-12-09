@@ -81,9 +81,16 @@ $servers = foreach ($process in Get-Process $serverNames -ErrorAction SilentlyCo
 }
 
 # 이 -Root 의 실행 파일만 내린다: 이름으로 내리면 다른 worktree 에서 띄운 서버까지 내린다. 받는 쪽부터(stop-servers.ps1 과 같은 순서).
-foreach ($name in @('BotServer', 'GatewayServer', 'ZoneServer', 'WorldServer')) {
+$stopped = foreach ($name in @('BotServer', 'GatewayServer', 'ZoneServer', 'WorldServer')) {
     Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { Test-InBin $_ } |
-        ForEach-Object { Stop-Process -Id $_.Id -Force }
+        ForEach-Object { Stop-Process -Id $_.Id -Force; $_ }
+}
+# Stop-Process 는 끝나기를 기다리지 않는다. 바로 이어 도는 다음 실행이 끝나는 중인 프로세스를 시작 전 검사에서 보지 않게 기다린다.
+if ($stopped) { $stopped | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue }
+$left = @(Get-Process -Name $allNames -ErrorAction SilentlyContinue)
+if ($left) {
+    # 경로를 못 읽었거나(-Root 를 subst·junction 으로 넘김 등) 다른 경로의 서버다. 다음 실행은 시작 전 검사에서 멈춘다.
+    Write-Warning "내리지 못한 서버가 남았다($(Format-ServerList $left)). 이 -Root($binFull) 실행 파일만 내린다."
 }
 
 function Get-NewLogText([string]$name) {
