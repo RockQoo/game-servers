@@ -35,6 +35,13 @@ public sealed class RampScheduleTests
     }
 
     [TestMethod]
+    public void FirstBotLaunchesAtOnceThenOnePerInterval()
+    {
+        var launched = Launch(50, 4, (_, due) => due);
+        CollectionAssert.AreEqual(new[] { 0, 20, 40, 60 }.Select(ms => TimeSpan.FromMilliseconds(ms)).ToList(), launched);
+    }
+
+    [TestMethod]
     public void LateTimerWakeIsTakenOutOfTheNextWait()
     {
         // 20ms 에 깨워야 할 것을 31ms 에 깨웠다: 다음 봇은 40ms 예정이라 9ms 만 기다린다.
