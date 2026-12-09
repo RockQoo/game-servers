@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>맵 배치 -- 존 6개, 무리와 소품, 존 서버 3개</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav .in { max-width:1000px; margin:0 auto; padding:0 20px; display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; color:var(--muted); font:inherit; font-weight:600; padding:12px 14px;
+               cursor:pointer; border-bottom:3px solid transparent; }
+  nav button:hover { color:var(--fg); }
+  nav button.on { color:var(--fg); border-bottom-color:var(--accent); }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  section.tab { display:none; } section.tab.on { display:block; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; background:var(--bg); }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .flow { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:10px 0; }
+  @media (max-width:760px) { .flow { grid-template-columns:1fr 1fr; } }
+  .flow div { border-radius:8px; padding:8px 10px; font-size:14px; }
+  .flow b { display:block; font-size:12px; color:var(--muted); }
+  .f1 { background:var(--badbg); } .f2 { background:var(--warnbg); } .f3 { background:var(--c1); } .f4 { background:var(--goodbg); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  .num s { color:var(--muted); } .num strong { color:var(--good); font-size:18px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .b { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .k2 { fill:var(--c2); stroke:var(--line); stroke-width:1.5; }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k4 { fill:var(--c4); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .ln { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  svg .lnb { stroke:var(--bad); stroke-width:1.6; fill:none; marker-end:url(#ab); }
+  svg .lng { stroke:var(--good); stroke-width:2.4; fill:none; marker-end:url(#ag); }
+  svg .dash { stroke:var(--muted); stroke-width:1.4; fill:none; stroke-dasharray:5 4; marker-end:url(#a); }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); } svg .ta { fill:var(--accent); }
+  img.shot { width:100%; border:1px solid var(--line); border-radius:8px; }
+  .note { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<!-- 공용 화살표 머리 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+  </defs>
+</svg>
+
+<header>
+  <a class="more" href="index.html#docs">← 기록 목록</a>
+  <h1>맵 배치: 존 6개, 무리와 소품, 존 서버 3개</h1>
+  <p class="lead">2026-12-10 · 브랜치 <code>feature/zone-layout</code> · 마을 1개와 사냥터 5개, 부하 확인용 학살 숲</p>
+</header>
+
+<main>
+
+<!-- ① 무엇이 들어갔나 -->
+<section id="what">
+  <h2>① 무엇이 들어갔나</h2>
+  <p>맵을 존 4개(2×2, 한 변 200)에서 존 6개(가로 3 × 세로 2, 한 변 400)로 바꿨다. 위 줄은 고블린 목책 야영지, 마을, 오크 진영이고 아래 줄은 언데드 묘지, 학살 숲, 골렘 바위다. 마을이 입장 존이라 새 캐릭터는 마을 한가운데에 선다. 마을에는 울타리·가판대·모닥불·상자·통만 있고 몬스터는 없다.</p>
+  <p>사냥터마다 몬스터가 3~13마리씩 무리를 지어 40~64곳에 서고, 무리 한가운데에는 그 존 분위기의 소품(천막, 목책, 묘비, 바위 기둥 등)이 선다. 몬스터 종류는 존 분위기를 따르고, 새로 넣은 몬스터 9종(id 11~19)은 새 번호를 받았다. 난이도는 학살 숲 &lt; 고블린 &lt; 언데드 &lt; 오크 &lt; 골렘 순서이고, 골렘 바위 한가운데에는 보스 진흙 거인이 하나 선다.</p>
+  <p>존 서버는 프로세스 3개가 존을 2개씩 맡는다(1·2, 3·6, 4·5). 그래서 위·아래 경계와 좌·우 경계 중 일부는 같은 프로세스 안 존 이동이고, 나머지는 프로세스 사이 존 이동이다. 클라이언트는 경계선 색으로 이 차이를 보여 준다.</p>
+  <div class="nums">
+    <div class="num"><small>사냥터 몬스터(테스트 몹 제외)</small><strong>1,869마리</strong></div>
+    <div class="num"><small>무리</small><strong>232곳</strong></div>
+    <div class="num"><small>소품(props.csv)</small><strong>1,443개</strong></div>
+    <div class="num"><small>학살 숲 처치(봇 100명, 60초)</small><strong>초당 389마리</strong></div>
+  </div>
+  <table>
+    <tr><th>존</th><th>이름</th><th>프로세스</th><th>무리</th><th>몬스터</th><th>몬스터 종류</th><th>소품</th></tr>
+    <tr><td>1</td><td>마을</td><td>1</td><td>-</td><td>0</td><td>-</td><td>130</td></tr>
+    <tr><td>2</td><td>고블린 목책 야영지</td><td>1</td><td>44</td><td>307 (+ 테스트 몹 1)</td><td>고블린, 코볼트, 고블린 암살자, 고블린 마법사</td><td>265</td></tr>
+    <tr><td>3</td><td>오크 진영</td><td>2</td><td>41</td><td>305</td><td>오크 사냥꾼, 오크 브루트, 트롤 전사</td><td>285</td></tr>
+    <tr><td>4</td><td>언데드 묘지</td><td>3</td><td>42</td><td>292 (+ 테스트 몹 1)</td><td>해골 병사, 구울, 안개 유령, 망령 기사, 해골 전사</td><td>294</td></tr>
+    <tr><td>5</td><td>학살 숲</td><td>3</td><td>64</td><td>704</td><td>굶주린 쥐인간</td><td>256</td></tr>
+    <tr><td>6</td><td>골렘 바위</td><td>2</td><td>41 + 보스</td><td>261</td><td>마그마 고블린, 나무 골렘, 용암 골렘, 진흙 거인(보스)</td><td>213</td></tr>
+  </table>
+  <p class="note">존마다 몬스터 상한(<code>zones.csv</code> <code>max_monsters</code>)은 1,000이다. 더 큰 부하는 <code>zone.cfg</code> <code>spawn.scale</code>로 마리 수에 배수를 곱한다.</p>
+</section>
+
+<!-- ② 구조 그림 -->
+<section id="structure">
+  <h2>② 구조: 존 배치와 프로세스</h2>
+  <p class="one">같은 색이 같은 프로세스다. 굵은 주황 선은 프로세스 사이 경계, 파란 선은 같은 프로세스 안 경계다.</p>
+  <svg viewBox="0 0 960 420" role="img" aria-label="3x2 존 배치와 프로세스 묶음">
+    <rect class="k3" x="60" y="20" width="200" height="180"/>
+    <rect class="k3" x="260" y="20" width="200" height="180"/>
+    <rect class="k4" x="460" y="20" width="200" height="180"/>
+    <rect class="k1" x="60" y="200" width="200" height="180"/>
+    <rect class="k1" x="260" y="200" width="200" height="180"/>
+    <rect class="k4" x="460" y="200" width="200" height="180"/>
+    <line x1="260" y1="20" x2="260" y2="200" stroke="#4493f8" stroke-width="3"/>
+    <line x1="460" y1="20" x2="460" y2="200" stroke="#d29922" stroke-width="5"/>
+    <line x1="260" y1="200" x2="260" y2="380" stroke="#4493f8" stroke-width="3"/>
+    <line x1="460" y1="200" x2="460" y2="380" stroke="#d29922" stroke-width="5"/>
+    <line x1="60" y1="200" x2="460" y2="200" stroke="#d29922" stroke-width="5"/>
+    <line x1="460" y1="200" x2="660" y2="200" stroke="#4493f8" stroke-width="3"/>
+    <text x="160" y="90" font-size="16" text-anchor="middle" font-weight="700">2 고블린 목책</text>
+    <text x="160" y="114" font-size="12" text-anchor="middle" class="m">무리 44 · 307마리</text>
+    <text x="360" y="90" font-size="16" text-anchor="middle" font-weight="700">1 마을</text>
+    <text x="360" y="114" font-size="12" text-anchor="middle" class="m">입장 · 몬스터 없음</text>
+    <text x="560" y="90" font-size="16" text-anchor="middle" font-weight="700">3 오크 진영</text>
+    <text x="560" y="114" font-size="12" text-anchor="middle" class="m">무리 41 · 305마리</text>
+    <text x="160" y="270" font-size="16" text-anchor="middle" font-weight="700">4 언데드 묘지</text>
+    <text x="160" y="294" font-size="12" text-anchor="middle" class="m">무리 42 · 292마리</text>
+    <text x="360" y="270" font-size="16" text-anchor="middle" font-weight="700">5 학살 숲</text>
+    <text x="360" y="294" font-size="12" text-anchor="middle" class="m">무리 64 · 704마리 · 부하용</text>
+    <text x="560" y="270" font-size="16" text-anchor="middle" font-weight="700">6 골렘 바위</text>
+    <text x="560" y="294" font-size="12" text-anchor="middle" class="m">무리 41 + 보스 · 261마리</text>
+    <text x="360" y="405" font-size="12" text-anchor="middle" class="m">존 한 변 400 = 시야 칸 16개 · 월드 1200 × 800 · 행 0 이 위쪽</text>
+
+    <rect class="k3" x="710" y="40" width="230" height="70" rx="10"/>
+    <text x="825" y="68" font-size="14" text-anchor="middle" font-weight="700">ZoneServer 1,2</text>
+    <text x="825" y="90" font-size="11.5" text-anchor="middle" class="m">마을 + 고블린</text>
+    <rect class="k4" x="710" y="160" width="230" height="70" rx="10"/>
+    <text x="825" y="188" font-size="14" text-anchor="middle" font-weight="700">ZoneServer 3,6</text>
+    <text x="825" y="210" font-size="11.5" text-anchor="middle" class="m">오크 + 골렘</text>
+    <rect class="k1" x="710" y="280" width="230" height="70" rx="10"/>
+    <text x="825" y="308" font-size="14" text-anchor="middle" font-weight="700">ZoneServer 4,5</text>
+    <text x="825" y="330" font-size="11.5" text-anchor="middle" class="m">언데드 + 학살 숲</text>
+  </svg>
+  <p>묶음은 <code>zones.csv</code>의 <code>server</code> 열이 정한다. 실행 스크립트(<code>Scripts/zone-servers.ps1</code>의 <code>Get-ZoneServerGroups</code>)가 이 열이 같은 존끼리 묶어 <code>ZoneServer 1,2</code>처럼 띄운다. 클라이언트도 같은 열을 읽어 경계선 색과 바닥 글씨(<code>ZoneServer N</code>)를 정한다. 실제 담당은 서버 실행 인자라서, 스크립트 없이 다르게 띄우면 화면의 색과 다를 수 있다.</p>
+</section>
+
+<!-- ③ 흐름 -->
+<section id="flow">
+  <h2>③ 흐름: 데이터를 만들고 읽는 길</h2>
+  <svg viewBox="0 0 960 230" role="img" aria-label="배치 생성기에서 서버와 클라이언트까지">
+    <rect class="b" x="10" y="80" width="200" height="70" rx="10"/>
+    <text x="110" y="108" font-size="14" text-anchor="middle" font-weight="700">build-layout.mjs</text>
+    <text x="110" y="130" font-size="11.5" text-anchor="middle" class="m">존마다 고정 시드</text>
+    <path class="ln" d="M210,100 L300,50"/><path class="ln" d="M210,130 L300,180"/>
+    <rect class="k2" x="300" y="20" width="200" height="60" rx="10"/>
+    <text x="400" y="47" font-size="14" text-anchor="middle" font-weight="700">spawns.csv</text>
+    <text x="400" y="67" font-size="11.5" text-anchor="middle" class="m">무리 = 자리·반지름·마리 수</text>
+    <rect class="k2" x="300" y="150" width="200" height="60" rx="10"/>
+    <text x="400" y="177" font-size="14" text-anchor="middle" font-weight="700">props.csv</text>
+    <text x="400" y="197" font-size="11.5" text-anchor="middle" class="m">소품 = 모델·자리·각도</text>
+    <path class="ln" d="M500,50 L590,50"/><path class="ln" d="M500,180 L590,180"/>
+    <rect class="k3" x="590" y="20" width="360" height="60" rx="10"/>
+    <text x="770" y="47" font-size="14" text-anchor="middle" font-weight="700">ZoneServer: 원 위에 몬스터를 세운다</text>
+    <text x="770" y="67" font-size="11.5" text-anchor="middle" class="m">자리마다 부활·시체 시간(MonsterSpawner)</text>
+    <rect class="k4" x="590" y="150" width="360" height="60" rx="10"/>
+    <text x="770" y="177" font-size="14" text-anchor="middle" font-weight="700">클라이언트: 그 자리에 polyfork 소품</text>
+    <text x="770" y="197" font-size="11.5" text-anchor="middle" class="m">서버는 소품을 모른다(길을 막지 않는다)</text>
+  </svg>
+  <p>배치 생성기(<code>Tools/ZoneLayout/build-layout.mjs</code>)가 존마다 고정 시드로 무리 중심을 고른다. 중심끼리는 일정 거리(34~45) 넘게 떨어지고 존 가장자리에서 조금 물러난다. 무리마다 몬스터 종류와 마리 수를 정한 뒤, 같은 무리의 종류마다 <code>spawns.csv</code>에 원 한 줄(중심, 반지름, 마리 수)을 쓴다. 같은 중심을 둘레로 그 존 분위기의 소품 몇 개(야영지면 천막·장작·목책 조각)를 <code>props.csv</code>에 쓴다. 손으로 고치지 않고, 바꿀 때는 생성기를 고쳐 다시 만든다.</p>
+  <p>서버는 이전과 같이 <code>spawns.csv</code>의 원 줄마다 원 위에 고르게 몬스터를 세운다. 새로 들어간 것은 자리마다 시체 시간(<code>corpse_ms</code>)이다. 클라이언트는 <code>props.csv</code>를 읽어 존 왼쪽 아래 기준 좌표에 소품을 세우고, 세로축으로 <code>angle</code>도만큼 돌린다. 예전처럼 코드 안에서 무작위로 흩지 않는다. 월드 바깥 큰 나무만 예전 방식(고정 시드 무작위) 그대로다.</p>
+</section>
+
+<!-- ④ 핵심 코드 -->
+<section id="code">
+  <h2>④ 핵심 코드</h2>
+  <div class="card">
+    <h3>자리마다 시체 시간</h3>
+    <p>학살 숲은 쓰러진 몬스터가 바로 다음 틱에 치워지고 그 다음 틱에 새 몬스터가 선다. 다른 존은 설정의 기본 시체 시간(3초)을 그대로 쓴다. 시체 시간이 존 전체 설정 하나뿐이면 학살 숲만 짧게 할 수 없어서, 자리(Slot)에 값을 하나 더 두었다.</p>
+    <pre>// MonsterSpawner.cpp
+if (unit &amp;&amp; now - unit-&gt;Get&lt;CombatComponent&gt;()-&gt;GetDiedAt() &lt; slot.corpse.value_or(_timing.corpse))
+{
+    continue;   // 시체로 남아 있는 중
+}</pre>
+  </div>
+  <div class="card">
+    <h3>무작위 아이템과 몬스터별 확률</h3>
+    <p>예전에는 몬스터 줄의 <code>drop_item</code> 하나를 존 공통 확률 30%로 떨어뜨렸다. 이제 몬스터 줄마다 <code>drop_chance</code>(0~100)를 적고, <code>drop_pick</code>이 <code>random</code>이면 깃털·털가죽·발톱 중 하나를 고른다. 쥐인간은 <code>random</code>·100이라 처치마다 아이템이 하나 떨어진다. 골드는 원래 처치마다 떨어진다.</p>
+    <pre>// LootSpawner.cpp
+const auto item = spec.dropPick == EDropPick::Random
+    ? kRandomItems[std::uniform_int_distribution&lt;size_t&gt;(0, kRandomItems.size() - 1)(_random)]
+    : spec.dropItem;
+if (item != EItemType::None &amp;&amp; std::bernoulli_distribution(static_cast&lt;double&gt;(spec.dropChance) / 100.0)(_random))</pre>
+  </div>
+  <div class="card">
+    <h3>클라이언트 소품과 경계선</h3>
+    <p>소품은 표를 그대로 돈다. 경계선은 맞닿은 두 존의 <code>server</code> 열을 견줘 색을 고르고, 존 칸마다 오른쪽 변과 아래 변만 그린다(같은 변을 두 번 그리지 않게).</p>
+    <pre>// WorldScreen.cs
+foreach (var placement in GameData.Instance.PropTable.All)
+{
+    var prop = models.CreateProp(placement.Model);
+    prop.Position = ToWorld(ZoneLayout.MinXOf(placement.Zone) + placement.X, ZoneLayout.MinYOf(placement.Zone) + placement.Y);
+    prop.RotationDegrees = new Vector3(0, placement.Angle, 0);
+    world.AddChild(prop);
+}</pre>
+  </div>
+</section>
+
+<!-- ⑤ 설정·데이터 -->
+<section id="config">
+  <h2>⑤ 설정·데이터</h2>
+  <table>
+    <tr><th>파일·열</th><th>뜻</th></tr>
+    <tr><td><code>zones.csv</code> <code>server</code></td><td>기본 실행에서 그 존을 맡는 ZoneServer 번호. 같은 번호끼리 한 프로세스(클라이언트·스크립트만 읽는다)</td></tr>
+    <tr><td><code>zones.csv</code> <code>ground</code></td><td>바닥 색 <code>#rrggbb</code>(클라이언트만)</td></tr>
+    <tr><td><code>spawns.csv</code> <code>corpse_ms</code></td><td>그 자리만의 시체 시간. 비우면 <code>zone.cfg</code> 기본. 자리(x·y)를 적은 줄에만 쓴다</td></tr>
+    <tr><td><code>monsters.csv</code> <code>drop_pick</code>, <code>drop_chance</code></td><td><code>item</code>(기본, <code>drop_item</code> 하나) 또는 <code>random</code>(이때 <code>drop_item</code>은 <code>None</code>), 아이템이 떨어질 확률(기본 30)</td></tr>
+    <tr><td><code>props.csv</code></td><td><code>id,zone,model,x,y,angle</code>. 모델 파일이 없거나 자리가 존 한 변 밖이면 클라이언트가 뜨지 않는다</td></tr>
+    <tr><td><code>bot.cfg</code> <code>dev_bots.path</code></td><td>비우면 개발 봇은 월드 전체에서 무작위 지점을 고른다(마을에는 몬스터가 없어서)</td></tr>
+    <tr><td>StressBot <code>--home-zone=N</code></td><td>wander 모드에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다. 학살 숲 부하는 <code>--home-zone=5</code></td></tr>
+  </table>
+  <p class="note">배치 다시 만들기: <code>node Tools/ZoneLayout/build-layout.mjs</code>(spawns.csv·props.csv 를 덮어쓴다). 새 소품 모델은 <code>Tools/Polyfork/models.json</code>의 <code>props</code>에 넣고 <code>node Tools/Polyfork/build-models.mjs</code>.</p>
+</section>
+
+<!-- ⑥ 학살 숲 측정 -->
+<section id="stress">
+  <h2>⑥ 학살 숲에서 잰 것</h2>
+  <p>봇 100명이 학살 숲 안을 돌며 쥐인간을 잡았다. 60초 동안 봇들은 쥐인간 23,346마리를 잡았다. 1초에 389마리꼴이다. 처치마다 골드와 아이템이 처치자 가방에 바로 들어갔고, 65초 전체에서 골드 지급은 24,002번, 아이템 지급은 24,003번이었다. 아이템은 깃털 8,032개, 털가죽 7,982개, 발톱 7,989개로 셋이 고르게 나왔다.</p>
+  <p>지급 하나하나가 작업 단위가 되어 World를 거쳐 DB에 쓰였다. World의 DB 스레드 큐는 같은 60초 동안 작업 72,351개를 받았다. 끝난 뒤 DB 합계(골드 48,006, 아이템 종류별 개수)는 봇이 받은 결과와 같았다. 이번 실행에서 서버 6개 로그에 WARN·ERROR 줄은 없었다.</p>
+  <p>10초마다 남는 존 5 처치 수는 5,962, 4,719, 1,729, 5,332, 5,156이었다. 세 번째 구간이 낮은 것은 봇들이 반사 처치(15초 켜짐, 30초 쿨다운)를 거의 같은 때 켜서, 쿨다운이 겹친 동안에는 기본 공격으로만 잡았기 때문이다.</p>
+  <p class="note">조건: 한 PC, Release 서버 6개(<code>start-servers.ps1 -DevBots 20</code>, 개발 봇 20명은 월드 전체를 돌았다), StressBot <code>--bots=100 --duration=60 --home-zone=5 --cross=0</code>(기사 50·마법사 50), <code>loot.kill_grant = all</code>, 측정 2026-12-10 00:39:02 ~ 00:40:02. 처치 수는 봇 집계, DB 작업 수는 World 로그 <code>레인 분포 Producer : Db</code>의 누적 차이, DB 합계는 <code>Tools/StressBot/check-db.ps1</code>.</p>
+</section>
+
+<!-- ⑦ 접어 두기 -->
+<section id="more">
+  <h2>⑦ 접어 두기</h2>
+  <details>
+    <summary>정한 것</summary>
+    <ul>
+      <li>마을이 존 1인 이유: World는 플레이어를 가장 작은 존 번호의 한가운데에 넣는다(<code>ZoneRegistry::FindEntryPoint</code>). 이 규칙을 바꾸지 않고 마을에 1번을 줬다.</li>
+      <li>쓰러진 플레이어는 지금처럼 그 자리에서 일어난다. 마을로 돌려보내는 부활은 넣지 않았다.</li>
+      <li>테스트 몹(몬스터 10)은 마을을 비우려고 존 2와 존 4 사이 경계 양쪽으로 옮겼다. 경계 너머 전투 확인은 그 자리에서 한다.</li>
+      <li>예전 존 1의 몰이 자리(월드 (40,360) 둘레 24마리)는 없앴다. 학살 숲이 그 역할을 맡는다.</li>
+      <li>트롤 보스(몬스터 9)는 표에 남기고 아무 데도 세우지 않는다. 오크 진영에는 새 트롤 전사(14)가 선다.</li>
+      <li>무작위 드롭은 아이템 열거형에 "무작위"를 넣지 않고 몬스터 줄의 새 열(<code>drop_pick</code>)로 정했다. 아이템 종류는 가방·DB·패킷이 같이 쓰는 값이라 실제 아이템이 아닌 값을 섞지 않았다.</li>
+      <li>몬스터마다 남기던 "몬스터 고정 배치" 로그(존마다 수백 줄)는 존마다 개수 한 줄로 바꿨다.</li>
+      <li>소품 각도는 서버 좌표에서 반시계 방향 도이고, Godot의 세로축 회전과 같다.</li>
+      <li>오프라인 데모(<code>--offline-demo</code>)의 경로는 마을과 왼쪽 사냥터의 경계에 걸친 네모다. 마을 안만 돌면 봇이 사냥할 몬스터가 없다. 지켜보는 클라이언트는 그 경계 가운데로 걸어가 선다.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>시험 목록</summary>
+    <ul>
+      <li>ZoneTests: 시체·부활 0 인 자리가 다음 두 틱에 바뀜, <code>drop_pick</code>·<code>drop_chance</code> 열과 오류 문구, 확률 0 이면 아이템 없음, 무작위 드롭은 늘 세 종류 중 하나, <code>corpse_ms</code> 읽기와 잘못 쓴 줄, 배포 데이터(입장 존에는 스폰 없음, 나머지는 상한 안), 6개 존·19종 스냅샷.</li>
+      <li>ClientTests: 6개 존·<code>server</code> 열·19종 스냅샷, 소품이 존마다 있고 존 안이며 마을에 가판대·울타리가 있음, 존 밖 소품은 로드 오류, 프로세스 묶음·격자 칸 찾기·바닥 색.</li>
+      <li>BotServerTests: 무작위 경로 범위가 모든 존을 감쌈.</li>
+    </ul>
+  </details>
+</section>
+</main>
+</body>
+</html>

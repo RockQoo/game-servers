@@ -123,22 +123,24 @@
     <text x="830" y="118" font-size="11.5" text-anchor="middle" class="m">I/O 2 · LB 2 · Basic 8 · Tick 존당 1</text>
     <text x="830" y="134" font-size="11.5" text-anchor="middle" class="m">UnitTick 4 · Broadcast 4 · Timer 1</text>
     <rect class="k3" x="710" y="170" width="240" height="105" rx="10"/>
-    <text x="830" y="196" font-size="15" text-anchor="middle" font-weight="700">ZoneServer 3,4</text>
-    <text x="830" y="218" font-size="12" text-anchor="middle">같은 프로그램, 다른 존</text>
+    <text x="830" y="196" font-size="15" text-anchor="middle" font-weight="700">ZoneServer 3,6 · 4,5</text>
+    <text x="830" y="218" font-size="12" text-anchor="middle">같은 프로그램, 다른 존(프로세스 두 개)</text>
     <text x="830" y="248" font-size="11.5" text-anchor="middle" class="m">채널을 늘리면 채널마다 프로세스 하나</text>
   </svg>
 
   <div class="pair">
     <div class="card">
-      <h3>맵 = 2×2 존</h3>
-      <svg viewBox="0 0 420 300" role="img" aria-label="2x2 존 배치">
-        <rect class="k3" x="40" y="20" width="160" height="120"/><text x="120" y="78" font-size="20" text-anchor="middle" font-weight="700">존 1</text>
-        <rect class="k3" x="200" y="20" width="160" height="120"/><text x="280" y="78" font-size="20" text-anchor="middle" font-weight="700">존 2</text>
-        <rect class="k4" x="40" y="140" width="160" height="120"/><text x="120" y="198" font-size="20" text-anchor="middle" font-weight="700">존 3</text>
-        <rect class="k4" x="200" y="140" width="160" height="120"/><text x="280" y="198" font-size="20" text-anchor="middle" font-weight="700">존 4</text>
-        <text x="120" y="102" font-size="12" text-anchor="middle" class="m">프로세스 A</text><text x="280" y="102" font-size="12" text-anchor="middle" class="m">프로세스 A</text>
-        <text x="120" y="222" font-size="12" text-anchor="middle" class="m">프로세스 B</text><text x="280" y="222" font-size="12" text-anchor="middle" class="m">프로세스 B</text>
-        <text x="200" y="285" font-size="12" text-anchor="middle" class="m">한 변 200 · 경계는 재접속 없이 넘어감</text>
+      <h3>맵 = 3×2 존</h3>
+      <svg viewBox="0 0 420 300" role="img" aria-label="3x2 존 배치">
+        <rect class="k3" x="30" y="20" width="120" height="120"/><text x="90" y="72" font-size="14" text-anchor="middle" font-weight="700">2 고블린</text>
+        <rect class="k3" x="150" y="20" width="120" height="120"/><text x="210" y="72" font-size="14" text-anchor="middle" font-weight="700">1 마을</text>
+        <rect class="k4" x="270" y="20" width="120" height="120"/><text x="330" y="72" font-size="14" text-anchor="middle" font-weight="700">3 오크</text>
+        <rect class="k1" x="30" y="140" width="120" height="120"/><text x="90" y="192" font-size="14" text-anchor="middle" font-weight="700">4 언데드</text>
+        <rect class="k1" x="150" y="140" width="120" height="120"/><text x="210" y="192" font-size="14" text-anchor="middle" font-weight="700">5 학살 숲</text>
+        <rect class="k4" x="270" y="140" width="120" height="120"/><text x="330" y="192" font-size="14" text-anchor="middle" font-weight="700">6 골렘</text>
+        <text x="90" y="96" font-size="12" text-anchor="middle" class="m">프로세스 1</text><text x="210" y="96" font-size="12" text-anchor="middle" class="m">프로세스 1</text><text x="330" y="96" font-size="12" text-anchor="middle" class="m">프로세스 2</text>
+        <text x="90" y="216" font-size="12" text-anchor="middle" class="m">프로세스 3</text><text x="210" y="216" font-size="12" text-anchor="middle" class="m">프로세스 3</text><text x="330" y="216" font-size="12" text-anchor="middle" class="m">프로세스 2</text>
+        <text x="210" y="285" font-size="12" text-anchor="middle" class="m">한 변 400 · 경계는 재접속 없이 넘어감</text>
       </svg>
     </div>
     <div class="card">
@@ -504,7 +506,7 @@ const auto hp = owner.Get&lt;CombatComponent&gt;()-&gt;GetHpView();   // 잠금 
     <tr><td>이동</td><td>요청을 검사해서 기록하고, 틱(50ms마다 도는 갱신)에서 위치를 확정해 주변 사람에게 알린다. 너무 빠르거나 이상한 이동이면 그 사람에게만 돌아갈 좌표를 보낸다</td><td><code>C2ZMove</code> → <code>Z2CMoveNotify</code>, <code>Z2CMoveCorrect</code></td></tr>
     <tr><td>존 이동</td><td>존이 World에 넘기고 World가 새 존에 넣는다. 클라이언트는 다시 접속하지 않고 새 존 번호만 받는다</td><td><code>Z2WZoneTransfer</code> → <code>W2ZEnterZone</code> + <code>W2ZLeaveZone</code></td></tr>
     <tr><td>경계 너머 보이기</td><td>존 경계에서 50 안의 유닛을 World를 거쳐 옆 존에 복사본(고스트)으로 보낸다</td><td><code>Z2WGhostSync</code> → <code>W2ZGhostSync</code></td></tr>
-    <tr><td>전투 · 몬스터</td><td>직업마다 기술 1~4개(한 대상·원·부채꼴·직선, 시전·투사체, 반사 처치), 몬스터 9종(행동 트리, 보스 광역), 경험치·레벨 업</td><td><code>C2ZAttack</code> → <code>Z2CAttackNotify</code>, <code>Z2CSkillNotify</code>, <code>Z2CLevelUpNotify</code></td></tr>
+    <tr><td>전투 · 몬스터</td><td>직업마다 기술 1~4개(한 대상·원·부채꼴·직선, 시전·투사체, 반사 처치), 몬스터 19종(행동 트리, 보스 광역), 경험치·레벨 업</td><td><code>C2ZAttack</code> → <code>Z2CAttackNotify</code>, <code>Z2CSkillNotify</code>, <code>Z2CLevelUpNotify</code></td></tr>
     <tr><td>룻 · 가방</td><td>몬스터가 골드·아이템을 떨어뜨린다. 두 명이 동시에 주우려 해도 한 명만 성공한다. 잡자마자 바로 넣어 주는 기능도 줍기와 같은 코드를 쓴다</td><td><code>C2ZPickup</code> → <code>Z2CTaskResult</code></td></tr>
     <tr><td>우편 · 구매</td><td>존이 메모리를 먼저 바꾸고 변경 기록(UnitOfWork)을 World로 보낸다. 구매는 우편 넣기와 골드 빼기를 DB 트랜잭션 하나로 쓰고, 골드가 모자라면 거꾸로 되돌린다</td><td><code>C2ZMailAdd</code>·<code>Del</code>·<code>Buy</code> → <code>Z2CTaskResult</code></td></tr>
     <tr><td>채팅</td><td>같은 존 전원</td><td><code>C2ZChat</code> → <code>Z2CChatNotify</code></td></tr>
@@ -967,6 +969,7 @@ const size_t fixedBytes = BytesWithoutMails(packet)
     <tr><td>12-08</td><td><a href="thread-tuning.html">스레드 조정</a></td><td>빈 Zone CPU 74 → 3.4%</td></tr>
     <tr><td>12-08</td><td><a href="client-bundle.html">ClientBundle</a></td><td>World·Gateway CPU 절반 이하</td></tr>
     <tr><td>12-09</td><td><a href="offline-mode.html">오프라인 모드</a></td><td>접속을 끊으면 서버 봇(BotServer)이 캐릭터를 대신 조종, 개발 봇과 봇 행동 트리 패널</td></tr>
+    <tr><td>12-10</td><td><a href="zone-layout.html">맵 배치</a></td><td>존 6개(3×2, 한 변 400), 무리 배치와 소품, 존 서버 3개, 부하용 학살 숲</td></tr>
   </table>
 </section>
 </main>

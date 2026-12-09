@@ -11,8 +11,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Src/Server/` | Core(정적 라이브러리), Common(공유 계약), Gateway/World/Zone 서버, 솔루션 `Server.slnx` |
 | `Src/Server/Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `Src/Server/Config/` | 서버 설정(빌드 후 실행 파일 옆 `config/`로 복사) |
-| `Shared/Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`·`levels.csv`). 서버(빌드가 `.out/bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
-| `Scripts/` | 서버 5개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김, `demo-offline.ps1` = 오프라인 모드), 부하 측정 결과 모으기(`perf.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
+| `Shared/Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`·`levels.csv`·`props.csv`). `spawns.csv`·`props.csv`는 `Tools/ZoneLayout/build-layout.mjs`가 만든다(손으로 고치지 않는다). 서버(빌드가 `.out/bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
+| `Scripts/` | 서버 6개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`, Zone 묶음은 `zone-servers.ps1`이 `zones.csv` `server` 열로 정함), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김, `demo-offline.ps1` = 오프라인 모드), 부하 측정 결과 모으기(`perf.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
 | `Src/Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`PacketFrame.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Src/Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
@@ -151,7 +151,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `EnqueueIncoming` → 그 틱 `Resolve`가 사거리 재검사 없이 깎는다(대상 없음·존 이동 중·이미 쓰러짐은 버림, 원격 공격자는 "이미 죽었나"를 건너뛰어 서로 동시에 죽을 수 있다).
   결과 통지는 평소 고스트 이벤트로 돌아간다. `Z2CAttackNotify` 뒤에 판정에 쓴 두 위치(`attackerAt`·`targetAt`)가 붙는다. 집계는 10초마다 `경계 타격` 로그
   (Sent·DroppedAtSource·Applied·DroppedAtTarget). 테스트 몹은 `monsters.csv`의 `dummy`(서 있기만, `CombatComponent` immortal = HP가 바닥나면 다시 참),
-  `spawns.csv`의 x·y 줄(존 왼쪽 아래 기준, count 1)로 존 1·2 경계 양쪽에 선다. 클라이언트: F4 전투 표시(`CombatOverlay`), P PvP, 확인용 `--fight`(제자리 자동 공격)·`--pvp`.
+  `spawns.csv`의 x·y 줄(존 왼쪽 아래 기준, count 1)로 존 2·4 경계 양쪽에 선다(마을에는 몬스터를 두지 않는다). 클라이언트: F4 전투 표시(`CombatOverlay`), P PvP, 확인용 `--fight`(제자리 자동 공격)·`--pvp`.
   몬스터가 경계 너머 플레이어를 때리는 방향(보스 광역 포함)은 아직 없다. 플레이어 범위 기술은 경계 너머 몬스터 고스트마다 같은 Outgoing 길이다.
 - **직업**(2026-12-06, `Docs/classes.html`): 기사·마법사, 수치는 `Shared/Data/classes.csv`(서버 `Data/ClassTable` → `ClassSpec`, 클라이언트·StressBot `Net/ClassTable.cs`), id·key는 `Common::ECharacterClass`와 같아야 한다.
   없는 이름 + 직업 없는 `C2WLogin`은 계정을 만들지 않고 `LoginClassRequired`(307) → 클라이언트 직업 선택 화면이 직업을 실어 다시 보낸다. `players.class_id`(기존 계정 기사, `players.sql` 맨 앞 `COL_LENGTH` 마이그레이션) → `usp_players_load` ④ → `W2ZEnterZone::characterClass` → 플레이어 `variant`. 직업마다 기술 1~4개(키 1·2·3·4, 첫 번째가 기본 공격, 다른 기술은 `UnknownSkill`).
@@ -180,15 +180,15 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   **잠금을 겹쳐 잡는 순서 규칙은 일부러 정하지 않았다** -- 부하 테스트에서 데드락이 나면 덤프로 찾아
   고치고 그때 규칙을 정한다(2026-12-03 사용자 결정).
   몬스터는 `Monster`(RUID unitId, 칸만 채움) + `MonsterAiComponent`(행동 트리, `IMonsterWorld`만 앎 → 가짜 세계로 테스트). 존마다
-  `Shared/Data/spawns.csv`(존마다 종류·마리 수, 존 하나 합계는 `zones.csv` `max_monsters`까지 -- `zone.cfg` `spawn.scale`이 1보다 크면 마리 수에 배수를 곱하고 상한은 보지 않는다, `BuildZoneSpawnList`)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 200 = 시야 칸 8개, F3 시야 격자 표시). x·y를 적은 줄은 정해진 자리다:
-  count 1이면 그 점에 한 마리(radius를 적으면 로드 오류), count 2 이상이면 `radius`(필수) 원 위에 고르게(몰이 스폰), `respawn_ms`는 그 자리들만의 부활 시간(비우면 기본 5초, 격자 줄에 적으면 로드 오류). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
+  `Shared/Data/spawns.csv`(존마다 종류·마리 수, 존 하나 합계는 `zones.csv` `max_monsters`까지 -- `zone.cfg` `spawn.scale`이 1보다 크면 마리 수에 배수를 곱하고 상한은 보지 않는다, `BuildZoneSpawnList`)대로 종류를 번갈아 섞어 존 전체에 격자로 흩어 세운다(존 한 변 400 = 시야 칸 16개, F3 시야 격자 표시). x·y를 적은 줄은 정해진 자리다(지금 배치는 전부 이것, 맵 배치는 `Docs/zone-layout.html`):
+  count 1이면 그 점에 한 마리(radius를 적으면 로드 오류), count 2 이상이면 `radius`(필수) 원 위에 고르게(몰이 스폰), `respawn_ms`·`corpse_ms`는 그 자리들만의 부활·시체 시간(비우면 기본 5초·3초, 격자 줄에 적으면 로드 오류). 몬스터 서버를 따로 두지 않고 Zone TICK에서 돈다.
   **데이터 테이블은 전역 GameData 하나, Load → PostLoad 두 단계다**(2026-12-05 사용자 결정, CSV를 읽는 곳은 모두 이 모양):
   서버 `Data/GameData::Load(dir)`, 클라이언트·StressBot `GameData.Load(dir)`(C# `GameClient.Net.GameData`)를 화면·네트워크보다
   먼저 부른다. **Load** = 표마다 형식·범위·같은 표 안의 겹침(+ `OnLoaded`), 다 읽은 뒤 열의 `ref` 검사(spawns의 존·몬스터, classes의 기술), **PostLoad** = 표 사이 특수 검사와 2차 가공(보스 광역 기술,
   직업 기술 수치, 존별 스폰 순서 `ZoneSpawnList`), 클라이언트는 그 뒤 `Verify`(모델 파일). 읽는 코드는 위 "CodeGen 3단계". 틀리면 파일:줄과 함께 종료 코드 1로 뜨지 않고 전역은 그대로다.
   쓰는 쪽은 **`GetGameData().Get<행 타입>(id)`**(클라이언트 `GameData.Instance.Get<T>(id)`) -- 읽기 전용 const 행, 없으면 nullptr.
   행 타입 하나 = 표 하나(`using Key = ...`), 없는 표는 컴파일 오류. 서버 GameData는 `static unique_ptr<const GameData>`, 서버 스레드 전에 읽어 잠금 없이 읽는다.
-  존 배치는 `Shared/Data/zones.csv`(id·column·row·size, 행 0이 위쪽, 빈 칸 없는 격자, 한 변은 시야 칸 25의 배수) → 서버 `Data/ZoneTable`,
+  존 배치는 `Shared/Data/zones.csv`(id·column·row·size·max_monsters, 클라이언트·스크립트만 읽는 server(기본 실행 묶음)·ground(바닥 색), 행 0이 위쪽, 빈 칸 없는 격자, 한 변은 시야 칸 25의 배수) → 서버 `Data/ZoneTable`,
   클라이언트 `Net/ZoneTable.cs`(좌표 셈은 `ZoneLayout`, 전역 GameData 의 존 표). 실행 인자 담당 존("1,2")도 zones.csv에 있어야 한다. **표를 늘리면 `Shared/Schema/game-data.yml`에 표 하나 → `Scripts/codegen.ps1` → 특수 검사·파생 값이 있을 때만 훅 파일(C++ `Data/<표 클래스>.cpp` + vcxproj 한 줄 + `Data/PostLoad.cpp` 한 줄, C# partial)**. 행만으로 되면 사람 코드 없이 `Get<행>(key)`.
   종류는 `Shared/Data/monsters.csv` 한 줄 = `MonsterSpec` 하나(id = `Common::MonsterTemplateId`, 수치·공격·드롭). `Data/MonsterTable`이 기동 때 읽고(틀린 값은
   `Core::CsvFile`이 파일·줄 번호와 함께 던져 기동을 멈춘다) 전역 GameData가 프로세스 끝까지 들고 있다(`MonsterSpawner`가 행 주소를 든다). id는 출현 통지의
@@ -198,10 +198,10 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   상태 없는 트리를 같은 방식 몬스터가 같이 씀, 상태는 컴포넌트에)이고 뼈대(죽음 → 대상·줄 → 싸움 → 쉴 때)는 같고 싸움·쉴 때 가지만 다르다.
   보스 광역 공격은 `monsters.csv`의 `area_skill`(skills.csv 자기 둘레 원, boss 필수)이고 `IsSkillReady`로 쿨다운을 먼저 본 뒤 `RequestSkill`(시전 중엔 서서 기다림). pack의 동료 부르기는 남의 AI 칸을 틱 안에서 잠그면
   교착하므로 `Zone::RequestAssist`로 모았다가 `Resolve` 뒤 `ApplyAssists`에서 한 스레드로 넣는다.
-  `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초 → `RemoveUnit` → 5초 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
+  `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초(자리의 `corpse_ms`가 있으면 그 값) → `RemoveUnit` → 5초(`respawn_ms`) 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
   클라이언트 모델(`Src/Client/Assets/Models/*.glb`)은 polyfork 저폴리 모델(메시 CC BY 4.0, 출처 `LICENSE.md`)에 클립(CC0)을 넣은 것이다.
   `node Tools/Polyfork/build-models.mjs`가 `models.json`(이름 → polyfork id, idle·walk·attack·hit·die → polyfork 클립)대로 받아 만든다(손으로 고치지 않는다).
-  바닥의 나무도 polyfork 소품(`models.json`의 `props`, 클립 없음, 실제 크기 그대로 `ModelLibrary.CreateProp`)이다. 도구는 끝에 참조하지 않는 데이터를 뺀다(`compact`).
+  바닥의 소품도 polyfork 소품(`models.json`의 `props`, 클립 없음, 실제 크기 그대로 `ModelLibrary.CreateProp`)이고 자리는 `props.csv`(클라이언트만, `Net/PropTable.cs`가 모델 파일·존 안인지 본다), 월드 바깥 큰 나무만 고정 시드 무작위다. 도구는 끝에 참조하지 않는 데이터를 뺀다(`compact`).
   카메라는 두 가지다(2026-12-05): 시야 격자(F3)를 켜면 5x5가 다 보이게 멀어지고 발밑 고리·이름표가 커진다, 끄면 가까이(캐릭터·전투). 시작은 켠 채, `--no-aoi`로 끈 채 시작.
   `ModelLibrary`가 장면째 복제하고(+Z 앞인 모델을 +X 앞으로 돌림, 정점 색 켬) `CharacterView`가 튼다.
 - **Player 모델 칸과 콘텐츠 파일**(2026-12-06 사용자 결정): Player 는 콘텐츠를 모른다. 모델은 Unit 컴포넌트와 같은 모양의 고정 칸
@@ -215,7 +215,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   틱은 **한 틱에 작업 단위 하나**(할 일이 없으면 열지 않음, 지금 틱이 있는 콘텐츠는 우편뿐). **콘텐츠 추가 = 콘텐츠 파일 + `PlayerContents.cpp`의 해당 함수에 한 줄씩**
   (모델이 있으면 `EPlayerModel` 한 줄 + 모델에 `kSlot` 한 줄 + 모델 목록 `static_assert(CoversEachPlayerModelSlotOnce<...>())`(`PlayerContents.cpp`, 칸이 겹치거나 빠지면 컴파일 오류) 한 줄, 테스트 도우미 `Tests/TestPlayer.h`의 `MakePlayer`·`CountEmptyModels` 한 줄씩). 콘텐츠 파일은 모델과 1:1 이 아니어도 되고 비슷한 것끼리 묶어도 된다.
 - **룻과 가방**(2026-12-03): 몬스터가 죽으면(`CombatResolver::Resolve`) `Zone/LootSpawner`(TICK)가 그 자리에 골드 룻 하나와
-  확률(30%)로 아이템 룻 하나를 `Loot` 유닛(`EUnitKind::Loot`, 칸 `LootComponent`, variant 0 = 골드 / 그 밖 = `EItemType`)으로
+  몬스터 줄의 확률(`monsters.csv` `drop_chance`, 기본 30)로 아이템 룻 하나(`drop_pick` = item 이면 `drop_item`, random 이면 깃털·털가죽·발톱 중 하나)를 `Loot` 유닛(`EUnitKind::Loot`, 칸 `LootComponent`, variant 0 = 골드 / 그 밖 = `EItemType`)으로
   떨어뜨리고 30초 뒤 치운다. 줍기는 `C2ZPickup` → `PlayerLoot`(BASIC): 거리(`kPickupRange`) → 룻 칸 쓰기 잠금 안에서
   `IsTaken` 확인 → 지갑(골드) 또는 가방(아이템)에 넣기 → 성공했을 때만 `MarkTaken` + `RemoveUnit`. 시간 초과도 같은 잠금으로
   표시하므로 한 명만 이긴다. 가방은 `Player/BagModel`(BASIC 전용, 잠금 없음, 칸 `kMaxBagSlots`, 묶음 `zone.cfg` `bag.max_stack`): **itemId(RUID)는
@@ -223,7 +223,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `usp_items_upsert`(`Src/Server/Sql/items.sql`), 로그인 적재 `usp_players_load`의 ③ 집합, 입장 패킷 `W2ZEnterZone::items`.
   결과는 `Z2CTaskResult`로 클라이언트에 가고, 클라이언트는 태스크를 그대로 적용해 골드·가방을 표시한다.
 - **사냥터 몰이**(2026-12-06, `Docs/farming.html`): 두 직업 키 4 = 반사 처치(skills.csv `self` 모양 + `effect`·`duration_ms` 열, 15초 켜짐/30초 쿨다운). 켜져 있으면 이 존(Local) 몬스터 타격은 0으로 막고 때린 몬스터가 죽는다(PvP·경계 너머 Incoming 제외, 켜짐은 `Z2CSkillNotify` EffectStart).
-  처치 즉시 지급(`zone.cfg` `loot.kill_grant` = all 기본·reflect·off): 룻은 그대로 떨어지고 TICK이 `EZoneMsg::KillLoot`로 처치자 BASIC에 넘겨 줍기와 같은 `PlayerLoot::TakeLoot`로 룻 하나마다 작업 단위 하나(요청 번호 0, 뒤 룻 예외가 앞 룻을 되돌리지 않게), 가방이 차면 바닥에 남는다. 처치자가 다른 존이거나 모은 뒤 나갔다 다시 들어왔으면(메시지의 처치자 객체와 다름) 바닥. 쓰러진 사람은 반사하지 않는다(생존·반사를 `GetReflectView` 한 잠금으로). classes.csv 첫 칸(기본 공격)에 self 기술은 로드 오류. 사냥터는 `spawns.csv` `radius`·`respawn_ms` 줄(존 1 월드 (40,360) 둘레 24마리, 1초 부활).
+  처치 즉시 지급(`zone.cfg` `loot.kill_grant` = all 기본·reflect·off): 룻은 그대로 떨어지고 TICK이 `EZoneMsg::KillLoot`로 처치자 BASIC에 넘겨 줍기와 같은 `PlayerLoot::TakeLoot`로 룻 하나마다 작업 단위 하나(요청 번호 0, 뒤 룻 예외가 앞 룻을 되돌리지 않게), 가방이 차면 바닥에 남는다. 처치자가 다른 존이거나 모은 뒤 나갔다 다시 들어왔으면(메시지의 처치자 객체와 다름) 바닥. 쓰러진 사람은 반사하지 않는다(생존·반사를 `GetReflectView` 한 잠금으로). classes.csv 첫 칸(기본 공격)에 self 기술은 로드 오류. 몰이 사냥터는 학살 숲(존 5, 쥐인간 704마리, 부활·시체 0, 처치마다 골드 + 무작위 아이템, 2026-12-10 맵 재구성 뒤. 그 전의 존 1 (40,360) 자리는 없앴다). StressBot 은 `--home-zone=5`로 그 안을 돈다.
 - **설정으로 뺀 상한**(2026-12-06): 하드코딩 상수였던 값은 설정·데이터가 원본이다. Zone `zone.cfg`: `move.max_step`(이동 한 번 거리)·`mail.max_count`·`mail.duration_min_sec`/`duration_max_sec`·`bag.max_stack`(묶음 개수)·`spawn.scale`(몬스터 배수). 상한 묶음은 `App/ZoneDef.h` `ZoneLimits`(기본값은 여기에만, 옮기기 전 상수와 같다 -- `CodeGenSnapshotTest`)이고 `ZoneConfig::limits` → `Zone::SetLimits` → 핸들러가 `context.zone.GetLimits()`에서 꺼내 모델 함수에 인자로 준다(`MailModel::AddMail(info, maxCount, uow)`·`BagModel::AddItem(type, count, maxStack, uow)`). World `world.cfg`: `db.max_attempts`(DbProcessor 생성자)·`login.max_name_bytes`/`max_name_chars`/`max_password_bytes`(`App/WorldConfig.h` `LoginLimits` → LoginProcessor 생성자, 글자 수는 DB 컬럼 NVARCHAR(32) 때문에 32가 상한). 존마다 몬스터 상한은 `zones.csv` `max_monsters`(서버만). 우편 제목·본문 바이트는 `info.yml` MailInfo 의 문자열 `max`(→ `Common::MailInfo::kMaxTitleBytes`·`kMaxBodyBytes`, C# `Packets.MailInfo.MaxTitleBytes`). 설정 정수는 `ConfigFile::GetInt64(키, 기본, 최소, 최대)`로 읽는다(범위 밖은 기동 멈춤).
 - **경험치·레벨**(2026-12-06, `Docs/levels.html`): 수치는 `Shared/Data/levels.csv`(레벨마다 exp_to_next·hp_pct·attack_pct, 직업 공통 백분율, 마지막 줄만 exp_to_next 0 = 최대, 서버 `Data/LevelTable`·클라이언트·봇 `Net/LevelTable.cs`), 몬스터 경험치는 `monsters.csv` `exp`. 처치 즉시 지급과 같은 `EZoneMsg::KillLoot`에 `exp`를 실어(룻 설정과 무관, Local 처치자만) 처치자 BASIC이 객체 확인 뒤 `PlayerLevel::GrantKillExp`로 룻보다 먼저 작업 단위 하나(`LevelUpdate` 0x0401) → World `LevelCache` → `usp_players_level_update`.
   `LevelModel`은 BASIC 전용(잠금 없음), 둘레에 보이는 레벨·최대 HP는 전투 칸 사본(`PlayerLevel::ApplyLevelStats` → `CombatComponent::ApplyLevel` 한 줄). 레벨 업: 살아 있으면 새 최대 HP로 가득, 쓰러져 있으면 0 그대로, 최대 레벨은 exp 0에서 멈춤, 공격 백분율은 플레이어 기술 피해에만. 패킷: `W2CLogin`·`W2ZEnterZone`·`Z2CPlayerSnapshot`에 `LevelInfo`, `UnitAppearInfo` 끝 `level`(당시 27바이트, 지금은 봇 종류·상태가 붙어 29바이트), `Z2CLevelUpNotify`(1015, NotifyVisible).
@@ -277,10 +277,10 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - **오프라인 모드·BotServer·개발 봇**(2026-12-09, `Docs/offline-mode.html`): 유저가 경로(F5, 1~32개)를 찍고 F6 으로 `C2WOfflineStart`(경로 + 공격 기술)를 보내면 World 가 검사 뒤 1회용 토큰(`BotToken`, OS 난수 128비트 `Core::SecureRandom64`, `offline.ticket_ttl_ms` 30초, 쓰지 않은 토큰이 있으면 다시 시작은 705 `OfflineAlreadyStarted`)을 만들어 BotServer 링크(`ports.bot` 9300)로만 `W2BOfflineStart` 를 보내고, 유저 클라이언트는 수락을 받으면 접속을 닫는다.
   - BotServer(`Src/Server/BotServer`, C++ 새 실행 파일, 설정 `bot.cfg`): 틱 스레드 하나(50ms)에서 `BotManager::Tick`, 봇 하나 = `BotAgent`(Gateway 접속 하나, 받은 것은 상자에 쌓고 틱이 비운다, 접속은 `Core::Service::Connect`). 판단은 `BotBrain` 행동 트리(`Core/Src/Ai/BehaviorTree.h`, 몬스터 AI 와 같은 틀): 죽음 → 쉬기 → 줍기 → 사냥 → 이동, 가지 순서 = `EBotState` 값 순서(`Shared/Schema/bot.yml`). 데이터는 ZoneServer `GameData` 를 include 하지 않고 `Shared/Data/*.csv` 를 `Core::CsvFile` 로 직접 읽는다(`Data/BotGameData`, 서버끼리 include 금지). World 링크는 끊기면 1초마다 다시 붙는다(Core 서버 연결은 맺은 뒤 끊기면 다시 잇지 않음). World 는 살아 있는 BotServer 링크가 있으면 9300 의 새 연결을 Warning 후 닫는다(먼저 온 쪽을 지킴, `BotRegistry::TryTakeLink`, 2026-12-09 2차 리뷰 C1-01, 링크 인증은 없고 루프백 bind 가 전제). 틱은 타이머 콜백에서 바로 돈다(타이머는 박자만이라는 규칙의 예외, `BotApp::OnTick` 주석).
   - 오프라인 봇: `C2WOfflineLogin{playerId, 토큰}` 으로 들어온다. World 는 받을 때 `PeekTicket` 으로 보기만 하고 `OnPlayerLoaded` 의 인증 확정 직전에 `TryConsumeTicket`(306 으로 돌아간 시도가 같은 토큰으로 다시 오게). 토큰 없는 로그인이 인증을 확정하면 그 playerId 의 남은 토큰을 지운다(유저가 봇보다 먼저 오면 봇이 유저를 밀어내지 않게). 시작 지시를 보내지 못하면(`Session::SendPacket` false) 토큰을 지우고 701. 306 이면 0.5초 뒤 다시, 그 밖의 거절·끊김이면 그만두고 다시 붙지 않는다. 유저가 다시 로그인하면 같은 계정 규칙으로 봇이 밀려난다. `offline.max_bots`(200)를 넘으면 BotServer 가 Warning 후 버린다(World 는 모른다). 같은 playerId 의 시작이 다시 오면 BotServer 는 앞 봇을 정리하고 새 봇을 연다(한 사람 한 자리, 2026-12-09 리뷰 C1-03).
-  - 개발 봇(`dev_bots.*`, 기본 0 = 끔, `start-servers.ps1 -DevBots N`): 계정 `prefix_1`~`prefix_N`, 일반 `C2WLogin`(307 이면 직업을 실어 다시, 306 이면 다시), 끊기면 `reconnect_ms` 뒤 다시 붙고 로그인 중인 수는 `max_logging_in` 까지. **World 는 BotServer 링크가 `B2WDevBotRegister{이름, 확인 값}` 으로 알린 이름이고, 같은 접속이 로그인 앞에 `C2WDevBotProof`(2005)로 그 값을 보였을 때만 Dev 로 표시한다**(`BotRegistry::IsDevBot`, 링크가 끊기면 잊는다, 2026-12-09 리뷰 C1-01) -- 사람이 그 이름 계정으로 로그인해도 값을 모르니 Dev 가 아니다. 값은 BotServer 가 계정마다 OS 난수로 만든다. 그 이름 계정이 남의 것이면(301) 그 자리는 Error 후 다시 붙지 않는다. 이름 알림과 로그인은 다른 길이라, 이름 뒤에 `B2WDevBotRegisterDone` 을 보내고 World 의 답 `W2BDevBotRegistered` 를 받은 뒤에 붙는다(시간을 기다리는 것은 순서를 보장하지 않는다, 2026-12-09 4차 리뷰 C1-02). `connect_interval_ms` 는 개발 봇 접속 사이 간격일 뿐이다.
+  - 개발 봇(`dev_bots.*`, 기본 0 = 끔, `start-servers.ps1 -DevBots N`): 계정 `prefix_1`~`prefix_N`, 일반 `C2WLogin`(307 이면 직업을 실어 다시, 306 이면 다시), 끊기면 `reconnect_ms` 뒤 다시 붙고 로그인 중인 수는 `max_logging_in` 까지. 경로(`path`)를 비우면 월드 전체(`BotGameData::WorldBox`)에서 무작위 지점을 고른다(입장 존 = 마을에는 몬스터가 없다). **World 는 BotServer 링크가 `B2WDevBotRegister{이름, 확인 값}` 으로 알린 이름이고, 같은 접속이 로그인 앞에 `C2WDevBotProof`(2005)로 그 값을 보였을 때만 Dev 로 표시한다**(`BotRegistry::IsDevBot`, 링크가 끊기면 잊는다, 2026-12-09 리뷰 C1-01) -- 사람이 그 이름 계정으로 로그인해도 값을 모르니 Dev 가 아니다. 값은 BotServer 가 계정마다 OS 난수로 만든다. 그 이름 계정이 남의 것이면(301) 그 자리는 Error 후 다시 붙지 않는다. 이름 알림과 로그인은 다른 길이라, 이름 뒤에 `B2WDevBotRegisterDone` 을 보내고 World 의 답 `W2BDevBotRegistered` 를 받은 뒤에 붙는다(시간을 기다리는 것은 순서를 보장하지 않는다, 2026-12-09 4차 리뷰 C1-02). `connect_interval_ms` 는 개발 봇 접속 사이 간격일 뿐이다.
   - 봇 종류(`EBotKind` None/Offline/Dev)는 World 가 로그인 끝에 정해 `W2ZEnterZone` 에 싣는다. Zone 은 봇 종류가 None 인 접속의 `C2ZBotState` 를 Warning 후 버리고, 바뀔 때만 `Z2CBotStateNotify` 를 NotifyVisible(고스트 포함, `GhostNotifies`)로 보낸다. `UnitAppearInfo` 끝에 봇 종류·상태(29바이트).
   - 클라이언트: 머리 위 "[오프라인] ○○ 중"/"[봇] ○○ 중"(`Net/BotDisplay.cs`), F7 봇 행동 트리 패널(고른 봇, 없으면 가장 가까운 봇, 봇이 없으면 숨김, 서버는 상태 번호만 보낸다), 클릭으로 봇 고르기. 확인용 인자 `--offline-demo`(네 지점을 찍고 오프라인 시작)·`--bot-panel`(패널 켠 채 시작).
-  - 데모: `Scripts/demo-offline.ps1 [-DevBots N] [-Headless] [-Seconds 60]` -- 서버 5개 + Client1(지켜보기, `--bot-panel`) + Client2(`--offline-demo`). 헤드리스면 `.out/demo-offline/<이름>.log` 의 `[client] 요약` 줄(`botStateNotifies`·`offlineBotsSeen`·`devBotsSeen`·`botPanel`)로 본다. 서버는 남긴다(`stop-servers.ps1`).
+  - 데모: `Scripts/demo-offline.ps1 [-DevBots N] [-Headless] [-Seconds 60]` -- 서버 6개 + Client1(지켜보기, `--bot-panel`, 마을과 왼쪽 존 경계 가운데로 `--goto`) + Client2(`--offline-demo`, 그 경계에 걸친 네 지점). 헤드리스면 `.out/demo-offline/<이름>.log` 의 `[client] 요약` 줄(`botStateNotifies`·`offlineBotsSeen`·`devBotsSeen`·`botPanel`)로 본다. 서버는 남긴다(`stop-servers.ps1`).
   - 봇 종류·상태 값의 범위 판정은 `Common/Src/BotState.h`(`IsKnownBotKind`·`IsKnownBotState`) 하나다. 클라이언트 경로 상한은 생성 상수 `Packets.C2WOfflineStart.MaxWaypoints`.
   - 테스트: WorldTests `WorldOfflineTest`·`WorldDevBotTest`, ZoneTests `ZoneFlowBotStateTest`·`GhostTest`(봇 상태), `BotServerTests`(행동 트리·개발 봇 재접속·이름 규칙·동시 로그인 상한·오프라인 봇 로그인), ClientTests `BotDisplayTests`.
   - 다음 단계: 상점·물약·창고(행동 트리에 가지 추가), World 가 BotServer 의 남은 자리를 알기.

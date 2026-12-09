@@ -39,12 +39,13 @@ MMORPG 서버를 프로세스 세 종류(Gateway / World / Zone)로 단순화하
 
 ![Gateway → World → Zone 구조](Docs/img/architecture.svg)
 
-Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니다. 존 경계를 넘는 이동은 **재접속 없이** 넘어갑니다.
+맵은 3×2 존(한 변 400)이고, Zone 프로세스 세 개가 존을 둘씩 맡습니다. 존 경계를 넘는 이동은 **재접속 없이** 넘어갑니다.
+마을(존 1)이 입장 존이고 몬스터가 없습니다. 나머지 다섯은 사냥터이고, 학살 숲(존 5)은 부하 확인용입니다([맵 배치](https://RockQoo.github.io/game-servers/Docs/zone-layout.html)).
 
 ```
- y:[200,400)   존 1   존 2      ← ZoneServer.exe 1,2  (가로 이동 = 같은 프로세스 안)
- y:[0,200)     존 3   존 4      ← ZoneServer.exe 3,4  (세로 이동 = 프로세스를 넘는 핸드오프)
-               x:[0,200)  x:[200,400)
+ y:[400,800)   2 고블린 목책   1 마을       3 오크 진영     ZoneServer.exe 1,2 / 3,6 / 4,5
+ y:[0,400)     4 언데드 묘지   5 학살 숲    6 골렘 바위     (묶음 = zones.csv server 열)
+               x:[0,400)       x:[400,800)  x:[800,1200)
 ```
 
 ## 핵심 기술
@@ -134,7 +135,7 @@ powershell -ExecutionPolicy Bypass -File Src\Server\Sql\setup-db.ps1
 
 관리자 접속은 기본이 Windows 인증입니다. sa로 붙으려면 `-SaPassword <비밀번호>`, 다른 서버면 `-Server <주소>`를 줍니다.
 
-**2. 서버 실행** — 서버 5개가 각자 콘솔 창으로 뜹니다(World → Zone 1,2 → Zone 3,4 → Gateway → BotServer 순, 기본 배치 `ZoneServer.exe 1,2` / `ZoneServer.exe 3,4`). 채널을 늘리려면 `-Channels N`, 개발 봇을 띄우려면 `-DevBots N`.
+**2. 서버 실행** — 서버 6개가 각자 콘솔 창으로 뜹니다(World → Zone 1,2 → Zone 3,6 → Zone 4,5 → Gateway → BotServer 순, 묶음은 `Shared/Data/zones.csv`의 `server` 열). 채널을 늘리려면 `-Channels N`, 개발 봇을 띄우려면 `-DevBots N`.
 
 ```bat
 powershell -ExecutionPolicy Bypass -File Scripts\start-servers.ps1
@@ -161,6 +162,7 @@ godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20
 `Tools/StressBot`은 수백 연결로 이동·전투·룻 줍기를 하는 부하 봇입니다. 자기 이동 확인이 3초 넘게 안 오면 `STALL`로 세고,
 끝에 받은 골드·아이템 합을 `check-db.ps1`의 DB 합과 비교합니다. 측정 모드(`--mode=gather|handoff|login`)와
 `Scripts/perf.ps1`은 [부하 측정 지표](https://RockQoo.github.io/game-servers/Docs/perf-metrics.html)에 정리했습니다.
+봇은 몬스터가 없는 마을에서 시작하므로, 사냥 부하는 `--home-zone=5`(학살 숲 안을 돈다)로 겁니다.
 
 ```bat
 dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300
