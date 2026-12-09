@@ -552,9 +552,14 @@ namespace
         EXPECT_NE(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting) << "새 존의 내 HP 를 받기 전엔 쉬기를 정하지 않는다";
 
         BotTest::Deliver(*_connects[0], session,
-                         Common::Z2CHpNotify{.unitId = Common::UnitId{42}, .hp = 150, .maxHp = 150, .zoneId = Common::ZoneId{2}});
+                         Common::Z2CHpNotify{.unitId = Common::UnitId{42}, .hp = 30, .maxHp = 150, .zoneId = Common::ZoneId{1}});
         Tick();
-        EXPECT_NE(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting) << "새 존 HP 150 은 가득이라 쉬지 않는다";
+        EXPECT_NE(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting) << "늦게 닿은 옛 존 HP 로는 쉬지 않는다";
+
+        BotTest::Deliver(*_connects[0], session,
+                         Common::Z2CHpNotify{.unitId = Common::UnitId{42}, .hp = 30, .maxHp = 150, .zoneId = Common::ZoneId{2}});
+        Tick();
+        EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting) << "새 존 HP 를 받으면 쉬기가 다시 산다";
     }
 
     // 서버가 그 대상을 모르거나 이미 죽었다고 거절하면, 같은 대상 앞에 서서 거절만 받지 않고 다른 일을 한다.
