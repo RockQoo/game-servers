@@ -23,13 +23,13 @@ MMORPG 서버를 프로세스 세 종류(Gateway / World / Zone)로 단순화하
 | [서버 구조](https://RockQoo.github.io/game-servers/Docs/#arch) | 프로세스 역할, 존 배치와 존 이동, 로그인 흐름, 변경이 DB에 닿는 길, 채널, KeepAlive, Core 모듈 |
 | [스레드 구조](https://RockQoo.github.io/game-servers/Docs/#thread) | ownerId → 레인, Zone·World 레인, IOCP 세션 어피니티와 송신 묶기, 존 틱 단계, WorkerPool, 칸별 잠금, 종료 순서 |
 | [패킷](https://RockQoo.github.io/game-servers/Docs/#packet) | 프레임, 서버 사이 봉투, Gateway 별 묶음, yml → C++·C# 코드 생성 |
-| [핵심 기능](https://RockQoo.github.io/game-servers/Docs/#feature) | 기능 표, 시야 Near/Far, 고스트(경계 너머 보이기), 전투 두 단계, 이동 검증, UnitOfWork, 두 단계 퇴장 |
+| [핵심 기능](https://RockQoo.github.io/game-servers/Docs/#feature) | 기능 표, 시야 Near/Far, 고스트(경계 너머 보이기), 전투 두 단계, 이동 검증, UnitOfWork, 두 단계 퇴장, [NPC 상점·물약·MP](https://RockQoo.github.io/game-servers/Docs/npc-shop.html) |
 | [문제 해결](https://RockQoo.github.io/game-servers/Docs/#fix) | 성능 5건(예: 빈 Zone CPU 74% → 3.4%, World CPU 41% → 19%), 버그·동시성 10건 |
 
 | | |
 |---|---|
 | **언어 / 빌드** | C++23(`/std:c++23preview`), MSVC v145, x64 전용, `.vcxproj` |
-| **규모** | C++ 소스 276개(생성 코드 포함) + 테스트 54개. 정적 라이브러리 2(Core, Common) + 서버 실행 파일 3 + 테스트 실행 파일 13 |
+| **규모** | C++ 소스 280개(생성 코드 포함) + 테스트 55개. 정적 라이브러리 2(Core, Common) + 서버 실행 파일 3 + 테스트 실행 파일 13 |
 | **외부 의존성** | 서버 없음. 네트워크는 IOCP 직접 구현, DB는 SQL Server(ODBC). 테스트만 gtest(vcpkg) |
 | **함께 넣은 것** | DB 스키마·저장 프로시저(`Src/Server/Sql/`), 서버 확인용 Godot 클라이언트(`Src/Client/`), 부하 봇(`Tools/StressBot/`), 서버·클라이언트 공용 정의 코드 생성기(`Shared/Schema/` → `Tools/CodeGen/`) |
 
@@ -99,7 +99,7 @@ MMORPG 서버를 프로세스 세 종류(Gateway / World / Zone)로 단순화하
 | `Src/Server/Config` | 서버 설정(스레드 수, 포트, 틱 주기, 시야, 고스트 등) |
 | `Src/Client` | 서버 확인용 Godot 4.7(.NET) 클라이언트 |
 | `Shared/Schema` | 서버(C++)·클라이언트·봇(C#)이 같이 쓰는 패킷·enum·상수·데이터 테이블 선언 원본 yml |
-| `Shared/Data` | 데이터 테이블 csv(존·몬스터·스폰·직업·기술·레벨). 서버와 클라이언트·봇이 같은 파일을 읽음 |
+| `Shared/Data` | 데이터 테이블 csv(존·몬스터·스폰·직업·기술·레벨·아이템·NPC·상점 품목). 서버와 클라이언트·봇이 같은 파일을 읽음 |
 | `Scripts` | 서버 실행·종료, 부하 측정(`perf.ps1`), 코드 생성(`codegen.ps1`), QA(`qa.ps1`), 잠금 모양 검사(`check-locks.mjs`) |
 | `Tools/StressBot` · `Tools/CodeGen` · `Tools/ClientTests` | 부하 봇 · yml → C++·C# 생성기 · 클라이언트 공용 코드 테스트 |
 | `Docs` | 문서 사이트 원본(HTML). [웹에서 보기](https://RockQoo.github.io/game-servers/Docs/) |
@@ -152,7 +152,7 @@ powershell -ExecutionPolicy Bypass -File Scripts\start-servers.ps1
 ## 테스트 클라이언트와 부하 봇
 
 `Src/Client/`는 서버가 실제로 도는지 눈으로 확인하는 **검증 도구**입니다(Godot 4.7 .NET, C#).
-WASD 이동, 1·2·3·4 직업 기술, I 가방, M 우편, Enter 채팅, F2 자동 순회, F3 시야 격자, F4 전투 표시, P PvP,
+WASD 이동, 1·2·3·4 직업 기술, 5 HP 물약, 6 MP 물약, 상점 주인 클릭 = 상점 창(사기·팔기), I 가방(물약 칸 클릭 = 먹기), M 우편, Enter 채팅, F2 자동 순회, F3 시야 격자, F4 전투 표시, P PvP,
 F5 오프라인 경로 지점(Shift+F5 지우기), F6 오프라인 시작, F7 봇 행동 트리 패널.
 
 ```bat

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NPC 상점과 물약, MP</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav .in { max-width:1000px; margin:0 auto; padding:0 20px; display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; color:var(--muted); font:inherit; font-weight:600; padding:12px 14px;
+               cursor:pointer; border-bottom:3px solid transparent; }
+  nav button:hover { color:var(--fg); }
+  nav button.on { color:var(--fg); border-bottom-color:var(--accent); }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  section.tab { display:none; } section.tab.on { display:block; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; background:var(--bg); }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .flow { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:10px 0; }
+  @media (max-width:760px) { .flow { grid-template-columns:1fr 1fr; } }
+  .flow div { border-radius:8px; padding:8px 10px; font-size:14px; }
+  .flow b { display:block; font-size:12px; color:var(--muted); }
+  .f1 { background:var(--badbg); } .f2 { background:var(--warnbg); } .f3 { background:var(--c1); } .f4 { background:var(--goodbg); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  .num s { color:var(--muted); } .num strong { color:var(--good); font-size:18px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .b { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .k2 { fill:var(--c2); stroke:var(--line); stroke-width:1.5; }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k4 { fill:var(--c4); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .ln { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  svg .lnb { stroke:var(--bad); stroke-width:1.6; fill:none; marker-end:url(#ab); }
+  svg .lng { stroke:var(--good); stroke-width:2.4; fill:none; marker-end:url(#ag); }
+  svg .dash { stroke:var(--muted); stroke-width:1.4; fill:none; stroke-dasharray:5 4; marker-end:url(#a); }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); } svg .ta { fill:var(--accent); }
+  img.shot { width:100%; border:1px solid var(--line); border-radius:8px; }
+  .note { color:var(--muted); font-size:13px; }
+  /* 접어 두기 안의 옛 기록용 */
+  .vflow { display:flex; flex-direction:column; align-items:stretch; max-width:640px; margin:8px 0; }
+  .box { border:1px solid var(--line); background:var(--card); border-radius:6px; padding:6px 10px; font-size:13px; }
+  .box b { display:block; font-size:12px; color:var(--muted); font-weight:600; }
+  .box.ok { background:var(--goodbg); border-color:var(--good); }
+  .box.hot { background:var(--badbg); border-color:var(--bad); }
+  .arrow { text-align:center; color:var(--muted); font-size:12px; line-height:1.2; padding:3px 0; }
+  .arrow::before { content:"▼"; display:block; font-size:11px; }
+  .decision { border:1px solid var(--line); border-radius:8px; padding:4px 16px 12px; margin:12px 0; }
+  .decision h3 { margin-top:12px; }
+  .answer { background:var(--card); border-left:4px solid var(--accent); border-radius:6px; padding:12px 16px; }
+  td.good { color:var(--good); font-weight:600; }
+  details > div.old { padding:4px 0 8px; }
+</style>
+
+</head>
+<body>
+<!-- 공용 화살표 머리 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e5534b"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2ea043"/></marker>
+  </defs>
+</svg>
+
+<header>
+  <a class="more" href="index.html#feature">← 기록 목록</a>
+  <h1>NPC 상점과 물약, MP</h1>
+  <p class="lead">2026-12-10 · 마을 상점 주인과 물약, 기술 MP · 코드 인용은 지금 HEAD 기준</p>
+</header>
+<main>
+<!-- ① 무엇이 들어갔나 -->
+<section id="what">
+  <h2>① 무엇이 들어갔나</h2>
+  <p>마을(존 1) 가판대 옆에 상점 주인 한 명이 서 있고, 마을 사람 다섯 명이 둘레를 걷거나 서 있다. 상점 주인을 누르면 캐릭터가 걸어가서 상점 창을 연다. 상점 창의 사기 탭에서는 HP 물약과 MP 물약을 사고, 팔기 탭에서는 가방에 든 재료와 물약을 판다.</p>
+  <p>물약은 가방 창에서 물약 칸을 누르거나 단축키(5 = HP 물약, 6 = MP 물약)로 먹는다. 기사와 마법사에게 MP가 생겼다. 기본 공격은 MP를 쓰지 않고, 다른 기술은 2~3을 쓴다. MP가 모자라면 서버가 기술을 거절하고, 쿨다운은 쓰지 않는다. HP와 MP는 3초마다 조금씩 저절로 찬다.</p>
+  <p>골드와 가방의 변화는 우편 구매·룻 줍기와 같은 작업 단위(UnitOfWork) 태스크로 World와 DB에 간다. 묶음을 다 팔거나 다 먹으면 묶음이 지워지는데, 이것을 위해 태스크 종류(ItemDel)를 하나 더했다.</p>
+</section>
+
+<!-- ② 구조 그림 -->
+<section id="structure">
+  <h2>② 구조: 사기 한 번이 어디로 가나</h2>
+  <p class="one">상점 품목과 값은 서버와 클라이언트가 같은 csv에서 읽는다. 클라이언트는 상점 창을 그릴 때 서버에 묻지 않는다. 서버는 사기 요청마다 거리, 품목, 골드, 가방 자리를 다시 본다.</p>
+  <svg viewBox="0 0 960 300" role="img" aria-label="클라이언트 상점 창에서 Zone BASIC, World, DB로 가는 사기 요청 구조">
+    <rect class="k1" x="10" y="30" width="200" height="120" rx="10"/>
+    <text x="110" y="56" font-size="13.5" text-anchor="middle" font-weight="700">클라이언트 상점 창</text>
+    <text x="110" y="80" font-size="12" text-anchor="middle">품목·값은 csv 에서</text>
+    <text x="110" y="100" font-size="12" text-anchor="middle">개수는 골드로 미리 거름</text>
+    <text x="110" y="124" font-size="11" text-anchor="middle" class="m">C2ZNpcShopBuy</text>
+    <path class="ln" d="M210,90 L258,90"/>
+    <rect class="good" x="260" y="20" width="290" height="160" rx="10"/>
+    <text x="405" y="46" font-size="13.5" text-anchor="middle" font-weight="700">Zone 의 그 사람 BASIC</text>
+    <text x="405" y="70" font-size="12" text-anchor="middle">같은 존·거리 8 안·파는 품목·개수 1~99</text>
+    <text x="405" y="92" font-size="12" text-anchor="middle">가방에 넣기 → 골드 깎기</text>
+    <text x="405" y="114" font-size="12" text-anchor="middle">하나라도 틀리면 둘 다 되돌림</text>
+    <text x="405" y="140" font-size="11" text-anchor="middle" class="m">작업 단위 하나</text>
+    <text x="405" y="160" font-size="11" text-anchor="middle" class="m">ItemAdd 또는 ItemCount + CurrencyUpdate</text>
+    <path class="ln" d="M550,70 L608,70"/>
+    <rect class="k2" x="610" y="30" width="190" height="80" rx="10"/>
+    <text x="705" y="56" font-size="13.5" text-anchor="middle" font-weight="700">World</text>
+    <text x="705" y="78" font-size="12" text-anchor="middle">캐시의 이전 값 확인</text>
+    <text x="705" y="98" font-size="11" text-anchor="middle" class="m">ItemCache · CurrencyCache</text>
+    <path class="ln" d="M800,70 L838,70"/>
+    <rect class="b" x="840" y="30" width="110" height="80" rx="10"/>
+    <text x="895" y="56" font-size="13.5" text-anchor="middle" font-weight="700">DB</text>
+    <text x="895" y="78" font-size="11.5" text-anchor="middle">items · currencies</text>
+    <text x="895" y="98" font-size="11" text-anchor="middle" class="m">트랜잭션 하나</text>
+    <path class="ln" d="M550,150 L608,200"/>
+    <rect class="k3" x="610" y="160" width="340" height="110" rx="10"/>
+    <text x="780" y="186" font-size="13.5" text-anchor="middle" font-weight="700">산 사람에게 (이 순서)</text>
+    <text x="780" y="210" font-size="12" text-anchor="middle">1. Z2CTaskResult: 바뀐 골드·묶음</text>
+    <text x="780" y="232" font-size="12" text-anchor="middle">2. Z2CNpcShopBuyResult: 오류 코드</text>
+    <text x="780" y="254" font-size="11" text-anchor="middle" class="m">결과를 받을 때 가방은 이미 바뀌어 있다</text>
+    <rect class="b" x="10" y="200" width="540" height="80" rx="10"/>
+    <text x="280" y="226" font-size="12.5" text-anchor="middle" font-weight="700">NPC 는 서버 유닛이 아니다</text>
+    <text x="280" y="248" font-size="11.5" text-anchor="middle">서버는 npcs.csv 의 자리로 거리만 잰다. 시야·틱·출현 통지를 타지 않는다</text>
+    <text x="280" y="268" font-size="11" text-anchor="middle" class="m">마을 사람이 걷는 모습은 화면마다 같은 씨앗으로 그린다(Shop.WanderPoint)</text>
+  </svg>
+</section>
+
+<!-- ③ 흐름 -->
+<section id="flow">
+  <h2>③ 흐름</h2>
+  <h3>사기</h3>
+  <div class="flow">
+    <div class="f3"><b>① 클라이언트</b>상점 주인을 누르면 거리 7 안까지 걸어가 창을 연다. 멀어지면 창을 닫는다</div>
+    <div class="f2"><b>② 검사</b>존 이동 중, 개수 1~99, 상점 NPC가 이 존에 있는가, 거리 8 안인가, 그 NPC가 파는 품목인가</div>
+    <div class="f3"><b>③ 작업 단위</b>가방에 먼저 넣고(자리·묶음 상한) 골드를 깎는다. 골드가 모자라면 넣은 묶음을 되돌린다</div>
+    <div class="f4"><b>④ 커밋 뒤</b>태스크 결과와 사기 결과를 차례로 보낸다. 실패면 결과 패킷만 오류 코드와 함께 간다</div>
+  </div>
+  <h3>팔기와 먹기</h3>
+  <table>
+    <tr><th>요청</th><th>서버가 보는 것</th><th>바뀌는 것</th></tr>
+    <tr><td>팔기 <code>C2ZNpcShopSell{itemId, count}</code></td><td>내 묶음인가, 개수가 1 이상이고 가진 수 이하인가, 상점이 사는 아이템인가(<code>sell_price</code> 0이면 <code>ItemNotSellable</code>). 패킷에 NPC가 없어서 거리는 보지 않는다</td><td>묶음 개수가 줄거나(ItemCount) 묶음이 지워지고(ItemDel), 골드가 는다(CurrencyUpdate)</td></tr>
+    <tr><td>먹기 <code>C2ZItemUse{itemId}</code></td><td>내 묶음인가, 물약인가(<code>ItemNotUsable</code>), 쓰러져 있지 않은가(<code>ItemUserDead</code>)</td><td>물약 하나가 줄고, 커밋 뒤 HP는 <code>Z2CHpNotify</code>(둘레 Near, 본인 포함), MP는 <code>Z2CMpNotify</code>(본인만)로 알린다</td></tr>
+  </table>
+  <p class="note">먹기의 HP·MP 회복은 태스크가 아니라 전투 칸의 값이다. 쓰러져 있으면 회복을 거절하고(<code>TryHeal</code>이 빈 값), 그때 줄인 물약은 작업 단위가 되돌린다. HP·MP는 DB에 저장하지 않으므로(존을 옮기면 다시 찬다) 레벨 업의 최대 HP처럼 커밋 직전 실패에도 되돌리지 않는다.</p>
+  <h3>MP</h3>
+  <table>
+    <tr><th>때</th><th>MP</th></tr>
+    <tr><td>입장·존 이동</td><td>가득 찬 채 시작하고, 입장 스냅샷 뒤에 <code>Z2CMpNotify</code>를 보낸다(HP와 같다)</td></tr>
+    <tr><td>기술 시작</td><td>쿨다운을 본 다음 MP를 본다. 모자라면 <code>Z2CAttackRejected</code> NotEnoughMp(8)이고 쿨다운은 쓰지 않는다. 충분하면 깎고 <code>Z2CMpNotify</code></td></tr>
+    <tr><td>자연 회복</td><td><code>zone.cfg</code> <code>regen.interval_ms</code>(3000)마다 직업의 <code>hp_regen</code>·<code>mp_regen</code>만큼. 쓰러져 있으면 멈춘다. 바뀐 쪽만 알린다</td></tr>
+    <tr><td>레벨 업</td><td>최대 MP = 직업 <code>max_mp</code> x 레벨 <code>mp_pct</code> / 100. 살아 있으면 HP와 같이 가득 찬다</td></tr>
+    <tr><td>부활</td><td>HP와 같이 가득 찬다</td></tr>
+  </table>
+</section>
+
+<!-- ④ 핵심 구현 코드 -->
+<section id="code">
+  <h2>④ 핵심 구현 코드</h2>
+  <h3>1. 사기: 아이템을 먼저 넣고 골드를 나중에 깎는다</h3>
+<pre>ZoneUnitOfWork unitOfWork(packet, &amp;player);
+unitOfWork.OnFinished([&amp;zone = context.zone, &amp;player, packet](const int32_t errorCode) {
+    SendResult(zone, player, Common::Z2CNpcShopBuyResult{
+        .errorCode = errorCode, .npcId = packet.npcId, .templateId = packet.templateId, .count = packet.count});
+});
+// ... 존 이동 중·개수·NPC 거리·품목 검사 ...
+if (const auto errorCode = PlayerBag::AddItem(player, context.zone, packet.templateId, packet.count, unitOfWork);
+    errorCode != EErrorCode::Success)
+{
+    unitOfWork.SetError(errorCode);
+    return;
+}
+if (const auto errorCode = player.Get&lt;CurrencyModel&gt;().DecCurrency(ECurrencyType::Gold, price, unitOfWork);
+    errorCode != EErrorCode::Success)
+{
+    unitOfWork.SetError(errorCode);
+}</pre>
+  <p class="note"><code>ZoneServer/Src/Player/PlayerShop.cpp</code> <code>HandleBuy</code>. 왜: 작업 단위 하나에 넣어야 골드가 모자랄 때 넣은 묶음이 같이 되돌아간다(우편 구매와 같은 길). <code>OnFinished</code>는 작업 단위가 끝날 때(커밋이든 되돌리기든) 한 번 불린다. 결과 패킷을 태스크 결과 뒤에 보내야, 클라이언트가 결과를 받았을 때 가방이 이미 바뀌어 있다.</p>
+  <h3>2. 기술 MP: 쿨다운 다음, 모자라면 아무것도 쓰지 않는다</h3>
+<pre>if (!IsCooldownOver(skill, now))
+{
+    return std::unexpected(Common::EAttackReject::Cooldown);
+}
+const bool paysMp = _maxMp &gt; 0 &amp;&amp; spec.mpCost &gt; 0;
+if (paysMp &amp;&amp; _mp &lt; spec.mpCost)
+{
+    return std::unexpected(Common::EAttackReject::NotEnoughMp);
+}
+(void)TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs});
+if (paysMp)
+{
+    _mp -= spec.mpCost;
+}</pre>
+  <p class="note"><code>ZoneServer/Src/Unit/CombatComponent.h</code> <code>TryBeginSkill</code>. 왜: 확인과 차감이 전투 칸의 한 잠금 안에 있어서, 같은 틱의 회복·물약과 섞여도 MP가 음수가 되지 않는다. 몬스터는 최대 MP가 0이라 <code>paysMp</code>가 거짓이다.</p>
+  <h3>3. 묶음 삭제(ItemDel): 지운 줄은 남기고 표시만 한다</h3>
+<pre>UPDATE dbo.items
+   SET delete_ut = @delete_ut
+ WHERE item_id = @item_id AND player_id = @player_id AND delete_ut = 0;
+IF @@ROWCOUNT &lt;&gt; 1 ...   -- 없는 묶음·이미 지운 묶음은 오류(0xA0040002)</pre>
+  <p class="note"><code>Src/Server/Sql/items.sql</code> <code>usp_items_delete</code>. 왜: 줄을 지우지 않고 지운 시각만 적는다(DB 규칙의 소프트 삭제). 로그인 적재(<code>usp_players_load</code> ③)는 <code>delete_ut = 0</code>인 줄만 읽는다. World <code>ItemCache::Verify</code>는 태스크의 이전 값이 캐시의 그 묶음(종류·개수)과 같을 때만 받는다.</p>
+</section>
+
+<!-- ⑤ 설정·데이터 -->
+<section id="config">
+  <h2>⑤ 설정·데이터</h2>
+<pre># Shared/Data/items.csv (물약 두 줄)
+id,name,item_type,stackable,atk,def,hp,mp,buy_price,sell_price
+4,HP 물약,potion,1,0,0,50,0,20,5
+5,MP 물약,potion,1,0,0,0,30,25,6
+
+# Shared/Data/classes.csv (새 열)
+id,key,...,max_mp,hp_regen,mp_regen
+1,knight,...,20,4,1
+2,mage,...,30,2,2</pre>
+  <table>
+    <tr><th>파일·키</th><th>뜻</th></tr>
+    <tr><td><code>items.csv</code> <code>buy_price</code>·<code>sell_price</code></td><td>상점에서 사는 값과 파는 값. 사는 값이 있으면 파는 값보다 커야 한다(사서 바로 팔아 남지 않게). 재료(깃털 2, 털가죽 3, 발톱 4)는 팔기만 된다</td></tr>
+    <tr><td><code>skills.csv</code> <code>mp_cost</code></td><td>기사: 베기 0, 휩쓸기 2, 관통 찌르기 3. 마법사: 마력탄 0, 화염 폭발 3, 번개 창 2. 반사 처치 3. 직업의 첫 기술(기본 공격)은 0이어야 한다</td></tr>
+    <tr><td><code>levels.csv</code> <code>mp_pct</code></td><td>최대 MP에 곱하는 백분율. 지금은 <code>hp_pct</code>와 같은 값이다</td></tr>
+    <tr><td><code>npcs.csv</code></td><td>id·존·자리(존 왼쪽 아래 기준)·보는 방향·역할(shop·villager)·이름·모델·걷는 반지름. <code>Tools/ZoneLayout/build-layout.mjs</code>가 가판대 옆에 맞춰 만든다</td></tr>
+    <tr><td><code>npc_shop_items.csv</code></td><td>상점 NPC마다 파는 아이템. 서버가 읽을 때 NPC가 상점인지, 아이템에 사는 값이 있는지 본다</td></tr>
+    <tr><td><code>zone.cfg</code> <code>regen.interval_ms</code></td><td>자연 회복 박자(기본 3000, 0이면 끔)</td></tr>
+    <tr><td><code>npc.yml</code> <code>NpcShopRange</code>·<code>MaxShopBuyCount</code></td><td>상점 거리 8, 한 번에 사는 개수 99</td></tr>
+  </table>
+  <p class="note">NPC 모델은 polyfork의 merchant·villager·tradesman·village-guard(<code>Tools/Polyfork/models.json</code>)다. 오류 코드는 아이템 대역에 404~406, 새 Npc 대역에 800~802를 두었다.</p>
+</section>
+
+<!-- ⑥ 접어 두기 -->
+<section id="more">
+  <h2>⑥ 접어 두기</h2>
+  <details>
+    <summary>30초 요약</summary>
+    <div class="old">
+<div class="answer">상점 품목과 값은 <code>npc_shop_items.csv</code>와 <code>items.csv</code>에 있고, 서버와 클라이언트가 같은 파일을 읽습니다. 사기는 Zone의 그 사람 BASIC 레인에서 존·거리·품목·개수를 본 뒤 작업 단위 하나 안에서 가방에 넣고 골드를 깎습니다. 하나라도 실패하면 둘 다 되돌아갑니다. 커밋되면 World가 캐시의 이전 값을 확인하고 DB에 씁니다. 결과 패킷은 작업 단위가 끝날 때 부르는 <code>OnFinished</code>로 보내서 태스크 결과보다 늦게 갑니다. 묶음을 다 팔거나 먹으면 ItemDel 태스크로 지우고, DB는 줄을 지우지 않고 <code>delete_ut</code>를 적습니다. MP는 전투 칸에 HP와 같이 두고, 기술 시작 때 쿨다운 다음에 확인·차감합니다.</div>
+    </div>
+  </details>
+  <details>
+    <summary>판단한 것</summary>
+    <div class="old">
+<table>
+<tr><th>무엇</th><th>고른 것</th><th>이유</th></tr>
+<tr><td>팔기의 거리</td><td>보지 않는다</td><td>패킷(<code>C2ZNpcShopSell{itemId, count}</code>)에 NPC가 없다. 클라이언트는 상점 창을 연 동안만 팔기를 보낸다</td></tr>
+<tr><td>결과 패킷 순서</td><td>태스크 결과 뒤</td><td>클라이언트가 결과를 받는 순간 가방·골드가 이미 맞아 있게. 작업 단위에 끝날 때 부르는 함수 하나(<code>OnFinished</code>)를 두었다</td></tr>
+<tr><td>물약 HP·MP 되돌리기</td><td>쓰러짐만 거절하고, 커밋 직전 실패는 되돌리지 않는다</td><td>HP·MP는 DB에 없는 값이다. 레벨 업의 최대 HP와 같은 규칙</td></tr>
+<tr><td>HP 통지 범위</td><td>둘레 Near + 본인, 고스트로 넘기지 않음</td><td>경계 너머 화면은 다음 피격·부활 통지가 맞춘다. 새로 넣은 통지를 고스트 목록에 넣으면 옆 존 처리도 바꿔야 한다</td></tr>
+<tr><td>MP 통지 순서</td><td>BASIC(기술·물약)과 TICK(회복)에서 따로 나간다</td><td>두 통지가 뒤바뀌어도 다음 통지가 맞춘다. 값 하나뿐인 표시라 순서를 맞추려 레인을 하나로 모으지 않았다</td></tr>
+<tr><td>DB 삭제</td><td>소프트 삭제(<code>delete_ut</code>)</td><td>DB 규칙. 적재는 지운 줄을 빼고 읽는다</td></tr>
+<tr><td>BotServer 의 MP</td><td>모자라면 그 공격만 기본 기술로</td><td>행동 트리에 가지를 늘리지 않고, 서서 MP를 기다리지 않게. 서버가 NotEnoughMp로 거절하면 다음 MP 통지까지 기본 기술</td></tr>
+</table>
+    </div>
+  </details>
+  <details>
+    <summary>테스트</summary>
+    <div class="old">
+<ul>
+<li>ZoneTests <code>ZoneFlowShopTest</code>: 사기 성공(태스크 결과 다음에 사기 결과), 거절 전부(다른 존·먼 NPC·마을 사람·안 파는 품목·개수·골드), 가방 가득, 팔기 일부·전부(ItemDel)·오류, 물약 HP·MP와 통지, 쓰러지면 못 먹고 묶음이 되돌아옴, 입장 MP 통지와 NotEnoughMp가 쿨다운을 쓰지 않음, 회복 박자</li>
+<li>ZoneTests <code>CombatTest</code>·<code>LevelTest</code>·<code>GameDataTest</code>: MP 차감·회복·부활·레벨 업, 상점 표 검사(중복 품목, 상점 아닌 NPC, 사는 값 없는 아이템)</li>
+<li>WorldTests <code>WorldCacheVerifyTest</code>(ItemDel 이전 값 확인), <code>ShopDbTest</code>(전용 계정 <code>wt_shop</code>: 사고 다 팔면 다음 로그인에 묶음이 없다, 캐시에 없는 묶음 삭제는 쓰기 전에 거절)</li>
+<li>ClientTests <code>ShopTests</code>(가방 태스크 적용·상점 계산·마을 사람 걷기), <code>GameDataSnapshotTests.ItemsNpcsAndMp</code></li>
+<li>BotServerTests <code>SkillWithoutEnoughMpFallsBackToTheBasicSkill</code></li>
+</ul>
+<p>확인용 클라이언트 인자 <code>--shop-demo</code>: 상점까지 걸어가 HP 물약 3개와 MP 물약 2개를 사고, 반사 처치로 MP를 쓰고, 물약 두 개를 먹고, HP 물약 하나를 판다. 끝에 요약 줄 <code>shop=bought:5,sold:1,...</code>·<code>mp=</code>·<code>shopErrors=</code>를 남긴다. 골드가 모자란 새 계정이면 <code>shopErrors=200:...</code>(NotEnoughCurrency)가 남는다.</p>
+    </div>
+  </details>
+</section>
+</main>
+</body>
+</html>
