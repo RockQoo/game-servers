@@ -12,10 +12,12 @@ public static class RampSchedule
     public static readonly TimeSpan MaxLag = TimeSpan.FromMilliseconds(100);
 
     // 0 이하면 예정 시각이 늘 지나 있어 잘못된 인자가 "전원 한꺼번에"(최대 부하)로 바뀌므로 거절한다.
+    // NumberStyles.Float: 기본값(AllowThousands)이면 "0,5" 가 오류 없이 5 로 읽힌다.
     public static double ParseRate(string text)
     {
-        var perSecond = double.Parse(text, CultureInfo.InvariantCulture);
-        return IsValidRate(perSecond) ? perSecond : throw new ArgumentException($"--ramp={text} 은 0보다 큰 유한한 수여야 한다(초당 접속 수)");
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var perSecond) && IsValidRate(perSecond)
+            ? perSecond
+            : throw new ArgumentException($"--ramp={text} 은 0보다 큰 유한한 수여야 한다(초당 접속 수)");
     }
 
     public static bool IsValidRate(double perSecond) => double.IsFinite(perSecond) && perSecond > 0;

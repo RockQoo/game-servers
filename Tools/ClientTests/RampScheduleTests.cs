@@ -93,6 +93,9 @@ public sealed class RampScheduleTests
     [DataRow("NaN")]
     [DataRow("Infinity")]
     [DataRow("1e400")]     // 범위를 넘으면 ∞ 로 읽힌다
+    [DataRow("abc")]       // 전에는 --ramp 없는 FormatException
+    [DataRow("")]
+    [DataRow("0,5")]       // 전에는 천 단위 쉼표로 읽혀 5(열 배 빠른 접속)
     public void ParseRateRejectsZeroNegativeAndNonFinite(string text)
     {
         var error = Assert.ThrowsExactly<ArgumentException>(() => RampSchedule.ParseRate(text));
