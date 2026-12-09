@@ -50,7 +50,7 @@ public sealed class CodeGenSnapshotTests
     public void ErrorCodeMatchesServer()
     {
         AssertEnum<ErrorCode>(typeof(int),
-            ("Success", 0), ("InvalidPayload", 1), ("RequestAborted", 2), ("TaskWriteFailed", 3),
+            ("Success", 0), ("InvalidPayload", 1), ("RequestAborted", 2), ("TaskWriteFailed", 3), ("TaskSendFailed", 4),
             ("MailNotFound", 100), ("MailAlreadyExists", 101), ("MailBoxFull", 103), ("MailTextTooLong", 104),
             ("MailInvalidDuration", 105), ("MailPriceMismatch", 106), ("MailInvalidText", 107),
             ("NotEnoughCurrency", 200), ("UnknownCurrencyType", 201), ("InvalidCurrencyAmount", 202),

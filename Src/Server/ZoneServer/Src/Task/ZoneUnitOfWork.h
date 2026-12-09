@@ -50,6 +50,7 @@ public:
     void OnCommitted(std::move_only_function<void()> onCommitted) { _onCommitted.push_back(std::move(onCommitted)); }
 
     // 결말이 다 나간 뒤(성공이면 World 스트림·Z2CTaskResult 를 넘긴 뒤, 실패면 오류 결과 뒤) 최종 오류 코드(성공 0)로 한 번 부른다.
+    // 성공으로 정한 뒤 보내기 전에 던졌으면 TaskSendFailed 다(태스크 결과가 안 갔다).
     // 요청의 결과 패킷(Z2CNpcShopBuyResult 등)을 Z2CTaskResult 뒤에 보내려고 둔다 -- 결과를 받은 클라이언트가 바뀐 가방을 이미 갖고 있게.
     // 하나만 건다(다시 걸면 앞 것을 바꾼다). 예외는 삼키고 Error 로그.
     void OnFinished(std::move_only_function<void(int32_t)> onFinished) { _onFinished = std::move(onFinished); }
@@ -104,4 +105,5 @@ private:
 
     std::vector<std::move_only_function<void()>> _onCommitted;
     std::move_only_function<void(int32_t)> _onFinished;
+    bool _sendFailed{false};
 };

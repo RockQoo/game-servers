@@ -22,6 +22,8 @@ public enum ErrorCode : int
     RequestAborted = 2,
     /// <summary>변경 결과(태스크)를 바이트로 만들지 못했다(길이·개수 상한 초과, 바꾼 것은 되돌렸다)</summary>
     TaskWriteFailed = 3,
+    /// <summary>성공으로 정한 뒤 보내기 전에 실패했다(존 메모리만 바뀌고 World·클라이언트에는 태스크가 가지 않았다, Zone Error 로그)</summary>
+    TaskSendFailed = 4,
 
     // ---- Mail (100 ~ 199) ----
     /// <summary>대상 mailId 가 우편함에 없음</summary>

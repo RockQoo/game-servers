@@ -2368,6 +2368,27 @@ namespace
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 90);
     }
 
+    // 성공으로 정한 뒤 보내기 전에 던지면 Z2CTaskResult·World 스트림이 안 나갔다: 결과 패킷도 성공이라 하지 않는다.
+    TEST_F(ZoneFlowShopTest, ExceptionAfterTheCommitDecisionDoesNotReportSuccess)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 100, {}));
+        int32_t errorCode = -1;
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeSendFrames)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            ::testing::internal::CaptureStdout();
+            errorCode = Buy(1, 4, 1);
+            (void)::testing::internal::GetCapturedStdout();
+        }
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CTaskResult).empty()) << "태스크 결과는 못 나갔다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
+        EXPECT_EQ(errorCode, Code(EErrorCode::TaskSendFailed)) << "클라이언트 가방은 바뀌지 않았으니 성공이라 하지 않는다";
+    }
+
     // 판정 앞 바이트 단계 실패(TaskWriteFailed)는 사기·팔기·먹기 모두 되돌린다.
     TEST_F(ZoneFlowShopTest, TaskWriteFailureRollsBackBuy)
     {

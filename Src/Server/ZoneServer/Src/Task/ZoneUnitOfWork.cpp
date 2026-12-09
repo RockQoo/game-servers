@@ -137,6 +137,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
     }
     catch (const std::exception& ex)
     {
+        _sendFailed = stage == "판정 뒤";
         LogNoThrow([&] {
             LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 결말 중 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다")
                 .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("Stage", stage).KV("What", ex.what());
@@ -144,6 +145,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
     }
     catch (...)
     {
+        _sendFailed = stage == "판정 뒤";
         LogNoThrow([&] {
             LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 결말 중 알 수 없는 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다")
                 .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("Stage", stage);
@@ -254,7 +256,12 @@ void ZoneUnitOfWork::RunOnFinished() noexcept
     }
     try
     {
-        _onFinished(HasError() ? GetError() : static_cast<int32_t>(EErrorCode::Success));
+        // 판정 뒤 보내기 실패면 태스크 결과가 안 갔다: 성공이라 하면 결과를 받은 클라이언트의 가방·골드가 실제와 다르다.
+        // 재현: ZoneFlowShopTest.ExceptionAfterTheCommitDecisionDoesNotReportSuccess
+        const auto errorCode = _sendFailed ? static_cast<int32_t>(EErrorCode::TaskSendFailed)
+            : HasError()                   ? GetError()
+                                           : static_cast<int32_t>(EErrorCode::Success);
+        _onFinished(errorCode);
     }
     catch (const std::exception& ex)
     {
