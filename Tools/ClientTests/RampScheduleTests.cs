@@ -77,4 +77,31 @@ public sealed class RampScheduleTests
         var nextSecond = launched.Count(at => at > TimeSpan.FromSeconds(6) && at <= TimeSpan.FromSeconds(7));
         Assert.IsTrue(nextSecond is >= 49 and <= 51, $"깨어난 뒤 1초에 {nextSecond}명");
     }
+
+    [TestMethod]
+    [DataRow("50", 50.0)]
+    [DataRow("0.5", 0.5)]
+    public void ParseRateAcceptsPositiveFinite(string text, double expected)
+    {
+        Assert.AreEqual(expected, RampSchedule.ParseRate(text));
+    }
+
+    [TestMethod]
+    [DataRow("-50")]       // 전에는 예정 시각이 늘 지나 있어 전원이 한꺼번에 붙었다
+    [DataRow("0")]         // 1/0 = ∞ 라 첫 봇 뒤 OverflowException
+    [DataRow("-0")]
+    [DataRow("NaN")]
+    [DataRow("Infinity")]
+    [DataRow("1e400")]     // 범위를 넘으면 ∞ 로 읽힌다
+    public void ParseRateRejectsZeroNegativeAndNonFinite(string text)
+    {
+        var error = Assert.ThrowsExactly<ArgumentException>(() => RampSchedule.ParseRate(text));
+        StringAssert.Contains(error.Message, "--ramp");
+    }
+
+    [TestMethod]
+    public void NextDueRejectsRateThatSkipsParse()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => RampSchedule.NextDue(TimeSpan.Zero, -50, TimeSpan.Zero));
+    }
 }
