@@ -183,7 +183,7 @@ public partial class Hud : CanvasLayer
         var box = UiKit.VBox(panel, 6);
         UiKit.Label(box, "월드 지도", 13, UiKit.Muted);
         // 존 칸이 정사각형이 되게 월드 가로:세로 비율을 따른다.
-        const float mapWidth = 240f;
+        const float mapWidth = 300f;
         minimap_ = new Minimap(world_) { CustomMinimumSize = new Vector2(mapWidth, mapWidth * ZoneLayout.ZoneRows / ZoneLayout.ZonesPerRow) };
         box.AddChild(minimap_);
         var legend = UiKit.HBox(box, 10);
@@ -301,8 +301,9 @@ public partial class Hud : CanvasLayer
                 var rect = new Rect2(column * cell, row * cell, cell, cell);
                 var current = world.Entered && zoneId == world.ZoneId;
                 DrawRect(rect, new Color(ZoneLayout.GroundOf(zoneId)).Darkened(current ? 0f : 0.25f));
-                DrawString(UiKit.Font, rect.Position + new Vector2(6, 18), $"{zoneId} {ZoneLayout.NameOf(zoneId)}", fontSize: 12,
-                    modulate: new Color(1, 1, 1, current ? 0.95f : 0.55f));
+                var text = new Color(1, 1, 1, current ? 0.95f : 0.55f);
+                DrawString(UiKit.Font, rect.Position + new Vector2(6, 18), $"{zoneId}", fontSize: 14, modulate: text);
+                DrawString(UiKit.Font, rect.Position + new Vector2(6, 36), ZoneLayout.NameOf(zoneId), HorizontalAlignment.Left, cell - 8, 11, text);
             }
 
             // 행 0 이 위쪽이라 지도 칸 좌표가 그대로 열·행이다.
