@@ -24,8 +24,23 @@ void PlayerBag::HandleItemUse(const PlayerContext& context, const Common::C2ZIte
     auto& player = context.player;
     auto& zone = context.zone;
     Common::ItemTemplateId used = Common::kNoItem;
+    std::optional<CombatComponent::ResourceView> healed;
+    const ItemRow* healItem = nullptr;
     ZoneUnitOfWork unitOfWork(packet, &player);
-    unitOfWork.OnFinished([&zone, &player, &used, packet](const int32_t errorCode) {
+    // 찬 HP·MP 는 결과 코드와 관계없이 결과 패킷 앞에 알린다: 실패해도 되돌리지 않는 값이라 화면이 실제 값과 맞게.
+    // 재현: ZoneFlowShopTest.TaskWriteFailureReturnsThePotionButKeepsTheHeal
+    unitOfWork.OnFinished([&zone, &player, &used, &healed, &healItem, packet](const int32_t errorCode) {
+        if (healed && healItem != nullptr)
+        {
+            if (healItem->hp > 0)
+            {
+                CombatComponent::NotifyHp(zone, player, healed->hp);
+            }
+            if (healItem->mp > 0)
+            {
+                CombatComponent::SendMp(zone, player, healed->mp);
+            }
+        }
         const Common::Z2CItemUseResult result{
             .errorCode = errorCode, .itemId = packet.itemId,
             .templateId = errorCode == static_cast<int32_t>(EErrorCode::Success) ? used : Common::kNoItem};
@@ -60,25 +75,16 @@ void PlayerBag::HandleItemUse(const PlayerContext& context, const Common::C2ZIte
         return;
     }
     // 쓰러졌거나 하나도 차지 않으면 오류로 물약이 되돌아간다(확인과 채우기가 전투 칸 한 잠금).
-    // HP·MP 는 작업 단위의 태스크가 아니라(저장하지 않는 값) 판정 뒤 실패(바이트 단계)에도 되돌리지 않는다.
-    const auto healed = player.Get<CombatComponent>().WLock()->TryHeal(item->hp, item->mp);
-    if (!healed)
+    // HP·MP 는 작업 단위의 태스크가 아니라(저장하지 않는 값) 판정 앞 실패(바이트 단계)에도 되돌리지 않는다.
+    const auto heal = player.Get<CombatComponent>().WLock()->TryHeal(item->hp, item->mp);
+    if (!heal)
     {
-        unitOfWork.SetError(healed.error() == CombatComponent::EHealRefusal::Dead ? EErrorCode::ItemUserDead : EErrorCode::ItemNoEffect);
+        unitOfWork.SetError(heal.error() == CombatComponent::EHealRefusal::Dead ? EErrorCode::ItemUserDead : EErrorCode::ItemNoEffect);
         return;
     }
+    healed = *heal;
+    healItem = item;
     used = templateId;
-
-    unitOfWork.OnCommitted([&zone, &player, healed = *healed, hp = item->hp, mp = item->mp] {
-        if (hp > 0)
-        {
-            CombatComponent::NotifyHp(zone, player, healed.hp);
-        }
-        if (mp > 0)
-        {
-            CombatComponent::SendMp(zone, player, healed.mp);
-        }
-    });
 }
 
 int32_t PlayerBag::StackLimitOf(const ItemRow& item, const Zone& zone) noexcept

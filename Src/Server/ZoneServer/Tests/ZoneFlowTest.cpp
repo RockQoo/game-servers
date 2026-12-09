@@ -2436,6 +2436,7 @@ namespace
     }
 
     // HP 는 저장하지 않는 값이라 판정 앞 실패에도 되돌리지 않는다(문서의 의도). 물약은 돌아온다.
+    // 찬 HP 는 결과 패킷 앞에 알린다: 가득 찼다면 회복 통지가 더 없어 화면이 물약 전 값에 남는다.
     TEST_F(ZoneFlowShopTest, TaskWriteFailureReturnsThePotionButKeepsTheHeal)
     {
         const Common::ItemId potion{9001};
@@ -2456,7 +2457,37 @@ namespace
         ASSERT_NE(Find(1)->Get<BagModel>().Find(potion), nullptr);
         EXPECT_EQ(Find(1)->Get<BagModel>().Find(potion)->count, 1);
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100) << "찬 HP 는 그대로";
-        EXPECT_TRUE(EventsFor(1, PacketId::Z2CHpNotify).empty()) << "커밋하지 않았으니 통지도 없다";
+        const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
+        ASSERT_EQ(hp.size(), 1u) << "실패여도 찬 HP 는 알린다";
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 100);
+        const auto ids = IdsFor(1);
+        EXPECT_LT(std::ranges::find(ids, PacketId::Z2CHpNotify), std::ranges::find(ids, PacketId::Z2CItemUseResult))
+            << "결과보다 먼저: 결과를 받은 클라이언트가 바뀐 HP 를 이미 갖고 있게";
+    }
+
+    // 판정 뒤 보내기 실패(TaskSendFailed)도 같은 순서다: 찬 HP 통지, 그다음 실패 결과.
+    TEST_F(ZoneFlowShopTest, SendFailureAfterDrinkingTellsTheHealBeforeTheFailedResult)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+        const FaultHookGuard hook([](const FaultPoint point) {
+            if (point == FaultPoint::BeforeSendFrames)
+            {
+                throw std::bad_alloc();
+            }
+        });
+        ::testing::internal::CaptureStdout();
+        const auto used = Use(potion);
+        (void)::testing::internal::GetCapturedStdout();
+
+        EXPECT_EQ(used.errorCode, Code(EErrorCode::TaskSendFailed));
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100);
+        const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
+        ASSERT_EQ(hp.size(), 1u);
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 100);
+        const auto ids = IdsFor(1);
+        EXPECT_LT(std::ranges::find(ids, PacketId::Z2CHpNotify), std::ranges::find(ids, PacketId::Z2CItemUseResult));
     }
 
     // 기술(BASIC)과 회복(TICK)의 MP 통지는 따로 나가 늦게 닿을 수 있다. MP 가 가득 차면 회복 통지가 더 없어 늦은 옛 값을
