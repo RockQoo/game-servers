@@ -231,9 +231,9 @@ public partial class WorldScreen
         hpNotifies_++;
         if (notify.UnitId == myId_)
         {
-            if (notify.ZoneId != zoneId_)
+            if (!OwnHpFilter.Accept(notify.ZoneId, zoneId_))
             {
-                return;   // 옛 존의 내 HP(둘레 묶음)가 새 존 입장 HP 보다 늦게 닿았다
+                return;
             }
 
             (myHp_, myMaxHp_) = (notify.Hp, notify.MaxHp);
