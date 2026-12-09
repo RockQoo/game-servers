@@ -455,7 +455,7 @@ void CombatResolver::Resolve(const Clock::time_point now)
             continue;
         }
 
-        // 반사 처치(Docs/farming.html). Incoming 은 공격자가 다른 존 프로세스에 있어 죽일 수 없어 평소대로 깎는다.
+        // 반사 처치(Docs/farming.html). Incoming 은 공격자가 다른 존에 있어(같은 프로세스 안 옆 존이어도) 죽일 수 없어 평소대로 깎는다.
         // 생존과 반사 상태는 한 잠금으로 본다: 같은 Resolve 의 앞선 적중으로 쓰러졌으면 반사하지 않는다
         // (재현: FarmingTest.DeadReflectingPlayerDoesNotReflectALaterMonsterHitInTheSameResolve).
         if (hit.route == PendingHit::ERoute::Local && target->IsPlayer())
