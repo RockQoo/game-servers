@@ -33,6 +33,7 @@ $ErrorActionPreference = 'Stop'
 # 산출물·데이터 위치는 커밋마다 다르다(폴더 정리 전 커밋은 bin\·Data\, 뒤는 .out\bin\·Shared\Data\). 개선 전 커밋 worktree 도 이 스크립트로 잰다.
 $bin = Join-Path $Root '.out\bin\x64\Release'
 if (-not (Test-Path $bin)) { $bin = Join-Path $Root 'bin\x64\Release' }
+if (-not (Test-Path $bin)) { throw "빌드가 없다: $(Join-Path $Root '.out\bin\x64\Release') (옛 배치 $bin 도 없음). README '빌드'대로 Release 로 빌드한다." }
 $dataDir = Join-Path $Root 'Shared\Data'
 if (-not (Test-Path $dataDir)) { $dataDir = Join-Path $Root 'Data' }
 $logDir = Join-Path $bin 'logs'
