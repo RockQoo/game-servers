@@ -244,7 +244,7 @@ public:
     // ── 요청·모델 상한 ── zone.cfg move.max_step·mail.*·bag.max_stack(App/ZoneDef.h ZoneLimits)
     //
     // 존이 뜰 때 한 번(레인 시작 전). 뒤로는 읽기만 하므로 여러 레인이 잠금 없이 읽는다.
-    void SetLimits(const ZoneLimits& limits) noexcept { _limits = limits; }
+    void SetLimits(const ZoneLimits& limits) noexcept;
     [[nodiscard]] const ZoneLimits& GetLimits() const noexcept { return _limits; }
 
     // 존이 뜰 때 한 번(레인 시작 전). 없으면 유닛 틱을 TICK 레인 혼자 돈다. 전제: 풀이 이 존의 TICK 레인보다 오래 산다.
@@ -346,7 +346,7 @@ private:
 
     // 고스트. 표와 받은 조각은 TICK 레인만 쓴다. 전투 통지는 병렬 틱에서도 쌓여 잠근다.
     bool _ghostEnabled{false};
-    const Common::ZoneRect _ghostInner{Common::ZoneRect{_def.xMin, _def.xMax, _def.yMin, _def.yMax}.Inflated(-Common::kGhostBand)};   // 이 밖이 경계 띠다
+    Common::ZoneRect _ghostInner{Common::ZoneRect{_def.xMin, _def.xMax, _def.yMin, _def.yMax}.Inflated(-Common::kGhostBand)};   // 이 밖이 경계 띠다(SetLimits)
     std::unordered_map<Common::UnitId, GhostEntry> _ghosts;
     std::unordered_map<Common::ZoneId, GhostSeen> _ghostSeen;
     std::vector<Common::W2ZGhostSync> _pendingGhostSyncs;

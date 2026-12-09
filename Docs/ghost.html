@@ -346,7 +346,7 @@ void Zone::Tick(const UnitTickContext&amp; context)
     <table>
       <tr><th>테스트</th><th>보는 것 (이름 그대로)</th></tr>
       <tr><td>ZoneTests <code>GhostTest</code></td><td><code>NeighbourUnitAppearsMovesAndDisappearsForPlayersNearTheBoundary</code>, <code>OnlyTheLastChunkOfATickRemovesGhosts</code>, <code>HandingOffGhostIsSwappedForTheRealPlayerWithoutFlicker</code>, <code>LingeringGhostExpires</code>, <code>PlayerLeavingAcrossTheBoundaryBecomesAGhost</code>, <code>PlayerLeavingThroughTheRealCrossingFlowBecomesAGhost</code>, <code>PlayerDisconnectingOutsideTheZoneJustDisappears</code>, <code>PlayerLeavingInsideTheZoneJustDisappears</code>, <code>AppearThenDisappearInOneTickEndsInvisible</code>, <code>TwoUnitsChangingCellsInOneTickEndInTheirFinalVisibility</code>, <code>DisappearThenAppearInOneTickEndsVisible</code>, <code>GhostsOfASilentSourceExpire</code>, <code>GhostsOfALiveSourceStay</code>, <code>StandingGhostSendsNoMovesUntilItsPositionChanges</code>, <code>NeighbourCombatNotifiesReachThoseWhoSeeTheGhost</code>, <code>NeighbourLevelUpReachesThoseWhoSeeTheGhost</code>, <code>LevelUpOfAUnitThatIsNotAGhostReachesNoOne</code>, <code>TruncatedGhostNoticesAreDroppedAndCounted</code>, <code>NoticeOutsideTheGhostListIsDroppedAndCounted</code>, <code>NoticeWhoseBodyNamesAnotherUnitIsDroppedAndCounted</code>, <code>SkillNoticeWithAnUnknownPhaseIsDroppedAndCounted</code></td></tr>
-      <tr><td>ZoneTests <code>GhostSendTest</code></td><td><code>SyncCarriesOnlyTheBandAndItsNotifies</code>, <code>BandPlayerLevelAndLevelUpAreCarried</code>, <code>ManyUnitsSplitIntoChunksAndOnlyTheLastIsMarked</code>, <code>EmptyBandStillSendsOneChunk</code></td></tr>
+      <tr><td>ZoneTests <code>GhostSendTest</code></td><td><code>SyncCarriesOnlyTheBandAndItsNotifies</code>, <code>BandPlayerLevelAndLevelUpAreCarried</code>, <code>ManyUnitsSplitIntoChunksAndOnlyTheLastIsMarked</code>, <code>EmptyBandStillSendsOneChunk</code>, <code>SidesOnTheWorldEdgeAreNotPartOfTheBand</code></td></tr>
       <tr><td>ZoneTests <code>GhostFilterTest</code></td><td><code>WorldKeepsOnlyWhatTheTargetZoneCanSee</code></td></tr>
       <tr><td>ZoneTests <code>PacketFormatTest</code></td><td><code>FullUnitAppearAndGhostSyncChunksFitInOneFrame</code>, <code>EveryGhostNoticeFitsTheChunkBudget</code>, <code>EveryGhostNoticeIsFixedLength</code></td></tr>
       <tr><td>ZoneTests <code>ZoneFlowLeaveReasonTest</code></td><td><code>HandoffReasonKeepsTheLeaverAsAGhostForWatchers</code>, <code>HandoffReasonFromRawWorldBytesKeepsTheGhost</code></td></tr>
@@ -378,6 +378,20 @@ void Zone::Tick(const UnitTickContext&amp; context)
       <rect class="good" x="170" y="86" width="57" height="20" rx="3"/><text x="237" y="101" font-size="12.5">4.17ms (8.34%)</text>
     </svg>
     <p>막대는 개선 전후 비교가 아닙니다. 전달 지연이 한 틱보다 작아도 다음 틱을 기다리는 시간은 최대 50ms입니다. p50·p99는 0.1ms 칸의 위쪽 끝을 보고하므로 평균보다 p50이 높을 수 있습니다. 최대 지연이 1ms를 넘은 구간은 12 / 274입니다. 존 하나는 10초에 약 600조각을 받았습니다(이웃 3개 × 20Hz).</p>
+  </details>
+
+  <details>
+    <summary>월드 바깥 변은 띠에서 뺀다 (2026-12-10 맵 재구성 뒤)</summary>
+    <p>맵을 존 6개(한 변 400)로 바꾸면서 띠 안 몬스터가 크게 늘었다. 보내는 존은 띠 안 유닛 상태를 틱마다 전부 올리는데, 월드 바깥 변(예: 맨 왼쪽 존의 왼쪽 변) 쪽에는 받을 존이 없다. World는 받을 존마다 걸러 보내므로 그 몫은 직렬화하고 올린 뒤 버려졌다. 그래서 존은 월드 경계(<code>ZoneLimits::world</code>)에 닿은 변을 띠에서 뺀다(<code>Zone::SetLimits</code>, 테스트 <code>GhostSendTest.SidesOnTheWorldEdgeAreNotPartOfTheBand</code>).</p>
+    <table>
+      <tr><th>빈 서버(봇 0) 초당 바이트</th><th>main <code>664532f</code> (존 4개, 한 변 200)</th><th>맵 재구성 <code>10ae97c</code></th><th>월드 바깥 변 제외</th></tr>
+      <tr><td>Zone 프로세스들이 World로 보냄(합)</td><td class="n">46.1KB</td><td class="n">418.4KB</td><td class="n">274.7KB (34% 줄었다)</td></tr>
+      <tr><td>World가 받음</td><td class="n">46.1KB</td><td class="n">418.4KB</td><td class="n">274.8KB</td></tr>
+      <tr><td>World가 Zone으로 보냄</td><td class="n">30.5KB</td><td class="n">318.3KB</td><td class="n">323.0KB (그대로)</td></tr>
+      <tr><td>존 틱 중 고스트 단계(틱 50ms 대비)</td><td class="n">0.00~0.01%</td><td class="n">0.10~0.12%</td><td class="n">0.08~0.10%</td></tr>
+    </table>
+    <p class="note">조건: AMD Ryzen 7 9800X3D, Windows 11, Release x64, <code>Scripts/perf.ps1 -Mode idle -Duration 60</code>(봇 0, <code>intervals.perf_ms</code> 1000), 2026-12-10 02:20~02:28 한 세션에서 main → 맵 재구성 → 수정본 순서로 2회씩 번갈아 돌렸다. 바이트는 [Perf] 네트워크 줄(SentBytes·RecvBytes) 60회차 평균이고 두 회차가 0.1KB 안에서 같았다. 수정본은 <code>32ad89a</code>~<code>e51d03f</code> 위(생성기를 다시 돌려 존 2·3·4·6 배치가 조금 다르다). 프로세스 CPU는 세 쪽 모두 0.2~6% 사이에서 회차마다 흔들려(OS 시계 1.56% 단위) 차이를 말할 수 없었다.</p>
+    <p>World가 Zone으로 보내는 양은 줄지 않았다. World는 원래 받을 존 근처 유닛만 골라 보내므로 월드 바깥 변 몫은 거기서 이미 빠졌기 때문이다. 남은 비용은 보는 사람이 없는 존으로도 고스트를 보내는 것이다. World가 존 인원을 보고 사람이 없는 존에는 보내지 않는 방법이 있지만, 고치지 않았다. 빈 서버에서 남은 비용은 같은 PC 안 초당 약 0.3MB이고 CPU 차이는 측정 잡음 안이었다. 그리고 첫 사람이 들어온 틱에 고스트가 아직 없어서 한 틱 늦게 보이는 것을 따로 맞춰야 한다. 사람이 많은 측정에서 고스트 단계나 World 처리가 눈에 띄면 그때 다시 본다.</p>
   </details>
 
   <details>

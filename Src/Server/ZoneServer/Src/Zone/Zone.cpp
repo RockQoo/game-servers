@@ -87,6 +87,20 @@ Zone::Zone(const ZoneDef& def, Core::SessionHolder& worldLink)
 {
 }
 
+void Zone::SetLimits(const ZoneLimits& limits) noexcept
+{
+    _limits = limits;
+
+    // 월드 바깥 변 쪽에는 받을 존이 없어 그 변은 띠에서 뺀다(받을 곳 없는 직렬화·업로드). 자세히: Docs/ghost.html
+    constexpr auto kOpen = std::numeric_limits<float>::infinity();
+    auto inner = Common::ZoneRect{_def.xMin, _def.xMax, _def.yMin, _def.yMax}.Inflated(-Common::kGhostBand);
+    inner.xMin = _def.xMin <= limits.world.xMin ? -kOpen : inner.xMin;
+    inner.xMax = _def.xMax >= limits.world.xMax ? kOpen : inner.xMax;
+    inner.yMin = _def.yMin <= limits.world.yMin ? -kOpen : inner.yMin;
+    inner.yMax = _def.yMax >= limits.world.yMax ? kOpen : inner.yMax;
+    _ghostInner = inner;
+}
+
 void Zone::Tick(const UnitTickContext& context)
 {
     const bool timed = _perf.IsEnabled();

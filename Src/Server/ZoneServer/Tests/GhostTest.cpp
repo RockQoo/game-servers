@@ -4,6 +4,7 @@
 #include "TestPlayer.h"
 
 #include <map>
+#include <set>
 
 #include "Player/Player.h"
 #include "Unit/MoveComponent.h"
@@ -784,6 +785,32 @@ namespace
         EXPECT_EQ(chunks[0].tickSeq, chunks[1].tickSeq);
         EXPECT_EQ(chunks[0].units.size() + chunks[1].units.size(), static_cast<size_t>(count));
         EXPECT_FALSE(Common::ToBytes(chunks[0]).empty()) << "한 조각이 프레임 상한 안에 직렬화된다";
+    }
+
+    // 월드 바깥 변 쪽에는 받을 존이 없다. 그 띠의 유닛·통지를 실으면 받을 곳 없는 직렬화·업로드다.
+    TEST_F(GhostSendTest, SidesOnTheWorldEdgeAreNotPartOfTheBand)
+    {
+        ZoneLimits limits;
+        limits.world = WorldBounds{0.0f, 400.0f, 0.0f, 200.0f};   // 존 1(x 0~200)의 오른쪽에만 옆 존이 있다
+        _zone.SetLimits(limits);
+        const auto left = AddPlayer(1, 10.0f, 100.0f);
+        const auto bottom = AddPlayer(2, 100.0f, 10.0f);
+        const auto right = AddPlayer(3, 190.0f, 100.0f);
+        const auto corner = AddPlayer(4, 190.0f, 190.0f);   // 위는 월드 끝이지만 오른쪽 띠 안
+        Tick();
+
+        _zone.NotifyNear(left->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, left->GetUnitId(), Common::SkillId{}, 5, 95});
+        _zone.NotifyNear(right->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, right->GetUnitId(), Common::SkillId{}, 5, 95});
+
+        const auto chunks = _zone.BuildGhostSync(0);
+        ASSERT_EQ(chunks.size(), 1u);
+        const auto carried = chunks.front().units
+            | std::views::transform([](const auto& state) { return state.unit.unitId; })
+            | std::ranges::to<std::set>();
+        EXPECT_EQ(carried, (std::set{right->GetUnitId(), corner->GetUnitId()})) << "왼쪽·아래(월드 끝) 띠는 싣지 않는다";
+        EXPECT_FALSE(carried.contains(bottom->GetUnitId()));
+        ASSERT_EQ(chunks.front().events.size(), 1u);
+        EXPECT_EQ(chunks.front().events.front().subject, right->GetUnitId());
     }
 
     TEST_F(GhostSendTest, EmptyBandStillSendsOneChunk)
