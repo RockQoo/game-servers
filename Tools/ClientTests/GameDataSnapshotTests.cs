@@ -12,29 +12,33 @@ public sealed class GameDataSnapshotTests
     [TestMethod]
     public void Zones()
     {
-        Assert.HasCount(4, Data.ZoneTable.All);
+        Assert.HasCount(6, Data.ZoneTable.All);
         var one = Data.Get<ZoneLayout.Zone>(1);
         Assert.IsNotNull(one);
-        Assert.AreEqual("고블린 숲", one.Value.Name);
-        Assert.AreEqual((0, 0), (one.Value.Column, one.Value.Row));
-        Assert.AreEqual(200f, Data.ZoneTable.ZoneSize);
-        Assert.AreEqual((2, 2), (Data.ZoneTable.Columns, Data.ZoneTable.GridRows));
-        // 행 0 이 위쪽: 존 1 = x 0~200, y 200~400, 존 4 = x 200~, y ~200.
-        Assert.AreEqual(1u, Data.ZoneTable.ZoneIdOf(10, 390));
-        Assert.AreEqual(4u, Data.ZoneTable.ZoneIdOf(210, 10));
-        Assert.IsNull(Data.Get<ZoneLayout.Zone>(5));
+        Assert.AreEqual("마을", one.Value.Name);
+        Assert.AreEqual((1, 0, 1), (one.Value.Column, one.Value.Row, one.Value.Server));
+        Assert.AreEqual(400f, Data.ZoneTable.ZoneSize);
+        Assert.AreEqual((3, 2), (Data.ZoneTable.Columns, Data.ZoneTable.GridRows));
+        // 행 0 이 위쪽: 마을(1) = x 400~800, y 400~800, 골렘 바위(6) = x 800~, y ~400.
+        Assert.AreEqual(1u, Data.ZoneTable.ZoneIdOf(600, 600));
+        Assert.AreEqual(2u, Data.ZoneTable.ZoneIdOf(10, 790));
+        Assert.AreEqual(6u, Data.ZoneTable.ZoneIdOf(1190, 10));
+        Assert.AreEqual(2, Data.Get<ZoneLayout.Zone>(6)!.Value.Server);
+        Assert.IsNull(Data.Get<ZoneLayout.Zone>(7));
     }
 
     [TestMethod]
     public void Monsters()
     {
-        Assert.AreEqual(10, Data.GetAll<MonsterLook>().Count());
+        Assert.AreEqual(19, Data.GetAll<MonsterLook>().Count());
         var troll = Data.Get<MonsterLook>(9);
         Assert.IsNotNull(troll);
         Assert.AreEqual(new MonsterLook(9, "트롤", "troll", 2.8f, MonsterAi.Boss), troll.Value);
         Assert.AreEqual(MonsterAi.Dummy, Data.Get<MonsterLook>(10)!.Value.Ai);
         Assert.AreEqual(MonsterAi.Ranged, Data.Get<MonsterLook>(4)!.Value.Ai);
-        Assert.IsNull(Data.Get<MonsterLook>(11));
+        Assert.AreEqual(new MonsterLook(18, "진흙 거인", "mud_colossus", 4.0f, MonsterAi.Boss), Data.Get<MonsterLook>(18)!.Value);
+        Assert.AreEqual(new MonsterLook(19, "굶주린 쥐인간", "kobold", 1.3f, MonsterAi.Melee), Data.Get<MonsterLook>(19)!.Value);
+        Assert.IsNull(Data.Get<MonsterLook>(20));
     }
 
     [TestMethod]
@@ -102,6 +106,26 @@ public sealed class GameDataSnapshotTests
         Assert.IsTrue(levels[9].IsMax);
         Assert.AreEqual((200, 150), (levels[9].HpPct, levels[9].AttackPct));
         Assert.IsNull(Data.Get<LevelSpec>(11));
+    }
+
+    // props.csv 는 생성기(Tools/ZoneLayout/build-layout.mjs)가 만든다. 줄 수 대신 모양만 본다: 존마다 있고, 존 안이고, 마을에 가판대·울타리가 있다.
+    [TestMethod]
+    public void Props()
+    {
+        var props = Data.PropTable.All;
+        Assert.IsNotEmpty(props);
+        foreach (var zoneId in Data.ZoneTable.Ids)
+        {
+            Assert.IsTrue(props.Any(prop => prop.Zone == zoneId), $"존 {zoneId} 에 소품이 없다");
+        }
+
+        foreach (var prop in props)
+        {
+            Assert.IsTrue(prop.X < Data.ZoneTable.ZoneSize && prop.Y < Data.ZoneTable.ZoneSize, $"소품 {prop.Id} 가 존 밖");
+        }
+
+        var village = props.Where(prop => prop.Zone == 1).Select(prop => prop.Model).ToHashSet();
+        Assert.IsTrue(village.IsSupersetOf(["fence", "market_stall", "fire_pit", "crate", "barrel"]));
     }
 
     private static string FindDataDir()

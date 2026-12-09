@@ -1,14 +1,21 @@
-# 존 배치. 서버(ZoneServer GameData)와 클라이언트(ZoneLayout)·StressBot 이 **같은 파일**을 읽는다.
-#   id      1부터(0 = "존 없음" 예약값). 실행 인자의 담당 존 목록("1,2")과 spawns.csv 의 zone 이 이 id 다
+# 존 배치. 서버(ZoneServer GameData)와 클라이언트(ZoneLayout)·StressBot·BotServer 가 **같은 파일**을 읽는다. 자세히: Docs/zone-layout.html
+#   id      1부터(0 = "존 없음" 예약값). 실행 인자의 담당 존 목록("1,2")과 spawns.csv·props.csv 의 zone 이 이 id 다.
+#           World 는 붙어 있는 존 중 **가장 작은 id 의 가운데**로 입장시킨다(ZoneRegistry::FindEntryPoint) -- 그래서 마을이 1 이다
 #   column  격자의 열(0부터, 왼쪽이 0)
 #   row     격자의 행(0부터, **위쪽이 0** -- y 가 큰 쪽)
 #   size    한 변 길이(월드 단위). 모든 존이 같아야 하고 시야 칸(25)의 배수여야 한다
 #   max_monsters  이 존에 세울 수 있는 몬스터 수(spawns.csv 합계, 서버만 읽는다). 넘으면 서버가 뜨지 않는다.
 #                 zone.cfg spawn.scale 이 1 보다 크면(데모·부하) 이 검사를 건너뛴다
+#   server  기본 실행 배치에서 이 존을 맡는 ZoneServer 번호(Scripts/start-servers.ps1 이 같은 번호의 존을 한 프로세스로 띄운다).
+#           서버는 읽지 않는다(실제 담당은 실행 인자). 클라이언트는 바닥 글씨·지도에 적는다
 # 격자에 빈 칸이 있으면 안 된다(열 x 행 칸을 모두 채운다). 틀리면 서버·클라이언트가 파일:줄과 함께 뜨지 않는다.
 # name 은 클라이언트만 쓴다(HUD·지도).
-id,name,column,row,size,max_monsters
-1,고블린 숲,0,0,200,64
-2,안개 늪,1,0,200,64
-3,뼈의 언덕,0,1,200,64
-4,트롤 요새,1,1,200,64
+# 배치(위 줄 = row 0):  고블린 목책 야영지(2) | 마을(1) | 오크 진영(3)
+#                       언데드 묘지(4)        | 학살 숲(5) | 골렘 바위(6)
+id,name,column,row,size,max_monsters,server
+1,마을,1,0,400,1000,1
+2,고블린 목책 야영지,0,0,400,1000,1
+3,오크 진영,2,0,400,1000,2
+4,언데드 묘지,0,1,400,1000,3
+5,학살 숲,1,1,400,1000,3
+6,골렘 바위,2,1,400,1000,2

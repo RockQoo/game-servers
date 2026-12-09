@@ -100,9 +100,25 @@ namespace
         EXPECT_EQ(knight->BasicAttack().id, TestSupport::kMeleeSkill);
         EXPECT_EQ(mage->BasicAttack().id, TestSupport::kRangedSkill);
         EXPECT_LT(knight->BasicAttack().range, mage->BasicAttack().range);
-        for (const auto& def : GetGameData().GetAll<ZoneDef>())
+        // 입장 존(가장 작은 id = 마을, World ZoneRegistry::FindEntryPoint)만 몬스터가 없고 나머지는 사냥터다. 자세히: Docs/zone-layout.html
+        const auto zones = GetGameData().GetAll<ZoneDef>();
+        ASSERT_FALSE(zones.empty());
+        auto entry = zones.front().zoneId;
+        for (const auto& def : zones)
         {
-            EXPECT_NE(GetGameData().Get<ZoneSpawnList>(def.zoneId), nullptr) << "존 " << def.zoneId.Value() << " 에 몬스터가 없다";
+            entry = def.zoneId.Value() < entry.Value() ? def.zoneId : entry;
+        }
+        for (const auto& def : zones)
+        {
+            const auto* const spawns = GetGameData().Get<ZoneSpawnList>(def.zoneId);
+            if (def.zoneId == entry)
+            {
+                EXPECT_EQ(spawns, nullptr) << "입장 존 " << entry.Value() << " 에는 몬스터를 세우지 않는다";
+                continue;
+            }
+            ASSERT_NE(spawns, nullptr) << "존 " << def.zoneId.Value() << " 에 몬스터가 없다";
+            EXPECT_LE(spawns->monsters.size() + spawns->fixed.size(),
+                      static_cast<size_t>(GetGameData().Get<ZoneRow>(def.zoneId)->maxMonsters));
         }
     }
 

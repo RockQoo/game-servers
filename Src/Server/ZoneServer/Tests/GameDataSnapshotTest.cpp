@@ -28,23 +28,25 @@ namespace
 
     TEST_F(GameDataSnapshotTest, Zones)
     {
-        ASSERT_EQ(GetGameData().GetAll<ZoneDef>().size(), 4u);
-        const auto* const one = GetGameData().Get<ZoneDef>(ZoneId{1});
-        ASSERT_NE(one, nullptr);
-        EXPECT_FLOAT_EQ(one->xMin, 0.0f);
-        EXPECT_FLOAT_EQ(one->xMax, 200.0f);
-        EXPECT_FLOAT_EQ(one->yMin, 200.0f);
-        EXPECT_FLOAT_EQ(one->yMax, 400.0f);
-        const auto* const four = GetGameData().Get<ZoneDef>(ZoneId{4});
-        ASSERT_NE(four, nullptr);
-        EXPECT_FLOAT_EQ(four->xMin, 200.0f);
-        EXPECT_FLOAT_EQ(four->yMax, 200.0f);
-        EXPECT_EQ(GetGameData().Get<ZoneDef>(ZoneId{5}), nullptr);
+        // 3x2, 한 변 400. 위 줄 = 고블린(2) | 마을(1) | 오크(3), 아래 줄 = 언데드(4) | 학살 숲(5) | 골렘(6).
+        ASSERT_EQ(GetGameData().GetAll<ZoneDef>().size(), 6u);
+        const auto* const village = GetGameData().Get<ZoneDef>(ZoneId{1});
+        ASSERT_NE(village, nullptr);
+        EXPECT_FLOAT_EQ(village->xMin, 400.0f);
+        EXPECT_FLOAT_EQ(village->xMax, 800.0f);
+        EXPECT_FLOAT_EQ(village->yMin, 400.0f);
+        EXPECT_FLOAT_EQ(village->yMax, 800.0f);
+        EXPECT_EQ(GetGameData().Get<ZoneRow>(ZoneId{1})->maxMonsters, 1000);
+        const auto* const golem = GetGameData().Get<ZoneDef>(ZoneId{6});
+        ASSERT_NE(golem, nullptr);
+        EXPECT_FLOAT_EQ(golem->xMin, 800.0f);
+        EXPECT_FLOAT_EQ(golem->yMax, 400.0f);
+        EXPECT_EQ(GetGameData().Get<ZoneDef>(ZoneId{7}), nullptr);
     }
 
     TEST_F(GameDataSnapshotTest, Monsters)
     {
-        ASSERT_EQ(GetGameData().GetAll<MonsterSpec>().size(), 10u);
+        ASSERT_EQ(GetGameData().GetAll<MonsterSpec>().size(), 19u);
         const auto* const troll = GetGameData().Get<MonsterSpec>(9);
         ASSERT_NE(troll, nullptr);
         EXPECT_EQ(troll->templateId, 9);
@@ -83,7 +85,25 @@ namespace
         EXPECT_EQ(goblinMage->dropItem, EItemType::Feather);
         EXPECT_FLOAT_EQ(goblinMage->bite.range, 12.0f);
         EXPECT_EQ(goblinMage->exp, 14);
-        EXPECT_EQ(GetGameData().Get<MonsterSpec>(11), nullptr);
+        EXPECT_EQ(goblinMage->dropPick, EDropPick::Item);
+        EXPECT_EQ(goblinMage->dropChance, 30);
+
+        const auto* const colossus = GetGameData().Get<MonsterSpec>(18);
+        ASSERT_NE(colossus, nullptr);
+        EXPECT_EQ(colossus->ai, EMonsterAi::Boss);
+        EXPECT_EQ(colossus->maxHp, 1500);
+        EXPECT_EQ(colossus->areaSkill.id, SkillId{20});
+        EXPECT_EQ(colossus->dropChance, 100);
+
+        // 학살 숲: 약하고, 아이템을 늘 무작위로.
+        const auto* const rat = GetGameData().Get<MonsterSpec>(19);
+        ASSERT_NE(rat, nullptr);
+        EXPECT_EQ(rat->maxHp, 20);
+        EXPECT_EQ(rat->dropGold, 2);
+        EXPECT_EQ(rat->dropItem, EItemType::None);
+        EXPECT_EQ(rat->dropPick, EDropPick::Random);
+        EXPECT_EQ(rat->dropChance, 100);
+        EXPECT_EQ(GetGameData().Get<MonsterSpec>(20), nullptr);
     }
 
     TEST_F(GameDataSnapshotTest, Skills)
@@ -163,35 +183,45 @@ namespace
         EXPECT_EQ(GetGameData().Get<LevelSpec>(11), nullptr);
     }
 
+    // spawns.csv 는 생성기(Tools/ZoneLayout/build-layout.mjs)가 만든다. 자리 하나하나 대신 규칙을 본다. 자세히: Docs/zone-layout.html
     TEST_F(GameDataSnapshotTest, Spawns)
     {
-        const auto* const one = GetGameData().Get<ZoneSpawnList>(ZoneId{1});
-        ASSERT_NE(one, nullptr);
-        // 격자: 고블린 6·코볼트 6·암살자 4 를 번갈아(1,2,3,1,2,3,...,1,2,1,2).
-        ASSERT_EQ(one->monsters.size(), 16u);
-        EXPECT_EQ(one->monsters[0]->templateId, 1);
-        EXPECT_EQ(one->monsters[1]->templateId, 2);
-        EXPECT_EQ(one->monsters[2]->templateId, 3);
-        EXPECT_EQ(one->monsters[12]->templateId, 1);
-        EXPECT_EQ(one->monsters[15]->templateId, 2);
-        // 정해진 자리: 테스트 몹 1 + 몰이 코볼트 12(반지름 7) + 몰이 암살자 12(반지름 10).
-        ASSERT_EQ(one->fixed.size(), 25u);
-        EXPECT_EQ(one->fixed[0].spec->templateId, 10);
-        EXPECT_FLOAT_EQ(one->fixed[0].offset.x, 197.0f);
-        EXPECT_FLOAT_EQ(one->fixed[0].offset.y, 100.0f);
-        EXPECT_FALSE(one->fixed[0].respawn.has_value());
-        EXPECT_EQ(one->fixed[1].spec->templateId, 2);
-        EXPECT_FLOAT_EQ(one->fixed[1].offset.x, 47.0f) << "원 위 첫 자리 = 중심 + (반지름, 0)";
-        EXPECT_FLOAT_EQ(one->fixed[1].offset.y, 160.0f);
-        ASSERT_TRUE(one->fixed[1].respawn.has_value());
-        EXPECT_EQ(one->fixed[1].respawn->count(), 1000);
-        EXPECT_EQ(one->fixed[13].spec->templateId, 3);
-        EXPECT_FLOAT_EQ(one->fixed[13].offset.x, 50.0f);
+        EXPECT_EQ(GetGameData().Get<ZoneSpawnList>(ZoneId{1}), nullptr) << "마을에는 몬스터가 없다";
 
-        const auto* const four = GetGameData().Get<ZoneSpawnList>(ZoneId{4});
-        ASSERT_NE(four, nullptr);
-        EXPECT_EQ(four->monsters.size(), 16u);
-        EXPECT_TRUE(four->fixed.empty());
-        EXPECT_EQ(std::ranges::count(four->monsters, 9, [](const MonsterSpec* spec) { return spec->templateId; }), 1) << "트롤 1";
+        for (const auto zoneId : {ZoneId{2}, ZoneId{3}, ZoneId{4}, ZoneId{6}})
+        {
+            const auto* const list = GetGameData().Get<ZoneSpawnList>(zoneId);
+            ASSERT_NE(list, nullptr);
+            EXPECT_TRUE(list->monsters.empty()) << "격자 배치 없이 무리만";
+            EXPECT_GE(list->fixed.size(), 250u) << "존 " << zoneId.Value();
+            EXPECT_LE(list->fixed.size(), 1000u);
+            EXPECT_FALSE(list->fixed.front().corpse.has_value()) << "사냥터는 시체 기본 3초";
+        }
+
+        const auto* const golem = GetGameData().Get<ZoneSpawnList>(ZoneId{6});
+        const auto bosses = std::ranges::count(golem->fixed, 18, [](const ZoneSpawnList::Fixed& fixed) { return fixed.spec->templateId; });
+        EXPECT_EQ(bosses, 1) << "골렘 바위 보스는 하나";
+        const auto boss = std::ranges::find(golem->fixed, 18, [](const ZoneSpawnList::Fixed& fixed) { return fixed.spec->templateId; });
+        EXPECT_FLOAT_EQ(boss->offset.x, 200.0f) << "존 한가운데";
+        EXPECT_FLOAT_EQ(boss->offset.y, 200.0f);
+
+        // 학살 숲: 약한 한 종류를 빽빽하게, 시체·부활 0.
+        const auto* const forest = GetGameData().Get<ZoneSpawnList>(ZoneId{5});
+        ASSERT_NE(forest, nullptr);
+        EXPECT_GE(forest->fixed.size(), 500u);
+        for (const auto& fixed : forest->fixed)
+        {
+            EXPECT_EQ(fixed.spec->templateId, 19);
+            ASSERT_TRUE(fixed.corpse && fixed.respawn);
+            EXPECT_EQ(fixed.corpse->count(), 0);
+            EXPECT_EQ(fixed.respawn->count(), 0);
+        }
+
+        // 테스트 몹은 존 2·4 경계 양쪽에 하나씩.
+        for (const auto zoneId : {ZoneId{2}, ZoneId{4}})
+        {
+            const auto& fixed = GetGameData().Get<ZoneSpawnList>(zoneId)->fixed;
+            EXPECT_EQ(std::ranges::count(fixed, 10, [](const ZoneSpawnList::Fixed& spot) { return spot.spec->templateId; }), 1);
+        }
     }
 }
