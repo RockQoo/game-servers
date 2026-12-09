@@ -3,6 +3,7 @@
 #include "Bot/BotManager.h"
 #include "BotTestSupport.h"
 #include "Server/Common/Gen/Error.h"
+#include "Server/Core/Src/Network/Service.h"
 
 namespace
 {
@@ -25,7 +26,8 @@ namespace
                 _manager = std::make_unique<BotManager>(_config, _data, _worldLinkHandler, [this](Core::IPacketHandler& handler)
                 {
                     _connects.push_back(&handler);
-                    return std::shared_ptr<Core::Connector>{};
+                    return _network ? _network->Connect("127.0.0.1", kNobodyListens, handler, ClientLinkLimits())
+                                    : std::shared_ptr<Core::Connector>{};
                 });
             }
             return *_manager;
@@ -71,8 +73,12 @@ namespace
                                            .waypoints = {Common::Position{120.0f, 100.0f}}};
         }
 
+        // 실제 연결을 여는 시험만 쓴다. 아무도 듣지 않는 포트라 열리지 않고 재시도만 한다.
+        static constexpr uint16_t kNobodyListens = 1;
+
         // 위에 둔다: 세션이 처리기(봇)를 참조로 들고 있어 봇보다 늦게 없어져야 한다(SessionTap 머리말).
         TestSupport::SessionTap _tap;
+        std::unique_ptr<Core::Service> _network;
         BotConfig _config{};
         BotGameData _data{BotTest::MakeData()};
         W2BHandler _worldLinkHandler;
@@ -188,6 +194,27 @@ namespace
         Tick(600ms);
         EXPECT_EQ(_connects.size(), 2u);
         EXPECT_EQ(Manager().DevConnectAttempts(0), 2u);
+    }
+
+    // Gateway 가 내려가 있는 동안 개발 봇은 로그인 시간 초과마다 새로 붙는다. 열린 적 없이 끝난 봇이 쌓이면 안 된다.
+    TEST_F(BotManagerTest, DevBotsThatNeverConnectedAreFreedWhileTheGatewayIsDown)
+    {
+        _network = std::make_unique<Core::Service>(1);
+        _network->Start();
+        _config.devBots.count = 1;
+        OpenWorldLink();
+        Tick();
+        for (int attempt = 0; attempt < 3; ++attempt)
+        {
+            Tick(_config.loginTimeout + 1ms);   // 접속 시간 초과로 끝난다
+            Tick(_config.devBots.reconnectDelay + 1ms);   // 지우고 새로 붙는다
+        }
+        EXPECT_GE(Manager().DevConnectAttempts(0), 3u);
+        EXPECT_EQ(Manager().RetiredCount(), 0u);
+
+        _manager->Shutdown();
+        _network->Stop();
+        _network->Join();
     }
 
     // ── 오프라인 봇 ──

@@ -530,6 +530,32 @@ namespace
         server.Join();
     }
 
+    // Stop 이 지나간 뒤 연 연결은 Stop 을 받지 못해 멈춘 완료 포트에 재시도를 건다.
+    TEST(ConnectorTest, ConnectAfterStopThrows)
+    {
+        Service client(1);
+        client.Start();
+        client.Stop();
+        RecordingHandler late;
+        EXPECT_THROW((void)client.Connect("127.0.0.1", NextPort(), late, kTestLimits), std::logic_error);
+        client.Join();
+    }
+
+    // 핸들러를 놓았다 = Stop 뒤로 그 핸들러를 다시 부르지 않는다. 열린 적 없는 연결의 핸들러를 지워도 되는 신호다.
+    TEST(ConnectorTest, HandlerIsReleasedOnlyAfterStopAndNoCallbackIsRunning)
+    {
+        Service client(1);
+        client.Start();
+        RecordingHandler nobody;
+        const auto pending = client.Connect("127.0.0.1", NextPort(), nobody, kTestLimits);
+        EXPECT_FALSE(pending->IsHandlerReleased()) << "재시도 중에는 열릴 수 있다";
+        pending->Stop();
+        EXPECT_TRUE(pending->IsHandlerReleased());
+        EXPECT_EQ(nobody.opened.load(), 0);
+        client.Stop();
+        client.Join();
+    }
+
     TEST(ListenerTest, PortAlreadyInUseThrows)
     {
         const uint16_t port = NextPort();

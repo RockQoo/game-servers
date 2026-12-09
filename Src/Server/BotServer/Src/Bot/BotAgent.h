@@ -68,8 +68,7 @@ public:
     [[nodiscard]] Common::Position GetPosition() const noexcept { return _self; }
     [[nodiscard]] std::span<const Common::Position> GetWaypoints() const noexcept { return _setup.waypoints; }
 
-    // 지워도 되는가: 접속이 열렸다면 OnClosed 까지 받았고, 열린 적 없으면 재시도를 멈췄다. 열린 적 없이 멈춘 것은
-    // 멈춘 뒤 늦게 열릴 수 있어 BotManager 가 끝까지 들고 있다(IsSafeToDelete 가 false).
+    // 지워도 되는가: 접속이 열렸다면 OnClosed 까지 받았고, 열린 적 없으면 Connector 가 이 봇을 놓았다(Stop 뒤 열림 콜백이 다시 오지 않는다).
     [[nodiscard]] bool IsSafeToDelete() const;
     [[nodiscard]] bool WasOpened() const;
 

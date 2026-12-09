@@ -57,8 +57,10 @@ BotAgent::Inbox BotAgent::TakeInbox()
 
 bool BotAgent::IsSafeToDelete() const
 {
+    // 열렸는지보다 먼저 본다: 놓았다면 열림 콜백도 이미 끝나 _opened 가 그 결과다.
+    const bool released = !_connector || _connector->IsHandlerReleased();
     const std::lock_guard lock(_inboxMutex);
-    return _opened ? _closed : false;
+    return _opened ? _closed : released;
 }
 
 bool BotAgent::WasOpened() const

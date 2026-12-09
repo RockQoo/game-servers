@@ -29,6 +29,14 @@ namespace Core
         // 다른 스레드(종료 경로)에서 불린다. 여러 번 불려도 안전하다.
         void Stop();
 
+        // Stop 뒤이고 도는 연결 완료 처리도 없다: 이 핸들러를 다시 부르지 않는다(열린 적 없는 연결의 핸들러를 지워도 된다).
+        // 열린 연결이면 그 세션의 OnClosed 까지는 핸들러가 살아 있어야 한다.
+        [[nodiscard]] bool IsHandlerReleased() const noexcept
+        {
+            // 순서 보장(seq_cst): OnConnect 는 세고 나서 _stopped 를 보고, 여기는 _stopped 를 보고 나서 센다.
+            return _stopped.load() && _callbacksRunning.load() == 0;
+        }
+
         // 맺었거나 그만뒀다: 더 할 일이 없어 Service 가 목록에서 뺀다.
         [[nodiscard]] bool IsFinished() const noexcept
         {
@@ -55,6 +63,7 @@ namespace Core
         // Start() 를 부른 스레드나 재시도 타이머 스레드에서 돈다.
         void DoConnect();
         void OnConnect(DWORD error);
+        void HandleConnect(DWORD error);
         void ScheduleRetry();
 
         IoWorker& _worker;
@@ -68,6 +77,7 @@ namespace Core
         std::atomic<SOCKET> _connectSocket{INVALID_SOCKET};
         std::atomic<bool> _stopped{false};
         std::atomic<bool> _finished{false};
+        std::atomic<int> _callbacksRunning{0};
         std::atomic<SessionId> _nextSessionId{1};
 
         ConnectOperation _connectOperation{*this};

@@ -39,13 +39,14 @@ void BotApp::Run()
 
     _network.Join();
 
-    _tickTimer.Stop();
     _manager.Shutdown();
     LOG.Info(ELogCategory::General, "BotServer 종료 완료");
 }
 
 void BotApp::Stop()
 {
+    // 틱부터 세운다: 틱이 여는 연결(World 다시 연결·개발 봇)은 Service 가 멈춘 뒤면 Connect 가 던진다.
+    _tickTimer.Stop();
     _network.Stop();
 }
 
@@ -61,7 +62,7 @@ void BotApp::OnTick()
         }
         catch (const std::exception& ex)
         {
-            // 종료 중(Service 가 멈췄다)이면 던진다. 다음 틱에 Join 이 돌아온다.
+            // Stop 이 틱을 먼저 세워 종료 중에는 오지 않는다. 오면 다음 틱(1초 뒤)에 다시 해 본다.
             LOG.Warning(ELogCategory::General, "World 다시 연결 실패").KV("Message", ex.what());
         }
     }

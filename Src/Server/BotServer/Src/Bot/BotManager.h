@@ -32,6 +32,7 @@ public:
     [[nodiscard]] size_t LoggingInDevCount() const;
     [[nodiscard]] BotAgent* FindAgent(std::string_view playerName) const;
     [[nodiscard]] size_t DevConnectAttempts(size_t index) const { return _devSlots.at(index).attempts; }
+    [[nodiscard]] size_t RetiredCount() const noexcept { return _retired.size(); }
 
 private:
     struct DevSlot
@@ -62,6 +63,6 @@ private:
     std::vector<DevSlot> _devSlots;
     Clock::time_point _nextDevConnectAt{};
 
-    // 끝났지만 아직 지우면 안 되는 봇(OnClosed 전, 또는 열린 적 없이 재시도를 멈춘 것). 안전해지면 지운다.
+    // 끝났지만 아직 지우면 안 되는 봇(OnClosed 전, 또는 열림 콜백이 도는 중). 안전해지면 지운다.
     std::vector<std::unique_ptr<BotAgent>> _retired;
 };

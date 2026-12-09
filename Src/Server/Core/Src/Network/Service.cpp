@@ -42,6 +42,10 @@ namespace Core
             {
                 throw std::logic_error("Service::Connect 는 Start() 뒤에만 부른다(앞이면 AddConnector)");
             }
+            if (_stopped)
+            {
+                throw std::logic_error("Service::Connect 를 Stop() 뒤에 불렀다");
+            }
             // 끝난 것은 여기서 걸러 낸다: 봇을 계속 띄우는 프로세스에서 목록이 끝없이 자라지 않게.
             std::erase_if(_connectors, [](const auto& done) { return done->IsFinished(); });
             _connectors.push_back(connector);
@@ -121,6 +125,7 @@ namespace Core
         std::vector<std::shared_ptr<Connector>> connectors;
         {
             const std::lock_guard lock(_connectorsMutex);
+            _stopped = true;
             connectors = _connectors;
         }
         for (const auto& connector : connectors)

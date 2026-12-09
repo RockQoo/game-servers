@@ -41,7 +41,7 @@ namespace Core
 
     void Connector::Stop()
     {
-        _stopped.store(true, std::memory_order_release);
+        _stopped.store(true);
         _retryTimer.Cancel();
 
         // 닫으면 걸린 ConnectEx 가 실패로 완료되고 OnConnect 가 _stopped 를 본다.
@@ -131,9 +131,17 @@ namespace Core
 
     void Connector::OnConnect(const DWORD error)
     {
+        // _stopped 를 보기 전에 센다: Stop 을 못 본 완료 처리가 핸들러를 부르는 동안 IsHandlerReleased 가 거짓이게.
+        _callbacksRunning.fetch_add(1);
+        HandleConnect(error);
+        _callbacksRunning.fetch_sub(1);
+    }
+
+    void Connector::HandleConnect(const DWORD error)
+    {
         // Stop() 이 먼저 꺼내 닫았으면 여기는 INVALID_SOCKET 을 받는다.
         const SOCKET socket = _connectSocket.exchange(INVALID_SOCKET);
-        if (_stopped.load(std::memory_order_acquire) || socket == INVALID_SOCKET)
+        if (_stopped.load() || socket == INVALID_SOCKET)
         {
             if (socket != INVALID_SOCKET)
             {
