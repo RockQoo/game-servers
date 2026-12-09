@@ -162,10 +162,10 @@ godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20
 `Tools/StressBot`은 수백 연결로 이동·전투·룻 줍기를 하는 부하 봇입니다. 자기 이동 확인이 3초 넘게 안 오면 `STALL`로 세고,
 끝에 받은 골드·아이템 합을 `check-db.ps1`의 DB 합과 비교합니다. 측정 모드(`--mode=gather|handoff|login`)와
 `Scripts/perf.ps1`은 [부하 측정 지표](https://RockQoo.github.io/game-servers/Docs/perf-metrics.html)에 정리했습니다.
-봇은 몬스터가 없는 마을에서 시작하므로, 사냥 부하는 `--home-zone=5`(학살 숲 안을 돈다)로 겁니다.
+봇은 몬스터가 없는 마을에서 시작하므로, 사냥 부하는 `--home-zone=5 --cross=0`(학살 숲 안만 돈다)으로 겁니다. `--cross=0`을 빼면 봇은 목표를 고를 때마다 `--cross`(기본 0.2) 확률로 월드 아무 지점을 골라 학살 숲 밖으로 나갑니다.
 
 ```bat
-dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300 --home-zone=5
+dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300 --home-zone=5 --cross=0
 ```
 
 ---

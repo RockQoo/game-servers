@@ -230,7 +230,7 @@ foreach (var placement in GameData.Instance.PropTable.All)
     <tr><td><code>monsters.csv</code> <code>drop_pick</code>, <code>drop_chance</code></td><td><code>item</code>(기본, <code>drop_item</code> 하나) 또는 <code>random</code>(이때 <code>drop_item</code>은 <code>None</code>), 아이템이 떨어질 확률(기본 30)</td></tr>
     <tr><td><code>props.csv</code></td><td><code>id,zone,model,x,y,angle</code>. 모델 파일이 없거나 자리가 존 한 변 밖이면 클라이언트가 뜨지 않는다</td></tr>
     <tr><td><code>bot.cfg</code> <code>dev_bots.path</code></td><td>비우면 개발 봇은 월드 전체에서 무작위 지점을 고른다(마을에는 몬스터가 없어서)</td></tr>
-    <tr><td>StressBot <code>--home-zone=N</code></td><td>wander 모드에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다. 학살 숲 부하는 <code>--home-zone=5</code></td></tr>
+    <tr><td>StressBot <code>--home-zone=N</code></td><td>wander 모드에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다. <code>--cross</code>(기본 0.2) 확률로는 여전히 월드 아무 지점을 고르므로, 학살 숲 부하는 <code>--home-zone=5 --cross=0</code></td></tr>
   </table>
   <p class="note">배치 다시 만들기: <code>node Tools/ZoneLayout/build-layout.mjs</code>(spawns.csv·props.csv 를 덮어쓴다). 새 소품 모델은 <code>Tools/Polyfork/models.json</code>의 <code>props</code>에 넣고 <code>node Tools/Polyfork/build-models.mjs</code>.</p>
 </section>
