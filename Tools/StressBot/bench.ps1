@@ -62,37 +62,53 @@ foreach ($name in 'world_server.log', 'gateway_server.log') {
     $logOffsets[$name] = if (Test-Path $path) { (Get-Item $path).Length } else { 0 }
 }
 
-$global:LASTEXITCODE = 0
-& (Join-Path $Root 'Scripts\start-servers.ps1') | Out-Null
-if ($LASTEXITCODE) { throw "start-servers.ps1 실패(종료 코드 $LASTEXITCODE)" }
-Start-Sleep -Seconds 3
-
 $botLog = Join-Path ([IO.Path]::GetTempPath()) ("bench-{0}-{1}.log" -f $Label, (Get-Date -Format 'HHmmss'))
-# 데이터 표도 그 커밋 것(-Root 의 Shared\Data). 봇은 지금 폴더부터 데이터 폴더를 찾으므로 넘기지 않으면 다른 커밋 표를 읽는다.
-& dotnet run -c Release --project (Join-Path $Root 'Tools\StressBot') -- "--bots=$Bots" "--duration=$Duration" "--data=$dataDir" @BotArgs *> $botLog
+$servers = @()
+$botExitCode = $null
+$failure = $null
+# 서버를 띄운 뒤로는 어떤 오류·Ctrl+C 에도 finally 에서 이 -Root 서버를 내린다. 오류는 결과 줄(verdict fail, error)로 남긴 뒤 다시 던진다.
+try {
+    $global:LASTEXITCODE = 0
+    & (Join-Path $Root 'Scripts\start-servers.ps1') | Out-Null
+    if ($LASTEXITCODE) { throw "start-servers.ps1 실패(종료 코드 $LASTEXITCODE)" }
+    Start-Sleep -Seconds 3
 
-# 봇이 끝난 직후. 모든 실행이 같은 시점에 잰다.
-$servers = foreach ($process in Get-Process $serverNames -ErrorAction SilentlyContinue | Where-Object { Test-InBin $_ }) {
-    [ordered]@{
-        name   = $process.Name
-        cpuSec = [math]::Round($process.CPU, 1)
-        peakMB = [math]::Round($process.PeakWorkingSet64 / 1MB)
-        endMB  = [math]::Round($process.WorkingSet64 / 1MB)
+    # Windows PowerShell 5.1 은 'Stop' 아래에서 네이티브 프로그램의 stderr 한 줄을 종료 오류로 바꾼다(봇이 처리 안 된 예외로 죽으면
+    # 스크립트가 여기서 멈췄다). 봇의 성패는 종료 코드와 로그로 본다.
+    # 데이터 표도 그 커밋 것(-Root 의 Shared\Data). 봇은 지금 폴더부터 데이터 폴더를 찾으므로 넘기지 않으면 다른 커밋 표를 읽는다.
+    $ErrorActionPreference = 'Continue'
+    & dotnet run -c Release --project (Join-Path $Root 'Tools\StressBot') -- "--bots=$Bots" "--duration=$Duration" "--data=$dataDir" @BotArgs *> $botLog
+    $botExitCode = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+
+    # 봇이 끝난 직후. 모든 실행이 같은 시점에 잰다.
+    $servers = @(foreach ($process in Get-Process $serverNames -ErrorAction SilentlyContinue | Where-Object { Test-InBin $_ }) {
+        [ordered]@{
+            name   = $process.Name
+            cpuSec = [math]::Round($process.CPU, 1)
+            peakMB = [math]::Round($process.PeakWorkingSet64 / 1MB)
+            endMB  = [math]::Round($process.WorkingSet64 / 1MB)
+        }
+    })
+}
+catch {
+    $failure = $_
+}
+finally {
+    $ErrorActionPreference = 'Stop'
+    # 이 -Root 의 실행 파일만 내린다: 이름으로 내리면 다른 worktree 에서 띄운 서버까지 내린다. 받는 쪽부터(stop-servers.ps1 과 같은 순서).
+    $stopped = foreach ($name in @('BotServer', 'GatewayServer', 'ZoneServer', 'WorldServer')) {
+        Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { Test-InBin $_ } |
+            ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue; $_ }
     }
-}
-
-# 이 -Root 의 실행 파일만 내린다: 이름으로 내리면 다른 worktree 에서 띄운 서버까지 내린다. 받는 쪽부터(stop-servers.ps1 과 같은 순서).
-$stopped = foreach ($name in @('BotServer', 'GatewayServer', 'ZoneServer', 'WorldServer')) {
-    Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { Test-InBin $_ } |
-        ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue; $_ }
-}
-# 사이에 스스로 끝난 프로세스로 Stop-Process 가 실패해도 멈추지 않는다: 못 내린 것은 아래 남은 서버 경고가 알린다.
-# Stop-Process 는 끝나기를 기다리지 않는다. 바로 이어 도는 다음 실행이 끝나는 중인 프로세스를 시작 전 검사에서 보지 않게 기다린다.
-if ($stopped) { $stopped | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue }
-$left = @(Get-Process -Name $allNames -ErrorAction SilentlyContinue)
-if ($left) {
-    # 경로를 못 읽었거나(-Root 를 subst·junction 으로 넘김 등) 다른 경로의 서버다. 다음 실행은 시작 전 검사에서 멈춘다.
-    Write-Warning "내리지 못한 서버가 남았다($(Format-ServerList $left)). 이 -Root($binFull) 실행 파일만 내린다."
+    # 사이에 스스로 끝난 프로세스로 Stop-Process 가 실패해도 멈추지 않는다: 못 내린 것은 아래 남은 서버 경고가 알린다.
+    # Stop-Process 는 끝나기를 기다리지 않는다. 바로 이어 도는 다음 실행이 끝나는 중인 프로세스를 시작 전 검사에서 보지 않게 기다린다.
+    if ($stopped) { $stopped | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue }
+    $left = @(Get-Process -Name $allNames -ErrorAction SilentlyContinue)
+    if ($left) {
+        # 경로를 못 읽었거나(-Root 를 subst·junction 으로 넘김 등) 다른 경로의 서버다. 다음 실행은 시작 전 검사에서 멈춘다.
+        Write-Warning "내리지 못한 서버가 남았다($(Format-ServerList $left)). 이 -Root($binFull) 실행 파일만 내린다."
+    }
 }
 
 function Get-NewLogText([string]$name) {
@@ -110,7 +126,8 @@ function Get-MaxPending([string]$text) {
     if ($values) { ($values | Measure-Object -Maximum).Maximum } else { 0 }
 }
 
-$bot = Get-Content $botLog -Encoding UTF8 -Raw
+# 봇이 뜨기 전에 멈췄으면 로그가 없다. 빈 값으로 두고 결과 줄은 그대로 남긴다.
+$bot = if (Test-Path $botLog) { [string](Get-Content $botLog -Encoding UTF8 -Raw) } else { '' }
 $stallLines = [regex]::Matches($bot, 'STALL 봇 \d+개.*?최대 ([\d.]+)초')
 $stallMax = if ($stallLines.Count) { ($stallLines | ForEach-Object { [double]$_.Groups[1].Value } | Measure-Object -Maximum).Maximum } else { 0 }
 $final = [regex]::Match($bot, '\[stress\] 끝 .*')
@@ -123,7 +140,9 @@ $result = [ordered]@{
     commit            = (& git -C $Root rev-parse --short HEAD)
     bots              = $Bots
     durationSec       = $Duration
-    verdict           = if ($bot -match '\[stress\] 통과') { 'pass' } else { 'fail' }
+    verdict           = if (-not $failure -and $bot -match '\[stress\] 통과') { 'pass' } else { 'fail' }
+    error             = if ($failure) { [string]$failure } else { $null }
+    botExitCode       = $botExitCode
     stallReports      = $stallLines.Count
     stallMaxSec       = $stallMax
     packetsIn         = [int64]([regex]::Match($final.Value, ' in=(\d+)').Groups[1].Value)
@@ -149,3 +168,4 @@ $result = [ordered]@{
 
 ($result | ConvertTo-Json -Compress -Depth 4) | Add-Content -Path $OutFile -Encoding UTF8
 $result | ConvertTo-Json -Depth 4
+if ($failure) { throw $failure }
