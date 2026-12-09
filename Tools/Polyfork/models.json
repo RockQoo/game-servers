@@ -1,5 +1,5 @@
 {
-  "_comment": "클라이언트 모델 목록. name = Src/Client/Assets/Models/<name>.glb, id = polyfork 에셋 id, clips = 클라이언트 이름 -> polyfork 클립 이름(cdn/anim-index.json). props = 클립 없는 소품(바닥의 나무).",
+  "_comment": "클라이언트 모델 목록. name = Src/Client/Assets/Models/<name>.glb, id = polyfork 에셋 id, clips = 클라이언트 이름 -> polyfork 클립 이름(cdn/anim-index.json). props = 클립 없는 소품(바닥의 나무, 존 소품 Shared/Data/props.csv).",
   "models": [
     { "name": "knight",          "id": "human-knight-f544dd",     "clips": { "idle": "Sword idle",  "walk": "Walk",        "attack": "Sword slash A",  "hit": "Hit chest", "die": "Death" } },
     { "name": "mage",            "id": "elf-mage-de335e",         "clips": { "idle": "Spell idle",  "walk": "Walk",        "attack": "Spell cast",     "hit": "Hit chest", "die": "Death" } },
@@ -11,7 +11,14 @@
     { "name": "bone_warrior",    "id": "bone-warrior-3a0f95",     "clips": { "idle": "Sword idle",  "walk": "Walk",        "attack": "Sword attack",   "hit": "Hit chest", "die": "Death" } },
     { "name": "orc_brute",       "id": "orc-brute-08c6ca",        "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Sword slash C",  "hit": "Hit chest", "die": "Death" } },
     { "name": "orc_hunter",      "id": "orc-hunter-4f0410",       "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Throw",          "hit": "Hit chest", "die": "Death" } },
-    { "name": "troll",           "id": "ashen-troll-312ae4",      "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } }
+    { "name": "troll",           "id": "ashen-troll-312ae4",      "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } },
+    { "name": "skeleton",        "id": "skeleton-warrior-base",   "clips": { "idle": "Sword idle",  "walk": "Walk",        "attack": "Sword slash A",  "hit": "Hit chest", "die": "Death" } },
+    { "name": "revenant",        "id": "dark-knight-f2fe62",      "clips": { "idle": "Sword idle",  "walk": "Walk",        "attack": "Sword slash C",  "hit": "Hit chest", "die": "Death" } },
+    { "name": "wraith",          "id": "sea-ghost-base",          "clips": { "idle": "Spell idle",  "walk": "Walk",        "attack": "Spell cast",     "hit": "Hit chest", "die": "Death" } },
+    { "name": "magma_goblin",    "id": "magma-goblin-base",       "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Punch jab",      "hit": "Hit head",  "die": "Death" } },
+    { "name": "lava_golem",      "id": "furnace-golem-base",      "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } },
+    { "name": "tree_golem",      "id": "iridescent-treegolem-base", "clips": { "idle": "Idle",      "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } },
+    { "name": "mud_colossus",    "id": "mud-colossus-c991a2",     "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } }
   ],
   "props": [
     { "name": "tree_pine",       "id": "tall-pine-tree-ab4108" },
@@ -23,6 +30,24 @@
     { "name": "rock_small",      "id": "small-rock-db33a7" },
     { "name": "rock_field",      "id": "field-rock-5e37c6" },
     { "name": "icon_bag",        "id": "leather-belt-satchel-5bb107" },
-    { "name": "icon_mail",       "id": "curbside-mailbox-0e0736" }
+    { "name": "icon_mail",       "id": "curbside-mailbox-0e0736" },
+    { "name": "fence",           "id": "wooden-fence-section-d72055" },
+    { "name": "market_stall",    "id": "market-stall-94937d" },
+    { "name": "fire_pit",        "id": "stone-fire-pit-4136b0" },
+    { "name": "crate",           "id": "wooden-crate-b9c96a" },
+    { "name": "barrel",          "id": "barrel-aadc94" },
+    { "name": "grain_sack",      "id": "grain-sack-401d96" },
+    { "name": "palisade",        "id": "palisade-wall-621e29" },
+    { "name": "tent_ridge",      "id": "canvas-ridge-tent-f0df0d" },
+    { "name": "tent_soldier",    "id": "soldiers-tent-4bd5b9" },
+    { "name": "tent_commander",  "id": "commander-s-tent-c8b8b5" },
+    { "name": "firewood",        "id": "firewood-stack-8a2899" },
+    { "name": "bone_totem",      "id": "bone-warning-totem-56cf4a" },
+    { "name": "grave_markers",   "id": "crypt-grave-markers-8fd1ef" },
+    { "name": "broken_column",   "id": "broken-cathedral-column-edcc8c" },
+    { "name": "dead_tree",       "id": "dead-tree-6795fa" },
+    { "name": "boulder",         "id": "large-boulder-a29b99" },
+    { "name": "rock_spire",      "id": "rock-spire-13819c" },
+    { "name": "fern",            "id": "fern-plant-1559b8" }
   ]
 }
