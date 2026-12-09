@@ -17,17 +17,22 @@ public static class RampSchedule
     {
         return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var perSecond) && IsValidRate(perSecond)
             ? perSecond
-            : throw new ArgumentException($"--ramp={text} 은 0보다 큰 유한한 수여야 한다(초당 접속 수)");
+            : throw new ArgumentException($"--ramp={text} 은 {MinRate} 이상 {MaxRate} 이하의 수여야 한다(초당 접속 수)");
     }
 
-    public static bool IsValidRate(double perSecond) => double.IsFinite(perSecond) && perSecond > 0;
+    // 하한: 간격 100초까지(더 작으면 사실상 멈추고, 1e-300 같은 값은 1/perSecond 가 TimeSpan 을 넘는다).
+    // 상한: 간격 0.1ms 까지(1e7 를 넘으면 간격이 0틱이 되어 전원 한꺼번에가 된다).
+    public const double MinRate = 0.01;
+    public const double MaxRate = 10_000;
+
+    public static bool IsValidRate(double perSecond) => perSecond is >= MinRate and <= MaxRate;
 
     // previousDue: 방금 띄운 봇의 예정 시각(첫 봇은 0). 돌려준 값이 다음 봇의 예정 시각이고, now 가 그보다 앞이면 그만큼 기다린다.
     public static TimeSpan NextDue(TimeSpan previousDue, double perSecond, TimeSpan now)
     {
         if (!IsValidRate(perSecond))
         {
-            throw new ArgumentOutOfRangeException(nameof(perSecond), perSecond, "0보다 큰 유한한 수여야 한다");
+            throw new ArgumentOutOfRangeException(nameof(perSecond), perSecond, $"{MinRate} 이상 {MaxRate} 이하여야 한다");
         }
 
         var due = previousDue + TimeSpan.FromSeconds(1 / perSecond);

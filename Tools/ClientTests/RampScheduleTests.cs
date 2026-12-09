@@ -96,10 +96,26 @@ public sealed class RampScheduleTests
     [DataRow("abc")]       // 전에는 --ramp 없는 FormatException
     [DataRow("")]
     [DataRow("0,5")]       // 전에는 천 단위 쉼표로 읽혀 5(열 배 빠른 접속)
+    [DataRow("1e-300")]    // 전에는 받았고 첫 봇 뒤 NextDue 가 OverflowException(간격 1e300초)
+    [DataRow("1e-8")]      // 전에는 받았고 다음 봇까지 약 3년
+    [DataRow("0.009")]
+    [DataRow("1e300")]     // 전에는 받았고 간격이 0틱이라 전원 한꺼번에
+    [DataRow("10001")]
     public void ParseRateRejectsZeroNegativeAndNonFinite(string text)
     {
         var error = Assert.ThrowsExactly<ArgumentException>(() => RampSchedule.ParseRate(text));
         StringAssert.Contains(error.Message, "--ramp");
+    }
+
+    [TestMethod]
+    [DataRow("0.01")]
+    [DataRow("10000")]
+    public void ParseRateBoundsKeepNextDueInRange(string text)
+    {
+        var perSecond = RampSchedule.ParseRate(text);
+        var due = RampSchedule.NextDue(TimeSpan.Zero, perSecond, TimeSpan.Zero);
+        Assert.AreEqual(TimeSpan.FromSeconds(1 / perSecond), due);
+        Assert.IsTrue(due > TimeSpan.Zero && due <= TimeSpan.FromSeconds(100), $"간격 {due}");
     }
 
     [TestMethod]
