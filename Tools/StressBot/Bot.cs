@@ -64,7 +64,7 @@ public sealed class Bot(int index, string name, Options options)
     public bool Entered { get; private set; }
 
     /// <summary>측정 구간을 열어도 된다(BotReadiness). Program 의 다른 Task 가 읽는다.</summary>
-    public bool Ready => BotReadiness.IsReady(options.Mode, options.HomeZone, Entered, Idle, Volatile.Read(ref arrived_));
+    public bool Ready => BotReadiness.IsReady(options.Mode, options.HomeZone, entered: Entered, idle: Idle, arrived: Volatile.Read(ref arrived_));
     private bool WaitsForHomeZone => BotReadiness.WaitsForHomeZone(options.Mode, options.HomeZone);
     private bool arrived_;
     public long Gold { get; private set; } = -1;
@@ -393,7 +393,7 @@ public sealed class Bot(int index, string name, Options options)
             Interlocked.Increment(ref Stats.Handoffs);
         }
 
-        if (!arrived_ && BotReadiness.EnterMarksArrival(options.Mode, options.HomeZone, zoneId))
+        if (!arrived_ && BotReadiness.EnterMarksArrival(options.Mode, options.HomeZone, enteredZone: zoneId))
         {
             Volatile.Write(ref arrived_, true);
         }
