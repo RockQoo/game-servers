@@ -117,4 +117,36 @@ public sealed class ClientZoneBytesTests
     [TestMethod]
     public void Z2CTaskResult() =>
         PacketBytes.Check(new Packets.Z2CTaskResult(-100004, (ushort)515, -3000000021001L, new Packets.TaskRecord[] { new Packets.TaskRecord((ushort)1029, new byte[] { 5, 6, 7 }), new Packets.TaskRecord((ushort)1543, new byte[] { 7, 8, 9 }) }), "5C79FEFF0302F77D108245FDFFFF02000504030005060707060300070809");
+
+    [TestMethod]
+    public void Z2CHpNotify() =>
+        PacketBytes.Check(new Packets.Z2CHpNotify(-1000000007001L, 200007, -300010), "A7D45A2B17FFFFFF470D0300166CFBFF");
+
+    [TestMethod]
+    public void Z2CMpNotify() =>
+        PacketBytes.Check(new Packets.Z2CMpNotify(-100004, 200007), "5C79FEFF470D0300");
+
+    [TestMethod]
+    public void C2ZNpcShopBuy() =>
+        PacketBytes.Check(new Packets.C2ZNpcShopBuy((ushort)258, (ushort)515, -300010), "02010302166CFBFF");
+
+    [TestMethod]
+    public void C2ZNpcShopSell() =>
+        PacketBytes.Check(new Packets.C2ZNpcShopSell(-1000000007001L, 200007), "A7D45A2B17FFFFFF470D0300");
+
+    [TestMethod]
+    public void C2ZItemUse() =>
+        PacketBytes.Check(new Packets.C2ZItemUse(-1000000007001L), "A7D45A2B17FFFFFF");
+
+    [TestMethod]
+    public void Z2CNpcShopBuyResult() =>
+        PacketBytes.Check(new Packets.Z2CNpcShopBuyResult(-100004, (ushort)515, (ushort)772, 400013), "5C79FEFF030204038D1A0600");
+
+    [TestMethod]
+    public void Z2CNpcShopSellResult() =>
+        PacketBytes.Check(new Packets.Z2CNpcShopSellResult(-100004, 2000000014001L, -300010, 4000000028001L), "5C79FEFFB1564AA9D1010000166CFBFF61AD9452A3030000");
+
+    [TestMethod]
+    public void Z2CItemUseResult() =>
+        PacketBytes.Check(new Packets.Z2CItemUseResult(-100004, 2000000014001L, (ushort)772), "5C79FEFFB1564AA9D10100000403");
 }

@@ -24,7 +24,14 @@ public:
     // 표(items.csv)에 있는 번호인지는 부르는 쪽이 본다(PlayerBag::AddItem): 모델은 표를 모른다.
     [[nodiscard]] EErrorCode AddItem(const Common::ItemTemplateId templateId, const int32_t count, const int32_t maxStack, Core::UnitOfWork& unitOfWork);
 
+    // 묶음 하나에서 count 개를 뺀다(1 ~ 가진 수). 남으면 ItemCountTask, 0 이 되면 묶음을 지우고 ItemDelTask(Prev = 지운 묶음).
+    // 실패하면 아무것도 바꾸지 않는다.
+    [[nodiscard]] EErrorCode RemoveCount(const Common::ItemId itemId, const int32_t count, Core::UnitOfWork& unitOfWork);
+
     // ── 롤백 전용 ── 태스크는 받은 통(RollbackUnitOfWork)이 버린다.
+
+    // ItemDel 되돌리기: 지운 묶음을 itemId 그대로 되살린다(칸 순서는 끝으로 간다 -- 순서는 저장하지 않는 값이다).
+    void RestoreStack(const Common::ItemInfo& stack, Core::UnitOfWork& unitOfWork);
 
     [[nodiscard]] EErrorCode RemoveStack(const Common::ItemId itemId, Core::UnitOfWork& unitOfWork);
 

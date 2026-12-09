@@ -77,8 +77,14 @@ public enum ErrorCode : int
     ItemNotFound = 401,
     /// <summary>알 수 없는 아이템 종류(None 포함)</summary>
     UnknownItemType = 402,
-    /// <summary>개수가 1보다 작다</summary>
+    /// <summary>개수가 1보다 작거나 상한(살 때 Common::kMaxShopBuyCount, 팔 때 가진 수)을 넘는다</summary>
     InvalidItemCount = 403,
+    /// <summary>먹을 수 없는 아이템이다(물약만, items.csv item_type)</summary>
+    ItemNotUsable = 404,
+    /// <summary>쓰러진 사람은 물약을 먹지 못한다</summary>
+    ItemUserDead = 405,
+    /// <summary>상점이 사지 않는 아이템이다(items.csv sell_price 0)</summary>
+    ItemNotSellable = 406,
 
     // ---- Loot (500 ~ 599) ----
     /// <summary>그 unitId 의 룻이 이 존에 없다(이미 사라졌거나 룻이 아니다)</summary>
@@ -109,6 +115,14 @@ public enum ErrorCode : int
     OfflineAlreadyBot = 704,
     /// <summary>앞서 보낸 시작의 토큰이 아직 쓰이지 않았다(봇이 들어오거나 토큰 유효 시간이 지난 뒤 다시)</summary>
     OfflineAlreadyStarted = 705,
+
+    // ---- Npc (800 ~ 899) ----
+    /// <summary>그 번호의 상점 NPC 가 이 존에 없다(npcs.csv, role shop)</summary>
+    NpcNotFound = 800,
+    /// <summary>상점 NPC 와의 거리가 Common::kNpcShopRange 밖이다</summary>
+    NpcTooFar = 801,
+    /// <summary>그 NPC 가 팔지 않는 아이템이다(npc_shop_items.csv)</summary>
+    ShopItemNotSold = 802,
 
     // 예약(쓰지 않는 값, 재사용 금지): 102
 }

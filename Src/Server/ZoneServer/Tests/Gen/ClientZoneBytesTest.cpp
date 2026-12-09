@@ -172,4 +172,52 @@ namespace
         const auto sample = Z2CTaskResult{.errorCode = -100004, .requestPacketId = 515, .requestId = -3000000021001, .tasks = {TaskRecord{.kind = 1029, .payload = {std::byte{0x05}, std::byte{0x06}, std::byte{0x07}}}, TaskRecord{.kind = 1543, .payload = {std::byte{0x07}, std::byte{0x08}, std::byte{0x09}}}}};
         Tests::CheckWireBytes(sample, "5C79FEFF0302F77D108245FDFFFF02000504030005060707060300070809");
     }
+
+    TEST(ClientZoneBytesTest, Z2CHpNotify)
+    {
+        const auto sample = Z2CHpNotify{.unitId = UnitId{-1000000007001}, .hp = 200007, .maxHp = -300010};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF470D0300166CFBFF");
+    }
+
+    TEST(ClientZoneBytesTest, Z2CMpNotify)
+    {
+        const auto sample = Z2CMpNotify{.mp = -100004, .maxMp = 200007};
+        Tests::CheckWireBytes(sample, "5C79FEFF470D0300");
+    }
+
+    TEST(ClientZoneBytesTest, C2ZNpcShopBuy)
+    {
+        const auto sample = C2ZNpcShopBuy{.npcId = 258, .templateId = 515, .count = -300010};
+        Tests::CheckWireBytes(sample, "02010302166CFBFF");
+    }
+
+    TEST(ClientZoneBytesTest, C2ZNpcShopSell)
+    {
+        const auto sample = C2ZNpcShopSell{.itemId = ItemId{-1000000007001}, .count = 200007};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF470D0300");
+    }
+
+    TEST(ClientZoneBytesTest, C2ZItemUse)
+    {
+        const auto sample = C2ZItemUse{.itemId = ItemId{-1000000007001}};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF");
+    }
+
+    TEST(ClientZoneBytesTest, Z2CNpcShopBuyResult)
+    {
+        const auto sample = Z2CNpcShopBuyResult{.errorCode = -100004, .npcId = 515, .templateId = 772, .count = 400013};
+        Tests::CheckWireBytes(sample, "5C79FEFF030204038D1A0600");
+    }
+
+    TEST(ClientZoneBytesTest, Z2CNpcShopSellResult)
+    {
+        const auto sample = Z2CNpcShopSellResult{.errorCode = -100004, .itemId = ItemId{2000000014001}, .count = -300010, .gold = 4000000028001};
+        Tests::CheckWireBytes(sample, "5C79FEFFB1564AA9D1010000166CFBFF61AD9452A3030000");
+    }
+
+    TEST(ClientZoneBytesTest, Z2CItemUseResult)
+    {
+        const auto sample = Z2CItemUseResult{.errorCode = -100004, .itemId = ItemId{2000000014001}, .templateId = 772};
+        Tests::CheckWireBytes(sample, "5C79FEFFB1564AA9D10100000403");
+    }
 }

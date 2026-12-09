@@ -100,7 +100,7 @@ TEST(WorldCacheVerifyTest, RejectsMalformedBodyAndUnknownKindWithTheirReason)
 
     const ItemCache itemCache;
     const auto item = Record(Common::ItemAddTask(Common::ItemInfo{Common::ItemId{31}, Common::ItemTemplateId{2}, 3}, Common::ItemInfo::kEmpty));
-    EXPECT_EQ(itemCache.Verify(WithKind(item, Common::ETaskCategory::Item, static_cast<Common::EItemTask>(3))),
+    EXPECT_EQ(itemCache.Verify(WithKind(item, Common::ETaskCategory::Item, static_cast<Common::EItemTask>(4))),
               ETaskVerifyResult::UnknownKind) << "아이템의 모르는 세부 종류";
 }
 
@@ -182,6 +182,31 @@ TEST(WorldCacheVerifyTest, ItemCountRejectsMismatch)
     EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
         Common::ItemInfo{Common::ItemId{99}, Common::ItemTemplateId{2}, 3}, Common::ItemInfo{Common::ItemId{99}, Common::ItemTemplateId{2}, 2}))),
               ETaskVerifyResult::Mismatch) << "캐시에 없는 묶음";
+}
+
+TEST(WorldCacheVerifyTest, ItemDelNeedsAnEmptyNewAndThePrevTheCacheHolds)
+{
+    const Common::ItemId itemId{32};
+    const Common::ItemInfo held{itemId, Common::ItemTemplateId{4}, 2};
+    auto cache = ItemCacheWith(held);
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, held))), ETaskVerifyResult::Ok);
+
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(held, held))), ETaskVerifyResult::Mismatch) << "New 가 빈 값이 아님";
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, Common::ItemInfo{itemId, Common::ItemTemplateId{4}, 1}))),
+              ETaskVerifyResult::Mismatch) << "Prev 개수가 캐시와 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, Common::ItemInfo{itemId, Common::ItemTemplateId{5}, 2}))),
+              ETaskVerifyResult::Mismatch) << "Prev 종류가 캐시와 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, Common::ItemInfo{Common::ItemId{99}, Common::ItemTemplateId{4}, 2}))),
+              ETaskVerifyResult::Mismatch) << "캐시에 없는 묶음";
+
+    // 적용하면 캐시에서 빠지고 소프트 삭제 SP 한 줄이 나간다. 같은 삭제를 다시 보내면 어긋남이다.
+    std::vector<Core::DbCommand> commands;
+    const auto record = Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, held));
+    cache.Apply(record, Common::PlayerId{7}, commands);
+    ASSERT_EQ(commands.size(), 1u);
+    EXPECT_EQ(commands[0].procedure, "dbo.usp_items_delete");
+    EXPECT_EQ(cache.Find(itemId), nullptr);
+    EXPECT_EQ(cache.Verify(record), ETaskVerifyResult::Mismatch);
 }
 
 TEST(WorldCacheVerifyTest, LevelRejectsPrevMismatch)

@@ -33,7 +33,7 @@ void LevelTable::OnLoaded(const Core::CsvFile& file)
         {
             Fail(std::format("{} 레벨 {} 의 exp_to_next 가 0(최대 레벨)인데 뒤에 줄이 더 있다", Where(at, "level"), _specs.back().level));
         }
-        _specs.push_back(LevelSpec{.level = row.level, .expToNext = row.expToNext, .hpPct = row.hpPct, .attackPct = row.attackPct});
+        _specs.push_back(LevelSpec{.level = row.level, .expToNext = row.expToNext, .hpPct = row.hpPct, .attackPct = row.attackPct, .mpPct = row.mpPct});
     }
 
     if (_specs.empty())

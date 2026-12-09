@@ -18,7 +18,8 @@ Player::Player(Core::SessionHolder& worldLink, const ClientRoute route,
     , _classSpec(classSpec)
 {
     // 시작 레벨로 세운다: 저장된 레벨은 PlayerLevel::Init 이 AddUnit 전에 옮긴다.
-    AddComponent<CombatComponent>(_classSpec.maxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs}, false, Common::kStartLevel.level);
+    AddComponent<CombatComponent>(_classSpec.maxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs}, false, Common::kStartLevel.level,
+                                  _classSpec.maxMp, CombatComponent::Regen{.hp = _classSpec.hpRegen, .mp = _classSpec.mpRegen});
 }
 
 void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload,

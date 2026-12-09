@@ -17,12 +17,25 @@ public:
     static constexpr EUnitComponent kSlot = EUnitComponent::Combat;
     static constexpr ETickMode kTickMode = ETickMode::Self;
 
+    // 자연 회복 한 번에 차는 양(classes.csv hp_regen·mp_regen). 주기는 존 설정(zone.cfg regen.interval_ms).
+    struct Regen
+    {
+        int32_t hp{};
+        int32_t mp{};
+
+        [[nodiscard]] bool Any() const noexcept { return hp > 0 || mp > 0; }
+    };
+
     // autoReviveDelay 없음 = 스스로 일어나지 않는다(몬스터는 AI 가 처음 자리로 데려가 일으킨다).
     // immortal: HP 가 바닥나면 쓰러지지 않고 다시 가득 찬다(테스트 몹). level: 몬스터는 0(그리지 않는다).
+    // maxMp 0 = MP 를 쓰지 않는다(몬스터, max_mp 0 직업): 기술의 mp_cost 를 보지 않는다.
     CombatComponent(const int32_t maxHp, const std::optional<std::chrono::milliseconds> autoReviveDelay,
-                    const bool immortal = false, const uint8_t level = 0) noexcept
+                    const bool immortal = false, const uint8_t level = 0, const int32_t maxMp = 0, const Regen regen = {}) noexcept
         : _maxHp(maxHp)
         , _hp(maxHp)
+        , _maxMp(std::max(maxMp, 0))
+        , _mp(_maxMp)
+        , _regen(regen)
         , _autoReviveDelay(autoReviveDelay)
         , _immortal(immortal)
         , _level(level)
@@ -47,6 +60,25 @@ public:
     };
     [[nodiscard]] HpView GetHpView() const noexcept { return HpView{.hp = _hp, .maxHp = _maxHp}; }
 
+    struct MpView
+    {
+        int32_t mp{};
+        int32_t maxMp{};
+    };
+    [[nodiscard]] MpView GetMpView() const noexcept { return MpView{.mp = _mp, .maxMp = _maxMp}; }
+
+    struct ResourceView
+    {
+        HpView hp;
+        MpView mp;
+    };
+    [[nodiscard]] ResourceView GetResourceView() const noexcept { return ResourceView{GetHpView(), GetMpView()}; }
+
+    // 본인에게만(Z2CMpNotify). MP 를 쓰지 않는 유닛(maxMp 0)·클라이언트 없는 유닛은 보내지 않는다.
+    static void SendMp(const Zone& zone, const Unit& owner, const MpView mp);
+    // 둘레(Near, 본인 포함)에. 고스트 목록에 넣지 않았다: 경계 너머 관찰자는 다음 피격·부활 통지 때 맞춘다.
+    static void NotifyHp(const Zone& zone, const Unit& owner, const HpView hp);
+
     struct AppearView
     {
         HpView hp;
@@ -54,17 +86,61 @@ public:
     };
     [[nodiscard]] AppearView GetAppearView() const noexcept { return AppearView{GetHpView(), _level}; }
 
-    // 현재 HP 규칙: 레벨 업(healToFull)은 살아 있으면 가득(쓰러져 있으면 0 그대로, 부활 때 새 최대로 찬다), 롤백은 새 최대를
-    // 넘는 만큼만 자른다(가득 채운 것은 되돌리지 않는다 -- 이전 HP 를 들고 있지 않다).
-    HpView ApplyLevel(const uint8_t level, const int32_t maxHp, const bool healToFull) noexcept
+    // 현재 HP·MP 규칙: 레벨 업(healToFull)은 살아 있으면 가득(쓰러져 있으면 그대로, 부활 때 새 최대로 찬다), 롤백은 새 최대를
+    // 넘는 만큼만 자른다(가득 채운 것은 되돌리지 않는다 -- 이전 값을 들고 있지 않다).
+    ResourceView ApplyLevel(const uint8_t level, const int32_t maxHp, const int32_t maxMp, const bool healToFull) noexcept
     {
         _level = level;
         _maxHp = std::max(maxHp, 1);
+        _maxMp = std::max(maxMp, 0);
         if (!IsDead())
         {
             _hp = healToFull ? _maxHp : std::min(_hp, _maxHp);
+            _mp = healToFull ? _maxMp : std::min(_mp, _maxMp);
         }
-        return GetHpView();
+        else
+        {
+            _mp = std::min(_mp, _maxMp);
+        }
+        return GetResourceView();
+    }
+
+    // 물약. 쓰러져 있으면 채우지 않는다(nullopt) -- 생존 확인과 채우기가 한 잠금이어야 그 사이 쓰러진 채 차지 않는다.
+    [[nodiscard]] std::optional<ResourceView> TryHeal(const int32_t hp, const int32_t mp) noexcept
+    {
+        if (IsDead())
+        {
+            return std::nullopt;
+        }
+        _hp = std::min(_maxHp, _hp + std::max(hp, 0));
+        _mp = std::min(_maxMp, _mp + std::max(mp, 0));
+        return GetResourceView();
+    }
+
+    // 자연 회복은 주기의 박자마다 한 번이다(가득 차 있어도 박자는 지나간다). 쓰러져 있으면 차지 않는다.
+    [[nodiscard]] bool IsRegenDue(const Clock::time_point now) const noexcept { return _regen.Any() && now >= _nextRegenAt; }
+
+    struct RegenResult
+    {
+        ResourceView now;
+        bool hpChanged{};
+        bool mpChanged{};
+    };
+    [[nodiscard]] std::optional<RegenResult> TryRegen(const Clock::time_point now, const std::chrono::milliseconds interval) noexcept
+    {
+        if (!IsRegenDue(now))
+        {
+            return std::nullopt;
+        }
+        _nextRegenAt = now + interval;
+        if (IsDead())
+        {
+            return std::nullopt;
+        }
+        const auto before = GetResourceView();
+        _hp = std::min(_maxHp, _hp + _regen.hp);
+        _mp = std::min(_maxMp, _mp + _regen.mp);
+        return RegenResult{GetResourceView(), _hp != before.hp.hp, _mp != before.mp.mp};
     }
 
     struct StateView
@@ -108,15 +184,22 @@ public:
         return IsDead() && now - _diedAt >= respawnDelay;
     }
 
+    struct TickDue
+    {
+        bool revive{};
+        bool regen{};
+    };
+    [[nodiscard]] TickDue GetTickDue(const Clock::time_point now) const noexcept { return TickDue{ShouldAutoRevive(now), IsRegenDue(now)}; }
+
     // 확인과 부활이 한 잠금 안이다(Tick 이 읽기 잠금으로 거른 뒤 다시 본다).
-    [[nodiscard]] std::optional<int32_t> TryAutoRevive(const Clock::time_point now) noexcept
+    [[nodiscard]] std::optional<ResourceView> TryAutoRevive(const Clock::time_point now) noexcept
     {
         if (!ShouldAutoRevive(now))
         {
             return std::nullopt;
         }
         Revive();
-        return _hp;
+        return GetResourceView();
     }
 
     // 살아 있으면 의미 없다.
@@ -137,12 +220,12 @@ public:
     // 몬스터 AI 가 광역의 대상 찾기 전에 먼저 본다.
     [[nodiscard]] bool IsSkillReady(const Common::SkillId skill, const Clock::time_point now) const noexcept
     {
-        const auto found = _readyAt.find(skill);
-        return !_castSkill.IsValid() && (found == _readyAt.end() || now >= found->second);
+        return !_castSkill.IsValid() && IsCooldownOver(skill, now);
     }
 
     // 한 대상 기술은 castMs 가 있어도 시전 중으로 표시하지 않는다: 바로 판정이라 EndCast 를 부를 곳이 없어,
     // ValidateSkill 을 거치지 않은 SkillSpec 이 와도 표시가 영영 남지 않게.
+    // MP 는 쿨다운 확인 뒤·쿨다운 쓰기 전에 본다: 모자라 거절된 기술이 쿨다운을 태우지 않게. 시전이 취소돼도 돌려주지 않는다(쿨다운과 같다).
     [[nodiscard]] std::expected<void, Common::EAttackReject> TryBeginSkill(const Common::SkillId skill, const Common::SkillSpec& spec,
                                                                           const Clock::time_point now) noexcept
     {
@@ -150,9 +233,19 @@ public:
         {
             return std::unexpected(Common::EAttackReject::Casting);
         }
-        if (!TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs}))
+        if (!IsCooldownOver(skill, now))
         {
             return std::unexpected(Common::EAttackReject::Cooldown);
+        }
+        const bool paysMp = _maxMp > 0 && spec.mpCost > 0;
+        if (paysMp && _mp < spec.mpCost)
+        {
+            return std::unexpected(Common::EAttackReject::NotEnoughMp);
+        }
+        (void)TryUseSkill(skill, now, std::chrono::milliseconds{spec.cooldownMs});
+        if (paysMp)
+        {
+            _mp -= spec.mpCost;
         }
         if (spec.castMs > 0 && spec.IsArea())
         {
@@ -207,9 +300,21 @@ public:
 
 private:
     static void HandleAttack(const PlayerContext& context, const Common::C2ZAttack& packet);
+    static void TickRevive(Core::RwLocked<CombatComponent>& self, Unit& owner, const UnitTickContext& context);
+    static void TickRegen(Core::RwLocked<CombatComponent>& self, Unit& owner, const Zone& zone, const Clock::time_point now);
+
+    [[nodiscard]] bool IsCooldownOver(const Common::SkillId skill, const Clock::time_point now) const noexcept
+    {
+        const auto found = _readyAt.find(skill);
+        return found == _readyAt.end() || now >= found->second;
+    }
 
     // TryAutoRevive 안에서만(확인과 부활이 한 잠금이어야 한다).
-    void Revive() noexcept { _hp = _maxHp; }
+    void Revive() noexcept
+    {
+        _hp = _maxHp;
+        _mp = _maxMp;
+    }
 
     [[nodiscard]] bool ShouldAutoRevive(const Clock::time_point now) const noexcept
     {
@@ -218,6 +323,10 @@ private:
 
     int32_t _maxHp;
     int32_t _hp;
+    int32_t _maxMp;
+    int32_t _mp;
+    const Regen _regen;
+    Clock::time_point _nextRegenAt{};
     Clock::time_point _diedAt{};
     const std::optional<std::chrono::milliseconds> _autoReviveDelay;
     const bool _immortal;

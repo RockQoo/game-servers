@@ -1,6 +1,14 @@
 #include "pch.h"
 #include "World/ItemCache.h"
 
+namespace
+{
+    [[nodiscard]] int64_t NowUt()
+    {
+        return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    }
+}
+
 bool ItemCache::LoadFrom(const Core::DbResultSet& rows)
 {
     _items.clear();
@@ -57,6 +65,24 @@ Common::ETaskVerifyResult ItemCache::Verify(const Common::TaskRecord& task) cons
                 ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
         }
 
+    case Common::ETaskType::ItemDel:
+        {
+            // New 는 빈 값, Prev 는 지운 묶음 전체라 캐시의 그 묶음과 종류·개수까지 같아야 한다.
+            const auto item = Common::ReadTask<Common::ItemDelTask>(task);
+            if (!item)
+            {
+                return Common::ToVerifyResult(item.error());
+            }
+            if (item->New().IsValid() || !item->Prev().IsValid())
+            {
+                return Common::ETaskVerifyResult::Mismatch;
+            }
+
+            const auto it = _items.find(item->Prev().itemId);
+            return it != _items.end() && it->second.templateId == item->Prev().templateId && it->second.count == item->Prev().count
+                ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
+        }
+
     default:
         return Common::ETaskVerifyResult::UnknownKind;
     }
@@ -85,6 +111,13 @@ Common::TaskVerifyValues ItemCache::DescribeForLog(const Common::TaskRecord& tas
 
     case Common::ETaskType::ItemCount:
         if (const auto item = Common::ReadTask<Common::ItemCountTask>(task))
+        {
+            return {describe(item->New()), describe(item->Prev()), describeCached(item->Prev().itemId)};
+        }
+        break;
+
+    case Common::ETaskType::ItemDel:
+        if (const auto item = Common::ReadTask<Common::ItemDelTask>(task))
         {
             return {describe(item->New()), describe(item->Prev()), describeCached(item->Prev().itemId)};
         }
@@ -125,6 +158,16 @@ void ItemCache::Apply(const Common::TaskRecord& task, const Common::PlayerId pla
             it->second.count = next.count;
             commands.push_back(Core::DbCommand{"dbo.usp_items_upsert",
                 {next.itemId.Value(), playerId.Value(), static_cast<int64_t>(it->second.templateId), static_cast<int64_t>(next.count)}});
+        }
+        break;
+
+    case Common::ETaskType::ItemDel:
+        if (const auto item = Common::ReadTask<Common::ItemDelTask>(task))
+        {
+            const auto itemId = item->Prev().itemId;
+            _items.erase(itemId);
+            // 행을 지우지 않고 삭제 시각만 남긴다(items.sql 규칙 5).
+            commands.push_back(Core::DbCommand{"dbo.usp_items_delete", {itemId.Value(), playerId.Value(), NowUt()}});
         }
         break;
 

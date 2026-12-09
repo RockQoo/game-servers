@@ -25,6 +25,9 @@ void ClassTable::OnLoaded(const Core::CsvFile& file)
         _specs.push_back(ClassSpec{
             .classId = row.id,
             .maxHp = row.hp,
+            .maxMp = row.maxMp,
+            .hpRegen = row.hpRegen,
+            .mpRegen = row.mpRegen,
             // 상한은 고스트 사거리 여유의 전제(Common::kMaxPlayerMoveSpeed 주석).
             .moveSpeed = row.moveSpeed,
         });

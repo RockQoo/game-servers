@@ -362,3 +362,96 @@ packets:
         type: int64
       - name: tasks
         type: list<TaskRecord>
+
+  - name: Z2CHpNotify
+    cs: true
+    doc: |
+      HP 가 전투 밖의 이유로 바뀌었다(자연 회복·물약, Docs/npc-shop.html). 그 사람 둘레(Near, 본인 포함)에 보낸다 -- 머리 위 HP 막대.
+      피해는 Z2CAttackNotify 의 targetHp, 부활은 Z2CRespawnNotify 가 알린다.
+    fields:
+      - name: unitId
+        type: UnitId
+      - name: hp
+        type: int32
+      - name: maxHp
+        type: int32
+
+  - name: Z2CMpNotify
+    cs: true
+    doc: |
+      내 MP. **본인에게만** 보낸다(둘레는 남의 MP 를 그리지 않는다): 입장 직후, 기술을 쓴 뒤, 자연 회복·물약·레벨 업 뒤.
+      maxMp 0 = 이 직업은 MP 를 쓰지 않는다(classes.csv max_mp).
+    fields:
+      - name: mp
+        type: int32
+      - name: maxMp
+        type: int32
+
+  - name: C2ZNpcShopBuy
+    cs: true
+    doc: |
+      상점 NPC 에게서 산다(Docs/npc-shop.html). 서버가 NPC(같은 존·거리)·품목·개수·골드·가방 자리를 보고, 골드 차감과 아이템 추가를
+      한 작업 단위로 한다. 바뀐 골드·가방은 Z2CTaskResult, 결말은 Z2CNpcShopBuyResult.
+    fields:
+      - name: npcId
+        type: uint16
+        doc: npcs.csv id
+      - name: templateId
+        type: uint16
+        doc: items.csv id
+      - name: count
+        type: int32
+        doc: 1 ~ Common::kMaxShopBuyCount
+
+  - name: C2ZNpcShopSell
+    cs: true
+    doc: 가방의 묶음 하나에서 count 개를 판다(가진 수까지, 다 팔면 묶음이 지워진다 -- ItemDel). 값은 items.csv sell_price x count.
+    fields:
+      - name: itemId
+        type: ItemId
+      - name: count
+        type: int32
+
+  - name: C2ZItemUse
+    cs: true
+    doc: 가방의 물약 하나를 먹는다(묶음에서 1개, 마지막이면 묶음 삭제). 찬 HP·MP 는 Z2CHpNotify·Z2CMpNotify
+    fields:
+      - name: itemId
+        type: ItemId
+
+  - name: Z2CNpcShopBuyResult
+    cs: true
+    doc: C2ZNpcShopBuy 의 결말(성공 0 또는 EErrorCode). 산 사람에게만. 같은 요청의 Z2CTaskResult 뒤에 온다
+    fields:
+      - name: errorCode
+        type: int32
+      - name: npcId
+        type: uint16
+      - name: templateId
+        type: uint16
+      - name: count
+        type: int32
+
+  - name: Z2CNpcShopSellResult
+    cs: true
+    doc: C2ZNpcShopSell 의 결말. gold = 받은 골드(실패면 0)
+    fields:
+      - name: errorCode
+        type: int32
+      - name: itemId
+        type: ItemId
+      - name: count
+        type: int32
+      - name: gold
+        type: int64
+
+  - name: Z2CItemUseResult
+    cs: true
+    doc: C2ZItemUse 의 결말. templateId = 먹은 아이템(실패면 0)
+    fields:
+      - name: errorCode
+        type: int32
+      - name: itemId
+        type: ItemId
+      - name: templateId
+        type: uint16

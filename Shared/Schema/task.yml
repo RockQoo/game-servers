@@ -46,6 +46,10 @@ enums:
         value: 0x0302
         payload: ItemInfo
         doc: 묶음 개수 변경(Item, CountChanged). New·Prev = 같은 묶음(itemId·종류)의 새·이전 개수
+      - name: ItemDel
+        value: 0x0303
+        payload: ItemInfo
+        doc: 묶음 삭제(Item, Removed) -- 다 팔거나 다 먹어 개수가 0 이 됐다. New = 빈 값, Prev = 지워진 묶음 전체(되돌리기가 itemId 까지 그대로 되살린다)
       - name: LevelUpdate
         value: 0x0401
         payload: LevelInfo

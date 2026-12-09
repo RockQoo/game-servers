@@ -276,4 +276,75 @@ namespace
         EXPECT_THROW(GameData::Load("no-such-data-dir"), Core::CoreException);
         EXPECT_FALSE(GameData::IsLoaded());
     }
+
+    // ── 아이템·NPC·상점 표(Docs/npc-shop.html) ─────────────────────────────────
+
+    constexpr std::string_view kShopZones = "id,column,row,size\n1,0,0,200\n";
+    constexpr std::string_view kShopItems =
+        "id,item_type,stackable,hp,mp,buy_price,sell_price\n1,material,1,0,0,0,2\n4,potion,1,50,0,20,5\n";
+    constexpr std::string_view kShopNpcs = "id,zone,x,y,role\n1,1,10,10,shop\n2,1,20,20,villager\n";
+
+    void ExpectShopThrow(const std::string_view items, const std::string_view npcs, const std::string_view shop, const std::string_view expected)
+    {
+        try
+        {
+            GameData::LoadFromText(kShopZones, kMonsters, kNoSpawns, kClasses, TestSupport::kTestSkillsCsv, GameData::kFlatLevelsCsv, items, npcs, shop);
+            ADD_FAILURE() << "던지지 않았다: " << expected;
+        }
+        catch (const Core::CoreException& ex)
+        {
+            EXPECT_NE(std::string_view(ex.what()).find(expected), std::string_view::npos) << ex.what();
+        }
+        EXPECT_FALSE(GameData::IsLoaded()) << expected;
+    }
+
+    TEST_F(GameDataTest, BadItemsAndShopRowsStopWithFileAndLine)
+    {
+        ExpectShopThrow("id,item_type,stackable,hp,mp,buy_price,sell_price\n4,potion,1,50,0,5,5\n", kShopNpcs, "id,npc_id,item_id\n",
+                        "items.csv:2 buy_price 사는 값 5 은 파는 값 5 보다 커야 한다");
+        ExpectShopThrow("id,item_type,stackable,hp,mp,buy_price,sell_price\n4,potion,1,0,0,20,5\n", kShopNpcs, "id,npc_id,item_id\n",
+                        "물약은 hp·mp 중 하나가 있어야 한다");
+        ExpectShopThrow(kShopItems, kShopNpcs, "id,npc_id,item_id\n1,1,4\n2,1,4\n", "NPC 1 가 아이템 4 을 두 번 판다");
+        ExpectShopThrow(kShopItems, kShopNpcs, "id,npc_id,item_id\n1,2,4\n", "NPC 2 는 상점(role shop)이 아니다");
+        ExpectShopThrow(kShopItems, kShopNpcs, "id,npc_id,item_id\n1,1,1\n", "아이템 1 은 사는 값(buy_price)이 없다");
+        ExpectShopThrow(kShopItems, kShopNpcs, "id,npc_id,item_id\n1,1,9\n", "9");
+        ExpectShopThrow(kShopItems, "id,zone,x,y,role\n1,7,10,10,shop\n", "id,npc_id,item_id\n", "7");
+    }
+
+    TEST_F(GameDataTest, ShippedShopSellsPotionsInTheEntryZoneAndOnlyTheMageSpendsMpOnItsBasicKit)
+    {
+        const auto dataDir = std::filesystem::path(__FILE__).parent_path() / ".." / ".." / ".." / ".." / "Shared" / "Data";
+        GameData::Load(dataDir.string());
+
+        const auto shops = GetGameData().GetAll<NpcRow>() | std::views::filter([](const NpcRow& npc) { return npc.role == ENpcRole::Shop; })
+            | std::ranges::to<std::vector>();
+        ASSERT_FALSE(shops.empty());
+        const auto entry = std::ranges::min(GetGameData().GetAll<ZoneDef>(), {}, [](const ZoneDef& def) { return def.zoneId.Value(); }).zoneId;
+        EXPECT_EQ(shops.front().zone, entry) << "상점은 마을(입장 존)에 있다";
+
+        // HP·MP 물약이 다 상점에 있다.
+        bool sellsHp = false;
+        bool sellsMp = false;
+        for (const auto& row : GetGameData().GetAll<NpcShopItemRow>())
+        {
+            const auto* const item = GetGameData().Get<ItemRow>(row.itemId);
+            ASSERT_NE(item, nullptr);
+            EXPECT_GT(item->buyPrice, item->sellPrice);
+            sellsHp = sellsHp || (item->itemType == EItemType::Potion && item->hp > 0);
+            sellsMp = sellsMp || (item->itemType == EItemType::Potion && item->mp > 0);
+        }
+        EXPECT_TRUE(sellsHp);
+        EXPECT_TRUE(sellsMp);
+
+        // 기본 공격은 MP 를 쓰지 않는다(MP 가 바닥나도 싸울 수 있게, BotServer 도 이것에 기댄다). 기술 비용은 최대 MP 안이다.
+        for (const auto& spec : GetGameData().GetAll<ClassSpec>())
+        {
+            EXPECT_GT(spec.maxMp, 0);
+            EXPECT_EQ(spec.BasicAttack().mpCost, 0);
+            for (const auto& skill : spec.Skills())
+            {
+                EXPECT_LE(skill.mpCost, spec.maxMp) << "기술 " << skill.id.Value();
+            }
+        }
+    }
 }

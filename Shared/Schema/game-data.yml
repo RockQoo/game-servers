@@ -339,6 +339,25 @@ tables:
         min: 1
         max: MaxPlayerMoveSpeed
         doc: 이동 속도(단위/초). 상한은 경계 너머 사거리 여유의 전제
+      - name: max_mp
+        type: int32
+        cs: MaxMp
+        min: 0
+        max: 100000
+        default: 0
+        doc: 최대 MP(레벨 1, levels.csv mp_pct 를 곱한다). 열이 없거나 0 이면 MP 를 쓰지 않는다(기술 mp_cost 를 보지 않는다)
+      - name: hp_regen
+        type: int32
+        min: 0
+        max: 100000
+        default: 0
+        doc: 자연 회복 한 번에 차는 HP(주기는 zone.cfg regen.interval_ms). 열이 없으면 0
+      - name: mp_regen
+        type: int32
+        min: 0
+        max: 100000
+        default: 0
+        doc: 자연 회복 한 번에 차는 MP. 열이 없으면 0
       - name: skills
         type: list<SkillId>
         cs: SkillIds
@@ -441,6 +460,12 @@ tables:
         max: 600000
         default: 0
         doc: self 효과의 지속 시간(열이 없으면 0)
+      - name: mp_cost
+        type: int32
+        min: 0
+        max: 10000
+        default: 0
+        doc: 쓸 때 깎이는 MP(모자라면 NotEnoughMp 로 거절). 몬스터는 MP 가 없어 보지 않는다. 열이 없으면 0
 
   - name: levels
     csv: levels.csv
@@ -478,6 +503,12 @@ tables:
         type: int32
         min: 1
         max: 10000
+      - name: mp_pct
+        type: int32
+        min: 1
+        max: 10000
+        default: 100
+        doc: 직업 최대 MP(classes.csv max_mp) 에 곱하는 백분율. 레벨 1 은 100. 열이 없으면 100
 
   - name: props
     csv: props.csv
@@ -589,3 +620,106 @@ tables:
         min: 0
         max: 1000000000
         doc: 상점에 파는 값(골드)
+
+  - name: npcs
+    csv: npcs.csv
+    table: NpcTable
+    key: id
+    refNoun: NPC
+    testDefault:
+      name: NoNpcsCsv
+      text: "id,zone,x,y,role\n"
+      doc: NPC 가 하나도 없는 표. NPC 를 보지 않는 테스트의 기본값
+    doc: |
+      NPC(Docs/npc-shop.html). 원본은 Tools/ZoneLayout/build-layout.mjs(마을 가판대 옆 상점 주인과 마을 사람)다.
+      서버는 상점(role shop)의 자리로 거리를 본다. 마을 사람(villager)은 클라이언트만 그린다(서버 유닛이 아니다).
+    cpp:
+      row: NpcRow
+    cs:
+      row: NpcRow
+    columns:
+      - name: id
+        type: uint16
+        min: 1
+        max: 10000
+        doc: C2ZNpcShopBuy 의 npcId
+      - name: zone
+        type: ZoneId
+        min: 1
+        max: 10000
+        ref: zones
+      - name: x
+        type: float
+        min: 0
+        max: 100000
+        doc: 존 왼쪽 아래에서 잰 거리(spawns.csv·props.csv 와 같은 기준)
+      - name: y
+        type: float
+        min: 0
+        max: 100000
+      - name: angle
+        type: float
+        cpp: false
+        min: 0
+        max: 360
+        default: 0
+        doc: 보는 방향(도, 세로축)
+      - name: role
+        type: ENpcRole
+        label: 역할
+        doc: shop(상점)·villager(마을 사람)
+      - name: name
+        type: string
+        cpp: false
+        default: ""
+        doc: 머리 위 이름
+      - name: model
+        type: string
+        cpp: false
+        default: ""
+        doc: Src/Client/Assets/Models/<model>.glb
+      - name: wander
+        type: float
+        cpp: false
+        min: 0
+        max: 100
+        default: 0
+        doc: 마을 사람이 걷는 둘레 반지름(0 = 제자리)
+
+  - name: npc_shop_items
+    csv: npc_shop_items.csv
+    table: NpcShopTable
+    key: id
+    keyDup: 상점 품목 {} 이 겹친다
+    testDefault:
+      name: NoShopItemsCsv
+      text: "id,npc_id,item_id\n"
+      doc: 상점 품목이 없는 표
+    doc: |
+      상점 품목(NPC 마다 파는 아이템, 한 줄 = 품목 하나). id 는 줄 번호다(C# 표가 키로 찾는다). 품목이 몇 개뿐이라 쓰는 쪽은 GetAll 로 훑는다.
+      표 안 검사(OnLoaded): 같은 NPC 에 같은 아이템 두 번. 표 사이(PostLoad): NPC 가 상점(role shop)인가, 아이템의 사는 값(buy_price)이 있는가.
+    cpp:
+      row: NpcShopItemRow
+      hooks: [onLoaded, postLoad]
+    cs:
+      row: NpcShopItemRow
+    columns:
+      - name: id
+        type: uint16
+        min: 1
+        max: 10000
+        doc: 줄 번호(1부터)
+      - name: npc_id
+        type: uint16
+        cpp: npcId
+        cs: NpcId
+        min: 1
+        max: 10000
+        ref: npcs
+      - name: item_id
+        type: uint16
+        cpp: itemId
+        cs: ItemId
+        min: 1
+        max: 255
+        ref: items

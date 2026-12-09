@@ -49,6 +49,11 @@ public:
     // 매번 자기를 다시 거는 콜백은 끝나지 않으니 두지 않는다. 태스크 추가·SetError 는 판정 뒤라 뜻이 없다.
     void OnCommitted(std::move_only_function<void()> onCommitted) { _onCommitted.push_back(std::move(onCommitted)); }
 
+    // 결말이 다 나간 뒤(성공이면 World 스트림·Z2CTaskResult 를 넘긴 뒤, 실패면 오류 결과 뒤) 최종 오류 코드(성공 0)로 한 번 부른다.
+    // 요청의 결과 패킷(Z2CNpcShopBuyResult 등)을 Z2CTaskResult 뒤에 보내려고 둔다 -- 결과를 받은 클라이언트가 바뀐 가방을 이미 갖고 있게.
+    // 하나만 건다(다시 걸면 앞 것을 바꾼다). 예외는 삼키고 Error 로그.
+    void OnFinished(std::move_only_function<void(int32_t)> onFinished) { _onFinished = std::move(onFinished); }
+
     // 테스트 전용 예외 주입점(제품은 nullptr). 레인을 시작하기 전 한 스레드 테스트에서만 바꾼다(Zone::Set*ForTest 와 같은 규칙).
     // 원자값인 이유: 모든 레인의 소멸자가 잠금 없이 읽는다.
     enum class EFaultPointForTest : uint8_t
@@ -78,6 +83,7 @@ private:
     [[nodiscard]] CommitBytes MakeCommitBytes(std::vector<Common::TaskRecord>&& records) const;
 
     void RunOnCommitted() noexcept;
+    void RunOnFinished() noexcept;
 
     static void HitFaultPointForTest(EFaultPointForTest point);
 
@@ -97,4 +103,5 @@ private:
     int _uncaughtAtStart;
 
     std::vector<std::move_only_function<void()>> _onCommitted;
+    std::move_only_function<void(int32_t)> _onFinished;
 };

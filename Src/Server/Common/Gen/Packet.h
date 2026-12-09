@@ -39,6 +39,12 @@ namespace Common
         C2ZPickup = 8,
         // 봇이 지금 하는 일(EBotState). World 가 봇으로 표시한 접속(EBotKind)만 존이 받는다
         C2ZBotState = 9,
+        // 상점 NPC 에게서 사기(npcId, 아이템 번호, 개수). 결과는 Z2CTaskResult + Z2CNpcShopBuyResult
+        C2ZNpcShopBuy = 10,
+        // 가방의 묶음 팔기(itemId, 개수). 결과는 Z2CTaskResult + Z2CNpcShopSellResult
+        C2ZNpcShopSell = 11,
+        // 물약 먹기(itemId). 결과는 Z2CTaskResult + Z2CItemUseResult
+        C2ZItemUse = 12,
 
         // ---- Z2C (1000 ~ 1999) ----
         // Zone -> 클라이언트
@@ -73,6 +79,16 @@ namespace Common
         Z2CMoveCorrect = 1016,
         // 봇의 상태가 바뀌었다(unitId, 봇 종류, 상태). 그 봇 둘레 Near + Far + 경계 너머 고스트 둘레. 머리 위 "[오프라인] 사냥 중"
         Z2CBotStateNotify = 1017,
+        // 전투 밖의 HP 변화(자연 회복·물약). 그 사람 둘레 Near(본인 포함)
+        Z2CHpNotify = 1018,
+        // 내 MP(입장·기술·회복·물약·레벨 업 뒤). 본인에게만
+        Z2CMpNotify = 1019,
+        // 사기 결말(오류 코드). 산 사람에게만
+        Z2CNpcShopBuyResult = 1020,
+        // 팔기 결말(오류 코드, 받은 골드). 판 사람에게만
+        Z2CNpcShopSellResult = 1021,
+        // 물약 먹기 결말(오류 코드). 먹은 사람에게만
+        Z2CItemUseResult = 1022,
 
         // ---- C2W (2000 ~ 2999) ----
         // 클라이언트 -> World. **이 대역만 World 가 끝점이다.** Gateway 는 여전히 내용을 모르는 릴레이지만, World 는

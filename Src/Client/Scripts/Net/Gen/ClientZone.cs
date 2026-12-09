@@ -867,4 +867,244 @@ public static partial class Packets
 
         public static bool TryRead(ReadOnlySpan<byte> body, out Z2CTaskResult value) => Packets.TryRead(body, out value);
     }
+
+    /// <summary>
+    /// HP 가 전투 밖의 이유로 바뀌었다(자연 회복·물약, Docs/npc-shop.html). 그 사람 둘레(Near, 본인 포함)에 보낸다 -- 머리 위 HP 막대.
+    /// 피해는 Z2CAttackNotify 의 targetHp, 부활은 Z2CRespawnNotify 가 알린다.
+    /// </summary>
+    public readonly partial record struct Z2CHpNotify(long UnitId, int Hp, int MaxHp) : IPacketData<Z2CHpNotify>
+    {
+        public const PacketId Id = PacketId.Z2CHpNotify;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 16;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(UnitId);
+            writer.WriteInt32(Hp);
+            writer.WriteInt32(MaxHp);
+        }
+
+        public static Z2CHpNotify Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = reader.ReadInt32();
+            var v2 = reader.ReadInt32();
+            return new(v0, v1, v2);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CHpNotify value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 내 MP. **본인에게만** 보낸다(둘레는 남의 MP 를 그리지 않는다): 입장 직후, 기술을 쓴 뒤, 자연 회복·물약·레벨 업 뒤.
+    /// maxMp 0 = 이 직업은 MP 를 쓰지 않는다(classes.csv max_mp).
+    /// </summary>
+    public readonly partial record struct Z2CMpNotify(int Mp, int MaxMp) : IPacketData<Z2CMpNotify>
+    {
+        public const PacketId Id = PacketId.Z2CMpNotify;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 8;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt32(Mp);
+            writer.WriteInt32(MaxMp);
+        }
+
+        public static Z2CMpNotify Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt32();
+            var v1 = reader.ReadInt32();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CMpNotify value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 상점 NPC 에게서 산다(Docs/npc-shop.html). 서버가 NPC(같은 존·거리)·품목·개수·골드·가방 자리를 보고, 골드 차감과 아이템 추가를
+    /// 한 작업 단위로 한다. 바뀐 골드·가방은 Z2CTaskResult, 결말은 Z2CNpcShopBuyResult.
+    /// </summary>
+    /// <param name="NpcId">npcs.csv id</param>
+    /// <param name="TemplateId">items.csv id</param>
+    /// <param name="Count">1 ~ Common::kMaxShopBuyCount</param>
+    public readonly partial record struct C2ZNpcShopBuy(ushort NpcId, ushort TemplateId, int Count) : IPacketData<C2ZNpcShopBuy>
+    {
+        public const PacketId Id = PacketId.C2ZNpcShopBuy;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 8;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteUInt16(NpcId);
+            writer.WriteUInt16(TemplateId);
+            writer.WriteInt32(Count);
+        }
+
+        public static C2ZNpcShopBuy Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadUInt16();
+            var v1 = reader.ReadUInt16();
+            var v2 = reader.ReadInt32();
+            return new(v0, v1, v2);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZNpcShopBuy value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>가방의 묶음 하나에서 count 개를 판다(가진 수까지, 다 팔면 묶음이 지워진다 -- ItemDel). 값은 items.csv sell_price x count.</summary>
+    public readonly partial record struct C2ZNpcShopSell(long ItemId, int Count) : IPacketData<C2ZNpcShopSell>
+    {
+        public const PacketId Id = PacketId.C2ZNpcShopSell;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 12;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(ItemId);
+            writer.WriteInt32(Count);
+        }
+
+        public static C2ZNpcShopSell Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = reader.ReadInt32();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZNpcShopSell value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>가방의 물약 하나를 먹는다(묶음에서 1개, 마지막이면 묶음 삭제). 찬 HP·MP 는 Z2CHpNotify·Z2CMpNotify</summary>
+    public readonly partial record struct C2ZItemUse(long ItemId) : IPacketData<C2ZItemUse>
+    {
+        public const PacketId Id = PacketId.C2ZItemUse;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 8;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(ItemId);
+        }
+
+        public static C2ZItemUse Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZItemUse value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>C2ZNpcShopBuy 의 결말(성공 0 또는 EErrorCode). 산 사람에게만. 같은 요청의 Z2CTaskResult 뒤에 온다</summary>
+    public readonly partial record struct Z2CNpcShopBuyResult(int ErrorCode, ushort NpcId, ushort TemplateId, int Count) : IPacketData<Z2CNpcShopBuyResult>
+    {
+        public const PacketId Id = PacketId.Z2CNpcShopBuyResult;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 12;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt32(ErrorCode);
+            writer.WriteUInt16(NpcId);
+            writer.WriteUInt16(TemplateId);
+            writer.WriteInt32(Count);
+        }
+
+        public static Z2CNpcShopBuyResult Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt32();
+            var v1 = reader.ReadUInt16();
+            var v2 = reader.ReadUInt16();
+            var v3 = reader.ReadInt32();
+            return new(v0, v1, v2, v3);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CNpcShopBuyResult value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>C2ZNpcShopSell 의 결말. gold = 받은 골드(실패면 0)</summary>
+    public readonly partial record struct Z2CNpcShopSellResult(int ErrorCode, long ItemId, int Count, long Gold) : IPacketData<Z2CNpcShopSellResult>
+    {
+        public const PacketId Id = PacketId.Z2CNpcShopSellResult;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 24;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt32(ErrorCode);
+            writer.WriteInt64(ItemId);
+            writer.WriteInt32(Count);
+            writer.WriteInt64(Gold);
+        }
+
+        public static Z2CNpcShopSellResult Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt32();
+            var v1 = reader.ReadInt64();
+            var v2 = reader.ReadInt32();
+            var v3 = reader.ReadInt64();
+            return new(v0, v1, v2, v3);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CNpcShopSellResult value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>C2ZItemUse 의 결말. templateId = 먹은 아이템(실패면 0)</summary>
+    public readonly partial record struct Z2CItemUseResult(int ErrorCode, long ItemId, ushort TemplateId) : IPacketData<Z2CItemUseResult>
+    {
+        public const PacketId Id = PacketId.Z2CItemUseResult;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 14;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt32(ErrorCode);
+            writer.WriteInt64(ItemId);
+            writer.WriteUInt16(TemplateId);
+        }
+
+        public static Z2CItemUseResult Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt32();
+            var v1 = reader.ReadInt64();
+            var v2 = reader.ReadUInt16();
+            return new(v0, v1, v2);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CItemUseResult value) => Packets.TryRead(body, out value);
+    }
 }

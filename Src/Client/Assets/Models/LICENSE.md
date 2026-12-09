@@ -22,6 +22,10 @@
 - `lava_golem.glb`: Furnace-Mouthed Lava Golem by Polyfork (https://polyfork.dev/asset/furnace-golem-base), CC BY 4.0
 - `tree_golem.glb`: Star-Barked Tree Golem by Polyfork (https://polyfork.dev/asset/iridescent-treegolem-base), CC BY 4.0
 - `mud_colossus.glb`: Bone-Studded Mud Colossus by Polyfork (https://polyfork.dev/asset/mud-colossus-c991a2), CC BY 4.0
+- `merchant.glb`: Merchant by Polyfork (https://polyfork.dev/asset/merchant-6f606b), CC BY 4.0
+- `villager.glb`: Male Villager by Polyfork (https://polyfork.dev/asset/villager-40255c), CC BY 4.0
+- `tradesman.glb`: Tradesman by Polyfork (https://polyfork.dev/asset/tradesman-1707b9), CC BY 4.0
+- `village_guard.glb`: Village Guard by Polyfork (https://polyfork.dev/asset/village-guard-5f0f6f), CC BY 4.0
 - `tree_pine.glb`: Tall Pine Tree by Polyfork (https://polyfork.dev/asset/tall-pine-tree-ab4108), CC BY 4.0
 - `tree_pine_young.glb`: Young Pine by Polyfork (https://polyfork.dev/asset/young-pine-0d7695), CC BY 4.0
 - `tree_oak.glb`: Broadleaf Oak by Polyfork (https://polyfork.dev/asset/broadleaf-oak-997c22), CC BY 4.0

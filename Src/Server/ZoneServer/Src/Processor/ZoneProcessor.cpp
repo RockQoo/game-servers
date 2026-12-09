@@ -169,4 +169,6 @@ void ZoneProcessor::SendPlayerSnapshot(const Core::SessionId clientSessionId, co
 
     Common::AssertDirection<Common::Z2CPlayerSnapshot, Common::EPacketDirection::Z2C>();
     _zone->SendToClient(clientSessionId, Common::Z2CPlayerSnapshot::kPacketId, Common::ToBytes(snapshot));
+    // MP 는 본인만 아는 값이라 출현 정보(UnitAppearInfo)에 없다.
+    CombatComponent::SendMp(*_zone, player, player.Get<CombatComponent>()->GetMpView());
 }

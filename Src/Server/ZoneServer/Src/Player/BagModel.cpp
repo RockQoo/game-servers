@@ -72,6 +72,35 @@ EErrorCode BagModel::AddItem(const Common::ItemTemplateId templateId, const int3
     return EErrorCode::Success;
 }
 
+EErrorCode BagModel::RemoveCount(const Common::ItemId itemId, const int32_t count, Core::UnitOfWork& unitOfWork)
+{
+    const auto it = std::ranges::find(_stacks, itemId, &Common::ItemInfo::itemId);
+    if (it == _stacks.end())
+    {
+        return EErrorCode::ItemNotFound;
+    }
+    if (count < 1 || count > it->count)
+    {
+        return EErrorCode::InvalidItemCount;
+    }
+
+    const auto prev = *it;
+    if (count < prev.count)
+    {
+        it->count -= count;
+        unitOfWork.AddTask<Common::ItemCountTask>(*it, prev);
+        return EErrorCode::Success;
+    }
+    _stacks.erase(it);
+    unitOfWork.AddTask<Common::ItemDelTask>(Common::ItemInfo::kEmpty, prev);
+    return EErrorCode::Success;
+}
+
+void BagModel::RestoreStack(const Common::ItemInfo& stack, Core::UnitOfWork& /*unitOfWork*/)
+{
+    _stacks.push_back(stack);
+}
+
 EErrorCode BagModel::RemoveStack(const Common::ItemId itemId, Core::UnitOfWork& /*unitOfWork*/)
 {
     // 롤백 전용이라 태스크를 남기지 않고 새 검증도 넣지 않는다(되돌리기가 실패하면 안 된다).

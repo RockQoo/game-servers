@@ -7,9 +7,11 @@
 #   move_speed  이동 속도(단위/초, 30 이하 -- 경계 너머 사거리 여유 kGhostRangeSlack 가 30 을 전제로 한다). 서버 이동 예산이 이 속도로 쌓인다(zone.cfg move.*)
 #   skills      이 직업이 쓰는 기술(skills.csv id, | 로 구분, 1~4개). 첫 번째가 기본 공격이고 클라이언트 단축키 1·2·3·4 가 차례로 맞는다.
 #               다른 기술 요청은 서버가 UnknownSkill 로 거절한다. 수치(사거리·쿨다운·피해·시전·투사체)는 skills.csv 에 있다
+#   max_mp      최대 MP(레벨 1, levels.csv mp_pct 를 곱한다). 기술을 쓰면 skills.csv mp_cost 만큼 깎이고 모자라면 거절된다. 0 = MP 를 쓰지 않는다
+#   hp_regen·mp_regen  자연 회복 한 번에 차는 HP·MP(주기는 zone.cfg regen.interval_ms, 살아 있을 때만). 자세히: Docs/npc-shop.html
 # 기사: HP 높고 근접 -- 베기(즉시) + 휩쓸기(부채꼴, 시전 0.3초) + 관통 찌르기(직선, 시전 0.5초).
 # 4번 칸(7 반사 처치)은 두 직업이 같이 쓰는 파밍 기술이다(skills.csv 7, Docs/farming.html).
 # 마법사: HP 낮고 멀리서 -- 마력탄(투사체) + 화염 폭발(원, 시전 1초) + 번개 창(직선, 시전 0.6초). 시전 중엔 서 있어야 하고 맞으면 잘 쓰러진다.
-id,key,name,model,hp,move_speed,skills
-1,knight,기사,knight,150,30,1|2|3|7
-2,mage,마법사,mage,90,27,4|5|6|7
+id,key,name,model,hp,move_speed,skills,max_mp,hp_regen,mp_regen
+1,knight,기사,knight,150,30,1|2|3|7,20,4,1
+2,mage,마법사,mage,90,27,4|5|6|7,30,2,2

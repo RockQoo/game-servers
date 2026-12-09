@@ -46,6 +46,7 @@
   <ItemGroup>
     <ClCompile Include="MailPurchaseDbTest.cpp" />
     <ClCompile Include="LootPickupDbTest.cpp" />
+    <ClCompile Include="ShopDbTest.cpp" />
     <ClCompile Include="ZoneRegistryTest.cpp" />
     <ClCompile Include="WorldPerfTest.cpp" />
     <ClCompile Include="WorldClientBundleTest.cpp" />

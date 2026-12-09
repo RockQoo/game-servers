@@ -190,6 +190,13 @@ ErrorHandler:
 END
 GO
 
+-- 마이그레이션: items.delete_ut(2026-12-10, 정의와 설명은 items.sql). 아래 적재 SP 가 이 열을 읽는데 items.sql 은 이 파일 뒤에 돌아
+-- 이미 있는 items 표에는 여기서 먼저 더한다(표가 아직 없으면 SP 컴파일이 이름 확인을 미뤄 괜찮다). items.sql 에도 같은 문장이 있다.
+IF OBJECT_ID('dbo.items', 'U') IS NOT NULL AND COL_LENGTH('dbo.items', 'delete_ut') IS NULL
+    ALTER TABLE dbo.items
+      ADD delete_ut BIGINT NOT NULL CONSTRAINT df_items_delete_ut DEFAULT 0;
+GO
+
 -- -----------------------------------------------------------------------------
 -- 로그인 성공 직후 World 가 캐시에 적재할 콘텐츠 전부를 **한 번의 왕복으로** 가져온다.
 --
@@ -244,10 +251,11 @@ BEGIN
          WHERE player_id = @player_id
          ORDER BY currency_type;
 
-        -- ③ 가방. 묶음을 만든 순서(item_id = RUID, 시간순)대로.
+        -- ③ 가방. 묶음을 만든 순서(item_id = RUID, 시간순)대로. 지운 묶음(delete_ut 0 아님)은 뺀다.
         SELECT item_id, item_type, item_count
           FROM dbo.items
          WHERE player_id = @player_id
+           AND delete_ut = 0
          ORDER BY item_id;
 
         -- ④ 플레이어 행에서 콘텐츠가 아닌 성질(직업)과 레벨·경험치. 신규·기존 계정이 같은 자리에서 읽는다(생성 경로에서 따로 나르지 않는다).

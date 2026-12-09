@@ -73,6 +73,15 @@ enums:
           - name: C2ZBotState
             value: 9
             doc: 봇이 지금 하는 일(EBotState). World 가 봇으로 표시한 접속(EBotKind)만 존이 받는다
+          - name: C2ZNpcShopBuy
+            value: 10
+            doc: 상점 NPC 에게서 사기(npcId, 아이템 번호, 개수). 결과는 Z2CTaskResult + Z2CNpcShopBuyResult
+          - name: C2ZNpcShopSell
+            value: 11
+            doc: 가방의 묶음 팔기(itemId, 개수). 결과는 Z2CTaskResult + Z2CNpcShopSellResult
+          - name: C2ZItemUse
+            value: 12
+            doc: 물약 먹기(itemId). 결과는 Z2CTaskResult + Z2CItemUseResult
 
       - name: Z2C
         doc: Zone -> 클라이언트
@@ -125,6 +134,21 @@ enums:
           - name: Z2CBotStateNotify
             value: 1017
             doc: 봇의 상태가 바뀌었다(unitId, 봇 종류, 상태). 그 봇 둘레 Near + Far + 경계 너머 고스트 둘레. 머리 위 "[오프라인] 사냥 중"
+          - name: Z2CHpNotify
+            value: 1018
+            doc: 전투 밖의 HP 변화(자연 회복·물약). 그 사람 둘레 Near(본인 포함)
+          - name: Z2CMpNotify
+            value: 1019
+            doc: 내 MP(입장·기술·회복·물약·레벨 업 뒤). 본인에게만
+          - name: Z2CNpcShopBuyResult
+            value: 1020
+            doc: 사기 결말(오류 코드). 산 사람에게만
+          - name: Z2CNpcShopSellResult
+            value: 1021
+            doc: 팔기 결말(오류 코드, 받은 골드). 판 사람에게만
+          - name: Z2CItemUseResult
+            value: 1022
+            doc: 물약 먹기 결말(오류 코드). 먹은 사람에게만
 
       - name: C2W
         doc: |

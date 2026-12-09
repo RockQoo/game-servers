@@ -41,6 +41,7 @@ namespace Common
     {
         Added = 1,
         CountChanged = 2,
+        Removed = 3,
     };
 
     // 레벨과 경험치는 한 쌍(LevelInfo)으로 덮는다: 따로 태스크를 두면 둘 사이의 시점이 갈린다.
@@ -70,6 +71,7 @@ namespace Common
     static_assert(IsTaskType(ETaskType::CurrencyUpdate, ETaskCategory::Currency, ECurrencyTask::Updated));
     static_assert(IsTaskType(ETaskType::ItemAdd, ETaskCategory::Item, EItemTask::Added));
     static_assert(IsTaskType(ETaskType::ItemCount, ETaskCategory::Item, EItemTask::CountChanged));
+    static_assert(IsTaskType(ETaskType::ItemDel, ETaskCategory::Item, EItemTask::Removed));
     static_assert(IsTaskType(ETaskType::LevelUpdate, ETaskCategory::Level, ELevelTask::Updated));
 
     [[nodiscard]] constexpr ETaskCategory CategoryOf(const uint16_t taskKind) noexcept

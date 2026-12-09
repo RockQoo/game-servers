@@ -197,32 +197,36 @@ namespace
 
     // ── 전투 칸 ─────────────────────────────────────────────────────────────
 
-    // 세 번째 인자: true = 레벨 업(가득 채움), false = 되돌리기(넘친 HP 만 깎음).
+    // 네 번째 인자: true = 레벨 업(가득 채움), false = 되돌리기(넘친 HP·MP 만 깎음).
     TEST(LevelCombatTest, ApplyLevelHealsTheLivingAndLeavesTheDeadAtZero)
     {
         using Clock = CombatComponent::Clock;
-        CombatComponent combat(150, std::chrono::milliseconds{1000}, false, uint8_t{1});
+        CombatComponent combat(150, std::chrono::milliseconds{1000}, false, uint8_t{1}, 20);
         const auto now = Clock::now();
         (void)combat.TakeDamage(60, now);
         EXPECT_EQ(combat.GetAppearView().level, 1);
 
-        const auto up = combat.ApplyLevel(2, 165, true);
-        EXPECT_EQ(up.hp, 165);
-        EXPECT_EQ(up.maxHp, 165);
+        const auto up = combat.ApplyLevel(2, 165, 22, true);
+        EXPECT_EQ(up.hp.hp, 165);
+        EXPECT_EQ(up.hp.maxHp, 165);
+        EXPECT_EQ(up.mp.mp, 22);
+        EXPECT_EQ(up.mp.maxMp, 22);
         EXPECT_EQ(combat.GetAppearView().level, 2);
 
-        const auto back = combat.ApplyLevel(1, 150, false);
-        EXPECT_EQ(back.hp, 150) << "되돌리기는 넘친 만큼만 깎는다";
+        const auto back = combat.ApplyLevel(1, 150, 20, false);
+        EXPECT_EQ(back.hp.hp, 150) << "되돌리기는 넘친 만큼만 깎는다";
+        EXPECT_EQ(back.mp.mp, 20);
         (void)combat.TakeDamage(40, now);
-        EXPECT_EQ(combat.ApplyLevel(1, 150, false).hp, 110) << "줄일 것이 없으면 그대로";
+        EXPECT_EQ(combat.ApplyLevel(1, 150, 20, false).hp.hp, 110) << "줄일 것이 없으면 그대로";
 
         (void)combat.TakeDamage(100'000, now);
         ASSERT_TRUE(combat.IsDead());
-        const auto dead = combat.ApplyLevel(3, 180, true);
-        EXPECT_EQ(dead.hp, 0) << "쓰러진 채 레벨이 올라도 0";
-        EXPECT_EQ(dead.maxHp, 180);
+        const auto dead = combat.ApplyLevel(3, 180, 24, true);
+        EXPECT_EQ(dead.hp.hp, 0) << "쓰러진 채 레벨이 올라도 0";
+        EXPECT_EQ(dead.hp.maxHp, 180);
         const auto revived = combat.TryAutoRevive(now + std::chrono::seconds{2});
         ASSERT_TRUE(revived);
-        EXPECT_EQ(*revived, 180) << "부활은 새 최대 HP 로";
+        EXPECT_EQ(revived->hp.hp, 180) << "부활은 새 최대 HP 로";
+        EXPECT_EQ(revived->mp.mp, 24) << "MP 도 새 최대로";
     }
 }

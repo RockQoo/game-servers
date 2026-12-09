@@ -389,4 +389,112 @@ namespace Common
 
         SERIALIZE_FIELDS(errorCode, requestPacketId, requestId, tasks)
     };
+
+    // HP 가 전투 밖의 이유로 바뀌었다(자연 회복·물약, Docs/npc-shop.html). 그 사람 둘레(Near, 본인 포함)에 보낸다 -- 머리 위 HP 막대.
+    // 피해는 Z2CAttackNotify 의 targetHp, 부활은 Z2CRespawnNotify 가 알린다.
+    struct Z2CHpNotify
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CHpNotify;
+        static constexpr size_t kWireBytes = 16;   // 와이어 고정 크기(생성기 계산)
+
+        UnitId unitId{};
+        int32_t hp{};
+        int32_t maxHp{};
+
+        SERIALIZE_FIELDS(unitId, hp, maxHp)
+    };
+
+    // 내 MP. **본인에게만** 보낸다(둘레는 남의 MP 를 그리지 않는다): 입장 직후, 기술을 쓴 뒤, 자연 회복·물약·레벨 업 뒤.
+    // maxMp 0 = 이 직업은 MP 를 쓰지 않는다(classes.csv max_mp).
+    struct Z2CMpNotify
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CMpNotify;
+        static constexpr size_t kWireBytes = 8;   // 와이어 고정 크기(생성기 계산)
+
+        int32_t mp{};
+        int32_t maxMp{};
+
+        SERIALIZE_FIELDS(mp, maxMp)
+    };
+
+    // 상점 NPC 에게서 산다(Docs/npc-shop.html). 서버가 NPC(같은 존·거리)·품목·개수·골드·가방 자리를 보고, 골드 차감과 아이템 추가를
+    // 한 작업 단위로 한다. 바뀐 골드·가방은 Z2CTaskResult, 결말은 Z2CNpcShopBuyResult.
+    struct C2ZNpcShopBuy
+    {
+        static constexpr PacketId kPacketId = PacketId::C2ZNpcShopBuy;
+        static constexpr size_t kWireBytes = 8;   // 와이어 고정 크기(생성기 계산)
+
+        // npcs.csv id
+        uint16_t npcId{};
+        // items.csv id
+        uint16_t templateId{};
+        // 1 ~ Common::kMaxShopBuyCount
+        int32_t count{};
+
+        SERIALIZE_FIELDS(npcId, templateId, count)
+    };
+
+    // 가방의 묶음 하나에서 count 개를 판다(가진 수까지, 다 팔면 묶음이 지워진다 -- ItemDel). 값은 items.csv sell_price x count.
+    struct C2ZNpcShopSell
+    {
+        static constexpr PacketId kPacketId = PacketId::C2ZNpcShopSell;
+        static constexpr size_t kWireBytes = 12;   // 와이어 고정 크기(생성기 계산)
+
+        ItemId itemId{};
+        int32_t count{};
+
+        SERIALIZE_FIELDS(itemId, count)
+    };
+
+    // 가방의 물약 하나를 먹는다(묶음에서 1개, 마지막이면 묶음 삭제). 찬 HP·MP 는 Z2CHpNotify·Z2CMpNotify
+    struct C2ZItemUse
+    {
+        static constexpr PacketId kPacketId = PacketId::C2ZItemUse;
+        static constexpr size_t kWireBytes = 8;   // 와이어 고정 크기(생성기 계산)
+
+        ItemId itemId{};
+
+        SERIALIZE_FIELDS(itemId)
+    };
+
+    // C2ZNpcShopBuy 의 결말(성공 0 또는 EErrorCode). 산 사람에게만. 같은 요청의 Z2CTaskResult 뒤에 온다
+    struct Z2CNpcShopBuyResult
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CNpcShopBuyResult;
+        static constexpr size_t kWireBytes = 12;   // 와이어 고정 크기(생성기 계산)
+
+        int32_t errorCode{};
+        uint16_t npcId{};
+        uint16_t templateId{};
+        int32_t count{};
+
+        SERIALIZE_FIELDS(errorCode, npcId, templateId, count)
+    };
+
+    // C2ZNpcShopSell 의 결말. gold = 받은 골드(실패면 0)
+    struct Z2CNpcShopSellResult
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CNpcShopSellResult;
+        static constexpr size_t kWireBytes = 24;   // 와이어 고정 크기(생성기 계산)
+
+        int32_t errorCode{};
+        ItemId itemId{};
+        int32_t count{};
+        int64_t gold{};
+
+        SERIALIZE_FIELDS(errorCode, itemId, count, gold)
+    };
+
+    // C2ZItemUse 의 결말. templateId = 먹은 아이템(실패면 0)
+    struct Z2CItemUseResult
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CItemUseResult;
+        static constexpr size_t kWireBytes = 14;   // 와이어 고정 크기(생성기 계산)
+
+        int32_t errorCode{};
+        ItemId itemId{};
+        uint16_t templateId{};
+
+        SERIALIZE_FIELDS(errorCode, itemId, templateId)
+    };
 }

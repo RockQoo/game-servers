@@ -4,12 +4,82 @@
 #include "Player/BagModel.h"
 #include "Player/Player.h"
 #include "Data/GameData.h"
+#include "Task/ZoneUnitOfWork.h"
+#include "Unit/CombatComponent.h"
 #include "Zone/Zone.h"
 
 #include "Server/Core/Src/Task/UnitOfWork.h"
 #include "Server/Common/Src/TaskKind.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
+#include "Server/Common/Src/Packet/Wire.h"
+
+void PlayerBag::Register(PlayerPacketDispatcher& packetDispatcher)
+{
+    packetDispatcher.Register(&PlayerBag::HandleItemUse);
+}
+
+void PlayerBag::HandleItemUse(const PlayerContext& context, const Common::C2ZItemUse& packet)
+{
+    auto& player = context.player;
+    auto& zone = context.zone;
+    Common::ItemTemplateId used = Common::kNoItem;
+    ZoneUnitOfWork unitOfWork(packet, &player);
+    unitOfWork.OnFinished([&zone, &player, &used, packet](const int32_t errorCode) {
+        const Common::Z2CItemUseResult result{
+            .errorCode = errorCode, .itemId = packet.itemId,
+            .templateId = errorCode == static_cast<int32_t>(EErrorCode::Success) ? used : Common::kNoItem};
+        Common::AssertDirection<Common::Z2CItemUseResult, Common::EPacketDirection::Z2C>();
+        zone.SendToClient(player.GetClientSessionId(), Common::Z2CItemUseResult::kPacketId, Common::ToBytes(result));
+    });
+
+    if (unitOfWork.IsFrozen())
+    {
+        unitOfWork.SetError(EErrorCode::ZoneTransferInProgress);
+        return;
+    }
+
+    auto& bag = player.Get<BagModel>();
+    const auto* const stack = bag.Find(packet.itemId);
+    if (stack == nullptr)
+    {
+        unitOfWork.SetError(EErrorCode::ItemNotFound);
+        return;
+    }
+    const auto templateId = stack->templateId;
+    const auto* const item = GetGameData().Get<ItemRow>(templateId);
+    if (item == nullptr || item->itemType != EItemType::Potion)
+    {
+        unitOfWork.SetError(EErrorCode::ItemNotUsable);
+        return;
+    }
+
+    if (const auto errorCode = bag.RemoveCount(packet.itemId, 1, unitOfWork); errorCode != EErrorCode::Success)
+    {
+        unitOfWork.SetError(errorCode);
+        return;
+    }
+    // 생존 확인과 채우기가 전투 칸 한 잠금이다: 따로 보면 그 사이 쓰러진 채 찬다. 쓰러져 있으면 오류로 물약이 되돌아간다.
+    // HP·MP 는 작업 단위의 태스크가 아니라(저장하지 않는 값) 판정 뒤 실패(바이트 단계)에도 되돌리지 않는다.
+    const auto healed = player.Get<CombatComponent>().WLock()->TryHeal(item->hp, item->mp);
+    if (!healed)
+    {
+        unitOfWork.SetError(EErrorCode::ItemUserDead);
+        return;
+    }
+    used = templateId;
+
+    unitOfWork.OnCommitted([&zone, &player, healed = *healed, hp = item->hp, mp = item->mp] {
+        if (hp > 0)
+        {
+            CombatComponent::NotifyHp(zone, player, healed.hp);
+        }
+        if (mp > 0)
+        {
+            CombatComponent::SendMp(zone, player, healed.mp);
+        }
+    });
+}
 
 int32_t PlayerBag::StackLimitOf(const ItemRow& item, const Zone& zone) noexcept
 {
@@ -58,6 +128,10 @@ void PlayerBag::Rollback(Player& player, const Core::ITask& task, Core::Rollback
                     .KV("ItemId", prev.itemId).KV("ErrorCode", static_cast<int32_t>(errorCode));
             }
         }
+        break;
+
+    case Common::ETaskType::ItemDel:
+        player.Get<BagModel>().RestoreStack(static_cast<const Common::ItemDelTask&>(task).Value().Prev(), sink);
         break;
 
     default:

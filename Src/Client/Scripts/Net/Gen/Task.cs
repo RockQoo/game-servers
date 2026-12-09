@@ -20,6 +20,9 @@ public static partial class TaskKinds
     /// <summary>묶음 개수 변경(Item, CountChanged). New·Prev = 같은 묶음(itemId·종류)의 새·이전 개수</summary>
     public const ushort ItemCount = 0x0302;
 
+    /// <summary>묶음 삭제(Item, Removed) -- 다 팔거나 다 먹어 개수가 0 이 됐다. New = 빈 값, Prev = 지워진 묶음 전체(되돌리기가 itemId 까지 그대로 되살린다)</summary>
+    public const ushort ItemDel = 0x0303;
+
     /// <summary>레벨·경험치 갱신(Level, Updated). New·Prev = 새·이전 레벨·경험치</summary>
     public const ushort LevelUpdate = 0x0401;
 
@@ -42,6 +45,10 @@ public static partial class TaskKinds
     /// <summary>ItemCount 본문(<see cref="Packets.ItemStack"/> New + Prev)을 읽는다. 종류가 다르거나 바이트가 모자라거나 남으면 false.</summary>
     public static bool TryReadItemCount(Packets.TaskRecord task, out Packets.ItemStack next, out Packets.ItemStack prev) =>
         TryReadPaired(task, ItemCount, out next, out prev);
+
+    /// <summary>ItemDel 본문(<see cref="Packets.ItemStack"/> New + Prev)을 읽는다. 종류가 다르거나 바이트가 모자라거나 남으면 false.</summary>
+    public static bool TryReadItemDel(Packets.TaskRecord task, out Packets.ItemStack next, out Packets.ItemStack prev) =>
+        TryReadPaired(task, ItemDel, out next, out prev);
 
     /// <summary>LevelUpdate 본문(<see cref="Packets.LevelInfo"/> New + Prev)을 읽는다. 종류가 다르거나 바이트가 모자라거나 남으면 false.</summary>
     public static bool TryReadLevelUpdate(Packets.TaskRecord task, out Packets.LevelInfo next, out Packets.LevelInfo prev) =>

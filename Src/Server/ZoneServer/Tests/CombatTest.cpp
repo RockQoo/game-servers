@@ -70,6 +70,62 @@ namespace
         EXPECT_TRUE(combat->IsDead());
     }
 
+    TEST(CombatComponentTest, SkillSpendsMpAndNotEnoughMpRefusesWithoutBurningTheCooldown)
+    {
+        CombatComponent combat(100, 3000ms, false, uint8_t{1}, 10);
+        const auto now = Clock::now();
+        Common::SkillSpec spec = ClassSpec::kDefaultBasicAttack;
+        spec.mpCost = 6;
+
+        ASSERT_TRUE(combat.TryBeginSkill(spec.id, spec, now));
+        EXPECT_EQ(combat.GetMpView().mp, 4);
+        EXPECT_EQ(combat.TryBeginSkill(spec.id, spec, now + 1ms).error(), Common::EAttackReject::Cooldown) << "쿨다운이 MP 보다 먼저";
+        EXPECT_EQ(combat.TryBeginSkill(spec.id, spec, now + 600ms).error(), Common::EAttackReject::NotEnoughMp);
+        EXPECT_TRUE(combat.IsSkillReady(spec.id, now + 600ms)) << "MP 거절은 쿨다운을 쓰지 않는다";
+        EXPECT_EQ(combat.GetMpView().mp, 4);
+
+        spec.mpCost = 4;
+        EXPECT_TRUE(combat.TryBeginSkill(spec.id, spec, now + 600ms)) << "딱 맞으면 쓴다";
+        EXPECT_EQ(combat.GetMpView().mp, 0);
+
+        CombatComponent noMp(100, 3000ms);   // 몬스터·max_mp 0 직업
+        spec.mpCost = 50;
+        EXPECT_TRUE(noMp.TryBeginSkill(spec.id, spec, now)) << "MP 를 쓰지 않는 유닛은 비용을 보지 않는다";
+    }
+
+    TEST(CombatComponentTest, RegenFillsOncePerBeatAndNotWhileDeadAndHealStopsAtTheMax)
+    {
+        CombatComponent combat(100, 3000ms, false, uint8_t{1}, 10, CombatComponent::Regen{.hp = 5, .mp = 2});
+        const auto start = Clock::now();
+        (void)combat.TakeDamage(30, start);
+        ASSERT_TRUE(combat.TryBeginSkill(Common::SkillId{9}, Common::SkillSpec{.cooldownMs = 1, .id = Common::SkillId{9}, .mpCost = 9}, start));
+
+        const auto first = combat.TryRegen(start, 3000ms);
+        ASSERT_TRUE(first);
+        EXPECT_EQ(first->now.hp.hp, 75);
+        EXPECT_EQ(first->now.mp.mp, 3);
+        EXPECT_FALSE(combat.TryRegen(start + 2999ms, 3000ms)) << "다음 박자 전";
+        ASSERT_TRUE(combat.TryRegen(start + 3000ms, 3000ms));
+        EXPECT_EQ(combat.GetHp(), 80);
+
+        const auto healed = combat.TryHeal(50, 50);
+        ASSERT_TRUE(healed);
+        EXPECT_EQ(healed->hp.hp, 100) << "최대를 넘지 않는다";
+        EXPECT_EQ(healed->mp.mp, 10);
+        const auto full = combat.TryRegen(start + 6000ms, 3000ms);
+        ASSERT_TRUE(full) << "가득 차 있어도 박자는 지나간다";
+        EXPECT_FALSE(full->hpChanged);
+        EXPECT_FALSE(full->mpChanged);
+
+        (void)combat.TakeDamage(1000, start + 6000ms);
+        EXPECT_FALSE(combat.TryRegen(start + 9000ms, 3000ms)) << "쓰러져 있으면 차지 않는다";
+        EXPECT_FALSE(combat.TryHeal(10, 0)) << "쓰러져 있으면 물약도 안 된다";
+        EXPECT_EQ(combat.GetHp(), 0);
+
+        CombatComponent monster(100, std::nullopt);
+        EXPECT_FALSE(monster.IsRegenDue(start)) << "회복이 없는 유닛(몬스터)은 박자도 없다";
+    }
+
     TEST(CombatComponentTest, ReviveWaitsForTheDelayAndCooldownBlocksUntilReady)
     {
         CombatComponent combat(10, 3000ms);
@@ -78,8 +134,10 @@ namespace
 
         EXPECT_FALSE(combat.CanRevive(diedAt + 2999ms, 3000ms));
         EXPECT_TRUE(combat.CanRevive(diedAt + 3000ms, 3000ms));
-        EXPECT_EQ(combat.TryAutoRevive(diedAt + 2999ms), std::nullopt) << "부활 지연 전에는 일어나지 않는다";
-        EXPECT_EQ(combat.TryAutoRevive(diedAt + 3000ms), 10);
+        EXPECT_FALSE(combat.TryAutoRevive(diedAt + 2999ms)) << "부활 지연 전에는 일어나지 않는다";
+        const auto revived = combat.TryAutoRevive(diedAt + 3000ms);
+        ASSERT_TRUE(revived);
+        EXPECT_EQ(revived->hp.hp, 10);
         EXPECT_EQ(combat.GetHp(), 10);
         EXPECT_FALSE(combat.CanRevive(diedAt + 9000ms, 3000ms)) << "살아 있으면 부활할 것이 없다";
 

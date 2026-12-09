@@ -36,6 +36,7 @@ namespace Common
         uint8_t maxTargets{};   // 가까운 것부터. 0 = 제한 없음
         ESkillEffect effect{ESkillEffect::None};   // Self 만
         int64_t durationMs{};   // Self 만, 쓰는 순간부터
+        int32_t mpCost{};       // MP 를 쓰는 유닛만 본다(CombatComponent::TryBeginSkill)
 
         [[nodiscard]] constexpr bool IsSelf() const noexcept { return shape == ESkillShape::Self; }
         [[nodiscard]] constexpr bool IsArea() const noexcept { return shape != ESkillShape::Single && shape != ESkillShape::Self; }

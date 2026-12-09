@@ -185,6 +185,23 @@ function village(put, r, size) {
   }
 }
 
+// 마을 NPC(npcs.csv). 상점 주인은 첫 가판대(위 고리의 i = 0) 앞, 광장 쪽으로 6 들어선 자리에서 가판대와 같은 쪽(광장 가운데)을 본다.
+// 마을 사람은 클라이언트만 그리는 연출이다(wander = 둘레를 걷는 반지름). 상점 품목은 SHOP_ITEMS.
+const SHOP_ITEMS = { 1: [4, 5] };   // npc id: items.csv id(HP 물약·MP 물약)
+function villageNpcs(size) {
+  const c = size / 2;
+  const a = Math.PI / 8;   // 첫 가판대의 각
+  const facing = (a * 180) / Math.PI - 90;
+  return [
+    { id: 1, x: c + Math.cos(a) * 36, y: c + Math.sin(a) * 36, angle: facing, role: 'shop', name: '잡화상 브론', model: 'merchant', wander: 0 },
+    { id: 2, x: c - 25, y: c + 10, angle: 90, role: 'villager', name: '마을 사람', model: 'villager', wander: 14 },
+    { id: 3, x: c + 20, y: c - 35, angle: 0, role: 'villager', name: '마을 사람', model: 'villager', wander: 10 },
+    { id: 4, x: c - 36, y: c - 20, angle: 45, role: 'villager', name: '행상', model: 'tradesman', wander: 8 },
+    { id: 5, x: c + 8, y: c + 74, angle: 180, role: 'villager', name: '경비병', model: 'village_guard', wander: 0 },
+    { id: 6, x: c - 8, y: c - 74, angle: 0, role: 'villager', name: '경비병', model: 'village_guard', wander: 0 },
+  ];
+}
+
 // ---- csv ----
 function parseCsv(text) {
   const lines = text.split(/\r?\n/).filter((line) => line && !line.startsWith('#'));
@@ -328,6 +345,33 @@ async function main() {
   ];
   await writeFile(join(dataDir, 'props.csv'),
     [...propsHead, ...propRows.map((row, index) => [index + 1, ...row].join(','))].join('\n') + '\n');
+
+  // NPC 는 마을(테마 kind village) 존에만 선다.
+  const npcRows = [];
+  for (const zone of zones) {
+    if (THEMES[Number(zone.id)]?.kind === 'village') {
+      for (const npc of villageNpcs(Number(zone.size))) {
+        npcRows.push([npc.id, zone.id, round1(npc.x), round1(npc.y), round1(((npc.angle % 360) + 360) % 360), npc.role, npc.name, npc.model, npc.wander]);
+      }
+    }
+  }
+  const npcsHead = [
+    '# NPC. 서버(ZoneServer NpcTable -- 상점의 거리 검사)와 클라이언트(그리기·상점 창)가 **같은 파일**을 읽는다. **Tools/ZoneLayout/build-layout.mjs 가 만든다(손으로 고치지 않는다)**. 자세히: Docs/npc-shop.html',
+    '#   id     C2ZNpcShopBuy 의 npcId. zone·x·y = 존과 존 왼쪽 아래에서 잰 거리(spawns.csv·props.csv 와 같은 기준), angle = 보는 방향(도)',
+    '#   role   shop(상점 주인 -- 클릭하면 상점 창, 서버가 거리 Common::kNpcShopRange 를 본다)·villager(마을 사람 -- 클라이언트 연출만, 서버 유닛이 아니다)',
+    '#   name·model·wander  머리 위 이름, Src/Client/Assets/Models/<model>.glb, 둘레를 걷는 반지름(0 = 제자리)',
+    'id,zone,x,y,angle,role,name,model,wander',
+  ];
+  await writeFile(join(dataDir, 'npcs.csv'), [...npcsHead, ...npcRows.map((row) => row.join(','))].join('\n') + '\n');
+  const shopHead = [
+    '# 상점 품목(한 줄 = 품목 하나). 서버(사기 검사)와 클라이언트(상점 창 목록)가 같이 읽는다. **Tools/ZoneLayout/build-layout.mjs 가 만든다**.',
+    '#   id = 줄 번호, npc_id = npcs.csv 의 상점(role shop), item_id = items.csv id(buy_price 가 있어야 한다). 값은 items.csv 의 buy_price·sell_price',
+    'id,npc_id,item_id',
+  ];
+  const shopRows = Object.entries(SHOP_ITEMS).flatMap(([npc, items]) => items.map((item) => [npc, item]));
+  await writeFile(join(dataDir, 'npc_shop_items.csv'),
+    [...shopHead, ...shopRows.map((row, index) => [index + 1, ...row].join(','))].join('\n') + '\n');
+  summary.push(`npcs.csv ${npcRows.length}줄, npc_shop_items.csv ${shopRows.length}줄`);
 
   for (const line of summary) {
     console.log(line);

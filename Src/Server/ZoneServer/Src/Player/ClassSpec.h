@@ -15,6 +15,9 @@ struct ClassSpec
 
     Common::ECharacterClass classId{Common::ECharacterClass::Knight};
     int32_t maxHp{100};
+    int32_t maxMp{};   // 0 = MP 를 쓰지 않는다
+    int32_t hpRegen{};
+    int32_t mpRegen{};
     float moveSpeed{30.0f};
     std::array<Common::SkillSpec, Common::kMaxClassSkills> skills{kDefaultBasicAttack};
     uint8_t skillCount{1};
