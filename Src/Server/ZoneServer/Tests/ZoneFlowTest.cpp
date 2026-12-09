@@ -2449,6 +2449,9 @@ namespace
         const auto hp = std::ranges::find(ids, PacketId::Z2CHpNotify);
         ASSERT_NE(hp, ids.end());
         EXPECT_LT(enter, hp);
+        const auto notify = EventsFor(1, PacketId::Z2CHpNotify).front().As<Common::Z2CHpNotify>();
+        EXPECT_EQ(notify.unitId, UnitId{1});
+        EXPECT_EQ(notify.zoneId, _zone->GetZoneId()) << "봇은 이 존 번호로 새 존 HP 를 받아들인다(BotAgent Z2CHpNotify)";
     }
 
     TEST_F(ZoneFlowShopTest, BuyTakesGoldAddsPotionsAndTheResultComesAfterTheTaskResult)
