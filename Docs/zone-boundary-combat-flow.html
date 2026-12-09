@@ -435,11 +435,11 @@
       <div class="f h" style="flex:6"><b>tickSeq</b><span>8</span></div>
       <div class="f h" style="flex:6"><b>sentAtUs</b><span>8</span></div>
       <div class="f h" style="flex:2"><b>last</b><span>1</span></div>
-      <div class="f p" style="flex:16"><b>units</b><span>2 + 27 x N (≤160)</span></div>
+      <div class="f p" style="flex:16"><b>units</b><span>2 + 30 x N (≤160)</span></div>
       <div class="f p" style="flex:12"><b>events</b><span>2 + 약 62 x N (≤32)</span></div>
       <div class="f g" style="flex:10"><b>hits</b><span>2 + 41 x N (≤24)</span></div>
     </div>
-    <p class="note">상한: 상태 27 x 160 = 4.3KB, 알림 약 64 x 32 = 2.0KB, 타격 41 x 24 = 1.0KB. 한 틱 타격이 24를 넘으면 조각이 늘어나고, <code>last</code>는 마지막 조각에만 선다(테스트 <code>HitsBeyondOneChunkAreSplitAndAllLandOnce</code>: 30타 → 조각 2, 30번 한 번씩 적용). 띠가 비어도 조각 하나는 틱마다 간다. 받는 존은 그걸 보고 떠난 고스트를 지운다.</p>
+    <p class="note">상한: 상태 30 x 160 = 4.7KB, 알림 약 64 x 32 = 2.0KB, 타격 41 x 24 = 1.0KB. 한 틱 타격이 24를 넘으면 조각이 늘어나고, <code>last</code>는 마지막 조각에만 선다(테스트 <code>HitsBeyondOneChunkAreSplitAndAllLandOnce</code>: 30타 → 조각 2, 30번 한 번씩 적용). 띠가 비어도 조각 하나는 틱마다 간다. 받는 존은 그걸 보고 떠난 고스트를 지운다.</p>
   </div>
 
   <div class="pkt">
