@@ -556,6 +556,97 @@ namespace
         client.Join();
     }
 
+    // "맺었다"를 본 쪽(BotServer 의 World 다시 연결)이 아직 열림 통지 전이면 링크가 없다고 여겨 두 번째 연결을 연다.
+    TEST(ConnectorTest, FinishedIsSetOnlyAfterTheOpenCallbackReturns)
+    {
+        struct ProbeHandler final : Core::IPacketHandler
+        {
+            std::atomic<Core::Connector*> connector{nullptr};
+            std::atomic<int> finishedSeenInOpen{-1};
+            std::atomic<int> opened{0};
+            Core::Session::SPtr session;
+
+            void OnSessionOpened(const Core::Session::SPtr& opening) override
+            {
+                for (int i = 0; i < 2000 && connector.load() == nullptr; ++i)
+                {
+                    std::this_thread::sleep_for(1ms);
+                }
+                const auto* probed = connector.load();
+                finishedSeenInOpen = probed != nullptr && probed->IsFinished() ? 1 : 0;
+                session = opening;
+                opened = 1;
+            }
+            void OnPacket(const Core::Session::SPtr&, const Core::PacketHeader&, std::span<const byte>) override {}
+            void OnClosed(const Core::Session::SPtr&, const std::error_code&) override {}
+        };
+
+        const uint16_t port = NextPort();
+        RecordingHandler serverHandler;
+        Service server(1);
+        server.AddListener("127.0.0.1", port, serverHandler, kTestLimits, Core::TcpKeepAlive{});
+        server.Start();
+        ProbeHandler probe;
+        Service client(1);
+        client.Start();
+        const auto connector = client.Connect("127.0.0.1", port, probe, kTestLimits);
+        probe.connector = connector.get();
+        ASSERT_TRUE(WaitUntil([&] { return probe.opened.load() == 1; }));
+        EXPECT_EQ(probe.finishedSeenInOpen.load(), 0) << "열림 통지가 끝나기 전에는 맺었다고 보이지 않는다";
+        EXPECT_TRUE(connector->IsFinished());
+
+        probe.session.reset();
+        serverHandler.Reset();
+        client.Stop();
+        client.Join();
+        server.Stop();
+        server.Join();
+    }
+
+    // Stop 이 연결 시작(DoConnect)의 "멈췄나" 검사와 소켓 등록 사이에 끼면, 걸린 ConnectEx 가 멈춘 완료 포트에 남아
+    // Connector 가 자기를 붙잡은 채(keepAlive) 풀리지 않는다.
+    TEST(ConnectorTest, ConnectRacingStopLeavesNoConnectorHeldByAPendingConnect)
+    {
+        // 응답이 오지 않는 주소: 걸린 ConnectEx 는 Stop 이 소켓을 닫아야만 끝난다(루프백의 닫힌 포트는 바로 거절돼 남지 않는다).
+        constexpr const char* kBlackHole = "10.255.255.1";
+        size_t held = 0;
+        for (int round = 0; round < 40; ++round)
+        {
+            // 핸들러·연결 목록이 서비스보다 오래 산다: 서비스(워커)가 없어질 때 남은 완료를 버려(Discard) 붙잡은 것을 놓는다.
+            std::vector<std::unique_ptr<RecordingHandler>> handlers;
+            std::vector<std::shared_ptr<Core::Connector>> connectors;
+            {
+                Service client(1);
+                client.Start();
+                std::atomic<bool> go{false};
+                const uint16_t nobody = NextPort();
+                std::thread connecting([&]
+                {
+                    while (!go.load()) {}
+                    for (;;)
+                    {
+                        handlers.push_back(std::make_unique<RecordingHandler>());
+                        try
+                        {
+                            connectors.push_back(client.Connect(kBlackHole, nobody, *handlers.back(), kTestLimits));
+                        }
+                        catch (const std::logic_error&)
+                        {
+                            return;
+                        }
+                    }
+                });
+                go = true;
+                std::this_thread::sleep_for(std::chrono::microseconds{200 + round * 37});
+                client.Stop();
+                connecting.join();
+                client.Join();
+            }
+            held += static_cast<size_t>(std::ranges::count_if(connectors, [](const auto& connector) { return connector.use_count() > 1; }));
+        }
+        EXPECT_EQ(held, 0u);
+    }
+
     TEST(ListenerTest, PortAlreadyInUseThrows)
     {
         const uint16_t port = NextPort();

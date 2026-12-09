@@ -110,7 +110,17 @@ namespace Core
             return;
         }
 
-        _connectSocket.store(socket, std::memory_order_release);
+        _connectSocket.store(socket);
+        // Stop 이 처음 검사 뒤에 지나갔으면 이 소켓을 못 봤다: 걸면 멈춘 완료 포트에 남아 keepAlive 가 이 객체를 놓지 않는다.
+        // 순서 보장(seq_cst): 여기는 넣고 나서 _stopped 를 보고, Stop 은 세우고 나서 꺼낸다. 먼저 꺼낸 쪽이 닫는다.
+        if (_stopped.load())
+        {
+            if (const SOCKET taken = _connectSocket.exchange(INVALID_SOCKET); taken != INVALID_SOCKET)
+            {
+                ::closesocket(taken);
+            }
+            return;
+        }
         _connectOperation.ResetOverlapped();
         _connectOperation.keepAlive = shared_from_this();
 
@@ -164,14 +174,17 @@ namespace Core
         SetNoDelay(socket);
 
         LOG.Info(ELogCategory::Network, "연결 성공").KV("Host", _host).KV("Port", _port);
-        _finished.store(true, std::memory_order_release);
         const auto session = std::make_shared<Session>(_worker, socket, _nextSessionId.fetch_add(1), _handler,
                                                        _host + ":" + std::to_string(_port), _limits);
         if (!_tracker.Add(session))
         {
+            _finished.store(true, std::memory_order_release);
             return;   // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다
         }
         _handler.OnSessionOpened(session);
+        // 열림 통지 뒤에 세운다: "맺었다"를 보고 핸들러에 링크가 없으면 다시 연결하는 쪽(BotServer)이 두 번째 연결을 열지 않게.
+        // 재현: ConnectorTest.FinishedIsSetOnlyAfterTheOpenCallbackReturns
+        _finished.store(true, std::memory_order_release);
         session->Start();
     }
 

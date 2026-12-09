@@ -5,10 +5,23 @@
 
 void W2BHandler::OnSessionOpened(const Core::Session::SPtr& session)
 {
+    bool taken = false;
     {
         const std::lock_guard lock(_mutex);
-        _link = session;
-        ++_generation;
+        if (!_link)
+        {
+            _link = session;
+            ++_generation;
+            taken = true;
+        }
+    }
+    if (!taken)
+    {
+        // 링크는 하나만: 덮으면 World 가 닫을 두 번째 연결의 닫힘이 살아 있는 첫 링크를 잊게 한다.
+        // 재현: W2BHandlerTest.ASecondLinkDoesNotReplaceTheLiveOneAndIsClosed
+        LOG.Warning(ELogCategory::General, "World 링크가 이미 있어 새 연결을 닫는다").KV("SessionId", session->Id());
+        session->Close();
+        return;
     }
     LOG.Info(ELogCategory::General, "World 링크 연결").KV("SessionId", session->Id());
 }
