@@ -20,6 +20,8 @@ public sealed partial class ZoneTable
     /// <summary>존 id 오름차순.</summary>
     public IReadOnlyList<uint> Ids { get; private set; } = [];
 
+    public uint IdAt(int column, int row) => grid_[column, row];
+
     /// <summary>행 0이 위쪽이라 y가 큰 쪽이 행 0 이다. 월드 밖 좌표는 가장 가까운 칸.</summary>
     public uint ZoneIdOf(float x, float y)
     {
@@ -44,6 +46,11 @@ public sealed partial class ZoneTable
             if (index > 0 && zone.Size != rows_[0].Size)
             {
                 throw new InvalidDataException($"{Where(index, "size")} 한 변 {zone.Size} 이 다른 존의 {rows_[0].Size} 와 다르다");
+            }
+
+            if (!IsHexColor(zone.Ground))
+            {
+                throw new InvalidDataException($"{Where(index, "ground")} 바닥 색 {zone.Ground} 이 #rrggbb 가 아니다");
             }
 
             if (zone.Size % ZoneLayout.AoiCellSize != 0f)
@@ -75,6 +82,10 @@ public sealed partial class ZoneTable
         GridRows = gridRows;
         Ids = [.. byKey_.Keys.Order()];
     }
+
+    // 봇·테스트는 Godot 이 없어 Color.FromHtml 을 못 쓴다: 모양만 본다.
+    private static bool IsHexColor(string text) =>
+        text.Length == 7 && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit);
 }
 
 /// <summary>전역 <c>GameData</c>의 <see cref="ZoneTable"/>을 본다: <c>GameData.Load</c> 전에 부르면 던진다.</summary>
@@ -113,8 +124,18 @@ public static partial class ZoneLayout
     public static (float X, float Y) CenterOf(uint zoneId) =>
         (MinXOf(zoneId) + (ZoneSize * 0.5f), MinYOf(zoneId) + (ZoneSize * 0.5f));
 
-    /// <summary>
-    /// README 의 기본 실행 배치(<c>ZoneServer.exe 1,2</c> / <c>ZoneServer.exe 3,4</c>)를 가정한다: 가로 이동은 같은 프로세스 안, 세로 이동은 프로세스를 넘는 핸드오프다.
-    /// </summary>
-    public static string ProcessOf(uint zoneId) => CellOf(zoneId).Row == 0 ? "ZoneServer A" : "ZoneServer B";
+    /// <summary>기본 실행 배치(zones.csv server 열, Scripts/start-servers.ps1)의 ZoneServer 번호. 실제 담당은 서버 실행 인자라 다를 수 있다.</summary>
+    public static int ServerOf(uint zoneId) => Table.Rows[zoneId].Server;
+
+    /// <summary>바닥 색 #rrggbb(zones.csv ground).</summary>
+    public static string GroundOf(uint zoneId) => Table.Rows[zoneId].Ground;
+
+    public static string ProcessOf(uint zoneId) => $"ZoneServer {ServerOf(zoneId)}";
+
+    /// <summary>두 존이 기본 배치에서 같은 프로세스인가(경계를 넘는 핸드오프가 프로세스 안인지 밖인지).</summary>
+    public static bool SameProcess(uint a, uint b) => ServerOf(a) == ServerOf(b);
+
+    /// <summary>열·행 칸의 존 id. 격자 밖이면 0.</summary>
+    public static uint IdAt(int column, int row) =>
+        column < 0 || row < 0 || column >= ZonesPerRow || row >= ZoneRows ? 0 : Table.IdAt(column, row);
 }

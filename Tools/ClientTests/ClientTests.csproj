@@ -24,6 +24,7 @@
     <Compile Include="..\..\Src\Client\Scripts\Net\GameData.cs" Link="Shared\GameData.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\MonsterTable.cs" Link="Shared\MonsterTable.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\ZoneTable.cs" Link="Shared\ZoneTable.cs" />
+    <Compile Include="..\..\Src\Client\Scripts\Net\PropTable.cs" Link="Shared\PropTable.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\ClassTable.cs" Link="Shared\ClassTable.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\LevelTable.cs" Link="Shared\LevelTable.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\SkillTable.cs" Link="Shared\SkillTable.cs" />

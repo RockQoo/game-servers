@@ -15,5 +15,6 @@ public sealed partial class GameData
         static bool ModelExists(string model) => ResourceLoader.Exists($"res://Assets/Models/{model}.glb");
         MonsterTable.CheckModels(ModelExists);
         ClassTable.CheckModels(ModelExists);
+        PropTable.CheckModels(ModelExists);
     }
 }

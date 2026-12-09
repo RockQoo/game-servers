@@ -26,10 +26,6 @@ public partial class WorldScreen : Node, IPacketScreen
     private const double ViewRefreshGrace = 0.5;     // 존이 바뀐 뒤 새 존의 출현 통지를 기다리는 시간(안 온 것은 지운다)
     private const float CharacterHeight = 1.7f;
 
-    private static readonly Color[] ZoneColors =
-        [new("#5e8f57"), new("#7a9a4f"), new("#4d8a74"), new("#6c8a5a")];
-
-
     private readonly Main main_;
     private readonly LoginInfo login_;
     private readonly ClassSpec myClass_;
@@ -1509,19 +1505,15 @@ public partial class WorldScreen : Node, IPacketScreen
             world.AddChild(new MeshInstance3D
             {
                 Mesh = new PlaneMesh { Size = new Vector2(size, size) },
-                MaterialOverride = new StandardMaterial3D
-                {
-                    AlbedoColor = ZoneColors[(zoneId - 1) % ZoneColors.Length],
-                    Roughness = 1,
-                },
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(ZoneLayout.GroundOf(zoneId)), Roughness = 1 },
                 Position = center,
             });
 
-            world.AddChild(FloorText($"ZONE {zoneId}", 140, center + new Vector3(0, 0.02f, 3.5f)));
-            world.AddChild(FloorText(ZoneLayout.ProcessOf(zoneId), 56, center + new Vector3(0, 0.02f, 6f)));
+            world.AddChild(FloorText(ZoneLayout.NameOf(zoneId), 140, center + new Vector3(0, 0.02f, 3.5f)));
+            world.AddChild(FloorText($"ZONE {zoneId} · {ZoneLayout.ProcessOf(zoneId)}", 56, center + new Vector3(0, 0.02f, 6f)));
         }
 
-        // 가로선은 프로세스 경계(행 0 = ZoneServer A, ZoneLayout.ProcessOf), 세로선은 같은 프로세스.
+        // 경계선 색: 같은 프로세스 안 핸드오프(Info)와 프로세스 사이 핸드오프(Accent). 기본 배치는 zones.csv server 열.
         var sameProcess = new StandardMaterial3D
         {
             AlbedoColor = UiKit.Info,
@@ -1536,14 +1528,26 @@ public partial class WorldScreen : Node, IPacketScreen
             Emission = UiKit.Accent,
             EmissionEnergyMultiplier = 0.8f,
         };
-        for (var column = 1; column < ZoneLayout.ZonesPerRow; column++)
+        for (var row = 0; row < ZoneLayout.ZoneRows; row++)
         {
-            world.AddChild(Strip(new Vector3(column * size, 0.01f, -depth / 2), new Vector3(0.25f, 0.04f, depth), sameProcess));
-        }
+            for (var column = 0; column < ZoneLayout.ZonesPerRow; column++)
+            {
+                var zoneId = ZoneLayout.IdAt(column, row);
+                var minX = ZoneLayout.MinXOf(zoneId) * WorldScale;
+                var minY = ZoneLayout.MinYOf(zoneId) * WorldScale;
+                if (ZoneLayout.IdAt(column + 1, row) is var east and not 0)
+                {
+                    var material = ZoneLayout.SameProcess(zoneId, east) ? sameProcess : crossProcess;
+                    world.AddChild(Strip(new Vector3(minX + size, 0.01f, -(minY + (size / 2))), new Vector3(0.25f, 0.04f, size), material));
+                }
 
-        for (var row = 1; row < ZoneLayout.ZoneRows; row++)
-        {
-            world.AddChild(Strip(new Vector3(width / 2, 0.01f, -row * size), new Vector3(width, 0.04f, 0.25f), crossProcess));
+                // 행 0 이 위쪽(y 가 큰 쪽)이라 다음 행은 이 존의 아래(minY) 변에 닿는다.
+                if (ZoneLayout.IdAt(column, row + 1) is var south and not 0)
+                {
+                    var material = ZoneLayout.SameProcess(zoneId, south) ? sameProcess : crossProcess;
+                    world.AddChild(Strip(new Vector3(minX + (size / 2), 0.01f, -minY), new Vector3(size, 0.04f, 0.25f), material));
+                }
+            }
         }
 
         var fence = new StandardMaterial3D { AlbedoColor = new Color("#5a4a3a"), Roughness = 0.9f };
@@ -1552,7 +1556,8 @@ public partial class WorldScreen : Node, IPacketScreen
         world.AddChild(Strip(new Vector3(0, 0.3f, -depth / 2), new Vector3(0.3f, 0.6f, depth), fence));
         world.AddChild(Strip(new Vector3(width, 0.3f, -depth / 2), new Vector3(0.3f, 0.6f, depth), fence));
 
-        AddTrees(world, models, width, depth, size);
+        AddProps(world, models);
+        AddTrees(world, models, width, depth);
     }
 
     private static Label3D FloorText(string text, int size, Vector3 position) => new()
@@ -1575,16 +1580,24 @@ public partial class WorldScreen : Node, IPacketScreen
         Position = position,
     };
 
-    private static readonly string[] LowProps = ["bush", "bush", "rock_medium", "rock_field", "rock_small", "tree_pine_young"];
-
     private static readonly string[] TallTrees = ["tree_pine", "tree_pine", "tree_oak", "tree_birch"];
 
-    private const int LowPropsPerZone = 5;
+    /// <summary>자리는 Shared/Data/props.csv(Tools/ZoneLayout/build-layout.mjs 가 무리 자리와 같이 만든다).</summary>
+    private static void AddProps(Node3D world, ModelLibrary models)
+    {
+        foreach (var placement in GameData.Instance.PropTable.All)
+        {
+            var prop = models.CreateProp(placement.Model);
+            prop.Position = ToWorld(ZoneLayout.MinXOf(placement.Zone) + placement.X, ZoneLayout.MinYOf(placement.Zone) + placement.Y);
+            prop.RotationDegrees = new Vector3(0, placement.Angle, 0);
+            world.AddChild(prop);
+        }
+    }
 
     /// <summary>
     /// 고정 시드라 창을 여러 개 띄워도 같은 자리에 선다. 큰 나무는 울타리 바깥에만 둔다: 비스듬히 보는 카메라라 안에 있으면 유닛과 칸을 가린다.
     /// </summary>
-    private static void AddTrees(Node3D world, ModelLibrary models, float width, float depth, float zoneSize)
+    private static void AddTrees(Node3D world, ModelLibrary models, float width, float depth)
     {
         var random = new Random(7);
         void Put(string model, Vector3 position)
@@ -1593,34 +1606,6 @@ public partial class WorldScreen : Node, IPacketScreen
             prop.Position = position;
             prop.Rotation = new Vector3(0, (float)random.NextDouble() * Mathf.Tau, 0);
             world.AddChild(prop);
-        }
-
-        // 존 가운데(입장 지점)와 경계 근처는 비운다(경계를 넘는 모습이 가려지지 않게). 비우는 폭을 존 크기에 맞춰 줄이고
-        // 시도 횟수에도 상한을 둔다: 고정 폭이면 작은 존(zones.csv 는 25 단위부터 허용)에서 놓을 자리가 없어 반복이 끝나지 않는다.
-        var centerClear = Mathf.Min(8f, zoneSize * 0.16f);
-        var borderClear = Mathf.Min(3f, zoneSize * 0.06f);
-        var columns = Mathf.RoundToInt(width / zoneSize);
-        var rows = Mathf.RoundToInt(depth / zoneSize);
-        for (var row = 0; row < rows; row++)
-        {
-            for (var column = 0; column < columns; column++)
-            {
-                for (int placed = 0, tries = 0; placed < LowPropsPerZone && tries < LowPropsPerZone * 50; tries++)
-                {
-                    var inZoneX = (float)random.NextDouble() * zoneSize;
-                    var inZoneZ = (float)random.NextDouble() * zoneSize;
-                    var nearCenter = Mathf.Abs(inZoneX - (zoneSize / 2)) < centerClear && Mathf.Abs(inZoneZ - (zoneSize / 2)) < centerClear;
-                    var nearBorder = inZoneX < borderClear || inZoneX > zoneSize - borderClear
-                        || inZoneZ < borderClear || inZoneZ > zoneSize - borderClear;
-                    if (nearCenter || nearBorder)
-                    {
-                        continue;
-                    }
-
-                    Put(LowProps[random.Next(LowProps.Length)], new Vector3((column * zoneSize) + inZoneX, 0, -((row * zoneSize) + inZoneZ)));
-                    placed++;
-                }
-            }
         }
 
         const float spacing = 8f;

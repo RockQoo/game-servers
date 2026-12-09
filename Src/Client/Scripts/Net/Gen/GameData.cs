@@ -13,13 +13,15 @@ public static partial class ZoneLayout
     /// <param name="Row">row(0~63): 격자의 행(0부터, 위쪽이 0)</param>
     /// <param name="Size">size(AoiCellSize~10000): 한 변 길이(월드 단위). 모든 존이 같고 시야 칸의 배수</param>
     /// <param name="Server">server(1~64, 열이 없으면 1): 기본 실행 배치에서 이 존을 맡는 ZoneServer 번호(Scripts/start-servers.ps1 이 같은 번호끼리 한 프로세스로 띄운다, 클라이언트는 바닥·지도에 적는다). 서버는 읽지 않는다 -- 실제 담당은 실행 인자</param>
+    /// <param name="Ground">ground(열이 없으면 #5e8f57): 바닥 색(#rrggbb, 클라이언트 바닥·지도). 열이 없으면 풀색</param>
     public readonly partial record struct Zone(
         uint Id,
         string Name,
         int Column,
         int Row,
         float Size,
-        int Server) : IDataRow
+        int Server,
+        string Ground) : IDataRow
     {
         uint IDataRow.Key => (uint)Id;
     }
@@ -67,7 +69,8 @@ public sealed partial class ZoneTable
                 line.Int("column", 0, 63),
                 line.Int("row", 0, 63),
                 line.Float("size", ZoneLayout.AoiCellSize, 10000.0f),
-                !table.HasColumn("server") ? 1 : line.Int("server", 1, 64));
+                !table.HasColumn("server") ? 1 : line.Int("server", 1, 64),
+                !table.HasColumn("ground") ? "#5e8f57" : line.Text("ground"));
             if (!result.byKey_.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} 존 {row.Id} 이 겹친다");

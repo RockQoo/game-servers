@@ -225,10 +225,9 @@ public partial class WorldScreen
 
         if (demoRoute_ is null)
         {
-            var (cx, cy) = ZoneLayout.CenterOf(zoneId_);
-            demoRoute_ = [(cx - 30, cy + 25), (cx + 25, cy + 25), (cx + 25, cy - 25), (cx - 30, cy - 25)];
+            demoRoute_ = OfflineDemoRoute(zoneId_);
             demoStartAt_ = Now + OfflineDemoStartDelay;
-            hud_.AddSystemLine("데모: 네 지점을 걸어가며 경로를 찍고 오프라인 모드를 시작합니다.");
+            hud_.AddSystemLine("데모: 옆 사냥터와의 경계에 걸친 네 지점을 걸어가며 경로를 찍고 오프라인 모드를 시작합니다.");
         }
 
         if (Now < demoStartAt_)
@@ -252,6 +251,22 @@ public partial class WorldScreen
         }
 
         return toPoint;
+    }
+
+    /// <summary>
+    /// 입장 존(마을)에는 몬스터가 없어 봇이 사냥하지 않는다: 왼쪽(없으면 오른쪽) 존과의 경계에 걸친 네모라 봇이 사냥터 몬스터를 만나고,
+    /// 경계 가운데에 선 지켜보는 사람(demo-offline.ps1 Client1 --goto)의 시야에도 든다.
+    /// </summary>
+    private static (float X, float Y)[] OfflineDemoRoute(uint zoneId)
+    {
+        var (column, row) = ZoneLayout.CellOf(zoneId);
+        var (_, cy) = ZoneLayout.CenterOf(zoneId);
+        var west = ZoneLayout.IdAt(column - 1, row) != 0;
+        var borderX = west ? ZoneLayout.MinXOf(zoneId) : ZoneLayout.MinXOf(zoneId) + ZoneLayout.ZoneSize;
+        const float halfWidth = 20f;
+        const float halfHeight = 25f;
+        return [(borderX + halfWidth, cy + halfHeight), (borderX - halfWidth, cy + halfHeight),
+            (borderX - halfWidth, cy - halfHeight), (borderX + halfWidth, cy - halfHeight)];
     }
 
     private string BotSummary()

@@ -83,8 +83,20 @@ function Start-Client([string]$Name, [string]$Class, [string[]]$Extra, [int]$Qui
     return Start-Process -FilePath $godot -ArgumentList $arguments -WorkingDirectory $root -PassThru
 }
 
-# 2. Client1(보는 사람): 입장 존 가운데에 서 있는다. 봇이 경로를 그 둘레로 돌아 늘 보인다.
-$client1 = Start-Client $Watcher 'knight' @('--bot-panel', '--no-aoi') $Seconds
+# 2. Client1(보는 사람): 입장 존(id 가 가장 작은 존)과 왼쪽(없으면 오른쪽) 존의 경계 가운데에 서 있는다.
+#    Client2 의 데모 경로(WorldScreen.Bots.cs OfflineDemoRoute)가 그 경계에 걸쳐 있어 봇이 늘 보인다.
+function Get-EntryBorderPoint {
+    $path = Join-Path $root 'Shared\Data\zones.csv'
+    $rows = [IO.File]::ReadAllLines($path, [Text.Encoding]::UTF8) | Where-Object { $_ -and -not $_.StartsWith('#') } | ConvertFrom-Csv
+    $entry = $rows | Sort-Object { [int]$_.id } | Select-Object -First 1
+    $size = [int]$entry.size
+    $gridRows = ($rows | ForEach-Object { [int]$_.row } | Measure-Object -Maximum).Maximum + 1
+    $west = $rows | Where-Object { [int]$_.column -eq [int]$entry.column - 1 -and $_.row -eq $entry.row }
+    $x = [int]$entry.column * $size + $(if ($west) { 0 } else { $size })
+    $y = ($gridRows - 1 - [int]$entry.row) * $size + $size / 2
+    return "$x,$y"
+}
+$client1 = Start-Client $Watcher 'knight' @('--bot-panel', '--no-aoi', "--goto=$(Get-EntryBorderPoint)") $Seconds
 Write-Host "[demo-offline] Client1 --name=$Watcher --bot-panel (pid $($client1.Id))"
 Start-Sleep -Seconds 3
 

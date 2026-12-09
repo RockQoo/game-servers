@@ -182,7 +182,9 @@ public partial class Hud : CanvasLayer
         var panel = UiKit.Panel(root, Control.LayoutPreset.TopRight, new Vector2(-16, 16), new Vector2(0, 0));
         var box = UiKit.VBox(panel, 6);
         UiKit.Label(box, "월드 지도", 13, UiKit.Muted);
-        minimap_ = new Minimap(world_) { CustomMinimumSize = new Vector2(220, 220) };
+        // 존 칸이 정사각형이 되게 월드 가로:세로 비율을 따른다.
+        const float mapWidth = 240f;
+        minimap_ = new Minimap(world_) { CustomMinimumSize = new Vector2(mapWidth, mapWidth * ZoneLayout.ZoneRows / ZoneLayout.ZonesPerRow) };
         box.AddChild(minimap_);
         var legend = UiKit.HBox(box, 10);
         UiKit.Label(legend, "━ 같은 프로세스", 11, UiKit.Info);
@@ -290,9 +292,6 @@ public partial class Hud : CanvasLayer
 
     private sealed partial class Minimap(WorldScreen world) : Control
     {
-        private static readonly Color[] Fill =
-            [new("#3e6b3a"), new("#56743a"), new("#376a58"), new("#4c6a40")];
-
         public override void _Draw()
         {
             var cell = Size.X / ZoneLayout.ZonesPerRow;
@@ -301,13 +300,31 @@ public partial class Hud : CanvasLayer
                 var (column, row) = ZoneLayout.CellOf(zoneId);
                 var rect = new Rect2(column * cell, row * cell, cell, cell);
                 var current = world.Entered && zoneId == world.ZoneId;
-                DrawRect(rect, Fill[(zoneId - 1) % Fill.Length].Lightened(current ? 0.25f : 0f));
-                DrawString(UiKit.Font, rect.Position + new Vector2(8, 22), $"{zoneId}", fontSize: 18,
-                    modulate: new Color(1, 1, 1, current ? 0.95f : 0.5f));
+                DrawRect(rect, new Color(ZoneLayout.GroundOf(zoneId)).Darkened(current ? 0f : 0.25f));
+                DrawString(UiKit.Font, rect.Position + new Vector2(6, 18), $"{zoneId} {ZoneLayout.NameOf(zoneId)}", fontSize: 12,
+                    modulate: new Color(1, 1, 1, current ? 0.95f : 0.55f));
             }
 
-            DrawLine(new Vector2(cell, 0), new Vector2(cell, Size.Y), UiKit.Info, 2);
-            DrawLine(new Vector2(0, cell), new Vector2(Size.X, cell), UiKit.Accent, 2);
+            // 행 0 이 위쪽이라 지도 칸 좌표가 그대로 열·행이다.
+            for (var row = 0; row < ZoneLayout.ZoneRows; row++)
+            {
+                for (var column = 0; column < ZoneLayout.ZonesPerRow; column++)
+                {
+                    var zoneId = ZoneLayout.IdAt(column, row);
+                    if (ZoneLayout.IdAt(column + 1, row) is var east and not 0)
+                    {
+                        var x = (column + 1) * cell;
+                        DrawLine(new Vector2(x, row * cell), new Vector2(x, (row + 1) * cell), EdgeColor(zoneId, east), 2);
+                    }
+
+                    if (ZoneLayout.IdAt(column, row + 1) is var south and not 0)
+                    {
+                        var y = (row + 1) * cell;
+                        DrawLine(new Vector2(column * cell, y), new Vector2((column + 1) * cell, y), EdgeColor(zoneId, south), 2);
+                    }
+                }
+            }
+
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.3f), filled: false, width: 1);
 
             foreach (var (x, y, fresh) in world.OtherPositions)
@@ -322,6 +339,8 @@ public partial class Hud : CanvasLayer
                 DrawCircle(ToMap(x, y), 5, UiKit.Accent);
             }
         }
+
+        private static Color EdgeColor(uint a, uint b) => ZoneLayout.SameProcess(a, b) ? UiKit.Info : UiKit.Accent;
 
         private Vector2 ToMap(float x, float y) =>
             new(x / ZoneLayout.WorldMaxX * Size.X, (1 - (y / ZoneLayout.WorldMaxY)) * Size.Y);

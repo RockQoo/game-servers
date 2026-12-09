@@ -109,6 +109,11 @@ tables:
         max: 64
         default: 1
         doc: 기본 실행 배치에서 이 존을 맡는 ZoneServer 번호(Scripts/start-servers.ps1 이 같은 번호끼리 한 프로세스로 띄운다, 클라이언트는 바닥·지도에 적는다). 서버는 읽지 않는다 -- 실제 담당은 실행 인자
+      - name: ground
+        type: string
+        cpp: false
+        default: "#5e8f57"
+        doc: 바닥 색(#rrggbb, 클라이언트 바닥·지도). 열이 없으면 풀색
 
   - name: monsters
     csv: monsters.csv

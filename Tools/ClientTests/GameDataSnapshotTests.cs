@@ -128,6 +128,32 @@ public sealed class GameDataSnapshotTests
         Assert.IsTrue(village.IsSupersetOf(["fence", "market_stall", "fire_pit", "crate", "barrel"]));
     }
 
+    [TestMethod]
+    public void PropOutsideItsZoneFailsToLoad()
+    {
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => GameData.Read(file => file == "props.csv"
+            ? CsvTable.Parse("id,zone,model,x,y\n1,2,fence,401,10\n", file)
+            : CsvTable.Load(Path.Combine(FindDataDir(), file))));
+        StringAssert.Contains(error.Message, "props.csv:2 x");
+        StringAssert.Contains(error.Message, "존 한 변 400 밖");
+    }
+
+    // 화면 경계선 색과 바닥 색이 읽는 값(기본 배치 server 1: 1·2, 2: 3·6, 3: 4·5).
+    [TestMethod]
+    public void ZoneServersAndGround()
+    {
+        GameData.Load(FindDataDir());
+        Assert.IsTrue(ZoneLayout.SameProcess(1, 2));
+        Assert.IsFalse(ZoneLayout.SameProcess(1, 3));
+        Assert.IsTrue(ZoneLayout.SameProcess(4, 5));
+        Assert.AreEqual("ZoneServer 2", ZoneLayout.ProcessOf(6));
+        Assert.AreEqual(2u, ZoneLayout.IdAt(0, 0));
+        Assert.AreEqual(6u, ZoneLayout.IdAt(2, 1));
+        Assert.AreEqual(0u, ZoneLayout.IdAt(3, 0));
+        Assert.AreEqual(0u, ZoneLayout.IdAt(-1, 0));
+        Assert.AreEqual("#6f9a5a", ZoneLayout.GroundOf(1));
+    }
+
     private static string FindDataDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

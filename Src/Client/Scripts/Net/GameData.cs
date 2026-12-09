@@ -14,5 +14,6 @@ public sealed partial class GameData
     private partial void PostLoad()
     {
         ClassTable.PostLoad(SkillTable);
+        PropTable.PostLoad(ZoneTable);
     }
 }
