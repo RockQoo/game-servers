@@ -32,6 +32,11 @@ namespace Core
         // 상대가 아직 안 떠 있어도 되고 붙을 때까지 재시도한다.
         void AddConnector(std::string host, const uint16_t port, IPacketHandler& handler, const PacketLimits limits);
 
+        // Start() 뒤에 연결을 그때그때 여는 쪽(BotServer 처럼 접속 하나 = 봇 하나)이 쓴다. 어느 스레드에서 불러도 된다.
+        // 붙을 때까지 재시도하며 그만두려면 돌려받은 것을 Stop 한다. handler 는 그 연결이 닫힐 때(OnClosed)까지 살아 있어야 한다.
+        // 전제: 세션 id 는 Connector 마다 1부터라 연결끼리 겹친다 -- 연결을 가리는 것은 handler 다.
+        std::shared_ptr<Connector> Connect(std::string host, const uint16_t port, IPacketHandler& handler, const PacketLimits limits);
+
         void Start();
 
         // Stop() 이 불려야 끝난다.
@@ -55,6 +60,9 @@ namespace Core
         IoWorkerPool _ioPool;
 
         std::vector<std::shared_ptr<Listener>> _listeners;
+        // Connect 가 Start 뒤 다른 스레드에서 더하므로 잠근다.
+        std::mutex _connectorsMutex;
         std::vector<std::shared_ptr<Connector>> _connectors;
+        bool _started{false};
     };
 }

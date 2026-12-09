@@ -486,6 +486,50 @@ namespace
         server.Join();
     }
 
+    // 봇처럼 실행 중에 연결을 여는 길: 연결마다 handler 가 따로이고, 그만두면(Stop) 더 붙지 않는다.
+    TEST(ConnectorTest, ConnectAfterStartOpensOneLinkPerHandlerAndStopEndsRetry)
+    {
+        const uint16_t port = NextPort();
+        RecordingHandler serverHandler;
+        serverHandler.echo = true;
+        Service server(1);
+        server.AddListener("127.0.0.1", port, serverHandler, kTestLimits, Core::TcpKeepAlive{});
+        server.Start();
+
+        Service client(1);
+        RecordingHandler beforeStart;
+        EXPECT_THROW((void)client.Connect("127.0.0.1", port, beforeStart, kTestLimits), std::logic_error);
+        client.Start();
+
+        RecordingHandler first;
+        RecordingHandler second;
+        (void)client.Connect("127.0.0.1", port, first, kTestLimits);
+        (void)client.Connect("127.0.0.1", port, second, kTestLimits);
+        ASSERT_TRUE(WaitUntil([&] { return first.opened.load() == 1 && second.opened.load() == 1; }));
+        ASSERT_TRUE(WaitUntil([&] { return serverHandler.opened.load() == 2; }));
+
+        first.Session(0)->SendPacket(uint16_t{7}, Bytes("first"));
+        second.Session(0)->SendPacket(uint16_t{8}, Bytes("second"));
+        ASSERT_TRUE(WaitUntil([&] { return first.packets.load() == 1 && second.packets.load() == 1; }));
+        EXPECT_EQ(first.Frames()[0].payload, Bytes("first"));
+        EXPECT_EQ(second.Frames()[0].payload, Bytes("second"));
+
+        // 아무도 듣지 않는 포트: 재시도 중에 Stop 하면 끝난다.
+        RecordingHandler nobody;
+        const auto pending = client.Connect("127.0.0.1", NextPort(), nobody, kTestLimits);
+        EXPECT_FALSE(pending->IsFinished());
+        pending->Stop();
+        EXPECT_TRUE(pending->IsFinished());
+
+        first.Reset();
+        second.Reset();
+        serverHandler.Reset();
+        client.Stop();
+        client.Join();
+        server.Stop();
+        server.Join();
+    }
+
     TEST(ListenerTest, PortAlreadyInUseThrows)
     {
         const uint16_t port = NextPort();

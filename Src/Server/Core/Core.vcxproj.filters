@@ -19,6 +19,9 @@
     <Filter Include="Db">
       <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-00000000000c}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Ai">
+      <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000020}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Sync">
       <UniqueIdentifier>{a1a1a1a1-0001-4000-8000-000000000004}</UniqueIdentifier>
     </Filter>
@@ -156,6 +159,9 @@
     </ClInclude>
     <ClInclude Include="Src\Timer\RepeatingTimer.h">
       <Filter>Timer</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Ai\BehaviorTree.h">
+      <Filter>Ai</Filter>
     </ClInclude>
     <ClInclude Include="Src\Sync\RwLocked.h">
       <Filter>Sync</Filter>

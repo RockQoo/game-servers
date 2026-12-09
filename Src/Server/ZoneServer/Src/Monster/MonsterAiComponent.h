@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Monster/BehaviorTree.h"
+#include "Server/Core/Src/Ai/BehaviorTree.h"
 #include "Unit/UnitComponent.h"
 
 #include "Server/Common/Gen/Monster.h"
@@ -125,7 +125,7 @@ public:
 
 private:
     struct Context;
-    static const Bt::Node<Context>& TreeFor(const EMonsterAi ai);
+    static const Core::BtNode<Context>& TreeFor(const EMonsterAi ai);
 
     const Common::Position _home;
     const MonsterSpec _spec;

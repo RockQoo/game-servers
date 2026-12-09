@@ -27,8 +27,27 @@ namespace Core
                                const PacketLimits limits)
     {
         // 연결마다 다음 워커: 0번에 고정하면 링크를 여럿 여는 프로세스(Zone)에서 모든 링크가 스레드 하나에 몰린다.
+        const std::lock_guard lock(_connectorsMutex);
         _connectors.push_back(std::make_shared<Connector>(_ioPool.Next(), std::move(host), port, handler, limits,
                                                             _sessionTracker));
+    }
+
+    std::shared_ptr<Connector> Service::Connect(std::string host, const uint16_t port, IPacketHandler& handler,
+                                                const PacketLimits limits)
+    {
+        auto connector = std::make_shared<Connector>(_ioPool.Next(), std::move(host), port, handler, limits, _sessionTracker);
+        {
+            const std::lock_guard lock(_connectorsMutex);
+            if (!_started)
+            {
+                throw std::logic_error("Service::Connect 는 Start() 뒤에만 부른다(앞이면 AddConnector)");
+            }
+            // 끝난 것은 여기서 걸러 낸다: 봇을 계속 띄우는 프로세스에서 목록이 끝없이 자라지 않게.
+            std::erase_if(_connectors, [](const auto& done) { return done->IsFinished(); });
+            _connectors.push_back(connector);
+        }
+        connector->Start();
+        return connector;
     }
 
     void Service::Start()
@@ -40,7 +59,13 @@ namespace Core
         {
             listener->Start();
         }
-        for (const auto& connector : _connectors)
+        std::vector<std::shared_ptr<Connector>> connectors;
+        {
+            const std::lock_guard lock(_connectorsMutex);
+            _started = true;
+            connectors = _connectors;
+        }
+        for (const auto& connector : connectors)
         {
             connector->Start();
         }
@@ -93,7 +118,12 @@ namespace Core
         {
             listener->Stop();
         }
-        for (const auto& connector : _connectors)
+        std::vector<std::shared_ptr<Connector>> connectors;
+        {
+            const std::lock_guard lock(_connectorsMutex);
+            connectors = _connectors;
+        }
+        for (const auto& connector : connectors)
         {
             connector->Stop();
         }

@@ -115,9 +115,6 @@
     <ClInclude Include="Src\Data\ZoneSpawnList.h">
       <Filter>Data</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Monster\BehaviorTree.h">
-      <Filter>Monster</Filter>
-    </ClInclude>
     <ClInclude Include="Src\Monster\MonsterAiComponent.h">
       <Filter>Monster</Filter>
     </ClInclude>

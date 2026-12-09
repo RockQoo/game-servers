@@ -167,7 +167,6 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Data\ZoneSpawnList.h" />
     <ClInclude Include="Src\Data\SkillTable.h" />
     <ClInclude Include="Src\Zone\SkillArea.h" />
-    <ClInclude Include="Src\Monster\BehaviorTree.h" />
     <ClInclude Include="Src\Monster\MonsterAiComponent.h" />
     <ClInclude Include="Src\Monster\Monster.h" />
     <ClInclude Include="Src\Zone\CombatResolver.h" />

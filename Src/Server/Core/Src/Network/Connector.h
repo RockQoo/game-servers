@@ -29,6 +29,12 @@ namespace Core
         // 다른 스레드(종료 경로)에서 불린다. 여러 번 불려도 안전하다.
         void Stop();
 
+        // 맺었거나 그만뒀다: 더 할 일이 없어 Service 가 목록에서 뺀다.
+        [[nodiscard]] bool IsFinished() const noexcept
+        {
+            return _finished.load(std::memory_order_acquire) || _stopped.load(std::memory_order_acquire);
+        }
+
     private:
         struct ConnectOperation final : IoOperation
         {
@@ -61,6 +67,7 @@ namespace Core
         // Stop() 과 완료 처리 중 먼저 꺼낸(exchange) 쪽이 닫는다.
         std::atomic<SOCKET> _connectSocket{INVALID_SOCKET};
         std::atomic<bool> _stopped{false};
+        std::atomic<bool> _finished{false};
         std::atomic<SessionId> _nextSessionId{1};
 
         ConnectOperation _connectOperation{*this};

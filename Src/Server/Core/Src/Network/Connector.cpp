@@ -156,6 +156,7 @@ namespace Core
         SetNoDelay(socket);
 
         LOG.Info(ELogCategory::Network, "연결 성공").KV("Host", _host).KV("Port", _port);
+        _finished.store(true, std::memory_order_release);
         const auto session = std::make_shared<Session>(_worker, socket, _nextSessionId.fetch_add(1), _handler,
                                                        _host + ":" + std::to_string(_port), _limits);
         if (!_tracker.Add(session))
