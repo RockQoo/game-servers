@@ -5,7 +5,7 @@
 #   -Minutes 15            봇이 도는 시간(분, 기본 15)
 #   -Name rockqoo          클라이언트 로그인 이름(기본 rockqoo). 없는 이름이면 직업 선택 화면이 뜬다
 #   -Configuration Debug   Debug 서버를 띄운다(기본 Release). 봇은 늘 Release 로 돈다
-#   -HomeZone 5            봇이 돌 존(기본 5 = 학살 숲, 마을 바로 아래). 0 이면 들어온 존(몬스터 없는 마을) 안을 돈다
+#   -HomeZone 5            봇이 돌 존(기본 5 = 학살 숲, 마을 바로 아래). 0 이 아니면 --cross=0 을 같이 넘겨 그 존 안만 돈다. 0 이면 들어온 존(몬스터 없는 마을) 안을 돈다
 #
 # 몬스터 수는 이 스크립트가 아니라 zone.cfg 의 spawn.scale(1~100, 마리 수 배수)로 바꾼다 -- 실행 파일 옆
 # .out\bin\x64\<구성>\config\zone.cfg 를 고치고 띄운다(빌드하면 Src\Server\Config\zone.cfg 로 다시 덮인다).
@@ -65,7 +65,9 @@ Start-Sleep -Seconds 3   # Zone·Gateway 가 World 에 붙을 시간
 
 # 2. 부하 봇(새 콘솔 창). 끝나도 창을 남겨 마지막 집계를 볼 수 있게 한다.
 $seconds = $Minutes * 60
-$botCommand = "Set-Location '$root'; dotnet run -c Release --project Tools/StressBot -- --bots=$Bots --duration=$seconds --home-zone=$HomeZone"
+# --home-zone 만 주면 봇은 목표를 고를 때마다 --cross(기본 0.2) 확률로 월드 아무 지점으로 나간다.
+$zoneArgs = if ($HomeZone -ne 0) { "--home-zone=$HomeZone --cross=0" } else { '--home-zone=0' }
+$botCommand = "Set-Location '$root'; dotnet run -c Release --project Tools/StressBot -- --bots=$Bots --duration=$seconds $zoneArgs"
 $bot = Start-Process -FilePath 'powershell' -ArgumentList @('-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $botCommand) -WorkingDirectory $root -PassThru
 Write-Host "[demo] StressBot 봇 $Bots 명, $Minutes 분, 존 $HomeZone (창 pid $($bot.Id))"
 
