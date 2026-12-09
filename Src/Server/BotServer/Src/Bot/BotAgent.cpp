@@ -14,6 +14,8 @@ namespace
     constexpr std::chrono::milliseconds kLoginRetryDelay{500};
     // 무작위 경로를 뽑을 때 존 가장자리에서 띄우는 거리(경계에 서면 고스트·핸드오프가 잦다).
     constexpr float kRandomPathMargin = 15.0f;
+    // 서버 쿨다운보다 조금 늦게: 같은 때 보내면 지연 차이로 Cooldown 거절이 난다.
+    constexpr std::chrono::milliseconds kCooldownMargin{100};
 
     [[nodiscard]] std::string_view KindName(const BotAgent::EKind kind) noexcept
     {
@@ -301,6 +303,28 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
         }
         break;
 
+    case PacketId::Z2CHpNotify:
+        if (Common::Z2CHpNotify notify{}; Common::FromBytes(notify, frame.payload))
+        {
+            if (notify.unitId == _myId)
+            {
+                _hp = notify.hp;
+                _maxHp = notify.maxHp;
+            }
+            else if (const auto found = _units.find(notify.unitId.Value()); found != _units.end())
+            {
+                found->second.hp = notify.hp;
+            }
+        }
+        break;
+
+    case PacketId::Z2CMpNotify:
+        if (Common::Z2CMpNotify notify{}; Common::FromBytes(notify, frame.payload))
+        {
+            _mp = notify.mp;
+        }
+        break;
+
     case PacketId::Z2CLevelUpNotify:
         if (Common::Z2CLevelUpNotify levelUp{}; Common::FromBytes(levelUp, frame.payload) && levelUp.unitId == _myId)
         {
@@ -373,8 +397,7 @@ void BotAgent::UseSkill(const Common::SkillId skillId)
     if (const auto* skill = _data.FindSkill(skillId))
     {
         _attackRange = skill->range;
-        // 서버 쿨다운보다 조금 늦게: 같은 때 보내면 지연 차이로 Cooldown 거절이 난다.
-        _attackCooldown = skill->cooldown + std::chrono::milliseconds{100};
+        _attackCooldown = skill->cooldown + kCooldownMargin;
     }
 }
 
@@ -400,6 +423,10 @@ void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
         {
             found->second.hp = 0;
         }
+        break;
+    case Common::EAttackReject::NotEnoughMp:
+        // 봇이 본 MP 가 서버보다 많았다. 다음 MP 통지(자연 회복)가 올 때까지 기본 기술로 때린다.
+        _mp = 0;
         break;
     case Common::EAttackReject::AttackerDead:
         // 서버 쪽에서는 이미 쓰러졌다. 부활 통지가 HP 를 돌려줄 때까지 죽음 상태로 기다린다.
@@ -467,6 +494,22 @@ void BotAgent::Act(const Clock::time_point now)
         }
     }
 
+    // 고른 기술의 MP 가 모자라면 기본 기술로 때린다(사거리·쿨다운도 그 기술 값). 서지 않고 사냥을 이어 가게.
+    // 재현: BotManagerTest.SkillWithoutEnoughMpFallsBackToTheBasicSkill
+    auto attackSkill = _setup.attackSkill;
+    auto attackRange = _attackRange;
+    auto attackCooldown = _attackCooldown;
+    const auto* chosen = _data.FindSkill(_setup.attackSkill);
+    if (chosen != nullptr && chosen->mpCost > _mp && _basicSkill.IsValid())
+    {
+        if (const auto* basic = _data.FindSkill(_basicSkill))
+        {
+            attackSkill = _basicSkill;
+            attackRange = basic->range;
+            attackCooldown = basic->cooldown + kCooldownMargin;
+        }
+    }
+
     BotBrain::Context context{
         .now = now,
         .self = _self,
@@ -474,8 +517,8 @@ void BotAgent::Act(const Clock::time_point now)
         .maxHp = _maxHp,
         .units = _seen,
         .waypoints = _setup.waypoints,
-        .attackRange = _attackRange,
-        .attackCooldown = _attackCooldown,
+        .attackRange = attackRange,
+        .attackCooldown = attackCooldown,
         .config = &_config.brain,
         .memory = &_memory,
     };
@@ -500,7 +543,11 @@ void BotAgent::Act(const Clock::time_point now)
 
     if (context.attack)
     {
-        Send(Common::C2ZAttack{.target = *context.attack, .skill = _setup.attackSkill});
+        Send(Common::C2ZAttack{.target = *context.attack, .skill = attackSkill});
+        if (attackSkill == _setup.attackSkill && chosen != nullptr)
+        {
+            _mp -= chosen->mpCost;   // 서버 통지가 오기 전 다음 판단이 같은 MP 를 두 번 쓰지 않게
+        }
     }
     if (context.pickup)
     {

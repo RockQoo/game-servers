@@ -476,6 +476,17 @@ public static class ErrorText
         (int)ErrorCode.OfflineInvalidSkill => "공격 기술이 틀렸습니다",
         (int)ErrorCode.OfflineAlreadyBot => "이미 봇이 조종하는 접속입니다",
         (int)ErrorCode.OfflineAlreadyStarted => "앞서 시작한 오프라인 모드를 기다리는 중입니다",
+        (int)ErrorCode.NotEnoughCurrency => "골드가 모자랍니다",
+        (int)ErrorCode.BagFull => "가방이 가득 찼습니다",
+        (int)ErrorCode.ItemNotFound => "가방에 없는 아이템입니다",
+        (int)ErrorCode.InvalidItemCount => "개수가 맞지 않습니다",
+        (int)ErrorCode.ItemNotUsable => "먹을 수 없는 아이템입니다",
+        (int)ErrorCode.ItemUserDead => "쓰러진 동안은 먹을 수 없습니다",
+        (int)ErrorCode.ItemNotSellable => "상점이 사지 않는 아이템입니다",
+        (int)ErrorCode.ZoneTransferInProgress => "존을 옮기는 중입니다",
+        (int)ErrorCode.NpcNotFound => "상점 주인이 없습니다",
+        (int)ErrorCode.NpcTooFar => "상점 주인과 너무 멉니다",
+        (int)ErrorCode.ShopItemNotSold => "이 상점에서 팔지 않는 아이템입니다",
         _ => $"알 수 없는 오류({code})",
     };
 }

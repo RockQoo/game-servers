@@ -434,6 +434,40 @@ namespace
         EXPECT_EQ(attacks[0].skill, Common::SkillId{1}) << "기사의 기본 기술";
     }
 
+    // 고른 기술(휩쓸기, MP 2)을 쓸 MP 가 없으면 서서 기다리지 않고 기본 기술로 때린다. MP 가 오면 고른 기술로 돌아간다.
+    TEST_F(BotManagerTest, SkillWithoutEnoughMpFallsBackToTheBasicSkill)
+    {
+        OpenWorldLink();
+        auto start = OfflineStart(42);
+        start.attackSkill = Common::SkillId{2};
+        BotTest::Deliver(_worldLinkHandler, _worldLink, start);
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        Common::Z2CUnitAppear appear{};
+        appear.units.push_back(Common::UnitAppearInfo{.unitId = Common::UnitId{901}, .kind = Common::EUnitKind::Monster, .variant = 1,
+                                                      .position = {102.0f, 100.0f}, .hp = 40, .maxHp = 40});
+        BotTest::Deliver(*_connects[0], session, appear);
+        (void)_tap.Take(session);
+        Tick();
+        auto attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
+        ASSERT_EQ(attacks.size(), 1u);
+        EXPECT_EQ(attacks[0].skill, Common::SkillId{1}) << "MP 통지 전(0)은 기본 기술";
+
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 20, .maxMp = 20});
+        Tick(5s);
+        attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
+        ASSERT_EQ(attacks.size(), 1u);
+        EXPECT_EQ(attacks[0].skill, Common::SkillId{2}) << "MP 가 있으면 고른 기술";
+
+        BotTest::Deliver(*_connects[0], session, Common::Z2CAttackRejected{.target = Common::UnitId{901}, .skill = Common::SkillId{2},
+                                                                           .reason = Common::EAttackReject::NotEnoughMp});
+        Tick(5s);
+        attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
+        ASSERT_EQ(attacks.size(), 1u);
+        EXPECT_EQ(attacks[0].skill, Common::SkillId{1}) << "서버가 MP 부족이라 하면 다음 MP 통지까지 기본 기술";
+    }
+
     // 서버가 그 대상을 모르거나 이미 죽었다고 거절하면, 같은 대상 앞에 서서 거절만 받지 않고 다른 일을 한다.
     TEST_F(BotManagerTest, MonsterWhoseAttackIsRefusedAsGoneIsNotTargetedAgain)
     {

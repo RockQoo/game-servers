@@ -33,6 +33,7 @@ public:
     {
         float range{};
         std::chrono::milliseconds cooldown{};
+        int32_t mpCost{};
     };
 
     struct ClassInfo

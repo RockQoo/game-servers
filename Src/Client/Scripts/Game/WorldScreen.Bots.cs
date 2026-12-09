@@ -160,20 +160,13 @@ public partial class WorldScreen
 
     private void SelectBotAt(Vector2 screenPosition)
     {
-        if (!entered_)
+        if (!entered_ || GroundAt(screenPosition) is not { } point)
         {
             return;
         }
 
-        var origin = camera_.ProjectRayOrigin(screenPosition);
-        var normal = camera_.ProjectRayNormal(screenPosition);
-        if (Mathf.IsZeroApprox(normal.Y))
-        {
-            return;
-        }
+        var (x, y) = point;
 
-        var ground = origin + (normal * (-origin.Y / normal.Y));
-        var (x, y) = (ground.X / WorldScale, -ground.Z / WorldScale);
         long? picked = null;
         var best = BotPickRadius * BotPickRadius;
         foreach (var (unitId, other) in others_)

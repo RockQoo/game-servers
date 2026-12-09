@@ -176,7 +176,7 @@ public partial class Hud
         bagGrid_.AddThemeConstantOverride("h_separation", 6);
         bagGrid_.AddThemeConstantOverride("v_separation", 6);
         box.AddChild(bagGrid_);
-        UiKit.Label(box, "칸에 마우스를 올리면 이름이 보입니다  ·  I 또는 Esc로 닫기", 12, UiKit.Muted);
+        UiKit.Label(box, "칸에 마우스를 올리면 이름이 보입니다  ·  물약 칸을 누르면 먹습니다  ·  I 또는 Esc로 닫기", 12, UiKit.Muted);
         SetBag([]);
     }
 
@@ -218,9 +218,22 @@ public partial class Hud
 
     private static PanelContainer EmptySlot() => Slot("빈 칸");
 
-    private static PanelContainer FilledSlot(Packets.ItemStack stack)
+    private PanelContainer FilledSlot(Packets.ItemStack stack)
     {
-        var slot = Slot($"{LootView.NameOf(stack.TemplateId)} x{stack.Count}\nitemId {stack.ItemId}");
+        var potion = GameData.Instance.ItemTable.Find(stack.TemplateId) is { } item && Shop.IsPotion(item);
+        var slot = Slot($"{LootView.NameOf(stack.TemplateId)} x{stack.Count}\nitemId {stack.ItemId}{(potion ? "\n눌러서 먹기" : string.Empty)}");
+        if (potion)
+        {
+            slot.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+            slot.GuiInput += @event =>
+            {
+                if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                {
+                    world_.UseItem(stack.ItemId);
+                }
+            };
+        }
+
         var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         slot.AddChild(center);
         center.AddChild(new ColorRect
@@ -282,6 +295,7 @@ public partial class Hud
     {
         bagWindow_.Visible = false;
         mailWindow_.Visible = false;
+        CloseShop();
     }
 
     /// <param name="cutAtEnter">입장 스냅샷이 프레임에 다 못 실어 빠진 통 수(서버에는 있지만 화면에는 없다).</param>

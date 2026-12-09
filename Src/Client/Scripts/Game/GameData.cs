@@ -16,5 +16,6 @@ public sealed partial class GameData
         MonsterTable.CheckModels(ModelExists);
         ClassTable.CheckModels(ModelExists);
         PropTable.CheckModels(ModelExists);
+        NpcTable.CheckModels(ModelExists);
     }
 }

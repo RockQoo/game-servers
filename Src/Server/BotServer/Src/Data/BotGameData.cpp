@@ -74,10 +74,12 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
             ClassInfo{static_cast<int32_t>(row.Int("hp", 1, 1'000'000)), row.Float("move_speed", 1.0f, 1000.0f), basicSkill,
                       std::move(classSkills)};
     }
+    const auto hasMpCost = skills.HasColumn("mp_cost");
     for (const auto& row : skills.Rows())
     {
         data._skills[static_cast<uint8_t>(row.Int("id", 1, 255))] =
-            SkillInfo{row.Float("range", 0.0f, 1000.0f), std::chrono::milliseconds{row.Int("cooldown_ms", 0, 600'000)}};
+            SkillInfo{row.Float("range", 0.0f, 1000.0f), std::chrono::milliseconds{row.Int("cooldown_ms", 0, 600'000)},
+                      hasMpCost ? static_cast<int32_t>(row.Int("mp_cost", 0, 10'000)) : 0};
     }
     for (const auto& row : monsters.Rows())
     {

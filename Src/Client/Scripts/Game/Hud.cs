@@ -23,6 +23,11 @@ public partial class Hud : CanvasLayer
     private Tween? goldTween_;
     private Label level_ = null!;
     private ProgressBar exp_ = null!;
+    private Label hpText_ = null!;
+    private ProgressBar hpBar_ = null!;
+    private Label mpText_ = null!;
+    private ProgressBar mpBar_ = null!;
+    private (int Hp, int MaxHp, int Mp, int MaxMp)? shownResources_;
     private Tween? levelTween_;
     private VBoxContainer chatLines_ = null!;
     private LineEdit chatInput_ = null!;
@@ -55,6 +60,7 @@ public partial class Hud : CanvasLayer
         BuildHelp(root);
         BuildBotPanel(root);
         BuildInventory(root);
+        BuildShopWindow(root);
     }
 
     public void CountReceived() => received_++;
@@ -110,6 +116,38 @@ public partial class Hud : CanvasLayer
         levelTween_.TweenProperty(level_, "modulate", Colors.White, 1.2);
     }
 
+    /// <summary>내 HP·MP 막대. 매 프레임 불러도 값이 바뀔 때만 다시 쓴다. MP 는 나에게만 온다(Z2CMpNotify).</summary>
+    public void SetResources(int hp, int maxHp, int mp, int maxMp)
+    {
+        if (shownResources_ == (hp, maxHp, mp, maxMp))
+        {
+            return;
+        }
+
+        shownResources_ = (hp, maxHp, mp, maxMp);
+        hpText_.Text = $"HP  {hp} / {maxHp}";
+        hpBar_.Value = maxHp > 0 ? (double)hp / maxHp : 0;
+        mpText_.Text = $"MP  {mp} / {maxMp}";
+        mpBar_.Value = maxMp > 0 ? (double)mp / maxMp : 0;
+    }
+
+    private static ProgressBar Bar(Control parent, Color fill, double value)
+    {
+        var bar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            Step = 0,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(0, 6),
+            Value = value,
+        };
+        bar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.12f) });
+        bar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = fill });
+        parent.AddChild(bar);
+        return bar;
+    }
+
     public void AddSystemLine(string text) => AddLine($"· {text}", UiKit.Info);
 
     public void AddChatLine(string who, string text, bool mine) => AddLine($"{who}: {text}", mine ? UiKit.Accent : Colors.White);
@@ -158,18 +196,11 @@ public partial class Hud : CanvasLayer
         gold_ = UiKit.Label(box, "골드  -", 15, LootView.ColorOf(LootView.Gold));
         // 로그인 결과의 값으로 시작해 입장 스냅샷·경험치 태스크로 덮는다.
         level_ = UiKit.Label(box, GameData.Levels.Describe(login_.Level), 15, UiKit.Accent);
-        exp_ = new ProgressBar
-        {
-            MinValue = 0,
-            MaxValue = 1,
-            Step = 0,
-            ShowPercentage = false,
-            CustomMinimumSize = new Vector2(0, 6),
-            Value = GameData.Levels.ExpRatio(login_.Level),
-        };
-        exp_.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.12f) });
-        exp_.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = UiKit.Accent });
-        box.AddChild(exp_);
+        exp_ = Bar(box, UiKit.Accent, GameData.Levels.ExpRatio(login_.Level));
+        hpText_ = UiKit.Label(box, "HP  -", 14, UiKit.Danger);
+        hpBar_ = Bar(box, UiKit.Danger, 1);
+        mpText_ = UiKit.Label(box, "MP  -", 14, UiKit.Info);
+        mpBar_ = Bar(box, UiKit.Info, 1);
         network_ = UiKit.Label(box, "-", 12, UiKit.Muted);
         foreach (var label in new[] { position_, server_ })
         {
@@ -232,8 +263,8 @@ public partial class Hud : CanvasLayer
     {
         var panel = UiKit.Panel(root, Control.LayoutPreset.BottomRight, new Vector2(-16, -16), Vector2.Zero);
         var box = UiKit.VBox(panel, 2);
-        UiKit.Label(box, "WASD 이동  ·  1~4 기술  ·  P PvP  ·  Enter 채팅  ·  I 가방  ·  M 우편  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자  ·  F4 전투 표시", 13, UiKit.Muted);
-        UiKit.Label(box, "F5 오프라인 경로에 지금 위치 추가(Shift+F5 지우기)  ·  F6 오프라인 시작(봇에게 맡기고 나가기)  ·  F7 봇 패널  ·  클릭 봇 고르기", 13, UiKit.Muted);
+        UiKit.Label(box, "WASD 이동  ·  1~4 기술  ·  5 HP 물약  ·  6 MP 물약  ·  P PvP  ·  Enter 채팅  ·  I 가방  ·  M 우편  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자  ·  F4 전투 표시", 13, UiKit.Muted);
+        UiKit.Label(box, "F5 오프라인 경로에 지금 위치 추가(Shift+F5 지우기)  ·  F6 오프라인 시작(봇에게 맡기고 나가기)  ·  F7 봇 패널  ·  클릭 봇 고르기·상점 열기", 13, UiKit.Muted);
     }
 
     // 봇 행동 트리의 맨 위 가지를 우선순위 순서로 세로로 늘어놓고 지금 가지에 불을 켠다. 서버는 상태 하나만 보낸다(BotDisplay).

@@ -25,6 +25,8 @@
     <Compile Include="..\..\Src\Client\Scripts\Net\LevelTable.cs" Link="Shared\LevelTable.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\SkillTable.cs" Link="Shared\SkillTable.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\ItemTable.cs" Link="Shared\ItemTable.cs" />
+    <Compile Include="..\..\Src\Client\Scripts\Net\BagState.cs" Link="Shared\BagState.cs" />
+    <Compile Include="..\..\Src\Client\Scripts\Net\Shop.cs" Link="Shared\Shop.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\SkillTracking.cs" Link="Shared\SkillTracking.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\PingTimer.cs" Link="Shared\PingTimer.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\LoginRetry.cs" Link="Shared\LoginRetry.cs" />

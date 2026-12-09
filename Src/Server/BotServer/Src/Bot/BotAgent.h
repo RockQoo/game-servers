@@ -139,8 +139,10 @@ private:
     float _speed{0.0f};
     float _attackRange{1.0f};
     std::chrono::milliseconds _attackCooldown{1000};
-    // 직업의 기본 기술. 서버가 지금 기술을 모른다고 하면 이것으로 바꾼다.
+    // 직업의 기본 기술. 서버가 지금 기술을 모른다고 하면 이것으로 바꾸고, MP 가 모자란 동안은 이것으로 때린다.
     Common::SkillId _basicSkill{};
+    // 서버가 Z2CMpNotify 로 알려 준 값. 받기 전엔 0 이라 기본 기술(MP 0)만 쓴다.
+    int32_t _mp{0};
 
     struct Unit
     {

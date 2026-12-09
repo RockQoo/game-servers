@@ -102,10 +102,31 @@ public sealed class GameDataSnapshotTests
         var levels = Data.LevelTable.All;
         Assert.HasCount(10, levels);
         Assert.AreEqual((1, 100), (levels[0].Level, levels[0].ExpToNext));
-        Assert.AreEqual(new LevelSpec(5, 800, 140, 120), Data.Get<LevelSpec>(5));
+        Assert.AreEqual(new LevelSpec(5, 800, 140, 120, 140), Data.Get<LevelSpec>(5));
         Assert.IsTrue(levels[9].IsMax);
         Assert.AreEqual((200, 150), (levels[9].HpPct, levels[9].AttackPct));
         Assert.IsNull(Data.Get<LevelSpec>(11));
+    }
+
+    [TestMethod]
+    public void ItemsNpcsAndMp()
+    {
+        Assert.HasCount(5, Data.ItemTable.All);
+        Assert.AreEqual(new ItemRow(1, "깃털", ItemType.Material, 1, 0, 0, 0, 0, 0, 2), Data.ItemTable.Find(1));
+        Assert.AreEqual(new ItemRow(4, "HP 물약", ItemType.Potion, 1, 0, 0, 50, 0, 20, 5), Data.ItemTable.Find(4));
+        Assert.AreEqual(new ItemRow(5, "MP 물약", ItemType.Potion, 1, 0, 0, 0, 30, 25, 6), Data.ItemTable.Find(5));
+
+        Assert.HasCount(6, Data.NpcTable.All);
+        var shop = Data.NpcTable.Find(1)!.Value;
+        Assert.AreEqual((NpcRole.Shop, "merchant", 0f), (shop.Role, shop.Model, shop.Wander));
+        CollectionAssert.AreEqual(new ushort[] { 4, 5 }, Data.NpcShopTable.All.Where(row => row.NpcId == 1).Select(row => row.ItemId).ToArray());
+
+        var knight = Data.Get<ClassSpec>((uint)CharacterClass.Knight)!.Value;
+        var mage = Data.Get<ClassSpec>((uint)CharacterClass.Mage)!.Value;
+        Assert.AreEqual((20, 4, 1), (knight.MaxMp, knight.HpRegen, knight.MpRegen));
+        Assert.AreEqual((30, 2, 2), (mage.MaxMp, mage.HpRegen, mage.MpRegen));
+        CollectionAssert.AreEqual(new[] { 0, 2, 3, 3 }, knight.Skills.Select(skill => skill.MpCost).ToArray());
+        CollectionAssert.AreEqual(new[] { 0, 3, 2, 3 }, mage.Skills.Select(skill => skill.MpCost).ToArray());
     }
 
     // props.csv 는 생성기(Tools/ZoneLayout/build-layout.mjs)가 만든다. 줄 수 대신 모양만 본다: 존마다 있고, 존 안이고, 마을에 가판대·울타리가 있다.
@@ -154,7 +175,7 @@ public sealed class GameDataSnapshotTests
         Assert.AreEqual("#6f9a5a", ZoneLayout.GroundOf(1));
     }
 
-    private static string FindDataDir()
+    internal static string FindDataDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {

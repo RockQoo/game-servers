@@ -19,7 +19,7 @@ public sealed record ClientOptions(
     string Server, string Name, string Password, bool AutoLogin, bool Tour,
     string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
     string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight", bool Reflect = false,
-    bool OfflineDemo = false, bool BotPanel = false)
+    bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -44,7 +44,8 @@ public sealed record ClientOptions(
             Value("class", "knight"),      // 새 이름일 때 자동 로그인이 고를 직업(knight | mage). ask = 직업 선택 화면에서 멈춘다(스크린샷용)
             args.Contains("--reflect"),    // 반사 처치(키 4)를 쓸 수 있을 때마다 몬스터가 가까우면 저절로 켠다(사냥터 확인용, Docs/farming.html)
             args.Contains("--offline-demo"),   // 입장하면 경로 지점 4개를 걸어가며 찍고 오프라인 모드를 시작한다(Scripts/demo-offline.ps1, Docs/offline-mode.html)
-            args.Contains("--bot-panel"));     // 봇 행동 트리 패널(F7)을 켠 채 시작
+            args.Contains("--bot-panel"),      // 봇 행동 트리 패널(F7)을 켠 채 시작
+            args.Contains("--shop-demo"));     // 입장하면 상점까지 걸어가 물약을 사고, 기술로 MP 를 쓰고, 물약을 먹고, 하나를 판다(Docs/npc-shop.html)
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).
