@@ -20,8 +20,9 @@ public:
     // 시작 상태는 생성자로만 받는다(AddItem 이면 도로 DB 에 쓰고 "주웠다"고 알린다).
     explicit BagModel(std::vector<Common::ItemInfo>&& initial);
 
-    // 실패하면 아무것도 바꾸지 않는다: 칸이 모자라는지 먼저 센 뒤 바꾼다. maxStack = zone.cfg bag.max_stack.
-    [[nodiscard]] EErrorCode AddItem(const EItemType itemType, const int32_t count, const int32_t maxStack, Core::UnitOfWork& unitOfWork);
+    // 실패하면 아무것도 바꾸지 않는다: 칸이 모자라는지 먼저 센 뒤 바꾼다. maxStack = 묶음 상한(PlayerBag::StackLimitOf -- 묶이지 않는 아이템은 1).
+    // 표(items.csv)에 있는 번호인지는 부르는 쪽이 본다(PlayerBag::AddItem): 모델은 표를 모른다.
+    [[nodiscard]] EErrorCode AddItem(const Common::ItemTemplateId templateId, const int32_t count, const int32_t maxStack, Core::UnitOfWork& unitOfWork);
 
     // ── 롤백 전용 ── 태스크는 받은 통(RollbackUnitOfWork)이 버린다.
 
@@ -33,7 +34,7 @@ public:
 
     [[nodiscard]] size_t GetStackCount() const noexcept { return _stacks.size(); }
 
-    [[nodiscard]] int64_t CountOf(const EItemType itemType) const noexcept;
+    [[nodiscard]] int64_t CountOf(const Common::ItemTemplateId templateId) const noexcept;
 
     [[nodiscard]] const Common::ItemInfo* Find(const Common::ItemId itemId) const;
 

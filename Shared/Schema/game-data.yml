@@ -194,19 +194,21 @@ tables:
         max: 1000000
         doc: 죽으면 늘 떨어뜨리는 골드
       - name: drop_item
-        type: EItemType
+        type: uint16
         cs: false
-        names: exact
-        empty: None
+        min: 1
+        max: 255
+        optional: true
+        ref: items
         label: 아이템
-        doc: 확률로 떨어뜨리는 아이템(빈 칸 = None). drop_pick 이 random 이면 None 이어야 한다(OnLoaded)
+        doc: 확률로 떨어뜨리는 아이템(items.csv id, 빈 칸 = 없음). drop_pick 이 random 이면 비워야 한다(OnLoaded)
       - name: drop_pick
         type: EDropPick
         cs: false
         default: Item
         empty: Item
         label: 드롭 방식
-        doc: 아이템 고르는 법 item(drop_item 하나)·random(아이템 종류 중 무작위). 열이 없거나 비면 item
+        doc: 아이템 고르는 법 item(drop_item 하나)·random(items.csv 의 재료 중 무작위). 열이 없거나 비면 item
       - name: drop_chance
         type: int32
         cs: false
@@ -517,3 +519,73 @@ tables:
         max: 360
         default: 0
         doc: 세로축 회전(도)
+
+  - name: items
+    csv: items.csv
+    table: ItemTable
+    key: id
+    refNoun: 아이템
+    testDefault:
+      name: DefaultItemsCsv
+      text: "id,item_type,stackable,hp,mp,buy_price,sell_price\n1,material,1,0,0,0,2\n2,material,1,0,0,0,3\n3,material,1,0,0,0,4\n4,potion,1,50,0,20,5\n5,potion,1,0,30,25,6\n"
+      doc: Shared/Data/items.csv 와 같은 번호·값의 아이템 표(이름 없음). 아이템을 따로 정하지 않는 테스트의 기본값
+    doc: |
+      아이템(Docs/npc-shop.html). id 는 가방 묶음(ItemInfo::templateId)·DB items.item_type·룻 출현 variant(uint8 이라 255 까지)로 간다.
+      깃털 1·털가죽 2·발톱 3 은 예전 EItemType 값 그대로다(지우거나 다른 아이템에 다시 쓰지 않는다).
+      표 안 검사(OnLoaded): 사는 값이 있으면 파는 값보다 커야 한다(사서 바로 팔아 남지 않게), 물약은 hp·mp 중 하나가 있어야 한다.
+    cpp:
+      row: ItemRow
+      hooks: [onLoaded]
+    cs:
+      row: ItemRow
+      hooks: [onLoaded]
+    columns:
+      - name: id
+        type: uint16
+        min: 1
+        max: 255
+      - name: name
+        type: string
+        cpp: false
+        doc: 화면 이름
+      - name: item_type
+        type: EItemType
+        label: 아이템 분류
+        doc: material·potion
+      - name: stackable
+        type: uint8
+        min: 0
+        max: 1
+        doc: 1 = 묶음으로 쌓인다(zone.cfg bag.max_stack 까지), 0 = 한 칸에 하나
+      - name: atk
+        type: int32
+        min: 0
+        max: 100000
+        default: 0
+        doc: 공격력(장비 자리, 아직 쓰지 않는다)
+      - name: def
+        type: int32
+        min: 0
+        max: 100000
+        default: 0
+        doc: 방어력(장비 자리, 아직 쓰지 않는다)
+      - name: hp
+        type: int32
+        min: 0
+        max: 100000
+        doc: 먹으면 차는 HP(물약)
+      - name: mp
+        type: int32
+        min: 0
+        max: 100000
+        doc: 먹으면 차는 MP(물약)
+      - name: buy_price
+        type: int64
+        min: 0
+        max: 1000000000
+        doc: 상점에서 사는 값(골드). 0 = 상점이 팔지 않는다
+      - name: sell_price
+        type: int64
+        min: 0
+        max: 1000000000
+        doc: 상점에 파는 값(골드)

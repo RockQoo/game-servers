@@ -56,7 +56,7 @@ public static partial class Packets
     }
 
     /// <summary>시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 29바이트).</summary>
-    /// <param name="Variant">종류 안의 모양. 몬스터는 MonsterTemplateId(monsters.csv id), 플레이어는 직업(ECharacterClass, classes.csv id -- 머리 위 이름 옆 직업 표시), 룻은 EItemType(0 = 골드)</param>
+    /// <param name="Variant">종류 안의 모양. 몬스터는 MonsterTemplateId(monsters.csv id), 플레이어는 직업(ECharacterClass, classes.csv id -- 머리 위 이름 옆 직업 표시), 룻은 아이템 번호(items.csv id, 그래서 아이템 id 는 255 까지, 0 = 골드)</param>
     /// <param name="Level">플레이어 레벨(머리 위 "Lv N", Docs/levels.html). 몬스터·룻은 0(그리지 않는다)</param>
     /// <param name="BotKind">서버 봇이 조종하는 플레이어면 그 종류(Docs/offline-mode.html). 사람·몬스터·룻은 None</param>
     /// <param name="BotState">그 봇이 마지막으로 알린 상태(나중에 시야에 들어온 사람도 머리 위 표시를 바로 그리게). 봇이 아니면 None</param>

@@ -247,6 +247,9 @@
     <ClCompile Include="Src\Data\ClassTable.cpp">
       <Filter>Data</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Data\ItemTable.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Data\LevelTable.cpp">
       <Filter>Data</Filter>
     </ClCompile>

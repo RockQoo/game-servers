@@ -3,6 +3,7 @@
 #include "Unit/UnitComponent.h"
 
 #include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Src/ItemInfo.h"
 
 // 한 사람만 줍는다: 줍기(BASIC)와 시간 초과(TICK)가 동시에 올 수 있어 둘 다 이 칸의 쓰기 잠금 안에서 표시하고 먼저 표시한
 // 쪽만 이긴다. 줍기는 지갑·가방에 넣기가 성공한 뒤에만 표시하므로 가방이 차서 실패하면 룻이 그대로 남는다.
@@ -12,14 +13,14 @@ public:
     static constexpr EUnitComponent kSlot = EUnitComponent::Loot;
     static constexpr ETickMode kTickMode = ETickMode::None;   // 사라지는 시각은 LootSpawner 가 센다
 
-    LootComponent(const EItemType itemType, const int32_t amount) noexcept
-        : _itemType(itemType)
+    LootComponent(const Common::ItemTemplateId templateId, const int32_t amount) noexcept
+        : _templateId(templateId)
         , _amount(amount)
     {
     }
 
-    [[nodiscard]] bool IsGold() const noexcept { return _itemType == EItemType::None; }
-    [[nodiscard]] EItemType GetItemType() const noexcept { return _itemType; }
+    [[nodiscard]] bool IsGold() const noexcept { return _templateId == Common::kNoItem; }
+    [[nodiscard]] Common::ItemTemplateId GetTemplateId() const noexcept { return _templateId; }
     [[nodiscard]] int32_t GetAmount() const noexcept { return _amount; }
 
     [[nodiscard]] bool IsTaken() const noexcept { return _taken; }
@@ -29,7 +30,7 @@ public:
     [[nodiscard]] bool TryMarkTaken() noexcept { return !std::exchange(_taken, true); }
 
 private:
-    const EItemType _itemType;
+    const Common::ItemTemplateId _templateId;
     const int32_t _amount;
     bool _taken{};
 };

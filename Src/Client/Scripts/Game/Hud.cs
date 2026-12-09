@@ -155,7 +155,7 @@ public partial class Hud : CanvasLayer
         server_ = UiKit.Label(box, "-", 14, UiKit.Good);
         others_ = UiKit.Label(box, "-", 14);
         // 잔액은 입장 스냅샷(Z2CPlayerSnapshot)이 채운다.
-        gold_ = UiKit.Label(box, "골드  -", 15, LootView.ColorOf(ItemType.None));
+        gold_ = UiKit.Label(box, "골드  -", 15, LootView.ColorOf(LootView.Gold));
         // 로그인 결과의 값으로 시작해 입장 스냅샷·경험치 태스크로 덮는다.
         level_ = UiKit.Label(box, GameData.Levels.Describe(login_.Level), 15, UiKit.Accent);
         exp_ = new ProgressBar

@@ -9,7 +9,7 @@ namespace
 {
     using Common::ZoneId;
 
-    constexpr std::string_view kMonsters = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n";
+    constexpr std::string_view kMonsters = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n";
     constexpr std::string_view kNoSpawns = "zone,monster,count\n";
     constexpr std::string_view kClasses = TestSupport::kTestClassesCsv;
 

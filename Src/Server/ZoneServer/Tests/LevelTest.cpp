@@ -16,7 +16,7 @@ namespace
     using TestSupport::RecordingUnitOfWork;
 
     constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
-    constexpr std::string_view kMonsters = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n";
+    constexpr std::string_view kMonsters = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n";
     constexpr std::string_view kNoSpawns = "zone,monster,count\n";
     constexpr std::string_view kHeader = "level,exp_to_next,hp_pct,attack_pct\n";
 
@@ -88,7 +88,7 @@ namespace
     TEST_F(LevelTableTest, MonsterExpColumnIsOptional)
     {
         Load(GameData::kFlatLevelsCsv,
-             "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,exp\n1,40,20,8,25,4,1200,4,3,None,17\n");
+             "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,exp\n1,40,20,8,25,4,1200,4,3,,17\n");
         ASSERT_NE(GetGameData().Get<MonsterSpec>(Common::MonsterTemplateId{1}), nullptr);
         EXPECT_EQ(GetGameData().Get<MonsterSpec>(Common::MonsterTemplateId{1})->exp, 17);
         GameData::Unload();
@@ -100,7 +100,7 @@ namespace
         try
         {
             Load(GameData::kFlatLevelsCsv,
-                 "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,exp\n1,40,20,8,25,4,1200,4,3,None,-3\n");
+                 "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,exp\n1,40,20,8,25,4,1200,4,3,,-3\n");
             ADD_FAILURE() << "음수 exp 를 받았다";
         }
         catch (const Core::CoreException& ex)

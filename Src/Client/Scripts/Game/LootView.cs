@@ -8,12 +8,13 @@ public partial class LootView : Node3D
     private readonly Node3D spin_;
     private float time_;
 
-    public LootView(ItemType type)
+    /// <summary>type = 아이템 번호(items.csv id), 0 = 골드.</summary>
+    public LootView(ushort type)
     {
         spin_ = new Node3D();
         AddChild(spin_);
 
-        var gold = type == ItemType.None;
+        var gold = type == Gold;
         spin_.AddChild(new MeshInstance3D
         {
             Mesh = gold
@@ -31,23 +32,30 @@ public partial class LootView : Node3D
         });
     }
 
-    public static string NameOf(ItemType type) => type switch
-    {
-        ItemType.None => "골드",
-        ItemType.Feather => "깃털",
-        ItemType.Fur => "털",
-        ItemType.Claw => "발톱",
-        _ => $"아이템#{(int)type}",
-    };
+    /// <summary>룻 variant 0 = 골드(아이템 번호는 1부터).</summary>
+    public const ushort Gold = 0;
 
-    public static Color ColorOf(ItemType type) => type switch
+    public static string NameOf(ushort type) =>
+        type == Gold ? "골드" : GameData.Instance.ItemTable.Find(type)?.Name ?? $"아이템#{type}";
+
+    /// <summary>재료는 번호마다 정한 색, 물약은 HP 빨강·MP 파랑, 모르는 번호는 분홍.</summary>
+    public static Color ColorOf(ushort type)
     {
-        ItemType.None => new Color("#f5c542"),
-        ItemType.Feather => new Color("#f2f2f2"),
-        ItemType.Fur => new Color("#e09a4f"),
-        ItemType.Claw => new Color("#8a8f99"),
-        _ => Colors.HotPink,
-    };
+        if (type == Gold)
+        {
+            return new Color("#f5c542");
+        }
+        var item = GameData.Instance.ItemTable.Find(type);
+        return item switch
+        {
+            null => Colors.HotPink,
+            { ItemType: ItemType.Potion, Hp: > 0 } => new Color("#e0464a"),
+            { ItemType: ItemType.Potion } => new Color("#4a78e0"),
+            { Id: 1 } => new Color("#f2f2f2"),
+            { Id: 2 } => new Color("#e09a4f"),
+            _ => new Color("#8a8f99"),
+        };
+    }
 
     /// <summary>연출만(줍기 판정은 서버가 이미 끝냈다). 날아가는 동안 taker 가 사라지면 출발 자리에서 마저 작아진다.</summary>
     public void FlyTo(Node3D taker, float height)

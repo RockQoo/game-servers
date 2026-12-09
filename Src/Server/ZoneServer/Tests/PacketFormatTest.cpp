@@ -357,9 +357,9 @@ namespace
         EXPECT_EQ(currency.kind, 0x0201);
         EXPECT_EQ(currency.payload, Bytes(uint8_t{1}, int64_t{150}, uint8_t{1}, int64_t{100})) << "종류·새 잔액 + 종류·이전 잔액 = 18";
 
-        const auto count = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, EItemType::Fur, 3}, ItemInfo{ItemId{21}, EItemType::Fur, 1})).value();
-        EXPECT_EQ(count.payload, Bytes(int64_t{21}, static_cast<uint16_t>(EItemType::Fur), int32_t{3},
-                                       int64_t{21}, static_cast<uint16_t>(EItemType::Fur), int32_t{1})) << "묶음 전체 두 번 = 28";
+        const auto count = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, Common::ItemTemplateId{2}, 3}, ItemInfo{ItemId{21}, Common::ItemTemplateId{2}, 1})).value();
+        EXPECT_EQ(count.payload, Bytes(int64_t{21}, static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{3},
+                                       int64_t{21}, static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{1})) << "묶음 전체 두 번 = 28";
 
         const auto level = MakeTaskRecord(LevelUpdateTask(LevelInfo{.level = 2, .exp = 5}, LevelInfo{.level = 1, .exp = 99})).value();
         EXPECT_EQ(level.payload, Bytes(uint8_t{2}, int32_t{5}, uint8_t{1}, int32_t{99}));
@@ -373,12 +373,12 @@ namespace
 
     TEST(PacketFormatTest, ReadTaskReadsTheSameTypeAndRejectsMismatch)
     {
-        const auto record = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, EItemType::Claw, 3}, ItemInfo{ItemId{21}, EItemType::Claw, 1})).value();
+        const auto record = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, Common::ItemTemplateId{3}, 3}, ItemInfo{ItemId{21}, Common::ItemTemplateId{3}, 1})).value();
         const auto read = ReadTask<ItemCountTask>(record);
         ASSERT_TRUE(read.has_value());
         EXPECT_EQ(read->New().count, 3);
         EXPECT_EQ(read->Prev().count, 1);
-        EXPECT_EQ(read->Prev().itemType, EItemType::Claw);
+        EXPECT_EQ(read->Prev().templateId, Common::ItemTemplateId{3});
 
         EXPECT_EQ(ReadTask<ItemAddTask>(record).error(), ETaskReadError::KindMismatch) << "같은 값 타입이어도 종류가 다르면 실패";
 
@@ -432,14 +432,14 @@ namespace
             .botKind = EBotKind::Offline,
             .mails = {MailInfo{MailId{11}, "제목", "본문", 1000, 2000}},
             .currencies = {CurrencyInfo{ECurrencyType::Gold, 500}},
-            .items = {ItemInfo{ItemId{21}, EItemType::Fur, 7}},
+            .items = {ItemInfo{ItemId{21}, Common::ItemTemplateId{2}, 7}},
             .moveRejects = 3,
         };
         EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f, uint64_t{77}, uint8_t{2}, uint8_t{5}, int32_t{300}, uint8_t{1},
                                         uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"),
                                         int64_t{1000}, int64_t{2000},
                                         uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500},
-                                        uint16_t{1}, int64_t{21}, static_cast<uint16_t>(EItemType::Fur), int32_t{7},
+                                        uint16_t{1}, int64_t{21}, static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{7},
                                         uint32_t{3}));
 
         const auto parsed = RoundTrip(enter);
@@ -506,14 +506,14 @@ namespace
         const Z2CPlayerSnapshot snapshot{
             .level = LevelInfo{.level = 3, .exp = 42},
             .currencies = {CurrencyInfo{.type = ECurrencyType::Gold, .amount = 1234}},
-            .items = {ItemInfo{.itemId = ItemId{77}, .itemType = EItemType::Fur, .count = 5}},
+            .items = {ItemInfo{.itemId = ItemId{77}, .templateId = Common::ItemTemplateId{2}, .count = 5}},
             .totalMails = 1,
             .mails = {MailInfo{.mailId = MailId{9}, .title = "t", .body = "b", .sendUt = 10, .endUt = 20}},
         };
         EXPECT_EQ(ToBytes(snapshot),
                   Bytes(uint8_t{3}, int32_t{42},
                         uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{1234},
-                        uint16_t{1}, int64_t{77}, static_cast<uint16_t>(EItemType::Fur), int32_t{5},
+                        uint16_t{1}, int64_t{77}, static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{5},
                         uint16_t{1},
                         uint16_t{1}, int64_t{9}, std::string("t"), std::string("b"), int64_t{10}, int64_t{20}));
     }

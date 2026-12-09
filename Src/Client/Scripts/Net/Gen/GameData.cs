@@ -619,6 +619,113 @@ public sealed partial class PropTable
     }
 }
 
+/// <summary>items.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+/// <param name="Id">id(1~255)</param>
+/// <param name="Name">name: 화면 이름</param>
+/// <param name="ItemType">item_type: material·potion</param>
+/// <param name="Stackable">stackable(0~1): 1 = 묶음으로 쌓인다(zone.cfg bag.max_stack 까지), 0 = 한 칸에 하나</param>
+/// <param name="Atk">atk(0~100000, 열이 없으면 0): 공격력(장비 자리, 아직 쓰지 않는다)</param>
+/// <param name="Def">def(0~100000, 열이 없으면 0): 방어력(장비 자리, 아직 쓰지 않는다)</param>
+/// <param name="Hp">hp(0~100000): 먹으면 차는 HP(물약)</param>
+/// <param name="Mp">mp(0~100000): 먹으면 차는 MP(물약)</param>
+/// <param name="BuyPrice">buy_price(0~1000000000): 상점에서 사는 값(골드). 0 = 상점이 팔지 않는다</param>
+/// <param name="SellPrice">sell_price(0~1000000000): 상점에 파는 값(골드)</param>
+public readonly partial record struct ItemRow(
+    ushort Id,
+    string Name,
+    ItemType ItemType,
+    byte Stackable,
+    int Atk,
+    int Def,
+    int Hp,
+    int Mp,
+    long BuyPrice,
+    long SellPrice) : IDataRow
+{
+    uint IDataRow.Key => (uint)Id;
+}
+
+/// <summary>
+/// Shared/Data/items.csv.
+/// 아이템(Docs/npc-shop.html). id 는 가방 묶음(ItemInfo::templateId)·DB items.item_type·룻 출현 variant(uint8 이라 255 까지)로 간다.
+/// 깃털 1·털가죽 2·발톱 3 은 예전 EItemType 값 그대로다(지우거나 다른 아이템에 다시 쓰지 않는다).
+/// 표 안 검사(OnLoaded): 사는 값이 있으면 파는 값보다 커야 한다(사서 바로 팔아 남지 않게), 물약은 hp·mp 중 하나가 있어야 한다.
+/// </summary>
+public sealed partial class ItemTable
+{
+    private readonly List<ItemRow> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, ItemRow> byKey_ = [];
+
+    private ItemTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<ItemRow> All => rows_;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, ItemRow> Rows => byKey_;
+
+    public ItemRow? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"items.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static ItemTable Load(CsvTable table)
+    {
+        var result = new ItemTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new ItemRow(
+                (ushort)line.Int("id", 1, 255),
+                line.Text("name"),
+                ReadItemsItemType(line),
+                (byte)line.Int("stackable", 0, 1),
+                !table.HasColumn("atk") ? 0 : line.Int("atk", 0, 100000),
+                !table.HasColumn("def") ? 0 : line.Int("def", 0, 100000),
+                line.Int("hp", 0, 100000),
+                line.Int("mp", 0, 100000),
+                (long)line.Int("buy_price", 0, 1000000000),
+                (long)line.Int("sell_price", 0, 1000000000));
+            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        result.OnLoaded(table);
+        return result;
+    }
+
+    /// <summary>사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).</summary>
+    private partial void OnLoaded(CsvTable table);
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, ItemRow row)
+    {
+        rows_[index] = row;
+        byKey_[(uint)row.Id] = row;
+    }
+
+    // item_type: none·material·potion
+    private static ItemType ReadItemsItemType(CsvTable.Row line) => line.Text("item_type") switch
+    {
+        "none" => ItemType.None,
+        "material" => ItemType.Material,
+        "potion" => ItemType.Potion,
+        var text => throw new InvalidDataException($"{line.Where("item_type")} 모르는 아이템 분류: '{text}'(none·material·potion)"),
+    };
+}
+
 /// <summary>
 /// 데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 속성 하나). 쓰는 곳은 GameData.Instance.Get&lt;행 타입&gt;(id) / GetAll&lt;행 타입&gt;() --
 /// 읽기 전용 행(record struct 값), 없으면 null. 행 타입 하나 = 표 하나(공개 타입 spec 과 csv 행 둘 다), 없는 표는 던진다.
@@ -631,7 +738,7 @@ public sealed partial class GameData
 
     private readonly Dictionary<Type, object> tables_ = [];
 
-    private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels, PropTable props)
+    private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels, PropTable props, ItemTable items)
     {
         ZoneTable = zones;
         MonsterTable = monsters;
@@ -639,6 +746,7 @@ public sealed partial class GameData
         SkillTable = skills;
         LevelTable = levels;
         PropTable = props;
+        ItemTable = items;
     }
 
     /// <summary>Load 전에 부르면 던진다(null 을 돌려주지 않는다).</summary>
@@ -664,13 +772,16 @@ public sealed partial class GameData
     /// <summary>props.csv.</summary>
     public PropTable PropTable { get; }
 
-    /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv·props.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
+    /// <summary>items.csv.</summary>
+    public ItemTable ItemTable { get; }
+
+    /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv·props.csv·items.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
     public static void Load(string dataDir) => instance_ = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));
 
     /// <summary>전역에 두지 않고 읽기만 한다(테스트). open = csv 파일 이름 → 표.</summary>
     public static GameData Read(Func<string, CsvTable> open)
     {
-        var data = new GameData(ZoneTable.Load(open("zones.csv")), MonsterTable.Load(open("monsters.csv")), ClassTable.Load(open("classes.csv")), SkillTable.Load(open("skills.csv")), LevelTable.Load(open("levels.csv")), PropTable.Load(open("props.csv")));
+        var data = new GameData(ZoneTable.Load(open("zones.csv")), MonsterTable.Load(open("monsters.csv")), ClassTable.Load(open("classes.csv")), SkillTable.Load(open("skills.csv")), LevelTable.Load(open("levels.csv")), PropTable.Load(open("props.csv")), ItemTable.Load(open("items.csv")));
         data.CheckRefs();
         data.PostLoad();
         data.Verify();
@@ -681,6 +792,7 @@ public sealed partial class GameData
         data.tables_[typeof(SkillRow)] = data.SkillTable.RowsByKey;
         data.tables_[typeof(LevelSpec)] = data.LevelTable.Rows;
         data.tables_[typeof(PropPlacement)] = data.PropTable.Rows;
+        data.tables_[typeof(ItemRow)] = data.ItemTable.Rows;
         return data;
     }
 

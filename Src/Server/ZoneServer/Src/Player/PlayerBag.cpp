@@ -3,11 +3,29 @@
 
 #include "Player/BagModel.h"
 #include "Player/Player.h"
+#include "Data/GameData.h"
+#include "Zone/Zone.h"
 
 #include "Server/Core/Src/Task/UnitOfWork.h"
 #include "Server/Common/Src/TaskKind.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
+
+int32_t PlayerBag::StackLimitOf(const ItemRow& item, const Zone& zone) noexcept
+{
+    return item.stackable != 0 ? zone.GetLimits().maxItemStack : 1;
+}
+
+EErrorCode PlayerBag::AddItem(Player& player, const Zone& zone, const Common::ItemTemplateId templateId, const int32_t count,
+                              Core::UnitOfWork& unitOfWork)
+{
+    const auto* const item = GetGameData().Get<ItemRow>(templateId);
+    if (item == nullptr)
+    {
+        return EErrorCode::UnknownItemType;
+    }
+    return player.Get<BagModel>().AddItem(templateId, count, StackLimitOf(*item, zone), unitOfWork);
+}
 
 void PlayerBag::Init(Player& player, Common::W2ZEnterZone& packet)
 {

@@ -7,6 +7,7 @@
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/CurrencyType.h"
 #include "Server/Common/Src/Ids.h"
+#include "Server/Common/Src/ItemInfo.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
 // monsters.csv 한 줄(MonsterRow)로 Data/MonsterTable.cpp 가 만든다. 아래 기본값은 테이블 없이 세우는 테스트용이다.
@@ -24,8 +25,8 @@ struct MonsterSpec
     Common::SkillSpec areaSkill{.range = 0.0f, .cooldownMs = 6000, .damage = 25, .id = Common::SkillId{20},
                                 .shape = Common::ESkillShape::Circle, .origin = Common::ESkillOrigin::Self, .size = 8.0f};
     int32_t dropGold{6};
-    EItemType dropItem{EItemType::Fur};     // dropChance 확률로 떨어뜨린다(None 이면 없음)
-    EDropPick dropPick{EDropPick::Item};    // Random 이면 dropItem 대신 아이템 종류 중 무작위
+    Common::ItemTemplateId dropItem{2};     // items.csv id(털가죽). dropChance 확률로 떨어뜨린다(kNoItem 이면 없음)
+    EDropPick dropPick{EDropPick::Item};    // Random 이면 dropItem 대신 재료 중 무작위
     int32_t dropChance{30};                 // %
     EMonsterAi ai{EMonsterAi::Melee};
     int32_t exp{};

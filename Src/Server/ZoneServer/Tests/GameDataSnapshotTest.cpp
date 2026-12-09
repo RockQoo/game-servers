@@ -58,7 +58,7 @@ namespace
         EXPECT_EQ(troll->bite.cooldownMs, 2500);
         EXPECT_EQ(troll->bite.damage, 25);
         EXPECT_EQ(troll->dropGold, 40);
-        EXPECT_EQ(troll->dropItem, EItemType::Claw);
+        EXPECT_EQ(troll->dropItem, Common::ItemTemplateId{3});
         EXPECT_EQ(troll->ai, EMonsterAi::Boss);
         EXPECT_EQ(troll->exp, 200);
         EXPECT_EQ(troll->areaSkill.id, SkillId{20});
@@ -74,7 +74,7 @@ namespace
         ASSERT_NE(dummy, nullptr);
         EXPECT_FLOAT_EQ(dummy->bite.range, 0.5f);
         EXPECT_EQ(dummy->bite.cooldownMs, 60000);
-        EXPECT_EQ(dummy->dropItem, EItemType::None);
+        EXPECT_EQ(dummy->dropItem, Common::kNoItem);
         EXPECT_EQ(dummy->ai, EMonsterAi::Dummy);
         EXPECT_EQ(dummy->exp, 0);
         EXPECT_FALSE(dummy->areaSkill.id.IsValid()) << "area_skill 0 = 없음";
@@ -82,7 +82,7 @@ namespace
         const auto* const goblinMage = GetGameData().Get<MonsterSpec>(4);
         ASSERT_NE(goblinMage, nullptr);
         EXPECT_EQ(goblinMage->ai, EMonsterAi::Ranged);
-        EXPECT_EQ(goblinMage->dropItem, EItemType::Feather);
+        EXPECT_EQ(goblinMage->dropItem, Common::ItemTemplateId{1});
         EXPECT_FLOAT_EQ(goblinMage->bite.range, 12.0f);
         EXPECT_EQ(goblinMage->exp, 14);
         EXPECT_EQ(goblinMage->dropPick, EDropPick::Item);
@@ -100,7 +100,7 @@ namespace
         ASSERT_NE(rat, nullptr);
         EXPECT_EQ(rat->maxHp, 20);
         EXPECT_EQ(rat->dropGold, 2);
-        EXPECT_EQ(rat->dropItem, EItemType::None);
+        EXPECT_EQ(rat->dropItem, Common::kNoItem);
         EXPECT_EQ(rat->dropPick, EDropPick::Random);
         EXPECT_EQ(rat->dropChance, 100);
         EXPECT_EQ(GetGameData().Get<MonsterSpec>(20), nullptr);

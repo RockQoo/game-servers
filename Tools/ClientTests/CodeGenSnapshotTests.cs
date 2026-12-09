@@ -32,7 +32,7 @@ public sealed class CodeGenSnapshotTests
     public void WireEnumsKeepValuesAndSizes()
     {
         AssertEnum<UnitKind>(typeof(byte), ("Player", 0), ("Monster", 1), ("Loot", 2));
-        AssertEnum<ItemType>(typeof(ushort), ("None", 0), ("Feather", 1), ("Fur", 2), ("Claw", 3));
+        AssertEnum<ItemType>(typeof(byte), ("None", 0), ("Material", 1), ("Potion", 2));
         AssertEnum<CurrencyType>(typeof(byte), ("None", 0), ("Gold", 1));
         AssertEnum<CharacterClass>(typeof(byte), ("None", 0), ("Knight", 1), ("Mage", 2));
         AssertEnum<SkillShape>(typeof(byte), ("Single", 0), ("Circle", 1), ("Fan", 2), ("Line", 3), ("Self", 4));

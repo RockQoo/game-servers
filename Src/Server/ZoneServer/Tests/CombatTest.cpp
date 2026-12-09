@@ -582,9 +582,9 @@ namespace
         // 존 1 에 종류 1·2·3 을 하나씩. 번갈아 섞여 자리 1 은 종류 2 다.
         GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
                                "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n"
-                               "1,40,20,8,25,4,1200,4,3,Feather\n"
-                               "2,60,18,12,35,5,1500,8,6,Fur\n"
-                               "3,120,14,14,40,6,2000,15,12,Claw\n",
+                               "1,40,20,8,25,4,1200,4,3,1\n"
+                               "2,60,18,12,35,5,1500,8,6,2\n"
+                               "3,120,14,14,40,6,2000,15,12,3\n",
                                "zone,monster,count\n1,1,1\n1,2,1\n1,3,1\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
         // 끝나면 전역을 비운다. 존(_zone)은 그 뒤에 파괴되지만 자리의 행 주소를 따라가지 않는다.
         struct UnloadAtEnd

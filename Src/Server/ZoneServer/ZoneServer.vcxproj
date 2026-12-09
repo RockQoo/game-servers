@@ -215,6 +215,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Data\Gen\GameData.cpp" />
     <ClCompile Include="Src\Data\PostLoad.cpp" />
     <ClCompile Include="Src\Data\ClassTable.cpp" />
+    <ClCompile Include="Src\Data\ItemTable.cpp" />
     <ClCompile Include="Src\Data\LevelTable.cpp" />
     <ClCompile Include="Src\Data\SkillTable.cpp" />
     <ClCompile Include="Src\Zone\SkillArea.cpp" />

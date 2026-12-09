@@ -52,7 +52,7 @@ public partial class Hud
 
         var bag = UiKit.VBox(row, 0);
         bagIcon_ = ModelIcon(bag, "icon_bag", "가방 (I)", ToggleBag);
-        bagGold_ = UiKit.Label(bag, "- G", 13, LootView.ColorOf(ItemType.None));
+        bagGold_ = UiKit.Label(bag, "- G", 13, LootView.ColorOf(LootView.Gold));
         bagGold_.HorizontalAlignment = HorizontalAlignment.Center;
 
         var mail = UiKit.VBox(row, 0);
@@ -111,9 +111,9 @@ public partial class Hud
     }
 
     /// <param name="from">캐릭터의 화면 위치.</param>
-    public void FlyIntoBag(Vector2 from, ItemType type)
+    public void FlyIntoBag(Vector2 from, ushort type)
     {
-        var gold = type == ItemType.None;
+        var gold = type == LootView.Gold;
         var size = gold ? 18f : 16f;
         var token = new Panel
         {
@@ -168,7 +168,7 @@ public partial class Hud
         var box = UiKit.VBox(bagWindow_, 10);
         var title = UiKit.HBox(box, 12);
         UiKit.Label(title, "가방", 20, UiKit.Accent);
-        bagWindowGold_ = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(ItemType.None));
+        bagWindowGold_ = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(LootView.Gold));
         bagWindowGold_.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         bagWindowGold_.HorizontalAlignment = HorizontalAlignment.Right;
 
@@ -220,13 +220,13 @@ public partial class Hud
 
     private static PanelContainer FilledSlot(Packets.ItemStack stack)
     {
-        var slot = Slot($"{LootView.NameOf(stack.ItemType)} x{stack.Count}\nitemId {stack.ItemId}");
+        var slot = Slot($"{LootView.NameOf(stack.TemplateId)} x{stack.Count}\nitemId {stack.ItemId}");
         var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         slot.AddChild(center);
         center.AddChild(new ColorRect
         {
             CustomMinimumSize = new Vector2(26, 26),
-            Color = LootView.ColorOf(stack.ItemType),
+            Color = LootView.ColorOf(stack.TemplateId),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         });
         var count = UiKit.Label(slot, $"{stack.Count}", 13);

@@ -19,17 +19,6 @@ namespace
         return file.HasColumn(column) ? line.Text(column) : std::string_view{};
     }
 
-    // monsters.csv drop_item: None·Feather·Fur·Claw
-    [[nodiscard]] Common::EItemType ReadMonstersDropItem(const Core::CsvFile::Row& line)
-    {
-        const auto text = line.Text("drop_item");
-        if (text == "None") { return Common::EItemType::None; }
-        if (text == "Feather") { return Common::EItemType::Feather; }
-        if (text == "Fur") { return Common::EItemType::Fur; }
-        if (text == "Claw") { return Common::EItemType::Claw; }
-        Fail(std::format("{} 모르는 아이템: '{}'(None·Feather·Fur·Claw)", line.Where("drop_item"), text));
-    }
-
     // monsters.csv drop_pick: item·random
     [[nodiscard]] Common::EDropPick ReadMonstersDropPick(const Core::CsvFile::Row& line)
     {
@@ -124,6 +113,16 @@ namespace
         Fail(std::format("{} 모르는 효과: '{}'(none·reflect_kill)", line.Where("effect"), text));
     }
 
+    // items.csv item_type: none·material·potion
+    [[nodiscard]] Common::EItemType ReadItemsItemType(const Core::CsvFile::Row& line)
+    {
+        const auto text = line.Text("item_type");
+        if (text == "none") { return Common::EItemType::None; }
+        if (text == "material") { return Common::EItemType::Material; }
+        if (text == "potion") { return Common::EItemType::Potion; }
+        Fail(std::format("{} 모르는 아이템 분류: '{}'(none·material·potion)", line.Where("item_type"), text));
+    }
+
     std::unique_ptr<const GameData> s_instance;
 }
 
@@ -184,7 +183,7 @@ void MonsterTable::Load(const Core::CsvFile& file)
         row.cooldownMs = static_cast<int64_t>(line.Int("cooldown_ms", 50, 60000));
         row.damage = static_cast<int32_t>(line.Int("damage", 0, 100000));
         row.gold = static_cast<int32_t>(line.Int("gold", 0, 1000000));
-        row.dropItem = line.Text("drop_item").empty() ? Common::EItemType::None : ReadMonstersDropItem(line);
+        row.dropItem = OptionalText(file, line, "drop_item").empty() ? std::optional<uint16_t>{} : std::optional<uint16_t>{static_cast<uint16_t>(line.Int("drop_item", 1, 255))};
         row.dropPick = !file.HasColumn("drop_pick") ? Common::EDropPick::Item : line.Text("drop_pick").empty() ? Common::EDropPick::Item : ReadMonstersDropPick(line);
         row.dropChance = !file.HasColumn("drop_chance") ? 30 : static_cast<int32_t>(line.Int("drop_chance", 0, 100));
         row.ai = !file.HasColumn("ai") ? Common::EMonsterAi::Melee : ReadMonstersAi(line);
@@ -382,18 +381,56 @@ std::string LevelTable::Where(const size_t index, const std::string_view column)
     return std::format("{}:{} {}", _fileName, _lines[index], column);
 }
 
+void ItemTable::Load(const Core::CsvFile& file)
+{
+    _fileName = file.Name();
+    _rows.reserve(file.Rows().size());
+    _lines.reserve(file.Rows().size());
+    for (const auto& line : file.Rows())
+    {
+        ItemRow row{};
+        row.id = static_cast<uint16_t>(line.Int("id", 1, 255));
+        row.itemType = ReadItemsItemType(line);
+        row.stackable = static_cast<uint8_t>(line.Int("stackable", 0, 1));
+        row.atk = !file.HasColumn("atk") ? 0 : static_cast<int32_t>(line.Int("atk", 0, 100000));
+        row.def = !file.HasColumn("def") ? 0 : static_cast<int32_t>(line.Int("def", 0, 100000));
+        row.hp = static_cast<int32_t>(line.Int("hp", 0, 100000));
+        row.mp = static_cast<int32_t>(line.Int("mp", 0, 100000));
+        row.buyPrice = static_cast<int64_t>(line.Int("buy_price", 0, 1000000000));
+        row.sellPrice = static_cast<int64_t>(line.Int("sell_price", 0, 1000000000));
+        if (FindRow(row.id) != nullptr)
+        {
+            Fail(std::format("{} id {} 가 겹친다", line.Where("id"), row.id));
+        }
+        _rows.push_back(std::move(row));
+        _lines.push_back(line.Line());
+    }
+    OnLoaded(file);
+}
+
+const ItemRow* ItemTable::FindRow(const ItemRow::Key key) const noexcept
+{
+    const auto found = std::ranges::find(_rows, key, &ItemRow::id);
+    return found != _rows.end() ? &*found : nullptr;
+}
+
+std::string ItemTable::Where(const size_t index, const std::string_view column) const
+{
+    return std::format("{}:{} {}", _fileName, _lines[index], column);
+}
+
 void GameData::Load(const std::string& dataDir)
 {
     const auto path = [&dataDir](const std::string_view file) { return (std::filesystem::path(dataDir) / file).string(); };
-    Install(Core::CsvFile::Load(path("zones.csv")), Core::CsvFile::Load(path("monsters.csv")), Core::CsvFile::Load(path("spawns.csv")), Core::CsvFile::Load(path("classes.csv")), Core::CsvFile::Load(path("skills.csv")), Core::CsvFile::Load(path("levels.csv")));
+    Install(Core::CsvFile::Load(path("zones.csv")), Core::CsvFile::Load(path("monsters.csv")), Core::CsvFile::Load(path("spawns.csv")), Core::CsvFile::Load(path("classes.csv")), Core::CsvFile::Load(path("skills.csv")), Core::CsvFile::Load(path("levels.csv")), Core::CsvFile::Load(path("items.csv")));
 }
 
-void GameData::LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv, const std::string_view classesCsv, const std::string_view skillsCsv, const std::string_view levelsCsv)
+void GameData::LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv, const std::string_view classesCsv, const std::string_view skillsCsv, const std::string_view levelsCsv, const std::string_view itemsCsv)
 {
-    Install(Core::CsvFile::Parse(zonesCsv, "zones.csv"), Core::CsvFile::Parse(monstersCsv, "monsters.csv"), Core::CsvFile::Parse(spawnsCsv, "spawns.csv"), Core::CsvFile::Parse(classesCsv, "classes.csv"), Core::CsvFile::Parse(skillsCsv, "skills.csv"), Core::CsvFile::Parse(levelsCsv, "levels.csv"));
+    Install(Core::CsvFile::Parse(zonesCsv, "zones.csv"), Core::CsvFile::Parse(monstersCsv, "monsters.csv"), Core::CsvFile::Parse(spawnsCsv, "spawns.csv"), Core::CsvFile::Parse(classesCsv, "classes.csv"), Core::CsvFile::Parse(skillsCsv, "skills.csv"), Core::CsvFile::Parse(levelsCsv, "levels.csv"), Core::CsvFile::Parse(itemsCsv, "items.csv"));
 }
 
-void GameData::Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns, const Core::CsvFile& classes, const Core::CsvFile& skills, const Core::CsvFile& levels)
+void GameData::Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns, const Core::CsvFile& classes, const Core::CsvFile& skills, const Core::CsvFile& levels, const Core::CsvFile& items)
 {
     // 다 만든 뒤에만 전역에 둔다 -- 중간에 던지면 전역은 그대로다.
     std::unique_ptr<GameData> data(new GameData());
@@ -403,6 +440,7 @@ void GameData::Install(const Core::CsvFile& zones, const Core::CsvFile& monsters
     data->_classes.Load(classes);
     data->_skills.Load(skills);
     data->_levels.Load(levels);
+    data->_items.Load(items);
     data->CheckRefs();
     data->PostLoad();
     s_instance = std::move(data);
@@ -410,6 +448,15 @@ void GameData::Install(const Core::CsvFile& zones, const Core::CsvFile& monsters
 
 void GameData::CheckRefs() const
 {
+    for (size_t index = 0; index < _monsters.Rows().size(); ++index)
+    {
+        const auto& row = _monsters.Rows()[index];
+        if (row.dropItem.has_value() && _items.FindRow(*row.dropItem) == nullptr)
+        {
+            Fail(std::format("{} items.csv 에 없는 아이템 {}", _monsters.Where(index, "drop_item"), *row.dropItem));
+        }
+    }
+
     for (size_t index = 0; index < _spawns.Rows().size(); ++index)
     {
         const auto& row = _spawns.Rows()[index];

@@ -9,16 +9,16 @@ class Loot final : public Unit
 {
 public:
     Loot(const Common::UnitId unitId, const Common::ZoneId zoneId, const Common::Position position,
-         const EItemType itemType, const int32_t amount)
+         const Common::ItemTemplateId templateId, const int32_t amount)
         : Unit(unitId, Unit::EType::Loot, zoneId, position.x, position.y)
-        , _itemType(itemType)
+        , _templateId(templateId)
     {
-        AddComponent<LootComponent>(itemType, amount);
+        AddComponent<LootComponent>(templateId, amount);
     }
 
-    // 0 = 골드, 그 밖 = 아이템 종류.
-    [[nodiscard]] uint8_t GetVariant() const noexcept override { return static_cast<uint8_t>(_itemType); }
+    // 0 = 골드, 그 밖 = 아이템 번호(items.csv id, 255 까지).
+    [[nodiscard]] uint8_t GetVariant() const noexcept override { return static_cast<uint8_t>(_templateId); }
 
 private:
-    const EItemType _itemType;
+    const Common::ItemTemplateId _templateId;
 };

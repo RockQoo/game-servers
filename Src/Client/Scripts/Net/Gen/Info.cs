@@ -100,7 +100,8 @@ public static partial class Packets
     /// itemId 는 묶음이 **처음 생길 때만** 발급하는 RUID 다. 같은 종류를 더 주우면 count 만 는다.
     /// 기본 생성 = "값 없음". 같은 값이 kEmpty 이고, 새 묶음 태스크의 Prev 자리("그 묶음이 없었다")에 쓴다(task.yml).
     /// </summary>
-    public readonly partial record struct ItemStack(long ItemId, ItemType ItemType, int Count) : IPacketData<ItemStack>
+    /// <param name="TemplateId">아이템 번호(Shared/Data/items.csv 의 id). 예전 이름은 itemType(EItemType)이었다: EItemType 이 아이템 분류로 바뀌어 이 칸은 더 이상 종류 enum 이 아니라 표의 번호다. 와이어(uint16)와 DB items.item_type 값(깃털 1·털가죽 2·발톱 3)은 그대로다</param>
+    public readonly partial record struct ItemStack(long ItemId, ushort TemplateId, int Count) : IPacketData<ItemStack>
     {
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
         public const int WireSize = 14;
@@ -112,14 +113,14 @@ public static partial class Packets
         public void Write(ref PacketWriter writer)
         {
             writer.WriteInt64(ItemId);
-            writer.WriteUInt16((ushort)ItemType);
+            writer.WriteUInt16(TemplateId);
             writer.WriteInt32(Count);
         }
 
         public static ItemStack Read(ref PacketReader reader)
         {
             var v0 = reader.ReadInt64();
-            var v1 = (ItemType)reader.ReadUInt16();
+            var v1 = reader.ReadUInt16();
             var v2 = reader.ReadInt32();
             return new(v0, v1, v2);
         }

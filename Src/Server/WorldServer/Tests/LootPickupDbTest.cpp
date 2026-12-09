@@ -48,7 +48,7 @@ namespace
         return Common::MakeTaskRecord(Common::ItemAddTask(info, Common::ItemInfo::kEmpty)).value();
     }
 
-    [[nodiscard]] Common::TaskRecord ItemCountRecord(const Common::ItemId itemId, const EItemType itemType,
+    [[nodiscard]] Common::TaskRecord ItemCountRecord(const Common::ItemId itemId, const Common::ItemTemplateId itemType,
                                                      const int32_t newCount, const int32_t prevCount)
     {
         return Common::MakeTaskRecord(Common::ItemCountTask(Common::ItemInfo{itemId, itemType, newCount},
@@ -135,17 +135,17 @@ namespace
 
     TEST_F(LootPickupDbTest, FirstPickupMakesARowThenLaterPickupsOnlyRaiseItsCount)
     {
-        const Common::ItemInfo stack{NewItemId(), EItemType::Fur, 1};
+        const Common::ItemInfo stack{NewItemId(), Common::ItemTemplateId{2}, 1};
         const auto rowsBefore = _itemCache.Count();
 
         ApplyStream({GoldRecord(6, 0), ItemAddedRecord(stack)});
-        ApplyStream({ItemCountRecord(stack.itemId, EItemType::Fur, 2, 1)});
+        ApplyStream({ItemCountRecord(stack.itemId, Common::ItemTemplateId{2}, 2, 1)});
 
         Load();
         EXPECT_EQ(_itemCache.Count(), rowsBefore + 1) << "두 번 주워도 행은 하나";
         const auto* saved = _itemCache.Find(stack.itemId);
         ASSERT_NE(saved, nullptr);
-        EXPECT_EQ(saved->itemType, EItemType::Fur);
+        EXPECT_EQ(saved->templateId, Common::ItemTemplateId{2});
         EXPECT_EQ(saved->count, 2);
 
         Common::W2ZEnterZone enter;
@@ -161,13 +161,13 @@ namespace
     // 처치 즉시 지급은 룻 하나 = 스트림 하나로 오지만, World 는 줍기와 구분하지 않고 여러 태스크 스트림도 그대로 받는다.
     TEST_F(LootPickupDbTest, GoldAndItemTasksInOneStreamAreWrittenInOneTransaction)
     {
-        const Common::ItemInfo owned{NewItemId(), EItemType::Fur, 1};
+        const Common::ItemInfo owned{NewItemId(), Common::ItemTemplateId{2}, 1};
         ApplyStream({ItemAddedRecord(owned)});
-        const Common::ItemInfo fresh{Common::ItemId{owned.itemId.Value() + 1},EItemType::Claw, 1};
+        const Common::ItemInfo fresh{Common::ItemId{owned.itemId.Value() + 1},Common::ItemTemplateId{3}, 1};
 
         ApplyStream({GoldRecord(9, 0),
                      ItemAddedRecord(fresh),
-                     ItemCountRecord(owned.itemId, EItemType::Fur, 2, 1)});
+                     ItemCountRecord(owned.itemId, Common::ItemTemplateId{2}, 2, 1)});
 
         Load();
         ASSERT_NE(_itemCache.Find(owned.itemId), nullptr);
@@ -182,17 +182,17 @@ namespace
 
     TEST_F(LootPickupDbTest, StaleCountOrDuplicateStackIsRejectedBeforeAnyWrite)
     {
-        const Common::ItemInfo stack{NewItemId(), EItemType::Claw, 3};
+        const Common::ItemInfo stack{NewItemId(), Common::ItemTemplateId{3}, 3};
         ApplyStream({ItemAddedRecord(stack)});
 
         EXPECT_EQ(_itemCache.Verify(ItemAddedRecord(stack)), Common::ETaskVerifyResult::Mismatch) << "같은 itemId 를 또 만들 수 없다";
-        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, EItemType::Claw, 5, 4)), Common::ETaskVerifyResult::Mismatch)
+        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, Common::ItemTemplateId{3}, 5, 4)), Common::ETaskVerifyResult::Mismatch)
             << "이전 개수가 캐시와 다르면 어긋난 스트림이다";
-        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(NewItemId(), EItemType::Claw, 2, 1)), Common::ETaskVerifyResult::Mismatch)
+        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(NewItemId(), Common::ItemTemplateId{3}, 2, 1)), Common::ETaskVerifyResult::Mismatch)
             << "없는 묶음의 개수는 바꿀 수 없다";
-        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, EItemType::Claw, 4, 3)), Common::ETaskVerifyResult::Ok) << "맞는 이전 개수면 통과";
+        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, Common::ItemTemplateId{3}, 4, 3)), Common::ETaskVerifyResult::Ok) << "맞는 이전 개수면 통과";
         EXPECT_EQ(_itemCache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
-            Common::ItemInfo{stack.itemId, EItemType::Claw, 4}, Common::ItemInfo{NewItemId(), EItemType::Claw, 3})).value()), Common::ETaskVerifyResult::Mismatch)
+            Common::ItemInfo{stack.itemId, Common::ItemTemplateId{3}, 4}, Common::ItemInfo{NewItemId(), Common::ItemTemplateId{3}, 3})).value()), Common::ETaskVerifyResult::Mismatch)
             << "New·Prev 가 다른 묶음이면 어긋난 것이다";
     }
 }

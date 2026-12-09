@@ -20,7 +20,7 @@ public sealed class InfoBytesTests
 
     [TestMethod]
     public void ItemStack() =>
-        PacketBytes.Check(new Packets.ItemStack(-1000000007001L, ItemType.Claw, -300010), "A7D45A2B17FFFFFF0300166CFBFF");
+        PacketBytes.Check(new Packets.ItemStack(-1000000007001L, (ushort)515, -300010), "A7D45A2B17FFFFFF0302166CFBFF");
 
     [TestMethod]
     public void LevelInfo() =>

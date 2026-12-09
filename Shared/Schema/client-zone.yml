@@ -42,7 +42,7 @@ structs:
         type: uint8
         doc: |
           종류 안의 모양. 몬스터는 MonsterTemplateId(monsters.csv id), 플레이어는 직업(ECharacterClass,
-          classes.csv id -- 머리 위 이름 옆 직업 표시), 룻은 EItemType(0 = 골드)
+          classes.csv id -- 머리 위 이름 옆 직업 표시), 룻은 아이템 번호(items.csv id, 그래서 아이템 id 는 255 까지, 0 = 골드)
       - name: position
         type: Position
       - name: hp

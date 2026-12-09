@@ -104,7 +104,7 @@ namespace
         {
             // 입장 처리가 입장 패킷의 직업으로 classes.csv 줄을 고른다(ZoneProcessor::HandleEnterZone). 존 배치·몬스터는 쓰지 않는다.
             GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
-                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
+                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n",
                                    "zone,monster,count\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
             _worldLink.Set(_worldSession);
             _processor.RegistHandler();
@@ -347,7 +347,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
         const UnitId loot{Core::Ruid::Create()};
         _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{121.0f, 50.0f},
-                                                      EItemType::Fur, 1));
+                                                      Common::ItemTemplateId{2}, 1));
 
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot})));
         ASSERT_NO_FATAL_FAILURE(Leave(1, Common::ELeaveReason::Disconnect));
@@ -721,7 +721,7 @@ namespace
             ASSERT_NO_FATAL_FAILURE(Drain());
         }
 
-        [[nodiscard]] UnitId AddLoot(const float x, const float y, const EItemType itemType, const int32_t amount)
+        [[nodiscard]] UnitId AddLoot(const float x, const float y, const Common::ItemTemplateId itemType, const int32_t amount)
         {
             const UnitId loot{Core::Ruid::Create()};
             _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{x, y}, itemType, amount));
@@ -732,7 +732,7 @@ namespace
     TEST_F(ZoneFlowKillLootTest, KillersLootGoesStraightToTheWalletInOneUnitOfWork)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = EItemType::None};
+        static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = Common::kNoItem};
         const UnitId monsterId{Core::Ruid::Create()};
         const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kGoldOnly);
         _zone->Units().AddUnit(monster);
@@ -777,12 +777,12 @@ namespace
                                    .characterClass = Common::ECharacterClass::Knight};
         for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
         {
-            enter.items.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(7000 + index)}, EItemType::Feather, ZoneLimits{}.maxItemStack});
+            enter.items.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(7000 + index)}, Common::ItemTemplateId{1}, ZoneLimits{}.maxItemStack});
         }
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, enter));
         // 일부러 멀리 둔다: 즉시 지급은 거리를 보지 않는다.
-        const auto gold = AddLoot(190.0f, 90.0f, EItemType::None, 5);
-        const auto claw = AddLoot(190.8f, 90.0f, EItemType::Claw, 1);
+        const auto gold = AddLoot(190.0f, 90.0f, Common::kNoItem, 5);
+        const auto claw = AddLoot(190.8f, 90.0f, Common::ItemTemplateId{3}, 1);
         _timeline.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillLoot(1, {gold, claw}));
@@ -803,8 +803,8 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(2, 160.0f, 50.0f));
         (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100'000, std::chrono::steady_clock::now());
         ASSERT_TRUE(Find(1)->IsDead());
-        const auto first = AddLoot(151.0f, 50.0f, EItemType::None, 3);
-        const auto second = AddLoot(161.0f, 50.0f, EItemType::None, 3);
+        const auto first = AddLoot(151.0f, 50.0f, Common::kNoItem, 3);
+        const auto second = AddLoot(161.0f, 50.0f, Common::kNoItem, 3);
         ASSERT_NO_FATAL_FAILURE(Leave(2, Common::ELeaveReason::Disconnect));
         _timeline.clear();
 
@@ -822,8 +822,8 @@ namespace
     TEST_F(ZoneFlowKillLootTest, ExceptionOnALaterLootKeepsTheEarlierLootsGold)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        const auto first = AddLoot(151.0f, 50.0f, EItemType::None, 5);
-        const auto second = AddLoot(151.8f, 50.0f, EItemType::None, 7);
+        const auto first = AddLoot(151.0f, 50.0f, Common::kNoItem, 5);
+        const auto second = AddLoot(151.8f, 50.0f, Common::kNoItem, 7);
         _zone->SetKillLootGrantObserverForTest([second](const UnitId loot)
         {
             if (loot == second)
@@ -859,7 +859,7 @@ namespace
     TEST_F(ZoneFlowKillLootTest, ExceptionInAServerStartedGrantSendsNoErrorResult)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        const auto only = AddLoot(151.0f, 50.0f, EItemType::None, 5);
+        const auto only = AddLoot(151.0f, 50.0f, Common::kNoItem, 5);
         _zone->SetKillLootGrantObserverForTest([](const UnitId) { throw std::bad_alloc{}; });
         _timeline.clear();
 
@@ -1138,7 +1138,7 @@ namespace
     TEST_F(ZoneFlowKillLootTest, KillerWhoLeftAndCameBackDoesNotGetTheOldLoot)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = EItemType::None};
+        static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = Common::kNoItem};
         const UnitId monsterId{Core::Ruid::Create()};
         const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kGoldOnly);
         _zone->Units().AddUnit(monster);
@@ -1171,7 +1171,7 @@ namespace
     TEST_F(ZoneFlowKillLootTest, KillerCrossingZonesGetsNothingAndTheLootStays)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        const auto loot = AddLoot(151.0f, 50.0f, EItemType::None, 4);
+        const auto loot = AddLoot(151.0f, 50.0f, Common::kNoItem, 4);
         Find(1)->PrepareLeave(Common::ELeaveReason::Handoff);
         ASSERT_TRUE(Find(1)->IsCrossingZone());
         _timeline.clear();
@@ -1187,8 +1187,8 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
         ASSERT_NO_FATAL_FAILURE(Enter(2, 160.0f, 50.0f));
-        const auto gold = AddLoot(160.5f, 50.0f, EItemType::None, 5);
-        const auto claw = AddLoot(170.0f, 50.0f, EItemType::Claw, 1);
+        const auto gold = AddLoot(160.5f, 50.0f, Common::kNoItem, 5);
+        const auto claw = AddLoot(170.0f, 50.0f, Common::ItemTemplateId{3}, 1);
         ASSERT_NO_FATAL_FAILURE(FromWorld(2, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = gold})));
         ASSERT_EQ(Find(2)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5) << "2 가 먼저 주웠다";
         _timeline.clear();
@@ -1197,7 +1197,7 @@ namespace
 
         EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 0) << "먼저 주운 골드는 다시 주지 않는다";
         EXPECT_EQ(Find(2)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5);
-        EXPECT_EQ(Find(1)->Get<BagModel>().CountOf(EItemType::Claw), 1) << "남은 아이템은 받는다";
+        EXPECT_EQ(Find(1)->Get<BagModel>().CountOf(Common::ItemTemplateId{3}), 1) << "남은 아이템은 받는다";
         EXPECT_FALSE(_zone->Units().FindUnit(claw));
         const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
         ASSERT_EQ(streams.size(), 1u);
@@ -1708,7 +1708,7 @@ namespace
         {
             // 입장 처리가 전역 GameData 의 레벨 표로 LevelModel 을 세우므로 입장 전에 levels.csv 와 같은 수치로 다시 읽는다.
             GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
-                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
+                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n",
                                    "zone,monster,count\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv, kLevelsCsv);
         }
 
@@ -1809,7 +1809,7 @@ namespace
     TEST_F(ZoneFlowLevelTest, ExpAndLootAreSeparateUnitsOfWorkExpFirst)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
-        const auto gold = AddLoot(151.0f, 50.0f, EItemType::None, 5);
+        const auto gold = AddLoot(151.0f, 50.0f, Common::kNoItem, 5);
         _timeline.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 10, {gold}));
@@ -1902,7 +1902,7 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
         _zone->SetKillLootGrant(EKillLootGrant::Off);
-        static constexpr MonsterSpec kExpMonster{.dropGold = 6, .dropItem = EItemType::None, .exp = 40};
+        static constexpr MonsterSpec kExpMonster{.dropGold = 6, .dropItem = Common::kNoItem, .exp = 40};
         const UnitId monsterId{Core::Ruid::Create()};
         const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kExpMonster);
         _zone->Units().AddUnit(monster);

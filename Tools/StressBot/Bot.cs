@@ -70,18 +70,18 @@ public sealed class Bot(int index, string name, Options options)
 
     /// <summary>로그인 전엔 default(레벨 0).</summary>
     public Packets.LevelInfo Level { get; private set; }
-    public Dictionary<ItemType, int> Items { get; } = [];
-    private readonly Dictionary<long, (ItemType Type, int Count)> stacks_ = [];
+    public Dictionary<ushort, int> Items { get; } = [];
+    private readonly Dictionary<long, (ushort Type, int Count)> stacks_ = [];
 
     private double Now => clock_.Elapsed.TotalSeconds;
 
     /// <summary>움직이지 않았으면 0.</summary>
     public double SilentSeconds => Entered && movingSince_ >= 0 ? Now - Math.Max(lastSelfConfirmAt_, movingSince_) : 0;
 
-    private sealed class Unit(UnitKind kind, ItemType variant, float x, float y, int hp)
+    private sealed class Unit(UnitKind kind, byte variant, float x, float y, int hp)
     {
         public UnitKind Kind { get; } = kind;
-        public ItemType Variant { get; } = variant;
+        public byte Variant { get; } = variant;
         public float X { get; set; } = x;
         public float Y { get; set; } = y;
         public int Hp { get; set; } = hp;
@@ -244,7 +244,7 @@ public sealed class Bot(int index, string name, Options options)
                                 Interlocked.Increment(ref Stats.LootsSeen);
                             }
 
-                            units_[info.UnitId] = new Unit(info.Kind, (ItemType)info.Variant, info.Position.X, info.Position.Y, info.Hp);
+                            units_[info.UnitId] = new Unit(info.Kind, info.Variant, info.Position.X, info.Position.Y, info.Hp);
                         }
                     }
 
@@ -453,10 +453,10 @@ public sealed class Bot(int index, string name, Options options)
                     Interlocked.Increment(ref granted ? ref Stats.GrantedGold : ref Stats.PickedGold);
                     break;
                 case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task, out var stack, out _):
-                    OnStack(stack.ItemId, stack.ItemType, stack.Count, granted);
+                    OnStack(stack.ItemId, stack.TemplateId, stack.Count, granted);
                     break;
                 case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task, out var stack, out _):
-                    OnStack(stack.ItemId, stack.ItemType, stack.Count, granted);
+                    OnStack(stack.ItemId, stack.TemplateId, stack.Count, granted);
                     break;
                 case TaskKinds.LevelUpdate when TaskKinds.TryReadLevelUpdate(task, out var level, out _):
                     Level = level;   // 절대값(DB 에 쓴 값) -- 더하지 않고 덮는다
@@ -467,7 +467,7 @@ public sealed class Bot(int index, string name, Options options)
     }
 
     // 새 묶음이든 개수 변경이든 "이 묶음은 이제 이 개수"라 덮는다.
-    private void OnStack(long itemId, ItemType type, int count, bool granted)
+    private void OnStack(long itemId, ushort type, int count, bool granted)
     {
         stacks_[itemId] = (type, count);
         Items[type] = stacks_.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);

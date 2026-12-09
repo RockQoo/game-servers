@@ -7,34 +7,18 @@
 #include "Server/Core/Src/Task/UnitOfWork.h"
 #include "Server/Common/Src/ContentLimit.h"
 
-namespace
-{
-    [[nodiscard]] bool IsKnownItemType(const EItemType itemType) noexcept
-    {
-        switch (itemType)
-        {
-        case EItemType::Feather:
-        case EItemType::Fur:
-        case EItemType::Claw:
-            return true;
-        default:
-            return false;
-        }
-    }
-}
-
 BagModel::BagModel(std::vector<Common::ItemInfo>&& initial)
     : _stacks(std::move(initial))
 {
 }
 
-EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, const int32_t maxStack, Core::UnitOfWork& unitOfWork)
+EErrorCode BagModel::AddItem(const Common::ItemTemplateId templateId, const int32_t count, const int32_t maxStack, Core::UnitOfWork& unitOfWork)
 {
-    if (!IsKnownItemType(itemType))
+    if (templateId == Common::kNoItem)
     {
         return EErrorCode::UnknownItemType;
     }
-    if (count < 1)
+    if (count < 1 || maxStack < 1)
     {
         return EErrorCode::InvalidItemCount;
     }
@@ -43,9 +27,9 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, cons
     int64_t room = 0;
     for (const auto& stack : _stacks)
     {
-        if (stack.itemType == itemType)
+        if (stack.templateId == templateId)
         {
-            room += maxStack - stack.count;
+            room += std::max(maxStack - stack.count, 0);
         }
     }
     const int64_t overflow = std::max<int64_t>(count - room, 0);
@@ -63,7 +47,7 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, cons
         {
             break;
         }
-        if (stack.itemType != itemType || stack.count >= maxStack)
+        if (stack.templateId != templateId || stack.count >= maxStack)
         {
             continue;
         }
@@ -72,14 +56,14 @@ EErrorCode BagModel::AddItem(const EItemType itemType, const int32_t count, cons
         const int32_t put = std::min(left, maxStack - prevCount);
         stack.count += put;
         left -= put;
-        unitOfWork.AddTask<Common::ItemCountTask>(stack, Common::ItemInfo{stack.itemId, itemType, prevCount});
+        unitOfWork.AddTask<Common::ItemCountTask>(stack, Common::ItemInfo{stack.itemId, templateId, prevCount});
     }
 
     // itemId 는 여기서만 발급한다.
     while (left > 0)
     {
         const int32_t put = std::min(left, maxStack);
-        const Common::ItemInfo stack{Common::ItemId{Core::Ruid::Create()}, itemType, put};
+        const Common::ItemInfo stack{Common::ItemId{Core::Ruid::Create()}, templateId, put};
         _stacks.push_back(stack);
         left -= put;
         unitOfWork.AddTask<Common::ItemAddTask>(stack, Common::ItemInfo::kEmpty);
@@ -106,12 +90,12 @@ EErrorCode BagModel::SetCount(const Common::ItemId itemId, const int32_t count, 
     return EErrorCode::Success;
 }
 
-int64_t BagModel::CountOf(const EItemType itemType) const noexcept
+int64_t BagModel::CountOf(const Common::ItemTemplateId templateId) const noexcept
 {
     int64_t total = 0;
     for (const auto& stack : _stacks)
     {
-        if (stack.itemType == itemType)
+        if (stack.templateId == templateId)
         {
             total += stack.count;
         }

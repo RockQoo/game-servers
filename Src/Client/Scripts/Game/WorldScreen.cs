@@ -30,9 +30,9 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly LoginInfo login_;
     private readonly ClassSpec myClass_;
     private readonly Dictionary<long, Remote> others_ = [];
-    private readonly Dictionary<long, (LootView View, float X, float Y, ItemType Type)> loots_ = [];
+    private readonly Dictionary<long, (LootView View, float X, float Y, ushort Type)> loots_ = [];
     private readonly Dictionary<long, double> pickupSentAt_ = [];
-    private readonly Dictionary<long, (ItemType Type, int Count)> bag_ = [];
+    private readonly Dictionary<long, (ushort Type, int Count)> bag_ = [];
     private readonly Dictionary<long, Packets.MailInfo> mails_ = [];
     private int mailsCutAtEnter_;
     private bool snapshotSeen_;
@@ -447,7 +447,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             if (!loots_.ContainsKey(unit.UnitId))
             {
-                var type = (ItemType)unit.Variant;
+                var type = (ushort)unit.Variant;
                 var view = new LootView(type);
                 actors_.AddChild(view);
                 view.Position = ToWorld(unit.Position.X, unit.Position.Y);
@@ -586,20 +586,20 @@ public partial class WorldScreen : Node, IPacketScreen
                     {
                         pickedGold_ += pickup ? 1 : 0;
                         hud_.AddSystemLine($"골드 +{gained} (합계 {gold_})");
-                        mine_?.ShowGain($"+{gained} G", LootView.ColorOf(ItemType.None));
-                        FlyIntoBag(ItemType.None);
+                        mine_?.ShowGain($"+{gained} G", LootView.ColorOf(LootView.Gold));
+                        FlyIntoBag(LootView.Gold);
                     }
 
                     break;
 
                 case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task, out var stack, out _):
-                    bag_[stack.ItemId] = (stack.ItemType, stack.Count);
-                    OnItemPicked(pickup, granted, stack.ItemType);
+                    bag_[stack.ItemId] = (stack.TemplateId, stack.Count);
+                    OnItemPicked(pickup, granted, stack.TemplateId);
                     break;
 
                 case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task, out var stack, out _):
-                    bag_[stack.ItemId] = (stack.ItemType, stack.Count);
-                    OnItemPicked(pickup, granted, stack.ItemType);
+                    bag_[stack.ItemId] = (stack.TemplateId, stack.Count);
+                    OnItemPicked(pickup, granted, stack.TemplateId);
                     break;
 
                 case TaskKinds.LevelUpdate when TaskKinds.TryReadLevelUpdate(task, out var level, out var previousLevel):
@@ -640,7 +640,7 @@ public partial class WorldScreen : Node, IPacketScreen
         bag_.Clear();
         foreach (var stack in items)
         {
-            bag_[stack.ItemId] = (stack.ItemType, stack.Count);
+            bag_[stack.ItemId] = (stack.TemplateId, stack.Count);
         }
 
         mails_.Clear();
@@ -673,7 +673,7 @@ public partial class WorldScreen : Node, IPacketScreen
         hud_.SetMails([.. mails_.Values.OrderByDescending(mail => mail.MailId)], mailsCutAtEnter_);
     }
 
-    private void FlyIntoBag(ItemType type)
+    private void FlyIntoBag(ushort type)
     {
         if (mine_ is null)
         {
@@ -712,7 +712,7 @@ public partial class WorldScreen : Node, IPacketScreen
         }
     }
 
-    private void OnItemPicked(bool pickup, bool granted, ItemType type)
+    private void OnItemPicked(bool pickup, bool granted, ushort type)
     {
         if (!pickup && !granted)
         {
