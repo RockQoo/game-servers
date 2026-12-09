@@ -287,7 +287,7 @@ if (const auto ghost = _ghosts.find(unit-&gt;GetUnitId()); ghost != _ghosts.end(
     <tr><td><code>Common::kGhostRangeSlack</code></td><td>3</td><td><code>Shared/Schema/combat.yml</code></td><td>고스트를 때릴 때 사거리를 이만큼 더 봐준다(경계 너머 전투)</td></tr>
     <tr><td><code>고스트 지연</code> 로그</td><td>10초마다</td><td>받는 존 LB</td><td>Count·AvgMs·P50Ms·P99Ms·MaxMs. 보낸 시각(<code>sentAtUs</code>)부터 받는 존 LB가 읽을 때까지</td></tr>
   </table>
-  <p class="note">고스트로 넘기는 알림 종류는 <code>Common::GhostNotifies</code>(<code>Z2CAttackNotify</code>·<code>Z2CRespawnNotify</code>·<code>Z2CSkillNotify</code>·<code>Z2CLevelUpNotify</code>) 한 곳에 적혀 있고, 목록에 없는 알림을 실으면 컴파일 오류가 난다. 클라이언트는 다른 존 유닛 이름 앞에 <code>[존 N]</code>을 붙인다.</p>
+  <p class="note">고스트로 넘기는 알림 종류는 <code>Common::GhostNotifies</code>(<code>Z2CAttackNotify</code>·<code>Z2CRespawnNotify</code>·<code>Z2CSkillNotify</code>·<code>Z2CLevelUpNotify</code>·<code>Z2CBotStateNotify</code>) 한 곳에 적혀 있고, 목록에 없는 알림을 실으면 컴파일 오류가 난다. 클라이언트는 다른 존 유닛 이름 앞에 <code>[존 N]</code>을 붙인다.</p>
 </section>
 
 <!-- ⑥ 접어 두기 -->

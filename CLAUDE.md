@@ -12,7 +12,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Src/Server/Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `Src/Server/Config/` | 서버 설정(빌드 후 실행 파일 옆 `config/`로 복사) |
 | `Shared/Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`·`levels.csv`). 서버(빌드가 `.out/bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
-| `Scripts/` | 서버 4개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김), 부하 측정 결과 모으기(`perf.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
+| `Scripts/` | 서버 5개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김, `demo-offline.ps1` = 오프라인 모드), 부하 측정 결과 모으기(`perf.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
 | `Src/Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`PacketFrame.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Src/Client/Scripts/Net`, 소스 링크)의 단위 테스트(MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
@@ -64,7 +64,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - B. 기능 구현: 무엇이 들어갔나 → 구조 그림 → 흐름 → 핵심 코드 설명 → 설정·데이터 → 접어 두기.
 - 경고 0으로 빌드한다: `MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m`
 - 테스트: 위 빌드가 `.out\bin\x64\Release\<모듈>Tests.exe` 10개(Base, Sync, Metrics, Task, Packet, Log, Timer, Pipeline, Network, Db)와
-  서버 테스트 3개(`GatewayTests`, `WorldTests`, `ZoneTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 클라이언트 패킷 길에서 가장 큰 봉투(World → Zone 사람 단위 봉투 18) ≤ 본문 상한), 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`), 클라이언트 핸들러(`C2GHandlerTest`: 금지 패킷이면 끊고 World 로 안 감·종료 통지는 감, 허용·금지 대역 양 끝과 0·65535, 한 수신 조각에서 금지 패킷 뒤에 붙은 허용 패킷과 닫기 전에 온 다음 조각의 허용 패킷은 안 감, 허용 패킷은 그대로 릴레이, 접속 직후 첫 패킷 시간 초과, World 끊기 지시(`W2GHandler`)로 닫기)를 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
+  서버 테스트 4개(`GatewayTests`, `WorldTests`, `ZoneTests`, `BotServerTests`)를 같이 만든다. GatewayTests 는 설정(본문 상한 최소·최대, 클라이언트 상한 + 클라이언트 패킷 길에서 가장 큰 봉투(World → Zone 사람 단위 봉투 18) ≤ 본문 상한), 포트·링크마다 넣는 상한(`ClientPortLimits`·`WorldLinkLimits`), 클라이언트 핸들러(`C2GHandlerTest`: 금지 패킷이면 끊고 World 로 안 감·종료 통지는 감, 허용·금지 대역 양 끝과 0·65535, 한 수신 조각에서 금지 패킷 뒤에 붙은 허용 패킷과 닫기 전에 온 다음 조각의 허용 패킷은 안 감, 허용 패킷은 그대로 릴레이, 접속 직후 첫 패킷 시간 초과, World 끊기 지시(`W2GHandler`)로 닫기)를 본다. DbTests·WorldTests 는 로컬 game_db(`GAME_SERVERS_DB_CONN`)에
   붙고, 못 붙으면 SKIPPED 로 넘어간다. DbTests 는 전역 임시 객체(`##`)만 만들고, WorldTests 는 전용 계정 `wt_mail_buy`·`wt_loot`·`wt_class_mage`·`wt_level` 만 쓴다.
   ZoneTests 는 우편 구매·시야 격자·고스트·전투·몬스터 두뇌·룻과 가방을 본다(`[AOI]` 줄에 이동 한 번당 받는 사람 수를 존 전체·Near·5x5 전부·Near+Far로 찍는다).
   vcpkg는 VS에 들어 있는 것(`VCcpkg`, `VCPKG_ROOT`가 있으면 그것)을 쓴다. Console은 콘솔 입력에 묶여 테스트하지 않는다.
@@ -274,6 +274,15 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
     쓰기는 `PairedTask::Write`(`Common::MakeTaskRecord`), 읽기는 `Common::ReadTask<타입>`(종류 불일치·모자람·남는 바이트는 실패, C# `TaskKinds.TryRead<이름>`). 없던 쪽(추가의 Prev, 삭제의 New)은 `T::kEmpty`(C# `Packets.T.Empty`, IsValid(`cppValidBy`)가 있는 payload 구조체에만 생성 -- LevelInfo·CurrencyInfo 는 없음).
     태스크 종류 추가 = task.yml 값 + payload → codegen → `TaskKind.h` static_assert 한 줄 → 콘텐츠 파일 Rollback·World 캐시 Verify/Apply/DescribeForLog.
   - **World Verify 거절은 버그 신호다**(2026-12-07 사용자 결정, 리뷰 C1-02): 일어나면 안 되는 일이라 Error 로그(`PlayerInfo::VerifyUnitOfWork`, Reason + Mismatch 면 태스크 New·Prev·캐시 값)만 남기고, 나오면 원인을 추적한다(재시도·보정으로 덮지 않는다).
+- **오프라인 모드·BotServer·개발 봇**(2026-12-09, `Docs/offline-mode.html`): 유저가 경로(F5, 1~32개)를 찍고 F6 으로 `C2WOfflineStart`(경로 + 공격 기술)를 보내면 World 가 검사 뒤 1회용 토큰(128비트, `offline.ticket_ttl_ms` 30초)을 만들어 BotServer 링크(`ports.bot` 9300)로만 `W2BOfflineStart` 를 보내고, 유저 클라이언트는 수락을 받으면 접속을 닫는다.
+  - BotServer(`Src/Server/BotServer`, C++ 새 실행 파일, 설정 `bot.cfg`): 틱 스레드 하나(50ms)에서 `BotManager::Tick`, 봇 하나 = `BotAgent`(Gateway 접속 하나, 받은 것은 상자에 쌓고 틱이 비운다, 접속은 `Core::Service::Connect`). 판단은 `BotBrain` 행동 트리(`Core/Src/Ai/BehaviorTree.h`, 몬스터 AI 와 같은 틀): 죽음 → 쉬기 → 줍기 → 사냥 → 이동, 가지 순서 = `EBotState` 값 순서(`Shared/Schema/bot.yml`). 데이터는 ZoneServer `GameData` 를 include 하지 않고 `Shared/Data/*.csv` 를 `Core::CsvFile` 로 직접 읽는다(`Data/BotGameData`, 서버끼리 include 금지). World 링크는 끊기면 1초마다 다시 붙는다(Core 서버 연결은 맺은 뒤 끊기면 다시 잇지 않음).
+  - 오프라인 봇: `C2WOfflineLogin{playerId, 토큰}` 으로 들어온다. World 는 받을 때 `PeekTicket` 으로 보기만 하고 `OnPlayerLoaded` 의 인증 확정 직전에 `TryConsumeTicket`(306 으로 돌아간 시도가 같은 토큰으로 다시 오게). 306 이면 0.5초 뒤 다시, 그 밖의 거절·끊김이면 그만두고 다시 붙지 않는다. 유저가 다시 로그인하면 같은 계정 규칙으로 봇이 밀려난다. `offline.max_bots`(200)를 넘으면 BotServer 가 Warning 후 버린다(World 는 모른다).
+  - 개발 봇(`dev_bots.*`, 기본 0 = 끔, `start-servers.ps1 -DevBots N`): 계정 `prefix_1`~`prefix_N`, 일반 `C2WLogin`(307 이면 직업을 실어 다시, 306 이면 다시), 끊기면 `reconnect_ms` 뒤 다시 붙고 로그인 중인 수는 `max_logging_in` 까지. **World 는 BotServer 링크가 `B2WDevBotRegister` 로 알린 이름만 Dev 로 표시한다**(`BotRegistry`, 링크가 끊기면 잊는다) -- 클라이언트가 봇이라 주장할 길을 두지 않으려는 것이다. 이름 알림과 로그인은 다른 길이라 `connect_interval_ms` 만큼 기다린 뒤 붙는다.
+  - 봇 종류(`EBotKind` None/Offline/Dev)는 World 가 로그인 끝에 정해 `W2ZEnterZone` 에 싣는다. Zone 은 봇 종류가 None 인 접속의 `C2ZBotState` 를 Warning 후 버리고, 바뀔 때만 `Z2CBotStateNotify` 를 NotifyVisible(고스트 포함, `GhostNotifies`)로 보낸다. `UnitAppearInfo` 끝에 봇 종류·상태(29바이트).
+  - 클라이언트: 머리 위 "[오프라인] ○○ 중"/"[봇] ○○ 중"(`Net/BotDisplay.cs`), F7 봇 행동 트리 패널(고른 봇, 없으면 가장 가까운 봇, 봇이 없으면 숨김, 서버는 상태 번호만 보낸다), 클릭으로 봇 고르기. 확인용 인자 `--offline-demo`(네 지점을 찍고 오프라인 시작)·`--bot-panel`(패널 켠 채 시작).
+  - 데모: `Scripts/demo-offline.ps1 [-DevBots N] [-Headless] [-Seconds 60]` -- 서버 5개 + Client1(지켜보기, `--bot-panel`) + Client2(`--offline-demo`). 헤드리스면 `.out/demo-offline/<이름>.log` 의 `[client] 요약` 줄(`botStateNotifies`·`offlineBotsSeen`·`devBotsSeen`·`botPanel`)로 본다. 서버는 남긴다(`stop-servers.ps1`).
+  - 테스트: WorldTests `WorldOfflineTest`, ZoneTests `ZoneFlowBotStateTest`, `BotServerTests`(행동 트리·개발 봇 재접속·이름 규칙·동시 로그인 상한·오프라인 봇 로그인), ClientTests `BotDisplayTests`.
+  - 다음 단계: 상점·물약·창고(행동 트리에 가지 추가), World 가 BotServer 의 남은 자리를 알기.
 - 클라이언트 자동 확인: `godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`hitsAcross`(경계 너머로 맞힌 수)·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
   순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).

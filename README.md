@@ -93,6 +93,7 @@ Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니�
 | `Src/Server/Core` | 게임을 모르는 정적 라이브러리. 테스트 `Src/Server/Core/Tests/` |
 | `Src/Server/Common` | 서버들이 공유하는 계약: 패킷, id, 에러 코드, 콘텐츠 상한. 생성물은 `Gen/`(손으로 고치지 않음) |
 | `Src/Server/GatewayServer`, `WorldServer`, `ZoneServer` | 서버 실행 파일 세 개와 각자의 `Tests/` |
+| `Src/Server/BotServer` | 오프라인 모드·개발 봇을 돌리는 봇 서버(World 9300 에 붙고, 봇마다 Gateway 접속 하나). [오프라인 모드](https://RockQoo.github.io/game-servers/Docs/offline-mode.html) |
 | `Src/Server/Sql` | 게임 DB 테이블·저장 프로시저, 시드, 준비 스크립트. 설계는 [Src/Server/Sql/README.md](Src/Server/Sql/README.md) |
 | `Src/Server/Config` | 서버 설정(스레드 수, 포트, 틱 주기, 시야, 고스트 등) |
 | `Src/Client` | 서버 확인용 Godot 4.7(.NET) 클라이언트 |
@@ -112,10 +113,10 @@ Zone은 두 프로세스로 띄워 맵을 2×2 존(한 변 200)으로 나눕니�
 MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m
 ```
 
-산출물은 `.out\bin\x64\Release`에 생깁니다. 같은 빌드가 테스트 실행 파일 13개(Core 모듈 10개 + `GatewayTests`, `WorldTests`, `ZoneTests`)를 만듭니다.
+산출물은 `.out\bin\x64\Release`에 생깁니다. 같은 빌드가 테스트 실행 파일 14개(Core 모듈 10개 + `GatewayTests`, `WorldTests`, `ZoneTests`, `BotServerTests`)를 만듭니다.
 gtest는 VS에 들어 있는 vcpkg가 받습니다. `DbTests`·`WorldTests`는 로컬 DB에 붙고, 못 붙으면 SKIPPED로 넘어갑니다.
 
-빌드부터 잠금 모양 검사, 테스트 13개, 클라이언트·부하 봇 빌드, 클라이언트 테스트, 생성 코드가 yml 과 같은지 검사까지 한 번에(**.NET SDK**, **Node.js** 필요):
+빌드부터 잠금 모양 검사, 테스트 14개, 클라이언트·부하 봇 빌드, 클라이언트 테스트, 생성 코드가 yml 과 같은지 검사까지 한 번에(**.NET SDK**, **Node.js** 필요):
 
 ```bat
 powershell -ExecutionPolicy Bypass -File Scripts\qa.ps1
@@ -133,15 +134,16 @@ powershell -ExecutionPolicy Bypass -File Src\Server\Sql\setup-db.ps1
 
 관리자 접속은 기본이 Windows 인증입니다. sa로 붙으려면 `-SaPassword <비밀번호>`, 다른 서버면 `-Server <주소>`를 줍니다.
 
-**2. 서버 실행** — 서버 4개가 각자 콘솔 창으로 뜹니다(World → Zone 1,2 → Zone 3,4 → Gateway 순, 기본 배치 `ZoneServer.exe 1,2` / `ZoneServer.exe 3,4`). 채널을 늘리려면 `-Channels N`.
+**2. 서버 실행** — 서버 5개가 각자 콘솔 창으로 뜹니다(World → Zone 1,2 → Zone 3,4 → Gateway → BotServer 순, 기본 배치 `ZoneServer.exe 1,2` / `ZoneServer.exe 3,4`). 채널을 늘리려면 `-Channels N`, 개발 봇을 띄우려면 `-DevBots N`.
 
 ```bat
 powershell -ExecutionPolicy Bypass -File Scripts\start-servers.ps1
 ```
 
 끌 때는 각 창에서 **Ctrl+C**(큐를 비우고 DB 쓰기를 마친 뒤 끝납니다). `Scripts\stop-servers.ps1`은 한꺼번에 강제로 내립니다.
-포트는 클라이언트 9000, Gateway→World 9100, Zone→World 9200입니다. World의 내부 포트는 기본으로 `127.0.0.1`에만 열립니다.
+포트는 클라이언트 9000, Gateway→World 9100, Zone→World 9200, BotServer→World 9300입니다. World의 내부 포트는 기본으로 `127.0.0.1`에만 열립니다.
 서버·부하 봇·클라이언트를 한 번에 띄우는 데모는 `Scripts\demo.ps1`(`-Bots 50 -Minutes 15 -Name rockqoo`)입니다.
+오프라인 모드 데모는 `Scripts\demo-offline.ps1`(`-DevBots 4`, `-Headless`)입니다. 클라이언트 두 개가 뜨고, 한쪽이 경로를 찍고 오프라인을 시작하면 다른 쪽에 봇이 보입니다.
 
 > 소스와 준비 스크립트의 DB 계정(`game_db` / `0000`)은 **로컬 개발용 기본값**입니다. WorldServer는 환경 변수
 > `GAME_SERVERS_DB_CONN`이 있으면 그 연결 문자열을 씁니다.
@@ -149,7 +151,8 @@ powershell -ExecutionPolicy Bypass -File Scripts\start-servers.ps1
 ## 테스트 클라이언트와 부하 봇
 
 `Src/Client/`는 서버가 실제로 도는지 눈으로 확인하는 **검증 도구**입니다(Godot 4.7 .NET, C#).
-WASD 이동, 1·2·3·4 직업 기술, I 가방, M 우편, Enter 채팅, F2 자동 순회, F3 시야 격자, F4 전투 표시, P PvP.
+WASD 이동, 1·2·3·4 직업 기술, I 가방, M 우편, Enter 채팅, F2 자동 순회, F3 시야 격자, F4 전투 표시, P PvP,
+F5 오프라인 경로 지점(Shift+F5 지우기), F6 오프라인 시작, F7 봇 행동 트리 패널.
 
 ```bat
 godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20

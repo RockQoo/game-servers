@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오프라인 모드 -- 서버 봇이 캐릭터를 대신 조종한다</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav .in { max-width:1000px; margin:0 auto; padding:0 20px; display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; color:var(--muted); font:inherit; font-weight:600; padding:12px 14px;
+               cursor:pointer; border-bottom:3px solid transparent; }
+  nav button:hover { color:var(--fg); }
+  nav button.on { color:var(--fg); border-bottom-color:var(--accent); }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  section.tab { display:none; } section.tab.on { display:block; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; background:var(--bg); }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .flow { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:10px 0; }
+  @media (max-width:760px) { .flow { grid-template-columns:1fr 1fr; } }
+  .flow div { border-radius:8px; padding:8px 10px; font-size:14px; }
+  .flow b { display:block; font-size:12px; color:var(--muted); }
+  .f1 { background:var(--badbg); } .f2 { background:var(--warnbg); } .f3 { background:var(--c1); } .f4 { background:var(--goodbg); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  .num s { color:var(--muted); } .num strong { color:var(--good); font-size:18px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .b { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .k2 { fill:var(--c2); stroke:var(--line); stroke-width:1.5; }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k4 { fill:var(--c4); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .ln { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#a); }
+  svg .lnb { stroke:var(--bad); stroke-width:1.6; fill:none; marker-end:url(#ab); }
+  svg .lng { stroke:var(--good); stroke-width:2.4; fill:none; marker-end:url(#ag); }
+  svg .dash { stroke:var(--muted); stroke-width:1.4; fill:none; stroke-dasharray:5 4; marker-end:url(#a); }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); } svg .ta { fill:var(--accent); }
+  img.shot { width:100%; border:1px solid var(--line); border-radius:8px; }
+  .note { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<!-- 공용 화살표 머리 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e5534b"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2ea043"/></marker>
+  </defs>
+</svg>
+
+<header>
+  <a class="more" href="index.html#feature">← 기록 목록</a>
+  <h1>오프라인 모드: 서버 봇이 캐릭터를 대신 조종한다</h1>
+  <p class="lead">2026-12-09 · 브랜치 <code>feature/offline-mode</code> · 간단 버전(경로 순회·사냥·줍기·쉬기) · 개발 봇과 봇 행동 트리 패널 포함</p>
+</header>
+
+<main>
+
+<!-- ① 무엇이 들어갔나 -->
+<section id="what">
+  <h2>① 무엇이 들어갔나</h2>
+  <p>유저가 경로를 찍고 오프라인 모드를 켠 뒤 접속을 끊으면, 새 서버 프로그램 BotServer의 봇이 같은 캐릭터로 다시 들어온다. 봇은 찍은 경로를 끝에서 처음으로 돌며 근처 몬스터를 사냥하고, 떨어진 룻을 줍고, HP가 낮으면 잠시 멈춰 쉰다. 쓰러지면 서버의 자동 부활을 기다린다. 유저가 다시 로그인하면 봇의 접속이 밀려나고, 오프라인 봇은 다시 붙지 않는다.</p>
+  <p>봇 하나는 Gateway에 붙는 접속 하나이고, 사람 클라이언트와 같은 패킷만 보낸다. 서버가 봇에게만 허락하는 것은 머리 위 상태 알림(<code>C2ZBotState</code>) 하나다. 다른 클라이언트에는 그 캐릭터 머리 위에 "[오프라인] 사냥 중"이 보인다. 같은 엔진으로 개발 봇(계정 <code>bot_1</code>~<code>bot_N</code>)도 띄울 수 있고, 개발 봇은 "[봇] 사냥 중"으로 구별된다.</p>
+  <div class="nums">
+    <div class="num"><small>헤드리스 데모 60초, Client1 이 받은 봇 상태 알림</small><strong>73개</strong></div>
+    <div class="num"><small>Client1 이 본 봇</small><strong>오프라인 1 · 개발 3</strong></div>
+    <div class="num"><small>오프라인 시작 → 봇 로그인 성공</small><strong>65ms</strong></div>
+    <div class="num"><small>봇이 혼자 1분 남짓 돈 뒤 다시 로그인한 유저</small><strong>레벨 2 · 골드 45</strong></div>
+  </div>
+  <p class="note">조건: 한 PC, Release 서버 5개(<code>Scripts/demo-offline.ps1 -Headless -Seconds 60 -DevBots 3</code>), 존 1 한가운데에서 시작. 마지막 값은 유저가 다시 로그인했을 때 로그인 결과로 받은 값이다(봇이 쌓은 경험치·골드가 DB에 들어갔다).</p>
+</section>
+
+<!-- ② 구조 그림 -->
+<section id="structure">
+  <h2>② 구조: 누가 무엇을 아나</h2>
+  <p class="one">World는 토큰과 개발 봇 이름만 안다. 봇의 판단은 전부 BotServer 안에 있다. Zone은 "이 접속이 봇인가"만 보고 상태 알림을 받을지 정한다.</p>
+  <svg viewBox="0 0 960 360" role="img" aria-label="오프라인 모드 구조: 클라이언트, Gateway, World, BotServer, Zone">
+    <rect class="b" x="10" y="20" width="170" height="90" rx="10"/>
+    <text x="95" y="48" font-size="14" text-anchor="middle" font-weight="700">유저 클라이언트</text>
+    <text x="95" y="70" font-size="11.5" text-anchor="middle">F5 경로 지점 · F6 시작</text>
+    <text x="95" y="90" font-size="11" text-anchor="middle" class="m">수락되면 접속을 닫는다</text>
+
+    <rect class="b" x="10" y="240" width="170" height="90" rx="10"/>
+    <text x="95" y="268" font-size="14" text-anchor="middle" font-weight="700">다른 클라이언트</text>
+    <text x="95" y="290" font-size="11.5" text-anchor="middle">머리 위 "[오프라인] 사냥 중"</text>
+    <text x="95" y="310" font-size="11" text-anchor="middle" class="m">F7 봇 행동 트리 패널</text>
+
+    <rect class="k1" x="240" y="120" width="150" height="110" rx="10"/>
+    <text x="315" y="148" font-size="14" text-anchor="middle" font-weight="700">Gateway</text>
+    <text x="315" y="170" font-size="11.5" text-anchor="middle">포트 9000</text>
+    <text x="315" y="190" font-size="11" text-anchor="middle" class="m">사람·봇 구별 없음</text>
+
+    <rect class="k2" x="450" y="20" width="230" height="150" rx="10"/>
+    <text x="565" y="46" font-size="14" text-anchor="middle" font-weight="700">World</text>
+    <text x="565" y="70" font-size="11.5" text-anchor="middle">BotRegistry</text>
+    <text x="565" y="90" font-size="11" text-anchor="middle">1회용 토큰(30초) · 개발 봇 이름</text>
+    <text x="565" y="112" font-size="11" text-anchor="middle">로그인 끝에 봇 종류를 정함</text>
+    <text x="565" y="134" font-size="11" text-anchor="middle" class="m">Offline / Dev / None</text>
+    <text x="565" y="156" font-size="11" text-anchor="middle" class="m">W2ZEnterZone 에 실어 Zone 으로</text>
+
+    <rect class="k3" x="450" y="210" width="230" height="130" rx="10"/>
+    <text x="565" y="236" font-size="14" text-anchor="middle" font-weight="700">Zone</text>
+    <text x="565" y="258" font-size="11.5" text-anchor="middle">봇 종류가 None 이 아닌 접속의</text>
+    <text x="565" y="276" font-size="11.5" text-anchor="middle">C2ZBotState 만 받는다</text>
+    <text x="565" y="298" font-size="11" text-anchor="middle">시야 안에 Z2CBotStateNotify</text>
+    <text x="565" y="318" font-size="11" text-anchor="middle" class="m">출현 정보·고스트에도 상태를 싣는다</text>
+
+    <rect class="k4" x="740" y="20" width="210" height="320" rx="10"/>
+    <text x="845" y="46" font-size="14" text-anchor="middle" font-weight="700">BotServer (새 프로그램)</text>
+    <rect class="b" x="755" y="62" width="180" height="50" rx="8"/>
+    <text x="845" y="84" font-size="12" text-anchor="middle" font-weight="700">W2BHandler</text>
+    <text x="845" y="102" font-size="11" text-anchor="middle" class="m">World 링크(9300)</text>
+    <rect class="b" x="755" y="124" width="180" height="70" rx="8"/>
+    <text x="845" y="146" font-size="12" text-anchor="middle" font-weight="700">BotManager</text>
+    <text x="845" y="164" font-size="11" text-anchor="middle">틱 스레드 하나(50ms)</text>
+    <text x="845" y="182" font-size="11" text-anchor="middle" class="m">오프라인 봇 · 개발 봇 자리</text>
+    <rect class="b" x="755" y="206" width="180" height="70" rx="8"/>
+    <text x="845" y="228" font-size="12" text-anchor="middle" font-weight="700">BotAgent × N</text>
+    <text x="845" y="246" font-size="11" text-anchor="middle">봇 하나 = Gateway 접속 하나</text>
+    <text x="845" y="264" font-size="11" text-anchor="middle" class="m">BotBrain(행동 트리)</text>
+    <text x="845" y="300" font-size="11" text-anchor="middle" class="m">데이터: data/*.csv 직접 읽기</text>
+
+    <path class="ln" d="M180,65 L240,150"/>
+    <path class="ln" d="M390,150 L450,95"/>
+    <path class="dash" d="M680,95 L755,87"/>
+    <text x="717" y="80" font-size="10.5" text-anchor="middle" class="m">W2BOfflineStart</text>
+    <path class="dash" d="M755,100 L680,120"/>
+    <text x="717" y="132" font-size="10.5" text-anchor="middle" class="m">B2WDevBotRegister</text>
+    <path class="ln" d="M755,240 L390,200"/>
+    <text x="570" y="196" font-size="10.5" text-anchor="middle" class="m">봇 접속(사람과 같은 패킷)</text>
+    <path class="ln" d="M450,280 L180,285"/>
+  </svg>
+  <p class="note">서버끼리 include 하지 않는다: BotServer는 ZoneServer의 데이터 표 코드(<code>GameData</code>)를 쓰지 않고, 클라이언트·부하 봇처럼 같은 <code>Shared/Data/*.csv</code>를 <code>Core::CsvFile</code>로 직접 읽어 필요한 열(존 칸, 직업 HP·속도·첫 기술, 기술 사거리·쿨다운, 표적 몬스터)만 꺼낸다.</p>
+</section>
+
+<!-- ③ 흐름 -->
+<section id="flow">
+  <h2>③ 흐름</h2>
+  <h3>오프라인 시작 한 번</h3>
+  <svg viewBox="0 0 960 330" role="img" aria-label="오프라인 시작 순서도">
+    <text x="90" y="24" font-size="13" text-anchor="middle" font-weight="700">유저 클라이언트</text>
+    <text x="370" y="24" font-size="13" text-anchor="middle" font-weight="700">World</text>
+    <text x="640" y="24" font-size="13" text-anchor="middle" font-weight="700">BotServer</text>
+    <text x="880" y="24" font-size="13" text-anchor="middle" font-weight="700">Zone</text>
+    <path d="M90,32 V320 M370,32 V320 M640,32 V320 M880,32 V320" stroke="#8c959f" stroke-width="1" stroke-dasharray="3 3"/>
+
+    <path class="ln" d="M90,55 L368,55"/><text x="230" y="49" font-size="11.5" text-anchor="middle">① C2WOfflineStart{경로, 공격 기술}</text>
+    <rect class="k2" x="300" y="62" width="140" height="36" rx="6"/><text x="370" y="84" font-size="11" text-anchor="middle">검사 → 토큰 발급</text>
+    <path class="ln" d="M370,110 L638,110"/><text x="505" y="104" font-size="11.5" text-anchor="middle">② W2BOfflineStart{playerId, 이름, 토큰, 경로}</text>
+    <path class="ln" d="M370,130 L92,130"/><text x="230" y="124" font-size="11.5" text-anchor="middle">③ W2COfflineStart{성공}</text>
+    <text x="90" y="150" font-size="11" text-anchor="middle" class="m">④ 접속을 닫는다</text>
+    <path class="ln" d="M640,175 L372,175"/><text x="505" y="169" font-size="11.5" text-anchor="middle">⑤ Gateway 로 C2WOfflineLogin{playerId, 토큰}</text>
+    <rect class="bad" x="300" y="182" width="140" height="36" rx="6"/><text x="370" y="204" font-size="11" text-anchor="middle">앞 접속이 남았으면 306</text>
+    <path class="lnb" d="M370,225 L638,225"/><text x="505" y="219" font-size="11" text-anchor="middle" class="m">0.5초 뒤 같은 토큰으로 다시(토큰은 안 쓴다)</text>
+    <rect class="good" x="300" y="235" width="140" height="36" rx="6"/><text x="370" y="257" font-size="11" text-anchor="middle">DB 로드 끝 → 토큰 소비</text>
+    <path class="ln" d="M370,285 L878,285"/><text x="625" y="279" font-size="11.5" text-anchor="middle">⑥ W2ZEnterZone{..., botKind = Offline}</text>
+    <path class="ln" d="M640,310 L878,310"/><text x="760" y="304" font-size="11.5" text-anchor="middle">⑦ C2ZBotState(바뀔 때만)</text>
+  </svg>
+  <p class="note">③과 ②는 같은 처리 안에서 보낸다. 토큰은 World 메모리에만 있고 유저 클라이언트에는 가지 않는다. ⑤에서 306이 나는 것은 ④의 접속이 아직 나가는 중일 때다(데모에서는 대개 바로 들어간다).</p>
+
+  <h3>개발 봇</h3>
+  <div class="flow">
+    <div class="f3"><b>1. World 링크가 열림</b>B2WDevBotRegister 로 <code>bot_1</code>~<code>bot_N</code> 이름을 먼저 알린다</div>
+    <div class="f2"><b>2. connect_interval 뒤</b>개발 봇이 일반 로그인 <code>C2WLogin</code>(직업 없이). 계정이 없으면 307 → 직업을 실어 다시</div>
+    <div class="f4"><b>3. 로그인 끝</b>World 가 이름을 보고 Dev 로 표시. 머리 위 "[봇] ..."</div>
+    <div class="f1"><b>4. 끊기면</b>reconnect_ms 뒤 같은 계정으로 다시. 로그인 중인 수는 max_logging_in 까지</div>
+  </div>
+
+  <h3>판단: 행동 트리의 맨 위 가지 = 머리 위 상태 = 패널 목록</h3>
+  <svg viewBox="0 0 960 200" role="img" aria-label="봇 행동 트리 맨 위 가지와 패널">
+    <rect class="k1" x="10" y="80" width="120" height="44" rx="8"/><text x="70" y="107" font-size="13" text-anchor="middle" font-weight="700">Selector</text>
+    <path class="ln" d="M130,102 L180,30"/><path class="ln" d="M130,102 L180,66"/><path class="ln" d="M130,102 L180,102"/><path class="ln" d="M130,102 L180,138"/><path class="ln" d="M130,102 L180,174"/>
+    <rect class="bad" x="180" y="12" width="300" height="32" rx="6"/><text x="330" y="33" font-size="12" text-anchor="middle">1. 쓰러짐 — HP 0 이면 서서 부활을 기다린다</text>
+    <rect class="k4" x="180" y="50" width="300" height="32" rx="6"/><text x="330" y="71" font-size="12" text-anchor="middle">2. 쉬는 중 — HP 30% 밑, 8초, 다음 20초는 안 쉼</text>
+    <rect class="k3" x="180" y="86" width="300" height="32" rx="6"/><text x="330" y="107" font-size="12" text-anchor="middle">3. 줍는 중 — 20 안의 룻으로, 닿으면 줍기</text>
+    <rect class="good" x="180" y="122" width="300" height="32" rx="6"/><text x="330" y="143" font-size="12" text-anchor="middle">4. 사냥 중 — 25 안의 몬스터, 사거리 안이면 공격</text>
+    <rect class="b" x="180" y="158" width="300" height="32" rx="6"/><text x="330" y="179" font-size="12" text-anchor="middle">5. 이동 중 — 다음 경로 지점, 끝이면 처음으로</text>
+    <path class="dash" d="M490,120 L560,120"/>
+    <rect class="b" x="560" y="40" width="190" height="150" rx="8"/>
+    <text x="655" y="62" font-size="11" text-anchor="middle" class="m">봇 행동 트리</text>
+    <text x="655" y="82" font-size="13" text-anchor="middle" font-weight="700">#5182 [마법사] [오프라인]</text>
+    <text x="590" y="106" font-size="12" class="m">1. 쓰러짐</text>
+    <text x="590" y="124" font-size="12" class="m">2. 쉬는 중</text>
+    <text x="590" y="142" font-size="12" class="m">3. 줍는 중</text>
+    <text x="576" y="160" font-size="12" class="ta" font-weight="700">▶ 4. 사냥 중</text>
+    <text x="590" y="178" font-size="12" class="m">5. 이동 중</text>
+    <text x="860" y="100" font-size="11.5" text-anchor="middle">서버가 보내는 것은</text>
+    <text x="860" y="118" font-size="11.5" text-anchor="middle">지금 가지 번호 하나</text>
+    <text x="860" y="136" font-size="11" text-anchor="middle" class="m">(EBotState, 1바이트)</text>
+  </svg>
+  <p class="note">가지 순서와 <code>EBotState</code> 값 순서가 같다(<code>Shared/Schema/bot.yml</code>). 클라이언트 패널은 enum 값 순서로 목록을 그리고 받은 값의 줄만 켠다. 그래서 트리 구조를 따로 보내지 않는다. 매 틱 뿌리부터 다시 평가하므로, 사냥 중에 HP가 떨어지면 다음 틱에 바로 쉬기로 넘어간다.</p>
+</section>
+
+<!-- ④ 핵심 구현 코드 -->
+<section id="code">
+  <h2>④ 핵심 구현 코드</h2>
+
+  <h3>1. 토큰은 인증을 확정하기 직전에 쓴다</h3>
+<pre>// 토큰은 여기서 쓴다: 앞선 접속 때문에 306 으로 돌아간 시도는 토큰을 남겨 다시 올 수 있고, 같은 토큰의 두 시도는
+// 같은 playerId DB 레인에 줄 서 하나만 여기를 지난다. 재현: WorldOfflineTest.TokenIsSingleUse
+if (offlineToken &amp;&amp; !_botRegistry.TryConsumeTicket(Common::PlayerId{playerId}, *offlineToken, _keepAlive.Now()))
+{
+    PostFailure(clientSessionId, EErrorCode::LoginOfflineTokenInvalid);
+    return;
+}
+player-&gt;botKind = offlineToken ? Common::EBotKind::Offline
+                : _botRegistry.IsDevBotName(player-&gt;playerName) ? Common::EBotKind::Dev
+                                                                 : Common::EBotKind::None;</pre>
+  <p class="note"><code>WorldServer/Src/Processor/LoginProcessor.cpp</code> <code>OnPlayerLoaded</code>. 왜: 받자마자 쓰면 306(같은 계정의 앞 접속이 나가는 중)으로 돌아간 봇이 다시 들어올 수 없다. 처음 받을 때는 <code>PeekTicket</code>으로 맞는지만 보고, DB 로드가 끝나 인증을 확정하기 직전에 지운다.</p>
+
+  <h3>2. Zone 은 봇으로 표시된 접속의 상태만 받는다</h3>
+<pre>const auto kind = player.GetBotKind();
+if (kind == Common::EBotKind::None || packet.state == Common::EBotState::None || packet.state &gt; Common::EBotState::Moving)
+{
+    LOG.Warning(ELogCategory::Zone, "봇이 아닌 접속의 봇 상태 알림 또는 모르는 상태, 버림") ...;
+    return;
+}
+if (player.GetBotState() == packet.state) { return; }
+player.SetBotState(packet.state);
+zone.NotifyVisible(unitId, Common::Z2CBotStateNotify{unitId, kind, packet.state});</pre>
+  <p class="note"><code>ZoneServer/Src/Player/PlayerStreamHandler.cpp</code> <code>HandleBotState</code>. 왜: 봇 종류는 World가 로그인 때 정해 <code>W2ZEnterZone</code>에 실은 값이라 클라이언트가 바꿀 수 없다. 사람이 이 패킷을 보내도 머리 위 표시를 바꾸지 못한다(<code>ZoneFlowBotStateTest.StateFromAPlayerWhoIsNotABotIsDropped</code>).</p>
+
+  <h3>3. 트리는 한 벌을 모든 봇이 같이 쓴다</h3>
+<pre>static const auto tree = Core::BtSelector&lt;Context&gt;(
+    Core::BtSequence&lt;Context&gt;(Core::BtCondition&lt;Context&gt;([](const Context&amp; context) { return context.hp &lt;= 0; }),
+                              Core::BtNode&lt;Context&gt;(Dead)),
+    Core::BtSequence&lt;Context&gt;(Core::BtCondition&lt;Context&gt;(ShouldRest),
+                              Core::BtNode&lt;Context&gt;([](Context&amp; context) { return Decide(context, EBotState::Resting); })),
+    Core::BtNode&lt;Context&gt;(Loot),
+    Core::BtNode&lt;Context&gt;(Hunt),
+    Core::BtNode&lt;Context&gt;(Walk));</pre>
+  <p class="note"><code>BotServer/Src/Bot/BotBrain.cpp</code>. 몬스터 AI가 쓰던 행동 트리 틀을 <code>Core/Src/Ai/BehaviorTree.h</code>로 옮겨 ZoneServer와 BotServer가 같이 쓴다(Core는 게임 개념을 모른다). 트리는 상태가 없고, 경로 순번·쉬기 시각·공격 쿨다운 같은 개체 값은 봇마다 <code>Memory</code>에 있다.</p>
+
+  <h3>4. 봇 하나 = 접속 하나, 판단은 틱 스레드 하나</h3>
+<pre>// I/O 스레드: 받은 것을 상자에 넣기만 한다
+void BotAgent::OnPacket(..., const Core::PacketHeader&amp; header, const std::span&lt;const byte&gt; payload)
+{
+    Frame frame{static_cast&lt;PacketId&gt;(header.id), std::vector&lt;byte&gt;(payload.begin(), payload.end())};
+    const std::lock_guard lock(_inboxMutex);
+    _frames.push_back(std::move(frame));
+}
+// 틱 스레드(50ms): 상자를 비우고 → 판단 → 이동 한 걸음·공격·줍기·상태를 보낸다</pre>
+  <p class="note"><code>BotServer/Src/Bot/BotAgent.cpp</code>. 접속은 <code>Core::Service::Connect</code>(시작한 뒤에 연결을 그때그때 여는 함수, 이번에 Core에 더함)로 연다. 봇마다 스레드를 두지 않는다: 봇 하나가 50ms에 보내는 것은 패킷 몇 개다.</p>
+</section>
+
+<!-- ⑤ 설정·데이터 -->
+<section id="config">
+  <h2>⑤ 설정·데이터</h2>
+  <table>
+    <tr><th>이름</th><th>값</th><th>어디</th><th>뜻</th></tr>
+    <tr><td><code>ports.bot</code></td><td>9300</td><td><code>world.cfg</code></td><td>BotServer 가 붙는 World 포트(<code>bot.cfg world_port</code> 와 같게)</td></tr>
+    <tr><td><code>offline.ticket_ttl_ms</code></td><td>30000</td><td><code>world.cfg</code></td><td>오프라인 토큰을 받아 주는 시간(1000~600000)</td></tr>
+    <tr><td><code>offline.max_bots</code></td><td>200</td><td><code>bot.cfg</code></td><td>동시에 돌리는 오프라인 봇 수. 넘으면 Warning 을 남기고 시작을 버린다</td></tr>
+    <tr><td><code>login_timeout_ms</code></td><td>15000</td><td><code>bot.cfg</code></td><td>이 안에 못 들어가면 오프라인 봇은 그만두고 개발 봇은 다시 붙는다</td></tr>
+    <tr><td><code>brain.*</code></td><td>30% · 8초 · 20초 · 25 · 20 · 0.8</td><td><code>bot.cfg</code></td><td>쉬는 HP 비율·쉬는 시간·다시 쉬지 않는 시간·사냥 거리·줍기 거리·속도 비율</td></tr>
+    <tr><td><code>dev_bots.count</code></td><td>0 (끔)</td><td><code>bot.cfg</code></td><td>개발 봇 수. <code>start-servers.ps1 -DevBots N</code>·<code>demo-offline.ps1 -DevBots N</code> 이 덮는다</td></tr>
+    <tr><td><code>dev_bots.prefix</code> · <code>password</code> · <code>class</code></td><td>bot · test1234 · alternate</td><td><code>bot.cfg</code></td><td>계정 <code>bot_1</code>~<code>bot_N</code>, 직업은 기사·마법사 차례로(또는 knight / mage)</td></tr>
+    <tr><td><code>dev_bots.path</code> · <code>random_points</code></td><td>비움 · 4</td><td><code>bot.cfg</code></td><td>"x,y;x,y" 경로. 비면 들어간 존 안의 무작위 지점 4개(봇마다 다르다)</td></tr>
+    <tr><td><code>dev_bots.max_logging_in</code> · <code>connect_interval_ms</code> · <code>reconnect_ms</code></td><td>4 · 200 · 5000</td><td><code>bot.cfg</code></td><td>로그인 중 수 상한, 접속 사이 간격, 끊긴 뒤 다시 붙기까지</td></tr>
+  </table>
+  <table>
+    <tr><th>패킷</th><th>방향</th><th>내용</th></tr>
+    <tr><td><code>C2WOfflineStart</code> / <code>W2COfflineStart</code></td><td>유저 ↔ World</td><td>경로 1~32개, 공격 기술 / 결과(0, 700~704)</td></tr>
+    <tr><td><code>W2BOfflineStart</code></td><td>World → BotServer</td><td>playerId·이름·직업·토큰(128비트)·공격 기술·경로</td></tr>
+    <tr><td><code>B2WDevBotRegister</code></td><td>BotServer → World</td><td>개발 봇 계정 이름</td></tr>
+    <tr><td><code>C2WOfflineLogin</code></td><td>봇 → World</td><td>playerId·토큰. 결과는 일반 로그인과 같은 <code>W2CLogin</code>(틀리면 308)</td></tr>
+    <tr><td><code>C2ZBotState</code> / <code>Z2CBotStateNotify</code></td><td>봇 → Zone → 시야</td><td>상태 1바이트 / 유닛·종류·상태. 고스트로도 옆 존에 간다</td></tr>
+    <tr><td>출현 정보 <code>UnitAppearInfo</code></td><td>Zone → 클라이언트</td><td>끝에 봇 종류·상태 2바이트(27 → 29바이트). 나중에 시야에 들어온 사람도 바로 그린다</td></tr>
+  </table>
+  <p class="note">실행: <code>powershell -ExecutionPolicy Bypass -File Scripts\demo-offline.ps1 [-DevBots 4]</code>. 창 두 개가 뜨고, Client2 가 네 지점을 찍고 오프라인을 시작하면 Client1 에 봇이 보인다. 클라이언트 키: F5 경로 지점(Shift+F5 지우기) · F6 오프라인 시작 · F7 봇 패널 · 클릭 봇 고르기.</p>
+</section>
+
+<!-- ⑥ 접어 두기 -->
+<section id="more">
+  <h2>⑥ 접어 두기</h2>
+
+  <details>
+    <summary>보안 규칙: 누가 봇이라고 주장할 수 있나</summary>
+    <ul>
+      <li>봇 종류는 World 만 정한다. 오프라인은 "World 가 만든 토큰으로 들어왔다", 개발 봇은 "BotServer 링크가 알린 이름으로 들어왔다"일 때만이다. 클라이언트가 보내는 값으로 정하지 않는다.</li>
+      <li>토큰은 128비트(<code>random_device</code> 씨앗의 <code>mt19937_64</code>)이고 1회용이며 30초 뒤에는 받지 않는다. 같은 사람이 다시 시작하면 앞 토큰을 버린다. 다른 playerId 로 내밀면 308 이다.</li>
+      <li>토큰은 BotServer 링크로만 나간다. 유저 클라이언트에는 결과 번호만 간다. BotServer 링크가 끊기면 남은 토큰과 개발 봇 이름을 모두 버린다(다음 BotServer 가 알리지 않은 이름이 봇으로 표시되지 않게).</li>
+      <li>개발 봇 이름은 지금 링크가 보낸 것만 받는다. 이름만으로는 들어올 수 없다(비밀번호도 맞아야 한다). 같은 이름으로 사람이 로그인하면 봇을 밀어내고 들어오지만, 그 사람도 Dev 로 표시된다 -- 개발 봇 계정은 개발용으로만 쓴다.</li>
+      <li>봇이 보내는 다른 패킷(이동·공격·줍기)은 사람과 같은 검사를 지난다. 봇이라서 봐주는 검사는 없다.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>World 가 개발 봇을 아는 방법과 그 이유</summary>
+    <p>BotServer 는 World 링크가 열릴 때마다 <code>B2WDevBotRegister</code> 로 개발 봇 계정 이름을 모두 알리고, 그 뒤 <code>connect_interval</code> 만큼 기다렸다가 첫 개발 봇을 붙인다. World 는 이름을 <code>BotRegistry</code> 에 두고, 로그인이 끝날 때(<code>OnPlayerLoaded</code>) 그 이름이면 Dev 로 표시한다.</p>
+    <p>다른 방법과 견주었다. 로그인 패킷에 "나는 봇" 표시를 실으면 아무 클라이언트나 주장할 수 있다. 계정 이름 앞머리(<code>bot_</code>)만 보면 사람이 그런 이름으로 가입해 봇 행세를 할 수 있다. DB 에 봇 계정 표시 열을 두면 가장 단단하지만 테이블·SP 를 바꿔야 하고 설정의 개수만 바꿔 띄우는 개발 봇과 맞지 않는다. 링크로 알리는 방법은 "BotServer 가 붙어 있고 그 BotServer 가 알린 이름"만 인정하므로 클라이언트가 주장할 길이 없고, 저장소를 바꾸지 않는다.</p>
+    <p>한계: 이름 알림(World 링크)과 로그인(Gateway 경유)은 다른 길이라 순서가 보장되지 않는다. 그래서 알린 뒤 잠시 기다렸다가 붙는다. 그래도 늦게 도착하면 그 봇은 사람으로 들어가고(머리 위 표시 없음, 상태 알림은 Zone 이 버린다) 다음 재접속부터 Dev 로 표시된다.</p>
+  </details>
+
+  <details>
+    <summary>왜 행동 트리인가: FSM · GOAP · HTN 과 견주기</summary>
+    <table>
+      <tr><th>방식</th><th>이 기능에 맞춰 보면</th></tr>
+      <tr><td>FSM(상태 기계)</td><td>상태 5개면 충분히 작다. 그러나 "어느 상태에서든 HP 가 낮으면 쉬기·죽으면 기다리기"를 상태마다 전이로 적어야 해 상태가 늘수록 전이가 곱으로 는다.</td></tr>
+      <tr><td>행동 트리(채택)</td><td>우선순위 순서 = 가지 순서라 "죽음 → 쉬기 → 줍기 → 사냥 → 이동"이 코드 모양 그대로다. 매 틱 뿌리부터 보니 끼어들기가 공짜다. 몬스터 AI 가 이미 같은 틀을 써서 Core 로 옮겨 같이 쓴다. 맨 위 가지 번호 하나로 화면 패널까지 그릴 수 있다.</td></tr>
+      <tr><td>GOAP</td><td>목표·행동 비용으로 계획을 찾는다. 상점·물약·창고처럼 "돈을 모아 물약을 사러 간다" 같은 여러 단계 목표가 생기면 값어치가 있다. 지금은 계획할 것이 없어 비용만 크다.</td></tr>
+      <tr><td>HTN</td><td>"사냥 순회 = 이동 → 사냥 → 정리"처럼 일을 쪼개는 방식이다. 다음 단계(장보기 순회)에서 행동 트리의 한 가지 안에 넣는 방법을 먼저 본다.</td></tr>
+    </table>
+  </details>
+
+  <details>
+    <summary>정한 것과 남은 한계</summary>
+    <ul>
+      <li>게임 데이터: ZoneServer 의 <code>GameData</code> 는 Zone 헤더를 물어 BotServer 가 include 하면 서버끼리 include 가 된다. 그래서 csv 를 직접 읽는다. 오프라인 봇의 공격 기술은 유저 클라이언트가 고른 1번 키 기술을 시작 패킷에 실어 보내고, 개발 봇은 직업의 첫 기술을 쓴다.</li>
+      <li>쉬기: 서버에 자연 회복이 없어 쉬어도 HP 는 차지 않는다. 쉬기는 싸움을 멈추는 시간이고, 끝나면 20초 동안은 다시 쉬지 않는다. 물약이 생기면 쉬기 가지에서 마신다.</li>
+      <li>시작 위치: 로그인한 캐릭터는 입장 존 한가운데에 선다(World <code>FindEntryPoint</code>). 봇도 이 전제로 시작 좌표를 정하고, 어긋나면 서버의 이동 되돌림(<code>Z2CMoveCorrect</code>) 좌표로 맞춘다.</li>
+      <li>World 는 BotServer 가 꽉 찼는지 모른다. 꽉 차면 BotServer 가 Warning 을 남기고 버리고, 유저는 이미 나간 뒤다. 다음 단계에서 BotServer 가 남은 자리를 World 에 알리게 한다.</li>
+      <li>World 링크는 끊기면 BotServer 가 1초마다 다시 붙는다(Core 의 서버 연결은 다시 잇지 않아 BotServer 가 직접 한다). 이미 들어간 봇은 그대로 돈다.</li>
+      <li>열린 적 없이 그만둔 봇 접속(Gateway 가 꺼져 있었다)은 늦게 열릴 수 있어 종료 때까지 메모리에 남긴다.</li>
+      <li>처치 즉시 지급(<code>loot.kill_grant</code>)이 켜져 있으면 바닥 룻이 적어 "줍는 중"은 드물다.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>다음 단계(이번에 하지 않은 것)</summary>
+    <ul>
+      <li>상점: 가방이 차면 마을로 돌아가 판다(가방 칸 수는 이미 안다). 행동 트리에 "가방 정리" 가지를 줍기 앞에 둔다.</li>
+      <li>물약: HP 가 낮으면 쉬는 대신 마신다. 물약이 떨어지면 상점 가지로.</li>
+      <li>창고: 골드·재료를 맡긴다. 오프라인 시간이 길어질 때 가방이 차서 멈추지 않게.</li>
+      <li>오프라인 시간 상한·결과 요약(번 경험치·골드)을 다시 로그인한 유저에게 우편으로 보내기.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>시험 목록</summary>
+    <ul>
+      <li>WorldTests <code>WorldOfflineTest</code> 13개: 존 밖·BotServer 없음·틀린 경로/기술·퇴장 중 거절, 토큰은 BotServer 링크로만, 유저가 나간 뒤 봇이 Offline 으로 입장, 1회용, 틀린 토큰·다른 사람·만료 거절, 306 재시도, 유저 재로그인이 봇을 밀어냄, 링크가 끊기면 토큰·이름을 버림, 링크가 알린 이름만 Dev.</li>
+      <li>ZoneTests 3개: 사람이 보낸 상태는 버림, 상태는 바뀔 때만 시야에 감, 나중에 온 사람의 출현 정보에 상태가 실림.</li>
+      <li>BotServerTests 21개: 가지 순서·쉬기 쿨다운·사거리와 쿨다운·줍기·경로 순회, 개발 봇 계정 이름 규칙·이름을 알린 뒤 접속·307 다시 보내기·동시 로그인 상한·접속 간격·끊기면 다시 붙기, 오프라인 봇 토큰 로그인·306 재시도·다시 안 붙음·거절이면 그만둠·상한, 상태는 바뀔 때만·존을 옮기면 다시, 표적 몬스터 무시·죽으면 기다림.</li>
+      <li>ClientTests <code>BotDisplayTests</code> 5개: 머리 위 글, 패널 가지 순서·강조 하나, 패널 대상 고르기, 경로 찍기 상한, 시작 패킷 바이트.</li>
+    </ul>
+  </details>
+</section>
+</main>
+</body>
+</html>

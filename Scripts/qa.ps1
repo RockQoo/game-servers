@@ -49,7 +49,7 @@ foreach ($mode in @('--self-test', '')) {
 }
 
 $tests = @('BaseTests', 'SyncTests', 'MetricsTests', 'TaskTests', 'PacketTests', 'LogTests', 'TimerTests',
-           'PipelineTests', 'NetworkTests', 'DbTests', 'GatewayTests', 'WorldTests', 'ZoneTests')
+           'PipelineTests', 'NetworkTests', 'DbTests', 'GatewayTests', 'WorldTests', 'ZoneTests', 'BotServerTests')
 $passedExe = 0
 foreach ($name in $tests) {
     $exe = Join-Path $root ".out\bin\x64\$Configuration\$name.exe"
