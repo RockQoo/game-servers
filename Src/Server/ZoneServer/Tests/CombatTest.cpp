@@ -685,6 +685,35 @@ namespace
         EXPECT_EQ(spawner.GetSlotUnit(1), slowId) << "기본 자리는 아직 그 시체";
     }
 
+    // 실제 길: 틱 안 Resolve 가 죽이면 죽은 시각 = 그 틱 시각이다. 시체 0 이어도 그 틱에는 남아야 처치 통지가 사라짐보다 먼저 나간다.
+    TEST_F(AttackTest, SlotWithZeroCorpseKeepsTheCorpseForTheTickItWasKilledInByResolve)
+    {
+        _zone.SpawnMonsterAt(kMonsterSpec, Common::Position{20.0f, 20.0f}, std::chrono::milliseconds{0}, std::chrono::milliseconds{0});
+        const auto player = AddPlayer(1, 22.0f, 20.0f);
+        const auto& spawner = _zone.Spawner();
+
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.05f, start, &_zone});   // 편입
+        const auto monsterId = spawner.GetSlotUnit(0);
+        ASSERT_TRUE(_zone.Units().FindUnit(monsterId));
+
+        const Common::SkillSpec lethal{.range = 5.0f, .cooldownMs = 0, .damage = 1000};
+        const auto killedAt = start + 50ms;
+        ASSERT_TRUE(_zone.Combat().Request(*player, monsterId, TestSupport::kMeleeSkill, lethal, killedAt));
+        _zone.Tick(UnitTickContext{0, 0.05f, killedAt, &_zone});   // Resolve 가 이 틱 시각으로 죽인다
+        const auto corpse = _zone.Units().FindUnit(monsterId);
+        ASSERT_TRUE(corpse) << "죽은 그 틱에는 시체로 남는다";
+        EXPECT_TRUE(corpse->IsDead());
+        EXPECT_TRUE(_zone.Aoi()->Contains(monsterId));
+
+        _zone.Tick(UnitTickContext{0, 0.05f, killedAt + 50ms, &_zone});
+        EXPECT_FALSE(_zone.Units().FindUnit(monsterId)) << "다음 틱에 치운다";
+        EXPECT_FALSE(_zone.Aoi()->Contains(monsterId));
+        _zone.Tick(UnitTickContext{0, 0.05f, killedAt + 100ms, &_zone});
+        ASSERT_TRUE(spawner.GetSlotUnit(0).IsValid()) << "부활 0 = 그다음 틱에 새로 선다";
+        EXPECT_NE(spawner.GetSlotUnit(0), monsterId);
+    }
+
     TEST_F(AttackTest, ZoneTickPutsUnitsOnTheGridAndRevivesDeadPlayers)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);

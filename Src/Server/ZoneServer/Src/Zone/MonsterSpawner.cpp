@@ -34,7 +34,10 @@ void MonsterSpawner::Tick(const Clock::time_point now)
         {
             continue;
         }
-        if (unit && now - unit->Get<CombatComponent>()->GetDiedAt() < slot.corpse.value_or(_timing.corpse))
+        // 시체 0 이어도 죽은 그 틱(죽은 시각 == now)에는 남긴다: 그 틱 고스트 조각에 시체가 빠지면 옆 존이 처치 통지를 버린다.
+        // 재현: SlotWithZeroCorpseKeepsTheCorpseForTheTickItWasKilledInByResolve, ZeroCorpseMonsterKilledInTheBandShowsItsKillAcrossTheBoundary
+        const auto corpse = std::max<Clock::duration>(slot.corpse.value_or(_timing.corpse), Clock::duration{1});
+        if (unit && now - unit->Get<CombatComponent>()->GetDiedAt() < corpse)
         {
             continue;   // 시체로 남아 있는 중
         }

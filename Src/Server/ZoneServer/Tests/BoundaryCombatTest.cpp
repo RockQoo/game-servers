@@ -283,6 +283,34 @@ namespace
         EXPECT_EQ(AttacksSeenBy(attacker).front().targetHp, 0);
     }
 
+    // 학살 숲 자리(시체 0·부활 0)의 몬스터가 띠 안에서 죽은 틱: 받는 존은 조각 상태에 없는 고스트를 지운 뒤 통지를 고르므로,
+    // 그 틱 조각에 시체가 빠지면 옆 존 관찰자는 처치 통지 없이 사라짐만 받는다.
+    TEST_F(BoundaryCombatTest, ZeroCorpseMonsterKilledInTheBandShowsItsKillAcrossTheBoundary)
+    {
+        static const MonsterSpec fragile = [] { MonsterSpec spec = kMonsterSpec; spec.maxHp = kMelee.damage; return spec; }();
+        _left.SpawnMonsterAt(fragile, Common::Position{97.0f, 50.0f}, std::chrono::milliseconds{0}, std::chrono::milliseconds{0});
+        const auto killer = AddPlayer(_left, 1, 94.0f, 50.0f);
+        const auto watcher = AddPlayer(_right, 2, 110.0f, 50.0f);   // 칸 [100,125) = 몬스터 칸 [75,100)의 Near
+        Step();
+        Step();
+        const auto monsterId = _left.Spawner().GetSlotUnit(0);
+        ASSERT_TRUE(_right.IsGhost(monsterId));
+
+        ASSERT_TRUE(_left.Combat().Request(*killer, monsterId, TestSupport::kMeleeSkill, kMelee, _now).has_value());
+        Step();   // 왼쪽 Resolve 가 죽이고 그 틱 조각을 오른쪽에 넣는다
+        Step();   // 오른쪽이 조각을 반영한다
+        // 몬스터가 먼저 공격자를 때린 통지도 오므로 몬스터가 맞은 것만 본다.
+        const auto seen = AttacksSeenBy(watcher)
+            | std::views::filter([monsterId](const auto& attack) { return attack.target == monsterId; })
+            | std::ranges::to<std::vector>();
+        ASSERT_EQ(seen.size(), 1u) << "옆 존 관찰자가 처치 통지를 받아야 한다";
+        EXPECT_EQ(seen.front().targetHp, 0);
+
+        Step();
+        Step();
+        EXPECT_FALSE(_right.IsGhost(monsterId)) << "치운 뒤에는 옆 존에서도 사라진다";
+    }
+
     // 대상 존(컨테이너에서 찾음)과 원래 존(고스트 루프, 공격자가 없어 건너뜀) 두 길을 합쳐 한 통이어야 한다.
     // 옮긴 공격자는 대상 Near 밖에 세워 둘레가 아니라 본인 더하기(AddAttackerSession)로 받는지 본다.
     TEST_F(BoundaryCombatTest, AttackerWhoMovesIntoTheTargetsZoneAfterTheRequestSeesItsHitOnce)
