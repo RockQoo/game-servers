@@ -193,6 +193,7 @@ namespace
         EXPECT_EQ(_left.Combat().GetIncomingStats().applied, 1u);
         ASSERT_EQ(AttacksSeenBy(watcher).size(), 1u) << "왼쪽 존 사람은 바로 본다";
         EXPECT_EQ(AttacksSeenBy(watcher).front().attacker, attacker->GetUnitId());
+        EXPECT_EQ(AttacksSeenBy(watcher).front().zoneId, kLeft) << "판정한 존(대상 존)의 번호";
         EXPECT_TRUE(AttacksSeenBy(attacker).empty()) << "때린 사람에게는 고스트 통지로 한 걸음 뒤에 간다";
 
         Step();
@@ -203,6 +204,31 @@ namespace
         EXPECT_EQ(seen.targetHp, kMonsterSpec.maxHp - kMelee.damage);
         EXPECT_FLOAT_EQ(seen.attackerAt.x, 103.0f) << "서버가 판정에 쓴 공격자 위치";
         EXPECT_FLOAT_EQ(seen.targetAt.x, 97.0f) << "서버가 판정에 쓴 대상(고스트) 위치";
+        EXPECT_EQ(seen.zoneId, kLeft) << "고스트 이벤트로 돌아와도 판정한 존 번호 그대로다(공격자 존 번호로 바뀌지 않는다)";
+    }
+
+    // 경계 너머 PvP: 맞은 사람은 자기 존(판정한 존)의 번호가 붙은 통지를 받으므로 받는 쪽이 내 HP 로 쓴다(옛 존 통지로 거르지 않는다).
+    TEST_F(BoundaryCombatTest, PlayerHitAcrossTheBoundaryGetsItsOwnZoneOnTheNotice)
+    {
+        const auto target = AddPlayer(_left, 1, 97.0f, 50.0f);
+        const auto attacker = AddPlayer(_right, 2, 103.0f, 50.0f);
+        Step();
+        Step();
+        ASSERT_TRUE(_right.IsGhost(target->GetUnitId()));
+
+        ASSERT_TRUE(_right.Combat().Request(*attacker, target->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
+        Step();
+        Step();
+        EXPECT_EQ(HpOf(*target), kTestClassSpec.maxHp - kMelee.damage);
+        ASSERT_EQ(AttacksSeenBy(target).size(), 1u) << "맞은 사람은 자기 존에서 바로 받는다";
+        const auto& own = AttacksSeenBy(target).front();
+        EXPECT_EQ(own.target, target->GetUnitId());
+        EXPECT_EQ(own.targetHp, kTestClassSpec.maxHp - kMelee.damage);
+        EXPECT_EQ(own.zoneId, target->GetZoneId()) << "맞은 사람의 존과 같아 내 HP 로 쓰인다";
+
+        Step();
+        ASSERT_EQ(AttacksSeenBy(attacker).size(), 1u);
+        EXPECT_EQ(AttacksSeenBy(attacker).front().zoneId, kLeft) << "때린 사람에게도 판정한 존 번호 그대로 간다";
     }
 
     // 죽이지 않은 한 방은 대상 둘레 Near 에만 가므로 사거리 상한 + 여유가 시야 한 칸(25)을 넘으면 공격자가 Far 에 서서 못 받는다.
