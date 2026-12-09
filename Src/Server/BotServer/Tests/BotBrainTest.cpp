@@ -19,6 +19,7 @@ namespace
                 .self = _self,
                 .hp = hp,
                 .maxHp = 100,
+                .hpKnown = true,
                 .units = _units,
                 .waypoints = _waypoints,
                 .attackRange = 5.0f,

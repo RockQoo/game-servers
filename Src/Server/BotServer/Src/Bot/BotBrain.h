@@ -41,6 +41,8 @@ namespace BotBrain
         Common::Position self{};
         int32_t hp{};
         int32_t maxHp{};
+        // 지금 존에서 내 HP 를 받았나. 입장 HP 는 입장 통지보다 늦게 와 그 사이 hp 는 옛 존 값이다: 받기 전엔 쉬기를 새로 정하지 않는다.
+        bool hpKnown{};
         std::span<const SeenUnit> units;
         std::span<const Common::Position> waypoints;
         float attackRange{};

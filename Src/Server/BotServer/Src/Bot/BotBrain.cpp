@@ -55,6 +55,11 @@ namespace BotBrain
             {
                 return true;
             }
+            // 재현: BotManagerTest.LowHpBotCrossingIntoAZoneDoesNotRestBeforeItsNewHpArrives
+            if (!context.hpKnown)
+            {
+                return false;
+            }
             const auto low = context.maxHp > 0
                 && static_cast<float>(context.hp) < static_cast<float>(context.maxHp) * context.config->restBelowRatio;
             if (!low || context.now < memory.restAgainAt)

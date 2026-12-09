@@ -315,6 +315,7 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
                 }
                 _hp = notify.hp;
                 _maxHp = notify.maxHp;
+                _hpKnown = true;
             }
             else if (const auto found = _units.find(notify.unitId.Value()); found != _units.end())
             {
@@ -375,6 +376,7 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
     _speed = info != nullptr ? info->moveSpeed * _config.brain.speedRatio : 10.0f;
     _maxHp = info != nullptr ? _data.MaxHpAt(info->maxHp, result.level.level) : 1;
     _hp = _maxHp;
+    _hpKnown = true;
     // 직업 밖 기술은 Zone 이 공격마다 거절한다(World 도 시작 때 거르지만 데이터가 갈린 채 떠 있을 수 있다).
     // 재현: BotManagerTest.OfflineBotWithASkillOutsideItsClassUsesTheBasicSkill
     if (info != nullptr)
@@ -456,6 +458,11 @@ void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
         _self = zone->Center();
         _positionKnown = true;
     }
+    // 첫 입장 존의 HP 는 로그인 결과로 셈한 값(가득)과 같다. 존을 옮긴 뒤로는 새 존의 내 HP 를 받을 때까지 모른다.
+    if (_zoneId.IsValid())
+    {
+        _hpKnown = false;
+    }
     _zoneId = zoneId;
     // 새 존이 둘레를 출현으로 다시 보낸다.
     _units.clear();
@@ -524,6 +531,7 @@ void BotAgent::Act(const Clock::time_point now)
         .self = _self,
         .hp = _hp,
         .maxHp = _maxHp,
+        .hpKnown = _hpKnown,
         .units = _seen,
         .waypoints = _setup.waypoints,
         .attackRange = attackRange,

@@ -136,6 +136,8 @@ private:
     Common::Position _self{};
     int32_t _hp{0};
     int32_t _maxHp{0};
+    // _hp 가 지금 존(_zoneId)의 값인가. 로그인 결과·지금 존의 내 Z2CHpNotify 에서 세우고, 존을 옮기면 내린다.
+    bool _hpKnown{false};
     float _speed{0.0f};
     float _attackRange{1.0f};
     std::chrono::milliseconds _attackCooldown{1000};
