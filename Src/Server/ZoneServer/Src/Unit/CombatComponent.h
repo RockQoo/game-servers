@@ -80,7 +80,7 @@ public:
     static void SendMp(const Zone& zone, const Unit& owner, const MpView mp);
     // 둘레(Near, 본인 포함)에. 고스트 목록에 넣지 않았다: 경계 너머 관찰자는 다음 피격·부활 통지 때 맞춘다.
     static void NotifyHp(const Zone& zone, const Unit& owner, const HpView hp);
-    // 본인에게만 지금 HP·MP 를 한 번(입장, 존 이동 표시를 푼 뒤): 존 이동 중에 막힌 본인 통지를 다시 맞춘다.
+    // 본인에게만 지금 HP·MP 를 한 번(입장, 존 이동 표시를 푼 뒤): 존 이동 중에 막힌 본인 통지를 다시 맞춘다. HP 는 묶음, MP 는 바로.
     static void SendOwnResources(const Zone& zone, const Unit& owner);
 
     struct AppearView

@@ -47,7 +47,9 @@ void CombatComponent::SendOwnResources(const Zone& zone, const Unit& owner)
     const Common::Z2CHpNotify hp{.unitId = owner.GetUnitId(), .hp = resource.hp.hp, .maxHp = resource.hp.maxHp,
                                  .zoneId = zone.GetZoneId()};
     Common::AssertDirection<Common::Z2CHpNotify, Common::EPacketDirection::Z2C>();
-    zone.SendToClient(owner.GetClientSessionId(), Common::Z2CHpNotify::kPacketId, Common::ToBytes(hp));
+    // HP 도 묶음으로 보낸다: 같은 존에 다시 들어오면 존 번호가 같아 받는 쪽이 못 거르므로, 묶음에 남은 옛 HP 가 이것보다 먼저 나가야 한다.
+    // 재현: ZoneFlowWireTest.ReturnedEntryAfterAPotionLeavesTheCurrentHpLast
+    zone.FanoutTo({owner.GetClientRoute()}, Common::Z2CHpNotify::kPacketId, Common::ToBytes(hp));
     SendMp(zone, owner, resource.mp);
 }
 

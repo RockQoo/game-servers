@@ -2342,6 +2342,26 @@ namespace
         EXPECT_EQ(LastOwnHpSeen(1), healed) << "받는 쪽이 마지막으로 쥔 HP 가 서버 값과 같다(피격 값 " << hit << ")";
     }
 
+    // 같은 존으로 되돌아온 입장은 존 번호가 같아, 존 이동 전 묶음에 남은 물약 HP 를 받는 쪽이 거르지 못한다.
+    TEST_F(ZoneFlowWireTest, ReturnedEntryAfterAPotionLeavesTheCurrentHpLast)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWithNeighbour(potion));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+
+        EXPECT_EQ(Use(potion).errorCode, 0);   // 100, HP 통지는 묶음에 남는다
+        ASSERT_NO_FATAL_FAILURE(SendZoneTransfer(1));
+        // 존 이동 중 피격: 피격 통지는 본인에게 가지 않는다(ReceiversOf).
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(30, std::chrono::steady_clock::now());   // 100 -> 70
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::W2ZEnterZone{
+            .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = kNpcX, .y = kNpcY}}));
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto server = Find(1)->Get<CombatComponent>()->GetHp();
+        ASSERT_EQ(server, 70);
+        EXPECT_EQ(LastOwnHpSeen(1), server) << "되돌아온 입장 뒤 받는 쪽이 마지막으로 쥔 HP 가 서버 값과 같다";
+    }
+
     TEST_F(ZoneFlowShopTest, BuyTakesGoldAddsPotionsAndTheResultComesAfterTheTaskResult)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX + 2.0f, 100, {}));
