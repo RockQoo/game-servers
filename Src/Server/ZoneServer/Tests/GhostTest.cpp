@@ -6,6 +6,7 @@
 #include <map>
 #include <set>
 
+#include "App/ZoneApp.h"
 #include "Player/Player.h"
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
@@ -811,6 +812,97 @@ namespace
         EXPECT_FALSE(carried.contains(bottom->GetUnitId()));
         ASSERT_EQ(chunks.front().events.size(), 1u);
         EXPECT_EQ(chunks.front().events.front().subject, right->GetUnitId());
+    }
+
+    [[nodiscard]] std::set<UnitId> CarriedUnits(const std::vector<Common::Z2WGhostSync>& chunks)
+    {
+        return chunks
+            | std::views::transform([](const auto& chunk) { return std::views::all(chunk.units); })
+            | std::views::join
+            | std::views::transform([](const auto& state) { return state.unit.unitId; })
+            | std::ranges::to<std::set>();
+    }
+
+    // 월드를 모르면(SetLimits 전, 기본 = 끝 없음) 네 변이 모두 띠다.
+    TEST_F(GhostSendTest, WithoutWorldBoundsAllFourSidesArePartOfTheBand)
+    {
+        const auto left = AddPlayer(1, 10.0f, 100.0f);
+        const auto right = AddPlayer(2, 190.0f, 100.0f);
+        const auto bottom = AddPlayer(3, 100.0f, 10.0f);
+        const auto top = AddPlayer(4, 100.0f, 190.0f);
+        static_cast<void>(AddPlayer(5, 100.0f, 100.0f));
+        Tick();
+
+        EXPECT_EQ(CarriedUnits(_zone.BuildGhostSync(0)),
+                  (std::set{left->GetUnitId(), right->GetUnitId(), bottom->GetUnitId(), top->GetUnitId()}));
+    }
+
+    // 가운데 존(x 200~400, y 200~400): 네 변 모두 옆 존이 있다.
+    class GhostSendCenterTest : public GhostTest
+    {
+    protected:
+        GhostSendCenterTest()
+            : GhostTest(ZoneDef{Common::ZoneId{5}, 200.0f, 400.0f, 200.0f, 400.0f})
+        {
+        }
+    };
+
+    TEST_F(GhostSendCenterTest, ZoneWithNeighboursOnAllSidesCarriesAllFourBands)
+    {
+        ZoneLimits limits;
+        limits.world = WorldBounds{0.0f, 600.0f, 0.0f, 600.0f};
+        _zone.SetLimits(limits);
+        const auto left = AddPlayer(1, 210.0f, 300.0f);
+        const auto right = AddPlayer(2, 390.0f, 300.0f);
+        const auto bottom = AddPlayer(3, 300.0f, 210.0f);
+        const auto top = AddPlayer(4, 300.0f, 390.0f);
+        static_cast<void>(AddPlayer(5, 300.0f, 300.0f));
+        Tick();
+
+        EXPECT_EQ(CarriedUnits(_zone.BuildGhostSync(0)),
+                  (std::set{left->GetUnitId(), right->GetUnitId(), bottom->GetUnitId(), top->GetUnitId()}));
+    }
+
+    // ZoneApp 이 부르는 ConfigureZone 이 월드(zones.csv 전체)를 띠까지 이어 주는가. 3x2 격자(한 변 200)의 위 가운데 존이다.
+    class ConfigureZoneTest : public GhostTest
+    {
+    protected:
+        ConfigureZoneTest()
+            : GhostTest(ZoneDef{Common::ZoneId{1}, 200.0f, 400.0f, 0.0f, 200.0f})
+        {
+        }
+
+        static constexpr std::array kGrid{
+            ZoneDef{Common::ZoneId{2}, 0.0f, 200.0f, 0.0f, 200.0f},
+            ZoneDef{Common::ZoneId{1}, 200.0f, 400.0f, 0.0f, 200.0f},
+            ZoneDef{Common::ZoneId{3}, 400.0f, 600.0f, 0.0f, 200.0f},
+            ZoneDef{Common::ZoneId{4}, 0.0f, 200.0f, 200.0f, 400.0f},
+            ZoneDef{Common::ZoneId{5}, 200.0f, 400.0f, 200.0f, 400.0f},
+            ZoneDef{Common::ZoneId{6}, 400.0f, 600.0f, 200.0f, 400.0f},
+        };
+    };
+
+    TEST_F(ConfigureZoneTest, WorldOfAllZonesReachesTheGhostBand)
+    {
+        ZoneConfig config;
+        config.limits.maxMoveStep = 77.0f;
+        config.zones = {kGrid[1]};   // 이 프로세스는 존 1 만 맡아도 월드는 격자 전체다
+        ConfigureZone(_zone, config, kGrid);
+
+        const auto& world = _zone.GetLimits().world;
+        EXPECT_FLOAT_EQ(world.xMin, 0.0f);
+        EXPECT_FLOAT_EQ(world.xMax, 600.0f);
+        EXPECT_FLOAT_EQ(world.yMin, 0.0f);
+        EXPECT_FLOAT_EQ(world.yMax, 400.0f);
+        EXPECT_FLOAT_EQ(_zone.GetLimits().maxMoveStep, 77.0f) << "설정 값은 그대로 들어간다";
+
+        const auto left = AddPlayer(1, 210.0f, 100.0f);
+        const auto right = AddPlayer(2, 390.0f, 100.0f);
+        static_cast<void>(AddPlayer(3, 300.0f, 10.0f));   // y 0 쪽 변은 월드 끝
+        const auto inward = AddPlayer(4, 300.0f, 190.0f);
+        Tick();
+
+        EXPECT_EQ(CarriedUnits(_zone.BuildGhostSync(0)), (std::set{left->GetUnitId(), right->GetUnitId(), inward->GetUnitId()}));
     }
 
     TEST_F(GhostSendTest, EmptyBandStillSendsOneChunk)

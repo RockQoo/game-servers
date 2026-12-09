@@ -22,6 +22,17 @@ namespace
     constexpr int32_t kTimerLaneCount = 1;
 }
 
+void ConfigureZone(Zone& zone, const ZoneConfig& config, const std::span<const ZoneDef> worldZones)
+{
+    zone.SetFarMoveTicks(config.farMoveTicks);
+    zone.SetGhostEnabled(config.ghostRoute != ZoneConfig::EGhostRoute::Off);
+    zone.SetKillLootGrant(config.killLootGrant);
+    auto limits = config.limits;
+    limits.world = WorldBoundsOf(worldZones);
+    zone.SetLimits(limits);
+    zone.Perf().SetEnabled(config.perfInterval > std::chrono::milliseconds::zero());
+}
+
 ZoneApp::ZoneApp(ZoneConfig config)
     : _config(std::move(config))
     , _network(_config.ioThreadCount)
@@ -67,9 +78,6 @@ void ZoneApp::InitProducers()
     _unitTickPool = std::make_unique<Core::WorkerPool>(_config.unitTickThreadCount);
     _unitTickPool->Start("UnitTick");
 
-    auto limits = _config.limits;
-    limits.world = WorldBoundsOf(GetGameData().GetAll<ZoneDef>());
-
     _zones.reserve(zoneCount);
     for (size_t ordinal = 0; ordinal < zoneCount; ++ordinal)
     {
@@ -78,12 +86,8 @@ void ZoneApp::InitProducers()
         ZoneRuntime runtime{};
         runtime.worldLink = std::make_unique<Core::SessionHolder>();
         runtime.zone = std::make_shared<Zone>(def, *runtime.worldLink);
-        runtime.zone->SetFarMoveTicks(_config.farMoveTicks);
-        runtime.zone->SetGhostEnabled(_config.ghostRoute != ZoneConfig::EGhostRoute::Off);
-        runtime.zone->SetKillLootGrant(_config.killLootGrant);
-        runtime.zone->SetLimits(limits);
+        ConfigureZone(*runtime.zone, _config, GetGameData().GetAll<ZoneDef>());
         runtime.zone->SetUnitTickPool(_unitTickPool.get());
-        runtime.zone->Perf().SetEnabled(_config.perfInterval > std::chrono::milliseconds::zero());
 
         // scaled 가 이 블록에서 사라져도 된다: 목록은 세우는 데만 쓰고 몬스터는 행 주소(전역 GameData)만 든다.
         const auto* spawns = GetGameData().Get<ZoneSpawnList>(def.zoneId);
