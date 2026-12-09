@@ -1569,6 +1569,38 @@ namespace
         EXPECT_EQ(player->Get<MoveComponent>()->GetRejects(), 0u);
     }
 
+    // World 링크가 없으면 존 이동 요청을 보내지 못하고 표시만 푼다(경계에 갇히지 않게). 그때는 본인 HP·MP 도 같은 링크라 보낼 수 없다.
+    // 링크가 돌아온 뒤 다음 경계 넘기가 존 이동 요청을 보내고, 새 존 입장이 지금 HP·MP 를 보낸다(EnteringSendsMyHpAfterTheSnapshot).
+    TEST_F(ZoneFlowTest, CrossingWithoutAWorldLinkReleasesTheMarkAndTheNextCrossingAfterTheLinkReturnsIsSent)
+    {
+        TickProcessor tick(_zone);
+        tick.RegistHandler();
+        const auto runTick = [&] {
+            Core::Message message{};
+            message.msgType = static_cast<uint32_t>(EZoneMsg::ZoneTick);
+            message.body = std::make_shared<ZoneTickBody>(ZoneTickBody{.deltaSeconds = 0.05f});
+            ASSERT_NO_FATAL_FAILURE(tick.OnMessage(message));
+            ASSERT_NO_FATAL_FAILURE(Drain());
+        };
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 100.5f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        _timeline.clear();
+
+        _worldLink.Clear();
+        ::testing::internal::CaptureStdout();   // BROADCAST 레인이 없는 받침이라 비우기 요청이 경고를 남긴다
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{99.5f, 50.0f}}));
+        ASSERT_NO_FATAL_FAILURE(runTick());
+        EXPECT_FALSE(Find(1)->IsCrossingZone()) << "표시를 풀어 다시 시도할 수 있게";
+        EXPECT_TRUE(_timeline.empty()) << "링크가 없으면 존 이동 요청도 본인 HP·MP 도 나가지 않는다";
+
+        _worldLink.Set(_worldSession);
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{99.5f, 50.0f}}));
+        ASSERT_NO_FATAL_FAILURE(runTick());
+        (void)::testing::internal::GetCapturedStdout();
+        EXPECT_TRUE(Find(1)->IsCrossingZone());
+        EXPECT_EQ(EventsFor(1, PacketId::Z2WZoneTransfer).size(), 1u) << "링크가 돌아온 뒤 다음 경계 넘기는 존 이동 요청을 보낸다";
+    }
+
     // 존 2(x 100~200, y 0~100)의 오른쪽 변(x 200)은 월드 끝이다. 그 너머로의 작은 걸음은 존 이동(되돌림 왕복)이 되지 않는다.
     TEST_F(ZoneFlowTest, MoveOutsideTheWorldIsRejectedWithoutAZoneTransfer)
     {

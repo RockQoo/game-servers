@@ -96,9 +96,9 @@ void TickProcessor::RequestZoneTransfer(const Common::UnitId unitId, const float
     if (!worldSession)
     {
         // 풀어서 다음 틱에 다시 시도하게 한다: 안 풀면 링크가 돌아와도 영영 경계에 갇힌다.
+        // 본인 HP·MP 도 같은 링크라 여기서는 보내지 못한다: 다음 존 이동의 새 존 입장이 맞춘다.
+        // 재현: ZoneFlowTest.CrossingWithoutAWorldLinkReleasesTheMarkAndTheNextCrossingAfterTheLinkReturnsIsSent
         player->EndZoneCrossing();
-        // 링크가 없으면 보내지 못하지만, 그 사이 돌아왔으면 표시 동안 막힌 본인 HP·MP 를 맞춘다.
-        CombatComponent::SendOwnResources(*_zone, *player);
         return;
     }
 
