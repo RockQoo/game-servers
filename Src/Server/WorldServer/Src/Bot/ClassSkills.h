@@ -24,5 +24,5 @@ public:
 private:
     [[nodiscard]] static ClassSkills Build(const Core::CsvFile& classes);
 
-    std::unordered_map<uint8_t, std::vector<uint8_t>> _skills;
+    std::unordered_map<uint8_t, std::vector<Common::SkillId>> _skills;
 };

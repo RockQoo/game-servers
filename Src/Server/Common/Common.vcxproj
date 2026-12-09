@@ -93,6 +93,7 @@
     <ClInclude Include="Src\ContentLimit.h" />
     <ClInclude Include="Src\BotState.h" />
     <ClInclude Include="Src\CharacterClass.h" />
+    <ClInclude Include="Src\ClassSkillList.h" />
     <ClInclude Include="Src\Combat.h" />
     <ClInclude Include="Src\CurrencyInfo.h" />
     <ClInclude Include="Src\ItemInfo.h" />

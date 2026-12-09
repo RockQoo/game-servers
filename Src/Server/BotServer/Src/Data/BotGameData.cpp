@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Data/BotGameData.h"
 
+#include "Server/Common/Src/ClassSkillList.h"
 #include "Server/Core/Src/Base/CsvFile.h"
 
 namespace
@@ -34,19 +35,12 @@ namespace
     // "1|2|3|7". 첫 칸 = 기본 공격(classes.csv 머리말: 첫 칸이 1번 키).
     [[nodiscard]] std::vector<Common::SkillId> Skills(const Core::CsvFile::Row& row)
     {
-        std::vector<Common::SkillId> skills;
-        for (const auto part : std::views::split(row.Text("skills"), '|'))
+        auto skills = Common::ParseClassSkillList(row.Text("skills"));
+        if (!skills)
         {
-            const std::string_view text(part.begin(), part.end());
-            uint8_t value{};
-            const auto [ptr, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-            if (error != std::errc{} || ptr != text.data() + text.size() || value == 0)
-            {
-                throw std::runtime_error(std::format("{} 기술 번호가 숫자가 아니다", row.Where("skills")));
-            }
-            skills.push_back(Common::SkillId{value});
+            throw std::runtime_error(std::format("{} 기술 번호가 숫자가 아니다", row.Where("skills")));
         }
-        return skills;
+        return std::move(*skills);
     }
 }
 
