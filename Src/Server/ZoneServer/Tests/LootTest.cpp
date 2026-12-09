@@ -392,7 +392,10 @@ namespace
             ASSERT_TRUE(unit);
             types.insert(unit->Get<LootComponent>()->GetItemType());
         }
-        EXPECT_EQ(types, (std::set<EItemType>{EItemType::Feather, EItemType::Fur, EItemType::Claw}))
+        // monster.yml EDropPick 의 약속: None 밖 전부. 손으로 적으면 아이템을 더해도 풀과 같이 빠진 채 통과한다.
+        const auto everyItem = Common::kEItemTypeValues | std::views::drop(1) | std::ranges::to<std::set>();
+        EXPECT_EQ(everyItem, (std::set<EItemType>{EItemType::Feather, EItemType::Fur, EItemType::Claw})) << "지금 아이템";
+        EXPECT_EQ(types, everyItem)
             << "60번이면 세 종류가 다 나온다(하나라도 빠질 확률 3 x (2/3)^60, 약 10^-10)";
     }
 }

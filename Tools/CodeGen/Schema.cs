@@ -35,7 +35,7 @@ public sealed record GroupDef(string? Name, string? Doc, (long Min, long Max)? R
 
 public sealed record EnumDef(
     string Name, string? CsName, bool CsConsts, TypeInfo Type, bool CppGlobalUsing, string? Doc,
-    List<(long Value, string Where)> Reserved, List<GroupDef> Groups, string Where)
+    List<(long Value, string Where)> Reserved, List<GroupDef> Groups, string Where, bool CppValues = false)
 {
     public IEnumerable<ValueDef> Values => Groups.SelectMany(group => group.Values);
 }
@@ -230,7 +230,7 @@ public static class SchemaLoader
 
     private static EnumDef LoadEnum(Ctx ctx, YamlMappingNode map)
     {
-        ctx.Keys(map, "name", "cs", "csConsts", "type", "cppGlobalUsing", "doc", "reserved", "groups", "values");
+        ctx.Keys(map, "name", "cs", "csConsts", "type", "cppGlobalUsing", "cppValues", "doc", "reserved", "groups", "values");
         var name = ctx.Str(ctx.Req(map, "name"));
         var where = ctx.At(map);
         var type = ctx.Type(ctx.Req(map, "type"));
@@ -281,7 +281,7 @@ public static class SchemaLoader
         }
 
         return new EnumDef(name, csName, ctx.OptBool(map, "csConsts", false), type, ctx.OptBool(map, "cppGlobalUsing", false),
-            ctx.OptStr(map, "doc"), reserved, groups, where);
+            ctx.OptStr(map, "doc"), reserved, groups, where, ctx.OptBool(map, "cppValues", false));
     }
 
     // 구조체·패킷 하나. 모양만 보고(키·형식), 타입 이름 풀기와 값 검사는 WireModel 이 한다.

@@ -1,0 +1,24 @@
+# expect: ok
+# expect-output: Gen/EnumCppValues.h contains #include <array>
+# expect-output: Gen/EnumCppValues.h contains inline constexpr std::array kEAValues{EA::None, EA::A, EA::B};
+# expect-output: Gen/EnumCppValues.h not-contains kEBValues
+# expect-output: Gen/EnumCppValues.cs not-contains Values
+# cppValues: true 인 열거형만 C++ 값 목록(k<이름>Values, 선언 순서)을 낸다. 손으로 쓴 목록은 값을 더해도 빌드·테스트가 모른다.
+enums:
+  - name: EA
+    cs: EA
+    type: uint8
+    cppValues: true
+    values:
+      - name: None
+        value: 0
+      - name: A
+        value: 1
+      - name: B
+        value: 2
+  - name: EB
+    cs: EB
+    type: uint8
+    values:
+      - name: X
+        value: 1

@@ -2,6 +2,7 @@
 // 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 namespace Common
@@ -25,6 +26,9 @@ namespace Common
         Fur = 2,
         Claw = 3,
     };
+
+    // EItemType 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.
+    inline constexpr std::array kEItemTypeValues{EItemType::None, EItemType::Feather, EItemType::Fur, EItemType::Claw};
 }
 
 // `Common::` 없이 바로 쓰기 위한 전역 노출. enum class 라 열거자는 여전히 타입 이름으로 한정한다.

@@ -12,8 +12,9 @@ namespace
     // 한 점에 겹치지 않게 비켜 놓는다: 클라이언트에서 둘 다 보이고 따로 주울 수 있게.
     constexpr float kItemOffset = 0.8f;
 
-    // drop_pick random 의 풀. 함정: Shared/Schema/item.yml 에 아이템을 더하면 여기에도 더한다(생성 enum 에 값 목록이 없다).
-    constexpr std::array kRandomItems{EItemType::Feather, EItemType::Fur, EItemType::Claw};
+    // drop_pick random 의 풀 = None 밖 전부(item.yml 에 아이템을 더하면 저절로 들어간다).
+    static_assert(Common::kEItemTypeValues.front() == EItemType::None, "None 은 첫 값 하나뿐이어야 뒤를 풀로 쓴다");
+    constexpr auto kRandomItems = std::span(Common::kEItemTypeValues).subspan<1>();
 }
 
 std::vector<Common::UnitId> LootSpawner::Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now)
