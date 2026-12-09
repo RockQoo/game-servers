@@ -2643,6 +2643,28 @@ namespace
         EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 100);
     }
 
+    // 결과 앞의 HP 통지(할당이 있다)가 던져도 그 요청의 결과 패킷은 나간다: 보조 통지 실패가 결과 누락이 되지 않게.
+    TEST_F(ZoneFlowShopTest, ThrowingHealNotifyStillSendsTheResult)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+        _zone->SetFanoutObserverForTest([](const std::vector<Core::SessionId>&, const PacketId packetId, const std::vector<byte>&) {
+            if (packetId == PacketId::Z2CHpNotify)
+            {
+                throw std::bad_alloc();
+            }
+        });
+
+        ::testing::internal::CaptureStdout();
+        const auto used = Use(potion);
+        (void)::testing::internal::GetCapturedStdout();
+
+        EXPECT_EQ(used.errorCode, 0) << "결과 패킷이 나갔다";
+        EXPECT_EQ(used.templateId, 4);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100);
+    }
+
     // 판정 뒤 보내기 실패(TaskSendFailed)도 찬 HP 를 알린다. 링크에 나가는 순서는 ZoneFlowWireTest 가 본다(이 받침은 팬아웃을 내놓은 시점에 적는다).
     TEST_F(ZoneFlowShopTest, SendFailureAfterDrinkingStillTellsTheHeal)
     {

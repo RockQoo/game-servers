@@ -31,15 +31,30 @@ void PlayerBag::HandleItemUse(const PlayerContext& context, const Common::C2ZIte
     // MP 는 결과 앞에 닿지만 HP 는 둘레 묶음이라 결과 뒤에 닿을 수 있다(CombatComponent::NotifyHp).
     // 재현: ZoneFlowShopTest.TaskWriteFailureReturnsThePotionButKeepsTheHeal
     unitOfWork.OnFinished([&zone, &player, &used, &healed, &healItem, packet](const int32_t errorCode) {
-        if (healed && healItem != nullptr)
+        // 통지가 던져도(할당) 결과는 보낸다: 보조 통지 실패가 요청 결과 누락이 되지 않게.
+        // 재현: ZoneFlowShopTest.ThrowingHealNotifyStillSendsTheResult
+        try
         {
-            if (healItem->hp > 0)
+            if (healed && healItem != nullptr)
             {
-                CombatComponent::NotifyHp(zone, player, healed->hp);
+                if (healItem->hp > 0)
+                {
+                    CombatComponent::NotifyHp(zone, player, healed->hp);
+                }
+                if (healItem->mp > 0)
+                {
+                    CombatComponent::SendMp(zone, player, healed->mp);
+                }
             }
-            if (healItem->mp > 0)
+        }
+        catch (...)
+        {
+            try
             {
-                CombatComponent::SendMp(zone, player, healed->mp);
+                LOG.Error(ELogCategory::Zone, "물약으로 찬 HP·MP 통지 예외 -- 결과는 그대로 보낸다").KV("PlayerId", player.GetPlayerId());
+            }
+            catch (...)
+            {
             }
         }
         const Common::Z2CItemUseResult result{
