@@ -502,6 +502,18 @@ namespace
         EXPECT_FALSE(handler.HasLink());
     }
 
+    // 개발 봇의 무작위 경로가 고르는 범위(입장 존만이 아니라 모든 존).
+    TEST(BotGameDataTest, WorldBoxCoversEveryZone)
+    {
+        const auto data = BotTest::MakeData();
+        const auto world = data.WorldBox();
+        EXPECT_EQ(world.minX, 0.0f);
+        EXPECT_EQ(world.maxX, 400.0f);
+        EXPECT_EQ(world.minY, 0.0f);
+        EXPECT_EQ(world.maxY, 200.0f);
+        EXPECT_TRUE(world.Contains(Common::Position{300.0f, 100.0f}));
+    }
+
     // 접속 콜백이 Finish 와 겹쳐 늦게 오면(연결 시작이 Stop 앞에서 이미 성공을 봤다) 아무도 그 접속을 닫지 않는다.
     TEST(BotAgentTest, AConnectionThatOpensAfterFinishIsClosedAtOnce)
     {

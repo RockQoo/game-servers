@@ -428,7 +428,7 @@ void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
     _lastPickup.reset();
     if (_setup.waypoints.empty() && _setup.randomPoints > 0)
     {
-        PickRandomWaypoints(zoneId);
+        PickRandomWaypoints();
     }
     // 새 존은 내 좌표와 봇 상태를 모른다(상태는 없음으로 시작한다): 바로 다시 알린다.
     Send(Common::C2ZMove{.move = _self});
@@ -438,16 +438,17 @@ void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
     }
 }
 
-void BotAgent::PickRandomWaypoints(const Common::ZoneId zoneId)
+// 들어간 존(입장 존 = 마을)에는 몬스터가 없어 그 안만 돌면 사냥하지 않는다: 월드 전체에서 고른다(존 이동·경계 전투도 지난다).
+void BotAgent::PickRandomWaypoints()
 {
-    const auto* zone = _data.FindZone(zoneId);
-    if (zone == nullptr)
+    const auto world = _data.WorldBox();
+    if (world.maxX - world.minX <= kRandomPathMargin * 2 || world.maxY - world.minY <= kRandomPathMargin * 2)
     {
         return;
     }
     std::mt19937 random{static_cast<uint32_t>(std::hash<std::string>{}(_setup.playerName))};
-    std::uniform_real_distribution<float> xs(zone->minX + kRandomPathMargin, zone->maxX - kRandomPathMargin);
-    std::uniform_real_distribution<float> ys(zone->minY + kRandomPathMargin, zone->maxY - kRandomPathMargin);
+    std::uniform_real_distribution<float> xs(world.minX + kRandomPathMargin, world.maxX - kRandomPathMargin);
+    std::uniform_real_distribution<float> ys(world.minY + kRandomPathMargin, world.maxY - kRandomPathMargin);
     for (size_t i = 0; i < _setup.randomPoints; ++i)
     {
         _setup.waypoints.push_back(Common::Position{xs(random), ys(random)});

@@ -54,6 +54,8 @@ public:
                                            std::string_view monsters, std::string_view levels);
 
     [[nodiscard]] const ZoneBox* FindZone(Common::ZoneId zoneId) const;
+    // 모든 존을 감싼 네모(zoneId 0). 존이 없으면 빈 네모.
+    [[nodiscard]] ZoneBox WorldBox() const;
     [[nodiscard]] const ClassInfo* FindClass(Common::ECharacterClass characterClass) const;
     [[nodiscard]] const SkillInfo* FindSkill(Common::SkillId skillId) const;
 

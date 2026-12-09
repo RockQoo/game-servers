@@ -6,6 +6,7 @@ using StressBot;
 // 계정은 실행마다 새 접두사라 끝에 찍는 골드·아이템 합을 DB 합계와 그대로 비교한다. 움직이는 봇이 이동 확인을 --stall 초 넘게 못 받으면 STALL(그때 서버 덤프).
 //
 //   --idle=N    앞 N개는 로그인 뒤 ping 만 -- 조용한 봇이 끊기지 않는지 본다(서버는 13초 무패킷이면 끊는다)
+//   --home-zone=N  wander 에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다(들어가자마자 그 존으로 걸어간다). 0(기본) = 지금 존
 //   --no-ping   ping 을 안 보낸다. --idle 과 같이 쓰면 무패킷 시간 초과 끊김을 본다(끊김이 생기므로 "실패"로 끝난다)
 // 306 이면 0.5초 뒤 같은 연결로 다시 로그인한다(Net/LoginRetry.cs, 상한 10번·10초, 집계 loginRetries, 넘거나 다른 오류면 끊김 이유 "login error N"). 그래서 같은 --prefix 로 겹쳐 돌리면 뒤 실행이 앞 실행 봇을 밀어낸다(앞 실행은 drop).
 //
@@ -33,6 +34,12 @@ try
 catch (InvalidDataException ex)
 {
     Console.Error.WriteLine($"[stress] 데이터 테이블 오류: {ex.Message}");
+    return 1;
+}
+
+if (options.HomeZone != 0 && !GameClient.Net.ZoneLayout.IsValid(options.HomeZone))
+{
+    Console.Error.WriteLine($"[stress] --home-zone={options.HomeZone} 은 zones.csv 에 없다");
     return 1;
 }
 
@@ -212,7 +219,7 @@ namespace StressBot
         string Server, int Bots, int Duration, string Prefix, string Password, double RampPerSecond,
         double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir, string Skills,
         int IdleBots, bool Ping, string Mode, (float X, float Y) GatherAt, double HandoffEvery, int LoginConcurrency,
-        double WarmupSeconds, double PrepareTimeoutSeconds)
+        double WarmupSeconds, double PrepareTimeoutSeconds, uint HomeZone)
     {
         public static Options Parse(string[] args)
         {
@@ -241,7 +248,9 @@ namespace StressBot
                 double.Parse(Value("handoff-every", "5")),
                 int.Parse(Value("login-concurrency", "4")),
                 double.Parse(Value("warmup", "0"), System.Globalization.CultureInfo.InvariantCulture),
-                double.Parse(Value("prepare-timeout", "60"), System.Globalization.CultureInfo.InvariantCulture));
+                double.Parse(Value("prepare-timeout", "60"), System.Globalization.CultureInfo.InvariantCulture),
+                // 0 = 지금 있는 존 안에서 돌아다닌다. 입장 존(마을)에는 몬스터가 없어 사냥 부하는 사냥터 번호를 준다(예: 5 학살 숲).
+                uint.Parse(Value("home-zone", "0")));
         }
 
         private static string ParseMode(string mode) => mode is "wander" or "gather" or "handoff" or "login"

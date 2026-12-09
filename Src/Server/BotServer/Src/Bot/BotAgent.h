@@ -100,7 +100,7 @@ private:
     void OnAttackRejected(const Common::Z2CAttackRejected& rejected);
     void Act(Clock::time_point now);
     void StepToward(const Common::Position& goal, float stopAt, Clock::time_point now);
-    void PickRandomWaypoints(Common::ZoneId zoneId);
+    void PickRandomWaypoints();
 
     template <typename TPacket>
     void Send(const TPacket& packet);

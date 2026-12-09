@@ -106,6 +106,23 @@ const BotGameData::ZoneBox* BotGameData::FindZone(const Common::ZoneId zoneId) c
     return found == _zones.end() ? nullptr : &*found;
 }
 
+BotGameData::ZoneBox BotGameData::WorldBox() const
+{
+    if (_zones.empty())
+    {
+        return {};
+    }
+    ZoneBox world{.minX = _zones.front().minX, .minY = _zones.front().minY, .maxX = _zones.front().maxX, .maxY = _zones.front().maxY};
+    for (const auto& zone : _zones)
+    {
+        world.minX = std::min(world.minX, zone.minX);
+        world.minY = std::min(world.minY, zone.minY);
+        world.maxX = std::max(world.maxX, zone.maxX);
+        world.maxY = std::max(world.maxY, zone.maxY);
+    }
+    return world;
+}
+
 const BotGameData::ClassInfo* BotGameData::FindClass(const Common::ECharacterClass characterClass) const
 {
     const auto found = _classes.find(static_cast<uint8_t>(characterClass));

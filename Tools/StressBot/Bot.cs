@@ -671,7 +671,7 @@ public sealed class Bot(int index, string name, Options options)
 
     private void PickWanderTarget()
     {
-        // 대부분은 지금 존 안에서, 가끔은 월드 아무 곳(존 이동·핸드오프가 일어난다).
+        // 대부분은 지금 존(--home-zone 이면 그 존) 안에서, 가끔은 월드 아무 곳(존 이동·핸드오프가 일어난다).
         if (random_.NextDouble() < options.CrossZoneChance)
         {
             targetX_ = (float)(random_.NextDouble() * ZoneLayout.WorldMaxX);
@@ -679,7 +679,7 @@ public sealed class Bot(int index, string name, Options options)
         }
         else
         {
-            var zone = ZoneLayout.IsValid(zoneId_) ? zoneId_ : ZoneLayout.ZoneIdOf(x_, y_);
+            var zone = options.HomeZone != 0 ? options.HomeZone : ZoneLayout.IsValid(zoneId_) ? zoneId_ : ZoneLayout.ZoneIdOf(x_, y_);
             targetX_ = ZoneLayout.MinXOf(zone) + 5 + (float)(random_.NextDouble() * (ZoneLayout.ZoneSize - 10));
             targetY_ = ZoneLayout.MinYOf(zone) + 5 + (float)(random_.NextDouble() * (ZoneLayout.ZoneSize - 10));
         }
