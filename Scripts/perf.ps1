@@ -23,7 +23,8 @@
 #   summary.txt    조건, 측정 구간 시작·끝, 봇 종료 코드, 구간 안 줄·표본 수와 프로세스별 자원, 실패, 봇 끝 줄들
 # memory 는 .perf/<시각>/memory.csv 에 봇 수·프로세스별 Private MB(측정 구간 안에서 봇이 살아 있을 때 잰 마지막 표본 -- resources.csv 의 BotAlive)를 모은다.
 #
-# 측정 구간(12-07 4차 리뷰 C1-02): 봇은 준비(접속 램프·새 계정·모이는 곳까지 걷기, login 은 계정 만들기)가 끝나면 "[stress] measure-start <시각>",
+# 측정 구간(12-07 4차 리뷰 C1-02): 봇은 준비(접속 램프·새 계정·모이는 곳까지 걷기, wander --home-zone=N 은 존 N 입장 통지까지 -- 그 전에는 --cross 를 쓰지 않는다,
+# login 은 계정 만들기, 걷는 시간도 --prepare-timeout 60초 안)가 끝나면 "[stress] measure-start <시각>",
 # -Duration 초 뒤 "[stress] measure-end <시각>"을 찍는다(-Duration 은 준비 뒤의 측정 시간, -Warmup 초는 준비 끝과 측정 시작 사이). 요약에는 그 구간
 # 안의 [Perf] 회차(줄 시각 - PerfMs >= 시작, 줄 시각 <= 끝 -- 회차 전체가 구간 안)와 자원 표본(From >= 시작, To <= 끝)만 쓴다. idle 은 스크립트가
 # 자원을 재기 시작한 때부터 -Duration 초. 봇이 표시를 남기지 않고 끝나면(준비 실패·빠른 실패) 구간 없음으로 적고, 한 모드가 실패해도 다음 모드를 돈다.
