@@ -714,8 +714,8 @@ namespace
         const auto middle = AddPlayer(2, 100.0f, 100.0f);
         Tick();
 
-        _zone.NotifyNear(edge->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, edge->GetUnitId(), Common::SkillId{}, 5, 95});
-        _zone.NotifyNear(middle->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, middle->GetUnitId(), Common::SkillId{}, 5, 95});
+        _zone.NotifyAttack(Common::Z2CAttackNotify{UnitId{9}, edge->GetUnitId(), Common::SkillId{}, 5, 95}, false);
+        _zone.NotifyAttack(Common::Z2CAttackNotify{UnitId{9}, middle->GetUnitId(), Common::SkillId{}, 5, 95}, false);
 
         const auto chunks = _zone.BuildGhostSync(1234);
         ASSERT_EQ(chunks.size(), 1u);
@@ -726,6 +726,9 @@ namespace
         EXPECT_EQ(chunk.units.front().unit.unitId, edge->GetUnitId());
         ASSERT_EQ(chunk.events.size(), 1u);
         EXPECT_EQ(chunk.events.front().subject, edge->GetUnitId());
+        Common::Z2CAttackNotify carried{};
+        ASSERT_TRUE(Common::FromBytes(carried, chunk.events.front().payload));
+        EXPECT_EQ(carried.zoneId, Common::ZoneId{1}) << "고스트로 넘기는 공격 통지도 판정한 존 번호를 싣는다";
         EXPECT_TRUE(_zone.BuildGhostSync(0).front().events.empty()) << "보낸 통지는 비운다";
     }
 

@@ -123,11 +123,19 @@ public:
                       "고스트 목록(Common::GhostNotifies, ZoneLinkPackets.h)에 없는 통지다 -- 받는 존이 버린다");
     }
 
+    // 공격 통지는 이 둘로 보내면 zoneId 가 0 으로 나가 받는 쪽이 내 HP 를 늘 버린다. 재현: GhostSendTest.SyncCarriesOnlyTheBandAndItsNotifies
+    template <typename TPacket>
+    static constexpr void AssertNotAttackNotify()
+    {
+        static_assert(!std::is_same_v<TPacket, Common::Z2CAttackNotify>, "공격 통지는 NotifyAttack 으로 보낸다(zoneId 를 채운다)");
+    }
+
     // 경계 띠에 있으면 옆 존의 고스트 둘레에도 같은 범위로 간다.
     template <typename TPacket>
     void NotifyNear(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        AssertNotAttackNotify<TPacket>();
         auto bytes = Common::ToBytes(packet);
         QueueGhostEvent<TPacket>(unitId, false, bytes);
         FanoutTo(SessionsNear(unitId), TPacket::kPacketId, std::move(bytes));
@@ -138,6 +146,7 @@ public:
     void NotifyVisible(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        AssertNotAttackNotify<TPacket>();
         auto bytes = Common::ToBytes(packet);
         QueueGhostEvent<TPacket>(unitId, true, bytes);
         FanoutTo(SessionsVisible(unitId), TPacket::kPacketId, std::move(bytes));
