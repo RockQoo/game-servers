@@ -31,6 +31,10 @@ public partial class Hud : CanvasLayer
     private PanelContainer toast_ = null!;
     private Tween? toastTween_;
     private Minimap minimap_ = null!;
+    private PanelContainer botPanel_ = null!;
+    private Label botTitle_ = null!;
+    private readonly List<(BotState State, Label Row)> botRows_ = [];
+    private (string Title, BotState State)? shownBot_;
     private int received_;
     private int sent_;
 
@@ -49,6 +53,7 @@ public partial class Hud : CanvasLayer
         BuildChat(root);
         BuildToast(root);
         BuildHelp(root);
+        BuildBotPanel(root);
         BuildInventory(root);
     }
 
@@ -224,7 +229,51 @@ public partial class Hud : CanvasLayer
     private static void BuildHelp(Control root)
     {
         var panel = UiKit.Panel(root, Control.LayoutPreset.BottomRight, new Vector2(-16, -16), Vector2.Zero);
-        UiKit.Label(panel, "WASD 이동  ·  1~4 기술  ·  P PvP  ·  Enter 채팅  ·  I 가방  ·  M 우편  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자  ·  F4 전투 표시", 13, UiKit.Muted);
+        var box = UiKit.VBox(panel, 2);
+        UiKit.Label(box, "WASD 이동  ·  1~4 기술  ·  P PvP  ·  Enter 채팅  ·  I 가방  ·  M 우편  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자  ·  F4 전투 표시", 13, UiKit.Muted);
+        UiKit.Label(box, "F5 오프라인 경로에 지금 위치 추가(Shift+F5 지우기)  ·  F6 오프라인 시작(봇에게 맡기고 나가기)  ·  F7 봇 패널  ·  클릭 봇 고르기", 13, UiKit.Muted);
+    }
+
+    // 봇 행동 트리의 맨 위 가지를 우선순위 순서로 세로로 늘어놓고 지금 가지에 불을 켠다. 서버는 상태 하나만 보낸다(BotDisplay).
+    private void BuildBotPanel(Control root)
+    {
+        botPanel_ = UiKit.Panel(root, Control.LayoutPreset.TopRight, new Vector2(-16, 312), new Vector2(236, 0));
+        botPanel_.Visible = false;
+        var box = UiKit.VBox(botPanel_, 3);
+        UiKit.Label(box, "봇 행동 트리", 13, UiKit.Muted);
+        botTitle_ = UiKit.Label(box, "-", 16, UiKit.Accent);
+        box.AddChild(new HSeparator());
+        foreach (var (state, name, _) in BotDisplay.Branches(BotState.None))
+        {
+            botRows_.Add((state, UiKit.Label(box, name, 15, UiKit.Muted)));
+        }
+    }
+
+    /// <summary>title 이 null 이면 숨긴다. 바뀔 때만 글을 다시 쓴다.</summary>
+    public void SetBotPanel(string? title, BotState state)
+    {
+        if (title is null)
+        {
+            botPanel_.Visible = false;
+            shownBot_ = null;
+            return;
+        }
+
+        botPanel_.Visible = true;
+        if (shownBot_ == (title, state))
+        {
+            return;
+        }
+
+        shownBot_ = (title, state);
+        botTitle_.Text = title;
+        var order = 1;
+        foreach (var (branch, row) in botRows_)
+        {
+            var lit = branch == state;
+            row.Text = $"{(lit ? "▶" : "  ")} {order++}. {BotDisplay.StateName(branch)}";
+            UiKit.SetColor(row, lit ? UiKit.Accent : UiKit.Muted);
+        }
     }
 
     private void AddLine(string text, Color color)

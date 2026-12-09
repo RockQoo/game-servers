@@ -158,6 +158,9 @@ public partial class WorldScreen : Node, IPacketScreen
         world.AddChild(skillEffects_);
         actors_ = new Node3D();
         world.AddChild(actors_);
+        pathMarkers_ = new Node3D();
+        world.AddChild(pathMarkers_);
+        botPanelOn_ = main_.Options.BotPanel;
         camera_ = new Camera3D { Fov = 55 };
         world.AddChild(camera_);
 
@@ -309,6 +312,22 @@ public partial class WorldScreen : Node, IPacketScreen
                 if (Packets.TryReadTaskResult(packet.Body, out var errorCode, out var requestPacketId, out var tasks))
                 {
                     OnTaskResult(errorCode, requestPacketId, tasks);
+                }
+
+                break;
+
+            case PacketId.Z2CBotStateNotify:
+                if (Packets.Z2CBotStateNotify.TryRead(packet.Body, out var botState))
+                {
+                    OnBotStateNotify(botState);
+                }
+
+                break;
+
+            case PacketId.W2COfflineStart:
+                if (Packets.W2COfflineStart.TryRead(packet.Body, out var offlineStart))
+                {
+                    OnOfflineStartResult(offlineStart.ErrorCode);
                 }
 
                 break;
@@ -469,6 +488,8 @@ public partial class WorldScreen : Node, IPacketScreen
         other.Y = unit.Position.Y;
         other.View.MoveTo(ToWorld(unit.Position.X, unit.Position.Y));
         other.SetLevel(unit.Level);   // 몬스터는 0 = 표시 안 함
+        other.SetBot(unit.BotKind, unit.BotState);
+        NoteBotSeen(unit.UnitId, unit.BotKind);
         other.SetHp(unit.Hp, unit.MaxHp);
 
         var unitZone = ZoneLayout.ZoneIdOf(unit.Position.X, unit.Position.Y);
@@ -1203,6 +1224,7 @@ public partial class WorldScreen : Node, IPacketScreen
         RefreshReflectLabel();
 
         TryPickupNearby(now);
+        UpdateBotPanel();
 
         if (unconfirmed_.Count > 0 && now >= unconfirmedUntil_)
         {
@@ -1237,6 +1259,11 @@ public partial class WorldScreen : Node, IPacketScreen
             {
                 Zoom = Mathf.Clamp(Zoom + 0.15f, MinZoom, MaxZoom);
             }
+        }
+
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
+        {
+            SelectBotAt(click.Position);
         }
 
         if (@event is not InputEventKey { Pressed: true, Echo: false } key || UiKit.Typing(GetViewport()))
@@ -1287,6 +1314,26 @@ public partial class WorldScreen : Node, IPacketScreen
                     ? "전투 표시를 켰습니다. 주황·하늘 원 = 기본 공격(근거리·원거리) 사거리, 흰 선 = 화면 위치, 초록 = 서버가 판정한 위치, 빨강 X = 거절."
                     : "전투 표시를 껐습니다.");
                 break;
+            case Key.F5:
+                if (key.ShiftPressed)
+                {
+                    ClearWaypoints();
+                }
+                else
+                {
+                    AddWaypointHere();
+                }
+
+                break;
+            case Key.F6:
+                StartOffline();
+                break;
+            case Key.F7:
+                botPanelOn_ = !botPanelOn_;
+                hud_.AddSystemLine(botPanelOn_
+                    ? "봇 패널을 켰습니다. 고른 봇(클릭), 없으면 가장 가까운 봇의 행동 트리 가지를 보여 줍니다."
+                    : "봇 패널을 껐습니다.");
+                break;
             case Key.P:
                 pvp_ = !pvp_;
                 hud_.AddSystemLine(pvp_ ? "PvP를 켰습니다. 1·2가 가장 가까운 플레이어도 때립니다(경계 너머 포함). (P로 끄기)" : "PvP를 껐습니다. 몬스터만 때립니다.");
@@ -1318,7 +1365,11 @@ public partial class WorldScreen : Node, IPacketScreen
             return;   // 쓰러진 동안은 서버도 이동을 받지 않는다
         }
 
-        if (tour_)
+        if (OfflineDemoDirection() is { } demo)
+        {
+            direction = demo;
+        }
+        else if (tour_)
         {
             // 룻 바로 위에 서면 멈춰서 줍기 결과를 기다린다.
             if (NearestLoot() is { } loot)
@@ -1418,7 +1469,7 @@ public partial class WorldScreen : Node, IPacketScreen
         $"bag={string.Join(",", bag_.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"))} " +
         $"pickupRejected={string.Join(",", pickupRejected_.Select(pair => $"{pair.Key}:{pair.Value}"))} " +
         $"skillNotifies={skillNotifies_} myCastsCanceled={myCastsCanceled_} othersAttacks={othersAttacks_} warned={warnedAttacks_} " +
-        $"leadMs={(warnedAttacks_ > 0 ? leadSumMs_ / warnedAttacks_ : 0):F0}";
+        $"leadMs={(warnedAttacks_ > 0 ? leadSumMs_ / warnedAttacks_ : 0):F0} {BotSummary()}";
 
     // 요약 줄의 이름이라 바꾸지 않는다(CLAUDE.md 클라이언트 자동 확인의 rejected=이유:수).
     private static string RejectName(byte reason) => reason switch
@@ -1591,6 +1642,9 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         public CharacterView View { get; } = view;
         public UnitKind Kind { get; } = kind;
+        public string Name { get; } = name;
+        public BotKind BotKind { get; private set; }
+        public BotState BotState { get; private set; }
         public float X { get; set; }
         public float Y { get; set; }
         public int Hp { get; private set; }
@@ -1604,10 +1658,24 @@ public partial class WorldScreen : Node, IPacketScreen
 
         public void SetLevel(byte level) => levelTag_ = LevelTag(level);
 
+        /// <summary>머리 위 이름표 위 줄에 "[오프라인] 사냥 중"을 단다. 바뀌면 이름표를 다시 쓴다.</summary>
+        public void SetBot(BotKind kind, BotState state)
+        {
+            if ((kind, state) == (BotKind, BotState))
+            {
+                return;
+            }
+
+            (BotKind, BotState) = (kind, state);
+            SetHp(Hp, MaxHp);
+        }
+
         public void SetHp(int hp, int maxHp)
         {
             (Hp, MaxHp) = (hp, maxHp);
-            View.DisplayName = hp > 0 ? $"{zoneTag_}{name}{levelTag_}  HP {hp}/{maxHp}" : $"{zoneTag_}{name}{levelTag_}  (쓰러짐)";
+            var botLine = BotDisplay.HeadLine(BotKind, BotState);
+            var top = botLine.Length > 0 ? $"{botLine}\n" : string.Empty;
+            View.DisplayName = hp > 0 ? $"{top}{zoneTag_}{Name}{levelTag_}  HP {hp}/{maxHp}" : $"{top}{zoneTag_}{Name}{levelTag_}  (쓰러짐)";
             View.SetFade(hp > 0 ? 1f : 0.35f);
             View.SetHp(hp, maxHp);
         }

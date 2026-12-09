@@ -18,7 +18,8 @@ public readonly record struct LoginInfo(long PlayerId, string Name, CharacterCla
 public sealed record ClientOptions(
     string Server, string Name, string Password, bool AutoLogin, bool Tour,
     string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
-    string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight", bool Reflect = false)
+    string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight", bool Reflect = false,
+    bool OfflineDemo = false, bool BotPanel = false)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -41,7 +42,9 @@ public sealed record ClientOptions(
             args.Contains("--fight"),      // 순회하지 않고 제자리(--goto)에서 사거리 안의 가장 가까운 대상을 자동으로 때린다(경계 전투 확인용)
             args.Contains("--pvp"),        // PvP(P)를 켠 채 시작
             Value("class", "knight"),      // 새 이름일 때 자동 로그인이 고를 직업(knight | mage). ask = 직업 선택 화면에서 멈춘다(스크린샷용)
-            args.Contains("--reflect"));   // 반사 처치(키 4)를 쓸 수 있을 때마다 몬스터가 가까우면 저절로 켠다(사냥터 확인용, Docs/farming.html)
+            args.Contains("--reflect"),    // 반사 처치(키 4)를 쓸 수 있을 때마다 몬스터가 가까우면 저절로 켠다(사냥터 확인용, Docs/farming.html)
+            args.Contains("--offline-demo"),   // 입장하면 경로 지점 4개를 걸어가며 찍고 오프라인 모드를 시작한다(Scripts/demo-offline.ps1, Docs/offline-mode.html)
+            args.Contains("--bot-panel"));     // 봇 행동 트리 패널(F7)을 켠 채 시작
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).
@@ -146,6 +149,9 @@ public partial class Main : Node
         Link = null;
         pingTimer_ = null;
     }
+
+    /// <summary>오프라인 모드로 넘긴 뒤 로그인 화면이 다시 자동 로그인하면 봇이 밀려난다.</summary>
+    public void StopAutoLogin() => Options = Options with { AutoLogin = false };
 
     public void ShowLogin(string message)
     {

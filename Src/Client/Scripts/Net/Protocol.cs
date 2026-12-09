@@ -469,6 +469,12 @@ public static class ErrorText
         (int)ErrorCode.LoginInProgress => "앞선 로그인을 처리하는 중입니다",
         (int)ErrorCode.LoginPreviousSessionClosing => "같은 계정의 앞선 접속이 아직 나가는 중입니다. 잠시 뒤 다시 시도하세요",
         ClassRequired => "새 캐릭터입니다. 직업을 고르세요",
+        (int)ErrorCode.LoginOfflineTokenInvalid => "오프라인 봇 토큰이 틀렸거나 시간이 지났습니다",
+        (int)ErrorCode.OfflineNotInZone => "존에 들어간 뒤에 오프라인 모드를 켤 수 있습니다",
+        (int)ErrorCode.OfflineBotServerDown => "봇 서버가 붙어 있지 않습니다",
+        (int)ErrorCode.OfflineInvalidPath => "경로가 틀렸습니다(1~32개, 월드 안 좌표)",
+        (int)ErrorCode.OfflineInvalidSkill => "공격 기술이 틀렸습니다",
+        (int)ErrorCode.OfflineAlreadyBot => "이미 봇이 조종하는 접속입니다",
         _ => $"알 수 없는 오류({code})",
     };
 }

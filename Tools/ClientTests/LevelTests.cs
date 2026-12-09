@@ -70,14 +70,14 @@ public sealed class LevelTests
         Assert.IsEmpty(mails);
     }
 
-    // 몬스터 레벨은 0.
+    // 몬스터 레벨은 0. 레벨 뒤에 봇 종류·상태(사람·몬스터는 0).
     [TestMethod]
-    public void UnitAppearIs27BytesWithTheLevelLast()
+    public void UnitAppearIs29BytesWithTheLevelThenTheBotKindAndState()
     {
         var body = Bytes((ushort)2,
-            7L, (byte)1, (byte)2, 1.5f, 2.5f, 40, 60, (byte)0,
-            9L, (byte)0, (byte)2, -3f, 4f, 90, 90, (byte)6);
-        Assert.HasCount(2 + (27 * 2), body);
+            7L, (byte)1, (byte)2, 1.5f, 2.5f, 40, 60, (byte)0, (byte)0, (byte)0,
+            9L, (byte)0, (byte)2, -3f, 4f, 90, 90, (byte)6, (byte)1, (byte)4);
+        Assert.HasCount(2 + (29 * 2), body);
         Assert.IsTrue(Packets.TryReadUnitAppear(body, out var units));
         Assert.HasCount(2, units);
         Assert.AreEqual((byte)0, units[0].Level);
@@ -85,6 +85,9 @@ public sealed class LevelTests
         Assert.AreEqual((byte)2, units[1].Variant);
         Assert.AreEqual(90, units[1].MaxHp);
         Assert.AreEqual((byte)6, units[1].Level);
+        Assert.AreEqual(BotKind.None, units[0].BotKind);
+        Assert.AreEqual(BotKind.Offline, units[1].BotKind);
+        Assert.AreEqual(BotState.Hunting, units[1].BotState);
 
         Assert.IsFalse(Packets.TryReadUnitAppear(body.AsSpan(0, body.Length - 1), out _), "모자란 바이트");
     }
