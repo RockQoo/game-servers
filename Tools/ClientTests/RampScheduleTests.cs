@@ -51,4 +51,30 @@ public sealed class RampScheduleTests
         var inTenSeconds = launched.Count(at => at < TimeSpan.FromSeconds(10));
         Assert.IsTrue(inTenSeconds is >= 499 and <= 501, $"10초에 {inTenSeconds}명");
     }
+
+    [TestMethod]
+    public void StalledLoopLaunchesOnlyABoundedBurstWhenItWakes()
+    {
+        // 1초째에 루프가 5초 멈췄다(스레드 풀 밀림·GC·디버거). 깨어난 순간 밀린 봇 250명을 한꺼번에 띄우면 로그인이 몰린다.
+        var stalled = false;
+        var launched = Launch(50, 600, (now, due) =>
+        {
+            if (!stalled && due > TimeSpan.FromSeconds(1))
+            {
+                stalled = true;
+                return TimeSpan.FromSeconds(6);
+            }
+
+            return WakeOnTimerTick(due);
+        });
+
+        var burst = launched.Count(at => at == TimeSpan.FromSeconds(6));
+        // 깨어난 봇(제 차례였다) + MaxLag 만큼 뒤처진 봇들 + 예정 시각이 바로 지금인 봇.
+        var limit = (int)Math.Ceiling(RampSchedule.MaxLag.TotalSeconds * 50) + 2;
+        Assert.IsTrue(burst <= limit, $"깨어난 순간 {burst}명(상한 {limit})");
+
+        // 그 뒤로는 다시 초당 50명이다.
+        var nextSecond = launched.Count(at => at > TimeSpan.FromSeconds(6) && at <= TimeSpan.FromSeconds(7));
+        Assert.IsTrue(nextSecond is >= 49 and <= 51, $"깨어난 뒤 1초에 {nextSecond}명");
+    }
 }
