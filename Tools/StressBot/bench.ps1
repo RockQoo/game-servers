@@ -38,8 +38,20 @@ if (-not (Test-Path $dataDir)) { $dataDir = Join-Path $Root 'Data' }
 $logDir = Join-Path $bin 'logs'
 $serverNames = 'GatewayServer', 'WorldServer', 'ZoneServer'
 
-if (Get-Process $serverNames -ErrorAction SilentlyContinue) {
-    throw '서버가 이미 떠 있다. 벤치는 서버를 새로 띄워야 이 실행만의 값이 나온다(Scripts\stop-servers.ps1).'
+# 시작 전 검사만 이름 기준이다: 포트를 모든 worktree 가 같이 쓰고 start-servers.ps1 도 이름으로 거절하므로, 다른 worktree 서버가
+# 떠 있으면 이 -Root 서버가 뜨지 못하고 봇이 그 서버에 붙는다. 자원 수집·끄기는 이 -Root 실행 파일만 본다.
+$allNames = @('BotServer') + $serverNames
+$binFull = [IO.Path]::GetFullPath((Resolve-Path $bin).ProviderPath).TrimEnd('\') + '\'
+function Test-InBin($process) {
+    [bool]($process.Path -and [IO.Path]::GetFullPath($process.Path).StartsWith($binFull, [StringComparison]::OrdinalIgnoreCase))
+}
+function Format-ServerList($processes) {
+    ($processes | ForEach-Object { "$($_.Name) pid $($_.Id) $(if ($_.Path) { $_.Path } else { '(경로를 못 읽음)' })" }) -join '; '
+}
+
+$running = @(Get-Process -Name $allNames -ErrorAction SilentlyContinue)
+if ($running) {
+    throw "서버가 이미 떠 있다($(Format-ServerList $running)). 벤치는 서버를 새로 띄워야 이 실행만의 값이 나온다(Scripts\stop-servers.ps1)."
 }
 
 # 로그는 이어 쓰므로 시작 위치를 기억해 두고 이번 실행 몫만 읽는다.
@@ -49,7 +61,9 @@ foreach ($name in 'world_server.log', 'gateway_server.log') {
     $logOffsets[$name] = if (Test-Path $path) { (Get-Item $path).Length } else { 0 }
 }
 
+$global:LASTEXITCODE = 0
 & (Join-Path $Root 'Scripts\start-servers.ps1') | Out-Null
+if ($LASTEXITCODE) { throw "start-servers.ps1 실패(종료 코드 $LASTEXITCODE)" }
 Start-Sleep -Seconds 3
 
 $botLog = Join-Path ([IO.Path]::GetTempPath()) ("bench-{0}-{1}.log" -f $Label, (Get-Date -Format 'HHmmss'))
@@ -57,7 +71,7 @@ $botLog = Join-Path ([IO.Path]::GetTempPath()) ("bench-{0}-{1}.log" -f $Label, (
 & dotnet run -c Release --project (Join-Path $Root 'Tools\StressBot') -- "--bots=$Bots" "--duration=$Duration" "--data=$dataDir" @BotArgs *> $botLog
 
 # 봇이 끝난 직후. 모든 실행이 같은 시점에 잰다.
-$servers = foreach ($process in Get-Process $serverNames) {
+$servers = foreach ($process in Get-Process $serverNames -ErrorAction SilentlyContinue | Where-Object { Test-InBin $_ }) {
     [ordered]@{
         name   = $process.Name
         cpuSec = [math]::Round($process.CPU, 1)
@@ -67,10 +81,8 @@ $servers = foreach ($process in Get-Process $serverNames) {
 }
 
 # 이 -Root 의 실행 파일만 내린다: 이름으로 내리면 다른 worktree 에서 띄운 서버까지 내린다. 받는 쪽부터(stop-servers.ps1 과 같은 순서).
-$binFull = (Resolve-Path $bin).Path.TrimEnd('\') + '\'
 foreach ($name in @('BotServer', 'GatewayServer', 'ZoneServer', 'WorldServer')) {
-    Get-Process -Name $name -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith($binFull, [StringComparison]::OrdinalIgnoreCase) } |
+    Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { Test-InBin $_ } |
         ForEach-Object { Stop-Process -Id $_.Id -Force }
 }
 
