@@ -30,11 +30,24 @@ IF COL_LENGTH('dbo.items', 'delete_ut') IS NULL
       ADD delete_ut BIGINT NOT NULL CONSTRAINT df_items_delete_ut DEFAULT 0;
 GO
 
--- "그 사람의 가방 전부"가 로그인마다 도는 조회다.
+-- 마이그레이션: 예전 ix_items_player(player_id 만)는 지운 묶음마다 키 조회를 한 뒤 버린다. delete_ut 가 키에 없으면 지우고 아래에서 다시 만든다.
+IF EXISTS (SELECT 1 FROM sys.indexes
+            WHERE name = 'ix_items_player' AND object_id = OBJECT_ID('dbo.items'))
+   AND NOT EXISTS (SELECT 1
+                     FROM sys.indexes i
+                     JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+                     JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+                    WHERE i.name = 'ix_items_player' AND i.object_id = OBJECT_ID('dbo.items')
+                      AND c.name = 'delete_ut' AND ic.key_ordinal > 0)
+DROP INDEX ix_items_player ON dbo.items;
+GO
+
+-- "그 사람의 가방 전부"가 로그인마다 도는 조회다(usp_players_load ③, delete_ut = 0).
+-- delete_ut 를 키에 함께 넣어 지운 묶음을 인덱스 단계에서 거른다(mails.sql 의 ix_mails_player 와 같다).
 IF OBJECT_ID('dbo.items', 'U') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM sys.indexes
                     WHERE name = 'ix_items_player' AND object_id = OBJECT_ID('dbo.items'))
-CREATE NONCLUSTERED INDEX ix_items_player ON dbo.items (player_id);
+CREATE NONCLUSTERED INDEX ix_items_player ON dbo.items (player_id, delete_ut);
 GO
 
 -- -----------------------------------------------------------------------------
