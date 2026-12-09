@@ -40,6 +40,10 @@ public:
         int32_t maxHp{};
         float moveSpeed{};
         Common::SkillId basicSkill{};
+        // skills 열 전부(첫 칸이 basicSkill). Zone 은 이 밖의 기술을 UnknownSkill 로 거절한다.
+        std::vector<Common::SkillId> skills;
+
+        [[nodiscard]] bool HasSkill(const Common::SkillId skill) const { return std::ranges::contains(skills, skill); }
     };
 
     // dataDir 의 zones·classes·skills·monsters·levels.csv. 틀리면 파일:줄과 함께 던진다.

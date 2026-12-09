@@ -35,6 +35,7 @@ WorldConfig LoadConfig(const std::string& path)
     config.botPort = file.GetPort("ports.bot", config.botPort);
     config.offlineTicketTtl = std::chrono::milliseconds{
         file.GetInt64("offline.ticket_ttl_ms", config.offlineTicketTtl.count(), 1000, 600'000)};
+    config.dataDir = file.GetString("data.dir", config.dataDir);
     config.bindAddress = file.GetString("ports.bind_address", config.bindAddress);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
 

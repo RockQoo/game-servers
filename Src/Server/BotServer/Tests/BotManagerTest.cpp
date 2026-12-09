@@ -386,6 +386,50 @@ namespace
         EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting);
     }
 
+    // 받은 기술이 그 직업에 없으면 Zone 이 공격마다 거절한다. 봇은 직업의 기본 기술로 바꿔 쓴다.
+    TEST_F(BotManagerTest, OfflineBotWithASkillOutsideItsClassUsesTheBasicSkill)
+    {
+        OpenWorldLink();
+        auto start = OfflineStart(42);
+        start.attackSkill = Common::SkillId{99};
+        BotTest::Deliver(_worldLinkHandler, _worldLink, start);
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        Common::Z2CUnitAppear appear{};
+        appear.units.push_back(Common::UnitAppearInfo{.unitId = Common::UnitId{901}, .kind = Common::EUnitKind::Monster, .variant = 1,
+                                                      .position = {102.0f, 100.0f}, .hp = 40, .maxHp = 40});
+        BotTest::Deliver(*_connects[0], session, appear);
+        (void)_tap.Take(session);
+        Tick();
+        const auto attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
+        ASSERT_EQ(attacks.size(), 1u);
+        EXPECT_EQ(attacks[0].skill, Common::SkillId{1}) << "기사의 기본 기술";
+    }
+
+    // 서버가 그 대상을 모르거나 이미 죽었다고 거절하면, 같은 대상 앞에 서서 거절만 받지 않고 다른 일을 한다.
+    TEST_F(BotManagerTest, MonsterWhoseAttackIsRefusedAsGoneIsNotTargetedAgain)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        Common::Z2CUnitAppear appear{};
+        appear.units.push_back(Common::UnitAppearInfo{.unitId = Common::UnitId{901}, .kind = Common::EUnitKind::Monster, .variant = 1,
+                                                      .position = {102.0f, 100.0f}, .hp = 40, .maxHp = 40});
+        BotTest::Deliver(*_connects[0], session, appear);
+        Tick();
+        ASSERT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Hunting);
+
+        BotTest::Deliver(*_connects[0], session, Common::Z2CAttackRejected{.target = Common::UnitId{901}, .skill = Common::SkillId{1},
+                                                                           .reason = Common::EAttackReject::NoTarget});
+        (void)_tap.Take(session);
+        Tick(700ms);
+        EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Moving);
+        EXPECT_TRUE(BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session)).empty());
+    }
+
     // 가방이 차 줍기가 거절된 룻을 계속 노리면, 룻이 사라질 때까지(30초) 사냥하지 않고 서 있는다.
     TEST_F(BotManagerTest, LootWhosePickupWasRefusedIsNotTargetedAgain)
     {
@@ -409,6 +453,26 @@ namespace
         Tick(600ms);
         EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Hunting) << "거절된 룻은 건너뛰고 사냥한다";
         EXPECT_TRUE(BotTest::SentOf<Common::C2ZPickup>(_tap.Take(session)).empty());
+    }
+
+    // World 가 두 번째 링크를 닫아도, 그 닫힘이 살아 있는 첫 링크를 잊게 하면 BotServer 는 1초마다 다시 붙었다 닫히기를 되풀이한다.
+    TEST(W2BHandlerTest, ASecondLinkDoesNotReplaceTheLiveOneAndIsClosed)
+    {
+        TestSupport::SessionTap tap;
+        W2BHandler handler;
+        const auto first = tap.Make();
+        const auto second = tap.Make();
+        handler.OnSessionOpened(first);
+        handler.OnSessionOpened(second);
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*second)) << "링크는 하나만";
+        handler.OnClosed(second, {});
+
+        EXPECT_TRUE(handler.HasLink());
+        const auto taken = handler.Take();
+        EXPECT_EQ(taken.link, first);
+        EXPECT_EQ(taken.generation, 1u) << "새 링크가 아니므로 이름을 다시 알리지 않는다";
+        handler.OnClosed(first, {});
+        EXPECT_FALSE(handler.HasLink());
     }
 
     // 접속 콜백이 Finish 와 겹쳐 늦게 오면(연결 시작이 Stop 앞에서 이미 성공을 봤다) 아무도 그 접속을 닫지 않는다.

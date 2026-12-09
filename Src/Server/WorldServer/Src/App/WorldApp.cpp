@@ -21,6 +21,7 @@ WorldApp::WorldApp(WorldConfig config)
     , _keepAlive(_config.keepAlive)
     , _dbPool(_config.dbConnectionString)
     , _botRegistry(_config.offlineTicketTtl)
+    , _classSkills(ClassSkills::Load(_config.dataDir))
 {
 }
 
@@ -50,7 +51,7 @@ void WorldApp::InitProducers()
 
     ids.main = basicProducer->AddProcessor(
         std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, login, _config.channelCapacity, _keepAlive,
-                                         _botRegistry));
+                                         _botRegistry, _classSkills));
 
     auto* const dbProducer = producerHolder.GetProducer(Core::EProducerType::Db);
     ids.db = dbProducer->AddProcessor(std::make_unique<DbProcessor>(_dbPool, _config.dbMaxAttempts));

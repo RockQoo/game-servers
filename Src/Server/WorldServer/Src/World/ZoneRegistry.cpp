@@ -38,6 +38,14 @@ std::optional<Common::ZoneId> ZoneRegistry::FindZoneContaining(const float x, co
     return it->first.zoneId;
 }
 
+bool ZoneRegistry::ContainsAll(const std::span<const Common::Position> points) const
+{
+    return std::ranges::all_of(points, [this](const Common::Position& point)
+    {
+        return std::isfinite(point.x) && std::isfinite(point.y) && FindZoneContaining(point.x, point.y).has_value();
+    });
+}
+
 std::optional<Common::ChannelId> ZoneRegistry::PickChannel(const Common::ZoneId zoneId,
                                                            const Common::ChannelId preferred,
                                                            const int32_t capacity) const

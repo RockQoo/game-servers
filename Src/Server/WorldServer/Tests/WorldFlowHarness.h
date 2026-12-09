@@ -5,6 +5,7 @@
 #include <future>
 
 #include "Bot/BotRegistry.h"
+#include "Bot/ClassSkills.h"
 #include "Db/PasswordHash.h"
 #include "Handler/B2WHandler.h"
 #include "Handler/G2WHandler.h"
@@ -294,7 +295,7 @@ namespace WorldFlow
             auto login = std::make_unique<LoginProcessor>(_playerManager, *_keepAlive, _botRegistry, Login());
             auto& loginRef = *login;
             auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity, *_keepAlive,
-                                                          _botRegistry);
+                                                          _botRegistry, _classSkills);
             auto fakeDb = std::make_unique<FakeDbProcessor>(static_cast<size_t>(kDbLaneCount));
             _fakeDb = fakeDb.get();
 
@@ -724,6 +725,7 @@ namespace WorldFlow
 
         // 레인보다 오래 산다. 토큰 유효 시간은 제품 기본값(30초).
         BotRegistry _botRegistry{std::chrono::milliseconds{30000}};
+        ClassSkills _classSkills = ClassSkills::Parse("id,key,skills\n1,knight,1|2|3|7\n2,mage,4|5|6|7\n");
 
         Core::Session::SPtr _gateway;
         Core::Session::SPtr _zone1;

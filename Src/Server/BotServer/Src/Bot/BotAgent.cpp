@@ -267,6 +267,13 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
         }
         break;
 
+    case PacketId::Z2CAttackRejected:
+        if (Common::Z2CAttackRejected rejected{}; Common::FromBytes(rejected, frame.payload))
+        {
+            OnAttackRejected(rejected);
+        }
+        break;
+
     case PacketId::Z2CRespawnNotify:
         if (Common::Z2CRespawnNotify respawn{}; Common::FromBytes(respawn, frame.payload))
         {
@@ -336,20 +343,72 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
     _speed = info != nullptr ? info->moveSpeed * _config.brain.speedRatio : 10.0f;
     _maxHp = info != nullptr ? _data.MaxHpAt(info->maxHp, result.level.level) : 1;
     _hp = _maxHp;
-    if (_setup.kind == EKind::Dev && info != nullptr)
+    // 직업 밖 기술은 Zone 이 공격마다 거절한다(World 도 시작 때 거르지만 데이터가 갈린 채 떠 있을 수 있다).
+    // 재현: BotManagerTest.OfflineBotWithASkillOutsideItsClassUsesTheBasicSkill
+    if (info != nullptr)
     {
-        _setup.attackSkill = info->basicSkill;
+        _basicSkill = info->basicSkill;
+        if (_setup.kind == EKind::Dev || !info->HasSkill(_setup.attackSkill))
+        {
+            UseSkill(info->basicSkill);
+        }
+        else
+        {
+            UseSkill(_setup.attackSkill);
+        }
     }
-    if (const auto* skill = _data.FindSkill(_setup.attackSkill))
+    else
     {
-        _attackRange = skill->range;
-        // 서버 쿨다운보다 조금 늦게: 같은 때 보내면 지연 차이로 Cooldown 거절이 난다.
-        _attackCooldown = skill->cooldown + std::chrono::milliseconds{100};
+        UseSkill(_setup.attackSkill);
     }
     _phase = EPhase::InGame;
     _nextPingAt = now + std::chrono::milliseconds{Common::kZonePingIntervalMs};
     LOG.Info(ELogCategory::General, "봇 로그인").KV("Kind", KindName(_setup.kind)).KV("Name", _setup.playerName)
         .KV("PlayerId", result.playerId).KV("Class", static_cast<int32_t>(result.characterClass));
+}
+
+void BotAgent::UseSkill(const Common::SkillId skillId)
+{
+    _setup.attackSkill = skillId;
+    if (const auto* skill = _data.FindSkill(skillId))
+    {
+        _attackRange = skill->range;
+        // 서버 쿨다운보다 조금 늦게: 같은 때 보내면 지연 차이로 Cooldown 거절이 난다.
+        _attackCooldown = skill->cooldown + std::chrono::milliseconds{100};
+    }
+}
+
+// 거절을 무시하면 봇은 같은 대상에게 같은 기술을 쿨다운마다 보내며 그 자리에 서 있다(Zone 의 몬스터 표와 봇이 본 표가 갈렸을 때).
+// 재현: BotManagerTest.MonsterWhoseAttackIsRefusedAsGoneIsNotTargetedAgain
+void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
+{
+    switch (rejected.reason)
+    {
+    case Common::EAttackReject::UnknownSkill:
+        if (_basicSkill.IsValid() && _setup.attackSkill != _basicSkill)
+        {
+            UseSkill(_basicSkill);
+        }
+        break;
+    case Common::EAttackReject::NoTarget:
+        // 서버에 없는 대상이다. 사라짐 통지를 놓쳤으므로 봇이 본 표에서도 지운다.
+        _units.erase(rejected.target.Value());
+        break;
+    case Common::EAttackReject::TargetDead:
+        // 되살아나면 부활 통지가 HP 를 다시 채운다.
+        if (const auto found = _units.find(rejected.target.Value()); found != _units.end())
+        {
+            found->second.hp = 0;
+        }
+        break;
+    case Common::EAttackReject::AttackerDead:
+        // 서버 쪽에서는 이미 쓰러졌다. 부활 통지가 HP 를 돌려줄 때까지 죽음 상태로 기다린다.
+        _hp = 0;
+        break;
+    default:
+        // 사거리·쿨다운·시전 중은 걷기와 다음 쿨다운이 풀어 준다.
+        break;
+    }
 }
 
 void BotAgent::OnEnterZone(const Common::ZoneId zoneId)

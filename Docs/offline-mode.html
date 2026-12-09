@@ -163,7 +163,7 @@
     <text x="570" y="196" font-size="10.5" text-anchor="middle" class="m">봇 접속(사람과 같은 패킷)</text>
     <path class="ln" d="M450,280 L180,285"/>
   </svg>
-  <p class="note">서버끼리 include 하지 않는다: BotServer는 ZoneServer의 데이터 표 코드(<code>GameData</code>)를 쓰지 않고, 클라이언트·부하 봇처럼 같은 <code>Shared/Data/*.csv</code>를 <code>Core::CsvFile</code>로 직접 읽어 필요한 열(존 칸, 직업 HP·속도·첫 기술, 기술 사거리·쿨다운, 표적 몬스터)만 꺼낸다.</p>
+  <p class="note">서버끼리 include 하지 않는다: BotServer는 ZoneServer의 데이터 표 코드(<code>GameData</code>)를 쓰지 않고, 클라이언트·부하 봇처럼 같은 <code>Shared/Data/*.csv</code>를 <code>Core::CsvFile</code>로 직접 읽어 필요한 열(존 칸, 직업 HP·속도·기술 목록, 기술 사거리·쿨다운, 표적 몬스터)만 꺼낸다.</p>
 </section>
 
 <!-- ③ 흐름 -->
@@ -342,7 +342,7 @@ void BotAgent::OnPacket(..., const Core::PacketHeader&amp; header, const std::sp
   <details>
     <summary>정한 것과 남은 한계</summary>
     <ul>
-      <li>게임 데이터: ZoneServer 의 <code>GameData</code> 는 Zone 헤더를 물어 BotServer 가 include 하면 서버끼리 include 가 된다. 그래서 csv 를 직접 읽는다. 오프라인 봇의 공격 기술은 유저 클라이언트가 고른 1번 키 기술을 시작 패킷에 실어 보내고, 개발 봇은 직업의 첫 기술을 쓴다.</li>
+      <li>게임 데이터: ZoneServer 의 <code>GameData</code> 는 Zone 헤더를 물어 BotServer 가 include 하면 서버끼리 include 가 된다. 그래서 csv 를 직접 읽는다. 오프라인 봇의 공격 기술은 유저 클라이언트가 고른 1번 키 기술을 시작 패킷에 실어 보내고, 개발 봇은 직업의 첫 기술을 쓴다. World 는 classes.csv 의 skills 열만 읽어(<code>ClassSkills</code>) 그 직업의 기술이 아니면 703 으로 거절한다. 봇은 직업 밖 기술을 받으면 기본 기술로 바꾸고, <code>Z2CAttackRejected</code> 를 받으면 같은 대상·기술로 서 있지 않는다(모르는 기술 → 기본 기술, 대상 없음 → 본 표에서 지움, 대상 죽음 → HP 0 으로 보고 부활 통지를 기다림, 공격자 죽음 → 죽음 상태로 기다림).</li>
       <li>최대 HP: 봇은 서버와 같은 셈(직업 HP 에 levels.csv 의 hp_pct 를 곱한 값)으로 최대 HP 를 잡는다. 그래서 레벨이 높은 캐릭터도 실제 최대 HP 의 30% 밑에서 쉰다.</li>
       <li>줍기: 가방이 차서 줍기가 거절된 룻은 기억해 두고 다시 노리지 않는다. 그 룻 앞에서 사라질 때까지(30초) 서 있지 않고 사냥을 이어 간다.</li>
       <li>쉬기: 서버에 자연 회복이 없어 쉬어도 HP 는 차지 않는다. 쉬기는 싸움을 멈추는 시간이고, 끝나면 20초 동안은 다시 쉬지 않는다. 물약이 생기면 쉬기 가지에서 마신다.</li>
@@ -367,10 +367,10 @@ void BotAgent::OnPacket(..., const Core::PacketHeader&amp; header, const std::sp
   <details>
     <summary>시험 목록</summary>
     <ul>
-      <li>WorldTests <code>WorldOfflineTest</code> 14개: 존 밖·BotServer 없음·틀린 경로/기술·퇴장 중 거절, 쓰지 않은 토큰이 있으면 다시 시작 거절(705), 보내기 전에 링크가 닫혔으면 701 이고 토큰을 남기지 않음, 유저가 봇보다 먼저 들어오면 토큰을 지움, 토큰은 BotServer 링크로만, 유저가 나간 뒤 봇이 Offline 으로 입장, 1회용, 틀린 토큰·다른 사람·만료 거절, 306 재시도, 유저 재로그인이 봇을 밀어냄, 링크가 끊기면 토큰을 버림. <code>WorldOfflineLongNameTest</code> 1개: 봇 링크 이름 상한보다 긴 이름은 로그인하지 못함. <code>BotRegistryTokenTest</code> 1개: 32비트 씨앗 하나가 의사 난수 수열 전체를 정한다는 시연.</li>
+      <li>WorldTests <code>WorldOfflineTest</code> 16개: 존 밖·BotServer 없음·틀린 경로/기술·직업 밖 기술·퇴장 중 거절, 사람 로그인 뒤에 줄 선 봇 로그인이 사람을 끊지 않음, 쓰지 않은 토큰이 있으면 다시 시작 거절(705), 보내기 전에 링크가 닫혔으면 701 이고 토큰을 남기지 않음, 유저가 봇보다 먼저 들어오면 토큰을 지움, 토큰은 BotServer 링크로만, 유저가 나간 뒤 봇이 Offline 으로 입장, 1회용, 틀린 토큰·다른 사람·만료 거절, 306 재시도, 유저 재로그인이 봇을 밀어냄, 링크가 끊기면 토큰을 버림. <code>WorldOfflineLongNameTest</code> 1개: 봇 링크 이름 상한보다 긴 이름은 로그인하지 못함. <code>BotRegistryTokenTest</code> 1개: 32비트 씨앗 하나가 의사 난수 수열 전체를 정한다는 시연.</li>
       <li>WorldTests <code>WorldDevBotTest</code> 6개: 알린 값을 보인 접속만 Dev, 알린 이름으로 로그인한 사람은 Dev 아님, 틀린 값·다른 이름의 값은 Dev 아님, 링크가 끊기면 이름을 잊음, 살아 있는 링크가 있으면 새 연결을 닫고 앞 링크를 지킴, 앞 링크가 끊긴 뒤에는 다음 연결이 링크가 되고 옛 링크의 늦은 알림은 버림.</li>
       <li>ZoneTests 6개: 사람이 보낸 상태는 버림, 상태는 바뀔 때만 시야에 감, 나중에 온 사람의 출현 정보에 상태가 실림, 고스트로 보이는 봇의 상태 알림이 옆 존 사람에게 감, 정의 밖 상태 알림은 버리고 셈, 고스트 조각에 봇 종류·상태·상태 알림이 실림.</li>
-      <li>BotServerTests 29개: 가지 순서·쉬기 쿨다운·사거리와 쿨다운·줍기·경로 순회, 개발 봇 계정 이름 규칙·이름을 알린 뒤 접속·307 다시 보내기·동시 로그인 상한·접속 간격·끊기면 다시 붙기, 로그인 앞에 확인 값 보내기·남의 계정(301)이면 다시 안 붙음·Gateway 가 꺼져 있어도 열린 적 없는 봇 정리·World 링크가 다시 열리면 접속 간격을 다시 기다림·끝낸 뒤 열린 접속은 바로 닫음, 레벨에 맞춘 최대 HP 로 쉬기·거절된 룻 건너뛰기, 오프라인 봇 토큰 로그인·306 재시도·다시 안 붙음·거절이면 그만둠·상한·같은 사람 재시작은 자리 하나, 상태는 바뀔 때만·존을 옮기면 다시, 표적 몬스터 무시·죽으면 기다림.</li>
+      <li>BotServerTests 32개: 직업 밖 기술이면 기본 기술·대상 없음으로 거절된 몬스터는 다시 노리지 않음·두 번째 World 링크는 닫고 첫 링크를 지킴, 가지 순서·쉬기 쿨다운·사거리와 쿨다운·줍기·경로 순회, 개발 봇 계정 이름 규칙·이름을 알린 뒤 접속·307 다시 보내기·동시 로그인 상한·접속 간격·끊기면 다시 붙기, 로그인 앞에 확인 값 보내기·남의 계정(301)이면 다시 안 붙음·Gateway 가 꺼져 있어도 열린 적 없는 봇 정리·World 링크가 다시 열리면 접속 간격을 다시 기다림·끝낸 뒤 열린 접속은 바로 닫음, 레벨에 맞춘 최대 HP 로 쉬기·거절된 룻 건너뛰기, 오프라인 봇 토큰 로그인·306 재시도·다시 안 붙음·거절이면 그만둠·상한·같은 사람 재시작은 자리 하나, 상태는 바뀔 때만·존을 옮기면 다시, 표적 몬스터 무시·죽으면 기다림.</li>
       <li>ClientTests <code>BotDisplayTests</code> 5개: 머리 위 글, 패널 가지 순서·강조 하나, 패널 대상 고르기, 경로 찍기 상한, 시작 패킷 바이트.</li>
     </ul>
   </details>

@@ -13,6 +13,7 @@
 #include "Processor/DbProcessor.h"
 #include "Processor/WorldMsg.h"
 #include "Bot/BotRegistry.h"
+#include "Bot/ClassSkills.h"
 #include "World/KeepAlive.h"
 #include "World/PlayerManager.h"
 #include "World/ZoneRegistry.h"
@@ -28,7 +29,7 @@ class BasicProcessor final : public Core::MessageProcessor
 public:
     BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,
                    LoginProcessor& loginProcessor, const int32_t channelCapacity, const KeepAlivePolicy& keepAlive,
-                   BotRegistry& botRegistry);
+                   BotRegistry& botRegistry, const ClassSkills& classSkills);
 
     [[nodiscard]] std::string_view Name() const override { return "Basic"; }
     void RegistHandler() override;
@@ -156,6 +157,7 @@ private:
 
     LoginProcessor& _loginProcessor;
     BotRegistry& _botRegistry;
+    const ClassSkills& _classSkills;
 
     Core::PacketDispatcher<PacketId, Core::Session::SPtr> _zoneDispatcher;
 

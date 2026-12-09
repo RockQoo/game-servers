@@ -130,6 +130,18 @@ namespace
     }
 
     // 토큰을 쓰기 전에 다시 보내면 BotServer 에 시작이 또 가지 않는다(한 사람이 BotServer 자리를 채우지 못하게).
+    // 서버 봇의 공격 기술을 클라이언트가 정한다: 그 직업에 없는 기술이면 Zone 이 공격마다 거절해 봇이 몬스터 앞에 멈춘다.
+    TEST_F(WorldOfflineTest, StartIsRefusedForASkillOutsideTheClass)
+    {
+        BotLinkOpens();
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "offline_skill"));
+        (void)TakeGateway();
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}}, Common::SkillId{4})), EErrorCode::OfflineInvalidSkill) << "마법사 기술";
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}}, Common::SkillId{99})), EErrorCode::OfflineInvalidSkill) << "없는 기술";
+        EXPECT_TRUE(TakeBotStarts().empty());
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}}, Common::SkillId{2})), EErrorCode::Success) << "기사의 두 번째 기술";
+    }
+
     TEST_F(WorldOfflineTest, SecondStartWhileTheTokenIsUnusedIsRefused)
     {
         Common::W2BOfflineStart start{};
@@ -321,6 +333,34 @@ namespace
         const auto results = LoginResults(take.relays, kBot);
         ASSERT_EQ(results.size(), 1u);
         EXPECT_EQ(results[0].errorCode, EErrorCode::LoginOfflineTokenInvalid);
+    }
+
+    // 유저의 적재와 봇의 적재가 같은 playerId DB 레인에 유저가 먼저 줄 섰다. 유저가 인증을 마치며 토큰을 지운 뒤
+    // 봇의 적재가 끝나면, 봇은 같은 계정 규칙(앞 접속 끊기)보다 토큰을 먼저 보고 유저를 건드리지 않고 끝나야 한다.
+    TEST_F(WorldOfflineTest, BotLoadQueuedBehindTheUsersLoginDoesNotCutTheUser)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+        ASSERT_NO_FATAL_FAILURE(UserLeaves());
+        ClientConnects(kBotRetry);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kBotRetry, kPlayer, "offline_user"));
+        size_t userLoad = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", userLoad));
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, start.token));
+        size_t botLoad = 0;
+        ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", botLoad));
+        ASSERT_NE(userLoad, botLoad) << "봇도 적재 전 검사를 지나 적재를 요청했다";
+        (void)TakeGatewayAll();
+
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(userLoad, LoadResult()));
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(botLoad, LoadResult()));
+        const auto take = TakeGatewayAll();
+        EXPECT_TRUE(take.disconnects.empty()) << "먼저 들어온 유저에게 끊기 지시가 가지 않는다";
+        const auto results = LoginResults(take.relays, kBot);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginOfflineTokenInvalid);
+        EXPECT_NE(_playerManager->Get(kPlayer), nullptr);
     }
 
     TEST_F(WorldOfflineTest, BotLinkClosingDropsPendingTickets)

@@ -22,13 +22,14 @@
 
 BasicProcessor::BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,
                                LoginProcessor& loginProcessor, const int32_t channelCapacity,
-                               const KeepAlivePolicy& keepAlive, BotRegistry& botRegistry)
+                               const KeepAlivePolicy& keepAlive, BotRegistry& botRegistry, const ClassSkills& classSkills)
     : _playerManager(playerManager)
     , _zoneRegistry(zoneRegistry)
     , _channelCapacity(channelCapacity)
     , _keepAlive(keepAlive)
     , _loginProcessor(loginProcessor)
     , _botRegistry(botRegistry)
+    , _classSkills(classSkills)
 {
 }
 
@@ -873,14 +874,12 @@ Common::EErrorCode BasicProcessor::CheckOfflineStart(const PlayerInfo* client, c
     {
         return EErrorCode::OfflineInvalidPath;
     }
-    for (const auto& point : packet.waypoints)
+    if (!_zoneRegistry->ContainsAll(packet.waypoints))
     {
-        if (!std::isfinite(point.x) || !std::isfinite(point.y) || !_zoneRegistry->FindZoneContaining(point.x, point.y))
-        {
-            return EErrorCode::OfflineInvalidPath;
-        }
+        return EErrorCode::OfflineInvalidPath;
     }
-    if (!packet.attackSkill.IsValid())
+    // 직업 밖 기술을 넘기면 봇이 Zone 에서 매번 거절당하며 사냥하지 못한다. 재현: WorldOfflineTest.StartIsRefusedForASkillOutsideTheClass
+    if (!packet.attackSkill.IsValid() || !_classSkills.Has(client->characterClass, packet.attackSkill))
     {
         return EErrorCode::OfflineInvalidSkill;
     }

@@ -77,6 +77,9 @@ struct WorldConfig
     // 오프라인 봇 일회용 토큰의 유효 시간(BotRegistry).
     std::chrono::milliseconds offlineTicketTtl{30000};
 
+    // 데이터 표 폴더. World 는 classes.csv 의 skills 열만 읽는다(ClassSkills).
+    std::string dataDir{"data"};
+
     // 개발 기본값이다. 실제 값은 환경 변수 GAME_SERVERS_DB_CONN 으로 덮는다(cfg 는 커밋되는 파일).
     // 드라이버 17 은 개발 머신에 깔린 것이다. 18 이면 환경 변수로 덮는다(18 은 기본이 암호화라 TrustServerCertificate 필수).
     std::string dbConnectionString{

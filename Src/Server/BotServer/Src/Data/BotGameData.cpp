@@ -31,18 +31,22 @@ namespace
         return zones;
     }
 
-    // "1|2|3|7" 의 첫 칸 = 기본 공격(classes.csv 머리말: 첫 칸이 1번 키).
-    [[nodiscard]] Common::SkillId FirstSkill(const Core::CsvFile::Row& row)
+    // "1|2|3|7". 첫 칸 = 기본 공격(classes.csv 머리말: 첫 칸이 1번 키).
+    [[nodiscard]] std::vector<Common::SkillId> Skills(const Core::CsvFile::Row& row)
     {
-        const auto text = row.Text("skills");
-        const auto first = text.substr(0, text.find('|'));
-        uint8_t value{};
-        const auto [ptr, error] = std::from_chars(first.data(), first.data() + first.size(), value);
-        if (error != std::errc{} || value == 0)
+        std::vector<Common::SkillId> skills;
+        for (const auto part : std::views::split(row.Text("skills"), '|'))
         {
-            throw std::runtime_error(std::format("{} 첫 기술이 숫자가 아니다", row.Where("skills")));
+            const std::string_view text(part.begin(), part.end());
+            uint8_t value{};
+            const auto [ptr, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+            if (error != std::errc{} || ptr != text.data() + text.size() || value == 0)
+            {
+                throw std::runtime_error(std::format("{} 기술 번호가 숫자가 아니다", row.Where("skills")));
+            }
+            skills.push_back(Common::SkillId{value});
         }
-        return Common::SkillId{value};
+        return skills;
     }
 }
 
@@ -70,8 +74,11 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
     data._zones = ReadZones(zones);
     for (const auto& row : classes.Rows())
     {
+        auto classSkills = Skills(row);
+        const auto basicSkill = classSkills.front();
         data._classes[static_cast<uint8_t>(row.Int("id", 1, 255))] =
-            ClassInfo{static_cast<int32_t>(row.Int("hp", 1, 1'000'000)), row.Float("move_speed", 1.0f, 1000.0f), FirstSkill(row)};
+            ClassInfo{static_cast<int32_t>(row.Int("hp", 1, 1'000'000)), row.Float("move_speed", 1.0f, 1000.0f), basicSkill,
+                      std::move(classSkills)};
     }
     for (const auto& row : skills.Rows())
     {

@@ -123,6 +123,18 @@ namespace
         EXPECT_EQ(found->Population(), 2) << "없는 키는 무시한다";
     }
 
+    TEST_F(ZoneRegistryTest, ContainsAllIsTrueOnlyWhenEveryPointIsInSomeZoneAndFinite)
+    {
+        Register(1, 1);
+        Register(2, 1);
+        const std::vector<Common::Position> inside{{10.0f, 10.0f}, {150.0f, 50.0f}};
+        const std::vector<Common::Position> oneOutside{{10.0f, 10.0f}, {50.0f, 150.0f}};
+        const std::vector<Common::Position> notFinite{{std::numeric_limits<float>::quiet_NaN(), 10.0f}};
+        EXPECT_TRUE(_registry.ContainsAll(inside));
+        EXPECT_FALSE(_registry.ContainsAll(oneOutside));
+        EXPECT_FALSE(_registry.ContainsAll(notFinite));
+    }
+
     TEST_F(ZoneRegistryTest, LocatesZoneByCoordinatesAndEntryIsLowestZone)
     {
         Register(2, 1);

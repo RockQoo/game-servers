@@ -81,6 +81,8 @@ private:
 
     // 같은 계정의 다른 접속이 남아 있으면 끊기를 지시하고(한 번만) 이 로그인은 LoginPreviousSessionClosing 으로 거절한다. 적재 전과 인증 확정 직전에 본다.
     [[nodiscard]] bool RefusePreviousConnection(const Core::SessionId clientSessionId, const Core::RUID playerId);
+    [[nodiscard]] bool RefuseOfflineLoginWithoutTicket(Core::SessionId clientSessionId, Core::RUID playerId,
+                                                       const std::optional<Common::BotToken>& offlineToken);
 
     void PostFailure(const Core::SessionId clientSessionId, const EErrorCode errorCode);
     void PostSuccess(const Core::RUID playerId);

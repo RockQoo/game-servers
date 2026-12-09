@@ -291,6 +291,10 @@ void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const s
 void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, const Core::RUID playerId,
                                        const std::optional<Common::BotToken>& offlineToken)
 {
+    if (RefuseOfflineLoginWithoutTicket(clientSessionId, playerId, offlineToken))
+    {
+        return;
+    }
     // 앞선 접속이 표에서 빠지기 전이면 받지 않는다: 그 접속의 마지막 변경이 아직 존 링크·World 레인 위에 있을 수 있어
     // 지금 읽으면 옛 상태를 캐시에 올린다. 퇴장 완료는 보통 왕복 한 번이라 클라이언트가 다시 보내면 된다.
     if (RefusePreviousConnection(clientSessionId, playerId))
@@ -304,6 +308,19 @@ void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, co
         this, &LoginProcessor::OnPlayerLoaded, clientSessionId, playerId, offlineToken);
 
     autoSpCommands.Add(Core::DbCommand{"dbo.usp_players_load", {playerId}});
+}
+
+// 오프라인 로그인은 같은 계정 규칙(앞 접속 끊기)보다 토큰을 먼저 본다: 유저가 먼저 들어와 토큰을 지웠으면 봇은 유저를 건드리지 않고 끝난다.
+// 인증 확정 앞은 playerId DB 레인이라 유저의 CancelTicket 과 순서가 정해진다. 재현: WorldOfflineTest.BotLoadQueuedBehindTheUsersLoginDoesNotCutTheUser
+bool LoginProcessor::RefuseOfflineLoginWithoutTicket(const Core::SessionId clientSessionId, const Core::RUID playerId,
+                                                     const std::optional<Common::BotToken>& offlineToken)
+{
+    if (!offlineToken || _botRegistry.PeekTicket(Common::PlayerId{playerId}, *offlineToken, _keepAlive.Now()))
+    {
+        return false;
+    }
+    PostFailure(clientSessionId, EErrorCode::LoginOfflineTokenInvalid);
+    return true;
 }
 
 void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const Core::RUID playerId,
@@ -329,7 +346,8 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
     // 인증 확정 직전에 한 번 더 본다: 동시 로그인은 둘 다 적재 전 검사를 지나지만, 여기는 playerId DB 레인이라 같은 계정끼리
     // 줄을 서고 색인(CompleteAuth)도 여기서만 걸어 뒤에 온 쪽이 앞 접속을 본다.
     // 재현: WorldFlowTest.SimultaneousLoginsOfTheSameAccountDoNotBothEnter
-    if (RefusePreviousConnection(clientSessionId, playerId))
+    if (RefuseOfflineLoginWithoutTicket(clientSessionId, playerId, offlineToken)
+        || RefusePreviousConnection(clientSessionId, playerId))
     {
         return;
     }

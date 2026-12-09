@@ -96,6 +96,8 @@ private:
     void OnFrame(const Frame& frame, Clock::time_point now);
     void OnLoginResult(const Common::W2CLogin& result, Clock::time_point now);
     void OnEnterZone(Common::ZoneId zoneId);
+    void UseSkill(Common::SkillId skillId);
+    void OnAttackRejected(const Common::Z2CAttackRejected& rejected);
     void Act(Clock::time_point now);
     void StepToward(const Common::Position& goal, float stopAt, Clock::time_point now);
     void PickRandomWaypoints(Common::ZoneId zoneId);
@@ -137,6 +139,8 @@ private:
     float _speed{0.0f};
     float _attackRange{1.0f};
     std::chrono::milliseconds _attackCooldown{1000};
+    // 직업의 기본 기술. 서버가 지금 기술을 모른다고 하면 이것으로 바꾼다.
+    Common::SkillId _basicSkill{};
 
     struct Unit
     {

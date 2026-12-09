@@ -103,7 +103,7 @@ public enum ErrorCode : int
     OfflineBotServerDown = 701,
     /// <summary>경로 지점이 없거나 상한보다 많거나 좌표가 유한하지 않거나 어느 존에도 없다</summary>
     OfflineInvalidPath = 702,
-    /// <summary>기술 번호가 0 이다</summary>
+    /// <summary>기술 번호가 0 이거나 그 직업의 기술이 아니다(classes.csv skills 열)</summary>
     OfflineInvalidSkill = 703,
     /// <summary>이 접속이 이미 서버 봇이다(봇이 다시 오프라인을 걸 수 없다)</summary>
     OfflineAlreadyBot = 704,

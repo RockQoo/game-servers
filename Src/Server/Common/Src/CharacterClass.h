@@ -5,7 +5,7 @@
 
 #include "Server/Common/Gen/Character.h"   // ECharacterClass(원본 Schema/character.yml)
 
-// 수치는 Shared/Data/classes.csv 에 있고 여기는 "어떤 직업이 있는가"만 정한다. World 는 csv 를 읽지 않아 이 목록으로 직업을 검사한다.
+// 수치는 Shared/Data/classes.csv 에 있고 여기는 "어떤 직업이 있는가"만 정한다. World 는 classes.csv 의 기술 열만 읽어 직업은 이 목록으로 검사한다.
 // 직업을 늘리면 아래를 전부 같이 고친다(빠진 곳마다 증상이 다르다):
 //   0) Shared/Schema/character.yml → Scripts/codegen.ps1
 //   1) 이 파일 kClassKeys·IsPlayableClass -- 빠지면 World 는 LoginInvalidInput, Zone 은 csv 의 새 줄을 거절

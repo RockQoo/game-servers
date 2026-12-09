@@ -69,6 +69,9 @@ public:
     // 채널과 상관없다(채널들의 사각형이 같다).
     [[nodiscard]] std::optional<Common::ZoneId> FindZoneContaining(const float x, const float y) const;
 
+    // 묶어 읽기: 지점마다 따로 잠그면 한 경로를 다른 시점의 등록부로 판정한다. 유한하지 않은 좌표는 거짓.
+    [[nodiscard]] bool ContainsAll(std::span<const Common::Position> points) const;
+
     // preferred 가 정원 미만이면 그대로(같이 다니던 사람들이 흩어지지 않게), 아니면 가장 한산한 채널.
     // 정원은 넘을 수 있는 기준이라 거절하지 않고, 두 레인이 마지막 자리를 같이 골라도 맞추려고 잠그지 않는다.
     [[nodiscard]] std::optional<Common::ChannelId> PickChannel(const Common::ZoneId zoneId,

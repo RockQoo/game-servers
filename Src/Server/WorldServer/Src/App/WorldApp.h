@@ -7,6 +7,7 @@
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Core/Src/Db/DbConnectionPool.h"
 #include "Bot/BotRegistry.h"
+#include "Bot/ClassSkills.h"
 #include "Handler/B2WHandler.h"
 #include "Handler/G2WHandler.h"
 #include "Handler/Z2WHandler.h"
@@ -47,6 +48,9 @@ private:
 
     // Basic·Login 이 빌려 쓰므로 레인보다 오래 산다.
     BotRegistry _botRegistry;
+
+    // Basic 이 빌려 쓴다(오프라인 시작 기술 검사). 기동 때 읽고 바꾸지 않는다.
+    ClassSkills _classSkills;
 
     G2WHandler _gatewayLinkHandler;
     B2WHandler _botLinkHandler;
