@@ -17,7 +17,7 @@ public sealed class RampScheduleTests
         var launched = new List<TimeSpan>();
         var now = TimeSpan.Zero;
         var run = RampSchedule.RunAsync(Enumerable.Range(0, bots), perSecond, () => now,
-                                        interval =>
+                                        (interval, _) =>
                                         {
                                             now = wake(now, now + interval);
                                             return Task.CompletedTask;
@@ -81,6 +81,20 @@ public sealed class RampScheduleTests
         // 그 뒤로는 다시 초당 50명이다.
         var nextSecond = launched.Count(at => at > TimeSpan.FromSeconds(6) && at <= TimeSpan.FromSeconds(7));
         Assert.IsTrue(nextSecond is >= 49 and <= 51, $"깨어난 뒤 1초에 {nextSecond}명");
+    }
+
+    [TestMethod]
+    public void CancelStopsTheWaitBetweenBots()
+    {
+        // 실제 Task.Delay 다. 가장 느린 --ramp(간격 100초)에서 첫 봇 뒤 Ctrl+C 가 남은 간격을 다 기다리지 않게.
+        using var stop = new CancellationTokenSource();
+        var launched = 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var run = RampSchedule.RunAsync(Enumerable.Range(0, 3), RampSchedule.MinRate, () => clock.Elapsed,
+                                        Task.Delay, _ => ++launched, stop.Token);
+        stop.CancelAfter(TimeSpan.FromMilliseconds(100));
+        Assert.IsTrue(run.Wait(TimeSpan.FromSeconds(5)), "취소 뒤 5초 안에 끝나지 않았다");
+        Assert.AreEqual(1, launched);
     }
 
     [TestMethod]

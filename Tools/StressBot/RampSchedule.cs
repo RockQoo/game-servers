@@ -44,7 +44,7 @@ public static class RampSchedule
     // 간격마다 Delay 하면 Windows 타이머 해상도(약 15.6ms)로 깨어나 --ramp=50 이 초당 약 32명이 된다.
     // 그래서 예정 시각까지 남은 시간만 기다리고, 늦었으면 바로 띄워 평균 속도를 맞춘다(NextDue).
     public static async Task RunAsync<T>(IEnumerable<T> items, double perSecond, Func<TimeSpan> clock,
-                                         Func<TimeSpan, Task> delay, Action<T> launch, CancellationToken token)
+                                         Func<TimeSpan, CancellationToken, Task> delay, Action<T> launch, CancellationToken token)
     {
         var due = TimeSpan.Zero;
         foreach (var item in items)
@@ -59,7 +59,14 @@ public static class RampSchedule
             due = NextDue(due, perSecond, now);
             if (due > now)
             {
-                await delay(due - now).ConfigureAwait(false);
+                try
+                {
+                    await delay(due - now, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
             }
         }
     }

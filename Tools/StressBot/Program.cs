@@ -86,7 +86,7 @@ var report = Task.Run(() => ReportLoop(bots, options, clock, stopActing.Token));
 var measure = Task.Run(() => MeasureLoop(bots, options, stopActing));
 
 var rampClock = Stopwatch.StartNew();
-await RampSchedule.RunAsync(bots, options.RampPerSecond, () => rampClock.Elapsed, interval => Task.Delay(interval),
+await RampSchedule.RunAsync(bots, options.RampPerSecond, () => rampClock.Elapsed, Task.Delay,
                             bot => tasks.Add(Task.Run(() => bot.RunAsync(stopActing.Token, stop.Token))), stopActing.Token).ConfigureAwait(false);
 
 await Task.WhenAll(tasks).ConfigureAwait(false);
