@@ -22,13 +22,18 @@ namespace
     constexpr int32_t kTimerLaneCount = 1;
 }
 
-void ConfigureZone(Zone& zone, const ZoneConfig& config, const std::span<const ZoneDef> worldZones)
+WorldOfAllZones WorldOfAllZones::From(const GameData& data) noexcept
+{
+    return WorldOfAllZones{WorldBoundsOf(data.GetAll<ZoneDef>())};
+}
+
+void ConfigureZone(Zone& zone, const ZoneConfig& config, const WorldOfAllZones& world)
 {
     zone.SetFarMoveTicks(config.farMoveTicks);
     zone.SetGhostEnabled(config.ghostRoute != ZoneConfig::EGhostRoute::Off);
     zone.SetKillLootGrant(config.killLootGrant);
     auto limits = config.limits;
-    limits.world = WorldBoundsOf(worldZones);
+    limits.world = world.Bounds();
     zone.SetLimits(limits);
     zone.Perf().SetEnabled(config.perfInterval > std::chrono::milliseconds::zero());
 }
@@ -78,6 +83,7 @@ void ZoneApp::InitProducers()
     _unitTickPool = std::make_unique<Core::WorkerPool>(_config.unitTickThreadCount);
     _unitTickPool->Start("UnitTick");
 
+    const auto world = WorldOfAllZones::From(GetGameData());
     _zones.reserve(zoneCount);
     for (size_t ordinal = 0; ordinal < zoneCount; ++ordinal)
     {
@@ -86,7 +92,7 @@ void ZoneApp::InitProducers()
         ZoneRuntime runtime{};
         runtime.worldLink = std::make_unique<Core::SessionHolder>();
         runtime.zone = std::make_shared<Zone>(def, *runtime.worldLink);
-        ConfigureZone(*runtime.zone, _config, GetGameData().GetAll<ZoneDef>());
+        ConfigureZone(*runtime.zone, _config, world);
         runtime.zone->SetUnitTickPool(_unitTickPool.get());
 
         // scaled 가 이 블록에서 사라져도 된다: 목록은 세우는 데만 쓰고 몬스터는 행 주소(전역 GameData)만 든다.

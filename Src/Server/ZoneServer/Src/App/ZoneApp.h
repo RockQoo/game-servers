@@ -18,9 +18,25 @@ namespace Core
 
 class TimerProcessor;
 
+class GameData;
+
+// 월드 경계는 zones.csv 전체에서만 만든다(생성자를 막았다): 이 프로세스가 맡은 존(config.zones)으로 만들면
+// 옆 프로세스 쪽 변까지 월드 끝이 되어 고스트 띠에서 빠진다.
+class WorldOfAllZones
+{
+public:
+    [[nodiscard]] static WorldOfAllZones From(const GameData& data) noexcept;
+
+    [[nodiscard]] const WorldBounds& Bounds() const noexcept { return _bounds; }
+
+private:
+    explicit WorldOfAllZones(const WorldBounds& bounds) noexcept : _bounds(bounds) {}
+
+    WorldBounds _bounds;
+};
+
 // ZoneApp 이 존마다 부르는 설정 걸기(테스트도 같은 함수를 부른다).
-// 함정: worldZones 는 zones.csv 전체여야 한다. 이 프로세스가 맡은 존(config.zones)만 넘기면 옆 프로세스 쪽 변까지 월드 끝이 되어 고스트 띠에서 빠진다.
-void ConfigureZone(Zone& zone, const ZoneConfig& config, std::span<const ZoneDef> worldZones);
+void ConfigureZone(Zone& zone, const ZoneConfig& config, const WorldOfAllZones& world);
 
 // 레인 다섯의 주인이 서로 다르다(소켓은 담당 존마다 World 링크 하나):
 //   LB = 링크의 zoneId(봉투)  BASIC = playerId(판단·입퇴장·콘텐츠)  TICK = 존 서수(적분·경계, 해시를 끄는 유일한 레인)

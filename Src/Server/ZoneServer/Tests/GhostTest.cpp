@@ -7,6 +7,7 @@
 #include <set>
 
 #include "App/ZoneApp.h"
+#include "Data/GameData.h"
 #include "Player/Player.h"
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
@@ -863,31 +864,33 @@ namespace
                   (std::set{left->GetUnitId(), right->GetUnitId(), bottom->GetUnitId(), top->GetUnitId()}));
     }
 
-    // ZoneApp 이 부르는 ConfigureZone 이 월드(zones.csv 전체)를 띠까지 이어 주는가. 3x2 격자(한 변 200)의 위 가운데 존이다.
+    // ZoneApp 이 부르는 ConfigureZone 이 월드(zones.csv 전체)를 띠까지 이어 주는가. 3x2 격자(한 변 200)의 아래 가운데 존이다.
+    // 월드는 ZoneApp 과 같은 WorldOfAllZones::From(전역 GameData) 로만 만들 수 있어, 맡은 존 목록으로 만드는 배선은 컴파일되지 않는다.
+    static_assert(!std::is_constructible_v<WorldOfAllZones, WorldBounds>);
+    static_assert(!std::is_constructible_v<WorldOfAllZones, std::span<const ZoneDef>>);
+
     class ConfigureZoneTest : public GhostTest
     {
     protected:
         ConfigureZoneTest()
             : GhostTest(ZoneDef{Common::ZoneId{1}, 200.0f, 400.0f, 0.0f, 200.0f})
         {
+            GameData::LoadFromText("id,column,row,size\n"
+                                   "4,0,0,200\n5,1,0,200\n6,2,0,200\n"
+                                   "2,0,1,200\n1,1,1,200\n3,2,1,200\n",
+                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
+                                   "zone,monster,count\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
         }
 
-        static constexpr std::array kGrid{
-            ZoneDef{Common::ZoneId{2}, 0.0f, 200.0f, 0.0f, 200.0f},
-            ZoneDef{Common::ZoneId{1}, 200.0f, 400.0f, 0.0f, 200.0f},
-            ZoneDef{Common::ZoneId{3}, 400.0f, 600.0f, 0.0f, 200.0f},
-            ZoneDef{Common::ZoneId{4}, 0.0f, 200.0f, 200.0f, 400.0f},
-            ZoneDef{Common::ZoneId{5}, 200.0f, 400.0f, 200.0f, 400.0f},
-            ZoneDef{Common::ZoneId{6}, 400.0f, 600.0f, 200.0f, 400.0f},
-        };
+        void TearDown() override { GameData::Unload(); }
     };
 
     TEST_F(ConfigureZoneTest, WorldOfAllZonesReachesTheGhostBand)
     {
         ZoneConfig config;
         config.limits.maxMoveStep = 77.0f;
-        config.zones = {kGrid[1]};   // 이 프로세스는 존 1 만 맡아도 월드는 격자 전체다
-        ConfigureZone(_zone, config, kGrid);
+        config.zones = {*GetGameData().Get<ZoneDef>(Common::ZoneId{1})};   // 이 프로세스는 존 1 만 맡아도 월드는 격자 전체다
+        ConfigureZone(_zone, config, WorldOfAllZones::From(GetGameData()));
 
         const auto& world = _zone.GetLimits().world;
         EXPECT_FLOAT_EQ(world.xMin, 0.0f);
