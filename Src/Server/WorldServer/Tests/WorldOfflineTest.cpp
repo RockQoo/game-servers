@@ -70,7 +70,7 @@ namespace
         }
 
         // 봇이 Gateway 에 붙어 토큰 로그인을 보낸다(적재 요청이 있으면 그 번호).
-        void BotSendsLogin(const Core::SessionId botSession, const PlayerId playerId, const Common::OfflineToken& token,
+        void BotSendsLogin(const Core::SessionId botSession, const PlayerId playerId, const Common::BotToken& token,
                            const bool connect = true)
         {
             if (connect)
@@ -353,31 +353,95 @@ namespace
 
     // ── 개발 봇 표시 ─────────────────────────────────────────────────────────────
 
-    TEST_F(WorldOfflineTest, OnlyNamesAnnouncedOverTheBotLinkAreMarkedDev)
+    // 개발 봇 받침: BotServer 가 이름과 값을 알리고, 봇은 같은 접속으로 값을 보인 뒤 비밀번호로 로그인한다.
+    class WorldDevBotTest : public WorldOfflineTest
+    {
+    protected:
+        static constexpr Common::BotToken kSecret{.high = 0x1234, .low = 0x5678};
+
+        // 로그인을 끝내고 존 1 입장 패킷의 봇 종류를 돌려준다.
+        [[nodiscard]] Common::EBotKind LoginWith(const Core::SessionId clientSessionId, const PlayerId playerId,
+                                                 const std::string& playerName, const std::optional<Common::BotToken>& proof)
+        {
+            ClientConnects(clientSessionId);
+            if (proof)
+            {
+                GatewaySendsFor(clientSessionId, Common::C2WDevBotProof{.token = *proof});
+            }
+            Pump();
+            LoginUntilLoad(clientSessionId, playerId, playerName);
+            CompleteLastLoad();
+            const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+            EXPECT_EQ(enters.size(), 1u);
+            return enters.empty() ? Common::EBotKind::None : enters.back().As<Common::W2ZEnterZone>().botKind;
+        }
+
+        template <typename TPacket>
+        void SendOn(const Core::Session::SPtr& link, const TPacket& packet)
+        {
+            const auto payload = Common::ToBytes(packet);
+            _botHandler.OnPacket(link, Core::PacketHeader{.bodySize = static_cast<uint32_t>(payload.size()),
+                                                         .id = std::to_underlying(TPacket::kPacketId)}, payload);
+        }
+    };
+
+    TEST_F(WorldDevBotTest, OnlyTheConnectionThatShowsTheAnnouncedValueIsMarkedDev)
     {
         BotLinkOpens();
-        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1"});
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1", .token = kSecret});
         ASSERT_NO_FATAL_FAILURE(Pump());
 
-        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "bot_1"));
-        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kBot, kOther, "bot_2"));
-        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
-        ASSERT_EQ(enters.size(), 2u);
-        EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().botKind, Common::EBotKind::Dev);
-        EXPECT_EQ(enters[1].As<Common::W2ZEnterZone>().botKind, Common::EBotKind::None)
-            << "이름이 봇처럼 생겨도 BotServer 가 알리지 않았으면 사람이다";
+        EXPECT_EQ(LoginWith(kBot, kPlayer, "bot_1", kSecret), Common::EBotKind::Dev);
+        EXPECT_EQ(LoginWith(kUser, kOther, "bot_2", kSecret), Common::EBotKind::None) << "알리지 않은 이름이면 값이 맞아도 사람이다";
     }
 
-    TEST_F(WorldOfflineTest, DevBotNamesAreForgottenWhenTheLinkCloses)
+    // 사람이 개발 봇 계정 이름을 먼저 가입했거나 기본 비밀번호를 알아도, 값을 모르니 봇으로 보이지 않는다.
+    TEST_F(WorldDevBotTest, AHumanLoggingIntoAnAnnouncedNameIsNotMarkedDev)
     {
         BotLinkOpens();
-        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1"});
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1", .token = kSecret});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        EXPECT_EQ(LoginWith(kUser, kPlayer, "bot_1", std::nullopt), Common::EBotKind::None) << "값 없이";
+    }
+
+    TEST_F(WorldDevBotTest, AWrongValueOrAValueForAnotherNameIsNotMarkedDev)
+    {
+        BotLinkOpens();
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1", .token = kSecret});
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_2", .token = Common::BotToken{.high = 9, .low = 9}});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        auto wrong = kSecret;
+        wrong.low ^= 1;
+        EXPECT_EQ(LoginWith(kUser, kPlayer, "bot_1", wrong), Common::EBotKind::None);
+        EXPECT_EQ(LoginWith(kBot, kOther, "bot_2", kSecret), Common::EBotKind::None) << "bot_1 의 값으로 bot_2";
+    }
+
+    TEST_F(WorldDevBotTest, DevBotNamesAreForgottenWhenTheLinkCloses)
+    {
+        BotLinkOpens();
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1", .token = kSecret});
         BotLinkCloses();
         ASSERT_NO_FATAL_FAILURE(Pump());
 
-        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "bot_1"));
-        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
-        ASSERT_EQ(enters.size(), 1u);
-        EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().botKind, Common::EBotKind::None);
+        EXPECT_EQ(LoginWith(kBot, kPlayer, "bot_1", kSecret), Common::EBotKind::None);
+    }
+
+    // BotServer 가 다시 붙으면 새 링크가 앞 링크를 밀어낸다. 링크마다 레인이 달라 옛 링크의 늦은 알림·닫힘이 새 링크 뒤에 올 수 있다.
+    TEST_F(WorldDevBotTest, ALateAnnouncementOrCloseFromTheOldLinkDoesNotTouchTheNewLink)
+    {
+        BotLinkOpens();
+        const auto newLink = _tap.Make();
+        _botHandler.OnSessionOpened(newLink);
+        SendOn(newLink, Common::B2WDevBotRegister{.playerName = "bot_1", .token = kSecret});
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_2", .token = kSecret});   // 옛 링크의 늦은 알림
+        BotLinkCloses();   // 옛 링크의 늦은 닫힘
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        EXPECT_EQ(LoginWith(kBot, kPlayer, "bot_1", kSecret), Common::EBotKind::Dev) << "새 링크의 이름은 남는다";
+        EXPECT_EQ(LoginWith(kUser, kOther, "bot_2", kSecret), Common::EBotKind::None) << "옛 링크의 알림은 버린다";
+        EXPECT_NE(_botRegistry.GetLink(), nullptr);
+        _botHandler.OnClosed(newLink, std::error_code{});
     }
 }

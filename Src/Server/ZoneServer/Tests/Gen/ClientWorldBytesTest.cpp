@@ -11,9 +11,9 @@ namespace
 {
     using namespace Common;
 
-    TEST(ClientWorldBytesTest, OfflineToken)
+    TEST(ClientWorldBytesTest, BotToken)
     {
-        const auto sample = OfflineToken{.high = 10000000020ULL, .low = 20000000039ULL};
+        const auto sample = BotToken{.high = 10000000020ULL, .low = 20000000039ULL};
         Tests::CheckWireBytes(sample, "14E40B540200000027C817A804000000");
     }
 
@@ -47,9 +47,15 @@ namespace
         Tests::CheckWireBytes(sample, "02000000");
     }
 
+    TEST(ClientWorldBytesTest, C2WDevBotProof)
+    {
+        const auto sample = C2WDevBotProof{.token = BotToken{.high = 10000000020ULL, .low = 20000000039ULL}};
+        Tests::CheckWireBytes(sample, "14E40B540200000027C817A804000000");
+    }
+
     TEST(ClientWorldBytesTest, C2WOfflineLogin)
     {
-        const auto sample = C2WOfflineLogin{.playerId = -1000000007001, .token = OfflineToken{.high = 20000000039ULL, .low = 30000000058ULL}};
+        const auto sample = C2WOfflineLogin{.playerId = -1000000007001, .token = BotToken{.high = 20000000039ULL, .low = 30000000058ULL}};
         Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF27C817A8040000003AAC23FC06000000");
     }
 }

@@ -18,9 +18,11 @@
 
 namespace Common
 {
-    // 오프라인 봇의 일회용 토큰(128비트 난수). World 가 오프라인 시작 때 만들어 BotServer 에만 주고, 봇이 로그인할 때 그대로 돌려준다.
-    // 한 번 맞으면 지우고(1회용) world.cfg offline.ticket_ttl_ms 가 지나면 받지 않는다.
-    struct OfflineToken
+    // 서버 봇임을 보이는 128비트 난수(OS 난수). 클라이언트는 모르고 World 와 BotServer 만 서버 연결로 주고받는다.
+    // 오프라인 봇: World 가 오프라인 시작 때 만들어 BotServer 에만 주고(W2BOfflineStart) 봇이 로그인할 때 돌려준다(1회용,
+    // world.cfg offline.ticket_ttl_ms 가 지나면 받지 않는다). 개발 봇: BotServer 가 계정마다 만들어 이름과 함께 알리고(B2WDevBotRegister)
+    // 봇이 로그인 앞에 C2WDevBotProof 로 보인다.
+    struct BotToken
     {
         static constexpr size_t kWireBytes = 16;   // 와이어 고정 크기(생성기 계산)
 
@@ -106,6 +108,18 @@ namespace Common
         SERIALIZE_FIELDS(errorCode)
     };
 
+    // 개발 봇의 증명(BotServer 의 개발 봇만 보낸다). 로그인(C2WLogin) 앞에 같은 접속으로 보내고, World 는 로그인이 끝날 때 그 계정 이름으로
+    // BotServer 가 알린 값과 맞으면 개발 봇으로 표시한다. 틀리거나 없으면 사람이다(로그인 자체는 비밀번호로 한다). 응답은 없다.
+    struct C2WDevBotProof
+    {
+        static constexpr PacketId kPacketId = PacketId::C2WDevBotProof;
+        static constexpr size_t kWireBytes = 16;   // 와이어 고정 크기(생성기 계산)
+
+        BotToken token{};
+
+        SERIALIZE_FIELDS(token)
+    };
+
     // 오프라인 봇의 로그인(BotServer 가 Gateway 로 보낸다). playerId 는 누구의 토큰과 대조할지 고르는 데만 쓴다 -- 토큰 없이 playerId 만으로는
     // 절대 들어올 수 없다. 결과는 C2WLogin 과 같은 W2CLogin 이고, 같은 계정의 앞선 접속이 남아 있으면 306 이 와서 다시 보낸다.
     struct C2WOfflineLogin
@@ -114,7 +128,7 @@ namespace Common
         static constexpr size_t kWireBytes = 24;   // 와이어 고정 크기(생성기 계산)
 
         int64_t playerId{};
-        OfflineToken token{};
+        BotToken token{};
 
         SERIALIZE_FIELDS(playerId, token)
     };

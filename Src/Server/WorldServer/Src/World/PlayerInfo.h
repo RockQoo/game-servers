@@ -7,6 +7,7 @@
 #include "World/MailCache.h"
 #include "World/ZoneRegistry.h"
 
+#include "Server/Common/Gen/ClientWorld.h"
 #include "Server/Common/Src/CharacterClass.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/TaskKind.h"
@@ -140,6 +141,9 @@ struct PlayerInfo
 
     // 서버 봇이 조종하는 접속인가. 직업처럼 인증 플래그 전(로그인 적재 콜백)에 정해 맨몸이고, 존 입장마다 실린다.
     Common::EBotKind botKind{Common::EBotKind::None};
+
+    // 로그인 전 C2WDevBotProof 로 보인 값(같은 접속 레인에서만 쓴다). 로그인이 끝날 때 계정 이름과 함께 BotRegistry 에 대조한다.
+    std::optional<Common::BotToken> devBotProof;
 
     // 접속 후 이동 거절 누적(존이 검사하고 존 이동 요청에 실어 올린다). 다음 존 입장에 실어 존을 옮겨도 이어서 센다. DB 에는 남기지 않는다.
     uint32_t moveRejects{};

@@ -19,7 +19,7 @@ public:
     enum class EKind : uint8_t
     {
         Offline,   // 사람이 맡긴 캐릭터. 일회용 토큰으로 한 번 들어오고 끊기면 끝
-        Dev,       // 개발 봇. 일반 로그인, 끊기면 BotManager 가 다시 붙인다
+        Dev,       // 개발 봇. 증명 값 + 일반 로그인, 끊기면 BotManager 가 다시 붙인다
     };
 
     enum class EPhase : uint8_t
@@ -34,9 +34,10 @@ public:
     {
         EKind kind{EKind::Dev};
         std::string playerName;
+        // 오프라인 봇 = World 가 준 일회용 토큰, 개발 봇 = 이름과 함께 World 에 알린 증명 값
+        Common::BotToken token{};
         // 오프라인 봇
         Common::PlayerId playerId{};
-        Common::OfflineToken token{};
         Common::SkillId attackSkill{};
         // 개발 봇
         std::string password;
@@ -63,6 +64,8 @@ public:
 
     [[nodiscard]] EKind GetKind() const noexcept { return _setup.kind; }
     [[nodiscard]] EPhase GetPhase() const noexcept { return _phase; }
+    // 로그인을 거절당해 끝났으면 그 코드(아니면 Success).
+    [[nodiscard]] Common::EErrorCode GetLoginRefusal() const noexcept { return _loginRefusal; }
     [[nodiscard]] const std::string& GetName() const noexcept { return _setup.playerName; }
     [[nodiscard]] Common::EBotState GetState() const noexcept { return _sentState; }
     [[nodiscard]] Common::Position GetPosition() const noexcept { return _self; }
@@ -117,6 +120,7 @@ private:
     Core::Session::SPtr _link;
     EPhase _phase{EPhase::Connecting};
     Clock::time_point _retryLoginAt{};
+    Common::EErrorCode _loginRefusal{Common::EErrorCode::Success};
     Clock::time_point _nextPingAt{};
     Clock::time_point _lastMoveSentAt{};
     Clock::time_point _lastTickAt{};

@@ -11,8 +11,8 @@ namespace ClientTests;
 public sealed class ClientWorldBytesTests
 {
     [TestMethod]
-    public void OfflineToken() =>
-        PacketBytes.Check(new Packets.OfflineToken(10000000020UL, 20000000039UL), "14E40B540200000027C817A804000000");
+    public void BotToken() =>
+        PacketBytes.Check(new Packets.BotToken(10000000020UL, 20000000039UL), "14E40B540200000027C817A804000000");
 
     [TestMethod]
     public void C2WLogin() =>
@@ -36,5 +36,5 @@ public sealed class ClientWorldBytesTests
 
     [TestMethod]
     public void C2WOfflineLogin() =>
-        PacketBytes.Check(new Packets.C2WOfflineLogin(-1000000007001L, new Packets.OfflineToken(20000000039UL, 30000000058UL)), "A7D45A2B17FFFFFF27C817A8040000003AAC23FC06000000");
+        PacketBytes.Check(new Packets.C2WOfflineLogin(-1000000007001L, new Packets.BotToken(20000000039UL, 30000000058UL)), "A7D45A2B17FFFFFF27C817A8040000003AAC23FC06000000");
 }

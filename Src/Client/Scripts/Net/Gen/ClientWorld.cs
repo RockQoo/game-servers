@@ -5,10 +5,12 @@ namespace GameClient.Net;
 public static partial class Packets
 {
     /// <summary>
-    /// 오프라인 봇의 일회용 토큰(128비트 난수). World 가 오프라인 시작 때 만들어 BotServer 에만 주고, 봇이 로그인할 때 그대로 돌려준다.
-    /// 한 번 맞으면 지우고(1회용) world.cfg offline.ticket_ttl_ms 가 지나면 받지 않는다.
+    /// 서버 봇임을 보이는 128비트 난수(OS 난수). 클라이언트는 모르고 World 와 BotServer 만 서버 연결로 주고받는다.
+    /// 오프라인 봇: World 가 오프라인 시작 때 만들어 BotServer 에만 주고(W2BOfflineStart) 봇이 로그인할 때 돌려준다(1회용,
+    /// world.cfg offline.ticket_ttl_ms 가 지나면 받지 않는다). 개발 봇: BotServer 가 계정마다 만들어 이름과 함께 알리고(B2WDevBotRegister)
+    /// 봇이 로그인 앞에 C2WDevBotProof 로 보인다.
     /// </summary>
-    public readonly partial record struct OfflineToken(ulong High, ulong Low) : IPacketData<OfflineToken>
+    public readonly partial record struct BotToken(ulong High, ulong Low) : IPacketData<BotToken>
     {
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
         public const int WireSize = 16;
@@ -21,7 +23,7 @@ public static partial class Packets
             writer.WriteUInt64(Low);
         }
 
-        public static OfflineToken Read(ref PacketReader reader)
+        public static BotToken Read(ref PacketReader reader)
         {
             var v0 = reader.ReadUInt64();
             var v1 = reader.ReadUInt64();
@@ -30,7 +32,7 @@ public static partial class Packets
 
         public byte[] ToBytes() => Packets.ToBytes(this);
 
-        public static bool TryRead(ReadOnlySpan<byte> body, out OfflineToken value) => Packets.TryRead(body, out value);
+        public static bool TryRead(ReadOnlySpan<byte> body, out BotToken value) => Packets.TryRead(body, out value);
     }
 
     /// <summary>
@@ -203,7 +205,7 @@ public static partial class Packets
     /// 오프라인 봇의 로그인(BotServer 가 Gateway 로 보낸다). playerId 는 누구의 토큰과 대조할지 고르는 데만 쓴다 -- 토큰 없이 playerId 만으로는
     /// 절대 들어올 수 없다. 결과는 C2WLogin 과 같은 W2CLogin 이고, 같은 계정의 앞선 접속이 남아 있으면 306 이 와서 다시 보낸다.
     /// </summary>
-    public readonly partial record struct C2WOfflineLogin(long PlayerId, Packets.OfflineToken Token) : IPacketData<C2WOfflineLogin>
+    public readonly partial record struct C2WOfflineLogin(long PlayerId, Packets.BotToken Token) : IPacketData<C2WOfflineLogin>
     {
         public const PacketId Id = PacketId.C2WOfflineLogin;
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
@@ -220,7 +222,7 @@ public static partial class Packets
         public static C2WOfflineLogin Read(ref PacketReader reader)
         {
             var v0 = reader.ReadInt64();
-            var v1 = Packets.OfflineToken.Read(ref reader);
+            var v1 = Packets.BotToken.Read(ref reader);
             return new(v0, v1);
         }
 

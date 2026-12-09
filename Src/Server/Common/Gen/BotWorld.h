@@ -28,21 +28,23 @@ namespace Common
         int64_t playerId{};
         std::string playerName{};
         ECharacterClass characterClass{};
-        OfflineToken token{};
+        BotToken token{};
         SkillId attackSkill{};
         std::vector<Position> waypoints{};
 
         SERIALIZE_FIELDS(playerId, playerName, characterClass, token, attackSkill, waypoints)
     };
 
-    // 이 계정 이름은 개발 봇이다(bot.cfg dev_bots.prefix + 번호). World 는 이 링크로 받은 이름만 기억하고, 그 이름의 로그인이 끝나면
-    // 개발 봇(EBotKind::Dev)으로 표시한다 -- 클라이언트가 스스로 봇이라 주장할 길이 없다. 링크가 끊기면 다 잊는다.
+    // 이 계정 이름은 개발 봇이고 그 봇은 이 값으로 자기를 보인다(bot.cfg dev_bots.prefix + 번호, 값은 BotServer 가 계정마다 만든 OS 난수).
+    // World 는 이 링크로 받은 것만 기억하고, 그 이름의 로그인이 끝날 때 같은 접속이 C2WDevBotProof 로 같은 값을 보였을 때만
+    // 개발 봇(EBotKind::Dev)으로 표시한다 -- 사람이 그 이름의 계정을 먼저 만들어도 값을 모르니 봇으로 보이지 않는다. 링크가 끊기면 다 잊는다.
     struct B2WDevBotRegister
     {
         static constexpr PacketId kPacketId = PacketId::B2WDevBotRegister;
 
         std::string playerName{};
+        BotToken token{};
 
-        SERIALIZE_FIELDS(playerName)
+        SERIALIZE_FIELDS(playerName, token)
     };
 }

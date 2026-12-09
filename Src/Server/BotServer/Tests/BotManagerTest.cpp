@@ -68,7 +68,7 @@ namespace
             return Common::W2BOfflineStart{.playerId = playerId,
                                            .playerName = std::format("user{}", playerId),
                                            .characterClass = Common::ECharacterClass::Knight,
-                                           .token = Common::OfflineToken{.high = 11, .low = 22},
+                                           .token = Common::BotToken{.high = 11, .low = 22},
                                            .attackSkill = Common::SkillId{1},
                                            .waypoints = {Common::Position{120.0f, 100.0f}}};
         }
@@ -139,6 +139,50 @@ namespace
         logins = BotTest::SentOf<Common::C2WLogin>(_tap.Take(session));
         ASSERT_EQ(logins.size(), 1u);
         EXPECT_EQ(logins[0].characterClass, Common::ECharacterClass::Mage) << "두 번째 봇은 마법사(번갈아)";
+    }
+
+    // World 는 이름이 아니라 BotServer 가 알린 값으로 개발 봇을 가린다: 알림에 값을 싣고, 봇은 같은 값을 로그인 앞에 보인다.
+    TEST_F(BotManagerTest, DevBotShowsTheAnnouncedValueBeforeItsLogin)
+    {
+        _config.devBots.count = 2;
+        OpenWorldLink();
+        Tick();
+        const auto names = BotTest::SentOf<Common::B2WDevBotRegister>(_tap.Take(_worldLink));
+        ASSERT_EQ(names.size(), 2u);
+        EXPECT_TRUE(names[0].token.high != 0 || names[0].token.low != 0);
+        EXPECT_FALSE(names[0].token.high == names[1].token.high && names[0].token.low == names[1].token.low) << "계정마다 다른 값";
+
+        Tick();
+        ASSERT_EQ(_connects.size(), 2u);
+        const auto session = Open(0);
+        Tick();
+        const auto frames = _tap.Take(session);
+        ASSERT_GE(frames.size(), 2u);
+        EXPECT_EQ(frames[0].packetId, PacketId::C2WDevBotProof) << "로그인보다 먼저";
+        EXPECT_EQ(frames[1].packetId, PacketId::C2WLogin);
+        const auto proofs = BotTest::SentOf<Common::C2WDevBotProof>(frames);
+        ASSERT_EQ(proofs.size(), 1u);
+        EXPECT_EQ(proofs[0].token.high, names[0].token.high);
+        EXPECT_EQ(proofs[0].token.low, names[0].token.low);
+    }
+
+    // 사람이 그 이름의 계정을 다른 비밀번호로 먼저 만들었다: 다시 붙어도 계속 틀리므로 그 자리는 쉰다.
+    TEST_F(BotManagerTest, DevBotWhoseAccountBelongsToSomeoneElseStopsReconnecting)
+    {
+        _config.devBots.count = 1;
+        OpenWorldLink();
+        Tick();
+        Tick();
+        ASSERT_EQ(_connects.size(), 1u);
+        const auto session = Open(0);
+        Tick();
+        BotTest::Deliver(*_connects[0], session, Common::W2CLogin{.errorCode = Common::EErrorCode::LoginWrongPassword});
+        Tick();
+        _connects[0]->OnClosed(session, {});
+        Tick(10s);
+        Tick(10s);
+        EXPECT_EQ(_connects.size(), 1u) << "다시 붙지 않는다";
+        EXPECT_EQ(Manager().DevConnectAttempts(0), 1u);
     }
 
     TEST_F(BotManagerTest, LoggingInDevBotsAreCappedAndTheNextOneWaitsForASlot)

@@ -24,7 +24,7 @@ public sealed class CodeGenSnapshotTests
             ("Z2CUnitAppear", 1008), ("Z2CUnitDisappear", 1009), ("Z2CAttackNotify", 1010), ("Z2CAttackRejected", 1011), ("Z2CRespawnNotify", 1012),
             ("Z2CPlayerSnapshot", 1013), ("Z2CSkillNotify", 1014), ("Z2CLevelUpNotify", 1015), ("Z2CMoveCorrect", 1016),
             ("Z2CBotStateNotify", 1017),
-            ("C2WLogin", 2001), ("C2WPing", 2002), ("C2WOfflineStart", 2003), ("C2WOfflineLogin", 2004),
+            ("C2WLogin", 2001), ("C2WPing", 2002), ("C2WOfflineStart", 2003), ("C2WOfflineLogin", 2004), ("C2WDevBotProof", 2005),
             ("W2CLogin", 3002), ("W2COfflineStart", 3003));
     }
 

@@ -2,6 +2,7 @@
 #include "Bot/BotManager.h"
 
 #include "Server/Common/Src/Packet/Wire.h"
+#include "Server/Core/Src/Base/SecureRandom.h"
 
 BotManager::BotManager(const BotConfig& config, const BotGameData& data, W2BHandler& worldLink, ConnectFn connect)
     : _config(config)
@@ -12,7 +13,9 @@ BotManager::BotManager(const BotConfig& config, const BotGameData& data, W2BHand
     const auto& dev = _config.devBots;
     for (size_t i = 0; i < dev.count; ++i)
     {
-        _devSlots.push_back(DevSlot{.playerName = DevBotName(dev.prefix, i), .characterClass = DevBotClass(dev.classMode, i)});
+        _devSlots.push_back(DevSlot{.playerName = DevBotName(dev.prefix, i),
+                                    .characterClass = DevBotClass(dev.classMode, i),
+                                    .token = Common::BotToken{.high = Core::SecureRandom64(), .low = Core::SecureRandom64()}});
     }
 }
 
@@ -111,7 +114,7 @@ void BotManager::OnWorldLink(const W2BHandler::Taken& taken)
     _registeredGeneration = taken.generation;
     for (const auto& slot : _devSlots)
     {
-        Common::SendPacket(_link, Common::B2WDevBotRegister{.playerName = slot.playerName});
+        Common::SendPacket(_link, Common::B2WDevBotRegister{.playerName = slot.playerName, .token = slot.token});
     }
     if (!_devSlots.empty())
     {
@@ -131,8 +134,8 @@ void BotManager::StartOffline(const Common::W2BOfflineStart& start, const Clock:
     _offline.push_back(Open(BotAgent::Setup{
         .kind = BotAgent::EKind::Offline,
         .playerName = start.playerName,
-        .playerId = Common::PlayerId{start.playerId},
         .token = start.token,
+        .playerId = Common::PlayerId{start.playerId},
         .attackSkill = start.attackSkill,
         .waypoints = start.waypoints,
     }, now));
@@ -165,6 +168,12 @@ void BotManager::TickDevBots(const Clock::time_point now)
         slot.agent->Tick(now);
         if (slot.agent->GetPhase() == BotAgent::EPhase::Finished)
         {
+            if (slot.agent->GetLoginRefusal() == Common::EErrorCode::LoginWrongPassword)
+            {
+                slot.givenUp = true;
+                LOG.Error(ELogCategory::General, "개발 봇 계정을 다른 비밀번호로 누가 쓰고 있어 이 자리는 다시 붙지 않는다")
+                    .KV("Name", slot.playerName);
+            }
             Retire(std::move(slot.agent));
             slot.connectAt = now + _config.devBots.reconnectDelay;
         }
@@ -174,13 +183,14 @@ void BotManager::TickDevBots(const Clock::time_point now)
     auto loggingIn = LoggingInDevCount();
     for (auto& slot : _devSlots)
     {
-        if (slot.agent || !registered || now < slot.connectAt || now < _nextDevConnectAt || loggingIn >= _config.devBots.maxLoggingIn)
+        if (slot.agent || slot.givenUp || !registered || now < slot.connectAt || now < _nextDevConnectAt || loggingIn >= _config.devBots.maxLoggingIn)
         {
             continue;
         }
         slot.agent = Open(BotAgent::Setup{
             .kind = BotAgent::EKind::Dev,
             .playerName = slot.playerName,
+            .token = slot.token,
             .password = _config.devBots.password,
             .characterClass = slot.characterClass,
             .randomPoints = _config.devBots.path.empty() ? _config.devBots.randomPoints : 0,

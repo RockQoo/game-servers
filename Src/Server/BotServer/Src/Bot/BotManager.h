@@ -8,7 +8,7 @@
 // 봇 전부를 틱 스레드 하나에서 돌린다(봇마다 스레드를 두지 않는다: 하는 일이 50ms 에 패킷 몇 개라 가볍다).
 // - 오프라인 봇: World 링크로 온 시작마다 하나. 끊기면 지운다(다시 붙지 않는다 -- 사람이 돌아왔거나 계정이 밀려났다).
 // - 개발 봇: 설정 수만큼 자리를 두고, 끊기면 reconnect_ms 뒤 같은 계정으로 다시 붙인다. 로그인 중인 수와 접속 간격을 묶는다.
-// World 는 개발 봇을 이름으로 안다: 링크가 열릴 때마다 B2WDevBotRegister 로 계정 이름을 알리고, 그 뒤에만 개발 봇을 붙인다.
+// World 는 개발 봇을 이름 + 증명 값으로 안다: 링크가 열릴 때마다 B2WDevBotRegister 로 알리고, 그 뒤에만 개발 봇을 붙인다.
 class BotManager final
 {
 public:
@@ -40,8 +40,12 @@ private:
         std::string playerName;
         Common::ECharacterClass characterClass{};
         std::unique_ptr<BotAgent> agent;
+        // World 에 이름과 함께 알리고 봇이 로그인 앞에 보이는 값. 프로세스마다 새로 만든다(설정·로그에 남지 않게).
+        Common::BotToken token{};
         Clock::time_point connectAt{};
         size_t attempts{0};
+        // 계정을 남이 쓰고 있다(비밀번호가 다르다). 다시 붙어도 같으므로 쉰다.
+        bool givenUp{false};
     };
 
     void OnWorldLink(const W2BHandler::Taken& taken);

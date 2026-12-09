@@ -832,7 +832,7 @@ void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvS
         LOG.Warning(ELogCategory::General, "개발 봇 등록을 읽을 수 없어 버림").KV("PayloadSize", body.payload.size());
         return;
     }
-    _botRegistry.AddDevBotName(body.session->Id(), packet.playerName);
+    _botRegistry.AddDevBot(body.session->Id(), packet.playerName, packet.token);
     LOG.Debug(ELogCategory::General, "개발 봇 계정 등록").KV("PlayerName", packet.playerName);
 }
 

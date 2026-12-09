@@ -164,6 +164,8 @@ void BotAgent::SendLogin()
         Send(Common::C2WOfflineLogin{.playerId = _setup.playerId.Value(), .token = _setup.token});
         return;
     }
+    // 증명이 로그인보다 먼저다: World 는 로그인이 끝날 때 그 접속이 보인 값을 본다.
+    Send(Common::C2WDevBotProof{.token = _setup.token});
     // 처음엔 직업 없이 보낸다: 이미 있는 계정이면 그 직업으로 들어가고, 없으면 307 이 와서 직업을 실어 다시 보낸다(사람 클라이언트와 같은 길).
     Send(Common::C2WLogin{.playerName = _setup.playerName, .password = _setup.password, .characterClass = Common::ECharacterClass::None});
 }
@@ -299,6 +301,7 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
     default:
         LOG.Warning(ELogCategory::General, "봇 로그인 거절")
             .KV("Kind", KindName(_setup.kind)).KV("Name", _setup.playerName).KV("ErrorCode", static_cast<int32_t>(result.errorCode));
+        _loginRefusal = result.errorCode;
         Finish("로그인 거절");
         return;
     }

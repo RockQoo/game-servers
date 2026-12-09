@@ -54,6 +54,7 @@ private:
 
     // 비밀번호 대신 일회용 토큰. 토큰이 맞으면 일반 로그인과 같은 적재·입장 길을 탄다(지우는 것은 인증 확정 직전).
     void HandleOfflineLogin(const LoginContext& context, const Common::C2WOfflineLogin& packet);
+    void HandleDevBotProof(const LoginContext& context, const Common::C2WDevBotProof& packet);
 
     // On* 는 DB 레인 콜백이다. ownerId 앞은 요청 때 묶어 보낸 값이다: 비밀번호는 어디에도 저장하지 않고,
     // 이름을 PlayerInfo 에서 다시 읽으면 같은 연결의 다음 요청이 덮어쓴 값을 볼 수 있다.
@@ -73,9 +74,9 @@ private:
     // 이 단계만 playerId 의 DB 레인에서 돈다(앞선 접속의 쓰기 뒤에 읽으려고). 그래서 묶어 보낸 clientSessionId 를 쓴다.
     // offlineToken 이 있으면 오프라인 봇 로그인이다(인증 확정 직전에 토큰을 쓴다).
     void LoadPlayerContent(const Core::SessionId clientSessionId, const Core::RUID playerId,
-                           const std::optional<Common::OfflineToken>& offlineToken = std::nullopt);
+                           const std::optional<Common::BotToken>& offlineToken = std::nullopt);
     void OnPlayerLoaded(const Core::SessionId clientSessionId, const Core::RUID playerId,
-                        const std::optional<Common::OfflineToken>& offlineToken,
+                        const std::optional<Common::BotToken>& offlineToken,
                         const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);
 
     // 같은 계정의 다른 접속이 남아 있으면 끊기를 지시하고(한 번만) 이 로그인은 LoginPreviousSessionClosing 으로 거절한다. 적재 전과 인증 확정 직전에 본다.

@@ -91,6 +91,8 @@ public enum PacketId : ushort
     C2WOfflineStart = 2003,
     /// <summary>오프라인 봇의 로그인(playerId + 일회용 토큰). BotServer 의 봇만 보낸다 -- 토큰이 없으면 들어올 수 없다</summary>
     C2WOfflineLogin = 2004,
+    /// <summary>개발 봇의 증명(BotServer 가 알린 그 계정의 값). 로그인 앞에 보낸다. 없거나 틀리면 개발 봇 표시만 없다</summary>
+    C2WDevBotProof = 2005,
 
     // ---- W2C (3000 ~ 3999) ----
     // World -> 클라이언트

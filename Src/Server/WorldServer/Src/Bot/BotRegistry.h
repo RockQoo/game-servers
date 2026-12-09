@@ -15,7 +15,7 @@ public:
 
     struct Ticket
     {
-        Common::OfflineToken token;
+        Common::BotToken token;
         Clock::time_point expiresAt;
         std::string playerName;
     };
@@ -34,28 +34,30 @@ public:
     [[nodiscard]] bool HasTicket(Common::PlayerId playerId, Clock::time_point now) const;
 
     // 앞 토큰이 남았으면(시간이 지나 HasTicket 이 거짓) 덮어쓴다.
-    [[nodiscard]] Common::OfflineToken IssueTicket(Common::PlayerId playerId, const std::string& playerName, Clock::time_point now);
+    [[nodiscard]] Common::BotToken IssueTicket(Common::PlayerId playerId, const std::string& playerName, Clock::time_point now);
 
     // 맞고 아직 유효하면 그 계정 이름. 지우지 않는다(같은 계정의 앞 접속이 남아 306 으로 다시 올 수 있다).
-    [[nodiscard]] std::optional<std::string> PeekTicket(Common::PlayerId playerId, const Common::OfflineToken& token,
+    [[nodiscard]] std::optional<std::string> PeekTicket(Common::PlayerId playerId, const Common::BotToken& token,
                                                         Clock::time_point now) const;
 
     // 맞고 유효하면 지우고 true(1회용). 인증 확정 직전에 부른다.
-    [[nodiscard]] bool TryConsumeTicket(Common::PlayerId playerId, const Common::OfflineToken& token, Clock::time_point now);
+    [[nodiscard]] bool TryConsumeTicket(Common::PlayerId playerId, const Common::BotToken& token, Clock::time_point now);
 
     // 지금 링크가 보낸 것만 받는다.
-    void AddDevBotName(Core::SessionId linkId, const std::string& playerName);
-    [[nodiscard]] bool IsDevBotName(const std::string& playerName) const;
+    void AddDevBot(Core::SessionId linkId, const std::string& playerName, const Common::BotToken& token);
+    // 이름만으로는 아니다: 사람이 그 이름의 계정을 먼저 만들 수 있다. 그 접속이 BotServer 가 알린 값을 보였어야 한다.
+    [[nodiscard]] bool IsDevBot(const std::string& playerName, const std::optional<Common::BotToken>& proof) const;
 
     [[nodiscard]] size_t TicketCount() const;
 
 private:
-    [[nodiscard]] bool Matches(const Ticket& ticket, const Common::OfflineToken& token, Clock::time_point now) const noexcept;
+    [[nodiscard]] bool Matches(const Ticket& ticket, const Common::BotToken& token, Clock::time_point now) const noexcept;
+    [[nodiscard]] static bool SameToken(const Common::BotToken& left, const Common::BotToken& right) noexcept;
 
     const std::chrono::milliseconds _ticketTtl;
 
     mutable std::mutex _mutex;
     Core::Session::SPtr _link;
     std::unordered_map<int64_t, Ticket> _tickets;
-    std::unordered_set<std::string> _devBotNames;
+    std::unordered_map<std::string, Common::BotToken> _devBots;
 };

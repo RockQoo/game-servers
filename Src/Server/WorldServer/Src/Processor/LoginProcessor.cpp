@@ -49,6 +49,7 @@ void LoginProcessor::Register()
 {
     _clientDispatcher.Register(this, &LoginProcessor::HandleLogin);
     _clientDispatcher.Register(this, &LoginProcessor::HandleOfflineLogin);
+    _clientDispatcher.Register(this, &LoginProcessor::HandleDevBotProof);
 }
 
 void LoginProcessor::HandleClientPacket(const Core::Session::SPtr& gatewaySession,
@@ -148,6 +149,18 @@ void LoginProcessor::HandleOfflineLogin(const LoginContext& context, const Commo
     client->loginInProgress = true;
     client->playerName = *playerName;
     LoadPlayerContent(clientSessionId, playerId.Value(), packet.token);
+}
+
+void LoginProcessor::HandleDevBotProof(const LoginContext& context, const Common::C2WDevBotProof& packet)
+{
+    const auto client = _playerManager->Get(context.clientSessionId);
+    // 로그인 앞에서만 받는다: 그 뒤에 바꾸면 이미 정한 봇 종류와 어긋난다.
+    if (!client || client->IsAuthenticated() || client->loginInProgress)
+    {
+        LOG.Warning(ELogCategory::Gateway, "로그인 앞이 아닌 개발 봇 증명, 버림").KV("ClientSessionId", context.clientSessionId);
+        return;
+    }
+    client->devBotProof = packet.token;
 }
 
 void LoginProcessor::SelectPlayer(const Core::SessionId clientSessionId, const std::string& playerName,
@@ -276,7 +289,7 @@ void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const s
 }
 
 void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, const Core::RUID playerId,
-                                       const std::optional<Common::OfflineToken>& offlineToken)
+                                       const std::optional<Common::BotToken>& offlineToken)
 {
     // 앞선 접속이 표에서 빠지기 전이면 받지 않는다: 그 접속의 마지막 변경이 아직 존 링크·World 레인 위에 있을 수 있어
     // 지금 읽으면 옛 상태를 캐시에 올린다. 퇴장 완료는 보통 왕복 한 번이라 클라이언트가 다시 보내면 된다.
@@ -294,7 +307,7 @@ void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, co
 }
 
 void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const Core::RUID playerId,
-                                    const std::optional<Common::OfflineToken>& offlineToken,
+                                    const std::optional<Common::BotToken>& offlineToken,
                                     const uint64_t /*ownerId*/, const bool succeeded, const Core::DbResult& dbResult)
 {
     if (!succeeded)
@@ -335,7 +348,7 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
         return;
     }
     player->botKind = offlineToken ? Common::EBotKind::Offline
-                    : _botRegistry.IsDevBotName(player->playerName) ? Common::EBotKind::Dev
+                    : _botRegistry.IsDevBot(player->playerName, player->devBotProof) ? Common::EBotKind::Dev
                                                                      : Common::EBotKind::None;
 
     // 인증 플래그보다 먼저 쓴다: 플래그를 본 TIMER 가 새 시각도 보게(PlayerInfo::TouchReceive 주석).
