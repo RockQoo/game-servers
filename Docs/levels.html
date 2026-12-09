@@ -313,7 +313,7 @@ level,exp_to_next,hp_pct,attack_pct
 <h3>경험치를 주지 않는 경우</h3>
 <table>
 <tr><th>경우</th><th>결과</th><th>어디서 거르나</th></tr>
-<tr><td>경계 너머 처치자(옆 존이 판정한 Incoming 타격으로 죽음)</td><td>없음</td><td><code>OfferKillLoot</code>(길이 Local이 아님). 룻과 같은 이유 -- 처치자의 레벨은 다른 존 프로세스에 있다</td></tr>
+<tr><td>경계 너머 처치자(옆 존이 판정한 Incoming 타격으로 죽음)</td><td>없음</td><td><code>OfferKillLoot</code>(길이 Local이 아님). 룻과 같은 이유 -- 처치자의 레벨은 다른 존에 있다(같은 프로세스 안 옆 존이어도 같다)</td></tr>
 <tr><td>처치자가 몬스터이거나 이미 존을 떠남</td><td>없음</td><td><code>OfferKillLoot</code>(<code>FindPlayer</code>)</td></tr>
 <tr><td>떠났다가 같은 id로 다시 들어옴(새 접속)</td><td>없음</td><td><code>OnKillLoot</code>(처치자 객체 비교)</td></tr>
 <tr><td>존 이동 중(얼림)</td><td>없음(사라짐)</td><td><code>GrantKillExp</code>(<code>IsFrozen</code>) -- 줍기·즉시 지급과 같은 규칙</td></tr>

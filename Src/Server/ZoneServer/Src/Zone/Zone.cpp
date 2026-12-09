@@ -221,7 +221,7 @@ void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute r
     {
         return;
     }
-    // 경계 너머 처치자는 지갑·가방이 다른 존 프로세스에 있다. World 를 거쳐 넘기면 존 이동·실패 되돌리기 길이 새로 생겨 바닥에 둔다.
+    // 경계 너머 처치자는 지갑·가방이 다른 존에 있다(같은 프로세스 안 옆 존이어도 같다). World 를 거쳐 넘기면 존 이동·실패 되돌리기 길이 새로 생겨 바닥에 둔다.
     if (route != PendingHit::ERoute::Local)
     {
         return;

@@ -309,7 +309,7 @@ zone,monster,count,x,y,radius,respawn_ms
 <tr><th>타격</th><th>반사</th><th>이유</th></tr>
 <tr><td>이 존 몬스터의 기본 공격·광역(보스)</td><td class="good">함</td><td>Resolve 한 스레드에서 공격자 HP를 바로 깎을 수 있다</td></tr>
 <tr><td>플레이어(PvP)</td><td>안 함</td><td>요청한 범위가 몬스터뿐이다. 플레이어끼리 반사하면 서로 즉사시키는 길이 생긴다</td></tr>
-<tr><td>경계 너머(Incoming, 옆 존이 판정해 보낸 타격)</td><td>안 함</td><td>공격자가 다른 존 프로세스에 있어 여기서 죽일 수 없다. 지금 몬스터는 경계 너머를 때리지 않으므로 실제로 이 길로 오는 것은 PvP뿐이다</td></tr>
+<tr><td>경계 너머(Incoming, 옆 존이 판정해 보낸 타격)</td><td>안 함</td><td>공격자가 다른 존에 있어(같은 프로세스 안 옆 존이어도 같다) 여기서 죽일 수 없다. 지금 몬스터는 경계 너머를 때리지 않으므로 실제로 이 길로 오는 것은 PvP뿐이다</td></tr>
 <tr><td>지속이 끝난 뒤</td><td>안 함</td><td><code>now &lt; _reflectUntil</code>일 때만 켜져 있다</td></tr>
 <tr><td>같은 틱의 앞선 타격(치명적 PvP 등)으로 이미 쓰러진 뒤</td><td>안 함</td><td>죽은 대상 타격이라 버린다(피해 0 통지·즉시 지급 제안도 없음). 생존과 반사 상태를 한 잠금으로 본다(리뷰 R1·C1-01)</td></tr>
 </table>
