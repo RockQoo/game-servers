@@ -258,9 +258,13 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
     case PacketId::Z2CAttackNotify:
         if (Common::Z2CAttackNotify attack{}; Common::FromBytes(attack, frame.payload))
         {
+            // 내 HP 는 Z2CHpNotify 와 같은 이유로 옛 존 통지를 버린다(남의 HP 는 그대로).
             if (attack.target == _myId)
             {
-                _hp = attack.targetHp;
+                if (attack.zoneId == _zoneId)
+                {
+                    _hp = attack.targetHp;
+                }
             }
             else if (const auto found = _units.find(attack.target.Value()); found != _units.end())
             {

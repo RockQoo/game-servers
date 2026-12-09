@@ -239,7 +239,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 if (Packets.Z2CAttackNotify.TryRead(packet.Body, out var attack))
                 {
                     OnAttack(attack.Attacker, attack.Target, attack.Damage, attack.TargetHp, attack.Skill,
-                        ((attack.AttackerAt.X, attack.AttackerAt.Y), (attack.TargetAt.X, attack.TargetAt.Y)));
+                        ((attack.AttackerAt.X, attack.AttackerAt.Y), (attack.TargetAt.X, attack.TargetAt.Y)), attack.ZoneId);
                 }
 
                 break;
@@ -882,7 +882,7 @@ public partial class WorldScreen : Node, IPacketScreen
     }
 
     private void OnAttack(long attacker, long target, int damage, int targetHp, byte skill,
-                          ((float X, float Y) From, (float X, float Y) To)? server)
+                          ((float X, float Y) From, (float X, float Y) To)? server, uint notifyZoneId)
     {
         if (attacker != myId_)
         {
@@ -952,9 +952,14 @@ public partial class WorldScreen : Node, IPacketScreen
 
         if (target == myId_)
         {
-            myHp_ = targetHp;
-            mine_!.DisplayName = MyLabel();
-            mine_.SetHp(myHp_, myMaxHp_);
+            // 옛 존 피격은 새 존 입장 HP 보다 늦게 닿을 수 있다(OnHpNotify 와 같은 거르기).
+            if (OwnHpFilter.Accept(notifyZoneId, zoneId_))
+            {
+                myHp_ = targetHp;
+                mine_!.DisplayName = MyLabel();
+                mine_.SetHp(myHp_, myMaxHp_);
+            }
+
             if (targetHp == 0)
             {
                 deaths_++;

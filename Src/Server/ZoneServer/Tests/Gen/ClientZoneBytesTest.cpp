@@ -109,8 +109,8 @@ namespace
 
     TEST(ClientZoneBytesTest, Z2CAttackNotify)
     {
-        const auto sample = Z2CAttackNotify{.attacker = UnitId{-1000000007001}, .target = UnitId{2000000014001}, .skill = SkillId{4}, .damage = 400013, .targetHp = -500016, .attackerAt = Position{.x = 6.5f, .y = -7.75f}, .targetAt = Position{.x = 8.0f, .y = -9.25f}};
-        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFFB1564AA9D1010000048D1A0600D05EF8FF0000D0400000F8C000000041000014C1");
+        const auto sample = Z2CAttackNotify{.attacker = UnitId{-1000000007001}, .target = UnitId{2000000014001}, .skill = SkillId{4}, .damage = 400013, .targetHp = -500016, .attackerAt = Position{.x = 6.5f, .y = -7.75f}, .targetAt = Position{.x = 8.0f, .y = -9.25f}, .zoneId = ZoneId{1000031}};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFFB1564AA9D1010000048D1A0600D05EF8FF0000D0400000F8C000000041000014C15F420F00");
     }
 
     TEST(ClientZoneBytesTest, Z2CAttackRejected)

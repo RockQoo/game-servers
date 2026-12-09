@@ -147,7 +147,8 @@ public:
     // 물러난 공격자도 자기 한 방을 받게. 경계 너머 공격자는 고스트 이벤트로 돌아온 통지를 공격자 존이 같은 규칙으로 보낸다(UpdateAoi).
     // 예외: 통지 순간 공격자가 존 이동 중(IsCrossingZone)이거나 통지를 보내는 존(대상 존·고스트로 받는 옆 존)의 컨테이너 어디에도
     // 없으면 본인 통지는 없다(타격은 들어간다).
-    void NotifyAttack(const Common::Z2CAttackNotify& notify, const bool killed) const;
+    // zoneId 는 여기서 이 존으로 채운다(부르는 쪽은 비워 둔다).
+    void NotifyAttack(Common::Z2CAttackNotify notify, const bool killed) const;
 
     // 존이 뜰 때 한 번(레인 시작 전). 1 이면 Near 와 같이 틱마다.
     void SetFarMoveTicks(const uint32_t ticks) noexcept { _farMoveTicks = std::max(ticks, 1u); }

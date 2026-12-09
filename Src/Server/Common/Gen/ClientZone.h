@@ -220,10 +220,12 @@ namespace Common
     // 공격 한 번의 결과. 대상의 시야 Near(3x3)에 보내고, 죽인 한 방(targetHp 0)만 Far(5x5 테두리)까지 보낸다.
     // attackerAt·targetAt 은 서버가 사거리 판정(1단계)에 쓴 두 위치다. 클라이언트가 자기 화면의 위치와 나란히 그려
     // "서버는 어디서 맞았다고 봤나"를 확인한다(경계 너머 대상이면 targetAt 은 고스트 위치). 뒤에 붙여 옛 읽기도 앞 25바이트는 그대로다.
+    // 둘레 통지(묶음)라 옛 존에서 맞은 것이 존 이동 뒤 새 존 입장 HP 보다 늦게 닿을 수 있다:
+    // 받는 쪽은 target 이 나인데 zoneId 가 마지막 입장 통지의 존과 다르면 targetHp 를 내 HP 로 쓰지 않는다(Z2CHpNotify 와 같은 규칙).
     struct Z2CAttackNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CAttackNotify;
-        static constexpr size_t kWireBytes = 41;   // 와이어 고정 크기(생성기 계산)
+        static constexpr size_t kWireBytes = 45;   // 와이어 고정 크기(생성기 계산)
 
         UnitId attacker{};
         UnitId target{};
@@ -232,8 +234,10 @@ namespace Common
         int32_t targetHp{};
         Position attackerAt{};
         Position targetAt{};
+        // 판정한 존(대상이 있는 존). 고스트로 옆 존에 넘어가도 이 값은 그대로다
+        ZoneId zoneId{};
 
-        SERIALIZE_FIELDS(attacker, target, skill, damage, targetHp, attackerAt, targetAt)
+        SERIALIZE_FIELDS(attacker, target, skill, damage, targetHp, attackerAt, targetAt, zoneId)
     };
 
     // 공격이 받아들여지지 않았다. 공격한 사람에게만 간다.

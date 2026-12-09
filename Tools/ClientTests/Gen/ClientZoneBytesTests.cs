@@ -76,7 +76,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void Z2CAttackNotify() =>
-        PacketBytes.Check(new Packets.Z2CAttackNotify(-1000000007001L, 2000000014001L, (byte)4, 400013, -500016, new Packets.Position(6.5f, -7.75f), new Packets.Position(8.0f, -9.25f)), "A7D45A2B17FFFFFFB1564AA9D1010000048D1A0600D05EF8FF0000D0400000F8C000000041000014C1");
+        PacketBytes.Check(new Packets.Z2CAttackNotify(-1000000007001L, 2000000014001L, (byte)4, 400013, -500016, new Packets.Position(6.5f, -7.75f), new Packets.Position(8.0f, -9.25f), 1000031u), "A7D45A2B17FFFFFFB1564AA9D1010000048D1A0600D05EF8FF0000D0400000F8C000000041000014C15F420F00");
 
     [TestMethod]
     public void Z2CAttackRejected() =>

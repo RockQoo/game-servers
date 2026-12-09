@@ -458,12 +458,15 @@ public static partial class Packets
     /// 공격 한 번의 결과. 대상의 시야 Near(3x3)에 보내고, 죽인 한 방(targetHp 0)만 Far(5x5 테두리)까지 보낸다.
     /// attackerAt·targetAt 은 서버가 사거리 판정(1단계)에 쓴 두 위치다. 클라이언트가 자기 화면의 위치와 나란히 그려
     /// "서버는 어디서 맞았다고 봤나"를 확인한다(경계 너머 대상이면 targetAt 은 고스트 위치). 뒤에 붙여 옛 읽기도 앞 25바이트는 그대로다.
+    /// 둘레 통지(묶음)라 옛 존에서 맞은 것이 존 이동 뒤 새 존 입장 HP 보다 늦게 닿을 수 있다:
+    /// 받는 쪽은 target 이 나인데 zoneId 가 마지막 입장 통지의 존과 다르면 targetHp 를 내 HP 로 쓰지 않는다(Z2CHpNotify 와 같은 규칙).
     /// </summary>
-    public readonly partial record struct Z2CAttackNotify(long Attacker, long Target, byte Skill, int Damage, int TargetHp, Packets.Position AttackerAt, Packets.Position TargetAt) : IPacketData<Z2CAttackNotify>
+    /// <param name="ZoneId">판정한 존(대상이 있는 존). 고스트로 옆 존에 넘어가도 이 값은 그대로다</param>
+    public readonly partial record struct Z2CAttackNotify(long Attacker, long Target, byte Skill, int Damage, int TargetHp, Packets.Position AttackerAt, Packets.Position TargetAt, uint ZoneId) : IPacketData<Z2CAttackNotify>
     {
         public const PacketId Id = PacketId.Z2CAttackNotify;
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
-        public const int WireSize = 41;
+        public const int WireSize = 45;
 
         public int GetWireSize() => WireSize;
 
@@ -476,6 +479,7 @@ public static partial class Packets
             writer.WriteInt32(TargetHp);
             AttackerAt.Write(ref writer);
             TargetAt.Write(ref writer);
+            writer.WriteUInt32(ZoneId);
         }
 
         public static Z2CAttackNotify Read(ref PacketReader reader)
@@ -487,7 +491,8 @@ public static partial class Packets
             var v4 = reader.ReadInt32();
             var v5 = Packets.Position.Read(ref reader);
             var v6 = Packets.Position.Read(ref reader);
-            return new(v0, v1, v2, v3, v4, v5, v6);
+            var v7 = reader.ReadUInt32();
+            return new(v0, v1, v2, v3, v4, v5, v6, v7);
         }
 
         public byte[] ToBytes() => Packets.ToBytes(this);

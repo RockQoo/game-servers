@@ -312,7 +312,12 @@ public sealed class Bot(int index, string name, Options options)
 
                         if (target == myId_)
                         {
-                            hp_ = targetHp;
+                            // 옛 존 피격은 새 존 입장 HP 보다 늦게 닿을 수 있다(Z2CHpNotify 와 같은 거르기).
+                            if (OwnHpFilter.Accept(attack.ZoneId, zoneId_))
+                            {
+                                hp_ = targetHp;
+                            }
+
                             if (targetHp == 0)
                             {
                                 Interlocked.Increment(ref Stats.Deaths);

@@ -2382,6 +2382,36 @@ namespace
         EXPECT_EQ(LastOwnHpSeen(1), healed) << "받는 쪽이 마지막으로 쥔 HP 가 서버 값과 같다(피격 값 " << hit << ")";
     }
 
+    // 피격 통지도 둘레 묶음이라, 맞은 틱의 묶음이 레인에 남은 채 경계를 넘으면 링크에 존 이동 요청보다 늦게 나간다.
+    // 받는 쪽 거르기: BotManagerTest.OwnAttackNotifyFromThePreviousZoneIsIgnored
+    TEST_F(ZoneFlowWireTest, HitQueuedBeforeACrossingTrailsTheZoneTransferAndCarriesTheOldZone)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {}));
+        const UnitId monsterId{Core::Ruid::Create()};
+        const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{kNpcX + 2.0f, kNpcY}, kMonsterSpec);
+        _zone->Units().AddUnit(monster);
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());   // 편입·출현 통지
+        _timeline.clear();
+
+        auto bite = Find(1)->GetClassSpec().BasicAttack();
+        bite.damage = 30;
+        ASSERT_TRUE(_zone->Combat().Request(*monster, UnitId{1}, Common::kMonsterAttackSkill, bite, std::chrono::steady_clock::now()));
+        ASSERT_NO_FATAL_FAILURE(Tick());   // 피격 통지는 레인에 남는다
+        ASSERT_NO_FATAL_FAILURE(SendZoneTransfer(1));
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto ids = IdsFor(1);
+        const auto attack = std::ranges::find(ids, PacketId::Z2CAttackNotify);
+        const auto transfer = std::ranges::find(ids, PacketId::Z2WZoneTransfer);
+        ASSERT_NE(attack, ids.end());
+        ASSERT_NE(transfer, ids.end());
+        EXPECT_LT(transfer, attack) << "묶음은 레인이 비울 때 나간다";
+        const auto notify = EventsFor(1, PacketId::Z2CAttackNotify).front().As<Common::Z2CAttackNotify>();
+        EXPECT_EQ(notify.target, UnitId{1});
+        EXPECT_EQ(notify.zoneId, _zone->GetZoneId()) << "옛 존 번호를 보고 받는 쪽이 버린다";
+    }
+
     // 같은 존으로 되돌아온 입장은 존 번호가 같아, 존 이동 전 묶음에 남은 물약 HP 를 받는 쪽이 거르지 못한다.
     TEST_F(ZoneFlowWireTest, ReturnedEntryAfterAPotionLeavesTheCurrentHpLast)
     {

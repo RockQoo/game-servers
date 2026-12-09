@@ -408,7 +408,7 @@ namespace
         Tick();
         // 기사 150 x 140% = 210. 60 은 210 의 29%(쉰다), 150 의 40%(직업 기본값이면 쉬지 않는다).
         BotTest::Deliver(*_connects[0], session, Common::Z2CAttackNotify{.attacker = Common::UnitId{901}, .target = Common::UnitId{42},
-                                                                          .skill = Common::SkillId{1}, .damage = 150, .targetHp = 60});
+                                                                          .skill = Common::SkillId{1}, .damage = 150, .targetHp = 60, .zoneId = Common::ZoneId{1}});
         Tick();
         EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting);
     }
@@ -532,6 +532,31 @@ namespace
         EXPECT_EQ(attacks.size(), 1u) << "옛 존 HP 10 을 버려 HP 150 으로 사냥한다(받으면 10/150 < 30% 라 쉰다)";
     }
 
+    // 옛 존에서 맞은 피격 통지도 둘레 묶음이라 새 존 입장 HP 보다 늦게 닿을 수 있다. 새 존은 가득이라 회복 통지가 더 없어
+    // 받아들이면 다음 피격까지 옛 값으로 쉬기를 되풀이한다. 서버 쪽 순서: ZoneFlowWireTest.HitQueuedBeforeACrossingTrailsTheZoneTransferAndCarriesTheOldZone
+    TEST_F(BotManagerTest, OwnAttackNotifyFromThePreviousZoneIsIgnored)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        BotTest::Deliver(*_connects[0], session, Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{42}, .zoneId = Common::ZoneId{2}});
+        BotTest::Deliver(*_connects[0], session,
+                         Common::Z2CHpNotify{.unitId = Common::UnitId{42}, .hp = 150, .maxHp = 150, .zoneId = Common::ZoneId{2}});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CAttackNotify{.attacker = Common::UnitId{901}, .target = Common::UnitId{42},
+                                                                          .skill = Common::SkillId{1}, .damage = 120, .targetHp = 30,
+                                                                          .zoneId = Common::ZoneId{1}});
+        Tick();
+        EXPECT_NE(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting) << "옛 존 피격 HP 30 으로는 쉬지 않는다";
+
+        BotTest::Deliver(*_connects[0], session, Common::Z2CAttackNotify{.attacker = Common::UnitId{901}, .target = Common::UnitId{42},
+                                                                          .skill = Common::SkillId{1}, .damage = 120, .targetHp = 30,
+                                                                          .zoneId = Common::ZoneId{2}});
+        Tick();
+        EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting) << "새 존 피격 HP 30 은 받아 쉰다";
+    }
+
     // 새 존의 입장 HP 는 둘레 묶음으로 나가 입장 통지보다 늦게(다른 틱에) 닿을 수 있다. 그 사이 틱이 옛 존의 낮은 HP 로
     // 쉬기를 정하면 가득 찬 HP 가 와도 쉬기 시간(8초) 동안 서 있다. 서버 쪽 순서: ZoneFlowWireTest.EnteringHpLeavesAfterTheEnterNotifyOnlyWhenTheBroadcastLaneFlushes
     TEST_F(BotManagerTest, LowHpBotCrossingIntoAZoneDoesNotRestBeforeItsNewHpArrives)
@@ -546,7 +571,8 @@ namespace
         Tick();
         // 옛 존에서 HP 가 30(20%)으로 떨어진 직후 존을 넘었다. 새 존 HP 는 아직 오지 않았다.
         BotTest::Deliver(*_connects[0], session, Common::Z2CAttackNotify{.attacker = Common::UnitId{901}, .target = Common::UnitId{42},
-                                                                          .skill = Common::SkillId{1}, .damage = 120, .targetHp = 30});
+                                                                          .skill = Common::SkillId{1}, .damage = 120, .targetHp = 30,
+                                                                          .zoneId = Common::ZoneId{1}});
         BotTest::Deliver(*_connects[0], session, Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{42}, .zoneId = Common::ZoneId{2}});
         Tick();
         EXPECT_NE(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting) << "새 존의 내 HP 를 받기 전엔 쉬기를 정하지 않는다";
@@ -712,7 +738,7 @@ namespace
 
         // 죽으면 부활을 기다린다.
         BotTest::Deliver(*_connects[0], session, Common::Z2CAttackNotify{.attacker = Common::UnitId{901}, .target = Common::UnitId{42},
-                                                                          .skill = Common::SkillId{1}, .damage = 150, .targetHp = 0});
+                                                                          .skill = Common::SkillId{1}, .damage = 150, .targetHp = 0, .zoneId = Common::ZoneId{1}});
         Tick();
         EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Dead);
     }

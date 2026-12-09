@@ -24,7 +24,7 @@ namespace
     static_assert(UnitMove::kWireBytes == 16, "Z2CMoveNotify 크기 주석(16바이트 x 256)");
     static_assert(UnitAppearInfo::kWireBytes == 29, "Z2CUnitAppear 크기 주석(29바이트 x 256)");
     static_assert(GhostState::kWireBytes == 30, "GhostSyncPacket 크기 주석(상태 30바이트)");
-    static_assert(Z2CAttackNotify::kWireBytes == 41, "GhostSyncPacket 크기 주석(가장 긴 고스트 통지 41)");
+    static_assert(Z2CAttackNotify::kWireBytes == 45, "GhostSyncPacket 크기 주석(가장 긴 고스트 통지 45)");
     static_assert(GhostHit::kWireBytes == 41, "GhostSyncPacket 크기 주석(타격 41바이트)");
     static_assert(Z2CSkillNotify::kWireBytes == 38);
     static_assert(Z2CLevelUpNotify::kWireBytes == 17);
@@ -124,7 +124,7 @@ namespace
         const GhostEvent event{UnitId{2}, Position{1.0f, 2.0f}, true, static_cast<uint16_t>(Z2CAttackNotify::kPacketId),
                                std::vector<byte>(MaxGhostNotifyBytes())};
         const GhostHit hit{UnitId{1}, UnitId{2}, ZoneId{2}, SkillId{1}, 10, Position{1.0f, 2.0f}, Position{3.0f, 4.0f}};
-        EXPECT_EQ(attackBytes.size(), 41u);
+        EXPECT_EQ(attackBytes.size(), 45u);
         EXPECT_EQ(Bytes(event).size(), 21u + MaxGhostNotifyBytes()) << "통지 하나 = 머리 21바이트 + 본문";
         EXPECT_EQ(Bytes(hit).size(), 41u) << "타격 하나";
 
@@ -139,7 +139,7 @@ namespace
         EXPECT_LE(ToBytes(full).size(), kMaxFrameBodyBytes);
     }
 
-    // GhostSyncPacket 의 kMaxEvents 는 "통지 최대 62바이트(머리 21 + 공격 통지 41)"로 정했다(world-zone.yml).
+    // GhostSyncPacket 의 kMaxEvents 는 "통지 최대 66바이트(머리 21 + 공격 통지 45)"로 정했다(world-zone.yml).
     // 목록의 통지는 모두 고정 길이라 기본값으로 직렬화한 크기가 곧 그 통지의 크기다.
     TEST(PacketFormatTest, EveryGhostNoticeFitsTheChunkBudget)
     {
@@ -148,15 +148,15 @@ namespace
         {
             ++count;
             EXPECT_EQ(DirectionOf(TPacket::kPacketId), EPacketDirection::Z2C) << "클라이언트에게 가는 통지만 넘긴다";
-            EXPECT_LE(ToBytes(TPacket{}).size(), 41u) << static_cast<uint16_t>(TPacket::kPacketId) << " 번 통지가 공격 통지(41)보다 길다";
+            EXPECT_LE(ToBytes(TPacket{}).size(), 45u) << static_cast<uint16_t>(TPacket::kPacketId) << " 번 통지가 공격 통지(45)보다 길다";
         });
         EXPECT_EQ(count, 5u) << "공격·부활·시전/투사체·레벨 업·봇 상태";
-        EXPECT_EQ(MaxGhostNotifyBytes(), 41u) << "주석의 최대(공격 통지 41)와 같다";
+        EXPECT_EQ(MaxGhostNotifyBytes(), 45u) << "주석의 최대(공격 통지 45)와 같다";
         EXPECT_TRUE(GhostNotifies::Contains(PacketId::Z2CLevelUpNotify));
         EXPECT_FALSE(GhostNotifies::Contains(PacketId::Z2CUnitDisappear));
     }
 
-    // 위 크기 검사는 고정 길이에 기댄다: 가변 길이 통지는 빈 목록으로 재면 41 이하라 크기 검사를 그냥 통과한다.
+    // 위 크기 검사는 고정 길이에 기댄다: 가변 길이 통지는 빈 목록으로 재면 45 이하라 크기 검사를 그냥 통과한다.
     TEST(PacketFormatTest, EveryGhostNoticeIsFixedLength)
     {
         GhostNotifies::ForEach([]<typename TPacket>(std::type_identity<TPacket>)
@@ -165,9 +165,9 @@ namespace
                                                     << " 번 통지가 가변 길이다 -- 고스트 조각 예산(kMaxEvents)을 다시 정해야 한다";
         });
 
-        // 확인 방법이 가변 길이를 실제로 잡는지: 크기 검사(41 이하)는 통과하지만 고정 길이 검사에서 걸린다.
-        EXPECT_LE(ToBytes(VariableLengthNotice{}).size(), 41u) << "기본값(빈 목록)으로 재면 크기 검사로는 못 잡는다";
-        EXPECT_GT(ToBytes(VariableLengthNotice{.values = std::vector<int32_t>(32, 1)}).size(), 41u);
+        // 확인 방법이 가변 길이를 실제로 잡는지: 크기 검사(45 이하)는 통과하지만 고정 길이 검사에서 걸린다.
+        EXPECT_LE(ToBytes(VariableLengthNotice{}).size(), 45u) << "기본값(빈 목록)으로 재면 크기 검사로는 못 잡는다";
+        EXPECT_GT(ToBytes(VariableLengthNotice{.values = std::vector<int32_t>(32, 1)}).size(), 45u);
         EXPECT_FALSE(IsFixedWireSize<VariableLengthNotice>());
     }
 
@@ -213,12 +213,12 @@ namespace
         EXPECT_EQ(ToBytes(moves), Bytes(uint16_t{2}, int64_t{5}, 1.0f, 2.0f, int64_t{9}, -3.0f, 4.5f));
         EXPECT_EQ(RoundTrip(moves).moves.size(), 2u);
 
-        // 공격 통지는 앞 25바이트(누가·누구를·기술·피해·남은 HP) 뒤에 서버가 판정에 쓴 두 위치(클라이언트 TryReadAttackPositions).
+        // 공격 통지는 앞 25바이트(누가·누구를·기술·피해·남은 HP) 뒤에 서버가 판정에 쓴 두 위치(클라이언트 TryReadAttackPositions), 그 뒤 판정한 존.
         const Z2CAttackNotify attack{.attacker = UnitId{1}, .target = UnitId{2}, .skill = SkillId{4},
                                      .damage = 30, .targetHp = 70, .attackerAt = Position{1.5f, 2.5f},
-                                     .targetAt = Position{-3.0f, 4.0f}};
+                                     .targetAt = Position{-3.0f, 4.0f}, .zoneId = ZoneId{3}};
         EXPECT_EQ(ToBytes(attack), Bytes(int64_t{1}, int64_t{2}, SkillId{4}.Value(),
-                                         int32_t{30}, int32_t{70}, 1.5f, 2.5f, -3.0f, 4.0f));
+                                         int32_t{30}, int32_t{70}, 1.5f, 2.5f, -3.0f, 4.0f, uint32_t{3}));
 
         const Z2CAttackRejected rejected{.target = UnitId{2}, .skill = SkillId{1}, .reason = EAttackReject::OutOfRange};
         EXPECT_EQ(ToBytes(rejected), Bytes(int64_t{2}, SkillId{1}.Value(),
