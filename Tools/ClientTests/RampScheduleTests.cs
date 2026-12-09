@@ -84,6 +84,28 @@ public sealed class RampScheduleTests
     }
 
     [TestMethod]
+    public void StallDelaysTheEndOnlyByTheTimeOverMaxLag()
+    {
+        // 5초 멈춤 중 MaxLag(100ms) 몫은 따라잡으므로 마지막 봇은 약 4.9초만 늦다(demo.ps1 준비 시한 주석).
+        var normal = Launch(50, 600, (_, due) => WakeOnTimerTick(due));
+        var stalled = false;
+        var late = Launch(50, 600, (now, due) =>
+        {
+            if (!stalled && due > TimeSpan.FromSeconds(1))
+            {
+                stalled = true;
+                return due + TimeSpan.FromSeconds(5);
+            }
+
+            return WakeOnTimerTick(due);
+        });
+
+        var lost = late[^1] - normal[^1];
+        var expected = TimeSpan.FromSeconds(5) - RampSchedule.MaxLag;
+        Assert.IsTrue((lost - expected).Duration() <= TimeSpan.FromMilliseconds(20), $"늦어진 시간 {lost.TotalMilliseconds}ms");
+    }
+
+    [TestMethod]
     public void CancelStopsTheWaitBetweenBots()
     {
         // 실제 Task.Delay 다. 가장 느린 --ramp(간격 100초)에서 첫 봇 뒤 Ctrl+C 가 남은 간격을 다 기다리지 않게.

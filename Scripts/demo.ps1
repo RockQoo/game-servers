@@ -70,7 +70,7 @@ $zoneArgs = if ($HomeZone -ne 0) { "--home-zone=$HomeZone --cross=0" } else { '-
 # 준비(전원 접속·로그인, --home-zone 이면 그 존까지 걷기)가 --prepare-timeout 안에 안 끝나면 봇이 모두 멈춘다.
 # 준비 시계는 접속 전에 시작하므로 시한 = 접속에 걸리는 시간(봇 수 / 접속 속도) + 로그인·걷기 여유 60초.
 # 봇은 앞 봇 예정 시각 + 1/ramp 까지 기다리고 타이머 해상도만큼 늦은 것은 따라잡아 평균 접속 속도가 ramp 다(Tools/StressBot/RampSchedule.cs).
-# 접속 루프가 100ms 넘게 멈추면 그 시간은 따라잡지 않아 접속이 그만큼 늦게 끝나고, 그 몫은 여유 60초에서 나간다.
+# 접속 루프가 멈추면 100ms(MaxLag) 몫만 따라잡고 그 넘는 시간만큼 접속이 늦게 끝나며(5초 멈춤이면 약 4.9초), 그 몫은 여유 60초에서 나간다.
 $ramp = 50
 $prepareTimeout = [math]::Ceiling($Bots / $ramp) + 60
 $botCommand = "Set-Location '$root'; dotnet run -c Release --project Tools/StressBot -- --bots=$Bots --duration=$seconds --ramp=$ramp --prepare-timeout=$prepareTimeout $zoneArgs"
