@@ -2701,9 +2701,11 @@ namespace
         const Common::ItemId potion{9001};
         ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
         (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
-        _zone->SetFanoutObserverForTest([](const std::vector<Core::SessionId>&, const PacketId packetId, const std::vector<byte>&) {
+        int32_t throws = 0;
+        _zone->SetFanoutObserverForTest([&throws](const std::vector<Core::SessionId>&, const PacketId packetId, const std::vector<byte>&) {
             if (packetId == PacketId::Z2CHpNotify)
             {
+                ++throws;
                 throw std::bad_alloc();
             }
         });
@@ -2712,6 +2714,7 @@ namespace
         const auto used = Use(potion);
         (void)::testing::internal::GetCapturedStdout();
 
+        ASSERT_EQ(throws, 1) << "HP 통지가 실제로 던졌다(전제)";
         EXPECT_EQ(used.errorCode, 0) << "결과 패킷이 나갔다";
         EXPECT_EQ(used.templateId, 4);
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100);
