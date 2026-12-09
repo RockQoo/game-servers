@@ -365,5 +365,34 @@ namespace
             _zone.Loots().Drop(MonsterSpec{.dropGold = 5, .dropItem = EItemType::None}, Common::Position{50.0f, 50.0f}, start);
         }
         EXPECT_EQ(_zone.Loots().GetDroppedTotal(), kDrops) << "골드만, 한 번에 하나씩";
+
+        // 확률 0 이면 아이템을 적어도 없다.
+        _zone.Loots().Drop(MonsterSpec{.dropGold = 0, .dropItem = EItemType::Fur, .dropChance = 0}, Common::Position{50.0f, 50.0f}, start);
+        EXPECT_EQ(_zone.Loots().GetDroppedTotal(), kDrops);
+    }
+
+    // 학살 숲(monsters.csv drop_pick random, drop_chance 100): 잡을 때마다 아이템 하나, 종류는 풀 전체에 퍼진다.
+    TEST_F(PickupTest, RandomDropAlwaysGivesAnItemFromThePool)
+    {
+        const auto start = Clock::now();
+        constexpr MonsterSpec kRandom{.dropGold = 2, .dropItem = EItemType::None, .dropPick = EDropPick::Random, .dropChance = 100};
+        std::vector<UnitId> items;
+        constexpr int32_t kDrops = 60;
+        for (int32_t i = 0; i < kDrops; ++i)
+        {
+            const auto dropped = _zone.Loots().Drop(kRandom, Common::Position{50.0f, 50.0f}, start);
+            ASSERT_EQ(dropped.size(), 2u) << "골드 + 아이템";
+            items.push_back(dropped.back());
+        }
+        Tick(start);   // 편입
+        std::set<EItemType> types;
+        for (const auto id : items)
+        {
+            const auto unit = _zone.Units().FindUnit(id);
+            ASSERT_TRUE(unit);
+            types.insert(unit->Get<LootComponent>()->GetItemType());
+        }
+        EXPECT_EQ(types, (std::set<EItemType>{EItemType::Feather, EItemType::Fur, EItemType::Claw}))
+            << "60번이면 세 종류가 다 나온다(하나라도 빠질 확률 3 x (2/3)^60, 약 10^-10)";
     }
 }

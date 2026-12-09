@@ -9,9 +9,10 @@
 #include "Server/Core/Src/Metrics/AllocCounters.h"
 
 void MonsterSpawner::AddSlot(const MonsterSpec& spec, const Common::Position home,
-                             const std::optional<std::chrono::milliseconds> respawn)
+                             const std::optional<std::chrono::milliseconds> respawn,
+                             const std::optional<std::chrono::milliseconds> corpse)
 {
-    auto& slot = _slots.emplace_back(Slot{.spec = &spec, .home = home, .respawn = respawn});
+    auto& slot = _slots.emplace_back(Slot{.spec = &spec, .home = home, .respawn = respawn, .corpse = corpse});
     Spawn(slot);
 }
 
@@ -33,7 +34,7 @@ void MonsterSpawner::Tick(const Clock::time_point now)
         {
             continue;
         }
-        if (unit && now - unit->Get<CombatComponent>()->GetDiedAt() < _timing.corpse)
+        if (unit && now - unit->Get<CombatComponent>()->GetDiedAt() < slot.corpse.value_or(_timing.corpse))
         {
             continue;   // 시체로 남아 있는 중
         }

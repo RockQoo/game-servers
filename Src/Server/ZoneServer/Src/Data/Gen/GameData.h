@@ -96,8 +96,12 @@ struct MonsterRow
     int32_t damage{};
     // gold(0~1000000): 죽으면 늘 떨어뜨리는 골드
     int32_t gold{};
-    // drop_item(빈 칸이면 None): 확률로 떨어뜨리는 아이템(빈 칸 = None)
+    // drop_item(빈 칸이면 None): 확률로 떨어뜨리는 아이템(빈 칸 = None). drop_pick 이 random 이면 None 이어야 한다(OnLoaded)
     Common::EItemType dropItem{};
+    // drop_pick(열이 없으면 Item, 빈 칸이면 Item): 아이템 고르는 법 item(drop_item 하나)·random(아이템 종류 중 무작위). 열이 없거나 비면 item
+    Common::EDropPick dropPick{};
+    // drop_chance(0~100, 열이 없으면 30): 아이템 룻이 같이 떨어질 확률(%). 열이 없으면 30
+    int32_t dropChance{};
     // ai(열이 없으면 Melee): 행동 트리(열이 없는 옛 표는 melee). 봇은 dummy 를 때리지 않는다
     Common::EMonsterAi ai{};
     // area_skill(0~254, 열이 없으면 0): 광역 기술(skills.csv id, 0 = 없음). ref 를 걸지 않는다 -- "있나"와 "자기 둘레 원인가"를 PostLoad 가 한 문구로 같이 본다(boss 는 있어야 한다, OnLoaded)
@@ -155,8 +159,10 @@ struct SpawnRow
     std::optional<float> y{};
     // radius(0~100, 열이 없거나 비면 없음): x·y 줄에서 count 가 2 이상이면 그 둘레 원 위에 고르게(몰이 스폰)
     std::optional<float> radius{};
-    // respawn_ms(0~600000, 열이 없거나 비면 없음): x·y 줄만. 그 자리가 다시 서기까지(비우면 기본 5초)
+    // respawn_ms(0~600000, 열이 없거나 비면 없음): x·y 줄만. 그 자리가 다시 서기까지(시체가 사라진 뒤부터, 비우면 기본 5초)
     std::optional<int32_t> respawnMs{};
+    // corpse_ms(0~600000, 열이 없거나 비면 없음): x·y 줄만. 죽은 뒤 시체로 남는 시간(비우면 기본 3초). 0 이면 다음 틱에 치운다
+    std::optional<int32_t> corpseMs{};
 };
 
 // Shared/Data/spawns.csv.

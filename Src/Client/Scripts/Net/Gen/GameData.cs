@@ -12,12 +12,14 @@ public static partial class ZoneLayout
     /// <param name="Column">column(0~63): 격자의 열(0부터, 왼쪽이 0)</param>
     /// <param name="Row">row(0~63): 격자의 행(0부터, 위쪽이 0)</param>
     /// <param name="Size">size(AoiCellSize~10000): 한 변 길이(월드 단위). 모든 존이 같고 시야 칸의 배수</param>
+    /// <param name="Server">server(1~64, 열이 없으면 1): 기본 실행 배치에서 이 존을 맡는 ZoneServer 번호(Scripts/start-servers.ps1 이 같은 번호끼리 한 프로세스로 띄운다, 클라이언트는 바닥·지도에 적는다). 서버는 읽지 않는다 -- 실제 담당은 실행 인자</param>
     public readonly partial record struct Zone(
         uint Id,
         string Name,
         int Column,
         int Row,
-        float Size) : IDataRow
+        float Size,
+        int Server) : IDataRow
     {
         uint IDataRow.Key => (uint)Id;
     }
@@ -64,7 +66,8 @@ public sealed partial class ZoneTable
                 line.Text("name"),
                 line.Int("column", 0, 63),
                 line.Int("row", 0, 63),
-                line.Float("size", ZoneLayout.AoiCellSize, 10000.0f));
+                line.Float("size", ZoneLayout.AoiCellSize, 10000.0f),
+                !table.HasColumn("server") ? 1 : line.Int("server", 1, 64));
             if (!result.byKey_.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} 존 {row.Id} 이 겹친다");
@@ -532,6 +535,87 @@ public sealed partial class LevelTable
     }
 }
 
+/// <summary>props.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+/// <param name="Id">id(1~1000000): 줄 번호(1부터, 생성기가 매긴다)</param>
+/// <param name="Zone">zone(1~10000, zones.csv 의 id)</param>
+/// <param name="Model">model: Src/Client/Assets/Models/&lt;model&gt;.glb (클라이언트가 파일이 있나 본다)</param>
+/// <param name="X">x(0~100000): 존 왼쪽 아래에서 잰 거리(월드 단위, spawns.csv 와 같다)</param>
+/// <param name="Y">y(0~100000)</param>
+/// <param name="Angle">angle(0~360, 열이 없으면 0): 세로축 회전(도)</param>
+public readonly partial record struct PropPlacement(
+    uint Id,
+    uint Zone,
+    string Model,
+    float X,
+    float Y,
+    float Angle) : IDataRow
+{
+    uint IDataRow.Key => (uint)Id;
+}
+
+/// <summary>
+/// Shared/Data/props.csv.
+/// 존 바닥에 세우는 소품(클라이언트만, 서버는 읽지 않는다 -- 충돌·길막기 없음). polyfork 소품이라 실제 크기 그대로 세운다.
+/// 원본은 Tools/ZoneLayout/build-layout.mjs 가 spawns.csv 와 같이 만든다(무리 중심에 테마 소품).
+/// </summary>
+public sealed partial class PropTable
+{
+    private readonly List<PropPlacement> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, PropPlacement> byKey_ = [];
+
+    private PropTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<PropPlacement> All => rows_;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, PropPlacement> Rows => byKey_;
+
+    public PropPlacement? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"props.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침. 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static PropTable Load(CsvTable table)
+    {
+        var result = new PropTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new PropPlacement(
+                (uint)line.Int("id", 1, 1000000),
+                (uint)line.Int("zone", 1, 10000),
+                line.Text("model"),
+                line.Float("x", 0.0f, 100000.0f),
+                line.Float("y", 0.0f, 100000.0f),
+                !table.HasColumn("angle") ? 0.0f : line.Float("angle", 0.0f, 360.0f));
+            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} 소품 {row.Id} 이 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        return result;
+    }
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, PropPlacement row)
+    {
+        rows_[index] = row;
+        byKey_[(uint)row.Id] = row;
+    }
+}
+
 /// <summary>
 /// 데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 속성 하나). 쓰는 곳은 GameData.Instance.Get&lt;행 타입&gt;(id) / GetAll&lt;행 타입&gt;() --
 /// 읽기 전용 행(record struct 값), 없으면 null. 행 타입 하나 = 표 하나(공개 타입 spec 과 csv 행 둘 다), 없는 표는 던진다.
@@ -544,13 +628,14 @@ public sealed partial class GameData
 
     private readonly Dictionary<Type, object> tables_ = [];
 
-    private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels)
+    private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels, PropTable props)
     {
         ZoneTable = zones;
         MonsterTable = monsters;
         ClassTable = classes;
         SkillTable = skills;
         LevelTable = levels;
+        PropTable = props;
     }
 
     /// <summary>Load 전에 부르면 던진다(null 을 돌려주지 않는다).</summary>
@@ -573,13 +658,16 @@ public sealed partial class GameData
     /// <summary>levels.csv.</summary>
     public LevelTable LevelTable { get; }
 
-    /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
+    /// <summary>props.csv.</summary>
+    public PropTable PropTable { get; }
+
+    /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv·props.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
     public static void Load(string dataDir) => instance_ = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));
 
     /// <summary>전역에 두지 않고 읽기만 한다(테스트). open = csv 파일 이름 → 표.</summary>
     public static GameData Read(Func<string, CsvTable> open)
     {
-        var data = new GameData(ZoneTable.Load(open("zones.csv")), MonsterTable.Load(open("monsters.csv")), ClassTable.Load(open("classes.csv")), SkillTable.Load(open("skills.csv")), LevelTable.Load(open("levels.csv")));
+        var data = new GameData(ZoneTable.Load(open("zones.csv")), MonsterTable.Load(open("monsters.csv")), ClassTable.Load(open("classes.csv")), SkillTable.Load(open("skills.csv")), LevelTable.Load(open("levels.csv")), PropTable.Load(open("props.csv")));
         data.CheckRefs();
         data.PostLoad();
         data.Verify();
@@ -589,6 +677,7 @@ public sealed partial class GameData
         data.tables_[typeof(SkillSpec)] = data.SkillTable.Rows;
         data.tables_[typeof(SkillRow)] = data.SkillTable.RowsByKey;
         data.tables_[typeof(LevelSpec)] = data.LevelTable.Rows;
+        data.tables_[typeof(PropPlacement)] = data.PropTable.Rows;
         return data;
     }
 
@@ -619,6 +708,16 @@ public sealed partial class GameData
                 {
                     throw new InvalidDataException($"{ClassTable.Where(index, "skills")} skills.csv 에 없는 기술 {item}");
                 }
+            }
+        }
+
+        var propsRows = PropTable.All;
+        for (var index = 0; index < propsRows.Count; index++)
+        {
+            var row = propsRows[index];
+            if (ZoneTable.Find((uint)row.Zone) is null)
+            {
+                throw new InvalidDataException($"{PropTable.Where(index, "zone")} zones.csv 에 없는 존 {row.Zone}");
             }
         }
     }

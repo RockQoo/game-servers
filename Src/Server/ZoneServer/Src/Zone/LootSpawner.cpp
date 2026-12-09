@@ -11,6 +11,9 @@ namespace
 {
     // 한 점에 겹치지 않게 비켜 놓는다: 클라이언트에서 둘 다 보이고 따로 주울 수 있게.
     constexpr float kItemOffset = 0.8f;
+
+    // drop_pick random 의 풀. 함정: Shared/Schema/item.yml 에 아이템을 더하면 여기에도 더한다(생성 enum 에 값 목록이 없다).
+    constexpr std::array kRandomItems{EItemType::Feather, EItemType::Fur, EItemType::Claw};
 }
 
 std::vector<Common::UnitId> LootSpawner::Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now)
@@ -21,9 +24,12 @@ std::vector<Common::UnitId> LootSpawner::Drop(const MonsterSpec& spec, const Com
         dropped.push_back(Spawn(position, EItemType::None, spec.dropGold, now));
     }
 
-    if (spec.dropItem != EItemType::None && std::bernoulli_distribution(_config.itemChance)(_random))
+    const auto item = spec.dropPick == EDropPick::Random
+        ? kRandomItems[std::uniform_int_distribution<size_t>(0, kRandomItems.size() - 1)(_random)]
+        : spec.dropItem;
+    if (item != EItemType::None && std::bernoulli_distribution(static_cast<double>(spec.dropChance) / 100.0)(_random))
     {
-        dropped.push_back(Spawn(Common::Position{position.x + kItemOffset, position.y}, spec.dropItem, 1, now));
+        dropped.push_back(Spawn(Common::Position{position.x + kItemOffset, position.y}, item, 1, now));
     }
     return dropped;
 }

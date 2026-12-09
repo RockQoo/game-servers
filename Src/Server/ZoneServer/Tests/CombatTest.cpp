@@ -660,6 +660,31 @@ namespace
         EXPECT_TRUE(spawner.GetSlotUnit(1).IsValid()) << "기본 5초 뒤";
     }
 
+    // 학살 숲(spawns.csv corpse_ms 0·respawn_ms 0): 죽은 다음 틱에 치우고 그다음 틱에 새로 선다.
+    TEST_F(AttackTest, SlotWithZeroCorpseAndRespawnIsReplacedOnTheNextTwoTicks)
+    {
+        _zone.SpawnMonsterAt(kMonsterSpec, Common::Position{20.0f, 20.0f}, std::chrono::milliseconds{0}, std::chrono::milliseconds{0});
+        _zone.SpawnMonsterAt(kMonsterSpec, Common::Position{80.0f, 80.0f}, std::chrono::milliseconds{0});   // 시체는 기본 3초
+        const auto& spawner = _zone.Spawner();
+
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});   // 편입
+        const auto fastId = spawner.GetSlotUnit(0);
+        const auto slowId = spawner.GetSlotUnit(1);
+        for (const auto id : {fastId, slowId})
+        {
+            (void)_zone.Units().FindUnit(id)->Get<CombatComponent>().WLock()->TakeDamage(1000, start);
+        }
+
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 50ms, &_zone});
+        EXPECT_FALSE(_zone.Units().FindUnit(fastId)) << "시체 0 = 다음 틱에 치운다";
+        EXPECT_TRUE(_zone.Units().FindUnit(slowId)) << "기본 자리는 시체로 남는다";
+        _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
+        ASSERT_TRUE(spawner.GetSlotUnit(0).IsValid()) << "부활 0 = 그다음 틱에 새로 선다";
+        EXPECT_NE(spawner.GetSlotUnit(0), fastId);
+        EXPECT_EQ(spawner.GetSlotUnit(1), slowId) << "기본 자리는 아직 그 시체";
+    }
+
     TEST_F(AttackTest, ZoneTickPutsUnitsOnTheGridAndRevivesDeadPlayers)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);

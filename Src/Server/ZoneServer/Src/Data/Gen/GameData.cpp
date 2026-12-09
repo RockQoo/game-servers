@@ -30,6 +30,15 @@ namespace
         Fail(std::format("{} 모르는 아이템: '{}'(None·Feather·Fur·Claw)", line.Where("drop_item"), text));
     }
 
+    // monsters.csv drop_pick: item·random
+    [[nodiscard]] Common::EDropPick ReadMonstersDropPick(const Core::CsvFile::Row& line)
+    {
+        const auto text = line.Text("drop_pick");
+        if (text == "item") { return Common::EDropPick::Item; }
+        if (text == "random") { return Common::EDropPick::Random; }
+        Fail(std::format("{} 모르는 드롭 방식: '{}'(item·random)", line.Where("drop_pick"), text));
+    }
+
     // monsters.csv ai: melee·ranged·coward·pack·patrol·boss·dummy
     [[nodiscard]] Common::EMonsterAi ReadMonstersAi(const Core::CsvFile::Row& line)
     {
@@ -176,6 +185,8 @@ void MonsterTable::Load(const Core::CsvFile& file)
         row.damage = static_cast<int32_t>(line.Int("damage", 0, 100000));
         row.gold = static_cast<int32_t>(line.Int("gold", 0, 1000000));
         row.dropItem = line.Text("drop_item").empty() ? Common::EItemType::None : ReadMonstersDropItem(line);
+        row.dropPick = !file.HasColumn("drop_pick") ? Common::EDropPick::Item : line.Text("drop_pick").empty() ? Common::EDropPick::Item : ReadMonstersDropPick(line);
+        row.dropChance = !file.HasColumn("drop_chance") ? 30 : static_cast<int32_t>(line.Int("drop_chance", 0, 100));
         row.ai = !file.HasColumn("ai") ? Common::EMonsterAi::Melee : ReadMonstersAi(line);
         row.areaSkill = !file.HasColumn("area_skill") ? Common::SkillId{static_cast<uint8_t>(0)} : Common::SkillId{static_cast<uint8_t>(line.Int("area_skill", 0, 254))};
         row.exp = !file.HasColumn("exp") ? 0 : static_cast<int32_t>(line.Int("exp", 0, 1000000));
@@ -225,6 +236,7 @@ void SpawnTable::Load(const Core::CsvFile& file)
         row.y = OptionalText(file, line, "y").empty() && OptionalText(file, line, "x").empty() ? std::optional<float>{} : std::optional<float>{line.Float("y", 0.0f, 100000.0f)};
         row.radius = OptionalText(file, line, "radius").empty() ? std::optional<float>{} : std::optional<float>{line.Float("radius", 0.0f, 100.0f)};
         row.respawnMs = OptionalText(file, line, "respawn_ms").empty() ? std::optional<int32_t>{} : std::optional<int32_t>{static_cast<int32_t>(line.Int("respawn_ms", 0, 600000))};
+        row.corpseMs = OptionalText(file, line, "corpse_ms").empty() ? std::optional<int32_t>{} : std::optional<int32_t>{static_cast<int32_t>(line.Int("corpse_ms", 0, 600000))};
         _rows.push_back(std::move(row));
         _lines.push_back(line.Line());
     }

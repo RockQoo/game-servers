@@ -45,7 +45,24 @@ namespace
         EXPECT_EQ(orc->bite.damage, 15);
         EXPECT_EQ(orc->dropGold, 12);
         EXPECT_EQ(orc->dropItem, EItemType::Claw);
+        EXPECT_EQ(orc->dropPick, EDropPick::Item) << "drop_pick 열이 없으면 item";
+        EXPECT_EQ(orc->dropChance, 30) << "drop_chance 열이 없으면 30%";
         EXPECT_EQ(GetGameData().Get<MonsterSpec>(3), nullptr);
+    }
+
+    TEST_F(MonsterTableTest, DropPickAndChanceColumns)
+    {
+        Load("id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,drop_pick,drop_chance\n"
+             "1,40,20,8,25,4,1200,4,3,None,random,100\n2,40,20,8,25,4,1200,4,3,Fur,,0\n",
+             "zone,monster,count\n");
+        const auto* const random = GetGameData().Get<MonsterSpec>(1);
+        ASSERT_NE(random, nullptr);
+        EXPECT_EQ(random->dropPick, EDropPick::Random);
+        EXPECT_EQ(random->dropChance, 100);
+        const auto* const never = GetGameData().Get<MonsterSpec>(2);
+        ASSERT_NE(never, nullptr);
+        EXPECT_EQ(never->dropPick, EDropPick::Item) << "빈 칸은 item";
+        EXPECT_EQ(never->dropChance, 0);
     }
 
     TEST_F(MonsterTableTest, SpawnListInterleavesKindsPerZone)
@@ -120,6 +137,12 @@ namespace
         expectThrow(header + "1,40,20,8,25,4,1200,4,3,None\n1,40,20,8,25,4,1200,4,3,None\n", "zone,monster,count\n", "겹친다");
         expectThrow("id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai\n1,40,20,8,25,4,1200,4,3,None,sniper\n",
                     "zone,monster,count\n", "monsters.csv:2 ai 모르는 ai: 'sniper'");
+        // 무작위 드롭에 아이템을 같이 적으면 어느 쪽인지 모른다.
+        const std::string dropHeader = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,drop_pick,drop_chance\n";
+        expectThrow(dropHeader + "1,40,20,8,25,4,1200,4,3,Fur,random,100\n", "zone,monster,count\n",
+                    "monsters.csv:2 drop_item drop_pick 이 random 이면 drop_item 은 None 이다");
+        expectThrow(dropHeader + "1,40,20,8,25,4,1200,4,3,None,random,101\n", "zone,monster,count\n", "monsters.csv:2 drop_chance");
+        expectThrow(dropHeader + "1,40,20,8,25,4,1200,4,3,None,always,100\n", "zone,monster,count\n", "monsters.csv:2 drop_pick");
         // 보스는 광역 기술이 있어야 하고, 그 기술은 skills.csv 의 자기 둘레 원이다(뒤 둘은 PostLoad 가 본다).
         const std::string bossHeader = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai,area_skill\n";
         expectThrow(bossHeader + "1,40,20,8,25,4,1200,4,3,None,boss,0\n", "zone,monster,count\n", "boss 는 광역 기술(area_skill)이 있어야 한다");

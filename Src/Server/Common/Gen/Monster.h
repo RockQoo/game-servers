@@ -25,7 +25,18 @@ namespace Common
         // 테스트 몹. 서 있기만 한다(쫓지도 때리지도 않는다). 죽지 않는다 -- HP 가 바닥나면 다시 찬다(Monster 생성자)
         Dummy = 6,
     };
+
+    // 몬스터가 아이템 룻을 고르는 법. monsters.csv 의 drop_pick 열(item·random)이고, 떨어뜨릴지는 drop_chance 가 정한다.
+    // 와이어에는 실리지 않는다(룻 출현에는 고른 아이템 종류만 간다).
+    enum class EDropPick : uint8_t
+    {
+        // drop_item 에 적은 아이템 하나(None 이면 아이템 없음)
+        Item = 0,
+        // 아이템 종류(item.yml EItemType 의 None 밖 전부) 중 하나를 고르게 무작위로. drop_item 은 None 이어야 한다
+        Random = 1,
+    };
 }
 
 // `Common::` 없이 바로 쓰기 위한 전역 노출. enum class 라 열거자는 여전히 타입 이름으로 한정한다.
 using Common::EMonsterAi;
+using Common::EDropPick;

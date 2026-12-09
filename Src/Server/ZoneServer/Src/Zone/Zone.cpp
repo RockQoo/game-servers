@@ -777,12 +777,11 @@ void Zone::SpawnMonsters(const std::span<const MonsterSpec* const> monsters)
     LOG.Info(ELogCategory::Zone, "몬스터 배치").KV("Zone", _def.zoneId).KV("Count", count);
 }
 
-void Zone::SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home, const std::optional<std::chrono::milliseconds> respawn)
+// 자리마다 로그를 남기지 않는다: 존마다 수백 자리라 기동 로그를 덮는다(모은 수는 ZoneApp 이 남긴다).
+void Zone::SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home, const std::optional<std::chrono::milliseconds> respawn,
+                          const std::optional<std::chrono::milliseconds> corpse)
 {
-    _spawner.AddSlot(spec, home, respawn);
-    LOG.Info(ELogCategory::Zone, "몬스터 고정 배치")
-        .KV("Zone", _def.zoneId).KV("Template", static_cast<int32_t>(spec.templateId)).KV("X", home.x).KV("Y", home.y)
-        .KV("RespawnMs", respawn ? respawn->count() : -1);
+    _spawner.AddSlot(spec, home, respawn, corpse);
 }
 
 void Zone::RequestAssist(const Common::UnitId helper, const Common::UnitId target)

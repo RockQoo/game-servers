@@ -20,6 +20,7 @@ struct ZoneSpawnList
         const MonsterSpec* spec{};
         Common::Position offset{};
         std::optional<std::chrono::milliseconds> respawn;   // 시체가 사라진 뒤부터 센다
+        std::optional<std::chrono::milliseconds> corpse;    // 없으면 기본(MonsterSpawner::Timing)
     };
     std::vector<Fixed> fixed;
 };

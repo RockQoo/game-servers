@@ -102,6 +102,13 @@ tables:
         max: 10000
         default: 64
         doc: 이 존에 세울 수 있는 몬스터 수(spawns.csv 합계, 서버만). 넘으면 입장 지점이 덮인다. zone.cfg spawn.scale 이 1 보다 크면 보지 않는다
+      - name: server
+        type: int32
+        cpp: false
+        min: 1
+        max: 64
+        default: 1
+        doc: 기본 실행 배치에서 이 존을 맡는 ZoneServer 번호(Scripts/start-servers.ps1 이 같은 번호끼리 한 프로세스로 띄운다, 클라이언트는 바닥·지도에 적는다). 서버는 읽지 않는다 -- 실제 담당은 실행 인자
 
   - name: monsters
     csv: monsters.csv
@@ -187,7 +194,21 @@ tables:
         names: exact
         empty: None
         label: 아이템
-        doc: 확률로 떨어뜨리는 아이템(빈 칸 = None)
+        doc: 확률로 떨어뜨리는 아이템(빈 칸 = None). drop_pick 이 random 이면 None 이어야 한다(OnLoaded)
+      - name: drop_pick
+        type: EDropPick
+        cs: false
+        default: Item
+        empty: Item
+        label: 드롭 방식
+        doc: 아이템 고르는 법 item(drop_item 하나)·random(아이템 종류 중 무작위). 열이 없거나 비면 item
+      - name: drop_chance
+        type: int32
+        cs: false
+        min: 0
+        max: 100
+        default: 30
+        doc: 아이템 룻이 같이 떨어질 확률(%). 열이 없으면 30
       - name: ai
         type: EMonsterAi
         default: Melee
@@ -260,7 +281,13 @@ tables:
         min: 0
         max: 600000
         optional: true
-        doc: x·y 줄만. 그 자리가 다시 서기까지(비우면 기본 5초)
+        doc: x·y 줄만. 그 자리가 다시 서기까지(시체가 사라진 뒤부터, 비우면 기본 5초)
+      - name: corpse_ms
+        type: int32
+        min: 0
+        max: 600000
+        optional: true
+        doc: x·y 줄만. 죽은 뒤 시체로 남는 시간(비우면 기본 3초). 0 이면 다음 틱에 치운다
 
   - name: classes
     csv: classes.csv
@@ -444,3 +471,44 @@ tables:
         type: int32
         min: 1
         max: 10000
+
+  - name: props
+    csv: props.csv
+    table: PropTable
+    key: id
+    keyDup: 소품 {} 이 겹친다
+    doc: |
+      존 바닥에 세우는 소품(클라이언트만, 서버는 읽지 않는다 -- 충돌·길막기 없음). polyfork 소품이라 실제 크기 그대로 세운다.
+      원본은 Tools/ZoneLayout/build-layout.mjs 가 spawns.csv 와 같이 만든다(무리 중심에 테마 소품).
+    cpp: false
+    cs:
+      row: PropPlacement
+    columns:
+      - name: id
+        type: uint32
+        min: 1
+        max: 1000000
+        doc: 줄 번호(1부터, 생성기가 매긴다)
+      - name: zone
+        type: ZoneId
+        min: 1
+        max: 10000
+        ref: zones
+      - name: model
+        type: string
+        doc: Src/Client/Assets/Models/<model>.glb (클라이언트가 파일이 있나 본다)
+      - name: x
+        type: float
+        min: 0
+        max: 100000
+        doc: 존 왼쪽 아래에서 잰 거리(월드 단위, spawns.csv 와 같다)
+      - name: y
+        type: float
+        min: 0
+        max: 100000
+      - name: angle
+        type: float
+        min: 0
+        max: 360
+        default: 0
+        doc: 세로축 회전(도)

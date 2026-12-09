@@ -105,8 +105,9 @@ void ZoneApp::InitProducers()
             for (const auto& fixed : spawns->fixed)
             {
                 runtime.zone->SpawnMonsterAt(*fixed.spec, Common::Position{def.xMin + fixed.offset.x, def.yMin + fixed.offset.y},
-                                             fixed.respawn);
+                                             fixed.respawn, fixed.corpse);
             }
+            LOG.Info(ELogCategory::Zone, "몬스터 고정 배치").KV("Zone", def.zoneId).KV("Count", spawns->fixed.size());
         }
         runtime.handler = std::make_unique<W2ZHandler>(def, *runtime.worldLink);
 

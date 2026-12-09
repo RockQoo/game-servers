@@ -30,9 +30,10 @@ void SpawnTable::OnLoaded(const Core::CsvFile&)
                                  Where(at, "count"), row.count));
             }
         }
-        else if (row.radius || row.respawnMs)
+        else if (row.radius || row.respawnMs || row.corpseMs)
         {
-            Fail(std::format("{} radius·respawn_ms 는 자리(x·y)를 적은 줄만 쓴다", Where(at, row.radius ? "radius" : "respawn_ms")));
+            Fail(std::format("{} radius·respawn_ms·corpse_ms 는 자리(x·y)를 적은 줄만 쓴다",
+                             Where(at, row.radius ? "radius" : row.respawnMs ? "respawn_ms" : "corpse_ms")));
         }
     }
 }
@@ -65,6 +66,8 @@ ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const Spa
             const auto radius = row.radius.value_or(0.0f);
             const std::optional<std::chrono::milliseconds> respawn =
                 row.respawnMs ? std::optional{std::chrono::milliseconds{*row.respawnMs}} : std::nullopt;
+            const std::optional<std::chrono::milliseconds> corpse =
+                row.corpseMs ? std::optional{std::chrono::milliseconds{*row.corpseMs}} : std::nullopt;
             for (const auto ring : std::views::iota(0, count))
             {
                 const float angle = 2.0f * std::numbers::pi_v<float> * static_cast<float>(ring) / static_cast<float>(count);
@@ -79,7 +82,7 @@ ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const Spa
                 {
                     Fail(std::format("{} y 존 {} 세로({}) 밖이다(y {}, radius {})", at, row.zone.Value(), height, offset.y, radius));
                 }
-                list.fixed.push_back(ZoneSpawnList::Fixed{spec, spot, respawn});
+                list.fixed.push_back(ZoneSpawnList::Fixed{spec, spot, respawn, corpse});
             }
         }
         else

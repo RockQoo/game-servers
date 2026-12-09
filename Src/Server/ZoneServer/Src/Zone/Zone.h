@@ -226,7 +226,8 @@ public:
 
     // 존이 뜰 때 한 번(레인 시작 전). spawns.csv 의 x·y 줄 한 자리. respawn 이 있으면 기본 대신 이만큼 뒤에 다시 선다.
     void SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home,
-                        const std::optional<std::chrono::milliseconds> respawn = std::nullopt);
+                        const std::optional<std::chrono::milliseconds> respawn = std::nullopt,
+                        const std::optional<std::chrono::milliseconds> corpse = std::nullopt);
 
     // Zone 은 클라이언트와 직접 연결되지 않아 World 를 거치는 봉투에 담긴다.
     void SendToClient(const Core::SessionId clientSessionId, const PacketId innerPacketId,

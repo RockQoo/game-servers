@@ -24,7 +24,9 @@ struct MonsterSpec
     Common::SkillSpec areaSkill{.range = 0.0f, .cooldownMs = 6000, .damage = 25, .id = Common::SkillId{20},
                                 .shape = Common::ESkillShape::Circle, .origin = Common::ESkillOrigin::Self, .size = 8.0f};
     int32_t dropGold{6};
-    EItemType dropItem{EItemType::Fur};     // 확률로 떨어뜨린다(None 이면 없음)
+    EItemType dropItem{EItemType::Fur};     // dropChance 확률로 떨어뜨린다(None 이면 없음)
+    EDropPick dropPick{EDropPick::Item};    // Random 이면 dropItem 대신 아이템 종류 중 무작위
+    int32_t dropChance{30};                 // %
     EMonsterAi ai{EMonsterAi::Melee};
     int32_t exp{};
 };

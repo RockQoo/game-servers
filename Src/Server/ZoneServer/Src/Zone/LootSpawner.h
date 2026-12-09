@@ -19,7 +19,6 @@ public:
     struct Config
     {
         std::chrono::milliseconds lifetime{30'000};
-        double itemChance{0.3};       // 아이템이 같이 떨어질 확률
         uint32_t seed{std::random_device{}()};
     };
 
@@ -33,7 +32,7 @@ public:
     LootSpawner(const LootSpawner&) = delete;
     LootSpawner& operator=(const LootSpawner&) = delete;
 
-    // 골드는 늘, 아이템은 확률로. 돌려준 id 로 처치자 즉시 지급이 줍는다(Zone::OfferKillLoot).
+    // 골드는 늘, 아이템은 spec.dropChance 확률로(dropPick Random 이면 종류도 무작위). 돌려준 id 로 처치자 즉시 지급이 줍는다(Zone::OfferKillLoot).
     std::vector<Common::UnitId> Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now);
 
     void Tick(const Clock::time_point now);

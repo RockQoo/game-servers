@@ -154,6 +154,18 @@ namespace
         EXPECT_NEAR(spawns->fixed[0].offset.x, 50.0f, 0.001f) << "0도부터 고르게";
         EXPECT_NEAR(spawns->fixed[1].offset.y, 170.0f, 0.001f) << "90도";
         EXPECT_FALSE(spawns->fixed[4].respawn.has_value()) << "respawn_ms 를 비운 줄은 기본";
+        EXPECT_FALSE(spawns->fixed[0].corpse.has_value()) << "corpse_ms 열이 없으면 기본";
+        GameData::Unload();
+
+        // 학살 숲 줄: 시체·부활 모두 0.
+        GameData::LoadFromText(kZones, kMonsters, "zone,monster,count,x,y,radius,respawn_ms,corpse_ms\n1,1,3,40,160,5,0,0\n1,1,1,197,100,,,\n",
+                               kClasses, TestSupport::kTestSkillsCsv);
+        const auto& slaughter = GetGameData().Get<ZoneSpawnList>(ZoneId{1})->fixed;
+        ASSERT_EQ(slaughter.size(), 4u);
+        ASSERT_TRUE(slaughter[0].corpse.has_value());
+        EXPECT_EQ(slaughter[0].corpse->count(), 0);
+        EXPECT_EQ(slaughter[0].respawn->count(), 0);
+        EXPECT_FALSE(slaughter[3].corpse.has_value()) << "비운 칸은 기본";
         GameData::Unload();
 
         const auto expectThrow = [&](const std::string_view spawnsCsv, const std::string_view expected)
@@ -171,8 +183,9 @@ namespace
         };
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,195,100,10,\n", "spawns.csv:2 x 존 1 가로(200) 밖이다");
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,100,5,10,\n", "spawns.csv:2 y 존 1 세로(200) 밖이다");
-        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,10,\n", "spawns.csv:2 radius radius·respawn_ms 는 자리(x·y)를 적은 줄만");
-        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,,500\n", "spawns.csv:2 respawn_ms radius·respawn_ms 는 자리(x·y)를 적은 줄만");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,10,\n", "spawns.csv:2 radius radius·respawn_ms·corpse_ms 는 자리(x·y)를 적은 줄만");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,4,,,,500\n", "spawns.csv:2 respawn_ms radius·respawn_ms·corpse_ms 는 자리(x·y)를 적은 줄만");
+        expectThrow("zone,monster,count,x,y,radius,respawn_ms,corpse_ms\n1,1,4,,,,,0\n", "spawns.csv:2 corpse_ms radius·respawn_ms·corpse_ms 는 자리(x·y)를 적은 줄만");
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,40,40,160,10,\n1,1,30,,,,\n", "count 존 1 의 몬스터가 64 를 넘는다");
         // 한 마리(count 1)에 radius 를 적으면 조용히 무시하지 않고 막는다. 0 도 마찬가지(비워 둔다).
         expectThrow("zone,monster,count,x,y,radius,respawn_ms\n1,1,1,40,160,10,\n", "spawns.csv:2 radius radius 는 여러 마리(count 2 이상)일 때만 쓴다");
