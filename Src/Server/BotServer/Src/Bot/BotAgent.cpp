@@ -31,9 +31,18 @@ BotAgent::BotAgent(Setup setup, const BotGameData& data, const BotConfig& config
 
 void BotAgent::OnSessionOpened(const Core::Session::SPtr& session)
 {
-    const std::lock_guard lock(_inboxMutex);
-    _session = session;
-    _opened = true;
+    bool finished = false;
+    {
+        const std::lock_guard lock(_inboxMutex);
+        _session = session;
+        _opened = true;
+        finished = _finished;
+    }
+    // 재현: BotAgentTest.AConnectionThatOpensAfterFinishIsClosedAtOnce
+    if (finished)
+    {
+        session->Close();
+    }
 }
 
 void BotAgent::OnPacket(const Core::Session::SPtr& /*session*/, const Core::PacketHeader& header, const std::span<const byte> payload)
@@ -89,9 +98,16 @@ void BotAgent::Finish(const std::string_view reason)
     {
         _connector->Stop();
     }
-    if (const auto inbox = TakeInbox(); inbox.session)
+    Core::Session::SPtr session;
     {
-        inbox.session->Close();
+        // 표시와 접속 꺼내기를 한 잠금에서: 늦게 온 OnSessionOpened 는 표시를 보고 스스로 닫는다.
+        const std::lock_guard lock(_inboxMutex);
+        _finished = true;
+        session = _session;
+    }
+    if (session)
+    {
+        session->Close();
     }
     LOG.Info(ELogCategory::General, "봇 끝").KV("Kind", KindName(_setup.kind)).KV("Name", _setup.playerName).KV("Reason", reason);
 }
@@ -209,6 +225,7 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
             {
                 _units.erase(unitId.Value());
                 _memory.pickupSentAt.erase(unitId.Value());
+                _memory.refusedLoots.erase(unitId.Value());
             }
         }
         break;
@@ -268,6 +285,15 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
         }
         break;
 
+    case PacketId::Z2CTaskResult:
+        if (Common::Z2CTaskResult result{}; Common::FromBytes(result, frame.payload)
+            && result.requestPacketId == std::to_underlying(PacketId::C2ZPickup)
+            && result.errorCode != static_cast<int32_t>(Common::EErrorCode::Success) && _lastPickup)
+        {
+            _memory.refusedLoots.insert(_lastPickup->Value());
+        }
+        break;
+
     case PacketId::Z2CLevelUpNotify:
         if (Common::Z2CLevelUpNotify levelUp{}; Common::FromBytes(levelUp, frame.payload) && levelUp.unitId == _myId)
         {
@@ -308,7 +334,7 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
 
     const auto* info = _data.FindClass(result.characterClass);
     _speed = info != nullptr ? info->moveSpeed * _config.brain.speedRatio : 10.0f;
-    _maxHp = info != nullptr ? info->maxHp : 1;
+    _maxHp = info != nullptr ? _data.MaxHpAt(info->maxHp, result.level.level) : 1;
     _hp = _maxHp;
     if (_setup.kind == EKind::Dev && info != nullptr)
     {
@@ -338,6 +364,9 @@ void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
     _zoneId = zoneId;
     // 새 존이 둘레를 출현으로 다시 보낸다.
     _units.clear();
+    _memory.pickupSentAt.clear();
+    _memory.refusedLoots.clear();
+    _lastPickup.reset();
     if (_setup.waypoints.empty() && _setup.randomPoints > 0)
     {
         PickRandomWaypoints(zoneId);
@@ -415,6 +444,7 @@ void BotAgent::Act(const Clock::time_point now)
     }
     if (context.pickup)
     {
+        _lastPickup = context.pickup;
         Send(Common::C2ZPickup{.loot = *context.pickup});
     }
 }

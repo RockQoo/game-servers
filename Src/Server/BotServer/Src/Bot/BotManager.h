@@ -48,7 +48,7 @@ private:
         bool givenUp{false};
     };
 
-    void OnWorldLink(const W2BHandler::Taken& taken);
+    void OnWorldLink(const W2BHandler::Taken& taken, Clock::time_point now);
     void StartOffline(const Common::W2BOfflineStart& start, Clock::time_point now);
     void TickDevBots(Clock::time_point now);
     void Retire(std::unique_ptr<BotAgent> agent);

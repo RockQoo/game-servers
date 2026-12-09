@@ -52,18 +52,19 @@ BotGameData BotGameData::Load(const std::string& dataDir)
     {
         return Core::CsvFile::Load((std::filesystem::path(dataDir) / name).string());
     };
-    return Build(read("zones.csv"), read("classes.csv"), read("skills.csv"), read("monsters.csv"));
+    return Build(read("zones.csv"), read("classes.csv"), read("skills.csv"), read("monsters.csv"), read("levels.csv"));
 }
 
 BotGameData BotGameData::Parse(const std::string_view zones, const std::string_view classes, const std::string_view skills,
-                               const std::string_view monsters)
+                               const std::string_view monsters, const std::string_view levels)
 {
     return Build(Core::CsvFile::Parse(zones, "zones.csv"), Core::CsvFile::Parse(classes, "classes.csv"),
-                 Core::CsvFile::Parse(skills, "skills.csv"), Core::CsvFile::Parse(monsters, "monsters.csv"));
+                 Core::CsvFile::Parse(skills, "skills.csv"), Core::CsvFile::Parse(monsters, "monsters.csv"),
+                 Core::CsvFile::Parse(levels, "levels.csv"));
 }
 
 BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& classes, const Core::CsvFile& skills,
-                               const Core::CsvFile& monsters)
+                               const Core::CsvFile& monsters, const Core::CsvFile& levels)
 {
     BotGameData data;
     data._zones = ReadZones(zones);
@@ -84,7 +85,18 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
             data._dummyMonsters.insert(static_cast<uint8_t>(row.Int("id", 1, 255)));
         }
     }
+    for (const auto& row : levels.Rows())
+    {
+        data._levelHpPct[static_cast<uint8_t>(row.Int("level", 1, 255))] = static_cast<int32_t>(row.Int("hp_pct", 1, 10000));
+    }
     return data;
+}
+
+int32_t BotGameData::MaxHpAt(const int32_t classHp, const uint8_t level) const
+{
+    const auto found = _levelHpPct.find(level);
+    const auto pct = found == _levelHpPct.end() ? 100 : found->second;
+    return std::max<int32_t>(1, static_cast<int32_t>(static_cast<int64_t>(classHp) * pct / 100));
 }
 
 const BotGameData::ZoneBox* BotGameData::FindZone(const Common::ZoneId zoneId) const

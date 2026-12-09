@@ -50,6 +50,8 @@ void BotApp::Stop()
     _network.Stop();
 }
 
+// 예외: 다른 서버는 타이머가 박자만 알리고 일은 레인이 하지만, BotServer 는 일할 스레드가 틱 하나뿐이라 타이머 콜백에서 바로 돈다.
+// 레인으로 옮겨도 한 틱 안의 동기 연결 시작(Connect)이 다음 틱을 미는 것은 같다. 콜백은 겹치지 않는다(RepeatingTimer).
 void BotApp::OnTick()
 {
     const auto now = std::chrono::steady_clock::now();

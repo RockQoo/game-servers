@@ -185,6 +185,33 @@ namespace
         EXPECT_EQ(Manager().DevConnectAttempts(0), 1u);
     }
 
+    // World 는 링크가 끊긴 사이 개발 봇 이름을 잊었다. 다시 알린 뒤에도 기다리지 않고 붙으면 로그인이 알림보다 먼저 닿을 수 있다.
+    TEST_F(BotManagerTest, DevBotsWaitTheConnectIntervalAgainAfterTheWorldLinkComesBack)
+    {
+        _config.devBots.count = 1;
+        _config.devBots.connectInterval = 200ms;
+        OpenWorldLink();
+        Tick();
+        Tick(200ms);
+        ASSERT_EQ(_connects.size(), 1u);
+        const auto session = Open(0);
+        EnterGame(0, session, 101);
+        Tick();
+
+        _worldLinkHandler.OnClosed(_worldLink, {});
+        _connects[0]->OnClosed(session, {});
+        Tick();
+        Tick(2s);
+        EXPECT_EQ(_connects.size(), 1u) << "링크가 없으면 붙지 않는다";
+
+        OpenWorldLink();
+        Tick();
+        EXPECT_EQ(BotTest::SentOf<Common::B2WDevBotRegister>(_tap.Take(_worldLink)).size(), 1u) << "새 링크에 다시 알린다";
+        EXPECT_EQ(_connects.size(), 1u) << "알린 틱에는 붙지 않는다";
+        Tick(200ms);
+        EXPECT_EQ(_connects.size(), 2u);
+    }
+
     TEST_F(BotManagerTest, LoggingInDevBotsAreCappedAndTheNextOneWaitsForASlot)
     {
         _config.devBots.count = 5;
@@ -338,6 +365,65 @@ namespace
         Tick();
         EXPECT_EQ(Manager().OfflineCount(), 2u) << "42 하나 + 43 하나";
         EXPECT_EQ(_connects.size(), 3u) << "새 시작은 새 접속으로 연다";
+    }
+
+    // 서버는 최대 HP 에 레벨의 hp_pct 를 곱한다(레벨 5 = 140%). 직업 기본값만 쓰면 쉬기 기준이 실제보다 높은 HP 에서 걸리지 않는다.
+    TEST_F(BotManagerTest, MaxHpFollowsTheLevelSoRestingStartsBelowThirtyPercentOfTheRealMax)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        BotTest::Deliver(*_connects[0], session, Common::W2CLogin{.errorCode = Common::EErrorCode::Success, .playerId = 42,
+                                                                  .characterClass = Common::ECharacterClass::Knight,
+                                                                  .level = Common::LevelInfo{.level = 5, .exp = 0}});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{42}, .zoneId = Common::ZoneId{1}});
+        Tick();
+        // 기사 150 x 140% = 210. 60 은 210 의 29%(쉰다), 150 의 40%(직업 기본값이면 쉬지 않는다).
+        BotTest::Deliver(*_connects[0], session, Common::Z2CAttackNotify{.attacker = Common::UnitId{901}, .target = Common::UnitId{42},
+                                                                          .skill = Common::SkillId{1}, .damage = 150, .targetHp = 60});
+        Tick();
+        EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting);
+    }
+
+    // 가방이 차 줍기가 거절된 룻을 계속 노리면, 룻이 사라질 때까지(30초) 사냥하지 않고 서 있는다.
+    TEST_F(BotManagerTest, LootWhosePickupWasRefusedIsNotTargetedAgain)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        Common::Z2CUnitAppear appear{};
+        appear.units.push_back(Common::UnitAppearInfo{.unitId = Common::UnitId{700}, .kind = Common::EUnitKind::Loot, .variant = 0,
+                                                      .position = {100.5f, 100.0f}});
+        appear.units.push_back(Common::UnitAppearInfo{.unitId = Common::UnitId{901}, .kind = Common::EUnitKind::Monster, .variant = 1,
+                                                      .position = {103.0f, 100.0f}, .hp = 40, .maxHp = 40});
+        BotTest::Deliver(*_connects[0], session, appear);
+        Tick();
+        ASSERT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Looting);
+        ASSERT_EQ(BotTest::SentOf<Common::C2ZPickup>(_tap.Take(session)).size(), 1u);
+
+        BotTest::Deliver(*_connects[0], session, Common::Z2CTaskResult{.errorCode = static_cast<int32_t>(Common::EErrorCode::BagFull),
+                                                                       .requestPacketId = std::to_underlying(PacketId::C2ZPickup)});
+        Tick(600ms);
+        EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Hunting) << "거절된 룻은 건너뛰고 사냥한다";
+        EXPECT_TRUE(BotTest::SentOf<Common::C2ZPickup>(_tap.Take(session)).empty());
+    }
+
+    // 접속 콜백이 Finish 와 겹쳐 늦게 오면(연결 시작이 Stop 앞에서 이미 성공을 봤다) 아무도 그 접속을 닫지 않는다.
+    TEST(BotAgentTest, AConnectionThatOpensAfterFinishIsClosedAtOnce)
+    {
+        TestSupport::SessionTap tap;
+        const auto data = BotTest::MakeData();
+        const BotConfig config{};
+        BotAgent agent(BotAgent::Setup{.kind = BotAgent::EKind::Dev, .playerName = "bot_1"}, data, config, Clock::now());
+        agent.Finish("시험");
+        const auto session = tap.Make();
+        agent.OnSessionOpened(session);
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*session));
+        agent.OnClosed(session, {});
+        EXPECT_TRUE(agent.IsSafeToDelete());
     }
 
     TEST_F(BotManagerTest, InGameBotSendsItsStateOnlyWhenItChangesAndAgainAfterEnteringAZone)

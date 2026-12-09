@@ -18,7 +18,8 @@ namespace BotTest
             "1,s,s,single,target,5,0,0,0,0,600,20,0,1,none,0\n2,c,c,fan,self,6,7,120,0,300,4000,24,0,5,none,0\n"
             "4,b,b,single,target,20,0,0,0,0,1000,15,40,1,none,0\n",
             "id,name,model,height,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item,ai,area_skill,exp\n"
-            "1,g,g,1,40,20,8,25,4,1200,4,3,Feather,melee,0,10\n10,t,t,1,200,1,0,1,0.5,60000,0,0,None,dummy,0,0\n");
+            "1,g,g,1,40,20,8,25,4,1200,4,3,Feather,melee,0,10\n10,t,t,1,200,1,0,1,0.5,60000,0,0,None,dummy,0,0\n",
+            "level,exp_to_next,hp_pct,attack_pct\n1,100,100,100\n2,200,110,105\n5,0,140,120\n");
     }
 
     template <typename TPacket>

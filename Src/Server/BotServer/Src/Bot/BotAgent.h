@@ -116,6 +116,8 @@ private:
     std::vector<Frame> _frames;
     bool _opened{false};
     bool _closed{false};
+    // Finish 가 세운다. 그 뒤에 열린 접속은 열자마자 닫는다(Connector 가 Stop 앞에서 이미 성공을 봤을 수 있다).
+    bool _finished{false};
 
     // ── 아래는 틱 스레드만 ──
     Core::Session::SPtr _link;
@@ -146,6 +148,8 @@ private:
     std::unordered_map<int64_t, Unit> _units;
     std::vector<BotBrain::SeenUnit> _seen;
     BotBrain::Memory _memory;
+    // 줍기 결과(Z2CTaskResult)에는 룻 id 가 없다: 마지막으로 줍기를 보낸 룻의 결과로 본다(봇은 한 번에 룻 하나만 줍는다).
+    std::optional<Common::UnitId> _lastPickup;
 
     Common::EBotState _sentState{Common::EBotState::None};
 };

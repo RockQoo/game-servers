@@ -22,7 +22,8 @@ namespace BotBrain
             auto bestDistance = within;
             for (const auto& unit : context.units)
             {
-                if (unit.kind != kind)
+                if (unit.kind != kind
+                    || (kind == Common::EUnitKind::Loot && context.memory->refusedLoots.contains(unit.unitId.Value())))
                 {
                     continue;
                 }

@@ -42,26 +42,30 @@ public:
         Common::SkillId basicSkill{};
     };
 
-    // dataDir 의 zones·classes·skills·monsters.csv. 틀리면 파일:줄과 함께 던진다.
+    // dataDir 의 zones·classes·skills·monsters·levels.csv. 틀리면 파일:줄과 함께 던진다.
     [[nodiscard]] static BotGameData Load(const std::string& dataDir);
 
     // 테스트: 문자열 표에서 읽는다.
     [[nodiscard]] static BotGameData Parse(std::string_view zones, std::string_view classes, std::string_view skills,
-                                           std::string_view monsters);
+                                           std::string_view monsters, std::string_view levels);
 
     [[nodiscard]] const ZoneBox* FindZone(Common::ZoneId zoneId) const;
     [[nodiscard]] const ClassInfo* FindClass(Common::ECharacterClass characterClass) const;
     [[nodiscard]] const SkillInfo* FindSkill(Common::SkillId skillId) const;
+
+    // 서버와 같은 셈(ZoneServer LevelSpec::MaxHp): 직업 HP x 그 레벨의 hp_pct / 100, 최소 1. 표에 없는 레벨은 100%.
+    [[nodiscard]] int32_t MaxHpAt(int32_t classHp, uint8_t level) const;
 
     // 맞아도 죽지 않는 표적(ai = dummy)은 사냥하지 않는다.
     [[nodiscard]] bool IsDummyMonster(uint8_t templateId) const { return _dummyMonsters.contains(templateId); }
 
 private:
     [[nodiscard]] static BotGameData Build(const Core::CsvFile& zones, const Core::CsvFile& classes, const Core::CsvFile& skills,
-                                           const Core::CsvFile& monsters);
+                                           const Core::CsvFile& monsters, const Core::CsvFile& levels);
 
     std::vector<ZoneBox> _zones;
     std::unordered_map<uint8_t, ClassInfo> _classes;
     std::unordered_map<uint8_t, SkillInfo> _skills;
     std::unordered_set<uint8_t> _dummyMonsters;
+    std::unordered_map<uint8_t, int32_t> _levelHpPct;
 };

@@ -27,6 +27,8 @@ namespace BotBrain
         Clock::time_point restAgainAt{};
         Clock::time_point attackReadyAt{};
         std::unordered_map<int64_t, Clock::time_point> pickupSentAt;
+        // 줍기가 거절된 룻(가방이 참 등). 다시 노리면 룻이 사라질 때까지 사냥하지 않고 서 있는다.
+        std::unordered_set<int64_t> refusedLoots;
     };
 
     // 한 틱의 입력과 결정. 결정은 "어디로 갈지·무엇을 할지"까지이고 걸음 크기·패킷은 봇이 정한다.
