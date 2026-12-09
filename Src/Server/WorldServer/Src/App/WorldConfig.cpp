@@ -64,7 +64,8 @@ WorldConfig LoadConfig(const std::string& path)
     login.maxNameBytes = static_cast<size_t>(
         file.GetInt64("login.max_name_bytes", static_cast<int64_t>(login.maxNameBytes), 1, 4096));
     login.maxNameChars = static_cast<size_t>(
-        file.GetInt64("login.max_name_chars", static_cast<int64_t>(login.maxNameChars), 1, 32));
+        file.GetInt64("login.max_name_chars", static_cast<int64_t>(login.maxNameChars), 1,
+                      static_cast<int64_t>(LoginLimits::kMaxNameCharsLimit)));
     login.maxPasswordBytes = static_cast<size_t>(
         file.GetInt64("login.max_password_bytes", static_cast<int64_t>(login.maxPasswordBytes), 1, 4096));
 

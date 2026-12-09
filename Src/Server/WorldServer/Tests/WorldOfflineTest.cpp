@@ -129,6 +129,24 @@ namespace
         EXPECT_EQ(_botRegistry.TicketCount(), 0u);
     }
 
+    // 토큰을 쓰기 전에 다시 보내면 BotServer 에 시작이 또 가지 않는다(한 사람이 BotServer 자리를 채우지 못하게).
+    TEST_F(WorldOfflineTest, SecondStartWhileTheTokenIsUnusedIsRefused)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+        for (int repeat = 0; repeat < 3; ++repeat)
+        {
+            EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}})), EErrorCode::OfflineAlreadyStarted);
+        }
+        EXPECT_TRUE(TakeBotStarts().empty());
+        EXPECT_EQ(_botRegistry.TicketCount(), 1u);
+
+        // 토큰 유효 시간이 지나면 다시 걸 수 있다(봇이 못 들어온 경우).
+        AdvanceClock(std::chrono::milliseconds{30000});
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}})), EErrorCode::Success);
+        EXPECT_EQ(TakeBotStarts().size(), 1u);
+    }
+
     TEST_F(WorldOfflineTest, StartIsRefusedWhileLeaving)
     {
         BotLinkOpens();
@@ -288,6 +306,49 @@ namespace
         const auto results = LoginResults(TakeGateway(), kBot);
         ASSERT_EQ(results.size(), 1u);
         EXPECT_EQ(results[0].errorCode, EErrorCode::LoginOfflineTokenInvalid);
+    }
+
+    // 토큰은 OS 난수에서 바로 128비트를 받는다. 예전처럼 random_device 한 번(32비트)을 씨앗으로 mt19937_64 를 돌리면
+    // 프로세스의 토큰 수열 전체가 씨앗 2^32 개 중 하나로 정해진다(아래 두 줄이 그 사실).
+    TEST(BotRegistryTokenTest, A32BitSeedDecidesTheWholeMersenneTwisterSequence)
+    {
+        static_assert(sizeof(std::random_device::result_type) == 4);
+        std::mt19937_64 first{12345u};
+        std::mt19937_64 second{12345u};
+        EXPECT_EQ(first(), second());
+        EXPECT_EQ(first(), second());
+    }
+
+    // 이름 바이트 상한(설정은 4096 까지)을 올려도 글자 수 상한(32)이 먼저 걸려, BotServer 로 가는 이름은 96바이트를 넘지 않는다.
+    class WorldOfflineLongNameTest : public WorldOfflineTest
+    {
+    protected:
+        [[nodiscard]] LoginLimits Login() const override { return LoginLimits{.maxNameBytes = 200}; }
+    };
+
+    TEST_F(WorldOfflineLongNameTest, NamesLongerThanTheBotLinkLimitNeverLogIn)
+    {
+        const std::string kGa{static_cast<char>(0xEA), static_cast<char>(0xB0), static_cast<char>(0x80)};   // 가(UTF-8 3바이트)
+        std::string longest;
+        for (int i = 0; i < 32; ++i)
+        {
+            longest += kGa;
+        }
+        ClientConnects(kBot);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        GatewaySendsFor(kBot, Common::C2WLogin{.playerName = longest + kGa, .password = "pw"});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        const auto refused = LoginResults(TakeGateway(), kBot);
+        ASSERT_EQ(refused.size(), 1u);
+        EXPECT_EQ(refused[0].errorCode, EErrorCode::LoginInvalidInput) << "33글자 99바이트";
+
+        BotLinkOpens();
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, longest));
+        (void)TakeGateway();
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}})), EErrorCode::Success);
+        const auto starts = TakeBotStarts();   // BotServer 처럼 FromBytes 로 읽는다
+        ASSERT_EQ(starts.size(), 1u);
+        EXPECT_EQ(starts[0].playerName.size(), Common::W2BOfflineStart::kMaxPlayerNameBytes);
     }
 
     // ── 개발 봇 표시 ─────────────────────────────────────────────────────────────

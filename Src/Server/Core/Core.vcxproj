@@ -105,6 +105,7 @@
     <ClInclude Include="Src\pch.h" />
     <ClInclude Include="Src\Base\BasicTypes.h" />
     <ClInclude Include="Src\Base\StrongId.h" />
+    <ClInclude Include="Src\Base\SecureRandom.h" />
     <ClInclude Include="Src\Base\ConfigFile.h" />
     <ClInclude Include="Src\Base\CsvFile.h" />
     <ClInclude Include="Src\Base\RUID.h" />

@@ -107,6 +107,8 @@ public enum ErrorCode : int
     OfflineInvalidSkill = 703,
     /// <summary>이 접속이 이미 서버 봇이다(봇이 다시 오프라인을 걸 수 없다)</summary>
     OfflineAlreadyBot = 704,
+    /// <summary>앞서 보낸 시작의 토큰이 아직 쓰이지 않았다(봇이 들어오거나 토큰 유효 시간이 지난 뒤 다시)</summary>
+    OfflineAlreadyStarted = 705,
 
     // 예약(쓰지 않는 값, 재사용 금지): 102
 }

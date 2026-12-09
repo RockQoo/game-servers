@@ -275,6 +275,7 @@ namespace WorldFlow
 
         // 변형(끈 설정·하한값)이 바꾼다.
         [[nodiscard]] virtual KeepAliveSettings KeepAlive() const { return KeepAliveSettings{}; }
+        [[nodiscard]] virtual LoginLimits Login() const { return LoginLimits{}; }
 
         // DB 레인은 1개로 둔다 -- 요청 번호가 곧 DB 레인에 줄 선 순서다.
         static constexpr int32_t kDbLaneCount = 1;
@@ -290,7 +291,7 @@ namespace WorldFlow
                 return std::chrono::steady_clock::time_point{std::chrono::milliseconds{_nowMs.load()}};
             });
 
-            auto login = std::make_unique<LoginProcessor>(_playerManager, *_keepAlive, _botRegistry);
+            auto login = std::make_unique<LoginProcessor>(_playerManager, *_keepAlive, _botRegistry, Login());
             auto& loginRef = *login;
             auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity, *_keepAlive,
                                                           _botRegistry);

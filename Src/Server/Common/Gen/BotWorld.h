@@ -22,6 +22,8 @@ namespace Common
     struct W2BOfflineStart
     {
         static constexpr PacketId kPacketId = PacketId::W2BOfflineStart;
+        // 로그인이 받는 이름(글자 수 상한 32 x UTF-8 3바이트)이 다 들어간다(WorldConfig.h static_assert)
+        static constexpr size_t kMaxPlayerNameBytes = 96;
 
         int64_t playerId{};
         std::string playerName{};

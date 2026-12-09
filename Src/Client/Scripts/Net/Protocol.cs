@@ -475,6 +475,7 @@ public static class ErrorText
         (int)ErrorCode.OfflineInvalidPath => "경로가 틀렸습니다(1~32개, 월드 안 좌표)",
         (int)ErrorCode.OfflineInvalidSkill => "공격 기술이 틀렸습니다",
         (int)ErrorCode.OfflineAlreadyBot => "이미 봇이 조종하는 접속입니다",
+        (int)ErrorCode.OfflineAlreadyStarted => "앞서 시작한 오프라인 모드를 기다리는 중입니다",
         _ => $"알 수 없는 오류({code})",
     };
 }

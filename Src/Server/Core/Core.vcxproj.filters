@@ -49,6 +49,9 @@
     <ClInclude Include="Src\Base\StrongId.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Base\SecureRandom.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Base\ConfigFile.h">
       <Filter>Base</Filter>
     </ClInclude>

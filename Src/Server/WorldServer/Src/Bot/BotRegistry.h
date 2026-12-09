@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Server/Core/Src/Base/SecureRandom.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Common/Gen/BotWorld.h"
 #include "Server/Common/Gen/Ids.h"
@@ -29,7 +30,10 @@ public:
 
     [[nodiscard]] Core::Session::SPtr GetLink() const;
 
-    // 같은 사람이 다시 시작하면 앞 토큰은 버린다.
+    // 쓰지 않았고 아직 유효한 토큰이 있다.
+    [[nodiscard]] bool HasTicket(Common::PlayerId playerId, Clock::time_point now) const;
+
+    // 앞 토큰이 남았으면(시간이 지나 HasTicket 이 거짓) 덮어쓴다.
     [[nodiscard]] Common::OfflineToken IssueTicket(Common::PlayerId playerId, const std::string& playerName, Clock::time_point now);
 
     // 맞고 아직 유효하면 그 계정 이름. 지우지 않는다(같은 계정의 앞 접속이 남아 306 으로 다시 올 수 있다).
@@ -54,7 +58,4 @@ private:
     Core::Session::SPtr _link;
     std::unordered_map<int64_t, Ticket> _tickets;
     std::unordered_set<std::string> _devBotNames;
-
-    // 토큰은 추측할 수 없어야 한다: random_device 로 씨앗을 받고, 128비트라 맞혀 들어오는 일은 셈에 넣지 않는다.
-    std::mt19937_64 _random{std::random_device{}()};
 };

@@ -59,7 +59,7 @@ public sealed class CodeGenSnapshotTests
             ("LootNotFound", 500), ("LootTooFar", 501), ("LootAlreadyTaken", 502), ("ZoneTransferInProgress", 503), ("LootPickerDead", 504),
             ("InvalidExpAmount", 600),
             ("OfflineNotInZone", 700), ("OfflineBotServerDown", 701), ("OfflineInvalidPath", 702), ("OfflineInvalidSkill", 703),
-            ("OfflineAlreadyBot", 704));
+            ("OfflineAlreadyBot", 704), ("OfflineAlreadyStarted", 705));
         AssertConst<int>(typeof(ErrorText), nameof(ErrorText.ClassRequired), 307);
         Assert.AreEqual("비밀번호가 다릅니다", ErrorText.Describe(301));
         Assert.AreEqual("알 수 없는 오류(999)", ErrorText.Describe(999));

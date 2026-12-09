@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Server/Core/Src/Pipeline/Types.h"
+#include "Server/Common/Gen/BotWorld.h"
 #include "Server/Common/Gen/Limit.h"
 #include "Server/Common/Gen/Ping.h"
 
@@ -11,9 +12,14 @@ struct LoginLimits
     size_t maxNameBytes{96};
 
     // DB 컬럼 players.player_name NVARCHAR(32)와 짝이다: 더 크면 SP 파라미터에서 조용히 잘려 서로 다른 긴 이름이 같은 계정이 된다.
-    size_t maxNameChars{32};
+    static constexpr size_t kMaxNameCharsLimit = 32;
+    size_t maxNameChars{kMaxNameCharsLimit};
     size_t maxPasswordBytes{128};
 };
+
+// 로그인을 지난 이름은 BotServer 링크(오프라인 시작)에 다 들어가야 한다: UTF-16 한 단위는 UTF-8 로 3바이트까지라
+// 바이트 상한(설정은 4096 까지)과 상관없이 글자 수 상한이 이름 바이트를 묶는다. 재현: WorldOfflineLongNameTest
+static_assert(LoginLimits::kMaxNameCharsLimit * 3 <= Common::W2BOfflineStart::kMaxPlayerNameBytes);
 
 // 존 ping 하나가 빠져도 끊기지 않게 주기 x 2 + 1초: ping 은 주기 이상 간격으로만 나가 빠지면 다음 수신이 주기 x 2 보다 조금 늦고,
 // 판정이 '>='라 딱 두 배면 그 순간 끊긴다. 로비 주기는 더 짧아 같이 덮인다. 주기(ping.yml)를 늘리면 같이 오른다.

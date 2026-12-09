@@ -39,6 +39,7 @@
     <ClCompile Include="CrashDumpTest.cpp" />
     <ClCompile Include="CsvFileTest.cpp" />
     <ClCompile Include="RuidTest.cpp" />
+    <ClCompile Include="SecureRandomTest.cpp" />
     <ClCompile Include="StrongIdTest.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

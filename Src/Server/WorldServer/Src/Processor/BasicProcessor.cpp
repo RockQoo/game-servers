@@ -857,6 +857,12 @@ Common::EErrorCode BasicProcessor::CheckOfflineStart(const PlayerInfo* client, c
     {
         return EErrorCode::OfflineBotServerDown;
     }
+    // 하나씩만: 받는 대로 다 보내면 한 사람이 BotServer 자리(offline.max_bots)를 채워 남의 시작이 버려진다.
+    // 같은 사람의 시작은 그 사람 레인에서만 오므로 여기서 보고 아래에서 발급하는 사이에 끼어들 것이 없다.
+    if (_botRegistry.HasTicket(client->GetPlayerId(), _keepAlive.Now()))
+    {
+        return EErrorCode::OfflineAlreadyStarted;
+    }
     if (packet.waypoints.empty() || packet.waypoints.size() > Common::C2WOfflineStart::kMaxWaypoints)
     {
         return EErrorCode::OfflineInvalidPath;
