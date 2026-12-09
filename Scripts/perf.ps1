@@ -1,4 +1,4 @@
-﻿# 부하 측정 한 번 = 결과 폴더 하나(.perf/<시각>/). 모드마다 서버 4개를 새로 띄워([Perf] 지표를 켠 설정 사본으로) 봇을 돌리고,
+﻿# 부하 측정 한 번 = 결과 폴더 하나(.perf/<시각>/). 모드마다 서버(World·Gateway·Zone 들, Zone 묶음은 zones.csv server 열)를 새로 띄워([Perf] 지표를 켠 설정 사본으로) 봇을 돌리고,
 # 그 실행 몫의 서버 로그·[Perf] 줄·봇 출력·프로세스 자원(1초마다)을 모은 뒤 서버를 내린다. 숫자를 모으기만 하고 해석하지 않는다.
 #
 # 사용법(저장소 루트에서, 먼저 Release 빌드):
@@ -55,6 +55,7 @@ foreach ($item in $Mode) {
 }
 $MemoryBots = @($MemoryBots | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { [int]$_ })
 $root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot 'zone-servers.ps1')
 $bin = Join-Path $root '.out\bin\x64\Release'
 $logDir = Join-Path $bin 'logs'
 $serverNames = 'GatewayServer', 'WorldServer', 'ZoneServer'
@@ -87,8 +88,9 @@ function Start-Servers {
     $started = @()
     $started += Start-Process (Join-Path $bin 'WorldServer.exe') -ArgumentList "`"$configDir\world.cfg`"" -WorkingDirectory $bin -WindowStyle Minimized -PassThru
     Start-Sleep -Seconds 2   # World 가 DB 연결과 포트 열기를 마칠 시간(start-servers.ps1 과 같다)
-    $started += Start-Process (Join-Path $bin 'ZoneServer.exe') -ArgumentList '1,2', "`"$configDir\zone.cfg`"" -WorkingDirectory $bin -WindowStyle Minimized -PassThru
-    $started += Start-Process (Join-Path $bin 'ZoneServer.exe') -ArgumentList '3,4', "`"$configDir\zone.cfg`"" -WorkingDirectory $bin -WindowStyle Minimized -PassThru
+    foreach ($zones in Get-ZoneServerGroups $root) {
+        $started += Start-Process (Join-Path $bin 'ZoneServer.exe') -ArgumentList $zones, "`"$configDir\zone.cfg`"" -WorkingDirectory $bin -WindowStyle Minimized -PassThru
+    }
     Start-Sleep -Seconds 1
     $started += Start-Process (Join-Path $bin 'GatewayServer.exe') -ArgumentList "`"$configDir\gateway.cfg`"" -WorkingDirectory $bin -WindowStyle Minimized -PassThru
     Start-Sleep -Seconds 3

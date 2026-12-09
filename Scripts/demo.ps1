@@ -1,4 +1,4 @@
-﻿# 데모 한 번에 띄우기: 서버 4개(start-servers.ps1) → 부하 봇(새 콘솔 창) → Godot 클라이언트 창.
+﻿# 데모 한 번에 띄우기: 서버 6개(start-servers.ps1) → 부하 봇(새 콘솔 창) → Godot 클라이언트 창.
 #
 # 사용법(저장소 루트에서): powershell -ExecutionPolicy Bypass -File Scripts\demo.ps1
 #   -Bots 50               봇 수(기본 50)
@@ -51,7 +51,7 @@ if (-not $godot) {
     exit 1
 }
 
-# 1. 서버 4개. 이미 떠 있거나 빌드가 없으면 start-servers.ps1 이 알리고 끝낸다.
+# 1. 서버 6개. 이미 떠 있거나 빌드가 없으면 start-servers.ps1 이 알리고 끝낸다.
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-servers.ps1') -Configuration $Configuration
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE

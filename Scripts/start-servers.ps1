@@ -1,4 +1,5 @@
-﻿# 서버 5개를 각자 콘솔 창으로 띄운다: World → Zone(1,2) → Zone(3,4) → Gateway → BotServer.
+﻿# 서버를 각자 콘솔 창으로 띄운다: World → Zone(zones.csv server 열마다 하나, 기본 1,2 / 3,6 / 4,5) → Gateway → BotServer.
+# 어떤 존을 한 프로세스에 묶을지는 Shared/Data/zones.csv 의 server 열이 정한다(Scripts/zone-servers.ps1).
 #
 # 사용법(저장소 루트에서): powershell -ExecutionPolicy Bypass -File Scripts\start-servers.ps1
 #   -Configuration Debug   Debug 빌드를 띄운다(기본 Release)
@@ -21,6 +22,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'zone-servers.ps1')
 $bin = Join-Path (Split-Path $PSScriptRoot -Parent) ".out\bin\x64\$Configuration"
 
 foreach ($exe in @('WorldServer', 'ZoneServer', 'GatewayServer', 'BotServer')) {
@@ -50,8 +52,9 @@ Start-Sleep -Seconds 2   # World가 DB 연결과 포트 열기를 마칠 시간
 foreach ($channel in 1..$Channels) {
     # 1채널은 예전과 같은 인자(로그 이름·노드 번호도 그대로), 2채널부터 --channel 을 붙인다.
     $channelArg = if ($channel -gt 1) { @("--channel=$channel") } else { @() }
-    Start-Server 'ZoneServer' (@('1,2') + $channelArg)
-    Start-Server 'ZoneServer' (@('3,4') + $channelArg)
+    foreach ($zones in Get-ZoneServerGroups) {
+        Start-Server 'ZoneServer' (@($zones) + $channelArg)
+    }
 }
 Start-Sleep -Seconds 1
 Start-Server 'GatewayServer'

@@ -1,5 +1,5 @@
-﻿# 오프라인 모드 데모: 서버 5개(start-servers.ps1, BotServer 포함) → Client1 창(보는 사람, 봇 패널 켬) → Client2 창(--offline-demo).
-# Client2 가 입장 존 가운데 둘레 네 지점을 걸어가며 경로를 찍고 오프라인 모드를 시작한 뒤 로그인 화면으로 나간다. 그러면 BotServer 의 봇이
+﻿# 오프라인 모드 데모: 서버 6개(start-servers.ps1: World·Zone 3개·Gateway·BotServer) → Client1 창(보는 사람, 봇 패널 켬) → Client2 창(--offline-demo).
+# Client2 가 마을(입장 존) 옆 사냥터 안 네 지점을 걸어가며 경로를 찍고 오프라인 모드를 시작한 뒤 로그인 화면으로 나간다. 그러면 BotServer 의 봇이
 # 같은 캐릭터로 들어와 경로를 돌며 사냥한다. Client1 에는 그 캐릭터가 머리 위 "[오프라인] 사냥 중" 과 함께 보이고, 오른쪽 봇 패널에 지금 가지가 켜진다.
 #
 # 사용법(저장소 루트에서): powershell -ExecutionPolicy Bypass -File Scripts\demo-offline.ps1
@@ -58,7 +58,7 @@ if (-not $godot) {
     exit 1
 }
 
-# 1. 서버 5개. 이미 떠 있거나 빌드가 없으면 start-servers.ps1 이 알리고 끝낸다.
+# 1. 서버 6개. 이미 떠 있거나 빌드가 없으면 start-servers.ps1 이 알리고 끝낸다.
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start-servers.ps1') -Configuration $Configuration -DevBots $DevBots
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
