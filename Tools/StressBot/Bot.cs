@@ -63,12 +63,9 @@ public sealed class Bot(int index, string name, Options options)
     public bool Idle => index < options.IdleBots;
     public bool Entered { get; private set; }
 
-    /// <summary>측정 구간을 열어도 된다(gather·handoff 는 첫 목표 도착, wander --home-zone 은 그 존 입장 통지까지 -- 걸어가는 시간이 측정에 섞이지 않게).
-    /// Program 의 다른 Task 가 읽는다.</summary>
-    public bool Ready => Entered && (Idle || !WaitsForArrival || Volatile.Read(ref arrived_));
-    private bool WaitsForArrival => options.Mode is "gather" or "handoff" || WaitsForHomeZone;
-    // gather·handoff 의 arrived_ 는 원·첫 목표 도착이다: 홈 존 입장으로 세우면 원에 닿기 전에 준비가 끝난다.
-    private bool WaitsForHomeZone => options.Mode == "wander" && options.HomeZone != 0;
+    /// <summary>측정 구간을 열어도 된다(BotReadiness). Program 의 다른 Task 가 읽는다.</summary>
+    public bool Ready => BotReadiness.IsReady(options.Mode, options.HomeZone, Entered, Idle, Volatile.Read(ref arrived_));
+    private bool WaitsForHomeZone => BotReadiness.WaitsForHomeZone(options.Mode, options.HomeZone);
     private bool arrived_;
     public long Gold { get; private set; } = -1;
 
@@ -396,7 +393,7 @@ public sealed class Bot(int index, string name, Options options)
             Interlocked.Increment(ref Stats.Handoffs);
         }
 
-        if (WaitsForHomeZone && zoneId == options.HomeZone && !arrived_)
+        if (!arrived_ && BotReadiness.EnterMarksArrival(options.Mode, options.HomeZone, zoneId))
         {
             Volatile.Write(ref arrived_, true);
         }
