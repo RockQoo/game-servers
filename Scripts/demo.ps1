@@ -25,7 +25,7 @@ param(
     [ValidateSet('Release', 'Debug')]
     [string]$Configuration = 'Release',
 
-    # 봇이 돌 존. 입장 존(마을, 존 1)에는 몬스터가 없어서 0(지금 존)이면 옆 사냥터로 넘어간 봇만 사냥한다.
+    # 봇이 돌 존. 입장 존(마을, 존 1)에는 몬스터가 없어서 0(지금 존)이면 --cross 확률로 월드 아무 지점을 골라 다른 존으로 넘어간 봇만 사냥한다.
     [ValidateRange(0, 1000)]
     [int]$HomeZone = 5
 )

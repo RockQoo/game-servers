@@ -6,7 +6,7 @@
 #   powershell -ExecutionPolicy Bypass -File Scripts\perf.ps1 -Mode wander,gather,handoff,login,idle,memory -Bots 50 -Duration 30
 #
 # 모드(-Mode, 여러 개면 차례로. 봇 쪽 설명은 Tools/StressBot/Program.cs 맨 위)
-#   wander   기존 부하(돌아다니며 사냥·줍기). 맵 재구성(b2470bc) 뒤 입장 존(마을)에는 몬스터가 없어 옆 존으로 넘어간 봇만 사냥한다. 사냥 부하는 -BotArgs '--home-zone=5'
+#   wander   기존 부하(돌아다니며 사냥·줍기). 맵 재구성(b2470bc) 뒤 입장 존(마을)에는 몬스터가 없어 --cross 확률로 월드 아무 지점을 골라 다른 존으로 넘어간 봇만 사냥한다(마을로 다시 갈 수도 있다). 사냥 부하는 -BotArgs '--home-zone=5'
 #   gather   전원 한곳 + 1초마다 이동 + 2초마다 채팅 -- 봇이 받는 쪽 채팅 지연(chatMs P50/P99)을 찍는다
 #   handoff  전원이 같은 때에 존 경계를 넘는다(-HandoffEvery 초마다) -- handoffMs. 경계는 첫 존(마을)의 오른쪽 변이라 맵 재구성 뒤에는
 #            존 1(Zone 프로세스 1)과 존 3(Zone 프로세스 2) 사이, 곧 프로세스 사이 존 이동이다(전에는 같은 프로세스 안 존 1·2)
