@@ -14,6 +14,8 @@ struct BotBrainConfig
     std::chrono::milliseconds restCooldown{20000};
     float huntRange{25.0f};
     float lootRange{20.0f};
+    // 다음 경로 지점에 이만큼 닿지 못하면 닿을 때까지 사냥하지 않는다(0 = 끔). 사냥터를 지나는 경로에서 사냥만 하다 경로를 못 가지 않게.
+    std::chrono::milliseconds legTimeout{60000};
     // 직업 이동 속도에 곱한다. 1 이면 서버 이동 검사(속도 x1.2 예산)에 틱 흔들림만큼 걸릴 수 있어 낮춘다.
     float speedRatio{0.8f};
 };

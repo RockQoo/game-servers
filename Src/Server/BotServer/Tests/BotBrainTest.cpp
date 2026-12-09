@@ -145,4 +145,22 @@ namespace
         EXPECT_EQ(context.state, EBotState::Moving);
         EXPECT_FALSE(context.goal.has_value());
     }
+    // 경로가 사냥터를 지나면 사냥 범위 안에 늘 몬스터가 있어 이동 가지에 오지 못하고, 첫 경로 지점에 영영 닿지 않는다.
+    TEST_F(BotBrainTest, HuntingNearTheStartDoesNotKeepTheBotFromItsPathForever)
+    {
+        _config.restBelowRatio = 0.0f;
+        _waypoints = {{400.0f, 100.0f}, {400.0f, 200.0f}};
+        bool moved = false;
+        for (int i = 0; i < 1200 && !moved; ++i)
+        {
+            _now += std::chrono::milliseconds{100};
+            moved = Think(100, {Monster(1, 103.0f, 100.0f)}).state == EBotState::Moving;
+        }
+        EXPECT_TRUE(moved) << "한 구간을 오래 못 가면 사냥을 멈추고 다음 지점으로 걷는다";
+
+        _self = _waypoints[0];
+        _now += std::chrono::milliseconds{100};
+        EXPECT_EQ(Think(100, {Monster(2, 403.0f, 100.0f)}).state, EBotState::Hunting) << "지점에 닿으면 다시 사냥한다";
+        EXPECT_EQ(_memory.waypointIndex, 1u);
+    }
 }

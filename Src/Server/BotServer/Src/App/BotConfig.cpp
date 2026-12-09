@@ -121,6 +121,7 @@ BotConfig LoadConfig(const std::string& path)
     brain.restCooldown = std::chrono::milliseconds{file.GetInt64("brain.rest_cooldown_ms", brain.restCooldown.count(), 0, 600'000)};
     brain.huntRange = static_cast<float>(file.GetDouble("brain.hunt_range", brain.huntRange, 1.0, 200.0));
     brain.lootRange = static_cast<float>(file.GetDouble("brain.loot_range", brain.lootRange, 1.0, 200.0));
+    brain.legTimeout = std::chrono::milliseconds{file.GetInt64("brain.leg_timeout_ms", brain.legTimeout.count(), 0, 3'600'000)};
     brain.speedRatio = static_cast<float>(file.GetDouble("brain.speed_ratio", brain.speedRatio, 0.1, 1.0));
 
     auto& dev = config.devBots;

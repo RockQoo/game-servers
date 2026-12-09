@@ -87,8 +87,20 @@ namespace BotBrain
             return Decide(context, EBotState::Looting);
         }
 
+        // 재현: BotBrainTest.HuntingNearTheStartDoesNotKeepTheBotFromItsPathForever
+        [[nodiscard]] bool LegOverdue(const Context& context)
+        {
+            const auto timeout = context.config->legTimeout;
+            return !context.waypoints.empty() && timeout > std::chrono::milliseconds::zero()
+                && context.now - context.memory->legStartedAt >= timeout;
+        }
+
         [[nodiscard]] BtStatus Hunt(Context& context)
         {
+            if (LegOverdue(context))
+            {
+                return BtStatus::Failure;
+            }
             const auto* monster = Nearest(context, Common::EUnitKind::Monster, context.config->huntRange);
             if (monster == nullptr)
             {
@@ -109,13 +121,7 @@ namespace BotBrain
         {
             if (!context.waypoints.empty())
             {
-                auto& index = context.memory->waypointIndex;
-                index %= context.waypoints.size();
-                if (Distance(context.self, context.waypoints[index]) <= kArriveDistance)
-                {
-                    index = (index + 1) % context.waypoints.size();
-                }
-                context.goal = context.waypoints[index];
+                context.goal = context.waypoints[context.memory->waypointIndex];
                 context.stopAt = 0.0f;
             }
             return Decide(context, EBotState::Moving);
@@ -138,6 +144,21 @@ namespace BotBrain
 
     void Think(Context& context)
     {
+        // 닿음은 가지와 상관없이 본다: 사냥하며 지나가도 그 지점은 지난 것이다.
+        if (!context.waypoints.empty())
+        {
+            auto& memory = *context.memory;
+            memory.waypointIndex %= context.waypoints.size();
+            if (memory.legStartedAt == Clock::time_point{})
+            {
+                memory.legStartedAt = context.now;
+            }
+            if (Distance(context.self, context.waypoints[memory.waypointIndex]) <= kArriveDistance)
+            {
+                memory.waypointIndex = (memory.waypointIndex + 1) % context.waypoints.size();
+                memory.legStartedAt = context.now;
+            }
+        }
         context.state = EBotState::None;
         context.goal.reset();
         context.stopAt = 0.0f;

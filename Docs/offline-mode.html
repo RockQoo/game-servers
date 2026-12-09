@@ -194,7 +194,7 @@
   <h3>개발 봇</h3>
   <div class="flow">
     <div class="f3"><b>1. World 링크가 열림</b>B2WDevBotRegister 로 <code>bot_1</code>~<code>bot_N</code> 이름과 계정마다 만든 확인 값(OS 난수 128비트)을 먼저 알린다</div>
-    <div class="f2"><b>2. connect_interval 뒤</b>개발 봇이 확인 값 <code>C2WDevBotProof</code> 를 보내고 이어서 일반 로그인 <code>C2WLogin</code>(직업 없이). 계정이 없으면 307 → 직업을 실어 다시</div>
+    <div class="f2"><b>2. World 의 확인 뒤</b>개발 봇이 확인 값 <code>C2WDevBotProof</code> 를 보내고 이어서 일반 로그인 <code>C2WLogin</code>(직업 없이). 계정이 없으면 307 → 직업을 실어 다시</div>
     <div class="f4"><b>3. 로그인 끝</b>World 가 이름과 그 접속이 보인 값이 알린 것과 같을 때만 Dev 로 표시. 머리 위 "[봇] ..."</div>
     <div class="f1"><b>4. 끊기면</b>reconnect_ms 뒤 같은 계정으로 다시. 로그인 중인 수는 max_logging_in 까지. 비밀번호가 틀리면(301, 남의 계정) 그 자리는 Error 를 남기고 다시 붙지 않는다</div>
   </div>
@@ -296,6 +296,7 @@ void BotAgent::OnPacket(..., const Core::PacketHeader&amp; header, const std::sp
     <tr><td><code>C2WOfflineStart</code> / <code>W2COfflineStart</code></td><td>유저 ↔ World</td><td>경로 1~32개, 공격 기술 / 결과(0, 700~705)</td></tr>
     <tr><td><code>W2BOfflineStart</code></td><td>World → BotServer</td><td>playerId·이름·직업·토큰(<code>BotToken</code>, OS 난수 128비트)·공격 기술·경로</td></tr>
     <tr><td><code>B2WDevBotRegister</code></td><td>BotServer → World</td><td>개발 봇 계정 이름과 그 봇의 확인 값(<code>BotToken</code>)</td></tr>
+    <tr><td><code>B2WDevBotRegisterDone</code> / <code>W2BDevBotRegistered</code></td><td>BotServer ↔ World</td><td>이름을 다 보냈다 / 다 기억했다(개수). BotServer 는 답을 받은 뒤에 개발 봇을 붙인다</td></tr>
     <tr><td><code>C2WDevBotProof</code>(2005)</td><td>개발 봇 → World</td><td>확인 값. 로그인 앞에 보낸다. 인증이 끝났거나 로그인 중이면 Warning 후 버린다</td></tr>
     <tr><td><code>C2WOfflineLogin</code></td><td>봇 → World</td><td>playerId·토큰. 결과는 일반 로그인과 같은 <code>W2CLogin</code>(틀리면 308)</td></tr>
     <tr><td><code>C2ZBotState</code> / <code>Z2CBotStateNotify</code></td><td>봇 → Zone → 시야</td><td>상태 1바이트 / 유닛·종류·상태. 고스트로도 옆 존에 간다</td></tr>
@@ -323,9 +324,9 @@ void BotAgent::OnPacket(..., const Core::PacketHeader&amp; header, const std::sp
 
   <details>
     <summary>World 가 개발 봇을 아는 방법과 그 이유</summary>
-    <p>BotServer 는 World 링크가 열릴 때마다 <code>B2WDevBotRegister</code> 로 개발 봇 계정 이름과 계정마다 만든 확인 값을 모두 알리고, 그 뒤 <code>connect_interval</code> 만큼 기다렸다가 첫 개발 봇을 붙인다. 개발 봇은 로그인 앞에 <code>C2WDevBotProof</code> 로 그 값을 보인다. World 는 이름과 값을 <code>BotRegistry</code> 에 두고, 로그인이 끝날 때(<code>OnPlayerLoaded</code>) 이름과 그 접속이 보인 값이 모두 맞으면 Dev 로 표시한다(값은 걸리는 시간이 같은 비교로 본다).</p>
+    <p>BotServer 는 World 링크가 열릴 때마다 <code>B2WDevBotRegister</code> 로 개발 봇 계정 이름과 계정마다 만든 확인 값을 모두 알리고, 이어서 <code>B2WDevBotRegisterDone</code> 을 보낸다. World 는 같은 링크의 처리 순서대로 이름을 다 기억한 뒤 <code>W2BDevBotRegistered</code> 로 답하고, BotServer 는 그 답을 받은 뒤에 첫 개발 봇을 붙인다. 개발 봇은 로그인 앞에 <code>C2WDevBotProof</code> 로 그 값을 보인다. World 는 이름과 값을 <code>BotRegistry</code> 에 두고, 로그인이 끝날 때(<code>OnPlayerLoaded</code>) 이름과 그 접속이 보인 값이 모두 맞으면 Dev 로 표시한다(값은 걸리는 시간이 같은 비교로 본다).</p>
     <p>다른 방법과 견주었다. 로그인 패킷에 "나는 봇" 표시를 실으면 아무 클라이언트나 주장할 수 있다. 계정 이름 앞머리(<code>bot_</code>)만 보면 사람이 그런 이름으로 가입해 봇 행세를 할 수 있다. DB 에 봇 계정 표시 열을 두면 가장 단단하지만 테이블·SP 를 바꿔야 하고 설정의 개수만 바꿔 띄우는 개발 봇과 맞지 않는다. 이름만 링크로 알리면 사람이 그 이름의 계정으로 로그인했을 때도 Dev 로 표시된다. 그래서 이름과 함께 BotServer 만 아는 확인 값을 알리고, 그 값을 보인 접속만 인정한다. 클라이언트는 값을 모르므로 주장할 길이 없고, 저장소를 바꾸지 않는다. 값은 BotServer 가 만든다: 링크는 양쪽 모두 믿는 서버 연결이고, World 가 만들어 돌려주는 방법보다 패킷이 하나 적다.</p>
-    <p>한계: 이름 알림(World 링크)과 로그인(Gateway 경유)은 다른 길이라 순서가 보장되지 않는다. 그래서 알린 뒤 잠시 기다렸다가 붙는다. 그래도 늦게 도착하면 그 봇은 사람으로 들어가고(머리 위 표시 없음, 상태 알림은 Zone 이 버린다) 다음 재접속부터 Dev 로 표시된다.</p>
+    <p>이름 알림(World 링크)과 로그인(Gateway 경유)은 다른 길이라 순서가 보장되지 않는다. 예전에는 알린 뒤 잠시(<code>connect_interval</code>) 기다렸다가 붙었는데, World 의 링크 처리가 밀리면 로그인이 알림을 앞질러 그 봇이 사람으로 들어갔다. 그래서 시간이 아니라 World 의 답을 기다린다.</p>
   </details>
 
   <details>
@@ -342,7 +343,7 @@ void BotAgent::OnPacket(..., const Core::PacketHeader&amp; header, const std::sp
   <details>
     <summary>정한 것과 남은 한계</summary>
     <ul>
-      <li>게임 데이터: ZoneServer 의 <code>GameData</code> 는 Zone 헤더를 물어 BotServer 가 include 하면 서버끼리 include 가 된다. 그래서 csv 를 직접 읽는다. 오프라인 봇의 공격 기술은 유저 클라이언트가 고른 1번 키 기술을 시작 패킷에 실어 보내고, 개발 봇은 직업의 첫 기술을 쓴다. World 는 classes.csv 의 skills 열만 읽어(<code>ClassSkills</code>) 그 직업의 기술이 아니면 703 으로 거절한다. 봇은 직업 밖 기술을 받으면 기본 기술로 바꾸고, <code>Z2CAttackRejected</code> 를 받으면 같은 대상·기술로 서 있지 않는다(모르는 기술 → 기본 기술, 대상 없음 → 본 표에서 지움, 대상 죽음 → HP 0 으로 보고 부활 통지를 기다림, 공격자 죽음 → 죽음 상태로 기다림).</li>
+      <li>게임 데이터: ZoneServer 의 <code>GameData</code> 는 Zone 헤더를 물어 BotServer 가 include 하면 서버끼리 include 가 된다. 그래서 csv 를 직접 읽는다. 오프라인 봇의 공격 기술은 유저 클라이언트가 고른 1번 키 기술을 시작 패킷에 실어 보내고, 개발 봇은 직업의 첫 기술을 쓴다. World 는 classes.csv 의 skills 열만 읽어(<code>ClassSkills</code>) 그 직업의 기술이 아니면 703 으로 거절한다. 봇은 직업 밖 기술을 받으면 기본 기술로 바꾸고, <code>Z2CAttackRejected</code> 를 받으면 같은 대상·기술로 서 있지 않는다(모르는 기술 → 기본 기술, 대상 없음 → 본 표에서 지움, 대상 죽음 → HP 0 으로 보고 부활 통지를 기다림, 공격자 죽음 → 죽음 상태로 기다림). 경로가 사냥터를 지나면 사냥 범위 안에 늘 몬스터가 있어 경로를 가지 못하므로, 다음 경로 지점에 <code>brain.leg_timeout_ms</code>(60초) 안에 닿지 못하면 닿을 때까지 사냥하지 않고 걷는다.</li>
       <li>최대 HP: 봇은 서버와 같은 셈(직업 HP 에 levels.csv 의 hp_pct 를 곱한 값)으로 최대 HP 를 잡는다. 그래서 레벨이 높은 캐릭터도 실제 최대 HP 의 30% 밑에서 쉰다.</li>
       <li>줍기: 가방이 차서 줍기가 거절된 룻은 기억해 두고 다시 노리지 않는다. 그 룻 앞에서 사라질 때까지(30초) 서 있지 않고 사냥을 이어 간다.</li>
       <li>쉬기: 서버에 자연 회복이 없어 쉬어도 HP 는 차지 않는다. 쉬기는 싸움을 멈추는 시간이고, 끝나면 20초 동안은 다시 쉬지 않는다. 물약이 생기면 쉬기 가지에서 마신다.</li>

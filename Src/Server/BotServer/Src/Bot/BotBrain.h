@@ -23,6 +23,8 @@ namespace BotBrain
     struct Memory
     {
         size_t waypointIndex{0};
+        // 지금 경로 지점을 향하기 시작한 때. 비어 있으면 첫 Think 가 채운다.
+        Clock::time_point legStartedAt{};
         Clock::time_point restUntil{};
         Clock::time_point restAgainAt{};
         Clock::time_point attackReadyAt{};
