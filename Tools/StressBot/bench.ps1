@@ -11,6 +11,12 @@
 #
 # 맵 재구성(b2470bc, 존 6개·한 변 400) 앞과 뒤 커밋의 값은 직접 비교하지 않는다: 몬스터 수·배치·존 크기·존 서버 묶음이 다르다.
 # 그 뒤 기본 wander 는 몬스터 없는 마을(존 1) 에서 시작해 --cross 확률로 월드 아무 지점을 골라 다른 존으로 넘어간 봇만 사냥하므로(마을로 다시 갈 수도 있다) 처치 수가 시간에 따라 늘어난다. 사냥 부하는 -BotArgs '--home-zone=5','--cross=0'(학살 숲 안만).
+#
+# 처치 수는 두 가지다. kills 는 봇 실행 전체(준비·끝맺음 2초 포함) 누적이고, measureKills·measureSec 은 봇이 찍는
+# "측정 구간 처치" 줄(8aa57bd 부터 찍는다, 그 앞 커밋 봇은 빈 값)이다. 8aa57bd 부터 wander --home-zone 은 전원이 그 존에 들어간 뒤부터
+# --duration 을 재므로 같은 -Duration 이어도 그 앞 커밋 봇보다 걷는 시간만큼 오래 돈다. 그래서 8aa57bd 앞뒤를 --home-zone 으로 잴 때는
+# kills·packetsIn·서버 CPU 시간을 그대로 견주지 않는다: 처치는 두 쪽 모두 measureKills 가 있을 때만 그 값으로 견주고,
+# 실행 길이 차이는 botRunSec(봇 실행 전체)·prepareSec(준비)으로 본다.
 
 [CmdletBinding()]
 param(
@@ -60,7 +66,13 @@ $servers = foreach ($process in Get-Process $serverNames) {
     }
 }
 
-& (Join-Path $Root 'Scripts\stop-servers.ps1') | Out-Null
+# 이 -Root 의 실행 파일만 내린다: 이름으로 내리면 다른 worktree 에서 띄운 서버까지 내린다. 받는 쪽부터(stop-servers.ps1 과 같은 순서).
+$binFull = (Resolve-Path $bin).Path.TrimEnd('\') + '\'
+foreach ($name in @('BotServer', 'GatewayServer', 'ZoneServer', 'WorldServer')) {
+    Get-Process -Name $name -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($binFull, [StringComparison]::OrdinalIgnoreCase) } |
+        ForEach-Object { Stop-Process -Id $_.Id -Force }
+}
 
 function Get-NewLogText([string]$name) {
     $path = Join-Path $logDir $name
@@ -81,6 +93,9 @@ $bot = Get-Content $botLog -Encoding UTF8 -Raw
 $stallLines = [regex]::Matches($bot, 'STALL 봇 \d+개.*?최대 ([\d.]+)초')
 $stallMax = if ($stallLines.Count) { ($stallLines | ForEach-Object { [double]$_.Groups[1].Value } | Measure-Object -Maximum).Maximum } else { 0 }
 $final = [regex]::Match($bot, '\[stress\] 끝 .*')
+$measure = [regex]::Match($bot, '\[stress\] 측정 구간 처치 (\d+)마리, ([\d.]+)초')
+$prepare = [regex]::Match($bot, '\[stress\] 준비 끝 ([\d.]+)초')
+$runSec = [regex]::Match($final.Value, '\[stress\] 끝 (\d+)초')
 
 $result = [ordered]@{
     label             = $Label
@@ -92,6 +107,10 @@ $result = [ordered]@{
     stallMaxSec       = $stallMax
     packetsIn         = [int64]([regex]::Match($final.Value, ' in=(\d+)').Groups[1].Value)
     kills             = [int64]([regex]::Match($final.Value, ' kills=(\d+)').Groups[1].Value)
+    measureKills      = if ($measure.Success) { [int64]$measure.Groups[1].Value } else { $null }
+    measureSec        = if ($measure.Success) { [double]$measure.Groups[2].Value } else { $null }
+    prepareSec        = if ($prepare.Success) { [double]$prepare.Groups[1].Value } else { $null }
+    botRunSec         = if ($runSec.Success) { [int64]$runSec.Groups[1].Value } else { $null }
     packetsOut        = [int64]("0" + [regex]::Match($final.Value, ' out=(\d+)').Groups[1].Value)
     bytesIn           = [int64]("0" + [regex]::Match($final.Value, ' bytesIn=(\d+)').Groups[1].Value)
     attacks           = [int64]("0" + [regex]::Match($final.Value, ' attacks=(\d+)').Groups[1].Value)
