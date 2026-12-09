@@ -5,6 +5,7 @@
 #   -Minutes 15            봇이 도는 시간(분, 기본 15)
 #   -Name rockqoo          클라이언트 로그인 이름(기본 rockqoo). 없는 이름이면 직업 선택 화면이 뜬다
 #   -Configuration Debug   Debug 서버를 띄운다(기본 Release). 봇은 늘 Release 로 돈다
+#   -HomeZone 5            봇이 돌 존(기본 5 = 학살 숲, 마을 바로 아래). 0 이면 들어온 존(몬스터 없는 마을) 안을 돈다
 #
 # 몬스터 수는 이 스크립트가 아니라 zone.cfg 의 spawn.scale(1~100, 마리 수 배수)로 바꾼다 -- 실행 파일 옆
 # .out\bin\x64\<구성>\config\zone.cfg 를 고치고 띄운다(빌드하면 Src\Server\Config\zone.cfg 로 다시 덮인다).
@@ -22,7 +23,11 @@ param(
     [string]$Name = 'rockqoo',
 
     [ValidateSet('Release', 'Debug')]
-    [string]$Configuration = 'Release'
+    [string]$Configuration = 'Release',
+
+    # 봇이 돌 존. 입장 존(마을, 존 1)에는 몬스터가 없어서 0(지금 존)이면 옆 사냥터로 넘어간 봇만 사냥한다.
+    [ValidateRange(0, 1000)]
+    [int]$HomeZone = 5
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,9 +65,9 @@ Start-Sleep -Seconds 3   # Zone·Gateway 가 World 에 붙을 시간
 
 # 2. 부하 봇(새 콘솔 창). 끝나도 창을 남겨 마지막 집계를 볼 수 있게 한다.
 $seconds = $Minutes * 60
-$botCommand = "Set-Location '$root'; dotnet run -c Release --project Tools/StressBot -- --bots=$Bots --duration=$seconds"
+$botCommand = "Set-Location '$root'; dotnet run -c Release --project Tools/StressBot -- --bots=$Bots --duration=$seconds --home-zone=$HomeZone"
 $bot = Start-Process -FilePath 'powershell' -ArgumentList @('-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $botCommand) -WorkingDirectory $root -PassThru
-Write-Host "[demo] StressBot 봇 $Bots 명, $Minutes 분 (창 pid $($bot.Id))"
+Write-Host "[demo] StressBot 봇 $Bots 명, $Minutes 분, 존 $HomeZone (창 pid $($bot.Id))"
 
 # 3. Godot 클라이언트 창.
 $client = Start-Process -FilePath $godot -ArgumentList @('--path', (Join-Path $root 'Src\Client'), '--', "--name=$Name") -WorkingDirectory $root -PassThru

@@ -287,7 +287,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 클라이언트 자동 확인: `godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`hitsAcross`(경계 너머로 맞힌 수)·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수` 포함).
   순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).
-- 부하 확인: 서버를 띄우고 `dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300`. 봇마다 로그인 → 돌아다니며
+- 부하 확인: 서버를 띄우고 `dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300 --home-zone=5`. 봇은 몬스터 없는 마을(존 1)에 들어오므로 `--home-zone=5`(학살 숲 안을 돈다)를 빼면 처음에는 사냥이 없고 `--cross`(0.2)로 옆 사냥터에 넘어간 봇만 사냥해 부하가 시간에 따라 바뀐다(봇 20명 30초 처치 2,749 대 6,375, 2026-12-10 맵 재구성 뒤, 리뷰 C1-05). 봇마다 로그인 → 돌아다니며
   몬스터 공격·룻 줍기, 5초마다 집계 한 줄. 움직이는 봇이 서버의 자기 이동 확인을 `--stall`(기본 3)초 넘게 못 받으면 `STALL`
   (Echo는 LB 스레드가 바로 돌려줘 레인이 멈춰도 오므로 기준이 아니다). 계정은 실행마다 새 접두사라 끝에 찍힌 골드·아이템 합을
   `Tools/StressBot/check-db.ps1 -Prefix <접두사>`의 DB 합과 그대로 비교한다. 끝낼 때는 요청을 멈추고 2초 더 결과를 받은 뒤 끊는다.
