@@ -48,6 +48,11 @@ foreach ($mode in @('--self-test', '')) {
     if ($LASTEXITCODE -ne 0) { $failed++ }
 }
 
+# 존 배치 생성기: 커밋된 spawns.csv·props.csv = 생성 결과, 정렬 구현과 무관, max_monsters 검사.
+$out = & node --test (Join-Path $root 'Tools\ZoneLayout\build-layout-test.mjs') 2>&1 | Out-String
+Write-Output (($out.Trim() -split "`r?`n") | Where-Object { $_ -match '^\S*\s*(pass|fail) ' })
+if ($LASTEXITCODE -ne 0) { Write-Output $out.Trim(); Write-Output 'build-layout-test : 실패'; $failed++ }
+
 $tests = @('BaseTests', 'SyncTests', 'MetricsTests', 'TaskTests', 'PacketTests', 'LogTests', 'TimerTests',
            'PipelineTests', 'NetworkTests', 'DbTests', 'GatewayTests', 'WorldTests', 'ZoneTests', 'BotServerTests')
 $passedExe = 0

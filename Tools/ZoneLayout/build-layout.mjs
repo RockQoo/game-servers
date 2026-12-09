@@ -6,7 +6,7 @@
 // 무리 하나 = 중심 한 점 + 종류마다 spawns.csv 한 줄(그 중심 둘레 원, 몰이 스폰과 같은 모양) + 중심 둘레의 테마 소품.
 // 자세히: Docs/zone-layout.html
 import { readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -212,11 +212,21 @@ function centers(r, theme, size) {
   return found;
 }
 
+// Fisher-Yates. 같은 시드면 어느 Node 에서나 같은 순서다.
+function shuffle(r, list) {
+  const out = list.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 // 무리 크기를 mix 무게대로 종류마다 나눈다(합 = n, 0 인 종류는 뺀다).
 function split(r, mix, n) {
   const ids = Object.keys(mix).map(Number);
-  // 무리마다 종류 순서를 섞어 같은 종류가 늘 큰 몫을 받지 않게.
-  const order = ids.slice().sort(() => r() - 0.5);
+  // 무리마다 종류 순서를 섞어 같은 종류가 늘 큰 몫을 받지 않게. sort(() => r() - 0.5) 는 순서가 정렬 구현(Node 버전)에 달려 쓰지 않는다.
+  const order = shuffle(r, ids);
   const total = order.reduce((sum, id) => sum + mix[id], 0);
   const counts = new Map();
   let left = n;
@@ -233,9 +243,10 @@ function split(r, mix, n) {
   return counts;
 }
 
-async function main() {
-  const zones = parseCsv(await readFile(join(dataDir, 'zones.csv'), 'utf8'));
-  const monsters = new Set(parseCsv(await readFile(join(dataDir, 'monsters.csv'), 'utf8')).map((m) => Number(m.id)));
+// zones.csv·monsters.csv 글을 받아 spawns.csv·props.csv 글을 돌려준다(파일은 쓰지 않는다 -- 시험 build-layout-test.mjs).
+export function buildLayout(zonesText, monstersText) {
+  const zones = parseCsv(zonesText);
+  const monsters = new Set(parseCsv(monstersText).map((m) => Number(m.id)));
   const spawnRows = [];
   const propRows = [];
   const summary = [];
@@ -261,7 +272,9 @@ async function main() {
       continue;
     }
 
-    let total = 0;
+    // 서버(BuildZoneSpawnList)는 테스트 몹까지 합쳐 max_monsters 를 본다.
+    const dummies = DUMMIES.filter((dummy) => dummy.zone === id).length;
+    let total = dummies;
     const timing = [theme.respawnMs ?? '', theme.corpseMs ?? ''];
     const list = centers(r, theme, size);
     for (const [cx, cy] of list) {
@@ -298,7 +311,7 @@ async function main() {
     if (total > max) {
       throw new Error(`존 ${id} 몬스터 ${total} 이 max_monsters ${max} 를 넘는다`);
     }
-    summary.push(`존 ${id} ${zone.name}: 무리 ${list.length}${theme.boss ? ' + 보스 1' : ''}, 몬스터 ${total}, 소품 ${propRows.filter((p) => p[0] === id).length}`);
+    summary.push(`존 ${id} ${zone.name}: 무리 ${list.length}${theme.boss ? ' + 보스 1' : ''}, 몬스터 ${total - dummies}${dummies ? ` (+ 테스트 몹 ${dummies})` : ""}, 소품 ${propRows.filter((p) => p[0] === id).length}`);
   }
 
   for (const dummy of DUMMIES) {
@@ -317,7 +330,7 @@ async function main() {
     '# 골렘 바위(존 6) 가운데(200,200)는 보스(18) 하나. monster 10 두 줄은 존 2·4 경계(가로선) 양쪽에 선 테스트 몹(죽지 않음)이다.',
     'zone,monster,count,x,y,radius,respawn_ms,corpse_ms',
   ];
-  await writeFile(join(dataDir, 'spawns.csv'), [...spawnsHead, ...spawnRows.map((row) => row.join(','))].join('\n') + '\n');
+  const spawnsText = [...spawnsHead, ...spawnRows.map((row) => row.join(','))].join('\n') + '\n';
 
   const propsHead = [
     '# 존 바닥 소품. 클라이언트만 읽는다(서버는 모른다 -- 길을 막지 않는다). **Tools/ZoneLayout/build-layout.mjs 가 만든다(손으로 고치지 않는다)**.',
@@ -326,13 +339,22 @@ async function main() {
     '#   x·y    존 왼쪽 아래에서 잰 거리(spawns.csv 와 같은 기준), angle 세로축 회전(도)',
     'id,zone,model,x,y,angle',
   ];
-  await writeFile(join(dataDir, 'props.csv'),
-    [...propsHead, ...propRows.map((row, index) => [index + 1, ...row].join(','))].join('\n') + '\n');
+  const propsText = [...propsHead, ...propRows.map((row, index) => [index + 1, ...row].join(','))].join('\n') + '\n';
+  summary.push(`spawns.csv ${spawnRows.length}줄, props.csv ${propRows.length}줄`);
+  return { spawnsText, propsText, summary };
+}
 
+async function main() {
+  const { spawnsText, propsText, summary } = buildLayout(
+    await readFile(join(dataDir, 'zones.csv'), 'utf8'), await readFile(join(dataDir, 'monsters.csv'), 'utf8'));
+  await writeFile(join(dataDir, 'spawns.csv'), spawnsText);
+  await writeFile(join(dataDir, 'props.csv'), propsText);
   for (const line of summary) {
     console.log(line);
   }
-  console.log(`spawns.csv ${spawnRows.length}줄, props.csv ${propRows.length}줄`);
 }
 
-await main();
+// 시험(build-layout-test.mjs)이 import 할 때는 파일을 쓰지 않는다.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}
