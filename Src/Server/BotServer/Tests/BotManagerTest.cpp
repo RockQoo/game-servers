@@ -327,6 +327,19 @@ namespace
         EXPECT_EQ(_connects.size(), 2u);
     }
 
+    // 같은 사람의 두 번째 시작이 자리를 하나 더 잡으면 한 사람이 되풀이해 BotServer 를 채울 수 있다.
+    TEST_F(BotManagerTest, SameUserStartingAgainReplacesItsOldBotInsteadOfTakingASecondSeat)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(43));
+        Tick();
+        EXPECT_EQ(Manager().OfflineCount(), 2u) << "42 하나 + 43 하나";
+        EXPECT_EQ(_connects.size(), 3u) << "새 시작은 새 접속으로 연다";
+    }
+
     TEST_F(BotManagerTest, InGameBotSendsItsStateOnlyWhenItChangesAndAgainAfterEnteringAZone)
     {
         OpenWorldLink();

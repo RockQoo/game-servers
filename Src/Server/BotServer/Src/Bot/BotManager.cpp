@@ -124,13 +124,23 @@ void BotManager::OnWorldLink(const W2BHandler::Taken& taken)
 
 void BotManager::StartOffline(const Common::W2BOfflineStart& start, const Clock::time_point now)
 {
+    // 한 사람에 자리 하나: 앞 봇은 어차피 새 봇의 로그인(같은 계정)에 밀려나므로 먼저 정리해 자리를 돌려받는다.
+    // 재현: BotManagerTest.SameUserStartingAgainReplacesItsOldBotInsteadOfTakingASecondSeat
+    const auto old = std::ranges::find_if(_offline, [&](const std::unique_ptr<BotAgent>& agent)
+    {
+        return agent->GetPlayerId() == Common::PlayerId{start.playerId};
+    });
+    if (old != _offline.end())
+    {
+        Retire(std::move(*old));
+        _offline.erase(old);
+    }
     if (_offline.size() >= _config.maxOfflineBots)
     {
         LOG.Warning(ELogCategory::General, "오프라인 봇이 꽉 차 시작을 버린다")
             .KV("PlayerId", start.playerId).KV("Max", _config.maxOfflineBots);
         return;
     }
-    // 같은 사람이 다시 맡기면 앞 봇은 곧 World 가 밀어낸다(같은 계정 로그인). 여기서 미리 닫지 않는다: 새 봇이 306 재시도로 이어받는다.
     _offline.push_back(Open(BotAgent::Setup{
         .kind = BotAgent::EKind::Offline,
         .playerName = start.playerName,

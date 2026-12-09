@@ -67,6 +67,7 @@ public:
     // 로그인을 거절당해 끝났으면 그 코드(아니면 Success).
     [[nodiscard]] Common::EErrorCode GetLoginRefusal() const noexcept { return _loginRefusal; }
     [[nodiscard]] const std::string& GetName() const noexcept { return _setup.playerName; }
+    [[nodiscard]] Common::PlayerId GetPlayerId() const noexcept { return _setup.playerId; }
     [[nodiscard]] Common::EBotState GetState() const noexcept { return _sentState; }
     [[nodiscard]] Common::Position GetPosition() const noexcept { return _self; }
     [[nodiscard]] std::span<const Common::Position> GetWaypoints() const noexcept { return _setup.waypoints; }
