@@ -533,7 +533,7 @@ namespace
     }
 
     // 새 존의 입장 HP 는 둘레 묶음으로 나가 입장 통지보다 늦게(다른 틱에) 닿을 수 있다. 그 사이 틱이 옛 존의 낮은 HP 로
-    // 쉬기를 정하면 가득 찬 HP 가 와도 쉬기 시간(8초) 동안 서 있다. 서버 쪽 순서: ZoneFlowWireTest.EnteringSendsMyHpAfterTheSnapshot
+    // 쉬기를 정하면 가득 찬 HP 가 와도 쉬기 시간(8초) 동안 서 있다. 서버 쪽 순서: ZoneFlowWireTest.EnteringHpLeavesAfterTheEnterNotifyOnlyWhenTheBroadcastLaneFlushes
     TEST_F(BotManagerTest, LowHpBotCrossingIntoAZoneDoesNotRestBeforeItsNewHpArrives)
     {
         OpenWorldLink();

@@ -2402,6 +2402,25 @@ namespace
         EXPECT_EQ(LastOwnHpSeen(1), server) << "되돌아온 입장 뒤 받는 쪽이 마지막으로 쥔 HP 가 서버 값과 같다";
     }
 
+    // 입장 통지는 링크로 바로 나가고 입장 HP 는 둘레 묶음이라 BROADCAST 레인이 비울 때 나간다: 받는 쪽엔 다른 틱에 닿을 수 있다.
+    // 받는 쪽: BotManagerTest.LowHpBotCrossingIntoAZoneDoesNotRestBeforeItsNewHpArrives
+    TEST_F(ZoneFlowWireTest, EnteringHpLeavesAfterTheEnterNotifyOnlyWhenTheBroadcastLaneFlushes)
+    {
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::W2ZEnterZone{
+            .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = kNpcX, .y = kNpcY},
+            .characterClass = Common::ECharacterClass::Knight}));
+        const auto beforeFlush = IdsFor(1);
+        ASSERT_NE(std::ranges::find(beforeFlush, PacketId::Z2CEnterZoneNotify), beforeFlush.end());
+        EXPECT_EQ(std::ranges::find(beforeFlush, PacketId::Z2CHpNotify), beforeFlush.end()) << "레인이 비우기 전엔 입장 HP 가 링크에 없다";
+
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+        const auto ids = IdsFor(1);
+        const auto enter = std::ranges::find(ids, PacketId::Z2CEnterZoneNotify);
+        const auto hp = std::ranges::find(ids, PacketId::Z2CHpNotify);
+        ASSERT_NE(hp, ids.end());
+        EXPECT_LT(enter, hp);
+    }
+
     TEST_F(ZoneFlowShopTest, BuyTakesGoldAddsPotionsAndTheResultComesAfterTheTaskResult)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX + 2.0f, 100, {}));
