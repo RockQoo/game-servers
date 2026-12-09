@@ -945,20 +945,19 @@ public partial class WorldScreen : Node, IPacketScreen
                 hud_.AddSystemLine(targetHp == 0 ? $"{name}: {who}에게 {damage} 피해, 쓰러뜨렸습니다.{judged}" : $"{name}: {who}에게 {damage} 피해 (남은 HP {targetHp}){judged}");
             }
         }
-        else if (target == myId_ && !(damage == 0 && Now < reflectUntil_))   // 반사로 막은 타격(0)은 처치 줄이 따로 나온다
+        // 옛 존 피격은 새 존 입장 HP 보다 늦게 닿을 수 있다(OnHpNotify 와 같은 거르기). 거른 통지는 HUD 줄·쓰러짐 집계에도 쓰지 않는다.
+        var mine = target == myId_;
+        var ownAccepted = mine && OwnHpFilter.Accept(notifyZoneId, zoneId_);
+        if (attacker != myId_ && ownAccepted && !(damage == 0 && Now < reflectUntil_))   // 반사로 막은 타격(0)은 처치 줄이 따로 나온다
         {
             hud_.AddSystemLine($"{damage} 피해를 받았습니다 (HP {targetHp})");
         }
 
-        if (target == myId_)
+        if (ownAccepted)
         {
-            // 옛 존 피격은 새 존 입장 HP 보다 늦게 닿을 수 있다(OnHpNotify 와 같은 거르기).
-            if (OwnHpFilter.Accept(notifyZoneId, zoneId_))
-            {
-                myHp_ = targetHp;
-                mine_!.DisplayName = MyLabel();
-                mine_.SetHp(myHp_, myMaxHp_);
-            }
+            myHp_ = targetHp;
+            mine_!.DisplayName = MyLabel();
+            mine_.SetHp(myHp_, myMaxHp_);
 
             if (targetHp == 0)
             {
@@ -966,7 +965,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 hud_.AddSystemLine("쓰러졌습니다. 잠시 뒤 그 자리에서 일어납니다.");
             }
         }
-        else if (others_.TryGetValue(target, out var other))
+        else if (!mine && others_.TryGetValue(target, out var other))
         {
             other.SetHp(targetHp, other.MaxHp);
         }
