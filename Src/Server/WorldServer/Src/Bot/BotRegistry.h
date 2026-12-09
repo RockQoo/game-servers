@@ -22,8 +22,9 @@ public:
 
     explicit BotRegistry(const std::chrono::milliseconds ticketTtl) : _ticketTtl(ticketTtl) {}
 
-    // 새 링크가 앞 링크를 밀어낸다(BotServer 는 하나). 밀린 링크 몫도 잊는다.
-    void SetLink(const Core::Session::SPtr& link);
+    // 링크가 없을 때만 받는다(먼저 온 쪽을 지킨다). 밀어내면 9300 에 붙었다 끊는 연결 하나가 살아 있는 BotServer 링크를 잊게 하고,
+    // BotServer 는 자기 링크가 살아 있어 다시 붙지 않는다. 앞 링크가 정말 끊겼으면 ClearLink 뒤 다음 연결을 받는다.
+    [[nodiscard]] bool TryTakeLink(const Core::Session::SPtr& link);
 
     // 지금 링크일 때만 잊는다(늦게 온 옛 링크의 끊김이 새 링크 몫을 지우지 않게). 버린 토큰 수를 돌려준다.
     size_t ClearLink(Core::SessionId linkId);
@@ -39,6 +40,9 @@ public:
     // 맞고 아직 유효하면 그 계정 이름. 지우지 않는다(같은 계정의 앞 접속이 남아 306 으로 다시 올 수 있다).
     [[nodiscard]] std::optional<std::string> PeekTicket(Common::PlayerId playerId, const Common::BotToken& token,
                                                         Clock::time_point now) const;
+
+    // 쓰지 않은 토큰을 버린다: 보내지 못한 시작, 봇보다 먼저 들어온 유저(늦게 온 봇이 유저를 밀어내지 않게).
+    void CancelTicket(Common::PlayerId playerId);
 
     // 맞고 유효하면 지우고 true(1회용). 인증 확정 직전에 부른다.
     [[nodiscard]] bool TryConsumeTicket(Common::PlayerId playerId, const Common::BotToken& token, Clock::time_point now);

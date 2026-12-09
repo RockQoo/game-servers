@@ -34,7 +34,8 @@ namespace Core
         void Close();
 
         // 어느 스레드에서든 부를 수 있다. 본문이 maxSendBody 를 넘으면 보내지 않고 Error 로그(연결은 산다).
-        void SendPacket(const uint16_t packetId, const std::span<const byte> payload);
+        // 보내기 대기열에 넣었으면 true. 닫힌 세션이거나 너무 크면 false(넣었어도 상대에게 닿는다는 뜻은 아니다).
+        bool SendPacket(const uint16_t packetId, const std::span<const byte> payload);
 
         // 이미 만든 프레임(여러 개 이어 붙인 덩어리도 됨)을 그대로 넣는다. 계측(SendStats)은 한 장으로 센다.
         // 프레임 경계가 안 맞거나 본문 하나라도 상한을 넘으면 덩어리째 버린다: 어긋난 채 나가면 받는 쪽 스트림 전체가 깨진다.
@@ -42,9 +43,9 @@ namespace Core
 
         // Core 는 콘텐츠 enum 을 모르므로 구체 타입 대신 scoped enum 이면 무엇이든 받는다.
         template <typename TPacketId> requires std::is_enum_v<TPacketId>
-        void SendPacket(const TPacketId packetId, const std::span<const byte> payload)
+        bool SendPacket(const TPacketId packetId, const std::span<const byte> payload)
         {
-            SendPacket(static_cast<uint16_t>(packetId), payload);
+            return SendPacket(static_cast<uint16_t>(packetId), payload);
         }
 
         [[nodiscard]] SessionId Id() const noexcept { return _id; }

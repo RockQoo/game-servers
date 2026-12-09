@@ -372,6 +372,13 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
         return;
     }
 
+    if (!offlineToken)
+    {
+        // 유저가 봇보다 먼저 들어왔다: 남은 토큰을 쓰면 늦게 온 봇이 같은 계정 규칙으로 유저를 밀어낸다.
+        // 같은 playerId DB 레인이라 TryConsumeTicket 과 겹치지 않는다. 재현: WorldOfflineTest.UserLoginBeforeTheBotCancelsTheUnusedToken
+        _botRegistry.CancelTicket(Common::PlayerId{playerId});
+    }
+
     LOG.Info(ELogCategory::Db, "플레이어 콘텐츠 적재")
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId)
         .KV("Mails", player->mailCache.Count()).KV("Currencies", player->currencyCache.Count())

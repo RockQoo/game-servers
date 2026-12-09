@@ -292,6 +292,37 @@ namespace
         EXPECT_EQ(results[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
     }
 
+    // 링크 닫힘은 그 링크 레인에서 처리되므로, 유저 레인이 시작을 처리할 때 링크가 이미 닫혔을 수 있다.
+    // 성공을 받은 클라이언트는 접속을 닫으므로, 보내지 못했으면 성공이라 답하지 않아야 한다.
+    TEST_F(WorldOfflineTest, StartIsRefusedWhenTheLinkClosedBeforeTheSendAndLeavesNoToken)
+    {
+        BotLinkOpens();
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "offline_user"));
+        (void)TakeGateway();
+        _botLink->Close();   // 닫힘 통지(OnBotLinkClosed)는 아직 돌지 않았다
+
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}})), EErrorCode::OfflineBotServerDown);
+        EXPECT_EQ(_botRegistry.TicketCount(), 0u) << "보내지 못한 토큰은 남기지 않는다";
+    }
+
+    // 봇이 토큰을 쓰기 전에 유저가 마음을 바꿔 먼저 들어오면, 늦게 온 봇이 유저를 밀어내지 않아야 한다.
+    TEST_F(WorldOfflineTest, UserLoginBeforeTheBotCancelsTheUnusedToken)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+        ASSERT_NO_FATAL_FAILURE(UserLeaves());
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kBotRetry, kPlayer, "offline_user"));
+        (void)TakeGatewayAll();
+        EXPECT_EQ(_botRegistry.TicketCount(), 0u) << "토큰 없는 로그인이 인증을 확정하면 그 사람의 토큰을 지운다";
+
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, start.token));
+        const auto take = TakeGatewayAll();
+        EXPECT_TRUE(take.disconnects.empty()) << "들어온 유저에게 끊기 지시가 가지 않는다";
+        const auto results = LoginResults(take.relays, kBot);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginOfflineTokenInvalid);
+    }
+
     TEST_F(WorldOfflineTest, BotLinkClosingDropsPendingTickets)
     {
         Common::W2BOfflineStart start{};
@@ -428,20 +459,41 @@ namespace
         EXPECT_EQ(LoginWith(kBot, kPlayer, "bot_1", kSecret), Common::EBotKind::None);
     }
 
-    // BotServer 가 다시 붙으면 새 링크가 앞 링크를 밀어낸다. 링크마다 레인이 달라 옛 링크의 늦은 알림·닫힘이 새 링크 뒤에 올 수 있다.
-    TEST_F(WorldDevBotTest, ALateAnnouncementOrCloseFromTheOldLinkDoesNotTouchTheNewLink)
+    // 9300 에 붙었다 바로 끊는 연결 하나가 살아 있는 BotServer 링크를 잊게 하면, BotServer 는 자기 링크가 살아 있어 다시 붙지 않는다.
+    TEST_F(WorldDevBotTest, ASecondConnectionWhileTheLinkIsAliveIsClosedAndTheLinkStays)
     {
         BotLinkOpens();
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1", .token = kSecret});
+        const auto intruder = _tap.Make();
+        _botHandler.OnSessionOpened(intruder);
+        SendOn(intruder, Common::B2WDevBotRegister{.playerName = "bot_2", .token = kSecret});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*intruder)) << "살아 있는 링크가 있으면 새 연결은 닫는다";
+        _botHandler.OnClosed(intruder, std::error_code{});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        EXPECT_EQ(_botRegistry.GetLink(), _botLink) << "앞 링크를 지킨다";
+        EXPECT_EQ(LoginWith(kBot, kPlayer, "bot_1", kSecret), Common::EBotKind::Dev) << "앞 링크가 알린 이름은 남는다";
+        EXPECT_EQ(LoginWith(kUser, kOther, "bot_2", kSecret), Common::EBotKind::None) << "닫은 연결의 알림은 버린다";
+        (void)TakeGateway();
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}})), EErrorCode::Success) << "오프라인 시작이 701 이 되지 않는다";
+    }
+
+    // 앞 링크가 정말 끊겼으면(평소 끊김) 다음 연결을 받는다. 닫힌 옛 링크의 늦은 알림은 새 링크 몫에 섞이지 않는다.
+    TEST_F(WorldDevBotTest, AfterTheOldLinkClosesTheNextConnectionBecomesTheLink)
+    {
+        BotLinkOpens();
+        BotLinkCloses();
         const auto newLink = _tap.Make();
         _botHandler.OnSessionOpened(newLink);
         SendOn(newLink, Common::B2WDevBotRegister{.playerName = "bot_1", .token = kSecret});
         BotSends(Common::B2WDevBotRegister{.playerName = "bot_2", .token = kSecret});   // 옛 링크의 늦은 알림
-        BotLinkCloses();   // 옛 링크의 늦은 닫힘
         ASSERT_NO_FATAL_FAILURE(Pump());
 
+        EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*newLink));
+        EXPECT_EQ(_botRegistry.GetLink(), newLink);
         EXPECT_EQ(LoginWith(kBot, kPlayer, "bot_1", kSecret), Common::EBotKind::Dev) << "새 링크의 이름은 남는다";
         EXPECT_EQ(LoginWith(kUser, kOther, "bot_2", kSecret), Common::EBotKind::None) << "옛 링크의 알림은 버린다";
-        EXPECT_NE(_botRegistry.GetLink(), nullptr);
         _botHandler.OnClosed(newLink, std::error_code{});
     }
 }

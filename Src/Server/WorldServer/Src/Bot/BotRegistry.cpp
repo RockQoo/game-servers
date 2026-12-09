@@ -1,12 +1,17 @@
 #include "pch.h"
 #include "Bot/BotRegistry.h"
 
-void BotRegistry::SetLink(const Core::Session::SPtr& link)
+bool BotRegistry::TryTakeLink(const Core::Session::SPtr& link)
 {
     const std::lock_guard lock(_mutex);
+    if (_link)
+    {
+        return false;
+    }
     _link = link;
     _tickets.clear();
     _devBots.clear();
+    return true;
 }
 
 size_t BotRegistry::ClearLink(const Core::SessionId linkId)
@@ -69,6 +74,12 @@ std::optional<std::string> BotRegistry::PeekTicket(const Common::PlayerId player
         return std::nullopt;
     }
     return found->second.playerName;
+}
+
+void BotRegistry::CancelTicket(const Common::PlayerId playerId)
+{
+    const std::lock_guard lock(_mutex);
+    _tickets.erase(playerId.Value());
 }
 
 bool BotRegistry::TryConsumeTicket(const Common::PlayerId playerId, const Common::BotToken& token,

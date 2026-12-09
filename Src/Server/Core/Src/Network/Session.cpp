@@ -72,11 +72,11 @@ namespace Core
         });
     }
 
-    void Session::SendPacket(const uint16_t packetId, const std::span<const byte> payload)
+    bool Session::SendPacket(const uint16_t packetId, const std::span<const byte> payload)
     {
         if (_closed.load(std::memory_order_acquire))
         {
-            return;
+            return false;
         }
 
         // 여기서 잡아야 한다: I/O 스레드에서 새면 IoWorker::Run 이 안 잡아 std::terminate 로 끝난다.
@@ -91,10 +91,11 @@ namespace Core
             LOG.Error(ELogCategory::Packet, "패킷이 너무 커서 보내지 않는다")
                 .KV("SessionId", _id).KV("PacketId", packetId)
                 .KV("PayloadBytes", payload.size()).KV("MaxSendBody", _limits.maxSendBody).KV("Message", ex.what());
-            return;
+            return false;
         }
 
         Enqueue(frame);
+        return true;
     }
 
     void Session::SendFrames(const std::span<const byte> frames)

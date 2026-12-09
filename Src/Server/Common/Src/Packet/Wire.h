@@ -54,9 +54,9 @@ namespace Common
 
     // id 를 TPacket::kPacketId 에서 꺼내므로 호출부가 id 와 본문을 어긋나게 넘길 수 없다.
     template <typename TPacket>
-    void SendPacket(const Core::Session::SPtr& session, const TPacket& packet)
+    bool SendPacket(const Core::Session::SPtr& session, const TPacket& packet)
     {
-        session->SendPacket(TPacket::kPacketId, ToBytes(packet));
+        return session->SendPacket(TPacket::kPacketId, ToBytes(packet));
     }
 
     // Gateway -> World(RelayEnvelope.h PrependClientSession).

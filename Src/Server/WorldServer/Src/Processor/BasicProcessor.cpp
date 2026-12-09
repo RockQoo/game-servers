@@ -816,7 +816,13 @@ void BasicProcessor::HandleUnitOfWorkStream(const ZoneStreamContext& context,
 
 void BasicProcessor::OnBotLinkOpened(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {
-    _botRegistry.SetLink(body.session);
+    if (!body.session || _botRegistry.TryTakeLink(body.session))
+    {
+        return;
+    }
+    LOG.Warning(ELogCategory::General, "BotServer 링크가 이미 있어 새 연결을 닫는다")
+        .KV("SessionId", body.session->Id()).KV("Remote", body.session->RemoteAddress());
+    body.session->Close();
 }
 
 void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
@@ -892,21 +898,24 @@ void BasicProcessor::HandleOfflineStart(const Core::Session::SPtr& gatewaySessio
     }
 
     const auto client = _playerManager->Get(clientSessionId);
-    const auto errorCode = CheckOfflineStart(client.get(), packet);
+    auto errorCode = CheckOfflineStart(client.get(), packet);
     if (errorCode == EErrorCode::Success)
     {
-        // 링크는 검사 뒤 끊겼을 수 있다: 그래도 토큰만 남고 링크 해제가 버린다(봇이 안 와 시간이 지나도 버려진다).
+        // 링크 닫힘은 링크 레인에서 처리되어 검사 뒤에 링크가 없어지거나 닫혔을 수 있다. 성공을 받은 클라이언트는 접속을 닫으므로
+        // 보내지 못했으면 성공이라 답하지 않는다. 재현: WorldOfflineTest.StartIsRefusedWhenTheLinkClosedBeforeTheSendAndLeavesNoToken
         const auto token = _botRegistry.IssueTicket(client->GetPlayerId(), client->playerName, _keepAlive.Now());
-        if (const auto link = _botRegistry.GetLink())
-        {
-            Common::SendPacket(link, Common::W2BOfflineStart{
+        const auto link = _botRegistry.GetLink();
+        if (!link || !Common::SendPacket(link, Common::W2BOfflineStart{
                 .playerId = client->GetPlayerId().Value(),
                 .playerName = client->playerName,
                 .characterClass = client->characterClass,
                 .token = token,
                 .attackSkill = packet.attackSkill,
                 .waypoints = packet.waypoints,
-            });
+            }))
+        {
+            _botRegistry.CancelTicket(client->GetPlayerId());
+            errorCode = EErrorCode::OfflineBotServerDown;
         }
     }
 
