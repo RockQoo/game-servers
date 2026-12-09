@@ -27,7 +27,8 @@ void PlayerBag::HandleItemUse(const PlayerContext& context, const Common::C2ZIte
     std::optional<CombatComponent::ResourceView> healed;
     const ItemRow* healItem = nullptr;
     ZoneUnitOfWork unitOfWork(packet, &player);
-    // 찬 HP·MP 는 결과 코드와 관계없이 결과 패킷 앞에 알린다: 실패해도 되돌리지 않는 값이라 화면이 실제 값과 맞게.
+    // 찬 HP·MP 는 결과 코드와 관계없이 알린다: 실패해도 되돌리지 않는 값이라 화면이 실제 값과 맞게.
+    // MP 는 결과 앞에 닿지만 HP 는 둘레 묶음이라 결과 뒤에 닿을 수 있다(CombatComponent::NotifyHp).
     // 재현: ZoneFlowShopTest.TaskWriteFailureReturnsThePotionButKeepsTheHeal
     unitOfWork.OnFinished([&zone, &player, &used, &healed, &healItem, packet](const int32_t errorCode) {
         if (healed && healItem != nullptr)

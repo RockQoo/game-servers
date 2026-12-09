@@ -175,8 +175,8 @@ namespace
 
     TEST(ClientZoneBytesTest, Z2CHpNotify)
     {
-        const auto sample = Z2CHpNotify{.unitId = UnitId{-1000000007001}, .hp = 200007, .maxHp = -300010};
-        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF470D0300166CFBFF");
+        const auto sample = Z2CHpNotify{.unitId = UnitId{-1000000007001}, .hp = 200007, .maxHp = -300010, .zoneId = ZoneId{400013}};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF470D0300166CFBFF8D1A0600");
     }
 
     TEST(ClientZoneBytesTest, Z2CMpNotify)

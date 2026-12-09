@@ -358,7 +358,11 @@ public sealed class Bot(int index, string name, Options options)
                     {
                         if (hpNotify.UnitId == myId_)
                         {
-                            hp_ = hpNotify.Hp;
+                            // 옛 존의 내 HP(둘레 묶음)는 새 존 입장 HP 보다 늦게 닿을 수 있어 존 번호로 버린다.
+                            if (hpNotify.ZoneId == zoneId_)
+                            {
+                                hp_ = hpNotify.Hp;
+                            }
                         }
                         else if (units_.TryGetValue(hpNotify.UnitId, out var healed))
                         {

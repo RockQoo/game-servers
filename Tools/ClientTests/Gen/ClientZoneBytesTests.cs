@@ -120,7 +120,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void Z2CHpNotify() =>
-        PacketBytes.Check(new Packets.Z2CHpNotify(-1000000007001L, 200007, -300010), "A7D45A2B17FFFFFF470D0300166CFBFF");
+        PacketBytes.Check(new Packets.Z2CHpNotify(-1000000007001L, 200007, -300010, 400013u), "A7D45A2B17FFFFFF470D0300166CFBFF8D1A0600");
 
     [TestMethod]
     public void Z2CMpNotify() =>

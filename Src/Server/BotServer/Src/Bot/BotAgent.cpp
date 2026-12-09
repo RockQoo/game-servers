@@ -306,8 +306,13 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
     case PacketId::Z2CHpNotify:
         if (Common::Z2CHpNotify notify{}; Common::FromBytes(notify, frame.payload))
         {
+            // 옛 존의 내 HP(둘레 묶음)는 새 존 입장 HP 보다 늦게 닿을 수 있어 존 번호로 버린다.
             if (notify.unitId == _myId)
             {
+                if (notify.zoneId != _zoneId)
+                {
+                    break;
+                }
                 _hp = notify.hp;
                 _maxHp = notify.maxHp;
             }

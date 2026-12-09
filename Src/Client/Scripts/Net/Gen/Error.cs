@@ -22,7 +22,7 @@ public enum ErrorCode : int
     RequestAborted = 2,
     /// <summary>변경 결과(태스크)를 바이트로 만들지 못했다(길이·개수 상한 초과, 바꾼 것은 되돌렸다)</summary>
     TaskWriteFailed = 3,
-    /// <summary>성공으로 정한 뒤 보내기 전에 실패했다(존 메모리만 바뀌고 World·클라이언트에는 태스크가 가지 않았다, Zone Error 로그). 저장하지 않는 값의 통지(물약으로 찬 HP·MP)는 결과 패킷 앞에 나간다</summary>
+    /// <summary>성공으로 정한 뒤 보내기 전에 실패했다(존 메모리만 바뀌고 World·클라이언트에는 태스크가 가지 않았다, Zone Error 로그). 저장하지 않는 값의 통지(물약으로 찬 HP·MP)는 그래도 나간다</summary>
     TaskSendFailed = 4,
 
     // ---- Mail (100 ~ 199) ----

@@ -2,6 +2,7 @@
 
 #include <map>
 #include <set>
+#include <thread>
 
 #include "Data/GameData.h"
 #include "Loot/Loot.h"
@@ -15,6 +16,7 @@
 #include "Player/PlayerLevel.h"
 #include "Player/PlayerLoot.h"
 #include "Player/PlayerStreamHandler.h"
+#include "Processor/BroadcastProcessor.h"
 #include "Processor/ProcessorIds.h"
 #include "Processor/ZoneMsg.h"
 #include "Processor/TickProcessor.h"
@@ -228,6 +230,16 @@ namespace
                     _timeline.push_back(Event{Event::ESource::WorldStream, stream.envelope.clientSessionId,
                                               static_cast<PacketId>(stream.envelope.innerPacketId),
                                               std::vector<byte>(stream.innerPayload.begin(), stream.innerPayload.end())});
+                }
+                else if (frame.packetId == PacketId::Z2WClientBundle)
+                {
+                    // 관찰 훅을 끄고 진짜 BROADCAST 레인을 띄운 받침(ZoneFlowWireTest)만 이 프레임을 본다: 링크에 실제로 나간 자리에 적힌다.
+                    ASSERT_GE(frame.payload.size(), Common::kClientBundleLinkBytes);
+                    const auto records = std::span<const byte>(frame.payload).subspan(Common::kClientBundleLinkBytes);
+                    ASSERT_TRUE(Common::ForEachClientBundleRecord(records, [this](const Common::ClientBundleRecord& record) {
+                        _timeline.push_back(Event{Event::ESource::Fanout, record.clientSessionId, static_cast<PacketId>(record.innerPacketId),
+                                                  std::vector<byte>(record.innerPayload.begin(), record.innerPayload.end())});
+                    }));
                 }
             }
         }
@@ -2129,6 +2141,175 @@ namespace
         [[nodiscard]] static int32_t Code(const EErrorCode code) { return static_cast<int32_t>(code); }
     };
 
+    // 팬아웃 관찰 훅을 끄고 진짜 BROADCAST 레인(BroadcastProcessor)을 띄운다: 타임라인이 World 링크에 실제로 나간 순서다.
+    // 팬아웃은 FlushBroadcast 를 부를 때까지 레인의 묶음에 남는다(제품은 틱 끝·10ms 타이머가 비운다) -- 그 사이에 직접 보낸 것이 앞선다.
+    class ZoneFlowWireTest : public ZoneFlowShopTest
+    {
+    protected:
+        void SetUp() override
+        {
+            auto& holder = Core::ProducerHolder::Instance();
+            holder.InitProducer(Core::EProducerType::Broadcast, 1);
+            ZoneLaneTarget target;
+            target.broadcast = holder.GetProducer(Core::EProducerType::Broadcast)->AddProcessor(std::make_unique<BroadcastProcessor>(
+                _zone->GetZoneId(), _worldLink, static_cast<uint32_t>(Common::kMaxFrameBodyBytes), _zone->Perf()));
+            target.broadcastOwner = Core::OwnerId{static_cast<int64_t>(_zone->GetZoneId().Value())};
+            Ids().zones[_zone->GetZoneId()] = target;
+            _zone->SetFanoutObserverForTest(nullptr);
+            holder.Start();
+        }
+
+        void TearDown() override
+        {
+            auto& holder = Core::ProducerHolder::Instance();
+            holder.Stop();
+            holder.Shutdown();
+            Ids() = ZoneProcessorIds{};
+        }
+
+        // 레인이 묶음을 링크에 넣을 때까지 기다린다(묶음이 하나는 있어야 한다).
+        void FlushBroadcast()
+        {
+            const auto target = Ids().ZoneTarget(_zone->GetZoneId());
+            Core::PushMsg<Core::EProducerType::Broadcast>(EZoneMsg::FanoutFlush, target.broadcast, target.broadcastOwner);
+            const auto before = _timeline.size();
+            for (int32_t i = 0; i < 500; ++i)
+            {
+                ASSERT_NO_FATAL_FAILURE(Drain());
+                if (std::ranges::any_of(_timeline | std::views::drop(before),
+                                        [](const Event& event) { return event.source == Event::ESource::Fanout; }))
+                {
+                    return;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds{2});
+            }
+            FAIL() << "BROADCAST 레인이 묶음을 내보내지 않았다";
+        }
+
+        // 물약 하나를 든 1 과 그 둘레의 2(HP 통지가 팬아웃으로도 나가게). 시야가 맞은 뒤 타임라인을 비운다.
+        void EnterWithNeighbour(const Common::ItemId potion)
+        {
+            ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+            ASSERT_NO_FATAL_FAILURE(EnterWith(2, kNpcX + 2.0f, 0, {}));
+            ASSERT_NO_FATAL_FAILURE(Tick());
+            ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+            _timeline.clear();
+        }
+
+        // TickProcessor::RequestZoneTransfer 가 하는 송신(링크로 바로)을 그대로 한다.
+        void SendZoneTransfer(const int64_t playerId)
+        {
+            const auto player = Find(playerId);
+            ASSERT_NE(player, nullptr);
+            ASSERT_TRUE(player->TryBeginZoneCrossing());
+            const auto packet = TickProcessor::ToZoneTransfer(_zone->GetZoneId(), *player, 99.0f, kNpcY);
+            Common::SendPlayerStream(_worldSession, PacketId::Z2WPlayerStream, player->GetPlayerId(), player->GetClientSessionId(), packet);
+            ASSERT_NO_FATAL_FAILURE(Drain());
+        }
+
+        [[nodiscard]] std::vector<Event> OwnHpLike(const int64_t playerId) const
+        {
+            return _timeline | std::views::filter([playerId](const Event& event) {
+                       return event.clientSessionId == ClientOf(playerId)
+                           && (event.packetId == PacketId::Z2CHpNotify || event.packetId == PacketId::Z2CAttackNotify);
+                   })
+                | std::ranges::to<std::vector>();
+        }
+
+        // 받는 쪽(클라이언트 OnHpNotify·공격 통지의 targetHp)이 마지막으로 쥐는 내 HP.
+        [[nodiscard]] int32_t LastOwnHpSeen(const int64_t playerId) const
+        {
+            int32_t hp = -1;
+            for (const auto& event : OwnHpLike(playerId))
+            {
+                if (event.packetId == PacketId::Z2CHpNotify)
+                {
+                    if (const auto notify = event.As<Common::Z2CHpNotify>(); notify.unitId == UnitId{playerId})
+                    {
+                        hp = notify.hp;
+                    }
+                }
+                else if (const auto notify = event.As<Common::Z2CAttackNotify>(); notify.target == UnitId{playerId})
+                {
+                    hp = notify.targetHp;
+                }
+            }
+            return hp;
+        }
+    };
+
+    // 물약 HP 통지는 둘레 묶음이라 링크에는 결과 패킷 뒤에 나간다(MP 는 직접 보내 결과 앞). 그래서 "HP 는 결과 바로 앞"을 약속하지 않는다.
+    // 관찰 훅 받침(ZoneFlowTest)은 팬아웃을 내놓은 시점에 적어 이 차이를 못 잡는다.
+    TEST_F(ZoneFlowWireTest, PotionHpNotifyReachesTheLinkAfterTheResultButBeforeAnythingElse)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWithNeighbour(potion));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+
+        EXPECT_EQ(Use(potion).errorCode, 0);
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto ids = IdsFor(1);
+        const auto hp = std::ranges::find(ids, PacketId::Z2CHpNotify);
+        const auto result = std::ranges::find(ids, PacketId::Z2CItemUseResult);
+        ASSERT_NE(hp, ids.end());
+        ASSERT_NE(result, ids.end());
+        EXPECT_LT(result, hp) << "묶음은 레인이 비울 때 나간다";
+        EXPECT_EQ(LastOwnHpSeen(1), 100) << "받는 쪽은 결국 찬 HP 를 쥔다";
+    }
+
+    // 물약을 먹은 요청 처리와 같은 틱에 경계를 넘으면, 묶음에 남은 옛 존 HP 가 링크에 존 이동 요청보다 늦게 나간다.
+    // World 는 그 묶음을 바로 넘기고 존 이동은 새 존을 돌아오므로 새 존 입장 HP 보다 늦게 닿을 수 있다: 보낸 존을 실어 받는 쪽이 버린다.
+    // 받는 쪽 거르기: BotManagerTest.OwnHpNotifyFromThePreviousZoneIsIgnored
+    TEST_F(ZoneFlowWireTest, PotionHpQueuedBeforeACrossingTrailsTheZoneTransferAndCarriesTheOldZone)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWithNeighbour(potion));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+
+        EXPECT_EQ(Use(potion).errorCode, 0);
+        ASSERT_NO_FATAL_FAILURE(SendZoneTransfer(1));
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto ids = IdsFor(1);
+        const auto hp = std::ranges::find(ids, PacketId::Z2CHpNotify);
+        const auto transfer = std::ranges::find(ids, PacketId::Z2WZoneTransfer);
+        ASSERT_NE(hp, ids.end());
+        ASSERT_NE(transfer, ids.end());
+        EXPECT_LT(transfer, hp) << "묶음은 레인이 비울 때 나간다";
+        const auto notify = EventsFor(1, PacketId::Z2CHpNotify).front().As<Common::Z2CHpNotify>();
+        EXPECT_EQ(notify.zoneId, _zone->GetZoneId()) << "옛 존 번호를 보고 받는 쪽이 버린다";
+    }
+
+    // 본인 HP 를 묶음 없이 직접 보내면 안 되는 이유: 틱이 내놓은 피격 통지(묶음)가 아직 레인에 있을 때 물약을 먹으면,
+    // 직접 보낸 HP 통지가 피격 통지를 앞질러 받는 쪽이 물약 전 피격 값을 마지막으로 쥔다.
+    TEST_F(ZoneFlowWireTest, PotionAfterAHitInTheSameFlushLeavesTheHealedHpLast)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+        const UnitId monsterId{Core::Ruid::Create()};
+        const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{kNpcX + 2.0f, kNpcY}, kMonsterSpec);
+        _zone->Units().AddUnit(monster);
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());   // 편입·출현 통지
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(80, std::chrono::steady_clock::now());   // 150 -> 70
+        _timeline.clear();
+
+        auto bite = Find(1)->GetClassSpec().BasicAttack();
+        bite.damage = 30;
+        ASSERT_TRUE(_zone->Combat().Request(*monster, UnitId{1}, Common::kMonsterAttackSkill, bite, std::chrono::steady_clock::now()));
+        ASSERT_NO_FATAL_FAILURE(Tick());   // 피격 통지는 레인에 남는다
+        const auto hit = Find(1)->Get<CombatComponent>()->GetHp();
+        ASSERT_LT(hit, 70) << "맞았다(전제)";
+
+        EXPECT_EQ(Use(potion).errorCode, 0);
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto healed = Find(1)->Get<CombatComponent>()->GetHp();
+        ASSERT_EQ(healed, hit + 50);
+        EXPECT_EQ(LastOwnHpSeen(1), healed) << "받는 쪽이 마지막으로 쥔 HP 가 서버 값과 같다(피격 값 " << hit << ")";
+    }
+
     TEST_F(ZoneFlowShopTest, BuyTakesGoldAddsPotionsAndTheResultComesAfterTheTaskResult)
     {
         ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX + 2.0f, 100, {}));
@@ -2436,7 +2617,7 @@ namespace
     }
 
     // HP 는 저장하지 않는 값이라 판정 앞 실패에도 되돌리지 않는다(문서의 의도). 물약은 돌아온다.
-    // 찬 HP 는 결과 패킷 앞에 알린다: 가득 찼다면 회복 통지가 더 없어 화면이 물약 전 값에 남는다.
+    // 실패여도 찬 HP 를 알린다: 가득 찼다면 회복 통지가 더 없어 화면이 물약 전 값에 남는다.
     TEST_F(ZoneFlowShopTest, TaskWriteFailureReturnsThePotionButKeepsTheHeal)
     {
         const Common::ItemId potion{9001};
@@ -2460,13 +2641,10 @@ namespace
         const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
         ASSERT_EQ(hp.size(), 1u) << "실패여도 찬 HP 는 알린다";
         EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 100);
-        const auto ids = IdsFor(1);
-        EXPECT_LT(std::ranges::find(ids, PacketId::Z2CHpNotify), std::ranges::find(ids, PacketId::Z2CItemUseResult))
-            << "결과보다 먼저: 결과를 받은 클라이언트가 바뀐 HP 를 이미 갖고 있게";
     }
 
-    // 판정 뒤 보내기 실패(TaskSendFailed)도 같은 순서다: 찬 HP 통지, 그다음 실패 결과.
-    TEST_F(ZoneFlowShopTest, SendFailureAfterDrinkingTellsTheHealBeforeTheFailedResult)
+    // 판정 뒤 보내기 실패(TaskSendFailed)도 찬 HP 를 알린다. 링크에 나가는 순서는 ZoneFlowWireTest 가 본다(이 받침은 팬아웃을 내놓은 시점에 적는다).
+    TEST_F(ZoneFlowShopTest, SendFailureAfterDrinkingStillTellsTheHeal)
     {
         const Common::ItemId potion{9001};
         ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
@@ -2486,8 +2664,6 @@ namespace
         const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
         ASSERT_EQ(hp.size(), 1u);
         EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 100);
-        const auto ids = IdsFor(1);
-        EXPECT_LT(std::ranges::find(ids, PacketId::Z2CHpNotify), std::ranges::find(ids, PacketId::Z2CItemUseResult));
     }
 
     // 기술(BASIC)과 회복(TICK)의 MP 통지는 따로 나가 늦게 닿을 수 있다. MP 가 가득 차면 회복 통지가 더 없어 늦은 옛 값을

@@ -24,8 +24,10 @@ void CombatComponent::SendMp(const Zone& zone, const Unit& owner, const MpView m
 
 void CombatComponent::NotifyHp(const Zone& zone, const Unit& owner, const HpView hp)
 {
-    const Common::Z2CHpNotify notify{.unitId = owner.GetUnitId(), .hp = hp.hp, .maxHp = hp.maxHp};
+    const Common::Z2CHpNotify notify{.unitId = owner.GetUnitId(), .hp = hp.hp, .maxHp = hp.maxHp, .zoneId = zone.GetZoneId()};
     Common::AssertDirection<Common::Z2CHpNotify, Common::EPacketDirection::Z2C>();
+    // 본인도 묶음으로 보낸다: 직접 보내면 아직 묶음에 남은 피격 통지(targetHp)를 앞질러 받는 쪽에 물약 전 값이 남는다.
+    // 그래서 결과 패킷보다 늦게, 옛 존 것은 존 이동 뒤에 닿을 수 있어 zoneId 를 싣는다. 재현: ZoneFlowWireTest
     auto sessions = zone.SessionsNear(owner.GetUnitId());
     // 들어온 틱의 시야 갱신 전이면 둘레 목록에 아직 없다: 본인은 늘 받는다.
     if (owner.IsPlayer() && !owner.IsCrossingZone() && !std::ranges::contains(sessions, owner.GetClientRoute()))
@@ -42,7 +44,8 @@ void CombatComponent::SendOwnResources(const Zone& zone, const Unit& owner)
         return;
     }
     const auto resource = owner.Get<CombatComponent>()->GetResourceView();
-    const Common::Z2CHpNotify hp{.unitId = owner.GetUnitId(), .hp = resource.hp.hp, .maxHp = resource.hp.maxHp};
+    const Common::Z2CHpNotify hp{.unitId = owner.GetUnitId(), .hp = resource.hp.hp, .maxHp = resource.hp.maxHp,
+                                 .zoneId = zone.GetZoneId()};
     Common::AssertDirection<Common::Z2CHpNotify, Common::EPacketDirection::Z2C>();
     zone.SendToClient(owner.GetClientSessionId(), Common::Z2CHpNotify::kPacketId, Common::ToBytes(hp));
     SendMp(zone, owner, resource.mp);

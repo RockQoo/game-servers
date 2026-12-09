@@ -871,12 +871,15 @@ public static partial class Packets
     /// <summary>
     /// HP 가 전투 밖의 이유로 바뀌었다(자연 회복·물약, Docs/npc-shop.html). 그 사람 둘레(Near, 본인 포함)에 보낸다 -- 머리 위 HP 막대.
     /// 피해는 Z2CAttackNotify 의 targetHp, 부활은 Z2CRespawnNotify 가 알린다.
+    /// 둘레 통지(묶음)라 같은 요청의 결과 패킷보다 늦게 닿을 수 있고, 옛 존 것이 존 이동 뒤 새 존 입장 HP 보다 늦게 닿을 수 있다:
+    /// 받는 쪽은 내 unitId 인데 zoneId 가 마지막 입장 통지의 존과 다르면 버린다.
     /// </summary>
-    public readonly partial record struct Z2CHpNotify(long UnitId, int Hp, int MaxHp) : IPacketData<Z2CHpNotify>
+    /// <param name="ZoneId">보낸 존. 받는 쪽은 내 HP 통지가 마지막 입장 통지의 존과 다르면 버린다</param>
+    public readonly partial record struct Z2CHpNotify(long UnitId, int Hp, int MaxHp, uint ZoneId) : IPacketData<Z2CHpNotify>
     {
         public const PacketId Id = PacketId.Z2CHpNotify;
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
-        public const int WireSize = 16;
+        public const int WireSize = 20;
 
         public int GetWireSize() => WireSize;
 
@@ -885,6 +888,7 @@ public static partial class Packets
             writer.WriteInt64(UnitId);
             writer.WriteInt32(Hp);
             writer.WriteInt32(MaxHp);
+            writer.WriteUInt32(ZoneId);
         }
 
         public static Z2CHpNotify Read(ref PacketReader reader)
@@ -892,7 +896,8 @@ public static partial class Packets
             var v0 = reader.ReadInt64();
             var v1 = reader.ReadInt32();
             var v2 = reader.ReadInt32();
-            return new(v0, v1, v2);
+            var v3 = reader.ReadUInt32();
+            return new(v0, v1, v2, v3);
         }
 
         public byte[] ToBytes() => Packets.ToBytes(this);

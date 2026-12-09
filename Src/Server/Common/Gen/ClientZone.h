@@ -392,16 +392,20 @@ namespace Common
 
     // HP 가 전투 밖의 이유로 바뀌었다(자연 회복·물약, Docs/npc-shop.html). 그 사람 둘레(Near, 본인 포함)에 보낸다 -- 머리 위 HP 막대.
     // 피해는 Z2CAttackNotify 의 targetHp, 부활은 Z2CRespawnNotify 가 알린다.
+    // 둘레 통지(묶음)라 같은 요청의 결과 패킷보다 늦게 닿을 수 있고, 옛 존 것이 존 이동 뒤 새 존 입장 HP 보다 늦게 닿을 수 있다:
+    // 받는 쪽은 내 unitId 인데 zoneId 가 마지막 입장 통지의 존과 다르면 버린다.
     struct Z2CHpNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CHpNotify;
-        static constexpr size_t kWireBytes = 16;   // 와이어 고정 크기(생성기 계산)
+        static constexpr size_t kWireBytes = 20;   // 와이어 고정 크기(생성기 계산)
 
         UnitId unitId{};
         int32_t hp{};
         int32_t maxHp{};
+        // 보낸 존. 받는 쪽은 내 HP 통지가 마지막 입장 통지의 존과 다르면 버린다
+        ZoneId zoneId{};
 
-        SERIALIZE_FIELDS(unitId, hp, maxHp)
+        SERIALIZE_FIELDS(unitId, hp, maxHp, zoneId)
     };
 
     // 내 MP. **본인에게만** 보낸다(둘레는 남의 MP 를 그리지 않는다): 입장 직후, 기술을 쓴 뒤, 자연 회복·물약·레벨 업 뒤.

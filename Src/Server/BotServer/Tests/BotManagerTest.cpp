@@ -507,6 +507,31 @@ namespace
         EXPECT_EQ(attacks[0].skill, Common::SkillId{2}) << "옛 존 순번 500 이 새 존 순번 1 을 막지 않는다";
     }
 
+    // 옛 존의 내 HP 통지(둘레 묶음)는 존 이동 뒤 새 존 입장 HP 보다 늦게 닿을 수 있다. 받으면 가득 찬 새 존 HP 를 낮은 옛 값이 덮어
+    // 쉬기에 들어간다(새 존은 가득이라 회복 통지가 더 없다). 서버 쪽 순서: ZoneFlowWireTest.PotionHpQueuedBeforeACrossingTrailsTheZoneTransferAndCarriesTheOldZone
+    TEST_F(BotManagerTest, OwnHpNotifyFromThePreviousZoneIsIgnored)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        BotTest::Deliver(*_connects[0], session, Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{42}, .zoneId = Common::ZoneId{2}});
+        Common::Z2CUnitAppear appear{};
+        appear.units.push_back(Common::UnitAppearInfo{.unitId = Common::UnitId{901}, .kind = Common::EUnitKind::Monster, .variant = 1,
+                                                      .position = {102.0f, 100.0f}, .hp = 40, .maxHp = 40});
+        BotTest::Deliver(*_connects[0], session, appear);
+        BotTest::Deliver(*_connects[0], session,
+                         Common::Z2CHpNotify{.unitId = Common::UnitId{42}, .hp = 150, .maxHp = 150, .zoneId = Common::ZoneId{2}});
+        BotTest::Deliver(*_connects[0], session,
+                         Common::Z2CHpNotify{.unitId = Common::UnitId{42}, .hp = 10, .maxHp = 150, .zoneId = Common::ZoneId{1}});
+        (void)_tap.Take(session);
+        Tick();
+
+        const auto attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
+        EXPECT_EQ(attacks.size(), 1u) << "옛 존 HP 10 을 버려 HP 150 으로 사냥한다(받으면 10/150 < 30% 라 쉰다)";
+    }
+
     // 서버가 그 대상을 모르거나 이미 죽었다고 거절하면, 같은 대상 앞에 서서 거절만 받지 않고 다른 일을 한다.
     TEST_F(BotManagerTest, MonsterWhoseAttackIsRefusedAsGoneIsNotTargetedAgain)
     {
