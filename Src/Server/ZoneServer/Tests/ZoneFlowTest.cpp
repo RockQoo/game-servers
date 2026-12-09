@@ -2367,4 +2367,89 @@ namespace
         EXPECT_EQ(Use(hpPotion).errorCode, 0);
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 90);
     }
+
+    // 판정 앞 바이트 단계 실패(TaskWriteFailed)는 사기·팔기·먹기 모두 되돌린다.
+    TEST_F(ZoneFlowShopTest, TaskWriteFailureRollsBackBuy)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 100, {}));
+        const FaultHookGuard hook([](const FaultPoint point) {
+            if (point == FaultPoint::BeforeWorldStreamBytes)
+            {
+                throw std::bad_alloc();
+            }
+        });
+        ::testing::internal::CaptureStdout();
+        const auto errorCode = Buy(1, 4, 2);
+        (void)::testing::internal::GetCapturedStdout();
+        EXPECT_EQ(errorCode, Code(EErrorCode::TaskWriteFailed));
+        EXPECT_EQ(Gold(1), 100);
+        EXPECT_EQ(Find(1)->Get<BagModel>().GetStackCount(), 0u);
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
+    }
+
+    TEST_F(ZoneFlowShopTest, TaskWriteFailureRollsBackSellingAndTheDeletedStackComesBackWithTheSameId)
+    {
+        const Common::ItemId fur{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 7, {Common::ItemInfo{fur, Common::ItemTemplateId{2}, 5}}));
+        const FaultHookGuard hook([](const FaultPoint point) {
+            if (point == FaultPoint::BeforeTaskResultBytes)
+            {
+                throw std::bad_alloc();
+            }
+        });
+        ::testing::internal::CaptureStdout();
+        const auto all = Sell(fur, 5);
+        const auto part = Sell(fur, 2);
+        (void)::testing::internal::GetCapturedStdout();
+
+        EXPECT_EQ(all.errorCode, Code(EErrorCode::TaskWriteFailed));
+        EXPECT_EQ(all.gold, 0) << "되돌렸으면 받은 골드는 0";
+        EXPECT_EQ(part.errorCode, Code(EErrorCode::TaskWriteFailed));
+        EXPECT_EQ(part.gold, 0);
+        const auto* const back = Find(1)->Get<BagModel>().Find(fur);
+        ASSERT_NE(back, nullptr) << "다 판 묶음(ItemDel)이 같은 itemId 로 살아난다";
+        EXPECT_EQ(back->count, 5);
+        EXPECT_EQ(back->templateId, Common::ItemTemplateId{2});
+        EXPECT_EQ(Gold(1), 7);
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
+    }
+
+    // HP 는 저장하지 않는 값이라 판정 앞 실패에도 되돌리지 않는다(문서의 의도). 물약은 돌아온다.
+    TEST_F(ZoneFlowShopTest, TaskWriteFailureReturnsThePotionButKeepsTheHeal)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+        const FaultHookGuard hook([](const FaultPoint point) {
+            if (point == FaultPoint::BeforeWorldStreamBytes)
+            {
+                throw std::bad_alloc();
+            }
+        });
+        ::testing::internal::CaptureStdout();
+        const auto used = Use(potion);
+        (void)::testing::internal::GetCapturedStdout();
+
+        EXPECT_EQ(used.errorCode, Code(EErrorCode::TaskWriteFailed));
+        EXPECT_EQ(used.templateId, 0);
+        ASSERT_NE(Find(1)->Get<BagModel>().Find(potion), nullptr);
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(potion)->count, 1);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100) << "찬 HP 는 그대로";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CHpNotify).empty()) << "커밋하지 않았으니 통지도 없다";
+    }
+
+    TEST_F(ZoneFlowShopTest, BuySellAndDrinkAreRefusedWhileCrossingZones)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 100, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 2}}));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());
+        ASSERT_TRUE(Find(1)->TryBeginZoneCrossing());
+
+        EXPECT_EQ(Buy(1, 4, 1), Code(EErrorCode::ZoneTransferInProgress));
+        EXPECT_EQ(Sell(potion, 1).errorCode, Code(EErrorCode::ZoneTransferInProgress));
+        EXPECT_EQ(Use(potion).errorCode, Code(EErrorCode::ZoneTransferInProgress));
+        EXPECT_EQ(Gold(1), 100);
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(potion)->count, 2);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 50);
+    }
 }
