@@ -2,7 +2,8 @@
 //
 //   node Tools/ZoneLayout/build-layout.mjs
 //
-// 같은 입력이면 같은 결과다(고정 시드). 좌표를 손으로 고치지 말고 이 파일의 테마 표를 고친 뒤 다시 돌린다.
+// 같은 입력이면 같은 결과다(고정 시드). 단 좌표는 Math.cos·sin 값을 반올림한 것이라 규격이 정밀도를 엔진에 맡긴다:
+// 다른 엔진·버전에서는 반올림 경계에서 달라질 수 있고, 그때는 커밋 csv 비교 시험이 실패해 알린다. 좌표를 손으로 고치지 말고 이 파일의 테마 표를 고친 뒤 다시 돌린다.
 // 무리 하나 = 중심 한 점 + 종류마다 spawns.csv 한 줄(그 중심 둘레 원, 몰이 스폰과 같은 모양) + 중심 둘레의 테마 소품.
 // 자세히: Docs/zone-layout.html
 import { readFile, writeFile } from 'node:fs/promises';
@@ -212,7 +213,7 @@ function centers(r, theme, size) {
   return found;
 }
 
-// Fisher-Yates. 같은 시드면 어느 Node 에서나 같은 순서다.
+// Fisher-Yates. 섞는 순서는 시드만 따르고 정렬 구현에 달리지 않는다.
 function shuffle(r, list) {
   const out = list.slice();
   for (let i = out.length - 1; i > 0; i--) {

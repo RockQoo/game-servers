@@ -36,8 +36,9 @@ test('커밋된 spawns.csv·props.csv 는 생성기 결과와 같다(손으로 �
   assert.equal(propsText, await read('props.csv'));
 });
 
-// ECMAScript 는 일관되지 않은 비교 함수의 정렬 순서를 구현에 맡긴다. 정렬 구현이 바뀌어도(다른 Node) 결과가 같아야 한다.
-test('결과가 Array.prototype.sort 구현에 달리지 않는다', () => {
+// 재현 시험: 지금 생성기는 정렬을 쓰지 않는다. 무작위 비교 정렬(sort(() => r() - 0.5))을 다시 쓰면 이 시험이 실패한다.
+// ECMAScript 는 일관되지 않은 비교 함수의 정렬 순서를 구현에 맡겨, 다른 Node 에서 배치가 달라진다.
+test('정렬을 다시 쓰더라도 결과가 Array.prototype.sort 구현에 달리지 않는다', () => {
   const expected = buildLayout(zonesText, monstersText);
   const original = Array.prototype.sort;
   // 규격에 맞는 다른 정렬(뒤에서부터 끼워 넣기).
