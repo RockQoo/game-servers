@@ -29,7 +29,7 @@ public sealed class RampScheduleTests
     }
 
     [TestMethod]
-    public void FirstBotWaitsOneInterval()
+    public void SecondBotIsDueOneIntervalAfterFirst()
     {
         Assert.AreEqual(TimeSpan.FromMilliseconds(20), RampSchedule.NextDue(TimeSpan.Zero, 50, TimeSpan.Zero));
     }
@@ -132,21 +132,20 @@ public sealed class RampScheduleTests
     [DataRow("0.009")]
     [DataRow("1e300")]     // 전에는 받았고 간격이 0틱이라 전원 한꺼번에
     [DataRow("10001")]
-    public void ParseRateRejectsZeroNegativeAndNonFinite(string text)
+    public void ParseRateRejectsOutOfRangeAndNonNumber(string text)
     {
         var error = Assert.ThrowsExactly<ArgumentException>(() => RampSchedule.ParseRate(text));
         StringAssert.Contains(error.Message, "--ramp");
     }
 
     [TestMethod]
-    [DataRow("0.01")]
-    [DataRow("10000")]
-    public void ParseRateBoundsKeepNextDueInRange(string text)
+    [DataRow("0.01", 100L * TimeSpan.TicksPerSecond)]   // 간격 100초
+    [DataRow("10000", 1000L)]                           // 간격 0.1ms = 1000틱
+    public void ParseRateBoundsKeepNextDueInRange(string text, long expectedTicks)
     {
         var perSecond = RampSchedule.ParseRate(text);
         var due = RampSchedule.NextDue(TimeSpan.Zero, perSecond, TimeSpan.Zero);
-        Assert.AreEqual(TimeSpan.FromSeconds(1 / perSecond), due);
-        Assert.IsTrue(due > TimeSpan.Zero && due <= TimeSpan.FromSeconds(100), $"간격 {due}");
+        Assert.AreEqual(TimeSpan.FromTicks(expectedTicks), due);
     }
 
     [TestMethod]
