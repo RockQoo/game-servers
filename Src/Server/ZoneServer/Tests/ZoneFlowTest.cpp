@@ -2322,4 +2322,22 @@ namespace
         EXPECT_EQ(EventsFor(1, PacketId::Z2CMpNotify).size(), 2u);
         EXPECT_TRUE(EventsFor(2, PacketId::Z2CMpNotify).empty()) << "MP 는 본인만";
     }
+
+    // 옛 존의 회복 통지가 새 존의 입장 MP 보다 늦게 닿으면 가득 찬 새 존 값을 덮는다: 존 이동 중에는 NotifyHp 처럼 보내지 않는다.
+    TEST_F(ZoneFlowShopTest, RegenSendsNoMpWhileCrossingZones)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {}, Common::ECharacterClass::Mage));
+        using namespace std::chrono_literals;
+        const auto warm = std::chrono::steady_clock::now();
+        const std::chrono::milliseconds interval{ZoneLimits{}.regenIntervalMs};
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm));
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));   // MP 30 -> 5
+        ASSERT_TRUE(Find(1)->TryBeginZoneCrossing());
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms + interval));
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetMpView().mp, 7) << "옛 존의 틱은 회복을 계속 돈다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CMpNotify).empty()) << "존 이동 중에는 MP 를 보내지 않는다";
+    }
 }

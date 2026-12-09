@@ -74,7 +74,7 @@ public:
     };
     [[nodiscard]] ResourceView GetResourceView() const noexcept { return ResourceView{GetHpView(), GetMpView()}; }
 
-    // 본인에게만(Z2CMpNotify). MP 를 쓰지 않는 유닛(maxMp 0)·클라이언트 없는 유닛은 보내지 않는다.
+    // 본인에게만(Z2CMpNotify). MP 를 쓰지 않는 유닛(maxMp 0)·클라이언트 없는 유닛·존 이동 중인 사람은 보내지 않는다.
     static void SendMp(const Zone& zone, const Unit& owner, const MpView mp);
     // 둘레(Near, 본인 포함)에. 고스트 목록에 넣지 않았다: 경계 너머 관찰자는 다음 피격·부활 통지 때 맞춘다.
     static void NotifyHp(const Zone& zone, const Unit& owner, const HpView hp);

@@ -12,7 +12,8 @@ void CombatComponent::RegisterHandlers(PlayerPacketDispatcher& packetDispatcher)
 
 void CombatComponent::SendMp(const Zone& zone, const Unit& owner, const MpView mp)
 {
-    if (mp.maxMp <= 0 || !owner.IsPlayer())
+    // 존 이동 중에는 보내지 않는다: 옛 존 값이 다른 서버 연결로 새 존의 입장 MP 보다 늦게 닿을 수 있다(새 존이 입장 뒤 보낸다).
+    if (mp.maxMp <= 0 || !owner.IsPlayer() || owner.IsCrossingZone())
     {
         return;
     }
