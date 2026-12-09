@@ -97,6 +97,8 @@ void TickProcessor::RequestZoneTransfer(const Common::UnitId unitId, const float
     {
         // 풀어서 다음 틱에 다시 시도하게 한다: 안 풀면 링크가 돌아와도 영영 경계에 갇힌다.
         player->EndZoneCrossing();
+        // 링크가 없으면 보내지 못하지만, 그 사이 돌아왔으면 표시 동안 막힌 본인 HP·MP 를 맞춘다.
+        CombatComponent::SendOwnResources(*_zone, *player);
         return;
     }
 

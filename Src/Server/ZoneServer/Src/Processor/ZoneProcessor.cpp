@@ -89,6 +89,8 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         SendPlayerSnapshot(clientSessionId, *player);
         player->EndZoneCrossing();
         _zone->SendFullView(*player);
+        // 표시가 서 있던 동안 본인 HP·MP 통지가 막혔다. 재현: ZoneFlowShopTest.ReturnedEntryResendsTheHpAndMpBlockedWhileCrossing
+        CombatComponent::SendOwnResources(*_zone, *player);
     }
     else
     {
@@ -104,6 +106,8 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         // 입장 통지에서 시야를 비워 버린다(깜빡임 방지 순서).
         SendEnterZoneNotify(clientSessionId, playerId);
         SendPlayerSnapshot(clientSessionId, *player);
+        // 새 존은 HP 가 다시 차 있다: 클라이언트가 옛 존의 HP 를 들고 있지 않게.
+        CombatComponent::SendOwnResources(*_zone, *player);
         _zone->Units().AddUnit(player);
     }
 
@@ -169,6 +173,4 @@ void ZoneProcessor::SendPlayerSnapshot(const Core::SessionId clientSessionId, co
 
     Common::AssertDirection<Common::Z2CPlayerSnapshot, Common::EPacketDirection::Z2C>();
     _zone->SendToClient(clientSessionId, Common::Z2CPlayerSnapshot::kPacketId, Common::ToBytes(snapshot));
-    // MP 는 본인만 아는 값이라 출현 정보(UnitAppearInfo)에 없다.
-    CombatComponent::SendMp(*_zone, player, player.Get<CombatComponent>()->GetMpView());
 }

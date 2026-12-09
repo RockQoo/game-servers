@@ -2485,6 +2485,59 @@ namespace
         EXPECT_LT(skill.seq, full.seq) << "기술 통지가 가득 찬 회복 통지보다 늦게 닿아도 받는 쪽이 옛 값으로 알아본다";
     }
 
+    // 존 이동 표시가 서 있는 동안 본인 HP·MP 통지는 막힌다. World 가 되돌려 보내면 표시를 푼 뒤 지금 값으로 한 번 맞춘다:
+    // 그 사이 가득 찼으면 회복 통지가 더 없어 화면이 이동 전 값에 남는다.
+    TEST_F(ZoneFlowShopTest, ReturnedEntryResendsTheHpAndMpBlockedWhileCrossing)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {}, Common::ECharacterClass::Mage));
+        using namespace std::chrono_literals;
+        const auto warm = std::chrono::steady_clock::now();
+        const std::chrono::milliseconds interval{ZoneLimits{}.regenIntervalMs};
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm));
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));   // MP 30 -> 5
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(40, std::chrono::steady_clock::now());   // 90 -> 50
+        ASSERT_TRUE(Find(1)->TryBeginZoneCrossing());
+        _timeline.clear();
+        for (int beat = 1; beat <= 15; ++beat)
+        {
+            ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms + interval * beat));   // MP 5 -> 30(가득), HP 50 -> 80
+        }
+        ASSERT_TRUE(EventsFor(1, PacketId::Z2CMpNotify).empty()) << "존 이동 중에는 막혔다";
+        ASSERT_TRUE(EventsFor(1, PacketId::Z2CHpNotify).empty()) << "존 이동 중에는 막혔다";
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::W2ZEnterZone{
+            .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = kNpcX, .y = kNpcY},
+            .characterClass = Common::ECharacterClass::Mage}));   // World 가 갈 곳을 못 찾아 되돌려 보냈다
+
+        ASSERT_FALSE(Find(1)->IsCrossingZone());
+        const auto mp = EventsFor(1, PacketId::Z2CMpNotify);
+        ASSERT_EQ(mp.size(), 1u) << "되돌아온 입장도 지금 MP 를 받는다";
+        EXPECT_EQ(mp[0].As<Common::Z2CMpNotify>().mp, 30);
+        const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
+        ASSERT_EQ(hp.size(), 1u) << "되돌아온 입장도 지금 HP 를 받는다";
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().unitId, UnitId{1});
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 80);
+    }
+
+    // 새 존은 Player 를 새로 만들어 HP 가 다시 찬다: 클라이언트가 옛 존의 깎인 HP 를 들고 있지 않게 입장 때 내 HP 도 보낸다.
+    TEST_F(ZoneFlowShopTest, EnteringSendsMyHpAfterTheSnapshot)
+    {
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::W2ZEnterZone{
+            .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = kNpcX, .y = kNpcY},
+            .characterClass = Common::ECharacterClass::Knight}));
+        const auto ids = IdsFor(1);
+        const auto snapshot = std::ranges::find(ids, PacketId::Z2CPlayerSnapshot);
+        const auto hp = std::ranges::find(ids, PacketId::Z2CHpNotify);
+        ASSERT_NE(hp, ids.end()) << "입장하면 내 HP 를 받는다";
+        EXPECT_LT(snapshot, hp);
+        const auto notify = EventsFor(1, PacketId::Z2CHpNotify).front().As<Common::Z2CHpNotify>();
+        EXPECT_EQ(notify.unitId, UnitId{1});
+        EXPECT_EQ(notify.hp, 150);
+        EXPECT_EQ(notify.maxHp, 150);
+    }
+
     TEST_F(ZoneFlowShopTest, BuySellAndDrinkAreRefusedWhileCrossingZones)
     {
         const Common::ItemId potion{9001};

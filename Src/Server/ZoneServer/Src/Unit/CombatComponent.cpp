@@ -35,6 +35,19 @@ void CombatComponent::NotifyHp(const Zone& zone, const Unit& owner, const HpView
     zone.FanoutTo(std::move(sessions), Common::Z2CHpNotify::kPacketId, Common::ToBytes(notify));
 }
 
+void CombatComponent::SendOwnResources(const Zone& zone, const Unit& owner)
+{
+    if (!owner.IsPlayer() || owner.IsCrossingZone())
+    {
+        return;
+    }
+    const auto resource = owner.Get<CombatComponent>()->GetResourceView();
+    const Common::Z2CHpNotify hp{.unitId = owner.GetUnitId(), .hp = resource.hp.hp, .maxHp = resource.hp.maxHp};
+    Common::AssertDirection<Common::Z2CHpNotify, Common::EPacketDirection::Z2C>();
+    zone.SendToClient(owner.GetClientSessionId(), Common::Z2CHpNotify::kPacketId, Common::ToBytes(hp));
+    SendMp(zone, owner, resource.mp);
+}
+
 void CombatComponent::Tick(Core::RwLocked<CombatComponent>& self, Unit& owner, const UnitTickContext& context)
 {
     // 둘 다 읽기 잠금으로 먼저 거른다: 대부분의 틱은 할 일이 없다.
