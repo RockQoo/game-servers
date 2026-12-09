@@ -240,7 +240,7 @@ namespace
         EXPECT_EQ(_zone.Combat().TakeReflectKills(), 0u);
     }
 
-    // 공격자가 다른 존 프로세스에 있어 여기서 죽일 수 없다. 지금 몬스터는 경계 너머를 때리지 않아 실제로는 PvP 만 이 길로 온다.
+    // 공격자가 다른 존에 있어(같은 프로세스 안 옆 존이어도) 여기서 죽일 수 없다. 지금 몬스터는 경계 너머를 때리지 않아 실제로는 PvP 만 이 길로 온다.
     TEST_F(FarmingTest, HitsFromBeyondTheBoundaryAreNotReflected)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);

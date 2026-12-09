@@ -257,7 +257,7 @@ public:
     [[nodiscard]] EKillLootGrant GetKillLootGrant() const noexcept { return _killLootGrant; }
 
     // TICK 레인(Resolve). 모으기만 하고 넣는 것은 처치자 BASIC 레인(PlayerLoot::GrantKillLoot·PlayerLevel::GrantKillExp)이다.
-    // 처치자가 이 존 플레이어이고 Local 일 때만 묶음을 만든다(Incoming 처치자의 지갑·가방은 다른 존 프로세스에 있다).
+    // 처치자가 이 존 플레이어이고 Local 일 때만 묶음을 만든다(Incoming 처치자의 지갑·가방은 다른 존에 있다, 같은 프로세스 안 옆 존이어도).
     // 룻은 설정을 따르고 경험치는 설정과 상관없다(룻이 빠져도 경험치가 있으면 보낸다).
     void OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,
                        std::vector<Common::UnitId>&& loots, const int32_t exp = 0);
