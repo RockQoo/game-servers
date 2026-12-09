@@ -1,0 +1,106 @@
+#include "pch.h"
+#include "Data/BotGameData.h"
+
+#include "Server/Core/Src/Base/CsvFile.h"
+
+namespace
+{
+    // 행 0 이 위쪽(y 가 큰 쪽)이다(zones.csv 머리말).
+    [[nodiscard]] std::vector<BotGameData::ZoneBox> ReadZones(const Core::CsvFile& file)
+    {
+        int64_t rows = 0;
+        for (const auto& row : file.Rows())
+        {
+            rows = std::max(rows, row.Int("row", 0, 63) + 1);
+        }
+
+        std::vector<BotGameData::ZoneBox> zones;
+        for (const auto& row : file.Rows())
+        {
+            const auto size = row.Float("size", 1.0f, 10000.0f);
+            const auto column = static_cast<float>(row.Int("column", 0, 63));
+            const auto fromBottom = static_cast<float>(rows - 1 - row.Int("row", 0, 63));
+            zones.push_back(BotGameData::ZoneBox{
+                .zoneId = Common::ZoneId{static_cast<uint32_t>(row.Int("id", 1, 10000))},
+                .minX = column * size,
+                .minY = fromBottom * size,
+                .maxX = (column + 1) * size,
+                .maxY = (fromBottom + 1) * size,
+            });
+        }
+        return zones;
+    }
+
+    // "1|2|3|7" 의 첫 칸 = 기본 공격(classes.csv 머리말: 첫 칸이 1번 키).
+    [[nodiscard]] Common::SkillId FirstSkill(const Core::CsvFile::Row& row)
+    {
+        const auto text = row.Text("skills");
+        const auto first = text.substr(0, text.find('|'));
+        uint8_t value{};
+        const auto [ptr, error] = std::from_chars(first.data(), first.data() + first.size(), value);
+        if (error != std::errc{} || value == 0)
+        {
+            throw std::runtime_error(std::format("{} 첫 기술이 숫자가 아니다", row.Where("skills")));
+        }
+        return Common::SkillId{value};
+    }
+}
+
+BotGameData BotGameData::Load(const std::string& dataDir)
+{
+    const auto read = [&dataDir](const std::string_view name)
+    {
+        return Core::CsvFile::Load((std::filesystem::path(dataDir) / name).string());
+    };
+    return Build(read("zones.csv"), read("classes.csv"), read("skills.csv"), read("monsters.csv"));
+}
+
+BotGameData BotGameData::Parse(const std::string_view zones, const std::string_view classes, const std::string_view skills,
+                               const std::string_view monsters)
+{
+    return Build(Core::CsvFile::Parse(zones, "zones.csv"), Core::CsvFile::Parse(classes, "classes.csv"),
+                 Core::CsvFile::Parse(skills, "skills.csv"), Core::CsvFile::Parse(monsters, "monsters.csv"));
+}
+
+BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& classes, const Core::CsvFile& skills,
+                               const Core::CsvFile& monsters)
+{
+    BotGameData data;
+    data._zones = ReadZones(zones);
+    for (const auto& row : classes.Rows())
+    {
+        data._classes[static_cast<uint8_t>(row.Int("id", 1, 255))] =
+            ClassInfo{static_cast<int32_t>(row.Int("hp", 1, 1'000'000)), row.Float("move_speed", 1.0f, 1000.0f), FirstSkill(row)};
+    }
+    for (const auto& row : skills.Rows())
+    {
+        data._skills[static_cast<uint8_t>(row.Int("id", 1, 255))] =
+            SkillInfo{row.Float("range", 0.0f, 1000.0f), std::chrono::milliseconds{row.Int("cooldown_ms", 0, 600'000)}};
+    }
+    for (const auto& row : monsters.Rows())
+    {
+        if (row.Text("ai") == "dummy")
+        {
+            data._dummyMonsters.insert(static_cast<uint8_t>(row.Int("id", 1, 255)));
+        }
+    }
+    return data;
+}
+
+const BotGameData::ZoneBox* BotGameData::FindZone(const Common::ZoneId zoneId) const
+{
+    const auto found = std::ranges::find(_zones, zoneId, &ZoneBox::zoneId);
+    return found == _zones.end() ? nullptr : &*found;
+}
+
+const BotGameData::ClassInfo* BotGameData::FindClass(const Common::ECharacterClass characterClass) const
+{
+    const auto found = _classes.find(static_cast<uint8_t>(characterClass));
+    return found == _classes.end() ? nullptr : &found->second;
+}
+
+const BotGameData::SkillInfo* BotGameData::FindSkill(const Common::SkillId skillId) const
+{
+    const auto found = _skills.find(skillId.Value());
+    return found == _skills.end() ? nullptr : &found->second;
+}

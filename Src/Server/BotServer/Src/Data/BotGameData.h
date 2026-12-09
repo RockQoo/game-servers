@@ -1,0 +1,67 @@
+#pragma once
+
+#include "Server/Common/Gen/Character.h"
+#include "Server/Common/Gen/ClientZone.h"
+#include "Server/Common/Gen/Ids.h"
+
+namespace Core
+{
+    class CsvFile;
+}
+
+// 봇이 판단에 쓰는 데이터. ZoneServer 의 GameData 를 include 하면 서버끼리 include 가 되므로(GameData 가 Zone 헤더를 문다)
+// 클라이언트·StressBot 처럼 같은 csv(Shared/Data)를 직접 읽고, 필요한 열만 꺼낸다. 표 안 검사는 ZoneServer 가 이미 한다.
+class BotGameData final
+{
+public:
+    struct ZoneBox
+    {
+        Common::ZoneId zoneId{};
+        float minX{};
+        float minY{};
+        float maxX{};
+        float maxY{};
+
+        [[nodiscard]] Common::Position Center() const noexcept { return {(minX + maxX) * 0.5f, (minY + maxY) * 0.5f}; }
+        [[nodiscard]] bool Contains(const Common::Position& at) const noexcept
+        {
+            return at.x >= minX && at.x < maxX && at.y >= minY && at.y < maxY;
+        }
+    };
+
+    struct SkillInfo
+    {
+        float range{};
+        std::chrono::milliseconds cooldown{};
+    };
+
+    struct ClassInfo
+    {
+        int32_t maxHp{};
+        float moveSpeed{};
+        Common::SkillId basicSkill{};
+    };
+
+    // dataDir 의 zones·classes·skills·monsters.csv. 틀리면 파일:줄과 함께 던진다.
+    [[nodiscard]] static BotGameData Load(const std::string& dataDir);
+
+    // 테스트: 문자열 표에서 읽는다.
+    [[nodiscard]] static BotGameData Parse(std::string_view zones, std::string_view classes, std::string_view skills,
+                                           std::string_view monsters);
+
+    [[nodiscard]] const ZoneBox* FindZone(Common::ZoneId zoneId) const;
+    [[nodiscard]] const ClassInfo* FindClass(Common::ECharacterClass characterClass) const;
+    [[nodiscard]] const SkillInfo* FindSkill(Common::SkillId skillId) const;
+
+    // 맞아도 죽지 않는 표적(ai = dummy)은 사냥하지 않는다.
+    [[nodiscard]] bool IsDummyMonster(uint8_t templateId) const { return _dummyMonsters.contains(templateId); }
+
+private:
+    [[nodiscard]] static BotGameData Build(const Core::CsvFile& zones, const Core::CsvFile& classes, const Core::CsvFile& skills,
+                                           const Core::CsvFile& monsters);
+
+    std::vector<ZoneBox> _zones;
+    std::unordered_map<uint8_t, ClassInfo> _classes;
+    std::unordered_map<uint8_t, SkillInfo> _skills;
+    std::unordered_set<uint8_t> _dummyMonsters;
+};

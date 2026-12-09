@@ -1,0 +1,55 @@
+#include "pch.h"
+#include "Handler/W2BHandler.h"
+
+#include "Server/Common/Src/Packet/Wire.h"
+
+void W2BHandler::OnSessionOpened(const Core::Session::SPtr& session)
+{
+    {
+        const std::lock_guard lock(_mutex);
+        _link = session;
+        ++_generation;
+    }
+    LOG.Info(ELogCategory::General, "World 링크 연결").KV("SessionId", session->Id());
+}
+
+void W2BHandler::OnPacket(const Core::Session::SPtr& session, const Core::PacketHeader& header, const std::span<const byte> payload)
+{
+    if (static_cast<PacketId>(header.id) != PacketId::W2BOfflineStart)
+    {
+        LOG.Warning(ELogCategory::General, "World 링크에서 모르는 패킷").KV("PacketId", header.id).KV("SessionId", session->Id());
+        return;
+    }
+    Common::W2BOfflineStart start{};
+    if (!Common::FromBytes(start, payload))
+    {
+        LOG.Warning(ELogCategory::General, "오프라인 시작 패킷 해석 실패").KV("SessionId", session->Id());
+        return;
+    }
+    const std::lock_guard lock(_mutex);
+    _starts.push_back(std::move(start));
+}
+
+void W2BHandler::OnClosed(const Core::Session::SPtr& session, const std::error_code& reason)
+{
+    {
+        const std::lock_guard lock(_mutex);
+        if (_link == session)
+        {
+            _link.reset();
+        }
+    }
+    LOG.Warning(ELogCategory::General, "World 링크 끊김").KV("SessionId", session->Id()).KV("Reason", reason.message());
+}
+
+bool W2BHandler::HasLink()
+{
+    const std::lock_guard lock(_mutex);
+    return _link != nullptr;
+}
+
+W2BHandler::Taken W2BHandler::Take()
+{
+    const std::lock_guard lock(_mutex);
+    return Taken{_link, _generation, std::exchange(_starts, {})};
+}

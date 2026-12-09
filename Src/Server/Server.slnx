@@ -8,6 +8,7 @@
   <Project Path="WorldServer/WorldServer.vcxproj" Id="9a1b2c3d-4e5f-4a6b-8c7d-1e2f3a4b5c6d" />
   <Project Path="GatewayServer/GatewayServer.vcxproj" Id="5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a" />
   <Project Path="ZoneServer/ZoneServer.vcxproj" Id="829b2bd7-6135-4479-b304-808be97abf04" />
+  <Project Path="BotServer/BotServer.vcxproj" Id="b07b07b0-5e4a-4c1d-9f20-3a7c1e9d4b61" />
   <Folder Name="/Core.Tests/">
     <Project Path="Core/Tests/NetworkTests/NetworkTests.vcxproj" Id="a02beed9-6dc6-4a0a-8e96-87c74ac9435b" />
     <Project Path="Core/Tests/PipelineTests/PipelineTests.vcxproj" Id="e54c413b-9b7b-4755-8705-2924e1d9550b" />
@@ -25,6 +26,7 @@
     <Project Path="WorldServer/Tests/WorldTests.vcxproj" Id="8d41c2b7-6a0e-4f3b-b5c9-2e7a91d04f63" />
     <Project Path="ZoneServer/Tests/ZoneTests.vcxproj" Id="f2b9e74d-1c35-4a8e-9d06-5b3c7e18a2d9" />
     <Project Path="GatewayServer/Tests/GatewayTests.vcxproj" Id="016603fd-119f-41b9-8f33-5613945b175d" />
+    <Project Path="BotServer/Tests/BotServerTests.vcxproj" Id="b07b07b0-7e57-4a11-8c3d-5f2e9a6b1c80" />
   </Folder>
   <!-- 생성기(Shared/Schema/*.yml -> Common/Gen, 클라이언트 Gen). 솔루션 빌드에는 넣지 않는다: 생성은 사람이 Scripts/codegen.ps1 로 돌리고
        (빌드가 몰래 다시 만들지 않게), NuGet 복원이 필요한 .NET 프로젝트라 C++ 빌드 명령(restore 없음)을 깨지 않게. QA 가 따로 돌린다. -->

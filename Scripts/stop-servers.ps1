@@ -4,14 +4,14 @@
 #
 # 사용법(저장소 루트에서): powershell -ExecutionPolicy Bypass -File Scripts\stop-servers.ps1
 
-$processes = Get-Process -Name GatewayServer, ZoneServer, WorldServer -ErrorAction SilentlyContinue
+$processes = Get-Process -Name BotServer, GatewayServer, ZoneServer, WorldServer -ErrorAction SilentlyContinue
 if (-not $processes) {
     Write-Host '[stop-servers] 떠 있는 서버가 없습니다.'
     exit 0
 }
 
-# 받는 쪽부터 내린다: Gateway(새 요청 차단) → Zone → World.
-foreach ($name in @('GatewayServer', 'ZoneServer', 'WorldServer')) {
+# 받는 쪽부터 내린다: BotServer(봇 접속) → Gateway(새 요청 차단) → Zone → World.
+foreach ($name in @('BotServer', 'GatewayServer', 'ZoneServer', 'WorldServer')) {
     $processes | Where-Object Name -eq $name | ForEach-Object {
         Stop-Process -Id $_.Id -Force
         Write-Host "[stop-servers] $name (pid $($_.Id)) 종료"

@@ -1,0 +1,147 @@
+#pragma once
+
+#include "App/BotConfig.h"
+#include "Bot/BotBrain.h"
+#include "Data/BotGameData.h"
+#include "Server/Common/Gen/ClientWorld.h"
+#include "Server/Common/Src/PacketId.h"
+#include "Server/Core/Src/Network/Connector.h"
+#include "Server/Core/Src/Network/IPacketHandler.h"
+
+// 봇 하나 = Gateway 접속 하나. 사람 클라이언트와 같은 패킷만 보낸다(서버가 봇이라고 봐주는 것은 머리 위 상태 패킷 하나뿐이다).
+// 스레드: 네트워크 콜백(I/O 스레드)은 받은 것을 상자에 넣기만 하고, 판단·보내기는 전부 틱 스레드(BotManager::Tick)의 Tick 에서 한다.
+// 수명: 접속이 열린 뒤엔 OnClosed 를 받기 전까지 지우지 않는다(Core 가 이 객체를 참조로 들고 콜백을 부른다).
+class BotAgent final : public Core::IPacketHandler
+{
+public:
+    using Clock = std::chrono::steady_clock;
+
+    enum class EKind : uint8_t
+    {
+        Offline,   // 사람이 맡긴 캐릭터. 일회용 토큰으로 한 번 들어오고 끊기면 끝
+        Dev,       // 개발 봇. 일반 로그인, 끊기면 BotManager 가 다시 붙인다
+    };
+
+    enum class EPhase : uint8_t
+    {
+        Connecting,
+        LoggingIn,
+        InGame,
+        Finished,   // 다시 쓰지 않는다. 접속이 남았으면 닫기를 요청해 둔 상태
+    };
+
+    struct Setup
+    {
+        EKind kind{EKind::Dev};
+        std::string playerName;
+        // 오프라인 봇
+        Common::PlayerId playerId{};
+        Common::OfflineToken token{};
+        Common::SkillId attackSkill{};
+        // 개발 봇
+        std::string password;
+        Common::ECharacterClass characterClass{Common::ECharacterClass::None};
+        size_t randomPoints{0};
+
+        std::vector<Common::Position> waypoints;
+    };
+
+    BotAgent(Setup setup, const BotGameData& data, const BotConfig& config, Clock::time_point createdAt);
+
+    // ── I/O 스레드 ──
+    void OnSessionOpened(const Core::Session::SPtr& session) override;
+    void OnPacket(const Core::Session::SPtr& session, const Core::PacketHeader& header, std::span<const byte> payload) override;
+    void OnClosed(const Core::Session::SPtr& session, const std::error_code& reason) override;
+
+    // ── 틱 스레드 ──
+    void Tick(Clock::time_point now);
+
+    // 접속을 닫고 끝낸다(종료·로그인 시간 초과). 접속 전이면 재시도를 멈춘다.
+    void Finish(std::string_view reason);
+
+    void SetConnector(std::shared_ptr<Core::Connector> connector) { _connector = std::move(connector); }
+
+    [[nodiscard]] EKind GetKind() const noexcept { return _setup.kind; }
+    [[nodiscard]] EPhase GetPhase() const noexcept { return _phase; }
+    [[nodiscard]] const std::string& GetName() const noexcept { return _setup.playerName; }
+    [[nodiscard]] Common::EBotState GetState() const noexcept { return _sentState; }
+    [[nodiscard]] Common::Position GetPosition() const noexcept { return _self; }
+    [[nodiscard]] std::span<const Common::Position> GetWaypoints() const noexcept { return _setup.waypoints; }
+
+    // 지워도 되는가: 접속이 열렸다면 OnClosed 까지 받았고, 열린 적 없으면 재시도를 멈췄다. 열린 적 없이 멈춘 것은
+    // 멈춘 뒤 늦게 열릴 수 있어 BotManager 가 끝까지 들고 있다(IsSafeToDelete 가 false).
+    [[nodiscard]] bool IsSafeToDelete() const;
+    [[nodiscard]] bool WasOpened() const;
+
+private:
+    struct Frame
+    {
+        PacketId packetId{};
+        std::vector<byte> payload;
+    };
+
+    // 상자에서 한 번에 꺼낸다(잠금 한 번).
+    struct Inbox
+    {
+        Core::Session::SPtr session;
+        std::vector<Frame> frames;
+        bool closed{false};
+    };
+    [[nodiscard]] Inbox TakeInbox();
+
+    void SendLogin();
+    void OnFrame(const Frame& frame, Clock::time_point now);
+    void OnLoginResult(const Common::W2CLogin& result, Clock::time_point now);
+    void OnEnterZone(Common::ZoneId zoneId);
+    void Act(Clock::time_point now);
+    void StepToward(const Common::Position& goal, float stopAt, Clock::time_point now);
+    void PickRandomWaypoints(Common::ZoneId zoneId);
+
+    template <typename TPacket>
+    void Send(const TPacket& packet);
+
+    Setup _setup;
+    const BotGameData& _data;
+    const BotConfig& _config;
+    const Clock::time_point _createdAt;
+
+    std::shared_ptr<Core::Connector> _connector;
+
+    // I/O 스레드가 쓰고 틱 스레드가 꺼낸다.
+    mutable std::mutex _inboxMutex;
+    Core::Session::SPtr _session;
+    std::vector<Frame> _frames;
+    bool _opened{false};
+    bool _closed{false};
+
+    // ── 아래는 틱 스레드만 ──
+    Core::Session::SPtr _link;
+    EPhase _phase{EPhase::Connecting};
+    Clock::time_point _retryLoginAt{};
+    Clock::time_point _nextPingAt{};
+    Clock::time_point _lastMoveSentAt{};
+    Clock::time_point _lastTickAt{};
+
+    Common::UnitId _myId{};
+    Common::ZoneId _zoneId{};
+    bool _positionKnown{false};
+    Common::Position _self{};
+    int32_t _hp{0};
+    int32_t _maxHp{0};
+    float _speed{0.0f};
+    float _attackRange{1.0f};
+    std::chrono::milliseconds _attackCooldown{1000};
+
+    struct Unit
+    {
+        Common::EUnitKind kind{};
+        uint8_t variant{};
+        Common::Position at{};
+        int32_t hp{};
+    };
+    std::unordered_map<int64_t, Unit> _units;
+    std::vector<BotBrain::SeenUnit> _seen;
+    BotBrain::Memory _memory;
+
+    Common::EBotState _sentState{Common::EBotState::None};
+};

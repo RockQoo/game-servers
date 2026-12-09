@@ -1,0 +1,331 @@
+#include <gtest/gtest.h>
+
+#include "Bot/BotManager.h"
+#include "BotTestSupport.h"
+#include "Server/Common/Gen/Error.h"
+
+namespace
+{
+    using Clock = std::chrono::steady_clock;
+    using namespace std::chrono_literals;
+
+    class BotManagerTest : public ::testing::Test
+    {
+    protected:
+        void SetUp() override
+        {
+            _config.devBots.connectInterval = 0ms;
+            _config.devBots.reconnectDelay = 1000ms;
+        }
+
+        BotManager& Manager()
+        {
+            if (!_manager)
+            {
+                _manager = std::make_unique<BotManager>(_config, _data, _worldLinkHandler, [this](Core::IPacketHandler& handler)
+                {
+                    _connects.push_back(&handler);
+                    return std::shared_ptr<Core::Connector>{};
+                });
+            }
+            return *_manager;
+        }
+
+        void Tick(const std::chrono::milliseconds advance = 50ms)
+        {
+            _now += advance;
+            Manager().Tick(_now);
+        }
+
+        // 접속 i 가 열렸다(Gateway 에 붙음). 보낸 것을 볼 세션을 돌려준다.
+        Core::Session::SPtr Open(const size_t index)
+        {
+            auto session = _tap.Make();
+            _sessions.push_back(session);
+            _connects.at(index)->OnSessionOpened(session);
+            return session;
+        }
+
+        void OpenWorldLink()
+        {
+            _worldLink = _tap.Make();
+            _worldLinkHandler.OnSessionOpened(_worldLink);
+        }
+
+        void EnterGame(const size_t index, const Core::Session::SPtr& session, const int64_t playerId,
+                       const Common::ECharacterClass characterClass = Common::ECharacterClass::Knight)
+        {
+            BotTest::Deliver(*_connects.at(index), session,
+                             Common::W2CLogin{.errorCode = Common::EErrorCode::Success, .playerId = playerId, .characterClass = characterClass});
+            BotTest::Deliver(*_connects.at(index), session,
+                             Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{playerId}, .zoneId = Common::ZoneId{1}});
+        }
+
+        static Common::W2BOfflineStart OfflineStart(const int64_t playerId)
+        {
+            return Common::W2BOfflineStart{.playerId = playerId,
+                                           .playerName = std::format("user{}", playerId),
+                                           .characterClass = Common::ECharacterClass::Knight,
+                                           .token = Common::OfflineToken{.high = 11, .low = 22},
+                                           .attackSkill = Common::SkillId{1},
+                                           .waypoints = {Common::Position{120.0f, 100.0f}}};
+        }
+
+        // 위에 둔다: 세션이 처리기(봇)를 참조로 들고 있어 봇보다 늦게 없어져야 한다(SessionTap 머리말).
+        TestSupport::SessionTap _tap;
+        BotConfig _config{};
+        BotGameData _data{BotTest::MakeData()};
+        W2BHandler _worldLinkHandler;
+        Core::Session::SPtr _worldLink;
+        std::vector<Core::IPacketHandler*> _connects;
+        std::vector<Core::Session::SPtr> _sessions;
+        Clock::time_point _now{Clock::now()};
+        std::unique_ptr<BotManager> _manager;
+    };
+
+    // ── 개발 봇 ──
+
+    TEST_F(BotManagerTest, DevBotAccountNamesArePrefixUnderscoreNumberFromOne)
+    {
+        EXPECT_EQ(DevBotName("bot", 0), "bot_1");
+        EXPECT_EQ(DevBotName("bot", 9), "bot_10");
+        EXPECT_EQ(DevBotName("load", 2), "load_3");
+        EXPECT_EQ(DevBotClass(EDevBotClassMode::Alternate, 0), Common::ECharacterClass::Knight);
+        EXPECT_EQ(DevBotClass(EDevBotClassMode::Alternate, 1), Common::ECharacterClass::Mage);
+        EXPECT_EQ(DevBotClass(EDevBotClassMode::Mage, 0), Common::ECharacterClass::Mage);
+    }
+
+    TEST_F(BotManagerTest, DevBotsWaitForTheWorldLinkAndAnnounceTheirNamesFirst)
+    {
+        _config.devBots.count = 3;
+        Tick();
+        Tick();
+        EXPECT_TRUE(_connects.empty()) << "이름을 알리기 전에 붙으면 World 가 사람으로 본다";
+
+        OpenWorldLink();
+        Tick();
+        const auto names = BotTest::SentOf<Common::B2WDevBotRegister>(_tap.Take(_worldLink));
+        ASSERT_EQ(names.size(), 3u);
+        EXPECT_EQ(names[0].playerName, "bot_1");
+        EXPECT_EQ(names[2].playerName, "bot_3");
+
+        Tick();
+        EXPECT_EQ(_connects.size(), 3u);
+    }
+
+    TEST_F(BotManagerTest, DevBotLogsInWithoutAClassThenResendsWithItOn307)
+    {
+        _config.devBots.count = 2;
+        OpenWorldLink();
+        Tick();
+        Tick();
+        ASSERT_EQ(_connects.size(), 2u);
+        const auto session = Open(1);
+        Tick();
+        auto logins = BotTest::SentOf<Common::C2WLogin>(_tap.Take(session));
+        ASSERT_EQ(logins.size(), 1u);
+        EXPECT_EQ(logins[0].playerName, "bot_2");
+        EXPECT_EQ(logins[0].password, "test1234");
+        EXPECT_EQ(logins[0].characterClass, Common::ECharacterClass::None);
+
+        BotTest::Deliver(*_connects[1], session, Common::W2CLogin{.errorCode = Common::EErrorCode::LoginClassRequired});
+        Tick();
+        logins = BotTest::SentOf<Common::C2WLogin>(_tap.Take(session));
+        ASSERT_EQ(logins.size(), 1u);
+        EXPECT_EQ(logins[0].characterClass, Common::ECharacterClass::Mage) << "두 번째 봇은 마법사(번갈아)";
+    }
+
+    TEST_F(BotManagerTest, LoggingInDevBotsAreCappedAndTheNextOneWaitsForASlot)
+    {
+        _config.devBots.count = 5;
+        _config.devBots.maxLoggingIn = 2;
+        OpenWorldLink();
+        Tick();
+        Tick();
+        Tick();
+        EXPECT_EQ(_connects.size(), 2u) << "로그인 중 2 = 상한";
+        EXPECT_EQ(Manager().LoggingInDevCount(), 2u);
+
+        const auto first = Open(0);
+        EnterGame(0, first, 101);
+        Tick();
+        EXPECT_EQ(Manager().LoggingInDevCount(), 2u) << "하나가 들어가 자리가 나자 다음 봇이 붙었다";
+        EXPECT_EQ(_connects.size(), 3u);
+    }
+
+    TEST_F(BotManagerTest, ConnectIntervalSpacesTheConnections)
+    {
+        _config.devBots.count = 3;
+        _config.devBots.connectInterval = 200ms;
+        OpenWorldLink();
+        Tick();
+        Tick(200ms);
+        EXPECT_EQ(_connects.size(), 1u);
+        Tick(100ms);
+        EXPECT_EQ(_connects.size(), 1u);
+        Tick(100ms);
+        EXPECT_EQ(_connects.size(), 2u);
+    }
+
+    TEST_F(BotManagerTest, DevBotReconnectsAfterTheDelayWhenItsConnectionCloses)
+    {
+        _config.devBots.count = 1;
+        OpenWorldLink();
+        Tick();
+        Tick();
+        ASSERT_EQ(_connects.size(), 1u);
+        const auto session = Open(0);
+        EnterGame(0, session, 101);
+        Tick();
+        ASSERT_NE(Manager().FindAgent("bot_1"), nullptr);
+        EXPECT_EQ(Manager().FindAgent("bot_1")->GetPhase(), BotAgent::EPhase::InGame);
+
+        _connects[0]->OnClosed(session, {});
+        Tick();
+        EXPECT_EQ(Manager().FindAgent("bot_1"), nullptr);
+        Tick(500ms);
+        EXPECT_EQ(_connects.size(), 1u) << "reconnect_ms(1초) 전";
+        Tick(600ms);
+        EXPECT_EQ(_connects.size(), 2u);
+        EXPECT_EQ(Manager().DevConnectAttempts(0), 2u);
+    }
+
+    // ── 오프라인 봇 ──
+
+    TEST_F(BotManagerTest, OfflineStartLogsInWithTheTokenAndRetriesOn306)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        ASSERT_EQ(_connects.size(), 1u);
+        const auto session = Open(0);
+        Tick();
+        auto logins = BotTest::SentOf<Common::C2WOfflineLogin>(_tap.Take(session));
+        ASSERT_EQ(logins.size(), 1u);
+        EXPECT_EQ(logins[0].playerId, 42);
+        EXPECT_EQ(logins[0].token.high, 11u);
+        EXPECT_EQ(logins[0].token.low, 22u);
+        EXPECT_TRUE(BotTest::SentOf<Common::C2WLogin>(_tap.Take(session)).empty()) << "비밀번호 로그인은 쓰지 않는다";
+
+        BotTest::Deliver(*_connects[0], session, Common::W2CLogin{.errorCode = Common::EErrorCode::LoginPreviousSessionClosing});
+        Tick();
+        EXPECT_TRUE(BotTest::SentOf<Common::C2WOfflineLogin>(_tap.Take(session)).empty()) << "0.5초 뒤 다시";
+        Tick(500ms);
+        EXPECT_EQ(BotTest::SentOf<Common::C2WOfflineLogin>(_tap.Take(session)).size(), 1u) << "같은 토큰으로 다시 보낸다";
+    }
+
+    TEST_F(BotManagerTest, OfflineBotDoesNotComeBackAfterItsConnectionCloses)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        Tick();
+        EXPECT_EQ(Manager().OfflineCount(), 1u);
+
+        _connects[0]->OnClosed(session, {});   // 사람이 다시 로그인해 World 가 봇을 끊었다
+        Tick();
+        EXPECT_EQ(Manager().OfflineCount(), 0u);
+        Tick(10s);
+        EXPECT_EQ(_connects.size(), 1u) << "다시 붙지 않는다";
+    }
+
+    TEST_F(BotManagerTest, OfflineBotGivesUpOnARefusedLogin)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        Tick();
+        BotTest::Deliver(*_connects[0], session, Common::W2CLogin{.errorCode = Common::EErrorCode::LoginOfflineTokenInvalid});
+        Tick();
+        EXPECT_EQ(Manager().OfflineCount(), 0u);
+    }
+
+    TEST_F(BotManagerTest, OfflineStartsBeyondTheLimitAreDropped)
+    {
+        _config.maxOfflineBots = 2;
+        OpenWorldLink();
+        for (int64_t id = 1; id <= 3; ++id)
+        {
+            BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(id));
+        }
+        Tick();
+        EXPECT_EQ(Manager().OfflineCount(), 2u);
+        EXPECT_EQ(_connects.size(), 2u);
+    }
+
+    TEST_F(BotManagerTest, InGameBotSendsItsStateOnlyWhenItChangesAndAgainAfterEnteringAZone)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        Tick();
+        auto states = BotTest::SentOf<Common::C2ZBotState>(_tap.Take(session));
+        ASSERT_EQ(states.size(), 1u);
+        EXPECT_EQ(states[0].state, Common::EBotState::Moving) << "경로를 따라 걷는다";
+
+        Tick();
+        Tick();
+        auto frames = _tap.Take(session);
+        EXPECT_TRUE(BotTest::SentOf<Common::C2ZBotState>(frames).empty()) << "같은 상태는 다시 보내지 않는다";
+        const auto moves = BotTest::SentOf<Common::C2ZMove>(frames);
+        ASSERT_FALSE(moves.empty());
+        EXPECT_GT(moves.back().move.x, 100.0f) << "존 1 한가운데(100,100)에서 첫 지점(120,100) 쪽으로";
+
+        // 다른 존으로 넘어가면 새 존은 상태를 모른다(없음으로 시작).
+        BotTest::Deliver(*_connects[0], session, Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{42}, .zoneId = Common::ZoneId{2}});
+        Tick();
+        states = BotTest::SentOf<Common::C2ZBotState>(_tap.Take(session));
+        ASSERT_EQ(states.size(), 1u);
+        EXPECT_EQ(states[0].state, Common::EBotState::Moving);
+    }
+
+    TEST_F(BotManagerTest, BotHuntsAVisibleMonsterAndSkipsTrainingDummies)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        Common::Z2CUnitAppear appear{};
+        appear.units.push_back(Common::UnitAppearInfo{.unitId = Common::UnitId{900}, .kind = Common::EUnitKind::Monster, .variant = 10,
+                                                      .position = {102.0f, 100.0f}, .hp = 200, .maxHp = 200});
+        BotTest::Deliver(*_connects[0], session, appear);
+        Tick();
+        EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Moving) << "ai = dummy 는 사냥하지 않는다";
+
+        appear.units[0] = Common::UnitAppearInfo{.unitId = Common::UnitId{901}, .kind = Common::EUnitKind::Monster, .variant = 1,
+                                                 .position = {102.0f, 100.0f}, .hp = 40, .maxHp = 40};
+        BotTest::Deliver(*_connects[0], session, appear);
+        (void)_tap.Take(session);
+        Tick();
+        EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Hunting);
+        const auto attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
+        ASSERT_EQ(attacks.size(), 1u);
+        EXPECT_EQ(attacks[0].target, Common::UnitId{901});
+        EXPECT_EQ(attacks[0].skill, Common::SkillId{1}) << "사람이 고른 공격 기술";
+
+        // 죽으면 부활을 기다린다.
+        BotTest::Deliver(*_connects[0], session, Common::Z2CAttackNotify{.attacker = Common::UnitId{901}, .target = Common::UnitId{42},
+                                                                          .skill = Common::SkillId{1}, .damage = 150, .targetHp = 0});
+        Tick();
+        EXPECT_EQ(Manager().FindAgent("user42")->GetState(), Common::EBotState::Dead);
+    }
+
+    TEST_F(BotManagerTest, ShutdownFinishesEveryBot)
+    {
+        _config.devBots.count = 1;
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        Tick();
+        ASSERT_EQ(_connects.size(), 2u);
+        Manager().Shutdown();
+        Tick();
+        EXPECT_EQ(_connects.size(), 2u);
+    }
+}
