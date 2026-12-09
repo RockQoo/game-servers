@@ -5,6 +5,7 @@ using StressBot;
 //   dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300
 // 계정은 실행마다 새 접두사라 끝에 찍는 골드·아이템 합을 DB 합계와 그대로 비교한다. 움직이는 봇이 이동 확인을 --stall 초 넘게 못 받으면 STALL(그때 서버 덤프).
 //
+//   --ramp=N    초당 접속 수(기본 50, 0.01 이상 10000 이하, 범위 밖이면 접속 전에 오류로 끝난다, 일정은 RampSchedule.cs)
 //   --idle=N    앞 N개는 로그인 뒤 ping 만 -- 조용한 봇이 끊기지 않는지 본다(서버는 13초 무패킷이면 끊는다)
 //   --home-zone=N  wander 에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다(들어가자마자 그 존으로 걸어가고, 준비 = 전원이 존 N 입장).
 //                  --cross(기본 0.2) 확률로는 여전히 월드 아무 지점을 고르므로 그 존 안에만 두려면 --cross=0 을 같이 준다. 0(기본) = 지금 존
@@ -17,8 +18,17 @@ using StressBot;
 //   login    계정 --bots 개를 먼저 만들고, 동시 --login-concurrency 개(기본 4)가 접속·로그인·닫기를 되풀이 -- 초당 로그인 수와 loginMs
 // --duration 은 준비(전원 입장 + gather 원 도착·handoff 첫 목표 도착·wander --home-zone 그 존 입장, login 은 계정 만들기) 뒤 --warmup 초(기본 0) 다음의 측정 시간이고, 지연 표본은
 // measure-start ~ measure-end 안에서만 센다. 시각은 서버 로그와 같은 형식이라 perf.ps1 이 [Perf] 줄을 같은 구간으로 자른다. --prepare-timeout(60)초 넘으면 측정 없이 실패.
-var options = Options.Parse(args);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
+Options options;
+try
+{
+    options = Options.Parse(args);
+}
+catch (ArgumentException ex)
+{
+    Console.Error.WriteLine($"[stress] 인자 오류: {ex.Message}");
+    return 1;
+}
 
 // 서버와 같은 Shared/Data/*.csv 를 같은 검사로 읽는다. 틀리면 봇을 띄우지 않는다.
 try
