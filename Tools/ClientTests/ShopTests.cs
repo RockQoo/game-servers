@@ -105,4 +105,13 @@ public sealed class ShopTests
         Assert.AreEqual("이미 가득 차 있습니다", ErrorText.Describe((int)ErrorCode.ItemNoEffect));
         Assert.AreEqual("골드가 모자랍니다", ErrorText.Describe((int)ErrorCode.NotEnoughCurrency));
     }
+
+    // 상점·물약 결과로 올 수 있는 서버 내부 실패도 "알 수 없는 오류"가 아니라 문구가 있다.
+    [TestMethod]
+    public void ServerFailuresHaveKoreanText()
+    {
+        Assert.AreEqual("서버 처리 중 오류가 나서 되돌렸습니다", ErrorText.Describe((int)ErrorCode.RequestAborted));
+        Assert.AreEqual("서버가 결과를 만들지 못해 되돌렸습니다", ErrorText.Describe((int)ErrorCode.TaskWriteFailed));
+        Assert.AreEqual("서버가 결과를 저장하지 못했습니다. 다시 접속하면 저장된 값으로 맞춰집니다", ErrorText.Describe((int)ErrorCode.TaskSendFailed));
+    }
 }

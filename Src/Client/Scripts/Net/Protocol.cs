@@ -461,6 +461,9 @@ public static class ErrorText
     {
         (int)ErrorCode.Success => "성공",
         (int)ErrorCode.InvalidPayload => "본문 파싱 실패",
+        (int)ErrorCode.RequestAborted => "서버 처리 중 오류가 나서 되돌렸습니다",
+        (int)ErrorCode.TaskWriteFailed => "서버가 결과를 만들지 못해 되돌렸습니다",
+        (int)ErrorCode.TaskSendFailed => "서버가 결과를 저장하지 못했습니다. 다시 접속하면 저장된 값으로 맞춰집니다",
         (int)ErrorCode.LoginInvalidInput => "이름과 비밀번호를 확인하세요(비었거나 너무 깁니다)",
         (int)ErrorCode.LoginWrongPassword => "비밀번호가 다릅니다",
         (int)ErrorCode.LoginDbFailure => "서버가 DB에 접근하지 못했습니다",
