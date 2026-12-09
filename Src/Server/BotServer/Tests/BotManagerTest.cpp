@@ -532,6 +532,31 @@ namespace
         EXPECT_EQ(attacks.size(), 1u) << "옛 존 HP 10 을 버려 HP 150 으로 사냥한다(받으면 10/150 < 30% 라 쉰다)";
     }
 
+    // 새 존의 입장 HP 는 둘레 묶음으로 나가 입장 통지보다 늦게(다른 틱에) 닿을 수 있다. 그 사이 틱이 옛 존의 낮은 HP 로
+    // 쉬기를 정하면 가득 찬 HP 가 와도 쉬기 시간(8초) 동안 서 있다. 서버 쪽 순서: ZoneFlowWireTest.EnteringSendsMyHpAfterTheSnapshot
+    TEST_F(BotManagerTest, LowHpBotCrossingIntoAZoneDoesNotRestBeforeItsNewHpArrives)
+    {
+        OpenWorldLink();
+        BotTest::Deliver(_worldLinkHandler, _worldLink, OfflineStart(42));
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        BotTest::Deliver(*_connects[0], session,
+                         Common::Z2CHpNotify{.unitId = Common::UnitId{42}, .hp = 150, .maxHp = 150, .zoneId = Common::ZoneId{1}});
+        Tick();
+        // 옛 존에서 HP 가 30(20%)으로 떨어진 직후 존을 넘었다. 새 존 HP 는 아직 오지 않았다.
+        BotTest::Deliver(*_connects[0], session, Common::Z2CAttackNotify{.attacker = Common::UnitId{901}, .target = Common::UnitId{42},
+                                                                          .skill = Common::SkillId{1}, .damage = 120, .targetHp = 30});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{42}, .zoneId = Common::ZoneId{2}});
+        Tick();
+        EXPECT_NE(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting) << "새 존의 내 HP 를 받기 전엔 쉬기를 정하지 않는다";
+
+        BotTest::Deliver(*_connects[0], session,
+                         Common::Z2CHpNotify{.unitId = Common::UnitId{42}, .hp = 150, .maxHp = 150, .zoneId = Common::ZoneId{2}});
+        Tick();
+        EXPECT_NE(Manager().FindAgent("user42")->GetState(), Common::EBotState::Resting) << "새 존 HP 150 은 가득이라 쉬지 않는다";
+    }
+
     // 서버가 그 대상을 모르거나 이미 죽었다고 거절하면, 같은 대상 앞에 서서 거절만 받지 않고 다른 일을 한다.
     TEST_F(BotManagerTest, MonsterWhoseAttackIsRefusedAsGoneIsNotTargetedAgain)
     {
