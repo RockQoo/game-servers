@@ -165,7 +165,7 @@ godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20
 봇은 몬스터가 없는 마을에서 시작하므로, 사냥 부하는 `--home-zone=5`(학살 숲 안을 돈다)로 겁니다.
 
 ```bat
-dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300
+dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300 --home-zone=5
 ```
 
 ---
