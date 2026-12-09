@@ -22,12 +22,13 @@
 
 BasicProcessor::BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,
                                LoginProcessor& loginProcessor, const int32_t channelCapacity,
-                               const KeepAlivePolicy& keepAlive)
+                               const KeepAlivePolicy& keepAlive, BotRegistry& botRegistry)
     : _playerManager(playerManager)
     , _zoneRegistry(zoneRegistry)
     , _channelCapacity(channelCapacity)
     , _keepAlive(keepAlive)
     , _loginProcessor(loginProcessor)
+    , _botRegistry(botRegistry)
 {
 }
 
@@ -64,6 +65,9 @@ void BasicProcessor::RegistHandler()
     Regist(EWorldMsg::FromZoneStream,   &BasicProcessor::OnFromZoneStream);
     Regist(EWorldMsg::OnZoneLinkClosed, &BasicProcessor::OnZoneLinkClosed);
     Regist(EWorldMsg::OnGatewayLinkClosed, &BasicProcessor::OnGatewayLinkClosed);
+    Regist(EWorldMsg::OnBotLinkOpened, &BasicProcessor::OnBotLinkOpened);
+    Regist(EWorldMsg::OnRecvBotStream, &BasicProcessor::OnRecvBotStream);
+    Regist(EWorldMsg::OnBotLinkClosed, &BasicProcessor::OnBotLinkClosed);
 
     Regist(EWorldMsg::LoginSuccess,     &BasicProcessor::OnLoginSuccess);
     Regist(EWorldMsg::KeepAliveCandidate, &BasicProcessor::OnKeepAliveCandidate);
@@ -420,6 +424,13 @@ void BasicProcessor::HandleFromClient(const Core::Session::SPtr& gatewaySession,
     // ping 은 응답하지 않는다(왕복 시간은 존 안의 C2ZEcho 가 잰다).
     if (packetId == PacketId::C2WPing)
     {
+        return;
+    }
+
+    // 존 안의 사람이 보내는 C2W 라 로그인 처리기가 아니라 여기서(존 등록부를 본다).
+    if (packetId == PacketId::C2WOfflineStart)
+    {
+        HandleOfflineStart(gatewaySession, clientSessionId, data);
         return;
     }
 
@@ -802,3 +813,102 @@ void BasicProcessor::HandleUnitOfWorkStream(const ZoneStreamContext& context,
     DbProcessor::Execute(static_cast<uint64_t>(playerId.Value()), std::move(commands), true, {});
 }
 
+
+void BasicProcessor::OnBotLinkOpened(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
+{
+    _botRegistry.SetLink(body.session);
+}
+
+void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
+{
+    if (body.packetId != PacketId::B2WDevBotRegister)
+    {
+        LOG.Warning(ELogCategory::General, "BotServer 링크로 모르는 패킷, 버림").KV("PacketId", std::to_underlying(body.packetId));
+        return;
+    }
+    Common::B2WDevBotRegister packet{};
+    if (!body.session || !Common::FromBytes(packet, body.payload) || packet.playerName.empty())
+    {
+        LOG.Warning(ELogCategory::General, "개발 봇 등록을 읽을 수 없어 버림").KV("PayloadSize", body.payload.size());
+        return;
+    }
+    _botRegistry.AddDevBotName(body.session->Id(), packet.playerName);
+    LOG.Debug(ELogCategory::General, "개발 봇 계정 등록").KV("PlayerName", packet.playerName);
+}
+
+void BasicProcessor::OnBotLinkClosed(const Core::OwnerId& owner)
+{
+    const auto dropped = _botRegistry.ClearLink(static_cast<Core::SessionId>(owner.value));
+    LOG.Warning(ELogCategory::General, "BotServer 링크가 끊겨 대기 중인 오프라인 토큰을 버림").KV("DroppedTickets", dropped);
+}
+
+Common::EErrorCode BasicProcessor::CheckOfflineStart(const PlayerInfo* client, const Common::C2WOfflineStart& packet) const
+{
+    if (!client || !client->IsAuthenticated() || client->IsLeaving() || client->IsDisconnectRequested()
+        || !_zoneRegistry->Find(client->GetZoneKey()))
+    {
+        return EErrorCode::OfflineNotInZone;
+    }
+    if (client->botKind != Common::EBotKind::None)
+    {
+        return EErrorCode::OfflineAlreadyBot;
+    }
+    if (!_botRegistry.GetLink())
+    {
+        return EErrorCode::OfflineBotServerDown;
+    }
+    if (packet.waypoints.empty() || packet.waypoints.size() > Common::C2WOfflineStart::kMaxWaypoints)
+    {
+        return EErrorCode::OfflineInvalidPath;
+    }
+    for (const auto& point : packet.waypoints)
+    {
+        if (!std::isfinite(point.x) || !std::isfinite(point.y) || !_zoneRegistry->FindZoneContaining(point.x, point.y))
+        {
+            return EErrorCode::OfflineInvalidPath;
+        }
+    }
+    if (!packet.attackSkill.IsValid())
+    {
+        return EErrorCode::OfflineInvalidSkill;
+    }
+    return EErrorCode::Success;
+}
+
+void BasicProcessor::HandleOfflineStart(const Core::Session::SPtr& gatewaySession, const Core::SessionId clientSessionId,
+                                        const std::span<const byte> data)
+{
+    Common::C2WOfflineStart packet{};
+    if (!Common::FromBytes(packet, data))
+    {
+        LOG.Warning(ELogCategory::Gateway, "오프라인 시작 요청을 읽을 수 없어 버림").KV("ClientSessionId", clientSessionId);
+        return;
+    }
+
+    const auto client = _playerManager->Get(clientSessionId);
+    const auto errorCode = CheckOfflineStart(client.get(), packet);
+    if (errorCode == EErrorCode::Success)
+    {
+        // 링크는 검사 뒤 끊겼을 수 있다: 그래도 토큰만 남고 링크 해제가 버린다(봇이 안 와 시간이 지나도 버려진다).
+        const auto token = _botRegistry.IssueTicket(client->GetPlayerId(), client->playerName, _keepAlive.Now());
+        if (const auto link = _botRegistry.GetLink())
+        {
+            Common::SendPacket(link, Common::W2BOfflineStart{
+                .playerId = client->GetPlayerId().Value(),
+                .playerName = client->playerName,
+                .characterClass = client->characterClass,
+                .token = token,
+                .attackSkill = packet.attackSkill,
+                .waypoints = packet.waypoints,
+            });
+        }
+    }
+
+    if (gatewaySession)
+    {
+        Common::SendRelay(gatewaySession, PacketId::W2GRelay, clientSessionId, Common::W2COfflineStart{.errorCode = errorCode});
+    }
+    LOG.Info(ELogCategory::Gateway, "오프라인 모드 시작 요청")
+        .KV("ClientSessionId", clientSessionId).KV("PlayerId", client ? client->GetPlayerId() : Common::PlayerId{})
+        .KV("Waypoints", packet.waypoints.size()).KV("Result", std::to_underlying(errorCode));
+}

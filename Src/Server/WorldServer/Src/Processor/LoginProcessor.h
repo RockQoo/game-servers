@@ -13,6 +13,7 @@
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Db/DbCommand.h"
 #include "Processor/DbProcessor.h"
+#include "Bot/BotRegistry.h"
 #include "World/KeepAlive.h"
 #include "World/PlayerManager.h"
 
@@ -34,7 +35,9 @@ class LoginProcessor final : public Core::MessageProcessor
 {
 public:
     // keepAlive: 로그인 결말에서 마지막 수신 시각을 다시 센다(DB 가 느려도 결말 직후 끊지 않게).
-    LoginProcessor(PlayerManager::RwLocked& playerManager, const KeepAlivePolicy& keepAlive, const LoginLimits& limits = {});
+    // botRegistry: 오프라인 봇 토큰 대조와 개발 봇 표시(Docs/offline-mode.html).
+    LoginProcessor(PlayerManager::RwLocked& playerManager, const KeepAlivePolicy& keepAlive, BotRegistry& botRegistry,
+                   const LoginLimits& limits = {});
 
     [[nodiscard]] std::string_view Name() const override { return "Login"; }
     void RegistHandler() override;
@@ -48,6 +51,9 @@ private:
     void Register();
 
     void HandleLogin(const LoginContext& context, const Common::C2WLogin& packet);
+
+    // 비밀번호 대신 일회용 토큰. 토큰이 맞으면 일반 로그인과 같은 적재·입장 길을 탄다(지우는 것은 인증 확정 직전).
+    void HandleOfflineLogin(const LoginContext& context, const Common::C2WOfflineLogin& packet);
 
     // On* 는 DB 레인 콜백이다. ownerId 앞은 요청 때 묶어 보낸 값이다: 비밀번호는 어디에도 저장하지 않고,
     // 이름을 PlayerInfo 에서 다시 읽으면 같은 연결의 다음 요청이 덮어쓴 값을 볼 수 있다.
@@ -65,8 +71,11 @@ private:
                          const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);
 
     // 이 단계만 playerId 의 DB 레인에서 돈다(앞선 접속의 쓰기 뒤에 읽으려고). 그래서 묶어 보낸 clientSessionId 를 쓴다.
-    void LoadPlayerContent(const Core::SessionId clientSessionId, const Core::RUID playerId);
+    // offlineToken 이 있으면 오프라인 봇 로그인이다(인증 확정 직전에 토큰을 쓴다).
+    void LoadPlayerContent(const Core::SessionId clientSessionId, const Core::RUID playerId,
+                           const std::optional<Common::OfflineToken>& offlineToken = std::nullopt);
     void OnPlayerLoaded(const Core::SessionId clientSessionId, const Core::RUID playerId,
+                        const std::optional<Common::OfflineToken>& offlineToken,
                         const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);
 
     // 같은 계정의 다른 접속이 남아 있으면 끊기를 지시하고(한 번만) 이 로그인은 LoginPreviousSessionClosing 으로 거절한다. 적재 전과 인증 확정 직전에 본다.
@@ -82,6 +91,8 @@ private:
     const KeepAlivePolicy& _keepAlive;
 
     PlayerManager::RwLocked& _playerManager;
+
+    BotRegistry& _botRegistry;
 
     // 등록 뒤 읽기 전용이라 여러 BASIC 스레드가 동시에 Dispatch 해도 안전하다.
     Core::PacketDispatcher<PacketId, LoginContext> _clientDispatcher;

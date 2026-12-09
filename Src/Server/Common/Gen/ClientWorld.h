@@ -5,9 +5,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "Server/Common/Gen/Character.h"
+#include "Server/Common/Gen/ClientZone.h"
 #include "Server/Common/Gen/Error.h"
+#include "Server/Common/Gen/Ids.h"
 #include "Server/Common/Gen/Info.h"
 #include "Server/Common/Gen/Packet.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
@@ -15,6 +18,18 @@
 
 namespace Common
 {
+    // 오프라인 봇의 일회용 토큰(128비트 난수). World 가 오프라인 시작 때 만들어 BotServer 에만 주고, 봇이 로그인할 때 그대로 돌려준다.
+    // 한 번 맞으면 지우고(1회용) world.cfg offline.ticket_ttl_ms 가 지나면 받지 않는다.
+    struct OfflineToken
+    {
+        static constexpr size_t kWireBytes = 16;   // 와이어 고정 크기(생성기 계산)
+
+        uint64_t high{};
+        uint64_t low{};
+
+        SERIALIZE_FIELDS(high, low)
+    };
+
     // 로그인 요청. **World 가 끝점인 유일한 대역(C2W)** 이라 존으로 넘어가지 않는다.
     // 계정이 없으면 서버가 그 자리에서 만든다(Src/Server/Sql/players.sql 의 usp_players_upsert).
     //
@@ -62,5 +77,45 @@ namespace Common
         static constexpr size_t kWireBytes = 0;   // 와이어 고정 크기(생성기 계산)
 
         SERIALIZE_FIELDS()
+    };
+
+    // 오프라인 모드 시작. 존 안에 들어와 있는 사람만 보낼 수 있고, 결과는 W2COfflineStart 다.
+    // 성공하면 클라이언트는 연결을 닫는다 -- 같은 계정 규칙이 남은 접속을 끊고 봇이 다시 시도해 들어온다(Docs/offline-mode.html).
+    // 경로 개수(1~상한)·좌표(유한, 어느 존 안)와 기술 번호(0 아님)는 World 가 본다. 기술을 실제로 쓸 수 있는지는 존이 공격 때 본다(UnknownSkill).
+    struct C2WOfflineStart
+    {
+        static constexpr PacketId kPacketId = PacketId::C2WOfflineStart;
+        // 경로 지점 상한. 봇은 이 순서대로 돌고 끝에서 처음으로 돌아간다
+        static constexpr size_t kMaxWaypoints = 32;
+
+        std::vector<Position> waypoints{};
+        // 봇이 쓸 기술(보통 그 직업의 기본 공격, classes.csv skills 첫 칸). 클라이언트가 이미 아는 값이라 실어 보낸다
+        SkillId attackSkill{};
+
+        SERIALIZE_FIELDS(waypoints, attackSkill)
+    };
+
+    // C2WOfflineStart 의 결과. 성공(0)이 아니면 아무 일도 일어나지 않았다(접속은 그대로).
+    struct W2COfflineStart
+    {
+        static constexpr PacketId kPacketId = PacketId::W2COfflineStart;
+        static constexpr size_t kWireBytes = 4;   // 와이어 고정 크기(생성기 계산)
+
+        EErrorCode errorCode{};
+
+        SERIALIZE_FIELDS(errorCode)
+    };
+
+    // 오프라인 봇의 로그인(BotServer 가 Gateway 로 보낸다). playerId 는 누구의 토큰과 대조할지 고르는 데만 쓴다 -- 토큰 없이 playerId 만으로는
+    // 절대 들어올 수 없다. 결과는 C2WLogin 과 같은 W2CLogin 이고, 같은 계정의 앞선 접속이 남아 있으면 306 이 와서 다시 보낸다.
+    struct C2WOfflineLogin
+    {
+        static constexpr PacketId kPacketId = PacketId::C2WOfflineLogin;
+        static constexpr size_t kWireBytes = 24;   // 와이어 고정 크기(생성기 계산)
+
+        int64_t playerId{};
+        OfflineToken token{};
+
+        SERIALIZE_FIELDS(playerId, token)
     };
 }

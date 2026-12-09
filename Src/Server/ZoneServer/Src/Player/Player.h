@@ -6,6 +6,7 @@
 
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Common/Src/PacketId.h"
+#include "Server/Common/Gen/Bot.h"
 
 class Zone;
 class ZoneUnitOfWork;
@@ -35,6 +36,16 @@ public:
     [[nodiscard]] const ClassSpec& GetClassSpec() const noexcept { return _classSpec; }
 
     [[nodiscard]] uint8_t GetVariant() const noexcept override { return std::to_underlying(_classSpec.classId); }
+
+    // 전제: AddUnit 전에 한 번(입장 때 W2ZEnterZone::botKind). 그 뒤 바뀌지 않아 잠금 없이 읽는다.
+    void SetBotKind(const Common::EBotKind kind) noexcept { _botKind = kind; }
+    [[nodiscard]] Common::EBotKind GetBotKind() const noexcept { return _botKind; }
+
+    // 원자값인 이유: BASIC(상태 알림)이 쓰고 TICK(출현 정보 Describe)이 읽는다.
+    void SetBotState(const Common::EBotState state) noexcept { _botState.store(state, std::memory_order_relaxed); }
+    [[nodiscard]] Common::EBotState GetBotState() const noexcept { return _botState.load(std::memory_order_relaxed); }
+
+    [[nodiscard]] Common::UnitAppearInfo Describe() const override;
 
     [[nodiscard]] Core::SessionId GetClientSessionId() const noexcept override
     {
@@ -106,6 +117,9 @@ private:
 
     const ClientRoute _route;
     const ClassSpec _classSpec;
+
+    Common::EBotKind _botKind{Common::EBotKind::None};
+    std::atomic<Common::EBotState> _botState{Common::EBotState::None};
 
     std::array<std::unique_ptr<IPlayerModelSlot>, kPlayerModelCount> _models{};
 };

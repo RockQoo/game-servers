@@ -11,7 +11,7 @@ namespace Common
     enum class EPacketDirection : uint8_t
     {
         Unknown = 0,
-        C2Z, Z2C, C2W, W2C, G2W, W2G, W2Z, Z2W,
+        C2Z, Z2C, C2W, W2C, G2W, W2G, W2Z, Z2W, W2B, B2W,
     };
 
     [[nodiscard]] constexpr EPacketDirection DirectionOf(const PacketId id) noexcept
@@ -26,6 +26,8 @@ namespace Common
         case 5: return EPacketDirection::W2G;
         case 6: return EPacketDirection::W2Z;
         case 7: return EPacketDirection::Z2W;
+        case 8: return EPacketDirection::W2B;
+        case 9: return EPacketDirection::B2W;
         default: return EPacketDirection::Unknown;
         }
     }

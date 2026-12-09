@@ -55,13 +55,15 @@ public static partial class Packets
         public static bool TryRead(ReadOnlySpan<byte> body, out UnitMove value) => Packets.TryRead(body, out value);
     }
 
-    /// <summary>시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 27바이트).</summary>
+    /// <summary>시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 29바이트).</summary>
     /// <param name="Variant">종류 안의 모양. 몬스터는 MonsterTemplateId(monsters.csv id), 플레이어는 직업(ECharacterClass, classes.csv id -- 머리 위 이름 옆 직업 표시), 룻은 EItemType(0 = 골드)</param>
     /// <param name="Level">플레이어 레벨(머리 위 "Lv N", Docs/levels.html). 몬스터·룻은 0(그리지 않는다)</param>
-    public readonly partial record struct UnitInfo(long UnitId, UnitKind Kind, byte Variant, Packets.Position Position, int Hp, int MaxHp, byte Level) : IPacketData<UnitInfo>
+    /// <param name="BotKind">서버 봇이 조종하는 플레이어면 그 종류(Docs/offline-mode.html). 사람·몬스터·룻은 None</param>
+    /// <param name="BotState">그 봇이 마지막으로 알린 상태(나중에 시야에 들어온 사람도 머리 위 표시를 바로 그리게). 봇이 아니면 None</param>
+    public readonly partial record struct UnitInfo(long UnitId, UnitKind Kind, byte Variant, Packets.Position Position, int Hp, int MaxHp, byte Level, BotKind BotKind, BotState BotState) : IPacketData<UnitInfo>
     {
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
-        public const int WireSize = 27;
+        public const int WireSize = 29;
 
         public int GetWireSize() => WireSize;
 
@@ -74,6 +76,8 @@ public static partial class Packets
             writer.WriteInt32(Hp);
             writer.WriteInt32(MaxHp);
             writer.WriteByte(Level);
+            writer.WriteByte((byte)BotKind);
+            writer.WriteByte((byte)BotState);
         }
 
         public static UnitInfo Read(ref PacketReader reader)
@@ -85,7 +89,9 @@ public static partial class Packets
             var v4 = reader.ReadInt32();
             var v5 = reader.ReadInt32();
             var v6 = reader.ReadByte();
-            return new(v0, v1, v2, v3, v4, v5, v6);
+            var v7 = (BotKind)reader.ReadByte();
+            var v8 = (BotState)reader.ReadByte();
+            return new(v0, v1, v2, v3, v4, v5, v6, v7, v8);
         }
 
         public byte[] ToBytes() => Packets.ToBytes(this);
@@ -273,6 +279,34 @@ public static partial class Packets
         public static bool TryRead(ReadOnlySpan<byte> body, out C2ZAttack value) => Packets.TryRead(body, out value);
     }
 
+    /// <summary>
+    /// 봇이 지금 하는 일이 바뀌었다(바뀔 때만 보낸다). 존은 World 가 봇으로 표시한 접속(W2ZEnterZone::botKind)이 보낸 것만 받아
+    /// 저장하고 둘레에 Z2CBotStateNotify 로 알린다. 사람이 보낸 것은 버리고 Warning 을 남긴다.
+    /// </summary>
+    public readonly partial record struct C2ZBotState(BotState State) : IPacketData<C2ZBotState>
+    {
+        public const PacketId Id = PacketId.C2ZBotState;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 1;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteByte((byte)State);
+        }
+
+        public static C2ZBotState Read(ref PacketReader reader)
+        {
+            var v0 = (BotState)reader.ReadByte();
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZBotState value) => Packets.TryRead(body, out value);
+    }
+
     /// <summary>룻 줍기. 결과는 UnitOfWork 결과(Z2CTaskResult)로 온다 -- 성공이면 골드·아이템 태스크, 실패면 오류 코드만.</summary>
     public readonly partial record struct C2ZPickup(long Loot) : IPacketData<C2ZPickup>
     {
@@ -319,6 +353,35 @@ public static partial class Packets
         public byte[] ToBytes() => Packets.ToBytes(this);
 
         public static bool TryRead(ReadOnlySpan<byte> body, out Z2CEcho value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>봇의 상태가 바뀌었다. 그 봇 둘레 Near + Far(+ 경계 너머 고스트 둘레)에 보낸다. 클라이언트는 이름표 옆에 "[오프라인] 사냥 중"처럼 그린다.</summary>
+    public readonly partial record struct Z2CBotStateNotify(long UnitId, BotKind BotKind, BotState BotState) : IPacketData<Z2CBotStateNotify>
+    {
+        public const PacketId Id = PacketId.Z2CBotStateNotify;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 10;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(UnitId);
+            writer.WriteByte((byte)BotKind);
+            writer.WriteByte((byte)BotState);
+        }
+
+        public static Z2CBotStateNotify Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = (BotKind)reader.ReadByte();
+            var v2 = (BotState)reader.ReadByte();
+            return new(v0, v1, v2);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Z2CBotStateNotify value) => Packets.TryRead(body, out value);
     }
 
     /// <summary>
@@ -671,12 +734,12 @@ public static partial class Packets
     {
         public const PacketId Id = PacketId.Z2CUnitAppear;
         /// <summary>
-        /// 한 통에 싣는 상한. 27바이트 x 256 = 6.9KB 로 프레임 본문 상한(1MB)과 릴레이 봉투 안에 들어간다(생성기 예산 검사, PacketFormatTest).
+        /// 한 통에 싣는 상한. 29바이트 x 256 = 7.4KB 로 프레임 본문 상한(1MB)과 릴레이 봉투 안에 들어간다(생성기 예산 검사, PacketFormatTest).
         /// 더 많으면 보내는 쪽이 나눠 보낸다.
         /// </summary>
         public const int MaxUnits = 256;
 
-        public int GetWireSize() => 2 + ((Units?.Length ?? 0) * 27);
+        public int GetWireSize() => 2 + ((Units?.Length ?? 0) * 29);
 
         public void Write(ref PacketWriter writer)
         {

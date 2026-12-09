@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "Server/Common/Gen/Bot.h"
 #include "Server/Common/Gen/Combat.h"
 #include "Server/Common/Gen/Ids.h"
 #include "Server/Common/Gen/Info.h"
@@ -38,10 +39,10 @@ namespace Common
         SERIALIZE_FIELDS(unitId, position)
     };
 
-    // 시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 27바이트).
+    // 시야에 들어온 유닛 하나. 처음 보는 유닛을 그리는 데 필요한 것 전부다(와이어 29바이트).
     struct UnitAppearInfo
     {
-        static constexpr size_t kWireBytes = 27;   // 와이어 고정 크기(생성기 계산)
+        static constexpr size_t kWireBytes = 29;   // 와이어 고정 크기(생성기 계산)
 
         UnitId unitId{};
         EUnitKind kind{};
@@ -53,8 +54,12 @@ namespace Common
         int32_t maxHp{};
         // 플레이어 레벨(머리 위 "Lv N", Docs/levels.html). 몬스터·룻은 0(그리지 않는다)
         uint8_t level{};
+        // 서버 봇이 조종하는 플레이어면 그 종류(Docs/offline-mode.html). 사람·몬스터·룻은 None
+        EBotKind botKind{};
+        // 그 봇이 마지막으로 알린 상태(나중에 시야에 들어온 사람도 머리 위 표시를 바로 그리게). 봇이 아니면 None
+        EBotState botState{};
 
-        SERIALIZE_FIELDS(unitId, kind, variant, position, hp, maxHp, level)
+        SERIALIZE_FIELDS(unitId, kind, variant, position, hp, maxHp, level, botKind, botState)
     };
 
     // 왕복 확인용. data 는 **해석하지 않는 바이트**다(개수 uint16 + 바이트) -- 받은 것을 그대로 되돌려
@@ -135,6 +140,18 @@ namespace Common
         SERIALIZE_FIELDS(target, skill)
     };
 
+    // 봇이 지금 하는 일이 바뀌었다(바뀔 때만 보낸다). 존은 World 가 봇으로 표시한 접속(W2ZEnterZone::botKind)이 보낸 것만 받아
+    // 저장하고 둘레에 Z2CBotStateNotify 로 알린다. 사람이 보낸 것은 버리고 Warning 을 남긴다.
+    struct C2ZBotState
+    {
+        static constexpr PacketId kPacketId = PacketId::C2ZBotState;
+        static constexpr size_t kWireBytes = 1;   // 와이어 고정 크기(생성기 계산)
+
+        EBotState state{};
+
+        SERIALIZE_FIELDS(state)
+    };
+
     // 룻 줍기. 결과는 UnitOfWork 결과(Z2CTaskResult)로 온다 -- 성공이면 골드·아이템 태스크, 실패면 오류 코드만.
     struct C2ZPickup
     {
@@ -154,6 +171,19 @@ namespace Common
         std::vector<std::byte> data{};
 
         SERIALIZE_FIELDS(data)
+    };
+
+    // 봇의 상태가 바뀌었다. 그 봇 둘레 Near + Far(+ 경계 너머 고스트 둘레)에 보낸다. 클라이언트는 이름표 옆에 "[오프라인] 사냥 중"처럼 그린다.
+    struct Z2CBotStateNotify
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CBotStateNotify;
+        static constexpr size_t kWireBytes = 10;   // 와이어 고정 크기(생성기 계산)
+
+        UnitId unitId{};
+        EBotKind botKind{};
+        EBotState botState{};
+
+        SERIALIZE_FIELDS(unitId, botKind, botState)
     };
 
     // Mail 요청의 결과는 고정 구조체가 아니라 Z2CTaskResult(UnitOfWork 태스크 스트림)로 돌아간다 -- 응답 구조체를 콘텐츠마다
@@ -309,7 +339,7 @@ namespace Common
     struct Z2CUnitAppear
     {
         static constexpr PacketId kPacketId = PacketId::Z2CUnitAppear;
-        // 한 통에 싣는 상한. 27바이트 x 256 = 6.9KB 로 프레임 본문 상한(1MB)과 릴레이 봉투 안에 들어간다(생성기 예산 검사, PacketFormatTest).
+        // 한 통에 싣는 상한. 29바이트 x 256 = 7.4KB 로 프레임 본문 상한(1MB)과 릴레이 봉투 안에 들어간다(생성기 예산 검사, PacketFormatTest).
         // 더 많으면 보내는 쪽이 나눠 보낸다.
         static constexpr size_t kMaxUnits = 256;
 

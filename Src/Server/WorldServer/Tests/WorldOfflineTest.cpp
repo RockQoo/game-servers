@@ -1,0 +1,322 @@
+#include "WorldFlowHarness.h"
+
+// 오프라인 모드(시작 요청 검사, 일회용 토큰 로그인, 같은 계정 규칙과 306 재시도, BotServer 링크 해제)와 개발 봇 표시.
+// 받침은 WorldFlowHarness.h. 존 1 = x [0, 100), 존 2 = x [100, 200), y [0, 100).
+namespace
+{
+    using namespace WorldFlow;
+
+    constexpr Core::SessionId kUser = 21;
+    constexpr Core::SessionId kBot = 22;
+    constexpr Core::SessionId kBotRetry = 23;
+    constexpr PlayerId kPlayer{4'100'000'000'000'000'201};
+    constexpr PlayerId kOther{4'100'000'000'000'000'202};
+    constexpr Common::SkillId kSlash{1};
+
+    [[nodiscard]] Common::C2WOfflineStart PathOf(std::vector<Common::Position> points, const Common::SkillId skill = kSlash)
+    {
+        return Common::C2WOfflineStart{.waypoints = std::move(points), .attackSkill = skill};
+    }
+
+    [[nodiscard]] std::vector<EErrorCode> StartResults(const std::vector<GatewayFrame>& frames, const Core::SessionId clientSessionId)
+    {
+        std::vector<EErrorCode> results;
+        for (const auto& frame : frames)
+        {
+            if (frame.clientSessionId == clientSessionId && frame.innerPacketId == PacketId::W2COfflineStart)
+            {
+                Common::W2COfflineStart packet{};
+                EXPECT_TRUE(Common::FromBytes(packet, frame.innerPayload));
+                results.push_back(packet.errorCode);
+            }
+        }
+        return results;
+    }
+
+    class WorldOfflineTest : public WorldFlowTest
+    {
+    protected:
+        // 존 안의 유저가 시작을 보내고 결과 하나를 받는다.
+        [[nodiscard]] EErrorCode SendStart(const Core::SessionId clientSessionId, const Common::C2WOfflineStart& packet)
+        {
+            GatewaySendsFor(clientSessionId, packet);
+            Pump();
+            const auto results = StartResults(TakeGateway(), clientSessionId);
+            EXPECT_EQ(results.size(), 1u);
+            return results.empty() ? EErrorCode::RequestAborted : results.front();
+        }
+
+        // 유저가 들어와 시작까지 마친다. BotServer 가 받은 시작 지시를 돌려준다.
+        void UserStartsOffline(Common::W2BOfflineStart& start)
+        {
+            BotLinkOpens();
+            ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "offline_user"));
+            (void)TakeGateway();
+            (void)TakeZoneStream(_zone1);
+            ASSERT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}, {150.0f, 50.0f}})), EErrorCode::Success);
+            const auto starts = TakeBotStarts();
+            ASSERT_EQ(starts.size(), 1u);
+            start = starts.front();
+        }
+
+        // 유저 접속이 끝나고 존이 퇴장 완료를 돌려준다(캐시가 지워진다).
+        void UserLeaves()
+        {
+            ClientDisconnects(kUser);
+            ASSERT_NO_FATAL_FAILURE(Pump());
+            ZoneSendsFor(_zone1, kPlayer, kUser, Common::Z2WLeaveZoneDone{.zoneId = ZoneId{1}});
+            ASSERT_NO_FATAL_FAILURE(Pump());
+            ASSERT_EQ(Player(kUser), nullptr);
+        }
+
+        // 봇이 Gateway 에 붙어 토큰 로그인을 보낸다(적재 요청이 있으면 그 번호).
+        void BotSendsLogin(const Core::SessionId botSession, const PlayerId playerId, const Common::OfflineToken& token,
+                           const bool connect = true)
+        {
+            if (connect)
+            {
+                ClientConnects(botSession);
+            }
+            GatewaySendsFor(botSession, Common::C2WOfflineLogin{.playerId = playerId.Value(), .token = token});
+            ASSERT_NO_FATAL_FAILURE(Pump());
+        }
+
+        void CompleteLastLoad()
+        {
+            size_t load = 0;
+            ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
+            ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult()));
+        }
+
+        [[nodiscard]] size_t LoadRequests() const
+        {
+            const auto requests = DbRequests();
+            return static_cast<size_t>(std::ranges::count_if(requests, [](const auto& request) { return request.Calls("dbo.usp_players_load"); }));
+        }
+    };
+
+    // ── 시작 요청 검사 ───────────────────────────────────────────────────────────
+
+    TEST_F(WorldOfflineTest, StartIsRefusedWhenNotInZone)
+    {
+        BotLinkOpens();
+        ClientConnects(kUser);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}})), EErrorCode::OfflineNotInZone) << "로그인 전";
+        EXPECT_TRUE(TakeBotStarts().empty());
+    }
+
+    TEST_F(WorldOfflineTest, StartIsRefusedWithoutBotServer)
+    {
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "offline_nobot"));
+        (void)TakeGateway();
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}})), EErrorCode::OfflineBotServerDown);
+    }
+
+    TEST_F(WorldOfflineTest, StartIsRefusedForABadPathOrSkill)
+    {
+        BotLinkOpens();
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "offline_badpath"));
+        (void)TakeGateway();
+
+        EXPECT_EQ(SendStart(kUser, PathOf({})), EErrorCode::OfflineInvalidPath) << "지점 0개";
+        std::vector<Common::Position> tooMany(Common::C2WOfflineStart::kMaxWaypoints + 1, Common::Position{10.0f, 10.0f});
+        EXPECT_EQ(SendStart(kUser, PathOf(tooMany)), EErrorCode::OfflineInvalidPath) << "상한 + 1";
+        EXPECT_EQ(SendStart(kUser, PathOf({{std::numeric_limits<float>::quiet_NaN(), 10.0f}})), EErrorCode::OfflineInvalidPath);
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}, {500.0f, 10.0f}})), EErrorCode::OfflineInvalidPath) << "어느 존에도 없음";
+        EXPECT_EQ(SendStart(kUser, PathOf({{10.0f, 10.0f}}, Common::SkillId{})), EErrorCode::OfflineInvalidSkill);
+        EXPECT_TRUE(TakeBotStarts().empty()) << "거절이면 BotServer 에 아무것도 안 간다";
+        EXPECT_EQ(_botRegistry.TicketCount(), 0u);
+    }
+
+    TEST_F(WorldOfflineTest, StartIsRefusedWhileLeaving)
+    {
+        BotLinkOpens();
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "offline_leaving"));
+        (void)TakeGateway();
+        // 같은 레인에 끊김이 먼저 줄 선다.
+        ClientDisconnects(kUser);
+        GatewaySendsFor(kUser, PathOf({{10.0f, 10.0f}}));
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(StartResults(TakeGateway(), kUser), std::vector{EErrorCode::OfflineNotInZone});
+    }
+
+    TEST_F(WorldOfflineTest, AcceptedStartSendsTheTicketOnlyToBotServer)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+        EXPECT_EQ(start.playerId, kPlayer.Value());
+        EXPECT_EQ(start.playerName, "offline_user");
+        EXPECT_EQ(start.characterClass, Common::kDefaultClass);
+        EXPECT_EQ(start.attackSkill, kSlash);
+        ASSERT_EQ(start.waypoints.size(), 2u);
+        EXPECT_FLOAT_EQ(start.waypoints[1].x, 150.0f);
+        EXPECT_TRUE(start.token.high != 0 || start.token.low != 0);
+        EXPECT_EQ(_botRegistry.TicketCount(), 1u);
+    }
+
+    // ── 토큰 로그인 ──────────────────────────────────────────────────────────────
+
+    TEST_F(WorldOfflineTest, BotLoginAfterTheUserLeftEntersMarkedOffline)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+        ASSERT_NO_FATAL_FAILURE(UserLeaves());
+        (void)TakeZoneStream(_zone1);
+
+        const auto selects = [this] {
+            return std::ranges::count_if(DbRequests(), [](const auto& request) { return request.Calls("dbo.usp_players_select"); });
+        };
+        const auto selectsBefore = selects();
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, start.token));
+        EXPECT_EQ(selects(), selectsBefore) << "비밀번호 조회 없이 적재로 간다";
+        ASSERT_NO_FATAL_FAILURE(CompleteLastLoad());
+
+        const auto results = LoginResults(TakeGateway(), kBot);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::Success);
+        EXPECT_EQ(results[0].playerName, "offline_user");
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().botKind, Common::EBotKind::Offline) << "오프라인 표시가 입장 패킷에 실린다";
+        EXPECT_EQ(_botRegistry.TicketCount(), 0u) << "쓴 토큰은 지운다";
+
+        // 봇은 다시 오프라인을 걸 수 없다.
+        EXPECT_EQ(SendStart(kBot, PathOf({{10.0f, 10.0f}})), EErrorCode::OfflineAlreadyBot);
+    }
+
+    TEST_F(WorldOfflineTest, TokenIsSingleUse)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+        ASSERT_NO_FATAL_FAILURE(UserLeaves());
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, start.token));
+        ASSERT_NO_FATAL_FAILURE(CompleteLastLoad());
+        (void)TakeGateway();
+        const auto loads = LoadRequests();
+
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBotRetry, kPlayer, start.token));
+        const auto results = LoginResults(TakeGateway(), kBotRetry);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginOfflineTokenInvalid);
+        EXPECT_EQ(LoadRequests(), loads) << "두 번째 시도는 DB 에 가지 않는다";
+    }
+
+    TEST_F(WorldOfflineTest, WrongTokenOtherPlayerAndExpiredTokenAreRefused)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+        ASSERT_NO_FATAL_FAILURE(UserLeaves());
+        const auto loads = LoadRequests();
+
+        auto wrong = start.token;
+        wrong.low ^= 1;
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, wrong));
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kOther, start.token, false));
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, PlayerId{}, start.token, false));
+        AdvanceClock(std::chrono::milliseconds{30000});
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, start.token, false));
+
+        const auto results = LoginResults(TakeGateway(), kBot);
+        ASSERT_EQ(results.size(), 4u);
+        for (const auto& result : results)
+        {
+            EXPECT_EQ(result.errorCode, EErrorCode::LoginOfflineTokenInvalid);
+        }
+        EXPECT_EQ(LoadRequests(), loads);
+        EXPECT_EQ(Player(kBot)->IsAuthenticated(), false);
+    }
+
+    // 유저가 아직 안 끊었으면 같은 계정 규칙(306)이 유저 접속을 끊고, 봇은 다시 보내 들어온다(토큰은 그때까지 남는다).
+    TEST_F(WorldOfflineTest, BotRetriesAfter306WhileTheUserConnectionIsStillThere)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, start.token));
+        const auto first = TakeGatewayAll();
+        const auto results = LoginResults(first.relays, kBot);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+        EXPECT_EQ(first.disconnects, std::vector<uint64_t>{kUser}) << "남은 유저 접속에 끊기 지시";
+        EXPECT_EQ(_botRegistry.TicketCount(), 1u) << "306 은 토큰을 쓰지 않는다";
+
+        ASSERT_NO_FATAL_FAILURE(UserLeaves());
+        (void)TakeZoneStream(_zone1);
+
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, start.token, false));
+        ASSERT_NO_FATAL_FAILURE(CompleteLastLoad());
+        const auto retry = LoginResults(TakeGateway(), kBot);
+        ASSERT_EQ(retry.size(), 1u);
+        EXPECT_EQ(retry[0].errorCode, EErrorCode::Success);
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().botKind, Common::EBotKind::Offline);
+    }
+
+    // 유저가 다시 로그인하면 같은 계정 규칙이 봇 접속을 끊는다(유저는 306 뒤 재시도로 들어간다).
+    TEST_F(WorldOfflineTest, UserLoginAgainCutsTheBot)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+        ASSERT_NO_FATAL_FAILURE(UserLeaves());
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, start.token));
+        ASSERT_NO_FATAL_FAILURE(CompleteLastLoad());
+        (void)TakeGatewayAll();
+
+        ClientConnects(kBotRetry);
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kBotRetry, kPlayer, "offline_user"));
+        const auto take = TakeGatewayAll();
+        EXPECT_EQ(take.disconnects, std::vector<uint64_t>{kBot});
+        const auto results = LoginResults(take.relays, kBotRetry);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+    }
+
+    TEST_F(WorldOfflineTest, BotLinkClosingDropsPendingTickets)
+    {
+        Common::W2BOfflineStart start{};
+        ASSERT_NO_FATAL_FAILURE(UserStartsOffline(start));
+        ASSERT_NO_FATAL_FAILURE(UserLeaves());
+
+        BotLinkCloses();
+        ASSERT_NO_FATAL_FAILURE(Pump());
+        EXPECT_EQ(_botRegistry.TicketCount(), 0u);
+
+        ASSERT_NO_FATAL_FAILURE(BotSendsLogin(kBot, kPlayer, start.token));
+        const auto results = LoginResults(TakeGateway(), kBot);
+        ASSERT_EQ(results.size(), 1u);
+        EXPECT_EQ(results[0].errorCode, EErrorCode::LoginOfflineTokenInvalid);
+    }
+
+    // ── 개발 봇 표시 ─────────────────────────────────────────────────────────────
+
+    TEST_F(WorldOfflineTest, OnlyNamesAnnouncedOverTheBotLinkAreMarkedDev)
+    {
+        BotLinkOpens();
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1"});
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "bot_1"));
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kBot, kOther, "bot_2"));
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 2u);
+        EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().botKind, Common::EBotKind::Dev);
+        EXPECT_EQ(enters[1].As<Common::W2ZEnterZone>().botKind, Common::EBotKind::None)
+            << "이름이 봇처럼 생겨도 BotServer 가 알리지 않았으면 사람이다";
+    }
+
+    TEST_F(WorldOfflineTest, DevBotNamesAreForgottenWhenTheLinkCloses)
+    {
+        BotLinkOpens();
+        BotSends(Common::B2WDevBotRegister{.playerName = "bot_1"});
+        BotLinkCloses();
+        ASSERT_NO_FATAL_FAILURE(Pump());
+
+        ASSERT_NO_FATAL_FAILURE(ConnectAndLogin(kUser, kPlayer, "bot_1"));
+        const auto enters = Only(TakeZoneStream(_zone1), PacketId::W2ZEnterZone);
+        ASSERT_EQ(enters.size(), 1u);
+        EXPECT_EQ(enters[0].As<Common::W2ZEnterZone>().botKind, Common::EBotKind::None);
+    }
+}

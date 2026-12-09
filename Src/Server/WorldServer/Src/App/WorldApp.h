@@ -6,6 +6,8 @@
 #include "Server/Core/Src/Metrics/PerfReporter.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Core/Src/Db/DbConnectionPool.h"
+#include "Bot/BotRegistry.h"
+#include "Handler/B2WHandler.h"
 #include "Handler/G2WHandler.h"
 #include "Handler/Z2WHandler.h"
 #include "World/KeepAlive.h"
@@ -43,7 +45,11 @@ private:
     // 실제 연결은 첫 쿼리에서 열린다: 기동 때 DB 가 없어도 서버는 뜨고 로그인만 LoginDbFailure 로 실패한다.
     Core::DbConnectionPool _dbPool;
 
+    // Basic·Login 이 빌려 쓰므로 레인보다 오래 산다.
+    BotRegistry _botRegistry;
+
     G2WHandler _gatewayLinkHandler;
+    B2WHandler _botLinkHandler;
     Z2WHandler _zoneLinkHandler;
 
     // 소유는 레인이다. Start/Stop 을 부르려고 포인터만 든다.

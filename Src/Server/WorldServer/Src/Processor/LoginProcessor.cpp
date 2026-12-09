@@ -15,10 +15,11 @@
 #include "Server/Common/Src/Packet/Wire.h"
 
 LoginProcessor::LoginProcessor(PlayerManager::RwLocked& playerManager, const KeepAlivePolicy& keepAlive,
-                               const LoginLimits& limits)
+                               BotRegistry& botRegistry, const LoginLimits& limits)
     : _limits(limits)
     , _keepAlive(keepAlive)
     , _playerManager(playerManager)
+    , _botRegistry(botRegistry)
 {
 }
 
@@ -47,6 +48,7 @@ void LoginProcessor::RegistHandler()
 void LoginProcessor::Register()
 {
     _clientDispatcher.Register(this, &LoginProcessor::HandleLogin);
+    _clientDispatcher.Register(this, &LoginProcessor::HandleOfflineLogin);
 }
 
 void LoginProcessor::HandleClientPacket(const Core::Session::SPtr& gatewaySession,
@@ -108,6 +110,44 @@ void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WL
     client->playerName = playerName;
 
     SelectPlayer(clientSessionId, playerName, password, characterClass);
+}
+
+void LoginProcessor::HandleOfflineLogin(const LoginContext& context, const Common::C2WOfflineLogin& packet)
+{
+    const auto& gatewaySession = context.gatewaySession;
+    const auto clientSessionId = context.clientSessionId;
+
+    const auto client = _playerManager->Get(clientSessionId);
+    if (!client)
+    {
+        LOG.Warning(ELogCategory::Gateway, "등록되지 않은 세션의 오프라인 로그인 시도").KV("ClientSessionId", clientSessionId);
+        return;
+    }
+    if (client->IsAuthenticated())
+    {
+        SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginAlreadyAuthenticated, 0, {});
+        return;
+    }
+    if (client->loginInProgress)
+    {
+        SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginInProgress, 0, {});
+        return;
+    }
+
+    // playerId 는 누구의 토큰과 대조할지 고르는 데만 쓴다: 토큰이 틀리면 그 playerId 로는 아무것도 하지 않는다.
+    const Common::PlayerId playerId{packet.playerId};
+    const auto playerName = _botRegistry.PeekTicket(playerId, packet.token, _keepAlive.Now());
+    if (!playerId.IsValid() || !playerName)
+    {
+        LOG.Warning(ELogCategory::Gateway, "오프라인 로그인 토큰이 맞지 않아 거절")
+            .KV("ClientSessionId", clientSessionId).KV("PlayerId", packet.playerId);
+        SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginOfflineTokenInvalid, 0, {});
+        return;
+    }
+
+    client->loginInProgress = true;
+    client->playerName = *playerName;
+    LoadPlayerContent(clientSessionId, playerId.Value(), packet.token);
 }
 
 void LoginProcessor::SelectPlayer(const Core::SessionId clientSessionId, const std::string& playerName,
@@ -235,7 +275,8 @@ void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const s
     LoadPlayerContent(clientSessionId, *confirmedPlayerId);
 }
 
-void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, const Core::RUID playerId)
+void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, const Core::RUID playerId,
+                                       const std::optional<Common::OfflineToken>& offlineToken)
 {
     // 앞선 접속이 표에서 빠지기 전이면 받지 않는다: 그 접속의 마지막 변경이 아직 존 링크·World 레인 위에 있을 수 있어
     // 지금 읽으면 옛 상태를 캐시에 올린다. 퇴장 완료는 보통 왕복 한 번이라 클라이언트가 다시 보내면 된다.
@@ -247,12 +288,13 @@ void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, co
     // playerId 의 DB 레인에서 읽는다: UnitOfWork 쓰기와 같은 줄에 서야 앞선 접속이 남긴 쓰기가 끝난 뒤에 읽는다
     // (아니면 재접속이 빠를 때 옛 잔액·우편을 캐시에 올린다). 로그인 단계 순서는 콜백 사슬이 지켜 주인을 바꿔도 겹치지 않는다.
     AutoSpCommands autoSpCommands(static_cast<uint64_t>(playerId), false,
-        this, &LoginProcessor::OnPlayerLoaded, clientSessionId, playerId);
+        this, &LoginProcessor::OnPlayerLoaded, clientSessionId, playerId, offlineToken);
 
     autoSpCommands.Add(Core::DbCommand{"dbo.usp_players_load", {playerId}});
 }
 
 void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const Core::RUID playerId,
+                                    const std::optional<Common::OfflineToken>& offlineToken,
                                     const uint64_t /*ownerId*/, const bool succeeded, const Core::DbResult& dbResult)
 {
     if (!succeeded)
@@ -284,6 +326,17 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
         PostFailure(clientSessionId, EErrorCode::LoginDbFailure);
         return;
     }
+
+    // 토큰은 여기서 쓴다: 앞선 접속 때문에 306 으로 돌아간 시도는 토큰을 남겨 다시 올 수 있고, 같은 토큰의 두 시도는
+    // 같은 playerId DB 레인에 줄 서 하나만 여기를 지난다. 재현: WorldOfflineTest.TokenIsSingleUse
+    if (offlineToken && !_botRegistry.TryConsumeTicket(Common::PlayerId{playerId}, *offlineToken, _keepAlive.Now()))
+    {
+        PostFailure(clientSessionId, EErrorCode::LoginOfflineTokenInvalid);
+        return;
+    }
+    player->botKind = offlineToken ? Common::EBotKind::Offline
+                    : _botRegistry.IsDevBotName(player->playerName) ? Common::EBotKind::Dev
+                                                                     : Common::EBotKind::None;
 
     // 인증 플래그보다 먼저 쓴다: 플래그를 본 TIMER 가 새 시각도 보게(PlayerInfo::TouchReceive 주석).
     player->TouchReceive(_keepAlive.Now());

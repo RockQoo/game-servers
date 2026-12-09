@@ -136,6 +136,8 @@ copy /Y "$(SrcRoot)Server\Config\world.cfg" "$(OutDir)config\world.cfg"</Command
     <ClInclude Include="Src\Db\AutoSpCommands.h" />
     <ClInclude Include="Src\Db\PasswordHash.h" />
     <ClInclude Include="Src\Handler\G2WHandler.h" />
+    <ClInclude Include="Src\Handler\B2WHandler.h" />
+    <ClInclude Include="Src\Bot\BotRegistry.h" />
     <ClInclude Include="Src\Handler\Z2WHandler.h" />
     <ClInclude Include="Src\App\WorldApp.h" />
     <ClInclude Include="Src\App\WorldConfig.h" />
@@ -157,6 +159,8 @@ copy /Y "$(SrcRoot)Server\Config\world.cfg" "$(OutDir)config\world.cfg"</Command
     <ClCompile Include="Src\World\ZoneRegistry.cpp" />
     <ClCompile Include="Src\World\EnterZoneFrame.cpp" />
     <ClCompile Include="Src\Handler\G2WHandler.cpp" />
+    <ClCompile Include="Src\Handler\B2WHandler.cpp" />
+    <ClCompile Include="Src\Bot\BotRegistry.cpp" />
     <ClCompile Include="Src\Handler\Z2WHandler.cpp" />
     <ClCompile Include="Src\Processor\ProcessorIds.cpp" />
     <ClCompile Include="Src\Db\PasswordHash.cpp" />

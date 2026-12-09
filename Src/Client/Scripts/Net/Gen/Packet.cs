@@ -37,6 +37,8 @@ public enum PacketId : ushort
     C2ZAttack = 7,
     /// <summary>룻 unitId. 거리·먼저 주운 사람은 서버가 판정하고 결과는 Z2CTaskResult(재화·아이템 태스크)</summary>
     C2ZPickup = 8,
+    /// <summary>봇이 지금 하는 일(EBotState). World 가 봇으로 표시한 접속(EBotKind)만 존이 받는다</summary>
+    C2ZBotState = 9,
 
     // ---- Z2C (1000 ~ 1999) ----
     // Zone -> 클라이언트
@@ -53,7 +55,7 @@ public enum PacketId : ushort
     /// 적용해 서버와 동기화하고, 실패하면 스트림 없이 에러만 온다. requestPacketId=0 은 요청 없이 서버가 만든 변경(메일 만료 등)
     /// </summary>
     Z2CTaskResult = 1007,
-    /// <summary>시야에 들어온 유닛 목록(id, 종류, 모양, 좌표, HP, 최대 HP, 레벨 -- 유닛마다 27바이트). 입장 직후엔 둘레 전원</summary>
+    /// <summary>시야에 들어온 유닛 목록(id, 종류, 모양, 좌표, HP, 최대 HP, 레벨, 봇 종류·상태 -- 유닛마다 29바이트). 입장 직후엔 둘레 전원</summary>
     Z2CUnitAppear = 1008,
     /// <summary>시야에서 빠진 유닛 id 목록</summary>
     Z2CUnitDisappear = 1009,
@@ -71,6 +73,8 @@ public enum PacketId : ushort
     Z2CLevelUpNotify = 1015,
     /// <summary>이동이 거절됐다(서버 좌표 + 이유). 거절된 사람에게만. 받으면 내 캐릭터를 그 자리로 바로 옮긴다</summary>
     Z2CMoveCorrect = 1016,
+    /// <summary>봇의 상태가 바뀌었다(unitId, 봇 종류, 상태). 그 봇 둘레 Near + Far + 경계 너머 고스트 둘레. 머리 위 "[오프라인] 사냥 중"</summary>
+    Z2CBotStateNotify = 1017,
 
     // ---- C2W (2000 ~ 2999) ----
     // 클라이언트 -> World. **이 대역만 World 가 끝점이다.** Gateway 는 여전히 내용을 모르는 릴레이지만, World 는
@@ -83,6 +87,10 @@ public enum PacketId : ushort
     /// Gateway 에 끊기를 지시한다
     /// </summary>
     C2WPing = 2002,
+    /// <summary>오프라인 모드 시작 요청(경로 지점 목록 + 쓸 기술). 존 안의 사람만. 결과는 W2COfflineStart</summary>
+    C2WOfflineStart = 2003,
+    /// <summary>오프라인 봇의 로그인(playerId + 일회용 토큰). BotServer 의 봇만 보낸다 -- 토큰이 없으면 들어올 수 없다</summary>
+    C2WOfflineLogin = 2004,
 
     // ---- W2C (3000 ~ 3999) ----
     // World -> 클라이언트
@@ -91,6 +99,8 @@ public enum PacketId : ushort
     /// 실패면 playerId=0 + 빈 이름 + 직업 None + 레벨 1·경험치 0. 성공이면 곧이어 존 입장이 진행된다
     /// </summary>
     W2CLogin = 3002,
+    /// <summary>C2WOfflineStart 의 결과(errorCode). 성공이면 클라이언트는 연결을 닫고 봇이 그 캐릭터로 들어온다</summary>
+    W2COfflineStart = 3003,
 
     // 예약(쓰지 않는 값, 재사용 금지): 1005, 1006, 3001
 }

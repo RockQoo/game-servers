@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "Server/Common/Gen/Bot.h"
 #include "Server/Common/Gen/Character.h"
 #include "Server/Common/Gen/ClientZone.h"
 #include "Server/Common/Gen/Ids.h"
@@ -41,7 +42,7 @@ namespace Common
     // 고스트 하나의 이번 틱 상태.
     struct GhostState
     {
-        static constexpr size_t kWireBytes = 28;   // 와이어 고정 크기(생성기 계산)
+        static constexpr size_t kWireBytes = 30;   // 와이어 고정 크기(생성기 계산)
 
         UnitAppearInfo unit{};
         // 존 이동 중이다(곧 옆 존의 진짜 유닛이 된다). 받는 존은 이 유닛이 다음 조각에서 빠져도 잠깐 남겨 둔다 --
@@ -142,13 +143,16 @@ namespace Common
         ECharacterClass characterClass{};
         // 레벨·경험치(DB players.level·exp, World LevelCache). 존이 levels.csv 의 그 줄로 최대 HP·피해 백분율을 정한다.
         LevelInfo level{};
+        // 서버 봇이 조종하는 접속인가(World 가 로그인 때 정한다: 오프라인 토큰 로그인 = Offline, BotServer 가 알린 개발 봇 계정 = Dev).
+        // 존은 None 이 아닌 사람의 상태 알림(C2ZBotState)만 받고 출현 정보에 싣는다. 존을 옮겨도 같이 간다.
+        EBotKind botKind{};
         std::vector<MailInfo> mails{};
         std::vector<CurrencyInfo> currencies{};
         std::vector<ItemInfo> items{};
         // 접속 후 이동 거절 누적 횟수(Dead 제외). 떠난 존이 Z2WZoneTransfer 로 올린 값을 World 가 들고 있다가 싣는다 -- 존을 옮겨도 이어서 센다.
         uint32_t moveRejects{};
 
-        SERIALIZE_FIELDS(head, gatewayLinkId, characterClass, level, mails, currencies, items, moveRejects)
+        SERIALIZE_FIELDS(head, gatewayLinkId, characterClass, level, botKind, mails, currencies, items, moveRejects)
     };
 
     // 존이 "이 플레이어가 내 사각형을 벗어났다"고 올린다. **앞 세 필드는 W2ZEnterZoneHead와 같지만
@@ -201,8 +205,8 @@ namespace Common
 
     // 한 틱 한 벌의 조각. 유닛이 많으면 여러 조각으로 나누고 마지막 조각에 last 를 세운다(받는 존은 그때 빠진 고스트를 지운다).
     // Z2W(존 → World)와 W2Z(World → 받을 존)가 같은 모양이다(FilterGhostSyncFor 가 고른다).
-    // 한 조각의 상한: 상태 28바이트 x 160 = 4.5KB, 통지 최대 62바이트(머리 21 + GhostNotifies 중 가장 긴 공격 통지 41) x 32 = 2.0KB,
-    // 타격 41바이트 x 24 = 1.0KB 로 한 조각이 7.5KB 남짓이고 프레임 본문 상한(1MB) 안이다(목록 상한은 본문 상한이 8KB 이던 때 정한 값 그대로, PacketFormatTest FullUnitAppearAndGhostSyncChunksFitInOneFrame,
+    // 한 조각의 상한: 상태 30바이트 x 160 = 4.7KB, 통지 최대 62바이트(머리 21 + GhostNotifies 중 가장 긴 공격 통지 41) x 32 = 2.0KB,
+    // 타격 41바이트 x 24 = 1.0KB 로 한 조각이 7.6KB 남짓이고 프레임 본문 상한(1MB) 안이다(목록 상한은 본문 상한이 8KB 이던 때 정한 값 그대로, PacketFormatTest FullUnitAppearAndGhostSyncChunksFitInOneFrame,
     // EveryGhostNoticeFitsTheChunkBudget). 통지 본문(bytes)은 길이가 정해지지 않아 생성기 예산 검사는 하지 않는다.
     template <PacketId TPacketId>
     struct GhostSyncPacket

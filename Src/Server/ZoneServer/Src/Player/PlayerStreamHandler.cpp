@@ -24,6 +24,7 @@ namespace
 void PlayerStreamHandler::Init()
 {
     Table().Register(&PlayerStreamHandler::HandleChat);
+    Table().Register(&PlayerStreamHandler::HandleBotState);
 
     // 콘텐츠·컴포넌트의 패킷은 각자 등록한다: 패킷을 늘릴 때 이 파일을 고치지 않게.
     MoveComponent::RegisterHandlers(Table());
@@ -56,4 +57,28 @@ void PlayerStreamHandler::HandleChat(const PlayerContext& context, Common::C2ZCh
 
     Common::AssertDirection<Common::Z2CChatNotify, Common::EPacketDirection::Z2C>();
     context.zone.Fanout(Common::Z2CChatNotify::kPacketId, Common::ToBytes(notify));
+}
+
+void PlayerStreamHandler::HandleBotState(const PlayerContext& context, const Common::C2ZBotState& packet)
+{
+    auto& player = context.player;
+    const auto kind = player.GetBotKind();
+    if (kind == Common::EBotKind::None || packet.state == Common::EBotState::None || packet.state > Common::EBotState::Moving)
+    {
+        LOG.Warning(ELogCategory::Zone, "봇이 아닌 접속의 봇 상태 알림 또는 모르는 상태, 버림")
+            .KV("PlayerId", player.GetPlayerId()).KV("BotKind", std::to_underlying(kind))
+            .KV("State", std::to_underlying(packet.state));
+        return;
+    }
+    if (player.GetBotState() == packet.state)
+    {
+        return;
+    }
+
+    player.SetBotState(packet.state);
+    context.zone.NotifyVisible(player.GetUnitId(), Common::Z2CBotStateNotify{
+        .unitId = player.GetUnitId(),
+        .botKind = kind,
+        .botState = packet.state,
+    });
 }

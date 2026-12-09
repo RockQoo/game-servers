@@ -283,7 +283,7 @@ if (const auto ghost = _ghosts.find(unit-&gt;GetUnitId()); ghost != _ghosts.end(
     <tr><td><code>Common::kGhostBand</code></td><td>50</td><td><code>ZoneLinkPackets.h</code></td><td>경계에서 얼마까지 복사하나. 시야 5x5 셀의 반지름(셀 25 × 2)</td></tr>
     <tr><td><code>kGhostLingerTicks</code></td><td>20 (1초)</td><td><code>Zone.h</code></td><td>존 이동으로 떠난 사람과, 존 이동 중 표시가 붙은 고스트를 남겨 두는 틱 수</td></tr>
     <tr><td><code>kGhostStaleTicks</code></td><td>40 (2초)</td><td><code>Zone.h</code></td><td>원래 존의 조각이 이만큼 안 오면(서버 연결이 끊겼거나 그 존이 고스트를 껐을 때) 그 존에서 온 고스트를 지운다</td></tr>
-    <tr><td>조각 상한 <code>MaxUnits</code>·<code>MaxEvents</code>·<code>MaxHits</code></td><td>160 · 32 · 24</td><td><code>Shared/Schema/world-zone.yml</code></td><td>조각 하나에 싣는 개수 상한. 상태 28B × 160 + 알림 최대 62B × 32 + 타격 41B × 24 = 조각 하나 약 7.5KB</td></tr>
+    <tr><td>조각 상한 <code>MaxUnits</code>·<code>MaxEvents</code>·<code>MaxHits</code></td><td>160 · 32 · 24</td><td><code>Shared/Schema/world-zone.yml</code></td><td>조각 하나에 싣는 개수 상한. 상태 30B × 160 + 알림 최대 62B × 32 + 타격 41B × 24 = 조각 하나 약 7.6KB</td></tr>
     <tr><td><code>Common::kGhostRangeSlack</code></td><td>3</td><td><code>Shared/Schema/combat.yml</code></td><td>고스트를 때릴 때 사거리를 이만큼 더 봐준다(경계 너머 전투)</td></tr>
     <tr><td><code>고스트 지연</code> 로그</td><td>10초마다</td><td>받는 존 LB</td><td>Count·AvgMs·P50Ms·P99Ms·MaxMs. 보낸 시각(<code>sentAtUs</code>)부터 받는 존 LB가 읽을 때까지</td></tr>
   </table>

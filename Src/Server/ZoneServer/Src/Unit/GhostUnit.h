@@ -15,6 +15,8 @@ public:
         , _hp(info.hp)
         , _maxHp(info.maxHp)
         , _level(info.level)
+        , _botKind(info.botKind)
+        , _botState(info.botState)
     {
     }
 
@@ -24,18 +26,21 @@ public:
 
     [[nodiscard]] int32_t GetHp() const noexcept { return _hp.load(std::memory_order_relaxed); }
 
-    void SetHp(const int32_t hp, const int32_t maxHp, const uint8_t level) noexcept
+    // 조각마다 원래 존의 값으로 덮는다(봇 상태는 통지를 놓친 뒤 나중에 보는 사람도 맞게).
+    void SetState(const Common::UnitAppearInfo& info) noexcept
     {
-        _hp.store(hp, std::memory_order_relaxed);
-        _maxHp.store(maxHp, std::memory_order_relaxed);
-        _level.store(level, std::memory_order_relaxed);
+        _hp.store(info.hp, std::memory_order_relaxed);
+        _maxHp.store(info.maxHp, std::memory_order_relaxed);
+        _level.store(info.level, std::memory_order_relaxed);
+        _botState.store(info.botState, std::memory_order_relaxed);
     }
 
     [[nodiscard]] Common::UnitAppearInfo Describe() const override
     {
         return Common::UnitAppearInfo{GetUnitId(), _kind, _variant, GetPosition(),
                                       _hp.load(std::memory_order_relaxed), _maxHp.load(std::memory_order_relaxed),
-                                      _level.load(std::memory_order_relaxed)};
+                                      _level.load(std::memory_order_relaxed), _botKind,
+                                      _botState.load(std::memory_order_relaxed)};
     }
 
 private:
@@ -44,4 +49,6 @@ private:
     std::atomic<int32_t> _hp;
     std::atomic<int32_t> _maxHp;
     std::atomic<uint8_t> _level;
+    const Common::EBotKind _botKind;
+    std::atomic<Common::EBotState> _botState;
 };

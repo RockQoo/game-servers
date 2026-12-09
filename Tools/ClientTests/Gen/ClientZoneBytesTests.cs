@@ -20,7 +20,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void UnitInfo() =>
-        PacketBytes.Check(new Packets.UnitInfo(-1000000007001L, UnitKind.Monster, (byte)4, new Packets.Position(4.0f, -5.25f), 600019, -700022, (byte)9), "A7D45A2B17FFFFFF0104000080400000A8C0D32709008A51F5FF09");
+        PacketBytes.Check(new Packets.UnitInfo(-1000000007001L, UnitKind.Monster, (byte)4, new Packets.Position(4.0f, -5.25f), 600019, -700022, (byte)9, BotKind.Dev, BotState.Dead), "A7D45A2B17FFFFFF0104000080400000A8C0D32709008A51F5FF090201");
 
     [TestMethod]
     public void C2ZEcho() =>
@@ -51,12 +51,20 @@ public sealed class ClientZoneBytesTests
         PacketBytes.Check(new Packets.C2ZAttack(-1000000007001L, (byte)3), "A7D45A2B17FFFFFF03");
 
     [TestMethod]
+    public void C2ZBotState() =>
+        PacketBytes.Check(new Packets.C2ZBotState(BotState.Resting), "02");
+
+    [TestMethod]
     public void C2ZPickup() =>
         PacketBytes.Check(new Packets.C2ZPickup(-1000000007001L), "A7D45A2B17FFFFFF");
 
     [TestMethod]
     public void Z2CEcho() =>
         PacketBytes.Check(new Packets.Z2CEcho(new byte[] { 1, 2, 3 }), "0300010203");
+
+    [TestMethod]
+    public void Z2CBotStateNotify() =>
+        PacketBytes.Check(new Packets.Z2CBotStateNotify(-1000000007001L, BotKind.Offline, BotState.Hunting), "A7D45A2B17FFFFFF0104");
 
     [TestMethod]
     public void Z2CEnterZoneNotify() =>
@@ -96,7 +104,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void Z2CUnitAppear() =>
-        PacketBytes.Check(new Packets.Z2CUnitAppear(new Packets.UnitInfo[] { new Packets.UnitInfo(-1000000007001L, UnitKind.Monster, (byte)4, new Packets.Position(4.0f, -5.25f), 600019, -700022, (byte)9), new Packets.UnitInfo(-9000000063001L, UnitKind.Monster, (byte)12, new Packets.Position(12.0f, -13.25f), 1400043, -1500046, (byte)17) }), "0200A7D45A2B17FFFFFF0104000080400000A8C0D32709008A51F5FF09E7793186D0F7FFFF010C00004041000054C1EB5C1500721CE9FF11");
+        PacketBytes.Check(new Packets.Z2CUnitAppear(new Packets.UnitInfo[] { new Packets.UnitInfo(-1000000007001L, UnitKind.Monster, (byte)4, new Packets.Position(4.0f, -5.25f), 600019, -700022, (byte)9, BotKind.Dev, BotState.Dead), new Packets.UnitInfo(-11000000077001L, UnitKind.Monster, (byte)14, new Packets.Position(14.5f, -15.75f), 1600049, -1700052, (byte)19, BotKind.Dev, BotState.Dead) }), "0200A7D45A2B17FFFFFF0104000080400000A8C0D32709008A51F5FF0902013723E7DCFEF5FFFF010E0000684100007CC1316A18002C0FE6FF130201");
 
     [TestMethod]
     public void Z2CUnitDisappear() =>

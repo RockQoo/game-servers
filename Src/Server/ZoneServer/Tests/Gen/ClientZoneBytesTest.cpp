@@ -25,8 +25,8 @@ namespace
 
     TEST(ClientZoneBytesTest, UnitAppearInfo)
     {
-        const auto sample = UnitAppearInfo{.unitId = UnitId{-1000000007001}, .kind = EUnitKind::Monster, .variant = 4, .position = Position{.x = 4.0f, .y = -5.25f}, .hp = 600019, .maxHp = -700022, .level = 9};
-        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF0104000080400000A8C0D32709008A51F5FF09");
+        const auto sample = UnitAppearInfo{.unitId = UnitId{-1000000007001}, .kind = EUnitKind::Monster, .variant = 4, .position = Position{.x = 4.0f, .y = -5.25f}, .hp = 600019, .maxHp = -700022, .level = 9, .botKind = EBotKind::Dev, .botState = EBotState::Dead};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF0104000080400000A8C0D32709008A51F5FF090201");
     }
 
     TEST(ClientZoneBytesTest, C2ZEcho)
@@ -71,6 +71,12 @@ namespace
         Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF03");
     }
 
+    TEST(ClientZoneBytesTest, C2ZBotState)
+    {
+        const auto sample = C2ZBotState{.state = EBotState::Resting};
+        Tests::CheckWireBytes(sample, "02");
+    }
+
     TEST(ClientZoneBytesTest, C2ZPickup)
     {
         const auto sample = C2ZPickup{.loot = UnitId{-1000000007001}};
@@ -81,6 +87,12 @@ namespace
     {
         const auto sample = Z2CEcho{.data = {std::byte{0x01}, std::byte{0x02}, std::byte{0x03}}};
         Tests::CheckWireBytes(sample, "0300010203");
+    }
+
+    TEST(ClientZoneBytesTest, Z2CBotStateNotify)
+    {
+        const auto sample = Z2CBotStateNotify{.unitId = UnitId{-1000000007001}, .botKind = EBotKind::Offline, .botState = EBotState::Hunting};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF0104");
     }
 
     TEST(ClientZoneBytesTest, Z2CEnterZoneNotify)
@@ -139,8 +151,8 @@ namespace
 
     TEST(ClientZoneBytesTest, Z2CUnitAppear)
     {
-        const auto sample = Z2CUnitAppear{.units = {UnitAppearInfo{.unitId = UnitId{-1000000007001}, .kind = EUnitKind::Monster, .variant = 4, .position = Position{.x = 4.0f, .y = -5.25f}, .hp = 600019, .maxHp = -700022, .level = 9}, UnitAppearInfo{.unitId = UnitId{-9000000063001}, .kind = EUnitKind::Monster, .variant = 12, .position = Position{.x = 12.0f, .y = -13.25f}, .hp = 1400043, .maxHp = -1500046, .level = 17}}};
-        Tests::CheckWireBytes(sample, "0200A7D45A2B17FFFFFF0104000080400000A8C0D32709008A51F5FF09E7793186D0F7FFFF010C00004041000054C1EB5C1500721CE9FF11");
+        const auto sample = Z2CUnitAppear{.units = {UnitAppearInfo{.unitId = UnitId{-1000000007001}, .kind = EUnitKind::Monster, .variant = 4, .position = Position{.x = 4.0f, .y = -5.25f}, .hp = 600019, .maxHp = -700022, .level = 9, .botKind = EBotKind::Dev, .botState = EBotState::Dead}, UnitAppearInfo{.unitId = UnitId{-11000000077001}, .kind = EUnitKind::Monster, .variant = 14, .position = Position{.x = 14.5f, .y = -15.75f}, .hp = 1600049, .maxHp = -1700052, .level = 19, .botKind = EBotKind::Dev, .botState = EBotState::Dead}}};
+        Tests::CheckWireBytes(sample, "0200A7D45A2B17FFFFFF0104000080400000A8C0D32709008A51F5FF0902013723E7DCFEF5FFFF010E0000684100007CC1316A18002C0FE6FF130201");
     }
 
     TEST(ClientZoneBytesTest, Z2CUnitDisappear)

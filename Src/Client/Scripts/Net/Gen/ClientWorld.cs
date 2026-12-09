@@ -5,6 +5,35 @@ namespace GameClient.Net;
 public static partial class Packets
 {
     /// <summary>
+    /// 오프라인 봇의 일회용 토큰(128비트 난수). World 가 오프라인 시작 때 만들어 BotServer 에만 주고, 봇이 로그인할 때 그대로 돌려준다.
+    /// 한 번 맞으면 지우고(1회용) world.cfg offline.ticket_ttl_ms 가 지나면 받지 않는다.
+    /// </summary>
+    public readonly partial record struct OfflineToken(ulong High, ulong Low) : IPacketData<OfflineToken>
+    {
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 16;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteUInt64(High);
+            writer.WriteUInt64(Low);
+        }
+
+        public static OfflineToken Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadUInt64();
+            var v1 = reader.ReadUInt64();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out OfflineToken value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
     /// 로그인 요청. **World 가 끝점인 유일한 대역(C2W)** 이라 존으로 넘어가지 않는다.
     /// 계정이 없으면 서버가 그 자리에서 만든다(Src/Server/Sql/players.sql 의 usp_players_upsert).
     ///
@@ -103,5 +132,100 @@ public static partial class Packets
         public byte[] ToBytes() => Packets.ToBytes(this);
 
         public static bool TryRead(ReadOnlySpan<byte> body, out C2WPing value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 오프라인 모드 시작. 존 안에 들어와 있는 사람만 보낼 수 있고, 결과는 W2COfflineStart 다.
+    /// 성공하면 클라이언트는 연결을 닫는다 -- 같은 계정 규칙이 남은 접속을 끊고 봇이 다시 시도해 들어온다(Docs/offline-mode.html).
+    /// 경로 개수(1~상한)·좌표(유한, 어느 존 안)와 기술 번호(0 아님)는 World 가 본다. 기술을 실제로 쓸 수 있는지는 존이 공격 때 본다(UnknownSkill).
+    /// </summary>
+    /// <param name="AttackSkill">봇이 쓸 기술(보통 그 직업의 기본 공격, classes.csv skills 첫 칸). 클라이언트가 이미 아는 값이라 실어 보낸다</param>
+    public readonly partial record struct C2WOfflineStart(Packets.Position[] Waypoints, byte AttackSkill) : IPacketData<C2WOfflineStart>
+    {
+        public const PacketId Id = PacketId.C2WOfflineStart;
+        /// <summary>경로 지점 상한. 봇은 이 순서대로 돌고 끝에서 처음으로 돌아간다</summary>
+        public const int MaxWaypoints = 32;
+
+        public int GetWireSize() => 1 + 2 + ((Waypoints?.Length ?? 0) * 8);
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteCount(Waypoints?.Length ?? 0);
+            foreach (var item in Waypoints ?? Array.Empty<Packets.Position>())
+            {
+                item.Write(ref writer);
+            }
+            writer.WriteByte(AttackSkill);
+        }
+
+        public static C2WOfflineStart Read(ref PacketReader reader)
+        {
+            var v0 = new Packets.Position[reader.ReadCount()];
+            for (var i = 0; i < v0.Length; i++)
+            {
+                v0[i] = Packets.Position.Read(ref reader);
+            }
+            var v1 = reader.ReadByte();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2WOfflineStart value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>C2WOfflineStart 의 결과. 성공(0)이 아니면 아무 일도 일어나지 않았다(접속은 그대로).</summary>
+    public readonly partial record struct W2COfflineStart(ErrorCode ErrorCode) : IPacketData<W2COfflineStart>
+    {
+        public const PacketId Id = PacketId.W2COfflineStart;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 4;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt32((int)ErrorCode);
+        }
+
+        public static W2COfflineStart Read(ref PacketReader reader)
+        {
+            var v0 = (ErrorCode)reader.ReadInt32();
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out W2COfflineStart value) => Packets.TryRead(body, out value);
+    }
+
+    /// <summary>
+    /// 오프라인 봇의 로그인(BotServer 가 Gateway 로 보낸다). playerId 는 누구의 토큰과 대조할지 고르는 데만 쓴다 -- 토큰 없이 playerId 만으로는
+    /// 절대 들어올 수 없다. 결과는 C2WLogin 과 같은 W2CLogin 이고, 같은 계정의 앞선 접속이 남아 있으면 306 이 와서 다시 보낸다.
+    /// </summary>
+    public readonly partial record struct C2WOfflineLogin(long PlayerId, Packets.OfflineToken Token) : IPacketData<C2WOfflineLogin>
+    {
+        public const PacketId Id = PacketId.C2WOfflineLogin;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 24;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteInt64(PlayerId);
+            Token.Write(ref writer);
+        }
+
+        public static C2WOfflineLogin Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadInt64();
+            var v1 = Packets.OfflineToken.Read(ref reader);
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2WOfflineLogin value) => Packets.TryRead(body, out value);
     }
 }

@@ -4,7 +4,9 @@
 
 #include <future>
 
+#include "Bot/BotRegistry.h"
 #include "Db/PasswordHash.h"
+#include "Handler/B2WHandler.h"
 #include "Handler/G2WHandler.h"
 #include "Handler/Z2WHandler.h"
 #include "Processor/BasicProcessor.h"
@@ -288,9 +290,10 @@ namespace WorldFlow
                 return std::chrono::steady_clock::time_point{std::chrono::milliseconds{_nowMs.load()}};
             });
 
-            auto login = std::make_unique<LoginProcessor>(_playerManager, *_keepAlive);
+            auto login = std::make_unique<LoginProcessor>(_playerManager, *_keepAlive, _botRegistry);
             auto& loginRef = *login;
-            auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity, *_keepAlive);
+            auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity, *_keepAlive,
+                                                          _botRegistry);
             auto fakeDb = std::make_unique<FakeDbProcessor>(static_cast<size_t>(kDbLaneCount));
             _fakeDb = fakeDb.get();
 
@@ -310,6 +313,7 @@ namespace WorldFlow
             _gateway = _tap.Make();
             _zone1 = _tap.Make();
             _zone2 = _tap.Make();
+            _botLink = _tap.Make();
             RegisterZone(_zone1, ZoneId{1}, 0.0f);
             RegisterZone(_zone2, ZoneId{2}, 100.0f);
             ASSERT_NO_FATAL_FAILURE(Pump());
@@ -410,6 +414,33 @@ namespace WorldFlow
         void ZoneLinkCloses(const Core::Session::SPtr& zone) { _zoneHandler.OnClosed(zone, std::error_code{}); }
 
         void GatewayLinkCloses() { _gatewayHandler.OnClosed(_gateway, std::error_code{}); }
+
+        // ── BotServer 링크 ───────────────────────────────────────────────────────
+        void BotLinkOpens() { _botHandler.OnSessionOpened(_botLink); }
+        void BotLinkCloses() { _botHandler.OnClosed(_botLink, std::error_code{}); }
+
+        template <typename TPacket>
+        void BotSends(const TPacket& packet)
+        {
+            const auto payload = Common::ToBytes(packet);
+            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()),
+                                            .id = std::to_underlying(TPacket::kPacketId)};
+            _botHandler.OnPacket(_botLink, header, payload);
+        }
+
+        [[nodiscard]] std::vector<Common::W2BOfflineStart> TakeBotStarts()
+        {
+            std::vector<Common::W2BOfflineStart> result;
+            for (const auto& frame : _tap.Take(_botLink))
+            {
+                Common::W2BOfflineStart start{};
+                if (frame.packetId == PacketId::W2BOfflineStart && Common::FromBytes(start, frame.payload))
+                {
+                    result.push_back(std::move(start));
+                }
+            }
+            return result;
+        }
 
         // ── Gateway 링크(Gateway -> World) ───────────────────────────────────────
         template <typename TPacket>
@@ -688,10 +719,15 @@ namespace WorldFlow
         std::unique_ptr<KeepAlivePolicy> _keepAlive;
         Z2WHandler _zoneHandler;
         G2WHandler _gatewayHandler;
+        B2WHandler _botHandler;
+
+        // 레인보다 오래 산다. 토큰 유효 시간은 제품 기본값(30초).
+        BotRegistry _botRegistry{std::chrono::milliseconds{30000}};
 
         Core::Session::SPtr _gateway;
         Core::Session::SPtr _zone1;
         Core::Session::SPtr _zone2;
+        Core::Session::SPtr _botLink;
 
     private:
         [[nodiscard]] static uint64_t TotalPushes()

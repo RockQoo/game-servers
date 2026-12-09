@@ -138,6 +138,9 @@ struct PlayerInfo
     // 적재가 인증 플래그보다 앞이라 맨몸이어도 된다(그 뒤로는 playerId 레인이 읽기만 한다).
     Common::ECharacterClass characterClass{Common::ECharacterClass::None};
 
+    // 서버 봇이 조종하는 접속인가. 직업처럼 인증 플래그 전(로그인 적재 콜백)에 정해 맨몸이고, 존 입장마다 실린다.
+    Common::EBotKind botKind{Common::EBotKind::None};
+
     // 접속 후 이동 거절 누적(존이 검사하고 존 이동 요청에 실어 올린다). 다음 존 입장에 실어 존을 옮겨도 이어서 센다. DB 에는 남기지 않는다.
     uint32_t moveRejects{};
 

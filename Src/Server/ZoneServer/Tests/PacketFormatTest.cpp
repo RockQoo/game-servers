@@ -22,8 +22,8 @@ namespace
 
     // 주석·상한(kMaxUnits 등)이 전제한 고정 크기. 깨지면 그 크기를 전제로 한 주석·상한을 같이 본다.
     static_assert(UnitMove::kWireBytes == 16, "Z2CMoveNotify 크기 주석(16바이트 x 256)");
-    static_assert(UnitAppearInfo::kWireBytes == 27, "Z2CUnitAppear 크기 주석(27바이트 x 256)");
-    static_assert(GhostState::kWireBytes == 28, "GhostSyncPacket 크기 주석(상태 28바이트)");
+    static_assert(UnitAppearInfo::kWireBytes == 29, "Z2CUnitAppear 크기 주석(29바이트 x 256)");
+    static_assert(GhostState::kWireBytes == 30, "GhostSyncPacket 크기 주석(상태 30바이트)");
     static_assert(Z2CAttackNotify::kWireBytes == 41, "GhostSyncPacket 크기 주석(가장 긴 고스트 통지 41)");
     static_assert(GhostHit::kWireBytes == 41, "GhostSyncPacket 크기 주석(타격 41바이트)");
     static_assert(Z2CSkillNotify::kWireBytes == 38);
@@ -82,21 +82,22 @@ namespace
         SERIALIZE_FIELDS(unitId, values)
     };
 
-    TEST(PacketFormatTest, UnitAppearIsCountThen27BytesPerUnit)
+    TEST(PacketFormatTest, UnitAppearIsCountThen29BytesPerUnit)
     {
         const Z2CUnitAppear packet{.units = {
             UnitAppearInfo{UnitId{7}, EUnitKind::Monster, uint8_t{2}, Position{1.5f, 2.5f}, 40, 60, uint8_t{0}},
             // 플레이어의 variant 는 직업, 맨 끝은 레벨(다른 클라이언트가 머리 위에 적는다).
-            UnitAppearInfo{UnitId{9}, EUnitKind::Player, std::to_underlying(ECharacterClass::Mage), Position{-3.0f, 4.0f}, 90, 90, uint8_t{6}},
+            UnitAppearInfo{UnitId{9}, EUnitKind::Player, std::to_underlying(ECharacterClass::Mage), Position{-3.0f, 4.0f}, 90, 90, uint8_t{6},
+                           EBotKind::Offline, EBotState::Hunting},
         }};
 
         const auto expected = Bytes(uint16_t{2},
-                                    int64_t{7}, uint8_t{1}, uint8_t{2}, 1.5f, 2.5f, int32_t{40}, int32_t{60}, uint8_t{0},
-                                    int64_t{9}, uint8_t{0}, uint8_t{2}, -3.0f, 4.0f, int32_t{90}, int32_t{90}, uint8_t{6});
+                                    int64_t{7}, uint8_t{1}, uint8_t{2}, 1.5f, 2.5f, int32_t{40}, int32_t{60}, uint8_t{0}, uint8_t{0}, uint8_t{0},
+                                    int64_t{9}, uint8_t{0}, uint8_t{2}, -3.0f, 4.0f, int32_t{90}, int32_t{90}, uint8_t{6}, uint8_t{1}, uint8_t{4});
         ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Monster), 1);
         ASSERT_EQ(static_cast<uint8_t>(EUnitKind::Player), 0);
         EXPECT_EQ(ToBytes(packet), expected);
-        EXPECT_EQ(expected.size(), 2u + 27u * 2u);
+        EXPECT_EQ(expected.size(), 2u + 29u * 2u);
 
         const auto parsed = RoundTrip(packet);
         ASSERT_EQ(parsed.units.size(), 2u);
@@ -112,8 +113,8 @@ namespace
     TEST(PacketFormatTest, FullUnitAppearAndGhostSyncChunksFitInOneFrame)
     {
         const UnitAppearInfo info{UnitId{1}, EUnitKind::Player, uint8_t{1}, Position{1.0f, 2.0f}, 100, 100, uint8_t{10}};
-        EXPECT_EQ(Bytes(info).size(), 27u) << "출현 정보 한 개";
-        EXPECT_EQ(Bytes(GhostState{info, true}).size(), 28u) << "고스트 상태 한 개 = 출현 정보 + handingOff";
+        EXPECT_EQ(Bytes(info).size(), 29u) << "출현 정보 한 개";
+        EXPECT_EQ(Bytes(GhostState{info, true}).size(), 30u) << "고스트 상태 한 개 = 출현 정보 + handingOff";
 
         const Z2CUnitAppear appear{.units = std::vector(Z2CUnitAppear::kMaxUnits, info)};
         EXPECT_LE(ToBytes(appear).size() + kRelayEnvelopeBytes, kMaxFrameBodyBytes);
@@ -149,7 +150,7 @@ namespace
             EXPECT_EQ(DirectionOf(TPacket::kPacketId), EPacketDirection::Z2C) << "클라이언트에게 가는 통지만 넘긴다";
             EXPECT_LE(ToBytes(TPacket{}).size(), 41u) << static_cast<uint16_t>(TPacket::kPacketId) << " 번 통지가 공격 통지(41)보다 길다";
         });
-        EXPECT_EQ(count, 4u) << "공격·부활·시전/투사체·레벨 업";
+        EXPECT_EQ(count, 5u) << "공격·부활·시전/투사체·레벨 업·봇 상태";
         EXPECT_EQ(MaxGhostNotifyBytes(), 41u) << "주석의 최대(공격 통지 41)와 같다";
         EXPECT_TRUE(GhostNotifies::Contains(PacketId::Z2CLevelUpNotify));
         EXPECT_FALSE(GhostNotifies::Contains(PacketId::Z2CUnitDisappear));
@@ -421,19 +422,20 @@ namespace
         EXPECT_GT(frameBytes(kMaxMailTasksPerUnitOfWork + 1), kMaxFrameBodyBytes);
     }
 
-    TEST(PacketFormatTest, EnterZoneIsHeadThenGatewayThenClassThenLevelThenMailsThenCurrenciesThenItemsThenMoveRejects)
+    TEST(PacketFormatTest, EnterZoneIsHeadThenGatewayThenClassThenLevelThenBotKindThenMailsThenCurrenciesThenItemsThenMoveRejects)
     {
         const W2ZEnterZone enter{
             .head = W2ZEnterZoneHead{.zoneId = ZoneId{2}, .x = 1.0f, .y = 2.0f},
             .gatewayLinkId = 77,
             .characterClass = ECharacterClass::Mage,
             .level = LevelInfo{.level = 5, .exp = 300},
+            .botKind = EBotKind::Offline,
             .mails = {MailInfo{MailId{11}, "제목", "본문", 1000, 2000}},
             .currencies = {CurrencyInfo{ECurrencyType::Gold, 500}},
             .items = {ItemInfo{ItemId{21}, EItemType::Fur, 7}},
             .moveRejects = 3,
         };
-        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f, uint64_t{77}, uint8_t{2}, uint8_t{5}, int32_t{300},
+        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f, uint64_t{77}, uint8_t{2}, uint8_t{5}, int32_t{300}, uint8_t{1},
                                         uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"),
                                         int64_t{1000}, int64_t{2000},
                                         uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500},
@@ -444,6 +446,7 @@ namespace
         EXPECT_EQ(parsed.head.zoneId, ZoneId{2});
         EXPECT_EQ(parsed.gatewayLinkId, 77u);
         EXPECT_EQ(parsed.characterClass, ECharacterClass::Mage);
+        EXPECT_EQ(parsed.botKind, EBotKind::Offline);
         EXPECT_EQ(parsed.level, (LevelInfo{.level = 5, .exp = 300}));
         ASSERT_EQ(parsed.mails.size(), 1u);
         EXPECT_EQ(parsed.mails[0].body, "본문");

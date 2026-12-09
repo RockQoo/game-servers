@@ -11,6 +11,10 @@ namespace ClientTests;
 public sealed class ClientWorldBytesTests
 {
     [TestMethod]
+    public void OfflineToken() =>
+        PacketBytes.Check(new Packets.OfflineToken(10000000020UL, 20000000039UL), "14E40B540200000027C817A804000000");
+
+    [TestMethod]
     public void C2WLogin() =>
         PacketBytes.Check(new Packets.C2WLogin("가1", "가2", CharacterClass.Mage), "0400EAB080310400EAB0803202");
 
@@ -21,4 +25,16 @@ public sealed class ClientWorldBytesTests
     [TestMethod]
     public void C2WPing() =>
         PacketBytes.Check(new Packets.C2WPing(), "");
+
+    [TestMethod]
+    public void C2WOfflineStart() =>
+        PacketBytes.Check(new Packets.C2WOfflineStart(new Packets.Position[] { new Packets.Position(-1.25f, 2.5f), new Packets.Position(-3.75f, 4.0f) }, (byte)6), "02000000A0BF00002040000070C00000804006");
+
+    [TestMethod]
+    public void W2COfflineStart() =>
+        PacketBytes.Check(new Packets.W2COfflineStart(ErrorCode.RequestAborted), "02000000");
+
+    [TestMethod]
+    public void C2WOfflineLogin() =>
+        PacketBytes.Check(new Packets.C2WOfflineLogin(-1000000007001L, new Packets.OfflineToken(20000000039UL, 30000000058UL)), "A7D45A2B17FFFFFF27C817A8040000003AAC23FC06000000");
 }

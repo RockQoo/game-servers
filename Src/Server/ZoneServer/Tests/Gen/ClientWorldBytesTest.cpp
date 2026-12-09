@@ -11,6 +11,12 @@ namespace
 {
     using namespace Common;
 
+    TEST(ClientWorldBytesTest, OfflineToken)
+    {
+        const auto sample = OfflineToken{.high = 10000000020ULL, .low = 20000000039ULL};
+        Tests::CheckWireBytes(sample, "14E40B540200000027C817A804000000");
+    }
+
     TEST(ClientWorldBytesTest, C2WLogin)
     {
         const auto sample = C2WLogin{.playerName = "가1", .password = "가2", .characterClass = ECharacterClass::Mage};
@@ -27,5 +33,23 @@ namespace
     {
         const auto sample = C2WPing{};
         Tests::CheckWireBytes(sample, "");
+    }
+
+    TEST(ClientWorldBytesTest, C2WOfflineStart)
+    {
+        const auto sample = C2WOfflineStart{.waypoints = {Position{.x = -1.25f, .y = 2.5f}, Position{.x = -3.75f, .y = 4.0f}}, .attackSkill = SkillId{6}};
+        Tests::CheckWireBytes(sample, "02000000A0BF00002040000070C00000804006");
+    }
+
+    TEST(ClientWorldBytesTest, W2COfflineStart)
+    {
+        const auto sample = W2COfflineStart{.errorCode = EErrorCode::RequestAborted};
+        Tests::CheckWireBytes(sample, "02000000");
+    }
+
+    TEST(ClientWorldBytesTest, C2WOfflineLogin)
+    {
+        const auto sample = C2WOfflineLogin{.playerId = -1000000007001, .token = OfflineToken{.high = 20000000039ULL, .low = 30000000058ULL}};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF27C817A8040000003AAC23FC06000000");
     }
 }

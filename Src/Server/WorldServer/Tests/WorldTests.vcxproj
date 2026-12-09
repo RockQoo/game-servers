@@ -57,11 +57,14 @@
     <ClCompile Include="WorldConfigTest.cpp" />
     <ClCompile Include="WorldKeepAliveTest.cpp" />
     <ClCompile Include="PlayerManagerTest.cpp" />
+    <ClCompile Include="WorldOfflineTest.cpp" />
     <ClInclude Include="WorldFlowHarness.h" />
     <ClInclude Include="$(SrcRoot)Server\Tests\SessionTap.h" />
     <ClCompile Include="$(ServerSrcDir)World\PlayerManager.cpp" />
     <ClCompile Include="$(ServerSrcDir)World\PlayerInfo.cpp" />
     <ClCompile Include="$(ServerSrcDir)Handler\G2WHandler.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Handler\B2WHandler.cpp" />
+    <ClCompile Include="$(ServerSrcDir)Bot\BotRegistry.cpp" />
     <ClCompile Include="$(ServerSrcDir)Handler\Z2WHandler.cpp" />
     <ClCompile Include="$(ServerSrcDir)Processor\ProcessorIds.cpp" />
     <ClCompile Include="$(ServerSrcDir)Processor\DbProcessor.cpp" />

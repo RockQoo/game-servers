@@ -33,10 +33,16 @@ namespace
     [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CRespawnNotify& packet) noexcept { return packet.unitId; }
     [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CSkillNotify& packet) noexcept { return packet.caster; }
     [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CLevelUpNotify& packet) noexcept { return packet.unitId; }
+    [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CBotStateNotify& packet) noexcept { return packet.unitId; }
     [[nodiscard]] bool HasKnownValues(const Common::Z2CAttackNotify& /*packet*/) noexcept { return true; }   // 열거 필드 없음
     [[nodiscard]] bool HasKnownValues(const Common::Z2CRespawnNotify& /*packet*/) noexcept { return true; }  // 열거 필드 없음
     [[nodiscard]] bool HasKnownValues(const Common::Z2CSkillNotify& packet) noexcept { return IsKnownSkillPhase(packet.phase); }
     [[nodiscard]] bool HasKnownValues(const Common::Z2CLevelUpNotify& /*packet*/) noexcept { return true; }  // 열거 필드 없음
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CBotStateNotify& packet) noexcept
+    {
+        return packet.botKind != Common::EBotKind::None && packet.botKind <= Common::EBotKind::Dev
+            && packet.botState <= Common::EBotState::Moving;
+    }
 
     struct GhostNotifyView
     {
@@ -378,7 +384,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     entry.source = sync.zoneId;
                     entry.lingerTicks = 0;
                     entry.handingOff = state.handingOff;
-                    entry.unit->SetHp(state.unit.hp, state.unit.maxHp, state.unit.level);
+                    entry.unit->SetState(state.unit);
 
                     entry.unit->Get<MoveComponent>().WLock()->TeleportIfChanged(state.unit.position.x, state.unit.position.y);
                     continue;

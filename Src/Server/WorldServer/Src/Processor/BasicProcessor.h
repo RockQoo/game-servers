@@ -12,6 +12,7 @@
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Processor/DbProcessor.h"
 #include "Processor/WorldMsg.h"
+#include "Bot/BotRegistry.h"
 #include "World/KeepAlive.h"
 #include "World/PlayerManager.h"
 #include "World/ZoneRegistry.h"
@@ -26,7 +27,8 @@ class BasicProcessor final : public Core::MessageProcessor
 {
 public:
     BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,
-                   LoginProcessor& loginProcessor, const int32_t channelCapacity, const KeepAlivePolicy& keepAlive);
+                   LoginProcessor& loginProcessor, const int32_t channelCapacity, const KeepAlivePolicy& keepAlive,
+                   BotRegistry& botRegistry);
 
     [[nodiscard]] std::string_view Name() const override { return "Basic"; }
     void RegistHandler() override;
@@ -42,6 +44,16 @@ private:
     void OnZoneLinkClosed(const Core::OwnerId& owner);
 
     void OnGatewayLinkClosed(const Core::OwnerId& owner);
+
+    // ── BotServer 링크(owner = 링크 세션 id) ──
+    void OnBotLinkOpened(const Core::OwnerId& owner, const RecvStreamBody& body);
+    void OnRecvBotStream(const Core::OwnerId& owner, const RecvStreamBody& body);
+    void OnBotLinkClosed(const Core::OwnerId& owner);
+
+    // 그 사람 레인(playerId)에서. 검사를 통과하면 토큰을 만들어 BotServer 에 넘기고 결과를 돌려준다(자세히: Docs/offline-mode.html).
+    void HandleOfflineStart(const Core::Session::SPtr& gatewaySession, const Core::SessionId clientSessionId,
+                            const std::span<const byte> data);
+    [[nodiscard]] Common::EErrorCode CheckOfflineStart(const PlayerInfo* client, const Common::C2WOfflineStart& packet) const;
 
     // owner = playerId(그 사람의 게임 패킷과 같은 레인). 적재와 인증은 이미 끝났다.
     void OnLoginSuccess(const Core::OwnerId& owner, const LoginSuccessBody& body);
@@ -143,6 +155,7 @@ private:
     const KeepAlivePolicy& _keepAlive;
 
     LoginProcessor& _loginProcessor;
+    BotRegistry& _botRegistry;
 
     Core::PacketDispatcher<PacketId, Core::Session::SPtr> _zoneDispatcher;
 

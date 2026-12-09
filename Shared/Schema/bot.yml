@@ -1,0 +1,49 @@
+# 서버 봇(BotServer)의 종류와 머리 위 상태. 서버·클라이언트 공용, 원본.
+# 여기를 고치고 Scripts/codegen.ps1 을 돌리면 Src/Server/Common/Gen/Bot.h 와 Src/Client/Scripts/Net/Gen/Bot.cs 가 다시 만들어진다.
+# 생성 파일(Gen/)은 손으로 고치지 않는다. 읽는 코드와 검사는 Tools/CodeGen.
+# 열거형 형식은 Shared/Schema/packet.yml 머리말, 상수 형식은 Shared/Schema/limit.yml 머리말. 설명은 Docs/offline-mode.html.
+
+enums:
+  - name: EBotKind
+    cs: BotKind
+    type: uint8
+    doc: |
+      그 접속을 누가 조종하나. World 가 로그인 때 정하고(클라이언트가 스스로 정할 수 없다) W2ZEnterZone 으로 존에 넘긴다.
+      존은 None 이 아닌 접속의 상태 알림(C2ZBotState)만 받는다.
+    values:
+      - name: None
+        value: 0
+        doc: 사람이 조종한다
+      - name: Offline
+        value: 1
+        doc: 오프라인 모드. 유저가 접속을 끊은 뒤 BotServer 가 일회용 토큰으로 들어와 대신 조종한다(머리 위 "[오프라인]")
+      - name: Dev
+        value: 2
+        doc: 개발 봇. BotServer 설정(bot.cfg dev_bots.*)의 계정으로 일반 로그인한 봇(머리 위 "[봇]")
+
+  - name: EBotState
+    cs: BotState
+    type: uint8
+    doc: |
+      봇이 지금 하는 일 = 봇 행동 트리(BotServer BotBrain)의 맨 위 가지 하나. 값 순서가 트리의 우선순위다(작은 값을 먼저 검사한다) --
+      클라이언트 봇 패널이 이 순서대로 세로 목록을 그리고 지금 가지에 불을 켠다. 가지를 늘리거나 순서를 바꾸면 트리와 같이 고친다.
+      머리 위 이름표 옆에도 보인다. 봇이 바뀔 때만 알린다(C2ZBotState).
+    values:
+      - name: None
+        value: 0
+        doc: 봇이 아니거나 아직 알리지 않았다
+      - name: Dead
+        value: 1
+        doc: 쓰러졌다. 서버의 자동 부활을 기다린다
+      - name: Resting
+        value: 2
+        doc: HP 가 낮아 멈춰 쉬는 중
+      - name: Looting
+        value: 3
+        doc: 가까운 룻을 주우러 가는 중
+      - name: Hunting
+        value: 4
+        doc: 가까운 몬스터와 싸우는 중
+      - name: Moving
+        value: 5
+        doc: 경로 다음 지점으로 이동 중

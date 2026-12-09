@@ -69,6 +69,8 @@ namespace Common
         LoginPreviousSessionClosing = 306,
         // 그 이름이 없어 새로 만든다 -- 직업을 골라 같은 요청을 직업과 함께 다시 보낸다
         LoginClassRequired = 307,
+        // 오프라인 봇 로그인의 토큰이 없거나 틀렸거나 이미 썼거나 시간이 지났다(C2WOfflineLogin)
+        LoginOfflineTokenInvalid = 308,
 
         // ---- Item (400 ~ 499) ----
         // 새 묶음을 만들 칸이 없다(Common::kMaxBagSlots)
@@ -95,6 +97,18 @@ namespace Common
         // ---- Level (600 ~ 699) ----
         // 경험치 증가량이 음수(LevelModel::AddExp -- 경험치를 깎는 길은 없다)
         InvalidExpAmount = 600,
+
+        // ---- Offline (700 ~ 799) ----
+        // 존 안에 들어와 있지 않다(로그인 전·퇴장 중·끊기 요청 뒤)
+        OfflineNotInZone = 700,
+        // BotServer 가 World 에 붙어 있지 않다
+        OfflineBotServerDown = 701,
+        // 경로 지점이 없거나 상한보다 많거나 좌표가 유한하지 않거나 어느 존에도 없다
+        OfflineInvalidPath = 702,
+        // 기술 번호가 0 이다
+        OfflineInvalidSkill = 703,
+        // 이 접속이 이미 서버 봇이다(봇이 다시 오프라인을 걸 수 없다)
+        OfflineAlreadyBot = 704,
 
         // 예약(쓰지 않는 값, 재사용 금지): 102
     };

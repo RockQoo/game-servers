@@ -20,4 +20,7 @@ public:
 private:
     // 상태를 바꾸지 않고 브로드캐스트뿐인 것만 여기 둔다. 작업 단위를 여는 콘텐츠·컴포넌트의 패킷은 각자 파일에서 받는다.
     static void HandleChat(const PlayerContext& context, Common::C2ZChat&& packet);
+
+    // 봇(World 가 W2ZEnterZone::botKind 로 표시한 접속)의 상태 알림만 받는다. 사람이 보낸 것은 버리고 Warning(자세히: Docs/offline-mode.html).
+    static void HandleBotState(const PlayerContext& context, const Common::C2ZBotState& packet);
 };

@@ -27,6 +27,14 @@ void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const b
     PlayerStreamHandler::Dispatch(PlayerContext{*this, zone, packetId, payload, receivedAt}, packetId, payload);
 }
 
+Common::UnitAppearInfo Player::Describe() const
+{
+    auto info = Unit::Describe();
+    info.botKind = _botKind;
+    info.botState = GetBotState();
+    return info;
+}
+
 void Player::Tick(const UnitTickContext& context)
 {
     Unit::Tick(context);

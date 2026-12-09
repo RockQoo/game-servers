@@ -1,0 +1,94 @@
+#include "pch.h"
+#include "Bot/BotRegistry.h"
+
+void BotRegistry::SetLink(const Core::Session::SPtr& link)
+{
+    const std::lock_guard lock(_mutex);
+    _link = link;
+    _tickets.clear();
+    _devBotNames.clear();
+}
+
+size_t BotRegistry::ClearLink(const Core::SessionId linkId)
+{
+    const std::lock_guard lock(_mutex);
+    if (!_link || _link->Id() != linkId)
+    {
+        return 0;
+    }
+    const auto dropped = _tickets.size();
+    _link.reset();
+    _tickets.clear();
+    _devBotNames.clear();
+    return dropped;
+}
+
+Core::Session::SPtr BotRegistry::GetLink() const
+{
+    const std::lock_guard lock(_mutex);
+    return _link;
+}
+
+Common::OfflineToken BotRegistry::IssueTicket(const Common::PlayerId playerId, const std::string& playerName,
+                                              const Clock::time_point now)
+{
+    const std::lock_guard lock(_mutex);
+    // 쓰지 않고 지난 것은 여기서 걸러 표가 끝없이 자라지 않게 한다.
+    std::erase_if(_tickets, [now](const auto& entry) { return entry.second.expiresAt <= now; });
+    const Common::OfflineToken token{.high = _random(), .low = _random()};
+    _tickets[playerId.Value()] = Ticket{.token = token, .expiresAt = now + _ticketTtl, .playerName = playerName};
+    return token;
+}
+
+bool BotRegistry::Matches(const Ticket& ticket, const Common::OfflineToken& token, const Clock::time_point now) const noexcept
+{
+    // 128비트를 한 번에 비교한다(앞 절반만 맞아도 일찍 빠지는 비교로 자리를 하나씩 맞혀 가지 못하게).
+    const auto diff = (ticket.token.high ^ token.high) | (ticket.token.low ^ token.low);
+    return diff == 0 && now < ticket.expiresAt;
+}
+
+std::optional<std::string> BotRegistry::PeekTicket(const Common::PlayerId playerId, const Common::OfflineToken& token,
+                                                   const Clock::time_point now) const
+{
+    const std::lock_guard lock(_mutex);
+    const auto found = _tickets.find(playerId.Value());
+    if (found == _tickets.end() || !Matches(found->second, token, now))
+    {
+        return std::nullopt;
+    }
+    return found->second.playerName;
+}
+
+bool BotRegistry::TryConsumeTicket(const Common::PlayerId playerId, const Common::OfflineToken& token,
+                                   const Clock::time_point now)
+{
+    const std::lock_guard lock(_mutex);
+    const auto found = _tickets.find(playerId.Value());
+    if (found == _tickets.end() || !Matches(found->second, token, now))
+    {
+        return false;
+    }
+    _tickets.erase(found);
+    return true;
+}
+
+void BotRegistry::AddDevBotName(const Core::SessionId linkId, const std::string& playerName)
+{
+    const std::lock_guard lock(_mutex);
+    if (_link && _link->Id() == linkId)
+    {
+        _devBotNames.insert(playerName);
+    }
+}
+
+bool BotRegistry::IsDevBotName(const std::string& playerName) const
+{
+    const std::lock_guard lock(_mutex);
+    return _devBotNames.contains(playerName);
+}
+
+size_t BotRegistry::TicketCount() const
+{
+    const std::lock_guard lock(_mutex);
+    return _tickets.size();
+}

@@ -37,6 +37,8 @@ namespace Common
         C2ZAttack = 7,
         // 룻 unitId. 거리·먼저 주운 사람은 서버가 판정하고 결과는 Z2CTaskResult(재화·아이템 태스크)
         C2ZPickup = 8,
+        // 봇이 지금 하는 일(EBotState). World 가 봇으로 표시한 접속(EBotKind)만 존이 받는다
+        C2ZBotState = 9,
 
         // ---- Z2C (1000 ~ 1999) ----
         // Zone -> 클라이언트
@@ -51,7 +53,7 @@ namespace Common
         // errorCode(4) + requestPacketId(2) + UnitOfWork 태스크 스트림. 성공하면 클라이언트가 그 태스크를 자기 메모리에 그대로
         // 적용해 서버와 동기화하고, 실패하면 스트림 없이 에러만 온다. requestPacketId=0 은 요청 없이 서버가 만든 변경(메일 만료 등)
         Z2CTaskResult = 1007,
-        // 시야에 들어온 유닛 목록(id, 종류, 모양, 좌표, HP, 최대 HP, 레벨 -- 유닛마다 27바이트). 입장 직후엔 둘레 전원
+        // 시야에 들어온 유닛 목록(id, 종류, 모양, 좌표, HP, 최대 HP, 레벨, 봇 종류·상태 -- 유닛마다 29바이트). 입장 직후엔 둘레 전원
         Z2CUnitAppear = 1008,
         // 시야에서 빠진 유닛 id 목록
         Z2CUnitDisappear = 1009,
@@ -69,6 +71,8 @@ namespace Common
         Z2CLevelUpNotify = 1015,
         // 이동이 거절됐다(서버 좌표 + 이유). 거절된 사람에게만. 받으면 내 캐릭터를 그 자리로 바로 옮긴다
         Z2CMoveCorrect = 1016,
+        // 봇의 상태가 바뀌었다(unitId, 봇 종류, 상태). 그 봇 둘레 Near + Far + 경계 너머 고스트 둘레. 머리 위 "[오프라인] 사냥 중"
+        Z2CBotStateNotify = 1017,
 
         // ---- C2W (2000 ~ 2999) ----
         // 클라이언트 -> World. **이 대역만 World 가 끝점이다.** Gateway 는 여전히 내용을 모르는 릴레이지만, World 는
@@ -79,12 +83,18 @@ namespace Common
         // 접속 뒤(로그인 전 포함, 로그인 DB 왕복 중 제외) world.cfg keepalive.timeout_ms 동안 클라이언트 패킷이 하나도 없으면
         // Gateway 에 끊기를 지시한다
         C2WPing = 2002,
+        // 오프라인 모드 시작 요청(경로 지점 목록 + 쓸 기술). 존 안의 사람만. 결과는 W2COfflineStart
+        C2WOfflineStart = 2003,
+        // 오프라인 봇의 로그인(playerId + 일회용 토큰). BotServer 의 봇만 보낸다 -- 토큰이 없으면 들어올 수 없다
+        C2WOfflineLogin = 2004,
 
         // ---- W2C (3000 ~ 3999) ----
         // World -> 클라이언트
         // C2WLogin 의 결과. errorCode(4) + playerId(8) + playerName(길이 접두) + 직업(1) + LevelInfo(레벨 1 + 경험치 4).
         // 실패면 playerId=0 + 빈 이름 + 직업 None + 레벨 1·경험치 0. 성공이면 곧이어 존 입장이 진행된다
         W2CLogin = 3002,
+        // C2WOfflineStart 의 결과(errorCode). 성공이면 클라이언트는 연결을 닫고 봇이 그 캐릭터로 들어온다
+        W2COfflineStart = 3003,
 
         // ---- G2W (4000 ~ 4999) ----
         // Gateway -> World
@@ -136,6 +146,16 @@ namespace Common
         Z2WGhostSync = 7008,
         // Gateway 하나에 갈 클라이언트행 원본 패킷 묶음(BROADCAST 레인이 비울 때마다). World 는 풀지 않고 그 Gateway 로 넘긴다(RelayEnvelope.h)
         Z2WClientBundle = 7009,
+
+        // ---- W2B (8000 ~ 8999) ----
+        // World -> BotServer(봇 제어 링크, world.cfg ports.bot)
+        // 이 캐릭터의 오프라인 봇을 띄워라(playerId, 이름, 직업, 일회용 토큰, 기술, 경로)
+        W2BOfflineStart = 8001,
+
+        // ---- B2W (9000 ~ 9999) ----
+        // BotServer -> World
+        // 이 계정 이름은 개발 봇이다. World 는 그 이름의 로그인을 개발 봇(EBotKind::Dev)으로 표시한다. 링크가 끊기면 잊는다
+        B2WDevBotRegister = 9001,
 
         // 예약(쓰지 않는 값, 재사용 금지): 1005, 1006, 3001, 4003, 7006
     };

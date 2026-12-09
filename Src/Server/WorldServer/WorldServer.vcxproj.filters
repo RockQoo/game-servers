@@ -76,6 +76,12 @@
     <ClInclude Include="Src\Db\PasswordHash.h">
       <Filter>Db</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Handler\B2WHandler.h">
+      <Filter>Handler</Filter>
+    </ClInclude>
+    <ClInclude Include="Src\Bot\BotRegistry.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Handler\G2WHandler.h">
       <Filter>Handler</Filter>
     </ClInclude>
@@ -122,6 +128,12 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="Src\World\EnterZoneFrame.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Handler\B2WHandler.cpp">
+      <Filter>Handler</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Bot\BotRegistry.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="Src\Handler\G2WHandler.cpp">

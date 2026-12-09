@@ -1954,3 +1954,89 @@ namespace
         EXPECT_TRUE(sawHit);
     }
 }
+
+// ── 봇 상태(오프라인 모드·개발 봇, Docs/offline-mode.html) ──────────────────────
+namespace
+{
+    class ZoneFlowBotStateTest : public ZoneFlowTest
+    {
+    protected:
+        void EnterAs(const int64_t playerId, const float x, const float y, const Common::EBotKind kind)
+        {
+            const Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = x, .y = y},
+                                             .characterClass = Common::ECharacterClass::Knight,
+                                             .botKind = kind};
+            ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, enter));
+        }
+
+        [[nodiscard]] std::vector<Common::Z2CBotStateNotify> StateNotifiesFor(const int64_t viewer) const
+        {
+            return EventsFor(viewer, PacketId::Z2CBotStateNotify)
+                | std::views::transform([](const auto& event) { return event.template As<Common::Z2CBotStateNotify>(); })
+                | std::ranges::to<std::vector>();
+        }
+
+        [[nodiscard]] std::optional<Common::UnitAppearInfo> AppearOf(const int64_t viewer, const int64_t unit) const
+        {
+            for (const auto& event : EventsFor(viewer, PacketId::Z2CUnitAppear))
+            {
+                for (const auto& info : event.template As<Common::Z2CUnitAppear>().units)
+                {
+                    if (info.unitId == UnitId{unit})
+                    {
+                        return info;
+                    }
+                }
+            }
+            return std::nullopt;
+        }
+    };
+
+    TEST_F(ZoneFlowBotStateTest, StateFromAPlayerWhoIsNotABotIsDropped)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAs(1, 120.0f, 50.0f, Common::EBotKind::None));
+        ASSERT_NO_FATAL_FAILURE(EnterAs(2, 122.0f, 50.0f, Common::EBotKind::None));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZBotState{.state = Common::EBotState::Hunting}));
+        EXPECT_TRUE(StateNotifiesFor(2).empty()) << "사람이 스스로 봇이라 주장해 머리 위 표시를 바꾸지 못한다";
+        EXPECT_EQ(Find(1)->GetBotState(), Common::EBotState::None);
+    }
+
+    TEST_F(ZoneFlowBotStateTest, BotStateGoesToEveryoneWhoSeesTheBotOnlyWhenItChanges)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAs(1, 120.0f, 50.0f, Common::EBotKind::Offline));
+        ASSERT_NO_FATAL_FAILURE(EnterAs(2, 122.0f, 50.0f, Common::EBotKind::None));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZBotState{.state = Common::EBotState::Hunting}));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZBotState{.state = Common::EBotState::Hunting}));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZBotState{.state = static_cast<Common::EBotState>(200)}));
+        const auto seen = StateNotifiesFor(2);
+        ASSERT_EQ(seen.size(), 1u) << "같은 상태 다시·모르는 값은 알리지 않는다";
+        EXPECT_EQ(seen[0].unitId, UnitId{1});
+        EXPECT_EQ(seen[0].botKind, Common::EBotKind::Offline);
+        EXPECT_EQ(seen[0].botState, Common::EBotState::Hunting);
+        EXPECT_EQ(StateNotifiesFor(1).size(), 1u) << "봇 자신도 받는다(둘레에 자기 포함)";
+    }
+
+    TEST_F(ZoneFlowBotStateTest, SomeoneWhoArrivesLaterSeesTheStateInTheAppearInfo)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAs(1, 120.0f, 50.0f, Common::EBotKind::Dev));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZBotState{.state = Common::EBotState::Resting}));
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(EnterAs(2, 122.0f, 50.0f, Common::EBotKind::None));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        const auto info = AppearOf(2, 1);
+        ASSERT_TRUE(info.has_value());
+        EXPECT_EQ(info->botKind, Common::EBotKind::Dev);
+        EXPECT_EQ(info->botState, Common::EBotState::Resting);
+        const auto human = AppearOf(1, 2);
+        ASSERT_TRUE(human.has_value());
+        EXPECT_EQ(human->botKind, Common::EBotKind::None);
+    }
+}

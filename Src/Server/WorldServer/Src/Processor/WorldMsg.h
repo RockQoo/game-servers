@@ -34,6 +34,12 @@ enum class EWorldMsg : uint32_t
     // owner = 그 Gateway 세션 id: 링크 수신과 같은 레인이라 끊기기 전에 받은 패킷이 다 넘어간 뒤에 처리된다.
     OnGatewayLinkClosed,
 
+    // ── BotServer 링크 ────────────────────────────────────────────────────────
+    // owner = 그 링크 세션 id(열림·수신·닫힘이 같은 레인이라 순서대로).
+    OnBotLinkOpened,
+    OnRecvBotStream,
+    OnBotLinkClosed,
+
     // ── DB 레인 ───────────────────────────────────────────────────────────────
     // owner = playerId 가 원칙(DbProcessor::Execute).
     DbExecute,

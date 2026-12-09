@@ -75,7 +75,7 @@ namespace Common
         }
     };
 
-    using GhostNotifies = GhostNotifyList<Z2CAttackNotify, Z2CRespawnNotify, Z2CSkillNotify, Z2CLevelUpNotify>;
+    using GhostNotifies = GhostNotifyList<Z2CAttackNotify, Z2CRespawnNotify, Z2CSkillNotify, Z2CLevelUpNotify, Z2CBotStateNotify>;
 
     // 고를 것이 없어도 조각은 보낸다: 받는 존은 빈 조각을 보고서야 띠를 떠난 고스트를 지운다.
     // 타격은 위치가 아니라 존 번호로 고른다 -- 위치로 고르면 띠가 겹치는 이웃 여럿에 같은 타격이 간다.

@@ -20,6 +20,7 @@ WorldApp::WorldApp(WorldConfig config)
     , _network(_config.ioThreadCount)
     , _keepAlive(_config.keepAlive)
     , _dbPool(_config.dbConnectionString)
+    , _botRegistry(_config.offlineTicketTtl)
 {
 }
 
@@ -43,12 +44,13 @@ void WorldApp::InitProducers()
     auto* const basicProducer = producerHolder.GetProducer(Core::EProducerType::Basic);
 
     // BasicProcessor 가 LoginProcessor 를 직접 참조한다: 같은 레인·같은 주인의 한 흐름이라 메시지로 돌리면 홉과 복사만 는다.
-    auto loginOwned = std::make_unique<LoginProcessor>(_playerManager, _keepAlive, _config.login);
+    auto loginOwned = std::make_unique<LoginProcessor>(_playerManager, _keepAlive, _botRegistry, _config.login);
     LoginProcessor& login = *loginOwned;
     ids.login = basicProducer->AddProcessor(std::move(loginOwned));
 
     ids.main = basicProducer->AddProcessor(
-        std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, login, _config.channelCapacity, _keepAlive));
+        std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, login, _config.channelCapacity, _keepAlive,
+                                         _botRegistry));
 
     auto* const dbProducer = producerHolder.GetProducer(Core::EProducerType::Db);
     ids.db = dbProducer->AddProcessor(std::make_unique<DbProcessor>(_dbPool, _config.dbMaxAttempts));
@@ -74,6 +76,7 @@ void WorldApp::Run()
     const Core::TcpKeepAlive linkKeepAlive{};
     _network.AddListener(_config.bindAddress, _config.gatewayPort, _gatewayLinkHandler, linkLimits, linkKeepAlive);
     _network.AddListener(_config.bindAddress, _config.zonePort, _zoneLinkHandler, linkLimits, linkKeepAlive);
+    _network.AddListener(_config.bindAddress, _config.botPort, _botLinkHandler, linkLimits, linkKeepAlive);
     _network.Start();
 
     // 레인이 돈 뒤에 건다: 만기를 TIMER 레인에 넣는다.
@@ -104,7 +107,7 @@ void WorldApp::Run()
     SetupSignalHandling();
 
     LOG.Info(ELogCategory::General, "WorldServer 대기 시작")
-        .KV("GatewayPort", _config.gatewayPort).KV("ZonePort", _config.zonePort)
+        .KV("GatewayPort", _config.gatewayPort).KV("ZonePort", _config.zonePort).KV("BotPort", _config.botPort)
         .KV("IoThreads", _config.ioThreadCount)
         .KV("BasicLanes", _config.basicThreadCount)
         .KV("DbLanes", _config.dbThreadCount)

@@ -34,6 +34,7 @@ struct WorldConfig
 {
     uint16_t gatewayPort{9100};
     uint16_t zonePort{9200};
+    uint16_t botPort{9300};
 
     // 루프백이 기본인 이유: 두 포트 다 인증 없는 서버끼리 링크라, 모든 인터페이스에 열면 아무 호스트나 클라이언트 봉투·존 등록을
     // 주입할 수 있다. 서버를 여러 대로 나눌 때만 내부망 주소로 바꾼다.
@@ -66,6 +67,9 @@ struct WorldConfig
     LoginLimits login{};
 
     KeepAliveSettings keepAlive{};
+
+    // 오프라인 봇 일회용 토큰의 유효 시간(BotRegistry).
+    std::chrono::milliseconds offlineTicketTtl{30000};
 
     // 개발 기본값이다. 실제 값은 환경 변수 GAME_SERVERS_DB_CONN 으로 덮는다(cfg 는 커밋되는 파일).
     // 드라이버 17 은 개발 머신에 깔린 것이다. 18 이면 환경 변수로 덮는다(18 은 기본이 암호화라 TrustServerCertificate 필수).

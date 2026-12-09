@@ -31,6 +31,7 @@ bool PlayerInfo::LoadClassFrom(const Core::DbResultSet& rows)
 void PlayerInfo::OutEnterZone(Common::W2ZEnterZone& packet) const
 {
     packet.characterClass = characterClass;
+    packet.botKind = botKind;
     packet.moveRejects = moveRejects;
     levelCache.OutEnterZone(packet);
     mailCache.OutEnterZone(packet);
