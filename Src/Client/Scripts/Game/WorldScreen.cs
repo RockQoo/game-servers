@@ -393,6 +393,7 @@ public partial class WorldScreen : Node, IPacketScreen
         var previous = zoneId_;
         myId_ = playerId;
         zoneId_ = zoneId;
+        mpOrder_.Reset();   // 새 존은 MP 순번을 0 부터 센다
         reflectUntil_ = 0;   // 새 존은 플레이어를 새로 만들어 반사 처치가 꺼져 있다
         zonesVisited_.Add(zoneId);
 

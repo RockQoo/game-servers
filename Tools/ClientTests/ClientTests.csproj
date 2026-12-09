@@ -34,6 +34,7 @@
     <Compile Include="..\..\Src\Client\Scripts\Net\SkillTracking.cs" Link="Shared\SkillTracking.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\PingTimer.cs" Link="Shared\PingTimer.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\LoginRetry.cs" Link="Shared\LoginRetry.cs" />
+    <Compile Include="..\..\Src\Client\Scripts\Net\MpOrder.cs" Link="Shared\MpOrder.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\LatencyStats.cs" Link="Shared\LatencyStats.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\GameLink.cs" Link="Shared\GameLink.cs" />
     <Compile Include="..\..\Src\Client\Scripts\Net\SightCounts.cs" Link="Shared\SightCounts.cs" />

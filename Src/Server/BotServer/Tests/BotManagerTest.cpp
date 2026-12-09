@@ -468,6 +468,37 @@ namespace
         EXPECT_EQ(attacks[0].skill, Common::SkillId{1}) << "서버가 MP 부족이라 하면 다음 MP 통지까지 기본 기술";
     }
 
+    // 기술(요청 처리)과 회복(틱)의 MP 통지는 따로 나가 늦게 닿을 수 있다: 순번이 작은 옛 값은 버린다. 새 존은 순번을 0 부터 센다.
+    TEST_F(BotManagerTest, OlderMpNotifyThatArrivesLateIsIgnored)
+    {
+        OpenWorldLink();
+        auto start = OfflineStart(42);
+        start.attackSkill = Common::SkillId{2};
+        BotTest::Deliver(_worldLinkHandler, _worldLink, start);
+        Tick();
+        const auto session = Open(0);
+        EnterGame(0, session, 42);
+        Common::Z2CUnitAppear appear{};
+        appear.units.push_back(Common::UnitAppearInfo{.unitId = Common::UnitId{901}, .kind = Common::EUnitKind::Monster, .variant = 1,
+                                                      .position = {102.0f, 100.0f}, .hp = 40, .maxHp = 40});
+        BotTest::Deliver(*_connects[0], session, appear);
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 20, .maxMp = 20, .seq = 7});
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 0, .maxMp = 20, .seq = 6});
+        (void)_tap.Take(session);
+        Tick();
+        auto attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
+        ASSERT_EQ(attacks.size(), 1u);
+        EXPECT_EQ(attacks[0].skill, Common::SkillId{2}) << "늦게 닿은 옛 값(0)을 버려 MP 20 으로 고른 기술";
+
+        BotTest::Deliver(*_connects[0], session, Common::Z2CEnterZoneNotify{.playerId = Common::PlayerId{42}, .zoneId = Common::ZoneId{1}});
+        BotTest::Deliver(*_connects[0], session, appear);
+        BotTest::Deliver(*_connects[0], session, Common::Z2CMpNotify{.mp = 0, .maxMp = 20, .seq = 0});
+        Tick(5s);
+        attacks = BotTest::SentOf<Common::C2ZAttack>(_tap.Take(session));
+        ASSERT_EQ(attacks.size(), 1u);
+        EXPECT_EQ(attacks[0].skill, Common::SkillId{1}) << "새 존의 순번 0 은 받는다(MP 0 이라 기본 기술)";
+    }
+
     // 서버가 그 대상을 모르거나 이미 죽었다고 거절하면, 같은 대상 앞에 서서 거절만 받지 않고 다른 일을 한다.
     TEST_F(BotManagerTest, MonsterWhoseAttackIsRefusedAsGoneIsNotTargetedAgain)
     {

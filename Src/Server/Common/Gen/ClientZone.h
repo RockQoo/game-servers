@@ -406,15 +406,18 @@ namespace Common
 
     // 내 MP. **본인에게만** 보낸다(둘레는 남의 MP 를 그리지 않는다): 입장 직후, 기술을 쓴 뒤, 자연 회복·물약·레벨 업 뒤.
     // maxMp 0 = 이 직업은 MP 를 쓰지 않는다(classes.csv max_mp).
+    // 기술·물약(요청 처리 스레드 큐)과 자연 회복(틱)이 따로 보내 늦게 닿을 수 있어 seq 로 옛 값을 가린다.
     struct Z2CMpNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CMpNotify;
-        static constexpr size_t kWireBytes = 8;   // 와이어 고정 크기(생성기 계산)
+        static constexpr size_t kWireBytes = 12;   // 와이어 고정 크기(생성기 계산)
 
         int32_t mp{};
         int32_t maxMp{};
+        // 존 서버가 이 사람의 MP·최대 MP 를 바꿀 때마다 1 올린다(존에 들어올 때 0 부터). 받는 쪽은 입장 통지 뒤 받은 가장 큰 값보다 작은 것을 버린다(넘침은 차이로 비교)
+        uint32_t seq{};
 
-        SERIALIZE_FIELDS(mp, maxMp)
+        SERIALIZE_FIELDS(mp, maxMp, seq)
     };
 
     // 상점 NPC 에게서 산다(Docs/npc-shop.html). 서버가 NPC(같은 존·거리)·품목·개수·골드·가방 자리를 보고, 골드 차감과 아이템 추가를

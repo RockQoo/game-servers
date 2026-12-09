@@ -60,12 +60,14 @@ public:
     };
     [[nodiscard]] HpView GetHpView() const noexcept { return HpView{.hp = _hp, .maxHp = _maxHp}; }
 
+    // seq: MP·최대 MP 를 바꿀 때마다 1 올린다. 값과 같은 잠금에서 읽어, 늦게 닿은 옛 통지를 받는 쪽이 버리게 한다(Z2CMpNotify).
     struct MpView
     {
         int32_t mp{};
         int32_t maxMp{};
+        uint32_t seq{};
     };
-    [[nodiscard]] MpView GetMpView() const noexcept { return MpView{.mp = _mp, .maxMp = _maxMp}; }
+    [[nodiscard]] MpView GetMpView() const noexcept { return MpView{.mp = _mp, .maxMp = _maxMp, .seq = _mpSeq}; }
 
     struct ResourceView
     {
@@ -93,6 +95,7 @@ public:
         _level = level;
         _maxHp = std::max(maxHp, 1);
         _maxMp = std::max(maxMp, 0);
+        ++_mpSeq;
         if (!IsDead())
         {
             _hp = healToFull ? _maxHp : std::min(_hp, _maxHp);
@@ -118,6 +121,10 @@ public:
         if (nextHp == _hp && nextMp == _mp)
         {
             return std::unexpected(EHealRefusal::NothingToFill);
+        }
+        if (nextMp != _mp)
+        {
+            ++_mpSeq;
         }
         _hp = nextHp;
         _mp = nextMp;
@@ -147,7 +154,12 @@ public:
         const auto before = GetResourceView();
         _hp = std::min(_maxHp, _hp + _regen.hp);
         _mp = std::min(_maxMp, _mp + _regen.mp);
-        return RegenResult{GetResourceView(), _hp != before.hp.hp, _mp != before.mp.mp};
+        const bool mpChanged = _mp != before.mp.mp;
+        if (mpChanged)
+        {
+            ++_mpSeq;
+        }
+        return RegenResult{GetResourceView(), _hp != before.hp.hp, mpChanged};
     }
 
     struct StateView
@@ -253,6 +265,7 @@ public:
         if (paysMp)
         {
             _mp -= spec.mpCost;
+            ++_mpSeq;
         }
         if (spec.castMs > 0 && spec.IsArea())
         {
@@ -321,6 +334,7 @@ private:
     {
         _hp = _maxHp;
         _mp = _maxMp;
+        ++_mpSeq;
     }
 
     [[nodiscard]] bool ShouldAutoRevive(const Clock::time_point now) const noexcept
@@ -332,6 +346,7 @@ private:
     int32_t _hp;
     int32_t _maxMp;
     int32_t _mp;
+    uint32_t _mpSeq{0};
     const Regen _regen;
     Clock::time_point _nextRegenAt{};
     Clock::time_point _diedAt{};

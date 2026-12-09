@@ -2459,6 +2459,32 @@ namespace
         EXPECT_TRUE(EventsFor(1, PacketId::Z2CHpNotify).empty()) << "커밋하지 않았으니 통지도 없다";
     }
 
+    // 기술(BASIC)과 회복(TICK)의 MP 통지는 따로 나가 늦게 닿을 수 있다. MP 가 가득 차면 회복 통지가 더 없어 늦은 옛 값을
+    // "다음 통지"가 맞춰 주지 않는다: 그래서 통지마다 순번을 싣고 받는 쪽이 옛 순번을 버린다.
+    TEST_F(ZoneFlowShopTest, MpNotifiesCarryAnOrderAndNothingFollowsOnceMpIsFull)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {}, Common::ECharacterClass::Mage));
+        using namespace std::chrono_literals;
+        const auto warm = std::chrono::steady_clock::now();
+        const std::chrono::milliseconds interval{ZoneLimits{}.regenIntervalMs};
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm));
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));   // MP 30 -> 5
+        // mp_regen 2: 5 -> 7 -> ... -> 29 -> 30 은 13 박자. 두 박자 더 돌린다.
+        for (int beat = 1; beat <= 15; ++beat)
+        {
+            ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms + interval * beat));
+        }
+
+        const auto notifies = EventsFor(1, PacketId::Z2CMpNotify);
+        ASSERT_EQ(notifies.size(), 14u) << "기술 뒤 하나, 회복 박자마다 하나(13). 가득 찬 뒤로는 없다";
+        const auto skill = notifies.front().As<Common::Z2CMpNotify>();
+        const auto full = notifies.back().As<Common::Z2CMpNotify>();
+        EXPECT_EQ(skill.mp, 5);
+        EXPECT_EQ(full.mp, 30);
+        EXPECT_LT(skill.seq, full.seq) << "기술 통지가 가득 찬 회복 통지보다 늦게 닿아도 받는 쪽이 옛 값으로 알아본다";
+    }
+
     TEST_F(ZoneFlowShopTest, BuySellAndDrinkAreRefusedWhileCrossingZones)
     {
         const Common::ItemId potion{9001};

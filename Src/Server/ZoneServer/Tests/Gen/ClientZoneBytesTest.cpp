@@ -181,8 +181,8 @@ namespace
 
     TEST(ClientZoneBytesTest, Z2CMpNotify)
     {
-        const auto sample = Z2CMpNotify{.mp = -100004, .maxMp = 200007};
-        Tests::CheckWireBytes(sample, "5C79FEFF470D0300");
+        const auto sample = Z2CMpNotify{.mp = -100004, .maxMp = 200007, .seq = 300010};
+        Tests::CheckWireBytes(sample, "5C79FEFF470D0300EA930400");
     }
 
     TEST(ClientZoneBytesTest, C2ZNpcShopBuy)

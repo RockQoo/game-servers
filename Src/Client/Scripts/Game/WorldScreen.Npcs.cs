@@ -20,6 +20,7 @@ public partial class WorldScreen
     private NpcRow? shopTarget_;   // 클릭해서 걸어가는 중인 상점
     private int myMp_;
     private int myMaxMp_;
+    private readonly MpOrder mpOrder_ = new();
     private int bought_;
     private int sold_;
     private long soldGold_;
@@ -248,6 +249,11 @@ public partial class WorldScreen
     private void OnMpNotify(Packets.Z2CMpNotify notify)
     {
         mpNotifies_++;
+        if (!mpOrder_.Accept(notify.Seq))
+        {
+            return;   // 다른 스레드 큐에서 먼저 읽고 늦게 닿은 옛 값
+        }
+
         if (notify.MaxMp == myMaxMp_ && notify.Mp < myMp_)
         {
             mpSpent_ += myMp_ - notify.Mp;

@@ -24,6 +24,7 @@ public sealed class Bot(int index, string name, Options options)
     private ClassSpec class_ = Classes[index % Classes.Count];
     private int hp_ = Classes[index % Classes.Count].MaxHp;
     private int mp_ = Classes[index % Classes.Count].MaxMp;   // 입장 뒤 Z2CMpNotify 로 서버 값을 받는다
+    private readonly MpOrder mpOrder_ = new();
 
     /// <summary>서버가 로그인 결과로 알려 준 직업(입장 전엔 None).</summary>
     public CharacterClass Class { get; private set; }
@@ -345,7 +346,7 @@ public sealed class Bot(int index, string name, Options options)
                     break;
 
                 case PacketId.Z2CMpNotify:
-                    if (Packets.Z2CMpNotify.TryRead(packet.Body, out var mpNotify))
+                    if (Packets.Z2CMpNotify.TryRead(packet.Body, out var mpNotify) && mpOrder_.Accept(mpNotify.Seq))
                     {
                         mp_ = mpNotify.Mp;
                     }
@@ -405,6 +406,7 @@ public sealed class Bot(int index, string name, Options options)
 
     private void OnEnterZone(long playerId, uint zoneId)
     {
+        mpOrder_.Reset();   // 새 존은 MP 순번을 0 부터 센다
         if (!Entered)
         {
             Entered = true;

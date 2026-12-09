@@ -319,8 +319,11 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
         break;
 
     case PacketId::Z2CMpNotify:
-        if (Common::Z2CMpNotify notify{}; Common::FromBytes(notify, frame.payload))
+        // 넘침을 견디게 차이로 비교한다.
+        if (Common::Z2CMpNotify notify{}; Common::FromBytes(notify, frame.payload)
+            && (!_mpSeq || static_cast<int32_t>(notify.seq - *_mpSeq) >= 0))
         {
+            _mpSeq = notify.seq;
             _mp = notify.mp;
         }
         break;
@@ -440,6 +443,7 @@ void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
 
 void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
 {
+    _mpSeq.reset();   // 새 존은 MP 순번을 0 부터 센다
     const auto* zone = _data.FindZone(zoneId);
     if (!_positionKnown && zone != nullptr)
     {
