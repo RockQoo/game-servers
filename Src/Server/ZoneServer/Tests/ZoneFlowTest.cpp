@@ -66,7 +66,7 @@ namespace
         {
             if (!_taken)
             {
-                static_cast<void>(::testing::internal::GetCapturedStdout());
+                static_cast<void>(Release());
             }
         }
 
@@ -78,10 +78,21 @@ namespace
         [[nodiscard]] std::string Take()
         {
             _taken = true;
-            return ::testing::internal::GetCapturedStdout();
+            return Release();
         }
 
     private:
+        // gtest 는 단언 실패(파일:줄, 기대·실제 값)를 그 순간 stdout 에 쓴다: 잡는 동안 실패했으면 잡은 것을 다시 내보내 이유가 묻히지 않게 한다.
+        static std::string Release()
+        {
+            auto captured = ::testing::internal::GetCapturedStdout();
+            if (::testing::Test::HasFailure())
+            {
+                std::cout << captured << std::flush;
+            }
+            return captured;
+        }
+
         bool _taken = false;
     };
 
