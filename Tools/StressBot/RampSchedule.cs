@@ -63,7 +63,8 @@ public static class RampSchedule
                 {
                     await delay(due - now, token).ConfigureAwait(false);
                 }
-                catch (OperationCanceledException)
+                // 우리 토큰 취소만 정상 종료다. 다른 이유의 취소를 삼키면 남은 봇을 안 띄운 흔적이 없다(재현: CancelFromAnotherSourceIsNotSwallowed).
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     break;
                 }

@@ -98,6 +98,18 @@ public sealed class RampScheduleTests
     }
 
     [TestMethod]
+    public void CancelFromAnotherSourceIsNotSwallowed()
+    {
+        // 기다리기가 우리 토큰과 무관하게 취소되면(다른 토큰·시간 초과) 접속 루프가 조용히 끝나 남은 봇을 안 띄운 흔적이 없었다.
+        var launched = 0;
+        var run = RampSchedule.RunAsync(Enumerable.Range(0, 3), 50, () => TimeSpan.Zero,
+                                        (_, _) => Task.FromCanceled(new CancellationToken(true)), _ => ++launched, CancellationToken.None);
+        Assert.IsTrue(run.IsCompleted);
+        Assert.Throws<OperationCanceledException>(() => run.GetAwaiter().GetResult());
+        Assert.AreEqual(1, launched);
+    }
+
+    [TestMethod]
     [DataRow("50", 50.0)]
     [DataRow("0.5", 0.5)]
     public void ParseRateAcceptsPositiveFinite(string text, double expected)
