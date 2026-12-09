@@ -97,6 +97,50 @@ public sealed class RampScheduleTests
         Assert.AreEqual(1, launched);
     }
 
+    // 봇을 띄울 때마다 시계가 1초 뛴다: 예정 시각이 늘 지나 있어(따라잡는 중) 기다리기를 부르지 않는다. 그때 멈추는 것은 맨 위 토큰 검사뿐이다.
+    private static (int Launched, int Delays) LaunchWhileCatchingUp(int bots, CancellationTokenSource stop, int cancelAfter)
+    {
+        var now = TimeSpan.Zero;
+        var launched = 0;
+        var delays = 0;
+        var run = RampSchedule.RunAsync(Enumerable.Range(0, bots), 50, () => now,
+                                        (_, _) =>
+                                        {
+                                            ++delays;
+                                            return Task.CompletedTask;
+                                        },
+                                        _ =>
+                                        {
+                                            now += TimeSpan.FromSeconds(1);
+                                            if (++launched == cancelAfter)
+                                            {
+                                                stop.Cancel();
+                                            }
+                                        },
+                                        stop.Token);
+        Assert.IsTrue(run.IsCompleted);
+        run.GetAwaiter().GetResult();
+        return (launched, delays);
+    }
+
+    [TestMethod]
+    public void CancelWhileCatchingUpStopsBeforeTheNextBot()
+    {
+        using var stop = new CancellationTokenSource();
+        var (launched, delays) = LaunchWhileCatchingUp(10, stop, cancelAfter: 3);
+        Assert.AreEqual(0, delays);
+        Assert.AreEqual(3, launched);
+    }
+
+    [TestMethod]
+    public void AlreadyCanceledTokenLaunchesNoBot()
+    {
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        var (launched, _) = LaunchWhileCatchingUp(10, stop, cancelAfter: 0);
+        Assert.AreEqual(0, launched);
+    }
+
     [TestMethod]
     public void CancelFromAnotherSourceIsNotSwallowed()
     {
