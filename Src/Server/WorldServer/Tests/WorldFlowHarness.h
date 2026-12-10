@@ -38,7 +38,6 @@
 // 제품 처리기를 진짜 레인(BASIC·DB·TIMER)에 얹고 바깥만 테스트가 쥔다: 링크는 소켓 없는 진짜 Session, DB 는 FakeDbProcessor
 // (완료는 테스트가 CompleteDb 로 원하는 순서·결과로 낸다), 시계는 가짜(타이머는 걸지 않고 RunKeepAliveCheck 로 만기를 넣는다).
 // 기본은 레인이 하나씩이라 넣은 순서 = 처리 순서다 -- 경합 순서를 하나씩 골라 재현하려는 것이고, 끼어드는 순서는 HoldBasic 으로 고정한다.
-// 레인이 하나면 주인(owner)을 잘못 골라도 드러나지 않아, 주인 확인은 WorldFlowMultiLaneTest 가 레인별 메시지 수로 본다.
 namespace WorldFlow
 {
     using Common::ChannelId;

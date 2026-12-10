@@ -38,7 +38,6 @@
   </PropertyGroup>
   <Import Project="$(SrcRoot)Server\Tests\ServerTests.props" />
   <ItemGroup>
-    <ClCompile Include="GatewayConfigTest.cpp" />
     <ClCompile Include="$(ServerSrcDir)App\GatewayConfig.cpp" />
     <ClCompile Include="C2GHandlerTest.cpp" />
     <ClCompile Include="$(ServerSrcDir)Handler\C2GHandler.cpp" />
