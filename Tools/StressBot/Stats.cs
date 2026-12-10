@@ -45,6 +45,7 @@ public static class Stats
     // 받은 시각은 수신 Task 가 찍은 값이라 봇의 0.1초 처리 주기에 뭉툭해지지 않는다.
     public static readonly GameClient.Net.LatencyStats ChatLatency = new();
     public static readonly GameClient.Net.LatencyStats HandoffLatency = new();
+    public static readonly GameClient.Net.LatencyStats MoveAckLatency = new();   // 이동 보냄 -> 같은 좌표의 자기 이동 통지
 
     // 서버 로그와 같은 형식(로컬 시각)이어야 Scripts/perf.ps1 이 서버 [Perf] 줄을 측정 구간으로 자른다.
     public const string TimeFormat = "yyyy-MM-dd HH:mm:ss.fff";

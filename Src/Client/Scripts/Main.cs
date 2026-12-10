@@ -19,7 +19,7 @@ public sealed record ClientOptions(
     string Server, string Name, string Password, bool AutoLogin, bool Tour,
     string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
     string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight", bool Reflect = false,
-    bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false)
+    bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false, double FpsLogSeconds = 0)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -45,7 +45,9 @@ public sealed record ClientOptions(
             args.Contains("--reflect"),    // 반사 처치(키 4)를 쓸 수 있을 때마다 몬스터가 가까우면 저절로 켠다(사냥터 확인용, Docs/farming.html)
             args.Contains("--offline-demo"),   // 입장하면 경로 지점 4개를 걸어가며 찍고 오프라인 모드를 시작한다(Scripts/demo-offline.ps1, Docs/offline-mode.html)
             args.Contains("--bot-panel"),      // 봇 행동 트리 패널(F7)을 켠 채 시작
-            args.Contains("--shop-demo"));     // 입장하면 상점까지 걸어가 물약을 사고, 기술로 MP 를 쓰고, 물약을 먹고, 하나를 판다(Docs/npc-shop.html)
+            args.Contains("--shop-demo"),      // 입장하면 상점까지 걸어가 물약을 사고, 기술로 MP 를 쓰고, 물약을 먹고, 하나를 판다(Docs/npc-shop.html)
+            // N초마다 "[client] fps" 한 줄(부하 측정에서 렌더링이 버티는지 본다). 0 = 끔
+            double.TryParse(Value("fps-log", "0"), System.Globalization.CultureInfo.InvariantCulture, out var fpsLog) ? Math.Max(fpsLog, 0) : 0);
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).
@@ -68,6 +70,10 @@ public partial class Main : Node
     private double elapsed_;
     private bool shotTaken_;
     private PingTimer? pingTimer_;
+    private double nextFpsLogAt_;
+    private double fpsWindowStart_;
+    private int fpsFrames_;
+    private double fpsWorstDelta_;
 
     public Theme Theme { get; private set; } = null!;
     public ModelLibrary Models { get; } = new();
@@ -179,6 +185,22 @@ public partial class Main : Node
     private void RunTestTimers(double delta)
     {
         elapsed_ += delta;
+        if (Options.FpsLogSeconds > 0)
+        {
+            fpsFrames_++;
+            fpsWorstDelta_ = Math.Max(fpsWorstDelta_, delta);
+            if (elapsed_ >= nextFpsLogAt_)
+            {
+                var span = elapsed_ - fpsWindowStart_;
+                Log(FormattableString.Invariant(
+                    $"fps {Engine.GetFramesPerSecond():F0} avg={(span > 0 ? fpsFrames_ / span : 0):F1} worstMs={fpsWorstDelta_ * 1000:F1} {(screen_ as WorldScreen)?.VisibleUnitCounts ?? "players=0 monsters=0 loots=0"} t={elapsed_:F0}"));
+                fpsFrames_ = 0;
+                fpsWorstDelta_ = 0;
+                fpsWindowStart_ = elapsed_;
+                nextFpsLogAt_ = elapsed_ + Options.FpsLogSeconds;
+            }
+        }
+
         if (Options.ShotPath is { } path && !shotTaken_ && elapsed_ >= Options.ShotAfter)
         {
             shotTaken_ = true;

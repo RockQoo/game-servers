@@ -35,6 +35,10 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly Dictionary<long, Packets.MailInfo> mails_ = [];
     private int mailsCutAtEnter_;
     private bool snapshotSeen_;
+
+    /// <summary>화면에 둔 다른 플레이어·몬스터·룻 수. --fps-log 줄에 같이 찍는다.</summary>
+    public string VisibleUnitCounts =>
+        $"players={others_.Values.Count(unit => unit.Kind == UnitKind.Player)} monsters={others_.Values.Count(unit => unit.Kind == UnitKind.Monster)} loots={loots_.Count}";
     private readonly SortedDictionary<int, int> pickupRejected_ = [];
     private readonly HashSet<long> othersSeen_ = [];
     private readonly HashSet<long> monstersSeen_ = [];

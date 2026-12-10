@@ -296,9 +296,12 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 클라이언트 자동 확인: `godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄
   (`monstersSeen`·`hits`·`hitsAcross`(경계 너머로 맞힌 수)·`kills`·`rejected=이유:수`·`pickedGold`·`gold`·`bag=종류:개수/묶음수`·`pickupRejected=오류코드:수`·`mp=`·`shop=bought:·sold:·used:`·`shopErrors=` 포함). 상점 확인은 `--shop-demo`(상점 가기 → 물약 사기 → 반사 처치로 MP 쓰기 → 물약 먹기 → 하나 팔기).
   순회 중엔 사거리 안 몬스터를 자동으로 때리고, 25 안의 룻은 주우러 간다(줍기는 거리 안이면 손으로 움직일 때도 저절로).
+  부하 중 렌더링 확인은 `--fps-log=N`(N초마다 `[client] fps <엔진 FPS> avg=<그 사이 평균> worstMs=<가장 긴 프레임> players= monsters= loots= t=`, 창 모드로 띄운다).
 - 부하 확인: 서버를 띄우고 `dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300 --home-zone=5 --cross=0`. `--home-zone=5`는 존 안 목표를 학살 숲에서 고르게 할 뿐이라 `--cross`(기본 0.2) 확률로는 여전히 월드 아무 지점을 고른다 -- 학살 숲 안에만 두려면 `--cross=0`을 같이 준다(2026-12-10 3차 리뷰 C1-03). 봇은 몬스터 없는 마을(존 1)에 들어오므로 `--home-zone`을 빼면 처음에는 사냥이 없고 `--cross`(0.2) 확률로 월드 아무 지점을 골라 다른 존에 넘어간 봇만 사냥해(마을로 다시 갈 수도 있다) 부하가 시간에 따라 바뀐다(봇 20명 측정 30초 처치: 기본 961·1,886·1,109 대 `--home-zone=5` 5,591·5,283, `--cross` 는 둘 다 기본 0.2(`--home-zone=5` 두 번은 측정 30초 동안 학살 숲을 떠난 봇이 없었다), 서버 e690848·봇 8aa57bd, 개발 봇 없이 2026-12-10 3차 리뷰 C1-01, 조건은 4차 리뷰 C1-06. `--home-zone` 은 전원이 그 존 입장 통지를 받은 뒤부터 잰다). 봇마다 로그인 → 돌아다니며
   몬스터 공격·룻 줍기, 5초마다 집계 한 줄. 움직이는 봇이 서버의 자기 이동 확인을 `--stall`(기본 3)초 넘게 못 받으면 `STALL`
-  (Echo는 LB 스레드가 바로 돌려줘 레인이 멈춰도 오므로 기준이 아니다). 계정은 실행마다 새 접두사라 끝에 찍힌 골드·아이템 합을
+  (Echo는 LB 스레드가 바로 돌려줘 레인이 멈춰도 오므로 기준이 아니다). STALL 은 "확인이 끊긴 시간"만 보므로 확인이 늦게라도 계속 오면 잡지 못한다 --
+  지연은 `moveAckMs`(보낸 이동 좌표와 같은 좌표의 자기 이동 통지까지, 측정 구간만, 5초 줄과 끝 줄)로 본다(2026-12-10 한계 측정: 몬스터 배수 50 에서 STALL 0 인데 moveAckMs p99 28.8초).
+  `--home-zone` 으로 가는 동안(그 존 입장 전)은 몬스터·룻을 쫓지 않는다(가는 길의 학살 숲에 묶여 존 4·6 에 닿지 못했다). 계정은 실행마다 새 접두사라 끝에 찍힌 골드·아이템 합을
   `Tools/StressBot/check-db.ps1 -Prefix <접두사>`의 DB 합과 그대로 비교한다. 끝낼 때는 요청을 멈추고 2초 더 결과를 받은 뒤 끊는다.
 - **부하 측정 지표**(2026-12-08, `Docs/perf-metrics.html`): 기본 꺼짐. gateway·world·zone.cfg `intervals.perf_ms`(0 = 끔, 켜면 100~60000 -- `ConfigFile::GetMillisecondsOrOff`)를 주면 그 주기로 `[Perf]` 줄(프로세스·스레드 CPU·문맥 전환·패킷당 문맥 전환, 위치 8곳 할당 수, 레인 대기·처리 P99·Max·깨어남/빈 깨어남/하나만 처리하고 잠듦 횟수·비율, 네트워크, 게이트웨이·월드 릴레이 수, 존 틱·밀림·단계 비율·이동 1건당 받은 사람 수)을 남기고 World·Zone은 10초 통계를 띄우지 않는다(같은 히스토그램을 비우며 읽는다).
   할당 계수기는 `perf.count_allocs`(1 기본, perf_ms 0이면 꺼짐) -- `Core::CountAlloc(EAllocSite)`(Core는 위치 이름만 알고 게임 개념을 모른다). 스레드별 값은 `Core::ProcessSampler`(`NtQuerySystemInformation`, 이름은 `SetThreadDescription`, 스레드는 id + 생성 시각으로 짝짓는다 -- id 재사용).

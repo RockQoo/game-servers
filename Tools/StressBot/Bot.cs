@@ -51,6 +51,9 @@ public sealed class Bot(int index, string name, Options options)
     private float targetX_, targetY_;
     private double lastMoveSentAt_;
     private double lastSelfConfirmAt_;
+    // 이동 확인 지연(moveAckMs): 보낸 좌표와 같은 좌표의 자기 이동 통지로 짝짓는다. 서버가 한 틱에 겹친 이동을 하나로 확정하면 앞 것은 짝 없이 버린다.
+    private readonly Queue<(float X, float Y, long SentAt)> movesInFlight_ = [];
+    private const int MaxMovesInFlight = 64;
     private double movingSince_ = -1;    // 서 있으면 -1
     private double nextChatAt_;
     // 시한(--handoff-every) 안에 응답이 없으면 버리고 응답 없음으로 센다: 남은 옛 시각이 다음 측정을 부풀리지 않게.
@@ -215,6 +218,7 @@ public sealed class Bot(int index, string name, Options options)
                             if (move.UnitId == myId_)
                             {
                                 lastSelfConfirmAt_ = Now;
+                                MatchMoveAck(move.Position.X, move.Position.Y, packet.ReceivedAt);
                             }
                             else if (units_.TryGetValue(move.UnitId, out var unit))
                             {
@@ -232,6 +236,7 @@ public sealed class Bot(int index, string name, Options options)
                         // 보간 없이 그 자리로(그 좌표는 OnCorrect 가 이미 보냈다): 다음 걸음은 서버가 받아들인 좌표에서 잰다.
                         (x_, y_) = (corrected.X, corrected.Y);
                         lastMoveSentAt_ = Now;
+                        movesInFlight_.Clear();
                         Interlocked.Increment(ref Stats.MoveCorrected);
                         Stats.Count(Stats.MoveCorrectReasons, corrected.Reason.ToString());
                     }
@@ -436,6 +441,7 @@ public sealed class Bot(int index, string name, Options options)
         zoneId_ = zoneId;
         units_.Clear();
         pickupSentAt_.Clear();
+        movesInFlight_.Clear();
         // pickupPending_ 은 비우지 않는다: 떠난 존에 보낸 줍기도 결과가 온다(거절로). 비우면 그 결과가 새 존의 줍기와 짝지어진다.
         lastSelfConfirmAt_ = Now;
         Send(PacketId.C2ZMove, Packets.Move(x_, y_));
@@ -479,6 +485,37 @@ public sealed class Bot(int index, string name, Options options)
         }
 
         ApplyGains(tasks, granted: false);
+    }
+
+    private void TrackMove()
+    {
+        if (movesInFlight_.Count >= MaxMovesInFlight)
+        {
+            movesInFlight_.Dequeue();
+        }
+
+        movesInFlight_.Enqueue((x_, y_, Stopwatch.GetTimestamp()));
+    }
+
+    private void MatchMoveAck(float x, float y, long receivedAt)
+    {
+        if (!movesInFlight_.Any(move => move.X == x && move.Y == y))
+        {
+            return;   // 서 있을 때 다시 알린 좌표·입장 직후 좌표 등 재지 않은 이동
+        }
+
+        while (movesInFlight_.TryDequeue(out var move))
+        {
+            if (move.X == x && move.Y == y)
+            {
+                if (Stats.InMeasureWindow(move.SentAt))
+                {
+                    Stats.MoveAckLatency.Add(LatencyStamp.ElapsedMs(move.SentAt, receivedAt));
+                }
+
+                return;
+            }
+        }
     }
 
     private void ApplyGains(Packets.TaskRecord[] tasks, bool granted)
@@ -543,6 +580,7 @@ public sealed class Bot(int index, string name, Options options)
             x_ = Math.Clamp(next.X, 0.01f, ZoneLayout.WorldMaxX - 0.01f);
             y_ = Math.Clamp(next.Y, 0.01f, ZoneLayout.WorldMaxY - 0.01f);
             Send(PacketId.C2ZMove, Packets.Move(x_, y_));
+            TrackMove();
             Interlocked.Increment(ref Stats.MovesSent);
             lastMoveSentAt_ = now;
             lastStepAt_ = now;
@@ -598,6 +636,7 @@ public sealed class Bot(int index, string name, Options options)
     private void SendMove(double now)
     {
         Send(PacketId.C2ZMove, Packets.Move(x_, y_));
+        TrackMove();
         Interlocked.Increment(ref Stats.MovesSent);
         lastMoveSentAt_ = now;
         lastStepAt_ = now;
@@ -688,6 +727,17 @@ public sealed class Bot(int index, string name, Options options)
 
     private (float X, float Y, float StopAt) ChooseGoal()
     {
+        // 가는 길의 몬스터를 쫓으면 그 자리에 바로 다시 서는 몬스터(학살 숲)에 묶여 --home-zone 에 닿지 못한다.
+        if (WaitsForHomeZone && !arrived_)
+        {
+            if (MathF.Abs(targetX_ - x_) + MathF.Abs(targetY_ - y_) < 2f)
+            {
+                PickWanderTarget();
+            }
+
+            return (targetX_, targetY_, 0f);
+        }
+
         if (Nearest(UnitKind.Loot, LootDetourRange) is { } loot)
         {
             return (loot.X, loot.Y, 0.5f);

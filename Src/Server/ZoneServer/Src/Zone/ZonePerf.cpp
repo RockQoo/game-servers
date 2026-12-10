@@ -30,7 +30,7 @@ void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanos
     LOG.Info(ELogCategory::Perf, "존")
         .KV("Zone", zoneId)
         .KV("Ticks", tickSnapshot.count)
-        .KV("TickAvgMs", ms(avg(tickSnapshot))).KV("TickP99Ms", ms(tickSnapshot.p99)).KV("TickMaxMs", ms(tickSnapshot.max))
+        .KV("TickAvgMs", ms(avg(tickSnapshot))).KV("TickP50Ms", ms(tickSnapshot.p50)).KV("TickP99Ms", ms(tickSnapshot.p99)).KV("TickMaxMs", ms(tickSnapshot.max))
         .KV("LagAvgMs", ms(avg(lagSnapshot))).KV("LagP99Ms", ms(lagSnapshot.p99)).KV("LagMaxMs", ms(lagSnapshot.max))
         .KV("TickBypass", tickBypasses)
         .KV("UnitsPct", phase(EPhase::Units)).KV("ResolvePct", phase(EPhase::Resolve)).KV("SpawnPct", phase(EPhase::Spawn))

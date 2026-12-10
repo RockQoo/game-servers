@@ -113,6 +113,7 @@ Console.WriteLine($"[stress] 직업(서버가 알려 준 것:수): {Join(Stats.C
 Console.WriteLine($"[stress] 줍기 거절(오류 코드:수): {Join(Stats.PickupRejected)}");
 Console.WriteLine($"[stress] 이동 거절(서버 보정, 이유:수): {Join(Stats.MoveCorrectReasons)} (보낸 이동 {Stats.MovesSent})");
 Console.WriteLine($"[stress] 결과 없이 버린 줍기(지연 짝 맞추기, 5초): {Stats.PickupsLost}");
+Console.WriteLine($"[stress] 이동 확인 지연(측정 구간) moveAckMs {Stats.MoveAckLatency.Total()}");
 
 var goldBots = bots.Where(bot => bot.Gold >= 0).ToList();
 var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(group => group.Key)
@@ -189,7 +190,7 @@ static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, C
                 "gather" => $" chatMs {Stats.ChatLatency.Take()}",
                 "handoff" => $" handoffMs {Stats.HandoffLatency.Take()}",
                 _ => "",
-            };
+            } + $" moveAckMs {Stats.MoveAckLatency.Take()}";
             Console.WriteLine($"[stress] {clock.Elapsed.TotalSeconds,4:F0}s {Line(bots, options)} " +
                               $"pickupMs={avgMs:F1}/{maxMs:F0}(n={count}){measured}");
             if (stalled.Count > 0)
