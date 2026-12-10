@@ -310,6 +310,7 @@ namespace
             ASSERT_TRUE(WaitUntil([&] { return _handler.opened.load() == 1; }));
         }  // 닫힘
         ASSERT_TRUE(WaitUntil([&] { return _handler.closed.load() == 1; }));
+        EXPECT_EQ(_handler.ClosedLocally(), std::vector<bool>{false}) << "상대가 끊은 것은 스스로 닫음이 아니다";
 
         const auto session = _handler.Session(0);
         for (int32_t i = 0; i < 100; ++i)
@@ -335,6 +336,8 @@ namespace
         ASSERT_TRUE(WaitUntil([&] { return _handler.closed.load() == 1; }));
         std::this_thread::sleep_for(50ms);
         EXPECT_EQ(_handler.closed.load(), 1);
+        // 서버가 종료 때 남기는 World 링크 로그 수준이 이 판정에 기댄다(W2ZHandler 등).
+        EXPECT_EQ(_handler.ClosedLocally(), std::vector<bool>{true});
     }
 
     // Gateway 가 금지 패킷에서 끊을 때 그 뒤에 붙여 보낸 패킷이 World 로 새지 않게 하는 자리다.
@@ -699,6 +702,7 @@ namespace
         _service.reset();
         EXPECT_LT(std::chrono::steady_clock::now() - started, 3s);
         EXPECT_TRUE(client.WaitForPeerClose());
+        EXPECT_EQ(_handler.ClosedLocally(), std::vector<bool>{true}) << "Stop 이 닫은 연결은 스스로 닫음이다";
     }
 }
 

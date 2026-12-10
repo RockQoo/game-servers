@@ -61,6 +61,11 @@ void W2BHandler::OnClosed(const Core::Session::SPtr& session, const std::error_c
             _link.reset();
         }
     }
+    if (Core::IsClosedLocally(reason))
+    {
+        LOG.Info(ELogCategory::General, "World 링크 닫음").KV("SessionId", session->Id());
+        return;
+    }
     LOG.Warning(ELogCategory::General, "World 링크 끊김").KV("SessionId", session->Id()).KV("Reason", reason.message());
 }
 

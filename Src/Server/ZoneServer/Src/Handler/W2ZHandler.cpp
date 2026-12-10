@@ -52,6 +52,11 @@ void W2ZHandler::OnPacket(const Core::Session::SPtr& session,
 void W2ZHandler::OnClosed(const Core::Session::SPtr& /*session*/, const std::error_code& reason)
 {
     _worldLink.Clear();
+    if (Core::IsClosedLocally(reason))
+    {
+        LOG.Info(ELogCategory::Zone, "World 연결 닫음").KV("ZoneId", _def.zoneId);
+        return;
+    }
     LOG.Warning(ELogCategory::Zone, "World 연결 끊김")
         .KV("ZoneId", _def.zoneId).KV("Message", reason.message());
 }

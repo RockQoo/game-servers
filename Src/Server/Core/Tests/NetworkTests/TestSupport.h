@@ -217,11 +217,12 @@ namespace TestSupport
             }
         }
 
-        void OnClosed(const SPtr& session, const std::error_code&) override
+        void OnClosed(const SPtr& session, const std::error_code& reason) override
         {
             {
                 const std::lock_guard lock(_mutex);
                 _closedIds.push_back(session->Id());
+                _closedLocally.push_back(Core::IsClosedLocally(reason));
             }
             closed.fetch_add(1);
         }
@@ -244,6 +245,13 @@ namespace TestSupport
             return _closedIds;
         }
 
+        // 닫힘 통지 순서대로 Core::IsClosedLocally(이유).
+        [[nodiscard]] std::vector<bool> ClosedLocally() const
+        {
+            const std::lock_guard lock(_mutex);
+            return _closedLocally;
+        }
+
         // 세션 참조를 놓는다(테스트 끝에 Session 이 서비스보다 오래 살지 않게).
         void Reset()
         {
@@ -262,6 +270,7 @@ namespace TestSupport
         std::vector<SPtr> _sessions;
         std::vector<Frame> _frames;
         std::vector<Core::SessionId> _closedIds;
+        std::vector<bool> _closedLocally;
         std::unordered_set<std::thread::id> _packetThreads;
     };
 

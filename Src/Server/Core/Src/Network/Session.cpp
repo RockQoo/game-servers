@@ -365,4 +365,10 @@ namespace Core
             _handler.OnClosed(shared_from_this(), ec);
         }
     }
+
+    bool IsClosedLocally(const std::error_code& reason) noexcept
+    {
+        // Close() 만 이 값으로 HandleClose 를 부른다. 상대 끊김·오류가 먼저 오면 그 이유로 통지되고 이 값은 _closeNotified 에 막힌다.
+        return reason == MakeSystemError(ERROR_OPERATION_ABORTED);
+    }
 }

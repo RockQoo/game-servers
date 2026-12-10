@@ -132,4 +132,8 @@ namespace Core
 
         std::atomic<bool> _firstPacketMarked{false};
     };
+
+    // OnClosed 의 이유가 이 프로세스의 Close()(Service::Stop 포함)면 true, 상대가 끊었거나 소켓 오류면 false.
+    // 스스로 내리는 종료를 Warning 으로 남기지 않으려고 쓴다.
+    [[nodiscard]] bool IsClosedLocally(const std::error_code& reason) noexcept;
 }

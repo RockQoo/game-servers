@@ -38,6 +38,11 @@ void W2GHandler::OnClosed(const Core::Session::SPtr& /*session*/, const std::err
 {
     // 한계: 최초 연결 실패만 Connector 가 재시도한다. 연결된 뒤 끊기면 재연결하지 않는다.
     _worldLink.Clear();
+    if (Core::IsClosedLocally(reason))
+    {
+        LOG.Info(ELogCategory::World, "World 연결 닫음");
+        return;
+    }
     LOG.Warning(ELogCategory::World, "World 연결 끊김").KV("Message", reason.message());
 }
 
