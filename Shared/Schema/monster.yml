@@ -9,6 +9,7 @@ enums:
   - name: EMonsterAi
     cs: MonsterAi
     type: uint8
+    cppValues: true
     cppGlobalUsing: true
     doc: |
       몬스터 행동 방식. monsters.csv 의 ai 열(소문자 이름: melee·ranged·...)이고, 방식마다 행동 트리가 하나다(MonsterAiComponent::TreeFor).

@@ -243,7 +243,7 @@ player-&gt;botKind = offlineToken ? Common::EBotKind::Offline
 
   <h3>2. Zone 은 봇으로 표시된 접속의 상태만 받는다</h3>
 <pre>const auto kind = player.GetBotKind();
-if (kind == Common::EBotKind::None || packet.state == Common::EBotState::None || !Common::IsKnownBotState(packet.state))
+if (kind == Common::EBotKind::None || packet.state == Common::EBotState::None || !Common::IsKnown(packet.state))
 {
     LOG.Warning(ELogCategory::Zone, "봇이 아닌 접속의 봇 상태 알림 또는 모르는 상태, 버림") ...;
     return;

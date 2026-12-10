@@ -1,5 +1,10 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+#include <optional>
+#include <string_view>
+
 namespace Core
 {
     // 설정 문자열 <-> enum 표. 읽기와 기동 로그가 같은 표를 보게 해 값 이름을 한 곳에만 적는다.

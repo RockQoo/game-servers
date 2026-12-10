@@ -2,6 +2,7 @@
 // 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 namespace Common
@@ -17,6 +18,22 @@ namespace Common
         // 개발 봇. BotServer 설정(bot.cfg dev_bots.*)의 계정으로 일반 로그인한 봇(머리 위 "[봇]")
         Dev = 2,
     };
+
+    // EBotKind 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.
+    inline constexpr std::array kEBotKindValues{EBotKind::None, EBotKind::Offline, EBotKind::Dev};
+
+    // 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.
+    [[nodiscard]] constexpr bool IsKnown(const EBotKind value) noexcept
+    {
+        switch (value)
+        {
+        case EBotKind::None:
+        case EBotKind::Offline:
+        case EBotKind::Dev:
+            return true;
+        }
+        return false;
+    }
 
     // 봇이 지금 하는 일 = 봇 행동 트리(BotServer BotBrain)의 맨 위 가지 하나. 값 순서가 트리의 우선순위다(작은 값을 먼저 검사한다) --
     // 클라이언트 봇 패널이 이 순서대로 세로 목록을 그리고 지금 가지에 불을 켠다. 가지를 늘리거나 순서를 바꾸면 트리와 같이 고친다.
@@ -36,4 +53,23 @@ namespace Common
         // 경로 다음 지점으로 이동 중
         Moving = 5,
     };
+
+    // EBotState 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.
+    inline constexpr std::array kEBotStateValues{EBotState::None, EBotState::Dead, EBotState::Resting, EBotState::Looting, EBotState::Hunting, EBotState::Moving};
+
+    // 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.
+    [[nodiscard]] constexpr bool IsKnown(const EBotState value) noexcept
+    {
+        switch (value)
+        {
+        case EBotState::None:
+        case EBotState::Dead:
+        case EBotState::Resting:
+        case EBotState::Looting:
+        case EBotState::Hunting:
+        case EBotState::Moving:
+            return true;
+        }
+        return false;
+    }
 }

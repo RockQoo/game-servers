@@ -2,6 +2,7 @@
 // 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 namespace Common
@@ -25,6 +26,26 @@ namespace Common
         // 테스트 몹. 서 있기만 한다(쫓지도 때리지도 않는다). 죽지 않는다 -- HP 가 바닥나면 다시 찬다(Monster 생성자)
         Dummy = 6,
     };
+
+    // EMonsterAi 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.
+    inline constexpr std::array kEMonsterAiValues{EMonsterAi::Melee, EMonsterAi::Ranged, EMonsterAi::Coward, EMonsterAi::Pack, EMonsterAi::Patrol, EMonsterAi::Boss, EMonsterAi::Dummy};
+
+    // 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.
+    [[nodiscard]] constexpr bool IsKnown(const EMonsterAi value) noexcept
+    {
+        switch (value)
+        {
+        case EMonsterAi::Melee:
+        case EMonsterAi::Ranged:
+        case EMonsterAi::Coward:
+        case EMonsterAi::Pack:
+        case EMonsterAi::Patrol:
+        case EMonsterAi::Boss:
+        case EMonsterAi::Dummy:
+            return true;
+        }
+        return false;
+    }
 
     // 몬스터가 아이템 룻을 고르는 법. monsters.csv 의 drop_pick 열(item·random)이고, 떨어뜨릴지는 drop_chance 가 정한다.
     // 와이어에는 실리지 않는다(룻 출현에는 고른 아이템 번호만 간다).

@@ -7,7 +7,7 @@
 #include "Processor/ZoneMsg.h"
 #include "Unit/GhostUnit.h"
 
-#include "Server/Common/Src/BotState.h"
+#include "Server/Common/Gen/Bot.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Core/Src/Base/RUID.h"
@@ -15,20 +15,6 @@
 
 namespace
 {
-    [[nodiscard]] bool IsKnownSkillPhase(const Common::ESkillPhase phase) noexcept
-    {
-        switch (phase)
-        {
-        case Common::ESkillPhase::CastStart:
-        case Common::ESkillPhase::CastCancel:
-        case Common::ESkillPhase::Launch:
-        case Common::ESkillPhase::EffectStart:
-            return true;
-        default:
-            return false;
-        }
-    }
-
     // 목록(Common::GhostNotifies)의 패킷마다 하나씩: 목록에 더하고 여기를 빠뜨리면 ReadGhostNotify 가 빌드되지 않는다.
     [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CAttackNotify& packet) noexcept { return packet.target; }
     [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CRespawnNotify& packet) noexcept { return packet.unitId; }
@@ -37,12 +23,12 @@ namespace
     [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CBotStateNotify& packet) noexcept { return packet.unitId; }
     [[nodiscard]] bool HasKnownValues(const Common::Z2CAttackNotify& /*packet*/) noexcept { return true; }   // 열거 필드 없음
     [[nodiscard]] bool HasKnownValues(const Common::Z2CRespawnNotify& /*packet*/) noexcept { return true; }  // 열거 필드 없음
-    [[nodiscard]] bool HasKnownValues(const Common::Z2CSkillNotify& packet) noexcept { return IsKnownSkillPhase(packet.phase); }
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CSkillNotify& packet) noexcept { return Common::IsKnown(packet.phase); }
     [[nodiscard]] bool HasKnownValues(const Common::Z2CLevelUpNotify& /*packet*/) noexcept { return true; }  // 열거 필드 없음
     [[nodiscard]] bool HasKnownValues(const Common::Z2CBotStateNotify& packet) noexcept
     {
-        return packet.botKind != Common::EBotKind::None && Common::IsKnownBotKind(packet.botKind)
-            && Common::IsKnownBotState(packet.botState);
+        return packet.botKind != Common::EBotKind::None && Common::IsKnown(packet.botKind)
+            && Common::IsKnown(packet.botState);
     }
 
     struct GhostNotifyView

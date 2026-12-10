@@ -2,6 +2,7 @@
 // 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -82,6 +83,23 @@ namespace Common
         // 자기 효과(Self 기술)가 켜졌다. durationMs = 지속 시간. 끄는 통지는 없다(시간이 지나거나 존을 옮기면 꺼진다)
         EffectStart = 3,
     };
+
+    // ESkillPhase 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.
+    inline constexpr std::array kESkillPhaseValues{ESkillPhase::CastStart, ESkillPhase::CastCancel, ESkillPhase::Launch, ESkillPhase::EffectStart};
+
+    // 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.
+    [[nodiscard]] constexpr bool IsKnown(const ESkillPhase value) noexcept
+    {
+        switch (value)
+        {
+        case ESkillPhase::CastStart:
+        case ESkillPhase::CastCancel:
+        case ESkillPhase::Launch:
+        case ESkillPhase::EffectStart:
+            return true;
+        }
+        return false;
+    }
 
     // 룻을 주울 수 있는 거리. 클라이언트도 이 안에서만 줍기를 보낸다.
     inline constexpr float kPickupRange = 3.0f;

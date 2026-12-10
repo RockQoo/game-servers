@@ -9,7 +9,8 @@
 #   csConsts        true 면 C# 에서 enum 이 아니라 그 이름의 static partial class 안 상수(밑 타입)로 만든다
 #   type            밑 타입(int8·uint8·int16·uint16·int32·uint32·int64)
 #   cppGlobalUsing  true 면 C++ 에 `using Common::이름;`(Common:: 없이 쓰게)
-#   cppValues       true 면 C++ 에 값 전부의 목록 `inline constexpr std::array k이름Values`(선언 순서)도 낸다
+#   cppValues       true 면 C++ 에 값 전부의 목록 `inline constexpr std::array k이름Values`(선언 순서)와 `IsKnown(값)`(정의 안인가)도 낸다
+#   cppNames        true 면 C++ 에 이름 표 `k이름Names`(Core::EnumName{값 이름의 snake_case, 값}, Core::FindEnum·NameOf 로 찾는다)도 낸다
 #   reserved        쓰면 안 되는 값(지운 번호 -- 옛 값이 다른 뜻으로 읽히지 않게 재사용하지 않는다)
 #   groups          대역(name·range·cs·doc·values). 대역이 없으면 values 를 바로 쓴다
 #   values          name·value(10진 또는 0x16진, 같은 열거형 안에서 겹치지 않는다)·doc,

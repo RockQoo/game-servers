@@ -35,11 +35,11 @@ void ClassTable::OnLoaded(const Core::CsvFile& file)
     std::ranges::sort(_specs, {}, &ClassSpec::classId);
 
     // 코드의 직업이 전부 있어야 한다 -- 없으면 그 직업 계정이 들어올 때 수치를 고르지 못한다.
-    for (const auto value : std::views::iota(uint8_t{1}, static_cast<uint8_t>(std::size(Common::kClassKeys))))
+    for (const auto id : Common::kECharacterClassValues)
     {
-        if (const auto id = static_cast<Common::ECharacterClass>(value); Common::IsPlayableClass(id) && !Find(id))
+        if (Common::IsPlayableClass(id) && !Find(id))
         {
-            Fail(std::format("{} 직업 '{}'(id {}) 줄이 없다", file.Name(), Common::ClassKeyOf(id), value));
+            Fail(std::format("{} 직업 '{}'(id {}) 줄이 없다", file.Name(), Common::ClassKeyOf(id), std::to_underlying(id)));
         }
     }
 }

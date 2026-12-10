@@ -43,12 +43,17 @@ public static partial class Emitter
             std.Add("cstddef");
         }
 
-        if (file.Enums.Any(e => e.CppValues))
+        if (file.Enums.Any(e => e.CppValues || e.CppNames))
         {
             std.Add("array");
         }
 
         var includes = new SortedSet<string>(file.CppIncludes, StringComparer.Ordinal);
+        if (file.Enums.Any(e => e.CppNames))
+        {
+            includes.Add("Server/Core/Src/Base/EnumNames.h");
+        }
+
         CppWireIncludes(file, target, wire, std, includes);
         foreach (var header in std)
         {
@@ -94,6 +99,34 @@ public static partial class Emitter
                 w.Line();
                 w.Line(1, $"// {def.Name} 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.");
                 w.Line(1, $"inline constexpr std::array k{def.Name}Values{{{string.Join(", ", def.Values.Select(v => $"{def.Name}::{v.Name}"))}}};");
+                w.Line();
+                w.Line(1, "// 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.");
+                w.Line(1, $"[[nodiscard]] constexpr bool IsKnown(const {def.Name} value) noexcept");
+                w.Line(1, "{");
+                w.Line(2, "switch (value)");
+                w.Line(2, "{");
+                foreach (var value in def.Values)
+                {
+                    w.Line(2, $"case {def.Name}::{value.Name}:");
+                }
+
+                w.Line(3, "return true;");
+                w.Line(2, "}");
+                w.Line(2, "return false;");
+                w.Line(1, "}");
+            }
+
+            if (def.CppNames)
+            {
+                w.Line();
+                w.Line(1, $"// {def.Name} 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.");
+                w.Line(1, $"inline constexpr std::array k{def.Name}Names{{");
+                foreach (var value in def.Values)
+                {
+                    w.Line(2, $"Core::EnumName{{\"{EmitterData.Snake(value.Name)}\", {def.Name}::{value.Name}}},");
+                }
+
+                w.Line(1, "};");
             }
         }
 

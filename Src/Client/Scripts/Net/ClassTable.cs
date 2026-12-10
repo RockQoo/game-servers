@@ -17,7 +17,7 @@ public readonly partial record struct ClassSpec
 /// </summary>
 public sealed partial class ClassTable
 {
-    // 서버 Common::kClassKeys 와 같은 목록. 직업을 늘릴 때 같이 고칠 곳은 Src/Server/Common/Src/CharacterClass.h 맨 위.
+    // 서버 Common::kECharacterClassNames(생성, 값 이름의 snake_case)와 같은 목록. 직업을 늘릴 때 같이 고칠 곳은 Src/Server/Common/Src/CharacterClass.h 맨 위.
     private static readonly Dictionary<CharacterClass, string> Keys = new()
     {
         [CharacterClass.Knight] = "knight",

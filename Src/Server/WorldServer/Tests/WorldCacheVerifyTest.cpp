@@ -54,8 +54,7 @@ namespace
     }
 
     // 카테고리로는 그 캐시에 오지만 이 빌드가 모르는 세부 종류.
-    template <typename TSubTask>
-    [[nodiscard]] Common::TaskRecord WithKind(Common::TaskRecord record, const Common::ETaskCategory category, const TSubTask subTask)
+    [[nodiscard]] Common::TaskRecord WithKind(Common::TaskRecord record, const Common::ETaskCategory category, const uint8_t subTask)
     {
         record.kind = Common::MakeTaskKind(category, subTask);
         return record;
@@ -85,22 +84,22 @@ TEST(WorldCacheVerifyTest, RejectsMalformedBodyAndUnknownKindWithTheirReason)
     shortRecord.payload.pop_back();
     EXPECT_EQ(cache.Verify(shortRecord), ETaskVerifyResult::Malformed) << "모자란 바이트";
 
-    EXPECT_EQ(cache.Verify(WithKind(GoldRecord(10, 0), Common::ETaskCategory::Currency, static_cast<Common::ECurrencyTask>(2))),
+    EXPECT_EQ(cache.Verify(WithKind(GoldRecord(10, 0), Common::ETaskCategory::Currency, 2)),
               ETaskVerifyResult::UnknownKind) << "재화의 모르는 세부 종류";
 
     const LevelCache levelCache;
     const auto level = Record(Common::LevelUpdateTask(Common::LevelInfo{.level = 1, .exp = 5}, Common::kStartLevel));
-    EXPECT_EQ(levelCache.Verify(WithKind(level, Common::ETaskCategory::Level, static_cast<Common::ELevelTask>(2))),
+    EXPECT_EQ(levelCache.Verify(WithKind(level, Common::ETaskCategory::Level, 2)),
               ETaskVerifyResult::UnknownKind) << "레벨의 모르는 세부 종류";
 
     const MailCache mailCache;
     const auto mail = Record(Common::MailAddTask(SampleMail(11), Common::MailInfo::kEmpty));
-    EXPECT_EQ(mailCache.Verify(WithKind(mail, Common::ETaskCategory::Mail, static_cast<Common::EMailTask>(3))),
+    EXPECT_EQ(mailCache.Verify(WithKind(mail, Common::ETaskCategory::Mail, 3)),
               ETaskVerifyResult::UnknownKind) << "우편의 모르는 세부 종류";
 
     const ItemCache itemCache;
     const auto item = Record(Common::ItemAddTask(Common::ItemInfo{Common::ItemId{31}, Common::ItemTemplateId{2}, 3}, Common::ItemInfo::kEmpty));
-    EXPECT_EQ(itemCache.Verify(WithKind(item, Common::ETaskCategory::Item, static_cast<Common::EItemTask>(4))),
+    EXPECT_EQ(itemCache.Verify(WithKind(item, Common::ETaskCategory::Item, 4)),
               ETaskVerifyResult::UnknownKind) << "아이템의 모르는 세부 종류";
 }
 
@@ -238,7 +237,7 @@ TEST(WorldCacheVerifyTest, PlayerInfoDropsWholeStreamOnOneBadTask)
     EXPECT_FALSE(player.VerifyUnitOfWork(stream)) << "남는 바이트";
 
     auto unknownCategory = GoldRecord(10, 0);
-    unknownCategory.kind = Common::MakeTaskKind(static_cast<Common::ETaskCategory>(99), Common::ECurrencyTask::Updated);
+    unknownCategory.kind = Common::MakeTaskKind(static_cast<Common::ETaskCategory>(99), 1);
     stream.tasks = {GoldRecord(10, 0), unknownCategory};
     EXPECT_FALSE(player.VerifyUnitOfWork(stream)) << "모르는 카테고리";
 }

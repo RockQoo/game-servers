@@ -7,6 +7,7 @@ enums:
   - name: EBotKind
     cs: BotKind
     type: uint8
+    cppValues: true
     doc: |
       그 접속을 누가 조종하나. World 가 로그인 때 정하고(클라이언트가 스스로 정할 수 없다) W2ZEnterZone 으로 존에 넘긴다.
       존은 None 이 아닌 접속의 상태 알림(C2ZBotState)만 받는다.
@@ -24,6 +25,7 @@ enums:
   - name: EBotState
     cs: BotState
     type: uint8
+    cppValues: true
     doc: |
       봇이 지금 하는 일 = 봇 행동 트리(BotServer BotBrain)의 맨 위 가지 하나. 값 순서가 트리의 우선순위다(작은 값을 먼저 검사한다) --
       클라이언트 봇 패널이 이 순서대로 세로 목록을 그리고 지금 가지에 불을 켠다. 가지를 늘리거나 순서를 바꾸면 트리와 같이 고친다.

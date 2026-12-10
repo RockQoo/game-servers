@@ -22,62 +22,23 @@ namespace Common
         Level = 4,   // 레벨·경험치
     };
 
-    // 세부 동작 enum 은 task.yml 값이 "카테고리 << 8 | 세부 동작"과 같은지 아래 static_assert 로 보는 데만 쓴다(코드는 ETaskType).
-    // 0 은 비워 둔다: taskKind 0 이 무효 값이 되게.
-    enum class EMailTask : uint8_t
+    [[nodiscard]] constexpr uint16_t MakeTaskKind(const ETaskCategory category, const uint8_t subTask) noexcept
     {
-        Added = 1,
-        Removed = 2,
-    };
-
-    // 어느 재화인지는 페이로드의 ECurrencyType 이라 종류가 늘어도 세부 동작은 하나다.
-    enum class ECurrencyTask : uint8_t
-    {
-        Updated = 1,
-    };
-
-    // 새 묶음만 itemId(RUID)를 받고, 개수 변경은 그 id 를 가리킨다.
-    enum class EItemTask : uint8_t
-    {
-        Added = 1,
-        CountChanged = 2,
-        Removed = 3,
-    };
-
-    // 레벨과 경험치는 한 쌍(LevelInfo)으로 덮는다: 따로 태스크를 두면 둘 사이의 시점이 갈린다.
-    enum class ELevelTask : uint8_t
-    {
-        Updated = 1,
-    };
-
-    template <typename TSubTask>
-        requires std::is_enum_v<TSubTask>
-    [[nodiscard]] constexpr uint16_t MakeTaskKind(const ETaskCategory category, const TSubTask subTask) noexcept
-    {
-        return static_cast<uint16_t>((static_cast<uint16_t>(category) << 8)
-                                     | static_cast<uint16_t>(static_cast<uint8_t>(subTask)));
+        return static_cast<uint16_t>((static_cast<uint16_t>(category) << 8) | subTask);
     }
-
-    // ETaskType(원본 Shared/Schema/task.yml)은 MakeTaskKind 결과와 같은 평면 값이다. 태스크를 늘리면 yml 값 + 아래 static_assert 한 줄.
-    // 2단 인코딩을 없애지 않는 이유: World 는 카테고리만 보고 캐시를 고르고 모르는 카테고리를 통째로 건너뛴다.
-    template <typename TSubTask>
-    [[nodiscard]] constexpr bool IsTaskType(const ETaskType type, const ETaskCategory category, const TSubTask subTask) noexcept
-    {
-        return static_cast<uint16_t>(type) == MakeTaskKind(category, subTask);
-    }
-    static_assert(static_cast<uint16_t>(ETaskType::None) == 0);
-    static_assert(IsTaskType(ETaskType::MailAdd, ETaskCategory::Mail, EMailTask::Added));
-    static_assert(IsTaskType(ETaskType::MailDel, ETaskCategory::Mail, EMailTask::Removed));
-    static_assert(IsTaskType(ETaskType::CurrencyUpdate, ETaskCategory::Currency, ECurrencyTask::Updated));
-    static_assert(IsTaskType(ETaskType::ItemAdd, ETaskCategory::Item, EItemTask::Added));
-    static_assert(IsTaskType(ETaskType::ItemCount, ETaskCategory::Item, EItemTask::CountChanged));
-    static_assert(IsTaskType(ETaskType::ItemDel, ETaskCategory::Item, EItemTask::Removed));
-    static_assert(IsTaskType(ETaskType::LevelUpdate, ETaskCategory::Level, ELevelTask::Updated));
 
     [[nodiscard]] constexpr ETaskCategory CategoryOf(const uint16_t taskKind) noexcept
     {
         return static_cast<ETaskCategory>(static_cast<uint8_t>(taskKind >> 8));
     }
+
+    // ETaskType(원본 Shared/Schema/task.yml)은 카테고리마다 대역 하나라 대역 밖 값은 codegen 이 멈춘다. 여기는 대역과 카테고리 번호의 짝만 본다.
+    // 2단 인코딩을 없애지 않는 이유: World 는 카테고리만 보고 캐시를 고르고 모르는 카테고리를 통째로 건너뛴다.
+    static_assert(static_cast<uint16_t>(ETaskType::None) == 0);
+    static_assert(CategoryOf(std::to_underlying(ETaskType::MailAdd)) == ETaskCategory::Mail);
+    static_assert(CategoryOf(std::to_underlying(ETaskType::CurrencyUpdate)) == ETaskCategory::Currency);
+    static_assert(CategoryOf(std::to_underlying(ETaskType::ItemAdd)) == ETaskCategory::Item);
+    static_assert(CategoryOf(std::to_underlying(ETaskType::LevelUpdate)) == ETaskCategory::Level);
 
     // 쓰기가 실패하면(uint16 상한 초과) 잘린 바이트 대신 TaskWriteFailed. 로그는 부른 쪽(ZoneUnitOfWork)이 문맥과 함께 남기고 롤백한다.
     [[nodiscard]] inline std::expected<TaskRecord, EErrorCode> MakeTaskRecord(const Core::ITask& task)

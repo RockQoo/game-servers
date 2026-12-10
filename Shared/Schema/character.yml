@@ -8,6 +8,8 @@ enums:
   - name: ECharacterClass
     cs: CharacterClass
     type: uint8
+    cppValues: true
+    cppNames: true
     doc: |
       직업. 값은 와이어(C2WLogin·W2CLogin·W2ZEnterZone, 플레이어 출현의 variant)와 DB(players.class_id)에 실린다.
       수치는 Shared/Data/classes.csv 에 있다. 직업을 늘릴 때 같이 고칠 곳은 Src/Server/Common/Src/CharacterClass.h 맨 위.

@@ -1,14 +1,20 @@
 # expect: ok
 # expect-output: Gen/EnumCppValues.h contains #include <array>
-# expect-output: Gen/EnumCppValues.h contains inline constexpr std::array kEAValues{EA::None, EA::A, EA::B};
+# expect-output: Gen/EnumCppValues.h contains inline constexpr std::array kEAValues{EA::None, EA::A, EA::B, EA::LongName};
+# expect-output: Gen/EnumCppValues.h contains [[nodiscard]] constexpr bool IsKnown(const EA value) noexcept
+# expect-output: Gen/EnumCppValues.h contains Core::EnumName{"long_name", EA::LongName},
+# expect-output: Gen/EnumCppValues.h contains #include "Server/Core/Src/Base/EnumNames.h"
 # expect-output: Gen/EnumCppValues.h not-contains kEBValues
+# expect-output: Gen/EnumCppValues.h not-contains IsKnown(const EB
+# expect-output: Gen/EnumCppValues.h not-contains kEBNames
 # expect-output: Gen/EnumCppValues.cs not-contains Values
-# cppValues: true 인 열거형만 C++ 값 목록(k<이름>Values, 선언 순서)을 낸다. 손으로 쓴 목록은 값을 더해도 빌드·테스트가 모른다.
+# cppValues: true 인 열거형만 C++ 값 목록(k<이름>Values, 선언 순서)과 IsKnown 을, cppNames: true 면 snake_case 이름 표를 낸다. 손으로 쓴 목록은 값을 더해도 빌드·테스트가 모른다.
 enums:
   - name: EA
     cs: EA
     type: uint8
     cppValues: true
+    cppNames: true
     values:
       - name: None
         value: 0
@@ -16,6 +22,8 @@ enums:
         value: 1
       - name: B
         value: 2
+      - name: LongName
+        value: 3
   - name: EB
     cs: EB
     type: uint8

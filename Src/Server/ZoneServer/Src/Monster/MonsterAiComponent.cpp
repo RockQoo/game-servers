@@ -491,7 +491,19 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
             return EStatus::Running;
         };
 
-        std::array<Node, 7> trees{};
+        // 값으로 칸을 고르므로 값이 0 부터 빈틈없어야 한다(방식을 더하면 칸 수는 생성 목록을 따라 는다).
+        static_assert([]
+        {
+            for (size_t index = 0; index < Common::kEMonsterAiValues.size(); ++index)
+            {
+                if (std::to_underlying(Common::kEMonsterAiValues[index]) != index)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }());
+        std::array<Node, Common::kEMonsterAiValues.size()> trees{};
         trees[std::to_underlying(EMonsterAi::Dummy)] = Core::BtSelector<Context>(Core::BtSequence<Context>(isDead, stayDead), stand);
         trees[std::to_underlying(EMonsterAi::Melee)] = build(meleeFight, homeThenIdle);
         trees[std::to_underlying(EMonsterAi::Ranged)] = build(rangedFight, homeThenIdle);
@@ -499,6 +511,8 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
         trees[std::to_underlying(EMonsterAi::Pack)] = build(meleeFight, homeThenIdle);
         trees[std::to_underlying(EMonsterAi::Patrol)] = build(meleeFight, homeThenPatrol);
         trees[std::to_underlying(EMonsterAi::Boss)] = build(bossFight, homeThenIdle);
+        // 방식을 더하고 위 줄을 빠뜨리면 빈 트리를 부르기 전에 여기서 멈춘다.
+        assert(std::ranges::all_of(trees, [](const Node& tree) { return static_cast<bool>(tree); }));
         return trees;
     }();
     return s_trees.at(std::to_underlying(ai));

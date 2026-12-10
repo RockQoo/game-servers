@@ -7,7 +7,7 @@
 #include "Unit/MoveComponent.h"
 #include "Zone/Zone.h"
 
-#include "Server/Common/Src/BotState.h"
+#include "Server/Common/Gen/Bot.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
@@ -76,7 +76,7 @@ void PlayerStreamHandler::HandleBotState(const PlayerContext& context, const Com
 {
     auto& player = context.player;
     const auto kind = player.GetBotKind();
-    if (kind == Common::EBotKind::None || packet.state == Common::EBotState::None || !Common::IsKnownBotState(packet.state))
+    if (kind == Common::EBotKind::None || packet.state == Common::EBotState::None || !Common::IsKnown(packet.state))
     {
         // 사람 접속이 보냈다는 것 자체가 이상 신호라 한 번은 남기고, 패킷마다 남기면 로그가 그만큼 늘어 그 뒤는 세기만 한다.
         // 재현: ZoneFlowBotStateTest.StateFromAPlayerWhoIsNotABotIsDropped

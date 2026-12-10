@@ -2,7 +2,10 @@
 // 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen).
 #pragma once
 
+#include <array>
 #include <cstdint>
+
+#include "Server/Core/Src/Base/EnumNames.h"
 
 namespace Common
 {
@@ -16,5 +19,28 @@ namespace Common
         Knight = 1,
         // 마법사: HP 낮고 사거리 김
         Mage = 2,
+    };
+
+    // ECharacterClass 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.
+    inline constexpr std::array kECharacterClassValues{ECharacterClass::None, ECharacterClass::Knight, ECharacterClass::Mage};
+
+    // 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.
+    [[nodiscard]] constexpr bool IsKnown(const ECharacterClass value) noexcept
+    {
+        switch (value)
+        {
+        case ECharacterClass::None:
+        case ECharacterClass::Knight:
+        case ECharacterClass::Mage:
+            return true;
+        }
+        return false;
+    }
+
+    // ECharacterClass 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.
+    inline constexpr std::array kECharacterClassNames{
+        Core::EnumName{"none", ECharacterClass::None},
+        Core::EnumName{"knight", ECharacterClass::Knight},
+        Core::EnumName{"mage", ECharacterClass::Mage},
     };
 }

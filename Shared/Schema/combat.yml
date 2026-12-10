@@ -95,6 +95,7 @@ enums:
   - name: ESkillPhase
     cs: SkillPhase
     type: uint8
+    cppValues: true
     doc: 시전·투사체 통지(Z2CSkillNotify)의 단계. 결과(피해)는 따로 Z2CAttackNotify 로 온다.
     values:
       - name: CastStart
