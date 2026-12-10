@@ -63,7 +63,7 @@ namespace TestSupport
     // 빈 칸은 이 함수가 채워 버리므로 검사가 끝난 Player 에만 쓴다. 모델을 늘리면 여기에도 한 줄(아래 static_assert 가 빠짐을 잡는다).
     [[nodiscard]] inline int32_t CountEmptyModels(Player& player)
     {
-        static_assert(CoversEachPlayerModelSlotOnce<MailModel, CurrencyModel, BagModel, LevelModel>());
+        static_assert(CoversEachSlotOnce<EPlayerModel, MailModel, CurrencyModel, BagModel, LevelModel>());
         return int32_t{RefillsEmptyModel<MailModel>(player, std::vector<Common::MailInfo>{})}
             + int32_t{RefillsEmptyModel<CurrencyModel>(player, std::vector<Common::CurrencyInfo>{})}
             + int32_t{RefillsEmptyModel<BagModel>(player, std::vector<Common::ItemInfo>{})}

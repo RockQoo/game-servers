@@ -49,6 +49,9 @@
     <ClInclude Include="Src\Unit\MoveValidator.h">
       <Filter>Unit</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Unit\SlotArray.h">
+      <Filter>Unit</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Unit\UnitComponent.h">
       <Filter>Unit</Filter>
     </ClInclude>

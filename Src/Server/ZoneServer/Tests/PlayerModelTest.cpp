@@ -37,9 +37,9 @@ namespace
 
     // ── 칸은 모델마다 하나 ── 칸 번호를 겹쳐 적어도 concept 는 막지 못하므로 모델 목록 검사가 막는다.
     static_assert(PlayerModelType<SameSlotAsMailProbeModel>);
-    static_assert(CoversEachPlayerModelSlotOnce<MailModel, CurrencyModel, BagModel, LevelModel>());
-    static_assert(!CoversEachPlayerModelSlotOnce<MailModel, SameSlotAsMailProbeModel, BagModel, LevelModel>());   // 겹침
-    static_assert(!CoversEachPlayerModelSlotOnce<MailModel, CurrencyModel, BagModel>());                         // 빠짐
+    static_assert(CoversEachSlotOnce<EPlayerModel, MailModel, CurrencyModel, BagModel, LevelModel>());
+    static_assert(!CoversEachSlotOnce<EPlayerModel, MailModel, SameSlotAsMailProbeModel, BagModel, LevelModel>());   // 겹침
+    static_assert(!CoversEachSlotOnce<EPlayerModel, MailModel, CurrencyModel, BagModel>());                         // 빠짐
 
     class PlayerModelTest : public ::testing::Test
     {

@@ -3,6 +3,7 @@
 #include "Unit/ClientRoute.h"
 #include "Unit/CombatComponent.h"
 #include "Unit/MoveComponent.h"
+#include "Unit/SlotArray.h"
 #include "Unit/UnitComponent.h"
 
 #include "Server/Common/Src/Ids.h"
@@ -76,18 +77,17 @@ public:
         return *Find<T>();
     }
 
-    // 칸 번호가 타입마다 하나라 static_cast 가 안전하다.
     template <UnitComponentType T>
     [[nodiscard]] Core::RwLocked<T>* Find() noexcept
     {
-        auto* slot = static_cast<UnitComponentSlot<T>*>(_components.at(std::to_underlying(T::kSlot)).get());
+        auto* const slot = _components.Find<UnitComponentSlot<T>>(T::kSlot);
         return slot == nullptr ? nullptr : &slot->Get();
     }
 
     template <UnitComponentType T>
     [[nodiscard]] const Core::RwLocked<T>* Find() const noexcept
     {
-        const auto* slot = static_cast<const UnitComponentSlot<T>*>(_components.at(std::to_underlying(T::kSlot)).get());
+        const auto* const slot = _components.Find<const UnitComponentSlot<T>>(T::kSlot);
         return slot == nullptr ? nullptr : &slot->Get();
     }
 
@@ -160,12 +160,10 @@ protected:
     template <UnitComponentType T, typename... Args>
     void AddComponent(Args&&... args)
     {
-        auto& slot = _components.at(std::to_underlying(T::kSlot));
-        if (slot != nullptr)
+        if (!_components.TryEmplace<UnitComponentSlot<T>>(T::kSlot, std::forward<Args>(args)...))
         {
             throw std::logic_error("유닛 컴포넌트 칸을 두 번 채웠다");
         }
-        slot = std::make_unique<UnitComponentSlot<T>>(std::forward<Args>(args)...);
     }
 
 private:
@@ -176,7 +174,7 @@ private:
     const EType _type;
     Common::ZoneId _zoneId;
 
-    std::array<IUnitComponentSlot::UPtr, kUnitComponentCount> _components{};
+    SlotArray<EUnitComponent, IUnitComponentSlot> _components;
 
     std::atomic<bool> _crossingZone{false};
     std::atomic<bool> _leftByHandoff{false};

@@ -79,12 +79,10 @@ public:
     template <PlayerModelType T, typename... Args>
     void AddModel(Args&&... args)
     {
-        auto& slot = _models.at(std::to_underlying(T::kSlot));
-        if (slot != nullptr)
+        if (!_models.TryEmplace<PlayerModelSlot<T>>(T::kSlot, std::forward<Args>(args)...))
         {
             throw std::logic_error("플레이어 모델 칸을 두 번 채웠다");
         }
-        slot = std::make_unique<PlayerModelSlot<T>>(std::forward<Args>(args)...);
     }
 
     // kLocked 모델이면 RwLocked<T>&, 아니면 T&. 빈 칸은 없다(입장이 모든 Init 을 부른다) -- 비어 있으면 그 자리에서 멈춘다.
@@ -110,11 +108,10 @@ public:
     void RollbackUoW(const ZoneUnitOfWork& unitOfWork) noexcept override;
 
 private:
-    // 칸 번호가 타입마다 하나라 static_cast 가 안전하다(모델 목록 static_assert, PlayerContents.cpp).
     template <PlayerModelType T>
     [[nodiscard]] PlayerModelSlot<T>& SlotOf() const noexcept
     {
-        auto* const slot = static_cast<PlayerModelSlot<T>*>(_models.at(std::to_underlying(T::kSlot)).get());
+        auto* const slot = _models.Find<PlayerModelSlot<T>>(T::kSlot);
         assert(slot != nullptr && "채우지 않은 플레이어 모델 칸");
         if (slot == nullptr) [[unlikely]]
         {
@@ -136,5 +133,5 @@ private:
     std::chrono::steady_clock::time_point _chatRefilledAt{};
     bool _chatDropping{false};
 
-    std::array<IPlayerModelSlot::UPtr, kPlayerModelCount> _models{};
+    SlotArray<EPlayerModel, IPlayerModelSlot> _models;
 };

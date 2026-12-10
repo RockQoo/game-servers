@@ -5,7 +5,7 @@
 class Unit;
 struct UnitTickContext;
 
-// 칸 번호가 곧 배열 인덱스라 검색 없이 찾는다. 컴포넌트를 늘리면 여기에 한 줄, 그 클래스에 kSlot 한 줄.
+// Unit 의 칸 배열(SlotArray) 번호. 컴포넌트를 늘리면 여기에 한 줄, 그 클래스에 kSlot 한 줄, Unit.cpp 의 static_assert 에 한 줄.
 enum class EUnitComponent : uint8_t
 {
     Move,
@@ -14,8 +14,6 @@ enum class EUnitComponent : uint8_t
     Loot,        // 룻만
     Count,
 };
-
-inline constexpr size_t kUnitComponentCount = std::to_underlying(EUnitComponent::Count);
 
 // 틱 때 잠금을 누가 잡는가. Self 는 컴포넌트가 스스로 잠근다 -- 읽기로 먼저 걸러 할 일이 있을 때만 쓰기처럼 나눠 잡을 때.
 enum class ETickMode : uint8_t

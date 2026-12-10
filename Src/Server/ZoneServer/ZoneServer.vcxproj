@@ -126,6 +126,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Unit\GhostUnit.h" />
     <ClInclude Include="Src\Unit\MoveComponent.h" />
     <ClInclude Include="Src\Unit\MoveValidator.h" />
+    <ClInclude Include="Src\Unit\SlotArray.h" />
     <ClInclude Include="Src\Unit\UnitComponent.h" />
     <ClInclude Include="Src\Unit\Unit.h" />
     <ClInclude Include="Src\Unit\UnitContainer.h" />
