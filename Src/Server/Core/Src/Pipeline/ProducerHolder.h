@@ -216,27 +216,39 @@ namespace Core
         return ProducerHolder::Instance().GetProducer(T_PRODUCER_TYPE);
     }
 
+    namespace Detail
+    {
+        // 레인이 없으면 본문을 만들기 전에 버린다. fillBody 가 본문을 채운다(본문 없는 메시지는 아무것도 안 한다).
+        template <EProducerType T_PRODUCER_TYPE, typename TMsgId, typename TFillBody>
+        void PushMessage(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId,
+                         const uint64_t allocCount, const TFillBody& fillBody)
+        {
+            MessageProducer* const producer = GetProducer<T_PRODUCER_TYPE>();
+            if (producer == nullptr)
+            {
+                LOG.Warning(ELogCategory::General, "만들지 않은 레인으로 메시지를 보냈다")
+                    .KV("Producer", ToString(T_PRODUCER_TYPE));
+                return;
+            }
+
+            CountAlloc(EAllocSite::LaneMessage, allocCount);   // 부하 지표(켰을 때만)
+            auto message = std::make_unique<Message>();
+            message->msgType = static_cast<uint32_t>(msgType);
+            message->targetProcessorId = targetProcessorId;
+            message->msgOwnerId = msgOwnerId;
+            fillBody(*message);
+
+            producer->PushMsg(std::move(message));
+        }
+    }
+
     // msgType = 어느 함수, targetProcessorId = 어느 객체, msgOwnerId = 어느 레인(스레드).
     template <EProducerType T_PRODUCER_TYPE, typename TMsgId, typename TBody>
     void PushMsg(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId,
                  TBody body)
     {
-        MessageProducer* const producer = GetProducer<T_PRODUCER_TYPE>();
-        if (producer == nullptr)
-        {
-            LOG.Warning(ELogCategory::General, "만들지 않은 레인으로 메시지를 보냈다")
-                .KV("Producer", ToString(T_PRODUCER_TYPE));
-            return;
-        }
-
-        CountAlloc(EAllocSite::LaneMessage, 2);   // 부하 지표(켰을 때만): 메시지 + 본문
-        auto message = std::make_unique<Message>();
-        message->msgType = static_cast<uint32_t>(msgType);
-        message->targetProcessorId = targetProcessorId;
-        message->msgOwnerId = msgOwnerId;
-        message->body = std::make_shared<TBody>(std::move(body));
-
-        producer->PushMsg(std::move(message));
+        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 2,   // 메시지 + 본문
+            [&body](Message& message) { message.body = std::make_shared<TBody>(std::move(body)); });
     }
 
     // 2단 수신이 본문을 복사 없이 다른 레인으로 넘긴다. 받는 쪽이 const 로만 읽으므로 공유해도 안전하다.
@@ -244,41 +256,13 @@ namespace Core
     void PushMsg(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId,
                  std::shared_ptr<const TBody> body)
     {
-        MessageProducer* const producer = GetProducer<T_PRODUCER_TYPE>();
-        if (producer == nullptr)
-        {
-            LOG.Warning(ELogCategory::General, "만들지 않은 레인으로 메시지를 보냈다")
-                .KV("Producer", ToString(T_PRODUCER_TYPE));
-            return;
-        }
-
-        CountAlloc(EAllocSite::LaneMessage);   // 본문은 공유하므로 메시지 하나만
-        auto message = std::make_unique<Message>();
-        message->msgType = static_cast<uint32_t>(msgType);
-        message->targetProcessorId = targetProcessorId;
-        message->msgOwnerId = msgOwnerId;
-        message->body = std::const_pointer_cast<TBody>(std::move(body));
-
-        producer->PushMsg(std::move(message));
+        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 1,   // 본문은 공유하므로 메시지 하나만
+            [&body](Message& message) { message.body = std::const_pointer_cast<TBody>(std::move(body)); });
     }
 
     template <EProducerType T_PRODUCER_TYPE, typename TMsgId>
     void PushMsg(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId)
     {
-        MessageProducer* const producer = GetProducer<T_PRODUCER_TYPE>();
-        if (producer == nullptr)
-        {
-            LOG.Warning(ELogCategory::General, "만들지 않은 레인으로 메시지를 보냈다")
-                .KV("Producer", ToString(T_PRODUCER_TYPE));
-            return;
-        }
-
-        CountAlloc(EAllocSite::LaneMessage);
-        auto message = std::make_unique<Message>();
-        message->msgType = static_cast<uint32_t>(msgType);
-        message->targetProcessorId = targetProcessorId;
-        message->msgOwnerId = msgOwnerId;
-
-        producer->PushMsg(std::move(message));
+        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 1, [](Message& /*message*/) {});
     }
 }
