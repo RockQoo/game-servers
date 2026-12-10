@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>몬스터가 틱마다 하던 확인 줄이기: 몰린 곳 존 틱 565us → 85us</title>
+<title>몬스터가 틱마다 하던 확인 줄이기: 몰린 곳 존 틱 565us → 85us, 스포너 훑기 없앰</title>
 <style>
   :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
           --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
@@ -58,7 +58,7 @@
 
 <header>
   <a class="more" href="index.html#docs">← 기록 목록</a>
-  <h1>몬스터가 틱마다 하던 확인 줄이기: 몰린 곳 존 틱 565us → 85us</h1>
+  <h1>몬스터가 틱마다 하던 확인 줄이기: 몰린 곳 존 틱 565us → 85us, 스포너 훑기 없앰</h1>
   <p class="lead">2026-12-11 · 비교 기준 <code>961c6aa</code> · <a href="aoi-tick-locks.html">시야 갱신의 잠금과 훑기 줄이기</a>의 다음 단계</p>
 </header>
 
@@ -167,6 +167,48 @@ void SyncPositionMark() noexcept { _marks.position.store(GetPosition(), std::mem
   <p>서버 부하(<code>Scripts/perf.ps1 -Mode gather</code>)는 재지 않았다. 이 모드는 봇이 몬스터가 없는 마을(존 1)에 모이므로 쉬는 몬스터의 둘레에 플레이어가 없어 이 경로가 돌지 않는다.</p>
 </section>
 
+<!-- 이어서: 스포너는 죽음 통지로 -->
+<section id="spawner-death-notice">
+  <h2>이어서: 스포너는 틱마다 훑지 않고 죽음 통지로 안다</h2>
+  <p class="one">몬스터 스포너(<code>MonsterSpawner</code>)는 틱마다 자리 전부를 돌며 자리의 몬스터를 컨테이너에서 찾고(<code>FindUnit</code>, 컨테이너 읽기 잠금) 쓰러졌는지 읽었다(전투 칸 읽기 잠금). 룻 스포너(<code>LootSpawner</code>)도 틱마다 바닥의 룻 전부를 컨테이너에서 찾았다. 몬스터 자리 2,000개와 룻 2,000개가 있으면 한 틱에 컨테이너 읽기 잠금을 4,000번 잡았고, 대부분은 아무 일도 없는 확인이었다.</p>
+  <p>몬스터가 쓰러지는 곳은 전투 적용(<code>CombatResolver::OnKilled</code>) 하나이고 스포너와 같은 존 틱 스레드다. 그래서 쓰러질 때 스포너에 바로 알리고(<code>MonsterSpawner::OnKilled</code>), 스포너는 시체를 치울 시각을 대기열(시각이 이른 것이 앞인 힙)에 넣는다. 치울 때는 다시 세울 시각을 넣는다. 틱은 때가 된 것만 꺼내 자리 번호 순으로 처리한다. 같은 틱에 여럿이면 세우는 순서가 새 unitId 와 출현 알림 순서를 정하므로, 전처럼 자리 번호 순서를 지킨다.</p>
+  <p>룻은 수명이 하나라 넣은 순서가 곧 만기 순서다. 목록을 만기 순으로 두고 만기가 지난 앞부분만 본다. 만기 전에 주워 간 룻은 전에는 다음 틱에 목록에서 빠졌지만 이제는 만기 때 빠진다. 치우는 룻과 그 시각·순서는 같고, 바뀐 것은 테스트·통계용 개수(<code>GetActiveCount</code>)가 주운 룻을 만기까지 센다는 것뿐이다.</p>
+  <div class="pair">
+    <div class="before"><b>전 — <code>MonsterSpawner.cpp</code> Tick (c01024b)</b>
+<pre>for (auto&amp; slot : _slots)                         // 자리 전부, 틱마다
+{
+    ...
+    const auto unit = _zone.Units().FindUnit(slot.unitId);   // 컨테이너 읽기 잠금
+    if (unit &amp;&amp; !unit-&gt;IsDead())                             // 전투 칸 읽기 잠금
+    {
+        continue;
+    }
+    ...</pre></div>
+    <div class="after"><b>후 — <code>MonsterSpawner.cpp</code>, <code>CombatResolver.cpp</code></b>
+<pre>// CombatResolver::OnKilled (같은 TICK 스레드)
+_zone.Spawner().OnKilled(target.GetUnitId(), now);   // 치울 시각을 대기열에
+
+// MonsterSpawner::Tick
+while (!_due.empty() &amp;&amp; _due.front().at &lt;= now)      // 때가 된 것만
+{
+    std::ranges::pop_heap(_due, std::ranges::greater{}, &amp;Due::at);
+    ...
+}
+std::ranges::sort(_dueSlots);                        // 자리 번호 순서는 전과 같게</pre></div>
+  </div>
+  <table>
+    <tr><th>장면</th><th>존 틱 전 (us)</th><th>존 틱 후 (us)</th><th>변화</th></tr>
+    <tr><td>살아 있는 몬스터 자리 500개 + 만기 전 룻 500개</td><td>66.3</td><td>37.3</td><td class="goodt">44% 줄었다</td></tr>
+    <tr><td>살아 있는 몬스터 자리 2,000개 + 만기 전 룻 2,000개</td><td>266.6</td><td>112.7</td><td class="goodt">58% 줄었다</td></tr>
+    <tr><td>룻 스포너 틱 하나만, 룻 2,000개</td><td>38.91</td><td>0.02</td><td class="goodt">거의 0</td></tr>
+  </table>
+  <p class="note">조건: 위 ⑥ 마이크로 측정과 같은 PC·빌드·워커 4개. 존 한 변 1,000에 몬스터 자리를 격자로 고르게 세우고(플레이어 없음, 몬스터는 쉰다) 룻을 한 번에 떨어뜨린 뒤 2틱 편입하고 200틱(10초, 룻 만기 30초 전) 평균을 한 번으로, 7번의 중앙값을 냈다. 전 = <code>c01024b</code>(P-14 커밋), 후 = 그 커밋 + 이 수정, 번갈아 3번 돌린 값의 중앙값. 세 번 모두 후가 빨랐다(2,000 + 2,000: 266.6 → 113.1, 263.3 → 112.0, 270.5 → 112.7us).</p>
+  <p>잠금 횟수: 몬스터 자리 200개와 만기 전 룻 500개가 있는 존의 한 틱(리뷰 사실 확인과 같은 모양)에서 컨테이너 읽기 잠금이 700번에서 0번이 되었다.</p>
+  <p>서버 부하(봇 300명이 몬스터가 없는 마을에 모임)에서는 몬스터만 서 있는 존들의 틱이 조금 줄었다. 몬스터 704마리가 선 존 5의 틱 평균 중앙값이 전 1 0.24ms, 후 1 0.15ms, 전 2 0.25ms, 후 2 0.20ms였고, 틱 중 스포너 몫(<code>SpawnPct</code>, 50ms 대비)은 0.1%에서 0%가 되었다. 몬스터 255~314마리인 존 2·3·4·6은 0.11~0.16ms에서 0.10~0.14ms였다. 이 부하에서는 몬스터가 죽지 않아 대기열에 들어가는 것이 없다.</p>
+  <p class="note">조건: 2026-12-11 02:46~02:51, <code>Scripts/perf.ps1 -Mode gather -Bots 300 -Duration 60</code>(준비 뒤 60초, <code>intervals.perf_ms</code> 1000, 할당 계수기 켬), Release x64, 존 6개 · Zone 프로세스 3개 · World · Gateway, 모이는 곳은 존 1(600, 600). 전 = <code>c01024b</code>를 worktree 로 새로 빌드(Rebuild), 후 = 그 커밋 + 이 수정, 실행마다 서버를 새로 띄워 전·후를 번갈아 2번씩. 알림 보내기 스레드 큐(BROADCAST) 대기가 5ms를 넘은 초는 네 회차 모두 없었다(최대 185·331·245·235us).</p>
+  <p class="note">같은 결과 확인: 위 ⑦과 같은 시나리오(몬스터 862마리가 쓰러지고 다시 서고, 시체·부활 시간 네 가지, 룻 1,614개 중 383개 만기)에서 틱마다 자리별 몬스터, 몬스터 상태, 받는 사람별 해시가 전·후 같다. 마지막 틱의 룻 개수(<code>GetActiveCount</code>)만 935 → 1,052로 다르다(주워 간 117개를 만기까지 센다).</p>
+</section>
+
 <!-- ⑦ 접어 두기 -->
 <section id="more">
   <h2>⑦ 접어 두기</h2>
@@ -193,6 +235,7 @@ void SyncPositionMark() noexcept { _marks.position.store(GetPosition(), std::mem
     <summary>대가와 남은 것</summary>
     <ul>
       <li>유닛마다 8바이트 원자값이 하나 늘고, 위치가 바뀔 때마다 원자값 쓰기가 하나 더 든다.</li>
+      <li>스포너가 세운 몬스터는 쓰러질 때 반드시 스포너에 알려야 한다(지금은 <code>CombatResolver::OnKilled</code> 한 곳). 다른 길로 몬스터를 쓰러뜨리거나 컨테이너에서 빼는 코드를 더하면 그 자리는 다시 서지 않는다.</li>
       <li>쉬는 몬스터는 여전히 틱마다 격자 읽기 잠금 하나와 자기 칸 잠금을 잡는다. 둘레 3x3 칸에 플레이어가 없으면 플레이어 칸은 원래 잠그지 않았다.</li>
     </ul>
   </details>

@@ -218,7 +218,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   상태 없는 트리를 같은 방식 몬스터가 같이 씀, 상태는 컴포넌트에)이고 뼈대(죽음 → 대상·줄 → 싸움 → 쉴 때)는 같고 싸움·쉴 때 가지만 다르다.
   보스 광역 공격은 `monsters.csv`의 `area_skill`(skills.csv 자기 둘레 원, boss 필수)이고 `IsSkillReady`로 쿨다운을 먼저 본 뒤 `RequestSkill`(시전 중엔 서서 기다림). pack의 동료 부르기는 남의 AI 칸을 틱 안에서 잠그면
   교착하므로 `Zone::RequestAssist`로 모았다가 `Resolve` 뒤 `ApplyAssists`에서 한 스레드로 넣는다.
-  `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초(자리의 `corpse_ms`가 있으면 그 값) → `RemoveUnit` → 5초(`respawn_ms`) 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다).
+  `Zone/MonsterSpawner`(TICK)가 자리마다 죽음 → 시체 3초(자리의 `corpse_ms`가 있으면 그 값) → `RemoveUnit` → 5초(`respawn_ms`) 뒤 **새 unitId로** `AddUnit`을 되풀이한다(같은 객체를 되살리지 않는다). 자리를 틱마다 훑지 않는다: 쓰러짐은 `CombatResolver::OnKilled`가 `MonsterSpawner::OnKilled`로 알리고, 스포너는 치울·다시 세울 시각 대기열에서 때가 된 것만 자리 번호 순으로 처리한다(룻 목록도 만기 순이라 앞부분만 본다, 2026-12-11 성능 P-15, `Docs/monster-tick-checks.html`). 몬스터를 다른 길로 쓰러뜨리거나 컨테이너에서 빼는 코드를 더하면 그 자리는 다시 서지 않는다.
   클라이언트 모델(`Src/Client/Assets/Models/*.glb`)은 polyfork 저폴리 모델(메시 CC BY 4.0, 출처 `LICENSE.md`)에 클립(CC0)을 넣은 것이다.
   `node Tools/Polyfork/build-models.mjs`가 `models.json`(이름 → polyfork id, idle·walk·attack·hit·die → polyfork 클립)대로 받아 만든다(손으로 고치지 않는다).
   바닥의 소품도 polyfork 소품(`models.json`의 `props`, 클립 없음, 실제 크기 그대로 `ModelLibrary.CreateProp`)이고 자리는 `props.csv`(클라이언트만, `Net/PropTable.cs`가 모델 파일·존 안인지 본다), 월드 바깥 큰 나무만 고정 시드 무작위다. 도구는 끝에 참조하지 않는 데이터를 뺀다(`compact`).

@@ -258,6 +258,7 @@ public:
     [[nodiscard]] CombatResolver& Combat() noexcept { return _combat; }
     [[nodiscard]] const CombatResolver& Combat() const noexcept { return _combat; }
 
+    [[nodiscard]] MonsterSpawner& Spawner() noexcept { return _spawner; }
     [[nodiscard]] const MonsterSpawner& Spawner() const noexcept { return _spawner; }
 
     [[nodiscard]] LootSpawner& Loots() noexcept { return _loots; }

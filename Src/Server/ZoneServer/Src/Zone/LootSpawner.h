@@ -43,7 +43,7 @@ public:
 
     void Tick(const Clock::time_point now);
 
-    // 테스트·통계용.
+    // 테스트·통계용. 만기 전에 주워 간 룻도 만기 시각까지 센다(Tick 이 만기가 지난 것만 보므로).
     [[nodiscard]] size_t GetActiveCount() const noexcept { return _active.size(); }
     [[nodiscard]] uint64_t GetDroppedTotal() const noexcept { return _droppedTotal; }
     [[nodiscard]] uint64_t GetExpiredTotal() const noexcept { return _expiredTotal; }
@@ -64,7 +64,7 @@ private:
     Zone& _zone;
     const Config _config;
     std::mt19937 _random;
-    std::vector<Active> _active;
+    std::vector<Active> _active;   // 만기 시각 순(같으면 넣은 순)
     std::optional<std::vector<Common::ItemTemplateId>> _randomPool;
     uint64_t _droppedTotal{};
     uint64_t _expiredTotal{};

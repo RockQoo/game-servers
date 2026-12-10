@@ -2,7 +2,6 @@
 #include "Zone/MonsterSpawner.h"
 
 #include "Monster/Monster.h"
-#include "Unit/CombatComponent.h"
 #include "Zone/Zone.h"
 
 #include "Server/Core/Src/Base/RUID.h"
@@ -12,51 +11,69 @@ void MonsterSpawner::AddSlot(const MonsterSpec& spec, const Common::Position hom
                              const std::optional<std::chrono::milliseconds> respawn,
                              const std::optional<std::chrono::milliseconds> corpse)
 {
-    auto& slot = _slots.emplace_back(Slot{.spec = &spec, .home = home, .respawn = respawn, .corpse = corpse});
-    Spawn(slot);
+    _slots.push_back(Slot{.spec = &spec, .home = home, .respawn = respawn, .corpse = corpse});
+    Spawn(_slots.size() - 1);
+}
+
+void MonsterSpawner::OnKilled(const Common::UnitId unitId, const Clock::time_point diedAt)
+{
+    const auto found = _slotOfUnit.find(unitId);
+    if (found == _slotOfUnit.end())
+    {
+        return;
+    }
+    const auto index = found->second;
+    _slotOfUnit.erase(found);
+    // 시체 0 이어도 죽은 그 틱(죽은 시각 == now)에는 남긴다: 그 틱 고스트 조각에 시체가 빠지면 옆 존이 처치 통지를 버린다.
+    const auto& slot = _slots[index];
+    PushDue(diedAt + std::max<Clock::duration>(slot.corpse.value_or(_timing.corpse), Clock::duration{1}), index);
 }
 
 void MonsterSpawner::Tick(const Clock::time_point now)
 {
-    for (auto& slot : _slots)
+    // 때가 된 것을 먼저 다 꺼낸 뒤 처리한다: 이번 틱에 치운 자리의 다시 세울 시각(부활 0 이면 now)은 다음 틱부터 본다.
+    _dueSlots.clear();
+    while (!_due.empty() && _due.front().at <= now)
     {
+        std::ranges::pop_heap(_due, std::ranges::greater{}, &Due::at);
+        _dueSlots.push_back(_due.back().slot);
+        _due.pop_back();
+    }
+    // 자리 순서대로: 같은 틱에 여럿이면 세우는 순서가 새 unitId 와 출현 알림 순서를 정한다.
+    std::ranges::sort(_dueSlots);
+
+    for (const auto index : _dueSlots)
+    {
+        auto& slot = _slots[index];
         if (!slot.unitId.IsValid())
         {
-            if (now >= slot.respawnAt)
-            {
-                Spawn(slot);
-            }
+            Spawn(index);
             continue;
-        }
-
-        const auto unit = _zone.Units().FindUnit(slot.unitId);
-        if (unit && !unit->IsDead())
-        {
-            continue;
-        }
-        // 시체 0 이어도 죽은 그 틱(죽은 시각 == now)에는 남긴다: 그 틱 고스트 조각에 시체가 빠지면 옆 존이 처치 통지를 버린다.
-        // 재현: SlotWithZeroCorpseKeepsTheCorpseForTheTickItWasKilledInByResolve, ZeroCorpseMonsterKilledInTheBandShowsItsKillAcrossTheBoundary
-        const auto corpse = std::max<Clock::duration>(slot.corpse.value_or(_timing.corpse), Clock::duration{1});
-        if (unit && now - unit->Get<CombatComponent>()->GetDiedAt() < corpse)
-        {
-            continue;   // 시체로 남아 있는 중
         }
 
         // 틱이 끝날 때 컨테이너가 실제로 빼고 시야에서 사라짐이 나간다.
-        if (unit)
+        if (_zone.Units().RemoveUnit(slot.unitId))
         {
-            (void)_zone.Units().RemoveUnit(slot.unitId);
             ++_despawnedTotal;
         }
         slot.unitId = {};
         slot.respawnAt = now + slot.respawn.value_or(_timing.respawn);
+        PushDue(slot.respawnAt, index);
     }
 }
 
-void MonsterSpawner::Spawn(Slot& slot)
+void MonsterSpawner::Spawn(const size_t index)
 {
+    auto& slot = _slots[index];
     slot.unitId = Common::UnitId{Core::Ruid::Create()};
     Core::CountAlloc(Core::EAllocSite::Entity);   // 몬스터 하나(컴포넌트 칸 포함)
     (void)_zone.Units().AddUnit(std::make_shared<Monster>(slot.unitId, _zone.GetZoneId(), slot.home, *slot.spec));
+    _slotOfUnit.emplace(slot.unitId, index);
     ++_spawnedTotal;
+}
+
+void MonsterSpawner::PushDue(const Clock::time_point at, const size_t slot)
+{
+    _due.push_back(Due{at, slot});
+    std::ranges::push_heap(_due, std::ranges::greater{}, &Due::at);
 }

@@ -505,9 +505,10 @@ void CombatResolver::OnKilled(const Unit& target, const Common::UnitId killer, c
         .KV("Zone", _zone.GetZoneId()).KV("Attacker", killer).KV("Target", target.GetUnitId())
         .KV("Skill", skill.Value()).KV("Reflect", byReflect);
 
-    // 같은 TICK 스레드라 LootSpawner 를 바로 부른다.
+    // 같은 TICK 스레드라 스포너들을 바로 부른다.
     if (target.GetType() == Unit::EType::Monster)
     {
+        _zone.Spawner().OnKilled(target.GetUnitId(), now);
         const auto& spec = static_cast<const Monster&>(target).GetSpec();
         auto loots = _zone.Loots().Drop(spec, target.GetPosition(), now);
         _zone.OfferKillLoot(killer, route, byReflect, std::move(loots), spec.exp);

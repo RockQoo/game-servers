@@ -36,16 +36,14 @@ std::vector<Common::UnitId> LootSpawner::Drop(const MonsterSpec& spec, const Com
 
 void LootSpawner::Tick(const Clock::time_point now)
 {
-    std::erase_if(_active, [&](const Active& active)
+    // 만기가 지난 앞부분만 본다. 만기 전에 주워 간 룻은 만기 때 아래 !unit 으로 빠진다(치우는 시각·순서는 전과 같다).
+    const auto due = std::ranges::find_if(_active, [now](const Active& active) { return now < active.expireAt; });
+    const auto kept = std::remove_if(_active.begin(), due, [&](const Active& active)
     {
         const auto unit = _zone.Units().FindUnit(active.unitId);
         if (!unit)
         {
             return true;   // 누가 주워 이미 빠졌다
-        }
-        if (now < active.expireAt)
-        {
-            return false;
         }
 
         // 줍는 쪽이 먼저 표시했으면 손대지 않고 계속 센다: 커밋되면 그쪽이 빼고(위 !unit), 롤백되면 표시가 풀려 다음 틱에 치운다.
@@ -57,6 +55,7 @@ void LootSpawner::Tick(const Clock::time_point now)
         ++_expiredTotal;
         return true;
     });
+    _active.erase(kept, due);
 }
 
 const std::vector<Common::ItemTemplateId>& LootSpawner::RandomPool()
@@ -88,7 +87,9 @@ Common::UnitId LootSpawner::Spawn(const Common::Position position, const Common:
     const Common::UnitId unitId{Core::Ruid::Create()};
     Core::CountAlloc(Core::EAllocSite::Entity);
     (void)_zone.Units().AddUnit(std::make_shared<Loot>(unitId, _zone.GetZoneId(), inside, templateId, amount));
-    _active.push_back(Active{unitId, now + _config.lifetime});
+    // 수명이 하나라 보통은 맨 뒤다(now 가 거꾸로 가는 테스트만 가운데에 들어간다).
+    const auto expireAt = now + _config.lifetime;
+    _active.insert(std::ranges::upper_bound(_active, expireAt, {}, &Active::expireAt), Active{unitId, expireAt});
     ++_droppedTotal;
     return unitId;
 }
