@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Server/Core/Src/Base/CrashDump.h"
 #include "Server/Core/Src/Base/CoreException.h"
+#include "Server/Core/Src/Thread/ThreadName.h"
 
 // SDK 헤더는 쓰는 파일에만 둔다(pch.h 규칙). DbgHelp.h 는 windows.h 뒤에 와야 한다.
 // clang-format off
@@ -107,7 +108,7 @@ namespace Core
             void Run()
             {
                 _dumpThreadId.store(::GetCurrentThreadId(), std::memory_order_relaxed);
-                ::SetThreadDescription(::GetCurrentThread(), L"CrashDump");
+                SetCurrentThreadName("CrashDump");
                 for (;;)
                 {
                     ::WaitForSingleObject(_request, INFINITE);

@@ -2,6 +2,7 @@
 #include "Server/Core/Src/Metrics/PerfReporter.h"
 
 #include "Server/Core/Src/Pipeline/MessageProducer.h"
+#include "Server/Core/Src/Thread/ThreadName.h"
 
 namespace Core
 {
@@ -36,7 +37,7 @@ namespace Core
         }
         _thread = std::thread([this, interval, callback = std::move(callback)]
         {
-            ::SetThreadDescription(::GetCurrentThread(), L"Perf");
+            SetCurrentThreadName("Perf");
             Run(interval, callback);
         });
     }

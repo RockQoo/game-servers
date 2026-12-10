@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Server/Core/Src/Thread/WorkerPool.h"
+#include "Server/Core/Src/Thread/ThreadName.h"
 
 namespace
 {
@@ -31,10 +32,7 @@ namespace Core
         {
             _threads.emplace_back([this, name, index]
             {
-                // 전제: 이름이 ASCII 라 단순 확장으로 충분하다.
-                const auto text = name + "#" + std::to_string(index);
-                const std::wstring wide(text.begin(), text.end());
-                ::SetThreadDescription(::GetCurrentThread(), wide.c_str());
+                SetCurrentThreadName(name + "#" + std::to_string(index));
                 WorkerLoop();
             });
         }

@@ -2,6 +2,7 @@
 
 #include "Server/Core/Src/Metrics/LatencyHistogram.h"
 #include "Server/Core/Src/Pipeline/Message.h"
+#include "Server/Core/Src/Thread/ThreadName.h"
 
 namespace Core
 {
@@ -34,7 +35,7 @@ namespace Core
             {
                 _lanes[index].thread = std::thread([this, name, index]
                 {
-                    SetThreadName(name + "#" + std::to_string(index));
+                    SetCurrentThreadName(name + "#" + std::to_string(index));
                     Run(_lanes[index]);
                 });
             }
@@ -248,8 +249,6 @@ namespace Core
         }
 
         std::chrono::steady_clock::time_point _stopDeadline{};
-
-        static void SetThreadName(const std::string& name);
 
         // vector 로 바꾸면 안 된다: Lane 은 mutex/condvar 때문에 이동이 안 되고, deque 는 재할당하지 않는다.
         std::deque<Lane> _lanes;

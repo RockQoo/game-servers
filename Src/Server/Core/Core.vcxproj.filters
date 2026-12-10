@@ -211,9 +211,6 @@
     <ClCompile Include="Src\Log\Logger.cpp">
       <Filter>Log</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Pipeline\MessageProducer.cpp">
-      <Filter>Pipeline</Filter>
-    </ClCompile>
     <ClCompile Include="Src\Packet\PacketBuffer.cpp">
       <Filter>Packet</Filter>
     </ClCompile>
@@ -347,6 +344,12 @@
       <Filter>Thread</Filter>
     </ClInclude>
     <ClCompile Include="Src\Thread\WorkerPool.cpp">
+      <Filter>Thread</Filter>
+    </ClCompile>
+    <ClInclude Include="Src\Thread\ThreadName.h">
+      <Filter>Thread</Filter>
+    </ClInclude>
+    <ClCompile Include="Src\Thread\ThreadName.cpp">
       <Filter>Thread</Filter>
     </ClCompile>
   </ItemGroup>

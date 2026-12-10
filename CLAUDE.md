@@ -319,7 +319,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `--home-zone` 으로 가는 동안(그 존 입장 전)은 몬스터·룻을 쫓지 않는다(가는 길의 학살 숲에 묶여 존 4·6 에 닿지 못했다). 계정은 실행마다 새 접두사라 끝에 찍힌 골드·아이템 합을
   `Tools/StressBot/check-db.ps1 -Prefix <접두사>`의 DB 합과 그대로 비교한다. 끝낼 때는 요청을 멈추고 2초 더 결과를 받은 뒤 끊는다.
 - **부하 측정 지표**(2026-12-08, `Docs/perf-metrics.html`): 기본 꺼짐. gateway·world·zone.cfg `intervals.perf_ms`(0 = 끔, 켜면 100~60000 -- `ConfigFile::GetMillisecondsOrOff`)를 주면 그 주기로 `[Perf]` 줄(프로세스·스레드 CPU·문맥 전환·패킷당 문맥 전환, 위치 8곳 할당 수, 레인 대기·처리 P99·Max·깨어남/빈 깨어남/하나만 처리하고 잠듦 횟수·비율, 네트워크, 게이트웨이·월드 릴레이 수, 존 틱·밀림·단계 비율·이동 1건당 받은 사람 수)을 남기고 World·Zone은 10초 통계를 띄우지 않는다(같은 히스토그램을 비우며 읽는다).
-  할당 계수기는 `perf.count_allocs`(1 기본, perf_ms 0이면 꺼짐) -- `Core::CountAlloc(EAllocSite)`(Core는 위치 이름만 알고 게임 개념을 모른다). 스레드별 값은 `Core::ProcessSampler`(`NtQuerySystemInformation`, 이름은 `SetThreadDescription`, 스레드는 id + 생성 시각으로 짝짓는다 -- id 재사용).
+  할당 계수기는 `perf.count_allocs`(1 기본, perf_ms 0이면 꺼짐) -- `Core::CountAlloc(EAllocSite)`(Core는 위치 이름만 알고 게임 개념을 모른다). 스레드별 값은 `Core::ProcessSampler`(`NtQuerySystemInformation`, 이름은 `SetThreadDescription` -- 붙이는 곳은 `Core::SetCurrentThreadName`(`Thread/ThreadName.h`) 하나, 스레드는 id + 생성 시각으로 짝짓는다 -- id 재사용).
   **계측이 결과를 바꾸지 않게**(12-07 리뷰): Core 계수기는 `Core::EnablePerfMetrics`가 레인·io 시작 전에 한 번에 켠다. 꺼져 있으면 모든 계수기가 relaxed 읽기 + 분기 하나(원자 더하기 없음, 레인은 시작 때 한 번 읽음). DB 실행 시간은 꺼져 있으면 시계를 읽지 않고 존 이동 수는 세지 않는다(남는 것은 지역 변수 더하기뿐, 문서 5절, 12-07 4차 리뷰 C1-07).
   켜면 여러 스레드가 더하는 계수기는 `Core::StripedCounters`(스레드마다 다른 칸, 끝난 스레드의 칸은 돌려받아 살아 있는 스레드끼리 겹치지 않음, 읽을 때 합침), 레인 계수기는 단일 작성자 store + 큐 잠금과 다른 캐시 라인. 줄은 `Core::PerfReporter`의 자기 스레드(`Perf`)가 남기고(계측 비용이 '기타'에 섞이지 않게)
   비율·초당 값 분모에 실제 경과 시간(두 프로세스 표본 시각 차이, 한 회차의 모든 줄이 같은 값)을 넘기며 회차마다 로그를 비운다(12-07 2차 리뷰).

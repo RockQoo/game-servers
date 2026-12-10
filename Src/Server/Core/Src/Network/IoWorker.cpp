@@ -3,6 +3,7 @@
 #include "Server/Core/Src/Network/IoOperation.h"
 
 #include "Server/Core/Src/Base/CoreException.h"
+#include "Server/Core/Src/Thread/ThreadName.h"
 
 namespace Core
 {
@@ -64,8 +65,7 @@ namespace Core
     {
         _thread = std::thread([this]
         {
-            const auto name = L"Io#" + std::to_wstring(_index);
-            ::SetThreadDescription(::GetCurrentThread(), name.c_str());
+            SetCurrentThreadName("Io#" + std::to_string(_index));
             Run();
         });
     }
