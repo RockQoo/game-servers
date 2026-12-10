@@ -141,7 +141,7 @@ powershell -ExecutionPolicy Bypass -File Src\Server\Sql\setup-db.ps1
 powershell -ExecutionPolicy Bypass -File Scripts\start-servers.ps1
 ```
 
-끌 때는 각 창에서 **Ctrl+C**(큐를 비우고 DB 쓰기를 마친 뒤 끝납니다). `Scripts\stop-servers.ps1`은 한꺼번에 강제로 내립니다.
+끌 때는 각 창에서 **Ctrl+C** 또는 창 닫기(큐를 비우고 DB 쓰기를 마친 뒤 끝납니다. 창 닫기는 OS 가 기다려 주는 시간 안에서 최대 4초까지만 기다립니다). `Scripts\stop-servers.ps1`은 한꺼번에 강제로 내립니다.
 포트는 클라이언트 9000, Gateway→World 9100, Zone→World 9200, BotServer→World 9300입니다. World의 내부 포트는 기본으로 `127.0.0.1`에만 열립니다.
 서버·부하 봇·클라이언트를 한 번에 띄우는 데모는 `Scripts\demo.ps1`(`-Bots 50 -Minutes 15 -Name rockqoo`)입니다.
 오프라인 모드 데모는 `Scripts\demo-offline.ps1`(`-DevBots 4`, `-Headless`)입니다. 클라이언트 두 개가 뜨고, 한쪽이 경로를 찍고 오프라인을 시작하면 다른 쪽에 봇이 보입니다.

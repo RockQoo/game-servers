@@ -59,6 +59,9 @@ void GatewayApp::Run()
     }
 
     LOG.Info(ELogCategory::General, "GatewayServer 종료 완료");
+    // 창 닫기 처리기가 이 표시를 기다렸다가 돌아가면 OS 가 바로 프로세스를 끝내므로 로그를 먼저 비운다.
+    Core::Logger::Instance().Flush();
+    _shutdownSignal.MarkFinished();
 }
 
 void GatewayApp::Stop()

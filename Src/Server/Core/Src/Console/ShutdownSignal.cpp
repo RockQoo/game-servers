@@ -8,11 +8,20 @@ namespace Core
         // 콜백 호출과 해제가 겹치지 않게 같은 뮤텍스로 막는다.
         std::mutex s_mutex;
         ShutdownSignal::Callback s_callback;
+
+        // 창 닫기 처리기가 종료 끝을 기다린다. s_mutex 와 따로 둔다: 기다리는 동안 소멸자가 s_mutex 를 잡을 수 있게.
+        std::mutex s_finishedMutex;
+        std::condition_variable s_finishedChanged;
+        bool s_finished{false};
+
+        // OS 는 창 닫기·로그오프·시스템 종료 처리기를 약 5초 기다린 뒤 프로세스를 끝낸다: 그 안에서 돌아가야 마지막 로그가 남는다.
+        constexpr std::chrono::milliseconds kCloseWaitLimit{4000};
     }
 
     ShutdownSignal::~ShutdownSignal()
     {
         ::SetConsoleCtrlHandler(&ShutdownSignal::OnConsoleCtrl, FALSE);
+        MarkFinished();
 
         // 도는 중인 콜백이 있으면 여기서 기다린다(콜백은 뮤텍스를 쥔 채 돈다).
         const std::lock_guard lock(s_mutex);
@@ -28,24 +37,46 @@ namespace Core
         ::SetConsoleCtrlHandler(&ShutdownSignal::OnConsoleCtrl, TRUE);
     }
 
+    void ShutdownSignal::MarkFinished() const
+    {
+        {
+            const std::lock_guard lock(s_finishedMutex);
+            s_finished = true;
+        }
+        s_finishedChanged.notify_all();
+    }
+
     BOOL WINAPI ShutdownSignal::OnConsoleCtrl(const DWORD ctrlType)
     {
         std::string_view name;
+        bool processEndsOnReturn = false;
         switch (ctrlType)
         {
-        case CTRL_C_EVENT:     name = "CTRL_C"; break;
-        case CTRL_BREAK_EVENT: name = "CTRL_BREAK"; break;
+        case CTRL_C_EVENT:        name = "CTRL_C"; break;
+        case CTRL_BREAK_EVENT:    name = "CTRL_BREAK"; break;
+        case CTRL_CLOSE_EVENT:    name = "CTRL_CLOSE"; processEndsOnReturn = true; break;
+        case CTRL_LOGOFF_EVENT:   name = "CTRL_LOGOFF"; processEndsOnReturn = true; break;
+        case CTRL_SHUTDOWN_EVENT: name = "CTRL_SHUTDOWN"; processEndsOnReturn = true; break;
         default:
-            // 창 닫기·로그오프·시스템 종료는 OS 가 곧 프로세스를 끝내므로 기본 처리에 맡긴다.
             return FALSE;
         }
 
-        const std::lock_guard lock(s_mutex);
-        if (s_callback)
         {
-            s_callback(name);
+            const std::lock_guard lock(s_mutex);
+            if (s_callback)
+            {
+                s_callback(name);
+            }
         }
-        // TRUE: 기본 처리(즉시 종료)를 막아 서버가 순서대로 내려가게 한다.
+
+        // 창 닫기 등은 TRUE 를 돌려줘도 처리기가 돌아오는 순간 OS 가 프로세스를 끝낸다: 종료 절차가 끝날 때까지 여기서 붙잡는다.
+        if (processEndsOnReturn)
+        {
+            std::unique_lock lock(s_finishedMutex);
+            (void)s_finishedChanged.wait_for(lock, kCloseWaitLimit, [] { return s_finished; });
+        }
+
+        // TRUE: Ctrl+C·Break 의 기본 처리(즉시 종료)를 막아 서버가 순서대로 내려가게 한다.
         return TRUE;
     }
 }
