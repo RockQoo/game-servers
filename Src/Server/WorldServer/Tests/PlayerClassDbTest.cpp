@@ -215,7 +215,7 @@ namespace
             return value;
         }
 
-        std::unique_ptr<Core::DbConnection> _connection;
+        Core::DbConnection::UPtr _connection;
         AdminConnection _admin;
     };
 
@@ -317,11 +317,11 @@ namespace
             _connection->Execute(Core::DbCommand{"dbo.usp_players_level_update", {_playerId.Value(), uint8_t{1}, int64_t{0}}}, false, nullptr);
         }
 
-        [[nodiscard]] std::unique_ptr<PlayerInfo> Load()
+        [[nodiscard]] PlayerInfo::SPtr Load()
         {
             Core::DbResult loaded;
             _connection->Execute(Core::DbCommand{"dbo.usp_players_load", {_playerId.Value()}}, false, &loaded);
-            auto player = std::make_unique<PlayerInfo>(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
+            auto player = std::make_shared<PlayerInfo>(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
             player->SetPlayerId(_playerId);   // Apply 가 만드는 SP 가 이 id 로 나간다
             EXPECT_TRUE(player->LoadFrom(loaded)) << "④ 집합에 level, exp 가 있어야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
             return player;

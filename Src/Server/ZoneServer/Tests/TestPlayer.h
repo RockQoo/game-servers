@@ -26,7 +26,7 @@ namespace TestSupport
         std::vector<Common::MailInfo> mails;
     };
 
-    [[nodiscard]] inline std::shared_ptr<Player> MakePlayer(Core::SessionHolder& worldLink, const Core::SessionId clientSessionId,
+    [[nodiscard]] inline Player::SPtr MakePlayer(Core::SessionHolder& worldLink, const Core::SessionId clientSessionId,
                                                             const Common::PlayerId playerId, const Common::ZoneId zoneId,
                                                             const float x, const float y, const ClassSpec& classSpec,
                                                             PlayerStart start = {})

@@ -28,6 +28,6 @@ namespace Core
         const uint64_t _generation;
 
         mutable std::mutex _mutex;
-        std::vector<std::unique_ptr<DbConnection>> _connections;
+        std::vector<DbConnection::UPtr> _connections;
     };
 }

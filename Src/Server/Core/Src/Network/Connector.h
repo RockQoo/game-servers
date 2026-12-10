@@ -17,6 +17,8 @@ namespace Core
     class Connector final : public std::enable_shared_from_this<Connector>
     {
     public:
+        using SPtr = std::shared_ptr<Connector>;
+
         Connector(IoWorker& worker, std::string host, const uint16_t port, IPacketHandler& handler,
                   const PacketLimits limits, SessionTracker& tracker);
         ~Connector();
@@ -50,14 +52,14 @@ namespace Core
 
             void Complete(DWORD /*bytesTransferred*/, const DWORD error) override
             {
-                const std::shared_ptr<Connector> self = std::move(keepAlive);
+                const SPtr self = std::move(keepAlive);
                 connector.OnConnect(error);
             }
 
             void Discard() override;
 
             Connector& connector;
-            std::shared_ptr<Connector> keepAlive;
+            SPtr keepAlive;
         };
 
         // Start() 를 부른 스레드나 재시도 타이머 스레드에서 돈다.

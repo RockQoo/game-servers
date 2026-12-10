@@ -10,12 +10,14 @@ namespace Core
     {
         struct PostedTask final : IoOperation
         {
+            using UPtr = std::unique_ptr<PostedTask>;
+
             explicit PostedTask(std::function<void()> work) : task(std::move(work)) {}
 
             void Complete(DWORD /*bytesTransferred*/, DWORD /*error*/) override
             {
                 // task 가 던져도 이 객체가 새지 않게 먼저 소유를 잡는다.
-                const std::unique_ptr<PostedTask> owner(this);
+                const UPtr owner(this);
                 task();
             }
 

@@ -27,7 +27,7 @@ private:
 
     // World 가 나중에 뜨거나 다시 뜨면 다시 붙는다(Service 의 Connector 는 맺은 뒤 끊긴 연결을 다시 잇지 않는다).
     W2BHandler _worldLinkHandler;
-    std::shared_ptr<Core::Connector> _worldConnector;
+    Core::Connector::SPtr _worldConnector;
     std::chrono::steady_clock::time_point _worldRetryAt{};
 
     BotManager _manager;

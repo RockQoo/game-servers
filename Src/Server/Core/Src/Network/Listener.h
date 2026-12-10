@@ -19,6 +19,8 @@ namespace Core
     class Listener final : public std::enable_shared_from_this<Listener>
     {
     public:
+        using SPtr = std::shared_ptr<Listener>;
+
         // 자세히: Service::AddListener
         Listener(IoWorker& acceptWorker, IoWorkerPool& sessionWorkers, const std::string& bindAddress,
                  const uint16_t port, IPacketHandler& handler, const PacketLimits limits, SessionTracker& tracker,
@@ -40,14 +42,14 @@ namespace Core
 
             void Complete(DWORD /*bytesTransferred*/, const DWORD error) override
             {
-                const std::shared_ptr<Listener> self = std::move(keepAlive);
+                const SPtr self = std::move(keepAlive);
                 listener.OnAccept(error);
             }
 
             void Discard() override;
 
             Listener& listener;
-            std::shared_ptr<Listener> keepAlive;
+            SPtr keepAlive;
 
             SOCKET acceptSocket{INVALID_SOCKET};
 

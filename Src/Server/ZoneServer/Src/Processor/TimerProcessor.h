@@ -38,8 +38,8 @@ private:
     const std::chrono::milliseconds _tickInterval;
     const std::chrono::milliseconds _fanoutFlushInterval;
 
-    std::unique_ptr<Core::RepeatingTimer> _tickTimer;
-    std::unique_ptr<Core::RepeatingTimer> _fanoutFlushTimer;
+    Core::RepeatingTimer::UPtr _tickTimer;
+    Core::RepeatingTimer::UPtr _fanoutFlushTimer;
 
     // 존마다(_zoneIds 순서). 틱 본문이 주소를 들고 가므로 만든 뒤 크기를 바꾸지 않는다.
     std::vector<ZoneTickGate> _gates;

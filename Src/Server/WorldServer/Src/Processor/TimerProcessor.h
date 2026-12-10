@@ -40,9 +40,9 @@ private:
     static constexpr std::chrono::hours kLongInterval{1};
 
     // TIMER 레인이 없으면 비어 있다.
-    std::unique_ptr<Core::RepeatingTimer> _shortTimer;
-    std::unique_ptr<Core::RepeatingTimer> _longTimer;
-    std::unique_ptr<Core::RepeatingTimer> _keepAliveTimer;
+    Core::RepeatingTimer::UPtr _shortTimer;
+    Core::RepeatingTimer::UPtr _longTimer;
+    Core::RepeatingTimer::UPtr _keepAliveTimer;
 
     PlayerManager::RwLocked& _playerManager;
     const KeepAlivePolicy& _keepAlive;

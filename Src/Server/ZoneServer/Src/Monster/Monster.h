@@ -8,6 +8,8 @@
 class Monster final : public Unit
 {
 public:
+    using SPtr = std::shared_ptr<Monster>;
+
     Monster(const Common::UnitId unitId, const Common::ZoneId zoneId, const Common::Position home,
             const MonsterSpec& spec = kMonsterSpec);
 

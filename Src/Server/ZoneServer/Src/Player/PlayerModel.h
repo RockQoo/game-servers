@@ -45,6 +45,8 @@ using PlayerModelStorage = std::conditional_t<requires { requires static_cast<bo
 class IPlayerModelSlot
 {
 public:
+    using UPtr = std::unique_ptr<IPlayerModelSlot>;
+
     virtual ~IPlayerModelSlot() = default;
 };
 

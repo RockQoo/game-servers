@@ -8,6 +8,8 @@
 class GhostUnit final : public Unit
 {
 public:
+    using SPtr = std::shared_ptr<GhostUnit>;
+
     explicit GhostUnit(const Common::UnitAppearInfo& info)
         : Unit(info.unitId, EType::Ghost, Common::ZoneId{}, info.position.x, info.position.y)
         , _kind(info.kind)

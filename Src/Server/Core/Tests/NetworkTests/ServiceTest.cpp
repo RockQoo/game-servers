@@ -47,7 +47,7 @@ namespace
         }
 
         RecordingHandler _handler;
-        std::unique_ptr<Service> _service;
+        Service::UPtr _service;
         uint16_t _port{};
     };
 
@@ -104,7 +104,7 @@ namespace
     {
         constexpr uint32_t kFrames = 2'000;
         constexpr size_t kBody = 8'000;
-        _handler.onPacket = [](const RecordingHandler::SPtr& session, const Core::PacketHeader&,
+        _handler.onPacket = [](const Core::Session::SPtr& session, const Core::PacketHeader&,
                                std::span<const byte>) {
             std::vector<byte> body(kBody);
             for (uint32_t i = 0; i < kFrames; ++i)
@@ -274,7 +274,7 @@ namespace
     TEST_F(ServiceTest, SendOverTheLimitIsRefusedAndTheLinkStaysUp)
     {
         constexpr uint32_t kSendLimit = 64 * 1024;
-        _handler.onPacket = [](const RecordingHandler::SPtr& session, const Core::PacketHeader&, std::span<const byte>) {
+        _handler.onPacket = [](const Core::Session::SPtr& session, const Core::PacketHeader&, std::span<const byte>) {
             session->SendPacket(uint16_t{1}, std::vector<byte>(kSendLimit + 1));   // 버린다
             const auto tooBig = Core::BuildFrame(uint16_t{2}, std::vector<byte>(kSendLimit + 1), kSendLimit + 1);
             session->SendFrames(tooBig);                                             // 버린다(미리 만든 프레임도 본다)
@@ -344,7 +344,7 @@ namespace
     // 프레임 넷을 send 한 번으로 보낸다(루프백이라 보통 수신 한 번에 다 온다). 다음 조각으로 오는 경우는 아래 테스트.
     TEST_F(ServiceTest, CloseInsideHandlerStopsTheRestOfTheSameChunk)
     {
-        _handler.onPacket = [](const RecordingHandler::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
+        _handler.onPacket = [](const Core::Session::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
             if (header.id == 2)
             {
                 session->Close();
@@ -383,7 +383,7 @@ namespace
         const auto released = release.get_future().share();
         auto pendingReceive = std::make_shared<std::promise<std::future<bool>>>();
         auto pendingReceiveProbe = pendingReceive->get_future();
-        _handler.onPacket = [entered, released, pendingReceive](const RecordingHandler::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
+        _handler.onPacket = [entered, released, pendingReceive](const Core::Session::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
             if (header.id == 2)
             {
                 session->Close();
@@ -434,7 +434,7 @@ namespace
         _handler.echo = true;
         StartServer(4);
 
-        std::vector<std::unique_ptr<RawClient>> clients;
+        std::vector<RawClient::UPtr> clients;
         for (int32_t i = 0; i < kClients; ++i)
         {
             auto client = std::make_unique<RawClient>();
@@ -616,8 +616,8 @@ namespace
         for (int round = 0; round < 40; ++round)
         {
             // 핸들러·연결 목록이 서비스보다 오래 산다: 서비스(워커)가 없어질 때 남은 완료를 버려(Discard) 붙잡은 것을 놓는다.
-            std::vector<std::unique_ptr<RecordingHandler>> handlers;
-            std::vector<std::shared_ptr<Core::Connector>> connectors;
+            std::vector<RecordingHandler::UPtr> handlers;
+            std::vector<Core::Connector::SPtr> connectors;
             {
                 Service client(1);
                 client.Start();
@@ -680,7 +680,7 @@ namespace
         EXPECT_EQ(manager.Find(second->Id()), second);
 
         size_t visited = 0;
-        manager.ForEach([&](const RecordingHandler::SPtr&) { ++visited; });
+        manager.ForEach([&](const Core::Session::SPtr&) { ++visited; });
         EXPECT_EQ(visited, 2u);
 
         manager.Remove(first->Id());

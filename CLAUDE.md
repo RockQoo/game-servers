@@ -48,6 +48,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
     함정: `readonly`가 아닌 struct 를 `readonly` 필드에 두면 멤버를 부를 때마다 방어적 복사가 생긴다 -- struct 를 먼저 `readonly`로 바꾸고, 바꿀 수 없으면(값을 바꾸는 버퍼 등) 필드를 `readonly`로 두지 않는다.
   - 검사: `Scripts/check-style.ps1`(C++ = VS 의 clang-tidy + `.clang-tidy`, C# = `dotnet format style` + `.editorconfig`, 결과 `.style/`, 로컬 전용). 평소 빌드에는 붙지 않는다. 기본 QA(`qa.json`)가 `-Strict` 로 돌려 위반이 하나라도 있거나 clang 이 파싱하지 못하는 파일이 있으면 실패한다(2026-12-10 위반 0 정리). 일부러 예외로 둔 곳은 `NOLINT(규칙)` + 이유 주석(예: `LogProxy` 의 nodiscard).
     도구가 못 보는 것: 값 매개변수 `const`, `make_unique` 같은 함수 결과의 `auto`, const 멤버 함수가 아닌 함수의 `[[nodiscard]]`, `noexcept` 안 할당 -- 이것들은 사람이 본다.
+    스마트 포인터 별칭은 clang-tidy 규칙이 없어 같은 스크립트가 줄 단위로 본다(규칙 이름 `smart-ptr-alias`): `Src/Server`(Gen 제외)에 class/struct 로 정의한 이름 하나를 `std::shared_ptr<[Ns::]이름>` 꼴로 직접 쓰면 위반이다. const 대상(`std::shared_ptr<const X>`)·커스텀 deleter·표준 타입·템플릿 인자는 별칭이 없어 보지 않는다. 일부러 쓴 줄은 끝에 `// alias-ok: 이유`. 함정: 별칭은 상속된다 -- 파생 클래스를 스마트 포인터로 들면 그 클래스에도 별칭을 따로 둔다(`Monster::SPtr`가 없으면 `Unit::SPtr`가 된다).
 - **`Docs/` 문장은 풀어 쓴 평서문이다**(2026-12-08 사용자 결정). 예: "World 서버가 1초 동안 패킷 61,161개를 받아서, 하나하나 Gateway로 다시 보냈다".
   - "누가 무엇을 했다"로 쓴다. "A·B·C" 나열이나 "→" 화살표로 문장을 대신하지 않는다(그림 안 이름표는 괜찮다).
   - 숫자는 그대로 쓴다(6.1만 → 61,161, ×0.57 → "43% 줄었다"). 측정 조건은 본문 문장에서 빼서 따로 적는다.

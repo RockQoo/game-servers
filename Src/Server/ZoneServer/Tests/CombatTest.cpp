@@ -96,7 +96,7 @@ namespace
     class AttackTest : public ::testing::Test
     {
     protected:
-        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y,
+        [[nodiscard]] Player::SPtr AddPlayer(const int64_t id, const float x, const float y,
                                                         const ClassSpec& classSpec = kTestClassSpec)
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
@@ -105,7 +105,7 @@ namespace
             return player;
         }
 
-        [[nodiscard]] std::shared_ptr<Monster> AddMonster(const int64_t id, const float x, const float y)
+        [[nodiscard]] Monster::SPtr AddMonster(const int64_t id, const float x, const float y)
         {
             auto monster = std::make_shared<Monster>(UnitId{id}, Common::ZoneId{1}, Common::Position{x, y});
             (void)_zone.Units().AddUnit(monster);

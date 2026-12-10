@@ -35,7 +35,7 @@ public:
     size_t CloseLoginTimeouts();
 
     // 시한이 0(끔)이면 nullptr. 돌려준 타이머는 이 처리기보다 먼저 멈춰야 한다(this 를 잡는다).
-    [[nodiscard]] std::unique_ptr<Core::RepeatingTimer> StartLoginTimeoutTimer(const std::chrono::milliseconds checkInterval);
+    [[nodiscard]] Core::RepeatingTimer::UPtr StartLoginTimeoutTimer(const std::chrono::milliseconds checkInterval);
 
     [[nodiscard]] size_t PendingLoginCount() const noexcept { return _pendingCount.load(std::memory_order_acquire); }
 
@@ -43,7 +43,7 @@ private:
     // 세션은 약한 참조로만 든다 -- 표가 닫힌 세션을 살려 두지 않게.
     struct PendingLogin
     {
-        std::weak_ptr<Core::Session> session;
+        Core::Session::WPtr session;
         std::chrono::steady_clock::time_point openedAt;
     };
 

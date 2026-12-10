@@ -207,7 +207,7 @@ namespace Core
     private:
         ProducerHolder() = default;
 
-        std::array<std::unique_ptr<MessageProducer>, static_cast<size_t>(EProducerType::Max)> _producers{};
+        std::array<MessageProducer::UPtr,static_cast<size_t>(EProducerType::Max)> _producers{};
     };
 
     template <EProducerType T_PRODUCER_TYPE>

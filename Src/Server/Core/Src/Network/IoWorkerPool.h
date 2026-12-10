@@ -21,7 +21,7 @@ namespace Core
         [[nodiscard]] IoWorker& At(const size_t index) noexcept;
 
     private:
-        std::vector<std::unique_ptr<IoWorker>> _workers;
+        std::vector<IoWorker::UPtr> _workers;
         std::atomic<size_t> _roundRobinIndex{0};
     };
 }

@@ -400,7 +400,7 @@ void CombatResolver::Resolve(const Clock::time_point now)
         // (다시 쏘면 두 번 맞는다) 표시만 한 번 더 푼다 -- 지금은 EndCast 앞의 잠금 예외만 해당하는 방어다.
         // 순서: 끝난 시전을 먼저 빼고 되돌린 뒤 푼다(EndCast 가 던져도 쏜 시전이 다음 틱에 다시 나가지 않게, 잠금 예외는 만들 수 없어 TC 없음).
         // 재현: SkillZoneTest.ExceptionWhileResolvingCastsDoesNotFireACastTwice, SkillZoneTest.ExceptionWhileResolvingCastsKeepsTheUnfinishedCasts
-        const std::weak_ptr<Unit> thrownCaster = cast->casterObject;
+        const Unit::WPtr thrownCaster = cast->casterObject;
         const Common::SkillId thrownSkill = cast->spec.id;
         _castsInResolve.erase(kept, std::next(cast));
         RequeueCasts();

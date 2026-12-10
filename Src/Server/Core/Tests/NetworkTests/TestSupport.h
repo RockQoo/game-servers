@@ -45,6 +45,8 @@ namespace TestSupport
     class RawClient final
     {
     public:
+        using UPtr = std::unique_ptr<RawClient>;
+
         RawClient()
         {
             WSADATA data{};
@@ -189,16 +191,16 @@ namespace TestSupport
     class RecordingHandler : public Core::IPacketHandler
     {
     public:
-        using SPtr = Core::Session::SPtr;
+        using UPtr = std::unique_ptr<RecordingHandler>;
 
-        void OnSessionOpened(const SPtr& session) override
+        void OnSessionOpened(const Core::Session::SPtr& session) override
         {
             const std::lock_guard lock(_mutex);
             _sessions.push_back(session);
             opened.fetch_add(1);
         }
 
-        void OnPacket(const SPtr& session, const Core::PacketHeader& header,
+        void OnPacket(const Core::Session::SPtr& session,const Core::PacketHeader& header,
                       const std::span<const byte> payload) override
         {
             {
@@ -217,7 +219,7 @@ namespace TestSupport
             }
         }
 
-        void OnClosed(const SPtr& session, const std::error_code& reason) override
+        void OnClosed(const Core::Session::SPtr& session,const std::error_code& reason) override
         {
             {
                 const std::lock_guard lock(_mutex);
@@ -227,7 +229,7 @@ namespace TestSupport
             closed.fetch_add(1);
         }
 
-        [[nodiscard]] SPtr Session(const size_t index) const
+        [[nodiscard]] Core::Session::SPtr Session(const size_t index) const
         {
             const std::lock_guard lock(_mutex);
             return index < _sessions.size() ? _sessions[index] : nullptr;
@@ -263,11 +265,11 @@ namespace TestSupport
         std::atomic<int32_t> packets{0};
         std::atomic<int32_t> closed{0};
         bool echo{false};
-        std::function<void(const SPtr&, const Core::PacketHeader&, std::span<const byte>)> onPacket;
+        std::function<void(const Core::Session::SPtr&,const Core::PacketHeader&, std::span<const byte>)> onPacket;
 
     private:
         mutable std::mutex _mutex;
-        std::vector<SPtr> _sessions;
+        std::vector<Core::Session::SPtr> _sessions;
         std::vector<Frame> _frames;
         std::vector<Core::SessionId> _closedIds;
         std::vector<bool> _closedLocally;

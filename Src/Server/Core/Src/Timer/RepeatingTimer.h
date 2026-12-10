@@ -9,6 +9,7 @@ namespace Core
     class RepeatingTimer
     {
     public:
+        using UPtr = std::unique_ptr<RepeatingTimer>;
         using Callback = std::function<void()>;
 
         RepeatingTimer();

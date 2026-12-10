@@ -135,6 +135,46 @@ if (-not $SkipCpp) {
         Write-Output "check-style: clang-tidy 파싱 오류 $($parseErrors.Count)줄(.style/cpp-parse-errors.txt). 위반 개수를 믿을 수 없다."
         $parseErrors | Select-Object -First 10 | ForEach-Object { Write-Output "  $_" }
     }
+
+    # 스마트 포인터 별칭(CLAUDE.md "규칙"): clang-tidy 에 없는 규칙이라 줄 단위 grep 으로 본다.
+    # 오탐을 막으려고 좁게 잡는다: 우리 타입 = Src/Server 에서 class/struct 로 정의한 이름(Gen 제외)이고, std::shared_ptr<[Ns::]이름> 처럼
+    # 인자가 그 이름 하나일 때만 센다. const 대상·커스텀 deleter·표준 타입·템플릿 인자는 별칭으로 쓸 수 없어 세지 않는다.
+    # 별칭 정의 줄(using SPtr/WPtr/UPtr = ...)과 주석은 보지 않는다. 일부러 쓴 줄은 끝에 "// alias-ok: 이유".
+    $aliasFiles = @(Get-ChildItem (Join-Path $root 'Src\Server') -Recurse -Include '*.h', '*.cpp' |
+        Where-Object { -not (Test-GeneratedPath $_.FullName) -and $_.FullName -notmatch '\\\.vs\\' })
+    $ourTypes = New-Object 'System.Collections.Generic.HashSet[string]'
+    $typeDef = [regex]'^\s*(?:class|struct)\s+(?:\[\[[^\]]*\]\]\s*)?(?:alignas\([^)]*\)\s*)?(?<name>[A-Za-z_]\w*)\b[^;]*$'
+    $fileLines = @{}
+    foreach ($file in $aliasFiles) {
+        $lines = [System.IO.File]::ReadAllLines($file.FullName)
+        $fileLines[$file.FullName] = $lines
+        foreach ($line in $lines) {
+            $m = $typeDef.Match($line)
+            if ($m.Success) { [void]$ourTypes.Add($m.Groups['name'].Value) }
+        }
+    }
+    $smartPtr = [regex]'std::(?<kind>shared_ptr|weak_ptr|unique_ptr)<\s*(?<ns>(?:\w+::)*)(?<name>\w+)\s*>'
+    $aliasOf = @{ shared_ptr = 'SPtr'; weak_ptr = 'WPtr'; unique_ptr = 'UPtr' }
+    $aliasCount = 0
+    foreach ($file in $aliasFiles) {
+        $rel = Get-RelativePath $file.FullName
+        $lines = $fileLines[$file.FullName]
+        for ($i = 0; $i -lt $lines.Length; $i++) {
+            $line = $lines[$i]
+            if ($line -match '//\s*alias-ok:' -or $line -match '\busing\s+(SPtr|WPtr|UPtr)\s*=') { continue }
+            $code = $line -replace '//.*$', ''
+            foreach ($m in $smartPtr.Matches($code)) {
+                if ($m.Groups['ns'].Value -like 'std::*') { continue }
+                $name = $m.Groups['name'].Value
+                if (-not $ourTypes.Contains($name)) { continue }
+                $alias = $m.Groups['ns'].Value + $name + '::' + $aliasOf[$m.Groups['kind'].Value]
+                $violations.Add([pscustomobject]@{ Lang = 'C++'; Rule = 'smart-ptr-alias'; File = $rel
+                    Line = $i + 1; Col = $m.Index + 1; Message = "$($m.Value) 대신 $alias (클래스 안에 별칭을 두고 밖에서는 별칭만)" })
+                $aliasCount++
+            }
+        }
+    }
+    Write-Output "스마트 포인터 별칭 검사: 파일 $($aliasFiles.Count)개, 우리 타입 $($ourTypes.Count)개, 위반 $($aliasCount)개"
     Write-Output ("C++ 검사 {0:N0}초" -f ((Get-Date) - $cppStarted).TotalSeconds)
 }
 

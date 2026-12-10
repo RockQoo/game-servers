@@ -152,7 +152,7 @@ namespace
             }
         }
 
-        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y,
+        [[nodiscard]] Player::SPtr AddPlayer(const int64_t id, const float x, const float y,
                                                         const Common::LevelInfo level = Common::kStartLevel)
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
@@ -183,7 +183,7 @@ namespace
 
         void Tick() { _zone.Tick(UnitTickContext{0, 0.05f, std::chrono::steady_clock::now(), &_zone}); }
 
-        [[nodiscard]] Received& Of(const std::shared_ptr<Player>& player)
+        [[nodiscard]] Received& Of(const Player::SPtr& player)
         {
             return _received[player->GetClientSessionId()];
         }

@@ -25,6 +25,8 @@ namespace Core
     class DbConnection
     {
     public:
+        using UPtr = std::unique_ptr<DbConnection>;
+
         explicit DbConnection(std::string connectionString);
 
         DbConnection(const DbConnection&) = delete;

@@ -45,6 +45,8 @@ namespace
     class AdminConnection
     {
     public:
+        using UPtr = std::unique_ptr<AdminConnection>;
+
         [[nodiscard]] bool Open(const std::string& connectionString)
         {
             if (!SQL_SUCCEEDED(SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &_environment)))
@@ -181,7 +183,7 @@ END)",
 
         [[nodiscard]] static int64_t RowCount() { return GetInt64(*FirstRow(ReadAll(), 1), 0).value_or(-1); }
 
-        static inline std::unique_ptr<AdminConnection> s_admin;
+        static inline AdminConnection::UPtr s_admin;
         DbConnection _connection{ConnectionString()};
     };
 

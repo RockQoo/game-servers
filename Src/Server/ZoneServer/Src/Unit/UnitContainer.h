@@ -1,8 +1,7 @@
 #pragma once
 
+#include "Player/Player.h"
 #include "Unit/Unit.h"
-
-class Player;
 
 namespace Core
 {
@@ -32,10 +31,10 @@ public:
     bool RemoveUnit(const Common::UnitId unitId);
 
     [[nodiscard]] Unit::SPtr FindUnit(const Common::UnitId unitId) const;
-    [[nodiscard]] std::shared_ptr<Player> FindPlayer(const Common::UnitId unitId) const;
+    [[nodiscard]] Player::SPtr FindPlayer(const Common::UnitId unitId) const;
 
     // func 안에서 Add/Remove 를 부르지 말 것: 같은 뮤텍스를 다시 잡는다.
-    void ForEachPlayer(const std::function<void(const std::shared_ptr<Player>&)>& func) const;
+    void ForEachPlayer(const std::function<void(const Player::SPtr&)>& func) const;
 
     [[nodiscard]] size_t GetPlayerCount() const;
 

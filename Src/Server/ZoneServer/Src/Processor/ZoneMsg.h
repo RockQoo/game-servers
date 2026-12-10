@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Player/Player.h"
 #include "Unit/ClientRoute.h"
 
 #include "Server/Core/Src/Base/BasicTypes.h"
@@ -7,8 +8,6 @@
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/PacketId.h"
-
-class Player;
 
 // 핸들러 표가 PacketId 와 같은 키 공간을 쓴다: PacketId(uint16)와 겹치지 않게 0x10000 부터.
 enum class EZoneMsg : uint32_t
@@ -75,7 +74,7 @@ struct FromWorldStreamBody final
 struct KillLootBody final
 {
     Common::PlayerId playerId{};
-    std::weak_ptr<Player> killer;
+    Player::WPtr killer;
     std::vector<Common::UnitId> loots;   // 설정(loot.kill_grant)으로 빠졌으면 빈다
     int32_t exp{};
 };

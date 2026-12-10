@@ -98,7 +98,7 @@ void BotManager::Tick(const Clock::time_point now)
 
     TickDevBots(now);
 
-    std::erase_if(_retired, [](const std::unique_ptr<BotAgent>& agent) { return agent->IsSafeToDelete(); });
+    std::erase_if(_retired, [](const BotAgent::UPtr& agent) { return agent->IsSafeToDelete(); });
 }
 
 void BotManager::OnWorldLink(const W2BHandler::Taken& taken)
@@ -129,7 +129,7 @@ void BotManager::StartOffline(const Common::W2BOfflineStart& start, const Clock:
 {
     // 한 사람에 자리 하나: 앞 봇은 어차피 새 봇의 로그인(같은 계정)에 밀려나므로 먼저 정리해 자리를 돌려받는다.
     // 재현: BotManagerTest.SameUserStartingAgainReplacesItsOldBotInsteadOfTakingASecondSeat
-    const auto old = std::ranges::find_if(_offline, [&](const std::unique_ptr<BotAgent>& agent)
+    const auto old = std::ranges::find_if(_offline, [&](const BotAgent::UPtr& agent)
     {
         return agent->GetPlayerId() == Common::PlayerId{start.playerId};
     });
@@ -156,7 +156,7 @@ void BotManager::StartOffline(const Common::W2BOfflineStart& start, const Clock:
         .KV("PlayerId", start.playerId).KV("Name", start.playerName).KV("Waypoints", start.waypoints.size());
 }
 
-std::unique_ptr<BotAgent> BotManager::Open(BotAgent::Setup setup, const Clock::time_point now)
+BotAgent::UPtr BotManager::Open(BotAgent::Setup setup, const Clock::time_point now)
 {
     auto agent = std::make_unique<BotAgent>(std::move(setup), _data, _config, now);
     agent->SetConnector(_connect(*agent));
@@ -211,7 +211,7 @@ void BotManager::TickDevBots(const Clock::time_point now)
     }
 }
 
-void BotManager::Retire(std::unique_ptr<BotAgent> agent)
+void BotManager::Retire(BotAgent::UPtr agent)
 {
     agent->Finish("정리");
     _retired.push_back(std::move(agent));

@@ -14,6 +14,8 @@ namespace Core
         friend class MessageProducer;
 
     public:
+        using UPtr = std::unique_ptr<MessageProcessor>;
+
         virtual ~MessageProcessor() = default;
 
         MessageProcessor(const MessageProcessor&) = delete;

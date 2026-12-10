@@ -17,7 +17,7 @@ namespace Core
 
     private:
         std::mutex _mutex;
-        std::vector<std::weak_ptr<Session>> _sessions;
+        std::vector<Session::WPtr> _sessions;
         size_t _pruneAt{64};   // 이 크기를 넘으면 해제된 항목을 걸러낸다(Add 마다 훑지 않게)
         bool _closed{false};
     };

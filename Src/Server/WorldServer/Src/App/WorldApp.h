@@ -60,8 +60,8 @@ private:
     class TimerProcessor* _timerProcessor{nullptr};
 
     // 자기 스레드가 위 멤버를 부르므로 그보다 뒤에 선언해 먼저 멈춘다. 10초 통계 타이머는 지표를 끈 때만 돈다.
-    std::unique_ptr<Core::PerfReporter> _perfReporter;
-    std::unique_ptr<Core::RepeatingTimer> _statsTimer;
+    Core::PerfReporter::UPtr _perfReporter;
+    Core::RepeatingTimer::UPtr _statsTimer;
 
     // 마지막 멤버여야 한다: 가장 먼저 소멸하며 도는 Ctrl+C 콜백을 기다리므로 콜백이 만지는 위 멤버들이 그동안 살아 있다.
     Core::ShutdownSignal _shutdownSignal;

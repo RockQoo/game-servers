@@ -10,7 +10,9 @@ namespace Core
     // 같은 프로세스 안이라 직렬화하지 않고 shared_ptr 로 넘긴다(Session::SPtr 도 그대로 실린다).
     struct Message final
     {
-        uint32_t msgType{};                 // 어떤 핸들러를 부를지
+        using UPtr = std::unique_ptr<Message>;
+
+        uint32_t msgType{};                // 어떤 핸들러를 부를지
         ProcessorId targetProcessorId{};    // 어느 프로세서가 처리할지
         OwnerId msgOwnerId{};               // 어느 레인으로 갈지
         std::shared_ptr<void> body;         // 페이로드 (실제 타입은 핸들러가 안다)
@@ -19,6 +21,4 @@ namespace Core
         MessageProcessor* targetProcessor{};
         std::chrono::steady_clock::time_point enqueuedAt{};  // LaneSet::Post 가 채운다(큐 대기 시간 측정)
     };
-
-    using MessagePtr = std::unique_ptr<Message>;
 }

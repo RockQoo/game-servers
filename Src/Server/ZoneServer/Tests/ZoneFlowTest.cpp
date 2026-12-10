@@ -233,7 +233,7 @@ namespace
             ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, Common::W2ZLeaveZone{.reason = reason}));
         }
 
-        [[nodiscard]] std::shared_ptr<Player> Find(const int64_t playerId) const
+        [[nodiscard]] Player::SPtr Find(const int64_t playerId) const
         {
             return _zone->Units().FindPlayer(UnitId{playerId});
         }

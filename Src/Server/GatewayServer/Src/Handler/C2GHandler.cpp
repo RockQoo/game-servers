@@ -105,7 +105,7 @@ void C2GHandler::ForgetPendingLogin(const Core::SessionId sessionId)
     _pendingCount.store(_pendingLogins.size(), std::memory_order_release);
 }
 
-std::unique_ptr<Core::RepeatingTimer> C2GHandler::StartLoginTimeoutTimer(const std::chrono::milliseconds checkInterval)
+Core::RepeatingTimer::UPtr C2GHandler::StartLoginTimeoutTimer(const std::chrono::milliseconds checkInterval)
 {
     if (_loginTimeout <= std::chrono::milliseconds::zero())
     {

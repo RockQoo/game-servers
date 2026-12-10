@@ -14,7 +14,7 @@ namespace Core
     class UnitOfWork
     {
     public:
-        using TaskList = std::vector<std::unique_ptr<ITask>>;
+        using TaskList = std::vector<ITask::UPtr>;
 
         // requestId 발급은 콘텐츠 계층이 한다(Core 는 노드 번호를 모른다).
         UnitOfWork(const uint64_t ownerId, const RUID requestId);

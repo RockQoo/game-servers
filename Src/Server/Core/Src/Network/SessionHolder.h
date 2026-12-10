@@ -10,6 +10,8 @@ namespace Core
     class SessionHolder
     {
     public:
+        using UPtr = std::unique_ptr<SessionHolder>;
+
         void Set(const Session::SPtr& session)
         {
             std::unique_lock lock(_mutex);

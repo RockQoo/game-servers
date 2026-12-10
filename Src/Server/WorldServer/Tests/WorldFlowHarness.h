@@ -717,7 +717,7 @@ namespace WorldFlow
         // 레인 스레드가 읽어 원자값. 0 에서 시작하지 않는다(time_point 기본값 0 과 섞이지 않게).
         std::atomic<int64_t> _nowMs{1'000'000};
         // 레인보다 오래 산다(TearDown 이 레인을 먼저 세운다).
-        std::unique_ptr<KeepAlivePolicy> _keepAlive;
+        KeepAlivePolicy::UPtr _keepAlive;
         Z2WHandler _zoneHandler;
         G2WHandler _gatewayHandler;
         B2WHandler _botHandler;

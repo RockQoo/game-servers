@@ -9,6 +9,8 @@ namespace Core
     class IoWorker
     {
     public:
+        using UPtr = std::unique_ptr<IoWorker>;
+
         explicit IoWorker(const size_t index);
         ~IoWorker();
 

@@ -14,7 +14,7 @@ class BotManager final
 public:
     using Clock = std::chrono::steady_clock;
     // 봇 접속을 연다(BotApp = Service::Connect, 테스트 = 기록만). nullptr 를 돌려줘도 된다.
-    using ConnectFn = std::function<std::shared_ptr<Core::Connector>(Core::IPacketHandler&)>;
+    using ConnectFn = std::function<Core::Connector::SPtr(Core::IPacketHandler&)>;
 
     BotManager(const BotConfig& config, const BotGameData& data, W2BHandler& worldLink, ConnectFn connect);
     ~BotManager();
@@ -39,7 +39,7 @@ private:
     {
         std::string playerName;
         Common::ECharacterClass characterClass{};
-        std::unique_ptr<BotAgent> agent;
+        BotAgent::UPtr agent;
         // World 에 이름과 함께 알리고 봇이 로그인 앞에 보이는 값. 프로세스마다 새로 만든다(설정·로그에 남지 않게).
         Common::BotToken token{};
         Clock::time_point connectAt{};
@@ -51,8 +51,8 @@ private:
     void OnWorldLink(const W2BHandler::Taken& taken);
     void StartOffline(const Common::W2BOfflineStart& start, Clock::time_point now);
     void TickDevBots(Clock::time_point now);
-    void Retire(std::unique_ptr<BotAgent> agent);
-    [[nodiscard]] std::unique_ptr<BotAgent> Open(BotAgent::Setup setup, Clock::time_point now);
+    void Retire(BotAgent::UPtr agent);
+    [[nodiscard]] BotAgent::UPtr Open(BotAgent::Setup setup, Clock::time_point now);
 
     const BotConfig& _config;
     const BotGameData& _data;
@@ -64,10 +64,10 @@ private:
     uint64_t _confirmedGeneration{0};
     bool _shutdown{false};
 
-    std::vector<std::unique_ptr<BotAgent>> _offline;
+    std::vector<BotAgent::UPtr> _offline;
     std::vector<DevSlot> _devSlots;
     Clock::time_point _nextDevConnectAt{};
 
     // 끝났지만 아직 지우면 안 되는 봇(OnClosed 전, 또는 열림 콜백이 도는 중). 안전해지면 지운다.
-    std::vector<std::unique_ptr<BotAgent>> _retired;
+    std::vector<BotAgent::UPtr> _retired;
 };

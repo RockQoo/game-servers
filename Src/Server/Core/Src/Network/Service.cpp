@@ -32,7 +32,7 @@ namespace Core
                                                             _sessionTracker));
     }
 
-    std::shared_ptr<Connector> Service::Connect(std::string host, const uint16_t port, IPacketHandler& handler,
+    Connector::SPtr Service::Connect(std::string host, const uint16_t port, IPacketHandler& handler,
                                                 const PacketLimits limits)
     {
         auto connector = std::make_shared<Connector>(_ioPool.Next(), std::move(host), port, handler, limits, _sessionTracker);
@@ -63,7 +63,7 @@ namespace Core
         {
             listener->Start();
         }
-        std::vector<std::shared_ptr<Connector>> connectors;
+        std::vector<Connector::SPtr> connectors;
         {
             const std::lock_guard lock(_connectorsMutex);
             _started = true;
@@ -122,7 +122,7 @@ namespace Core
         {
             listener->Stop();
         }
-        std::vector<std::shared_ptr<Connector>> connectors;
+        std::vector<Connector::SPtr> connectors;
         {
             const std::lock_guard lock(_connectorsMutex);
             _stopped = true;

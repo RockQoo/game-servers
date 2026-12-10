@@ -21,6 +21,7 @@ namespace Core
     public:
         // 멤버 별칭이라 전방 선언만으로는 못 쓴다(이 헤더를 include).
         using SPtr = std::shared_ptr<Session>;
+        using WPtr = std::weak_ptr<Session>;
 
         // 전제: socket 은 연결됐고 worker 의 완료 포트에 붙어 있다(Listener/Connector 가 한다). 소유권이 넘어온다.
         Session(IoWorker& worker, SOCKET socket, const SessionId id, IPacketHandler& handler,

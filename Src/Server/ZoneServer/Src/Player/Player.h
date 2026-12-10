@@ -18,6 +18,7 @@ class Player final : public Unit
 {
 public:
     using SPtr = std::shared_ptr<Player>;
+    using WPtr = std::weak_ptr<Player>;
 
     // 전제: 콘텐츠 칸은 PlayerContents::Init 이 AddUnit 전에 채운다(칸이 빈 Player 를 다른 레인이 볼 길이 없게). 저장된 레벨의 전투 칸 반영도 그때다.
     // classSpec 에 기본 인자를 두지 않는다: 직업을 빠뜨린 경로가 조용히 다른 수치로 들어가지 않고 컴파일 오류가 되게.
@@ -135,5 +136,5 @@ private:
     std::chrono::steady_clock::time_point _chatRefilledAt{};
     bool _chatDropping{false};
 
-    std::array<std::unique_ptr<IPlayerModelSlot>, kPlayerModelCount> _models{};
+    std::array<IPlayerModelSlot::UPtr, kPlayerModelCount> _models{};
 };

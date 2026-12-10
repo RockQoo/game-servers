@@ -10,6 +10,8 @@ namespace Core
     class LaneSet final
     {
     public:
+        using UPtr = std::unique_ptr<LaneSet>;
+
         explicit LaneSet(const size_t laneCount)
             : _lanes(laneCount)
         {
@@ -69,7 +71,7 @@ namespace Core
         }
 
         // 어느 스레드에서 불러도 된다.
-        void Post(const size_t laneIndex, MessagePtr message)
+        void Post(const size_t laneIndex, Message::UPtr message)
         {
             auto& lane = _lanes[laneIndex];
             InFlight().fetch_add(1, std::memory_order_acq_rel);
@@ -133,7 +135,7 @@ namespace Core
         {
             std::mutex mutex;
             std::condition_variable ready;
-            std::deque<MessagePtr> queue;
+            std::deque<Message::UPtr> queue;
             std::thread thread;
             bool stopping{false};
 
@@ -185,7 +187,7 @@ namespace Core
             const bool counted = ActivityEnabled().load(std::memory_order_relaxed);
             for (;;)
             {
-                MessagePtr message;
+                Message::UPtr message;
                 {
                     std::unique_lock<std::mutex> guard(lane.mutex);
                     if (!lane.stopping && lane.queue.empty())

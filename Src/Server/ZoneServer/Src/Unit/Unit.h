@@ -38,6 +38,7 @@ class Unit
 {
 public:
     using SPtr = std::shared_ptr<Unit>;
+    using WPtr = std::weak_ptr<Unit>;
 
     enum class EType : uint8_t
     {
@@ -175,7 +176,7 @@ private:
     const EType _type;
     Common::ZoneId _zoneId;
 
-    std::array<std::unique_ptr<IUnitComponentSlot>, kUnitComponentCount> _components{};
+    std::array<IUnitComponentSlot::UPtr, kUnitComponentCount> _components{};
 
     std::atomic<bool> _crossingZone{false};
     std::atomic<bool> _leftByHandoff{false};

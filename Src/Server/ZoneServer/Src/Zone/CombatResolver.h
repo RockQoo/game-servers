@@ -1,12 +1,12 @@
 #pragma once
 
+#include "Unit/Unit.h"
 #include "Zone/SkillArea.h"
 
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
-class Unit;
 class Zone;
 
 // 유닛은 id 로 든다: 적용할 때 다시 찾아 그사이 떠났거나 사라진 대상은 건너뛴다.
@@ -35,7 +35,7 @@ struct PendingHit final
 struct PendingCast final
 {
     Common::UnitId caster{};
-    std::weak_ptr<Unit> casterObject;   // 같은 id 로 다시 들어온 다른 객체에 시전을 넘기지 않게
+    Unit::WPtr casterObject;   // 같은 id 로 다시 들어온 다른 객체에 시전을 넘기지 않게
     Common::UnitId target{};          // 대상 없는 기술(시전자 둘레 원)은 0
     Common::SkillSpec spec{};
     Common::Position casterAt{};      // 여기서 kCastMoveTolerance 넘게 움직이면 취소

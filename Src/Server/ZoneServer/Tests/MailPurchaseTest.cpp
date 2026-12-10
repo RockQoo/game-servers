@@ -37,7 +37,7 @@ namespace
             }
         }
 
-        [[nodiscard]] std::shared_ptr<Player> MakePlayer(const int64_t gold, std::vector<Common::MailInfo> mails = {})
+        [[nodiscard]] Player::SPtr MakePlayer(const int64_t gold, std::vector<Common::MailInfo> mails = {})
         {
             return TestSupport::MakePlayer(_worldLink, Core::SessionId{1}, Common::PlayerId{77}, Common::ZoneId{1}, 10.0f, 10.0f,
                                            TestSupport::kTestClassSpec,

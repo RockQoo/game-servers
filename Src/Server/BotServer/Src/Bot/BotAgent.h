@@ -14,6 +14,7 @@
 class BotAgent final : public Core::IPacketHandler
 {
 public:
+    using UPtr = std::unique_ptr<BotAgent>;
     using Clock = std::chrono::steady_clock;
 
     enum class EKind : uint8_t
@@ -60,7 +61,7 @@ public:
     // 접속을 닫고 끝낸다(종료·로그인 시간 초과). 접속 전이면 재시도를 멈춘다.
     void Finish(std::string_view reason);
 
-    void SetConnector(std::shared_ptr<Core::Connector> connector) { _connector = std::move(connector); }
+    void SetConnector(Core::Connector::SPtr connector) { _connector = std::move(connector); }
 
     [[nodiscard]] EKind GetKind() const noexcept { return _setup.kind; }
     [[nodiscard]] EPhase GetPhase() const noexcept { return _phase; }
@@ -110,7 +111,7 @@ private:
     const BotConfig& _config;
     const Clock::time_point _createdAt;
 
-    std::shared_ptr<Core::Connector> _connector;
+    Core::Connector::SPtr _connector;
 
     // I/O 스레드가 쓰고 틱 스레드가 꺼낸다.
     mutable std::mutex _inboxMutex;

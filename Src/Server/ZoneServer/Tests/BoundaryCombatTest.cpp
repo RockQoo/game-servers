@@ -103,7 +103,7 @@ namespace
             _right.SetGhostSyncObserverForTest([this](std::vector<Common::Z2WGhostSync>&& chunks) { _fromRight.append_range(chunks); });
         }
 
-        [[nodiscard]] std::shared_ptr<Player> AddPlayer(Zone& zone, const int64_t id, const float x, const float y,
+        [[nodiscard]] Player::SPtr AddPlayer(Zone& zone, const int64_t id, const float x, const float y,
                                                         const ClassSpec& classSpec = kTestClassSpec)
         {
             auto player = TestSupport::MakePlayer(zone.GetWorldLink(), Core::SessionId{static_cast<uint64_t>(id)},
@@ -112,7 +112,7 @@ namespace
             return player;
         }
 
-        [[nodiscard]] static std::shared_ptr<Monster> AddMonster(Zone& zone, const int64_t id, const float x, const float y,
+        [[nodiscard]] static Monster::SPtr AddMonster(Zone& zone, const int64_t id, const float x, const float y,
                                                                  const MonsterSpec& spec = kMonsterSpec)
         {
             auto monster = std::make_shared<Monster>(UnitId{id}, zone.GetZoneId(), Common::Position{x, y}, spec);
@@ -139,17 +139,17 @@ namespace
             }
         }
 
-        [[nodiscard]] const std::vector<Common::Z2CAttackNotify>& AttacksSeenBy(const std::shared_ptr<Player>& player)
+        [[nodiscard]] const std::vector<Common::Z2CAttackNotify>& AttacksSeenBy(const Player::SPtr& player)
         {
             return _attacks[player->GetClientSessionId()];
         }
 
-        [[nodiscard]] const std::vector<Common::Z2CSkillNotify>& SkillsSeenBy(const std::shared_ptr<Player>& player)
+        [[nodiscard]] const std::vector<Common::Z2CSkillNotify>& SkillsSeenBy(const Player::SPtr& player)
         {
             return _skills[player->GetClientSessionId()];
         }
 
-        [[nodiscard]] const std::vector<Common::Z2CLevelUpNotify>& LevelUpsSeenBy(const std::shared_ptr<Player>& player)
+        [[nodiscard]] const std::vector<Common::Z2CLevelUpNotify>& LevelUpsSeenBy(const Player::SPtr& player)
         {
             return _levelUps[player->GetClientSessionId()];
         }

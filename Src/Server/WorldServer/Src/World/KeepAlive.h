@@ -11,6 +11,7 @@
 class KeepAlivePolicy
 {
 public:
+    using UPtr = std::unique_ptr<KeepAlivePolicy>;
     using Clock = std::function<std::chrono::steady_clock::time_point()>;
 
     explicit KeepAlivePolicy(const KeepAliveSettings& settings, Clock clock = &std::chrono::steady_clock::now)

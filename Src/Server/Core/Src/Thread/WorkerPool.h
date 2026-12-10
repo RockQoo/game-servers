@@ -8,6 +8,8 @@ namespace Core
     class WorkerPool final
     {
     public:
+        using UPtr = std::unique_ptr<WorkerPool>;
+
         // 0 이면 스레드를 만들지 않고 ForEach 가 부른 스레드에서 차례로 돈다.
         explicit WorkerPool(size_t threadCount);
         ~WorkerPool();

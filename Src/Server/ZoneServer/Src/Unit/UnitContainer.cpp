@@ -74,7 +74,7 @@ Unit::SPtr UnitContainer::FindUnit(const Common::UnitId unitId) const
     return found == _units.end() ? nullptr : found->second;
 }
 
-std::shared_ptr<Player> UnitContainer::FindPlayer(const Common::UnitId unitId) const
+Player::SPtr UnitContainer::FindPlayer(const Common::UnitId unitId) const
 {
     std::shared_lock lock(_playersMutex);
     const auto found = _players.find(unitId);
@@ -87,7 +87,7 @@ std::shared_ptr<Player> UnitContainer::FindPlayer(const Common::UnitId unitId) c
     return std::static_pointer_cast<Player>(found->second);
 }
 
-void UnitContainer::ForEachPlayer(const std::function<void(const std::shared_ptr<Player>&)>& func) const
+void UnitContainer::ForEachPlayer(const std::function<void(const Player::SPtr&)>& func) const
 {
     std::shared_lock lock(_playersMutex);
     for (const auto& [unitId, unit] : _players)

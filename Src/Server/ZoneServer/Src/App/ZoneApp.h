@@ -9,12 +9,8 @@
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 #include "Server/Core/Src/Metrics/PerfReporter.h"
-
-namespace Core
-{
-    class RepeatingTimer;
-    class WorkerPool;
-}
+#include "Server/Core/Src/Thread/WorkerPool.h"
+#include "Server/Core/Src/Timer/RepeatingTimer.h"
 
 class TimerProcessor;
 
@@ -57,15 +53,15 @@ private:
     // worldLink 를 unique_ptr 로 드는 이유: Zone·W2ZHandler·처리기들이 참조로 들어 vector 가 재할당돼도 주소가 그대로여야 한다.
     struct ZoneRuntime
     {
-        std::unique_ptr<Core::SessionHolder> worldLink;
+        Core::SessionHolder::UPtr worldLink;
         Zone::SPtr zone;
-        std::unique_ptr<W2ZHandler> handler;
+        W2ZHandler::UPtr handler;
     };
 
     ZoneConfig _config;
 
     // _zones 보다 먼저 선언해 나중에 소멸한다: 존이 raw 포인터로 든다.
-    std::unique_ptr<Core::WorkerPool> _unitTickPool;
+    Core::WorkerPool::UPtr _unitTickPool;
 
     Core::Service _network;
 
@@ -75,8 +71,8 @@ private:
     TimerProcessor* _timerProcessor{nullptr};
 
     // 자기 스레드("Perf")가 위 멤버를 부르므로 그보다 뒤에 선언해 먼저 멈춘다(소멸자가 스레드를 기다린다).
-    std::unique_ptr<Core::PerfReporter> _perfReporter;
-    std::unique_ptr<Core::RepeatingTimer> _statsTimer;
+    Core::PerfReporter::UPtr _perfReporter;
+    Core::RepeatingTimer::UPtr _statsTimer;
 
     // Stop() 은 시그널 스레드에서 깨우기만 한다: Run() 이 레인과 송신을 비운 뒤에 네트워크를 멈추게.
     std::mutex _stopMutex;

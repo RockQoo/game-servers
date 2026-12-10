@@ -121,7 +121,7 @@ namespace
     class PickupTest : public LootTestBase
     {
     protected:
-        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y,
+        [[nodiscard]] Player::SPtr AddPlayer(const int64_t id, const float x, const float y,
                                                         std::vector<Common::ItemInfo> items = {})
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
@@ -262,7 +262,7 @@ namespace
         // 사람마다 자기 BASIC 레인에서 동시에 줍는다. 룻 칸의 잠금 안에서 먼저 표시한 한 명만 받아야 한다.
         constexpr int32_t kRounds = 200;
         constexpr int32_t kPlayers = 8;
-        std::vector<std::shared_ptr<Player>> players;
+        std::vector<Player::SPtr> players;
         for (int32_t index = 0; index < kPlayers; ++index)
         {
             players.push_back(AddPlayer(100 + index, 50.0f, 50.0f));

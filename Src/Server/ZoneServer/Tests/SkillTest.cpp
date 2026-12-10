@@ -158,7 +158,7 @@ namespace
             });
         }
 
-        [[nodiscard]] std::shared_ptr<Player> AddPlayer(const int64_t id, const float x, const float y, const ClassSpec& classSpec)
+        [[nodiscard]] Player::SPtr AddPlayer(const int64_t id, const float x, const float y, const ClassSpec& classSpec)
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                   Common::PlayerId{id}, Common::ZoneId{1}, x, y, classSpec);
@@ -166,7 +166,7 @@ namespace
             return player;
         }
 
-        [[nodiscard]] std::shared_ptr<Monster> AddMonster(const int64_t id, const float x, const float y, const MonsterSpec& spec = DummySpec())
+        [[nodiscard]] Monster::SPtr AddMonster(const int64_t id, const float x, const float y, const MonsterSpec& spec = DummySpec())
         {
             auto monster = std::make_shared<Monster>(UnitId{id}, Common::ZoneId{1}, Position{x, y}, spec);
             (void)_zone.Units().AddUnit(monster);

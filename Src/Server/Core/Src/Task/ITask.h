@@ -12,6 +12,8 @@ namespace Core
     class ITask
     {
     public:
+        using UPtr = std::unique_ptr<ITask>;
+
         virtual ~ITask() = default;
 
         ITask(const ITask&) = delete;

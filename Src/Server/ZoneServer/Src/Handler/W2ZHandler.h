@@ -10,6 +10,8 @@
 class W2ZHandler final : public Core::IPacketHandler
 {
 public:
+    using UPtr = std::unique_ptr<W2ZHandler>;
+
     W2ZHandler(const ZoneDef& def, Core::SessionHolder& worldLink);
 
     void OnSessionOpened(const Core::Session::SPtr& session) override;

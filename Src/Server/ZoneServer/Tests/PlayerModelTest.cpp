@@ -44,7 +44,7 @@ namespace
     class PlayerModelTest : public ::testing::Test
     {
     protected:
-        [[nodiscard]] std::shared_ptr<Player> MakeEmptyPlayer()
+        [[nodiscard]] Player::SPtr MakeEmptyPlayer()
         {
             return std::make_shared<Player>(_worldLink, ClientRoute{.clientSessionId = Core::SessionId{1}}, Common::PlayerId{1}, Common::ZoneId{1}, 0.0f, 0.0f,
                                             TestSupport::kTestClassSpec);

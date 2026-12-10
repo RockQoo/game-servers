@@ -1,6 +1,8 @@
 #pragma once
 
 #include "App/ZoneDef.h"
+#include "Player/Player.h"
+#include "Unit/GhostUnit.h"
 #include "Unit/UnitContainer.h"
 #include "Zone/AoiGrid.h"
 #include "Zone/CombatResolver.h"
@@ -13,9 +15,6 @@
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
-
-class GhostUnit;
-class Player;
 
 // 존 하나의 게임 세계. 같은 존을 여러 레인(BASIC 판단·예약, TICK 실행)이 보므로 처리기는 데이터를 갖지 않고
 // 이 객체 하나를 shared_ptr 로 같이 가리킨다(처리기마다 상태를 들면 세계가 여러 벌이 된다).
@@ -31,7 +30,7 @@ struct ZoneCrossing final
 struct KillLoot final
 {
     Common::PlayerId killer{};
-    std::weak_ptr<Player> killerObject;
+    Player::WPtr killerObject;
     std::vector<Common::UnitId> loots;
     int32_t exp{};
 };
@@ -305,7 +304,7 @@ private:
 
     struct GhostEntry
     {
-        std::shared_ptr<GhostUnit> unit;
+        GhostUnit::SPtr unit;
         Common::ZoneId source;      // 무효면 이 존을 떠난 사람이라 아직 아무 존도 이어받지 않았다
         uint32_t lingerTicks{};     // 0 이 아니면 남겨 둔 고스트다. 0 이 되는 틱에 지운다
         bool handingOff{};

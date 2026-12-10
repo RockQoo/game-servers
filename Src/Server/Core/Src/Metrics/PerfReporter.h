@@ -24,6 +24,7 @@ namespace Core
     class PerfReporter final
     {
     public:
+        using UPtr = std::unique_ptr<PerfReporter>;
         using Callback = std::function<void(std::chrono::nanoseconds elapsed)>;
 
         PerfReporter();

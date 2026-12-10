@@ -36,6 +36,8 @@ concept UnitComponentType = requires {
 class IUnitComponentSlot
 {
 public:
+    using UPtr = std::unique_ptr<IUnitComponentSlot>;
+
     virtual ~IUnitComponentSlot() = default;
 
     [[nodiscard]] virtual ETickMode GetTickMode() const noexcept = 0;
