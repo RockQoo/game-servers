@@ -95,17 +95,12 @@ namespace Core
                     batch.Discard();
                 }
             }
-            catch (const std::exception& ex)
+            catch (...)
             {
                 batch.Discard();   // 반쪽 회차를 남기지 않는다
                 whole = false;
-                LOG.Error(ELogCategory::General, "지표 회차 예외, 이 회차를 건너뛴다").KV("Message", ex.what());
-            }
-            catch (...)
-            {
-                batch.Discard();
-                whole = false;
-                LOG.Error(ELogCategory::General, "지표 회차 알 수 없는 예외, 이 회차를 건너뛴다");
+                LogCaughtException(ELogCategory::General, "지표 회차 예외, 이 회차를 건너뛴다", "지표 회차 알 수 없는 예외, 이 회차를 건너뛴다",
+                                   [](auto& /*line*/) {}, "Message");
             }
         }
         // Info 줄은 버퍼에 남으므로 회차마다 비운다: 강제 종료돼도 끝난 회차 줄이 파일에 남게.

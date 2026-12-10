@@ -1,5 +1,7 @@
 #pragma once
 
+#include <exception>
+
 #include "Server/Core/Src/Log/LogEntry.h"
 
 namespace Core
@@ -37,6 +39,29 @@ namespace Core
     // NOLINTEND(modernize-use-nodiscard)
 
     inline LogProxy LOG;
+
+    // catch (...) 안에서만 부른다(잡힌 예외를 다시 던져 가른다). std::exception 이면 message + 공통 필드 + whatKey(what()),
+    // 아니면 unknownMessage + 공통 필드로 Error 한 줄. 문구가 둘인 이유: 기존 로그 grep 문구를 그대로 두려고.
+    template <LogCategoryType TCategory, typename TAddFields>
+    void LogCaughtException(const TCategory category, const std::string_view message, const std::string_view unknownMessage,
+                            TAddFields&& addFields, const std::string_view whatKey = "What")
+    {
+        try
+        {
+            throw;
+        }
+        catch (const std::exception& ex)
+        {
+            auto entry = LOG.Error(category, message);
+            addFields(entry);
+            entry.KV(whatKey, ex.what());
+        }
+        catch (...)
+        {
+            auto entry = LOG.Error(category, unknownMessage);
+            addFields(entry);
+        }
+    }
 }
 
 using Core::LOG;

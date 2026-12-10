@@ -119,15 +119,10 @@ void UnitContainer::Tick(const UnitTickContext& context, Core::WorkerPool* const
         {
             unit->Tick(context);
         }
-        catch (const std::exception& ex)
-        {
-            LOG.Error(ELogCategory::Zone, "유닛 틱 중 예외")
-                .KV("UnitId", unit->GetUnitId()).KV("What", ex.what());
-        }
         catch (...)
         {
-            LOG.Error(ELogCategory::Zone, "유닛 틱 중 알 수 없는 예외")
-                .KV("UnitId", unit->GetUnitId());
+            Core::LogCaughtException(ELogCategory::Zone, "유닛 틱 중 예외", "유닛 틱 중 알 수 없는 예외",
+                                     [&](auto& line) { line.KV("UnitId", unit->GetUnitId()); });
         }
     };
 

@@ -42,17 +42,12 @@ namespace Core
             {
                 found->second(message);
             }
-            catch (const std::exception& ex)
-            {
-                LOG.Error(ELogCategory::General, "메시지 처리 중 예외, 이 메시지를 버린다")
-                    .KV("Processor", Name()).KV("MsgType", message.msgType)
-                    .KV("OwnerId", message.msgOwnerId.value).KV("What", ex.what());
-            }
             catch (...)
             {
-                LOG.Error(ELogCategory::General, "메시지 처리 중 알 수 없는 예외, 이 메시지를 버린다")
-                    .KV("Processor", Name()).KV("MsgType", message.msgType)
-                    .KV("OwnerId", message.msgOwnerId.value);
+                LogCaughtException(ELogCategory::General, "메시지 처리 중 예외, 이 메시지를 버린다",
+                                   "메시지 처리 중 알 수 없는 예외, 이 메시지를 버린다", [&](auto& line) {
+                                       line.KV("Processor", Name()).KV("MsgType", message.msgType).KV("OwnerId", message.msgOwnerId.value);
+                                   });
             }
         }
 

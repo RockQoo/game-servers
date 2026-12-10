@@ -91,6 +91,9 @@ private:
     void RunOnRolledBack() noexcept;
     void RunOnFinished() noexcept;
 
+    // catch (...) 안에서만 부른다: UnitId·RequestId 를 실은 Error 한 줄, 로그가 던져도 삼킨다.
+    void LogCaughtNoThrow(std::string_view message, std::string_view unknownMessage) const noexcept;
+
     static void HitFaultPointForTest(EFaultPointForTest point);
 
     // 주인이 없는 유닛(몬스터)이거나 끊겼으면 nullptr.

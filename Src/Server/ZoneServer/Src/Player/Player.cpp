@@ -79,15 +79,10 @@ void Player::RollbackUoW(const ZoneUnitOfWork& unitOfWork) noexcept
             PlayerContents::Rollback(*this, **it, sink);
         }
     }
-    catch (const std::exception& ex)
-    {
-        // 롤백은 실패하지 않는다는 전제가 깨졌다(롤백 경로에 검증이 들어갔다는 뜻). 복구하면 더 나빠져 드러내기만 한다.
-        LOG.Error(ELogCategory::Zone, "롤백 중 예외 -- 메모리와 DB가 어긋난다")
-            .KV("UnitId", GetUnitId()).KV("What", ex.what());
-    }
     catch (...)
     {
-        LOG.Error(ELogCategory::Zone, "롤백 중 알 수 없는 예외")
-            .KV("UnitId", GetUnitId());
+        // 롤백은 실패하지 않는다는 전제가 깨졌다(롤백 경로에 검증이 들어갔다는 뜻). 복구하면 더 나빠져 드러내기만 한다.
+        Core::LogCaughtException(ELogCategory::Zone, "롤백 중 예외 -- 메모리와 DB가 어긋난다", "롤백 중 알 수 없는 예외",
+                                 [&](auto& line) { line.KV("UnitId", GetUnitId()); });
     }
 }

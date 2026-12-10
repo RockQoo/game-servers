@@ -74,21 +74,11 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             }
             // 상태부터 바꾸고 로그는 뒤에 삼키며 쓴다: 로그 할당이 던지면 롤백을 건너뛴다.
             // 재현: ZoneFlowTest.TaskWriteExceptionRollsBackEvenWhenTheLogLineAlsoFailsToAllocate
-            catch (const std::exception& ex)
-            {
-                SetError(EErrorCode::TaskWriteFailed);
-                LogNoThrow([&] {
-                    LOG.Error(ELogCategory::Zone, "보낼 바이트 만드는 중 예외 -- 작업 단위를 롤백한다")
-                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
-                });
-            }
             catch (...)
             {
                 SetError(EErrorCode::TaskWriteFailed);
-                LogNoThrow([&] {
-                    LOG.Error(ELogCategory::Zone, "보낼 바이트 만드는 중 알 수 없는 예외 -- 작업 단위를 롤백한다")
-                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
-                });
+                LogCaughtNoThrow("보낼 바이트 만드는 중 예외 -- 작업 단위를 롤백한다",
+                                 "보낼 바이트 만드는 중 알 수 없는 예외 -- 작업 단위를 롤백한다");
             }
         }
 
@@ -137,20 +127,15 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
         HitFaultPointForTest(EFaultPointForTest::BeforeSendFrames);
         bytes.session->SendFrames(bytes.frames);
     }
-    catch (const std::exception& ex)
-    {
-        _sendFailed = stage == "판정 뒤";
-        LogNoThrow([&] {
-            LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 결말 중 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다")
-                .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("Stage", stage).KV("What", ex.what());
-        });
-    }
     catch (...)
     {
         _sendFailed = stage == "판정 뒤";
         LogNoThrow([&] {
-            LOG.Error(ELogCategory::Zone, "ZoneUnitOfWork 결말 중 알 수 없는 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다")
-                .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("Stage", stage);
+            Core::LogCaughtException(
+                ELogCategory::Zone,
+                "ZoneUnitOfWork 결말 중 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다",
+                "ZoneUnitOfWork 결말 중 알 수 없는 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다",
+                [&](auto& line) { line.KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("Stage", stage); });
         });
     }
 }
@@ -232,19 +217,10 @@ void ZoneUnitOfWork::RunOnCommitted() noexcept
             {
                 onCommitted();
             }
-            catch (const std::exception& ex)
-            {
-                LogNoThrow([&] {
-                    LOG.Error(ELogCategory::Zone, "OnCommitted 콜백 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다")
-                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
-                });
-            }
             catch (...)
             {
-                LogNoThrow([&] {
-                    LOG.Error(ELogCategory::Zone, "OnCommitted 콜백 알 수 없는 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다")
-                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
-                });
+                LogCaughtNoThrow("OnCommitted 콜백 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다",
+                                 "OnCommitted 콜백 알 수 없는 예외 -- 그 정리만 빠지고 커밋 보내기와 다음 콜백은 그대로 한다");
             }
         }
     }
@@ -258,21 +234,20 @@ void ZoneUnitOfWork::RunOnRolledBack() noexcept
         {
             onRolledBack();
         }
-        catch (const std::exception& ex)
-        {
-            LogNoThrow([&] {
-                LOG.Error(ELogCategory::Zone, "OnRolledBack 콜백 예외 -- 그 되돌리기만 빠지고 다음 콜백과 오류 결과는 그대로 한다")
-                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
-            });
-        }
         catch (...)
         {
-            LogNoThrow([&] {
-                LOG.Error(ELogCategory::Zone, "OnRolledBack 콜백 알 수 없는 예외 -- 그 되돌리기만 빠지고 다음 콜백과 오류 결과는 그대로 한다")
-                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
-            });
+            LogCaughtNoThrow("OnRolledBack 콜백 예외 -- 그 되돌리기만 빠지고 다음 콜백과 오류 결과는 그대로 한다",
+                             "OnRolledBack 콜백 알 수 없는 예외 -- 그 되돌리기만 빠지고 다음 콜백과 오류 결과는 그대로 한다");
         }
     }
+}
+
+void ZoneUnitOfWork::LogCaughtNoThrow(const std::string_view message, const std::string_view unknownMessage) const noexcept
+{
+    LogNoThrow([&] {
+        Core::LogCaughtException(ELogCategory::Zone, message, unknownMessage,
+                                 [&](auto& line) { line.KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()); });
+    });
 }
 
 void ZoneUnitOfWork::RunOnFinished() noexcept
@@ -290,19 +265,10 @@ void ZoneUnitOfWork::RunOnFinished() noexcept
                                            : static_cast<int32_t>(EErrorCode::Success);
         _onFinished(errorCode);
     }
-    catch (const std::exception& ex)
-    {
-        LogNoThrow([&] {
-            LOG.Error(ELogCategory::Zone, "OnFinished 콜백 예외 -- 요청 결과 패킷이 안 갔을 수 있다")
-                .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
-        });
-    }
     catch (...)
     {
-        LogNoThrow([&] {
-            LOG.Error(ELogCategory::Zone, "OnFinished 콜백 알 수 없는 예외 -- 요청 결과 패킷이 안 갔을 수 있다")
-                .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
-        });
+        LogCaughtNoThrow("OnFinished 콜백 예외 -- 요청 결과 패킷이 안 갔을 수 있다",
+                         "OnFinished 콜백 알 수 없는 예외 -- 요청 결과 패킷이 안 갔을 수 있다");
     }
 }
 
