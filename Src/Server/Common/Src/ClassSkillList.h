@@ -27,6 +27,11 @@ namespace Common
             }
             skills.push_back(SkillId{value});
         }
+        // 빈 문자열은 split 이 조각을 내지 않아 위 검사를 지나 빈 목록이 된다(받는 쪽은 첫 칸을 기본 공격으로 꺼낸다).
+        if (skills.empty())
+        {
+            return std::nullopt;
+        }
         return skills;
     }
 }

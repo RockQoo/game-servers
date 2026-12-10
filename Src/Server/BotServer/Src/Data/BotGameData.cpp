@@ -38,7 +38,7 @@ namespace
         auto skills = Common::ParseClassSkillList(row.Text("skills"));
         if (!skills)
         {
-            throw std::runtime_error(std::format("{} 기술 번호가 숫자가 아니다", row.Where("skills")));
+            throw std::runtime_error(std::format("{} 기술 번호가 비었거나 숫자가 아니다", row.Where("skills")));
         }
         return std::move(*skills);
     }
