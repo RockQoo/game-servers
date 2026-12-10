@@ -40,6 +40,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - **문법은 최대한 타이트하게, 성능과 안전 쪽으로 보수적으로**(2026-12-10 사용자 결정). 새 코드도 고치는 코드도 지킨다.
   - C++: 멤버를 바꾸지 않는 멤버 함수는 `const`. 오른쪽에서 타입이 드러나거나 추론되는 변수는 `auto`(바꾸지 않으면 `const auto`). 바꾸지 않는 지역 변수·값 매개변수는 `const`(잠금 가드 `lock_guard`·`scoped_lock`·`unique_lock`·`shared_lock`은 예외 -- 붙여도 안 붙여도 된다).
     반환값을 버리면 안 되는 함수(`EErrorCode`, `std::expected`, 성공 여부 bool)는 `[[nodiscard]]`. 인자 하나로 부를 수 있는 생성자는 `explicit`. 재정의는 `override`(더 내려가지 않으면 `final`). `noexcept` 함수 안에서 할당하지 않는다(할당하면 `noexcept`를 뗀다).
+    스마트 포인터로 들고 다니는 클래스는 안에 별칭을 두고 밖에서는 별칭만 쓴다: `using SPtr = std::shared_ptr<X>;`·`using WPtr = std::weak_ptr<X>;`·`using UPtr = std::unique_ptr<X>;`(쓰는 것만) -> `Player::SPtr`, `BotAgent::UPtr`(2026-12-10 사용자 결정). `std::shared_ptr<Player>`처럼 직접 쓰지 않는다(표준·외부 타입은 예외).
   - C#: 타입이 드러나거나 추론되는 지역 변수는 `var`. 생성자 뒤에 바뀌지 않는 필드는 `readonly`, 상태를 바꾸지 않는 struct 멤버는 `readonly`(전부 그렇다면 `readonly struct`).
     타입 고르기: 작고(대략 16~24바이트 이하) 바뀌지 않는 값을 자주 만들고 버리면 `readonly record struct`(비교가 필요 없으면 `readonly struct`) -- 패킷·좌표·데이터 행.
     정체성·바뀌는 상태·오래 사는 것·큰 것은 `class`, 상속하지 않으면 `sealed class`. `record`(class)는 힙 할당 + 값 비교가 다 필요할 때만(드물다).
