@@ -38,12 +38,24 @@ void W2GHandler::OnClosed(const Core::Session::SPtr& /*session*/, const std::err
 {
     // 한계: 최초 연결 실패만 Connector 가 재시도한다. 연결된 뒤 끊기면 재연결하지 않는다.
     _worldLink.Clear();
+
+    // 붙은 클라이언트도 끊는다: World 는 이 링크가 끊길 때 이 Gateway 의 사람을 모두 퇴장시켰고, 무패킷 판단도 World 몫이라
+    // 남겨 두면 패킷이 로그 없이 버려지는 접속이 끝까지 남는다. 사본을 만든 뒤 닫는다(ForEach 는 표 잠금을 쥔 채 부른다).
+    std::vector<Core::Session::SPtr> clients;
+    clients.reserve(_sessionManager.Count());
+    _sessionManager.ForEach([&clients](const Core::Session::SPtr& client) { clients.push_back(client); });
+    for (const auto& client : clients)
+    {
+        client->Close();
+    }
+
     if (Core::IsClosedLocally(reason))
     {
         LOG.Info(ELogCategory::World, "World 연결 닫음");
         return;
     }
-    LOG.Warning(ELogCategory::World, "World 연결 끊김").KV("Message", reason.message());
+    LOG.Warning(ELogCategory::World, "World 연결 끊김, 클라이언트 접속도 닫는다")
+        .KV("Message", reason.message()).KV("ClosedClients", clients.size());
 }
 
 void W2GHandler::HandleToClient(const Core::Session::SPtr& /*worldSession*/,
