@@ -188,6 +188,20 @@ private:
 
     [[nodiscard]] Common::TaskVerifyValues DescribeForLog(const Common::TaskRecord& task) const;
 
+    // 카테고리로 캐시를 고르는 곳은 여기 하나다(콘텐츠를 늘리면 case 한 줄). 모르는 카테고리면 onUnknown.
+    template <typename TSelf, typename TOnCache, typename TOnUnknown>
+    decltype(auto) VisitCache(this TSelf& self, const Common::ETaskCategory category, TOnCache&& onCache, TOnUnknown&& onUnknown)
+    {
+        switch (category)
+        {
+        case Common::ETaskCategory::Mail:     return onCache(self.mailCache);
+        case Common::ETaskCategory::Currency: return onCache(self.currencyCache);
+        case Common::ETaskCategory::Item:     return onCache(self.itemCache);
+        case Common::ETaskCategory::Level:    return onCache(self.levelCache);
+        default:                              return onUnknown();
+        }
+    }
+
     std::atomic<Common::PlayerId::ValueType> _playerId{};
     std::atomic<uint64_t> _zoneKey{};
     std::atomic<bool> _authenticated{};

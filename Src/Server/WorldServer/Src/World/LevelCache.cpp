@@ -18,13 +18,7 @@ bool LevelCache::LoadFrom(const Core::DbResultSet& rows)
 
 Common::ETaskVerifyResult LevelCache::Verify(const Common::TaskRecord& task) const
 {
-    const auto level = Common::ReadTask<Common::LevelUpdateTask>(task);
-    if (!level)
-    {
-        return Common::ToVerifyResult(level.error());
-    }
-
-    return level->Prev() == _level ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
+    return Common::VerifyTask<Common::LevelUpdateTask>(task, [this](const auto& level) { return level.Prev() == _level; });
 }
 
 Common::TaskVerifyValues LevelCache::DescribeForLog(const Common::TaskRecord& task) const

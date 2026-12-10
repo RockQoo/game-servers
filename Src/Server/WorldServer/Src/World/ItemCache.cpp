@@ -32,56 +32,30 @@ bool ItemCache::LoadFrom(const Core::DbResultSet& rows)
 
 Common::ETaskVerifyResult ItemCache::Verify(const Common::TaskRecord& task) const
 {
+    const auto cachedEquals = [this](const Common::ItemInfo& prev) {
+        const auto it = _items.find(prev.itemId);
+        return it != _items.end() && it->second.templateId == prev.templateId && it->second.count == prev.count;
+    };
+
     switch (static_cast<Common::ETaskType>(task.kind))
     {
     case Common::ETaskType::ItemAdd:
-        {
-            // Prev 는 빈 값이라 New 의 itemId 가 캐시에 이미 있으면 어긋난 것이다.
-            const auto item = Common::ReadTask<Common::ItemAddTask>(task);
-            if (!item)
-            {
-                return Common::ToVerifyResult(item.error());
-            }
-
-            return item->New().IsValid() && !item->Prev().IsValid() && !_items.contains(item->New().itemId)
-                ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
-        }
+        // Prev 는 빈 값이라 New 의 itemId 가 캐시에 이미 있으면 어긋난 것이다.
+        return Common::VerifyTask<Common::ItemAddTask>(task, [this](const auto& item) {
+            return item.New().IsValid() && !item.Prev().IsValid() && !_items.contains(item.New().itemId);
+        });
 
     case Common::ETaskType::ItemCount:
-        {
-            const auto item = Common::ReadTask<Common::ItemCountTask>(task);
-            if (!item)
-            {
-                return Common::ToVerifyResult(item.error());
-            }
-
-            if (item->New().itemId != item->Prev().itemId || item->New().templateId != item->Prev().templateId)
-            {
-                return Common::ETaskVerifyResult::Mismatch;
-            }
-
-            const auto it = _items.find(item->Prev().itemId);
-            return it != _items.end() && it->second.templateId == item->Prev().templateId && it->second.count == item->Prev().count
-                ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
-        }
+        return Common::VerifyTask<Common::ItemCountTask>(task, [&](const auto& item) {
+            return item.New().itemId == item.Prev().itemId && item.New().templateId == item.Prev().templateId
+                && cachedEquals(item.Prev());
+        });
 
     case Common::ETaskType::ItemDel:
-        {
-            // New 는 빈 값, Prev 는 지운 묶음 전체라 캐시의 그 묶음과 종류·개수까지 같아야 한다.
-            const auto item = Common::ReadTask<Common::ItemDelTask>(task);
-            if (!item)
-            {
-                return Common::ToVerifyResult(item.error());
-            }
-            if (item->New().IsValid() || !item->Prev().IsValid())
-            {
-                return Common::ETaskVerifyResult::Mismatch;
-            }
-
-            const auto it = _items.find(item->Prev().itemId);
-            return it != _items.end() && it->second.templateId == item->Prev().templateId && it->second.count == item->Prev().count
-                ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
-        }
+        // New 는 빈 값, Prev 는 지운 묶음 전체라 캐시의 그 묶음과 종류·개수까지 같아야 한다.
+        return Common::VerifyTask<Common::ItemDelTask>(task, [&](const auto& item) {
+            return !item.New().IsValid() && item.Prev().IsValid() && cachedEquals(item.Prev());
+        });
 
     default:
         return Common::ETaskVerifyResult::UnknownKind;

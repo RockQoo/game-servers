@@ -46,28 +46,9 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
         const auto& task = stream.tasks[taskIndex];
 
         // 모르는 카테고리는 통과시키지 않는다: 모르는 변경을 반영하면 그 뒤 검사가 전부 의미를 잃는다.
-        auto result = Common::ETaskVerifyResult::UnknownKind;
-        switch (Common::CategoryOf(task.kind))
-        {
-        case Common::ETaskCategory::Mail:
-            result = mailCache.Verify(task);
-            break;
-
-        case Common::ETaskCategory::Currency:
-            result = currencyCache.Verify(task);
-            break;
-
-        case Common::ETaskCategory::Item:
-            result = itemCache.Verify(task);
-            break;
-
-        case Common::ETaskCategory::Level:
-            result = levelCache.Verify(task);
-            break;
-
-        default:
-            break;
-        }
+        const auto result = VisitCache(Common::CategoryOf(task.kind),
+                                       [&](const auto& cache) { return cache.Verify(task); },
+                                       [] { return Common::ETaskVerifyResult::UnknownKind; });
 
         if (result != Common::ETaskVerifyResult::Ok)
         {
@@ -88,14 +69,9 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
 
 Common::TaskVerifyValues PlayerInfo::DescribeForLog(const Common::TaskRecord& task) const
 {
-    switch (Common::CategoryOf(task.kind))
-    {
-    case Common::ETaskCategory::Mail:     return mailCache.DescribeForLog(task);
-    case Common::ETaskCategory::Currency: return currencyCache.DescribeForLog(task);
-    case Common::ETaskCategory::Item:     return itemCache.DescribeForLog(task);
-    case Common::ETaskCategory::Level:    return levelCache.DescribeForLog(task);
-    default:                              return Common::TaskVerifyValues::NotApplicable();
-    }
+    return VisitCache(Common::CategoryOf(task.kind),
+                      [&](const auto& cache) { return cache.DescribeForLog(task); },
+                      [] { return Common::TaskVerifyValues::NotApplicable(); });
 }
 
 void PlayerInfo::ApplyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream, std::vector<Core::DbCommand>& commands)
@@ -103,29 +79,12 @@ void PlayerInfo::ApplyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream, std:
     for (const auto& task : stream.tasks)
     {
         // 여기서는 카테고리로 캐시만 고르고 세부 종류·본문 읽기는 그 캐시가 한다.
-        switch (Common::CategoryOf(task.kind))
-        {
-        case Common::ETaskCategory::Mail:
-            mailCache.Apply(task, GetPlayerId(), commands);
-            break;
-
-        case Common::ETaskCategory::Currency:
-            currencyCache.Apply(task, GetPlayerId(), commands);
-            break;
-
-        case Common::ETaskCategory::Item:
-            itemCache.Apply(task, GetPlayerId(), commands);
-            break;
-
-        case Common::ETaskCategory::Level:
-            levelCache.Apply(task, GetPlayerId(), commands);
-            break;
-
-        default:
-            LOG.Warning(ELogCategory::Db, "알 수 없는 태스크 카테고리")
-                .KV("ClientSessionId", clientSessionId).KV("PlayerId", GetPlayerId())
-                .KV("Kind", task.kind);
-            break;
-        }
+        VisitCache(Common::CategoryOf(task.kind),
+                   [&](auto& cache) { cache.Apply(task, GetPlayerId(), commands); },
+                   [&] {
+                       LOG.Warning(ELogCategory::Db, "알 수 없는 태스크 카테고리")
+                           .KV("ClientSessionId", clientSessionId).KV("PlayerId", GetPlayerId())
+                           .KV("Kind", task.kind);
+                   });
     }
 }

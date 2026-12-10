@@ -52,35 +52,22 @@ Common::ETaskVerifyResult MailCache::Verify(const Common::TaskRecord& task) cons
     switch (static_cast<Common::ETaskType>(task.kind))
     {
     case Common::ETaskType::MailAdd:
-        {
-            // Prev 는 빈 값이라 New 의 mailId 가 캐시에 이미 있으면 어긋난 것이다.
-            const auto mail = Common::ReadTask<Common::MailAddTask>(task);
-            if (!mail)
-            {
-                return Common::ToVerifyResult(mail.error());
-            }
-
-            return mail->New().IsValid() && !mail->Prev().IsValid() && !_mails.contains(mail->New().mailId)
-                ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
-        }
+        // Prev 는 빈 값이라 New 의 mailId 가 캐시에 이미 있으면 어긋난 것이다.
+        return Common::VerifyTask<Common::MailAddTask>(task, [this](const auto& mail) {
+            return mail.New().IsValid() && !mail.Prev().IsValid() && !_mails.contains(mail.New().mailId);
+        });
 
     case Common::ETaskType::MailDel:
-        {
-            // Prev 는 지워진 원본 전체라 캐시의 그 우편과 통째로 같아야 한다(존은 이 Prev 로 되돌린다).
-            const auto mail = Common::ReadTask<Common::MailDelTask>(task);
-            if (!mail)
+        // Prev 는 지워진 원본 전체라 캐시의 그 우편과 통째로 같아야 한다(존은 이 Prev 로 되돌린다).
+        return Common::VerifyTask<Common::MailDelTask>(task, [this](const auto& mail) {
+            if (mail.New().IsValid())
             {
-                return Common::ToVerifyResult(mail.error());
+                return false;
             }
 
-            if (mail->New().IsValid())
-            {
-                return Common::ETaskVerifyResult::Mismatch;
-            }
-
-            const auto it = _mails.find(mail->Prev().mailId);
-            return it != _mails.end() && it->second == mail->Prev() ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
-        }
+            const auto it = _mails.find(mail.Prev().mailId);
+            return it != _mails.end() && it->second == mail.Prev();
+        });
 
     default:
         return Common::ETaskVerifyResult::UnknownKind;

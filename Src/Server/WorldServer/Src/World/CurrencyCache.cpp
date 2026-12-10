@@ -23,22 +23,17 @@ bool CurrencyCache::LoadFrom(const Core::DbResultSet& rows)
 
 Common::ETaskVerifyResult CurrencyCache::Verify(const Common::TaskRecord& task) const
 {
-    const auto currency = Common::ReadTask<Common::CurrencyUpdateTask>(task);
-    if (!currency)
-    {
-        return Common::ToVerifyResult(currency.error());
-    }
+    return Common::VerifyTask<Common::CurrencyUpdateTask>(task, [this](const auto& currency) {
+        if (currency.New().type != currency.Prev().type)
+        {
+            return false;
+        }
 
-    if (currency->New().type != currency->Prev().type)
-    {
-        return Common::ETaskVerifyResult::Mismatch;
-    }
-
-    // 없는 종류는 0으로 본다: DB 는 행이 있는 종류만 주므로 첫 획득은 "키 없음 + Prev 0"으로 온다(버리면 첫 재화가 매번 버려진다).
-    const auto it = _currencies.find(currency->Prev().type);
-    const auto cachedValue = it != _currencies.end() ? it->second : 0;
-
-    return cachedValue == currency->Prev().amount ? Common::ETaskVerifyResult::Ok : Common::ETaskVerifyResult::Mismatch;
+        // 없는 종류는 0으로 본다: DB 는 행이 있는 종류만 주므로 첫 획득은 "키 없음 + Prev 0"으로 온다(버리면 첫 재화가 매번 버려진다).
+        const auto it = _currencies.find(currency.Prev().type);
+        const auto cachedValue = it != _currencies.end() ? it->second : 0;
+        return cachedValue == currency.Prev().amount;
+    });
 }
 
 Common::TaskVerifyValues CurrencyCache::DescribeForLog(const Common::TaskRecord& task) const

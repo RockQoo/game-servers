@@ -165,4 +165,17 @@ namespace Common
     {
         return error == ETaskReadError::KindMismatch ? ETaskVerifyResult::UnknownKind : ETaskVerifyResult::Malformed;
     }
+
+    // 캐시 Verify 의 틀: 본문을 읽고(실패면 ToVerifyResult) matches(New·Prev 쌍)가 거짓이면 Mismatch.
+    template <typename TTask, typename TMatches>
+        requires Core::IsPairedTask<TTask>
+    [[nodiscard]] ETaskVerifyResult VerifyTask(const TaskRecord& record, TMatches&& matches)
+    {
+        const auto paired = ReadTask<TTask>(record);
+        if (!paired)
+        {
+            return ToVerifyResult(paired.error());
+        }
+        return matches(*paired) ? ETaskVerifyResult::Ok : ETaskVerifyResult::Mismatch;
+    }
 }
