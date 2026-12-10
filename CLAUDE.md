@@ -101,6 +101,10 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   공개 타입이 따로 없으면 행 자체가 공개 타입이다(C# 은 행 이름을 공개 타입 이름 `MonsterLook`·`ClassSpec`·`LevelSpec`·`ZoneLayout.Zone` 으로 두고 partial 로 멤버를 더한다).
   보스 `area_skill` 은 "있나 + 자기 둘레 원인가"를 한 문구로 보므로 ref 를 걸지 않고 `MonsterTable::PostLoad` 가 본다. 기술 열 조합 검사는 `ValidateSkill`(Data/SkillTable.h, C# `SkillTable.Validate`).
   읽은 값이 손 코드 시절과 같은지는 ZoneTests `GameDataSnapshotTest`(바꾸기 전 코드에서 먼저 통과)와 같은 값의 ClientTests `GameDataSnapshotTests`가 본다.
+- **테스트는 핵심 기능만 지킨다**(2026-12-10 사용자 결정): gtest 는 "핵심 기능이 바뀌지 않았나"를 보는 용도다. 남기는 범위는
+  Core 테스트 전부(이미 있는 것 그대로, 데드락 재현 포함), Zone 핵심(UnitOfWork 커밋·롤백, 아이템 드롭·줍기·가방·재화·상점,
+  전투 판정, 존 이동), World DB 트랜잭션과 로그인 흐름 핵심, 패킷·데이터 생성 결과(바이트·스냅샷). 기능을 더할 때마다, 리뷰 지적마다 테스트를 쌓지 않는다.
+  리뷰 지적의 사실 확인 TC 는 계속 쓰되 이 범위 밖이면 확인이 끝난 뒤 지운다(결과는 code-review 기록에 남긴다).
 - 테스트가 실패하면 테스트를 고치기 전에 Core 동작부터 의심한다(예: 연결이 산 채 `Service::Stop` 하면 상대가 끊김을 못 받던 버그를 테스트가 찾았다).
 - 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Src Shared Tools Scripts Docs`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
 - `.ps1`은 UTF-8 **BOM 있음**(Windows PowerShell 5.1이 BOM 없는 한글을 CP949로 읽는다). 나머지 소스는 BOM 없음.
