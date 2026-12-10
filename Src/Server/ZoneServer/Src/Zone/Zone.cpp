@@ -324,19 +324,23 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 addAppear(*unit, *other);
             }
         };
+        // 격자와 고스트 표에서 같이 뺀다(표에서만 지우면 격자에만 남는 유령이 생긴다). shouldErase 는 남길 것의 표시를 바꿔도 된다.
+        const auto eraseGhostsIf = [&](auto&& shouldErase)
+        {
+            for (auto it = _ghosts.begin(); it != _ghosts.end();)
+            {
+                if (!shouldErase(it->first, it->second))
+                {
+                    ++it;
+                    continue;
+                }
+                leaveGrid(it->first);
+                it = _ghosts.erase(it);
+            }
+        };
 
         // 이번 틱에 남기기 시작한 것이 깎이지 않게 맨 앞에서 센다.
-        for (auto it = _ghosts.begin(); it != _ghosts.end();)
-        {
-            auto& entry = it->second;
-            if (entry.lingerTicks == 0 || --entry.lingerTicks != 0)
-            {
-                ++it;
-                continue;
-            }
-            leaveGrid(it->first);
-            it = _ghosts.erase(it);
-        }
+        eraseGhostsIf([](const Common::UnitId /*unitId*/, GhostEntry& entry) { return entry.lingerTicks != 0 && --entry.lingerTicks == 0; });
 
         for (const auto& unit : changes.removed)
         {
@@ -424,23 +428,18 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             }
 
             // 이번 틱 조각에 없는 것은 띠를 떠났다. 존 이동 중이던 것만 잠깐 남긴다.
-            for (auto it = _ghosts.begin(); it != _ghosts.end();)
-            {
-                auto& entry = it->second;
-                if (entry.source != sync.zoneId || entry.lingerTicks != 0 || seen.unitIds.contains(it->first))
+            eraseGhostsIf([&](const Common::UnitId unitId, GhostEntry& entry) {
+                if (entry.source != sync.zoneId || entry.lingerTicks != 0 || seen.unitIds.contains(unitId))
                 {
-                    ++it;
-                    continue;
+                    return false;
                 }
                 if (entry.handingOff)
                 {
                     entry.lingerTicks = kGhostLingerTicks;
-                    ++it;
-                    continue;
+                    return false;
                 }
-                leaveGrid(it->first);
-                it = _ghosts.erase(it);
-            }
+                return true;
+            });
             seen.unitIds.clear();
         }
 
@@ -453,16 +452,9 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 continue;
             }
             const auto source = seenIt->first;
-            for (auto it = _ghosts.begin(); it != _ghosts.end();)
-            {
-                if (it->second.source != source || it->second.lingerTicks != 0)
-                {
-                    ++it;
-                    continue;
-                }
-                leaveGrid(it->first);
-                it = _ghosts.erase(it);
-            }
+            eraseGhostsIf([source](const Common::UnitId /*unitId*/, const GhostEntry& entry) {
+                return entry.source == source && entry.lingerTicks == 0;
+            });
             seenIt = _ghostSeen.erase(seenIt);
         }
 
@@ -535,21 +527,9 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
 
     for (auto& [sessionId, batch] : batches)
     {
-        for (const auto chunk : batch.disappeared | std::views::chunk(Common::Z2CUnitDisappear::kMaxUnits))
-        {
-            const Common::Z2CUnitDisappear packet{std::ranges::to<std::vector>(chunk)};
-            FanoutTo({batch.route}, packet);
-        }
-        for (const auto chunk : batch.appeared | std::views::chunk(Common::Z2CUnitAppear::kMaxUnits))
-        {
-            const Common::Z2CUnitAppear packet{std::ranges::to<std::vector>(chunk)};
-            FanoutTo({batch.route}, packet);
-        }
-        for (const auto chunk : batch.moves | std::views::chunk(Common::Z2CMoveNotify::kMaxUnits))
-        {
-            const Common::Z2CMoveNotify packet{std::ranges::to<std::vector>(chunk)};
-            FanoutTo({batch.route}, packet);
-        }
+        FanoutChunked<Common::Z2CUnitDisappear>(batch.route, batch.disappeared);
+        FanoutChunked<Common::Z2CUnitAppear>(batch.route, batch.appeared);
+        FanoutChunked<Common::Z2CMoveNotify>(batch.route, batch.moves);
     }
 
     for (auto& event : ghostEvents)
@@ -755,11 +735,7 @@ void Zone::SendFullView(const Unit& viewer) const
         | std::views::transform([](const auto& unit) { return unit->Describe(); })
         | std::ranges::to<std::vector>();
 
-    for (const auto chunk : units | std::views::chunk(Common::Z2CUnitAppear::kMaxUnits))
-    {
-        const Common::Z2CUnitAppear packet{std::ranges::to<std::vector>(chunk)};
-        FanoutTo({viewer.GetClientRoute()}, packet);
-    }
+    FanoutChunked<Common::Z2CUnitAppear>(viewer.GetClientRoute(), units);
 }
 
 void Zone::SpawnMonsters(const std::span<const MonsterSpec* const> monsters)

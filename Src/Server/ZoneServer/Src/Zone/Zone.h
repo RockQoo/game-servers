@@ -88,6 +88,17 @@ public:
         FanoutTo(std::move(targets), TPacket::kPacketId, Common::ToBytes(packet));
     }
 
+    // 목록을 패킷 하나의 상한(TPacket::kMaxUnits)씩 나눠 한 사람에게 보낸다.
+    template <typename TPacket, std::ranges::input_range TItems>
+    void FanoutChunked(const ClientRoute& target, const TItems& items) const
+    {
+        for (const auto chunk : items | std::views::chunk(TPacket::kMaxUnits))
+        {
+            const TPacket packet{std::ranges::to<std::vector>(chunk)};
+            FanoutTo({target}, packet);
+        }
+    }
+
     // 테스트 전용: 팬아웃을 BROADCAST 레인 대신 여기로 넘긴다. 레인이 돌기 전에 한 번 넣는다.
     using FanoutObserver = std::function<void(const std::vector<Core::SessionId>& targets, PacketId innerPacketId,
                                               const std::vector<byte>& payload)>;
