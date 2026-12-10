@@ -143,7 +143,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   위치만(`MoveComponent::TakeMovedForFar`), 죽인 한 방·부활만(`NotifyVisible`). 출현·사라짐은 5x5 경계, Far→Near로 들어오면
   출현 통지를 다시 보내 묵은 상태를 맞춘다(`MoveResult::promoted`). 몬스터 대상 찾기는 `Near()` 그대로. 격자를 쓰는 곳은
   `Zone::UpdateAoi`(TICK, 병렬 틱이 끝난 뒤) 하나다. 채팅만 존 전체. 출현·사라짐·**이동**은 틱 끝(`UpdateAoi`)에 받는 사람마다 한 통씩 모아 BROADCAST
-  레인으로 보내고 바로 Flush 한다. 이동은 입력마다 보내지 않는다: BASIC은 요청을 검사(`MoveValidator`)·기록하고, 그 틱에 확정된 위치
+  레인으로 보내고 바로 Flush 한다. 이동 목록은 받는 사람이 선 칸마다 한 번 만들어 그 칸 사람들에게 같은 바이트로 보낸다(훑는 도중 칸을 옮긴 사람만 따로,
+  받는 사람마다 내용·순서는 같다, 2026-12-11 성능 P-01, `Docs/move-notify-per-cell.html`). 이동은 입력마다 보내지 않는다: BASIC은 요청을 검사(`MoveValidator`)·기록하고, 그 틱에 확정된 위치
   (`MoveComponent::TakeMovedState`, 안에서 `TakeMoved`·Far 틱이면 `TakeMovedForFar`)만 `Z2CMoveNotify`(목록, 자기 이동 확인 포함)로 나간다(2026-12-03, 500명 부하 멈춤 해결,
   `Docs/send-batching.html`). 존 틱은 50ms(20Hz), 클라이언트 이동 전송 주기와 같다. 클라이언트는 입장
   통지에서 지금 시야를 "다시 확인할 것"으로 표시하고 0.5초 안에 출현 통지로 다시 오지 않은 것만 지운다(깜빡임 방지). 그래서 입장

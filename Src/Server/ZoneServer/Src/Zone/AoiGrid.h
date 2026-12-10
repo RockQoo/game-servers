@@ -26,6 +26,31 @@ public:
         Far,
     };
 
+    // 칸(열·행). 시야는 두 칸의 거리만으로 정해진다(RangeBetween).
+    struct Cell
+    {
+        int32_t column{};
+        int32_t row{};
+
+        [[nodiscard]] constexpr bool operator==(const Cell&) const noexcept = default;
+
+        [[nodiscard]] constexpr int32_t DistanceTo(const Cell& other) const noexcept
+        {
+            return std::max(std::abs(column - other.column), std::abs(row - other.row));
+        }
+    };
+
+    // 거리 1 이하 Near, 2 이하 Far, 그 밖은 안 보임.
+    [[nodiscard]] static constexpr std::optional<ERange> RangeBetween(const Cell a, const Cell b) noexcept
+    {
+        const auto distance = a.DistanceTo(b);
+        if (distance <= kNearRadius)
+        {
+            return ERange::Near;
+        }
+        return distance <= kViewRadius ? std::optional{ERange::Far} : std::nullopt;
+    }
+
     AoiGrid(const float xMin, const float xMax, const float yMin, const float yMax,
             const float cellSize = kCellSize);
 
@@ -42,6 +67,8 @@ public:
     // Near -> Far 는 따로 알리지 않는다(받는 쪽은 덜 자주 받게 될 뿐이다).
     struct MoveResult
     {
+        Cell from;
+        Cell to;
         std::vector<Unit::SPtr> lost;
         std::vector<Unit::SPtr> gained;
         std::vector<Unit::SPtr> promoted;
@@ -63,25 +90,28 @@ public:
     void ForEachNear(const Common::UnitId unitId, TFunc&& func) const;
 
     [[nodiscard]] bool Contains(const Common::UnitId unitId) const { return _cellOfUnit.contains(unitId); }
+    [[nodiscard]] std::optional<Cell> FindCell(const Common::UnitId unitId) const;
+
+    // 칸 번호(0 ~ CellCount() - 1). 칸마다 값을 두는 표를 vector 로 만들 때 쓴다.
+    [[nodiscard]] size_t CellCount() const noexcept { return _cells.size(); }
+    [[nodiscard]] size_t IndexOf(const Cell cell) const noexcept
+    {
+        return (static_cast<size_t>(cell.row) * static_cast<size_t>(_columns)) + static_cast<size_t>(cell.column);
+    }
+
+    // center 에서 보이는 칸(5x5, 격자 안)마다 func(cell, range).
+    template <typename TFunc>
+    void ForEachCellInView(const Cell center, TFunc&& func) const;
+
+    // 유닛이 있는 칸마다 func(cell, units).
+    template <typename TFunc>
+    void ForEachOccupiedCell(TFunc&& func) const;
 
     // 고스트 포함(고스트는 컨테이너에 없다).
     [[nodiscard]] Unit::SPtr Find(const Common::UnitId unitId) const;
     [[nodiscard]] size_t Size() const noexcept { return _cellOfUnit.size(); }
 
 private:
-    struct Cell
-    {
-        int32_t column{};
-        int32_t row{};
-
-        [[nodiscard]] constexpr bool operator==(const Cell&) const noexcept = default;
-
-        [[nodiscard]] constexpr int32_t DistanceTo(const Cell& other) const noexcept
-        {
-            return std::max(std::abs(column - other.column), std::abs(row - other.row));
-        }
-    };
-
     // 존 밖 좌표는 가장 가까운 칸으로 붙인다: 경계를 막 넘어 존 이동을 기다리는 동안에도 격자에 남게.
     [[nodiscard]] Cell CellOf(const float x, const float y) const noexcept;
 
@@ -132,15 +162,38 @@ void AoiGrid::ForEachVisible(const Common::UnitId unitId, TFunc&& func) const
     {
         return;
     }
-    const auto center = found->second;
-    ForEachCellAround(center, kViewRadius, std::nullopt, [&](const Cell cell)
+    ForEachCellInView(found->second, [&](const Cell cell, const ERange range)
     {
-        const auto range = center.DistanceTo(cell) <= kNearRadius ? ERange::Near : ERange::Far;
         for (const auto& unit : Cells()[cell.row, cell.column])
         {
             func(static_cast<const Unit&>(*unit), range);
         }
     });
+}
+
+template <typename TFunc>
+void AoiGrid::ForEachCellInView(const Cell center, TFunc&& func) const
+{
+    ForEachCellAround(center, kViewRadius, std::nullopt, [&](const Cell cell)
+    {
+        func(cell, center.DistanceTo(cell) <= kNearRadius ? ERange::Near : ERange::Far);
+    });
+}
+
+template <typename TFunc>
+void AoiGrid::ForEachOccupiedCell(TFunc&& func) const
+{
+    for (int32_t row = 0; row < _rows; ++row)
+    {
+        for (int32_t column = 0; column < _columns; ++column)
+        {
+            const auto& units = Cells()[row, column];
+            if (!units.empty())
+            {
+                func(Cell{column, row}, std::span<const Unit::SPtr>{units});
+            }
+        }
+    }
 }
 
 template <typename TFunc>

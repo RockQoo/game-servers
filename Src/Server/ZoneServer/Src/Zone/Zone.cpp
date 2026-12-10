@@ -246,7 +246,6 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     {
         std::vector<Common::UnitId> disappeared;
         std::vector<Common::UnitAppearInfo> appeared;
-        std::vector<Common::UnitMove> moves;
         ClientRoute route;
     };
     std::unordered_map<Core::SessionId, Batch> batches;
@@ -285,6 +284,40 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             batch.disappeared.push_back(subjectId);
         }
     };
+
+    // 이동 통지는 받는 사람이 선 칸마다 한 번 만든다: 시야는 칸 거리만으로 정해져 같은 칸 사람은 같은 목록을 받는다.
+    // 목록 순서는 유닛을 훑은 순서다. 훑는 도중 칸을 옮긴 사람은 자기 차례 앞 유닛은 옛 칸, 뒤 유닛은 새 칸 기준으로 받으므로 따로 만든다.
+    struct Mover
+    {
+        Common::UnitMove entry;
+        AoiGrid::Cell cell;
+        bool moved{};
+        bool farMoved{};
+        bool counted{};
+        bool player{};
+    };
+    struct CellChange
+    {
+        AoiGrid::Cell from;
+        size_t firstMoverAtNewCell{};
+    };
+    struct MoveGroup
+    {
+        std::vector<ClientRoute> routes;
+        std::vector<Common::UnitMove> moves;
+    };
+    struct MovedReceiver
+    {
+        ClientRoute route;
+        AoiGrid::Cell from;
+        AoiGrid::Cell to;
+        size_t firstMoverAtNewCell{};
+        std::vector<Common::UnitMove> moves;
+    };
+    std::vector<Mover> movers;
+    std::unordered_map<Common::UnitId, CellChange> cellChanges;
+    std::vector<MoveGroup> moveGroups;
+    std::vector<MovedReceiver> movedReceivers;
 
     // 격자 잠금을 놓은 뒤(받는 사람을 다시 읽는다), 출현 통지 뒤에 보낸다.
     std::vector<Common::GhostEvent> ghostEvents;
@@ -449,8 +482,13 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         {
             const auto [position, moved, farMoved] = unit.Get<MoveComponent>().WLock()->TakeMovedState(farTick);
 
-            if (const auto cellChange = aoi->Move(unit.GetUnitId(), position.x, position.y))
+            const auto cellChange = aoi->Move(unit.GetUnitId(), position.x, position.y);
+            if (cellChange)
             {
+                if (unit.IsPlayer())
+                {
+                    cellChanges.insert_or_assign(unit.GetUnitId(), CellChange{cellChange->from, movers.size()});
+                }
                 for (const auto& other : cellChange->lost)
                 {
                     addDisappear(*other, unit.GetUnitId());
@@ -472,30 +510,17 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             // 입력이 몇 번 왔든 Near 에는 틱마다 한 줄, Far 에는 Far 틱에만 마지막 위치 한 줄.
             if (moved || farMoved)
             {
-                const Common::UnitMove entry{unit.GetUnitId(), position};
-                uint64_t recipients = 0;
-                aoi->ForEachVisible(unit.GetUnitId(), [&](const Unit& observer, const AoiGrid::ERange range)
-                {
-                    if (!(range == AoiGrid::ERange::Near ? moved : farMoved))
-                    {
-                        return;
-                    }
-                    if (const auto session = receiverOf(observer))
-                    {
-                        batchOf(*session).moves.push_back(entry);
-                        ++recipients;
-                    }
-                });
                 // 고스트는 이 존 유닛이 아니라 세지 않는다.
-                if (countMoves && unit.GetType() != Unit::EType::Ghost)
+                const bool counted = countMoves && unit.GetType() != Unit::EType::Ghost;
+                if (counted)
                 {
                     ++moveCounts.units;
-                    moveCounts.recipients += recipients;
-                    if (unit.IsPlayer())
-                    {
-                        ++moveCounts.players;
-                        moveCounts.playerRecipients += recipients;
-                    }
+                    moveCounts.players += unit.IsPlayer() ? 1 : 0;
+                }
+                const auto cell = cellChange ? std::optional{cellChange->to} : aoi->FindCell(unit.GetUnitId());
+                if (cell)
+                {
+                    movers.push_back(Mover{Common::UnitMove{unit.GetUnitId(), position}, *cell, moved, farMoved, counted, unit.IsPlayer()});
                 }
             }
         };
@@ -504,6 +529,66 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         for (const auto& [unitId, entry] : _ghosts)
         {
             updatePosition(*entry.unit);
+        }
+
+        // 받는 사람을 칸마다 모은다(칸을 옮긴 사람은 따로).
+        std::vector<int32_t> groupOfCell(aoi->CellCount(), -1);
+        aoi->ForEachOccupiedCell([&](const AoiGrid::Cell cell, const std::span<const Unit::SPtr> units)
+        {
+            for (const auto& unit : units)
+            {
+                const auto route = receiverOf(*unit);
+                if (!route)
+                {
+                    continue;
+                }
+                if (const auto change = cellChanges.find(unit->GetUnitId()); change != cellChanges.end())
+                {
+                    movedReceivers.push_back(MovedReceiver{*route, change->second.from, cell, change->second.firstMoverAtNewCell, {}});
+                    continue;
+                }
+                auto& group = groupOfCell[aoi->IndexOf(cell)];
+                if (group < 0)
+                {
+                    group = static_cast<int32_t>(moveGroups.size());
+                    moveGroups.emplace_back();
+                }
+                moveGroups[static_cast<size_t>(group)].routes.push_back(*route);
+            }
+        });
+
+        // 입력이 몇 번 왔든 Near 에는 틱마다 한 줄, Far 에는 Far 틱에만 마지막 위치 한 줄.
+        const auto addRecipients = [&](const Mover& mover, const size_t count)
+        {
+            if (mover.counted)
+            {
+                moveCounts.recipients += count;
+                moveCounts.playerRecipients += mover.player ? count : 0;
+            }
+        };
+        for (size_t index = 0; index < movers.size(); ++index)
+        {
+            const auto& mover = movers[index];
+            aoi->ForEachCellInView(mover.cell, [&](const AoiGrid::Cell cell, const AoiGrid::ERange range)
+            {
+                const auto group = groupOfCell[aoi->IndexOf(cell)];
+                if (group < 0 || !(range == AoiGrid::ERange::Near ? mover.moved : mover.farMoved))
+                {
+                    return;
+                }
+                auto& target = moveGroups[static_cast<size_t>(group)];
+                target.moves.push_back(mover.entry);
+                addRecipients(mover, target.routes.size());
+            });
+            for (auto& receiver : movedReceivers)
+            {
+                const auto range = AoiGrid::RangeBetween(mover.cell, index < receiver.firstMoverAtNewCell ? receiver.from : receiver.to);
+                if (range && (*range == AoiGrid::ERange::Near ? mover.moved : mover.farMoved))
+                {
+                    receiver.moves.push_back(mover.entry);
+                    addRecipients(mover, 1);
+                }
+            }
         }
     }
     if (countMoves)
@@ -515,7 +600,14 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     {
         FanoutChunked<Common::Z2CUnitDisappear>(batch.route, batch.disappeared);
         FanoutChunked<Common::Z2CUnitAppear>(batch.route, batch.appeared);
-        FanoutChunked<Common::Z2CMoveNotify>(batch.route, batch.moves);
+    }
+    for (const auto& group : moveGroups)
+    {
+        FanoutChunked<Common::Z2CMoveNotify>(group.routes, group.moves);
+    }
+    for (const auto& receiver : movedReceivers)
+    {
+        FanoutChunked<Common::Z2CMoveNotify>(receiver.route, receiver.moves);
     }
 
     for (auto& event : ghostEvents)

@@ -3,7 +3,7 @@
 
 namespace
 {
-    [[nodiscard]] int32_t CellCount(const float length, const float cellSize)
+    [[nodiscard]] int32_t CellsAlong(const float length, const float cellSize)
     {
         return std::max(1, static_cast<int32_t>(std::ceil(length / cellSize)));
     }
@@ -13,8 +13,8 @@ AoiGrid::AoiGrid(const float xMin, const float xMax, const float yMin, const flo
     : _xMin(xMin)
     , _yMin(yMin)
     , _cellSize(cellSize)
-    , _columns(CellCount(xMax - xMin, cellSize))
-    , _rows(CellCount(yMax - yMin, cellSize))
+    , _columns(CellsAlong(xMax - xMin, cellSize))
+    , _rows(CellsAlong(yMax - yMin, cellSize))
     , _cells(static_cast<size_t>(_columns) * static_cast<size_t>(_rows))
 {
 }
@@ -97,6 +97,16 @@ std::vector<Unit::SPtr> AoiGrid::Leave(const Common::UnitId unitId)
     return lost;
 }
 
+std::optional<AoiGrid::Cell> AoiGrid::FindCell(const Common::UnitId unitId) const
+{
+    const auto found = _cellOfUnit.find(unitId);
+    if (found == _cellOfUnit.end())
+    {
+        return std::nullopt;
+    }
+    return found->second;
+}
+
 std::optional<AoiGrid::MoveResult> AoiGrid::Move(const Common::UnitId unitId, const float x, const float y)
 {
     const auto found = _cellOfUnit.find(unitId);
@@ -122,7 +132,7 @@ std::optional<AoiGrid::MoveResult> AoiGrid::Move(const Common::UnitId unitId, co
     found->second = to;
 
     // 둘레의 차집합만 본다 -- 한 칸 옮기면 25칸 중 5칸(대각선이면 9칸)만 바뀐다.
-    MoveResult result;
+    MoveResult result{.from = from, .to = to};
     ForEachCellAround(from, kViewRadius, to, [&](const Cell cell) { AppendUnits(cell, unitId, result.lost); });
     ForEachCellAround(to, kViewRadius, from, [&](const Cell cell) { AppendUnits(cell, unitId, result.gained); });
     // 새 Near 중 예전엔 Far 였던 칸. 예전에도 Near 였으면 그대로고, 예전에 안 보였으면 gained 에 있다.
