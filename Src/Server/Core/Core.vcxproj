@@ -155,6 +155,7 @@
     <ClInclude Include="Src\Network\SendStats.h" />
     <ClInclude Include="Src\Network\TrafficStats.h" />
     <ClInclude Include="Src\Timer\RepeatingTimer.h" />
+    <ClInclude Include="Src\Sync\LockedQueue.h" />
     <ClInclude Include="Src\Sync\RwLocked.h" />
     <ClInclude Include="Src\Ai\BehaviorTree.h" />
     <ClInclude Include="Src\Pipeline\Types.h" />

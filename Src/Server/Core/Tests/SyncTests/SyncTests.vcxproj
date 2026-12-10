@@ -35,6 +35,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="..\CoreTests.props" />
   <ItemGroup>
+    <ClCompile Include="LockedQueueTest.cpp" />
     <ClCompile Include="RwLockedTest.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -619,8 +619,7 @@ void Zone::QueueGhostEventBytes(const Common::UnitId unitId, const bool visibleR
         return;
     }
 
-    std::scoped_lock lock(_ghostEventsMutex);
-    _ghostEvents.push_back(Common::GhostEvent{
+    _ghostEvents.Push(Common::GhostEvent{
         .subject = unitId,
         .position = position,
         .visibleRange = visibleRange,
@@ -647,11 +646,7 @@ std::vector<Common::Z2WGhostSync> Zone::BuildGhostSync(const int64_t sentAtUs)
         states.push_back(Common::GhostState{std::move(info), unit.IsCrossingZone()});
     });
 
-    std::vector<Common::GhostEvent> events;
-    {
-        std::scoped_lock lock(_ghostEventsMutex);
-        events.swap(_ghostEvents);
-    }
+    auto events = _ghostEvents.TakeAll();
 
     // 고스트가 이미 없거나(띠를 떠남, 이 존으로 들어와 진짜가 됨) 이어받은 존이 없는 남겨 둔 고스트면 버린다(대상이 존을 옮기는 중).
     std::vector<Common::GhostHit> hits;
@@ -801,18 +796,12 @@ void Zone::SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home, 
 
 void Zone::RequestAssist(const Common::UnitId helper, const Common::UnitId target)
 {
-    std::scoped_lock lock(_assistsMutex);
-    _assists.emplace_back(helper, target);
+    _assists.Push(helper, target);
 }
 
 void Zone::ApplyAssists()
 {
-    std::vector<std::pair<Common::UnitId, Common::UnitId>> taken;
-    {
-        std::scoped_lock lock(_assistsMutex);
-        taken.swap(_assists);
-    }
-    for (const auto& [helper, target] : taken)
+    for (const auto& [helper, target] : _assists.TakeAll())
     {
         if (const auto unit = _unitContainer.FindUnit(helper))
         {
@@ -826,18 +815,12 @@ void Zone::ApplyAssists()
 
 void Zone::ReportCrossing(const Common::UnitId unitId, const float x, const float y)
 {
-    std::scoped_lock lock(_crossingsMutex);
-    _crossings.push_back(ZoneCrossing{unitId, x, y});
+    _crossings.Push(ZoneCrossing{unitId, x, y});
 }
 
 std::vector<ZoneCrossing> Zone::TakeCrossings()
 {
-    std::vector<ZoneCrossing> taken;
-
-    std::scoped_lock lock(_crossingsMutex);
-    taken.swap(_crossings);
-
-    return taken;
+    return _crossings.TakeAll();
 }
 
 bool Zone::Handle(const Common::PlayerId playerId, const PacketId packetId,

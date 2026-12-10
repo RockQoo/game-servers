@@ -166,6 +166,9 @@
     <ClInclude Include="Src\Ai\BehaviorTree.h">
       <Filter>Ai</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Sync\LockedQueue.h">
+      <Filter>Sync</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Sync\RwLocked.h">
       <Filter>Sync</Filter>
     </ClInclude>

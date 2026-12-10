@@ -11,6 +11,7 @@
 #include "Zone/ZonePerf.h"
 
 #include "Server/Core/Src/Network/SessionHolder.h"
+#include "Server/Core/Src/Sync/LockedQueue.h"
 #include "Server/Common/Src/ErrorCode.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/Wire.h"
@@ -335,12 +336,10 @@ private:
     MonsterSpawner _spawner{*this};
     LootSpawner _loots{*this};
 
-    std::mutex _crossingsMutex;
-    std::vector<ZoneCrossing> _crossings;
+    Core::LockedQueue<ZoneCrossing> _crossings;
 
     void ApplyAssists();
-    std::mutex _assistsMutex;
-    std::vector<std::pair<Common::UnitId, Common::UnitId>> _assists;   // (도울 몬스터, 대상)
+    Core::LockedQueue<std::pair<Common::UnitId, Common::UnitId>> _assists;   // (도울 몬스터, 대상)
 
     // TICK 레인만 쓴다.
     uint32_t _farMoveTicks{kDefaultFarMoveTicks};
@@ -359,8 +358,7 @@ private:
     std::unordered_map<Common::UnitId, GhostEntry> _ghosts;
     std::unordered_map<Common::ZoneId, GhostSeen> _ghostSeen;
     std::vector<Common::W2ZGhostSync> _pendingGhostSyncs;
-    mutable std::mutex _ghostEventsMutex;
-    mutable std::vector<Common::GhostEvent> _ghostEvents;
+    mutable Core::LockedQueue<Common::GhostEvent> _ghostEvents;
 
     // TICK 레인만 쓴다(Resolve 가 넣고 같은 틱의 BuildGhostSync 가 꺼낸다).
     std::vector<PendingHit> _outgoingHits;

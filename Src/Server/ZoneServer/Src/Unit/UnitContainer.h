@@ -3,6 +3,8 @@
 #include "Player/Player.h"
 #include "Unit/Unit.h"
 
+#include "Server/Core/Src/Sync/LockedQueue.h"
+
 namespace Core
 {
     class WorkerPool;
@@ -81,11 +83,8 @@ private:
     std::unordered_map<Common::UnitId, Unit::SPtr> _players;
 
     // shared_ptr 로 붙드는 것이 지연 파괴의 핵심이다: 없으면 _readiedUnits 의 raw 포인터가 매달린다.
-    std::mutex _removingMutex;
-    std::vector<Unit::SPtr> _removingUnits;
-
-    std::mutex _readyingMutex;
-    std::vector<Unit::SPtr> _readyingUnits;
+    Core::LockedQueue<Unit::SPtr> _removingUnits;
+    Core::LockedQueue<Unit::SPtr> _readyingUnits;
 
     // TICK 전용이라 잠금이 없다. 소유권은 _units 와 위 두 대기줄에 있다.
     std::vector<Unit*> _readiedUnits;

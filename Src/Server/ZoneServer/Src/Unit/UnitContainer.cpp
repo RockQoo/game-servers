@@ -30,10 +30,7 @@ bool UnitContainer::AddUnit(const Unit::SPtr& unit)
         _players.insert_or_assign(unitId, unit);
     }
 
-    {
-        std::scoped_lock lock(_readyingMutex);
-        _readyingUnits.push_back(unit);
-    }
+    _readyingUnits.Push(unit);
     return true;
 }
 
@@ -59,10 +56,7 @@ bool UnitContainer::RemoveUnit(const Common::UnitId unitId)
     }
 
     // 여기서 지우지 않는다: 순회 중인 틱 스냅샷에 들어 있을 수 있다. OnEndTick 이 확정한다.
-    {
-        std::scoped_lock lock(_removingMutex);
-        _removingUnits.push_back(std::move(removed));
-    }
+    _removingUnits.Push(std::move(removed));
 
     return true;
 }
@@ -151,17 +145,8 @@ UnitContainer::TickChanges UnitContainer::OnEndTick()
     // 편입이 raw 포인터를 넣은 채 마지막 shared_ptr 이 풀린다(다음 틱이 해제된 메모리를 돈다).
     // removing 을 readying 보다 먼저 가져온다: 반대면 그 사이 Add·Remove 가 끼어 removing 만 이번 틱에 풀린다. 이 순서면
     // removing 의 유닛은 스냅샷이나 readying 에 있다(플레이어는 Add·Remove 가 같은 BASIC 레인, 몬스터·룻은 TICK 이 넣는다).
-    std::vector<Unit::SPtr> removing;
-    {
-        std::scoped_lock lock(_removingMutex);
-        removing.swap(_removingUnits);
-    }
-
-    std::vector<Unit::SPtr> readying;
-    {
-        std::scoped_lock lock(_readyingMutex);
-        readying.swap(_readyingUnits);
-    }
+    auto removing = _removingUnits.TakeAll();
+    auto readying = _readyingUnits.TakeAll();
 
     // ── 편입 확정 ──
     _readiedUnits.reserve(_readiedUnits.size() + readying.size());
