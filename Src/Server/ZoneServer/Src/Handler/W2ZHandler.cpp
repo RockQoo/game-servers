@@ -39,14 +39,10 @@ void W2ZHandler::OnPacket(const Core::Session::SPtr& session,
                           const Core::PacketHeader& header,
                           const std::span<const byte> payload)
 {
-    // payload 는 이 함수가 끝나면 재사용되는 버퍼라 복사해서 넘긴다.
-    const auto target = Ids().ZoneTarget(_def.zoneId);
-
     // 주인을 세션 id 로 두면 안 된다: Connector 마다 세션 id 를 1부터 따로 세서 모든 존 링크가 LB 레인 하나에 몰린다.
-    Core::PushMsg<Core::EProducerType::Lb>(
-        EZoneMsg::OnRecvStream, target.lb, Core::OwnerId{static_cast<int64_t>(_def.zoneId.Value())},
-        RecvStreamBody{session, static_cast<PacketId>(header.id),
-                       std::vector<byte>(payload.begin(), payload.end())});
+    Common::PushRecvStream<Core::EProducerType::Lb>(
+        EZoneMsg::OnRecvStream, Ids().ZoneTarget(_def.zoneId).lb, Core::OwnerId{static_cast<int64_t>(_def.zoneId.Value())},
+        session, header, payload);
 }
 
 void W2ZHandler::OnClosed(const Core::Session::SPtr& /*session*/, const std::error_code& reason)

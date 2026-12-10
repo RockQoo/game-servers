@@ -108,6 +108,7 @@
     <ClInclude Include="Src\TaskKind.h" />
     <ClInclude Include="Src\Packet\RelayEnvelope.h" />
     <ClInclude Include="Src\Packet\Wire.h" />
+    <ClInclude Include="Src\Packet\RecvStream.h" />
     <ClInclude Include="Src\Packet\LoginPackets.h" />
     <ClInclude Include="Src\Packet\ZoneLinkPackets.h" />
     <ClInclude Include="Src\Packet\ZonePackets.h" />

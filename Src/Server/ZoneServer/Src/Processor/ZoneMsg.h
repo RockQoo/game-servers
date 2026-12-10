@@ -8,6 +8,7 @@
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/PacketId.h"
+#include "Server/Common/Src/Packet/RecvStream.h"
 
 // 핸들러 표가 PacketId 와 같은 키 공간을 쓴다: PacketId(uint16)와 겹치지 않게 0x10000 부터.
 enum class EZoneMsg : uint32_t
@@ -48,14 +49,6 @@ enum class EZoneMsg : uint32_t
 
 // 주인이 없는 전역 작업을 한 스레드로 모는 키: owner 없는 경로는 만들지 않는다.
 inline constexpr uint64_t kGlobalQueryKey = 1;
-
-// 세션을 shared_ptr 로 들어 메시지가 큐에 있는 동안 그 연결이 죽지 않는다.
-struct RecvStreamBody final
-{
-    Core::Session::SPtr session;
-    PacketId packetId{};
-    std::vector<byte> payload;
-};
 
 // BASIC 은 봉투를 모른다. playerId 가 곧 주인이라 봉투에 실려 와야 LB 가 누구 것인지 안다.
 struct FromWorldStreamBody final

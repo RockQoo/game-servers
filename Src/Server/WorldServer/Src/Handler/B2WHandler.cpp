@@ -21,13 +21,8 @@ void B2WHandler::OnPacket(const Core::Session::SPtr& session,
                           const Core::PacketHeader& header,
                           const std::span<const byte> payload)
 {
-    RecvStreamBody body{};
-    body.session = session;
-    body.packetId = static_cast<PacketId>(header.id);
-    body.payload.assign(payload.begin(), payload.end());
-
-    Core::PushMsg<Core::EProducerType::Basic>(
-        EWorldMsg::OnRecvBotStream, Ids().main, Core::OwnerId{static_cast<int64_t>(session->Id())}, std::move(body));
+    Common::PushRecvStream<Core::EProducerType::Basic>(
+        EWorldMsg::OnRecvBotStream, Ids().main, Core::OwnerId{static_cast<int64_t>(session->Id())}, session, header, payload);
 }
 
 void B2WHandler::OnClosed(const Core::Session::SPtr& session, const std::error_code& /*reason*/)

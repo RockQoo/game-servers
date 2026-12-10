@@ -28,6 +28,9 @@
     <ClInclude Include="Src\Packet\Wire.h">
       <Filter>Packet</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Packet\RecvStream.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Packet\LoginPackets.h">
       <Filter>Packet</Filter>
     </ClInclude>

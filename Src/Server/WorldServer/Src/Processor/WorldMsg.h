@@ -9,6 +9,7 @@
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/PacketId.h"
+#include "Server/Common/Src/Packet/RecvStream.h"
 
 // 핸들러 표가 PacketId 와 같은 키 공간을 쓴다: PacketId(uint16)와 겹치지 않게 0x10000 부터.
 enum class EWorldMsg : uint32_t
@@ -67,14 +68,6 @@ enum class EWorldMsg : uint32_t
 
 // 주인이 없는 전역 작업을 한 스레드로 모는 키: owner 없는 경로는 만들지 않는다.
 inline constexpr uint64_t kGlobalQueryKey = 1;
-
-// 세션을 shared_ptr 로 들어 메시지가 큐에 있는 동안 그 연결이 죽지 않는다.
-struct RecvStreamBody final
-{
-    Core::Session::SPtr session;
-    PacketId packetId{};
-    std::vector<byte> payload;
-};
 
 // playerId 하나뿐이다: 캐시는 이미 채워져 받는 쪽이 등록부에서 꺼낸다(실으면 콘텐츠마다 필드가 늘고 한 번 더 복사된다).
 struct LoginSuccessBody final
