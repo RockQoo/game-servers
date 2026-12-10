@@ -113,7 +113,8 @@ Console.WriteLine($"[stress] 직업(서버가 알려 준 것:수): {Join(Stats.C
 Console.WriteLine($"[stress] 줍기 거절(오류 코드:수): {Join(Stats.PickupRejected)}");
 Console.WriteLine($"[stress] 이동 거절(서버 보정, 이유:수): {Join(Stats.MoveCorrectReasons)} (보낸 이동 {Stats.MovesSent})");
 Console.WriteLine($"[stress] 결과 없이 버린 줍기(지연 짝 맞추기, 5초): {Stats.PickupsLost}");
-Console.WriteLine($"[stress] 이동 확인 지연(측정 구간) moveAckMs {Stats.MoveAckLatency.Total()}, 짝 못 찾고 버린 이동({Bot.MoveAckExpireSeconds:F0}초) {Stats.MoveAcksExpired}");
+Console.WriteLine($"[stress] 이동 확인 지연(측정 구간) moveAckMs {Stats.MoveAckLatency.Total()}, 지연을 못 잰 이동: 측정 끝까지 확인 못 받음 {Stats.MoveAcksUnacked}, " +
+                  $"{Bot.MoveAckExpireSeconds:F0}초 넘어 버림 {Stats.MoveAcksExpired}, 존 이동·보정·끊김으로 비움 {Stats.MoveAcksCleared}, 서버가 한 틱에 합침 {Stats.MoveAcksMerged}");
 
 var goldBots = bots.Where(bot => bot.Gold >= 0).ToList();
 var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(group => group.Key)

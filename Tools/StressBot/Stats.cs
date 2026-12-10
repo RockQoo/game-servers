@@ -10,7 +10,11 @@ public static class Stats
     public static long HandoffsLost;   // 시한 안에 입장 통지가 없었거나 다음 넘기가 먼저 온 수(handoffMs 에서 뺐다)
     public static long Disconnected;
     public static long LoginRetries;
-    public static long MoveAcksExpired;   // 확인 없이 Bot.MoveAckExpireSeconds 가 지나 버린 이동(측정 구간). 0이 아니면 moveAckMs 는 그만큼 작게 나왔다
+    // 측정 구간에 보냈는데 moveAckMs 에 들어가지 않은 이동(이유별). Expired·Unacked 가 0이 아니면 moveAckMs 는 큰 지연이 빠져 작게 나왔다.
+    public static long MoveAcksMerged;    // 서버가 한 틱에 합침(지연 아님)
+    public static long MoveAcksCleared;   // 측정 중 존 이동·서버 보정·끊김으로 비움
+    public static long MoveAcksExpired;   // 측정 중 Bot.MoveAckExpireSeconds 넘게 확인 없음
+    public static long MoveAcksUnacked;   // 측정 끝까지 확인 못 받음
     public static long PickupsLost;   // 0이 아니면 그 실행의 pickupMs 는 짧게 섞였을 수 있다
     public static long PacketsIn;
     public static long PacketsOut;
@@ -51,12 +55,20 @@ public static class Stats
     // 서버 로그와 같은 형식(로컬 시각)이어야 Scripts/perf.ps1 이 서버 [Perf] 줄을 측정 구간으로 자른다.
     public const string TimeFormat = "yyyy-MM-dd HH:mm:ss.fff";
     private static long s_measureStartedAt;   // Stopwatch 틱
+    private static long s_measureEndedAt;
     private static int s_measuring;
 
     public static bool Measuring => Volatile.Read(ref s_measuring) == 1;
 
     /// <summary>보낸 시각을 실은 표본(gather 채팅)이 준비 중에 보낸 것이면 뺀다.</summary>
     public static bool InMeasureWindow(long sentTimestamp) => Measuring && sentTimestamp >= Interlocked.Read(ref s_measureStartedAt);
+
+    /// <summary>측정이 끝난 뒤에도 그 구간에 보낸 것인지 본다(InMeasureWindow 는 끝나면 거짓).</summary>
+    public static bool SentInMeasureWindow(long sentTimestamp)
+    {
+        var started = Interlocked.Read(ref s_measureStartedAt);
+        return started != 0 && sentTimestamp >= started && (Measuring || sentTimestamp <= Interlocked.Read(ref s_measureEndedAt));
+    }
 
     // Kills 는 실행 전체 누적이라 준비·끝맺음 몫이 섞인다. 측정 구간 처치는 두 시점 값의 차이로 낸다.
     private static long s_killsAtMeasureStart;
@@ -72,6 +84,14 @@ public static class Stats
     /// <summary>여러 번 불러도 끝 줄은 한 번.</summary>
     public static void MarkMeasureEnd()
     {
+        // 끝 시각을 먼저 쓴다: Measuring 이 거짓인 것을 본 쪽이 SentInMeasureWindow 에서 끝 시각도 보게.
+        var endedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (Volatile.Read(ref s_measuring) != 1)
+        {
+            return;
+        }
+
+        Interlocked.CompareExchange(ref s_measureEndedAt, endedAt, 0);
         if (Interlocked.Exchange(ref s_measuring, 0) != 1)
         {
             return;

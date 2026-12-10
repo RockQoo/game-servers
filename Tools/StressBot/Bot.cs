@@ -51,13 +51,7 @@ public sealed class Bot(int index, string name, Options options)
     private float targetX_, targetY_;
     private double lastMoveSentAt_;
     private double lastSelfConfirmAt_;
-    private readonly MoveAckTracker moveAcks_ = new((long)(MoveAckExpireSeconds * Stopwatch.Frequency), sentAt =>
-    {
-        if (Stats.InMeasureWindow(sentAt))
-        {
-            Interlocked.Increment(ref Stats.MoveAcksExpired);
-        }
-    });
+    private readonly MoveAckTracker moveAcks_ = new((long)(MoveAckExpireSeconds * Stopwatch.Frequency), CountDroppedMove);
     public const double MoveAckExpireSeconds = 60;
     private double movingSince_ = -1;    // 서 있으면 -1
     private double nextChatAt_;
@@ -164,6 +158,7 @@ public sealed class Bot(int index, string name, Options options)
         }
         finally
         {
+            moveAcks_.Clear();   // 남은 이동도 세지게
             link_.Dispose();
         }
     }
@@ -496,9 +491,45 @@ public sealed class Bot(int index, string name, Options options)
 
     private void MatchMoveAck(float x, float y, long receivedAt)
     {
-        if (moveAcks_.TryMatch(x, y, out var sentAt) && Stats.InMeasureWindow(sentAt))
+        if (!moveAcks_.TryMatch(x, y, out var sentAt) || !Stats.SentInMeasureWindow(sentAt))
+        {
+            return;
+        }
+
+        if (Stats.Measuring)
         {
             Stats.MoveAckLatency.Add(LatencyStamp.ElapsedMs(sentAt, receivedAt));
+        }
+        else
+        {
+            Interlocked.Increment(ref Stats.MoveAcksUnacked);
+        }
+    }
+
+    private static void CountDroppedMove(long sentAt, MoveAckDrop reason)
+    {
+        if (!Stats.SentInMeasureWindow(sentAt))
+        {
+            return;
+        }
+
+        if (!Stats.Measuring)
+        {
+            Interlocked.Increment(ref Stats.MoveAcksUnacked);
+            return;
+        }
+
+        switch (reason)
+        {
+            case MoveAckDrop.Merged:
+                Interlocked.Increment(ref Stats.MoveAcksMerged);
+                break;
+            case MoveAckDrop.Cleared:
+                Interlocked.Increment(ref Stats.MoveAcksCleared);
+                break;
+            default:
+                Interlocked.Increment(ref Stats.MoveAcksExpired);
+                break;
         }
     }
 
