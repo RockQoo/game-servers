@@ -38,7 +38,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - 길이: 한 자리 1~2줄, 파일·클래스 맨 위 개요 5줄 이내. 더 길면 Docs 로 옮긴다.
   - 이 CLAUDE.md 와 README 는 규칙 문서라 예외(경위·날짜를 적어도 된다).
 - **문법은 최대한 타이트하게, 성능과 안전 쪽으로 보수적으로**(2026-12-10 사용자 결정). 새 코드도 고치는 코드도 지킨다.
-  - C++: 멤버를 바꾸지 않는 멤버 함수는 `const`. 오른쪽에서 타입이 드러나거나 추론되는 변수는 `auto`(바꾸지 않으면 `const auto`). 바꾸지 않는 지역 변수·값 매개변수는 `const`.
+  - C++: 멤버를 바꾸지 않는 멤버 함수는 `const`. 오른쪽에서 타입이 드러나거나 추론되는 변수는 `auto`(바꾸지 않으면 `const auto`). 바꾸지 않는 지역 변수·값 매개변수는 `const`(잠금 가드 `lock_guard`·`scoped_lock`·`unique_lock`·`shared_lock`은 예외 -- 붙여도 안 붙여도 된다).
     반환값을 버리면 안 되는 함수(`EErrorCode`, `std::expected`, 성공 여부 bool)는 `[[nodiscard]]`. 인자 하나로 부를 수 있는 생성자는 `explicit`. 재정의는 `override`(더 내려가지 않으면 `final`). `noexcept` 함수 안에서 할당하지 않는다(할당하면 `noexcept`를 뗀다).
   - C#: 타입이 드러나거나 추론되는 지역 변수는 `var`. 생성자 뒤에 바뀌지 않는 필드는 `readonly`, 상태를 바꾸지 않는 struct 멤버는 `readonly`(전부 그렇다면 `readonly struct`).
     함정: `readonly`가 아닌 struct 를 `readonly` 필드에 두면 멤버를 부를 때마다 방어적 복사가 생긴다 -- struct 를 먼저 `readonly`로 바꾸고, 바꿀 수 없으면(값을 바꾸는 버퍼 등) 필드를 `readonly`로 두지 않는다.

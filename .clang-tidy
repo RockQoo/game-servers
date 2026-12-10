@@ -31,5 +31,7 @@ CheckOptions:
   # 지역 값 변수와 참조 변수(auto& -> const auto&)는 규칙 그대로 본다(기본값).
   misc-const-correctness.AnalyzeValues: 'true'
   misc-const-correctness.AnalyzeReferences: 'true'
+  # 잠금 가드는 const 를 붙이지 않아도 된다(2026-12-10 사용자 결정, 붙여 둔 곳도 그대로 둔다).
+  misc-const-correctness.AllowedTypes: 'std::lock_guard;std::scoped_lock;std::unique_lock;std::shared_lock'
   # override final 을 같이 쓰면 final 만 남기라고 한다(final 이 override 를 뜻한다). 규칙의 "더 내려가지 않으면 final" 과 같다.
   modernize-use-override.AllowOverrideAndFinal: 'false'
