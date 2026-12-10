@@ -793,12 +793,12 @@ std::vector<Common::Z2WGhostSync> Zone::BuildGhostSync(const int64_t sentAtUs)
         {
             return;
         }
-        auto info = unit.Describe();
-        if (_ghostInner.Contains(info.position.x, info.position.y))
+        // 띠 밖이 대부분이라 위치(이동 칸 잠금 한 번)로 먼저 거르고 띠 안만 전부 읽는다(Describe 는 잠금 두 번).
+        if (const auto position = unit.GetPosition(); _ghostInner.Contains(position.x, position.y))
         {
             return;
         }
-        states.push_back(Common::GhostState{std::move(info), unit.IsCrossingZone()});
+        states.push_back(Common::GhostState{unit.Describe(), unit.IsCrossingZone()});
     });
 
     auto events = _ghostEvents.TakeAll();
