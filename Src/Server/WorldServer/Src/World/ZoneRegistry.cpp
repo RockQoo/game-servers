@@ -25,7 +25,7 @@ std::expected<ZoneRegistry::EAddResult, std::string_view> ZoneRegistry::Add(
         return EAddResult::Waiting;
     }
 
-    // 다시 등록하면(존 재시작) 인원을 0부터 센다: 이전 프로세스의 사람들은 연결이 끊길 때 퇴장 처리됐다.
+    // 다시 등록하면(존 재시작) 인원을 0부터 센다: 이전 연결의 사람들은 남아 있어도 이전 카운터에서 빠진다.
     _zones[key] = ZoneInfo{zoneSession, xMin, xMax, yMin, yMax, std::make_shared<std::atomic<int32_t>>(0)};
     return EAddResult::Registered;
 }
@@ -107,18 +107,15 @@ std::optional<Common::ChannelId> ZoneRegistry::PickChannel(const Common::ZoneId 
     return (*best).first.channel;
 }
 
-void ZoneRegistry::AddPopulation(const ZoneKey key, const int32_t delta) const
+ZonePopulation ZoneRegistry::JoinPopulation(const ZoneKey key) const
 {
-    if (const auto it = _zones.find(key); it != _zones.end() && it->second.population)
+    const auto it = _zones.find(key);
+    if (it == _zones.end() || !it->second.population)
     {
-        it->second.population->fetch_add(delta, std::memory_order_relaxed);
+        return nullptr;
     }
-}
-
-void ZoneRegistry::MovePopulation(const ZoneKey from, const ZoneKey to) const
-{
-    AddPopulation(from, -1);
-    AddPopulation(to, +1);
+    it->second.population->fetch_add(1, std::memory_order_relaxed);
+    return it->second.population;
 }
 
 std::optional<ZoneRegistry::EntryPoint> ZoneRegistry::FindEntryPoint() const

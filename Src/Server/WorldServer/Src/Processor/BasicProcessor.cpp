@@ -33,6 +33,18 @@ BasicProcessor::BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegis
 {
 }
 
+namespace
+{
+    void LeavePopulation(PlayerInfo& player)
+    {
+        if (player.zonePopulation)
+        {
+            player.zonePopulation->fetch_sub(1, std::memory_order_relaxed);
+            player.zonePopulation.reset();
+        }
+    }
+}
+
 void BasicProcessor::MoveToZone(PlayerInfo& player, const ZoneKey to) const
 {
     const auto from = player.GetZoneKey();
@@ -41,13 +53,15 @@ void BasicProcessor::MoveToZone(PlayerInfo& player, const ZoneKey to) const
         return;
     }
 
-    _zoneRegistry->MovePopulation(from, to);
+    auto joined = _zoneRegistry->JoinPopulation(to);
+    LeavePopulation(player);
+    player.zonePopulation = std::move(joined);
     player.SetZoneKey(to);
 }
 
 void BasicProcessor::ReleaseZone(PlayerInfo& player) const
 {
-    _zoneRegistry->AddPopulation(player.GetZoneKey(), -1);
+    LeavePopulation(player);
     player.SetZoneKey(ZoneKey{});
 }
 

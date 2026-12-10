@@ -26,6 +26,9 @@ struct std::hash<ZoneKey>
     }
 };
 
+// 사람은 더한 카운터를 들고 있다가 그 카운터에서 뺀다(PlayerInfo::zonePopulation).
+using ZonePopulation = std::shared_ptr<std::atomic<int32_t>>;
+
 struct ZoneInfo
 {
     Core::Session::SPtr zoneSession;
@@ -34,8 +37,8 @@ struct ZoneInfo
     float yMin{};
     float yMax{};
 
-    // 표를 쓰기 잠금 없이 고치려고 공유 카운터다(Find 의 복사본도 같은 카운터). 존이 끊겨 항목이 지워진 뒤의 감소는 버려진다.
-    std::shared_ptr<std::atomic<int32_t>> population;
+    // 등록마다 새 카운터다: 존이 끊기거나 같은 키에 새 연결이 선 뒤의 감소는 옛 카운터로 가 새 인원에 섞이지 않는다.
+    ZonePopulation population;
 
     [[nodiscard]] constexpr bool Contains(const float x, const float y) const noexcept
     {
@@ -51,7 +54,7 @@ struct ZoneInfo
 };
 
 // 잠금이 필요한 이유: 어느 레인에서든 그 사람이 있는 존의 연결을 찾아야 해 주인을 가로질러 읽는다.
-// 인원(AddPopulation)은 공유 카운터라 읽기 잠금으로 충분하다.
+// 인원(JoinPopulation)은 공유 카운터라 읽기 잠금으로 충분하다.
 // World 는 존 배치 규칙을 모르고 각 존이 등록한 사각형만 본다(같은 zoneId 의 채널들은 같은 사각형).
 class ZoneRegistry
 {
@@ -87,11 +90,9 @@ public:
                                                                const Common::ChannelId preferred,
                                                                const int32_t capacity) const;
 
-    // 등록되지 않은 키(존이 끊겼거나 IsNone)는 무시한다.
-    void AddPopulation(const ZoneKey key, const int32_t delta) const;
-
-    // 읽기 잠금 한 번에 두 카운터를 고친다.
-    void MovePopulation(const ZoneKey from, const ZoneKey to) const;
+    // 지금 등록의 카운터에 한 명 더하고 그 카운터를 준다(등록되지 않은 키면 nullptr). 뺄 때는 키가 아니라 받은 카운터로 뺀다:
+    // 키로 빼면 그 사이 같은 키에 선 새 연결의 인원을 깎아 음수가 된다.
+    [[nodiscard]] ZonePopulation JoinPopulation(const ZoneKey key) const;
 
     // 스폰 좌표를 상수로 두지 않는 이유: 존 배치가 바뀌면 그 좌표가 어느 존에도 속하지 않아 아무도 입장하지 못한다.
     struct EntryPoint
