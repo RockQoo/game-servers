@@ -60,8 +60,6 @@ enum class EWorldMsg : uint32_t
 
     // ── TIMER 레인 ────────────────────────────────────────────────────────────
     // owner = 고정 상수(만기에는 주인이 없다).
-    TimerShortTick,
-    TimerLongTick,
     TimerKeepAliveTick,
 
 };

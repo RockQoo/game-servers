@@ -44,7 +44,6 @@ enum class EZoneMsg : uint32_t
     // owner = 고정 상수(만기에는 주인이 없다).
     TimerTick,
     TimerFanoutFlush,
-    TimerStatsDump,  // 지금 보내는 곳이 없다(10초 통계는 ZoneApp 의 RepeatingTimer 가 직접 찍는다)
 };
 
 // 주인이 없는 전역 작업을 한 스레드로 모는 키: owner 없는 경로는 만들지 않는다.

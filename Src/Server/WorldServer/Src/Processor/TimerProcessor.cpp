@@ -17,8 +17,6 @@ TimerProcessor::~TimerProcessor()
 
 void TimerProcessor::RegistHandler()
 {
-    Regist(EWorldMsg::TimerShortTick, &TimerProcessor::OnShortTick);
-    Regist(EWorldMsg::TimerLongTick,  &TimerProcessor::OnLongTick);
     Regist(EWorldMsg::TimerKeepAliveTick, &TimerProcessor::OnKeepAliveTick);
 }
 
@@ -32,22 +30,6 @@ void TimerProcessor::Start()
     }
 
     // 만기를 메시지로 넣어야 다른 메시지처럼 레인 통계에 잡힌다.
-    _shortTimer = std::make_unique<Core::RepeatingTimer>();
-    _shortTimer->Start(std::chrono::duration_cast<std::chrono::milliseconds>(kShortInterval),
-        []
-        {
-            Core::PushMsg<Core::EProducerType::Timer>(
-                EWorldMsg::TimerShortTick, Ids().timer, Core::OwnerId{kGlobalQueryKey});
-        });
-
-    _longTimer = std::make_unique<Core::RepeatingTimer>();
-    _longTimer->Start(std::chrono::duration_cast<std::chrono::milliseconds>(kLongInterval),
-        []
-        {
-            Core::PushMsg<Core::EProducerType::Timer>(
-                EWorldMsg::TimerLongTick, Ids().timer, Core::OwnerId{kGlobalQueryKey});
-        });
-
     if (_keepAlive.IsEnabled())
     {
         _keepAliveTimer = std::make_unique<Core::RepeatingTimer>();
@@ -60,8 +42,6 @@ void TimerProcessor::Start()
     }
 
     LOG.Info(ELogCategory::General, "주기 작업 타이머 시작")
-        .KV("ShortMinutes", kShortInterval.count())
-        .KV("LongMinutes", std::chrono::duration_cast<std::chrono::minutes>(kLongInterval).count())
         .KV("KeepAliveTimeoutMs", _keepAlive.Settings().timeout.count())
         .KV("KeepAliveCheckMs", _keepAlive.IsEnabled() ? _keepAlive.Settings().checkInterval.count() : 0);
 }
@@ -73,33 +53,6 @@ void TimerProcessor::Stop()
     {
         _keepAliveTimer->Stop();
     }
-    if (_longTimer)
-    {
-        _longTimer->Stop();
-    }
-    if (_shortTimer)
-    {
-        _shortTimer->Stop();
-    }
-}
-
-void TimerProcessor::OnShortTick(const Core::OwnerId& /*owner*/)
-{
-    ++_shortTickCount;
-
-    // 작업을 붙일 때는 여기서 처리하지 말고 그 주인으로 원래 레인에 넣는다(헤더 주석).
-    LOG.Info(ELogCategory::General, "5분 주기 만기")
-        .KV("Count", _shortTickCount)
-        .KV("Bypass", _shortTimer ? _shortTimer->BypassCount() : 0);
-}
-
-void TimerProcessor::OnLongTick(const Core::OwnerId& /*owner*/)
-{
-    ++_longTickCount;
-
-    LOG.Info(ELogCategory::General, "1시간 주기 만기")
-        .KV("Count", _longTickCount)
-        .KV("Bypass", _longTimer ? _longTimer->BypassCount() : 0);
 }
 
 void TimerProcessor::OnKeepAliveTick(const Core::OwnerId& /*owner*/)

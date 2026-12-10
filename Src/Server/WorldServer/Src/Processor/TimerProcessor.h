@@ -28,26 +28,13 @@ public:
     void Stop();
 
 private:
-    void OnShortTick(const Core::OwnerId& owner);
-    void OnLongTick(const Core::OwnerId& owner);
-
     // 후보를 그 사람의 Gateway 단계 레인에 넣기만 한다: 클라이언트 패킷과 같은 두 단계를 타야 이미 줄 선 그 사람의
     // 패킷을 앞지르지 않는다. 끊기 판단은 그 사람 레인이 다시 본다.
     void OnKeepAliveTick(const Core::OwnerId& owner);
 
-    // 붙은 주기 작업이 아직 없어 상수다. 쓰임이 정해지면 config 로 올린다.
-    static constexpr std::chrono::minutes kShortInterval{5};
-    static constexpr std::chrono::hours kLongInterval{1};
-
-    // TIMER 레인이 없으면 비어 있다.
-    Core::RepeatingTimer::UPtr _shortTimer;
-    Core::RepeatingTimer::UPtr _longTimer;
+    // TIMER 레인이 없거나 KeepAlive 가 꺼져 있으면 비어 있다.
     Core::RepeatingTimer::UPtr _keepAliveTimer;
 
     PlayerManager::RwLocked& _playerManager;
     const KeepAlivePolicy& _keepAlive;
-
-    // RepeatingTimer::BypassCount() 와 나란히 보면 레인이 밀려 박자를 못 지킨 것이 보인다.
-    uint64_t _shortTickCount{0};
-    uint64_t _longTickCount{0};
 };
