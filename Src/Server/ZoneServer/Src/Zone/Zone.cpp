@@ -444,6 +444,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     // 격자 잠금을 놓은 뒤(받는 사람을 다시 읽는다), 출현 통지 뒤에 보낸다.
     std::vector<Common::GhostEvent> ghostEvents;
 
+    // 격자 칸이 지금 위치와 다를 수 있는데 이동 표시가 없는 유닛(Replace 로 끼운 것): 아래 위치 갱신이 표시와 상관없이 한 번 맞춘다.
+    // 재현: GhostTest SwappedInPlayerTakesItsOwnCellOnTheSameTick
+    std::vector<Unit::SPtr> realign;
+
     {
         // 격자 쓰기 잠금을 변수로 쥔다(두 객체): 격자 변경과 고스트 표를 한 묶음으로 맞춰, 격자를 읽는 레인이
         // 반쯤 고친 격자를 보지 않게. 안에서 유닛 이동 칸을 잡는 것은 정한 순서(격자 -> 유닛 이동 모델)다. 통지는 놓은 뒤 보낸다.
@@ -461,6 +465,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             {
                 auto ghost = std::make_shared<GhostUnit>(unit->Describe());
                 aoi->Replace(ghost);
+                realign.push_back(ghost);
                 _ghosts[unit->GetUnitId()] = GhostEntry{std::move(ghost), Common::ZoneId{}, kGhostLingerTicks, false};
                 continue;
             }
@@ -476,6 +481,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 _ghosts.erase(ghost);
                 aoi->Replace(unit);
                 records.emplace_back(SwapRecord{unit, aoi->Visible(unit->GetUnitId())});
+                realign.push_back(unit);
                 continue;
             }
             enterGrid(aoi, unit, unit->GetPosition());
@@ -571,10 +577,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         }
 
         // 잠금 순서는 격자 -> 유닛 이동 모델(AoiGrid 주석)이다.
-        const auto updatePosition = [&](Unit& unit)
+        const auto updatePosition = [&](Unit& unit, const bool force = false)
         {
             // 서 있는 유닛(룻·쉬는 몬스터 포함)은 격자도 이동 알림도 바뀔 것이 없다.
-            if (!unit.MayHaveMoved())
+            if (!force && !unit.MayHaveMoved())
             {
                 return;
             }
@@ -616,6 +622,11 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         for (const auto& [unitId, entry] : _ghosts)
         {
             updatePosition(*entry.unit);
+        }
+        // 위에서 이미 맞췄으면 칸 변화가 없어 아무것도 더하지 않는다.
+        for (const auto& unit : realign)
+        {
+            updatePosition(*unit, true);
         }
     }
 

@@ -251,6 +251,43 @@ namespace
         EXPECT_FALSE(_zone.IsGhost(UnitId{7})) << "이 존의 진짜 유닛이 이긴다";
     }
 
+    // 칸: x 50 부터 25 씩(칸 1 = 75~100, 칸 2 = 100~125, 칸 3 = 125~150, 칸 4 = 150~175, 칸 5 = 175~200). 5x5 = 칸 거리 2 까지.
+    // 고스트 자리에 끼운 진짜가 고스트의 옛 칸에 남으면 새 칸 기준으로 보여야 할 사람이 못 본다.
+    TEST_F(GhostTest, SwappedInPlayerTakesItsOwnCellOnTheSameTick)
+    {
+        const auto farWatcher = AddPlayer(1, 160.0f, 50.0f);   // 칸 4 -- 칸 1(고스트) 과 거리 3, 칸 2(진짜) 와 거리 2
+        Sync({State(7, Common::EUnitKind::Player, 98.0f, 50.0f, true)});
+        Tick();
+        ASSERT_FALSE(Of(farWatcher).Saw(7)) << "전제: 칸 1 의 고스트는 안 보인다";
+        Sync({});
+        Tick();
+
+        const auto arrived = AddPlayer(7, 101.0f, 50.0f);
+        Tick();
+        EXPECT_TRUE(Of(farWatcher).VisibleAtEnd(7)) << "끼운 틱에 진짜 자리(칸 2) 기준으로 보인다";
+        EXPECT_TRUE(Of(arrived).VisibleAtEnd(1)) << "들어온 사람도 칸 2 기준으로 본다";
+        Tick();
+        EXPECT_TRUE(Of(farWatcher).VisibleAtEnd(7)) << "다음 틱에도 그대로";
+    }
+
+    // 같은 틱에 위치를 확정하고 존 이동으로 떠나면, 고스트는 마지막 위치의 칸에 있어야 한다.
+    TEST_F(GhostTest, PlayerLeavingRightAfterAMoveBecomesAGhostAtTheMovedCell)
+    {
+        const auto farWatcher = AddPlayer(1, 180.0f, 50.0f);   // 칸 5 -- 칸 3 과 거리 2, 칸 2 와 거리 3
+        const auto leaver = AddPlayer(5, 126.0f, 50.0f);       // 칸 3
+        Tick();
+        ASSERT_TRUE(Of(farWatcher).Saw(5)) << "전제: 칸 3 에선 보인다";
+        Forget();
+
+        leaver->Get<MoveComponent>().WLock()->RequestMove(124.0f, 50.0f);   // 칸 2 로, 이 틱 유닛 틱이 확정한다
+        leaver->PrepareLeave(Common::ELeaveReason::Handoff);
+        _zone.Units().RemoveUnit(leaver->GetUnitId());   // 순회 스냅샷엔 남아 이 틱에 확정되고 끝에서 빠진다
+        Tick();
+        ASSERT_EQ(leaver->GetPosition().x, 124.0f) << "전제: 떠나기 전 틱에 이동이 확정됐다";
+        EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
+        EXPECT_TRUE(Of(farWatcher).Lost(5)) << "고스트가 칸 2 로 옮겨 5x5 밖이 된다";
+    }
+
     TEST_F(GhostTest, LingeringGhostExpires)
     {
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
