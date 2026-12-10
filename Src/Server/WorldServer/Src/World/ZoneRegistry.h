@@ -58,8 +58,10 @@ class ZoneRegistry
 public:
     using RwLocked = Core::RwLocked<ZoneRegistry>;
 
-    void Add(const ZoneKey key, const Core::Session::SPtr& zoneSession,
-             const float xMin, const float xMax, const float yMin, const float yMax);
+    // 실패면 거절 이유. 같은 키를 다른 세션이 쥐고 있으면 거절한다(먼저 온 쪽을 지킨다): 덮어쓰면 살아 있는 존의 인원이 0 으로 돌아가고
+    // 그 존으로 갈 사람이 뒤 프로세스로 간다. 존을 다시 띄우면 앞 링크가 끊길 때 RemoveBySession 이 먼저 비운다.
+    [[nodiscard]] std::expected<void, std::string_view> Add(const ZoneKey key, const Core::Session::SPtr& zoneSession,
+                                                            const float xMin, const float xMax, const float yMin, const float yMax);
 
     // 그 세션으로 등록된 항목을 남김없이 지운다(남으면 끊긴 세션으로 라우팅된다).
     void RemoveBySession(const Core::SessionId sessionId);

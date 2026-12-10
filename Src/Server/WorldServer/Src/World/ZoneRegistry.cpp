@@ -3,11 +3,23 @@
 
 #include "Server/Core/Src/Network/Session.h"
 
-void ZoneRegistry::Add(const ZoneKey key, const Core::Session::SPtr& zoneSession,
-                       const float xMin, const float xMax, const float yMin, const float yMax)
+std::expected<void, std::string_view> ZoneRegistry::Add(const ZoneKey key, const Core::Session::SPtr& zoneSession,
+                                                       const float xMin, const float xMax, const float yMin, const float yMax)
 {
+    // NaN 은 비교가 모두 거짓이라 min < max 만으로도 걸리지만, 무한대까지 막으려고 유한한지 따로 본다.
+    const bool finite = std::isfinite(xMin) && std::isfinite(xMax) && std::isfinite(yMin) && std::isfinite(yMax);
+    if (!finite || !(xMin < xMax) || !(yMin < yMax))
+    {
+        return std::unexpected(std::string_view{"사각형이 유한하지 않거나 min < max 가 아니다"});
+    }
+    if (const auto found = _zones.find(key); found != _zones.end() && found->second.zoneSession != zoneSession)
+    {
+        return std::unexpected(std::string_view{"같은 존·채널을 다른 연결이 이미 등록했다"});
+    }
+
     // 다시 등록하면(존 재시작) 인원을 0부터 센다: 이전 프로세스의 사람들은 연결이 끊길 때 퇴장 처리됐다.
     _zones[key] = ZoneInfo{zoneSession, xMin, xMax, yMin, yMax, std::make_shared<std::atomic<int32_t>>(0)};
+    return {};
 }
 
 void ZoneRegistry::RemoveBySession(const Core::SessionId sessionId)

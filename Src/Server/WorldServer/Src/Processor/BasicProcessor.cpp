@@ -476,9 +476,20 @@ void BasicProcessor::HandleZoneRegister(const Core::Session::SPtr& zoneSession,
         return;
     }
 
-    _zoneRegistry.WLock()->Add(ZoneKey{registerPacket.zoneId, registerPacket.channel}, zoneSession,
-                               registerPacket.xMin, registerPacket.xMax,
-                               registerPacket.yMin, registerPacket.yMax);
+    const auto added = _zoneRegistry.WLock()->Add(ZoneKey{registerPacket.zoneId, registerPacket.channel}, zoneSession,
+                                                  registerPacket.xMin, registerPacket.xMax,
+                                                  registerPacket.yMin, registerPacket.yMax);
+    if (!added)
+    {
+        // 그 연결을 닫는다: 같은 프로세스의 다른 존 등록도 RemoveBySession 이 같이 지워 반쯤 등록된 프로세스가 남지 않는다.
+        LOG.Error(ELogCategory::Zone, "존 등록 거절, 그 연결을 닫는다")
+            .KV("ZoneId", registerPacket.zoneId).KV("Channel", registerPacket.channel).KV("Reason", added.error())
+            .KV("SessionId", zoneSession->Id()).KV("Remote", zoneSession->RemoteAddress())
+            .KV("XMin", registerPacket.xMin).KV("XMax", registerPacket.xMax)
+            .KV("YMin", registerPacket.yMin).KV("YMax", registerPacket.yMax);
+        zoneSession->Close();
+        return;
+    }
 
     LOG.Info(ELogCategory::Zone, "Zone 등록")
         .KV("ZoneId", registerPacket.zoneId).KV("Channel", registerPacket.channel)
