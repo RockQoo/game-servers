@@ -10,6 +10,7 @@ public static class Stats
     public static long HandoffsLost;   // 시한 안에 입장 통지가 없었거나 다음 넘기가 먼저 온 수(handoffMs 에서 뺐다)
     public static long Disconnected;
     public static long LoginRetries;
+    public static long MoveAcksExpired;   // 확인 없이 Bot.MoveAckExpireSeconds 가 지나 버린 이동(측정 구간). 0이 아니면 moveAckMs 는 그만큼 작게 나왔다
     public static long PickupsLost;   // 0이 아니면 그 실행의 pickupMs 는 짧게 섞였을 수 있다
     public static long PacketsIn;
     public static long PacketsOut;
