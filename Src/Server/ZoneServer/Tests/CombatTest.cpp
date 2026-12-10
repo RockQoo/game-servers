@@ -779,6 +779,43 @@ namespace
         EXPECT_FALSE(first->IsDead()) << "먼저 죽은 공격자의 적중은 들어가지 않는다";
     }
 
+    // 옛 존에서 내 HP 0 인 피격 통지가 존 이동 뒤에 나가는 길이 없다: 존 이동을 시작한 틱의 타격은 버리고(유닛 틱 -> Resolve 순서),
+    // 쓰러진 사람은 존 이동을 시작하지 않는다.
+    TEST_F(AttackTest, NoLethalHitNoticeFollowsAZoneCrossing)
+    {
+        const auto crossing = AddPlayer(1, 95.0f, 10.0f);
+        const auto dying = AddPlayer(2, 95.0f, 60.0f);
+        const auto monster = AddMonster(100, 93.0f, 10.0f);
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.05f, start, &_zone});   // 편입
+
+        std::vector<Common::Z2CAttackNotify> attacks;
+        _zone.SetFanoutObserverForTest([&](const std::vector<Core::SessionId>&, const PacketId id, const std::vector<byte>& payload)
+        {
+            Common::Z2CAttackNotify notify;
+            if (id == PacketId::Z2CAttackNotify && Common::FromBytes(notify, payload))
+            {
+                attacks.push_back(notify);
+            }
+        });
+        const Common::SkillSpec lethal{.range = 5.0f, .cooldownMs = 0, .damage = 1000};
+
+        const auto hpBefore = HpOf(*crossing);
+        ASSERT_TRUE(_zone.Combat().Request(*monster, crossing->GetUnitId(), TestSupport::kMeleeSkill, lethal, start + 50ms));
+        crossing->Get<MoveComponent>().WLock()->RequestMove(105.0f, 10.0f);
+        _zone.Tick(UnitTickContext{0, 0.05f, start + 50ms, &_zone});
+        ASSERT_TRUE(crossing->IsCrossingZone());
+        EXPECT_EQ(HpOf(*crossing), hpBefore) << "존 이동을 시작한 틱의 타격은 버린다";
+        EXPECT_FALSE(std::ranges::any_of(attacks, [&](const auto& notify) { return notify.target == crossing->GetUnitId(); }));
+        EXPECT_EQ(_zone.TakeCrossings().size(), 1u);
+
+        (void)dying->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, start + 50ms);
+        dying->Get<MoveComponent>().WLock()->RequestMove(105.0f, 60.0f);
+        _zone.Tick(UnitTickContext{0, 0.05f, start + 100ms, &_zone});
+        EXPECT_FALSE(dying->IsCrossingZone()) << "쓰러진 사람은 존 이동을 시작하지 않는다";
+        EXPECT_TRUE(_zone.TakeCrossings().empty());
+    }
+
     TEST_F(AttackTest, MoveRequestedBeforeDeathIsNotAppliedAfterIt)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
