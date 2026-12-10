@@ -41,6 +41,9 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - C++: 멤버를 바꾸지 않는 멤버 함수는 `const`. 오른쪽에서 타입이 드러나거나 추론되는 변수는 `auto`(바꾸지 않으면 `const auto`). 바꾸지 않는 지역 변수·값 매개변수는 `const`(잠금 가드 `lock_guard`·`scoped_lock`·`unique_lock`·`shared_lock`은 예외 -- 붙여도 안 붙여도 된다).
     반환값을 버리면 안 되는 함수(`EErrorCode`, `std::expected`, 성공 여부 bool)는 `[[nodiscard]]`. 인자 하나로 부를 수 있는 생성자는 `explicit`. 재정의는 `override`(더 내려가지 않으면 `final`). `noexcept` 함수 안에서 할당하지 않는다(할당하면 `noexcept`를 뗀다).
   - C#: 타입이 드러나거나 추론되는 지역 변수는 `var`. 생성자 뒤에 바뀌지 않는 필드는 `readonly`, 상태를 바꾸지 않는 struct 멤버는 `readonly`(전부 그렇다면 `readonly struct`).
+    타입 고르기: 작고(대략 16~24바이트 이하) 바뀌지 않는 값을 자주 만들고 버리면 `readonly record struct`(비교가 필요 없으면 `readonly struct`) -- 패킷·좌표·데이터 행.
+    정체성·바뀌는 상태·오래 사는 것·큰 것은 `class`, 상속하지 않으면 `sealed class`. `record`(class)는 힙 할당 + 값 비교가 다 필요할 때만(드물다).
+    struct 를 `object`·인터페이스 타입으로 넘기면 박싱(힙 할당)이 생긴다 -- 제네릭 제약(`where T : struct, IFoo`)으로 받는다. 큰 `readonly struct`는 `in`으로 넘긴다(`readonly`가 아닌 struct 를 `in`으로 넘기면 방어적 복사).
     함정: `readonly`가 아닌 struct 를 `readonly` 필드에 두면 멤버를 부를 때마다 방어적 복사가 생긴다 -- struct 를 먼저 `readonly`로 바꾸고, 바꿀 수 없으면(값을 바꾸는 버퍼 등) 필드를 `readonly`로 두지 않는다.
   - 검사: `Scripts/check-style.ps1`(C++ = VS 의 clang-tidy + `.clang-tidy`, C# = `dotnet format style` + `.editorconfig`, 결과 `.style/`, 로컬 전용). 평소 빌드에는 붙지 않고 지금은 보고만 한다(위반을 다 고치면 `-Strict` 로 실패시킨다, QA 에는 아직 없음).
     도구가 못 보는 것: 값 매개변수 `const`, `make_unique` 같은 함수 결과의 `auto`, const 멤버 함수가 아닌 함수의 `[[nodiscard]]`, `noexcept` 안 할당 -- 이것들은 사람이 본다.
