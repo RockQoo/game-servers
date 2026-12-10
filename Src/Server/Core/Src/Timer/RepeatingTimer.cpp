@@ -80,9 +80,21 @@ namespace Core
                     .KV("BypassCount", _bypassCount.load(std::memory_order_relaxed));
             }
 
+            // 콜백 예외는 여기서 삼킨다: 밖으로 나가면 다음 박자를 걸지 않아 타이머가 조용히 멈춘다(BotServer 틱이 멈춘다).
             if (_callback)
             {
-                _callback();
+                try
+                {
+                    _callback();
+                }
+                catch (const std::exception& ex)
+                {
+                    LOG.Error(ELogCategory::General, "반복 타이머 콜백 예외, 다음 박자는 그대로 건다").KV("Message", ex.what());
+                }
+                catch (...)
+                {
+                    LOG.Error(ELogCategory::General, "반복 타이머 콜백 알 수 없는 예외, 다음 박자는 그대로 건다");
+                }
             }
 
             _nextTick += _interval;

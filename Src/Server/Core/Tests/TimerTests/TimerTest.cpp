@@ -92,6 +92,21 @@ namespace
         ASSERT_TRUE(WaitUntil([&] { return calls.load() == 2; }));
     }
 
+    // 콜백이 던져도 다음 박자는 그대로 온다(BotServer 틱처럼 타이머 하나에 기대는 일이 조용히 멈추지 않게).
+    TEST(RepeatingTimerTest, CallbackExceptionDoesNotStopTheTimer)
+    {
+        std::atomic<int32_t> calls{0};
+        RepeatingTimer timer;
+        timer.Start(10ms, [&] {
+            if (calls.fetch_add(1) == 0)
+            {
+                throw std::runtime_error("첫 박자만 실패");
+            }
+        });
+        EXPECT_TRUE(WaitUntil([&] { return calls.load() >= 3; }, 1s)) << "첫 예외 뒤 박자가 이어지지 않았다. calls=" << calls.load();
+        timer.Stop();
+    }
+
     TEST(RepeatingTimerTest, FiresRepeatedlyAtInterval)
     {
         std::atomic<int32_t> ticks{0};
