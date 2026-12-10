@@ -321,6 +321,7 @@ void BasicProcessor::HandleClientDisconnected(const GatewayStreamContext& contex
 
     // 두 단계 퇴장: 캐시는 남긴다. 종료(Gateway 링크)와 직전 UnitOfWork(Zone 링크)는 도착 순서가 보장되지 않아,
     // 여기서 지우면 늦게 온 UnitOfWork 가 버려진다. 존의 퇴장 완료(HandleLeaveZoneDone)가 지운다.
+    client->leaveZoneSessionId = zoneLink->zoneSession->Id();
     Common::SendPlayerStream(zoneLink->zoneSession, PacketId::W2ZPlayerStream, client->GetPlayerId(),
                              clientSessionId,
                              Common::W2ZLeaveZone{.reason = Common::ELeaveReason::Disconnect});
@@ -380,14 +381,20 @@ void BasicProcessor::HandleLeaveZoneDone(const ZoneStreamContext& context, const
     const auto clientSessionId = context.clientSessionId;
     const auto player = _playerManager->Get(clientSessionId);
 
-    // 핸드오프로 떠난 존도 퇴장 완료를 보내므로 지금 존·채널의 응답만 받는다. RemoveZoneLink 가 대신 만든 응답(연결 없음)은
-    // zoneId 만 본다: 그 사이 같은 키에 새 프로세스가 등록돼 있어도 옛 존의 퇴장 완료는 다시 오지 않는다.
+    // 핸드오프로 떠난 존도 퇴장 완료를 보내므로 지금 존·채널의 응답만 받는다.
     if (!player || !player->IsLeaving() || player->GetPlayerId() != context.playerId ||
         player->GetZoneId() != packet.zoneId)
     {
         return;
     }
-    if (context.zoneSession && _zoneRegistry->Find(player->GetZoneKey()) && !IsFromCurrentZone(*player, context.zoneSession))
+    const auto current = _zoneRegistry->Find(player->GetZoneKey());
+    if (context.zoneSession && current && current->zoneSession != context.zoneSession)
+    {
+        return;
+    }
+    // RemoveZoneLink 가 대신 만든 응답(연결 없음)은 퇴장 지시를 받은 연결이 빠졌을 때만 받는다: 대기에서 올라온 새 연결로
+    // 그 뒤에 들어갔다 끊긴 사람도 훑기에 걸리지만, 그 사람은 새 연결의 진짜 퇴장 완료(앞에 UnitOfWork)를 기다려야 한다.
+    if (!context.zoneSession && current && current->zoneSession->Id() == player->leaveZoneSessionId)
     {
         return;
     }

@@ -151,6 +151,9 @@ struct PlayerInfo
     // 접속 후 이동 거절 누적(존이 검사하고 존 이동 요청에 실어 올린다). 다음 존 입장에 실어 존을 옮겨도 이어서 센다. DB 에는 남기지 않는다.
     uint32_t moveRejects{};
 
+    // 퇴장 지시(W2ZLeaveZone)를 보낸 존 연결. 이 연결이 아직 그 키에 등록돼 있으면 진짜 퇴장 완료가 오므로 대신 만든 응답은 버린다.
+    Core::SessionId leaveZoneSessionId{};
+
     // 콘텐츠 하나 = 캐시 하나. 콘텐츠가 늘면 여기 한 줄 + 그 파일 하나, 아래 함수들은 위임 한 줄씩.
     MailCache mailCache;
     CurrencyCache currencyCache;
