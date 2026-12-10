@@ -3,7 +3,7 @@
 #include "World/CurrencyCache.h"
 #include "World/ItemCache.h"
 
-#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Gen/Item.h"
 #include "Server/Common/Src/ItemInfo.h"
 #include "Server/Common/Src/TaskKind.h"
 #include "Server/Core/Src/Db/DbConnection.h"

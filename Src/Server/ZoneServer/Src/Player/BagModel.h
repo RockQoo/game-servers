@@ -2,7 +2,7 @@
 
 #include "Player/PlayerModel.h"
 
-#include "Server/Common/Src/ErrorCode.h"
+#include "Server/Common/Gen/Error.h"
 #include "Server/Common/Src/ItemInfo.h"
 
 namespace Core

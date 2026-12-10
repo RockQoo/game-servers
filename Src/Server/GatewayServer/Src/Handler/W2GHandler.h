@@ -3,7 +3,7 @@
 #include "Server/Core/Src/Network/IPacketHandler.h"
 #include "Server/Core/Src/Packet/PacketDispatcher.h"
 #include "Server/Common/Src/PacketId.h"
-#include "Server/Common/Src/Packet/LoginPackets.h"
+#include "Server/Common/Gen/GatewayWorld.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Network/SessionHolder.h"

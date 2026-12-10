@@ -3,7 +3,7 @@
 #include "Monster/MonsterAiComponent.h"
 
 #include "Server/Common/Src/Combat.h"
-#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Gen/Item.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 

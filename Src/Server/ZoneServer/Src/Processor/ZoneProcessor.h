@@ -5,7 +5,6 @@
 
 #include "Server/Core/Src/Packet/PacketDispatcher.h"
 #include "Server/Core/Src/Pipeline/MessageProcessor.h"
-#include "Server/Common/Src/Packet/WorldPackets.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
 class Player;

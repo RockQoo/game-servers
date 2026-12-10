@@ -2,9 +2,9 @@
 
 #include "Player/PlayerModel.h"
 
-#include "Server/Common/Src/CurrencyInfo.h"
-#include "Server/Common/Src/CurrencyType.h"
-#include "Server/Common/Src/ErrorCode.h"
+#include "Server/Common/Gen/Info.h"
+#include "Server/Common/Gen/Item.h"
+#include "Server/Common/Gen/Error.h"
 
 namespace Core
 {

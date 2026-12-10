@@ -5,7 +5,6 @@
 
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
-#include "Server/Common/Src/Packet/ClientPackets.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"

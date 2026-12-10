@@ -4,7 +4,7 @@
 #include "Unit/UnitComponent.h"
 
 #include "Server/Common/Src/Combat.h"
-#include "Server/Common/Src/Packet/ClientPackets.h"
+#include "Server/Common/Src/Packet/ZonePackets.h"
 
 // 전투는 두 단계(CombatResolver.h): 1단계 판정은 공격자 주인 레인(플레이어 BASIC, 몬스터 TICK)이 자기 쿨다운만 쓰고,
 // HP 를 깎는 곳은 2단계(존 틱, 유닛 병렬 틱 뒤 한 스레드)뿐이다. 레벨(BASIC)·부활(TICK)도 HP 를 써서 이 칸의 잠금이 지킨다.

@@ -6,10 +6,10 @@
 #include "World/MailCache.h"
 #include "World/PlayerInfo.h"
 
-#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Gen/Item.h"
 #include "Server/Common/Src/ItemInfo.h"
 #include "Server/Common/Src/LevelInfo.h"
-#include "Server/Common/Src/MailInfo.h"
+#include "Server/Common/Gen/Info.h"
 #include "Server/Common/Src/TaskKind.h"
 
 // DB 없이 돈다: 필요한 우편·묶음은 Apply 로 넣고 Apply 가 채운 DB 명령은 버린다.

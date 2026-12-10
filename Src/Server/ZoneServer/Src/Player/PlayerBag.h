@@ -3,8 +3,8 @@
 #include "Player/PlayerContents.h"
 #include "Player/PlayerContext.h"
 
-#include "Server/Common/Src/ErrorCode.h"
-#include "Server/Common/Src/Packet/ClientPackets.h"
+#include "Server/Common/Gen/Error.h"
+#include "Server/Common/Src/Packet/ZonePackets.h"
 #include "Server/Common/Src/ItemInfo.h"
 
 struct ItemRow;

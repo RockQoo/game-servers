@@ -3,9 +3,9 @@
 #include "Server/Core/Src/Db/DbCommand.h"
 
 #include "Server/Common/Src/Ids.h"
-#include "Server/Common/Src/MailInfo.h"
+#include "Server/Common/Gen/Info.h"
 #include "Server/Common/Src/TaskKind.h"
-#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
 // 판정하지 않는 거울이다: 상한 등은 존이 이미 정했고 여기는 반영해 다음 존에 넘길 뿐이다(그래서 존의 MailModel 과 이름이 다르다).
 // 전제: PlayerInfo 의 ③(그 사람 레인 전용)이라 잠금이 없다.

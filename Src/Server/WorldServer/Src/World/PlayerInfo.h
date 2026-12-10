@@ -11,7 +11,7 @@
 #include "Server/Common/Src/CharacterClass.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/TaskKind.h"
-#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Core/Src/Network/SessionId.h"
 #include "Server/Core/Src/Network/Session.h"
 

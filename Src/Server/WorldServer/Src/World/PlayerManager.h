@@ -2,7 +2,7 @@
 
 #include "World/PlayerInfo.h"
 
-#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Gen/Item.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Network/SessionId.h"

@@ -11,7 +11,8 @@
 #include "World/PlayerManager.h"
 
 #include "Server/Core/Src/Network/Session.h"
-#include "Server/Common/Src/Packet/LoginPackets.h"
+#include "Server/Common/Gen/ClientWorld.h"
+#include "Server/Common/Gen/GatewayWorld.h"
 #include "Server/Common/Src/Packet/Wire.h"
 
 LoginProcessor::LoginProcessor(PlayerManager::RwLocked& playerManager, const KeepAlivePolicy& keepAlive,

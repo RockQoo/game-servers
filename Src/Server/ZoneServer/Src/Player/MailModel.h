@@ -2,9 +2,9 @@
 
 #include "Player/PlayerModel.h"
 
-#include "Server/Common/Src/ErrorCode.h"
+#include "Server/Common/Gen/Error.h"
 #include "Server/Common/Src/Ids.h"
-#include "Server/Common/Src/MailInfo.h"
+#include "Server/Common/Gen/Info.h"
 
 namespace Core
 {

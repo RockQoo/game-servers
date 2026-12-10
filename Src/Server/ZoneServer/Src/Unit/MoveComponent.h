@@ -4,7 +4,7 @@
 #include "Unit/MoveValidator.h"
 #include "Unit/UnitComponent.h"
 
-#include "Server/Common/Src/Packet/ClientPackets.h"
+#include "Server/Common/Src/Packet/ZonePackets.h"
 
 // 잠금인 이유: BASIC 이 이동 패킷을 검증·기록하고(마지막 요청 좌표·이동 예산이 필요) TICK 이 확정·경계 판정한다.
 // 존 틱 전용으로 몰면 잠금은 없지만 검증이 틱으로 들어가 이동이 폭주할 때 틱 지연이 된다.

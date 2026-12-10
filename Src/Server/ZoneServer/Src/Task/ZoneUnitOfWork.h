@@ -6,7 +6,7 @@
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Network/SessionId.h"
 #include "Server/Core/Src/Task/UnitOfWork.h"
-#include "Server/Common/Src/ErrorCode.h"
+#include "Server/Common/Gen/Error.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"

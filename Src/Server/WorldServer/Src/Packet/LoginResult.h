@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Server/Common/Src/ErrorCode.h"
+#include "Server/Common/Gen/Error.h"
 #include "Server/Common/Src/PacketId.h"
-#include "Server/Common/Src/Packet/LoginPackets.h"
+#include "Server/Common/Gen/ClientWorld.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Network/SessionId.h"

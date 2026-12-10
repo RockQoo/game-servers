@@ -28,10 +28,8 @@
 #include "Zone/Zone.h"
 
 #include "Server/Common/Src/ContentLimit.h"
-#include "Server/Common/Src/Packet/ClientPackets.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
-#include "Server/Common/Src/Packet/WorldPackets.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 #include "Server/Core/Src/Base/RUID.h"

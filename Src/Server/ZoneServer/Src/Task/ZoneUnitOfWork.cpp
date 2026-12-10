@@ -6,7 +6,7 @@
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Core/Src/Packet/PacketFramer.h"
 #include "Server/Common/Src/TaskKind.h"
-#include "Server/Common/Src/ErrorCode.h"
+#include "Server/Common/Gen/Error.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"

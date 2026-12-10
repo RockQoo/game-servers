@@ -94,13 +94,9 @@
     <ClInclude Include="Src\CharacterClass.h" />
     <ClInclude Include="Src\ClassSkillList.h" />
     <ClInclude Include="Src\Combat.h" />
-    <ClInclude Include="Src\CurrencyInfo.h" />
     <ClInclude Include="Src\ItemInfo.h" />
     <ClInclude Include="Src\LevelInfo.h" />
-    <ClInclude Include="Src\MailInfo.h" />
-    <ClInclude Include="Src\CurrencyType.h" />
     <ClInclude Include="Src\LogCategory.h" />
-    <ClInclude Include="Src\ErrorCode.h" />
     <ClInclude Include="Src\Ids.h" />
     <ClInclude Include="Src\NodeId.h" />
     <ClInclude Include="Src\ServerConfig.h" />
@@ -109,11 +105,8 @@
     <ClInclude Include="Src\Packet\RelayEnvelope.h" />
     <ClInclude Include="Src\Packet\Wire.h" />
     <ClInclude Include="Src\Packet\RecvStream.h" />
-    <ClInclude Include="Src\Packet\LoginPackets.h" />
     <ClInclude Include="Src\Packet\ZoneLinkPackets.h" />
     <ClInclude Include="Src\Packet\ZonePackets.h" />
-    <ClInclude Include="Src\Packet\ClientPackets.h" />
-    <ClInclude Include="Src\Packet\WorldPackets.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Src\Common.cpp" />

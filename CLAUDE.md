@@ -86,7 +86,8 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   채팅·가방·전투·시야 칸 상수 등)는 `Shared/Schema/<그룹>.yml`이 원본이고 **yml 파일 하나 = 출력 하나**(C++ `Src/Server/Common/Gen/<그룹>.h`, C# `Src/Client/Scripts/Net/Gen/<그룹>.cs`)로 생성된다. 크기가 아니라 yml 파일 단위로 나누므로, 파일이 커지면 yml 을 나눈다(전투 enum 하나 바꿔도 Gateway 가 다시 컴파일되지 않게).
   **`Gen/` 폴더 파일은 손으로 고치지 않는다**(생성기가 원본에 없는 파일을 지우고 다시 쓴다, 맨 위 "자동 생성" 주석).
   **대상(enum·const·패킷·데이터 테이블)을 추가·수정할 땐 yml 수정 → `Scripts/codegen.ps1` → 그 다음 구현** 순서다. 사람 코드는 Gen 밖에 두고
-  기존 헤더(`PacketId.h`→`Gen/Packet.h`, `ErrorCode.h`→`Error.h`, `TaskKind.h`→`Task.h`, `CurrencyType.h`→`Item.h`, `CharacterClass.h`→`Character.h`, `Combat.h`→`Combat.h`, `ContentLimit.h`→`Limit.h`, `AoiGrid.h`→`Aoi.h`)가 필요한 Gen 만 include 해 include 자리는 그대로다.
+  사람 헤더(`PacketId.h`→`Gen/Packet.h`, `TaskKind.h`→`Task.h`, `CharacterClass.h`→`Character.h`, `Combat.h`→`Combat.h`, `ContentLimit.h`→`Limit.h`, `AoiGrid.h`→`Aoi.h`)는 필요한 Gen 을 include 하고 도우미·값을 더 둔다.
+  include 자리만 지키던 껍데기 헤더(`ErrorCode.h`·`CurrencyType.h`·`CurrencyInfo.h`·`MailInfo.h`·`Packet/ClientPackets.h`·`LoginPackets.h`·`WorldPackets.h`)는 2026-12-11 정리 3-7 에서 지웠다 -- 쓰는 곳은 `Gen/<그룹>.h`(또는 도우미가 있는 `ZonePackets.h`·`ZoneLinkPackets.h`)를 바로 include 한다. 내용 없이 다른 헤더만 include 하는 헤더를 다시 만들지 않는다.
   C# 상수는 기존 클래스(`Packets`·`ClassTable`·`SkillTable`·`ZoneLayout`·`TaskKinds`)의 partial 로 들어가므로 그 손 클래스는 `partial` 이어야 한다.
   C++ 은 `Src/Server/Common/CommonGen.props`(와일드카드 `Gen/**`)로 Common 에 보이고, StressBot·ClientTests 는 `Src/Client/Scripts/Net/Gen/*.cs`를 와일드카드로 링크한다.
   생성 파일은 CRLF·UTF-8(BOM 없음), `.gitattributes`가 eol=crlf 로 고정. QA 가 `--self-test`·`--check`(다시 만든 결과 = 지금 Gen)와 `Scripts/check-gen-committed.ps1`(`Gen`·`Schema`·`Tools/CodeGen`에 `git diff HEAD`·추적 안 된 파일이 없어야 함, 시험 `check-gen-committed-test.ps1`)를 본다. yml·생성기·다시 만든 Gen 을 같이 커밋해야 QA 가 통과한다.
@@ -99,7 +100,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   타입: int8~uint64·float·bool·string·bytes·ids.yml 의 id·yml enum·앞서 정의한 구조체(파일 사이 순환 금지). 와이어는 손 코드와 같다(LE, 문자열·목록 uint16 길이, bool 1바이트).
   C++ 은 구조체 + `SERIALIZE_FIELDS` + `kPacketId`, 고정 크기면 생성기가 계산한 `kWireBytes`(`PacketFormatTest`의 손 크기 static_assert 와 맞춘다).
   패킷이 있는 yml 마다 C++ id 분기 `Visit<출력 이름>Packet(id, payload, visitor)`(생성 switch, visitor 는 `Core::Overloaded{람다...}`, 받지 않는 패킷은 풀지 않음, 결과 `Core::EPacketVisit` Handled·Malformed·NotHandled -- 로그는 부른 쪽이 고른다, `Core/Src/Packet/PacketVisit.h`)도 나온다. 레인 처리기는 `Core::PacketDispatcher` 등록 그대로이고, 손 switch 를 쓰던 곳(BotServer `BotAgent::OnFrame`·`W2BHandler`, World 봇 링크 `OnRecvBotStream`)이 이것을 쓴다(2026-12-11 정리 3-6).
-  기존 헤더(`Ids.h`·`MailInfo.h`·`CurrencyInfo.h`·`ItemInfo.h`·`LevelInfo.h`·`Packet/ClientPackets.h`·`LoginPackets.h`·`WorldPackets.h`·`ZonePackets.h`·`ZoneLinkPackets.h`)는 Gen 을 include 하고 도우미(`FitSnapshotMails`·`FilterGhostSyncFor` 등)만 둔다.
+  사람 헤더(`Ids.h`·`ItemInfo.h`·`LevelInfo.h`·`ZonePackets.h`·`ZoneLinkPackets.h`)는 Gen 을 include 하고 값·도우미(`kStartLevel`·`FitSnapshotMails`·`FilterGhostSyncFor` 등)만 둔다.
   전송 계층 봉투(`RelayEnvelope.h`)는 "남은 전부" 꼬리 때문에 손 코드 그대로다.
   C# 은 client 에 보이는 패킷(`cs` 있는 것)만 `Packets` 안 `readonly partial record struct`(`IPacketData<T>`, `Write(ref PacketWriter)`·`Read(ref PacketReader)`·`ToBytes()`·`TryRead(span, out)`, Span·BinaryPrimitives)로 만든다.
   `PacketWriter`·`PacketReader`와 기존 호출 모양 도우미(`Packets.Move`·`TryReadMoves` 등)는 `Protocol.cs`(사람 코드)에 있다.

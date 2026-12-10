@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "Server/Common/Gen/Task.h"   // ETaskType, 태스크 타입(MailAddTask 등), TaskRecord(Gen/Info.h)
-#include "Server/Common/Src/ErrorCode.h"   // MakeTaskRecord 실패 코드(TaskWriteFailed)
+#include "Server/Common/Gen/Error.h"   // MakeTaskRecord 실패 코드(TaskWriteFailed)
 
 namespace Common
 {

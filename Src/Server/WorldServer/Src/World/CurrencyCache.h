@@ -2,10 +2,10 @@
 
 #include "Server/Core/Src/Db/DbCommand.h"
 
-#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Gen/Item.h"
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/TaskKind.h"
-#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
 // 판정하지 않는 거울(MailCache 와 같은 규약).
 class CurrencyCache final

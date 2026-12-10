@@ -2,7 +2,7 @@
 
 #include "Player/PlayerContext.h"
 
-#include "Server/Common/Src/Packet/ClientPackets.h"
+#include "Server/Common/Src/Packet/ZonePackets.h"
 
 // 표는 프로세스에 한 벌이다(사람·존마다 두면 접속 수만큼 복제된다). 등록은 Init 한 번뿐이고 그 뒤 읽기 전용이라
 // BASIC 레인의 여러 스레드가 동시에 Dispatch 해도 안전하다. 첫 호출 때 자동으로 채우지 않는다: 등록 시점이 코드에 보여야 추적된다.

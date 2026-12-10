@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Core/Src/Network/SessionId.h"
 
 // mail.max_count 만으로는 1MB 를 보장하지 못한다(한 통 최대 1180 바이트, 888통을 넘으면 넘친다). 넘긴 채 보내면 받는 쪽이

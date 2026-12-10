@@ -5,7 +5,7 @@
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/ItemInfo.h"
 #include "Server/Common/Src/TaskKind.h"
-#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
 // 판정하지 않는 거울(MailCache 와 같은 규약, 칸·묶음 상한은 존의 BagModel 이 봤다). PlayerInfo ③이라 잠금이 없다.
 class ItemCache final

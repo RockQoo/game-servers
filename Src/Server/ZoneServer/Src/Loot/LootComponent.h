@@ -2,7 +2,7 @@
 
 #include "Unit/UnitComponent.h"
 
-#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Gen/Item.h"
 #include "Server/Common/Src/ItemInfo.h"
 
 // 한 사람만 줍는다: 줍기(BASIC)와 시간 초과(TICK)가 동시에 올 수 있어 둘 다 이 칸의 쓰기 잠금 안에서 표시하고 먼저 표시한

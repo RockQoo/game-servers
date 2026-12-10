@@ -2,9 +2,8 @@
 
 #include "Server/Common/Src/PacketId.h"
 
-#include "Server/Common/Src/CurrencyInfo.h"
+#include "Server/Common/Gen/Info.h"
 #include "Server/Common/Src/Ids.h"
-#include "Server/Common/Src/MailInfo.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
 #include "Server/Core/Src/Packet/ByteReader.h"

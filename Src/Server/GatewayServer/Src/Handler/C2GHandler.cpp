@@ -6,7 +6,7 @@
 #include "Server/Core/Src/Network/SessionManager.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/PacketId.h"
-#include "Server/Common/Src/Packet/LoginPackets.h"
+#include "Server/Common/Gen/GatewayWorld.h"
 #include "Server/Common/Src/Packet/Wire.h"
 
 C2GHandler::C2GHandler(Core::SessionManager& sessionManager, Core::SessionHolder& worldLink,

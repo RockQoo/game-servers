@@ -11,12 +11,12 @@
 #include "Processor/LoginProcessor.h"
 #include "World/EnterZoneFrame.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
-#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Gen/Item.h"
 #include "Server/Common/Src/TaskKind.h"
 
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Common/Src/Packet/Wire.h"
-#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
 #include "Server/Core/Src/Packet/PacketHeader.h"
 

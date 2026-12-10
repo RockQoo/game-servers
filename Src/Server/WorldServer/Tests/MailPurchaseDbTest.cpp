@@ -3,7 +3,7 @@
 #include "World/CurrencyCache.h"
 #include "World/MailCache.h"
 
-#include "Server/Common/Src/CurrencyType.h"
+#include "Server/Common/Gen/Item.h"
 #include "Server/Common/Src/TaskKind.h"
 #include "Server/Core/Src/Db/DbConnection.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"

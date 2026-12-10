@@ -5,7 +5,7 @@
 #include "Server/Common/Src/Ids.h"
 #include "Server/Common/Src/LevelInfo.h"
 #include "Server/Common/Src/TaskKind.h"
-#include "Server/Common/Src/Packet/WorldPackets.h"
+#include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 
 // 판정하지 않는 거울(MailCache 와 같은 규약, World 는 levels.csv 를 읽지 않는다). 자세히: Docs/levels.html
 class LevelCache final

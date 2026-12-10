@@ -4,10 +4,10 @@
 #include "Server/Core/Src/Base/RUID.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Pipeline/Types.h"
-#include "Server/Common/Src/CurrencyType.h"
-#include "Server/Common/Src/ErrorCode.h"
+#include "Server/Common/Gen/Item.h"
+#include "Server/Common/Gen/Error.h"
 #include "Server/Common/Src/Ids.h"
-#include "Server/Common/Src/MailInfo.h"
+#include "Server/Common/Gen/Info.h"
 #include "Server/Common/Src/PacketId.h"
 #include "Server/Common/Src/Packet/RecvStream.h"
 

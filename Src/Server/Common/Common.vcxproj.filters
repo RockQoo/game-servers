@@ -10,13 +10,9 @@
     <ClInclude Include="Src\CharacterClass.h" />
     <ClInclude Include="Src\ClassSkillList.h" />
     <ClInclude Include="Src\Combat.h" />
-    <ClInclude Include="Src\CurrencyInfo.h" />
     <ClInclude Include="Src\ItemInfo.h" />
     <ClInclude Include="Src\LevelInfo.h" />
-    <ClInclude Include="Src\MailInfo.h" />
-    <ClInclude Include="Src\CurrencyType.h" />
     <ClInclude Include="Src\LogCategory.h" />
-    <ClInclude Include="Src\ErrorCode.h" />
     <ClInclude Include="Src\Ids.h" />
     <ClInclude Include="Src\NodeId.h" />
     <ClInclude Include="Src\ServerConfig.h" />
@@ -31,19 +27,10 @@
     <ClInclude Include="Src\Packet\RecvStream.h">
       <Filter>Packet</Filter>
     </ClInclude>
-    <ClInclude Include="Src\Packet\LoginPackets.h">
-      <Filter>Packet</Filter>
-    </ClInclude>
     <ClInclude Include="Src\Packet\ZoneLinkPackets.h">
       <Filter>Packet</Filter>
     </ClInclude>
     <ClInclude Include="Src\Packet\ZonePackets.h">
-      <Filter>Packet</Filter>
-    </ClInclude>
-    <ClInclude Include="Src\Packet\ClientPackets.h">
-      <Filter>Packet</Filter>
-    </ClInclude>
-    <ClInclude Include="Src\Packet\WorldPackets.h">
       <Filter>Packet</Filter>
     </ClInclude>
   </ItemGroup>

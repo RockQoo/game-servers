@@ -1,13 +1,11 @@
 #include <gtest/gtest.h>
 
 #include "Server/Common/Src/ContentLimit.h"
-#include "Server/Common/Src/CurrencyInfo.h"
-#include "Server/Common/Src/MailInfo.h"
-#include "Server/Common/Src/Packet/ClientPackets.h"
-#include "Server/Common/Src/Packet/LoginPackets.h"
+#include "Server/Common/Gen/Info.h"
+#include "Server/Common/Gen/ClientWorld.h"
+#include "Server/Common/Gen/GatewayWorld.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 #include "Server/Common/Src/Packet/Wire.h"
-#include "Server/Common/Src/Packet/WorldPackets.h"
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 #include "Server/Common/Src/TaskKind.h"
