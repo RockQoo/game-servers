@@ -1,0 +1,26 @@
+# C# 문법 규칙(CLAUDE.md "문법은 최대한 타이트하게", 2026-12-10). C++ 은 .clang-tidy.
+# 심각도는 suggestion 이다: 편집기에는 점선으로 보이고, 빌드는 IDE 규칙을 돌리지 않아(EnforceCodeStyleInBuild 꺼짐) 경고 0 이 그대로다.
+# 검사는 Scripts/check-style.ps1(dotnet format style --severity info)이 한다.
+root = true
+
+[*.cs]
+# 지역 변수는 var(타입이 드러나는 곳, 기본 타입, 그 밖 추론되는 곳 모두). 반대 규칙 IDE0008(명시 타입)은 끈다.
+csharp_style_var_for_built_in_types = true
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = true
+dotnet_diagnostic.IDE0007.severity = suggestion
+dotnet_diagnostic.IDE0008.severity = none
+
+# 생성자 뒤에 바뀌지 않는 필드는 readonly. 값을 바꾸는 struct 필드에 멤버를 부르면 Roslyn 이 쓰기로 보고 readonly 를 권하지 않는다(방어적 복사 함정).
+dotnet_style_readonly_field = true
+dotnet_diagnostic.IDE0044.severity = suggestion
+
+# 상태를 바꾸지 않는 struct 는 readonly struct(IDE0250), 멤버는 readonly(IDE0251).
+csharp_style_prefer_readonly_struct = true
+csharp_style_prefer_readonly_struct_member = true
+dotnet_diagnostic.IDE0250.severity = suggestion
+dotnet_diagnostic.IDE0251.severity = suggestion
+
+# 생성 코드(Tools/CodeGen 출력, 손으로 고치지 않는다)는 분석에서 뺀다. 생성기 출력 모양은 생성기에서 고친다.
+[{Src/Client/Scripts/Net/Gen/**.cs,Tools/ClientTests/Gen/**.cs}]
+generated_code = true

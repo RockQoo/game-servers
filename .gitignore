@@ -457,3 +457,6 @@ FodyWeavers.xsd
 
 # 부하 측정 결과(Scripts/perf.ps1, 로컬 전용)
 /.perf/
+
+# 문법 검사 결과(Scripts/check-style.ps1, 로컬 전용)
+/.style/

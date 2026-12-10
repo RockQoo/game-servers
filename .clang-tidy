@@ -1,0 +1,35 @@
+# CLAUDE.md "문법은 최대한 타이트하게"(2026-12-10) 규칙을 사람이 기억하지 않아도 찾게 하는 검사.
+# 실행: Scripts/check-style.ps1 (VS 에 들어 있는 clang-tidy, 평소 빌드에는 붙지 않는다).
+# 규칙 -> 검사:
+#   const 멤버 함수            readability-make-member-function-const
+#   auto / const auto          modernize-use-auto(new·캐스트·반복자처럼 오른쪽에서 타입이 드러나는 곳)
+#   바꾸지 않는 지역 변수 const misc-const-correctness(값 매개변수는 clang-tidy 22 에 검사가 없어 못 본다)
+#   [[nodiscard]]              modernize-use-nodiscard(const 멤버 함수만 본다, EErrorCode 를 돌려주는 자유 함수는 못 본다)
+#   explicit 생성자            google-explicit-constructor
+#   override / final           modernize-use-override
+# clang-diagnostic-* 는 끈다: 컴파일 경고는 MSVC /W4 빌드가 본다. 파싱 오류(clang-diagnostic-error)는 꺼지지 않아 스크립트가 따로 센다.
+Checks: >
+  -*,
+  -clang-diagnostic-*,
+  readability-make-member-function-const,
+  modernize-use-auto,
+  misc-const-correctness,
+  modernize-use-nodiscard,
+  google-explicit-constructor,
+  modernize-use-override
+WarningsAsErrors: ''
+# 사람 코드 헤더만(Src/Server 아래). 생성 코드(Gen/)와 vcpkg·MSVC·SDK 헤더는 뺀다.
+HeaderFilterRegex: '.*[\\/]Src[\\/]Server[\\/].*'
+ExcludeHeaderFilterRegex: '.*[\\/]Gen[\\/].*'
+SystemHeaders: false
+CheckOptions:
+  # 포인터가 가리키는 대상의 const(Foo* -> const Foo*)는 규칙("바꾸지 않는 지역 변수")이 아니다. 켜면 IOCP·OVERLAPPED 처럼
+  # Windows API 에 넘기는 포인터마다 걸려 시끄럽다.
+  misc-const-correctness.WarnPointersAsPointers: 'false'
+  # 포인터 변수 자체의 const(T* const p)도 쓰지 않는 모양이라 끈다(기본값 그대로).
+  misc-const-correctness.WarnPointersAsValues: 'false'
+  # 지역 값 변수와 참조 변수(auto& -> const auto&)는 규칙 그대로 본다(기본값).
+  misc-const-correctness.AnalyzeValues: 'true'
+  misc-const-correctness.AnalyzeReferences: 'true'
+  # override final 을 같이 쓰면 final 만 남기라고 한다(final 이 override 를 뜻한다). 규칙의 "더 내려가지 않으면 final" 과 같다.
+  modernize-use-override.AllowOverrideAndFinal: 'false'

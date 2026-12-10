@@ -12,7 +12,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Src/Server/Sql/` | 게임 DB(`game_db`) 스키마와 SP |
 | `Src/Server/Config/` | 서버 설정(빌드 후 실행 파일 옆 `config/`로 복사) |
 | `Shared/Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`·`levels.csv`·`props.csv`·`items.csv`·`npcs.csv`·`npc_shop_items.csv`). `spawns.csv`·`props.csv`·`npcs.csv`·`npc_shop_items.csv`는 `Tools/ZoneLayout/build-layout.mjs`가 만든다(손으로 고치지 않는다). 서버(빌드가 `.out/bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
-| `Scripts/` | 서버 6개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`, Zone 묶음은 `zone-servers.ps1`이 `zones.csv` `server` 열로 정함), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김, `demo-offline.ps1` = 오프라인 모드), 부하 측정 결과 모으기(`perf.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`) |
+| `Scripts/` | 서버 6개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`, Zone 묶음은 `zone-servers.ps1`이 `zones.csv` `server` 열로 정함), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김, `demo-offline.ps1` = 오프라인 모드), 부하 측정 결과 모으기(`perf.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`), 문법 검사(`check-style.ps1`) |
 | `Src/Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`PacketFrame.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Src/Client/Scripts/Net`, 소스 링크)의 핵심 테스트(생성 패킷 바이트와 CodeGen·GameData 스냅샷만, MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
@@ -37,6 +37,13 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - 쓰지 않는 것: 리뷰·날짜 경위("2차 리뷰 C1-02", "2026-12-08" → 커밋 메시지), 코드를 말로 다시 쓴 설명, 여러 곳에 되풀이한 설명(한 곳 + `// 자세히: Docs/<문서>.html`), 테스트가 지키는 동작의 긴 설명(`// 재현: <테스트 이름>` 한 줄).
   - 길이: 한 자리 1~2줄, 파일·클래스 맨 위 개요 5줄 이내. 더 길면 Docs 로 옮긴다.
   - 이 CLAUDE.md 와 README 는 규칙 문서라 예외(경위·날짜를 적어도 된다).
+- **문법은 최대한 타이트하게, 성능과 안전 쪽으로 보수적으로**(2026-12-10 사용자 결정). 새 코드도 고치는 코드도 지킨다.
+  - C++: 멤버를 바꾸지 않는 멤버 함수는 `const`. 오른쪽에서 타입이 드러나거나 추론되는 변수는 `auto`(바꾸지 않으면 `const auto`). 바꾸지 않는 지역 변수·값 매개변수는 `const`.
+    반환값을 버리면 안 되는 함수(`EErrorCode`, `std::expected`, 성공 여부 bool)는 `[[nodiscard]]`. 인자 하나로 부를 수 있는 생성자는 `explicit`. 재정의는 `override`(더 내려가지 않으면 `final`). `noexcept` 함수 안에서 할당하지 않는다(할당하면 `noexcept`를 뗀다).
+  - C#: 타입이 드러나거나 추론되는 지역 변수는 `var`. 생성자 뒤에 바뀌지 않는 필드는 `readonly`, 상태를 바꾸지 않는 struct 멤버는 `readonly`(전부 그렇다면 `readonly struct`).
+    함정: `readonly`가 아닌 struct 를 `readonly` 필드에 두면 멤버를 부를 때마다 방어적 복사가 생긴다 -- struct 를 먼저 `readonly`로 바꾸고, 바꿀 수 없으면(값을 바꾸는 버퍼 등) 필드를 `readonly`로 두지 않는다.
+  - 검사: `Scripts/check-style.ps1`(C++ = VS 의 clang-tidy + `.clang-tidy`, C# = `dotnet format style` + `.editorconfig`, 결과 `.style/`, 로컬 전용). 평소 빌드에는 붙지 않고 지금은 보고만 한다(위반을 다 고치면 `-Strict` 로 실패시킨다, QA 에는 아직 없음).
+    도구가 못 보는 것: 값 매개변수 `const`, `make_unique` 같은 함수 결과의 `auto`, const 멤버 함수가 아닌 함수의 `[[nodiscard]]`, `noexcept` 안 할당 -- 이것들은 사람이 본다.
 - **`Docs/` 문장은 풀어 쓴 평서문이다**(2026-12-08 사용자 결정). 예: "World 서버가 1초 동안 패킷 61,161개를 받아서, 하나하나 Gateway로 다시 보냈다".
   - "누가 무엇을 했다"로 쓴다. "A·B·C" 나열이나 "→" 화살표로 문장을 대신하지 않는다(그림 안 이름표는 괜찮다).
   - 숫자는 그대로 쓴다(6.1만 → 61,161, ×0.57 → "43% 줄었다"). 측정 조건은 본문 문장에서 빼서 따로 적는다.
