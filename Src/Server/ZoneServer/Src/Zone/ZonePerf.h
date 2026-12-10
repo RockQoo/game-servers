@@ -39,6 +39,15 @@ public:
         _ghosts.value.store(ghosts, std::memory_order_relaxed);
     }
 
+    // 앞 틱이 아직 큐에 있어 넣지 않은 박자 수(TimerProcessor 의 ZoneTickGate).
+    void AddTickMerged(const int64_t beats) noexcept
+    {
+        if (beats != 0 && IsEnabled())
+        {
+            _tickMerged.value.fetch_add(beats, std::memory_order_relaxed);
+        }
+    }
+
     void AddKill() noexcept
     {
         if (IsEnabled())
@@ -98,6 +107,7 @@ private:
     Counter _loots;
     Counter _ghosts;
     Counter _kills;
+    Counter _tickMerged;
     Counter _movedUnits;
     Counter _moveRecipients;
     Counter _movedPlayers;

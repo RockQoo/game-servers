@@ -25,6 +25,12 @@ void TickProcessor::RegistHandler()
 void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBody& body)
 {
     auto& perf = _zone->Perf();
+    if (body.gate != nullptr)
+    {
+        // 틱 앞에서 푼다: 이 틱이 도는 동안 온 박자가 다음 틱 하나를 넣게(밀려도 큐에는 하나뿐).
+        body.gate->queued.store(false, std::memory_order_release);
+        perf.AddTickMerged(body.gate->mergedBeats.exchange(0, std::memory_order_relaxed));
+    }
     const bool timed = perf.IsEnabled();
     const auto startedAt = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     if (timed && body.scheduledAt != std::chrono::steady_clock::time_point{})

@@ -7,6 +7,9 @@
 
 namespace
 {
+    // 크게 밀린 뒤 한 틱이 다 지면 몬스터가 한 걸음에 멀리 뛴다. 넘는 시간은 버린다(그만큼 세계가 느려진다).
+    constexpr std::chrono::duration<float> kMaxTickDelta{1.0f};
+
     [[nodiscard]] int64_t NowUt()
     {
         return std::chrono::duration_cast<std::chrono::seconds>(
@@ -20,6 +23,8 @@ TimerProcessor::TimerProcessor(std::vector<Common::ZoneId> zoneIds,
     : _zoneIds(std::move(zoneIds))
     , _tickInterval(tickInterval)
     , _fanoutFlushInterval(fanoutFlushInterval)
+    , _gates(_zoneIds.size())
+    , _lastPushedAt(_zoneIds.size())
 {
 }
 
@@ -42,7 +47,7 @@ void TimerProcessor::Start()
         return;
     }
 
-    _lastTickAt = std::chrono::steady_clock::now();
+    std::ranges::fill(_lastPushedAt, std::chrono::steady_clock::now());
 
     // 만기는 이 레인에 다시 넣는다: 그래야 레인 통계에 잡히고 다른 메시지와 같은 취급을 받는다.
     // 콜백이 잡은 timer 는 _tickTimer 가 살아 있는 동안만 쓴다(Stop 이 콜백을 기다린다).
@@ -89,16 +94,33 @@ void TimerProcessor::OnTimerTick(const Core::OwnerId& /*owner*/, const TimerTick
     ++_tickCount;
 
     const auto now = std::chrono::steady_clock::now();
-    const auto elapsed = std::chrono::duration_cast<std::chrono::duration<float>>(now - _lastTickAt);
-    _lastTickAt = now;
+    const auto nowUt = NowUt();
 
-    const ZoneTickBody body{elapsed.count(), NowUt(), timerBody.dueAt};
-
-    for (const auto zoneId : _zoneIds)
+    for (const auto [index, zoneId] : std::views::enumerate(_zoneIds))
     {
+        auto& gate = _gates[static_cast<size_t>(index)];
+        if (gate.queued.exchange(true, std::memory_order_acq_rel))
+        {
+            gate.mergedBeats.fetch_add(1, std::memory_order_relaxed);
+            continue;
+        }
+
+        auto& lastPushedAt = _lastPushedAt[static_cast<size_t>(index)];
+        const auto elapsed = std::min(std::chrono::duration_cast<std::chrono::duration<float>>(now - lastPushedAt), kMaxTickDelta);
+        lastPushedAt = now;
+
         const auto target = Ids().ZoneTarget(zoneId);
-        Core::PushMsg<Core::EProducerType::Tick>(
-            EZoneMsg::ZoneTick, target.tick, target.tickOwner, body);
+        try
+        {
+            Core::PushMsg<Core::EProducerType::Tick>(
+                EZoneMsg::ZoneTick, target.tick, target.tickOwner, ZoneTickBody{elapsed.count(), nowUt, timerBody.dueAt, &gate});
+        }
+        catch (...)
+        {
+            // 넣지 못했는데 표시가 남으면 그 존 틱이 다시는 안 들어간다.
+            gate.queued.store(false, std::memory_order_release);
+            throw;
+        }
     }
 }
 

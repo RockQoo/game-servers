@@ -86,12 +86,22 @@ struct TimerTickBody final
     std::chrono::steady_clock::time_point dueAt{};
 };
 
+// 존마다 하나(TimerProcessor 가 소유). 틱이 큐에 있는 동안 온 박자는 넣지 않고 세기만 한다: 틱이 박자보다 오래 걸려도
+// TICK 큐에 틱이 쌓이지 않게(쌓이면 밀린 틱을 다 돌 때까지 다른 존 메시지도 늦고 큐가 끝없이 자란다).
+struct ZoneTickGate final
+{
+    std::atomic<bool> queued{false};
+    std::atomic<int64_t> mergedBeats{0};
+};
+
 struct ZoneTickBody final
 {
     float deltaSeconds{};
     int64_t nowUt{};
     // 박자 시각(TimerTickBody::dueAt): 부하 지표 LagMs 에 스레드풀 콜백 지연 + TIMER·TICK 레인 대기가 다 들어가게. 비어 있으면 재지 않는다(테스트).
     std::chrono::steady_clock::time_point scheduledAt{};
+    // 없으면(테스트가 직접 넣은 틱) 합치지 않는다.
+    ZoneTickGate* gate{};
 };
 
 // 대상 목록은 보내는 쪽이 걸러낸 사본이다: BROADCAST 레인이 존의 컨테이너 잠금에 묶이지 않게.
