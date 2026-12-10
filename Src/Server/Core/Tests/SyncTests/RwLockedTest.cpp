@@ -310,4 +310,44 @@ namespace
             },
             "");
     }
+
+    void LockOnePastTheDepthLimit()
+    {
+        Core::RecursionGuard guard;
+        std::array<std::shared_mutex, Core::kMaxLockDepth> held;
+        for (auto& mutex : held)
+        {
+            (void)guard.LockShared(mutex);
+        }
+        std::shared_mutex extra;
+        (void)guard.LockShared(extra);
+    }
+
+    // 한도를 넘는 잠금은 잠그기 전에 멈춘다(잠근 뒤 던지면 그 mutex 가 잠긴 채 남는다).
+    TEST(RwLockedDeathTest, LockingPastTheDepthLimitAborts)
+    {
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+        EXPECT_DEATH(LockOnePastTheDepthLimit(), "");
+    }
+
+    // 잡은 순서와 다르게 풀어도 다음 잠금이 건너뛰지 않는다(optional 이나 힙에 둔 잠금을 다른 순서로 놓을 때).
+    TEST(RecursionGuardTest, OutOfOrderUnlockDoesNotSkipTheNextLock)
+    {
+        Core::RecursionGuard guard;
+        std::shared_mutex a;
+        std::shared_mutex b;
+        auto* const lockedA = guard.LockShared(a);
+        auto* const lockedB = guard.LockShared(b);
+        guard.UnlockShared(lockedA);
+        auto* const again = guard.LockShared(a);
+        const bool otherCanWrite = a.try_lock();
+        if (otherCanWrite)
+        {
+            a.unlock();
+        }
+        guard.UnlockShared(again);
+        guard.UnlockShared(lockedB);
+        EXPECT_NE(again, nullptr) << "풀린 a 를 '이미 쥔 것'으로 보고 잠그지 않았다";
+        EXPECT_FALSE(otherCanWrite) << "다시 잡았다는 a 를 다른 쪽이 독점으로 잡을 수 있다";
+    }
 }

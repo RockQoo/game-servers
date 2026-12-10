@@ -21,8 +21,9 @@ namespace Core
                 }
             }
 
+            AbortIfFull();
             mutex.lock_shared();
-            _stack.at(++_topIndex) = Entry{&mutex, false};
+            _stack[++_topIndex] = Entry{&mutex, false};
             return &mutex;
         }
 
@@ -45,8 +46,9 @@ namespace Core
                 std::abort();
             }
 
+            AbortIfFull();
             mutex.lock();
-            _stack.at(++_topIndex) = Entry{&mutex, true};
+            _stack[++_topIndex] = Entry{&mutex, true};
             return &mutex;
         }
 
@@ -57,7 +59,7 @@ namespace Core
                 return;
             }
             mutex->unlock_shared();
-            --_topIndex;
+            Pop(mutex);
         }
 
         void UnlockUnique(std::shared_mutex* mutex)
@@ -67,10 +69,37 @@ namespace Core
                 return;
             }
             mutex->unlock();
-            --_topIndex;
+            Pop(mutex);
         }
 
     private:
+        // 잠그기 전에 본다: 잠근 뒤 넘치면 던지는 사이 그 mutex 가 잠긴 채 남는다. 한도를 넘는 중첩은 설계 위반이라 멈춘다.
+        void AbortIfFull() const
+        {
+            if (_topIndex + 1 >= kMaxLockDepth)
+            {
+                LOG.Error(ELogCategory::General, "RwLocked 중첩이 한도(kMaxLockDepth)를 넘음");
+                std::abort();
+            }
+        }
+
+        // 잡은 순서와 다르게 풀 수 있다(optional·힙에 둔 잠금). 맨 위만 내리면 풀린 칸이 남아 다음 잠금이 "이미 쥠"으로 건너뛴다.
+        void Pop(const std::shared_mutex* const mutex)
+        {
+            for (int32_t i = _topIndex; i >= 0; --i)
+            {
+                if (_stack[i].mutex != mutex)
+                {
+                    continue;
+                }
+                std::shift_left(_stack.begin() + i, _stack.begin() + _topIndex + 1, 1);
+                _stack[_topIndex--] = Entry{};
+                return;
+            }
+            LOG.Error(ELogCategory::General, "RwLocked 가 쥐지 않은 잠금을 풀려 함");
+            std::abort();
+        }
+
         struct Entry
         {
             std::shared_mutex* mutex{};
