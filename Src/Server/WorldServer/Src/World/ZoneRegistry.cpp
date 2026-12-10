@@ -3,8 +3,9 @@
 
 #include "Server/Core/Src/Network/Session.h"
 
-std::expected<void, std::string_view> ZoneRegistry::Add(const ZoneKey key, const Core::Session::SPtr& zoneSession,
-                                                       const float xMin, const float xMax, const float yMin, const float yMax)
+std::expected<ZoneRegistry::EAddResult, std::string_view> ZoneRegistry::Add(
+    const ZoneKey key, const Core::Session::SPtr& zoneSession,
+    const float xMin, const float xMax, const float yMin, const float yMax)
 {
     // NaN 은 비교가 모두 거짓이라 min < max 만으로도 걸리지만, 무한대까지 막으려고 유한한지 따로 본다.
     const bool finite = std::isfinite(xMin) && std::isfinite(xMax) && std::isfinite(yMin) && std::isfinite(yMax);
@@ -12,22 +13,48 @@ std::expected<void, std::string_view> ZoneRegistry::Add(const ZoneKey key, const
     {
         return std::unexpected(std::string_view{"사각형이 유한하지 않거나 min < max 가 아니다"});
     }
+
     if (const auto found = _zones.find(key); found != _zones.end() && found->second.zoneSession != zoneSession)
     {
-        return std::unexpected(std::string_view{"같은 존·채널을 다른 연결이 이미 등록했다"});
+        if (const auto waiting = _waiting.find(key);
+            waiting != _waiting.end() && waiting->second.zoneSession != zoneSession)
+        {
+            return std::unexpected(std::string_view{"같은 존·채널을 다른 연결이 이미 등록했고 대기 자리도 찼다"});
+        }
+        _waiting[key] = ZoneInfo{zoneSession, xMin, xMax, yMin, yMax, nullptr};
+        return EAddResult::Waiting;
     }
 
     // 다시 등록하면(존 재시작) 인원을 0부터 센다: 이전 프로세스의 사람들은 연결이 끊길 때 퇴장 처리됐다.
     _zones[key] = ZoneInfo{zoneSession, xMin, xMax, yMin, yMax, std::make_shared<std::atomic<int32_t>>(0)};
-    return {};
+    return EAddResult::Registered;
 }
 
-void ZoneRegistry::RemoveBySession(const Core::SessionId sessionId)
+std::vector<ZoneKey> ZoneRegistry::RemoveBySession(const Core::SessionId sessionId)
 {
-    std::erase_if(_zones, [sessionId](const auto& entry)
+    const auto ownedBySession = [sessionId](const auto& entry)
     {
         return entry.second.zoneSession && entry.second.zoneSession->Id() == sessionId;
-    });
+    };
+
+    const auto removed = _zones | std::views::filter(ownedBySession) | std::views::keys | std::ranges::to<std::vector>();
+    std::erase_if(_zones, ownedBySession);
+    std::erase_if(_waiting, ownedBySession);
+
+    std::vector<ZoneKey> promoted;
+    for (const auto key : removed)
+    {
+        const auto waiting = _waiting.find(key);
+        if (waiting == _waiting.end())
+        {
+            continue;
+        }
+        waiting->second.population = std::make_shared<std::atomic<int32_t>>(0);
+        _zones.emplace(key, std::move(waiting->second));
+        _waiting.erase(waiting);
+        promoted.push_back(key);
+    }
+    return promoted;
 }
 
 std::optional<ZoneInfo> ZoneRegistry::Find(const ZoneKey key) const

@@ -246,16 +246,22 @@ void BasicProcessor::DispatchFromZone(const PacketId packetId, const Core::Sessi
 
 void BasicProcessor::RemoveZoneLink(const Core::SessionId zoneSessionId)
 {
-    _zoneRegistry.WLock()->RemoveBySession(zoneSessionId);
+    const auto promoted = _zoneRegistry.WLock()->RemoveBySession(zoneSessionId);
     LOG.Info(ELogCategory::Zone, "Zone 연결 종료").KV("SessionId", zoneSessionId);
+    for (const auto& key : promoted)
+    {
+        LOG.Info(ELogCategory::Zone, "대기하던 존 등록을 올림").KV("ZoneId", key.zoneId).KV("Channel", key.channel);
+    }
 
     // 존이 사라진 퇴장 대기자는 퇴장 완료를 대신 만든다(아니면 캐시가 영영 남는다). 바로 지우지 않고 그 사람 레인에 넣는다:
     // 이 링크로 먼저 받아 줄 선 UnitOfWork 가 먼저 반영돼야 한다.
+    // 대기에서 올라온 키는 등록이 있어도 새 프로세스라 옛 존의 퇴장 완료가 오지 않는다.
     // Snapshot 을 지역 변수로 먼저 받는다: 범위 for 의 초기식에 두면 읽기 잠금이 반복 내내 살 수 있다.
     const auto players = _playerManager->Snapshot();
     for (const auto& player : players)
     {
-        if (!player->IsLeaving() || _zoneRegistry->Find(player->GetZoneKey()))
+        if (!player->IsLeaving()
+            || (!std::ranges::contains(promoted, player->GetZoneKey()) && _zoneRegistry->Find(player->GetZoneKey())))
         {
             continue;
         }
@@ -374,14 +380,14 @@ void BasicProcessor::HandleLeaveZoneDone(const ZoneStreamContext& context, const
     const auto clientSessionId = context.clientSessionId;
     const auto player = _playerManager->Get(clientSessionId);
 
-    // 핸드오프로 떠난 존도 퇴장 완료를 보내므로 지금 존·채널의 응답만 받는다. 그 존이 이미 끊겼으면
-    // (RemoveZoneLink 가 대신 만든 응답) 연결을 비교할 수 없어 zoneId 만 본다.
+    // 핸드오프로 떠난 존도 퇴장 완료를 보내므로 지금 존·채널의 응답만 받는다. RemoveZoneLink 가 대신 만든 응답(연결 없음)은
+    // zoneId 만 본다: 그 사이 같은 키에 새 프로세스가 등록돼 있어도 옛 존의 퇴장 완료는 다시 오지 않는다.
     if (!player || !player->IsLeaving() || player->GetPlayerId() != context.playerId ||
         player->GetZoneId() != packet.zoneId)
     {
         return;
     }
-    if (_zoneRegistry->Find(player->GetZoneKey()) && !IsFromCurrentZone(*player, context.zoneSession))
+    if (context.zoneSession && _zoneRegistry->Find(player->GetZoneKey()) && !IsFromCurrentZone(*player, context.zoneSession))
     {
         return;
     }
@@ -481,13 +487,21 @@ void BasicProcessor::HandleZoneRegister(const Core::Session::SPtr& zoneSession,
                                                   registerPacket.yMin, registerPacket.yMax);
     if (!added)
     {
-        // 그 연결을 닫는다: 같은 프로세스의 다른 존 등록도 RemoveBySession 이 같이 지워 반쯤 등록된 프로세스가 남지 않는다.
+        // 닫는다: Zone 은 등록을 다시 보내지 않아 열어 둬도 쓸 데가 없다. 이 연결이 쥔 다른 등록·대기는 끊김 처리(RemoveBySession)가 지운다.
         LOG.Error(ELogCategory::Zone, "존 등록 거절, 그 연결을 닫는다")
             .KV("ZoneId", registerPacket.zoneId).KV("Channel", registerPacket.channel).KV("Reason", added.error())
             .KV("SessionId", zoneSession->Id()).KV("Remote", zoneSession->RemoteAddress())
             .KV("XMin", registerPacket.xMin).KV("XMax", registerPacket.xMax)
             .KV("YMin", registerPacket.yMin).KV("YMax", registerPacket.yMax);
         zoneSession->Close();
+        return;
+    }
+    if (*added == ZoneRegistry::EAddResult::Waiting)
+    {
+        // 열어 둔다: 앞 연결의 끊김이 아직 처리되지 않았을 수 있다. 앞 연결이 빠지면 RemoveZoneLink 가 올린다.
+        LOG.Warning(ELogCategory::Zone, "같은 존·채널을 다른 연결이 쥐고 있어 대기에 둔다")
+            .KV("ZoneId", registerPacket.zoneId).KV("Channel", registerPacket.channel)
+            .KV("SessionId", zoneSession->Id()).KV("Remote", zoneSession->RemoteAddress());
         return;
     }
 
