@@ -42,7 +42,7 @@ public partial class WorldScreen
         {
             var shop = npc.Role == NpcRole.Shop;
             var view = new CharacterView(main_.Models.Create(npc.Model, CharacterHeight), CharacterHeight,
-                shop ? $"{npc.Name}\n[상점] 클릭" : npc.Name, shop ? UiKit.Good : UiKit.Muted, mine: false);
+                shop ? $"{npc.Name}\n[상점] 클릭·F" : npc.Name, shop ? UiKit.Good : UiKit.Muted, mine: false);
             actors_.AddChild(view);
             view.HideHpBar();
             var (x, y) = Shop.PositionOf(npc);
@@ -96,6 +96,35 @@ public partial class WorldScreen
 
         WalkToShop(npc);
         return true;
+    }
+
+    /// <summary>F 키: 열려 있으면 닫고, 아니면 상점 거리 안의 가장 가까운 상점 주인 창을 연다.</summary>
+    private void InteractShop()
+    {
+        if (!entered_)
+        {
+            return;
+        }
+
+        if (shopNpc_ is not null)
+        {
+            CloseShop();
+            return;
+        }
+
+        var near = npcs_.Where(npc => npc.Row.Role == NpcRole.Shop && Shop.InRange(npc.Row, x_, y_))
+            .OrderBy(npc => ((npc.X - x_) * (npc.X - x_)) + ((npc.Y - y_) * (npc.Y - y_)))
+            .Select(npc => (NpcRow?)npc.Row)
+            .FirstOrDefault();
+        if (near is { } npc)
+        {
+            shopTarget_ = null;
+            OpenShop(npc);
+        }
+        else
+        {
+            hud_.AddSystemLine("가까이에 상점 주인이 없습니다.");
+        }
     }
 
     private void WalkToShop(NpcRow npc)

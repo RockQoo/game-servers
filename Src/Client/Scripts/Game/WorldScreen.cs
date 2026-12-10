@@ -97,6 +97,8 @@ public partial class WorldScreen : Node, IPacketScreen
     private const float MaxZoom = 4f;
     private float playZoom_ = 0.9f;
     private float aoiZoom_ = 2.2f;
+    private const float CameraTurnPerPixel = 0.008f;
+    private float cameraYaw_;   // 우클릭 끌기로 도는 세로축 각(라디안), 0 = 북쪽을 보는 처음 방향
     private bool tour_;
     private bool gotoReached_;
     private int tourIndex_;
@@ -1329,6 +1331,12 @@ public partial class WorldScreen : Node, IPacketScreen
             }
         }
 
+        // 누름 상태는 이벤트의 버튼 마스크로 본다: 놓기가 UI 에 먹혀도 회전이 붙어 남지 않게.
+        if (@event is InputEventMouseMotion drag && (drag.ButtonMask & MouseButtonMask.Right) != 0)
+        {
+            cameraYaw_ = Mathf.Wrap(cameraYaw_ - (drag.Relative.X * CameraTurnPerPixel), -Mathf.Pi, Mathf.Pi);
+        }
+
         if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click && !TryClickNpc(click.Position))
         {
             SelectBotAt(click.Position);
@@ -1407,6 +1415,9 @@ public partial class WorldScreen : Node, IPacketScreen
                 hud_.AddSystemLine(botPanelOn_
                     ? "봇 패널을 켰습니다. 고른 봇(클릭), 없으면 가장 가까운 봇의 행동 트리 가지를 보여 줍니다."
                     : "봇 패널을 껐습니다.");
+                break;
+            case Key.F:
+                InteractShop();
                 break;
             case Key.P:
                 pvp_ = !pvp_;
@@ -1488,6 +1499,7 @@ public partial class WorldScreen : Node, IPacketScreen
             if (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right)) direction.X += 1;
             if (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up)) direction.Y += 1;
             if (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down)) direction.Y -= 1;
+            direction = ScreenToGround(direction);
         }
 
         if (direction == Vector2.Zero)
@@ -1520,10 +1532,18 @@ public partial class WorldScreen : Node, IPacketScreen
         }
     }
 
+    /// <summary>화면 기준 입력(x 오른쪽, y 위쪽)을 카메라가 돈 만큼 돌려 월드 좌표 방향으로.</summary>
+    private Vector2 ScreenToGround(Vector2 input)
+    {
+        // 월드 (x, y) 는 3D (x, 0, -y) 라 3D 세로축 회전 θ 가 월드 평면에서는 같은 θ 반시계 회전이다.
+        var (sin, cos) = Mathf.SinCos(cameraYaw_);
+        return new Vector2((input.X * cos) - (input.Y * sin), (input.X * sin) + (input.Y * cos));
+    }
+
     private void UpdateCamera(float dt)
     {
         var focus = mine_?.Position ?? ToWorld(ZoneLayout.WorldMaxX / 2, ZoneLayout.WorldMaxY / 2);
-        var wanted = focus + (new Vector3(0, 13f, 12f) * Zoom);
+        var wanted = focus + (new Vector3(0, 13f, 12f) * Zoom).Rotated(Vector3.Up, cameraYaw_);
         // 목표가 아니라 따라가는 중인 실제 거리로 정해 줌을 바꿀 때 같이 자연스럽게 변한다.
         var markerScale = Mathf.Clamp(camera_.Position.DistanceTo(focus) / 16f, 1f, 2.5f);
         mine_?.SetMarkerScale(markerScale);

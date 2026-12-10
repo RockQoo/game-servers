@@ -263,8 +263,8 @@ public partial class Hud : CanvasLayer
     {
         var panel = UiKit.Panel(root, Control.LayoutPreset.BottomRight, new Vector2(-16, -16), Vector2.Zero);
         var box = UiKit.VBox(panel, 2);
-        UiKit.Label(box, "WASD 이동  ·  1~4 기술  ·  5 HP 물약  ·  6 MP 물약  ·  P PvP  ·  Enter 채팅  ·  I 가방  ·  M 우편  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자  ·  F4 전투 표시", 13, UiKit.Muted);
-        UiKit.Label(box, "F5 오프라인 경로에 지금 위치 추가(Shift+F5 지우기)  ·  F6 오프라인 시작(봇에게 맡기고 나가기)  ·  F7 봇 패널  ·  클릭 봇 고르기·상점 열기", 13, UiKit.Muted);
+        UiKit.Label(box, "WASD 이동  ·  우클릭 끌기 화면 회전  ·  1~4 기술  ·  5 HP 물약  ·  6 MP 물약  ·  P PvP  ·  Enter 채팅  ·  I 가방  ·  M 우편  ·  휠 확대/축소  ·  F2 자동 순회  ·  F3 시야 격자  ·  F4 전투 표시", 13, UiKit.Muted);
+        UiKit.Label(box, "F5 오프라인 경로에 지금 위치 추가(Shift+F5 지우기)  ·  F6 오프라인 시작(봇에게 맡기고 나가기)  ·  F7 봇 패널  ·  클릭 봇 고르기·상점 열기  ·  F 상점 열기·닫기", 13, UiKit.Muted);
     }
 
     // 봇 행동 트리의 맨 위 가지를 우선순위 순서로 세로로 늘어놓고 지금 가지에 불을 켠다. 서버는 상태 하나만 보낸다(BotDisplay).

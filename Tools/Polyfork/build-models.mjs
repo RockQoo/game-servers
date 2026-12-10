@@ -234,9 +234,45 @@ function boneNodes(json) {
   return bones;
 }
 
+// glTF 는 matrix 로 적은 노드를 애니메이션할 수 없다: 그 뼈에 translation 채널을 걸면 쉬는 위치를 잃는다
+// (Hips 높이가 0 이 되어 허리까지 땅에 묻혔다). matrix 를 translation·rotation·scale 로 풀어 둔다.
+function matrixToTrs(m) {
+  const column = (i) => [m[i], m[i + 1], m[i + 2]];
+  const length = (v) => Math.hypot(v[0], v[1], v[2]);
+  const scale = [length(column(0)), length(column(4)), length(column(8))];
+  const [x, y, z] = [0, 4, 8].map((i, k) => column(i).map((value) => value / scale[k]));
+  // 열 벡터 x·y·z 로 된 회전 행렬 -> 쿼터니언
+  const trace = x[0] + y[1] + z[2];
+  let q;
+  if (trace > 0) {
+    const s = Math.sqrt(trace + 1) * 2;
+    q = [(y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s, s / 4];
+  } else if (x[0] > y[1] && x[0] > z[2]) {
+    const s = Math.sqrt(1 + x[0] - y[1] - z[2]) * 2;
+    q = [s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s, (y[2] - z[1]) / s];
+  } else if (y[1] > z[2]) {
+    const s = Math.sqrt(1 + y[1] - x[0] - z[2]) * 2;
+    q = [(y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s, (z[0] - x[2]) / s];
+  } else {
+    const s = Math.sqrt(1 + z[2] - x[0] - y[1]) * 2;
+    q = [(z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4, (x[1] - y[0]) / s];
+  }
+  return { translation: [m[12], m[13], m[14]], rotation: q, scale };
+}
+
+function expandMatrices(json) {
+  for (const node of json.nodes ?? []) {
+    if (node.matrix) {
+      Object.assign(node, matrixToTrs(node.matrix));
+      delete node.matrix;
+    }
+  }
+}
+
 async function buildModel(model, clipCache) {
   const glb = readGlb(new Uint8Array(await (await fetchOk(`${cdn}${model.id}.glb`)).arrayBuffer()));
   const { json } = glb;
+  expandMatrices(json);
   const bones = boneNodes(json);
   const hips = bones.Hips;
   const rest = json.nodes[hips].translation ?? [0, 0, 0];
