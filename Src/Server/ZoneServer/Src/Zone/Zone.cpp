@@ -445,8 +445,9 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     std::vector<Common::GhostEvent> ghostEvents;
 
     // 격자 칸이 지금 위치와 다를 수 있는데 이동 표시가 없는 유닛(Replace 로 끼운 것): 아래 위치 갱신이 표시와 상관없이 한 번 맞춘다.
-    // 재현: GhostTest SwappedInPlayerTakesItsOwnCellOnTheSameTick
-    std::vector<Unit::SPtr> realign;
+    // 재현: GhostTest SwappedInPlayerTakesItsOwnCellOnTheSameTick, PlayerLeavingRightAfterAMoveBecomesAGhostAtTheMovedCell
+    std::vector<Unit::SPtr> realignEntered;
+    std::vector<GhostUnit::SPtr> realignGhosts;
 
     {
         // 격자 쓰기 잠금을 변수로 쥔다(두 객체): 격자 변경과 고스트 표를 한 묶음으로 맞춰, 격자를 읽는 레인이
@@ -465,7 +466,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             {
                 auto ghost = std::make_shared<GhostUnit>(unit->Describe());
                 aoi->Replace(ghost);
-                realign.push_back(ghost);
+                realignGhosts.push_back(ghost);
                 _ghosts[unit->GetUnitId()] = GhostEntry{std::move(ghost), Common::ZoneId{}, kGhostLingerTicks, false};
                 continue;
             }
@@ -481,7 +482,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 _ghosts.erase(ghost);
                 aoi->Replace(unit);
                 records.emplace_back(SwapRecord{unit, aoi->Visible(unit->GetUnitId())});
-                realign.push_back(unit);
+                realignEntered.push_back(unit);
                 continue;
             }
             enterGrid(aoi, unit, unit->GetPosition());
@@ -619,14 +620,16 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         };
 
         _unitContainer.ForEachReadied(updatePosition);
-        for (const auto& [unitId, entry] : _ghosts)
-        {
-            updatePosition(*entry.unit);
-        }
+        // 고스트 이동보다 먼저 맞춘다: 들어온 사람이 받는 고스트 이동은 새 칸 기준이어야 방금 사라진 고스트의 이동을 받지 않는다.
         // 위에서 이미 맞췄으면 칸 변화가 없어 아무것도 더하지 않는다.
-        for (const auto& unit : realign)
+        for (const auto& unit : realignEntered)
         {
             updatePosition(*unit, true);
+        }
+        // 떠나며 만든 고스트는 표에 남은 그 객체일 때만 맞춘다: 같은 틱에 빠졌거나 같은 id 가 다시 끼워졌으면 격자의 그 id 는 다른 객체다.
+        for (const auto& [unitId, entry] : _ghosts)
+        {
+            updatePosition(*entry.unit, std::ranges::contains(realignGhosts, entry.unit));
         }
     }
 
