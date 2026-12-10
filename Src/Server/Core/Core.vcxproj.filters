@@ -280,6 +280,9 @@
     <ClInclude Include="Src\Base\ServerMain.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Base\EnumNames.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Metrics\LatencyHistogram.h">
       <Filter>Metrics</Filter>
     </ClInclude>

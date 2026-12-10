@@ -1,18 +1,13 @@
 #include "pch.h"
 #include "App/GatewayConfig.h"
 
-#include "Server/Core/Src/Base/ConfigFile.h"
 #include "Server/Core/Src/Metrics/PerfReporter.h"
-#include "Server/Common/Src/ContentLimit.h"
+#include "Server/Common/Src/ServerConfig.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 
 GatewayConfig LoadConfig(const std::string& path)
 {
-    const auto file = Core::ConfigFile::Load(path);
-    if (!file.IsLoaded())
-    {
-        LOG.Warning(ELogCategory::General, "설정 파일이 없어 기본값으로 뜬다").KV("Path", path);
-    }
+    const auto file = Common::LoadConfigFile(path);
 
     GatewayConfig config{};
     config.clientPort = file.GetPort("client_port", config.clientPort);
@@ -20,12 +15,10 @@ GatewayConfig LoadConfig(const std::string& path)
     config.worldPort = file.GetPort("world_port", config.worldPort);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
 
-    // 최소는 Common 상수다: CodeGen·콘텐츠가 컴파일 시간에 그 상수로 예산을 계산하므로 설정이 더 작으면
-    // 검사를 통과한 패킷이 받는 쪽에서 끊긴다. 그래서 설정은 올릴 수만 있다.
-    config.maxClientBodyBytes = static_cast<uint32_t>(file.GetInt64("packet.max_client_body_bytes", config.maxClientBodyBytes,
-        static_cast<int64_t>(Common::kMaxClientSendBodyBytes), Common::kMaxConfigBodyBytes));
-    config.maxBodyBytes = static_cast<uint32_t>(file.GetInt64("packet.max_body_bytes", config.maxBodyBytes,
-        static_cast<int64_t>(Common::kMaxFrameBodyBytes), Common::kMaxConfigBodyBytes));
+    config.maxClientBodyBytes = Common::ReadMaxBodyBytes(file, "packet.max_client_body_bytes", config.maxClientBodyBytes,
+                                                         static_cast<int64_t>(Common::kMaxClientSendBodyBytes));
+    config.maxBodyBytes = Common::ReadMaxBodyBytes(file, "packet.max_body_bytes", config.maxBodyBytes,
+                                                   static_cast<int64_t>(Common::kMaxFrameBodyBytes));
     // 클라이언트 본문은 G2W 릴레이 봉투(10), 다시 W2Z 사람 단위 봉투(18)에 싸여 간다. 어느 홉에서라도 봉투까지 안 들어가면
     // 받아 놓고 버리게 되므로(클라이언트는 응답 없이 기다린다) 가장 큰 봉투로 기동 때 멈춘다.
     // 전제: 짝 서버끼리 max_body_bytes 가 같다(Gateway 는 World·Zone 설정을 못 본다, gateway.cfg 주석).

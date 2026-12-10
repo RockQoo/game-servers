@@ -3,7 +3,8 @@
 
 #include "Server/Common/Gen/ClientWorld.h"
 #include "Server/Common/Gen/Limit.h"
-#include "Server/Core/Src/Base/ConfigFile.h"
+#include "Server/Common/Src/ServerConfig.h"
+#include "Server/Core/Src/Base/EnumNames.h"
 
 namespace
 {
@@ -11,19 +12,17 @@ namespace
     constexpr size_t kMaxPrefixBytes = 16;
     constexpr size_t kMaxPasswordBytes = 64;
 
+    constexpr std::array kClassModeNames{
+        Core::EnumName{"alternate", EDevBotClassMode::Alternate},
+        Core::EnumName{"knight", EDevBotClassMode::Knight},
+        Core::EnumName{"mage", EDevBotClassMode::Mage},
+    };
+
     [[nodiscard]] EDevBotClassMode ParseClassMode(const std::string& text)
     {
-        if (text == "alternate")
+        if (const auto mode = Core::FindEnum(kClassModeNames, text))
         {
-            return EDevBotClassMode::Alternate;
-        }
-        if (text == "knight")
-        {
-            return EDevBotClassMode::Knight;
-        }
-        if (text == "mage")
-        {
-            return EDevBotClassMode::Mage;
+            return *mode;
         }
         throw std::runtime_error(std::format("dev_bots.class({}) 는 alternate·knight·mage 중 하나여야 한다", text));
     }
@@ -99,11 +98,7 @@ Common::ECharacterClass DevBotClass(const EDevBotClassMode mode, const size_t in
 
 BotConfig LoadConfig(const std::string& path)
 {
-    const auto file = Core::ConfigFile::Load(path);
-    if (!file.IsLoaded())
-    {
-        LOG.Warning(ELogCategory::General, "설정 파일이 없어 기본값으로 뜬다").KV("Path", path);
-    }
+    const auto file = Common::LoadConfigFile(path);
 
     BotConfig config{};
     config.gatewayHost = file.GetString("gateway_host", config.gatewayHost);

@@ -104,6 +104,7 @@
     <ClInclude Include="Src\ErrorCode.h" />
     <ClInclude Include="Src\Ids.h" />
     <ClInclude Include="Src\NodeId.h" />
+    <ClInclude Include="Src\ServerConfig.h" />
     <ClInclude Include="Src\PacketId.h" />
     <ClInclude Include="Src\TaskKind.h" />
     <ClInclude Include="Src\Packet\RelayEnvelope.h" />

@@ -1,18 +1,13 @@
 #include "pch.h"
 #include "App/ZoneConfig.h"
 
-#include "Server/Core/Src/Base/ConfigFile.h"
 #include "Server/Core/Src/Metrics/PerfReporter.h"
 #include "Server/Core/Src/Base/CoreException.h"
-#include "Server/Common/Src/ContentLimit.h"
+#include "Server/Common/Src/ServerConfig.h"
 
 ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
 {
-    const auto file = Core::ConfigFile::Load(path);
-    if (!file.IsLoaded())
-    {
-        LOG.Warning(ELogCategory::General, "설정 파일이 없어 기본값으로 뜬다").KV("Path", path);
-    }
+    const auto file = Common::LoadConfigFile(path);
 
     ZoneConfig config{};
     config.zones = std::move(zones);
@@ -21,10 +16,8 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     config.worldPort = file.GetPort("world_port", config.worldPort);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
 
-    // 최소가 Common 상수인 이유: CodeGen 의 패킷 예산과 콘텐츠의 바이트 예산(입장 우편 자르기 등)을 컴파일 시간에 그 상수로
-    // 계산하므로, 설정이 더 작으면 검사를 통과한 패킷이 받는 쪽에서 끊긴다. 그래서 설정은 올릴 수만 있다.
-    config.maxBodyBytes = static_cast<uint32_t>(file.GetInt64("packet.max_body_bytes", config.maxBodyBytes,
-        static_cast<int64_t>(Common::kMaxFrameBodyBytes), Common::kMaxConfigBodyBytes));
+    config.maxBodyBytes = Common::ReadMaxBodyBytes(file, "packet.max_body_bytes", config.maxBodyBytes,
+                                                   static_cast<int64_t>(Common::kMaxFrameBodyBytes));
 
     config.lbThreadCount = file.GetSize("pools.lb_threads", config.lbThreadCount);
     config.basicThreadCount = file.GetSize("pools.basic_threads", config.basicThreadCount);
@@ -47,36 +40,20 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
 
     // 모르는 값은 기동을 멈춘다 -- 조용히 꺼진 채로 벤치를 돌리면 비교가 틀린다.
     const auto ghostRoute = file.GetString("ghost.route", "world");
-    if (ghostRoute == "world")
-    {
-        config.ghostRoute = ZoneConfig::EGhostRoute::World;
-    }
-    else if (ghostRoute == "off")
-    {
-        config.ghostRoute = ZoneConfig::EGhostRoute::Off;
-    }
-    else
+    const auto ghostRouteValue = Core::FindEnum(kGhostRouteNames, ghostRoute);
+    if (!ghostRouteValue)
     {
         throw std::runtime_error("ghost.route 는 world 또는 off 다: " + ghostRoute);
     }
+    config.ghostRoute = *ghostRouteValue;
 
     const auto killGrant = file.GetString("loot.kill_grant", "all");
-    if (killGrant == "all")
-    {
-        config.killLootGrant = EKillLootGrant::All;
-    }
-    else if (killGrant == "reflect")
-    {
-        config.killLootGrant = EKillLootGrant::Reflect;
-    }
-    else if (killGrant == "off")
-    {
-        config.killLootGrant = EKillLootGrant::Off;
-    }
-    else
+    const auto killGrantValue = Core::FindEnum(kKillLootGrantNames, killGrant);
+    if (!killGrantValue)
     {
         throw std::runtime_error("loot.kill_grant 는 all·reflect·off 중 하나다: " + killGrant);
     }
+    config.killLootGrant = *killGrantValue;
 
     config.spawnScale = static_cast<int32_t>(file.GetInt64("spawn.scale", config.spawnScale, 1, 100));
 

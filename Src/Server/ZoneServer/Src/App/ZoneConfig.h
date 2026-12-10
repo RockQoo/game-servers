@@ -2,6 +2,7 @@
 
 #include "App/ZoneDef.h"
 
+#include "Server/Core/Src/Base/EnumNames.h"
 #include "Server/Core/Src/Pipeline/Types.h"
 #include "Server/Common/Gen/Limit.h"
 
@@ -55,6 +56,17 @@ struct ZoneConfig
 
     // 기본값은 ZoneLimits 에 있다.
     ZoneLimits limits{};
+};
+
+// 설정 값 이름(zone.cfg ghost.route·loot.kill_grant). 읽기와 기동 로그가 같이 본다.
+inline constexpr std::array kGhostRouteNames{
+    Core::EnumName{"off", ZoneConfig::EGhostRoute::Off},
+    Core::EnumName{"world", ZoneConfig::EGhostRoute::World},
+};
+inline constexpr std::array kKillLootGrantNames{
+    Core::EnumName{"off", EKillLootGrant::Off},
+    Core::EnumName{"reflect", EKillLootGrant::Reflect},
+    Core::EnumName{"all", EKillLootGrant::All},
 };
 
 // 기본값은 위 구조체에만 적는다: 읽는 쪽이 구조체의 현재 값을 그대로 fallback 으로 넘긴다.

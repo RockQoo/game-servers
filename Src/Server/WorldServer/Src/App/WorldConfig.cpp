@@ -1,10 +1,9 @@
 #include "pch.h"
 #include "App/WorldConfig.h"
 
-#include "Server/Core/Src/Base/ConfigFile.h"
 #include "Server/Core/Src/Metrics/PerfReporter.h"
 #include "Server/Core/Src/Base/CoreException.h"
-#include "Server/Common/Src/ContentLimit.h"
+#include "Server/Common/Src/ServerConfig.h"
 
 namespace
 {
@@ -23,11 +22,7 @@ namespace
 
 WorldConfig LoadConfig(const std::string& path)
 {
-    const auto file = Core::ConfigFile::Load(path);
-    if (!file.IsLoaded())
-    {
-        LOG.Warning(ELogCategory::General, "설정 파일이 없어 기본값으로 뜬다").KV("Path", path);
-    }
+    const auto file = Common::LoadConfigFile(path);
 
     WorldConfig config{};
     config.gatewayPort = file.GetPort("ports.gateway", config.gatewayPort);
@@ -39,10 +34,8 @@ WorldConfig LoadConfig(const std::string& path)
     config.bindAddress = file.GetString("ports.bind_address", config.bindAddress);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
 
-    // 최소는 Common 상수다: CodeGen·콘텐츠가 컴파일 시간에 그 상수로 예산을 계산하므로 설정이 더 작으면
-    // 검사를 통과한 패킷이 받는 쪽에서 끊긴다. 그래서 설정은 올릴 수만 있다.
-    config.maxBodyBytes = static_cast<uint32_t>(file.GetInt64("packet.max_body_bytes", config.maxBodyBytes,
-        static_cast<int64_t>(Common::kMaxFrameBodyBytes), Common::kMaxConfigBodyBytes));
+    config.maxBodyBytes = Common::ReadMaxBodyBytes(file, "packet.max_body_bytes", config.maxBodyBytes,
+                                                   static_cast<int64_t>(Common::kMaxFrameBodyBytes));
 
     // 실제 병렬도는 스레드 수가 아니라 서로 다른 ownerId 수(접속자 수만큼)로 정해진다.
     config.basicThreadCount = file.GetSize("basic_threads", config.basicThreadCount);

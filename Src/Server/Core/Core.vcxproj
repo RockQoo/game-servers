@@ -116,6 +116,7 @@
     <ClInclude Include="Src\Db\DbConnectionPool.h" />
     <ClInclude Include="Src\Base\CrashDump.h" />
     <ClInclude Include="Src\Base\ServerMain.h" />
+    <ClInclude Include="Src\Base\EnumNames.h" />
     <ClInclude Include="Src\Metrics\LatencyHistogram.h" />
     <ClInclude Include="Src\Metrics\ScopedTimer.h" />
     <ClInclude Include="Src\Metrics\AllocCounters.h" />
