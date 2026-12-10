@@ -394,9 +394,17 @@ void BasicProcessor::HandleLeaveZoneDone(const ZoneStreamContext& context, const
 {
     const auto clientSessionId = context.clientSessionId;
     const auto player = _playerManager->Get(clientSessionId);
+    if (!player)
+    {
+        return;
+    }
+
+    // 접속 종료는 로그인 확정 뒤에도 clientSessionId 레인에서 돌 수 있어(PlayerInfo::LockZoneEntry 주석) 판정과 정리를 쥔다:
+    // 아니면 그 종료의 정리·leaveZoneSessionId 쓰기와 겹친다. 판정이 잠금 안이라 먼저 끝난 정리(존 키가 비워짐)도 여기서 걸러진다.
+    const auto zoneEntryLock = player->LockZoneEntry();
 
     // 핸드오프로 떠난 존도 퇴장 완료를 보내므로 지금 존·채널의 응답만 받는다.
-    if (!player || !player->IsLeaving() || player->GetPlayerId() != context.playerId ||
+    if (!player->IsLeaving() || player->GetPlayerId() != context.playerId ||
         player->GetZoneId() != packet.zoneId)
     {
         return;
@@ -618,9 +626,14 @@ void BasicProcessor::HandleGhostSync(const Core::Session::SPtr& zoneSession, con
 
 void BasicProcessor::HandleZoneTransfer(const ZoneStreamContext& context, const Common::Z2WZoneTransfer& transfer)
 {
+    const auto player = _playerManager->Get(context.clientSessionId);
+
+    // 판정부터 옮기기까지 쥔다: 접속 종료가 clientSessionId 레인에서 돌 수 있어(PlayerInfo::LockZoneEntry 주석), 판정 뒤 존 링크가
+    // 끊기면 그 종료가 사람을 지운 뒤 이동이 새 존에 넣는다(새 존 인원이 남고 퇴장 지시가 안 간다).
+    const auto zoneEntryLock = player ? player->LockZoneEntry() : std::unique_lock<std::mutex>{};
+
     // 지금 그 존에 있는 그 사람의 요청만 받는다: 끊긴 뒤(퇴장 지시는 이미 지금 존으로 나감) 늦게 온 요청을 받으면
     // 대상 존에 빈 모델의 Player 가 영영 남는다. 이미 처리한 이동의 늦은 사본도 zoneId 가 달라 걸러진다.
-    const auto player = _playerManager->Get(context.clientSessionId);
     if (!player || player->IsLeaving() || player->GetPlayerId() != context.playerId ||
         player->GetZoneId() != transfer.zoneId || !IsFromCurrentZone(*player, context.zoneSession))
     {
@@ -662,7 +675,7 @@ void BasicProcessor::HandleZoneTransfer(const ZoneStreamContext& context, const 
                                  Common::W2ZLeaveZone{.reason = Common::ELeaveReason::Handoff});
     }
 
-    // 표가 아니라 그 사람을 고치므로 쓰기 잠금이 필요 없다(주인이 playerId 라 그 사람의 다른 일과 겹치지 않는다).
+    // 표가 아니라 그 사람을 고치므로 표 쓰기 잠금이 필요 없다(다른 레인의 접속 종료와는 위 LockZoneEntry 가 가른다).
     MoveToZone(*player, targetKey);
 
     const Common::W2ZEnterZoneHead enterZone = Common::ToEnterZoneHead(transfer, *targetZoneId);

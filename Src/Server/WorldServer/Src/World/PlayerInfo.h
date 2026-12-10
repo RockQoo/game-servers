@@ -151,11 +151,12 @@ struct PlayerInfo
     // 접속 후 이동 거절 누적(존이 검사하고 존 이동 요청에 실어 올린다). 다음 존 입장에 실어 존을 옮겨도 이어서 센다. DB 에는 남기지 않는다.
     uint32_t moveRejects{};
 
-    // 입장 때 더한 존 인원 카운터(MoveToZone·ReleaseZone 만 고친다, 레인이 갈리는 배정·접속 종료는 LockZoneEntry 안).
+    // 입장 때 더한 존 인원 카운터(MoveToZone·ReleaseZone 만 고친다, 부르는 배정·존 이동·접속 종료·퇴장 완료는 레인이 갈려 모두 LockZoneEntry 안).
     // 키가 아니라 카운터로 빼는 이유: 같은 존·채널에 새 연결이 서면(대기 올림·존 재시작) 키로 뺀 감소가 새 인원을 깎는다.
     ZonePopulation zonePopulation;
 
     // 퇴장 지시(W2ZLeaveZone)를 보낸 존 연결. 이 연결이 아직 그 키에 등록돼 있으면 진짜 퇴장 완료가 오므로 대신 만든 응답은 버린다.
+    // 쓰기(접속 종료)와 읽기(퇴장 완료)가 다른 레인일 수 있어 둘 다 LockZoneEntry 안이다.
     Core::SessionId leaveZoneSessionId{};
 
     // 콘텐츠 하나 = 캐시 하나. 콘텐츠가 늘면 여기 한 줄 + 그 파일 하나, 아래 함수들은 위임 한 줄씩.
