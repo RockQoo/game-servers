@@ -73,10 +73,15 @@ void PlayerContents::Rollback(Player& player, const Core::ITask& task, Core::Rol
         PlayerLevel::Rollback(player, task, sink);
         break;
     default:
-        LOG.Error(ELogCategory::Zone, "되돌릴 줄 모르는 태스크 -- 메모리와 DB가 어긋난다")
-            .KV("TaskKind", task.Kind());
+        LogUnknownRollback(task);
         break;
     }
+}
+
+void PlayerContents::LogUnknownRollback(const Core::ITask& task)
+{
+    LOG.Error(ELogCategory::Zone, "되돌릴 줄 모르는 태스크 -- 메모리와 DB가 어긋난다")
+        .KV("TaskKind", task.Kind());
 }
 
 void PlayerContents::OutSnapshot(const Player& player, Common::Z2CPlayerSnapshot& snapshot)

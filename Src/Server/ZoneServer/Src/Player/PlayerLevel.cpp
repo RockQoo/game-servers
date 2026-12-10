@@ -4,6 +4,7 @@
 #include "Data/GameData.h"
 #include "Player/LevelModel.h"
 #include "Player/Player.h"
+#include "Player/PlayerContents.h"
 #include "Server/Common/Src/TaskKind.h"
 #include "Task/ZoneUnitOfWork.h"
 #include "Zone/Zone.h"
@@ -84,16 +85,11 @@ void PlayerLevel::GrantKillExp(Player& player, Zone& zone, const int32_t exp)
 
 void PlayerLevel::Rollback(Player& player, const Core::ITask& task, Core::RollbackUnitOfWork& sink)
 {
-    if (static_cast<Common::ETaskType>(task.Kind()) != Common::ETaskType::LevelUpdate)
-    {
-        LOG.Error(ELogCategory::Zone, "되돌릴 줄 모르는 태스크 -- 메모리와 DB가 어긋난다")
-            .KV("TaskKind", task.Kind());
-        return;
-    }
-
-    // 레벨 업으로 가득 채운 HP 는 되돌리지 않고 최대를 넘는 만큼만 자른다(이전 HP 를 들고 있지 않다).
-    player.Get<LevelModel>().SetLevel(static_cast<const Common::LevelUpdateTask&>(task).Value().Prev(), sink);
-    (void)ApplyLevelStats(player, false);
+    PlayerContents::RollbackAs(task, [&](const Common::LevelUpdateTask& level) {
+        // 레벨 업으로 가득 채운 HP 는 되돌리지 않고 최대를 넘는 만큼만 자른다(이전 HP 를 들고 있지 않다).
+        player.Get<LevelModel>().SetLevel(level.Value().Prev(), sink);
+        (void)ApplyLevelStats(player, false);
+    });
 }
 
 void PlayerLevel::OutSnapshot(const Player& player, Common::Z2CPlayerSnapshot& snapshot)

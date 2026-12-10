@@ -1,6 +1,11 @@
 #pragma once
 
+#include <type_traits>
+
 #include "Player/PlayerContext.h"
+
+#include "Server/Core/Src/Task/ITask.h"
+#include "Server/Core/Src/Task/PairedTask.h"
 
 namespace Common
 {
@@ -10,7 +15,6 @@ namespace Common
 
 namespace Core
 {
-    class ITask;
     class RollbackUnitOfWork;
 }
 
@@ -34,6 +38,40 @@ public:
 
     static void Rollback(Player& player, const Core::ITask& task, Core::RollbackUnitOfWork& sink);
 
+    // 콘텐츠 Rollback 의 틀: 람다 매개변수 타입(태스크 타입)이 종류와 맞는 람다 하나를 부르고, 맞는 것이 없으면 Error 로그.
+    template <typename... TRollbacks>
+    static void RollbackAs(const Core::ITask& task, TRollbacks&&... rollbacks)
+    {
+        if (!(TryRollbackAs(task, rollbacks) || ...))
+        {
+            LogUnknownRollback(task);
+        }
+    }
+
+    static void LogUnknownRollback(const Core::ITask& task);
+
     // 잠금 있는 모델은 콘텐츠마다 한 문장씩 읽는다(한 식 두 잠금이 되지 않게).
     static void OutSnapshot(const Player& player, Common::Z2CPlayerSnapshot& snapshot);
+
+private:
+    template <typename TMember>
+    struct RollbackTaskOf;
+    template <typename TLambda, typename TTask>
+    struct RollbackTaskOf<void (TLambda::*)(const TTask&) const>
+    {
+        using Type = TTask;
+    };
+
+    template <typename TRollback>
+    [[nodiscard]] static bool TryRollbackAs(const Core::ITask& task, TRollback& rollback)
+    {
+        using TTask = typename RollbackTaskOf<decltype(&std::remove_cvref_t<TRollback>::operator())>::Type;
+        static_assert(Core::IsPairedTask<TTask>);
+        if (task.Kind() != TTask::kTaskKind)
+        {
+            return false;
+        }
+        rollback(static_cast<const TTask&>(task));
+        return true;
+    }
 };

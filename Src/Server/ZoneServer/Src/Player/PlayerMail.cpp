@@ -2,6 +2,7 @@
 #include "Player/PlayerMail.h"
 #include "Player/CurrencyModel.h"
 #include "Player/Player.h"
+#include "Player/PlayerContents.h"
 #include "Player/MailModel.h"
 #include "Task/ZoneUnitOfWork.h"
 
@@ -102,38 +103,26 @@ void PlayerMail::Tick(Player& player, const UnitTickContext& context, ZoneUnitOf
 void PlayerMail::Rollback(Player& player, const Core::ITask& task, Core::RollbackUnitOfWork& sink)
 {
     auto& mailBox = player.Get<MailModel>();
-    switch (static_cast<Common::ETaskType>(task.Kind()))
-    {
-    case Common::ETaskType::MailAdd:
-        {
-            const auto& info = static_cast<const Common::MailAddTask&>(task).Value().New();
+    PlayerContents::RollbackAs(task,
+        [&](const Common::MailAddTask& added) {
+            const auto& info = added.Value().New();
             if (const auto errorCode = mailBox.WLock()->RemoveMail(info.mailId, sink, false);
                 errorCode != EErrorCode::Success)
             {
                 LOG.Error(ELogCategory::Zone, "우편 추가 롤백 실패 -- 메모리와 DB가 어긋난다")
                     .KV("MailId", info.mailId).KV("ErrorCode", static_cast<int32_t>(errorCode));
             }
-        }
-        break;
-
-    case Common::ETaskType::MailDel:
-        {
+        },
+        [&](const Common::MailDelTask& removed) {
             // mailId 까지 그대로 되살려야 해서 AddMail(새 id)이 아니라 InsertMail 이다.
-            const auto& info = static_cast<const Common::MailDelTask&>(task).Value().Prev();
+            const auto& info = removed.Value().Prev();
             if (const auto errorCode = mailBox.WLock()->InsertMail(info, sink);
                 errorCode != EErrorCode::Success)
             {
                 LOG.Error(ELogCategory::Zone, "우편 삭제 롤백 실패 -- 지워진 우편이 되살아나지 못했다")
                     .KV("MailId", info.mailId).KV("ErrorCode", static_cast<int32_t>(errorCode));
             }
-        }
-        break;
-
-    default:
-        LOG.Error(ELogCategory::Zone, "되돌릴 줄 모르는 태스크 -- 메모리와 DB가 어긋난다")
-            .KV("TaskKind", task.Kind());
-        break;
-    }
+        });
 }
 
 void PlayerMail::OutSnapshot(const Player& player, Common::Z2CPlayerSnapshot& snapshot)
