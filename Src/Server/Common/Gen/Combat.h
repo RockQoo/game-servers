@@ -64,6 +64,8 @@ namespace Common
         Cooldown = 6,
         // 다른 기술을 시전하는 중이다
         Casting = 7,
+        // MP 가 기술의 mp_cost 보다 적다(skills.csv). 쿨다운은 쓰지 않는다
+        NotEnoughMp = 8,
 
         // 예약(쓰지 않는 값, 재사용 금지): 0
     };

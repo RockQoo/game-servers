@@ -2,6 +2,7 @@
 
 #include <map>
 #include <set>
+#include <thread>
 
 #include "Data/GameData.h"
 #include "Loot/Loot.h"
@@ -15,6 +16,7 @@
 #include "Player/PlayerLevel.h"
 #include "Player/PlayerLoot.h"
 #include "Player/PlayerStreamHandler.h"
+#include "Processor/BroadcastProcessor.h"
 #include "Processor/ProcessorIds.h"
 #include "Processor/ZoneMsg.h"
 #include "Processor/TickProcessor.h"
@@ -47,12 +49,52 @@
 // World 가 보낸 사람 단위 패킷을 BASIC 처리기(ZoneProcessor)에 넣고, World 링크로 나간 것(SessionTap)과 팬아웃(관찰 훅)을
 // 한 타임라인에 받은 순서대로 적는다.
 // 함정: 훅이 걸리면 팬아웃은 Broadcast 레인을 건너뛰어 "내놓은 시점"에 적힌다(제품은 그 레인을 거쳐 더 늦게 나간다).
-// 그래서 순서 단언은 "링크로 먼저 나간 것 -> 뒤에 내놓은 팬아웃" 꼴만 본다. 앞 틱의 팬아웃이 뒤 입장 통지보다 늦게 닿는 경우는 보지 않는다.
+// 그래서 순서 단언은 "링크로 먼저 나간 것 -> 뒤에 내놓은 팬아웃" 꼴만 본다. 팬아웃이 뒤에 보낸 것보다 늦게 나가는 순서는
+// ZoneFlowWireTest 가 본다(훅을 끄고 진짜 BROADCAST 레인을 띄워, FlushBroadcast 로 비우는 시점을 고른다).
 namespace
 {
     using Common::UnitId;
     using TestSupport::RecordingUnitOfWork;
     using FaultPoint = ZoneUnitOfWork::EFaultPointForTest;
+
+    // ASSERT 로 일찍 돌아가도 캡처를 푼다: 켜진 채 남으면 다음 CaptureStdout 이 FATAL 로 테스트 실행 전체를 끝내 원래 실패가 묻힌다.
+    class StdoutCapture
+    {
+    public:
+        StdoutCapture() { ::testing::internal::CaptureStdout(); }
+        ~StdoutCapture()
+        {
+            if (!_taken)
+            {
+                static_cast<void>(Release());
+            }
+        }
+
+        StdoutCapture(const StdoutCapture&) = delete;
+        StdoutCapture& operator=(const StdoutCapture&) = delete;
+        StdoutCapture(StdoutCapture&&) = delete;
+        StdoutCapture& operator=(StdoutCapture&&) = delete;
+
+        [[nodiscard]] std::string Take()
+        {
+            _taken = true;
+            return Release();
+        }
+
+    private:
+        // gtest 는 단언 실패(파일:줄, 기대·실제 값)를 그 순간 stdout 에 쓴다: 잡는 동안 실패했으면 잡은 것을 다시 내보내 이유가 묻히지 않게 한다.
+        static std::string Release()
+        {
+            auto captured = ::testing::internal::GetCapturedStdout();
+            if (::testing::Test::HasFailure())
+            {
+                std::cout << captured << std::flush;
+            }
+            return captured;
+        }
+
+        bool _taken = false;
+    };
 
     // ZoneUnitOfWork 의 테스트 주입점은 프로세스 전역이라 테스트가 끝나면 반드시 되돌린다(레인 없이 이 스레드에서만 쓴다).
     struct FaultHookGuard
@@ -104,7 +146,7 @@ namespace
         {
             // 입장 처리가 입장 패킷의 직업으로 classes.csv 줄을 고른다(ZoneProcessor::HandleEnterZone). 존 배치·몬스터는 쓰지 않는다.
             GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
-                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
+                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n",
                                    "zone,monster,count\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
             _worldLink.Set(_worldSession);
             _processor.RegistHandler();
@@ -229,6 +271,16 @@ namespace
                                               static_cast<PacketId>(stream.envelope.innerPacketId),
                                               std::vector<byte>(stream.innerPayload.begin(), stream.innerPayload.end())});
                 }
+                else if (frame.packetId == PacketId::Z2WClientBundle)
+                {
+                    // 관찰 훅을 끄고 진짜 BROADCAST 레인을 띄운 받침(ZoneFlowWireTest)만 이 프레임을 본다: 링크에 실제로 나간 자리에 적힌다.
+                    ASSERT_GE(frame.payload.size(), Common::kClientBundleLinkBytes);
+                    const auto records = std::span<const byte>(frame.payload).subspan(Common::kClientBundleLinkBytes);
+                    ASSERT_TRUE(Common::ForEachClientBundleRecord(records, [this](const Common::ClientBundleRecord& record) {
+                        _timeline.push_back(Event{Event::ESource::Fanout, record.clientSessionId, static_cast<PacketId>(record.innerPacketId),
+                                                  std::vector<byte>(record.innerPayload.begin(), record.innerPayload.end())});
+                    }));
+                }
             }
         }
 
@@ -347,7 +399,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
         const UnitId loot{Core::Ruid::Create()};
         _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{121.0f, 50.0f},
-                                                      EItemType::Fur, 1));
+                                                      Common::ItemTemplateId{2}, 1));
 
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot})));
         ASSERT_NO_FATAL_FAILURE(Leave(1, Common::ELeaveReason::Disconnect));
@@ -519,12 +571,12 @@ namespace
                     throw std::bad_alloc();
                 }
             });
-            ::testing::internal::CaptureStdout();
+            StdoutCapture capture;
             {
                 ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
                 EXPECT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
             }
-            log = ::testing::internal::GetCapturedStdout();
+            log = capture.Take();
         }
         ASSERT_NO_FATAL_FAILURE(Drain());
 
@@ -575,13 +627,13 @@ namespace
         _timeline.clear();
 
         std::string log;
-        ::testing::internal::CaptureStdout();
+        StdoutCapture capture;
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             EXPECT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
             unitOfWork.OnCommitted([] { throw std::bad_alloc(); });
         }
-        log = ::testing::internal::GetCapturedStdout();
+        log = capture.Take();
         ASSERT_NO_FATAL_FAILURE(Drain());
 
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
@@ -597,7 +649,7 @@ namespace
         _timeline.clear();
 
         std::vector<int> calls;
-        ::testing::internal::CaptureStdout();
+        StdoutCapture capture;
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             EXPECT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
@@ -605,7 +657,7 @@ namespace
             unitOfWork.OnCommitted([] { throw std::bad_alloc(); });
             unitOfWork.OnCommitted([&calls] { calls.push_back(3); });
         }
-        static_cast<void>(::testing::internal::GetCapturedStdout());
+        (void)capture.Take();
         ASSERT_NO_FATAL_FAILURE(Drain());
 
         EXPECT_EQ(calls, (std::vector<int>{1, 3}));
@@ -721,7 +773,7 @@ namespace
             ASSERT_NO_FATAL_FAILURE(Drain());
         }
 
-        [[nodiscard]] UnitId AddLoot(const float x, const float y, const EItemType itemType, const int32_t amount)
+        [[nodiscard]] UnitId AddLoot(const float x, const float y, const Common::ItemTemplateId itemType, const int32_t amount)
         {
             const UnitId loot{Core::Ruid::Create()};
             _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{x, y}, itemType, amount));
@@ -732,7 +784,7 @@ namespace
     TEST_F(ZoneFlowKillLootTest, KillersLootGoesStraightToTheWalletInOneUnitOfWork)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = EItemType::None};
+        static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = Common::kNoItem};
         const UnitId monsterId{Core::Ruid::Create()};
         const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kGoldOnly);
         _zone->Units().AddUnit(monster);
@@ -777,12 +829,12 @@ namespace
                                    .characterClass = Common::ECharacterClass::Knight};
         for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
         {
-            enter.items.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(7000 + index)}, EItemType::Feather, ZoneLimits{}.maxItemStack});
+            enter.items.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(7000 + index)}, Common::ItemTemplateId{1}, ZoneLimits{}.maxItemStack});
         }
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, enter));
         // 일부러 멀리 둔다: 즉시 지급은 거리를 보지 않는다.
-        const auto gold = AddLoot(190.0f, 90.0f, EItemType::None, 5);
-        const auto claw = AddLoot(190.8f, 90.0f, EItemType::Claw, 1);
+        const auto gold = AddLoot(190.0f, 90.0f, Common::kNoItem, 5);
+        const auto claw = AddLoot(190.8f, 90.0f, Common::ItemTemplateId{3}, 1);
         _timeline.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillLoot(1, {gold, claw}));
@@ -803,8 +855,8 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(2, 160.0f, 50.0f));
         (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100'000, std::chrono::steady_clock::now());
         ASSERT_TRUE(Find(1)->IsDead());
-        const auto first = AddLoot(151.0f, 50.0f, EItemType::None, 3);
-        const auto second = AddLoot(161.0f, 50.0f, EItemType::None, 3);
+        const auto first = AddLoot(151.0f, 50.0f, Common::kNoItem, 3);
+        const auto second = AddLoot(161.0f, 50.0f, Common::kNoItem, 3);
         ASSERT_NO_FATAL_FAILURE(Leave(2, Common::ELeaveReason::Disconnect));
         _timeline.clear();
 
@@ -822,8 +874,8 @@ namespace
     TEST_F(ZoneFlowKillLootTest, ExceptionOnALaterLootKeepsTheEarlierLootsGold)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        const auto first = AddLoot(151.0f, 50.0f, EItemType::None, 5);
-        const auto second = AddLoot(151.8f, 50.0f, EItemType::None, 7);
+        const auto first = AddLoot(151.0f, 50.0f, Common::kNoItem, 5);
+        const auto second = AddLoot(151.8f, 50.0f, Common::kNoItem, 7);
         _zone->SetKillLootGrantObserverForTest([second](const UnitId loot)
         {
             if (loot == second)
@@ -859,7 +911,7 @@ namespace
     TEST_F(ZoneFlowKillLootTest, ExceptionInAServerStartedGrantSendsNoErrorResult)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        const auto only = AddLoot(151.0f, 50.0f, EItemType::None, 5);
+        const auto only = AddLoot(151.0f, 50.0f, Common::kNoItem, 5);
         _zone->SetKillLootGrantObserverForTest([](const UnitId) { throw std::bad_alloc{}; });
         _timeline.clear();
 
@@ -1036,9 +1088,9 @@ namespace
                     throw std::bad_alloc();
                 }
             });
-            ::testing::internal::CaptureStdout();
+            StdoutCapture capture;
             EXPECT_NO_THROW(TickAt(*player, kNowUt)) << "소멸자가 잡아 로그만 남긴다";
-            log = ::testing::internal::GetCapturedStdout();
+            log = capture.Take();
         }
         ASSERT_NO_FATAL_FAILURE(Drain());
 
@@ -1138,7 +1190,7 @@ namespace
     TEST_F(ZoneFlowKillLootTest, KillerWhoLeftAndCameBackDoesNotGetTheOldLoot)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = EItemType::None};
+        static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = Common::kNoItem};
         const UnitId monsterId{Core::Ruid::Create()};
         const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kGoldOnly);
         _zone->Units().AddUnit(monster);
@@ -1171,7 +1223,7 @@ namespace
     TEST_F(ZoneFlowKillLootTest, KillerCrossingZonesGetsNothingAndTheLootStays)
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
-        const auto loot = AddLoot(151.0f, 50.0f, EItemType::None, 4);
+        const auto loot = AddLoot(151.0f, 50.0f, Common::kNoItem, 4);
         Find(1)->PrepareLeave(Common::ELeaveReason::Handoff);
         ASSERT_TRUE(Find(1)->IsCrossingZone());
         _timeline.clear();
@@ -1187,8 +1239,8 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
         ASSERT_NO_FATAL_FAILURE(Enter(2, 160.0f, 50.0f));
-        const auto gold = AddLoot(160.5f, 50.0f, EItemType::None, 5);
-        const auto claw = AddLoot(170.0f, 50.0f, EItemType::Claw, 1);
+        const auto gold = AddLoot(160.5f, 50.0f, Common::kNoItem, 5);
+        const auto claw = AddLoot(170.0f, 50.0f, Common::ItemTemplateId{3}, 1);
         ASSERT_NO_FATAL_FAILURE(FromWorld(2, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = gold})));
         ASSERT_EQ(Find(2)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5) << "2 가 먼저 주웠다";
         _timeline.clear();
@@ -1197,7 +1249,7 @@ namespace
 
         EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 0) << "먼저 주운 골드는 다시 주지 않는다";
         EXPECT_EQ(Find(2)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5);
-        EXPECT_EQ(Find(1)->Get<BagModel>().CountOf(EItemType::Claw), 1) << "남은 아이템은 받는다";
+        EXPECT_EQ(Find(1)->Get<BagModel>().CountOf(Common::ItemTemplateId{3}), 1) << "남은 아이템은 받는다";
         EXPECT_FALSE(_zone->Units().FindUnit(claw));
         const auto streams = EventsFor(1, PacketId::Z2WUnitOfWorkStream);
         ASSERT_EQ(streams.size(), 1u);
@@ -1557,6 +1609,38 @@ namespace
         EXPECT_EQ(player->Get<MoveComponent>()->GetRejects(), 0u);
     }
 
+    // World 링크가 없으면 존 이동 요청을 보내지 못하고 표시만 푼다(경계에 갇히지 않게). 그때는 본인 HP·MP 도 같은 링크라 보낼 수 없다.
+    // 링크가 돌아온 뒤 다음 경계 넘기가 존 이동 요청을 보내고, 새 존 입장이 지금 HP·MP 를 보낸다(EnteringSendsMyHpAfterTheSnapshot).
+    TEST_F(ZoneFlowTest, CrossingWithoutAWorldLinkReleasesTheMarkAndTheNextCrossingAfterTheLinkReturnsIsSent)
+    {
+        TickProcessor tick(_zone);
+        tick.RegistHandler();
+        const auto runTick = [&] {
+            Core::Message message{};
+            message.msgType = static_cast<uint32_t>(EZoneMsg::ZoneTick);
+            message.body = std::make_shared<ZoneTickBody>(ZoneTickBody{.deltaSeconds = 0.05f});
+            ASSERT_NO_FATAL_FAILURE(tick.OnMessage(message));
+            ASSERT_NO_FATAL_FAILURE(Drain());
+        };
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 100.5f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        _timeline.clear();
+
+        _worldLink.Clear();
+        StdoutCapture capture;   // BROADCAST 레인이 없는 받침이라 비우기 요청이 경고를 남긴다
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{99.5f, 50.0f}}));
+        ASSERT_NO_FATAL_FAILURE(runTick());
+        EXPECT_FALSE(Find(1)->IsCrossingZone()) << "표시를 풀어 다시 시도할 수 있게";
+        EXPECT_TRUE(_timeline.empty()) << "링크가 없으면 존 이동 요청도 본인 HP·MP 도 나가지 않는다";
+
+        _worldLink.Set(_worldSession);
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{99.5f, 50.0f}}));
+        ASSERT_NO_FATAL_FAILURE(runTick());
+        (void)capture.Take();
+        EXPECT_TRUE(Find(1)->IsCrossingZone());
+        EXPECT_EQ(EventsFor(1, PacketId::Z2WZoneTransfer).size(), 1u) << "링크가 돌아온 뒤 다음 경계 넘기는 존 이동 요청을 보낸다";
+    }
+
     // 존 2(x 100~200, y 0~100)의 오른쪽 변(x 200)은 월드 끝이다. 그 너머로의 작은 걸음은 존 이동(되돌림 왕복)이 되지 않는다.
     TEST_F(ZoneFlowTest, MoveOutsideTheWorldIsRejectedWithoutAZoneTransfer)
     {
@@ -1708,7 +1792,7 @@ namespace
         {
             // 입장 처리가 전역 GameData 의 레벨 표로 LevelModel 을 세우므로 입장 전에 levels.csv 와 같은 수치로 다시 읽는다.
             GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
-                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
+                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n",
                                    "zone,monster,count\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv, kLevelsCsv);
         }
 
@@ -1809,7 +1893,7 @@ namespace
     TEST_F(ZoneFlowLevelTest, ExpAndLootAreSeparateUnitsOfWorkExpFirst)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
-        const auto gold = AddLoot(151.0f, 50.0f, EItemType::None, 5);
+        const auto gold = AddLoot(151.0f, 50.0f, Common::kNoItem, 5);
         _timeline.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 10, {gold}));
@@ -1902,7 +1986,7 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
         _zone->SetKillLootGrant(EKillLootGrant::Off);
-        static constexpr MonsterSpec kExpMonster{.dropGold = 6, .dropItem = EItemType::None, .exp = 40};
+        static constexpr MonsterSpec kExpMonster{.dropGold = 6, .dropItem = Common::kNoItem, .exp = 40};
         const UnitId monsterId{Core::Ruid::Create()};
         const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kExpMonster);
         _zone->Units().AddUnit(monster);
@@ -2044,5 +2128,805 @@ namespace
         const auto human = AppearOf(1, 2);
         ASSERT_TRUE(human.has_value());
         EXPECT_EQ(human->botKind, Common::EBotKind::None);
+    }
+
+    // ── 상점·물약·MP(Docs/npc-shop.html) ─────────────────────────────────────
+
+    // 존 2(세계 x 100~200, y 0~100)의 상점 NPC 1 은 존 안 (50, 50) = 세계 (150, 50). NPC 2 는 마을 사람, NPC 3 은 존 1 의 상점.
+    // 아이템 6 은 상점이 사지 않는다(sell_price 0). 기술 7(반사 처치)은 MP 25 를 쓰게 바꿔 둔다.
+    class ZoneFlowShopTest : public ZoneFlowTest
+    {
+    protected:
+        static constexpr std::string_view kZonesCsv = "id,column,row,size\n1,0,0,100\n2,1,0,100\n";
+        static constexpr std::string_view kItemsCsv =
+            "id,item_type,stackable,hp,mp,buy_price,sell_price\n"
+            "1,material,1,0,0,0,2\n2,material,1,0,0,0,3\n3,material,1,0,0,0,4\n"
+            "4,potion,1,50,0,20,5\n5,potion,1,0,30,25,6\n6,material,1,0,0,0,0\n";
+        static constexpr std::string_view kNpcsCsv = "id,zone,x,y,role\n1,2,50,50,shop\n2,2,60,50,villager\n3,1,50,50,shop\n";
+        static constexpr std::string_view kShopCsv = "id,npc_id,item_id\n1,1,4\n2,1,5\n3,3,4\n";
+        // 기사 max_mp 20(반사 25 를 못 쓴다), 마법사 30.
+        static constexpr std::string_view kClassesCsv =
+            "id,key,hp,move_speed,skills,max_mp,hp_regen,mp_regen\n"
+            "1,knight,150,30,1|2|3|7,20,4,1\n"
+            "2,mage,90,27,4|5|6|7,30,2,2\n";
+        static constexpr std::string_view kSkillsCsv =
+            "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms,mp_cost\n"
+            "1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0,0\n"
+            "2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2\n"
+            "3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,3\n"
+            "4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0,0\n"
+            "5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3\n"
+            "6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2\n"
+            "7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,25\n";
+
+        static constexpr float kNpcX = 150.0f;
+        static constexpr float kNpcY = 50.0f;
+
+        ZoneFlowShopTest()
+        {
+            GameData::LoadFromText(kZonesCsv, TestSupport::kTestMonstersCsv, TestSupport::kTestSpawnsCsv, kClassesCsv, kSkillsCsv,
+                                   GameData::kFlatLevelsCsv, kItemsCsv, kNpcsCsv, kShopCsv);
+        }
+
+        void EnterWith(const int64_t playerId, const float x, const int64_t gold, std::vector<Common::ItemInfo> items,
+                       const Common::ECharacterClass characterClass = Common::ECharacterClass::Knight)
+        {
+            Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = x, .y = kNpcY},
+                                       .characterClass = characterClass};
+            enter.currencies.push_back(Common::CurrencyInfo{ECurrencyType::Gold, gold});
+            enter.items = std::move(items);
+            ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, enter));
+            _timeline.clear();
+        }
+
+        [[nodiscard]] int64_t Gold(const int64_t playerId) const { return Find(playerId)->Get<CurrencyModel>().Get(ECurrencyType::Gold); }
+
+        template <typename TResult>
+        [[nodiscard]] TResult OnlyResult(const int64_t playerId) const
+        {
+            const auto results = EventsFor(playerId, TResult::kPacketId);
+            EXPECT_EQ(results.size(), 1u);
+            return results.empty() ? TResult{} : results.back().template As<TResult>();
+        }
+
+        [[nodiscard]] int32_t Buy(const uint16_t npcId, const uint16_t templateId, const int32_t count)
+        {
+            _timeline.clear();
+            FromWorld(1, Common::C2ZNpcShopBuy{.npcId = npcId, .templateId = templateId, .count = count});
+            return OnlyResult<Common::Z2CNpcShopBuyResult>(1).errorCode;
+        }
+
+        [[nodiscard]] Common::Z2CNpcShopSellResult Sell(const Common::ItemId itemId, const int32_t count)
+        {
+            _timeline.clear();
+            FromWorld(1, Common::C2ZNpcShopSell{.itemId = itemId, .count = count});
+            return OnlyResult<Common::Z2CNpcShopSellResult>(1);
+        }
+
+        [[nodiscard]] Common::Z2CItemUseResult Use(const Common::ItemId itemId)
+        {
+            _timeline.clear();
+            FromWorld(1, Common::C2ZItemUse{.itemId = itemId});
+            return OnlyResult<Common::Z2CItemUseResult>(1);
+        }
+
+        [[nodiscard]] static int32_t Code(const EErrorCode code) { return static_cast<int32_t>(code); }
+    };
+
+    // 팬아웃 관찰 훅을 끄고 진짜 BROADCAST 레인(BroadcastProcessor)을 띄운다: 타임라인이 World 링크에 실제로 나간 순서다.
+    // 팬아웃은 FlushBroadcast 를 부를 때까지 레인의 묶음에 남는다(제품은 틱 끝·10ms 타이머가 비운다) -- 그 사이에 직접 보낸 것이 앞선다.
+    class ZoneFlowWireTest : public ZoneFlowShopTest
+    {
+    protected:
+        void SetUp() override
+        {
+            auto& holder = Core::ProducerHolder::Instance();
+            holder.InitProducer(Core::EProducerType::Broadcast, 1);
+            ZoneLaneTarget target;
+            target.broadcast = holder.GetProducer(Core::EProducerType::Broadcast)->AddProcessor(std::make_unique<BroadcastProcessor>(
+                _zone->GetZoneId(), _worldLink, static_cast<uint32_t>(Common::kMaxFrameBodyBytes), _zone->Perf()));
+            target.broadcastOwner = Core::OwnerId{static_cast<int64_t>(_zone->GetZoneId().Value())};
+            Ids().zones[_zone->GetZoneId()] = target;
+            _zone->SetFanoutObserverForTest(nullptr);
+            holder.Start();
+        }
+
+        void TearDown() override
+        {
+            auto& holder = Core::ProducerHolder::Instance();
+            holder.Stop();
+            holder.Shutdown();
+            Ids() = ZoneProcessorIds{};
+        }
+
+        // 레인이 묶음을 링크에 넣을 때까지 기다린다(묶음이 하나는 있어야 한다).
+        void FlushBroadcast()
+        {
+            const auto target = Ids().ZoneTarget(_zone->GetZoneId());
+            Core::PushMsg<Core::EProducerType::Broadcast>(EZoneMsg::FanoutFlush, target.broadcast, target.broadcastOwner);
+            const auto before = _timeline.size();
+            for (int32_t i = 0; i < 500; ++i)
+            {
+                ASSERT_NO_FATAL_FAILURE(Drain());
+                if (std::ranges::any_of(_timeline | std::views::drop(before),
+                                        [](const Event& event) { return event.source == Event::ESource::Fanout; }))
+                {
+                    return;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds{2});
+            }
+            FAIL() << "BROADCAST 레인이 묶음을 내보내지 않았다";
+        }
+
+        // 물약 하나를 든 1 과 그 둘레의 2(HP 통지가 팬아웃으로도 나가게). 시야가 맞은 뒤 타임라인을 비운다.
+        void EnterWithNeighbour(const Common::ItemId potion)
+        {
+            ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+            ASSERT_NO_FATAL_FAILURE(EnterWith(2, kNpcX + 2.0f, 0, {}));
+            ASSERT_NO_FATAL_FAILURE(Tick());
+            ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+            _timeline.clear();
+        }
+
+        // TickProcessor::RequestZoneTransfer 가 하는 송신(링크로 바로)을 그대로 한다.
+        void SendZoneTransfer(const int64_t playerId)
+        {
+            const auto player = Find(playerId);
+            ASSERT_NE(player, nullptr);
+            ASSERT_TRUE(player->TryBeginZoneCrossing());
+            const auto packet = TickProcessor::ToZoneTransfer(_zone->GetZoneId(), *player, 99.0f, kNpcY);
+            Common::SendPlayerStream(_worldSession, PacketId::Z2WPlayerStream, player->GetPlayerId(), player->GetClientSessionId(), packet);
+            ASSERT_NO_FATAL_FAILURE(Drain());
+        }
+
+        [[nodiscard]] std::vector<Event> OwnHpLike(const int64_t playerId) const
+        {
+            return _timeline | std::views::filter([playerId](const Event& event) {
+                       return event.clientSessionId == ClientOf(playerId)
+                           && (event.packetId == PacketId::Z2CHpNotify || event.packetId == PacketId::Z2CAttackNotify);
+                   })
+                | std::ranges::to<std::vector>();
+        }
+
+        // 받는 쪽(클라이언트 OnHpNotify·공격 통지의 targetHp)이 마지막으로 쥐는 내 HP.
+        [[nodiscard]] int32_t LastOwnHpSeen(const int64_t playerId) const
+        {
+            int32_t hp = -1;
+            for (const auto& event : OwnHpLike(playerId))
+            {
+                if (event.packetId == PacketId::Z2CHpNotify)
+                {
+                    if (const auto notify = event.As<Common::Z2CHpNotify>(); notify.unitId == UnitId{playerId})
+                    {
+                        hp = notify.hp;
+                    }
+                }
+                else if (const auto notify = event.As<Common::Z2CAttackNotify>(); notify.target == UnitId{playerId})
+                {
+                    hp = notify.targetHp;
+                }
+            }
+            return hp;
+        }
+    };
+
+    // 물약 HP 통지는 둘레 묶음이라 링크에는 결과 패킷 뒤에 나간다(MP 는 직접 보내 결과 앞). 그래서 "HP 는 결과 바로 앞"을 약속하지 않는다.
+    // 관찰 훅 받침(ZoneFlowTest)은 팬아웃을 내놓은 시점에 적어 이 차이를 못 잡는다.
+    TEST_F(ZoneFlowWireTest, PotionHpNotifyReachesTheLinkAfterTheResult)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWithNeighbour(potion));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+
+        EXPECT_EQ(Use(potion).errorCode, 0);
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto ids = IdsFor(1);
+        const auto hp = std::ranges::find(ids, PacketId::Z2CHpNotify);
+        const auto result = std::ranges::find(ids, PacketId::Z2CItemUseResult);
+        ASSERT_NE(hp, ids.end());
+        ASSERT_NE(result, ids.end());
+        EXPECT_LT(result, hp) << "묶음은 레인이 비울 때 나간다";
+        EXPECT_EQ(LastOwnHpSeen(1), 100) << "받는 쪽은 결국 찬 HP 를 쥔다";
+    }
+
+    // 물약을 먹은 요청 처리와 같은 틱에 경계를 넘으면, 묶음에 남은 옛 존 HP 가 링크에 존 이동 요청보다 늦게 나간다.
+    // World 는 그 묶음을 바로 넘기고 존 이동은 새 존을 돌아오므로 새 존 입장 HP 보다 늦게 닿을 수 있다: 보낸 존을 실어 받는 쪽이 버린다.
+    // 받는 쪽 거르기: BotManagerTest.OwnHpNotifyFromThePreviousZoneIsIgnored
+    TEST_F(ZoneFlowWireTest, PotionHpQueuedBeforeACrossingTrailsTheZoneTransferAndCarriesTheOldZone)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWithNeighbour(potion));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+
+        EXPECT_EQ(Use(potion).errorCode, 0);
+        ASSERT_NO_FATAL_FAILURE(SendZoneTransfer(1));
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto ids = IdsFor(1);
+        const auto hp = std::ranges::find(ids, PacketId::Z2CHpNotify);
+        const auto transfer = std::ranges::find(ids, PacketId::Z2WZoneTransfer);
+        ASSERT_NE(hp, ids.end());
+        ASSERT_NE(transfer, ids.end());
+        EXPECT_LT(transfer, hp) << "묶음은 레인이 비울 때 나간다";
+        const auto notify = EventsFor(1, PacketId::Z2CHpNotify).front().As<Common::Z2CHpNotify>();
+        EXPECT_EQ(notify.zoneId, _zone->GetZoneId()) << "옛 존 번호를 보고 받는 쪽이 버린다";
+    }
+
+    // 본인 HP 를 묶음 없이 직접 보내면 안 되는 이유: 틱이 내놓은 피격 통지(묶음)가 아직 레인에 있을 때 물약을 먹으면,
+    // 직접 보낸 HP 통지가 피격 통지를 앞질러 받는 쪽이 물약 전 피격 값을 마지막으로 쥔다.
+    TEST_F(ZoneFlowWireTest, PotionAfterAHitInTheSameFlushLeavesTheHealedHpLast)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+        const UnitId monsterId{Core::Ruid::Create()};
+        const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{kNpcX + 2.0f, kNpcY}, kMonsterSpec);
+        _zone->Units().AddUnit(monster);
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());   // 편입·출현 통지
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(80, std::chrono::steady_clock::now());   // 150 -> 70
+        _timeline.clear();
+
+        auto bite = Find(1)->GetClassSpec().BasicAttack();
+        bite.damage = 30;
+        ASSERT_TRUE(_zone->Combat().Request(*monster, UnitId{1}, Common::kMonsterAttackSkill, bite, std::chrono::steady_clock::now()));
+        ASSERT_NO_FATAL_FAILURE(Tick());   // 피격 통지는 레인에 남는다
+        const auto hit = Find(1)->Get<CombatComponent>()->GetHp();
+        ASSERT_LT(hit, 70) << "맞았다(전제)";
+
+        EXPECT_EQ(Use(potion).errorCode, 0);
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto healed = Find(1)->Get<CombatComponent>()->GetHp();
+        ASSERT_EQ(healed, hit + 50);
+        EXPECT_EQ(LastOwnHpSeen(1), healed) << "받는 쪽이 마지막으로 쥔 HP 가 서버 값과 같다(피격 값 " << hit << ")";
+    }
+
+    // 피격 통지도 둘레 묶음이라, 맞은 틱의 묶음이 레인에 남은 채 경계를 넘으면 링크에 존 이동 요청보다 늦게 나간다.
+    // 받는 쪽 거르기: BotManagerTest.OwnAttackNotifyFromThePreviousZoneIsIgnored
+    TEST_F(ZoneFlowWireTest, HitQueuedBeforeACrossingTrailsTheZoneTransferAndCarriesTheOldZone)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {}));
+        const UnitId monsterId{Core::Ruid::Create()};
+        const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{kNpcX + 2.0f, kNpcY}, kMonsterSpec);
+        _zone->Units().AddUnit(monster);
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());   // 편입·출현 통지
+        _timeline.clear();
+
+        auto bite = Find(1)->GetClassSpec().BasicAttack();
+        bite.damage = 30;
+        ASSERT_TRUE(_zone->Combat().Request(*monster, UnitId{1}, Common::kMonsterAttackSkill, bite, std::chrono::steady_clock::now()));
+        ASSERT_NO_FATAL_FAILURE(Tick());   // 피격 통지는 레인에 남는다
+        ASSERT_NO_FATAL_FAILURE(SendZoneTransfer(1));
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto ids = IdsFor(1);
+        const auto attack = std::ranges::find(ids, PacketId::Z2CAttackNotify);
+        const auto transfer = std::ranges::find(ids, PacketId::Z2WZoneTransfer);
+        ASSERT_NE(attack, ids.end());
+        ASSERT_NE(transfer, ids.end());
+        EXPECT_LT(transfer, attack) << "묶음은 레인이 비울 때 나간다";
+        const auto notify = EventsFor(1, PacketId::Z2CAttackNotify).front().As<Common::Z2CAttackNotify>();
+        EXPECT_EQ(notify.target, UnitId{1});
+        EXPECT_EQ(notify.zoneId, _zone->GetZoneId()) << "옛 존 번호를 보고 받는 쪽이 버린다";
+    }
+
+    // 같은 존으로 되돌아온 입장은 존 번호가 같아, 존 이동 전 묶음에 남은 물약 HP 를 받는 쪽이 거르지 못한다.
+    TEST_F(ZoneFlowWireTest, ReturnedEntryAfterAPotionLeavesTheCurrentHpLast)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWithNeighbour(potion));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+
+        EXPECT_EQ(Use(potion).errorCode, 0);   // 100, HP 통지는 묶음에 남는다
+        ASSERT_NO_FATAL_FAILURE(SendZoneTransfer(1));
+        // 존 이동 중 피격: 피격 통지는 본인에게 가지 않는다(ReceiversOf).
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(30, std::chrono::steady_clock::now());   // 100 -> 70
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::W2ZEnterZone{
+            .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = kNpcX, .y = kNpcY}}));
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+
+        const auto server = Find(1)->Get<CombatComponent>()->GetHp();
+        ASSERT_EQ(server, 70);
+        EXPECT_EQ(LastOwnHpSeen(1), server) << "되돌아온 입장 뒤 받는 쪽이 마지막으로 쥔 HP 가 서버 값과 같다";
+    }
+
+    // 입장 통지는 링크로 바로 나가고 입장 HP 는 둘레 묶음이라 BROADCAST 레인이 비울 때 나간다: 받는 쪽엔 다른 틱에 닿을 수 있다.
+    // 받는 쪽: BotManagerTest.LowHpBotCrossingIntoAZoneDoesNotRestBeforeItsNewHpArrives
+    TEST_F(ZoneFlowWireTest, EnteringHpLeavesAfterTheEnterNotifyOnlyWhenTheBroadcastLaneFlushes)
+    {
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::W2ZEnterZone{
+            .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = kNpcX, .y = kNpcY},
+            .characterClass = Common::ECharacterClass::Knight}));
+        const auto beforeFlush = IdsFor(1);
+        ASSERT_NE(std::ranges::find(beforeFlush, PacketId::Z2CEnterZoneNotify), beforeFlush.end());
+        EXPECT_EQ(std::ranges::find(beforeFlush, PacketId::Z2CHpNotify), beforeFlush.end()) << "레인이 비우기 전엔 입장 HP 가 링크에 없다";
+
+        ASSERT_NO_FATAL_FAILURE(FlushBroadcast());
+        const auto ids = IdsFor(1);
+        const auto enter = std::ranges::find(ids, PacketId::Z2CEnterZoneNotify);
+        const auto hp = std::ranges::find(ids, PacketId::Z2CHpNotify);
+        ASSERT_NE(hp, ids.end());
+        EXPECT_LT(enter, hp);
+        const auto notify = EventsFor(1, PacketId::Z2CHpNotify).front().As<Common::Z2CHpNotify>();
+        EXPECT_EQ(notify.unitId, UnitId{1});
+        EXPECT_EQ(notify.zoneId, _zone->GetZoneId()) << "봇은 이 존 번호로 새 존 HP 를 받아들인다(BotAgent Z2CHpNotify)";
+    }
+
+    TEST_F(ZoneFlowShopTest, BuyTakesGoldAddsPotionsAndTheResultComesAfterTheTaskResult)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX + 2.0f, 100, {}));
+
+        EXPECT_EQ(Buy(1, 4, 3), 0);
+        EXPECT_EQ(Gold(1), 40) << "HP 물약 20 x 3";
+        EXPECT_EQ(Find(1)->Get<BagModel>().CountOf(Common::ItemTemplateId{4}), 3);
+
+        const auto ids = IdsFor(1);
+        const auto task = std::ranges::find(ids, PacketId::Z2CTaskResult);
+        const auto result = std::ranges::find(ids, PacketId::Z2CNpcShopBuyResult);
+        ASSERT_NE(task, ids.end());
+        ASSERT_NE(result, ids.end());
+        EXPECT_LT(task, result) << "결과를 받은 클라이언트가 바뀐 가방을 이미 갖고 있게";
+        const auto taskResult = EventsFor(1, PacketId::Z2CTaskResult).front().As<Common::Z2CTaskResult>();
+        EXPECT_EQ(taskResult.tasks.size(), 2u) << "묶음 추가 + 골드 감소가 한 작업 단위";
+
+        const auto buy = OnlyResult<Common::Z2CNpcShopBuyResult>(1);
+        EXPECT_EQ(buy.npcId, 1);
+        EXPECT_EQ(buy.templateId, 4);
+        EXPECT_EQ(buy.count, 3);
+    }
+
+    TEST_F(ZoneFlowShopTest, BuyIsRefusedForTheWrongNpcFarAwayUnsoldItemsBadCountsAndShortGold)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX + 2.0f, 30, {}));
+
+        EXPECT_EQ(Buy(2, 4, 1), Code(EErrorCode::NpcNotFound)) << "마을 사람은 상점이 아니다";
+        EXPECT_EQ(Buy(3, 4, 1), Code(EErrorCode::NpcNotFound)) << "다른 존의 상점";
+        EXPECT_EQ(Buy(99, 4, 1), Code(EErrorCode::NpcNotFound)) << "없는 NPC";
+        EXPECT_EQ(Buy(1, 1, 1), Code(EErrorCode::ShopItemNotSold)) << "이 NPC 가 팔지 않는 아이템";
+        EXPECT_EQ(Buy(1, 4, 0), Code(EErrorCode::InvalidItemCount));
+        EXPECT_EQ(Buy(1, 4, Common::kMaxShopBuyCount + 1), Code(EErrorCode::InvalidItemCount));
+        EXPECT_EQ(Buy(1, 4, 2), Code(EErrorCode::NotEnoughCurrency)) << "40 > 30";
+        EXPECT_EQ(Find(1)->Get<BagModel>().GetStackCount(), 0u) << "골드가 모자라면 먼저 넣은 묶음을 되돌린다";
+        EXPECT_EQ(Gold(1), 30);
+
+        ASSERT_NO_FATAL_FAILURE(EnterWith(2, kNpcX + Common::kNpcShopRange + 1.0f, 100, {}));
+        _timeline.clear();
+        ASSERT_NO_FATAL_FAILURE(FromWorld(2, Common::C2ZNpcShopBuy{.npcId = 1, .templateId = 4, .count = 1}));
+        EXPECT_EQ(OnlyResult<Common::Z2CNpcShopBuyResult>(2).errorCode, Code(EErrorCode::NpcTooFar));
+        EXPECT_EQ(Gold(2), 100);
+    }
+
+    TEST_F(ZoneFlowShopTest, BuyIntoAFullBagKeepsTheGold)
+    {
+        std::vector<Common::ItemInfo> full;
+        for (int64_t index = 0; index < static_cast<int64_t>(Common::kMaxBagSlots); ++index)
+        {
+            full.push_back(Common::ItemInfo{Common::ItemId{9000 + index}, Common::ItemTemplateId{1}, ZoneLimits{}.maxItemStack});
+        }
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 100, std::move(full)));
+
+        EXPECT_EQ(Buy(1, 5, 1), Code(EErrorCode::BagFull));
+        EXPECT_EQ(Gold(1), 100);
+    }
+
+    TEST_F(ZoneFlowShopTest, SellingPartOfAStackChangesTheCountAndSellingTheRestDeletesIt)
+    {
+        const Common::ItemId fur{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX + 40.0f, 0,
+                                          {Common::ItemInfo{fur, Common::ItemTemplateId{2}, 5},
+                                           Common::ItemInfo{Common::ItemId{9002}, Common::ItemTemplateId{6}, 1}}));
+
+        const auto part = Sell(fur, 2);
+        EXPECT_EQ(part.errorCode, 0) << "파는 곳은 NPC 거리를 보지 않는다";
+        EXPECT_EQ(part.gold, 6) << "털가죽 3 x 2";
+        EXPECT_EQ(Gold(1), 6);
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(fur)->count, 3);
+
+        EXPECT_EQ(Sell(fur, 4).errorCode, Code(EErrorCode::InvalidItemCount)) << "가진 수보다 많이";
+        EXPECT_EQ(Sell(fur, 0).errorCode, Code(EErrorCode::InvalidItemCount));
+
+        const auto rest = Sell(fur, 3);
+        EXPECT_EQ(rest.errorCode, 0);
+        EXPECT_EQ(Gold(1), 15);
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(fur), nullptr);
+        const auto taskResult = EventsFor(1, PacketId::Z2CTaskResult).front().As<Common::Z2CTaskResult>();
+        EXPECT_TRUE(std::ranges::any_of(taskResult.tasks, [](const Common::TaskRecord& record) {
+            return record.kind == static_cast<uint16_t>(Common::ETaskType::ItemDel);
+        })) << "다 팔면 묶음 삭제(ItemDel)";
+
+        const auto gone = Sell(fur, 1);
+        EXPECT_EQ(gone.errorCode, Code(EErrorCode::ItemNotFound));
+        EXPECT_EQ(gone.gold, 0);
+        EXPECT_EQ(Sell(Common::ItemId{9002}, 1).errorCode, Code(EErrorCode::ItemNotSellable));
+        EXPECT_EQ(Gold(1), 15);
+    }
+
+    TEST_F(ZoneFlowShopTest, PotionHealsTellsTheNeighboursAndTheLastOneDeletesTheStack)
+    {
+        const Common::ItemId hpPotion{9001};
+        const Common::ItemId mpPotion{9002};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0,
+                                          {Common::ItemInfo{hpPotion, Common::ItemTemplateId{4}, 1},
+                                           Common::ItemInfo{mpPotion, Common::ItemTemplateId{5}, 2},
+                                           Common::ItemInfo{Common::ItemId{9003}, Common::ItemTemplateId{1}, 1}},
+                                          Common::ECharacterClass::Mage));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(80, std::chrono::steady_clock::now());   // 90 -> 10
+
+        const auto used = Use(hpPotion);
+        EXPECT_EQ(used.errorCode, 0);
+        EXPECT_EQ(used.templateId, 4);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 60) << "50 찬다";
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(hpPotion), nullptr) << "마지막 하나면 묶음이 지워진다";
+        const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
+        ASSERT_EQ(hp.size(), 1u) << "둘레(자기 포함)에 HP 통지";
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 60);
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().maxHp, 90);
+
+        // 기술로 MP 를 쓴 뒤 MP 물약.
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));
+        ASSERT_EQ(Find(1)->Get<CombatComponent>()->GetMpView().mp, 5);
+        const auto mp = Use(mpPotion);
+        EXPECT_EQ(mp.errorCode, 0);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetMpView().mp, 30) << "30 을 넘게 차지 않는다";
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(mpPotion)->count, 1);
+        const auto mpNotify = EventsFor(1, PacketId::Z2CMpNotify);
+        ASSERT_EQ(mpNotify.size(), 1u);
+        EXPECT_EQ(mpNotify[0].As<Common::Z2CMpNotify>().mp, 30);
+
+        EXPECT_EQ(Use(Common::ItemId{9003}).errorCode, Code(EErrorCode::ItemNotUsable)) << "재료는 먹지 못한다";
+        EXPECT_EQ(Use(Common::ItemId{12345}).errorCode, Code(EErrorCode::ItemNotFound));
+    }
+
+    TEST_F(ZoneFlowShopTest, DeadPlayerCannotDrinkAndTheDeletedStackComesBack)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100'000, std::chrono::steady_clock::now());
+
+        const auto used = Use(potion);
+        EXPECT_EQ(used.errorCode, Code(EErrorCode::ItemUserDead));
+        EXPECT_EQ(used.templateId, 0);
+        const auto* const back = Find(1)->Get<BagModel>().Find(potion);
+        ASSERT_NE(back, nullptr) << "묶음 삭제(ItemDel)를 되돌려 같은 itemId 로 살아난다";
+        EXPECT_EQ(back->count, 1);
+        EXPECT_EQ(back->templateId, Common::ItemTemplateId{4});
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 0);
+    }
+
+    TEST_F(ZoneFlowShopTest, EnteringSendsMpAndASkillWithoutEnoughMpIsRefusedWithoutBurningTheCooldown)
+    {
+        Common::W2ZEnterZone enter{.head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = kNpcX, .y = kNpcY},
+                                   .characterClass = Common::ECharacterClass::Knight};
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, enter));
+        const auto ids = IdsFor(1);
+        const auto snapshot = std::ranges::find(ids, PacketId::Z2CPlayerSnapshot);
+        const auto mp = std::ranges::find(ids, PacketId::Z2CMpNotify);
+        ASSERT_NE(mp, ids.end()) << "입장하면 내 MP 를 받는다";
+        EXPECT_LT(snapshot, mp);
+        EXPECT_EQ(EventsFor(1, PacketId::Z2CMpNotify).front().As<Common::Z2CMpNotify>().maxMp, 20);
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));
+        const auto rejected = EventsFor(1, PacketId::Z2CAttackRejected);
+        ASSERT_EQ(rejected.size(), 1u);
+        EXPECT_EQ(rejected[0].As<Common::Z2CAttackRejected>().reason, Common::EAttackReject::NotEnoughMp);
+        EXPECT_TRUE(Find(1)->Get<CombatComponent>()->IsSkillReady(Common::SkillId{7}, std::chrono::steady_clock::now()))
+            << "MP 가 모자라 거절된 기술은 쿨다운을 쓰지 않는다";
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetMpView().mp, 20);
+    }
+
+    TEST_F(ZoneFlowShopTest, RegenFillsHpAndMpOnEachBeatAndTellsTheRightPeople)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {}, Common::ECharacterClass::Mage));
+        ASSERT_NO_FATAL_FAILURE(EnterWith(2, kNpcX + 2.0f, 0, {}));
+        using namespace std::chrono_literals;
+        // 첫 틱은 편입과 시야, 둘째 틱에서 첫 박자가 지나간다(가득 차 있어 통지 없음).
+        const auto warm = std::chrono::steady_clock::now();
+        const std::chrono::milliseconds interval{ZoneLimits{}.regenIntervalMs};
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm));
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));   // MP 30 -> 5
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(40, std::chrono::steady_clock::now());   // 90 -> 50
+        _timeline.clear();
+
+        const auto start = warm + 1ms;
+        ASSERT_NO_FATAL_FAILURE(TickAt(start + interval - 1ms));
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 50) << "박자 전";
+        ASSERT_NO_FATAL_FAILURE(TickAt(start + interval));
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 52) << "한 박자에 hp_regen 2 한 번";
+        ASSERT_NO_FATAL_FAILURE(TickAt(start + interval * 2));
+        const auto resource = Find(1)->Get<CombatComponent>()->GetResourceView();
+        EXPECT_EQ(resource.hp.hp, 54);
+        EXPECT_EQ(resource.mp.mp, 9);
+
+        const auto seenByNeighbour = EventsFor(2, PacketId::Z2CHpNotify);
+        ASSERT_EQ(seenByNeighbour.size(), 2u) << "둘레 사람도 HP 가 차는 것을 본다";
+        EXPECT_EQ(seenByNeighbour.back().As<Common::Z2CHpNotify>().hp, 54);
+        EXPECT_EQ(EventsFor(1, PacketId::Z2CMpNotify).size(), 2u);
+        EXPECT_TRUE(EventsFor(2, PacketId::Z2CMpNotify).empty()) << "MP 는 본인만";
+    }
+
+    // 옛 존의 회복 통지가 새 존의 입장 MP 보다 늦게 닿으면 가득 찬 새 존 값을 덮는다: 존 이동 중에는 NotifyHp 처럼 보내지 않는다.
+    TEST_F(ZoneFlowShopTest, RegenSendsNoMpWhileCrossingZones)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {}, Common::ECharacterClass::Mage));
+        using namespace std::chrono_literals;
+        const auto warm = std::chrono::steady_clock::now();
+        const std::chrono::milliseconds interval{ZoneLimits{}.regenIntervalMs};
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm));
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));   // MP 30 -> 5
+        ASSERT_TRUE(Find(1)->TryBeginZoneCrossing());
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms + interval));
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetMpView().mp, 7) << "옛 존의 틱은 회복을 계속 돈다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CMpNotify).empty()) << "존 이동 중에는 MP 를 보내지 않는다";
+    }
+
+    // 하나도 차지 않을 물약은 거절하고 물약을 돌려준다(가득 찬 HP 에 HP 물약, 가득 찬 MP 에 MP 물약).
+    TEST_F(ZoneFlowShopTest, PotionThatWouldFillNothingIsRefusedAndKept)
+    {
+        const Common::ItemId hpPotion{9001};
+        const Common::ItemId mpPotion{9002};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0,
+                                          {Common::ItemInfo{hpPotion, Common::ItemTemplateId{4}, 1},
+                                           Common::ItemInfo{mpPotion, Common::ItemTemplateId{5}, 2}},
+                                          Common::ECharacterClass::Mage));
+
+        const auto fullHp = Use(hpPotion);
+        EXPECT_EQ(fullHp.errorCode, Code(EErrorCode::ItemNoEffect));
+        EXPECT_EQ(fullHp.templateId, 0);
+        ASSERT_NE(Find(1)->Get<BagModel>().Find(hpPotion), nullptr) << "마지막 하나도 지우지 않는다";
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(hpPotion)->count, 1);
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty()) << "World·DB 로 아무것도 가지 않는다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CHpNotify).empty());
+
+        EXPECT_EQ(Use(mpPotion).errorCode, Code(EErrorCode::ItemNoEffect));
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(mpPotion)->count, 2);
+
+        // HP 가 조금이라도 비면 먹는다(MP 가 가득이어도 HP 물약은 HP 만 본다).
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(1, std::chrono::steady_clock::now());
+        EXPECT_EQ(Use(hpPotion).errorCode, 0);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 90);
+    }
+
+    // 성공으로 정한 뒤 보내기 전에 던지면 Z2CTaskResult·World 스트림이 안 나갔다: 결과 패킷도 성공이라 하지 않는다.
+    TEST_F(ZoneFlowShopTest, ExceptionAfterTheCommitDecisionDoesNotReportSuccess)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 100, {}));
+        int32_t errorCode = -1;
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeSendFrames)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            StdoutCapture capture;
+            errorCode = Buy(1, 4, 1);
+            (void)capture.Take();
+        }
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CTaskResult).empty()) << "태스크 결과는 못 나갔다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
+        EXPECT_EQ(errorCode, Code(EErrorCode::TaskSendFailed)) << "클라이언트 가방은 바뀌지 않았으니 성공이라 하지 않는다";
+    }
+
+    // 판정 앞 바이트 단계 실패(TaskWriteFailed)는 사기·팔기·먹기 모두 되돌린다.
+    TEST_F(ZoneFlowShopTest, TaskWriteFailureRollsBackBuy)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 100, {}));
+        const FaultHookGuard hook([](const FaultPoint point) {
+            if (point == FaultPoint::BeforeWorldStreamBytes)
+            {
+                throw std::bad_alloc();
+            }
+        });
+        StdoutCapture capture;
+        const auto errorCode = Buy(1, 4, 2);
+        (void)capture.Take();
+        EXPECT_EQ(errorCode, Code(EErrorCode::TaskWriteFailed));
+        EXPECT_EQ(Gold(1), 100);
+        EXPECT_EQ(Find(1)->Get<BagModel>().GetStackCount(), 0u);
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
+    }
+
+    TEST_F(ZoneFlowShopTest, TaskWriteFailureRollsBackSellingAndTheDeletedStackComesBackWithTheSameId)
+    {
+        const Common::ItemId fur{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 7, {Common::ItemInfo{fur, Common::ItemTemplateId{2}, 5}}));
+        const FaultHookGuard hook([](const FaultPoint point) {
+            if (point == FaultPoint::BeforeTaskResultBytes)
+            {
+                throw std::bad_alloc();
+            }
+        });
+        StdoutCapture capture;
+        const auto all = Sell(fur, 5);
+        const auto part = Sell(fur, 2);
+        (void)capture.Take();
+
+        EXPECT_EQ(all.errorCode, Code(EErrorCode::TaskWriteFailed));
+        EXPECT_EQ(all.gold, 0) << "되돌렸으면 받은 골드는 0";
+        EXPECT_EQ(part.errorCode, Code(EErrorCode::TaskWriteFailed));
+        EXPECT_EQ(part.gold, 0);
+        const auto* const back = Find(1)->Get<BagModel>().Find(fur);
+        ASSERT_NE(back, nullptr) << "다 판 묶음(ItemDel)이 같은 itemId 로 살아난다";
+        EXPECT_EQ(back->count, 5);
+        EXPECT_EQ(back->templateId, Common::ItemTemplateId{2});
+        EXPECT_EQ(Gold(1), 7);
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2WUnitOfWorkStream).empty());
+    }
+
+    // HP 는 저장하지 않는 값이라 판정 앞 실패에도 되돌리지 않는다(문서의 의도). 물약은 돌아온다.
+    // 실패여도 찬 HP 를 알린다: 가득 찼다면 회복 통지가 더 없어 화면이 물약 전 값에 남는다.
+    TEST_F(ZoneFlowShopTest, TaskWriteFailureReturnsThePotionButKeepsTheHeal)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+        const FaultHookGuard hook([](const FaultPoint point) {
+            if (point == FaultPoint::BeforeWorldStreamBytes)
+            {
+                throw std::bad_alloc();
+            }
+        });
+        StdoutCapture capture;
+        const auto used = Use(potion);
+        (void)capture.Take();
+
+        EXPECT_EQ(used.errorCode, Code(EErrorCode::TaskWriteFailed));
+        EXPECT_EQ(used.templateId, 0);
+        ASSERT_NE(Find(1)->Get<BagModel>().Find(potion), nullptr);
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(potion)->count, 1);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100) << "찬 HP 는 그대로";
+        const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
+        ASSERT_EQ(hp.size(), 1u) << "실패여도 찬 HP 는 알린다";
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 100);
+    }
+
+    // 결과 앞의 HP 통지(할당이 있다)가 던져도 그 요청의 결과 패킷은 나간다: 보조 통지 실패가 결과 누락이 되지 않게.
+    TEST_F(ZoneFlowShopTest, ThrowingHealNotifyStillSendsTheResult)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+        int32_t throws = 0;
+        _zone->SetFanoutObserverForTest([&throws](const std::vector<Core::SessionId>&, const PacketId packetId, const std::vector<byte>&) {
+            if (packetId == PacketId::Z2CHpNotify)
+            {
+                ++throws;
+                throw std::bad_alloc();
+            }
+        });
+
+        StdoutCapture capture;
+        const auto used = Use(potion);
+        (void)capture.Take();
+
+        ASSERT_EQ(throws, 1) << "HP 통지가 실제로 던졌다(전제)";
+        EXPECT_EQ(used.errorCode, 0) << "결과 패킷이 나갔다";
+        EXPECT_EQ(used.templateId, 4);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100);
+    }
+
+    // 판정 뒤 보내기 실패(TaskSendFailed)도 찬 HP 를 알린다. 링크에 나가는 순서는 ZoneFlowWireTest 가 본다(이 받침은 팬아웃을 내놓은 시점에 적는다).
+    TEST_F(ZoneFlowShopTest, SendFailureAfterDrinkingStillTellsTheHeal)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 1}}));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());   // 150 -> 50
+        const FaultHookGuard hook([](const FaultPoint point) {
+            if (point == FaultPoint::BeforeSendFrames)
+            {
+                throw std::bad_alloc();
+            }
+        });
+        StdoutCapture capture;
+        const auto used = Use(potion);
+        (void)capture.Take();
+
+        EXPECT_EQ(used.errorCode, Code(EErrorCode::TaskSendFailed));
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100);
+        const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
+        ASSERT_EQ(hp.size(), 1u);
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 100);
+    }
+
+    // 기술(BASIC)과 회복(TICK)의 MP 통지는 따로 나가 늦게 닿을 수 있다. MP 가 가득 차면 회복 통지가 더 없어 늦은 옛 값을
+    // "다음 통지"가 맞춰 주지 않는다: 그래서 통지마다 순번을 싣고 받는 쪽이 옛 순번을 버린다.
+    TEST_F(ZoneFlowShopTest, MpNotifiesCarryAnOrderAndNothingFollowsOnceMpIsFull)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {}, Common::ECharacterClass::Mage));
+        using namespace std::chrono_literals;
+        const auto warm = std::chrono::steady_clock::now();
+        const std::chrono::milliseconds interval{ZoneLimits{}.regenIntervalMs};
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm));
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));   // MP 30 -> 5
+        // mp_regen 2: 5 -> 7 -> ... -> 29 -> 30 은 13 박자. 두 박자 더 돌린다.
+        for (int beat = 1; beat <= 15; ++beat)
+        {
+            ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms + interval * beat));
+        }
+
+        const auto notifies = EventsFor(1, PacketId::Z2CMpNotify);
+        ASSERT_EQ(notifies.size(), 14u) << "기술 뒤 하나, 회복 박자마다 하나(13). 가득 찬 뒤로는 없다";
+        const auto skill = notifies.front().As<Common::Z2CMpNotify>();
+        const auto full = notifies.back().As<Common::Z2CMpNotify>();
+        EXPECT_EQ(skill.mp, 5);
+        EXPECT_EQ(full.mp, 30);
+        EXPECT_LT(skill.seq, full.seq) << "기술 통지가 가득 찬 회복 통지보다 늦게 닿아도 받는 쪽이 옛 값으로 알아본다";
+        EXPECT_EQ(full.zoneId, _zone->GetZoneId()) << "옛 존 통지를 받는 쪽이 존 번호로 버리게";
+    }
+
+    // 존 이동 표시가 서 있는 동안 본인 HP·MP 통지는 막힌다. World 가 되돌려 보내면 표시를 푼 뒤 지금 값으로 한 번 맞춘다:
+    // 그 사이 가득 찼으면 회복 통지가 더 없어 화면이 이동 전 값에 남는다.
+    TEST_F(ZoneFlowShopTest, ReturnedEntryResendsTheHpAndMpBlockedWhileCrossing)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 0, {}, Common::ECharacterClass::Mage));
+        using namespace std::chrono_literals;
+        const auto warm = std::chrono::steady_clock::now();
+        const std::chrono::milliseconds interval{ZoneLimits{}.regenIntervalMs};
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm));
+        ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));   // MP 30 -> 5
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(40, std::chrono::steady_clock::now());   // 90 -> 50
+        ASSERT_TRUE(Find(1)->TryBeginZoneCrossing());
+        _timeline.clear();
+        for (int beat = 1; beat <= 15; ++beat)
+        {
+            ASSERT_NO_FATAL_FAILURE(TickAt(warm + 1ms + interval * beat));   // MP 5 -> 30(가득), HP 50 -> 80
+        }
+        ASSERT_TRUE(EventsFor(1, PacketId::Z2CMpNotify).empty()) << "존 이동 중에는 막혔다";
+        ASSERT_TRUE(EventsFor(1, PacketId::Z2CHpNotify).empty()) << "존 이동 중에는 막혔다";
+        _timeline.clear();
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::W2ZEnterZone{
+            .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = kNpcX, .y = kNpcY},
+            .characterClass = Common::ECharacterClass::Mage}));   // World 가 갈 곳을 못 찾아 되돌려 보냈다
+
+        ASSERT_FALSE(Find(1)->IsCrossingZone());
+        const auto mp = EventsFor(1, PacketId::Z2CMpNotify);
+        ASSERT_EQ(mp.size(), 1u) << "되돌아온 입장도 지금 MP 를 받는다";
+        EXPECT_EQ(mp[0].As<Common::Z2CMpNotify>().mp, 30);
+        const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
+        ASSERT_EQ(hp.size(), 1u) << "되돌아온 입장도 지금 HP 를 받는다";
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().unitId, UnitId{1});
+        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 80);
+    }
+
+    // 새 존은 Player 를 새로 만들어 HP 가 다시 찬다: 클라이언트가 옛 존의 깎인 HP 를 들고 있지 않게 입장 때 내 HP 도 보낸다.
+    TEST_F(ZoneFlowShopTest, EnteringSendsMyHpAfterTheSnapshot)
+    {
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::W2ZEnterZone{
+            .head = Common::W2ZEnterZoneHead{.zoneId = _zone->GetZoneId(), .x = kNpcX, .y = kNpcY},
+            .characterClass = Common::ECharacterClass::Knight}));
+        const auto ids = IdsFor(1);
+        const auto snapshot = std::ranges::find(ids, PacketId::Z2CPlayerSnapshot);
+        const auto hp = std::ranges::find(ids, PacketId::Z2CHpNotify);
+        ASSERT_NE(hp, ids.end()) << "입장하면 내 HP 를 받는다";
+        EXPECT_LT(snapshot, hp);
+        const auto notify = EventsFor(1, PacketId::Z2CHpNotify).front().As<Common::Z2CHpNotify>();
+        EXPECT_EQ(notify.unitId, UnitId{1});
+        EXPECT_EQ(notify.hp, 150);
+        EXPECT_EQ(notify.maxHp, 150);
+    }
+
+    TEST_F(ZoneFlowShopTest, BuySellAndDrinkAreRefusedWhileCrossingZones)
+    {
+        const Common::ItemId potion{9001};
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 100, {Common::ItemInfo{potion, Common::ItemTemplateId{4}, 2}}));
+        (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(100, std::chrono::steady_clock::now());
+        ASSERT_TRUE(Find(1)->TryBeginZoneCrossing());
+
+        EXPECT_EQ(Buy(1, 4, 1), Code(EErrorCode::ZoneTransferInProgress));
+        EXPECT_EQ(Sell(potion, 1).errorCode, Code(EErrorCode::ZoneTransferInProgress));
+        EXPECT_EQ(Use(potion).errorCode, Code(EErrorCode::ZoneTransferInProgress));
+        EXPECT_EQ(Gold(1), 100);
+        EXPECT_EQ(Find(1)->Get<BagModel>().Find(potion)->count, 2);
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 50);
     }
 }

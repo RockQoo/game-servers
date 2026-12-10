@@ -47,7 +47,7 @@ namespace Common
         UnitId unitId{};
         EUnitKind kind{};
         // 종류 안의 모양. 몬스터는 MonsterTemplateId(monsters.csv id), 플레이어는 직업(ECharacterClass,
-        // classes.csv id -- 머리 위 이름 옆 직업 표시), 룻은 EItemType(0 = 골드)
+        // classes.csv id -- 머리 위 이름 옆 직업 표시), 룻은 아이템 번호(items.csv id, 그래서 아이템 id 는 255 까지, 0 = 골드)
         uint8_t variant{};
         Position position{};
         int32_t hp{};
@@ -220,10 +220,12 @@ namespace Common
     // 공격 한 번의 결과. 대상의 시야 Near(3x3)에 보내고, 죽인 한 방(targetHp 0)만 Far(5x5 테두리)까지 보낸다.
     // attackerAt·targetAt 은 서버가 사거리 판정(1단계)에 쓴 두 위치다. 클라이언트가 자기 화면의 위치와 나란히 그려
     // "서버는 어디서 맞았다고 봤나"를 확인한다(경계 너머 대상이면 targetAt 은 고스트 위치). 뒤에 붙여 옛 읽기도 앞 25바이트는 그대로다.
+    // 둘레 통지(묶음)라 옛 존에서 맞은 것이 존 이동 뒤 새 존 입장 HP 보다 늦게 닿을 수 있다:
+    // 받는 쪽은 target 이 나인데 zoneId 가 마지막 입장 통지의 존과 다르면 targetHp 를 내 HP 로 쓰지 않는다(Z2CHpNotify 와 같은 규칙).
     struct Z2CAttackNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CAttackNotify;
-        static constexpr size_t kWireBytes = 41;   // 와이어 고정 크기(생성기 계산)
+        static constexpr size_t kWireBytes = 45;   // 와이어 고정 크기(생성기 계산)
 
         UnitId attacker{};
         UnitId target{};
@@ -232,8 +234,10 @@ namespace Common
         int32_t targetHp{};
         Position attackerAt{};
         Position targetAt{};
+        // 판정한 존(대상이 있는 존). 고스트로 옆 존에 넘어가도 이 값은 그대로다
+        ZoneId zoneId{};
 
-        SERIALIZE_FIELDS(attacker, target, skill, damage, targetHp, attackerAt, targetAt)
+        SERIALIZE_FIELDS(attacker, target, skill, damage, targetHp, attackerAt, targetAt, zoneId)
     };
 
     // 공격이 받아들여지지 않았다. 공격한 사람에게만 간다.
@@ -388,5 +392,124 @@ namespace Common
         std::vector<TaskRecord> tasks{};
 
         SERIALIZE_FIELDS(errorCode, requestPacketId, requestId, tasks)
+    };
+
+    // HP 가 전투 밖의 이유로 바뀌었다(자연 회복·물약, Docs/npc-shop.html). 그 사람 둘레(Near, 본인 포함)에 보낸다 -- 머리 위 HP 막대.
+    // 피해는 Z2CAttackNotify 의 targetHp, 부활은 Z2CRespawnNotify 가 알린다.
+    // 둘레 통지(묶음)라 같은 요청의 결과 패킷보다 늦게 닿을 수 있고, 옛 존 것이 존 이동 뒤 새 존 입장 HP 보다 늦게 닿을 수 있다:
+    // 받는 쪽은 내 unitId 인데 zoneId 가 마지막 입장 통지의 존과 다르면 버린다.
+    struct Z2CHpNotify
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CHpNotify;
+        static constexpr size_t kWireBytes = 20;   // 와이어 고정 크기(생성기 계산)
+
+        UnitId unitId{};
+        int32_t hp{};
+        int32_t maxHp{};
+        // 보낸 존. 받는 쪽은 내 HP 통지가 마지막 입장 통지의 존과 다르면 버린다
+        ZoneId zoneId{};
+
+        SERIALIZE_FIELDS(unitId, hp, maxHp, zoneId)
+    };
+
+    // 내 MP. **본인에게만** 보낸다(둘레는 남의 MP 를 그리지 않는다): 입장 직후, 기술을 쓴 뒤, 자연 회복·물약·레벨 업 뒤.
+    // maxMp 0 = 이 직업은 MP 를 쓰지 않는다(classes.csv max_mp).
+    // 기술·물약(요청 처리 스레드 큐)과 자연 회복(틱)이 따로 보내 늦게 닿을 수 있어 seq 로 옛 값을 가린다.
+    // seq 는 존의 Player 마다 0 부터 센다(되돌아온 입장은 같은 Player 라 이어서 센다). 받는 쪽은 입장 통지에서 다시 세고,
+    // zoneId 가 마지막 입장 통지의 존과 다르면 옛 존 통지라 버린다(옛 존 큰 순번이 새 존 통지를 막지 않게).
+    struct Z2CMpNotify
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CMpNotify;
+        static constexpr size_t kWireBytes = 16;   // 와이어 고정 크기(생성기 계산)
+
+        int32_t mp{};
+        int32_t maxMp{};
+        // 존 서버가 이 사람의 MP·최대 MP 를 바꿀 때마다 1 올린다. 받는 쪽은 입장 통지 뒤 같은 존에서 받은 가장 큰 값보다 작은 것을 버린다(넘침은 차이로 비교)
+        uint32_t seq{};
+        // 보낸 존. 받는 쪽은 마지막 입장 통지의 존과 다르면 버린다
+        ZoneId zoneId{};
+
+        SERIALIZE_FIELDS(mp, maxMp, seq, zoneId)
+    };
+
+    // 상점 NPC 에게서 산다(Docs/npc-shop.html). 서버가 NPC(같은 존·거리)·품목·개수·골드·가방 자리를 보고, 골드 차감과 아이템 추가를
+    // 한 작업 단위로 한다. 바뀐 골드·가방은 Z2CTaskResult, 결말은 Z2CNpcShopBuyResult.
+    struct C2ZNpcShopBuy
+    {
+        static constexpr PacketId kPacketId = PacketId::C2ZNpcShopBuy;
+        static constexpr size_t kWireBytes = 8;   // 와이어 고정 크기(생성기 계산)
+
+        // npcs.csv id
+        uint16_t npcId{};
+        // items.csv id
+        uint16_t templateId{};
+        // 1 ~ Common::kMaxShopBuyCount
+        int32_t count{};
+
+        SERIALIZE_FIELDS(npcId, templateId, count)
+    };
+
+    // 가방의 묶음 하나에서 count 개를 판다(가진 수까지, 다 팔면 묶음이 지워진다 -- ItemDel). 값은 items.csv sell_price x count.
+    struct C2ZNpcShopSell
+    {
+        static constexpr PacketId kPacketId = PacketId::C2ZNpcShopSell;
+        static constexpr size_t kWireBytes = 12;   // 와이어 고정 크기(생성기 계산)
+
+        ItemId itemId{};
+        int32_t count{};
+
+        SERIALIZE_FIELDS(itemId, count)
+    };
+
+    // 가방의 물약 하나를 먹는다(묶음에서 1개, 마지막이면 묶음 삭제). 찬 HP·MP 는 Z2CHpNotify·Z2CMpNotify
+    struct C2ZItemUse
+    {
+        static constexpr PacketId kPacketId = PacketId::C2ZItemUse;
+        static constexpr size_t kWireBytes = 8;   // 와이어 고정 크기(생성기 계산)
+
+        ItemId itemId{};
+
+        SERIALIZE_FIELDS(itemId)
+    };
+
+    // C2ZNpcShopBuy 의 결말(성공 0 또는 EErrorCode). 산 사람에게만. 같은 요청의 Z2CTaskResult 뒤에 온다
+    struct Z2CNpcShopBuyResult
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CNpcShopBuyResult;
+        static constexpr size_t kWireBytes = 12;   // 와이어 고정 크기(생성기 계산)
+
+        int32_t errorCode{};
+        uint16_t npcId{};
+        uint16_t templateId{};
+        int32_t count{};
+
+        SERIALIZE_FIELDS(errorCode, npcId, templateId, count)
+    };
+
+    // C2ZNpcShopSell 의 결말. gold = 받은 골드(실패면 0)
+    struct Z2CNpcShopSellResult
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CNpcShopSellResult;
+        static constexpr size_t kWireBytes = 24;   // 와이어 고정 크기(생성기 계산)
+
+        int32_t errorCode{};
+        ItemId itemId{};
+        int32_t count{};
+        int64_t gold{};
+
+        SERIALIZE_FIELDS(errorCode, itemId, count, gold)
+    };
+
+    // C2ZItemUse 의 결말. templateId = 먹은 아이템(실패면 0)
+    struct Z2CItemUseResult
+    {
+        static constexpr PacketId kPacketId = PacketId::Z2CItemUseResult;
+        static constexpr size_t kWireBytes = 14;   // 와이어 고정 크기(생성기 계산)
+
+        int32_t errorCode{};
+        ItemId itemId{};
+        uint16_t templateId{};
+
+        SERIALIZE_FIELDS(errorCode, itemId, templateId)
     };
 }

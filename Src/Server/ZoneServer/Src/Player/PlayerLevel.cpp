@@ -22,11 +22,12 @@ void PlayerLevel::AddModel(Player& player, const Common::LevelInfo start, const 
     (void)ApplyLevelStats(player, true);
 }
 
-CombatComponent::HpView PlayerLevel::ApplyLevelStats(Player& player, const bool healToFull)
+CombatComponent::ResourceView PlayerLevel::ApplyLevelStats(Player& player, const bool healToFull)
 {
     const auto& level = player.Get<LevelModel>();
     const auto maxHp = level.Spec().ScaleHp(player.GetClassSpec().maxHp);
-    return player.Get<CombatComponent>().WLock()->ApplyLevel(level.Get().level, maxHp, healToFull);
+    const auto maxMp = level.Spec().ScaleMp(player.GetClassSpec().maxMp);
+    return player.Get<CombatComponent>().WLock()->ApplyLevel(level.Get().level, maxHp, maxMp, healToFull);
 }
 
 void PlayerLevel::GrantKillExp(Player& player, Zone& zone, const int32_t exp)
@@ -39,7 +40,7 @@ void PlayerLevel::GrantKillExp(Player& player, Zone& zone, const int32_t exp)
 
     const auto before = level.Get();
 
-    std::optional<CombatComponent::HpView> leveledUp;
+    std::optional<CombatComponent::ResourceView> leveledUp;
     {
         ZoneUnitOfWork unitOfWork(&player);
         if (unitOfWork.IsFrozen())
@@ -68,12 +69,13 @@ void PlayerLevel::GrantKillExp(Player& player, Zone& zone, const int32_t exp)
     zone.NotifyVisible(player.GetUnitId(), Common::Z2CLevelUpNotify{
         .unitId = player.GetUnitId(),
         .level = after.level,
-        .hp = leveledUp->hp,
-        .maxHp = leveledUp->maxHp,
+        .hp = leveledUp->hp.hp,
+        .maxHp = leveledUp->hp.maxHp,
     });
+    CombatComponent::SendMp(zone, player, leveledUp->mp);
     LOG.Info(ELogCategory::Zone, "레벨 업")
         .KV("Zone", zone.GetZoneId()).KV("PlayerId", player.GetPlayerId())
-        .KV("From", before.level).KV("To", after.level).KV("Exp", after.exp).KV("MaxHp", leveledUp->maxHp);
+        .KV("From", before.level).KV("To", after.level).KV("Exp", after.exp).KV("MaxHp", leveledUp->hp.maxHp).KV("MaxMp", leveledUp->mp.maxMp);
 }
 
 void PlayerLevel::Rollback(Player& player, const Core::ITask& task, Core::RollbackUnitOfWork& sink)

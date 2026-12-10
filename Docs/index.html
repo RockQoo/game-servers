@@ -512,6 +512,7 @@ const auto hp = owner.Get&lt;CombatComponent&gt;()-&gt;GetHpView();   // 잠금 
     <tr><td>채팅</td><td>같은 존 전원</td><td><code>C2ZChat</code> → <code>Z2CChatNotify</code></td></tr>
     <tr><td>접속 유지</td><td>클라이언트가 로비에서 3초, 존에서 5초마다 ping을 보낸다. 13초 동안 아무 패킷도 없으면 World가 Gateway에 끊으라고 지시한다</td><td><code>C2WPing</code>, <code>W2GDisconnectClient</code></td></tr>
     <tr><td>오프라인 모드</td><td>유저가 경로를 찍고 접속을 끊으면, BotServer의 봇이 같은 캐릭터로 들어와 경로를 돌며 사냥·줍기·쉬기를 한다. 들어올 때는 World가 만든 1회용 토큰을 쓴다(<a href="offline-mode.html">문서</a>)</td><td><code>C2WOfflineStart</code> → <code>W2BOfflineStart</code>, <code>C2WOfflineLogin</code>, <code>Z2CBotStateNotify</code></td></tr>
+    <tr><td>상점 · 물약 · MP</td><td>마을 상점 주인에게서 물약을 사고, 가방의 재료·물약을 판다. 사기는 가방 넣기와 골드 빼기를 작업 단위 하나로 쓴다. 기술은 MP를 쓰고, HP·MP는 저절로 찬다(<a href="npc-shop.html">문서</a>)</td><td><code>C2ZNpcShopBuy</code>·<code>Sell</code>·<code>C2ZItemUse</code> → <code>Z2CTaskResult</code> + 결과, <code>Z2CHpNotify</code>, <code>Z2CMpNotify</code></td></tr>
   </table>
   <div class="card">
     <h3>시야(AOI): Near 와 Far</h3>
@@ -970,6 +971,7 @@ const size_t fixedBytes = BytesWithoutMails(packet)
     <tr><td>12-08</td><td><a href="client-bundle.html">ClientBundle</a></td><td>World·Gateway CPU 절반 이하</td></tr>
     <tr><td>12-09</td><td><a href="offline-mode.html">오프라인 모드</a></td><td>접속을 끊으면 서버 봇(BotServer)이 캐릭터를 대신 조종, 개발 봇과 봇 행동 트리 패널</td></tr>
     <tr><td>12-10</td><td><a href="zone-layout.html">맵 배치</a></td><td>존 6개(3×2, 한 변 400), 무리 배치와 소품, 존 서버 3개, 부하용 학살 숲</td></tr>
+    <tr><td>12-10</td><td><a href="npc-shop.html">NPC 상점과 물약, MP</a></td><td>마을 상점 주인·마을 사람, 물약 사기·팔기·먹기, 기술 MP와 자연 회복, 묶음 삭제 태스크</td></tr>
   </table>
 </section>
 </main>

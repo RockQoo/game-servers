@@ -8,4 +8,5 @@ void GameData::PostLoad()
     _monsters.PostLoad(*this);
     _classes.PostLoad(*this);
     _spawns.PostLoad(*this);
+    _npcShopItems.PostLoad(*this);
 }

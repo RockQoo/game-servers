@@ -30,10 +30,12 @@ function countsByZone(spawnsText, withDummies) {
   return counts;
 }
 
-test('커밋된 spawns.csv·props.csv 는 생성기 결과와 같다(손으로 고치지 않았다)', async () => {
-  const { spawnsText, propsText } = buildLayout(zonesText, monstersText);
+test('커밋된 spawns.csv·props.csv·npcs.csv·npc_shop_items.csv 는 생성기 결과와 같다(손으로 고치지 않았다)', async () => {
+  const { spawnsText, propsText, npcsText, shopText } = buildLayout(zonesText, monstersText);
   assert.equal(spawnsText, await read('spawns.csv'));
   assert.equal(propsText, await read('props.csv'));
+  assert.equal(npcsText, await read('npcs.csv'));
+  assert.equal(shopText, await read('npc_shop_items.csv'));
 });
 
 // 재현 시험: 지금 생성기는 정렬을 쓰지 않는다. 무작위 비교 정렬(sort(() => r() - 0.5))을 다시 쓰면 이 시험이 실패한다.

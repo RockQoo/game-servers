@@ -24,7 +24,7 @@ public:
     static void GrantKillExp(Player& player, Zone& zone, int32_t exp);
 
     // 전제: BASIC 레인(레벨을 잠금 없이 읽는다). healToFull 의 뜻은 CombatComponent::ApplyLevel.
-    static CombatComponent::HpView ApplyLevelStats(Player& player, const bool healToFull);
+    static CombatComponent::ResourceView ApplyLevelStats(Player& player, const bool healToFull);
 
     static void Rollback(Player& player, const Core::ITask& task, Core::RollbackUnitOfWork& sink);
 

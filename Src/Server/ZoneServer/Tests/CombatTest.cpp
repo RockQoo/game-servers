@@ -70,6 +70,62 @@ namespace
         EXPECT_TRUE(combat->IsDead());
     }
 
+    TEST(CombatComponentTest, SkillSpendsMpAndNotEnoughMpRefusesWithoutBurningTheCooldown)
+    {
+        CombatComponent combat(100, 3000ms, false, uint8_t{1}, 10);
+        const auto now = Clock::now();
+        Common::SkillSpec spec = ClassSpec::kDefaultBasicAttack;
+        spec.mpCost = 6;
+
+        ASSERT_TRUE(combat.TryBeginSkill(spec.id, spec, now));
+        EXPECT_EQ(combat.GetMpView().mp, 4);
+        EXPECT_EQ(combat.TryBeginSkill(spec.id, spec, now + 1ms).error(), Common::EAttackReject::Cooldown) << "쿨다운이 MP 보다 먼저";
+        EXPECT_EQ(combat.TryBeginSkill(spec.id, spec, now + 600ms).error(), Common::EAttackReject::NotEnoughMp);
+        EXPECT_TRUE(combat.IsSkillReady(spec.id, now + 600ms)) << "MP 거절은 쿨다운을 쓰지 않는다";
+        EXPECT_EQ(combat.GetMpView().mp, 4);
+
+        spec.mpCost = 4;
+        EXPECT_TRUE(combat.TryBeginSkill(spec.id, spec, now + 600ms)) << "딱 맞으면 쓴다";
+        EXPECT_EQ(combat.GetMpView().mp, 0);
+
+        CombatComponent noMp(100, 3000ms);   // 몬스터·max_mp 0 직업
+        spec.mpCost = 50;
+        EXPECT_TRUE(noMp.TryBeginSkill(spec.id, spec, now)) << "MP 를 쓰지 않는 유닛은 비용을 보지 않는다";
+    }
+
+    TEST(CombatComponentTest, RegenFillsOncePerBeatAndNotWhileDeadAndHealStopsAtTheMax)
+    {
+        CombatComponent combat(100, 3000ms, false, uint8_t{1}, 10, CombatComponent::Regen{.hp = 5, .mp = 2});
+        const auto start = Clock::now();
+        (void)combat.TakeDamage(30, start);
+        ASSERT_TRUE(combat.TryBeginSkill(Common::SkillId{9}, Common::SkillSpec{.cooldownMs = 1, .id = Common::SkillId{9}, .mpCost = 9}, start));
+
+        const auto first = combat.TryRegen(start, 3000ms);
+        ASSERT_TRUE(first);
+        EXPECT_EQ(first->now.hp.hp, 75);
+        EXPECT_EQ(first->now.mp.mp, 3);
+        EXPECT_FALSE(combat.TryRegen(start + 2999ms, 3000ms)) << "다음 박자 전";
+        ASSERT_TRUE(combat.TryRegen(start + 3000ms, 3000ms));
+        EXPECT_EQ(combat.GetHp(), 80);
+
+        const auto healed = combat.TryHeal(50, 50);
+        ASSERT_TRUE(healed);
+        EXPECT_EQ(healed->hp.hp, 100) << "최대를 넘지 않는다";
+        EXPECT_EQ(healed->mp.mp, 10);
+        const auto full = combat.TryRegen(start + 6000ms, 3000ms);
+        ASSERT_TRUE(full) << "가득 차 있어도 박자는 지나간다";
+        EXPECT_FALSE(full->hpChanged);
+        EXPECT_FALSE(full->mpChanged);
+
+        (void)combat.TakeDamage(1000, start + 6000ms);
+        EXPECT_FALSE(combat.TryRegen(start + 9000ms, 3000ms)) << "쓰러져 있으면 차지 않는다";
+        EXPECT_FALSE(combat.TryHeal(10, 0)) << "쓰러져 있으면 물약도 안 된다";
+        EXPECT_EQ(combat.GetHp(), 0);
+
+        CombatComponent monster(100, std::nullopt);
+        EXPECT_FALSE(monster.IsRegenDue(start)) << "회복이 없는 유닛(몬스터)은 박자도 없다";
+    }
+
     TEST(CombatComponentTest, ReviveWaitsForTheDelayAndCooldownBlocksUntilReady)
     {
         CombatComponent combat(10, 3000ms);
@@ -78,8 +134,10 @@ namespace
 
         EXPECT_FALSE(combat.CanRevive(diedAt + 2999ms, 3000ms));
         EXPECT_TRUE(combat.CanRevive(diedAt + 3000ms, 3000ms));
-        EXPECT_EQ(combat.TryAutoRevive(diedAt + 2999ms), std::nullopt) << "부활 지연 전에는 일어나지 않는다";
-        EXPECT_EQ(combat.TryAutoRevive(diedAt + 3000ms), 10);
+        EXPECT_FALSE(combat.TryAutoRevive(diedAt + 2999ms)) << "부활 지연 전에는 일어나지 않는다";
+        const auto revived = combat.TryAutoRevive(diedAt + 3000ms);
+        ASSERT_TRUE(revived);
+        EXPECT_EQ(revived->hp.hp, 10);
         EXPECT_EQ(combat.GetHp(), 10);
         EXPECT_FALSE(combat.CanRevive(diedAt + 9000ms, 3000ms)) << "살아 있으면 부활할 것이 없다";
 
@@ -582,9 +640,9 @@ namespace
         // 존 1 에 종류 1·2·3 을 하나씩. 번갈아 섞여 자리 1 은 종류 2 다.
         GameData::LoadFromText("id,column,row,size\n1,0,0,200\n",
                                "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n"
-                               "1,40,20,8,25,4,1200,4,3,Feather\n"
-                               "2,60,18,12,35,5,1500,8,6,Fur\n"
-                               "3,120,14,14,40,6,2000,15,12,Claw\n",
+                               "1,40,20,8,25,4,1200,4,3,1\n"
+                               "2,60,18,12,35,5,1500,8,6,2\n"
+                               "3,120,14,14,40,6,2000,15,12,3\n",
                                "zone,monster,count\n1,1,1\n1,2,1\n1,3,1\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
         // 끝나면 전역을 비운다. 존(_zone)은 그 뒤에 파괴되지만 자리의 행 주소를 따라가지 않는다.
         struct UnloadAtEnd
@@ -748,6 +806,43 @@ namespace
         _zone.Combat().Resolve(now);
         EXPECT_TRUE(second->IsDead());
         EXPECT_FALSE(first->IsDead()) << "먼저 죽은 공격자의 적중은 들어가지 않는다";
+    }
+
+    // 옛 존에서 내 HP 0 인 피격 통지가 존 이동 뒤에 나가는 길이 없다: 존 이동을 시작한 틱의 타격은 버리고(유닛 틱 -> Resolve 순서),
+    // 쓰러진 사람은 존 이동을 시작하지 않는다.
+    TEST_F(AttackTest, NoLethalHitNoticeFollowsAZoneCrossing)
+    {
+        const auto crossing = AddPlayer(1, 95.0f, 10.0f);
+        const auto dying = AddPlayer(2, 95.0f, 60.0f);
+        const auto monster = AddMonster(100, 93.0f, 10.0f);
+        const auto start = Clock::now();
+        _zone.Tick(UnitTickContext{0, 0.05f, start, &_zone});   // 편입
+
+        std::vector<Common::Z2CAttackNotify> attacks;
+        _zone.SetFanoutObserverForTest([&](const std::vector<Core::SessionId>&, const PacketId id, const std::vector<byte>& payload)
+        {
+            Common::Z2CAttackNotify notify;
+            if (id == PacketId::Z2CAttackNotify && Common::FromBytes(notify, payload))
+            {
+                attacks.push_back(notify);
+            }
+        });
+        const Common::SkillSpec lethal{.range = 5.0f, .cooldownMs = 0, .damage = 1000};
+
+        const auto hpBefore = HpOf(*crossing);
+        ASSERT_TRUE(_zone.Combat().Request(*monster, crossing->GetUnitId(), TestSupport::kMeleeSkill, lethal, start + 50ms));
+        crossing->Get<MoveComponent>().WLock()->RequestMove(105.0f, 10.0f);
+        _zone.Tick(UnitTickContext{0, 0.05f, start + 50ms, &_zone});
+        ASSERT_TRUE(crossing->IsCrossingZone());
+        EXPECT_EQ(HpOf(*crossing), hpBefore) << "존 이동을 시작한 틱의 타격은 버린다";
+        EXPECT_FALSE(std::ranges::any_of(attacks, [&](const auto& notify) { return notify.target == crossing->GetUnitId(); }));
+        EXPECT_EQ(_zone.TakeCrossings().size(), 1u);
+
+        (void)dying->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, start + 50ms);
+        dying->Get<MoveComponent>().WLock()->RequestMove(105.0f, 60.0f);
+        _zone.Tick(UnitTickContext{0, 0.05f, start + 100ms, &_zone});
+        EXPECT_FALSE(dying->IsCrossingZone()) << "쓰러진 사람은 존 이동을 시작하지 않는다";
+        EXPECT_TRUE(_zone.TakeCrossings().empty());
     }
 
     TEST_F(AttackTest, MoveRequestedBeforeDeathIsNotAppliedAfterIt)

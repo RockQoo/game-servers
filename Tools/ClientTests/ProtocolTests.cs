@@ -45,8 +45,8 @@ public sealed class TaskReadTests
         var payload = Convert.FromHexString("1500000000000000" + "0300" + "03000000" + "1500000000000000" + "0300" + "01000000");
         var record = new Packets.TaskRecord(TaskKinds.ItemCount, payload);
         Assert.IsTrue(TaskKinds.TryReadItemCount(record, out var next, out var prev));
-        Assert.AreEqual(new Packets.ItemStack(21, ItemType.Claw, 3), next);
-        Assert.AreEqual(new Packets.ItemStack(21, ItemType.Claw, 1), prev);
+        Assert.AreEqual(new Packets.ItemStack(21, 3, 3), next);
+        Assert.AreEqual(new Packets.ItemStack(21, 3, 1), prev);
 
         Assert.IsFalse(TaskKinds.TryReadItemAdd(record, out _, out _), "같은 값 타입이어도 종류가 다르면 실패");
         Assert.IsFalse(TaskKinds.TryReadItemCount(new Packets.TaskRecord(TaskKinds.ItemCount, payload[..^1]), out _, out _), "모자람");

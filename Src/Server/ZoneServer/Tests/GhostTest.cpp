@@ -717,8 +717,8 @@ namespace
         const auto middle = AddPlayer(2, 100.0f, 100.0f);
         Tick();
 
-        _zone.NotifyNear(edge->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, edge->GetUnitId(), Common::SkillId{}, 5, 95});
-        _zone.NotifyNear(middle->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, middle->GetUnitId(), Common::SkillId{}, 5, 95});
+        _zone.NotifyAttack(Common::Z2CAttackNotify{UnitId{9}, edge->GetUnitId(), Common::SkillId{}, 5, 95}, false);
+        _zone.NotifyAttack(Common::Z2CAttackNotify{UnitId{9}, middle->GetUnitId(), Common::SkillId{}, 5, 95}, false);
 
         const auto chunks = _zone.BuildGhostSync(1234);
         ASSERT_EQ(chunks.size(), 1u);
@@ -729,6 +729,9 @@ namespace
         EXPECT_EQ(chunk.units.front().unit.unitId, edge->GetUnitId());
         ASSERT_EQ(chunk.events.size(), 1u);
         EXPECT_EQ(chunk.events.front().subject, edge->GetUnitId());
+        Common::Z2CAttackNotify carried{};
+        ASSERT_TRUE(Common::FromBytes(carried, chunk.events.front().payload));
+        EXPECT_EQ(carried.zoneId, Common::ZoneId{1}) << "고스트로 넘기는 공격 통지도 판정한 존 번호를 싣는다";
         EXPECT_TRUE(_zone.BuildGhostSync(0).front().events.empty()) << "보낸 통지는 비운다";
     }
 
@@ -801,8 +804,8 @@ namespace
         const auto corner = AddPlayer(4, 190.0f, 190.0f);   // 위는 월드 끝이지만 오른쪽 띠 안
         Tick();
 
-        _zone.NotifyNear(left->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, left->GetUnitId(), Common::SkillId{}, 5, 95});
-        _zone.NotifyNear(right->GetUnitId(), Common::Z2CAttackNotify{UnitId{9}, right->GetUnitId(), Common::SkillId{}, 5, 95});
+        _zone.NotifyAttack(Common::Z2CAttackNotify{UnitId{9}, left->GetUnitId(), Common::SkillId{}, 5, 95}, false);
+        _zone.NotifyAttack(Common::Z2CAttackNotify{UnitId{9}, right->GetUnitId(), Common::SkillId{}, 5, 95}, false);
 
         const auto chunks = _zone.BuildGhostSync(0);
         ASSERT_EQ(chunks.size(), 1u);
@@ -878,7 +881,7 @@ namespace
             GameData::LoadFromText("id,column,row,size\n"
                                    "4,0,0,200\n5,1,0,200\n6,2,0,200\n"
                                    "2,0,1,200\n1,1,1,200\n3,2,1,200\n",
-                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,None\n",
+                                   "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n",
                                    "zone,monster,count\n", TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
         }
 

@@ -12,6 +12,11 @@ namespace TestSupport
 {
     inline constexpr ClassSpec kTestClassSpec{};
 
+    // 존 배치·몬스터를 쓰지 않는 테스트의 전역 표(아이템·NPC 는 생성기 기본값 = Shared/Data 와 같은 번호).
+    inline constexpr std::string_view kTestZonesCsv = "id,column,row,size\n1,0,0,200\n";
+    inline constexpr std::string_view kTestMonstersCsv = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n";
+    inline constexpr std::string_view kTestSpawnsCsv = "zone,monster,count\n";
+
     // skills.csv 의 knight_slash(1)·mage_bolt(4)와 같은 번호다.
     inline constexpr Common::SkillId kMeleeSkill = ClassSpec::kDefaultBasicAttack.id;
     inline constexpr Common::SkillId kRangedSkill{4};

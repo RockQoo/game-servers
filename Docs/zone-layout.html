@@ -198,12 +198,13 @@ if (unit &amp;&amp; now - unit-&gt;Get&lt;CombatComponent&gt;()-&gt;GetDiedAt() 
   </div>
   <div class="card">
     <h3>무작위 아이템과 몬스터별 확률</h3>
-    <p>예전에는 몬스터 줄의 <code>drop_item</code> 하나를 존 공통 확률 30%로 떨어뜨렸다. 이제 몬스터 줄마다 <code>drop_chance</code>(0~100)를 적고, <code>drop_pick</code>이 <code>random</code>이면 깃털·털가죽·발톱 중 하나를 고른다. 쥐인간은 <code>random</code>·100이라 처치마다 아이템이 하나 떨어진다. 골드는 원래 처치마다 떨어진다.</p>
+    <p>예전에는 몬스터 줄의 <code>drop_item</code> 하나를 존 공통 확률 30%로 떨어뜨렸다. 이제 몬스터 줄마다 <code>drop_chance</code>(0~100)를 적고, <code>drop_pick</code>이 <code>random</code>이면 <code>items.csv</code>의 재료(material) 중 하나를 고른다(지금은 깃털·털가죽·발톱). 쥐인간은 <code>random</code>·100이라 처치마다 아이템이 하나 떨어진다. 골드는 원래 처치마다 떨어진다.</p>
     <pre>// LootSpawner.cpp
+const auto&amp; pool = RandomPool();   // items.csv 의 재료(material) 전부
 const auto item = spec.dropPick == EDropPick::Random
-    ? kRandomItems[std::uniform_int_distribution&lt;size_t&gt;(0, kRandomItems.size() - 1)(_random)]
+    ? (pool.empty() ? Common::kNoItem : pool[std::uniform_int_distribution&lt;size_t&gt;(0, pool.size() - 1)(_random)])
     : spec.dropItem;
-if (item != EItemType::None &amp;&amp; std::bernoulli_distribution(static_cast&lt;double&gt;(spec.dropChance) / 100.0)(_random))</pre>
+if (item != Common::kNoItem &amp;&amp; std::bernoulli_distribution(static_cast&lt;double&gt;(spec.dropChance) / 100.0)(_random))</pre>
   </div>
   <div class="card">
     <h3>클라이언트 소품과 경계선</h3>
@@ -227,7 +228,7 @@ foreach (var placement in GameData.Instance.PropTable.All)
     <tr><td><code>zones.csv</code> <code>server</code></td><td>기본 실행에서 그 존을 맡는 ZoneServer 번호. 같은 번호끼리 한 프로세스(클라이언트·스크립트만 읽는다)</td></tr>
     <tr><td><code>zones.csv</code> <code>ground</code></td><td>바닥 색 <code>#rrggbb</code>(클라이언트만)</td></tr>
     <tr><td><code>spawns.csv</code> <code>corpse_ms</code></td><td>그 자리만의 시체 시간. 비우면 <code>zone.cfg</code> 기본. 자리(x·y)를 적은 줄에만 쓴다</td></tr>
-    <tr><td><code>monsters.csv</code> <code>drop_pick</code>, <code>drop_chance</code></td><td><code>item</code>(기본, <code>drop_item</code> 하나) 또는 <code>random</code>(이때 <code>drop_item</code>은 <code>None</code>), 아이템이 떨어질 확률(기본 30)</td></tr>
+    <tr><td><code>monsters.csv</code> <code>drop_pick</code>, <code>drop_chance</code></td><td><code>item</code>(기본, <code>drop_item</code> 하나) 또는 <code>random</code>(이때 <code>drop_item</code>은 비운다), 아이템이 떨어질 확률(기본 30)</td></tr>
     <tr><td><code>props.csv</code></td><td><code>id,zone,model,x,y,angle</code>. 모델 파일이 없거나 자리가 존 한 변 밖이면 클라이언트가 뜨지 않는다</td></tr>
     <tr><td><code>bot.cfg</code> <code>dev_bots.path</code></td><td>비우면 개발 봇은 월드 전체에서 무작위 지점을 고른다(마을에는 몬스터가 없어서)</td></tr>
     <tr><td>StressBot <code>--home-zone=N</code></td><td>wander 모드에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다. <code>--cross</code>(기본 0.2) 확률로는 여전히 월드 아무 지점을 고르므로, 학살 숲 부하는 <code>--home-zone=5 --cross=0</code></td></tr>
@@ -265,7 +266,7 @@ foreach (var placement in GameData.Instance.PropTable.All)
   <details>
     <summary>시험 목록</summary>
     <ul>
-      <li>ZoneTests: 시체·부활 0 인 자리가 다음 두 틱에 바뀜(틱 안 판정으로 죽어도 그 틱에는 시체가 남고, 띠 안이면 옆 존 관찰자가 처치 통지를 받음), <code>drop_pick</code>·<code>drop_chance</code> 열과 오류 문구, 확률 0 이면 아이템 없음, 무작위 드롭은 아이템 열거형의 None 밖 전부 중 하나(생성 목록 <code>kEItemTypeValues</code>), <code>corpse_ms</code> 읽기와 잘못 쓴 줄, 배포 데이터(입장 존에는 스폰 없음, 나머지는 상한 안), 6개 존·19종 스냅샷.</li>
+      <li>ZoneTests: 시체·부활 0 인 자리가 다음 두 틱에 바뀜(틱 안 판정으로 죽어도 그 틱에는 시체가 남고, 띠 안이면 옆 존 관찰자가 처치 통지를 받음), <code>drop_pick</code>·<code>drop_chance</code> 열과 오류 문구, 확률 0 이면 아이템 없음, 무작위 드롭은 <code>items.csv</code> 의 재료(<code>item_type</code> material) 전부 중 하나(테스트도 기대 목록을 같은 표에서 뽑는다), <code>corpse_ms</code> 읽기와 잘못 쓴 줄, 배포 데이터(입장 존에는 스폰 없음, 나머지는 상한 안), 6개 존·19종 스냅샷.</li>
       <li>ClientTests: 6개 존·<code>server</code> 열·19종 스냅샷, 소품이 존마다 있고 존 안이며 마을에 가판대·울타리가 있음, 존 밖 소품은 로드 오류, 프로세스 묶음·격자 칸 찾기·바닥 색.</li>
       <li>BotServerTests: 무작위 경로 범위가 모든 존을 감쌈.</li>
       <li>생성기(<code>node --test Tools/ZoneLayout/build-layout-test.mjs</code>, QA): 커밋된 두 csv가 생성 결과와 같음, 결과가 정렬 구현에 달리지 않음, <code>max_monsters</code> 검사가 테스트 몹까지 셈.</li>

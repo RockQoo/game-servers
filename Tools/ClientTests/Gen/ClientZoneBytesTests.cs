@@ -76,7 +76,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void Z2CAttackNotify() =>
-        PacketBytes.Check(new Packets.Z2CAttackNotify(-1000000007001L, 2000000014001L, (byte)4, 400013, -500016, new Packets.Position(6.5f, -7.75f), new Packets.Position(8.0f, -9.25f)), "A7D45A2B17FFFFFFB1564AA9D1010000048D1A0600D05EF8FF0000D0400000F8C000000041000014C1");
+        PacketBytes.Check(new Packets.Z2CAttackNotify(-1000000007001L, 2000000014001L, (byte)4, 400013, -500016, new Packets.Position(6.5f, -7.75f), new Packets.Position(8.0f, -9.25f), 1000031u), "A7D45A2B17FFFFFFB1564AA9D1010000048D1A0600D05EF8FF0000D0400000F8C000000041000014C15F420F00");
 
     [TestMethod]
     public void Z2CAttackRejected() =>
@@ -100,7 +100,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void Z2CPlayerSnapshot() =>
-        PacketBytes.Check(new Packets.Z2CPlayerSnapshot(new Packets.LevelInfo((byte)2, 200007), new Packets.CurrencyInfo[] { new Packets.CurrencyInfo(CurrencyType.Gold, 4000000028001L), new Packets.CurrencyInfo(CurrencyType.Gold, 6000000042001L) }, new Packets.ItemStack[] { new Packets.ItemStack(-7000000049001L, ItemType.Claw, -900028), new Packets.ItemStack(10000000070001L, ItemType.Claw, 1200037) }, (ushort)3342, new Packets.MailInfo[] { new Packets.MailInfo(14000000098001L, "가15", "가16", -17000000119001L, 18000000126001L), new Packets.MailInfo(-19000000133001L, "가20", "가21", 22000000154001L, -23000000161001L) }), "02470D030002000161AD9452A3030000011104DFFB74050000020097D07B2FA2F9FFFF03004444F2FF71B1734E180900000300A54F12000E0D0200D15E08A1BB0C00000500EAB08031350500EAB0803136271F08E189F0FFFF310C9DF35E10000077C8BD37B8EEFFFF0500EAB08032300500EAB080323191B9314602140000171B29E514EBFFFF");
+        PacketBytes.Check(new Packets.Z2CPlayerSnapshot(new Packets.LevelInfo((byte)2, 200007), new Packets.CurrencyInfo[] { new Packets.CurrencyInfo(CurrencyType.Gold, 4000000028001L), new Packets.CurrencyInfo(CurrencyType.Gold, 6000000042001L) }, new Packets.ItemStack[] { new Packets.ItemStack(-7000000049001L, (ushort)2057, -900028), new Packets.ItemStack(10000000070001L, (ushort)2828, 1200037) }, (ushort)3342, new Packets.MailInfo[] { new Packets.MailInfo(14000000098001L, "가15", "가16", -17000000119001L, 18000000126001L), new Packets.MailInfo(-19000000133001L, "가20", "가21", 22000000154001L, -23000000161001L) }), "02470D030002000161AD9452A3030000011104DFFB74050000020097D07B2FA2F9FFFF09084444F2FF71B1734E180900000C0BA54F12000E0D0200D15E08A1BB0C00000500EAB08031350500EAB0803136271F08E189F0FFFF310C9DF35E10000077C8BD37B8EEFFFF0500EAB08032300500EAB080323191B9314602140000171B29E514EBFFFF");
 
     [TestMethod]
     public void Z2CUnitAppear() =>
@@ -117,4 +117,36 @@ public sealed class ClientZoneBytesTests
     [TestMethod]
     public void Z2CTaskResult() =>
         PacketBytes.Check(new Packets.Z2CTaskResult(-100004, (ushort)515, -3000000021001L, new Packets.TaskRecord[] { new Packets.TaskRecord((ushort)1029, new byte[] { 5, 6, 7 }), new Packets.TaskRecord((ushort)1543, new byte[] { 7, 8, 9 }) }), "5C79FEFF0302F77D108245FDFFFF02000504030005060707060300070809");
+
+    [TestMethod]
+    public void Z2CHpNotify() =>
+        PacketBytes.Check(new Packets.Z2CHpNotify(-1000000007001L, 200007, -300010, 400013u), "A7D45A2B17FFFFFF470D0300166CFBFF8D1A0600");
+
+    [TestMethod]
+    public void Z2CMpNotify() =>
+        PacketBytes.Check(new Packets.Z2CMpNotify(-100004, 200007, 300010u, 400013u), "5C79FEFF470D0300EA9304008D1A0600");
+
+    [TestMethod]
+    public void C2ZNpcShopBuy() =>
+        PacketBytes.Check(new Packets.C2ZNpcShopBuy((ushort)258, (ushort)515, -300010), "02010302166CFBFF");
+
+    [TestMethod]
+    public void C2ZNpcShopSell() =>
+        PacketBytes.Check(new Packets.C2ZNpcShopSell(-1000000007001L, 200007), "A7D45A2B17FFFFFF470D0300");
+
+    [TestMethod]
+    public void C2ZItemUse() =>
+        PacketBytes.Check(new Packets.C2ZItemUse(-1000000007001L), "A7D45A2B17FFFFFF");
+
+    [TestMethod]
+    public void Z2CNpcShopBuyResult() =>
+        PacketBytes.Check(new Packets.Z2CNpcShopBuyResult(-100004, (ushort)515, (ushort)772, 400013), "5C79FEFF030204038D1A0600");
+
+    [TestMethod]
+    public void Z2CNpcShopSellResult() =>
+        PacketBytes.Check(new Packets.Z2CNpcShopSellResult(-100004, 2000000014001L, -300010, 4000000028001L), "5C79FEFFB1564AA9D1010000166CFBFF61AD9452A3030000");
+
+    [TestMethod]
+    public void Z2CItemUseResult() =>
+        PacketBytes.Check(new Packets.Z2CItemUseResult(-100004, 2000000014001L, (ushort)772), "5C79FEFFB1564AA9D10100000403");
 }

@@ -22,6 +22,8 @@ public enum ErrorCode : int
     RequestAborted = 2,
     /// <summary>변경 결과(태스크)를 바이트로 만들지 못했다(길이·개수 상한 초과, 바꾼 것은 되돌렸다)</summary>
     TaskWriteFailed = 3,
+    /// <summary>성공으로 정한 뒤 보내기 전에 실패했다(존 메모리만 바뀌고 World·클라이언트에는 태스크가 가지 않았다, Zone Error 로그). 저장하지 않는 값의 통지(물약으로 찬 HP·MP)는 그래도 나간다</summary>
+    TaskSendFailed = 4,
 
     // ---- Mail (100 ~ 199) ----
     /// <summary>대상 mailId 가 우편함에 없음</summary>
@@ -77,8 +79,16 @@ public enum ErrorCode : int
     ItemNotFound = 401,
     /// <summary>알 수 없는 아이템 종류(None 포함)</summary>
     UnknownItemType = 402,
-    /// <summary>개수가 1보다 작다</summary>
+    /// <summary>개수가 1보다 작거나 상한(살 때 Common::kMaxShopBuyCount, 팔 때 가진 수)을 넘는다</summary>
     InvalidItemCount = 403,
+    /// <summary>먹을 수 없는 아이템이다(물약만, items.csv item_type)</summary>
+    ItemNotUsable = 404,
+    /// <summary>쓰러진 사람은 물약을 먹지 못한다</summary>
+    ItemUserDead = 405,
+    /// <summary>상점이 사지 않는 아이템이다(items.csv sell_price 0)</summary>
+    ItemNotSellable = 406,
+    /// <summary>먹어도 하나도 차지 않는다(HP 물약에 HP 가득, MP 물약에 MP 가득). 물약은 줄지 않는다</summary>
+    ItemNoEffect = 407,
 
     // ---- Loot (500 ~ 599) ----
     /// <summary>그 unitId 의 룻이 이 존에 없다(이미 사라졌거나 룻이 아니다)</summary>
@@ -109,6 +119,14 @@ public enum ErrorCode : int
     OfflineAlreadyBot = 704,
     /// <summary>앞서 보낸 시작의 토큰이 아직 쓰이지 않았다(봇이 들어오거나 토큰 유효 시간이 지난 뒤 다시)</summary>
     OfflineAlreadyStarted = 705,
+
+    // ---- Npc (800 ~ 899) ----
+    /// <summary>그 번호의 상점 NPC 가 이 존에 없다(npcs.csv, role shop)</summary>
+    NpcNotFound = 800,
+    /// <summary>상점 NPC 와의 거리가 Common::kNpcShopRange 밖이다</summary>
+    NpcTooFar = 801,
+    /// <summary>그 NPC 가 팔지 않는 아이템이다(npc_shop_items.csv)</summary>
+    ShopItemNotSold = 802,
 
     // 예약(쓰지 않는 값, 재사용 금지): 102
 }

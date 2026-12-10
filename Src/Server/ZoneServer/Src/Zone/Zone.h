@@ -123,11 +123,19 @@ public:
                       "고스트 목록(Common::GhostNotifies, ZoneLinkPackets.h)에 없는 통지다 -- 받는 존이 버린다");
     }
 
+    // 공격 통지는 이 둘로 보내면 zoneId 가 0 으로 나가 받는 쪽이 내 HP 를 늘 버린다. 재현: GhostSendTest.SyncCarriesOnlyTheBandAndItsNotifies
+    template <typename TPacket>
+    static constexpr void AssertNotAttackNotify()
+    {
+        static_assert(!std::is_same_v<TPacket, Common::Z2CAttackNotify>, "공격 통지는 NotifyAttack 으로 보낸다(zoneId 를 채운다)");
+    }
+
     // 경계 띠에 있으면 옆 존의 고스트 둘레에도 같은 범위로 간다.
     template <typename TPacket>
     void NotifyNear(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        AssertNotAttackNotify<TPacket>();
         auto bytes = Common::ToBytes(packet);
         QueueGhostEvent<TPacket>(unitId, false, bytes);
         FanoutTo(SessionsNear(unitId), TPacket::kPacketId, std::move(bytes));
@@ -138,6 +146,7 @@ public:
     void NotifyVisible(const Common::UnitId unitId, const TPacket& packet) const
     {
         Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        AssertNotAttackNotify<TPacket>();
         auto bytes = Common::ToBytes(packet);
         QueueGhostEvent<TPacket>(unitId, true, bytes);
         FanoutTo(SessionsVisible(unitId), TPacket::kPacketId, std::move(bytes));
@@ -147,7 +156,8 @@ public:
     // 물러난 공격자도 자기 한 방을 받게. 경계 너머 공격자는 고스트 이벤트로 돌아온 통지를 공격자 존이 같은 규칙으로 보낸다(UpdateAoi).
     // 예외: 통지 순간 공격자가 존 이동 중(IsCrossingZone)이거나 통지를 보내는 존(대상 존·고스트로 받는 옆 존)의 컨테이너 어디에도
     // 없으면 본인 통지는 없다(타격은 들어간다).
-    void NotifyAttack(const Common::Z2CAttackNotify& notify, const bool killed) const;
+    // zoneId 는 여기서 이 존으로 채운다(부르는 쪽은 비워 둔다).
+    void NotifyAttack(Common::Z2CAttackNotify notify, const bool killed) const;
 
     // 존이 뜰 때 한 번(레인 시작 전). 1 이면 Near 와 같이 틱마다.
     void SetFarMoveTicks(const uint32_t ticks) noexcept { _farMoveTicks = std::max(ticks, 1u); }

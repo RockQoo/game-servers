@@ -1,4 +1,4 @@
-# 재화·아이템 종류(ECurrencyType·EItemType). 서버·클라이언트 공용, 원본.
+# 재화 종류(ECurrencyType)와 아이템 분류(EItemType). 서버·클라이언트 공용, 원본.
 # 여기를 고치고 Scripts/codegen.ps1 을 돌리면 Src/Server/Common/Gen/Item.h 와 Src/Client/Scripts/Net/Gen/Item.cs 가 다시 만들어진다.
 # 생성 파일(Gen/)은 손으로 고치지 않는다. 읽는 코드와 검사는 Tools/CodeGen.
 # yml 파일 하나 = 출력 하나다. 쓰임별로 나눠 하나를 고쳐도 그 헤더를 include 하는 곳만 다시 빌드된다(리뷰 C1-09).
@@ -21,19 +21,17 @@ enums:
 
   - name: EItemType
     cs: ItemType
-    type: uint16
+    type: uint8
     cppGlobalUsing: true
-    cppValues: true   # 무작위 드롭 풀(LootSpawner)이 None 밖 전부를 쓴다
     doc: |
-      아이템 종류. 지금은 몬스터가 떨어뜨리는 재료뿐이고 전부 겹쳐 쌓인다(스택형).
-      0 은 재화와 같은 이유로 "종류 없음" 예약값이다 -- 룻의 모양(variant) 0 은 골드를 뜻한다.
+      아이템 분류(Shared/Data/items.csv 의 item_type 열). 아이템 하나하나는 enum 이 아니라 items.csv 의 줄이고(id = 아이템 번호,
+      ItemInfo::templateId), 코드는 분류로만 가른다(물약만 먹을 수 있다 등). 0 은 재화와 같은 이유로 "분류 없음" 예약값이다.
     values:
       - name: None
         value: 0
-      - name: Feather
+      - name: Material
         value: 1
-        doc: 어느 몬스터가 무엇을 떨어뜨리는지는 Shared/Data/monsters.csv 의 drop_item 열
-      - name: Fur
+        doc: 몬스터가 떨어뜨리는 재료(깃털·털가죽·발톱). 상점에 팔 수만 있다
+      - name: Potion
         value: 2
-      - name: Claw
-        value: 3
+        doc: 먹으면 HP·MP 가 찬다(items.csv 의 hp·mp 열, C2ZItemUse)

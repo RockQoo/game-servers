@@ -99,8 +99,8 @@ TEST(WorldCacheVerifyTest, RejectsMalformedBodyAndUnknownKindWithTheirReason)
               ETaskVerifyResult::UnknownKind) << "우편의 모르는 세부 종류";
 
     const ItemCache itemCache;
-    const auto item = Record(Common::ItemAddTask(Common::ItemInfo{Common::ItemId{31}, EItemType::Fur, 3}, Common::ItemInfo::kEmpty));
-    EXPECT_EQ(itemCache.Verify(WithKind(item, Common::ETaskCategory::Item, static_cast<Common::EItemTask>(3))),
+    const auto item = Record(Common::ItemAddTask(Common::ItemInfo{Common::ItemId{31}, Common::ItemTemplateId{2}, 3}, Common::ItemInfo::kEmpty));
+    EXPECT_EQ(itemCache.Verify(WithKind(item, Common::ETaskCategory::Item, static_cast<Common::EItemTask>(4))),
               ETaskVerifyResult::UnknownKind) << "아이템의 모르는 세부 종류";
 }
 
@@ -146,42 +146,67 @@ TEST(WorldCacheVerifyTest, MailDelRejectsPrevDifferentFromCache)
 TEST(WorldCacheVerifyTest, ItemAddRejectsNonEmptyPrevAndExistingId)
 {
     const ItemCache cache;
-    const Common::ItemInfo stack{Common::ItemId{31}, EItemType::Fur, 3};
+    const Common::ItemInfo stack{Common::ItemId{31}, Common::ItemTemplateId{2}, 3};
     EXPECT_EQ(cache.Verify(Record(Common::ItemAddTask(stack, Common::ItemInfo::kEmpty))), ETaskVerifyResult::Ok);
     EXPECT_EQ(cache.Verify(Record(Common::ItemAddTask(stack, stack))), ETaskVerifyResult::Mismatch);
 
-    const Common::ItemInfo held{Common::ItemId{32}, EItemType::Fur, 2};
+    const Common::ItemInfo held{Common::ItemId{32}, Common::ItemTemplateId{2}, 2};
     const auto withHeld = ItemCacheWith(held);
-    EXPECT_EQ(withHeld.Verify(Record(Common::ItemAddTask(Common::ItemInfo{held.itemId, EItemType::Fur, 1}, Common::ItemInfo::kEmpty))),
+    EXPECT_EQ(withHeld.Verify(Record(Common::ItemAddTask(Common::ItemInfo{held.itemId, Common::ItemTemplateId{2}, 1}, Common::ItemInfo::kEmpty))),
               ETaskVerifyResult::Mismatch) << "이미 캐시에 있는 itemId 추가";
 }
 
 TEST(WorldCacheVerifyTest, ItemCountRejectsMismatch)
 {
     const Common::ItemId itemId{32};
-    const auto cache = ItemCacheWith(Common::ItemInfo{itemId, EItemType::Fur, 2});
+    const auto cache = ItemCacheWith(Common::ItemInfo{itemId, Common::ItemTemplateId{2}, 2});
     EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
-        Common::ItemInfo{itemId, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Fur, 2}))), ETaskVerifyResult::Ok) << "맞는 개수 변경";
+        Common::ItemInfo{itemId, Common::ItemTemplateId{2}, 3}, Common::ItemInfo{itemId, Common::ItemTemplateId{2}, 2}))), ETaskVerifyResult::Ok) << "맞는 개수 변경";
 
     EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
-        Common::ItemInfo{itemId, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Claw, 2}))), ETaskVerifyResult::Mismatch)
+        Common::ItemInfo{itemId, Common::ItemTemplateId{2}, 3}, Common::ItemInfo{itemId, Common::ItemTemplateId{3}, 2}))), ETaskVerifyResult::Mismatch)
         << "New·Prev 종류가 다름";
 
     EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
-        Common::ItemInfo{itemId, EItemType::Claw, 3}, Common::ItemInfo{itemId, EItemType::Claw, 2}))), ETaskVerifyResult::Mismatch)
+        Common::ItemInfo{itemId, Common::ItemTemplateId{3}, 3}, Common::ItemInfo{itemId, Common::ItemTemplateId{3}, 2}))), ETaskVerifyResult::Mismatch)
         << "Prev 종류가 캐시와 다름";
 
     EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
-        Common::ItemInfo{itemId, EItemType::Fur, 5}, Common::ItemInfo{itemId, EItemType::Fur, 3}))), ETaskVerifyResult::Mismatch)
+        Common::ItemInfo{itemId, Common::ItemTemplateId{2}, 5}, Common::ItemInfo{itemId, Common::ItemTemplateId{2}, 3}))), ETaskVerifyResult::Mismatch)
         << "Prev 개수가 캐시와 다름";
 
     EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
-        Common::ItemInfo{Common::ItemId{33}, EItemType::Fur, 3}, Common::ItemInfo{itemId, EItemType::Fur, 2}))), ETaskVerifyResult::Mismatch)
+        Common::ItemInfo{Common::ItemId{33}, Common::ItemTemplateId{2}, 3}, Common::ItemInfo{itemId, Common::ItemTemplateId{2}, 2}))), ETaskVerifyResult::Mismatch)
         << "New·Prev itemId 가 다름";
 
     EXPECT_EQ(cache.Verify(Record(Common::ItemCountTask(
-        Common::ItemInfo{Common::ItemId{99}, EItemType::Fur, 3}, Common::ItemInfo{Common::ItemId{99}, EItemType::Fur, 2}))),
+        Common::ItemInfo{Common::ItemId{99}, Common::ItemTemplateId{2}, 3}, Common::ItemInfo{Common::ItemId{99}, Common::ItemTemplateId{2}, 2}))),
               ETaskVerifyResult::Mismatch) << "캐시에 없는 묶음";
+}
+
+TEST(WorldCacheVerifyTest, ItemDelNeedsAnEmptyNewAndThePrevTheCacheHolds)
+{
+    const Common::ItemId itemId{32};
+    const Common::ItemInfo held{itemId, Common::ItemTemplateId{4}, 2};
+    auto cache = ItemCacheWith(held);
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, held))), ETaskVerifyResult::Ok);
+
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(held, held))), ETaskVerifyResult::Mismatch) << "New 가 빈 값이 아님";
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, Common::ItemInfo{itemId, Common::ItemTemplateId{4}, 1}))),
+              ETaskVerifyResult::Mismatch) << "Prev 개수가 캐시와 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, Common::ItemInfo{itemId, Common::ItemTemplateId{5}, 2}))),
+              ETaskVerifyResult::Mismatch) << "Prev 종류가 캐시와 다름";
+    EXPECT_EQ(cache.Verify(Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, Common::ItemInfo{Common::ItemId{99}, Common::ItemTemplateId{4}, 2}))),
+              ETaskVerifyResult::Mismatch) << "캐시에 없는 묶음";
+
+    // 적용하면 캐시에서 빠지고 소프트 삭제 SP 한 줄이 나간다. 같은 삭제를 다시 보내면 어긋남이다.
+    std::vector<Core::DbCommand> commands;
+    const auto record = Record(Common::ItemDelTask(Common::ItemInfo::kEmpty, held));
+    cache.Apply(record, Common::PlayerId{7}, commands);
+    ASSERT_EQ(commands.size(), 1u);
+    EXPECT_EQ(commands[0].procedure, "dbo.usp_items_delete");
+    EXPECT_EQ(cache.Find(itemId), nullptr);
+    EXPECT_EQ(cache.Verify(record), ETaskVerifyResult::Mismatch);
 }
 
 TEST(WorldCacheVerifyTest, LevelRejectsPrevMismatch)
@@ -268,11 +293,11 @@ TEST(WorldCacheVerifyTest, RejectLogCarriesReasonPrevAndCachedValues)
     }
 
     {
-        const auto count = Record(Common::ItemCountTask(Common::ItemInfo{Common::ItemId{99}, EItemType::Fur, 3},
-                                                        Common::ItemInfo{Common::ItemId{99}, EItemType::Fur, 2}));
+        const auto count = Record(Common::ItemCountTask(Common::ItemInfo{Common::ItemId{99}, Common::ItemTemplateId{2}, 3},
+                                                        Common::ItemInfo{Common::ItemId{99}, Common::ItemTemplateId{2}, 2}));
         const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 43, .tasks = {count}});
         EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << line;
-        EXPECT_NE(line.find(std::format("Prev : itemId=99 type={} count=2", std::to_underlying(EItemType::Fur))), std::string::npos) << line;
+        EXPECT_NE(line.find(std::format("Prev : itemId=99 template=2 count=2")), std::string::npos) << line;
         EXPECT_NE(line.find("Cached : itemId=99 없음"), std::string::npos) << line;
     }
 
@@ -300,16 +325,16 @@ TEST(WorldCacheVerifyTest, RejectLogPicksTheSameSlotAsVerifyForItemAddAndMailDel
     PlayerInfo player(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
     player.SetPlayerId(kPlayerId);
     std::vector<Core::DbCommand> commands;
-    const Common::ItemInfo held{Common::ItemId{31}, EItemType::Fur, 3};
+    const Common::ItemInfo held{Common::ItemId{31}, Common::ItemTemplateId{2}, 3};
     player.itemCache.Apply(Record(Common::ItemAddTask(held, Common::ItemInfo::kEmpty)), kPlayerId, commands);
 
     {
-        const auto add = Record(Common::ItemAddTask(Common::ItemInfo{held.itemId, EItemType::Fur, 1}, Common::ItemInfo::kEmpty));
+        const auto add = Record(Common::ItemAddTask(Common::ItemInfo{held.itemId, Common::ItemTemplateId{2}, 1}, Common::ItemInfo::kEmpty));
         const auto line = RejectLine(player, Common::Z2WUnitOfWorkStream{.requestId = 51, .tasks = {add}});
         EXPECT_NE(line.find("Reason : Mismatch"), std::string::npos) << line;
-        EXPECT_NE(line.find(std::format("New : itemId=31 type={} count=1", std::to_underlying(EItemType::Fur))), std::string::npos) << line;
+        EXPECT_NE(line.find(std::format("New : itemId=31 template=2 count=1")), std::string::npos) << line;
         EXPECT_NE(line.find("Prev : 없음"), std::string::npos) << line;
-        EXPECT_NE(line.find(std::format("Cached : itemId=31 type={} count=3", std::to_underlying(EItemType::Fur))), std::string::npos) << line;
+        EXPECT_NE(line.find(std::format("Cached : itemId=31 template=2 count=3")), std::string::npos) << line;
     }
 
     {

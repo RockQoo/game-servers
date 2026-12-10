@@ -47,6 +47,9 @@ struct ZoneLimits
     // 묶음이 가득 차면 같은 종류라도 새 묶음(새 itemId)을 만든다.
     int32_t maxItemStack{999};
 
+    // HP·MP 자연 회복 주기. 0 = 끔. 한 번에 차는 양은 직업 표(classes.csv hp_regen·mp_regen).
+    int64_t regenIntervalMs{3000};
+
     // 클라이언트 값을 현재 시각에 그대로 더하므로, 하한이 없으면 만들자마자 만료되는 우편이, 상한이 없으면 int64 오버플로가 생긴다.
     int64_t mailDurationMinSec{1};
     int64_t mailDurationMaxSec{365LL * 24 * 60 * 60};

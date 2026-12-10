@@ -15,7 +15,7 @@ namespace
     {
         return Common::Z2WUnitOfWorkStream{
             .requestId = 1,
-            .tasks = {GoldRecord(6, 0), ItemAddRecord(Common::ItemInfo{kFur, EItemType::Fur, 1})},
+            .tasks = {GoldRecord(6, 0), ItemAddRecord(Common::ItemInfo{kFur, Common::ItemTemplateId{2}, 1})},
         };
     }
 

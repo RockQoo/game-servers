@@ -91,7 +91,7 @@ namespace
                                                     TestSupport::PlayerStart{
                                                         .level = startLevel,
                                                         .currencies = {Common::CurrencyInfo{ECurrencyType::Gold, 100}},
-                                                        .items = {Common::ItemInfo{Common::ItemId{4097}, EItemType::Fur, 2}},
+                                                        .items = {Common::ItemInfo{Common::ItemId{4097}, Common::ItemTemplateId{2}, 2}},
                                                         .mails = {kept},
                                                     });
         {
@@ -100,8 +100,8 @@ namespace
                       EErrorCode::Success);
             ASSERT_EQ(player->Get<MailModel>().WLock()->RemoveMail(kept.mailId, unitOfWork, false), EErrorCode::Success);
             ASSERT_EQ(player->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 50, unitOfWork), EErrorCode::Success);
-            ASSERT_EQ(player->Get<BagModel>().AddItem(EItemType::Fur, 3, ZoneLimits{}.maxItemStack, unitOfWork), EErrorCode::Success);    // 있던 묶음 2 -> 5
-            ASSERT_EQ(player->Get<BagModel>().AddItem(EItemType::Claw, 1, ZoneLimits{}.maxItemStack, unitOfWork), EErrorCode::Success);   // 새 묶음
+            ASSERT_EQ(player->Get<BagModel>().AddItem(Common::ItemTemplateId{2}, 3, ZoneLimits{}.maxItemStack, unitOfWork), EErrorCode::Success);    // 있던 묶음 2 -> 5
+            ASSERT_EQ(player->Get<BagModel>().AddItem(Common::ItemTemplateId{3}, 1, ZoneLimits{}.maxItemStack, unitOfWork), EErrorCode::Success);   // 새 묶음
             player->Get<LevelModel>().SetLevel(Common::LevelInfo{.level = 2, .exp = 0}, unitOfWork);
 
             for (const auto type : {Common::ETaskType::MailAdd, Common::ETaskType::MailDel, Common::ETaskType::CurrencyUpdate,
@@ -120,8 +120,8 @@ namespace
         EXPECT_EQ(mailBox->Count(), 1u) << "MailAdd 는 지우고(New 의 mailId)";
         EXPECT_TRUE(mailBox->Contains(kept.mailId)) << "MailDel 은 Prev 로 되살린다";
         EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 100) << "CurrencyUpdate 는 Prev 잔액으로";
-        EXPECT_EQ(player->Get<BagModel>().CountOf(EItemType::Fur), 2) << "ItemCount 는 Prev 개수로";
-        EXPECT_EQ(player->Get<BagModel>().CountOf(EItemType::Claw), 0) << "ItemAdd 는 New 묶음을 지운다";
+        EXPECT_EQ(player->Get<BagModel>().CountOf(Common::ItemTemplateId{2}), 2) << "ItemCount 는 Prev 개수로";
+        EXPECT_EQ(player->Get<BagModel>().CountOf(Common::ItemTemplateId{3}), 0) << "ItemAdd 는 New 묶음을 지운다";
         EXPECT_EQ(player->Get<BagModel>().GetStackCount(), 1u);
         EXPECT_EQ(player->Get<LevelModel>().Get(), startLevel) << "LevelUpdate 는 Prev 로";
     }

@@ -577,8 +577,9 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     }
 }
 
-void Zone::NotifyAttack(const Common::Z2CAttackNotify& notify, const bool killed) const
+void Zone::NotifyAttack(Common::Z2CAttackNotify notify, const bool killed) const
 {
+    notify.zoneId = GetZoneId();
     auto bytes = Common::ToBytes(notify);
     QueueGhostEvent<Common::Z2CAttackNotify>(notify.target, killed, bytes);
     auto sessions = killed ? SessionsVisible(notify.target) : SessionsNear(notify.target);

@@ -11,6 +11,7 @@
 #include "Server/Common/Gen/Ids.h"
 #include "Server/Common/Gen/Item.h"
 #include "Server/Common/Gen/Monster.h"
+#include "Server/Common/Gen/Npc.h"
 
 #include "App/ZoneDef.h"
 #include "Data/ZoneSpawnList.h"
@@ -96,9 +97,9 @@ struct MonsterRow
     int32_t damage{};
     // gold(0~1000000): 죽으면 늘 떨어뜨리는 골드
     int32_t gold{};
-    // drop_item(빈 칸이면 None): 확률로 떨어뜨리는 아이템(빈 칸 = None). drop_pick 이 random 이면 None 이어야 한다(OnLoaded)
-    Common::EItemType dropItem{};
-    // drop_pick(열이 없으면 Item, 빈 칸이면 Item): 아이템 고르는 법 item(drop_item 하나)·random(아이템 종류 중 무작위). 열이 없거나 비면 item
+    // drop_item(1~255, items.csv 의 id, 열이 없거나 비면 없음): 확률로 떨어뜨리는 아이템(items.csv id, 빈 칸 = 없음). drop_pick 이 random 이면 비워야 한다(OnLoaded)
+    std::optional<uint16_t> dropItem{};
+    // drop_pick(열이 없으면 Item, 빈 칸이면 Item): 아이템 고르는 법 item(drop_item 하나)·random(items.csv 의 재료 중 무작위). 열이 없거나 비면 item
     Common::EDropPick dropPick{};
     // drop_chance(0~100, 열이 없으면 30): 아이템 룻이 같이 떨어질 확률(%). 열이 없으면 30
     int32_t dropChance{};
@@ -211,6 +212,12 @@ struct ClassRow
     int32_t hp{};
     // move_speed(1~MaxPlayerMoveSpeed): 이동 속도(단위/초). 상한은 경계 너머 사거리 여유의 전제
     float moveSpeed{};
+    // max_mp(0~100000, 열이 없으면 0): 최대 MP(레벨 1, levels.csv mp_pct 를 곱한다). 열이 없거나 0 이면 MP 를 쓰지 않는다(기술 mp_cost 를 보지 않는다)
+    int32_t maxMp{};
+    // hp_regen(0~100000, 열이 없으면 0): 자연 회복 한 번에 차는 HP(주기는 zone.cfg regen.interval_ms). 열이 없으면 0
+    int32_t hpRegen{};
+    // mp_regen(0~100000, 열이 없으면 0): 자연 회복 한 번에 차는 MP. 열이 없으면 0
+    int32_t mpRegen{};
     // skills(항목 1~254, 1~MaxClassSkills개, | 로 구분, skills.csv 의 id): 이 직업의 기술(skills.csv id, | 로 1~4개). 첫 번째가 기본 공격, 단축키 1·2·3·4 순서
     std::vector<Common::SkillId> skills{};
 };
@@ -282,6 +289,8 @@ struct SkillRow
     Common::ESkillEffect effect{};
     // duration_ms(0~600000, 열이 없으면 0): self 효과의 지속 시간(열이 없으면 0)
     int64_t durationMs{};
+    // mp_cost(0~10000, 열이 없으면 0): 쓸 때 깎이는 MP(모자라면 NotEnoughMp 로 거절). 몬스터는 MP 가 없어 보지 않는다. 열이 없으면 0
+    int32_t mpCost{};
 };
 
 // Shared/Data/skills.csv.
@@ -328,6 +337,8 @@ struct LevelRow
     int32_t hpPct{};
     // attack_pct(1~10000)
     int32_t attackPct{};
+    // mp_pct(1~10000, 열이 없으면 100): 직업 최대 MP(classes.csv max_mp) 에 곱하는 백분율. 레벨 1 은 100. 열이 없으면 100
+    int32_t mpPct{};
 };
 
 // Shared/Data/levels.csv.
@@ -360,6 +371,146 @@ private:
     std::vector<LevelSpec> _specs;   // 사람 코드가 채운다
 };
 
+// items.csv 한 줄(csv 그대로, 읽기 전용).
+struct ItemRow
+{
+    using Key = uint16_t;
+
+    // id(1~255)
+    uint16_t id{};
+    // item_type: material·potion
+    Common::EItemType itemType{};
+    // stackable(0~1): 1 = 묶음으로 쌓인다(zone.cfg bag.max_stack 까지), 0 = 한 칸에 하나
+    uint8_t stackable{};
+    // atk(0~100000, 열이 없으면 0): 공격력(장비 자리, 아직 쓰지 않는다)
+    int32_t atk{};
+    // def(0~100000, 열이 없으면 0): 방어력(장비 자리, 아직 쓰지 않는다)
+    int32_t def{};
+    // hp(0~100000): 먹으면 차는 HP(물약)
+    int32_t hp{};
+    // mp(0~100000): 먹으면 차는 MP(물약)
+    int32_t mp{};
+    // buy_price(0~1000000000): 상점에서 사는 값(골드). 0 = 상점이 팔지 않는다
+    int64_t buyPrice{};
+    // sell_price(0~1000000000): 상점에 파는 값(골드)
+    int64_t sellPrice{};
+};
+
+// Shared/Data/items.csv.
+// 아이템(Docs/npc-shop.html). id 는 가방 묶음(ItemInfo::templateId)·DB items.item_type·룻 출현 variant(uint8 이라 255 까지)로 간다.
+// 깃털 1·털가죽 2·발톱 3 은 예전 EItemType 값 그대로다(지우거나 다른 아이템에 다시 쓰지 않는다).
+// 표 안 검사(OnLoaded): 사는 값이 있으면 파는 값보다 커야 한다(사서 바로 팔아 남지 않게), 물약은 hp·mp 중 하나가 있어야 한다.
+class ItemTable final
+{
+public:
+    // 줄마다 형식·범위·열거형·목록·선택 열, 키 겹침을 보고 끝에 OnLoaded(사람 코드)를 부른다. 틀리면 파일:줄과 함께 던진다.
+    void Load(const Core::CsvFile& file);
+
+    // 행(줄 순서). 없으면 nullptr.
+    [[nodiscard]] const ItemRow* Find(const ItemRow::Key key) const noexcept { return FindRow(key); }
+    [[nodiscard]] std::span<const ItemRow> All() const noexcept { return _rows; }
+    [[nodiscard]] const ItemRow* FindRow(const ItemRow::Key key) const noexcept;
+    [[nodiscard]] std::span<const ItemRow> Rows() const noexcept { return _rows; }
+
+    // "items.csv:3 열" -- Rows()[index] 줄의 위치(사람 코드의 오류 문구 앞에 붙인다).
+    [[nodiscard]] std::string Where(const size_t index, const std::string_view column) const;
+    [[nodiscard]] const std::string& FileName() const noexcept { return _fileName; }
+
+private:
+    // 사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).
+    void OnLoaded(const Core::CsvFile& file);
+
+    std::string _fileName;
+    std::vector<ItemRow> _rows;     // csv 줄 순서
+    std::vector<size_t> _lines;   // _rows[i] 의 줄 번호
+};
+
+// npcs.csv 한 줄(csv 그대로, 읽기 전용).
+struct NpcRow
+{
+    using Key = uint16_t;
+
+    // id(1~10000): C2ZNpcShopBuy 의 npcId
+    uint16_t id{};
+    // zone(1~10000, zones.csv 의 id)
+    Common::ZoneId zone{};
+    // x(0~100000): 존 왼쪽 아래에서 잰 거리(spawns.csv·props.csv 와 같은 기준)
+    float x{};
+    // y(0~100000)
+    float y{};
+    // role: shop(상점)·villager(마을 사람)
+    Common::ENpcRole role{};
+};
+
+// Shared/Data/npcs.csv.
+// NPC(Docs/npc-shop.html). 원본은 Tools/ZoneLayout/build-layout.mjs(마을 가판대 옆 상점 주인과 마을 사람)다.
+// 서버는 상점(role shop)의 자리로 거리를 본다. 마을 사람(villager)은 클라이언트만 그린다(서버 유닛이 아니다).
+class NpcTable final
+{
+public:
+    // 줄마다 형식·범위·열거형·목록·선택 열, 키 겹침을 본다. 틀리면 파일:줄과 함께 던진다.
+    void Load(const Core::CsvFile& file);
+
+    // 행(줄 순서). 없으면 nullptr.
+    [[nodiscard]] const NpcRow* Find(const NpcRow::Key key) const noexcept { return FindRow(key); }
+    [[nodiscard]] std::span<const NpcRow> All() const noexcept { return _rows; }
+    [[nodiscard]] const NpcRow* FindRow(const NpcRow::Key key) const noexcept;
+    [[nodiscard]] std::span<const NpcRow> Rows() const noexcept { return _rows; }
+
+    // "npcs.csv:3 열" -- Rows()[index] 줄의 위치(사람 코드의 오류 문구 앞에 붙인다).
+    [[nodiscard]] std::string Where(const size_t index, const std::string_view column) const;
+    [[nodiscard]] const std::string& FileName() const noexcept { return _fileName; }
+
+private:
+    std::string _fileName;
+    std::vector<NpcRow> _rows;     // csv 줄 순서
+    std::vector<size_t> _lines;   // _rows[i] 의 줄 번호
+};
+
+// npc_shop_items.csv 한 줄(csv 그대로, 읽기 전용).
+struct NpcShopItemRow
+{
+    using Key = uint16_t;
+
+    // id(1~10000): 줄 번호(1부터)
+    uint16_t id{};
+    // npc_id(1~10000, npcs.csv 의 id)
+    uint16_t npcId{};
+    // item_id(1~255, items.csv 의 id)
+    uint16_t itemId{};
+};
+
+// Shared/Data/npc_shop_items.csv.
+// 상점 품목(NPC 마다 파는 아이템, 한 줄 = 품목 하나). id 는 줄 번호다(C# 표가 키로 찾는다). 품목이 몇 개뿐이라 쓰는 쪽은 GetAll 로 훑는다.
+// 표 안 검사(OnLoaded): 같은 NPC 에 같은 아이템 두 번. 표 사이(PostLoad): NPC 가 상점(role shop)인가, 아이템의 사는 값(buy_price)이 있는가.
+class NpcShopTable final
+{
+public:
+    // 줄마다 형식·범위·열거형·목록·선택 열, 키 겹침을 보고 끝에 OnLoaded(사람 코드)를 부른다. 틀리면 파일:줄과 함께 던진다.
+    void Load(const Core::CsvFile& file);
+
+    // 사람 코드: 다 읽고 ref 검사가 끝난 뒤(GameData::PostLoad 가 부른다). 표 사이 검사·파생 값.
+    void PostLoad(const GameData& data);
+
+    // 행(줄 순서). 없으면 nullptr.
+    [[nodiscard]] const NpcShopItemRow* Find(const NpcShopItemRow::Key key) const noexcept { return FindRow(key); }
+    [[nodiscard]] std::span<const NpcShopItemRow> All() const noexcept { return _rows; }
+    [[nodiscard]] const NpcShopItemRow* FindRow(const NpcShopItemRow::Key key) const noexcept;
+    [[nodiscard]] std::span<const NpcShopItemRow> Rows() const noexcept { return _rows; }
+
+    // "npc_shop_items.csv:3 열" -- Rows()[index] 줄의 위치(사람 코드의 오류 문구 앞에 붙인다).
+    [[nodiscard]] std::string Where(const size_t index, const std::string_view column) const;
+    [[nodiscard]] const std::string& FileName() const noexcept { return _fileName; }
+
+private:
+    // 사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).
+    void OnLoaded(const Core::CsvFile& file);
+
+    std::string _fileName;
+    std::vector<NpcShopItemRow> _rows;     // csv 줄 순서
+    std::vector<size_t> _lines;   // _rows[i] 의 줄 번호
+};
+
 // 데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 멤버 하나). 쓰는 곳은 GetGameData().Get<행 타입>(id) / GetAll<행 타입>() --
 // 읽기 전용 const 행, 없으면 nullptr. 행 타입 하나 = 표 하나(공개 타입 spec 과 csv 행 둘 다 찾을 수 있다), 없는 표는 컴파일 오류.
 // Load: 표마다 Load(형식·범위·키 겹침 + OnLoaded) → ref 검사(열의 ref) → PostLoad(사람 코드, Data/PostLoad.cpp) → 전역에 둔다.
@@ -367,15 +518,24 @@ private:
 class GameData final
 {
 public:
-    // dataDir 의 zones.csv·monsters.csv·spawns.csv·classes.csv·skills.csv·levels.csv 를 읽어 전역에 둔다. 이미 있으면 바꾼다(테스트).
+    // dataDir 의 zones.csv·monsters.csv·spawns.csv·classes.csv·skills.csv·levels.csv·items.csv·npcs.csv·npc_shop_items.csv 를 읽어 전역에 둔다. 이미 있으면 바꾼다(테스트).
     // **존이 살아 있는 동안 다시 부르지 않는다** -- 이전 표가 사라져 존이 든 행 주소가 무효가 된다(Unload 와 같다).
     static void Load(const std::string& dataDir);
 
     // 레벨이 하나뿐인 levels.csv(레벨 1 이 곧 최대 -- 경험치를 모으지 않는다). 레벨을 보지 않는 테스트의 기본값
     static constexpr std::string_view kFlatLevelsCsv = "level,exp_to_next,hp_pct,attack_pct\n1,0,100,100\n";
 
+    // Shared/Data/items.csv 와 같은 번호·값의 아이템 표(이름 없음). 아이템을 따로 정하지 않는 테스트의 기본값
+    static constexpr std::string_view kDefaultItemsCsv = "id,item_type,stackable,hp,mp,buy_price,sell_price\n1,material,1,0,0,0,2\n2,material,1,0,0,0,3\n3,material,1,0,0,0,4\n4,potion,1,50,0,20,5\n5,potion,1,0,30,25,6\n";
+
+    // NPC 가 하나도 없는 표. NPC 를 보지 않는 테스트의 기본값
+    static constexpr std::string_view kNoNpcsCsv = "id,zone,x,y,role\n";
+
+    // 상점 품목이 없는 표
+    static constexpr std::string_view kNoShopItemsCsv = "id,npc_id,item_id\n";
+
     // 파일 없이 문자열 표로(테스트). 이름은 오류 문구용 csv 파일 이름.
-    static void LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv, const std::string_view classesCsv, const std::string_view skillsCsv, const std::string_view levelsCsv = kFlatLevelsCsv);
+    static void LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv, const std::string_view classesCsv, const std::string_view skillsCsv, const std::string_view levelsCsv = kFlatLevelsCsv, const std::string_view itemsCsv = kDefaultItemsCsv, const std::string_view npcsCsv = kNoNpcsCsv, const std::string_view npcShopItemsCsv = kNoShopItemsCsv);
 
     // 전역을 비운다(테스트). 행 주소를 든 존이 남아 있으면 부르지 않는다.
     static void Unload() noexcept;
@@ -428,6 +588,18 @@ public:
         else if constexpr (std::is_same_v<TRow, LevelRow>)
         {
             return _levels.FindRow(id);
+        }
+        else if constexpr (std::is_same_v<TRow, ItemRow>)
+        {
+            return _items.Find(id);
+        }
+        else if constexpr (std::is_same_v<TRow, NpcRow>)
+        {
+            return _npcs.Find(id);
+        }
+        else if constexpr (std::is_same_v<TRow, NpcShopItemRow>)
+        {
+            return _npcShopItems.Find(id);
         }
         else
         {
@@ -486,6 +658,18 @@ public:
         {
             return _levels.Rows();
         }
+        else if constexpr (std::is_same_v<TRow, ItemRow>)
+        {
+            return _items.All();
+        }
+        else if constexpr (std::is_same_v<TRow, NpcRow>)
+        {
+            return _npcs.All();
+        }
+        else if constexpr (std::is_same_v<TRow, NpcShopItemRow>)
+        {
+            return _npcShopItems.All();
+        }
         else
         {
             static_assert(sizeof(TRow) == 0, "GameData 에 없는 표다(Shared/Schema/game-data.yml 에 표를 더한다)");
@@ -502,7 +686,7 @@ public:
 private:
     GameData() = default;
 
-    static void Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns, const Core::CsvFile& classes, const Core::CsvFile& skills, const Core::CsvFile& levels);
+    static void Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns, const Core::CsvFile& classes, const Core::CsvFile& skills, const Core::CsvFile& levels, const Core::CsvFile& items, const Core::CsvFile& npcs, const Core::CsvFile& npcShopItems);
 
     // 열의 ref(다른 표의 키에 있어야 한다). PostLoad 전에 본다.
     void CheckRefs() const;
@@ -516,6 +700,9 @@ private:
     ClassTable _classes;
     SkillTable _skills;
     LevelTable _levels;
+    ItemTable _items;
+    NpcTable _npcs;
+    NpcShopTable _npcShopItems;
 };
 
 // 전역 GameData. GameData::Load 전에 부르면 던진다(그래서 참조).

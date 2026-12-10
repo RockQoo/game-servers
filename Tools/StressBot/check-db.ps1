@@ -27,7 +27,7 @@ SELECT ISNULL(SUM(c.amount), 0) AS gold_sum, COUNT(*) AS gold_rows
  WHERE p.player_name LIKE N'$like' AND c.currency_type = 1;
 SELECT i.item_type, SUM(i.item_count) AS item_count, COUNT(*) AS stacks
   FROM dbo.items i JOIN dbo.players p ON p.player_id = i.player_id
- WHERE p.player_name LIKE N'$like'
+ WHERE p.player_name LIKE N'$like' AND i.delete_ut = 0
  GROUP BY i.item_type ORDER BY i.item_type;
 "@
 

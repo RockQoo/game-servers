@@ -25,8 +25,8 @@ namespace
 
     TEST(InfoBytesTest, ItemInfo)
     {
-        const auto sample = ItemInfo{.itemId = ItemId{-1000000007001}, .itemType = EItemType::Claw, .count = -300010};
-        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF0300166CFBFF");
+        const auto sample = ItemInfo{.itemId = ItemId{-1000000007001}, .templateId = 515, .count = -300010};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF0302166CFBFF");
     }
 
     TEST(InfoBytesTest, LevelInfo)

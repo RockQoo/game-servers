@@ -89,6 +89,13 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     limits.maxMailCount = static_cast<size_t>(
         file.GetInt64("mail.max_count", static_cast<int64_t>(limits.maxMailCount), 1, 10'000));
     limits.maxItemStack = static_cast<int32_t>(file.GetInt64("bag.max_stack", limits.maxItemStack, 1, 1'000'000'000));
+    // 틱(50ms)보다 짧으면 틱마다 차는 것과 같아 하한을 틱 근처에 둔다.
+    limits.regenIntervalMs = file.GetInt64("regen.interval_ms", limits.regenIntervalMs, 0, 600'000);
+    if (limits.regenIntervalMs != 0 && limits.regenIntervalMs < 100)
+    {
+        throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument,
+                                  std::format("regen.interval_ms 는 0(끔) 또는 100 이상이다: {}", limits.regenIntervalMs));
+    }
     // 10년: "지금 + 기간" 덧셈이 넘치지 않게 하는 선이다.
     constexpr int64_t kMailDurationCeilingSec = 10LL * 365 * 24 * 60 * 60;
     limits.mailDurationMinSec = file.GetInt64("mail.duration_min_sec", limits.mailDurationMinSec, 1, kMailDurationCeilingSec);

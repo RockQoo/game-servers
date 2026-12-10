@@ -23,6 +23,8 @@ public sealed class Bot(int index, string name, Options options)
     private readonly ClassSpec wanted_ = Classes[index % Classes.Count];
     private ClassSpec class_ = Classes[index % Classes.Count];
     private int hp_ = Classes[index % Classes.Count].MaxHp;
+    private int mp_ = Classes[index % Classes.Count].MaxMp;   // 입장 뒤 Z2CMpNotify 로 서버 값을 받는다
+    private readonly MpOrder mpOrder_ = new();
 
     /// <summary>서버가 로그인 결과로 알려 준 직업(입장 전엔 None).</summary>
     public CharacterClass Class { get; private set; }
@@ -71,18 +73,18 @@ public sealed class Bot(int index, string name, Options options)
 
     /// <summary>로그인 전엔 default(레벨 0).</summary>
     public Packets.LevelInfo Level { get; private set; }
-    public Dictionary<ItemType, int> Items { get; } = [];
-    private readonly Dictionary<long, (ItemType Type, int Count)> stacks_ = [];
+    public Dictionary<ushort, int> Items { get; } = [];
+    private readonly BagState bag_ = new();
 
     private double Now => clock_.Elapsed.TotalSeconds;
 
     /// <summary>움직이지 않았으면 0.</summary>
     public double SilentSeconds => Entered && movingSince_ >= 0 ? Now - Math.Max(lastSelfConfirmAt_, movingSince_) : 0;
 
-    private sealed class Unit(UnitKind kind, ItemType variant, float x, float y, int hp)
+    private sealed class Unit(UnitKind kind, byte variant, float x, float y, int hp)
     {
         public UnitKind Kind { get; } = kind;
-        public ItemType Variant { get; } = variant;
+        public byte Variant { get; } = variant;
         public float X { get; set; } = x;
         public float Y { get; set; } = y;
         public int Hp { get; set; } = hp;
@@ -180,6 +182,7 @@ public sealed class Bot(int index, string name, Options options)
                         Level = loginLevel;
                         class_ = Classes.FirstOrDefault(spec => spec.Id == loginClass) is { Name.Length: > 0 } known ? known : wanted_;
                         hp_ = class_.MaxHp;
+                        mp_ = class_.MaxMp;
                         Stats.Count(Stats.Classes, loginClass.ToString());
                     }
                     else if (!loginRetry_.OnRefused(loginError, Now))
@@ -245,7 +248,7 @@ public sealed class Bot(int index, string name, Options options)
                                 Interlocked.Increment(ref Stats.LootsSeen);
                             }
 
-                            units_[info.UnitId] = new Unit(info.Kind, (ItemType)info.Variant, info.Position.X, info.Position.Y, info.Hp);
+                            units_[info.UnitId] = new Unit(info.Kind, info.Variant, info.Position.X, info.Position.Y, info.Hp);
                         }
                     }
 
@@ -310,10 +313,14 @@ public sealed class Bot(int index, string name, Options options)
 
                         if (target == myId_)
                         {
-                            hp_ = targetHp;
-                            if (targetHp == 0)
+                            // 옛 존 피격은 새 존 입장 HP 보다 늦게 닿을 수 있다(Z2CHpNotify 와 같은 거르기). 거른 통지는 쓰러짐 집계에도 쓰지 않는다.
+                            if (OwnHpFilter.Accept(attack.ZoneId, zoneId_))
                             {
-                                Interlocked.Increment(ref Stats.Deaths);
+                                hp_ = targetHp;
+                                if (targetHp == 0)
+                                {
+                                    Interlocked.Increment(ref Stats.Deaths);
+                                }
                             }
                         }
                         else if (units_.TryGetValue(target, out var hurt))
@@ -338,6 +345,32 @@ public sealed class Bot(int index, string name, Options options)
                         else if (AttackCooldown.OnRejected(class_.Skills, skillReadyAt_, refusedSkill, refusedReason, Now) is { } retry)
                         {
                             skillReadyAt_[retry.Slot] = retry.ReadyAt;
+                        }
+                    }
+
+                    break;
+
+                case PacketId.Z2CMpNotify:
+                    if (Packets.Z2CMpNotify.TryRead(packet.Body, out var mpNotify) && mpOrder_.Accept(mpNotify.ZoneId, mpNotify.Seq))
+                    {
+                        mp_ = mpNotify.Mp;
+                    }
+
+                    break;
+
+                case PacketId.Z2CHpNotify:
+                    if (Packets.Z2CHpNotify.TryRead(packet.Body, out var hpNotify))
+                    {
+                        if (hpNotify.UnitId == myId_)
+                        {
+                            if (OwnHpFilter.Accept(hpNotify.ZoneId, zoneId_))
+                            {
+                                hp_ = hpNotify.Hp;
+                            }
+                        }
+                        else if (units_.TryGetValue(hpNotify.UnitId, out var healed))
+                        {
+                            healed.Hp = hpNotify.Hp;
                         }
                     }
 
@@ -381,6 +414,7 @@ public sealed class Bot(int index, string name, Options options)
 
     private void OnEnterZone(long playerId, uint zoneId)
     {
+        mpOrder_.Reset(zoneId);
         if (!Entered)
         {
             Entered = true;
@@ -451,6 +485,17 @@ public sealed class Bot(int index, string name, Options options)
     {
         foreach (var task in tasks)
         {
+            if (bag_.TryApply(task, out var stack, out var removed))
+            {
+                Items[stack.TemplateId] = bag_.CountOf(stack.TemplateId);
+                if (!removed)
+                {
+                    Interlocked.Increment(ref granted ? ref Stats.GrantedItems : ref Stats.PickedItems);
+                }
+
+                continue;
+            }
+
             switch (task.Kind)
             {
                 case TaskKinds.CurrencyUpdate when TaskKinds.TryReadCurrencyUpdate(task, out var currency, out _)
@@ -458,26 +503,12 @@ public sealed class Bot(int index, string name, Options options)
                     Gold = currency.Amount;
                     Interlocked.Increment(ref granted ? ref Stats.GrantedGold : ref Stats.PickedGold);
                     break;
-                case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task, out var stack, out _):
-                    OnStack(stack.ItemId, stack.ItemType, stack.Count, granted);
-                    break;
-                case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task, out var stack, out _):
-                    OnStack(stack.ItemId, stack.ItemType, stack.Count, granted);
-                    break;
                 case TaskKinds.LevelUpdate when TaskKinds.TryReadLevelUpdate(task, out var level, out _):
                     Level = level;   // 절대값(DB 에 쓴 값) -- 더하지 않고 덮는다
                     Interlocked.Increment(ref Stats.ExpGrants);
                     break;
             }
         }
-    }
-
-    // 새 묶음이든 개수 변경이든 "이 묶음은 이제 이 개수"라 덮는다.
-    private void OnStack(long itemId, ItemType type, int count, bool granted)
-    {
-        stacks_[itemId] = (type, count);
-        Items[type] = stacks_.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
-        Interlocked.Increment(ref granted ? ref Stats.GrantedItems : ref Stats.PickedItems);
     }
 
     private void Act()
@@ -728,6 +759,12 @@ public sealed class Bot(int index, string name, Options options)
         for (var index = last; index >= 0; index--)
         {
             var skill = class_.Skills[index];
+            // MP 가 모자란 기술은 건너뛴다(서버가 NotEnoughMp 로 거절한다). 기본 공격은 0 이라 늘 남는다.
+            if (skill.MpCost > mp_)
+            {
+                continue;
+            }
+
             // 반사 처치는 대상이 없어 몬스터가 ReflectNear 안에 있을 때만 켠다.
             if (skill.IsSelf)
             {

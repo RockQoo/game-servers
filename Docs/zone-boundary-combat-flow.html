@@ -428,7 +428,7 @@
   </div>
 
   <div class="pkt">
-    <div class="pkt-name">Z2WGhostSync / W2ZGhostSync 조각 <small>머리 23 + 목록 개수 6 + 내용. 목록 상한 때문에 7.5KB 남짓(패킷 데이터 상한 1MB)</small></div>
+    <div class="pkt-name">Z2WGhostSync / W2ZGhostSync 조각 <small>머리 23 + 목록 개수 6 + 내용. 목록 상한 때문에 7.7KB 남짓(패킷 데이터 상한 1MB)</small></div>
     <div class="row">
       <div class="f h" style="flex:4"><b>zoneId</b><span>4</span></div>
       <div class="f h" style="flex:2.4"><b>ch</b><span>2</span></div>
@@ -436,27 +436,27 @@
       <div class="f h" style="flex:6"><b>sentAtUs</b><span>8</span></div>
       <div class="f h" style="flex:2"><b>last</b><span>1</span></div>
       <div class="f p" style="flex:16"><b>units</b><span>2 + 30 x N (≤160)</span></div>
-      <div class="f p" style="flex:12"><b>events</b><span>2 + 약 62 x N (≤32)</span></div>
+      <div class="f p" style="flex:12"><b>events</b><span>2 + 최대 66 x N (≤32)</span></div>
       <div class="f g" style="flex:10"><b>hits</b><span>2 + 41 x N (≤24)</span></div>
     </div>
-    <p class="note">상한: 상태 30 x 160 = 4.7KB, 알림 약 64 x 32 = 2.0KB, 타격 41 x 24 = 1.0KB. 한 틱 타격이 24를 넘으면 조각이 늘어나고, <code>last</code>는 마지막 조각에만 선다(테스트 <code>HitsBeyondOneChunkAreSplitAndAllLandOnce</code>: 30타 → 조각 2, 30번 한 번씩 적용). 띠가 비어도 조각 하나는 틱마다 간다. 받는 존은 그걸 보고 떠난 고스트를 지운다.</p>
+    <p class="note">상한: 상태 30 x 160 = 4.7KB, 알림 최대 66 x 32 = 2.1KB, 타격 41 x 24 = 1.0KB. 한 틱 타격이 24를 넘으면 조각이 늘어나고, <code>last</code>는 마지막 조각에만 선다(테스트 <code>HitsBeyondOneChunkAreSplitAndAllLandOnce</code>: 30타 → 조각 2, 30번 한 번씩 적용). 띠가 비어도 조각 하나는 틱마다 간다. 받는 존은 그걸 보고 떠난 고스트를 지운다.</p>
   </div>
 
   <div class="pkt">
-    <div class="pkt-name">GhostEvent <small>고스트에 대한 알림 하나(6번 단계). 약 62바이트</small></div>
+    <div class="pkt-name">GhostEvent <small>고스트에 대한 알림 하나(6번 단계). 최대 66바이트(머리 21 + 공격 알림 45)</small></div>
     <div class="row">
       <div class="f p" style="flex:8"><b>subject</b><span>8</span></div>
       <div class="f p" style="flex:8"><b>position</b><span>8</span></div>
       <div class="f p" style="flex:1.5"><b>far</b><span>1</span></div>
       <div class="f p" style="flex:2"><b>innerId</b><span>2</span></div>
       <div class="f p" style="flex:2"><b>len</b><span>2</span></div>
-      <div class="f a" style="flex:41"><b>payload = Z2CAttackNotify 바이트 그대로</b><span>41</span></div>
+      <div class="f a" style="flex:41"><b>payload = Z2CAttackNotify 바이트 그대로</b><span>45</span></div>
     </div>
     <p class="note">받는 존은 payload를 열지 않고 고스트 주변 사람에게 그대로 보낸다. 맞았다는 알림은 Near(3x3)에만, 죽인 한 방은 Near + Far(<code>visibleRange</code>)까지 간다.</p>
   </div>
 
   <div class="pkt">
-    <div class="pkt-name">Z2CAttackNotify <small>존 → 클라이언트. 25 → 41바이트</small></div>
+    <div class="pkt-name">Z2CAttackNotify <small>존 → 클라이언트. 25 → 41바이트(지금은 zoneId 가 붙어 45바이트)</small></div>
     <div class="row">
       <div class="f a" style="flex:8"><b>attacker</b><span>8</span></div>
       <div class="f a" style="flex:8"><b>target</b><span>8</span></div>
@@ -465,8 +465,9 @@
       <div class="f a" style="flex:4"><b>targetHp</b><span>4</span></div>
       <div class="f g" style="flex:8"><b>attackerAt</b><span>8</span></div>
       <div class="f g" style="flex:8"><b>targetAt</b><span>8</span></div>
+      <div class="f a" style="flex:4"><b>zoneId</b><span>4</span></div>
     </div>
-    <p class="note">앞 25바이트는 예전과 같다. 뒤 16바이트(서버가 판정에 쓴 두 위치)는 F4 화면 그림용이다. 모든 공격 알림이 이만큼 커진 것이 대가다. 봇이 받은 바이트로는 +0.8%였다(<a href="zone-boundary-combat.html">설계 결정 기록 ⑥</a>).</p>
+    <p class="note">앞 25바이트는 예전과 같다. 뒤 16바이트(서버가 판정에 쓴 두 위치)는 F4 화면 그림용이다. 모든 공격 알림이 이만큼 커진 것이 대가다. 봇이 받은 바이트로는 +0.8%였다(<a href="zone-boundary-combat.html">설계 결정 기록 ⑥</a>). 맨 끝 4바이트(<code>zoneId</code>)는 나중에 붙었다. 판정한 존의 번호이고, 존을 막 넘은 사람이 옛 존에서 맞은 HP를 내 HP로 쓰지 않는 데 쓴다(<a href="npc-shop.html">NPC 상점</a>).</p>
   </div>
 </section>
 

@@ -86,10 +86,12 @@ namespace Common
         static const ItemInfo kEmpty;
 
         ItemId itemId{};
-        EItemType itemType{};
+        // 아이템 번호(Shared/Data/items.csv 의 id). 예전 이름은 itemType(EItemType)이었다: EItemType 이 아이템 분류로 바뀌어
+        // 이 칸은 더 이상 종류 enum 이 아니라 표의 번호다. 와이어(uint16)와 DB items.item_type 값(깃털 1·털가죽 2·발톱 3)은 그대로다
+        uint16_t templateId{};
         int32_t count{};
 
-        SERIALIZE_FIELDS(itemId, itemType, count)
+        SERIALIZE_FIELDS(itemId, templateId, count)
 
         // 기본 생성 = "값 없음"(itemId 가 0).
         [[nodiscard]] bool IsValid() const noexcept { return itemId.IsValid(); }

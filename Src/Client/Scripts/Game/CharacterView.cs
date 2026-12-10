@@ -103,6 +103,11 @@ public partial class CharacterView : Node3D
 
     public void Place(Vector3 position) => Position = target_ = position;
 
+    /// <summary>NPC 는 HP 가 없어 머리 위 막대를 숨긴다.</summary>
+    public void HideHpBar() => barAnchor_.Visible = false;
+
+    public Vector3 Target => target_;
+
     // 위치가 오는 간격이 짧으면(Near 50ms) 이 최소값, 길면(Far 200ms) 그 간격으로 늘려 다음 위치가 올 때까지 끊기지 않고 미끄러지게 한다.
     private const float MinFollowTime = 0.1f;
     private const float MaxFollowTime = 0.3f;

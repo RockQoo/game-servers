@@ -7,10 +7,10 @@
 // 봇 하나의 판단 값(BotBrain). 오프라인 봇과 개발 봇이 같이 쓴다.
 struct BotBrainConfig
 {
-    // HP 가 이 비율 밑이면 쉰다. 서버에 자연 회복이 없어 쉬어도 HP 는 안 찬다 -- 쉬는 동안은 싸움을 멈추고 부활·레벨 업을 기다리는 시간이다.
+    // HP 가 이 비율 밑이면 쉰다. 쉬는 동안 서버 자연 회복(zone.cfg regen.interval_ms, classes.csv hp_regen)으로 HP 가 조금 찬다.
     float restBelowRatio{0.3f};
     std::chrono::milliseconds restDuration{8000};
-    // 쉬기를 마친 뒤 이만큼은 다시 쉬지 않는다(HP 가 그대로라 바로 다시 쉬게 되는 것을 막는다).
+    // 쉬기를 마친 뒤 이만큼은 다시 쉬지 않는다(한 번 쉬어 다 차지 않으면 바로 다시 쉬게 되는 것을 막는다).
     std::chrono::milliseconds restCooldown{20000};
     float huntRange{25.0f};
     float lootRange{20.0f};

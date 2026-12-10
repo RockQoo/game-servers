@@ -14,14 +14,14 @@ public enum CurrencyType : byte
 }
 
 /// <summary>
-/// 아이템 종류. 지금은 몬스터가 떨어뜨리는 재료뿐이고 전부 겹쳐 쌓인다(스택형).
-/// 0 은 재화와 같은 이유로 "종류 없음" 예약값이다 -- 룻의 모양(variant) 0 은 골드를 뜻한다.
+/// 아이템 분류(Shared/Data/items.csv 의 item_type 열). 아이템 하나하나는 enum 이 아니라 items.csv 의 줄이고(id = 아이템 번호,
+/// ItemInfo::templateId), 코드는 분류로만 가른다(물약만 먹을 수 있다 등). 0 은 재화와 같은 이유로 "분류 없음" 예약값이다.
 /// </summary>
-public enum ItemType : ushort
+public enum ItemType : byte
 {
     None = 0,
-    /// <summary>어느 몬스터가 무엇을 떨어뜨리는지는 Shared/Data/monsters.csv 의 drop_item 열</summary>
-    Feather = 1,
-    Fur = 2,
-    Claw = 3,
+    /// <summary>몬스터가 떨어뜨리는 재료(깃털·털가죽·발톱). 상점에 팔 수만 있다</summary>
+    Material = 1,
+    /// <summary>먹으면 HP·MP 가 찬다(items.csv 의 hp·mp 열, C2ZItemUse)</summary>
+    Potion = 2,
 }

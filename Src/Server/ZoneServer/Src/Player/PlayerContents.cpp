@@ -11,6 +11,7 @@
 #include "Player/PlayerLevel.h"
 #include "Player/PlayerLoot.h"
 #include "Player/PlayerMail.h"
+#include "Player/PlayerShop.h"
 #include "Task/ZoneUnitOfWork.h"
 
 #include "Server/Core/Src/Task/ITask.h"
@@ -25,6 +26,8 @@ void PlayerContents::Register(PlayerPacketDispatcher& packetDispatcher)
 {
     PlayerMail::Register(packetDispatcher);
     PlayerLoot::Register(packetDispatcher);
+    PlayerBag::Register(packetDispatcher);
+    PlayerShop::Register(packetDispatcher);
 }
 
 void PlayerContents::Init(Player& player, Common::W2ZEnterZone& packet)

@@ -1,0 +1,11 @@
+# NPC. 서버(ZoneServer NpcTable -- 상점의 거리 검사)와 클라이언트(그리기·상점 창)가 **같은 파일**을 읽는다. **Tools/ZoneLayout/build-layout.mjs 가 만든다(손으로 고치지 않는다)**. 자세히: Docs/npc-shop.html
+#   id     C2ZNpcShopBuy 의 npcId. zone·x·y = 존과 존 왼쪽 아래에서 잰 거리(spawns.csv·props.csv 와 같은 기준), angle = 보는 방향(도)
+#   role   shop(상점 주인 -- 클릭하면 상점 창, 서버가 거리 Common::kNpcShopRange 를 본다)·villager(마을 사람 -- 클라이언트 연출만, 서버 유닛이 아니다)
+#   name·model·wander  머리 위 이름, Src/Client/Assets/Models/<model>.glb, 둘레를 걷는 반지름(0 = 제자리)
+id,zone,x,y,angle,role,name,model,wander
+1,1,233.3,213.8,292.5,shop,잡화상 브론,merchant,0
+2,1,175,210,90,villager,마을 사람,villager,14
+3,1,220,165,0,villager,마을 사람,villager,10
+4,1,164,180,45,villager,행상,tradesman,8
+5,1,208,274,180,villager,경비병,village_guard,0
+6,1,192,126,0,villager,경비병,village_guard,0

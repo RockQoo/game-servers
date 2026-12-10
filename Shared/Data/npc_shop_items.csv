@@ -1,0 +1,5 @@
+# 상점 품목(한 줄 = 품목 하나). 서버(사기 검사)와 클라이언트(상점 창 목록)가 같이 읽는다. **Tools/ZoneLayout/build-layout.mjs 가 만든다**.
+#   id = 줄 번호, npc_id = npcs.csv 의 상점(role shop), item_id = items.csv id(buy_price 가 있어야 한다). 값은 items.csv 의 buy_price·sell_price
+id,npc_id,item_id
+1,1,4
+2,1,5

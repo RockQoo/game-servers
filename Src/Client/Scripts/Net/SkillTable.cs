@@ -9,10 +9,11 @@ namespace GameClient.Net;
 /// <param name="Cooldown">초.</param>
 /// <param name="Effect">Self 만. 다른 모양은 None.</param>
 /// <param name="DurationMs">Self 만. 다른 모양은 0.</param>
+/// <param name="MpCost">쓸 때 깎이는 MP. 모자라면 서버가 NotEnoughMp 로 거절한다.</param>
 public readonly record struct SkillSpec(
     byte Id, string Key, string Name, SkillShape Shape, bool OriginTarget, float Range, float Size, float AngleDeg, float Width,
     int CastMs, double Cooldown, int Damage, float ProjectileSpeed, int MaxTargets,
-    SkillEffect Effect = SkillEffect.None, int DurationMs = 0) : IDataRow
+    SkillEffect Effect = SkillEffect.None, int DurationMs = 0, int MpCost = 0) : IDataRow
 {
     // Key(문자열 열)와 이름이 겹쳐 표 찾기 열은 명시적으로 구현한다.
     uint IDataRow.Key => Id;
@@ -68,7 +69,7 @@ public sealed partial class SkillTable
             var row = rows_[index];
             var spec = new SkillSpec(
                 row.Id, row.Key, row.Name, row.Shape, row.Origin == SkillOrigin.Target, row.Range, row.Size, row.AngleDeg, row.Width,
-                (int)row.CastMs, row.CooldownMs / 1000.0, row.Damage, row.ProjectileSpeed, row.MaxTargets, row.Effect, (int)row.DurationMs);
+                (int)row.CastMs, row.CooldownMs / 1000.0, row.Damage, row.ProjectileSpeed, row.MaxTargets, row.Effect, (int)row.DurationMs, row.MpCost);
             if (Validate(spec) is { } reason)
             {
                 // 이유의 첫 낱말이 열 이름이다("range ..."). 그 열 자리를 가리킨다.

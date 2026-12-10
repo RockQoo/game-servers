@@ -26,6 +26,8 @@ namespace Common
         ItemAdd = 0x0301,
         // 묶음 개수 변경(Item, CountChanged). New·Prev = 같은 묶음(itemId·종류)의 새·이전 개수
         ItemCount = 0x0302,
+        // 묶음 삭제(Item, Removed) -- 다 팔거나 다 먹어 개수가 0 이 됐다. New = 빈 값, Prev = 지워진 묶음 전체(되돌리기가 itemId 까지 그대로 되살린다)
+        ItemDel = 0x0303,
         // 레벨·경험치 갱신(Level, Updated). New·Prev = 새·이전 레벨·경험치
         LevelUpdate = 0x0401,
     };
@@ -37,5 +39,6 @@ namespace Common
     using CurrencyUpdateTask = Core::PairedTask<CurrencyInfo, ETaskType::CurrencyUpdate>;
     using ItemAddTask = Core::PairedTask<ItemInfo, ETaskType::ItemAdd>;
     using ItemCountTask = Core::PairedTask<ItemInfo, ETaskType::ItemCount>;
+    using ItemDelTask = Core::PairedTask<ItemInfo, ETaskType::ItemDel>;
     using LevelUpdateTask = Core::PairedTask<LevelInfo, ETaskType::LevelUpdate>;
 }

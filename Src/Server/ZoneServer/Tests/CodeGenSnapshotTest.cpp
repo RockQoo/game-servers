@@ -25,7 +25,7 @@ namespace
     static_assert(kUnderlyingIs<Common::EErrorCode, int32_t>);
     static_assert(kUnderlyingIs<Common::ETaskType, uint16_t>);
     static_assert(kUnderlyingIs<Common::ECurrencyType, uint8_t>);
-    static_assert(kUnderlyingIs<Common::EItemType, uint16_t>);
+    static_assert(kUnderlyingIs<Common::EItemType, uint8_t>);
     static_assert(kUnderlyingIs<Common::ECharacterClass, uint8_t>);
     static_assert(kUnderlyingIs<Common::EUnitKind, uint8_t>);
     static_assert(kUnderlyingIs<Common::ESkillShape, uint8_t>);
@@ -73,7 +73,7 @@ namespace
     static_assert(U(ETaskType::LevelUpdate) == 0x0401);
 
     static_assert(U(ECurrencyType::None) == 0 && U(ECurrencyType::Gold) == 1);
-    static_assert(U(EItemType::None) == 0 && U(EItemType::Feather) == 1 && U(EItemType::Fur) == 2 && U(EItemType::Claw) == 3);
+    static_assert(U(Common::EItemType::None) == 0 && U(Common::EItemType::Material) == 1 && U(Common::EItemType::Potion) == 2);
     static_assert(U(Common::ECharacterClass::None) == 0 && U(Common::ECharacterClass::Knight) == 1 && U(Common::ECharacterClass::Mage) == 2);
 
     using namespace Common;

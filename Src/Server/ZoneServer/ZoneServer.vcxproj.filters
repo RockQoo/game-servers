@@ -133,6 +133,9 @@
     <ClInclude Include="Src\Player\PlayerLoot.h">
       <Filter>Player</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Player\PlayerShop.h">
+      <Filter>Player</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Player\PlayerLevel.h">
       <Filter>Player</Filter>
     </ClInclude>
@@ -247,6 +250,12 @@
     <ClCompile Include="Src\Data\ClassTable.cpp">
       <Filter>Data</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Data\ItemTable.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Data\NpcShopTable.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Data\LevelTable.cpp">
       <Filter>Data</Filter>
     </ClCompile>
@@ -278,6 +287,9 @@
       <Filter>Zone</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\PlayerLoot.cpp">
+      <Filter>Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Player\PlayerShop.cpp">
       <Filter>Player</Filter>
     </ClCompile>
     <ClCompile Include="Src\Player\PlayerLevel.cpp">

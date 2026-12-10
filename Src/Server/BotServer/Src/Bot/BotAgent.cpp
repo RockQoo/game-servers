@@ -14,6 +14,8 @@ namespace
     constexpr std::chrono::milliseconds kLoginRetryDelay{500};
     // 무작위 경로를 뽑을 때 존 가장자리에서 띄우는 거리(경계에 서면 고스트·핸드오프가 잦다).
     constexpr float kRandomPathMargin = 15.0f;
+    // 서버 쿨다운보다 조금 늦게: 같은 때 보내면 지연 차이로 Cooldown 거절이 난다.
+    constexpr std::chrono::milliseconds kCooldownMargin{100};
 
     [[nodiscard]] std::string_view KindName(const BotAgent::EKind kind) noexcept
     {
@@ -256,9 +258,13 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
     case PacketId::Z2CAttackNotify:
         if (Common::Z2CAttackNotify attack{}; Common::FromBytes(attack, frame.payload))
         {
+            // 내 HP 는 Z2CHpNotify 와 같은 이유로 옛 존 통지를 버린다(남의 HP 는 그대로).
             if (attack.target == _myId)
             {
-                _hp = attack.targetHp;
+                if (attack.zoneId == _zoneId)
+                {
+                    _hp = attack.targetHp;
+                }
             }
             else if (const auto found = _units.find(attack.target.Value()); found != _units.end())
             {
@@ -298,6 +304,37 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
             && result.errorCode != static_cast<int32_t>(Common::EErrorCode::Success) && _lastPickup)
         {
             _memory.refusedLoots.insert(_lastPickup->Value());
+        }
+        break;
+
+    case PacketId::Z2CHpNotify:
+        if (Common::Z2CHpNotify notify{}; Common::FromBytes(notify, frame.payload))
+        {
+            // 옛 존의 내 HP(둘레 묶음)는 새 존 입장 HP 보다 늦게 닿을 수 있어 존 번호로 버린다.
+            if (notify.unitId == _myId)
+            {
+                if (notify.zoneId != _zoneId)
+                {
+                    break;
+                }
+                _hp = notify.hp;
+                _maxHp = notify.maxHp;
+                _hpKnown = true;
+            }
+            else if (const auto found = _units.find(notify.unitId.Value()); found != _units.end())
+            {
+                found->second.hp = notify.hp;
+            }
+        }
+        break;
+
+    case PacketId::Z2CMpNotify:
+        // 옛 존 통지는 새 존 입장보다 늦게 닿을 수 있어 존 번호로 먼저 버린다. 순번은 넘침을 견디게 차이로 비교한다.
+        if (Common::Z2CMpNotify notify{}; Common::FromBytes(notify, frame.payload) && notify.zoneId == _zoneId
+            && (!_mpSeq || static_cast<int32_t>(notify.seq - *_mpSeq) >= 0))
+        {
+            _mpSeq = notify.seq;
+            _mp = notify.mp;
         }
         break;
 
@@ -343,6 +380,7 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
     _speed = info != nullptr ? info->moveSpeed * _config.brain.speedRatio : 10.0f;
     _maxHp = info != nullptr ? _data.MaxHpAt(info->maxHp, result.level.level) : 1;
     _hp = _maxHp;
+    _hpKnown = true;
     // 직업 밖 기술은 Zone 이 공격마다 거절한다(World 도 시작 때 거르지만 데이터가 갈린 채 떠 있을 수 있다).
     // 재현: BotManagerTest.OfflineBotWithASkillOutsideItsClassUsesTheBasicSkill
     if (info != nullptr)
@@ -373,8 +411,7 @@ void BotAgent::UseSkill(const Common::SkillId skillId)
     if (const auto* skill = _data.FindSkill(skillId))
     {
         _attackRange = skill->range;
-        // 서버 쿨다운보다 조금 늦게: 같은 때 보내면 지연 차이로 Cooldown 거절이 난다.
-        _attackCooldown = skill->cooldown + std::chrono::milliseconds{100};
+        _attackCooldown = skill->cooldown + kCooldownMargin;
     }
 }
 
@@ -401,6 +438,10 @@ void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
             found->second.hp = 0;
         }
         break;
+    case Common::EAttackReject::NotEnoughMp:
+        // 봇이 본 MP 가 서버보다 많았다. 다음 MP 통지(자연 회복)가 올 때까지 기본 기술로 때린다.
+        _mp = 0;
+        break;
     case Common::EAttackReject::AttackerDead:
         // 서버 쪽에서는 이미 쓰러졌다. 부활 통지가 HP 를 돌려줄 때까지 죽음 상태로 기다린다.
         _hp = 0;
@@ -413,12 +454,18 @@ void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
 
 void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
 {
+    _mpSeq.reset();   // 새 존은 MP 순번을 0 부터 센다
     const auto* zone = _data.FindZone(zoneId);
     if (!_positionKnown && zone != nullptr)
     {
         // 서버는 로그인한 캐릭터를 입장 존 한가운데에 세운다(World ZoneRegistry::FindEntryPoint, 클라이언트와 같은 전제).
         _self = zone->Center();
         _positionKnown = true;
+    }
+    // 첫 입장 존의 HP 는 로그인 결과로 셈한 값(가득)과 같다. 존을 옮긴 뒤로는 새 존의 내 HP 를 받을 때까지 모른다.
+    if (_zoneId.IsValid())
+    {
+        _hpKnown = false;
     }
     _zoneId = zoneId;
     // 새 존이 둘레를 출현으로 다시 보낸다.
@@ -467,15 +514,32 @@ void BotAgent::Act(const Clock::time_point now)
         }
     }
 
+    // 고른 기술의 MP 가 모자라면 기본 기술로 때린다(사거리·쿨다운도 그 기술 값). 서지 않고 사냥을 이어 가게.
+    // 재현: BotManagerTest.SkillWithoutEnoughMpFallsBackToTheBasicSkill
+    auto attackSkill = _setup.attackSkill;
+    auto attackRange = _attackRange;
+    auto attackCooldown = _attackCooldown;
+    const auto* chosen = _data.FindSkill(_setup.attackSkill);
+    if (chosen != nullptr && chosen->mpCost > _mp && _basicSkill.IsValid())
+    {
+        if (const auto* basic = _data.FindSkill(_basicSkill))
+        {
+            attackSkill = _basicSkill;
+            attackRange = basic->range;
+            attackCooldown = basic->cooldown + kCooldownMargin;
+        }
+    }
+
     BotBrain::Context context{
         .now = now,
         .self = _self,
         .hp = _hp,
         .maxHp = _maxHp,
+        .hpKnown = _hpKnown,
         .units = _seen,
         .waypoints = _setup.waypoints,
-        .attackRange = _attackRange,
-        .attackCooldown = _attackCooldown,
+        .attackRange = attackRange,
+        .attackCooldown = attackCooldown,
         .config = &_config.brain,
         .memory = &_memory,
     };
@@ -500,7 +564,11 @@ void BotAgent::Act(const Clock::time_point now)
 
     if (context.attack)
     {
-        Send(Common::C2ZAttack{.target = *context.attack, .skill = _setup.attackSkill});
+        Send(Common::C2ZAttack{.target = *context.attack, .skill = attackSkill});
+        if (attackSkill == _setup.attackSkill && chosen != nullptr)
+        {
+            _mp -= chosen->mpCost;   // 서버 통지가 오기 전 다음 판단이 같은 MP 를 두 번 쓰지 않게
+        }
     }
     if (context.pickup)
     {

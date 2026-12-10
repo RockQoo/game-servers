@@ -52,7 +52,7 @@ public partial class Hud
 
         var bag = UiKit.VBox(row, 0);
         bagIcon_ = ModelIcon(bag, "icon_bag", "가방 (I)", ToggleBag);
-        bagGold_ = UiKit.Label(bag, "- G", 13, LootView.ColorOf(ItemType.None));
+        bagGold_ = UiKit.Label(bag, "- G", 13, LootView.ColorOf(LootView.Gold));
         bagGold_.HorizontalAlignment = HorizontalAlignment.Center;
 
         var mail = UiKit.VBox(row, 0);
@@ -111,9 +111,9 @@ public partial class Hud
     }
 
     /// <param name="from">캐릭터의 화면 위치.</param>
-    public void FlyIntoBag(Vector2 from, ItemType type)
+    public void FlyIntoBag(Vector2 from, ushort type)
     {
-        var gold = type == ItemType.None;
+        var gold = type == LootView.Gold;
         var size = gold ? 18f : 16f;
         var token = new Panel
         {
@@ -168,7 +168,7 @@ public partial class Hud
         var box = UiKit.VBox(bagWindow_, 10);
         var title = UiKit.HBox(box, 12);
         UiKit.Label(title, "가방", 20, UiKit.Accent);
-        bagWindowGold_ = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(ItemType.None));
+        bagWindowGold_ = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(LootView.Gold));
         bagWindowGold_.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         bagWindowGold_.HorizontalAlignment = HorizontalAlignment.Right;
 
@@ -176,7 +176,7 @@ public partial class Hud
         bagGrid_.AddThemeConstantOverride("h_separation", 6);
         bagGrid_.AddThemeConstantOverride("v_separation", 6);
         box.AddChild(bagGrid_);
-        UiKit.Label(box, "칸에 마우스를 올리면 이름이 보입니다  ·  I 또는 Esc로 닫기", 12, UiKit.Muted);
+        UiKit.Label(box, "칸에 마우스를 올리면 이름이 보입니다  ·  물약 칸을 누르면 먹습니다  ·  I 또는 Esc로 닫기", 12, UiKit.Muted);
         SetBag([]);
     }
 
@@ -218,15 +218,28 @@ public partial class Hud
 
     private static PanelContainer EmptySlot() => Slot("빈 칸");
 
-    private static PanelContainer FilledSlot(Packets.ItemStack stack)
+    private PanelContainer FilledSlot(Packets.ItemStack stack)
     {
-        var slot = Slot($"{LootView.NameOf(stack.ItemType)} x{stack.Count}\nitemId {stack.ItemId}");
+        var potion = GameData.Instance.ItemTable.Find(stack.TemplateId) is { } item && Shop.IsPotion(item);
+        var slot = Slot($"{LootView.NameOf(stack.TemplateId)} x{stack.Count}\nitemId {stack.ItemId}{(potion ? "\n눌러서 먹기" : string.Empty)}");
+        if (potion)
+        {
+            slot.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+            slot.GuiInput += @event =>
+            {
+                if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                {
+                    world_.UseItem(stack.ItemId);
+                }
+            };
+        }
+
         var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         slot.AddChild(center);
         center.AddChild(new ColorRect
         {
             CustomMinimumSize = new Vector2(26, 26),
-            Color = LootView.ColorOf(stack.ItemType),
+            Color = LootView.ColorOf(stack.TemplateId),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         });
         var count = UiKit.Label(slot, $"{stack.Count}", 13);
@@ -282,6 +295,7 @@ public partial class Hud
     {
         bagWindow_.Visible = false;
         mailWindow_.Visible = false;
+        CloseShop();
     }
 
     /// <param name="cutAtEnter">입장 스냅샷이 프레임에 다 못 실어 빠진 통 수(서버에는 있지만 화면에는 없다).</param>

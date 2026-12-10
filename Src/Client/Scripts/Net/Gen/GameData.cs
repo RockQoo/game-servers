@@ -193,6 +193,9 @@ public sealed partial class MonsterTable
 /// <param name="Model">model: 캐릭터 모델 Src/Client/Assets/Models/&lt;model&gt;.glb</param>
 /// <param name="MaxHp">hp(1~100000): 최대 HP</param>
 /// <param name="MoveSpeed">move_speed(1~MaxPlayerMoveSpeed): 이동 속도(단위/초). 상한은 경계 너머 사거리 여유의 전제</param>
+/// <param name="MaxMp">max_mp(0~100000, 열이 없으면 0): 최대 MP(레벨 1, levels.csv mp_pct 를 곱한다). 열이 없거나 0 이면 MP 를 쓰지 않는다(기술 mp_cost 를 보지 않는다)</param>
+/// <param name="HpRegen">hp_regen(0~100000, 열이 없으면 0): 자연 회복 한 번에 차는 HP(주기는 zone.cfg regen.interval_ms). 열이 없으면 0</param>
+/// <param name="MpRegen">mp_regen(0~100000, 열이 없으면 0): 자연 회복 한 번에 차는 MP. 열이 없으면 0</param>
 /// <param name="SkillIds">skills(항목 1~254, 1~MaxClassSkills개, | 로 구분, skills.csv 의 id): 이 직업의 기술(skills.csv id, | 로 1~4개). 첫 번째가 기본 공격, 단축키 1·2·3·4 순서</param>
 public readonly partial record struct ClassSpec(
     CharacterClass Id,
@@ -201,6 +204,9 @@ public readonly partial record struct ClassSpec(
     string Model,
     int MaxHp,
     float MoveSpeed,
+    int MaxMp,
+    int HpRegen,
+    int MpRegen,
     IReadOnlyList<byte> SkillIds) : IDataRow
 {
     uint IDataRow.Key => (uint)Id;
@@ -249,6 +255,9 @@ public sealed partial class ClassTable
                 line.Text("model"),
                 line.Int("hp", 1, 100000),
                 line.Float("move_speed", 1.0f, ClassTable.MaxMoveSpeed),
+                !table.HasColumn("max_mp") ? 0 : line.Int("max_mp", 0, 100000),
+                !table.HasColumn("hp_regen") ? 0 : line.Int("hp_regen", 0, 100000),
+                !table.HasColumn("mp_regen") ? 0 : line.Int("mp_regen", 0, 100000),
                 ReadClassesSkills(line));
             if (!result.byKey_.TryAdd((uint)row.Id, row))
             {
@@ -328,6 +337,7 @@ public sealed partial class ClassTable
 /// <param name="MaxTargets">max_targets(1~16)</param>
 /// <param name="Effect">effect(열이 없으면 None, 빈 칸이면 None): self 기술의 효과(열이 없거나 비면 none)</param>
 /// <param name="DurationMs">duration_ms(0~600000, 열이 없으면 0): self 효과의 지속 시간(열이 없으면 0)</param>
+/// <param name="MpCost">mp_cost(0~10000, 열이 없으면 0): 쓸 때 깎이는 MP(모자라면 NotEnoughMp 로 거절). 몬스터는 MP 가 없어 보지 않는다. 열이 없으면 0</param>
 public readonly partial record struct SkillRow(
     byte Id,
     string Key,
@@ -344,7 +354,8 @@ public readonly partial record struct SkillRow(
     float ProjectileSpeed,
     byte MaxTargets,
     SkillEffect Effect,
-    long DurationMs) : IDataRow
+    long DurationMs,
+    int MpCost) : IDataRow
 {
     uint IDataRow.Key => (uint)Id;
 }
@@ -408,7 +419,8 @@ public sealed partial class SkillTable
                 line.Float("projectile_speed", 0.0f, 1000.0f),
                 (byte)line.Int("max_targets", 1, 16),
                 !table.HasColumn("effect") ? SkillEffect.None : line.Text("effect").Length == 0 ? SkillEffect.None : ReadSkillsEffect(line),
-                !table.HasColumn("duration_ms") ? (long)0 : (long)line.Int("duration_ms", 0, 600000));
+                !table.HasColumn("duration_ms") ? (long)0 : (long)line.Int("duration_ms", 0, 600000),
+                !table.HasColumn("mp_cost") ? 0 : line.Int("mp_cost", 0, 10000));
             if (!result.byKey_.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
@@ -465,11 +477,13 @@ public sealed partial class SkillTable
 /// <param name="ExpToNext">exp_to_next(0~100000000): 다음 레벨까지 모을 경험치(0 = 최대 레벨, 마지막 줄만)</param>
 /// <param name="HpPct">hp_pct(1~10000)</param>
 /// <param name="AttackPct">attack_pct(1~10000)</param>
+/// <param name="MpPct">mp_pct(1~10000, 열이 없으면 100): 직업 최대 MP(classes.csv max_mp) 에 곱하는 백분율. 레벨 1 은 100. 열이 없으면 100</param>
 public readonly partial record struct LevelSpec(
     byte Level,
     int ExpToNext,
     int HpPct,
-    int AttackPct) : IDataRow
+    int AttackPct,
+    int MpPct) : IDataRow
 {
     uint IDataRow.Key => (uint)Level;
 }
@@ -513,7 +527,8 @@ public sealed partial class LevelTable
                 (byte)line.Int("level", 1, 255),
                 line.Int("exp_to_next", 0, 100000000),
                 line.Int("hp_pct", 1, 10000),
-                line.Int("attack_pct", 1, 10000));
+                line.Int("attack_pct", 1, 10000),
+                !table.HasColumn("mp_pct") ? 100 : line.Int("mp_pct", 1, 10000));
             if (!result.byKey_.TryAdd((uint)row.Level, row))
             {
                 throw new InvalidDataException($"{line.Where("level")} 레벨 {row.Level} 이 겹친다");
@@ -619,6 +634,284 @@ public sealed partial class PropTable
     }
 }
 
+/// <summary>items.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+/// <param name="Id">id(1~255)</param>
+/// <param name="Name">name: 화면 이름</param>
+/// <param name="ItemType">item_type: material·potion</param>
+/// <param name="Stackable">stackable(0~1): 1 = 묶음으로 쌓인다(zone.cfg bag.max_stack 까지), 0 = 한 칸에 하나</param>
+/// <param name="Atk">atk(0~100000, 열이 없으면 0): 공격력(장비 자리, 아직 쓰지 않는다)</param>
+/// <param name="Def">def(0~100000, 열이 없으면 0): 방어력(장비 자리, 아직 쓰지 않는다)</param>
+/// <param name="Hp">hp(0~100000): 먹으면 차는 HP(물약)</param>
+/// <param name="Mp">mp(0~100000): 먹으면 차는 MP(물약)</param>
+/// <param name="BuyPrice">buy_price(0~1000000000): 상점에서 사는 값(골드). 0 = 상점이 팔지 않는다</param>
+/// <param name="SellPrice">sell_price(0~1000000000): 상점에 파는 값(골드)</param>
+public readonly partial record struct ItemRow(
+    ushort Id,
+    string Name,
+    ItemType ItemType,
+    byte Stackable,
+    int Atk,
+    int Def,
+    int Hp,
+    int Mp,
+    long BuyPrice,
+    long SellPrice) : IDataRow
+{
+    uint IDataRow.Key => (uint)Id;
+}
+
+/// <summary>
+/// Shared/Data/items.csv.
+/// 아이템(Docs/npc-shop.html). id 는 가방 묶음(ItemInfo::templateId)·DB items.item_type·룻 출현 variant(uint8 이라 255 까지)로 간다.
+/// 깃털 1·털가죽 2·발톱 3 은 예전 EItemType 값 그대로다(지우거나 다른 아이템에 다시 쓰지 않는다).
+/// 표 안 검사(OnLoaded): 사는 값이 있으면 파는 값보다 커야 한다(사서 바로 팔아 남지 않게), 물약은 hp·mp 중 하나가 있어야 한다.
+/// </summary>
+public sealed partial class ItemTable
+{
+    private readonly List<ItemRow> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, ItemRow> byKey_ = [];
+
+    private ItemTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<ItemRow> All => rows_;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, ItemRow> Rows => byKey_;
+
+    public ItemRow? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"items.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static ItemTable Load(CsvTable table)
+    {
+        var result = new ItemTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new ItemRow(
+                (ushort)line.Int("id", 1, 255),
+                line.Text("name"),
+                ReadItemsItemType(line),
+                (byte)line.Int("stackable", 0, 1),
+                !table.HasColumn("atk") ? 0 : line.Int("atk", 0, 100000),
+                !table.HasColumn("def") ? 0 : line.Int("def", 0, 100000),
+                line.Int("hp", 0, 100000),
+                line.Int("mp", 0, 100000),
+                (long)line.Int("buy_price", 0, 1000000000),
+                (long)line.Int("sell_price", 0, 1000000000));
+            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        result.OnLoaded(table);
+        return result;
+    }
+
+    /// <summary>사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).</summary>
+    private partial void OnLoaded(CsvTable table);
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, ItemRow row)
+    {
+        rows_[index] = row;
+        byKey_[(uint)row.Id] = row;
+    }
+
+    // item_type: none·material·potion
+    private static ItemType ReadItemsItemType(CsvTable.Row line) => line.Text("item_type") switch
+    {
+        "none" => ItemType.None,
+        "material" => ItemType.Material,
+        "potion" => ItemType.Potion,
+        var text => throw new InvalidDataException($"{line.Where("item_type")} 모르는 아이템 분류: '{text}'(none·material·potion)"),
+    };
+}
+
+/// <summary>npcs.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+/// <param name="Id">id(1~10000): C2ZNpcShopBuy 의 npcId</param>
+/// <param name="Zone">zone(1~10000, zones.csv 의 id)</param>
+/// <param name="X">x(0~100000): 존 왼쪽 아래에서 잰 거리(spawns.csv·props.csv 와 같은 기준)</param>
+/// <param name="Y">y(0~100000)</param>
+/// <param name="Angle">angle(0~360, 열이 없으면 0): 보는 방향(도, 세로축)</param>
+/// <param name="Role">role: shop(상점)·villager(마을 사람)</param>
+/// <param name="Name">name(열이 없으면 ): 머리 위 이름</param>
+/// <param name="Model">model(열이 없으면 ): Src/Client/Assets/Models/&lt;model&gt;.glb</param>
+/// <param name="Wander">wander(0~100, 열이 없으면 0): 마을 사람이 걷는 둘레 반지름(0 = 제자리)</param>
+public readonly partial record struct NpcRow(
+    ushort Id,
+    uint Zone,
+    float X,
+    float Y,
+    float Angle,
+    NpcRole Role,
+    string Name,
+    string Model,
+    float Wander) : IDataRow
+{
+    uint IDataRow.Key => (uint)Id;
+}
+
+/// <summary>
+/// Shared/Data/npcs.csv.
+/// NPC(Docs/npc-shop.html). 원본은 Tools/ZoneLayout/build-layout.mjs(마을 가판대 옆 상점 주인과 마을 사람)다.
+/// 서버는 상점(role shop)의 자리로 거리를 본다. 마을 사람(villager)은 클라이언트만 그린다(서버 유닛이 아니다).
+/// </summary>
+public sealed partial class NpcTable
+{
+    private readonly List<NpcRow> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, NpcRow> byKey_ = [];
+
+    private NpcTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<NpcRow> All => rows_;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, NpcRow> Rows => byKey_;
+
+    public NpcRow? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"npcs.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침. 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static NpcTable Load(CsvTable table)
+    {
+        var result = new NpcTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new NpcRow(
+                (ushort)line.Int("id", 1, 10000),
+                (uint)line.Int("zone", 1, 10000),
+                line.Float("x", 0.0f, 100000.0f),
+                line.Float("y", 0.0f, 100000.0f),
+                !table.HasColumn("angle") ? 0.0f : line.Float("angle", 0.0f, 360.0f),
+                ReadNpcsRole(line),
+                !table.HasColumn("name") ? "" : line.Text("name"),
+                !table.HasColumn("model") ? "" : line.Text("model"),
+                !table.HasColumn("wander") ? 0.0f : line.Float("wander", 0.0f, 100.0f));
+            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        return result;
+    }
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, NpcRow row)
+    {
+        rows_[index] = row;
+        byKey_[(uint)row.Id] = row;
+    }
+
+    // role: none·shop·villager
+    private static NpcRole ReadNpcsRole(CsvTable.Row line) => line.Text("role") switch
+    {
+        "none" => NpcRole.None,
+        "shop" => NpcRole.Shop,
+        "villager" => NpcRole.Villager,
+        var text => throw new InvalidDataException($"{line.Where("role")} 모르는 역할: '{text}'(none·shop·villager)"),
+    };
+}
+
+/// <summary>npc_shop_items.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+/// <param name="Id">id(1~10000): 줄 번호(1부터)</param>
+/// <param name="NpcId">npc_id(1~10000, npcs.csv 의 id)</param>
+/// <param name="ItemId">item_id(1~255, items.csv 의 id)</param>
+public readonly partial record struct NpcShopItemRow(
+    ushort Id,
+    ushort NpcId,
+    ushort ItemId) : IDataRow
+{
+    uint IDataRow.Key => (uint)Id;
+}
+
+/// <summary>
+/// Shared/Data/npc_shop_items.csv.
+/// 상점 품목(NPC 마다 파는 아이템, 한 줄 = 품목 하나). id 는 줄 번호다(C# 표가 키로 찾는다). 품목이 몇 개뿐이라 쓰는 쪽은 GetAll 로 훑는다.
+/// 표 안 검사(OnLoaded): 같은 NPC 에 같은 아이템 두 번. 표 사이(PostLoad): NPC 가 상점(role shop)인가, 아이템의 사는 값(buy_price)이 있는가.
+/// </summary>
+public sealed partial class NpcShopTable
+{
+    private readonly List<NpcShopItemRow> rows_ = [];
+    private readonly List<int> lines_ = [];
+    private readonly Dictionary<uint, NpcShopItemRow> byKey_ = [];
+
+    private NpcShopTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<NpcShopItemRow> All => rows_;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, NpcShopItemRow> Rows => byKey_;
+
+    public NpcShopItemRow? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"npc_shop_items.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침. 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static NpcShopTable Load(CsvTable table)
+    {
+        var result = new NpcShopTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new NpcShopItemRow(
+                (ushort)line.Int("id", 1, 10000),
+                (ushort)line.Int("npc_id", 1, 10000),
+                (ushort)line.Int("item_id", 1, 255));
+            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} 상점 품목 {row.Id} 이 겹친다");
+            }
+
+            result.rows_.Add(row);
+            result.lines_.Add(line.Line);
+        }
+
+        return result;
+    }
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, NpcShopItemRow row)
+    {
+        rows_[index] = row;
+        byKey_[(uint)row.Id] = row;
+    }
+}
+
 /// <summary>
 /// 데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 속성 하나). 쓰는 곳은 GameData.Instance.Get&lt;행 타입&gt;(id) / GetAll&lt;행 타입&gt;() --
 /// 읽기 전용 행(record struct 값), 없으면 null. 행 타입 하나 = 표 하나(공개 타입 spec 과 csv 행 둘 다), 없는 표는 던진다.
@@ -631,7 +924,7 @@ public sealed partial class GameData
 
     private readonly Dictionary<Type, object> tables_ = [];
 
-    private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels, PropTable props)
+    private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels, PropTable props, ItemTable items, NpcTable npcs, NpcShopTable npcShopItems)
     {
         ZoneTable = zones;
         MonsterTable = monsters;
@@ -639,6 +932,9 @@ public sealed partial class GameData
         SkillTable = skills;
         LevelTable = levels;
         PropTable = props;
+        ItemTable = items;
+        NpcTable = npcs;
+        NpcShopTable = npcShopItems;
     }
 
     /// <summary>Load 전에 부르면 던진다(null 을 돌려주지 않는다).</summary>
@@ -664,13 +960,22 @@ public sealed partial class GameData
     /// <summary>props.csv.</summary>
     public PropTable PropTable { get; }
 
-    /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv·props.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
+    /// <summary>items.csv.</summary>
+    public ItemTable ItemTable { get; }
+
+    /// <summary>npcs.csv.</summary>
+    public NpcTable NpcTable { get; }
+
+    /// <summary>npc_shop_items.csv.</summary>
+    public NpcShopTable NpcShopTable { get; }
+
+    /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv·props.csv·items.csv·npcs.csv·npc_shop_items.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
     public static void Load(string dataDir) => instance_ = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));
 
     /// <summary>전역에 두지 않고 읽기만 한다(테스트). open = csv 파일 이름 → 표.</summary>
     public static GameData Read(Func<string, CsvTable> open)
     {
-        var data = new GameData(ZoneTable.Load(open("zones.csv")), MonsterTable.Load(open("monsters.csv")), ClassTable.Load(open("classes.csv")), SkillTable.Load(open("skills.csv")), LevelTable.Load(open("levels.csv")), PropTable.Load(open("props.csv")));
+        var data = new GameData(ZoneTable.Load(open("zones.csv")), MonsterTable.Load(open("monsters.csv")), ClassTable.Load(open("classes.csv")), SkillTable.Load(open("skills.csv")), LevelTable.Load(open("levels.csv")), PropTable.Load(open("props.csv")), ItemTable.Load(open("items.csv")), NpcTable.Load(open("npcs.csv")), NpcShopTable.Load(open("npc_shop_items.csv")));
         data.CheckRefs();
         data.PostLoad();
         data.Verify();
@@ -681,6 +986,9 @@ public sealed partial class GameData
         data.tables_[typeof(SkillRow)] = data.SkillTable.RowsByKey;
         data.tables_[typeof(LevelSpec)] = data.LevelTable.Rows;
         data.tables_[typeof(PropPlacement)] = data.PropTable.Rows;
+        data.tables_[typeof(ItemRow)] = data.ItemTable.Rows;
+        data.tables_[typeof(NpcRow)] = data.NpcTable.Rows;
+        data.tables_[typeof(NpcShopItemRow)] = data.NpcShopTable.Rows;
         return data;
     }
 
@@ -721,6 +1029,30 @@ public sealed partial class GameData
             if (ZoneTable.Find((uint)row.Zone) is null)
             {
                 throw new InvalidDataException($"{PropTable.Where(index, "zone")} zones.csv 에 없는 존 {row.Zone}");
+            }
+        }
+
+        var npcsRows = NpcTable.All;
+        for (var index = 0; index < npcsRows.Count; index++)
+        {
+            var row = npcsRows[index];
+            if (ZoneTable.Find((uint)row.Zone) is null)
+            {
+                throw new InvalidDataException($"{NpcTable.Where(index, "zone")} zones.csv 에 없는 존 {row.Zone}");
+            }
+        }
+
+        var npcShopItemsRows = NpcShopTable.All;
+        for (var index = 0; index < npcShopItemsRows.Count; index++)
+        {
+            var row = npcShopItemsRows[index];
+            if (NpcTable.Find((uint)row.NpcId) is null)
+            {
+                throw new InvalidDataException($"{NpcShopTable.Where(index, "npc_id")} npcs.csv 에 없는 NPC {row.NpcId}");
+            }
+            if (ItemTable.Find((uint)row.ItemId) is null)
+            {
+                throw new InvalidDataException($"{NpcShopTable.Where(index, "item_id")} items.csv 에 없는 아이템 {row.ItemId}");
             }
         }
     }

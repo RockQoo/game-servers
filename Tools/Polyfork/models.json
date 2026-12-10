@@ -18,7 +18,11 @@
     { "name": "magma_goblin",    "id": "magma-goblin-base",       "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Punch jab",      "hit": "Hit head",  "die": "Death" } },
     { "name": "lava_golem",      "id": "furnace-golem-base",      "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } },
     { "name": "tree_golem",      "id": "iridescent-treegolem-base", "clips": { "idle": "Idle",      "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } },
-    { "name": "mud_colossus",    "id": "mud-colossus-c991a2",     "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } }
+    { "name": "mud_colossus",    "id": "mud-colossus-c991a2",     "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Hook punch",     "hit": "Knockback", "die": "Death" } },
+    { "name": "merchant",        "id": "merchant-6f606b",         "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Punch jab",      "hit": "Hit chest", "die": "Death" } },
+    { "name": "villager",        "id": "villager-40255c",         "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Punch jab",      "hit": "Hit chest", "die": "Death" } },
+    { "name": "tradesman",       "id": "tradesman-1707b9",        "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Punch jab",      "hit": "Hit chest", "die": "Death" } },
+    { "name": "village_guard",   "id": "village-guard-5f0f6f",    "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Punch jab",      "hit": "Hit chest", "die": "Death" } }
   ],
   "props": [
     { "name": "tree_pine",       "id": "tall-pine-tree-ab4108" },

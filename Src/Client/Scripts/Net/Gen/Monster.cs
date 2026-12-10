@@ -26,12 +26,12 @@ public enum MonsterAi : byte
 
 /// <summary>
 /// 몬스터가 아이템 룻을 고르는 법. monsters.csv 의 drop_pick 열(item·random)이고, 떨어뜨릴지는 drop_chance 가 정한다.
-/// 와이어에는 실리지 않는다(룻 출현에는 고른 아이템 종류만 간다).
+/// 와이어에는 실리지 않는다(룻 출현에는 고른 아이템 번호만 간다).
 /// </summary>
 public enum DropPick : byte
 {
-    /// <summary>drop_item 에 적은 아이템 하나(None 이면 아이템 없음)</summary>
+    /// <summary>drop_item 에 적은 아이템 하나(비우면 아이템 없음)</summary>
     Item = 0,
-    /// <summary>아이템 종류(item.yml EItemType 의 None 밖 전부) 중 하나를 고르게 무작위로. drop_item 은 None 이어야 한다</summary>
+    /// <summary>items.csv 의 재료(item_type material) 중 하나를 고르게 무작위로. drop_item 은 비워야 한다</summary>
     Random = 1,
 }

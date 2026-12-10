@@ -88,6 +88,9 @@ enums:
       - name: Casting
         value: 7
         doc: 다른 기술을 시전하는 중이다
+      - name: NotEnoughMp
+        value: 8
+        doc: MP 가 기술의 mp_cost 보다 적다(skills.csv). 쿨다운은 쓰지 않는다
 
   - name: ESkillPhase
     cs: SkillPhase

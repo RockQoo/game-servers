@@ -143,6 +143,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClInclude Include="Src\Player\PlayerStreamHandler.h" />
     <ClInclude Include="Src\Player\PlayerMail.h" />
     <ClInclude Include="Src\Player\PlayerLoot.h" />
+    <ClInclude Include="Src\Player\PlayerShop.h" />
     <ClInclude Include="Src\Player\PlayerLevel.h" />
     <ClInclude Include="Src\Player\LevelModel.h" />
     <ClInclude Include="Src\Player\LevelSpec.h" />
@@ -194,6 +195,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Processor\ZoneProcessor.cpp" />
     <ClCompile Include="Src\Player\PlayerMail.cpp" />
     <ClCompile Include="Src\Player\PlayerLoot.cpp" />
+    <ClCompile Include="Src\Player\PlayerShop.cpp" />
     <ClCompile Include="Src\Player\PlayerLevel.cpp" />
     <ClCompile Include="Src\Player\LevelModel.cpp" />
     <ClCompile Include="Src\Player\BagModel.cpp" />
@@ -215,6 +217,8 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Data\Gen\GameData.cpp" />
     <ClCompile Include="Src\Data\PostLoad.cpp" />
     <ClCompile Include="Src\Data\ClassTable.cpp" />
+    <ClCompile Include="Src\Data\ItemTable.cpp" />
+    <ClCompile Include="Src\Data\NpcShopTable.cpp" />
     <ClCompile Include="Src\Data\LevelTable.cpp" />
     <ClCompile Include="Src\Data\SkillTable.cpp" />
     <ClCompile Include="Src\Zone\SkillArea.cpp" />
