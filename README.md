@@ -114,10 +114,10 @@ MMORPG 서버를 프로세스 세 종류(Gateway / World / Zone)로 단순화하
 MSBuild.exe Src\Server\Server.slnx -p:Configuration=Release -p:Platform=x64 -m
 ```
 
-산출물은 `.out\bin\x64\Release`에 생깁니다. 같은 빌드가 테스트 실행 파일 14개(Core 모듈 10개 + `GatewayTests`, `WorldTests`, `ZoneTests`, `BotServerTests`)를 만듭니다.
+산출물은 `.out\bin\x64\Release`에 생깁니다. 같은 빌드가 테스트 실행 파일 13개(Core 모듈 10개 + `GatewayTests`, `WorldTests`, `ZoneTests`)를 만듭니다.
 gtest는 VS에 들어 있는 vcpkg가 받습니다. `DbTests`·`WorldTests`는 로컬 DB에 붙고, 못 붙으면 SKIPPED로 넘어갑니다.
 
-빌드부터 잠금 모양 검사, 테스트 14개, 클라이언트·부하 봇 빌드, 클라이언트 테스트, 생성 코드가 yml 과 같은지 검사까지 한 번에(**.NET SDK**, **Node.js** 필요):
+빌드부터 잠금 모양 검사, 테스트 13개, 클라이언트·부하 봇 빌드, 클라이언트 테스트, 생성 코드가 yml 과 같은지 검사까지 한 번에(**.NET SDK**, **Node.js** 필요):
 
 ```bat
 powershell -ExecutionPolicy Bypass -File Scripts\qa.ps1
