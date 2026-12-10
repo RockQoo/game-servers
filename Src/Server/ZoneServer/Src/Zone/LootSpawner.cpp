@@ -87,7 +87,7 @@ Common::UnitId LootSpawner::Spawn(const Common::Position position, const Common:
 
     const Common::UnitId unitId{Core::Ruid::Create()};
     Core::CountAlloc(Core::EAllocSite::Entity);
-    _zone.Units().AddUnit(std::make_shared<Loot>(unitId, _zone.GetZoneId(), inside, templateId, amount));
+    (void)_zone.Units().AddUnit(std::make_shared<Loot>(unitId, _zone.GetZoneId(), inside, templateId, amount));
     _active.push_back(Active{unitId, now + _config.lifetime});
     ++_droppedTotal;
     return unitId;

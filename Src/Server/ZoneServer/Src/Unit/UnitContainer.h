@@ -25,7 +25,8 @@ public:
     // ── 어느 레인이든(BASIC·TICK) ─────────────────────────────────────────────
 
     // 틱 목록은 다음 틱에 편입한다: 지금 순회 중일 수 있다.
-    void AddUnit(const Unit::SPtr& unit);
+    // 같은 unitId 가 이미 있으면 넣지 않고 Error 후 false: 덮어쓰면 먼저 든 유닛이 맵에서 빠진 채 틱 목록에만 남는다.
+    [[nodiscard]] bool AddUnit(const Unit::SPtr& unit);
 
     // 틱이 끝날 때까지는 살아 있다.
     bool RemoveUnit(const Common::UnitId unitId);

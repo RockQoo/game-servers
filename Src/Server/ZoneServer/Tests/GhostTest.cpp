@@ -157,7 +157,7 @@ namespace
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                   Common::PlayerId{id}, _zone.GetZoneId(), x, y, TestSupport::kTestClassSpec, {.level = level});
-            _zone.Units().AddUnit(player);
+            (void)_zone.Units().AddUnit(player);
             return player;
         }
 

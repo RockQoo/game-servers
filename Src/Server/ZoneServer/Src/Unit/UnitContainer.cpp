@@ -5,18 +5,23 @@
 
 #include "Server/Core/Src/Thread/WorkerPool.h"
 
-void UnitContainer::AddUnit(const Unit::SPtr& unit)
+bool UnitContainer::AddUnit(const Unit::SPtr& unit)
 {
     if (unit == nullptr)
     {
-        return;
+        return false;
     }
 
     const auto unitId = unit->GetUnitId();
 
     {
         std::unique_lock lock(_unitsMutex);
-        _units.insert_or_assign(unitId, unit);
+        if (!_units.try_emplace(unitId, unit).second)
+        {
+            lock.unlock();
+            LOG.Error(ELogCategory::Zone, "같은 unitId 가 이미 있어 넣지 않는다").KV("UnitId", unitId);
+            return false;
+        }
     }
 
     if (unit->IsPlayer())
@@ -29,6 +34,7 @@ void UnitContainer::AddUnit(const Unit::SPtr& unit)
         std::scoped_lock lock(_readyingMutex);
         _readyingUnits.push_back(unit);
     }
+    return true;
 }
 
 bool UnitContainer::RemoveUnit(const Common::UnitId unitId)

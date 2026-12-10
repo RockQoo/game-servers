@@ -365,8 +365,8 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
         const UnitId loot{Core::Ruid::Create()};
-        _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{121.0f, 50.0f},
-                                                      Common::ItemTemplateId{2}, 1));
+        (void)_zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{121.0f, 50.0f},
+                                                            Common::ItemTemplateId{2}, 1));
 
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot})));
         ASSERT_NO_FATAL_FAILURE(Leave(1, Common::ELeaveReason::Disconnect));
@@ -668,7 +668,7 @@ namespace
         [[nodiscard]] UnitId AddLoot(const float x, const float y, const Common::ItemTemplateId itemType, const int32_t amount)
         {
             const UnitId loot{Core::Ruid::Create()};
-            _zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{x, y}, itemType, amount));
+            (void)_zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{x, y}, itemType, amount));
             return loot;
         }
     };
@@ -679,7 +679,7 @@ namespace
         static constexpr MonsterSpec kGoldOnly{.dropGold = 6, .dropItem = Common::kNoItem};
         const UnitId monsterId{Core::Ruid::Create()};
         const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kGoldOnly);
-        _zone->Units().AddUnit(monster);
+        (void)_zone->Units().AddUnit(monster);
         ASSERT_NO_FATAL_FAILURE(Tick());
 
         const auto player = Find(1);
@@ -1133,7 +1133,7 @@ namespace
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHpView().maxHp, 210) << "기사 150 x 140%";
 
         const UnitId monsterId{Core::Ruid::Create()};
-        _zone->Units().AddUnit(std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kMonsterSpec));
+        (void)_zone->Units().AddUnit(std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kMonsterSpec));
         ASSERT_NO_FATAL_FAILURE(Tick());
         _timeline.clear();
 

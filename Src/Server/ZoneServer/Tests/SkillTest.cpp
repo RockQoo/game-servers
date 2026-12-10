@@ -162,14 +162,14 @@ namespace
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                   Common::PlayerId{id}, Common::ZoneId{1}, x, y, classSpec);
-            _zone.Units().AddUnit(player);
+            (void)_zone.Units().AddUnit(player);
             return player;
         }
 
         [[nodiscard]] std::shared_ptr<Monster> AddMonster(const int64_t id, const float x, const float y, const MonsterSpec& spec = DummySpec())
         {
             auto monster = std::make_shared<Monster>(UnitId{id}, Common::ZoneId{1}, Position{x, y}, spec);
-            _zone.Units().AddUnit(monster);
+            (void)_zone.Units().AddUnit(monster);
             return monster;
         }
 

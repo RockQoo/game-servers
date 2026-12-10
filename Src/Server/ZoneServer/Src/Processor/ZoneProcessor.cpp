@@ -108,7 +108,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         SendPlayerSnapshot(clientSessionId, *player);
         // 새 존은 HP 가 다시 차 있다: 클라이언트가 옛 존의 HP 를 들고 있지 않게.
         CombatComponent::SendOwnResources(*_zone, *player);
-        _zone->Units().AddUnit(player);
+        (void)_zone->Units().AddUnit(player);
     }
 
     LOG.Info(ELogCategory::Zone, "플레이어 입장")

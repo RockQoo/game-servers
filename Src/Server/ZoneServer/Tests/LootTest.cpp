@@ -126,14 +126,14 @@ namespace
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                   Common::PlayerId{id}, Common::ZoneId{1}, x, y, TestSupport::kTestClassSpec, {.items = std::move(items)});
-            _zone.Units().AddUnit(player);
+            (void)_zone.Units().AddUnit(player);
             return player;
         }
 
         [[nodiscard]] UnitId AddLoot(const float x, const float y, const Common::ItemTemplateId itemType, const int32_t amount)
         {
             const UnitId unitId{Core::Ruid::Create()};
-            _zone.Units().AddUnit(std::make_shared<Loot>(unitId, Common::ZoneId{1}, Common::Position{x, y}, itemType, amount));
+            (void)_zone.Units().AddUnit(std::make_shared<Loot>(unitId, Common::ZoneId{1}, Common::Position{x, y}, itemType, amount));
             return unitId;
         }
 
@@ -291,7 +291,7 @@ namespace
         const auto player = AddPlayer(1, 10.0f, 10.0f);
         const auto monster = std::make_shared<Monster>(UnitId{Core::Ruid::Create()}, Common::ZoneId{1},
                                                        Common::Position{12.0f, 10.0f}, kMonsterSpec);
-        _zone.Units().AddUnit(monster);
+        (void)_zone.Units().AddUnit(monster);
         const auto start = Clock::now();
         Tick(start);   // 편입
 

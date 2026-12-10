@@ -108,7 +108,7 @@ namespace
         {
             auto player = TestSupport::MakePlayer(zone.GetWorldLink(), Core::SessionId{static_cast<uint64_t>(id)},
                                                   Common::PlayerId{id}, zone.GetZoneId(), x, y, classSpec);
-            zone.Units().AddUnit(player);
+            (void)zone.Units().AddUnit(player);
             return player;
         }
 
@@ -116,7 +116,7 @@ namespace
                                                                  const MonsterSpec& spec = kMonsterSpec)
         {
             auto monster = std::make_shared<Monster>(UnitId{id}, zone.GetZoneId(), Common::Position{x, y}, spec);
-            zone.Units().AddUnit(monster);
+            (void)zone.Units().AddUnit(monster);
             return monster;
         }
 
