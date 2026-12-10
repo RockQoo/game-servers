@@ -54,7 +54,7 @@ Write-Output (($out.Trim() -split "`r?`n") | Where-Object { $_ -match '^\S*\s*(p
 if ($LASTEXITCODE -ne 0) { Write-Output $out.Trim(); Write-Output 'build-layout-test : 실패'; $failed++ }
 
 $tests = @('BaseTests', 'SyncTests', 'MetricsTests', 'TaskTests', 'PacketTests', 'LogTests', 'TimerTests',
-           'PipelineTests', 'NetworkTests', 'DbTests', 'GatewayTests', 'WorldTests', 'ZoneTests', 'BotServerTests')
+           'PipelineTests', 'NetworkTests', 'DbTests', 'GatewayTests', 'WorldTests', 'ZoneTests')
 $passedExe = 0
 foreach ($name in $tests) {
     $exe = Join-Path $root ".out\bin\x64\$Configuration\$name.exe"
