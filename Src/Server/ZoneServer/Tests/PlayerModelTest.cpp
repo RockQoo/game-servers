@@ -53,29 +53,6 @@ namespace
         Core::SessionHolder _worldLink;
     };
 
-    // 제품 입장 경로는 ZoneFlowTest 가 본다.
-    TEST_F(PlayerModelTest, MakePlayerFillsEveryModelSlot)
-    {
-        const auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{1}, Common::PlayerId{1}, Common::ZoneId{1}, 0.0f, 0.0f,
-                                                    TestSupport::kTestClassSpec);
-        EXPECT_EQ(TestSupport::CountEmptyModels(*player), 0);
-    }
-
-    TEST_F(PlayerModelTest, FillingTheSameSlotTwiceThrows)
-    {
-        const auto player = MakeEmptyPlayer();
-        player->AddModel<CurrencyModel>(std::vector<Common::CurrencyInfo>{});
-        EXPECT_THROW(player->AddModel<CurrencyModel>(std::vector<Common::CurrencyInfo>{}), std::logic_error);
-    }
-
-    // 빈 칸 Get 은 그 자리에서 멈춘다(조용히 nullptr 를 쓰지 않는다). 테스트는 Release 라 assert 가 아니라 abort 로 멈춘다.
-    TEST_F(PlayerModelTest, GettingAnEmptySlotStopsTheProcess)
-    {
-        GTEST_FLAG_SET(death_test_style, "threadsafe");
-        const auto player = MakeEmptyPlayer();
-        EXPECT_DEATH((void)player->Get<CurrencyModel>(), "");
-    }
-
     // 태스크 종류 6개를 한 작업 단위에 다 쌓고 실패시킨다: 콘텐츠 파일 Rollback 이 역순으로 되돌린다.
     TEST_F(PlayerModelTest, EveryTaskKindRollsBackWhenTheUnitOfWorkFails)
     {

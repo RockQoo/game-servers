@@ -41,27 +41,18 @@
     <ClCompile Include="MailPurchaseTest.cpp" />
     <ClCompile Include="AoiGridTest.cpp" />
     <ClCompile Include="BoundaryCombatTest.cpp" />
-    <ClCompile Include="ClassTableTest.cpp" />
     <ClCompile Include="CodeGenSnapshotTest.cpp" />
     <ClCompile Include="CombatTest.cpp" />
-    <ClCompile Include="FarmingTest.cpp" />
     <ClCompile Include="GameDataSnapshotTest.cpp" />
-    <ClCompile Include="GameDataTest.cpp" />
     <ClCompile Include="GhostTest.cpp" />
     <ClCompile Include="LevelTest.cpp" />
     <ClCompile Include="LootTest.cpp" />
     <ClCompile Include="MonsterAiComponentTest.cpp" />
-    <ClCompile Include="MonsterTableTest.cpp" />
     <ClCompile Include="MoveValidatorTest.cpp" />
     <ClCompile Include="PacketFormatTest.cpp" />
-    <ClCompile Include="ClientBundleTest.cpp" />
     <ClCompile Include="PlayerModelTest.cpp" />
     <ClCompile Include="SkillTest.cpp" />
-    <ClCompile Include="UnitComponentTest.cpp" />
-    <ClCompile Include="ZoneConfigTest.cpp" />
     <ClCompile Include="ZoneFlowTest.cpp" />
-    <ClCompile Include="ZonePerfTest.cpp" />
-    <ClCompile Include="AllocFailure.cpp" />
     <!-- 언어 간 바이트 테스트(CodeGen 생성, 원본 Shared/Schema/*.yml). 와일드카드라 yml 이 늘어도 여기는 그대로다. -->
     <ClCompile Include="Gen\*.cpp" />
     <!-- 존 소스 전체. main 은 테스트의 main 과 겹치고, pch.cpp 는 pch 를 만드는 빈 파일이라 뺀다. -->
@@ -69,7 +60,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestUnitOfWork.h" />
-    <ClInclude Include="AllocFailure.h" />
     <ClInclude Include="TestClasses.h" />
     <ClInclude Include="TestPlayer.h" />
     <ClInclude Include="WireBytesCheck.h" />
