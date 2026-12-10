@@ -25,11 +25,7 @@ void BotApp::Run()
     _worldConnector = _network.Connect(_config.worldHost, _config.worldPort, _worldLinkHandler, WorldLinkLimits());
     _tickTimer.Start(kTickInterval, [this] { OnTick(); });
 
-    _shutdownSignal.Install([this](const std::string_view signalName)
-    {
-        LOG.Info(ELogCategory::General, "시그널 수신, 종료 절차 시작").KV("Signal", signalName);
-        Stop();
-    });
+    _shutdownSignal.InstallStop([this] { Stop(); });
 
     LOG.Info(ELogCategory::General, "BotServer 시작")
         .KV("GatewayHost", _config.gatewayHost).KV("GatewayPort", _config.gatewayPort)

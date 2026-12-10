@@ -160,8 +160,7 @@ void ZoneApp::Run()
     PlayerStreamHandler::Init();
 
     // 부하 지표는 레인·연결보다 먼저 켠다(할당 계수기가 몬스터 배치부터 세고, 레인은 시작할 때 켜짐 표시를 읽는다).
-    const bool perfEnabled = _config.perfInterval > std::chrono::milliseconds::zero();
-    Core::EnablePerfMetrics(perfEnabled, _config.countAllocs);
+    _metrics.Enable(_config.perfInterval, _config.countAllocs);
 
     InitProducers();
     Core::ProducerHolder::Instance().Start();
@@ -177,13 +176,8 @@ void ZoneApp::Run()
     // 레인이 돌기 시작한 뒤에 건다: 타이머가 만기를 TIMER 레인에 넣는다.
     _timerProcessor->Start();
 
-    // 지표를 켜면 10초 통계는 띄우지 않는다: 둘이 같은 히스토그램·송신 최고치를 비우며 읽어 서로 구간을 빼앗는다.
-    // 통계 주기 0 은 타이머를 만들지 않는다(RepeatingTimer 는 0 주기를 거절한다).
-    if (perfEnabled)
-    {
-        _perfReporter = std::make_unique<Core::PerfReporter>();
-        _perfReporter->Start(_config.perfInterval,
-                             [this, lastBypass = _timerProcessor->TickBypassCount()](const std::chrono::nanoseconds elapsed) mutable
+    _metrics.Start(
+        [this, lastBypass = _timerProcessor->TickBypassCount()](const std::chrono::nanoseconds elapsed) mutable
         {
             Core::ProducerHolder::Instance().LogPerf(elapsed);
             _network.LogPerf();
@@ -193,19 +187,16 @@ void ZoneApp::Run()
             {
                 runtime.zone->Perf().LogAndReset(runtime.zone->GetZoneId(), elapsed, bypassed);
             }
-        });
-    }
-    else if (_config.statsDumpInterval > std::chrono::milliseconds::zero())
-    {
-        _statsTimer = std::make_unique<Core::RepeatingTimer>();
-        _statsTimer->Start(_config.statsDumpInterval, [this]
+        },
+        _config.statsDumpInterval,
+        [this]
         {
             Core::ProducerHolder::Instance().LogStats();
             _network.LogStats();
         });
-    }
 
-    SetupSignalHandling();
+    // 콜백은 OS 가 만든 스레드에서 돈다.
+    _shutdownSignal.InstallStop([this] { Stop(); });
     std::string zoneIdList;
     for (const auto& def : _config.zones)
     {
@@ -245,14 +236,7 @@ void ZoneApp::Run()
     }
 
     // 일을 주는 쪽(타이머)부터 끊고 네트워크는 맨 나중이다: 레인이 마저 만든 UnitOfWork 스트림·결과가 World 로 나가야 한다.
-    if (_perfReporter)
-    {
-        _perfReporter->Stop();
-    }
-    if (_statsTimer)
-    {
-        _statsTimer->Stop();
-    }
+    _metrics.Stop();
     if (_timerProcessor != nullptr)
     {
         _timerProcessor->Stop();
@@ -284,14 +268,4 @@ void ZoneApp::Stop()
         _stopRequested = true;
     }
     _stopCondition.notify_one();
-}
-
-void ZoneApp::SetupSignalHandling()
-{
-    // 콜백은 OS 가 만든 스레드에서 돈다.
-    _shutdownSignal.Install([this](const std::string_view signalName)
-    {
-        LOG.Info(ELogCategory::General, "시그널 수신, 종료 절차 시작").KV("Signal", signalName);
-        Stop();
-    });
 }

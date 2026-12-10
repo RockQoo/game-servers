@@ -37,6 +37,15 @@ namespace Core
         ::SetConsoleCtrlHandler(&ShutdownSignal::OnConsoleCtrl, TRUE);
     }
 
+    void ShutdownSignal::InstallStop(std::function<void()> stop)
+    {
+        Install([stop = std::move(stop)](const std::string_view signalName)
+        {
+            LOG.Info(ELogCategory::General, "시그널 수신, 종료 절차 시작").KV("Signal", signalName);
+            stop();
+        });
+    }
+
     void ShutdownSignal::MarkFinished() const
     {
         {

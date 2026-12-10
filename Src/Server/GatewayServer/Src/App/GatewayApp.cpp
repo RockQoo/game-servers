@@ -14,8 +14,7 @@ GatewayApp::GatewayApp(GatewayConfig config)
 void GatewayApp::Run()
 {
     // 부하 지표는 연결을 받기 전에 켠다(할당 계수기가 첫 세션부터 센다).
-    const bool perfEnabled = _config.perfInterval > std::chrono::milliseconds::zero();
-    Core::EnablePerfMetrics(perfEnabled, _config.countAllocs);
+    const bool perfEnabled = _metrics.Enable(_config.perfInterval, _config.countAllocs);
     GatewayPerf::Instance().SetEnabled(perfEnabled);
 
     _network.AddConnector(_config.worldHost, _config.worldPort, _worldLinkHandler, WorldLinkLimits(_config));
@@ -26,17 +25,14 @@ void GatewayApp::Run()
 
     _loginTimeoutTimer = _clientHandler.StartLoginTimeoutTimer(_config.loginCheckInterval);
 
-    if (perfEnabled)
+    _metrics.Start([this](const std::chrono::nanoseconds /*elapsed*/)
     {
-        _perfReporter = std::make_unique<Core::PerfReporter>();
-        _perfReporter->Start(_config.perfInterval, [this](const std::chrono::nanoseconds /*elapsed*/)
-        {
-            _network.LogPerf();
-            GatewayPerf::Instance().LogAndReset(_sessionManager.Count());
-        });
-    }
+        _network.LogPerf();
+        GatewayPerf::Instance().LogAndReset(_sessionManager.Count());
+    });
 
-    SetupSignalHandling();
+    // 콜백은 OS 가 만든 스레드에서 돈다(Stop() 은 어느 스레드에서 불러도 된다).
+    _shutdownSignal.InstallStop([this] { Stop(); });
 
     LOG.Info(ELogCategory::General, "GatewayServer 대기 시작")
         .KV("ClientPort", _config.clientPort)
@@ -53,10 +49,7 @@ void GatewayApp::Run()
     {
         _loginTimeoutTimer->Stop();
     }
-    if (_perfReporter)
-    {
-        _perfReporter->Stop();
-    }
+    _metrics.Stop();
 
     LOG.Info(ELogCategory::General, "GatewayServer 종료 완료");
     // 창 닫기 처리기가 이 표시를 기다렸다가 돌아가면 OS 가 바로 프로세스를 끝내므로 로그를 먼저 비운다.
@@ -67,14 +60,4 @@ void GatewayApp::Run()
 void GatewayApp::Stop()
 {
     _network.Stop();
-}
-
-void GatewayApp::SetupSignalHandling()
-{
-    // 콜백은 OS 가 만든 스레드에서 돈다(Stop() 은 어느 스레드에서 불러도 된다).
-    _shutdownSignal.Install([this](const std::string_view signalName)
-    {
-        LOG.Info(ELogCategory::General, "시그널 수신, 종료 절차 시작").KV("Signal", signalName);
-        Stop();
-    });
 }

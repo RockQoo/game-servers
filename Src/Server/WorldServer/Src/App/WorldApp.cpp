@@ -65,8 +65,7 @@ void WorldApp::InitProducers()
 void WorldApp::Run()
 {
     // 레인·연결보다 먼저 켠다: 레인은 시작할 때 켜짐 표시를 한 번 읽는다.
-    const bool perfEnabled = _config.perfInterval > std::chrono::milliseconds::zero();
-    Core::EnablePerfMetrics(perfEnabled, _config.countAllocs);
+    const bool perfEnabled = _metrics.Enable(_config.perfInterval, _config.countAllocs);
     WorldPerf::Instance().SetEnabled(perfEnabled);
 
     InitProducers();
@@ -83,29 +82,23 @@ void WorldApp::Run()
     // 레인이 돈 뒤에 건다: 만기를 TIMER 레인에 넣는다.
     _timerProcessor->Start();
 
-    // 10초 통계는 부하에서 어디가 밀렸나를 볼 유일한 수단이라 기본으로 켠다. 지표를 켜면 그것만 띄운다(둘이 같은 히스토그램을 비우며 읽는다).
-    // 0 이면 타이머를 만들지 않는다(RepeatingTimer 는 0 주기를 거절한다).
-    if (perfEnabled)
-    {
-        _perfReporter = std::make_unique<Core::PerfReporter>();
-        _perfReporter->Start(_config.perfInterval, [this](const std::chrono::nanoseconds elapsed)
+    // 10초 통계는 부하에서 어디가 밀렸나를 볼 유일한 수단이라 기본으로 켠다. 지표를 켜면 그것만 띄운다.
+    _metrics.Start(
+        [this](const std::chrono::nanoseconds elapsed)
         {
             Core::ProducerHolder::Instance().LogPerf(elapsed);
             _network.LogPerf();
             WorldPerf::Instance().LogAndReset();
-        });
-    }
-    else if (_config.statsDumpInterval > std::chrono::milliseconds::zero())
-    {
-        _statsTimer = std::make_unique<Core::RepeatingTimer>();
-        _statsTimer->Start(_config.statsDumpInterval, [this]
+        },
+        _config.statsDumpInterval,
+        [this]
         {
             Core::ProducerHolder::Instance().LogStats();
             _network.LogStats();
         });
-    }
 
-    SetupSignalHandling();
+    // 콜백은 OS 가 만든 스레드에서 돈다(Stop() 은 어느 스레드에서 불러도 된다).
+    _shutdownSignal.InstallStop([this] { Stop(); });
 
     LOG.Info(ELogCategory::General, "WorldServer 대기 시작")
         .KV("GatewayPort", _config.gatewayPort).KV("ZonePort", _config.zonePort).KV("BotPort", _config.botPort)
@@ -118,14 +111,7 @@ void WorldApp::Run()
     _network.Join();
 
     // 일을 주는 쪽부터 끊는다: 레인 Stop 은 남은 일을 소진하고 끝나므로 주는 쪽이 먼저 서야 마저 처리된다.
-    if (_perfReporter)
-    {
-        _perfReporter->Stop();
-    }
-    if (_statsTimer)
-    {
-        _statsTimer->Stop();
-    }
+    _metrics.Stop();
     _timerProcessor->Stop();
 
     // 레인끼리 순서는 EProducerType 선언 순서다: Db 가 Basic 뒤라 밀린 저장을 마저 소진한다.
@@ -139,14 +125,4 @@ void WorldApp::Run()
 void WorldApp::Stop()
 {
     _network.Stop();
-}
-
-void WorldApp::SetupSignalHandling()
-{
-    // 콜백은 OS 가 만든 스레드에서 돈다(Stop() 은 어느 스레드에서 불러도 된다).
-    _shutdownSignal.Install([this](const std::string_view signalName)
-    {
-        LOG.Info(ELogCategory::General, "시그널 수신, 종료 절차 시작").KV("Signal", signalName);
-        Stop();
-    });
 }

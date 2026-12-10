@@ -1,17 +1,13 @@
 #include "pch.h"
 #include "App/BotApp.h"
-#include "Server/Core/Src/Base/CrashDump.h"
+#include "Server/Core/Src/Base/ServerMain.h"
 
 #include "App/BotConfig.h"
 #include "Data/BotGameData.h"
 
 int main(const int argc, char** argv)
 {
-    Core::Logger::Instance().Initialize("logs/bot_server.log", Core::ELogLevel::Info);
-
-    Core::CrashDump::Install({.afterCrash = [] { Core::Logger::Instance().Flush(); }});
-
-    try
+    return Core::RunServerMain("logs/bot_server.log", [&]
     {
         // 인자: [설정 파일] [--dev-bots=N]. --dev-bots 는 bot.cfg dev_bots.count 를 덮는다(start-servers.ps1 -DevBots, 데모).
         std::string configPath = "config/bot.cfg";
@@ -45,12 +41,6 @@ int main(const int argc, char** argv)
 
         BotApp app(std::move(config), std::move(data));
         app.Run();
-    }
-    catch (const std::exception& ex)
-    {
-        LOG.Error(ELogCategory::General, "치명적 오류").KV("Message", ex.what());
-        return EXIT_FAILURE;
-    }
-
-    return EXIT_SUCCESS;
+        return EXIT_SUCCESS;
+    });
 }

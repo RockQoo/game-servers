@@ -4,7 +4,7 @@
 #include "Server/Core/Src/Network/Service.h"
 #include "Server/Core/Src/Network/SessionManager.h"
 #include "Server/Core/Src/Timer/RepeatingTimer.h"
-#include "Server/Core/Src/Metrics/PerfReporter.h"
+#include "Server/Core/Src/Metrics/ServerMetrics.h"
 #include "Handler/C2GHandler.h"
 #include "Handler/W2GHandler.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
@@ -21,8 +21,6 @@ public:
     void Stop();
 
 private:
-    void SetupSignalHandling();
-
     GatewayConfig _config;
 
     Core::Service _network;
@@ -36,7 +34,7 @@ private:
     Core::RepeatingTimer::UPtr _loginTimeoutTimer;
 
     // 자기 스레드가 위 멤버를 부르므로 그보다 뒤에 선언해 먼저 멈춘다.
-    Core::PerfReporter::UPtr _perfReporter;
+    Core::ServerMetrics _metrics;
 
     // 마지막 멤버여야 한다: 가장 먼저 소멸하며 도는 Ctrl+C 콜백을 기다리므로 콜백이 만지는 위 멤버들이 그동안 살아 있다.
     Core::ShutdownSignal _shutdownSignal;

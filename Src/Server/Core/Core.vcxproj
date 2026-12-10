@@ -115,11 +115,13 @@
     <ClInclude Include="Src\Db\DbConnection.h" />
     <ClInclude Include="Src\Db\DbConnectionPool.h" />
     <ClInclude Include="Src\Base\CrashDump.h" />
+    <ClInclude Include="Src\Base\ServerMain.h" />
     <ClInclude Include="Src\Metrics\LatencyHistogram.h" />
     <ClInclude Include="Src\Metrics\ScopedTimer.h" />
     <ClInclude Include="Src\Metrics\AllocCounters.h" />
     <ClInclude Include="Src\Metrics\ProcessSampler.h" />
     <ClInclude Include="Src\Metrics\PerfReporter.h" />
+    <ClInclude Include="Src\Metrics\ServerMetrics.h" />
     <ClInclude Include="Src\Network\SessionId.h" />
     <ClInclude Include="Src\Base\CoreErrorCode.h" />
     <ClInclude Include="Src\Base\CoreException.h" />
@@ -201,9 +203,11 @@
     <ClCompile Include="Src\Db\DbConnection.cpp" />
     <ClCompile Include="Src\Db\DbConnectionPool.cpp" />
     <ClCompile Include="Src\Base\CrashDump.cpp" />
+    <ClCompile Include="Src\Base\ServerMain.cpp" />
     <ClCompile Include="Src\Metrics\LatencyHistogram.cpp" />
     <ClCompile Include="Src\Metrics\ProcessSampler.cpp" />
     <ClCompile Include="Src\Metrics\PerfReporter.cpp" />
+    <ClCompile Include="Src\Metrics\ServerMetrics.cpp" />
     <ClCompile Include="Src\Task\UnitOfWork.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

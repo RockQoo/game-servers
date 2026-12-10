@@ -1,6 +1,6 @@
 #include "pch.h"
 #include "App/ZoneApp.h"
-#include "Server/Core/Src/Base/CrashDump.h"
+#include "Server/Core/Src/Base/ServerMain.h"
 
 #include "App/ZoneConfig.h"
 #include "Data/GameData.h"
@@ -87,48 +87,45 @@ int main(const int argc, char* argv[])
     {
         zoneIdSuffix += std::format("_ch{}", channel.Value());
     }
-    Core::Logger::Instance().Initialize("logs/zone_server_" + zoneIdSuffix + ".log", Core::ELogLevel::Info);
 
-    Core::CrashDump::Install({.afterCrash = [] { Core::Logger::Instance().Flush(); }});
-
-    for (const auto& token : rejectedTokens)
+    return Core::RunServerMain("logs/zone_server_" + zoneIdSuffix + ".log", [&]
     {
-        LOG.Warning(ELogCategory::Zone,
-                    "잘못된 zoneId라 무시했다(숫자가 아님, 0 = '존 없음' 예약값, 또는 중복)")
-            .KV("Token", token);
-    }
-
-    if (!channelValid)
-    {
-        LOG.Error(ELogCategory::Zone, "--channel 값이 잘못됐다(1 이상의 정수)");
-        return 1;
-    }
-
-    // RUID 노드 번호는 프로세스마다 달라야 한다(같으면 id 가 겹친다). zoneId 를 그대로 쓰면 World 대역(1~)과 겹쳐
-    // 조용히 같은 id 를 발급하므로 Zone 대역을 쓴다(Common::ZoneNodeId).
-    if (!zoneIds.empty())
-    {
-        const auto minZoneId = std::ranges::min(zoneIds);
-        const auto nodeId = Common::ZoneNodeId(channel.Value(), minZoneId.Value());
-        if (!nodeId)
+        for (const auto& token : rejectedTokens)
         {
-            LOG.Error(ELogCategory::Zone, "채널·존 번호가 Zone 노드 번호 대역(100~199)을 넘는다")
-                .KV("Channel", channel).KV("MinZoneId", minZoneId);
+            LOG.Warning(ELogCategory::Zone,
+                        "잘못된 zoneId라 무시했다(숫자가 아님, 0 = '존 없음' 예약값, 또는 중복)")
+                .KV("Token", token);
+        }
+
+        if (!channelValid)
+        {
+            LOG.Error(ELogCategory::Zone, "--channel 값이 잘못됐다(1 이상의 정수)");
             return 1;
         }
-        Core::Ruid::Init(*nodeId);
-    }
 
-    if (zoneIds.empty())
-    {
-        // 조용히 아무 일도 안 하며 도는 대신 인자 오류로 끝낸다.
-        LOG.Error(ELogCategory::Zone, "담당할 존이 없다. zoneId는 1부터 시작한다(예: 1,2)")
-            .KV("Arg", zoneIdListArg);
-        return 1;
-    }
+        // RUID 노드 번호는 프로세스마다 달라야 한다(같으면 id 가 겹친다). zoneId 를 그대로 쓰면 World 대역(1~)과 겹쳐
+        // 조용히 같은 id 를 발급하므로 Zone 대역을 쓴다(Common::ZoneNodeId).
+        if (!zoneIds.empty())
+        {
+            const auto minZoneId = std::ranges::min(zoneIds);
+            const auto nodeId = Common::ZoneNodeId(channel.Value(), minZoneId.Value());
+            if (!nodeId)
+            {
+                LOG.Error(ELogCategory::Zone, "채널·존 번호가 Zone 노드 번호 대역(100~199)을 넘는다")
+                    .KV("Channel", channel).KV("MinZoneId", minZoneId);
+                return 1;
+            }
+            Core::Ruid::Init(*nodeId);
+        }
 
-    try
-    {
+        if (zoneIds.empty())
+        {
+            // 조용히 아무 일도 안 하며 도는 대신 인자 오류로 끝낸다.
+            LOG.Error(ELogCategory::Zone, "담당할 존이 없다. zoneId는 1부터 시작한다(예: 1,2)")
+                .KV("Arg", zoneIdListArg);
+            return 1;
+        }
+
         // 존 목록만 인자로 받는다: 프로세스마다 다른 유일한 값이라 설정 파일은 같이 쓴다.
         auto config = LoadConfig(std::string(positional.size() > 1 ? positional[1] : "config/zone.cfg"), {});
 
@@ -152,12 +149,6 @@ int main(const int argc, char* argv[])
 
         ZoneApp app(std::move(config));
         app.Run();
-    }
-    catch (const std::exception& ex)
-    {
-        LOG.Error(ELogCategory::General, "치명적 오류").KV("Message", ex.what());
-        return EXIT_FAILURE;
-    }
-
-    return EXIT_SUCCESS;
+        return EXIT_SUCCESS;
+    });
 }

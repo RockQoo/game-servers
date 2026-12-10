@@ -1,6 +1,6 @@
 #include "pch.h"
 #include "App/WorldApp.h"
-#include "Server/Core/Src/Base/CrashDump.h"
+#include "Server/Core/Src/Base/ServerMain.h"
 
 #include "App/WorldConfig.h"
 #include "Cli/DbCheck.h"
@@ -11,12 +11,8 @@
 
 int main(const int argc, char* argv[])
 {
-    // Debug 는 끈다: UnitOfWork 태스크 로그처럼 요청량에 비례해 늘어나는 항목이 있다.
-    Core::Logger::Instance().Initialize("logs/world_server.log", Core::ELogLevel::Info);
-
-    Core::CrashDump::Install({.afterCrash = [] { Core::Logger::Instance().Flush(); }});
-
-    try
+    // Debug 는 끈다(RunServerMain 은 Info): UnitOfWork 태스크 로그처럼 요청량에 비례해 늘어나는 항목이 있다.
+    return Core::RunServerMain("logs/world_server.log", [&]
     {
         const bool hasConfigArg = argc > 1 && std::string_view(argv[1]).substr(0, 2) != "--";
         auto config = LoadConfig(hasConfigArg ? argv[1] : "config/world.cfg");
@@ -54,12 +50,6 @@ int main(const int argc, char* argv[])
 
         WorldApp app(std::move(config));
         app.Run();
-    }
-    catch (const std::exception& ex)
-    {
-        LOG.Error(ELogCategory::General, "치명적 오류").KV("Message", ex.what());
-        return EXIT_FAILURE;
-    }
-
-    return EXIT_SUCCESS;
+        return EXIT_SUCCESS;
+    });
 }

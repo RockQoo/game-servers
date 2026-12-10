@@ -18,6 +18,9 @@ namespace Core
 
         void Install(Callback callback);
 
+        // 서버 공통: 받은 시그널을 Info 로그로 남기고 stop 을 부른다.
+        void InstallStop(std::function<void()> stop);
+
         // 종료 절차(큐 비우기·DB 쓰기·로그 비우기)를 다 마친 뒤 부른다. 창 닫기 처리기가 이것을 기다렸다가 돌아가야
         // OS 가 프로세스를 끝낸다. 부르지 못하고 소멸해도 소멸자가 대신 알린다.
         void MarkFinished() const;
