@@ -275,6 +275,18 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             batchOf(*session).appeared.push_back(subject.Describe());
         }
     };
+    // 한 유닛을 여러 사람에게 보일 때(들어온 쪽)는 처음 필요할 때 한 번만 읽는다: Describe 는 유닛 칸 잠금을 두 번 잡는다.
+    const auto addAppearOf = [&](const Unit& observer, const Unit& subject, std::optional<Common::UnitAppearInfo>& described)
+    {
+        if (const auto session = receiverOf(observer))
+        {
+            if (!described)
+            {
+                described = subject.Describe();
+            }
+            batchOf(*session).appeared.push_back(*described);
+        }
+    };
     const auto addDisappear = [&](const Unit& observer, const Common::UnitId subjectId)
     {
         if (const auto session = receiverOf(observer))
@@ -356,26 +368,29 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             }
             else if (const auto* enter = std::get_if<EnterRecord>(&record))
             {
+                std::optional<Common::UnitAppearInfo> described;
                 for (const auto& other : enter->others)
                 {
-                    addAppear(*other, *enter->unit);
+                    addAppearOf(*other, *enter->unit, described);
                     addAppear(*enter->unit, *other);
                 }
             }
             else if (const auto* swap = std::get_if<SwapRecord>(&record))
             {
+                std::optional<Common::UnitAppearInfo> described;
                 for (const auto& other : swap->visible)
                 {
                     if (other->GetUnitId() != swap->unit->GetUnitId())
                     {
                         addAppear(*swap->unit, *other);
-                        addAppear(*other, *swap->unit);
+                        addAppearOf(*other, *swap->unit, described);
                     }
                 }
             }
             else if (const auto* cell = std::get_if<CellRecord>(&record))
             {
                 const auto& unit = *cell->unit;
+                std::optional<Common::UnitAppearInfo> described;
                 for (const auto& other : cell->change.lost)
                 {
                     addDisappear(*other, unit.GetUnitId());
@@ -383,13 +398,13 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 }
                 for (const auto& other : cell->change.gained)
                 {
-                    addAppear(*other, unit);
+                    addAppearOf(*other, unit, described);
                     addAppear(unit, *other);
                 }
                 // Far 에서 Near 로: Far 동안 피격 통지를 안 받아 HP 등이 묵었으므로 출현 통지로 다시 준다.
                 for (const auto& other : cell->change.promoted)
                 {
-                    addAppear(*other, unit);
+                    addAppearOf(*other, unit, described);
                     addAppear(unit, *other);
                 }
             }
