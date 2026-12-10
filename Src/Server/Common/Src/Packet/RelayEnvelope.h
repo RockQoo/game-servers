@@ -28,15 +28,24 @@ namespace Common
         std::span<const byte> innerPayload;
     };
 
+    // 봉투 필드 + "남은 전부" 안쪽. envelopeBytes 는 그 봉투의 k...EnvelopeBytes(미리 한 번에 잡는다).
+    template <typename TEnvelope>
+    [[nodiscard]] std::vector<byte> WrapEnvelope(const TEnvelope& envelope, const size_t envelopeBytes,
+                                                 const std::span<const byte> innerPayload)
+    {
+        Core::ByteWriter writer;
+        writer.Reserve(envelopeBytes + innerPayload.size());
+        writer << envelope;
+        writer.WriteRaw(innerPayload);
+        return writer.TakeBuffer();
+    }
+
     [[nodiscard]] inline std::vector<byte> WrapRelay(const uint64_t clientSessionId,
                                                      const uint16_t innerPacketId,
                                                      const std::span<const byte> innerPayload)
     {
-        Core::ByteWriter writer;
-        writer.Reserve(kRelayEnvelopeBytes + innerPayload.size());
-        writer << RelayEnvelope{.clientSessionId = clientSessionId, .innerPacketId = innerPacketId};
-        writer.WriteRaw(innerPayload);
-        return writer.TakeBuffer();
+        return WrapEnvelope(RelayEnvelope{.clientSessionId = clientSessionId, .innerPacketId = innerPacketId},
+                            kRelayEnvelopeBytes, innerPayload);
     }
 
     [[nodiscard]] inline std::optional<RelayView> UnwrapRelay(const std::span<const byte> payload)
@@ -134,15 +143,8 @@ namespace Common
                                                             const uint16_t innerPacketId,
                                                             const std::span<const byte> innerPayload)
     {
-        Core::ByteWriter writer;
-        writer.Reserve(kPlayerStreamEnvelopeBytes + innerPayload.size());
-        writer << PlayerStreamEnvelope{
-            .playerId = playerId,
-            .clientSessionId = clientSessionId,
-            .innerPacketId = innerPacketId,
-        };
-        writer.WriteRaw(innerPayload);
-        return writer.TakeBuffer();
+        return WrapEnvelope(PlayerStreamEnvelope{.playerId = playerId, .clientSessionId = clientSessionId, .innerPacketId = innerPacketId},
+                            kPlayerStreamEnvelopeBytes, innerPayload);
     }
 
     template <PacketId TPacketId>

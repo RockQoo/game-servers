@@ -69,8 +69,7 @@ void PlayerStreamHandler::HandleChat(const PlayerContext& context, Common::C2ZCh
         .message = std::move(packet.message),
     };
 
-    Common::AssertDirection<Common::Z2CChatNotify, Common::EPacketDirection::Z2C>();
-    context.zone.Fanout(Common::Z2CChatNotify::kPacketId, Common::ToBytes(notify));
+    context.zone.Fanout(notify);
 }
 
 void PlayerStreamHandler::HandleBotState(const PlayerContext& context, const Common::C2ZBotState& packet)

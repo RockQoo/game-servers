@@ -60,6 +60,10 @@ namespace Common
     template <typename... TPackets>
     struct GhostNotifyList
     {
+        // 받는 존은 런타임 id 그대로 클라이언트에 넘기므로(Zone::UpdateAoi) 방향은 여기서 본다.
+        static_assert(((DirectionOf(TPackets::kPacketId) == EPacketDirection::Z2C) && ...),
+                      "고스트 통지는 Z2C 패킷이어야 한다 (PacketId.h 의 방향 대역)");
+
         template <typename TPacket>
         static constexpr bool kContains = (std::is_same_v<TPacket, TPackets> || ...);
 

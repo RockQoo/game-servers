@@ -16,8 +16,7 @@ namespace
     template <typename TPacket>
     void SendResult(const Zone& zone, const Player& player, const TPacket& packet)
     {
-        Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
-        zone.SendToClient(player.GetClientSessionId(), TPacket::kPacketId, Common::ToBytes(packet));
+        zone.SendToClient(player.GetClientSessionId(), packet);
     }
 
     // 이 존의 상점 NPC 만 찾는다: 다른 존의 NPC 번호로 사면 거리 검사가 엉뚱한 좌표로 지나간다.

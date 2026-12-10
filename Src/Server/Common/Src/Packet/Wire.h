@@ -66,15 +66,6 @@ namespace Common
         worldSession->SendPacket(TPacket::kPacketId, PrependClientSession(clientSessionId, ToBytes(packet)));
     }
 
-    template <typename TPacket>
-    void SendRelay(const Core::Session::SPtr& session, const PacketId outerPacketId,
-                   const uint64_t clientSessionId, const TPacket& packet)
-    {
-        session->SendPacket(outerPacketId,
-                            WrapRelay(clientSessionId, static_cast<uint16_t>(TPacket::kPacketId),
-                                      ToBytes(packet)));
-    }
-
     // 안쪽이 이미 바이트인 경우(중계 그대로 넘기기, 브로드캐스트 등).
     inline void SendRelay(const Core::Session::SPtr& session, const PacketId outerPacketId,
                           const uint64_t clientSessionId, const PacketId innerPacketId,
@@ -84,17 +75,14 @@ namespace Common
                             WrapRelay(clientSessionId, static_cast<uint16_t>(innerPacketId), innerPayload));
     }
 
-    // playerId·clientSessionId 는 봉투에만 싣고 패킷 구조체에는 없다.
     template <typename TPacket>
-    void SendPlayerStream(const Core::Session::SPtr& session, const PacketId outerPacketId,
-                          const PlayerId playerId, const uint64_t clientSessionId, const TPacket& packet)
+    void SendRelay(const Core::Session::SPtr& session, const PacketId outerPacketId,
+                   const uint64_t clientSessionId, const TPacket& packet)
     {
-        session->SendPacket(outerPacketId,
-                            WrapPlayerStream(playerId.Value(), clientSessionId,
-                                             static_cast<uint16_t>(TPacket::kPacketId), ToBytes(packet)));
+        SendRelay(session, outerPacketId, clientSessionId, TPacket::kPacketId, ToBytes(packet));
     }
 
-    // 안쪽이 이미 바이트인 경우(클라이언트 원본을 다시 넣기, 되돌리기).
+    // playerId·clientSessionId 는 봉투에만 싣고 패킷 구조체에는 없다. 안쪽이 이미 바이트인 경우(클라이언트 원본을 다시 넣기, 되돌리기).
     inline void SendPlayerStream(const Core::Session::SPtr& session, const PacketId outerPacketId,
                                  const PlayerId playerId, const uint64_t clientSessionId,
                                  const PacketId innerPacketId, const std::span<const byte> innerPayload)
@@ -102,6 +90,13 @@ namespace Common
         session->SendPacket(outerPacketId,
                             WrapPlayerStream(playerId.Value(), clientSessionId,
                                              static_cast<uint16_t>(innerPacketId), innerPayload));
+    }
+
+    template <typename TPacket>
+    void SendPlayerStream(const Core::Session::SPtr& session, const PacketId outerPacketId,
+                          const PlayerId playerId, const uint64_t clientSessionId, const TPacket& packet)
+    {
+        SendPlayerStream(session, outerPacketId, playerId, clientSessionId, TPacket::kPacketId, ToBytes(packet));
     }
 
     // 보내는 방향을 컴파일 타임에 검증한다(id 대역 = 방향).

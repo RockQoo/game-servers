@@ -159,8 +159,7 @@ void ZoneProcessor::SendEnterZoneNotify(const Core::SessionId clientSessionId,
 {
     const Common::Z2CEnterZoneNotify notify{.playerId = playerId, .zoneId = _zone->GetZoneId()};
 
-    Common::AssertDirection<Common::Z2CEnterZoneNotify, Common::EPacketDirection::Z2C>();
-    _zone->SendToClient(clientSessionId, Common::Z2CEnterZoneNotify::kPacketId, Common::ToBytes(notify));
+    _zone->SendToClient(clientSessionId, notify);
 }
 
 void ZoneProcessor::SendPlayerSnapshot(const Core::SessionId clientSessionId, const Player& player) const
@@ -171,6 +170,5 @@ void ZoneProcessor::SendPlayerSnapshot(const Core::SessionId clientSessionId, co
     PlayerContents::OutSnapshot(player, snapshot);
     Common::FitSnapshotMails(snapshot);
 
-    Common::AssertDirection<Common::Z2CPlayerSnapshot, Common::EPacketDirection::Z2C>();
-    _zone->SendToClient(clientSessionId, Common::Z2CPlayerSnapshot::kPacketId, Common::ToBytes(snapshot));
+    _zone->SendToClient(clientSessionId, snapshot);
 }

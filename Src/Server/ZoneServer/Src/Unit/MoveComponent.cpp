@@ -128,8 +128,7 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
     }
 
     const Common::Z2CMoveCorrect correct{.position = rejection.correctTo, .reason = rejection.reason};
-    Common::AssertDirection<Common::Z2CMoveCorrect, Common::EPacketDirection::Z2C>();
-    context.zone.SendToClient(context.player.GetClientSessionId(), Common::Z2CMoveCorrect::kPacketId, Common::ToBytes(correct));
+    context.zone.SendToClient(context.player.GetClientSessionId(), correct);
 
     // 끊지 않는다: 누적 횟수로 차단·원인 조사를 나중에 정할 수 있게 남기기만 한다.
     if (rejection.log)

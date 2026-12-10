@@ -18,14 +18,12 @@ void CombatComponent::SendMp(const Zone& zone, const Unit& owner, const MpView m
         return;
     }
     const Common::Z2CMpNotify notify{.mp = mp.mp, .maxMp = mp.maxMp, .seq = mp.seq, .zoneId = zone.GetZoneId()};
-    Common::AssertDirection<Common::Z2CMpNotify, Common::EPacketDirection::Z2C>();
-    zone.SendToClient(owner.GetClientSessionId(), Common::Z2CMpNotify::kPacketId, Common::ToBytes(notify));
+    zone.SendToClient(owner.GetClientSessionId(), notify);
 }
 
 void CombatComponent::NotifyHp(const Zone& zone, const Unit& owner, const HpView hp)
 {
     const Common::Z2CHpNotify notify{.unitId = owner.GetUnitId(), .hp = hp.hp, .maxHp = hp.maxHp, .zoneId = zone.GetZoneId()};
-    Common::AssertDirection<Common::Z2CHpNotify, Common::EPacketDirection::Z2C>();
     // 본인도 묶음으로 보낸다: 직접 보내면 아직 묶음에 남은 피격 통지(targetHp)를 앞질러 받는 쪽에 물약 전 값이 남는다.
     // 그래서 결과 패킷보다 늦게, 옛 존 것은 존 이동 뒤에 닿을 수 있어 zoneId 를 싣는다. 재현: ZoneFlowWireTest
     auto sessions = zone.SessionsNear(owner.GetUnitId());
@@ -34,7 +32,7 @@ void CombatComponent::NotifyHp(const Zone& zone, const Unit& owner, const HpView
     {
         sessions.push_back(owner.GetClientRoute());
     }
-    zone.FanoutTo(std::move(sessions), Common::Z2CHpNotify::kPacketId, Common::ToBytes(notify));
+    zone.FanoutTo(std::move(sessions), notify);
 }
 
 void CombatComponent::SendOwnResources(const Zone& zone, const Unit& owner)
@@ -46,10 +44,9 @@ void CombatComponent::SendOwnResources(const Zone& zone, const Unit& owner)
     const auto resource = owner.Get<CombatComponent>()->GetResourceView();
     const Common::Z2CHpNotify hp{.unitId = owner.GetUnitId(), .hp = resource.hp.hp, .maxHp = resource.hp.maxHp,
                                  .zoneId = zone.GetZoneId()};
-    Common::AssertDirection<Common::Z2CHpNotify, Common::EPacketDirection::Z2C>();
     // HP 도 묶음으로 보낸다: 같은 존에 다시 들어오면 존 번호가 같아 받는 쪽이 못 거르므로, 묶음에 남은 옛 HP 가 이것보다 먼저 나가야 한다.
     // 재현: ZoneFlowWireTest.ReturnedEntryAfterAPotionLeavesTheCurrentHpLast
-    zone.FanoutTo({owner.GetClientRoute()}, Common::Z2CHpNotify::kPacketId, Common::ToBytes(hp));
+    zone.FanoutTo({owner.GetClientRoute()}, hp);
     SendMp(zone, owner, resource.mp);
 }
 
@@ -131,7 +128,5 @@ void CombatComponent::HandleAttack(const PlayerContext& context, const Common::C
     }
 
     const Common::Z2CAttackRejected rejected{packet.target, packet.skill, result.error()};
-    Common::AssertDirection<Common::Z2CAttackRejected, Common::EPacketDirection::Z2C>();
-    context.zone.SendToClient(context.player.GetClientSessionId(), Common::Z2CAttackRejected::kPacketId,
-                              Common::ToBytes(rejected));
+    context.zone.SendToClient(context.player.GetClientSessionId(), rejected);
 }

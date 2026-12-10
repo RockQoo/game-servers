@@ -73,6 +73,21 @@ public:
     void FanoutTo(std::vector<ClientRoute>&& targets, const PacketId innerPacketId,
                   std::vector<byte>&& payload) const;
 
+    // 패킷 구조체를 받는 쪽은 방향(Z2C) 검사와 직렬화를 여기서 한다(호출부가 검사를 빠뜨릴 수 없게).
+    template <typename TPacket>
+    void Fanout(const TPacket& packet, const Core::SessionId excludeClientSessionId = 0) const
+    {
+        Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        Fanout(TPacket::kPacketId, Common::ToBytes(packet), excludeClientSessionId);
+    }
+
+    template <typename TPacket>
+    void FanoutTo(std::vector<ClientRoute>&& targets, const TPacket& packet) const
+    {
+        Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        FanoutTo(std::move(targets), TPacket::kPacketId, Common::ToBytes(packet));
+    }
+
     // 테스트 전용: 팬아웃을 BROADCAST 레인 대신 여기로 넘긴다. 레인이 돌기 전에 한 번 넣는다.
     using FanoutObserver = std::function<void(const std::vector<Core::SessionId>& targets, PacketId innerPacketId,
                                               const std::vector<byte>& payload)>;
@@ -242,6 +257,13 @@ public:
     // Zone 은 클라이언트와 직접 연결되지 않아 World 를 거치는 봉투에 담긴다.
     void SendToClient(const Core::SessionId clientSessionId, const PacketId innerPacketId,
                       const std::span<const byte> payload) const;
+
+    template <typename TPacket>
+    void SendToClient(const Core::SessionId clientSessionId, const TPacket& packet) const
+    {
+        Common::AssertDirection<TPacket, Common::EPacketDirection::Z2C>();
+        SendToClient(clientSessionId, TPacket::kPacketId, Common::ToBytes(packet));
+    }
 
     // ── TICK 레인 ─────────────────────────────────────────────────────────────
 

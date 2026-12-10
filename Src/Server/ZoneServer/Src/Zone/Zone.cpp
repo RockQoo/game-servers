@@ -538,17 +538,17 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         for (const auto chunk : batch.disappeared | std::views::chunk(Common::Z2CUnitDisappear::kMaxUnits))
         {
             const Common::Z2CUnitDisappear packet{std::ranges::to<std::vector>(chunk)};
-            FanoutTo({batch.route}, Common::Z2CUnitDisappear::kPacketId, Common::ToBytes(packet));
+            FanoutTo({batch.route}, packet);
         }
         for (const auto chunk : batch.appeared | std::views::chunk(Common::Z2CUnitAppear::kMaxUnits))
         {
             const Common::Z2CUnitAppear packet{std::ranges::to<std::vector>(chunk)};
-            FanoutTo({batch.route}, Common::Z2CUnitAppear::kPacketId, Common::ToBytes(packet));
+            FanoutTo({batch.route}, packet);
         }
         for (const auto chunk : batch.moves | std::views::chunk(Common::Z2CMoveNotify::kMaxUnits))
         {
             const Common::Z2CMoveNotify packet{std::ranges::to<std::vector>(chunk)};
-            FanoutTo({batch.route}, Common::Z2CMoveNotify::kPacketId, Common::ToBytes(packet));
+            FanoutTo({batch.route}, packet);
         }
     }
 
@@ -579,6 +579,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
 
 void Zone::NotifyAttack(Common::Z2CAttackNotify notify, const bool killed) const
 {
+    // 바이트를 고스트 이벤트와 같이 쓰므로 패킷 구조체를 받는 FanoutTo 를 쓰지 않는다.
+    Common::AssertDirection<Common::Z2CAttackNotify, Common::EPacketDirection::Z2C>();
     notify.zoneId = GetZoneId();
     auto bytes = Common::ToBytes(notify);
     QueueGhostEvent<Common::Z2CAttackNotify>(notify.target, killed, bytes);
@@ -756,7 +758,7 @@ void Zone::SendFullView(const Unit& viewer) const
     for (const auto chunk : units | std::views::chunk(Common::Z2CUnitAppear::kMaxUnits))
     {
         const Common::Z2CUnitAppear packet{std::ranges::to<std::vector>(chunk)};
-        FanoutTo({viewer.GetClientRoute()}, Common::Z2CUnitAppear::kPacketId, Common::ToBytes(packet));
+        FanoutTo({viewer.GetClientRoute()}, packet);
     }
 }
 

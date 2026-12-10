@@ -61,8 +61,7 @@ void PlayerBag::HandleItemUse(const PlayerContext& context, const Common::C2ZIte
         const Common::Z2CItemUseResult result{
             .errorCode = errorCode, .itemId = packet.itemId,
             .templateId = errorCode == static_cast<int32_t>(EErrorCode::Success) ? used : Common::kNoItem};
-        Common::AssertDirection<Common::Z2CItemUseResult, Common::EPacketDirection::Z2C>();
-        zone.SendToClient(player.GetClientSessionId(), Common::Z2CItemUseResult::kPacketId, Common::ToBytes(result));
+        zone.SendToClient(player.GetClientSessionId(), result);
     });
 
     if (unitOfWork.IsFrozen())
