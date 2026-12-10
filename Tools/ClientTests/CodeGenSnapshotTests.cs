@@ -53,7 +53,7 @@ public sealed class CodeGenSnapshotTests
             ("Success", 0), ("InvalidPayload", 1), ("RequestAborted", 2), ("TaskWriteFailed", 3), ("TaskSendFailed", 4),
             ("MailNotFound", 100), ("MailAlreadyExists", 101), ("MailBoxFull", 103), ("MailTextTooLong", 104),
             ("MailInvalidDuration", 105), ("MailPriceMismatch", 106), ("MailInvalidText", 107),
-            ("NotEnoughCurrency", 200), ("UnknownCurrencyType", 201), ("InvalidCurrencyAmount", 202),
+            ("NotEnoughCurrency", 200), ("UnknownCurrencyType", 201), ("InvalidCurrencyAmount", 202), ("CurrencyOverflow", 203),
             ("LoginInvalidInput", 300), ("LoginWrongPassword", 301), ("LoginDbFailure", 302), ("LoginAlreadyAuthenticated", 303),
             ("LoginNoZoneAvailable", 304), ("LoginInProgress", 305), ("LoginPreviousSessionClosing", 306), ("LoginClassRequired", 307),
             ("LoginOfflineTokenInvalid", 308),

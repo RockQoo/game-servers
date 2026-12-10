@@ -58,7 +58,8 @@ namespace
     static_assert(U(EErrorCode::MailNotFound) == 100 && U(EErrorCode::MailAlreadyExists) == 101);
     static_assert(U(EErrorCode::MailBoxFull) == 103 && U(EErrorCode::MailTextTooLong) == 104 && U(EErrorCode::MailInvalidDuration) == 105);
     static_assert(U(EErrorCode::MailPriceMismatch) == 106 && U(EErrorCode::MailInvalidText) == 107);
-    static_assert(U(EErrorCode::NotEnoughCurrency) == 200 && U(EErrorCode::UnknownCurrencyType) == 201 && U(EErrorCode::InvalidCurrencyAmount) == 202);
+    static_assert(U(EErrorCode::NotEnoughCurrency) == 200 && U(EErrorCode::UnknownCurrencyType) == 201 && U(EErrorCode::InvalidCurrencyAmount) == 202
+                  && U(EErrorCode::CurrencyOverflow) == 203);
     static_assert(U(EErrorCode::LoginInvalidInput) == 300 && U(EErrorCode::LoginWrongPassword) == 301 && U(EErrorCode::LoginDbFailure) == 302);
     static_assert(U(EErrorCode::LoginAlreadyAuthenticated) == 303 && U(EErrorCode::LoginNoZoneAvailable) == 304 && U(EErrorCode::LoginInProgress) == 305);
     static_assert(U(EErrorCode::LoginPreviousSessionClosing) == 306 && U(EErrorCode::LoginClassRequired) == 307);
