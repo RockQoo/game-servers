@@ -46,25 +46,16 @@ namespace Core
         }
 
     private:
-        struct ConnectOperation final : IoOperation
+        struct ConnectOperation final : OwnerOperation<Connector>
         {
-            explicit ConnectOperation(Connector& owner) : connector(owner) {}
-
-            void Complete(DWORD /*bytesTransferred*/, const DWORD error) override
-            {
-                const SPtr self = std::move(keepAlive);
-                connector.OnConnect(error);
-            }
+            explicit ConnectOperation(Connector& connector) : OwnerOperation(connector, &Connector::OnConnect) {}
 
             void Discard() override;
-
-            Connector& connector;
-            SPtr keepAlive;
         };
 
         // Start() 를 부른 스레드나 재시도 타이머 스레드에서 돈다.
         void DoConnect();
-        void OnConnect(DWORD error);
+        void OnConnect(DWORD bytesTransferred, DWORD error);
         void HandleConnect(DWORD error);
         void ScheduleRetry();
 

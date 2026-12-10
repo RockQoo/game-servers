@@ -153,7 +153,7 @@ namespace Core
         }
     }
 
-    void Listener::OnAccept(const DWORD error)
+    void Listener::OnAccept(DWORD /*bytesTransferred*/, const DWORD error)
     {
         const SOCKET acceptSocket = _acceptOperation.acceptSocket;
         _acceptOperation.acceptSocket = INVALID_SOCKET;

@@ -10,7 +10,7 @@ namespace Core
 {
     void Connector::ConnectOperation::Discard()
     {
-        const SOCKET socket = connector._connectSocket.exchange(INVALID_SOCKET);
+        const SOCKET socket = owner._connectSocket.exchange(INVALID_SOCKET);
         if (socket != INVALID_SOCKET)
         {
             ::closesocket(socket);
@@ -139,7 +139,7 @@ namespace Core
         }
     }
 
-    void Connector::OnConnect(const DWORD error)
+    void Connector::OnConnect(DWORD /*bytesTransferred*/, const DWORD error)
     {
         // _stopped 를 보기 전에 센다: Stop 을 못 본 완료 처리가 핸들러를 부르는 동안 IsHandlerReleased 가 거짓이게.
         _callbacksRunning.fetch_add(1);

@@ -66,24 +66,11 @@ namespace Core
         }
 
     private:
-        struct SessionOperation final : IoOperation
+        struct SessionOperation final : OwnerOperation<Session>
         {
-            using Handler = void (Session::*)(DWORD bytesTransferred, DWORD error);
-
-            SessionOperation(Session& owner, const Handler onComplete) : session(owner), handler(onComplete) {}
-
-            void Complete(const DWORD bytesTransferred, const DWORD error) override
-            {
-                // 먼저 꺼낸다: 핸들러가 같은 작업을 다시 걸면 keepAlive 가 다시 채워지고, 그동안 이 지역 변수가 세션을 살려 둔다.
-                const SPtr self = std::move(keepAlive);
-                (session.*handler)(bytesTransferred, error);
-            }
+            using OwnerOperation::OwnerOperation;
 
             void Discard() override { keepAlive.reset(); }
-
-            Session& session;
-            const Handler handler;
-            SPtr keepAlive;
         };
 
         void DoRead();

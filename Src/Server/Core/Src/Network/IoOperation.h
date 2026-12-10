@@ -22,4 +22,26 @@ namespace Core
         // 워커가 멈춘 뒤 남은 완료를 버릴 때. 붙잡은 것을 놓기만 한다.
         virtual void Discard() = 0;
     };
+
+    // 주인(세션·Listener·Connector)의 작업. 걸 때 keepAlive 에 주인을 넣어, 커널이 OVERLAPPED 를 든 동안 주인이 해제되지 않게 한다.
+    // Discard 는 주인마다 놓을 것이 달라 파생이 정한다.
+    template <typename TOwner>
+    struct OwnerOperation : IoOperation
+    {
+        using Handler = void (TOwner::*)(DWORD bytesTransferred, DWORD error);
+
+        OwnerOperation(TOwner& ownerRef, const Handler onComplete) : owner(ownerRef), handler(onComplete) {}
+
+        // 매개변수에 const 를 붙이지 않는다: 템플릿에서 붙이면 MSVC 가 C4373(재정의 시 const 차이)을 낸다.
+        void Complete(DWORD bytesTransferred, DWORD error) final
+        {
+            // 먼저 꺼낸다: 핸들러가 같은 작업을 다시 걸면 keepAlive 가 다시 채워지고, 그동안 이 지역 변수가 주인을 살려 둔다.
+            const std::shared_ptr<TOwner> self = std::move(keepAlive);
+            (owner.*handler)(bytesTransferred, error);
+        }
+
+        TOwner& owner;
+        const Handler handler;
+        std::shared_ptr<TOwner> keepAlive;
+    };
 }

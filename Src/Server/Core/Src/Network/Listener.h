@@ -36,20 +36,11 @@ namespace Core
         void Stop();
 
     private:
-        struct AcceptOperation final : IoOperation
+        struct AcceptOperation final : OwnerOperation<Listener>
         {
-            explicit AcceptOperation(Listener& owner) : listener(owner) {}
-
-            void Complete(DWORD /*bytesTransferred*/, const DWORD error) override
-            {
-                const SPtr self = std::move(keepAlive);
-                listener.OnAccept(error);
-            }
+            explicit AcceptOperation(Listener& listener) : OwnerOperation(listener, &Listener::OnAccept) {}
 
             void Discard() override;
-
-            Listener& listener;
-            SPtr keepAlive;
 
             SOCKET acceptSocket{INVALID_SOCKET};
 
@@ -59,7 +50,7 @@ namespace Core
         };
 
         void DoAccept();
-        void OnAccept(DWORD error);
+        void OnAccept(DWORD bytesTransferred, DWORD error);
         void ScheduleRetry();
 
         IoWorker& _acceptWorker;
