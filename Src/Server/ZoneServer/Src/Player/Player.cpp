@@ -28,6 +28,29 @@ void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const b
     PlayerStreamHandler::Dispatch(PlayerContext{*this, zone, packetId, payload, receivedAt}, packetId, payload);
 }
 
+Player::EChatGate Player::TakeChatToken(const std::chrono::steady_clock::time_point now, const int64_t ratePerSec, const int64_t burst) noexcept
+{
+    const auto cap = static_cast<double>(burst);
+    if (_chatTokens < 0.0)
+    {
+        _chatTokens = cap;
+    }
+    else if (now > _chatRefilledAt)
+    {
+        const double elapsedSec = std::chrono::duration<double>(now - _chatRefilledAt).count();
+        _chatTokens = std::min(cap, _chatTokens + static_cast<double>(ratePerSec) * elapsedSec);
+    }
+    _chatRefilledAt = std::max(_chatRefilledAt, now);
+
+    if (_chatTokens >= 1.0)
+    {
+        _chatTokens -= 1.0;
+        _chatDropping = false;
+        return EChatGate::Allowed;
+    }
+    return std::exchange(_chatDropping, true) ? EChatGate::Dropped : EChatGate::DroppedFirst;
+}
+
 Common::UnitAppearInfo Player::Describe() const
 {
     auto info = Unit::Describe();

@@ -51,6 +51,19 @@ void PlayerStreamHandler::HandleChat(const PlayerContext& context, Common::C2ZCh
         return;
     }
 
+    // 존 전체로 퍼지므로 한 접속이 몰아 보내면 존 전원의 보내기와 BROADCAST 가 그만큼 는다. 정상 클라이언트·봇은 상한보다 한참 드물다.
+    const auto& limits = context.zone.GetLimits();
+    const auto now = context.receivedAt != std::chrono::steady_clock::time_point{} ? context.receivedAt : std::chrono::steady_clock::now();
+    if (const auto gate = context.player.TakeChatToken(now, limits.chatRatePerSec, limits.chatBurst); gate != Player::EChatGate::Allowed)
+    {
+        if (gate == Player::EChatGate::DroppedFirst)
+        {
+            LOG.Warning(ELogCategory::Zone, "채팅 초과로 버림(이어서 넘는 동안은 남기지 않는다)")
+                .KV("PlayerId", context.player.GetPlayerId()).KV("RatePerSec", limits.chatRatePerSec).KV("Burst", limits.chatBurst);
+        }
+        return;
+    }
+
     const Common::Z2CChatNotify notify{
         .senderPlayerId = context.player.GetPlayerId(),
         .message = std::move(packet.message),

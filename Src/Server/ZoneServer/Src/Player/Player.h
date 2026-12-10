@@ -49,6 +49,11 @@ public:
     [[nodiscard]] bool NoteRejectedBotState() noexcept { return ++_rejectedBotStates == 1; }
     [[nodiscard]] uint32_t GetRejectedBotStates() const noexcept { return _rejectedBotStates; }
 
+    // 채팅 토큰(그 사람 BASIC 레인 전용, 잠금 없음): 초당 ratePerSec 개 쌓이고 burst 개에서 멈춘다. 처음은 가득 차 있다.
+    // DroppedFirst 는 버리기가 이어지는 동안 처음 한 번이다(Warning 을 그때만 남겨 몰아 보내는 접속이 로그를 채우지 못하게).
+    enum class EChatGate : uint8_t { Allowed, DroppedFirst, Dropped };
+    [[nodiscard]] EChatGate TakeChatToken(std::chrono::steady_clock::time_point now, int64_t ratePerSec, int64_t burst) noexcept;
+
     [[nodiscard]] Common::UnitAppearInfo Describe() const override;
 
     [[nodiscard]] Core::SessionId GetClientSessionId() const noexcept override
@@ -125,6 +130,10 @@ private:
     Common::EBotKind _botKind{Common::EBotKind::None};
     std::atomic<Common::EBotState> _botState{Common::EBotState::None};
     uint32_t _rejectedBotStates{0};
+
+    double _chatTokens{-1.0};   // 음수 = 아직 안 씀(첫 호출에 가득 채운다)
+    std::chrono::steady_clock::time_point _chatRefilledAt{};
+    bool _chatDropping{false};
 
     std::array<std::unique_ptr<IPlayerModelSlot>, kPlayerModelCount> _models{};
 };

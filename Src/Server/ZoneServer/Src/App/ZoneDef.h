@@ -50,6 +50,10 @@ struct ZoneLimits
     // HP·MP 자연 회복 주기. 0 = 끔. 한 번에 차는 양은 직업 표(classes.csv hp_regen·mp_regen).
     int64_t regenIntervalMs{3000};
 
+    // 사람마다 채팅 토큰(Player::TakeChatToken): 초당 쌓이는 수와 한 번에 몰아 보낼 수 있는 수. 넘는 채팅은 버린다.
+    int64_t chatRatePerSec{2};
+    int64_t chatBurst{5};
+
     // 클라이언트 값을 현재 시각에 그대로 더하므로, 하한이 없으면 만들자마자 만료되는 우편이, 상한이 없으면 int64 오버플로가 생긴다.
     int64_t mailDurationMinSec{1};
     int64_t mailDurationMaxSec{365LL * 24 * 60 * 60};

@@ -96,6 +96,8 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
         throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument,
                                   std::format("regen.interval_ms 는 0(끔) 또는 100 이상이다: {}", limits.regenIntervalMs));
     }
+    limits.chatRatePerSec = file.GetInt64("chat.rate_per_sec", limits.chatRatePerSec, 1, 1'000);
+    limits.chatBurst = file.GetInt64("chat.burst", limits.chatBurst, 1, 1'000);
     // 10년: "지금 + 기간" 덧셈이 넘치지 않게 하는 선이다.
     constexpr int64_t kMailDurationCeilingSec = 10LL * 365 * 24 * 60 * 60;
     limits.mailDurationMinSec = file.GetInt64("mail.duration_min_sec", limits.mailDurationMinSec, 1, kMailDurationCeilingSec);
