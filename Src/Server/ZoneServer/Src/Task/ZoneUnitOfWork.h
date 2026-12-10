@@ -49,6 +49,10 @@ public:
     // 매번 자기를 다시 거는 콜백은 끝나지 않으니 두지 않는다. 태스크 추가·SetError 는 판정 뒤라 뜻이 없다.
     void OnCommitted(std::move_only_function<void()> onCommitted) { _onCommitted.push_back(std::move(onCommitted)); }
 
+    // 롤백한 뒤(모델 되돌리기 다음, 오류 결과 전) 건 순서대로 부른다: 모델 밖에서 미리 바꾼 표시(룻의 MarkTaken 등)를 되돌리려고 둔다.
+    // 예외는 콜백마다 삼킨다(Error 로그). 커밋되면 부르지 않는다.
+    void OnRolledBack(std::move_only_function<void()> onRolledBack) { _onRolledBack.push_back(std::move(onRolledBack)); }
+
     // 결말이 다 나간 뒤(성공이면 World 스트림·Z2CTaskResult 를 넘긴 뒤, 실패면 오류 결과 뒤) 최종 오류 코드(성공 0)로 한 번 부른다.
     // 성공으로 정한 뒤 보내기 전에 던졌으면 TaskSendFailed 다(태스크 결과가 안 갔다).
     // 요청의 결과 패킷(Z2CNpcShopBuyResult 등)을 Z2CTaskResult 뒤에 보내려고 둔다 -- 결과를 받은 클라이언트가 바뀐 가방을 이미 갖고 있게.
@@ -84,6 +88,7 @@ private:
     [[nodiscard]] CommitBytes MakeCommitBytes(std::vector<Common::TaskRecord>&& records) const;
 
     void RunOnCommitted() noexcept;
+    void RunOnRolledBack() noexcept;
     void RunOnFinished() noexcept;
 
     static void HitFaultPointForTest(EFaultPointForTest point);
@@ -104,6 +109,7 @@ private:
     int _uncaughtAtStart;
 
     std::vector<std::move_only_function<void()>> _onCommitted;
+    std::vector<std::move_only_function<void()>> _onRolledBack;
     std::move_only_function<void(int32_t)> _onFinished;
     bool _sendFailed{false};
 };

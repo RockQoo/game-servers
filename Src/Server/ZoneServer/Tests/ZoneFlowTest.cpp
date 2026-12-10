@@ -1507,6 +1507,33 @@ namespace
         EXPECT_TRUE(EventsFor(2, PacketId::Z2CLevelUpNotify).empty()) << "둘레 사람도 받으면 안 된다";
     }
 
+    // 커밋이 롤백되면 룻은 바닥에 남는다(지갑 + 바닥 = 처음 값). 커밋된 뒤에야 컨테이너에서 뺀다.
+    TEST_F(ZoneFlowKillLootTest, PickupRolledBackByTheCommitLeavesTheLootOnTheGround)
+    {
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
+        const auto gold = AddLoot(151.0f, 50.0f, Common::kNoItem, 5);
+        _timeline.clear();
+
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeMakeTaskRecords)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZPickup{.loot = gold}));
+        }
+
+        EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 0) << "지갑은 롤백됐다";
+        const auto loot = _zone->Units().FindUnit(gold);
+        ASSERT_NE(loot, nullptr) << "그러면 룻은 바닥에 남아야 한다";
+        EXPECT_FALSE(loot->Get<LootComponent>()->IsTaken()) << "다시 주울 수 있다";
+
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZPickup{.loot = gold}));
+        EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5);
+        EXPECT_EQ(_zone->Units().FindUnit(gold), nullptr) << "커밋된 줍기는 룻을 뺀다";
+    }
+
     // 재화 덧셈이 int64 를 넘으면 더하기 전에 거절한다(넘친 합에 기대지 않는다).
     TEST_F(ZoneFlowTest, AddCurrencyOverflowIsRefusedBeforeAdding)
     {

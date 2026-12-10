@@ -6,7 +6,7 @@
 #include "Server/Common/Src/ItemInfo.h"
 
 // 한 사람만 줍는다: 줍기(BASIC)와 시간 초과(TICK)가 동시에 올 수 있어 둘 다 이 칸의 쓰기 잠금 안에서 표시하고 먼저 표시한
-// 쪽만 이긴다. 줍기는 지갑·가방에 넣기가 성공한 뒤에만 표시하므로 가방이 차서 실패하면 룻이 그대로 남는다.
+// 쪽만 이긴다. 줍기는 지갑·가방에 넣기가 성공한 뒤에만 표시하고, 그 작업 단위가 롤백되면 표시를 풀어 룻이 그대로 남는다.
 class LootComponent final
 {
 public:
@@ -25,6 +25,7 @@ public:
 
     [[nodiscard]] bool IsTaken() const noexcept { return _taken; }
     void MarkTaken() noexcept { _taken = true; }
+    void UnmarkTaken() noexcept { _taken = false; }
 
     // 시간 초과용: 확인과 표시가 한 잠금 안이다.
     [[nodiscard]] bool TryMarkTaken() noexcept { return !std::exchange(_taken, true); }

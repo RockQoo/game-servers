@@ -324,7 +324,7 @@ zone,monster,count,x,y,radius,respawn_ms
   <div class="arrow">Zone::OfferKillLoot -- 설정·처치자·길 확인</div>
   <div class="box"><b>TickProcessor</b>틱 끝에 <code>EZoneMsg::KillLoot{playerId, 처치자 객체, loots}</code>를 처치자 BASIC 레인으로(<code>OwnerId = playerId</code>)</div>
   <div class="arrow">BASIC · ZoneProcessor::OnKillLoot</div>
-  <div class="box ok"><b>PlayerLoot::GrantKillLoot</b>룻마다 <code>ZoneUnitOfWork</code> 하나(서버가 먼저 한 일, 요청 번호 0)와 줍기와 같은 <code>TakeLoot</code>: 룻 칸 쓰기 잠금 → <code>IsTaken</code> → 지갑 또는 가방 → 성공했을 때만 <code>MarkTaken</code> + <code>RemoveUnit</code></div>
+  <div class="box ok"><b>PlayerLoot::GrantKillLoot</b>룻마다 <code>ZoneUnitOfWork</code> 하나(서버가 먼저 한 일, 요청 번호 0)와 줍기와 같은 <code>TakeLoot</code>: 룻 칸 쓰기 잠금 → <code>IsTaken</code> → 지갑 또는 가방 → 성공했을 때만 <code>MarkTaken</code>, 작업 단위가 커밋되면 <code>RemoveUnit</code>(롤백되면 표시를 풀어 룻이 바닥에 남는다)</div>
   <div class="arrow">작업 단위가 끝나면(소멸자)</div>
   <div class="box ok"><b>World · DB</b><code>Z2WUnitOfWorkStream</code> → 캐시 Verify → Apply → SP 묶음을 트랜잭션 하나로. 클라이언트에는 <code>Z2CTaskResult{requestPacketId = 0}</code>. 예외로 되돌린 작업 단위는 World에도 클라이언트에도 아무것도 보내지 않는다(요청 번호 0은 오류 결과 없음, 2차 리뷰 C1-02). 대신 서버 로그에 <code>서버가 연 작업 실패로 롤백</code>(Warning, 되돌린 태스크 수)을 남긴다(3차 리뷰 C1-02)</div>
 </div>
@@ -387,8 +387,8 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
 
 <div class="decision">
 <h3>작업 단위 크기</h3>
-<p><b>고른 것:</b> 룻 하나 = 작업 단위 하나 = DB 트랜잭션 하나(줍기와 같다). <code>TakeLoot</code>는 넣는 데 성공한 그 자리에서 룻을 바닥에서 빼므로, 예외가 나도 그 룻의 작업 단위만 되돌아가고 앞 룻은 이미 커밋돼 있다.</p>
-<p><b>예외: 메모리 부족(<code>bad_alloc</code>).</b> 위 말은 넣기 전·넣은 뒤에 던지는 예외에 맞고, 넣는 도중의 메모리 부족에는 맞지 않는다(줍기도 같은 기존 빈틈, 2차 리뷰 R1·C1-01, 이번엔 고치지 않음). 지갑·가방은 값을 바꾼 뒤 태스크를 기록하므로 기록(<code>AddTask</code>)에서 던지면 작업 단위가 그 변경을 몰라 되돌리지 못한다(메모리의 골드·아이템만 늘고 DB로는 가지 않으며 룻도 남는다). <code>RemoveUnit</code>이 룻을 맵에서 뺀 뒤 지울 목록에 넣다가 던지면 작업 단위는 넣은 것을 되돌리는데 룻은 이미 맵에 없어 그 룻이 사라진다.</p>
+<p><b>고른 것:</b> 룻 하나 = 작업 단위 하나 = DB 트랜잭션 하나(줍기와 같다). <code>TakeLoot</code>는 넣는 데 성공하면 룻에 표시만 하고, 작업 단위가 커밋된 뒤에 룻을 바닥에서 뺀다. 그래서 예외가 나도 그 룻의 작업 단위만 되돌아가고 그 룻은 표시가 풀려 바닥에 남으며, 앞 룻은 이미 커밋돼 있다.</p>
+<p><b>예외: 메모리 부족(<code>bad_alloc</code>).</b> 위 말은 넣기 전·넣은 뒤에 던지는 예외에 맞고, 넣는 도중의 메모리 부족에는 맞지 않는다(줍기도 같은 기존 빈틈, 2차 리뷰 R1·C1-01, 이번엔 고치지 않음). 지갑·가방은 값을 바꾼 뒤 태스크를 기록하므로 기록(<code>AddTask</code>)에서 던지면 작업 단위가 그 변경을 몰라 되돌리지 못한다(메모리의 골드·아이템만 늘고 DB로는 가지 않으며 룻도 남는다). 커밋 뒤 <code>RemoveUnit</code>이 던지면 표시된 룻이 바닥에 남는데, 아무도 줍지 못하고 시간 초과로도 치워지지 않는다.</p>
 <p><b>대가:</b> 처치 한 번(골드 + 아이템)이 World 스트림·DB 트랜잭션·<code>Z2CTaskResult</code> 두 개가 된다(몬스터 하나 = 하나이던 5be91d2보다 늘어난 양은 6절 측정).</p>
 <p><b>버린 것:</b> 처치한 몬스터 하나 = 작업 단위 하나(처음 고른 것). 뒤 룻에서 예외가 나면 작업 단위는 앞 룻의 골드까지 되돌리는데 앞 룻은 이미 바닥에 없어 골드가 사라졌다(리뷰 R2·C1-02, <code>ExceptionOnALaterLootKeepsTheEarlierLootsGold</code>로 재현). 룻 빼기를 되돌리기 대상에 넣는 길은 룻 칸 잠금을 여러 개 겹쳐 쥐어야 해 버렸다. 틱마다 그 사람 처치를 모아 하나로 하는 것도 같은 이유로 버렸다.</p>
 </div>

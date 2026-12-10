@@ -231,7 +231,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - **룻과 가방**(2026-12-03): 몬스터가 죽으면(`CombatResolver::Resolve`) `Zone/LootSpawner`(TICK)가 그 자리에 골드 룻 하나와
   몬스터 줄의 확률(`monsters.csv` `drop_chance`, 기본 30)로 아이템 룻 하나(`drop_pick` = item 이면 `drop_item`, random 이면 `items.csv` 재료(material) 중 하나, `LootSpawner::RandomPool`)를 `Loot` 유닛(`EUnitKind::Loot`, 칸 `LootComponent`, variant 0 = 골드(`Common::kNoItem`) / 그 밖 = `items.csv` 아이템 번호(255 까지))으로
   떨어뜨리고 30초 뒤 치운다. 줍기는 `C2ZPickup` → `PlayerLoot`(BASIC): 거리(`kPickupRange`) → 룻 칸 쓰기 잠금 안에서
-  `IsTaken` 확인 → 지갑(골드) 또는 가방(아이템)에 넣기 → 성공했을 때만 `MarkTaken` + `RemoveUnit`. 시간 초과도 같은 잠금으로
+  `IsTaken` 확인 → 지갑(골드) 또는 가방(아이템)에 넣기 → 성공했을 때만 `MarkTaken`, 작업 단위가 커밋된 뒤 `RemoveUnit`(롤백되면 `OnRolledBack`이 표시를 풀어 룻이 남는다). 시간 초과도 같은 잠금으로
   표시하므로 한 명만 이긴다. 가방은 `Player/BagModel`(BASIC 전용, 잠금 없음, 칸 `kMaxBagSlots`, 묶음 `zone.cfg` `bag.max_stack`): **itemId(RUID)는
   묶음이 처음 생길 때만** 발급(`ItemAdd` 태스크), 같은 종류는 개수만 바뀐다(`ItemCount` 태스크, 같은 묶음 `ItemInfo`의 새·이전 값). World `ItemCache` →
   `usp_items_upsert`(`Src/Server/Sql/items.sql`), 로그인 적재 `usp_players_load`의 ③ 집합, 입장 패킷 `W2ZEnterZone::items`.

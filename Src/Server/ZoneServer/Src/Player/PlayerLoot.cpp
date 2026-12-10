@@ -65,10 +65,10 @@ void PlayerLoot::GrantKillLoot(Player& player, Zone& zone, const std::span<const
         return;
     }
 
-    // 룻 하나가 작업 단위 하나다: 묶으면 뒤 룻 예외가 이미 바닥에서 뺀 앞 룻의 골드까지 되돌려 골드가 사라진다.
+    // 룻 하나가 작업 단위 하나다: 묶으면 뒤 룻 예외가 앞 룻의 골드까지 되돌린다.
     // 재현: ZoneFlowKillLootTest.ExceptionOnALaterLootKeepsTheEarlierLootsGold
     // 한계(줍기도 같다): bad_alloc 은 못 막는다 -- 지갑·가방은 대입 뒤 기록해 AddTask 가 던지면 못 되돌리고(메모리만 늘고 룻도 남는다),
-    // RemoveUnit 이 맵에서 뺀 뒤 _removingUnits 에 넣다 던지면 넣은 것만 되돌려 룻이 사라진다.
+    // 커밋 뒤 RemoveUnit 이 던지면 표시된 룻이 바닥에 남아 아무도 못 줍다가 시간 초과로도 빠지지 않는다.
     for (const auto lootId : loots)
     {
         const auto unit = zone.Units().FindUnit(lootId);
@@ -107,7 +107,16 @@ EErrorCode PlayerLoot::TakeLoot(Player& player, Zone& zone, const Common::UnitId
         return errorCode;
     }
 
+    // 바닥에서 빼기는 커밋 뒤다: 판정 앞 실패(바이트 만들기 등)로 지갑·가방이 롤백되면 룻도 남아야 한다.
+    // 재현: ZoneFlowKillLootTest.PickupRolledBackByTheCommitLeavesTheLootOnTheGround
     loot->MarkTaken();
-    (void)zone.Units().RemoveUnit(lootId);
+    unitOfWork.OnCommitted([&zone, lootId] { (void)zone.Units().RemoveUnit(lootId); });
+    // 칸 참조를 잡지 않고 다시 찾는다: 부르는 쪽의 유닛 포인터가 작업 단위보다 먼저 풀린다.
+    unitOfWork.OnRolledBack([&zone, lootId] {
+        if (const auto unit = zone.Units().FindUnit(lootId))
+        {
+            unit->Get<LootComponent>().WLock()->UnmarkTaken();
+        }
+    });
     return EErrorCode::Success;
 }

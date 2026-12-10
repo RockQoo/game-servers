@@ -48,10 +48,10 @@ void LootSpawner::Tick(const Clock::time_point now)
             return false;
         }
 
-        // 줍는 쪽이 먼저 표시했으면 그쪽이 빼므로 여기서는 손대지 않는다.
+        // 줍는 쪽이 먼저 표시했으면 손대지 않고 계속 센다: 커밋되면 그쪽이 빼고(위 !unit), 롤백되면 표시가 풀려 다음 틱에 치운다.
         if (!unit->Get<LootComponent>().WLock()->TryMarkTaken())
         {
-            return true;
+            return false;
         }
         (void)_zone.Units().RemoveUnit(active.unitId);
         ++_expiredTotal;

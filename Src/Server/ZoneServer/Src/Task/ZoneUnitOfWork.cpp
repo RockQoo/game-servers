@@ -98,6 +98,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             _ownerUnit->RollbackUoW(*this);
             const auto rolledBack = Tasks().size();
             ClearTasks();
+            RunOnRolledBack();
 
             // 요청 번호 0(우편 만료·처치 즉시 지급)은 알리지 않는다: 짝지을 요청도 바뀐 것도 없다. 클라이언트·봇도 그 오류는 버린다.
             if (_requestPacketId != 0)
@@ -244,6 +245,31 @@ void ZoneUnitOfWork::RunOnCommitted() noexcept
                         .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
                 });
             }
+        }
+    }
+}
+
+void ZoneUnitOfWork::RunOnRolledBack() noexcept
+{
+    for (auto& onRolledBack : std::exchange(_onRolledBack, {}))
+    {
+        try
+        {
+            onRolledBack();
+        }
+        catch (const std::exception& ex)
+        {
+            LogNoThrow([&] {
+                LOG.Error(ELogCategory::Zone, "OnRolledBack 콜백 예외 -- 그 되돌리기만 빠지고 다음 콜백과 오류 결과는 그대로 한다")
+                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("What", ex.what());
+            });
+        }
+        catch (...)
+        {
+            LogNoThrow([&] {
+                LOG.Error(ELogCategory::Zone, "OnRolledBack 콜백 알 수 없는 예외 -- 그 되돌리기만 빠지고 다음 콜백과 오류 결과는 그대로 한다")
+                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
+            });
         }
     }
 }
