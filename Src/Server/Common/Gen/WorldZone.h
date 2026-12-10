@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "Server/Common/Gen/Bot.h"
@@ -14,6 +15,7 @@
 #include "Server/Common/Gen/Packet.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Core/Src/Packet/PacketVisit.h"
 
 namespace Common
 {
@@ -253,4 +255,22 @@ namespace Common
 
         SERIALIZE_FIELDS(requestId, tasks)
     };
+
+    // Shared/Schema/world-zone.yml 패킷 하나를 풀어 visitor(패킷&)로 부른다. visitor 가 받지 않는 패킷·이 파일에 없는 id 는 NotHandled, 풀기 실패는 Malformed.
+    template <typename TVisitor>
+    [[nodiscard]] Core::EPacketVisit VisitWorldZonePacket(const PacketId id, const std::span<const std::byte> payload, TVisitor&& visitor)
+    {
+        switch (id)
+        {
+        case PacketId::Z2WZoneRegister: return Core::VisitPacketAs<Z2WZoneRegister>(payload, visitor);
+        case PacketId::W2ZEnterZone: return Core::VisitPacketAs<W2ZEnterZone>(payload, visitor);
+        case PacketId::Z2WZoneTransfer: return Core::VisitPacketAs<Z2WZoneTransfer>(payload, visitor);
+        case PacketId::W2ZLeaveZone: return Core::VisitPacketAs<W2ZLeaveZone>(payload, visitor);
+        case PacketId::Z2WLeaveZoneDone: return Core::VisitPacketAs<Z2WLeaveZoneDone>(payload, visitor);
+        case PacketId::Z2WGhostSync: return Core::VisitPacketAs<Z2WGhostSync>(payload, visitor);
+        case PacketId::W2ZGhostSync: return Core::VisitPacketAs<W2ZGhostSync>(payload, visitor);
+        case PacketId::Z2WUnitOfWorkStream: return Core::VisitPacketAs<Z2WUnitOfWorkStream>(payload, visitor);
+        default: return Core::EPacketVisit::NotHandled;
+        }
+    }
 }

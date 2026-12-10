@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Bot/BotAgent.h"
 
+#include "Server/Common/Gen/ClientWorld.h"
 #include "Server/Common/Gen/ClientZone.h"
 #include "Server/Common/Gen/Error.h"
 #include "Server/Common/Gen/Ping.h"
@@ -190,25 +191,15 @@ void BotAgent::SendLogin()
 
 void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
 {
-    switch (frame.packetId)
-    {
-    case PacketId::W2CLogin:
-        if (Common::W2CLogin result{}; Common::FromBytes(result, frame.payload))
-        {
-            OnLoginResult(result, now);
-        }
-        break;
-
-    case PacketId::Z2CEnterZoneNotify:
-        if (Common::Z2CEnterZoneNotify notify{}; Common::FromBytes(notify, frame.payload))
+    // 해석 실패·모르는 패킷은 조용히 넘긴다(봇은 받는 것만 본다).
+    auto visitor = Core::Overloaded{
+        [&](const Common::W2CLogin& result) { OnLoginResult(result, now); },
+        [&](const Common::Z2CEnterZoneNotify& notify)
         {
             _myId = Common::UnitId{notify.playerId.Value()};
             OnEnterZone(notify.zoneId);
-        }
-        break;
-
-    case PacketId::Z2CUnitAppear:
-        if (Common::Z2CUnitAppear appear{}; Common::FromBytes(appear, frame.payload))
+        },
+        [&](const Common::Z2CUnitAppear& appear)
         {
             for (const auto& info : appear.units)
             {
@@ -217,11 +208,8 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
                     _units[info.unitId.Value()] = Unit{info.kind, info.variant, info.position, info.hp};
                 }
             }
-        }
-        break;
-
-    case PacketId::Z2CUnitDisappear:
-        if (Common::Z2CUnitDisappear gone{}; Common::FromBytes(gone, frame.payload))
+        },
+        [&](const Common::Z2CUnitDisappear& gone)
         {
             for (const auto unitId : gone.unitIds)
             {
@@ -229,11 +217,8 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
                 _memory.pickupSentAt.erase(unitId.Value());
                 _memory.refusedLoots.erase(unitId.Value());
             }
-        }
-        break;
-
-    case PacketId::Z2CMoveNotify:
-        if (Common::Z2CMoveNotify moves{}; Common::FromBytes(moves, frame.payload))
+        },
+        [&](const Common::Z2CMoveNotify& moves)
         {
             for (const auto& move : moves.moves)
             {
@@ -242,21 +227,15 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
                     found->second.at = move.position;
                 }
             }
-        }
-        break;
-
-    case PacketId::Z2CMoveCorrect:
+        },
         // 서버가 받아들인 마지막 좌표에서 다시 걷는다(클라이언트와 같다).
-        if (Common::Z2CMoveCorrect correct{}; Common::FromBytes(correct, frame.payload))
+        [&](const Common::Z2CMoveCorrect& correct)
         {
             _self = correct.position;
             Send(Common::C2ZMove{.move = _self});
             _lastMoveSentAt = now;
-        }
-        break;
-
-    case PacketId::Z2CAttackNotify:
-        if (Common::Z2CAttackNotify attack{}; Common::FromBytes(attack, frame.payload))
+        },
+        [&](const Common::Z2CAttackNotify& attack)
         {
             // 내 HP 는 Z2CHpNotify 와 같은 이유로 옛 존 통지를 버린다(남의 HP 는 그대로).
             if (attack.target == _myId)
@@ -270,18 +249,9 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
             {
                 found->second.hp = attack.targetHp;
             }
-        }
-        break;
-
-    case PacketId::Z2CAttackRejected:
-        if (Common::Z2CAttackRejected rejected{}; Common::FromBytes(rejected, frame.payload))
-        {
-            OnAttackRejected(rejected);
-        }
-        break;
-
-    case PacketId::Z2CRespawnNotify:
-        if (Common::Z2CRespawnNotify respawn{}; Common::FromBytes(respawn, frame.payload))
+        },
+        [&](const Common::Z2CAttackRejected& rejected) { OnAttackRejected(rejected); },
+        [&](const Common::Z2CRespawnNotify& respawn)
         {
             if (respawn.unitId == _myId)
             {
@@ -295,27 +265,23 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
                 found->second.at = respawn.position;
                 found->second.hp = respawn.hp;
             }
-        }
-        break;
-
-    case PacketId::Z2CTaskResult:
-        if (Common::Z2CTaskResult result{}; Common::FromBytes(result, frame.payload)
-            && result.requestPacketId == std::to_underlying(PacketId::C2ZPickup)
-            && result.errorCode != static_cast<int32_t>(Common::EErrorCode::Success) && _lastPickup)
+        },
+        [&](const Common::Z2CTaskResult& result)
         {
-            _memory.refusedLoots.insert(_lastPickup->Value());
-        }
-        break;
-
-    case PacketId::Z2CHpNotify:
-        if (Common::Z2CHpNotify notify{}; Common::FromBytes(notify, frame.payload))
+            if (result.requestPacketId == std::to_underlying(PacketId::C2ZPickup)
+                && result.errorCode != static_cast<int32_t>(Common::EErrorCode::Success) && _lastPickup)
+            {
+                _memory.refusedLoots.insert(_lastPickup->Value());
+            }
+        },
+        [&](const Common::Z2CHpNotify& notify)
         {
             // 옛 존의 내 HP(둘레 묶음)는 새 존 입장 HP 보다 늦게 닿을 수 있어 존 번호로 버린다.
             if (notify.unitId == _myId)
             {
                 if (notify.zoneId != _zoneId)
                 {
-                    break;
+                    return;
                 }
                 _hp = notify.hp;
                 _maxHp = notify.maxHp;
@@ -325,29 +291,28 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
             {
                 found->second.hp = notify.hp;
             }
-        }
-        break;
-
-    case PacketId::Z2CMpNotify:
+        },
         // 옛 존 통지는 새 존 입장보다 늦게 닿을 수 있어 존 번호로 먼저 버린다. 순번은 넘침을 견디게 차이로 비교한다.
-        if (Common::Z2CMpNotify notify{}; Common::FromBytes(notify, frame.payload) && notify.zoneId == _zoneId
-            && (!_mpSeq || static_cast<int32_t>(notify.seq - *_mpSeq) >= 0))
+        [&](const Common::Z2CMpNotify& notify)
         {
-            _mpSeq = notify.seq;
-            _mp = notify.mp;
-        }
-        break;
-
-    case PacketId::Z2CLevelUpNotify:
-        if (Common::Z2CLevelUpNotify levelUp{}; Common::FromBytes(levelUp, frame.payload) && levelUp.unitId == _myId)
+            if (notify.zoneId == _zoneId && (!_mpSeq || static_cast<int32_t>(notify.seq - *_mpSeq) >= 0))
+            {
+                _mpSeq = notify.seq;
+                _mp = notify.mp;
+            }
+        },
+        [&](const Common::Z2CLevelUpNotify& levelUp)
         {
-            _hp = levelUp.hp;
-            _maxHp = levelUp.maxHp;
-        }
-        break;
-
-    default:
-        break;
+            if (levelUp.unitId == _myId)
+            {
+                _hp = levelUp.hp;
+                _maxHp = levelUp.maxHp;
+            }
+        },
+    };
+    if (Common::VisitClientWorldPacket(frame.packetId, frame.payload, visitor) == Core::EPacketVisit::NotHandled)
+    {
+        std::ignore = Common::VisitClientZonePacket(frame.packetId, frame.payload, visitor);
     }
 }
 

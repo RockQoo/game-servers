@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,7 @@
 #include "Server/Common/Gen/Packet.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Core/Src/Packet/PacketVisit.h"
 
 namespace Common
 {
@@ -132,4 +134,21 @@ namespace Common
 
         SERIALIZE_FIELDS(playerId, token)
     };
+
+    // Shared/Schema/client-world.yml 패킷 하나를 풀어 visitor(패킷&)로 부른다. visitor 가 받지 않는 패킷·이 파일에 없는 id 는 NotHandled, 풀기 실패는 Malformed.
+    template <typename TVisitor>
+    [[nodiscard]] Core::EPacketVisit VisitClientWorldPacket(const PacketId id, const std::span<const std::byte> payload, TVisitor&& visitor)
+    {
+        switch (id)
+        {
+        case PacketId::C2WLogin: return Core::VisitPacketAs<C2WLogin>(payload, visitor);
+        case PacketId::W2CLogin: return Core::VisitPacketAs<W2CLogin>(payload, visitor);
+        case PacketId::C2WPing: return Core::VisitPacketAs<C2WPing>(payload, visitor);
+        case PacketId::C2WOfflineStart: return Core::VisitPacketAs<C2WOfflineStart>(payload, visitor);
+        case PacketId::W2COfflineStart: return Core::VisitPacketAs<W2COfflineStart>(payload, visitor);
+        case PacketId::C2WDevBotProof: return Core::VisitPacketAs<C2WDevBotProof>(payload, visitor);
+        case PacketId::C2WOfflineLogin: return Core::VisitPacketAs<C2WOfflineLogin>(payload, visitor);
+        default: return Core::EPacketVisit::NotHandled;
+        }
+    }
 }

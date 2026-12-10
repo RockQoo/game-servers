@@ -4,10 +4,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "Server/Common/Gen/Packet.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Core/Src/Packet/PacketVisit.h"
 
 namespace Common
 {
@@ -45,4 +47,17 @@ namespace Common
 
         SERIALIZE_FIELDS(clientSessionId)
     };
+
+    // Shared/Schema/gateway-world.yml 패킷 하나를 풀어 visitor(패킷&)로 부른다. visitor 가 받지 않는 패킷·이 파일에 없는 id 는 NotHandled, 풀기 실패는 Malformed.
+    template <typename TVisitor>
+    [[nodiscard]] Core::EPacketVisit VisitGatewayWorldPacket(const PacketId id, const std::span<const std::byte> payload, TVisitor&& visitor)
+    {
+        switch (id)
+        {
+        case PacketId::G2WClientConnected: return Core::VisitPacketAs<G2WClientConnected>(payload, visitor);
+        case PacketId::G2WClientDisconnected: return Core::VisitPacketAs<G2WClientDisconnected>(payload, visitor);
+        case PacketId::W2GDisconnectClient: return Core::VisitPacketAs<W2GDisconnectClient>(payload, visitor);
+        default: return Core::EPacketVisit::NotHandled;
+        }
+    }
 }

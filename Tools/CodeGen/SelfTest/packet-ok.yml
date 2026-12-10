@@ -3,6 +3,8 @@
 # expect-output: Gen/PacketOk.h contains static constexpr size_t kWireBytes = 9;   // 와이어 고정 크기(생성기 계산)
 # expect-output: Gen/PacketOk.h contains using G2WA = Pair<PacketId::G2WA>;
 # expect-output: Gen/PacketOk.h contains uint8_t level{1};
+# expect-output: Gen/PacketOk.h contains [[nodiscard]] Core::EPacketVisit VisitPacketOkPacket(const PacketId id, const std::span<const std::byte> payload, TVisitor&& visitor)
+# expect-output: Gen/PacketOk.h contains case PacketId::G2WA: return Core::VisitPacketAs<G2WA>(payload, visitor);
 # expect-output: Gen/PacketOk.cs contains public readonly partial record struct Item(long Id2, Kind Kind) : IPacketData<Item>
 # expect-output: Gen/PacketOk.cs contains public int GetWireSize() => 2 + ((Items?.Length ?? 0) * 9) + PacketWriter.SizeOf(Name);
 # expect-output: Gen/PacketOk.cs not-contains Pair

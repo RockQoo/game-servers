@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,7 @@
 #include "Server/Common/Gen/Packet.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Core/Src/Packet/PacketVisit.h"
 
 namespace Common
 {
@@ -512,4 +514,46 @@ namespace Common
 
         SERIALIZE_FIELDS(errorCode, itemId, templateId)
     };
+
+    // Shared/Schema/client-zone.yml 패킷 하나를 풀어 visitor(패킷&)로 부른다. visitor 가 받지 않는 패킷·이 파일에 없는 id 는 NotHandled, 풀기 실패는 Malformed.
+    template <typename TVisitor>
+    [[nodiscard]] Core::EPacketVisit VisitClientZonePacket(const PacketId id, const std::span<const std::byte> payload, TVisitor&& visitor)
+    {
+        switch (id)
+        {
+        case PacketId::C2ZEcho: return Core::VisitPacketAs<C2ZEcho>(payload, visitor);
+        case PacketId::C2ZChat: return Core::VisitPacketAs<C2ZChat>(payload, visitor);
+        case PacketId::C2ZMove: return Core::VisitPacketAs<C2ZMove>(payload, visitor);
+        case PacketId::C2ZMailAdd: return Core::VisitPacketAs<C2ZMailAdd>(payload, visitor);
+        case PacketId::C2ZMailDel: return Core::VisitPacketAs<C2ZMailDel>(payload, visitor);
+        case PacketId::C2ZMailBuy: return Core::VisitPacketAs<C2ZMailBuy>(payload, visitor);
+        case PacketId::C2ZAttack: return Core::VisitPacketAs<C2ZAttack>(payload, visitor);
+        case PacketId::C2ZBotState: return Core::VisitPacketAs<C2ZBotState>(payload, visitor);
+        case PacketId::C2ZPickup: return Core::VisitPacketAs<C2ZPickup>(payload, visitor);
+        case PacketId::Z2CEcho: return Core::VisitPacketAs<Z2CEcho>(payload, visitor);
+        case PacketId::Z2CBotStateNotify: return Core::VisitPacketAs<Z2CBotStateNotify>(payload, visitor);
+        case PacketId::Z2CEnterZoneNotify: return Core::VisitPacketAs<Z2CEnterZoneNotify>(payload, visitor);
+        case PacketId::Z2CMoveNotify: return Core::VisitPacketAs<Z2CMoveNotify>(payload, visitor);
+        case PacketId::Z2CAttackNotify: return Core::VisitPacketAs<Z2CAttackNotify>(payload, visitor);
+        case PacketId::Z2CAttackRejected: return Core::VisitPacketAs<Z2CAttackRejected>(payload, visitor);
+        case PacketId::Z2CSkillNotify: return Core::VisitPacketAs<Z2CSkillNotify>(payload, visitor);
+        case PacketId::Z2CRespawnNotify: return Core::VisitPacketAs<Z2CRespawnNotify>(payload, visitor);
+        case PacketId::Z2CLevelUpNotify: return Core::VisitPacketAs<Z2CLevelUpNotify>(payload, visitor);
+        case PacketId::Z2CMoveCorrect: return Core::VisitPacketAs<Z2CMoveCorrect>(payload, visitor);
+        case PacketId::Z2CPlayerSnapshot: return Core::VisitPacketAs<Z2CPlayerSnapshot>(payload, visitor);
+        case PacketId::Z2CUnitAppear: return Core::VisitPacketAs<Z2CUnitAppear>(payload, visitor);
+        case PacketId::Z2CUnitDisappear: return Core::VisitPacketAs<Z2CUnitDisappear>(payload, visitor);
+        case PacketId::Z2CChatNotify: return Core::VisitPacketAs<Z2CChatNotify>(payload, visitor);
+        case PacketId::Z2CTaskResult: return Core::VisitPacketAs<Z2CTaskResult>(payload, visitor);
+        case PacketId::Z2CHpNotify: return Core::VisitPacketAs<Z2CHpNotify>(payload, visitor);
+        case PacketId::Z2CMpNotify: return Core::VisitPacketAs<Z2CMpNotify>(payload, visitor);
+        case PacketId::C2ZNpcShopBuy: return Core::VisitPacketAs<C2ZNpcShopBuy>(payload, visitor);
+        case PacketId::C2ZNpcShopSell: return Core::VisitPacketAs<C2ZNpcShopSell>(payload, visitor);
+        case PacketId::C2ZItemUse: return Core::VisitPacketAs<C2ZItemUse>(payload, visitor);
+        case PacketId::Z2CNpcShopBuyResult: return Core::VisitPacketAs<Z2CNpcShopBuyResult>(payload, visitor);
+        case PacketId::Z2CNpcShopSellResult: return Core::VisitPacketAs<Z2CNpcShopSellResult>(payload, visitor);
+        case PacketId::Z2CItemUseResult: return Core::VisitPacketAs<Z2CItemUseResult>(payload, visitor);
+        default: return Core::EPacketVisit::NotHandled;
+        }
+    }
 }

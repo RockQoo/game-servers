@@ -47,6 +47,12 @@ public static partial class Emitter
 
         quoted.Add("Server/Core/Src/Packet/ByteReader.h");
         quoted.Add("Server/Core/Src/Packet/ByteWriter.h");
+        if (file.Packets.Count > 0)
+        {
+            std.Add("span");
+            quoted.Add("Server/Core/Src/Packet/PacketVisit.h");
+        }
+
         if (file.Packets.Count > 0 && wire.Enums.TryGetValue("PacketId", out var packetId) && packetId.Output != file.OutputName)
         {
             quoted.Add($"{target.IncludeDir}/{packetId.Output}.h");
@@ -83,6 +89,13 @@ public static partial class Emitter
             CppStruct(w, info, wire.EmptyStructs.Contains(info.Name));
         }
 
+        if (file.Packets.Count > 0)
+        {
+            w.Line();
+            first = false;
+            CppVisit(w, file);
+        }
+
         // 태스크 종류마다 태스크 타입 하나. 구조체 정의 뒤에 둔다(같은 파일 구조체를 본문으로 쓸 수 있게).
         foreach (var def in file.Enums)
         {
@@ -107,6 +120,30 @@ public static partial class Emitter
         }
 
         return first;
+    }
+
+    // 이 파일 패킷의 id 분기. 손으로 쓴 switch 대신 쓴다: 패킷을 더하면 분기도 같이 늘고, 해석 실패·모르는 id 는 결과로 돌려줘
+    // 부른 쪽이 지금처럼 로그를 고른다. visitor 가 받지 않는 패킷은 풀지 않는다(Core::VisitPacketAs).
+    private static void CppVisit(Writer w, SchemaFile file)
+    {
+        w.Line(1, $"// {file.RelPath} 패킷 하나를 풀어 visitor(패킷&)로 부른다. visitor 가 받지 않는 패킷·이 파일에 없는 id 는 NotHandled, 풀기 실패는 Malformed.");
+        w.Line(1, "template <typename TVisitor>");
+        w.Line(1, $"[[nodiscard]] Core::EPacketVisit Visit{file.OutputName}Packet(const PacketId id, const std::span<const std::byte> payload, TVisitor&& visitor)");
+        w.Line(1, "{");
+        w.Line(2, "switch (id)");
+        w.Line(2, "{");
+        foreach (var def in file.Packets)
+        {
+            foreach (var (id, _) in def.Ids)
+            {
+                var type = def.Template ? id : def.Name;
+                w.Line(2, $"case PacketId::{id}: return Core::VisitPacketAs<{type}>(payload, visitor);");
+            }
+        }
+
+        w.Line(2, "default: return Core::EPacketVisit::NotHandled;");
+        w.Line(2, "}");
+        w.Line(1, "}");
     }
 
     private static void CppStruct(Writer w, StructInfo info, bool empty)

@@ -91,12 +91,14 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   C++ 은 `Src/Server/Common/CommonGen.props`(와일드카드 `Gen/**`)로 Common 에 보이고, StressBot·ClientTests 는 `Src/Client/Scripts/Net/Gen/*.cs`를 와일드카드로 링크한다.
   생성 파일은 CRLF·UTF-8(BOM 없음), `.gitattributes`가 eol=crlf 로 고정. QA 가 `--self-test`·`--check`(다시 만든 결과 = 지금 Gen)와 `Scripts/check-gen-committed.ps1`(`Gen`·`Schema`·`Tools/CodeGen`에 `git diff HEAD`·추적 안 된 파일이 없어야 함, 시험 `check-gen-committed-test.ps1`)를 본다. yml·생성기·다시 만든 Gen 을 같이 커밋해야 QA 가 통과한다.
   값이 생성 전과 같은지는 `ZoneTests`의 `CodeGenSnapshotTest`(static_assert, 밑 타입 포함)와 `ClientTests`의 `CodeGenSnapshotTests`가 지킨다. 한쪽만 쓰는 enum·상수는 yml 에 넣지 않는다.
+  enum 의 값 수·아는 값·이름을 손으로 따라 쓰지 않는다(2026-12-11 정리 3-6): `cppValues: true` 면 C++ 값 목록 `k<이름>Values`와 `IsKnown(값)`, `cppNames: true` 면 snake_case 이름 표 `k<이름>Names`(`Core::EnumName`, `FindEnum`·`NameOf`)가 같이 나온다. `ETaskType`은 카테고리마다 대역(`range`)이라 대역 밖 값은 codegen 이 멈춘다.
 - **CodeGen 2단계 = 패킷**(2026-12-06): 콘텐츠 패킷과 그 안의 구조체·id 타입도 yml 이 원본이다. 링크별 파일: `ids.yml`(StrongId: PlayerId·MailId·ItemId·UnitId·ZoneId·ChannelId·SkillId),
   `info.yml`(MailInfo·CurrencyInfo·ItemInfo·LevelInfo·TaskRecord, 형식 설명은 이 파일 맨 위), `client-zone.yml`, `client-world.yml`, `gateway-world.yml`, `world-zone.yml`(ELeaveReason·고스트 구조체 포함).
   키: `structs`/`packets` 항목마다 `name`·`doc`·`fields`(필드 `name`·`type`·`doc`, 목록 `list<T>`·문자열·`bytes`는 `max`(+`maxName`·`maxDoc` → C++ `k<이름>`, C# `Max<이름>` 상수), 정수·enum `default`),
   `cs`(true = C# 도 같은 이름, 문자열 = C# 이름, 없으면 C++ 만), 패킷 id 는 이름과 같고 `ids`(같은 모양 두 id → C++ template + using, C# 없음), 구조체는 `cppEquality`·`cppValidBy`(id 필드로 `IsValid()`).
   타입: int8~uint64·float·bool·string·bytes·ids.yml 의 id·yml enum·앞서 정의한 구조체(파일 사이 순환 금지). 와이어는 손 코드와 같다(LE, 문자열·목록 uint16 길이, bool 1바이트).
   C++ 은 구조체 + `SERIALIZE_FIELDS` + `kPacketId`, 고정 크기면 생성기가 계산한 `kWireBytes`(`PacketFormatTest`의 손 크기 static_assert 와 맞춘다).
+  패킷이 있는 yml 마다 C++ id 분기 `Visit<출력 이름>Packet(id, payload, visitor)`(생성 switch, visitor 는 `Core::Overloaded{람다...}`, 받지 않는 패킷은 풀지 않음, 결과 `Core::EPacketVisit` Handled·Malformed·NotHandled -- 로그는 부른 쪽이 고른다, `Core/Src/Packet/PacketVisit.h`)도 나온다. 레인 처리기는 `Core::PacketDispatcher` 등록 그대로이고, 손 switch 를 쓰던 곳(BotServer `BotAgent::OnFrame`·`W2BHandler`, World 봇 링크 `OnRecvBotStream`)이 이것을 쓴다(2026-12-11 정리 3-6).
   기존 헤더(`Ids.h`·`MailInfo.h`·`CurrencyInfo.h`·`ItemInfo.h`·`LevelInfo.h`·`Packet/ClientPackets.h`·`LoginPackets.h`·`WorldPackets.h`·`ZonePackets.h`·`ZoneLinkPackets.h`)는 Gen 을 include 하고 도우미(`FitSnapshotMails`·`FilterGhostSyncFor` 등)만 둔다.
   전송 계층 봉투(`RelayEnvelope.h`)는 "남은 전부" 꼬리 때문에 손 코드 그대로다.
   C# 은 client 에 보이는 패킷(`cs` 있는 것)만 `Packets` 안 `readonly partial record struct`(`IPacketData<T>`, `Write(ref PacketWriter)`·`Read(ref PacketReader)`·`ToBytes()`·`TryRead(span, out)`, Span·BinaryPrimitives)로 만든다.
@@ -302,7 +304,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - 봇 종류(`EBotKind` None/Offline/Dev)는 World 가 로그인 끝에 정해 `W2ZEnterZone` 에 싣는다. Zone 은 봇 종류가 None 인 접속의 `C2ZBotState` 를 Warning 후 버리고, 바뀔 때만 `Z2CBotStateNotify` 를 NotifyVisible(고스트 포함, `GhostNotifies`)로 보낸다. `UnitAppearInfo` 끝에 봇 종류·상태(29바이트).
   - 클라이언트: 머리 위 "[오프라인] ○○ 중"/"[봇] ○○ 중"(`Net/BotDisplay.cs`), F7 봇 행동 트리 패널(고른 봇, 없으면 가장 가까운 봇, 봇이 없으면 숨김, 서버는 상태 번호만 보낸다), 클릭으로 봇 고르기. 확인용 인자 `--offline-demo`(네 지점을 찍고 오프라인 시작)·`--bot-panel`(패널 켠 채 시작).
   - 데모: `Scripts/demo-offline.ps1 [-DevBots N] [-Headless] [-Seconds 60]` -- 서버 6개 + Client1(지켜보기, `--bot-panel`, 마을과 왼쪽 존 경계 가운데로 `--goto`) + Client2(`--offline-demo`, 그 경계에 걸친 네 지점). 헤드리스면 `.out/demo-offline/<이름>.log` 의 `[client] 요약` 줄(`botStateNotifies`·`offlineBotsSeen`·`devBotsSeen`·`botPanel`)로 본다. 서버는 남긴다(`stop-servers.ps1`).
-  - 봇 종류·상태 값의 범위 판정은 `Common/Src/BotState.h`(`IsKnownBotKind`·`IsKnownBotState`) 하나다. 클라이언트 경로 상한은 생성 상수 `Packets.C2WOfflineStart.MaxWaypoints`.
+  - 봇 종류·상태 값의 범위 판정은 생성 함수 `Common::IsKnown(EBotKind)`·`IsKnown(EBotState)`(`bot.yml` `cppValues`, `Gen/Bot.h`) 하나다. 클라이언트 경로 상한은 생성 상수 `Packets.C2WOfflineStart.MaxWaypoints`.
   - 테스트: 오프라인 모드·BotServer·봇 상태는 핵심 범위 밖이라 테스트를 두지 않는다(2026-12-10 정리, `BotServerTests` 실행 파일도 뺐다).
   - 다음 단계: 상점·물약·창고(행동 트리에 가지 추가), World 가 BotServer 의 남은 자리를 알기.
 - 클라이언트 자동 확인: `godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20`, 끝에 `[client] 요약 ...` 한 줄

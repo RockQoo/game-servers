@@ -139,6 +139,7 @@
     <ClInclude Include="Src\Packet\ByteReader.h" />
     <ClInclude Include="Src\Base\Utf8.h" />
     <ClInclude Include="Src\Packet\PacketDispatcher.h" />
+    <ClInclude Include="Src\Packet\PacketVisit.h" />
     <ClInclude Include="Src\Packet\OwnerIdPeek.h" />
     <ClInclude Include="Src\Network\IPacketHandler.h" />
     <ClInclude Include="Src\Network\Session.h" />

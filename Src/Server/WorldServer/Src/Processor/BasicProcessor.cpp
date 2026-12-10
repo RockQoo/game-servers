@@ -887,31 +887,37 @@ void BasicProcessor::OnBotLinkOpened(const Core::OwnerId& /*owner*/, const RecvS
 
 void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {
-    if (body.packetId == PacketId::B2WDevBotRegisterDone)
-    {
+    const auto result = Common::VisitBotWorldPacket(body.packetId, body.payload, Core::Overloaded{
         // 같은 링크 레인에서 이름 뒤에 처리되므로 여기 오면 앞 이름은 다 기억했다. 지금 링크에만 답한다(닫힌 연결의 이름은 버렸다).
         // 재현: WorldDevBotTest.RegisterDoneIsAnsweredAfterTheNamesOnlyOnTheLiveLink
-        Common::B2WDevBotRegisterDone packet{};
-        if (body.session && Common::FromBytes(packet, body.payload) && _botRegistry.GetLink() == body.session)
+        [&](const Common::B2WDevBotRegisterDone& packet)
         {
-            Common::SendPacket(body.session, Common::W2BDevBotRegistered{.count = packet.count});
-            LOG.Info(ELogCategory::General, "개발 봇 이름 등록 확인").KV("Count", packet.count);
-        }
-        return;
-    }
-    if (body.packetId != PacketId::B2WDevBotRegister)
+            if (body.session && _botRegistry.GetLink() == body.session)
+            {
+                Common::SendPacket(body.session, Common::W2BDevBotRegistered{.count = packet.count});
+                LOG.Info(ELogCategory::General, "개발 봇 이름 등록 확인").KV("Count", packet.count);
+            }
+        },
+        [&](const Common::B2WDevBotRegister& packet)
+        {
+            if (!body.session || packet.playerName.empty())
+            {
+                LOG.Warning(ELogCategory::General, "개발 봇 등록을 읽을 수 없어 버림").KV("PayloadSize", body.payload.size());
+                return;
+            }
+            _botRegistry.AddDevBot(body.session->Id(), packet.playerName, packet.token);
+            LOG.Debug(ELogCategory::General, "개발 봇 계정 등록").KV("PlayerName", packet.playerName);
+        },
+    });
+    if (result == Core::EPacketVisit::NotHandled)
     {
         LOG.Warning(ELogCategory::General, "BotServer 링크로 모르는 패킷, 버림").KV("PacketId", std::to_underlying(body.packetId));
-        return;
     }
-    Common::B2WDevBotRegister packet{};
-    if (!body.session || !Common::FromBytes(packet, body.payload) || packet.playerName.empty())
+    // 등록 끝 알림은 풀지 못하면 조용히 버린다.
+    else if (result == Core::EPacketVisit::Malformed && body.packetId == PacketId::B2WDevBotRegister)
     {
         LOG.Warning(ELogCategory::General, "개발 봇 등록을 읽을 수 없어 버림").KV("PayloadSize", body.payload.size());
-        return;
     }
-    _botRegistry.AddDevBot(body.session->Id(), packet.playerName, packet.token);
-    LOG.Debug(ELogCategory::General, "개발 봇 계정 등록").KV("PlayerName", packet.playerName);
 }
 
 void BasicProcessor::OnBotLinkClosed(const Core::OwnerId& owner)

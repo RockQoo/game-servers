@@ -109,6 +109,9 @@
     <ClInclude Include="Src\Packet\PacketDispatcher.h">
       <Filter>Packet</Filter>
     </ClInclude>
+    <ClInclude Include="Src\Packet\PacketVisit.h">
+      <Filter>Packet</Filter>
+    </ClInclude>
     <ClInclude Include="Src\Packet\OwnerIdPeek.h">
       <Filter>Packet</Filter>
     </ClInclude>

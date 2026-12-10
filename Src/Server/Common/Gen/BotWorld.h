@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "Server/Common/Gen/Packet.h"
 #include "Server/Core/Src/Packet/ByteReader.h"
 #include "Server/Core/Src/Packet/ByteWriter.h"
+#include "Server/Core/Src/Packet/PacketVisit.h"
 
 namespace Common
 {
@@ -70,4 +72,18 @@ namespace Common
 
         SERIALIZE_FIELDS(count)
     };
+
+    // Shared/Schema/bot-world.yml 패킷 하나를 풀어 visitor(패킷&)로 부른다. visitor 가 받지 않는 패킷·이 파일에 없는 id 는 NotHandled, 풀기 실패는 Malformed.
+    template <typename TVisitor>
+    [[nodiscard]] Core::EPacketVisit VisitBotWorldPacket(const PacketId id, const std::span<const std::byte> payload, TVisitor&& visitor)
+    {
+        switch (id)
+        {
+        case PacketId::W2BOfflineStart: return Core::VisitPacketAs<W2BOfflineStart>(payload, visitor);
+        case PacketId::B2WDevBotRegister: return Core::VisitPacketAs<B2WDevBotRegister>(payload, visitor);
+        case PacketId::B2WDevBotRegisterDone: return Core::VisitPacketAs<B2WDevBotRegisterDone>(payload, visitor);
+        case PacketId::W2BDevBotRegistered: return Core::VisitPacketAs<W2BDevBotRegistered>(payload, visitor);
+        default: return Core::EPacketVisit::NotHandled;
+        }
+    }
 }
