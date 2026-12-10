@@ -480,6 +480,7 @@ public static class ErrorText
         (int)ErrorCode.OfflineAlreadyBot => "이미 봇이 조종하는 접속입니다",
         (int)ErrorCode.OfflineAlreadyStarted => "앞서 시작한 오프라인 모드를 기다리는 중입니다",
         (int)ErrorCode.NotEnoughCurrency => "골드가 모자랍니다",
+        (int)ErrorCode.CurrencyOverflow => "골드를 더 가질 수 없습니다",
         (int)ErrorCode.BagFull => "가방이 가득 찼습니다",
         (int)ErrorCode.ItemNotFound => "가방에 없는 아이템입니다",
         (int)ErrorCode.InvalidItemCount => "개수가 맞지 않습니다",

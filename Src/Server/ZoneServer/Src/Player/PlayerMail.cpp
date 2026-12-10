@@ -7,6 +7,7 @@
 
 #include "Zone/Zone.h"
 
+#include "Server/Core/Src/Base/Utf8.h"
 #include "Server/Core/Src/Network/Session.h"
 #include "Server/Core/Src/Network/SessionHolder.h"
 #include "Server/Common/Src/ContentLimit.h"
@@ -18,14 +19,6 @@
 
 namespace
 {
-    // 받는 자리에서 끊는다: DB 로 갈 때 UTF-16 으로 바꾸며 잘못된 바이트가 대체 문자가 돼 메모리와 DB 값이 달라진다.
-    [[nodiscard]] bool IsValidUtf8(const std::string& text)
-    {
-        return text.empty()
-            || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()),
-                                   nullptr, 0) > 0;
-    }
-
     // 모델에 넣기 전에 끊는다: DB 컬럼(NVARCHAR)을 넘기면 SP 가 실패해 메모리에만 있는 우편이 된다.
     [[nodiscard]] bool IsMailTextTooLong(const std::string& title, const std::string& body)
     {
@@ -166,7 +159,8 @@ void PlayerMail::HandleMailAdd(const PlayerContext& context, Common::C2ZMailAdd&
         return;
     }
 
-    if (!IsValidUtf8(packet.title) || !IsValidUtf8(packet.body))
+    // 받는 자리에서 끊는다: DB 로 갈 때 UTF-16 으로 바꾸며 잘못된 바이트가 대체 문자가 돼 메모리와 DB 값이 달라진다.
+    if (!Core::IsValidUtf8(packet.title) || !Core::IsValidUtf8(packet.body))
     {
         unitOfWork.SetError(EErrorCode::MailInvalidText);
         return;
@@ -226,7 +220,7 @@ void PlayerMail::HandleMailBuy(const PlayerContext& context, Common::C2ZMailBuy&
         return;
     }
 
-    if (!IsValidUtf8(packet.title) || !IsValidUtf8(packet.body))
+    if (!Core::IsValidUtf8(packet.title) || !Core::IsValidUtf8(packet.body))
     {
         unitOfWork.SetError(EErrorCode::MailInvalidText);
         return;

@@ -226,8 +226,9 @@ public:
     // 살아 있으면 의미 없다.
     [[nodiscard]] Clock::time_point GetDiedAt() const noexcept { return _diedAt; }
 
+    // noexcept 가 아니다: 처음 쓰는 기술은 표에 넣으며 할당한다.
     [[nodiscard]] bool TryUseSkill(const Common::SkillId skill, const Clock::time_point now,
-                                   const std::chrono::milliseconds cooldown) noexcept
+                                   const std::chrono::milliseconds cooldown)
     {
         auto& readyAt = _readyAt[skill];
         if (now < readyAt)
@@ -248,7 +249,7 @@ public:
     // ValidateSkill 을 거치지 않은 SkillSpec 이 와도 표시가 영영 남지 않게.
     // MP 는 쿨다운 확인 뒤·쿨다운 쓰기 전에 본다: 모자라 거절된 기술이 쿨다운을 태우지 않게. 시전이 취소돼도 돌려주지 않는다(쿨다운과 같다).
     [[nodiscard]] std::expected<void, Common::EAttackReject> TryBeginSkill(const Common::SkillId skill, const Common::SkillSpec& spec,
-                                                                          const Clock::time_point now) noexcept
+                                                                          const Clock::time_point now)
     {
         if (_castSkill.IsValid())
         {
@@ -278,7 +279,7 @@ public:
 
     // 생존 확인과 켜기가 한 잠금 안이다: 밖에서 IsDead() 를 따로 보면 그 사이 쓰러진 채 켜지고 쿨다운을 쓴다.
     [[nodiscard]] std::expected<void, Common::EAttackReject> TryBeginSelfEffect(const Common::SkillSpec& spec,
-                                                                               const Clock::time_point now) noexcept
+                                                                               const Clock::time_point now)
     {
         if (IsDead())
         {

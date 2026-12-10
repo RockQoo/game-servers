@@ -1507,4 +1507,26 @@ namespace
         EXPECT_TRUE(EventsFor(2, PacketId::Z2CLevelUpNotify).empty()) << "둘레 사람도 받으면 안 된다";
     }
 
+    // 재화 덧셈이 int64 를 넘으면 더하기 전에 거절한다(넘친 합에 기대지 않는다).
+    TEST_F(ZoneFlowTest, AddCurrencyOverflowIsRefusedBeforeAdding)
+    {
+        constexpr int64_t kNearMax = std::numeric_limits<int64_t>::max() - 5;
+        ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, kNearMax));
+        const auto player = Find(1);
+        ASSERT_NE(player, nullptr);
+
+        EErrorCode result{};
+        {
+            ZoneUnitOfWork unitOfWork(Common::C2ZPickup{}, player.get());
+            result = player->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 10, unitOfWork);
+            if (result != EErrorCode::Success)
+            {
+                unitOfWork.SetError(result);
+            }
+        }
+
+        EXPECT_EQ(result, EErrorCode::CurrencyOverflow);
+        EXPECT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), kNearMax);
+    }
+
 }

@@ -47,6 +47,12 @@ EErrorCode CurrencyModel::AddCurrency(const Common::ECurrencyType type, const in
         return EErrorCode::UnknownCurrencyType;
     }
 
+    // 더하기 전에 본다: 넘친 합은 정의되지 않은 동작이라 그 결과(감긴 음수)로 거절에 기대면 안 된다.
+    if (amount > std::numeric_limits<int64_t>::max() - *field)
+    {
+        return EErrorCode::CurrencyOverflow;
+    }
+
     return SetTracked(type, *field + amount, unitOfWork);
 }
 

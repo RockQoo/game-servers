@@ -48,6 +48,8 @@ public enum ErrorCode : int
     UnknownCurrencyType = 201,
     /// <summary>증감량이 음수(증가/감소를 한 함수로 섞지 않는다)</summary>
     InvalidCurrencyAmount = 202,
+    /// <summary>더하면 재화가 int64 상한을 넘는다. 아무것도 안 바뀐다</summary>
+    CurrencyOverflow = 203,
 
     // ---- Login (300 ~ 399) ----
     // **그 이름이 없는 것은 실패가 아니다** -- 그 자리에서 만들고 성공으로 돌려준다(Src/Server/Sql/players.sql 의 usp_players_upsert 가
