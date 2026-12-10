@@ -40,42 +40,46 @@ void PlayerLevel::GrantKillExp(Player& player, Zone& zone, const int32_t exp)
 
     const auto before = level.Get();
 
-    std::optional<CombatComponent::ResourceView> leveledUp;
-    {
-        ZoneUnitOfWork unitOfWork(&player);
-        if (unitOfWork.IsFrozen())
-        {
-            return;
-        }
-
-        const auto gained = level.AddExp(exp, unitOfWork);
-        if (!gained)
-        {
-            unitOfWork.SetError(gained.error());
-            return;
-        }
-        if (*gained > 0)
-        {
-            leveledUp = ApplyLevelStats(player, true);   // 같은 작업 단위 안: 되돌리면 Rollback 이 이것도 되돌린다
-        }
-    }   // 통지는 커밋 뒤
-
-    if (!leveledUp)
+    ZoneUnitOfWork unitOfWork(&player);
+    if (unitOfWork.IsFrozen())
     {
         return;
     }
 
-    const auto after = level.Get();
-    zone.NotifyVisible(player.GetUnitId(), Common::Z2CLevelUpNotify{
-        .unitId = player.GetUnitId(),
-        .level = after.level,
-        .hp = leveledUp->hp.hp,
-        .maxHp = leveledUp->hp.maxHp,
+    const auto gained = level.AddExp(exp, unitOfWork);
+    if (!gained)
+    {
+        unitOfWork.SetError(gained.error());
+        return;
+    }
+    if (*gained == 0)
+    {
+        return;
+    }
+
+    const auto leveledUp = ApplyLevelStats(player, true);   // 같은 작업 단위 안: 되돌리면 Rollback 이 이것도 되돌린다
+
+    // 블록 끝이 아니라 결말에 건다: 바이트 만들기에서 롤백되면 레벨도 되돌아가 알리면 안 된다. OnCommitted 가 아닌 이유는
+    // 결과(Z2CTaskResult) 뒤에 알리려는 것이다. 보내기 실패(TaskSendFailed)는 판정 뒤라 메모리 레벨은 올라 있어 알린다.
+    // 재현: ZoneFlowLevelTest.LevelUpNotifyIsNotSentWhenTheCommitRollsBack
+    unitOfWork.OnFinished([&player, &zone, &level, before, leveledUp](const int32_t errorCode)
+    {
+        if (errorCode != static_cast<int32_t>(EErrorCode::Success) && errorCode != static_cast<int32_t>(EErrorCode::TaskSendFailed))
+        {
+            return;
+        }
+        const auto after = level.Get();
+        zone.NotifyVisible(player.GetUnitId(), Common::Z2CLevelUpNotify{
+            .unitId = player.GetUnitId(),
+            .level = after.level,
+            .hp = leveledUp.hp.hp,
+            .maxHp = leveledUp.hp.maxHp,
+        });
+        CombatComponent::SendMp(zone, player, leveledUp.mp);
+        LOG.Info(ELogCategory::Zone, "레벨 업")
+            .KV("Zone", zone.GetZoneId()).KV("PlayerId", player.GetPlayerId())
+            .KV("From", before.level).KV("To", after.level).KV("Exp", after.exp).KV("MaxHp", leveledUp.hp.maxHp).KV("MaxMp", leveledUp.mp.maxMp);
     });
-    CombatComponent::SendMp(zone, player, leveledUp->mp);
-    LOG.Info(ELogCategory::Zone, "레벨 업")
-        .KV("Zone", zone.GetZoneId()).KV("PlayerId", player.GetPlayerId())
-        .KV("From", before.level).KV("To", after.level).KV("Exp", after.exp).KV("MaxHp", leveledUp->hp.maxHp).KV("MaxMp", leveledUp->mp.maxMp);
 }
 
 void PlayerLevel::Rollback(Player& player, const Core::ITask& task, Core::RollbackUnitOfWork& sink)

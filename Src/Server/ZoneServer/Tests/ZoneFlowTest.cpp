@@ -1483,4 +1483,28 @@ namespace
         EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 100);
     }
 
+    // 롤백된 레벨 업은 알리지 않는다: 블록이 끝났다는 것은 커밋이 성공했다는 뜻이 아니다.
+    TEST_F(ZoneFlowLevelTest, LevelUpNotifyIsNotSentWhenTheCommitRollsBack)
+    {
+        ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
+        ASSERT_NO_FATAL_FAILURE(Enter(2, 155.0f, 50.0f));
+        ASSERT_NO_FATAL_FAILURE(Tick());
+        _timeline.clear();
+
+        {
+            const FaultHookGuard hook([](const FaultPoint point) {
+                if (point == FaultPoint::BeforeMakeTaskRecords)
+                {
+                    throw std::bad_alloc();
+                }
+            });
+            ASSERT_NO_FATAL_FAILURE(KillExp(1, 120));
+        }
+
+        EXPECT_EQ(Find(1)->Get<LevelModel>().Get(), Common::kStartLevel) << "롤백으로 레벨은 그대로다";
+        EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHpView().maxHp, 150) << "전투 칸도 되돌렸다";
+        EXPECT_TRUE(EventsFor(1, PacketId::Z2CLevelUpNotify).empty()) << "되돌린 레벨 업을 알리면 안 된다";
+        EXPECT_TRUE(EventsFor(2, PacketId::Z2CLevelUpNotify).empty()) << "둘레 사람도 받으면 안 된다";
+    }
+
 }
