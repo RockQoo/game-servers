@@ -131,7 +131,11 @@ public:
 
     // 이동 칸에 아직 걷어가지 않은 이동 표시가 있다. 거짓이면 위치가 지난 시야 갱신 그대로다(이동 칸을 잠그지 않고 거른다).
     // 원자값인 이유: 이동 칸이 잠금 안에서 바꾸고(TICK 확정·BASIC 입장 순간이동) 시야 갱신(TICK)이 잠금 없이 읽는다.
-    [[nodiscard]] bool MayHaveMoved() const noexcept { return _moveMark.load(std::memory_order_acquire); }
+    [[nodiscard]] bool MayHaveMoved() const noexcept { return _moveMarks.moved.load(std::memory_order_acquire); }
+
+    // GetPosition 과 같은 값을 이동 칸 잠금 없이 읽는다. 원자값인 이유는 MayHaveMoved 와 같다.
+    // 몬스터 대상 찾기처럼 여러 워커가 같은 플레이어 위치를 틱마다 읽는 곳에서 쓴다: 읽기 잠금도 잠금 안 계수기를 써 캐시 줄이 워커 사이를 오간다.
+    [[nodiscard]] Common::Position GetPositionUnlocked() const noexcept { return _moveMarks.position.load(std::memory_order_acquire); }
 
     // 콘텐츠 잠금: 변경(UnitOfWork)이 "떠난다" 통지(존 이동 요청·퇴장 완료)보다 늦게 World 에 닿지 않게 한다 -- 늦으면 World 가
     // 이미 스냅샷을 보냈거나 캐시를 지워 그 변경을 잃는다. UoW 는 열 때부터 전송까지 공유, 떠난다 통지는 독점으로 쥐고 보낸다.
@@ -181,7 +185,7 @@ private:
     SlotArray<EUnitComponent, IUnitComponentSlot> _components;
 
     std::atomic<bool> _crossingZone{false};
-    std::atomic<bool> _moveMark{false};
+    MoveMarks _moveMarks;
     std::atomic<bool> _leftByHandoff{false};
     std::shared_mutex _contentGate;
 };

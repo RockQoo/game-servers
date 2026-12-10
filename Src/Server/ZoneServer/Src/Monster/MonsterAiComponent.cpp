@@ -86,16 +86,17 @@ namespace
                 }
             });
 
+            // 거리를 먼저 본다: 어그로 밖 플레이어는 칸을 하나도 잠그지 않는다(위치는 원자값 사본, 전투 칸은 반경 안일 때만).
             std::optional<Common::UnitId> best;
             float bestDistance = radius;
             for (const Unit* const unit : t_nearPlayers)
             {
-                if (unit->IsCrossingZone() || unit->IsDead())
+                if (unit->IsCrossingZone())
                 {
                     continue;
                 }
-                const auto position = unit->GetPosition();
-                if (const float distance = std::hypot(position.x - from.x, position.y - from.y); distance <= bestDistance)
+                const auto position = unit->GetPositionUnlocked();
+                if (const float distance = std::hypot(position.x - from.x, position.y - from.y); distance <= bestDistance && !unit->IsDead())
                 {
                     bestDistance = distance;
                     best = unit->GetUnitId();

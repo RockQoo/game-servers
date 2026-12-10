@@ -153,8 +153,8 @@ namespace
         }
 
         ZoneLimits _limits{};
-        std::atomic<bool> _moveMark;
-        MoveComponent _move{0.0f, 0.0f, _moveMark};
+        MoveMarks _moveMarks;
+        MoveComponent _move{0.0f, 0.0f, _moveMarks};
         float _x{};
         Clock::time_point _t0 = Clock::now();
     };
@@ -200,8 +200,8 @@ namespace
     {
         for (const int32_t rttSteps : {6, 20})
         {
-            std::atomic<bool> zoneAMark;
-            MoveComponent zoneA{60.0f, 0.0f, zoneAMark};
+            MoveMarks zoneAMarks;
+            MoveComponent zoneA{60.0f, 0.0f, zoneAMarks};
             const auto sendTo = [this](MoveComponent& move, const float x, const Clock::time_point at) {
                 return move.TryRequestMove(MoveComponent::MoveRequest{.to = {x, 0.0f}, .moveSpeed = kSpeed, .now = at}, _limits);
             };
@@ -226,8 +226,8 @@ namespace
             ASSERT_FLOAT_EQ(fromA.error().correctTo.x, 105.0f);
 
             // B: 입장 기준 좌표는 head, 누적은 이어 센다. 보정이 클라이언트에 닿는 것은 A 가 보낸 뒤 RTT.
-            std::atomic<bool> zoneBMark;
-            MoveComponent zoneB{head, 0.0f, zoneBMark};
+            MoveMarks zoneBMarks;
+            MoveComponent zoneB{head, 0.0f, zoneBMarks};
             zoneB.RestoreRejects(zoneA.GetRejects());
             struct Inbound
             {

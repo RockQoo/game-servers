@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>몬스터가 틱마다 하던 확인 줄이기: 몰린 곳 존 틱 565us → 85us</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  h3 { font-size:16px; margin:16px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr; gap:10px; }
+  .pair > div { min-width:0; }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); }
+  .note { color:var(--muted); font-size:13px; }
+  .goodt { color:var(--good); font-weight:600; }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="more" href="index.html#docs">← 기록 목록</a>
+  <h1>시야 갱신의 잠금과 훑기 줄이기: 격자를 읽는 쪽 최대 대기 4,702us → 619us</h1>
+
+<header>
+  <a class="more" href="index.html#docs">← 기록 목록</a>
+  <h1>몬스터가 틱마다 하던 확인 줄이기: 몰린 곳 존 틱 565us → 85us</h1>
+  <p class="lead">2026-12-11 · 비교 기준 <code>961c6aa</code> · <a href="aoi-tick-locks.html">시야 갱신의 잠금과 훑기 줄이기</a>의 다음 단계</p>
+</header>
+
+<main>
+
+<!-- ① 이슈 -->
+<section id="issue">
+  <h2>① 이슈</h2>
+  <p class="one">대상이 없는 몬스터는 틱(50ms)마다 둘레(시야 3x3 칸)의 플레이어 가운데 어그로 반경(12) 안에 있는 가장 가까운 사람을 찾는다(<code>FindNearestPlayer</code>). 그런데 반경 밖 플레이어도 한 명마다 전투 칸과 이동 칸의 읽기 잠금을 한 번씩 잡았다. 플레이어 300명이 모인 곳을 쉬는 몬스터 300마리가 둘러싸면 한 틱에 잠금을 180,000번 잡았고, 존 틱이 565us 걸렸다.</p>
+  <div class="nums">
+    <div class="num"><small>300명 + 둘레 몬스터 300(전)</small>565us</div>
+    <div class="num"><small>같은 조건(후)</small>85us</div>
+    <div class="num"><small>어그로 밖 플레이어 한 명당 잠금</small>2번 → 0번</div>
+  </div>
+  <p class="note">조건: ⑥의 마이크로 측정 조건과 같다.</p>
+</section>
+
+<!-- ② 문제 지점 -->
+<section id="where">
+  <h2>② 문제 지점</h2>
+  <p class="one">병렬 유닛 틱에서 워커 4개가 몬스터를 나눠 돌린다. 몬스터마다 둘레 플레이어 전부의 칸 잠금을 잡으므로, 같은 플레이어의 잠금을 여러 워커가 동시에 잡는다.</p>
+  <svg viewBox="0 0 960 190" role="img" aria-label="여러 워커가 같은 플레이어의 칸 잠금을 잡는다">
+    <text x="20" y="22" font-size="14" font-weight="700" class="tb">전: 쉬는 몬스터마다, 둘레 플레이어마다 잠금 두 번</text>
+    <rect class="k1" x="20" y="40" width="150" height="36"/><text x="32" y="63" font-size="13">워커 1의 몬스터들</text>
+    <rect class="k1" x="20" y="86" width="150" height="36"/><text x="32" y="109" font-size="13">워커 2의 몬스터들</text>
+    <rect class="k1" x="20" y="132" width="150" height="36"/><text x="32" y="155" font-size="13">워커 3·4의 몬스터들</text>
+    <rect class="bad" x="420" y="40" width="260" height="128"/>
+    <text x="434" y="64" font-size="13" font-weight="700">플레이어 한 명</text>
+    <text x="434" y="90" font-size="13">이동 칸 잠금(위치 읽기)</text>
+    <text x="434" y="114" font-size="13">전투 칸 잠금(쓰러졌나 읽기)</text>
+    <text x="434" y="146" font-size="12.5" class="m">읽기 잠금도 잠금 안 계수기를 바꾼다</text>
+    <line x1="170" y1="58" x2="420" y2="80" stroke="var(--bad)" stroke-width="1.5"/>
+    <line x1="170" y1="104" x2="420" y2="104" stroke="var(--bad)" stroke-width="1.5"/>
+    <line x1="170" y1="150" x2="420" y2="128" stroke="var(--bad)" stroke-width="1.5"/>
+    <text x="700" y="80" font-size="13">어그로 반경 밖이라</text>
+    <text x="700" y="102" font-size="13">결국 고르지도 않을 사람인데</text>
+    <text x="700" y="124" font-size="13">몬스터 수 × 둘레 플레이어 수 × 2번</text>
+  </svg>
+</section>
+
+<!-- ③ 원인 -->
+<section id="cause">
+  <h2>③ 원인</h2>
+  <ul>
+    <li>쓰러졌는지(전투 칸)를 거리보다 먼저 봤다. 그래서 반경 밖 사람도 전투 칸 잠금을 잡았다.</li>
+    <li>위치는 이동 칸 안에만 있어 읽으려면 잠금을 잡아야 했다. 읽기 잠금이어도 잠금 안 계수기를 바꾸므로, 여러 워커가 같은 잠금을 잡으면 그 캐시 줄이 워커 사이를 오간다. 그래서 몰린 곳일수록 틱이 길어졌다.</li>
+  </ul>
+</section>
+
+<!-- ④ 구조 전후 -->
+<section id="change">
+  <h2>④ 구조 전·후</h2>
+  <p class="one">유닛이 위치 사본 하나를 원자값으로 든다(<code>Unit::GetPositionUnlocked</code>). 이동 칸이 위치를 바꾸는 두 곳(위치 확정과 순간이동)에서 잠금 안에서 바로 같이 맞추므로, 읽는 값은 잠금을 잡고 읽은 값과 같다. 대상 찾기는 이 사본으로 거리를 먼저 재고, 반경 안일 때만 전투 칸을 읽는다.</p>
+  <svg viewBox="0 0 960 120" role="img" aria-label="거리 먼저, 반경 안일 때만 전투 칸">
+    <text x="20" y="22" font-size="14" font-weight="700" class="tg">후: 둘레 플레이어마다</text>
+    <rect class="k1" x="20" y="36" width="200" height="50"/><text x="32" y="58" font-size="13">존 이동 중인가</text><text x="32" y="76" font-size="12.5" class="m">원자값, 전과 같음</text>
+    <rect class="good" x="240" y="36" width="240" height="50"/><text x="252" y="58" font-size="13">위치 사본으로 거리 재기</text><text x="252" y="76" font-size="12.5" class="m">원자값 읽기, 잠금 없음</text>
+    <rect class="k3" x="500" y="36" width="220" height="50"/><text x="512" y="58" font-size="13">반경 안일 때만</text><text x="512" y="76" font-size="12.5" class="m">쓰러졌나(전투 칸 잠금)</text>
+    <text x="740" y="58" font-size="13">고르는 사람은 전과 같다</text>
+    <text x="20" y="110" font-size="13">어그로 밖 플레이어는 잠금을 하나도 잡지 않는다. 몬스터가 플레이어를 알아차리는 틱은 바뀌지 않는다.</text>
+  </svg>
+</section>
+
+<!-- ⑤ 핵심 코드 전후 -->
+<section id="code">
+  <h2>⑤ 핵심 코드 전·후</h2>
+  <div class="pair">
+    <div class="before"><b>전 — <code>MonsterAiComponent.cpp</code> FindNearestPlayer (961c6aa)</b>
+<pre>for (const Unit* const unit : t_nearPlayers)
+{
+    if (unit-&gt;IsCrossingZone() || unit-&gt;IsDead())     // 전투 칸 읽기 잠금
+    {
+        continue;
+    }
+    const auto position = unit-&gt;GetPosition();         // 이동 칸 읽기 잠금
+    if (const float distance = std::hypot(...); distance &lt;= bestDistance)</pre></div>
+    <div class="after"><b>후 — <code>MonsterAiComponent.cpp</code>, <code>MoveComponent.h</code></b>
+<pre>for (const Unit* const unit : t_nearPlayers)
+{
+    if (unit-&gt;IsCrossingZone())
+    {
+        continue;
+    }
+    const auto position = unit-&gt;GetPositionUnlocked();   // 원자값 사본
+    if (const float distance = std::hypot(...); distance &lt;= bestDistance &amp;&amp; !unit-&gt;IsDead())
+...
+// MoveComponent: _x·_y 를 바꾸는 곳(ApplyRequest·Teleport)마다 잠금 안에서 바로 뒤에
+void SyncPositionMark() noexcept { _marks.position.store(GetPosition(), std::memory_order_release); }</pre></div>
+  </div>
+</section>
+
+<!-- ⑥ 성능 전후 -->
+<section id="perf">
+  <h2>⑥ 성능 전·후</h2>
+  <h3>마이크로 측정: 존 틱 시간</h3>
+  <table>
+    <tr><th>장면</th><th>전 (us)</th><th>후 (us)</th><th>변화</th></tr>
+    <tr><td>플레이어 100명이 한 칸에 모이고 쉬는 몬스터 200마리가 둘러쌈</td><td>156.6</td><td>36.8</td><td class="goodt">77% 줄었다</td></tr>
+    <tr><td>플레이어 300명이 한 칸에 모이고 쉬는 몬스터 300마리가 둘러쌈</td><td>565.0</td><td>84.6</td><td class="goodt">85% 줄었다</td></tr>
+    <tr><td>플레이어 50명이 흩어져 있고 한 명마다 둘레에 몬스터 30마리</td><td>95.8</td><td>105.7</td><td>잡음 안(회차마다 -9% ~ +14%)</td></tr>
+    <tr><td>플레이어 100명이 흩어져 있고 한 명마다 둘레에 몬스터 10마리</td><td>77.8</td><td>72.5</td><td>잡음 안(회차마다 -8% ~ +12%)</td></tr>
+  </table>
+  <p class="note">조건: 2026-12-11, Release x64, PC 한 대(논리 코어 16), ZoneTests 안의 측정 테스트(저장소에 남기지 않음), 존 한 변 1,000, 유닛 틱 워커 4개(<code>zone.cfg</code> <code>pools.unit_tick_threads</code> 와 같다), 팬아웃은 테스트 훅으로 받아 버린다. 몬스터는 어그로 반경(12) 밖, 3x3 칸 안에 서 있고 플레이어는 움직이지 않는다. 존을 새로 세워 2틱 편입한 뒤 200틱 평균을 한 번으로, 7번의 중앙값을 냈다. 전 = <code>961c6aa</code>, 후 = 그 커밋 + 이 수정, 전·후를 번갈아 3번 돌린 값의 중앙값. 몰린 장면은 세 번 모두 후가 빨랐다(100 + 200: 158.6 → 36.8, 156.3 → 35.5, 156.6 → 37.0us, 300 + 300: 564.1 → 84.2, 585.0 → 84.6, 565.0 → 87.5us).</p>
+  <p>흩어진 장면은 같은 두 빌드로 한 번 더 번갈아 3번 돌렸을 때 94.3 → 88.4us, 74.9 → 72.4us(중앙값)로, 두 번째 묶음에서는 조금 빨랐다. 어느 쪽이든 차이는 회차 사이 흔들림보다 작다. 몬스터 하나의 둘레에 플레이어가 한 명뿐이라 아끼는 잠금이 몬스터마다 두 번이고, 둘레 몬스터들이 같은 워커에 몰려 있어 워커끼리 겹치는 일도 적다. 그래서 틱의 대부분은 이 수정과 관계없는 일(몬스터 자기 칸 잠금, 격자 읽기 잠금)이다.</p>
+  <p>잠금 횟수: 플레이어 1명 둘레에 어그로 밖 몬스터 30마리(리뷰 사실 확인과 같은 모양)에서 한 틱에 그 플레이어의 이동 칸 읽기 잠금은 31번에서 1번, 전투 칸 읽기 잠금은 31번에서 1번이 되었다. 남은 1번씩은 플레이어 자신의 틱 몫이다.</p>
+  <p>서버 부하(<code>Scripts/perf.ps1 -Mode gather</code>)는 재지 않았다. 이 모드는 봇이 몬스터가 없는 마을(존 1)에 모이므로 쉬는 몬스터의 둘레에 플레이어가 없어 이 경로가 돌지 않는다.</p>
+</section>
+
+<!-- ⑦ 접어 두기 -->
+<section id="more">
+  <h2>⑦ 접어 두기</h2>
+
+  <details>
+    <summary>같은 결과 확인(몬스터 상태와 받는 사람마다 받은 바이트)</summary>
+    <p>존 한 변 400에 몬스터 자리 60개(근접·무리·순찰·겁쟁이·원거리 다섯 방식, 시체·부활 시간 네 가지)와 플레이어 40명을 두고 900틱(45초)을 한 스레드 틱으로 돌렸다. 플레이어 셋 중 둘은 60 안의 가장 가까운 몬스터에게 걸어가 때리고, 나머지는 무작위로 걷는다. 9틱마다 룻 셋을 줍는 것처럼 뺀다. 틱마다 자리별 몬스터, 몬스터마다 행동·대상·위치·HP, 스포너와 룻 합계를 적고, 받는 사람마다 받은 패킷을 이어 붙여 해시를 냈다. 몬스터·룻의 unitId 는 시각으로 만들어 실행마다 달라서, 만든 순서 번호로 바꿔 비교했다(패킷 안 8바이트 자리도 같은 번호로 바꿨다).</p>
+    <table>
+      <tr><th></th><th>전</th><th>후</th></tr>
+      <tr><td>만든 몬스터 · 치운 몬스터</td><td>862 · 805</td><td>862 · 805</td></tr>
+      <tr><td>몬스터 행동이 바뀐 횟수</td><td>2,618</td><td>2,618</td></tr>
+      <tr><td>떨어진 룻 · 만기로 치운 룻</td><td>1,614 · 383</td><td>1,614 · 383</td></tr>
+      <tr><td>받는 사람 · 받은 바이트 합</td><td>40 · 2,607,016</td><td>40 · 2,607,016</td></tr>
+      <tr><td>몬스터 상태 해시 · 받는 사람별 해시</td><td colspan="2">같음(기록 파일 비교 차이 0)</td></tr>
+    </table>
+  </details>
+
+  <details>
+    <summary>고르지 않은 안: 대상 찾기를 몇 틱에 한 번으로</summary>
+    <p>리뷰는 대상 찾기를 4틱에 한 번(몬스터마다 엇갈려서)으로 줄이는 안도 냈다. 이 안은 몬스터가 어그로 반경에 들어온 플레이어를 최대 3틱(150ms) 늦게 알아차려 게임 동작이 바뀐다. 이번 수정은 알아차리는 틱이 그대로라 이 안은 쓰지 않았다.</p>
+  </details>
+
+  <details>
+    <summary>대가와 남은 것</summary>
+    <ul>
+      <li>유닛마다 8바이트 원자값이 하나 늘고, 위치가 바뀔 때마다 원자값 쓰기가 하나 더 든다.</li>
+      <li>쉬는 몬스터는 여전히 틱마다 격자 읽기 잠금 하나와 자기 칸 잠금을 잡는다. 둘레 3x3 칸에 플레이어가 없으면 플레이어 칸은 원래 잠그지 않았다.</li>
+    </ul>
+  </details>
+</section>
+
+</main>
+</body>
+</html>

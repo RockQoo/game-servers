@@ -6,6 +6,14 @@
 
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
+// 유닛이 들고 이동 칸을 잠그지 않고 읽는 사본(Unit::MayHaveMoved·GetPositionUnlocked). 이동 칸이 잠금 안에서 원본을 바꿀 때마다 같이 맞춘다.
+struct MoveMarks
+{
+    std::atomic<bool> moved{false};
+    std::atomic<Common::Position> position{};
+};
+static_assert(std::atomic<Common::Position>::is_always_lock_free);
+
 // 잠금인 이유: BASIC 이 이동 패킷을 검증·기록하고(마지막 요청 좌표·이동 예산이 필요) TICK 이 확정·경계 판정한다.
 // 존 틱 전용으로 몰면 잠금은 없지만 검증이 틱으로 들어가 이동이 폭주할 때 틱 지연이 된다.
 // 틱이 Self 인 이유: 요청 없는 틱이 대부분이라 읽기 잠금으로 거르고, 경계 신고는 쓰기 잠금을 놓은 뒤에 한다.
@@ -32,15 +40,15 @@ public:
     // 재현: MoveRequestTest.OnlyTheCorrectedPositionEndsTheWait
     static constexpr float kCorrectionEchoEpsilon = 1e-3f;
 
-    // moveMark: 유닛이 들고 잠금 없이 읽는 이동 표시 사본(Unit::MayHaveMoved). 이동 표시를 바꾸는 곳마다 맞춘다.
-    MoveComponent(const float x, const float y, std::atomic<bool>& moveMark) noexcept
+    MoveComponent(const float x, const float y, MoveMarks& marks) noexcept
         : _x(x)
         , _y(y)
         , _requestedX(x)
         , _requestedY(y)
         , _accepted{x, y}
-        , _moveMark(moveMark)
+        , _marks(marks)
     {
+        SyncPositionMark();
     }
 
     static void RegisterHandlers(PlayerPacketDispatcher& packetDispatcher);
@@ -146,6 +154,7 @@ public:
     {
         _x = x;
         _y = y;
+        SyncPositionMark();
         _accepted = Common::Position{x, y};
         _correctedAt = {};
         CancelRequest();
@@ -173,6 +182,7 @@ private:
     {
         _x = _requestedX;
         _y = _requestedY;
+        SyncPositionMark();
         _hasRequest = false;
         _moved = true;
         _movedForFar = true;
@@ -185,7 +195,10 @@ private:
     [[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_movedForFar, false); }
 
     // 이 칸 잠금 안에서만 바꾸므로 잠금을 쥔 쪽에게는 언제나 _moved || _movedForFar 와 같다.
-    void SyncMoveMark() noexcept { _moveMark.store(_moved || _movedForFar, std::memory_order_release); }
+    void SyncMoveMark() noexcept { _marks.moved.store(_moved || _movedForFar, std::memory_order_release); }
+
+    // _x·_y 를 바꾸는 곳마다 바로 뒤에 부른다.
+    void SyncPositionMark() noexcept { _marks.position.store(GetPosition(), std::memory_order_release); }
 
     float _x{};
     float _y{};
@@ -206,5 +219,5 @@ private:
     Clock::time_point _rejectLoggedAt{};
     Clock::time_point _correctedAt{};          // 기다리는 보정이 없으면 기본값
     Common::EMoveReject _correctionReason{};   // 기다림이 지나 다시 보낼 때의 이유
-    std::atomic<bool>& _moveMark;
+    MoveMarks& _marks;
 };
