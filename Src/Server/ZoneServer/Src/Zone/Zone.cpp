@@ -573,6 +573,11 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         // 잠금 순서는 격자 -> 유닛 이동 모델(AoiGrid 주석)이다.
         const auto updatePosition = [&](Unit& unit)
         {
+            // 서 있는 유닛(룻·쉬는 몬스터 포함)은 격자도 이동 알림도 바뀔 것이 없다.
+            if (!unit.MayHaveMoved())
+            {
+                return;
+            }
             const auto [position, moved, farMoved] = unit.Get<MoveComponent>().WLock()->TakeMovedState(farTick);
 
             auto cellChange = aoi->Move(unit.GetUnitId(), position.x, position.y);

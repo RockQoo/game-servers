@@ -202,6 +202,43 @@ for (const auto&amp; other : cell-&gt;change.gained)
   <p class="note">같은 결과 확인: 위 ⑦과 같은 시나리오에서 받는 사람 500명의 받은 바이트(28,395,280)·받는 사람별 해시·고스트 조각 해시가 전·후 같다.</p>
 </section>
 
+<!-- 이어서: 서 있는 유닛 건너뛰기 -->
+<section id="skip-standing">
+  <h2>이어서: 서 있는 유닛은 훑지 않는다</h2>
+  <p class="one">시야 갱신은 틱마다 존의 유닛 전부를 돌며 유닛마다 이동 칸 쓰기 잠금을 잡고 이동 표시를 걷은 뒤 격자에서 자리를 찾았다. 바닥의 룻, 쉬는 몬스터, 가만히 선 사람도 매 틱 그랬다. 룻 300개와 서 있는 사람 1명뿐인 틱에도 이동 칸 쓰기 잠금을 302번 잡았다. 그래서 이 일이 움직인 유닛 수가 아니라 존의 유닛 수에 비례했고, 그것도 격자 쓰기 잠금 안이었다.</p>
+  <p>유닛에 이동 표시 사본 하나(<code>Unit::MayHaveMoved</code>, 원자값)를 두었다. 이동 칸(<code>MoveComponent</code>)이 이동 표시를 세우거나 걷을 때마다(위치 확정, 순간이동, 시야 갱신이 걷어감) 잠금 안에서 같이 맞춘다. 시야 갱신은 이 사본이 거짓인 유닛을 잠그지 않고 건너뛴다. 이동 표시가 없으면 위치는 지난 시야 갱신 그대로라 격자도 이동 알림도 바뀔 것이 없다. Far 표시만 남은 유닛(몇 틱에 한 번 보내는 Far 이동을 기다리는 유닛)은 사본이 참으로 남아 그 틱까지 계속 훑는다.</p>
+  <div class="pair">
+    <div class="before"><b>전 — <code>Zone.cpp</code> UpdateAoi (983a9fc)</b>
+<pre>const auto updatePosition = [&amp;](Unit&amp; unit)
+{
+    const auto [position, moved, farMoved] = unit.Get&lt;MoveComponent&gt;().WLock()-&gt;TakeMovedState(farTick);
+    auto cellChange = aoi-&gt;Move(unit.GetUnitId(), position.x, position.y);   // 유닛마다 잠금 + 해시 찾기
+    ...</pre></div>
+    <div class="after"><b>후 — <code>Zone.cpp</code>, <code>MoveComponent.h</code></b>
+<pre>const auto updatePosition = [&amp;](Unit&amp; unit)
+{
+    if (!unit.MayHaveMoved())      // 원자값 읽기 하나, 잠금 없음
+    {
+        return;
+    }
+    ...
+// MoveComponent: 이동 표시를 바꾸는 곳마다(잠금 안)
+void SyncMoveMark() noexcept { _moveMark.store(_moved || _movedForFar, std::memory_order_release); }</pre></div>
+  </div>
+  <table>
+    <tr><th>장면</th><th>틱 전 (us)</th><th>틱 후 (us)</th><th>변화</th></tr>
+    <tr><td>서 있는 300명 + 움직이는 1명</td><td>53.0</td><td>44.3</td><td class="goodt">16% 줄었다</td></tr>
+    <tr><td>서 있는 3,000명 + 움직이는 1명</td><td>338</td><td>248</td><td class="goodt">27% 줄었다</td></tr>
+    <tr><td>서 있는 300명 + 움직이는 1명, 고스트 켬</td><td>60.7</td><td>53.9</td><td class="goodt">11% 줄었다</td></tr>
+    <tr><td>서 있는 3,000명 + 움직이는 1명, 고스트 켬</td><td>423</td><td>346</td><td class="goodt">18% 줄었다</td></tr>
+    <tr><td>무리 200 × 200(B 무리 200명은 서 있다)</td><td>3,615</td><td>3,762</td><td>잡음 안(회차마다 -3% ~ +10%)</td></tr>
+  </table>
+  <p class="note">조건: 위 ⑥ 마이크로 측정과 같다(서 있는 장면은 존 한 변 400에 고르게 세우고 한 사람만 틱마다 1씩 오가며 40틱 평균). 전 = <code>983a9fc</code>, 후 = 그 커밋 + 이 수정, 번갈아 3번 돌린 중앙값. 서 있는 장면은 세 번 모두 후가 빨랐다(3,000명: 320 → 292, 338 → 239, 357 → 248us). 고스트를 켠 장면이 덜 줄어든 것은 고스트 조각을 만드는 일(아래 다음 절)이 유닛 전부를 그대로 훑기 때문이다.</p>
+  <p>처음에는 이동 칸 안의 참조 멤버를 맨 앞에 두었는데, 무리 200 × 200 장면이 세 번 모두 2~12% 느렸다. 이 장면은 이 수정과 관계없는 일(출현 알림 80,000줄)이 대부분이라 멤버 배치가 바뀐 몫으로 보고, 참조를 멤버 맨 끝으로 옮겨 다시 쟀다. 표는 옮긴 뒤 값이다.</p>
+  <p>서버 부하(봇 300명 모임, 위 ⑥과 같은 조건, 02:04~02:09 전·후 번갈아 2회씩)에서는 모이는 존의 틱이 잡음 안이었다(0.23, 0.28 → 0.20, 0.24ms). 플레이어 없이 몬스터만 선 존 2~6(몬스터 255~704마리)에서 틱 중 시야 갱신 비율(<code>AoiPct</code>)이 두 번 모두 0.1~0.2%에서 0~0.1%로 줄었지만, 틱 전체(0.16~0.35ms)에서는 잡음 안이다.</p>
+  <p class="note">같은 결과 확인: 위 ⑦과 같은 시나리오(한 번도 움직이지 않는 60명 포함)에서 받는 사람 500명의 받은 바이트·받는 사람별 해시·고스트 조각 해시가 전·후 같다.</p>
+</section>
+
 <!-- ⑦ 접어 두기 -->
 <section id="more">
   <h2>⑦ 접어 두기</h2>

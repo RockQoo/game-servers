@@ -32,12 +32,14 @@ public:
     // 재현: MoveRequestTest.OnlyTheCorrectedPositionEndsTheWait
     static constexpr float kCorrectionEchoEpsilon = 1e-3f;
 
-    MoveComponent(const float x, const float y) noexcept
+    // moveMark: 유닛이 들고 잠금 없이 읽는 이동 표시 사본(Unit::MayHaveMoved). 이동 표시를 바꾸는 곳마다 맞춘다.
+    MoveComponent(const float x, const float y, std::atomic<bool>& moveMark) noexcept
         : _x(x)
         , _y(y)
         , _requestedX(x)
         , _requestedY(y)
         , _accepted{x, y}
+        , _moveMark(moveMark)
     {
     }
 
@@ -129,6 +131,7 @@ public:
     {
         const bool moved = TakeMoved();
         const bool farMoved = farTick && TakeMovedForFar();
+        SyncMoveMark();
         return MovedState{.position = GetPosition(), .moved = moved, .farMoved = farMoved};
     }
 
@@ -148,6 +151,7 @@ public:
         CancelRequest();
         _moved = true;
         _movedForFar = true;
+        SyncMoveMark();
     }
 
     // 고스트 상태 반영용: 같으면 이동 표시를 세우지 않는다.
@@ -172,12 +176,16 @@ private:
         _hasRequest = false;
         _moved = true;
         _movedForFar = true;
+        SyncMoveMark();
     }
 
     [[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_moved, false); }
 
     // Far 는 몇 틱에 한 번만 받아 따로 든다: 그 사이 멈춘 유닛의 마지막 위치도 다음 Far 틱에 한 번 나간다.
     [[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_movedForFar, false); }
+
+    // 이 칸 잠금 안에서만 바꾸므로 잠금을 쥔 쪽에게는 언제나 _moved || _movedForFar 와 같다.
+    void SyncMoveMark() noexcept { _moveMark.store(_moved || _movedForFar, std::memory_order_release); }
 
     float _x{};
     float _y{};
@@ -198,4 +206,5 @@ private:
     Clock::time_point _rejectLoggedAt{};
     Clock::time_point _correctedAt{};          // 기다리는 보정이 없으면 기본값
     Common::EMoveReject _correctionReason{};   // 기다림이 지나 다시 보낼 때의 이유
+    std::atomic<bool>& _moveMark;
 };

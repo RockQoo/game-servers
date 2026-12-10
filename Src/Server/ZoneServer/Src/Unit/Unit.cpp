@@ -14,7 +14,7 @@ Unit::Unit(const Common::UnitId unitId, const EType type, const Common::ZoneId z
     , _zoneId(zoneId)
 {
     // 모든 유닛이 자리를 가지므로 이동 칸만 여기서, 나머지는 파생이 채운다.
-    AddComponent<MoveComponent>(x, y);
+    AddComponent<MoveComponent>(x, y, _moveMark);
 }
 
 Common::Position Unit::GetPosition() const
