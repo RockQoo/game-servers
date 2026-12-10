@@ -46,7 +46,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
     정체성·바뀌는 상태·오래 사는 것·큰 것은 `class`, 상속하지 않으면 `sealed class`. `record`(class)는 힙 할당 + 값 비교가 다 필요할 때만(드물다).
     struct 를 `object`·인터페이스 타입으로 넘기면 박싱(힙 할당)이 생긴다 -- 제네릭 제약(`where T : struct, IFoo`)으로 받는다. 큰 `readonly struct`는 `in`으로 넘긴다(`readonly`가 아닌 struct 를 `in`으로 넘기면 방어적 복사).
     함정: `readonly`가 아닌 struct 를 `readonly` 필드에 두면 멤버를 부를 때마다 방어적 복사가 생긴다 -- struct 를 먼저 `readonly`로 바꾸고, 바꿀 수 없으면(값을 바꾸는 버퍼 등) 필드를 `readonly`로 두지 않는다.
-  - 검사: `Scripts/check-style.ps1`(C++ = VS 의 clang-tidy + `.clang-tidy`, C# = `dotnet format style` + `.editorconfig`, 결과 `.style/`, 로컬 전용). 평소 빌드에는 붙지 않고 지금은 보고만 한다(위반을 다 고치면 `-Strict` 로 실패시킨다, QA 에는 아직 없음).
+  - 검사: `Scripts/check-style.ps1`(C++ = VS 의 clang-tidy + `.clang-tidy`, C# = `dotnet format style` + `.editorconfig`, 결과 `.style/`, 로컬 전용). 평소 빌드에는 붙지 않는다. 기본 QA(`qa.json`)가 `-Strict` 로 돌려 위반이 하나라도 있거나 clang 이 파싱하지 못하는 파일이 있으면 실패한다(2026-12-10 위반 0 정리). 일부러 예외로 둔 곳은 `NOLINT(규칙)` + 이유 주석(예: `LogProxy` 의 nodiscard).
     도구가 못 보는 것: 값 매개변수 `const`, `make_unique` 같은 함수 결과의 `auto`, const 멤버 함수가 아닌 함수의 `[[nodiscard]]`, `noexcept` 안 할당 -- 이것들은 사람이 본다.
 - **`Docs/` 문장은 풀어 쓴 평서문이다**(2026-12-08 사용자 결정). 예: "World 서버가 1초 동안 패킷 61,161개를 받아서, 하나하나 Gateway로 다시 보냈다".
   - "누가 무엇을 했다"로 쓴다. "A·B·C" 나열이나 "→" 화살표로 문장을 대신하지 않는다(그림 안 이름표는 괜찮다).

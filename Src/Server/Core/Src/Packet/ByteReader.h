@@ -132,9 +132,9 @@ namespace Core
             (*this >> ... >> fields);
         }
 
-        std::size_t Size() const;
-        std::size_t ReadPos() const;
-        bool IsValid() const;
+        [[nodiscard]] std::size_t Size() const;
+        [[nodiscard]] std::size_t ReadPos() const;
+        [[nodiscard]] bool IsValid() const;
 
         // ByteWriter::WriteRaw 의 반대편. 복사 없이 받은 버퍼를 가리킨다.
         [[nodiscard]] std::span<const std::byte> ReadRaw(const std::size_t size)

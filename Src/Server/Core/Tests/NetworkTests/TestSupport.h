@@ -90,7 +90,7 @@ namespace TestSupport
 
         void SetReceiveTimeout(const std::chrono::milliseconds timeout) const
         {
-            const DWORD ms = static_cast<DWORD>(timeout.count());
+            const auto ms = static_cast<DWORD>(timeout.count());
             ::setsockopt(_socket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&ms), sizeof(ms));
         }
 

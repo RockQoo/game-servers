@@ -161,7 +161,7 @@ namespace
     {
         LatencyHistogram histogram;
         {
-            Core::ScopedTimer timer{histogram};
+            const Core::ScopedTimer timer{histogram};
             std::this_thread::sleep_for(5ms);
         }
         const auto snapshot = histogram.Snapshot();

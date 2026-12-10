@@ -29,8 +29,15 @@ public:
     // autoReviveDelay 없음 = 스스로 일어나지 않는다(몬스터는 AI 가 처음 자리로 데려가 일으킨다).
     // immortal: HP 가 바닥나면 쓰러지지 않고 다시 가득 찬다(테스트 몹). level: 몬스터는 0(그리지 않는다).
     // maxMp 0 = MP 를 쓰지 않는다(몬스터, max_mp 0 직업): 기술의 mp_cost 를 보지 않는다.
+    // regen 을 기본 인자 {} 로 두지 않고 위임한다: clang 은 둘레 클래스 안에서 기본 멤버 초기화가 있는 중첩 struct 를 기본 인자로 못 쓴다(CWG 1397).
     CombatComponent(const int32_t maxHp, const std::optional<std::chrono::milliseconds> autoReviveDelay,
-                    const bool immortal = false, const uint8_t level = 0, const int32_t maxMp = 0, const Regen regen = {}) noexcept
+                    const bool immortal = false, const uint8_t level = 0, const int32_t maxMp = 0) noexcept
+        : CombatComponent(maxHp, autoReviveDelay, immortal, level, maxMp, Regen{})
+    {
+    }
+
+    CombatComponent(const int32_t maxHp, const std::optional<std::chrono::milliseconds> autoReviveDelay,
+                    const bool immortal, const uint8_t level, const int32_t maxMp, const Regen regen) noexcept
         : _maxHp(maxHp)
         , _hp(maxHp)
         , _maxMp(std::max(maxMp, 0))

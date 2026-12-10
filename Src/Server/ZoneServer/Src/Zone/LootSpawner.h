@@ -22,7 +22,13 @@ public:
         uint32_t seed{std::random_device{}()};
     };
 
-    explicit LootSpawner(Zone& zone, const Config& config = {})
+    // 기본 인자 {} 대신 위임: clang 은 둘레 클래스 안에서 기본 멤버 초기화가 있는 중첩 struct 를 기본 인자로 못 쓴다(CWG 1397).
+    explicit LootSpawner(Zone& zone)
+        : LootSpawner(zone, Config{})
+    {
+    }
+
+    LootSpawner(Zone& zone, const Config& config)
         : _zone(zone)
         , _config(config)
         , _random(config.seed)

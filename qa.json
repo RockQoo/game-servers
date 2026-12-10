@@ -5,6 +5,11 @@
       "name": "build+test",
       "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/qa.ps1",
       "summary": "QA: [^\r\n]+"
+    },
+    {
+      "name": "check-style",
+      "cmd": "powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/check-style.ps1 -Strict",
+      "summary": "check-style: [^\r\n]+"
     }
   ]
 }

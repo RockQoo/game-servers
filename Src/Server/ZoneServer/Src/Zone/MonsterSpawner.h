@@ -22,7 +22,13 @@ public:
         std::chrono::milliseconds respawn{5000};
     };
 
-    explicit MonsterSpawner(Zone& zone, const Timing timing = {}) noexcept
+    // 기본 인자 {} 대신 위임: clang 은 둘레 클래스 안에서 기본 멤버 초기화가 있는 중첩 struct 를 기본 인자로 못 쓴다(CWG 1397).
+    explicit MonsterSpawner(Zone& zone) noexcept
+        : MonsterSpawner(zone, Timing{})
+    {
+    }
+
+    MonsterSpawner(Zone& zone, const Timing timing) noexcept
         : _zone(zone)
         , _timing(timing)
     {

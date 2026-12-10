@@ -52,7 +52,7 @@ namespace Core
                 std::abort();
             }
 
-            uint64_t nextMs = static_cast<uint64_t>(elapsed);
+            auto nextMs = static_cast<uint64_t>(elapsed);
             uint64_t nextSequence = 0;
 
             if (nextMs < observedMs)

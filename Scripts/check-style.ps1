@@ -107,7 +107,6 @@ if (-not $SkipCpp) {
 
     $pattern = '^(?<file>[A-Za-z]:[^:]+):(?<line>\d+):(?<col>\d+): (?<sev>warning|error): (?<msg>.*?) \[(?<rule>[^\]]+)\]\s*$'
     $parseErrors = New-Object System.Collections.Generic.List[string]
-    $knownClangGaps = New-Object 'System.Collections.Generic.HashSet[string]'
     $keys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($slot in $chunks.Keys) {
         foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $cppDir "out-$slot.txt"))) {
@@ -115,11 +114,8 @@ if (-not $SkipCpp) {
             if (-not $m.Success) { continue }
             $rel = Get-RelativePath $m.Groups['file'].Value
             if ($m.Groups['sev'].Value -eq 'error' -or $m.Groups['rule'].Value -like 'clang-diagnostic-*') {
-                $text = "${rel}:$($m.Groups['line'].Value): $($m.Groups['msg'].Value)"
-                # clang 만 거절하는 모양(MSVC 는 받는다): 바깥 클래스 안에서 기본 멤버 초기화가 있는 중첩 struct 를 기본 인자 {} 로 쓴다(CWG 1397).
-                # 그 기본 인자 하나만 빠지고 나머지는 분석되므로(검사 경고는 그대로 나온다) 실패로 보지 않고 따로 센다.
-                if ($m.Groups['msg'].Value -match '^default member initializer for .* needed within definition of enclosing class') { [void]$knownClangGaps.Add($text) }
-                else { $parseErrors.Add($text) }
+                # MSVC 만 받는 모양(예: 중첩 struct 를 기본 인자 {} 로, CWG 1397)도 여기서 실패로 센다.
+                $parseErrors.Add("${rel}:$($m.Groups['line'].Value): $($m.Groups['msg'].Value)")
                 continue
             }
             if (Test-GeneratedPath $rel) { continue }
@@ -133,10 +129,6 @@ if (-not $SkipCpp) {
         foreach ($line in ($err -split "`r?`n" | Where-Object { $_ -match 'error' -and $_ -notmatch 'Error while processing' })) { $parseErrors.Add($line.Trim()) }
     }
     $parseErrors = @($parseErrors | Sort-Object -Unique)
-    if ($knownClangGaps.Count -gt 0) {
-        Write-Output "알려진 clang 비호환 $($knownClangGaps.Count)곳(MSVC 만 받는 중첩 struct 기본 인자, 그 기본 인자만 분석에서 빠짐):"
-        $knownClangGaps | Sort-Object | ForEach-Object { Write-Output "  $_" }
-    }
     [System.IO.File]::WriteAllLines((Join-Path $outDir 'cpp-parse-errors.txt'), [string[]]$parseErrors, $utf8)
     if ($parseErrors.Count -gt 0) {
         $toolFailed = $true

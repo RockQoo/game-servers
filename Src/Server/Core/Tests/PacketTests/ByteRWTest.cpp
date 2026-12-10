@@ -689,7 +689,7 @@ namespace
             std::pmr::new_delete_resource()->deallocate(p, bytes, alignment);
         }
 
-        bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override
+        [[nodiscard]] bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override
         {
             return this == &other;
         }

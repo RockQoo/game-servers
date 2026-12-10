@@ -343,8 +343,8 @@ namespace
             const auto itemsBefore = player->Get<BagModel>().CountOf(itemType);
             const auto expiredBefore = _zone.Loots().GetExpiredTotal();
             {
-                std::jthread picker([&] { for (const auto loot : loots) { Pickup(*player, loot); } });
-                std::jthread expirer([&] { _zone.Loots().Tick(start + 30s); });
+                const std::jthread picker([&] { for (const auto loot : loots) { Pickup(*player, loot); } });
+                const std::jthread expirer([&] { _zone.Loots().Tick(start + 30s); });
             }
 
             const auto expired = _zone.Loots().GetExpiredTotal() - expiredBefore;

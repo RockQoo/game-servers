@@ -47,7 +47,8 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
     {
         ZoneUnitOfWork& self;
         ~FinishGuard() { self.RunOnFinished(); }
-    } finishGuard{*this};
+    };
+    const FinishGuard finishGuard{*this};
     try
     {
         if (std::uncaught_exceptions() > _uncaughtAtStart)

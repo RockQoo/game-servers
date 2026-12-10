@@ -129,10 +129,10 @@ namespace Core
             (*this << ... << fields);
         }
 
-        std::span<const std::byte> Data() const;
-        std::size_t Size() const;
-        std::size_t Capacity() const;
-        bool IsValid() const;
+        [[nodiscard]] std::span<const std::byte> Data() const;
+        [[nodiscard]] std::size_t Size() const;
+        [[nodiscard]] std::size_t Capacity() const;
+        [[nodiscard]] bool IsValid() const;
 
         // 실패 표시도 지우되 capacity 는 유지한다(재사용용).
         void Clear();
