@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시야 갱신의 잠금 줄이기: 격자를 읽는 쪽 최대 대기 4,702us → 619us</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
+          --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
+          --c1:#ddf4ff; --c2:#fbefff; --c3:#dafbe1; --c4:#fff1e5; --code:#f6f8fa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; --accent:#4493f8;
+            --good:#3fb950; --goodbg:#12261a; --bad:#f85149; --badbg:#2d1214; --warnbg:#2b2410;
+            --c1:#0c2d4a; --c2:#2a1638; --c3:#0f2e19; --c4:#33200e; --code:#161b22; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.65 system-ui, "Malgun Gothic", sans-serif; }
+  header { max-width:1000px; margin:0 auto; padding:28px 20px 0; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  main { max-width:1000px; margin:0 auto; padding:8px 20px 80px; }
+  h2 { font-size:19px; margin:30px 0 4px; }
+  h3 { font-size:16px; margin:16px 0 4px; }
+  .one { color:var(--muted); margin:0 0 10px; }
+  .more { display:inline-block; margin-top:6px; font-size:14px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:13px Consolas, "D2Coding", monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+  pre { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow-x:auto;
+        font:12.5px/1.5 Consolas, "D2Coding", monospace; margin:6px 0; }
+  .pair { display:grid; grid-template-columns:1fr; gap:10px; }
+  .pair > div { min-width:0; }
+  .pair > div > b { font-size:13px; }
+  .pair .before pre { border-color:var(--bad); } .pair .after pre { border-color:var(--good); }
+  .nums { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .num { border:1px solid var(--line); border-radius:8px; padding:6px 12px; min-width:150px; }
+  .num small { display:block; color:var(--muted); font-size:12px; }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  svg { width:100%; height:auto; display:block; margin:6px 0; }
+  svg text { fill:var(--fg); font-family:system-ui, "Malgun Gothic", sans-serif; }
+  svg .m { fill:var(--muted); }
+  svg .k3 { fill:var(--c3); stroke:var(--line); stroke-width:1.5; }
+  svg .k1 { fill:var(--c1); stroke:var(--line); stroke-width:1.5; }
+  svg .bad { fill:var(--badbg); stroke:var(--bad); stroke-width:1.5; }
+  svg .good { fill:var(--goodbg); stroke:var(--good); stroke-width:1.5; }
+  svg .tb { fill:var(--bad); } svg .tg { fill:var(--good); }
+  .note { color:var(--muted); font-size:13px; }
+  .goodt { color:var(--good); font-weight:600; }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="more" href="index.html#docs">← 기록 목록</a>
+  <h1>시야 갱신의 잠금 줄이기: 격자를 읽는 쪽 최대 대기 4,702us → 619us</h1>
+  <p class="lead">2026-12-11 · 비교 기준 <code>07b22ca</code> · 같은 날 고친 <a href="move-notify-per-cell.html">이동 알림을 칸마다 한 번</a>의 다음 단계</p>
+</header>
+
+<main>
+
+<!-- ① 이슈 -->
+<section id="issue">
+  <h2>① 이슈</h2>
+  <p class="one">존 틱 끝의 시야 갱신(<code>Zone::UpdateAoi</code>)은 시야 격자(<code>AoiGrid</code>)를 고치는 동안 격자 쓰기 잠금을 쥔다. 그런데 격자를 다 고친 뒤 출현·사라짐 알림을 받는 사람별로 모으는 일까지 같은 잠금 안에서 했다. 그동안 격자를 읽는 요청 처리 스레드 큐(BASIC)는 공격 알림의 받는 사람 찾기(<code>SessionsNear</code>)에서 기다렸다. 200명 무리 두 개가 서로 보였다 안 보였다 하는 틱에서는 읽는 쪽이 한 번에 4.7ms까지 기다렸다.</p>
+  <div class="nums">
+    <div class="num"><small>무리 200 × 200, 읽는 쪽 최대 대기(전)</small>4,702us</div>
+    <div class="num"><small>같은 조건(후)</small>619us</div>
+    <div class="num"><small>틱 시간</small>그대로(4,263 → 4,268us)</div>
+  </div>
+  <p class="note">조건: ⑥의 마이크로 측정 조건과 같다.</p>
+</section>
+
+<!-- ② 문제 지점 -->
+<section id="where">
+  <h2>② 문제 지점</h2>
+  <p class="one">격자 쓰기 잠금 하나 안에서 네 가지 일을 차례로 했다. 격자를 바꾸는 일은 앞의 두 가지뿐이다.</p>
+  <svg viewBox="0 0 960 150" role="img" aria-label="격자 쓰기 잠금 안에서 하던 일">
+    <text x="20" y="22" font-size="14" font-weight="700" class="tb">전: 격자 쓰기 잠금 하나</text>
+    <rect class="bad" x="20" y="34" width="920" height="70"/>
+    <rect class="k3" x="30" y="44" width="200" height="50"/><text x="40" y="64" font-size="13">1. 들어오고 나간 유닛,</text><text x="40" y="84" font-size="13">고스트 조각 반영</text>
+    <rect class="k3" x="240" y="44" width="200" height="50"/><text x="250" y="64" font-size="13">2. 움직인 유닛의</text><text x="250" y="84" font-size="13">칸 옮기기</text>
+    <rect class="bad" x="450" y="44" width="230" height="50"/><text x="460" y="64" font-size="13">3. 출현·사라짐을 받는 사람별</text><text x="460" y="84" font-size="13">통에 넣기(유닛 상태 읽기)</text>
+    <rect class="bad" x="690" y="44" width="240" height="50"/><text x="700" y="64" font-size="13">4. 이동 알림 받는 사람을</text><text x="700" y="84" font-size="13">칸마다 모으기</text>
+    <text x="20" y="130" font-size="13">3·4는 격자를 바꾸지 않는데도 쓰기 잠금 안이라, 그동안 다른 스레드는 격자를 읽지도 못했다.</text>
+  </svg>
+</section>
+
+<!-- ③ 원인 -->
+<section id="cause">
+  <h2>③ 원인</h2>
+  <ul>
+    <li>3번은 출현 알림 한 줄마다 대상 유닛의 상태(위치·HP·레벨)를 읽는다(<code>Unit::Describe</code>, 유닛의 이동 칸과 전투 칸 잠금을 한 번씩 잡는다). 무리 A 200명이 무리 B 200명을 새로 보게 되면 한 틱에 80,000줄이고, 받는 사람마다 해시 표를 찾고 목록을 늘린다.</li>
+    <li>격자를 쓰는 스레드는 존 틱 스레드 큐(TICK) 하나뿐이다. 그래서 3·4번은 쓰기 잠금이 필요 없고, 4번은 읽기 잠금이면 된다.</li>
+  </ul>
+</section>
+
+<!-- ④ 구조 전후 -->
+<section id="change">
+  <h2>④ 구조 전·후</h2>
+  <p class="one">쓰기 잠금 안에서는 격자를 바꾸며 생긴 출현·사라짐을 일어난 순서대로 적어 두기만 한다. 격자가 돌려준 목록을 그대로 옮겨 담으므로 새로 만드는 것은 기록 한 칸뿐이다. 받는 사람별 통에 넣는 일은 잠금을 놓은 뒤에 하고, 이동 알림 받는 사람은 읽기 잠금으로 모은다.</p>
+  <svg viewBox="0 0 960 170" role="img" aria-label="두 번의 쓰기 잠금과 한 번의 읽기 잠금">
+    <text x="20" y="22" font-size="14" font-weight="700" class="tg">후: 쓰기 잠금 두 번 + 읽기 잠금 한 번</text>
+    <rect class="good" x="20" y="34" width="170" height="70"/><text x="30" y="56" font-size="13" font-weight="700">쓰기 잠금 1</text><text x="30" y="76" font-size="12.5">들어오고 나간 유닛</text><text x="30" y="94" font-size="12.5">(기록만)</text>
+    <rect class="k1" x="200" y="34" width="140" height="70"/><text x="210" y="56" font-size="13" font-weight="700">잠금 없음</text><text x="210" y="76" font-size="12.5">기록을 통에</text>
+    <rect class="good" x="350" y="34" width="190" height="70"/><text x="360" y="56" font-size="13" font-weight="700">쓰기 잠금 2</text><text x="360" y="76" font-size="12.5">고스트 조각, 칸 옮기기</text><text x="360" y="94" font-size="12.5">(기록만)</text>
+    <rect class="k1" x="550" y="34" width="140" height="70"/><text x="560" y="56" font-size="13" font-weight="700">잠금 없음</text><text x="560" y="76" font-size="12.5">기록을 통에</text>
+    <rect class="k3" x="700" y="34" width="240" height="70"/><text x="710" y="56" font-size="13" font-weight="700">읽기 잠금</text><text x="710" y="76" font-size="12.5">이동 알림 받는 사람을</text><text x="710" y="94" font-size="12.5">칸마다 모으기</text>
+    <text x="20" y="132" font-size="13">쓰기 잠금을 둘로 나눈 이유: 새로 들어온 사람이 받는 고스트 출현 알림은 고스트 조각을 반영하기 전 값이어야 전과 바이트가 같다.</text>
+    <text x="20" y="156" font-size="13">두 쓰기 잠금 사이에 격자를 읽는 스레드는 입·퇴장만 반영된 격자를 본다(위치는 지난 틱 값). 고스트 표와 격자는 그때도 서로 맞다.</text>
+  </svg>
+</section>
+
+<!-- ⑤ 핵심 코드 전후 -->
+<section id="code">
+  <h2>⑤ 핵심 코드 전·후</h2>
+  <div class="pair">
+    <div class="before"><b>전 — <code>Zone.cpp</code> UpdateAoi (07b22ca)</b>
+<pre>auto aoi = _aoi.WLock();
+...
+const auto cellChange = aoi-&gt;Move(unit.GetUnitId(), position.x, position.y);
+for (const auto&amp; other : cellChange-&gt;gained)
+{
+    addAppear(*other, unit);      // 받는 사람별 통에 넣기 + Describe(), 쓰기 잠금 안
+    addAppear(unit, *other);
+}</pre></div>
+    <div class="after"><b>후 — <code>Zone.cpp</code> UpdateAoi</b>
+<pre>{
+    auto aoi = _aoi.WLock();
+    ...
+    auto cellChange = aoi-&gt;Move(unit.GetUnitId(), position.x, position.y);
+    records.emplace_back(CellRecord{&amp;unit, std::move(*cellChange)});   // 격자가 준 목록을 옮겨 담기만
+}
+flushRecords();                     // 잠금 밖: 기록 순서대로 addAppear / addDisappear
+{
+    const auto aoi = _aoi.RLock();  // 이동 알림 받는 사람을 칸마다 모으기
+    ...
+}</pre></div>
+  </div>
+</section>
+
+<!-- ⑥ 성능 전후 -->
+<section id="perf">
+  <h2>⑥ 성능 전·후</h2>
+  <h3>마이크로 측정: 틱 시간과, 그 틱 동안 격자를 읽는 다른 스레드의 최대 대기</h3>
+  <table>
+    <tr><th>장면</th><th>틱 전 (us)</th><th>틱 후 (us)</th><th>읽는 쪽 최대 대기 전 (us)</th><th>후 (us)</th><th>변화</th></tr>
+    <tr><td>무리 20 × 20이 서로 보였다 안 보였다</td><td>95</td><td>91</td><td>102</td><td>25</td><td class="goodt">76% 줄었다</td></tr>
+    <tr><td>무리 80 × 80</td><td>909</td><td>894</td><td>963</td><td>138</td><td class="goodt">86% 줄었다</td></tr>
+    <tr><td>무리 200 × 200</td><td>4,263</td><td>4,268</td><td>4,702</td><td>619</td><td class="goodt">87% 줄었다</td></tr>
+    <tr><td>한 사람이 1,000명 선 칸에 들어갔다 나갔다</td><td>487</td><td>484</td><td>341</td><td>59</td><td class="goodt">83% 줄었다</td></tr>
+    <tr><td>한 칸 400명이 모두 움직임(칸 이동 없음)</td><td>52.9</td><td>55.4</td><td>36</td><td>21</td><td>틱 5% 늘었다</td></tr>
+    <tr><td>서 있는 3,000명 + 움직이는 1명, 고스트 켬</td><td>402</td><td>409</td><td>397</td><td>231</td><td class="goodt">42% 줄었다</td></tr>
+  </table>
+  <p class="note">조건: Release x64, PC 한 대(논리 코어 16), ZoneTests 안의 측정 테스트(저장소에 남기지 않음), 존 한 변 400, 유닛 틱은 한 스레드, 팬아웃은 테스트 훅으로 받아 버린다. 틱 시간은 읽는 스레드 없이 20틱 평균, 최대 대기는 같은 장면을 20틱 더 돌리며 다른 스레드 하나가 외딴 유닛에 <code>SessionsNear</code>를 쉬지 않고 불러 한 번에 걸린 시간의 최댓값이다(외딴 유닛이라 목록 복사가 거의 없어 잠금 대기만 남는다). 장면마다 7번 재서 중앙값을 냈고, 전·후 실행 파일을 번갈아 3번 돌려 그 중앙값을 표에 적었다. 무리 장면은 A 무리가 틱마다 칸 0과 칸 1을 오가 칸 3의 B 무리와 보였다 안 보였다 한다.</p>
+  <p>틱 시간은 그대로다. 같은 일을 잠금 밖으로 옮겼을 뿐 줄이지 않았기 때문이다. 한 칸 400명 장면에서 틱이 2.5us(5%) 늘어난 것은 잠금을 두 번 더 잡고 기록을 한 번 더 훑는 몫이다. 이 장면은 칸 이동이 없어 기록이 거의 없고, 원래 읽는 쪽 대기도 짧았다.</p>
+
+  <h3>서버 부하: 봇 300명이 한곳에 모여 움직일 때(모이는 존)</h3>
+  <table>
+    <tr><th>회차</th><th>틱 중앙값(ms)</th><th>틱 P99 중앙값(ms)</th><th>BASIC 대기 P99 중앙값(us)</th><th>BASIC 대기 최대(us)</th><th>채팅 P99(ms)</th></tr>
+    <tr><td>전 1</td><td>0.27</td><td>0.42</td><td>24</td><td>202</td><td>11.6</td></tr>
+    <tr><td>후 1</td><td>0.21</td><td>0.36</td><td>23</td><td>1,794</td><td>11.7</td></tr>
+    <tr><td>전 2</td><td>0.18</td><td>0.30</td><td>21</td><td>2,196</td><td>11.6</td></tr>
+    <tr><td>후 2</td><td>0.17</td><td>0.29</td><td>22</td><td>1,136</td><td>11.6</td></tr>
+  </table>
+  <p class="note">조건: 2026-12-11 01:45~01:50, <code>Scripts/perf.ps1 -Mode gather -Bots 300 -Duration 60</code>(준비 뒤 60초, <code>intervals.perf_ms</code> 1000, 할당 계수기 켬), Release x64, 존 6개 · Zone 프로세스 3개 · World · Gateway, 모이는 곳은 존 1(600, 600). 전 = <code>07b22ca</code> worktree 빌드, 후 = 같은 커밋 + 이 수정. 전 → 후 → 전 → 후 순서로 실행마다 서버를 새로 띄웠다.</p>
+  <p>이 부하에서는 차이가 잡음 안이다. 모인 봇이 한 존 안에서 걷기만 해 칸을 넘는 일이 적고, 틱이 0.2ms 안팎이라 잠금을 오래 쥘 일이 없다. 대기 최대값은 전·후 모두 회차마다 0.2~2.2ms로 흔들렸다(아래 접어 두기).</p>
+</section>
+
+<!-- ⑦ 접어 두기 -->
+<section id="more">
+  <h2>⑦ 접어 두기</h2>
+
+  <details>
+    <summary>같은 결과 확인(받는 사람마다 받은 바이트)</summary>
+    <p>존 한 변 400(x 100~500)에 플레이어 400명(60%는 가운데 80x80에 몰리고 나머지는 고르게)과 한 번도 움직이지 않는 60명, 옆 존 고스트 30개를 두고 41틱을 돌렸다. 틱마다 대부분 최대 4씩 움직여 칸을 넘고, 5틱마다 5명이 나가고 5명이 들어오고, 7틱마다 6명을 존 이동 중으로 표시했다. 받는 사람마다 받은 패킷을 (패킷 id, 길이, 바이트) 순서대로 이어 해시했고, 옆 존으로 올린 고스트 조각도 바이트로 해시했다.</p>
+    <table>
+      <tr><th></th><th>전</th><th>후</th></tr>
+      <tr><td>받는 사람</td><td>500</td><td>500</td></tr>
+      <tr><td>받은 바이트 합</td><td>28,395,280</td><td>28,395,280</td></tr>
+      <tr><td>받는 사람별 해시(500줄 파일)</td><td colspan="2">같음(파일 비교 차이 0)</td></tr>
+      <tr><td>고스트 조각 유닛 수 · 해시</td><td colspan="2">3,890 · 같음</td></tr>
+    </table>
+    <p class="note">처음에는 쓰기 잠금을 하나로 두고 기록을 마지막에 한 번 넣었다. 그러자 받는 사람 하나(이 틱에 막 들어온 사람)가 받은 고스트 출현 7줄의 위치가 달랐다. 전에는 고스트 조각을 반영하기 전 값을 보냈는데, 한 번에 넣으면 반영한 뒤 값을 보냈다. 같은 틱의 이동 알림이 새 위치를 주므로 결과는 같지만, 바이트까지 같게 하려고 쓰기 잠금을 들어오고 나간 유닛 몫과 나머지 둘로 나눴다. 한 틱에 같은 존의 고스트 조각이 두 번 오면(드물다) 먼저 온 조각으로 들어온 고스트의 출현 알림이 나중 조각 값을 보낼 수 있다. 이 경우는 위 시나리오에 없다.</p>
+  </details>
+
+  <details>
+    <summary>부하 측정 중 BROADCAST 레인 대기가 튄 초</summary>
+    <p>후 1·후 2 회차에서 측정 구간 60초 중 1초씩, 알림 보내기 스레드 큐(BROADCAST)의 대기 최대가 8,752us, 9,471us로 튀었다. 그 초의 큐 길이 최대(<code>PendingMax</code>)는 0이었다. 쌓인 메시지가 없었는데 오래 기다렸다는 뜻이라, 일이 밀린 것이 아니라 스레드가 늦게 깨어났다고 본다. 같은 초에 다른 스레드 큐도 함께 늦었다(BASIC 최대 1.1~1.8ms, TICK 최대 0.8~2.0ms, 틱 박자 지연 P99 1.8~4.5ms). 프로세스 CPU는 1.6~4.7%로 낮았다. 전 회차에서는 이번에 나오지 않았지만, 같은 날 앞선 측정(이동 알림을 칸마다 한 번)에서는 전 쪽에서도 26.7ms까지 튀었다. 이 수정과는 관계없이 PC 쪽 스케줄링으로 프로세스 전체가 잠깐 멈춘 것으로 보인다(원인은 확인하지 않았다).</p>
+  </details>
+
+  <details>
+    <summary>대가와 남은 것</summary>
+    <ul>
+      <li>격자 잠금을 세 번 잡는다(쓰기 둘, 읽기 하나). 칸 이동이 없는 장면에서는 틱이 몇 us 늘어난다.</li>
+      <li>출현 알림을 받는 사람마다 대상 상태를 다시 읽는 일(<code>Describe</code>)은 아직 그대로다. 잠금 밖으로 옮겼을 뿐 횟수는 같다.</li>
+    </ul>
+  </details>
+</section>
+
+</main>
+</body>
+</html>

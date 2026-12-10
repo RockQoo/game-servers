@@ -319,47 +319,124 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     std::vector<MoveGroup> moveGroups;
     std::vector<MovedReceiver> movedReceivers;
 
+    // 격자를 바꾸며 생긴 출현·사라짐은 일어난 순서대로 기록만 하고, 받는 사람별 통에는 쓰기 잠금을 놓은 뒤 넣는다
+    // (통 할당과 Describe 의 유닛 칸 잠금을 격자 쓰기 잠금 밖으로). 격자가 돌려준 목록을 그대로 옮겨 담아 유닛이 살아 있게 한다.
+    struct LeaveRecord
+    {
+        Common::UnitId unitId;
+        std::vector<Unit::SPtr> observers;
+    };
+    struct EnterRecord
+    {
+        Unit::SPtr unit;
+        std::vector<Unit::SPtr> others;
+    };
+    struct SwapRecord   // 고스트 자리에 진짜를 끼움(목록에 자기 포함)
+    {
+        Unit::SPtr unit;
+        std::vector<Unit::SPtr> visible;
+    };
+    struct CellRecord   // 전제: unit 은 컨테이너(지연 파괴) 또는 이 틱에 더 지우지 않는 고스트 표가 붙든다
+    {
+        const Unit* unit{};
+        AoiGrid::MoveResult change;
+    };
+    std::vector<std::variant<LeaveRecord, EnterRecord, SwapRecord, CellRecord>> records;
+
+    const auto flushRecords = [&]
+    {
+        for (const auto& record : records)
+        {
+            if (const auto* leave = std::get_if<LeaveRecord>(&record))
+            {
+                for (const auto& observer : leave->observers)
+                {
+                    addDisappear(*observer, leave->unitId);
+                }
+            }
+            else if (const auto* enter = std::get_if<EnterRecord>(&record))
+            {
+                for (const auto& other : enter->others)
+                {
+                    addAppear(*other, *enter->unit);
+                    addAppear(*enter->unit, *other);
+                }
+            }
+            else if (const auto* swap = std::get_if<SwapRecord>(&record))
+            {
+                for (const auto& other : swap->visible)
+                {
+                    if (other->GetUnitId() != swap->unit->GetUnitId())
+                    {
+                        addAppear(*swap->unit, *other);
+                        addAppear(*other, *swap->unit);
+                    }
+                }
+            }
+            else if (const auto* cell = std::get_if<CellRecord>(&record))
+            {
+                const auto& unit = *cell->unit;
+                for (const auto& other : cell->change.lost)
+                {
+                    addDisappear(*other, unit.GetUnitId());
+                    addDisappear(unit, other->GetUnitId());
+                }
+                for (const auto& other : cell->change.gained)
+                {
+                    addAppear(*other, unit);
+                    addAppear(unit, *other);
+                }
+                // Far 에서 Near 로: Far 동안 피격 통지를 안 받아 HP 등이 묵었으므로 출현 통지로 다시 준다.
+                for (const auto& other : cell->change.promoted)
+                {
+                    addAppear(*other, unit);
+                    addAppear(unit, *other);
+                }
+            }
+        }
+        records.clear();
+    };
+
+    const auto leaveGrid = [&](auto& grid, const Common::UnitId unitId)
+    {
+        if (auto observers = grid->Leave(unitId); !observers.empty())
+        {
+            records.emplace_back(LeaveRecord{unitId, std::move(observers)});
+        }
+    };
+    const auto enterGrid = [&](auto& grid, const Unit::SPtr& unit, const Common::Position position)
+    {
+        if (auto others = grid->Enter(unit, position.x, position.y); !others.empty())
+        {
+            records.emplace_back(EnterRecord{unit, std::move(others)});
+        }
+    };
+    // 격자와 고스트 표에서 같이 뺀다(표에서만 지우면 격자에만 남는 유령이 생긴다). shouldErase 는 남길 것의 표시를 바꿔도 된다.
+    const auto eraseGhostsIf = [&](auto& grid, auto&& shouldErase)
+    {
+        for (auto it = _ghosts.begin(); it != _ghosts.end();)
+        {
+            if (!shouldErase(it->first, it->second))
+            {
+                ++it;
+                continue;
+            }
+            leaveGrid(grid, it->first);
+            it = _ghosts.erase(it);
+        }
+    };
+
     // 격자 잠금을 놓은 뒤(받는 사람을 다시 읽는다), 출현 통지 뒤에 보낸다.
     std::vector<Common::GhostEvent> ghostEvents;
 
     {
-        // 격자 쓰기 잠금을 변수로 쥔다(두 객체): 격자 변경과 고스트 표·받는 사람별 통을 한 묶음으로 맞춰, 격자를 읽는 레인이
+        // 격자 쓰기 잠금을 변수로 쥔다(두 객체): 격자 변경과 고스트 표를 한 묶음으로 맞춰, 격자를 읽는 레인이
         // 반쯤 고친 격자를 보지 않게. 안에서 유닛 이동 칸을 잡는 것은 정한 순서(격자 -> 유닛 이동 모델)다. 통지는 놓은 뒤 보낸다.
         assert(!_unitsTicking.load() && "병렬 유닛 틱 중 격자 쓰기(AoiGrid 맨 위 전제)");
         auto aoi = _aoi.WLock();
 
-        const auto leaveGrid = [&](const Common::UnitId unitId)
-        {
-            for (const auto& observer : aoi->Leave(unitId))
-            {
-                addDisappear(*observer, unitId);
-            }
-        };
-        const auto enterGrid = [&](const Unit::SPtr& unit, const Common::Position position)
-        {
-            for (const auto& other : aoi->Enter(unit, position.x, position.y))
-            {
-                addAppear(*other, *unit);
-                addAppear(*unit, *other);
-            }
-        };
-        // 격자와 고스트 표에서 같이 뺀다(표에서만 지우면 격자에만 남는 유령이 생긴다). shouldErase 는 남길 것의 표시를 바꿔도 된다.
-        const auto eraseGhostsIf = [&](auto&& shouldErase)
-        {
-            for (auto it = _ghosts.begin(); it != _ghosts.end();)
-            {
-                if (!shouldErase(it->first, it->second))
-                {
-                    ++it;
-                    continue;
-                }
-                leaveGrid(it->first);
-                it = _ghosts.erase(it);
-            }
-        };
-
         // 이번 틱에 남기기 시작한 것이 깎이지 않게 맨 앞에서 센다.
-        eraseGhostsIf([](const Common::UnitId /*unitId*/, GhostEntry& entry) { return entry.lingerTicks != 0 && --entry.lingerTicks == 0; });
+        eraseGhostsIf(aoi, [](const Common::UnitId /*unitId*/, GhostEntry& entry) { return entry.lingerTicks != 0 && --entry.lingerTicks == 0; });
 
         for (const auto& unit : changes.removed)
         {
@@ -372,7 +449,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 _ghosts[unit->GetUnitId()] = GhostEntry{std::move(ghost), Common::ZoneId{}, kGhostLingerTicks, false};
                 continue;
             }
-            leaveGrid(unit->GetUnitId());
+            leaveGrid(aoi, unit->GetUnitId());
         }
 
         for (const auto& unit : changes.entered)
@@ -383,18 +460,19 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             {
                 _ghosts.erase(ghost);
                 aoi->Replace(unit);
-                for (const auto& other : aoi->Visible(unit->GetUnitId()))
-                {
-                    if (other->GetUnitId() != unit->GetUnitId())
-                    {
-                        addAppear(*unit, *other);
-                        addAppear(*other, *unit);
-                    }
-                }
+                records.emplace_back(SwapRecord{unit, aoi->Visible(unit->GetUnitId())});
                 continue;
             }
-            enterGrid(unit, unit->GetPosition());
+            enterGrid(aoi, unit, unit->GetPosition());
         }
+    }
+
+    // 조각을 반영하기 전에 넣는다: 들어온 사람이 받는 고스트 출현은 지난 조각 값이다(그 뒤 같은 틱 이동 통지가 새 위치를 준다).
+    flushRecords();
+
+    {
+        // 위와 같은 이유로 변수로 쥔다. 두 단계 사이에 읽는 레인은 입·퇴장만 반영된 격자를 본다(위치는 지난 틱 값).
+        auto aoi = _aoi.WLock();
 
         // 상태가 먼저고 통지는 그 뒤다(같은 조각의 통지가 방금 들어온 고스트를 가리킬 수 있다).
         for (const auto& sync : std::exchange(_pendingGhostSyncs, {}))
@@ -435,7 +513,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 }
 
                 auto ghost = std::make_shared<GhostUnit>(state.unit);
-                enterGrid(ghost, state.unit.position);
+                enterGrid(aoi, ghost, state.unit.position);
                 _ghosts.emplace(unitId, GhostEntry{std::move(ghost), sync.zoneId, 0, state.handingOff});
             }
 
@@ -447,7 +525,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             }
 
             // 이번 틱 조각에 없는 것은 띠를 떠났다. 존 이동 중이던 것만 잠깐 남긴다.
-            eraseGhostsIf([&](const Common::UnitId unitId, GhostEntry& entry) {
+            eraseGhostsIf(aoi, [&](const Common::UnitId unitId, GhostEntry& entry) {
                 if (entry.source != sync.zoneId || entry.lingerTicks != 0 || seen.unitIds.contains(unitId))
                 {
                     return false;
@@ -471,7 +549,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 continue;
             }
             const auto source = seenIt->first;
-            eraseGhostsIf([source](const Common::UnitId /*unitId*/, const GhostEntry& entry) {
+            eraseGhostsIf(aoi, [source](const Common::UnitId /*unitId*/, const GhostEntry& entry) {
                 return entry.source == source && entry.lingerTicks == 0;
             });
             seenIt = _ghostSeen.erase(seenIt);
@@ -482,28 +560,17 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         {
             const auto [position, moved, farMoved] = unit.Get<MoveComponent>().WLock()->TakeMovedState(farTick);
 
-            const auto cellChange = aoi->Move(unit.GetUnitId(), position.x, position.y);
+            auto cellChange = aoi->Move(unit.GetUnitId(), position.x, position.y);
+            const auto newCell = cellChange ? std::optional{cellChange->to} : std::nullopt;
             if (cellChange)
             {
                 if (unit.IsPlayer())
                 {
                     cellChanges.insert_or_assign(unit.GetUnitId(), CellChange{cellChange->from, movers.size()});
                 }
-                for (const auto& other : cellChange->lost)
+                if (!cellChange->lost.empty() || !cellChange->gained.empty() || !cellChange->promoted.empty())
                 {
-                    addDisappear(*other, unit.GetUnitId());
-                    addDisappear(unit, other->GetUnitId());
-                }
-                for (const auto& other : cellChange->gained)
-                {
-                    addAppear(*other, unit);
-                    addAppear(unit, *other);
-                }
-                // Far 에서 Near 로: Far 동안 피격 통지를 안 받아 HP 등이 묵었으므로 출현 통지로 다시 준다.
-                for (const auto& other : cellChange->promoted)
-                {
-                    addAppear(*other, unit);
-                    addAppear(unit, *other);
+                    records.emplace_back(CellRecord{&unit, std::move(*cellChange)});
                 }
             }
 
@@ -517,7 +584,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     ++moveCounts.units;
                     moveCounts.players += unit.IsPlayer() ? 1 : 0;
                 }
-                const auto cell = cellChange ? std::optional{cellChange->to} : aoi->FindCell(unit.GetUnitId());
+                const auto cell = newCell ? newCell : aoi->FindCell(unit.GetUnitId());
                 if (cell)
                 {
                     movers.push_back(Mover{Common::UnitMove{unit.GetUnitId(), position}, *cell, moved, farMoved, counted, unit.IsPlayer()});
@@ -530,6 +597,14 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         {
             updatePosition(*entry.unit);
         }
+    }
+
+    flushRecords();
+
+    {
+        // 읽기 잠금을 변수로 쥔다: 칸마다 받는 사람과 칸 번호·시야 칸을 여러 번 읽는다. 격자를 쓰는 것은 이 스레드뿐이라
+        // 위 쓰기 잠금을 놓은 사이에 바뀌지 않고, 그동안 다른 레인의 읽기는 막지 않는다.
+        const auto aoi = _aoi.RLock();
 
         // 받는 사람을 칸마다 모은다(칸을 옮긴 사람은 따로).
         std::vector<int32_t> groupOfCell(aoi->CellCount(), -1);
