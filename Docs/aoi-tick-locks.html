@@ -55,7 +55,7 @@
 <header>
   <a class="more" href="index.html#docs">← 기록 목록</a>
   <h1>시야 갱신의 잠금과 훑기 줄이기: 격자를 읽는 쪽 최대 대기 4,702us → 619us</h1>
-  <p class="lead">2026-12-11 · 비교 기준 <code>07b22ca</code> · 같은 날 고친 <a href="move-notify-per-cell.html">이동 알림을 칸마다 한 번</a>의 다음 단계</p>
+  <p class="lead">비교 기준 <code>07b22ca</code> · 앞 단계는 <a href="move-notify-per-cell.html">이동 알림을 칸마다 한 번</a> · 전체 효과는 <a href="perf-stage2-summary.html">존 틱 성능 개선 일곱 가지</a></p>
 </header>
 
 <main>
@@ -63,27 +63,40 @@
 <!-- ① 이슈 -->
 <section id="issue">
   <h2>① 이슈</h2>
-  <p class="one">존 틱 끝의 시야 갱신(<code>Zone::UpdateAoi</code>)은 시야 격자(<code>AoiGrid</code>)를 고치는 동안 격자 쓰기 잠금을 쥔다. 그런데 격자를 다 고친 뒤 출현·사라짐 알림을 받는 사람별로 모으는 일까지 같은 잠금 안에서 했다. 그동안 격자를 읽는 요청 처리 스레드 큐(BASIC)는 공격 알림의 받는 사람 찾기(<code>SessionsNear</code>)에서 기다렸다. 200명 무리 두 개가 서로 보였다 안 보였다 하는 틱에서는 읽는 쪽이 한 번에 4.7ms까지 기다렸다.</p>
+  <ul>
+    <li>존 틱 끝의 시야 갱신(<code>Zone::UpdateAoi</code>)은 시야 격자(<code>AoiGrid</code>)를 고치는 동안 격자 쓰기 잠금을 쥔다.</li>
+    <li>격자를 다 고친 뒤 알림을 모으는 일까지 같은 잠금 안에서 해서, 격자를 읽는 다른 스레드가 오래 기다렸다.</li>
+    <li>같은 시야 갱신 안에는 사람 수나 유닛 수만큼 되풀이하는 일이 세 가지 더 있었다.</li>
+    <li>이 문서는 이 네 가지를 함께 고친 기록이다.</li>
+  </ul>
   <div class="nums">
-    <div class="num"><small>무리 200 × 200, 읽는 쪽 최대 대기(전)</small>4,702us</div>
-    <div class="num"><small>같은 조건(후)</small>619us</div>
-    <div class="num"><small>틱 시간</small>그대로(4,263 → 4,268us)</div>
+    <div class="num"><small>잠금 밖에서 모으기: 격자 읽는 쪽 최대 대기</small>4,702 → 619us</div>
+    <div class="num"><small>상태 한 번만 읽기: 무리 200 × 200 틱</small>4,152 → 3,546us</div>
+    <div class="num"><small>서 있는 유닛 건너뛰기: 3,000명 틱</small>338 → 248us</div>
+    <div class="num"><small>고스트 조각 띠 안만: 조각 하나</small>29.7 → 15.5us</div>
   </div>
-  <p class="note">조건: ⑥의 마이크로 측정 조건과 같다.</p>
 </section>
 
 <!-- ② 문제 지점 -->
 <section id="where">
   <h2>② 문제 지점</h2>
-  <p class="one">격자 쓰기 잠금 하나 안에서 네 가지 일을 차례로 했다. 격자를 바꾸는 일은 앞의 두 가지뿐이다.</p>
-  <svg viewBox="0 0 960 150" role="img" aria-label="격자 쓰기 잠금 안에서 하던 일">
-    <text x="20" y="22" font-size="14" font-weight="700" class="tb">전: 격자 쓰기 잠금 하나</text>
+  <svg viewBox="0 0 960 120" role="img" aria-label="격자 쓰기 잠금 안에서 하던 일">
+    <text x="20" y="22" font-size="14" font-weight="700" class="tb">전: 격자 쓰기 잠금 하나 안에서 네 가지를 차례로</text>
     <rect class="bad" x="20" y="34" width="920" height="70"/>
     <rect class="k3" x="30" y="44" width="200" height="50"/><text x="40" y="64" font-size="13">1. 들어오고 나간 유닛,</text><text x="40" y="84" font-size="13">고스트 조각 반영</text>
     <rect class="k3" x="240" y="44" width="200" height="50"/><text x="250" y="64" font-size="13">2. 움직인 유닛의</text><text x="250" y="84" font-size="13">칸 옮기기</text>
     <rect class="bad" x="450" y="44" width="230" height="50"/><text x="460" y="64" font-size="13">3. 출현·사라짐을 받는 사람별</text><text x="460" y="84" font-size="13">통에 넣기(유닛 상태 읽기)</text>
     <rect class="bad" x="690" y="44" width="240" height="50"/><text x="700" y="64" font-size="13">4. 이동 알림 받는 사람을</text><text x="700" y="84" font-size="13">칸마다 모으기</text>
-    <text x="20" y="130" font-size="13">3·4는 격자를 바꾸지 않는데도 쓰기 잠금 안이라, 그동안 다른 스레드는 격자를 읽지도 못했다.</text>
+  </svg>
+  <ul>
+    <li>격자를 바꾸는 일은 1·2번뿐인데, 3·4번까지 쓰기 잠금 안에서 했다.</li>
+    <li>그동안 공격 알림을 보내려고 격자를 읽는 요청 처리 스레드 큐(BASIC)는 받는 사람 찾기(<code>SessionsNear</code>)에서 기다렸다.</li>
+  </ul>
+  <svg viewBox="0 0 960 110" role="img" aria-label="틱마다 수만큼 되풀이하던 세 가지">
+    <text x="20" y="22" font-size="14" font-weight="700" class="tb">같은 시야 갱신 안에서 수만큼 되풀이하던 세 가지</text>
+    <rect class="bad" x="20" y="36" width="296" height="60"/><text x="32" y="60" font-size="13">들어온 유닛 하나의 상태를</text><text x="32" y="82" font-size="13">보는 사람 수만큼 다시 읽기</text>
+    <rect class="bad" x="332" y="36" width="296" height="60"/><text x="344" y="60" font-size="13">서 있는 유닛(룻·쉬는 몬스터)도</text><text x="344" y="82" font-size="13">틱마다 이동 칸 잠그기</text>
+    <rect class="bad" x="644" y="36" width="296" height="60"/><text x="656" y="60" font-size="13">고스트 조각: 존의 유닛 상태를</text><text x="656" y="82" font-size="13">다 읽은 뒤 띠 밖이면 버리기</text>
   </svg>
 </section>
 
@@ -91,30 +104,115 @@
 <section id="cause">
   <h2>③ 원인</h2>
   <ul>
-    <li>3번은 출현 알림 한 줄마다 대상 유닛의 상태(위치·HP·레벨)를 읽는다(<code>Unit::Describe</code>, 유닛의 이동 칸과 전투 칸 잠금을 한 번씩 잡는다). 무리 A 200명이 무리 B 200명을 새로 보게 되면 한 틱에 80,000줄이고, 받는 사람마다 해시 표를 찾고 목록을 늘린다.</li>
-    <li>격자를 쓰는 스레드는 존 틱 스레드 큐(TICK) 하나뿐이다. 그래서 3·4번은 쓰기 잠금이 필요 없고, 4번은 읽기 잠금이면 된다.</li>
+    <li>출현 알림 한 줄마다 대상 유닛의 상태(<code>Unit::Describe</code>)를 읽고, 그때마다 이동 칸과 전투 칸 잠금을 한 번씩 잡는다. 무리 200명이 다른 무리 200명을 새로 보면 한 틱에 80,000줄이다.</li>
+    <li>격자를 쓰는 스레드는 존 틱 스레드 큐(TICK) 하나뿐이다. 그래서 알림 모으기에는 쓰기 잠금이 필요 없다.</li>
+    <li>들어온 유닛의 출현 정보는 누가 보든 같은데, 보는 사람마다 새로 만들었다.</li>
+    <li>이동 표시가 없는 유닛은 위치가 지난 틱 그대로인데도, 잠그고 격자에서 자리를 찾았다.</li>
+    <li>고스트 조각에 실을 것은 존 경계 띠(폭 50) 안의 유닛뿐인데, 상태를 다 읽은 뒤에야 띠 안인지 봤다.</li>
   </ul>
 </section>
 
 <!-- ④ 구조 전후 -->
 <section id="change">
   <h2>④ 구조 전·후</h2>
-  <p class="one">쓰기 잠금 안에서는 격자를 바꾸며 생긴 출현·사라짐을 일어난 순서대로 적어 두기만 한다. 격자가 돌려준 목록을 그대로 옮겨 담으므로 새로 만드는 것은 기록 한 칸뿐이다. 받는 사람별 통에 넣는 일은 잠금을 놓은 뒤에 하고, 이동 알림 받는 사람은 읽기 잠금으로 모은다.</p>
-  <svg viewBox="0 0 960 170" role="img" aria-label="두 번의 쓰기 잠금과 한 번의 읽기 잠금">
+
+  <h3>1. 쓰기 잠금 안에서는 기록만 한다</h3>
+  <svg viewBox="0 0 960 115" role="img" aria-label="두 번의 쓰기 잠금과 한 번의 읽기 잠금">
     <text x="20" y="22" font-size="14" font-weight="700" class="tg">후: 쓰기 잠금 두 번 + 읽기 잠금 한 번</text>
     <rect class="good" x="20" y="34" width="170" height="70"/><text x="30" y="56" font-size="13" font-weight="700">쓰기 잠금 1</text><text x="30" y="76" font-size="12.5">들어오고 나간 유닛</text><text x="30" y="94" font-size="12.5">(기록만)</text>
     <rect class="k1" x="200" y="34" width="140" height="70"/><text x="210" y="56" font-size="13" font-weight="700">잠금 없음</text><text x="210" y="76" font-size="12.5">기록을 통에</text>
     <rect class="good" x="350" y="34" width="190" height="70"/><text x="360" y="56" font-size="13" font-weight="700">쓰기 잠금 2</text><text x="360" y="76" font-size="12.5">고스트 조각, 칸 옮기기</text><text x="360" y="94" font-size="12.5">(기록만)</text>
     <rect class="k1" x="550" y="34" width="140" height="70"/><text x="560" y="56" font-size="13" font-weight="700">잠금 없음</text><text x="560" y="76" font-size="12.5">기록을 통에</text>
     <rect class="k3" x="700" y="34" width="240" height="70"/><text x="710" y="56" font-size="13" font-weight="700">읽기 잠금</text><text x="710" y="76" font-size="12.5">이동 알림 받는 사람을</text><text x="710" y="94" font-size="12.5">칸마다 모으기</text>
-    <text x="20" y="132" font-size="13">쓰기 잠금을 둘로 나눈 이유: 새로 들어온 사람이 받는 고스트 출현 알림은 고스트 조각을 반영하기 전 값이어야 전과 바이트가 같다.</text>
-    <text x="20" y="156" font-size="13">두 쓰기 잠금 사이에 격자를 읽는 스레드는 입·퇴장만 반영된 격자를 본다(위치는 지난 틱 값). 고스트 표와 격자는 그때도 서로 맞다.</text>
+  </svg>
+  <ul>
+    <li>쓰기 잠금 안에서는 격자가 돌려준 출현·사라짐 목록을 일어난 순서대로 옮겨 담기만 한다.</li>
+    <li>받는 사람별 통에 넣는 일은 잠금을 놓은 뒤에 하고, 이동 알림 받는 사람은 읽기 잠금으로 모은다.</li>
+    <li>쓰기 잠금을 둘로 나눈 이유: 새로 들어온 사람이 받는 고스트 출현 알림은 고스트 조각을 반영하기 전 값이어야 전과 바이트가 같다.</li>
+  </ul>
+
+  <h3>2. 들어온 유닛의 상태는 한 번만 읽는다</h3>
+  <svg viewBox="0 0 960 170" role="img" aria-label="보는 사람마다 읽기와 한 번 읽어 나눠 주기">
+    <text x="20" y="22" font-size="14" font-weight="700" class="tb">전: 보는 사람 200명이면 200번 읽기</text>
+    <rect class="k1" x="20" y="70" width="120" height="40"/><text x="34" y="95" font-size="13">들어온 유닛 A</text>
+    <line x1="140" y1="90" x2="230" y2="49" style="stroke:#8c959f;stroke-width:1.4"/>
+    <line x1="140" y1="90" x2="230" y2="84" style="stroke:#8c959f;stroke-width:1.4"/>
+    <line x1="140" y1="90" x2="230" y2="149" style="stroke:#8c959f;stroke-width:1.4"/>
+    <rect class="bad" x="230" y="36" width="200" height="26"/><text x="240" y="54" font-size="12.5">보는 사람 1: A 상태 읽기</text>
+    <rect class="bad" x="230" y="71" width="200" height="26"/><text x="240" y="89" font-size="12.5">보는 사람 2: A 상태 읽기</text>
+    <text x="320" y="122" font-size="13" class="m">…</text>
+    <rect class="bad" x="230" y="136" width="200" height="26"/><text x="240" y="154" font-size="12.5">보는 사람 200: A 상태 읽기</text>
+
+    <text x="500" y="22" font-size="14" font-weight="700" class="tg">후: 한 번 읽고 같은 값을 넣기</text>
+    <rect class="good" x="500" y="70" width="140" height="40"/><text x="512" y="95" font-size="13">A 상태 읽기 1번</text>
+    <line x1="640" y1="90" x2="730" y2="49" style="stroke:#8c959f;stroke-width:1.4"/>
+    <line x1="640" y1="90" x2="730" y2="84" style="stroke:#8c959f;stroke-width:1.4"/>
+    <line x1="640" y1="90" x2="730" y2="149" style="stroke:#8c959f;stroke-width:1.4"/>
+    <rect class="k3" x="730" y="36" width="200" height="26"/><text x="740" y="54" font-size="12.5">보는 사람 1: 같은 값</text>
+    <rect class="k3" x="730" y="71" width="200" height="26"/><text x="740" y="89" font-size="12.5">보는 사람 2: 같은 값</text>
+    <text x="820" y="122" font-size="13" class="m">…</text>
+    <rect class="k3" x="730" y="136" width="200" height="26"/><text x="740" y="154" font-size="12.5">보는 사람 200: 같은 값</text>
+  </svg>
+  <ul>
+    <li>기록 하나(유닛 하나가 들어오거나 칸을 옮긴 일)를 처리하는 동안, 처음 필요할 때 한 번 만들어 두고 나머지 사람에게 그 값을 넣는다.</li>
+    <li>받는 사람이 플레이어가 아니면(몬스터·고스트) 만들지 않는다.</li>
+    <li>반대 방향(들어온 사람이 받는 다른 유닛들의 출현)은 대상이 매번 달라 그대로다.</li>
+  </ul>
+
+  <h3>3. 서 있는 유닛은 훑지 않는다</h3>
+  <svg viewBox="0 0 960 150" role="img" aria-label="모든 유닛을 잠그던 것과 움직인 유닛만 잠그는 것">
+    <text x="20" y="50" font-size="14" font-weight="700" class="tb">전</text>
+    <rect class="bad" x="70" y="30" width="100" height="32"/><text x="80" y="51" font-size="12">룻: 잠금</text>
+    <rect class="bad" x="180" y="30" width="100" height="32"/><text x="190" y="51" font-size="12">룻: 잠금</text>
+    <rect class="bad" x="290" y="30" width="120" height="32"/><text x="300" y="51" font-size="12">쉬는 몬스터: 잠금</text>
+    <rect class="bad" x="420" y="30" width="110" height="32"/><text x="430" y="51" font-size="12">선 사람: 잠금</text>
+    <rect class="bad" x="540" y="30" width="130" height="32"/><text x="550" y="51" font-size="12">움직인 사람: 잠금</text>
+    <text x="690" y="51" font-size="12.5" class="m">존의 유닛 전부를 틱마다 잠근다</text>
+
+    <text x="20" y="112" font-size="14" font-weight="700" class="tg">후</text>
+    <rect x="70" y="92" width="100" height="32" style="fill:none;stroke:var(--line);stroke-dasharray:4 3"/><text x="80" y="113" font-size="12" class="m">룻: 건너뜀</text>
+    <rect x="180" y="92" width="100" height="32" style="fill:none;stroke:var(--line);stroke-dasharray:4 3"/><text x="190" y="113" font-size="12" class="m">룻: 건너뜀</text>
+    <rect x="290" y="92" width="120" height="32" style="fill:none;stroke:var(--line);stroke-dasharray:4 3"/><text x="300" y="113" font-size="12" class="m">쉬는 몬스터: 건너뜀</text>
+    <rect x="420" y="92" width="110" height="32" style="fill:none;stroke:var(--line);stroke-dasharray:4 3"/><text x="430" y="113" font-size="12" class="m">선 사람: 건너뜀</text>
+    <rect class="good" x="540" y="92" width="130" height="32"/><text x="550" y="113" font-size="12">움직인 사람: 잠금</text>
+    <text x="690" y="113" font-size="12.5" class="m">원자값 하나만 읽고 움직인 유닛만 잠근다</text>
+  </svg>
+  <ul>
+    <li>유닛마다 이동 표시의 사본(<code>Unit::MayHaveMoved</code>, 원자값)을 하나 둔다.</li>
+    <li>이동 칸(<code>MoveComponent</code>)이 이동 표시를 세우거나 걷을 때마다, 잠금 안에서 이 사본도 같이 맞춘다.</li>
+    <li>시야 갱신은 사본이 거짓인 유닛을 잠그지 않고 건너뛴다. 이동 표시가 없으면 위치가 지난 갱신 그대로라 바뀔 것이 없다.</li>
+  </ul>
+
+  <h3>4. 고스트 조각은 띠 안 유닛만 상태를 읽는다</h3>
+  <svg viewBox="0 0 960 230" role="img" aria-label="존 전체를 읽던 것과 띠 안만 읽는 것">
+    <text x="20" y="22" font-size="14" font-weight="700" class="tb">전: 모든 유닛의 상태를 읽고 띠를 본다</text>
+    <rect class="k3" x="20" y="34" width="300" height="160"/>
+    <rect x="55" y="69" width="230" height="90" style="fill:var(--bg);stroke:var(--line);stroke-dasharray:4 3"/>
+    <text x="30" y="52" font-size="11.5">띠(폭 50)</text><text x="140" y="118" font-size="11.5" class="m">띠 밖</text>
+    <circle class="bad" cx="90" cy="95" r="7"/><circle class="bad" cx="130" cy="140" r="7"/><circle class="bad" cx="200" cy="90" r="7"/><circle class="bad" cx="250" cy="135" r="7"/><circle class="bad" cx="180" cy="145" r="7"/>
+    <circle class="bad" cx="300" cy="60" r="7"/><circle class="bad" cx="38" cy="180" r="7"/>
+    <text x="340" y="100" font-size="12.5">모든 유닛: 상태 읽기</text>
+    <text x="340" y="120" font-size="12.5">(잠금 2번)</text>
+    <text x="340" y="140" font-size="12.5" class="m">띠 밖이면 버린다</text>
+
+    <text x="500" y="22" font-size="14" font-weight="700" class="tg">후: 위치를 먼저 보고 띠 안만 읽는다</text>
+    <rect class="k3" x="500" y="34" width="300" height="160"/>
+    <rect x="535" y="69" width="230" height="90" style="fill:var(--bg);stroke:var(--line);stroke-dasharray:4 3"/>
+    <text x="510" y="52" font-size="11.5">띠(폭 50)</text><text x="620" y="118" font-size="11.5" class="m">띠 밖</text>
+    <circle cx="570" cy="95" r="7" style="fill:var(--card);stroke:var(--muted)"/><circle cx="610" cy="140" r="7" style="fill:var(--card);stroke:var(--muted)"/><circle cx="680" cy="90" r="7" style="fill:var(--card);stroke:var(--muted)"/><circle cx="730" cy="135" r="7" style="fill:var(--card);stroke:var(--muted)"/><circle cx="660" cy="145" r="7" style="fill:var(--card);stroke:var(--muted)"/>
+    <circle class="good" cx="780" cy="60" r="7"/><circle class="good" cx="518" cy="180" r="7"/>
+    <text x="815" y="90" font-size="12.5">띠 밖: 위치만</text>
+    <text x="815" y="110" font-size="12.5">(잠금 1번)</text>
+    <text x="815" y="140" font-size="12.5" class="tg">띠 안: 상태 읽기</text>
+    <text x="20" y="220" font-size="12" class="m">띠 안 유닛은 위치를 한 번 더 읽어 잠금이 3번이 된다. 띠 안이 적은 존에서 효과가 크다.</text>
   </svg>
 </section>
 
 <!-- ⑤ 핵심 코드 전후 -->
 <section id="code">
   <h2>⑤ 핵심 코드 전·후</h2>
+
+  <h3>1. 쓰기 잠금 안에서는 기록만</h3>
   <div class="pair">
     <div class="before"><b>전 — <code>Zone.cpp</code> UpdateAoi (07b22ca)</b>
 <pre>auto aoi = _aoi.WLock();
@@ -138,41 +236,8 @@ flushRecords();                     // 잠금 밖: 기록 순서대로 addAppear
     ...
 }</pre></div>
   </div>
-</section>
 
-<!-- ⑥ 성능 전후 -->
-<section id="perf">
-  <h2>⑥ 성능 전·후</h2>
-  <h3>마이크로 측정: 틱 시간과, 그 틱 동안 격자를 읽는 다른 스레드의 최대 대기</h3>
-  <table>
-    <tr><th>장면</th><th>틱 전 (us)</th><th>틱 후 (us)</th><th>읽는 쪽 최대 대기 전 (us)</th><th>후 (us)</th><th>변화</th></tr>
-    <tr><td>무리 20 × 20이 서로 보였다 안 보였다</td><td>95</td><td>91</td><td>102</td><td>25</td><td class="goodt">76% 줄었다</td></tr>
-    <tr><td>무리 80 × 80</td><td>909</td><td>894</td><td>963</td><td>138</td><td class="goodt">86% 줄었다</td></tr>
-    <tr><td>무리 200 × 200</td><td>4,263</td><td>4,268</td><td>4,702</td><td>619</td><td class="goodt">87% 줄었다</td></tr>
-    <tr><td>한 사람이 1,000명 선 칸에 들어갔다 나갔다</td><td>487</td><td>484</td><td>341</td><td>59</td><td class="goodt">83% 줄었다</td></tr>
-    <tr><td>한 칸 400명이 모두 움직임(칸 이동 없음)</td><td>52.9</td><td>55.4</td><td>36</td><td>21</td><td>틱 5% 늘었다(다시 재니 같았다, 아래 "효과가 작거나 없던 장면")</td></tr>
-    <tr><td>서 있는 3,000명 + 움직이는 1명, 고스트 켬</td><td>402</td><td>409</td><td>397</td><td>231</td><td class="goodt">42% 줄었다</td></tr>
-  </table>
-  <p class="note">조건: Release x64, PC 한 대(논리 코어 16), ZoneTests 안의 측정 테스트(저장소에 남기지 않음), 존 한 변 400, 유닛 틱은 한 스레드, 팬아웃은 테스트 훅으로 받아 버린다. 틱 시간은 읽는 스레드 없이 20틱 평균, 최대 대기는 같은 장면을 20틱 더 돌리며 다른 스레드 하나가 외딴 유닛에 <code>SessionsNear</code>를 쉬지 않고 불러 한 번에 걸린 시간의 최댓값이다(외딴 유닛이라 목록 복사가 거의 없어 잠금 대기만 남는다). 장면마다 7번 재서 중앙값을 냈고, 전·후 실행 파일을 번갈아 3번 돌려 그 중앙값을 표에 적었다. 무리 장면은 A 무리가 틱마다 칸 0과 칸 1을 오가 칸 3의 B 무리와 보였다 안 보였다 한다.</p>
-  <p>틱 시간은 그대로다. 같은 일을 잠금 밖으로 옮겼을 뿐 줄이지 않았기 때문이다. 한 칸 400명 장면에서 틱이 2.5us(5%) 늘어난 것은 처음에 잠금을 두 번 더 잡는 몫으로 봤지만, 다시 재 보니 늘어난 일은 잠금 두 번뿐이었고 틱은 같았다(아래 "효과가 작거나 없던 장면과 이유").</p>
-
-  <h3>서버 부하: 봇 300명이 한곳에 모여 움직일 때(모이는 존)</h3>
-  <table>
-    <tr><th>회차</th><th>틱 중앙값(ms)</th><th>틱 P99 중앙값(ms)</th><th>BASIC 대기 P99 중앙값(us)</th><th>BASIC 대기 최대(us)</th><th>채팅 P99(ms)</th></tr>
-    <tr><td>전 1</td><td>0.27</td><td>0.42</td><td>24</td><td>202</td><td>11.6</td></tr>
-    <tr><td>후 1</td><td>0.21</td><td>0.36</td><td>23</td><td>1,794</td><td>11.7</td></tr>
-    <tr><td>전 2</td><td>0.18</td><td>0.30</td><td>21</td><td>2,196</td><td>11.6</td></tr>
-    <tr><td>후 2</td><td>0.17</td><td>0.29</td><td>22</td><td>1,136</td><td>11.6</td></tr>
-  </table>
-  <p class="note">조건: 2026-12-11 01:45~01:50, <code>Scripts/perf.ps1 -Mode gather -Bots 300 -Duration 60</code>(준비 뒤 60초, <code>intervals.perf_ms</code> 1000, 할당 계수기 켬), Release x64, 존 6개 · Zone 프로세스 3개 · World · Gateway, 모이는 곳은 존 1(600, 600). 전 = <code>07b22ca</code> worktree 빌드, 후 = 같은 커밋 + 이 수정. 전 → 후 → 전 → 후 순서로 실행마다 서버를 새로 띄웠다.</p>
-  <p>이 부하에서는 차이가 잡음 안이다. 모인 봇이 한 존 안에서 걷기만 해 칸을 넘는 일이 적고, 틱이 0.2ms 안팎이라 잠금을 오래 쥘 일이 없다. 대기 최대값은 전·후 모두 회차마다 0.2~2.2ms로 흔들렸다(아래 접어 두기).</p>
-</section>
-
-<!-- 이어서: 들어온 유닛 상태를 한 번만 읽기 -->
-<section id="describe-once">
-  <h2>이어서: 들어온 유닛의 상태는 한 번만 읽는다</h2>
-  <p class="one">출현 알림을 받는 사람별 통에 넣을 때, 들어온 유닛 하나를 보는 사람이 n명이면 그 유닛의 상태(<code>Unit::Describe</code>, 이동 칸과 전투 칸 잠금을 한 번씩 잡는다)를 n번 읽어 같은 값을 n번 만들었다. 200명이 선 칸에 한 사람이 들어가면 그 사람의 이동 칸을 201번 읽었다. 이 값은 보는 사람과 관계없이 같다.</p>
-  <p>기록 하나(유닛 하나가 들어오거나 칸을 옮긴 일)를 처리하는 동안 그 유닛의 출현 정보를 처음 필요할 때 한 번 만들어 두고 나머지 사람에게는 그 값을 넣는다. 받는 사람이 플레이어가 아니면(몬스터·고스트) 만들지 않는다. 반대 방향(들어온 사람이 받는 다른 유닛들의 출현)은 대상이 매번 달라 그대로 둔다.</p>
+  <h3>2. 들어온 유닛 상태는 한 번만</h3>
   <div class="pair">
     <div class="before"><b>전 — <code>Zone.cpp</code> UpdateAoi 의 flushRecords (0c107a7)</b>
 <pre>for (const auto&amp; other : cell-&gt;change.gained)
@@ -188,25 +253,8 @@ for (const auto&amp; other : cell-&gt;change.gained)
     addAppear(unit, *other);
 }</pre></div>
   </div>
-  <table>
-    <tr><th>장면</th><th>틱 전 (us)</th><th>틱 후 (us)</th><th>변화</th></tr>
-    <tr><td>무리 20 × 20이 서로 보였다 안 보였다</td><td>106</td><td>88</td><td class="goodt">17% 줄었다</td></tr>
-    <tr><td>무리 80 × 80</td><td>886</td><td>827</td><td class="goodt">7% 줄었다</td></tr>
-    <tr><td>무리 200 × 200</td><td>4,152</td><td>3,546</td><td class="goodt">15% 줄었다</td></tr>
-    <tr><td>한 사람이 200명 선 칸에 들어갔다 나갔다</td><td>113</td><td>106</td><td>잡음 안(회차마다 -6% ~ +1%)</td></tr>
-    <tr><td>한 사람이 1,000명 선 칸에 들어갔다 나갔다</td><td>491</td><td>478</td><td>잡음 안(회차마다 -6% ~ -1%)</td></tr>
-    <tr><td>한 칸 400명이 모두 움직임(칸 이동 없음)</td><td>55.0</td><td>53.5</td><td>같다</td></tr>
-  </table>
-  <p class="note">조건: 위 ⑥ 마이크로 측정과 같다. 전 = <code>0c107a7</code>, 후 = 그 커밋 + 이 수정, 번갈아 3번 돌린 중앙값. 무리 장면은 세 번 모두 후가 빨랐다(20 × 20: 107 → 88, 99 → 89, 106 → 87us, 200 × 200: 4,152 → 3,887, 4,264 → 3,471, 3,856 → 3,546us).</p>
-  <p>읽는 횟수는 출현 알림 줄 수의 절반 가까이로 줄었다(무리 200 × 200은 서로 보이게 되는 틱마다 80,000번 → 40,200번). 한 사람이 들어가는 장면은 그 사람 몫(1,000번 → 1번)이 줄지만 1,000명이 그 사람을 새로 보는 반대 방향 1,000번과 틱의 다른 일이 남아 틱 시간 차이는 잡음 안이다. 서버 부하 측정(봇 300명 모임)은 하지 않았다. 모인 봇은 칸을 넘는 일이 적어 출현 알림이 거의 없고, 앞 단계에서도 같은 부하의 차이가 잡음 안이었다.</p>
-  <p class="note">같은 결과 확인: 위 ⑦과 같은 시나리오에서 받는 사람 500명의 받은 바이트(28,395,280)·받는 사람별 해시·고스트 조각 해시가 전·후 같다.</p>
-</section>
 
-<!-- 이어서: 서 있는 유닛 건너뛰기 -->
-<section id="skip-standing">
-  <h2>이어서: 서 있는 유닛은 훑지 않는다</h2>
-  <p class="one">시야 갱신은 틱마다 존의 유닛 전부를 돌며 유닛마다 이동 칸 쓰기 잠금을 잡고 이동 표시를 걷은 뒤 격자에서 자리를 찾았다. 바닥의 룻, 쉬는 몬스터, 가만히 선 사람도 매 틱 그랬다. 룻 300개와 서 있는 사람 1명뿐인 틱에도 이동 칸 쓰기 잠금을 302번 잡았다. 그래서 이 일이 움직인 유닛 수가 아니라 존의 유닛 수에 비례했고, 그것도 격자 쓰기 잠금 안이었다.</p>
-  <p>유닛에 이동 표시 사본 하나(<code>Unit::MayHaveMoved</code>, 원자값)를 두었다. 이동 칸(<code>MoveComponent</code>)이 이동 표시를 세우거나 걷을 때마다(위치 확정, 순간이동, 시야 갱신이 걷어감) 잠금 안에서 같이 맞춘다. 시야 갱신은 이 사본이 거짓인 유닛을 잠그지 않고 건너뛴다. 이동 표시가 없으면 위치는 지난 시야 갱신 그대로라 격자도 이동 알림도 바뀔 것이 없다. Far 표시만 남은 유닛(몇 틱에 한 번 보내는 Far 이동을 기다리는 유닛)은 사본이 참으로 남아 그 틱까지 계속 훑는다.</p>
+  <h3>3. 서 있는 유닛 건너뛰기</h3>
   <div class="pair">
     <div class="before"><b>전 — <code>Zone.cpp</code> UpdateAoi (983a9fc)</b>
 <pre>const auto updatePosition = [&amp;](Unit&amp; unit)
@@ -225,25 +273,8 @@ for (const auto&amp; other : cell-&gt;change.gained)
 // MoveComponent: 이동 표시를 바꾸는 곳마다(잠금 안)
 void SyncMoveMark() noexcept { _moveMark.store(_moved || _movedForFar, std::memory_order_release); }</pre></div>
   </div>
-  <table>
-    <tr><th>장면</th><th>틱 전 (us)</th><th>틱 후 (us)</th><th>변화</th></tr>
-    <tr><td>서 있는 300명 + 움직이는 1명</td><td>53.0</td><td>44.3</td><td class="goodt">16% 줄었다</td></tr>
-    <tr><td>서 있는 3,000명 + 움직이는 1명</td><td>338</td><td>248</td><td class="goodt">27% 줄었다</td></tr>
-    <tr><td>서 있는 300명 + 움직이는 1명, 고스트 켬</td><td>60.7</td><td>53.9</td><td class="goodt">11% 줄었다</td></tr>
-    <tr><td>서 있는 3,000명 + 움직이는 1명, 고스트 켬</td><td>423</td><td>346</td><td class="goodt">18% 줄었다</td></tr>
-    <tr><td>무리 200 × 200(B 무리 200명은 서 있다)</td><td>3,615</td><td>3,762</td><td>잡음 안(회차마다 -3% ~ +10%)</td></tr>
-  </table>
-  <p class="note">조건: 위 ⑥ 마이크로 측정과 같다(서 있는 장면은 존 한 변 400에 고르게 세우고 한 사람만 틱마다 1씩 오가며 40틱 평균). 전 = <code>983a9fc</code>, 후 = 그 커밋 + 이 수정, 번갈아 3번 돌린 중앙값. 서 있는 장면은 세 번 모두 후가 빨랐다(3,000명: 320 → 292, 338 → 239, 357 → 248us). 고스트를 켠 장면이 덜 줄어든 것은 고스트 조각을 만드는 일(아래 다음 절)이 유닛 전부를 그대로 훑기 때문이다.</p>
-  <p>처음에는 이동 칸 안의 참조 멤버를 맨 앞에 두었는데, 무리 200 × 200 장면이 세 번 모두 2~12% 느렸다. 이 장면은 이 수정과 관계없는 일(출현 알림 80,000줄)이 대부분이라 멤버 배치가 바뀐 몫으로 보고, 참조를 멤버 맨 끝으로 옮겨 다시 쟀다. 표는 옮긴 뒤 값이다.</p>
-  <p>서버 부하(봇 300명 모임, 위 ⑥과 같은 조건, 02:04~02:09 전·후 번갈아 2회씩)에서는 모이는 존의 틱이 잡음 안이었다(0.23, 0.28 → 0.20, 0.24ms). 플레이어 없이 몬스터만 선 존 2~6(몬스터 255~704마리)에서 틱 중 시야 갱신 비율(<code>AoiPct</code>)이 두 번 모두 0.1~0.2%에서 0~0.1%로 줄었지만, 틱 전체(0.16~0.35ms)에서는 잡음 안이다.</p>
-  <p class="note">같은 결과 확인: 위 ⑦과 같은 시나리오(한 번도 움직이지 않는 60명 포함)에서 받는 사람 500명의 받은 바이트·받는 사람별 해시·고스트 조각 해시가 전·후 같다.</p>
-</section>
 
-<!-- 이어서: 고스트 조각은 띠 안만 읽기 -->
-<section id="ghost-band-first">
-  <h2>이어서: 고스트 조각은 띠 안 유닛만 읽는다</h2>
-  <p class="one">틱마다 옆 존에 올리는 고스트 조각(<code>Zone::BuildGhostSync</code>)에 실을 것은 존 경계 띠(폭 50) 안의 플레이어·몬스터뿐이다. 그런데 존의 플레이어·몬스터 전부에 대해 상태를 다 읽은 뒤(<code>Describe</code>, 잠금 두 번) 띠 안인지 봤다. 띠 밖 100명과 띠 안 1명이면 실리는 것은 1개인데 읽기 잠금을 202번 잡았다. 존이 띠보다 훨씬 크면 대부분은 만들자마자 버렸다.</p>
-  <p>위치만 먼저 읽어(이동 칸 잠금 한 번) 띠 밖이면 넘어가고, 띠 안일 때만 상태를 다 읽는다. 띠 안 유닛은 위치를 한 번 더 읽어 잠금이 세 번이 되지만 띠 안은 적다.</p>
+  <h3>4. 고스트 조각은 띠 안만</h3>
   <div class="pair">
     <div class="before"><b>전 — <code>Zone.cpp</code> BuildGhostSync (e060238)</b>
 <pre>auto info = unit.Describe();                                 // 잠금 두 번, 전부
@@ -258,72 +289,66 @@ if (_ghostInner.Contains(info.position.x, info.position.y))
 }
 states.push_back(Common::GhostState{unit.Describe(), unit.IsCrossingZone()});</pre></div>
   </div>
-  <table>
-    <tr><th>장면</th><th>전 (us/번)</th><th>후 (us/번)</th><th>변화</th></tr>
-    <tr><td>띠 밖 100명 + 띠 안 10명, 조각 만들기 한 번</td><td>4.04</td><td>2.12</td><td class="goodt">48% 줄었다</td></tr>
-    <tr><td>띠 밖 1,000명 + 띠 안 10명, 조각 만들기 한 번</td><td>29.7</td><td>15.5</td><td class="goodt">48% 줄었다</td></tr>
-  </table>
-  <p class="note">조건: 위 ⑥ 마이크로 측정과 같은 PC·빌드. 존(x 400~800, y 0~400)에 띠 밖(안쪽 사각형 안) n명과 띠 안 10명을 세우고 한 틱 편입한 뒤 <code>BuildGhostSync</code>를 200번 불러 한 번 평균을 냈다(실린 유닛이 10개인지 매번 확인). 7번 재서 중앙값, 전 = <code>e060238</code>, 후 = 그 커밋 + 이 수정, 번갈아 3번 돌린 중앙값. 세 번 모두 후가 빨랐다(1,000명: 28.8 → 13.6, 29.7 → 15.5, 30.2 → 16.5us).</p>
-  <p>존 틱 안에서는 작은 몫이다. 서 있는 3,000명 장면(고스트 켬, 띠 안이 약 44%)의 틱은 잡음 안이었다(452 → 450us, 회차마다 -10% ~ +3%). 띠 밖 유닛 하나에 잠금 한 번(1,000명이면 조각 하나에 약 14us)을 아끼는 정도라 50ms 틱의 서버 부하에서는 보이지 않을 것으로 보고 부하 측정은 하지 않았다.</p>
-  <p class="note">같은 결과 확인: 위 ⑦과 같은 시나리오에서 옆 존으로 올린 고스트 조각(유닛 3,890개)의 바이트 해시와 받는 사람별 해시가 전·후 같다.</p>
 </section>
 
-<!-- 효과가 작거나 없던 장면 -->
-<section id="small-effects">
-  <h2>효과가 작거나 없던 장면과 이유</h2>
-  <p class="one">위 표에서 효과가 작거나 없던 장면을 다시 쟀다. 이번에는 틱 시간과 함께 틱 하나 동안 잡은 잠금 수와 할당 수를 세서, 수정이 그 장면에서 실제로 줄인 일이 얼마인지 먼저 확인했다.</p>
+<!-- ⑥ 성능 전후 -->
+<section id="perf">
+  <h2>⑥ 성능 전·후</h2>
+  <h3>마이크로 측정: 각 수정이 노린 장면</h3>
+  <svg viewBox="0 0 960 220" role="img" aria-label="네 수정의 마이크로 측정 전후 막대">
+    <text x="20" y="22" font-size="13" font-weight="700">수정 · 장면</text>
+    <text x="330" y="22" font-size="13" font-weight="700">빨강 = 전, 초록 = 후(줄마다 전 값을 같은 길이로)</text>
 
-  <h3>한 칸 400명이 모두 움직임: 틱 5% 늘었다고 적었지만 다시 재니 같았다 (격자 잠금 밖에서 모으기)</h3>
-  <p>이 장면은 칸을 넘는 사람이 없어서 기록이 하나도 생기지 않는다. 수정 뒤 늘어난 일은 격자 잠금을 두 번 더 잡는 것뿐이다. 틱 하나의 읽기 잠금은 1,600번에서 1,601번, 쓰기 잠금은 801번에서 802번이 되었고, 할당은 전·후 모두 64번이었다.</p>
-  <p>전·후를 번갈아 5번 다시 재니 틱 중앙값은 전 53.0us, 후 53.3us였다. 회차마다의 차이는 +0.3, -0.2, +2.4, +1.7, -3.1us로 방향이 섞였다. 처음 잰 2.5us 증가는 회차 사이의 흔들림이었고, 늘어난 잠금 두 번(수십 ns)으로는 설명되지 않는다.</p>
-  <p class="note">조건: 위 ⑥ 마이크로 측정과 같은 장면, 2026-12-11. 전 = <code>07b22ca</code>, 후 = <code>0c107a7</code>, 두 커밋을 worktree 로 새로 빌드(Rebuild). 40틱 평균을 한 번으로 7번의 중앙값, 전·후 번갈아 5번. 잠금·할당 수는 테스트 실행 파일의 import 표를 바꿔 센 값이다(측정 코드는 저장소에 남기지 않음).</p>
+    <text x="20" y="54" font-size="12.5" font-weight="700">1. 잠금 밖에서 모으기</text>
+    <text x="20" y="72" font-size="11" class="m">무리 200×200, 격자 읽는 쪽 최대 대기</text>
+    <rect class="bad" x="330" y="42" width="400" height="14"/><text x="736" y="54" font-size="11.5">4,702us</text>
+    <rect class="good" x="330" y="60" width="53" height="14"/><text x="389" y="72" font-size="11.5" class="tg">619us, 87% 감소</text>
 
-  <h3>한 사람이 1,000명 칸에 들어갔다 나갔다: 잡음 안으로 적었지만 들어가는 틱이 4% 줄었다 (상태 한 번만 읽기)</h3>
-  <p>이 수정은 출현 알림을 만들 때의 일을 줄이므로, 한 사람이 칸에 들어가는 틱에만 효과가 있고 나가는 틱에는 없다. 처음 측정은 두 틱을 섞은 평균이었다. 이번에는 둘을 따로 쟀다.</p>
-  <table>
-    <tr><th></th><th>전</th><th>후</th><th>변화</th></tr>
-    <tr><td>들어가는 틱 (us)</td><td>612.7</td><td>587.8</td><td class="goodt">4% 줄었다(세 번 모두 후가 빨랐다)</td></tr>
-    <tr><td>나가는 틱 (us)</td><td>420.5</td><td>415.8</td><td>같다</td></tr>
-    <tr><td>두 틱 평균 (us)</td><td>516.1</td><td>507.3</td><td>2% 줄었다</td></tr>
-    <tr><td>들어가는 틱의 읽기 잠금 (번)</td><td>7,005</td><td>5,007</td><td>1,998번 줄었다</td></tr>
-    <tr><td>들어가는 틱의 할당 (번)</td><td>10,162</td><td>10,162</td><td>같다</td></tr>
-  </table>
-  <p>줄어든 읽기 잠금 1,998번은 들어온 사람의 상태를 999번 덜 읽은 몫이다(한 번에 잠금 2번). 상태 읽기 한 번은 잠금 경합이 없을 때 약 24ns라 999번이면 약 24us이고, 들어가는 틱이 줄어든 25us와 맞다.</p>
-  <p>그런데 들어가는 틱의 나머지 일은 그대로 남는다. 1,000명마다 받는 사람별 통(해시 표 한 칸과 목록)을 만들고, 들어온 사람에게는 1,000명 각자의 상태를 읽어 출현 정보를 넣고(대상이 매번 달라 나눌 수 없다), 받는 사람마다 패킷을 따로 직렬화한다. 그래서 할당이 10,162번 그대로이고, 줄어든 몫은 들어가는 틱의 4%, 두 틱 평균으로는 2%다. 처음 측정의 회차 사이 흔들림(-6% ~ -1%)과 크기가 비슷해 잡음 안으로 적었지만, 처음 측정도 세 번 모두 후가 빨랐다. 효과는 있으나 작다.</p>
-  <p class="note">조건: 위와 같다. 전 = <code>0c107a7</code>, 후 = <code>983a9fc</code>, 들어가는 틱 10개·나가는 틱 10개의 평균을 한 번으로 7번의 중앙값, 번갈아 3번 돌린 중앙값. 들어가는 틱은 회차마다 611.6 → 587.8, 612.7 → 577.8, 613.4 → 598.9us. 200명 칸에서도 들어가는 틱이 121.4 → 116.5us(4%)로 같은 모양이었다. 상태 읽기 한 번의 비용은 한 사람의 <code>Describe</code>를 10만 번 불러 낸 평균이다(23.5~25.8ns).</p>
+    <text x="20" y="100" font-size="12.5" font-weight="700">2. 상태 한 번만 읽기</text>
+    <text x="20" y="118" font-size="11" class="m">무리 200×200 틱</text>
+    <rect class="bad" x="330" y="88" width="400" height="14"/><text x="736" y="100" font-size="11.5">4,152us</text>
+    <rect class="good" x="330" y="106" width="342" height="14"/><text x="678" y="118" font-size="11.5" class="tg">3,546us, 15% 감소</text>
 
-  <h3>무리 200 × 200 (서 있는 유닛 건너뛰기)</h3>
-  <p>B 무리 200명은 서 있어 건너뛰지만, 이 장면의 틱 3,600us 대부분은 이 수정과 관계없는 출현 알림 80,000줄이다. 아낀 이동 칸 쓰기 잠금 200번은 한 번에 약 12ns로 잡으면 약 2.4us(틱의 0.1%)다. 이 값은 아래 잠금 비용으로 셈한 것이고 틱 안에서 따로 재지는 않았다.</p>
+    <text x="20" y="146" font-size="12.5" font-weight="700">3. 서 있는 유닛 건너뛰기</text>
+    <text x="20" y="164" font-size="11" class="m">서 있는 3,000명 + 움직이는 1명 틱</text>
+    <rect class="bad" x="330" y="134" width="400" height="14"/><text x="736" y="146" font-size="11.5">338us</text>
+    <rect class="good" x="330" y="152" width="293" height="14"/><text x="629" y="164" font-size="11.5" class="tg">248us, 27% 감소</text>
 
-  <h3>서 있는 3,000명, 고스트 켬 (고스트 조각은 띠 안만 읽기)</h3>
-  <p>존 전체에 고르게 선 3,000명 가운데 띠 안은 약 44%(약 1,320명)다. 띠 밖 약 1,680명은 칸 잠금이 2번(상태 읽기)에서 1번(위치 읽기)으로 줄었지만, 띠 안 약 1,320명은 위치를 한 번 더 읽어 2번에서 3번으로 늘었다. 칸 읽기 한 번을 약 12ns로 잡으면 아낀 몫 약 20us에서 늘어난 몫 약 16us를 빼 조각 하나에 약 4us, 틱 450us의 1% 안팎이다. 회차 사이 흔들림(-10% ~ +3%)보다 훨씬 작아 보이지 않는 것이 맞다. 이 수정은 띠 안이 적은 존(띠 밖 1,000명 + 띠 안 10명에서 조각 만들기 48% 감소)에서만 뜻이 있다. 이 값도 잠금 비용으로 셈한 것이다.</p>
-  <p class="note">칸 읽기 한 번의 비용: 잠금 경합이 없을 때 위치 읽기(<code>GetPosition</code>) 12.1ns, 쓰러짐 읽기(<code>IsDead</code>) 10.9ns(100만 번 평균을 7번 잰 중앙값, 같은 PC·빌드).</p>
-
-  <h3>서버 부하: 봇 300명이 모이는 부하에서 잡음 안이던 이유</h3>
-  <p>모이는 부하(gather)에서 봇은 몬스터가 없는 마을(존 1)의 한 원 안에 모여 1초에 한 번 걷고 2초에 한 번 채팅한다. 이 존의 틱을 나눠 보니 아래와 같았다.</p>
+    <text x="20" y="192" font-size="12.5" font-weight="700">4. 고스트 조각 띠 안만</text>
+    <text x="20" y="210" font-size="11" class="m">띠 밖 1,000명 + 띠 안 10명, 조각 하나</text>
+    <rect class="bad" x="330" y="180" width="400" height="14"/><text x="736" y="192" font-size="11.5">29.7us</text>
+    <rect class="good" x="330" y="198" width="209" height="14"/><text x="545" y="210" font-size="11.5" class="tg">15.5us, 48% 감소</text>
+  </svg>
   <ul>
-    <li>존 1 틱 평균은 0.13~0.19ms이고, 그중 시야 갱신이 틱 주기(50ms)의 0.2~0.3%(약 0.1~0.15ms), 유닛 틱이 0~0.1%였다.</li>
-    <li>1초에 움직인 유닛은 약 500개(틱마다 약 25명)였다. 모인 원 안에서 걷기만 해 칸을 넘는 일이 적으므로 출현·사라짐이 적다. 격자 잠금 밖에서 모으기와 상태 한 번만 읽기가 줄이는 일이 거의 없다.</li>
-    <li>공격이 없어 요청 처리 스레드 큐(BASIC)가 격자를 읽을 일이 적다. 격자를 읽는 쪽의 대기를 줄인 효과가 나올 자리가 없다(BASIC 대기 P99는 전·후 모두 21us).</li>
-    <li>서 있는 유닛 건너뛰기가 아끼는 것은 틱마다 서 있는 약 275명의 이동 칸 쓰기 잠금이다. 한 번에 약 12ns로 잡으면 틱마다 약 3us다(계산값).</li>
-    <li>쉬는 몬스터의 둘레에 플레이어가 없어 몬스터 대상 찾기(다음 문서)의 경로가 돌지 않는다.</li>
+    <li>잠금 밖에서 모으기는 틱 시간을 줄이지 않았다(4,263 → 4,268us). 같은 일을 잠금 밖으로 옮겼을 뿐이고, 줄어든 것은 읽는 쪽의 대기다.</li>
+    <li>나머지 셋은 틱에서 하는 일 자체를 줄였다.</li>
   </ul>
-  <p>다시 잰 값도 같았다. 존 1의 틱 평균 중앙값은 전 0.16, 0.19ms, 후 0.16, 0.13ms였고, 채팅 P99는 11.6, 11.7ms에서 11.8, 11.5ms였다. 몬스터 704마리만 선 존 5는 두 번 모두 0.29, 0.28ms에서 0.22, 0.22ms로 줄었다. 이 존에는 플레이어가 없으므로, 시야 갱신이 서 있는 몬스터를 훑지 않게 된 몫과 고스트 조각이 띠 밖 몬스터의 상태를 읽지 않게 된 몫으로 본다(둘을 나눠 재지는 않았다). 줄어든 0.07ms는 50ms 틱의 0.1%라 서버 전체의 CPU나 지연에서는 보이지 않는다.</p>
-  <p class="note">조건: 2026-12-11 04:35~04:39, <code>Scripts/perf.ps1 -Mode gather -Bots 300 -Duration 60</code>(준비 뒤 60초, <code>intervals.perf_ms</code> 1000, 할당 계수기 켬), Release x64, 존 6개 · Zone 프로세스 3개 · World · Gateway. 전 = <code>07b22ca</code>(이 문서의 수정 전), 후 = <code>c01024b</code>(이 문서의 수정 넷과 몬스터 대상 찾기 수정까지), 둘 다 worktree 로 새로 빌드(Rebuild), 전 → 후 → 전 → 후, 실행마다 서버를 새로 띄웠다. 값은 측정 구간 안 [Perf] 회차 59개의 중앙값이다.</p>
 
-  <h3>서버 부하: 칸 넘기와 공격이 많은 부하에서 다시 재기</h3>
-  <p>이 문서의 수정들이 노린 일(칸을 넘을 때의 출현·사라짐, 공격 알림을 보내려고 격자를 읽는 요청)이 실제로 많은 부하 두 가지로 다시 쟀다. 사냥 부하는 봇 300명이 학살 숲(존 5, 몬스터 약 690마리)을 돌며 1초에 몬스터 약 350마리를 쓰러뜨리고, 존 5에서 1초에 움직인 유닛이 약 3,300개다. 경계 넘기 부하는 봇 300명이 5초마다 존 1과 존 3의 경계를 함께 넘는다.</p>
-  <table>
-    <tr><th>부하 · 비교</th><th>지표</th><th>전 (회차마다)</th><th>후 (회차마다)</th><th>변화</th></tr>
-    <tr><td rowspan="2">사냥, 존 5 · 격자 잠금 밖에서 모으기만</td><td>요청 처리 스레드 큐(BASIC) 처리 시간의 1초마다 최대, 60초 중 상위 10% (us)</td><td>652, 880, 804</td><td>487, 435, 502</td><td class="goodt">약 40% 줄었다</td></tr>
-    <tr><td>같은 값의 60초 중앙값 (us)</td><td>393, 420, 412</td><td>292, 321, 288</td><td class="goodt">약 25% 줄었다</td></tr>
-    <tr><td rowspan="2">사냥, 존 5 · 이 문서의 수정 넷 전부</td><td>틱 중 시야 갱신 (ms)</td><td>1.54, 1.56, 1.56</td><td>1.39, 1.41, 1.45</td><td class="goodt">약 9% 줄었다</td></tr>
-    <tr><td>틱 전체 평균 (ms)</td><td>4.32, 4.57, 5.06</td><td>3.85, 3.87, 4.39</td><td>회차마다 흔들림이 크다(아래)</td></tr>
-    <tr><td>경계 넘기, 존 3 · 이 문서의 수정 넷 전부</td><td>틱 중 시야 갱신 (ms)</td><td>0.184, 0.188</td><td>0.151, 0.147</td><td class="goodt">약 20% 줄었다</td></tr>
-  </table>
-  <p>격자 잠금 밖에서 모으기 하나만 넣었을 때, 요청 처리 스레드 큐가 한 요청을 처리하는 데 걸린 시간의 1초마다 최대가 세 번 모두 줄었다. 공격 알림을 보내는 요청은 받는 사람을 찾으려고 격자를 읽는데, 전에는 시야 갱신이 출현 알림까지 쓰기 잠금 안에서 모으는 동안 기다렸다. 마이크로 측정에서 본 "격자를 읽는 쪽 대기"가 실제 부하에서도 줄어든 것으로 본다(요청 하나하나의 잠금 대기를 따로 재지는 않았다). 이 수정 하나만으로는 시야 갱신 시간이 1.53, 1.56, 1.64ms에서 1.56, 1.70, 1.69ms로 조금 늘었다. 기록을 모았다가 잠금 밖에서 한 번 더 훑는 몫으로 보이지만 회차 범위가 겹친다.</p>
-  <p>네 수정을 다 넣으면 시야 갱신 시간이 회차마다 줄었다(사냥 0.14ms, 경계 넘기 0.04ms). 그래도 사냥 부하의 틱 전체에서는 잘 보이지 않는다. 이 부하의 틱은 평균 4ms 안팎이고 그 절반 넘게가 이 문서와 관계없는 전투 판정(공격 알림 보내기, 회차마다 2.0~3.1ms)이며, 이 몫이 회차마다 20% 넘게 흔들린다. 같은 커밋끼리도 틱 평균이 3.85ms와 4.39ms로 갈렸다.</p>
-  <p class="note">조건: 2026-12-11, <code>Scripts/perf.ps1 -Bots 300 -Duration 60</code>(준비 뒤 60초, <code>intervals.perf_ms</code> 1000, 할당 계수기 켬), 사냥은 <code>-Mode wander -BotArgs "--home-zone=5 --cross=0"</code>, 경계 넘기는 <code>-Mode handoff</code>. Release x64, 존 6개 · Zone 프로세스 3개 · World · Gateway. 모든 커밋을 worktree 로 새로 빌드(Rebuild)했고 실행마다 서버를 새로 띄웠다. 격자 잠금 밖에서 모으기만: 전 = <code>07b22ca</code>, 후 = <code>0c107a7</code>, 05:09~05:19 번갈아 3번. 수정 넷 전부(사냥): 전 = <code>07b22ca</code>, 후 = <code>961c6aa</code>, 04:46~05:04 에 <code>c01024b</code>·<code>603275c</code> 와 함께 넷을 차례로 3바퀴. 경계 넘기: 전 = <code>07b22ca</code>, 후 = <code>c01024b</code>(이 문서의 수정 넷 + 시야 갱신을 바꾸지 않는 몬스터 대상 찾기 수정), 04:29~04:35 번갈아 2번. 처리 시간은 Zone 프로세스(존 4·5)의 [Perf] 레인 줄 <code>HandleMaxUs</code>(1초마다 최대) 59개에서 낸 값이다. 단계 시간은 [Perf] 단계 비율(50ms 대비 %, 소수 한 자리)을 59회차 평균해 ms로 바꾼 값이다.</p>
+  <h3>서버 부하: 봇 300명</h3>
+  <svg viewBox="0 0 960 175" role="img" aria-label="부하에서 시야 갱신과 요청 처리 시간 전후 막대">
+    <text x="20" y="54" font-size="12.5" font-weight="700">사냥 부하 · 시야 갱신</text>
+    <text x="20" y="72" font-size="11" class="m">수정 넷 전부, 존 5</text>
+    <rect class="bad" x="330" y="42" width="400" height="14"/><text x="736" y="54" font-size="11.5">1.55ms</text>
+    <rect class="good" x="330" y="60" width="365" height="14"/><text x="701" y="72" font-size="11.5" class="tg">1.42ms, 9% 감소</text>
+
+    <text x="20" y="100" font-size="12.5" font-weight="700">경계 넘기 부하 · 시야 갱신</text>
+    <text x="20" y="118" font-size="11" class="m">수정 넷 전부, 존 3</text>
+    <rect class="bad" x="330" y="88" width="400" height="14"/><text x="736" y="100" font-size="11.5">0.186ms</text>
+    <rect class="good" x="330" y="106" width="320" height="14"/><text x="656" y="118" font-size="11.5" class="tg">0.149ms, 20% 감소</text>
+
+    <text x="20" y="146" font-size="12.5" font-weight="700">사냥 부하 · 요청 처리 시간 최대</text>
+    <text x="20" y="164" font-size="11" class="m">잠금 밖에서 모으기만, 상위 10%</text>
+    <rect class="bad" x="330" y="134" width="400" height="14"/><text x="736" y="146" font-size="11.5">779us</text>
+    <rect class="good" x="330" y="152" width="244" height="14"/><text x="580" y="164" font-size="11.5" class="tg">475us, 39% 감소</text>
+    <text x="20" y="22" font-size="13" font-weight="700">세 번(경계 넘기는 두 번) 잰 평균</text>
+  </svg>
+  <ul>
+    <li>칸을 넘는 사람과 공격이 많은 부하에서는 시야 갱신 시간이 회차마다 줄었다.</li>
+    <li>격자를 읽는 요청의 처리 시간 최대도 세 번 모두 줄었다. 시야 갱신의 쓰기 잠금을 덜 기다리게 된 것으로 본다(요청마다 잠금 대기를 따로 재지는 않았다).</li>
+    <li>모이는 부하(마을에 모여 걷기만)에서는 차이가 없었다. 칸을 넘는 사람이 적고 공격이 없어 바뀐 코드가 거의 돌지 않는다.</li>
+    <li>사냥 부하의 틱 전체로는 잘 보이지 않는다. 틱의 절반 넘게인 전투 판정이 회차마다 2.0~3.1ms로 흔들린다.</li>
+  </ul>
+  <p class="note">조건과 회차별 값은 ⑦ 접어 두기에 있다.</p>
 </section>
 
 <!-- ⑦ 접어 두기 -->
@@ -331,8 +356,137 @@ states.push_back(Common::GhostState{unit.Describe(), unit.IsCrossingZone()});</p
   <h2>⑦ 접어 두기</h2>
 
   <details>
+    <summary>마이크로 측정 전체 표와 조건</summary>
+    <h3>1. 잠금 밖에서 모으기 (전 <code>07b22ca</code>, 후 <code>0c107a7</code>)</h3>
+    <table>
+      <tr><th>장면</th><th>틱 전 (us)</th><th>틱 후 (us)</th><th>읽는 쪽 최대 대기 전 (us)</th><th>후 (us)</th><th>대기 변화</th></tr>
+      <tr><td>무리 20 × 20이 서로 보였다 안 보였다</td><td>95</td><td>91</td><td>102</td><td>25</td><td class="goodt">76% 감소</td></tr>
+      <tr><td>무리 80 × 80</td><td>909</td><td>894</td><td>963</td><td>138</td><td class="goodt">86% 감소</td></tr>
+      <tr><td>무리 200 × 200</td><td>4,263</td><td>4,268</td><td>4,702</td><td>619</td><td class="goodt">87% 감소</td></tr>
+      <tr><td>한 사람이 1,000명 선 칸에 들어갔다 나갔다</td><td>487</td><td>484</td><td>341</td><td>59</td><td class="goodt">83% 감소</td></tr>
+      <tr><td>한 칸 400명이 모두 움직임(칸 이동 없음)</td><td>52.9</td><td>55.4</td><td>36</td><td>21</td><td>틱은 다시 재니 같았다(아래)</td></tr>
+      <tr><td>서 있는 3,000명 + 움직이는 1명, 고스트 켬</td><td>402</td><td>409</td><td>397</td><td>231</td><td class="goodt">42% 감소</td></tr>
+    </table>
+    <h3>2. 상태 한 번만 읽기 (전 <code>0c107a7</code>, 후 <code>983a9fc</code>)</h3>
+    <table>
+      <tr><th>장면</th><th>틱 전 (us)</th><th>틱 후 (us)</th><th>변화</th></tr>
+      <tr><td>무리 20 × 20</td><td>106</td><td>88</td><td class="goodt">17% 감소</td></tr>
+      <tr><td>무리 80 × 80</td><td>886</td><td>827</td><td class="goodt">7% 감소</td></tr>
+      <tr><td>무리 200 × 200</td><td>4,152</td><td>3,546</td><td class="goodt">15% 감소</td></tr>
+      <tr><td>한 사람이 200명 선 칸에 들어갔다 나갔다</td><td>113</td><td>106</td><td>흔들림 안(-6% ~ +1%)</td></tr>
+      <tr><td>한 사람이 1,000명 선 칸에 들어갔다 나갔다</td><td>491</td><td>478</td><td>들어가는 틱만 4% 감소(아래)</td></tr>
+      <tr><td>한 칸 400명이 모두 움직임</td><td>55.0</td><td>53.5</td><td>같다</td></tr>
+    </table>
+    <h3>3. 서 있는 유닛 건너뛰기 (전 <code>983a9fc</code>, 후 <code>e060238</code>)</h3>
+    <table>
+      <tr><th>장면</th><th>틱 전 (us)</th><th>틱 후 (us)</th><th>변화</th></tr>
+      <tr><td>서 있는 300명 + 움직이는 1명</td><td>53.0</td><td>44.3</td><td class="goodt">16% 감소</td></tr>
+      <tr><td>서 있는 3,000명 + 움직이는 1명</td><td>338</td><td>248</td><td class="goodt">27% 감소</td></tr>
+      <tr><td>서 있는 300명 + 움직이는 1명, 고스트 켬</td><td>60.7</td><td>53.9</td><td class="goodt">11% 감소</td></tr>
+      <tr><td>서 있는 3,000명 + 움직이는 1명, 고스트 켬</td><td>423</td><td>346</td><td class="goodt">18% 감소</td></tr>
+      <tr><td>무리 200 × 200(B 무리 200명은 서 있다)</td><td>3,615</td><td>3,762</td><td>흔들림 안(-3% ~ +10%)</td></tr>
+    </table>
+    <h3>4. 고스트 조각 띠 안만 (전 <code>e060238</code>, 후 <code>961c6aa</code>)</h3>
+    <table>
+      <tr><th>장면</th><th>전 (us/번)</th><th>후 (us/번)</th><th>변화</th></tr>
+      <tr><td>띠 밖 100명 + 띠 안 10명, 조각 만들기 한 번</td><td>4.04</td><td>2.12</td><td class="goodt">48% 감소</td></tr>
+      <tr><td>띠 밖 1,000명 + 띠 안 10명, 조각 만들기 한 번</td><td>29.7</td><td>15.5</td><td class="goodt">48% 감소</td></tr>
+    </table>
+    <ul>
+      <li>측정은 ZoneTests 안의 측정 테스트로 했다(저장소에 남기지 않음). Release x64, PC 한 대(논리 코어 16), 존 한 변 400, 유닛 틱은 한 스레드다.</li>
+      <li>틱 시간은 20~40틱 평균을 한 번으로 7번 재 중앙값을 냈다. 전·후 실행 파일은 번갈아 3번 돌렸다.</li>
+      <li>최대 대기는 같은 장면을 20틱 더 돌리는 동안, 다른 스레드 하나가 외딴 유닛에 <code>SessionsNear</code>를 쉬지 않고 불러 한 번에 걸린 시간의 최댓값이다.</li>
+      <li>무리 장면은 A 무리가 틱마다 칸 0과 칸 1을 오가, 칸 3의 B 무리와 보였다 안 보였다 한다.</li>
+      <li>고스트 조각은 <code>BuildGhostSync</code>를 200번 불러 한 번 평균을 냈다. 실린 유닛이 10개인지 매번 확인했다.</li>
+      <li>무리 200 × 200에서 건너뛰기 수정이 처음에 2~12% 느렸던 것은 이동 칸 멤버 배치 탓으로 보고, 참조 멤버를 맨 끝으로 옮긴 뒤 다시 쟀다. 표는 옮긴 뒤 값이다.</li>
+    </ul>
+  </details>
+
+  <details id="small-effects">
+    <summary>효과가 작거나 없던 장면과 이유</summary>
+    <h3>한 사람이 1,000명 칸에 들어갔다 나갔다(상태 한 번만 읽기)</h3>
+    <svg viewBox="0 0 960 110" role="img" aria-label="들어가는 틱 하나의 시간 구성">
+      <text x="20" y="20" font-size="13" font-weight="700">들어가는 틱 하나(1us = 1px)</text>
+      <text x="20" y="48" font-size="12.5">전</text>
+      <rect class="k1" x="50" y="34" width="588" height="22"/><text x="60" y="50" font-size="12">그대로인 일 약 588us(받는 사람마다 통 만들기, 패킷 직렬화)</text>
+      <rect class="bad" x="638" y="34" width="25" height="22"/><text x="670" y="50" font-size="12" class="tb">상태 읽기 999번 약 25us</text>
+      <text x="20" y="88" font-size="12.5">후</text>
+      <rect class="k1" x="50" y="74" width="588" height="22"/><text x="60" y="90" font-size="12">그대로인 일 약 588us</text>
+      <text x="646" y="90" font-size="12" class="tg">4% 감소</text>
+    </svg>
+    <ul>
+      <li>이 수정은 출현 알림을 만들 때의 일을 줄인다. 그래서 들어가는 틱에만 효과가 있고 나가는 틱에는 없다.</li>
+      <li>처음 측정은 두 틱의 평균이었다. 따로 재니 들어가는 틱은 612.7us에서 587.8us로 4% 줄었고, 나가는 틱은 420.5us에서 415.8us로 같았다.</li>
+      <li>줄어든 읽기 잠금 1,998번은 상태를 999번 덜 읽은 몫이다. 상태 읽기 한 번은 약 24ns라 약 24us이고, 실제로 준 25us와 맞다.</li>
+      <li>할당 10,162번은 그대로다. 받는 사람 1,000명마다 통을 만들고 패킷을 따로 직렬화하는 일이 남아 있다.</li>
+    </ul>
+
+    <h3>한 칸 400명이 모두 움직임(잠금 밖에서 모으기)</h3>
+    <ul>
+      <li>처음 측정에서 틱이 5% 늘었다고 적었지만, 번갈아 5번 다시 재니 53.0us와 53.3us로 같았다.</li>
+      <li>칸을 넘는 사람이 없어 기록이 0개다. 늘어난 일은 격자 잠금 두 번뿐이다(읽기 1,600 → 1,601번, 쓰기 801 → 802번, 할당 64번 그대로).</li>
+      <li>회차마다 차이는 +0.3, -0.2, +2.4, +1.7, -3.1us로 방향이 섞였다. 처음의 2.5us는 회차 사이 흔들림이었다.</li>
+    </ul>
+
+    <h3>무리 200 × 200(서 있는 유닛 건너뛰기)</h3>
+    <ul>
+      <li>B 무리 200명은 서 있어 건너뛰지만, 이 장면 틱의 대부분은 출현 알림 80,000줄이다.</li>
+      <li>아낀 이동 칸 잠금 200번은 한 번에 약 12ns로 약 2.4us(틱의 0.1%)다. 잠금 비용으로 셈한 값이고 따로 재지는 않았다.</li>
+    </ul>
+
+    <h3>서 있는 3,000명, 고스트 켬(고스트 조각 띠 안만)</h3>
+    <ul>
+      <li>존 전체에 고르게 선 3,000명 가운데 띠 안은 약 44%(약 1,320명)다.</li>
+      <li>띠 밖 약 1,680명은 잠금이 2번에서 1번으로 줄고, 띠 안 약 1,320명은 2번에서 3번으로 늘었다.</li>
+      <li>그래서 조각 하나에 약 4us(틱 450us의 1%)만 남는다. 회차 사이 흔들림(-10% ~ +3%)보다 훨씬 작다. 잠금 비용으로 셈한 값이다.</li>
+      <li>이 수정은 띠 안이 적은 존에서만 뜻이 있다.</li>
+    </ul>
+
+    <h3>모이는 부하에서 차이가 없던 이유</h3>
+    <ul>
+      <li>존 1에는 플레이어 300명만 있고, 틱마다 약 25명이 원 안에서 걷는다. 칸을 넘는 일이 적어 출현·사라짐이 적다.</li>
+      <li>공격이 없어 BASIC이 격자를 읽을 일이 적다. BASIC 대기 P99는 전·후 모두 21us였다.</li>
+      <li>존 1 틱 0.13~0.19ms 가운데 시야 갱신은 약 0.1~0.15ms다.</li>
+      <li>같은 부하에서 몬스터 704마리만 선 존 5는 틱이 0.29, 0.28ms에서 0.22, 0.22ms로 두 번 모두 줄었다. 서 있는 몬스터를 훑지 않게 된 몫과 띠 밖 몬스터의 상태를 읽지 않게 된 몫으로 본다(나눠 재지 않았다).</li>
+    </ul>
+    <p class="note">잠금·할당 수는 테스트 실행 파일의 import 표를 바꿔 틱 하나 동안 센 값이다. 칸 읽기 한 번의 비용은 경합 없이 위치(<code>GetPosition</code>) 12.1ns, 쓰러짐(<code>IsDead</code>) 10.9ns, 상태(<code>Describe</code>) 약 24ns다(100만 번 또는 10만 번 평균).</p>
+  </details>
+
+  <details>
+    <summary>서버 부하 회차별 값과 조건</summary>
+    <h3>사냥 부하와 경계 넘기 부하</h3>
+    <table>
+      <tr><th>부하 · 비교</th><th>지표</th><th>전</th><th>후</th></tr>
+      <tr><td rowspan="2">사냥, 존 5 · 잠금 밖에서 모으기만</td><td>BASIC 처리 시간의 1초마다 최대, 상위 10% (us)</td><td>652, 880, 804</td><td class="goodt">487, 435, 502</td></tr>
+      <tr><td>같은 값의 60초 중앙값 (us)</td><td>393, 420, 412</td><td class="goodt">292, 321, 288</td></tr>
+      <tr><td rowspan="2">사냥, 존 5 · 수정 넷 전부</td><td>시야 갱신 (ms)</td><td>1.54, 1.56, 1.56</td><td class="goodt">1.39, 1.41, 1.45</td></tr>
+      <tr><td>틱 전체 평균 (ms)</td><td>4.32, 4.57, 5.06</td><td>3.85, 3.87, 4.39</td></tr>
+      <tr><td>경계 넘기, 존 3 · 수정 넷 전부</td><td>시야 갱신 (ms)</td><td>0.184, 0.188</td><td class="goodt">0.151, 0.147</td></tr>
+    </table>
+    <ul>
+      <li>잠금 밖에서 모으기 하나만으로는 시야 갱신이 1.53~1.64ms에서 1.56~1.70ms로 조금 늘었다. 회차 범위가 겹친다.</li>
+      <li>사냥 부하의 틱 전체는 같은 커밋끼리도 3.85ms와 4.39ms로 갈렸다. 전투 판정 몫의 흔들림이다.</li>
+    </ul>
+    <p class="note">조건: <code>Scripts/perf.ps1 -Bots 300 -Duration 60</code>(준비 뒤 60초, <code>intervals.perf_ms</code> 1000, 할당 계수기 켬), 사냥은 <code>-Mode wander -BotArgs "--home-zone=5 --cross=0"</code>, 경계 넘기는 <code>-Mode handoff</code>. Release x64, 존 6개 · Zone 프로세스 3개 · World · Gateway. 커밋마다 worktree 로 새로 빌드(Rebuild)했고 실행마다 서버를 새로 띄웠다. 잠금 밖에서 모으기만: <code>07b22ca</code>와 <code>0c107a7</code>를 번갈아 3번. 수정 넷 전부(사냥): <code>07b22ca</code>와 <code>961c6aa</code>, 네 커밋을 차례로 3바퀴. 경계 넘기: <code>07b22ca</code>와 <code>c01024b</code>를 번갈아 2번. 처리 시간은 Zone 프로세스(존 4·5)의 [Perf] 레인 줄 <code>HandleMaxUs</code> 59개, 단계 시간은 [Perf] 단계 비율을 59회차 평균해 ms로 바꾼 값이다.</p>
+
+    <h3>모이는 부하(잠금 밖에서 모으기만)</h3>
+    <table>
+      <tr><th>회차</th><th>틱 중앙값(ms)</th><th>틱 P99 중앙값(ms)</th><th>BASIC 대기 P99 중앙값(us)</th><th>BASIC 대기 최대(us)</th><th>채팅 P99(ms)</th></tr>
+      <tr><td>전 1</td><td>0.27</td><td>0.42</td><td>24</td><td>202</td><td>11.6</td></tr>
+      <tr><td>후 1</td><td>0.21</td><td>0.36</td><td>23</td><td>1,794</td><td>11.7</td></tr>
+      <tr><td>전 2</td><td>0.18</td><td>0.30</td><td>21</td><td>2,196</td><td>11.6</td></tr>
+      <tr><td>후 2</td><td>0.17</td><td>0.29</td><td>22</td><td>1,136</td><td>11.6</td></tr>
+    </table>
+    <p class="note">조건: <code>Scripts/perf.ps1 -Mode gather -Bots 300 -Duration 60</code>, 모이는 곳은 존 1(600, 600). 전 = <code>07b22ca</code>, 후 = 같은 커밋 + 이 수정. 전 → 후 → 전 → 후 순서로 실행마다 서버를 새로 띄웠다. 대기 최대값은 전·후 모두 회차마다 0.2~2.2ms로 흔들렸다.</p>
+  </details>
+
+  <details>
     <summary>같은 결과 확인(받는 사람마다 받은 바이트)</summary>
-    <p>존 한 변 400(x 100~500)에 플레이어 400명(60%는 가운데 80x80에 몰리고 나머지는 고르게)과 한 번도 움직이지 않는 60명, 옆 존 고스트 30개를 두고 41틱을 돌렸다. 틱마다 대부분 최대 4씩 움직여 칸을 넘고, 5틱마다 5명이 나가고 5명이 들어오고, 7틱마다 6명을 존 이동 중으로 표시했다. 받는 사람마다 받은 패킷을 (패킷 id, 길이, 바이트) 순서대로 이어 해시했고, 옆 존으로 올린 고스트 조각도 바이트로 해시했다.</p>
+    <ul>
+      <li>존 한 변 400에 플레이어 400명(60%는 가운데 80x80에 몰림), 한 번도 움직이지 않는 60명, 옆 존 고스트 30개를 두고 41틱을 돌렸다.</li>
+      <li>틱마다 대부분 최대 4씩 움직여 칸을 넘고, 5틱마다 5명이 나가고 5명이 들어오고, 7틱마다 6명을 존 이동 중으로 표시했다.</li>
+      <li>받는 사람마다 받은 패킷을 (패킷 id, 길이, 바이트) 순서대로 이어 해시했고, 옆 존으로 올린 고스트 조각도 해시했다.</li>
+    </ul>
     <table>
       <tr><th></th><th>전</th><th>후</th></tr>
       <tr><td>받는 사람</td><td>500</td><td>500</td></tr>
@@ -340,19 +494,28 @@ states.push_back(Common::GhostState{unit.Describe(), unit.IsCrossingZone()});</p
       <tr><td>받는 사람별 해시(500줄 파일)</td><td colspan="2">같음(파일 비교 차이 0)</td></tr>
       <tr><td>고스트 조각 유닛 수 · 해시</td><td colspan="2">3,890 · 같음</td></tr>
     </table>
-    <p class="note">처음에는 쓰기 잠금을 하나로 두고 기록을 마지막에 한 번 넣었다. 그러자 받는 사람 하나(이 틱에 막 들어온 사람)가 받은 고스트 출현 7줄의 위치가 달랐다. 전에는 고스트 조각을 반영하기 전 값을 보냈는데, 한 번에 넣으면 반영한 뒤 값을 보냈다. 같은 틱의 이동 알림이 새 위치를 주므로 결과는 같지만, 바이트까지 같게 하려고 쓰기 잠금을 들어오고 나간 유닛 몫과 나머지 둘로 나눴다. 한 틱에 같은 존의 고스트 조각이 두 번 오면(드물다), 그 틱에 새로 생긴 고스트의 출현 알림은 그 틱의 마지막 조각 값을 싣는다. 전에는 처음 들어온 조각 값을 실었는데, 마지막 값이 더 최신이라 이 동작을 그대로 두었다. 이 경우는 위 시나리오에 없다.</p>
+    <ul>
+      <li>처음에는 쓰기 잠금을 하나로 두고 기록을 마지막에 한 번 넣었다. 그러자 이 틱에 막 들어온 사람 하나가 받은 고스트 출현 7줄의 위치가 달랐다. 그래서 쓰기 잠금을 둘로 나눴다.</li>
+      <li>한 틱에 같은 존의 고스트 조각이 두 번 오면(드물다), 그 틱에 새로 생긴 고스트의 출현 알림은 마지막 조각 값을 싣는다. 전에는 첫 조각 값이었다. 마지막 값이 더 최신이라 그대로 두었다. 이 경우는 위 시나리오에 없다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>부하 측정 중 BROADCAST 레인 대기가 튄 초</summary>
-    <p>후 1·후 2 회차에서 측정 구간 60초 중 1초씩, 알림 보내기 스레드 큐(BROADCAST)의 대기 최대가 8,752us, 9,471us로 튀었다. 그 초의 큐 길이 최대(<code>PendingMax</code>)는 0이었다. 쌓인 메시지가 없었는데 오래 기다렸다는 뜻이라, 일이 밀린 것이 아니라 스레드가 늦게 깨어났다고 본다. 같은 초에 다른 스레드 큐도 함께 늦었다(BASIC 최대 1.1~1.8ms, TICK 최대 0.8~2.0ms, 틱 박자 지연 P99 1.8~4.5ms). 프로세스 CPU는 1.6~4.7%로 낮았다. 전 회차에서는 이번에 나오지 않았지만, 같은 날 앞선 측정(이동 알림을 칸마다 한 번)에서는 전 쪽에서도 26.7ms까지 튀었다. 이 수정과는 관계없이 PC 쪽 스케줄링으로 프로세스 전체가 잠깐 멈춘 것으로 보인다(원인은 확인하지 않았다).</p>
+    <ul>
+      <li>모이는 부하의 후 1·후 2 회차에서 60초 중 1초씩, 알림 보내기 스레드 큐(BROADCAST)의 대기 최대가 8,752us, 9,471us로 튀었다.</li>
+      <li>그 초의 큐 길이 최대(<code>PendingMax</code>)는 0이었다. 쌓인 일이 없었는데 오래 기다렸으니, 스레드가 늦게 깨어난 것으로 본다.</li>
+      <li>같은 초에 다른 스레드 큐도 함께 늦었고(BASIC 최대 1.1~1.8ms, TICK 최대 0.8~2.0ms), 프로세스 CPU는 1.6~4.7%로 낮았다.</li>
+      <li>앞선 측정(이동 알림을 칸마다 한 번)에서는 전 쪽에서도 26.7ms까지 튀었다. 이 수정과 관계없이 PC 쪽 스케줄링으로 보인다(원인은 확인하지 않았다).</li>
+    </ul>
   </details>
 
   <details>
     <summary>대가와 남은 것</summary>
     <ul>
-      <li>격자 잠금을 세 번 잡는다(쓰기 둘, 읽기 하나). 칸 이동이 없는 장면에서는 틱이 몇 us 늘어난다.</li>
+      <li>격자 잠금을 세 번 잡는다(쓰기 둘, 읽기 하나). 칸 이동이 없는 장면에서는 잠금 두 번이 늘지만 틱에서는 보이지 않았다.</li>
       <li>들어온 사람이 받는 다른 유닛들의 출현 정보는 사람마다 따로 읽는다(대상이 매번 달라 나눌 수 없다).</li>
+      <li>띠 안 유닛은 위치를 한 번 더 읽는다. 띠 안이 많은 존에서는 아낀 몫과 거의 상쇄된다.</li>
     </ul>
   </details>
 </section>

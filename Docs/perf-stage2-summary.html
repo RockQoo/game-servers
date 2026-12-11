@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>2단계 성능 정리: 고친 것, 실제 부하에서 보인 것과 보이지 않은 것</title>
+<title>존 틱 성능 개선 일곱 가지: 어디서 효과가 보였나</title>
 <style>
   :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
           --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
@@ -54,8 +54,8 @@
 
 <header>
   <a class="more" href="index.html#docs">← 기록 목록</a>
-  <h1>2단계 성능 정리: 고친 것, 실제 부하에서 보인 것과 보이지 않은 것</h1>
-  <p class="lead">2026-12-11 · 커밋 <code>07b22ca</code> ~ <code>603275c</code> · 자세한 기록은 <a href="move-notify-per-cell.html">이동 알림을 칸마다 한 번</a>, <a href="aoi-tick-locks.html">시야 갱신의 잠금과 훑기 줄이기</a>, <a href="monster-tick-checks.html">몬스터가 틱마다 하던 확인 줄이기</a></p>
+  <h1>존 틱 성능 개선 일곱 가지: 어디서 효과가 보였나</h1>
+  <p class="lead">커밋 <code>07b22ca</code> ~ <code>603275c</code> · 수정마다 자세한 기록은 <a href="move-notify-per-cell.html">이동 알림을 칸마다 한 번</a>, <a href="aoi-tick-locks.html">시야 갱신의 잠금과 훑기 줄이기</a>, <a href="monster-tick-checks.html">몬스터가 틱마다 하던 확인 줄이기</a></p>
 </header>
 
 <main>
@@ -63,124 +63,242 @@
 <!-- ① 한눈에 -->
 <section id="overview">
   <h2>① 한눈에</h2>
-  <p class="one">2단계에서는 존 틱(50ms마다 도는 갱신) 안에서 사람 수나 유닛 수에 비례해 되풀이하던 일을 일곱 군데 줄였다. 마이크로 측정에서는 모두 줄었지만, 봇 300명 부하에서 틱 전체가 크게 준 것은 이동 알림을 칸마다 한 번 만들게 한 수정 하나다(모이는 부하 존 틱 63% 감소). 나머지는 부하 안의 해당 단계나 요청 처리 시간의 꼬리에서 보였고, 틱 전체로는 경계 넘기 부하에서 12%(0.04ms) 준 것이 가장 컸다.</p>
-  <table>
-    <tr><th>번호</th><th>증상</th><th>바꾼 것</th><th>마이크로 측정</th><th>봇 300명 부하</th></tr>
-    <tr><td>P-01</td><td>한 칸에 몰린 사람이 모두 움직이면 내용이 같은 이동 알림을 사람 수만큼 만들었다</td><td>이동 알림을 받는 사람이 선 칸마다 한 번 만든다</td><td>한 칸 400명 틱 2,810us → 66us</td><td class="goodt">모이는 부하 존 틱 0.59ms → 0.22ms, 팬아웃 1초 6,125번 → 436번</td></tr>
-    <tr><td>P-09</td><td>시야 갱신이 격자 쓰기 잠금 안에서 알림까지 모아, 격자를 읽는 요청이 기다렸다</td><td>잠금 안에서는 기록만 하고, 모으기는 잠금 밖과 읽기 잠금에서</td><td>무리 200 × 200 읽는 쪽 최대 대기 4,702us → 619us, 틱은 그대로</td><td class="goodt">사냥 부하 요청 처리 시간의 1초마다 최대(상위 10%) 약 40% 감소</td></tr>
-    <tr><td>P-10</td><td>칸에 들어온 유닛의 상태를 보는 사람 수만큼 다시 읽었다</td><td>기록 하나에 한 번만 읽는다</td><td>무리 200 × 200 틱 15% 감소</td><td rowspan="3">사냥 부하 시야 갱신 1.55ms → 1.42ms(넷 합쳐서), 몬스터만 선 존 틱 0.28ms → 0.22ms, 틱 전체로는 잡음 안</td></tr>
-    <tr><td>P-11</td><td>서 있는 유닛(룻, 쉬는 몬스터)도 틱마다 이동 칸을 잠갔다</td><td>이동 표시 사본(원자값)으로 서 있는 유닛을 건너뛴다</td><td>서 있는 3,000명 틱 27% 감소</td></tr>
-    <tr><td>P-12</td><td>옆 존에 올릴 고스트 조각을 만들 때 띠 밖 유닛의 상태까지 다 읽었다</td><td>위치를 먼저 보고 띠 안만 읽는다</td><td>띠 밖 1,000명 + 띠 안 10명 조각 만들기 48% 감소</td></tr>
-    <tr><td>P-14</td><td>쉬는 몬스터가 대상을 찾을 때 어그로 밖 플레이어의 칸도 잠갔다</td><td>위치 사본(원자값)으로 거리를 먼저 잰다</td><td>몰린 곳 존 틱 565us → 85us, 흩어진 곳 5~8% 감소</td><td>사냥 부하 유닛 틱 0.19ms → 0.15ms, 틱 전체로는 잡음 안</td></tr>
-    <tr><td>P-15</td><td>스포너가 틱마다 자리 전부와 룻 전부를 컨테이너에서 찾았다</td><td>죽음 통지로 대기열에 넣고 때가 된 것만 처리한다</td><td>자리 2,000 + 룻 2,000 존 틱 267us → 113us</td><td>사냥 부하 스포너 몫 0.05ms → 0.01ms, 몬스터만 선 존 틱 조금 감소</td></tr>
-  </table>
-  <p class="note">마이크로 측정 조건은 각 문서 ⑥절에 있다. 부하 측정 조건은 아래 ②절과 각 문서에 있다.</p>
+  <ul>
+    <li>존 틱(50ms마다 도는 갱신) 안에서 사람 수나 유닛 수만큼 되풀이하던 일을 일곱 군데 줄였다.</li>
+    <li>그 수정이 노린 장면(마이크로 측정)에서는 일곱 가지가 모두 줄었다.</li>
+    <li>봇 300명 부하에서 틱 전체가 크게 준 것은 이동 알림을 칸마다 한 번 만들게 한 수정(P-01) 하나다.</li>
+    <li>나머지 여섯 가지는 틱 안의 해당 단계에서만 줄어든 것이 보였다.</li>
+  </ul>
+  <svg viewBox="0 0 960 372" role="img" aria-label="수정 일곱 가지의 마이크로 측정 전후 막대와 봇 300명 부하 결과">
+    <text x="20" y="22" font-size="13" font-weight="700">수정</text>
+    <text x="290" y="22" font-size="13" font-weight="700">마이크로 측정(빨강 = 전, 초록 = 후)</text>
+    <text x="680" y="22" font-size="13" font-weight="700">봇 300명 부하에서</text>
+
+    <text x="20" y="54" font-size="12.5" font-weight="700">P-01 이동 알림을 칸마다 한 번</text>
+    <text x="20" y="72" font-size="11" class="m">한 칸 400명 틱</text>
+    <rect class="bad" x="290" y="42" width="300" height="14"/><text x="596" y="54" font-size="11.5">2,810us</text>
+    <rect class="good" x="290" y="60" width="7" height="14"/><text x="303" y="72" font-size="11.5" class="tg">66us, 98% 감소</text>
+    <text x="680" y="54" font-size="12" class="tg">모이는 부하 존 틱 0.59 → 0.22ms</text>
+    <text x="680" y="72" font-size="11" class="m">틱 전체가 63% 줄었다</text>
+
+    <text x="20" y="100" font-size="12.5" font-weight="700">P-09 잠금 밖에서 알림 모으기</text>
+    <text x="20" y="118" font-size="11" class="m">무리 200×200, 격자 읽는 쪽 최대 대기</text>
+    <rect class="bad" x="290" y="88" width="300" height="14"/><text x="596" y="100" font-size="11.5">4,702us</text>
+    <rect class="good" x="290" y="106" width="40" height="14"/><text x="336" y="118" font-size="11.5" class="tg">619us, 87% 감소</text>
+    <text x="680" y="100" font-size="12" class="tg">사냥 부하 요청 처리 최대 약 40% 감소</text>
+    <text x="680" y="118" font-size="11" class="m">틱 시간은 그대로</text>
+
+    <text x="20" y="146" font-size="12.5" font-weight="700">P-10 들어온 유닛 한 번만 읽기</text>
+    <text x="20" y="164" font-size="11" class="m">무리 200×200 틱</text>
+    <rect class="bad" x="290" y="134" width="300" height="14"/><text x="596" y="146" font-size="11.5">4,152us</text>
+    <rect class="good" x="290" y="152" width="256" height="14"/><text x="552" y="164" font-size="11.5" class="tg">3,546us, 15% 감소</text>
+    <text x="680" y="146" font-size="12">사냥 부하 시야 갱신 1.55 → 1.42ms</text>
+    <text x="680" y="164" font-size="11" class="m">P-09 ~ P-12 넷을 합친 값</text>
+
+    <text x="20" y="192" font-size="12.5" font-weight="700">P-11 서 있는 유닛 건너뛰기</text>
+    <text x="20" y="210" font-size="11" class="m">서 있는 3,000명 + 움직이는 1명 틱</text>
+    <rect class="bad" x="290" y="180" width="300" height="14"/><text x="596" y="192" font-size="11.5">338us</text>
+    <rect class="good" x="290" y="198" width="220" height="14"/><text x="516" y="210" font-size="11.5" class="tg">248us, 27% 감소</text>
+    <text x="680" y="192" font-size="12">몬스터만 선 존 틱 0.28 → 0.22ms</text>
+    <text x="680" y="210" font-size="11" class="m">P-11·P-12 몫으로 본다(나눠 재지 않음)</text>
+
+    <text x="20" y="238" font-size="12.5" font-weight="700">P-12 고스트 조각은 띠 안만</text>
+    <text x="20" y="256" font-size="11" class="m">띠 밖 1,000명 + 띠 안 10명, 조각 하나</text>
+    <rect class="bad" x="290" y="226" width="300" height="14"/><text x="596" y="238" font-size="11.5">29.7us</text>
+    <rect class="good" x="290" y="244" width="157" height="14"/><text x="453" y="256" font-size="11.5" class="tg">15.5us, 48% 감소</text>
+    <text x="680" y="238" font-size="12">위 두 줄의 합친 값에 들어 있다</text>
+    <text x="680" y="256" font-size="11" class="m">띠 안이 많은 존에서는 거의 상쇄된다</text>
+
+    <text x="20" y="284" font-size="12.5" font-weight="700">P-14 쉬는 몬스터 대상 찾기</text>
+    <text x="20" y="302" font-size="11" class="m">플레이어 300 + 쉬는 몬스터 300 틱</text>
+    <rect class="bad" x="290" y="272" width="300" height="14"/><text x="596" y="284" font-size="11.5">565us</text>
+    <rect class="good" x="290" y="290" width="45" height="14"/><text x="341" y="302" font-size="11.5" class="tg">85us, 85% 감소</text>
+    <text x="680" y="284" font-size="12">사냥 부하 유닛 틱 0.19 → 0.15ms</text>
+    <text x="680" y="302" font-size="11" class="m">틱 전체로는 흔들림 안</text>
+
+    <text x="20" y="330" font-size="12.5" font-weight="700">P-15 스포너는 죽음 통지로</text>
+    <text x="20" y="348" font-size="11" class="m">자리 2,000 + 룻 2,000 존 틱</text>
+    <rect class="bad" x="290" y="318" width="300" height="14"/><text x="596" y="330" font-size="11.5">267us</text>
+    <rect class="good" x="290" y="336" width="127" height="14"/><text x="423" y="348" font-size="11.5" class="tg">113us, 58% 감소</text>
+    <text x="680" y="330" font-size="12">사냥 부하 스포너 0.05 → 0.01ms</text>
+    <text x="680" y="348" font-size="11" class="m">틱 전체로는 흔들림 안</text>
+  </svg>
+  <p class="note">막대 길이는 줄마다 전 값을 같은 길이로 맞췄다. 마이크로 측정 조건은 각 문서의 ⑥절에, 부하 측정 조건은 아래 ⑤ 접어 두기에 있다.</p>
 </section>
 
 <!-- ② 실제 부하 -->
 <section id="real-load">
-  <h2>② 실제 부하에서 보인 효과</h2>
-  <p class="one">부하는 세 가지로 쟀다. 모이는 부하는 봇 300명이 몬스터 없는 마을(존 1)의 원 안에 모여 1초에 한 번 걷고 2초에 한 번 채팅한다. 사냥 부하는 봇 300명이 학살 숲(존 5, 몬스터 약 690마리)을 돌며 1초에 몬스터 약 350마리를 쓰러뜨린다. 경계 넘기 부하는 봇 300명이 5초마다 존 1과 존 3(몬스터 314마리)의 경계를 함께 넘는다.</p>
-
-  <h3>사냥 부하, 존 5의 틱 단계별 시간(3번 평균)</h3>
-  <svg viewBox="0 0 960 250" role="img" aria-label="사냥 부하에서 커밋별로 고친 단계의 시간">
-    <text x="20" y="22" font-size="14" font-weight="700">고친 단계만 그렸다(1ms = 300px). 전투 판정은 손대지 않은 단계다.</text>
-    <text x="20" y="62" font-size="13">07b22ca (P-01까지)</text>
-    <rect class="k1" x="190" y="46" width="465" height="24"/><rect class="k3" x="655" y="46" width="56" height="24"/><rect class="bad" x="711" y="46" width="15" height="24"/>
-    <text x="736" y="63" font-size="12.5">합 1.79ms</text>
-    <text x="20" y="102" font-size="13">961c6aa (P-12까지)</text>
-    <rect class="k1" x="190" y="86" width="425" height="24"/><rect class="k3" x="615" y="86" width="58" height="24"/><rect class="bad" x="673" y="86" width="15" height="24"/>
-    <text x="698" y="103" font-size="12.5">합 1.66ms</text>
-    <text x="20" y="142" font-size="13">c01024b (P-14까지)</text>
-    <rect class="k1" x="190" y="126" width="419" height="24"/><rect class="k3" x="609" y="126" width="44" height="24"/><rect class="bad" x="653" y="126" width="15" height="24"/>
-    <text x="678" y="143" font-size="12.5">합 1.60ms</text>
-    <text x="20" y="182" font-size="13">603275c (P-15까지)</text>
-    <rect class="k1" x="190" y="166" width="422" height="24"/><rect class="k3" x="612" y="166" width="46" height="24"/><rect class="bad" x="658" y="166" width="3" height="24"/>
-    <text x="671" y="183" font-size="12.5">합 1.57ms</text>
-    <rect class="k1" x="190" y="210" width="16" height="14"/><text x="212" y="222" font-size="12.5">시야 갱신</text>
-    <rect class="k3" x="300" y="210" width="16" height="14"/><text x="322" y="222" font-size="12.5">유닛 틱(몬스터 대상 찾기 포함)</text>
-    <rect class="bad" x="540" y="210" width="16" height="14"/><text x="562" y="222" font-size="12.5">스포너</text>
-    <text x="640" y="222" font-size="12.5" class="m">전투 판정은 같은 시간대 2.0~3.1ms로 흔들렸다</text>
-  </svg>
-  <table>
-    <tr><th>커밋</th><th>시야 갱신 (ms)</th><th>유닛 틱 (ms)</th><th>스포너 (ms)</th><th>전투 판정 (ms)</th><th>틱 전체 평균 (ms)</th></tr>
-    <tr><td><code>07b22ca</code></td><td>1.54, 1.56, 1.56</td><td>0.19, 0.18, 0.19</td><td>0.05, 0.05, 0.05</td><td>2.42, 2.66, 3.15</td><td>4.32, 4.57, 5.06</td></tr>
-    <tr><td><code>961c6aa</code></td><td>1.39, 1.41, 1.45</td><td>0.19, 0.20, 0.19</td><td>0.05, 0.05, 0.05</td><td>2.10, 2.10, 2.59</td><td>3.85, 3.87, 4.39</td></tr>
-    <tr><td><code>c01024b</code></td><td>1.40, 1.40, 1.39</td><td>0.15, 0.15, 0.15</td><td>0.05, 0.05, 0.05</td><td>2.68, 2.84, 1.98</td><td>4.39, 4.56, 3.68</td></tr>
-    <tr><td><code>603275c</code></td><td>1.42, 1.40, 1.40</td><td>0.15, 0.15, 0.16</td><td>0.008, 0.008, 0.011</td><td>2.14, 2.17, 2.66</td><td>3.85, 3.85, 4.35</td></tr>
-  </table>
-  <p>고친 단계는 커밋마다 회차와 상관없이 줄었다. 시야 갱신은 P-09~P-12에서 0.14ms, 유닛 틱은 P-14에서 0.04ms, 스포너는 P-15에서 0.04ms 줄어 셋을 합치면 0.22ms(고친 단계 합의 12%)다. 그러나 틱 전체는 커밋 순서대로 줄지 않았다. 틱의 절반 넘게를 차지하는 전투 판정(공격 알림 보내기)이 같은 커밋끼리도 회차마다 2.0~3.1ms로 흔들려, 0.22ms 차이를 덮는다.</p>
-  <p>격자 잠금 밖에서 모으기(P-09)만 따로 넣고 같은 부하로 재면, 요청 처리 스레드 큐(BASIC)가 한 요청을 처리한 시간의 1초마다 최대가 60초 중 상위 10%에서 652, 880, 804us에서 487, 435, 502us로 세 번 모두 줄었다. 공격 알림을 보내려고 격자를 읽는 요청이 시야 갱신의 쓰기 잠금을 덜 기다리게 된 것으로 본다(요청 하나하나의 잠금 대기는 따로 재지 않았다).</p>
-  <p class="note">조건: 2026-12-11, <code>Scripts/perf.ps1 -Mode wander -Bots 300 -Duration 60 -BotArgs "--home-zone=5 --cross=0"</code>(준비 뒤 60초, <code>intervals.perf_ms</code> 1000, 할당 계수기 켬), Release x64, PC 한 대(논리 코어 16), 존 6개 · Zone 프로세스 3개 · World · Gateway. 커밋마다 worktree 로 새로 빌드(Rebuild)했고, 04:46~05:04에 네 커밋을 차례로 3바퀴 돌렸으며 실행마다 서버를 새로 띄웠다. P-09만의 비교는 05:09~05:19에 <code>07b22ca</code>와 <code>0c107a7</code>를 번갈아 3번. 단계 시간은 [Perf] 줄의 단계 비율(50ms 대비 %, 소수 한 자리)을 측정 구간 59회차 평균해 ms로 바꾼 값이다.</p>
-
-  <h3>경계 넘기 부하, 존 3(플레이어 300명이 오가고 몬스터 314마리)</h3>
-  <table>
-    <tr><th>비교</th><th>지표</th><th>전 (회차마다)</th><th>후 (회차마다)</th></tr>
-    <tr><td><code>07b22ca</code> 와 <code>c01024b</code></td><td>시야 갱신 (ms)</td><td>0.184, 0.188</td><td class="goodt">0.151, 0.147</td></tr>
-    <tr><td><code>07b22ca</code> 와 <code>c01024b</code></td><td>틱 전체 평균 (ms)</td><td>0.335, 0.343</td><td class="goodt">0.301, 0.296</td></tr>
-    <tr><td><code>961c6aa</code> 와 <code>c01024b</code>(P-14만)</td><td>유닛 틱 (ms)</td><td>0.075, 0.068</td><td class="goodt">0.050, 0.051</td></tr>
-    <tr><td><code>961c6aa</code> 와 <code>c01024b</code>(P-14만)</td><td>틱 전체 평균 (ms)</td><td>0.305, 0.287</td><td>0.300, 0.291</td></tr>
-  </table>
-  <p>이 부하에서는 틱 전체가 0.34ms에서 0.30ms로 12% 줄었고, 대부분 시야 갱신 몫이다. 존 이동 지연(봇이 경계를 넘고 새 존 입장 통지를 받기까지)은 P99 73.7, 79.9ms에서 90.1, 72.2ms로 회차마다 흔들려 차이가 없었다. 존 틱이 0.3ms 안팎이라 50ms 틱 주기에서 보면 0.04ms는 0.1%도 안 되기 때문이다.</p>
-  <p class="note">조건: 같은 PC·설정, <code>Scripts/perf.ps1 -Mode handoff -Bots 300 -Duration 60</code>. <code>07b22ca</code>·<code>c01024b</code> 는 04:29~04:35 번갈아 2번, <code>961c6aa</code>·<code>c01024b</code> 는 05:03~05:09 번갈아 2번(서로 다른 묶음이라 두 묶음의 값을 섞어 비교하지 않는다).</p>
-
-  <h3>모이는 부하</h3>
-  <p>P-01은 이 부하에서 존 1 틱을 0.59ms에서 0.22ms로 63% 줄였다(<a href="move-notify-per-cell.html">이동 알림을 칸마다 한 번</a> ⑥절). P-09~P-14를 합친 비교(<code>07b22ca</code> 와 <code>c01024b</code>, 04:35~04:40 번갈아 2번)에서는 존 1 틱이 0.16, 0.19ms에서 0.16, 0.13ms로 잡음 안이었고, 몬스터만 704마리 선 존 5는 0.29, 0.28ms에서 0.22, 0.22ms로 두 번 모두 줄었다. 이유는 ④절에 있다.</p>
-</section>
-
-<!-- ③ 마이크로에서만 -->
-<section id="micro-only">
-  <h2>③ 마이크로 측정에서만 크게 보인 효과</h2>
-  <p class="one">아래 수치는 그 수정이 노린 장면을 일부러 크게 만든 측정이다. 봇 300명 부하에는 이런 장면이 없거나 작아서 같은 크기로는 나오지 않았다.</p>
+  <h2>② 봇 300명 부하에서 줄어든 것</h2>
   <ul>
-    <li>P-09: 무리 200명 둘이 서로 보였다 안 보였다 하는 틱에서 격자를 읽는 다른 스레드의 최대 대기가 4,702us에서 619us가 되었다. 봇 300명 부하에서는 무리가 한꺼번에 칸을 넘는 일이 없어, 요청 처리 시간의 1초마다 최대(상위 10%)가 0.65~0.88ms에서 0.44~0.50ms로 준 정도로만 보였다.</li>
-    <li>P-10: 무리 200 × 200 틱이 4,152us에서 3,546us가 되었다. 부하에서는 시야 갱신 감소에 섞여 따로 가를 수 없었다.</li>
-    <li>P-11: 서 있는 3,000명과 움직이는 1명 틱이 338us에서 248us가 되었다. 부하에서는 서 있는 몬스터만 있는 존(704마리)의 틱이 0.07ms 준 것으로 보였다.</li>
-    <li>P-12: 띠 밖 1,000명과 띠 안 10명에서 고스트 조각 만들기가 29.7us에서 15.5us가 되었다. 띠 안이 많은 존에서는 띠 안 유닛이 위치를 한 번 더 읽어 거의 상쇄된다(④절).</li>
-    <li>P-14: 플레이어 300명이 모인 곳을 쉬는 몬스터 300마리가 둘러쌀 때 틱이 565us에서 85us가 되었다. 사냥 부하에서는 유닛 틱이 0.04ms 준 정도였다. 쉬는 몬스터 곁에 플레이어가 수백 명씩 모이는 일이 드물기 때문으로 본다(추측, 몬스터마다 둘레 플레이어 수는 세지 않았다).</li>
-    <li>P-15: 몬스터 자리 2,000개와 룻 2,000개에서 존 틱이 267us에서 113us가 되었다. 부하의 존에는 자리가 255~704개라 스포너 몫 자체가 0.05ms였다.</li>
+    <li>사냥 부하에서는 봇 300명이 학살 숲(존 5, 몬스터 약 690마리)을 돌며 1초에 몬스터 약 350마리를 쓰러뜨린다.</li>
+    <li>모이는 부하에서는 봇 300명이 마을(존 1)의 원 안에 모여 1초에 한 번 걷고 2초에 한 번 채팅한다.</li>
+    <li>경계 넘기 부하에서는 봇 300명이 5초마다 존 1과 존 3의 경계를 함께 넘는다.</li>
+  </ul>
+  <svg viewBox="0 0 960 290" role="img" aria-label="부하별 단계 시간 전후 막대">
+    <text x="20" y="22" font-size="13" font-weight="700">부하 · 단계</text>
+    <text x="290" y="22" font-size="13" font-weight="700">시간(1ms = 300px, 빨강 = 전, 초록 = 후)</text>
+
+    <text x="20" y="54" font-size="12.5" font-weight="700">사냥 · 시야 갱신</text>
+    <text x="20" y="72" font-size="11" class="m">P-09 ~ P-12</text>
+    <rect class="bad" x="290" y="42" width="465" height="14"/><text x="761" y="54" font-size="11.5">1.55ms</text>
+    <rect class="good" x="290" y="60" width="422" height="14"/><text x="718" y="72" font-size="11.5" class="tg">1.41ms, 9% 감소</text>
+
+    <text x="20" y="100" font-size="12.5" font-weight="700">사냥 · 유닛 틱</text>
+    <text x="20" y="118" font-size="11" class="m">P-14</text>
+    <rect class="bad" x="290" y="88" width="56" height="14"/><text x="352" y="100" font-size="11.5">0.19ms</text>
+    <rect class="good" x="290" y="106" width="46" height="14"/><text x="342" y="118" font-size="11.5" class="tg">0.15ms, 18% 감소</text>
+
+    <text x="20" y="146" font-size="12.5" font-weight="700">사냥 · 스포너</text>
+    <text x="20" y="164" font-size="11" class="m">P-15</text>
+    <rect class="bad" x="290" y="134" width="15" height="14"/><text x="311" y="146" font-size="11.5">0.05ms</text>
+    <rect class="good" x="290" y="152" width="3" height="14"/><text x="299" y="164" font-size="11.5" class="tg">0.01ms, 82% 감소</text>
+
+    <text x="20" y="192" font-size="12.5" font-weight="700">모이는 부하 · 틱 전체</text>
+    <text x="20" y="210" font-size="11" class="m">P-01</text>
+    <rect class="bad" x="290" y="180" width="177" height="14"/><text x="473" y="192" font-size="11.5">0.59ms</text>
+    <rect class="good" x="290" y="198" width="66" height="14"/><text x="362" y="210" font-size="11.5" class="tg">0.22ms, 63% 감소</text>
+
+    <text x="20" y="238" font-size="12.5" font-weight="700">경계 넘기 · 틱 전체</text>
+    <text x="20" y="256" font-size="11" class="m">P-09 ~ P-14</text>
+    <rect class="bad" x="290" y="226" width="102" height="14"/><text x="398" y="238" font-size="11.5">0.34ms</text>
+    <rect class="good" x="290" y="244" width="90" height="14"/><text x="386" y="256" font-size="11.5" class="tg">0.30ms, 12% 감소</text>
+
+    <text x="20" y="282" font-size="11.5" class="m">사냥은 07b22ca와 603275c를 3번씩, 모이는 부하는 P-01 전후를 번갈아 2번씩, 경계 넘기는 07b22ca와 c01024b를 2번씩 잰 평균이다.</text>
+  </svg>
+  <ul>
+    <li>고친 단계는 커밋마다, 회차와 상관없이 줄었다.</li>
+    <li>사냥 부하에서 고친 단계 셋을 합치면 0.22ms 줄었다.</li>
+    <li>격자 잠금 밖에서 모으기(P-09)만 따로 넣으면, 요청 처리 스레드 큐(BASIC)가 요청 하나를 처리한 시간의 1초마다 최대가 약 40% 줄었다. 공격 알림을 보내려고 격자를 읽는 요청이 덜 기다리게 된 것으로 본다(요청마다 잠금 대기를 따로 재지는 않았다).</li>
   </ul>
 </section>
 
-<!-- ④ 효과 없던 장면 -->
+<!-- ③ 틱 전체로는 안 보인 이유 -->
+<section id="why-hidden">
+  <h2>③ 사냥 부하의 틱 전체로는 안 보인 이유</h2>
+  <svg viewBox="0 0 960 190" role="img" aria-label="사냥 부하 틱 하나의 구성과 흔들림 폭">
+    <text x="20" y="22" font-size="13" font-weight="700">사냥 부하 존 5의 틱 하나(1ms = 150px)</text>
+    <rect class="k1" x="20" y="38" width="236" height="34"/><text x="30" y="60" font-size="12.5">고친 단계 합 1.57ms</text>
+    <rect class="bad" x="256" y="38" width="300" height="34"/><text x="266" y="60" font-size="12.5">전투 판정(손대지 않음) 2.0ms</text>
+    <rect class="bad" x="556" y="38" width="165" height="34" style="fill:none;stroke-dasharray:5 4"/><text x="566" y="60" font-size="12.5">회차마다 +0 ~ 1.1ms</text>
+    <text x="730" y="60" font-size="12" class="m">전투 판정은 2.0 ~ 3.1ms</text>
+
+    <text x="20" y="108" font-size="13" font-weight="700">크기 비교</text>
+    <rect class="good" x="20" y="120" width="33" height="22"/><text x="60" y="136" font-size="12.5" class="tg">수정 일곱 가지로 줄인 몫 0.22ms</text>
+    <rect class="bad" x="20" y="150" width="165" height="22" style="stroke-dasharray:5 4"/><text x="192" y="166" font-size="12.5" class="tb">같은 커밋끼리도 전투 판정이 흔들린 폭 1.1ms</text>
+  </svg>
+  <ul>
+    <li>사냥 부하 틱의 절반 넘게는 손대지 않은 전투 판정(공격 알림 보내기)이다.</li>
+    <li>전투 판정은 같은 커밋끼리도 회차마다 2.0~3.1ms로 흔들렸다. 그래서 줄인 0.22ms가 틱 전체에서는 묻혔다.</li>
+    <li>전투 판정이 왜 이렇게 흔들리는지는 확인하지 않았다.</li>
+  </ul>
+</section>
+
+<!-- ④ 효과가 작거나 없던 장면 -->
 <section id="no-effect">
-  <h2>④ 효과가 없거나 작던 장면과 이유</h2>
-  <p class="one">처음 측정에서 "잡음 안"이나 "늘었다"로 적은 장면을 잠금 수와 할당 수를 세며 다시 쟀다. 효과가 정말 없던 것은 하나이고, 나머지는 효과가 있지만 회차 사이 흔들림보다 작았다.</p>
+  <h2>④ 효과가 작거나 없던 장면과 이유</h2>
+  <p class="one">처음 측정에서 "잡음 안"이나 "늘었다"로 적은 장면을, 틱 하나 동안 잡은 잠금 수와 할당 수를 세면서 다시 쟀다.</p>
   <table>
-    <tr><th>장면</th><th>처음 적은 것</th><th>다시 재서 확인한 것</th><th>이유</th></tr>
-    <tr><td>P-09, 한 칸 400명이 모두 움직임</td><td>틱 5% 늘었다</td><td>같다(번갈아 5번, 53.0us와 53.3us)</td><td>칸을 넘는 사람이 없어 기록이 0개다. 늘어난 일은 격자 잠금 두 번뿐이고 할당 수는 64번 그대로다. 처음의 2.5us는 회차 사이 흔들림이었다(확인).</td></tr>
-    <tr><td>P-10, 한 사람이 1,000명 칸에 드나듦</td><td>잡음 안(491us → 478us)</td><td>들어가는 틱만 4% 줄었다(612.7us → 587.8us), 나가는 틱은 같다</td><td>줄어든 것은 상태 읽기 999번(잠금 1,998번, 약 24us)뿐이다. 받는 사람 1,000명마다 통을 만들고 패킷을 따로 직렬화하는 일(할당 10,162번)은 그대로라 두 틱 평균으로는 2%다(확인).</td></tr>
-    <tr><td>P-11, 무리 200 × 200</td><td>잡음 안</td><td>다시 재지 않음</td><td>아낀 잠금은 서 있는 200명 몫 200번(약 2.4us)이고 틱 3,600us의 대부분은 출현 알림 80,000줄이다(잰 잠금 비용으로 셈한 값).</td></tr>
-    <tr><td>P-12, 서 있는 3,000명(고스트 켬)</td><td>잡음 안</td><td>다시 재지 않음</td><td>띠 밖 약 1,680명은 잠금이 하나 줄고 띠 안 약 1,320명은 하나 늘어, 조각 하나에 약 4us(틱의 1%)만 남는다(잰 잠금 비용으로 셈한 값).</td></tr>
-    <tr><td>P-14, 흩어진 장면(50명 × 30, 100명 × 10)</td><td>잡음 안</td><td>5~8% 줄었다(세 번 모두)</td><td>몬스터 하나의 둘레에 플레이어가 한 명이라 몬스터마다 잠금 2번만 준다(틱의 읽기 잠금 10,651번 중 3,000번). 처음 측정의 흔들림(-9% ~ +14%)이 효과보다 컸다(확인).</td></tr>
-    <tr><td>P-09~P-14, 모이는 부하의 존 1</td><td>잡음 안</td><td>같다</td><td>존 1에는 플레이어 300명만 있고 틱마다 약 25명이 원 안에서 걷는다. 칸을 넘는 출현·사라짐이 적고, 공격이 없어 격자를 읽는 요청이 적고, 쉬는 몬스터가 없다. 틱 0.13~0.19ms 가운데 시야 갱신이 약 0.1ms다(확인).</td></tr>
-    <tr><td>P-09~P-15, 사냥 부하의 틱 전체</td><td>(처음 측정 없음)</td><td>고친 단계는 줄었지만 틱 전체는 회차마다 흔들림</td><td>틱의 절반 넘게가 손대지 않은 전투 판정이고 이것이 회차마다 2.0~3.1ms로 흔들린다(확인). 전투 판정이 왜 이렇게 흔들리는지는 확인하지 않았다.</td></tr>
+    <tr><th>장면</th><th>다시 재 보니</th><th>이유</th></tr>
+    <tr><td>P-09, 한 칸 400명이 모두 움직임</td><td>같았다(처음 5% 증가는 흔들림)</td><td>칸을 넘는 사람이 없어 수정이 줄일 일이 없다. 늘어난 일은 격자 잠금 두 번뿐이다.</td></tr>
+    <tr><td>P-10, 한 사람이 1,000명 칸에 드나듦</td><td class="goodt">들어가는 틱이 4% 줄었다</td><td>상태 읽기 999번만 줄었다. 받는 사람마다 패킷을 따로 만드는 일은 그대로다.</td></tr>
+    <tr><td>P-11, 무리 200 × 200</td><td>다시 재지 않았다</td><td>틱 대부분이 출현 알림 80,000줄이고, 아낀 잠금은 약 2.4us다(셈한 값).</td></tr>
+    <tr><td>P-12, 서 있는 3,000명(고스트 켬)</td><td>다시 재지 않았다</td><td>띠 밖에서 아낀 잠금과 띠 안에서 늘어난 잠금이 거의 같다(셈한 값).</td></tr>
+    <tr><td>P-14, 흩어진 장면</td><td class="goodt">5~8% 줄었다</td><td>몬스터 둘레에 플레이어가 한 명뿐이라 몬스터마다 잠금 2번만 준다.</td></tr>
+    <tr><td>P-09 ~ P-14, 모이는 부하</td><td>같았다</td><td>칸을 넘는 사람이 적고, 공격도 몬스터도 없어 바뀐 코드가 거의 돌지 않는다.</td></tr>
   </table>
-  <p>처음 사냥 부하를 2번씩 쟀을 때는 <code>c01024b</code> 쪽 틱이 3.76, 3.80ms로 <code>07b22ca</code>의 3.28, 3.50ms보다 길어 2단계가 사냥에서 느려진 것처럼 보였다. 넷을 차례로 3바퀴 다시 돌리니 <code>07b22ca</code>도 3.66~4.22ms(중앙값 기준)로 나와, 차이는 전투 판정 몫의 흔들림이었다. 고친 단계(시야 갱신, 유닛 틱, 스포너)는 그때도 줄어 있었다.</p>
-  <p class="note">자세한 수치와 조건: <a href="aoi-tick-locks.html#small-effects">시야 갱신 문서의 "효과가 작거나 없던 장면과 이유"</a>, <a href="monster-tick-checks.html#small-effects">몬스터 문서의 같은 절</a>.</p>
+  <p class="note">자세한 수치: <a href="aoi-tick-locks.html#small-effects">시야 갱신 문서</a>, <a href="monster-tick-checks.html#small-effects">몬스터 문서</a>의 접어 두기.</p>
 </section>
 
 <!-- ⑤ 생긴 버그 -->
 <section id="bugs">
-  <h2>⑤ 2단계에서 생긴 버그와 동작 변경</h2>
-  <table>
-    <tr><th>들어온 커밋</th><th>무엇이 달라졌나</th><th>그래서 무엇이 나빴나</th><th>처리</th></tr>
-    <tr><td>P-11 <code>e060238</code></td><td>존 이동으로 들어온 사람을 고스트가 있던 자리에 끼우면(<code>AoiGrid::Replace</code>) 그 사람에게 이동 표시가 없어 서 있는 유닛 건너뛰기에 걸렸다. 그래서 격자 칸이 고스트의 옛 칸(떠난 존의 마지막 위치)에 남았다. 존 이동으로 떠난 사람을 고스트로 바꿔 끼울 때도 같았다.</td><td>그 사람이 들어온 뒤 서 있는 동안(봇 대기, 자리 비움, 시전 중) 시야 안 사람, 출현·사라짐 경계, 몬스터 대상 찾기가 한 칸 어긋난 칸을 기준으로 계산되었다. 옆 칸 사람에게 가야 할 출현 알림이 가지 않았다.</td><td class="goodt"><code>603275c</code>에서 고쳤다. 자리에 끼운 유닛은 평소 위치 갱신 뒤 이동 표시와 관계없이 한 번 칸을 맞춘다. (리뷰 C1-01)</td></tr>
-    <tr><td>P-09 <code>0c107a7</code></td><td>한 틱에 같은 존의 고스트 조각이 두 개 오면, 그 틱에 새로 생긴 고스트의 출현 알림이 첫 조각 값이 아니라 마지막 조각 값을 싣는다. 상태 읽기를 격자 잠금 밖, 두 조각을 다 반영한 뒤로 옮겼기 때문이다.</td><td>받는 사람이 받는 패킷 내용이 전과 다르다. 마지막으로 보이는 값은 같고, 중간에 그 조각의 공격 알림이 HP를 앞 값으로 되돌려 보일 수 있다.</td><td>고치지 않았다(B안). 마지막 조각 값이 더 최신이고 두 조각이 한 틱에 오는 일은 드물다. 시야 갱신 문서 ⑦절에 적었다. (리뷰 C1-02)</td></tr>
-  </table>
-  <p class="note">P-01, P-10, P-12, P-14, P-15는 같은 시나리오에서 받는 사람마다 받은 바이트(와 P-14·P-15는 몬스터 상태)의 해시가 전·후 같았고, 리뷰에서 지적이 없었다.</p>
+  <h2>⑤ 이 수정들로 생긴 버그와 동작 변경</h2>
+  <h3>P-11: 존을 옮긴 사람이 옛 칸에 남았다 — 고쳤다(<code>603275c</code>)</h3>
+  <ul>
+    <li>존 이동으로 들어온 사람을 고스트 자리에 끼우면(<code>AoiGrid::Replace</code>) 그 사람에게 이동 표시가 없었다.</li>
+    <li>그래서 서 있는 유닛 건너뛰기에 걸려, 격자 칸이 떠난 존의 마지막 위치에 남았다.</li>
+    <li>그 사람이 서 있는 동안 옆 칸 사람에게 가야 할 출현 알림이 가지 않았다.</li>
+    <li>지금은 자리에 끼운 유닛을 이동 표시와 관계없이 한 번 칸에 맞춘다.</li>
+  </ul>
+  <h3>P-09: 한 틱에 고스트 조각이 두 개 오면 출현 알림 값이 달라진다 — 그대로 두었다</h3>
+  <ul>
+    <li>그 틱에 새로 생긴 고스트의 출현 알림이 첫 조각 값이 아니라 마지막 조각 값을 싣는다.</li>
+    <li>마지막 값이 더 최신이고 두 조각이 한 틱에 오는 일은 드물어서 고치지 않았다.</li>
+  </ul>
+  <p class="note">나머지 다섯 가지는 같은 시나리오에서 받는 사람마다 받은 바이트의 해시가 전·후 같았다.</p>
 </section>
 
 <!-- ⑥ 접어 두기 -->
 <section id="more">
   <h2>⑥ 접어 두기</h2>
+
+  <details>
+    <summary>사냥 부하 회차별 값</summary>
+    <table>
+      <tr><th>커밋</th><th>시야 갱신 (ms)</th><th>유닛 틱 (ms)</th><th>스포너 (ms)</th><th>전투 판정 (ms)</th><th>틱 전체 평균 (ms)</th></tr>
+      <tr><td><code>07b22ca</code> (P-01까지)</td><td>1.54, 1.56, 1.56</td><td>0.19, 0.18, 0.19</td><td>0.05, 0.05, 0.05</td><td>2.42, 2.66, 3.15</td><td>4.32, 4.57, 5.06</td></tr>
+      <tr><td><code>961c6aa</code> (P-12까지)</td><td>1.39, 1.41, 1.45</td><td>0.19, 0.20, 0.19</td><td>0.05, 0.05, 0.05</td><td>2.10, 2.10, 2.59</td><td>3.85, 3.87, 4.39</td></tr>
+      <tr><td><code>c01024b</code> (P-14까지)</td><td>1.40, 1.40, 1.39</td><td>0.15, 0.15, 0.15</td><td>0.05, 0.05, 0.05</td><td>2.68, 2.84, 1.98</td><td>4.39, 4.56, 3.68</td></tr>
+      <tr><td><code>603275c</code> (P-15까지)</td><td>1.42, 1.40, 1.40</td><td>0.15, 0.15, 0.16</td><td>0.008, 0.008, 0.011</td><td>2.14, 2.17, 2.66</td><td>3.85, 3.85, 4.35</td></tr>
+    </table>
+    <ul>
+      <li>고친 단계(시야 갱신, 유닛 틱, 스포너)는 커밋 순서대로 줄었다.</li>
+      <li>틱 전체 평균은 커밋 순서대로 줄지 않았다. 전투 판정 칸이 같은 커밋 안에서도 크게 흔들린다.</li>
+      <li>처음 2번씩 쟀을 때는 <code>c01024b</code>의 틱이 3.76, 3.80ms로 <code>07b22ca</code>의 3.28, 3.50ms보다 길어 느려진 것처럼 보였다. 네 커밋을 차례로 3바퀴 다시 돌리니 이 차이는 전투 판정의 흔들림이었다.</li>
+    </ul>
+    <p class="note">조건: <code>Scripts/perf.ps1 -Mode wander -Bots 300 -Duration 60 -BotArgs "--home-zone=5 --cross=0"</code>(준비 뒤 60초, <code>intervals.perf_ms</code> 1000, 할당 계수기 켬), Release x64, PC 한 대(논리 코어 16), 존 6개 · Zone 프로세스 3개 · World · Gateway. 커밋마다 worktree 로 새로 빌드(Rebuild)했고, 네 커밋을 차례로 3바퀴 돌리며 실행마다 서버를 새로 띄웠다. 단계 시간은 [Perf] 줄의 단계 비율(50ms 대비 %)을 측정 구간 59회차 평균해 ms로 바꾼 값이다.</p>
+  </details>
+
+  <details>
+    <summary>P-09만 넣은 사냥 부하: 요청 처리 시간</summary>
+    <table>
+      <tr><th>지표</th><th>전 <code>07b22ca</code></th><th>후 <code>0c107a7</code></th></tr>
+      <tr><td>BASIC 처리 시간의 1초마다 최대, 60초 중 상위 10% (us)</td><td>652, 880, 804</td><td class="goodt">487, 435, 502</td></tr>
+      <tr><td>같은 값의 60초 중앙값 (us)</td><td>393, 420, 412</td><td class="goodt">292, 321, 288</td></tr>
+      <tr><td>틱 중 시야 갱신 (ms)</td><td>1.53, 1.56, 1.64</td><td>1.56, 1.70, 1.69</td></tr>
+    </table>
+    <ul>
+      <li>요청 처리 시간의 최대는 세 번 모두 줄었다.</li>
+      <li>P-09 하나만으로는 시야 갱신이 조금 늘었지만, 회차 범위가 겹쳐 차이라고 보기 어렵다.</li>
+    </ul>
+    <p class="note">조건: 위와 같은 부하, 두 커밋을 번갈아 3번. 처리 시간은 Zone 프로세스(존 4·5)의 [Perf] 레인 줄 <code>HandleMaxUs</code> 59개에서 낸 값이다.</p>
+  </details>
+
+  <details>
+    <summary>경계 넘기 부하와 모이는 부하</summary>
+    <table>
+      <tr><th>비교</th><th>지표</th><th>전</th><th>후</th></tr>
+      <tr><td><code>07b22ca</code> 와 <code>c01024b</code></td><td>시야 갱신 (ms)</td><td>0.184, 0.188</td><td class="goodt">0.151, 0.147</td></tr>
+      <tr><td><code>07b22ca</code> 와 <code>c01024b</code></td><td>틱 전체 평균 (ms)</td><td>0.335, 0.343</td><td class="goodt">0.301, 0.296</td></tr>
+      <tr><td><code>961c6aa</code> 와 <code>c01024b</code>(P-14만)</td><td>유닛 틱 (ms)</td><td>0.075, 0.068</td><td class="goodt">0.050, 0.051</td></tr>
+      <tr><td><code>961c6aa</code> 와 <code>c01024b</code>(P-14만)</td><td>틱 전체 평균 (ms)</td><td>0.305, 0.287</td><td>0.300, 0.291</td></tr>
+    </table>
+    <ul>
+      <li>경계 넘기 부하에서 틱 전체가 12% 줄었고, 대부분 시야 갱신 몫이다.</li>
+      <li>존 이동 지연(경계를 넘고 새 존 입장 통지를 받기까지)은 P99 73.7, 79.9ms에서 90.1, 72.2ms로 흔들려 차이가 없었다. 0.04ms는 50ms 틱 주기의 0.1%도 안 된다.</li>
+      <li>모이는 부하에서 P-09 ~ P-14를 합친 비교는 존 1 틱이 0.16, 0.19ms에서 0.16, 0.13ms로 흔들림 안이었다.</li>
+      <li>같은 부하에서 몬스터 704마리만 선 존 5는 0.29, 0.28ms에서 0.22, 0.22ms로 두 번 모두 줄었다.</li>
+    </ul>
+    <p class="note">조건: 같은 PC·설정, <code>-Mode handoff</code> 와 <code>-Mode gather</code>, <code>-Bots 300 -Duration 60</code>, 두 커밋을 번갈아 2번. 서로 다른 묶음의 값은 섞어 비교하지 않았다.</p>
+  </details>
+
+  <details>
+    <summary>마이크로 측정에서만 크게 보인 이유</summary>
+    <ul>
+      <li>마이크로 측정은 그 수정이 노린 장면을 일부러 크게 만든다. 봇 300명 부하에는 그런 장면이 없거나 작다.</li>
+      <li>P-09: 무리 200명이 한꺼번에 칸을 넘는 일이 부하에는 없다.</li>
+      <li>P-14: 쉬는 몬스터 곁에 플레이어가 수백 명씩 모이는 일이 드물다(추측, 몬스터마다 둘레 플레이어 수는 세지 않았다).</li>
+      <li>P-15: 부하의 존에는 몬스터 자리가 255~704개라 스포너 몫 자체가 0.05ms였다.</li>
+    </ul>
+  </details>
+
   <details>
     <summary>측정 방법</summary>
     <ul>
-      <li>마이크로 측정은 ZoneTests 안에 넣은 측정 테스트다(저장소에 남기지 않는다). 존 하나를 세우고 장면을 만든 뒤 틱을 수십 번 돌려 평균을 한 번으로, 7번의 중앙값을 냈다. 전·후 커밋을 각각 worktree 로 새로 빌드(Rebuild)하고 번갈아 3~5번 돌렸다. 증분 빌드는 헤더 변경을 놓친 적이 있어 쓰지 않았다.</li>
-      <li>잠금 수와 할당 수는 테스트 실행 파일의 import 표를 바꿔, 틱 하나 동안 모든 스레드가 부른 SRW 잠금 함수와 malloc 을 센 값이다. 제품 코드는 그대로다.</li>
-      <li>칸 읽기 한 번의 비용은 잠금 경합 없이 같은 유닛의 위치(<code>GetPosition</code>)를 100만 번 읽어 낸 평균이다(12.1ns, 쓰러짐 읽기 10.9ns, 상태 읽기 <code>Describe</code> 약 24ns). "잰 잠금 비용으로 셈한 값"은 이 값에 센 잠금 수를 곱한 것이다.</li>
-      <li>부하 측정은 <code>Scripts/perf.ps1</code>로 실행마다 서버를 새로 띄워 [Perf] 줄을 1초마다 남기고, 봇이 준비를 마친 뒤 60초 구간의 59회차만 썼다. 같은 묶음 안에서 커밋을 번갈아 돌린 값끼리만 비교했다.</li>
+      <li>마이크로 측정은 ZoneTests 안에 넣은 측정 테스트다(저장소에 남기지 않는다). 장면을 만든 뒤 틱을 수십 번 돌린 평균을 한 번으로 보고, 7번의 중앙값을 냈다.</li>
+      <li>전·후 커밋은 각각 worktree 로 새로 빌드(Rebuild)하고 번갈아 3~5번 돌렸다. 증분 빌드는 헤더 변경을 놓친 적이 있어 쓰지 않았다.</li>
+      <li>잠금 수와 할당 수는 테스트 실행 파일의 import 표를 바꿔, 틱 하나 동안 부른 SRW 잠금 함수와 malloc 을 센 값이다. 제품 코드는 그대로다.</li>
+      <li>칸 읽기 한 번의 비용은 경합 없이 위치(<code>GetPosition</code>)를 100만 번 읽은 평균 12.1ns다. "셈한 값"은 이 값에 잠금 수를 곱한 것이다.</li>
+      <li>부하 측정은 실행마다 서버를 새로 띄우고, 봇이 준비를 마친 뒤 60초 구간의 [Perf] 59회차만 썼다.</li>
     </ul>
   </details>
 </section>
