@@ -58,7 +58,7 @@
 <header>
   <a class="more" href="index.html#feature">← 기록 목록</a>
   <h1>시야 Near/Far: 5x5 셀을 보면서 알림 받는 사람은 43% 줄이기</h1>
-  <p class="lead">2026-12-04 · 커밋 <code>354ff40</code> · 비교 기준 <code>9e3a49b</code>(3x3 시야)</p>
+  <p class="lead">커밋 <code>354ff40</code> · 비교 기준 <code>9e3a49b</code>(3x3 시야)</p>
 </header>
 
 <main>
@@ -66,7 +66,11 @@
 <!-- ① 이슈 -->
 <section id="issue">
   <h2>① 이슈</h2>
-  <p class="one">시야가 3x3 셀이라, 자기 셀 가장자리에 서면 앞쪽으로 25밖에 보이지 않았다. 그래서 화면 안에 있어야 할 몬스터와 사람이 갑자기 나타나고 사라졌다. 시야를 5x5 셀로 넓히면 이 문제는 없어지지만, 이동 하나를 알려 줘야 하는 사람이 25.7명에서 60.6명으로 2.36배가 된다.</p>
+  <ul>
+    <li>시야가 3x3 셀이라, 자기 셀 가장자리에 서면 앞쪽으로 25밖에 보이지 않았다.</li>
+    <li>그래서 화면 안에 있어야 할 몬스터와 사람이 갑자기 나타나고 사라졌다.</li>
+    <li>시야를 5x5 셀로 넓히면 이 문제는 없어지지만, 이동 하나를 알려 줘야 하는 사람이 25.7명에서 60.6명으로 2.36배가 된다.</li>
+  </ul>
   <div class="nums">
     <div class="num"><small>한쪽으로 보이는 거리 (3x3)</small>25~50</div>
     <div class="num"><small>이동 하나를 받는 사람 (3x3)</small>25.7명</div>
@@ -78,7 +82,6 @@
 <!-- ② 문제 지점 -->
 <section id="where">
   <h2>② 문제 지점</h2>
-  <p class="one">틱(50ms마다 도는 갱신) 끝의 <code>Zone::UpdateAoi</code>가 움직인 유닛의 위치를 주변 3x3 셀 안 사람에게만 보냈다. 처음 들어올 때 시야를 채우는 <code>SendFullView</code>도 3x3만 썼다. 그래서 3x3 바깥의 유닛은 서버가 알려 주지 않아 화면에 없었다.</p>
   <svg viewBox="0 0 960 230" role="img" aria-label="3x3 시야와 보이지 않는 바깥 셀">
     <g transform="translate(40,10)">
       <rect class="off" x="0" y="0" width="40" height="40"/><rect class="off" x="42" y="0" width="40" height="40"/><rect class="off" x="84" y="0" width="40" height="40"/><rect class="off" x="126" y="0" width="40" height="40"/><rect class="off" x="168" y="0" width="40" height="40"/>
@@ -96,6 +99,11 @@
     <text x="290" y="156" font-size="13" class="tb">셀 하나를 넘는 순간 갑자기 나타난다.</text>
     <text x="290" y="196" font-size="12" class="m">354ff40^ · Src/Server/ZoneServer/Src/Zone/Zone.cpp UpdateAoi (aoi-&gt;ForEachNear)</text>
   </svg>
+  <ul>
+    <li>틱(50ms마다 도는 갱신) 끝의 <code>Zone::UpdateAoi</code>가 움직인 유닛의 위치를 주변 3x3 셀 안 사람에게만 보냈다.</li>
+    <li>처음 들어올 때 시야를 채우는 <code>SendFullView</code>도 3x3만 썼다.</li>
+    <li>그래서 3x3 바깥의 유닛은 서버가 알려 주지 않아 화면에 없었다.</li>
+  </ul>
 </section>
 
 <!-- ③ 원인 -->
@@ -103,15 +111,15 @@
   <h2>③ 원인</h2>
   <ul>
     <li>존 한 변을 100에서 200으로 넓혔지만, 셀 크기(25)와 시야 범위(3x3)는 그대로 두었다. 그래서 넓어진 화면에 비해 보이는 범위가 좁았다.</li>
-    <li>시야 안의 모든 사람에게 같은 빈도로 같은 알림을 보내는 구조였다. 이 구조에서 범위만 5x5로 넓히면, 새로 보이게 된 사람 모두에게 50ms마다 이동을 보내게 되어 받는 사람이 2.36배가 된다.</li>
+    <li>시야 안의 모든 사람에게 같은 빈도로 같은 알림을 보내는 구조였다.</li>
+    <li>이 구조에서 범위만 5x5로 넓히면, 새로 보이게 된 사람 모두에게 50ms마다 이동을 보내게 되어 받는 사람이 2.36배가 된다.</li>
   </ul>
 </section>
 
 <!-- ④ 구조 전후 -->
 <section id="change">
   <h2>④ 구조 전·후</h2>
-  <p class="one">보이는 범위는 5x5 셀로 넓혔다. 대신 가까운 3x3(Near)과 바깥 테두리(Far)에 보내는 알림을 나눴다. 멀리 있는 사람은 조금 늦게 움직여도 눈에 띄지 않으므로, Far에는 200ms마다 그 사이 마지막 위치만 보낸다.</p>
-  <svg viewBox="0 0 960 250" role="img" aria-label="이전 3x3 시야와 이후 Near Far 시야 비교">
+  <svg viewBox="0 0 960 262" role="img" aria-label="이전 3x3 시야와 이후 Near Far 시야 비교">
     <text x="40" y="22" font-size="14" font-weight="700" class="tb">전: 3x3 셀</text>
     <g transform="translate(40,34)">
       <rect class="off" x="0" y="0" width="38" height="38"/><rect class="off" x="40" y="0" width="38" height="38"/><rect class="off" x="80" y="0" width="38" height="38"/><rect class="off" x="120" y="0" width="38" height="38"/><rect class="off" x="160" y="0" width="38" height="38"/>
@@ -139,13 +147,12 @@
     <text x="660" y="196" font-size="13">Far에서 Near로 들어오면 출현 알림을</text>
     <text x="660" y="216" font-size="13">다시 보내 HP 같은 상태를 맞춘다.</text>
   </svg>
-  <table>
-    <tr><th>알림</th><th>전 (3x3)</th><th>후 Near (안쪽 3x3)</th><th>후 Far (바깥 테두리)</th></tr>
-    <tr><td>이동</td><td>50ms마다</td><td>50ms마다</td><td>200ms마다, 그 사이 마지막 위치만 (<code>intervals.far_move_ticks</code> = 4틱)</td></tr>
-    <tr><td>공격·피격</td><td>전부</td><td>전부</td><td>보내지 않음</td></tr>
-    <tr><td>죽은 한 방·부활</td><td>전부</td><td>전부</td><td>보냄</td></tr>
-    <tr><td>출현·사라짐</td><td>3x3 경계</td><td colspan="2">5x5 경계. Far에서 Near로 들어오면 출현 알림을 다시 보냄(<code>MoveResult::promoted</code>). Near에서 Far로 나갈 때는 사라짐 알림이 필요 없음</td></tr>
-  </table>
+  <ul>
+    <li>보이는 범위는 5x5 셀로 넓혔다. 대신 가까운 3x3(Near)과 바깥 테두리(Far)에 보내는 알림을 나눴다.</li>
+    <li>Near에는 전처럼 50ms마다 이동을 보내고, 공격·피격도 전부 보낸다.</li>
+    <li>멀리 있는 사람은 조금 늦게 움직여도 눈에 띄지 않는다. 그래서 Far에는 200ms마다(<code>intervals.far_move_ticks</code> = 4틱) 그 사이 마지막 위치만 보내고, 전투는 죽은 한 방·부활만 보낸다.</li>
+    <li>Near에서 Far로 나갈 때는 사라짐 알림이 필요 없다. Far에서 Near로 들어오면 출현 알림을 다시 보낸다(<code>MoveResult::promoted</code>).</li>
+  </ul>
 </section>
 
 <!-- ⑤ 핵심 코드 전후 -->
@@ -182,31 +189,65 @@ if (moved)
     });
 }</pre></div>
   </div>
-  <p class="note">왜: <code>ForEachVisible</code>은 5x5 안의 사람을 Near인지 Far인지와 함께 넘긴다. Near에게는 이번 틱에 움직였을 때(<code>moved</code>), Far에게는 Far 전송 틱이고 지난 Far 전송 뒤 움직였을 때(<code>farMoved</code> = <code>MoveComponent::TakeMovedForFar()</code>)만 보낸다. 고스트(옆 존 유닛의 복사본)도 같은 코드를 탄다.</p>
+  <ul>
+    <li><code>ForEachVisible</code>은 5x5 안의 사람을 Near인지 Far인지와 함께 넘긴다.</li>
+    <li>Near에게는 이번 틱에 움직였을 때(<code>moved</code>) 보낸다.</li>
+    <li>Far에게는 Far 전송 틱이고 지난 Far 전송 뒤 움직였을 때(<code>farMoved</code> = <code>MoveComponent::TakeMovedForFar()</code>)만 보낸다.</li>
+    <li>고스트(옆 존 유닛의 복사본)도 같은 코드를 탄다.</li>
+  </ul>
 </section>
 
 <!-- ⑥ 성능 전후 -->
 <section id="perf">
   <h2>⑥ 성능 전·후</h2>
   <h3 style="font-size:16px;margin:14px 0 4px">이동 하나를 받는 사람 수 (계산)</h3>
-  <table>
-    <tr><th>방식</th><th>받는 사람</th><th>5x5 전부와 비교</th></tr>
-    <tr><td>3x3 (전)</td><td>25.7명</td><td>-</td></tr>
-    <tr><td>5x5 전부, 50ms마다</td><td>60.6명</td><td>기준</td></tr>
-    <tr><td>5x5 Near/Far (후)</td><td class="goodt">34.4명</td><td class="goodt">43% 줄었다</td></tr>
-  </table>
-  <p class="note">조건: ①의 계산 조건과 같다. Far는 4틱마다 보내므로 틱 하나당 1/4로 계산했다. 3x3보다는 34% 늘었다(25.7명에서 34.4명).</p>
+  <svg viewBox="0 0 960 140" role="img" aria-label="방식별 이동 하나를 받는 사람 수 막대">
+    <text x="20" y="22" font-size="13" font-weight="700">방식</text>
+    <text x="250" y="22" font-size="13" font-weight="700">받는 사람(60.6명 = 400px)</text>
+    <text x="20" y="54" font-size="12.5" font-weight="700">3x3 (전)</text>
+    <rect class="k1" x="250" y="40" width="170" height="18"/><text x="428" y="54" font-size="12">25.7명</text>
+    <text x="20" y="88" font-size="12.5" font-weight="700">5x5 전부, 50ms마다</text>
+    <rect class="bad" x="250" y="74" width="400" height="18"/><text x="658" y="88" font-size="12">60.6명(2.36배)</text>
+    <text x="20" y="122" font-size="12.5" font-weight="700">5x5 Near/Far (후)</text>
+    <rect class="good" x="250" y="108" width="227" height="18"/><text x="485" y="122" font-size="12" class="tg">34.4명, 5x5 전부보다 43% 감소</text>
+  </svg>
+  <ul>
+    <li>5x5를 보면서도 받는 사람은 5x5 전부에 보낼 때보다 43% 적다.</li>
+    <li>3x3보다는 34% 늘었다(25.7명에서 34.4명).</li>
+    <li>Far는 4틱마다 보내므로 틱 하나당 1/4로 계산했다. 조건은 ①의 계산 조건과 같다.</li>
+  </ul>
 
   <h3 style="font-size:16px;margin:18px 0 4px">봇 500명 부하에서 서버가 쓴 CPU 시간</h3>
-  <table>
-    <tr><th>지표 (2회 평균)</th><th>A 3x3 (전)</th><th>B Near/Far (후)</th><th>C 5x5 전부</th><th>B와 C 비교</th></tr>
-    <tr><td>World CPU(초)</td><td>24.4</td><td class="goodt">33.0</td><td>74.4</td><td class="goodt">56% 줄었다</td></tr>
-    <tr><td>Gateway CPU(초)</td><td>39.4</td><td>58.5</td><td>66.3</td><td>12% 줄었다</td></tr>
-    <tr><td>Zone CPU 합(초, 프로세스 2개)</td><td>27.9</td><td>26.0</td><td>37.4</td><td>30% 줄었다</td></tr>
-    <tr><td>멈춤(STALL)</td><td>0</td><td>0</td><td>0</td><td>-</td></tr>
-  </table>
-  <p class="note">조건: 2026-12-04, <code>Tools/StressBot/bench.ps1</code>, 봇 500명 · 240초 · Release · Ryzen 7 9800X3D(논리 16) 한 대 · 존 4개(Zone 프로세스 2개) · World · Gateway. 커밋마다 따로 빌드해 A → B → C 순서를 2번 돌렸다. A = <code>9e3a49b</code>, B = <code>354ff40</code> <code>far_move_ticks=4</code>(지금 설정), C = <code>354ff40</code> <code>far_move_ticks=1</code>. 봇이 끝난 직후 프로세스 CPU 시간을 쟀다.</p>
-  <p>World는 클라이언트로 가는 알림을 Gateway로 넘기는 서버라서, 받는 사람이 늘면 가장 먼저 늘어난다. 2회만 재서 흔들림이 크다. 두 실행 모두 같은 방향인 World CPU(C가 B의 2배 이상)만 결론으로 쓴다.</p>
+  <svg viewBox="0 0 960 250" role="img" aria-label="서버별 CPU 시간 세 방식 막대">
+    <text x="20" y="22" font-size="13" font-weight="700">서버(2회 평균)</text>
+    <rect class="k1" x="250" y="10" width="14" height="14"/><text x="270" y="22" font-size="12">A 3x3 (전)</text>
+    <rect class="good" x="370" y="10" width="14" height="14"/><text x="390" y="22" font-size="12">B Near/Far (후)</text>
+    <rect class="bad" x="520" y="10" width="14" height="14"/><text x="540" y="22" font-size="12">C 5x5 전부(74.4초 = 400px)</text>
+
+    <text x="20" y="58" font-size="12.5" font-weight="700">World CPU</text>
+    <text x="20" y="76" font-size="11" class="m">B는 C보다 56% 적다</text>
+    <rect class="k1" x="250" y="40" width="131" height="14"/><text x="387" y="52" font-size="11.5">24.4초</text>
+    <rect class="good" x="250" y="58" width="177" height="14"/><text x="433" y="70" font-size="11.5" class="tg">33.0초</text>
+    <rect class="bad" x="250" y="76" width="400" height="14"/><text x="656" y="88" font-size="11.5">74.4초</text>
+
+    <text x="20" y="128" font-size="12.5" font-weight="700">Gateway CPU</text>
+    <text x="20" y="146" font-size="11" class="m">B는 C보다 12% 적다</text>
+    <rect class="k1" x="250" y="110" width="212" height="14"/><text x="468" y="122" font-size="11.5">39.4초</text>
+    <rect class="good" x="250" y="128" width="315" height="14"/><text x="571" y="140" font-size="11.5" class="tg">58.5초</text>
+    <rect class="bad" x="250" y="146" width="356" height="14"/><text x="612" y="158" font-size="11.5">66.3초</text>
+
+    <text x="20" y="198" font-size="12.5" font-weight="700">Zone CPU 합(프로세스 2개)</text>
+    <text x="20" y="216" font-size="11" class="m">B는 C보다 30% 적다</text>
+    <rect class="k1" x="250" y="180" width="150" height="14"/><text x="406" y="192" font-size="11.5">27.9초</text>
+    <rect class="good" x="250" y="198" width="140" height="14"/><text x="396" y="210" font-size="11.5" class="tg">26.0초</text>
+    <rect class="bad" x="250" y="216" width="201" height="14"/><text x="457" y="228" font-size="11.5">37.4초</text>
+  </svg>
+  <ul>
+    <li>World는 클라이언트로 가는 알림을 Gateway로 넘기는 서버라서, 받는 사람이 늘면 가장 먼저 늘어난다.</li>
+    <li>2회만 재서 흔들림이 크다. 두 실행 모두 같은 방향인 World CPU(C가 B의 2배 이상)만 결론으로 쓴다.</li>
+    <li>세 방식 모두 멈춤(STALL)은 0이었다.</li>
+  </ul>
+  <p class="note">조건: <code>Tools/StressBot/bench.ps1</code>, 봇 500명 · 240초 · Release · Ryzen 7 9800X3D(논리 16) 한 대 · 존 4개(Zone 프로세스 2개) · World · Gateway. 커밋마다 따로 빌드해 A → B → C 순서를 2번 돌렸다. A = <code>9e3a49b</code>, B = <code>354ff40</code> <code>far_move_ticks=4</code>(지금 설정), C = <code>354ff40</code> <code>far_move_ticks=1</code>. 봇이 끝난 직후 프로세스 CPU 시간을 쟀다.</p>
 </section>
 
 <!-- ⑦ 접어 두기 -->
@@ -214,7 +255,25 @@ if (moved)
   <h2>⑦ 접어 두기</h2>
 
   <details>
-    <summary>부하 측정 회차별 값 (1회 / 2회)</summary>
+    <summary>알림 종류별 전·후 표</summary>
+    <table>
+      <tr><th>알림</th><th>전 (3x3)</th><th>후 Near (안쪽 3x3)</th><th>후 Far (바깥 테두리)</th></tr>
+      <tr><td>이동</td><td>50ms마다</td><td>50ms마다</td><td>200ms마다, 그 사이 마지막 위치만 (<code>intervals.far_move_ticks</code> = 4틱)</td></tr>
+      <tr><td>공격·피격</td><td>전부</td><td>전부</td><td>보내지 않음</td></tr>
+      <tr><td>죽은 한 방·부활</td><td>전부</td><td>전부</td><td>보냄</td></tr>
+      <tr><td>출현·사라짐</td><td>3x3 경계</td><td colspan="2">5x5 경계. Far에서 Near로 들어오면 출현 알림을 다시 보냄(<code>MoveResult::promoted</code>). Near에서 Far로 나갈 때는 사라짐 알림이 필요 없음</td></tr>
+    </table>
+  </details>
+
+  <details>
+    <summary>부하 측정 표와 회차별 값 (1회 / 2회)</summary>
+    <table>
+      <tr><th>지표 (2회 평균)</th><th>A 3x3 (전)</th><th>B Near/Far (후)</th><th>C 5x5 전부</th><th>B와 C 비교</th></tr>
+      <tr><td>World CPU(초)</td><td>24.4</td><td class="goodt">33.0</td><td>74.4</td><td class="goodt">56% 줄었다</td></tr>
+      <tr><td>Gateway CPU(초)</td><td>39.4</td><td>58.5</td><td>66.3</td><td>12% 줄었다</td></tr>
+      <tr><td>Zone CPU 합(초, 프로세스 2개)</td><td>27.9</td><td>26.0</td><td>37.4</td><td>30% 줄었다</td></tr>
+      <tr><td>멈춤(STALL)</td><td>0</td><td>0</td><td>0</td><td>-</td></tr>
+    </table>
     <table>
       <tr><th>항목 (1회 / 2회 → 평균)</th><th>A 3x3</th><th>B Near/Far</th><th>C 5x5 매 틱</th><th>B ÷ C</th><th>B ÷ A</th></tr>
       <tr><td>판정 · STALL</td><td>통과 · 0 / 0</td><td>통과 · 0 / 0</td><td>통과 · 0 / 0</td><td>-</td><td>-</td></tr>
@@ -224,17 +283,21 @@ if (moved)
       <tr><td>봇이 받은 패킷(백만)</td><td>4.650 / 4.622 → 4.636</td><td>5.357 / 5.361 → 5.359</td><td>5.381 / 5.307 → 5.344</td><td>×1.00</td><td>×1.16</td></tr>
       <tr><td>처치 수</td><td>1697 / 1691</td><td>1712 / 1720</td><td>1728 / 1734</td><td>-</td><td>-</td></tr>
     </table>
-    <p class="note">측정 시각 2026-12-04 04:07~04:32. 서버는 실행마다 새로 띄웠다. B의 Gateway(67.5 / 49.5)와 Zone(17.5 / 34.4)은 두 실행 차이가 평균의 30%를 넘는다. 봇이 받은 패킷 수가 B와 C에서 같은 것은, 이동 알림이 받는 사람마다 틱당 한 통(목록)이라 통 수는 그대로이고 목록 길이만 달라지기 때문이다(바이트는 재지 않았다). 계산 쪽 측정 시간·반복 횟수·PC는 옛 기록에 없다.</p>
+    <ul>
+      <li>서버는 실행마다 새로 띄웠다.</li>
+      <li>B의 Gateway(67.5 / 49.5)와 Zone(17.5 / 34.4)은 두 실행 차이가 평균의 30%를 넘는다.</li>
+      <li>봇이 받은 패킷 수가 B와 C에서 같다. 이동 알림이 받는 사람마다 틱당 한 통(목록)이라 통 수는 그대로이고 목록 길이만 달라지기 때문이다(바이트는 재지 않았다).</li>
+      <li>계산 쪽 측정 시간·반복 횟수·PC는 옛 기록에 없다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>버린 대안</summary>
-    <table>
-      <tr><th>대안</th><th>판단</th></tr>
-      <tr><td>5x5 전부에 50ms마다 보내기</td><td>쓰지 않았다. 받는 사람이 3x3의 2.36배다.</td></tr>
-      <tr><td>셀을 40×40으로 키우기</td><td>쓰지 않았다. 셀 넓이가 2.56배가 되는 만큼 받는 사람도 늘어난다.</td></tr>
-      <tr><td>Near/Far로 보내는 빈도와 알림 종류를 나누기</td><td>썼다. 보이는 범위를 넓히면서 Far의 이동·전투 알림을 줄인다.</td></tr>
-    </table>
+    <ul>
+      <li>5x5 전부에 50ms마다 보내기는 쓰지 않았다. 받는 사람이 3x3의 2.36배다.</li>
+      <li>셀을 40×40으로 키우기도 쓰지 않았다. 셀 넓이가 2.56배가 되는 만큼 받는 사람도 늘어난다.</li>
+      <li>Near/Far로 보내는 빈도와 알림 종류를 나누는 안을 썼다. 보이는 범위를 넓히면서 Far의 이동·전투 알림을 줄인다.</li>
+    </ul>
   </details>
 
   <details>

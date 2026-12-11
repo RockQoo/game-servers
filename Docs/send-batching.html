@@ -66,10 +66,11 @@
   </defs>
 </svg>
 
+
 <header>
   <a class="more" href="index.html#fix">← 기록 목록</a>
   <h1>송신 묶기: 봇 500명에서 이동 확인이 187초 늦던 문제</h1>
-  <p class="lead">2026-12-03 · 커밋 <code>ff352d4</code>(Session 송신 묶기) · <code>cc61e88</code>(이동 알림을 틱마다 묶기) · 기준 <code>b97e56d</code></p>
+  <p class="lead">커밋 <code>ff352d4</code>(Session 송신 묶기) · <code>cc61e88</code>(이동 알림을 틱마다 묶기) · 기준 <code>b97e56d</code> · 이어지는 기록은 <a href="client-bundle.html">ClientBundle</a></p>
 </header>
 
 <main>
@@ -77,19 +78,23 @@
 <!-- ① 이슈 -->
 <section id="issue">
   <h2>① 이슈</h2>
-  <p class="one">봇 500명이 접속해 사냥하자, 내가 움직였다는 서버의 확인이 최대 <b>187초</b> 늦게 왔다. 연결은 끊기지 않았지만 몬스터 위치도 늦게 받아서 전투가 거의 진행되지 않았다. 이때 World 서버는 Gateway로 보낼 패킷을 <b>1,313만 개</b> 쌓아 두고 있었고, 메모리는 <b>5.4GB</b>까지 늘었다.</p>
+  <ul>
+    <li>봇 500명이 접속해 사냥하자, 내가 움직였다는 서버의 확인이 최대 187초 늦게 왔다.</li>
+    <li>연결은 끊기지 않았지만 몬스터 위치도 늦게 받아서 전투가 거의 진행되지 않았다.</li>
+    <li>이때 World 서버는 Gateway로 보낼 패킷을 1,313만 개 쌓아 두고 있었고, 메모리는 5.4GB까지 늘었다.</li>
+    <li>봇 50명과 200명에서는 늦은 시간이 3초 미만이었다.</li>
+  </ul>
   <div class="nums">
     <div class="num"><small>이동 확인이 늦은 최대 시간</small>187초</div>
     <div class="num"><small>World가 보내지 못하고 쌓아 둔 패킷</small>1,313만 개</div>
     <div class="num"><small>World 메모리</small>5.4GB</div>
   </div>
-  <p class="note">측정 조건: 부하 봇(<code>Tools/StressBot</code>) 500명, 240초. 봇 50명과 200명에서는 늦은 시간이 3초 미만이었다. "이동 확인"은 봇이 보낸 이동에 대해 서버가 확정한 위치가 돌아오는 것이다. 에코(Echo)는 받는 스레드가 바로 돌려줘서 게임 처리가 멈춰도 오기 때문에 기준으로 쓰지 않았다.</p>
+  <p class="note">측정 조건: 부하 봇(<code>Tools/StressBot</code>) 500명, 240초. "이동 확인"은 봇이 보낸 이동에 대해 서버가 확정한 위치가 돌아오는 것이다. 에코(Echo)는 받는 스레드가 바로 돌려줘서 게임 처리가 멈춰도 오기 때문에 기준으로 쓰지 않았다.</p>
 </section>
 
 <!-- ② 문제 지점 -->
 <section id="where">
   <h2>② 문제 지점</h2>
-  <p class="one">문제는 두 군데였다. Zone은 이동 입력이 하나 들어올 때마다 그 사람을 보는 모두에게 패킷을 하나씩 만들었다. 그리고 World의 세션(Session)은 그 패킷 하나마다 네트워크 스레드에 일을 넘기고, 소켓 보내기(<code>WSASend</code>)를 한 번씩 했다. 빨간 곳이 패킷마다 일한 자리다.</p>
   <svg viewBox="0 0 960 250" role="img" aria-label="입력마다 패킷이 생기고, World 세션이 패킷마다 보내기를 거는 문제 지점">
     <rect class="bad" x="10" y="60" width="210" height="130" rx="10"/>
     <text x="115" y="90" font-size="14" text-anchor="middle" font-weight="700">Zone</text>
@@ -124,28 +129,43 @@
     <text x="870" y="136" font-size="12" text-anchor="middle">서버 연결(Link)</text>
     <text x="870" y="154" font-size="12" text-anchor="middle">하나로 전원 몫</text>
   </svg>
-  <table>
-    <tr><th>자리</th><th>코드 위치</th><th>하던 일</th></tr>
-    <tr><td>Zone</td><td><code>ZoneServer/Src/Unit/MoveComponent.cpp</code> (<code>cc61e88^</code>)</td><td>이동 요청을 받자마자 <code>NotifyNear</code>로 둘레 사람 모두에게 이동 알림을 보냈다. 같은 사람이 50ms 안에 여러 번 움직이면 그 횟수만큼 보냈다</td></tr>
-    <tr><td>World 세션</td><td><code>Core/Src/Network/Session.cpp</code> <code>Enqueue</code> (<code>ff352d4^</code>)</td><td>패킷 하나마다 네트워크 스레드에 일을 넘기고(<code>Post</code>), 큐 맨 앞 패킷 하나만 <code>WSASend</code>에 넘겼다. 완료가 와야 다음 하나를 보냈다</td></tr>
-  </table>
+  <ul>
+    <li>Zone(<code>ZoneServer/Src/Unit/MoveComponent.cpp</code>, <code>cc61e88^</code>)은 이동 요청을 받자마자 <code>NotifyNear</code>로 둘레 사람 모두에게 이동 알림을 보냈다.</li>
+    <li>같은 사람이 50ms 안에 여러 번 움직이면 Zone은 그 횟수만큼 알림을 보냈다.</li>
+    <li>World의 세션(Session, <code>Core/Src/Network/Session.cpp</code> <code>Enqueue</code>, <code>ff352d4^</code>)은 패킷 하나마다 네트워크 스레드에 일을 넘기고(<code>Post</code>), 큐 맨 앞 패킷 하나만 <code>WSASend</code>에 넘겼다.</li>
+    <li>세션은 완료가 와야 다음 하나를 보냈다. 빨간 곳이 패킷마다 일한 자리다.</li>
+  </ul>
 </section>
 
 <!-- ③ 원인 -->
 <section id="cause">
   <h2>③ 원인</h2>
+  <svg viewBox="0 0 960 200" role="img" aria-label="들어오는 패킷 수와 나가는 패킷 수, 16초 사이 쌓인 큐">
+    <text x="20" y="22" font-size="14" font-weight="700">들어오는 양이 나가는 양보다 훨씬 많았다</text>
+    <text x="20" y="54" font-size="12.5" font-weight="700">Zone이 만든 이동 알림</text>
+    <text x="20" y="72" font-size="11" class="m">한 알림을 300~370명에게</text>
+    <rect class="bad" x="330" y="44" width="400" height="18"/><text x="736" y="58" font-size="12" class="tb">초당 약 156만 개</text>
+    <text x="20" y="100" font-size="12.5" font-weight="700">Gateway가 넘기는 양</text>
+    <text x="20" y="118" font-size="11" class="m">서버 연결 하나</text>
+    <rect class="k1" x="330" y="90" width="41" height="18"/><text x="377" y="104" font-size="12">초당 약 16만 개</text>
+    <text x="20" y="150" font-size="12.5" font-weight="700">World 덤프 두 번, 16초 간격</text>
+    <text x="20" y="168" font-size="11" class="m">Gateway로 보낼 큐 길이</text>
+    <rect class="k4" x="330" y="138" width="136" height="14"/><text x="472" y="150" font-size="11.5">첫 덤프 445만 개</text>
+    <rect class="bad" x="330" y="158" width="400" height="14"/><text x="736" y="170" font-size="11.5" class="tb">둘째 덤프 1,313만 개(868만 개 늘었다)</text>
+    <text x="20" y="194" font-size="11.5" class="m">두 덤프 모두 락을 기다리는 스레드는 0이었고, 네트워크 스레드 하나(Io#0)는 Session::DoWrite → WSASend 안에 있었다.</text>
+  </svg>
   <ul>
-    <li>World 덤프를 16초 간격으로 두 번 떠서 비교했다. 락을 기다리는 스레드는 0이었다. 네트워크 스레드 하나(Io#0)는 두 번 모두 <code>Session::DoWrite</code> → <code>WSASend</code> 안에 있었다. 그 16초 동안 Gateway로 보낼 큐는 445만 개에서 1,313만 개로 868만 개 늘었다. 멈춘 것이 아니라, 들어오는 양을 보내는 쪽이 따라가지 못한 것이다.</li>
-    <li>접속자 전원의 알림이 World → Gateway 서버 연결 하나로 모였다. 패킷 패킷 데이터는 20~40바이트로 작은데, 패킷 하나를 보낼 때마다 스레드를 옮기고, 시스템 호출을 하고, 완료 알림을 받는 고정 비용이 붙었다. 이 고정 비용이 패킷 데이터보다 훨씬 컸다.</li>
-    <li>보내는 패킷 수 자체도 많았다. Zone은 이동 입력 수 × 보는 사람 수만큼 패킷을 만들었다. 한 알림을 300~370명에게 보내서 초당 약 156만 개를 만들었고, Gateway가 넘기는 양은 초당 약 16만 개였다. 그래서 세션의 송신만 고쳐서는 부족했다.</li>
+    <li>World는 멈춘 것이 아니었다. 들어오는 양을 보내는 쪽이 따라가지 못했다.</li>
+    <li>접속자 전원의 알림이 World에서 Gateway로 가는 서버 연결 하나로 모였다.</li>
+    <li>패킷 데이터는 20~40바이트로 작은데, 패킷마다 스레드를 옮기고 시스템 호출을 하고 완료 알림을 받는 고정 비용이 붙었다. 이 고정 비용이 패킷 데이터보다 훨씬 컸다.</li>
+    <li>Zone은 이동 입력 수 × 보는 사람 수만큼 패킷을 만들었다. 그래서 세션의 송신만 고쳐서는 부족했다.</li>
   </ul>
 </section>
 
 <!-- ④ 구조 변경 -->
 <section id="change">
-  <h2>④ 구조 변경</h2>
-  <p class="one">두 가지를 바꿨다. 세션은 보낼 패킷을 버퍼에 이어 붙여 두었다가 한 번에 보낸다. Zone은 이동 입력을 기록만 해 두고, 틱(50ms마다 도는 갱신) 끝에 그동안 확정된 위치를 받는 사람마다 한 통으로 보낸다.</p>
-  <h3>이전</h3>
+  <h2>④ 구조 전·후</h2>
+  <h3>전</h3>
   <svg viewBox="0 0 960 140" role="img" aria-label="이전 구조: 입력마다 알림, 패킷마다 보내기">
     <rect class="bad" x="10" y="30" width="200" height="80" rx="10"/>
     <text x="110" y="58" font-size="14" text-anchor="middle" font-weight="700">Zone</text>
@@ -163,7 +183,7 @@
     <path class="ln" d="M820,70 L870,70"/>
     <rect class="b" x="870" y="40" width="80" height="60" rx="8"/><text x="910" y="75" font-size="12.5" text-anchor="middle">Client</text>
   </svg>
-  <h3>이후</h3>
+  <h3>후</h3>
   <svg viewBox="0 0 960 140" role="img" aria-label="이후 구조: 틱마다 받는 사람별 한 통, 쌓인 것을 한 번에 보내기">
     <rect class="good" x="10" y="30" width="200" height="80" rx="10"/>
     <text x="110" y="58" font-size="14" text-anchor="middle" font-weight="700">Zone</text>
@@ -181,17 +201,17 @@
     <path class="ln" d="M820,70 L870,70"/>
     <rect class="b" x="870" y="40" width="80" height="60" rx="8"/><text x="910" y="75" font-size="12.5" text-anchor="middle">Client</text>
   </svg>
-  <table>
-    <tr><th>자리</th><th>이전</th><th>이후</th></tr>
-    <tr><td>세션 송신 (<code>ff352d4</code>)</td><td>패킷마다 네트워크 스레드에 일을 넘기고, 하나씩 <code>WSASend</code></td><td>어느 스레드든 잠금 안에서 버퍼(<code>_pending</code>)에 이어 붙이기만 한다. 보내기 예약이 없을 때만 네트워크 스레드에 한 번 넘긴다. 네트워크 스레드는 쌓인 바이트를 통째로 <code>WSASend</code> 한다. 보내는 동안 쌓인 것은 다음 번에 같이 나간다</td></tr>
-    <tr><td>Zone 이동 알림 (<code>cc61e88</code>)</td><td>이동 입력마다 둘레 모두에게 바로 보냄</td><td>요청 처리 스레드 큐(BASIC)는 요청을 검사하고 마지막 위치만 기록한다. 틱 끝의 <code>UpdateAoi</code>가 확정된 이동을 모아 받는 사람별 목록 하나(<code>Z2CMoveNotify</code>)로 보낸다. 자기 이동 확인과 몬스터 이동도 같은 목록에 들어간다</td></tr>
-    <tr><td>존 틱</td><td>100ms</td><td>50ms. 클라이언트가 이동을 보내는 주기와 같게 맞췄다</td></tr>
-  </table>
+  <ol>
+    <li>세션 송신(<code>ff352d4</code>): 어느 스레드든 잠금 안에서 버퍼(<code>_pending</code>)에 이어 붙이기만 한다. 보내기 예약이 없을 때만 네트워크 스레드에 한 번 넘긴다.</li>
+    <li>네트워크 스레드는 쌓인 바이트를 통째로 <code>WSASend</code> 한다. 보내는 동안 쌓인 것은 다음 번에 같이 나간다.</li>
+    <li>Zone 이동 알림(<code>cc61e88</code>): 요청 처리 스레드 큐(BASIC)는 요청을 검사하고 마지막 위치만 기록한다. 틱(50ms마다 도는 갱신) 끝의 <code>UpdateAoi</code>가 확정된 이동을 모아 받는 사람별 목록 하나(<code>Z2CMoveNotify</code>)로 보낸다. 자기 이동 확인과 몬스터 이동도 같은 목록에 들어간다.</li>
+    <li>존 틱은 100ms에서 50ms로 줄였다. 클라이언트가 이동을 보내는 주기와 같게 맞췄다.</li>
+  </ol>
 </section>
 
 <!-- ⑤ 핵심 코드 전후 -->
 <section id="code">
-  <h2>⑤ 핵심 코드 전후</h2>
+  <h2>⑤ 핵심 코드 전·후</h2>
   <h3>세션: 패킷마다 네트워크 스레드에 넘기기에서, 버퍼에 이어 붙이고 한 번만 넘기기로</h3>
   <div class="pair" style="grid-template-columns:1fr">
     <div class="before" style="min-width:0"><b>전 — <code>Session::Enqueue</code> (ff352d4^, <code>Server/Core/Src/Network/Session.cpp</code>)</b>
@@ -223,7 +243,11 @@ if (needFlush)
     _worker.Post([self = shared_from_this()] { self-&gt;Flush(); });
 }</pre></div>
   </div>
-  <p class="note">왜: 보내기 예약(<code>_flushPosted</code>)이 이미 있으면 다시 넘기지 않는다. 그래서 네트워크 스레드로 넘기는 횟수가 패킷 수가 아니라 묶음 수가 된다. <code>WSASend</code>, 보내는 중인지 상태, 소켓 닫기는 예전처럼 네트워크 스레드 하나만 만진다. 한 스레드가 보낸 패킷의 순서는 그대로 지켜진다.</p>
+  <ul>
+    <li>보내기 예약(<code>_flushPosted</code>)이 이미 있으면 세션은 다시 넘기지 않는다. 그래서 네트워크 스레드로 넘기는 횟수가 패킷 수가 아니라 묶음 수가 된다.</li>
+    <li><code>WSASend</code>, 보내는 중인지 상태, 소켓 닫기는 예전처럼 네트워크 스레드 하나만 만진다.</li>
+    <li>한 스레드가 보낸 패킷의 순서는 그대로 지켜진다.</li>
+  </ul>
 
   <h3>Zone: 입력마다 바로 알리기에서, 틱 끝에 받는 사람별 목록에 넣기로</h3>
   <div class="pair" style="grid-template-columns:1fr">
@@ -250,25 +274,59 @@ context.zone.NotifyNear(context.player.GetUnitId(),
     });
 }</pre></div>
   </div>
-  <p class="note">왜: 받는 사람마다 목록(<code>batches</code>) 하나에 이번 틱에 움직인 사람들을 넣고, 틱 끝에 목록 하나를 패킷 하나로 보낸다. 패킷 수가 "움직인 사람 × 보는 사람"에서 "보는 사람"으로 줄어든다. 지금 코드에는 이후에 넣은 Near/Far 구분도 들어 있다(<a href="near-far.html">시야 Near/Far</a>).</p>
+  <ul>
+    <li>Zone은 받는 사람마다 목록(<code>batches</code>) 하나에 이번 틱에 움직인 사람들을 넣고, 틱 끝에 목록 하나를 패킷 하나로 보낸다.</li>
+    <li>그래서 패킷 수가 "움직인 사람 × 보는 사람"에서 "보는 사람"으로 줄어든다.</li>
+    <li>지금 코드에는 이후에 넣은 Near/Far 구분도 들어 있다(<a href="near-far.html">시야 Near/Far</a>).</li>
+  </ul>
 </section>
 
 <!-- ⑥ 성능 전후 -->
 <section id="perf">
-  <h2>⑥ 성능 전후</h2>
-  <table>
-    <tr><th>지표 (1회 / 2회)</th><th>묶기 전 (b97e56d)</th><th>세션 송신 묶기 (ff352d4)</th><th>이동 알림 틱 묶기 (cc61e88)</th></tr>
-    <tr><td>이동 확인이 3초 넘게 늦은 봇 (STALL 보고 줄)</td><td class="n">45 / 45</td><td class="n">45 / 42</td><td class="n"><b style="color:var(--good)">0 / 0</b></td></tr>
-    <tr><td>이동 확인이 늦은 최대 시간(초)</td><td class="n">195.9 / 201.4</td><td class="n">66.6 / 49.3</td><td class="n"><b style="color:var(--good)">3초 미만</b></td></tr>
-    <tr><td>World CPU 시간(초)</td><td class="n">694.6 / 802.7</td><td class="n">612.1 / 455.0</td><td class="n"><b style="color:var(--good)">21.4 / 21.3</b></td></tr>
-    <tr><td>World 최대 메모리(MB)</td><td class="n">8,075 / 12,336</td><td class="n">3,746 / 3,769</td><td class="n"><b style="color:var(--good)">21 / 20</b></td></tr>
-    <tr><td>Gateway CPU 시간(초)</td><td class="n">268.8 / 223.9</td><td class="n">459.2 / 452.1</td><td class="n"><b style="color:var(--good)">56.8 / 45.6</b></td></tr>
-    <tr><td>World가 Gateway로 보내지 못하고 쌓아 둔 패킷 최대</td><td class="n">109,160,000 / 158,430,000</td><td class="n">88,170,000 / 72,560,000</td><td class="n"><b style="color:var(--good)">0 / 0</b></td></tr>
-    <tr><td>봇이 받은 패킷(백만 개)</td><td class="n">16.04 / 12.88</td><td class="n">37.98 / 38.18</td><td class="n">6.12 / 6.16</td></tr>
-    <tr><td>몬스터 처치 수</td><td class="n">24 / 22</td><td class="n">32 / 36</td><td class="n">468 / 468</td></tr>
-  </table>
-  <p>세션 송신 묶기만으로는 부족했다. 보내는 양은 2.6배로 늘었지만 쌓이는 속도를 따라가지 못해 여전히 멈췄다. 이동 알림까지 틱마다 묶자 쌓인 패킷이 0이 됐고, World CPU 시간은 평균 748.7초에서 21.4초로 줄었다. 처치 수가 늘어난 것은 봇이 몬스터 위치를 제때 받아 싸울 수 있게 됐기 때문이다. 서버가 처리할 수 있는 최대량을 뜻하지는 않는다.</p>
-  <p class="note">조건: 2026-12-04 04:32~05:10 다시 잰 값. <code>Tools/StressBot/bench.ps1</code>, 봇 500명·240초, Release, Ryzen 7 9800X3D(논리 16), 존 4개(Zone 프로세스 2개)·World·Gateway. 커밋마다 worktree로 빌드해 서버·봇·설정을 그 커밋 것으로 돌렸다. 순서는 b97e56d → ff352d4 → cc61e88을 두 바퀴. 실행마다 서버를 새로 띄우고 봇이 끝난 직후 같은 시점에 쟀다. 쌓인 패킷은 World 로그에 10초마다 찍히는 값 중 최대다. Zone CPU는 실행마다 17.7초와 77.0초처럼 크게 흔들려 표에서 뺐다.</p>
+  <h2>⑥ 성능 전·후</h2>
+  <svg viewBox="0 0 960 420" role="img" aria-label="세 단계의 지표별 막대: 묶기 전, 세션 송신 묶기, 이동 알림 틱 묶기">
+    <text x="20" y="20" font-size="13" font-weight="700">지표</text>
+    <rect class="bad" x="330" y="9" width="14" height="12"/><text x="350" y="20" font-size="12">묶기 전(b97e56d)</text>
+    <rect class="k4" x="470" y="9" width="14" height="12"/><text x="490" y="20" font-size="12">세션 송신 묶기(ff352d4)</text>
+    <rect class="good" x="650" y="9" width="14" height="12"/><text x="670" y="20" font-size="12">이동 알림 틱 묶기(cc61e88)</text>
+
+    <text x="20" y="54" font-size="12.5" font-weight="700">이동 확인이 늦은 최대 시간</text>
+    <text x="20" y="72" font-size="11" class="m">1회 / 2회, 초</text>
+    <rect class="bad" x="330" y="42" width="395" height="14"/><text x="731" y="54" font-size="11.5">195.9 / 201.4</text>
+    <rect class="k4" x="330" y="60" width="115" height="14"/><text x="451" y="72" font-size="11.5">66.6 / 49.3</text>
+    <rect class="good" x="330" y="78" width="6" height="14"/><text x="342" y="90" font-size="11.5" class="tg">3초 미만</text>
+
+    <text x="20" y="130" font-size="12.5" font-weight="700">World CPU 시간</text>
+    <text x="20" y="148" font-size="11" class="m">1회 / 2회, 초</text>
+    <rect class="bad" x="330" y="118" width="400" height="14"/><text x="736" y="130" font-size="11.5">694.6 / 802.7</text>
+    <rect class="k4" x="330" y="136" width="285" height="14"/><text x="621" y="148" font-size="11.5">612.1 / 455.0</text>
+    <rect class="good" x="330" y="154" width="11" height="14"/><text x="347" y="166" font-size="11.5" class="tg">21.4 / 21.3</text>
+
+    <text x="20" y="206" font-size="12.5" font-weight="700">World 최대 메모리</text>
+    <text x="20" y="224" font-size="11" class="m">1회 / 2회, MB</text>
+    <rect class="bad" x="330" y="194" width="400" height="14"/><text x="736" y="206" font-size="11.5">8,075 / 12,336</text>
+    <rect class="k4" x="330" y="212" width="147" height="14"/><text x="483" y="224" font-size="11.5">3,746 / 3,769</text>
+    <rect class="good" x="330" y="230" width="2" height="14"/><text x="338" y="242" font-size="11.5" class="tg">21 / 20</text>
+
+    <text x="20" y="282" font-size="12.5" font-weight="700">World가 쌓아 둔 패킷 최대</text>
+    <text x="20" y="300" font-size="11" class="m">Gateway로 보내지 못한 것, 1회 / 2회</text>
+    <rect class="bad" x="330" y="270" width="400" height="14"/><text x="736" y="282" font-size="11.5">109,160,000 / 158,430,000</text>
+    <rect class="k4" x="330" y="288" width="240" height="14"/><text x="576" y="300" font-size="11.5">88,170,000 / 72,560,000</text>
+    <text x="336" y="318" font-size="11.5" class="tg">0 / 0</text>
+
+    <text x="20" y="358" font-size="12.5" font-weight="700">몬스터 처치 수</text>
+    <text x="20" y="376" font-size="11" class="m">많을수록 전투가 돌았다, 1회 / 2회</text>
+    <rect class="bad" x="330" y="346" width="20" height="14"/><text x="356" y="358" font-size="11.5">24 / 22</text>
+    <rect class="k4" x="330" y="364" width="29" height="14"/><text x="365" y="376" font-size="11.5">32 / 36</text>
+    <rect class="good" x="330" y="382" width="400" height="14"/><text x="736" y="394" font-size="11.5" class="tg">468 / 468</text>
+    <text x="20" y="414" font-size="11" class="m">막대 길이는 지표마다 가장 큰 값을 같은 길이로 맞추고, 두 회차의 평균으로 그렸다.</text>
+  </svg>
+  <ul>
+    <li>세션 송신 묶기만으로는 부족했다. 보내는 양은 2.6배로 늘었지만, 쌓이는 속도를 따라가지 못해 여전히 멈췄다.</li>
+    <li>이동 알림까지 틱마다 묶자 쌓인 패킷이 0이 됐고, World CPU 시간은 평균 748.7초에서 21.4초로 줄었다.</li>
+    <li>처치 수가 늘어난 것은 봇이 몬스터 위치를 제때 받아 싸울 수 있게 됐기 때문이다. 서버가 처리할 수 있는 최대량을 뜻하지는 않는다.</li>
+  </ul>
+  <p class="note">조건과 전체 표(Gateway CPU, 봇이 받은 패킷, STALL 줄 포함)는 ⑦ 접어 두기에 있다.</p>
 </section>
 
 <!-- ⑦ 접어 두기 -->
@@ -276,8 +334,39 @@ context.zone.NotifyNear(context.player.GetUnitId(),
   <h2>⑦ 접어 두기</h2>
 
   <details>
+    <summary>성능 전체 표와 측정 조건</summary>
+    <table>
+      <tr><th>지표 (1회 / 2회)</th><th>묶기 전 (b97e56d)</th><th>세션 송신 묶기 (ff352d4)</th><th>이동 알림 틱 묶기 (cc61e88)</th></tr>
+      <tr><td>이동 확인이 3초 넘게 늦은 봇 (STALL 보고 줄)</td><td class="n">45 / 45</td><td class="n">45 / 42</td><td class="n"><b style="color:var(--good)">0 / 0</b></td></tr>
+      <tr><td>이동 확인이 늦은 최대 시간(초)</td><td class="n">195.9 / 201.4</td><td class="n">66.6 / 49.3</td><td class="n"><b style="color:var(--good)">3초 미만</b></td></tr>
+      <tr><td>World CPU 시간(초)</td><td class="n">694.6 / 802.7</td><td class="n">612.1 / 455.0</td><td class="n"><b style="color:var(--good)">21.4 / 21.3</b></td></tr>
+      <tr><td>World 최대 메모리(MB)</td><td class="n">8,075 / 12,336</td><td class="n">3,746 / 3,769</td><td class="n"><b style="color:var(--good)">21 / 20</b></td></tr>
+      <tr><td>Gateway CPU 시간(초)</td><td class="n">268.8 / 223.9</td><td class="n">459.2 / 452.1</td><td class="n"><b style="color:var(--good)">56.8 / 45.6</b></td></tr>
+      <tr><td>World가 Gateway로 보내지 못하고 쌓아 둔 패킷 최대</td><td class="n">109,160,000 / 158,430,000</td><td class="n">88,170,000 / 72,560,000</td><td class="n"><b style="color:var(--good)">0 / 0</b></td></tr>
+      <tr><td>봇이 받은 패킷(백만 개)</td><td class="n">16.04 / 12.88</td><td class="n">37.98 / 38.18</td><td class="n">6.12 / 6.16</td></tr>
+      <tr><td>몬스터 처치 수</td><td class="n">24 / 22</td><td class="n">32 / 36</td><td class="n">468 / 468</td></tr>
+    </table>
+    <ul>
+      <li>도구는 <code>Tools/StressBot/bench.ps1</code>이고, 봇 500명이 240초 돌았다. Release, Ryzen 7 9800X3D(논리 16), 존 4개(Zone 프로세스 2개)·World·Gateway로 돌렸다.</li>
+      <li>커밋마다 worktree로 빌드해 서버·봇·설정을 그 커밋 것으로 돌렸다. 순서는 b97e56d → ff352d4 → cc61e88을 두 바퀴 돌았다.</li>
+      <li>실행마다 서버를 새로 띄우고, 봇이 끝난 직후 같은 시점에 쟀다. 처음 기록을 다시 잰 값이다(04:32~05:10).</li>
+      <li>쌓인 패킷은 World 로그에 10초마다 찍히는 값 중 최대다.</li>
+      <li>Zone CPU는 실행마다 17.7초와 77.0초처럼 크게 흔들려 표에서 뺐다.</li>
+    </ul>
+  </details>
+
+  <details>
     <summary>세션 송신 묶기만 따로 잰 시험 (봇 부하 아님)</summary>
-    <p class="note">조건: ff352d4 전후의 NetworkTests, 보내는 스레드 4개, 패킷 데이터 4바이트 패킷 20만 개, 3회. 봇 부하가 아니라 보내기에 걸린 시간만 비교했다. PC·빌드 설정·대표값을 고른 방식은 기록에 없다.</p>
+    <svg viewBox="0 0 960 80" role="img" aria-label="패킷 20만 개 보내기 시간 전후 막대">
+      <text x="20" y="28" font-size="12.5" font-weight="700">패킷 20만 개 보내기</text>
+      <rect class="bad" x="330" y="16" width="400" height="14"/><text x="736" y="28" font-size="11.5">1,720ms</text>
+      <rect class="good" x="330" y="36" width="35" height="14"/><text x="371" y="48" font-size="11.5" class="tg">150ms, ×0.087 (약 11.47배 빠름)</text>
+      <text x="20" y="72" font-size="11" class="m">빨강 = 이전, 초록 = 이후</text>
+    </svg>
+    <ul>
+      <li>ff352d4 전후의 NetworkTests에서, 보내는 스레드 4개가 패킷 데이터 4바이트 패킷 20만 개를 보내는 시간만 비교했다(3회).</li>
+      <li>봇 부하가 아니다. PC·빌드 설정·대표값을 고른 방식은 기록에 없다.</li>
+    </ul>
     <table>
       <tr><th>항목</th><th>이전</th><th>이후</th><th>배율 (이후 ÷ 이전)</th></tr>
       <tr><td>패킷 20만 개를 보내는 데 걸린 시간</td><td>1,720ms</td><td>150ms</td><td>×0.087 (약 11.47배 빠름)</td></tr>
@@ -285,8 +374,11 @@ context.zone.NotifyNear(context.player.GetUnitId(),
   </details>
 
   <details>
-    <summary>처음 기록한 값 (2026-12-03, 조건 기록이 부족함)</summary>
-    <p class="note">ff352d4 이전 → ff352d4 → cc61e88 단계의 처음 기록이다. 봇 500명, 240초이며 "같은 조건 세 번"으로 적혀 있다. 단계마다 3회 반복한 것인지, PC·빌드 설정·집계 시점은 기록이 없다. 그래서 위 ⑥의 다시 잰 값을 본 값으로 쓴다.</p>
+    <summary>처음 기록한 값 (조건 기록이 부족함)</summary>
+    <ul>
+      <li>ff352d4 이전 → ff352d4 → cc61e88 단계의 처음 기록이다. 봇 500명, 240초이며 "같은 조건 세 번"으로 적혀 있다.</li>
+      <li>단계마다 3회 반복한 것인지, PC·빌드 설정·집계 시점은 기록이 없다. 그래서 ⑥의 다시 잰 값을 본 값으로 쓴다.</li>
+    </ul>
     <table>
       <tr><th>항목</th><th>이전</th><th>이후</th><th>배율 (이후 ÷ 이전)</th></tr>
       <tr><td>이동 확인이 늦은 최대 시간</td><td>187초</td><td>3초 미만 (STALL 0)</td><td>×0.017 미만</td></tr>
@@ -296,18 +388,40 @@ context.zone.NotifyNear(context.player.GetUnitId(),
       <tr><td>처치 수</td><td>21</td><td>468</td><td>×22.29</td></tr>
       <tr><td>World → Gateway 쌓인 패킷</td><td>1,313만 개</td><td>0 (최대 308)</td><td>집계 시점이 불명확해 계산하지 않음</td></tr>
     </table>
-    <p>세션 송신 묶기 직후에는 늦은 최대 시간 40초, World 메모리 약 1GB, 쌓인 패킷 2,400만 개가 남았다. 같은 240초에 넘긴 패킷은 1,490만 개에서 3,860만 개로 늘었지만 STALL 판정은 실패했다.</p>
-    <p>이동 알림까지 묶은 뒤 봇이 받은 패킷은 3,860만 개에서 616만 개로 줄었다(×0.16). 같은 정보를 더 적은 패킷에 담은 결과다. 처치 수는 36에서 468로 늘었다(×13). DB와 봇의 골드·아이템 합도 같았다(골드 2,808 / 181명, 아이템 62·35·35).</p>
+    <ul>
+      <li>세션 송신 묶기 직후에는 늦은 최대 시간 40초, World 메모리 약 1GB, 쌓인 패킷 2,400만 개가 남았다.</li>
+      <li>같은 240초에 넘긴 패킷은 1,490만 개에서 3,860만 개로 늘었지만 STALL 판정은 실패했다.</li>
+      <li>이동 알림까지 묶은 뒤 봇이 받은 패킷은 3,860만 개에서 616만 개로 줄었다(×0.16). 같은 정보를 더 적은 패킷에 담은 결과다.</li>
+      <li>처치 수는 36에서 468로 늘었다(×13). DB와 봇의 골드·아이템 합도 같았다(골드 2,808 / 181명, 아이템 62·35·35).</li>
+    </ul>
   </details>
 
   <details>
     <summary>세션 송신 묶기의 세부 동작</summary>
+    <svg viewBox="0 0 960 150" role="img" aria-label="쌓는 버퍼와 보내는 버퍼를 맞바꾸는 모양">
+      <rect class="k1" x="20" y="30" width="190" height="80" rx="8"/>
+      <text x="115" y="56" font-size="13" text-anchor="middle" font-weight="700">보내는 스레드 여럿</text>
+      <text x="115" y="78" font-size="12" text-anchor="middle">잠금 안에서 붙이기</text>
+      <text x="115" y="96" font-size="11" text-anchor="middle" class="m">예약이 없을 때만 Post</text>
+      <path class="ln" d="M210,70 L270,70"/>
+      <rect class="k4" x="270" y="30" width="200" height="80" rx="8"/>
+      <text x="370" y="56" font-size="13" text-anchor="middle" font-weight="700">쌓는 버퍼 _pending</text>
+      <text x="370" y="78" font-size="12" text-anchor="middle">보내는 동안 온 바이트는</text>
+      <text x="370" y="96" font-size="12" text-anchor="middle">다음 묶음으로</text>
+      <path class="ln" d="M470,70 L530,70"/><text x="500" y="60" font-size="11" text-anchor="middle" class="m">맞바꿈</text>
+      <rect class="good" x="530" y="30" width="200" height="80" rx="8"/>
+      <text x="630" y="56" font-size="13" text-anchor="middle" font-weight="700">보내는 버퍼 _sending</text>
+      <text x="630" y="78" font-size="12" text-anchor="middle">네트워크 스레드가 WSASend</text>
+      <text x="630" y="96" font-size="11" text-anchor="middle" class="m">일부만 가면 _sendOffset부터</text>
+      <path class="ln" d="M730,70 L790,70"/>
+      <rect class="b" x="790" y="40" width="150" height="60" rx="8"/><text x="865" y="66" font-size="12.5" text-anchor="middle">Gateway</text><text x="865" y="86" font-size="11" text-anchor="middle" class="m">서버 연결</text>
+      <text x="20" y="138" font-size="11.5" class="m">두 버퍼는 다시 쓴다. 4MB를 넘게 커진 버퍼는 보낸 뒤 용량을 놓는다.</text>
+    </svg>
     <ul>
       <li>보내는 스레드는 잠금 안에서 바이트를 붙인다. 보내기 예약(<code>Flush</code>)이 없을 때만 네트워크 스레드에 넘긴다.</li>
-      <li>네트워크 스레드는 쌓인 버퍼(<code>_pending</code>)와 보내는 버퍼(<code>_sending</code>)를 맞바꿔 보낸다. 보내는 동안 쌓인 바이트는 다음 묶음으로 나간다. 묶음 크기는 패킷이 도착하는 시점에 따라 달라진다.</li>
+      <li>네트워크 스레드는 쌓인 버퍼(<code>_pending</code>)와 보내는 버퍼(<code>_sending</code>)를 맞바꿔 보낸다. 묶음 크기는 패킷이 도착하는 시점에 따라 달라진다.</li>
       <li>일부만 보내진 경우는 <code>_sendOffset</code>부터 이어 보낸다.</li>
       <li>여러 스레드가 동시에 보내면 그 사이 순서는 잠금을 잡은 순서다. 한 스레드 안에서 보낸 순서는 지켜진다.</li>
-      <li>두 버퍼는 다시 쓴다. 4MB를 넘게 커진 버퍼는 보낸 뒤 용량을 놓는다.</li>
     </ul>
   </details>
 
@@ -329,7 +443,8 @@ context.zone.NotifyNear(context.player.GetUnitId(),
       <li>존 틱을 100ms에서 50ms로 줄여 틱이 더 자주 돈다. 처음 기록의 틱 P99는 수십 µs였다.</li>
       <li>세션에 이어 붙이는 복사와 잠금이 생겼다.</li>
       <li>보내기 큐의 상한과, 넘쳤을 때의 처리(역압)는 아직 정하지 않았다. 서버끼리 연결을 끊으면 전원이 영향을 받으므로 넘쳤을 때 할 일을 정해야 한다.</li>
-      <li>500명에서는 통과했지만 몇 명까지 버티는지는 재지 않았다. Gateway 네트워크 스레드는 2개이고, World 서버 연결을 받는 일이 한 스레드에 모이는 구조도 남아 있다. 이후 Zone·World 사이의 패킷 수는 <a href="client-bundle.html">ClientBundle</a>로 더 줄였다.</li>
+      <li>500명에서는 통과했지만 몇 명까지 버티는지는 재지 않았다. Gateway 네트워크 스레드는 2개이고, World 서버 연결을 받는 일이 한 스레드에 모이는 구조도 남아 있다.</li>
+      <li>이후 Zone과 World 사이의 패킷 수는 <a href="client-bundle.html">ClientBundle</a>로 더 줄였다.</li>
     </ul>
   </details>
 </section>

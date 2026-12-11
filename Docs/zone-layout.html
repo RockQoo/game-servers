@@ -82,7 +82,7 @@
 <header>
   <a class="more" href="index.html#docs">← 기록 목록</a>
   <h1>맵 배치: 존 6개, 무리와 소품, 존 서버 3개</h1>
-  <p class="lead">2026-12-10 · 브랜치 <code>feature/zone-layout</code> · 마을 1개와 사냥터 5개, 부하 확인용 학살 숲</p>
+  <p class="lead">브랜치 <code>feature/zone-layout</code> · 마을 1개와 사냥터 5개, 부하 확인용 학살 숲</p>
 </header>
 
 <main>
@@ -90,32 +90,41 @@
 <!-- ① 무엇이 들어갔나 -->
 <section id="what">
   <h2>① 무엇이 들어갔나</h2>
-  <p>맵을 존 4개(2×2, 한 변 200)에서 존 6개(가로 3 × 세로 2, 한 변 400)로 바꿨다. 위 줄은 고블린 목책 야영지, 마을, 오크 진영이고 아래 줄은 언데드 묘지, 학살 숲, 골렘 바위다. 마을이 입장 존이라 새 캐릭터는 마을 한가운데에 선다. 마을에는 울타리·가판대·모닥불·상자·통만 있고 몬스터는 없다.</p>
-  <p>사냥터마다 몬스터가 3~13마리씩 무리를 지어 40~64곳에 서고, 무리 한가운데에는 그 존 분위기의 소품(천막, 목책, 묘비, 바위 기둥 등)이 선다. 몬스터 종류는 존 분위기를 따르고, 새로 넣은 몬스터 9종(id 11~19)은 새 번호를 받았다. 난이도는 학살 숲 &lt; 고블린 &lt; 언데드 &lt; 오크 &lt; 골렘 순서이고, 골렘 바위 한가운데에는 보스 진흙 거인이 하나 선다.</p>
-  <p>존 서버는 프로세스 3개가 존을 2개씩 맡는다(1·2, 3·6, 4·5). 그래서 위·아래 경계와 좌·우 경계 중 일부는 같은 프로세스 안 존 이동이고, 나머지는 프로세스 사이 존 이동이다. 클라이언트는 경계선 색으로 이 차이를 보여 준다.</p>
+  <svg viewBox="0 0 960 200" role="img" aria-label="존 4개에서 존 6개로 바뀐 맵">
+    <text x="20" y="22" font-size="13" font-weight="700" class="m">전: 존 4개(2×2, 한 변 200)</text>
+    <rect class="b" x="20" y="36" width="70" height="70"/><rect class="b" x="90" y="36" width="70" height="70"/>
+    <rect class="b" x="20" y="106" width="70" height="70"/><rect class="b" x="90" y="106" width="70" height="70"/>
+    <path class="ln" d="M200,106 L268,106"/>
+    <text x="300" y="22" font-size="13" font-weight="700" class="tg">후: 존 6개(가로 3 × 세로 2, 한 변 400)</text>
+    <rect class="k3" x="300" y="36" width="140" height="70"/><text x="370" y="76" font-size="12.5" text-anchor="middle">2 고블린 목책</text>
+    <rect class="k3" x="440" y="36" width="140" height="70"/><text x="510" y="76" font-size="12.5" text-anchor="middle" font-weight="700">1 마을(입장)</text>
+    <rect class="k4" x="580" y="36" width="140" height="70"/><text x="650" y="76" font-size="12.5" text-anchor="middle">3 오크 진영</text>
+    <rect class="k1" x="300" y="106" width="140" height="70"/><text x="370" y="146" font-size="12.5" text-anchor="middle">4 언데드 묘지</text>
+    <rect class="k1" x="440" y="106" width="140" height="70"/><text x="510" y="146" font-size="12.5" text-anchor="middle">5 학살 숲</text>
+    <rect class="k4" x="580" y="106" width="140" height="70"/><text x="650" y="146" font-size="12.5" text-anchor="middle">6 골렘 바위</text>
+    <text x="745" y="60" font-size="12.5">난이도</text>
+    <text x="745" y="82" font-size="12" class="m">학살 숲 &lt; 고블린</text>
+    <text x="745" y="102" font-size="12" class="m">&lt; 언데드 &lt; 오크</text>
+    <text x="745" y="122" font-size="12" class="m">&lt; 골렘(보스 진흙 거인)</text>
+    <text x="745" y="152" font-size="12" class="m">같은 색 = 같은 프로세스</text>
+  </svg>
+  <ul>
+    <li>맵을 존 4개(2×2, 한 변 200)에서 존 6개(가로 3 × 세로 2, 한 변 400)로 바꿨다. 마을이 입장 존이라 새 캐릭터는 마을 한가운데에 선다.</li>
+    <li>사냥터마다 몬스터가 3~13마리씩 무리를 지어 40~64곳에 서고, 무리 한가운데에는 그 존 분위기의 소품(천막, 목책, 묘비, 바위 기둥 등)이 선다.</li>
+    <li>마을에는 울타리·가판대·모닥불·상자·통만 있고 몬스터는 없다. 새로 넣은 몬스터 9종은 새 번호(id 11~19)를 받았다.</li>
+    <li>존 서버는 프로세스 3개가 존을 2개씩 맡는다(1·2, 3·6, 4·5). 봇 100명이 학살 숲에서 1초에 296마리를 잡았다(⑥ 접어 두기).</li>
+  </ul>
   <div class="nums">
     <div class="num"><small>사냥터 몬스터(테스트 몹 제외)</small><strong>1,886마리</strong></div>
     <div class="num"><small>무리</small><strong>232곳</strong></div>
     <div class="num"><small>소품(props.csv)</small><strong>1,502개</strong></div>
     <div class="num"><small>학살 숲 처치(봇 100명, 도착 뒤 60초)</small><strong>초당 296마리</strong></div>
   </div>
-  <table>
-    <tr><th>존</th><th>이름</th><th>프로세스</th><th>무리</th><th>몬스터</th><th>몬스터 종류</th><th>소품</th></tr>
-    <tr><td>1</td><td>마을</td><td>1</td><td>-</td><td>0</td><td>-</td><td>130</td></tr>
-    <tr><td>2</td><td>고블린 목책 야영지</td><td>1</td><td>44</td><td>306 (+ 테스트 몹 1)</td><td>고블린, 코볼트, 고블린 암살자, 고블린 마법사</td><td>306</td></tr>
-    <tr><td>3</td><td>오크 진영</td><td>2</td><td>41</td><td>314</td><td>오크 사냥꾼, 오크 브루트, 트롤 전사</td><td>313</td></tr>
-    <tr><td>4</td><td>언데드 묘지</td><td>3</td><td>42</td><td>307 (+ 테스트 몹 1)</td><td>해골 병사, 구울, 안개 유령, 망령 기사, 해골 전사</td><td>284</td></tr>
-    <tr><td>5</td><td>학살 숲</td><td>3</td><td>64</td><td>704</td><td>굶주린 쥐인간</td><td>256</td></tr>
-    <tr><td>6</td><td>골렘 바위</td><td>2</td><td>41 + 보스</td><td>255</td><td>마그마 고블린, 나무 골렘, 용암 골렘, 진흙 거인(보스)</td><td>213</td></tr>
-  </table>
-  <p class="note">존마다 몬스터 상한(<code>zones.csv</code> <code>max_monsters</code>)은 1,000이다. 더 큰 부하는 <code>zone.cfg</code> <code>spawn.scale</code>로 마리 수에 배수를 곱한다.</p>
-  <p class="note">2026-12-10 생성기의 무리 안 종류 섞기를 무작위 비교 정렬에서 Fisher-Yates 섞기로 바꿔 다시 만들었다. 무작위 비교 정렬은 결과가 Node의 정렬 구현에 달려 다른 Node에서 돌리면 배치가 달라졌다. 그래서 존 2·3·4·6의 무리 안 마리 수와 소품이 바뀌었다(무리 중심은 그대로). 마을과 학살 숲은 한 종류뿐이라 그대로다. 섞는 순서는 이제 정렬 구현에 달리지 않는다. 다만 좌표는 <code>Math.cos</code>·<code>Math.sin</code> 값을 소수 한 자리로 반올림한 것이고, 규격은 이 두 함수의 정밀도를 엔진에 맡긴다. 그래서 다른 엔진이나 버전에서는 반올림 경계에 걸린 좌표가 달라질 수 있다. 그때는 커밋된 csv와 생성 결과를 비교하는 시험(QA)이 실패해 알려 준다.</p>
 </section>
 
 <!-- ② 구조 그림 -->
 <section id="structure">
   <h2>② 구조: 존 배치와 프로세스</h2>
-  <p class="one">같은 색이 같은 프로세스다. 굵은 주황 선은 프로세스 사이 경계, 파란 선은 같은 프로세스 안 경계다.</p>
   <svg viewBox="0 0 960 420" role="img" aria-label="3x2 존 배치와 프로세스 묶음">
     <rect class="k3" x="60" y="20" width="200" height="180"/>
     <rect class="k3" x="260" y="20" width="200" height="180"/>
@@ -153,7 +162,12 @@
     <text x="825" y="308" font-size="14" text-anchor="middle" font-weight="700">ZoneServer 4,5</text>
     <text x="825" y="330" font-size="11.5" text-anchor="middle" class="m">언데드 + 학살 숲</text>
   </svg>
-  <p>묶음은 <code>zones.csv</code>의 <code>server</code> 열이 정한다. 실행 스크립트(<code>Scripts/zone-servers.ps1</code>의 <code>Get-ZoneServerGroups</code>)가 이 열이 같은 존끼리 묶어 <code>ZoneServer 1,2</code>처럼 띄운다. 클라이언트도 같은 열을 읽어 경계선 색과 바닥 글씨(<code>ZoneServer N</code>)를 정한다. 실제 담당은 서버 실행 인자라서, 스크립트 없이 다르게 띄우면 화면의 색과 다를 수 있다.</p>
+  <ul>
+    <li>같은 색이 같은 프로세스다. 굵은 주황 선은 프로세스 사이 경계, 파란 선은 같은 프로세스 안 경계다.</li>
+    <li>묶음은 <code>zones.csv</code>의 <code>server</code> 열이 정한다. 실행 스크립트(<code>Scripts/zone-servers.ps1</code>의 <code>Get-ZoneServerGroups</code>)가 이 열이 같은 존끼리 묶어 <code>ZoneServer 1,2</code>처럼 띄운다.</li>
+    <li>클라이언트도 같은 열을 읽어 경계선 색과 바닥 글씨(<code>ZoneServer N</code>)를 정한다.</li>
+    <li>실제 담당은 서버 실행 인자라서, 스크립트 없이 다르게 띄우면 화면의 색과 다를 수 있다.</li>
+  </ul>
 </section>
 
 <!-- ③ 흐름 -->
@@ -178,38 +192,67 @@
     <text x="770" y="177" font-size="14" text-anchor="middle" font-weight="700">클라이언트: 그 자리에 polyfork 소품</text>
     <text x="770" y="197" font-size="11.5" text-anchor="middle" class="m">서버는 소품을 모른다(길을 막지 않는다)</text>
   </svg>
-  <p>배치 생성기(<code>Tools/ZoneLayout/build-layout.mjs</code>)가 존마다 고정 시드로 무리 중심을 고른다. 중심끼리는 일정 거리(34~45) 넘게 떨어지고 존 가장자리에서 조금 물러난다. 무리마다 몬스터 종류와 마리 수를 정한 뒤, 같은 무리의 종류마다 <code>spawns.csv</code>에 원 한 줄(중심, 반지름, 마리 수)을 쓴다. 같은 중심을 둘레로 그 존 분위기의 소품 몇 개(야영지면 천막·장작·목책 조각)를 <code>props.csv</code>에 쓴다. 손으로 고치지 않고, 바꿀 때는 생성기를 고쳐 다시 만든다.</p>
-  <p>서버는 이전과 같이 <code>spawns.csv</code>의 원 줄마다 원 위에 고르게 몬스터를 세운다. 새로 들어간 것은 자리마다 시체 시간(<code>corpse_ms</code>)이다. 클라이언트는 <code>props.csv</code>를 읽어 존 왼쪽 아래 기준 좌표에 소품을 세우고, 세로축으로 <code>angle</code>도만큼 돌린다. 예전처럼 코드 안에서 무작위로 흩지 않는다. 월드 바깥 큰 나무만 예전 방식(고정 시드 무작위) 그대로다.</p>
+  <ol>
+    <li>배치 생성기(<code>Tools/ZoneLayout/build-layout.mjs</code>)가 존마다 고정 시드로 무리 중심을 고른다. 중심끼리는 일정 거리(34~45) 넘게 떨어지고 존 가장자리에서 조금 물러난다.</li>
+    <li>생성기가 무리마다 몬스터 종류와 마리 수를 정하고, 같은 무리의 종류마다 <code>spawns.csv</code>에 원 한 줄(중심, 반지름, 마리 수)을 쓴다.</li>
+    <li>생성기가 같은 중심 둘레에 그 존 분위기의 소품 몇 개(야영지면 천막·장작·목책 조각)를 <code>props.csv</code>에 쓴다.</li>
+    <li>서버는 <code>spawns.csv</code>의 원 줄마다 원 위에 고르게 몬스터를 세운다. 새로 들어간 것은 자리마다 시체 시간(<code>corpse_ms</code>)이다.</li>
+    <li>클라이언트는 <code>props.csv</code>를 읽어 존 왼쪽 아래 기준 좌표에 소품을 세우고, 세로축으로 <code>angle</code>도만큼 돌린다.</li>
+  </ol>
+  <ul>
+    <li>두 csv는 손으로 고치지 않는다. 바꿀 때는 생성기를 고쳐 다시 만든다.</li>
+    <li>소품은 예전처럼 코드 안에서 무작위로 흩지 않는다. 월드 바깥 큰 나무만 예전 방식(고정 시드 무작위) 그대로다.</li>
+  </ul>
 </section>
 
 <!-- ④ 핵심 코드 -->
 <section id="code">
   <h2>④ 핵심 코드</h2>
-  <div class="card">
-    <h3>자리마다 시체 시간</h3>
-    <p>학살 숲은 쓰러진 몬스터가 바로 다음 틱에 치워지고 그 다음 틱에 새 몬스터가 선다. 다른 존은 설정의 기본 시체 시간(3초)을 그대로 쓴다. 시체 시간이 존 전체 설정 하나뿐이면 학살 숲만 짧게 할 수 없어서, 자리(Slot)에 값을 하나 더 두었다.</p>
-    <pre>// MonsterSpawner.cpp
+  <h3>1. 자리마다 시체 시간</h3>
+  <svg viewBox="0 0 960 120" role="img" aria-label="시체 시간 0인 자리가 틱마다 바뀌는 모양">
+    <text x="20" y="22" font-size="13" font-weight="700">학살 숲 자리 하나(시체·부활 0, 틱 = 50ms)</text>
+    <rect class="bad" x="20" y="36" width="210" height="60" rx="8"/>
+    <text x="32" y="60" font-size="12.5" font-weight="700">틱 N: 쓰러짐</text>
+    <text x="32" y="82" font-size="12">시체로 남는다(고스트 조각에도)</text>
+    <path class="ln" d="M230,66 L258,66"/>
+    <rect class="k4" x="260" y="36" width="210" height="60" rx="8"/>
+    <text x="272" y="60" font-size="12.5" font-weight="700">틱 N+1: 치움</text>
+    <text x="272" y="82" font-size="12">시야에서 사라짐</text>
+    <path class="ln" d="M470,66 L498,66"/>
+    <rect class="good" x="500" y="36" width="210" height="60" rx="8"/>
+    <text x="512" y="60" font-size="12.5" font-weight="700">틱 N+2: 다시 섬</text>
+    <text x="512" y="82" font-size="12">새 몬스터 출현</text>
+    <text x="730" y="60" font-size="12" class="m">다른 존은 기본 시체 시간</text>
+    <text x="730" y="80" font-size="12" class="m">3초(zone.cfg)를 쓴다</text>
+  </svg>
+  <pre>// MonsterSpawner.cpp
 const auto corpse = std::max&lt;Clock::duration&gt;(slot.corpse.value_or(_timing.corpse), Clock::duration{1});
 if (unit &amp;&amp; now - unit-&gt;Get&lt;CombatComponent&gt;()-&gt;GetDiedAt() &lt; corpse)
 {
     continue;   // 시체로 남아 있는 중
 }</pre>
-    <p>시체 시간이 0이어도 죽은 그 틱에는 시체를 남긴다. 틱 안의 판정(Resolve)이 죽인 몬스터는 죽은 시각이 그 틱 시각과 같아서, 예전 코드는 같은 틱에 바로 치웠다. 그러면 띠 안에서 죽은 몬스터가 그 틱 고스트 조각의 상태 목록에서 빠지고, 옆 존은 상태에 없는 고스트를 먼저 지운 뒤 처치 통지를 버렸다. 그래서 경계 너머에서 보던 사람은 쓰러지는 모습 없이 몬스터가 사라지는 것만 봤다(재현 테스트 <code>ZeroCorpseMonsterKilledInTheBandShowsItsKillAcrossTheBoundary</code>).</p>
-  </div>
-  <div class="card">
-    <h3>무작위 아이템과 몬스터별 확률</h3>
-    <p>예전에는 몬스터 줄의 <code>drop_item</code> 하나를 존 공통 확률 30%로 떨어뜨렸다. 이제 몬스터 줄마다 <code>drop_chance</code>(0~100)를 적고, <code>drop_pick</code>이 <code>random</code>이면 <code>items.csv</code>의 재료(material) 중 하나를 고른다(지금은 깃털·털가죽·발톱). 쥐인간은 <code>random</code>·100이라 처치마다 아이템이 하나 떨어진다. 골드는 원래 처치마다 떨어진다.</p>
-    <pre>// LootSpawner.cpp
+  <ul>
+    <li>시체 시간이 존 전체 설정 하나뿐이면 학살 숲만 짧게 할 수 없어서, 자리(Slot)에 값을 하나 더 두었다.</li>
+    <li>시체 시간이 0이어도 죽은 그 틱에는 시체를 남긴다. 틱 안의 판정(Resolve)이 죽인 몬스터는 죽은 시각이 그 틱 시각과 같아서, 예전 코드는 같은 틱에 바로 치웠다.</li>
+    <li>그러면 띠 안에서 죽은 몬스터가 그 틱 고스트 조각에서 빠지고, 옆 존은 고스트를 먼저 지운 뒤 처치 알림을 버렸다. 그래서 경계 너머에서 보던 사람은 쓰러지는 모습 없이 몬스터가 사라지는 것만 봤다.</li>
+    <li>위 코드는 만들 때 모양이다. 지금은 스포너가 죽음 통지(<code>MonsterSpawner::OnKilled</code>)를 받을 때 같은 식(시체 시간과 1 중 큰 값)으로 치울 시각을 정한다(<a href="monster-tick-checks.html">몬스터가 틱마다 하던 확인 줄이기</a>).</li>
+  </ul>
+
+  <h3>2. 무작위 아이템과 몬스터별 확률</h3>
+  <pre>// LootSpawner.cpp
 const auto&amp; pool = RandomPool();   // items.csv 의 재료(material) 전부
 const auto item = spec.dropPick == EDropPick::Random
     ? (pool.empty() ? Common::kNoItem : pool[std::uniform_int_distribution&lt;size_t&gt;(0, pool.size() - 1)(_random)])
     : spec.dropItem;
 if (item != Common::kNoItem &amp;&amp; std::bernoulli_distribution(static_cast&lt;double&gt;(spec.dropChance) / 100.0)(_random))</pre>
-  </div>
-  <div class="card">
-    <h3>클라이언트 소품과 경계선</h3>
-    <p>소품은 표를 그대로 돈다. 경계선은 맞닿은 두 존의 <code>server</code> 열을 견줘 색을 고르고, 존 칸마다 오른쪽 변과 아래 변만 그린다(같은 변을 두 번 그리지 않게).</p>
-    <pre>// WorldScreen.cs
+  <ul>
+    <li>예전에는 몬스터 줄의 <code>drop_item</code> 하나를 존 공통 확률 30%로 떨어뜨렸다.</li>
+    <li>이제 몬스터 줄마다 <code>drop_chance</code>(0~100)를 적고, <code>drop_pick</code>이 <code>random</code>이면 <code>items.csv</code>의 재료(material) 중 하나를 고른다(지금은 깃털·털가죽·발톱).</li>
+    <li>쥐인간은 <code>random</code>·100이라 처치마다 아이템이 하나 떨어진다. 골드는 원래 처치마다 떨어진다.</li>
+  </ul>
+
+  <h3>3. 클라이언트 소품과 경계선</h3>
+  <pre>// WorldScreen.cs
 foreach (var placement in GameData.Instance.PropTable.All)
 {
     var prop = models.CreateProp(placement.Model);
@@ -217,7 +260,10 @@ foreach (var placement in GameData.Instance.PropTable.All)
     prop.RotationDegrees = new Vector3(0, placement.Angle, 0);
     world.AddChild(prop);
 }</pre>
-  </div>
+  <ul>
+    <li>소품은 표를 그대로 돈다.</li>
+    <li>경계선은 맞닿은 두 존의 <code>server</code> 열을 견줘 색을 고르고, 존 칸마다 오른쪽 변과 아래 변만 그린다(같은 변을 두 번 그리지 않게).</li>
+  </ul>
 </section>
 
 <!-- ⑤ 설정·데이터 -->
@@ -233,27 +279,91 @@ foreach (var placement in GameData.Instance.PropTable.All)
     <tr><td><code>bot.cfg</code> <code>dev_bots.path</code></td><td>비우면 개발 봇은 월드 전체에서 무작위 지점을 고른다(마을에는 몬스터가 없어서)</td></tr>
     <tr><td>StressBot <code>--home-zone=N</code></td><td>wander 모드에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다. <code>--cross</code>(기본 0.2) 확률로는 여전히 월드 아무 지점을 고르므로, 학살 숲 부하는 <code>--home-zone=5 --cross=0</code></td></tr>
   </table>
-  <p class="note">배치 다시 만들기: <code>node Tools/ZoneLayout/build-layout.mjs</code>(spawns.csv·props.csv 를 덮어쓴다). 새 소품 모델은 <code>Tools/Polyfork/models.json</code>의 <code>props</code>에 넣고 <code>node Tools/Polyfork/build-models.mjs</code>.</p>
+  <ul>
+    <li>존마다 몬스터 상한(<code>zones.csv</code> <code>max_monsters</code>)은 1,000이다. 더 큰 부하는 <code>zone.cfg</code> <code>spawn.scale</code>로 마리 수에 배수를 곱한다.</li>
+    <li>배치는 <code>node Tools/ZoneLayout/build-layout.mjs</code>로 다시 만든다(spawns.csv·props.csv를 덮어쓴다).</li>
+    <li>새 소품 모델은 <code>Tools/Polyfork/models.json</code>의 <code>props</code>에 넣고 <code>node Tools/Polyfork/build-models.mjs</code>를 돌린다.</li>
+  </ul>
+  <details>
+    <summary>존별 무리·몬스터·소품</summary>
+    <table>
+      <tr><th>존</th><th>이름</th><th>프로세스</th><th>무리</th><th>몬스터</th><th>몬스터 종류</th><th>소품</th></tr>
+      <tr><td>1</td><td>마을</td><td>1</td><td>-</td><td>0</td><td>-</td><td>130</td></tr>
+      <tr><td>2</td><td>고블린 목책 야영지</td><td>1</td><td>44</td><td>306 (+ 테스트 몹 1)</td><td>고블린, 코볼트, 고블린 암살자, 고블린 마법사</td><td>306</td></tr>
+      <tr><td>3</td><td>오크 진영</td><td>2</td><td>41</td><td>314</td><td>오크 사냥꾼, 오크 브루트, 트롤 전사</td><td>313</td></tr>
+      <tr><td>4</td><td>언데드 묘지</td><td>3</td><td>42</td><td>307 (+ 테스트 몹 1)</td><td>해골 병사, 구울, 안개 유령, 망령 기사, 해골 전사</td><td>284</td></tr>
+      <tr><td>5</td><td>학살 숲</td><td>3</td><td>64</td><td>704</td><td>굶주린 쥐인간</td><td>256</td></tr>
+      <tr><td>6</td><td>골렘 바위</td><td>2</td><td>41 + 보스</td><td>255</td><td>마그마 고블린, 나무 골렘, 용암 골렘, 진흙 거인(보스)</td><td>213</td></tr>
+    </table>
+  </details>
 </section>
 
-<!-- ⑥ 학살 숲 측정 -->
-<section id="stress">
-  <h2>⑥ 학살 숲에서 잰 것</h2>
-  <p>봇 100명이 학살 숲 안을 돌며 쥐인간을 잡았다. 봇이 모두 학살 숲에 들어간 뒤부터 60초 동안 봇들은 쥐인간 17,754마리를 잡았다. 1초에 296마리꼴이다. 처치마다 골드와 아이템이 처치자 가방에 바로 들어갔고, 봇이 돈 74초 전체에서 골드 지급과 아이템 지급은 각각 19,943번이었다. 봇이 받은 아이템은 깃털 6,638개, 털가죽 6,658개, 발톱 6,647개로 셋이 고르게 나왔다.</p>
-  <p>지급 하나하나가 작업 단위가 되어 World를 거쳐 DB에 쓰였다. World의 DB 스레드 큐는 측정 시작 직전 통계 줄부터 끝 직후 통계 줄까지 70초 동안 작업 57,450개를 받았다. 끝난 뒤 DB 합계는 골드 39,918, 깃털 6,644개, 털가죽 6,663개, 발톱 6,652개로, 봇이 받은 결과(골드 39,886)보다 골드 32와 아이템 16개가 많았다. 쥐인간 한 마리가 골드 2와 아이템 1개를 주므로 16마리분이다. 봇은 요청을 멈추고 2초 뒤에 연결을 닫는데, 그 사이에도 반사 처치를 켠 채 서 있던 봇을 때린 쥐인간이 죽어 지급이 이어졌다. 존 5 로그의 사망 줄로 세면 봇이 실행 전체에서 잡은 쥐인간은 19,961마리였고, 봇은 그중 19,943마리분의 결과를 받았다. 연결을 닫기 직전 두 틱(03:59:43.95에 20마리, 03:59:44.00에 9마리)에 죽은 29마리 가운데 18마리분의 결과가 봇이 연결을 닫기 전에 오지 못했다. 그 18마리분 가운데 16마리분은 DB에 들어갔고 2마리분은 DB에도 없다. 존이 지급으로 넘긴 처치는 19,960번(존 로그 <code>KillLootOffered</code> 합)이라, 한 마리는 지급이 만들어지지 않았고 한 마리는 지급을 넣기 전에 버려졌다. 코드에서 지급이 만들어지지 않는 길은 셋이다. 옆 존 플레이어가 경계 너머로 때려 잡은 경우(그 플레이어의 지갑과 가방은 다른 존에 있어서 룻을 바닥에 둔다. 이번 측정의 마을과 학살 숲은 다른 프로세스지만, 언데드 묘지와 학살 숲처럼 한 프로세스 안의 옆 존끼리도 같다), 처치자를 그 존에서 찾지 못한 경우, 넣는 차례가 왔을 때 처치자가 이미 퇴장한 경우다. 이번 측정에서는 봇이 마을에서 학살 숲으로 걸어 내려오는 동안 경계 너머 쥐인간을 때릴 수 있어서 첫 번째 길도 실제로 일어날 수 있었다. 로그에 마리마다 지급 줄이 없어 그 두 마리가 어느 길인지는 가리지 못했다. World와 존 4·5 서버 로그의 WARN 줄은 끝난 뒤 서버를 내릴 때 남은 연결 종료 줄뿐이었다.</p>
-  <p>측정은 봇 100명이 모두 학살 숲 입장 통지를 받은 뒤에 시작했다. 봇을 띄운 때부터 봇 100명이 모두 학살 숲 입장 통지를 받기까지 12.2초가 걸렸다. 이 시간에는 접속(봇은 1초에 50명씩 붙도록 요청했지만, 그때 봇은 접속 사이를 20ms씩 기다려 Windows 타이머 해상도 때문에 실제로는 1초에 약 32명씩 붙었다. 그래서 약 3초), 로그인과 마을 입장, 마을에서 학살 숲까지 걷기가 모두 들어 있다. 존 5 서버 로그로는 첫 봇이 03:58:36.589에, 마지막 봇이 03:58:41.889에 학살 숲에 들어왔다. 그동안의 처치는 측정에 넣지 않았다. 측정 시작부터 10초마다 존 5 처치 수는 4,778, 2,489, 1,469, 4,838, 2,804, 1,369였다. 높은 구간은 봇들이 반사 처치(15초 켜짐, 30초 쿨다운)를 거의 같은 때 켠 때이고, 낮은 구간은 쿨다운이 겹쳐 기본 공격으로만 잡은 때다. 그래서 60초 평균은 반사 주기(45초)의 어느 부분이 측정 구간에 들어가는지에 따라 달라진다.</p>
-  <p>이 값은 시체 시간이 0인 자리도 죽은 그 틱에는 시체를 남기도록 고친 뒤에 쟀다. 같은 조건에서 그 한 줄만 되돌린 빌드와 번갈아 두 번씩 재 보니, 되돌린 빌드는 1초에 369마리와 361마리, 지금 빌드는 259마리와 248마리를 잡았다. 자리 하나가 쓰러졌다가 다시 서기까지 두 틱에서 세 틱으로 늘어서, 같은 시간에 서 있는 쥐인간이 줄었기 때문이다. 고치기 전 값(1초에 389마리)은 이 수정 전 코드에서 잰 것이라 지금 값과 견주지 않는다. 이 비교 네 번은 개발 봇 20명을 띄운 채, 봇이 학살 숲으로 걸어가는 시간까지 측정 구간에 넣던 예전 방식으로 쟀다. 두 빌드를 같은 방식으로 쟀으므로 둘의 차이(약 30%)는 볼 수 있지만, 숫자를 위의 1초에 296마리와 바로 견주지는 않는다. 같은 빌드를 같은 조건으로 여러 번 재도 값이 흔들렸다. 학살 숲에 들어간 뒤부터 잰 두 번은 1초에 304마리와 296마리였고, 걷는 시간을 넣은 예전 방식으로 개발 봇 없이 잰 두 번은 284마리와 312마리였다. 반사 주기가 측정 구간에 걸치는 모양이 회차마다 달라서다. 그래서 한 번 잰 값 하나로는 10% 안쪽의 차이를 말할 수 없다.</p>
-  <p class="note">조건: 한 PC, Release 서버 6개(<code>start-servers.ps1 -DevBots 0</code>, 개발 봇 없음), StressBot <code>--bots=100 --duration=60 --home-zone=5 --cross=0</code>(기사 50·마법사 50, 측정 구간은 봇 100명이 모두 존 5 입장 통지를 받은 뒤 60초), <code>loot.kill_grant = all</code>, 서버 코드는 커밋 <code>03ae45e</code>와 같다(시체 수정 <code>32ad89a</code> 뒤), 측정 2026-12-10 03:58:41 ~ 03:59:41, 측정하는 동안 다른 빌드(cl·link)가 돌지 않았다. 비교 4회는 02:50~02:56에 지금 빌드와 되돌린 빌드를 번갈아 쟀다(개발 봇 20명, 걷는 시간을 넣은 예전 측정 방식). 같은 빌드 흔들림 네 번은 03:13~03:58에 번갈아 쟀고, 다른 빌드가 겹친 회차는 버렸다. 개발 봇을 띄우지 않아서 측정 구간 안 존 5 로그의 사망 줄(17,747)은 봇 집계(17,754)와 거의 같다. 처치 수는 봇의 측정 구간 집계, DB 작업 수는 World 로그 <code>레인 분포 Producer : Db</code>의 누적 값을 측정 시작 직전 줄과 끝 직후 줄에서 뺀 것, DB 합계는 <code>Tools/StressBot/check-db.ps1</code>.</p>
-</section>
-
-<!-- ⑦ 접어 두기 -->
+<!-- ⑥ 접어 두기 -->
 <section id="more">
-  <h2>⑦ 접어 두기</h2>
+  <h2>⑥ 접어 두기</h2>
+
+  <details id="stress">
+    <summary>학살 숲에서 잰 것</summary>
+    <h3>처치와 지급</h3>
+    <svg viewBox="0 0 960 190" role="img" aria-label="측정 시작부터 10초마다 존 5 처치 수 막대">
+      <text x="20" y="22" font-size="13" font-weight="700">측정 시작부터 10초마다 존 5 처치 수</text>
+      <text x="20" y="50" font-size="12">0~10초</text><rect class="good" x="110" y="38" width="593" height="15"/><text x="711" y="50" font-size="11.5">4,778</text>
+      <text x="20" y="72" font-size="12">10~20초</text><rect class="k1" x="110" y="60" width="309" height="15"/><text x="427" y="72" font-size="11.5">2,489</text>
+      <text x="20" y="94" font-size="12">20~30초</text><rect class="k1" x="110" y="82" width="182" height="15"/><text x="300" y="94" font-size="11.5">1,469</text>
+      <text x="20" y="116" font-size="12">30~40초</text><rect class="good" x="110" y="104" width="600" height="15"/><text x="718" y="116" font-size="11.5">4,838</text>
+      <text x="20" y="138" font-size="12">40~50초</text><rect class="k1" x="110" y="126" width="348" height="15"/><text x="466" y="138" font-size="11.5">2,804</text>
+      <text x="20" y="160" font-size="12">50~60초</text><rect class="k1" x="110" y="148" width="170" height="15"/><text x="288" y="160" font-size="11.5">1,369</text>
+      <text x="20" y="182" font-size="12" class="m">초록 = 봇들이 반사 처치를 거의 같은 때 켠 구간, 파랑 = 쿨다운이 겹쳐 기본 공격으로만 잡은 구간</text>
+    </svg>
+    <ul>
+      <li>봇 100명이 학살 숲 안을 돌며 쥐인간을 잡았다. 봇이 모두 학살 숲에 들어간 뒤 60초 동안 쥐인간 17,754마리를 잡았다. 1초에 296마리꼴이다.</li>
+      <li>높은 구간은 봇들이 반사 처치(15초 켜짐, 30초 쿨다운)를 거의 같은 때 켠 때이고, 낮은 구간은 쿨다운이 겹쳐 기본 공격으로만 잡은 때다.</li>
+      <li>60초 평균은 반사 주기(45초)의 어느 부분이 측정 구간에 들어가는지에 따라 달라진다.</li>
+      <li>처치마다 골드와 아이템이 처치자 가방에 바로 들어갔다. 봇이 돈 74초 전체에서 골드 지급과 아이템 지급은 각각 19,943번이었다.</li>
+      <li>봇이 받은 아이템은 깃털 6,638개, 털가죽 6,658개, 발톱 6,647개로 셋이 고르게 나왔다.</li>
+      <li>World의 DB 스레드 큐는 측정 시작 직전 통계 줄부터 끝 직후 통계 줄까지 70초 동안 작업 57,450개를 받았다.</li>
+    </ul>
+    <h3>DB 합계와 봇 결과의 차이</h3>
+    <ul>
+      <li>끝난 뒤 DB 합계는 골드 39,918, 깃털 6,644개, 털가죽 6,663개, 발톱 6,652개였다. 봇이 받은 결과(골드 39,886)보다 골드 32와 아이템 16개가 많았다.</li>
+      <li>쥐인간 한 마리가 골드 2와 아이템 1개를 주므로 16마리분이다. 봇은 요청을 멈추고 2초 뒤에 연결을 닫는데, 그 사이에도 반사 처치를 켠 채 서 있던 봇을 때린 쥐인간이 죽어 지급이 이어졌다.</li>
+      <li>존 5 로그의 사망 줄로 세면 봇이 실행 전체에서 잡은 쥐인간은 19,961마리였고, 봇은 그중 19,943마리분의 결과를 받았다.</li>
+      <li>연결을 닫기 직전 두 틱(03:59:43.95에 20마리, 03:59:44.00에 9마리)에 죽은 29마리 가운데 18마리분의 결과가 봇이 연결을 닫기 전에 오지 못했다. 그중 16마리분은 DB에 들어갔고 2마리분은 DB에도 없다.</li>
+      <li>존이 지급으로 넘긴 처치는 19,960번(존 로그 <code>KillLootOffered</code> 합)이라, 한 마리는 지급이 만들어지지 않았고 한 마리는 지급을 넣기 전에 버려졌다.</li>
+      <li>지급이 만들어지지 않는 경우는 코드에 셋이다. 옆 존 플레이어가 경계 너머로 때려 잡은 경우, 처치자를 그 존에서 찾지 못한 경우, 넣는 차례에 처치자가 이미 퇴장한 경우다.</li>
+      <li>이번 측정에서는 봇이 마을에서 학살 숲으로 걸어 내려오는 동안 경계 너머 쥐인간을 때릴 수 있어서 첫 번째 경우도 일어날 수 있었다. 로그에 마리마다 지급 줄이 없어 그 두 마리가 어느 경우인지는 가리지 못했다.</li>
+      <li>World와 존 4·5 서버 로그의 WARN 줄은 끝난 뒤 서버를 내릴 때 남은 연결 종료 줄뿐이었다.</li>
+    </ul>
+    <h3>측정 구간을 도착 뒤로 잡은 이유</h3>
+    <ul>
+      <li>봇을 띄운 때부터 봇 100명이 모두 학살 숲 입장 알림을 받기까지 12.2초가 걸렸다. 접속, 로그인과 마을 입장, 마을에서 학살 숲까지 걷기가 모두 들어 있다.</li>
+      <li>접속은 1초에 50명씩 요청했지만, 그때 봇은 접속 사이를 20ms씩 기다려 Windows 타이머 해상도 때문에 실제로는 1초에 약 32명씩 붙었다(약 3초).</li>
+      <li>존 5 서버 로그로는 첫 봇이 03:58:36.589에, 마지막 봇이 03:58:41.889에 학살 숲에 들어왔다. 그동안의 처치는 측정에 넣지 않았다.</li>
+    </ul>
+    <h3>시체 수정 한 줄의 영향</h3>
+    <svg viewBox="0 0 960 130" role="img" aria-label="시체 수정을 되돌린 빌드와 지금 빌드의 1초 처치 수">
+      <text x="20" y="22" font-size="13" font-weight="700">1초 처치 수(걷는 시간을 넣은 예전 측정 방식, 개발 봇 20명)</text>
+      <text x="20" y="50" font-size="12">되돌린 빌드 1</text><rect class="k1" x="140" y="38" width="590" height="15"/><text x="738" y="50" font-size="11.5">369마리</text>
+      <text x="20" y="72" font-size="12">되돌린 빌드 2</text><rect class="k1" x="140" y="60" width="578" height="15"/><text x="726" y="72" font-size="11.5">361마리</text>
+      <text x="20" y="94" font-size="12">지금 빌드 1</text><rect class="good" x="140" y="82" width="414" height="15"/><text x="562" y="94" font-size="11.5">259마리</text>
+      <text x="20" y="116" font-size="12">지금 빌드 2</text><rect class="good" x="140" y="104" width="397" height="15"/><text x="545" y="116" font-size="11.5">248마리</text>
+    </svg>
+    <ul>
+      <li>위 값은 시체 시간이 0인 자리도 죽은 그 틱에는 시체를 남기도록 고친 뒤에 쟀다.</li>
+      <li>같은 조건에서 그 한 줄만 되돌린 빌드와 번갈아 두 번씩 재니, 지금 빌드가 약 30% 적게 잡았다. 자리 하나가 쓰러졌다가 다시 서기까지 두 틱에서 세 틱으로 늘어, 같은 시간에 서 있는 쥐인간이 줄었기 때문이다.</li>
+      <li>고치기 전 값(1초에 389마리)은 이 수정 전 코드에서 잰 것이라 지금 값과 견주지 않는다.</li>
+      <li>이 비교 네 번은 개발 봇 20명을 띄운 채, 걷는 시간까지 측정 구간에 넣던 예전 방식으로 쟀다. 그래서 1초에 296마리와 바로 견주지 않는다.</li>
+      <li>같은 빌드를 같은 조건으로 여러 번 재도 값이 흔들렸다. 도착 뒤부터 잰 두 번은 1초에 304마리와 296마리, 예전 방식으로 개발 봇 없이 잰 두 번은 284마리와 312마리였다.</li>
+      <li>반사 주기가 측정 구간에 걸치는 모양이 회차마다 달라서, 한 번 잰 값 하나로는 10% 안쪽의 차이를 말할 수 없다.</li>
+    </ul>
+    <p class="note">조건: 한 PC, Release 서버 6개(<code>start-servers.ps1 -DevBots 0</code>, 개발 봇 없음), StressBot <code>--bots=100 --duration=60 --home-zone=5 --cross=0</code>(기사 50·마법사 50, 측정 구간은 봇 100명이 모두 존 5 입장 알림을 받은 뒤 60초), <code>loot.kill_grant = all</code>, 서버 코드는 커밋 <code>03ae45e</code>와 같다(시체 수정 <code>32ad89a</code> 뒤). 측정 03:58:41 ~ 03:59:41, 측정하는 동안 다른 빌드(cl·link)가 돌지 않았다. 비교 4회는 02:50~02:56에 지금 빌드와 되돌린 빌드를 번갈아 쟀다. 같은 빌드 흔들림 네 번은 03:13~03:58에 번갈아 쟀고, 다른 빌드가 겹친 회차는 버렸다. 개발 봇을 띄우지 않아서 측정 구간 안 존 5 로그의 사망 줄(17,747)은 봇 집계(17,754)와 거의 같다. 처치 수는 봇의 측정 구간 집계, DB 작업 수는 World 로그 <code>레인 분포 Producer : Db</code>의 누적 값을 측정 시작 직전 줄과 끝 직후 줄에서 뺀 것, DB 합계는 <code>Tools/StressBot/check-db.ps1</code>.</p>
+  </details>
+
   <details>
     <summary>정한 것</summary>
     <ul>
       <li>마을이 존 1인 이유: World는 플레이어를 가장 작은 존 번호의 한가운데에 넣는다(<code>ZoneRegistry::FindEntryPoint</code>). 이 규칙을 바꾸지 않고 마을에 1번을 줬다.</li>
-      <li>쓰러진 플레이어는 지금처럼 그 자리에서 일어난다. 마을로 돌려보내는 부활은 넣지 않았다.</li>
+      <li>쓰러진 플레이어는 그 자리에서 일어난다. 마을로 돌려보내는 부활은 넣지 않았다.</li>
       <li>테스트 몹(몬스터 10)은 마을을 비우려고 존 2와 존 4 사이 경계 양쪽으로 옮겼다. 경계 너머 전투 확인은 그 자리에서 한다.</li>
       <li>예전 존 1의 몰이 자리(월드 (40,360) 둘레 24마리)는 없앴다. 학살 숲이 그 역할을 맡는다.</li>
       <li>트롤 보스(몬스터 9)는 표에 남기고 아무 데도 세우지 않는다. 오크 진영에는 새 트롤 전사(14)가 선다.</li>
@@ -263,13 +373,26 @@ foreach (var placement in GameData.Instance.PropTable.All)
       <li>오프라인 데모(<code>--offline-demo</code>)의 경로는 마을과 왼쪽 사냥터의 경계에 걸친 네모다. 마을 안만 돌면 봇이 사냥할 몬스터가 없다. 지켜보는 클라이언트는 그 경계 가운데로 걸어가 선다.</li>
     </ul>
   </details>
+
   <details>
-    <summary>시험 목록</summary>
+    <summary>생성 결과가 Node 정렬 구현에 달리지 않게</summary>
     <ul>
-      <li>ZoneTests: 시체·부활 0 인 자리가 다음 두 틱에 바뀜(틱 안 판정으로 죽어도 그 틱에는 시체가 남고, 띠 안이면 옆 존 관찰자가 처치 통지를 받음), <code>drop_pick</code>·<code>drop_chance</code> 열과 오류 문구, 확률 0 이면 아이템 없음, 무작위 드롭은 <code>items.csv</code> 의 재료(<code>item_type</code> material) 전부 중 하나(테스트도 기대 목록을 같은 표에서 뽑는다), <code>corpse_ms</code> 읽기와 잘못 쓴 줄, 배포 데이터(입장 존에는 스폰 없음, 나머지는 상한 안), 6개 존·19종 스냅샷.</li>
+      <li>생성기의 무리 안 종류 섞기를 무작위 비교 정렬에서 Fisher-Yates 섞기로 바꿔 다시 만들었다.</li>
+      <li>무작위 비교 정렬은 결과가 Node의 정렬 구현에 달려, 다른 Node에서 돌리면 배치가 달라졌다.</li>
+      <li>그래서 존 2·3·4·6의 무리 안 마리 수와 소품이 바뀌었다(무리 중심은 그대로). 마을과 학살 숲은 한 종류뿐이라 그대로다.</li>
+      <li>좌표는 <code>Math.cos</code>·<code>Math.sin</code> 값을 소수 한 자리로 반올림한 것이고, 규격은 두 함수의 정밀도를 엔진에 맡긴다. 그래서 다른 엔진이나 버전에서는 반올림 경계에 걸린 좌표가 달라질 수 있다.</li>
+      <li>그때는 커밋된 csv와 생성 결과를 비교하는 시험(QA)이 실패해 알려 준다.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>만들 때 확인한 것</summary>
+    <ul>
+      <li>ZoneTests: 시체·부활 0인 자리가 다음 두 틱에 바뀜(틱 안 판정으로 죽어도 그 틱에는 시체가 남고, 띠 안이면 옆 존 관찰자가 처치 알림을 받음), <code>drop_pick</code>·<code>drop_chance</code> 열과 오류 문구, 확률 0이면 아이템 없음, 무작위 드롭은 <code>items.csv</code>의 재료(<code>item_type</code> material) 전부 중 하나, <code>corpse_ms</code> 읽기와 잘못 쓴 줄, 배포 데이터(입장 존에는 스폰 없음, 나머지는 상한 안), 6개 존·19종 스냅샷.</li>
       <li>ClientTests: 6개 존·<code>server</code> 열·19종 스냅샷, 소품이 존마다 있고 존 안이며 마을에 가판대·울타리가 있음, 존 밖 소품은 로드 오류, 프로세스 묶음·격자 칸 찾기·바닥 색.</li>
-      <li>BotServerTests: 무작위 경로 범위가 모든 존을 감쌈.</li>
+      <li>봇 서버: 무작위 경로 범위가 모든 존을 감쌈.</li>
       <li>생성기(<code>node --test Tools/ZoneLayout/build-layout-test.mjs</code>, QA): 커밋된 두 csv가 생성 결과와 같음, 결과가 정렬 구현에 달리지 않음, <code>max_monsters</code> 검사가 테스트 몹까지 셈.</li>
+      <li>테스트는 뒤에 핵심 기능만 남기며 줄여, 위 일부는 지금 없다.</li>
     </ul>
   </details>
 </section>

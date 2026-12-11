@@ -98,7 +98,7 @@
 <header>
   <a class="more" href="index.html#feature">← 기록 목록</a>
   <h1>직업 두 개: 기사와 마법사</h1>
-  <p class="lead">2026-12-06 · 코드 인용은 지금 HEAD 기준</p>
+  <p class="lead">코드 인용은 지금 HEAD 기준 · 기술 표는 <a href="combat-sync.html">기술</a>, 성장은 <a href="levels.html">경험치와 레벨</a></p>
 </header>
 
 <main>
@@ -106,15 +106,33 @@
 <!-- ① 무엇이 들어갔나 -->
 <section id="what">
   <h2>① 무엇이 들어갔나</h2>
-  <p>플레이어가 처음 들어올 때 직업을 고르게 했다. 직업은 기사와 마법사 둘이다. 기사는 HP가 150이고 붙어서 싸운다. 마법사는 HP가 90이고 멀리서 먼저 때린다.</p>
-  <p>새 이름으로 로그인하면 World가 "직업을 골라 달라"고 답하고, 클라이언트는 직업 선택 화면을 띄운다. 고른 직업은 DB에 저장되고, Zone에 들어갈 때 그 직업의 HP와 기술로 캐릭터가 만들어진다. 주변 사람 화면에도 그 직업 모델로 보인다. 이미 있는 이름은 선택 화면 없이 저장된 직업으로 바로 들어간다.</p>
-  <p>직업 수치는 <code>Shared/Data/classes.csv</code> 파일 하나에 있다. 서버, 클라이언트, 부하 봇이 모두 이 파일을 읽어서, 세 곳의 수치가 어긋날 일이 없다.</p>
+  <svg viewBox="0 0 960 180" role="img" aria-label="기사와 마법사의 HP, 이동 속도, 기술">
+    <rect class="k1" x="10" y="10" width="460" height="160" rx="10"/>
+    <text x="30" y="38" font-size="15" font-weight="700">기사 (id 1)</text>
+    <text x="30" y="62" font-size="12.5" class="m">붙어서 맞으며 싸운다</text>
+    <text x="30" y="90" font-size="12.5">HP</text>
+    <rect class="good" x="80" y="78" width="300" height="16"/><text x="388" y="91" font-size="12">150</text>
+    <text x="30" y="116" font-size="12.5">이동 30</text>
+    <text x="30" y="142" font-size="12.5">기술: 1 베기, 2 휩쓸기, 3 관통 찌르기, 7 반사 처치</text>
+    <rect class="k2" x="490" y="10" width="460" height="160" rx="10"/>
+    <text x="510" y="38" font-size="15" font-weight="700">마법사 (id 2)</text>
+    <text x="510" y="62" font-size="12.5" class="m">멀리서 먼저 때린다</text>
+    <text x="510" y="90" font-size="12.5">HP</text>
+    <rect class="good" x="560" y="78" width="180" height="16"/><text x="748" y="91" font-size="12">90</text>
+    <text x="510" y="116" font-size="12.5">이동 27</text>
+    <text x="510" y="142" font-size="12.5">기술: 4 마력탄, 5 화염 폭발, 6 번개 창, 7 반사 처치</text>
+  </svg>
+  <ul>
+    <li>플레이어가 처음 들어올 때 기사와 마법사 가운데 하나를 고른다.</li>
+    <li>새 이름으로 로그인하면 World가 직업을 골라 달라고 답하고, 클라이언트는 직업 선택 화면을 띄운다.</li>
+    <li>고른 직업은 DB에 저장되고, Zone은 그 직업의 HP와 기술로 캐릭터를 만든다. 주변 사람 화면에도 그 직업 모델로 보인다.</li>
+    <li>직업 수치는 <code>Shared/Data/classes.csv</code> 파일 하나에 있다. 서버, 클라이언트, 부하 봇이 모두 이 파일을 읽어서 수치가 어긋나지 않는다.</li>
+  </ul>
 </section>
 
 <!-- ② 구조 그림 -->
 <section id="structure">
   <h2>② 구조: 직업 값이 어디서 어디로 가나</h2>
-  <p class="one">직업 번호(1 기사, 2 마법사)는 로그인 때 정해져 DB에 들어간다. 그 뒤로는 DB → World → Zone → 주변 사람 순서로 같은 번호가 전달된다. 수치(HP, 기술)는 번호를 받은 쪽이 <code>classes.csv</code>에서 찾는다.</p>
   <svg viewBox="0 0 960 300" role="img" aria-label="직업 번호가 DB, World, Zone, 주변 클라이언트로 전달되는 구조">
     <rect class="k4" x="10" y="20" width="200" height="110" rx="10"/>
     <text x="110" y="46" font-size="14" text-anchor="middle" font-weight="700">클라이언트</text>
@@ -156,7 +174,12 @@
     <text x="750" y="252" font-size="11.5" text-anchor="middle" class="m">World 는 이 파일을 읽지 않는다</text>
     <path class="dash" d="M650,180 L650,132"/>
   </svg>
-  <p class="note">World는 csv를 읽지 않는다. 그래서 직업 값이 맞는지는 서버끼리 같이 쓰는 enum(<code>Common::ECharacterClass</code>)으로만 본다. 출현 알림의 <code>variant</code>는 몬스터 종류와 룻 종류를 싣던 자리인데, 플레이어만 0이었다. 이 자리에 직업 번호를 실어서 패킷 모양을 바꾸지 않았다.</p>
+  <ul>
+    <li>직업 번호(1 기사, 2 마법사)는 로그인 때 정해져 DB에 들어가고, 그 뒤로 DB에서 World, Zone, 주변 사람 순서로 같은 번호가 간다.</li>
+    <li>수치(HP, 기술)는 번호를 받은 쪽이 <code>classes.csv</code>에서 찾는다.</li>
+    <li>World는 csv를 읽지 않아서, 직업 값이 맞는지는 서버끼리 같이 쓰는 enum(<code>Common::ECharacterClass</code>)으로만 본다.</li>
+    <li>출현 알림의 <code>variant</code>는 몬스터 종류와 룻 종류를 싣던 자리이고 플레이어만 0이었다. 이 자리에 직업 번호를 실어 패킷 모양을 바꾸지 않았다.</li>
+  </ul>
 </section>
 
 <!-- ③ 흐름 -->
@@ -184,7 +207,11 @@
     <path class="lng" d="M420,315 L112,315"/><text x="265" y="307" font-size="12" text-anchor="middle" class="tg">⑦ W2CLogin (성공, 직업)</text>
     <path class="lng" d="M420,340 L848,340"/><text x="635" y="332" font-size="12" text-anchor="middle" class="tg">⑦ W2ZEnterZone (직업)</text>
   </svg>
-  <p class="note">③에서 World는 로그인 실패 경로로 끝낸다. 실패 경로는 "로그인 처리 중" 표시를 내리므로, 같은 연결로 ⑤를 다시 보낼 수 있다. 이미 있는 이름은 ①에서 바로 ⑦로 간다. 이때 실어 보낸 직업은 무시한다(직업은 만든 뒤 바뀌지 않는다). 직업 값이 None·기사·마법사 셋 중 하나가 아니면 <code>LoginInvalidInput</code>으로 거절한다.</p>
+  <ul>
+    <li>③에서 World는 로그인 실패 경로로 끝낸다. 실패 경로가 "로그인 처리 중" 표시를 내리므로, 같은 연결로 ⑤를 다시 보낼 수 있다.</li>
+    <li>이미 있는 이름은 ①에서 바로 ⑦로 가고, 실어 보낸 직업은 무시한다(직업은 만든 뒤 바뀌지 않는다).</li>
+    <li>직업 값이 None·기사·마법사 셋 중 하나가 아니면 World가 <code>LoginInvalidInput</code>으로 거절한다.</li>
+  </ul>
 </section>
 
 <!-- ④ 핵심 구현 코드 -->
@@ -200,7 +227,11 @@ if (characterClass == Common::ECharacterClass::None)
 }
 
 CreatePlayer(clientSessionId, playerName, password, characterClass);</pre>
-  <p class="note"><code>WorldServer/Src/Processor/LoginProcessor.cpp</code> 166행. 왜: 직업 선택용 패킷을 따로 만들지 않고, 로그인 패킷에 직업 1바이트를 더했다. 로그인은 이미 "이름이 없으면 만든다"를 한 경로로 처리하고 있어서, 그 경로에 값 하나만 더하면 됐다. 대신 새 이름은 왕복이 한 번 더 든다.</p>
+  <ul>
+    <li>위치: <code>WorldServer/Src/Processor/LoginProcessor.cpp</code>.</li>
+    <li>직업 선택용 패킷을 따로 만들지 않고, 로그인 패킷에 직업 1바이트를 더했다.</li>
+    <li>로그인은 이미 "이름이 없으면 만든다"를 한 경로로 처리해서, 그 경로에 값 하나만 더하면 됐다. 대신 새 이름은 왕복이 한 번 더 든다.</li>
+  </ul>
 
   <h3>2. 직업이 고른 기술 밖의 번호는 거절한다</h3>
 <pre>const auto* const classSkill = context.player.GetClassSpec().FindSkill(packet.skill);
@@ -213,7 +244,11 @@ if (classSkill != nullptr)
 const auto result = spec
     ? context.zone.Combat().RequestSkill(context.player, packet.target, *spec, Clock::now())
     : std::unexpected(Common::EAttackReject::UnknownSkill);</pre>
-  <p class="note"><code>ZoneServer/Src/Unit/CombatComponent.cpp</code> 35행 <code>HandleAttack</code>. 왜: 직업마다 쓸 수 있는 기술이 정해져 있다. 클라이언트가 다른 직업의 기술 번호를 보내도 서버가 <code>UnknownSkill</code>로 거절한다. 피해에 레벨 배율을 곱하는 줄은 나중에 레벨이 들어오며 더해졌다(<a href="levels.html">경험치와 레벨</a>).</p>
+  <ul>
+    <li>위치: <code>ZoneServer/Src/Unit/CombatComponent.cpp</code>의 <code>HandleAttack</code>.</li>
+    <li>클라이언트가 다른 직업의 기술 번호를 보내면 서버가 <code>UnknownSkill</code>로 거절한다.</li>
+    <li>피해에 레벨 배율을 곱하는 줄은 레벨 기능의 몫이다(<a href="levels.html">경험치와 레벨</a>).</li>
+  </ul>
 
   <h3>3. 기존 계정은 기사로 채운다</h3>
 <pre>IF COL_LENGTH('dbo.players', 'class_id') IS NULL
@@ -221,7 +256,11 @@ const auto result = spec
         CONSTRAINT df_players_class DEFAULT (1)
         CONSTRAINT ck_players_class CHECK (class_id IN (1, 2));
 GO</pre>
-  <p class="note"><code>Src/Server/Sql/players.sql</code> SP 정의 앞. 왜: 열이 없을 때만 더하므로 파일을 몇 번 다시 적용해도 된다. <code>NOT NULL DEFAULT (1)</code>이라 직업이 생기기 전 계정은 모두 기사가 된다(로컬 DB 31,178줄 확인).</p>
+  <ul>
+    <li>위치: <code>Src/Server/Sql/players.sql</code>의 SP 정의 앞.</li>
+    <li>열이 없을 때만 더하므로 파일을 몇 번 다시 적용해도 된다.</li>
+    <li><code>NOT NULL DEFAULT (1)</code>이라 직업이 생기기 전 계정은 모두 기사가 된다(로컬 DB 31,178줄 확인).</li>
+  </ul>
 </section>
 
 <!-- ⑤ 설정·데이터 -->
@@ -232,10 +271,10 @@ GO</pre>
 2,mage,마법사,mage,90,27,4|5|6|7</pre>
   <table>
     <tr><th>열</th><th>뜻</th></tr>
-    <tr><td><code>id</code>·<code>key</code></td><td>직업 번호와 코드 이름. 코드(<code>Common::ECharacterClass</code>)와 다르거나 코드에 있는 직업 줄이 빠지면, 파일:줄과 함께 서버·클라이언트가 뜨지 않는다</td></tr>
+    <tr><td><code>id</code>·<code>key</code></td><td>직업 번호와 코드 이름. 코드(<code>Common::ECharacterClass</code>)와 다르거나 코드에 있는 직업 줄이 빠지면 서버·클라이언트가 파일:줄을 알리고 뜨지 않는다</td></tr>
     <tr><td><code>name</code>·<code>model</code></td><td>화면 이름과 캐릭터 모델 파일. 클라이언트만 쓴다</td></tr>
     <tr><td><code>hp</code></td><td>최대 HP(레벨 1 값). 직업이 생기기 전 플레이어는 100이었다</td></tr>
-    <tr><td><code>move_speed</code></td><td>이동 속도(30 이하). 서버는 이 속도로 이동 검사를 해서 더 빠른 이동을 거절한다</td></tr>
+    <tr><td><code>move_speed</code></td><td>이동 속도(30 이하). 서버가 이 속도로 이동을 검사해 더 빠른 이동을 거절한다</td></tr>
     <tr><td><code>skills</code></td><td>쓸 수 있는 기술 번호 1~4개(<code>skills.csv</code>). 첫 번째가 기본 공격이고 키 1·2·3·4에 차례로 맞는다</td></tr>
   </table>
   <table>
@@ -243,129 +282,140 @@ GO</pre>
     <tr><td>기사</td><td>1 베기(바로 맞음), 2 휩쓸기(부채꼴, 시전 0.3초), 3 관통 찌르기(직선, 시전 0.5초), 7 반사 처치</td></tr>
     <tr><td>마법사</td><td>4 마력탄(투사체), 5 화염 폭발(원, 시전 1초), 6 번개 창(직선, 시전 0.6초), 7 반사 처치</td></tr>
   </table>
-  <p class="note">7 반사 처치는 두 직업이 같이 쓰는 사냥터 기술이다(<a href="farming.html">사냥터 몰이</a>). 처음 만들 때는 직업마다 기본 공격 하나뿐이었고, 기술 표(<code>skills.csv</code>)는 그다음 단계에서 들어왔다(<a href="combat-sync.html">기술</a>). 아래 접어 두기의 수치는 처음 만들 때 값이다.</p>
+  <ul>
+    <li>7 반사 처치는 두 직업이 같이 쓰는 사냥터 기술이다(<a href="farming.html">사냥터 몰이</a>).</li>
+    <li>처음 만들 때는 직업마다 기본 공격 하나뿐이었고, 기술 표(<code>skills.csv</code>)는 그다음 단계에서 들어왔다(<a href="combat-sync.html">기술</a>). 아래 접어 두기의 수치는 처음 만들 때 값이다.</li>
+    <li>지금 <code>classes.csv</code>에는 MP와 자연 회복 열(<code>max_mp</code>·<code>hp_regen</code>·<code>mp_regen</code>)이 더 있다(<a href="npc-shop.html">상점과 물약</a>).</li>
+  </ul>
 </section>
 
 <!-- ⑥ 접어 두기 -->
 <section id="more">
   <h2>⑥ 접어 두기</h2>
-  <p class="note">아래는 처음 만들 때(2026-12-06) 남긴 기록이다. 그때는 직업마다 기본 공격 하나였고, csv 열도 지금과 다르다.</p>
 
   <details>
     <summary>30초 요약</summary>
-    <div class="old">
-<div class="answer">직업은 기사(HP 150, 근거리)와 마법사(HP 90, 원거리) 둘입니다. 수치는 서버·클라이언트·부하 봇이 같이 읽는 <code>Shared/Data/classes.csv</code> 한 곳에 있습니다. 로그인은 처음에 직업 없이 보내고, 없는 이름이면 World가 계정을 만들지 않고 <code>LoginClassRequired</code>(307)로 답합니다. 클라이언트는 연결을 둔 채 직업 선택 화면을 띄우고, 고르면 같은 <code>C2WLogin</code>에 직업을 실어 다시 보냅니다. 직업은 <code>players.class_id</code>에 저장되고(기존 계정은 기사), 입장 패킷으로 Zone에, 출현 통지의 <code>variant</code>로 다른 사람에게 갑니다. 직업마다 기본 공격은 하나라 다른 기술은 서버가 <code>UnknownSkill</code>로 거절합니다.</div>
-    </div>
+    <ul>
+      <li>직업은 기사(HP 150, 근거리)와 마법사(HP 90, 원거리) 둘이다. 수치는 서버·클라이언트·부하 봇이 같이 읽는 <code>Shared/Data/classes.csv</code> 한 곳에 있다.</li>
+      <li>로그인은 처음에 직업 없이 보낸다. 없는 이름이면 World가 계정을 만들지 않고 <code>LoginClassRequired</code>(307)로 답한다.</li>
+      <li>클라이언트는 연결을 둔 채 직업 선택 화면을 띄우고, 고르면 같은 <code>C2WLogin</code>에 직업을 실어 다시 보낸다.</li>
+      <li>직업은 <code>players.class_id</code>에 저장되고(기존 계정은 기사), 입장 패킷으로 Zone에, 출현 알림의 <code>variant</code>로 다른 사람에게 간다.</li>
+      <li>직업이 고른 기술 밖의 번호는 서버가 <code>UnknownSkill</code>로 거절한다.</li>
+    </ul>
   </details>
 
   <details>
-    <summary>로그인 흐름</summary>
-    <div class="old">
-<div class="vflow">
-  <div class="box"><b>클라이언트 · 로그인 화면</b><code>C2WLogin{name, password, characterClass = None}</code></div>
-  <div class="arrow">Gateway 중계</div>
-  <div class="box"><b>World · LoginProcessor</b><code>usp_players_select</code> → 줄 없음 + 직업 None</div>
-  <div class="arrow">아무것도 만들지 않고 실패 길(로그인 중 표시 해제)</div>
-  <div class="box hot"><b>World → 클라이언트</b><code>W2CLogin{errorCode = 307}</code></div>
-  <div class="arrow">연결은 그대로</div>
-  <div class="box"><b>클라이언트 · 직업 선택 화면</b>버튼을 누르면 <code>C2WLogin{name, password, characterClass = Mage}</code></div>
-  <div class="arrow"></div>
-  <div class="box"><b>World</b>줄 없음 + 직업 있음 → <code>usp_players_upsert(@class_id)</code> → <code>usp_players_load</code>(④ 집합 = class_id)</div>
-  <div class="arrow"></div>
-  <div class="box ok"><b>World → 클라이언트 / Zone</b><code>W2CLogin{..., characterClass}</code>, <code>W2ZEnterZone{head, characterClass, ...}</code></div>
-  <div class="arrow"></div>
-  <div class="box ok"><b>Zone</b><code>classes.csv</code> 줄로 Player 생성(최대 HP·기본 공격), 출현 통지 <code>variant</code> = 직업 id</div>
-</div>
-<p>있는 이름은 지금과 같습니다: 첫 <code>C2WLogin</code>에서 바로 입장하고, 실어 보낸 직업은 무시합니다(직업은 만든 뒤 바뀌지 않음). 직업 값이 None·기사·마법사가 아니면 <code>LoginInvalidInput</code>입니다.</p>
-    </div>
+    <summary>로그인 흐름의 패킷과 SP</summary>
+    <ol>
+      <li>클라이언트 로그인 화면이 <code>C2WLogin{name, password, characterClass = None}</code>을 보내고, Gateway가 World로 넘긴다.</li>
+      <li>World <code>LoginProcessor</code>가 <code>usp_players_select</code>로 찾아 줄이 없고 직업이 None이면, 아무것도 만들지 않고 실패 경로로 간다(로그인 중 표시 해제).</li>
+      <li>World가 <code>W2CLogin{errorCode = 307}</code>을 보낸다. 연결은 그대로다.</li>
+      <li>클라이언트가 직업 선택 화면에서 버튼을 누르면 <code>C2WLogin{name, password, characterClass = Mage}</code>를 보낸다.</li>
+      <li>World는 줄이 없고 직업이 있으므로 <code>usp_players_upsert(@class_id)</code>로 만들고 <code>usp_players_load</code>(④ 집합 = class_id)로 읽는다.</li>
+      <li>World가 <code>W2CLogin{..., characterClass}</code>와 <code>W2ZEnterZone{head, characterClass, ...}</code>을 보낸다.</li>
+      <li>Zone이 <code>classes.csv</code> 줄로 Player를 만들고(최대 HP·기본 공격), 출현 알림 <code>variant</code>에 직업 id를 싣는다.</li>
+    </ol>
   </details>
 
   <details>
-    <summary>데이터 표와 수치</summary>
-    <div class="old">
+    <summary>처음 만들 때의 데이터 표와 수치</summary>
 <pre>id,key,name,model,hp,move_speed,attack,attack_range,attack_cooldown_ms,attack_damage
 1,knight,기사,knight,150,30,melee,5,600,20
 2,mage,마법사,mage,90,27,ranged,20,1000,15</pre>
-<table>
-<tr><th>직업</th><th>HP</th><th>기본 공격</th><th>초당 피해</th><th>이동</th><th>이유</th></tr>
-<tr><td>기사</td><td>150</td><td>근거리 5, 0.6초, 20</td><td>33.3</td><td>30</td><td>붙어서 맞으며 싸운다. 예전 근거리 기술 수치(5/600/20)와 이동 30을 그대로 두고 HP만 1.5배로 올렸다.</td></tr>
-<tr><td>마법사</td><td>90</td><td>원거리 20, 1.0초, 15</td><td>15</td><td>27</td><td>멀리서 먼저 때린다. 사거리가 4배라 초당 피해와 HP를 낮춰 값을 치르게 했다. 예전 원거리(20/1000/12)보다 피해만 조금 올려 혼자서도 사냥이 된다.</td></tr>
-</table>
-<p class="note">몬스터 공격 피해는 6~8 수준이라 마법사도 혼자 사냥이 됩니다(클라이언트 순회 20초: 맞음 15·처치 1·사망 0). 이동 속도는 클라이언트·봇이 걷는 값이고, 서버는 같은 값으로 이동 예산을 쌓아 그보다 빠른 이동을 거절합니다(<code>Unit/MoveValidator</code>, <code>zone.cfg</code> <code>move.*</code>).</p>
-<p>읽는 곳은 셋이고 같은 검사를 합니다: 서버 <code>Data/ClassTable</code>(GameData Load), 클라이언트 <code>Net/ClassTable.cs</code>(GameData Load·PostLoad에서 모델 파일 확인), StressBot(같은 파일 링크). id·key는 코드(<code>Common::ECharacterClass</code>)와 맞아야 하고, 코드에 있는 직업 줄이 빠지면 파일:줄과 함께 기동을 멈춥니다. 범위는 HP 1~100000, 이동 1~30(<code>kMaxPlayerMoveSpeed</code>), 사거리 0.5~22(<code>kMaxPlayerAttackRange</code> = 시야 한 칸 25 - 고스트 여유 3: 판정 순간에는 경계 너머 대상을 사거리 + 여유 끝에서 맞혀도 공격자가 대상의 Near 안입니다. 자기 피격 통지는 이것에 기대지 않습니다 -- 통지 받는 사람은 통지 순간 위치로 고르므로 판정 뒤 물러난 공격자는 Near 밖일 수 있어, 때린 사람이 플레이어면 둘레와 상관없이 받는 사람 목록에 본인이 없으면 더합니다(한 통, <code>Zone::NotifyAttack</code>, 경계 너머는 공격자 존이 고스트 이벤트를 받을 때 같은 규칙). 단 그 사이 대상 고스트가 공격자 존에서 사라지면(대상이 띠를 떠남) 경계 너머 통지는 오지 않고, 판정 뒤 공격자가 대상 존이나 대상이 고스트로 보이는 옆 존으로 옮겨 갔으면 그 존이 본인에게 보내고, 통지 순간 존 이동 중이거나 그런 존 어디에도 없으면 본인 통지는 없습니다(타격은 들어갑니다)), 쿨다운 50~60000ms입니다. World는 csv를 읽지 않으므로 직업 값 검사는 공용 enum(<code>Common/Src/CharacterClass.h</code>)으로 합니다.</p>
-    </div>
+    <svg viewBox="0 0 960 120" role="img" aria-label="처음 만들 때 두 직업의 초당 피해와 HP 막대">
+      <text x="20" y="22" font-size="13" font-weight="700">처음 만들 때 기본 공격 하나의 초당 피해와 HP</text>
+      <text x="20" y="52" font-size="12.5">기사</text>
+      <rect class="k1" x="90" y="40" width="333" height="14"/><text x="431" y="52" font-size="11.5">초당 피해 33.3</text>
+      <rect class="good" x="560" y="40" width="300" height="14"/><text x="868" y="52" font-size="11.5">HP 150</text>
+      <text x="20" y="92" font-size="12.5">마법사</text>
+      <rect class="k1" x="90" y="80" width="150" height="14"/><text x="248" y="92" font-size="11.5">초당 피해 15</text>
+      <rect class="good" x="560" y="80" width="180" height="14"/><text x="748" y="92" font-size="11.5">HP 90</text>
+    </svg>
+    <table>
+      <tr><th>직업</th><th>HP</th><th>기본 공격</th><th>초당 피해</th><th>이동</th><th>이유</th></tr>
+      <tr><td>기사</td><td>150</td><td>근거리 5, 0.6초, 20</td><td>33.3</td><td>30</td><td>붙어서 맞으며 싸운다. 예전 근거리 기술 수치(5/600/20)와 이동 30을 그대로 두고 HP만 1.5배로 올렸다.</td></tr>
+      <tr><td>마법사</td><td>90</td><td>원거리 20, 1.0초, 15</td><td>15</td><td>27</td><td>멀리서 먼저 때린다. 사거리가 4배라 초당 피해와 HP를 낮췄다. 예전 원거리(20/1000/12)보다 피해만 조금 올려 혼자서도 사냥이 된다.</td></tr>
+    </table>
+    <ul>
+      <li>몬스터 공격 피해는 6~8 수준이라 마법사도 혼자 사냥이 된다(클라이언트 순회 20초: 맞음 15·처치 1·사망 0).</li>
+      <li>이동 속도는 클라이언트·봇이 걷는 값이고, 서버는 같은 값으로 이동 예산을 쌓아 그보다 빠른 이동을 거절한다(<code>Unit/MoveValidator</code>, <code>zone.cfg</code> <code>move.*</code>).</li>
+      <li>읽는 곳은 서버 <code>Data/ClassTable</code>, 클라이언트 <code>Net/ClassTable.cs</code>(모델 파일 확인 포함), StressBot(같은 파일 링크) 셋이고 같은 검사를 한다.</li>
+      <li>범위는 HP 1~100000, 이동 1~30(<code>kMaxPlayerMoveSpeed</code>), 사거리 0.5~22, 쿨다운 50~60000ms였다.</li>
+      <li>사거리 상한 22(<code>kMaxPlayerAttackRange</code>)는 시야 한 칸 25에서 고스트 여유 3을 뺀 값이다. 판정 순간에 경계 너머 대상을 사거리 + 여유 끝에서 맞혀도 공격자가 대상의 Near 안에 있게 하려는 것이다.</li>
+      <li>자기 피격 알림은 이것에 기대지 않는다. 판정 뒤 물러난 공격자는 Near 밖일 수 있어서, 때린 사람이 플레이어면 받는 사람 목록에 본인을 더한다(한 통, <code>Zone::NotifyAttack</code>).</li>
+      <li>경계 너머 공격은 공격자 존이 고스트 이벤트를 받을 때 같은 규칙을 쓴다. 그 사이 대상 고스트가 공격자 존에서 사라졌거나, 공격자가 존 이동 중이거나 그런 존 어디에도 없으면 본인 알림은 없다(타격은 들어간다).</li>
+      <li>World는 csv를 읽지 않으므로 직업 값 검사는 공용 enum(<code>Common/Src/CharacterClass.h</code>)으로 한다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>패킷과 DB</summary>
-    <div class="old">
-<table>
-<tr><th>패킷</th><th>바뀐 것</th></tr>
-<tr><td><code>C2WLogin</code></td><td>문자열 둘 뒤에 <code>characterClass</code>(1바이트). 새로 만들 때만 쓴다.</td></tr>
-<tr><td><code>W2CLogin</code></td><td>끝에 <code>characterClass</code>(1바이트).</td></tr>
-<tr><td><code>W2ZEnterZone</code></td><td><code>head</code> 바로 뒤에 <code>characterClass</code>.</td></tr>
-<tr><td>출현 통지</td><td>필드는 그대로. 플레이어의 <code>variant</code>가 0 대신 직업 id다(고스트도 그대로 따라간다).</td></tr>
-</table>
-<p>바이트는 <code>ZoneTests</code>의 <code>PacketFormatTest</code>와 클라이언트 <code>Protocol.cs</code>가 같이 맞춥니다.</p>
-<h3>마이그레이션</h3>
-<pre>IF COL_LENGTH('dbo.players', 'class_id') IS NULL
-    ALTER TABLE dbo.players ADD class_id TINYINT NOT NULL
-        CONSTRAINT df_players_class DEFAULT (1)
-        CONSTRAINT ck_players_class CHECK (class_id IN (1, 2));
-GO</pre>
-<p><code>Src/Server/Sql/players.sql</code>의 SP 정의 앞에 있어 파일을 몇 번 다시 적용해도 됩니다. <code>NOT NULL DEFAULT</code>라 기존 계정은 모두 기사(1)가 됩니다(로컬 DB 31,178줄 확인). <code>usp_players_upsert</code>는 <code>@class_id</code>를 받아 새 줄에만 넣고, 있는 줄은 바꾸지 않습니다. <code>usp_players_load</code>는 ④ 집합으로 class_id를 돌려줍니다.</p>
-    </div>
+    <table>
+      <tr><th>패킷</th><th>바뀐 것</th></tr>
+      <tr><td><code>C2WLogin</code></td><td>문자열 둘 뒤에 <code>characterClass</code>(1바이트). 새로 만들 때만 쓴다.</td></tr>
+      <tr><td><code>W2CLogin</code></td><td>끝에 <code>characterClass</code>(1바이트).</td></tr>
+      <tr><td><code>W2ZEnterZone</code></td><td><code>head</code> 바로 뒤에 <code>characterClass</code>.</td></tr>
+      <tr><td>출현 알림</td><td>필드는 그대로. 플레이어의 <code>variant</code>가 0 대신 직업 id다(고스트도 그대로 따라간다).</td></tr>
+    </table>
+    <ul>
+      <li>바이트는 <code>ZoneTests</code>의 <code>PacketFormatTest</code>와 클라이언트 <code>Protocol.cs</code>가 같이 맞췄다.</li>
+      <li><code>usp_players_upsert</code>는 <code>@class_id</code>를 받아 새 줄에만 넣고, 있는 줄은 바꾸지 않는다.</li>
+      <li><code>usp_players_load</code>는 ④ 집합으로 class_id를 돌려준다.</li>
+    </ul>
   </details>
 
   <details>
-    <summary>결정</summary>
-    <div class="old">
-<div class="decision">
-<h3>직업을 어떻게 받나 -- 로그인에 실어 다시 보내기</h3>
-<p><b>고름</b>: <code>C2WLogin</code>에 직업 1바이트, 없는 이름 + 직업 없음이면 307. <b>버림</b>: 캐릭터 생성 전용 패킷(<code>C2WCreate</code>). 전용 패킷은 생성 중 상태·중복 생성 경합을 따로 다뤄야 하는데, 로그인은 이미 "줄 없으면 만든다"를 한 길로 처리하고 있어 그 길에 값 하나만 더했습니다. 대가: 새 이름은 왕복이 한 번 더 듭니다.</p>
-</div>
-<div class="decision">
-<h3>World가 직업을 아는 방법 -- 적재 결과 ④ 집합</h3>
-<p><b>고름</b>: <code>usp_players_load</code>가 class_id를 돌려주고 <code>PlayerInfo</code>가 담는다. <b>버림</b>: 생성 때 받은 값을 콜백으로 끝까지 넘기기. 있는 계정도 같은 길로 읽어야 하므로 DB를 정답으로 두었습니다.</p>
-</div>
-<div class="decision">
-<h3>다른 사람에게 보이기 -- 출현 통지의 variant</h3>
-<p><b>고름</b>: 플레이어 variant = 직업 id. <b>버림</b>: 출현 통지에 필드 추가. variant는 몬스터 종류·룻 종류를 이미 싣는 자리이고 플레이어만 0이었습니다. 고스트 동기도 같은 값을 그대로 옮겨 경계 너머에서도 보입니다.</p>
-</div>
-<div class="decision">
-<h3>기본 공격 하나 -- 다른 기술은 거절</h3>
-<p><b>고름</b>: <code>CombatComponent</code>가 직업의 <code>attackSkill</code>만 받고 다른 기술은 <code>UnknownSkill</code>. <b>버림</b>: 두 기술 모두 허용(직업 차이가 HP뿐이 됨). 공용 기술 표(<code>Common::kSkills</code>)는 없애고 수치는 직업 줄로 옮겼습니다. 기술 표(skills.csv)는 다음 단계입니다. (지금은 직업마다 기술 1~4개, classes.csv <code>skills</code> 열 -- 첫 번째가 기본 공격.)</p>
-</div>
-<div class="decision">
-<h3>Zone이 모르는 직업을 받으면 -- 기사로 받고 오류 로그</h3>
-<p><b>고름</b>: 기본 직업 줄로 입장시키고 <code>LOG.Error</code>. <b>버림</b>: 입장 거절. World가 이미 enum으로 걸러 보내므로 실제로는 csv와 코드가 어긋난 배포 실수일 때만 생기고, 그때 접속 전체를 막기보다 들어가게 하는 쪽을 골랐습니다.</p>
-</div>
-    </div>
+    <summary>정한 것과 버린 것</summary>
+    <h3>직업을 어떻게 받나</h3>
+    <ul>
+      <li>고른 것: <code>C2WLogin</code>에 직업 1바이트, 없는 이름 + 직업 없음이면 307.</li>
+      <li>버린 것: 캐릭터 생성 전용 패킷(<code>C2WCreate</code>). 생성 중 상태와 중복 생성 경합을 따로 다뤄야 한다.</li>
+      <li>대가: 새 이름은 왕복이 한 번 더 든다.</li>
+    </ul>
+    <h3>World가 직업을 아는 방법</h3>
+    <ul>
+      <li>고른 것: <code>usp_players_load</code>가 class_id를 돌려주고 <code>PlayerInfo</code>가 담는다.</li>
+      <li>버린 것: 생성 때 받은 값을 콜백으로 끝까지 넘기기. 있는 계정도 같은 경로로 읽어야 하므로 DB를 정답으로 두었다.</li>
+    </ul>
+    <h3>다른 사람에게 보이기</h3>
+    <ul>
+      <li>고른 것: 플레이어 variant = 직업 id. 고스트 동기도 같은 값을 옮겨 경계 너머에서도 보인다.</li>
+      <li>버린 것: 출현 알림에 필드 추가. variant는 몬스터 종류·룻 종류를 이미 싣는 자리이고 플레이어만 0이었다.</li>
+    </ul>
+    <h3>다른 직업의 기술은 거절</h3>
+    <ul>
+      <li>고른 것: 직업이 고른 기술만 받고 다른 기술은 <code>UnknownSkill</code>. 처음에는 직업마다 기본 공격 하나였고, 지금은 classes.csv <code>skills</code> 열의 1~4개다.</li>
+      <li>버린 것: 모든 기술 허용. 직업 차이가 HP뿐이 된다.</li>
+    </ul>
+    <h3>Zone이 모르는 직업을 받으면</h3>
+    <ul>
+      <li>고른 것: 기본 직업 줄로 입장시키고 <code>LOG.Error</code>를 남긴다.</li>
+      <li>버린 것: 입장 거절. World가 이미 enum으로 걸러 보내므로 csv와 코드가 어긋난 배포 실수일 때만 생기고, 그때 접속 전체를 막지 않는 쪽을 골랐다.</li>
+    </ul>
   </details>
 
   <details>
-    <summary>확인</summary>
-    <div class="old">
-<table>
-<tr><th>무엇</th><th>결과</th></tr>
-<tr><td>빌드</td><td><code>Server.slnx</code> Release x64 경고 0, 클라이언트·StressBot <code>dotnet build</code> 경고 0</td></tr>
-<tr><td>테스트</td><td>12개 실행 파일 361개 통과(DISABLED 제외). 새 테스트: <code>ClassTableTest</code> 3(읽기, 코드와 어긋난 줄·빠진 직업, 범위 밖 값), 직업별 공격 수치 1, 입장 직업·출현 variant 1, 패킷 바이트 2, <code>ClassLoginFlowTest</code> 4(새 이름 307 → 직업 로그인 → 입장, 있는 계정은 저장된 직업 그대로, 잘못된 직업 값은 DB 전에 거절, 적재에 직업이 없으면 실패), <code>PlayerClassDbTest</code> 2(SP가 class_id를 넣고 ④로 돌려줌, 기본값 기사·CHECK 제약)</td></tr>
-<tr><td>잠금 검사</td><td><code>node Scripts/check-locks.mjs</code> 0건</td></tr>
-<tr><td>부하 봇</td><td>20개 30초 통과: 로그인 20·입장 20·끊김 0, 직업 Knight 10 / Mage 10, DB class_id 1:10 / 2:10, 골드·아이템 합이 DB와 같음</td></tr>
-<tr><td>클라이언트</td><td>새 이름 → 직업 선택 화면 → 마법사로 입장(머리 위 <code>이름 [마법사] HP</code>, 마법사 모델). 같은 이름으로 다시 들어가면 선택 화면 없이 마법사로 바로 입장</td></tr>
-</table>
-    </div>
+    <summary>만들 때 확인한 것</summary>
+    <table>
+      <tr><th>무엇</th><th>결과</th></tr>
+      <tr><td>빌드</td><td><code>Server.slnx</code> Release x64 경고 0, 클라이언트·StressBot <code>dotnet build</code> 경고 0</td></tr>
+      <tr><td>테스트</td><td>12개 실행 파일 361개 통과(DISABLED 제외). 새 테스트: 직업 표 읽기 3(읽기, 코드와 어긋난 줄·빠진 직업, 범위 밖 값), 직업별 공격 수치 1, 입장 직업·출현 variant 1, 패킷 바이트 2, <code>ClassLoginFlowTest</code> 4(새 이름 307 → 직업 로그인 → 입장, 있는 계정은 저장된 직업 그대로, 잘못된 직업 값은 DB 전에 거절, 적재에 직업이 없으면 실패), <code>PlayerClassDbTest</code> 2(SP가 class_id를 넣고 ④로 돌려줌, 기본값 기사·CHECK 제약)</td></tr>
+      <tr><td>잠금 검사</td><td><code>node Scripts/check-locks.mjs</code> 0건</td></tr>
+      <tr><td>부하 봇</td><td>20개 30초 통과: 로그인 20·입장 20·끊김 0, 직업 Knight 10 / Mage 10, DB class_id 1:10 / 2:10, 골드·아이템 합이 DB와 같음</td></tr>
+      <tr><td>클라이언트</td><td>새 이름 → 직업 선택 화면 → 마법사로 입장(머리 위 <code>이름 [마법사] HP</code>, 마법사 모델). 같은 이름으로 다시 들어가면 선택 화면 없이 마법사로 바로 입장</td></tr>
+    </table>
+    <ul>
+      <li>개수는 만들 때 값이다. 테스트는 뒤에 핵심 기능만 남기며 줄였고, 지금 없는 테스트는 이름을 빼고 확인한 내용만 남겼다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>이번에 하지 않은 것</summary>
-    <div class="old">
-<ul>
-<li>직업별 기술 여러 개(skills.csv), 레벨·성장.</li>
-<li>서버의 이동 속도 검사(지금은 클라이언트 값). → 2026-12-08 이동 검증(<code>MoveValidator</code>)으로 들어갔습니다.</li>
-<li>직업 변경, 계정 하나에 캐릭터 여러 개.</li>
-</ul>
-    </div>
+    <ul>
+      <li>직업별 기술 여러 개(skills.csv), 레벨·성장. 둘 다 뒤 단계에서 들어갔다.</li>
+      <li>서버의 이동 속도 검사. 뒤에 이동 검증(<code>MoveValidator</code>)으로 들어갔다.</li>
+      <li>직업 변경, 계정 하나에 캐릭터 여러 개.</li>
+    </ul>
   </details>
 
 </section>

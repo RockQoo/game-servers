@@ -72,7 +72,7 @@
 <header>
   <a class="more" href="index.html#feature">← 기록 목록</a>
   <h1>기술: 범위·시전·투사체를 결과보다 먼저 보이게</h1>
-  <p class="lead">2026-12-06 · 로드맵 3단계 · 코드 인용은 지금 HEAD 기준</p>
+  <p class="lead">로드맵 3단계 · 코드 인용은 지금 코드 기준 · 경계 너머 대상은 <a href="zone-boundary-combat.html">경계 너머 전투</a></p>
 </header>
 
 <main>
@@ -80,20 +80,49 @@
 <!-- ① 무엇이 들어갔나 -->
 <section id="what">
   <h2>① 무엇이 들어갔나</h2>
-  <p>전에는 공격 요청이 오면 그 틱(50ms마다 도는 갱신)에 바로 판정하고, 결과(<code>Z2CAttackNotify</code>)만 보냈다. 그래서 주변 사람은 맞은 뒤에야 공격이 있었다는 것을 알았다. 피할 틈이 없었다.</p>
-  <p>지금은 기술마다 모양(한 대상·원·부채꼴·직선), 시전 시간, 투사체 속도가 <code>Shared/Data/skills.csv</code> 한 파일에 있다. 시전이 있는 기술은 시전을 시작할 때 조준을 정하고, 주변 사람에게 "여기로 온다"는 알림(<code>Z2CSkillNotify</code>의 CastStart)을 먼저 보낸다. 판정은 시전이 끝날 때 그 조준대로 한다. 투사체는 쏠 때 출발 알림(Launch)을 보내고, 날아가는 시간이 지난 뒤에 맞는다. 시전 중에 움직이면 시전이 취소된다.</p>
+  <ul>
+    <li>전에는 공격 요청이 오면 그 틱(50ms마다 도는 갱신)에 바로 판정하고, 결과(<code>Z2CAttackNotify</code>)만 보냈다. 그래서 주변 사람은 맞은 뒤에야 공격을 알았고 피할 틈이 없었다.</li>
+    <li>지금은 기술마다 모양(한 대상·원·부채꼴·직선), 시전 시간, 투사체 속도가 <code>Shared/Data/skills.csv</code> 한 파일에 있다.</li>
+    <li>시전 기술은 시전을 시작할 때 조준을 정하고, 주변 사람에게 예고(<code>Z2CSkillNotify</code>의 CastStart)를 먼저 보낸 뒤, 시전이 끝날 때 그 조준대로 판정한다.</li>
+    <li>투사체는 쏠 때 출발 알림(Launch)을 보내고 날아가는 시간이 지난 뒤에 맞는다. 시전 중에 움직이면 시전이 취소된다.</li>
+  </ul>
   <div class="nums">
     <div class="num"><small>남의 공격 결과 중 예고를 먼저 받은 비율</small><s>0%</s> → <strong>47%</strong></div>
     <div class="num"><small>예고가 결과보다 먼저 온 시간(평균)</small><s>0ms</s> → <strong>382~400ms</strong></div>
     <div class="num"><small>부하 봇 200명이 받은 바이트</small><strong>+3.0%</strong></div>
   </div>
-  <p class="note">위 두 숫자는 기사·마법사가 제자리에서 싸우고 관찰자 한 명이 지켜본 장면을 두 번 잰 값이다. 바이트는 봇 200명이 60초 동안 받은 양을 세 번 잰 평균이다. 조건은 맨 아래 "측정 조건과 결과 전체"에 있다.</p>
+  <svg viewBox="0 0 960 196" role="img" aria-label="예고 비율, 예고 선행 시간, 받은 바이트의 전후 막대">
+    <text x="20" y="22" font-size="13" font-weight="700">빨강 = 전, 초록 = 후</text>
+
+    <text x="20" y="54" font-size="12.5" font-weight="700">예고를 먼저 받은 비율</text>
+    <text x="20" y="72" font-size="11" class="m">남의 공격 결과 중, 두 번 잰 값</text>
+    <text x="318" y="54" font-size="11" class="m" text-anchor="end">전</text>
+    <rect class="bad" x="330" y="42" width="3" height="14"/><text x="340" y="54" font-size="11.5">0%(예고 패킷이 없다)</text>
+    <text x="318" y="72" font-size="11" class="m" text-anchor="end">후</text>
+    <rect class="good" x="330" y="60" width="189" height="14"/><text x="525" y="72" font-size="11.5" class="tg">47.3% / 47.0%</text>
+
+    <text x="20" y="100" font-size="12.5" font-weight="700">예고가 결과보다 먼저 온 시간</text>
+    <text x="20" y="118" font-size="11" class="m">평균, 두 번 잰 값(막대 끝 = 500ms)</text>
+    <text x="318" y="100" font-size="11" class="m" text-anchor="end">전</text>
+    <rect class="bad" x="330" y="88" width="3" height="14"/><text x="340" y="100" font-size="11.5">0ms</text>
+    <text x="318" y="118" font-size="11" class="m" text-anchor="end">후</text>
+    <rect class="good" x="330" y="106" width="320" height="14"/><text x="656" y="118" font-size="11.5" class="tg">400 / 382ms</text>
+
+    <text x="20" y="146" font-size="12.5" font-weight="700">봇 200명이 받은 바이트</text>
+    <text x="20" y="164" font-size="11" class="m">초당 KB, 60초씩 3회 평균</text>
+    <text x="318" y="146" font-size="11" class="m" text-anchor="end">전</text>
+    <rect class="bad" x="330" y="134" width="388" height="14"/><text x="724" y="146" font-size="11.5">883.7KB</text>
+    <text x="318" y="164" font-size="11" class="m" text-anchor="end">후, 기본만</text>
+    <rect class="good" x="330" y="152" width="400" height="14"/><text x="736" y="164" font-size="11.5">910.4KB, 3.0% 증가</text>
+    <text x="318" y="182" font-size="11" class="m" text-anchor="end">후, 기술 셋</text>
+    <rect class="good" x="330" y="170" width="400" height="14"/><text x="736" y="182" font-size="11.5">909.8KB, 3.0% 증가</text>
+  </svg>
+  <p class="note">위 두 줄은 기사·마법사가 제자리에서 싸우고 관찰자 한 명이 지켜본 장면을 두 번 잰 값이다. 조건은 ⑥ 접어 두기의 "측정 조건과 결과 전체"에 있다.</p>
 </section>
 
 <!-- ② 구조 그림 -->
 <section id="structure">
   <h2>② 구조: 어느 스레드 큐가 무엇을 하나</h2>
-  <p class="one">요청 검사는 공격한 사람의 요청 처리 스레드 큐(BASIC)가 한다. 시전 처리와 HP 깎기는 존의 틱 스레드 큐(TICK) 하나가 한다. 두 스레드 큐 사이에는 큐(시전 큐, 적중 큐)만 있다.</p>
   <svg viewBox="0 0 960 250" role="img" aria-label="기술 처리 구조: BASIC 요청, TICK 시전 처리, TICK 적중">
     <rect class="k2" x="10" y="20" width="290" height="150" rx="10"/>
     <text x="155" y="46" font-size="14" text-anchor="middle" font-weight="700">요청 처리 스레드 큐 (BASIC)</text>
@@ -120,7 +149,12 @@
     <text x="155" y="232" font-size="12" text-anchor="middle" class="ta">예고: CastStart · Launch → 주변(Near)</text>
     <text x="810" y="232" font-size="12" text-anchor="middle" class="tg">결과: 피해 숫자 → 주변(Near)</text>
   </svg>
-  <p class="note">알림은 시전자 주변 3x3 셀(Cell) 안의 사람(Near)에게 간다. 시전자가 존 경계 근처에 있으면 같은 알림이 고스트를 통해 옆 존 관찰자에게도 간다(<a href="ghost.html">고스트</a>).</p>
+  <ul>
+    <li>요청 검사는 공격한 사람의 요청 처리 스레드 큐(BASIC)가 하고, 예고를 보낸 뒤 시전 큐에 넣는다.</li>
+    <li>시전 처리와 HP 깎기는 존의 틱 스레드 큐(TICK) 하나가 한다. 두 스레드 큐 사이에는 시전 큐와 적중 큐만 있다.</li>
+    <li>알림은 시전자 주변 3x3 셀(Cell) 안의 사람(Near)에게 간다.</li>
+    <li>시전자가 존 경계 근처에 있으면 같은 알림이 고스트를 통해 옆 존 관찰자에게도 간다(<a href="ghost.html">고스트</a>).</li>
+  </ul>
 </section>
 
 <!-- ③ 흐름 -->
@@ -154,15 +188,13 @@
     <text x="646" y="252" font-size="11.5" class="tb">Z2CAttackNotify</text>
     <text x="430" y="192" font-size="11.5" class="m">시전 중 0.25 넘게 움직이면 CastCancel, 판정 없음</text>
   </svg>
-  <p class="note">위: 전에는 판정과 결과가 같은 틱이라 주변 사람이 미리 볼 것이 없었다. 아래: 시전을 시작할 때 조준을 정해 먼저 알리고, 시전이 끝날 때 그 조준으로 판정한다.</p>
-  <table>
-    <tr><th>단계</th><th>어느 스레드 큐</th><th>무엇을 하나</th></tr>
-    <tr><td>요청</td><td>BASIC · <code>RequestSkill</code></td><td>공격한 사람이 살아 있는지, 대상이 사거리 안인지 보고, 마지막에 쿨다운을 본다. 쿨다운을 맨 뒤에 보는 이유는, 다른 이유로 거절된 요청이 쿨다운을 쓰지 않게 하려는 것이다.</td></tr>
-    <tr><td>시전 시작</td><td>같은 곳</td><td>CastStart 알림을 주변에 보낸 <b>뒤에</b> 시전 큐에 넣는다. 쿨다운은 이때 쓰고, 취소돼도 돌려주지 않는다.</td></tr>
-    <tr><td>시전 처리</td><td>TICK · <code>Resolve</code> 맨 앞</td><td>시전자가 죽었거나, 존을 옮기는 중이거나, 서버가 확정한 위치가 0.25 넘게 바뀌었으면 CastCancel을 보낸다. 시전 시간이 다 지났으면 쏜다(<code>Fire</code>).</td></tr>
-    <tr><td>쏘기</td><td>같은 틱</td><td>시전 시작 때 정한 조준으로 모양을 놓고, 시전자 주변(Near)에서 모양 안 대상을 골라 적중 큐에 넣는다. 투사체는 요청 때 Launch를 보내고 거리 / 속도 뒤에 적용한다.</td></tr>
-    <tr><td>적용</td><td>TICK · <code>Resolve</code></td><td>HP를 깎고 결과를 알린다. 전과 같다. 투사체는 쏜 뒤 시전자가 쓰러져도 닿는다.</td></tr>
-  </table>
+  <ol>
+    <li>요청: BASIC의 <code>RequestSkill</code>이 공격한 사람이 살아 있는지, 대상이 사거리 안인지 보고, 마지막에 쿨다운을 본다. 다른 이유로 거절된 요청이 쿨다운을 쓰지 않게 하려고 쿨다운을 맨 뒤에 본다.</li>
+    <li>시전 시작: 같은 곳에서 CastStart 알림을 주변에 보낸 <b>뒤에</b> 시전 큐에 넣는다. 쿨다운은 이때 쓰고, 취소돼도 돌려주지 않는다.</li>
+    <li>시전 처리: TICK의 <code>Resolve</code> 맨 앞에서, 시전자가 죽었거나 존을 옮기는 중이거나 서버가 확정한 위치가 0.25 넘게 바뀌었으면 CastCancel을 보낸다.</li>
+    <li>쏘기: 시전 시간이 다 지나면(<code>Fire</code>) 시작 때 정한 조준으로 모양을 놓고, 시전자 주변(Near)에서 모양 안 대상을 골라 적중 큐에 넣는다. 투사체는 요청 때 Launch를 보내고 거리 / 속도 뒤에 적용한다.</li>
+    <li>적용: TICK의 <code>Resolve</code>가 HP를 깎고 결과를 알린다. 전과 같다. 투사체는 쏜 뒤 시전자가 쓰러져도 닿는다.</li>
+  </ol>
 </section>
 
 <!-- ④ 핵심 구현 코드 -->
@@ -178,7 +210,11 @@ NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, spec.i
     std::scoped_lock lock(_castMutex);
     _casts.push_back(std::move(cast));
 }</pre>
-  <p class="note"><code>ZoneServer/Src/Zone/CombatResolver.cpp</code> 189행 <code>RequestSkill</code>. 왜: 시전 큐에 먼저 넣으면, 알림을 보내기 전에 TICK이 그 시전을 꺼내 취소할 수 있다. 그러면 관찰자는 "취소" 알림을 "시작" 알림보다 먼저 받는다. 투사체의 Launch 알림도 같은 순서로 적중 큐보다 먼저 보낸다(118행).</p>
+  <ul>
+    <li>위치: <code>ZoneServer/Src/Zone/CombatResolver.cpp</code>의 <code>RequestSkill</code>.</li>
+    <li>시전 큐에 먼저 넣으면, 알림을 보내기 전에 TICK이 그 시전을 꺼내 취소할 수 있다. 그러면 관찰자는 "취소" 알림을 "시작" 알림보다 먼저 받는다.</li>
+    <li>투사체의 Launch 알림도 같은 순서로 적중 큐보다 먼저 보낸다.</li>
+  </ul>
 
   <h3>2. 시전 취소는 서버가 확정한 위치로 본다</h3>
 <pre>const bool moved = Distance(caster-&gt;GetPosition(), cast.casterAt) &gt; Common::kCastMoveTolerance;
@@ -191,7 +227,11 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
                                                     Common::ESkillPhase::CastCancel, 0, cast.casterAt, cast.aimAt});
     return true;
 }</pre>
-  <p class="note"><code>CombatResolver.cpp</code> 561행 <code>ResolveCast</code>. 왜: 이동 패킷을 받자마자 취소하면, 서 있어도 1초마다 오는 이동 패킷이 시전을 깬다. 그래서 틱에서 서버가 확정한 위치와 시전 시작 자리를 비교한다.</p>
+  <ul>
+    <li>위치: <code>CombatResolver.cpp</code>의 <code>ResolveCast</code>.</li>
+    <li>이동 패킷을 받자마자 취소하면, 서 있어도 1초마다 오는 이동 패킷이 시전을 깬다.</li>
+    <li>그래서 틱에서 서버가 확정한 위치와 시전 시작 자리를 비교한다.</li>
+  </ul>
 
   <h3>3. 모양 판정에 여유를 한 번만 붙인다</h3>
 <pre>case Common::ESkillShape::Line:
@@ -203,37 +243,115 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
     const float outAcross = std::max(0.0f, std::abs(across) - halfWidth);
     return std::hypot(outAlong, outAcross) &lt;= slack;
 }</pre>
-  <p class="note"><code>ZoneServer/Src/Zone/SkillArea.cpp</code> 100행 <code>SkillArea::Contains</code>. 클라이언트는 자기 화면 기준으로 사거리 안일 때 보내지만, 서버 위치는 최대 한 틱 늦다. 그래서 플레이어 공격에는 여유 1.5를 준다. 직선은 직사각형까지의 거리로 재서 모서리를 둥글게 키운다. 네모로 키우면 대각선으로 여유의 √2배까지 덮는다.</p>
+  <ul>
+    <li>위치: <code>ZoneServer/Src/Zone/SkillArea.cpp</code>의 <code>SkillArea::Contains</code>.</li>
+    <li>클라이언트는 자기 화면 기준으로 사거리 안일 때 보내지만, 서버 위치는 최대 한 틱 늦다. 그래서 플레이어 공격에는 여유 1.5를 준다.</li>
+    <li>직선은 직사각형까지의 거리로 재서 모서리를 둥글게 키운다. 네모로 키우면 대각선으로 여유의 √2배까지 덮는다.</li>
+  </ul>
 
   <h3>4. 닿는 곳 + 여유가 시야 한 칸을 넘지 않게 컴파일 때 막는다</h3>
 <pre>static_assert(Common::kMaxPlayerAttackRange + Common::kGhostRangeSlack + Common::kClientLagSlack &lt;= AoiGrid::kCellSize,
               "플레이어 기술이 닿는 곳 상한 + 여유가 시야 한 칸을 넘으면 판정 순간 경계 너머 공격자가 대상의 Near 밖에 선다");</pre>
-  <p class="note"><code>Zone/Zone.cpp</code> 72행. 20.5 + 3 + 1.5 = 25다. 이 식이 맞아야 범위 기술 대상을 시전자 주변 3x3 셀(Near)에서만 찾아도 빠지는 대상이 없고, 맞았다는 알림도 공격한 사람에게 닿는다.</p>
+  <ul>
+    <li>위치: <code>Zone/Zone.cpp</code>. 20.5 + 3 + 1.5 = 25다.</li>
+    <li>이 식이 맞아야 범위 기술 대상을 시전자 주변 3x3 셀(Near)에서만 찾아도 빠지는 대상이 없다.</li>
+    <li>맞았다는 알림도 이 식 덕분에 공격한 사람에게 닿는다.</li>
+  </ul>
 </section>
 
 <!-- ⑤ 설정·데이터 -->
 <section id="config">
   <h2>⑤ 설정·데이터</h2>
-  <p>기술은 <code>Shared/Data/skills.csv</code> 한 줄이 기술 하나다. 서버(<code>Data/SkillTable</code>)와 클라이언트·봇(<code>Net/SkillTable.cs</code>)이 같은 파일을 읽는다. 값이 틀리면 파일과 줄 번호를 찍고 서버가 뜨지 않는다. 직업은 <code>classes.csv</code>의 <code>skills</code> 열에 기술 번호를 적는다(첫 번째가 기본 공격). 키 4의 반사 처치(<code>reflect_kill</code>)는 나중에 더한 것이다(<a href="farming.html">사냥터 몰이</a>).</p>
-  <table>
-    <tr><th>키</th><th>기술</th><th>모양 · 닿는 곳</th><th>시전</th><th>쿨다운 · 피해</th></tr>
-    <tr><td>기사 1</td><td>베기</td><td>한 대상 5</td><td>없음</td><td>0.6초 · 20</td></tr>
-    <tr><td>기사 2</td><td>휩쓸기</td><td>부채꼴 120도 반지름 7, 최대 5명</td><td>0.3초</td><td>4초 · 24</td></tr>
-    <tr><td>기사 3</td><td>관통 찌르기</td><td>직선 길이 10 × 폭 3, 최대 4명</td><td>0.5초</td><td>6초 · 30</td></tr>
-    <tr><td>마법사 1</td><td>마력탄</td><td>한 대상 20, 투사체 초당 40</td><td>없음</td><td>1초 · 15</td></tr>
-    <tr><td>마법사 2</td><td>화염 폭발</td><td>원 반지름 6, 중심 = 대상(사거리 14), 최대 8명</td><td>1.0초</td><td>6초 · 22</td></tr>
-    <tr><td>마법사 3</td><td>번개 창</td><td>직선 길이 18 × 폭 2.5, 최대 6명</td><td>0.6초</td><td>5초 · 18</td></tr>
-    <tr><td>보스</td><td>땅 찍기</td><td>자기 둘레 원 8, 최대 16명</td><td>1.0초</td><td>6초 · 25</td></tr>
-  </table>
-  <table>
-    <tr><th>이름</th><th>값</th><th>뜻</th></tr>
-    <tr><td><code>Common::kClientLagSlack</code></td><td>1.5</td><td>플레이어 공격에 주는 사거리 여유. 최대 이동 속도 30 × 50ms</td></tr>
-    <tr><td><code>Common::kGhostRangeSlack</code></td><td>3</td><td>경계 너머 대상(고스트)에 더 주는 여유. 고스트 위치는 약 두 틱 늦다</td></tr>
-    <tr><td><code>Common::kMaxPlayerAttackRange</code></td><td>20.5</td><td>플레이어 기술이 닿는 곳의 상한. 셀 25 − 3 − 1.5</td></tr>
-    <tr><td><code>Common::kCastMoveTolerance</code></td><td>0.25</td><td>시전 중 이만큼 넘게 움직이면 취소</td></tr>
-    <tr><td><code>Common::kMonsterAttackSkill</code></td><td>255</td><td>몬스터 기본 공격에 예약한 기술 번호. 수치는 <code>monsters.csv</code>에 있다</td></tr>
-  </table>
-  <p class="note"><code>Z2CSkillNotify</code>(1014번)는 시전자 8 + 대상 8 + 기술 1 + 단계 1 + 시간 4 + 시전자 위치 8 + 조준점 8 = 38바이트다. 단계는 CastStart(시전 시작)·CastCancel(취소)·Launch(투사체 출발)·EffectStart(자기 효과)다. 존 로그에 10초마다 <code>시전</code>(Started·Fired·Canceled) 줄을 남긴다.</p>
+  <svg viewBox="0 0 960 290" role="img" aria-label="기술 일곱 개의 모양, 시전, 쿨다운, 피해">
+    <text x="20" y="20" font-size="13" font-weight="700">skills.csv 한 줄 = 기술 하나 (키 = 직업의 기술 칸)</text>
+
+    <rect class="k1" x="20" y="32" width="215" height="112" rx="8"/>
+    <text x="32" y="54" font-size="13" font-weight="700">기사 1 · 베기</text>
+    <text x="32" y="76" font-size="12">한 대상 · 닿는 곳 5</text>
+    <text x="32" y="94" font-size="12">최대 1명</text>
+    <text x="32" y="112" font-size="12">시전 없음</text>
+    <text x="32" y="130" font-size="12">쿨다운 0.6초 · 피해 20</text>
+
+    <rect class="k1" x="255" y="32" width="215" height="112" rx="8"/>
+    <text x="267" y="54" font-size="13" font-weight="700">기사 2 · 휩쓸기</text>
+    <text x="267" y="76" font-size="12">부채꼴 120도 · 반지름 7</text>
+    <text x="267" y="94" font-size="12">최대 5명</text>
+    <text x="267" y="112" font-size="12">시전 0.3초</text>
+    <text x="267" y="130" font-size="12">쿨다운 4초 · 피해 24</text>
+
+    <rect class="k1" x="490" y="32" width="215" height="112" rx="8"/>
+    <text x="502" y="54" font-size="13" font-weight="700">기사 3 · 관통 찌르기</text>
+    <text x="502" y="76" font-size="12">직선 길이 10 × 폭 3</text>
+    <text x="502" y="94" font-size="12">최대 4명</text>
+    <text x="502" y="112" font-size="12">시전 0.5초</text>
+    <text x="502" y="130" font-size="12">쿨다운 6초 · 피해 30</text>
+
+    <rect class="k4" x="725" y="32" width="215" height="112" rx="8"/>
+    <text x="737" y="54" font-size="13" font-weight="700">보스 · 땅 찍기</text>
+    <text x="737" y="76" font-size="12">자기 둘레 원 8</text>
+    <text x="737" y="94" font-size="12">최대 16명</text>
+    <text x="737" y="112" font-size="12">시전 1.0초</text>
+    <text x="737" y="130" font-size="12">쿨다운 6초 · 피해 25</text>
+
+    <rect class="k2" x="20" y="158" width="215" height="112" rx="8"/>
+    <text x="32" y="180" font-size="13" font-weight="700">마법사 1 · 마력탄</text>
+    <text x="32" y="202" font-size="12">한 대상 20 · 투사체 초당 40</text>
+    <text x="32" y="220" font-size="12">최대 1명</text>
+    <text x="32" y="238" font-size="12">시전 없음</text>
+    <text x="32" y="256" font-size="12">쿨다운 1초 · 피해 15</text>
+
+    <rect class="k2" x="255" y="158" width="215" height="112" rx="8"/>
+    <text x="267" y="180" font-size="13" font-weight="700">마법사 2 · 화염 폭발</text>
+    <text x="267" y="202" font-size="12">원 반지름 6 · 중심 = 대상</text>
+    <text x="267" y="220" font-size="12">사거리 14 · 최대 8명</text>
+    <text x="267" y="238" font-size="12">시전 1.0초</text>
+    <text x="267" y="256" font-size="12">쿨다운 6초 · 피해 22</text>
+
+    <rect class="k2" x="490" y="158" width="215" height="112" rx="8"/>
+    <text x="502" y="180" font-size="13" font-weight="700">마법사 3 · 번개 창</text>
+    <text x="502" y="202" font-size="12">직선 길이 18 × 폭 2.5</text>
+    <text x="502" y="220" font-size="12">최대 6명</text>
+    <text x="502" y="238" font-size="12">시전 0.6초</text>
+    <text x="502" y="256" font-size="12">쿨다운 5초 · 피해 18</text>
+
+    <rect class="b" x="725" y="158" width="215" height="112" rx="8"/>
+    <text x="737" y="180" font-size="13" font-weight="700">여유와 상한</text>
+    <text x="737" y="202" font-size="12">플레이어 공격 여유 1.5</text>
+    <text x="737" y="220" font-size="12">고스트 대상 여유 + 3</text>
+    <text x="737" y="238" font-size="12">닿는 곳 상한 20.5</text>
+    <text x="737" y="256" font-size="12">0.25 넘게 움직이면 시전 취소</text>
+  </svg>
+  <ul>
+    <li>서버(<code>Data/SkillTable</code>)와 클라이언트·봇(<code>Net/SkillTable.cs</code>)이 같은 <code>skills.csv</code>를 읽는다. 값이 틀리면 파일과 줄 번호를 찍고 서버가 뜨지 않는다.</li>
+    <li>직업은 <code>classes.csv</code>의 <code>skills</code> 열에 기술 번호를 적는다. 첫 번째가 기본 공격이다.</li>
+    <li>키 4의 반사 처치(<code>reflect_kill</code>)는 나중에 더한 것이다(<a href="farming.html">사냥터 몰이</a>).</li>
+    <li><code>Z2CSkillNotify</code>(1014번)는 38바이트이고, 단계는 CastStart(시전 시작)·CastCancel(취소)·Launch(투사체 출발)·EffectStart(자기 효과) 넷이다.</li>
+  </ul>
+  <details>
+    <summary>기술 표와 상수 표</summary>
+    <table>
+      <tr><th>키</th><th>기술</th><th>모양 · 닿는 곳</th><th>시전</th><th>쿨다운 · 피해</th></tr>
+      <tr><td>기사 1</td><td>베기</td><td>한 대상 5</td><td>없음</td><td>0.6초 · 20</td></tr>
+      <tr><td>기사 2</td><td>휩쓸기</td><td>부채꼴 120도 반지름 7, 최대 5명</td><td>0.3초</td><td>4초 · 24</td></tr>
+      <tr><td>기사 3</td><td>관통 찌르기</td><td>직선 길이 10 × 폭 3, 최대 4명</td><td>0.5초</td><td>6초 · 30</td></tr>
+      <tr><td>마법사 1</td><td>마력탄</td><td>한 대상 20, 투사체 초당 40</td><td>없음</td><td>1초 · 15</td></tr>
+      <tr><td>마법사 2</td><td>화염 폭발</td><td>원 반지름 6, 중심 = 대상(사거리 14), 최대 8명</td><td>1.0초</td><td>6초 · 22</td></tr>
+      <tr><td>마법사 3</td><td>번개 창</td><td>직선 길이 18 × 폭 2.5, 최대 6명</td><td>0.6초</td><td>5초 · 18</td></tr>
+      <tr><td>보스</td><td>땅 찍기</td><td>자기 둘레 원 8, 최대 16명</td><td>1.0초</td><td>6초 · 25</td></tr>
+    </table>
+    <table>
+      <tr><th>이름</th><th>값</th><th>뜻</th></tr>
+      <tr><td><code>Common::kClientLagSlack</code></td><td>1.5</td><td>플레이어 공격에 주는 사거리 여유. 최대 이동 속도 30 × 50ms</td></tr>
+      <tr><td><code>Common::kGhostRangeSlack</code></td><td>3</td><td>경계 너머 대상(고스트)에 더 주는 여유. 고스트 위치는 약 두 틱 늦다</td></tr>
+      <tr><td><code>Common::kMaxPlayerAttackRange</code></td><td>20.5</td><td>플레이어 기술이 닿는 곳의 상한. 셀 25 − 3 − 1.5</td></tr>
+      <tr><td><code>Common::kCastMoveTolerance</code></td><td>0.25</td><td>시전 중 이만큼 넘게 움직이면 취소</td></tr>
+      <tr><td><code>Common::kMonsterAttackSkill</code></td><td>255</td><td>몬스터 기본 공격에 예약한 기술 번호. 수치는 <code>monsters.csv</code>에 있다</td></tr>
+    </table>
+    <ul>
+      <li><code>Z2CSkillNotify</code> 38바이트는 시전자 8 + 대상 8 + 기술 1 + 단계 1 + 시간 4 + 시전자 위치 8 + 조준점 8이다.</li>
+      <li>존 로그에 10초마다 <code>시전</code>(Started·Fired·Canceled) 줄을 남긴다.</li>
+    </ul>
+  </details>
 </section>
 
 <!-- ⑥ 접어 두기 -->
@@ -250,7 +368,7 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
 5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8
 6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6
 20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16</pre>
-    <p class="note">이 단계(2026-12-06) 때의 열입니다. 지금 파일에는 반사 처치용 <code>effect</code>·<code>duration_ms</code> 열과 7번 줄이 더 있습니다.</p>
+    <p class="note">이 기능을 넣을 때의 열이다. 지금 파일에는 반사 처치용 <code>effect</code>·<code>duration_ms</code> 열과 7번 줄이 더 있다.</p>
     <table>
       <tr><th>키</th><th>기술</th><th>이유</th></tr>
       <tr><td>기사 1</td><td>베기</td><td>직업 단계의 기본 공격 수치 그대로(초당 33), 통지도 전과 같다. 서버 판정은 지연 여유 1.5를 더한다(5 → 6.5까지 맞음).</td></tr>
@@ -261,20 +379,41 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
       <tr><td>마법사 3</td><td>번개 창</td><td>긴 직선. 닿는 곳(끝 모서리) √(18² + 1.25²) ≈ 18.04로 상한(20.5) 안에서 가장 멀다.</td></tr>
       <tr><td>보스</td><td>땅 찍기</td><td>전 단계 보스 광역(반경 8, 6초, 피해 = 트롤 기본 공격 25)을 그대로 옮기고 1초 시전을 붙여 피할 수 있게 했다.</td></tr>
     </table>
-    <p class="note">id는 와이어의 기술 번호(1바이트)이고 1~254만 씁니다. 255(<code>Common::kMonsterAttackSkill</code>)는 몬스터 기본 공격 번호로 예약했고 그 수치는 계속 <code>monsters.csv</code> 줄에 있습니다. 상한은 닿는 곳(<code>Reach</code>: 한 대상 = range, 원+대상 = range + size, 부채꼴 = size, 직선 = 끝 모서리 √(size² + (width/2)²)) ≤ <code>kMaxPlayerAttackRange</code> 20.5입니다. 직선은 전에 길이만 봐서 폭이 큰 줄(예: 길이 20 x 폭 100, 모서리 53.9)도 통과했습니다(리뷰 R3). 시전은 범위 기술만 씁니다(한 대상 + <code>cast_ms</code>는 표 검사가 막음, 리뷰 C1-03 -- 끝날 때 대상을 다시 찾아 따라가면 "조준은 시전 시작 때 고정"과 어긋난다). 서버(<code>Data/SkillTable</code>)와 클라이언트·봇(<code>Net/SkillTable.cs</code>)은 모양마다 맞는 열 조합, 닿는 곳 상한, id 겹침을 같은 규칙으로 보고, 틀리면 파일:줄 열과 함께 기동을 멈춥니다. 보스는 <code>monsters.csv</code>의 <code>area_skill</code> 열입니다.</p>
+    <ul>
+      <li>id는 와이어의 기술 번호(1바이트)이고 1~254만 쓴다. 255(<code>Common::kMonsterAttackSkill</code>)는 몬스터 기본 공격 번호로 예약했고, 그 수치는 계속 <code>monsters.csv</code> 줄에 있다.</li>
+      <li>표 검사는 닿는 곳(<code>Reach</code>)이 <code>kMaxPlayerAttackRange</code> 20.5 이하인지 본다. 한 대상 = range, 원+대상 = range + size, 부채꼴 = size, 직선 = 끝 모서리 √(size² + (width/2)²)이다.</li>
+      <li>직선은 전에 길이만 봐서, 폭이 큰 줄(예: 길이 20 x 폭 100, 모서리 53.9)도 통과했다. 그래서 반폭을 넣었다.</li>
+      <li>시전은 범위 기술만 쓴다. 한 대상 + <code>cast_ms</code>는 표 검사가 막는다. 끝날 때 대상을 다시 찾아 따라가면 "조준은 시전 시작 때 고정"과 어긋나기 때문이다.</li>
+      <li>서버(<code>Data/SkillTable</code>)와 클라이언트·봇(<code>Net/SkillTable.cs</code>)은 모양마다 맞는 열 조합, 닿는 곳 상한, id 겹침을 같은 규칙으로 보고, 틀리면 파일:줄 열과 함께 기동을 멈춘다. 보스는 <code>monsters.csv</code>의 <code>area_skill</code> 열이다.</li>
+    </ul>
   </details>
 
   <details>
-    <summary>시전 처리 세부 (리뷰에서 고친 순서와 버림 규칙)</summary>
-    <table>
-      <tr><th>단계</th><th>어디서</th><th>무엇을</th></tr>
-      <tr><td>요청</td><td>BASIC(플레이어 스레드 큐) · <code>CombatResolver::RequestSkill</code></td><td>한 대상 기술(시전 없음)은 전과 같은 <code>Request</code>. 범위 기술: 공격자 생존 → 대상·사거리(+ 여유) → 시전 중·쿨다운(<code>TryBeginSkill</code>). 거절이 쿨다운을 태우지 않게 쿨다운은 맨 뒤.</td></tr>
-      <tr><td>시전 시작</td><td>같은 자리</td><td><code>Z2CSkillNotify</code>{CastStart, 시전 시간, 시전자 자리, 조준점}을 시전자 둘레(<code>NotifyNear</code>)에 알린 <b>뒤</b> 시전 큐에 넣는다. 쿨다운은 이때 쓴다(시전 없는 범위 기술도 쓰는 순간 쓰고, 맞힐 대상이 없어도 돌려주지 않는다). 순서가 거꾸로면 큐에 넣은 틈에 TICK의 <code>Resolve</code>가 꺼내 취소해 CastCancel이 CastStart보다 먼저 BROADCAST 스레드 큐에 들어갈 수 있었다(리뷰 C1-01, 투사체 Launch와 적중 큐도 같은 순서로 고침).</td></tr>
-      <tr><td>시전 처리</td><td>TICK · <code>Resolve</code> 맨 앞</td><td>시전자가 죽었거나·존 이동 중이거나·서버 확정 위치가 <code>kCastMoveTolerance</code>(0.25) 넘게 바뀌었으면 CastCancel(시전 중 표시도 풂). 시전자가 컨테이너에 없거나(접속 종료·존 이동 완료) 같은 id의 <b>다른 객체</b>로 바뀌었으면(나갔다 다시 들어옴, 리뷰 R2) 알리지 않고 버린다 -- 떠난 시전자는 둘레가 없고 새 객체의 시전 중 표시는 건드리지 않는다. 때가 되면 쏜다(<code>Fire</code>).</td></tr>
-      <tr><td>쏘기</td><td>같은 틱</td><td>시전 시작 때의 조준으로 모양을 놓고 <code>CollectAreaTargets</code>(시전자 Near) → <code>RequestArea</code>. 투사체(한 대상)는 요청 때 Launch 통지 후 거리/속도 뒤 적용.</td></tr>
-      <tr><td>적용</td><td>TICK · <code>Resolve</code></td><td>전과 같다. 투사체는 쏜 뒤 시전자가 쓰러져도 닿는다(이미 날아가는 중).</td></tr>
-    </table>
-    <p>거절 이유에 <code>Casting</code>(7)이 늘었습니다. 클라이언트(<code>Game/SkillEffects</code>)는 CastStart의 조준대로 바닥에 모양을 옅게 깔고 시전 진행만큼 안쪽을 채웁니다(다 차는 순간 = 판정). Launch는 Godot 기본 <code>SphereMesh</code>가 시전자에서 대상까지 비행 시간 동안 날아갑니다. 키 1·2·3이 기술 칸이고, 화면 배치는 그대로 두고 도움말 문구만 "1·2·3 기술"로 바꿨습니다.</p>
+    <summary>시전 처리 세부 (순서와 버림 규칙)</summary>
+    <ol>
+      <li>요청(BASIC, <code>CombatResolver::RequestSkill</code>): 한 대상 기술(시전 없음)은 전과 같은 <code>Request</code>로 간다. 범위 기술은 공격자 생존, 대상·사거리(+ 여유), 시전 중·쿨다운(<code>TryBeginSkill</code>) 순서로 본다.</li>
+      <li>시전 시작: <code>Z2CSkillNotify</code>{CastStart, 시전 시간, 시전자 자리, 조준점}을 시전자 둘레(<code>NotifyNear</code>)에 알린 <b>뒤</b> 시전 큐에 넣는다. 시전 없는 범위 기술도 쓰는 순간 쿨다운을 쓰고, 맞힐 대상이 없어도 돌려주지 않는다.</li>
+      <li>시전 처리(TICK, <code>Resolve</code> 맨 앞): 취소 조건이면 CastCancel을 보내고 시전 중 표시도 푼다. 시전자가 컨테이너에 없으면(접속 종료·존 이동 완료) 알리지 않고 버린다.</li>
+      <li>같은 id의 <b>다른 객체</b>로 바뀌었으면(나갔다 다시 들어옴) 역시 알리지 않고 버린다. 떠난 시전자는 둘레가 없고, 새 객체의 시전 중 표시는 건드리지 않는다.</li>
+      <li>쏘기: 시전 시작 때의 조준으로 모양을 놓고 <code>CollectAreaTargets</code>(시전자 Near) 다음 <code>RequestArea</code>로 넘긴다.</li>
+    </ol>
+    <svg viewBox="0 0 960 120" role="img" aria-label="통지와 큐 적재 순서">
+      <text x="20" y="22" font-size="13" font-weight="700" class="tb">순서가 거꾸로면</text>
+      <rect class="bad" x="20" y="34" width="200" height="34"/><text x="32" y="56" font-size="12">1. 시전 큐에 넣는다</text>
+      <rect class="bad" x="240" y="34" width="230" height="34"/><text x="252" y="56" font-size="12">2. TICK이 꺼내 취소, CastCancel</text>
+      <rect class="bad" x="490" y="34" width="200" height="34"/><text x="502" y="56" font-size="12">3. 그제야 CastStart</text>
+      <text x="710" y="56" font-size="12" class="m">관찰자는 취소를 먼저 받는다</text>
+      <text x="20" y="96" font-size="13" font-weight="700" class="tg">지금</text>
+      <rect class="good" x="80" y="78" width="200" height="30"/><text x="92" y="98" font-size="12">1. CastStart를 보낸다</text>
+      <rect class="good" x="300" y="78" width="200" height="30"/><text x="312" y="98" font-size="12">2. 시전 큐에 넣는다</text>
+      <text x="520" y="98" font-size="12" class="m">투사체 Launch와 적중 큐도 같은 순서</text>
+    </svg>
+    <ul>
+      <li>거절 이유에 <code>Casting</code>(7)이 늘었다.</li>
+      <li>클라이언트(<code>Game/SkillEffects</code>)는 CastStart의 조준대로 바닥에 모양을 옅게 깔고, 시전 진행만큼 안쪽을 채운다. 다 차는 순간이 판정이다.</li>
+      <li>Launch는 Godot 기본 <code>SphereMesh</code>가 시전자에서 대상까지 비행 시간 동안 날아간다.</li>
+      <li>키 1·2·3이 기술 칸이고, 화면 배치는 그대로 두고 도움말 문구만 "1·2·3 기술"로 바꿨다.</li>
+    </ul>
   </details>
 
   <details>
@@ -309,22 +448,50 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
         <text x="10" y="-40" font-size="12" class="m">점선 = 여유(플레이어 1.5, 고스트 + 3)</text>
       </g>
     </svg>
-    <p class="note">빨강은 맞는 대상, 회색은 빠지는 대상. 여유는 모양을 사방으로 키운다. 부채꼴은 반지름 + 여유 안이면서 각 안이거나 양쪽 변에서 여유 안이면 안이다. 직선은 직사각형까지의 거리가 여유 이하면 안이다(모서리는 둥글다 -- 전에는 모서리도 네모로 키워 대각선으로 여유의 √2배까지 덮었다, 리뷰 R3).</p>
     <ul>
-      <li><b>지연 여유</b> <code>kClientLagSlack</code> = 최대 이동 속도 30 x 50ms = 1.5. 클라이언트는 자기 화면에서 사거리 안일 때 보내지만 서버 위치는 최대 한 틱 늦습니다. 플레이어 공격만(한 대상 사거리와 범위 모양 모두) 받습니다. 몬스터는 서버 위치로 바로 판정합니다.</li>
-      <li><b>고스트 여유</b> <code>kGhostRangeSlack</code> 3(전 단계 그대로): 경계 너머 대상은 위치가 약 두 틱 늦어 더합니다.</li>
-      <li><b>상한</b>: 닿는 곳 + 고스트 여유 + 지연 여유 ≤ 시야 한 셀 25(<code>Zone.cpp</code> <code>static_assert</code>). 그래서 범위 대상은 시전자 Near(3x3)에서만 찾아도 빠지는 것이 없고, 죽이지 않은 한 방 통지(대상 Near)도 공격자에게 닿습니다. 전 단계 상한 22가 지연 여유만큼 줄어 20.5입니다. 여유는 <b>한 번만</b> 붙어야 이 식이 맞습니다: 원+대상은 조준을 사거리 + 지연 여유까지 받아 주지만 원 중심은 사거리 안으로 당깁니다(<code>SkillArea::AimWithinRange</code>, 조준한 대상은 중심에서 여유 안이라 그대로 맞음). 전에는 조준 여유와 모양 여유가 겹쳐 14 + 1.5 + 6 + 1.5 + 3 = 26까지 덮었고, 그 끝의 고스트가 시전자 Near 밖이라 빠졌습니다(리뷰 R1, <code>TargetCircleNeverCoversAGhostOutsideTheCastersNear</code>).</li>
-      <li><b>여럿 고르기</b>: 모양 안의 산 대상을 모양 중심(원 중심·꼭짓점·시작점)에서 가까운 것부터 <code>max_targets</code>까지(같은 거리면 id 순서). 플레이어 기술은 몬스터(경계 너머 몬스터 고스트 포함)만, 몬스터 기술은 이 존 플레이어만 맞힙니다.</li>
+      <li>빨강은 맞는 대상, 회색은 빠지는 대상이다. 여유는 모양을 사방으로 키운다.</li>
+      <li>부채꼴은 반지름 + 여유 안이면서, 각 안이거나 양쪽 변에서 여유 안이면 안이다.</li>
+      <li>직선은 직사각형까지의 거리가 여유 이하면 안이다. 모서리는 둥글다. 전에는 모서리도 네모로 키워 대각선으로 여유의 √2배까지 덮었다.</li>
+      <li>지연 여유 <code>kClientLagSlack</code>는 최대 이동 속도 30 x 50ms = 1.5다. 플레이어 공격만(한 대상 사거리와 범위 모양 모두) 받는다. 몬스터는 서버 위치로 바로 판정한다.</li>
+      <li>고스트 여유 <code>kGhostRangeSlack</code> 3(전 단계 그대로)은 경계 너머 대상의 위치가 약 두 틱 늦어 더한다.</li>
+    </ul>
+    <h3>상한과 "여유는 한 번만"</h3>
+    <svg viewBox="0 0 960 120" role="img" aria-label="닿는 곳과 여유의 합이 한 셀 안인지">
+      <text x="20" y="22" font-size="13" font-weight="700">화염 폭발의 끝까지 거리(1 = 15px)</text>
+      <text x="20" y="54" font-size="12" class="tb">전</text>
+      <rect class="k1" x="60" y="40" width="210" height="20"/><text x="70" y="55" font-size="11.5">사거리 14</text>
+      <rect class="bad" x="270" y="40" width="23" height="20"/>
+      <rect class="k4" x="293" y="40" width="90" height="20"/><text x="303" y="55" font-size="11.5">원 6</text>
+      <rect class="bad" x="383" y="40" width="23" height="20"/>
+      <rect class="bad" x="406" y="40" width="45" height="20"/>
+      <text x="460" y="55" font-size="11.5" class="tb">26: 여유 1.5가 두 번, Near(25) 밖</text>
+      <text x="20" y="96" font-size="12" class="tg">후</text>
+      <rect class="k1" x="60" y="82" width="210" height="20"/><text x="70" y="97" font-size="11.5">사거리 14</text>
+      <rect class="k4" x="270" y="82" width="90" height="20"/><text x="280" y="97" font-size="11.5">원 6</text>
+      <rect class="good" x="360" y="82" width="23" height="20"/>
+      <rect class="good" x="383" y="82" width="45" height="20"/>
+      <text x="440" y="97" font-size="11.5" class="tg">24.5: 여유 1.5 한 번 + 고스트 3, 25 안</text>
+      <line x1="435" y1="32" x2="435" y2="110" stroke="#8c959f" stroke-dasharray="3 3"/>
+    </svg>
+    <ul>
+      <li>닿는 곳 + 고스트 여유 + 지연 여유는 시야 한 셀 25 이하다(<code>Zone.cpp</code> <code>static_assert</code>). 그래서 범위 대상은 시전자 Near(3x3)에서만 찾아도 빠지는 것이 없다.</li>
+      <li>죽이지 않은 한 방 통지(대상 Near)도 공격자에게 닿는다. 전 단계 상한 22가 지연 여유만큼 줄어 20.5다.</li>
+      <li>원+대상은 조준을 사거리 + 지연 여유까지 받아 주지만, 원 중심은 사거리 안으로 당긴다(<code>SkillArea::AimWithinRange</code>). 조준한 대상은 중심에서 여유 안이라 그대로 맞는다.</li>
+      <li>전에는 조준 여유와 모양 여유가 겹쳐 14 + 1.5 + 6 + 1.5 + 3 = 26까지 덮었고, 그 끝의 고스트가 시전자 Near 밖이라 빠졌다.</li>
+      <li>여럿 고르기: 모양 안의 산 대상을 모양 중심(원 중심·꼭짓점·시작점)에서 가까운 것부터 <code>max_targets</code>까지 고른다(같은 거리면 id 순서). 플레이어 기술은 몬스터(경계 너머 몬스터 고스트 포함)만, 몬스터 기술은 이 존 플레이어만 맞힌다.</li>
     </ul>
   </details>
 
   <details>
     <summary>경계 너머와 보스 광역</summary>
-    <p>새 길은 없습니다. 범위 기술이 경계 너머 몬스터 고스트를 덮으면 고스트마다 전 단계와 같은 <code>PendingHit::ERoute::Outgoing</code> → 조각의 <code>hits</code> → 원래 존 <code>EnqueueIncoming</code>입니다(고스트 여유 + 3, <a href="zone-boundary-combat.html">경계 너머 전투</a>). 시전·투사체 통지는 시전자 둘레 통지(<code>NotifyNear</code>)라, 시전자가 경계 띠 안이면 평소 공격 통지처럼 고스트 이벤트에 실려 옆 존 관찰자에게도 갑니다(받는 존 <code>UpdateAoi</code>의 고스트 이벤트 허용 목록에 <code>Z2CSkillNotify</code>를 더함. 지금은 그 목록을 보내는 쪽·받는 쪽이 같이 쓰는 <code>Common::GhostNotifies</code>(<code>ZoneLinkPackets.h</code>)로 옮겼습니다). 한 걸음(틱) 늦게 도착하지만, 시전 0.3~1초 안이라 판정 전에 닿습니다.</p>
     <ul>
-      <li><b>#7 독립 기술</b>: 보스 광역은 <code>skills.csv</code>의 <code>boss_slam</code>이고 <code>monsters.csv</code> <code>area_skill</code> 열로 고릅니다. 보스 줄은 반드시 있어야 하고 자기 둘레 원이어야 합니다(PostLoad 검사). 쿨다운 칸이 기술 id라 평소 공격(<code>kMonsterAttackSkill</code>)과 섞이지 않습니다.</li>
-      <li><b>#10 쿨다운 먼저</b>: 행동 트리의 slam 가지가 <code>IMonsterWorld::IsSkillReady</code>로 쿨다운을 먼저 보고, 준비됐을 때만 둘레를 뒤집니다. 전에는 쿨다운 중에도 틱마다 Near 목록과 대상 벡터를 새로 만들었습니다(리뷰 C1-08, 20틱 중 20번). 그 확인 테스트 <code>EnragedBossDoesNotAskForTheSlamWhileItCoolsDown</code>의 <code>DISABLED_</code>를 뗐습니다.</li>
-      <li><b>시전 중</b>: 보스는 시전 중엔 움직이지도 때리지도 않습니다(<code>holdCast</code> 가지, <code>Senses.casting</code>). 움직이면 시전이 취소되기 때문입니다.</li>
+      <li>새 길은 없다. 범위 기술이 경계 너머 몬스터 고스트를 덮으면, 고스트마다 전 단계와 같은 <code>PendingHit::ERoute::Outgoing</code>으로 조각의 <code>hits</code>에 실려 원래 존의 <code>EnqueueIncoming</code>으로 간다(고스트 여유 + 3, <a href="zone-boundary-combat.html">경계 너머 전투</a>).</li>
+      <li>시전·투사체 통지는 시전자 둘레 통지(<code>NotifyNear</code>)라, 시전자가 경계 띠 안이면 평소 공격 통지처럼 고스트 이벤트에 실려 옆 존 관찰자에게도 간다.</li>
+      <li>받는 존 <code>UpdateAoi</code>의 고스트 이벤트 허용 목록에 <code>Z2CSkillNotify</code>를 더했다. 지금은 그 목록을 보내는 쪽·받는 쪽이 같이 쓰는 <code>Common::GhostNotifies</code>(<code>ZoneLinkPackets.h</code>)로 옮겼다.</li>
+      <li>옆 존 통지는 한 걸음(틱) 늦게 도착하지만, 시전 0.3~1초 안이라 판정 전에 닿는다.</li>
+      <li>보스 광역은 <code>skills.csv</code>의 <code>boss_slam</code>이고 <code>monsters.csv</code> <code>area_skill</code> 열로 고른다. 보스 줄은 반드시 있어야 하고 자기 둘레 원이어야 한다(PostLoad 검사). 쿨다운 칸이 기술 id라 평소 공격(<code>kMonsterAttackSkill</code>)과 섞이지 않는다.</li>
+      <li>행동 트리의 slam 가지가 <code>IMonsterWorld::IsSkillReady</code>로 쿨다운을 먼저 보고, 준비됐을 때만 둘레를 뒤진다. 전에는 쿨다운 중에도 틱마다 Near 목록과 대상 벡터를 새로 만들었다(20틱 중 20번).</li>
+      <li>보스는 시전 중엔 움직이지도 때리지도 않는다(<code>holdCast</code> 가지, <code>Senses.casting</code>). 움직이면 시전이 취소되기 때문이다.</li>
     </ul>
   </details>
 
@@ -332,40 +499,75 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
     <summary>결정: 고른 것과 버린 것</summary>
     <div class="decision">
       <h3>쿨다운은 언제 쓰나 -- 시전 시작 때, 취소돼도 안 돌려줌</h3>
-      <p><b>고름</b>: 시전 시작 때 쓴다. <b>버림</b>: (a) 시전 끝에 쓴다 -- 시전·취소를 되풀이해 예고만 계속 뿌릴 수 있다. (b) 취소되면 돌려준다 -- 규칙이 하나 늘고 "취소된 것을 다시 바로 시전"이 같은 문제를 만든다.</p>
+      <ul>
+        <li><b>고름</b>: 시전 시작 때 쓴다.</li>
+        <li><b>버림</b> (a) 시전 끝에 쓴다: 시전과 취소를 되풀이해 예고만 계속 뿌릴 수 있다.</li>
+        <li><b>버림</b> (b) 취소되면 돌려준다: 규칙이 하나 늘고, "취소된 것을 다시 바로 시전"이 같은 문제를 만든다.</li>
+      </ul>
     </div>
     <div class="decision">
       <h3>클라이언트 쿨다운 -- 보낸 시각부터, Cooldown 거절은 0.05초 뒤 다시</h3>
-      <p><b>고름</b>: 클라이언트·봇은 일반 기술 쿨다운을 보낸 시각부터 세고, 서버가 Cooldown으로 거절하면 그 기술만 0.05초(존 틱 한 번) 뒤 다시 보낸다(<code>Net/SkillTracking.cs</code> <code>AttackCooldown</code>, 반사 처치는 <code>SelfSkillCooldown</code>의 같은 방식). 서버는 받아 처리한 시각부터 세므로 이번 요청의 지연이 앞 요청보다 짧으면 남은 쿨다운(두 지연의 차이)만큼 일찍 닿아 거절된다. 전에는 그 공격을 쿨다운 하나 내내 버렸다(3차 리뷰 C1-01, <code>ClientTests</code> <code>JitteredLatencyKeepsTheAttackRateNearTheCooldown</code>: 편도 1~40ms로 흔들리는 30초 동안 베기 50번 중 39번만 들어감 → 고친 뒤 47번). 다른 거절(사거리 밖 등)은 지금처럼 쿨다운을 그대로 둔다(매 프레임 다시 보내지 않게). 봇은 Cooldown 거절을 <code>cooldownRejected</code>로 따로 세고 나머지만 <code>rejected</code>다(서버 문제처럼 보이지 않게).</p>
-      <p><b>버림</b>: (a) 서버가 플레이어 쿨다운에 작은 여유(예: 50ms, <code>kClientLagSlack</code>과 같은 모양)를 준다 -- 거절이 아예 없어지지만(재현에서 약 50번) 서버 규칙을 바꾸고, 여유만큼 일찍 보내는 클라이언트가 쿨다운을 그만큼 줄일 수 있다(앞 쿨다운 끝에서 이어 세면 줄지 않지만 규칙이 하나 더 는다). (b) 서버 결과 통지를 받은 시각부터 다시 센다 -- 기술 모양마다 통지(결과·Launch·CastStart)가 달라 짝짓기가 늘어난다.</p>
+      <ul>
+        <li><b>고름</b>: 클라이언트·봇은 일반 기술 쿨다운을 보낸 시각부터 센다. 서버가 Cooldown으로 거절하면 그 기술만 0.05초(존 틱 한 번) 뒤 다시 보낸다(<code>Net/SkillTracking.cs</code> <code>AttackCooldown</code>, 반사 처치는 <code>SelfSkillCooldown</code>의 같은 방식).</li>
+        <li>서버는 받아 처리한 시각부터 센다. 그래서 이번 요청의 지연이 앞 요청보다 짧으면 남은 쿨다운(두 지연의 차이)만큼 일찍 닿아 거절된다. 전에는 그 공격을 쿨다운 하나 내내 버렸다.</li>
+        <li>편도 1~40ms로 흔들리는 30초 동안 베기를 재현하니, 50번 중 39번만 들어가던 것이 고친 뒤 47번 들어갔다.</li>
+        <li>다른 거절(사거리 밖 등)은 지금처럼 쿨다운을 그대로 둔다(매 프레임 다시 보내지 않게). 봇은 Cooldown 거절을 <code>cooldownRejected</code>로 따로 세고 나머지만 <code>rejected</code>로 센다(서버 문제처럼 보이지 않게).</li>
+        <li><b>버림</b> (a) 서버가 플레이어 쿨다운에 작은 여유(예: 50ms, <code>kClientLagSlack</code>과 같은 모양)를 준다: 거절이 아예 없어지지만(재현에서 약 50번) 서버 규칙을 바꾸고, 여유만큼 일찍 보내는 클라이언트가 쿨다운을 그만큼 줄일 수 있다(앞 쿨다운 끝에서 이어 세면 줄지 않지만 규칙이 하나 더 는다).</li>
+        <li><b>버림</b> (b) 서버 결과 통지를 받은 시각부터 다시 센다: 기술 모양마다 통지(결과·Launch·CastStart)가 달라 짝짓기가 늘어난다.</li>
+      </ul>
     </div>
     <div class="decision">
       <h3>조준 -- 시전 시작 때 고정</h3>
-      <p><b>고름</b>: 원 중심(대상 위치)·부채꼴·직선 방향을 시전 시작 때 정하고 끝까지 쓴다. <b>버림</b>: 끝날 때 대상 위치를 따라감 -- 예고가 거짓말이 되고 피할 수 없다. 예고한 그 자리로 판정하는 것이 이 단계의 목적이다(테스트: 시전 중 원 밖으로 간 대상은 맞지 않음).</p>
+      <ul>
+        <li><b>고름</b>: 원 중심(대상 위치)·부채꼴·직선 방향을 시전 시작 때 정하고 끝까지 쓴다. 예고한 그 자리로 판정하는 것이 이 단계의 목적이다.</li>
+        <li><b>버림</b>: 끝날 때 대상 위치를 따라감. 예고가 거짓말이 되고 피할 수 없다.</li>
+        <li>테스트가 시전 중 원 밖으로 간 대상은 맞지 않는 것을 본다.</li>
+      </ul>
     </div>
     <div class="decision">
       <h3>시전 취소 기준 -- 서버 확정 위치가 0.25 넘게 바뀜</h3>
-      <p><b>고름</b>: 시전 처리(존 틱)에서 서버 확정 위치와 시전 시작 자리를 비교. <b>버림</b>: (a) 이동 패킷을 받으면 바로 취소 -- 서 있어도 1초마다 오는 하트비트 이동이 시전을 깬다. (b) 클라이언트만 막기 -- 서버 판정이 클라이언트를 믿게 된다. 대가: 멈춘 직후에 시전하면 마지막 이동 요청이 다음 틱에 들어가 취소된다. 그래서 클라이언트·봇의 자동 공격은 멈춘 지 0.15초(세 틱) 지나야 시전 기술을 쓴다(봇 200명 60초에서 이 규칙 전 취소 599 → 후 0).</p>
+      <ul>
+        <li><b>고름</b>: 시전 처리(존 틱)에서 서버 확정 위치와 시전 시작 자리를 비교한다.</li>
+        <li><b>버림</b> (a) 이동 패킷을 받으면 바로 취소: 서 있어도 1초마다 오는 하트비트 이동이 시전을 깬다. (b) 클라이언트만 막기: 서버 판정이 클라이언트를 믿게 된다.</li>
+        <li>대가: 멈춘 직후에 시전하면 마지막 이동 요청이 다음 틱에 들어가 취소된다. 그래서 클라이언트·봇의 자동 공격은 멈춘 지 0.15초(세 틱) 지나야 시전 기술을 쓴다.</li>
+        <li>봇 200명 60초에서 이 규칙 전에는 취소가 599번이었고, 후에는 0번이었다.</li>
+      </ul>
     </div>
     <div class="decision">
       <h3>투사체 -- 쏠 때 사거리, 닿을 때 적용, 대상을 따라감</h3>
-      <p><b>고름</b>: 사거리는 쏠 때 보고, 비행 시간 = 쏠 때 거리 / 속도, 대상을 따라가 빗나가지 않는다. <b>버림</b>: 직선 탄도 + 틱마다 충돌 -- 틱마다 격자 조회가 늘고 빗나감·관통 규칙이 생긴다. 지금 목적(결과보다 먼저 보이기)엔 비행 시간만 있으면 된다.</p>
+      <ul>
+        <li><b>고름</b>: 사거리는 쏠 때 보고, 비행 시간 = 쏠 때 거리 / 속도이며, 대상을 따라가 빗나가지 않는다.</li>
+        <li><b>버림</b>: 직선 탄도 + 틱마다 충돌. 틱마다 격자 조회가 늘고 빗나감·관통 규칙이 생긴다. 지금 목적(결과보다 먼저 보이기)엔 비행 시간만 있으면 된다.</li>
+      </ul>
     </div>
     <div class="decision">
       <h3>지연 여유 -- 플레이어만 1.5, 상한을 그만큼 줄임</h3>
-      <p><b>고름</b>: <code>kClientLagSlack</code> = 30 x 50ms, 사거리·모양 모두. 상한 22 → 20.5로 "닿는 곳 + 여유 ≤ 한 셀"을 지킨다. <b>버림</b>: (a) 여유 없음 -- 범위 기술 가장자리에서 화면엔 안인데 서버는 밖인 경우가 잦다. (b) 상한은 그대로 두고 여유만 -- 범위 대상을 Near 밖에서도 찾아야 하고 통지 범위 보장이 깨진다.</p>
+      <ul>
+        <li><b>고름</b>: <code>kClientLagSlack</code> = 30 x 50ms를 사거리·모양 모두에 준다. 상한을 22에서 20.5로 줄여 "닿는 곳 + 여유 ≤ 한 셀"을 지킨다.</li>
+        <li><b>버림</b> (a) 여유 없음: 범위 기술 가장자리에서 화면엔 안인데 서버는 밖인 경우가 잦다.</li>
+        <li><b>버림</b> (b) 상한은 그대로 두고 여유만: 범위 대상을 Near 밖에서도 찾아야 하고 통지 범위 보장이 깨진다.</li>
+      </ul>
     </div>
     <div class="decision">
       <h3>통지 모양 -- 패킷 하나에 단계(phase)</h3>
-      <p><b>고름</b>: <code>Z2CSkillNotify</code> 하나 + phase. <b>버림</b>: 시전 시작·취소·출발 패킷 셋 -- 필드가 같고, 고스트 이벤트 허용 목록·클라이언트 분기만 셋으로 는다.</p>
+      <ul>
+        <li><b>고름</b>: <code>Z2CSkillNotify</code> 하나 + phase.</li>
+        <li><b>버림</b>: 시전 시작·취소·출발 패킷 셋. 필드가 같고, 고스트 이벤트 허용 목록과 클라이언트 분기만 셋으로 는다.</li>
+      </ul>
     </div>
     <div class="decision">
       <h3>몬스터 기본 공격 -- 예약 번호 255, 수치는 monsters.csv</h3>
-      <p><b>고름</b>: 몬스터 평소 공격은 그대로 <code>monsters.csv</code> 줄 수치, 기술 번호만 255. <b>버림</b>: 몬스터 공격도 전부 skills.csv로 -- 몬스터 표·AI·테스트를 크게 바꾸는데 이번 목표(플레이어 기술·보스 광역)와 관계가 없다.</p>
+      <ul>
+        <li><b>고름</b>: 몬스터 평소 공격은 그대로 <code>monsters.csv</code> 줄 수치를 쓰고, 기술 번호만 255다.</li>
+        <li><b>버림</b>: 몬스터 공격도 전부 skills.csv로. 몬스터 표·AI·테스트를 크게 바꾸는데, 이번 목표(플레이어 기술·보스 광역)와 관계가 없다.</li>
+      </ul>
     </div>
     <div class="decision">
       <h3>PvP와 범위 -- 범위 기술은 몬스터만</h3>
-      <p><b>고름</b>: PvP(P)는 지금처럼 한 대상 기술만. <b>버림</b>: PvP 켠 사람에게 범위도 -- 상대가 PvP를 켰는지, 같은 편인지 같은 규칙이 먼저 필요하다.</p>
+      <ul>
+        <li><b>고름</b>: PvP(P)는 지금처럼 한 대상 기술만 쓴다.</li>
+        <li><b>버림</b>: PvP 켠 사람에게 범위도. 상대가 PvP를 켰는지, 같은 편인지 같은 규칙이 먼저 필요하다.</li>
+      </ul>
     </div>
   </details>
 
@@ -375,26 +577,62 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
     <table>
       <tr><th>항목</th><th>값</th></tr>
       <tr><td>전</td><td>커밋 <code>cbf5647</code>를 worktree(<code>gs-before</code>)로 Release x64 빌드. 서버·봇·클라이언트·Data 모두 그 커밋 것</td></tr>
-      <tr><td>후</td><td>같은 커밋 위의 이 작업 사본(커밋 전). 리뷰 반영(2026-12-06: 통지를 큐보다 먼저, 같은 id 다른 객체의 시전 버림, 원+대상 중심 당기기, 직선 닿는 곳, 예고 짝짓기를 공격 한 번씩) 뒤 화면 동기·부하를 전·후 모두 다시 쟀다. 봇은 <code>--skills=basic</code>(기본 공격만, 통지 형식 변화의 비용)과 <code>--skills=all</code>(기술 셋, 새 행동까지) 두 가지</td></tr>
+      <tr><td>후</td><td>같은 커밋 위의 이 작업 사본(커밋 전). 통지를 큐보다 먼저, 같은 id 다른 객체의 시전 버림, 원+대상 중심 당기기, 직선 닿는 곳, 예고 짝짓기를 공격 한 번씩으로 고친 뒤, 화면 동기·부하를 전·후 모두 다시 쟀다. 봇은 <code>--skills=basic</code>(기본 공격만, 통지 형식 변화의 비용)과 <code>--skills=all</code>(기술 셋, 새 행동까지) 두 가지</td></tr>
       <tr><td>장비·설정</td><td>같은 PC, 같은 <code>config</code>(존 서버 2개: 1·2 / 3·4, 채널 1), 로컬 DB, 실행마다 서버를 새로 띄움</td></tr>
       <tr><td>측정 시점</td><td>부하: 봇이 끝난 직후 서버 프로세스 값(<code>Tools/StressBot/bench.ps1</code>, 서버 CPU 초·최대 메모리). 봇 값은 봇 끝 줄의 합계 / 60초</td></tr>
       <tr><td>반복</td><td>부하 3회씩, 순서를 돌려 가며(전·후기본·후전체 → 후전체·전·후기본 x 2). 화면 동기 2회씩</td></tr>
     </table>
-    <p class="note">bench.ps1이 봇에 <code>--data=&lt;Root&gt;\Data</code>를 넘기게 고쳤습니다. 전에는 봇이 지금 폴더의 Data를 읽어 <code>-Root</code>로 다른 커밋을 재면 그 커밋 표가 아닌 표를 읽었습니다(이번에 전 버전 봇이 새 classes.csv를 읽다 멈춰 드러남). 봇 인자를 더 넘기는 <code>-BotArgs</code>도 더했습니다.</p>
+    <ul>
+      <li>bench.ps1이 봇에 <code>--data=&lt;Root&gt;\Data</code>를 넘기게 고쳤다. 전에는 봇이 지금 폴더의 Data를 읽어, <code>-Root</code>로 다른 커밋을 재면 그 커밋 표가 아닌 표를 읽었다.</li>
+      <li>이번에 전 버전 봇이 새 classes.csv를 읽다 멈춰서 드러났다. 봇 인자를 더 넘기는 <code>-BotArgs</code>도 더했다.</li>
+    </ul>
 
-    <h3>(1) 화면 동기 -- 결과보다 얼마나 먼저 보이나</h3>
-    <p>장면: 존 1·2 경계 옆 테스트 몹(197, 300) 곁에 기사(<code>--fight --goto=192,300</code>)와 마법사(<code>--fight --goto=190,296</code>)가 클라이언트 실행 45초 동안(싸움은 약 40초) 제자리에서 싸우고, 관찰자 한 명(<code>--goto=186,304</code>, 공격 안 함)이 봅니다. 싸우는 두 명은 그 버전의 클라이언트, 관찰자는 두 경우 모두 새 클라이언트(읽기만 하므로 전 서버에도 붙는다)입니다. 관찰자는 남의 <code>Z2CAttackNotify</code>마다 <b>그 공격의</b> <code>Z2CSkillNotify</code>(CastStart·Launch)를 먼저 받았는지(CastStart 는 5초 안, Launch 는 같은 대상이고 예상 도착 + 0.5초 안), 얼마나 먼저였는지 셉니다(요약 줄 <code>othersAttacks</code>·<code>warned</code>·<code>leadMs</code>). 예고 하나는 공격 한 번에만 짝짓습니다: Launch(한 대상 투사체) = 결과 하나, CastStart(범위) = 첫 결과부터 0.5초 안의 결과들(같은 시전, 경계 너머 결과의 몇 틱 늦음까지)(<code>Net/SkillTracking.cs</code> <code>SkillWarnings</code>). 처음 잰 값(118 중 54, 416·404ms)은 시전자·기술로만 적어 둔 예고를 5초 동안 다시 써서, 출발을 한 번 받고 결과를 두 번 받으면 둘 다 예고된 것으로 세고 둘째의 선행 시간이 부풀 수 있었습니다(리뷰 R4, Launch 1 + 결과 2 입력에 전 로직 warned 2·500/1500ms, 새 로직 1·500ms). 아래 값은 새 로직으로 전·후를 다시 잰 것입니다. 그 뒤 같은 기술 투사체 Launch 둘이 결과보다 먼저 오면 뒤 Launch 가 앞을 덮어 둘째 결과가 예고 없음이 되던 것(리뷰 R1, 쿨다운 100ms·비행 500ms 입력에 400ms·없음)을 (시전자, 기술)별 대기 목록으로 고쳤습니다. 그런데 받은 순서 줄은 결과가 끝내 오지 않은 Launch(날아가는 사이 대상이 죽음 -- 이 장면에서도 마법사가 근처 몬스터를 4마리씩 잡는다, 관찰자가 대상 Near 밖, 경계 타격 버림) 하나가 맨 앞에 남으면 뒤 결과가 모두 한 발씩 밀려 선행 시간이 쿨다운만큼 부풀었습니다(리뷰 C1-02·R2, Launch 0.0(결과 없음)·Launch 1.0·결과 1.5 입력에 1500ms, 맞는 값 500ms). 그래서 지금은 Launch 마다 대상과 예상 도착(받은 시각 + 통지의 비행 시간)을 적어 두고, 결과마다 같은 대상의 Launch 중 예상 도착이 결과 시각에 가장 가까운 것과 짝짓고, 예상 도착 + 0.5초(<code>LaunchGrace</code>)가 지난 Launch 는 버립니다(비행 시간이 달라 결과 순서가 뒤집혀도 제 짝). 이 로직으로 "후"를 같은 조건으로 2회 다시 쟀습니다(아래 표 "후, 다시"). 처음엔 예상 도착이 가장 이른 것과 짝지었는데, 결과 없는 Launch 가 아직 버려지기 전(0.5초 여유 안)에 같은 대상의 다음 Launch 결과가 오면 앞 것을 가져가 선행 시간이 약 1초 부풀었습니다(리뷰 C1-01·R1, Launch 0.0(비행 612ms, 결과 없음)·Launch 1.0(비행 50ms)·결과 1.1 입력에 1100ms, 맞는 값 100ms). 그래서 "가장 가까운 것"으로 바꿨습니다. 결과는 제 예상 도착 뒤에 오고 같은 기술의 다음 Launch 는 쿨다운(1초) 뒤라 최대 비행(약 0.61초)보다 늦으므로, 앞 Launch 의 예상 도착은 늘 더 이르고 가장 가까운 것이 제 짝입니다.</p>
+    <h3>(1) 화면 동기: 결과보다 얼마나 먼저 보이나</h3>
+    <ul>
+      <li>장면: 존 1·2 경계 옆 테스트 몹(197, 300) 곁에서 기사(<code>--fight --goto=192,300</code>)와 마법사(<code>--fight --goto=190,296</code>)가 클라이언트 실행 45초 동안(싸움은 약 40초) 제자리에서 싸우고, 관찰자 한 명(<code>--goto=186,304</code>, 공격 안 함)이 본다.</li>
+      <li>싸우는 두 명은 그 버전의 클라이언트이고, 관찰자는 두 경우 모두 새 클라이언트다(읽기만 하므로 전 서버에도 붙는다).</li>
+      <li>관찰자는 남의 <code>Z2CAttackNotify</code>마다 <b>그 공격의</b> <code>Z2CSkillNotify</code>(CastStart·Launch)를 먼저 받았는지와 얼마나 먼저였는지 센다(요약 줄 <code>othersAttacks</code>·<code>warned</code>·<code>leadMs</code>). CastStart는 5초 안, Launch는 같은 대상이고 예상 도착 + 0.5초 안이다.</li>
+      <li>예고 하나는 공격 한 번에만 짝짓는다(<code>Net/SkillTracking.cs</code> <code>SkillWarnings</code>). Launch(한 대상 투사체)는 결과 하나, CastStart(범위)는 첫 결과부터 0.5초 안의 결과들(같은 시전, 경계 너머 결과의 몇 틱 늦음까지)이다.</li>
+    </ul>
     <table>
       <tr><th></th><th>남의 공격 결과</th><th>예고를 먼저 받은 것</th><th>평균 몇 ms 먼저</th></tr>
       <tr><td>전 1회 / 2회</td><td class="num">127 / 127</td><td class="num">0 / 0 (0%)</td><td class="num">- (예고 패킷이 없다)</td></tr>
       <tr><td>후 1회 / 2회 (받은 순서 짝짓기)</td><td class="num">133 / 134</td><td class="num">61 / 62 (45.9% / 46.3%)</td><td class="num">407 / 403</td></tr>
       <tr><td>후, 다시 1회 / 2회 (대상·예상 도착 짝짓기)</td><td class="num">129 / 132</td><td class="num">61 / 62 (<span class="good">47.3% / 47.0%</span>)</td><td class="num"><span class="good">400 / 382</span></td></tr>
     </table>
-    <p class="note">다시 잰 조건: 클라이언트 실행 45초(<code>--quit-after=45</code>, 세 창 동시 시작), 실행마다 서버를 새로 띄우고 새 계정. 두 회 모두 관찰자가 받은 기술 통지는 62통, 예고된 결과는 61·62개입니다. "후, 다시"는 리뷰 C1-02 수정 뒤 이 작업 사본(538eac3 위)으로 같은 장면·옵션(<code>--auto</code>, 기사 <code>--class=knight</code>, 마법사 <code>--class=mage</code>, 창 모드)을 2회 잰 값입니다(기술 통지 61·62통, 마법사 처치 4·4). 예고된 수는 같고 평균 ms 가 조금 내려간 것은 실행마다의 흔들림과 섞여 있어 짝짓기 변화 몫만 따로 말할 수 없습니다. 그 뒤 "가장 이른 것 → 가장 가까운 것"(리뷰 C1-01)은 다시 재지 않았습니다: 두 규칙이 다른 짝을 고르는 것은 결과 없는 Launch 뒤 같은 대상의 비행이 0.5초 넘게 짧아질 때(사거리로 20 넘게 가까워짐)뿐인데, 이 장면은 모두 제자리라 비행이 거의 같아 그런 입력이 나오지 않습니다.</p>
-    <p>예고가 없는 54% 남짓은 기사 베기(시전 없는 한 대상, 전과 같음)입니다. 먼저 본 시간은 기술마다 시전 시간(0.3~1.0초) 또는 비행 시간(마력탄 0.5초 안팎)에 가깝습니다. 클라이언트 쪽 시각이라 서버 판정 시각과는 통지 한 번 도착 차이(로컬 1~2ms)만큼 다릅니다.</p>
-    <p>스크린샷(로컬 전용, 저장소 밖): <code>.qa/combat-sync-before2.png</code>(전, 같은 장면에 예고 없음), <code>.qa/combat-sync-after2.png</code>(후, 마법사 화염 폭발의 원 예고가 바닥에 깔리고 안쪽이 차오르는 중). 1회차 <code>combat-sync-before.png</code>·<code>combat-sync-after.png</code>는 찍은 순간에 시전이 없어 예고가 안 보입니다.</p>
+    <h3>짝짓기 규칙이 지금 모양이 된 이유</h3>
+    <svg viewBox="0 0 960 150" role="img" aria-label="결과 없는 Launch가 짝을 가져가는 경우">
+      <text x="20" y="22" font-size="13" font-weight="700">같은 대상, 시간(초) 1 = 300px</text>
+      <line x1="60" y1="70" x2="940" y2="70" stroke="#8c959f"/>
+      <text x="60" y="90" font-size="11" class="m" text-anchor="middle">0.0</text>
+      <text x="360" y="90" font-size="11" class="m" text-anchor="middle">1.0</text>
+      <rect class="bad" x="54" y="44" width="12" height="20"/><text x="72" y="40" font-size="11.5" class="tb">Launch A: 비행 612ms, 결과 없음</text>
+      <rect class="good" x="354" y="44" width="12" height="20"/><text x="372" y="40" font-size="11.5" class="tg">Launch B: 비행 50ms</text>
+      <rect class="k4" x="384" y="100" width="12" height="20"/><text x="402" y="115" font-size="11.5">결과(1.1초)</text>
+      <path class="lnb" d="M66,120 C 200,140 330,135 382,112"/>
+      <text x="120" y="146" font-size="11.5" class="tb">가장 이른 도착(A)과 짝: 1100ms</text>
+      <path class="lng" d="M366,64 L386,98"/>
+      <text x="520" y="115" font-size="11.5" class="tg">가장 가까운 도착(B)과 짝: 100ms, 맞는 값</text>
+    </svg>
+    <ul>
+      <li>처음 잰 값(118 중 54, 416·404ms)은 시전자·기술로만 적어 둔 예고를 5초 동안 다시 써서, 출발을 한 번 받고 결과를 두 번 받으면 둘 다 예고된 것으로 셌다. Launch 1 + 결과 2 입력에 전 로직은 warned 2·500/1500ms, 새 로직은 1·500ms였다.</li>
+      <li>같은 기술 투사체 Launch 둘이 결과보다 먼저 오면 뒤 Launch가 앞을 덮어 둘째 결과가 예고 없음이 됐다(쿨다운 100ms·비행 500ms 입력에 400ms·없음). 그래서 (시전자, 기술)별 대기 목록으로 바꿨다.</li>
+      <li>받은 순서로 짝지으면 결과가 끝내 오지 않은 Launch(날아가는 사이 대상이 죽음, 관찰자가 대상 Near 밖, 경계 타격 버림)가 맨 앞에 남아 뒤 결과가 한 발씩 밀렸다. Launch 0.0(결과 없음)·Launch 1.0·결과 1.5 입력에 1500ms가 나왔고 맞는 값은 500ms다. 이 장면에서도 마법사가 근처 몬스터를 4마리씩 잡는다.</li>
+      <li>그래서 지금은 Launch마다 대상과 예상 도착(받은 시각 + 통지의 비행 시간)을 적고, 결과마다 같은 대상의 Launch 중 예상 도착이 결과 시각에 가장 가까운 것과 짝짓는다. 예상 도착 + 0.5초(<code>LaunchGrace</code>)가 지난 Launch는 버린다.</li>
+      <li>처음엔 예상 도착이 가장 이른 것과 짝지었다. 그러자 위 그림처럼 결과 없는 Launch가 버려지기 전에 같은 대상의 다음 결과가 오면 앞 것을 가져가 약 1초 부풀었다(맞는 값 100ms에 1100ms).</li>
+      <li>결과는 제 예상 도착 뒤에 오고, 같은 기술의 다음 Launch는 쿨다운(1초) 뒤라 최대 비행(약 0.61초)보다 늦다. 그래서 앞 Launch의 예상 도착은 늘 더 이르고, 가장 가까운 것이 제 짝이다.</li>
+    </ul>
+    <ul>
+      <li>다시 잰 조건: 클라이언트 실행 45초(<code>--quit-after=45</code>, 세 창 동시 시작), 실행마다 서버를 새로 띄우고 새 계정. 두 회 모두 관찰자가 받은 기술 통지는 62통, 예고된 결과는 61·62개다.</li>
+      <li>"후, 다시"는 대상·예상 도착 짝짓기로 고친 뒤 이 작업 사본(538eac3 위)으로 같은 장면·옵션(<code>--auto</code>, 기사 <code>--class=knight</code>, 마법사 <code>--class=mage</code>, 창 모드)을 2회 잰 값이다(기술 통지 61·62통, 마법사 처치 4·4).</li>
+      <li>예고된 수는 같고 평균 ms가 조금 내려간 것은 실행마다의 흔들림과 섞여 있어, 짝짓기 변화 몫만 따로 말할 수 없다.</li>
+      <li>"가장 이른 것"을 "가장 가까운 것"으로 바꾼 뒤에는 다시 재지 않았다. 두 규칙이 다른 짝을 고르는 것은 결과 없는 Launch 뒤 같은 대상의 비행이 0.5초 넘게 짧아질 때(사거리로 20 넘게 가까워짐)뿐인데, 이 장면은 모두 제자리라 그런 입력이 나오지 않는다.</li>
+      <li>예고가 없는 54% 남짓은 기사 베기(시전 없는 한 대상, 전과 같음)다. 먼저 본 시간은 기술마다 시전 시간(0.3~1.0초) 또는 비행 시간(마력탄 0.5초 안팎)에 가깝다.</li>
+      <li>클라이언트 쪽 시각이라 서버 판정 시각과는 통지 한 번 도착 차이(로컬 1~2ms)만큼 다르다.</li>
+      <li>스크린샷(로컬 전용, 저장소 밖): <code>.qa/combat-sync-before2.png</code>(전, 같은 장면에 예고 없음), <code>.qa/combat-sync-after2.png</code>(후, 마법사 화염 폭발의 원 예고가 바닥에 깔리고 안쪽이 차오르는 중). 1회차 <code>combat-sync-before.png</code>·<code>combat-sync-after.png</code>는 찍은 순간에 시전이 없어 예고가 안 보인다.</li>
+    </ul>
 
-    <h3>(2) 부하 봇 200명 60초 -- 바이트·패킷·통지·STALL</h3>
+    <h3>(2) 부하 봇 200명 60초: 바이트·패킷·통지·STALL</h3>
     <table>
       <tr><th>3회 평균(초당)</th><th>전</th><th>후, 기본만</th><th>후, 기술 셋</th></tr>
       <tr><td>판정 / STALL 보고</td><td>통과 3/3 · 0</td><td>통과 3/3 · 0</td><td>통과 3/3 · 0</td></tr>
@@ -406,31 +644,55 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
       <tr><td>처치(60초 합)</td><td class="num">321</td><td class="num">334</td><td class="num">345</td></tr>
       <tr><td>남의 공격 중 예고를 먼저 받은 비율 · 평균 ms</td><td>0%</td><td>23.5% · 476</td><td>26.6% · 503<br>다시 2회: 26.7% · 452 / 26.1% · 474</td></tr>
     </table>
-    <p class="note">리뷰 반영 뒤 전·후 9회를 같은 세션에서 다시 잰 값입니다(순서 전·후기본·후전체 → 후전체·전·후기본 → 후전체·전·후기본). 9회 모두 입장 200·끊김 0·STALL 0, 시전 취소 0. 예고 비율의 분모(남의 공격 결과)에는 몬스터 기본 공격(기술 255, 예고가 있을 수 없음)도 들어 있어 장면 (1)의 46%와 바로 비교되지 않습니다(리뷰 C1-06). 처음 잰 값(기본만 22.5%·477ms, 기술 셋 17.1%·579ms)은 예고를 공격 한 번씩 짝짓기 전 것입니다(리뷰 R4). "다시 2회"는 투사체 예고를 대상·예상 도착으로 짝짓게 고친 뒤(리뷰 C1-02, 장면 (1) 설명) 후·기술 셋(<code>bench.ps1 -Bots 200 -Duration 60 -BotArgs '--skills=all'</code>)만 2회 잰 것입니다(4,300/16,126 · 4,263/16,317, 둘 다 통과·STALL 0). 비율은 같고 평균 ms 는 503 → 약 463으로 내려가, 결과 없는 Launch 에 밀려 부풀던 짝이 빠진 것과 맞습니다(실행 2회라 추측).</p>
-    <p>늘어난 바이트(초당 약 26~27KB) 중 기술 통지는 38바이트 + 헤더 4(측정 당시, 지금은 6) = 42바이트 x 초당 173~256통 ≈ 7.1~10.5KB/s입니다. 나머지는 처치·룻·이동처럼 실행마다 달라지는 활동 차이가 섞인 것으로 봅니다(추측 -- 종류별 바이트는 따로 재지 않았다). 기본만 쓸 때도 통지가 나오는 것은 마법사 기본 공격(마력탄)이 투사체가 되어 Launch를 보내기 때문입니다. 기술 셋일 때 패킷 증가가 바이트 증가보다 큰 것은 범위 기술 한 번에 결과 통지 여럿이 오고 시전 동안 봇이 서서 이동 통지가 조금 준 것이 섞인 결과입니다. 봇은 0.1초마다 받은 것을 꺼내므로 봇의 ms 값은 0.1초 단위로 뭉툭합니다.</p>
+    <ul>
+      <li>고친 뒤 전·후 9회를 같은 세션에서 다시 잰 값이다(순서 전·후기본·후전체 → 후전체·전·후기본 → 후전체·전·후기본). 9회 모두 입장 200·끊김 0·STALL 0, 시전 취소 0이었다.</li>
+      <li>예고 비율의 분모(남의 공격 결과)에는 몬스터 기본 공격(기술 255, 예고가 있을 수 없음)도 들어 있어, 장면 (1)의 46%와 바로 비교되지 않는다.</li>
+      <li>처음 잰 값(기본만 22.5%·477ms, 기술 셋 17.1%·579ms)은 예고를 공격 한 번씩 짝짓기 전 것이다.</li>
+      <li>"다시 2회"는 투사체 예고를 대상·예상 도착으로 짝짓게 고친 뒤 후·기술 셋(<code>bench.ps1 -Bots 200 -Duration 60 -BotArgs '--skills=all'</code>)만 2회 잰 것이다(4,300/16,126 · 4,263/16,317, 둘 다 통과·STALL 0). 비율은 같고 평균 ms는 503에서 약 463으로 내려가, 결과 없는 Launch에 밀려 부풀던 짝이 빠진 것과 맞는다(실행 2회라 추측).</li>
+      <li>늘어난 바이트(초당 약 26~27KB) 중 기술 통지는 38바이트 + 헤더 4(측정 당시, 지금은 6) = 42바이트 x 초당 173~256통 ≈ 7.1~10.5KB/s다. 나머지는 처치·룻·이동처럼 실행마다 달라지는 활동 차이가 섞인 것으로 본다(추측, 종류별 바이트는 따로 재지 않았다).</li>
+      <li>기본만 쓸 때도 통지가 나오는 것은 마법사 기본 공격(마력탄)이 투사체가 되어 Launch를 보내기 때문이다.</li>
+      <li>기술 셋일 때 패킷 증가가 바이트 증가보다 큰 것은 범위 기술 한 번에 결과 통지 여럿이 오고, 시전 동안 봇이 서서 이동 통지가 조금 준 것이 섞인 결과다. 봇은 0.1초마다 받은 것을 꺼내므로 봇의 ms 값은 0.1초 단위로 뭉툭하다.</li>
+    </ul>
 
-    <h3>(3) 서버 자원 -- CPU 초·메모리</h3>
+    <h3>(3) 서버 자원: CPU 초·메모리</h3>
     <table>
       <tr><th>3회(최소~최대, 평균)</th><th>전</th><th>후, 기본만</th><th>후, 기술 셋</th></tr>
       <tr><td>서버 4개 CPU 초 합</td><td>6.0~31.3 (16.5)</td><td>9.1~22.2 (15.6)</td><td>15.5~28.5 (21.0)</td></tr>
       <tr><td>존 서버 2개 CPU 초 합</td><td>1.5~13.8 (5.9)</td><td>1.9~5.3 (3.4)</td><td>3.0~12.5 (6.9)</td></tr>
       <tr><td>존 서버 최대 메모리(MB)</td><td>12</td><td>12</td><td>12</td></tr>
     </table>
-    <p><b>차이를 말할 수 없습니다.</b> 같은 버전 안에서도 최대가 최소의 2~5배로 흔들리고, 범위가 서로 겹칩니다(처음 잰 값에서도 기본만·기술 셋의 높고 낮음이 이번과 반대였습니다). 버전 차이보다 실행마다 다른 무엇(로그인 DB, 스레드 대기)으로 봅니다. 존 틱 시간을 직접 재는 로그는 아직 없습니다. 존 로그의 <code>시전</code> 줄(10초마다): 존 1에서 10초에 시작 32·끝 30~33·취소 0 수준.</p>
+    <ul>
+      <li><b>차이를 말할 수 없다.</b> 같은 버전 안에서도 최대가 최소의 2~5배로 흔들리고, 범위가 서로 겹친다. 처음 잰 값에서도 기본만·기술 셋의 높고 낮음이 이번과 반대였다.</li>
+      <li>버전 차이보다 실행마다 다른 무엇(로그인 DB, 스레드 대기)으로 본다. 이 단계 때는 존 틱 시간을 직접 재는 로그가 없었다.</li>
+      <li>존 로그의 <code>시전</code> 줄(10초마다): 존 1에서 10초에 시작 32·끝 30~33·취소 0 수준이었다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>확인 (빌드 · 테스트)</summary>
-    <table>
-      <tr><th>무엇</th><th>결과</th></tr>
-      <tr><td>빌드</td><td><code>Server.slnx</code> Release x64 경고 0, 클라이언트·StressBot <code>dotnet build</code> 경고 0</td></tr>
-      <tr><td>테스트</td><td>12개 실행 파일 390개 통과(DISABLED 5개 제외 -- WorldTests의 기존 것, ZoneTests의 #10 확인 테스트는 켬). ZoneTests 160 → 177: 새 16 + 다시 켠 1. 리뷰 반영 뒤 12개 실행 파일 400개 통과, ZoneTests 177 → 187. 다음 리뷰 반영 뒤 403개(ZoneTests 190), 그다음(리뷰 C1-01) 404개(ZoneTests 191). <code>Tools/ClientTests</code> 17개</td></tr>
-      <tr><td>리뷰 반영 테스트(수정 전 실패 확인)</td><td><code>SkillTableTest</code> 2(직선 닿는 곳에 반폭 -- 전 <code>Reach</code> 20 vs 53.85, 한 대상 + 시전 거절), <code>SkillAreaTest</code> 1(여유 준 모양 전체가 Reach + 여유 안 -- 전 화염 폭발·관통 찌르기·번개 창이 각 11·16·8개 방향에서 넘음) + 직선 모서리 둥글게, <code>SkillZoneTest</code> 6(통지 순간 큐가 비어 있음 -- 전 CastStart 때 시전 큐 1·Launch 때 적중 큐 1, 같은 id 다른 객체로 시전이 넘어가지 않음 -- 전 대상 HP 60 → 38, 이전 시전이 새 시전 중 표시를 풀지 않음 -- 전 풀림; 그 밖에 시전 없는 범위 쿨다운·존 이동 취소·떠난 시전자는 수정 전에도 통과한 확인 테스트), <code>BoundaryCombatTest</code> 1(리뷰 R1 배치 -- 전 모양이 고스트를 덮는데 Outgoing 0). 다음 리뷰 반영: <code>SkillZoneTest</code> 2(한 대상 + <code>cast_ms</code>를 표 검사 없이 넣음 -- 전 시전 중 표시가 영영 남아 다른 기술이 Casting, 시전 처리 중 예외 -- 전 쏜 시전이 남아 다음 틱에 다시 쏴 대상 HP 60 → 16), <code>BoundaryCombatTest</code> 1(당긴 원이 덮는 고스트는 맞는다, 덮지 않는 배치는 <code>ASSERT_FALSE(covers)</code>로 고정 -- 확인 테스트). 봇·클라이언트 예고 짝짓기와 시전 잠금(<code>Net/SkillTracking.cs</code>)은 <code>Tools/ClientTests</code>(MSTest, 소스 링크, QA가 돌림): 같은 기술 투사체 둘 -- 전 400ms·없음, 결과 없는 예고의 시간 정리 -- 전 200개 남음, 그 밖에 R4 배치·범위 시전 창·취소·시전 잠금은 확인 테스트. 그다음 리뷰 반영: <code>SkillZoneTest</code> 1(시전 처리 중 예외 때 예외 앞의 아직 시전 중인 시전·예외 뒤 처리 못 한 시전 -- 전 둘 다 버려져 대상 HP 60 그대로, 두 마법사가 영영 시전 중이라 마력탄도 Casting 거절; 지금은 끝난 것만 빼고 나머지를 큐로 되돌린 뒤 다시 던진다) + 기존 예외 테스트에 다른 시전자의 시전 중 표시 확인, <code>ClientTests</code> 3(결과 없는 Launch 뒤 -- 전 1500ms(맞는 값 500), 비행 시간이 달라 결과 순서가 뒤집힘(다른 대상·같은 대상) -- 전 300ms(맞는 값 200))</td></tr>
-      <tr><td>새 테스트</td><td><code>SkillTableTest</code> 3(실제 skills.csv 읽기·테스트 표와 같은 값, 틀린 줄 13가지 파일:줄 열, 닿는 곳 상한 경계), <code>SkillAreaTest</code> 3(원·부채꼴·직선 경계값과 여유), <code>SkillZoneTest</code> 6(시전 시작 통지·조준 고정·끝날 때 판정·시전 중 거절·쿨다운, 움직이면 취소·허용 안 흔들림·취소 통지, 쓰러지면 취소, 직선 max_targets·플레이어 제외, 투사체 출발 통지·비행 시간·쏜 뒤 죽어도 닿음, 보스 시전 → 서서 기다림 → 맞음 → 쿨다운 동안 다시 시전 안 함), <code>BoundaryCombatTest</code> 2(시전·투사체 통지가 고스트 이벤트로 옆 존 관찰자에게, 부채꼴이 경계 너머 고스트 둘을 Outgoing으로), <code>PacketFormatTest</code> 1(Z2CSkillNotify 38바이트·왕복·짧은 바이트 거절), <code>MonsterAiKindTest</code> 1(시전 중 보스는 서 있음). 고친 것: <code>ClassTableTest</code>(skills 열), <code>MonsterTableTest</code>(area_skill 검사), 투사체·지연 여유에 맞춘 기존 전투 테스트</td></tr>
-      <tr><td>잠금 검사</td><td><code>node Scripts/check-locks.mjs</code> 0건</td></tr>
-      <tr><td>부하 봇</td><td>200명 60초(기술 셋) 통과: 입장 200·끊김 0·STALL 0, 시전 취소 0</td></tr>
-      <tr><td>클라이언트</td><td>헤드리스 순회(기사·마법사) 요약 정상, 제자리 전투에서 시전 취소 0·관찰자 예고 수신</td></tr>
-    </table>
+    <ul>
+      <li>빌드: <code>Server.slnx</code> Release x64 경고 0, 클라이언트·StressBot <code>dotnet build</code> 경고 0.</li>
+      <li>이 기능을 넣을 때 12개 실행 파일의 테스트 390개가 통과했다(DISABLED 5개 제외, WorldTests의 기존 것). ZoneTests는 160개에서 177개가 됐다(새 16 + 다시 켠 1). <code>Tools/ClientTests</code>는 17개였다.</li>
+      <li>고칠 때마다 400개(ZoneTests 187), 403개(190), 404개(191)로 늘었다. 지금은 핵심 테스트만 남겨 수가 다르다.</li>
+      <li>지금 남은 테스트: <code>SkillAreaTest</code>(원·부채꼴·직선 경계값과 여유, 여유 준 모양 전체가 닿는 곳 + 여유 안), <code>SkillZoneTest</code>(시전 시작 통지와 끝날 때 판정, 움직이면 취소, 쓰러지면 취소, 직선 최대 대상 수, 투사체 출발 통지와 비행 시간), <code>BoundaryCombatTest</code>(범위 기술이 경계 너머 고스트를 Outgoing으로).</li>
+      <li>이 기능을 넣을 때는 이것도 테스트로 확인했다: 실제 skills.csv가 테스트 표와 같은 값, 틀린 줄 13가지가 파일:줄 열과 함께 거절됨, 닿는 곳 상한 경계, 시전 중 거절과 쿨다운, 시전·투사체 통지가 고스트 이벤트로 옆 존 관찰자에게 감, <code>Z2CSkillNotify</code> 38바이트 왕복과 짧은 바이트 거절, 보스가 시전하는 동안 서서 기다렸다가 맞히고 쿨다운 동안 다시 시전하지 않음.</li>
+      <li>잠금 검사: <code>node Scripts/check-locks.mjs</code> 0건.</li>
+      <li>부하 봇: 200명 60초(기술 셋) 통과, 입장 200·끊김 0·STALL 0, 시전 취소 0.</li>
+      <li>클라이언트: 헤드리스 순회(기사·마법사) 요약 정상, 제자리 전투에서 시전 취소 0·관찰자 예고 수신.</li>
+    </ul>
+    <h3>고치기 전에 실패하는 것을 확인한 것</h3>
+    <ul>
+      <li>직선 닿는 곳에 반폭을 넣었다. 전에는 <code>Reach</code>가 20이었고 맞는 값은 53.85다. 한 대상 + 시전도 표 검사가 거절한다.</li>
+      <li>여유 준 모양 전체가 닿는 곳 + 여유 안이다. 전에는 화염 폭발·관통 찌르기·번개 창이 각 11·16·8개 방향에서 넘었다. 직선 모서리도 둥글게 했다.</li>
+      <li>통지 순간 큐가 비어 있다. 전에는 CastStart 때 시전 큐에 1개, Launch 때 적중 큐에 1개가 있었다.</li>
+      <li>같은 id의 다른 객체로 시전이 넘어가지 않는다. 전에는 대상 HP가 60에서 38이 됐다. 이전 시전이 새 시전 중 표시를 풀지 않는다(전에는 풀렸다).</li>
+      <li>원+대상 조준 여유가 겹친 배치에서, 전에는 모양이 고스트를 덮는데 Outgoing이 0이었다. 당긴 원이 덮는 고스트는 맞고, 덮지 않는 배치는 <code>ASSERT_FALSE(covers)</code>로 고정했다.</li>
+      <li>한 대상 + <code>cast_ms</code>를 표 검사 없이 넣으면, 전에는 시전 중 표시가 영영 남아 다른 기술이 Casting으로 거절됐다.</li>
+      <li>시전 처리 중 예외가 나면, 전에는 쏜 시전이 남아 다음 틱에 다시 쏴 대상 HP가 60에서 16이 됐다.</li>
+      <li>예외 앞의 아직 시전 중인 시전과 예외 뒤 처리 못 한 시전은, 전에는 둘 다 버려져 대상 HP가 60 그대로였고 두 마법사가 영영 시전 중이라 마력탄도 Casting으로 거절됐다. 지금은 끝난 것만 빼고 나머지를 큐로 되돌린 뒤 다시 던진다.</li>
+      <li>봇·클라이언트 예고 짝짓기(<code>Net/SkillTracking.cs</code>): 같은 기술 투사체 둘은 전에 400ms·없음, 결과 없는 예고의 시간 정리는 전에 200개가 남았다.</li>
+      <li>결과 없는 Launch 뒤는 전에 1500ms(맞는 값 500), 비행 시간이 달라 결과 순서가 뒤집히면(다른 대상·같은 대상) 전에 300ms(맞는 값 200)였다.</li>
+    </ul>
   </details>
 
   <details>

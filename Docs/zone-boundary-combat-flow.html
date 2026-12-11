@@ -83,7 +83,7 @@
 <header>
   <a class="more" href="index.html#feature">← 기록 목록</a>
   <h1>경계 너머 전투: 패킷 흐름 그림 설명</h1>
-  <p class="lead">2026-12-06 · 코드 인용은 지금 HEAD 기준 · 왜 이렇게 정했는지(버린 방식과 대가)는 <a href="zone-boundary-combat.html">설계 결정 기록</a></p>
+  <p class="lead">코드 인용은 지금 코드 기준 · 왜 이렇게 정했는지(버린 방식과 대가)는 <a href="zone-boundary-combat.html">설계 결정 기록</a></p>
 </header>
 
 <main>
@@ -91,15 +91,39 @@
 <!-- ① 무엇을 보여 주나 -->
 <section id="what">
   <h2>① 무엇을 보여 주나</h2>
-  <p>경계 너머 상대를 한 번 때릴 때, 어떤 패킷이 어느 서버를 지나고, 서버 안에서 어느 스레드 큐(Lane)가 무엇을 하는지 그림으로 따라간다.</p>
-  <p>요약하면 이렇다. 경계 너머 상대는 내 존에 고스트(옆 존이 틱마다 보내 주는 복사본)로만 있다. 공격 요청이 오면 공격한 쪽 존이 고스트 위치로 사거리(+ 여유 3)와 쿨다운을 판정한다. 통과한 타격은 <b>틱마다 이미 오가는 고스트 패킷</b>(<code>Z2WGhostSync</code>)의 <code>hits</code> 목록에 실어 World로 보낸다. World는 타격을 대상의 원래 존 번호로 골라 그 존에만 넘긴다. 그 존은 다음 틱에 HP를 깎는다. 결과 알림은 다시 고스트 패킷의 <code>events</code>를 타고 공격한 쪽 존으로 돌아와 공격자 화면에 뜬다. 새 패킷 종류는 없고, 판정부터 공격자 화면까지 틱 세 번(약 100~150ms)이 걸린다.</p>
+  <svg viewBox="0 0 920 170" role="img" aria-label="경계 너머 공격 한 번의 요약">
+    <defs>
+      <marker id="ap0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--purple)"/></marker>
+      <marker id="ag0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--good)"/></marker>
+    </defs>
+    <rect class="box-a" x="20" y="30" width="200" height="64" rx="8"/>
+    <text class="tb" x="120" y="55" text-anchor="middle">Zone 1 (공격한 쪽)</text>
+    <text class="ts" x="120" y="76" text-anchor="middle">고스트 위치로 사거리 +3 · 쿨다운</text>
+    <rect class="box-w" x="360" y="30" width="200" height="64" rx="8"/>
+    <text class="tb" x="460" y="55" text-anchor="middle">World</text>
+    <text class="ts" x="460" y="76" text-anchor="middle">타격은 대상 존 번호로 고름</text>
+    <rect class="box-g" x="700" y="30" width="200" height="64" rx="8"/>
+    <text class="tb" x="800" y="55" text-anchor="middle">Zone 2 (맞는 쪽)</text>
+    <text class="ts" x="800" y="76" text-anchor="middle">다음 틱에 HP를 깎는다</text>
+    <line class="ln-p" x1="220" y1="50" x2="358" y2="50" marker-end="url(#ap0)"/>
+    <text class="tc" x="290" y="24" text-anchor="middle">Z2WGhostSync.hits</text>
+    <line class="ln-p" x1="560" y1="50" x2="698" y2="50" marker-end="url(#ap0)"/>
+    <text class="tc" x="630" y="24" text-anchor="middle">W2ZGhostSync.hits</text>
+    <path class="ln-g" d="M 800 94 C 800 124, 120 124, 120 98" marker-end="url(#ag0)"/>
+    <text class="ts" x="460" y="140" text-anchor="middle">결과 알림: 고스트 패킷의 events → World → Zone 1 → 공격자 화면</text>
+    <text class="tm" x="460" y="162" text-anchor="middle">새 패킷 종류 없음 · 판정부터 공격자 화면까지 틱 세 번(약 100~150ms)</text>
+  </svg>
+  <ul>
+    <li>이 문서는 경계 너머 상대를 한 번 때릴 때, 어떤 패킷이 어느 서버를 지나고 서버 안 어느 스레드 큐(Lane)가 무엇을 하는지 따라간다.</li>
+    <li>경계 너머 상대는 내 존에 고스트(옆 존이 틱마다 보내 주는 복사본)로만 있다. 공격한 쪽 존이 고스트 위치로 사거리(+ 여유 3)와 쿨다운을 판정한다.</li>
+    <li>통과한 타격은 <b>틱마다 이미 오가는 고스트 패킷</b>(<code>Z2WGhostSync</code>)의 <code>hits</code> 목록에 실려 World로 간다. World는 대상의 원래 존 번호로 골라 그 존에만 넘기고, 그 존이 다음 틱에 HP를 깎는다.</li>
+    <li>결과 알림은 고스트 패킷의 <code>events</code>를 타고 공격한 쪽 존으로 돌아와 공격자 화면에 뜬다.</li>
+  </ul>
 </section>
 
 <!-- ② 구조 그림 -->
 <section id="structure">
   <h2>② 구조: 등장하는 서버와, 경계 근처에 무엇이 있나</h2>
-  <p class="one">예시는 실제로 돌려 본 장면 그대로다. 공격자 <b>P</b>(존 1, (199, 338))가 경계 너머 테스트 몹 <b>M</b>(존 2, (203, 340))을 때리고, 존 2 쪽에는 구경하는 사람 <b>B</b>가 있다.</p>
-  <figure>
   <svg viewBox="0 0 920 300" role="img" aria-label="서버 구성도">
     <defs>
       <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
@@ -141,11 +165,11 @@
     <text class="tm" x="590" y="100" text-anchor="middle">연결</text>
     <text class="tm" x="590" y="200" text-anchor="middle">연결</text>
   </svg>
-  <figcaption>클라이언트는 Gateway에만 붙고, 존 서버는 World에만 붙는다. 존끼리 직접 잇는 서버 연결(Link)은 없다. 존 1과 존 2가 같은 프로세스여도 고스트와 타격은 World를 거친다.</figcaption>
-  </figure>
-
-  <p>존마다 경계에서 50(<code>Common::kGhostBand</code>, 시야 5x5 셀(Cell)의 반지름) 안에 있는 유닛을 틱마다 옆 존으로 복사한다. 그래서 존 1의 격자에는 M의 복사본 <b>M'</b>이, 존 2의 격자에는 P의 복사본 <b>P'</b>이 있다. 고스트는 시야 격자에만 있고 유닛 목록(컨테이너)에는 없다. 그래서 예전에는 <code>FindUnit</code>이 고스트를 못 찾아 "대상 없음"으로 거절했다.</p>
-  <figure>
+  <ul>
+    <li>예시는 실제로 돌려 본 장면 그대로다. 공격자 <b>P</b>(존 1, (199, 338))가 경계 너머 테스트 몹 <b>M</b>(존 2, (203, 340))을 때리고, 존 2 쪽에는 구경하는 사람 <b>B</b>가 있다.</li>
+    <li>클라이언트는 Gateway에만 붙고, 존 서버는 World에만 붙는다. 존끼리 직접 잇는 서버 연결(Link)은 없다.</li>
+    <li>존 1과 존 2가 같은 프로세스여도 고스트와 타격은 World를 거친다.</li>
+  </ul>
   <svg viewBox="0 0 920 330" role="img" aria-label="경계 지도">
     <rect x="40" y="30" width="420" height="270" fill="var(--accent-bg)" stroke="var(--accent)"/>
     <rect x="460" y="30" width="420" height="270" fill="var(--good-bg)" stroke="var(--good)"/>
@@ -178,15 +202,16 @@
     <text class="ts" x="590" y="100">M은 띠 안 → 틱마다 Z2WGhostSync.units 로</text>
     <text class="ts" x="590" y="118">존 1에 복사된다(존 1 격자의 M')</text>
   </svg>
-  <figcaption>P와 M의 거리는 약 4.5다. 같은 존이었다면 근접 사거리 5 안이다. 고스트 대상이라 사거리 5에 여유 3을 더해 8까지 맞는다. 사거리 원의 크기는 설명하려고 키웠다.</figcaption>
-  </figure>
+  <ul>
+    <li>존마다 경계에서 50(<code>Common::kGhostBand</code>, 시야 5x5 셀(Cell)의 반지름) 안에 있는 유닛을 틱마다 옆 존으로 복사한다. 그래서 존 1 격자에는 M의 복사본 <b>M'</b>이, 존 2 격자에는 P의 복사본 <b>P'</b>이 있다.</li>
+    <li>고스트는 시야 격자에만 있고 유닛 목록(컨테이너)에는 없다. 그래서 예전에는 <code>FindUnit</code>이 고스트를 못 찾아 "대상 없음"으로 거절했다.</li>
+    <li>P와 M의 거리는 약 4.5다. 같은 존이었다면 근접 사거리 5 안이고, 고스트 대상이라 사거리 5에 여유 3을 더해 8까지 맞는다(그림의 원은 설명하려고 키웠다).</li>
+  </ul>
 </section>
 
 <!-- ③ 흐름 -->
 <section id="flow">
   <h2>③ 흐름: 한 번 때리기</h2>
-  <p class="one"><span style="color:var(--accent)">파란 선</span>은 클라이언트 요청, <span style="color:var(--purple)">보라 선</span>은 고스트 패킷(존 → World → 존), <span style="color:var(--good)">초록 선</span>은 클라이언트로 가는 결과 알림이다. 번호는 맨 아래 "단계별 코드 표"와 같다.</p>
-  <figure>
   <svg viewBox="0 0 920 700" role="img" aria-label="경계 너머 공격 시퀀스">
     <defs>
       <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker>
@@ -261,12 +286,14 @@
     <text class="tc" x="286" y="657" text-anchor="middle">Z2CAttackNotify {.., attackerAt, targetAt}</text>
     <text class="tm" x="286" y="682" text-anchor="middle">Z2WClientBundle → W2GClientBundle (Gateway마다 묶음, 안쪽은 그대로)</text>
   </svg>
-  <figcaption>왕복 시간은 존 틱으로 센다. 판정 다음 틱 t에 보내고, t+1에 대상 존이 HP를 깎고, t+2에 공격자 존이 공격자에게 알린다. 틱이 50ms라 약 100~150ms다. 단위 테스트 <code>PlayerHitsAMonsterAcrossTheBoundaryAndSeesTheResult</code>가 이 "세 걸음"을 확인한다. ⑦에서 쓰는 ClientBundle은 <a href="client-bundle.html">클라이언트행 ClientBundle</a>에 있다.</figcaption>
-  </figure>
+  <ul>
+    <li><span style="color:var(--accent)">파란 선</span>은 클라이언트 요청, <span style="color:var(--purple)">보라 선</span>은 고스트 패킷(존 → World → 존), <span style="color:var(--good)">초록 선</span>은 클라이언트로 가는 결과 알림이다. 번호는 ⑥ 접어 두기의 "단계별 코드 표"와 같다.</li>
+    <li>존 1은 판정 다음 틱 t에 타격을 보내고, 존 2는 t+1에 HP를 깎고, 존 1은 t+2에 공격자에게 알린다. 틱이 50ms라 약 100~150ms다.</li>
+    <li>단위 테스트 <code>PlayerHitsAMonsterAcrossTheBoundaryAndSeesTheResult</code>가 이 "세 걸음"을 확인한다.</li>
+    <li>7번에서 쓰는 ClientBundle은 <a href="client-bundle.html">클라이언트행 ClientBundle</a>에 있다.</li>
+  </ul>
 
   <h3>World가 받을 존을 고르는 법</h3>
-  <p>World는 존 1의 고스트 패킷 하나를 받아, 옆 존마다 한 번씩 골라 넘긴다. <b>상태와 알림은 위치</b>로 고른다(받는 존 사각형을 띠 50만큼 넓힌 안). <b>타격은 존 번호</b>로 고른다. 타격까지 위치로 고르면, 모서리 근처 대상의 타격이 띠가 겹치는 옆 존 여러 곳(대각선 존 4 포함)에 가서 두 번 깎일 수 있다.</p>
-  <figure>
   <svg viewBox="0 0 920 320" role="img" aria-label="World 고르기">
     <defs>
       <marker id="ap2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--purple)"/></marker>
@@ -298,15 +325,17 @@
     <line class="ln-p" x1="460" y1="160" x2="558" y2="240" marker-end="url(#ap2)"/>
     <text class="tm" x="730" y="306" text-anchor="middle">고를 것이 없어도 조각 머리는 보낸다(빈 조각 = "띠가 비었다")</text>
   </svg>
-  <figcaption>테스트 <code>GhostHitFilterTest.HitsGoOnlyToTheTargetsOwnZone</code>가 "받는 존 번호가 같은 타격만" 가는지 본다.</figcaption>
-  </figure>
+  <ul>
+    <li>World는 존 1의 고스트 패킷 하나를 받아, 옆 존마다 한 번씩 골라 넘긴다.</li>
+    <li><b>상태와 알림은 위치</b>로 고른다(받는 존 사각형을 띠 50만큼 넓힌 안). <b>타격은 존 번호</b>로 고른다.</li>
+    <li>타격까지 위치로 고르면, 모서리 근처 대상의 타격이 띠가 겹치는 옆 존 여러 곳(대각선 존 4 포함)에 가서 두 번 깎일 수 있다.</li>
+    <li>테스트 <code>GhostHitFilterTest.HitsGoOnlyToTheTargetsOwnZone</code>가 "받는 존 번호가 같은 타격만" 가는지 본다.</li>
+  </ul>
 </section>
 
 <!-- ④ 핵심 구현 코드 -->
 <section id="code">
   <h2>④ 핵심 구현 코드: 존 서버 안의 세 가지 길</h2>
-  <p>한 존 안의 전투는 원래 두 단계다. 판정(<code>Request</code>)은 공격한 사람의 요청 처리 스레드 큐(BASIC)가 하고, HP 깎기(<code>Resolve</code>)는 존의 틱 스레드 큐(TICK) 하나가 한다. 경계 너머 전투는 이 틀을 그대로 두고, 대기 중인 타격(<code>PendingHit</code>)에 <b>길(route)</b> 하나만 더했다. 같은 존 대상은 Local, 고스트 대상은 Outgoing, 옆 존에서 받은 타격은 Incoming이다.</p>
-  <figure>
   <svg viewBox="0 0 920 400" role="img" aria-label="PendingHit 세 가지 길">
     <defs>
       <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
@@ -356,8 +385,12 @@
     <line class="ln" x1="510" y1="235" x2="578" y2="185" marker-end="url(#am)"/>
     <line class="ln dash" x1="740" y1="220" x2="760" y2="248"/>
   </svg>
-  <figcaption>판정은 BASIC에서 돌아서, TICK 전용인 고스트 표를 볼 수 없다. 그래서 "이 고스트를 어느 존이 보냈나"는 판정 때 정하지 않고 TICK의 <code>BuildGhostSync</code>가 정한다. 받은 타격(Incoming)은 다른 존에 있는 공격자를 찾지 않으므로, 서로 동시에 죽을 수 있다(<a href="zone-boundary-combat.html">결정 ④</a>).</figcaption>
-  </figure>
+  <ul>
+    <li>한 존 안의 전투는 원래 두 단계다. 판정(<code>Request</code>)은 공격한 사람의 요청 처리 스레드 큐(BASIC)가 하고, HP 깎기(<code>Resolve</code>)는 존의 틱 스레드 큐(TICK) 하나가 한다.</li>
+    <li>경계 너머 전투는 이 틀을 그대로 두고, 대기 중인 타격(<code>PendingHit</code>)에 <b>길(route)</b> 하나만 더했다. 같은 존 대상은 Local, 고스트 대상은 Outgoing, 옆 존에서 받은 타격은 Incoming이다.</li>
+    <li>판정은 BASIC에서 돌아서 TICK 전용인 고스트 표를 볼 수 없다. 그래서 "이 고스트를 어느 존이 보냈나"는 TICK의 <code>BuildGhostSync</code>가 정한다.</li>
+    <li>받은 타격(Incoming)은 다른 존에 있는 공격자를 찾지 않으므로, 서로 동시에 죽을 수 있다(<a href="zone-boundary-combat.html">결정 ④</a>).</li>
+  </ul>
 
   <h3>1. Resolve: Outgoing은 깎지 않고 넘긴다</h3>
 <pre>for (const auto&amp; hit : due)
@@ -379,7 +412,11 @@
         }
         continue;
     }</pre>
-  <p class="note"><code>ZoneServer/Src/Zone/CombatResolver.cpp</code> 430행 <code>Resolve</code>. 고스트 대상(Outgoing)은 이 존에 진짜가 없으니 HP를 깎지 않고 다음 틱 끝의 고스트 패킷으로 넘긴다. 받은 타격(Incoming)의 대상이 그새 사라졌거나 존을 옮기는 중이면 버리고 센다.</p>
+  <ul>
+    <li>위치: <code>ZoneServer/Src/Zone/CombatResolver.cpp</code>의 <code>Resolve</code>.</li>
+    <li>고스트 대상(Outgoing)은 이 존에 진짜가 없으니 HP를 깎지 않고 다음 틱 끝의 고스트 패킷으로 넘긴다.</li>
+    <li>받은 타격(Incoming)의 대상이 그새 사라졌거나 존을 옮기는 중이면 버리고 센다.</li>
+  </ul>
 
   <h3>2. 받은 타격은 투사체 시간을 다시 기다리지 않는다</h3>
 <pre>void CombatResolver::EnqueueIncoming(const Common::GhostHit&amp; hit)
@@ -395,13 +432,19 @@
         .route = PendingHit::ERoute::Incoming,
     });
 }</pre>
-  <p class="note"><code>CombatResolver.cpp</code> 358행. 적용 시각을 가장 이른 값으로 두어, 바로 그 틱의 <code>Resolve</code>에서 깎는다.</p>
+  <ul>
+    <li>위치: <code>CombatResolver.cpp</code>의 <code>EnqueueIncoming</code>.</li>
+    <li>적용 시각을 가장 이른 값으로 두어, 바로 그 틱의 <code>Resolve</code>에서 깎는다.</li>
+  </ul>
 </section>
 
 <!-- ⑤ 설정·데이터: 패킷 바이트 -->
 <section id="bytes">
   <h2>⑤ 데이터: 패킷 바이트 그림</h2>
-  <p>모두 리틀 엔디안이고, 목록은 앞에 개수(uint16)가 붙는다. 칸 너비는 바이트 수에 비례한다. 경계 너머 전투로 새로 생긴 부분은 <span style="background:var(--good-bg);padding:0 4px;border-radius:3px">초록</span>이다.</p>
+  <ul>
+    <li>모두 리틀 엔디안이고, 목록은 앞에 개수(uint16)가 붙는다.</li>
+    <li>칸 너비는 바이트 수에 비례한다. 경계 너머 전투로 새로 생긴 부분은 <span style="background:var(--good-bg);padding:0 4px;border-radius:3px">초록</span>이다.</li>
+  </ul>
 
   <div class="pkt">
     <div class="pkt-name">C2ZAttack <small>클라이언트 → 존. 패킷 데이터 9바이트 + 패킷 헤더 6</small></div>
@@ -410,7 +453,12 @@
       <div class="f a" style="flex:8"><b>target</b><span>UnitId 8</span></div>
       <div class="f a" style="flex:1"><b>skill</b><span>1</span></div>
     </div>
-    <p class="note">Gateway는 패킷ID를 그대로 두고 패킷 데이터 앞에 세션ID(8바이트)만 붙여 World로 보낸다. World는 세션ID·패킷ID 앞에 플레이어ID(8바이트)를 붙여 Zone으로 보낸다. Zone은 이 플레이어ID로 그 사람의 스레드 큐(BASIC)를 고른다. 그래서 World → Zone 패킷은 헤더 6 + 앞에 붙은 18 + 패킷 데이터 9 = 33바이트다. 중계 서버는 안쪽 9바이트를 해석하지 않는다. 다만 복사는 있다. 서버를 지날 때마다 앞부분을 새로 붙이면서 한 번(<code>PrependClientSession</code>·<code>WrapPlayerStream</code>), 보낼 패킷을 만들 때(<code>BuildFrame</code>) 또 한 번 복사한다. 이 복사를 줄이는 일은 <a href="copy-cost.html">복사 비용 기록</a>에 남은 할 일로 있다.</p>
+    <ul>
+      <li>Gateway는 패킷ID(PacketId)를 그대로 두고 패킷 데이터 앞에 세션ID(8바이트)만 붙여 World로 보낸다.</li>
+      <li>World는 세션ID·패킷ID 앞에 플레이어ID(8바이트)를 붙여 Zone으로 보낸다. Zone은 이 플레이어ID로 그 사람의 스레드 큐(BASIC)를 고른다. 그래서 World → Zone 패킷은 헤더 6 + 앞에 붙은 18 + 패킷 데이터 9 = 33바이트다.</li>
+      <li>중계 서버는 안쪽 9바이트를 해석하지 않지만 복사는 한다. 서버를 지날 때마다 앞부분을 새로 붙이면서 한 번(<code>PrependClientSession</code>·<code>WrapPlayerStream</code>), 보낼 패킷을 만들 때(<code>BuildFrame</code>) 또 한 번 복사한다.</li>
+      <li>이 복사를 줄이는 일은 <a href="copy-cost.html">복사 비용 기록</a>에 남은 할 일로 있다.</li>
+    </ul>
   </div>
 
   <div class="pkt">
@@ -424,7 +472,10 @@
       <div class="f g" style="flex:8"><b>attackerAt</b><span>x,y 8</span></div>
       <div class="f g" style="flex:8"><b>targetAt</b><span>x,y 8</span></div>
     </div>
-    <p class="note"><code>targetZone</code>은 공격한 쪽 존이 고스트 표를 보고 채운다(클라이언트는 모른다). World는 이 값만 보고 넘긴다. 두 위치는 판정에 쓴 값이고, 결과 알림에 그대로 실린다.</p>
+    <ul>
+      <li><code>targetZone</code>은 공격한 쪽 존이 고스트 표를 보고 채운다(클라이언트는 모른다). World는 이 값만 보고 넘긴다.</li>
+      <li>두 위치는 판정에 쓴 값이고, 결과 알림에 그대로 실린다.</li>
+    </ul>
   </div>
 
   <div class="pkt">
@@ -439,7 +490,11 @@
       <div class="f p" style="flex:12"><b>events</b><span>2 + 최대 66 x N (≤32)</span></div>
       <div class="f g" style="flex:10"><b>hits</b><span>2 + 41 x N (≤24)</span></div>
     </div>
-    <p class="note">상한: 상태 30 x 160 = 4.7KB, 알림 최대 66 x 32 = 2.1KB, 타격 41 x 24 = 1.0KB. 한 틱 타격이 24를 넘으면 조각이 늘어나고, <code>last</code>는 마지막 조각에만 선다(테스트 <code>HitsBeyondOneChunkAreSplitAndAllLandOnce</code>: 30타 → 조각 2, 30번 한 번씩 적용). 띠가 비어도 조각 하나는 틱마다 간다. 받는 존은 그걸 보고 떠난 고스트를 지운다.</p>
+    <ul>
+      <li>상한: 상태 30 x 160 = 4.7KB, 알림 최대 66 x 32 = 2.1KB, 타격 41 x 24 = 1.0KB.</li>
+      <li>한 틱 타격이 24를 넘으면 조각이 늘어나고, <code>last</code>는 마지막 조각에만 선다. 30타를 넣으면 조각 2개로 나뉘고 30번 한 번씩 적용되는 것을 테스트로 확인했다.</li>
+      <li>띠가 비어도 조각 하나는 틱마다 간다. 받는 존은 그걸 보고 떠난 고스트를 지운다.</li>
+    </ul>
   </div>
 
   <div class="pkt">
@@ -452,7 +507,10 @@
       <div class="f p" style="flex:2"><b>len</b><span>2</span></div>
       <div class="f a" style="flex:41"><b>payload = Z2CAttackNotify 바이트 그대로</b><span>45</span></div>
     </div>
-    <p class="note">받는 존은 payload를 열지 않고 고스트 주변 사람에게 그대로 보낸다. 맞았다는 알림은 Near(3x3)에만, 죽인 한 방은 Near + Far(<code>visibleRange</code>)까지 간다.</p>
+    <ul>
+      <li>받는 존은 payload를 열지 않고 고스트 주변 사람에게 그대로 보낸다.</li>
+      <li>맞았다는 알림은 Near(3x3)에만, 죽인 한 방은 Near + Far(<code>visibleRange</code>)까지 간다.</li>
+    </ul>
   </div>
 
   <div class="pkt">
@@ -467,7 +525,11 @@
       <div class="f g" style="flex:8"><b>targetAt</b><span>8</span></div>
       <div class="f a" style="flex:4"><b>zoneId</b><span>4</span></div>
     </div>
-    <p class="note">앞 25바이트는 예전과 같다. 뒤 16바이트(서버가 판정에 쓴 두 위치)는 F4 화면 그림용이다. 모든 공격 알림이 이만큼 커진 것이 대가다. 봇이 받은 바이트로는 +0.8%였다(<a href="zone-boundary-combat.html">설계 결정 기록 ⑥</a>). 맨 끝 4바이트(<code>zoneId</code>)는 나중에 붙었다. 판정한 존의 번호이고, 존을 막 넘은 사람이 옛 존에서 맞은 HP를 내 HP로 쓰지 않는 데 쓴다(<a href="npc-shop.html">NPC 상점</a>).</p>
+    <ul>
+      <li>앞 25바이트는 예전과 같다. 뒤 16바이트(서버가 판정에 쓴 두 위치)는 F4 화면 그림용이다.</li>
+      <li>모든 공격 알림이 이만큼 커진 것이 대가다. 봇이 받은 바이트로는 +0.8%였다(<a href="zone-boundary-combat.html">설계 결정 기록 ⑥</a>).</li>
+      <li>맨 끝 4바이트(<code>zoneId</code>)는 나중에 붙었다. 판정한 존의 번호이고, 존을 막 넘은 사람이 옛 존에서 맞은 HP를 내 HP로 쓰지 않는 데 쓴다(<a href="npc-shop.html">NPC 상점</a>).</li>
+    </ul>
   </div>
 </section>
 
@@ -491,9 +553,6 @@
 
   <details>
     <summary>버리는 곳과 세는 곳</summary>
-    <p>타격은 다시 보내지 않습니다(결정 ③·⑤). 대신 버린 것을 양쪽에서 세어 10초마다 <code>경계 타격</code> 로그로 남깁니다. 로그는 상대 존을 나누지 않은 <b>존별 합계</b>입니다. 그래서 대조는 관련 존들의 합으로 합니다: 보낸 쪽 Sent 합 = 받은 쪽 Applied + DroppedAtTarget 합.</p>
-    <p class="note">이 등식이 맞는 조건: ① 전달 중 유실이 없을 것 -- Sent는 조각을 만들 때 셉니다. 그 뒤 조각째 버려지는 경우는 받은 쪽에 잡히지 않습니다(결정 ⑤): 보낸 존의 World 서버 연결이 끊긴 틱, World가 보낸 존을 확인하지 못한 경우(등록된 존·세션과 다름), World에서 받는 존으로 가는 서버 연결이 없는 경우. ② 같은 관측 범위일 것 -- 10초 구간 끝에 걸친 타격은 보낸 쪽과 받은 쪽에서 다른 구간에 찍히므로, 실행 전체를 합쳐 비교합니다.</p>
-    <figure>
     <svg viewBox="0 0 920 230" role="img" aria-label="버림 지점">
       <defs>
         <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
@@ -521,8 +580,13 @@
       <line class="ln-r dash" x1="105" y1="120" x2="105" y2="138"/>
       <line class="ln-r dash" x1="815" y1="120" x2="815" y2="138"/>
     </svg>
-    <figcaption>버리는 경로는 테스트가 하나씩 본다: <code>HitOnAGhostThatVanishedIsDroppedAtTheSource</code>, <code>HitOnALingeringGhostIsDroppedAtTheSource</code>, <code>IncomingHitForAMissingTargetIsDroppedAtTheTarget</code>, <code>IncomingHitForACrossingTargetIsDroppedAtTheTarget</code>.</figcaption>
-    </figure>
+    <ul>
+      <li>타격은 다시 보내지 않는다(결정 ③·⑤). 대신 버린 것을 양쪽에서 세어 10초마다 <code>경계 타격</code> 로그로 남긴다.</li>
+      <li>로그는 상대 존을 나누지 않은 <b>존별 합계</b>다. 그래서 대조는 관련 존들의 합으로 한다: 보낸 쪽 Sent 합 = 받은 쪽 Applied + DroppedAtTarget 합.</li>
+      <li>이 등식이 맞으려면 전달 중 유실이 없어야 한다. Sent는 조각을 만들 때 세므로, 그 뒤 조각째 버려지는 경우는 받은 쪽에 잡히지 않는다(결정 ⑤): 보낸 존의 World 서버 연결이 끊긴 틱, World가 보낸 존을 확인하지 못한 경우(등록된 존·세션과 다름), World에서 받는 존으로 가는 서버 연결이 없는 경우.</li>
+      <li>또 같은 관측 범위여야 한다. 10초 구간 끝에 걸친 타격은 보낸 쪽과 받은 쪽에서 다른 구간에 찍히므로, 실행 전체를 합쳐 비교한다.</li>
+      <li>대상이 존 이동 중이라 대상 존에서 버리는 경로는 <code>IncomingHitForACrossingTargetIsDroppedAtTheTarget</code>가 본다. 나머지 경로(고스트가 사라짐, 남겨 둔 고스트, 대상 없음)도 이 기능을 넣을 때 테스트로 하나씩 확인했다.</li>
+    </ul>
     <table>
       <tr><th>실제 실행 로그(한 PC, 10초 구간)</th><th>보냄</th><th>적용</th><th>버림</th></tr>
       <tr><td>테스트 몹 때리기: 존 1 → 존 2</td><td>21</td><td>21</td><td>0</td></tr>
@@ -532,8 +596,6 @@
 
   <details>
     <summary>같은 프로세스든 다른 프로세스든 같은 길</summary>
-    <p>존 1·2는 한 프로세스, 존 3은 다른 프로세스입니다. 그래도 경계 타격 코드는 둘을 구분하지 않습니다. 조각은 언제나 서버 연결로 World에 올라가고 World가 받을 존을 골라 그 존의 서버 연결로 내려보냅니다. 같은 프로세스 지름길을 두지 않은 이유: 길이 하나여야 테스트한 길이 곧 운영하는 길이고, 존을 다른 프로세스·다른 PC로 옮겨도 코드가 바뀌지 않습니다. 대가는 같은 프로세스 안에서도 서버 연결 왕복(한 PC 평균 0.11ms)을 탄다는 것입니다.</p>
-    <figure>
     <svg viewBox="0 -26 920 226" role="img" aria-label="프로세스 경계">
       <defs>
         <marker id="ap3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--purple)"/></marker>
@@ -554,13 +616,16 @@
       <text class="tm" x="270" y="-10" text-anchor="middle">존 1 → 존 2 (같은 프로세스여도 World 경유)</text>
       <text class="tm" x="575" y="194" text-anchor="middle">존 1 → 존 3 (다른 프로세스, 같은 코드)</text>
     </svg>
-    </figure>
+    <ul>
+      <li>존 1·2는 한 프로세스, 존 3은 다른 프로세스다. 그래도 경계 타격 코드는 둘을 구분하지 않는다.</li>
+      <li>조각은 언제나 서버 연결로 World에 올라가고, World가 받을 존을 골라 그 존의 서버 연결로 내려보낸다.</li>
+      <li>같은 프로세스 지름길을 두지 않은 이유: 길이 하나여야 테스트한 길이 곧 운영하는 길이고, 존을 다른 프로세스·다른 PC로 옮겨도 코드가 바뀌지 않는다.</li>
+      <li>대가는 같은 프로세스 안에서도 서버 연결 왕복(한 PC 평균 0.11ms)을 탄다는 것이다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>클라이언트 화면(F4)이 그리는 것</summary>
-    <p>판정은 서버가 아는 위치로만 하므로(결정 ⑥), 화면에서 보이는 거리와 서버가 판정한 거리가 다를 수 있습니다. 그 차이를 눈으로 보려고 공격 알림 뒤에 판정에 쓴 두 위치를 붙였습니다.</p>
-    <figure>
     <svg viewBox="0 0 920 360" role="img" aria-label="전투 표시">
       <rect x="20" y="10" width="880" height="340" rx="10" fill="var(--card)" stroke="var(--line)"/>
       <line x1="460" y1="10" x2="460" y2="350" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="3 3"/>
@@ -587,8 +652,11 @@
       <text class="tm" x="640" y="276">두 선이 거의 겹치면</text>
       <text class="tm" x="640" y="294">화면과 서버 판정이 맞는 것</text>
     </svg>
-    <figcaption>테스트 몹(<code>monsters.csv</code>의 <code>dummy</code>)은 서 있기만 하고 죽지 않는다(HP가 바닥나면 다시 참). 그래서 계속 때리며 이 그림을 볼 수 있다. 확인용 실행: <code>--fight</code>(제자리 자동 공격), <code>--pvp</code>.</figcaption>
-    </figure>
+    <ul>
+      <li>판정은 서버가 아는 위치로만 하므로(결정 ⑥), 화면에서 보이는 거리와 서버가 판정한 거리가 다를 수 있다. 그 차이를 눈으로 보려고 공격 알림 뒤에 판정에 쓴 두 위치를 붙였다.</li>
+      <li>테스트 몹(<code>monsters.csv</code>의 <code>dummy</code>)은 서 있기만 하고 죽지 않는다(HP가 바닥나면 다시 참). 그래서 계속 때리며 이 그림을 볼 수 있다.</li>
+      <li>확인용 실행: <code>--fight</code>(제자리 자동 공격), <code>--pvp</code>.</li>
+    </ul>
   </details>
 </section>
 

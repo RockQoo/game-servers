@@ -98,7 +98,7 @@
 <header>
   <a class="more" href="index.html#feature">← 기록 목록</a>
   <h1>경험치와 레벨</h1>
-  <p class="lead">2026-12-06 · 사냥터 다음 단계 · 코드 인용은 지금 HEAD 기준</p>
+  <p class="lead">앞 단계는 <a href="farming.html">사냥터 몰이</a> · 코드 인용은 지금 HEAD 기준</p>
 </header>
 
 <main>
@@ -106,15 +106,38 @@
 <!-- ① 무엇이 들어갔나 -->
 <section id="what">
   <h2>① 무엇이 들어갔나</h2>
-  <p>몬스터를 죽이면 처치한 사람이 경험치를 받는다. 경험치를 모으면 레벨이 오르고, 최대 HP와 기술 피해가 커진다. 레벨은 1부터 10까지다.</p>
-  <p>레벨이 오르면 HP가 새 최대 HP로 가득 찬다. 나와 주변 사람 화면에 "레벨 업" 알림이 가고, 다른 사람 머리 위에는 "이름 [직업] Lv N"이 보인다. 레벨과 경험치는 DB의 <code>players.level</code>·<code>exp</code>에 저장되어, 다시 접속해도 이어진다.</p>
-  <p>경험치는 처치 즉시 지급(<a href="farming.html">사냥터 몰이</a>)과 같은 메시지로 처치자에게 넘어간다. 그래서 처치자 확인, 스레드 큐, 존 이동 중 처리 규칙을 새로 만들지 않았다.</p>
+  <svg viewBox="0 0 960 170" role="img" aria-label="처치에서 레벨 업까지 한 줄 요약">
+    <rect class="k4" x="10" y="20" width="200" height="70" rx="10"/>
+    <text x="110" y="48" font-size="14" text-anchor="middle" font-weight="700">몬스터 처치</text>
+    <text x="110" y="70" font-size="12" text-anchor="middle" class="m">처치한 사람이 받는다</text>
+    <path class="ln" d="M210,55 L248,55"/>
+    <rect class="k1" x="250" y="20" width="200" height="70" rx="10"/>
+    <text x="350" y="48" font-size="14" text-anchor="middle" font-weight="700">경험치 더하기</text>
+    <text x="350" y="70" font-size="12" text-anchor="middle" class="m">monsters.csv 의 exp</text>
+    <path class="ln" d="M450,55 L488,55"/>
+    <rect class="good" x="490" y="20" width="200" height="70" rx="10"/>
+    <text x="590" y="48" font-size="14" text-anchor="middle" font-weight="700">레벨 업 (1~10)</text>
+    <text x="590" y="70" font-size="12" text-anchor="middle" class="m">한 번에 여러 레벨도</text>
+    <path class="ln" d="M690,55 L728,55"/>
+    <rect class="k3" x="730" y="20" width="220" height="70" rx="10"/>
+    <text x="840" y="48" font-size="14" text-anchor="middle" font-weight="700">최대 HP·기술 피해 증가</text>
+    <text x="840" y="70" font-size="12" text-anchor="middle" class="m">살아 있으면 HP 가득</text>
+    <rect class="b" x="250" y="110" width="330" height="46" rx="10"/>
+    <text x="415" y="139" font-size="12.5" text-anchor="middle">DB players.level·exp 에 저장, 다시 접속해도 이어짐</text>
+    <rect class="b" x="600" y="110" width="350" height="46" rx="10"/>
+    <text x="775" y="139" font-size="12.5" text-anchor="middle">주변 사람 화면: 이름 [직업] Lv N, "레벨 업" 알림</text>
+  </svg>
+  <ul>
+    <li>몬스터를 죽이면 처치한 사람이 경험치를 받는다.</li>
+    <li>경험치를 모으면 레벨이 오르고, 최대 HP와 기술 피해가 커진다. 레벨은 1부터 10까지다.</li>
+    <li>레벨과 경험치는 DB의 <code>players.level</code>·<code>exp</code>에 저장되어, 다시 접속해도 이어진다.</li>
+    <li>경험치는 처치 즉시 지급(<a href="farming.html">사냥터 몰이</a>)과 같은 메시지로 넘어가서, 처치자 확인과 존 이동 중 규칙을 새로 만들지 않았다.</li>
+  </ul>
 </section>
 
 <!-- ② 구조 그림 -->
 <section id="structure">
   <h2>② 구조: 경험치가 어디서 어디로 가나</h2>
-  <p class="one">몬스터가 죽으면 Zone의 틱 스레드 큐(TICK)가 처치자의 요청 처리 스레드 큐(BASIC)에 경험치를 넘긴다. BASIC이 레벨을 바꾸고, 바뀐 값은 World를 거쳐 DB에 저장된다. 레벨 업 알림은 주변 사람에게 가고, 경계 근처라면 옆 존에도 고스트(복사본)를 통해 간다.</p>
   <svg viewBox="0 0 960 270" role="img" aria-label="처치 경험치가 TICK, BASIC, World, DB, 주변 사람으로 가는 구조">
     <rect class="k1" x="10" y="30" width="190" height="100" rx="10"/>
     <text x="105" y="56" font-size="13.5" text-anchor="middle" font-weight="700">TICK · 처치</text>
@@ -153,38 +176,100 @@
     <text x="260" y="218" font-size="11.5" text-anchor="middle">주변에 보이는 레벨은 TICK 이 읽으므로 전투 칸에 사본을 둔다</text>
     <text x="260" y="238" font-size="11" text-anchor="middle" class="m">최대 HP와 같이 한 줄 잠금으로 바꿈 (ApplyLevel)</text>
   </svg>
+  <ul>
+    <li>몬스터가 죽으면 Zone의 틱 스레드 큐(TICK)가 처치자의 요청 처리 스레드 큐(BASIC)에 경험치를 넘긴다.</li>
+    <li>BASIC이 레벨을 바꾸고, 바뀐 값은 World를 거쳐 DB에 저장된다.</li>
+    <li>레벨 업 알림은 주변 사람에게 가고, 경계 근처라면 옆 존에도 고스트(복사본)를 통해 간다.</li>
+  </ul>
 </section>
 
 <!-- ③ 흐름 -->
 <section id="flow">
   <h2>③ 흐름: 처치 한 번</h2>
-  <div class="flow">
-    <div class="f3"><b>① TICK</b>몬스터가 죽으면 그 몬스터의 경험치(<code>monsters.csv</code> <code>exp</code>)를 처치자 BASIC으로 넘긴다</div>
-    <div class="f2"><b>② BASIC 확인</b>지금 그 번호의 캐릭터가 처치한 그 객체인지 본다. 나갔다 다시 들어왔으면 주지 않는다</div>
-    <div class="f3"><b>③ BASIC 반영</b>경험치를 더하고, 차면 레벨을 올린다. 한 번에 여러 레벨도 오른다</div>
-    <div class="f4"><b>④ 커밋 뒤</b>World·DB에 저장하고, 레벨이 올랐으면 주변에 알린다. 그다음 룻을 따로 넣는다</div>
-  </div>
-  <p class="note">경험치와 룻은 작업 단위를 따로 쓰고, 경험치가 먼저다. 그래서 룻을 넣다가 예외가 나도 경험치는 되돌아가지 않는다. 룻 설정(<code>loot.kill_grant</code>)이 off여도 경험치는 준다.</p>
+  <svg viewBox="0 0 960 110" role="img" aria-label="처치 한 번에 경험치가 반영되는 네 단계">
+    <rect class="k1" x="10" y="20" width="215" height="74" rx="8"/>
+    <text x="22" y="42" font-size="12" class="m">1. TICK</text>
+    <text x="22" y="62" font-size="12.5">몬스터의 exp 를</text>
+    <text x="22" y="81" font-size="12.5">처치자 BASIC 으로 넘김</text>
+    <path class="ln" d="M225,57 L243,57"/>
+    <rect class="k4" x="245" y="20" width="215" height="74" rx="8"/>
+    <text x="257" y="42" font-size="12" class="m">2. BASIC 확인</text>
+    <text x="257" y="62" font-size="12.5">처치한 그 객체인가</text>
+    <text x="257" y="81" font-size="12.5">다시 들어왔으면 안 줌</text>
+    <path class="ln" d="M460,57 L478,57"/>
+    <rect class="k1" x="480" y="20" width="215" height="74" rx="8"/>
+    <text x="492" y="42" font-size="12" class="m">3. BASIC 반영</text>
+    <text x="492" y="62" font-size="12.5">경험치 더하기, 차면</text>
+    <text x="492" y="81" font-size="12.5">레벨 업(여러 번도)</text>
+    <path class="ln" d="M695,57 L713,57"/>
+    <rect class="good" x="715" y="20" width="235" height="74" rx="8"/>
+    <text x="727" y="42" font-size="12" class="m">4. 커밋 뒤</text>
+    <text x="727" y="62" font-size="12.5">World·DB 저장, 주변에 알림</text>
+    <text x="727" y="81" font-size="12.5">그다음 룻을 따로 넣음</text>
+  </svg>
+  <ol>
+    <li>TICK이 몬스터의 경험치(<code>monsters.csv</code> <code>exp</code>)를 처치자의 BASIC으로 넘긴다.</li>
+    <li>BASIC은 지금 그 번호의 캐릭터가 처치한 그 객체인지 본다. 나갔다 다시 들어왔으면 주지 않는다.</li>
+    <li>BASIC이 경험치를 더하고, 다음 레벨까지 필요한 양을 채우면 레벨을 올린다.</li>
+    <li>작업 단위가 커밋되면 World·DB에 저장하고, 레벨이 올랐으면 주변에 알린다. 룻은 그 뒤에 작업 단위를 따로 열어 넣는다.</li>
+  </ol>
+  <ul>
+    <li>경험치가 룻보다 먼저이고 작업 단위가 따로라서, 룻을 넣다가 예외가 나도 경험치는 되돌아가지 않는다.</li>
+    <li>룻 설정(<code>loot.kill_grant</code>)이 off여도 경험치는 준다.</li>
+  </ul>
 
   <h3>경험치를 주지 않는 경우</h3>
-  <table>
-    <tr><th>경우</th><th>이유</th></tr>
-    <tr><td>옆 존에서 고스트를 때려 죽인 처치자</td><td>처치자의 레벨은 다른 Zone 프로세스에 있다. 룻을 바닥에 두는 것과 같은 이유다</td></tr>
-    <tr><td>처치자가 몬스터이거나 이미 존을 떠남, 떠났다가 다시 들어온 새 접속</td><td>처치한 그 캐릭터 객체가 아니다</td></tr>
-    <tr><td>존 이동 중</td><td>존을 옮기는 동안은 변경을 받지 않는다(줍기·즉시 지급과 같은 규칙). 그 경험치는 사라진다</td></tr>
-    <tr><td>이미 최대 레벨</td><td>작업 단위도 열지 않는다. DB 쓰기와 패킷이 없다</td></tr>
-  </table>
-  <p class="note">처치자가 쓰러져 있어도 경험치는 준다. 룻은 바닥에 남아 일어나서 주울 수 있지만, 경험치는 남겨 둘 곳이 없기 때문이다.</p>
+  <svg viewBox="0 0 960 100" role="img" aria-label="경험치를 주지 않는 네 경우와 주는 한 경우">
+    <rect class="bad" x="10" y="14" width="180" height="70" rx="8"/>
+    <text x="22" y="40" font-size="12.5">옆 존 고스트를</text>
+    <text x="22" y="60" font-size="12.5">때려 죽인 처치자</text>
+    <rect class="bad" x="198" y="14" width="180" height="70" rx="8"/>
+    <text x="210" y="40" font-size="12.5">처치자가 몬스터, 떠남,</text>
+    <text x="210" y="60" font-size="12.5">다시 들어온 새 접속</text>
+    <rect class="bad" x="386" y="14" width="180" height="70" rx="8"/>
+    <text x="398" y="40" font-size="12.5">존 이동 중</text>
+    <text x="398" y="60" font-size="12.5" class="m">그 경험치는 사라짐</text>
+    <rect class="bad" x="574" y="14" width="180" height="70" rx="8"/>
+    <text x="586" y="40" font-size="12.5">이미 최대 레벨</text>
+    <text x="586" y="60" font-size="12.5" class="m">작업 단위도 안 엶</text>
+    <rect class="good" x="770" y="14" width="180" height="70" rx="8"/>
+    <text x="782" y="40" font-size="12.5" class="tg">쓰러져 있어도 준다</text>
+    <text x="782" y="60" font-size="12.5" class="m">남겨 둘 곳이 없다</text>
+  </svg>
+  <ul>
+    <li>옆 존에서 고스트를 때려 죽인 처치자의 레벨은 다른 Zone 프로세스에 있다. 룻을 바닥에 두는 것과 같은 이유다.</li>
+    <li>존을 옮기는 동안은 변경을 받지 않는다(줍기·즉시 지급과 같은 규칙).</li>
+    <li>최대 레벨이면 작업 단위를 열지 않아 DB 쓰기와 패킷이 없다.</li>
+    <li>룻은 바닥에 남아 일어나서 주울 수 있지만, 경험치는 남겨 둘 곳이 없어서 쓰러진 처치자에게도 준다.</li>
+  </ul>
 
   <h3>레벨 업 규칙</h3>
-  <table>
-    <tr><th>무엇</th><th>규칙</th></tr>
-    <tr><td>저장하는 경험치</td><td>지금 레벨 안에서 모은 양이다. 다음 레벨까지 필요한 양을 채우면 레벨이 오르고, 넘친 만큼만 남는다. 화면의 "50 / 350"이 그대로 저장값이다</td></tr>
-    <tr><td>최대 레벨(10)</td><td>닿는 순간 경험치를 0으로 두고 더 모으지 않는다. 넘친 양은 버린다</td></tr>
-    <tr><td>살아 있을 때 레벨 업</td><td>새 최대 HP로 가득 찬다(보상)</td></tr>
-    <tr><td>쓰러져 있을 때 레벨 업</td><td>HP는 0 그대로이고 최대 HP만 는다. 부활하면 새 최대 HP로 찬다</td></tr>
-    <tr><td>작업 단위가 예외로 되돌아갈 때</td><td>레벨·경험치를 이전 값으로 돌리고, 최대 HP를 줄이면서 넘친 HP만 깎는다</td></tr>
-  </table>
+  <svg viewBox="0 0 960 190" role="img" aria-label="넘친 경험치가 남는 모양과 레벨 업 때 HP">
+    <text x="20" y="22" font-size="13" font-weight="700">경험치: 넘친 만큼만 다음 레벨로 남는다(기사 예)</text>
+    <text x="20" y="54" font-size="12.5">Lv 2</text>
+    <rect class="b" x="70" y="40" width="300" height="20"/>
+    <rect class="k1" x="70" y="40" width="225" height="20"/>
+    <text x="80" y="55" font-size="12">150 / 200</text>
+    <text x="380" y="55" font-size="12.5" class="tg">+100 받음</text>
+    <path class="ln" d="M470,50 L528,50"/>
+    <text x="540" y="54" font-size="12.5">Lv 3</text>
+    <rect class="b" x="590" y="40" width="300" height="20"/>
+    <rect class="good" x="590" y="40" width="43" height="20"/>
+    <text x="640" y="55" font-size="12">50 / 350 (화면 값 = 저장 값)</text>
+
+    <text x="20" y="102" font-size="13" font-weight="700">HP: 레벨 1 → 2에서 최대 HP 150 → 165</text>
+    <rect class="good" x="20" y="116" width="440" height="56" rx="8"/>
+    <text x="32" y="140" font-size="12.5">살아 있음: 30 / 150 → 165 / 165</text>
+    <text x="32" y="160" font-size="12" class="m">새 최대 HP로 가득 찬다(보상)</text>
+    <rect class="k4" x="480" y="116" width="460" height="56" rx="8"/>
+    <text x="492" y="140" font-size="12.5">쓰러져 있음: 0 / 150 → 0 / 165</text>
+    <text x="492" y="160" font-size="12" class="m">최대 HP만 늘고, 부활하면 새 최대 HP로 찬다</text>
+  </svg>
+  <ul>
+    <li>저장하는 경험치는 지금 레벨 안에서 모은 양이다. 화면의 "50 / 350"이 그대로 저장값이다.</li>
+    <li>최대 레벨(10)에 닿으면 경험치를 0으로 두고 더 모으지 않는다. 넘친 양은 버린다.</li>
+    <li>작업 단위가 예외로 되돌아가면 레벨·경험치를 이전 값으로 돌리고, 최대 HP를 줄이면서 넘친 HP만 깎는다.</li>
+  </ul>
 </section>
 
 <!-- ④ 핵심 구현 코드 -->
@@ -213,7 +298,11 @@ while (true)
 }
 
 SetTracked(Common::LevelInfo{.level = level, .exp = static_cast&lt;int32_t&gt;(exp)}, unitOfWork);</pre>
-  <p class="note"><code>ZoneServer/Src/Player/LevelModel.cpp</code> 29행 <code>AddExp</code>. 왜: 레벨이 여러 번 올라도 기록(태스크)은 최종 값 하나만 남긴다. <code>SetTracked</code>가 새 값과 이전 값을 작업 단위에 같이 적어서, 예외가 나면 이전 값으로 되돌리고 World는 이전 값이 캐시와 같은지 확인한다.</p>
+  <ul>
+    <li>위치: <code>ZoneServer/Src/Player/LevelModel.cpp</code>의 <code>AddExp</code>.</li>
+    <li>레벨이 여러 번 올라도 기록(태스크)은 최종 값 하나만 남긴다.</li>
+    <li><code>SetTracked</code>가 새 값과 이전 값을 작업 단위에 같이 적는다. 예외가 나면 이전 값으로 되돌리고, World는 이전 값이 캐시와 같은지 확인한다.</li>
+  </ul>
 
   <h3>2. 레벨 업 반영과 알림은 순서가 정해져 있다</h3>
 <pre>auto&amp; level = player.Get&lt;LevelModel&gt;();
@@ -236,7 +325,12 @@ if (exp &lt;= 0 || level.IsMaxLevel())
         leveledUp = ApplyLevelStats(player, true);   // 같은 작업 단위 안: 되돌리면 Rollback 이 이것도 되돌린다
     }
 }   // 통지는 커밋 뒤</pre>
-  <p class="note"><code>ZoneServer/Src/Player/PlayerLevel.cpp</code> 32행 <code>GrantKillExp</code>. 왜: 최대 HP를 바꾸는 일은 작업 단위 안에서 해야, 되돌릴 때 같이 되돌아간다. 레벨 업 알림은 작업 단위가 끝난(커밋된) 뒤에 보낸다. 되돌아간 레벨 업을 주변에 알리는 일이 없게 하기 위해서다.</p>
+  <ul>
+    <li>위치: <code>ZoneServer/Src/Player/PlayerLevel.cpp</code>의 <code>GrantKillExp</code>.</li>
+    <li>최대 HP를 바꾸는 일은 작업 단위 안에서 해야, 되돌릴 때 같이 되돌아간다.</li>
+    <li>레벨 업 알림은 작업 단위가 성공으로 끝난 뒤에만 보낸다. 되돌아간 레벨 업을 주변에 알리는 일이 없게 하기 위해서다.</li>
+    <li>지금 코드는 알림을 작업 단위의 끝 콜백(<code>OnFinished</code>)에 걸어, 나에게 가는 결과(<code>Z2CTaskResult</code>) 뒤에 보낸다.</li>
+  </ul>
 </section>
 
 <!-- ⑤ 설정·데이터 -->
@@ -254,214 +348,228 @@ level,exp_to_next,hp_pct,attack_pct
 8,2000,170,135
 9,2600,180,140
 10,0,200,150</pre>
+  <svg viewBox="0 0 960 250" role="img" aria-label="레벨마다 다음 레벨까지 필요한 경험치 막대">
+    <text x="20" y="20" font-size="13" font-weight="700">다음 레벨까지 필요한 경험치(exp_to_next)</text>
+    <text x="20" y="46" font-size="12">Lv 1</text><rect class="k1" x="80" y="34" width="27" height="15"/><text x="113" y="46" font-size="11.5">100</text>
+    <text x="20" y="68" font-size="12">Lv 2</text><rect class="k1" x="80" y="56" width="54" height="15"/><text x="140" y="68" font-size="11.5">200</text>
+    <text x="20" y="90" font-size="12">Lv 3</text><rect class="k1" x="80" y="78" width="94" height="15"/><text x="180" y="90" font-size="11.5">350</text>
+    <text x="20" y="112" font-size="12">Lv 4</text><rect class="k1" x="80" y="100" width="148" height="15"/><text x="234" y="112" font-size="11.5">550</text>
+    <text x="20" y="134" font-size="12">Lv 5</text><rect class="k1" x="80" y="122" width="215" height="15"/><text x="301" y="134" font-size="11.5">800</text>
+    <text x="20" y="156" font-size="12">Lv 6</text><rect class="k1" x="80" y="144" width="296" height="15"/><text x="382" y="156" font-size="11.5">1,100</text>
+    <text x="20" y="178" font-size="12">Lv 7</text><rect class="k1" x="80" y="166" width="404" height="15"/><text x="490" y="178" font-size="11.5">1,500</text>
+    <text x="20" y="200" font-size="12">Lv 8</text><rect class="k1" x="80" y="188" width="538" height="15"/><text x="624" y="200" font-size="11.5">2,000</text>
+    <text x="20" y="222" font-size="12">Lv 9</text><rect class="k1" x="80" y="210" width="700" height="15"/><text x="786" y="222" font-size="11.5">2,600</text>
+    <text x="20" y="244" font-size="12">Lv 10</text><text x="80" y="244" font-size="11.5" class="tg">0 = 최대 레벨(마지막 줄만)</text>
+  </svg>
   <table>
     <tr><th>열</th><th>뜻</th></tr>
     <tr><td><code>exp_to_next</code></td><td>이 레벨에서 다음 레벨까지 모아야 하는 경험치. 마지막 줄만 0이고, 그 줄이 최대 레벨이다</td></tr>
-    <tr><td><code>hp_pct</code></td><td>직업 최대 HP(<code>classes.csv</code> <code>hp</code>)에 곱하는 백분율. 기사 150은 레벨 10에서 300, 마법사 90은 180이 된다. 두 직업이 같은 백분율을 써서 직업 차이가 같은 비율로 남는다</td></tr>
-    <tr><td><code>attack_pct</code></td><td>플레이어 기술 피해(<code>skills.csv</code> <code>damage</code>)에 곱하는 백분율. 몬스터 피해와 반사 처치에는 곱하지 않는다. 시전·투사체는 시작할 때 곱한 값으로 맞는다</td></tr>
+    <tr><td><code>hp_pct</code></td><td>직업 최대 HP(<code>classes.csv</code> <code>hp</code>)에 곱하는 백분율. 기사 150은 레벨 10에서 300, 마법사 90은 180이 된다</td></tr>
+    <tr><td><code>attack_pct</code></td><td>플레이어 기술 피해(<code>skills.csv</code> <code>damage</code>)에 곱하는 백분율. 몬스터 피해와 반사 처치에는 곱하지 않는다</td></tr>
   </table>
-  <p class="note">레벨 1은 반드시 100/100이어야 한다(직업 수치 그대로 시작). 서버 <code>Data/LevelTable</code>과 클라이언트·봇 <code>Net/LevelTable.cs</code>가 같은 규칙으로 검사하고, 틀리면 파일:줄과 함께 뜨지 않는다. 몬스터 경험치는 <code>monsters.csv</code> <code>exp</code> 열이다: 고블린 10, 코볼트 12, 암살자·마법사 14, 구울 18, 해골·사냥꾼 24, 브루트 30, 트롤(보스) 200, 허수아비 0.</p>
+  <ul>
+    <li>두 직업이 같은 백분율을 써서, 기사와 마법사의 차이가 레벨이 올라도 같은 비율로 남는다.</li>
+    <li>레벨 1은 반드시 100/100이어야 한다(직업 수치 그대로 시작). 틀리면 서버 <code>Data/LevelTable</code>과 클라이언트·봇 <code>Net/LevelTable.cs</code>가 파일:줄을 알리고 뜨지 않는다.</li>
+    <li>시전·투사체는 시작할 때 곱한 피해를 들고 가므로, 시전 중에 레벨이 올라도 시작 때 값으로 맞는다.</li>
+    <li>몬스터 경험치(<code>monsters.csv</code> <code>exp</code>)는 고블린 10, 코볼트 12, 암살자·마법사 14, 구울 18, 해골·사냥꾼 24, 브루트 30, 트롤(보스) 200, 허수아비 0이다.</li>
+  </ul>
+  <p class="note">지금 <code>levels.csv</code>에는 최대 MP 백분율(<code>mp_pct</code>) 열이 더 있다(<a href="npc-shop.html">상점과 물약</a>).</p>
 </section>
 
 <!-- ⑥ 접어 두기 -->
 <section id="more">
   <h2>⑥ 접어 두기</h2>
-  <p class="note">아래는 만들 때(2026-12-06) 남긴 기록이다. DB·패킷 바이트, 클라이언트 표시, 버린 선택지, 테스트가 들어 있다.</p>
 
   <details>
     <summary>30초 요약</summary>
-    <div class="old">
-<div class="answer">레벨 수치는 <code>Shared/Data/levels.csv</code> 한 곳에 있습니다. 레벨마다 다음 레벨까지 필요한 경험치와, 직업 수치에 곱하는 HP·공격 백분율을 적습니다. 몬스터마다 주는 경험치는 <code>monsters.csv</code>의 <code>exp</code> 열입니다. 몬스터가 죽으면 TICK이 처치 즉시 지급과 <b>같은 메시지</b>(<code>EZoneMsg::KillLoot</code>)에 경험치를 실어 처치자의 BASIC 레인에 넘깁니다. BASIC은 처치한 그 객체인지 확인한 뒤 <code>PlayerLevel::GrantKillExp</code>로 작업 단위 하나(요청 번호 0)를 열어 <code>LevelModel::AddExp</code>를 부릅니다. 레벨이 오르면 같은 작업 단위 안에서 전투 칸의 최대 HP와 보이는 레벨을 바꿉니다. 커밋되면 World가 캐시를 확인하고 <code>usp_players_level_update</code>로 <code>players.level</code>·<code>exp</code>를 씁니다. 클라이언트는 <code>Z2CTaskResult</code>의 <code>LevelUpdate</code> 태스크로 숫자를 받고, 둘레(나 포함)는 <code>Z2CLevelUpNotify</code>로 레벨 업을 봅니다. 다른 사람 머리 위에는 출현 통지에 붙인 레벨로 <b>"이름 [직업] Lv N"</b>을 적습니다.</div>
-    </div>
+    <ul>
+      <li>레벨 수치는 <code>Shared/Data/levels.csv</code> 한 곳에 있다. 레벨마다 다음 레벨까지 필요한 경험치와, 직업 수치에 곱하는 HP·공격 백분율을 적는다.</li>
+      <li>몬스터가 죽으면 TICK이 처치 즉시 지급과 같은 메시지(<code>EZoneMsg::KillLoot</code>)에 경험치를 실어 처치자의 BASIC에 넘긴다.</li>
+      <li>BASIC은 처치한 그 객체인지 확인한 뒤 <code>PlayerLevel::GrantKillExp</code>로 작업 단위 하나(요청 번호 0)를 열어 <code>LevelModel::AddExp</code>를 부른다.</li>
+      <li>레벨이 오르면 같은 작업 단위 안에서 전투 칸의 최대 HP와 보이는 레벨을 바꾼다.</li>
+      <li>커밋되면 World가 캐시를 확인하고 <code>usp_players_level_update</code>로 <code>players.level</code>·<code>exp</code>를 쓴다.</li>
+      <li>클라이언트는 <code>Z2CTaskResult</code>의 <code>LevelUpdate</code> 태스크로 숫자를 받고, 둘레(나 포함)는 <code>Z2CLevelUpNotify</code>로 레벨 업을 본다.</li>
+      <li>다른 사람 머리 위에는 출현 알림에 붙인 레벨로 "이름 [직업] Lv N"을 적는다.</li>
+    </ul>
   </details>
 
   <details>
-    <summary>레벨 표</summary>
-    <div class="old">
-<pre>level,exp_to_next,hp_pct,attack_pct
-1,100,100,100
-2,200,110,105
-3,350,120,110
-...
-9,2600,180,140
-10,0,200,150      # exp_to_next 0 = 최대 레벨(마지막 줄만)</pre>
-<ul>
-<li>백분율은 <b>직업 공통</b>입니다. 기사 HP 150, 마법사 90이 레벨 10에서 300, 180이 되어 직업 사이의 차이가 같은 비율로 남습니다. 최대 HP = 직업 HP x hp_pct / 100(버림, 1 이상), 기술 피해 = skills.csv damage x attack_pct / 100(버림).</li>
-<li>공격 백분율은 <b>플레이어 기술에만</b> 곱합니다(<code>CombatComponent::HandleAttack</code>, BASIC). 몬스터 피해와 반사 처치(남은 HP 전부)에는 곱하지 않습니다. 시전·투사체는 시작 때 곱한 수치를 들고 가므로 시전 중에 레벨이 올라도 시작 때 값으로 맞습니다.</li>
-<li>검사는 서버 <code>Data/LevelTable</code>과 클라이언트·봇 <code>Net/LevelTable.cs</code>가 같습니다: 1부터 빈 칸 없이, 레벨 1은 100/100(직업 수치 그대로 시작), exp_to_next는 마지막 줄만 0. 틀리면 파일:줄과 함께 기동을 멈춥니다. 다른 표를 보지 않으므로 PostLoad는 없습니다.</li>
-<li>몬스터 경험치(<code>monsters.csv</code> <code>exp</code>): 고블린 10, 코볼트 12, 암살자·마법사 14, 구울 18, 해골·사냥꾼 24, 브루트 30, 트롤(보스) 200, 허수아비 0. 열이 없는 옛 표는 0으로 읽습니다.</li>
-</ul>
-    </div>
+    <summary>레벨 표 계산과 검사</summary>
+    <ul>
+      <li>최대 HP는 직업 HP × hp_pct / 100이다(버림, 1 이상).</li>
+      <li>기술 피해는 skills.csv damage × attack_pct / 100이다(버림).</li>
+      <li>공격 백분율은 플레이어 기술에만 곱한다(<code>CombatComponent::HandleAttack</code>, BASIC). 반사 처치는 남은 HP 전부를 깎으므로 곱하지 않는다.</li>
+      <li>서버와 클라이언트·봇의 검사는 같다. 레벨은 1부터 빈 칸 없이, 레벨 1은 100/100, exp_to_next는 마지막 줄만 0이다.</li>
+      <li>다른 표를 보지 않으므로 표 사이 검사(PostLoad)는 없다. <code>monsters.csv</code>에 exp 열이 없는 옛 표는 0으로 읽는다.</li>
+    </ul>
   </details>
 
   <details>
-    <summary>처치 경험치 흐름</summary>
-    <div class="old">
-<div class="vflow">
-  <div class="box"><b>Zone TICK · CombatResolver::OnKilled</b>반사 처치든 일반 처치든 같은 자리. <code>Zone::OfferKillLoot(처치자, 길, 반사인가, 룻 id들, spec.exp)</code></div>
-  <div class="arrow">설정은 룻에만 적용(<code>loot.kill_grant</code>), 경험치는 늘 · 처치자가 이 존 플레이어(Local)일 때만</div>
-  <div class="box"><b>TickProcessor</b>틱 끝에 <code>EZoneMsg::KillLoot{playerId, 처치자 객체, loots, exp}</code>를 처치자 BASIC 레인으로</div>
-  <div class="arrow">BASIC · ZoneProcessor::OnKillLoot -- 지금 그 id의 객체가 처치한 그 객체인가(나갔다 다시 들어왔으면 아무것도 안 줌)</div>
-  <div class="box ok"><b>PlayerLevel::GrantKillExp</b>exp 0 이하·최대 레벨이면 작업 단위를 열지 않는다 → <code>ZoneUnitOfWork(요청 번호 0)</code> → 존 이동 중(얼림)이면 그만 → <code>LevelModel::AddExp</code>(LevelUpdateTask 하나) → 레벨이 올랐으면 <code>PlayerLevel::ApplyLevelStats(true)</code>(전투 칸 한 줄 잠금)</div>
-  <div class="arrow">작업 단위 커밋(소멸자) → 그 뒤에만</div>
-  <div class="box ok"><b>둘레 알림</b><code>Zone::NotifyVisible(Z2CLevelUpNotify{unitId, level, hp, maxHp})</code> -- 띠 안이면 고스트 이벤트로 옆 존에도 간다(받는 존 <code>Zone::UpdateAoi</code>가 그 고스트 둘레 Near + Far로 넘긴다). 넘기는 통지 목록은 보내는 쪽·받는 쪽이 같이 쓰는 <code>Common::GhostNotifies</code> 한 곳이고, 목록에 없는 통지를 <code>NotifyNear/NotifyVisible/NotifyAttack</code>로 보내면 빌드가 막는다(셋 다 지나는 <code>Zone::QueueGhostEvent</code>의 <code>static_assert</code>). 로그 <code>레벨 업</code>(From·To·Exp·MaxHp)</div>
-  <div class="arrow">그다음</div>
-  <div class="box"><b>PlayerLoot::GrantKillLoot</b>룻마다 작업 단위 하나(전 단계 그대로). 경험치가 먼저이고 따로라 룻 예외가 경험치를 되돌리지 않는다</div>
-</div>
-<p class="note">레인·잠금 규칙: <code>LevelModel</code>은 지갑처럼 BASIC 전용이라 잠금이 없습니다(<code>kLocked</code>를 적지 않은 Player 모델). 둘레에 보이는 레벨은 TICK이 출현 통지를 만들 때 읽으므로 전투 칸(<code>CombatComponent</code>)에 사본을 두고, 최대 HP와 같이 <code>ApplyLevel</code> 한 줄 잠금으로 바꿉니다. 출현 통지는 <code>GetAppearView()</code>로 HP·최대 HP·레벨을 한 잠금에 읽습니다. <code>check-locks</code> 0건.</p>
-
-<h3>경험치를 주지 않는 경우</h3>
-<table>
-<tr><th>경우</th><th>결과</th><th>어디서 거르나</th></tr>
-<tr><td>경계 너머 처치자(옆 존이 판정한 Incoming 타격으로 죽음)</td><td>없음</td><td><code>OfferKillLoot</code>(길이 Local이 아님). 룻과 같은 이유 -- 처치자의 레벨은 다른 존에 있다(같은 프로세스 안 옆 존이어도 같다)</td></tr>
-<tr><td>처치자가 몬스터이거나 이미 존을 떠남</td><td>없음</td><td><code>OfferKillLoot</code>(<code>FindPlayer</code>)</td></tr>
-<tr><td>떠났다가 같은 id로 다시 들어옴(새 접속)</td><td>없음</td><td><code>OnKillLoot</code>(처치자 객체 비교)</td></tr>
-<tr><td>존 이동 중(얼림)</td><td>없음(사라짐)</td><td><code>GrantKillExp</code>(<code>IsFrozen</code>) -- 줍기·즉시 지급과 같은 규칙</td></tr>
-<tr><td>최대 레벨</td><td>없음(작업 단위도 안 엶)</td><td><code>GrantKillExp</code></td></tr>
-<tr><td>처치자가 쓰러져 있음</td><td><b>준다</b></td><td>룻은 바닥에 남아 일어나서 주울 수 있지만 경험치는 남길 곳이 없다</td></tr>
-</table>
-    </div>
+    <summary>처치 경험치가 지나는 함수</summary>
+    <svg viewBox="0 0 960 300" role="img" aria-label="처치 경험치가 지나는 함수 순서">
+      <rect class="k1" x="20" y="10" width="920" height="40" rx="6"/>
+      <text x="32" y="35" font-size="12.5">1. TICK <tspan font-weight="700">CombatResolver::OnKilled</tspan> → <tspan font-weight="700">Zone::OfferKillLoot</tspan>(처치자, 길, 반사인가, 룻 id들, spec.exp)</text>
+      <rect class="k1" x="20" y="58" width="920" height="40" rx="6"/>
+      <text x="32" y="83" font-size="12.5">2. <tspan font-weight="700">TickProcessor</tspan>: 틱 끝에 EZoneMsg::KillLoot{playerId, 처치자 객체, loots, exp} 를 처치자 BASIC 으로</text>
+      <rect class="k4" x="20" y="106" width="920" height="40" rx="6"/>
+      <text x="32" y="131" font-size="12.5">3. BASIC <tspan font-weight="700">ZoneProcessor::OnKillLoot</tspan>: 지금 그 id 의 객체가 처치한 그 객체인가</text>
+      <rect class="good" x="20" y="154" width="920" height="40" rx="6"/>
+      <text x="32" y="179" font-size="12.5">4. <tspan font-weight="700">PlayerLevel::GrantKillExp</tspan>: 작업 단위(요청 번호 0) → AddExp(LevelUpdate 태스크 하나) → 올랐으면 ApplyLevelStats(true)</text>
+      <rect class="good" x="20" y="202" width="920" height="40" rx="6"/>
+      <text x="32" y="227" font-size="12.5">5. 커밋 뒤: <tspan font-weight="700">Zone::NotifyVisible</tspan>(Z2CLevelUpNotify{unitId, level, hp, maxHp}), 로그 "레벨 업"</text>
+      <rect class="b" x="20" y="250" width="920" height="40" rx="6"/>
+      <text x="32" y="275" font-size="12.5">6. 그다음 <tspan font-weight="700">PlayerLoot::GrantKillLoot</tspan>: 룻마다 작업 단위 하나</text>
+    </svg>
+    <ul>
+      <li>설정(<code>loot.kill_grant</code>)은 룻에만 적용하고, 경험치는 처치자가 이 존 플레이어일 때 늘 넘긴다.</li>
+      <li>띠 안 플레이어가 레벨 업하면 고스트 이벤트로 옆 존에도 가고, 받는 존의 <code>Zone::UpdateAoi</code>가 그 고스트 둘레 Near + Far로 넘긴다.</li>
+      <li>넘기는 통지 목록은 보내는 쪽·받는 쪽이 같이 쓰는 <code>Common::GhostNotifies</code> 한 곳이다. 목록에 없는 통지를 보내면 <code>Zone::QueueGhostEvent</code>의 <code>static_assert</code>가 빌드를 막는다.</li>
+      <li><code>LevelModel</code>은 지갑처럼 BASIC 전용이라 잠금이 없다. 둘레에 보이는 레벨은 전투 칸(<code>CombatComponent</code>)에 사본을 두고 최대 HP와 같이 <code>ApplyLevel</code> 한 줄 잠금으로 바꾼다.</li>
+      <li>출현 알림은 <code>GetAppearView()</code>로 HP·최대 HP·레벨을 한 잠금에 읽는다. <code>check-locks</code>는 0건이었다.</li>
+    </ul>
+    <table>
+      <tr><th>경우</th><th>결과</th><th>어디서 거르나</th></tr>
+      <tr><td>경계 너머 처치자(옆 존이 판정한 Incoming 타격으로 죽음)</td><td>없음</td><td><code>OfferKillLoot</code>(길이 Local이 아님). 같은 프로세스 안 옆 존이어도 같다</td></tr>
+      <tr><td>처치자가 몬스터이거나 이미 존을 떠남</td><td>없음</td><td><code>OfferKillLoot</code>(<code>FindPlayer</code>)</td></tr>
+      <tr><td>떠났다가 같은 id로 다시 들어옴(새 접속)</td><td>없음</td><td><code>OnKillLoot</code>(처치자 객체 비교)</td></tr>
+      <tr><td>존 이동 중(얼림)</td><td>없음(사라짐)</td><td><code>GrantKillExp</code>(<code>IsFrozen</code>)</td></tr>
+      <tr><td>최대 레벨</td><td>없음(작업 단위도 안 엶)</td><td><code>GrantKillExp</code></td></tr>
+      <tr><td>처치자가 쓰러져 있음</td><td><b>준다</b></td><td>-</td></tr>
+    </table>
   </details>
 
   <details>
-    <summary>레벨 업 규칙</summary>
-    <div class="old">
-<table>
-<tr><th>무엇</th><th>규칙</th></tr>
-<tr><td>경험치 저장</td><td><b>이 레벨 안에서 모은 양</b>. 필요한 양을 채우면 레벨이 오르고 넘친 만큼만 남는다. 한 번에 여러 레벨도 오른다(태스크는 최종 값 하나)</td></tr>
-<tr><td>최대 레벨</td><td>닿는 순간 exp 0에 멈추고 넘친 양은 버린다. 그 뒤 처치는 아무것도 바꾸지 않는다(DB 쓰기·패킷 없음). 화면은 "Lv 10 (최대)"</td></tr>
-<tr><td>현재 HP(살아 있음)</td><td>레벨 업 = <b>새 최대 HP로 가득</b>(보상)</td></tr>
-<tr><td>현재 HP(쓰러져 있음)</td><td>0 그대로. 최대 HP만 늘고, 부활하면 새 최대 HP로 찬다</td></tr>
-<tr><td>되돌리기(작업 단위 예외)</td><td><code>Player::RollbackUoW</code> → <code>PlayerLevel::Rollback</code>이 레벨·경험치를 이전 값으로, 전투 칸은 <code>ApplyLevel(false)</code> -- 최대 HP를 줄이며 넘친 HP만 깎는다(채운 HP는 남는다)</td></tr>
-<tr><td>표보다 높은 저장 레벨(표를 줄였다)</td><td>값은 그대로 두고(바꾸면 World 캐시와 갈린다) 수치는 마지막 줄, 더 모으지 않는다</td></tr>
-<tr><td>존 이동</td><td>새 존은 입장 패킷의 레벨로 Player를 만들고 HP는 새 최대로 찬다(전 단계의 "존을 옮기면 HP가 다시 찬다" 그대로)</td></tr>
-</table>
-    </div>
+    <summary>레벨 업 규칙 전체</summary>
+    <table>
+      <tr><th>무엇</th><th>규칙</th></tr>
+      <tr><td>경험치 저장</td><td>이 레벨 안에서 모은 양. 한 번에 여러 레벨도 오르고 태스크는 최종 값 하나</td></tr>
+      <tr><td>최대 레벨</td><td>exp 0에 멈추고 넘친 양은 버린다. 그 뒤 처치는 아무것도 바꾸지 않는다(DB 쓰기·패킷 없음). 화면은 "Lv 10 (최대)"</td></tr>
+      <tr><td>현재 HP(살아 있음)</td><td>새 최대 HP로 가득</td></tr>
+      <tr><td>현재 HP(쓰러져 있음)</td><td>0 그대로. 최대 HP만 늘고, 부활하면 새 최대 HP로 찬다</td></tr>
+      <tr><td>되돌리기(작업 단위 예외)</td><td><code>Player::RollbackUoW</code> → <code>PlayerLevel::Rollback</code>이 레벨·경험치를 이전 값으로, 전투 칸은 <code>ApplyLevel(false)</code>로 최대 HP를 줄이며 넘친 HP만 깎는다(채운 HP는 남는다)</td></tr>
+      <tr><td>표보다 높은 저장 레벨(표를 줄였다)</td><td>값은 그대로 두고(바꾸면 World 캐시와 갈린다) 수치는 마지막 줄, 더 모으지 않는다</td></tr>
+      <tr><td>존 이동</td><td>새 존은 입장 패킷의 레벨로 Player를 만들고 HP는 새 최대로 찬다</td></tr>
+    </table>
   </details>
 
   <details>
     <summary>DB와 World</summary>
-    <div class="old">
 <pre>-- Src/Server/Sql/players.sql (class_id 마이그레이션 바로 뒤, 한 문장)
 IF COL_LENGTH('dbo.players', 'level') IS NULL
     ALTER TABLE dbo.players
       ADD level TINYINT NOT NULL CONSTRAINT df_players_level DEFAULT (1) CONSTRAINT ck_players_level CHECK (level >= 1),
           exp   INT     NOT NULL CONSTRAINT df_players_exp   DEFAULT (0) CONSTRAINT ck_players_exp   CHECK (exp >= 0);</pre>
-<ul>
-<li>기존 계정은 모두 레벨 1·경험치 0(<code>Common::kStartLevel</code>)이 됩니다. 두 열은 한 쌍이라 한 문장으로 더합니다 -- 따로 두면 중간에 끊긴 setup이 level만 있는 DB를 남깁니다. DB CHECK는 코드 상한(1~255, 0 이상)만 막고, 실제 최대 레벨은 표가 정합니다.</li>
-<li><code>usp_players_load</code> ④ 집합: <code>class_id, level, exp</code>. World <code>LevelCache::LoadFrom</code>이 1·2번 열을 읽고, 범위 밖이면 적재 실패(로그인 <code>LoginDbFailure</code>).</li>
-<li>새 태스크 분류 <code>ETaskCategory::Level</code>(<code>LevelUpdate = 0x0401</code>, 본문 = 새 값 + 이전 값 10바이트). World <code>LevelCache::Verify</code>가 이전 값이 캐시와 같은지 보고(아니면 스트림째 버림), <code>Apply</code>가 캐시를 덮고 <code>usp_players_level_update(@player_id, @level, @exp)</code>를 그 작업 단위의 트랜잭션에 넣습니다. 절대값을 쓰고, 행이 없으면 오류로 끊습니다.</li>
-<li>로그인 결과 <code>W2CLogin</code>과 존 입장 <code>W2ZEnterZone</code>(신규 입장·존 이동·원래 존 복귀)이 캐시 값을 싣습니다.</li>
-</ul>
-    </div>
+    <ul>
+      <li>기존 계정은 모두 레벨 1·경험치 0(<code>Common::kStartLevel</code>)이 된다.</li>
+      <li>두 열은 한 쌍이라 한 문장으로 더한다. 따로 두면 중간에 끊긴 setup이 level만 있는 DB를 남긴다.</li>
+      <li>DB CHECK는 코드 상한(1~255, 0 이상)만 막고, 실제 최대 레벨은 표가 정한다.</li>
+      <li><code>usp_players_load</code>의 ④ 집합은 <code>class_id, level, exp</code>다. World <code>LevelCache::LoadFrom</code>이 1·2번 열을 읽고, 범위 밖이면 로그인이 <code>LoginDbFailure</code>로 실패한다.</li>
+      <li>새 태스크 분류 <code>ETaskCategory::Level</code>(<code>LevelUpdate = 0x0401</code>, 본문 = 새 값 + 이전 값 10바이트)를 더했다.</li>
+      <li>World <code>LevelCache::Verify</code>가 이전 값이 캐시와 같은지 보고(아니면 스트림째 버림), <code>Apply</code>가 캐시를 덮고 <code>usp_players_level_update(@player_id, @level, @exp)</code>를 그 작업 단위의 트랜잭션에 넣는다. 절대값을 쓰고, 행이 없으면 오류로 끊는다.</li>
+      <li>로그인 결과 <code>W2CLogin</code>과 존 입장 <code>W2ZEnterZone</code>(신규 입장·존 이동·원래 존 복귀)이 캐시 값을 싣는다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>패킷</summary>
-    <div class="old">
-<table>
-<tr><th>패킷</th><th>바뀐 것</th><th>바이트</th></tr>
-<tr><td><code>W2CLogin</code></td><td>직업 뒤에 <code>LevelInfo level</code></td><td>+5(레벨 1 + 경험치 4)</td></tr>
-<tr><td><code>W2ZEnterZone</code></td><td>직업 뒤에 <code>LevelInfo level</code></td><td>+5</td></tr>
-<tr><td><code>Z2CPlayerSnapshot</code></td><td>맨 앞에 <code>LevelInfo level</code></td><td>+5</td></tr>
-<tr><td><code>UnitAppearInfo</code>(출현 통지·고스트 동기)</td><td>맨 끝에 <code>uint8_t level</code>(플레이어만, 몬스터·룻 0)</td><td>유닛마다 26 → 27</td></tr>
-<tr><td><code>Z2CLevelUpNotify</code>(새, 1015)</td><td>unitId, level, hp, maxHp(오른 뒤 값)</td><td>17</td></tr>
-<tr><td><code>Z2CTaskResult</code></td><td>새 태스크 <code>LevelUpdate</code>(0x0401)</td><td>패킷 데이터 10</td></tr>
-</table>
-<p class="note">서버 <code>PacketFormatTest</code>와 클라이언트 <code>ClientTests/LevelTests.cs</code>가 같은 바이트를 봅니다.</p>
-    </div>
+    <table>
+      <tr><th>패킷</th><th>바뀐 것</th><th>바이트</th></tr>
+      <tr><td><code>W2CLogin</code></td><td>직업 뒤에 <code>LevelInfo level</code></td><td>+5(레벨 1 + 경험치 4)</td></tr>
+      <tr><td><code>W2ZEnterZone</code></td><td>직업 뒤에 <code>LevelInfo level</code></td><td>+5</td></tr>
+      <tr><td><code>Z2CPlayerSnapshot</code></td><td>맨 앞에 <code>LevelInfo level</code></td><td>+5</td></tr>
+      <tr><td><code>UnitAppearInfo</code>(출현 알림·고스트 동기)</td><td>맨 끝에 <code>uint8_t level</code>(플레이어만, 몬스터·룻 0)</td><td>유닛마다 26 → 27</td></tr>
+      <tr><td><code>Z2CLevelUpNotify</code>(새, 1015)</td><td>unitId, level, hp, maxHp(오른 뒤 값)</td><td>17</td></tr>
+      <tr><td><code>Z2CTaskResult</code></td><td>새 태스크 <code>LevelUpdate</code>(0x0401)</td><td>패킷 데이터 10</td></tr>
+    </table>
+    <ul>
+      <li>서버 <code>PacketFormatTest</code>와 클라이언트 테스트가 같은 바이트를 봤다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>클라이언트·봇</summary>
-    <div class="old">
-<ul>
-<li>왼쪽 위 상태 창의 골드 줄 아래에 <b>"Lv 3  50 / 350" 한 줄과 얇은 경험치 막대</b>를 더했습니다(기존 줄·배치는 그대로). 최대 레벨이면 "Lv 10 (최대)", 막대는 가득.</li>
-<li>내 머리 위 이름표 "이름 [기사] Lv 6  HP 225", 다른 플레이어 "#5376 [기사] Lv 7  HP 240/240"(몬스터는 레벨 없음).</li>
-<li>처치 경험치는 머리 위에 "+24 EXP"로 잠깐 뜨고, 레벨 업이면 가운데 위 알림 "레벨 업! Lv 6 · 최대 HP 225"와 채팅 줄, 상태 창 레벨 줄이 반짝입니다. 남이 오르면 채팅 줄 하나(자동 순회 중엔 생략).</li>
-<li>요약 줄(<code>[client] 요약</code>)에 <code>maxHp level exp expGained levelUps</code>.</li>
-<li>StressBot: 로그인 결과의 레벨로 시작해 <code>LevelUpdate</code> 태스크로 덮고, 끝에 "레벨 -- 레벨 합, 경험치 합, 레벨:명, 경험치 태스크, 레벨 업"을 찍습니다. <code>check-db.ps1</code>이 같은 접두사의 <code>SUM(level)</code>·<code>SUM(exp)</code>·레벨별 인원을 셉니다.</li>
-</ul>
-    </div>
+    <ul>
+      <li>왼쪽 위 상태 창의 골드 줄 아래에 "Lv 3  50 / 350" 한 줄과 얇은 경험치 막대를 더했다. 최대 레벨이면 "Lv 10 (최대)"이고 막대는 가득이다.</li>
+      <li>내 머리 위 이름표는 "이름 [기사] Lv 6  HP 225", 다른 플레이어는 "#5376 [기사] Lv 7  HP 240/240"이다(몬스터는 레벨 없음).</li>
+      <li>처치 경험치는 머리 위에 "+24 EXP"로 잠깐 뜬다. 레벨 업이면 가운데 위 알림 "레벨 업! Lv 6 · 최대 HP 225"와 채팅 줄이 나오고 상태 창 레벨 줄이 반짝인다.</li>
+      <li>남이 오르면 채팅 줄 하나가 나온다(자동 순회 중엔 생략). 요약 줄(<code>[client] 요약</code>)에 <code>maxHp level exp expGained levelUps</code>를 찍는다.</li>
+      <li>StressBot은 로그인 결과의 레벨로 시작해 <code>LevelUpdate</code> 태스크로 덮고, 끝에 레벨 합·경험치 합·레벨별 인원을 찍는다. <code>check-db.ps1</code>이 같은 접두사의 <code>SUM(level)</code>·<code>SUM(exp)</code>·레벨별 인원을 센다.</li>
+    </ul>
   </details>
 
   <details>
-    <summary>결정</summary>
-    <div class="old">
-
-<div class="decision">
-<h3>레벨 수치를 어떻게 적나</h3>
-<p><b>고른 것:</b> 레벨마다 한 줄, 직업 공통 백분율(hp_pct·attack_pct). 직업 수치(classes.csv)는 레벨 1의 값이고 표는 곱하기만 한다.</p>
-<p><b>버린 것:</b> 직업마다 다른 열(knight_hp·mage_hp …) -- 직업을 늘릴 때마다 열이 는다. 고정 가산(레벨당 HP +10) -- 마법사·기사에 같은 양이면 직업 차이가 레벨이 오를수록 흐려진다.</p>
-</div>
-
-<div class="decision">
-<h3>경험치를 무엇으로 저장하나</h3>
-<p><b>고른 것:</b> 이 레벨 안에서 모은 양(레벨이 오르면 넘친 만큼만 남음). 화면의 "50 / 350"이 그대로 저장값이다.</p>
-<p><b>버린 것:</b> 누적 총량. 표를 바꾸면(필요량 조정) 저장된 총량이 다른 레벨을 뜻하게 되어 레벨을 다시 계산해야 한다.</p>
-</div>
-
-<div class="decision">
-<h3>최대 레벨</h3>
-<p><b>고른 것:</b> exp 0에 멈추고 더 모으지 않는다. 처치마다 DB를 쓰지 않는다.</p>
-<p><b>버린 것:</b> 최대 레벨에서도 계속 모으기 -- 나중에 레벨 상한을 올릴 때 이어 받을 수 있지만, 그 쓰임이 아직 없고 처치마다 DB 쓰기가 남는다.</p>
-</div>
-
-<div class="decision">
-<h3>레벨 업 때 현재 HP</h3>
-<p><b>고른 것:</b> 살아 있으면 새 최대 HP로 가득, 쓰러져 있으면 0 그대로.</p>
-<p><b>버린 것:</b> 늘어난 최대 HP만큼만 더하기(150/150 → 165/165, 30/150 → 45/165). 사냥터 한가운데서 오르는 보상이 작고, 되돌리기 규칙도 같이 복잡해진다.</p>
-</div>
-
-<div class="decision">
-<h3>경험치를 어느 길로 넘기나</h3>
-<p><b>고른 것:</b> 처치 즉시 지급 메시지(<code>KillLoot</code>)에 <code>exp</code> 한 칸. 처치자 객체 확인·레인·얼림 규칙을 그대로 쓴다. 룻 설정(<code>loot.kill_grant</code> off)과 상관없이 경험치는 넘어간다. 경험치와 룻은 따로 작업 단위이고 경험치가 먼저다.</p>
-<p><b>버린 것:</b> 경험치 전용 메시지 -- 같은 확인을 두 벌 둔다. 룻과 한 작업 단위 -- 룻 예외가 경험치까지 되돌린다(전 단계 리뷰 R2와 같은 문제).</p>
-</div>
-
-<div class="decision">
-<h3>다른 사람에게 레벨을 어떻게 보이나</h3>
-<p><b>고른 것:</b> 출현 정보(<code>UnitAppearInfo</code>) 끝에 레벨 1바이트 + 레벨 업 통지(<code>Z2CLevelUpNotify</code>, NotifyVisible). 출현은 시야에 들어올 때 지금 값을 한 번에 싣고(Far → Near 승격 때 다시 보내므로 묵은 값도 맞춰진다), 바뀔 때만 통지가 간다. 고스트 동기도 같은 구조체라 경계 너머도 그대로 보인다.</p>
-<p><b>버린 것:</b> variant에 직업과 레벨을 같이 접어 넣기(바이트는 그대로지만 몬스터·룻과 뜻이 갈리고 직업 7·레벨 31 같은 상한이 생긴다). 출현 뒤 따로 레벨 패킷 -- 출현과 순서가 어긋나면 잠깐 레벨 없는 이름표가 보이고 패킷 수가 는다. 비용: 출현 유닛마다 1바이트(약 4%).</p>
-</div>
-
-<div class="decision">
-<h3>DB 쓰기</h3>
-<p><b>고른 것:</b> 새 태스크 분류 Level + 전용 SP <code>usp_players_level_update</code>(절대값 UPDATE). 재화 캐시와 같은 Verify(이전 값 비교) → Apply 규약.</p>
-<p><b>버린 것:</b> 재화 표(<code>currencies</code>)에 경험치를 재화 종류로 넣기 -- 레벨은 경험치와 짝으로 바뀌어야 하는데 재화는 종류마다 따로 쓴다. 로그아웃 때 한 번 저장 -- 서버가 죽으면 그동안 오른 레벨이 사라진다.</p>
-</div>
-    </div>
+    <summary>정한 것과 버린 것</summary>
+    <h3>레벨 수치를 어떻게 적나</h3>
+    <ul>
+      <li>고른 것: 레벨마다 한 줄, 직업 공통 백분율(hp_pct·attack_pct). 직업 수치(classes.csv)는 레벨 1의 값이고 표는 곱하기만 한다.</li>
+      <li>버린 것: 직업마다 다른 열(knight_hp·mage_hp …). 직업을 늘릴 때마다 열이 는다.</li>
+      <li>버린 것: 고정 가산(레벨당 HP +10). 두 직업에 같은 양이면 직업 차이가 레벨이 오를수록 흐려진다.</li>
+    </ul>
+    <h3>경험치를 무엇으로 저장하나</h3>
+    <ul>
+      <li>고른 것: 이 레벨 안에서 모은 양. 화면의 "50 / 350"이 그대로 저장값이다.</li>
+      <li>버린 것: 누적 총량. 필요량을 바꾸면 저장된 총량이 다른 레벨을 뜻하게 되어 레벨을 다시 계산해야 한다.</li>
+    </ul>
+    <h3>최대 레벨</h3>
+    <ul>
+      <li>고른 것: exp 0에 멈추고 더 모으지 않는다. 처치마다 DB를 쓰지 않는다.</li>
+      <li>버린 것: 최대 레벨에서도 계속 모으기. 나중에 상한을 올릴 때 이어 받을 수 있지만, 그 쓰임이 아직 없고 처치마다 DB 쓰기가 남는다.</li>
+    </ul>
+    <h3>레벨 업 때 현재 HP</h3>
+    <ul>
+      <li>고른 것: 살아 있으면 새 최대 HP로 가득, 쓰러져 있으면 0 그대로.</li>
+      <li>버린 것: 늘어난 최대 HP만큼만 더하기(150/150 → 165/165, 30/150 → 45/165). 사냥터 한가운데서 오르는 보상이 작고, 되돌리기 규칙도 같이 복잡해진다.</li>
+    </ul>
+    <h3>경험치를 어느 메시지로 넘기나</h3>
+    <ul>
+      <li>고른 것: 처치 즉시 지급 메시지(<code>KillLoot</code>)에 <code>exp</code> 한 칸. 처치자 객체 확인·스레드 큐·얼림 규칙을 그대로 쓴다.</li>
+      <li>버린 것: 경험치 전용 메시지. 같은 확인을 두 벌 둔다.</li>
+      <li>버린 것: 룻과 한 작업 단위. 룻 예외가 경험치까지 되돌린다.</li>
+    </ul>
+    <h3>다른 사람에게 레벨을 어떻게 보이나</h3>
+    <ul>
+      <li>고른 것: 출현 정보(<code>UnitAppearInfo</code>) 끝에 레벨 1바이트 + 레벨 업 통지(<code>Z2CLevelUpNotify</code>, NotifyVisible). 출현은 시야에 들어올 때 지금 값을 싣고, 바뀔 때만 통지가 간다.</li>
+      <li>Far에서 Near로 들어올 때 출현을 다시 보내므로 묵은 값도 맞춰진다. 고스트 동기도 같은 구조체라 경계 너머도 그대로 보인다.</li>
+      <li>버린 것: variant에 직업과 레벨을 같이 접어 넣기. 몬스터·룻과 뜻이 갈리고 직업 7·레벨 31 같은 상한이 생긴다.</li>
+      <li>버린 것: 출현 뒤 따로 레벨 패킷. 순서가 어긋나면 잠깐 레벨 없는 이름표가 보이고 패킷 수가 는다.</li>
+      <li>비용: 출현 유닛마다 1바이트(약 4%).</li>
+    </ul>
+    <h3>DB 쓰기</h3>
+    <ul>
+      <li>고른 것: 새 태스크 분류 Level + 전용 SP <code>usp_players_level_update</code>(절대값 UPDATE). 재화 캐시와 같은 Verify → Apply 규약이다.</li>
+      <li>버린 것: 재화 표(<code>currencies</code>)에 경험치를 재화 종류로 넣기. 레벨은 경험치와 짝으로 바뀌어야 하는데 재화는 종류마다 따로 쓴다.</li>
+      <li>버린 것: 로그아웃 때 한 번 저장. 서버가 죽으면 그동안 오른 레벨이 사라진다.</li>
+    </ul>
   </details>
 
   <details>
-    <summary>확인</summary>
-    <div class="old">
-<table>
-<tr><th>무엇</th><th>결과</th></tr>
-<tr><td>ZoneTests <code>LevelTableTest</code>·<code>LevelModelTest</code>·<code>LevelCombatTest</code>(11개)</td><td>표 읽기, 기본 표(레벨 1 = 최대), 틀린 줄 파일:줄(겹침·빈 칸·레벨 1 백분율·중간 0·최대 없음·범위·빈 표), monsters.csv exp 열(있음·없음·음수), 경계(99 → 그대로, 100 → 레벨 2·0, 넘침 남김), 한 번에 여러 레벨(태스크 하나), 최대 레벨 멈춤·그 뒤 태스크 없음, 음수 거절·0 무변화, 표보다 높은 레벨, 백분율 버림, 전투 칸 ApplyLevel(가득·줄이기·쓰러짐 0·부활은 새 최대)</td></tr>
-<tr><td>ZoneTests <code>ZoneFlowLevelTest</code>(9개, 제품 BASIC 처리기)</td><td>경험치만 → World 스트림 하나(LevelUpdate)·결과 하나(요청 번호 0)·통지 없음, 레벨 업 → 최대 HP 165·가득·나와 옆 사람에게 통지(결과 뒤)·새로 본 사람의 출현에 Lv 2, 경험치와 룻은 따로 작업 단위(경험치 먼저), 다시 들어온 새 접속·존 이동 중은 없음, 최대 레벨은 아무것도 안 나감, 쓰러진 처치자도 받되 HP 0, 예외 되돌리기는 레벨·최대 HP·보이는 레벨까지, 실제 처치에서 몬스터 exp가 실림(룻 off여도), 레벨 5 베기 20 → 24·스냅샷 레벨</td></tr>
-<tr><td>ZoneTests <code>PacketFormatTest</code></td><td>출현 27바이트(지금은 봇 종류·상태가 붙어 29바이트, <a href="offline-mode.html">오프라인 모드</a>)·레벨 왕복, 로그인 결과·입장 패킷·스냅샷의 레벨 자리, 레벨 업 통지 17바이트·1015, LevelInfo 5바이트, LevelUpdate = 0x0401, 꽉 찬 출현(256)·고스트 조각(상태 160·통지 32·타격 24)이 패킷 데이터 상한(당시 8KB, 지금 1MB) 안(<code>FullUnitAppearAndGhostSyncChunksFitInOneFrame</code>), 고스트 통지 목록 넷 모두 공격 통지(41바이트, 지금은 존 번호가 붙어 45바이트) 이하(<code>EveryGhostNoticeFitsTheChunkBudget</code>)</td></tr>
-<tr><td>ZoneTests <code>GhostTest</code>·<code>GhostSendTest</code>(+5개)</td><td>고스트 출현 정보에 원래 존의 레벨·최대 HP, 경계 너머 레벨 업이 Near·Far 관찰자에게 한 통씩(<code>NeighbourLevelUpReachesThoseWhoSeeTheGhost</code>), 보내는 쪽 조각에 레벨·Far까지 표시(<code>BandPlayerLevelAndLevelUpAreCarried</code>), 고스트가 아닌 유닛의 레벨 업은 아무에게도 안 감, 바이트가 모자란 레벨 업·부활·시전 통지는 버리고 셈(<code>TruncatedGhostNoticesAreDroppedAndCounted</code>), 목록 밖 통지 번호도 버리고 셈</td></tr>
-<tr><td>ZoneTests <code>BoundaryCombatTest</code>(+2개, 두 존 + World 고르기)</td><td>띠 안 플레이어가 <code>PlayerLevel::GrantKillExp</code>로 오르면 두 걸음 뒤 옆 존 Near·Far 관찰자에게 한 통씩(본인에게 다시 오지 않음), 띠 밖이면 옆 존에 0통</td></tr>
-<tr><td>WorldTests <code>PlayerLevelDbTest</code>(3개, 실제 <code>game_db</code>, 계정 <code>wt_level</code>)</td><td>LevelUpdate 스트림 Verify → Apply → 트랜잭션 → 다시 적재하면 3·40·입장 패킷에도, 같은 태스크 재전송은 Verify에서 버림, 열 기본값 1·0·CHECK(레벨 0·음수 경험치), 없는 계정 갱신은 SP 오류, 마이그레이션(옛 표 두 행 → 1·0, 다시 돌려도 CHECK 두 개 그대로)</td></tr>
-<tr><td>WorldTests <code>ClassLoginFlowTest</code>(+2개)</td><td>적재 ④의 레벨이 로그인 결과·존 입장 패킷에, 레벨 0이면 로그인 실패</td></tr>
-<tr><td><code>ClientTests</code> <code>LevelTests</code>(6개)</td><td>로그인 결과·스냅샷·출현(27바이트, 지금 29바이트)·레벨 업 통지·LevelUpdate 태스크 읽기, 저장소 levels.csv 검사·글자·막대·받은 양 셈, 틀린 표 파일:줄</td></tr>
-<tr><td>Godot 클라이언트(<code>--goto=40,360 --reflect</code>, 45초, 기사 새 계정)</td><td>반사 처치 196, 레벨 업 5번(1 → 6, 최대 HP 150 → 225), 받은 경험치 2552 = 100+200+350+550+800+552, DB <code>players</code> 6·552. 같은 계정으로 다시 들어가 마법사와 같이 세우면 레벨 6·552에서 시작해 8·46(받은 양 2094), 마법사 화면에 "#5376 [기사] Lv 7". 스크린샷 <code>.qa/levels-knight.png</code>·<code>.qa/levels-mage.png</code></td></tr>
-<tr><td>StressBot 200개 60초</td><td>통과, 끊김 0, STALL 0, 처치 697, 경험치 태스크 694, 레벨 업 34. 봇 레벨 합 234·경험치 합 8040·레벨 1:169 2:28 3:3 = <code>check-db.ps1</code>(같은 값), 골드 4042·아이템 83/88/38도 DB와 같음</td></tr>
-</table>
-    </div>
+    <summary>만들 때 확인한 것</summary>
+    <table>
+      <tr><th>무엇</th><th>결과</th></tr>
+      <tr><td>ZoneTests <code>LevelTableTest</code>·<code>LevelModelTest</code>·<code>LevelCombatTest</code>(11개)</td><td>표 읽기, 기본 표(레벨 1 = 최대), 틀린 줄 파일:줄(겹침·빈 칸·레벨 1 백분율·중간 0·최대 없음·범위·빈 표), monsters.csv exp 열(있음·없음·음수), 경계(99 → 그대로, 100 → 레벨 2·0, 넘침 남김), 한 번에 여러 레벨(태스크 하나), 최대 레벨 멈춤·그 뒤 태스크 없음, 음수 거절·0 무변화, 표보다 높은 레벨, 백분율 버림, 전투 칸 ApplyLevel(가득·줄이기·쓰러짐 0·부활은 새 최대)</td></tr>
+      <tr><td>ZoneTests <code>ZoneFlowLevelTest</code>(9개, 제품 BASIC 처리기)</td><td>경험치만 → World 스트림 하나(LevelUpdate)·결과 하나(요청 번호 0)·통지 없음, 레벨 업 → 최대 HP 165·가득·나와 옆 사람에게 통지(결과 뒤)·새로 본 사람의 출현에 Lv 2, 경험치와 룻은 따로 작업 단위(경험치 먼저), 다시 들어온 새 접속·존 이동 중은 없음, 최대 레벨은 아무것도 안 나감, 쓰러진 처치자도 받되 HP 0, 예외 되돌리기는 레벨·최대 HP·보이는 레벨까지, 실제 처치에서 몬스터 exp가 실림(룻 off여도), 레벨 5 베기 20 → 24·스냅샷 레벨</td></tr>
+      <tr><td>ZoneTests <code>PacketFormatTest</code></td><td>출현 27바이트(지금은 봇 종류·상태가 붙어 29바이트, <a href="offline-mode.html">오프라인 모드</a>)·레벨 왕복, 로그인 결과·입장 패킷·스냅샷의 레벨 자리, 레벨 업 통지 17바이트·1015, LevelInfo 5바이트, LevelUpdate = 0x0401, 꽉 찬 출현(256)·고스트 조각(상태 160·통지 32·타격 24)이 패킷 데이터 상한(당시 8KB, 지금 1MB) 안, 고스트 통지 목록 넷 모두 공격 통지(41바이트, 지금은 존 번호가 붙어 45바이트) 이하</td></tr>
+      <tr><td>ZoneTests 고스트 테스트(+5개)</td><td>고스트 출현 정보에 원래 존의 레벨·최대 HP, 경계 너머 레벨 업이 Near·Far 관찰자에게 한 통씩, 보내는 쪽 조각에 레벨·Far까지 표시, 고스트가 아닌 유닛의 레벨 업은 아무에게도 안 감, 바이트가 모자란 레벨 업·부활·시전 통지는 버리고 셈, 목록 밖 통지 번호도 버리고 셈</td></tr>
+      <tr><td>ZoneTests 경계 전투 테스트(+2개, 두 존 + World 고르기)</td><td>띠 안 플레이어가 <code>PlayerLevel::GrantKillExp</code>로 오르면 두 걸음 뒤 옆 존 Near·Far 관찰자에게 한 통씩(본인에게 다시 오지 않음), 띠 밖이면 옆 존에 0통</td></tr>
+      <tr><td>WorldTests <code>PlayerLevelDbTest</code>(3개, 실제 <code>game_db</code>, 계정 <code>wt_level</code>)</td><td>LevelUpdate 스트림 Verify → Apply → 트랜잭션 → 다시 적재하면 3·40·입장 패킷에도, 같은 태스크 재전송은 Verify에서 버림, 열 기본값 1·0·CHECK(레벨 0·음수 경험치), 없는 계정 갱신은 SP 오류, 마이그레이션(옛 표 두 행 → 1·0, 다시 돌려도 CHECK 두 개 그대로)</td></tr>
+      <tr><td>WorldTests <code>ClassLoginFlowTest</code>(+2개)</td><td>적재 ④의 레벨이 로그인 결과·존 입장 패킷에, 레벨 0이면 로그인 실패</td></tr>
+      <tr><td>클라이언트 테스트(6개)</td><td>로그인 결과·스냅샷·출현(27바이트, 지금 29바이트)·레벨 업 통지·LevelUpdate 태스크 읽기, 저장소 levels.csv 검사·글자·막대·받은 양 셈, 틀린 표 파일:줄</td></tr>
+      <tr><td>Godot 클라이언트(<code>--goto=40,360 --reflect</code>, 45초, 기사 새 계정)</td><td>반사 처치 196, 레벨 업 5번(1 → 6, 최대 HP 150 → 225), 받은 경험치 2552 = 100+200+350+550+800+552, DB <code>players</code> 6·552. 같은 계정으로 다시 들어가 마법사와 같이 세우면 레벨 6·552에서 시작해 8·46(받은 양 2094), 마법사 화면에 "#5376 [기사] Lv 7". 스크린샷 <code>.qa/levels-knight.png</code>·<code>.qa/levels-mage.png</code></td></tr>
+      <tr><td>StressBot 200개 60초</td><td>통과, 끊김 0, STALL 0, 처치 697, 경험치 태스크 694, 레벨 업 34. 봇 레벨 합 234·경험치 합 8040·레벨 1:169 2:28 3:3 = <code>check-db.ps1</code>(같은 값), 골드 4042·아이템 83/88/38도 DB와 같음</td></tr>
+    </table>
+    <ul>
+      <li>개수는 만들 때 값이다. 테스트는 뒤에 핵심 기능만 남기며 줄였고, 지금 없는 테스트는 이름을 빼고 확인한 내용만 남겼다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>이번에 하지 않은 것</summary>
-    <div class="old">
-<ul>
-<li>경계 너머 처치자의 경험치(룻과 같은 이유로 바닥에 두는 길).</li>
-<li>파티 나눔, 레벨 차이에 따른 경험치 보정, 죽음 패널티.</li>
-<li>몬스터 레벨, 레벨로 열리는 기술.</li>
-<li>레벨 업 이펙트(빛·고리). 지금은 글자·알림만 바꾼다(코드로 그린 그림 금지, 기존 배치 유지).</li>
-</ul>
-    </div>
+    <ul>
+      <li>경계 너머 처치자의 경험치(룻과 같은 이유로 바닥에 두는 쪽).</li>
+      <li>파티 나눔, 레벨 차이에 따른 경험치 보정, 죽음 패널티.</li>
+      <li>몬스터 레벨, 레벨로 열리는 기술.</li>
+      <li>레벨 업 이펙트(빛·고리). 지금은 글자·알림만 바꾼다.</li>
+    </ul>
   </details>
 
 </section>

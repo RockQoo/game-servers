@@ -98,21 +98,40 @@
 <header>
   <a class="more" href="index.html#feature">← 기록 목록</a>
   <h1>NPC 상점과 물약, MP</h1>
-  <p class="lead">2026-12-10 · 마을 상점 주인과 물약, 기술 MP · 코드 인용은 지금 HEAD 기준</p>
+  <p class="lead">마을 상점 주인과 물약, 기술 MP · 코드 인용은 지금 HEAD 기준</p>
 </header>
 <main>
 <!-- ① 무엇이 들어갔나 -->
 <section id="what">
   <h2>① 무엇이 들어갔나</h2>
-  <p>마을(존 1) 가판대 옆에 상점 주인 한 명이 서 있고, 마을 사람 다섯 명이 둘레를 걷거나 서 있다. 상점 주인을 누르면 캐릭터가 걸어가서 상점 창을 연다. 상점 창의 사기 탭에서는 HP 물약과 MP 물약을 사고, 팔기 탭에서는 가방에 든 재료와 물약을 판다.</p>
-  <p>물약은 가방 창에서 물약 칸을 누르거나 단축키(5 = HP 물약, 6 = MP 물약)로 먹는다. 기사와 마법사에게 MP가 생겼다. 기본 공격은 MP를 쓰지 않고, 다른 기술은 2~3을 쓴다. MP가 모자라면 서버가 기술을 거절하고, 쿨다운은 쓰지 않는다. HP와 MP는 3초마다 조금씩 저절로 찬다.</p>
-  <p>골드와 가방의 변화는 우편 구매·룻 줍기와 같은 작업 단위(UnitOfWork) 태스크로 World와 DB에 간다. 묶음을 다 팔거나 다 먹으면 묶음이 지워지는데, 이것을 위해 태스크 종류(ItemDel)를 하나 더했다.</p>
+  <svg viewBox="0 0 960 150" role="img" aria-label="상점, 물약, MP 세 가지 기능">
+    <rect class="k1" x="20" y="14" width="293" height="122" rx="10"/>
+    <text x="34" y="40" font-size="14" font-weight="700">상점(마을, 존 1)</text>
+    <text x="34" y="66" font-size="12.5">상점 주인을 누르면 걸어가 창을 연다</text>
+    <text x="34" y="90" font-size="12.5">사기 탭: HP 물약, MP 물약</text>
+    <text x="34" y="114" font-size="12.5">팔기 탭: 가방의 재료와 물약</text>
+    <rect class="k3" x="333" y="14" width="293" height="122" rx="10"/>
+    <text x="347" y="40" font-size="14" font-weight="700">물약</text>
+    <text x="347" y="66" font-size="12.5">가방 창의 물약 칸을 누르거나</text>
+    <text x="347" y="90" font-size="12.5">단축키 5 = HP 물약, 6 = MP 물약</text>
+    <text x="347" y="114" font-size="12.5">하나도 차지 않으면 먹지 않는다</text>
+    <rect class="k4" x="646" y="14" width="293" height="122" rx="10"/>
+    <text x="660" y="40" font-size="14" font-weight="700">MP(기사, 마법사)</text>
+    <text x="660" y="66" font-size="12.5">기본 공격 0, 다른 기술 2~3</text>
+    <text x="660" y="90" font-size="12.5">모자라면 거절, 쿨다운은 쓰지 않음</text>
+    <text x="660" y="114" font-size="12.5">HP·MP는 3초마다 조금씩 찬다</text>
+  </svg>
+  <ul>
+    <li>마을(존 1) 가판대 옆에 상점 주인 한 명이 서 있고, 마을 사람 다섯 명이 둘레를 걷거나 서 있다.</li>
+    <li>상점 주인을 누르면 캐릭터가 걸어가서 상점 창을 연다. 사기 탭에서는 물약을 사고, 팔기 탭에서는 가방에 든 재료와 물약을 판다.</li>
+    <li>기사와 마법사에게 MP가 생겼다. MP가 모자라면 서버가 기술을 거절하고, 쿨다운은 쓰지 않는다.</li>
+    <li>골드와 가방의 변화는 우편 구매·룻 줍기와 같은 작업 단위(UnitOfWork) 태스크로 World와 DB에 간다. 묶음을 다 팔거나 다 먹으면 지우는 태스크 종류(ItemDel)를 하나 더했다.</li>
+  </ul>
 </section>
 
 <!-- ② 구조 그림 -->
 <section id="structure">
   <h2>② 구조: 사기 한 번이 어디로 가나</h2>
-  <p class="one">상점 품목과 값은 서버와 클라이언트가 같은 csv에서 읽는다. 클라이언트는 상점 창을 그릴 때 서버에 묻지 않는다. 서버는 사기 요청마다 거리, 품목, 골드, 가방 자리를 다시 본다.</p>
   <svg viewBox="0 0 960 300" role="img" aria-label="클라이언트 상점 창에서 Zone BASIC, World, DB로 가는 사기 요청 구조">
     <rect class="k1" x="10" y="30" width="200" height="120" rx="10"/>
     <text x="110" y="56" font-size="13.5" text-anchor="middle" font-weight="700">클라이언트 상점 창</text>
@@ -148,34 +167,92 @@
     <text x="280" y="248" font-size="11.5" text-anchor="middle">서버는 npcs.csv 의 자리로 거리만 잰다. 시야·틱·출현 통지를 타지 않는다</text>
     <text x="280" y="268" font-size="11" text-anchor="middle" class="m">마을 사람이 걷는 모습은 화면마다 같은 씨앗으로 그린다(Shop.WanderPoint)</text>
   </svg>
+  <ul>
+    <li>상점 품목과 값은 서버와 클라이언트가 같은 csv에서 읽는다. 클라이언트는 상점 창을 그릴 때 서버에 묻지 않는다.</li>
+    <li>서버는 사기 요청마다 거리, 품목, 골드, 가방 자리를 다시 본다.</li>
+    <li>커밋되면 World가 캐시의 이전 값을 확인하고 DB에 쓴다.</li>
+  </ul>
 </section>
 
 <!-- ③ 흐름 -->
 <section id="flow">
   <h2>③ 흐름</h2>
-  <h3>사기</h3>
+  <h3>1. 사기</h3>
   <div class="flow">
     <div class="f3"><b>① 클라이언트</b>상점 주인을 누르면 거리 7 안까지 걸어가 창을 연다. 멀어지면 창을 닫는다</div>
     <div class="f2"><b>② 검사</b>존 이동 중, 개수 1~99, 상점 NPC가 이 존에 있는가, 거리 8 안인가, 그 NPC가 파는 품목인가</div>
     <div class="f3"><b>③ 작업 단위</b>가방에 먼저 넣고(자리·묶음 상한) 골드를 깎는다. 골드가 모자라면 넣은 묶음을 되돌린다</div>
     <div class="f4"><b>④ 커밋 뒤</b>태스크 결과와 사기 결과를 차례로 보낸다. 실패면 결과 패킷만 오류 코드와 함께 간다</div>
   </div>
-  <h3>팔기와 먹기</h3>
-  <table>
-    <tr><th>요청</th><th>서버가 보는 것</th><th>바뀌는 것</th></tr>
-    <tr><td>팔기 <code>C2ZNpcShopSell{itemId, count}</code></td><td>내 묶음인가, 개수가 1 이상이고 가진 수 이하인가, 상점이 사는 아이템인가(<code>sell_price</code> 0이면 <code>ItemNotSellable</code>). 패킷에 NPC가 없어서 거리는 보지 않는다</td><td>묶음 개수가 줄거나(ItemCount) 묶음이 지워지고(ItemDel), 골드가 는다(CurrencyUpdate)</td></tr>
-    <tr><td>먹기 <code>C2ZItemUse{itemId}</code></td><td>내 묶음인가, 물약인가(<code>ItemNotUsable</code>), 쓰러져 있지 않은가(<code>ItemUserDead</code>), 먹으면 조금이라도 차는가(<code>ItemNoEffect</code>, HP 물약은 HP, MP 물약은 MP를 본다)</td><td>물약 하나가 줄고, 커밋 뒤 HP는 <code>Z2CHpNotify</code>(둘레 Near, 본인 포함), MP는 <code>Z2CMpNotify</code>(본인만)로 알린다</td></tr>
-  </table>
-  <p class="note">먹기의 HP·MP 회복은 태스크가 아니라 전투 칸의 값이다. 쓰러져 있거나 하나도 차지 않으면 회복을 거절하고(<code>TryHeal</code>이 거절 이유를 돌려준다), 그때 줄인 물약은 작업 단위가 되돌린다. HP·MP는 DB에 저장하지 않으므로(존을 옮기면 다시 찬다) 레벨 업의 최대 HP처럼 커밋 직전 실패에도 되돌리지 않는다. 그래서 찬 HP·MP 통지는 성공이든 실패든 보낸다. 실패에서 통지를 빼면, 물약으로 가득 찬 경우 회복 통지가 더 오지 않아 화면이 물약 전 값에 남았다. MP 통지는 본인에게 바로 보내 결과 패킷 앞에 닿는다. HP 통지는 둘레 사람에게 가는 묶음(ClientBundle)으로 보내므로 결과 패킷 뒤에 닿을 수 있다. 본인 HP만 따로 바로 보내면, 아직 묶음에 남은 피격 통지보다 먼저 닿아 클라이언트가 물약 전 피격 값을 마지막으로 쥔다(ZoneFlowWireTest).</p>
-  <h3>MP</h3>
-  <table>
-    <tr><th>때</th><th>MP</th></tr>
-    <tr><td>입장·존 이동</td><td>가득 찬 채 시작하고, 입장 스냅샷 뒤에 <code>Z2CMpNotify</code>를 보낸다(HP와 같다)</td></tr>
-    <tr><td>기술 시작</td><td>쿨다운을 본 다음 MP를 본다. 모자라면 <code>Z2CAttackRejected</code> NotEnoughMp(8)이고 쿨다운은 쓰지 않는다. 충분하면 깎고 <code>Z2CMpNotify</code></td></tr>
-    <tr><td>자연 회복</td><td><code>zone.cfg</code> <code>regen.interval_ms</code>(3000)마다 직업의 <code>hp_regen</code>·<code>mp_regen</code>만큼. 쓰러져 있으면 멈춘다. 바뀐 쪽만 알린다</td></tr>
-    <tr><td>레벨 업</td><td>최대 MP = 직업 <code>max_mp</code> x 레벨 <code>mp_pct</code> / 100. 살아 있으면 HP와 같이 가득 찬다</td></tr>
-    <tr><td>부활</td><td>HP와 같이 가득 찬다</td></tr>
-  </table>
+  <ul>
+    <li>클라이언트는 거리 7 안까지 걸어가고, 서버는 거리 8까지 받는다.</li>
+    <li>골드가 모자라면 가방에 넣은 묶음도 같이 되돌아간다.</li>
+  </ul>
+
+  <h3>2. 팔기와 먹기</h3>
+  <svg viewBox="0 0 960 196" role="img" aria-label="팔기와 먹기 요청이 보는 것과 바꾸는 것">
+    <rect class="k1" x="20" y="20" width="210" height="72" rx="8"/>
+    <text x="32" y="44" font-size="13" font-weight="700">팔기</text>
+    <text x="32" y="66" font-size="11" class="m">C2ZNpcShopSell{itemId, count}</text>
+    <path class="ln" d="M230,56 L258,56"/>
+    <rect class="k2" x="260" y="20" width="400" height="72" rx="8"/>
+    <text x="272" y="42" font-size="12.5">내 묶음인가, 개수가 1 이상이고 가진 수 이하인가</text>
+    <text x="272" y="62" font-size="12.5">상점이 사는 아이템인가(sell_price 0이면 ItemNotSellable)</text>
+    <text x="272" y="82" font-size="11.5" class="m">패킷에 NPC가 없어서 거리는 보지 않는다</text>
+    <path class="ln" d="M660,56 L688,56"/>
+    <rect class="good" x="690" y="20" width="250" height="72" rx="8"/>
+    <text x="702" y="42" font-size="12.5">묶음 개수 줄기(ItemCount)</text>
+    <text x="702" y="62" font-size="12.5">또는 묶음 지우기(ItemDel)</text>
+    <text x="702" y="82" font-size="12.5">골드 늘기(CurrencyUpdate)</text>
+
+    <rect class="k1" x="20" y="108" width="210" height="72" rx="8"/>
+    <text x="32" y="132" font-size="13" font-weight="700">먹기</text>
+    <text x="32" y="154" font-size="11" class="m">C2ZItemUse{itemId}</text>
+    <path class="ln" d="M230,144 L258,144"/>
+    <rect class="k2" x="260" y="108" width="400" height="72" rx="8"/>
+    <text x="272" y="130" font-size="12.5">내 묶음인가, 물약인가(ItemNotUsable)</text>
+    <text x="272" y="150" font-size="12.5">쓰러져 있지 않은가(ItemUserDead)</text>
+    <text x="272" y="170" font-size="12.5">먹으면 조금이라도 차는가(ItemNoEffect)</text>
+    <path class="ln" d="M660,144 L688,144"/>
+    <rect class="good" x="690" y="108" width="250" height="72" rx="8"/>
+    <text x="702" y="130" font-size="12.5">물약 하나 줄기</text>
+    <text x="702" y="150" font-size="12.5">커밋 뒤 HP는 Z2CHpNotify</text>
+    <text x="702" y="170" font-size="12.5">MP는 Z2CMpNotify</text>
+  </svg>
+  <ul>
+    <li>먹기의 HP·MP 회복은 태스크가 아니라 전투 칸의 값이다. 쓰러져 있거나 하나도 차지 않으면 회복을 거절하고(<code>TryHeal</code>), 줄인 물약은 작업 단위가 되돌린다.</li>
+    <li>HP·MP는 DB에 저장하지 않으므로(존을 옮기면 다시 찬다) 커밋 직전 실패에도 되돌리지 않는다. 그래서 찬 HP·MP 통지는 성공이든 실패든 보낸다.</li>
+    <li>MP 통지는 본인에게 바로 보내 결과 패킷 앞에 닿는다. HP 통지는 둘레 Near(본인 포함)에 가는 묶음(ClientBundle)으로 보내므로 결과 패킷 뒤에 닿을 수 있다.</li>
+  </ul>
+
+  <h3>3. MP</h3>
+  <svg viewBox="0 0 960 130" role="img" aria-label="MP가 바뀌는 다섯 때">
+    <rect class="k1" x="20" y="16" width="176" height="96" rx="8"/>
+    <text x="32" y="40" font-size="13" font-weight="700">입장·존 이동</text>
+    <text x="32" y="64" font-size="11.5">가득 찬 채 시작</text>
+    <text x="32" y="86" font-size="11.5">스냅샷 뒤 MP 통지</text>
+    <rect class="k4" x="206" y="16" width="176" height="96" rx="8"/>
+    <text x="218" y="40" font-size="13" font-weight="700">기술 시작</text>
+    <text x="218" y="64" font-size="11.5">쿨다운 다음 MP 확인</text>
+    <text x="218" y="84" font-size="11.5">모자라면 NotEnoughMp</text>
+    <text x="218" y="104" font-size="11.5">쿨다운은 쓰지 않는다</text>
+    <rect class="k3" x="392" y="16" width="176" height="96" rx="8"/>
+    <text x="404" y="40" font-size="13" font-weight="700">자연 회복</text>
+    <text x="404" y="64" font-size="11.5">3초마다 직업 값만큼</text>
+    <text x="404" y="86" font-size="11.5">쓰러져 있으면 멈춤</text>
+    <rect class="k3" x="578" y="16" width="176" height="96" rx="8"/>
+    <text x="590" y="40" font-size="13" font-weight="700">레벨 업</text>
+    <text x="590" y="64" font-size="11.5">max_mp × mp_pct / 100</text>
+    <text x="590" y="86" font-size="11.5">살아 있으면 가득 참</text>
+    <rect class="k3" x="764" y="16" width="176" height="96" rx="8"/>
+    <text x="776" y="40" font-size="13" font-weight="700">부활</text>
+    <text x="776" y="64" font-size="11.5">HP와 같이 가득 참</text>
+  </svg>
+  <ul>
+    <li>MP는 전투 칸에 HP와 같이 둔다.</li>
+    <li>기술을 시작할 때 쿨다운을 본 다음 MP를 본다. 충분하면 깎고 <code>Z2CMpNotify</code>를 보낸다.</li>
+    <li>자연 회복은 바뀐 쪽만 알린다.</li>
+  </ul>
 </section>
 
 <!-- ④ 핵심 구현 코드 -->
@@ -199,7 +276,11 @@ if (const auto errorCode = player.Get&lt;CurrencyModel&gt;().DecCurrency(ECurren
 {
     unitOfWork.SetError(errorCode);
 }</pre>
-  <p class="note"><code>ZoneServer/Src/Player/PlayerShop.cpp</code> <code>HandleBuy</code>. 왜: 작업 단위 하나에 넣어야 골드가 모자랄 때 넣은 묶음이 같이 되돌아간다(우편 구매와 같은 길). <code>OnFinished</code>는 작업 단위가 끝날 때(커밋이든 되돌리기든) 한 번 불린다. 결과 패킷을 태스크 결과 뒤에 보내야, 클라이언트가 결과를 받았을 때 가방이 이미 바뀌어 있다.</p>
+  <ul>
+    <li><code>ZoneServer/Src/Player/PlayerShop.cpp</code> <code>HandleBuy</code>다.</li>
+    <li>작업 단위 하나에 넣어야 골드가 모자랄 때 넣은 묶음이 같이 되돌아간다(우편 구매와 같은 방식).</li>
+    <li><code>OnFinished</code>는 작업 단위가 끝날 때(커밋이든 되돌리기든) 한 번 불린다. 결과 패킷을 태스크 결과 뒤에 보내야, 클라이언트가 결과를 받았을 때 가방이 이미 바뀌어 있다.</li>
+  </ul>
   <h3>2. 기술 MP: 쿨다운 다음, 모자라면 아무것도 쓰지 않는다</h3>
 <pre>if (!IsCooldownOver(skill, now))
 {
@@ -215,13 +296,21 @@ if (paysMp)
 {
     _mp -= spec.mpCost;
 }</pre>
-  <p class="note"><code>ZoneServer/Src/Unit/CombatComponent.h</code> <code>TryBeginSkill</code>. 왜: 확인과 차감이 전투 칸의 한 잠금 안에 있어서, 같은 틱의 회복·물약과 섞여도 MP가 음수가 되지 않는다. 몬스터는 최대 MP가 0이라 <code>paysMp</code>가 거짓이다.</p>
+  <ul>
+    <li><code>ZoneServer/Src/Unit/CombatComponent.h</code> <code>TryBeginSkill</code>이다.</li>
+    <li>확인과 차감이 전투 칸의 한 잠금 안에 있어서, 같은 틱의 회복·물약과 섞여도 MP가 음수가 되지 않는다.</li>
+    <li>몬스터는 최대 MP가 0이라 <code>paysMp</code>가 거짓이다.</li>
+  </ul>
   <h3>3. 묶음 삭제(ItemDel): 지운 줄은 남기고 표시만 한다</h3>
 <pre>UPDATE dbo.items
    SET delete_ut = @delete_ut
  WHERE item_id = @item_id AND player_id = @player_id AND delete_ut = 0;
 IF @@ROWCOUNT &lt;&gt; 1 ...   -- 없는 묶음·이미 지운 묶음은 오류(0xA0040002)</pre>
-  <p class="note"><code>Src/Server/Sql/items.sql</code> <code>usp_items_delete</code>. 왜: 줄을 지우지 않고 지운 시각만 적는다(DB 규칙의 소프트 삭제). 로그인 적재(<code>usp_players_load</code> ③)는 <code>delete_ut = 0</code>인 줄만 읽는다. World <code>ItemCache::Verify</code>는 태스크의 이전 값이 캐시의 그 묶음(종류·개수)과 같을 때만 받는다.</p>
+  <ul>
+    <li><code>Src/Server/Sql/items.sql</code> <code>usp_items_delete</code>다.</li>
+    <li>줄을 지우지 않고 지운 시각만 적는다(DB 규칙의 소프트 삭제). 로그인 적재(<code>usp_players_load</code> ③)는 <code>delete_ut = 0</code>인 줄만 읽는다.</li>
+    <li>World <code>ItemCache::Verify</code>는 태스크의 이전 값이 캐시의 그 묶음(종류·개수)과 같을 때만 받는다.</li>
+  </ul>
 </section>
 
 <!-- ⑤ 설정·데이터 -->
@@ -236,17 +325,12 @@ id,name,item_type,stackable,atk,def,hp,mp,buy_price,sell_price
 id,key,...,max_mp,hp_regen,mp_regen
 1,knight,...,20,4,1
 2,mage,...,30,2,2</pre>
-  <table>
-    <tr><th>파일·키</th><th>뜻</th></tr>
-    <tr><td><code>items.csv</code> <code>buy_price</code>·<code>sell_price</code></td><td>상점에서 사는 값과 파는 값. 사는 값이 있으면 파는 값보다 커야 한다(사서 바로 팔아 남지 않게). 재료(깃털 2, 털가죽 3, 발톱 4)는 팔기만 된다</td></tr>
-    <tr><td><code>skills.csv</code> <code>mp_cost</code></td><td>기사: 베기 0, 휩쓸기 2, 관통 찌르기 3. 마법사: 마력탄 0, 화염 폭발 3, 번개 창 2. 반사 처치 3. 직업의 첫 기술(기본 공격)은 0이어야 한다</td></tr>
-    <tr><td><code>levels.csv</code> <code>mp_pct</code></td><td>최대 MP에 곱하는 백분율. 지금은 <code>hp_pct</code>와 같은 값이다</td></tr>
-    <tr><td><code>npcs.csv</code></td><td>id·존·자리(존 왼쪽 아래 기준)·보는 방향·역할(shop·villager)·이름·모델·걷는 반지름. <code>Tools/ZoneLayout/build-layout.mjs</code>가 가판대 옆에 맞춰 만든다</td></tr>
-    <tr><td><code>npc_shop_items.csv</code></td><td>상점 NPC마다 파는 아이템. 서버가 읽을 때 NPC가 상점인지, 아이템에 사는 값이 있는지 본다</td></tr>
-    <tr><td><code>zone.cfg</code> <code>regen.interval_ms</code></td><td>자연 회복 박자(기본 3000, 0이면 끔)</td></tr>
-    <tr><td><code>npc.yml</code> <code>NpcShopRange</code>·<code>MaxShopBuyCount</code></td><td>상점 거리 8, 한 번에 사는 개수 99</td></tr>
-  </table>
-  <p class="note">NPC 모델은 polyfork의 merchant·villager·tradesman·village-guard(<code>Tools/Polyfork/models.json</code>)다. 오류 코드는 아이템 대역에 404~406, 새 Npc 대역에 800~802를 두었다.</p>
+  <ul>
+    <li>사는 값과 파는 값은 <code>items.csv</code>에 있다. 사는 값이 있으면 파는 값보다 커야 한다(사서 바로 팔아 남지 않게).</li>
+    <li>상점 NPC마다 파는 아이템은 <code>npc_shop_items.csv</code>에 있고, NPC 자리는 <code>npcs.csv</code>에 있다. 둘 다 <code>Tools/ZoneLayout/build-layout.mjs</code>가 만든다.</li>
+    <li>기술마다 쓰는 MP는 <code>skills.csv</code> <code>mp_cost</code>, 자연 회복 박자는 <code>zone.cfg</code> <code>regen.interval_ms</code>다.</li>
+    <li>키마다 뜻은 ⑥ 접어 두기의 "설정·데이터 키 전체"에 있다.</li>
+  </ul>
 </section>
 
 <!-- ⑥ 접어 두기 -->
@@ -258,33 +342,118 @@ id,key,...,max_mp,hp_regen,mp_regen
 <div class="answer">상점 품목과 값은 <code>npc_shop_items.csv</code>와 <code>items.csv</code>에 있고, 서버와 클라이언트가 같은 파일을 읽습니다. 사기는 Zone의 그 사람 BASIC 레인에서 존·거리·품목·개수를 본 뒤 작업 단위 하나 안에서 가방에 넣고 골드를 깎습니다. 하나라도 실패하면 둘 다 되돌아갑니다. 커밋되면 World가 캐시의 이전 값을 확인하고 DB에 씁니다. 결과 패킷은 작업 단위가 끝날 때 부르는 <code>OnFinished</code>로 보내서 태스크 결과보다 늦게 갑니다. 묶음을 다 팔거나 먹으면 ItemDel 태스크로 지우고, DB는 줄을 지우지 않고 <code>delete_ut</code>를 적습니다. MP는 전투 칸에 HP와 같이 두고, 기술 시작 때 쿨다운 다음에 확인·차감합니다.</div>
     </div>
   </details>
+
+  <details>
+    <summary>요청별 검사와 MP 표</summary>
+    <div class="old">
+    <table>
+      <tr><th>요청</th><th>서버가 보는 것</th><th>바뀌는 것</th></tr>
+      <tr><td>팔기 <code>C2ZNpcShopSell{itemId, count}</code></td><td>내 묶음인가, 개수가 1 이상이고 가진 수 이하인가, 상점이 사는 아이템인가(<code>sell_price</code> 0이면 <code>ItemNotSellable</code>). 패킷에 NPC가 없어서 거리는 보지 않는다</td><td>묶음 개수가 줄거나(ItemCount) 묶음이 지워지고(ItemDel), 골드가 는다(CurrencyUpdate)</td></tr>
+      <tr><td>먹기 <code>C2ZItemUse{itemId}</code></td><td>내 묶음인가, 물약인가(<code>ItemNotUsable</code>), 쓰러져 있지 않은가(<code>ItemUserDead</code>), 먹으면 조금이라도 차는가(<code>ItemNoEffect</code>, HP 물약은 HP, MP 물약은 MP를 본다)</td><td>물약 하나가 줄고, 커밋 뒤 HP는 <code>Z2CHpNotify</code>(둘레 Near, 본인 포함), MP는 <code>Z2CMpNotify</code>(본인만)로 알린다</td></tr>
+    </table>
+    <table>
+      <tr><th>때</th><th>MP</th></tr>
+      <tr><td>입장·존 이동</td><td>가득 찬 채 시작하고, 입장 스냅샷 뒤에 <code>Z2CMpNotify</code>를 보낸다(HP와 같다)</td></tr>
+      <tr><td>기술 시작</td><td>쿨다운을 본 다음 MP를 본다. 모자라면 <code>Z2CAttackRejected</code> NotEnoughMp(8)이고 쿨다운은 쓰지 않는다. 충분하면 깎고 <code>Z2CMpNotify</code></td></tr>
+      <tr><td>자연 회복</td><td><code>zone.cfg</code> <code>regen.interval_ms</code>(3000)마다 직업의 <code>hp_regen</code>·<code>mp_regen</code>만큼. 쓰러져 있으면 멈춘다. 바뀐 쪽만 알린다</td></tr>
+      <tr><td>레벨 업</td><td>최대 MP = 직업 <code>max_mp</code> x 레벨 <code>mp_pct</code> / 100. 살아 있으면 HP와 같이 가득 찬다</td></tr>
+      <tr><td>부활</td><td>HP와 같이 가득 찬다</td></tr>
+    </table>
+    </div>
+  </details>
+
+  <details>
+    <summary>설정·데이터 키 전체</summary>
+    <div class="old">
+    <table>
+      <tr><th>파일·키</th><th>뜻</th></tr>
+      <tr><td><code>items.csv</code> <code>buy_price</code>·<code>sell_price</code></td><td>상점에서 사는 값과 파는 값. 사는 값이 있으면 파는 값보다 커야 한다(사서 바로 팔아 남지 않게). 재료(깃털 2, 털가죽 3, 발톱 4)는 팔기만 된다</td></tr>
+      <tr><td><code>skills.csv</code> <code>mp_cost</code></td><td>기사: 베기 0, 휩쓸기 2, 관통 찌르기 3. 마법사: 마력탄 0, 화염 폭발 3, 번개 창 2. 반사 처치 3. 직업의 첫 기술(기본 공격)은 0이어야 한다</td></tr>
+      <tr><td><code>levels.csv</code> <code>mp_pct</code></td><td>최대 MP에 곱하는 백분율. 지금은 <code>hp_pct</code>와 같은 값이다</td></tr>
+      <tr><td><code>npcs.csv</code></td><td>id·존·자리(존 왼쪽 아래 기준)·보는 방향·역할(shop·villager)·이름·모델·걷는 반지름. <code>Tools/ZoneLayout/build-layout.mjs</code>가 가판대 옆에 맞춰 만든다</td></tr>
+      <tr><td><code>npc_shop_items.csv</code></td><td>상점 NPC마다 파는 아이템. 서버가 읽을 때 NPC가 상점인지, 아이템에 사는 값이 있는지 본다</td></tr>
+      <tr><td><code>zone.cfg</code> <code>regen.interval_ms</code></td><td>자연 회복 박자(기본 3000, 0이면 끔)</td></tr>
+      <tr><td><code>npc.yml</code> <code>NpcShopRange</code>·<code>MaxShopBuyCount</code></td><td>상점 거리 8, 한 번에 사는 개수 99</td></tr>
+    </table>
+    <ul>
+      <li>NPC 모델은 <code>Tools/Polyfork/models.json</code>의 merchant·villager·tradesman·village-guard다.</li>
+      <li>오류 코드는 아이템 대역에 404~406, 새 Npc 대역에 800~802를 두었다.</li>
+    </ul>
+    </div>
+  </details>
+
   <details>
     <summary>판단한 것</summary>
     <div class="old">
-<table>
-<tr><th>무엇</th><th>고른 것</th><th>이유</th></tr>
-<tr><td>팔기의 거리</td><td>보지 않는다</td><td>패킷(<code>C2ZNpcShopSell{itemId, count}</code>)에 NPC가 없다. 클라이언트는 상점 창을 연 동안만 팔기를 보낸다</td></tr>
-<tr><td>결과 패킷 순서</td><td>태스크 결과 뒤</td><td>클라이언트가 결과를 받는 순간 가방·골드가 이미 맞아 있게. 작업 단위에 끝날 때 부르는 함수 하나(<code>OnFinished</code>)를 두었다</td></tr>
-<tr><td>가득 찬 채 물약 먹기</td><td>거절한다(<code>ItemNoEffect</code>), 물약은 그대로</td><td>흔한 MMORPG처럼 "이미 가득 차 있습니다"를 보이고 물약을 잃지 않게 한다. 확인과 채우기가 전투 칸 한 잠금이라 그 사이 HP가 바뀌어도 어긋나지 않는다</td></tr>
-<tr><td>물약 HP·MP 되돌리기</td><td>쓰러짐·가득 참만 거절하고, 커밋 직전 실패는 되돌리지 않는다. 찬 값은 결과 코드와 관계없이 알린다(MP는 결과 앞, HP는 둘레 묶음이라 결과 뒤에 닿을 수 있다)</td><td>HP·MP는 DB에 없는 값이다. 레벨 업의 최대 HP와 같은 규칙</td></tr>
-<tr><td>HP 통지 범위</td><td>둘레 Near + 본인, 고스트로 넘기지 않음. 본인에게도 묶음으로 보내고 보낸 존 번호(<code>zoneId</code>)를 싣는다</td><td>경계 너머 화면은 다음 피격·부활 통지가 맞춘다. 새로 넣은 통지를 고스트 목록에 넣으면 옆 존 처리도 바꿔야 한다. 묶음은 틱 끝이나 10ms 타이머에 나가므로, 물약을 먹은 틱에 경계를 넘으면 옛 존 HP가 존 이동 요청보다 늦게 나가 새 존 입장 HP를 덮을 수 있었다. 그래서 클라이언트·봇은 내 HP 통지가 마지막 입장 통지의 존과 다르면 버린다. 같은 존으로 되돌아오는 입장(존 이동 요청을 World가 되돌려 보낸 경우)은 존 번호가 같아 이 방법으로 거르지 못한다. 그래서 입장 때 보내는 지금 HP도 본인 한 명에게 묶음으로 보낸다. 같은 존 안에서는 묶음을 보내는 스레드 큐에 넣은 순서대로 나가므로, 묶음에 남은 물약 HP가 지금 HP보다 먼저 나간다. 그 대신 입장 HP는 입장 통지보다 늦게(틱 끝이나 10ms 타이머에) 닿는다. 그 사이에 BotServer 봇이 옛 존의 낮은 HP로 쉬기를 정하면 새 존의 가득 찬 HP가 와도 8초 동안 서 있었다. 그래서 BotServer 봇은 존을 옮긴 뒤 새 존의 내 HP를 받기 전에는 쉬기를 새로 정하지 않는다. 클라이언트는 그동안 화면의 HP가 잠깐 옛 값일 뿐이라 그대로 둔다. 다른 채널의 같은 존으로 돌아오는 경우는 서버 프로세스가 달라 이 순서가 지켜지지 않는다(추측, 재현하지 않음). 피격 통지(<code>Z2CAttackNotify</code>)도 둘레 묶음이라, 맞은 틱의 묶음이 아직 나가지 않은 채 경계를 넘으면 옛 존에서 맞은 남은 HP(<code>targetHp</code>)가 새 존 입장 HP보다 늦게 닿을 수 있다. 새 존은 HP가 가득이라 회복 통지가 더 오지 않아, 받아들이면 다음에 맞을 때까지 그 값이 남는다. BotServer 봇은 그 값으로 쉬기를 되풀이했다. 그래서 피격 통지에도 판정한 존 번호를 싣고, 클라이언트·봇은 내가 맞은 통지가 마지막 입장 통지의 존과 다르면 남은 HP를 내 HP로 쓰지 않는다(남의 HP 표시는 그대로 쓴다)</td></tr>
-<tr><td>MP 통지 순서</td><td>BASIC(기술·물약)과 TICK(회복)에서 따로 나가고, 통지마다 순번(<code>seq</code>)과 보낸 존 번호를 싣는다. 클라이언트·봇은 마지막 입장 통지의 존과 다른 존의 통지를 버리고, 같은 존에서는 순번이 작은 옛 값을 버리며, 입장 통지에서 순번을 다시 센다. 존 이동 중에는 보내지 않고, 입장할 때와 존 이동이 되돌아왔을 때 지금 HP·MP를 본인에게 한 번 보낸다</td><td>값을 읽은 순서와 보낸 순서가 달라 옛 값이 늦게 닿을 수 있다. MP가 가득 차면 회복 통지가 더 없어서, 늦게 닿은 옛 값이 다음 기술까지 남았다(클라이언트·봇이 쓸 수 있는 기술을 걸렀다). 순번은 전투 칸이 값과 같은 잠금 안에서 올린다. 옛 존의 통지는 다른 서버 연결로 와서 새 존의 입장보다 늦게 닿을 수 있는데, 순번은 존마다 0부터라 옛 존의 큰 순번이 새 존 통지를 오래 막았다. 그래서 존 번호로 먼저 거른다. 통지를 한 스레드 큐로 모으는 방법도 있지만, 기술 뒤 MP 표시가 다음 틱(최대 50ms)까지 늦어진다</td></tr>
-<tr><td>DB 삭제</td><td>소프트 삭제(<code>delete_ut</code>)</td><td>DB 규칙. 적재는 지운 줄을 빼고 읽는다</td></tr>
-<tr><td>BotServer 의 MP</td><td>모자라면 그 공격만 기본 기술로</td><td>행동 트리에 가지를 늘리지 않고, 서서 MP를 기다리지 않게. 서버가 NotEnoughMp로 거절하면 다음 MP 통지까지 기본 기술</td></tr>
-</table>
+    <h3>팔기의 거리: 보지 않는다</h3>
+    <ul>
+      <li>패킷(<code>C2ZNpcShopSell{itemId, count}</code>)에 NPC가 없다.</li>
+      <li>클라이언트는 상점 창을 연 동안만 팔기를 보낸다.</li>
+    </ul>
+    <h3>결과 패킷 순서: 태스크 결과 뒤</h3>
+    <ul>
+      <li>클라이언트가 결과를 받는 순간 가방·골드가 이미 맞아 있게 했다.</li>
+      <li>그래서 작업 단위에 끝날 때 부르는 함수 하나(<code>OnFinished</code>)를 두었다.</li>
+    </ul>
+    <h3>가득 찬 채 물약 먹기: 거절한다(<code>ItemNoEffect</code>), 물약은 그대로</h3>
+    <ul>
+      <li>흔한 MMORPG처럼 "이미 가득 차 있습니다"를 보이고 물약을 잃지 않게 한다.</li>
+      <li>확인과 채우기가 전투 칸 한 잠금이라, 그 사이 HP가 바뀌어도 어긋나지 않는다.</li>
+    </ul>
+    <h3>물약 HP·MP 되돌리기: 쓰러짐·가득 참만 거절</h3>
+    <ul>
+      <li>커밋 직전 실패는 되돌리지 않는다. HP·MP는 DB에 없는 값이고, 레벨 업의 최대 HP와 같은 규칙이다.</li>
+      <li>찬 값은 결과 코드와 관계없이 알린다(MP는 결과 앞, HP는 둘레 묶음이라 결과 뒤에 닿을 수 있다).</li>
+      <li>실패에서 통지를 빼면, 물약으로 가득 찬 경우 회복 통지가 더 오지 않아 화면이 물약 전 값에 남았다.</li>
+      <li>본인 HP만 따로 바로 보내면, 아직 묶음에 남은 피격 통지보다 먼저 닿아 클라이언트가 물약 전 피격 값을 마지막으로 쥔다.</li>
+    </ul>
+    <h3>HP 통지 범위: 둘레 Near + 본인, 고스트로 넘기지 않음</h3>
+    <ul>
+      <li>본인에게도 묶음으로 보내고, 보낸 존 번호(<code>zoneId</code>)를 싣는다.</li>
+      <li>경계 너머 화면은 다음 피격·부활 통지가 맞춘다. 새로 넣은 통지를 고스트 목록에 넣으면 옆 존 처리도 바꿔야 한다.</li>
+      <li>묶음은 틱 끝이나 10ms 타이머에 나간다. 그래서 물약을 먹은 틱에 경계를 넘으면, 옛 존 HP가 존 이동 요청보다 늦게 나가 새 존 입장 HP를 덮을 수 있었다. 그래서 클라이언트·봇은 내 HP 통지가 마지막 입장 통지의 존과 다르면 버린다.</li>
+      <li>같은 존으로 되돌아오는 입장(존 이동 요청을 World가 되돌려 보낸 경우)은 존 번호가 같아 이 방법으로 거르지 못한다. 그래서 입장 때 보내는 지금 HP도 본인 한 명에게 묶음으로 보낸다. 같은 존 안에서는 묶음을 보내는 스레드 큐에 넣은 순서대로 나가므로, 묶음에 남은 물약 HP가 지금 HP보다 먼저 나간다.</li>
+      <li>그 대신 입장 HP는 입장 통지보다 늦게(틱 끝이나 10ms 타이머에) 닿는다. 그 사이에 BotServer 봇이 옛 존의 낮은 HP로 쉬기를 정하면, 새 존의 가득 찬 HP가 와도 8초 동안 서 있었다. 그래서 BotServer 봇은 존을 옮긴 뒤 새 존의 내 HP를 받기 전에는 쉬기를 새로 정하지 않는다. 클라이언트는 그동안 화면의 HP가 잠깐 옛 값일 뿐이라 그대로 둔다.</li>
+      <li>다른 채널의 같은 존으로 돌아오는 경우는 서버 프로세스가 달라 이 순서가 지켜지지 않는다(추측, 재현하지 않음).</li>
+      <li>피격 통지(<code>Z2CAttackNotify</code>)도 둘레 묶음이다. 맞은 틱의 묶음이 아직 나가지 않은 채 경계를 넘으면, 옛 존에서 맞은 남은 HP(<code>targetHp</code>)가 새 존 입장 HP보다 늦게 닿을 수 있다. 새 존은 HP가 가득이라 회복 통지가 더 오지 않아, 받아들이면 다음에 맞을 때까지 그 값이 남는다. BotServer 봇은 그 값으로 쉬기를 되풀이했다.</li>
+      <li>그래서 피격 통지에도 판정한 존 번호를 싣고, 클라이언트·봇은 내가 맞은 통지가 마지막 입장 통지의 존과 다르면 남은 HP를 내 HP로 쓰지 않는다(남의 HP 표시는 그대로 쓴다).</li>
+    </ul>
+    <h3>MP 통지 순서: 통지마다 순번과 존 번호</h3>
+    <ul>
+      <li>MP 통지는 BASIC(기술·물약)과 TICK(회복)에서 따로 나간다. 통지마다 순번(<code>seq</code>)과 보낸 존 번호를 싣는다.</li>
+      <li>클라이언트·봇은 마지막 입장 통지의 존과 다른 존의 통지를 버리고, 같은 존에서는 순번이 작은 옛 값을 버리며, 입장 통지에서 순번을 다시 센다.</li>
+      <li>존 이동 중에는 보내지 않고, 입장할 때와 존 이동이 되돌아왔을 때 지금 HP·MP를 본인에게 한 번 보낸다.</li>
+      <li>이유: 값을 읽은 순서와 보낸 순서가 달라 옛 값이 늦게 닿을 수 있다. MP가 가득 차면 회복 통지가 더 없어서, 늦게 닿은 옛 값이 다음 기술까지 남았다(클라이언트·봇이 쓸 수 있는 기술을 걸렀다).</li>
+      <li>순번은 전투 칸이 값과 같은 잠금 안에서 올린다. 옛 존의 통지는 다른 서버 연결로 와서 새 존의 입장보다 늦게 닿을 수 있는데, 순번은 존마다 0부터라 옛 존의 큰 순번이 새 존 통지를 오래 막았다. 그래서 존 번호로 먼저 거른다.</li>
+      <li>통지를 한 스레드 큐로 모으는 방법도 있지만, 기술 뒤 MP 표시가 다음 틱(최대 50ms)까지 늦어진다.</li>
+    </ul>
+    <h3>DB 삭제: 소프트 삭제(<code>delete_ut</code>)</h3>
+    <ul>
+      <li>DB 규칙이다. 적재는 지운 줄을 빼고 읽는다.</li>
+    </ul>
+    <h3>BotServer 의 MP: 모자라면 그 공격만 기본 기술로</h3>
+    <ul>
+      <li>행동 트리에 가지를 늘리지 않고, 서서 MP를 기다리지 않게 했다.</li>
+      <li>서버가 NotEnoughMp로 거절하면 다음 MP 통지까지 기본 기술을 쓴다.</li>
+    </ul>
     </div>
   </details>
+
   <details>
     <summary>테스트</summary>
     <div class="old">
-<ul>
-<li>ZoneTests <code>ZoneFlowShopTest</code>: 사기 성공(태스크 결과 다음에 사기 결과), 거절 전부(다른 존·먼 NPC·마을 사람·안 파는 품목·개수·골드), 가방 가득, 팔기 일부·전부(ItemDel)·오류, 물약 HP·MP와 통지, 쓰러지면 못 먹고 묶음이 되돌아옴, 입장 MP 통지와 NotEnoughMp가 쿨다운을 쓰지 않음, 회복 박자</li>
-<li>ZoneTests <code>CombatTest</code>·<code>LevelTest</code>·<code>GameDataTest</code>: MP 차감·회복·부활·레벨 업, 상점 표 검사(중복 품목, 상점 아닌 NPC, 사는 값 없는 아이템)</li>
-<li>WorldTests <code>WorldCacheVerifyTest</code>(ItemDel 이전 값 확인), <code>ShopDbTest</code>(전용 계정 <code>wt_shop</code>: 사고 다 팔면 다음 로그인에 묶음이 없다, 캐시에 없는 묶음 삭제는 쓰기 전에 거절)</li>
-<li>ClientTests <code>ShopTests</code>(가방 태스크 적용·상점 계산·마을 사람 걷기), <code>GameDataSnapshotTests.ItemsNpcsAndMp</code></li>
-<li>BotServerTests <code>SkillWithoutEnoughMpFallsBackToTheBasicSkill</code>, <code>LowHpBotCrossingIntoAZoneDoesNotRestBeforeItsNewHpArrives</code>(입장 통지와 내 HP가 다른 틱에 와도 쉬지 않는다), <code>OwnAttackNotifyFromThePreviousZoneIsIgnored</code>(옛 존에서 맞은 남은 HP로는 쉬지 않는다)</li>
-</ul>
-<p>확인용 클라이언트 인자 <code>--shop-demo</code>: 상점까지 걸어가 HP 물약 3개와 MP 물약 2개를 사고, 반사 처치로 MP를 쓰고, 물약 두 개를 먹고, HP 물약 하나를 판다. 끝에 요약 줄 <code>shop=bought:5,sold:1,...</code>·<code>mp=</code>·<code>shopErrors=</code>를 남긴다. 골드가 모자란 새 계정이면 <code>shopErrors=200:...</code>(NotEnoughCurrency)가 남는다.</p>
+    <ul>
+      <li>ZoneTests <code>ZoneFlowShopTest</code>: 사기 성공(태스크 결과 다음에 사기 결과), 거절(다른 존·먼 NPC·마을 사람·안 파는 품목·개수·골드), 가방 가득, 팔기 일부·전부(ItemDel), 물약 HP·MP와 통지, 쓰러지면 못 먹고 묶음이 되돌아옴, 하나도 차지 않으면 거절, 태스크 쓰기 실패 때 되돌리기.</li>
+      <li>ZoneTests <code>CombatComponentTest</code>: 기술이 MP를 쓰고, MP가 모자라면 쿨다운을 쓰지 않고 거절한다.</li>
+      <li>WorldTests <code>WorldCacheVerifyTest</code>(ItemDel 이전 값 확인), <code>ShopDbTest</code>(전용 계정 <code>wt_shop</code>: 사고 다 팔면 다음 로그인에 묶음이 없다, 캐시에 없는 묶음 삭제는 쓰기 전에 거절).</li>
+      <li>ClientTests <code>GameDataSnapshotTests.ItemsNpcsAndMp</code>: 아이템·NPC·MP 데이터를 읽은 값.</li>
+      <li>만들 때는 입장 MP 통지, 회복 박자, MP 회복·부활·레벨 업, 상점 표 검사(중복 품목, 상점 아닌 NPC, 사는 값 없는 아이템), 클라이언트 가방 태스크 적용·상점 계산·마을 사람 걷기도 테스트로 확인했다. 그 테스트는 지금 저장소에 없다.</li>
+      <li>BotServer 봇이 MP가 모자라면 기본 기술을 쓰는 것, 존을 옮긴 뒤 새 HP가 오기 전에는 쉬지 않는 것, 옛 존에서 맞은 남은 HP로는 쉬지 않는 것도 만들 때 확인했다. BotServer 는 지금 테스트 실행 파일이 없다.</li>
+    </ul>
+    <ul>
+      <li>확인용 클라이언트 인자 <code>--shop-demo</code>: 상점까지 걸어가 HP 물약 3개와 MP 물약 2개를 사고, 반사 처치로 MP를 쓰고, 물약 두 개를 먹고, HP 물약 하나를 판다.</li>
+      <li>끝에 요약 줄 <code>shop=bought:5,sold:1,...</code>·<code>mp=</code>·<code>shopErrors=</code>를 남긴다. 골드가 모자란 새 계정이면 <code>shopErrors=200:...</code>(NotEnoughCurrency)가 남는다.</li>
+    </ul>
     </div>
   </details>
 </section>

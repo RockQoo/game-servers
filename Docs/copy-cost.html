@@ -70,7 +70,7 @@
 <header>
   <a class="more" href="index.html#fix">← 기록 목록</a>
   <h1>복사 줄이기와 서버 사이 패킷 앞부분 통일</h1>
-  <p class="lead">2026-12-03 · 커밋 <code>caabe42</code>(입장 패킷 옮기기) · <code>014bcb3</code>(알림 패킷 데이터 옮기기, 조회 합치기) · <code>2c2073e</code>(앞부분 통일) · ⑦ 레인 메시지 풀 시험은 2026-12-08</p>
+  <p class="lead">커밋 <code>caabe42</code>(입장 패킷 옮기기) · <code>014bcb3</code>(알림 패킷 데이터 옮기기, 조회 합치기) · <code>2c2073e</code>(앞부분 통일) · 메모리 풀 시험은 브랜치 <code>pool/lane-message</code>·<code>pool/send-frame</code></p>
 </header>
 
 <main>
@@ -78,14 +78,27 @@
 <!-- ① 이슈 -->
 <section id="issue">
   <h2>① 이슈</h2>
-  <p class="one">Zone이 입장 패킷을 받으면, 안에 든 우편 목록을 한 번 더 복사해서 플레이어에게 넣었다. 채팅 문장과 시야(AOI) 알림 패킷 데이터도 다음 단계로 넘길 때 다시 복사했다. 또 서버 사이 패킷은 종류마다 세션ID와 플레이어ID가 적힌 위치가 달라서, 패킷ID마다 "패킷 데이터의 어디를 읽을지"를 표에 따로 등록해야 했다. 그래서 필요 없는 복사와 메모리 할당이 생겼고, 새 패킷을 만들 때마다 표 등록을 잊지 않아야 했다.</p>
-  <p class="note">부하 봇을 만들기 전에 코드를 읽어 찾은 것이다. 이 복사 때문에 서버가 느려진 것을 측정한 기록은 없다. 나중에 봇 500명에서 생긴 멈춤은 이것과 다른 원인이었다(<a href="send-batching.html">송신 묶기</a>).</p>
+  <ul>
+    <li>Zone이 입장 패킷을 받으면, 안에 든 우편 목록을 한 번 더 복사해서 플레이어에게 넣었다.</li>
+    <li>채팅 문장과 시야(AOI) 알림 패킷 데이터도 다음 단계로 넘길 때 다시 복사했다.</li>
+    <li>서버 사이 패킷은 종류마다 세션ID와 플레이어ID가 적힌 위치가 달라서, 패킷ID(PacketId)마다 읽을 위치를 표에 따로 등록해야 했다.</li>
+    <li>그래서 필요 없는 복사와 메모리 할당이 생겼고, 새 패킷을 만들 때마다 표 등록을 잊지 않아야 했다.</li>
+    <li>뒤에 World가 받은 패킷 하나마다 메모리를 4번 할당하는 것도 메모리 풀로 줄여 보는 시험을 했다(4번 항목).</li>
+  </ul>
+  <div class="nums">
+    <div class="num"><small>1~3. 고친 자리</small>입장 패킷 · 알림 패킷 데이터 · 서버 사이 패킷</div>
+    <div class="num"><small>4. World 패킷 하나에 쓴 CPU 시간</small>7.21 → 6.47µs</div>
+    <div class="num"><small>4. World 메모리 최대</small>약 16 → 약 52MB</div>
+    <div class="num"><small>4. 판정</small>넣지 않음 (브랜치에만)</div>
+  </div>
+  <p class="note">1~3은 부하 봇을 만들기 전에 코드를 읽어 찾은 것이다. 이 복사 때문에 서버가 느려진 것을 측정한 기록은 없다. 나중에 봇 500명에서 생긴 멈춤은 이것과 다른 원인이었다(<a href="send-batching.html">송신 묶기</a>).</p>
 </section>
 
 <!-- ② 문제 지점 -->
 <section id="where">
   <h2>② 문제 지점</h2>
-  <p class="one">문제는 두 군데였다. 위쪽은 받은 패킷의 목록·문자열을 새 주인에게 넘길 때 복사한 자리이고, 아래쪽은 패킷이 누구 것인지 알아내려고 패킷ID마다 표를 찾던 자리다.</p>
+
+  <h3>1~3. 받은 패킷을 복사하는 자리와 패킷ID마다 표를 찾는 자리</h3>
   <svg viewBox="0 0 960 240" role="img" aria-label="받은 패킷을 복사하는 자리와 패킷ID마다 표를 찾는 자리">
     <text x="10" y="22" font-size="13" font-weight="700">받은 패킷의 데이터 넘기기</text>
     <rect class="b" x="10" y="35" width="170" height="70" rx="8"/>
@@ -120,30 +133,78 @@
     <rect class="b" x="785" y="160" width="165" height="70" rx="8"/>
     <text x="867" y="200" font-size="12.5" text-anchor="middle">스레드 큐(Lane) 고르기</text>
   </svg>
-  <table>
-    <tr><th>자리</th><th>코드 위치</th><th>하던 일</th></tr>
-    <tr><td>Zone 입장</td><td><code>ZoneServer/Src/Processor/ZoneProcessor.cpp</code> (<code>caabe42^</code>)</td><td>입장 패킷을 <code>const&amp;</code>로 받아, 우편 목록(<code>packet.mails</code>)을 복사해서 우편함을 만들었다</td></tr>
-    <tr><td>Zone 알림</td><td><code>ZoneServer/Src/Zone/Zone.cpp</code> <code>FanoutTo</code> (<code>014bcb3^</code>)</td><td>알림 패킷 데이터(<code>span</code>)으로 새 vector를 만들어 시야 알림 스레드 큐로 넘겼다</td></tr>
-    <tr><td>누구 패킷인지</td><td><code>Server/Core/Src/Packet/OwnerIdTable.h</code> (<code>2c2073e^</code>)</td><td>패킷ID마다 등록한 읽기 함수로 패킷 데이터에서 세션ID·플레이어ID를 읽었다</td></tr>
-  </table>
+  <ul>
+    <li>Zone 입장 처리(<code>ZoneServer/Src/Processor/ZoneProcessor.cpp</code>, <code>caabe42^</code>)는 입장 패킷을 <code>const&amp;</code>로 받아, 우편 목록(<code>packet.mails</code>)을 복사해서 우편함을 만들었다.</li>
+    <li>Zone 알림(<code>ZoneServer/Src/Zone/Zone.cpp</code> <code>FanoutTo</code>, <code>014bcb3^</code>)은 알림 패킷 데이터(<code>span</code>)로 새 vector를 만들어 시야 알림 스레드 큐로 넘겼다.</li>
+    <li>누구 패킷인지는 <code>Server/Core/Src/Packet/OwnerIdTable.h</code>(<code>2c2073e^</code>)가 패킷ID마다 등록한 읽기 함수로 패킷 데이터에서 세션ID·플레이어ID를 읽어 알아냈다.</li>
+  </ul>
+
+  <h3>4. World가 받은 패킷 하나마다 할당 4번</h3>
+  <svg viewBox="0 0 960 150" role="img" aria-label="World 가 받은 패킷 하나마다 할당 4번">
+    <rect class="b" x="10" y="35" width="200" height="80" rx="10"/>
+    <text x="110" y="63" font-size="13" text-anchor="middle" font-weight="700">네트워크 스레드</text>
+    <text x="110" y="85" font-size="12" text-anchor="middle" class="tb">Message·본문·payload 할당</text>
+    <text x="110" y="103" font-size="11.5" text-anchor="middle" class="m">3번</text>
+    <path class="lnb" d="M210,75 L270,75"/>
+    <rect class="b" x="270" y="35" width="230" height="80" rx="10"/>
+    <text x="385" y="63" font-size="13" text-anchor="middle" font-weight="700">서버 연결 스레드 큐</text>
+    <text x="385" y="85" font-size="12" text-anchor="middle" class="tb">Message 하나 더 할당</text>
+    <text x="385" y="103" font-size="11.5" text-anchor="middle" class="m">1번</text>
+    <path class="lnb" d="M500,75 L560,75"/>
+    <rect class="b" x="560" y="35" width="230" height="80" rx="10"/>
+    <text x="675" y="63" font-size="13" text-anchor="middle" font-weight="700">사람별 스레드 큐</text>
+    <text x="675" y="85" font-size="12" text-anchor="middle" class="tb">넷 다 해제</text>
+    <text x="675" y="103" font-size="11.5" text-anchor="middle" class="m">할당한 스레드와 다름</text>
+    <rect class="bad" x="810" y="35" width="140" height="80" rx="10"/>
+    <text x="880" y="68" font-size="12.5" text-anchor="middle">1초에</text>
+    <text x="880" y="90" font-size="12.5" text-anchor="middle" class="tb">약 28만 번 할당</text>
+  </svg>
+  <ul>
+    <li>부하 측정에서 할당 계수기 1위가 World의 스레드 큐 메시지(<code>LaneMessage</code>, 1초에 약 19만 번)였다.</li>
+    <li>그 전에 따로 잰 값으로는 World가 받은 패킷 하나의 할당·해제 시간이 약 479ns였고, CPU 코어 하나의 3.35%였다.</li>
+  </ul>
 </section>
 
 <!-- ③ 원인 -->
 <section id="cause">
   <h2>③ 원인</h2>
+  <svg viewBox="0 0 960 190" role="img" aria-label="임시 패킷의 수명과 패킷마다 다른 ID 자리">
+    <text x="20" y="22" font-size="14" font-weight="700">임시 패킷은 핸들러가 끝나면 버려진다</text>
+    <rect class="b" x="20" y="38" width="130" height="44" rx="8"/><text x="85" y="65" font-size="12.5" text-anchor="middle">디스패처가 해석</text>
+    <path class="ln" d="M150,60 L180,60"/>
+    <rect class="bad" x="180" y="38" width="130" height="44" rx="8"/><text x="245" y="58" font-size="12.5" text-anchor="middle">핸들러</text><text x="245" y="75" font-size="11.5" text-anchor="middle" class="tb">const&amp;: 옮기기 못 함</text>
+    <path class="ln" d="M310,60 L340,60"/>
+    <rect class="b" x="340" y="38" width="100" height="44" rx="8"/><text x="390" y="65" font-size="12.5" text-anchor="middle">버려짐</text>
+    <text x="20" y="108" font-size="12" class="m">다시 쓰지 않을 원본인데도, 다음 단계로 넘기려면 복사해야 했다.</text>
+
+    <text x="500" y="22" font-size="14" font-weight="700">패킷마다 ID 자리가 달랐다 (예)</text>
+    <text x="500" y="56" font-size="12" class="m">패킷 1</text>
+    <rect class="k1" x="560" y="40" width="80" height="24"/><text x="600" y="57" font-size="11.5" text-anchor="middle">세션ID</text>
+    <rect class="b" x="640" y="40" width="220" height="24"/><text x="750" y="57" font-size="11.5" text-anchor="middle">나머지 필드</text>
+    <text x="500" y="92" font-size="12" class="m">패킷 2</text>
+    <rect class="b" x="560" y="76" width="120" height="24"/><text x="620" y="93" font-size="11.5" text-anchor="middle">다른 필드</text>
+    <rect class="k1" x="680" y="76" width="80" height="24"/><text x="720" y="93" font-size="11.5" text-anchor="middle">세션ID</text>
+    <rect class="k3" x="760" y="76" width="100" height="24"/><text x="810" y="93" font-size="11.5" text-anchor="middle">플레이어ID</text>
+    <text x="500" y="128" font-size="12" class="m">패킷 3</text>
+    <rect class="b" x="560" y="112" width="200" height="24"/><text x="660" y="129" font-size="11.5" text-anchor="middle">다른 필드</text>
+    <rect class="k3" x="760" y="112" width="100" height="24"/><text x="810" y="129" font-size="11.5" text-anchor="middle">플레이어ID</text>
+    <text x="500" y="164" font-size="12" class="m">받는 쪽은 패킷ID로 표를 찾아야 어디를 읽을지 알았다.</text>
+  </svg>
   <ul>
-    <li>디스패처가 해석한 패킷은 핸들러가 끝나면 버려지는 임시 객체다. 그런데 핸들러가 <code>const&amp;</code>로 받아서 원본을 옮길 수 없었고, 새 주인에게 넘기려면 복사해야 했다.</li>
+    <li>디스패처가 해석한 패킷은 핸들러가 끝나면 버려지는 임시 객체다. 그런데 핸들러가 <code>const&amp;</code>로 받아서 원본을 옮길 수 없었고, 다음 단계로 넘기려면 복사해야 했다.</li>
     <li>서버 사이 패킷에 세션ID·플레이어ID를 패킷마다 다른 필드로 넣었다. 그래서 받는 쪽은 패킷ID를 보고, 그 패킷의 어느 위치를 읽어야 하는지 표에서 찾아야 했다.</li>
     <li>컨테이너에서 같은 키를 찾은 뒤 다시 넣거나 지우는 자리도 있었다. 한 번 찾으면 될 것을 두 번 찾았다.</li>
+    <li>World 받기 경로는 메시지, 본문, 받은 패킷 데이터를 따로 할당했고, 할당한 스레드와 다른 스레드가 해제했다.</li>
   </ul>
 </section>
 
-<!-- ④ 구조 변경 -->
+<!-- ④ 구조 전·후 -->
 <section id="change">
-  <h2>④ 구조 변경</h2>
-  <p class="one">임시 패킷은 <code>&amp;&amp;</code>로 받아 목록·문자열을 새 주인에게 옮긴다(<code>std::move</code>). 서버 사이 패킷은 서버 연결(Link)마다 한 모양으로 맞췄다. 패킷 앞에 세션ID(Zone과 World 사이는 플레이어ID도)를 붙이고, 원래 패킷은 그 뒤에 그대로 싣는다. 받는 쪽은 앞부분만 읽고 스레드 큐를 고른다.</p>
-  <h3>이전</h3>
+  <h2>④ 구조 전·후</h2>
+
+  <h3>1~3. 옮기기와 서버 연결마다 한 앞부분</h3>
   <svg viewBox="0 0 960 120" role="img" aria-label="이전 구조: 복사, 패킷ID마다 표 찾기">
+    <text x="10" y="16" font-size="13" font-weight="700" class="tb">전</text>
     <rect class="bad" x="10" y="25" width="290" height="70" rx="10"/>
     <text x="155" y="53" font-size="13" text-anchor="middle" font-weight="700">임시 패킷 → const&amp; 핸들러</text>
     <text x="155" y="75" font-size="12" text-anchor="middle">목록·문자열을 복사해서 넘김</text>
@@ -155,11 +216,11 @@
     <rect class="b" x="730" y="25" width="220" height="70" rx="10"/>
     <text x="840" y="65" font-size="13" text-anchor="middle">스레드 큐 → 핸들러</text>
   </svg>
-  <h3>이후</h3>
   <svg viewBox="0 0 960 120" role="img" aria-label="이후 구조: 옮기기, 앞부분만 읽기">
+    <text x="10" y="16" font-size="13" font-weight="700" class="tg">후</text>
     <rect class="good" x="10" y="25" width="290" height="70" rx="10"/>
     <text x="155" y="53" font-size="13" text-anchor="middle" font-weight="700">임시 패킷 → &amp;&amp; 핸들러</text>
-    <text x="155" y="75" font-size="12" text-anchor="middle">목록·문자열을 새 주인에게 옮김</text>
+    <text x="155" y="75" font-size="12" text-anchor="middle">목록·문자열을 다음 단계로 옮김</text>
     <path class="lng" d="M300,60 L350,60"/>
     <rect class="good" x="350" y="25" width="330" height="70" rx="10"/>
     <text x="515" y="53" font-size="13" text-anchor="middle" font-weight="700">서버 연결마다 한 모양</text>
@@ -169,19 +230,46 @@
     <text x="840" y="53" font-size="13" text-anchor="middle">스레드 큐 → 핸들러</text>
     <text x="840" y="75" font-size="11.5" text-anchor="middle" class="m">ID는 문맥 구조체로 받음</text>
   </svg>
-  <table>
-    <tr><th>자리</th><th>이전</th><th>이후</th></tr>
-    <tr><td>입장 패킷 (<code>caabe42</code>)</td><td><code>const&amp;</code>로 받아 목록 복사</td><td>디스패처에 <code>&amp;&amp;</code> 핸들러 등록을 더했다. 입장 처리가 부르는 콘텐츠 파일의 <code>Init</code>이 자기 목록(우편, 아이템)을 모델로 옮긴다. 재화는 고정 필드라 <code>const&amp;</code>로 읽는다</td></tr>
-    <tr><td>알림 패킷 데이터 (<code>014bcb3</code>)</td><td>span으로 새 vector를 만듦</td><td><code>Fanout</code>·<code>FanoutTo</code>가 vector를 <code>&amp;&amp;</code>로 받아 그대로 옮긴다. 우편·채팅 문자열과 World의 <code>ToBytes</code> 결과도 같은 원칙이다</td></tr>
-    <tr><td>찾고 다시 넣기 (<code>014bcb3</code>)</td><td><code>contains</code> + <code>operator[]</code>, <code>find</code> 뒤 복사하고 <code>erase</code></td><td><code>try_emplace</code>, <code>extract</code>로 한 번에. <code>AoiGrid::Enter</code>도 <code>try_emplace</code>, 유닛 넣기는 <code>insert_or_assign</code></td></tr>
-    <tr><td>서버 사이 패킷 (<code>2c2073e</code>)</td><td>패킷마다 다른 필드 + <code>OwnerIdTable</code></td><td>Gateway → World는 <code>G2WRelay</code>, World → Zone은 <code>W2ZPlayerStream</code>, Zone → World는 <code>Z2WPlayerStream</code> 하나에 싣는다. 접속·끊김·입장·퇴장도 이 안에 싣는다. <code>OwnerIdTable</code>은 지웠다</td></tr>
-  </table>
+  <ol>
+    <li>입장 패킷(<code>caabe42</code>): 디스패처에 <code>&amp;&amp;</code> 핸들러 등록을 더했다. 입장 처리가 부르는 콘텐츠 파일의 <code>Init</code>이 자기 목록(우편, 아이템)을 모델로 옮긴다. 재화는 고정 필드라 <code>const&amp;</code>로 읽는다.</li>
+    <li>알림 패킷 데이터(<code>014bcb3</code>): <code>Fanout</code>·<code>FanoutTo</code>가 vector를 <code>&amp;&amp;</code>로 받아 그대로 옮긴다. 우편·채팅 문자열과 World의 <code>ToBytes</code> 결과도 같은 원칙이다.</li>
+    <li>찾고 다시 넣기(<code>014bcb3</code>): <code>contains</code> + <code>operator[]</code>는 <code>try_emplace</code>로, <code>find</code> 뒤 복사하고 <code>erase</code>하던 것은 <code>extract</code>로 바꿨다. <code>AoiGrid::Enter</code>도 <code>try_emplace</code>이고, 유닛 넣기는 <code>insert_or_assign</code>이다.</li>
+    <li>서버 사이 패킷(<code>2c2073e</code>): Gateway가 World로 보낼 때는 <code>G2WRelay</code>, World가 Zone으로 보낼 때는 <code>W2ZPlayerStream</code>, Zone이 World로 보낼 때는 <code>Z2WPlayerStream</code> 하나에 싣는다. 접속·끊김·입장·퇴장도 이 안에 싣고, <code>OwnerIdTable</code>은 지웠다.</li>
+  </ol>
+
+  <h3>4. 메모리 풀과 보내기 임시 vector 없애기 (시험)</h3>
+  <svg viewBox="0 0 960 170" role="img" aria-label="스레드마다 빈 블록 목록을 두고 128개 묶음으로 전역과 주고받는 풀">
+    <rect class="k1" x="20" y="30" width="250" height="110" rx="10"/>
+    <text x="145" y="54" font-size="13" text-anchor="middle" font-weight="700">스레드 캐시 (스레드마다)</text>
+    <text x="145" y="76" font-size="12" text-anchor="middle">크기 구간 21개(4096B까지)</text>
+    <text x="145" y="96" font-size="12" text-anchor="middle">구간마다 빈 블록 목록</text>
+    <text x="145" y="122" font-size="11.5" text-anchor="middle" class="m">빌리기·돌려주기는 여기서</text>
+    <path class="lng" d="M270,70 L420,70"/>
+    <text x="345" y="60" font-size="11.5" text-anchor="middle">묶음의 2배가 되면</text>
+    <text x="345" y="90" font-size="11.5" text-anchor="middle">128개를 넘김</text>
+    <path class="ln" d="M420,115 L270,115"/>
+    <text x="345" y="133" font-size="11.5" text-anchor="middle" class="m">비면 묶음을 통째로 받음</text>
+    <rect class="k3" x="420" y="30" width="200" height="110" rx="10"/>
+    <text x="520" y="76" font-size="13" text-anchor="middle" font-weight="700">전역 묶음 목록</text>
+    <text x="520" y="98" font-size="12" text-anchor="middle">128개 단위</text>
+    <rect class="b" x="660" y="30" width="280" height="110" rx="10"/>
+    <text x="800" y="54" font-size="13" text-anchor="middle" font-weight="700">블록 앞 16B 머리</text>
+    <text x="800" y="76" font-size="12" text-anchor="middle">크기 구간, 빌려 간 스레드</text>
+    <text x="800" y="98" font-size="12" text-anchor="middle">다른 스레드가 돌려준 것을 센다</text>
+    <text x="800" y="122" font-size="11.5" text-anchor="middle" class="m">스위치 CORE_LANE_POOL</text>
+    <text x="20" y="162" font-size="12" class="m">쓰는 곳: 스레드 큐 메시지, PushMsg 본문, World의 받은 패킷 데이터</text>
+  </svg>
+  <ul>
+    <li>메모리 풀 시험(<code>pool/lane-message</code>)은 <code>Core::LanePool</code>을 만들어 스레드 큐 메시지, <code>PushMsg</code> 본문, World의 받은 패킷 데이터에 썼다.</li>
+    <li>보내기 임시 vector 없애기 시험(<code>pool/send-frame</code>)에서는 <code>SendPacket</code>이 임시 vector를 만들지 않고, 잠금 안에서 보낼 버퍼에 바로 쓴다(<code>AppendFrame</code>).</li>
+    <li>같은 시험에서 Zone 알림도 헤더, 앞부분, 패킷 데이터를 보낼 버퍼에 바로 쓴다. 바이트가 전과 같은지는 테스트로 확인했다.</li>
+  </ul>
 </section>
 
-<!-- ⑤ 핵심 코드 전후 -->
+<!-- ⑤ 핵심 코드 전·후 -->
 <section id="code">
-  <h2>⑤ 핵심 코드 전후</h2>
-  <h3>입장 패킷: 우편 목록 복사에서 옮기기로</h3>
+  <h2>⑤ 핵심 코드 전·후</h2>
+  <h3>1. 입장 패킷: 우편 목록 복사에서 옮기기로</h3>
   <div class="pair" style="grid-template-columns:1fr">
     <div class="before" style="min-width:0"><b>전 — <code>ZoneProcessor</code> 입장 처리 (caabe42^)</b>
 <pre>// 패킷이 디스패처 소유라 move 하지 않는다.
@@ -203,7 +291,7 @@ void PlayerBag::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
 }</pre></div>
   </div>
 
-  <h3>알림 패킷 데이터: 새 vector 만들기에서 옮기기로</h3>
+  <h3>2. 알림 패킷 데이터: 새 vector 만들기에서 옮기기로</h3>
   <div class="pair">
     <div class="before" style="min-width:0"><b>전 — <code>Zone::FanoutTo</code> (014bcb3^)</b>
 <pre>Core::PushMsg&lt;Core::EProducerType::Broadcast&gt;(
@@ -217,7 +305,7 @@ void PlayerBag::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
                std::move(payload)});</pre></div>
   </div>
 
-  <h3>누구 패킷인지: 패킷ID마다 표 찾기에서 앞부분 읽기로</h3>
+  <h3>3. 누구 패킷인지: 패킷ID마다 표 찾기에서 앞부분 읽기로</h3>
   <div class="pair" style="grid-template-columns:1fr">
     <div class="before" style="min-width:0"><b>전 — <code>OwnerIdTable::Find</code> (2c2073e^)</b>
 <pre>[[nodiscard]] std::optional&lt;uint64_t&gt; Find(const TPacketId id,
@@ -244,76 +332,133 @@ const Core::SessionId clientSessionId = packet.envelope.clientSessionId;
 // ...
 PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.playerId}, packet.innerPayload);</pre></div>
   </div>
-  <p class="note">왜: 앞부분(코드 이름 <code>envelope</code>)의 모양이 서버 연결마다 하나라서, 패킷 종류와 상관없이 같은 자리에서 플레이어ID·세션ID를 읽는다. 핸들러는 이 값을 문맥 구조체로 받으므로, 패킷 데이터에 ID를 다시 넣지 않는다.</p>
+  <ul>
+    <li>앞부분(코드 이름 <code>envelope</code>)의 모양이 서버 연결마다 하나라서, 패킷 종류와 상관없이 같은 자리에서 플레이어ID·세션ID를 읽는다.</li>
+    <li>핸들러는 이 값을 문맥 구조체로 받으므로, 패킷 데이터에 ID를 다시 넣지 않는다.</li>
+  </ul>
 </section>
 
-<!-- ⑥ 성능 전후 -->
+<!-- ⑥ 성능 전·후 -->
 <section id="perf">
-  <h2>⑥ 성능 전후</h2>
-  <p class="one">세 커밋은 부하 봇(<code>b97e56d</code>)을 만들기 전 작업이라, 같은 조건으로 전과 후를 잰 값이 없다. 그래서 이 변경으로 CPU나 지연이 얼마나 줄었다고 말할 수 없다. 코드에서 확인한 변화만 적는다.</p>
-  <table>
-    <tr><th>항목</th><th>이전</th><th>이후</th><th>측정</th></tr>
-    <tr><td>임시 데이터 넘기기</td><td><code>const&amp;</code>에서 새 값으로 복사</td><td>옮길 수 있는 곳은 <code>&amp;&amp;</code>·<code>std::move</code></td><td>재지 않음</td></tr>
-    <tr><td>우편 넣기</td><td><code>contains</code> + <code>operator[]</code> (두 번 찾기)</td><td><code>try_emplace</code> (한 번)</td><td>재지 않음</td></tr>
-    <tr><td>누구 패킷인지 알아내기</td><td>패킷ID마다 표</td><td>서버 연결마다 같은 앞부분</td><td>재지 않음</td></tr>
-  </table>
-</section>
+  <h2>⑥ 성능 전·후</h2>
 
-<!-- ⑦ 레인 메시지 풀 -->
-<section id="lane-pool">
-  <h2>⑦ 메모리 풀과 보내기 임시 vector 없애기 (2026-12-08 시험, 넣지 않음)</h2>
-  <p class="one">World는 받은 패킷 하나마다 메모리를 4번 할당하고 4번 해제했다. 그래서 메모리 풀을 만들어 같은 조건으로 번갈아 쟀다. 풀은 World가 패킷 하나를 넘기는 데 쓴 CPU 시간을 평균 10% 줄였다(7.21 → 6.47µs). 하지만 이 차이가 측정할 때마다 생기는 흔들림 범위 안이었고, World 메모리는 약 36MB 늘었다. 그래서 main에 넣지 않았다. 보낼 때 임시 vector를 없앤 시험은 차이가 보이지 않았다.</p>
-  <div class="nums">
-    <div class="num"><small>World 패킷 하나에 쓴 CPU 시간</small>7.21 → 6.47µs</div>
-    <div class="num"><small>World 메모리 최대</small>약 16 → 약 52MB</div>
-    <div class="num"><small>판정</small>넣지 않음 (브랜치에만)</div>
-  </div>
-
-  <h3>문제 지점</h3>
-  <svg viewBox="0 0 960 150" role="img" aria-label="World 가 받은 패킷 하나마다 할당 4번">
-    <rect class="b" x="10" y="35" width="200" height="80" rx="10"/>
-    <text x="110" y="63" font-size="13" text-anchor="middle" font-weight="700">네트워크 스레드</text>
-    <text x="110" y="85" font-size="12" text-anchor="middle" class="tb">Message·본문·payload 할당</text>
-    <text x="110" y="103" font-size="11.5" text-anchor="middle" class="m">3번</text>
-    <path class="lnb" d="M210,75 L270,75"/>
-    <rect class="b" x="270" y="35" width="230" height="80" rx="10"/>
-    <text x="385" y="63" font-size="13" text-anchor="middle" font-weight="700">서버 연결 스레드 큐</text>
-    <text x="385" y="85" font-size="12" text-anchor="middle" class="tb">Message 하나 더 할당</text>
-    <text x="385" y="103" font-size="11.5" text-anchor="middle" class="m">1번</text>
-    <path class="lnb" d="M500,75 L560,75"/>
-    <rect class="b" x="560" y="35" width="230" height="80" rx="10"/>
-    <text x="675" y="63" font-size="13" text-anchor="middle" font-weight="700">사람별 스레드 큐</text>
-    <text x="675" y="85" font-size="12" text-anchor="middle" class="tb">넷 다 해제</text>
-    <text x="675" y="103" font-size="11.5" text-anchor="middle" class="m">할당한 스레드와 다름</text>
-    <rect class="bad" x="810" y="35" width="140" height="80" rx="10"/>
-    <text x="880" y="68" font-size="12.5" text-anchor="middle">1초에</text>
-    <text x="880" y="90" font-size="12.5" text-anchor="middle" class="tb">약 28만 번 할당</text>
+  <h3>1~3. 복사 줄이기와 앞부분 통일: 재지 않음</h3>
+  <svg viewBox="0 0 960 150" role="img" aria-label="코드에서 확인한 변화 세 가지">
+    <text x="20" y="20" font-size="13" font-weight="700">항목</text>
+    <text x="210" y="20" font-size="13" font-weight="700" class="tb">전</text>
+    <text x="540" y="20" font-size="13" font-weight="700" class="tg">후</text>
+    <text x="20" y="52" font-size="12.5">임시 데이터 넘기기</text>
+    <rect class="bad" x="210" y="34" width="310" height="28" rx="6"/><text x="222" y="53" font-size="12">const&amp;에서 새 값으로 복사</text>
+    <rect class="good" x="540" y="34" width="310" height="28" rx="6"/><text x="552" y="53" font-size="12">옮길 수 있는 곳은 &amp;&amp;·std::move</text>
+    <text x="870" y="53" font-size="12" class="m">재지 않음</text>
+    <text x="20" y="90" font-size="12.5">우편 넣기</text>
+    <rect class="bad" x="210" y="72" width="310" height="28" rx="6"/><text x="222" y="91" font-size="12">contains + operator[] (두 번 찾기)</text>
+    <rect class="good" x="540" y="72" width="310" height="28" rx="6"/><text x="552" y="91" font-size="12">try_emplace (한 번)</text>
+    <text x="870" y="91" font-size="12" class="m">재지 않음</text>
+    <text x="20" y="128" font-size="12.5">누구 패킷인지 알아내기</text>
+    <rect class="bad" x="210" y="110" width="310" height="28" rx="6"/><text x="222" y="129" font-size="12">패킷ID마다 표</text>
+    <rect class="good" x="540" y="110" width="310" height="28" rx="6"/><text x="552" y="129" font-size="12">서버 연결마다 같은 앞부분</text>
+    <text x="870" y="129" font-size="12" class="m">재지 않음</text>
   </svg>
-  <p class="note">부하 측정에서 할당 계수기 1위가 World의 스레드 큐 메시지(<code>LaneMessage</code>, 1초에 약 19만 번)였다. 그 전에 따로 잰 값으로는 World가 받은 패킷 하나의 할당·해제 시간이 약 479ns, CPU 코어 하나의 3.35%였다.</p>
+  <ul>
+    <li>세 커밋은 부하 봇(<code>b97e56d</code>)을 만들기 전 작업이라, 같은 조건으로 전과 후를 잰 값이 없다.</li>
+    <li>그래서 이 변경으로 CPU나 지연이 얼마나 줄었다고 말할 수 없다. 위 그림은 코드에서 확인한 변화만 적은 것이다.</li>
+  </ul>
 
-  <h3>시험한 두 가지</h3>
-  <table>
-    <tr><th>시험</th><th>바꾼 것</th></tr>
-    <tr><td>메모리 풀 (<code>pool/lane-message</code>)</td><td><code>Core::LanePool</code>. 크기 구간 21개(4096B까지), 스레드마다 빈 블록 목록을 두고, 128개 묶음으로 전역과 주고받는다. 스레드 큐 메시지, <code>PushMsg</code> 본문, World의 받은 패킷 데이터에 쓴다</td></tr>
-    <tr><td>보내기 임시 vector 없애기 (<code>pool/send-frame</code>)</td><td><code>SendPacket</code>이 임시 vector를 만들지 않고, 잠금 안에서 보낼 버퍼에 바로 쓴다(<code>AppendFrame</code>). Zone 알림도 헤더·앞부분·패킷 데이터을 보낼 버퍼에 바로 쓴다. 바이트가 같은지는 테스트로 확인했다</td></tr>
-  </table>
+  <h3>4. 메모리 풀과 보내기 임시 vector 없애기: 봇 300명</h3>
+  <svg viewBox="0 0 960 360" role="img" aria-label="네 변형의 CPU 시간과 메모리 막대">
+    <text x="20" y="22" font-size="13" font-weight="700">네 변형을 3번씩 잰 평균 (괄호는 최소~최대)</text>
 
-  <h3>결과</h3>
-  <table>
-    <tr><th>지표</th><th>기준</th><th>풀</th><th>vector 없앰</th><th>둘 다</th></tr>
-    <tr><td>World가 1초에 넘긴 패킷</td><td class="n">66,783</td><td class="n">64,851</td><td class="n">56,346</td><td class="n">58,274</td></tr>
-    <tr><td>World CPU %</td><td class="n">48.2</td><td class="n">42.0</td><td class="n">43.2</td><td class="n">41.8</td></tr>
-    <tr><td>World가 패킷 하나에 쓴 CPU 시간(µs)</td><td class="n">7.21 (6.73~7.86)</td><td class="n">6.47 (6.08~6.83)</td><td class="n">7.71</td><td class="n">7.19</td></tr>
-    <tr><td>세 서버 합, 패킷 하나에 쓴 CPU 시간(µs)</td><td class="n">20.09</td><td class="n">18.84</td><td class="n">21.67</td><td class="n">18.06</td></tr>
-    <tr><td>World 메모리 최대(MB)</td><td class="n">15.3~16.5</td><td class="n bad">51.1~52.9</td><td class="n">13.2~15.3</td><td class="n bad">49.9~52.3</td></tr>
-  </table>
-  <p>풀은 평균으로는 0.74µs 줄었다. 이 값은 미리 예상한 약 0.5µs와 방향과 크기가 맞는다. 하지만 풀의 범위(6.08~6.83)가 기준의 범위(6.73~7.86)와 겹쳐서, 흔들림을 넘는 개선이라고 볼 수 없다. 메모리 36MB를 더 쓸 만큼 확실하지 않아 넣지 않았다. vector 없애기는 할당 계수기가 0이 됐지만 CPU 차이가 보이지 않았다. 두 시험은 나중에 C#으로 옮길 때(ArrayPool 등) 참고하려고 지우지 않고 브랜치에 남겼다.</p>
-  <p class="note">조건: AMD Ryzen 7 9800X3D(8코어/16), Windows 11, Release x64. 기준은 main <code>0c708cb</code>, "둘 다"는 두 커밋을 합친 임시 빌드. wander 봇 300명, <code>spawn.scale</code> 25, 측정 120초, <code>intervals.perf_ms</code> 1000, 회차마다 서버를 새로 띄움. 2026-12-08 13:30~13:59 한 세션에서 네 변형을 순서를 바꿔 가며 3회씩(12회). 값은 평균, 괄호는 최소~최대. 패킷 하나에 쓴 CPU 시간 = 프로세스 CPU% × 10⁴ ÷ World가 1초에 넘긴 패킷 수.</p>
+    <text x="20" y="50" font-size="12.5" font-weight="700">World가 패킷 하나에 쓴 CPU 시간 (µs)</text>
+    <text x="320" y="72" font-size="12" text-anchor="end">기준</text>
+    <rect class="k1" x="330" y="60" width="361" height="14"/><text x="697" y="72" font-size="11.5">7.21 (6.73~7.86)</text>
+    <text x="320" y="92" font-size="12" text-anchor="end">풀</text>
+    <rect class="good" x="330" y="80" width="324" height="14"/><text x="660" y="92" font-size="11.5" class="tg">6.47 (6.08~6.83), 범위가 기준과 겹침</text>
+    <text x="320" y="112" font-size="12" text-anchor="end">vector 없앰</text>
+    <rect class="k3" x="330" y="100" width="386" height="14"/><text x="722" y="112" font-size="11.5">7.71</text>
+    <text x="320" y="132" font-size="12" text-anchor="end">둘 다</text>
+    <rect class="k3" x="330" y="120" width="360" height="14"/><text x="696" y="132" font-size="11.5">7.19</text>
+
+    <text x="20" y="158" font-size="12.5" font-weight="700">세 서버 합, 패킷 하나에 쓴 CPU 시간 (µs)</text>
+    <text x="320" y="180" font-size="12" text-anchor="end">기준</text>
+    <rect class="k1" x="330" y="168" width="365" height="14"/><text x="701" y="180" font-size="11.5">20.09</text>
+    <text x="320" y="200" font-size="12" text-anchor="end">풀</text>
+    <rect class="k3" x="330" y="188" width="343" height="14"/><text x="679" y="200" font-size="11.5">18.84</text>
+    <text x="320" y="220" font-size="12" text-anchor="end">vector 없앰</text>
+    <rect class="k3" x="330" y="208" width="394" height="14"/><text x="730" y="220" font-size="11.5">21.67</text>
+    <text x="320" y="240" font-size="12" text-anchor="end">둘 다</text>
+    <rect class="k3" x="330" y="228" width="328" height="14"/><text x="664" y="240" font-size="11.5">18.06</text>
+
+    <text x="20" y="266" font-size="12.5" font-weight="700">World 메모리 최대 (MB)</text>
+    <text x="320" y="288" font-size="12" text-anchor="end">기준</text>
+    <rect class="k1" x="330" y="276" width="120" height="14"/><text x="456" y="288" font-size="11.5">15.3~16.5</text>
+    <text x="320" y="308" font-size="12" text-anchor="end">풀</text>
+    <rect class="bad" x="330" y="296" width="385" height="14"/><text x="721" y="308" font-size="11.5" class="tb">51.1~52.9</text>
+    <text x="320" y="328" font-size="12" text-anchor="end">vector 없앰</text>
+    <rect class="k3" x="330" y="316" width="111" height="14"/><text x="447" y="328" font-size="11.5">13.2~15.3</text>
+    <text x="320" y="348" font-size="12" text-anchor="end">둘 다</text>
+    <rect class="bad" x="330" y="336" width="380" height="14"/><text x="716" y="348" font-size="11.5" class="tb">49.9~52.3</text>
+  </svg>
+  <ul>
+    <li>풀은 World가 패킷 하나를 넘기는 데 쓴 CPU 시간을 평균 0.74µs(10%) 줄였다. 미리 예상한 약 0.5µs와 방향과 크기가 맞는다.</li>
+    <li>하지만 풀의 범위(6.08~6.83)가 기준의 범위(6.73~7.86)와 겹쳐서, 흔들림을 넘는 개선이라고 볼 수 없다. World 메모리는 약 36MB 늘었다.</li>
+    <li>그래서 풀은 main에 넣지 않았다. vector 없애기는 할당 계수기가 0이 됐지만 CPU 차이가 보이지 않았다.</li>
+    <li>두 시험은 나중에 C#으로 옮길 때(ArrayPool 등) 참고하려고 지우지 않고 브랜치에 남겼다.</li>
+  </ul>
+  <p class="note">조건과 지표 전체는 ⑦ 접어 두기의 "메모리 풀 시험 세부"에 있다.</p>
 </section>
 
-<!-- ⑧ 접어 두기 -->
+<!-- ⑦ 접어 두기 -->
 <section id="more">
-  <h2>⑧ 접어 두기</h2>
+  <h2>⑦ 접어 두기</h2>
+
+  <details id="lane-pool">
+    <summary>메모리 풀 시험 세부 (설계, 풀 지표, 전체 결과 범위, 조건)</summary>
+    <h3>설계와 풀 지표</h3>
+    <ul>
+      <li>블록 앞 16B 머리에 크기 구간과 빌려 간 스레드를 적어, 다른 스레드가 돌려준 것을 센다.</li>
+      <li>스레드 캐시가 묶음의 2배가 되면 128개를 전역으로 넘기고, 비면 전역 묶음을 통째로 받는다.</li>
+      <li><code>Message::operator new</code>, <code>PushMsg</code> 본문(<code>allocate_shared</code>), World <code>RecvStreamBody::payload</code>(<code>Core::LaneBytes</code>)에 쓴다. 켜고 끄는 스위치는 <code>CORE_LANE_POOL</code>이고, 지표는 <code>[Perf] 풀</code> 줄이다.</li>
+      <li>World의 <code>[Perf] 풀</code> 평균으로는 1초에 빌리기가 약 28만 번이었고, 풀에서 바로 준 비율은 99.4%였다.</li>
+      <li>전역과 주고받기는 1초에 약 1,640번이었고, 다른 스레드가 돌려준 비율은 96.8%였다. 새 덩어리는 처음 몇십 초 뒤 0이었다.</li>
+      <li>풀에 든 바이트는 약 40MB였고, 그중 약 38.6MB는 캐시와 전역에서 쉬는 블록이었다.</li>
+    </ul>
+    <h3>메모리가 는 이유</h3>
+    <svg viewBox="0 0 960 90" role="img" aria-label="스레드 8개가 구간마다 최대 255블록을 든다">
+      <rect class="k1" x="20" y="20" width="200" height="50" rx="8"/><text x="120" y="50" font-size="12.5" text-anchor="middle">스레드 큐 스레드 8개</text>
+      <text x="245" y="50" font-size="16" text-anchor="middle">×</text>
+      <rect class="k1" x="270" y="20" width="200" height="50" rx="8"/><text x="370" y="50" font-size="12.5" text-anchor="middle">구간마다 최대 255블록</text>
+      <text x="495" y="50" font-size="16" text-anchor="middle">×</text>
+      <rect class="bad" x="520" y="20" width="230" height="50" rx="8"/><text x="635" y="42" font-size="12.5" text-anchor="middle">큰 구간(4096B까지)도</text><text x="635" y="60" font-size="12.5" text-anchor="middle">같은 묶음 128</text>
+      <text x="775" y="50" font-size="12.5" class="tb">쉬는 블록 약 38.6MB</text>
+    </svg>
+    <ul>
+      <li>스레드 큐 스레드 8개가 구간마다 최대 255블록을 들고, 큰 구간(4096B까지)도 같은 묶음 128을 쓰기 때문이다.</li>
+      <li>풀 상한을 512B로 낮추면 대부분 줄어들 것이다(추측, 재지 않음).</li>
+      <li>vector 없애기 쪽 두 변형은 넘긴 패킷 수 자체가 15% 적게 나왔다(봇이 보내고 받은 수도 같이 적음). 원인은 확인하지 못했다.</li>
+    </ul>
+    <h3>전체 결과 (평균, 최소~최대)</h3>
+    <table>
+      <tr><th>지표</th><th>기준</th><th>풀</th><th>vector 없앰</th><th>둘 다</th></tr>
+      <tr><td>World가 1초에 넘긴 패킷(릴레이/초)</td><td class="n">66,783 (64,500~69,558)</td><td class="n">64,851 (61,552~67,537)</td><td class="n">56,346 (52,293~59,267)</td><td class="n">58,274 (55,155~60,779)</td></tr>
+      <tr><td>World CPU %</td><td class="n">48.2 (43.4~54.7)</td><td class="n">42.0 (39.8~46.1)</td><td class="n">43.2 (38.8~46.1)</td><td class="n">41.8 (35.6~44.9)</td></tr>
+      <tr><td>Gateway CPU %</td><td class="n">48.0 (45.7~52.5)</td><td class="n">48.2 (45.0~51.1)</td><td class="n">43.0 (40.3~46.5)</td><td class="n">42.7 (39.9~45.3)</td></tr>
+      <tr><td>Zone 두 개 합 CPU %</td><td class="n">37.9 (31.4~48.6)</td><td class="n">32.2 (26.3~35.5)</td><td class="n">35.8 (23.5~58.8)</td><td class="n">20.6 (16.6~23.0)</td></tr>
+      <tr><td>World가 패킷 하나에 쓴 CPU 시간(µs)</td><td class="n">7.21 (6.73~7.86)</td><td class="n">6.47 (6.08~6.83)</td><td class="n">7.71 (6.75~8.82)</td><td class="n">7.19 (6.05~8.12)</td></tr>
+      <tr><td>Gateway가 패킷 하나에 쓴 CPU 시간(µs)</td><td class="n">7.18 (6.89~7.55)</td><td class="n">7.42 (7.31~7.57)</td><td class="n">7.63 (7.32~7.85)</td><td class="n">7.34 (6.78~7.80)</td></tr>
+      <tr><td>세 서버 합, 패킷 하나에 쓴 CPU 시간(µs)</td><td class="n">20.09 (18.99~21.36)</td><td class="n">18.84 (18.08~19.65)</td><td class="n">21.67 (19.37~24.30)</td><td class="n">18.06 (15.64~19.93)</td></tr>
+      <tr><td>World 받기 경로 할당/초</td><td class="n">약 28만(패킷당 4)</td><td class="n">약 150(4096B 넘는 것만)</td><td class="n">약 28만</td><td class="n">약 150</td></tr>
+      <tr><td>SendFrame 계수기/초 (World·Gateway·Zone)</td><td class="n">7.2만·7.1만·3.3만</td><td class="n">7.0만·6.9만·3.2만</td><td class="n">0·0·0</td><td class="n">0·0·0</td></tr>
+      <tr><td>World 메모리 최대(PrivateMB)</td><td class="n">15.3~16.5</td><td class="n bad">51.1~52.9</td><td class="n">13.2~15.3</td><td class="n bad">49.9~52.3</td></tr>
+    </table>
+    <ul>
+      <li>조건: AMD Ryzen 7 9800X3D(8코어/16), Windows 11, Release x64. 기준은 main <code>0c708cb</code>이고, "둘 다"는 두 커밋을 합친 임시 빌드다.</li>
+      <li>wander 봇 300명, <code>spawn.scale</code> 25, 측정 120초, <code>intervals.perf_ms</code> 1000으로 돌렸고 회차마다 서버를 새로 띄웠다.</li>
+      <li>한 세션에서 네 변형을 순서를 바꿔 가며 3회씩(12회) 쟀다.</li>
+      <li>패킷 하나에 쓴 CPU 시간은 프로세스 CPU% × 10⁴ ÷ World가 1초에 넘긴 패킷 수로 셈했다.</li>
+    </ul>
+    <p class="note">원자료: <code>.perf/tools-lane-pool/</code>(runs.txt·result.json), 부하 측정 <code>.perf/report-2026-12-08.html</code>, 사전 검증 <code>.perf/pool-preverify-2026-12-08.html</code> (모두 로컬 전용).</p>
+  </details>
 
   <details>
     <summary>찾고 다시 넣기를 합친 코드 (UnitContainer::RemoveUnit)</summary>
@@ -336,18 +481,20 @@ if (found == _units.end())
 
 removed = std::move(_units.extract(found).mapped());</pre></div>
     </div>
-    <p>이 자리는 찾는 횟수를 줄인 것이 아니라, 찾은 노드를 <code>extract</code>로 빼면서 shared_ptr를 복사하지 않고 옮긴 것이다. 찾는 횟수를 줄인 곳은 우편 넣기(<code>contains</code> + <code>operator[]</code> → <code>try_emplace</code>)와 <code>AoiGrid::Enter</code>다.</p>
+    <ul>
+      <li>이 자리는 찾는 횟수를 줄인 것이 아니다. 찾은 노드를 <code>extract</code>로 빼면서 shared_ptr를 복사하지 않고 옮겼다.</li>
+      <li>찾는 횟수를 줄인 곳은 우편 넣기(<code>contains</code> + <code>operator[]</code>를 <code>try_emplace</code>로)와 <code>AoiGrid::Enter</code>다.</li>
+    </ul>
   </details>
 
   <details>
     <summary>고르지 않은 방법</summary>
-    <table>
-      <tr><th>방법</th><th>판단과 이유</th></tr>
-      <tr><td>주인을 바꿔도 <code>const&amp;</code>로 넘기기</td><td>쓰지 않았다. 다시 쓰지 않는 임시 데이터까지 복사하게 된다.</td></tr>
-      <tr><td>필요한 데이터는 모두 move</td><td>모든 곳에 하지는 않았다. 되돌리기(롤백) 기록에 쓰는 원본이나, 여러 곳이 같이 들고 있어야 하는 값은 복사가 필요하다. <code>MailModel::InsertMail</code>은 <code>const&amp;</code> 그대로다.</td></tr>
-      <tr><td>패킷마다 ID 위치 표 유지</td><td>쓰지 않았다. 앞부분에서 ID를 읽으면 새 패킷을 만들 때 표에 등록할 일이 없다.</td></tr>
-      <tr><td>보내기 전체를 흩어진 버퍼로(gather)</td><td>미뤘다. 이번 정리보다 범위가 크고, 먼저 지금 경로를 재야 한다.</td></tr>
-    </table>
+    <ul>
+      <li>다음 단계로 넘길 때도 <code>const&amp;</code>로 넘기는 방법은 쓰지 않았다. 다시 쓰지 않는 임시 데이터까지 복사하게 된다.</li>
+      <li>필요한 데이터를 모두 move하는 것은 모든 곳에 하지는 않았다. 되돌리기(롤백) 기록에 쓰는 원본이나, 여러 곳이 같이 들고 있어야 하는 값은 복사가 필요하다. <code>MailModel::InsertMail</code>은 <code>const&amp;</code> 그대로다.</li>
+      <li>패킷마다 ID 위치 표를 유지하는 방법은 쓰지 않았다. 앞부분에서 ID를 읽으면 새 패킷을 만들 때 표에 등록할 일이 없다.</li>
+      <li>보내기 전체를 흩어진 버퍼로(gather) 바꾸는 것은 미뤘다. 이번 정리보다 범위가 크고, 먼저 지금 경로를 재야 한다.</li>
+    </ul>
   </details>
 
   <details>
@@ -359,30 +506,6 @@ removed = std::move(_units.extract(found).mapped());</pre></div>
       <li>World의 <code>SendRelay</code>에서 <code>ToBytes</code>·앞부분·패킷을 만드는 일도 남았다. 크기를 미리 잡아 두는 것과 gather 방식은 검토할 항목이다. 지금 직렬화 도구 이름은 <code>ByteWriter</code>다.</li>
       <li>고스트 동기화는 사람 단위가 아니어서 이 앞부분을 쓰지 않는 별도 경로다.</li>
     </ul>
-  </details>
-
-  <details>
-    <summary>메모리 풀 세부 (설계, 풀 지표, 전체 결과 범위)</summary>
-    <ul>
-      <li><b>설계</b>: 블록 앞 16B 머리에 크기 구간과 빌려 간 스레드를 적어, 다른 스레드가 돌려준 것을 센다. 스레드 캐시가 묶음의 2배가 되면 128개를 전역으로 넘기고, 비면 전역 묶음을 통째로 받는다. <code>Message::operator new</code>, <code>PushMsg</code> 본문(<code>allocate_shared</code>), World <code>RecvStreamBody::payload</code>(<code>Core::LaneBytes</code>)에 쓴다. 켜고 끄는 스위치는 <code>CORE_LANE_POOL</code>, 지표는 <code>[Perf] 풀</code> 줄.</li>
-      <li><b>풀 지표</b>(World, <code>[Perf] 풀</code> 평균): 1초에 빌리기 약 28만 번, 풀에서 바로 준 비율 99.4%, 전역과 주고받기 1초에 약 1,640번, 다른 스레드가 돌려준 비율 96.8%, 든 바이트 약 40MB(그중 약 38.6MB는 캐시·전역에서 쉬는 블록). 새 덩어리는 처음 몇십 초 뒤 0이었다.</li>
-      <li><b>메모리가 는 이유</b>: 스레드 큐 스레드 8개가 구간마다 최대 255블록을 들고, 큰 구간(4096B까지)도 같은 묶음 128을 쓰기 때문이다. 풀 상한을 512B로 낮추면 대부분 줄어들 것이다(추측, 재지 않음).</li>
-      <li><b>vector 없애기 쪽 릴레이 수</b>: 이 두 변형은 넘긴 패킷 수 자체가 15% 적게 나왔다(봇이 보내고 받은 수도 같이 적음). 원인은 확인하지 못했다. 바이트가 같은지는 <code>SendFrameBytesTest</code>·<code>RelayFrameBytesTest</code>로 확인했다.</li>
-    </ul>
-    <table>
-      <tr><th>지표 (평균, 최소~최대)</th><th>기준</th><th>풀</th><th>vector 없앰</th><th>둘 다</th></tr>
-      <tr><td>World 릴레이/초</td><td class="n">66,783 (64,500~69,558)</td><td class="n">64,851 (61,552~67,537)</td><td class="n">56,346 (52,293~59,267)</td><td class="n">58,274 (55,155~60,779)</td></tr>
-      <tr><td>World CPU %</td><td class="n">48.2 (43.4~54.7)</td><td class="n">42.0 (39.8~46.1)</td><td class="n">43.2 (38.8~46.1)</td><td class="n">41.8 (35.6~44.9)</td></tr>
-      <tr><td>Gateway CPU %</td><td class="n">48.0 (45.7~52.5)</td><td class="n">48.2 (45.0~51.1)</td><td class="n">43.0 (40.3~46.5)</td><td class="n">42.7 (39.9~45.3)</td></tr>
-      <tr><td>Zone 두 개 합 CPU %</td><td class="n">37.9 (31.4~48.6)</td><td class="n">32.2 (26.3~35.5)</td><td class="n">35.8 (23.5~58.8)</td><td class="n">20.6 (16.6~23.0)</td></tr>
-      <tr><td>World µs / 릴레이</td><td class="n">7.21 (6.73~7.86)</td><td class="n">6.47 (6.08~6.83)</td><td class="n">7.71 (6.75~8.82)</td><td class="n">7.19 (6.05~8.12)</td></tr>
-      <tr><td>Gateway µs / 릴레이</td><td class="n">7.18 (6.89~7.55)</td><td class="n">7.42 (7.31~7.57)</td><td class="n">7.63 (7.32~7.85)</td><td class="n">7.34 (6.78~7.80)</td></tr>
-      <tr><td>세 서버 합 µs / 릴레이</td><td class="n">20.09 (18.99~21.36)</td><td class="n">18.84 (18.08~19.65)</td><td class="n">21.67 (19.37~24.30)</td><td class="n">18.06 (15.64~19.93)</td></tr>
-      <tr><td>World 받기 경로 할당/초</td><td class="n">약 28만(패킷당 4)</td><td class="n">약 150(4096B 넘는 것만)</td><td class="n">약 28만</td><td class="n">약 150</td></tr>
-      <tr><td>SendFrame 계수기/초 (World·Gateway·Zone)</td><td class="n">7.2만·7.1만·3.3만</td><td class="n">7.0만·6.9만·3.2만</td><td class="n">0·0·0</td><td class="n">0·0·0</td></tr>
-      <tr><td>World PrivateMB 최대</td><td class="n">15.3~16.5</td><td class="n bad">51.1~52.9</td><td class="n">13.2~15.3</td><td class="n bad">49.9~52.3</td></tr>
-    </table>
-    <p class="note">원자료: <code>.perf/tools-lane-pool/</code>(runs.txt·result.json), 부하 측정 <code>.perf/report-2026-12-08.html</code>, 사전 검증 <code>.perf/pool-preverify-2026-12-08.html</code> (모두 로컬 전용).</p>
   </details>
 </section>
 
