@@ -4,7 +4,7 @@
 
 namespace Core
 {
-    // 전 서버에서 유일한 요청 id. GUID 가 아니라 int64 인 이유: SQL Server 에 UNSIGNED BIGINT 가
+    // 전 서버에서 유일한 id, Snowflake 방식(시각 41 | 노드 10 | 순번 12). GUID 가 아니라 int64 인 이유: SQL Server 에 UNSIGNED BIGINT 가
     // 없어 부호 있는 타입이어야 경계마다 캐스팅이 없고, 시각이 앞이라 클러스터드 인덱스에
     // append-only 로 삽입된다(무작위 GUID 는 페이지 분할). 63비트만 써서 음수가 없다.
     using RUID = int64_t;
