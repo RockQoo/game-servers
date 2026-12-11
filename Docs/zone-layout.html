@@ -225,17 +225,15 @@
     <text x="730" y="60" font-size="12" class="m">다른 존은 기본 시체 시간</text>
     <text x="730" y="80" font-size="12" class="m">3초(zone.cfg)를 쓴다</text>
   </svg>
-  <pre>// MonsterSpawner.cpp
-const auto corpse = std::max&lt;Clock::duration&gt;(slot.corpse.value_or(_timing.corpse), Clock::duration{1});
-if (unit &amp;&amp; now - unit-&gt;Get&lt;CombatComponent&gt;()-&gt;GetDiedAt() &lt; corpse)
-{
-    continue;   // 시체로 남아 있는 중
-}</pre>
+  <pre>// MonsterSpawner.cpp -- OnKilled
+// 시체 0 이어도 죽은 그 틱(죽은 시각 == now)에는 남긴다: 그 틱 고스트 조각에 시체가 빠지면 옆 존이 처치 통지를 버린다.
+const auto&amp; slot = _slots[index];
+PushDue(diedAt + std::max&lt;Clock::duration&gt;(slot.corpse.value_or(_timing.corpse), Clock::duration{1}), index);</pre>
   <ul>
     <li>시체 시간이 존 전체 설정 하나뿐이면 학살 숲만 짧게 할 수 없어서, 자리(Slot)에 값을 하나 더 두었다.</li>
     <li>시체 시간이 0이어도 죽은 그 틱에는 시체를 남긴다. 틱 안의 판정(Resolve)이 죽인 몬스터는 죽은 시각이 그 틱 시각과 같아서, 예전 코드는 같은 틱에 바로 치웠다.</li>
     <li>그러면 띠 안에서 죽은 몬스터가 그 틱 고스트 조각에서 빠지고, 옆 존은 고스트를 먼저 지운 뒤 처치 알림을 버렸다. 그래서 경계 너머에서 보던 사람은 쓰러지는 모습 없이 몬스터가 사라지는 것만 봤다.</li>
-    <li>위 코드는 만들 때 모양이다. 지금은 스포너가 죽음 통지(<code>MonsterSpawner::OnKilled</code>)를 받을 때 같은 식(시체 시간과 1 중 큰 값)으로 치울 시각을 정한다(<a href="monster-tick-checks.html">몬스터가 틱마다 하던 확인 줄이기</a>).</li>
+    <li>스포너는 죽음 통지를 받을 때 치울 시각(죽은 시각 + 시체 시간과 1 중 큰 값)을 대기열에 넣고, 틱마다 때가 된 것만 꺼낸다(<a href="monster-tick-checks.html">몬스터가 틱마다 하던 확인 줄이기</a>).</li>
   </ul>
 
   <h3>2. 무작위 아이템과 몬스터별 확률</h3>
