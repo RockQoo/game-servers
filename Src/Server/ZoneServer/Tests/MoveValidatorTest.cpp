@@ -14,7 +14,7 @@ namespace
     using Clock = MoveComponent::Clock;
 
     constexpr float kSpeed = 30.0f;   // 기사(classes.csv)
-    const ZoneLimits kLimits{};       // 기본값(zone.cfg 와 같아야 한다 -- ZoneConfigTest)
+    const ZoneLimits kLimits{};       // 기본값(zone.cfg 와 같아야 한다)
 
     [[nodiscard]] float Cap(const ZoneLimits& limits = kLimits) { return kSpeed * limits.moveSpeedTolerance * limits.moveBudgetMaxSec; }
 
@@ -108,7 +108,7 @@ namespace
                 if (const auto result = Send(_x, 0.0f, at(i)); !result && !result.error().silent)
                 {
                     ++corrections;
-                    _x = result.error().correctTo.x;   // 보정이 곧바로 닿은 클라이언트(RTT 는 CorrectionArrivingAnRttLaterIsCountedOnce)
+                    _x = result.error().correctTo.x;   // 보정이 곧바로 닿은 클라이언트
                 }
                 (void)_move.ApplyRequestWithin(nullptr);
             }

@@ -2,7 +2,7 @@ namespace GameClient.Net;
 
 /// <summary>
 /// 시전 기술을 보내는 순간 미리 막고(서버 시전 통지가 오기 전에 다른 기술을 보내지 않게) 서버 통지(CastStart·CastCancel)로 맞춘다.
-/// 서버가 거절하면 CastStart 가 오지 않으므로 미리 막은 것을 푼다(재현: RejectedCastSkillUnlocksImmediately). 클라이언트·봇 공용.
+/// 서버가 거절하면 CastStart 가 오지 않으므로 미리 막은 것을 푼다. 클라이언트·봇 공용.
 /// </summary>
 public sealed class CastLock
 {
@@ -51,8 +51,8 @@ public sealed class CastLock
 
 /// <summary>
 /// 자기 효과 기술(반사 처치)의 예상 쿨다운. 보내는 순간 미리 걸고(결과 전에 다시 보내지 않게) 결과에 맞춰 고친다. 클라이언트·봇 공용.
-/// EffectStart 를 받으면 받은 시각부터 다시 센다: 서버는 처리한 때부터 세므로 보낸 시각으로 세면 다음 요청 지연이 짧을 때 서버보다 먼저 끝난다
-/// (재현: ShorterLatencyOnTheNextSendDoesNotDoubleTheCooldown). 거절이면 서버는 그 요청의 쿨다운을 쓰지 않았다: Cooldown 거절은
+/// EffectStart 를 받으면 받은 시각부터 다시 센다: 서버는 처리한 때부터 세므로 보낸 시각으로 세면 다음 요청 지연이 짧을 때 서버보다 먼저 끝난다.
+/// 거절이면 서버는 그 요청의 쿨다운을 쓰지 않았다: Cooldown 거절은
 /// <see cref="RetryAfterCooldown"/> 뒤 다시 보내고(되돌리면 매 프레임 다시 보내고, 그대로 두면 쿨다운 하나만큼 밀린다), 다른 거절은 보내기 전 값으로 되돌린다.
 /// </summary>
 public sealed class SelfSkillCooldown
@@ -112,8 +112,8 @@ public sealed class SelfSkillCooldown
 /// <summary>
 /// 일반 기술의 예상 쿨다운은 보낸 시각부터 센다: 결과 통지가 기술 모양마다 달라 확정 시각으로 다시 세지 않는다(<see cref="SelfSkillCooldown"/>과 다른 점).
 /// 그래서 이번 요청 지연이 앞 요청보다 짧으면 서버가 Cooldown 으로 거절한다. 서버는 그 요청의 쿨다운을 쓰지 않았고 남은 쿨다운은 두 지연의 차이(수십 ms)뿐이라
-/// <see cref="RetryAfterCooldown"/> 뒤에 다시 보낸다: 그대로 두면 그 공격이 쿨다운 하나 내내 버려지고, 되돌리면 매 프레임 다시 보낸다
-/// (재현: JitteredLatencyKeepsTheAttackRateNearTheCooldown). 다른 거절(사거리 밖 등)은 쿨다운을 그대로 둔다(매 프레임 다시 보내지 않게).
+/// <see cref="RetryAfterCooldown"/> 뒤에 다시 보낸다: 그대로 두면 그 공격이 쿨다운 하나 내내 버려지고, 되돌리면 매 프레임 다시 보낸다.
+/// 다른 거절(사거리 밖 등)은 쿨다운을 그대로 둔다(매 프레임 다시 보내지 않게).
 /// </summary>
 public static class AttackCooldown
 {
@@ -147,7 +147,7 @@ public static class AttackCooldown
 /// <summary>
 /// 화면 동기 측정: 남의 공격 결과(Z2CAttackNotify) 전에 그 예고(Z2CSkillNotify CastStart·Launch)를 받았나, 얼마나 먼저였나. 예고 하나는 공격 한 번에만 짝짓는다.
 /// Launch(투사체) = 결과 하나: 같은 대상의 Launch 중 예상 도착(받은 시각 + 비행 시간)이 결과 시각에 가장 가까운 것을 쓴다(가장 이른 것을 고르면
-/// 결과 없는 Launch 가 다음 결과를 가져간다, 재현: ResultAfterLaunchWithoutResultPairsWithTheClosestArrival). CastStart(범위) = 결과 여럿:
+/// 결과 없는 Launch 가 다음 결과를 가져간다). CastStart(범위) = 결과 여럿:
 /// 경계 너머 대상 결과만 몇 틱 늦어 첫 결과에서 <see cref="SameCastWindow"/> 안까지 같은 시전으로 본다.
 /// 결과가 끝내 오지 않은 예고(대상이 먼저 죽음, 관찰자가 Near 밖, 경계 타격 버림, 모두 피한 시전)는 시간으로 지운다. 클라이언트·봇 공용.
 /// </summary>

@@ -45,8 +45,8 @@ struct PendingCast final
 
 // 전투 두 단계(Docs/combat-sync.html): 1단계 Request·RequestSkill 은 공격한 쪽의 주인 레인(플레이어 BASIC, 몬스터 TICK 병렬 틱),
 // 2단계 Resolve 는 존 틱(병렬 틱 뒤 한 스레드)이다. 쿨다운은 판정 맨 뒤라 사거리 밖 같은 헛손질이 쿨다운을 태우지 않는다.
-// 통지(시전 시작·투사체 출발)가 큐 적재보다 먼저다: 큐에 들어가면 Resolve 가 언제든 꺼내 결과가 예고보다 먼저 쌓일 수 있다
-// (재현: SkillZoneTest.StartAndLaunchNoticesGoOutBeforeTheQueueCanSeeThem). 큐는 여러 레인이 넣어 작은 뮤텍스로 지키고,
+// 통지(시전 시작·투사체 출발)가 큐 적재보다 먼저다: 큐에 들어가면 Resolve 가 언제든 꺼내 결과가 예고보다 먼저 쌓일 수 있다.
+// 큐는 여러 레인이 넣어 작은 뮤텍스로 지키고,
 // 꺼낼 때 잠금 안에서 옮겨 담기만 하고 적용·통지는 잠금 밖에서 한다.
 class CombatResolver final
 {

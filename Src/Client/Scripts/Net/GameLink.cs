@@ -164,7 +164,6 @@ public sealed class GameLink : IDisposable
         finally
         {
             // 어느 길로 끝나든(받기 실패 예외 포함) 깨운다: 빠뜨리면 기다리는 쪽이 시간 초과까지 잔다.
-            // 재현: WaitWakesWhenTheConnectionIsResetWhileWaiting
             WakeWaiter();
         }
     }

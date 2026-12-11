@@ -20,7 +20,7 @@ struct LoginLimits
 };
 
 // 로그인을 지난 이름은 BotServer 링크(오프라인 시작)에 다 들어가야 한다: UTF-16 한 단위는 UTF-8 로 3바이트까지라
-// 바이트 상한(설정은 4096 까지)과 상관없이 글자 수 상한이 이름 바이트를 묶는다. 재현: WorldOfflineLongNameTest
+// 바이트 상한(설정은 4096 까지)과 상관없이 글자 수 상한이 이름 바이트를 묶는다.
 static_assert(LoginLimits::kMaxNameCharsLimit * 3 <= Common::W2BOfflineStart::kMaxPlayerNameBytes);
 
 // 존 ping 하나가 빠져도 끊기지 않게 주기 x 2 + 1초: ping 은 주기 이상 간격으로만 나가 빠지면 다음 수신이 주기 x 2 보다 조금 늦고,

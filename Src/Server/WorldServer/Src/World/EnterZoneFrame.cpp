@@ -16,7 +16,7 @@ namespace
         return writer.Size();
     }
 
-    // 필드를 나열하지 않고 우편만 뺀 패킷을 실제로 쓴다: 필드가 늘어도 빠뜨릴 수 없다(재현: MailsOneByteOverTheBudgetAreCut).
+    // 필드를 나열하지 않고 우편만 뺀 패킷을 실제로 쓴다: 필드가 늘어도 빠뜨릴 수 없다.
     [[nodiscard]] size_t BytesWithoutMails(Common::W2ZEnterZone& packet)
     {
         std::vector<Common::MailInfo> mails = std::move(packet.mails);

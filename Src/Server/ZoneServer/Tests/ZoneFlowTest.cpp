@@ -865,7 +865,7 @@ namespace
     // ── 이동 검증: 거절이면 서버 위치는 그대로, 보정은 그 사람에게만 ────────────────────────────
 
     // World 링크가 없으면 존 이동 요청을 보내지 못하고 표시만 푼다(경계에 갇히지 않게). 그때는 본인 HP·MP 도 같은 링크라 보낼 수 없다.
-    // 링크가 돌아온 뒤 다음 경계 넘기가 존 이동 요청을 보내고, 새 존 입장이 지금 HP·MP 를 보낸다(EnteringSendsMyHpAfterTheSnapshot).
+    // 링크가 돌아온 뒤 다음 경계 넘기가 존 이동 요청을 보내고, 새 존 입장이 지금 HP·MP 를 보낸다.
     TEST_F(ZoneFlowTest, CrossingWithoutAWorldLinkReleasesTheMarkAndTheNextCrossingAfterTheLinkReturnsIsSent)
     {
         TickProcessor tick(_zone);

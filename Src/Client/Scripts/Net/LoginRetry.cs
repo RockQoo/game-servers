@@ -2,8 +2,8 @@ namespace GameClient.Net;
 
 /// <summary>
 /// 306(<see cref="ErrorCode.LoginPreviousSessionClosing"/>)은 같은 계정의 앞선 접속이 퇴장 중이라는 뜻이라 끝난 뒤 다시 보내야 들어간다(자동 로그인·봇은 누를 사람이 없다).
-/// 같은 연결로 다시 보내도 된다: 실패 응답(<c>LoginProcessor::OnLoginFailure</c>)이 로그인 중 표시를 내리고 인증 전이라 막히지 않는다
-/// (WorldTests <c>SameAccountLoginCutsTheOldConnectionAndEntersAfterItLeaves</c>). 다른 오류는 다시 보내도 같아 보내지 않는다.
+/// 같은 연결로 다시 보내도 된다: 실패 응답(<c>LoginProcessor::OnLoginFailure</c>)이 로그인 중 표시를 내리고 인증 전이라 막히지 않는다.
+/// 다른 오류는 다시 보내도 같아 보내지 않는다.
 /// 시각은 부르는 쪽 시계(초)로 받는다: 테스트가 시간을 넣는다.
 /// </summary>
 public sealed class LoginRetry

@@ -55,7 +55,6 @@ namespace Common
 
     // 고스트로 옆 존에 넘기는 통지 목록. 보내는 쪽(Zone::QueueGhostEvent, static_assert)과 받는 쪽(Zone::UpdateAoi)이 같이 쓰는
     // 한 곳이다 -- 따로 두면 한쪽만 고쳐 통지가 경계를 못 넘는다. 통지는 고정 길이여야 하고, 더하면 GhostSyncPacket 의 크기 주석도 본다.
-    // 재현: PacketFormatTest.EveryGhostNoticeFitsTheChunkBudget, PacketFormatTest.EveryGhostNoticeIsFixedLength
     template <typename... TPackets>
     struct GhostNotifyList
     {

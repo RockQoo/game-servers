@@ -89,7 +89,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         SendPlayerSnapshot(clientSessionId, *player);
         player->EndZoneCrossing();
         _zone->SendFullView(*player);
-        // 표시가 서 있던 동안 본인 HP·MP 통지가 막혔다. 재현: ZoneFlowShopTest.ReturnedEntryResendsTheHpAndMpBlockedWhileCrossing
+        // 표시가 서 있던 동안 본인 HP·MP 통지가 막혔다.
         CombatComponent::SendOwnResources(*_zone, *player);
     }
     else

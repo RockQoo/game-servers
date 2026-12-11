@@ -111,7 +111,7 @@ void BotManager::OnWorldLink(const W2BHandler::Taken& taken)
     }
     // 새 링크: World 는 앞 링크 몫의 이름을 잊었다(BotRegistry::ClearLink). 개발 봇이 로그인하기 전에 이름부터 알린다.
     // 로그인은 Gateway 를 거치는 다른 길이라 시간을 기다려서는 순서가 보장되지 않는다. 이름 뒤에 끝 표시를 보내고
-    // World 의 답(W2BDevBotRegistered)을 받은 뒤에 붙는다(TickDevBots). 재현: BotManagerTest.DevBotsConnectOnlyAfterTheWorldConfirmsTheirNames
+    // World 의 답(W2BDevBotRegistered)을 받은 뒤에 붙는다(TickDevBots).
     _registeredGeneration = taken.generation;
     if (_devSlots.empty())
     {
@@ -128,7 +128,6 @@ void BotManager::OnWorldLink(const W2BHandler::Taken& taken)
 void BotManager::StartOffline(const Common::W2BOfflineStart& start, const Clock::time_point now)
 {
     // 한 사람에 자리 하나: 앞 봇은 어차피 새 봇의 로그인(같은 계정)에 밀려나므로 먼저 정리해 자리를 돌려받는다.
-    // 재현: BotManagerTest.SameUserStartingAgainReplacesItsOldBotInsteadOfTakingASecondSeat
     const auto old = std::ranges::find_if(_offline, [&](const BotAgent::UPtr& agent)
     {
         return agent->GetPlayerId() == Common::PlayerId{start.playerId};

@@ -114,7 +114,6 @@ struct PlayerInfo
     }
 
     // exchange 결과로 정한다: 세우는 두 곳(무패킷 시간 초과 BASIC·새 로그인 DB 레인)이 다른 레인이라 읽고 따로 쓰면 둘 다 보낸다.
-    // 재현: PlayerInfoDisconnectMark.ConcurrentMarksHaveExactlyOneWinner
     [[nodiscard]] bool TryMarkDisconnectRequested() noexcept
     {
         return !_disconnectRequested.exchange(true, std::memory_order_relaxed);

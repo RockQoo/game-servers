@@ -889,7 +889,6 @@ void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvS
 {
     const auto result = Common::VisitBotWorldPacket(body.packetId, body.payload, Core::Overloaded{
         // 같은 링크 레인에서 이름 뒤에 처리되므로 여기 오면 앞 이름은 다 기억했다. 지금 링크에만 답한다(닫힌 연결의 이름은 버렸다).
-        // 재현: WorldDevBotTest.RegisterDoneIsAnsweredAfterTheNamesOnlyOnTheLiveLink
         [&](const Common::B2WDevBotRegisterDone& packet)
         {
             if (body.session && _botRegistry.GetLink() == body.session)
@@ -955,7 +954,7 @@ Common::EErrorCode BasicProcessor::CheckOfflineStart(const PlayerInfo* client, c
     {
         return EErrorCode::OfflineInvalidPath;
     }
-    // 직업 밖 기술을 넘기면 봇이 Zone 에서 매번 거절당하며 사냥하지 못한다. 재현: WorldOfflineTest.StartIsRefusedForASkillOutsideTheClass
+    // 직업 밖 기술을 넘기면 봇이 Zone 에서 매번 거절당하며 사냥하지 못한다.
     if (!packet.attackSkill.IsValid() || !_classSkills.Has(client->characterClass, packet.attackSkill))
     {
         return EErrorCode::OfflineInvalidSkill;
@@ -978,7 +977,7 @@ void BasicProcessor::HandleOfflineStart(const Core::Session::SPtr& gatewaySessio
     if (errorCode == EErrorCode::Success)
     {
         // 링크 닫힘은 링크 레인에서 처리되어 검사 뒤에 링크가 없어지거나 닫혔을 수 있다. 성공을 받은 클라이언트는 접속을 닫으므로
-        // 보내지 못했으면 성공이라 답하지 않는다. 재현: WorldOfflineTest.StartIsRefusedWhenTheLinkClosedBeforeTheSendAndLeavesNoToken
+        // 보내지 못했으면 성공이라 답하지 않는다.
         const auto issued = _botRegistry.IssueTicketOnLink(client->GetPlayerId(), client->playerName, _keepAlive.Now());
         if (!issued || !Common::SendPacket(issued->link, Common::W2BOfflineStart{
                 .playerId = client->GetPlayerId().Value(),

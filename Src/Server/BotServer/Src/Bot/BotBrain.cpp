@@ -55,7 +55,6 @@ namespace BotBrain
             {
                 return true;
             }
-            // 재현: BotManagerTest.LowHpBotCrossingIntoAZoneDoesNotRestBeforeItsNewHpArrives
             if (!context.hpKnown)
             {
                 return false;
@@ -92,7 +91,6 @@ namespace BotBrain
             return Decide(context, EBotState::Looting);
         }
 
-        // 재현: BotBrainTest.HuntingNearTheStartDoesNotKeepTheBotFromItsPathForever
         [[nodiscard]] bool LegOverdue(const Context& context)
         {
             const auto timeout = context.config->legTimeout;

@@ -41,7 +41,6 @@ void BotAgent::OnSessionOpened(const Core::Session::SPtr& session)
         _opened = true;
         finished = _finished;
     }
-    // 재현: BotAgentTest.AConnectionThatOpensAfterFinishIsClosedAtOnce
     if (finished)
     {
         session->Close();
@@ -347,7 +346,6 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
     _hp = _maxHp;
     _hpKnown = true;
     // 직업 밖 기술은 Zone 이 공격마다 거절한다(World 도 시작 때 거르지만 데이터가 갈린 채 떠 있을 수 있다).
-    // 재현: BotManagerTest.OfflineBotWithASkillOutsideItsClassUsesTheBasicSkill
     if (info != nullptr)
     {
         _basicSkill = info->basicSkill;
@@ -381,7 +379,6 @@ void BotAgent::UseSkill(const Common::SkillId skillId)
 }
 
 // 거절을 무시하면 봇은 같은 대상에게 같은 기술을 쿨다운마다 보내며 그 자리에 서 있다(Zone 의 몬스터 표와 봇이 본 표가 갈렸을 때).
-// 재현: BotManagerTest.MonsterWhoseAttackIsRefusedAsGoneIsNotTargetedAgain
 void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
 {
     switch (rejected.reason)
@@ -480,7 +477,6 @@ void BotAgent::Act(const Clock::time_point now)
     }
 
     // 고른 기술의 MP 가 모자라면 기본 기술로 때린다(사거리·쿨다운도 그 기술 값). 서지 않고 사냥을 이어 가게.
-    // 재현: BotManagerTest.SkillWithoutEnoughMpFallsBackToTheBasicSkill
     auto attackSkill = _setup.attackSkill;
     auto attackRange = _attackRange;
     auto attackCooldown = _attackCooldown;

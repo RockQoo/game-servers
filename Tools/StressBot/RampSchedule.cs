@@ -3,7 +3,7 @@ using System.Globalization;
 namespace StressBot;
 
 /// <summary>
-/// 봇 접속 일정(--ramp, 초당 접속 수). 한꺼번에 붙으면 로그인(DB)이 몰린다. 재현: ClientTests RampScheduleTests.
+/// 봇 접속 일정(--ramp, 초당 접속 수). 한꺼번에 붙으면 로그인(DB)이 몰린다.
 /// </summary>
 public static class RampSchedule
 {
@@ -63,7 +63,7 @@ public static class RampSchedule
                 {
                     await delay(due - now, token).ConfigureAwait(false);
                 }
-                // 우리 토큰 취소만 정상 종료다. 다른 이유의 취소를 삼키면 남은 봇을 안 띄운 흔적이 없다(재현: CancelFromAnotherSourceIsNotSwallowed).
+                // 우리 토큰 취소만 정상 종료다. 다른 이유의 취소를 삼키면 남은 봇을 안 띄운 흔적이 없다.
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     break;

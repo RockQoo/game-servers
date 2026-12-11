@@ -2,7 +2,7 @@ namespace StressBot;
 
 /// <summary>
 /// 봇 하나가 준비됐나(측정 구간을 열어도 되나). 걸어가는 시간이 측정에 섞이지 않게 gather·handoff 는 첫 목표 도착,
-/// wander --home-zone 은 그 존 입장 통지까지 기다린다. 재현: ClientTests BotReadinessTests.
+/// wander --home-zone 은 그 존 입장 통지까지 기다린다.
 /// </summary>
 public static class BotReadiness
 {

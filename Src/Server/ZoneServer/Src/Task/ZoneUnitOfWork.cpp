@@ -73,7 +73,6 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
                 }
             }
             // 상태부터 바꾸고 로그는 뒤에 삼키며 쓴다: 로그 할당이 던지면 롤백을 건너뛴다.
-            // 재현: ZoneFlowTest.TaskWriteExceptionRollsBackEvenWhenTheLogLineAlsoFailsToAllocate
             catch (...)
             {
                 SetError(EErrorCode::TaskWriteFailed);
@@ -259,7 +258,6 @@ void ZoneUnitOfWork::RunOnFinished() noexcept
     try
     {
         // 판정 뒤 보내기 실패면 태스크 결과가 안 갔다: 성공이라 하면 결과를 받은 클라이언트의 가방·골드가 실제와 다르다.
-        // 재현: ZoneFlowShopTest.ExceptionAfterTheCommitDecisionDoesNotReportSuccess
         const auto errorCode = _sendFailed ? static_cast<int32_t>(EErrorCode::TaskSendFailed)
             : HasError()                   ? GetError()
                                            : static_cast<int32_t>(EErrorCode::Success);

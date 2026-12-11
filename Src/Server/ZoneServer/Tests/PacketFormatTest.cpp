@@ -92,7 +92,7 @@ namespace
         EXPECT_EQ(parsed.tasks[0].payload, result.tasks[0].payload);
     }
 
-    // 클라이언트 TaskKinds.TryRead<이름>이 같은 바이트를 읽는다(ClientTests TaskReadTests 의 바이트와 같다).
+    // 클라이언트 TaskKinds.TryRead<이름>이 같은 바이트를 읽는다.
     TEST(PacketFormatTest, TaskBodyIsNewThenPrevOfTheSameType)
     {
         static_assert(std::is_same_v<MailAddTask::ValueType, MailInfo> && std::is_same_v<MailDelTask::ValueType, MailInfo>);

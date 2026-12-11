@@ -2,7 +2,7 @@ namespace GameClient.Net;
 
 /// <summary>
 /// 고정 크기 히스토그램이다: 표본을 List 에 담으면 gather 300봇 x 300초에 약 1,350만 개(108MB)라 할당·GC 멈춤이 재려는 지연을 부풀린다.
-/// 칸 폭이 값의 1/128 이하라 백분위 오차는 0.8% 이하다(서버 Core::LatencyHistogram 과 같은 모양, 칸 폭만 16 → 128, 재현: HistogramPercentilesStayWithinOnePercentOfExact).
+/// 칸 폭이 값의 1/128 이하라 백분위 오차는 0.8% 이하다(서버 Core::LatencyHistogram 과 같은 모양, 칸 폭만 16 → 128).
 /// 백분위는 nearest-rank 표본이 든 칸의 위쪽 경계("P99 는 이 값 이하")이고 최대보다 크게 말하지 않는다. 평균·최대·개수는 1us 단위로 정확하다.
 /// Add 는 여러 수신 Task 가 잠금 없이 원자 더하기만 하고, Take·Total 은 잠금 하나로 서로를 지킨다.
 /// Take 와 겹친 Add 하나는 칸과 합이 서로 다른 구간에 갈 수 있다(서버 히스토그램과 같다).

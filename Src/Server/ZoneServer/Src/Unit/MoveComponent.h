@@ -33,11 +33,9 @@ public:
     // 기다림은 보정 좌표 그대로의 이동(클라이언트·봇이 보정을 받자마자 되보낸다)으로만 끝난다: 예측 이동도 예산을 따라잡으면 통과해,
     // 보정 좌표 바로 옆이어도 그것으로 끝내면 늦게 닿은 보정이 클라이언트를 되돌리고 그 되보내기가 새 사건으로 다시 보정된다(앞뒤로 튐).
     // 그 밖의 이동은 이만큼 조용히 버리고(Dropped), 지나도 보정 좌표로 돌아오지 않으면 보정을 한 번 더 보낸다(누적도 1).
-    // 재현: MoveRequestTest.PredictedMoveRightNextToTheCorrectionDoesNotEndTheWait, MoveRequestTest.CorrectionIsResentWhenTheWaitRunsOut
     static constexpr auto kCorrectionWait = std::chrono::seconds{1};
 
     // 보정 좌표는 float 그대로 돌아와 거리는 0 이다. 이 여유는 부동소수 오차 몫일 뿐이다(걸음으로 보지 않는다).
-    // 재현: MoveRequestTest.OnlyTheCorrectedPositionEndsTheWait
     static constexpr float kCorrectionEchoEpsilon = 1e-3f;
 
     MoveComponent(const float x, const float y, MoveMarks& marks) noexcept

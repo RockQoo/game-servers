@@ -150,7 +150,6 @@ void LoginProcessor::HandleOfflineLogin(const LoginContext& context, const Commo
             .KV("ClientSessionId", clientSessionId).KV("PlayerId", packet.playerId).KV("Failures", client->offlineTokenFailures);
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginOfflineTokenInvalid, 0, {});
         // 토큰은 BotServer 만 알고 128비트라 맞힐 수 없다. 되풀이하는 접속은 레인 일과 로그만 늘리므로 끊는다.
-        // 재현: WorldOfflineTest.RepeatedWrongOfflineTokensOnOneConnectionGetItCut
         if (client->offlineTokenFailures > _limits.maxOfflineTokenFailures && gatewaySession && client->TryMarkDisconnectRequested())
         {
             LOG.Warning(ELogCategory::Gateway, "틀린 오프라인 토큰을 상한보다 많이 보내 끊는다")
@@ -325,7 +324,7 @@ void LoginProcessor::LoadPlayerContent(const Core::SessionId clientSessionId, co
 }
 
 // 오프라인 로그인은 같은 계정 규칙(앞 접속 끊기)보다 토큰을 먼저 본다: 유저가 먼저 들어와 토큰을 지웠으면 봇은 유저를 건드리지 않고 끝난다.
-// 인증 확정 앞은 playerId DB 레인이라 유저의 CancelTicket 과 순서가 정해진다. 재현: WorldOfflineTest.BotLoadQueuedBehindTheUsersLoginDoesNotCutTheUser
+// 인증 확정 앞은 playerId DB 레인이라 유저의 CancelTicket 과 순서가 정해진다.
 bool LoginProcessor::RefuseOfflineLoginWithoutTicket(const Core::SessionId clientSessionId, const Core::RUID playerId,
                                                      const std::optional<Common::BotToken>& offlineToken)
 {
@@ -359,7 +358,6 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
 
     // 인증 확정 직전에 한 번 더 본다: 동시 로그인은 둘 다 적재 전 검사를 지나지만, 여기는 playerId DB 레인이라 같은 계정끼리
     // 줄을 서고 색인(CompleteAuth)도 여기서만 걸어 뒤에 온 쪽이 앞 접속을 본다.
-    // 재현: WorldFlowTest.SimultaneousLoginsOfTheSameAccountDoNotBothEnter
     if (RefuseOfflineLoginWithoutTicket(clientSessionId, playerId, offlineToken)
         || RefusePreviousConnection(clientSessionId, playerId))
     {
@@ -373,7 +371,7 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
     }
 
     // 토큰은 여기서 쓴다: 앞선 접속 때문에 306 으로 돌아간 시도는 토큰을 남겨 다시 올 수 있고, 같은 토큰의 두 시도는
-    // 같은 playerId DB 레인에 줄 서 하나만 여기를 지난다. 재현: WorldOfflineTest.TokenIsSingleUse
+    // 같은 playerId DB 레인에 줄 서 하나만 여기를 지난다.
     if (offlineToken && !_botRegistry.TryConsumeTicket(Common::PlayerId{playerId}, *offlineToken, _keepAlive.Now()))
     {
         PostFailure(clientSessionId, EErrorCode::LoginOfflineTokenInvalid);
@@ -407,7 +405,7 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
     if (!offlineToken)
     {
         // 유저가 봇보다 먼저 들어왔다: 남은 토큰을 쓰면 늦게 온 봇이 같은 계정 규칙으로 유저를 밀어낸다.
-        // 같은 playerId DB 레인이라 TryConsumeTicket 과 겹치지 않는다. 재현: WorldOfflineTest.UserLoginBeforeTheBotCancelsTheUnusedToken
+        // 같은 playerId DB 레인이라 TryConsumeTicket 과 겹치지 않는다.
         _botRegistry.CancelTicket(Common::PlayerId{playerId});
     }
 

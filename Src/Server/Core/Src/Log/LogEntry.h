@@ -28,7 +28,6 @@ namespace Core
         }
 
         // 소멸자는 암묵적 noexcept 라 Write 가 던지면 terminate 다: 예외를 삼키고 그 줄만 버린다.
-        // 재현: ZoneTests LogEntryAllocFailureTest
         ~LogEntry()
         {
             if (_enabled)

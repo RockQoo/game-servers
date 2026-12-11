@@ -33,7 +33,6 @@ void PlayerBag::HandleItemUse(const PlayerContext& context, const Common::C2ZIte
     // 재현: ZoneFlowShopTest.TaskWriteFailureReturnsThePotionButKeepsTheHeal
     unitOfWork.OnFinished([&zone, &player, &used, &healed, &healItem, packet](const int32_t errorCode) {
         // 통지가 던져도(할당) 결과는 보낸다: 보조 통지 실패가 요청 결과 누락이 되지 않게.
-        // 재현: ZoneFlowShopTest.ThrowingHealNotifyStillSendsTheResult
         try
         {
             if (healed && healItem != nullptr)

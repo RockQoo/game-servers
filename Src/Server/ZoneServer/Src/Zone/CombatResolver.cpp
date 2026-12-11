@@ -399,7 +399,6 @@ void CombatResolver::Resolve(const Clock::time_point now)
         // 아직 시전 중·처리 못 한 시전은 되돌린다(버리면 시전 중 표시를 풀 곳이 없다). 던진 시전은 쏘다가 던졌을 수 있어 되돌리지 않고
         // (다시 쏘면 두 번 맞는다) 표시만 한 번 더 푼다 -- 지금은 EndCast 앞의 잠금 예외만 해당하는 방어다.
         // 순서: 끝난 시전을 먼저 빼고 되돌린 뒤 푼다(EndCast 가 던져도 쏜 시전이 다음 틱에 다시 나가지 않게, 잠금 예외는 만들 수 없어 TC 없음).
-        // 재현: SkillZoneTest.ExceptionWhileResolvingCastsDoesNotFireACastTwice, SkillZoneTest.ExceptionWhileResolvingCastsKeepsTheUnfinishedCasts
         const Unit::WPtr thrownCaster = cast->casterObject;
         const Common::SkillId thrownSkill = cast->spec.id;
         _castsInResolve.erase(kept, std::next(cast));
@@ -456,8 +455,7 @@ void CombatResolver::Resolve(const Clock::time_point now)
         }
 
         // 반사 처치(Docs/farming.html). Incoming 은 공격자가 다른 존에 있어(같은 프로세스 안 옆 존이어도) 죽일 수 없어 평소대로 깎는다.
-        // 생존과 반사 상태는 한 잠금으로 본다: 같은 Resolve 의 앞선 적중으로 쓰러졌으면 반사하지 않는다
-        // (재현: FarmingTest.DeadReflectingPlayerDoesNotReflectALaterMonsterHitInTheSameResolve).
+        // 생존과 반사 상태는 한 잠금으로 본다: 같은 Resolve 의 앞선 적중으로 쓰러졌으면 반사하지 않는다.
         if (hit.route == PendingHit::ERoute::Local && target->IsPlayer())
         {
             if (const auto reflect = combat->RLock()->GetReflectView(now))

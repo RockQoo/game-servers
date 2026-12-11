@@ -20,7 +20,7 @@ public:
 private:
     void OnRecvStream(const Core::OwnerId& owner, const RecvStreamBody& body);
 
-    // 이동 예산의 기준 시각(receivedAt)을 여기서 찍는다. 재현: ZoneLbToBasicTest.BasicBodyFromTheLbIsStampedWithTheReceiveTime
+    // 이동 예산의 기준 시각(receivedAt)을 여기서 찍는다.
     [[nodiscard]] static FromWorldStreamBody MakeBasicBody(PacketId packetId, Core::SessionId clientSessionId, Common::PlayerId playerId,
                                                            std::span<const byte> payload);
 
