@@ -36,6 +36,7 @@ public partial class CharacterView : Node3D
     private float fade_ = 1f;
     private bool dead_;
     private string? oneShot_;   // 공격·피격처럼 한 번 틀고 돌아오는 것. 끝나기 전엔 걷기/쉬기로 덮지 않는다
+    private HitFlash? _flash;
 
     public CharacterView(Node3D model, float height, string name, Color nameColor, bool mine, Color? ringColor = null)
     {
@@ -168,6 +169,19 @@ public partial class CharacterView : Node3D
     {
         ShowDamage(damage, mine);
         PlayOnce(Hit);
+        if (damage > 0)
+        {
+            _flash ??= AddFlash();
+            _flash.Flash();
+        }
+    }
+
+    // 맞는 일이 없는 NPC 가 덧씌우기 재질을 갖지 않게 처음 맞을 때 단다.
+    private HitFlash AddFlash()
+    {
+        var flash = new HitFlash(model_);
+        AddChild(flash);
+        return flash;
     }
 
     public void SetFade(float alpha)

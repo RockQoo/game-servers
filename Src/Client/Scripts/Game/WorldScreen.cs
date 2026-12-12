@@ -66,6 +66,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private AoiOverlay aoi_ = null!;
     private CombatOverlay combat_ = null!;
     private SkillEffects skillEffects_ = null!;
+    private HitFeel _hitFeel = null!;
     private bool pvp_;   // P
     private CharacterView? mine_;
     private Hud hud_ = null!;
@@ -159,6 +160,8 @@ public partial class WorldScreen : Node, IPacketScreen
         world.AddChild(combat_);
         skillEffects_ = new SkillEffects(WorldScale);
         world.AddChild(skillEffects_);
+        _hitFeel = new HitFeel(world);
+        AddChild(_hitFeel);
         actors_ = new Node3D();
         world.AddChild(actors_);
         BuildNpcs();
@@ -915,6 +918,11 @@ public partial class WorldScreen : Node, IPacketScreen
         targetView?.PlayHit(damage, mine: target == myId_);
 
         var skillSpec = GameData.Instance.Get<SkillSpec>(skill);
+        // 반사 처치(자기 기술)는 몰이 사냥에서 한꺼번에 많이 나서 불꽃·멈춤 없이 숫자만 띄운다. 0 피해(막음)도 같다.
+        if (targetView is not null && damage > 0 && skillSpec is not { IsSelf: true })
+        {
+            _hitFeel.OnHit(targetView.Position, attackerView?.Position, byMe: attacker == myId_, onMe: target == myId_, killed: targetHp == 0);
+        }
         combat_.ShowAttack(attackerView?.Position, targetView?.Position, server, skillSpec?.IsProjectile ?? false);
 
         if (attacker == myId_)
@@ -1380,6 +1388,14 @@ public partial class WorldScreen : Node, IPacketScreen
             case Key.Escape:
                 hud_.CloseWindows();
                 break;
+            case Key.H:
+                _hitFeel.HitStopOn = !_hitFeel.HitStopOn;
+                hud_.AddSystemLine(_hitFeel.HitStopOn ? "히트스톱을 켰습니다(내가 때리거나 맞으면 잠깐 멈칫). (H로 끄기)" : "히트스톱을 껐습니다.");
+                break;
+            case Key.K:
+                _hitFeel.ShakeOn = !_hitFeel.ShakeOn;
+                hud_.AddSystemLine(_hitFeel.ShakeOn ? "화면 흔들림을 켰습니다. (K로 끄기)" : "화면 흔들림을 껐습니다.");
+                break;
             case Key.F2:
                 tour_ = !tour_;
                 hud_.AddSystemLine(tour_ ? $"자동 순회를 켰습니다. 존 {string.Join("→", TourZones())}을 돕니다. (F2로 끄기)" : "자동 순회를 껐습니다.");
@@ -1554,6 +1570,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
         camera_.Position = camera_.Position.Lerp(wanted, Mathf.Clamp(dt * 6f, 0f, 1f));
         camera_.LookAt(focus + new Vector3(0, 1f, 0), Vector3.Up);
+        camera_.Position += camera_.Basis * _hitFeel.ShakeOffset();   // 바라보는 방향을 정한 뒤 화면 평면으로 흔든다
     }
 
     private string BuildSummary() =>
