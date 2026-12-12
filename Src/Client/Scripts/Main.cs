@@ -1,5 +1,6 @@
 using GameClient.Game;
 using GameClient.Net;
+using GameClient.Sandbox;
 using GameClient.Ui;
 using Godot;
 
@@ -19,7 +20,8 @@ public sealed record ClientOptions(
     string Server, string Name, string Password, bool AutoLogin, bool Tour,
     string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
     string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight", bool Reflect = false,
-    bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false, double FpsLogSeconds = 0)
+    bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false, double FpsLogSeconds = 0,
+    bool Sandbox = false, bool SandboxDemo = false)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -47,7 +49,9 @@ public sealed record ClientOptions(
             args.Contains("--bot-panel"),      // 봇 행동 트리 패널(F7)을 켠 채 시작
             args.Contains("--shop-demo"),      // 입장하면 상점까지 걸어가 물약을 사고, 기술로 MP 를 쓰고, 물약을 먹고, 하나를 판다(Docs/npc-shop.html)
             // N초마다 "[client] fps" 한 줄(부하 측정에서 렌더링이 버티는지 본다). 0 = 끔
-            double.TryParse(Value("fps-log", "0"), System.Globalization.CultureInfo.InvariantCulture, out var fpsLog) ? Math.Max(fpsLog, 0) : 0);
+            double.TryParse(Value("fps-log", "0"), System.Globalization.CultureInfo.InvariantCulture, out var fpsLog) ? Math.Max(fpsLog, 0) : 0,
+            args.Contains("--sandbox") || args.Contains("--sandbox-demo"),   // 서버 없이 전투 손맛 맞추기(Scripts/Sandbox)
+            args.Contains("--sandbox-demo"));                                // 샌드박스에서 기술 1~9 와 구르기를 저절로 차례로 쓴다
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).
@@ -102,6 +106,12 @@ public partial class Main : Node
             GD.PushError($"데이터 테이블 오류: {ex.Message}");
             Log($"데이터 테이블 오류: {ex.Message}");
             GetTree().Quit(1);
+            return;
+        }
+
+        if (Options.Sandbox)
+        {
+            Switch(new CombatSandbox(this));
             return;
         }
 

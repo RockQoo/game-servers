@@ -1,0 +1,176 @@
+using Godot;
+
+namespace GameClient.Sandbox;
+
+/// <summary>판정 결과 하나. Target = 허수아비 번호.</summary>
+public readonly record struct SandboxHit(int Target, int Damage, float Knockback, Vector3 From, float HitStop, float Shake);
+
+/// <summary>
+/// 서버 판정 자리(가짜 서버). 화면 연출은 판정하지 않고 여기서 나온 결과만 보여 준다 -- 나중에 이 자리를 진짜 서버 통지로 바꾼다.
+/// 결과는 왕복 지연(Latency)만큼 늦게 나온다: 지연 0 에서만 좋은 타격감인지 확인하려고.
+/// 대상 위치는 판정 순간 값이다(서버가 그 틱에 아는 위치). 모든 대상의 반지름은 같다.
+/// </summary>
+public sealed class SandboxJudge
+{
+    private readonly List<(double Due, SandboxHit Hit)> _pending = [];
+    private readonly List<(double JudgeAt, SandboxCast Cast, Action<int> OnJudged)> _areas = [];
+
+    public double Latency { get; set; }
+
+    /// <summary>근접: 부채꼴 안 대상 전부. 맞은 수를 돌려준다.</summary>
+    public int Request(double now, SandboxSkill skill, bool lastHit, Vector3 at, Vector3 forward, IReadOnlyList<Vector3> targets, float radius)
+    {
+        var hits = 0;
+        for (var i = 0; i < targets.Count; i++)
+        {
+            var toTarget = targets[i] - at;
+            toTarget.Y = 0;
+            if (toTarget.Length() - radius > skill.Range)
+            {
+                continue;
+            }
+
+            if (skill.ArcDegrees < 360f && toTarget.LengthSquared() > 0.0001f
+                && Mathf.RadToDeg(forward.AngleTo(toTarget.Normalized())) > skill.ArcDegrees / 2f)
+            {
+                continue;
+            }
+
+            hits++;
+            _pending.Add((now + Latency, new SandboxHit(i, skill.Damage, lastHit ? skill.Knockback : 0f, at, skill.HitStop, skill.Shake)));
+        }
+
+        return hits;
+    }
+
+    /// <summary>
+    /// 투사체: 쏜 순간의 대상 위치로 직선 폭·사거리를 보고, 닿는 시각(거리 / 속도) + 지연에 결과를 낸다(서버 투사체와 같은 셈).
+    /// 관통이 아니면 가장 먼저 닿는 하나만. Reach = 화면의 투사체가 멈출 거리(빗나가면 null).
+    /// </summary>
+    public (float? Reach, int Hits) RequestProjectile(double now, SandboxSkill skill, Vector3 at, Vector3 direction, IReadOnlyList<Vector3> targets, float radius)
+    {
+        var inLine = new List<(int Index, float Reach)>();
+        for (var i = 0; i < targets.Count; i++)
+        {
+            var toTarget = targets[i] - at;
+            toTarget.Y = 0;
+            var along = toTarget.Dot(direction);
+            if (along >= 0 && along - radius <= skill.Range && (toTarget - (direction * along)).Length() <= radius + skill.ProjectileWidth)
+            {
+                inLine.Add((i, Math.Max(0f, along - radius)));
+            }
+        }
+
+        if (inLine.Count == 0)
+        {
+            return (null, 0);
+        }
+
+        inLine.Sort((a, b) => a.Reach.CompareTo(b.Reach));
+        var hit = skill.Pierce ? inLine : inLine.GetRange(0, 1);
+        foreach (var (index, reach) in hit)
+        {
+            _pending.Add((now + (reach / skill.ProjectileSpeed) + Latency, new SandboxHit(index, skill.Damage, skill.Knockback, at, skill.HitStop, skill.Shake)));
+        }
+
+        return (inLine[0].Reach, hit.Count);
+    }
+
+    /// <summary>
+    /// 범위 마법: 터지는 시각(now + Delay)의 대상 위치로 판정한다(서버도 그 틱에 판정). 결과는 그 뒤 지연만큼 늦게 닿는다.
+    /// 끌어당기기는 넉백을 음수(중심까지 남은 거리)로 실어 대상이 중심 쪽으로 밀리게 한다.
+    /// </summary>
+    public void RequestArea(double now, SandboxCast cast, Action<int> onJudged) =>
+        _areas.Add((now + cast.Skill.Delay, cast, onJudged));
+
+    /// <summary>
+    /// 연쇄: 마우스 쪽(ArcDegrees 안, Range 안)에서 가장 가까운 대상 → 아직 안 맞은 대상 중 ChainRange 안 가장 가까운 대상으로 Count 번까지.
+    /// 튈 때마다 ChainStep 초 늦고 피해는 ChainFalloff 배. 맞은 차례대로 대상 번호를 돌려준다(화면의 번개가 그 순서로 잇는다).
+    /// </summary>
+    public List<int> RequestChain(double now, SandboxSkill skill, Vector3 at, Vector3 forward, IReadOnlyList<Vector3> targets, float radius)
+    {
+        var order = new List<int>();
+        var first = Nearest(at, targets, order, skill.Range + radius, i =>
+        {
+            var toTarget = targets[i] - at;
+            toTarget.Y = 0;
+            return toTarget.LengthSquared() < 0.0001f || Mathf.RadToDeg(forward.AngleTo(toTarget.Normalized())) <= skill.ArcDegrees / 2f;
+        });
+        var damage = (float)skill.Damage;
+        for (var next = first; next >= 0 && order.Count < skill.Count; next = Nearest(targets[order[^1]], targets, order, skill.ChainRange + radius, _ => true))
+        {
+            var from = order.Count == 0 ? at : targets[order[^1]];
+            _pending.Add((now + (order.Count * skill.ChainStep) + Latency, new SandboxHit(next, Mathf.RoundToInt(damage), skill.Knockback, from, skill.HitStop, skill.Shake)));
+            order.Add(next);
+            damage *= skill.ChainFalloff;
+        }
+
+        return order;
+    }
+
+    public void Deliver(double now, IReadOnlyList<Vector3> targets, float radius, Action<SandboxHit> apply)
+    {
+        for (var i = 0; i < _areas.Count;)
+        {
+            var (judgeAt, cast, onJudged) = _areas[i];
+            if (judgeAt > now)
+            {
+                i++;
+                continue;
+            }
+
+            _areas.RemoveAt(i);
+            var skill = cast.Skill;
+            var from = skill.Area == SandboxArea.Circle ? cast.Center : cast.Origin;
+            var hits = 0;
+            for (var target = 0; target < targets.Count; target++)
+            {
+                if (!cast.Contains(targets[target], radius))
+                {
+                    continue;
+                }
+
+                hits++;
+                var toCenter = from - targets[target];
+                toCenter.Y = 0;
+                var knockback = skill.Pull ? -Math.Max(0f, toCenter.Length() - 0.8f) : skill.Knockback;
+                _pending.Add((judgeAt + Latency, new SandboxHit(target, skill.Damage, knockback, from, skill.HitStop, skill.Shake)));
+            }
+
+            onJudged(hits);
+        }
+
+        for (var i = 0; i < _pending.Count;)
+        {
+            if (_pending[i].Due <= now)
+            {
+                var hit = _pending[i].Hit;
+                _pending.RemoveAt(i);
+                apply(hit);
+            }
+            else
+            {
+                i++;
+            }
+        }
+    }
+
+    private static int Nearest(Vector3 from, IReadOnlyList<Vector3> targets, List<int> taken, float within, Func<int, bool> allowed)
+    {
+        var best = -1;
+        var bestDistance = within;
+        for (var i = 0; i < targets.Count; i++)
+        {
+            var between = targets[i] - from;
+            between.Y = 0;
+            var distance = between.Length();
+            if (distance <= bestDistance && !taken.Contains(i) && allowed(i))
+            {
+                best = i;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
+    }
+}

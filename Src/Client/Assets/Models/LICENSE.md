@@ -54,9 +54,12 @@
 - `boulder.glb`: Large Boulder by Polyfork (https://polyfork.dev/asset/large-boulder-a29b99), CC BY 4.0
 - `rock_spire.glb`: Rock Spire by Polyfork (https://polyfork.dev/asset/rock-spire-13819c), CC BY 4.0
 - `fern.glb`: Fern Plant by Polyfork (https://polyfork.dev/asset/fern-plant-1559b8), CC BY 4.0
+- `proj_knife.glb`: Knife by Polyfork (https://polyfork.dev/asset/knife-3d7947), CC BY 4.0
+- `proj_hand_axe.glb`: Hand Axe by Polyfork (https://polyfork.dev/asset/hand-axe-cee9e7), CC BY 4.0
+- `proj_spear.glb`: Yari Spear by Polyfork (https://polyfork.dev/asset/yari-spear-e72c1f), CC BY 4.0
 
 https://creativecommons.org/licenses/by/4.0/ -- 캐릭터는 클립을 넣으려고 애니메이션을 바꿨다(메시는 그대로). 소품은 그대로.
 
 ## 애니메이션: CC0 1.0
 
-Quaternius, Universal Animation Library (polyfork 배포본): Crouch walk, Death, Hit chest, Hit head, Hook punch, Idle, Knockback, Punch cross, Punch jab, Spell cast, Spell idle, Sword attack, Sword idle, Sword slash A, Sword slash B, Sword slash C, Throw, Walk, Zombie attack, Zombie idle, Zombie walk
+Quaternius, Universal Animation Library (polyfork 배포본): Crouch walk, Death, Hit chest, Hit head, Hook punch, Idle, Knockback, Punch cross, Punch jab, Roll, Run, Shield bash, Shield dash, Spell cast, Spell idle, Spell lower, Spell raise, Sword attack, Sword combo, Sword dash, Sword heavy combo, Sword idle, Sword slash A, Sword slash B, Sword slash C, Throw, Walk, Zombie attack, Zombie idle, Zombie walk

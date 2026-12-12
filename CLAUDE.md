@@ -13,7 +13,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 | `Src/Server/Config/` | 서버 설정(빌드 후 실행 파일 옆 `config/`로 복사) |
 | `Shared/Data/` | 데이터 테이블 CSV(`zones.csv`·`monsters.csv`·`spawns.csv`·`classes.csv`·`skills.csv`·`levels.csv`·`props.csv`·`items.csv`·`npcs.csv`·`npc_shop_items.csv`). `spawns.csv`·`props.csv`·`npcs.csv`·`npc_shop_items.csv`는 `Tools/ZoneLayout/build-layout.mjs`가 만든다(손으로 고치지 않는다). 서버(빌드가 `.out/bin/.../data/`로 복사)와 클라이언트·StressBot이 **같은 파일**을 읽는다 |
 | `Scripts/` | 서버 6개 실행·종료(`start-servers.ps1`, `stop-servers.ps1`, Zone 묶음은 `zone-servers.ps1`이 `zones.csv` `server` 열로 정함), 데모(`demo.ps1` = 서버 + 부하 봇 창 + Godot 클라이언트 창, 서버는 남김, `demo-offline.ps1` = 오프라인 모드), 부하 측정 결과 모으기(`perf.ps1`), QA(`qa.ps1`), CodeGen 실행·커밋 비교(`codegen.ps1`, `check-gen-committed.ps1`), 잠금 검사(`check-locks.mjs`), 문법 검사(`check-style.ps1`) |
-| `Src/Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅 |
+| `Src/Client/` | 서버 확인용 Godot 4.7 .NET 클라이언트(C#). 로그인·이동·존 이동·시야 안 플레이어·몬스터(경계 너머 고스트 포함)·전투·룻 줍기·채팅. `-- --sandbox`는 서버 없이 전투 손맛을 맞추는 화면(`Scripts/Sandbox/`, 판정은 가짜 서버 `SandboxJudge` 한 곳, `--sandbox-demo` 자동 시연, Tab 기사·마법사 전환, `--class=mage` 마법사부터 시작, 2026-12-13) |
 | `Tools/StressBot/` | 부하 봇(.NET 콘솔). 클라이언트 `Protocol.cs`·`PacketFrame.cs`·`GameLink.cs`를 링크해 쓴다. `check-db.ps1`로 DB 합계 확인 |
 | `Tools/ClientTests/` | 클라이언트·봇 공용 코드(`Src/Client/Scripts/Net`, 소스 링크)의 핵심 테스트(생성 패킷 바이트와 CodeGen·GameData 스냅샷만, MSTest, NuGet 패키지 2개라 처음엔 네트워크 필요). `dotnet test Tools/ClientTests`, QA가 돌린다 |
 | `Shared/Schema/` | 서버(C++)·클라이언트·봇(C#)이 같이 쓰는 정의의 원본 yml(쓰임별 파일 하나에 enum·const: `packet`·`error`·`task`·`item`·`character`·`combat`·`move`·`limit`·`aoi`·`npc`.yml, 패킷·구조체는 링크별 `ids`·`info`·`client-zone`·`client-world`·`gateway-world`·`world-zone`.yml, 데이터 테이블은 `game-data`.yml(그 열거형 `monster`.yml). 생성 결과는 `Src/Server/Common/Gen/`·`Src/Client/Scripts/Net/Gen/`, 패킷 바이트 테스트는 `Src/Server/ZoneServer/Tests/Gen/`·`Tools/ClientTests/Gen/`, 데이터 테이블 서버 쪽은 `Src/Server/ZoneServer/Src/Data/Gen/` |
@@ -344,5 +344,6 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 변수 이름은 범위를 접두사로 적는다(2026-12-03, mmo-server-lab과 같은 규칙): 멤버 `_camel`, static(클래스·파일·함수 안) `s_camel`,
   `thread_local` `t_camel`, 전역 `g_camel`(되도록 쓰지 않음), 지역·매개변수 camel, 상수 `kPascal`. `_` 다음은 항상 소문자
   (`_`+대문자와 `__`는 표준 예약). 데이터 구조체의 public 필드는 접두사 없이 camel.
+  **C# 도 같다**(멤버 `_camel`, static `s_camel` -- MS 공식 관례와 같고, C++ 이 이것을 따랐다). 2026-12-13 기준 클라이언트·StressBot 의 옛 코드는 뒤 `camel_`(약 390곳)라 규칙과 어긋난다 -- 새 코드는 옛 코드 모양이 아니라 이 규칙을 따른다(`Src/Client/Scripts/Sandbox/`는 규칙대로).
 - 의존 방향: Core는 바깥을 include하지 않고 게임 개념(서버 종류, 존, 플레이어)을 모른다. Common은 서버 둘 이상이
   함께 쓰는 계약(패킷, id, 콘텐츠 상한, 노드 번호 대역). 서버끼리는 include하지 않는다.
