@@ -164,6 +164,19 @@ public partial class CharacterView : Node3D
 
     public void PlayAttack() => PlayOnce(Attack);
 
+    /// <summary>예측으로 튼 공격 동작을 서버가 거절했을 때 끊는다(다른 한 번 동작은 그대로).</summary>
+    public void CancelAttack()
+    {
+        if (oneShot_ != Attack || animator_ is null)
+        {
+            return;
+        }
+
+        oneShot_ = null;
+        animator_.Stop();
+        Play(Idle);
+    }
+
     /// <summary>쓰러지는 것은 <see cref="SetHp"/>가 튼다.</summary>
     public void PlayHit(int damage, bool mine)
     {

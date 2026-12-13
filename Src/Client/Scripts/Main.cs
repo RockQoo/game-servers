@@ -21,7 +21,7 @@ public sealed record ClientOptions(
     string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
     string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight", bool Reflect = false,
     bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false, double FpsLogSeconds = 0,
-    bool Sandbox = false, bool SandboxDemo = false)
+    bool Sandbox = false, bool SandboxDemo = false, int LagMs = 0)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -51,7 +51,9 @@ public sealed record ClientOptions(
             // N초마다 "[client] fps" 한 줄(부하 측정에서 렌더링이 버티는지 본다). 0 = 끔
             double.TryParse(Value("fps-log", "0"), System.Globalization.CultureInfo.InvariantCulture, out var fpsLog) ? Math.Max(fpsLog, 0) : 0,
             args.Contains("--sandbox") || args.Contains("--sandbox-demo"),   // 서버 없이 전투 손맛 맞추기(Scripts/Sandbox)
-            args.Contains("--sandbox-demo"));                                // 샌드박스에서 기술 1~9 와 구르기를 저절로 차례로 쓴다
+            args.Contains("--sandbox-demo"),                                 // 샌드박스에서 기술 1~9 와 구르기를 저절로 차례로 쓴다
+            // 받은 패킷을 이만큼(ms) 늦게 처리한다: 먼 서버를 흉내 내 전투 예측을 본다. 보내기는 늦추지 않는다
+            int.TryParse(Value("lag-ms", "0"), out var lagMs) ? Math.Clamp(lagMs, 0, 2000) : 0);
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).
@@ -72,6 +74,7 @@ public partial class Main : Node
     private Node? screen_;
     private bool closedReported_;
     private double elapsed_;
+    private readonly Queue<InboundPacket> _delayed = new();   // --lag-ms 로 붙잡아 둔 받은 패킷(받은 순서 그대로)
     private bool shotTaken_;
     private PingTimer? pingTimer_;
     private double nextFpsLogAt_;
@@ -133,7 +136,7 @@ public partial class Main : Node
         }
 
         // 한 프레임을 오래 붙잡지 않게 상한을 둔다(남은 것은 다음 프레임).
-        for (var count = 0; count < 512 && link.TryDequeue(out var packet); count++)
+        for (var count = 0; count < 512 && NextPacket(link, out var packet); count++)
         {
             (screen_ as IPacketScreen)?.OnPacket(packet);
             if (!ReferenceEquals(Link, link))
@@ -152,9 +155,33 @@ public partial class Main : Node
 
     public override void _ExitTree() => Link?.Dispose();
 
+    private bool NextPacket(GameLink link, out InboundPacket packet)
+    {
+        if (Options.LagMs == 0)
+        {
+            return link.TryDequeue(out packet);
+        }
+
+        while (link.TryDequeue(out var received))
+        {
+            _delayed.Enqueue(received);
+        }
+
+        // 받은 시각(수신 Task 가 찍음)부터 재므로 프레임이 느려도 지연이 더 붙지 않는다.
+        if (_delayed.TryPeek(out packet) && System.Diagnostics.Stopwatch.GetElapsedTime(packet.ReceivedAt).TotalMilliseconds >= Options.LagMs)
+        {
+            _delayed.Dequeue();
+            return true;
+        }
+
+        packet = default;
+        return false;
+    }
+
     public void Attach(GameLink link)
     {
         Link?.Dispose();
+        _delayed.Clear();   // 옛 연결에서 붙잡아 둔 패킷을 새 화면에 넘기지 않는다
         Link = link;
         closedReported_ = false;
         pingTimer_ = new PingTimer(elapsed_);

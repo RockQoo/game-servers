@@ -67,6 +67,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private CombatOverlay combat_ = null!;
     private SkillEffects skillEffects_ = null!;
     private HitFeel _hitFeel = null!;
+    private readonly AttackPrediction _prediction = new();
     private bool pvp_;   // P
     private CharacterView? mine_;
     private Hud hud_ = null!;
@@ -267,6 +268,11 @@ public partial class WorldScreen : Node, IPacketScreen
                     rejected_[reason] = rejected_.GetValueOrDefault(reason) + 1;
                     // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다.
                     cast_.OnRejected(refusedSkill);
+                    if (_prediction.OnRejected(refusedSkill))
+                    {
+                        mine_?.CancelAttack();
+                    }
+
                     if (selfSkill_.OnRejected(refusedSkill, reason, Now) is { } restore)
                     {
                         skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌린다(Cooldown 이면 잠시 뒤 다시)
@@ -912,7 +918,10 @@ public partial class WorldScreen : Node, IPacketScreen
                 attackerView.FaceTowards(targetView.Position);
             }
 
-            attackerView.PlayAttack();
+            if (attacker != myId_ || !_prediction.OnResult(skill, Now))
+            {
+                attackerView.PlayAttack();
+            }
         }
 
         targetView?.PlayHit(damage, mine: target == myId_);
@@ -1188,6 +1197,18 @@ public partial class WorldScreen : Node, IPacketScreen
 
             link.Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Key : 0, skill.Id));
             hud_.CountSent();
+            // 시전 기술은 서버의 시전 시작 통지가 동작을 정하므로 예측하지 않는다.
+            if (skill.CastMs == 0 && mine_ is not null)
+            {
+                if (ViewOf(target.Key) is { } targetView)
+                {
+                    mine_.FaceTowards(targetView.Position);
+                }
+
+                mine_.PlayAttack();
+                _prediction.OnSent(skill.Id, Now);
+            }
+
             skillReadyAt_[index] = AttackCooldown.OnSent(Now, skill.Cooldown);
             // 시전 통지가 오기 전에도 다른 기술을 보내지 않게 미리 막는다(통지가 오면 그 값으로 맞추고, 거절되면 푼다).
             cast_.OnSent(skill, Now);
@@ -1584,7 +1605,7 @@ public partial class WorldScreen : Node, IPacketScreen
         $"bag={bag_.Describe()} " +
         $"pickupRejected={string.Join(",", pickupRejected_.Select(pair => $"{pair.Key}:{pair.Value}"))} " +
         $"skillNotifies={skillNotifies_} myCastsCanceled={myCastsCanceled_} othersAttacks={othersAttacks_} warned={warnedAttacks_} " +
-        $"leadMs={(warnedAttacks_ > 0 ? leadSumMs_ / warnedAttacks_ : 0):F0} {BotSummary()} {ShopSummary()}";
+        $"leadMs={(warnedAttacks_ > 0 ? leadSumMs_ / warnedAttacks_ : 0):F0} {_prediction.Describe()} {BotSummary()} {ShopSummary()}";
 
     // 요약 줄의 이름이라 바꾸지 않는다(CLAUDE.md 클라이언트 자동 확인의 rejected=이유:수).
     private static string RejectName(byte reason) => reason switch
