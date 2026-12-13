@@ -217,6 +217,9 @@ packets:
       - name: zoneId
         type: ZoneId
         doc: 판정한 존(대상이 있는 존). 고스트로 옆 존에 넘어가도 이 값은 그대로다
+      - name: knockTo
+        type: Position
+        doc: 이 한 방으로 대상이 밀려나거나 끌려간 자리(skills.csv knockback). 밀리지 않았으면 targetAt 과 같다. 서버는 그 자리로 바로 옮기고 클라이언트가 미끄러지게 그린다
 
   - name: Z2CAttackRejected
     cs: true

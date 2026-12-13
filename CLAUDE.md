@@ -158,6 +158,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   상한은 `Common/Src/Combat.h`. HP는 존을 옮기면 다시 찬다.
 - **기술**(2026-12-06, `Docs/combat-sync.html`): 모양 single·circle·fan·line(`Zone/SkillArea`), 시전(`cast_ms`)은 시작 때 `Z2CSkillNotify` CastStart(조준 고정) → 끝날 때 판정, 서버 확정 위치가 `kCastMoveTolerance` 넘게 바뀌면 CastCancel(쿨다운은 시작 때 쓰고 안 돌려줌).
   투사체는 Launch 통지 후 거리/속도 뒤 판정(쏜 사람이 죽어도 닿음). 플레이어 공격만 `kClientLagSlack`(1.5) 여유, 닿는 곳 상한 `kMaxPlayerAttackRange`(20.5) = 25 - 고스트 3 - 지연 1.5. 범위 대상은 시전자 Near에서 찾아 `RequestArea`(고스트는 Outgoing). 몬스터 기본 공격은 예약 번호 `kMonsterAttackSkill`(255, 수치는 monsters.csv).
+  넉백(2026-12-13): `skills.csv` `knockback`(+ 공격자 반대로 밀기, - 끌어당기기, 서버 전용 열)을 판정 때 `PendingHit::knockback`에 싣고, `Resolve`가 살아남은 이 존(Local) 몬스터만 `CombatResolver::KnockBack`으로 `Teleport`(방향은 판정 때 공격자 위치 → 지금 대상 위치, 끌기는 공격자 3 앞에서 멈춤, 존 안으로 자름)하고 AI를 0.4초 세운다(`EMonsterActivity::Knocked`). 보스·dummy·플레이어·Incoming 은 옮기지 않는다. 옮긴 자리는 `Z2CAttackNotify::knockTo`(안 밀렸으면 targetAt, 통지를 새로 만들면 꼭 채운다)로 가고 클라이언트는 `CharacterView.KnockTo`로 0.18초 미끄러지게 그린다(요약 `knockbacks`).
 - **고스트(경계 너머 보이기)**(2026-12-04): 존 경계에서 `Common::kGhostBand`(50 = 시야 5x5 반지름) 안의 플레이어·몬스터를 옆 존에
   복제한다. 보내는 존은 틱마다 띠 안 전부를 한 벌(`Z2WGhostSync`, 상태 기반, 많으면 조각 + `last`)로 올리고, 그 유닛들의 공격·피격·부활
   통지(`Zone::NotifyNear/NotifyVisible`이 띠 안이면 같이 싣는다)도 같은 조각에 싣는다. 경로는 `ghost.route`: `world`(경로 A, World의

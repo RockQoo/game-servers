@@ -29,6 +29,7 @@ struct PendingHit final
     Common::Position targetAt{};
     ERoute route{ERoute::Local};
     bool projectile{};               // 쏜 뒤 공격자가 죽어도 닿는다
+    float knockback{};               // 기술 표 값(Incoming 은 0 -- KnockBack)
 };
 
 // 범위 기술만(한 대상 기술은 시전이 없다). 시전 시작 때 정한 조준을 끝까지 쓴다.
@@ -145,6 +146,9 @@ private:
     // reflectSkill·playerHp 는 그 플레이어 전투 칸에서 한 잠금으로 읽은 값이다(CombatComponent::GetReflectView).
     void ReflectKill(const Unit& player, Unit& monster, const PendingHit& hit, const Common::SkillId reflectSkill,
                      const int32_t playerHp, const Clock::time_point now);
+
+    // 맞은 몬스터를 기술의 knockback 만큼 옮기고 옮긴 자리를 돌려준다(옮기지 않으면 hit.targetAt).
+    [[nodiscard]] Common::Position KnockBack(Unit& target, const PendingHit& hit) const;
 
     void PushHit(const PendingHit& hit);
     void NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const;

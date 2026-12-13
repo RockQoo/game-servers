@@ -22,7 +22,7 @@ namespace
     static_assert(UnitMove::kWireBytes == 16, "Z2CMoveNotify 크기 주석(16바이트 x 256)");
     static_assert(UnitAppearInfo::kWireBytes == 29, "Z2CUnitAppear 크기 주석(29바이트 x 256)");
     static_assert(GhostState::kWireBytes == 30, "GhostSyncPacket 크기 주석(상태 30바이트)");
-    static_assert(Z2CAttackNotify::kWireBytes == 45, "GhostSyncPacket 크기 주석(가장 긴 고스트 통지 45)");
+    static_assert(Z2CAttackNotify::kWireBytes == 53, "GhostSyncPacket 크기 주석(가장 긴 고스트 통지 53)");
     static_assert(GhostHit::kWireBytes == 41, "GhostSyncPacket 크기 주석(타격 41바이트)");
     static_assert(Z2CSkillNotify::kWireBytes == 38);
     static_assert(Z2CLevelUpNotify::kWireBytes == 17);

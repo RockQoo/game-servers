@@ -191,6 +191,13 @@ void MonsterAiComponent::OnTick(Unit& owner, const UnitTickContext& context)
 
 EMonsterActivity MonsterAiComponent::Tick(IMonsterWorld& world, const Senses& senses)
 {
+    if (_knockedLeft > 0.0f && !senses.dead)
+    {
+        _knockedLeft -= senses.deltaSeconds;
+        return EMonsterActivity::Knocked;
+    }
+    _knockedLeft = 0.0f;
+
     Context context{*this, world, senses};
     TreeFor(_spec.ai)(context);
     return context.activity;

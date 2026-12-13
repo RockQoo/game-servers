@@ -77,6 +77,7 @@ enum class EMonsterActivity : uint8_t
     Flee,      // coward
     Patrol,    // patrol
     Slam,      // boss: 광역 공격(시전 중 포함)
+    Knocked,   // 밀리거나 끌려간 직후 잠깐 선다(skills.csv knockback)
 };
 
 // 행동 트리 뼈대(죽음 -> 대상·줄 안 -> 싸움 -> 쉴 때)는 모든 방식이 같고 싸움·쉴 때 가지만 방식마다 다르다(TreeFor, dummy 만 늘 제자리).
@@ -111,6 +112,9 @@ public:
     // 다음 틱에 대상이 없으면 이 사람을 쫓는다.
     void OnAttacked(const Common::UnitId attacker) noexcept { _aggro = attacker; }
 
+    // 밀린 자리에서 바로 다시 걸어 들어오면 밀림이 보이지 않는다.
+    void OnKnockedBack(const float seconds) noexcept { _knockedLeft = std::max(_knockedLeft, seconds); }
+
     // 맞은 사람·대상이 없고 귀환 중도 아닐 때만 받는다: 같은 틱에 맞았으면 때린 사람이 먼저고, 싸우는 몬스터가 묵은 부름을
     // 들고 있다가 나중에 엉뚱한 대상을 쫓지 않게.
     void OnCalledForHelp(const Common::UnitId target) noexcept
@@ -138,6 +142,7 @@ private:
     Common::UnitId _aggro{};
     Common::UnitId _called{};
     EMonsterActivity _lastActivity{EMonsterActivity::Idle};
+    float _knockedLeft{};       // 초
 
     // 방식별 상태. 쓰지 않는 방식이면 그대로 둔다.
     float _fleeLeft{};          // coward: 초

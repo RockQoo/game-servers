@@ -123,6 +123,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private int grantedGold_;    // 처치 즉시 지급(requestPacketId 0 인 작업 결과)
     private int grantedItems_;
     private int reflectKills_;
+    private int _knockbacks;
     private double reflectUntil_;   // Now 기준
     private int reflectShownSeconds_ = -1;
     private long gold_ = -1;   // 서버가 처음 알려 주기 전엔 모른다
@@ -250,6 +251,10 @@ public partial class WorldScreen : Node, IPacketScreen
                 {
                     OnAttack(attack.Attacker, attack.Target, attack.Damage, attack.TargetHp, attack.Skill,
                         ((attack.AttackerAt.X, attack.AttackerAt.Y), (attack.TargetAt.X, attack.TargetAt.Y)), attack.ZoneId);
+                    if (attack.KnockTo != attack.TargetAt)
+                    {
+                        OnKnockBack(attack.Target, attack.KnockTo.X, attack.KnockTo.Y);
+                    }
                 }
 
                 break;
@@ -893,6 +898,16 @@ public partial class WorldScreen : Node, IPacketScreen
         if (!mine)
         {
             warnings_.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
+        }
+    }
+
+    // 서버는 이미 그 자리로 옮겼다(뒤따르는 이동 알림도 같은 자리). 걸어가지 않고 빠르게 미끄러지게만 그린다.
+    private void OnKnockBack(long target, float x, float y)
+    {
+        if (ViewOf(target) is { } view)
+        {
+            view.KnockTo(ToWorld(x, y));
+            _knockbacks++;
         }
     }
 
@@ -1601,7 +1616,7 @@ public partial class WorldScreen : Node, IPacketScreen
         $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
         $"moveCorrected={moveCorrection_.Describe()} " +
         $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} grantedGold={grantedGold_} grantedItems={grantedItems_} " +
-        $"reflectKills={reflectKills_} gold={gold_} " +
+        $"reflectKills={reflectKills_} knockbacks={_knockbacks} gold={gold_} " +
         $"bag={bag_.Describe()} " +
         $"pickupRejected={string.Join(",", pickupRejected_.Select(pair => $"{pair.Key}:{pair.Value}"))} " +
         $"skillNotifies={skillNotifies_} myCastsCanceled={myCastsCanceled_} othersAttacks={othersAttacks_} warned={warnedAttacks_} " +

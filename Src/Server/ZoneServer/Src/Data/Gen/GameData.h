@@ -291,6 +291,8 @@ struct SkillRow
     int64_t durationMs{};
     // mp_cost(0~10000, 열이 없으면 0): 쓸 때 깎이는 MP(모자라면 NotEnoughMp 로 거절). 몬스터는 MP 가 없어 보지 않는다. 열이 없으면 0
     int32_t mpCost{};
+    // knockback(-30~30, 열이 없으면 0): 맞은 몬스터를 옮기는 거리(공격자 반대쪽이 +, 공격자 쪽으로 끌어당기기가 -). 열이 없으면 0
+    float knockback{};
 };
 
 // Shared/Data/skills.csv.

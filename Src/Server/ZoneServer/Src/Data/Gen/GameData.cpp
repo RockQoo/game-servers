@@ -329,6 +329,7 @@ void SkillTable::Load(const Core::CsvFile& file)
         row.effect = !file.HasColumn("effect") ? Common::ESkillEffect::None : line.Text("effect").empty() ? Common::ESkillEffect::None : ReadSkillsEffect(line);
         row.durationMs = !file.HasColumn("duration_ms") ? 0 : static_cast<int64_t>(line.Int("duration_ms", 0, 600000));
         row.mpCost = !file.HasColumn("mp_cost") ? 0 : static_cast<int32_t>(line.Int("mp_cost", 0, 10000));
+        row.knockback = !file.HasColumn("knockback") ? 0.0f : line.Float("knockback", -30.0f, 30.0f);
         if (FindRow(row.id) != nullptr)
         {
             Fail(std::format("{} id {} 가 겹친다", line.Where("id"), row.id.Value()));

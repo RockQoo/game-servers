@@ -37,6 +37,9 @@ public partial class CharacterView : Node3D
     private bool dead_;
     private string? oneShot_;   // 공격·피격처럼 한 번 틀고 돌아오는 것. 끝나기 전엔 걷기/쉬기로 덮지 않는다
     private HitFlash? _flash;
+    private Vector3 _knockFrom;
+    private float _knockLeft;
+    private const float KnockSeconds = 0.18f;
 
     public CharacterView(Node3D model, float height, string name, Color nameColor, bool mine, Color? ringColor = null)
     {
@@ -102,7 +105,11 @@ public partial class CharacterView : Node3D
         name_.Position = new Vector3(0, height_ + 0.2f + (0.4f * scale), 0);
     }
 
-    public void Place(Vector3 position) => Position = target_ = position;
+    public void Place(Vector3 position)
+    {
+        _knockLeft = 0f;
+        Position = target_ = position;
+    }
 
     /// <summary>NPC 는 HP 가 없어 머리 위 막대를 숨긴다.</summary>
     public void HideHpBar() => barAnchor_.Visible = false;
@@ -128,6 +135,15 @@ public partial class CharacterView : Node3D
         }
 
         target_ = target;
+    }
+
+    // 밀림·끌림: 걷는 보간 대신 짧게 감속하며 미끄러진다. 바라보는 방향은 그대로(맞은 쪽을 본 채 밀려난다).
+    public void KnockTo(Vector3 to)
+    {
+        _knockFrom = Position;
+        _knockLeft = KnockSeconds;
+        target_ = to;
+        lastMoveAtMs_ = Time.GetTicksMsec();
     }
 
     public void FaceTowards(Vector3 point)
@@ -212,6 +228,14 @@ public partial class CharacterView : Node3D
     public override void _Process(double delta)
     {
         var dt = (float)delta;
+        if (_knockLeft > 0f)
+        {
+            _knockLeft = Mathf.Max(0f, _knockLeft - dt);
+            var t = 1f - (_knockLeft / KnockSeconds);
+            Position = _knockFrom.Lerp(target_, 1f - Mathf.Pow(1f - t, 3f));
+            return;
+        }
+
         var toTarget = target_ - Position;
         var moving = toTarget.LengthSquared() > 0.0004f;
         if (moving)

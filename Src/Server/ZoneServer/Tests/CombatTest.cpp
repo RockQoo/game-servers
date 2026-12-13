@@ -299,6 +299,29 @@ namespace
         EXPECT_EQ(HpOf(*monster), kMonsterSpec.maxHp) << "자기는 맞지 않는다";
     }
 
+    // 몬스터만 옮긴다: 공격자 반대쪽으로 밀고, 끌어당기기는 공격자 앞에서 멈추고, 존 밖으로는 내보내지 않는다.
+    TEST_F(AttackTest, KnockbackMovesOnlyTheMonsterAndKeepsItInTheZone)
+    {
+        const auto player = AddPlayer(1, 50.0f, 50.0f);
+        const auto edgePlayer = AddPlayer(2, 50.0f, 96.0f);
+        const auto pushed = AddMonster(100, 53.0f, 50.0f);
+        const auto pulled = AddMonster(101, 50.0f, 46.0f);
+        const auto atEdge = AddMonster(102, 50.0f, 98.0f);
+        const auto now = Clock::now();
+        const Common::SkillSpec push{.range = 5.0f, .cooldownMs = 0, .damage = 1, .knockback = 8.0f};
+        const Common::SkillSpec pull{.range = 5.0f, .cooldownMs = 0, .damage = 1, .knockback = -20.0f};
+
+        ASSERT_TRUE(_zone.Combat().Request(*player, pushed->GetUnitId(), TestSupport::kMeleeSkill, push, now));
+        ASSERT_TRUE(_zone.Combat().Request(*player, pulled->GetUnitId(), TestSupport::kRangedSkill, pull, now));
+        ASSERT_TRUE(_zone.Combat().Request(*edgePlayer, atEdge->GetUnitId(), TestSupport::kMeleeSkill, push, now));
+        _zone.Combat().Resolve(now);
+
+        EXPECT_FLOAT_EQ(pushed->GetPosition().x, 61.0f);
+        EXPECT_FLOAT_EQ(pulled->GetPosition().y, 47.0f) << "공격자 3 앞에서 멈춘다";
+        EXPECT_LT(atEdge->GetPosition().y, 100.0f) << "존 끝(반열린 구간) 안";
+        EXPECT_FLOAT_EQ(player->GetPosition().x, 50.0f);
+    }
+
     TEST_F(AttackTest, HitFromAnAttackerKilledEarlierInTheSameResolveIsDropped)
     {
         const auto first = AddPlayer(1, 10.0f, 10.0f);

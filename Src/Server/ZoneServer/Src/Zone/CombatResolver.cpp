@@ -10,6 +10,9 @@
 
 namespace
 {
+    // 밀린 몬스터가 서 있는 시간. 클라이언트가 미끄러지는 연출(약 0.2초)이 끝나고 조금 더.
+    constexpr float kKnockedPauseSeconds = 0.4f;
+
     [[nodiscard]] float Distance(const Common::Position a, const Common::Position b) noexcept
     {
         return std::hypot(b.x - a.x, b.y - a.y);
@@ -113,6 +116,7 @@ CombatResolver::Request(Unit& attacker, const Common::UnitId targetId, const Com
         .targetAt = aim->at,
         .route = aim->route,
         .projectile = spec.projectileSpeed > 0.0f,
+        .knockback = spec.knockback,
     };
 
     // 출발 통지를 적중 큐보다 먼저: 큐에 들어가면 Resolve 가 언제든 적용해 결과가 출발보다 먼저 나갈 수 있다.
@@ -339,6 +343,7 @@ int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common
             .attackerAt = from,
             .targetAt = hit.at,
             .route = hit.route,
+            .knockback = spec.knockback,
         });
     }
     return static_cast<int32_t>(hits.size());
@@ -484,8 +489,10 @@ void CombatResolver::Resolve(const Clock::time_point now)
             ai->WLock()->OnAttacked(hit.attacker);
         }
 
-        _zone.NotifyAttack(Common::Z2CAttackNotify{hit.attacker, hit.target, hit.skill, result->damage, result->hpAfter,
-                                                   hit.attackerAt, hit.targetAt},
+        const auto knockTo = result->killed ? hit.targetAt : KnockBack(*target, hit);
+        _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = hit.attacker, .target = hit.target, .skill = hit.skill, .damage = result->damage,
+                                                   .targetHp = result->hpAfter, .attackerAt = hit.attackerAt, .targetAt = hit.targetAt,
+                                                   .knockTo = knockTo},
                            result->killed);
 
         if (result->killed)
@@ -493,6 +500,43 @@ void CombatResolver::Resolve(const Clock::time_point now)
             OnKilled(*target, hit.attacker, hit.skill, hit.route, false, now);
         }
     }
+}
+
+Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit) const
+{
+    // 몬스터만 옮긴다. 플레이어는 이미 보낸 자기 이동이 새 자리와 맞지 않아 거절된다(회피 이동과 같이 다룬다).
+    // Incoming 은 공격자 위치가 다른 존 판정 때 값이라 이 존에서 방향을 다시 잡지 않는다.
+    auto* const ai = target.Find<MonsterAiComponent>();
+    if (ai == nullptr || hit.knockback == 0.0f || hit.route != PendingHit::ERoute::Local)
+    {
+        return hit.targetAt;
+    }
+    if (const auto kind = (*ai)->GetSpec().ai; kind == EMonsterAi::Boss || kind == EMonsterAi::Dummy)
+    {
+        return hit.targetAt;
+    }
+
+    const auto from = target.GetPosition();
+    const auto dx = from.x - hit.attackerAt.x;
+    const auto dy = from.y - hit.attackerAt.y;
+    const auto distance = std::hypot(dx, dy);
+    if (distance < 0.01f)
+    {
+        return from;
+    }
+
+    // 끌어당기기는 공격자를 지나쳐 뒤로 넘어가지 않게 이만큼 앞에서 멈춘다.
+    constexpr float kPullStopGap = 3.0f;
+    const auto move = hit.knockback > 0.0f ? hit.knockback : -std::min(-hit.knockback, std::max(0.0f, distance - kPullStopGap));
+    // 존은 반열린 구간이라 끝 값은 옆 존 몫이다: 경계를 넘기면 존 이동 없이 옆 존 땅에 서 버린다.
+    const auto& zone = _zone.GetDef();
+    constexpr float kEdgeInset = 0.01f;
+    const Common::Position to{std::clamp(from.x + dx / distance * move, zone.xMin, zone.xMax - kEdgeInset),
+                              std::clamp(from.y + dy / distance * move, zone.yMin, zone.yMax - kEdgeInset)};
+
+    target.Get<MoveComponent>().WLock()->Teleport(to.x, to.y);
+    ai->WLock()->OnKnockedBack(kKnockedPauseSeconds);
+    return to;
 }
 
 void CombatResolver::OnKilled(const Unit& target, const Common::UnitId killer, const Common::SkillId skill,
@@ -519,7 +563,9 @@ void CombatResolver::ReflectKill(const Unit& player, Unit& monster, const Pendin
     ++_reflectKills;
 
     // 막은 한 방도 피해 0 으로 알린다(둘레는 몬스터가 휘두른 것을 본다). HP 는 반사를 확인한 그 시점 값이다.
-    _zone.NotifyAttack(Common::Z2CAttackNotify{hit.attacker, hit.target, hit.skill, 0, playerHp, hit.attackerAt, hit.targetAt}, false);
+    _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = hit.attacker, .target = hit.target, .skill = hit.skill, .damage = 0, .targetHp = playerHp,
+                                               .attackerAt = hit.attackerAt, .targetAt = hit.targetAt, .knockTo = hit.targetAt},
+                       false);
 
     // TakeDamage 가 남은 만큼만 깎는다. 죽지 않는 테스트 몹은 다시 차서 죽지 않는다.
     const auto result = monster.Get<CombatComponent>().WLock()->TakeDamage(std::numeric_limits<int32_t>::max(), now);
@@ -527,8 +573,10 @@ void CombatResolver::ReflectKill(const Unit& player, Unit& monster, const Pendin
     {
         return;
     }
-    _zone.NotifyAttack(Common::Z2CAttackNotify{player.GetUnitId(), monster.GetUnitId(), reflectSkill, result->damage, result->hpAfter,
-                                               player.GetPosition(), monster.GetPosition()},
+    const auto monsterAt = monster.GetPosition();
+    _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = player.GetUnitId(), .target = monster.GetUnitId(), .skill = reflectSkill,
+                                               .damage = result->damage, .targetHp = result->hpAfter, .attackerAt = player.GetPosition(),
+                                               .targetAt = monsterAt, .knockTo = monsterAt},
                        result->killed);
     if (result->killed)
     {

@@ -227,7 +227,7 @@ namespace Common
     struct Z2CAttackNotify
     {
         static constexpr PacketId kPacketId = PacketId::Z2CAttackNotify;
-        static constexpr size_t kWireBytes = 45;   // 와이어 고정 크기(생성기 계산)
+        static constexpr size_t kWireBytes = 53;   // 와이어 고정 크기(생성기 계산)
 
         UnitId attacker{};
         UnitId target{};
@@ -238,8 +238,10 @@ namespace Common
         Position targetAt{};
         // 판정한 존(대상이 있는 존). 고스트로 옆 존에 넘어가도 이 값은 그대로다
         ZoneId zoneId{};
+        // 이 한 방으로 대상이 밀려나거나 끌려간 자리(skills.csv knockback). 밀리지 않았으면 targetAt 과 같다. 서버는 그 자리로 바로 옮기고 클라이언트가 미끄러지게 그린다
+        Position knockTo{};
 
-        SERIALIZE_FIELDS(attacker, target, skill, damage, targetHp, attackerAt, targetAt, zoneId)
+        SERIALIZE_FIELDS(attacker, target, skill, damage, targetHp, attackerAt, targetAt, zoneId, knockTo)
     };
 
     // 공격이 받아들여지지 않았다. 공격한 사람에게만 간다.

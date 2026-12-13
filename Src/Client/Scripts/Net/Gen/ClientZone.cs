@@ -462,11 +462,12 @@ public static partial class Packets
     /// 받는 쪽은 target 이 나인데 zoneId 가 마지막 입장 통지의 존과 다르면 targetHp 를 내 HP 로 쓰지 않는다(Z2CHpNotify 와 같은 규칙).
     /// </summary>
     /// <param name="ZoneId">판정한 존(대상이 있는 존). 고스트로 옆 존에 넘어가도 이 값은 그대로다</param>
-    public readonly partial record struct Z2CAttackNotify(long Attacker, long Target, byte Skill, int Damage, int TargetHp, Packets.Position AttackerAt, Packets.Position TargetAt, uint ZoneId) : IPacketData<Z2CAttackNotify>
+    /// <param name="KnockTo">이 한 방으로 대상이 밀려나거나 끌려간 자리(skills.csv knockback). 밀리지 않았으면 targetAt 과 같다. 서버는 그 자리로 바로 옮기고 클라이언트가 미끄러지게 그린다</param>
+    public readonly partial record struct Z2CAttackNotify(long Attacker, long Target, byte Skill, int Damage, int TargetHp, Packets.Position AttackerAt, Packets.Position TargetAt, uint ZoneId, Packets.Position KnockTo) : IPacketData<Z2CAttackNotify>
     {
         public const PacketId Id = PacketId.Z2CAttackNotify;
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
-        public const int WireSize = 45;
+        public const int WireSize = 53;
 
         public int GetWireSize() => WireSize;
 
@@ -480,6 +481,7 @@ public static partial class Packets
             AttackerAt.Write(ref writer);
             TargetAt.Write(ref writer);
             writer.WriteUInt32(ZoneId);
+            KnockTo.Write(ref writer);
         }
 
         public static Z2CAttackNotify Read(ref PacketReader reader)
@@ -492,7 +494,8 @@ public static partial class Packets
             var v5 = Packets.Position.Read(ref reader);
             var v6 = Packets.Position.Read(ref reader);
             var v7 = reader.ReadUInt32();
-            return new(v0, v1, v2, v3, v4, v5, v6, v7);
+            var v8 = Packets.Position.Read(ref reader);
+            return new(v0, v1, v2, v3, v4, v5, v6, v7, v8);
         }
 
         public byte[] ToBytes() => Packets.ToBytes(this);

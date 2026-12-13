@@ -92,6 +92,7 @@ void SkillTable::OnLoaded(const Core::CsvFile&)
             .effect = row.effect,
             .durationMs = row.durationMs,
             .mpCost = row.mpCost,
+            .knockback = row.knockback,
         };
         if (const auto reason = ValidateSkill(spec); !reason.empty())
         {

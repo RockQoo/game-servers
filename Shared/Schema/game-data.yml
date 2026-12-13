@@ -466,6 +466,13 @@ tables:
         max: 10000
         default: 0
         doc: 쓸 때 깎이는 MP(모자라면 NotEnoughMp 로 거절). 몬스터는 MP 가 없어 보지 않는다. 열이 없으면 0
+      - name: knockback
+        type: float
+        cs: false
+        min: -30
+        max: 30
+        default: 0
+        doc: 맞은 몬스터를 옮기는 거리(공격자 반대쪽이 +, 공격자 쪽으로 끌어당기기가 -). 열이 없으면 0
 
   - name: levels
     csv: levels.csv

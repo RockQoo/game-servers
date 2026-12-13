@@ -37,6 +37,7 @@ namespace Common
         ESkillEffect effect{ESkillEffect::None};   // Self 만
         int64_t durationMs{};   // Self 만, 쓰는 순간부터
         int32_t mpCost{};       // MP 를 쓰는 유닛만 본다(CombatComponent::TryBeginSkill)
+        float knockback{};      // 맞은 몬스터를 옮기는 거리(+ 밀기, - 끌어당기기). CombatResolver::KnockBack
 
         [[nodiscard]] constexpr bool IsSelf() const noexcept { return shape == ESkillShape::Self; }
         [[nodiscard]] constexpr bool IsArea() const noexcept { return shape != ESkillShape::Single && shape != ESkillShape::Self; }
