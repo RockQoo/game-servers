@@ -10,32 +10,32 @@ namespace GameClient.Game;
 /// </summary>
 public partial class Hud
 {
-    private PanelContainer shopWindow_ = null!;
-    private Label shopTitle_ = null!;
-    private Label shopGold_ = null!;
-    private VBoxContainer buyRows_ = null!;
-    private VBoxContainer sellRows_ = null!;
-    private IReadOnlyList<ItemRow> shopItems_ = [];
-    private long shopGoldValue_;
-    private IReadOnlyList<Packets.ItemStack> shopBag_ = [];
+    private PanelContainer _shopWindow = null!;
+    private Label _shopTitle = null!;
+    private Label _shopGold = null!;
+    private VBoxContainer _buyRows = null!;
+    private VBoxContainer _sellRows = null!;
+    private IReadOnlyList<ItemRow> _shopItems = [];
+    private long _shopGoldValue;
+    private IReadOnlyList<Packets.ItemStack> _shopBag = [];
 
-    public bool ShopOpen => shopWindow_.Visible;
+    public bool ShopOpen => _shopWindow.Visible;
 
     private void BuildShopWindow(Control root)
     {
-        shopWindow_ = UiKit.Panel(root, Control.LayoutPreset.CenterRight, new Vector2(-16, 0), new Vector2(460, 0));
-        shopWindow_.Visible = false;
-        var box = UiKit.VBox(shopWindow_, 10);
+        _shopWindow = UiKit.Panel(root, Control.LayoutPreset.CenterRight, new Vector2(-16, 0), new Vector2(460, 0));
+        _shopWindow.Visible = false;
+        var box = UiKit.VBox(_shopWindow, 10);
         var title = UiKit.HBox(box, 12);
-        shopTitle_ = UiKit.Label(title, "상점", 20, UiKit.Accent);
-        shopGold_ = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(LootView.Gold));
-        shopGold_.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        shopGold_.HorizontalAlignment = HorizontalAlignment.Right;
+        _shopTitle = UiKit.Label(title, "상점", 20, UiKit.Accent);
+        _shopGold = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(LootView.Gold));
+        _shopGold.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _shopGold.HorizontalAlignment = HorizontalAlignment.Right;
 
         var tabs = new TabContainer { CustomMinimumSize = new Vector2(0, 260) };
         box.AddChild(tabs);
-        buyRows_ = TabPage(tabs, "사기");
-        sellRows_ = TabPage(tabs, "팔기");
+        _buyRows = TabPage(tabs, "사기");
+        _sellRows = TabPage(tabs, "팔기");
 
         var bottom = UiKit.HBox(box, 12);
         var hint = UiKit.Label(bottom, "멀어지면 닫힙니다  ·  Esc로 닫기", 12, UiKit.Muted);
@@ -54,31 +54,31 @@ public partial class Hud
 
     public void OpenShop(NpcRow npc, IReadOnlyList<ItemRow> items)
     {
-        shopTitle_.Text = npc.Name;
-        shopItems_ = items;
-        shopWindow_.Visible = true;
-        bagWindow_.Visible = false;
-        mailWindow_.Visible = false;
+        _shopTitle.Text = npc.Name;
+        _shopItems = items;
+        _shopWindow.Visible = true;
+        _bagWindow.Visible = false;
+        _mailWindow.Visible = false;
         RebuildShopRows();
     }
 
     public void CloseShop()
     {
-        if (!shopWindow_.Visible)
+        if (!_shopWindow.Visible)
         {
             return;
         }
 
-        shopWindow_.Visible = false;
-        world_.OnShopClosed();
+        _shopWindow.Visible = false;
+        _world.OnShopClosed();
     }
 
     /// <summary>골드·가방이 바뀔 때마다 부른다. 창이 닫혀 있으면 값만 기억한다.</summary>
     public void SetShopState(long gold, IReadOnlyList<Packets.ItemStack> bag)
     {
-        shopGoldValue_ = gold;
-        shopBag_ = bag;
-        if (shopWindow_.Visible)
+        _shopGoldValue = gold;
+        _shopBag = bag;
+        if (_shopWindow.Visible)
         {
             RebuildShopRows();
         }
@@ -86,18 +86,18 @@ public partial class Hud
 
     private void RebuildShopRows()
     {
-        shopGold_.Text = shopGoldValue_ < 0 ? "골드 -" : $"골드 {shopGoldValue_:N0}";
-        Clear(buyRows_);
-        foreach (var item in shopItems_)
+        _shopGold.Text = _shopGoldValue < 0 ? "골드 -" : $"골드 {_shopGoldValue:N0}";
+        Clear(_buyRows);
+        foreach (var item in _shopItems)
         {
-            var max = Shop.MaxBuyCount(item, Math.Max(0, shopGoldValue_));
-            AddTradeRow(buyRows_, item.Id, $"{item.Name}", $"{item.BuyPrice:N0} G", max, "사기",
-                count => world_.BuyFromShop(item.Id, count));
+            var max = Shop.MaxBuyCount(item, Math.Max(0, _shopGoldValue));
+            AddTradeRow(_buyRows, item.Id, $"{item.Name}", $"{item.BuyPrice:N0} G", max, "사기",
+                count => _world.BuyFromShop(item.Id, count));
         }
 
-        Clear(sellRows_);
+        Clear(_sellRows);
         var sellable = 0;
-        foreach (var stack in shopBag_)
+        foreach (var stack in _shopBag)
         {
             if (GameData.Instance.ItemTable.Find(stack.TemplateId) is not { SellPrice: > 0 } item)
             {
@@ -105,13 +105,13 @@ public partial class Hud
             }
 
             sellable++;
-            AddTradeRow(sellRows_, stack.TemplateId, $"{item.Name} x{stack.Count}", $"개당 {item.SellPrice:N0} G", stack.Count, "팔기",
-                count => world_.SellToShop(stack.ItemId, count));
+            AddTradeRow(_sellRows, stack.TemplateId, $"{item.Name} x{stack.Count}", $"개당 {item.SellPrice:N0} G", stack.Count, "팔기",
+                count => _world.SellToShop(stack.ItemId, count));
         }
 
         if (sellable == 0)
         {
-            UiKit.Label(sellRows_, "팔 수 있는 아이템이 없습니다.", 14, UiKit.Muted);
+            UiKit.Label(_sellRows, "팔 수 있는 아이템이 없습니다.", 14, UiKit.Muted);
         }
     }
 

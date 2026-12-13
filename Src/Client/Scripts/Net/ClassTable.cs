@@ -26,9 +26,9 @@ public sealed partial class ClassTable
 
     private partial void OnLoaded(CsvTable table)
     {
-        for (var index = 0; index < rows_.Count; index++)
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var row = rows_[index];
+            var row = _rows[index];
             if (!Keys.TryGetValue(row.Id, out var expectedKey))
             {
                 throw new InvalidDataException($"{Where(index, "id")} 코드에 없는 직업 id {(int)row.Id}");
@@ -40,7 +40,7 @@ public sealed partial class ClassTable
             }
         }
 
-        foreach (var (id, key) in Keys.Where(pair => !byKey_.ContainsKey((uint)pair.Key)))
+        foreach (var (id, key) in Keys.Where(pair => !_byKey.ContainsKey((uint)pair.Key)))
         {
             throw new InvalidDataException($"{table.Name} 직업 '{key}'(id {(int)id}) 줄이 없다");
         }
@@ -49,9 +49,9 @@ public sealed partial class ClassTable
     /// <summary>GameData 의 ref 검사 뒤에 부른다.</summary>
     public void PostLoad(SkillTable skills)
     {
-        for (var index = 0; index < rows_.Count; index++)
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var row = rows_[index];
+            var row = _rows[index];
             var list = new List<SkillSpec>();
             foreach (var skillId in row.SkillIds)
             {
@@ -73,9 +73,9 @@ public sealed partial class ClassTable
     /// <summary>클라이언트만(<c>GameData.Verify</c>).</summary>
     public void CheckModels(Func<string, bool> modelExists)
     {
-        for (var index = 0; index < rows_.Count; index++)
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var spec = rows_[index];
+            var spec = _rows[index];
             if (!modelExists(spec.Model))
             {
                 throw new InvalidDataException($"{Where(index, "model")} 모델 '{spec.Model}' 이 없다(Src/Client/Assets/Models/{spec.Model}.glb)");

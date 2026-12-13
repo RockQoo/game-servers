@@ -11,21 +11,21 @@ public sealed class PingTimer
     public const double LobbyIntervalSeconds = Packets.LobbyPingIntervalMs / 1000.0;
     public const double ZoneIntervalSeconds = Packets.ZonePingIntervalMs / 1000.0;
 
-    private double lastSentAt_;
+    private double _lastSentAt;
 
     /// <param name="connectedAt">접속 직후 로그인 패킷을 보내므로 첫 ping 은 한 주기 뒤다.</param>
-    public PingTimer(double connectedAt) => lastSentAt_ = connectedAt;
+    public PingTimer(double connectedAt) => _lastSentAt = connectedAt;
 
     /// <summary>true 면 보낸 것으로 기록한다: 부르는 쪽이 C2WPing 을 보낸다.</summary>
     public bool Due(double now, bool inZone)
     {
         var interval = inZone ? ZoneIntervalSeconds : LobbyIntervalSeconds;
-        if (now - lastSentAt_ < interval)
+        if (now - _lastSentAt < interval)
         {
             return false;
         }
 
-        lastSentAt_ = now;
+        _lastSentAt = now;
         return true;
     }
 }

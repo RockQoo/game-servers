@@ -7,32 +7,32 @@ namespace GameClient.Net;
 /// </summary>
 public sealed class MpOrder
 {
-    private uint zoneId_;
-    private bool known_;
-    private uint last_;
+    private uint _zoneId;
+    private bool _known;
+    private uint _last;
 
     /// <summary>입장 통지(Z2CEnterZoneNotify)를 받았을 때. 새 존은 순번을 0 부터 센다.</summary>
     public void Reset(uint zoneId)
     {
-        zoneId_ = zoneId;
-        known_ = false;
+        _zoneId = zoneId;
+        _known = false;
     }
 
     /// <summary>마지막 입장 존의 통지이고 그 존에서 받은 가장 큰 순번 이상이면 true(같은 순번은 같은 값이다). 넘침은 차이로 비교한다.</summary>
     public bool Accept(uint zoneId, uint seq)
     {
-        if (zoneId != zoneId_)
+        if (zoneId != _zoneId)
         {
             return false;
         }
 
-        if (known_ && unchecked((int)(seq - last_)) < 0)
+        if (_known && unchecked((int)(seq - _last)) < 0)
         {
             return false;
         }
 
-        known_ = true;
-        last_ = seq;
+        _known = true;
+        _last = seq;
         return true;
     }
 }

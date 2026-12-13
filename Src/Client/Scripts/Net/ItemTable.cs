@@ -10,9 +10,9 @@ public sealed partial class ItemTable
 {
     private partial void OnLoaded(CsvTable table)
     {
-        for (var index = 0; index < rows_.Count; index++)
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var row = rows_[index];
+            var row = _rows[index];
             if (row.ItemType == ItemType.None)
             {
                 throw new InvalidDataException($"{Where(index, "item_type")} 아이템 분류가 없다(material·potion)");

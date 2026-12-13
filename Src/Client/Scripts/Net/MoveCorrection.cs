@@ -14,11 +14,11 @@ public sealed class MoveCorrection
 
     public static float ClampStepSeconds(float dt) => Math.Clamp(dt, 0f, MaxStepSeconds);
 
-    private readonly SortedDictionary<MoveReject, int> counts_ = [];
+    private readonly SortedDictionary<MoveReject, int> _counts = [];
 
     public int Total { get; private set; }
 
-    public IReadOnlyDictionary<MoveReject, int> Counts => counts_;
+    public IReadOnlyDictionary<MoveReject, int> Counts => _counts;
 
     /// <param name="send">보정 좌표 그대로의 C2ZMove 를 바로 보낸다. 부르는 쪽은 이 송신 기준으로 송신 간격을 다시 맞춘다.</param>
     /// <returns>옮길 좌표와 이유. 못 읽었거나 좌표가 유한하지 않으면 null(그대로 두고 보내지 않는다).</returns>
@@ -30,12 +30,12 @@ public sealed class MoveCorrection
             return null;
         }
 
-        counts_[correct.Reason] = counts_.GetValueOrDefault(correct.Reason) + 1;
+        _counts[correct.Reason] = _counts.GetValueOrDefault(correct.Reason) + 1;
         Total++;
         send(PacketId.C2ZMove, Packets.Move(correct.Position.X, correct.Position.Y));
         return (correct.Position.X, correct.Position.Y, correct.Reason);
     }
 
     /// <summary>요약 줄용("TooFast:2,TooFar:1", 없으면 빈 문자열).</summary>
-    public string Describe() => string.Join(",", counts_.Select(pair => $"{pair.Key}:{pair.Value}"));
+    public string Describe() => string.Join(",", _counts.Select(pair => $"{pair.Key}:{pair.Value}"));
 }

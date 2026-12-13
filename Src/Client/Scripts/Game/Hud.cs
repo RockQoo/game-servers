@@ -9,50 +9,50 @@ public partial class Hud : CanvasLayer
 {
     private const int MaxChatLines = 9;
 
-    private readonly WorldScreen world_;
-    private readonly Main main_;
-    private readonly LoginInfo login_;
-    private Label zone_ = null!;
-    private Label process_ = null!;
-    private Label position_ = null!;
-    private Label server_ = null!;
-    private Label network_ = null!;
-    private Label others_ = null!;
-    private SightCounts? shownSight_;
-    private Label gold_ = null!;
-    private Tween? goldTween_;
-    private Label level_ = null!;
-    private ProgressBar exp_ = null!;
-    private Label hpText_ = null!;
-    private ProgressBar hpBar_ = null!;
-    private Label mpText_ = null!;
-    private ProgressBar mpBar_ = null!;
-    private (int Hp, int MaxHp, int Mp, int MaxMp)? shownResources_;
-    private Tween? levelTween_;
-    private VBoxContainer chatLines_ = null!;
-    private LineEdit chatInput_ = null!;
-    private Label toastTitle_ = null!;
-    private Label toastDetail_ = null!;
-    private PanelContainer toast_ = null!;
-    private Tween? toastTween_;
-    private Minimap minimap_ = null!;
-    private PanelContainer botPanel_ = null!;
-    private Label botTitle_ = null!;
-    private readonly List<(BotState State, Label Row)> botRows_ = [];
-    private (string Title, BotState State)? shownBot_;
-    private int received_;
-    private int sent_;
+    private readonly WorldScreen _world;
+    private readonly Main _main;
+    private readonly LoginInfo _login;
+    private Label _zone = null!;
+    private Label _process = null!;
+    private Label _position = null!;
+    private Label _server = null!;
+    private Label _network = null!;
+    private Label _others = null!;
+    private SightCounts? _shownSight;
+    private Label _gold = null!;
+    private Tween? _goldTween;
+    private Label _level = null!;
+    private ProgressBar _exp = null!;
+    private Label _hpText = null!;
+    private ProgressBar _hpBar = null!;
+    private Label _mpText = null!;
+    private ProgressBar _mpBar = null!;
+    private (int Hp, int MaxHp, int Mp, int MaxMp)? _shownResources;
+    private Tween? _levelTween;
+    private VBoxContainer _chatLines = null!;
+    private LineEdit _chatInput = null!;
+    private Label _toastTitle = null!;
+    private Label _toastDetail = null!;
+    private PanelContainer _toast = null!;
+    private Tween? _toastTween;
+    private Minimap _minimap = null!;
+    private PanelContainer _botPanel = null!;
+    private Label _botTitle = null!;
+    private readonly List<(BotState State, Label Row)> _botRows = [];
+    private (string Title, BotState State)? _shownBot;
+    private int _received;
+    private int _sent;
 
     public Hud(WorldScreen world, Main main, LoginInfo login)
     {
-        world_ = world;
-        main_ = main;
-        login_ = login;
+        _world = world;
+        _main = main;
+        _login = login;
     }
 
     public override void _Ready()
     {
-        var root = UiKit.ScreenRoot(this, main_.Theme);
+        var root = UiKit.ScreenRoot(this, _main.Theme);
         BuildStatus(root);
         BuildMinimap(root);
         BuildChat(root);
@@ -63,72 +63,72 @@ public partial class Hud : CanvasLayer
         BuildShopWindow(root);
     }
 
-    public void CountReceived() => received_++;
+    public void CountReceived() => _received++;
 
-    public void CountSent() => sent_++;
+    public void CountSent() => _sent++;
 
     public void Refresh(float x, float y, float serverX, float serverY, double rttMs, SightCounts sight, bool tour)
     {
-        var zoneId = world_.ZoneId;
-        zone_.Text = $"존 {zoneId}";
-        process_.Text = $"{ZoneLayout.ProcessOf(zoneId)}{(tour ? "  ·  자동 순회 중" : string.Empty)}";
-        position_.Text = $"내 좌표     {x,6:F1}, {y,6:F1}";
-        server_.Text = float.IsNaN(serverX) ? "서버 확인   (기다리는 중)" : $"서버 확인   {serverX,6:F1}, {serverY,6:F1}";
-        network_.Text = $"왕복 {(rttMs < 0 ? "-" : $"{rttMs:F1} ms")}  ·  받음 {received_}  ·  보냄 {sent_}";
+        var zoneId = _world.ZoneId;
+        _zone.Text = $"존 {zoneId}";
+        _process.Text = $"{ZoneLayout.ProcessOf(zoneId)}{(tour ? "  ·  자동 순회 중" : string.Empty)}";
+        _position.Text = $"내 좌표     {x,6:F1}, {y,6:F1}";
+        _server.Text = float.IsNaN(serverX) ? "서버 확인   (기다리는 중)" : $"서버 확인   {serverX,6:F1}, {serverY,6:F1}";
+        _network.Text = $"왕복 {(rttMs < 0 ? "-" : $"{rttMs:F1} ms")}  ·  받음 {_received}  ·  보냄 {_sent}";
         // 수가 바뀔 때만 다시 만든다: 매 프레임 문자열을 할당하지 않게.
-        if (shownSight_ != sight)
+        if (_shownSight != sight)
         {
-            shownSight_ = sight;
-            others_.Text = sight.ToHudText();
+            _shownSight = sight;
+            _others.Text = sight.ToHudText();
         }
-        minimap_.QueueRedraw();
+        _minimap.QueueRedraw();
     }
 
     public void SetGold(long gold, long gained)
     {
-        gold_.Text = gained > 0 ? $"골드  {gold:N0}  (+{gained:N0})" : $"골드  {gold:N0}";
+        _gold.Text = gained > 0 ? $"골드  {gold:N0}  (+{gained:N0})" : $"골드  {gold:N0}";
         SetDockGold(gold);
         if (gained <= 0)
         {
             return;
         }
 
-        goldTween_?.Kill();
-        gold_.Modulate = new Color(1.6f, 1.6f, 1.6f);
-        goldTween_ = CreateTween();
-        goldTween_.TweenProperty(gold_, "modulate", Colors.White, 0.5);
-        goldTween_.TweenInterval(0.7);
-        goldTween_.TweenCallback(Callable.From(() => gold_.Text = $"골드  {gold:N0}"));
+        _goldTween?.Kill();
+        _gold.Modulate = new Color(1.6f, 1.6f, 1.6f);
+        _goldTween = CreateTween();
+        _goldTween.TweenProperty(_gold, "modulate", Colors.White, 0.5);
+        _goldTween.TweenInterval(0.7);
+        _goldTween.TweenCallback(Callable.From(() => _gold.Text = $"골드  {gold:N0}"));
     }
 
     public void SetLevel(Packets.LevelInfo level, bool leveledUp)
     {
-        level_.Text = GameData.Levels.Describe(level);
-        exp_.Value = GameData.Levels.ExpRatio(level);
+        _level.Text = GameData.Levels.Describe(level);
+        _exp.Value = GameData.Levels.ExpRatio(level);
         if (!leveledUp)
         {
             return;
         }
 
-        levelTween_?.Kill();
-        level_.Modulate = new Color(1.8f, 1.8f, 1.2f);
-        levelTween_ = CreateTween();
-        levelTween_.TweenProperty(level_, "modulate", Colors.White, 1.2);
+        _levelTween?.Kill();
+        _level.Modulate = new Color(1.8f, 1.8f, 1.2f);
+        _levelTween = CreateTween();
+        _levelTween.TweenProperty(_level, "modulate", Colors.White, 1.2);
     }
 
     /// <summary>내 HP·MP 막대. 매 프레임 불러도 값이 바뀔 때만 다시 쓴다. MP 는 나에게만 온다(Z2CMpNotify).</summary>
     public void SetResources(int hp, int maxHp, int mp, int maxMp)
     {
-        if (shownResources_ == (hp, maxHp, mp, maxMp))
+        if (_shownResources == (hp, maxHp, mp, maxMp))
         {
             return;
         }
 
-        shownResources_ = (hp, maxHp, mp, maxMp);
-        hpText_.Text = $"HP  {hp} / {maxHp}";
-        hpBar_.Value = maxHp > 0 ? (double)hp / maxHp : 0;
-        mpText_.Text = $"MP  {mp} / {maxMp}";
-        mpBar_.Value = maxMp > 0 ? (double)mp / maxMp : 0;
+        _shownResources = (hp, maxHp, mp, maxMp);
+        _hpText.Text = $"HP  {hp} / {maxHp}";
+        _hpBar.Value = maxHp > 0 ? (double)hp / maxHp : 0;
+        _mpText.Text = $"MP  {mp} / {maxMp}";
+        _mpBar.Value = maxMp > 0 ? (double)mp / maxMp : 0;
     }
 
     private static ProgressBar Bar(Control parent, Color fill, double value)
@@ -152,17 +152,17 @@ public partial class Hud : CanvasLayer
 
     public void AddChatLine(string who, string text, bool mine) => AddLine($"{who}: {text}", mine ? UiKit.Accent : Colors.White);
 
-    public void FocusChat() => chatInput_.GrabFocus();
+    public void FocusChat() => _chatInput.GrabFocus();
 
     public void Toast(string title, string detail)
     {
-        toastTitle_.Text = title;
-        toastDetail_.Text = detail;
-        toastTween_?.Kill();
-        toast_.Modulate = Colors.White;
-        toastTween_ = CreateTween();
-        toastTween_.TweenInterval(1.6);
-        toastTween_.TweenProperty(toast_, "modulate:a", 0f, 0.6f);
+        _toastTitle.Text = title;
+        _toastDetail.Text = detail;
+        _toastTween?.Kill();
+        _toast.Modulate = Colors.White;
+        _toastTween = CreateTween();
+        _toastTween.TweenInterval(1.6);
+        _toastTween.TweenProperty(_toast, "modulate:a", 0f, 0.6f);
     }
 
     public void ShowDisconnected(string reason)
@@ -176,33 +176,33 @@ public partial class Hud : CanvasLayer
         UiKit.Label(box, "서버 연결이 끊겼습니다", 22, UiKit.Danger);
         var detail = UiKit.Label(box, reason, 14, UiKit.Muted);
         detail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        UiKit.Button(box, "로그인 화면으로", world_.ReturnToLogin);
+        UiKit.Button(box, "로그인 화면으로", _world.ReturnToLogin);
     }
 
     private void BuildStatus(Control root)
     {
         var panel = UiKit.Panel(root, Control.LayoutPreset.TopLeft, new Vector2(16, 16), new Vector2(340, 0));
         var box = UiKit.VBox(panel, 2);
-        UiKit.Label(box, login_.Name, 22, UiKit.Accent);
-        UiKit.Label(box, $"playerId {login_.PlayerId}", 12, UiKit.Muted);
+        UiKit.Label(box, _login.Name, 22, UiKit.Accent);
+        UiKit.Label(box, $"playerId {_login.PlayerId}", 12, UiKit.Muted);
         box.AddChild(new HSeparator());
-        zone_ = UiKit.Label(box, "존 -", 26);
-        process_ = UiKit.Label(box, "-", 13, UiKit.Muted);
+        _zone = UiKit.Label(box, "존 -", 26);
+        _process = UiKit.Label(box, "-", 13, UiKit.Muted);
         box.AddChild(new HSeparator());
-        position_ = UiKit.Label(box, "-", 14);
-        server_ = UiKit.Label(box, "-", 14, UiKit.Good);
-        others_ = UiKit.Label(box, "-", 14);
+        _position = UiKit.Label(box, "-", 14);
+        _server = UiKit.Label(box, "-", 14, UiKit.Good);
+        _others = UiKit.Label(box, "-", 14);
         // 잔액은 입장 스냅샷(Z2CPlayerSnapshot)이 채운다.
-        gold_ = UiKit.Label(box, "골드  -", 15, LootView.ColorOf(LootView.Gold));
+        _gold = UiKit.Label(box, "골드  -", 15, LootView.ColorOf(LootView.Gold));
         // 로그인 결과의 값으로 시작해 입장 스냅샷·경험치 태스크로 덮는다.
-        level_ = UiKit.Label(box, GameData.Levels.Describe(login_.Level), 15, UiKit.Accent);
-        exp_ = Bar(box, UiKit.Accent, GameData.Levels.ExpRatio(login_.Level));
-        hpText_ = UiKit.Label(box, "HP  -", 14, UiKit.Danger);
-        hpBar_ = Bar(box, UiKit.Danger, 1);
-        mpText_ = UiKit.Label(box, "MP  -", 14, UiKit.Info);
-        mpBar_ = Bar(box, UiKit.Info, 1);
-        network_ = UiKit.Label(box, "-", 12, UiKit.Muted);
-        foreach (var label in new[] { position_, server_ })
+        _level = UiKit.Label(box, GameData.Levels.Describe(_login.Level), 15, UiKit.Accent);
+        _exp = Bar(box, UiKit.Accent, GameData.Levels.ExpRatio(_login.Level));
+        _hpText = UiKit.Label(box, "HP  -", 14, UiKit.Danger);
+        _hpBar = Bar(box, UiKit.Danger, 1);
+        _mpText = UiKit.Label(box, "MP  -", 14, UiKit.Info);
+        _mpBar = Bar(box, UiKit.Info, 1);
+        _network = UiKit.Label(box, "-", 12, UiKit.Muted);
+        foreach (var label in new[] { _position, _server })
         {
             label.AddThemeFontOverride("font", new SystemFont { FontNames = ["Consolas", "Malgun Gothic"] });
         }
@@ -215,8 +215,8 @@ public partial class Hud : CanvasLayer
         UiKit.Label(box, "월드 지도", 13, UiKit.Muted);
         // 존 칸이 정사각형이 되게 월드 가로:세로 비율을 따른다.
         const float mapWidth = 300f;
-        minimap_ = new Minimap(world_) { CustomMinimumSize = new Vector2(mapWidth, mapWidth * ZoneLayout.ZoneRows / ZoneLayout.ZonesPerRow) };
-        box.AddChild(minimap_);
+        _minimap = new Minimap(_world) { CustomMinimumSize = new Vector2(mapWidth, mapWidth * ZoneLayout.ZoneRows / ZoneLayout.ZonesPerRow) };
+        box.AddChild(_minimap);
         var legend = UiKit.HBox(box, 10);
         UiKit.Label(legend, "━ 같은 프로세스", 11, UiKit.Info);
         UiKit.Label(legend, "━ 프로세스 경계", 11, UiKit.Accent);
@@ -227,36 +227,36 @@ public partial class Hud : CanvasLayer
         var panel = UiKit.Panel(root, Control.LayoutPreset.BottomLeft, new Vector2(16, -16), new Vector2(480, 0));
         var box = UiKit.VBox(panel, 6);
         UiKit.Label(box, "같은 존 채팅", 13, UiKit.Muted);
-        chatLines_ = UiKit.VBox(box, 2);
-        chatLines_.CustomMinimumSize = new Vector2(0, 200);
-        chatLines_.Alignment = BoxContainer.AlignmentMode.End;
-        chatInput_ = UiKit.Input(box, "Enter로 채팅");
-        chatInput_.MaxLength = 120;
-        chatInput_.TextSubmitted += text =>
+        _chatLines = UiKit.VBox(box, 2);
+        _chatLines.CustomMinimumSize = new Vector2(0, 200);
+        _chatLines.Alignment = BoxContainer.AlignmentMode.End;
+        _chatInput = UiKit.Input(box, "Enter로 채팅");
+        _chatInput.MaxLength = 120;
+        _chatInput.TextSubmitted += text =>
         {
-            world_.SendChat(text);
-            chatInput_.Clear();
-            chatInput_.ReleaseFocus();
+            _world.SendChat(text);
+            _chatInput.Clear();
+            _chatInput.ReleaseFocus();
         };
-        chatInput_.GuiInput += @event =>
+        _chatInput.GuiInput += @event =>
         {
             if (@event is InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape })
             {
-                chatInput_.ReleaseFocus();
+                _chatInput.ReleaseFocus();
             }
         };
     }
 
     private void BuildToast(Control root)
     {
-        toast_ = UiKit.Panel(root, Control.LayoutPreset.CenterTop, new Vector2(0, 40), new Vector2(360, 0));
-        toast_.Modulate = Colors.Transparent;
-        toast_.MouseFilter = Control.MouseFilterEnum.Ignore;
-        var box = UiKit.VBox(toast_, 2);
-        toastTitle_ = UiKit.Label(box, string.Empty, 30, UiKit.Accent);
-        toastDetail_ = UiKit.Label(box, string.Empty, 15);
-        toastTitle_.HorizontalAlignment = HorizontalAlignment.Center;
-        toastDetail_.HorizontalAlignment = HorizontalAlignment.Center;
+        _toast = UiKit.Panel(root, Control.LayoutPreset.CenterTop, new Vector2(0, 40), new Vector2(360, 0));
+        _toast.Modulate = Colors.Transparent;
+        _toast.MouseFilter = Control.MouseFilterEnum.Ignore;
+        var box = UiKit.VBox(_toast, 2);
+        _toastTitle = UiKit.Label(box, string.Empty, 30, UiKit.Accent);
+        _toastDetail = UiKit.Label(box, string.Empty, 15);
+        _toastTitle.HorizontalAlignment = HorizontalAlignment.Center;
+        _toastDetail.HorizontalAlignment = HorizontalAlignment.Center;
     }
 
     private static void BuildHelp(Control root)
@@ -270,15 +270,15 @@ public partial class Hud : CanvasLayer
     // 봇 행동 트리의 맨 위 가지를 우선순위 순서로 세로로 늘어놓고 지금 가지에 불을 켠다. 서버는 상태 하나만 보낸다(BotDisplay).
     private void BuildBotPanel(Control root)
     {
-        botPanel_ = UiKit.Panel(root, Control.LayoutPreset.TopRight, new Vector2(-16, 312), new Vector2(236, 0));
-        botPanel_.Visible = false;
-        var box = UiKit.VBox(botPanel_, 3);
+        _botPanel = UiKit.Panel(root, Control.LayoutPreset.TopRight, new Vector2(-16, 312), new Vector2(236, 0));
+        _botPanel.Visible = false;
+        var box = UiKit.VBox(_botPanel, 3);
         UiKit.Label(box, "봇 행동 트리", 13, UiKit.Muted);
-        botTitle_ = UiKit.Label(box, "-", 16, UiKit.Accent);
+        _botTitle = UiKit.Label(box, "-", 16, UiKit.Accent);
         box.AddChild(new HSeparator());
         foreach (var (state, name, _) in BotDisplay.Branches(BotState.None))
         {
-            botRows_.Add((state, UiKit.Label(box, name, 15, UiKit.Muted)));
+            _botRows.Add((state, UiKit.Label(box, name, 15, UiKit.Muted)));
         }
     }
 
@@ -287,21 +287,21 @@ public partial class Hud : CanvasLayer
     {
         if (title is null)
         {
-            botPanel_.Visible = false;
-            shownBot_ = null;
+            _botPanel.Visible = false;
+            _shownBot = null;
             return;
         }
 
-        botPanel_.Visible = true;
-        if (shownBot_ == (title, state))
+        _botPanel.Visible = true;
+        if (_shownBot == (title, state))
         {
             return;
         }
 
-        shownBot_ = (title, state);
-        botTitle_.Text = title;
+        _shownBot = (title, state);
+        _botTitle.Text = title;
         var order = 1;
-        foreach (var (branch, row) in botRows_)
+        foreach (var (branch, row) in _botRows)
         {
             var lit = branch == state;
             row.Text = $"{(lit ? "▶" : "  ")} {order++}. {BotDisplay.StateName(branch)}";
@@ -311,12 +311,12 @@ public partial class Hud : CanvasLayer
 
     private void AddLine(string text, Color color)
     {
-        var label = UiKit.Label(chatLines_, text, 14, color);
+        var label = UiKit.Label(_chatLines, text, 14, color);
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        while (chatLines_.GetChildCount() > MaxChatLines)
+        while (_chatLines.GetChildCount() > MaxChatLines)
         {
-            var oldest = chatLines_.GetChild(0);
-            chatLines_.RemoveChild(oldest);
+            var oldest = _chatLines.GetChild(0);
+            _chatLines.RemoveChild(oldest);
             oldest.QueueFree();
         }
     }

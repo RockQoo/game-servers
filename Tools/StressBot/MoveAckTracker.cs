@@ -14,35 +14,35 @@ public enum MoveAckDrop
 /// </summary>
 public sealed class MoveAckTracker(long expireTicks, Action<long, MoveAckDrop>? onDropped = null)
 {
-    private readonly Queue<(float X, float Y, long SentAt)> inFlight_ = [];
+    private readonly Queue<(float X, float Y, long SentAt)> _inFlight = [];
 
-    public int Count => inFlight_.Count;
+    public int Count => _inFlight.Count;
 
     public void Track(float x, float y, long sentAt)
     {
-        while (inFlight_.TryPeek(out var oldest) && sentAt - oldest.SentAt > expireTicks)
+        while (_inFlight.TryPeek(out var oldest) && sentAt - oldest.SentAt > expireTicks)
         {
-            inFlight_.Dequeue();
+            _inFlight.Dequeue();
             onDropped?.Invoke(oldest.SentAt, MoveAckDrop.Expired);
         }
 
-        inFlight_.Enqueue((x, y, sentAt));
+        _inFlight.Enqueue((x, y, sentAt));
     }
 
     /// <summary>짝이 있으면 그 이동의 보낸 시각. 서 있을 때 다시 알린 좌표·입장 직후 좌표 등 재지 않은 이동이면 false.</summary>
     public bool TryMatch(float x, float y, out long sentAt)
     {
         var index = 0;
-        foreach (var move in inFlight_)
+        foreach (var move in _inFlight)
         {
             if (move.X == x && move.Y == y)
             {
                 for (var i = 0; i < index; ++i)
                 {
-                    onDropped?.Invoke(inFlight_.Dequeue().SentAt, MoveAckDrop.Merged);
+                    onDropped?.Invoke(_inFlight.Dequeue().SentAt, MoveAckDrop.Merged);
                 }
 
-                sentAt = inFlight_.Dequeue().SentAt;
+                sentAt = _inFlight.Dequeue().SentAt;
                 return true;
             }
 
@@ -55,7 +55,7 @@ public sealed class MoveAckTracker(long expireTicks, Action<long, MoveAckDrop>? 
 
     public void Clear()
     {
-        while (inFlight_.TryDequeue(out var move))
+        while (_inFlight.TryDequeue(out var move))
         {
             onDropped?.Invoke(move.SentAt, MoveAckDrop.Cleared);
         }

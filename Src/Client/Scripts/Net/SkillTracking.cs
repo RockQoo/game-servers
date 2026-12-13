@@ -6,7 +6,7 @@ namespace GameClient.Net;
 /// </summary>
 public sealed class CastLock
 {
-    private byte awaitingSkill_;   // 보냈지만 아직 CastStart 를 못 받은 시전 기술(0 = 없음)
+    private byte _awaitingSkill;   // 보냈지만 아직 CastStart 를 못 받은 시전 기술(0 = 없음)
 
     /// <summary>초. 이 전엔 기술을 보내지 않는다.</summary>
     public double Until { get; private set; }
@@ -20,30 +20,30 @@ public sealed class CastLock
             return;
         }
 
-        awaitingSkill_ = skill.Id;
+        _awaitingSkill = skill.Id;
         Until = now + (skill.CastMs / 1000.0);
     }
 
     public void OnCastStart(int durationMs, double now)
     {
-        awaitingSkill_ = 0;
+        _awaitingSkill = 0;
         Until = now + (durationMs / 1000.0);
     }
 
     public void OnCastCancel()
     {
-        awaitingSkill_ = 0;
+        _awaitingSkill = 0;
         Until = 0;
     }
 
     public bool OnRejected(byte skill)
     {
-        if (awaitingSkill_ == 0 || skill != awaitingSkill_)
+        if (_awaitingSkill == 0 || skill != _awaitingSkill)
         {
             return false;
         }
 
-        awaitingSkill_ = 0;
+        _awaitingSkill = 0;
         Until = 0;
         return true;
     }
@@ -62,10 +62,10 @@ public sealed class SelfSkillCooldown
     /// <summary>초. 매 프레임 다시 보내지 않을 만큼, 서버가 끝난 뒤 오래 기다리지 않을 만큼.</summary>
     public const double RetryAfterCooldown = 0.5;
 
-    private byte pendingSkill_;   // 보냈지만 아직 결과(EffectStart·거절)를 못 받은 자기 효과 기술(0 = 없음)
-    private int pendingSlot_ = -1;
-    private double readyBefore_;
-    private double pendingCooldown_;
+    private byte _pendingSkill;   // 보냈지만 아직 결과(EffectStart·거절)를 못 받은 자기 효과 기술(0 = 없음)
+    private int _pendingSlot = -1;
+    private double _readyBefore;
+    private double _pendingCooldown;
 
     /// <summary>시전 중이면 서버가 Casting 으로 거절한다.</summary>
     public static bool CanSend(bool casting, double now, double readyAt) => !casting && now >= readyAt;
@@ -73,39 +73,39 @@ public sealed class SelfSkillCooldown
     /// <summary>그 칸의 새 예상 쿨다운을 돌려준다. 거절되면 되돌릴 값으로 지금 readyAt 을 기억한다.</summary>
     public double OnSent(byte skill, int slot, double readyAt, double now, double cooldown)
     {
-        pendingSkill_ = skill;
-        pendingSlot_ = slot;
-        readyBefore_ = readyAt;
-        pendingCooldown_ = cooldown;
+        _pendingSkill = skill;
+        _pendingSlot = slot;
+        _readyBefore = readyAt;
+        _pendingCooldown = cooldown;
         return now + cooldown;
     }
 
     /// <summary>now = 받은 시각. 보내지 않은 켜짐이면 null(봇은 null 이 아닌 것을 "켠 수"로 센다).</summary>
     public (int Slot, double ReadyAt)? OnEffectStart(byte skill, double now)
     {
-        if (pendingSkill_ == 0 || skill != pendingSkill_)
+        if (_pendingSkill == 0 || skill != _pendingSkill)
         {
             return null;
         }
 
-        var slot = pendingSlot_;
-        pendingSkill_ = 0;
-        pendingSlot_ = -1;
-        return (slot, now + pendingCooldown_);
+        var slot = _pendingSlot;
+        _pendingSkill = 0;
+        _pendingSlot = -1;
+        return (slot, now + _pendingCooldown);
     }
 
     /// <summary>now = 받은 시각. 상관없는 거절이면 null.</summary>
     public (int Slot, double ReadyAt)? OnRejected(byte skill, byte reason, double now)
     {
-        if (pendingSkill_ == 0 || skill != pendingSkill_)
+        if (_pendingSkill == 0 || skill != _pendingSkill)
         {
             return null;
         }
 
-        var slot = pendingSlot_;
-        pendingSkill_ = 0;
-        pendingSlot_ = -1;
-        return reason == RejectCooldown ? (slot, now + RetryAfterCooldown) : (slot, readyBefore_);
+        var slot = _pendingSlot;
+        _pendingSkill = 0;
+        _pendingSlot = -1;
+        return reason == RejectCooldown ? (slot, now + RetryAfterCooldown) : (slot, _readyBefore);
     }
 }
 
@@ -169,8 +169,8 @@ public sealed class SkillWarnings
     public const double PruneInterval = 1.0;
 
     // (시전자, 기술) -> 예고. 범위 기술은 늘 하나(새 CastStart 가 바꾼다), 투사체는 날아가는 수만큼.
-    private readonly Dictionary<(long Caster, byte Skill), List<Warning>> warnings_ = [];
-    private double nextPruneAt_;
+    private readonly Dictionary<(long Caster, byte Skill), List<Warning>> _warnings = [];
+    private double _nextPruneAt;
 
     // ManyResults = 시전(결과 여럿). 투사체는 Target·ArriveAt(예상 도착)을 쓴다.
     private record struct Warning(double At, bool ManyResults, double FirstResultAt, long Target, double ArriveAt)
@@ -182,7 +182,7 @@ public sealed class SkillWarnings
     }
 
     /// <summary>테스트용.</summary>
-    public int Count => warnings_.Values.Sum(list => list.Count);
+    public int Count => _warnings.Values.Sum(list => list.Count);
 
     /// <summary>durationMs 는 통지 그대로(Launch 는 비행 시간).</summary>
     public void OnNotify(long caster, byte skill, long target, SkillPhase phase, int durationMs, double now)
@@ -192,19 +192,19 @@ public sealed class SkillWarnings
         switch (phase)
         {
             case SkillPhase.CastStart:
-                warnings_[key] = [new Warning(now, ManyResults: true, FirstResultAt: -1, target, ArriveAt: 0)];
+                _warnings[key] = [new Warning(now, ManyResults: true, FirstResultAt: -1, target, ArriveAt: 0)];
                 break;
             case SkillPhase.Launch:
-                if (!warnings_.TryGetValue(key, out var list))
+                if (!_warnings.TryGetValue(key, out var list))
                 {
                     list = [];
-                    warnings_[key] = list;
+                    _warnings[key] = list;
                 }
 
                 list.Add(new Warning(now, ManyResults: false, FirstResultAt: -1, target, ArriveAt: now + (durationMs / 1000.0)));
                 break;
             case SkillPhase.CastCancel:
-                warnings_.Remove(key);
+                _warnings.Remove(key);
                 break;
         }
     }
@@ -214,7 +214,7 @@ public sealed class SkillWarnings
     {
         Prune(now);
         var key = (caster, skill);
-        if (!warnings_.TryGetValue(key, out var list))
+        if (!_warnings.TryGetValue(key, out var list))
         {
             return null;
         }
@@ -243,7 +243,7 @@ public sealed class SkillWarnings
 
         if (list.Count == 0)
         {
-            warnings_.Remove(key);
+            _warnings.Remove(key);
         }
 
         return lead;
@@ -257,7 +257,7 @@ public sealed class SkillWarnings
         {
             if (lead >= MaxLead)
             {
-                warnings_.Remove(key);
+                _warnings.Remove(key);
                 return null;
             }
 
@@ -270,20 +270,20 @@ public sealed class SkillWarnings
             return lead;
         }
 
-        warnings_.Remove(key);   // 같은 시전의 결과가 아니다 -- 이 결과는 예고 없이 온 것
+        _warnings.Remove(key);   // 같은 시전의 결과가 아니다 -- 이 결과는 예고 없이 온 것
         return null;
     }
 
     private void Prune(double now)
     {
-        if (now < nextPruneAt_)
+        if (now < _nextPruneAt)
         {
             return;
         }
 
-        nextPruneAt_ = now + PruneInterval;
+        _nextPruneAt = now + PruneInterval;
         List<(long, byte)>? empty = null;
-        foreach (var (key, list) in warnings_)
+        foreach (var (key, list) in _warnings)
         {
             list.RemoveAll(warning => warning.IsStale(now));
             if (list.Count == 0)
@@ -294,7 +294,7 @@ public sealed class SkillWarnings
 
         foreach (var key in empty ?? [])
         {
-            warnings_.Remove(key);
+            _warnings.Remove(key);
         }
     }
 }

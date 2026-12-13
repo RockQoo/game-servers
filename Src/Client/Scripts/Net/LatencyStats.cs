@@ -21,24 +21,24 @@ public sealed class LatencyStats
     public const int MaxBits = 36;        // 2^36us(약 19시간)보다 큰 값은 마지막 칸
     public const int BucketCount = (MaxBits - SubBucketBits + 1) * SubBucketCount;
 
-    private readonly long[] window_ = new long[BucketCount];   // 지난 Take 이후(Add 가 원자 더하기)
-    private long windowSumUs_;
-    private long windowMaxUs_;
+    private readonly long[] _window = new long[BucketCount];   // 지난 Take 이후(Add 가 원자 더하기)
+    private long _windowSumUs;
+    private long _windowMaxUs;
 
-    private readonly object totalLock_ = new();
-    private readonly long[] total_ = new long[BucketCount];    // 지난 Take 까지 꺼낸 것의 합(totalLock_)
-    private long totalSumUs_;
-    private long totalMaxUs_;
+    private readonly object _totalLock = new();
+    private readonly long[] _total = new long[BucketCount];    // 지난 Take 까지 꺼낸 것의 합(_totalLock)
+    private long _totalSumUs;
+    private long _totalMaxUs;
 
     public void Add(double ms)
     {
         var us = ms > 0 ? (long)Math.Round(ms * 1000.0) : 0;
-        Interlocked.Increment(ref window_[BucketOf(us)]);
-        Interlocked.Add(ref windowSumUs_, us);
-        var max = Volatile.Read(ref windowMaxUs_);
+        Interlocked.Increment(ref _window[BucketOf(us)]);
+        Interlocked.Add(ref _windowSumUs, us);
+        var max = Volatile.Read(ref _windowMaxUs);
         while (us > max)
         {
-            var seen = Interlocked.CompareExchange(ref windowMaxUs_, us, max);
+            var seen = Interlocked.CompareExchange(ref _windowMaxUs, us, max);
             if (seen == max)
             {
                 break;
@@ -54,18 +54,18 @@ public sealed class LatencyStats
         var buckets = new long[BucketCount];
         long sum;
         long max;
-        lock (totalLock_)
+        lock (_totalLock)
         {
             for (var index = 0; index < BucketCount; index++)
             {
-                buckets[index] = Interlocked.Exchange(ref window_[index], 0);
-                total_[index] += buckets[index];
+                buckets[index] = Interlocked.Exchange(ref _window[index], 0);
+                _total[index] += buckets[index];
             }
 
-            sum = Interlocked.Exchange(ref windowSumUs_, 0);
-            max = Interlocked.Exchange(ref windowMaxUs_, 0);
-            totalSumUs_ += sum;
-            totalMaxUs_ = Math.Max(totalMaxUs_, max);
+            sum = Interlocked.Exchange(ref _windowSumUs, 0);
+            max = Interlocked.Exchange(ref _windowMaxUs, 0);
+            _totalSumUs += sum;
+            _totalMaxUs = Math.Max(_totalMaxUs, max);
         }
 
         return Summarize(buckets, sum, max);
@@ -77,15 +77,15 @@ public sealed class LatencyStats
         var buckets = new long[BucketCount];
         long sum;
         long max;
-        lock (totalLock_)
+        lock (_totalLock)
         {
             for (var index = 0; index < BucketCount; index++)
             {
-                buckets[index] = total_[index] + Volatile.Read(ref window_[index]);
+                buckets[index] = _total[index] + Volatile.Read(ref _window[index]);
             }
 
-            sum = totalSumUs_ + Volatile.Read(ref windowSumUs_);
-            max = Math.Max(totalMaxUs_, Volatile.Read(ref windowMaxUs_));
+            sum = _totalSumUs + Volatile.Read(ref _windowSumUs);
+            max = Math.Max(_totalMaxUs, Volatile.Read(ref _windowMaxUs));
         }
 
         return Summarize(buckets, sum, max);
@@ -198,47 +198,47 @@ public static class LatencyStamp
 /// </summary>
 public sealed class PendingLatency(long timeoutTicks)
 {
-    private long sentAt_;   // 0 = 기다리는 것 없음
-    private long tag_;      // 기다리는 요청의 표(handoff = 들어갈 존 id)
+    private long _sentAt;   // 0 = 기다리는 것 없음
+    private long _tag;      // 기다리는 요청의 표(handoff = 들어갈 존 id)
 
     /// <summary>응답 없이 버린 요청 수.</summary>
     public long Lost { get; private set; }
 
-    public bool Pending => sentAt_ != 0;
+    public bool Pending => _sentAt != 0;
 
     /// <summary>앞 요청이 아직 남아 있으면 응답 없음으로 센다.</summary>
     public void Start(long now, long tag = 0)
     {
-        if (sentAt_ != 0)
+        if (_sentAt != 0)
         {
             ++Lost;
         }
 
-        sentAt_ = now == 0 ? 1 : now;
-        tag_ = tag;
+        _sentAt = now == 0 ? 1 : now;
+        _tag = tag;
     }
 
     /// <summary>지연(ms). 짝이 아니면 null 이고 계속 기다린다.</summary>
     public double? Complete(long receivedAt, long tag = 0)
     {
-        if (sentAt_ == 0 || tag != tag_ || receivedAt < sentAt_)
+        if (_sentAt == 0 || tag != _tag || receivedAt < _sentAt)
         {
             return null;
         }
 
-        var elapsed = LatencyStamp.ElapsedMs(sentAt_, receivedAt);
-        sentAt_ = 0;
+        var elapsed = LatencyStamp.ElapsedMs(_sentAt, receivedAt);
+        _sentAt = 0;
         return elapsed;
     }
 
     public bool Expire(long now)
     {
-        if (sentAt_ == 0 || now - sentAt_ < timeoutTicks)
+        if (_sentAt == 0 || now - _sentAt < timeoutTicks)
         {
             return false;
         }
 
-        sentAt_ = 0;
+        _sentAt = 0;
         ++Lost;
         return true;
     }

@@ -12,7 +12,7 @@ public sealed class ModelLibrary
     public static readonly string[] Characters = ["knight", "mage"];
 
     // 장면이 없으면 null(분홍 상자로 대신한다).
-    private readonly Dictionary<string, (PackedScene? Scene, Aabb Bounds)> cache_ = [];
+    private readonly Dictionary<string, (PackedScene? Scene, Aabb Bounds)> _cache = [];
 
     // 모델이 둘뿐이라 같은 모습끼리는 이 색으로 가린다.
     private static readonly Color[] PlayerColors =
@@ -88,7 +88,7 @@ public sealed class ModelLibrary
 
     private (PackedScene? Scene, Aabb Bounds) Load(string model)
     {
-        if (cache_.TryGetValue(model, out var cached))
+        if (_cache.TryGetValue(model, out var cached))
         {
             return cached;
         }
@@ -102,12 +102,12 @@ public sealed class ModelLibrary
             instance.Free();
             if (bounds is { } found)
             {
-                return cache_[model] = (scene, found);
+                return _cache[model] = (scene, found);
             }
         }
 
         GD.PushWarning($"모델 없음: {path}");
-        return cache_[model] = (null, new Aabb(new Vector3(-0.5f, -0.5f, -0.5f), Vector3.One));
+        return _cache[model] = (null, new Aabb(new Vector3(-0.5f, -0.5f, -0.5f), Vector3.One));
     }
 
     // polyfork 모델은 정점 색(COLOR_0)으로 칠했는데 Godot 가져오기는 재질이 있으면 정점 색을 켜지 않아 하얗게 나온다.

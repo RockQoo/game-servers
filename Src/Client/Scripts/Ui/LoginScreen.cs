@@ -14,32 +14,32 @@ public partial class LoginScreen : Node, IPacketScreen
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);
     private const double LoginTimeoutSeconds = 5;
 
-    private readonly Main main_;
-    private readonly string initialMessage_;
-    private Node3D turntable_ = null!;
-    private LineEdit server_ = null!;
-    private LineEdit name_ = null!;
-    private LineEdit password_ = null!;
-    private Button enter_ = null!;
-    private Label status_ = null!;
-    private bool busy_;
-    private double waitingSince_ = -1;
-    private double now_;
-    private LoginRetry retry_ = new();
-    private string loginName_ = "";       // 306 뒤 다시 보낼 때 같은 값을 쓴다(그사이 입력 칸을 고쳐도)
-    private string loginPassword_ = "";
+    private readonly Main _main;
+    private readonly string _initialMessage;
+    private Node3D _turntable = null!;
+    private LineEdit _server = null!;
+    private LineEdit _name = null!;
+    private LineEdit _password = null!;
+    private Button _enter = null!;
+    private Label _status = null!;
+    private bool _busy;
+    private double _waitingSince = -1;
+    private double _now;
+    private LoginRetry _retry = new();
+    private string _loginName = "";       // 306 뒤 다시 보낼 때 같은 값을 쓴다(그사이 입력 칸을 고쳐도)
+    private string _loginPassword = "";
 
     public LoginScreen(Main main, string message)
     {
-        main_ = main;
-        initialMessage_ = message;
+        _main = main;
+        _initialMessage = message;
     }
 
     public override void _Ready()
     {
         BuildStage();
         BuildForm();
-        if (main_.Options.AutoLogin)
+        if (_main.Options.AutoLogin)
         {
             Callable.From(Login).CallDeferred();
         }
@@ -47,18 +47,18 @@ public partial class LoginScreen : Node, IPacketScreen
 
     public override void _Process(double delta)
     {
-        now_ += delta;
-        turntable_.RotateY((float)delta * 0.35f);
-        if (waitingSince_ >= 0 && now_ - waitingSince_ > LoginTimeoutSeconds)
+        _now += delta;
+        _turntable.RotateY((float)delta * 0.35f);
+        if (_waitingSince >= 0 && _now - _waitingSince > LoginTimeoutSeconds)
         {
             Fail("로그인 응답이 없습니다. WorldServer가 떠 있는지 확인하세요");
         }
 
-        if (retry_.Due(now_) && main_.Link is { Connected: true } link)
+        if (_retry.Due(_now) && _main.Link is { Connected: true } link)
         {
-            Main.Log($"로그인 다시 보내기 {retry_.Retries}/{LoginRetry.MaxRetries} name={loginName_}");
-            link.Send(PacketId.C2WLogin, Packets.Login(loginName_, loginPassword_));
-            waitingSince_ = now_;
+            Main.Log($"로그인 다시 보내기 {_retry.Retries}/{LoginRetry.MaxRetries} name={_loginName}");
+            link.Send(PacketId.C2WLogin, Packets.Login(_loginName, _loginPassword));
+            _waitingSince = _now;
         }
     }
 
@@ -69,7 +69,7 @@ public partial class LoginScreen : Node, IPacketScreen
             return;
         }
 
-        waitingSince_ = -1;
+        _waitingSince = -1;
         if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name, out var characterClass, out var level))
         {
             Fail("로그인 응답을 읽지 못했습니다");
@@ -78,16 +78,16 @@ public partial class LoginScreen : Node, IPacketScreen
 
         if (errorCode == ErrorText.ClassRequired)
         {
-            Main.Log($"새 이름 -- 직업 선택 name={name_.Text.Trim()}");
-            main_.ShowClassSelect(server_.Text.Trim(), name_.Text.Trim(), password_.Text);
+            Main.Log($"새 이름 -- 직업 선택 name={_name.Text.Trim()}");
+            _main.ShowClassSelect(_server.Text.Trim(), _name.Text.Trim(), _password.Text);
             return;
         }
 
-        if (errorCode != 0 && retry_.OnRefused(errorCode, now_))
+        if (errorCode != 0 && _retry.OnRefused(errorCode, _now))
         {
             // 306: 앞선 접속이 나가는 중. 잠시 뒤 같은 연결로 다시 보낸다(_Process).
-            Main.Log($"로그인 잠시 거절({errorCode}) -- {LoginRetry.DelaySeconds}초 뒤 다시 보냄 name={loginName_}");
-            SetStatus($"{ErrorText.Describe(errorCode)} -- 자동으로 다시 시도합니다({retry_.Retries + 1}/{LoginRetry.MaxRetries})", UiKit.Muted);
+            Main.Log($"로그인 잠시 거절({errorCode}) -- {LoginRetry.DelaySeconds}초 뒤 다시 보냄 name={_loginName}");
+            SetStatus($"{ErrorText.Describe(errorCode)} -- 자동으로 다시 시도합니다({_retry.Retries + 1}/{LoginRetry.MaxRetries})", UiKit.Muted);
             return;
         }
 
@@ -98,8 +98,8 @@ public partial class LoginScreen : Node, IPacketScreen
         }
 
         Main.Log($"로그인 성공 playerId={playerId} name={name} class={characterClass} level={level.Level} exp={level.Exp}");
-        SaveLogin(server_.Text.Trim(), name_.Text.Trim());
-        main_.ShowWorld(new LoginInfo(playerId, name, characterClass, level));
+        SaveLogin(_server.Text.Trim(), _name.Text.Trim());
+        _main.ShowWorld(new LoginInfo(playerId, name, characterClass, level));
     }
 
     /// <summary>다음 실행 때 채워 둘 서버·이름. 직업 선택 화면에서 입장할 때도 부른다.</summary>
@@ -128,17 +128,17 @@ public partial class LoginScreen : Node, IPacketScreen
         });
 
         // 오른쪽에 치우쳐 두어 왼쪽 입력 패널과 겹치지 않게 한다.
-        turntable_ = new Node3D { Position = new Vector3(1.6f, 0, 0) };
-        stage.AddChild(turntable_);
+        _turntable = new Node3D { Position = new Vector3(1.6f, 0, 0) };
+        stage.AddChild(_turntable);
         var count = ModelLibrary.Characters.Length;
         for (var i = 0; i < count; i++)
         {
             var angle = Mathf.Tau * i / count;
-            var model = main_.Models.Create(ModelLibrary.Characters[i], 1.8f);
+            var model = _main.Models.Create(ModelLibrary.Characters[i], 1.8f);
             model.Position = new Vector3(Mathf.Sin(angle) * 1.4f, 0, Mathf.Cos(angle) * 1.4f);
             // 모델 앞쪽은 +X 다(ModelLibrary.Create). angle - 90도 돌리면 원판 바깥을 본다.
             model.Rotation = new Vector3(0, angle - Mathf.Pi / 2, 0);
-            turntable_.AddChild(model);
+            _turntable.AddChild(model);
             if (ModelLibrary.FindAnimator(model) is { } animator && animator.HasAnimation("idle"))
             {
                 animator.GetAnimation("idle").LoopMode = Animation.LoopModeEnum.Linear;
@@ -149,7 +149,7 @@ public partial class LoginScreen : Node, IPacketScreen
 
     private void BuildForm()
     {
-        var root = UiKit.ScreenRoot(this, main_.Theme);
+        var root = UiKit.ScreenRoot(this, _main.Theme);
         var panel = UiKit.Panel(root, Control.LayoutPreset.CenterLeft, new Vector2(80, 0), new Vector2(420, 0));
         var box = UiKit.VBox(panel, 10);
         UiKit.Label(box, "game-servers", 30, UiKit.Accent);
@@ -158,32 +158,32 @@ public partial class LoginScreen : Node, IPacketScreen
         var config = new ConfigFile();
         config.Load(ConfigPath);
         var savedName = config.GetValue("login", "name", "").AsString();
-        var defaultName = main_.Options.Name.Length > 0 ? main_.Options.Name
+        var defaultName = _main.Options.Name.Length > 0 ? _main.Options.Name
             : savedName.Length > 0 ? savedName : $"player{Random.Shared.Next(1000, 9999)}";
 
         UiKit.Label(box, "서버(Gateway)", 13, UiKit.Muted);
-        server_ = UiKit.Input(box, "127.0.0.1:9000", config.GetValue("login", "server", main_.Options.Server).AsString());
+        _server = UiKit.Input(box, "127.0.0.1:9000", config.GetValue("login", "server", _main.Options.Server).AsString());
         UiKit.Label(box, "이름", 13, UiKit.Muted);
-        name_ = UiKit.Input(box, "이름", defaultName);
+        _name = UiKit.Input(box, "이름", defaultName);
         UiKit.Label(box, "비밀번호", 13, UiKit.Muted);
-        password_ = UiKit.Input(box, "비밀번호", main_.Options.Password, secret: true);
-        password_.TextSubmitted += _ => Login();
-        name_.TextSubmitted += _ => Login();
+        _password = UiKit.Input(box, "비밀번호", _main.Options.Password, secret: true);
+        _password.TextSubmitted += _ => Login();
+        _name.TextSubmitted += _ => Login();
 
-        enter_ = UiKit.Button(box, "입장", Login);
-        status_ = UiKit.Label(box, initialMessage_, 14, UiKit.Danger);
-        status_.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _enter = UiKit.Button(box, "입장", Login);
+        _status = UiKit.Label(box, _initialMessage, 14, UiKit.Danger);
+        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         UiKit.Label(box, "처음 쓰는 이름이면 직업을 고른 뒤 서버가 그 자리에서 계정을 만듭니다.", 12, UiKit.Muted);
     }
 
     private async void Login()
     {
-        if (busy_)
+        if (_busy)
         {
             return;
         }
 
-        var address = server_.Text.Trim();
+        var address = _server.Text.Trim();
         var colon = address.LastIndexOf(':');
         if (colon <= 0 || !int.TryParse(address[(colon + 1)..], out var port))
         {
@@ -191,14 +191,14 @@ public partial class LoginScreen : Node, IPacketScreen
             return;
         }
 
-        if (name_.Text.Trim().Length == 0 || password_.Text.Length == 0)
+        if (_name.Text.Trim().Length == 0 || _password.Text.Length == 0)
         {
             SetStatus("이름과 비밀번호를 적으세요", UiKit.Danger);
             return;
         }
 
-        busy_ = true;
-        enter_.Disabled = true;
+        _busy = true;
+        _enter.Disabled = true;
         SetStatus("Gateway에 접속하는 중...", UiKit.Muted);
         var link = new GameLink();
         var error = await link.ConnectAsync(address[..colon], port, ConnectTimeout);
@@ -215,29 +215,29 @@ public partial class LoginScreen : Node, IPacketScreen
             return;
         }
 
-        main_.Attach(link);
-        retry_ = new LoginRetry();
-        loginName_ = name_.Text.Trim();
-        loginPassword_ = password_.Text;
-        link.Send(PacketId.C2WLogin, Packets.Login(loginName_, loginPassword_));
-        waitingSince_ = now_;
+        _main.Attach(link);
+        _retry = new LoginRetry();
+        _loginName = _name.Text.Trim();
+        _loginPassword = _password.Text;
+        link.Send(PacketId.C2WLogin, Packets.Login(_loginName, _loginPassword));
+        _waitingSince = _now;
         SetStatus("로그인 확인 중...", UiKit.Muted);
     }
 
     private void Fail(string message)
     {
         Main.Log($"로그인 실패: {message}");
-        waitingSince_ = -1;
-        retry_ = new LoginRetry();
-        main_.Detach();
-        busy_ = false;
-        enter_.Disabled = false;
+        _waitingSince = -1;
+        _retry = new LoginRetry();
+        _main.Detach();
+        _busy = false;
+        _enter.Disabled = false;
         SetStatus(message, UiKit.Danger);
     }
 
     private void SetStatus(string text, Color color)
     {
-        status_.Text = text;
-        UiKit.SetColor(status_, color);
+        _status.Text = text;
+        UiKit.SetColor(_status, color);
     }
 }

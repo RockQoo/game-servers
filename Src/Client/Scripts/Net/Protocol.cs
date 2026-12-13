@@ -21,63 +21,63 @@ public interface IPacketData<TSelf> where TSelf : struct, IPacketData<TSelf>
 /// </summary>
 public ref struct PacketWriter
 {
-    private readonly Span<byte> buffer_;
-    private int offset_;
+    private readonly Span<byte> _buffer;
+    private int _offset;
 
     public PacketWriter(Span<byte> buffer)
     {
-        buffer_ = buffer;
-        offset_ = 0;
+        _buffer = buffer;
+        _offset = 0;
     }
 
-    public readonly int Written => offset_;
+    public readonly int Written => _offset;
 
-    public void WriteByte(byte value) => buffer_[offset_++] = value;
+    public void WriteByte(byte value) => _buffer[_offset++] = value;
 
-    public void WriteSByte(sbyte value) => buffer_[offset_++] = (byte)value;
+    public void WriteSByte(sbyte value) => _buffer[_offset++] = (byte)value;
 
-    public void WriteBool(bool value) => buffer_[offset_++] = value ? (byte)1 : (byte)0;
+    public void WriteBool(bool value) => _buffer[_offset++] = value ? (byte)1 : (byte)0;
 
     public void WriteInt16(short value)
     {
-        BinaryPrimitives.WriteInt16LittleEndian(buffer_[offset_..], value);
-        offset_ += 2;
+        BinaryPrimitives.WriteInt16LittleEndian(_buffer[_offset..], value);
+        _offset += 2;
     }
 
     public void WriteUInt16(ushort value)
     {
-        BinaryPrimitives.WriteUInt16LittleEndian(buffer_[offset_..], value);
-        offset_ += 2;
+        BinaryPrimitives.WriteUInt16LittleEndian(_buffer[_offset..], value);
+        _offset += 2;
     }
 
     public void WriteInt32(int value)
     {
-        BinaryPrimitives.WriteInt32LittleEndian(buffer_[offset_..], value);
-        offset_ += 4;
+        BinaryPrimitives.WriteInt32LittleEndian(_buffer[_offset..], value);
+        _offset += 4;
     }
 
     public void WriteUInt32(uint value)
     {
-        BinaryPrimitives.WriteUInt32LittleEndian(buffer_[offset_..], value);
-        offset_ += 4;
+        BinaryPrimitives.WriteUInt32LittleEndian(_buffer[_offset..], value);
+        _offset += 4;
     }
 
     public void WriteInt64(long value)
     {
-        BinaryPrimitives.WriteInt64LittleEndian(buffer_[offset_..], value);
-        offset_ += 8;
+        BinaryPrimitives.WriteInt64LittleEndian(_buffer[_offset..], value);
+        _offset += 8;
     }
 
     public void WriteUInt64(ulong value)
     {
-        BinaryPrimitives.WriteUInt64LittleEndian(buffer_[offset_..], value);
-        offset_ += 8;
+        BinaryPrimitives.WriteUInt64LittleEndian(_buffer[_offset..], value);
+        _offset += 8;
     }
 
     public void WriteSingle(float value)
     {
-        BinaryPrimitives.WriteSingleLittleEndian(buffer_[offset_..], value);
-        offset_ += 4;
+        BinaryPrimitives.WriteSingleLittleEndian(_buffer[_offset..], value);
+        _offset += 4;
     }
 
     /// <summary>uint16 을 넘으면 보내는 코드의 잘못이라 던진다(서버는 빈 본문을 보내 받는 쪽에서 걸리게 한다).</summary>
@@ -97,8 +97,8 @@ public ref struct PacketWriter
         text ??= string.Empty;
         var length = Encoding.UTF8.GetByteCount(text);
         WriteCount(length);
-        Encoding.UTF8.GetBytes(text, buffer_[offset_..]);
-        offset_ += length;
+        Encoding.UTF8.GetBytes(text, _buffer[_offset..]);
+        _offset += length;
     }
 
     /// <summary>null 은 빈 것.</summary>
@@ -106,8 +106,8 @@ public ref struct PacketWriter
     {
         data ??= [];
         WriteCount(data.Length);
-        data.CopyTo(buffer_[offset_..]);
-        offset_ += data.Length;
+        data.CopyTo(_buffer[_offset..]);
+        _offset += data.Length;
     }
 
     public static int SizeOf(string? text) => 2 + Encoding.UTF8.GetByteCount(text ?? string.Empty);
@@ -141,32 +141,32 @@ public ref struct PacketWriter
 /// </summary>
 public ref struct PacketReader
 {
-    private readonly ReadOnlySpan<byte> body_;
-    private int offset_;
-    private bool ok_;
+    private readonly ReadOnlySpan<byte> _body;
+    private int _offset;
+    private bool _ok;
 
     public PacketReader(ReadOnlySpan<byte> body)
     {
-        body_ = body;
-        offset_ = 0;
-        ok_ = true;
+        _body = body;
+        _offset = 0;
+        _ok = true;
     }
 
-    public readonly bool Ok => ok_;
+    public readonly bool Ok => _ok;
 
     /// <summary>다 읽었는데 남으면 쓴 쪽과 모양이 다르다(태스크 본문 읽기가 본다).</summary>
-    public readonly int Remaining => body_.Length - offset_;
+    public readonly int Remaining => _body.Length - _offset;
 
     private ReadOnlySpan<byte> Take(int size)
     {
-        if (!ok_ || body_.Length - offset_ < size)
+        if (!_ok || _body.Length - _offset < size)
         {
-            ok_ = false;
+            _ok = false;
             return default;
         }
 
-        var span = body_.Slice(offset_, size);
-        offset_ += size;
+        var span = _body.Slice(_offset, size);
+        _offset += size;
         return span;
     }
 
@@ -194,9 +194,9 @@ public ref struct PacketReader
     public int ReadCount()
     {
         var count = ReadUInt16();
-        if (count > body_.Length - offset_)
+        if (count > _body.Length - _offset)
         {
-            ok_ = false;
+            _ok = false;
             return 0;
         }
 
@@ -208,14 +208,14 @@ public ref struct PacketReader
     {
         var length = ReadCount();
         var span = Take(length);
-        return ok_ ? Encoding.UTF8.GetString(span) : string.Empty;
+        return _ok ? Encoding.UTF8.GetString(span) : string.Empty;
     }
 
     public byte[] ReadBytes()
     {
         var length = ReadCount();
         var span = Take(length);
-        return ok_ ? span.ToArray() : [];
+        return _ok ? span.ToArray() : [];
     }
 }
 

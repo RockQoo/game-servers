@@ -34,9 +34,9 @@ public static partial class ZoneLayout
 /// </summary>
 public sealed partial class ZoneTable
 {
-    private readonly List<ZoneLayout.Zone> rows_ = [];
-    private readonly List<int> lines_ = [];
-    private readonly Dictionary<uint, ZoneLayout.Zone> byKey_ = [];
+    private readonly List<ZoneLayout.Zone> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, ZoneLayout.Zone> _byKey = [];
 
     private ZoneTable(string name)
     {
@@ -47,15 +47,15 @@ public sealed partial class ZoneTable
     public string Name { get; }
 
     /// <summary>행(csv 줄 순서).</summary>
-    public IReadOnlyList<ZoneLayout.Zone> All => rows_;
+    public IReadOnlyList<ZoneLayout.Zone> All => _rows;
 
     /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, ZoneLayout.Zone> Rows => byKey_;
+    public IReadOnlyDictionary<uint, ZoneLayout.Zone> Rows => _byKey;
 
-    public ZoneLayout.Zone? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+    public ZoneLayout.Zone? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
 
     /// <summary>"zones.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
-    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
 
     /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
     public static ZoneTable Load(CsvTable table)
@@ -71,13 +71,13 @@ public sealed partial class ZoneTable
                 line.Float("size", ZoneLayout.AoiCellSize, 10000.0f),
                 !table.HasColumn("server") ? 1 : line.Int("server", 1, 64),
                 !table.HasColumn("ground") ? "#5e8f57" : line.Text("ground"));
-            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} 존 {row.Id} 이 겹친다");
             }
 
-            result.rows_.Add(row);
-            result.lines_.Add(line.Line);
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
         }
 
         result.OnLoaded(table);
@@ -90,8 +90,8 @@ public sealed partial class ZoneTable
     /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
     private void Replace(int index, ZoneLayout.Zone row)
     {
-        rows_[index] = row;
-        byKey_[(uint)row.Id] = row;
+        _rows[index] = row;
+        _byKey[(uint)row.Id] = row;
     }
 }
 
@@ -118,9 +118,9 @@ public readonly partial record struct MonsterLook(
 /// </summary>
 public sealed partial class MonsterTable
 {
-    private readonly List<MonsterLook> rows_ = [];
-    private readonly List<int> lines_ = [];
-    private readonly Dictionary<uint, MonsterLook> byKey_ = [];
+    private readonly List<MonsterLook> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, MonsterLook> _byKey = [];
 
     private MonsterTable(string name)
     {
@@ -131,15 +131,15 @@ public sealed partial class MonsterTable
     public string Name { get; }
 
     /// <summary>행(csv 줄 순서).</summary>
-    public IReadOnlyList<MonsterLook> All => rows_;
+    public IReadOnlyList<MonsterLook> All => _rows;
 
     /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, MonsterLook> Rows => byKey_;
+    public IReadOnlyDictionary<uint, MonsterLook> Rows => _byKey;
 
-    public MonsterLook? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+    public MonsterLook? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
 
     /// <summary>"monsters.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
-    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
 
     /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침. 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
     public static MonsterTable Load(CsvTable table)
@@ -153,13 +153,13 @@ public sealed partial class MonsterTable
                 line.Text("model"),
                 line.Float("height", 0.1f, 20.0f),
                 !table.HasColumn("ai") ? MonsterAi.Melee : ReadMonstersAi(line));
-            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
             }
 
-            result.rows_.Add(row);
-            result.lines_.Add(line.Line);
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
         }
 
         return result;
@@ -168,8 +168,8 @@ public sealed partial class MonsterTable
     /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
     private void Replace(int index, MonsterLook row)
     {
-        rows_[index] = row;
-        byKey_[(uint)row.Id] = row;
+        _rows[index] = row;
+        _byKey[(uint)row.Id] = row;
     }
 
     // ai: melee·ranged·coward·pack·patrol·boss·dummy
@@ -219,9 +219,9 @@ public readonly partial record struct ClassSpec(
 /// </summary>
 public sealed partial class ClassTable
 {
-    private readonly List<ClassSpec> rows_ = [];
-    private readonly List<int> lines_ = [];
-    private readonly Dictionary<uint, ClassSpec> byKey_ = [];
+    private readonly List<ClassSpec> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, ClassSpec> _byKey = [];
 
     private ClassTable(string name)
     {
@@ -232,15 +232,15 @@ public sealed partial class ClassTable
     public string Name { get; }
 
     /// <summary>행(csv 줄 순서).</summary>
-    public IReadOnlyList<ClassSpec> All => rows_;
+    public IReadOnlyList<ClassSpec> All => _rows;
 
     /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, ClassSpec> Rows => byKey_;
+    public IReadOnlyDictionary<uint, ClassSpec> Rows => _byKey;
 
-    public ClassSpec? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+    public ClassSpec? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
 
     /// <summary>"classes.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
-    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
 
     /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
     public static ClassTable Load(CsvTable table)
@@ -259,13 +259,13 @@ public sealed partial class ClassTable
                 !table.HasColumn("hp_regen") ? 0 : line.Int("hp_regen", 0, 100000),
                 !table.HasColumn("mp_regen") ? 0 : line.Int("mp_regen", 0, 100000),
                 ReadClassesSkills(line));
-            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {(int)row.Id} 가 겹친다");
             }
 
-            result.rows_.Add(row);
-            result.lines_.Add(line.Line);
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
         }
 
         result.OnLoaded(table);
@@ -278,8 +278,8 @@ public sealed partial class ClassTable
     /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
     private void Replace(int index, ClassSpec row)
     {
-        rows_[index] = row;
-        byKey_[(uint)row.Id] = row;
+        _rows[index] = row;
+        _byKey[(uint)row.Id] = row;
     }
 
     // id: 숫자(ECharacterClass 값)
@@ -367,11 +367,11 @@ public readonly partial record struct SkillRow(
 /// </summary>
 public sealed partial class SkillTable
 {
-    private readonly List<SkillRow> rows_ = [];
-    private readonly List<int> lines_ = [];
-    private readonly Dictionary<uint, SkillRow> byKey_ = [];
-    private readonly List<SkillSpec> specs_ = [];
-    private readonly Dictionary<uint, SkillSpec> specByKey_ = [];
+    private readonly List<SkillRow> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, SkillRow> _byKey = [];
+    private readonly List<SkillSpec> _specs = [];
+    private readonly Dictionary<uint, SkillSpec> _specByKey = [];
 
     private SkillTable(string name)
     {
@@ -382,20 +382,20 @@ public sealed partial class SkillTable
     public string Name { get; }
 
     /// <summary>공개 타입 SkillSpec(사람 코드가 OnLoaded 에서 <see cref="AddSpec"/>으로 채운다), 채운 순서.</summary>
-    public IReadOnlyList<SkillSpec> All => specs_;
+    public IReadOnlyList<SkillSpec> All => _specs;
 
     /// <summary>key → 공개 타입. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, SkillSpec> Rows => specByKey_;
+    public IReadOnlyDictionary<uint, SkillSpec> Rows => _specByKey;
 
     /// <summary>key → csv 행.</summary>
-    public IReadOnlyDictionary<uint, SkillRow> RowsByKey => byKey_;
+    public IReadOnlyDictionary<uint, SkillRow> RowsByKey => _byKey;
 
-    public SkillSpec? Find(uint key) => specByKey_.TryGetValue(key, out var spec) ? spec : null;
+    public SkillSpec? Find(uint key) => _specByKey.TryGetValue(key, out var spec) ? spec : null;
 
-    public SkillRow? FindRow(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+    public SkillRow? FindRow(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
 
     /// <summary>"skills.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
-    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
 
     /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
     public static SkillTable Load(CsvTable table)
@@ -421,13 +421,13 @@ public sealed partial class SkillTable
                 !table.HasColumn("effect") ? SkillEffect.None : line.Text("effect").Length == 0 ? SkillEffect.None : ReadSkillsEffect(line),
                 !table.HasColumn("duration_ms") ? (long)0 : (long)line.Int("duration_ms", 0, 600000),
                 !table.HasColumn("mp_cost") ? 0 : line.Int("mp_cost", 0, 10000));
-            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
             }
 
-            result.rows_.Add(row);
-            result.lines_.Add(line.Line);
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
         }
 
         result.OnLoaded(table);
@@ -440,8 +440,8 @@ public sealed partial class SkillTable
     /// <summary>사람 코드가 공개 타입을 채운다(key 는 IDataRow.Key).</summary>
     private void AddSpec(SkillSpec spec)
     {
-        specs_.Add(spec);
-        specByKey_[((IDataRow)spec).Key] = spec;
+        _specs.Add(spec);
+        _specByKey[((IDataRow)spec).Key] = spec;
     }
 
     // shape: single·circle·fan·line·self
@@ -494,9 +494,9 @@ public readonly partial record struct LevelSpec(
 /// </summary>
 public sealed partial class LevelTable
 {
-    private readonly List<LevelSpec> rows_ = [];
-    private readonly List<int> lines_ = [];
-    private readonly Dictionary<uint, LevelSpec> byKey_ = [];
+    private readonly List<LevelSpec> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, LevelSpec> _byKey = [];
 
     private LevelTable(string name)
     {
@@ -507,15 +507,15 @@ public sealed partial class LevelTable
     public string Name { get; }
 
     /// <summary>행(csv 줄 순서).</summary>
-    public IReadOnlyList<LevelSpec> All => rows_;
+    public IReadOnlyList<LevelSpec> All => _rows;
 
     /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, LevelSpec> Rows => byKey_;
+    public IReadOnlyDictionary<uint, LevelSpec> Rows => _byKey;
 
-    public LevelSpec? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+    public LevelSpec? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
 
     /// <summary>"levels.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
-    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
 
     /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
     public static LevelTable Load(CsvTable table)
@@ -529,13 +529,13 @@ public sealed partial class LevelTable
                 line.Int("hp_pct", 1, 10000),
                 line.Int("attack_pct", 1, 10000),
                 !table.HasColumn("mp_pct") ? 100 : line.Int("mp_pct", 1, 10000));
-            if (!result.byKey_.TryAdd((uint)row.Level, row))
+            if (!result._byKey.TryAdd((uint)row.Level, row))
             {
                 throw new InvalidDataException($"{line.Where("level")} 레벨 {row.Level} 이 겹친다");
             }
 
-            result.rows_.Add(row);
-            result.lines_.Add(line.Line);
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
         }
 
         result.OnLoaded(table);
@@ -548,8 +548,8 @@ public sealed partial class LevelTable
     /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
     private void Replace(int index, LevelSpec row)
     {
-        rows_[index] = row;
-        byKey_[(uint)row.Level] = row;
+        _rows[index] = row;
+        _byKey[(uint)row.Level] = row;
     }
 }
 
@@ -578,9 +578,9 @@ public readonly partial record struct PropPlacement(
 /// </summary>
 public sealed partial class PropTable
 {
-    private readonly List<PropPlacement> rows_ = [];
-    private readonly List<int> lines_ = [];
-    private readonly Dictionary<uint, PropPlacement> byKey_ = [];
+    private readonly List<PropPlacement> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, PropPlacement> _byKey = [];
 
     private PropTable(string name)
     {
@@ -591,15 +591,15 @@ public sealed partial class PropTable
     public string Name { get; }
 
     /// <summary>행(csv 줄 순서).</summary>
-    public IReadOnlyList<PropPlacement> All => rows_;
+    public IReadOnlyList<PropPlacement> All => _rows;
 
     /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, PropPlacement> Rows => byKey_;
+    public IReadOnlyDictionary<uint, PropPlacement> Rows => _byKey;
 
-    public PropPlacement? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+    public PropPlacement? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
 
     /// <summary>"props.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
-    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
 
     /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침. 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
     public static PropTable Load(CsvTable table)
@@ -614,13 +614,13 @@ public sealed partial class PropTable
                 line.Float("x", 0.0f, 100000.0f),
                 line.Float("y", 0.0f, 100000.0f),
                 !table.HasColumn("angle") ? 0.0f : line.Float("angle", 0.0f, 360.0f));
-            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} 소품 {row.Id} 이 겹친다");
             }
 
-            result.rows_.Add(row);
-            result.lines_.Add(line.Line);
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
         }
 
         return result;
@@ -629,8 +629,8 @@ public sealed partial class PropTable
     /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
     private void Replace(int index, PropPlacement row)
     {
-        rows_[index] = row;
-        byKey_[(uint)row.Id] = row;
+        _rows[index] = row;
+        _byKey[(uint)row.Id] = row;
     }
 }
 
@@ -668,9 +668,9 @@ public readonly partial record struct ItemRow(
 /// </summary>
 public sealed partial class ItemTable
 {
-    private readonly List<ItemRow> rows_ = [];
-    private readonly List<int> lines_ = [];
-    private readonly Dictionary<uint, ItemRow> byKey_ = [];
+    private readonly List<ItemRow> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, ItemRow> _byKey = [];
 
     private ItemTable(string name)
     {
@@ -681,15 +681,15 @@ public sealed partial class ItemTable
     public string Name { get; }
 
     /// <summary>행(csv 줄 순서).</summary>
-    public IReadOnlyList<ItemRow> All => rows_;
+    public IReadOnlyList<ItemRow> All => _rows;
 
     /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, ItemRow> Rows => byKey_;
+    public IReadOnlyDictionary<uint, ItemRow> Rows => _byKey;
 
-    public ItemRow? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+    public ItemRow? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
 
     /// <summary>"items.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
-    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
 
     /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침 → OnLoaded(사람 코드). 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
     public static ItemTable Load(CsvTable table)
@@ -708,13 +708,13 @@ public sealed partial class ItemTable
                 line.Int("mp", 0, 100000),
                 (long)line.Int("buy_price", 0, 1000000000),
                 (long)line.Int("sell_price", 0, 1000000000));
-            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
             }
 
-            result.rows_.Add(row);
-            result.lines_.Add(line.Line);
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
         }
 
         result.OnLoaded(table);
@@ -727,8 +727,8 @@ public sealed partial class ItemTable
     /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
     private void Replace(int index, ItemRow row)
     {
-        rows_[index] = row;
-        byKey_[(uint)row.Id] = row;
+        _rows[index] = row;
+        _byKey[(uint)row.Id] = row;
     }
 
     // item_type: none·material·potion
@@ -772,9 +772,9 @@ public readonly partial record struct NpcRow(
 /// </summary>
 public sealed partial class NpcTable
 {
-    private readonly List<NpcRow> rows_ = [];
-    private readonly List<int> lines_ = [];
-    private readonly Dictionary<uint, NpcRow> byKey_ = [];
+    private readonly List<NpcRow> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, NpcRow> _byKey = [];
 
     private NpcTable(string name)
     {
@@ -785,15 +785,15 @@ public sealed partial class NpcTable
     public string Name { get; }
 
     /// <summary>행(csv 줄 순서).</summary>
-    public IReadOnlyList<NpcRow> All => rows_;
+    public IReadOnlyList<NpcRow> All => _rows;
 
     /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, NpcRow> Rows => byKey_;
+    public IReadOnlyDictionary<uint, NpcRow> Rows => _byKey;
 
-    public NpcRow? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+    public NpcRow? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
 
     /// <summary>"npcs.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
-    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
 
     /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침. 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
     public static NpcTable Load(CsvTable table)
@@ -811,13 +811,13 @@ public sealed partial class NpcTable
                 !table.HasColumn("name") ? "" : line.Text("name"),
                 !table.HasColumn("model") ? "" : line.Text("model"),
                 !table.HasColumn("wander") ? 0.0f : line.Float("wander", 0.0f, 100.0f));
-            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
             }
 
-            result.rows_.Add(row);
-            result.lines_.Add(line.Line);
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
         }
 
         return result;
@@ -826,8 +826,8 @@ public sealed partial class NpcTable
     /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
     private void Replace(int index, NpcRow row)
     {
-        rows_[index] = row;
-        byKey_[(uint)row.Id] = row;
+        _rows[index] = row;
+        _byKey[(uint)row.Id] = row;
     }
 
     // role: none·shop·villager
@@ -859,9 +859,9 @@ public readonly partial record struct NpcShopItemRow(
 /// </summary>
 public sealed partial class NpcShopTable
 {
-    private readonly List<NpcShopItemRow> rows_ = [];
-    private readonly List<int> lines_ = [];
-    private readonly Dictionary<uint, NpcShopItemRow> byKey_ = [];
+    private readonly List<NpcShopItemRow> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, NpcShopItemRow> _byKey = [];
 
     private NpcShopTable(string name)
     {
@@ -872,15 +872,15 @@ public sealed partial class NpcShopTable
     public string Name { get; }
 
     /// <summary>행(csv 줄 순서).</summary>
-    public IReadOnlyList<NpcShopItemRow> All => rows_;
+    public IReadOnlyList<NpcShopItemRow> All => _rows;
 
     /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
-    public IReadOnlyDictionary<uint, NpcShopItemRow> Rows => byKey_;
+    public IReadOnlyDictionary<uint, NpcShopItemRow> Rows => _byKey;
 
-    public NpcShopItemRow? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;
+    public NpcShopItemRow? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
 
     /// <summary>"npc_shop_items.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
-    public string Where(int index, string column) => $"{Name}:{lines_[index]} {column}";
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
 
     /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침. 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
     public static NpcShopTable Load(CsvTable table)
@@ -892,13 +892,13 @@ public sealed partial class NpcShopTable
                 (ushort)line.Int("id", 1, 10000),
                 (ushort)line.Int("npc_id", 1, 10000),
                 (ushort)line.Int("item_id", 1, 255));
-            if (!result.byKey_.TryAdd((uint)row.Id, row))
+            if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} 상점 품목 {row.Id} 이 겹친다");
             }
 
-            result.rows_.Add(row);
-            result.lines_.Add(line.Line);
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
         }
 
         return result;
@@ -907,8 +907,8 @@ public sealed partial class NpcShopTable
     /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
     private void Replace(int index, NpcShopItemRow row)
     {
-        rows_[index] = row;
-        byKey_[(uint)row.Id] = row;
+        _rows[index] = row;
+        _byKey[(uint)row.Id] = row;
     }
 }
 
@@ -920,9 +920,9 @@ public sealed partial class NpcShopTable
 /// </summary>
 public sealed partial class GameData
 {
-    private static GameData? instance_;
+    private static GameData? s_instance;
 
-    private readonly Dictionary<Type, object> tables_ = [];
+    private readonly Dictionary<Type, object> _tables = [];
 
     private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels, PropTable props, ItemTable items, NpcTable npcs, NpcShopTable npcShopItems)
     {
@@ -938,9 +938,9 @@ public sealed partial class GameData
     }
 
     /// <summary>Load 전에 부르면 던진다(null 을 돌려주지 않는다).</summary>
-    public static GameData Instance => instance_ ?? throw new InvalidOperationException("GameData.Load 전에 Instance 를 불렀다");
+    public static GameData Instance => s_instance ?? throw new InvalidOperationException("GameData.Load 전에 Instance 를 불렀다");
 
-    public static bool IsLoaded => instance_ is not null;
+    public static bool IsLoaded => s_instance is not null;
 
     /// <summary>zones.csv.</summary>
     public ZoneTable ZoneTable { get; }
@@ -970,7 +970,7 @@ public sealed partial class GameData
     public NpcShopTable NpcShopTable { get; }
 
     /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv·props.csv·items.csv·npcs.csv·npc_shop_items.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
-    public static void Load(string dataDir) => instance_ = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));
+    public static void Load(string dataDir) => s_instance = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));
 
     /// <summary>전역에 두지 않고 읽기만 한다(테스트). open = csv 파일 이름 → 표.</summary>
     public static GameData Read(Func<string, CsvTable> open)
@@ -979,16 +979,16 @@ public sealed partial class GameData
         data.CheckRefs();
         data.PostLoad();
         data.Verify();
-        data.tables_[typeof(ZoneLayout.Zone)] = data.ZoneTable.Rows;
-        data.tables_[typeof(MonsterLook)] = data.MonsterTable.Rows;
-        data.tables_[typeof(ClassSpec)] = data.ClassTable.Rows;
-        data.tables_[typeof(SkillSpec)] = data.SkillTable.Rows;
-        data.tables_[typeof(SkillRow)] = data.SkillTable.RowsByKey;
-        data.tables_[typeof(LevelSpec)] = data.LevelTable.Rows;
-        data.tables_[typeof(PropPlacement)] = data.PropTable.Rows;
-        data.tables_[typeof(ItemRow)] = data.ItemTable.Rows;
-        data.tables_[typeof(NpcRow)] = data.NpcTable.Rows;
-        data.tables_[typeof(NpcShopItemRow)] = data.NpcShopTable.Rows;
+        data._tables[typeof(ZoneLayout.Zone)] = data.ZoneTable.Rows;
+        data._tables[typeof(MonsterLook)] = data.MonsterTable.Rows;
+        data._tables[typeof(ClassSpec)] = data.ClassTable.Rows;
+        data._tables[typeof(SkillSpec)] = data.SkillTable.Rows;
+        data._tables[typeof(SkillRow)] = data.SkillTable.RowsByKey;
+        data._tables[typeof(LevelSpec)] = data.LevelTable.Rows;
+        data._tables[typeof(PropPlacement)] = data.PropTable.Rows;
+        data._tables[typeof(ItemRow)] = data.ItemTable.Rows;
+        data._tables[typeof(NpcRow)] = data.NpcTable.Rows;
+        data._tables[typeof(NpcShopItemRow)] = data.NpcShopTable.Rows;
         return data;
     }
 
@@ -1059,7 +1059,7 @@ public sealed partial class GameData
 
     private IReadOnlyDictionary<uint, TRow> Table<TRow>()
         where TRow : struct, IDataRow =>
-        tables_.TryGetValue(typeof(TRow), out var table)
+        _tables.TryGetValue(typeof(TRow), out var table)
             ? (IReadOnlyDictionary<uint, TRow>)table
             : throw new InvalidOperationException($"GameData 에 없는 표다: {typeof(TRow).Name}");
 }

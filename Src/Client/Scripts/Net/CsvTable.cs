@@ -15,12 +15,12 @@ public interface IDataRow
 /// </summary>
 public sealed class CsvTable
 {
-    private readonly string[] columns_;
+    private readonly string[] _columns;
 
     private CsvTable(string name, string[] columns, List<Row> rows)
     {
         Name = name;
-        columns_ = columns;
+        _columns = columns;
         Rows = rows;
     }
 
@@ -70,7 +70,7 @@ public sealed class CsvTable
         return new CsvTable(name, columns ?? [], rows);
     }
 
-    public bool HasColumn(string column) => Array.IndexOf(columns_, column) >= 0;
+    public bool HasColumn(string column) => Array.IndexOf(_columns, column) >= 0;
 
     public sealed class Row(string file, string[] columns, string[] cells, int line)
     {

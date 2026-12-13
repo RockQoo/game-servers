@@ -16,12 +16,12 @@ public partial class SkillEffects : Node3D
     private static readonly Color AreaColor = new(1.00f, 0.20f, 0.10f, 0.28f);
     private static readonly Color FillColor = new(1.00f, 0.35f, 0.10f, 0.50f);
 
-    private readonly float scale_;
-    private readonly ImmediateMesh mesh_ = new();
-    private readonly Dictionary<long, Telegraph> casts_ = [];   // 시전자마다 하나
-    private readonly List<Projectile> projectiles_ = [];
-    private readonly SphereMesh sphere_ = new() { Radius = 0.18f, Height = 0.36f };
-    private readonly StandardMaterial3D glow_ = new()
+    private readonly float _scale;
+    private readonly ImmediateMesh _mesh = new();
+    private readonly Dictionary<long, Telegraph> _casts = [];   // 시전자마다 하나
+    private readonly List<Projectile> _projectiles = [];
+    private readonly SphereMesh _sphere = new() { Radius = 0.18f, Height = 0.36f };
+    private readonly StandardMaterial3D _glow = new()
     {
         AlbedoColor = new Color(0.55f, 0.75f, 1.00f),
         EmissionEnabled = true,
@@ -29,15 +29,15 @@ public partial class SkillEffects : Node3D
         EmissionEnergyMultiplier = 2.5f,
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
     };
-    private double now_;
+    private double _now;
 
     /// <param name="scale">서버 좌표 1 = scale 미터(<c>WorldScreen</c>와 같은 값).</param>
     public SkillEffects(float scale)
     {
-        scale_ = scale;
+        _scale = scale;
         AddChild(new MeshInstance3D
         {
-            Mesh = mesh_,
+            Mesh = _mesh,
             MaterialOverride = new StandardMaterial3D
             {
                 VertexColorUseAsAlbedo = true,
@@ -48,35 +48,35 @@ public partial class SkillEffects : Node3D
         });
     }
 
-    public int CastCount => casts_.Count;
+    public int CastCount => _casts.Count;
 
     public void ShowCast(long caster, SkillSpec spec, (float X, float Y) casterAt, (float X, float Y) aimAt, double seconds)
     {
-        casts_[caster] = new Telegraph(spec, casterAt, aimAt, now_, Math.Max(seconds, 0.05));
+        _casts[caster] = new Telegraph(spec, casterAt, aimAt, _now, Math.Max(seconds, 0.05));
     }
 
-    public void CancelCast(long caster) => casts_.Remove(caster);
+    public void CancelCast(long caster) => _casts.Remove(caster);
 
     /// <param name="target">대상의 지금 화면 위치(null 이면 <paramref name="to"/> 고정).</param>
     public void ShowProjectile(Vector3 from, Vector3 to, Func<Vector3?> target, double seconds)
     {
-        var node = new MeshInstance3D { Mesh = sphere_, MaterialOverride = glow_ };
+        var node = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _glow };
         AddChild(node);
         node.Position = from + new Vector3(0, ProjectileHeight, 0);
-        projectiles_.Add(new Projectile(node, from, to, target, now_, Math.Max(seconds, 0.05)));
+        _projectiles.Add(new Projectile(node, from, to, target, _now, Math.Max(seconds, 0.05)));
     }
 
     public override void _Process(double delta)
     {
-        now_ += delta;
+        _now += delta;
 
-        foreach (var projectile in projectiles_.ToArray())
+        foreach (var projectile in _projectiles.ToArray())
         {
-            var t = (now_ - projectile.At) / projectile.Seconds;
+            var t = (_now - projectile.At) / projectile.Seconds;
             if (t >= 1)
             {
                 projectile.Node.QueueFree();
-                projectiles_.Remove(projectile);
+                _projectiles.Remove(projectile);
                 continue;
             }
 
@@ -85,29 +85,29 @@ public partial class SkillEffects : Node3D
         }
 
         // 판정 시각 뒤에도 조금 더 둔다: 결과 통지와 겹쳐 보이게.
-        foreach (var (caster, cast) in casts_.ToArray())
+        foreach (var (caster, cast) in _casts.ToArray())
         {
-            if (now_ - cast.At > cast.Seconds + 0.15)
+            if (_now - cast.At > cast.Seconds + 0.15)
             {
-                casts_.Remove(caster);
+                _casts.Remove(caster);
             }
         }
 
-        mesh_.ClearSurfaces();
-        if (casts_.Count == 0)
+        _mesh.ClearSurfaces();
+        if (_casts.Count == 0)
         {
             return;
         }
 
-        mesh_.SurfaceBegin(Mesh.PrimitiveType.Triangles);
-        foreach (var cast in casts_.Values)
+        _mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        foreach (var cast in _casts.Values)
         {
-            var progress = (float)Math.Clamp((now_ - cast.At) / cast.Seconds, 0, 1);
+            var progress = (float)Math.Clamp((_now - cast.At) / cast.Seconds, 0, 1);
             DrawShape(cast, 1f, AreaColor);
             DrawShape(cast, progress, FillColor);
         }
 
-        mesh_.SurfaceEnd();
+        _mesh.SurfaceEnd();
     }
 
     // fraction: 원·부채꼴은 반지름, 직선은 길이 비율.
@@ -185,8 +185,8 @@ public partial class SkillEffects : Node3D
     {
         foreach (var p in new[] { a, b, c })
         {
-            mesh_.SurfaceSetColor(color);
-            mesh_.SurfaceAddVertex(new Vector3(p.X * scale_, Lift, -p.Y * scale_));
+            _mesh.SurfaceSetColor(color);
+            _mesh.SurfaceAddVertex(new Vector3(p.X * _scale, Lift, -p.Y * _scale));
         }
     }
 

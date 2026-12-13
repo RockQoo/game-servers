@@ -22,53 +22,53 @@ public partial class CombatOverlay : Node3D
     private static readonly Color ServerColor = new(0.25f, 0.90f, 0.40f, 0.95f);
     private static readonly Color RejectColor = new(1.00f, 0.25f, 0.25f, 0.95f);
 
-    private readonly float scale_;
-    private readonly ImmediateMesh mesh_ = new();
-    private readonly Node3D rings_ = new();
-    private readonly List<Effect> effects_ = [];
-    private double now_;
+    private readonly float _scale;
+    private readonly ImmediateMesh _mesh = new();
+    private readonly Node3D _rings = new();
+    private readonly List<Effect> _effects = [];
+    private double _now;
 
     /// <param name="scale">서버 좌표 1 = scale 미터(<c>WorldScreen</c>와 같은 값).</param>
     public CombatOverlay(float scale, ClassSpec myClass)
     {
-        scale_ = scale;
-        AddChild(new MeshInstance3D { Mesh = mesh_, MaterialOverride = VertexColored() });
-        AddChild(rings_);
-        rings_.AddChild(new MeshInstance3D
+        _scale = scale;
+        AddChild(new MeshInstance3D { Mesh = _mesh, MaterialOverride = VertexColored() });
+        AddChild(_rings);
+        _rings.AddChild(new MeshInstance3D
         {
             Mesh = Ring(myClass.BasicAttack.Range),
             MaterialOverride = Flat(myClass.BasicAttack.IsProjectile ? RangedColor : MeleeColor),
         });
     }
 
-    public void Follow(Vector3 me) => rings_.Position = new Vector3(me.X, Lift, me.Z);
+    public void Follow(Vector3 me) => _rings.Position = new Vector3(me.X, Lift, me.Z);
 
     /// <summary><paramref name="viewFrom"/>·<paramref name="viewTo"/>는 화면 위치(모르면 null), <paramref name="server"/>는 서버 좌표.</summary>
     public void ShowAttack(Vector3? viewFrom, Vector3? viewTo, ((float X, float Y) From, (float X, float Y) To)? server, bool projectile)
     {
-        effects_.Add(new Effect(now_, viewFrom, viewTo, server is { } s ? (ToWorld(s.From), ToWorld(s.To)) : null, projectile, false));
+        _effects.Add(new Effect(_now, viewFrom, viewTo, server is { } s ? (ToWorld(s.From), ToWorld(s.To)) : null, projectile, false));
     }
 
     public void ShowRejected(Vector3 from, Vector3 to)
     {
-        effects_.Add(new Effect(now_, from, to, null, false, true));
+        _effects.Add(new Effect(_now, from, to, null, false, true));
     }
 
     public override void _Process(double delta)
     {
-        now_ += delta;
-        effects_.RemoveAll(effect => now_ - effect.At > Life);
+        _now += delta;
+        _effects.RemoveAll(effect => _now - effect.At > Life);
 
-        mesh_.ClearSurfaces();
-        if (effects_.Count == 0)
+        _mesh.ClearSurfaces();
+        if (_effects.Count == 0)
         {
             return;
         }
 
-        mesh_.SurfaceBegin(Mesh.PrimitiveType.Triangles);
-        foreach (var effect in effects_)
+        _mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        foreach (var effect in _effects)
         {
-            var age = now_ - effect.At;
+            var age = _now - effect.At;
             var fade = (float)(1 - (age / Life));
             if (effect.Rejected)
             {
@@ -98,10 +98,10 @@ public partial class CombatOverlay : Node3D
             }
         }
 
-        mesh_.SurfaceEnd();
+        _mesh.SurfaceEnd();
     }
 
-    private Vector3 ToWorld((float X, float Y) p) => new(p.X * scale_, 0, -p.Y * scale_);
+    private Vector3 ToWorld((float X, float Y) p) => new(p.X * _scale, 0, -p.Y * _scale);
 
     private static Color Faded(Color color, float fade) => new(color.R, color.G, color.B, color.A * Mathf.Clamp(fade, 0, 1));
 
@@ -113,19 +113,19 @@ public partial class CombatOverlay : Node3D
             return;
         }
 
-        var side = new Vector3(-along.Z, 0, along.X).Normalized() * (LineWidth * scale_ / 2);
+        var side = new Vector3(-along.Z, 0, along.X).Normalized() * (LineWidth * _scale / 2);
         Quad(from + side, to + side, to - side, from - side, color);
     }
 
     private void Square(Vector3 center, float size, Color color)
     {
-        var h = size * scale_ / 2;
+        var h = size * _scale / 2;
         Quad(center + new Vector3(-h, 0, -h), center + new Vector3(h, 0, -h), center + new Vector3(h, 0, h), center + new Vector3(-h, 0, h), color);
     }
 
     private void Cross(Vector3 center, Color color)
     {
-        var h = MarkerSize * 1.5f * scale_;
+        var h = MarkerSize * 1.5f * _scale;
         Line(center + new Vector3(-h, 0, -h), center + new Vector3(h, 0, h), color);
         Line(center + new Vector3(-h, 0, h), center + new Vector3(h, 0, -h), color);
     }
@@ -135,8 +135,8 @@ public partial class CombatOverlay : Node3D
         var lift = new Vector3(0, Lift, 0);
         foreach (var vertex in new[] { a, b, c, a, c, d })
         {
-            mesh_.SurfaceSetColor(color);
-            mesh_.SurfaceAddVertex(new Vector3(vertex.X, 0, vertex.Z) + lift);
+            _mesh.SurfaceSetColor(color);
+            _mesh.SurfaceAddVertex(new Vector3(vertex.X, 0, vertex.Z) + lift);
         }
     }
 
@@ -144,8 +144,8 @@ public partial class CombatOverlay : Node3D
     private ArrayMesh Ring(float radius)
     {
         const int Segments = 72;
-        var inner = (radius - (LineWidth / 2)) * scale_;
-        var outer = (radius + (LineWidth / 2)) * scale_;
+        var inner = (radius - (LineWidth / 2)) * _scale;
+        var outer = (radius + (LineWidth / 2)) * _scale;
         List<Vector3> vertices = [];
         for (var i = 0; i < Segments; i++)
         {

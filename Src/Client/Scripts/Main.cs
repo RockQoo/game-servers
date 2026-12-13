@@ -72,16 +72,16 @@ public sealed record ClientOptions(
 /// <summary>네트워크 스레드는 수신 큐에 넣기만 하고, 매 프레임 여기서 비워 화면에 넘긴다: 게임 상태는 메인 스레드 하나만 만진다.</summary>
 public partial class Main : Node
 {
-    private Node? screen_;
-    private bool closedReported_;
-    private double elapsed_;
+    private Node? _screen;
+    private bool _closedReported;
+    private double _elapsed;
     private readonly Queue<InboundPacket> _delayed = new();   // --lag-ms 로 붙잡아 둔 받은 패킷(받은 순서 그대로)
-    private bool shotTaken_;
-    private PingTimer? pingTimer_;
-    private double nextFpsLogAt_;
-    private double fpsWindowStart_;
-    private int fpsFrames_;
-    private double fpsWorstDelta_;
+    private bool _shotTaken;
+    private PingTimer? _pingTimer;
+    private double _nextFpsLogAt;
+    private double _fpsWindowStart;
+    private int _fpsFrames;
+    private double _fpsWorstDelta;
 
     public Theme Theme { get; private set; } = null!;
     public ModelLibrary Models { get; } = new();
@@ -131,7 +131,7 @@ public partial class Main : Node
         }
 
         // 화면과 상관없이 여기서 보낸다: 서버는 로그인 전에도 13초(world.cfg keepalive.timeout_ms) 동안 패킷이 없으면 끊는다.
-        if (link.Connected && pingTimer_ is { } ping && ping.Due(elapsed_, inZone: screen_ is WorldScreen))
+        if (link.Connected && _pingTimer is { } ping && ping.Due(_elapsed, inZone: _screen is WorldScreen))
         {
             link.Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());
         }
@@ -139,18 +139,18 @@ public partial class Main : Node
         // 한 프레임을 오래 붙잡지 않게 상한을 둔다(남은 것은 다음 프레임).
         for (var count = 0; count < 512 && NextPacket(link, out var packet); count++)
         {
-            (screen_ as IPacketScreen)?.OnPacket(packet);
+            (_screen as IPacketScreen)?.OnPacket(packet);
             if (!ReferenceEquals(Link, link))
             {
                 return; // 처리 중에 화면이 연결을 바꿨다
             }
         }
 
-        if (link.ClosedReason is { } reason && !closedReported_)
+        if (link.ClosedReason is { } reason && !_closedReported)
         {
-            closedReported_ = true;
+            _closedReported = true;
             Log($"연결 끊김: {reason}");
-            (screen_ as IPacketScreen)?.OnLinkClosed(reason);
+            (_screen as IPacketScreen)?.OnLinkClosed(reason);
         }
     }
 
@@ -184,15 +184,15 @@ public partial class Main : Node
         Link?.Dispose();
         _delayed.Clear();   // 옛 연결에서 붙잡아 둔 패킷을 새 화면에 넘기지 않는다
         Link = link;
-        closedReported_ = false;
-        pingTimer_ = new PingTimer(elapsed_);
+        _closedReported = false;
+        _pingTimer = new PingTimer(_elapsed);
     }
 
     public void Detach()
     {
         Link?.Dispose();
         Link = null;
-        pingTimer_ = null;
+        _pingTimer = null;
     }
 
     /// <summary>오프라인 모드로 넘긴 뒤 로그인 화면이 다시 자동 로그인하면 봇이 밀려난다.</summary>
@@ -215,38 +215,38 @@ public partial class Main : Node
 
     private void Switch(Node screen)
     {
-        screen_?.QueueFree();
-        screen_ = screen;
+        _screen?.QueueFree();
+        _screen = screen;
         AddChild(screen);
     }
 
     private void RunTestTimers(double delta)
     {
-        elapsed_ += delta;
+        _elapsed += delta;
         if (Options.FpsLogSeconds > 0)
         {
-            fpsFrames_++;
-            fpsWorstDelta_ = Math.Max(fpsWorstDelta_, delta);
-            if (elapsed_ >= nextFpsLogAt_)
+            _fpsFrames++;
+            _fpsWorstDelta = Math.Max(_fpsWorstDelta, delta);
+            if (_elapsed >= _nextFpsLogAt)
             {
-                var span = elapsed_ - fpsWindowStart_;
+                var span = _elapsed - _fpsWindowStart;
                 Log(FormattableString.Invariant(
-                    $"fps {Engine.GetFramesPerSecond():F0} avg={(span > 0 ? fpsFrames_ / span : 0):F1} worstMs={fpsWorstDelta_ * 1000:F1} {(screen_ as WorldScreen)?.VisibleUnitCounts ?? "players=0 monsters=0 loots=0"} t={elapsed_:F0}"));
-                fpsFrames_ = 0;
-                fpsWorstDelta_ = 0;
-                fpsWindowStart_ = elapsed_;
-                nextFpsLogAt_ = elapsed_ + Options.FpsLogSeconds;
+                    $"fps {Engine.GetFramesPerSecond():F0} avg={(span > 0 ? _fpsFrames / span : 0):F1} worstMs={_fpsWorstDelta * 1000:F1} {(_screen as WorldScreen)?.VisibleUnitCounts ?? "players=0 monsters=0 loots=0"} t={_elapsed:F0}"));
+                _fpsFrames = 0;
+                _fpsWorstDelta = 0;
+                _fpsWindowStart = _elapsed;
+                _nextFpsLogAt = _elapsed + Options.FpsLogSeconds;
             }
         }
 
-        if (Options.ShotPath is { } path && !shotTaken_ && elapsed_ >= Options.ShotAfter)
+        if (Options.ShotPath is { } path && !_shotTaken && _elapsed >= Options.ShotAfter)
         {
-            shotTaken_ = true;
+            _shotTaken = true;
             var error = GetViewport().GetTexture().GetImage().SavePng(path);
             Log(error == Error.Ok ? $"화면 저장: {path}" : $"화면 저장 실패: {error}");
         }
 
-        if (Options.QuitAfter > 0 && elapsed_ >= Options.QuitAfter)
+        if (Options.QuitAfter > 0 && _elapsed >= Options.QuitAfter)
         {
             Options = Options with { QuitAfter = 0 };
             var summary = Summary?.Invoke();

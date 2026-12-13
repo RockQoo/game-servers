@@ -779,13 +779,13 @@ public static class EmitterData
         CsDoc(w, 0, $"Shared/Data/{table.Def.Csv}.{(table.Def.Doc is { } doc ? NewLine + doc : "")}");
         w.Line($"public sealed partial class {cls}");
         w.Line("{");
-        w.Line(1, $"private readonly List<{row}> rows_ = [];");
-        w.Line(1, "private readonly List<int> lines_ = [];");
-        w.Line(1, $"private readonly Dictionary<uint, {row}> byKey_ = [];");
+        w.Line(1, $"private readonly List<{row}> _rows = [];");
+        w.Line(1, "private readonly List<int> _lines = [];");
+        w.Line(1, $"private readonly Dictionary<uint, {row}> _byKey = [];");
         if (lang.SpecType is { } spec)
         {
-            w.Line(1, $"private readonly List<{spec}> specs_ = [];");
-            w.Line(1, $"private readonly Dictionary<uint, {spec}> specByKey_ = [];");
+            w.Line(1, $"private readonly List<{spec}> _specs = [];");
+            w.Line(1, $"private readonly Dictionary<uint, {spec}> _specByKey = [];");
         }
 
         w.Line();
@@ -800,32 +800,32 @@ public static class EmitterData
         if (lang.SpecType is { } specType)
         {
             w.Line(1, $"/// <summary>공개 타입 {specType}(사람 코드가 OnLoaded 에서 <see cref=\"AddSpec\"/>으로 채운다), 채운 순서.</summary>");
-            w.Line(1, $"public IReadOnlyList<{specType}> All => specs_;");
+            w.Line(1, $"public IReadOnlyList<{specType}> All => _specs;");
             w.Line();
             w.Line(1, "/// <summary>key → 공개 타입. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>");
-            w.Line(1, $"public IReadOnlyDictionary<uint, {specType}> Rows => specByKey_;");
+            w.Line(1, $"public IReadOnlyDictionary<uint, {specType}> Rows => _specByKey;");
             w.Line();
             w.Line(1, "/// <summary>key → csv 행.</summary>");
-            w.Line(1, $"public IReadOnlyDictionary<uint, {row}> RowsByKey => byKey_;");
+            w.Line(1, $"public IReadOnlyDictionary<uint, {row}> RowsByKey => _byKey;");
             w.Line();
-            w.Line(1, $"public {specType}? Find(uint key) => specByKey_.TryGetValue(key, out var spec) ? spec : null;");
+            w.Line(1, $"public {specType}? Find(uint key) => _specByKey.TryGetValue(key, out var spec) ? spec : null;");
             w.Line();
-            w.Line(1, $"public {row}? FindRow(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;");
+            w.Line(1, $"public {row}? FindRow(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;");
         }
         else
         {
             w.Line(1, "/// <summary>행(csv 줄 순서).</summary>");
-            w.Line(1, $"public IReadOnlyList<{row}> All => rows_;");
+            w.Line(1, $"public IReadOnlyList<{row}> All => _rows;");
             w.Line();
             w.Line(1, "/// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>");
-            w.Line(1, $"public IReadOnlyDictionary<uint, {row}> Rows => byKey_;");
+            w.Line(1, $"public IReadOnlyDictionary<uint, {row}> Rows => _byKey;");
             w.Line();
-            w.Line(1, $"public {row}? Find(uint key) => byKey_.TryGetValue(key, out var row) ? row : null;");
+            w.Line(1, $"public {row}? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;");
         }
 
         w.Line();
         w.Line(1, $"/// <summary>\"{table.Def.Csv}:3 열\" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>");
-        w.Line(1, "public string Where(int index, string column) => $\"{Name}:{lines_[index]} {column}\";");
+        w.Line(1, "public string Where(int index, string column) => $\"{Name}:{_lines[index]} {column}\";");
         w.Line();
         w.Line(1, $"/// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침{(table.Hook(lang, "onLoaded") ? " → OnLoaded(사람 코드)" : "")}. 틀리면 \"파일:줄 열\" 과 함께 던진다.</summary>");
         w.Line(1, $"public static {cls} Load(CsvTable table)");
@@ -849,14 +849,14 @@ public static class EmitterData
             w.Line(4, $"{CsValue(table, cols[i])}{(i + 1 < cols.Count ? "," : ");")}");
         }
 
-        w.Line(3, $"if (!result.byKey_.TryAdd((uint)row.{key.CsField}, row))");
+        w.Line(3, $"if (!result._byKey.TryAdd((uint)row.{key.CsField}, row))");
         w.Line(3, "{");
         var dup = CsInterp(table.KeyDup).Replace("{{}}", "{" + CsFormatValue(key, $"row.{key.CsField}") + "}");
         w.Line(4, $"throw new InvalidDataException($\"{{line.Where({CsString(key.Name)})}} {dup}\");");
         w.Line(3, "}");
         w.Line();
-        w.Line(3, "result.rows_.Add(row);");
-        w.Line(3, "result.lines_.Add(line.Line);");
+        w.Line(3, "result._rows.Add(row);");
+        w.Line(3, "result._lines.Add(line.Line);");
         w.Line(2, "}");
         w.Line();
         if (table.Hook(lang, "onLoaded"))
@@ -879,8 +879,8 @@ public static class EmitterData
             w.Line(1, "/// <summary>사람 코드가 공개 타입을 채운다(key 는 IDataRow.Key).</summary>");
             w.Line(1, $"private void AddSpec({added} spec)");
             w.Line(1, "{");
-            w.Line(2, "specs_.Add(spec);");
-            w.Line(2, "specByKey_[((IDataRow)spec).Key] = spec;");
+            w.Line(2, "_specs.Add(spec);");
+            w.Line(2, "_specByKey[((IDataRow)spec).Key] = spec;");
             w.Line(1, "}");
         }
         else
@@ -889,8 +889,8 @@ public static class EmitterData
             w.Line(1, "/// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>");
             w.Line(1, $"private void Replace(int index, {row} row)");
             w.Line(1, "{");
-            w.Line(2, "rows_[index] = row;");
-            w.Line(2, $"byKey_[(uint)row.{key.CsField}] = row;");
+            w.Line(2, "_rows[index] = row;");
+            w.Line(2, $"_byKey[(uint)row.{key.CsField}] = row;");
             w.Line(1, "}");
         }
 
@@ -1048,9 +1048,9 @@ public static class EmitterData
             """);
         w.Line("public sealed partial class GameData");
         w.Line("{");
-        w.Line(1, "private static GameData? instance_;");
+        w.Line(1, "private static GameData? s_instance;");
         w.Line();
-        w.Line(1, "private readonly Dictionary<Type, object> tables_ = [];");
+        w.Line(1, "private readonly Dictionary<Type, object> _tables = [];");
         w.Line();
         w.Line(1, $"private GameData({string.Join(", ", tables.Select(t => $"{t.Def.Table} {t.Camel}"))})");
         w.Line(1, "{");
@@ -1062,9 +1062,9 @@ public static class EmitterData
         w.Line(1, "}");
         w.Line();
         w.Line(1, "/// <summary>Load 전에 부르면 던진다(null 을 돌려주지 않는다).</summary>");
-        w.Line(1, "public static GameData Instance => instance_ ?? throw new InvalidOperationException(\"GameData.Load 전에 Instance 를 불렀다\");");
+        w.Line(1, "public static GameData Instance => s_instance ?? throw new InvalidOperationException(\"GameData.Load 전에 Instance 를 불렀다\");");
         w.Line();
-        w.Line(1, "public static bool IsLoaded => instance_ is not null;");
+        w.Line(1, "public static bool IsLoaded => s_instance is not null;");
         foreach (var table in tables)
         {
             w.Line();
@@ -1074,7 +1074,7 @@ public static class EmitterData
 
         w.Line();
         w.Line(1, $"/// <summary>dataDir 의 {string.Join("·", tables.Select(t => t.Def.Csv))} 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>");
-        w.Line(1, "public static void Load(string dataDir) => instance_ = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));");
+        w.Line(1, "public static void Load(string dataDir) => s_instance = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));");
         w.Line();
         w.Line(1, "/// <summary>전역에 두지 않고 읽기만 한다(테스트). open = csv 파일 이름 → 표.</summary>");
         w.Line(1, "public static GameData Read(Func<string, CsvTable> open)");
@@ -1086,10 +1086,10 @@ public static class EmitterData
         foreach (var table in tables)
         {
             var lang = Cs(table);
-            w.Line(2, $"data.tables_[typeof({CsPublic(table)})] = data.{table.Def.Table}.Rows;");
+            w.Line(2, $"data._tables[typeof({CsPublic(table)})] = data.{table.Def.Table}.Rows;");
             if (lang.SpecType is not null)
             {
-                w.Line(2, $"data.tables_[typeof({lang.Row})] = data.{table.Def.Table}.RowsByKey;");
+                w.Line(2, $"data._tables[typeof({lang.Row})] = data.{table.Def.Table}.RowsByKey;");
             }
         }
 
@@ -1171,7 +1171,7 @@ public static class EmitterData
         w.Line();
         w.Line(1, "private IReadOnlyDictionary<uint, TRow> Table<TRow>()");
         w.Line(2, "where TRow : struct, IDataRow =>");
-        w.Line(2, "tables_.TryGetValue(typeof(TRow), out var table)");
+        w.Line(2, "_tables.TryGetValue(typeof(TRow), out var table)");
         w.Line(3, "? (IReadOnlyDictionary<uint, TRow>)table");
         w.Line(3, ": throw new InvalidOperationException($\"GameData 에 없는 표다: {typeof(TRow).Name}\");");
         w.Line("}");

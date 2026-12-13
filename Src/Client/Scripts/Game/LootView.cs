@@ -5,17 +5,17 @@ namespace GameClient.Game;
 
 public partial class LootView : Node3D
 {
-    private readonly Node3D spin_;
-    private float time_;
+    private readonly Node3D _spin;
+    private float _time;
 
     /// <summary>type = 아이템 번호(items.csv id), 0 = 골드.</summary>
     public LootView(ushort type)
     {
-        spin_ = new Node3D();
-        AddChild(spin_);
+        _spin = new Node3D();
+        AddChild(_spin);
 
         var gold = type == Gold;
-        spin_.AddChild(new MeshInstance3D
+        _spin.AddChild(new MeshInstance3D
         {
             Mesh = gold
                 ? new CylinderMesh { TopRadius = 0.28f, BottomRadius = 0.28f, Height = 0.08f }
@@ -81,8 +81,8 @@ public partial class LootView : Node3D
 
     public override void _Process(double delta)
     {
-        time_ += (float)delta;
-        spin_.Position = new Vector3(0, 0.45f + (Mathf.Sin(time_ * 3f) * 0.08f), 0);
-        spin_.Rotation = new Vector3(0, time_ * 2f, 0);
+        _time += (float)delta;
+        _spin.Position = new Vector3(0, 0.45f + (Mathf.Sin(_time * 3f) * 0.08f), 0);
+        _spin.Rotation = new Vector3(0, _time * 2f, 0);
     }
 }

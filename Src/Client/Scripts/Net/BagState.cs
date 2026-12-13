@@ -9,17 +9,17 @@ namespace GameClient.Net;
 /// </summary>
 public sealed class BagState
 {
-    private readonly Dictionary<long, (ushort Type, int Count)> stacks_ = [];
+    private readonly Dictionary<long, (ushort Type, int Count)> _stacks = [];
 
-    public int StackCount => stacks_.Count;
+    public int StackCount => _stacks.Count;
 
     /// <summary>입장 스냅샷은 존을 옮길 때마다 다시 와서 통째로 덮는다.</summary>
     public void Reset(IEnumerable<Packets.ItemStack> items)
     {
-        stacks_.Clear();
+        _stacks.Clear();
         foreach (var stack in items)
         {
-            stacks_[stack.ItemId] = (stack.TemplateId, stack.Count);
+            _stacks[stack.ItemId] = (stack.TemplateId, stack.Count);
         }
     }
 
@@ -31,10 +31,10 @@ public sealed class BagState
         {
             case TaskKinds.ItemAdd when TaskKinds.TryReadItemAdd(task, out stack, out _):
             case TaskKinds.ItemCount when TaskKinds.TryReadItemCount(task, out stack, out _):
-                stacks_[stack.ItemId] = (stack.TemplateId, stack.Count);
+                _stacks[stack.ItemId] = (stack.TemplateId, stack.Count);
                 return true;
             case TaskKinds.ItemDel when TaskKinds.TryReadItemDel(task, out _, out stack):
-                stacks_.Remove(stack.ItemId);
+                _stacks.Remove(stack.ItemId);
                 removed = true;
                 return true;
             default:
@@ -43,21 +43,21 @@ public sealed class BagState
         }
     }
 
-    public int CountOf(ushort type) => stacks_.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
+    public int CountOf(ushort type) => _stacks.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
 
-    public int StacksOf(ushort type) => stacks_.Values.Count(stack => stack.Type == type);
+    public int StacksOf(ushort type) => _stacks.Values.Count(stack => stack.Type == type);
 
     public Packets.ItemStack? Find(long itemId) =>
-        stacks_.TryGetValue(itemId, out var value) ? new Packets.ItemStack(itemId, value.Type, value.Count) : null;
+        _stacks.TryGetValue(itemId, out var value) ? new Packets.ItemStack(itemId, value.Type, value.Count) : null;
 
     /// <summary>그 종류의 첫 묶음(만든 순서 = itemId 순). 물약 단축키가 먹을 묶음을 고른다.</summary>
     public Packets.ItemStack? FirstOf(ushort type) => Ordered().Where(stack => stack.TemplateId == type).Select(stack => (Packets.ItemStack?)stack).FirstOrDefault();
 
     /// <summary>가방 칸 순서(만든 순서 = itemId 순, 서버 입장 패킷과 같다).</summary>
     public IEnumerable<Packets.ItemStack> Ordered() =>
-        stacks_.OrderBy(pair => pair.Key).Select(pair => new Packets.ItemStack(pair.Key, pair.Value.Type, pair.Value.Count));
+        _stacks.OrderBy(pair => pair.Key).Select(pair => new Packets.ItemStack(pair.Key, pair.Value.Type, pair.Value.Count));
 
     /// <summary>요약 줄의 bag=종류:개수/묶음수.</summary>
     public string Describe() =>
-        string.Join(",", stacks_.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"));
+        string.Join(",", _stacks.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"));
 }

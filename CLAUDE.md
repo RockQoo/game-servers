@@ -346,6 +346,6 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - 변수 이름은 범위를 접두사로 적는다(2026-12-03, mmo-server-lab과 같은 규칙): 멤버 `_camel`, static(클래스·파일·함수 안) `s_camel`,
   `thread_local` `t_camel`, 전역 `g_camel`(되도록 쓰지 않음), 지역·매개변수 camel, 상수 `kPascal`. `_` 다음은 항상 소문자
   (`_`+대문자와 `__`는 표준 예약). 데이터 구조체의 public 필드는 접두사 없이 camel.
-  **C# 도 같다**(멤버 `_camel`, static `s_camel` -- MS 공식 관례와 같고, C++ 이 이것을 따랐다). 2026-12-13 기준 클라이언트·StressBot 의 옛 코드는 뒤 `camel_`(약 390곳)라 규칙과 어긋난다 -- 새 코드는 옛 코드 모양이 아니라 이 규칙을 따른다(`Src/Client/Scripts/Sandbox/`는 규칙대로).
+  **C# 도 같다**(멤버 `_camel`, static `s_camel` -- MS 공식 관례와 같고, C++ 이 이것을 따랐다). 2026-12-13 클라이언트·StressBot·ClientTests·CodeGen(생성하는 C# 포함)의 옛 뒤 `camel_` 이름(선언 약 290개, 2,200곳)을 모두 `_camel`(static 은 `s_camel`)로 바꿨다.
 - 의존 방향: Core는 바깥을 include하지 않고 게임 개념(서버 종류, 존, 플레이어)을 모른다. Common은 서버 둘 이상이
   함께 쓰는 계약(패킷, id, 콘텐츠 상한, 노드 번호 대역). 서버끼리는 include하지 않는다.

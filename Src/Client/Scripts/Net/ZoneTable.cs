@@ -8,7 +8,7 @@ namespace GameClient.Net;
 /// </summary>
 public sealed partial class ZoneTable
 {
-    private uint[,] grid_ = new uint[0, 0];
+    private uint[,] _grid = new uint[0, 0];
 
     /// <summary>모든 존이 같다.</summary>
     public float ZoneSize { get; private set; }
@@ -20,32 +20,32 @@ public sealed partial class ZoneTable
     /// <summary>존 id 오름차순.</summary>
     public IReadOnlyList<uint> Ids { get; private set; } = [];
 
-    public uint IdAt(int column, int row) => grid_[column, row];
+    public uint IdAt(int column, int row) => _grid[column, row];
 
     /// <summary>행 0이 위쪽이라 y가 큰 쪽이 행 0 이다. 월드 밖 좌표는 가장 가까운 칸.</summary>
     public uint ZoneIdOf(float x, float y)
     {
         var column = Math.Clamp((int)(x / ZoneSize), 0, Columns - 1);
         var row = Math.Clamp(GridRows - 1 - (int)(y / ZoneSize), 0, GridRows - 1);
-        return grid_[column, row];
+        return _grid[column, row];
     }
 
     private partial void OnLoaded(CsvTable table)
     {
-        for (var index = 0; index < rows_.Count; index++)
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var zone = rows_[index];
+            var zone = _rows[index];
             for (var other = 0; other < index; other++)
             {
-                if (rows_[other].Column == zone.Column && rows_[other].Row == zone.Row)
+                if (_rows[other].Column == zone.Column && _rows[other].Row == zone.Row)
                 {
-                    throw new InvalidDataException($"{Where(index, "column")} 칸 ({zone.Column},{zone.Row}) 에 존 {rows_[other].Id} 이 이미 있다");
+                    throw new InvalidDataException($"{Where(index, "column")} 칸 ({zone.Column},{zone.Row}) 에 존 {_rows[other].Id} 이 이미 있다");
                 }
             }
 
-            if (index > 0 && zone.Size != rows_[0].Size)
+            if (index > 0 && zone.Size != _rows[0].Size)
             {
-                throw new InvalidDataException($"{Where(index, "size")} 한 변 {zone.Size} 이 다른 존의 {rows_[0].Size} 와 다르다");
+                throw new InvalidDataException($"{Where(index, "size")} 한 변 {zone.Size} 이 다른 존의 {_rows[0].Size} 와 다르다");
             }
 
             if (!IsHexColor(zone.Ground))
@@ -59,28 +59,28 @@ public sealed partial class ZoneTable
             }
         }
 
-        if (rows_.Count == 0)
+        if (_rows.Count == 0)
         {
             throw new InvalidDataException($"{Name} 에 존이 하나도 없다");
         }
 
-        var columns = rows_.Max(zone => zone.Column) + 1;
-        var gridRows = rows_.Max(zone => zone.Row) + 1;
-        if (rows_.Count != columns * gridRows)
+        var columns = _rows.Max(zone => zone.Column) + 1;
+        var gridRows = _rows.Max(zone => zone.Row) + 1;
+        if (_rows.Count != columns * gridRows)
         {
-            throw new InvalidDataException($"{Name} 격자 {columns}x{gridRows} 에 빈 칸이 있다(존 {rows_.Count}개)");
+            throw new InvalidDataException($"{Name} 격자 {columns}x{gridRows} 에 빈 칸이 있다(존 {_rows.Count}개)");
         }
 
-        grid_ = new uint[columns, gridRows];
-        foreach (var zone in rows_)
+        _grid = new uint[columns, gridRows];
+        foreach (var zone in _rows)
         {
-            grid_[zone.Column, zone.Row] = zone.Id;
+            _grid[zone.Column, zone.Row] = zone.Id;
         }
 
-        ZoneSize = rows_[0].Size;
+        ZoneSize = _rows[0].Size;
         Columns = columns;
         GridRows = gridRows;
-        Ids = [.. byKey_.Keys.Order()];
+        Ids = [.. _byKey.Keys.Order()];
     }
 
     // 봇·테스트는 Godot 이 없어 Color.FromHtml 을 못 쓴다: 모양만 본다.

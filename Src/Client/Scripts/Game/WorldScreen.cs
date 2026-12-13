@@ -26,103 +26,103 @@ public partial class WorldScreen : Node, IPacketScreen
     private const double ViewRefreshGrace = 0.5;     // 존이 바뀐 뒤 새 존의 출현 통지를 기다리는 시간(안 온 것은 지운다)
     private const float CharacterHeight = 1.7f;
 
-    private readonly Main main_;
-    private readonly LoginInfo login_;
-    private readonly ClassSpec myClass_;
-    private readonly Dictionary<long, Remote> others_ = [];
-    private readonly Dictionary<long, (LootView View, float X, float Y, ushort Type)> loots_ = [];
-    private readonly Dictionary<long, double> pickupSentAt_ = [];
-    private readonly Dictionary<long, Packets.MailInfo> mails_ = [];
-    private int mailsCutAtEnter_;
-    private bool snapshotSeen_;
+    private readonly Main _main;
+    private readonly LoginInfo _login;
+    private readonly ClassSpec _myClass;
+    private readonly Dictionary<long, Remote> _others = [];
+    private readonly Dictionary<long, (LootView View, float X, float Y, ushort Type)> _loots = [];
+    private readonly Dictionary<long, double> _pickupSentAt = [];
+    private readonly Dictionary<long, Packets.MailInfo> _mails = [];
+    private int _mailsCutAtEnter;
+    private bool _snapshotSeen;
 
     /// <summary>화면에 둔 다른 플레이어·몬스터·룻 수. --fps-log 줄에 같이 찍는다.</summary>
     public string VisibleUnitCounts =>
-        $"players={others_.Values.Count(unit => unit.Kind == UnitKind.Player)} monsters={others_.Values.Count(unit => unit.Kind == UnitKind.Monster)} loots={loots_.Count}";
-    private readonly SortedDictionary<int, int> pickupRejected_ = [];
-    private readonly HashSet<long> othersSeen_ = [];
-    private readonly HashSet<long> monstersSeen_ = [];
-    private readonly HashSet<long> ghostsSeen_ = [];
-    private readonly HashSet<long> unconfirmed_ = [];
-    private double unconfirmedUntil_;
-    private readonly double[] skillReadyAt_ = new double[ClassTable.MaxSkills];
-    private readonly CastLock cast_ = new();   // 시전이 끝나기 전엔 다른 기술을 보내지 않는다(서버가 Casting 으로 거절)
-    private readonly SelfSkillCooldown selfSkill_ = new();
-    private double steppedAt_ = -10;
+        $"players={_others.Values.Count(unit => unit.Kind == UnitKind.Player)} monsters={_others.Values.Count(unit => unit.Kind == UnitKind.Monster)} loots={_loots.Count}";
+    private readonly SortedDictionary<int, int> _pickupRejected = [];
+    private readonly HashSet<long> _othersSeen = [];
+    private readonly HashSet<long> _monstersSeen = [];
+    private readonly HashSet<long> _ghostsSeen = [];
+    private readonly HashSet<long> _unconfirmed = [];
+    private double _unconfirmedUntil;
+    private readonly double[] _skillReadyAt = new double[ClassTable.MaxSkills];
+    private readonly CastLock _cast = new();   // 시전이 끝나기 전엔 다른 기술을 보내지 않는다(서버가 Casting 으로 거절)
+    private readonly SelfSkillCooldown _selfSkill = new();
+    private double _steppedAt = -10;
 
     // 화면 동기 측정: 다른 유닛의 공격 결과보다 그 시전·투사체 통지를 얼마나 먼저 받았나.
     // 예고 하나는 공격 한 번에만 짝짓는다(범위 기술은 한 시전에 결과가 여럿 온다).
-    private readonly SkillWarnings warnings_ = new();
-    private int skillNotifies_;
-    private int othersAttacks_;
-    private int warnedAttacks_;
-    private double leadSumMs_;
-    private int myCastsCanceled_;
-    private readonly List<uint> zonesVisited_ = [];
-    private readonly Stopwatch clock_ = Stopwatch.StartNew();
+    private readonly SkillWarnings _warnings = new();
+    private int _skillNotifies;
+    private int _othersAttacks;
+    private int _warnedAttacks;
+    private double _leadSumMs;
+    private int _myCastsCanceled;
+    private readonly List<uint> _zonesVisited = [];
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
 
-    private Camera3D camera_ = null!;
-    private Node3D actors_ = null!;
-    private AoiOverlay aoi_ = null!;
-    private CombatOverlay combat_ = null!;
-    private SkillEffects skillEffects_ = null!;
+    private Camera3D _camera = null!;
+    private Node3D _actors = null!;
+    private AoiOverlay _aoi = null!;
+    private CombatOverlay _combat = null!;
+    private SkillEffects _skillEffects = null!;
     private HitFeel _hitFeel = null!;
     private readonly AttackPrediction _prediction = new();
-    private bool pvp_;   // P
-    private CharacterView? mine_;
-    private Hud hud_ = null!;
+    private bool _pvp;   // P
+    private CharacterView? _mine;
+    private Hud _hud = null!;
 
-    private bool entered_;
-    private long myId_;
-    private int myHp_;
-    private int myMaxHp_;   // 서버와 같은 셈(직업 HP x 레벨 hp_pct). 레벨 업 통지가 오면 서버 값으로 덮는다
-    private Packets.LevelInfo myLevel_;
-    private int levelUps_;
-    private long expGained_;   // 최대 레벨에서 버려진 양은 빠진다
-    private double autoAttackAt_;
-    private int attacksSent_;
-    private int hits_;
-    private int hitsAcross_;
-    private int kills_;
-    private int deaths_;
-    private readonly SortedDictionary<byte, int> rejected_ = [];
-    private uint zoneId_;
-    private float x_, y_;
-    private float serverX_ = float.NaN, serverY_ = float.NaN;
-    private readonly MoveCorrection moveCorrection_ = new();
-    private bool moveDirty_;
-    private double moveSentAt_ = -10;
-    private double pingSentAt_ = -10;
-    private double rttMs_ = -1;
+    private bool _entered;
+    private long _myId;
+    private int _myHp;
+    private int _myMaxHp;   // 서버와 같은 셈(직업 HP x 레벨 hp_pct). 레벨 업 통지가 오면 서버 값으로 덮는다
+    private Packets.LevelInfo _myLevel;
+    private int _levelUps;
+    private long _expGained;   // 최대 레벨에서 버려진 양은 빠진다
+    private double _autoAttackAt;
+    private int _attacksSent;
+    private int _hits;
+    private int _hitsAcross;
+    private int _kills;
+    private int _deaths;
+    private readonly SortedDictionary<byte, int> _rejected = [];
+    private uint _zoneId;
+    private float _x, _y;
+    private float _serverX = float.NaN, _serverY = float.NaN;
+    private readonly MoveCorrection _moveCorrection = new();
+    private bool _moveDirty;
+    private double _moveSentAt = -10;
+    private double _pingSentAt = -10;
+    private double _rttMs = -1;
     // 카메라 배율(휠)을 평소(가까이)와 F3 시야 보기(5x5 가 다 들어오게)로 따로 기억한다.
     private const float MinZoom = 0.4f;
     private const float MaxZoom = 4f;
-    private float playZoom_ = 0.9f;
-    private float aoiZoom_ = 2.2f;
+    private float _playZoom = 0.9f;
+    private float _aoiZoom = 2.2f;
     private const float CameraTurnPerPixel = 0.008f;
-    private float cameraYaw_;   // 우클릭 끌기로 도는 세로축 각(라디안), 0 = 북쪽을 보는 처음 방향
-    private bool tour_;
-    private bool gotoReached_;
-    private int tourIndex_;
+    private float _cameraYaw;   // 우클릭 끌기로 도는 세로축 각(라디안), 0 = 북쪽을 보는 처음 방향
+    private bool _tour;
+    private bool _gotoReached;
+    private int _tourIndex;
 
     // 존 가운데에서 한 칸(25) 비킨 점이라 몬스터 줄 위를 지나며 싸운다.
     // zones.csv 배치에서 만든다(존 수·번호를 가정하지 않는다). 작은 존에서는 비키는 거리를 한 변의 1/4 로 줄인다:
     // 목표가 존 밖이면 닿지 못해 순회가 멈춘다.
-    private readonly (float X, float Y)[] tourPoints_ = [.. TourZones().Select(zone =>
+    private readonly (float X, float Y)[] _tourPoints = [.. TourZones().Select(zone =>
     {
         var offset = Mathf.Min(AoiOverlay.CellSize, ZoneLayout.ZoneSize / 4);
         return (ZoneLayout.CenterOf(zone).X - offset, ZoneLayout.CenterOf(zone).Y - offset);
     })];
-    private bool greeted_;
-    private int handoffs_;
-    private int chatsReceived_;
-    private int lootsSeen_;
-    private int pickupsSent_;
-    private int pickedGold_;
-    private int pickedItems_;
-    private int grantedGold_;    // 처치 즉시 지급(requestPacketId 0 인 작업 결과)
-    private int grantedItems_;
-    private int reflectKills_;
+    private bool _greeted;
+    private int _handoffs;
+    private int _chatsReceived;
+    private int _lootsSeen;
+    private int _pickupsSent;
+    private int _pickedGold;
+    private int _pickedItems;
+    private int _grantedGold;    // 처치 즉시 지급(requestPacketId 0 인 작업 결과)
+    private int _grantedItems;
+    private int _reflectKills;
     private int _knockbacks;
     private int _knockedMe;
     private int _dodges;
@@ -139,69 +139,69 @@ public partial class WorldScreen : Node, IPacketScreen
     private const double DodgeCooldownSeconds = (Packets.DodgeCooldownMs / 1000.0) + 0.05;
     private const double DodgeLockSeconds = 0.4;      // 구르는 동안 걷기 입력을 막는다(연출 길이)
     private const double DoubleTapSeconds = 0.25;
-    private double reflectUntil_;   // Now 기준
-    private int reflectShownSeconds_ = -1;
-    private long gold_ = -1;   // 서버가 처음 알려 주기 전엔 모른다
+    private double _reflectUntil;   // Now 기준
+    private int _reflectShownSeconds = -1;
+    private long _gold = -1;   // 서버가 처음 알려 주기 전엔 모른다
 
     public WorldScreen(Main main, LoginInfo login)
     {
-        main_ = main;
-        login_ = login;
-        myClass_ = ClassOf((byte)login.Class) ?? GameData.Instance.Get<ClassSpec>((uint)CharacterClass.Knight)!.Value;
-        myLevel_ = login.Level;
-        myMaxHp_ = MaxHpFor(myLevel_);
-        myHp_ = myMaxHp_;
-        myMaxMp_ = MaxMpFor(myLevel_);
-        myMp_ = myMaxMp_;
-        tour_ = main.Options.Tour;
-        pvp_ = main.Options.Pvp;
+        _main = main;
+        _login = login;
+        _myClass = ClassOf((byte)login.Class) ?? GameData.Instance.Get<ClassSpec>((uint)CharacterClass.Knight)!.Value;
+        _myLevel = login.Level;
+        _myMaxHp = MaxHpFor(_myLevel);
+        _myHp = _myMaxHp;
+        _myMaxMp = MaxMpFor(_myLevel);
+        _myMp = _myMaxMp;
+        _tour = main.Options.Tour;
+        _pvp = main.Options.Pvp;
     }
 
-    private double Now => clock_.Elapsed.TotalSeconds;
+    private double Now => _clock.Elapsed.TotalSeconds;
 
-    public (float X, float Y) MyPosition => (x_, y_);
-    public bool Entered => entered_;
-    public uint ZoneId => zoneId_;
+    public (float X, float Y) MyPosition => (_x, _y);
+    public bool Entered => _entered;
+    public uint ZoneId => _zoneId;
     public IEnumerable<(float X, float Y, bool Fresh)> OtherPositions =>
-        others_.Values.Where(o => o.Kind == UnitKind.Player).Select(o => (o.X, o.Y, true));
+        _others.Values.Where(o => o.Kind == UnitKind.Player).Select(o => (o.X, o.Y, true));
 
     public override void _Ready()
     {
         var world = new Node3D();
         AddChild(world);
         Scenery.AddSkyAndSun(world);
-        BuildGround(world, main_.Models);
-        aoi_ = new AoiOverlay(WorldScale) { Visible = main_.Options.Aoi };
-        world.AddChild(aoi_);
-        combat_ = new CombatOverlay(WorldScale, myClass_);
-        world.AddChild(combat_);
-        skillEffects_ = new SkillEffects(WorldScale);
-        world.AddChild(skillEffects_);
+        BuildGround(world, _main.Models);
+        _aoi = new AoiOverlay(WorldScale) { Visible = _main.Options.Aoi };
+        world.AddChild(_aoi);
+        _combat = new CombatOverlay(WorldScale, _myClass);
+        world.AddChild(_combat);
+        _skillEffects = new SkillEffects(WorldScale);
+        world.AddChild(_skillEffects);
         _hitFeel = new HitFeel(world);
         AddChild(_hitFeel);
-        actors_ = new Node3D();
-        world.AddChild(actors_);
+        _actors = new Node3D();
+        world.AddChild(_actors);
         BuildNpcs();
-        pathMarkers_ = new Node3D();
-        world.AddChild(pathMarkers_);
-        botPanelOn_ = main_.Options.BotPanel;
-        camera_ = new Camera3D { Fov = 55 };
-        world.AddChild(camera_);
+        _pathMarkers = new Node3D();
+        world.AddChild(_pathMarkers);
+        _botPanelOn = _main.Options.BotPanel;
+        _camera = new Camera3D { Fov = 55 };
+        world.AddChild(_camera);
 
-        hud_ = new Hud(this, main_, login_);
-        AddChild(hud_);
-        hud_.AddSystemLine($"{login_.Name}({myClass_.Name})(으)로 로그인했습니다. 기술 {SkillKeys()}. 존 배정을 기다립니다...");
-        main_.Summary = () => entered_ ? BuildSummary() : null;
+        _hud = new Hud(this, _main, _login);
+        AddChild(_hud);
+        _hud.AddSystemLine($"{_login.Name}({_myClass.Name})(으)로 로그인했습니다. 기술 {SkillKeys()}. 존 배정을 기다립니다...");
+        _main.Summary = () => _entered ? BuildSummary() : null;
         UpdateCamera(1f);
     }
 
-    public override void _ExitTree() => main_.Summary = null;
+    public override void _ExitTree() => _main.Summary = null;
 
     // ---- 패킷 ----
 
     public void OnPacket(InboundPacket packet)
     {
-        hud_.CountReceived();
+        _hud.CountReceived();
         switch (packet.Id)
         {
             case PacketId.Z2CEnterZoneNotify:
@@ -232,7 +232,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 break;
 
             case PacketId.Z2CMoveCorrect:
-                if (moveCorrection_.OnCorrect(packet.Body, SendCorrectedMove) is { } corrected)
+                if (_moveCorrection.OnCorrect(packet.Body, SendCorrectedMove) is { } corrected)
                 {
                     OnMoveCorrect(corrected.X, corrected.Y);
                 }
@@ -285,31 +285,31 @@ public partial class WorldScreen : Node, IPacketScreen
             case PacketId.Z2CAttackRejected:
                 if (Packets.TryReadAttackRejected(packet.Body, out var refused, out var refusedSkill, out var reason))
                 {
-                    rejected_[reason] = rejected_.GetValueOrDefault(reason) + 1;
+                    _rejected[reason] = _rejected.GetValueOrDefault(reason) + 1;
                     // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다.
-                    cast_.OnRejected(refusedSkill);
+                    _cast.OnRejected(refusedSkill);
                     if (_prediction.OnRejected(refusedSkill))
                     {
-                        mine_?.CancelAttack();
+                        _mine?.CancelAttack();
                     }
 
-                    if (selfSkill_.OnRejected(refusedSkill, reason, Now) is { } restore)
+                    if (_selfSkill.OnRejected(refusedSkill, reason, Now) is { } restore)
                     {
-                        skillReadyAt_[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌린다(Cooldown 이면 잠시 뒤 다시)
+                        _skillReadyAt[restore.Slot] = restore.ReadyAt;   // 서버가 쓰지 않은 쿨다운을 되돌린다(Cooldown 이면 잠시 뒤 다시)
                     }
-                    else if (AttackCooldown.OnRejected(myClass_.Skills, skillReadyAt_, refusedSkill, reason, Now) is { } retry)
+                    else if (AttackCooldown.OnRejected(_myClass.Skills, _skillReadyAt, refusedSkill, reason, Now) is { } retry)
                     {
-                        skillReadyAt_[retry.Slot] = retry.ReadyAt;   // Cooldown 거절은 지연 차이라 잠시 뒤 다시
+                        _skillReadyAt[retry.Slot] = retry.ReadyAt;   // Cooldown 거절은 지연 차이라 잠시 뒤 다시
                     }
 
                     if (ViewOf(refused) is { } refusedView)
                     {
-                        combat_.ShowRejected(mine_!.Position, refusedView.Position);
+                        _combat.ShowRejected(_mine!.Position, refusedView.Position);
                     }
 
-                    if (!tour_)
+                    if (!_tour)
                     {
-                        hud_.AddSystemLine($"서버가 공격을 거절했습니다: {RejectName(reason)}");
+                        _hud.AddSystemLine($"서버가 공격을 거절했습니다: {RejectName(reason)}");
                     }
                 }
 
@@ -334,9 +334,9 @@ public partial class WorldScreen : Node, IPacketScreen
             case PacketId.Z2CChatNotify:
                 if (Packets.TryReadChat(packet.Body, out var sender, out var text))
                 {
-                    chatsReceived_++;
-                    var who = sender == myId_ ? login_.Name : $"#{sender}";
-                    hud_.AddChatLine(who, text, sender == myId_);
+                    _chatsReceived++;
+                    var who = sender == _myId ? _login.Name : $"#{sender}";
+                    _hud.AddChatLine(who, text, sender == _myId);
                 }
 
                 break;
@@ -408,135 +408,135 @@ public partial class WorldScreen : Node, IPacketScreen
             case PacketId.Z2CEcho:
                 if (Packets.TryReadEcho(packet.Body, out var sentTicks))
                 {
-                    rttMs_ = (Stopwatch.GetTimestamp() - sentTicks) * 1000.0 / Stopwatch.Frequency;
+                    _rttMs = (Stopwatch.GetTimestamp() - sentTicks) * 1000.0 / Stopwatch.Frequency;
                 }
 
                 break;
         }
     }
 
-    public void OnLinkClosed(string reason) => hud_.ShowDisconnected(reason);
+    public void OnLinkClosed(string reason) => _hud.ShowDisconnected(reason);
 
     private void OnEnterZone(long playerId, uint zoneId)
     {
         if (!ZoneLayout.IsValid(zoneId))
         {
-            hud_.AddSystemLine($"모르는 존 번호를 받았습니다: {zoneId}");
+            _hud.AddSystemLine($"모르는 존 번호를 받았습니다: {zoneId}");
             return;
         }
 
-        var previous = zoneId_;
-        myId_ = playerId;
-        zoneId_ = zoneId;
-        mpOrder_.Reset(zoneId);
-        reflectUntil_ = 0;   // 새 존은 플레이어를 새로 만들어 반사 처치가 꺼져 있다
-        zonesVisited_.Add(zoneId);
+        var previous = _zoneId;
+        _myId = playerId;
+        _zoneId = zoneId;
+        _mpOrder.Reset(zoneId);
+        _reflectUntil = 0;   // 새 존은 플레이어를 새로 만들어 반사 처치가 꺼져 있다
+        _zonesVisited.Add(zoneId);
 
-        if (!entered_)
+        if (!_entered)
         {
             // 전제: 서버는 입장 존 한가운데에 세운다(World ZoneLinkRegistry::FindEntryPoint).
-            entered_ = true;
-            (x_, y_) = ZoneLayout.CenterOf(zoneId);
-            mine_ = new CharacterView(main_.Models.Create(myClass_.Model, CharacterHeight),
+            _entered = true;
+            (_x, _y) = ZoneLayout.CenterOf(zoneId);
+            _mine = new CharacterView(_main.Models.Create(_myClass.Model, CharacterHeight),
                 CharacterHeight, MyLabel(), UiKit.Accent, mine: true);
-            actors_.AddChild(mine_);
-            mine_.Place(ToWorld(x_, y_));
-            mine_.SetHp(myHp_, myMaxHp_);
-            hud_.AddSystemLine($"존 {zoneId}에 입장했습니다 ({ZoneLayout.ProcessOf(zoneId)}).");
-            hud_.Toast($"존 {zoneId}", ZoneLayout.ProcessOf(zoneId));
+            _actors.AddChild(_mine);
+            _mine.Place(ToWorld(_x, _y));
+            _mine.SetHp(_myHp, _myMaxHp);
+            _hud.AddSystemLine($"존 {zoneId}에 입장했습니다 ({ZoneLayout.ProcessOf(zoneId)}).");
+            _hud.Toast($"존 {zoneId}", ZoneLayout.ProcessOf(zoneId));
             Main.Log($"입장 zone={zoneId} player={playerId}");
         }
         else if (previous != zoneId)
         {
-            handoffs_++;
+            _handoffs++;
             var crossProcess = ZoneLayout.ProcessOf(previous) != ZoneLayout.ProcessOf(zoneId);
             var route = crossProcess ? "다른 ZoneServer 프로세스로 핸드오프" : "같은 ZoneServer 안에서 이동";
-            hud_.AddSystemLine($"존 {previous} → 존 {zoneId}: {route}");
-            hud_.Toast($"존 {zoneId}", route);
+            _hud.AddSystemLine($"존 {previous} → 존 {zoneId}: {route}");
+            _hud.Toast($"존 {zoneId}", route);
             Main.Log($"존 이동 {previous}->{zoneId} crossProcess={crossProcess}");
         }
 
         // 전제: 입장 통지 뒤에 새 존이 둘레 전원을 출현 통지로 다시 보낸다. 여기서 지우면 경계마다 깜빡이므로
         // 표시만 하고 ViewRefreshGrace 안에 다시 오지 않은 것만 지운다.
-        unconfirmed_.Clear();
-        unconfirmed_.UnionWith(others_.Keys);
-        unconfirmed_.UnionWith(loots_.Keys);
-        unconfirmedUntil_ = Now + ViewRefreshGrace;
-        pickupSentAt_.Clear();
-        foreach (var other in others_.Values)
+        _unconfirmed.Clear();
+        _unconfirmed.UnionWith(_others.Keys);
+        _unconfirmed.UnionWith(_loots.Keys);
+        _unconfirmedUntil = Now + ViewRefreshGrace;
+        _pickupSentAt.Clear();
+        foreach (var other in _others.Values)
         {
-            other.SetZone(ZoneLayout.ZoneIdOf(other.X, other.Y), zoneId_);
+            other.SetZone(ZoneLayout.ZoneIdOf(other.X, other.Y), _zoneId);
         }
 
         // 새 존은 내 좌표를 모른다: 바로 알려 그 존 사람들 화면에 내가 나타나게 한다.
-        moveDirty_ = true;
-        moveSentAt_ = -10;
+        _moveDirty = true;
+        _moveSentAt = -10;
     }
 
     private void OnMoveNotify(long mover, float x, float y)
     {
-        if (mover == myId_)
+        if (mover == _myId)
         {
-            (serverX_, serverY_) = (x, y);
+            (_serverX, _serverY) = (x, y);
             return;
         }
 
         // 모르는 유닛의 이동은 버린다: 누가 보이는지는 출현·사라짐 통지가 정한다.
-        if (others_.TryGetValue(mover, out var other))
+        if (_others.TryGetValue(mover, out var other))
         {
             other.X = x;
             other.Y = y;
             other.View.MoveTo(ToWorld(x, y));
-            other.SetZone(ZoneLayout.ZoneIdOf(x, y), zoneId_);
+            other.SetZone(ZoneLayout.ZoneIdOf(x, y), _zoneId);
         }
     }
 
     // 송신 간격을 기다리지 않는다: 기다리는 동안 걸은 거리만큼 보정 좌표에서 멀어져 서버가 보정 기다림을 끝내지 않는다.
     private void SendCorrectedMove(PacketId id, byte[] body)
     {
-        if (main_.Link is { Connected: true } link)
+        if (_main.Link is { Connected: true } link)
         {
             link.Send(id, body);
-            hud_.CountSent();
+            _hud.CountSent();
         }
     }
 
     // 서버가 내 이동을 거절했다: 서버가 받아들인 마지막 요청 좌표로 바로 옮긴다(보간 없음). 그 좌표는 SendCorrectedMove 가 이미 보냈다.
     private void OnMoveCorrect(float x, float y)
     {
-        (x_, y_) = (x, y);
-        (serverX_, serverY_) = (x, y);
-        mine_?.Place(ToWorld(x, y));
-        moveDirty_ = false;
-        moveSentAt_ = Now;
-        hud_.AddSystemLine($"서버가 이동을 되돌렸습니다 ({x:F1}, {y:F1}).");
+        (_x, _y) = (x, y);
+        (_serverX, _serverY) = (x, y);
+        _mine?.Place(ToWorld(x, y));
+        _moveDirty = false;
+        _moveSentAt = Now;
+        _hud.AddSystemLine($"서버가 이동을 되돌렸습니다 ({x:F1}, {y:F1}).");
     }
 
     private void OnUnitAppear(Packets.UnitInfo unit)
     {
-        if (unit.UnitId == myId_)
+        if (unit.UnitId == _myId)
         {
             return;
         }
 
-        unconfirmed_.Remove(unit.UnitId);
+        _unconfirmed.Remove(unit.UnitId);
 
         if (unit.Kind == UnitKind.Loot)
         {
-            if (!loots_.ContainsKey(unit.UnitId))
+            if (!_loots.ContainsKey(unit.UnitId))
             {
                 var type = (ushort)unit.Variant;
                 var view = new LootView(type);
-                actors_.AddChild(view);
+                _actors.AddChild(view);
                 view.Position = ToWorld(unit.Position.X, unit.Position.Y);
-                loots_[unit.UnitId] = (view, unit.Position.X, unit.Position.Y, type);
-                lootsSeen_++;
+                _loots[unit.UnitId] = (view, unit.Position.X, unit.Position.Y, type);
+                _lootsSeen++;
             }
 
             return;
         }
 
-        if (!others_.TryGetValue(unit.UnitId, out var other))
+        if (!_others.TryGetValue(unit.UnitId, out var other))
         {
             var monster = unit.Kind == UnitKind.Monster;
             var look = GameData.Instance.Get<MonsterLook>(unit.Variant) ?? MonsterLook.Unknown(unit.Variant);
@@ -545,16 +545,16 @@ public partial class WorldScreen : Node, IPacketScreen
             var playerClass = monster ? null : ClassOf(unit.Variant);
             var model = monster ? look.Model : playerClass?.Model ?? ModelLibrary.CharacterFor(unit.UnitId);
             Color? personal = monster ? null : ModelLibrary.ColorFor(unit.UnitId);
-            var view = new CharacterView(main_.Models.Create(model, height), height, string.Empty,
+            var view = new CharacterView(_main.Models.Create(model, height), height, string.Empty,
                 personal ?? UiKit.Danger, mine: false, ringColor: personal);
-            actors_.AddChild(view);
+            _actors.AddChild(view);
             view.Place(ToWorld(unit.Position.X, unit.Position.Y));
             other = new Remote(view, unit.Kind, monster ? look.Name : $"#{unit.UnitId % 10000}{ClassTag(playerClass)}");
-            others_[unit.UnitId] = other;
+            _others[unit.UnitId] = other;
 
-            if (monster ? monstersSeen_.Add(unit.UnitId) : othersSeen_.Add(unit.UnitId))
+            if (monster ? _monstersSeen.Add(unit.UnitId) : _othersSeen.Add(unit.UnitId))
             {
-                Main.Log($"{(monster ? "몬스터" : "다른 플레이어")} 발견 unit={unit.UnitId} zone={zoneId_}");
+                Main.Log($"{(monster ? "몬스터" : "다른 플레이어")} 발견 unit={unit.UnitId} zone={_zoneId}");
             }
         }
 
@@ -567,22 +567,22 @@ public partial class WorldScreen : Node, IPacketScreen
         other.SetHp(unit.Hp, unit.MaxHp);
 
         var unitZone = ZoneLayout.ZoneIdOf(unit.Position.X, unit.Position.Y);
-        other.SetZone(unitZone, zoneId_);
-        if (unitZone != zoneId_ && ghostsSeen_.Add(unit.UnitId))
+        other.SetZone(unitZone, _zoneId);
+        if (unitZone != _zoneId && _ghostsSeen.Add(unit.UnitId))
         {
-            Main.Log($"경계 너머 유닛 발견 unit={unit.UnitId} zone={unitZone} myZone={zoneId_}");
+            Main.Log($"경계 너머 유닛 발견 unit={unit.UnitId} zone={unitZone} myZone={_zoneId}");
         }
     }
 
     private void OnUnitDisappear(long unitId)
     {
-        unconfirmed_.Remove(unitId);
-        if (others_.Remove(unitId, out var other))
+        _unconfirmed.Remove(unitId);
+        if (_others.Remove(unitId, out var other))
         {
             other.View.QueueFree();
         }
 
-        if (loots_.Remove(unitId, out var loot))
+        if (_loots.Remove(unitId, out var loot))
         {
             // 누가 주웠는지는 통지에 없다: 줍는 거리 안의 가장 가까운 플레이어로 짐작하고, 없으면 시간이 지난 것으로 본다.
             if (TakerOf(loot.X, loot.Y) is { } taker)
@@ -594,7 +594,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 loot.View.Vanish();
             }
 
-            pickupSentAt_.Remove(unitId);
+            _pickupSentAt.Remove(unitId);
         }
     }
 
@@ -603,16 +603,16 @@ public partial class WorldScreen : Node, IPacketScreen
         var reach = Pickup.Range + 1f;
         var bestDistance = reach * reach;
         CharacterView? best = null;
-        if (mine_ is not null && myHp_ > 0)
+        if (_mine is not null && _myHp > 0)
         {
-            var distance = ((x - x_) * (x - x_)) + ((y - y_) * (y - y_));
+            var distance = ((x - _x) * (x - _x)) + ((y - _y) * (y - _y));
             if (distance <= bestDistance)
             {
-                (best, bestDistance) = (mine_, distance);
+                (best, bestDistance) = (_mine, distance);
             }
         }
 
-        foreach (var other in others_.Values)
+        foreach (var other in _others.Values)
         {
             if (other.Kind != UnitKind.Player)
             {
@@ -640,7 +640,7 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             if (pickup)
             {
-                pickupRejected_[errorCode] = pickupRejected_.GetValueOrDefault(errorCode) + 1;
+                _pickupRejected[errorCode] = _pickupRejected.GetValueOrDefault(errorCode) + 1;
             }
 
             return;
@@ -649,7 +649,7 @@ public partial class WorldScreen : Node, IPacketScreen
         foreach (var task in tasks)
         {
             // 묶음 삭제(ItemDel)는 팔거나 먹어서 생긴다: 얻은 것이 아니다.
-            if (bag_.TryApply(task, out var changed, out var removed))
+            if (_bag.TryApply(task, out var changed, out var removed))
             {
                 if (!removed)
                 {
@@ -664,18 +664,18 @@ public partial class WorldScreen : Node, IPacketScreen
                 case TaskKinds.CurrencyUpdate when TaskKinds.TryReadCurrencyUpdate(task, out var currency, out var before)
                                                    && currency.Type == CurrencyType.Gold:
                     var gained = currency.Amount - before.Amount;
-                    gold_ = currency.Amount;
-                    hud_.SetGold(gold_, gained);
+                    _gold = currency.Amount;
+                    _hud.SetGold(_gold, gained);
                     if (granted)
                     {
-                        grantedGold_++;
+                        _grantedGold++;
                     }
 
                     if (pickup || granted)
                     {
-                        pickedGold_ += pickup ? 1 : 0;
-                        hud_.AddSystemLine($"골드 +{gained} (합계 {gold_})");
-                        mine_?.ShowGain($"+{gained} G", LootView.ColorOf(LootView.Gold));
+                        _pickedGold += pickup ? 1 : 0;
+                        _hud.AddSystemLine($"골드 +{gained} (합계 {_gold})");
+                        _mine?.ShowGain($"+{gained} G", LootView.ColorOf(LootView.Gold));
                         FlyIntoBag(LootView.Gold);
                     }
 
@@ -686,13 +686,13 @@ public partial class WorldScreen : Node, IPacketScreen
                     break;
 
                 case TaskKinds.MailAdd when TaskKinds.TryReadMailAdd(task, out var mail, out _):
-                    mails_[mail.MailId] = mail;
-                    hud_.AddSystemLine($"우편이 왔습니다: {mail.Title} (우편 ID {mail.MailId})");
+                    _mails[mail.MailId] = mail;
+                    _hud.AddSystemLine($"우편이 왔습니다: {mail.Title} (우편 ID {mail.MailId})");
                     break;
 
                 case TaskKinds.MailDel when TaskKinds.TryReadMailDel(task, out _, out var mail):
-                    mails_.Remove(mail.MailId);
-                    hud_.AddSystemLine(requestPacketId == 0
+                    _mails.Remove(mail.MailId);
+                    _hud.AddSystemLine(requestPacketId == 0
                         ? $"우편이 만료되어 사라졌습니다: {mail.Title} (우편 ID {mail.MailId})"
                         : $"우편을 삭제했습니다: {mail.Title} (우편 ID {mail.MailId})");
                     break;
@@ -705,39 +705,39 @@ public partial class WorldScreen : Node, IPacketScreen
     /// <summary>존을 옮길 때마다 다시 오므로 통째로 덮는다.</summary>
     private void OnSnapshot(Packets.LevelInfo level, long gold, List<Packets.ItemStack> items, int totalMails, List<Packets.MailInfo> mails)
     {
-        myLevel_ = level;
-        myMaxHp_ = MaxHpFor(level);
-        myMaxMp_ = MaxMpFor(level);
-        hud_.SetLevel(myLevel_, leveledUp: false);
-        if (mine_ is not null)
+        _myLevel = level;
+        _myMaxHp = MaxHpFor(level);
+        _myMaxMp = MaxMpFor(level);
+        _hud.SetLevel(_myLevel, leveledUp: false);
+        if (_mine is not null)
         {
-            mine_.DisplayName = MyLabel();
-            mine_.SetHp(myHp_, myMaxHp_);
+            _mine.DisplayName = MyLabel();
+            _mine.SetHp(_myHp, _myMaxHp);
         }
 
-        gold_ = gold;
-        hud_.SetGold(gold_, 0);
-        bag_.Reset(items);
+        _gold = gold;
+        _hud.SetGold(_gold, 0);
+        _bag.Reset(items);
 
-        mails_.Clear();
+        _mails.Clear();
         foreach (var mail in mails)
         {
-            mails_[mail.MailId] = mail;
+            _mails[mail.MailId] = mail;
         }
 
-        mailsCutAtEnter_ = Math.Max(0, totalMails - mails.Count);
+        _mailsCutAtEnter = Math.Max(0, totalMails - mails.Count);
         RefreshInventory();
-        if (!snapshotSeen_)
+        if (!_snapshotSeen)
         {
-            snapshotSeen_ = true;
-            SendTestMails(main_.Options.SendMail);
-            if (main_.Options.Open == "bag")
+            _snapshotSeen = true;
+            SendTestMails(_main.Options.SendMail);
+            if (_main.Options.Open == "bag")
             {
-                hud_.ToggleBag();
+                _hud.ToggleBag();
             }
-            else if (main_.Options.Open == "mail")
+            else if (_main.Options.Open == "mail")
             {
-                hud_.ToggleMail();
+                _hud.ToggleMail();
             }
         }
         Main.Log($"입장 스냅샷 gold={gold} stacks={items.Count} mails={mails.Count}/{totalMails}");
@@ -745,30 +745,30 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private void RefreshInventory()
     {
-        var stacks = bag_.Ordered().ToList();
-        hud_.SetBag(stacks);
-        hud_.SetShopState(gold_, stacks);
-        hud_.SetMails([.. mails_.Values.OrderByDescending(mail => mail.MailId)], mailsCutAtEnter_);
+        var stacks = _bag.Ordered().ToList();
+        _hud.SetBag(stacks);
+        _hud.SetShopState(_gold, stacks);
+        _hud.SetMails([.. _mails.Values.OrderByDescending(mail => mail.MailId)], _mailsCutAtEnter);
     }
 
     private void FlyIntoBag(ushort type)
     {
-        if (mine_ is null)
+        if (_mine is null)
         {
             return;
         }
 
-        var head = mine_.GlobalPosition + new Vector3(0, CharacterHeight, 0);
-        if (!camera_.IsPositionBehind(head))
+        var head = _mine.GlobalPosition + new Vector3(0, CharacterHeight, 0);
+        if (!_camera.IsPositionBehind(head))
         {
-            hud_.FlyIntoBag(camera_.UnprojectPosition(head), type);
+            _hud.FlyIntoBag(_camera.UnprojectPosition(head), type);
         }
     }
 
     /// <summary>확인용(<c>--send-mail=N</c>): 결과는 MailAdd 태스크로 돌아와 우편함에 들어간다.</summary>
     private void SendTestMails(int count)
     {
-        if (main_.Link is not { Connected: true } link)
+        if (_main.Link is not { Connected: true } link)
         {
             return;
         }
@@ -776,17 +776,17 @@ public partial class WorldScreen : Node, IPacketScreen
         for (var index = 1; index <= count; index++)
         {
             var title = $"테스트 우편 {index} ({DateTime.Now:HH:mm:ss})";
-            link.Send(PacketId.C2ZMailAdd, Packets.MailAdd(title, $"{login_.Name}에게 보낸 {index}번째 테스트 우편입니다.\n본문 줄바꿈과 한글이 그대로 오는지 확인합니다.", 3600L * index));
-            hud_.CountSent();
+            link.Send(PacketId.C2ZMailAdd, Packets.MailAdd(title, $"{_login.Name}에게 보낸 {index}번째 테스트 우편입니다.\n본문 줄바꿈과 한글이 그대로 오는지 확인합니다.", 3600L * index));
+            _hud.CountSent();
         }
     }
 
     public void DeleteMail(long mailId)
     {
-        if (mailId != 0 && main_.Link is { Connected: true } link)
+        if (mailId != 0 && _main.Link is { Connected: true } link)
         {
             link.Send(PacketId.C2ZMailDel, Packets.MailDel(mailId));
-            hud_.CountSent();
+            _hud.CountSent();
         }
     }
 
@@ -797,37 +797,37 @@ public partial class WorldScreen : Node, IPacketScreen
             return;
         }
 
-        pickedItems_ += pickup ? 1 : 0;
-        grantedItems_ += granted ? 1 : 0;
-        var total = bag_.CountOf(type);
-        hud_.AddSystemLine($"{LootView.NameOf(type)} 획득 (이번 접속 {total}개)");
-        mine_?.ShowGain($"+{LootView.NameOf(type)}", LootView.ColorOf(type).Lightened(0.2f));
+        _pickedItems += pickup ? 1 : 0;
+        _grantedItems += granted ? 1 : 0;
+        var total = _bag.CountOf(type);
+        _hud.AddSystemLine($"{LootView.NameOf(type)} 획득 (이번 접속 {total}개)");
+        _mine?.ShowGain($"+{LootView.NameOf(type)}", LootView.ColorOf(type).Lightened(0.2f));
         FlyIntoBag(type);
     }
 
     /// <summary>한 명만 받는지는 서버가 정한다: 거절되면 결과로 오고, 주워지면 사라짐 통지가 온다.</summary>
     private void TryPickupNearby(double now)
     {
-        if (myHp_ <= 0 || main_.Link is not { Connected: true } link)
+        if (_myHp <= 0 || _main.Link is not { Connected: true } link)
         {
             return;
         }
 
         // 조금 안쪽에서만 보낸다: 내 좌표가 서버에 닿기 전이면 거리 밖으로 거절된다.
         const float reach = Pickup.Range - 0.5f;
-        foreach (var (lootId, loot) in loots_)
+        foreach (var (lootId, loot) in _loots)
         {
-            var dx = loot.X - x_;
-            var dy = loot.Y - y_;
-            if ((dx * dx) + (dy * dy) > reach * reach || now - pickupSentAt_.GetValueOrDefault(lootId, -10) < PickupRetryInterval)
+            var dx = loot.X - _x;
+            var dy = loot.Y - _y;
+            if ((dx * dx) + (dy * dy) > reach * reach || now - _pickupSentAt.GetValueOrDefault(lootId, -10) < PickupRetryInterval)
             {
                 continue;
             }
 
-            pickupSentAt_[lootId] = now;
+            _pickupSentAt[lootId] = now;
             link.Send(PacketId.C2ZPickup, Packets.Pickup(lootId));
-            hud_.CountSent();
-            pickupsSent_++;
+            _hud.CountSent();
+            _pickupsSent++;
         }
     }
 
@@ -835,9 +835,9 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         (float X, float Y)? best = null;
         var bestDistance = LootDetourRange * LootDetourRange;
-        foreach (var loot in loots_.Values)
+        foreach (var loot in _loots.Values)
         {
-            var distance = ((loot.X - x_) * (loot.X - x_)) + ((loot.Y - y_) * (loot.Y - y_));
+            var distance = ((loot.X - _x) * (loot.X - _x)) + ((loot.Y - _y) * (loot.Y - _y));
             if (distance < bestDistance)
             {
                 bestDistance = distance;
@@ -850,38 +850,38 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private void OnSkillNotify(Packets.Z2CSkillNotify notify)
     {
-        skillNotifies_++;
+        _skillNotifies++;
         var spec = GameData.Instance.Get<SkillSpec>(notify.Skill);
-        var mine = notify.Caster == myId_;
+        var mine = notify.Caster == _myId;
         switch (notify.Phase)
         {
             case SkillPhase.CastStart:
                 if (spec is { } cast)
                 {
-                    skillEffects_.ShowCast(notify.Caster, cast, (notify.CasterAt.X, notify.CasterAt.Y), (notify.AimAt.X, notify.AimAt.Y), notify.DurationMs / 1000.0);
+                    _skillEffects.ShowCast(notify.Caster, cast, (notify.CasterAt.X, notify.CasterAt.Y), (notify.AimAt.X, notify.AimAt.Y), notify.DurationMs / 1000.0);
                 }
 
                 if (mine)
                 {
-                    cast_.OnCastStart(notify.DurationMs, Now);
-                    if (!tour_ && !main_.Options.Fight)
+                    _cast.OnCastStart(notify.DurationMs, Now);
+                    if (!_tour && !_main.Options.Fight)
                     {
-                        hud_.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 시전 중 ({notify.DurationMs / 1000.0:0.0#}초, 움직이면 취소)");
+                        _hud.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 시전 중 ({notify.DurationMs / 1000.0:0.0#}초, 움직이면 취소)");
                     }
                 }
 
                 break;
 
             case SkillPhase.CastCancel:
-                skillEffects_.CancelCast(notify.Caster);
-                warnings_.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
+                _skillEffects.CancelCast(notify.Caster);
+                _warnings.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
                 if (mine)
                 {
-                    cast_.OnCastCancel();
-                    myCastsCanceled_++;
-                    if (!tour_ && !main_.Options.Fight)
+                    _cast.OnCastCancel();
+                    _myCastsCanceled++;
+                    if (!_tour && !_main.Options.Fight)
                     {
-                        hud_.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 시전이 취소되었습니다.");
+                        _hud.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 시전이 취소되었습니다.");
                     }
                 }
 
@@ -890,20 +890,20 @@ public partial class WorldScreen : Node, IPacketScreen
             case SkillPhase.Launch:
                 var from = ViewOf(notify.Caster)?.Position ?? ToWorld(notify.CasterAt.X, notify.CasterAt.Y);
                 var target = notify.Target;
-                skillEffects_.ShowProjectile(from, ToWorld(notify.AimAt.X, notify.AimAt.Y), () => ViewOf(target)?.Position, notify.DurationMs / 1000.0);
+                _skillEffects.ShowProjectile(from, ToWorld(notify.AimAt.X, notify.AimAt.Y), () => ViewOf(target)?.Position, notify.DurationMs / 1000.0);
                 break;
 
             case SkillPhase.EffectStart:
                 // 예고·투사체가 없어 화면 동기 측정에서 뺀다(return).
                 if (mine)
                 {
-                    if (selfSkill_.OnEffectStart(notify.Skill, Now) is { } confirmed)
+                    if (_selfSkill.OnEffectStart(notify.Skill, Now) is { } confirmed)
                     {
-                        skillReadyAt_[confirmed.Slot] = confirmed.ReadyAt;   // 쿨다운은 받은 시각부터: 서버보다 먼저 끝나지 않게
+                        _skillReadyAt[confirmed.Slot] = confirmed.ReadyAt;   // 쿨다운은 받은 시각부터: 서버보다 먼저 끝나지 않게
                     }
 
-                    reflectUntil_ = Now + (notify.DurationMs / 1000.0);
-                    hud_.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 켜짐 ({notify.DurationMs / 1000.0:0.#}초 동안 나를 때린 몬스터는 바로 쓰러집니다)");
+                    _reflectUntil = Now + (notify.DurationMs / 1000.0);
+                    _hud.AddSystemLine($"{spec?.Name ?? $"기술 {notify.Skill}"} 켜짐 ({notify.DurationMs / 1000.0:0.#}초 동안 나를 때린 몬스터는 바로 쓰러집니다)");
                     RefreshReflectLabel();
                 }
 
@@ -912,7 +912,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
         if (!mine)
         {
-            warnings_.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
+            _warnings.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
         }
     }
 
@@ -920,31 +920,31 @@ public partial class WorldScreen : Node, IPacketScreen
     // 서버가 거절하면 Z2CMoveCorrect 가 평소처럼 되돌린다.
     private void TryDodge(Vector2 direction)
     {
-        if (myHp_ <= 0 || direction == Vector2.Zero || Now < _dodgeReadyAt || main_.Link is not { Connected: true } link)
+        if (_myHp <= 0 || direction == Vector2.Zero || Now < _dodgeReadyAt || _main.Link is not { Connected: true } link)
         {
             return;
         }
 
-        if (moveDirty_)
+        if (_moveDirty)
         {
-            link.Send(PacketId.C2ZMove, Packets.Move(x_, y_));
+            link.Send(PacketId.C2ZMove, Packets.Move(_x, _y));
         }
 
         const float edge = 0.01f;
         var step = direction.Normalized() * (Packets.DodgeDistance - 0.01f);
-        var to = (X: Math.Clamp(x_ + step.X, edge, ZoneLayout.WorldMaxX - edge), Y: Math.Clamp(y_ + step.Y, edge, ZoneLayout.WorldMaxY - edge));
+        var to = (X: Math.Clamp(_x + step.X, edge, ZoneLayout.WorldMaxX - edge), Y: Math.Clamp(_y + step.Y, edge, ZoneLayout.WorldMaxY - edge));
         link.Send(PacketId.C2ZDodge, new Packets.C2ZDodge(new Packets.Position(to.X, to.Y)).ToBytes());
-        hud_.CountSent();
+        _hud.CountSent();
 
-        (x_, y_) = to;
-        moveDirty_ = false;
-        moveSentAt_ = Now;
-        steppedAt_ = Now;
+        (_x, _y) = to;
+        _moveDirty = false;
+        _moveSentAt = Now;
+        _steppedAt = Now;
         _dodgeReadyAt = Now + DodgeCooldownSeconds;
         _dodgeLockUntil = Now + DodgeLockSeconds;
         _dodgeInvulnUntil = Now + (Packets.DodgeInvulnMs / 1000.0);
         _dodges++;
-        mine_?.Dodge(ToWorld(to.X, to.Y), blink: myClass_.Key == "mage");
+        _mine?.Dodge(ToWorld(to.X, to.Y), blink: _myClass.Key == "mage");
     }
 
     // WASD 두 번 = 그 방향으로 회피(샌드박스와 같은 조작).
@@ -986,14 +986,14 @@ public partial class WorldScreen : Node, IPacketScreen
     // 서버는 이미 그 자리로 옮겼다(뒤따르는 이동 알림도 같은 자리). 걸어가지 않고 빠르게 미끄러지게만 그린다.
     private void OnKnockBack(long target, float x, float y)
     {
-        if (target == myId_)
+        if (target == _myId)
         {
             // 서버는 이 좌표를 되보낼 때까지 그 전에 보낸 내 이동을 버린다(EMoveReject.Knocked). 바로 되보낸다.
-            (x_, y_) = (x, y);
-            (serverX_, serverY_) = (x, y);
+            (_x, _y) = (x, y);
+            (_serverX, _serverY) = (x, y);
             SendCorrectedMove(PacketId.C2ZMove, Packets.Move(x, y));
-            moveDirty_ = false;
-            moveSentAt_ = Now;
+            _moveDirty = false;
+            _moveSentAt = Now;
             _dodgeLockUntil = Math.Max(_dodgeLockUntil, Now + 0.2);
             _knockedMe++;
         }
@@ -1008,13 +1008,13 @@ public partial class WorldScreen : Node, IPacketScreen
     private void OnAttack(long attacker, long target, int damage, int targetHp, byte skill,
                           ((float X, float Y) From, (float X, float Y) To)? server, uint notifyZoneId)
     {
-        if (attacker != myId_)
+        if (attacker != _myId)
         {
-            othersAttacks_++;
-            if (warnings_.OnResult(attacker, skill, target, Now) is { } lead)
+            _othersAttacks++;
+            if (_warnings.OnResult(attacker, skill, target, Now) is { } lead)
             {
-                warnedAttacks_++;
-                leadSumMs_ += lead * 1000;
+                _warnedAttacks++;
+                _leadSumMs += lead * 1000;
             }
         }
 
@@ -1027,14 +1027,14 @@ public partial class WorldScreen : Node, IPacketScreen
                 attackerView.FaceTowards(targetView.Position);
             }
 
-            if (attacker != myId_ || !_prediction.OnResult(skill, Now))
+            if (attacker != _myId || !_prediction.OnResult(skill, Now))
             {
                 attackerView.PlayAttack();
             }
         }
 
-        targetView?.PlayHit(damage, mine: target == myId_);
-        if (target == myId_ && damage == 0 && Now < _dodgeInvulnUntil + 0.5 && Now >= reflectUntil_)
+        targetView?.PlayHit(damage, mine: target == _myId);
+        if (target == _myId && damage == 0 && Now < _dodgeInvulnUntil + 0.5 && Now >= _reflectUntil)
         {
             _dodgedHits++;
         }
@@ -1043,30 +1043,30 @@ public partial class WorldScreen : Node, IPacketScreen
         // 반사 처치(자기 기술)는 몰이 사냥에서 한꺼번에 많이 나서 불꽃·멈춤 없이 숫자만 띄운다. 0 피해(막음)도 같다.
         if (targetView is not null && damage > 0 && skillSpec is not { IsSelf: true })
         {
-            _hitFeel.OnHit(targetView.Position, attackerView?.Position, byMe: attacker == myId_, onMe: target == myId_, killed: targetHp == 0);
+            _hitFeel.OnHit(targetView.Position, attackerView?.Position, byMe: attacker == _myId, onMe: target == _myId, killed: targetHp == 0);
         }
-        combat_.ShowAttack(attackerView?.Position, targetView?.Position, server, skillSpec?.IsProjectile ?? false);
+        _combat.ShowAttack(attackerView?.Position, targetView?.Position, server, skillSpec?.IsProjectile ?? false);
 
-        if (attacker == myId_)
+        if (attacker == _myId)
         {
-            hits_++;
+            _hits++;
             if (targetHp == 0)
             {
-                kills_++;
-                reflectKills_ += skillSpec is { IsSelf: true } ? 1 : 0;
+                _kills++;
+                _reflectKills += skillSpec is { IsSelf: true } ? 1 : 0;
                 Main.Log($"처치 unit={target}");
             }
 
             var across = server is { } judgedAt && ZoneLayout.ZoneIdOf(judgedAt.To.X, judgedAt.To.Y) != ZoneLayout.ZoneIdOf(judgedAt.From.X, judgedAt.From.Y);
             if (across)
             {
-                hitsAcross_++;
+                _hitsAcross++;
             }
 
             // 자동 순회 중엔 줄이 너무 많아 알리지 않는다.
-            if (!tour_)
+            if (!_tour)
             {
-                var who = others_.GetValueOrDefault(target) is { Kind: UnitKind.Player } ? "플레이어" : "몬스터";
+                var who = _others.GetValueOrDefault(target) is { Kind: UnitKind.Player } ? "플레이어" : "몬스터";
                 var judged = string.Empty;
                 if (server is { } s && skillSpec is not { IsSelf: true })   // 반사 처치는 사거리가 없다
                 {
@@ -1078,30 +1078,30 @@ public partial class WorldScreen : Node, IPacketScreen
                 }
 
                 var name = skillSpec?.Name ?? "공격";
-                hud_.AddSystemLine(targetHp == 0 ? $"{name}: {who}에게 {damage} 피해, 쓰러뜨렸습니다.{judged}" : $"{name}: {who}에게 {damage} 피해 (남은 HP {targetHp}){judged}");
+                _hud.AddSystemLine(targetHp == 0 ? $"{name}: {who}에게 {damage} 피해, 쓰러뜨렸습니다.{judged}" : $"{name}: {who}에게 {damage} 피해 (남은 HP {targetHp}){judged}");
             }
         }
         // 옛 존 피격은 새 존 입장 HP 보다 늦게 닿을 수 있다(OnHpNotify 와 같은 거르기). 거른 통지는 HUD 줄·쓰러짐 집계에도 쓰지 않는다.
-        var mine = target == myId_;
-        var ownAccepted = mine && OwnHpFilter.Accept(notifyZoneId, zoneId_);
-        if (attacker != myId_ && ownAccepted && !(damage == 0 && Now < reflectUntil_))   // 반사로 막은 타격(0)은 처치 줄이 따로 나온다
+        var mine = target == _myId;
+        var ownAccepted = mine && OwnHpFilter.Accept(notifyZoneId, _zoneId);
+        if (attacker != _myId && ownAccepted && !(damage == 0 && Now < _reflectUntil))   // 반사로 막은 타격(0)은 처치 줄이 따로 나온다
         {
-            hud_.AddSystemLine($"{damage} 피해를 받았습니다 (HP {targetHp})");
+            _hud.AddSystemLine($"{damage} 피해를 받았습니다 (HP {targetHp})");
         }
 
         if (ownAccepted)
         {
-            myHp_ = targetHp;
-            mine_!.DisplayName = MyLabel();
-            mine_.SetHp(myHp_, myMaxHp_);
+            _myHp = targetHp;
+            _mine!.DisplayName = MyLabel();
+            _mine.SetHp(_myHp, _myMaxHp);
 
             if (targetHp == 0)
             {
-                deaths_++;
-                hud_.AddSystemLine("쓰러졌습니다. 잠시 뒤 그 자리에서 일어납니다.");
+                _deaths++;
+                _hud.AddSystemLine("쓰러졌습니다. 잠시 뒤 그 자리에서 일어납니다.");
             }
         }
-        else if (!mine && others_.TryGetValue(target, out var other))
+        else if (!mine && _others.TryGetValue(target, out var other))
         {
             other.SetHp(targetHp, other.MaxHp);
         }
@@ -1109,19 +1109,19 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private void OnRespawn(long unitId, float x, float y, int hp)
     {
-        if (unitId == myId_)
+        if (unitId == _myId)
         {
             // 쓰러지기 직전 보낸 이동은 서버가 지웠을 수 있다: 서버는 다음 이동을 이 좌표에서 잰다.
-            (x_, y_) = (x, y);
-            (serverX_, serverY_) = (x, y);
-            mine_?.Place(ToWorld(x, y));
-            myHp_ = hp;
-            mine_!.DisplayName = MyLabel();
-            mine_.SetHp(myHp_, myMaxHp_);
+            (_x, _y) = (x, y);
+            (_serverX, _serverY) = (x, y);
+            _mine?.Place(ToWorld(x, y));
+            _myHp = hp;
+            _mine!.DisplayName = MyLabel();
+            _mine.SetHp(_myHp, _myMaxHp);
             return;
         }
 
-        if (others_.TryGetValue(unitId, out var other))
+        if (_others.TryGetValue(unitId, out var other))
         {
             other.X = x;
             other.Y = y;
@@ -1130,9 +1130,9 @@ public partial class WorldScreen : Node, IPacketScreen
         }
     }
 
-    private CharacterView? ViewOf(long unitId) => unitId == myId_ ? mine_ : others_.GetValueOrDefault(unitId)?.View;
+    private CharacterView? ViewOf(long unitId) => unitId == _myId ? _mine : _others.GetValueOrDefault(unitId)?.View;
 
-    private string MyLabel() => $"{login_.Name}{ClassTag(myClass_)}{LevelTag(myLevel_.Level)}  HP {myHp_}{(myMaxMp_ > 0 ? $"  MP {myMp_}" : string.Empty)}{ReflectTag()}";
+    private string MyLabel() => $"{_login.Name}{ClassTag(_myClass)}{LevelTag(_myLevel.Level)}  HP {_myHp}{(_myMaxMp > 0 ? $"  MP {_myMp}" : string.Empty)}{ReflectTag()}";
 
     private static string LevelTag(byte level) => level > 0 ? $" Lv {level}" : string.Empty;
 
@@ -1141,7 +1141,7 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         var levels = GameData.Levels;
         var spec = levels.Rows.TryGetValue(level.Level, out var row) ? row : levels.All[^1];
-        return myClass_.MaxMp <= 0 ? 0 : Math.Max(1, (int)((long)myClass_.MaxMp * spec.MpPct / 100));
+        return _myClass.MaxMp <= 0 ? 0 : Math.Max(1, (int)((long)_myClass.MaxMp * spec.MpPct / 100));
     }
 
     // 서버 LevelSpec::ScaleHp 와 같은 셈이어야 한다(버림, 1 이상).
@@ -1149,7 +1149,7 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         var levels = GameData.Levels;
         var spec = levels.Rows.TryGetValue(level.Level, out var row) ? row : levels.All[^1];
-        return Math.Max(1, (int)((long)myClass_.MaxHp * spec.HpPct / 100));
+        return Math.Max(1, (int)((long)_myClass.MaxHp * spec.HpPct / 100));
     }
 
     /// <summary>
@@ -1159,55 +1159,55 @@ public partial class WorldScreen : Node, IPacketScreen
     private void OnLevelTask(Packets.LevelInfo level, Packets.LevelInfo previous)
     {
         var gained = GameData.Levels.TotalExp(level) - GameData.Levels.TotalExp(previous);
-        expGained_ += Math.Max(0, gained);
-        myLevel_ = level;
-        hud_.SetLevel(myLevel_, leveledUp: level.Level > previous.Level);
+        _expGained += Math.Max(0, gained);
+        _myLevel = level;
+        _hud.SetLevel(_myLevel, leveledUp: level.Level > previous.Level);
         if (gained > 0)
         {
-            mine_?.ShowGain($"+{gained} EXP", new Color("#9fd4ff"));
+            _mine?.ShowGain($"+{gained} EXP", new Color("#9fd4ff"));
         }
     }
 
     private void OnLevelUp(long unitId, byte level, int hp, int maxHp)
     {
-        if (unitId == myId_)
+        if (unitId == _myId)
         {
-            levelUps_++;
-            myLevel_ = myLevel_ with { Level = level };
-            (myHp_, myMaxHp_) = (hp, maxHp);
-            mine_!.DisplayName = MyLabel();
-            mine_.SetHp(myHp_, myMaxHp_);
-            mine_.ShowGain($"LEVEL UP!  Lv {level}", UiKit.Accent);
-            hud_.SetLevel(myLevel_, leveledUp: true);
-            hud_.Toast("레벨 업!", $"Lv {level}  ·  최대 HP {maxHp}");
-            hud_.AddSystemLine($"레벨이 올랐습니다: Lv {level} (최대 HP {maxHp})");
+            _levelUps++;
+            _myLevel = _myLevel with { Level = level };
+            (_myHp, _myMaxHp) = (hp, maxHp);
+            _mine!.DisplayName = MyLabel();
+            _mine.SetHp(_myHp, _myMaxHp);
+            _mine.ShowGain($"LEVEL UP!  Lv {level}", UiKit.Accent);
+            _hud.SetLevel(_myLevel, leveledUp: true);
+            _hud.Toast("레벨 업!", $"Lv {level}  ·  최대 HP {maxHp}");
+            _hud.AddSystemLine($"레벨이 올랐습니다: Lv {level} (최대 HP {maxHp})");
             Main.Log($"레벨 업 level={level} maxHp={maxHp}");
             return;
         }
 
-        if (others_.TryGetValue(unitId, out var other))
+        if (_others.TryGetValue(unitId, out var other))
         {
             other.SetLevel(level);
             other.SetHp(hp, maxHp);
-            if (other.Kind == UnitKind.Player && !tour_)
+            if (other.Kind == UnitKind.Player && !_tour)
             {
-                hud_.AddSystemLine($"#{unitId % 10000} 이(가) Lv {level} 이 되었습니다");
+                _hud.AddSystemLine($"#{unitId % 10000} 이(가) Lv {level} 이 되었습니다");
             }
         }
     }
 
     private string ReflectTag() => ReflectSecondsLeft() is > 0 and var left ? $"  [반사 {left}]" : string.Empty;
 
-    private int ReflectSecondsLeft() => (int)Math.Ceiling(Math.Max(0, reflectUntil_ - Now));
+    private int ReflectSecondsLeft() => (int)Math.Ceiling(Math.Max(0, _reflectUntil - Now));
 
     // 남은 초가 바뀔 때만 다시 쓴다: 프레임마다 글자를 바꾸지 않게.
     private void RefreshReflectLabel()
     {
         var left = ReflectSecondsLeft();
-        if (left != reflectShownSeconds_ && mine_ is not null)
+        if (left != _reflectShownSeconds && _mine is not null)
         {
-            reflectShownSeconds_ = left;
-            mine_.DisplayName = MyLabel();
+            _reflectShownSeconds = left;
+            _mine.DisplayName = MyLabel();
         }
     }
 
@@ -1215,7 +1215,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private static string ClassTag(ClassSpec? spec) => spec is { } known ? $" [{known.Name}]" : string.Empty;
 
-    private string SkillKeys() => string.Join(" · ", myClass_.Skills.Select((skill, index) => $"{index + 1} {skill.Name}"));
+    private string SkillKeys() => string.Join(" · ", _myClass.Skills.Select((skill, index) => $"{index + 1} {skill.Name}"));
 
     /// <summary>
     /// 판정은 서버가 한다: 여기서 거르는 것은 보내 봐야 거절될 것(사거리 밖·쿨다운·시전 중)뿐이다.
@@ -1223,29 +1223,29 @@ public partial class WorldScreen : Node, IPacketScreen
     /// </summary>
     private void TryAttackNearest(int? slot = null)
     {
-        if (myHp_ <= 0 || main_.Link is not { Connected: true } link)
+        if (_myHp <= 0 || _main.Link is not { Connected: true } link)
         {
             return;
         }
 
         var manual = slot is not null;
-        if (slot is { } pressed && pressed >= myClass_.Skills.Count)
+        if (slot is { } pressed && pressed >= _myClass.Skills.Count)
         {
-            hud_.AddSystemLine($"{myClass_.Name}의 기술은 {SkillKeys()}입니다.");
+            _hud.AddSystemLine($"{_myClass.Name}의 기술은 {SkillKeys()}입니다.");
             return;
         }
 
-        if (slot is { } self && myClass_.Skills[self].IsSelf)
+        if (slot is { } self && _myClass.Skills[self].IsSelf)
         {
             TryUseSelfSkill(self, manual: true);
             return;
         }
 
-        if (cast_.IsCasting(Now))
+        if (_cast.IsCasting(Now))
         {
             if (manual)
             {
-                hud_.AddSystemLine($"시전 중입니다 ({cast_.Until - Now:F1}초).");
+                _hud.AddSystemLine($"시전 중입니다 ({_cast.Until - Now:F1}초).");
             }
 
             return;
@@ -1253,11 +1253,11 @@ public partial class WorldScreen : Node, IPacketScreen
 
         // 다른 존 대상은 서버가 사거리에 여유를 더하므로 여기서도 더한다(Docs/zone-boundary-combat.html).
         // 가장 가까운 하나만 보면 안 된다: 그것이 사거리 밖일 때 조금 더 멀지만 여유 덕에 닿는 다른 존 대상을 놓친다.
-        var candidates = others_
-            .Where(pair => pair.Value.Hp > 0 && (pair.Value.Kind == UnitKind.Monster || (pvp_ && pair.Value.Kind == UnitKind.Player)))
+        var candidates = _others
+            .Where(pair => pair.Value.Hp > 0 && (pair.Value.Kind == UnitKind.Monster || (_pvp && pair.Value.Kind == UnitKind.Player)))
             .Select(pair => (pair.Key, pair.Value.Kind,
-                Distance: MathF.Sqrt(((pair.Value.X - x_) * (pair.Value.X - x_)) + ((pair.Value.Y - y_) * (pair.Value.Y - y_))),
-                Slack: ZoneLayout.ZoneIdOf(pair.Value.X, pair.Value.Y) == zoneId_ ? 0f : Skills.GhostRangeSlack))
+                Distance: MathF.Sqrt(((pair.Value.X - _x) * (pair.Value.X - _x)) + ((pair.Value.Y - _y) * (pair.Value.Y - _y))),
+                Slack: ZoneLayout.ZoneIdOf(pair.Value.X, pair.Value.Y) == _zoneId ? 0f : Skills.GhostRangeSlack))
             .OrderBy(candidate => candidate.Distance)
             .ToList();
         var nearest = candidates.FirstOrDefault();
@@ -1265,21 +1265,21 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             if (manual)
             {
-                hud_.AddSystemLine(pvp_ ? "보이는 대상이 없습니다." : "보이는 몬스터가 없습니다. (P: 플레이어도 대상에)");
+                _hud.AddSystemLine(_pvp ? "보이는 대상이 없습니다." : "보이는 몬스터가 없습니다. (P: 플레이어도 대상에)");
             }
 
             return;
         }
 
         // 걷는 중엔 시전 없는 기술만: 걸으면 서버가 시전을 취소한다. 막 멈춘 직후도 걷는 것으로 본다(마지막 이동이 다음 서버 틱에 들어간다).
-        var walking = tour_ || (main_.Options.Goto is not null && !gotoReached_) || Now - steppedAt_ < StandStillBeforeCast;
+        var walking = _tour || (_main.Options.Goto is not null && !_gotoReached) || Now - _steppedAt < StandStillBeforeCast;
         int[] order = slot is { } only
             ? [only]
-            : [.. Enumerable.Range(0, myClass_.Skills.Count).Reverse()
-                .Where(index => !myClass_.Skills[index].IsSelf && (!walking || myClass_.Skills[index].CastMs == 0))];
+            : [.. Enumerable.Range(0, _myClass.Skills.Count).Reverse()
+                .Where(index => !_myClass.Skills[index].IsSelf && (!walking || _myClass.Skills[index].CastMs == 0))];
         foreach (var index in order)
         {
-            var skill = myClass_.Skills[index];
+            var skill = _myClass.Skills[index];
             var target = candidates.FirstOrDefault(candidate => candidate.Distance <= skill.Range + candidate.Slack);
             if (target.Key == 0)
             {
@@ -1287,17 +1287,17 @@ public partial class WorldScreen : Node, IPacketScreen
                 {
                     var what = nearest.Kind == UnitKind.Player ? "플레이어" : "몬스터";
                     var slack = nearest.Slack > 0 ? $" + 경계 여유 {nearest.Slack:F0}" : string.Empty;
-                    hud_.AddSystemLine($"{skill.Name} 사거리({skill.Range:0.#}{slack}) 밖입니다. 가장 가까운 {what}까지 {nearest.Distance:F1}");
+                    _hud.AddSystemLine($"{skill.Name} 사거리({skill.Range:0.#}{slack}) 밖입니다. 가장 가까운 {what}까지 {nearest.Distance:F1}");
                 }
 
                 continue;
             }
 
-            if (Now < skillReadyAt_[index])
+            if (Now < _skillReadyAt[index])
             {
                 if (manual)
                 {
-                    hud_.AddSystemLine($"{skill.Name} 재사용 대기 중 ({skillReadyAt_[index] - Now:F1}초)");
+                    _hud.AddSystemLine($"{skill.Name} 재사용 대기 중 ({_skillReadyAt[index] - Now:F1}초)");
                 }
 
                 continue;
@@ -1309,23 +1309,23 @@ public partial class WorldScreen : Node, IPacketScreen
             }
 
             link.Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Key : 0, skill.Id));
-            hud_.CountSent();
+            _hud.CountSent();
             // 시전 기술은 서버의 시전 시작 통지가 동작을 정하므로 예측하지 않는다.
-            if (skill.CastMs == 0 && mine_ is not null)
+            if (skill.CastMs == 0 && _mine is not null)
             {
                 if (ViewOf(target.Key) is { } targetView)
                 {
-                    mine_.FaceTowards(targetView.Position);
+                    _mine.FaceTowards(targetView.Position);
                 }
 
-                mine_.PlayAttack();
+                _mine.PlayAttack();
                 _prediction.OnSent(skill.Id, Now);
             }
 
-            skillReadyAt_[index] = AttackCooldown.OnSent(Now, skill.Cooldown);
+            _skillReadyAt[index] = AttackCooldown.OnSent(Now, skill.Cooldown);
             // 시전 통지가 오기 전에도 다른 기술을 보내지 않게 미리 막는다(통지가 오면 그 값으로 맞추고, 거절되면 푼다).
-            cast_.OnSent(skill, Now);
-            attacksSent_++;
+            _cast.OnSent(skill, Now);
+            _attacksSent++;
             return;
         }
     }
@@ -1333,19 +1333,19 @@ public partial class WorldScreen : Node, IPacketScreen
     /// <summary>결과는 EffectStart 통지로 온다.</summary>
     private void TryUseSelfSkill(int index, bool manual)
     {
-        if (myHp_ <= 0 || main_.Link is not { Connected: true } link)
+        if (_myHp <= 0 || _main.Link is not { Connected: true } link)
         {
             return;
         }
 
-        var skill = myClass_.Skills[index];
-        if (!SelfSkillCooldown.CanSend(cast_.IsCasting(Now), Now, skillReadyAt_[index]))
+        var skill = _myClass.Skills[index];
+        if (!SelfSkillCooldown.CanSend(_cast.IsCasting(Now), Now, _skillReadyAt[index]))
         {
             if (manual)
             {
-                hud_.AddSystemLine(cast_.IsCasting(Now)
-                    ? $"시전 중입니다 ({cast_.Until - Now:F1}초)."
-                    : $"{skill.Name} 재사용 대기 중 ({skillReadyAt_[index] - Now:F1}초)");
+                _hud.AddSystemLine(_cast.IsCasting(Now)
+                    ? $"시전 중입니다 ({_cast.Until - Now:F1}초)."
+                    : $"{skill.Name} 재사용 대기 중 ({_skillReadyAt[index] - Now:F1}초)");
             }
 
             return;
@@ -1357,22 +1357,22 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         link.Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id));
-        hud_.CountSent();
+        _hud.CountSent();
         // 미리 쿨다운을 건다. 서버가 거절하면(Z2CAttackRejected) 보내기 전 값으로 되돌린다.
-        skillReadyAt_[index] = selfSkill_.OnSent(skill.Id, index, skillReadyAt_[index], Now, skill.Cooldown);
-        attacksSent_++;
+        _skillReadyAt[index] = _selfSkill.OnSent(skill.Id, index, _skillReadyAt[index], Now, skill.Cooldown);
+        _attacksSent++;
     }
 
     private void TryAutoReflect()
     {
-        var index = myClass_.Skills.Select((skill, slot) => skill.IsSelf ? slot : -1).FirstOrDefault(slot => slot >= 0, -1);
-        if (index < 0 || Now < reflectUntil_ || Now < skillReadyAt_[index])
+        var index = _myClass.Skills.Select((skill, slot) => skill.IsSelf ? slot : -1).FirstOrDefault(slot => slot >= 0, -1);
+        if (index < 0 || Now < _reflectUntil || Now < _skillReadyAt[index])
         {
             return;
         }
 
-        var near = others_.Values.Any(other => other.Kind == UnitKind.Monster && other.Hp > 0
-            && ((other.X - x_) * (other.X - x_)) + ((other.Y - y_) * (other.Y - y_)) <= ReflectNear * ReflectNear);
+        var near = _others.Values.Any(other => other.Kind == UnitKind.Monster && other.Hp > 0
+            && ((other.X - _x) * (other.X - _x)) + ((other.Y - _y) * (other.Y - _y)) <= ReflectNear * ReflectNear);
         if (near)
         {
             TryUseSelfSkill(index, manual: false);
@@ -1383,43 +1383,43 @@ public partial class WorldScreen : Node, IPacketScreen
 
     public override void _Process(double delta)
     {
-        if (!entered_ || main_.Link is not { Connected: true } link)
+        if (!_entered || _main.Link is not { Connected: true } link)
         {
             return;
         }
 
         var dt = (float)delta;
         MoveLocal(dt);
-        mine_!.MoveTo(ToWorld(x_, y_));
+        _mine!.MoveTo(ToWorld(_x, _y));
 
         var now = Now;
-        if (now - moveSentAt_ >= HeartbeatInterval)
+        if (now - _moveSentAt >= HeartbeatInterval)
         {
-            moveDirty_ = true;
+            _moveDirty = true;
         }
 
-        if (moveDirty_ && now - moveSentAt_ >= MoveSendInterval)
+        if (_moveDirty && now - _moveSentAt >= MoveSendInterval)
         {
-            link.Send(PacketId.C2ZMove, Packets.Move(x_, y_));
-            hud_.CountSent();
-            moveSentAt_ = now;
-            moveDirty_ = false;
+            link.Send(PacketId.C2ZMove, Packets.Move(_x, _y));
+            _hud.CountSent();
+            _moveSentAt = now;
+            _moveDirty = false;
         }
 
-        if (now - pingSentAt_ >= PingInterval)
+        if (now - _pingSentAt >= PingInterval)
         {
             link.Send(PacketId.C2ZEcho, Packets.Echo(Stopwatch.GetTimestamp()));
-            hud_.CountSent();
-            pingSentAt_ = now;
+            _hud.CountSent();
+            _pingSentAt = now;
         }
 
-        if (tour_ && !greeted_)
+        if (_tour && !_greeted)
         {
-            greeted_ = true;
-            SendChat($"안녕하세요, {login_.Name}입니다");
+            _greeted = true;
+            SendChat($"안녕하세요, {_login.Name}입니다");
         }
 
-        if (main_.Options.Dodge && gotoReached_ && now >= _nextAutoDodgeAt)
+        if (_main.Options.Dodge && _gotoReached && now >= _nextAutoDodgeAt)
         {
             // 확인용: 제자리 전투 중 좌우로 번갈아 피한다(돌아오도록 방향을 바꾼다).
             _nextAutoDodgeAt = now + 2.5;
@@ -1427,13 +1427,13 @@ public partial class WorldScreen : Node, IPacketScreen
             _autoDodgeSide = -_autoDodgeSide;
         }
 
-        if ((tour_ || main_.Options.Fight) && now - autoAttackAt_ >= AutoAttackInterval)
+        if ((_tour || _main.Options.Fight) && now - _autoAttackAt >= AutoAttackInterval)
         {
-            autoAttackAt_ = now;
+            _autoAttackAt = now;
             TryAttackNearest();
         }
 
-        if (main_.Options.Reflect)
+        if (_main.Options.Reflect)
         {
             TryAutoReflect();
         }
@@ -1444,27 +1444,27 @@ public partial class WorldScreen : Node, IPacketScreen
         UpdateBotPanel();
         UpdateNpcs(dt);
         UpdateShopDemo();
-        hud_.SetResources(myHp_, myMaxHp_, myMp_, myMaxMp_);
+        _hud.SetResources(_myHp, _myMaxHp, _myMp, _myMaxMp);
 
-        if (unconfirmed_.Count > 0 && now >= unconfirmedUntil_)
+        if (_unconfirmed.Count > 0 && now >= _unconfirmedUntil)
         {
-            foreach (var stale in unconfirmed_.ToArray())
+            foreach (var stale in _unconfirmed.ToArray())
             {
                 OnUnitDisappear(stale);
             }
         }
 
         // 서버가 격자에 넣는 좌표는 서버가 확인한 좌표다.
-        aoi_.Follow(float.IsNaN(serverX_) ? x_ : serverX_, float.IsNaN(serverY_) ? y_ : serverY_);
-        combat_.Follow(mine_.Position);
+        _aoi.Follow(float.IsNaN(_serverX) ? _x : _serverX, float.IsNaN(_serverY) ? _y : _serverY);
+        _combat.Follow(_mine.Position);
         UpdateCamera(dt);
         // 매 프레임이라 사전을 바로 돌아 할당 없이 센다.
-        var sight = new SightCounts(0, 0, loots_.Count, 0);
-        foreach (var other in others_.Values)
+        var sight = new SightCounts(0, 0, _loots.Count, 0);
+        foreach (var other in _others.Values)
         {
-            sight = sight.Add(other.Kind, other.Zone, zoneId_);
+            sight = sight.Add(other.Kind, other.Zone, _zoneId);
         }
-        hud_.Refresh(x_, y_, serverX_, serverY_, rttMs_, sight, tour_);
+        _hud.Refresh(_x, _y, _serverX, _serverY, _rttMs, sight, _tour);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -1484,7 +1484,7 @@ public partial class WorldScreen : Node, IPacketScreen
         // 누름 상태는 이벤트의 버튼 마스크로 본다: 놓기가 UI 에 먹혀도 회전이 붙어 남지 않게.
         if (@event is InputEventMouseMotion drag && (drag.ButtonMask & MouseButtonMask.Right) != 0)
         {
-            cameraYaw_ = Mathf.Wrap(cameraYaw_ - (drag.Relative.X * CameraTurnPerPixel), -Mathf.Pi, Mathf.Pi);
+            _cameraYaw = Mathf.Wrap(_cameraYaw - (drag.Relative.X * CameraTurnPerPixel), -Mathf.Pi, Mathf.Pi);
         }
 
         if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click && !TryClickNpc(click.Position))
@@ -1508,7 +1508,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 TryDodge(LastMoveDirection());
                 break;
             case Key.Enter or Key.KpEnter:
-                hud_.FocusChat();
+                _hud.FocusChat();
                 GetViewport().SetInputAsHandled();
                 break;
             case Key.Key1:
@@ -1530,35 +1530,35 @@ public partial class WorldScreen : Node, IPacketScreen
                 UsePotion(mp: true);
                 break;
             case Key.I:
-                hud_.ToggleBag();
+                _hud.ToggleBag();
                 break;
             case Key.M:
-                hud_.ToggleMail();
+                _hud.ToggleMail();
                 break;
             case Key.Escape:
-                hud_.CloseWindows();
+                _hud.CloseWindows();
                 break;
             case Key.H:
                 _hitFeel.HitStopOn = !_hitFeel.HitStopOn;
-                hud_.AddSystemLine(_hitFeel.HitStopOn ? "히트스톱을 켰습니다(내가 때리거나 맞으면 잠깐 멈칫). (H로 끄기)" : "히트스톱을 껐습니다.");
+                _hud.AddSystemLine(_hitFeel.HitStopOn ? "히트스톱을 켰습니다(내가 때리거나 맞으면 잠깐 멈칫). (H로 끄기)" : "히트스톱을 껐습니다.");
                 break;
             case Key.K:
                 _hitFeel.ShakeOn = !_hitFeel.ShakeOn;
-                hud_.AddSystemLine(_hitFeel.ShakeOn ? "화면 흔들림을 켰습니다. (K로 끄기)" : "화면 흔들림을 껐습니다.");
+                _hud.AddSystemLine(_hitFeel.ShakeOn ? "화면 흔들림을 켰습니다. (K로 끄기)" : "화면 흔들림을 껐습니다.");
                 break;
             case Key.F2:
-                tour_ = !tour_;
-                hud_.AddSystemLine(tour_ ? $"자동 순회를 켰습니다. 존 {string.Join("→", TourZones())}을 돕니다. (F2로 끄기)" : "자동 순회를 껐습니다.");
+                _tour = !_tour;
+                _hud.AddSystemLine(_tour ? $"자동 순회를 켰습니다. 존 {string.Join("→", TourZones())}을 돕니다. (F2로 끄기)" : "자동 순회를 껐습니다.");
                 break;
             case Key.F3:
-                aoi_.Visible = !aoi_.Visible;
-                hud_.AddSystemLine(aoi_.Visible
+                _aoi.Visible = !_aoi.Visible;
+                _hud.AddSystemLine(_aoi.Visible
                     ? "시야 격자를 켰습니다. 빨강 내 칸, 노랑 Near(틱마다·전투까지), 파랑 Far(위치 200ms마다·죽음·부활만). 카메라가 5x5가 보이게 멀어집니다."
                     : "시야 격자를 껐습니다. 카메라가 가까이 돌아옵니다.");
                 break;
             case Key.F4:
-                combat_.Visible = !combat_.Visible;
-                hud_.AddSystemLine(combat_.Visible
+                _combat.Visible = !_combat.Visible;
+                _hud.AddSystemLine(_combat.Visible
                     ? "전투 표시를 켰습니다. 주황·하늘 원 = 기본 공격(근거리·원거리) 사거리, 흰 선 = 화면 위치, 초록 = 서버가 판정한 위치, 빨강 X = 거절."
                     : "전투 표시를 껐습니다.");
                 break;
@@ -1577,8 +1577,8 @@ public partial class WorldScreen : Node, IPacketScreen
                 StartOffline();
                 break;
             case Key.F7:
-                botPanelOn_ = !botPanelOn_;
-                hud_.AddSystemLine(botPanelOn_
+                _botPanelOn = !_botPanelOn;
+                _hud.AddSystemLine(_botPanelOn
                     ? "봇 패널을 켰습니다. 고른 봇(클릭), 없으면 가장 가까운 봇의 행동 트리 가지를 보여 줍니다."
                     : "봇 패널을 껐습니다.");
                 break;
@@ -1586,22 +1586,22 @@ public partial class WorldScreen : Node, IPacketScreen
                 InteractShop();
                 break;
             case Key.P:
-                pvp_ = !pvp_;
-                hud_.AddSystemLine(pvp_ ? "PvP를 켰습니다. 1·2가 가장 가까운 플레이어도 때립니다(경계 너머 포함). (P로 끄기)" : "PvP를 껐습니다. 몬스터만 때립니다.");
+                _pvp = !_pvp;
+                _hud.AddSystemLine(_pvp ? "PvP를 켰습니다. 1·2가 가장 가까운 플레이어도 때립니다(경계 너머 포함). (P로 끄기)" : "PvP를 껐습니다. 몬스터만 때립니다.");
                 break;
         }
     }
 
     public void SendChat(string text)
     {
-        if (text.Trim().Length > 0 && main_.Link is { Connected: true } link)
+        if (text.Trim().Length > 0 && _main.Link is { Connected: true } link)
         {
             link.Send(PacketId.C2ZChat, Packets.Chat(text.Trim()));
-            hud_.CountSent();
+            _hud.CountSent();
         }
     }
 
-    public void ReturnToLogin() => main_.ShowLogin(string.Empty);
+    public void ReturnToLogin() => _main.ShowLogin(string.Empty);
 
     private static IEnumerable<uint> TourZones() =>
         ZoneLayout.Ids.OrderBy(zone => ZoneLayout.CellOf(zone).Row)
@@ -1611,7 +1611,7 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         dt = MoveCorrection.ClampStepSeconds(dt);
         var direction = Vector2.Zero;
-        if (myHp_ <= 0)
+        if (_myHp <= 0)
         {
             return;   // 쓰러진 동안은 서버도 이동을 받지 않는다
         }
@@ -1629,36 +1629,36 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             direction = toShop;
         }
-        else if (tour_)
+        else if (_tour)
         {
             // 룻 바로 위에 서면 멈춰서 줍기 결과를 기다린다.
             if (NearestLoot() is { } loot)
             {
-                var toLoot = new Vector2(loot.X - x_, loot.Y - y_);
+                var toLoot = new Vector2(loot.X - _x, loot.Y - _y);
                 direction = toLoot.Length() > 1f ? toLoot.Normalized() : Vector2.Zero;
             }
             else
             {
-                var (tx, ty) = tourPoints_[tourIndex_];
-                var toPoint = new Vector2(tx - x_, ty - y_);
+                var (tx, ty) = _tourPoints[_tourIndex];
+                var toPoint = new Vector2(tx - _x, ty - _y);
                 if (toPoint.Length() < 2f)
                 {
-                    tourIndex_ = (tourIndex_ + 1) % tourPoints_.Length;
+                    _tourIndex = (_tourIndex + 1) % _tourPoints.Length;
                 }
 
                 direction = toPoint.Normalized();
             }
         }
-        else if (main_.Options.Goto is { } point && !gotoReached_)
+        else if (_main.Options.Goto is { } point && !_gotoReached)
         {
             // --goto: 도착한 뒤에는 손으로 움직일 수 있다.
-            var toPoint = new Vector2(point.X - x_, point.Y - y_);
-            if (toPoint.Length() <= myClass_.MoveSpeed * dt)
+            var toPoint = new Vector2(point.X - _x, point.Y - _y);
+            if (toPoint.Length() <= _myClass.MoveSpeed * dt)
             {
-                (x_, y_) = point;   // 딱 맞춰 선다: 넘어가 되돌아오며 떨지 않게
-                moveDirty_ = true;
-                steppedAt_ = Now;
-                gotoReached_ = true;
+                (_x, _y) = point;   // 딱 맞춰 선다: 넘어가 되돌아오며 떨지 않게
+                _moveDirty = true;
+                _steppedAt = Now;
+                _gotoReached = true;
                 return;
             }
 
@@ -1678,27 +1678,27 @@ public partial class WorldScreen : Node, IPacketScreen
             return;
         }
 
-        direction = direction.Normalized() * myClass_.MoveSpeed * dt;
+        direction = direction.Normalized() * _myClass.MoveSpeed * dt;
         // 월드 밖 좌표는 맡는 존이 없어 서버가 이동을 처리할 곳을 못 찾는다.
         const float edge = 0.01f;
-        x_ = Math.Clamp(x_ + direction.X, edge, ZoneLayout.WorldMaxX - edge);
-        y_ = Math.Clamp(y_ + direction.Y, edge, ZoneLayout.WorldMaxY - edge);
-        moveDirty_ = true;
-        steppedAt_ = Now;
+        _x = Math.Clamp(_x + direction.X, edge, ZoneLayout.WorldMaxX - edge);
+        _y = Math.Clamp(_y + direction.Y, edge, ZoneLayout.WorldMaxY - edge);
+        _moveDirty = true;
+        _steppedAt = Now;
     }
 
     private float Zoom
     {
-        get => aoi_.Visible ? aoiZoom_ : playZoom_;
+        get => _aoi.Visible ? _aoiZoom : _playZoom;
         set
         {
-            if (aoi_.Visible)
+            if (_aoi.Visible)
             {
-                aoiZoom_ = value;
+                _aoiZoom = value;
             }
             else
             {
-                playZoom_ = value;
+                _playZoom = value;
             }
         }
     }
@@ -1707,39 +1707,39 @@ public partial class WorldScreen : Node, IPacketScreen
     private Vector2 ScreenToGround(Vector2 input)
     {
         // 월드 (x, y) 는 3D (x, 0, -y) 라 3D 세로축 회전 θ 가 월드 평면에서는 같은 θ 반시계 회전이다.
-        var (sin, cos) = Mathf.SinCos(cameraYaw_);
+        var (sin, cos) = Mathf.SinCos(_cameraYaw);
         return new Vector2((input.X * cos) - (input.Y * sin), (input.X * sin) + (input.Y * cos));
     }
 
     private void UpdateCamera(float dt)
     {
-        var focus = mine_?.Position ?? ToWorld(ZoneLayout.WorldMaxX / 2, ZoneLayout.WorldMaxY / 2);
-        var wanted = focus + (new Vector3(0, 13f, 12f) * Zoom).Rotated(Vector3.Up, cameraYaw_);
+        var focus = _mine?.Position ?? ToWorld(ZoneLayout.WorldMaxX / 2, ZoneLayout.WorldMaxY / 2);
+        var wanted = focus + (new Vector3(0, 13f, 12f) * Zoom).Rotated(Vector3.Up, _cameraYaw);
         // 목표가 아니라 따라가는 중인 실제 거리로 정해 줌을 바꿀 때 같이 자연스럽게 변한다.
-        var markerScale = Mathf.Clamp(camera_.Position.DistanceTo(focus) / 16f, 1f, 2.5f);
-        mine_?.SetMarkerScale(markerScale);
-        foreach (var other in others_.Values)
+        var markerScale = Mathf.Clamp(_camera.Position.DistanceTo(focus) / 16f, 1f, 2.5f);
+        _mine?.SetMarkerScale(markerScale);
+        foreach (var other in _others.Values)
         {
             other.View.SetMarkerScale(markerScale);
         }
 
-        camera_.Position = camera_.Position.Lerp(wanted, Mathf.Clamp(dt * 6f, 0f, 1f));
-        camera_.LookAt(focus + new Vector3(0, 1f, 0), Vector3.Up);
-        camera_.Position += camera_.Basis * _hitFeel.ShakeOffset();   // 바라보는 방향을 정한 뒤 화면 평면으로 흔든다
+        _camera.Position = _camera.Position.Lerp(wanted, Mathf.Clamp(dt * 6f, 0f, 1f));
+        _camera.LookAt(focus + new Vector3(0, 1f, 0), Vector3.Up);
+        _camera.Position += _camera.Basis * _hitFeel.ShakeOffset();   // 바라보는 방향을 정한 뒤 화면 평면으로 흔든다
     }
 
     private string BuildSummary() =>
-        $"class={myClass_.Key} maxHp={myMaxHp_} level={myLevel_.Level} exp={myLevel_.Exp} expGained={expGained_} levelUps={levelUps_} zones={string.Join(">", zonesVisited_)} handoffs={handoffs_} othersSeen={othersSeen_.Count} " +
-        $"chats={chatsReceived_} rttMs={rttMs_:F1} serverConfirmed={(!float.IsNaN(serverX_)).ToString().ToLowerInvariant()} " +
-        $"monstersSeen={monstersSeen_.Count} ghostsSeen={ghostsSeen_.Count} attacks={attacksSent_} hits={hits_} hitsAcross={hitsAcross_} kills={kills_} deaths={deaths_} " +
-        $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
-        $"moveCorrected={moveCorrection_.Describe()} " +
-        $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} grantedGold={grantedGold_} grantedItems={grantedItems_} " +
-        $"reflectKills={reflectKills_} knockbacks={_knockbacks} knockedMe={_knockedMe} dodges={_dodges} dodgedHits={_dodgedHits} gold={gold_} " +
-        $"bag={bag_.Describe()} " +
-        $"pickupRejected={string.Join(",", pickupRejected_.Select(pair => $"{pair.Key}:{pair.Value}"))} " +
-        $"skillNotifies={skillNotifies_} myCastsCanceled={myCastsCanceled_} othersAttacks={othersAttacks_} warned={warnedAttacks_} " +
-        $"leadMs={(warnedAttacks_ > 0 ? leadSumMs_ / warnedAttacks_ : 0):F0} {_prediction.Describe()} {BotSummary()} {ShopSummary()}";
+        $"class={_myClass.Key} maxHp={_myMaxHp} level={_myLevel.Level} exp={_myLevel.Exp} expGained={_expGained} levelUps={_levelUps} zones={string.Join(">", _zonesVisited)} handoffs={_handoffs} othersSeen={_othersSeen.Count} " +
+        $"chats={_chatsReceived} rttMs={_rttMs:F1} serverConfirmed={(!float.IsNaN(_serverX)).ToString().ToLowerInvariant()} " +
+        $"monstersSeen={_monstersSeen.Count} ghostsSeen={_ghostsSeen.Count} attacks={_attacksSent} hits={_hits} hitsAcross={_hitsAcross} kills={_kills} deaths={_deaths} " +
+        $"rejected={string.Join(",", _rejected.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
+        $"moveCorrected={_moveCorrection.Describe()} " +
+        $"lootsSeen={_lootsSeen} pickups={_pickupsSent} pickedGold={_pickedGold} pickedItems={_pickedItems} grantedGold={_grantedGold} grantedItems={_grantedItems} " +
+        $"reflectKills={_reflectKills} knockbacks={_knockbacks} knockedMe={_knockedMe} dodges={_dodges} dodgedHits={_dodgedHits} gold={_gold} " +
+        $"bag={_bag.Describe()} " +
+        $"pickupRejected={string.Join(",", _pickupRejected.Select(pair => $"{pair.Key}:{pair.Value}"))} " +
+        $"skillNotifies={_skillNotifies} myCastsCanceled={_myCastsCanceled} othersAttacks={_othersAttacks} warned={_warnedAttacks} " +
+        $"leadMs={(_warnedAttacks > 0 ? _leadSumMs / _warnedAttacks : 0):F0} {_prediction.Describe()} {BotSummary()} {ShopSummary()}";
 
     // 요약 줄의 이름이라 바꾸지 않는다(CLAUDE.md 클라이언트 자동 확인의 rejected=이유:수).
     private static string RejectName(byte reason) => reason switch
@@ -1913,10 +1913,10 @@ public partial class WorldScreen : Node, IPacketScreen
         /// <summary>내 존과 다르면 옆 존이 넘겨 준 고스트다.</summary>
         public uint Zone { get; private set; }
 
-        private string zoneTag_ = string.Empty;
-        private string levelTag_ = string.Empty;
+        private string _zoneTag = string.Empty;
+        private string _levelTag = string.Empty;
 
-        public void SetLevel(byte level) => levelTag_ = LevelTag(level);
+        public void SetLevel(byte level) => _levelTag = LevelTag(level);
 
         /// <summary>머리 위 이름표 위 줄에 "[오프라인] 사냥 중"을 단다. 바뀌면 이름표를 다시 쓴다.</summary>
         public void SetBot(BotKind kind, BotState state)
@@ -1935,7 +1935,7 @@ public partial class WorldScreen : Node, IPacketScreen
             (Hp, MaxHp) = (hp, maxHp);
             var botLine = BotDisplay.HeadLine(BotKind, BotState);
             var top = botLine.Length > 0 ? $"{botLine}\n" : string.Empty;
-            View.DisplayName = hp > 0 ? $"{top}{zoneTag_}{Name}{levelTag_}  HP {hp}/{maxHp}" : $"{top}{zoneTag_}{Name}{levelTag_}  (쓰러짐)";
+            View.DisplayName = hp > 0 ? $"{top}{_zoneTag}{Name}{_levelTag}  HP {hp}/{maxHp}" : $"{top}{_zoneTag}{Name}{_levelTag}  (쓰러짐)";
             View.SetFade(hp > 0 ? 1f : 0.35f);
             View.SetHp(hp, maxHp);
         }
@@ -1944,9 +1944,9 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             Zone = zone;
             var tag = zone == myZone ? string.Empty : $"[존 {zone}] ";
-            if (tag != zoneTag_)
+            if (tag != _zoneTag)
             {
-                zoneTag_ = tag;
+                _zoneTag = tag;
                 SetHp(Hp, MaxHp);
             }
         }

@@ -21,14 +21,14 @@ public partial class AoiOverlay : Node3D
     private static readonly Color NearColor = new(1.00f, 0.85f, 0.25f, 0.22f);
     private static readonly Color FarColor = new(0.35f, 0.65f, 1.00f, 0.16f);
 
-    private readonly float scale_;
-    private readonly MeshInstance3D[,] cells_ = new MeshInstance3D[(FarRadius * 2) + 1, (FarRadius * 2) + 1];
-    private (int Column, int Row)? shown_;
+    private readonly float _scale;
+    private readonly MeshInstance3D[,] _cells = new MeshInstance3D[(FarRadius * 2) + 1, (FarRadius * 2) + 1];
+    private (int Column, int Row)? _shown;
 
     /// <param name="scale">서버 좌표 1 = scale 미터(<c>WorldScreen</c>와 같은 값).</param>
     public AoiOverlay(float scale)
     {
-        scale_ = scale;
+        _scale = scale;
         AddChild(new MeshInstance3D { Mesh = BuildDashedGrid(), MaterialOverride = Unshaded(new Color(1, 1, 1, 0.35f)) });
 
         var quad = new PlaneMesh { Size = new Vector2(CellSize * scale, CellSize * scale) };
@@ -43,7 +43,7 @@ public partial class AoiOverlay : Node3D
                     MaterialOverride = Unshaded(ring switch { 0 => SelfColor, 1 => NearColor, _ => FarColor }),
                     Visible = false,
                 };
-                cells_[dy + FarRadius, dx + FarRadius] = cell;
+                _cells[dy + FarRadius, dx + FarRadius] = cell;
                 AddChild(cell);
             }
         }
@@ -53,12 +53,12 @@ public partial class AoiOverlay : Node3D
     {
         var column = (int)MathF.Floor(x / CellSize);
         var row = (int)MathF.Floor(y / CellSize);
-        if (shown_ == (column, row))
+        if (_shown == (column, row))
         {
             return;
         }
 
-        shown_ = (column, row);
+        _shown = (column, row);
         for (var dy = -FarRadius; dy <= FarRadius; dy++)
         {
             for (var dx = -FarRadius; dx <= FarRadius; dx++)
@@ -66,14 +66,14 @@ public partial class AoiOverlay : Node3D
                 var cellX = (column + dx) * CellSize;
                 var cellY = (row + dy) * CellSize;
                 var inWorld = cellX >= 0 && cellX < ZoneLayout.WorldMaxX && cellY >= 0 && cellY < ZoneLayout.WorldMaxY;
-                var cell = cells_[dy + FarRadius, dx + FarRadius];
+                var cell = _cells[dy + FarRadius, dx + FarRadius];
                 cell.Visible = inWorld;
                 cell.Position = ToWorld(cellX + (CellSize / 2), cellY + (CellSize / 2)) + new Vector3(0, 0.015f, 0);
             }
         }
     }
 
-    private Vector3 ToWorld(float x, float y) => new(x * scale_, 0, -y * scale_);
+    private Vector3 ToWorld(float x, float y) => new(x * _scale, 0, -y * _scale);
 
     private ArrayMesh BuildDashedGrid()
     {

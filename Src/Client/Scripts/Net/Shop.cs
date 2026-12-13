@@ -63,9 +63,9 @@ public sealed partial class NpcTable
 {
     public void CheckModels(Func<string, bool> modelExists)
     {
-        for (var index = 0; index < rows_.Count; index++)
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var npc = rows_[index];
+            var npc = _rows[index];
             if (!modelExists(npc.Model))
             {
                 throw new InvalidDataException($"{Where(index, "model")} 모델 '{npc.Model}' 이 없다(Src/Client/Assets/Models/{npc.Model}.glb)");

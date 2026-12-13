@@ -42,14 +42,14 @@ public sealed class FrameReader(int maxBodySize)
     /// <summary>이보다 크게 자란 버퍼만 다 비었을 때 처음 크기로 돌린다: 드문 큰 패킷 하나로 연결마다 1MB 를 계속 쥐지 않게.</summary>
     private const int ShrinkAbove = 256 * 1024;
 
-    private byte[] buffer_ = new byte[InitialCapacity];
-    private int start_;
-    private int end_;
+    private byte[] _buffer = new byte[InitialCapacity];
+    private int _start;
+    private int _end;
 
     public int MaxBodySize { get; } = maxBodySize;
 
     /// <summary>시험·계측용.</summary>
-    public int Capacity => buffer_.Length;
+    public int Capacity => _buffer.Length;
 
     /// <summary>비어 있지 않다.</summary>
     public Memory<byte> WritableMemory
@@ -57,18 +57,18 @@ public sealed class FrameReader(int maxBodySize)
         get
         {
             EnsureReadSpace();
-            return buffer_.AsMemory(end_);
+            return _buffer.AsMemory(_end);
         }
     }
 
     public void Commit(int count)
     {
-        if (count < 0 || end_ + count > buffer_.Length)
+        if (count < 0 || _end + count > _buffer.Length)
         {
             throw new ArgumentOutOfRangeException(nameof(count));
         }
 
-        end_ += count;
+        _end += count;
     }
 
     /// <summary>시험용. 실제 수신은 <see cref="WritableMemory"/>.</summary>
@@ -87,13 +87,13 @@ public sealed class FrameReader(int maxBodySize)
     public FrameReadResult TryRead(out InboundPacket packet)
     {
         packet = default;
-        var filled = end_ - start_;
+        var filled = _end - _start;
         if (filled < Packets.HeaderSize)
         {
             return FrameReadResult.NeedMore;
         }
 
-        var header = buffer_.AsSpan(start_);
+        var header = _buffer.AsSpan(_start);
         var bodySize = BinaryPrimitives.ReadUInt32LittleEndian(header);
         if (bodySize > (uint)MaxBodySize)
         {
@@ -107,14 +107,14 @@ public sealed class FrameReader(int maxBodySize)
         }
 
         var id = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
-        packet = new InboundPacket((PacketId)id, buffer_.AsSpan(start_ + Packets.HeaderSize, (int)bodySize).ToArray());
-        start_ += frameSize;
-        if (start_ == end_)
+        packet = new InboundPacket((PacketId)id, _buffer.AsSpan(_start + Packets.HeaderSize, (int)bodySize).ToArray());
+        _start += frameSize;
+        if (_start == _end)
         {
-            start_ = end_ = 0;
-            if (buffer_.Length > ShrinkAbove)
+            _start = _end = 0;
+            if (_buffer.Length > ShrinkAbove)
             {
-                buffer_ = new byte[InitialCapacity];
+                _buffer = new byte[InitialCapacity];
             }
         }
 
@@ -124,17 +124,17 @@ public sealed class FrameReader(int maxBodySize)
     // 기다리는 프레임의 나머지가 남은 자리에 다 들어가면 그대로 둔다: 프레임 크기로 딱 맞게 키운 뒤 끝 4KB 안쪽에서 한 번 더 키우지 않게.
     private void EnsureReadSpace()
     {
-        var free = buffer_.Length - end_;
+        var free = _buffer.Length - _end;
         if (free >= MinReadSpace)
         {
             return;
         }
 
-        var filled = end_ - start_;
+        var filled = _end - _start;
         var needed = filled + MinReadSpace;
         if (filled >= Packets.HeaderSize)
         {
-            var bodySize = BinaryPrimitives.ReadUInt32LittleEndian(buffer_.AsSpan(start_));
+            var bodySize = BinaryPrimitives.ReadUInt32LittleEndian(_buffer.AsSpan(_start));
             var frameSize = Packets.HeaderSize + (long)bodySize;
             if (bodySize <= (uint)MaxBodySize && filled < frameSize)
             {
@@ -144,23 +144,23 @@ public sealed class FrameReader(int maxBodySize)
                 }
 
                 // 프레임이 지금 버퍼에 들어가면 앞으로 당기기만 하고, 안 들어가면 그 프레임 크기로 한 번에 키운다.
-                needed = Math.Max((int)frameSize, Math.Min(needed, buffer_.Length));
+                needed = Math.Max((int)frameSize, Math.Min(needed, _buffer.Length));
             }
         }
 
-        if (needed > buffer_.Length)
+        if (needed > _buffer.Length)
         {
-            var grown = new byte[Math.Max(needed, Math.Min(buffer_.Length * 2, Packets.HeaderSize + MaxBodySize + MinReadSpace))];
-            Buffer.BlockCopy(buffer_, start_, grown, 0, filled);
-            buffer_ = grown;
+            var grown = new byte[Math.Max(needed, Math.Min(_buffer.Length * 2, Packets.HeaderSize + MaxBodySize + MinReadSpace))];
+            Buffer.BlockCopy(_buffer, _start, grown, 0, filled);
+            _buffer = grown;
         }
         else
         {
-            Buffer.BlockCopy(buffer_, start_, buffer_, 0, filled);
+            Buffer.BlockCopy(_buffer, _start, _buffer, 0, filled);
         }
 
-        start_ = 0;
-        end_ = filled;
+        _start = 0;
+        _end = filled;
     }
 }
 

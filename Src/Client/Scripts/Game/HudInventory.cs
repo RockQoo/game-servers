@@ -11,33 +11,33 @@ public partial class Hud
     private const int SlotSize = 56;
     private const int IconSize = 76;
 
-    private Control root_ = null!;
-    private Control bagIcon_ = null!;
-    private Label bagGold_ = null!;
-    private Control mailIcon_ = null!;
-    private Label mailCount_ = null!;
-    private Tween? bagBounce_;
+    private Control _root = null!;
+    private Control _bagIcon = null!;
+    private Label _bagGold = null!;
+    private Control _mailIcon = null!;
+    private Label _mailCount = null!;
+    private Tween? _bagBounce;
 
-    private PanelContainer bagWindow_ = null!;
-    private Label bagWindowGold_ = null!;
-    private GridContainer bagGrid_ = null!;
+    private PanelContainer _bagWindow = null!;
+    private Label _bagWindowGold = null!;
+    private GridContainer _bagGrid = null!;
 
-    private PanelContainer mailWindow_ = null!;
-    private Label mailHeader_ = null!;
-    private VBoxContainer mailList_ = null!;
-    private Label mailDetail_ = null!;
-    private Button mailDelete_ = null!;
-    private long selectedMail_;
-    private IReadOnlyList<Packets.MailInfo> mails_ = [];
-    private int cutAtEnter_;
+    private PanelContainer _mailWindow = null!;
+    private Label _mailHeader = null!;
+    private VBoxContainer _mailList = null!;
+    private Label _mailDetail = null!;
+    private Button _mailDelete = null!;
+    private long _selectedMail;
+    private IReadOnlyList<Packets.MailInfo> _mails = [];
+    private int _cutAtEnter;
 
-    public bool BagOpen => bagWindow_.Visible;
+    public bool BagOpen => _bagWindow.Visible;
 
-    public bool MailOpen => mailWindow_.Visible;
+    public bool MailOpen => _mailWindow.Visible;
 
     private void BuildInventory(Control root)
     {
-        root_ = root;
+        _root = root;
         BuildDock(root);
         BuildBagWindow(root);
         BuildMailWindow(root);
@@ -51,14 +51,14 @@ public partial class Hud
         var row = UiKit.HBox(panel, 14);
 
         var bag = UiKit.VBox(row, 0);
-        bagIcon_ = ModelIcon(bag, "icon_bag", "가방 (I)", ToggleBag);
-        bagGold_ = UiKit.Label(bag, "- G", 13, LootView.ColorOf(LootView.Gold));
-        bagGold_.HorizontalAlignment = HorizontalAlignment.Center;
+        _bagIcon = ModelIcon(bag, "icon_bag", "가방 (I)", ToggleBag);
+        _bagGold = UiKit.Label(bag, "- G", 13, LootView.ColorOf(LootView.Gold));
+        _bagGold.HorizontalAlignment = HorizontalAlignment.Center;
 
         var mail = UiKit.VBox(row, 0);
-        mailIcon_ = ModelIcon(mail, "icon_mail", "우편함 (M)", ToggleMail);
-        mailCount_ = UiKit.Label(mail, "-", 13, UiKit.Info);
-        mailCount_.HorizontalAlignment = HorizontalAlignment.Center;
+        _mailIcon = ModelIcon(mail, "icon_mail", "우편함 (M)", ToggleMail);
+        _mailCount = UiKit.Label(mail, "-", 13, UiKit.Info);
+        _mailCount.HorizontalAlignment = HorizontalAlignment.Center;
     }
 
     private Control ModelIcon(Control parent, string model, string tooltip, Action onClick)
@@ -92,7 +92,7 @@ public partial class Hud
         // Create 는 얼굴을 +X(게임 앞)로 돌려 두므로 카메라(+Z) 쪽으로 되돌리고 조금 더 틀어 3/4 모습으로 세운다.
         var pose = new Node3D { RotationDegrees = new Vector3(0, -65, 0) };
         viewport.AddChild(pose);
-        pose.AddChild(main_.Models.Create(model, 1f));
+        pose.AddChild(_main.Models.Create(model, 1f));
 
         viewport.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-45, 30, 0), LightEnergy = 1.2f });
         viewport.AddChild(new WorldEnvironment
@@ -129,10 +129,10 @@ public partial class Hud
             CornerRadiusTopLeft = gold ? 9 : 3, CornerRadiusTopRight = gold ? 9 : 3,
             CornerRadiusBottomLeft = gold ? 9 : 3, CornerRadiusBottomRight = gold ? 9 : 3,
         });
-        root_.AddChild(token);
+        _root.AddChild(token);
 
         var start = from - (token.Size / 2);
-        var end = bagIcon_.GlobalPosition + (bagIcon_.Size / 2) - (token.Size / 2);
+        var end = _bagIcon.GlobalPosition + (_bagIcon.Size / 2) - (token.Size / 2);
         var lift = new Vector2(0, -Mathf.Max(80f, start.DistanceTo(end) * 0.35f));   // 위로 볼록한 곡선
         token.Position = start;
 
@@ -147,59 +147,59 @@ public partial class Hud
         tween.TweenCallback(Callable.From(() =>
         {
             token.QueueFree();
-            Bounce(bagIcon_);
+            Bounce(_bagIcon);
         }));
     }
 
     private void Bounce(Control icon)
     {
-        bagBounce_?.Kill();
+        _bagBounce?.Kill();
         icon.Scale = Vector2.One * 1.25f;
-        bagBounce_ = icon.CreateTween();
-        bagBounce_.TweenProperty(icon, "scale", Vector2.One, 0.35).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
+        _bagBounce = icon.CreateTween();
+        _bagBounce.TweenProperty(icon, "scale", Vector2.One, 0.35).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
     }
 
     // ---- 가방 창 ----
 
     private void BuildBagWindow(Control root)
     {
-        bagWindow_ = UiKit.Panel(root, Control.LayoutPreset.Center, Vector2.Zero, Vector2.Zero);
-        bagWindow_.Visible = false;
-        var box = UiKit.VBox(bagWindow_, 10);
+        _bagWindow = UiKit.Panel(root, Control.LayoutPreset.Center, Vector2.Zero, Vector2.Zero);
+        _bagWindow.Visible = false;
+        var box = UiKit.VBox(_bagWindow, 10);
         var title = UiKit.HBox(box, 12);
         UiKit.Label(title, "가방", 20, UiKit.Accent);
-        bagWindowGold_ = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(LootView.Gold));
-        bagWindowGold_.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        bagWindowGold_.HorizontalAlignment = HorizontalAlignment.Right;
+        _bagWindowGold = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(LootView.Gold));
+        _bagWindowGold.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _bagWindowGold.HorizontalAlignment = HorizontalAlignment.Right;
 
-        bagGrid_ = new GridContainer { Columns = BagColumns };
-        bagGrid_.AddThemeConstantOverride("h_separation", 6);
-        bagGrid_.AddThemeConstantOverride("v_separation", 6);
-        box.AddChild(bagGrid_);
+        _bagGrid = new GridContainer { Columns = BagColumns };
+        _bagGrid.AddThemeConstantOverride("h_separation", 6);
+        _bagGrid.AddThemeConstantOverride("v_separation", 6);
+        box.AddChild(_bagGrid);
         UiKit.Label(box, "칸에 마우스를 올리면 이름이 보입니다  ·  물약 칸을 누르면 먹습니다  ·  I 또는 Esc로 닫기", 12, UiKit.Muted);
         SetBag([]);
     }
 
     public void ToggleBag()
     {
-        bagWindow_.Visible = !bagWindow_.Visible;
-        if (bagWindow_.Visible)
+        _bagWindow.Visible = !_bagWindow.Visible;
+        if (_bagWindow.Visible)
         {
-            mailWindow_.Visible = false;
+            _mailWindow.Visible = false;
         }
     }
 
     /// <summary>서버의 묶음(itemId 단위)을 그대로 한 칸씩 그린다.</summary>
     public void SetBag(IReadOnlyList<Packets.ItemStack> stacks)
     {
-        foreach (var child in bagGrid_.GetChildren())
+        foreach (var child in _bagGrid.GetChildren())
         {
             child.QueueFree();
         }
 
         for (var index = 0; index < ContentLimit.MaxBagSlots; index++)
         {
-            bagGrid_.AddChild(index < stacks.Count ? FilledSlot(stacks[index]) : EmptySlot());
+            _bagGrid.AddChild(index < stacks.Count ? FilledSlot(stacks[index]) : EmptySlot());
         }
     }
 
@@ -229,7 +229,7 @@ public partial class Hud
             {
                 if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
                 {
-                    world_.UseItem(stack.ItemId);
+                    _world.UseItem(stack.ItemId);
                 }
             };
         }
@@ -251,80 +251,80 @@ public partial class Hud
 
     private void SetDockGold(long gold)
     {
-        bagGold_.Text = $"{gold:N0} G";
-        bagWindowGold_.Text = $"골드 {gold:N0}";
+        _bagGold.Text = $"{gold:N0} G";
+        _bagWindowGold.Text = $"골드 {gold:N0}";
     }
 
     // ---- 우편 창 ----
 
     private void BuildMailWindow(Control root)
     {
-        mailWindow_ = UiKit.Panel(root, Control.LayoutPreset.Center, Vector2.Zero, new Vector2(640, 0));
-        mailWindow_.Visible = false;
-        var box = UiKit.VBox(mailWindow_, 10);
-        mailHeader_ = UiKit.Label(box, "우편함", 20, UiKit.Accent);
+        _mailWindow = UiKit.Panel(root, Control.LayoutPreset.Center, Vector2.Zero, new Vector2(640, 0));
+        _mailWindow.Visible = false;
+        var box = UiKit.VBox(_mailWindow, 10);
+        _mailHeader = UiKit.Label(box, "우편함", 20, UiKit.Accent);
 
         var columns = UiKit.HBox(box, 12);
         var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(240, 300), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         columns.AddChild(scroll);
-        mailList_ = UiKit.VBox(scroll, 4);
-        mailList_.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _mailList = UiKit.VBox(scroll, 4);
+        _mailList.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 
         var detail = UiKit.VBox(columns, 8);
         detail.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        mailDetail_ = UiKit.Label(detail, "왼쪽에서 우편을 고르세요.", 14);
-        mailDetail_.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        mailDetail_.CustomMinimumSize = new Vector2(360, 0);
-        mailDetail_.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        mailDelete_ = UiKit.Button(detail, "삭제", () => world_.DeleteMail(selectedMail_));
-        mailDelete_.Disabled = true;
+        _mailDetail = UiKit.Label(detail, "왼쪽에서 우편을 고르세요.", 14);
+        _mailDetail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _mailDetail.CustomMinimumSize = new Vector2(360, 0);
+        _mailDetail.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        _mailDelete = UiKit.Button(detail, "삭제", () => _world.DeleteMail(_selectedMail));
+        _mailDelete.Disabled = true;
 
         UiKit.Label(box, "M 또는 Esc로 닫기", 12, UiKit.Muted);
     }
 
     public void ToggleMail()
     {
-        mailWindow_.Visible = !mailWindow_.Visible;
-        if (mailWindow_.Visible)
+        _mailWindow.Visible = !_mailWindow.Visible;
+        if (_mailWindow.Visible)
         {
-            bagWindow_.Visible = false;
+            _bagWindow.Visible = false;
         }
     }
 
     public void CloseWindows()
     {
-        bagWindow_.Visible = false;
-        mailWindow_.Visible = false;
+        _bagWindow.Visible = false;
+        _mailWindow.Visible = false;
         CloseShop();
     }
 
     /// <param name="cutAtEnter">입장 스냅샷이 프레임에 다 못 실어 빠진 통 수(서버에는 있지만 화면에는 없다).</param>
     public void SetMails(IReadOnlyList<Packets.MailInfo> mails, int cutAtEnter)
     {
-        mails_ = mails;
-        cutAtEnter_ = cutAtEnter;
-        mailCount_.Text = $"{mails.Count}통";
-        mailHeader_.Text = cutAtEnter > 0
+        _mails = mails;
+        _cutAtEnter = cutAtEnter;
+        _mailCount.Text = $"{mails.Count}통";
+        _mailHeader.Text = cutAtEnter > 0
             ? $"우편함  {mails.Count}통  (입장 때 {cutAtEnter}통은 한 번에 못 받음)"
             : $"우편함  {mails.Count}통";
 
-        foreach (var child in mailList_.GetChildren())
+        foreach (var child in _mailList.GetChildren())
         {
             child.QueueFree();
         }
 
         foreach (var mail in mails)
         {
-            var row = UiKit.Button(mailList_, $"{mail.Title}\n{Remaining(mail.EndUt)}", () => SelectMail(mail.MailId));
+            var row = UiKit.Button(_mailList, $"{mail.Title}\n{Remaining(mail.EndUt)}", () => SelectMail(mail.MailId));
             row.Alignment = HorizontalAlignment.Left;
             row.ClipText = true;
             row.ToggleMode = true;
-            row.ButtonPressed = mail.MailId == selectedMail_;
+            row.ButtonPressed = mail.MailId == _selectedMail;
         }
 
-        if (mails.All(mail => mail.MailId != selectedMail_))
+        if (mails.All(mail => mail.MailId != _selectedMail))
         {
-            selectedMail_ = 0;
+            _selectedMail = 0;
         }
 
         ShowSelectedMail();
@@ -332,22 +332,22 @@ public partial class Hud
 
     private void SelectMail(long mailId)
     {
-        selectedMail_ = mailId;
-        SetMails(mails_, cutAtEnter_);
+        _selectedMail = mailId;
+        SetMails(_mails, _cutAtEnter);
     }
 
     private void ShowSelectedMail()
     {
-        var found = mails_.FirstOrDefault(mail => mail.MailId == selectedMail_);
-        mailDelete_.Disabled = selectedMail_ == 0;
-        if (selectedMail_ == 0)
+        var found = _mails.FirstOrDefault(mail => mail.MailId == _selectedMail);
+        _mailDelete.Disabled = _selectedMail == 0;
+        if (_selectedMail == 0)
         {
-            mailDetail_.Text = mails_.Count == 0 ? "받은 우편이 없습니다." : "왼쪽에서 우편을 고르세요.";
+            _mailDetail.Text = _mails.Count == 0 ? "받은 우편이 없습니다." : "왼쪽에서 우편을 고르세요.";
             return;
         }
 
         // 서버가 보낸 값 그대로: 정확히 왔는지 확인하는 화면이다.
-        mailDetail_.Text =
+        _mailDetail.Text =
             $"우편 ID   {found.MailId}\n" +
             $"제목      {found.Title}\n" +
             $"보낸 시각 {Time(found.SendUt)}  (sendUt {found.SendUt})\n" +

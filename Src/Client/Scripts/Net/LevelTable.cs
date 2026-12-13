@@ -15,13 +15,13 @@ public readonly partial record struct LevelSpec
 /// </summary>
 public sealed partial class LevelTable
 {
-    public byte MaxLevel => rows_[^1].Level;
+    public byte MaxLevel => _rows[^1].Level;
 
     private partial void OnLoaded(CsvTable table)
     {
-        for (var index = 0; index < rows_.Count; index++)
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var spec = rows_[index];
+            var spec = _rows[index];
             if (spec.Level != index + 1)
             {
                 throw new InvalidDataException($"{Where(index, "level")} 레벨은 1 부터 빈 칸 없이 하나씩이다: {index + 1} 자리에 {spec.Level}");
@@ -32,31 +32,31 @@ public sealed partial class LevelTable
                 throw new InvalidDataException($"{Where(index, "hp_pct")} 레벨 1 의 hp_pct·attack_pct 는 100 이어야 한다(직업 수치 그대로 시작): {spec.HpPct}·{spec.AttackPct}");
             }
 
-            if (index > 0 && rows_[index - 1].IsMax)
+            if (index > 0 && _rows[index - 1].IsMax)
             {
-                throw new InvalidDataException($"{Where(index, "level")} 레벨 {rows_[index - 1].Level} 의 exp_to_next 가 0(최대 레벨)인데 뒤에 줄이 더 있다");
+                throw new InvalidDataException($"{Where(index, "level")} 레벨 {_rows[index - 1].Level} 의 exp_to_next 가 0(최대 레벨)인데 뒤에 줄이 더 있다");
             }
         }
 
-        if (rows_.Count == 0)
+        if (_rows.Count == 0)
         {
             throw new InvalidDataException($"{table.Name} 에 레벨이 하나도 없다");
         }
 
-        if (!rows_[^1].IsMax)
+        if (!_rows[^1].IsMax)
         {
-            throw new InvalidDataException($"{table.Name} 마지막 줄(레벨 {rows_[^1].Level})의 exp_to_next 는 0(최대 레벨)이어야 한다: {rows_[^1].ExpToNext}");
+            throw new InvalidDataException($"{table.Name} 마지막 줄(레벨 {_rows[^1].Level})의 exp_to_next 는 0(최대 레벨)이어야 한다: {_rows[^1].ExpToNext}");
         }
     }
 
     /// <summary>최대 레벨이거나 표보다 높은 레벨(표를 줄였다)이면 0: 서버도 그 레벨에선 더 모으지 않는다.</summary>
-    public int ExpToNext(byte level) => byKey_.TryGetValue(level, out var spec) ? spec.ExpToNext : 0;
+    public int ExpToNext(byte level) => _byKey.TryGetValue(level, out var spec) ? spec.ExpToNext : 0;
 
     /// <summary>레벨 1·경험치 0 부터 모은 전체 양. 두 값의 차가 이번에 받은 경험치다.</summary>
     public long TotalExp(Packets.LevelInfo level)
     {
         long total = level.Exp;
-        foreach (var spec in rows_.Where(spec => spec.Level < level.Level))
+        foreach (var spec in _rows.Where(spec => spec.Level < level.Level))
         {
             total += spec.ExpToNext;
         }

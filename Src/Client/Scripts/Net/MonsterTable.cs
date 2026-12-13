@@ -14,9 +14,9 @@ public sealed partial class MonsterTable
     /// <summary>클라이언트만(<c>GameData.Verify</c>).</summary>
     public void CheckModels(Func<string, bool> modelExists)
     {
-        for (var index = 0; index < rows_.Count; index++)
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var look = rows_[index];
+            var look = _rows[index];
             if (!modelExists(look.Model))
             {
                 throw new InvalidDataException($"{Where(index, "model")} 모델 '{look.Model}' 이 없다(Src/Client/Assets/Models/{look.Model}.glb)");

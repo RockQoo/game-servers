@@ -64,9 +64,9 @@ public sealed partial class SkillTable
 {
     private partial void OnLoaded(CsvTable table)
     {
-        for (var index = 0; index < rows_.Count; index++)
+        for (var index = 0; index < _rows.Count; index++)
         {
-            var row = rows_[index];
+            var row = _rows[index];
             var spec = new SkillSpec(
                 row.Id, row.Key, row.Name, row.Shape, row.Origin == SkillOrigin.Target, row.Range, row.Size, row.AngleDeg, row.Width,
                 (int)row.CastMs, row.CooldownMs / 1000.0, row.Damage, row.ProjectileSpeed, row.MaxTargets, row.Effect, (int)row.DurationMs, row.MpCost);

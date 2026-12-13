@@ -16,13 +16,13 @@ public sealed class LoginRetry
     /// <summary>첫 306 부터 센다. 존이 퇴장 완료를 못 보내는 경우(존 링크 끊김 처리 전 등)에 무한히 두드리지 않게.</summary>
     public const double DeadlineSeconds = 10.0;
 
-    private double firstRefusedAt_ = -1;
-    private double resendAt_ = -1;
+    private double _firstRefusedAt = -1;
+    private double _resendAt = -1;
 
     /// <summary><see cref="Due"/>가 true 를 돌려준 수.</summary>
     public int Retries { get; private set; }
 
-    public bool Pending => resendAt_ >= 0;
+    public bool Pending => _resendAt >= 0;
 
     public static bool IsRetryable(int errorCode) => errorCode == (int)ErrorCode.LoginPreviousSessionClosing;
 
@@ -34,30 +34,30 @@ public sealed class LoginRetry
             return false;
         }
 
-        if (firstRefusedAt_ < 0)
+        if (_firstRefusedAt < 0)
         {
-            firstRefusedAt_ = now;
+            _firstRefusedAt = now;
         }
 
-        if (Retries >= MaxRetries || now + DelaySeconds - firstRefusedAt_ > DeadlineSeconds)
+        if (Retries >= MaxRetries || now + DelaySeconds - _firstRefusedAt > DeadlineSeconds)
         {
-            resendAt_ = -1;
+            _resendAt = -1;
             return false;
         }
 
-        resendAt_ = now + DelaySeconds;
+        _resendAt = now + DelaySeconds;
         return true;
     }
 
     /// <summary>true 면 보낸 것으로 센다: 부르는 쪽이 반드시 같은 이름·비밀번호로 <c>C2WLogin</c>을 보낸다.</summary>
     public bool Due(double now)
     {
-        if (resendAt_ < 0 || now < resendAt_)
+        if (_resendAt < 0 || now < _resendAt)
         {
             return false;
         }
 
-        resendAt_ = -1;
+        _resendAt = -1;
         Retries++;
         return true;
     }

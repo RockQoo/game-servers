@@ -9,29 +9,29 @@ namespace GameClient.Net;
 /// </summary>
 public sealed class GameLink : IDisposable
 {
-    private readonly ConcurrentQueue<InboundPacket> inbound_ = new();
-    private readonly SemaphoreSlim sendLock_ = new(1, 1);
-    private readonly CancellationTokenSource shutdown_ = new();
-    private TcpClient? client_;
-    private NetworkStream? stream_;
-    private volatile string? closedReason_;
-    private TaskCompletionSource? waiter_;   // 부하 봇 로그인 측정만 쓴다
+    private readonly ConcurrentQueue<InboundPacket> _inbound = new();
+    private readonly SemaphoreSlim _sendLock = new(1, 1);
+    private readonly CancellationTokenSource _shutdown = new();
+    private TcpClient? _client;
+    private NetworkStream? _stream;
+    private volatile string? _closedReason;
+    private TaskCompletionSource? _waiter;   // 부하 봇 로그인 측정만 쓴다
 
     /// <summary>살아 있으면 null.</summary>
-    public string? ClosedReason => closedReason_;
+    public string? ClosedReason => _closedReason;
 
-    public bool Connected => stream_ is not null && closedReason_ is null;
+    public bool Connected => _stream is not null && _closedReason is null;
 
     /// <summary>실패하면 예외 대신 이유 문자열을 돌려준다(성공이면 null).</summary>
     public async Task<string?> ConnectAsync(string host, int port, TimeSpan timeout)
     {
         try
         {
-            client_ = new TcpClient { NoDelay = true }; // 이동 패킷이 40ms씩 뭉치면 화면이 늦게 따라온다
-            using var timer = CancellationTokenSource.CreateLinkedTokenSource(shutdown_.Token);
+            _client = new TcpClient { NoDelay = true }; // 이동 패킷이 40ms씩 뭉치면 화면이 늦게 따라온다
+            using var timer = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
             timer.CancelAfter(timeout);
-            await client_.ConnectAsync(host, port, timer.Token);
-            stream_ = client_.GetStream();
+            await _client.ConnectAsync(host, port, timer.Token);
+            _stream = _client.GetStream();
             _ = Task.Run(ReceiveLoopAsync);
             return null;
         }
@@ -45,25 +45,25 @@ public sealed class GameLink : IDisposable
         }
     }
 
-    public bool TryDequeue(out InboundPacket packet) => inbound_.TryDequeue(out packet);
+    public bool TryDequeue(out InboundPacket packet) => _inbound.TryDequeue(out packet);
 
     /// <summary>
     /// 부하 봇 로그인 측정이 응답을 Task.Delay 주기(약 15ms) 없이 바로 보려고 쓴다. 전제: 한 번에 한 곳만 기다린다.
     /// </summary>
     public async Task WaitForPacketAsync(TimeSpan timeout)
     {
-        if (!inbound_.IsEmpty || closedReason_ is not null)
+        if (!_inbound.IsEmpty || _closedReason is not null)
         {
             return;
         }
 
-        // 전체 펜스(Interlocked.Exchange)여야 한다: 수신 쪽은 "Enqueue → waiter_ 읽기", 여기는 "waiter_ 쓰기 → 큐 읽기"라
+        // 전체 펜스(Interlocked.Exchange)여야 한다: 수신 쪽은 "Enqueue → _waiter 읽기", 여기는 "_waiter 쓰기 → 큐 읽기"라
         // Volatile.Write 로는 뒤 읽기가 앞당겨져 양쪽이 다 못 보고 시간 초과까지 잘 수 있다.
         var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Interlocked.Exchange(ref waiter_, waiter);
-        if (!inbound_.IsEmpty || closedReason_ is not null)   // 걸어 두는 사이에 들어온 것
+        Interlocked.Exchange(ref _waiter, waiter);
+        if (!_inbound.IsEmpty || _closedReason is not null)   // 걸어 두는 사이에 들어온 것
         {
-            Interlocked.Exchange(ref waiter_, null);
+            Interlocked.Exchange(ref _waiter, null);
             return;
         }
 
@@ -78,10 +78,10 @@ public sealed class GameLink : IDisposable
             }
         }
 
-        Interlocked.CompareExchange(ref waiter_, null, waiter);
+        Interlocked.CompareExchange(ref _waiter, null, waiter);
     }
 
-    private void WakeWaiter() => Interlocked.Exchange(ref waiter_, null)?.TrySetResult();
+    private void WakeWaiter() => Interlocked.Exchange(ref _waiter, null)?.TrySetResult();
 
     /// <summary>본문이 64KB 를 넘으면 보내지 않는다(보냈다면 Gateway 가 연결을 끊는다).</summary>
     public void Send(PacketId id, byte[] body)
@@ -98,19 +98,19 @@ public sealed class GameLink : IDisposable
     {
         try
         {
-            await sendLock_.WaitAsync(shutdown_.Token);
+            await _sendLock.WaitAsync(_shutdown.Token);
             try
             {
-                await stream_!.WriteAsync(frame, shutdown_.Token);
+                await _stream!.WriteAsync(frame, _shutdown.Token);
             }
             finally
             {
-                sendLock_.Release();
+                _sendLock.Release();
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            closedReason_ ??= $"보내기 실패: {ex.Message}";
+            _closedReason ??= $"보내기 실패: {ex.Message}";
         }
         catch (OperationCanceledException)
         {
@@ -123,12 +123,12 @@ public sealed class GameLink : IDisposable
         var reader = new FrameReader(Packets.MaxFrameBodyBytes);
         try
         {
-            while (!shutdown_.IsCancellationRequested)
+            while (!_shutdown.IsCancellationRequested)
             {
-                var read = await stream_!.ReadAsync(reader.WritableMemory, shutdown_.Token);
+                var read = await _stream!.ReadAsync(reader.WritableMemory, _shutdown.Token);
                 if (read <= 0)
                 {
-                    closedReason_ ??= "서버가 연결을 닫았습니다";
+                    _closedReason ??= "서버가 연결을 닫았습니다";
                     WakeWaiter();
                     return;
                 }
@@ -138,10 +138,10 @@ public sealed class GameLink : IDisposable
                 FrameReadResult result;
                 while ((result = reader.TryRead(out var packet)) == FrameReadResult.Packet)
                 {
-                    inbound_.Enqueue(packet with { ReceivedAt = receivedAt });
+                    _inbound.Enqueue(packet with { ReceivedAt = receivedAt });
                 }
 
-                if (Volatile.Read(ref waiter_) is not null)
+                if (Volatile.Read(ref _waiter) is not null)
                 {
                     WakeWaiter();
                 }
@@ -149,7 +149,7 @@ public sealed class GameLink : IDisposable
                 if (result == FrameReadResult.TooLarge)
                 {
                     // 이 지점부터는 패킷 경계를 알 수 없다. 계속 읽어 봐야 쓰레기라 연결을 끝낸다.
-                    closedReason_ ??= $"본문 크기가 상한({Packets.MaxFrameBodyBytes})을 넘었습니다. 프레임이 깨졌습니다";
+                    _closedReason ??= $"본문 크기가 상한({Packets.MaxFrameBodyBytes})을 넘었습니다. 프레임이 깨졌습니다";
                     return;
                 }
             }
@@ -159,7 +159,7 @@ public sealed class GameLink : IDisposable
         }
         catch (Exception ex)
         {
-            closedReason_ ??= $"받기 실패: {ex.Message}";
+            _closedReason ??= $"받기 실패: {ex.Message}";
         }
         finally
         {
@@ -177,7 +177,7 @@ public sealed class GameLink : IDisposable
         try
         {
             // Close(0) 이어야 RST 다: LingerState 만 세우고 Dispose 하면 TIME_WAIT 가 그대로 남았다.
-            client_?.Client.Close(0);
+            _client?.Client.Close(0);
         }
         catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
         {
@@ -188,9 +188,9 @@ public sealed class GameLink : IDisposable
 
     public void Dispose()
     {
-        closedReason_ ??= "연결을 닫았습니다";
-        shutdown_.Cancel();
-        stream_?.Dispose();
-        client_?.Dispose();
+        _closedReason ??= "연결을 닫았습니다";
+        _shutdown.Cancel();
+        _stream?.Dispose();
+        _client?.Dispose();
     }
 }
