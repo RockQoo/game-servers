@@ -18,6 +18,22 @@ public enum MoveReject : byte
     TooFast = 4,
     /// <summary>월드(zones.csv 격자 전체) 밖이다. 존 경계를 넘는 것은 존 이동이라 막지 않는다</summary>
     OutOfWorld = 5,
+    /// <summary>서버가 넉백으로 옮겼다. 그 자리로 되보내기 전 이동은 버리고, 1초 넘게 안 오면 이 이유로 보정한다</summary>
+    Knocked = 6,
+    /// <summary>회피 쿨다운 중이거나 보정을 기다리는 중이다. 회피 거리가 DodgeDistance 보다 멀면 TooFar</summary>
+    DodgeNotReady = 7,
 
     // 예약(쓰지 않는 값, 재사용 금지): 0
+}
+
+public static partial class Packets
+{
+    /// <summary>회피 이동 한 번의 최대 거리(4.5m). 이동 예산을 쓰지 않는다</summary>
+    public const float DodgeDistance = 18.0f;
+
+    /// <summary>회피 사이 최소 간격(서버가 받은 시각 기준)</summary>
+    public const long DodgeCooldownMs = 1000;
+
+    /// <summary>받아들인 회피부터 피해를 받지 않는 시간. 판정(Resolve) 시각으로 잰다</summary>
+    public const long DodgeInvulnMs = 400;
 }

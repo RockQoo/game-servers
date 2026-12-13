@@ -2,11 +2,13 @@
 #include "Unit/MoveComponent.h"
 
 #include "Player/Player.h"
+#include "Unit/CombatComponent.h"
 #include "Zone/Zone.h"
 
 void MoveComponent::RegisterHandlers(PlayerPacketDispatcher& packetDispatcher)
 {
     packetDispatcher.Register(&MoveComponent::HandleMove);
+    packetDispatcher.Register(&MoveComponent::HandleDodge);
 }
 
 void MoveComponent::Tick(Core::RwLocked<MoveComponent>& self, Unit& owner, const UnitTickContext& context)
@@ -75,28 +77,55 @@ std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryRequestMove(
         return {};
     }
 
-    MoveRejection rejection{.reason = distance ? _correctionReason : distance.error(), .correctTo = _accepted};
+    return Reject(distance ? _correctionReason : distance.error(), waiting, request.now);
+}
+
+std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryDodge(const MoveRequest& request, const bool ready,
+                                                                         const ZoneLimits& limits) noexcept
+{
+    _budget.Refill(request.now, request.moveSpeed, limits);
+    const auto distance = MoveValidator::Validate(
+        MoveValidator::Input{.dead = request.dead, .from = _accepted, .to = request.to, .budget = Common::kDodgeDistance}, limits);
+    const bool waiting = _correctedAt != Clock::time_point{};
+    if (distance && ready && !waiting)
+    {
+        _accepted = request.to;
+        RequestMove(request.to.x, request.to.y);
+        return {};
+    }
+
+    // 예산 대신 회피 거리로 쟀으므로 넘으면 TooFast 가 아니라 TooFar 다.
+    const auto reason = !distance ? (distance.error() == Common::EMoveReject::TooFast ? Common::EMoveReject::TooFar : distance.error())
+                        : waiting ? _correctionReason
+                                  : Common::EMoveReject::DodgeNotReady;
+    return Reject(reason, waiting, request.now);
+}
+
+std::expected<void, MoveComponent::MoveRejection> MoveComponent::Reject(const Common::EMoveReject reason, const bool waiting,
+                                                                       const Clock::time_point now) noexcept
+{
+    MoveRejection rejection{.reason = reason, .correctTo = _accepted};
     if (rejection.reason == Common::EMoveReject::Dead)
     {
         rejection.silent = true;
         return std::unexpected(rejection);
     }
-    if (waiting && request.now - _correctedAt < kCorrectionWait)
+    if (waiting && now - _correctedAt < kCorrectionWait)
     {
         rejection.silent = true;
         rejection.dropped = ++_dropped;
         return std::unexpected(rejection);
     }
 
-    _correctedAt = request.now;
+    _correctedAt = now;
     _correctionReason = rejection.reason;
     rejection.dropped = _dropped;
     rejection.rejects = ++_rejects;
-    if (_rejectLoggedAt == Clock::time_point{} || request.now - _rejectLoggedAt >= kRejectLogInterval)
+    if (_rejectLoggedAt == Clock::time_point{} || now - _rejectLoggedAt >= kRejectLogInterval)
     {
         rejection.log = true;
         rejection.suppressed = std::exchange(_rejectsSinceLog, 0);
-        _rejectLoggedAt = request.now;
+        _rejectLoggedAt = now;
     }
     else
     {
@@ -120,7 +149,35 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
         return;
     }
 
-    const auto& rejection = result.error();
+    SendRejection(context, result.error(), packet.move, "이동");
+}
+
+void MoveComponent::HandleDodge(const PlayerContext& context, const Common::C2ZDodge& packet)
+{
+    const auto now = context.receivedAt != Clock::time_point{} ? context.receivedAt : Clock::now();
+    auto& combat = context.player.Get<CombatComponent>();
+    const bool ready = combat.WLock()->TryBeginDodge(now);
+    const MoveRequest request{
+        .to = packet.to,
+        .dead = context.player.IsDead(),
+        .moveSpeed = context.player.GetClassSpec().moveSpeed,
+        .now = now,
+    };
+    const auto result = context.player.Get<MoveComponent>().WLock()->TryDodge(request, ready, context.zone.GetLimits());
+    if (result)
+    {
+        return;
+    }
+    if (ready)
+    {
+        combat.WLock()->CancelDodgeInvuln();
+    }
+    SendRejection(context, result.error(), packet.to, "회피");
+}
+
+void MoveComponent::SendRejection(const PlayerContext& context, const MoveRejection& rejection, const Common::Position requested,
+                                  const std::string_view what)
+{
     if (rejection.silent)
     {
         // Dead 는 쓰러지는 순간 날아오던 이동(부활 통지 좌표로 양쪽이 맞춘다 -- ResetToPosition), 그 밖은 앞서 보낸 보정이 닿기 전 이동이다.
@@ -134,8 +191,8 @@ void MoveComponent::HandleMove(const PlayerContext& context, const Common::C2ZMo
     if (rejection.log)
     {
         LOG.Warning(ELogCategory::Zone, "이동 거절, 받아들인 마지막 요청 좌표로 되돌림")
-            .KV("PlayerId", context.player.GetPlayerId()).KV("Reason", ToString(rejection.reason))
-            .KV("X", packet.move.x).KV("Y", packet.move.y)
+            .KV("PlayerId", context.player.GetPlayerId()).KV("What", what).KV("Reason", ToString(rejection.reason))
+            .KV("X", requested.x).KV("Y", requested.y)
             .KV("AcceptedX", rejection.correctTo.x).KV("AcceptedY", rejection.correctTo.y)
             .KV("Rejects", rejection.rejects).KV("Suppressed", rejection.suppressed).KV("Dropped", rejection.dropped);
     }

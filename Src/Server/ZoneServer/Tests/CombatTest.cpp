@@ -44,6 +44,23 @@ namespace
         EXPECT_FALSE(combat.TakeDamage(20, now).has_value()) << "죽은 대상은 더 맞지 않는다";
     }
 
+    // 회피 무적은 판정 시각으로 잰다. 쿨다운은 받은 시각이 흔들리는 만큼(200ms) 일찍 와도 받는다.
+    TEST(CombatComponentTest, DodgeBlocksHitsForItsWindowAndWaitsForItsCooldown)
+    {
+        CombatComponent combat(30, std::nullopt);
+        const auto now = Clock::now();
+
+        ASSERT_TRUE(combat.TryBeginDodge(now));
+        const auto blocked = combat.TakeDamage(20, now + 399ms);
+        ASSERT_TRUE(blocked);
+        EXPECT_TRUE(blocked->dodged);
+        EXPECT_EQ(blocked->hpAfter, 30);
+        EXPECT_FALSE(combat.TakeDamage(20, now + 400ms)->dodged);
+
+        EXPECT_FALSE(combat.TryBeginDodge(now + 799ms));
+        EXPECT_TRUE(combat.TryBeginDodge(now + 800ms));
+    }
+
     TEST(CombatComponentTest, ConcurrentHitsThroughTheLockKillExactlyOnce)
     {
         constexpr int32_t kMaxHp = 10'000;
@@ -320,6 +337,30 @@ namespace
         EXPECT_FLOAT_EQ(pulled->GetPosition().y, 47.0f) << "공격자 3 앞에서 멈춘다";
         EXPECT_LT(atEdge->GetPosition().y, 100.0f) << "존 끝(반열린 구간) 안";
         EXPECT_FLOAT_EQ(player->GetPosition().x, 50.0f);
+    }
+
+    // 밀린 플레이어: 옛 자리 기준으로 날아오던 이동은 버리고, 밀린 좌표를 되보내면 다시 받는다.
+    TEST_F(AttackTest, KnockedPlayerDropsMovesUntilItEchoesTheNewPosition)
+    {
+        const auto attacker = AddPlayer(1, 50.0f, 50.0f);
+        const auto target = AddPlayer(2, 53.0f, 50.0f);
+        const auto now = Clock::now();
+        const Common::SkillSpec push{.range = 5.0f, .cooldownMs = 0, .damage = 1, .knockback = 8.0f};
+
+        ASSERT_TRUE(_zone.Combat().Request(*attacker, target->GetUnitId(), TestSupport::kMeleeSkill, push, now));
+        _zone.Combat().Resolve(now);
+        ASSERT_FLOAT_EQ(target->GetPosition().x, 61.0f);
+
+        auto move = [&](const float x, const Clock::time_point at)
+        {
+            return target->Get<MoveComponent>().WLock()->TryRequestMove(
+                MoveComponent::MoveRequest{.to = {x, 50.0f}, .moveSpeed = kTestClassSpec.moveSpeed, .now = at}, ZoneLimits{});
+        };
+        const auto stale = move(54.0f, now + 50ms);
+        ASSERT_FALSE(stale);
+        EXPECT_TRUE(stale.error().silent) << "보정을 보내지 않고 버린다";
+        EXPECT_TRUE(move(61.0f, now + 100ms)) << "밀린 좌표 되보내기";
+        EXPECT_TRUE(move(62.0f, now + 150ms));
     }
 
     TEST_F(AttackTest, HitFromAnAttackerKilledEarlierInTheSameResolveIsDropped)

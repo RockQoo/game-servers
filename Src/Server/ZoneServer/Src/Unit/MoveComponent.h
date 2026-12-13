@@ -85,6 +85,17 @@ public:
     // 검사(MoveValidator)·기록·거절 집계가 한 잠금 안이다. 보정 전송과 로그는 호출부가 잠금을 놓은 뒤에 한다.
     [[nodiscard]] std::expected<void, MoveRejection> TryRequestMove(const MoveRequest& request, const ZoneLimits& limits) noexcept;
 
+    // 회피 이동: 이동 예산 대신 kDodgeDistance 까지. ready = 전투 칸이 쿨다운을 보고 회피를 시작했나(CombatComponent::TryBeginDodge).
+    [[nodiscard]] std::expected<void, MoveRejection> TryDodge(const MoveRequest& request, const bool ready, const ZoneLimits& limits) noexcept;
+
+    // 서버가 옮긴다(넉백). 클라이언트가 이 좌표를 되보낼 때까지 그 전에 보낸 이동은 보정 기다림처럼 버린다(kCorrectionWait).
+    void ForcePosition(const Common::Position to, const Clock::time_point now) noexcept
+    {
+        Teleport(to.x, to.y);
+        _correctedAt = now;
+        _correctionReason = Common::EMoveReject::Knocked;
+    }
+
     // 존을 옮겨도 이어서 센다(W2ZEnterZone::moveRejects). 전제: 입장 처리에서 AddUnit 전에 부른다.
     void RestoreRejects(const uint32_t rejects) noexcept
     {
@@ -172,6 +183,13 @@ public:
 
 private:
     static void HandleMove(const PlayerContext& context, const Common::C2ZMove& packet);
+    static void HandleDodge(const PlayerContext& context, const Common::C2ZDodge& packet);
+    static void SendRejection(const PlayerContext& context, const MoveRejection& rejection, const Common::Position requested,
+                              const std::string_view what);
+
+    // 거절 집계·보정 기다림(TryRequestMove·TryDodge 공용).
+    [[nodiscard]] std::expected<void, MoveRejection> Reject(const Common::EMoveReject reason, const bool waiting,
+                                                            const Clock::time_point now) noexcept;
 
     // ── 아래 낱개 단계는 묶음 함수(ApplyRequestWithin·TakeMovedState) 안에서만 부른다: 밖에서 따로 부르면 한 묶음이어야 할
     // 단계가 다른 잠금으로 갈라진다(TakeMoved 와 TakeMovedForFar 사이에 다른 레인이 끼어든다).

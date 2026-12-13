@@ -321,6 +321,16 @@ public sealed class Bot(int index, string name, Options options)
                             // 옛 존 피격은 새 존 입장 HP 보다 늦게 닿을 수 있다(Z2CHpNotify 와 같은 거르기). 거른 통지는 쓰러짐 집계에도 쓰지 않는다.
                             if (OwnHpFilter.Accept(attack.ZoneId, zoneId_))
                             {
+                                if (attack.KnockTo != attack.TargetAt)
+                                {
+                                    // 서버가 나를 밀었다: 그 좌표를 되보낼 때까지 서버는 내 이동을 버린다(EMoveReject.Knocked).
+                                    (x_, y_) = (attack.KnockTo.X, attack.KnockTo.Y);
+                                    Send(PacketId.C2ZMove, Packets.Move(x_, y_));
+                                    lastMoveSentAt_ = Now;
+                                    moveAcks_.Clear();
+                                    Interlocked.Increment(ref Stats.KnockedSelf);
+                                }
+
                                 hp_ = targetHp;
                                 if (targetHp == 0)
                                 {

@@ -120,6 +120,7 @@ public:
 
     // TICK 레인만 쓴다.
     uint64_t TakeReflectKills() noexcept { return std::exchange(_reflectKills, 0); }
+    uint64_t TakeDodgedHits() noexcept { return std::exchange(_dodgedHits, 0); }
 
 private:
     struct Aim
@@ -148,7 +149,7 @@ private:
                      const int32_t playerHp, const Clock::time_point now);
 
     // 맞은 몬스터를 기술의 knockback 만큼 옮기고 옮긴 자리를 돌려준다(옮기지 않으면 hit.targetAt).
-    [[nodiscard]] Common::Position KnockBack(Unit& target, const PendingHit& hit) const;
+    [[nodiscard]] Common::Position KnockBack(Unit& target, const PendingHit& hit, const Clock::time_point now) const;
 
     void PushHit(const PendingHit& hit);
     void NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const;
@@ -167,4 +168,5 @@ private:
     uint64_t _castsFired{};
     uint64_t _castsCanceled{};
     uint64_t _reflectKills{};
+    uint64_t _dodgedHits{};
 };

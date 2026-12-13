@@ -39,7 +39,11 @@ public partial class CharacterView : Node3D
     private HitFlash? _flash;
     private Vector3 _knockFrom;
     private float _knockLeft;
+    private float _knockSeconds = KnockSeconds;
     private const float KnockSeconds = 0.18f;
+    private const float RollSeconds = 0.4f;
+    private const float RollAnimSpeed = 1.3f;
+    private const string Roll = "roll";
 
     public CharacterView(Node3D model, float height, string name, Color nameColor, bool mine, Color? ringColor = null)
     {
@@ -138,10 +142,35 @@ public partial class CharacterView : Node3D
     }
 
     // 밀림·끌림: 걷는 보간 대신 짧게 감속하며 미끄러진다. 바라보는 방향은 그대로(맞은 쪽을 본 채 밀려난다).
-    public void KnockTo(Vector3 to)
+    public void KnockTo(Vector3 to) => SlideTo(to, KnockSeconds);
+
+    // 회피: 구르기는 굴러가는 동작과 함께 미끄러지고, 점멸은 바로 옮기며 번쩍인다.
+    public void Dodge(Vector3 to, bool blink)
+    {
+        if (blink)
+        {
+            Place(to);
+            _flash ??= AddFlash();
+            _flash.Flash(1f, 0.2);
+            return;
+        }
+
+        facing_ = FacingOf(to - Position);
+        body_.Rotation = new Vector3(0, facing_, 0);
+        SlideTo(to, RollSeconds);
+        if (!dead_ && animator_ is not null && animator_.HasAnimation(Roll))
+        {
+            oneShot_ = Roll;
+            animator_.Stop();
+            animator_.Play(Roll, customSpeed: RollAnimSpeed);
+        }
+    }
+
+    private void SlideTo(Vector3 to, float seconds)
     {
         _knockFrom = Position;
-        _knockLeft = KnockSeconds;
+        _knockSeconds = seconds;
+        _knockLeft = seconds;
         target_ = to;
         lastMoveAtMs_ = Time.GetTicksMsec();
     }
@@ -231,7 +260,7 @@ public partial class CharacterView : Node3D
         if (_knockLeft > 0f)
         {
             _knockLeft = Mathf.Max(0f, _knockLeft - dt);
-            var t = 1f - (_knockLeft / KnockSeconds);
+            var t = 1f - (_knockLeft / _knockSeconds);
             Position = _knockFrom.Lerp(target_, 1f - Mathf.Pow(1f - t, 3f));
             return;
         }

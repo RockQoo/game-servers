@@ -3,6 +3,7 @@
 #include "Player/PlayerContext.h"
 #include "Unit/UnitComponent.h"
 
+#include "Server/Common/Gen/Move.h"
 #include "Server/Common/Src/Combat.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
@@ -183,6 +184,7 @@ public:
         int32_t damage{};
         int32_t hpAfter{};
         bool killed{};
+        bool dodged{};   // 회피 무적 중이라 깎지 않았다(damage 0)
     };
 
     // 통지의 damage 는 실제 깎인 양이다(남은 HP 보다 큰 피해는 남은 만큼).
@@ -191,6 +193,10 @@ public:
         if (IsDead())
         {
             return std::nullopt;
+        }
+        if (now < _invulnUntil)
+        {
+            return Hit{.damage = 0, .hpAfter = _hp, .killed = false, .dodged = true};
         }
 
         const int32_t before = _hp;
@@ -206,6 +212,23 @@ public:
         }
         return Hit{before - _hp, _hp, _hp == 0};
     }
+
+    // 회피: 쿨다운을 보고 쓰면 무적을 건다. 받은 시각이 흔들려 클라이언트 간격(DodgeCooldownMs)보다 좁게 올 수 있어 여유를 둔다.
+    static constexpr auto kDodgeCooldownSlack = std::chrono::milliseconds{200};
+
+    [[nodiscard]] bool TryBeginDodge(const Clock::time_point now) noexcept
+    {
+        if (IsDead() || now + kDodgeCooldownSlack < _dodgeReadyAt)
+        {
+            return false;
+        }
+        _dodgeReadyAt = now + std::chrono::milliseconds{Common::kDodgeCooldownMs};
+        _invulnUntil = now + std::chrono::milliseconds{Common::kDodgeInvulnMs};
+        return true;
+    }
+
+    // 이동 칸이 회피를 거절했으면 무적만 거둔다(쿨다운은 쓴 채로).
+    void CancelDodgeInvuln() noexcept { _invulnUntil = {}; }
 
     [[nodiscard]] bool CanRevive(const Clock::time_point now, const std::chrono::milliseconds respawnDelay) const noexcept
     {
@@ -371,5 +394,7 @@ private:
 
     // 객체마다라 존을 옮기면(새 Player) 꺼진다.
     Clock::time_point _reflectUntil{};
+    Clock::time_point _dodgeReadyAt{};
+    Clock::time_point _invulnUntil{};
     Common::SkillId _reflectSkill;
 };

@@ -489,7 +489,12 @@ void CombatResolver::Resolve(const Clock::time_point now)
             ai->WLock()->OnAttacked(hit.attacker);
         }
 
-        const auto knockTo = result->killed ? hit.targetAt : KnockBack(*target, hit);
+        // 회피로 막은 한 방도 피해 0 으로 알린다(둘레는 휘두른 것을 본다). 밀지도 않는다.
+        if (result->dodged)
+        {
+            ++_dodgedHits;
+        }
+        const auto knockTo = result->killed || result->dodged ? hit.targetAt : KnockBack(*target, hit, now);
         _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = hit.attacker, .target = hit.target, .skill = hit.skill, .damage = result->damage,
                                                    .targetHp = result->hpAfter, .attackerAt = hit.attackerAt, .targetAt = hit.targetAt,
                                                    .knockTo = knockTo},
@@ -502,18 +507,20 @@ void CombatResolver::Resolve(const Clock::time_point now)
     }
 }
 
-Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit) const
+Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit, const Clock::time_point now) const
 {
-    // 몬스터만 옮긴다. 플레이어는 이미 보낸 자기 이동이 새 자리와 맞지 않아 거절된다(회피 이동과 같이 다룬다).
-    // Incoming 은 공격자 위치가 다른 존 판정 때 값이라 이 존에서 방향을 다시 잡지 않는다.
+    // Incoming 은 공격자 위치가 다른 존 판정 때 값이라 이 존에서 방향을 다시 잡지 않는다. 보스·허수아비는 자리를 지킨다.
     auto* const ai = target.Find<MonsterAiComponent>();
-    if (ai == nullptr || hit.knockback == 0.0f || hit.route != PendingHit::ERoute::Local)
+    if (hit.knockback == 0.0f || hit.route != PendingHit::ERoute::Local || (ai == nullptr && !target.IsPlayer()))
     {
         return hit.targetAt;
     }
-    if (const auto kind = (*ai)->GetSpec().ai; kind == EMonsterAi::Boss || kind == EMonsterAi::Dummy)
+    if (ai != nullptr)
     {
-        return hit.targetAt;
+        if (const auto kind = (*ai)->GetSpec().ai; kind == EMonsterAi::Boss || kind == EMonsterAi::Dummy)
+        {
+            return hit.targetAt;
+        }
     }
 
     const auto from = target.GetPosition();
@@ -534,6 +541,12 @@ Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit) 
     const Common::Position to{std::clamp(from.x + dx / distance * move, zone.xMin, zone.xMax - kEdgeInset),
                               std::clamp(from.y + dy / distance * move, zone.yMin, zone.yMax - kEdgeInset)};
 
+    if (ai == nullptr)
+    {
+        // 플레이어: 이미 날아오는 자기 이동은 옛 자리 기준이라, 클라이언트가 이 자리를 되보낼 때까지 버린다.
+        target.Get<MoveComponent>().WLock()->ForcePosition(to, now);
+        return to;
+    }
     target.Get<MoveComponent>().WLock()->Teleport(to.x, to.y);
     ai->WLock()->OnKnockedBack(kKnockedPauseSeconds);
     return to;

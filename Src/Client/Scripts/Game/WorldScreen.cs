@@ -124,6 +124,21 @@ public partial class WorldScreen : Node, IPacketScreen
     private int grantedItems_;
     private int reflectKills_;
     private int _knockbacks;
+    private int _knockedMe;
+    private int _dodges;
+    private int _dodgedHits;
+    private double _dodgeReadyAt;
+    private double _dodgeLockUntil;
+    private double _dodgeInvulnUntil;
+    private double _nextAutoDodgeAt;
+    private int _autoDodgeSide = 1;
+    private Key _lastTapKey;
+    private double _lastTapAt = -10;
+
+    // 서버 쿨다운(받은 시각 기준)보다 조금 길게: 보낸 간격이 네트워크에서 좁혀져 도착해도 거절되지 않게.
+    private const double DodgeCooldownSeconds = (Packets.DodgeCooldownMs / 1000.0) + 0.05;
+    private const double DodgeLockSeconds = 0.4;      // 구르는 동안 걷기 입력을 막는다(연출 길이)
+    private const double DoubleTapSeconds = 0.25;
     private double reflectUntil_;   // Now 기준
     private int reflectShownSeconds_ = -1;
     private long gold_ = -1;   // 서버가 처음 알려 주기 전엔 모른다
@@ -901,9 +916,88 @@ public partial class WorldScreen : Node, IPacketScreen
         }
     }
 
+    // 회피 예측: 보내는 즉시 도착 자리로 옮긴다. 아직 안 보낸 걸음을 먼저 보내 서버가 회피 거리를 지금 자리에서 재게 한다.
+    // 서버가 거절하면 Z2CMoveCorrect 가 평소처럼 되돌린다.
+    private void TryDodge(Vector2 direction)
+    {
+        if (myHp_ <= 0 || direction == Vector2.Zero || Now < _dodgeReadyAt || main_.Link is not { Connected: true } link)
+        {
+            return;
+        }
+
+        if (moveDirty_)
+        {
+            link.Send(PacketId.C2ZMove, Packets.Move(x_, y_));
+        }
+
+        const float edge = 0.01f;
+        var step = direction.Normalized() * (Packets.DodgeDistance - 0.01f);
+        var to = (X: Math.Clamp(x_ + step.X, edge, ZoneLayout.WorldMaxX - edge), Y: Math.Clamp(y_ + step.Y, edge, ZoneLayout.WorldMaxY - edge));
+        link.Send(PacketId.C2ZDodge, new Packets.C2ZDodge(new Packets.Position(to.X, to.Y)).ToBytes());
+        hud_.CountSent();
+
+        (x_, y_) = to;
+        moveDirty_ = false;
+        moveSentAt_ = Now;
+        steppedAt_ = Now;
+        _dodgeReadyAt = Now + DodgeCooldownSeconds;
+        _dodgeLockUntil = Now + DodgeLockSeconds;
+        _dodgeInvulnUntil = Now + (Packets.DodgeInvulnMs / 1000.0);
+        _dodges++;
+        mine_?.Dodge(ToWorld(to.X, to.Y), blink: myClass_.Key == "mage");
+    }
+
+    // WASD 두 번 = 그 방향으로 회피(샌드박스와 같은 조작).
+    private bool TryDoubleTapDodge(Key key)
+    {
+        Vector2? screen = key switch
+        {
+            Key.W or Key.Up => new Vector2(0, 1),
+            Key.S or Key.Down => new Vector2(0, -1),
+            Key.A or Key.Left => new Vector2(-1, 0),
+            Key.D or Key.Right => new Vector2(1, 0),
+            _ => null,
+        };
+        if (screen is not { } pressed)
+        {
+            return false;
+        }
+
+        var doubled = key == _lastTapKey && Now - _lastTapAt <= DoubleTapSeconds;
+        (_lastTapKey, _lastTapAt) = doubled ? (Key.None, -10) : (key, Now);
+        if (doubled)
+        {
+            TryDodge(ScreenToGround(pressed));
+        }
+
+        return doubled;
+    }
+
+    private Vector2 LastMoveDirection()
+    {
+        var input = Vector2.Zero;
+        if (Input.IsPhysicalKeyPressed(Key.A) || Input.IsPhysicalKeyPressed(Key.Left)) input.X -= 1;
+        if (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right)) input.X += 1;
+        if (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up)) input.Y += 1;
+        if (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down)) input.Y -= 1;
+        return input == Vector2.Zero ? ScreenToGround(new Vector2(0, 1)) : ScreenToGround(input);
+    }
+
     // 서버는 이미 그 자리로 옮겼다(뒤따르는 이동 알림도 같은 자리). 걸어가지 않고 빠르게 미끄러지게만 그린다.
     private void OnKnockBack(long target, float x, float y)
     {
+        if (target == myId_)
+        {
+            // 서버는 이 좌표를 되보낼 때까지 그 전에 보낸 내 이동을 버린다(EMoveReject.Knocked). 바로 되보낸다.
+            (x_, y_) = (x, y);
+            (serverX_, serverY_) = (x, y);
+            SendCorrectedMove(PacketId.C2ZMove, Packets.Move(x, y));
+            moveDirty_ = false;
+            moveSentAt_ = Now;
+            _dodgeLockUntil = Math.Max(_dodgeLockUntil, Now + 0.2);
+            _knockedMe++;
+        }
+
         if (ViewOf(target) is { } view)
         {
             view.KnockTo(ToWorld(x, y));
@@ -940,6 +1034,10 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         targetView?.PlayHit(damage, mine: target == myId_);
+        if (target == myId_ && damage == 0 && Now < _dodgeInvulnUntil + 0.5 && Now >= reflectUntil_)
+        {
+            _dodgedHits++;
+        }
 
         var skillSpec = GameData.Instance.Get<SkillSpec>(skill);
         // 반사 처치(자기 기술)는 몰이 사냥에서 한꺼번에 많이 나서 불꽃·멈춤 없이 숫자만 띄운다. 0 피해(막음)도 같다.
@@ -1321,6 +1419,14 @@ public partial class WorldScreen : Node, IPacketScreen
             SendChat($"안녕하세요, {login_.Name}입니다");
         }
 
+        if (main_.Options.Dodge && gotoReached_ && now >= _nextAutoDodgeAt)
+        {
+            // 확인용: 제자리 전투 중 좌우로 번갈아 피한다(돌아오도록 방향을 바꾼다).
+            _nextAutoDodgeAt = now + 2.5;
+            TryDodge(new Vector2(_autoDodgeSide, 0));
+            _autoDodgeSide = -_autoDodgeSide;
+        }
+
         if ((tour_ || main_.Options.Fight) && now - autoAttackAt_ >= AutoAttackInterval)
         {
             autoAttackAt_ = now;
@@ -1391,8 +1497,16 @@ public partial class WorldScreen : Node, IPacketScreen
             return;
         }
 
+        if (TryDoubleTapDodge(key.PhysicalKeycode))
+        {
+            return;
+        }
+
         switch (key.PhysicalKeycode)
         {
+            case Key.Space:
+                TryDodge(LastMoveDirection());
+                break;
             case Key.Enter or Key.KpEnter:
                 hud_.FocusChat();
                 GetViewport().SetInputAsHandled();
@@ -1500,6 +1614,11 @@ public partial class WorldScreen : Node, IPacketScreen
         if (myHp_ <= 0)
         {
             return;   // 쓰러진 동안은 서버도 이동을 받지 않는다
+        }
+
+        if (Now < _dodgeLockUntil)
+        {
+            return;   // 구르는 중·밀린 직후: 서버가 정한 자리에서 다시 걷는다
         }
 
         if (OfflineDemoDirection() is { } demo)
@@ -1616,7 +1735,7 @@ public partial class WorldScreen : Node, IPacketScreen
         $"rejected={string.Join(",", rejected_.Select(pair => $"{RejectName(pair.Key)}:{pair.Value}"))} " +
         $"moveCorrected={moveCorrection_.Describe()} " +
         $"lootsSeen={lootsSeen_} pickups={pickupsSent_} pickedGold={pickedGold_} pickedItems={pickedItems_} grantedGold={grantedGold_} grantedItems={grantedItems_} " +
-        $"reflectKills={reflectKills_} knockbacks={_knockbacks} gold={gold_} " +
+        $"reflectKills={reflectKills_} knockbacks={_knockbacks} knockedMe={_knockedMe} dodges={_dodges} dodgedHits={_dodgedHits} gold={gold_} " +
         $"bag={bag_.Describe()} " +
         $"pickupRejected={string.Join(",", pickupRejected_.Select(pair => $"{pair.Key}:{pair.Value}"))} " +
         $"skillNotifies={skillNotifies_} myCastsCanceled={myCastsCanceled_} othersAttacks={othersAttacks_} warned={warnedAttacks_} " +

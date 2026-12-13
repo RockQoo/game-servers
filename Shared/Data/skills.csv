@@ -17,7 +17,7 @@
 #   duration_ms self 효과의 지속 시간(쓰는 순간부터). self 가 아니면 0. 존을 옮기면 꺼진다(HP 처럼 존마다 새로 시작)
 # 반사 처치(7)는 파밍용(Docs/farming.html): 두 직업 모두 4번 칸. 15초 켜짐 / 30초마다 -- 늘 켜 둘 수는 없고 몰이 한 번(약 10~15초)을 받아 낼 만큼.
 #   mp_cost     쓸 때 깎이는 MP(0~). 모자라면 서버가 NotEnoughMp 로 거절하고 쿨다운도 쓰지 않는다. 몬스터(보스 광역)는 MP 가 없어 보지 않는다
-#   knockback   맞은 몬스터를 옮기는 거리(+ = 공격자 반대쪽으로 밀기, - = 공격자 쪽으로 끌어당기기, 0 = 없음). 방향은 판정 때 두 위치(공격자 -> 대상). 플레이어·보스·dummy 는 옮기지 않는다
+#   knockback   맞은 몬스터를 옮기는 거리(+ = 공격자 반대쪽으로 밀기, - = 공격자 쪽으로 끌어당기기, 0 = 없음). 방향은 판정 때 공격자 위치 -> 지금 대상 위치. 보스·dummy 는 옮기지 않는다(플레이어는 옮기고 되보내기 전 이동을 버린다)
 id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms,mp_cost,knockback
 1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0,0,0
 2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2,8
@@ -26,4 +26,4 @@ id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,proje
 5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3,10
 6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2,0
 7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,3,0
-20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0,0,0
+20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0,0,12

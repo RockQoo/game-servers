@@ -21,7 +21,7 @@ public sealed record ClientOptions(
     string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
     string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight", bool Reflect = false,
     bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false, double FpsLogSeconds = 0,
-    bool Sandbox = false, bool SandboxDemo = false, int LagMs = 0)
+    bool Sandbox = false, bool SandboxDemo = false, int LagMs = 0, bool Dodge = false)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -53,7 +53,8 @@ public sealed record ClientOptions(
             args.Contains("--sandbox") || args.Contains("--sandbox-demo"),   // 서버 없이 전투 손맛 맞추기(Scripts/Sandbox)
             args.Contains("--sandbox-demo"),                                 // 샌드박스에서 기술 1~9 와 구르기를 저절로 차례로 쓴다
             // 받은 패킷을 이만큼(ms) 늦게 처리한다: 먼 서버를 흉내 내 전투 예측을 본다. 보내기는 늦추지 않는다
-            int.TryParse(Value("lag-ms", "0"), out var lagMs) ? Math.Clamp(lagMs, 0, 2000) : 0);
+            int.TryParse(Value("lag-ms", "0"), out var lagMs) ? Math.Clamp(lagMs, 0, 2000) : 0,
+            args.Contains("--dodge"));   // 확인용: --fight 로 선 자리에서 2.5초마다 좌우로 번갈아 회피한다
     }
 
     // "x,y" -> 그 자리까지 걸어가 멈춘다(존 경계에 세워 화면을 찍을 때).

@@ -43,6 +43,7 @@ public static class Stats
     public static long ExpGrants;
     public static long LevelUps;
     public static long ReflectsUsed;   // 보낸 수가 아니라 서버 EffectStart 통지 수
+    public static long KnockedSelf;    // 서버가 나를 민 공격 통지(knockTo)를 받아 되보낸 수
     public static long ReflectKills;   // 내 공격 통지의 기술이 자기 효과이고 대상 HP 0
     public static long Chats;
     public static long StampedChatsIn;

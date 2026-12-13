@@ -47,6 +47,12 @@ namespace
         Tests::CheckWireBytes(sample, "0000A0BF00002040");
     }
 
+    TEST(ClientZoneBytesTest, C2ZDodge)
+    {
+        const auto sample = C2ZDodge{.to = Position{.x = -1.25f, .y = 2.5f}};
+        Tests::CheckWireBytes(sample, "0000A0BF00002040");
+    }
+
     TEST(ClientZoneBytesTest, C2ZMailAdd)
     {
         const auto sample = C2ZMailAdd{.title = "가1", .body = "가2", .durationSec = -3000000021001};

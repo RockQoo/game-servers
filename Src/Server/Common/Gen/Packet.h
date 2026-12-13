@@ -45,6 +45,8 @@ namespace Common
         C2ZNpcShopSell = 11,
         // 물약 먹기(itemId). 결과는 Z2CTaskResult + Z2CItemUseResult
         C2ZItemUse = 12,
+        // 회피 이동(구르기·점멸) 도착 좌표. 서버가 거리·쿨다운을 보고 받으면 잠깐 무적, 거절이면 Z2CMoveCorrect
+        C2ZDodge = 13,
 
         // ---- Z2C (1000 ~ 1999) ----
         // Zone -> 클라이언트

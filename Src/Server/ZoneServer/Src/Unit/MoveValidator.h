@@ -67,6 +67,8 @@ private:
     case Common::EMoveReject::TooFar:    return "TooFar";
     case Common::EMoveReject::TooFast:   return "TooFast";
     case Common::EMoveReject::OutOfWorld: return "OutOfWorld";
+    case Common::EMoveReject::Knocked:   return "Knocked";
+    case Common::EMoveReject::DodgeNotReady: return "DodgeNotReady";
     }
     return "Unknown";
 }

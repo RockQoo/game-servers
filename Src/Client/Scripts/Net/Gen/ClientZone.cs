@@ -172,6 +172,34 @@ public static partial class Packets
         public static bool TryRead(ReadOnlySpan<byte> body, out C2ZMove value) => Packets.TryRead(body, out value);
     }
 
+    /// <summary>
+    /// 회피 이동. 클라이언트는 보내는 즉시 도착 좌표로 옮기고 다음 이동부터 그 자리에서 잰다(같은 연결이라 앞서 보낸 이동이 먼저 처리된다).
+    /// 받으면 서버가 DodgeInvulnMs 동안 피해를 받지 않는다(판정 시각 기준). 거절이면 Z2CMoveCorrect 로 되돌린다.
+    /// </summary>
+    public readonly partial record struct C2ZDodge(Packets.Position To) : IPacketData<C2ZDodge>
+    {
+        public const PacketId Id = PacketId.C2ZDodge;
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 8;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            To.Write(ref writer);
+        }
+
+        public static C2ZDodge Read(ref PacketReader reader)
+        {
+            var v0 = Packets.Position.Read(ref reader);
+            return new(v0);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out C2ZDodge value) => Packets.TryRead(body, out value);
+    }
+
     /// <summary>우편 요청. 길이 상한·UTF-8 은 핸들러(PlayerMail)가 보고 MailTextTooLong / MailInvalidText 로 답한다.</summary>
     public readonly partial record struct C2ZMailAdd(string Title, string Body, long DurationSec) : IPacketData<C2ZMailAdd>
     {

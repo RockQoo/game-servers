@@ -185,15 +185,18 @@ void Zone::LogCasts()
 {
     const auto casts = _combat.TakeCastStats();
     const auto reflectKills = _combat.TakeReflectKills();
+    const auto dodgedHits = _combat.TakeDodgedHits();
     const auto killLoots = std::exchange(_killLootOffered, 0);
     const auto killExps = std::exchange(_killExpOffered, 0);
-    if (casts.started == 0 && casts.fired == 0 && casts.canceled == 0 && reflectKills == 0 && killLoots == 0 && killExps == 0)
+    if (casts.started == 0 && casts.fired == 0 && casts.canceled == 0 && reflectKills == 0 && killLoots == 0 && killExps == 0 &&
+        dodgedHits == 0)
     {
         return;
     }
     LOG.Info(ELogCategory::Zone, "시전")
         .KV("Zone", _def.zoneId).KV("Started", casts.started).KV("Fired", casts.fired).KV("Canceled", casts.canceled)
-        .KV("ReflectKills", reflectKills).KV("KillLootOffered", killLoots).KV("KillExpOffered", killExps);
+        .KV("ReflectKills", reflectKills).KV("KillLootOffered", killLoots).KV("KillExpOffered", killExps)
+        .KV("DodgedHits", dodgedHits);
 }
 
 void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,

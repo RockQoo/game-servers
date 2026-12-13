@@ -35,6 +35,10 @@ public sealed class ClientZoneBytesTests
         PacketBytes.Check(new Packets.C2ZMove(new Packets.Position(-1.25f, 2.5f)), "0000A0BF00002040");
 
     [TestMethod]
+    public void C2ZDodge() =>
+        PacketBytes.Check(new Packets.C2ZDodge(new Packets.Position(-1.25f, 2.5f)), "0000A0BF00002040");
+
+    [TestMethod]
     public void C2ZMailAdd() =>
         PacketBytes.Check(new Packets.C2ZMailAdd("가1", "가2", -3000000021001L), "0400EAB080310400EAB08032F77D108245FDFFFF");
 
