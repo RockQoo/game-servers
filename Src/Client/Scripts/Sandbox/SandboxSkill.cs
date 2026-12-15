@@ -42,7 +42,7 @@ public sealed class SandboxSkill
     public float LungeFrom { get; init; }
     public float LungeTo { get; init; }
     // 돌진 중 대상에 닿는 순간 첫 타격(닿지 않으면 HitTimes 에)
-    public bool HitOnContact { get; init; }
+    public bool HasContactHit { get; init; }
 
     // 투사체: Projectile 이 모델 이름(소품, models.json props)이면 HitTimes 마다 Count 개를 Spread 도 부채꼴로 던진다.
     public string? Projectile { get; init; }
@@ -53,11 +53,11 @@ public sealed class SandboxSkill
     public Int32 Count { get; init; } = 1;
     public float SpreadDegrees { get; init; }
     // 맞혀도 끝까지 날아간다
-    public bool Pierce { get; init; }
+    public bool IsPiercing { get; init; }
     // 날며 앞뒤로 돈다(도끼)
-    public bool Spin { get; init; }
+    public bool IsSpinning { get; init; }
     // 모델이 X 로 긴가(창). 아니면 Y 로 길다(칼·도끼)
-    public bool LongAxisX { get; init; }
+    public bool IsLongAxisX { get; init; }
 
     // 마법: 키를 누르고 있으면 범위를 보이고(조준), 떼면 Channel 초 시전 → 클립 → HitTimes 에 판정 요청 → Delay 초 뒤 터진다.
     public SandboxArea Area { get; init; }
@@ -70,20 +70,20 @@ public sealed class SandboxSkill
     // 판정 요청 뒤 터지기까지(서버도 이 시각에 판정)
     public double Delay { get; init; }
     // 하늘에서 떨어진다(운석). 아니면 손에서 날아간다
-    public bool Fall { get; init; }
+    public bool IsFalling { get; init; }
     // 넉백 대신 중심으로 끌어당긴다
-    public bool Pull { get; init; }
+    public bool IsPulling { get; init; }
     // 판정 없이 그 자리로 순간이동
-    public bool Blink { get; init; }
+    public bool IsBlink { get; init; }
     public Color Tint { get; init; } = new(1f, 0.6f, 0.2f);
 
     // 연쇄(체인 라이트닝): 마우스 쪽 ArcDegrees·Range 안 첫 대상에서 ChainRange 안 다음 대상으로 Count 번까지 튄다.
-    public bool Chain { get; init; }
+    public bool IsChain { get; init; }
     public float ChainRange { get; init; } = 5f;
     public double ChainStep { get; init; } = 0.1;
     public float ChainFalloff { get; init; } = 0.8f;
 
-    public bool Aimed => Area != SandboxArea.None;
+    public bool IsAimed => Area != SandboxArea.None;
 
     /// <summary>마지막 타격 뒤 이만큼 지나면 이동·구르기·다른 기술로 끊을 수 있다(클립 초).</summary>
     public float RecoverAfterLastHit { get; init; } = 0.12f;
@@ -91,7 +91,7 @@ public sealed class SandboxSkill
     public float CancelableAt => HitTimes[^1] + RecoverAfterLastHit;
 
     /// <summary>우클릭 연타: 앞 동작이 끊을 수 있게 된 뒤 <see cref="ChainGrace"/> 안에 다시 누르면 다음 단계.</summary>
-    public static readonly SandboxSkill[] BasicChain =
+    public static readonly SandboxSkill[] BasicChainSkills =
     [
         new() { Name = "베기", Clip = "attack", HitTimes = [0.25f], Range = 2.4f, Damage = 18 },
         new() { Name = "올려 베기", Clip = "slash_b", HitTimes = [0.27f], Range = 2.4f, ArcDegrees = 140f, Damage = 22 },
@@ -120,7 +120,7 @@ public sealed class SandboxSkill
             Cooldown = 3, Knockback = 3f, HitStop = 0.08f, Shake = 0.12f },
         new()
         {
-            Name = "방패 돌진", Clip = "shield_dash", HitTimes = [0.55f], HitOnContact = true, Range = 2.0f,
+            Name = "방패 돌진", Clip = "shield_dash", HitTimes = [0.55f], HasContactHit = true, Range = 2.0f,
             ArcDegrees = 100f, Damage = 18, Cooldown = 6,
             Knockback = 4f, Lunge = 4f, LungeFrom = 0.05f, LungeTo = 0.6f, HitStop = 0.09f, Shake = 0.14f,
         },
@@ -135,12 +135,13 @@ public sealed class SandboxSkill
         {
             Name = "도끼 세 자루", Clip = "throw", HitTimes = [0.38f], Range = 12f, Damage = 14, Cooldown = 4,
             Projectile = "proj_hand_axe", ProjectileSpeed = 16f, ProjectileWidth = 0.4f, Count = 3, SpreadDegrees = 30f,
-            Spin = true,
+            IsSpinning = true,
         },
         new()
         {
             Name = "관통 창", Clip = "throw", Speed = 0.8f, HitTimes = [0.38f], Range = 20f, Damage = 40, Cooldown = 6,
-            Projectile = "proj_spear", ProjectileSpeed = 24f, ProjectileWidth = 0.45f, Pierce = true, LongAxisX = true,
+            Projectile = "proj_spear", ProjectileSpeed = 24f, ProjectileWidth = 0.45f, IsPiercing = true,
+            IsLongAxisX = true,
             Knockback = 3f, HitStop = 0.09f, Shake = 0.14f,
         },
     ];

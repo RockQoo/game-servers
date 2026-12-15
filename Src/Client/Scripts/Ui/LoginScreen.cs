@@ -11,7 +11,7 @@ namespace GameClient.Ui;
 public partial class LoginScreen : Node, IPacketScreen
 {
     private const string ConfigPath = "user://client.cfg";
-    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan s_connectTimeout = TimeSpan.FromSeconds(3);
     private const double LoginTimeoutSeconds = 5;
 
     private readonly Main _main;
@@ -22,7 +22,7 @@ public partial class LoginScreen : Node, IPacketScreen
     private LineEdit _password = null!;
     private Button _enter = null!;
     private Label _status = null!;
-    private bool _busy;
+    private bool _isBusy;
     private double _waitingSince = -1;
     private double _now;
     private LoginRetry _retry = new();
@@ -40,7 +40,7 @@ public partial class LoginScreen : Node, IPacketScreen
     {
         BuildStage();
         BuildForm();
-        if (_main.Options.AutoLogin)
+        if (_main.Options.IsAutoLoginEnabled)
         {
             Callable.From(Login).CallDeferred();
         }
@@ -55,7 +55,7 @@ public partial class LoginScreen : Node, IPacketScreen
             Fail("로그인 응답이 없습니다. WorldServer가 떠 있는지 확인하세요");
         }
 
-        if (_retry.Due(_now) && _main.Link is { Connected: true } link)
+        if (_retry.Due(_now) && _main.Link is { IsConnected: true } link)
         {
             Main.Log($"로그인 다시 보내기 {_retry.Retries}/{LoginRetry.MaxRetries} name={_loginName}");
             link.Send(PacketId.C2WLogin, Packets.Login(_loginName, _loginPassword));
@@ -71,7 +71,7 @@ public partial class LoginScreen : Node, IPacketScreen
         }
 
         _waitingSince = -1;
-        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name,
+        if (!Packets.TryReadLoginResult(packet.BodyBytes, out var errorCode, out var playerId, out var name,
             out var characterClass, out var level))
         {
             Fail("로그인 응답을 읽지 못했습니다");
@@ -175,7 +175,7 @@ public partial class LoginScreen : Node, IPacketScreen
         UiKit.Label(box, "이름", 13, UiKit.Muted);
         _name = UiKit.Input(box, "이름", defaultName);
         UiKit.Label(box, "비밀번호", 13, UiKit.Muted);
-        _password = UiKit.Input(box, "비밀번호", _main.Options.Password, secret: true);
+        _password = UiKit.Input(box, "비밀번호", _main.Options.Password, isSecret: true);
         _password.TextSubmitted += _ => Login();
         _name.TextSubmitted += _ => Login();
 
@@ -187,7 +187,7 @@ public partial class LoginScreen : Node, IPacketScreen
 
     private async void Login()
     {
-        if (_busy)
+        if (_isBusy)
         {
             return;
         }
@@ -206,11 +206,11 @@ public partial class LoginScreen : Node, IPacketScreen
             return;
         }
 
-        _busy = true;
+        _isBusy = true;
         _enter.Disabled = true;
         SetStatus("Gateway에 접속하는 중...", UiKit.Muted);
         var link = new GameLink();
-        var error = await link.ConnectAsync(address[..colon], port, ConnectTimeout);
+        var error = await link.ConnectAsync(address[..colon], port, s_connectTimeout);
         if (!IsInsideTree())
         {
             link.Dispose();
@@ -239,7 +239,7 @@ public partial class LoginScreen : Node, IPacketScreen
         _waitingSince = -1;
         _retry = new LoginRetry();
         _main.Detach();
-        _busy = false;
+        _isBusy = false;
         _enter.Disabled = false;
         SetStatus(message, UiKit.Danger);
     }

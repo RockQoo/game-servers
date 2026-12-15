@@ -23,7 +23,7 @@ public partial class ClassSelectScreen : Node, IPacketScreen
     private Node3D _stage = null!;
     private double _waitingSince = -1;
     private double _now;
-    private bool _busy;
+    private bool _isBusy;
 
     public ClassSelectScreen(Main main, string server, string name, string password)
     {
@@ -43,7 +43,7 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         Main.Log($"직업 선택 화면 name={_name} classes={string.Join(",", Classes.Select(spec => spec.Key))}");
 
         // --auto 는 --class 의 직업을 고른다. --class=ask 면 사람이 고를 때까지 기다린다(스크린샷용).
-        if (_main.Options.AutoLogin
+        if (_main.Options.IsAutoLoginEnabled
             && Classes.FirstOrDefault(spec => spec.Key == _main.Options.Class) is { Name.Length: > 0 } auto)
         {
             GetTree().CreateTimer(AutoPickDelaySeconds).Timeout += () => Choose(auto);
@@ -67,7 +67,7 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         }
 
         _waitingSince = -1;
-        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name,
+        if (!Packets.TryReadLoginResult(packet.BodyBytes, out var errorCode, out var playerId, out var name,
             out var characterClass, out var level))
         {
             Fail("로그인 응답을 읽지 못했습니다");
@@ -92,9 +92,9 @@ public partial class ClassSelectScreen : Node, IPacketScreen
 
     private void Choose(ClassSpec spec)
     {
-        if (_busy || _main.Link is not { Connected: true } link)
+        if (_isBusy || _main.Link is not { IsConnected: true } link)
         {
-            if (_main.Link is not { Connected: true })
+            if (_main.Link is not { IsConnected: true })
             {
                 _main.ShowLogin("연결이 끊겼습니다. 다시 로그인하세요");
             }
@@ -102,7 +102,7 @@ public partial class ClassSelectScreen : Node, IPacketScreen
             return;
         }
 
-        _busy = true;
+        _isBusy = true;
         foreach (var button in _buttons)
         {
             button.Disabled = true;

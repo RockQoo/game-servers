@@ -22,7 +22,7 @@ public static class Shop
         (ZoneLayout.MinXOf(npc.Zone) + npc.X, ZoneLayout.MinYOf(npc.Zone) + npc.Y);
 
     /// <summary>서버는 거리 &lt;= ShopRange 를 받는다. 이동 확정이 틱 끝이라 조금 안쪽에서만 보낸다.</summary>
-    public static bool InRange(NpcRow npc, float x, float y, float margin = 1f)
+    public static bool IsInRange(NpcRow npc, float x, float y, float margin = 1f)
     {
         var (nx, ny) = PositionOf(npc);
         var reach = Npc.ShopRange - margin;
@@ -36,8 +36,8 @@ public static class Shop
     public static bool IsPotion(ItemRow item) => item.ItemType == ItemType.Potion;
 
     /// <summary>물약 단축키(5 = HP, 6 = MP)가 고르는 종류: 그 자원을 채우는 물약 중 번호가 가장 작은 것.</summary>
-    public static UInt16? PotionFor(GameData data, bool mp) =>
-        data.ItemTable.All.Where(item => IsPotion(item) && (mp ? item.Mp > 0 : item.Hp > 0))
+    public static UInt16? PotionFor(GameData data, bool isMpPotion) =>
+        data.ItemTable.All.Where(item => IsPotion(item) && (isMpPotion ? item.Mp > 0 : item.Hp > 0))
             .Select(item => (UInt16?)item.Id).FirstOrDefault();
 
     /// <summary>

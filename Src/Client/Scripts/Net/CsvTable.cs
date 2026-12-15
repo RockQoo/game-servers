@@ -114,11 +114,11 @@ public sealed class CsvTable
     {
         var cells = new List<string>();
         var cell = new StringBuilder();
-        var quoted = false;
+        var isInQuotes = false;
         for (var i = 0; i < line.Length; i++)
         {
             var c = line[i];
-            if (quoted)
+            if (isInQuotes)
             {
                 if (c == '"' && i + 1 < line.Length && line[i + 1] == '"')
                 {
@@ -127,7 +127,7 @@ public sealed class CsvTable
                 }
                 else if (c == '"')
                 {
-                    quoted = false;
+                    isInQuotes = false;
                 }
                 else
                 {
@@ -136,7 +136,7 @@ public sealed class CsvTable
             }
             else if (c == '"')
             {
-                quoted = true;
+                isInQuotes = true;
             }
             else if (c == ',')
             {

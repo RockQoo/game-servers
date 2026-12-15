@@ -67,11 +67,11 @@ public partial class Hud : CanvasLayer
 
     public void CountSent() => _sent++;
 
-    public void Refresh(float x, float y, float serverX, float serverY, double rttMs, SightCounts sight, bool tour)
+    public void Refresh(float x, float y, float serverX, float serverY, double rttMs, SightCounts sight, bool isTouring)
     {
         var zoneId = _world.ZoneId;
         _zone.Text = $"존 {zoneId}";
-        _process.Text = $"{ZoneLayout.ProcessOf(zoneId)}{(tour ? "  ·  자동 순회 중" : string.Empty)}";
+        _process.Text = $"{ZoneLayout.ProcessOf(zoneId)}{(isTouring ? "  ·  자동 순회 중" : string.Empty)}";
         _position.Text = $"내 좌표     {x,6:F1}, {y,6:F1}";
         _server.Text = float.IsNaN(serverX) ? "서버 확인   (기다리는 중)" : $"서버 확인   {serverX,6:F1}, {serverY,6:F1}";
         _network.Text = $"왕복 {(rttMs < 0 ? "-" : $"{rttMs:F1} ms")}  ·  받음 {_received}  ·  보냄 {_sent}";
@@ -101,11 +101,11 @@ public partial class Hud : CanvasLayer
         _goldTween.TweenCallback(Callable.From(() => _gold.Text = $"골드  {gold:N0}"));
     }
 
-    public void SetLevel(Packets.LevelInfo level, bool leveledUp)
+    public void SetLevel(Packets.LevelInfo level, bool hasLeveledUp)
     {
         _level.Text = GameData.Levels.Describe(level);
         _exp.Value = GameData.Levels.ExpRatio(level);
-        if (!leveledUp)
+        if (!hasLeveledUp)
         {
             return;
         }
@@ -150,8 +150,8 @@ public partial class Hud : CanvasLayer
 
     public void AddSystemLine(string text) => AddLine($"· {text}", UiKit.Info);
 
-    public void AddChatLine(string who, string text, bool mine) =>
-        AddLine($"{who}: {text}", mine ? UiKit.Accent : Colors.White);
+    public void AddChatLine(string who, string text, bool isMine) =>
+        AddLine($"{who}: {text}", isMine ? UiKit.Accent : Colors.White);
 
     public void FocusChat() => _chatInput.GrabFocus();
 
@@ -312,9 +312,9 @@ public partial class Hud : CanvasLayer
         var order = 1;
         foreach (var (branch, row) in _botRows)
         {
-            var lit = branch == state;
-            row.Text = $"{(lit ? "▶" : "  ")} {order++}. {BotDisplay.StateName(branch)}";
-            UiKit.SetColor(row, lit ? UiKit.Accent : UiKit.Muted);
+            var isLit = branch == state;
+            row.Text = $"{(isLit ? "▶" : "  ")} {order++}. {BotDisplay.StateName(branch)}";
+            UiKit.SetColor(row, isLit ? UiKit.Accent : UiKit.Muted);
         }
     }
 
@@ -339,9 +339,9 @@ public partial class Hud : CanvasLayer
             {
                 var (column, row) = ZoneLayout.CellOf(zoneId);
                 var rect = new Rect2(column * cell, row * cell, cell, cell);
-                var current = world.Entered && zoneId == world.ZoneId;
-                DrawRect(rect, new Color(ZoneLayout.GroundOf(zoneId)).Darkened(current ? 0f : 0.25f));
-                var text = new Color(1, 1, 1, current ? 0.95f : 0.55f);
+                var isCurrent = world.HasEntered && zoneId == world.ZoneId;
+                DrawRect(rect, new Color(ZoneLayout.GroundOf(zoneId)).Darkened(isCurrent ? 0f : 0.25f));
+                var text = new Color(1, 1, 1, isCurrent ? 0.95f : 0.55f);
                 DrawString(UiKit.Font, rect.Position + new Vector2(6, 18), $"{zoneId}", fontSize: 14, modulate: text);
                 DrawString(UiKit.Font, rect.Position + new Vector2(6, 36), ZoneLayout.NameOf(zoneId),
                     HorizontalAlignment.Left, cell - 8, 11, text);
@@ -371,12 +371,12 @@ public partial class Hud : CanvasLayer
 
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.3f), filled: false, width: 1);
 
-            foreach (var (x, y, fresh) in world.OtherPositions)
+            foreach (var (x, y, isFresh) in world.OtherPositions)
             {
-                DrawCircle(ToMap(x, y), 4, new Color(1, 1, 1, fresh ? 0.95f : 0.35f));
+                DrawCircle(ToMap(x, y), 4, new Color(1, 1, 1, isFresh ? 0.95f : 0.35f));
             }
 
-            if (world.Entered)
+            if (world.HasEntered)
             {
                 var (x, y) = world.MyPosition;
                 DrawCircle(ToMap(x, y), 6, Colors.Black);
@@ -384,7 +384,8 @@ public partial class Hud : CanvasLayer
             }
         }
 
-        private static Color EdgeColor(UInt32 a, UInt32 b) => ZoneLayout.SameProcess(a, b) ? UiKit.Info : UiKit.Accent;
+        private static Color EdgeColor(UInt32 a, UInt32 b) =>
+            ZoneLayout.IsSameProcess(a, b) ? UiKit.Info : UiKit.Accent;
 
         private Vector2 ToMap(float x, float y) =>
             new(x / ZoneLayout.WorldMaxX * Size.X, (1 - (y / ZoneLayout.WorldMaxY)) * Size.Y);

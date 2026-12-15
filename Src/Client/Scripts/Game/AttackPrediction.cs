@@ -9,7 +9,7 @@ public sealed class AttackPrediction
     // 이 안에 결과가 없으면 허공을 벤 것으로 본다(범위 기술이 아무도 못 맞히면 서버는 알리지 않는다).
     public const double ResultWindow = 1.5;
 
-    private readonly Dictionary<Byte, (double SentAt, bool Confirmed)> _pending = [];
+    private readonly Dictionary<Byte, (double SentAt, bool Confirmed)> _pendingAttacks = [];
     private double _leadSum;
 
     public Int32 Predicted { get; private set; }
@@ -21,27 +21,27 @@ public sealed class AttackPrediction
 
     public void OnSent(Byte skill, double now)
     {
-        _pending[skill] = (now, false);
+        _pendingAttacks[skill] = (now, false);
         Predicted++;
     }
 
     /// <summary>내 공격 결과. 참이면 이미 예측으로 튼 동작이라 다시 틀지 않는다(범위 기술은 대상마다 결과가 오므로 창 안이면 모두 참).</summary>
     public bool OnResult(Byte skill, double now)
     {
-        if (!_pending.TryGetValue(skill, out var entry))
+        if (!_pendingAttacks.TryGetValue(skill, out var entry))
         {
             return false;
         }
 
         if (now - entry.SentAt > ResultWindow)
         {
-            _pending.Remove(skill);
+            _pendingAttacks.Remove(skill);
             return false;
         }
 
         if (!entry.Confirmed)
         {
-            _pending[skill] = (entry.SentAt, true);
+            _pendingAttacks[skill] = (entry.SentAt, true);
             Confirmed++;
             _leadSum += now - entry.SentAt;
         }
@@ -52,12 +52,12 @@ public sealed class AttackPrediction
     /// <summary>참이면 예측으로 튼 동작을 끊어야 한다(아직 결과가 하나도 오지 않은 공격의 거절).</summary>
     public bool OnRejected(Byte skill)
     {
-        if (!_pending.TryGetValue(skill, out var entry) || entry.Confirmed)
+        if (!_pendingAttacks.TryGetValue(skill, out var entry) || entry.Confirmed)
         {
             return false;
         }
 
-        _pending.Remove(skill);
+        _pendingAttacks.Remove(skill);
         RolledBack++;
         return true;
     }

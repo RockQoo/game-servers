@@ -15,7 +15,7 @@ public sealed class ModelLibrary
     private readonly Dictionary<string, (PackedScene? Scene, Aabb Bounds)> _cache = [];
 
     // 모델이 둘뿐이라 같은 모습끼리는 이 색으로 가린다.
-    private static readonly Color[] PlayerColors =
+    private static readonly Color[] s_playerColors =
     [
         new("#4fc3f7"), new("#81c784"), new("#ff8a65"), new("#ba68c8"),
         new("#fff176"), new("#f06292"), new("#4db6ac"), new("#a1887f"),
@@ -26,7 +26,7 @@ public sealed class ModelLibrary
 
     // 모델과 다른 자리의 비트를 써서 모델이 같아도 색은 갈린다.
     public static Color ColorFor(Int64 id) =>
-        PlayerColors[Mix(id) / (UInt64)Characters.Length % (UInt64)PlayerColors.Length];
+        s_playerColors[Mix(id) / (UInt64)Characters.Length % (UInt64)s_playerColors.Length];
 
     // SplitMix64 마무리 단계로 64비트 전부를 섞는다: 플레이어 id 는 시각 기반이라 하위 비트로만 고르면 모두 같은 모델이 된다.
     private static UInt64 Mix(Int64 id)

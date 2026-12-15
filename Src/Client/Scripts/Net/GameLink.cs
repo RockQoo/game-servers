@@ -9,7 +9,7 @@ namespace GameClient.Net;
 /// </summary>
 public sealed class GameLink : IDisposable
 {
-    private readonly ConcurrentQueue<InboundPacket> _inbound = new();
+    private readonly ConcurrentQueue<InboundPacket> _inboundPackets = new();
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
     private TcpClient? _client;
@@ -21,7 +21,7 @@ public sealed class GameLink : IDisposable
     /// <summary>살아 있으면 null.</summary>
     public string? ClosedReason => _closedReason;
 
-    public bool Connected => _stream is not null && _closedReason is null;
+    public bool IsConnected => _stream is not null && _closedReason is null;
 
     /// <summary>실패하면 예외 대신 이유 문자열을 돌려준다(성공이면 null).</summary>
     public async Task<string?> ConnectAsync(string host, Int32 port, TimeSpan timeout)
@@ -47,14 +47,14 @@ public sealed class GameLink : IDisposable
         }
     }
 
-    public bool TryDequeue(out InboundPacket packet) => _inbound.TryDequeue(out packet);
+    public bool TryDequeue(out InboundPacket packet) => _inboundPackets.TryDequeue(out packet);
 
     /// <summary>
     /// 부하 봇 로그인 측정이 응답을 Task.Delay 주기(약 15ms) 없이 바로 보려고 쓴다. 전제: 한 번에 한 곳만 기다린다.
     /// </summary>
     public async Task WaitForPacketAsync(TimeSpan timeout)
     {
-        if (!_inbound.IsEmpty || _closedReason is not null)
+        if (!_inboundPackets.IsEmpty || _closedReason is not null)
         {
             return;
         }
@@ -64,7 +64,7 @@ public sealed class GameLink : IDisposable
         var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _waiter, waiter);
         // 걸어 두는 사이에 들어온 것
-        if (!_inbound.IsEmpty || _closedReason is not null)
+        if (!_inboundPackets.IsEmpty || _closedReason is not null)
         {
             Interlocked.Exchange(ref _waiter, null);
             return;
@@ -87,24 +87,24 @@ public sealed class GameLink : IDisposable
     private void WakeWaiter() => Interlocked.Exchange(ref _waiter, null)?.TrySetResult();
 
     /// <summary>본문이 64KB 를 넘으면 보내지 않는다(보냈다면 Gateway 가 연결을 끊는다).</summary>
-    public void Send(PacketId id, Byte[] body)
+    public void Send(PacketId id, Byte[] bodyBytes)
     {
-        if (!Connected || PacketFrame.Build(id, body, Packets.MaxClientSendBodyBytes) is not { } frame)
+        if (!IsConnected || PacketFrame.Build(id, bodyBytes, Packets.MaxClientSendBodyBytes) is not { } frameBytes)
         {
             return;
         }
 
-        _ = SendFrameAsync(frame);
+        _ = SendFrameAsync(frameBytes);
     }
 
-    private async Task SendFrameAsync(Byte[] frame)
+    private async Task SendFrameAsync(Byte[] frameBytes)
     {
         try
         {
             await _sendLock.WaitAsync(_shutdown.Token);
             try
             {
-                await _stream!.WriteAsync(frame, _shutdown.Token);
+                await _stream!.WriteAsync(frameBytes, _shutdown.Token);
             }
             finally
             {
@@ -141,7 +141,7 @@ public sealed class GameLink : IDisposable
                 FrameReadResult result;
                 while ((result = reader.TryRead(out var packet)) == FrameReadResult.Packet)
                 {
-                    _inbound.Enqueue(packet with { ReceivedAt = receivedAt });
+                    _inboundPackets.Enqueue(packet with { ReceivedAt = receivedAt });
                 }
 
                 if (Volatile.Read(ref _waiter) is not null)

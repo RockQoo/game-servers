@@ -168,9 +168,9 @@ public sealed class GameDataSnapshotTests
     public void ZoneServersAndGround()
     {
         GameData.Load(FindDataDir());
-        Assert.IsTrue(ZoneLayout.SameProcess(1, 2));
-        Assert.IsFalse(ZoneLayout.SameProcess(1, 3));
-        Assert.IsTrue(ZoneLayout.SameProcess(4, 5));
+        Assert.IsTrue(ZoneLayout.IsSameProcess(1, 2));
+        Assert.IsFalse(ZoneLayout.IsSameProcess(1, 3));
+        Assert.IsTrue(ZoneLayout.IsSameProcess(4, 5));
         Assert.AreEqual("ZoneServer 2", ZoneLayout.ProcessOf(6));
         Assert.AreEqual(2u, ZoneLayout.IdAt(0, 0));
         Assert.AreEqual(6u, ZoneLayout.IdAt(2, 1));

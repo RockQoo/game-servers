@@ -43,9 +43,9 @@ public partial class WorldScreen
     {
         foreach (var npc in GameData.Instance.NpcTable.All)
         {
-            var shop = npc.Role == NpcRole.Shop;
+            var isShop = npc.Role == NpcRole.Shop;
             var view = new CharacterView(_main.Models.Create(npc.Model, CharacterHeight), CharacterHeight,
-                shop ? $"{npc.Name}\n[상점] 클릭·F" : npc.Name, shop ? UiKit.Good : UiKit.Muted, mine: false);
+                isShop ? $"{npc.Name}\n[상점] 클릭·F" : npc.Name, isShop ? UiKit.Good : UiKit.Muted, isMine: false);
             _actors.AddChild(view);
             view.HideHpBar();
             var (x, y) = Shop.PositionOf(npc);
@@ -63,14 +63,14 @@ public partial class WorldScreen
             npc.Walk(dt, Now, ToWorld);
         }
 
-        if (_shopTarget is { } target && Shop.InRange(target, _x, _y))
+        if (_shopTarget is { } target && Shop.IsInRange(target, _x, _y))
         {
             _shopTarget = null;
             OpenShop(target);
         }
 
         // 서버는 사기 때마다 거리를 본다: 멀어지면 닫아 거절될 요청을 막는다.
-        if (_shopNpc is { } open && !Shop.InRange(open, _x, _y, margin: 0))
+        if (_shopNpc is { } open && !Shop.IsInRange(open, _x, _y, margin: 0))
         {
             CloseShop("상점에서 멀어져 창을 닫았습니다.");
         }
@@ -79,7 +79,7 @@ public partial class WorldScreen
     /// <summary>상점 NPC 를 눌렀으면 true. 범위 밖이면 걸어간 뒤 연다.</summary>
     private bool TryClickNpc(Vector2 screenPosition)
     {
-        if (!_entered || GroundAt(screenPosition) is not { } point)
+        if (!_hasEntered || GroundAt(screenPosition) is not { } point)
         {
             return false;
         }
@@ -104,7 +104,7 @@ public partial class WorldScreen
     /// <summary>F 키: 열려 있으면 닫고, 아니면 상점 거리 안의 가장 가까운 상점 주인 창을 연다.</summary>
     private void InteractShop()
     {
-        if (!_entered)
+        if (!_hasEntered)
         {
             return;
         }
@@ -115,7 +115,7 @@ public partial class WorldScreen
             return;
         }
 
-        var near = _npcs.Where(npc => npc.Row.Role == NpcRole.Shop && Shop.InRange(npc.Row, _x, _y))
+        var near = _npcs.Where(npc => npc.Row.Role == NpcRole.Shop && Shop.IsInRange(npc.Row, _x, _y))
             .OrderBy(npc => ((npc.X - _x) * (npc.X - _x)) + ((npc.Y - _y) * (npc.Y - _y)))
             .Select(npc => (NpcRow?)npc.Row)
             .FirstOrDefault();
@@ -132,7 +132,7 @@ public partial class WorldScreen
 
     private void WalkToShop(NpcRow npc)
     {
-        if (Shop.InRange(npc, _x, _y))
+        if (Shop.IsInRange(npc, _x, _y))
         {
             OpenShop(npc);
             return;
@@ -150,7 +150,7 @@ public partial class WorldScreen
             return null;
         }
 
-        if (!UiKit.Typing(GetViewport()) && (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.A)
+        if (!UiKit.IsTyping(GetViewport()) && (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.A)
             || Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.D)))
         {
             _shopTarget = null;
@@ -190,7 +190,7 @@ public partial class WorldScreen
 
     public void BuyFromShop(UInt16 itemId, Int32 count)
     {
-        if (_shopNpc is not { } npc || _myHp <= 0 || _main.Link is not { Connected: true } link)
+        if (_shopNpc is not { } npc || _myHp <= 0 || _main.Link is not { IsConnected: true } link)
         {
             return;
         }
@@ -201,7 +201,7 @@ public partial class WorldScreen
 
     public void SellToShop(Int64 itemId, Int32 count)
     {
-        if (_shopNpc is null || _main.Link is not { Connected: true } link)
+        if (_shopNpc is null || _main.Link is not { IsConnected: true } link)
         {
             return;
         }
@@ -212,7 +212,7 @@ public partial class WorldScreen
 
     public void UseItem(Int64 itemId)
     {
-        if (_main.Link is not { Connected: true } link)
+        if (_main.Link is not { IsConnected: true } link)
         {
             return;
         }
@@ -228,10 +228,10 @@ public partial class WorldScreen
     }
 
     /// <summary>단축키 5 = HP 물약, 6 = MP 물약. 같은 종류 묶음 중 먼저 생긴 것을 먹는다.</summary>
-    private void UsePotion(bool mp)
+    private void UsePotion(bool isMpPotion)
     {
-        var what = mp ? "MP 물약" : "HP 물약";
-        if (Shop.PotionFor(GameData.Instance, mp) is not { } type || _bag.FirstOf(type) is not { } stack)
+        var what = isMpPotion ? "MP 물약" : "HP 물약";
+        if (Shop.PotionFor(GameData.Instance, isMpPotion) is not { } type || _bag.FirstOf(type) is not { } stack)
         {
             _hud.AddSystemLine($"가방에 {what}이 없습니다. 마을 상점에서 살 수 있습니다.");
             return;
@@ -241,14 +241,14 @@ public partial class WorldScreen
     }
 
     /// <summary>MP 가 모자라면 보내지 않는다(서버도 NotEnoughMp 로 거절한다). 기본 공격은 0 이라 늘 통과.</summary>
-    private bool HasMpFor(SkillSpec skill, bool manual)
+    private bool HasMpFor(SkillSpec skill, bool isManual)
     {
         if (skill.MpCost <= _myMp || _myMaxMp <= 0)
         {
             return true;
         }
 
-        if (manual)
+        if (isManual)
         {
             _hud.AddSystemLine($"{skill.Name}: MP가 모자랍니다 (필요 {skill.MpCost}, 지금 {_myMp}). 6으로 MP 물약을 먹을 수 있습니다.");
         }
@@ -263,7 +263,7 @@ public partial class WorldScreen
         _hpNotifies++;
         if (notify.UnitId == _myId)
         {
-            if (!OwnHpFilter.Accept(notify.ZoneId, _zoneId))
+            if (!OwnHpFilter.ShouldAccept(notify.ZoneId, _zoneId))
             {
                 return;
             }
@@ -361,13 +361,13 @@ public partial class WorldScreen
     /// <summary>--shop-demo: 단계마다 결과 패킷을 다 받으면 다음으로 간다. 한 단계가 너무 오래 걸리면 다음으로 넘긴다(요약에 오류가 남는다).</summary>
     private void UpdateShopDemo()
     {
-        if (!_main.Options.ShopDemo || !_snapshotSeen || _shopDemo == ShopDemoStep.Done)
+        if (!_main.Options.IsShopDemoEnabled || !_hasSnapshot || _shopDemo == ShopDemoStep.Done)
         {
             return;
         }
 
-        var stuck = Now - _shopDemoSince > ShopDemoStepTimeout;
-        if (_shopDemoPending > 0 && !stuck)
+        var isStuck = Now - _shopDemoSince > ShopDemoStepTimeout;
+        if (_shopDemoPending > 0 && !isStuck)
         {
             return;
         }
@@ -378,8 +378,8 @@ public partial class WorldScreen
                 if (_shopNpc is not null)
                 {
                     NextShopDemoStep(ShopDemoStep.Buy, "데모: 상점에 왔습니다. HP 물약 3개, MP 물약 2개를 삽니다.");
-                    BuyDemoPotion(mp: false, 3);
-                    BuyDemoPotion(mp: true, 2);
+                    BuyDemoPotion(isMpPotion: false, 3);
+                    BuyDemoPotion(isMpPotion: true, 2);
                 }
                 else if (_shopTarget is null)
                 {
@@ -396,26 +396,27 @@ public partial class WorldScreen
                 NextShopDemoStep(ShopDemoStep.SpendMp, "데모: 반사 처치(키 4)로 MP를 씁니다.");
                 if (reflect >= 0)
                 {
-                    TryUseSelfSkill(reflect, manual: true);
+                    TryUseSelfSkill(reflect, isManual: true);
                 }
 
                 break;
 
             case ShopDemoStep.SpendMp:
-                if (_mpSpent == 0 && !stuck)
+                if (_mpSpent == 0 && !isStuck)
                 {
                     // 기술의 MP 통지를 기다린다
                     return;
                 }
 
                 NextShopDemoStep(ShopDemoStep.Drink, "데모: HP 물약(5)과 MP 물약(6)을 먹습니다.");
-                DrinkDemoPotion(mp: false);
-                DrinkDemoPotion(mp: true);
+                DrinkDemoPotion(isMpPotion: false);
+                DrinkDemoPotion(isMpPotion: true);
                 break;
 
             case ShopDemoStep.Drink:
                 NextShopDemoStep(ShopDemoStep.Sell, "데모: HP 물약 하나를 팝니다.");
-                if (Shop.PotionFor(GameData.Instance, mp: false) is { } hpPotion && _bag.FirstOf(hpPotion) is { } stack)
+                if (Shop.PotionFor(GameData.Instance, isMpPotion: false) is { } hpPotion
+                    && _bag.FirstOf(hpPotion) is { } stack)
                 {
                     _shopDemoPending++;
                     SellToShop(stack.ItemId, 1);
@@ -438,18 +439,18 @@ public partial class WorldScreen
         _hud.AddSystemLine(line);
     }
 
-    private void BuyDemoPotion(bool mp, Int32 count)
+    private void BuyDemoPotion(bool isMpPotion, Int32 count)
     {
-        if (Shop.PotionFor(GameData.Instance, mp) is { } type)
+        if (Shop.PotionFor(GameData.Instance, isMpPotion) is { } type)
         {
             _shopDemoPending++;
             BuyFromShop(type, count);
         }
     }
 
-    private void DrinkDemoPotion(bool mp)
+    private void DrinkDemoPotion(bool isMpPotion)
     {
-        if (Shop.PotionFor(GameData.Instance, mp) is { } type && _bag.FirstOf(type) is { } stack)
+        if (Shop.PotionFor(GameData.Instance, isMpPotion) is { } type && _bag.FirstOf(type) is { } stack)
         {
             _shopDemoPending++;
             UseItem(stack.ItemId);
@@ -485,7 +486,7 @@ public partial class WorldScreen
         private (float X, float Y) _target = (x, y);
         private Int32 _step;
         private double _restUntil;
-        private bool _resting;
+        private bool _isResting;
 
         public void Walk(float dt, double now, Func<float, float, Vector3> toWorld)
         {
@@ -497,9 +498,9 @@ public partial class WorldScreen
             var to = new Vector2(_target.X - X, _target.Y - Y);
             if (to.Length() < 0.2f)
             {
-                if (!_resting)
+                if (!_isResting)
                 {
-                    _resting = true;
+                    _isResting = true;
                     // 도착하면 2~4초 쉰다
                     _restUntil = now + 2 + (_step % 3);
                 }
@@ -509,7 +510,7 @@ public partial class WorldScreen
                     return;
                 }
 
-                _resting = false;
+                _isResting = false;
                 _step++;
                 _target = Shop.WanderPoint(Row, _step);
                 return;

@@ -31,9 +31,9 @@ public partial class Hud
     private IReadOnlyList<Packets.MailInfo> _mails = [];
     private Int32 _cutAtEnter;
 
-    public bool BagOpen => _bagWindow.Visible;
+    public bool IsBagOpen => _bagWindow.Visible;
 
-    public bool MailOpen => _mailWindow.Visible;
+    public bool IsMailOpen => _mailWindow.Visible;
 
     private void BuildInventory(Control root)
     {
@@ -114,8 +114,8 @@ public partial class Hud
     /// <param name="from">캐릭터의 화면 위치.</param>
     public void FlyIntoBag(Vector2 from, UInt16 type)
     {
-        var gold = type == LootView.Gold;
-        var size = gold ? 18f : 16f;
+        var isGold = type == LootView.Gold;
+        var size = isGold ? 18f : 16f;
         var token = new Panel
         {
             Size = new Vector2(size, size),
@@ -130,10 +130,10 @@ public partial class Hud
             BorderWidthTop = 2,
             BorderWidthRight = 2,
             BorderWidthBottom = 2,
-            CornerRadiusTopLeft = gold ? 9 : 3,
-            CornerRadiusTopRight = gold ? 9 : 3,
-            CornerRadiusBottomLeft = gold ? 9 : 3,
-            CornerRadiusBottomRight = gold ? 9 : 3,
+            CornerRadiusTopLeft = isGold ? 9 : 3,
+            CornerRadiusTopRight = isGold ? 9 : 3,
+            CornerRadiusBottomLeft = isGold ? 9 : 3,
+            CornerRadiusBottomRight = isGold ? 9 : 3,
         });
         _root.AddChild(token);
 
@@ -235,11 +235,11 @@ public partial class Hud
 
     private PanelContainer FilledSlot(Packets.ItemStack stack)
     {
-        var potion = GameData.Instance.ItemTable.Find(stack.TemplateId) is { } item && Shop.IsPotion(item);
+        var isPotion = GameData.Instance.ItemTable.Find(stack.TemplateId) is { } item && Shop.IsPotion(item);
         var slot = Slot(
             $"{LootView.NameOf(stack.TemplateId)} x{stack.Count}\nitemId " +
-            $"{stack.ItemId}{(potion ? "\n눌러서 먹기" : string.Empty)}");
-        if (potion)
+            $"{stack.ItemId}{(isPotion ? "\n눌러서 먹기" : string.Empty)}");
+        if (isPotion)
         {
             slot.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
             slot.GuiInput += @event =>

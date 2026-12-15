@@ -17,9 +17,9 @@ public sealed class PingTimer
     public PingTimer(double connectedAt) => _lastSentAt = connectedAt;
 
     /// <summary>true 면 보낸 것으로 기록한다: 부르는 쪽이 C2WPing 을 보낸다.</summary>
-    public bool Due(double now, bool inZone)
+    public bool Due(double now, bool isInZone)
     {
-        var interval = inZone ? ZoneIntervalSeconds : LobbyIntervalSeconds;
+        var interval = isInZone ? ZoneIntervalSeconds : LobbyIntervalSeconds;
         if (now - _lastSentAt < interval)
         {
             return false;

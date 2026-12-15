@@ -8,14 +8,14 @@ namespace GameClient.Net;
 public sealed class MpOrder
 {
     private UInt32 _zoneId;
-    private bool _known;
+    private bool _hasLast;
     private UInt32 _last;
 
     /// <summary>입장 통지(Z2CEnterZoneNotify)를 받았을 때. 새 존은 순번을 0 부터 센다.</summary>
     public void Reset(UInt32 zoneId)
     {
         _zoneId = zoneId;
-        _known = false;
+        _hasLast = false;
     }
 
     /// <summary>마지막 입장 존의 통지이고 그 존에서 받은 가장 큰 순번 이상이면 true(같은 순번은 같은 값이다). 넘침은 차이로 비교한다.</summary>
@@ -26,12 +26,12 @@ public sealed class MpOrder
             return false;
         }
 
-        if (_known && unchecked((Int32)(seq - _last)) < 0)
+        if (_hasLast && unchecked((Int32)(seq - _last)) < 0)
         {
             return false;
         }
 
-        _known = true;
+        _hasLast = true;
         _last = seq;
         return true;
     }

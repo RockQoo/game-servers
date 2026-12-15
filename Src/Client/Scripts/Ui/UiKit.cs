@@ -136,13 +136,13 @@ public static class UiKit
         return button;
     }
 
-    public static LineEdit Input(Node parent, string placeholder, string text = "", bool secret = false)
+    public static LineEdit Input(Node parent, string placeholder, string text = "", bool isSecret = false)
     {
         var input = new LineEdit
         {
             PlaceholderText = placeholder,
             Text = text,
-            Secret = secret,
+            Secret = isSecret,
             CustomMinimumSize = new Vector2(0, 36),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
@@ -168,5 +168,5 @@ public static class UiKit
     };
 
     /// <summary>입력 칸에 포커스가 있으면 이동 키를 받지 않는다.</summary>
-    public static bool Typing(Viewport viewport) => viewport.GuiGetFocusOwner() is LineEdit;
+    public static bool IsTyping(Viewport viewport) => viewport.GuiGetFocusOwner() is LineEdit;
 }

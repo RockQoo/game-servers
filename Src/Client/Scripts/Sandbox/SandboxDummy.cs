@@ -69,14 +69,14 @@ public sealed partial class SandboxDummy : Node3D
                 Position + (away.LengthSquared() > 0.0001f ? away.Normalized() : Vector3.Forward) * hit.Knockback;
             _knockT = 0;
             // 끌려올 때는 넘어지지 않는다
-            var big = hit.Knockback >= 2.5f;
-            var clip = big ? "knockback" : "hit";
-            _actor.Play(clip, blend: 0.05, restart: true);
+            var isBig = hit.Knockback >= 2.5f;
+            var clip = isBig ? "knockback" : "hit";
+            _actor.Play(clip, blend: 0.05, shouldRestart: true);
             _busyFor = _actor.ClipLength(clip);
         }
         else
         {
-            _actor.Play("hit", blend: 0.05, restart: true);
+            _actor.Play("hit", blend: 0.05, shouldRestart: true);
             _busyFor = _actor.ClipLength("hit");
         }
     }
@@ -102,8 +102,8 @@ public sealed partial class SandboxDummy : Node3D
 
         var toHome = _home - Position;
         toHome.Y = 0;
-        var walking = _sinceHit > ReturnAfter && toHome.Length() > 0.05f;
-        if (walking)
+        var isWalking = _sinceHit > ReturnAfter && toHome.Length() > 0.05f;
+        if (isWalking)
         {
             var step = Math.Min(toHome.Length(), ReturnSpeed * (float)delta);
             Position += toHome.Normalized() * step;
@@ -112,7 +112,7 @@ public sealed partial class SandboxDummy : Node3D
 
         if (_busyFor <= 0)
         {
-            _actor.Play(walking ? "walk" : "idle", blend: 0.2);
+            _actor.Play(isWalking ? "walk" : "idle", blend: 0.2);
         }
     }
 

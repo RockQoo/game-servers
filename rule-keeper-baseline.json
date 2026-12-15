@@ -2,13 +2,6 @@
   "version": 1,
   "entries": [
     {
-      "fingerprint": "9d597a64c68ec5e2d6544bac1f12d2ec",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/AoiOverlay.cs",
-      "text": "var inWorld = cellX >= 0 && cellX < ZoneLayout.WorldMaxX && cellY >= 0 && cellY < ZoneLayout.WorldMaxY;",
-      "count": 1
-    },
-    {
       "fingerprint": "4f9c86394af89cbaa678e1d78d45d3c3",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/AoiOverlay.cs",
@@ -37,27 +30,6 @@
       "count": 1
     },
     {
-      "fingerprint": "4188aa4247aa7d4abb16ef3aec5f21a9",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/AoiOverlay.cs",
-      "text": "private static readonly Color NearColor = new(1.00f, 0.85f, 0.25f, 0.22f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "8e7ab7a11d295242d68a3f34f9c696ae",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/AoiOverlay.cs",
-      "text": "private static readonly Color FarColor = new(0.35f, 0.65f, 1.00f, 0.16f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f78bcf2ee84010702f34f3f724ee6d17",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/AoiOverlay.cs",
-      "text": "private static readonly Color SelfColor = new(0.95f, 0.25f, 0.25f, 0.30f);",
-      "count": 1
-    },
-    {
       "fingerprint": "499c5d9ba3e1d063999da4a87442bed8",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Game/AttackPrediction.cs",
@@ -72,66 +44,10 @@
       "count": 1
     },
     {
-      "fingerprint": "158794a4cb4352505ac9fa393203ee76",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/AttackPrediction.cs",
-      "text": "private readonly Dictionary<Byte, (double SentAt, bool Confirmed)> _pending = [];",
-      "count": 1
-    },
-    {
       "fingerprint": "9ea17973f4f7a5f1dd706f56bcd5036a",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/AttackPrediction.cs",
       "text": "public double AverageLeadMs => Confirmed > 0 ? _leadSum / Confirmed * 1000 : 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "2a765c91b37fefc6f97c8867f69f6043",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "public void Dodge(Vector3 to, bool blink)",
-      "count": 1
-    },
-    {
-      "fingerprint": "3e37a19e4719042804af30cf9e5a7714",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "public CharacterView(Node3D model, float height, string name, Color nameColor, bool mine, Color? ringColor = null)",
-      "count": 1
-    },
-    {
-      "fingerprint": "60b4c314460f7d28b53038c398d7fb1a",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "var moving = toTarget.LengthSquared() > 0.0004f;",
-      "count": 1
-    },
-    {
-      "fingerprint": "802cd29902b46a9f75afb7c10eb2a244",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "private void ShowDamage(Int32 damage, bool mine) =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "9f093c3da606894ef2c35284939dfcfe",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "private bool _dead;",
-      "count": 1
-    },
-    {
-      "fingerprint": "b6c14bf69e36e735c17e3f923020949b",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "public void PlayHit(Int32 damage, bool mine)",
-      "count": 1
-    },
-    {
-      "fingerprint": "f60f8b4318b4b36d9328aeac3c01104b",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "var dead = hp <= 0;",
       "count": 1
     },
     {
@@ -142,18 +58,18 @@
       "count": 1
     },
     {
+      "fingerprint": "0ddcc6c46dd7fe9645c3c11b541872bc",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/CharacterView.cs",
+      "text": "var isMoving = toTarget.LengthSquared() > 0.0004f;",
+      "count": 1
+    },
+    {
       "fingerprint": "19a528c381b66ffdd7021551ab372213",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/CharacterView.cs",
       "text": "var image = Image.CreateEmpty(BarWidth + 4, BarHeight + 4, false, Image.Format.Rgba8);",
       "count": 2
-    },
-    {
-      "fingerprint": "1deb14a2ed046363c38a26b39af93f94",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "_model.Rotation = new Vector3(moving ? Mathf.Sin(_walkPhase) * 0.08f : 0f, 0, 0);",
-      "count": 1
     },
     {
       "fingerprint": "30a5d8c2aad735fad6479e1c705e0cbb",
@@ -167,13 +83,6 @@
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/CharacterView.cs",
       "text": "_body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, _facing, Mathf.Clamp(dt * 14f, 0, 1)), 0);",
-      "count": 1
-    },
-    {
-      "fingerprint": "3845bee7d43e7f7789b545b1d23da2d7",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "FloatText(damage.ToString(), mine ? new Color(\"#ff5a4e\") : Colors.White, size: 64,",
       "count": 1
     },
     {
@@ -191,17 +100,31 @@
       "count": 1
     },
     {
-      "fingerprint": "512f57dd836602b60aac576783c07c45",
+      "fingerprint": "46c19495a744956f36367a198c1909c7",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "var moving = toTarget.LengthSquared() > 0.0004f;",
+      "text": "FloatText(damage.ToString(), isMine ? new Color(\"#ff5a4e\") : Colors.White, size: 64,",
       "count": 1
+    },
+    {
+      "fingerprint": "582eccc62cb30a0f98b8c32734e6f45a",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/CharacterView.cs",
+      "text": "isMine ? UiKit.Accent : ringColor is { } ring ? ring with { A = 0.85f } : new Color(1, 1, 1, 0.55f),",
+      "count": 2
     },
     {
       "fingerprint": "69e47a56cf4e37237499e0607617f149",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/CharacterView.cs",
       "text": "_ring.Scale = new Vector3(scale, 0.15f, scale);",
+      "count": 1
+    },
+    {
+      "fingerprint": "6f413521ef380b4a8f5b449073c86446",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/CharacterView.cs",
+      "text": "(_barAnchor, _barFill) = AddBar(new Vector3(0, height + 0.2f, 0), isMine ? UiKit.Accent : new Color(\"#e0473c\"));",
       "count": 1
     },
     {
@@ -219,10 +142,10 @@
       "count": 3
     },
     {
-      "fingerprint": "7b769df7666b3610feeccc3d23599a1a",
+      "fingerprint": "77c830e49b690672d4a6ae27f904221a",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "(_barAnchor, _barFill) = AddBar(new Vector3(0, height + 0.2f, 0), mine ? UiKit.Accent : new Color(\"#e0473c\"));",
+      "text": "_model.Position = new Vector3(0, isMoving ? Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.12f : 0f, 0);",
       "count": 1
     },
     {
@@ -261,17 +184,17 @@
       "count": 1
     },
     {
+      "fingerprint": "c810b7b63c6ff4779ad4e8579fe5d173",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/CharacterView.cs",
+      "text": "_model.Rotation = new Vector3(isMoving ? Mathf.Sin(_walkPhase) * 0.08f : 0f, 0, 0);",
+      "count": 1
+    },
+    {
       "fingerprint": "cf5f8a993b31316a305965f6f9c5f9e8",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/CharacterView.cs",
       "text": "_name = UiKit.Nameplate(name, new Vector3(0, height + 0.6f, 0), nameColor);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d462d470a71e4b7f744babbdac7a0bfe",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "_model.Position = new Vector3(0, moving ? Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.12f : 0f, 0);",
       "count": 1
     },
     {
@@ -310,13 +233,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f6a5632b221762718f2618c576bc75a7",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "mine ? UiKit.Accent : ringColor is { } ring ? ring with { A = 0.85f } : new Color(1, 1, 1, 0.55f),",
-      "count": 2
-    },
-    {
       "fingerprint": "fe22f5a9a3d4af821e4e15ed22799bcf",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/CharacterView.cs",
@@ -324,10 +240,10 @@
       "count": 1
     },
     {
-      "fingerprint": "e85d9d69212aa79316edc408905e406e",
+      "fingerprint": "8311e52ee6b594d45bf334c482a95be7",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Game/CharacterView.cs",
-      "text": "public CharacterView(Node3D model, float height, string name, Color nameColor, bool mine, Color? ringColor = null)",
+      "text": "public CharacterView(Node3D model, float height, string name, Color nameColor, bool isMine, Color? ringColor = null)",
       "count": 1
     },
     {
@@ -345,18 +261,11 @@
       "count": 1
     },
     {
-      "fingerprint": "a0e3f35ff7a90bba7e151813e1d0c185",
-      "ruleId": "RKCS002",
+      "fingerprint": "14cf175139b4b9b2e3c0cd2c1c0faf99",
+      "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
-      "text": "bool projectile)",
+      "text": "Square(a.Lerp(b, (float)(age / ProjectileTime)), MarkerSize * 1.4f, Faded(s_clientColor, 1));",
       "count": 1
-    },
-    {
-      "fingerprint": "b32de9d4ee7d8844cb768bc0c84d30df",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
-      "text": "bool Projectile, bool Rejected);",
-      "count": 2
     },
     {
       "fingerprint": "1da5db04e389436d6d4c8b2aefdfec47",
@@ -366,17 +275,10 @@
       "count": 1
     },
     {
-      "fingerprint": "844e35fb4162b43d594e5fd78e8a1923",
+      "fingerprint": "9231615585fc584374473453ab360066",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
-      "text": "Line(a, b, Faded(ClientColor, fade * 0.8f));",
-      "count": 1
-    },
-    {
-      "fingerprint": "a6f71ef2e59868b9ce11def146acb3a5",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
-      "text": "Square(a.Lerp(b, (float)(age / ProjectileTime)), MarkerSize * 1.4f, Faded(ClientColor, 1));",
+      "text": "Line(a, b, Faded(s_clientColor, fade * 0.8f));",
       "count": 1
     },
     {
@@ -391,62 +293,6 @@
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
       "text": "public override void _Process(double delta)",
-      "count": 1
-    },
-    {
-      "fingerprint": "16413ecd217cab5eb59a2ae4fc052222",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
-      "text": "private static readonly Color MeleeColor = new(1.00f, 0.60f, 0.20f, 0.55f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "33e62aca211a7aafebe5d1e128d1375a",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
-      "text": "private static readonly Color RangedColor = new(0.35f, 0.80f, 1.00f, 0.45f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "4e5d4255f7352a4f77a90aef8f8a13fe",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
-      "text": "private static readonly Color ServerColor = new(0.25f, 0.90f, 0.40f, 0.95f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6e9d3b0ecd68132ca4a065c3d880ea5e",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
-      "text": "private static readonly Color RejectColor = new(1.00f, 0.25f, 0.25f, 0.95f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "8b133514acbfb365cb74b078fe8ba8f3",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/CombatOverlay.cs",
-      "text": "private static readonly Color ClientColor = new(1.00f, 1.00f, 1.00f, 0.85f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "a1e09c6834ddae0ce3fe3489d67e6f26",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/HitFeel.cs",
-      "text": "public bool ShakeOn { get; set; } = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "bda095d06387ff3c561bc3965a91d2a8",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/HitFeel.cs",
-      "text": "public void OnHit(Vector3 target, Vector3? from, bool byMe, bool onMe, bool killed)",
-      "count": 3
-    },
-    {
-      "fingerprint": "e9aed276d5c5ccd8b302a73ed6d7ffb4",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/HitFeel.cs",
-      "text": "public bool HitStopOn { get; set; } = true;",
       "count": 1
     },
     {
@@ -499,13 +345,6 @@
       "count": 2
     },
     {
-      "fingerprint": "a261e98b10c438204106650a21b2f0ce",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/HitFeel.cs",
-      "text": "if (HitStopOn && nowMs - _lastStopMs >= MinStopGap * 1000)",
-      "count": 1
-    },
-    {
       "fingerprint": "a69b4730f0d3dceada0912ca3d7bfe4b",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/HitFeel.cs",
@@ -527,52 +366,17 @@
       "count": 1
     },
     {
-      "fingerprint": "b5024ce28872e2e64fde7960d3ea6c20",
+      "fingerprint": "c5a6a7248c7d1e23c3101a3848afa1d2",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/HitFeel.cs",
-      "text": "_stopEndMs = nowMs + (UInt64)((killed ? KillStopSeconds : HitStopSeconds) * 1000);",
+      "text": "if (IsHitStopOn && nowMs - _lastStopMs >= MinStopGap * 1000)",
       "count": 1
     },
     {
-      "fingerprint": "4d380961cb69e9c0e1aa4677bde680c4",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/Hud.cs",
-      "text": "var lit = branch == state;",
-      "count": 1
-    },
-    {
-      "fingerprint": "63f3fe1ea92eecc8fbf231acc310b1da",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/Hud.cs",
-      "text": "public void SetLevel(Packets.LevelInfo level, bool leveledUp)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6b084e3c65e03ae7b7e56db317777d22",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/Hud.cs",
-      "text": "public void AddChatLine(string who, string text, bool mine) =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "9eb6e25cee79b5a9462a25ac36174a58",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/Hud.cs",
-      "text": "foreach (var (x, y, fresh) in world.OtherPositions)",
-      "count": 1
-    },
-    {
-      "fingerprint": "a0d90cee5d2d28c679af3ee49b99bb11",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/Hud.cs",
-      "text": "public void Refresh(float x, float y, float serverX, float serverY, double rttMs, SightCounts sight, bool tour)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d995c1be75c95a654cb0df0f4b6ebf76",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/Hud.cs",
-      "text": "var current = world.Entered && zoneId == world.ZoneId;",
+      "fingerprint": "f49bd9903d83c501e4ec799719c71cb8",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/HitFeel.cs",
+      "text": "_stopEndMs = nowMs + (UInt64)((isKilled ? KillStopSeconds : HitStopSeconds) * 1000);",
       "count": 1
     },
     {
@@ -581,6 +385,13 @@
       "path": "Src/Client/Scripts/Game/Hud.cs",
       "text": "_chatLines.CustomMinimumSize = new Vector2(0, 200);",
       "count": 1
+    },
+    {
+      "fingerprint": "0762dbd8bd6f853ccc7e28c6471aa62b",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/Hud.cs",
+      "text": "var text = new Color(1, 1, 1, isCurrent ? 0.95f : 0.55f);",
+      "count": 2
     },
     {
       "fingerprint": "081e531aa9aa233b2e56ce87fd748020",
@@ -618,6 +429,13 @@
       "count": 1
     },
     {
+      "fingerprint": "252884329cb531ecb28161e1b912bdb6",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/Hud.cs",
+      "text": "DrawCircle(ToMap(x, y), 4, new Color(1, 1, 1, isFresh ? 0.95f : 0.35f));",
+      "count": 3
+    },
+    {
       "fingerprint": "2a9be27a6cd646f96f4484edc472de2b",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/Hud.cs",
@@ -644,13 +462,6 @@
       "path": "Src/Client/Scripts/Game/Hud.cs",
       "text": "_toast = UiKit.Panel(root, Control.LayoutPreset.CenterTop, new Vector2(0, 40), new Vector2(360, 0));",
       "count": 2
-    },
-    {
-      "fingerprint": "32669b73ab5b5882d365ea04e41aa3c6",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/Hud.cs",
-      "text": "DrawCircle(ToMap(x, y), 4, new Color(1, 1, 1, fresh ? 0.95f : 0.35f));",
-      "count": 3
     },
     {
       "fingerprint": "346d8c6151a56bbdaf17edf5c1251756",
@@ -741,6 +552,13 @@
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/Hud.cs",
       "text": "_botTitle = UiKit.Label(box, \"-\", 16, UiKit.Accent);",
+      "count": 1
+    },
+    {
+      "fingerprint": "8326c9c1db45b00ab1c26d1f75663eba",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/Hud.cs",
+      "text": "DrawRect(rect, new Color(ZoneLayout.GroundOf(zoneId)).Darkened(isCurrent ? 0f : 0.25f));",
       "count": 1
     },
     {
@@ -842,13 +660,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c6cd31c96a6aac784d487ccf46386580",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/Hud.cs",
-      "text": "var text = new Color(1, 1, 1, current ? 0.95f : 0.55f);",
-      "count": 2
-    },
-    {
       "fingerprint": "c8b9b15e1e7ea91c1fa4becbc3240655",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/Hud.cs",
@@ -919,13 +730,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f104c48916fb4ffd6312e8c75f9fe72f",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/Hud.cs",
-      "text": "DrawRect(rect, new Color(ZoneLayout.GroundOf(zoneId)).Darkened(current ? 0f : 0.25f));",
-      "count": 1
-    },
-    {
       "fingerprint": "f7ea8ebb139ef5d3cc2b705ae7ad330f",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/Hud.cs",
@@ -968,45 +772,10 @@
       "count": 1
     },
     {
-      "fingerprint": "1b64cafa69a6daaaffbb1d70f248339f",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/HudInventory.cs",
-      "text": "var potion = GameData.Instance.ItemTable.Find(stack.TemplateId) is { } item && Shop.IsPotion(item);",
-      "count": 1
-    },
-    {
-      "fingerprint": "8621a265bdc7f404aac4ea9a07d23e7e",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/HudInventory.cs",
-      "text": "public bool BagOpen => _bagWindow.Visible;",
-      "count": 1
-    },
-    {
-      "fingerprint": "872f60dab7b3a51af9ec5e32242c4e97",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/HudInventory.cs",
-      "text": "var gold = type == LootView.Gold;",
-      "count": 1
-    },
-    {
-      "fingerprint": "fae72d9da903fd7d73d65c24fa4dcba3",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/HudInventory.cs",
-      "text": "public bool MailOpen => _mailWindow.Visible;",
-      "count": 1
-    },
-    {
       "fingerprint": "0ae05ca7d1496210c2b948dce43b798e",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/HudInventory.cs",
       "text": "var panel = UiKit.Panel(root, Control.LayoutPreset.BottomRight, new Vector2(-16, -64), Vector2.Zero);",
-      "count": 2
-    },
-    {
-      "fingerprint": "12d87c226bbbf34b8e066aeeae36a8d8",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/HudInventory.cs",
-      "text": "var size = gold ? 18f : 16f;",
       "count": 2
     },
     {
@@ -1031,10 +800,24 @@
       "count": 1
     },
     {
+      "fingerprint": "303a45591d62b1dddb11d3bdf5789e36",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/HudInventory.cs",
+      "text": "CornerRadiusBottomLeft = isGold ? 9 : 3,",
+      "count": 2
+    },
+    {
       "fingerprint": "323558ac466b7ffb43240d3aa9246ba8",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/HudInventory.cs",
       "text": "var lift = new Vector2(0, -Mathf.Max(80f, start.DistanceTo(end) * 0.35f));",
+      "count": 2
+    },
+    {
+      "fingerprint": "359e890a4473f6b1cd65be4b063480f6",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/HudInventory.cs",
+      "text": "var size = isGold ? 18f : 16f;",
       "count": 2
     },
     {
@@ -1050,6 +833,13 @@
       "path": "Src/Client/Scripts/Game/HudInventory.cs",
       "text": "}), 0f, 1f, 0.6).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Sine);",
       "count": 1
+    },
+    {
+      "fingerprint": "5417b7f8db94115b3e895e65bcd3658f",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/HudInventory.cs",
+      "text": "CornerRadiusTopLeft = isGold ? 9 : 3,",
+      "count": 2
     },
     {
       "fingerprint": "66e532194989d476c232854ec19c3f90",
@@ -1073,13 +863,6 @@
       "count": 1
     },
     {
-      "fingerprint": "78a327299bb75c47a94d1b1e02b0e17e",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/HudInventory.cs",
-      "text": "CornerRadiusTopLeft = gold ? 9 : 3,",
-      "count": 2
-    },
-    {
       "fingerprint": "7afeb77c4ebc1613a9dd41678c461ae8",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/HudInventory.cs",
@@ -1091,13 +874,6 @@
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/HudInventory.cs",
       "text": "CustomMinimumSize = new Vector2(26, 26),",
-      "count": 2
-    },
-    {
-      "fingerprint": "829cbb218a4d78b33375e72b7bfad5d8",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/HudInventory.cs",
-      "text": "CornerRadiusBottomLeft = gold ? 9 : 3,",
       "count": 2
     },
     {
@@ -1113,13 +889,6 @@
       "path": "Src/Client/Scripts/Game/HudInventory.cs",
       "text": "BorderColor = new Color(0, 0, 0, 0.6f),",
       "count": 1
-    },
-    {
-      "fingerprint": "974d3d8640ff9e61b87ee5fef3b7e81b",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/HudInventory.cs",
-      "text": "CornerRadiusBottomRight = gold ? 9 : 3,",
-      "count": 2
     },
     {
       "fingerprint": "975ad6ba8153ec171df910705b7f4fda",
@@ -1148,13 +917,6 @@
       "path": "Src/Client/Scripts/Game/HudInventory.cs",
       "text": "var pose = new Node3D { RotationDegrees = new Vector3(0, -65, 0) };",
       "count": 1
-    },
-    {
-      "fingerprint": "aebd72f2f4671edda5575e253b325466",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/HudInventory.cs",
-      "text": "CornerRadiusTopRight = gold ? 9 : 3,",
-      "count": 2
     },
     {
       "fingerprint": "aee0952d6826184d8f5aeaf2a282e85c",
@@ -1218,6 +980,20 @@
       "path": "Src/Client/Scripts/Game/HudInventory.cs",
       "text": "camera.LookAtFromPosition(camera.Position, new Vector3(0, 0.45f, 0), Vector3.Up);",
       "count": 1
+    },
+    {
+      "fingerprint": "df66da02c682217e8fb91c30847d39c1",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/HudInventory.cs",
+      "text": "CornerRadiusTopRight = isGold ? 9 : 3,",
+      "count": 2
+    },
+    {
+      "fingerprint": "e08f6bfc8ba2518257cb359db6f7e6f8",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/HudInventory.cs",
+      "text": "CornerRadiusBottomRight = isGold ? 9 : 3,",
+      "count": 2
     },
     {
       "fingerprint": "e48a81c49417ce4e029f2d49cfa88859",
@@ -1290,27 +1066,6 @@
       "count": 1
     },
     {
-      "fingerprint": "46239162571b656309dff32b6118fd6c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/HudShop.cs",
-      "text": "public bool ShopOpen => _shopWindow.Visible;",
-      "count": 1
-    },
-    {
-      "fingerprint": "54342ca543a74d05ab8705e9ddeea6c6",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/HudShop.cs",
-      "text": "public void SetShopState(Int64 gold, IReadOnlyList<Packets.ItemStack> bag)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ff1c0ca0d60c12abacecddba5abbfa1e",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/HudShop.cs",
-      "text": "private IReadOnlyList<Packets.ItemStack> _shopBag = [];",
-      "count": 1
-    },
-    {
       "fingerprint": "4331a810271202971cde8231dc48c4dd",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/HudShop.cs",
@@ -1374,13 +1129,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0edbd26b9d3625b6da7c4aaa7f0ce296",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/LootView.cs",
-      "text": "var gold = type == Gold;",
-      "count": 1
-    },
-    {
       "fingerprint": "1a11d2a0fa6db3f40a1ccc80472d4136",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/LootView.cs",
@@ -1395,13 +1143,6 @@
       "count": 3
     },
     {
-      "fingerprint": "34e4f1b21bbbdd82c6618ac117735652",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/LootView.cs",
-      "text": "RotationDegrees = gold ? new Vector3(90, 0, 0) : Vector3.Zero,",
-      "count": 1
-    },
-    {
       "fingerprint": "3844ef5d4acc0530c82786e14b362200",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/LootView.cs",
@@ -1409,10 +1150,10 @@
       "count": 1
     },
     {
-      "fingerprint": "50ca4b7bf9802fbfe506550bbd9d7c6e",
+      "fingerprint": "4361d6512924b507b4359ced044d6866",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/LootView.cs",
-      "text": "Metallic = gold ? 0.8f : 0f,",
+      "text": "Metallic = isGold ? 0.8f : 0f,",
       "count": 1
     },
     {
@@ -1421,6 +1162,13 @@
       "path": "Src/Client/Scripts/Game/LootView.cs",
       "text": ": new BoxMesh { Size = new Vector3(0.35f, 0.35f, 0.35f) },",
       "count": 3
+    },
+    {
+      "fingerprint": "787a014693914389abb401ff182cadcf",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/LootView.cs",
+      "text": "RotationDegrees = isGold ? new Vector3(90, 0, 0) : Vector3.Zero,",
+      "count": 1
     },
     {
       "fingerprint": "8d779ccf5028ac4395492283e58a6901",
@@ -1437,6 +1185,13 @@
       "count": 3
     },
     {
+      "fingerprint": "b2a1b507e139fe754c3019df5ff3d8d5",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/LootView.cs",
+      "text": "Roughness = isGold ? 0.3f : 0.7f,",
+      "count": 2
+    },
+    {
       "fingerprint": "c500787470b2b1c3556b52dabde0fcb0",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/LootView.cs",
@@ -1449,13 +1204,6 @@
       "path": "Src/Client/Scripts/Game/LootView.cs",
       "text": "tween.TweenProperty(this, \"scale\", Vector3.Zero, 0.3).SetEase(Tween.EaseType.In);",
       "count": 1
-    },
-    {
-      "fingerprint": "edff0d40ffa91dc0d97f9630be1d2499",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/LootView.cs",
-      "text": "Roughness = gold ? 0.3f : 0.7f,",
-      "count": 2
     },
     {
       "fingerprint": "1d68bbc1c905c09c3330829f012b9f50",
@@ -1504,13 +1252,6 @@
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/ModelLibrary.cs",
       "text": "var scale = bounds.Size.Y > 0.0001f ? height / bounds.Size.Y : 1f;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e303f69ce79e0c5e0a5d7a56cd827bd9",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/ModelLibrary.cs",
-      "text": "private static readonly Color[] PlayerColors =",
       "count": 1
     },
     {
@@ -1626,76 +1367,6 @@
       "count": 1
     },
     {
-      "fingerprint": "1f9dc02c14a7b40046085d19fa9bde4a",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/SkillEffects.cs",
-      "text": "private static readonly Color FillColor = new(1.00f, 0.35f, 0.10f, 0.50f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "baa32ad55306cc0938b4e7426e359d7b",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/SkillEffects.cs",
-      "text": "private static readonly Color AreaColor = new(1.00f, 0.20f, 0.10f, 0.28f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "0cc97a6204194e94617ae41019a1cca0",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Bots.cs",
-      "text": "var west = ZoneLayout.IdAt(column - 1, row) != 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "2d41c71faf5a592bd3962e7e192a6bd2",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Bots.cs",
-      "text": "private bool _botPanelOn;",
-      "count": 1
-    },
-    {
-      "fingerprint": "35236f56a394f646a5a105615170144e",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Bots.cs",
-      "text": "private readonly List<Packets.Position> _offlinePath = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "4f89805695836b6ed25a2d05c236547e",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Bots.cs",
-      "text": ".GroupBy(other => other.BotState).OrderBy(group => group.Key)",
-      "count": 1
-    },
-    {
-      "fingerprint": "5f64eb972f0f1bf217b09bf419726933",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Bots.cs",
-      "text": "private readonly HashSet<Int64> _offlineBotsSeen = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "b0bf4c9c10b6b7bf7abff5065f769e98",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Bots.cs",
-      "text": "private (float X, float Y)[]? _demoRoute;",
-      "count": 1
-    },
-    {
-      "fingerprint": "fdb9504c042cf4090c88ce6805c7eaab",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Bots.cs",
-      "text": "private readonly HashSet<Int64> _devBotsSeen = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "fe1aead80bf8cbfe51e94186db8f1644",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Bots.cs",
-      "text": ".Select(group => $\"{group.Key}:{group.Count()}\");",
-      "count": 1
-    },
-    {
       "fingerprint": "13eabe4305005abbc5dccdb7fdd80f25",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/WorldScreen.Bots.cs",
@@ -1759,55 +1430,6 @@
       "count": 1
     },
     {
-      "fingerprint": "13f2831abc6d15c80a4b3a15247a9865",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "private bool HasMpFor(SkillSpec skill, bool manual)",
-      "count": 1
-    },
-    {
-      "fingerprint": "22ac892163daf33f695dbe645d4101a1",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "private bool _resting;",
-      "count": 1
-    },
-    {
-      "fingerprint": "41a85bc766f4c339741c6f489228f678",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "var shop = npc.Role == NpcRole.Shop;",
-      "count": 1
-    },
-    {
-      "fingerprint": "5f0dbf6cf37b3e5f670e7f260cd6cb91",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "private void BuyDemoPotion(bool mp, Int32 count)",
-      "count": 1
-    },
-    {
-      "fingerprint": "7f4a6301c5b2ddf222f9c9ed57d4d105",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "private void UsePotion(bool mp)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ad42a4d9f0fb72517374f30415669194",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "private void DrinkDemoPotion(bool mp)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c04de7c9907d7ae8e225fc8ac24d6fb4",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "var stuck = Now - _shopDemoSince > ShopDemoStepTimeout;",
-      "count": 1
-    },
-    {
       "fingerprint": "eeb181b818fc7022a201cd6d75aad552",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
@@ -1822,13 +1444,6 @@
       "count": 1
     },
     {
-      "fingerprint": "433ed9651871f552601719ca2213bc4f",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "BuyDemoPotion(mp: false, 3);",
-      "count": 1
-    },
-    {
       "fingerprint": "b95f7014051acee9a25ddc0f904b307f",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
@@ -1840,6 +1455,13 @@
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
       "text": "_restUntil = now + 2 + (_step % 3);",
+      "count": 1
+    },
+    {
+      "fingerprint": "ccd00910c45543c6707ca1eda0f291d0",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
+      "text": "BuyDemoPotion(isMpPotion: false, 3);",
       "count": 1
     },
     {
@@ -1868,251 +1490,6 @@
       "ruleId": "RKCS015",
       "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
       "text": "using GameClient.Net;",
-      "count": 1
-    },
-    {
-      "fingerprint": "0c97fb8897c1bbd04dba5609ed710b67",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private bool _entered;",
-      "count": 1
-    },
-    {
-      "fingerprint": "11ac081ab7de064adb9cc725d1f26fca",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private bool _moveDirty;",
-      "count": 1
-    },
-    {
-      "fingerprint": "33f8bdc702910786ece6cdc124610e24",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var near = _others.Values.Any(other => other.Kind == UnitKind.Monster && other.Hp > 0",
-      "count": 1
-    },
-    {
-      "fingerprint": "4a006c899d10cb02603fe0224241b4e0",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var mine = target == _myId;",
-      "count": 1
-    },
-    {
-      "fingerprint": "4b44aca83d3ab02342b10b30520f116c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var pickup = requestPacketId == (UInt16)PacketId.C2ZPickup;",
-      "count": 1
-    },
-    {
-      "fingerprint": "51e646b2d219ef0fc779594c8fa4ad53",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "if (_bag.TryApply(task, out var changed, out var removed))",
-      "count": 1
-    },
-    {
-      "fingerprint": "56c4c0ab40387df56db3ee88287edf4c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private bool _gotoReached;",
-      "count": 1
-    },
-    {
-      "fingerprint": "637b487b3621b42def2557cdd423f122",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private bool _tour;",
-      "count": 1
-    },
-    {
-      "fingerprint": "65c3de3111acb5a6734097a223ad947d",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var doubled = key == _lastTapKey && Now - _lastTapAt <= DoubleTapSeconds;",
-      "count": 1
-    },
-    {
-      "fingerprint": "6ec50f9a14288cfc95b12a0793d2fcc4",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var walking =",
-      "count": 1
-    },
-    {
-      "fingerprint": "953bdc6412d48178de6715fef327b2a6",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private bool _pvp;",
-      "count": 1
-    },
-    {
-      "fingerprint": "970dcad72045accf7aa4c9567e4ddc81",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var crossProcess = ZoneLayout.ProcessOf(previous) != ZoneLayout.ProcessOf(zoneId);",
-      "count": 1
-    },
-    {
-      "fingerprint": "99b67382571f40de6d0b275fcbe06488",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var granted = requestPacketId == 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "9c998b44c69cd57398dff9f26ef6673e",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var mine = notify.Caster == _myId;",
-      "count": 1
-    },
-    {
-      "fingerprint": "b32d9e7275560e141c1195028dbf6eff",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var monster = unit.Kind == UnitKind.Monster;",
-      "count": 1
-    },
-    {
-      "fingerprint": "bb7cfd6d4c351467d478933e8f6ed4ab",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var ownAccepted = mine && OwnHpFilter.Accept(notifyZoneId, _zoneId);",
-      "count": 1
-    },
-    {
-      "fingerprint": "c504716ffec361615a0f666049728100",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var manual = slot is not null;",
-      "count": 1
-    },
-    {
-      "fingerprint": "ca8866536e128ecaa6127ef9b24acd78",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void OnItemPicked(bool pickup, bool granted, UInt16 type)",
-      "count": 2
-    },
-    {
-      "fingerprint": "db5026b2e211a8419e5c0a901226b5ca",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private bool _snapshotSeen;",
-      "count": 1
-    },
-    {
-      "fingerprint": "dcdfdea7e59e150afee9d2201c9c6931",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void TryUseSelfSkill(Int32 index, bool manual)",
-      "count": 1
-    },
-    {
-      "fingerprint": "e350dee42c5c119d990e0e50b3bc5740",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private bool _greeted;",
-      "count": 1
-    },
-    {
-      "fingerprint": "f0648f0f16adf5725102dcad1366fda8",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "public bool Entered => _entered;",
-      "count": 1
-    },
-    {
-      "fingerprint": "ff330e99404558190d05e92969e89bb8",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "var across = server is { } judgedAt",
-      "count": 1
-    },
-    {
-      "fingerprint": "16ff8c9efafc5b51b4982163624a8cb2",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private readonly HashSet<Int64> _ghostsSeen = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "485d116e80aef53be86e7fc8283e963c",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private readonly SortedDictionary<Int32, Int32> _pickupRejected = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "4ba43574c4644c558e62668c5bfc6f44",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private readonly HashSet<Int64> _othersSeen = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "4d15fb003539b6b3965220bbb9116298",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private readonly double[] _skillReadyAt = new double[ClassTable.MaxSkills];",
-      "count": 1
-    },
-    {
-      "fingerprint": "66a0456dadf27c78d424d57fd6ee5b02",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private readonly Dictionary<Int64, double> _pickupSentAt = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "7d94b5a014a175a809649a161a603c62",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private readonly HashSet<Int64> _unconfirmed = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "84d6ff2becfacdf3dd66e574df45124a",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void SendCorrectedMove(PacketId id, Byte[] body)",
-      "count": 1
-    },
-    {
-      "fingerprint": "85b34dfd66ec0ad36a98cdaeb74bd7eb",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private readonly HashSet<Int64> _monstersSeen = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "aad97aec4e8c084ea02815e07bb0b70f",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "Int32[] order = slot is { } only",
-      "count": 1
-    },
-    {
-      "fingerprint": "c60c8e0dc150c721ce0c4ea7e28e7e23",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private readonly SortedDictionary<Byte, Int32> _rejected = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "df7eb0a80b65aab4888d4673234f2ad9",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "if (Packets.TryReadUnitDisappear(packet.Body, out var gone))",
-      "count": 1
-    },
-    {
-      "fingerprint": "f9cdb08371e504f6881dc6b1ea298193",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private readonly List<UInt32> _zonesVisited = [];",
       "count": 1
     },
     {
@@ -2200,6 +1577,13 @@
       "count": 1
     },
     {
+      "fingerprint": "5073a73ea585af3ae19abbdb8ce42abb",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
+      "text": "|| now - _pickupSentTimes.GetValueOrDefault(lootId, -10) < PickupRetryInterval)",
+      "count": 1
+    },
+    {
       "fingerprint": "5308bd470ab1f632e2c35c07b0649cd7",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/WorldScreen.cs",
@@ -2228,13 +1612,6 @@
       "count": 1
     },
     {
-      "fingerprint": "57200280a13b77145656d5f71a9fac67",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "other = new Remote(view, unit.Kind, monster ? look.Name : $\"#{unit.UnitId % 10000}{ClassTag(playerClass)}\");",
-      "count": 1
-    },
-    {
       "fingerprint": "5faffb09c73635af6b841a3e9f90c94a",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/WorldScreen.cs",
@@ -2249,10 +1626,10 @@
       "count": 2
     },
     {
-      "fingerprint": "71ea9ddb83552db5ce6d49a677a10245",
+      "fingerprint": "6d4e2b489700f6d2e1a0f15f9ae06ea4",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "(_lastTapKey, _lastTapAt) = doubled ? (Key.None, -10) : (key, Now);",
+      "text": "isMonster ? look.Name : $\"#{unit.UnitId % 10000}{ClassTag(playerClass)}\");",
       "count": 1
     },
     {
@@ -2396,6 +1773,13 @@
       "count": 1
     },
     {
+      "fingerprint": "e6a2509e1a8054ebdb4b93c7503a7cdd",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
+      "text": "(_lastTapKey, _lastTapAt) = isDoubleTap ? (Key.None, -10) : (key, Now);",
+      "count": 1
+    },
+    {
       "fingerprint": "e70c299146acc5ad9b1f23d5a802c994",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Game/WorldScreen.cs",
@@ -2408,13 +1792,6 @@
       "path": "Src/Client/Scripts/Game/WorldScreen.cs",
       "text": "world.AddChild(FloorText(ZoneLayout.NameOf(zoneId), 140, center + new Vector3(0, 0.02f, 3.5f)));",
       "count": 3
-    },
-    {
-      "fingerprint": "eef42c4904b28b5a1f467947fe1fbf60",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "|| now - _pickupSentAt.GetValueOrDefault(lootId, -10) < PickupRetryInterval)",
-      "count": 1
     },
     {
       "fingerprint": "efce84c4290eb22bd84e17a452a82548",
@@ -2501,13 +1878,6 @@
       "count": 1
     },
     {
-      "fingerprint": "65d2e1c646ae058f7f715b9cf30d58a1",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void TryUseSelfSkill(Int32 index, bool manual)",
-      "count": 1
-    },
-    {
       "fingerprint": "7a5b2d4d68061b983eb2817f886432cb",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Game/WorldScreen.cs",
@@ -2557,6 +1927,13 @@
       "count": 1
     },
     {
+      "fingerprint": "fd894e249ef7712920a7a08c0f5a57ac",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
+      "text": "private void TryUseSelfSkill(Int32 index, bool isManual)",
+      "count": 1
+    },
+    {
       "fingerprint": "ff2985f03176c47c3870cf566b74d9b7",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Game/WorldScreen.cs",
@@ -2571,87 +1948,10 @@
       "count": 1
     },
     {
-      "fingerprint": "cced228a1325724a5f80e6894500bd1a",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private static readonly string[] TallTrees = [\"tree_pine\", \"tree_pine\", \"tree_oak\", \"tree_birch\"];",
-      "count": 1
-    },
-    {
       "fingerprint": "52c6dad28e59bdf88f8aab84dd3b51c6",
       "ruleId": "RKCS015",
       "path": "Src/Client/Scripts/Game/WorldScreen.cs",
       "text": "using System.Diagnostics;",
-      "count": 1
-    },
-    {
-      "fingerprint": "187703f653e41aebb2216f348d60e026",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "string Open = \"\", Int32 SendMail = 0, bool Fight = false, bool Pvp = false, string Class = \"knight\",",
-      "count": 2
-    },
-    {
-      "fingerprint": "317d6f3039c19a4b1e25b63d80552b3d",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false, double FpsLogSeconds = 0,",
-      "count": 3
-    },
-    {
-      "fingerprint": "38a76a89a57f2e11aff7c5d63b74c345",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "private bool _closedReported;",
-      "count": 1
-    },
-    {
-      "fingerprint": "38e87fc452f50e474186363e82cc4525",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "bool Reflect = false,",
-      "count": 1
-    },
-    {
-      "fingerprint": "412276d0513ad8a5e40b24c8a5a217c3",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,",
-      "count": 1
-    },
-    {
-      "fingerprint": "528a70799a29e0b9f3dc42661c943103",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "private bool _shotTaken;",
-      "count": 1
-    },
-    {
-      "fingerprint": "55b3a0fa93016e4987dd4824e72bf52f",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "bool Sandbox = false, bool SandboxDemo = false, Int32 LagMs = 0, bool Dodge = false)",
-      "count": 3
-    },
-    {
-      "fingerprint": "76d6d25506859accaf4ef164169de6b1",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "private bool NextPacket(GameLink link, out InboundPacket packet)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c302c5a86d3290d3d52d653b13af854a",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "string Server, string Name, string Password, bool AutoLogin, bool Tour,",
-      "count": 2
-    },
-    {
-      "fingerprint": "264b245ae0576a8524e09aa861f27675",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "private readonly Queue<InboundPacket> _delayed = new();",
       "count": 1
     },
     {
@@ -2669,13 +1969,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8879669c2e4ce24a6311ac7e01fd3887",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "for (var count = 0; count < 512 && NextPacket(link, out var packet); count++)",
-      "count": 1
-    },
-    {
       "fingerprint": "bdd8cb426b8f99f5a58ccb7009afe95e",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Main.cs",
@@ -2687,6 +1980,13 @@
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Main.cs",
       "text": "args.FirstOrDefault(a => a.StartsWith($\"--{key}=\", StringComparison.Ordinal))?[(key.Length + 3)..]",
+      "count": 1
+    },
+    {
+      "fingerprint": "d21cf7a9b37bcc6dac07d0d08b8ef1c2",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Main.cs",
+      "text": "for (var count = 0; count < 512 && TryDequeuePacket(link, out var packet); count++)",
       "count": 1
     },
     {
@@ -2718,41 +2018,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c7107b0ab4a518d91df9917ad41a41db",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/BagState.cs",
-      "text": ".Select(group => $\"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}\"));",
-      "count": 1
-    },
-    {
-      "fingerprint": "916374b6849564aad00077e1158101d9",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/BotDisplay.cs",
-      "text": "public static bool TryAddWaypoint(List<Packets.Position> path, float x, float y)",
-      "count": 1
-    },
-    {
-      "fingerprint": "290c3cfcca5b624bdf87d62845c6ae43",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/ClassTable.cs",
-      "text": "var list = new List<SkillSpec>();",
-      "count": 1
-    },
-    {
-      "fingerprint": "4564d513aa43d48ba846084659a83baf",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Net/ClassTable.cs",
-      "text": "private static readonly Dictionary<CharacterClass, string> Keys = new()",
-      "count": 1
-    },
-    {
-      "fingerprint": "4fc959f2035d2da158f19189759663bf",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/CsvTable.cs",
-      "text": "var quoted = false;",
-      "count": 1
-    },
-    {
       "fingerprint": "ed41285e74ba0e96c6b581da6610cdd9",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/CsvTable.cs",
@@ -2764,41 +2029,6 @@
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/CsvTable.cs",
       "text": "private static string[] Split(string line)",
-      "count": 1
-    },
-    {
-      "fingerprint": "663349354b6a09ead5127123da813cad",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/GameLink.cs",
-      "text": "public bool Connected => _stream is not null && _closedReason is null;",
-      "count": 1
-    },
-    {
-      "fingerprint": "134112e89b4309575006d19cbf4b005b",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/GameLink.cs",
-      "text": "public void Send(PacketId id, Byte[] body)",
-      "count": 1
-    },
-    {
-      "fingerprint": "58384db30e92828317d06a0e16604d62",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/GameLink.cs",
-      "text": "private async Task SendFrameAsync(Byte[] frame)",
-      "count": 1
-    },
-    {
-      "fingerprint": "8fdcf3ef163e11383cbfffc8d8cc219c",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/GameLink.cs",
-      "text": "private readonly ConcurrentQueue<InboundPacket> _inbound = new();",
-      "count": 1
-    },
-    {
-      "fingerprint": "b08f9f78d5c8dc8276339458882e7b37",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/GameLink.cs",
-      "text": "if (!Connected || PacketFrame.Build(id, body, Packets.MaxClientSendBodyBytes) is not { } frame)",
       "count": 1
     },
     {
@@ -2816,38 +2046,10 @@
       "count": 1
     },
     {
-      "fingerprint": "d2e5a10962cf8883ca581ddbbbbdcb03",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "public bool Pending => _sentAt != 0;",
-      "count": 1
-    },
-    {
       "fingerprint": "eda591df171af1ada235cf2583f3c787",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Net/LatencyStats.cs",
       "text": "public bool Expire(Int64 now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b34b9562065d3e2ff13510f7b5f79249",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "private readonly Int64[] _window = new Int64[BucketCount];",
-      "count": 1
-    },
-    {
-      "fingerprint": "bd04c742ce535e530f75f4d366d6df53",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "private readonly Int64[] _total = new Int64[BucketCount];",
-      "count": 1
-    },
-    {
-      "fingerprint": "d9a5b94bb7d4257f5a9e1b1b9d82faf1",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "public static double Percentile(IReadOnlyList<double> sorted, double p)",
       "count": 1
     },
     {
@@ -2928,13 +2130,6 @@
       "count": 1
     },
     {
-      "fingerprint": "3873d3d53ed7d954f03feec3c39b0e2d",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/LoginRetry.cs",
-      "text": "public bool Pending => _resendAt >= 0;",
-      "count": 1
-    },
-    {
       "fingerprint": "c1da970a4dfead83a7408a5866fb0c4b",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Net/LoginRetry.cs",
@@ -2949,52 +2144,10 @@
       "count": 1
     },
     {
-      "fingerprint": "15678ffda5897fd949188330751f9410",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/MpOrder.cs",
-      "text": "private bool _known;",
-      "count": 1
-    },
-    {
       "fingerprint": "4ec9348f9afb8d0265afbbd89e677a68",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Net/MpOrder.cs",
       "text": "public bool Accept(UInt32 zoneId, UInt32 seq)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ca0139954d847f4ba0be1eaa9870da0b",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/OwnHpFilter.cs",
-      "text": "public static bool Accept(UInt32 notifyZoneId, UInt32 enteredZoneId) => notifyZoneId == enteredZoneId;",
-      "count": 1
-    },
-    {
-      "fingerprint": "1ecfff61ee1f2891b00a49432b118c39",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/PacketFrame.cs",
-      "text": "public readonly record struct InboundPacket(PacketId Id, Byte[] Body)",
-      "count": 1
-    },
-    {
-      "fingerprint": "61901d51ebcd0d10f4792b8dfc549048",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/PacketFrame.cs",
-      "text": "private Byte[] _buffer = new Byte[InitialCapacity];",
-      "count": 1
-    },
-    {
-      "fingerprint": "70db12bcd041c7345a806d2a9d7b2820",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/PacketFrame.cs",
-      "text": "var grown = new Byte[Math.Max(needed,",
-      "count": 1
-    },
-    {
-      "fingerprint": "80eb854941fd6180e15922e7e4b6bea6",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/PacketFrame.cs",
-      "text": "var frame = new Byte[Packets.HeaderSize + body.Length];",
       "count": 1
     },
     {
@@ -3005,10 +2158,10 @@
       "count": 1
     },
     {
-      "fingerprint": "fefd440043d4959d93673c06591e518f",
+      "fingerprint": "a8fb11a66204342243e69987c921cec0",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Net/PacketFrame.cs",
-      "text": "BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4), (UInt16)id);",
+      "text": "BinaryPrimitives.WriteUInt16LittleEndian(frameBytes.AsSpan(4), (UInt16)id);",
       "count": 1
     },
     {
@@ -3026,59 +2179,10 @@
       "count": 1
     },
     {
-      "fingerprint": "353f29dddf3c9e94428ae54b935f4198",
+      "fingerprint": "eaacfe84f29dfb2e8721efd689b3e513",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Net/PingTimer.cs",
-      "text": "public bool Due(double now, bool inZone)",
-      "count": 2
-    },
-    {
-      "fingerprint": "081af434161209d4e6c55a885c24ebbc",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CEnterZoneNotify.TryRead(body, out var enter);",
-      "count": 1
-    },
-    {
-      "fingerprint": "164a1b96d6f440c93d5222d614ea5600",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = reader.Ok && reader.Remaining == 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "1e16b54751522156494e0aaba1da6366",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CPlayerSnapshot.TryRead(body, out var snapshot);",
-      "count": 1
-    },
-    {
-      "fingerprint": "329f87b24e60059d0be5be17a1672d9c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "public readonly bool Ok => _ok;",
-      "count": 1
-    },
-    {
-      "fingerprint": "4f992e0cba6fe0dc48286bef343de15f",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CUnitDisappear.TryRead(body, out var disappear);",
-      "count": 1
-    },
-    {
-      "fingerprint": "7f5b610972a3142d953bd8cda267584c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CAttackRejected.TryRead(body, out var rejected);",
-      "count": 1
-    },
-    {
-      "fingerprint": "8b47e07405722d3202bddcf8a0d9869b",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CChatNotify.TryRead(body, out var chat);",
+      "text": "public bool Due(double now, bool isInZone)",
       "count": 1
     },
     {
@@ -3089,20 +2193,6 @@
       "count": 1
     },
     {
-      "fingerprint": "98bb7792586c9029548118a718d8b078",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "private bool _ok;",
-      "count": 1
-    },
-    {
-      "fingerprint": "b45781d39cc759589ea8a2e489594085",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CRespawnNotify.TryRead(body, out var notify);",
-      "count": 1
-    },
-    {
       "fingerprint": "b9c50509057cb0d074d66adbfa355a04",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Net/Protocol.cs",
@@ -3110,66 +2200,10 @@
       "count": 1
     },
     {
-      "fingerprint": "bbf9550061b817902bd1c64c85638c9e",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CEcho.TryRead(body, out var echo) && echo.Data.Length == 8;",
-      "count": 1
-    },
-    {
-      "fingerprint": "cbbaddc3e3f00c82ade4da9f2361b009",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CTaskResult.TryRead(body, out var result);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d1ccebc53cc738bf32870e8cf66f2a4c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = W2CLogin.TryRead(body, out var login);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d7599298faa1aa23675601286e294030",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CMoveNotify.TryRead(body, out var notify) && notify.Moves.All(move => IsFinite(move.Position));",
-      "count": 1
-    },
-    {
-      "fingerprint": "da5488cab779bcfe2560d13d8e19f5cb",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CUnitAppear.TryRead(body, out var appear) && appear.Units.All(unit => IsFinite(unit.Position));",
-      "count": 1
-    },
-    {
-      "fingerprint": "ebaff9b6bb3284070479b2f7b22c1b76",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CLevelUpNotify.TryRead(body, out var notify);",
-      "count": 1
-    },
-    {
-      "fingerprint": "408a14474c6769d473b70101326bdbca",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var body = new Byte[value.GetWireSize()];",
-      "count": 1
-    },
-    {
       "fingerprint": "10556392794a9e53a73715650a1107a9",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Net/Protocol.cs",
       "text": "public Int64 ReadInt64() => Take(8) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt64LittleEndian(span) : 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "2a4e0a50ca2b24341ad5e5a7451b88ba",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var ok = Z2CEcho.TryRead(body, out var echo) && echo.Data.Length == 8;",
       "count": 1
     },
     {
@@ -3222,6 +2256,13 @@
       "count": 1
     },
     {
+      "fingerprint": "e45dae2ad0614f772432158c0adb4e62",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Net/Protocol.cs",
+      "text": "var isOk = Z2CEcho.TryRead(body, out var echo) && echo.Data.Length == 8;",
+      "count": 1
+    },
+    {
       "fingerprint": "2fa1cef9351cbe13510599d1b9f4f4b8",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/Protocol.cs",
@@ -3233,20 +2274,6 @@
       "ruleId": "RKCS015",
       "path": "Src/Client/Scripts/Net/Protocol.cs",
       "text": "using System.Buffers.Binary;",
-      "count": 1
-    },
-    {
-      "fingerprint": "b416b3cf3c4815f0b24b7d4a5ec4763b",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Shop.cs",
-      "text": "public static bool InRange(NpcRow npc, float x, float y, float margin = 1f)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b8a6e0f08599b6cb6e241b0c7cc7c95c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/Shop.cs",
-      "text": "public static UInt16? PotionFor(GameData data, bool mp) =>",
       "count": 1
     },
     {
@@ -3306,62 +2333,6 @@
       "count": 1
     },
     {
-      "fingerprint": "72a0a3240697b86097cea4c8e1af68cd",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "public static bool CanSend(bool casting, double now, double readyAt) => !casting && now >= readyAt;",
-      "count": 1
-    },
-    {
-      "fingerprint": "d12d9eb2e62996809b9efecca0d05601",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "private record struct Warning(double At, bool ManyResults, double FirstResultAt, Int64 Target, double ArriveAt)",
-      "count": 1
-    },
-    {
-      "fingerprint": "1f80bbbe4d9edda5379a2ecbe0c900e4",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "foreach (var (key, list) in _warnings)",
-      "count": 1
-    },
-    {
-      "fingerprint": "41ebac40fbeed763136841c5ce9b67c5",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "private double? OnCastResult((Int64, Byte) key, List<Warning> list, double now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "8f770774baae223a190073f9324fc347",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "IReadOnlyList<double> readyAt, Byte skill, Byte reason, double now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "af57b97d63c2017a76f5b682b6b1556b",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "if (!_warnings.TryGetValue(key, out var list))",
-      "count": 2
-    },
-    {
-      "fingerprint": "bd03cba09aa5eae599dd0e4592e35c97",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "public Int32 Count => _warnings.Values.Sum(list => list.Count);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f8edeecdad0b5ca33e06028a826d14f9",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "List<(Int64, Byte)>? empty = null;",
-      "count": 1
-    },
-    {
       "fingerprint": "04a77888115e3449e256f26343f79501",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Net/SkillTracking.cs",
@@ -3390,20 +2361,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b3a6b522ee228093b74feff08f7e8425",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/ZoneTable.cs",
-      "text": "public static bool SameProcess(UInt32 a, UInt32 b) => ServerOf(a) == ServerOf(b);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f06a563ae7112b9d02b5e266000dbe18",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Net/ZoneTable.cs",
-      "text": "private UInt32[,] _grid = new UInt32[0, 0];",
-      "count": 1
-    },
-    {
       "fingerprint": "d6c04cd0c68c8dec2f0cc08d654f4b24",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Net/ZoneTable.cs",
@@ -3425,104 +2382,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0862a2031c4133db7898f43db7ce7f9b",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var touching = DistanceToDummy() <= PlayerRadius + SandboxDummy.Radius + ContactGap && FacingDummy();",
-      "count": 1
-    },
-    {
-      "fingerprint": "2192dcb42f778911ea1f6b02df4cd995",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var running = Input.IsKeyPressed(Key.Shift);",
-      "count": 1
-    },
-    {
-      "fingerprint": "2f8b0927dada73fba48f77b3095e46ef",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "private bool _shakeOn = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "988c8c87af2feac0249602ff0d85ba25",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "private bool _hitStopOn = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "a0e19c531ca33a8f9e8797f07c1db01c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "private bool FacingDummy()",
-      "count": 1
-    },
-    {
-      "fingerprint": "a51235dd610b5b4360ee82290e0d4d9a",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var last = _nextHit == skill.HitTimes.Length - 1;",
-      "count": 1
-    },
-    {
-      "fingerprint": "dddf79f418aa11e9e9f2242698a8f472",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "private readonly bool _demo;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e405c55b4b108bff8ddb4d163ea87030",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var released = _demo ? _now >= _demoReleaseAt : !Input.IsKeyPressed(Key.Key1 + _aimSlot);",
-      "count": 1
-    },
-    {
-      "fingerprint": "437e94c90b510bbac8b5a17fec946d12",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "private readonly Dictionary<Key, double> _lastTap = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "5bbcf679acfa04c2b179e15beed47412",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var order = _judge.RequestChain(_now, skill, _player.Position, _player.Forward, Targets(), SandboxDummy.Radius);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d18cb9229ed007f8c18a7d408f66732a",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "private readonly double[] _readyAt = new double[MaxSlots];",
-      "count": 1
-    },
-    {
-      "fingerprint": "eb23027aefc592817011c1adb93b05ec",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "private readonly Queue<(double At, Int32 Damage)> _recent = new();",
-      "count": 1
-    },
-    {
-      "fingerprint": "f143da822c9471028b99bca93951cf41",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "private readonly double[] _remaining = new double[MaxSlots];",
-      "count": 1
-    },
-    {
-      "fingerprint": "025a303a90fdf6a0ef19e19b703b9aee",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "_player.Play(skill.Clip, skill.Speed, blend: 0.05, restart: true);",
-      "count": 1
-    },
-    {
       "fingerprint": "05cb50c12e2da94551b30b7a82d4a34c",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
@@ -3530,11 +2389,11 @@
       "count": 1
     },
     {
-      "fingerprint": "138e493de26d986994059736f6bbc7df",
+      "fingerprint": "1844922e63440d78e05a9f4debd369bb",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "skill.Tint, skill.Fall ? 0.6 : 0.35);",
-      "count": 2
+      "text": "var to = _targets[orderedTargets[i]] + new Vector3(0, 0.9f, 0);",
+      "count": 1
     },
     {
       "fingerprint": "1db1399871ee802728d4738f60bbcdf0",
@@ -3551,6 +2410,20 @@
       "count": 1
     },
     {
+      "fingerprint": "2070b98020ccf09d7f311275b97ca091",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "_player.Play(\"attack\", blend: 0.05, shouldRestart: true);",
+      "count": 1
+    },
+    {
+      "fingerprint": "22ee7e9fe3ca0b71d256a0e797c66013",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "var status = $\"왕복 지연 {s_latencies[_latencyIndex] * 1000:0}ms · 히트스톱 {(_isHitStopOn ? \"켬\" : \"끔\")} · 흔들림 \" +",
+      "count": 1
+    },
+    {
       "fingerprint": "2495868bac7480c6f00e1287c3e510a9",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
@@ -3558,24 +2431,10 @@
       "count": 3
     },
     {
-      "fingerprint": "25ad810b2fe704880ca106b859ce6ec9",
+      "fingerprint": "3437a3a56abaa9928f6a873f55f49563",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var dps = _recent.Sum(entry => entry.Damage) / 5.0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "416a4466e4d1e2584c207cd741acb2c7",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var to = _targets[order[i]] + new Vector3(0, 0.9f, 0);",
-      "count": 1
-    },
-    {
-      "fingerprint": "41c2e2829e6f1decb85e9f7d471004cc",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "_player.Play(\"lower\", blend: 0.08, restart: true);",
+      "text": "SandboxVfx.Burst(_world, cast.Center, skill.IsPulling ? skill.AreaRadius * 0.5f : skill.AreaRadius,",
       "count": 1
     },
     {
@@ -3583,6 +2442,13 @@
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
       "text": "? 7f : 1.4f;",
+      "count": 2
+    },
+    {
+      "fingerprint": "49f1488eedec4cce0b4b648508f3912c",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "var from = skill.IsFalling ? cast.Center + new Vector3(-3f, 16f, 2f) : Hand();",
       "count": 2
     },
     {
@@ -3600,11 +2466,25 @@
       "count": 1
     },
     {
+      "fingerprint": "51a4f03f7966a991aec18052749277da",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "skill.Tint, skill.IsFalling ? 0.6 : 0.35);",
+      "count": 2
+    },
+    {
       "fingerprint": "520f00eca428b499f7ed8ffbc7ca43ff",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
       "text": "SandboxVfx.Lightning(_world, from, from + (_player.Forward * 4f) + new Vector3(0, -0.6f, 0), skill.Tint, 0);",
       "count": 2
+    },
+    {
+      "fingerprint": "56c63dfcb47a3cb768f01bab4e8f549f",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "_player.Play(\"raise\", blend: 0.08, shouldRestart: true);",
+      "count": 1
     },
     {
       "fingerprint": "594fbe975c2064d9d5b28bb9f15c301e",
@@ -3628,11 +2508,25 @@
       "count": 1
     },
     {
+      "fingerprint": "61c374f6ecaf99431111bba9cc6dd572",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "_player.Play(\"roll\", RollAnimSpeed, blend: 0.05, shouldRestart: true);",
+      "count": 1
+    },
+    {
       "fingerprint": "65b763e194f1a5670e6d202900d4b564",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
       "text": "Mesh = new SphereMesh { Radius = 0.04f, Height = 0.08f, RadialSegments = 6, Rings = 3 },",
       "count": 4
+    },
+    {
+      "fingerprint": "67867bd0402ac7b3129be8ec10c8c32b",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "_lastTapTimes[key] = -10;",
+      "count": 1
     },
     {
       "fingerprint": "694c244ebf9b4787218f86a5dd23c7fa",
@@ -3663,24 +2557,10 @@
       "count": 2
     },
     {
-      "fingerprint": "734dc7de18683809d1a34191c358e3e6",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "while (_recent.Count > 0 && _now - _recent.Peek().At > 5)",
-      "count": 1
-    },
-    {
       "fingerprint": "74d2eae62143dd0264d8b8028a5d4b9e",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
       "text": "_aimMarker.Position = AimPoint() + new Vector3(0, 0.03f, 0);",
-      "count": 1
-    },
-    {
-      "fingerprint": "79ada982138a572cc6c2299401fa83da",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "_player.Play(running ? \"run\" : \"walk\", blend: 0.12);",
       "count": 1
     },
     {
@@ -3698,13 +2578,6 @@
       "count": 1
     },
     {
-      "fingerprint": "80449af6398a2cfc73805d2fac13b65a",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "_lastTap[key] = -10;",
-      "count": 1
-    },
-    {
       "fingerprint": "83341ad74665f97c26eb4180f83175ce",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
@@ -3717,13 +2590,6 @@
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
       "text": "foreach (var home in new[] { Vector3.Zero, new Vector3(-3f, 0, -1.5f), new Vector3(3f, 0, -2f),",
       "count": 4
-    },
-    {
-      "fingerprint": "8a52c5773d6c2b5ab18995b6725b6ebb",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "SandboxVfx.Burst(_world, cast.Center, skill.Pull ? skill.AreaRadius * 0.5f : skill.AreaRadius,",
-      "count": 1
     },
     {
       "fingerprint": "8ac4fc14c09fc7238ee3b44a385b0417",
@@ -3740,10 +2606,10 @@
       "count": 2
     },
     {
-      "fingerprint": "93af82c7b583d157f06df541280c63d6",
+      "fingerprint": "8eea1e7591df842db3bb64fb6868fe41",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "skill.Fall ? 1.1f : 0.3f);",
+      "text": "skill.IsFalling ? 1.1f : 0.3f);",
       "count": 2
     },
     {
@@ -3782,11 +2648,11 @@
       "count": 2
     },
     {
-      "fingerprint": "b1fd3420c47816c1c7445061a3ec66a2",
+      "fingerprint": "b98009a8d406d89864f3beaa69460cf5",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var from = skill.Fall ? cast.Center + new Vector3(-3f, 16f, 2f) : Hand();",
-      "count": 2
+      "text": "while (_recentHits.Count > 0 && _now - _recentHits.Peek().At > 5)",
+      "count": 1
     },
     {
       "fingerprint": "c44b6b684ec6ff9c62f9b3715107fd05",
@@ -3796,17 +2662,17 @@
       "count": 1
     },
     {
-      "fingerprint": "c82b6370f2707bddab269b2895ca1660",
+      "fingerprint": "c54031beb03fa19f136211d0b886cf16",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var status = $\"왕복 지연 {s_latencies[_latencyIndex] * 1000:0}ms · 히트스톱 {(_hitStopOn ? \"켬\" : \"끔\")} · 흔들림 \" +",
+      "text": "_player.Play(skill.Clip, skill.Speed, blend: 0.05, shouldRestart: true);",
       "count": 1
     },
     {
-      "fingerprint": "c99c2892020a79155e5bb3f70280903b",
+      "fingerprint": "c77e24aae1f2c2e0c6d801bdd7ce572d",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "var distance = skill.Area == SandboxArea.Cone ? 4f : skill.Projectile is not null || skill.Aimed || skill.Chain",
+      "text": "var distance = skill.Area == SandboxArea.Cone ? 4f",
       "count": 1
     },
     {
@@ -3831,13 +2697,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d312ba53d6457e2f0cf3179b8e957c37",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "_player.Play(\"roll\", RollAnimSpeed, blend: 0.05, restart: true);",
-      "count": 1
-    },
-    {
       "fingerprint": "d365840ae64950b4859d77ce2245977a",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
@@ -3859,6 +2718,13 @@
       "count": 3
     },
     {
+      "fingerprint": "de914217dcf00de7ad619203d54445d7",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "_player.Play(isRunning ? \"run\" : \"walk\", blend: 0.12);",
+      "count": 1
+    },
+    {
       "fingerprint": "e1a87aacd37f9c300eab9b0ae108a787",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
@@ -3870,13 +2736,6 @@
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
       "text": "tween.TweenProperty(spark, \"scale\", Vector3.Zero, 0.25).SetEase(Tween.EaseType.In);",
-      "count": 1
-    },
-    {
-      "fingerprint": "eacbc19d91fdbbaa9658ccabf26fdc29",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "_player.Play(\"raise\", blend: 0.08, restart: true);",
       "count": 1
     },
     {
@@ -3894,17 +2753,17 @@
       "count": 1
     },
     {
+      "fingerprint": "f0c72a895b044594c3d36c5b7006fee5",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "_player.Play(\"lower\", blend: 0.08, shouldRestart: true);",
+      "count": 1
+    },
+    {
       "fingerprint": "f36b414ef605ca195a0641ab587fbe23",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
       "text": "var body = model == SandboxKit.Bolt ? SandboxVfx.Orb(skill.Tint, 0.12f) : _main.Models.CreateProp(model);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f72ed40b622e7521dfec2ab81c7ed5b7",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "_player.Play(\"attack\", blend: 0.05, restart: true);",
       "count": 1
     },
     {
@@ -3920,6 +2779,13 @@
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
       "text": "foreach (var (model, x, z) in new[] { (\"rock_medium\", -6f, -4f), (\"crate\", 5f, -6f), (\"barrel\", 7f, 3f),",
       "count": 6
+    },
+    {
+      "fingerprint": "ff10a784b6fdd1a9bbdc0fa124dc816f",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "text": "var dps = _recentHits.Sum(entry => entry.Damage) / 5.0;",
+      "count": 1
     },
     {
       "fingerprint": "055ab4adc8e72c5dd095cb3448f160f1",
@@ -3971,13 +2837,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8a9a2f6c268ff585ca668063d7354c2b",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxActor.cs",
-      "text": "public void Play(string clip, float speed = 1f, double blend = 0.1, bool restart = false)",
-      "count": 1
-    },
-    {
       "fingerprint": "3983a376ecc66f08f2e8281e08b2cda5",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxActor.cs",
@@ -4006,10 +2865,10 @@
       "count": 2
     },
     {
-      "fingerprint": "9c472a5ee8beb4eec546c98aaa5f1bb5",
+      "fingerprint": "70c8e2f28956c48dcf3b95e64b7d4f6e",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxActor.cs",
-      "text": "public void Play(string clip, float speed = 1f, double blend = 0.1, bool restart = false)",
+      "text": "public void Play(string clip, float speed = 1f, double blend = 0.1, bool shouldRestart = false)",
       "count": 1
     },
     {
@@ -4041,24 +2900,17 @@
       "count": 1
     },
     {
-      "fingerprint": "a7a0f91152a5d431f34e0757fefa6cdd",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
-      "text": "var walking = _sinceHit > ReturnAfter && toHome.Length() > 0.05f;",
-      "count": 1
-    },
-    {
-      "fingerprint": "bbcb3e0400ee0c2d83cf7a20a205bf99",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
-      "text": "var big = hit.Knockback >= 2.5f;",
-      "count": 1
-    },
-    {
-      "fingerprint": "10150cb263f10d02e12fcccab69f6d16",
+      "fingerprint": "00760e87217535b2af86178b50f333e3",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
-      "text": "var walking = _sinceHit > ReturnAfter && toHome.Length() > 0.05f;",
+      "text": "var isBig = hit.Knockback >= 2.5f;",
+      "count": 1
+    },
+    {
+      "fingerprint": "0e7325b694595ba6f92af7ee4c3fc19b",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
+      "text": "_actor.Play(isWalking ? \"walk\" : \"idle\", blend: 0.2);",
       "count": 1
     },
     {
@@ -4076,13 +2928,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2d528356f97a34ba0bce3b1162854276",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
-      "text": "_actor.Play(\"hit\", blend: 0.05, restart: true);",
-      "count": 1
-    },
-    {
       "fingerprint": "322dbaae3bea5f7c9c580233c0c23137",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
@@ -4090,31 +2935,31 @@
       "count": 1
     },
     {
-      "fingerprint": "3b7d43ab11d41a8a88eb273382c01a19",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
-      "text": "_actor.Play(walking ? \"walk\" : \"idle\", blend: 0.2);",
-      "count": 1
-    },
-    {
-      "fingerprint": "453f6356d12e83fa084c2aae0c214d31",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
-      "text": "_actor.Play(clip, blend: 0.05, restart: true);",
-      "count": 1
-    },
-    {
-      "fingerprint": "4bc2597d86203af70e295a9f8ecfe251",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
-      "text": "var big = hit.Knockback >= 2.5f;",
-      "count": 1
-    },
-    {
       "fingerprint": "598b70360de05ff933412d3b7594827e",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
       "text": "_actor.TurnTowards(toHome, (float)delta, 8f);",
+      "count": 1
+    },
+    {
+      "fingerprint": "7d42bb86d90345707a417b3c98d145db",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
+      "text": "_actor.Play(\"hit\", blend: 0.05, shouldRestart: true);",
+      "count": 1
+    },
+    {
+      "fingerprint": "7dae87907656d1cbcacd376e3a7801d1",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
+      "text": "var isWalking = _sinceHit > ReturnAfter && toHome.Length() > 0.05f;",
+      "count": 1
+    },
+    {
+      "fingerprint": "8742d09d14a84563ca28e764d41b5e3a",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/SandboxDummy.cs",
+      "text": "_actor.Play(clip, blend: 0.05, shouldRestart: true);",
       "count": 1
     },
     {
@@ -4216,48 +3061,6 @@
       "count": 1
     },
     {
-      "fingerprint": "45628111c629f684eea6f9342110a50c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxJudge.cs",
-      "text": "public Int32 Request(double now, SandboxSkill skill, bool lastHit, Vector3 at, Vector3 forward,",
-      "count": 1
-    },
-    {
-      "fingerprint": "29b7fbe1fc1b568a1ee602bdc9cf5936",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/SandboxJudge.cs",
-      "text": "var order = new List<Int32>();",
-      "count": 1
-    },
-    {
-      "fingerprint": "2cdb32d2051500f35c79f81d9d5e5d76",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/SandboxJudge.cs",
-      "text": "private readonly List<(double Due, SandboxHit Hit)> _pending = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "549b298bcf63d16f384599530e3d48d6",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/SandboxJudge.cs",
-      "text": "var hit = skill.Pierce ? inLine : inLine.GetRange(0, 1);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6916fda4d0a68f38ba0e947abc479c56",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/SandboxJudge.cs",
-      "text": "var inLine = new List<(Int32 Index, float Reach)>();",
-      "count": 1
-    },
-    {
-      "fingerprint": "f03279bd8f06f9710d3905d23181c2f7",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/SandboxJudge.cs",
-      "text": "private static Int32 Nearest(Vector3 from, IReadOnlyList<Vector3> targets, List<Int32> taken, float within,",
-      "count": 1
-    },
-    {
       "fingerprint": "3633ccf3a5b15fe406dbeb051ca6070a",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxJudge.cs",
@@ -4265,10 +3068,10 @@
       "count": 2
     },
     {
-      "fingerprint": "4e9c67be5192c7a1bc05d6c5e5221b7d",
+      "fingerprint": "4ce43e29b93eff9d14741ccd6a63c5b4",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxJudge.cs",
-      "text": "var knockback = skill.Pull ? -Math.Max(0f, toCenter.Length() - 0.8f) : skill.Knockback;",
+      "text": "var knockback = skill.IsPulling ? -Math.Max(0f, toCenter.Length() - 0.8f) : skill.Knockback;",
       "count": 1
     },
     {
@@ -4293,13 +3096,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b87c951bec0c0ceabaf90fcea4623017",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
-      "text": "public required SandboxSkill[] Basic { get; init; }",
-      "count": 1
-    },
-    {
       "fingerprint": "1b947a48f97d1602f763b0e0858ad735",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
@@ -4307,11 +3103,11 @@
       "count": 2
     },
     {
-      "fingerprint": "30cd5f6f392474915e9d73707858eb09",
+      "fingerprint": "34203c428bc4df3efaf78681b7326a47",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
-      "text": "Area = SandboxArea.Circle, CastRange = 14f, AreaRadius = 4.5f, Channel = 1.5, Delay = 1.0, Fall = true,",
-      "count": 3
+      "text": "HitStop = 0.05f,",
+      "count": 1
     },
     {
       "fingerprint": "36f20fb778eca399bed0a88fb457cf4f",
@@ -4340,6 +3136,13 @@
       "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
       "text": "Area = SandboxArea.Line, AreaWidth = 1.2f, Delay = 0.12, Knockback = 1f,",
       "count": 2
+    },
+    {
+      "fingerprint": "46cf00dbe7af7159e367857aa55b5be2",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
+      "text": "Area = SandboxArea.Circle, CastRange = 14f, AreaRadius = 4.5f, Channel = 1.5, Delay = 1.0,",
+      "count": 3
     },
     {
       "fingerprint": "472fc9e15003dfdc148bef30265f6e34",
@@ -4384,25 +3187,11 @@
       "count": 2
     },
     {
-      "fingerprint": "93d7e4b9bec22e7800285d387af730eb",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
-      "text": "Area = SandboxArea.Circle, CastRange = 8f, AreaRadius = 0.6f, Blink = true, Tint = BlinkTint,",
-      "count": 2
-    },
-    {
       "fingerprint": "95c48b379d5882e848cc5cf6af4f5fda",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
       "text": "Name = \"연쇄 번개\", Clip = \"attack\", HitTimes = [CastAt], Range = 12f, ArcDegrees = 60f, Damage = 30,",
       "count": 3
-    },
-    {
-      "fingerprint": "96c48d986c08f960906a665191f0fa68",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
-      "text": "Area = SandboxArea.Circle, CastRange = 10f, AreaRadius = 4f, Delay = 0.4, Pull = true, HitStop = 0.05f,",
-      "count": 4
     },
     {
       "fingerprint": "9e77d41c6260471068de23820cd90c8c",
@@ -4417,13 +3206,6 @@
       "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
       "text": "Area = SandboxArea.Cone, Delay = 0.1, Knockback = 1f, Tint = new Color(0.7f, 0.9f, 1f),",
       "count": 3
-    },
-    {
-      "fingerprint": "b4ea542a466b4b2f0212f606e3757709",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
-      "text": "Chain = true, Count = 4, ChainRange = 5f, HitStop = 0.04f, Shake = 0.05f,",
-      "count": 4
     },
     {
       "fingerprint": "b62de2b9feabfd62ce619e91134919f3",
@@ -4445,6 +3227,20 @@
       "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
       "text": "Tint = new Color(0.65f, 0.35f, 1f),",
       "count": 2
+    },
+    {
+      "fingerprint": "cf55156aa2d1523ed8887af16a7fc312",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
+      "text": "IsChain = true, Count = 4, ChainRange = 5f, HitStop = 0.04f, Shake = 0.05f,",
+      "count": 4
+    },
+    {
+      "fingerprint": "d551596ea11ac6bc6741ddea6f650e6e",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
+      "text": "Area = SandboxArea.Circle, CastRange = 10f, AreaRadius = 4f, Delay = 0.4, IsPulling = true,",
+      "count": 3
     },
     {
       "fingerprint": "da2df0f35b3e1c283dd06380d496ef44",
@@ -4482,101 +3278,17 @@
       "count": 1
     },
     {
-      "fingerprint": "4d4714e019fdf13138a1a1d08003b407",
-      "ruleId": "RKCS014",
+      "fingerprint": "fc6ccb58c871e3a745c6f35935af8598",
+      "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxKit.cs",
-      "text": "private static readonly Color BlinkTint = new(0.75f, 0.6f, 1f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "0416322e1759636d27c50c2c58767716",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxProjectile.cs",
-      "text": "public SandboxProjectile(Node3D model, bool longAxisX, Vector3 direction, float speed, float distance, bool spin,",
+      "text": "Area = SandboxArea.Circle, CastRange = 8f, AreaRadius = 0.6f, IsBlink = true, Tint = s_blinkTint,",
       "count": 2
-    },
-    {
-      "fingerprint": "084c668287d3170fea6c5b30cce00435",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxProjectile.cs",
-      "text": "private readonly bool _spin;",
-      "count": 1
     },
     {
       "fingerprint": "3194b0fc246809080a0cf8bfa812548e",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxProjectile.cs",
       "text": "model.RotationDegrees = new Vector3(0, 0, -90);",
-      "count": 1
-    },
-    {
-      "fingerprint": "04605180a61a0656033957986ad4be65",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public bool Chain { get; init; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "508dea97959e9632f848645ea3190daf",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public bool HitOnContact { get; init; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "57382d7b65324ffe29dec61c8afe2ba7",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public bool Aimed => Area != SandboxArea.None;",
-      "count": 1
-    },
-    {
-      "fingerprint": "6942becd411f40f012581e020f64730e",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public bool Blink { get; init; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "6cc4605612871a366d6c3c0b7cb39bba",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public bool Pierce { get; init; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "740c5251139a07889928b16b7c5bfbd2",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public bool Pull { get; init; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "7bc3cc00751a0856442ced02b6ef3f21",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public bool LongAxisX { get; init; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "9d3e6c8b5063d32a5d0764bb30a2426f",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public bool Spin { get; init; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "9f1434002ba3459e42a8499e73e481a1",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public bool Fall { get; init; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "945f2d0998f81a480ff8e40c47c9ce46",
-      "ruleId": "RKCS003",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "public static readonly SandboxSkill[] BasicChain =",
       "count": 1
     },
     {
@@ -4599,13 +3311,6 @@
       "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
       "text": "Name = \"관통 창\", Clip = \"throw\", Speed = 0.8f, HitTimes = [0.38f], Range = 20f, Damage = 40, Cooldown = 6,",
       "count": 5
-    },
-    {
-      "fingerprint": "205623c6dc46424a861d1260bd36735b",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "Projectile = \"proj_spear\", ProjectileSpeed = 24f, ProjectileWidth = 0.45f, Pierce = true, LongAxisX = true,",
-      "count": 2
     },
     {
       "fingerprint": "22a97af281da8155ead8e18ced3a266c",
@@ -4643,13 +3348,6 @@
       "count": 3
     },
     {
-      "fingerprint": "440538d3947147a1f2946e7dd02ea752",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
-      "text": "Name = \"방패 돌진\", Clip = \"shield_dash\", HitTimes = [0.55f], HitOnContact = true, Range = 2.0f,",
-      "count": 1
-    },
-    {
       "fingerprint": "44d26600aedf645fb23b8a1cc3175585",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
@@ -4683,6 +3381,13 @@
       "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
       "text": "new() { Name = \"회전 베기\", Clip = \"slash_c\", HitTimes = [0.65f], Range = 2.8f, ArcDegrees = 360f, Damage = 34,",
       "count": 4
+    },
+    {
+      "fingerprint": "7ae196dc65fb5cc01198c914de4a166b",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
+      "text": "Name = \"방패 돌진\", Clip = \"shield_dash\", HitTimes = [0.55f], HasContactHit = true, Range = 2.0f,",
+      "count": 1
     },
     {
       "fingerprint": "7f0864ad774476a98d79e0fb0cda88cd",
@@ -4739,6 +3444,13 @@
       "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
       "text": "Name = \"단검 던지기\", Clip = \"throw\", Speed = 1.4f, HitTimes = [0.38f], Range = 16f, Damage = 16, Cooldown = 0.6,",
       "count": 5
+    },
+    {
+      "fingerprint": "c3de5751a79f9a998f02b1dc178169bb",
+      "ruleId": "RKCS005",
+      "path": "Src/Client/Scripts/Sandbox/SandboxSkill.cs",
+      "text": "Projectile = \"proj_spear\", ProjectileSpeed = 24f, ProjectileWidth = 0.45f, IsPiercing = true,",
+      "count": 2
     },
     {
       "fingerprint": "d5ca8d6fbc58d5a4d4a7abaff99b9042",
@@ -5070,13 +3782,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c880bc9e2f4f6b2138aae690b84dfb6f",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "private bool _busy;",
-      "count": 1
-    },
-    {
       "fingerprint": "01ed173d2038830be03306081352034d",
       "ruleId": "RKCS005",
       "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
@@ -5172,13 +3877,6 @@
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
       "text": "private void BuildStage()",
-      "count": 1
-    },
-    {
-      "fingerprint": "96726bfe12f0ad73fcf594af61a8f262",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "private bool _busy;",
       "count": 1
     },
     {
@@ -5326,27 +4024,6 @@
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
       "text": "private void BuildStage()",
-      "count": 1
-    },
-    {
-      "fingerprint": "041cb38525487d9c0eab8c984f037419",
-      "ruleId": "RKCS014",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);",
-      "count": 1
-    },
-    {
-      "fingerprint": "1b1b5a070c361d24f43151ff745c0a6a",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "public static LineEdit Input(Node parent, string placeholder, string text = \"\", bool secret = false)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2e320010c134bfde55fc3d8f30ec7455",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "public static bool Typing(Viewport viewport) => viewport.GuiGetFocusOwner() is LineEdit;",
       "count": 1
     },
     {

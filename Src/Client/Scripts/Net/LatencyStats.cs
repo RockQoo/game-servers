@@ -24,20 +24,20 @@ public sealed class LatencyStats
     public const Int32 BucketCount = (MaxBits - SubBucketBits + 1) * SubBucketCount;
 
     // 지난 Take 이후(Add 가 원자 더하기)
-    private readonly Int64[] _window = new Int64[BucketCount];
+    private readonly Int64[] _windowBuckets = new Int64[BucketCount];
     private Int64 _windowSumUs;
     private Int64 _windowMaxUs;
 
     private readonly object _totalLock = new();
     // 지난 Take 까지 꺼낸 것의 합(_totalLock)
-    private readonly Int64[] _total = new Int64[BucketCount];
+    private readonly Int64[] _totalBuckets = new Int64[BucketCount];
     private Int64 _totalSumUs;
     private Int64 _totalMaxUs;
 
     public void Add(double ms)
     {
         var us = ms > 0 ? (Int64)Math.Round(ms * 1000.0) : 0;
-        Interlocked.Increment(ref _window[BucketOf(us)]);
+        Interlocked.Increment(ref _windowBuckets[BucketOf(us)]);
         Interlocked.Add(ref _windowSumUs, us);
         var max = Volatile.Read(ref _windowMaxUs);
         while (us > max)
@@ -62,8 +62,8 @@ public sealed class LatencyStats
         {
             for (var index = 0; index < BucketCount; index++)
             {
-                buckets[index] = Interlocked.Exchange(ref _window[index], 0);
-                _total[index] += buckets[index];
+                buckets[index] = Interlocked.Exchange(ref _windowBuckets[index], 0);
+                _totalBuckets[index] += buckets[index];
             }
 
             sum = Interlocked.Exchange(ref _windowSumUs, 0);
@@ -85,7 +85,7 @@ public sealed class LatencyStats
         {
             for (var index = 0; index < BucketCount; index++)
             {
-                buckets[index] = _total[index] + Volatile.Read(ref _window[index]);
+                buckets[index] = _totalBuckets[index] + Volatile.Read(ref _windowBuckets[index]);
             }
 
             sum = _totalSumUs + Volatile.Read(ref _windowSumUs);
@@ -163,15 +163,15 @@ public sealed class LatencyStats
     }
 
     /// <summary>테스트가 히스토그램 값과 견줄 정확한 기준값(nearest-rank, 보간 없음). 0 &lt; p ≤ 1.</summary>
-    public static double Percentile(IReadOnlyList<double> sorted, double p)
+    public static double Percentile(IReadOnlyList<double> sortedValues, double p)
     {
-        if (sorted.Count == 0)
+        if (sortedValues.Count == 0)
         {
             return 0;
         }
 
-        var rank = (Int32)Math.Ceiling(p * sorted.Count);
-        return sorted[Math.Clamp(rank, 1, sorted.Count) - 1];
+        var rank = (Int32)Math.Ceiling(p * sortedValues.Count);
+        return sortedValues[Math.Clamp(rank, 1, sortedValues.Count) - 1];
     }
 }
 
@@ -214,7 +214,7 @@ public sealed class PendingLatency(Int64 timeoutTicks)
     /// <summary>응답 없이 버린 요청 수.</summary>
     public Int64 Lost { get; private set; }
 
-    public bool Pending => _sentAt != 0;
+    public bool IsPending => _sentAt != 0;
 
     /// <summary>앞 요청이 아직 남아 있으면 응답 없음으로 센다.</summary>
     public void Start(Int64 now, Int64 tag = 0)

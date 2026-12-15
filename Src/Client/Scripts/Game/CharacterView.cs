@@ -35,7 +35,7 @@ public partial class CharacterView : Node3D
     private float _facing;
     private float _walkPhase;
     private float _fade = 1f;
-    private bool _dead;
+    private bool _isDead;
     // 공격·피격처럼 한 번 틀고 돌아오는 것. 끝나기 전엔 걷기/쉬기로 덮지 않는다
     private string? _oneShot;
     private HitFlash? _flash;
@@ -47,7 +47,7 @@ public partial class CharacterView : Node3D
     private const float RollAnimSpeed = 1.3f;
     private const string Roll = "roll";
 
-    public CharacterView(Node3D model, float height, string name, Color nameColor, bool mine, Color? ringColor = null)
+    public CharacterView(Node3D model, float height, string name, Color nameColor, bool isMine, Color? ringColor = null)
     {
         _height = height;
         _body = new Node3D();
@@ -74,7 +74,7 @@ public partial class CharacterView : Node3D
         _name = UiKit.Nameplate(name, new Vector3(0, height + 0.6f, 0), nameColor);
         AddChild(_name);
 
-        (_barAnchor, _barFill) = AddBar(new Vector3(0, height + 0.2f, 0), mine ? UiKit.Accent : new Color("#e0473c"));
+        (_barAnchor, _barFill) = AddBar(new Vector3(0, height + 0.2f, 0), isMine ? UiKit.Accent : new Color("#e0473c"));
 
         _ring = new MeshInstance3D
         {
@@ -82,7 +82,7 @@ public partial class CharacterView : Node3D
             MaterialOverride = new StandardMaterial3D
             {
                 AlbedoColor =
-                    mine ? UiKit.Accent : ringColor is { } ring ? ring with { A = 0.85f } : new Color(1, 1, 1, 0.55f),
+                    isMine ? UiKit.Accent : ringColor is { } ring ? ring with { A = 0.85f } : new Color(1, 1, 1, 0.55f),
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             },
@@ -148,9 +148,9 @@ public partial class CharacterView : Node3D
     public void KnockTo(Vector3 to) => SlideTo(to, KnockSeconds);
 
     // 회피: 구르기는 굴러가는 동작과 함께 미끄러지고, 점멸은 바로 옮기며 번쩍인다.
-    public void Dodge(Vector3 to, bool blink)
+    public void Dodge(Vector3 to, bool isBlink)
     {
-        if (blink)
+        if (isBlink)
         {
             Place(to);
             _flash ??= AddFlash();
@@ -161,7 +161,7 @@ public partial class CharacterView : Node3D
         _facing = FacingOf(to - Position);
         _body.Rotation = new Vector3(0, _facing, 0);
         SlideTo(to, RollSeconds);
-        if (!_dead && _animator is not null && _animator.HasAnimation(Roll))
+        if (!_isDead && _animator is not null && _animator.HasAnimation(Roll))
         {
             _oneShot = Roll;
             _animator.Stop();
@@ -199,15 +199,15 @@ public partial class CharacterView : Node3D
         _barFill.Visible = fill > 0;
         _barFill.RegionRect = new Rect2(0, 0, Math.Max(fill, 1), BarHeight);
 
-        var dead = hp <= 0;
-        if (dead == _dead)
+        var isDead = hp <= 0;
+        if (isDead == _isDead)
         {
             return;
         }
 
-        _dead = dead;
+        _isDead = isDead;
         _oneShot = null;
-        Play(dead ? Die : Idle);
+        Play(isDead ? Die : Idle);
     }
 
     public void PlayAttack() => PlayOnce(Attack);
@@ -226,9 +226,9 @@ public partial class CharacterView : Node3D
     }
 
     /// <summary>쓰러지는 것은 <see cref="SetHp"/>가 튼다.</summary>
-    public void PlayHit(Int32 damage, bool mine)
+    public void PlayHit(Int32 damage, bool isMine)
     {
-        ShowDamage(damage, mine);
+        ShowDamage(damage, isMine);
         PlayOnce(Hit);
         if (damage > 0)
         {
@@ -269,8 +269,8 @@ public partial class CharacterView : Node3D
         }
 
         var toTarget = _target - Position;
-        var moving = toTarget.LengthSquared() > 0.0004f;
-        if (moving)
+        var isMoving = toTarget.LengthSquared() > 0.0004f;
+        if (isMoving)
         {
             _facing = FacingOf(toTarget);
             // 아주 멀면(순간 이동 등) 미끄러지지 않고 바로 옮긴다.
@@ -288,18 +288,18 @@ public partial class CharacterView : Node3D
         if (_animator is null)
         {
             // 애니메이션을 굽지 않은 모델은 통통 튀는 것으로 걷기를 대신한다.
-            _model.Position = new Vector3(0, moving ? Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.12f : 0f, 0);
-            _model.Rotation = new Vector3(moving ? Mathf.Sin(_walkPhase) * 0.08f : 0f, 0, 0);
+            _model.Position = new Vector3(0, isMoving ? Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.12f : 0f, 0);
+            _model.Rotation = new Vector3(isMoving ? Mathf.Sin(_walkPhase) * 0.08f : 0f, 0, 0);
         }
-        else if (!_dead && _oneShot is null)
+        else if (!_isDead && _oneShot is null)
         {
-            Play(moving ? Walk : Idle);
+            Play(isMoving ? Walk : Idle);
         }
     }
 
     private void PlayOnce(string animation)
     {
-        if (_dead || _animator is null || !_animator.HasAnimation(animation))
+        if (_isDead || _animator is null || !_animator.HasAnimation(animation))
         {
             return;
         }
@@ -369,8 +369,8 @@ public partial class CharacterView : Node3D
         FloatText(text, color, size: 52, x: (float)GD.RandRange(-0.2, 0.2), fromY: _height + 0.8f, toY: _height + 1.7f,
             seconds: 1.1);
 
-    private void ShowDamage(Int32 damage, bool mine) =>
-        FloatText(damage.ToString(), mine ? new Color("#ff5a4e") : Colors.White, size: 64,
+    private void ShowDamage(Int32 damage, bool isMine) =>
+        FloatText(damage.ToString(), isMine ? new Color("#ff5a4e") : Colors.White, size: 64,
             x: (float)GD.RandRange(-0.3, 0.3), fromY: _height + 0.4f, toY: _height + 1.2f, seconds: 0.8);
 
     private void FloatText(string text, Color color, Int32 size, float x, float fromY, float toY, double seconds)

@@ -62,5 +62,6 @@ public sealed class BagState
     /// <summary>요약 줄의 bag=종류:개수/묶음수.</summary>
     public string Describe() =>
         string.Join(",", _stacks.Values.GroupBy(stack => stack.Type)
-            .Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"));
+            .Select(sameItemStacks =>
+                $"{sameItemStacks.Key}:{sameItemStacks.Sum(stack => stack.Count)}/{sameItemStacks.Count()}"));
 }

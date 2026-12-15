@@ -17,9 +17,9 @@ public partial class Hud
     private VBoxContainer _sellRows = null!;
     private IReadOnlyList<ItemRow> _shopItems = [];
     private Int64 _shopGoldValue;
-    private IReadOnlyList<Packets.ItemStack> _shopBag = [];
+    private IReadOnlyList<Packets.ItemStack> _shopBagItems = [];
 
-    public bool ShopOpen => _shopWindow.Visible;
+    public bool IsShopOpen => _shopWindow.Visible;
 
     private void BuildShopWindow(Control root)
     {
@@ -74,10 +74,10 @@ public partial class Hud
     }
 
     /// <summary>골드·가방이 바뀔 때마다 부른다. 창이 닫혀 있으면 값만 기억한다.</summary>
-    public void SetShopState(Int64 gold, IReadOnlyList<Packets.ItemStack> bag)
+    public void SetShopState(Int64 gold, IReadOnlyList<Packets.ItemStack> bagItems)
     {
         _shopGoldValue = gold;
-        _shopBag = bag;
+        _shopBagItems = bagItems;
         if (_shopWindow.Visible)
         {
             RebuildShopRows();
@@ -97,7 +97,7 @@ public partial class Hud
 
         Clear(_sellRows);
         var sellable = 0;
-        foreach (var stack in _shopBag)
+        foreach (var stack in _shopBagItems)
         {
             if (GameData.Instance.ItemTable.Find(stack.TemplateId) is not { SellPrice: > 0 } item)
             {

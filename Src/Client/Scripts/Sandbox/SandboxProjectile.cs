@@ -14,24 +14,25 @@ public sealed partial class SandboxProjectile : Node3D
     private readonly Vector3 _direction;
     private readonly float _speed;
     private readonly float _distance;
-    private readonly bool _spin;
+    private readonly bool _isSpinning;
     private readonly Action<Vector3>? _onArrive;
     private float _traveled;
 
     /// <param name="model">CreateProp 결과(바닥 가운데가 원점). 긴 쪽이 날아가는 쪽(+X)을 보게 돌린다.</param>
-    public SandboxProjectile(Node3D model, bool longAxisX, Vector3 direction, float speed, float distance, bool spin,
+    public SandboxProjectile(Node3D model, bool isLongAxisX, Vector3 direction, float speed, float distance,
+        bool isSpinning,
         Action<Vector3>? onArrive)
     {
         _direction = direction;
         _speed = speed;
         _distance = distance;
-        _spin = spin;
+        _isSpinning = isSpinning;
         _onArrive = onArrive;
         Rotation = new Vector3(0, SandboxActor.FacingOf(direction), 0);
         _spinner = new Node3D { Scale = Vector3.One * DrawScale };
         AddChild(_spinner);
         // 칼·도끼는 Y 로 길다(손잡이가 바닥 쪽): Z 축으로 -90도 돌려 끝이 앞(+X)을 보게. 창은 이미 X 로 길다.
-        if (!longAxisX)
+        if (!isLongAxisX)
         {
             model.RotationDegrees = new Vector3(0, 0, -90);
         }
@@ -44,7 +45,7 @@ public sealed partial class SandboxProjectile : Node3D
         var step = Math.Min(_speed * (float)delta, _distance - _traveled);
         _traveled += step;
         Position += _direction * step;
-        if (_spin)
+        if (_isSpinning)
         {
             _spinner.Rotation = new Vector3(0, 0, _spinner.Rotation.Z - (SpinPerSecond * (float)delta));
         }

@@ -14,21 +14,21 @@ public partial class LootView : Node3D
         _spin = new Node3D();
         AddChild(_spin);
 
-        var gold = type == Gold;
+        var isGold = type == Gold;
         _spin.AddChild(new MeshInstance3D
         {
-            Mesh = gold
+            Mesh = isGold
                 ? new CylinderMesh { TopRadius = 0.28f, BottomRadius = 0.28f, Height = 0.08f }
                 : new BoxMesh { Size = new Vector3(0.35f, 0.35f, 0.35f) },
             MaterialOverride = new StandardMaterial3D
             {
                 AlbedoColor = ColorOf(type),
-                Metallic = gold ? 0.8f : 0f,
-                Roughness = gold ? 0.3f : 0.7f,
+                Metallic = isGold ? 0.8f : 0f,
+                Roughness = isGold ? 0.3f : 0.7f,
                 EmissionEnabled = true,
                 Emission = ColorOf(type) * 0.25f,
             },
-            RotationDegrees = gold ? new Vector3(90, 0, 0) : Vector3.Zero,
+            RotationDegrees = isGold ? new Vector3(90, 0, 0) : Vector3.Zero,
         });
     }
 

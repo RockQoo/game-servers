@@ -18,11 +18,11 @@ public partial class CombatOverlay : Node3D
     // 미터. 시야 격자(0.02)보다 위
     private const float Lift = 0.06f;
 
-    private static readonly Color MeleeColor = new(1.00f, 0.60f, 0.20f, 0.55f);
-    private static readonly Color RangedColor = new(0.35f, 0.80f, 1.00f, 0.45f);
-    private static readonly Color ClientColor = new(1.00f, 1.00f, 1.00f, 0.85f);
-    private static readonly Color ServerColor = new(0.25f, 0.90f, 0.40f, 0.95f);
-    private static readonly Color RejectColor = new(1.00f, 0.25f, 0.25f, 0.95f);
+    private static readonly Color s_meleeColor = new(1.00f, 0.60f, 0.20f, 0.55f);
+    private static readonly Color s_rangedColor = new(0.35f, 0.80f, 1.00f, 0.45f);
+    private static readonly Color s_clientColor = new(1.00f, 1.00f, 1.00f, 0.85f);
+    private static readonly Color s_serverColor = new(0.25f, 0.90f, 0.40f, 0.95f);
+    private static readonly Color s_rejectColor = new(1.00f, 0.25f, 0.25f, 0.95f);
 
     private readonly float _scale;
     private readonly ImmediateMesh _mesh = new();
@@ -39,7 +39,7 @@ public partial class CombatOverlay : Node3D
         _rings.AddChild(new MeshInstance3D
         {
             Mesh = Ring(myClass.BasicAttack.Range),
-            MaterialOverride = Flat(myClass.BasicAttack.IsProjectile ? RangedColor : MeleeColor),
+            MaterialOverride = Flat(myClass.BasicAttack.IsProjectile ? s_rangedColor : s_meleeColor),
         });
     }
 
@@ -48,10 +48,10 @@ public partial class CombatOverlay : Node3D
     /// <summary><paramref name="viewFrom"/>·<paramref name="viewTo"/>는 화면 위치(모르면 null), <paramref name="server"/>는 서버
     /// 좌표.</summary>
     public void ShowAttack(Vector3? viewFrom, Vector3? viewTo, ((float X, float Y) From, (float X, float Y) To)? server,
-        bool projectile)
+        bool isProjectile)
     {
         _effects.Add(new Effect(_now, viewFrom, viewTo, server is { } s ? (ToWorld(s.From), ToWorld(s.To)) : null,
-            projectile, false));
+            isProjectile, false));
     }
 
     public void ShowRejected(Vector3 from, Vector3 to)
@@ -75,12 +75,12 @@ public partial class CombatOverlay : Node3D
         {
             var age = _now - effect.At;
             var fade = (float)(1 - (age / Life));
-            if (effect.Rejected)
+            if (effect.IsRejected)
             {
                 if (effect.ViewFrom is { } from && effect.ViewTo is { } to)
                 {
-                    Line(from, to, Faded(RejectColor, fade));
-                    Cross(to, Faded(RejectColor, fade));
+                    Line(from, to, Faded(s_rejectColor, fade));
+                    Cross(to, Faded(s_rejectColor, fade));
                 }
 
                 continue;
@@ -88,18 +88,18 @@ public partial class CombatOverlay : Node3D
 
             if (effect.ViewFrom is { } a && effect.ViewTo is { } b)
             {
-                Line(a, b, Faded(ClientColor, fade * 0.8f));
-                if (effect.Projectile && age < ProjectileTime)
+                Line(a, b, Faded(s_clientColor, fade * 0.8f));
+                if (effect.IsProjectile && age < ProjectileTime)
                 {
-                    Square(a.Lerp(b, (float)(age / ProjectileTime)), MarkerSize * 1.4f, Faded(ClientColor, 1));
+                    Square(a.Lerp(b, (float)(age / ProjectileTime)), MarkerSize * 1.4f, Faded(s_clientColor, 1));
                 }
             }
 
             if (effect.Server is { } server)
             {
-                Line(server.From, server.To, Faded(ServerColor, fade));
-                Square(server.From, MarkerSize, Faded(ServerColor, fade));
-                Square(server.To, MarkerSize, Faded(ServerColor, fade));
+                Line(server.From, server.To, Faded(s_serverColor, fade));
+                Square(server.From, MarkerSize, Faded(s_serverColor, fade));
+                Square(server.To, MarkerSize, Faded(s_serverColor, fade));
             }
         }
 
@@ -190,5 +190,5 @@ public partial class CombatOverlay : Node3D
     };
 
     private sealed record Effect(double At, Vector3? ViewFrom, Vector3? ViewTo, (Vector3 From, Vector3 To)? Server,
-        bool Projectile, bool Rejected);
+        bool IsProjectile, bool IsRejected);
 }

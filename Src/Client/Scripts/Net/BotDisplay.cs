@@ -75,23 +75,23 @@ public static class BotDisplay
     }
 
     /// <summary>경로에 지점을 더한다. 꽉 찼거나 마지막 지점과 너무 가까우면 false.</summary>
-    public static bool TryAddWaypoint(List<Packets.Position> path, float x, float y)
+    public static bool TryAddWaypoint(List<Packets.Position> waypoints, float x, float y)
     {
-        if (path.Count >= MaxWaypoints)
+        if (waypoints.Count >= MaxWaypoints)
         {
             return false;
         }
 
-        if (path.Count > 0)
+        if (waypoints.Count > 0)
         {
-            var last = path[^1];
+            var last = waypoints[^1];
             if (((last.X - x) * (last.X - x)) + ((last.Y - y) * (last.Y - y)) < MinWaypointGap * MinWaypointGap)
             {
                 return false;
             }
         }
 
-        path.Add(new Packets.Position(x, y));
+        waypoints.Add(new Packets.Position(x, y));
         return true;
     }
 }

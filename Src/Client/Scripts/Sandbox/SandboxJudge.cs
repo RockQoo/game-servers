@@ -13,13 +13,13 @@ public readonly record struct SandboxHit(Int32 Target, Int32 Damage, float Knock
 /// </summary>
 public sealed class SandboxJudge
 {
-    private readonly List<(double Due, SandboxHit Hit)> _pending = [];
+    private readonly List<(double Due, SandboxHit Hit)> _pendingHits = [];
     private readonly List<(double JudgeAt, SandboxCast Cast, Action<Int32> OnJudged)> _areas = [];
 
     public double Latency { get; set; }
 
     /// <summary>근접: 부채꼴 안 대상 전부. 맞은 수를 돌려준다.</summary>
-    public Int32 Request(double now, SandboxSkill skill, bool lastHit, Vector3 at, Vector3 forward,
+    public Int32 Request(double now, SandboxSkill skill, bool isLastHit, Vector3 at, Vector3 forward,
         IReadOnlyList<Vector3> targets, float radius)
     {
         var hits = 0;
@@ -39,8 +39,8 @@ public sealed class SandboxJudge
             }
 
             hits++;
-            _pending.Add((now + Latency,
-                new SandboxHit(i, skill.Damage, lastHit ? skill.Knockback : 0f, at, skill.HitStop, skill.Shake)));
+            _pendingHits.Add((now + Latency,
+                new SandboxHit(i, skill.Damage, isLastHit ? skill.Knockback : 0f, at, skill.HitStop, skill.Shake)));
         }
 
         return hits;
@@ -53,7 +53,7 @@ public sealed class SandboxJudge
     public (float? Reach, Int32 Hits) RequestProjectile(double now, SandboxSkill skill, Vector3 at, Vector3 direction,
         IReadOnlyList<Vector3> targets, float radius)
     {
-        var inLine = new List<(Int32 Index, float Reach)>();
+        var inLineTargets = new List<(Int32 Index, float Reach)>();
         for (var i = 0; i < targets.Count; i++)
         {
             var toTarget = targets[i] - at;
@@ -62,24 +62,24 @@ public sealed class SandboxJudge
             if (along >= 0 && along - radius <= skill.Range
                 && (toTarget - (direction * along)).Length() <= radius + skill.ProjectileWidth)
             {
-                inLine.Add((i, Math.Max(0f, along - radius)));
+                inLineTargets.Add((i, Math.Max(0f, along - radius)));
             }
         }
 
-        if (inLine.Count == 0)
+        if (inLineTargets.Count == 0)
         {
             return (null, 0);
         }
 
-        inLine.Sort((a, b) => a.Reach.CompareTo(b.Reach));
-        var hit = skill.Pierce ? inLine : inLine.GetRange(0, 1);
-        foreach (var (index, reach) in hit)
+        inLineTargets.Sort((a, b) => a.Reach.CompareTo(b.Reach));
+        var hitTargets = skill.IsPiercing ? inLineTargets : inLineTargets.GetRange(0, 1);
+        foreach (var (index, reach) in hitTargets)
         {
-            _pending.Add((now + (reach / skill.ProjectileSpeed) + Latency,
+            _pendingHits.Add((now + (reach / skill.ProjectileSpeed) + Latency,
                 new SandboxHit(index, skill.Damage, skill.Knockback, at, skill.HitStop, skill.Shake)));
         }
 
-        return (inLine[0].Reach, hit.Count);
+        return (inLineTargets[0].Reach, hitTargets.Count);
     }
 
     /// <summary>
@@ -96,8 +96,8 @@ public sealed class SandboxJudge
     public List<Int32> RequestChain(double now, SandboxSkill skill, Vector3 at, Vector3 forward,
         IReadOnlyList<Vector3> targets, float radius)
     {
-        var order = new List<Int32>();
-        var first = Nearest(at, targets, order, skill.Range + radius, i =>
+        var orderedTargets = new List<Int32>();
+        var first = Nearest(at, targets, orderedTargets, skill.Range + radius, i =>
         {
             var toTarget = targets[i] - at;
             toTarget.Y = 0;
@@ -105,17 +105,17 @@ public sealed class SandboxJudge
                 || Mathf.RadToDeg(forward.AngleTo(toTarget.Normalized())) <= skill.ArcDegrees / 2f;
         });
         var damage = (float)skill.Damage;
-        for (var next = first; next >= 0 && order.Count < skill.Count;
-            next = Nearest(targets[order[^1]], targets, order, skill.ChainRange + radius, _ => true))
+        for (var next = first; next >= 0 && orderedTargets.Count < skill.Count;
+            next = Nearest(targets[orderedTargets[^1]], targets, orderedTargets, skill.ChainRange + radius, _ => true))
         {
-            var from = order.Count == 0 ? at : targets[order[^1]];
-            _pending.Add((now + (order.Count * skill.ChainStep) + Latency,
+            var from = orderedTargets.Count == 0 ? at : targets[orderedTargets[^1]];
+            _pendingHits.Add((now + (orderedTargets.Count * skill.ChainStep) + Latency,
                 new SandboxHit(next, Mathf.RoundToInt(damage), skill.Knockback, from, skill.HitStop, skill.Shake)));
-            order.Add(next);
+            orderedTargets.Add(next);
             damage *= skill.ChainFalloff;
         }
 
-        return order;
+        return orderedTargets;
     }
 
     public void Deliver(double now, IReadOnlyList<Vector3> targets, float radius, Action<SandboxHit> apply)
@@ -143,20 +143,20 @@ public sealed class SandboxJudge
                 hits++;
                 var toCenter = from - targets[target];
                 toCenter.Y = 0;
-                var knockback = skill.Pull ? -Math.Max(0f, toCenter.Length() - 0.8f) : skill.Knockback;
-                _pending.Add((judgeAt + Latency,
+                var knockback = skill.IsPulling ? -Math.Max(0f, toCenter.Length() - 0.8f) : skill.Knockback;
+                _pendingHits.Add((judgeAt + Latency,
                     new SandboxHit(target, skill.Damage, knockback, from, skill.HitStop, skill.Shake)));
             }
 
             onJudged(hits);
         }
 
-        for (var i = 0; i < _pending.Count;)
+        for (var i = 0; i < _pendingHits.Count;)
         {
-            if (_pending[i].Due <= now)
+            if (_pendingHits[i].Due <= now)
             {
-                var hit = _pending[i].Hit;
-                _pending.RemoveAt(i);
+                var hit = _pendingHits[i].Hit;
+                _pendingHits.RemoveAt(i);
                 apply(hit);
             }
             else
@@ -166,7 +166,7 @@ public sealed class SandboxJudge
         }
     }
 
-    private static Int32 Nearest(Vector3 from, IReadOnlyList<Vector3> targets, List<Int32> taken, float within,
+    private static Int32 Nearest(Vector3 from, IReadOnlyList<Vector3> targets, List<Int32> takenTargets, float within,
         Func<Int32, bool> allowed)
     {
         var best = -1;
@@ -176,7 +176,7 @@ public sealed class SandboxJudge
             var between = targets[i] - from;
             between.Y = 0;
             var distance = between.Length();
-            if (distance <= bestDistance && !taken.Contains(i) && allowed(i))
+            if (distance <= bestDistance && !takenTargets.Contains(i) && allowed(i))
             {
                 best = i;
                 bestDistance = distance;

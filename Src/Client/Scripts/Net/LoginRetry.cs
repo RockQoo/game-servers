@@ -23,7 +23,7 @@ public sealed class LoginRetry
     /// <summary><see cref="Due"/>가 true 를 돌려준 수.</summary>
     public Int32 Retries { get; private set; }
 
-    public bool Pending => _resendAt >= 0;
+    public bool IsPending => _resendAt >= 0;
 
     public static bool IsRetryable(Int32 errorCode) => errorCode == (Int32)ErrorCode.LoginPreviousSessionClosing;
 

@@ -68,7 +68,7 @@ public sealed partial class SandboxActor : Node3D
         _animator is not null && _animator.HasAnimation(clip) ? _animator.GetAnimation(clip).Length : 0;
 
     /// <summary>restart = 같은 클립이 돌고 있어도 처음부터(한 번 트는 동작).</summary>
-    public void Play(string clip, float speed = 1f, double blend = 0.1, bool restart = false)
+    public void Play(string clip, float speed = 1f, double blend = 0.1, bool shouldRestart = false)
     {
         if (_animator is null || !_animator.HasAnimation(clip))
         {
@@ -76,7 +76,7 @@ public sealed partial class SandboxActor : Node3D
         }
 
         // 같은 클립을 다시 Play 하면 이어서 돈다: 처음부터 틀려면 먼저 멈춘다(자세는 남겨 섞기가 튀지 않게).
-        if (restart && _animator.CurrentAnimation == clip)
+        if (shouldRestart && _animator.CurrentAnimation == clip)
         {
             _animator.Stop(keepState: true);
         }

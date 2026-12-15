@@ -6,5 +6,5 @@ namespace GameClient.Net;
 /// </summary>
 public static class OwnHpFilter
 {
-    public static bool Accept(UInt32 notifyZoneId, UInt32 enteredZoneId) => notifyZoneId == enteredZoneId;
+    public static bool ShouldAccept(UInt32 notifyZoneId, UInt32 enteredZoneId) => notifyZoneId == enteredZoneId;
 }

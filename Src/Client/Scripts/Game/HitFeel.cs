@@ -35,31 +35,31 @@ public sealed partial class HitFeel : Node
 
     public HitFeel(Node3D world) => _world = world;
 
-    public bool HitStopOn { get; set; } = true;
-    public bool ShakeOn { get; set; } = true;
+    public bool IsHitStopOn { get; set; } = true;
+    public bool IsShakeOn { get; set; } = true;
 
     /// <param name="from">때린 쪽 위치(모르면 null). 불꽃이 그쪽 면에 튄다.</param>
-    public void OnHit(Vector3 target, Vector3? from, bool byMe, bool onMe, bool killed)
+    public void OnHit(Vector3 target, Vector3? from, bool isByMe, bool isOnMe, bool isKilled)
     {
         var toward = from is { } at && (at - target).LengthSquared() > 0.0001f ? (at - target).Normalized() * 0.3f
             : Vector3.Zero;
         Spark(target + new Vector3(0, 0.9f, 0) + toward);
-        if (!byMe && !onMe)
+        if (!isByMe && !isOnMe)
         {
             return;
         }
 
         var nowMs = Time.GetTicksMsec();
-        if (HitStopOn && nowMs - _lastStopMs >= MinStopGap * 1000)
+        if (IsHitStopOn && nowMs - _lastStopMs >= MinStopGap * 1000)
         {
             _lastStopMs = nowMs;
-            _stopEndMs = nowMs + (UInt64)((killed ? KillStopSeconds : HitStopSeconds) * 1000);
+            _stopEndMs = nowMs + (UInt64)((isKilled ? KillStopSeconds : HitStopSeconds) * 1000);
             Engine.TimeScale = HitStopTimeScale;
         }
 
-        if (ShakeOn)
+        if (IsShakeOn)
         {
-            _shakeAmp = Math.Max(_shakeAmp, onMe ? HurtShake : killed ? KillShake : HitShake);
+            _shakeAmp = Math.Max(_shakeAmp, isOnMe ? HurtShake : isKilled ? KillShake : HitShake);
             _shakeEndMs = nowMs + (UInt64)(ShakeSeconds * 1000);
         }
     }

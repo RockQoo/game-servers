@@ -17,12 +17,14 @@ public readonly record struct LoginInfo(Int64 PlayerId, string Name, CharacterCl
 
 /// <summary>실행 인자(<c>-- --name=bot1 --auto --tour</c> 처럼 <c>--</c> 뒤에). 창 여러 개를 자동으로 돌려 서버를 확인할 때만 쓴다.</summary>
 public sealed record ClientOptions(
-    string Server, string Name, string Password, bool AutoLogin, bool Tour,
-    string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
-    string Open = "", Int32 SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight",
-    bool Reflect = false,
-    bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false, double FpsLogSeconds = 0,
-    bool Sandbox = false, bool SandboxDemo = false, Int32 LagMs = 0, bool Dodge = false)
+    string Server, string Name, string Password, bool IsAutoLoginEnabled, bool IsTourEnabled,
+    string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool IsAoiEnabled = true,
+    string Open = "", Int32 SendMail = 0, bool IsFightEnabled = false, bool IsPvpEnabled = false,
+    string Class = "knight",
+    bool IsReflectEnabled = false,
+    bool IsOfflineDemoEnabled = false, bool IsBotPanelEnabled = false, bool IsShopDemoEnabled = false,
+    double FpsLogSeconds = 0,
+    bool IsSandboxEnabled = false, bool IsSandboxDemoEnabled = false, Int32 LagMs = 0, bool IsDodgeEnabled = false)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -90,11 +92,11 @@ public sealed record ClientOptions(
 public partial class Main : Node
 {
     private Node? _screen;
-    private bool _closedReported;
+    private bool _isClosedReported;
     private double _elapsed;
     // --lag-ms 로 붙잡아 둔 받은 패킷(받은 순서 그대로)
-    private readonly Queue<InboundPacket> _delayed = new();
-    private bool _shotTaken;
+    private readonly Queue<InboundPacket> _delayedPackets = new();
+    private bool _isShotTaken;
     private PingTimer? _pingTimer;
     private double _nextFpsLogAt;
     private double _fpsWindowStart;
@@ -131,7 +133,7 @@ public partial class Main : Node
             return;
         }
 
-        if (Options.Sandbox)
+        if (Options.IsSandboxEnabled)
         {
             Switch(new CombatSandbox(this));
             return;
@@ -149,13 +151,13 @@ public partial class Main : Node
         }
 
         // 화면과 상관없이 여기서 보낸다: 서버는 로그인 전에도 13초(world.cfg keepalive.timeout_ms) 동안 패킷이 없으면 끊는다.
-        if (link.Connected && _pingTimer is { } ping && ping.Due(_elapsed, inZone: _screen is WorldScreen))
+        if (link.IsConnected && _pingTimer is { } ping && ping.Due(_elapsed, isInZone: _screen is WorldScreen))
         {
             link.Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());
         }
 
         // 한 프레임을 오래 붙잡지 않게 상한을 둔다(남은 것은 다음 프레임).
-        for (var count = 0; count < 512 && NextPacket(link, out var packet); count++)
+        for (var count = 0; count < 512 && TryDequeuePacket(link, out var packet); count++)
         {
             (_screen as IPacketScreen)?.OnPacket(packet);
             if (!ReferenceEquals(Link, link))
@@ -165,9 +167,9 @@ public partial class Main : Node
             }
         }
 
-        if (link.ClosedReason is { } reason && !_closedReported)
+        if (link.ClosedReason is { } reason && !_isClosedReported)
         {
-            _closedReported = true;
+            _isClosedReported = true;
             Log($"연결 끊김: {reason}");
             (_screen as IPacketScreen)?.OnLinkClosed(reason);
         }
@@ -175,7 +177,7 @@ public partial class Main : Node
 
     public override void _ExitTree() => Link?.Dispose();
 
-    private bool NextPacket(GameLink link, out InboundPacket packet)
+    private bool TryDequeuePacket(GameLink link, out InboundPacket packet)
     {
         if (Options.LagMs == 0)
         {
@@ -184,14 +186,14 @@ public partial class Main : Node
 
         while (link.TryDequeue(out var received))
         {
-            _delayed.Enqueue(received);
+            _delayedPackets.Enqueue(received);
         }
 
         // 받은 시각(수신 Task 가 찍음)부터 재므로 프레임이 느려도 지연이 더 붙지 않는다.
-        if (_delayed.TryPeek(out packet)
+        if (_delayedPackets.TryPeek(out packet)
             && System.Diagnostics.Stopwatch.GetElapsedTime(packet.ReceivedAt).TotalMilliseconds >= Options.LagMs)
         {
-            _delayed.Dequeue();
+            _delayedPackets.Dequeue();
             return true;
         }
 
@@ -203,9 +205,9 @@ public partial class Main : Node
     {
         Link?.Dispose();
         // 옛 연결에서 붙잡아 둔 패킷을 새 화면에 넘기지 않는다
-        _delayed.Clear();
+        _delayedPackets.Clear();
         Link = link;
-        _closedReported = false;
+        _isClosedReported = false;
         _pingTimer = new PingTimer(_elapsed);
     }
 
@@ -217,7 +219,7 @@ public partial class Main : Node
     }
 
     /// <summary>오프라인 모드로 넘긴 뒤 로그인 화면이 다시 자동 로그인하면 봇이 밀려난다.</summary>
-    public void StopAutoLogin() => Options = Options with { AutoLogin = false };
+    public void StopAutoLogin() => Options = Options with { IsAutoLoginEnabled = false };
 
     public void ShowLogin(string message)
     {
@@ -263,9 +265,9 @@ public partial class Main : Node
             }
         }
 
-        if (Options.ShotPath is { } path && !_shotTaken && _elapsed >= Options.ShotAfter)
+        if (Options.ShotPath is { } path && !_isShotTaken && _elapsed >= Options.ShotAfter)
         {
-            _shotTaken = true;
+            _isShotTaken = true;
             var error = GetViewport().GetTexture().GetImage().SavePng(path);
             Log(error == Error.Ok ? $"화면 저장: {path}" : $"화면 저장 실패: {error}");
         }

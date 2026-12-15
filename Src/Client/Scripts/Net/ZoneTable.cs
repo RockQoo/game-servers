@@ -8,7 +8,7 @@ namespace GameClient.Net;
 /// </summary>
 public sealed partial class ZoneTable
 {
-    private UInt32[,] _grid = new UInt32[0, 0];
+    private UInt32[,] _cellZoneIds = new UInt32[0, 0];
 
     /// <summary>모든 존이 같다.</summary>
     public float ZoneSize { get; private set; }
@@ -20,14 +20,14 @@ public sealed partial class ZoneTable
     /// <summary>존 id 오름차순.</summary>
     public IReadOnlyList<UInt32> Ids { get; private set; } = [];
 
-    public UInt32 IdAt(Int32 column, Int32 row) => _grid[column, row];
+    public UInt32 IdAt(Int32 column, Int32 row) => _cellZoneIds[column, row];
 
     /// <summary>행 0이 위쪽이라 y가 큰 쪽이 행 0 이다. 월드 밖 좌표는 가장 가까운 칸.</summary>
     public UInt32 ZoneIdOf(float x, float y)
     {
         var column = Math.Clamp((Int32)(x / ZoneSize), 0, Columns - 1);
         var row = Math.Clamp(GridRows - 1 - (Int32)(y / ZoneSize), 0, GridRows - 1);
-        return _grid[column, row];
+        return _cellZoneIds[column, row];
     }
 
     private partial void OnLoaded(CsvTable table)
@@ -73,10 +73,10 @@ public sealed partial class ZoneTable
             throw new InvalidDataException($"{Name} 격자 {columns}x{gridRows} 에 빈 칸이 있다(존 {_rows.Count}개)");
         }
 
-        _grid = new UInt32[columns, gridRows];
+        _cellZoneIds = new UInt32[columns, gridRows];
         foreach (var zone in _rows)
         {
-            _grid[zone.Column, zone.Row] = zone.Id;
+            _cellZoneIds[zone.Column, zone.Row] = zone.Id;
         }
 
         ZoneSize = _rows[0].Size;
@@ -136,7 +136,7 @@ public static partial class ZoneLayout
     public static string ProcessOf(UInt32 zoneId) => $"ZoneServer {ServerOf(zoneId)}";
 
     /// <summary>두 존이 기본 배치에서 같은 프로세스인가(경계를 넘는 핸드오프가 프로세스 안인지 밖인지).</summary>
-    public static bool SameProcess(UInt32 a, UInt32 b) => ServerOf(a) == ServerOf(b);
+    public static bool IsSameProcess(UInt32 a, UInt32 b) => ServerOf(a) == ServerOf(b);
 
     /// <summary>열·행 칸의 존 id. 격자 밖이면 0.</summary>
     public static UInt32 IdAt(Int32 column, Int32 row) =>

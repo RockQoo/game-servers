@@ -150,7 +150,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                 }
 
                 // 서버는 로그인 전에도 13초 무패킷이면 끊는다(keepalive.timeout_ms).
-                if (_ping is { } ping && ping.Due(Now, inZone: HasEntered))
+                if (_ping is { } ping && ping.Due(Now, isInZone: HasEntered))
                 {
                     Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());
                     Interlocked.Increment(ref Stats.PingsSent);
@@ -188,11 +188,12 @@ public sealed class Bot(Int32 index, string name, Options options)
         while (_link!.TryDequeue(out var packet))
         {
             Interlocked.Increment(ref Stats.PacketsIn);
-            Interlocked.Add(ref Stats.BytesIn, Packets.HeaderSize + packet.Body.Length);
+            Interlocked.Add(ref Stats.BytesIn, Packets.HeaderSize + packet.BodyBytes.Length);
             switch (packet.Id)
             {
                 case PacketId.W2CLogin:
-                    if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out var loginClass,
+                    if (Packets.TryReadLoginResult(packet.BodyBytes, out var loginError, out _, out _,
+                        out var loginClass,
                         out var loginLevel) && loginError == 0)
                     {
                         Interlocked.Increment(ref Stats.LoggedIn);
@@ -213,7 +214,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CEnterZoneNotify:
-                    if (Packets.TryReadEnterZone(packet.Body, out var playerId, out var zoneId))
+                    if (Packets.TryReadEnterZone(packet.BodyBytes, out var playerId, out var zoneId))
                     {
                         // 들어갈 존과 같은 입장 통지만 이 넘기의 응답이다(앞 넘기의 늦은 통지는 PendingLatency 가 버린다).
                         if (HasEntered && zoneId != _zoneId
@@ -228,7 +229,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CMoveNotify:
-                    if (Packets.TryReadMoves(packet.Body, out var moves))
+                    if (Packets.TryReadMoves(packet.BodyBytes, out var moves))
                     {
                         foreach (var move in moves)
                         {
@@ -248,7 +249,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CMoveCorrect:
-                    if (_moveCorrection.OnCorrect(packet.Body, Send) is { } corrected)
+                    if (_moveCorrection.OnCorrect(packet.BodyBytes, Send) is { } corrected)
                     {
                         // 보간 없이 그 자리로(그 좌표는 OnCorrect 가 이미 보냈다): 다음 걸음은 서버가 받아들인 좌표에서 잰다.
                         (_x, _y) = (corrected.X, corrected.Y);
@@ -261,7 +262,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CUnitAppear:
-                    if (Packets.TryReadUnitAppear(packet.Body, out var appearedUnits))
+                    if (Packets.TryReadUnitAppear(packet.BodyBytes, out var appearedUnits))
                     {
                         foreach (var info in appearedUnits.Where(info => info.UnitId != _myId))
                         {
@@ -278,7 +279,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CUnitDisappear:
-                    if (Packets.TryReadUnitDisappear(packet.Body, out var goneUnitIds))
+                    if (Packets.TryReadUnitDisappear(packet.BodyBytes, out var goneUnitIds))
                     {
                         foreach (var unitId in goneUnitIds)
                         {
@@ -290,7 +291,8 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CChatNotify:
-                    if (Packets.TryReadChat(packet.Body, out var chatSender, out var chatText) && chatSender != _myId
+                    if (Packets.TryReadChat(packet.BodyBytes, out var chatSender, out var chatText)
+                        && chatSender != _myId
                         && LatencyStamp.TryRead(chatText, out var chatSentAt))
                     {
                         Interlocked.Increment(ref Stats.StampedChatsIn);
@@ -305,7 +307,7 @@ public sealed class Bot(Int32 index, string name, Options options)
 
                 case PacketId.Z2CSkillNotify:
                     Interlocked.Increment(ref Stats.SkillNotifies);
-                    if (Packets.Z2CSkillNotify.TryRead(packet.Body, out var notify))
+                    if (Packets.Z2CSkillNotify.TryRead(packet.BodyBytes, out var notify))
                     {
                         OnSkillNotify(notify);
                     }
@@ -314,7 +316,7 @@ public sealed class Bot(Int32 index, string name, Options options)
 
                 case PacketId.Z2CAttackNotify:
                     Interlocked.Increment(ref Stats.AttackNotifies);
-                    if (Packets.Z2CAttackNotify.TryRead(packet.Body, out var attack))
+                    if (Packets.Z2CAttackNotify.TryRead(packet.BodyBytes, out var attack))
                     {
                         var (attacker, target, targetHp) = (attack.Attacker, attack.Target, attack.TargetHp);
                         if (attacker != _myId)
@@ -338,7 +340,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                         if (target == _myId)
                         {
                             // 옛 존 피격은 새 존 입장 HP 보다 늦게 닿을 수 있다(Z2CHpNotify 와 같은 거르기). 거른 통지는 쓰러짐 집계에도 쓰지 않는다.
-                            if (OwnHpFilter.Accept(attack.ZoneId, _zoneId))
+                            if (OwnHpFilter.ShouldAccept(attack.ZoneId, _zoneId))
                             {
                                 if (attack.KnockTo != attack.TargetAt)
                                 {
@@ -367,7 +369,8 @@ public sealed class Bot(Int32 index, string name, Options options)
 
                 case PacketId.Z2CAttackRejected:
                     // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다 -- 서서 기다리지 않게 푼다.
-                    if (Packets.TryReadAttackRejected(packet.Body, out _, out var refusedSkill, out var refusedReason))
+                    if (Packets.TryReadAttackRejected(packet.BodyBytes, out _, out var refusedSkill,
+                        out var refusedReason))
                     {
                         // Cooldown 거절은 서버 문제가 아니라 지연 차이다(보낸 시각 기준 쿨다운) -- 따로 센다.
                         Interlocked.Increment(ref refusedReason == SelfSkillCooldown.RejectCooldown
@@ -387,7 +390,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CMpNotify:
-                    if (Packets.Z2CMpNotify.TryRead(packet.Body, out var mpNotify)
+                    if (Packets.Z2CMpNotify.TryRead(packet.BodyBytes, out var mpNotify)
                         && _mpOrder.Accept(mpNotify.ZoneId, mpNotify.Seq))
                     {
                         _mp = mpNotify.Mp;
@@ -396,11 +399,11 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CHpNotify:
-                    if (Packets.Z2CHpNotify.TryRead(packet.Body, out var hpNotify))
+                    if (Packets.Z2CHpNotify.TryRead(packet.BodyBytes, out var hpNotify))
                     {
                         if (hpNotify.UnitId == _myId)
                         {
-                            if (OwnHpFilter.Accept(hpNotify.ZoneId, _zoneId))
+                            if (OwnHpFilter.ShouldAccept(hpNotify.ZoneId, _zoneId))
                             {
                                 _hp = hpNotify.Hp;
                             }
@@ -414,7 +417,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CLevelUpNotify:
-                    if (Packets.TryReadLevelUp(packet.Body, out var leveled, out _, out var levelHp, out _)
+                    if (Packets.TryReadLevelUp(packet.BodyBytes, out var leveled, out _, out var levelHp, out _)
                         && leveled == _myId)
                     {
                         _hp = levelHp;
@@ -424,7 +427,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CRespawnNotify:
-                    if (Packets.TryReadRespawn(packet.Body, out var revived, out var rx, out var ry, out var rhp))
+                    if (Packets.TryReadRespawn(packet.BodyBytes, out var revived, out var rx, out var ry, out var rhp))
                     {
                         if (revived == _myId)
                         {
@@ -440,7 +443,7 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CTaskResult:
-                    if (Packets.TryReadTaskResult(packet.Body, out var errorCode, out var requestPacketId,
+                    if (Packets.TryReadTaskResult(packet.BodyBytes, out var errorCode, out var requestPacketId,
                         out var tasks))
                     {
                         OnTaskResult(errorCode, requestPacketId, tasks);

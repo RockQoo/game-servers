@@ -70,7 +70,7 @@ public sealed class SelfSkillCooldown
     private double _pendingCooldown;
 
     /// <summary>시전 중이면 서버가 Casting 으로 거절한다.</summary>
-    public static bool CanSend(bool casting, double now, double readyAt) => !casting && now >= readyAt;
+    public static bool CanSend(bool isCasting, double now, double readyAt) => !isCasting && now >= readyAt;
 
     /// <summary>그 칸의 새 예상 쿨다운을 돌려준다. 거절되면 되돌릴 값으로 지금 readyAt 을 기억한다.</summary>
     public double OnSent(Byte skill, Int32 slot, double readyAt, double now, double cooldown)
@@ -128,7 +128,7 @@ public static class AttackCooldown
     /// now = 받은 시각. 일반 기술의 Cooldown 거절만 값을 돌려주고, 자기 효과 기술(<see cref="SelfSkillCooldown"/>이 맡는다)·이 직업에 없는 기술은 null.
     /// </summary>
     public static (Int32 Slot, double ReadyAt)? OnRejected(IReadOnlyList<SkillSpec> skills,
-        IReadOnlyList<double> readyAt, Byte skill, Byte reason, double now)
+        IReadOnlyList<double> readyTimes, Byte skill, Byte reason, double now)
     {
         if (reason != SelfSkillCooldown.RejectCooldown)
         {
@@ -139,7 +139,7 @@ public static class AttackCooldown
         {
             if (skills[slot].Id == skill)
             {
-                return skills[slot].IsSelf ? null : (slot, Math.Min(readyAt[slot], now + RetryAfterCooldown));
+                return skills[slot].IsSelf ? null : (slot, Math.Min(readyTimes[slot], now + RetryAfterCooldown));
             }
         }
 
@@ -175,17 +175,17 @@ public sealed class SkillWarnings
     private readonly Dictionary<(Int64 Caster, Byte Skill), List<Warning>> _warnings = [];
     private double _nextPruneAt;
 
-    // ManyResults = 시전(결과 여럿). 투사체는 Target·ArriveAt(예상 도착)을 쓴다.
-    private record struct Warning(double At, bool ManyResults, double FirstResultAt, Int64 Target, double ArriveAt)
+    // HasManyResults = 시전(결과 여럿). 투사체는 Target·ArriveAt(예상 도착)을 쓴다.
+    private record struct Warning(double At, bool HasManyResults, double FirstResultAt, Int64 Target, double ArriveAt)
     {
         // 이 예고로 더 짝지을 결과가 없다(시간이 지나 다음 결과도 예고 없음으로 판정될 것).
         public readonly bool IsStale(double now) =>
-            !ManyResults ? now > ArriveAt + LaunchGrace
+            !HasManyResults ? now > ArriveAt + LaunchGrace
             : FirstResultAt < 0 ? now - At >= MaxLead : now - FirstResultAt > SameCastWindow;
     }
 
     /// <summary>테스트용.</summary>
-    public Int32 Count => _warnings.Values.Sum(list => list.Count);
+    public Int32 Count => _warnings.Values.Sum(warnings => warnings.Count);
 
     /// <summary>durationMs 는 통지 그대로(Launch 는 비행 시간).</summary>
     public void OnNotify(Int64 caster, Byte skill, Int64 target, SkillPhase phase, Int32 durationMs, double now)
@@ -195,16 +195,16 @@ public sealed class SkillWarnings
         switch (phase)
         {
             case SkillPhase.CastStart:
-                _warnings[key] = [new Warning(now, ManyResults: true, FirstResultAt: -1, target, ArriveAt: 0)];
+                _warnings[key] = [new Warning(now, HasManyResults: true, FirstResultAt: -1, target, ArriveAt: 0)];
                 break;
             case SkillPhase.Launch:
-                if (!_warnings.TryGetValue(key, out var list))
+                if (!_warnings.TryGetValue(key, out var warnings))
                 {
-                    list = [];
-                    _warnings[key] = list;
+                    warnings = [];
+                    _warnings[key] = warnings;
                 }
 
-                list.Add(new Warning(now, ManyResults: false, FirstResultAt: -1, target,
+                warnings.Add(new Warning(now, HasManyResults: false, FirstResultAt: -1, target,
                     ArriveAt: now + (durationMs / 1000.0)));
                 break;
             case SkillPhase.CastCancel:
@@ -218,22 +218,22 @@ public sealed class SkillWarnings
     {
         Prune(now);
         var key = (caster, skill);
-        if (!_warnings.TryGetValue(key, out var list))
+        if (!_warnings.TryGetValue(key, out var warnings))
         {
             return null;
         }
 
-        if (list.Count > 0 && list[0].ManyResults)
+        if (warnings.Count > 0 && warnings[0].HasManyResults)
         {
-            return OnCastResult(key, list, now);
+            return OnCastResult(key, warnings, now);
         }
 
-        list.RemoveAll(warning => warning.IsStale(now));
+        warnings.RemoveAll(warning => warning.IsStale(now));
         var best = -1;
-        for (var i = 0; i < list.Count; ++i)
+        for (var i = 0; i < warnings.Count; ++i)
         {
-            if (list[i].Target == target
-                && (best < 0 || Math.Abs(now - list[i].ArriveAt) < Math.Abs(now - list[best].ArriveAt)))
+            if (warnings[i].Target == target
+                && (best < 0 || Math.Abs(now - warnings[i].ArriveAt) < Math.Abs(now - warnings[best].ArriveAt)))
             {
                 best = i;
             }
@@ -242,11 +242,11 @@ public sealed class SkillWarnings
         double? lead = null;
         if (best >= 0)
         {
-            lead = now - list[best].At;
-            list.RemoveAt(best);
+            lead = now - warnings[best].At;
+            warnings.RemoveAt(best);
         }
 
-        if (list.Count == 0)
+        if (warnings.Count == 0)
         {
             _warnings.Remove(key);
         }
@@ -254,9 +254,9 @@ public sealed class SkillWarnings
         return lead;
     }
 
-    private double? OnCastResult((Int64, Byte) key, List<Warning> list, double now)
+    private double? OnCastResult((Int64, Byte) key, List<Warning> warnings, double now)
     {
-        var warning = list[0];
+        var warning = warnings[0];
         var lead = now - warning.At;
         if (warning.FirstResultAt < 0)
         {
@@ -266,7 +266,7 @@ public sealed class SkillWarnings
                 return null;
             }
 
-            list[0] = warning with { FirstResultAt = now };
+            warnings[0] = warning with { FirstResultAt = now };
             return lead;
         }
 
@@ -288,17 +288,17 @@ public sealed class SkillWarnings
         }
 
         _nextPruneAt = now + PruneInterval;
-        List<(Int64, Byte)>? empty = null;
-        foreach (var (key, list) in _warnings)
+        List<(Int64, Byte)>? emptyKeys = null;
+        foreach (var (key, warnings) in _warnings)
         {
-            list.RemoveAll(warning => warning.IsStale(now));
-            if (list.Count == 0)
+            warnings.RemoveAll(warning => warning.IsStale(now));
+            if (warnings.Count == 0)
             {
-                (empty ??= []).Add(key);
+                (emptyKeys ??= []).Add(key);
             }
         }
 
-        foreach (var key in empty ?? [])
+        foreach (var key in emptyKeys ?? [])
         {
             _warnings.Remove(key);
         }

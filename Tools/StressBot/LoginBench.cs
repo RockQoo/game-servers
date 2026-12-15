@@ -164,7 +164,7 @@ public static class LoginBench
                     continue;
                 }
 
-                if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out _, out _)
+                if (Packets.TryReadLoginResult(packet.BodyBytes, out var loginError, out _, out _, out _, out _)
                     && loginError == 0)
                 {
                     return LatencyStamp.ElapsedMs(sentAt, packet.ReceivedAt);

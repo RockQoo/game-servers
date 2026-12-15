@@ -19,7 +19,7 @@ public sealed partial class ClassTable
 {
     // 서버 Common::kECharacterClassNames(생성, 값 이름의 snake_case)와 같은 목록. 직업을 늘릴 때 같이 고칠 곳은
     // Src/Server/Common/Src/CharacterClass.h 맨 위.
-    private static readonly Dictionary<CharacterClass, string> Keys = new()
+    private static readonly Dictionary<CharacterClass, string> s_keys = new()
     {
         [CharacterClass.Knight] = "knight",
         [CharacterClass.Mage] = "mage",
@@ -30,7 +30,7 @@ public sealed partial class ClassTable
         for (var index = 0; index < _rows.Count; index++)
         {
             var row = _rows[index];
-            if (!Keys.TryGetValue(row.Id, out var expectedKey))
+            if (!s_keys.TryGetValue(row.Id, out var expectedKey))
             {
                 throw new InvalidDataException($"{Where(index, "id")} 코드에 없는 직업 id {(Int32)row.Id}");
             }
@@ -42,7 +42,7 @@ public sealed partial class ClassTable
             }
         }
 
-        foreach (var (id, key) in Keys.Where(pair => !_byKey.ContainsKey((UInt32)pair.Key)))
+        foreach (var (id, key) in s_keys.Where(pair => !_byKey.ContainsKey((UInt32)pair.Key)))
         {
             throw new InvalidDataException($"{table.Name} 직업 '{key}'(id {(Int32)id}) 줄이 없다");
         }
@@ -54,22 +54,22 @@ public sealed partial class ClassTable
         for (var index = 0; index < _rows.Count; index++)
         {
             var row = _rows[index];
-            var list = new List<SkillSpec>();
+            var classSkills = new List<SkillSpec>();
             foreach (var skillId in row.SkillIds)
             {
-                list.Add(skills.Find(skillId) is { } skill
+                classSkills.Add(skills.Find(skillId) is { } skill
                     ? skill
                     : throw new InvalidDataException($"{Where(index, "skills")} skills.csv 에 없는 기술 {skillId}"));
 
                 // 첫 칸은 기본 공격이라 자기 효과를 두면 대상에게 쓸 기본 공격이 없어진다(서버와 같은 검사).
-                if (list.Count == 1 && list[0].IsSelf)
+                if (classSkills.Count == 1 && classSkills[0].IsSelf)
                 {
                     throw new InvalidDataException(
                         $"{Where(index, "skills")} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {skillId}");
                 }
             }
 
-            Replace(index, row with { Skills = list });
+            Replace(index, row with { Skills = classSkills });
         }
     }
 

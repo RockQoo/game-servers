@@ -15,8 +15,8 @@ public partial class SkillEffects : Node3D
     private const float ProjectileHeight = 1.0f;
     private const Int32 Segments = 40;
 
-    private static readonly Color AreaColor = new(1.00f, 0.20f, 0.10f, 0.28f);
-    private static readonly Color FillColor = new(1.00f, 0.35f, 0.10f, 0.50f);
+    private static readonly Color s_areaColor = new(1.00f, 0.20f, 0.10f, 0.28f);
+    private static readonly Color s_fillColor = new(1.00f, 0.35f, 0.10f, 0.50f);
 
     private readonly float _scale;
     private readonly ImmediateMesh _mesh = new();
@@ -107,8 +107,8 @@ public partial class SkillEffects : Node3D
         foreach (var cast in _casts.Values)
         {
             var progress = (float)Math.Clamp((_now - cast.At) / cast.Seconds, 0, 1);
-            DrawShape(cast, 1f, AreaColor);
-            DrawShape(cast, progress, FillColor);
+            DrawShape(cast, 1f, s_areaColor);
+            DrawShape(cast, progress, s_fillColor);
         }
 
         _mesh.SurfaceEnd();

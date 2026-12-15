@@ -137,32 +137,32 @@ public ref struct PacketWriter
 }
 
 /// <summary>
-/// 신뢰할 수 없는 바이트라 예외 대신 <see cref="Ok"/>가 false 가 되고 그 뒤 읽기는 기본값을 돌려준다(서버 <c>Core::ByteReader</c>와 같다).
+/// 신뢰할 수 없는 바이트라 예외 대신 <see cref="IsOk"/>가 false 가 되고 그 뒤 읽기는 기본값을 돌려준다(서버 <c>Core::ByteReader</c>와 같다).
 /// 형식만 본다. 남은 바이트보다 큰 개수는 실패(거짓 개수로 큰 할당을 일으키지 않게), 더 길게 온 것은 통과한다(뒤에 붙은 새 필드).
 /// </summary>
 public ref struct PacketReader
 {
     private readonly ReadOnlySpan<Byte> _body;
     private Int32 _offset;
-    private bool _ok;
+    private bool _isOk;
 
     public PacketReader(ReadOnlySpan<Byte> body)
     {
         _body = body;
         _offset = 0;
-        _ok = true;
+        _isOk = true;
     }
 
-    public readonly bool Ok => _ok;
+    public readonly bool IsOk => _isOk;
 
     /// <summary>다 읽었는데 남으면 쓴 쪽과 모양이 다르다(태스크 본문 읽기가 본다).</summary>
     public readonly Int32 Remaining => _body.Length - _offset;
 
     private ReadOnlySpan<Byte> Take(Int32 size)
     {
-        if (!_ok || _body.Length - _offset < size)
+        if (!_isOk || _body.Length - _offset < size)
         {
-            _ok = false;
+            _isOk = false;
             return default;
         }
 
@@ -202,7 +202,7 @@ public ref struct PacketReader
         var count = ReadUInt16();
         if (count > _body.Length - _offset)
         {
-            _ok = false;
+            _isOk = false;
             return 0;
         }
 
@@ -214,14 +214,14 @@ public ref struct PacketReader
     {
         var length = ReadCount();
         var span = Take(length);
-        return _ok ? Encoding.UTF8.GetString(span) : string.Empty;
+        return _isOk ? Encoding.UTF8.GetString(span) : string.Empty;
     }
 
     public Byte[] ReadBytes()
     {
         var length = ReadCount();
         var span = Take(length);
-        return _ok ? span.ToArray() : [];
+        return _isOk ? span.ToArray() : [];
     }
 }
 
@@ -233,15 +233,16 @@ public static partial class Packets
 
     public static Byte[] ToBytes<T>(in T value) where T : struct, IPacketData<T>
     {
-        var body = new Byte[value.GetWireSize()];
-        var writer = new PacketWriter(body);
+        var bodyBytes = new Byte[value.GetWireSize()];
+        var writer = new PacketWriter(bodyBytes);
         value.Write(ref writer);
-        if (writer.Written != body.Length)
+        if (writer.Written != bodyBytes.Length)
         {
-            throw new InvalidOperationException($"{typeof(T).Name}: 잰 크기 {body.Length} 와 쓴 크기 {writer.Written} 가 다르다");
+            throw new InvalidOperationException(
+                $"{typeof(T).Name}: 잰 크기 {bodyBytes.Length} 와 쓴 크기 {writer.Written} 가 다르다");
         }
 
-        return body;
+        return bodyBytes;
     }
 
     /// <summary>실패하면 false 와 기본값.</summary>
@@ -249,12 +250,12 @@ public static partial class Packets
     {
         var reader = new PacketReader(body);
         value = T.Read(ref reader);
-        if (!reader.Ok)
+        if (!reader.IsOk)
         {
             value = default;
         }
 
-        return reader.Ok;
+        return reader.IsOk;
     }
 
     /// <summary>
@@ -308,7 +309,7 @@ public static partial class Packets
         out List<ItemStack> items,
         out Int32 totalMails, out List<MailInfo> mails)
     {
-        var ok = Z2CPlayerSnapshot.TryRead(body, out var snapshot);
+        var isOk = Z2CPlayerSnapshot.TryRead(body, out var snapshot);
         level = snapshot.Level;
         gold = 0;
         foreach (var currency in snapshot.Currencies ?? [])
@@ -322,7 +323,7 @@ public static partial class Packets
         items = [.. snapshot.Items ?? []];
         totalMails = snapshot.TotalMails;
         mails = [.. snapshot.Mails ?? []];
-        return ok;
+        return isOk;
     }
 
     public static bool TryReadLoginResult(ReadOnlySpan<Byte> body, out Int32 errorCode, out Int64 playerId,
@@ -334,20 +335,20 @@ public static partial class Packets
         out string name,
         out CharacterClass characterClass, out LevelInfo level)
     {
-        var ok = W2CLogin.TryRead(body, out var login);
+        var isOk = W2CLogin.TryRead(body, out var login);
         errorCode = (Int32)login.ErrorCode;
         playerId = login.PlayerId;
         name = login.PlayerName ?? string.Empty;
         characterClass = login.CharacterClass;
         level = login.Level;
-        return ok;
+        return isOk;
     }
 
     public static bool TryReadEnterZone(ReadOnlySpan<Byte> body, out Int64 playerId, out UInt32 zoneId)
     {
-        var ok = Z2CEnterZoneNotify.TryRead(body, out var enter);
+        var isOk = Z2CEnterZoneNotify.TryRead(body, out var enter);
         (playerId, zoneId) = (enter.PlayerId, enter.ZoneId);
-        return ok;
+        return isOk;
     }
 
     /// <summary>
@@ -356,24 +357,24 @@ public static partial class Packets
     /// </summary>
     public static bool TryReadMoves(ReadOnlySpan<Byte> body, out UnitMove[] moves)
     {
-        var ok = Z2CMoveNotify.TryRead(body, out var notify) && notify.Moves.All(move => IsFinite(move.Position));
-        moves = ok ? notify.Moves : [];
-        return ok;
+        var isOk = Z2CMoveNotify.TryRead(body, out var notify) && notify.Moves.All(move => IsFinite(move.Position));
+        moves = isOk ? notify.Moves : [];
+        return isOk;
     }
 
     /// <summary>좌표가 유한한 수가 아니면 통째로 버린다.</summary>
     public static bool TryReadUnitAppear(ReadOnlySpan<Byte> body, out UnitInfo[] units)
     {
-        var ok = Z2CUnitAppear.TryRead(body, out var appear) && appear.Units.All(unit => IsFinite(unit.Position));
-        units = ok ? appear.Units : [];
-        return ok;
+        var isOk = Z2CUnitAppear.TryRead(body, out var appear) && appear.Units.All(unit => IsFinite(unit.Position));
+        units = isOk ? appear.Units : [];
+        return isOk;
     }
 
     public static bool TryReadUnitDisappear(ReadOnlySpan<Byte> body, out Int64[] unitIds)
     {
-        var ok = Z2CUnitDisappear.TryRead(body, out var disappear);
+        var isOk = Z2CUnitDisappear.TryRead(body, out var disappear);
         unitIds = disappear.UnitIds ?? [];
-        return ok;
+        return isOk;
     }
 
     public static bool TryReadAttackRejected(ReadOnlySpan<Byte> body, out Byte reason) =>
@@ -384,18 +385,18 @@ public static partial class Packets
 
     public static bool TryReadAttackRejected(ReadOnlySpan<Byte> body, out Int64 target, out Byte skill, out Byte reason)
     {
-        var ok = Z2CAttackRejected.TryRead(body, out var rejected);
+        var isOk = Z2CAttackRejected.TryRead(body, out var rejected);
         (target, skill, reason) = (rejected.Target, rejected.Skill, (Byte)rejected.Reason);
-        return ok;
+        return isOk;
     }
 
     /// <summary>성공이면 서버가 적용한 변경이 그대로 오고, 실패면 오류 코드만 오고 목록은 빈다.</summary>
     public static bool TryReadTaskResult(ReadOnlySpan<Byte> body, out Int32 errorCode, out UInt16 requestPacketId,
         out TaskRecord[] tasks)
     {
-        var ok = Z2CTaskResult.TryRead(body, out var result);
+        var isOk = Z2CTaskResult.TryRead(body, out var result);
         (errorCode, requestPacketId, tasks) = (result.ErrorCode, result.RequestPacketId, result.Tasks ?? []);
-        return ok;
+        return isOk;
     }
 
     /// <summary>
@@ -405,32 +406,32 @@ public static partial class Packets
     public static bool TryReadLevelUp(ReadOnlySpan<Byte> body, out Int64 unitId, out Byte level, out Int32 hp,
         out Int32 maxHp)
     {
-        var ok = Z2CLevelUpNotify.TryRead(body, out var notify);
+        var isOk = Z2CLevelUpNotify.TryRead(body, out var notify);
         (unitId, level, hp, maxHp) = (notify.UnitId, notify.Level, notify.Hp, notify.MaxHp);
-        return ok;
+        return isOk;
     }
 
     /// <summary>좌표가 유한한 수가 아니면 false.</summary>
     public static bool TryReadRespawn(ReadOnlySpan<Byte> body, out Int64 unitId, out float x, out float y, out Int32 hp)
     {
-        var ok = Z2CRespawnNotify.TryRead(body, out var notify);
+        var isOk = Z2CRespawnNotify.TryRead(body, out var notify);
         (unitId, x, y, hp) = (notify.UnitId, notify.Position.X, notify.Position.Y, notify.Hp);
-        return ok && IsFinite(notify.Position);
+        return isOk && IsFinite(notify.Position);
     }
 
     public static bool TryReadChat(ReadOnlySpan<Byte> body, out Int64 sender, out string text)
     {
-        var ok = Z2CChatNotify.TryRead(body, out var chat);
+        var isOk = Z2CChatNotify.TryRead(body, out var chat);
         (sender, text) = (chat.SenderPlayerId, chat.Message ?? string.Empty);
-        return ok;
+        return isOk;
     }
 
     /// <summary><see cref="Echo"/>가 실은 8바이트 시각이 아니면 false.</summary>
     public static bool TryReadEcho(ReadOnlySpan<Byte> body, out Int64 sentTicks)
     {
-        var ok = Z2CEcho.TryRead(body, out var echo) && echo.Data.Length == 8;
-        sentTicks = ok ? BinaryPrimitives.ReadInt64LittleEndian(echo.Data) : 0;
-        return ok;
+        var isOk = Z2CEcho.TryRead(body, out var echo) && echo.Data.Length == 8;
+        sentTicks = isOk ? BinaryPrimitives.ReadInt64LittleEndian(echo.Data) : 0;
+        return isOk;
     }
 
     private static bool IsFinite(Position position) => float.IsFinite(position.X) && float.IsFinite(position.Y);
@@ -457,13 +458,13 @@ public static partial class TaskKinds
         var reader = new PacketReader(task.Payload);
         next = T.Read(ref reader);
         prev = T.Read(ref reader);
-        var ok = reader.Ok && reader.Remaining == 0;
-        if (!ok)
+        var isOk = reader.IsOk && reader.Remaining == 0;
+        if (!isOk)
         {
             (next, prev) = (default, default);
         }
 
-        return ok;
+        return isOk;
     }
 }
 

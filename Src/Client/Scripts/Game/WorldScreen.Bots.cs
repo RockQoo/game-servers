@@ -15,28 +15,28 @@ public partial class WorldScreen
     // 입장 뒤 이만큼 서 있다가 경로를 찍으러 간다(입장 화면을 보이게)
     private const double OfflineDemoStartDelay = 1.5;
 
-    private readonly List<Packets.Position> _offlinePath = [];
+    private readonly List<Packets.Position> _offlineWaypoints = [];
     private Node3D _pathMarkers = null!;
-    private bool _botPanelOn;
+    private bool _isBotPanelOn;
     private Int64? _selectedBot;
     private Int32 _botStateNotifies;
-    private readonly HashSet<Int64> _offlineBotsSeen = [];
-    private readonly HashSet<Int64> _devBotsSeen = [];
+    private readonly HashSet<Int64> _seenOfflineBotIds = [];
+    private readonly HashSet<Int64> _seenDevBotIds = [];
     // 요약: none | sent | accepted | 오류 번호
     private string _offlineStart = "none";
 
     // --offline-demo: 입장 존 가운데 둘레 네 점을 걸어가며 찍고 시작한다.
-    private (float X, float Y)[]? _demoRoute;
+    private (float X, float Y)[]? _demoWaypoints;
     private Int32 _demoIndex;
     private double _demoStartAt = -1;
 
     private void NoteBotSeen(Int64 unitId, BotKind kind)
     {
-        if (kind == BotKind.Offline && _offlineBotsSeen.Add(unitId))
+        if (kind == BotKind.Offline && _seenOfflineBotIds.Add(unitId))
         {
             Main.Log($"오프라인 봇 발견 unit={unitId}");
         }
-        else if (kind == BotKind.Dev && _devBotsSeen.Add(unitId))
+        else if (kind == BotKind.Dev && _seenDevBotIds.Add(unitId))
         {
             Main.Log($"개발 봇 발견 unit={unitId}");
         }
@@ -56,27 +56,27 @@ public partial class WorldScreen
 
     private void AddWaypointHere()
     {
-        if (!_entered)
+        if (!_hasEntered)
         {
             return;
         }
 
-        if (!BotDisplay.TryAddWaypoint(_offlinePath, _x, _y))
+        if (!BotDisplay.TryAddWaypoint(_offlineWaypoints, _x, _y))
         {
-            _hud.AddSystemLine(_offlinePath.Count >= BotDisplay.MaxWaypoints
+            _hud.AddSystemLine(_offlineWaypoints.Count >= BotDisplay.MaxWaypoints
                 ? $"경로 지점은 {BotDisplay.MaxWaypoints}개까지입니다."
                 : "바로 앞 지점과 너무 가깝습니다. 조금 걸어간 뒤 찍으세요.");
             return;
         }
 
-        AddPathMarker(_offlinePath.Count, _x, _y);
-        _hud.AddSystemLine($"경로 지점 {_offlinePath.Count}: ({_x:F0}, {_y:F0}). F6 으로 오프라인 시작.");
-        Main.Log($"경로 지점 {_offlinePath.Count} ({_x:F1},{_y:F1})");
+        AddPathMarker(_offlineWaypoints.Count, _x, _y);
+        _hud.AddSystemLine($"경로 지점 {_offlineWaypoints.Count}: ({_x:F0}, {_y:F0}). F6 으로 오프라인 시작.");
+        Main.Log($"경로 지점 {_offlineWaypoints.Count} ({_x:F1},{_y:F1})");
     }
 
     private void ClearWaypoints()
     {
-        _offlinePath.Clear();
+        _offlineWaypoints.Clear();
         foreach (var marker in _pathMarkers.GetChildren())
         {
             marker.QueueFree();
@@ -105,9 +105,9 @@ public partial class WorldScreen
         _pathMarkers.AddChild(disc);
         _pathMarkers.AddChild(UiKit.Nameplate($"{number}", at + new Vector3(0, 1.2f, 0), UiKit.Info, 40));
 
-        if (_offlinePath.Count >= 2)
+        if (_offlineWaypoints.Count >= 2)
         {
-            var previous = _offlinePath[^2];
+            var previous = _offlineWaypoints[^2];
             var from = ToWorld(previous.X, previous.Y);
             var length = from.DistanceTo(at);
             var line = new MeshInstance3D
@@ -128,23 +128,23 @@ public partial class WorldScreen
     // 공격 기술은 1번 키(기본 공격)다. 서버가 존에서 다시 검사한다.
     private void StartOffline()
     {
-        if (!_entered || _main.Link is not { Connected: true } link)
+        if (!_hasEntered || _main.Link is not { IsConnected: true } link)
         {
             return;
         }
 
-        if (_offlinePath.Count == 0)
+        if (_offlineWaypoints.Count == 0)
         {
             // 경로가 없으면 지금 자리 하나: 그 자리에 서서 둘레를 사냥한다
             AddWaypointHere();
         }
 
         var skill = _myClass.Skills.FirstOrDefault(spec => !spec.IsSelf);
-        link.Send(PacketId.C2WOfflineStart, new Packets.C2WOfflineStart([.. _offlinePath], skill.Id).ToBytes());
+        link.Send(PacketId.C2WOfflineStart, new Packets.C2WOfflineStart([.. _offlineWaypoints], skill.Id).ToBytes());
         _hud.CountSent();
         _offlineStart = "sent";
-        _hud.AddSystemLine($"오프라인 모드를 요청했습니다(경로 {_offlinePath.Count}개, 공격 {skill.Name}).");
-        Main.Log($"오프라인 시작 요청 waypoints={_offlinePath.Count} skill={skill.Id}");
+        _hud.AddSystemLine($"오프라인 모드를 요청했습니다(경로 {_offlineWaypoints.Count}개, 공격 {skill.Name}).");
+        Main.Log($"오프라인 시작 요청 waypoints={_offlineWaypoints.Count} skill={skill.Id}");
     }
 
     private void OnOfflineStartResult(ErrorCode errorCode)
@@ -158,7 +158,7 @@ public partial class WorldScreen
         }
 
         _offlineStart = "accepted";
-        Main.Log($"오프라인 시작 수락 waypoints={_offlinePath.Count}");
+        Main.Log($"오프라인 시작 수락 waypoints={_offlineWaypoints.Count}");
         // 연결을 닫으면 World 가 이 접속을 내보내고, BotServer 의 봇이 토큰으로 같은 캐릭터에 들어온다(앞 접속이 나가는 동안은 306 재시도).
         _main.StopAutoLogin();
         _main.ShowLogin("오프라인 모드로 넘겼습니다. 서버 봇이 캐릭터를 조종합니다. 다시 로그인하면 봇이 물러납니다.");
@@ -168,7 +168,7 @@ public partial class WorldScreen
 
     private void SelectBotAt(Vector2 screenPosition)
     {
-        if (!_entered || GroundAt(screenPosition) is not { } point)
+        if (!_hasEntered || GroundAt(screenPosition) is not { } point)
         {
             return;
         }
@@ -198,7 +198,7 @@ public partial class WorldScreen
 
     private void UpdateBotPanel()
     {
-        if (!_botPanelOn)
+        if (!_isBotPanelOn)
         {
             _hud.SetBotPanel(null, BotState.None);
             return;
@@ -220,14 +220,14 @@ public partial class WorldScreen
 
     private Vector2? OfflineDemoDirection()
     {
-        if (!_main.Options.OfflineDemo || _offlineStart != "none" || !_snapshotSeen)
+        if (!_main.Options.IsOfflineDemoEnabled || _offlineStart != "none" || !_hasSnapshot)
         {
             return null;
         }
 
-        if (_demoRoute is null)
+        if (_demoWaypoints is null)
         {
-            _demoRoute = OfflineDemoRoute(_zoneId);
+            _demoWaypoints = OfflineDemoRoute(_zoneId);
             _demoStartAt = Now + OfflineDemoStartDelay;
             _hud.AddSystemLine("데모: 옆 사냥터와의 경계에 걸친 네 지점을 걸어가며 경로를 찍고 오프라인 모드를 시작합니다.");
         }
@@ -237,13 +237,13 @@ public partial class WorldScreen
             return Vector2.Zero;
         }
 
-        if (_demoIndex >= _demoRoute.Length)
+        if (_demoIndex >= _demoWaypoints.Length)
         {
             StartOffline();
             return Vector2.Zero;
         }
 
-        var (tx, ty) = _demoRoute[_demoIndex];
+        var (tx, ty) = _demoWaypoints[_demoIndex];
         var toPoint = new Vector2(tx - _x, ty - _y);
         if (toPoint.Length() < 1f)
         {
@@ -263,8 +263,8 @@ public partial class WorldScreen
     {
         var (column, row) = ZoneLayout.CellOf(zoneId);
         var (_, cy) = ZoneLayout.CenterOf(zoneId);
-        var west = ZoneLayout.IdAt(column - 1, row) != 0;
-        var borderX = west ? ZoneLayout.MinXOf(zoneId) : ZoneLayout.MinXOf(zoneId) + ZoneLayout.ZoneSize;
+        var hasWestZone = ZoneLayout.IdAt(column - 1, row) != 0;
+        var borderX = hasWestZone ? ZoneLayout.MinXOf(zoneId) : ZoneLayout.MinXOf(zoneId) + ZoneLayout.ZoneSize;
         const float halfWidth = 20f;
         const float halfHeight = 25f;
         return [(borderX + halfWidth, cy + halfHeight), (borderX - halfWidth, cy + halfHeight),
@@ -274,11 +274,12 @@ public partial class WorldScreen
     private string BotSummary()
     {
         var states = _others.Values.Where(other => other.BotKind != BotKind.None)
-            .GroupBy(other => other.BotState).OrderBy(group => group.Key)
-            .Select(group => $"{group.Key}:{group.Count()}");
-        return $"botStateNotifies={_botStateNotifies} offlineBotsSeen={_offlineBotsSeen.Count} " +
-            $"devBotsSeen={_devBotsSeen.Count} " +
-               $"botStates={string.Join(",", states)} offlineStart={_offlineStart} waypoints={_offlinePath.Count} " +
-               $"botPanel={(_botPanelOn ? "on" : "off")}";
+            .GroupBy(other => other.BotState).OrderBy(sameStateUnits => sameStateUnits.Key)
+            .Select(sameStateUnits => $"{sameStateUnits.Key}:{sameStateUnits.Count()}");
+        return $"botStateNotifies={_botStateNotifies} offlineBotsSeen={_seenOfflineBotIds.Count} " +
+            $"devBotsSeen={_seenDevBotIds.Count} " +
+               $"botStates={string.Join(",", states)} offlineStart={_offlineStart} " +
+               $"waypoints={_offlineWaypoints.Count} " +
+               $"botPanel={(_isBotPanelOn ? "on" : "off")}";
     }
 }

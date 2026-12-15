@@ -18,7 +18,7 @@ public sealed class SandboxHud
         var box = UiKit.VBox(help, 4);
         UiKit.Label(box, $"전투 샌드박스 (서버 없음) · {kit.Name} · Tab 직업 바꾸기", 20, UiKit.Accent);
         UiKit.Label(box, $"WASD 이동 · Shift 달리기 · 같은 방향 두 번 = {(kit.DodgeBlink is null ? "구르기" : "점멸")}", 15);
-        UiKit.Label(box, kit.Slots.Any(skill => skill.Aimed)
+        UiKit.Label(box, kit.Slots.Any(skill => skill.IsAimed)
             ? "우클릭 마법 화살 · 1~6 누르고 있으면 범위, 떼면 시전(우클릭 취소, 움직이면 시전 취소) · 7 연쇄 번개 · 휠 확대"
             : "우클릭 기본 공격(연타 3단) · 1~9 기술(마우스 쪽으로) · 휠 확대", 15);
         UiKit.Label(box, "L 왕복 지연 · H 히트스톱 · K 화면 흔들림 · R 집계 초기화", 15, UiKit.Muted);

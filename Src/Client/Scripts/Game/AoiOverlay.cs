@@ -19,9 +19,9 @@ public partial class AoiOverlay : Node3D
     private const float GapLength = 0.8f;
     private const float LineWidth = 0.25f;
 
-    private static readonly Color SelfColor = new(0.95f, 0.25f, 0.25f, 0.30f);
-    private static readonly Color NearColor = new(1.00f, 0.85f, 0.25f, 0.22f);
-    private static readonly Color FarColor = new(0.35f, 0.65f, 1.00f, 0.16f);
+    private static readonly Color s_selfColor = new(0.95f, 0.25f, 0.25f, 0.30f);
+    private static readonly Color s_nearColor = new(1.00f, 0.85f, 0.25f, 0.22f);
+    private static readonly Color s_farColor = new(0.35f, 0.65f, 1.00f, 0.16f);
 
     private readonly float _scale;
     private readonly MeshInstance3D[,] _cells = new MeshInstance3D[(FarRadius * 2) + 1, (FarRadius * 2) + 1];
@@ -46,7 +46,7 @@ public partial class AoiOverlay : Node3D
                 var cell = new MeshInstance3D
                 {
                     Mesh = quad,
-                    MaterialOverride = Unshaded(ring switch { 0 => SelfColor, 1 => NearColor, _ => FarColor }),
+                    MaterialOverride = Unshaded(ring switch { 0 => s_selfColor, 1 => s_nearColor, _ => s_farColor }),
                     Visible = false,
                 };
                 _cells[dy + FarRadius, dx + FarRadius] = cell;
@@ -71,9 +71,10 @@ public partial class AoiOverlay : Node3D
             {
                 var cellX = (column + dx) * CellSize;
                 var cellY = (row + dy) * CellSize;
-                var inWorld = cellX >= 0 && cellX < ZoneLayout.WorldMaxX && cellY >= 0 && cellY < ZoneLayout.WorldMaxY;
+                var isInWorld = cellX >= 0 && cellX < ZoneLayout.WorldMaxX
+                    && cellY >= 0 && cellY < ZoneLayout.WorldMaxY;
                 var cell = _cells[dy + FarRadius, dx + FarRadius];
-                cell.Visible = inWorld;
+                cell.Visible = isInWorld;
                 cell.Position = ToWorld(cellX + (CellSize / 2), cellY + (CellSize / 2)) + new Vector3(0, 0.015f, 0);
             }
         }
