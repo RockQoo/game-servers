@@ -12,6 +12,8 @@ namespace Core
 {
     namespace
     {
+        constexpr auto kAcceptRetryDelay = std::chrono::milliseconds(100);
+
         [[noreturn]] void ThrowSocketError(const SOCKET socketToClose, const std::string& what)
         {
             const auto error = ::WSAGetLastError();
@@ -220,7 +222,7 @@ namespace Core
     {
         if (!_isStopped.load(std::memory_order_acquire))
         {
-            _retryTimer.ArmAfter(std::chrono::milliseconds(100));
+            _retryTimer.ArmAfter(kAcceptRetryDelay);
         }
     }
 }

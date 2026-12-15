@@ -176,6 +176,9 @@ namespace Common
     inline constexpr size_t kClientBundleLinkBytes = sizeof(uint64_t);
     inline constexpr size_t kClientBundleCountBytes = sizeof(uint32_t);
     inline constexpr size_t kClientBundleRecordHeadBytes = sizeof(uint64_t) + sizeof(uint16_t) + sizeof(uint32_t);
+    // 기록 머리 [clientSessionId u64][innerPacketId u16][innerSize u32] 안 위치
+    inline constexpr size_t kClientBundleRecordPacketIdOffset = sizeof(uint64_t);
+    inline constexpr size_t kClientBundleRecordSizeOffset = sizeof(uint64_t) + sizeof(uint16_t);
 
     // 한 Gateway 몫의 Z2W 프레임(헤더 포함)을 바로 쌓는다: 비울 때 헤더만 채워 소켓 함에 넘긴다(다시 복사하지 않게).
     class ClientBundleFrame
@@ -213,8 +216,8 @@ namespace Common
             // resize 로 늘리면 받는 사람마다 기록 크기만큼 0 을 채운 뒤 다시 쓴다: 머리와 안쪽을 차례로 붙인다.
             std::array<byte, kClientBundleRecordHeadBytes> headBytes{};
             std::memcpy(headBytes.data(), &clientSessionId, sizeof(clientSessionId));
-            std::memcpy(headBytes.data() + 8, &innerPacketId, sizeof(innerPacketId));
-            std::memcpy(headBytes.data() + 10, &innerSize, sizeof(innerSize));
+            std::memcpy(headBytes.data() + kClientBundleRecordPacketIdOffset, &innerPacketId, sizeof(innerPacketId));
+            std::memcpy(headBytes.data() + kClientBundleRecordSizeOffset, &innerSize, sizeof(innerSize));
             _frameBytes.insert(_frameBytes.end(), headBytes.begin(), headBytes.end());
             _frameBytes.insert(_frameBytes.end(), innerBytes.begin(), innerBytes.end());
             ++_count;
@@ -295,8 +298,9 @@ namespace Common
             ClientBundleRecord record;
             uint32_t innerSize{};
             std::memcpy(&record.clientSessionId, w2gPayloadBytes.data() + at, sizeof(record.clientSessionId));
-            std::memcpy(&record.innerPacketId, w2gPayloadBytes.data() + at + 8, sizeof(record.innerPacketId));
-            std::memcpy(&innerSize, w2gPayloadBytes.data() + at + 10, sizeof(innerSize));
+            std::memcpy(&record.innerPacketId, w2gPayloadBytes.data() + at + kClientBundleRecordPacketIdOffset,
+                        sizeof(record.innerPacketId));
+            std::memcpy(&innerSize, w2gPayloadBytes.data() + at + kClientBundleRecordSizeOffset, sizeof(innerSize));
             at += kClientBundleRecordHeadBytes;
             if (w2gPayloadBytes.size() - at < innerSize)
             {

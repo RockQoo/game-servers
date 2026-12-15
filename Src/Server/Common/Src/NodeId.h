@@ -27,7 +27,18 @@ namespace Common
         const uint32_t nodeId = kNodeIdZoneBegin + (channel - 1u) * kZoneNodeIdsPerChannel + minZoneId;
         return nodeId <= kNodeIdZoneEnd ? std::optional<uint32_t>{nodeId} : std::nullopt;
     }
-    static_assert(ZoneNodeId(1, 1) == 101u && ZoneNodeId(1, 3) == 103u, "1채널은 예전 번호 그대로");
-    static_assert(ZoneNodeId(2, 1) == 111u);
-    static_assert(!ZoneNodeId(11, 1).has_value(), "Zone 대역(~199)을 넘는다");
+    // 기대값은 식이 아니라 번호 그대로 적는다(식으로 쓰면 ZoneNodeId 와 같은 실수를 같이 한다).
+    namespace NodeIdCheck
+    {
+        inline constexpr uint32_t kZone3 = 3;
+        inline constexpr uint32_t kChannel1Zone1NodeId = 101u;
+        inline constexpr uint32_t kChannel1Zone3NodeId = 103u;
+        inline constexpr uint32_t kChannel2Zone1NodeId = 111u;
+        inline constexpr uint16_t kChannelOverZoneBand = 11;
+    }
+    static_assert(ZoneNodeId(1, 1) == NodeIdCheck::kChannel1Zone1NodeId
+                      && ZoneNodeId(1, NodeIdCheck::kZone3) == NodeIdCheck::kChannel1Zone3NodeId,
+                  "1채널은 예전 번호 그대로");
+    static_assert(ZoneNodeId(2, 1) == NodeIdCheck::kChannel2Zone1NodeId);
+    static_assert(!ZoneNodeId(NodeIdCheck::kChannelOverZoneBand, 1).has_value(), "Zone 대역(~199)을 넘는다");
 }

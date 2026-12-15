@@ -16,7 +16,7 @@ namespace Core
         // C4324 는 의도한 것이라 이 선언에서만 끈다(전역 /wd 로 끄면 진짜 실수를 놓친다).
 #pragma warning(push)
 #pragma warning(disable : 4324)
-        struct alignas(64) LaneCounter
+        struct alignas(std::hardware_destructive_interference_size) LaneCounter
         {
             std::atomic<uint64_t> value{0};
         };

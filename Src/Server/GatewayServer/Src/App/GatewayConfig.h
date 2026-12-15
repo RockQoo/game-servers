@@ -10,9 +10,16 @@ inline constexpr std::chrono::milliseconds kMinLoginTimeout{Common::kLobbyPingIn
 
 struct GatewayConfig
 {
-    uint16_t clientPort{9000};
+    static constexpr uint16_t kDefaultClientPort = 9000;
+    static constexpr uint16_t kDefaultWorldPort = 9100;
+    static constexpr std::chrono::milliseconds kDefaultLoginTimeout{5000};
+    static constexpr std::chrono::milliseconds kDefaultLoginCheckInterval{500};
+    static constexpr std::chrono::milliseconds kDefaultTcpKeepAliveIdle{60000};
+    static constexpr std::chrono::milliseconds kDefaultTcpKeepAliveInterval{5000};
+
+    uint16_t clientPort{kDefaultClientPort};
     std::string worldHost{"127.0.0.1"};
-    uint16_t worldPort{9100};
+    uint16_t worldPort{kDefaultWorldPort};
     size_t ioThreadCount{2};
 
     // maxClientBodyBytes = 클라이언트 포트에서 받는 것, maxBodyBytes = 그 밖 전부(World 링크 양방향 + 클라이언트에게
@@ -22,12 +29,11 @@ struct GatewayConfig
     uint32_t maxBodyBytes{static_cast<uint32_t>(Common::kMaxFrameBodyBytes)};
 
     // Gateway 가 하는 시간 판단은 접속 직후 첫 패킷 하나뿐이다. 그 뒤 무패킷 시간 초과는 World 가 판단해 끊기를 지시한다.
-    std::chrono::milliseconds loginTimeout{5000};
-    std::chrono::milliseconds loginCheckInterval{500};
+    std::chrono::milliseconds loginTimeout{kDefaultLoginTimeout};
+    std::chrono::milliseconds loginCheckInterval{kDefaultLoginCheckInterval};
 
     // ping 이 닿지 않는 반쯤 열린 연결을 OS 가 정리하게 하는 마지막 그물(약 110초 뒤, WinsockExtensions.cpp SetKeepAlive).
-    Core::TcpKeepAlive tcpKeepAlive{.idle = std::chrono::milliseconds{60000},
-                                    .interval = std::chrono::milliseconds{5000}};
+    Core::TcpKeepAlive tcpKeepAlive{.idle = kDefaultTcpKeepAliveIdle, .interval = kDefaultTcpKeepAliveInterval};
 
     // 0 = 끔
     std::chrono::milliseconds perfInterval{0};

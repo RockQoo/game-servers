@@ -4580,34 +4580,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8c891cc85b4250d55824b2bf02d58802",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/Combat.h",
-      "text": "case ESkillShape::Line: return std::hypot(size, width * 0.5f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "69a6f78be691fd9e920a661581611c5d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/NodeId.h",
-      "text": "static_assert(ZoneNodeId(1, 1) == 101u && ZoneNodeId(1, 3) == 103u, \"1채널은 예전 번호 그대로\");",
-      "count": 3
-    },
-    {
-      "fingerprint": "e1abdcef4d95e7f5b73e27dfb29a2444",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/NodeId.h",
-      "text": "static_assert(!ZoneNodeId(11, 1).has_value(), \"Zone 대역(~199)을 넘는다\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "ea42a84f16608735ca3edeef18783366",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/NodeId.h",
-      "text": "static_assert(ZoneNodeId(2, 1) == 111u);",
-      "count": 1
-    },
-    {
       "fingerprint": "82287c5cd0322662a1a6acf5555c88ed",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Common/Src/Packet/RelayEnvelope.h",
@@ -4636,34 +4608,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0b1bcbdc9a7175ea454601ac821ce7d5",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/Packet/RelayEnvelope.h",
-      "text": "std::memcpy(&innerSize, w2gPayloadBytes.data() + at + 10, sizeof(innerSize));",
-      "count": 1
-    },
-    {
-      "fingerprint": "c1e1fd8e003f88487e091f5f573e3f2e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/Packet/RelayEnvelope.h",
-      "text": "std::memcpy(headBytes.data() + 10, &innerSize, sizeof(innerSize));",
-      "count": 1
-    },
-    {
-      "fingerprint": "cea94c76b7bca998c735b6b72fdf398f",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/Packet/RelayEnvelope.h",
-      "text": "std::memcpy(&record.innerPacketId, w2gPayloadBytes.data() + at + 8, sizeof(record.innerPacketId));",
-      "count": 1
-    },
-    {
-      "fingerprint": "ecd3ed9a46d64f4d4c065b9309cfd7e4",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/Packet/RelayEnvelope.h",
-      "text": "std::memcpy(headBytes.data() + 8, &innerPacketId, sizeof(innerPacketId));",
-      "count": 1
-    },
-    {
       "fingerprint": "493783c21788b478d35242553a945579",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Common/Src/Packet/Wire.h",
@@ -4685,87 +4629,10 @@
       "count": 1
     },
     {
-      "fingerprint": "019f6d6850edc5932a730dff7c83177a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/PacketId.h",
-      "text": "switch (static_cast<uint16_t>(id) / 1000)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0eb3098ccbd02f066dd90ad511dea323",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/PacketId.h",
-      "text": "case 4: return EPacketDirection::G2W;",
-      "count": 1
-    },
-    {
-      "fingerprint": "250b012a7f76695da511da4d3a72ad61",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/PacketId.h",
-      "text": "case 8: return EPacketDirection::W2B;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3aec392cb7c7e1daa4df85b9847e734c",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/PacketId.h",
-      "text": "case 6: return EPacketDirection::W2Z;",
-      "count": 1
-    },
-    {
-      "fingerprint": "678e88c2c8dd292028baaf11f18db753",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/PacketId.h",
-      "text": "case 9: return EPacketDirection::B2W;",
-      "count": 1
-    },
-    {
-      "fingerprint": "a5b4572b658a92e666b5007c473e40be",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/PacketId.h",
-      "text": "case 5: return EPacketDirection::W2G;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c424eb52b2eff410376388a91e01339b",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/PacketId.h",
-      "text": "case 3: return EPacketDirection::W2C;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e4079c668d3b2eaa68bc5ec7b652bbd0",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/PacketId.h",
-      "text": "case 7: return EPacketDirection::Z2W;",
-      "count": 1
-    },
-    {
-      "fingerprint": "0758ee8a63d0e26aa3eaad82e225bc4e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/TaskKind.h",
-      "text": "return static_cast<ETaskCategory>(static_cast<uint8_t>(taskKind >> 8));",
-      "count": 1
-    },
-    {
-      "fingerprint": "c237f55455e64b9dc1c664a277fed3fc",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Common/Src/TaskKind.h",
-      "text": "return static_cast<uint16_t>((static_cast<uint16_t>(category) << 8) | subTask);",
-      "count": 1
-    },
-    {
       "fingerprint": "283bba0a76c6fca5bed1589e59759406",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/ConfigFile.cpp",
       "text": "ConfigFile ConfigFile::Load(const std::string& path)",
-      "count": 1
-    },
-    {
-      "fingerprint": "abbdf760c032a0b933766d6b1485d9e6",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/ConfigFile.cpp",
-      "text": "line.erase(0, 3);",
       "count": 1
     },
     {
@@ -4797,20 +4664,6 @@
       "count": 1
     },
     {
-      "fingerprint": "55e84f576061728c7634220584a55787",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "std::array<wchar_t, 48> _reasonChars{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "0dfa856e3552cfab2fe1687478270b5a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/CrashDump.h",
-      "text": "std::chrono::milliseconds afterCrashTimeout{1000};",
-      "count": 1
-    },
-    {
       "fingerprint": "4b810f2505f7784ca45033a5d1f485a8",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/CsvFile.cpp",
@@ -4839,20 +4692,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d042e000d29cd410e58fd33ba4b8fdaf",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/RUID.h",
-      "text": "static_assert(kTimestampBits + kNodeBits + kSequenceBits == 63,",
-      "count": 1
-    },
-    {
-      "fingerprint": "1cfa417c38ad6765d76e0f0c2d874d93",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/SecureRandom.h",
-      "text": "return (high << 32) | device();",
-      "count": 1
-    },
-    {
       "fingerprint": "3d9d6cd14b2bfdfb7dadf08a02c81ffd",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/Utf8.cpp",
@@ -4865,181 +4704,6 @@
       "path": "Src/Server/Core/Src/Base/Utf8.cpp",
       "text": "bool TryDecodeCodePoint(const std::string_view in, std::size_t& pos, char32_t& codePoint)",
       "count": 1
-    },
-    {
-      "fingerprint": "01a85ddc5099fd7cf3ee552b39a1f200",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "codePoint = static_cast<char32_t>(lead & 0x07);",
-      "count": 1
-    },
-    {
-      "fingerprint": "190216f558b9057f1801b1dd139312c1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "codePoint = (codePoint << 6) | (next & 0x3F);",
-      "count": 2
-    },
-    {
-      "fingerprint": "1f80f101a00b721be6e5a69b237fc9a9",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "out.push_back(static_cast<char>(0x80 | ((codePoint >> 12) & 0x3F)));",
-      "count": 3
-    },
-    {
-      "fingerprint": "2c1f406b8c8a31913e760cddf8dd46e4",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "if ((lead & 0xE0) == 0xC0)",
-      "count": 2
-    },
-    {
-      "fingerprint": "49bffbe898435ab71a8df5034670cd35",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "codePoint = static_cast<char32_t>(lead & 0x1F);",
-      "count": 1
-    },
-    {
-      "fingerprint": "4e8a1ef81855ba74863c6c29676d0b3b",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "return codePoint >= 0xD800 && codePoint <= 0xDFFF;",
-      "count": 2
-    },
-    {
-      "fingerprint": "5fd5779e61aa733ecb31babc2facd012",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "else if ((lead & 0xF0) == 0xE0)",
-      "count": 2
-    },
-    {
-      "fingerprint": "689ddd886c15cc65f1079a580600388d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "out.push_back(static_cast<char>(0xC0 | (codePoint >> 6)));",
-      "count": 2
-    },
-    {
-      "fingerprint": "6e1cce5cd131f961fc340ab029bd990d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "else if (codePoint < 0x10000)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6f458ad97316ffe7b61ef6d411a9e006",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "if ((next & 0xC0) != 0x80)",
-      "count": 2
-    },
-    {
-      "fingerprint": "6f9a0faa2239341e5f9067122468ff60",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "minimum = 0x10000;",
-      "count": 1
-    },
-    {
-      "fingerprint": "6ffc36dc4949d6f4e3b15d318031efce",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "else if ((lead & 0xF8) == 0xF0)",
-      "count": 2
-    },
-    {
-      "fingerprint": "87ade5a4a0708d395519d4484e0984c6",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "codePoint = static_cast<char32_t>(lead & 0x0F);",
-      "count": 1
-    },
-    {
-      "fingerprint": "90538e97bd974ceb227341c73fd73963",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "if (lead < 0x80)",
-      "count": 1
-    },
-    {
-      "fingerprint": "93a399b24599c8a545929c75e513ec59",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "if (static_cast<uint8_t>(in[pos]) < 0x80)",
-      "count": 1
-    },
-    {
-      "fingerprint": "97d81e1b3351dc48cb6181390ed5a29d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "else if (codePoint < 0x800)",
-      "count": 1
-    },
-    {
-      "fingerprint": "98a70f214afa82360e3bda1c89b9dee5",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "minimum = 0x80;",
-      "count": 1
-    },
-    {
-      "fingerprint": "98d041f44c7929c74abd8aee08522ab9",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "out.push_back(static_cast<char>(0xF0 | (codePoint >> 18)));",
-      "count": 2
-    },
-    {
-      "fingerprint": "9cdf29a12a5c6dca40686a7afed5a8d9",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "out.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));",
-      "count": 6
-    },
-    {
-      "fingerprint": "bc6fead52af21397ede705f3d9f8b855",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "length = 4;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c19865ed36659454adb48130aa9179b4",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "length = 3;",
-      "count": 1
-    },
-    {
-      "fingerprint": "cbfc12c573cce7e470d386bd4a1096ab",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "out.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3F)));",
-      "count": 6
-    },
-    {
-      "fingerprint": "ce0d6250e300301ee880c7b252e86dad",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "minimum = 0x800;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e016216cc2a2fcd32f2199182b4d3211",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "if (codePoint < 0x80)",
-      "count": 1
-    },
-    {
-      "fingerprint": "f49f8380e689a82ffdcf0424722011c0",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "out.push_back(static_cast<char>(0xE0 | (codePoint >> 12)));",
-      "count": 2
     },
     {
       "fingerprint": "326e1e54b29276d55ce14acfdf3185b7",
@@ -5061,55 +4725,6 @@
       "path": "Src/Server/Core/Src/Base/Utf8.h",
       "text": "bool TryEncodeUtf8(const std::basic_string_view<C> in, std::string& out)",
       "count": 1
-    },
-    {
-      "fingerprint": "0ca29a1501383e104f073ad345a21440",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "out.push_back(static_cast<C>(0xD800 + (offset >> 10)));",
-      "count": 2
-    },
-    {
-      "fingerprint": "1f8f3a2d9d8c933a9da241c295f3c43b",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "if (codePoint >= 0xD800 && codePoint <= 0xDBFF)",
-      "count": 2
-    },
-    {
-      "fingerprint": "308fee876b33e172b51ebcba01c2f168",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "static_assert(sizeof(C) == 2 || sizeof(C) == 4, \"UTF-16 또는 UTF-32 문자만 지원한다\");",
-      "count": 2
-    },
-    {
-      "fingerprint": "7d65780f144b76f2a5b1ac64eb9d9705",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "out.push_back(static_cast<C>(0xDC00 + (offset & 0x3FF)));",
-      "count": 2
-    },
-    {
-      "fingerprint": "817eca95d33b6063a02cb38fba8911e9",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "if (codePoint >= 0x10000)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c463d6af7f2979819c08ff91bd801835",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (low - 0xDC00);",
-      "count": 4
-    },
-    {
-      "fingerprint": "dc2e52314277935c5966d3891d58730a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "if (low < 0xDC00 || low > 0xDFFF)",
-      "count": 2
     },
     {
       "fingerprint": "3d92b98eac2e66528cc4d9026929d829",
@@ -5168,34 +4783,6 @@
       "count": 1
     },
     {
-      "fingerprint": "1e848da5ea642db63104d7bced84e88a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "std::array<wchar_t, 512> bufferChars{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "330af9227c1e8a797150fb8ebd0c9161",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "std::array<SQLWCHAR, 6> stateChars{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "725d41d7845f69f7cecb2b49eb3292d4",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "std::array<SQLWCHAR, 1024> messageChars{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "da254e713b47350bad10a3218fb21276",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "return DbException(WideToUtf8({stateText, 5}),",
-      "count": 1
-    },
-    {
       "fingerprint": "381963eaf953b975fdb744a533ca1309",
       "ruleId": "RKCPP014",
       "path": "Src/Server/Core/Src/Log/LogProxy.h",
@@ -5231,41 +4818,6 @@
       "count": 1
     },
     {
-      "fingerprint": "04b933771b182c3bb0bf3c116b2e9976",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Log/Logger.cpp",
-      "text": "tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,",
-      "count": 1
-    },
-    {
-      "fingerprint": "0a3e5c86efd2c29f58f5a2b45a1f7a49",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/LatencyHistogram.cpp",
-      "text": "snapshot.p90 = Percentile(counts, snapshot.count, max, 900);",
-      "count": 1
-    },
-    {
-      "fingerprint": "31a2275d9edf4679b8fce6fc6e41868d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/LatencyHistogram.cpp",
-      "text": "snapshot.p99 = Percentile(counts, snapshot.count, max, 990);",
-      "count": 1
-    },
-    {
-      "fingerprint": "ba97077ab2255642e17f31f104a63ff5",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/LatencyHistogram.cpp",
-      "text": "snapshot.p50 = Percentile(counts, snapshot.count, max, 500);",
-      "count": 1
-    },
-    {
-      "fingerprint": "ee4a06fdcd58af2c1a9f1936e1a95161",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/LatencyHistogram.cpp",
-      "text": "snapshot.p999 = Percentile(counts, snapshot.count, max, 999);",
-      "count": 1
-    },
-    {
       "fingerprint": "192d24353b1201263c93d81c4aa3ec4c",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
@@ -5278,13 +4830,6 @@
       "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
       "text": "bool PerfReporter::RunRound(const Callback& callback, const bool shouldReport) noexcept",
       "count": 1
-    },
-    {
-      "fingerprint": "3f7495b5dd90623ad345eaf220291128",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
-      "text": ".KV(\"PrivateMB\", fixed1(static_cast<double>(delta.privateBytes) / (1024.0 * 1024.0)))",
-      "count": 2
     },
     {
       "fingerprint": "ffc292c69cf048c8f0851dd705e4f72f",
@@ -5308,87 +4853,10 @@
       "count": 1
     },
     {
-      "fingerprint": "3086efd428d4a497ed010adde35d196c",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "for (int32_t attempt = 0; attempt < 4; ++attempt)",
-      "count": 1
-    },
-    {
-      "fingerprint": "35f09a7aee7190c438468ccc9a9b4a8d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "return static_cast<double>(std::max<int64_t>(cpu100ns, 0)) * 100.0 / interval100ns;",
-      "count": 1
-    },
-    {
-      "fingerprint": "4f6f9ed6bc59250198eb36ab60aa033b",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": ": thread.contextSwitches + (uint64_t{1} << 32) - found->second->contextSwitches;",
-      "count": 1
-    },
-    {
-      "fingerprint": "52c250b95cdb696dc238adbdeabdd2e0",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "static_assert(sizeof(SYSTEM_PROCESS_INFORMATION) == 0x100, \"SYSTEM_PROCESS_INFORMATION 은 x64 에서 0x100 바이트다\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "630265328da6e553b50b404b8e7b10af",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "_queryBytes.resize(512 * 1024);",
-      "count": 2
-    },
-    {
-      "fingerprint": "80bdce9b8c697412c0cb394441020292",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "static_assert(sizeof(SystemThreadInformation) == 0x50, \"SYSTEM_THREAD_INFORMATION 은 x64 에서 0x50 바이트다\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "f2fcbec525642ab13b731094d38410cb",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "_queryBytes.resize(std::max<size_t>(needed, _queryBytes.size()) + 64 * 1024);",
-      "count": 2
-    },
-    {
-      "fingerprint": "fcdd4e731fb01546c025b1c55c11c141",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "return static_cast<int64_t>((static_cast<uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime);",
-      "count": 1
-    },
-    {
-      "fingerprint": "20bde93925fc13dfc56ace61b2194468",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.h",
-      "text": "return std::hash<uint64_t>{}(static_cast<uint64_t>(key.createTime100ns) * 0x9E3779B97F4A7C15ull",
-      "count": 1
-    },
-    {
       "fingerprint": "aaee030c124750ea945ef5f468e5f86f",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Metrics/ServerMetrics.h",
       "text": "bool Enable(const std::chrono::milliseconds perfInterval, const bool shouldCountAllocs);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6e35459d2ded14c8e961f633a31fe876",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/StripedCounters.h",
-      "text": "static_assert(kStripes == 64, \"쓰는 칸 표시를 uint64_t 비트 하나씩으로 든다\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "82efd99e3295582b4732f6a0d8c9e165",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/StripedCounters.h",
-      "text": "struct alignas(64) Stripe",
       "count": 1
     },
     {
@@ -5434,13 +4902,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f63c7d3a6b17f7a4b06c0ad3833d6aa3",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Network/Listener.cpp",
-      "text": "_retryTimer.ArmAfter(std::chrono::milliseconds(100));",
-      "count": 1
-    },
-    {
       "fingerprint": "730c4d826b74157369536df330f2fcd3",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Network/Session.cpp",
@@ -5476,24 +4937,10 @@
       "count": 1
     },
     {
-      "fingerprint": "9230c774a449cc8175dc009e6c7c6797",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Network/SessionTracker.cpp",
-      "text": "_pruneAt = std::max<size_t>(64, _sessions.size() * 2);",
-      "count": 1
-    },
-    {
       "fingerprint": "0bd0eaf2dde2eb56cf56a37fdfb74062",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Network/SessionTracker.h",
       "text": "[[nodiscard]] bool Add(const Session::SPtr& session);",
-      "count": 1
-    },
-    {
-      "fingerprint": "ac92408df6cbaed1ea27f039e758f20a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Network/SessionTracker.h",
-      "text": "size_t _pruneAt{64};",
       "count": 1
     },
     {
@@ -5553,38 +5000,10 @@
       "count": 1
     },
     {
-      "fingerprint": "68bdb85241d8cba7147978bcb3cca531",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Packet/PacketHeader.h",
-      "text": "static_assert(sizeof(PacketHeader) == 6, \"PacketHeader는 6바이트로 빈틈없이 패킹되어야 한다\");",
-      "count": 1
-    },
-    {
       "fingerprint": "4eb2eecb79850725034a54a7c968f5f3",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Pipeline/LaneSet.h",
       "text": "void Run(Lane& lane)",
-      "count": 1
-    },
-    {
-      "fingerprint": "428371c107c95b6c0398a7586c760e95",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Pipeline/LaneSet.h",
-      "text": "lane.ready.wait_for(guard, std::chrono::milliseconds(5));",
-      "count": 1
-    },
-    {
-      "fingerprint": "a39f3c16fda3056e4b853c9c87246fe9",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Pipeline/LaneSet.h",
-      "text": "struct alignas(64) Activity",
-      "count": 1
-    },
-    {
-      "fingerprint": "fbce644cac4513e3562cd70c09021f47",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Pipeline/MessageProducer.h",
-      "text": "struct alignas(64) LaneCounter",
       "count": 1
     },
     {
@@ -5599,34 +5018,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
       "text": "void LogPerf(const std::chrono::nanoseconds elapsed) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "787f407b5174f62388f1682fa774c1ee",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "return static_cast<double>(ns) * 100.0 / static_cast<double>(intervalNs);",
-      "count": 1
-    },
-    {
-      "fingerprint": "b9039f8bc97478fce7733b71063ebad6",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "constexpr auto kToUs = [](const int64_t ns) { return ns / 1000; };",
-      "count": 2
-    },
-    {
-      "fingerprint": "cc7db4c4332572cafd3c635bc718f1c3",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "wakes > 0 ? static_cast<double>(singleWakes) * 100.0 / static_cast<double>(wakes)",
-      "count": 1
-    },
-    {
-      "fingerprint": "fa68351c0b5065fd33ec41fee481f3ae",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "const auto avgUs = [](const HistogramSnapshot& s) { return s.count > 0 ? s.sum / s.count / 1000 : 0; };",
       "count": 1
     },
     {
@@ -6068,76 +5459,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.cpp",
       "text": "GatewayConfig LoadConfig(const std::string& path)",
-      "count": 1
-    },
-    {
-      "fingerprint": "31d4fdc2cb7367562aa510fb9723dab8",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.cpp",
-      "text": "file.GetInt64(\"client.tcp_keepalive_interval_ms\", config.tcpKeepAlive.interval.count(), 100, 600'000)};",
-      "count": 2
-    },
-    {
-      "fingerprint": "816c4e28a162fd2dd6a834331baad252",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.cpp",
-      "text": "file.GetInt64(\"client.login_check_interval_ms\", config.loginCheckInterval.count(), 100, 60'000)};",
-      "count": 2
-    },
-    {
-      "fingerprint": "99bcf5a6425c35a211d54f6a4c174500",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.cpp",
-      "text": "file.GetInt64(\"client.tcp_keepalive_idle_ms\", config.tcpKeepAlive.idle.count(), 0, 3'600'000)};",
-      "count": 1
-    },
-    {
-      "fingerprint": "edbb1fb6bbed6a04258b9a0934302bc0",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.cpp",
-      "text": "file.GetInt64(\"client.login_timeout_ms\", config.loginTimeout.count(), 0, 600'000)};",
-      "count": 1
-    },
-    {
-      "fingerprint": "12dd6d85c211a840935cdabd80a28637",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.h",
-      "text": "Core::TcpKeepAlive tcpKeepAlive{.idle = std::chrono::milliseconds{60000},",
-      "count": 1
-    },
-    {
-      "fingerprint": "79d26d003a743824983de8d75b199326",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.h",
-      "text": "std::chrono::milliseconds loginTimeout{5000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "7f065c11c8dc7d77ff64a5fec07ee66a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.h",
-      "text": "uint16_t clientPort{9000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "84019742026697f6c9df0344fc127576",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.h",
-      "text": ".interval = std::chrono::milliseconds{5000}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8ce8b70bc7d72ca2a18ba68b39d18267",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.h",
-      "text": "uint16_t worldPort{9100};",
-      "count": 1
-    },
-    {
-      "fingerprint": "91f6f30317671a41b0932c830d7fe29e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/GatewayServer/Src/App/GatewayConfig.h",
-      "text": "std::chrono::milliseconds loginCheckInterval{500};",
       "count": 1
     },
     {

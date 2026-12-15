@@ -7,6 +7,25 @@
 // 잘못된 입력(짝 안 맞는 서로게이트, 범위 밖, overlong, 잘린 바이트)은 고치지 않고 실패로 돌려준다.
 namespace Core
 {
+    namespace Utf8Detail
+    {
+        inline constexpr int32_t kHighSurrogateFirst = 0xD800;
+        inline constexpr int32_t kHighSurrogateLast = 0xDBFF;
+        inline constexpr int32_t kLowSurrogateFirst = 0xDC00;
+        inline constexpr int32_t kLowSurrogateLast = 0xDFFF;
+        // BMP 밖(UTF-16 서로게이트 쌍, UTF-8 4바이트)의 첫 코드 포인트
+        inline constexpr int32_t kSupplementaryFirst = 0x10000;
+        // 서로게이트 하나가 싣는 비트 수와 그 마스크
+        inline constexpr int32_t kSurrogatePayloadBits = 10;
+        inline constexpr int32_t kSurrogatePayloadMask = 0x3FF;
+
+        [[nodiscard]] constexpr char32_t CombineSurrogates(const char32_t high, const char32_t low) noexcept
+        {
+            return kSupplementaryFirst + ((high - kHighSurrogateFirst) << kSurrogatePayloadBits)
+                   + (low - kLowSurrogateFirst);
+        }
+    }
+
     // 코드 포인트 하나를 UTF-8로 붙인다. 서로게이트 범위나 0x10FFFF를 넘으면 false.
     bool TryAppendUtf8(const char32_t codePoint, std::string& out);
 
@@ -20,26 +39,26 @@ namespace Core
     template <typename C>
     bool TryEncodeUtf8(const std::basic_string_view<C> in, std::string& out)
     {
-        static_assert(sizeof(C) == 2 || sizeof(C) == 4, "UTF-16 또는 UTF-32 문자만 지원한다");
+        static_assert(sizeof(C) == sizeof(char16_t) || sizeof(C) == sizeof(char32_t), "UTF-16 또는 UTF-32 문자만 지원한다");
         out.clear();
         for (auto i = std::size_t{}; i < in.size(); ++i)
         {
             auto codePoint = static_cast<char32_t>(in[i]);
-            if constexpr (sizeof(C) == 2)
+            if constexpr (sizeof(C) == sizeof(char16_t))
             {
                 // 앞 서로게이트: 뒤 서로게이트와 짝을 이뤄야 한다
-                if (codePoint >= 0xD800 && codePoint <= 0xDBFF)
+                if (codePoint >= Utf8Detail::kHighSurrogateFirst && codePoint <= Utf8Detail::kHighSurrogateLast)
                 {
                     if (i + 1 >= in.size())
                     {
                         return false;
                     }
                     const auto low = static_cast<char32_t>(in[i + 1]);
-                    if (low < 0xDC00 || low > 0xDFFF)
+                    if (low < Utf8Detail::kLowSurrogateFirst || low > Utf8Detail::kLowSurrogateLast)
                     {
                         return false;
                     }
-                    codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (low - 0xDC00);
+                    codePoint = Utf8Detail::CombineSurrogates(codePoint, low);
                     ++i;
                 }
             }
@@ -56,7 +75,7 @@ namespace Core
     template <typename C, typename Traits, typename Alloc>
     bool TryDecodeUtf8(const std::string_view in, std::basic_string<C, Traits, Alloc>& out)
     {
-        static_assert(sizeof(C) == 2 || sizeof(C) == 4, "UTF-16 또는 UTF-32 문자만 지원한다");
+        static_assert(sizeof(C) == sizeof(char16_t) || sizeof(C) == sizeof(char32_t), "UTF-16 또는 UTF-32 문자만 지원한다");
         out.clear();
         auto pos = std::size_t{};
         while (pos < in.size())
@@ -66,14 +85,16 @@ namespace Core
             {
                 return false;
             }
-            if constexpr (sizeof(C) == 2)
+            if constexpr (sizeof(C) == sizeof(char16_t))
             {
                 // BMP 밖은 서로게이트 쌍으로
-                if (codePoint >= 0x10000)
+                if (codePoint >= Utf8Detail::kSupplementaryFirst)
                 {
-                    const auto offset = codePoint - 0x10000;
-                    out.push_back(static_cast<C>(0xD800 + (offset >> 10)));
-                    out.push_back(static_cast<C>(0xDC00 + (offset & 0x3FF)));
+                    const auto offset = codePoint - Utf8Detail::kSupplementaryFirst;
+                    out.push_back(static_cast<C>(Utf8Detail::kHighSurrogateFirst
+                                                 + (offset >> Utf8Detail::kSurrogatePayloadBits)));
+                    out.push_back(static_cast<C>(Utf8Detail::kLowSurrogateFirst
+                                                 + (offset & Utf8Detail::kSurrogatePayloadMask)));
                     continue;
                 }
             }

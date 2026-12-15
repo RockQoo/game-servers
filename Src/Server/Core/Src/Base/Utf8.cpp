@@ -7,9 +7,35 @@ namespace Core
     {
         constexpr char32_t kMaxCodePoint{0x10FFFF};
 
+        // 1바이트(ASCII)로 쓰는 코드 포인트의 끝(미포함) = 2바이트의 첫 코드 포인트
+        constexpr int32_t kOneByteEnd = 0x80;
+        // 2바이트로 쓰는 코드 포인트의 끝(미포함) = 3바이트의 첫 코드 포인트. 3바이트의 끝은 Utf8Detail::kSupplementaryFirst.
+        constexpr int32_t kTwoByteEnd = 0x800;
+
+        // 선두 바이트: 표시 비트(Tag)를 Mask 로 가려 길이를 알고, 남은 비트(PayloadMask)가 코드 포인트 앞부분이다.
+        constexpr int32_t kTwoByteTag = 0xC0;
+        constexpr int32_t kTwoByteTagMask = 0xE0;
+        constexpr int32_t kTwoBytePayloadMask = 0x1F;
+        constexpr int32_t kThreeByteTag = 0xE0;
+        constexpr int32_t kThreeByteTagMask = 0xF0;
+        constexpr int32_t kThreeBytePayloadMask = 0x0F;
+        constexpr int32_t kFourByteTag = 0xF0;
+        constexpr int32_t kFourByteTagMask = 0xF8;
+        constexpr int32_t kFourBytePayloadMask = 0x07;
+        constexpr int32_t kThreeByteLength = 3;
+        constexpr int32_t kFourByteLength = 4;
+
+        // 뒤따르는 바이트 10xxxxxx: 하나에 6비트씩 싣는다.
+        constexpr int32_t kTrailTag = 0x80;
+        constexpr int32_t kTrailTagMask = 0xC0;
+        constexpr int32_t kTrailMask = 0x3F;
+        constexpr int32_t kTrailBits = 6;
+        constexpr int32_t kTwoTrailBits = 12;
+        constexpr int32_t kThreeTrailBits = 18;
+
         bool IsSurrogate(const char32_t codePoint)
         {
-            return codePoint >= 0xD800 && codePoint <= 0xDFFF;
+            return codePoint >= Utf8Detail::kHighSurrogateFirst && codePoint <= Utf8Detail::kLowSurrogateLast;
         }
     }
 
@@ -20,27 +46,27 @@ namespace Core
             return false;
         }
 
-        if (codePoint < 0x80)
+        if (codePoint < kOneByteEnd)
         {
             out.push_back(static_cast<char>(codePoint));
         }
-        else if (codePoint < 0x800)
+        else if (codePoint < kTwoByteEnd)
         {
-            out.push_back(static_cast<char>(0xC0 | (codePoint >> 6)));
-            out.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));
+            out.push_back(static_cast<char>(kTwoByteTag | (codePoint >> kTrailBits)));
+            out.push_back(static_cast<char>(kTrailTag | (codePoint & kTrailMask)));
         }
-        else if (codePoint < 0x10000)
+        else if (codePoint < Utf8Detail::kSupplementaryFirst)
         {
-            out.push_back(static_cast<char>(0xE0 | (codePoint >> 12)));
-            out.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));
+            out.push_back(static_cast<char>(kThreeByteTag | (codePoint >> kTwoTrailBits)));
+            out.push_back(static_cast<char>(kTrailTag | ((codePoint >> kTrailBits) & kTrailMask)));
+            out.push_back(static_cast<char>(kTrailTag | (codePoint & kTrailMask)));
         }
         else
         {
-            out.push_back(static_cast<char>(0xF0 | (codePoint >> 18)));
-            out.push_back(static_cast<char>(0x80 | ((codePoint >> 12) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));
+            out.push_back(static_cast<char>(kFourByteTag | (codePoint >> kThreeTrailBits)));
+            out.push_back(static_cast<char>(kTrailTag | ((codePoint >> kTwoTrailBits) & kTrailMask)));
+            out.push_back(static_cast<char>(kTrailTag | ((codePoint >> kTrailBits) & kTrailMask)));
+            out.push_back(static_cast<char>(kTrailTag | (codePoint & kTrailMask)));
         }
         return true;
     }
@@ -48,7 +74,7 @@ namespace Core
     bool TryDecodeCodePoint(const std::string_view in, std::size_t& pos, char32_t& codePoint)
     {
         const auto lead = static_cast<uint8_t>(in[pos]);
-        if (lead < 0x80)
+        if (lead < kOneByteEnd)
         {
             codePoint = lead;
             ++pos;
@@ -58,23 +84,23 @@ namespace Core
         // 길이별 최솟값보다 작으면 overlong(같은 문자를 길게 쓴 것)이라 거부한다.
         auto length = std::size_t{};
         auto minimum = char32_t{};
-        if ((lead & 0xE0) == 0xC0)
+        if ((lead & kTwoByteTagMask) == kTwoByteTag)
         {
             length = 2;
-            codePoint = static_cast<char32_t>(lead & 0x1F);
-            minimum = 0x80;
+            codePoint = static_cast<char32_t>(lead & kTwoBytePayloadMask);
+            minimum = kOneByteEnd;
         }
-        else if ((lead & 0xF0) == 0xE0)
+        else if ((lead & kThreeByteTagMask) == kThreeByteTag)
         {
-            length = 3;
-            codePoint = static_cast<char32_t>(lead & 0x0F);
-            minimum = 0x800;
+            length = kThreeByteLength;
+            codePoint = static_cast<char32_t>(lead & kThreeBytePayloadMask);
+            minimum = kTwoByteEnd;
         }
-        else if ((lead & 0xF8) == 0xF0)
+        else if ((lead & kFourByteTagMask) == kFourByteTag)
         {
-            length = 4;
-            codePoint = static_cast<char32_t>(lead & 0x07);
-            minimum = 0x10000;
+            length = kFourByteLength;
+            codePoint = static_cast<char32_t>(lead & kFourBytePayloadMask);
+            minimum = Utf8Detail::kSupplementaryFirst;
         }
         else
         {
@@ -88,11 +114,11 @@ namespace Core
         for (auto i = std::size_t{1}; i < length; ++i)
         {
             const auto next = static_cast<uint8_t>(in[pos + i]);
-            if ((next & 0xC0) != 0x80)
+            if ((next & kTrailTagMask) != kTrailTag)
             {
                 return false;
             }
-            codePoint = (codePoint << 6) | (next & 0x3F);
+            codePoint = (codePoint << kTrailBits) | (next & kTrailMask);
         }
 
         if (codePoint < minimum || codePoint > kMaxCodePoint || IsSurrogate(codePoint))
@@ -109,7 +135,7 @@ namespace Core
         while (pos < in.size())
         {
             // ASCII는 함수 호출 없이 바로 넘긴다
-            if (static_cast<uint8_t>(in[pos]) < 0x80)
+            if (static_cast<uint8_t>(in[pos]) < kOneByteEnd)
             {
                 ++pos;
                 continue;

@@ -22,6 +22,9 @@ namespace Common
         // GetGameData().Get<Common::SkillSpec>(id)
         using Key = SkillId;
 
+        // 직선은 폭의 반만큼 양옆으로 퍼진다
+        static constexpr float kLineHalfWidthRatio = 0.5f;
+
         // 월드 단위(존 한 변 200). 0 이면 대상 없이 시전자 둘레(Circle + Self)
         float range{};
         int64_t cooldownMs{};
@@ -71,7 +74,7 @@ namespace Common
             case ESkillShape::Single: return range;
             case ESkillShape::Circle: return origin == ESkillOrigin::Self ? size : range + size;
             case ESkillShape::Fan: return size;
-            case ESkillShape::Line: return std::hypot(size, width * 0.5f);
+            case ESkillShape::Line: return std::hypot(size, width * kLineHalfWidthRatio);
             case ESkillShape::Self: return 0.0f;
             }
             return range;

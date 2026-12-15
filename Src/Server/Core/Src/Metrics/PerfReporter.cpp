@@ -6,6 +6,11 @@
 
 namespace Core
 {
+    namespace
+    {
+        constexpr double kBytesPerMiB = 1024.0 * 1024.0;
+    }
+
     void EnablePerfMetrics(const bool isEnabled, const bool shouldCountAllocs) noexcept
     {
         AllocCounters::Instance().SetEnabled(isEnabled && shouldCountAllocs);
@@ -130,7 +135,7 @@ namespace Core
         const auto fixed1 = [](const double value) { return std::format("{:.1f}", value); };
         LOG.Info(ELogCategory::Perf, "프로세스")
             .KV("CpuPct", fixed1(delta.cpuPct))
-            .KV("PrivateMB", fixed1(static_cast<double>(delta.privateBytes) / (1024.0 * 1024.0)))
+            .KV("PrivateMB", fixed1(static_cast<double>(delta.privateBytes) / kBytesPerMiB))
             .KV("Threads", delta.threads.size())
             .KV("CtxSw", delta.contextSwitches)
             .KV("RecvFrames", recvFrames)

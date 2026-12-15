@@ -16,10 +16,12 @@ namespace Core
         void CloseAll();
 
     private:
+        static constexpr size_t kMinPruneAt = 64;
+
         std::mutex _mutex;
         std::vector<Session::WPtr> _sessions;
         // 이 크기를 넘으면 해제된 항목을 걸러낸다(Add 마다 훑지 않게)
-        size_t _pruneAt{64};
+        size_t _pruneAt{kMinPruneAt};
         bool _isClosed{false};
     };
 }

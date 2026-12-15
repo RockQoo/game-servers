@@ -10,6 +10,11 @@
 
 namespace
 {
+    // SQLGetDiagRecW 진단 문구 버퍼(넘치면 자른다)
+    constexpr size_t kDiagMessageChars = 1024;
+    // 긴 문자열 열을 나눠 읽는 한 번 크기
+    constexpr size_t kTextChunkChars = 512;
+
     using Core::DbCommand;
     using Core::DbException;
     using Core::DbProcedureException;
@@ -74,8 +79,8 @@ namespace
     // 진단 레코드는 첫 번째만 쓴다: 뒤따르는 것은 대개 같은 원인의 부가 설명이다.
     [[nodiscard]] DbException MakeException(const SQLSMALLINT handleType, void* handle, const std::string_view context)
     {
-        std::array<SQLWCHAR, 6> stateChars{};
-        std::array<SQLWCHAR, 1024> messageChars{};
+        std::array<SQLWCHAR, SQL_SQLSTATE_SIZE + 1> stateChars{};
+        std::array<SQLWCHAR, kDiagMessageChars> messageChars{};
         SQLINTEGER nativeError = 0;
         SQLSMALLINT messageLength = 0;
 
@@ -92,7 +97,7 @@ namespace
                                                      0, messageChars.size() - 1);
         const auto* const stateText = reinterpret_cast<const wchar_t*>(stateChars.data());
         const auto* const messageText = reinterpret_cast<const wchar_t*>(messageChars.data());
-        return DbException(WideToUtf8({stateText, 5}),
+        return DbException(WideToUtf8({stateText, SQL_SQLSTATE_SIZE}),
                            std::format("{}: {} (native={})", context, WideToUtf8({messageText, copiedLength}),
                                        nativeError));
     }
@@ -142,7 +147,7 @@ namespace
         std::wstring text;
         for (;;)
         {
-            std::array<wchar_t, 512> bufferChars{};
+            std::array<wchar_t, kTextChunkChars> bufferChars{};
             SQLLEN indicator = 0;
             const SQLRETURN ret = SQLGetData(statement, column, SQL_C_WCHAR, bufferChars.data(),
                                              static_cast<SQLLEN>(bufferChars.size() * sizeof(wchar_t)), &indicator);

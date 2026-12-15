@@ -7,6 +7,17 @@ namespace Core
 {
     namespace
     {
+        // x64 에서 두 구조체의 크기(NtQuerySystemInformation 이 돌려주는 배치)
+        constexpr int32_t kSystemThreadInformationBytes = 0x50;
+        constexpr int32_t kSystemProcessInformationBytes = 0x100;
+        // DWORD·ULONG 의 비트 수(FILETIME 위아래 반 합치기, ULONG 계수기 한 바퀴)
+        constexpr int32_t kDwordBits = 32;
+        // 프로세스 목록 버퍼: 처음 크기, 모자라면 받은 필요 크기에 더할 여유, 다시 묻는 횟수
+        constexpr int32_t kInitialQueryBytes = 512 * 1024;
+        constexpr int32_t kQueryGrowSlackBytes = 64 * 1024;
+        constexpr int32_t kMaxQueryAttempts = 4;
+        constexpr double kPercent = 100.0;
+
         // winternl.h 가 공개하지 않는 스레드 항목(프로세스 항목 바로 뒤에 붙는다). x64 배치라 크기를 static_assert 로 고정한다.
         struct SystemThreadInformation
         {
@@ -24,8 +35,10 @@ namespace Core
             ULONG threadState;
             ULONG waitReason;
         };
-        static_assert(sizeof(SystemThreadInformation) == 0x50, "SYSTEM_THREAD_INFORMATION 은 x64 에서 0x50 바이트다");
-        static_assert(sizeof(SYSTEM_PROCESS_INFORMATION) == 0x100, "SYSTEM_PROCESS_INFORMATION 은 x64 에서 0x100 바이트다");
+        static_assert(sizeof(SystemThreadInformation) == kSystemThreadInformationBytes,
+                      "SYSTEM_THREAD_INFORMATION 은 x64 에서 0x50 바이트다");
+        static_assert(sizeof(SYSTEM_PROCESS_INFORMATION) == kSystemProcessInformationBytes,
+                      "SYSTEM_PROCESS_INFORMATION 은 x64 에서 0x100 바이트다");
 
         using NtQuerySystemInformationFn = LONG(NTAPI*)(ULONG, PVOID, ULONG, PULONG);
 
@@ -42,7 +55,8 @@ namespace Core
 
         [[nodiscard]] int64_t ToInt64(const FILETIME& time) noexcept
         {
-            return static_cast<int64_t>((static_cast<uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime);
+            return static_cast<int64_t>((static_cast<uint64_t>(time.dwHighDateTime) << kDwordBits)
+                                        | time.dwLowDateTime);
         }
 
         [[nodiscard]] std::string ReadThreadName(const uint32_t threadId)
@@ -94,9 +108,9 @@ namespace Core
         constexpr LONG kInfoLengthMismatch = static_cast<LONG>(0xC0000004L);
         if (_queryBytes.empty())
         {
-            _queryBytes.resize(512 * 1024);
+            _queryBytes.resize(kInitialQueryBytes);
         }
-        for (int32_t attempt = 0; attempt < 4; ++attempt)
+        for (int32_t attempt = 0; attempt < kMaxQueryAttempts; ++attempt)
         {
             ULONG needed = 0;
             const LONG status = s_query(kSystemProcessInformation, _queryBytes.data(),
@@ -104,7 +118,7 @@ namespace Core
             if (status == kInfoLengthMismatch)
             {
                 // 그사이 프로세스가 늘 수 있어 여유를 둔다.
-                _queryBytes.resize(std::max<size_t>(needed, _queryBytes.size()) + 64 * 1024);
+                _queryBytes.resize(std::max<size_t>(needed, _queryBytes.size()) + kQueryGrowSlackBytes);
                 continue;
             }
             if (status < 0)
@@ -182,7 +196,7 @@ namespace Core
         const double interval100ns = std::max(delta.seconds, 1e-9) * 1e7;
         const auto pct = [interval100ns](const int64_t cpu100ns)
         {
-            return static_cast<double>(std::max<int64_t>(cpu100ns, 0)) * 100.0 / interval100ns;
+            return static_cast<double>(std::max<int64_t>(cpu100ns, 0)) * kPercent / interval100ns;
         };
         delta.cpuPct = pct(now.processCpu100ns - prev.processCpu100ns);
 
@@ -212,7 +226,7 @@ namespace Core
                 // ULONG 계수기가 한 바퀴 돈 경우.
                 switches = thread.contextSwitches >= found->second->contextSwitches
                     ? thread.contextSwitches - found->second->contextSwitches
-                    : thread.contextSwitches + (uint64_t{1} << 32) - found->second->contextSwitches;
+                    : thread.contextSwitches + (uint64_t{1} << kDwordBits) - found->second->contextSwitches;
             }
             delta.contextSwitches += switches;
             delta.threads.push_back(ThreadDelta{

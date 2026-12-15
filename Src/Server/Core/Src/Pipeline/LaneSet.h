@@ -148,7 +148,7 @@ namespace Core
 
             // 캐시 라인을 따로 둔다: mutex·pending 은 생산자가 Post 마다 쓰는 줄이라 같은 줄이면 레인이 계수기를 쓸 때마다
             // 생산자의 줄을 뺏는다.
-            struct alignas(64) Activity
+            struct alignas(std::hardware_destructive_interference_size) Activity
             {
                 std::atomic<int64_t> busyNs{0};
                 std::atomic<uint64_t> wakes{0};
@@ -183,6 +183,8 @@ namespace Core
         }
 
         static constexpr auto kDrainTimeout = std::chrono::seconds(3);
+        // 멈추는 중 빈 레인이 다른 레인의 넘김·마감 시각을 다시 보는 간격
+        static constexpr auto kStopPollInterval = std::chrono::milliseconds(5);
 
         void Run(Lane& lane)
         {
@@ -224,7 +226,7 @@ namespace Core
                         {
                             return;
                         }
-                        lane.ready.wait_for(guard, std::chrono::milliseconds(5));
+                        lane.ready.wait_for(guard, kStopPollInterval);
                         continue;
                     }
 

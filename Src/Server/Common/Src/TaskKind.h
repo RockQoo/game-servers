@@ -23,14 +23,16 @@ namespace Common
         Level = 4,
     };
 
+    inline constexpr int32_t kTaskCategoryShift = 8;
+
     [[nodiscard]] constexpr uint16_t MakeTaskKind(const ETaskCategory category, const uint8_t subTask) noexcept
     {
-        return static_cast<uint16_t>((static_cast<uint16_t>(category) << 8) | subTask);
+        return static_cast<uint16_t>((static_cast<uint16_t>(category) << kTaskCategoryShift) | subTask);
     }
 
     [[nodiscard]] constexpr ETaskCategory CategoryOf(const uint16_t taskKind) noexcept
     {
-        return static_cast<ETaskCategory>(static_cast<uint8_t>(taskKind >> 8));
+        return static_cast<ETaskCategory>(static_cast<uint8_t>(taskKind >> kTaskCategoryShift));
     }
 
     // ETaskType(원본 Shared/Schema/task.yml)은 카테고리마다 대역 하나라 대역 밖 값은 codegen 이 멈춘다. 여기는 대역과 카테고리 번호의 짝만 본다.

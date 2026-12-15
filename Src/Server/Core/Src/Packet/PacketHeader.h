@@ -18,7 +18,7 @@ namespace Core
     };
 #pragma pack(pop)
 
-    static_assert(sizeof(PacketHeader) == 6, "PacketHeader는 6바이트로 빈틈없이 패킹되어야 한다");
+    static_assert(sizeof(PacketHeader) == PacketHeader::HeaderSize(), "PacketHeader는 6바이트로 빈틈없이 패킹되어야 한다");
 
     // Core 는 상대가 누구인지 모르고 숫자만 받는다(AddListener/AddConnector 에서 그 포트·링크 전체에). 받기 초과는 바로 끊고,
     // 보내기 초과는 쓰기 전에 버린다. 함정: 짝이 되는 두 값은 같게 둔다(maxSendBody 가 상대 maxReceiveBody 보다 크면 상대가 끊는다).

@@ -22,6 +22,8 @@ namespace Core
         constexpr DWORD kInvalidParameterCode{0xE0007E73};
 
         constexpr int32_t kMaxSameNameDumps = 100;
+        // 덤프 이유 문구를 담는 칸(넘치면 자른다)
+        constexpr size_t kReasonChars = 48;
 
         constexpr auto kMiniFlags =
             static_cast<MINIDUMP_TYPE>(MiniDumpWithDataSegs | MiniDumpWithHandleData | MiniDumpWithThreadInfo |
@@ -238,7 +240,7 @@ namespace Core
             EDumpMethod _method{};
             EXCEPTION_POINTERS* _exception{};
             DWORD _threadId{};
-            std::array<wchar_t, 48> _reasonChars{};
+            std::array<wchar_t, kReasonChars> _reasonChars{};
             // 결과 칸(덤프 스레드가 채우고, 요청한 쪽이 읽는다)
             std::filesystem::path _path;
             bool _isWritten{};

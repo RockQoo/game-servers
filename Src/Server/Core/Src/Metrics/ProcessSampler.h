@@ -71,9 +71,12 @@ namespace Core
         };
         struct ThreadKeyHash final
         {
+            // 2^64 / 황금비(곱셈 해시): 생성 시각의 아래 비트 차이를 위 비트로 퍼뜨린다
+            static constexpr uint64_t kGoldenRatio64 = 0x9E3779B97F4A7C15ull;
+
             [[nodiscard]] size_t operator()(const ThreadKey& key) const noexcept
             {
-                return std::hash<uint64_t>{}(static_cast<uint64_t>(key.createTime100ns) * 0x9E3779B97F4A7C15ull
+                return std::hash<uint64_t>{}(static_cast<uint64_t>(key.createTime100ns) * kGoldenRatio64
                                              ^ key.threadId);
             }
         };

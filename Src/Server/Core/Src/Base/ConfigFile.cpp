@@ -8,6 +8,8 @@ namespace Core
 {
     namespace
     {
+        constexpr std::string_view kUtf8Bom = "\xEF\xBB\xBF";
+
         [[nodiscard]] std::string_view Trim(std::string_view text) noexcept
         {
             const auto isSpace = [](const char c) { return c == ' ' || c == '\t' || c == '\r'; };
@@ -51,9 +53,9 @@ namespace Core
 
             // cfg 는 아무 편집기로나 열어 BOM 이 붙어 온다. 안 떼면 멀쩡해 보이는 첫 줄 주석이
             // "1번 줄에 '=' 가 없다"로 기동을 멈춘다.
-            if (lineNo == 1 && line.starts_with("\xEF\xBB\xBF"))
+            if (lineNo == 1 && line.starts_with(kUtf8Bom))
             {
-                line.erase(0, 3);
+                line.erase(0, kUtf8Bom.size());
             }
 
             const auto trimmed = Trim(line);

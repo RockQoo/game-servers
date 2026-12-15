@@ -12,6 +12,9 @@
 
 namespace
 {
+    // std::tm::tm_year 는 1900년부터 센다
+    constexpr int32_t kTmYearBase = 1900;
+
     std::string CurrentTimestamp()
     {
         const auto now = std::chrono::system_clock::now();
@@ -22,7 +25,7 @@ namespace
         localtime_s(&tm, &nowTimeT);
 
         return std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}",
-                            tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+                            tm.tm_year + kTmYearBase, tm.tm_mon + 1, tm.tm_mday,
                             tm.tm_hour, tm.tm_min, tm.tm_sec, ms.count());
     }
 

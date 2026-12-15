@@ -7,6 +7,11 @@ namespace Core
     {
         using Counts = std::array<int64_t, LatencyHistogram::kBucketCount>;
 
+        constexpr int32_t kP50Permille = 500;
+        constexpr int32_t kP90Permille = 900;
+        constexpr int32_t kP99Permille = 990;
+        constexpr int32_t kP999Permille = 999;
+
         int64_t Percentile(const Counts& counts, const int64_t total, const int64_t max,
                            const int64_t permille) noexcept
         {
@@ -34,10 +39,10 @@ namespace Core
             snapshot.count = std::ranges::fold_left(counts, int64_t{0}, std::plus{});
             snapshot.sum = sum;
             snapshot.max = max;
-            snapshot.p50 = Percentile(counts, snapshot.count, max, 500);
-            snapshot.p90 = Percentile(counts, snapshot.count, max, 900);
-            snapshot.p99 = Percentile(counts, snapshot.count, max, 990);
-            snapshot.p999 = Percentile(counts, snapshot.count, max, 999);
+            snapshot.p50 = Percentile(counts, snapshot.count, max, kP50Permille);
+            snapshot.p90 = Percentile(counts, snapshot.count, max, kP90Permille);
+            snapshot.p99 = Percentile(counts, snapshot.count, max, kP99Permille);
+            snapshot.p999 = Percentile(counts, snapshot.count, max, kP999Permille);
             return snapshot;
         }
     }

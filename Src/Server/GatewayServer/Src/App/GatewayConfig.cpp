@@ -5,6 +5,17 @@
 #include "Server/Common/Src/ServerConfig.h"
 #include "Server/Common/Src/Packet/RelayEnvelope.h"
 
+namespace
+{
+    // 설정 키마다 받는 범위(ms). 밖이면 기동을 멈춘다.
+    constexpr int32_t kMaxLoginTimeoutMs = 600'000;
+    constexpr int32_t kMinLoginCheckIntervalMs = 100;
+    constexpr int32_t kMaxLoginCheckIntervalMs = 60'000;
+    constexpr int32_t kMaxTcpKeepAliveIdleMs = 3'600'000;
+    constexpr int32_t kMinTcpKeepAliveIntervalMs = 100;
+    constexpr int32_t kMaxTcpKeepAliveIntervalMs = 600'000;
+}
+
 GatewayConfig LoadConfig(const std::string& path)
 {
     const auto file = Common::LoadConfigFile(path);
@@ -35,9 +46,10 @@ GatewayConfig LoadConfig(const std::string& path)
 
     // 범위 하나로 "0(끔) 또는 최소 이상"을 적을 수 없어 0 ~ 최대로 읽고 최소는 따로 본다.
     config.loginTimeout = std::chrono::milliseconds{
-        file.GetInt64("client.login_timeout_ms", config.loginTimeout.count(), 0, 600'000)};
+        file.GetInt64("client.login_timeout_ms", config.loginTimeout.count(), 0, kMaxLoginTimeoutMs)};
     config.loginCheckInterval = std::chrono::milliseconds{
-        file.GetInt64("client.login_check_interval_ms", config.loginCheckInterval.count(), 100, 60'000)};
+        file.GetInt64("client.login_check_interval_ms", config.loginCheckInterval.count(),
+                      kMinLoginCheckIntervalMs, kMaxLoginCheckIntervalMs)};
     if (config.loginTimeout > std::chrono::milliseconds::zero())
     {
         // 더 짧으면 로그인을 못 보낸 정상 클라이언트가 첫 ping 전에 끊긴다.
@@ -55,9 +67,10 @@ GatewayConfig LoadConfig(const std::string& path)
         }
     }
     config.tcpKeepAlive.idle = std::chrono::milliseconds{
-        file.GetInt64("client.tcp_keepalive_idle_ms", config.tcpKeepAlive.idle.count(), 0, 3'600'000)};
+        file.GetInt64("client.tcp_keepalive_idle_ms", config.tcpKeepAlive.idle.count(), 0, kMaxTcpKeepAliveIdleMs)};
     config.tcpKeepAlive.interval = std::chrono::milliseconds{
-        file.GetInt64("client.tcp_keepalive_interval_ms", config.tcpKeepAlive.interval.count(), 100, 600'000)};
+        file.GetInt64("client.tcp_keepalive_interval_ms", config.tcpKeepAlive.interval.count(),
+                      kMinTcpKeepAliveIntervalMs, kMaxTcpKeepAliveIntervalMs)};
     config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval,
                                                     Core::kMaxPerfInterval);
     config.shouldCountAllocs = file.GetInt64("perf.count_allocs", config.shouldCountAllocs ? 1 : 0, 0, 1) != 0;

@@ -17,7 +17,7 @@ namespace Core
     inline constexpr int32_t kNodeBits = 10;
     inline constexpr int32_t kSequenceBits = 12;
 
-    static_assert(kTimestampBits + kNodeBits + kSequenceBits == 63,
+    static_assert(kTimestampBits + kNodeBits + kSequenceBits == std::numeric_limits<RUID>::digits,
                   "부호 비트 하나는 비워둬야 음수가 나오지 않는다");
 
     inline constexpr int64_t kSequenceMask = (int64_t{1} << kSequenceBits) - 1;

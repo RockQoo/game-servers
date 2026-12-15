@@ -110,7 +110,7 @@ namespace Core
                 const auto handle = producer->TakeHandle();
                 if (handle.count > 0)
                 {
-                    constexpr auto kToUs = [](const int64_t ns) { return ns / 1000; };
+                    constexpr auto kToUs = [](const int64_t ns) { return ns / kNsPerUs; };
                     LOG.Info(ELogCategory::General, "레인 지연(us)")
                         .KV("Producer", ToString(producer->GetProducerType()))
                         .KV("Count", handle.count)
@@ -175,11 +175,12 @@ namespace Core
 
                 const auto wait = producer->TakeQueueWait();
                 const auto handle = producer->TakeHandle();
-                constexpr auto kToUs = [](const int64_t ns) { return ns / 1000; };
-                const auto avgUs = [](const HistogramSnapshot& s) { return s.count > 0 ? s.sum / s.count / 1000 : 0; };
+                constexpr auto kToUs = [](const int64_t ns) { return ns / kNsPerUs; };
+                const auto avgUs = [](const HistogramSnapshot& s)
+                { return s.count > 0 ? s.sum / s.count / kNsPerUs : 0; };
                 const auto pct = [intervalNs](const int64_t ns)
                 {
-                    return static_cast<double>(ns) * 100.0 / static_cast<double>(intervalNs);
+                    return static_cast<double>(ns) * kPercent / static_cast<double>(intervalNs);
                 };
 
                 LOG.Info(ELogCategory::Perf, "레인")
@@ -202,7 +203,7 @@ namespace Core
                     .KV("SingleWakes", singleWakes)
                     .KV("SingleWakePct",
                         std::format("{:.1f}",
-                                    wakes > 0 ? static_cast<double>(singleWakes) * 100.0 / static_cast<double>(wakes)
+                                    wakes > 0 ? static_cast<double>(singleWakes) * kPercent / static_cast<double>(wakes)
                                               : 0.0))
                     .KV("MsgPerWake",
                         std::format("{:.2f}",
@@ -220,6 +221,9 @@ namespace Core
         }
 
     private:
+        static constexpr int32_t kNsPerUs = 1000;
+        static constexpr double kPercent = 100.0;
+
         ProducerHolder() = default;
 
         std::array<MessageProducer::UPtr,static_cast<size_t>(EProducerType::Max)> _producers{};

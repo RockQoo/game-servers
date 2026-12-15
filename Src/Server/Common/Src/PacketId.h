@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 // PacketId 원본은 Shared/Schema/packet.yml(Gen/Packet.h). 이 파일은 그 값으로 하는 판정만 둔다.
@@ -14,22 +15,18 @@ namespace Common
         C2Z, Z2C, C2W, W2C, G2W, W2G, W2Z, Z2W, W2B, B2W,
     };
 
+    inline constexpr int32_t kPacketIdBandSize = 1000;
+    // 대역 번호(id / kPacketIdBandSize) 차례의 방향. 표 밖 대역은 Unknown.
+    inline constexpr auto kPacketBandDirections = std::to_array<EPacketDirection>({
+        EPacketDirection::C2Z, EPacketDirection::Z2C, EPacketDirection::C2W, EPacketDirection::W2C,
+        EPacketDirection::G2W, EPacketDirection::W2G, EPacketDirection::W2Z, EPacketDirection::Z2W,
+        EPacketDirection::W2B, EPacketDirection::B2W,
+    });
+
     [[nodiscard]] constexpr EPacketDirection DirectionOf(const PacketId id) noexcept
     {
-        switch (static_cast<uint16_t>(id) / 1000)
-        {
-        case 0: return EPacketDirection::C2Z;
-        case 1: return EPacketDirection::Z2C;
-        case 2: return EPacketDirection::C2W;
-        case 3: return EPacketDirection::W2C;
-        case 4: return EPacketDirection::G2W;
-        case 5: return EPacketDirection::W2G;
-        case 6: return EPacketDirection::W2Z;
-        case 7: return EPacketDirection::Z2W;
-        case 8: return EPacketDirection::W2B;
-        case 9: return EPacketDirection::B2W;
-        default: return EPacketDirection::Unknown;
-        }
+        const auto band = static_cast<size_t>(static_cast<uint16_t>(id) / kPacketIdBandSize);
+        return band < kPacketBandDirections.size() ? kPacketBandDirections[band] : EPacketDirection::Unknown;
     }
 
     // C2Z [1, 999]·C2W [2000, 2999] 만. 그 밖은 조작이거나 버그다(Gateway 는 끊고, World 는 버린다).

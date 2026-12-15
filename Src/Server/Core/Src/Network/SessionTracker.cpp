@@ -14,7 +14,7 @@ namespace Core
         {
             std::erase_if(_sessions, [](const Session::WPtr& weak) { return weak.expired(); });
             // 살아 있는 수의 두 배에서 다시 거른다 -- 거르는 비용이 Add 횟수에 고르게 나뉜다.
-            _pruneAt = std::max<size_t>(64, _sessions.size() * 2);
+            _pruneAt = std::max<size_t>(kMinPruneAt, _sessions.size() * 2);
         }
         _sessions.push_back(session);
         return true;

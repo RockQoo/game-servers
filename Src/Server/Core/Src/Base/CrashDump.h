@@ -24,12 +24,14 @@ namespace Core
 
     struct CrashDumpOptions final
     {
+        static constexpr std::chrono::milliseconds kDefaultAfterCrashTimeout{1000};
+
         std::filesystem::path directory = "dumps";
         EDumpKind crashKind = EDumpKind::Mini;
         // 크래시 덤프 뒤 덤프 전용 스레드가 부른다(로그 flush 등). afterCrashTimeout 을 넘으면 기다리지 않는다:
         // 크래시 난 스레드가 로그 잠금을 쥔 채 죽었으면 flush 가 영원히 끝나지 않는다.
         void (*afterCrash)() = nullptr;
-        std::chrono::milliseconds afterCrashTimeout{1000};
+        std::chrono::milliseconds afterCrashTimeout{kDefaultAfterCrashTimeout};
     };
 
     class CrashDump final

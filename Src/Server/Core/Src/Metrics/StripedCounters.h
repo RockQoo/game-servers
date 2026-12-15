@@ -9,7 +9,7 @@ namespace Core
     namespace StripeDetail
     {
         inline constexpr size_t kStripes = 64;
-        static_assert(kStripes == 64, "쓰는 칸 표시를 uint64_t 비트 하나씩으로 든다");
+        static_assert(kStripes == std::numeric_limits<uint64_t>::digits, "쓰는 칸 표시를 uint64_t 비트 하나씩으로 든다");
 
         // 상수 초기화·소멸자 없음이라 프로세스 종료 중에 늦게 끝나는 스레드가 돌려줘도 안전하다.
         [[nodiscard]] inline std::atomic<uint64_t>& UsedStripes() noexcept
@@ -126,7 +126,7 @@ namespace Core
         // C4324(맞춤 때문에 채움)는 의도한 결과다 -- 칸마다 캐시 라인을 띄운다.
 #pragma warning(push)
 #pragma warning(disable : 4324)
-        struct alignas(64) Stripe
+        struct alignas(std::hardware_destructive_interference_size) Stripe
         {
             std::array<std::atomic<uint64_t>, N> values{};
         };
