@@ -17,7 +17,7 @@ public:
     GatewayPerf& operator=(const GatewayPerf&) = delete;
 
     // 전제: 기동 때 한 번, io 스레드 전.
-    void SetEnabled(const bool enabled) noexcept { _counters.SetEnabled(enabled); }
+    void SetEnabled(const bool isEnabled) noexcept { _counters.SetEnabled(isEnabled); }
 
     void AddRelay(const size_t bytes) noexcept
     {
@@ -51,13 +51,10 @@ public:
 private:
     GatewayPerf() = default;
 
-    enum : size_t
-    {
-        kRelays,
-        kWorldFrames,
-        kRelayBytes,
-        kCount,
-    };
+    static constexpr size_t kRelays = 0;
+    static constexpr size_t kWorldFrames = 1;
+    static constexpr size_t kRelayBytes = 2;
+    static constexpr size_t kCount = 3;
 
     Core::StripedCounters<kCount> _counters;
 };

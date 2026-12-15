@@ -240,7 +240,7 @@
 {
     auto&amp; slot = SlotFor(target.gatewayLinkId);
     slot.idleFlushes = 0;
-    if (!slot.bundle.Fits(payload.size(), _maxBody))
+    if (!slot.bundle.CanFit(payload.size(), _maxBody))
     {
         slot.bundle.MoveTo(outbox);
     }

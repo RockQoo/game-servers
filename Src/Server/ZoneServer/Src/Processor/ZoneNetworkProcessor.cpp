@@ -26,7 +26,7 @@ void ZoneNetworkProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const Re
     // 옆 존의 고스트 조각만 사람 단위가 아니다.
     if (body.packetId == PacketId::W2ZGhostSync)
     {
-        OnGhostSync(body.payload);
+        OnGhostSync(body.payloadBytes);
         return;
     }
 
@@ -39,10 +39,10 @@ void ZoneNetworkProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const Re
     }
 
     Common::W2ZPlayerStream packet;
-    if (!packet.Parse(body.payload))
+    if (!packet.Parse(body.payloadBytes))
     {
         LOG.Warning(ELogCategory::Zone, "봉투가 덜 왔다, 버림")
-            .KV("Zone", _zoneId).KV("Size", body.payload.size());
+            .KV("Zone", _zoneId).KV("Size", body.payloadBytes.size());
         return;
     }
 
@@ -51,11 +51,11 @@ void ZoneNetworkProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const Re
 
     if (innerPacketId == PacketId::C2ZEcho)
     {
-        ReplyEcho(clientSessionId, packet.innerPayload);
+        ReplyEcho(clientSessionId, packet.innerPayloadBytes);
         return;
     }
 
-    PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.playerId}, packet.innerPayload);
+    PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.playerId}, packet.innerPayloadBytes);
 }
 
 void ZoneNetworkProcessor::OnGhostSync(const std::span<const byte> payload)

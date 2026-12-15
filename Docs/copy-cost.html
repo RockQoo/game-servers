@@ -321,7 +321,7 @@ void PlayerBag::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
 }</pre></div>
     <div class="after" style="min-width:0"><b>후 — Zone이 World에서 받은 사람 단위 패킷 (지금 코드, <code>ZoneNetworkProcessor.cpp</code>)</b>
 <pre>Common::W2ZPlayerStream packet;
-if (!packet.Parse(body.payload))
+if (!packet.Parse(body.payloadBytes))
 {
     // ... 덜 온 패킷은 버림
     return;
@@ -330,7 +330,7 @@ if (!packet.Parse(body.payload))
 const auto innerPacketId = static_cast&lt;PacketId&gt;(packet.envelope.innerPacketId);
 const Core::SessionId clientSessionId = packet.envelope.clientSessionId;
 // ...
-PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.playerId}, packet.innerPayload);</pre></div>
+PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.playerId}, packet.innerPayloadBytes);</pre></div>
   </div>
   <ul>
     <li>앞부분(코드 이름 <code>envelope</code>)의 모양이 서버 연결마다 하나라서, 패킷 종류와 상관없이 같은 자리에서 플레이어ID·세션ID를 읽는다.</li>
@@ -418,7 +418,7 @@ PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.pla
     <ul>
       <li>블록 앞 16B 머리에 크기 구간과 빌려 간 스레드를 적어, 다른 스레드가 돌려준 것을 센다.</li>
       <li>스레드 캐시가 묶음의 2배가 되면 128개를 전역으로 넘기고, 비면 전역 묶음을 통째로 받는다.</li>
-      <li><code>Message::operator new</code>, <code>PushMsg</code> 본문(<code>allocate_shared</code>), World <code>RecvStreamBody::payload</code>(<code>Core::LaneBytes</code>)에 쓴다. 켜고 끄는 스위치는 <code>CORE_LANE_POOL</code>이고, 지표는 <code>[Perf] 풀</code> 줄이다.</li>
+      <li><code>Message::operator new</code>, <code>PushMsg</code> 본문(<code>allocate_shared</code>), World <code>RecvStreamBody::payloadBytes</code>(<code>Core::LaneBytes</code>)에 쓴다. 켜고 끄는 스위치는 <code>CORE_LANE_POOL</code>이고, 지표는 <code>[Perf] 풀</code> 줄이다.</li>
       <li>World의 <code>[Perf] 풀</code> 평균으로는 1초에 빌리기가 약 28만 번이었고, 풀에서 바로 준 비율은 99.4%였다.</li>
       <li>전역과 주고받기는 1초에 약 1,640번이었고, 다른 스레드가 돌려준 비율은 96.8%였다. 새 덩어리는 처음 몇십 초 뒤 0이었다.</li>
       <li>풀에 든 바이트는 약 40MB였고, 그중 약 38.6MB는 캐시와 전역에서 쉬는 블록이었다.</li>

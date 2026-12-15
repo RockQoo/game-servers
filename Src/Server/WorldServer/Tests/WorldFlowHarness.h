@@ -443,7 +443,7 @@ namespace WorldFlow
             for (const auto& frame : _tap.Take(_botLink))
             {
                 Common::W2BOfflineStart start{};
-                if (frame.packetId == PacketId::W2BOfflineStart && Common::FromBytes(start, frame.payload))
+                if (frame.packetId == PacketId::W2BOfflineStart && Common::FromBytes(start, frame.payloadBytes))
                 {
                     result.push_back(std::move(start));
                 }
@@ -489,12 +489,12 @@ namespace WorldFlow
                     continue;
                 }
                 Common::W2ZPlayerStream stream{};
-                EXPECT_TRUE(Common::FromBytes(stream, frame.payload));
+                EXPECT_TRUE(Common::FromBytes(stream, frame.payloadBytes));
                 result.push_back(ZoneStreamFrame{
                     .playerId = stream.envelope.playerId,
                     .clientSessionId = stream.envelope.clientSessionId,
                     .innerPacketId = static_cast<PacketId>(stream.envelope.innerPacketId),
-                    .innerPayload = std::vector<byte>(stream.innerPayload.begin(), stream.innerPayload.end()),
+                    .innerPayload = std::vector<byte>(stream.innerPayloadBytes.begin(), stream.innerPayloadBytes.end()),
                 });
             }
             return result;
@@ -515,11 +515,11 @@ namespace WorldFlow
                 if (frame.packetId == PacketId::W2GDisconnectClient)
                 {
                     Common::W2GDisconnectClient packet{};
-                    EXPECT_TRUE(Common::FromBytes(packet, frame.payload));
+                    EXPECT_TRUE(Common::FromBytes(packet, frame.payloadBytes));
                     result.disconnects.push_back(packet.clientSessionId);
                     continue;
                 }
-                const auto view = frame.packetId == PacketId::W2GRelay ? Common::UnwrapRelay(frame.payload)
+                const auto view = frame.packetId == PacketId::W2GRelay ? Common::UnwrapRelay(frame.payloadBytes)
                                                                       : std::optional<Common::RelayView>{};
                 if (!view)
                 {
@@ -528,7 +528,7 @@ namespace WorldFlow
                 result.relays.push_back(GatewayFrame{
                     .clientSessionId = view->envelope.clientSessionId,
                     .innerPacketId = static_cast<PacketId>(view->envelope.innerPacketId),
-                    .innerPayload = std::vector<byte>(view->innerPayload.begin(), view->innerPayload.end()),
+                    .innerPayload = std::vector<byte>(view->innerPayloadBytes.begin(), view->innerPayloadBytes.end()),
                 });
             }
             return result;

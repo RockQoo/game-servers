@@ -47,7 +47,7 @@ namespace Common
             return ZoneRect{xMin - by, xMax + by, yMin - by, yMax + by};
         }
 
-        [[nodiscard]] constexpr bool Overlaps(const ZoneRect& other) const noexcept
+        [[nodiscard]] constexpr bool IsOverlapping(const ZoneRect& other) const noexcept
         {
             return xMin < other.xMax && other.xMin < xMax && yMin < other.yMax && other.yMin < yMax;
         }

@@ -60,7 +60,7 @@ GatewayConfig LoadConfig(const std::string& path)
         file.GetInt64("client.tcp_keepalive_interval_ms", config.tcpKeepAlive.interval.count(), 100, 600'000)};
     config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval,
                                                     Core::kMaxPerfInterval);
-    config.countAllocs = file.GetInt64("perf.count_allocs", config.countAllocs ? 1 : 0, 0, 1) != 0;
+    config.shouldCountAllocs = file.GetInt64("perf.count_allocs", config.shouldCountAllocs ? 1 : 0, 0, 1) != 0;
 
     file.WarnUnusedKeys();
 

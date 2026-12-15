@@ -17,7 +17,7 @@ namespace TestSupport
     struct SentFrame
     {
         PacketId packetId{};
-        std::vector<byte> payload;
+        std::vector<byte> payloadBytes;
     };
 
     // 아무것도 받지 않는 처리기. 시작하지 않은 세션은 이것을 부르지 않는다.
@@ -61,7 +61,7 @@ namespace TestSupport
                 }
                 frames.push_back(SentFrame{
                     .packetId = static_cast<PacketId>(header.id),
-                    .payload = std::vector<byte>(bytes.begin() + static_cast<std::ptrdiff_t>(begin),
+                    .payloadBytes = std::vector<byte>(bytes.begin() + static_cast<std::ptrdiff_t>(begin),
                                                  bytes.begin() + static_cast<std::ptrdiff_t>(begin + header.bodySize)),
                 });
                 offset = begin + header.bodySize;

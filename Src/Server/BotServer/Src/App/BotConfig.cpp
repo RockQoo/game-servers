@@ -55,7 +55,7 @@ namespace
 
 std::vector<Common::Position> ParsePath(const std::string_view text)
 {
-    std::vector<Common::Position> path;
+    std::vector<Common::Position> pathPoints;
     for (const auto point : std::views::split(text, ';'))
     {
         const auto pointText = Trim(std::string_view(point.begin(), point.end()));
@@ -68,15 +68,15 @@ std::vector<Common::Position> ParsePath(const std::string_view text)
         {
             throw std::runtime_error(std::format("경로 지점({}) 은 x,y 여야 한다", pointText));
         }
-        path.push_back(Common::Position{ParseFloat(Trim(pointText.substr(0, comma))),
+        pathPoints.push_back(Common::Position{ParseFloat(Trim(pointText.substr(0, comma))),
                                         ParseFloat(Trim(pointText.substr(comma + 1)))});
     }
-    if (path.size() > Common::C2WOfflineStart::kMaxWaypoints)
+    if (pathPoints.size() > Common::C2WOfflineStart::kMaxWaypoints)
     {
         throw std::runtime_error(
-            std::format("경로 지점이 {}개다(최대 {})", path.size(), Common::C2WOfflineStart::kMaxWaypoints));
+            std::format("경로 지점이 {}개다(최대 {})", pathPoints.size(), Common::C2WOfflineStart::kMaxWaypoints));
     }
-    return path;
+    return pathPoints;
 }
 
 std::string DevBotName(const std::string_view prefix, const size_t index)
@@ -133,7 +133,7 @@ BotConfig LoadConfig(const std::string& path)
     dev.prefix = file.GetString("dev_bots.prefix", dev.prefix);
     dev.password = file.GetString("dev_bots.password", dev.password);
     dev.classMode = ParseClassMode(file.GetString("dev_bots.class", "alternate"));
-    dev.path = ParsePath(file.GetString("dev_bots.path", ""));
+    dev.pathPoints = ParsePath(file.GetString("dev_bots.path", ""));
     dev.randomPoints = static_cast<size_t>(file.GetInt64("dev_bots.random_points",
                                                          static_cast<int64_t>(dev.randomPoints), 1,
                                                          static_cast<int64_t>(Common::C2WOfflineStart::kMaxWaypoints)));

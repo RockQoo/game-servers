@@ -34,14 +34,14 @@ BotAgent::BotAgent(Setup setup, const BotGameData& data, const BotConfig& config
 
 void BotAgent::OnSessionOpened(const Core::Session::SPtr& session)
 {
-    bool finished = false;
+    bool isFinished = false;
     {
         const std::lock_guard lock(_inboxMutex);
         _session = session;
-        _opened = true;
-        finished = _finished;
+        _hasOpened = true;
+        isFinished = _isFinished;
     }
-    if (finished)
+    if (isFinished)
     {
         session->Close();
     }
@@ -58,27 +58,27 @@ void BotAgent::OnPacket(const Core::Session::SPtr& /*session*/, const Core::Pack
 void BotAgent::OnClosed(const Core::Session::SPtr& /*session*/, const std::error_code& /*reason*/)
 {
     const std::lock_guard lock(_inboxMutex);
-    _closed = true;
+    _isClosed = true;
 }
 
 BotAgent::Inbox BotAgent::TakeInbox()
 {
     const std::lock_guard lock(_inboxMutex);
-    return Inbox{_session, std::exchange(_frames, {}), _closed};
+    return Inbox{_session, std::exchange(_frames, {}), _isClosed};
 }
 
 bool BotAgent::IsSafeToDelete() const
 {
-    // 열렸는지보다 먼저 본다: 놓았다면 열림 콜백도 이미 끝나 _opened 가 그 결과다.
-    const bool released = !_connector || _connector->IsHandlerReleased();
+    // 열렸는지보다 먼저 본다: 놓았다면 열림 콜백도 이미 끝나 _hasOpened 가 그 결과다.
+    const bool isReleased = !_connector || _connector->IsHandlerReleased();
     const std::lock_guard lock(_inboxMutex);
-    return _opened ? _closed : released;
+    return _hasOpened ? _isClosed : isReleased;
 }
 
-bool BotAgent::WasOpened() const
+bool BotAgent::HasOpened() const
 {
     const std::lock_guard lock(_inboxMutex);
-    return _opened;
+    return _hasOpened;
 }
 
 template <typename TPacket>
@@ -105,7 +105,7 @@ void BotAgent::Finish(const std::string_view reason)
     {
         // 표시와 접속 꺼내기를 한 잠금에서: 늦게 온 OnSessionOpened 는 표시를 보고 스스로 닫는다.
         const std::lock_guard lock(_inboxMutex);
-        _finished = true;
+        _isFinished = true;
         session = _session;
     }
     if (session)
@@ -124,7 +124,7 @@ void BotAgent::Tick(const Clock::time_point now)
     }
 
     auto inbox = TakeInbox();
-    if (inbox.closed)
+    if (inbox.isClosed)
     {
         _phase = EPhase::Finished;
         LOG.Info(ELogCategory::General, "봇 접속 끊김").KV("Kind", KindName(_setup.kind)).KV("Name", _setup.playerName);
@@ -172,7 +172,7 @@ void BotAgent::Tick(const Clock::time_point now)
                                                                  : Common::kLobbyPingIntervalMs};
     }
 
-    if (_phase == EPhase::InGame && _positionKnown)
+    if (_phase == EPhase::InGame && _isPositionKnown)
     {
         Act(now);
     }
@@ -218,7 +218,7 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
             for (const auto unitId : gone.unitIds)
             {
                 _units.erase(unitId.Value());
-                _memory.pickupSentAt.erase(unitId.Value());
+                _memory.pickupSentTimes.erase(unitId.Value());
                 _memory.refusedLoots.erase(unitId.Value());
             }
         },
@@ -289,7 +289,7 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
                 }
                 _hp = notify.hp;
                 _maxHp = notify.maxHp;
-                _hpKnown = true;
+                _isHpKnown = true;
             }
             else if (const auto found = _units.find(notify.unitId.Value()); found != _units.end())
             {
@@ -314,9 +314,9 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
             }
         },
     };
-    if (Common::VisitClientWorldPacket(frame.packetId, frame.payload, visitor) == Core::EPacketVisit::NotHandled)
+    if (Common::VisitClientWorldPacket(frame.packetId, frame.payloadBytes, visitor) == Core::EPacketVisit::NotHandled)
     {
-        std::ignore = Common::VisitClientZonePacket(frame.packetId, frame.payload, visitor);
+        std::ignore = Common::VisitClientZonePacket(frame.packetId, frame.payloadBytes, visitor);
     }
 }
 
@@ -351,7 +351,7 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
     _speed = info != nullptr ? info->moveSpeed * _config.brain.speedRatio : 10.0f;
     _maxHp = info != nullptr ? _data.MaxHpAt(info->maxHp, result.level.level) : 1;
     _hp = _maxHp;
-    _hpKnown = true;
+    _isHpKnown = true;
     // 직업 밖 기술은 Zone 이 공격마다 거절한다(World 도 시작 때 거르지만 데이터가 갈린 채 떠 있을 수 있다).
     if (info != nullptr)
     {
@@ -426,21 +426,21 @@ void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
     // 새 존은 MP 순번을 0 부터 센다
     _mpSeq.reset();
     const auto* zone = _data.FindZone(zoneId);
-    if (!_positionKnown && zone != nullptr)
+    if (!_isPositionKnown && zone != nullptr)
     {
         // 서버는 로그인한 캐릭터를 입장 존 한가운데에 세운다(World ZoneRegistry::FindEntryPoint, 클라이언트와 같은 전제).
         _self = zone->Center();
-        _positionKnown = true;
+        _isPositionKnown = true;
     }
     // 첫 입장 존의 HP 는 로그인 결과로 셈한 값(가득)과 같다. 존을 옮긴 뒤로는 새 존의 내 HP 를 받을 때까지 모른다.
     if (_zoneId.IsValid())
     {
-        _hpKnown = false;
+        _isHpKnown = false;
     }
     _zoneId = zoneId;
     // 새 존이 둘레를 출현으로 다시 보낸다.
     _units.clear();
-    _memory.pickupSentAt.clear();
+    _memory.pickupSentTimes.clear();
     _memory.refusedLoots.clear();
     _lastPickup.reset();
     if (_setup.waypoints.empty() && _setup.randomPoints > 0)
@@ -474,14 +474,14 @@ void BotAgent::PickRandomWaypoints()
 
 void BotAgent::Act(const Clock::time_point now)
 {
-    _seen.clear();
+    _seenUnits.clear();
     for (const auto& [unitId, unit] : _units)
     {
-        const auto huntable = unit.kind == Common::EUnitKind::Monster && unit.hp > 0
+        const auto isHuntable = unit.kind == Common::EUnitKind::Monster && unit.hp > 0
             && !_data.IsDummyMonster(unit.variant);
-        if (huntable || unit.kind == Common::EUnitKind::Loot)
+        if (isHuntable || unit.kind == Common::EUnitKind::Loot)
         {
-            _seen.push_back(BotBrain::SeenUnit{Common::UnitId{unitId}, unit.kind, unit.at});
+            _seenUnits.push_back(BotBrain::SeenUnit{Common::UnitId{unitId}, unit.kind, unit.at});
         }
     }
 
@@ -505,8 +505,8 @@ void BotAgent::Act(const Clock::time_point now)
         .self = _self,
         .hp = _hp,
         .maxHp = _maxHp,
-        .hpKnown = _hpKnown,
-        .units = _seen,
+        .isHpKnown = _isHpKnown,
+        .units = _seenUnits,
         .waypoints = _setup.waypoints,
         .attackRange = attackRange,
         .attackCooldown = attackCooldown,

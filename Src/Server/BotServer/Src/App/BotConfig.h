@@ -36,7 +36,7 @@ struct DevBotConfig
     std::string password{"test1234"};
     EDevBotClassMode classMode{EDevBotClassMode::Alternate};
     // 비면 들어간 존 안의 무작위 지점 randomPoints 개.
-    std::vector<Common::Position> path;
+    std::vector<Common::Position> pathPoints;
     size_t randomPoints{4};
     // 로그인 중(접속 ~ 존 입장)인 개발 봇 수 상한. 한꺼번에 붙으면 World 의 로그인(DB)이 몰린다.
     size_t maxLoggingIn{4};

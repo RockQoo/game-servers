@@ -28,11 +28,11 @@ public:
     void Shutdown();
 
     // ── 테스트·로그용 ──
-    [[nodiscard]] size_t OfflineCount() const noexcept { return _offline.size(); }
+    [[nodiscard]] size_t OfflineCount() const noexcept { return _offlineAgents.size(); }
     [[nodiscard]] size_t LoggingInDevCount() const;
     [[nodiscard]] BotAgent* FindAgent(std::string_view playerName) const;
     [[nodiscard]] size_t DevConnectAttempts(size_t index) const { return _devSlots.at(index).attempts; }
-    [[nodiscard]] size_t RetiredCount() const noexcept { return _retired.size(); }
+    [[nodiscard]] size_t RetiredCount() const noexcept { return _retiredAgents.size(); }
 
 private:
     struct DevSlot
@@ -45,7 +45,7 @@ private:
         Clock::time_point connectAt{};
         size_t attempts{0};
         // 계정을 남이 쓰고 있다(비밀번호가 다르다). 다시 붙어도 같으므로 쉰다.
-        bool givenUp{false};
+        bool hasGivenUp{false};
     };
 
     void OnWorldLink(const W2BHandler::Taken& taken);
@@ -62,12 +62,12 @@ private:
     Core::Session::SPtr _link;
     uint64_t _registeredGeneration{0};
     uint64_t _confirmedGeneration{0};
-    bool _shutdown{false};
+    bool _isShutdown{false};
 
-    std::vector<BotAgent::UPtr> _offline;
+    std::vector<BotAgent::UPtr> _offlineAgents;
     std::vector<DevSlot> _devSlots;
     Clock::time_point _nextDevConnectAt{};
 
     // 끝났지만 아직 지우면 안 되는 봇(OnClosed 전, 또는 열림 콜백이 도는 중). 안전해지면 지운다.
-    std::vector<BotAgent::UPtr> _retired;
+    std::vector<BotAgent::UPtr> _retiredAgents;
 };

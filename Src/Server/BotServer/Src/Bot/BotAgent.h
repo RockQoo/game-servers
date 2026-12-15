@@ -79,13 +79,13 @@ public:
 
     // 지워도 되는가: 접속이 열렸다면 OnClosed 까지 받았고, 열린 적 없으면 Connector 가 이 봇을 놓았다(Stop 뒤 열림 콜백이 다시 오지 않는다).
     [[nodiscard]] bool IsSafeToDelete() const;
-    [[nodiscard]] bool WasOpened() const;
+    [[nodiscard]] bool HasOpened() const;
 
 private:
     struct Frame
     {
         PacketId packetId{};
-        std::vector<byte> payload;
+        std::vector<byte> payloadBytes;
     };
 
     // 상자에서 한 번에 꺼낸다(잠금 한 번).
@@ -93,7 +93,7 @@ private:
     {
         Core::Session::SPtr session;
         std::vector<Frame> frames;
-        bool closed{false};
+        bool isClosed{false};
     };
     [[nodiscard]] Inbox TakeInbox();
 
@@ -121,10 +121,10 @@ private:
     mutable std::mutex _inboxMutex;
     Core::Session::SPtr _session;
     std::vector<Frame> _frames;
-    bool _opened{false};
-    bool _closed{false};
+    bool _hasOpened{false};
+    bool _isClosed{false};
     // Finish 가 세운다. 그 뒤에 열린 접속은 열자마자 닫는다(Connector 가 Stop 앞에서 이미 성공을 봤을 수 있다).
-    bool _finished{false};
+    bool _isFinished{false};
 
     // ── 아래는 틱 스레드만 ──
     Core::Session::SPtr _link;
@@ -137,12 +137,12 @@ private:
 
     Common::UnitId _myId{};
     Common::ZoneId _zoneId{};
-    bool _positionKnown{false};
+    bool _isPositionKnown{false};
     Common::Position _self{};
     int32_t _hp{0};
     int32_t _maxHp{0};
     // _hp 가 지금 존(_zoneId)의 값인가. 로그인 결과·지금 존의 내 Z2CHpNotify 에서 세우고, 존을 옮기면 내린다.
-    bool _hpKnown{false};
+    bool _isHpKnown{false};
     float _speed{0.0f};
     float _attackRange{1.0f};
     std::chrono::milliseconds _attackCooldown{1000};
@@ -162,7 +162,7 @@ private:
         int32_t hp{};
     };
     std::unordered_map<int64_t, Unit> _units;
-    std::vector<BotBrain::SeenUnit> _seen;
+    std::vector<BotBrain::SeenUnit> _seenUnits;
     BotBrain::Memory _memory;
     // 줍기 결과(Z2CTaskResult)에는 룻 id 가 없다: 마지막으로 줍기를 보낸 룻의 결과로 본다(봇은 한 번에 룻 하나만 줍는다).
     std::optional<Common::UnitId> _lastPickup;

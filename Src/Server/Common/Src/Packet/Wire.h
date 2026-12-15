@@ -30,23 +30,23 @@ namespace Common
 
     // 형식 검증의 유일한 자리다(길이 필드가 거짓일 수 있다: 잘린 프레임·조작·버전 불일치). false 면 PacketDispatcher 가 로그 후 버린다.
     template <typename TPacket>
-    concept SelfParsing = requires(TPacket& packet, const std::span<const byte> payload) {
-        { packet.Parse(payload) } -> std::same_as<bool>;
+    concept SelfParsing = requires(TPacket& packet, const std::span<const byte> payloadBytes) {
+        { packet.Parse(payloadBytes) } -> std::same_as<bool>;
     };
 
     template <typename TPacket>
-    [[nodiscard]] bool FromBytes(TPacket& packet, const std::span<const byte> payload)
+    [[nodiscard]] bool FromBytes(TPacket& packet, const std::span<const byte> payloadBytes)
     {
         if constexpr (SelfParsing<TPacket>)
         {
-            return packet.Parse(payload);
+            return packet.Parse(payloadBytes);
         }
         else
         {
             static_assert(Core::ByteReadable<TPacket>, "패킷은 SERIALIZE_FIELDS 로 필드를 적어야 한다");
 
             // 더 길게 온 것은 통과시킨다: 뒤에 붙은 건 이 빌드가 모르는 새 필드일 수 있다.
-            Core::ByteReader reader(payload);
+            Core::ByteReader reader(payloadBytes);
             reader >> packet;
             return reader.IsValid();
         }
@@ -69,10 +69,10 @@ namespace Common
     // 안쪽이 이미 바이트인 경우(중계 그대로 넘기기, 브로드캐스트 등).
     inline void SendRelay(const Core::Session::SPtr& session, const PacketId outerPacketId,
                           const uint64_t clientSessionId, const PacketId innerPacketId,
-                          const std::span<const byte> innerPayload)
+                          const std::span<const byte> innerPayloadBytes)
     {
         session->SendPacket(outerPacketId,
-                            WrapRelay(clientSessionId, static_cast<uint16_t>(innerPacketId), innerPayload));
+                            WrapRelay(clientSessionId, static_cast<uint16_t>(innerPacketId), innerPayloadBytes));
     }
 
     template <typename TPacket>
@@ -85,11 +85,11 @@ namespace Common
     // playerId·clientSessionId 는 봉투에만 싣고 패킷 구조체에는 없다. 안쪽이 이미 바이트인 경우(클라이언트 원본을 다시 넣기, 되돌리기).
     inline void SendPlayerStream(const Core::Session::SPtr& session, const PacketId outerPacketId,
                                  const PlayerId playerId, const uint64_t clientSessionId,
-                                 const PacketId innerPacketId, const std::span<const byte> innerPayload)
+                                 const PacketId innerPacketId, const std::span<const byte> innerPayloadBytes)
     {
         session->SendPacket(outerPacketId,
                             WrapPlayerStream(playerId.Value(), clientSessionId,
-                                             static_cast<uint16_t>(innerPacketId), innerPayload));
+                                             static_cast<uint16_t>(innerPacketId), innerPayloadBytes));
     }
 
     template <typename TPacket>

@@ -45,24 +45,24 @@ namespace
                 Core::PacketLimits{.maxReceiveBody = static_cast<uint32_t>(Common::kMaxClientSendBodyBytes),
                                    .maxSendBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes)});
             _handler.OnSessionOpened(client);
-            const auto opened = _tap.Take(_world);
-            EXPECT_EQ(opened.size(), 1u);
-            if (opened.size() == 1)
+            const auto openedFrames = _tap.Take(_world);
+            EXPECT_EQ(openedFrames.size(), 1u);
+            if (openedFrames.size() == 1)
             {
-                EXPECT_EQ(InnerIdOf(opened[0], id), std::to_underlying(PacketId::G2WClientConnected));
+                EXPECT_EQ(InnerIdOf(openedFrames[0], id), std::to_underlying(PacketId::G2WClientConnected));
             }
             return client;
         }
 
-        void Receive(const Core::Session::SPtr& client, const uint16_t id, const std::vector<byte>& payload)
+        void Receive(const Core::Session::SPtr& client, const uint16_t id, const std::vector<byte>& payloadBytes)
         {
-            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()), .id = id};
-            _handler.OnPacket(client, header, payload);
+            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payloadBytes.size()), .id = id};
+            _handler.OnPacket(client, header, payloadBytes);
         }
 
-        void Receive(const PacketId id, const std::vector<byte>& payload)
+        void Receive(const PacketId id, const std::vector<byte>& payloadBytes)
         {
-            Receive(_client, std::to_underlying(id), payload);
+            Receive(_client, std::to_underlying(id), payloadBytes);
         }
 
         using Frames = std::vector<std::pair<PacketId, std::vector<byte>>>;
@@ -79,20 +79,20 @@ namespace
             std::vector<std::vector<byte>> bytes;
             for (const auto& frames : chunks)
             {
-                auto& chunk = bytes.emplace_back();
+                auto& chunkBytes = bytes.emplace_back();
                 for (const auto& [id, payload] : frames)
                 {
-                    const auto frame = Core::BuildFrame(id, payload,
+                    const auto frameBytes = Core::BuildFrame(id, payload,
                                                         static_cast<uint32_t>(Common::kMaxClientSendBodyBytes));
-                    chunk.insert(chunk.end(), frame.begin(), frame.end());
+                    chunkBytes.insert(chunkBytes.end(), frameBytes.begin(), frameBytes.end());
                 }
             }
             auto done = std::make_shared<std::promise<void>>();
             auto future = done->get_future();
             _worker.Post([client = _client, bytes = std::move(bytes), done] {
-                for (const auto& chunk : bytes)
+                for (const auto& chunkBytes : bytes)
                 {
-                    Core::SessionTestAccess::Receive(*client, chunk);
+                    Core::SessionTestAccess::Receive(*client, chunkBytes);
                 }
                 done->set_value();
             });
@@ -112,7 +112,7 @@ namespace
         [[nodiscard]] static uint16_t InnerIdOf(const TestSupport::SentFrame& frame,
                                                 const Core::SessionId clientId = kClientId)
         {
-            const auto view = Common::SplitClientSession(frame.payload);
+            const auto view = Common::SplitClientSession(frame.payloadBytes);
             EXPECT_TRUE(view.has_value());
             if (view)
             {
@@ -172,39 +172,40 @@ namespace
         Receive(PacketId::Z2CMoveNotify, {byte{1}});
         EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*_client)) << "Z2C 대역";
         DrainWorker();
-        const auto first = _tap.Take(_world);
-        ASSERT_EQ(first.size(), 1u) << "Z2C 대역: 접속 종료 통지만 가야 한다";
-        EXPECT_EQ(InnerIdOf(first[0], kClientId), std::to_underlying(PacketId::G2WClientDisconnected));
+        const auto firstFrames = _tap.Take(_world);
+        ASSERT_EQ(firstFrames.size(), 1u) << "Z2C 대역: 접속 종료 통지만 가야 한다";
+        EXPECT_EQ(InnerIdOf(firstFrames[0], kClientId), std::to_underlying(PacketId::G2WClientDisconnected));
 
         const auto other = OpenClient(kClientId + 1);
         Receive(other, std::to_underlying(PacketId::W2CLogin), {});
         EXPECT_TRUE(Core::SessionTestAccess::IsClosed(*other)) << "W2C 대역";
         DrainWorker();
-        const auto second = _tap.Take(_world);
-        ASSERT_EQ(second.size(), 1u) << "W2C 대역: 접속 종료 통지만 가야 한다";
-        EXPECT_EQ(InnerIdOf(second[0], kClientId + 1), std::to_underlying(PacketId::G2WClientDisconnected));
+        const auto secondFrames = _tap.Take(_world);
+        ASSERT_EQ(secondFrames.size(), 1u) << "W2C 대역: 접속 종료 통지만 가야 한다";
+        EXPECT_EQ(InnerIdOf(secondFrames[0], kClientId + 1), std::to_underlying(PacketId::G2WClientDisconnected));
     }
 
     // 허용 = C2Z [1, 999]·C2W [2000, 2999]의 양 끝, 금지 = 0, 그 밖 대역의 양 끝, 정의된 대역 너머, 65535.
     TEST_F(C2GHandlerTest, BoundaryIdsAreJudgedByTheClientSendBands)
     {
-        constexpr std::array<uint16_t, 4> kAllowed{1, 999, 2000, 2999};
-        for (const auto id : kAllowed)
+        constexpr std::array<uint16_t, 4> kAllowedIds{1, 999, 2000, 2999};
+        for (const auto id : kAllowedIds)
         {
             Receive(_client, id, {byte{5}});
         }
         EXPECT_FALSE(Core::SessionTestAccess::IsClosed(*_client)) << "허용 대역의 양 끝에서는 끊지 않는다";
         DrainWorker();
-        const auto relayed = _tap.Take(_world);
-        ASSERT_EQ(relayed.size(), kAllowed.size());
-        for (const auto [index, id] : std::views::enumerate(kAllowed))
+        const auto relayedFrames = _tap.Take(_world);
+        ASSERT_EQ(relayedFrames.size(), kAllowedIds.size());
+        for (const auto [index, id] : std::views::enumerate(kAllowedIds))
         {
-            EXPECT_EQ(InnerIdOf(relayed[static_cast<size_t>(index)]), id) << "허용 id 는 같은 id 로 릴레이된다";
+            EXPECT_EQ(InnerIdOf(relayedFrames[static_cast<size_t>(index)]), id) << "허용 id 는 같은 id 로 릴레이된다";
         }
 
-        constexpr std::array<uint16_t, 11> kForbidden{0, 1000, 1999, 3000, 3999, 4000, 4999, 7000, 7999, 8000, 65535};
+        constexpr std::array<uint16_t, 11> kForbiddenIds{
+            0, 1000, 1999, 3000, 3999, 4000, 4999, 7000, 7999, 8000, 65535};
         Core::SessionId nextId = kClientId + 1;
-        for (const auto id : kForbidden)
+        for (const auto id : kForbiddenIds)
         {
             EXPECT_FALSE(Common::IsClientPacket(id)) << id;
             const auto client = OpenClient(nextId);
@@ -233,7 +234,7 @@ namespace
         const auto frames = _tap.Take(_world);
         ASSERT_EQ(frames.size(), 2u) << "앞의 허용 패킷 하나와 접속 종료 통지만 가야 한다";
         EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::C2ZMove));
-        const auto view = Common::SplitClientSession(frames[0].payload);
+        const auto view = Common::SplitClientSession(frames[0].payloadBytes);
         ASSERT_TRUE(view.has_value());
         EXPECT_TRUE(std::ranges::equal(view->data, std::vector<byte>{byte{1}}));
         EXPECT_EQ(InnerIdOf(frames[1]), std::to_underlying(PacketId::G2WClientDisconnected));
@@ -255,7 +256,7 @@ namespace
         const auto frames = _tap.Take(_world);
         ASSERT_EQ(frames.size(), 2u) << "앞 조각의 허용 패킷 하나와 접속 종료 통지만 가야 한다";
         EXPECT_EQ(InnerIdOf(frames[0]), std::to_underlying(PacketId::C2ZMove));
-        const auto view = Common::SplitClientSession(frames[0].payload);
+        const auto view = Common::SplitClientSession(frames[0].payloadBytes);
         ASSERT_TRUE(view.has_value());
         EXPECT_TRUE(std::ranges::equal(view->data, std::vector<byte>{byte{1}}));
         EXPECT_EQ(InnerIdOf(frames[1]), std::to_underlying(PacketId::G2WClientDisconnected));

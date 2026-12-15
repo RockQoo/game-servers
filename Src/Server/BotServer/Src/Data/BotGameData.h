@@ -75,5 +75,5 @@ private:
     std::unordered_map<uint8_t, ClassInfo> _classes;
     std::unordered_map<uint8_t, SkillInfo> _skills;
     std::unordered_set<uint8_t> _dummyMonsters;
-    std::unordered_map<uint8_t, int32_t> _levelHpPct;
+    std::unordered_map<uint8_t, int32_t> _levelHpPcts;
 };

@@ -28,7 +28,7 @@ namespace BotBrain
         Clock::time_point restUntil{};
         Clock::time_point restAgainAt{};
         Clock::time_point attackReadyAt{};
-        std::unordered_map<int64_t, Clock::time_point> pickupSentAt;
+        std::unordered_map<int64_t, Clock::time_point> pickupSentTimes;
         // 줍기가 거절된 룻(가방이 참 등). 다시 노리면 룻이 사라질 때까지 사냥하지 않고 서 있는다.
         std::unordered_set<int64_t> refusedLoots;
     };
@@ -42,7 +42,7 @@ namespace BotBrain
         int32_t hp{};
         int32_t maxHp{};
         // 지금 존에서 내 HP 를 받았나. 입장 HP 는 입장 통지보다 늦게 와 그 사이 hp 는 옛 존 값이다: 받기 전엔 쉬기를 새로 정하지 않는다.
-        bool hpKnown{};
+        bool isHpKnown{};
         std::span<const SeenUnit> units;
         std::span<const Common::Position> waypoints;
         float attackRange{};

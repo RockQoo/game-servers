@@ -15,7 +15,7 @@ public:
     [[nodiscard]] bool Add(const std::span<const ClientRoute> targets, const uint16_t innerPacketId,
                            const std::span<const byte> payload, std::vector<byte>& outbox)
     {
-        if (!Common::ClientBundleFrame::FitsAlone(payload.size(), _maxBody))
+        if (!Common::ClientBundleFrame::CanFitAlone(payload.size(), _maxBody))
         {
             return false;
         }
@@ -23,7 +23,7 @@ public:
         {
             auto& slot = SlotFor(target.gatewayLinkId);
             slot.idleFlushes = 0;
-            if (!slot.bundle.Fits(payload.size(), _maxBody))
+            if (!slot.bundle.CanFit(payload.size(), _maxBody))
             {
                 slot.bundle.MoveTo(outbox);
             }
@@ -37,7 +37,7 @@ public:
     {
         for (auto& slot : _slots)
         {
-            if (slot.bundle.Empty())
+            if (slot.bundle.IsEmpty())
             {
                 ++slot.idleFlushes;
             }

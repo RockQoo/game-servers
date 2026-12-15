@@ -262,32 +262,34 @@ namespace
             {
                 if (frame.packetId == PacketId::Z2WRelay)
                 {
-                    const auto view = Common::UnwrapRelay(frame.payload);
+                    const auto view = Common::UnwrapRelay(frame.payloadBytes);
                     ASSERT_TRUE(view);
                     _timeline.push_back(Event{Event::ESource::ClientRelay, view->envelope.clientSessionId,
                                               static_cast<PacketId>(view->envelope.innerPacketId),
-                                              std::vector<byte>(view->innerPayload.begin(), view->innerPayload.end())});
+                                              std::vector<byte>(view->innerPayloadBytes.begin(),
+                                                                view->innerPayloadBytes.end())});
                 }
                 else if (frame.packetId == PacketId::Z2WPlayerStream)
                 {
                     Common::Z2WPlayerStream stream{};
-                    ASSERT_TRUE(Common::FromBytes(stream, frame.payload));
+                    ASSERT_TRUE(Common::FromBytes(stream, frame.payloadBytes));
                     _timeline.push_back(
                         Event{Event::ESource::WorldStream, stream.envelope.clientSessionId,
                               static_cast<PacketId>(stream.envelope.innerPacketId),
-                              std::vector<byte>(stream.innerPayload.begin(), stream.innerPayload.end())});
+                              std::vector<byte>(stream.innerPayloadBytes.begin(), stream.innerPayloadBytes.end())});
                 }
                 else if (frame.packetId == PacketId::Z2WClientBundle)
                 {
                     // 관찰 훅을 끄고 진짜 BROADCAST 레인을 띄운 받침만 이 프레임을 본다: 링크에 실제로 나간 자리에 적힌다.
-                    ASSERT_GE(frame.payload.size(), Common::kClientBundleLinkBytes);
-                    const auto records = std::span<const byte>(frame.payload).subspan(Common::kClientBundleLinkBytes);
+                    ASSERT_GE(frame.payloadBytes.size(), Common::kClientBundleLinkBytes);
+                    const auto records =
+                        std::span<const byte>(frame.payloadBytes).subspan(Common::kClientBundleLinkBytes);
                     ASSERT_TRUE(Common::ForEachClientBundleRecord(
                         records, [this](const Common::ClientBundleRecord& record) {
                             _timeline.push_back(Event{Event::ESource::Fanout, record.clientSessionId,
                                                       static_cast<PacketId>(record.innerPacketId),
-                                                      std::vector<byte>(record.innerPayload.begin(),
-                                                                        record.innerPayload.end())});
+                                                      std::vector<byte>(record.innerPayloadBytes.begin(),
+                                                                        record.innerPayloadBytes.end())});
                         }));
                 }
             }
@@ -520,8 +522,8 @@ namespace
         ASSERT_EQ(frames.size(), 2u);
         ASSERT_EQ(frames[0].packetId, PacketId::Z2WPlayerStream);
         ASSERT_EQ(frames[1].packetId, PacketId::Z2WRelay);
-        const auto worldStreamBody = frames[0].payload.size();
-        ASSERT_EQ(worldStreamBody, frames[1].payload.size() + 2) << "World 스트림 본문이 2바이트 크다";
+        const auto worldStreamBody = frames[0].payloadBytes.size();
+        ASSERT_EQ(worldStreamBody, frames[1].payloadBytes.size() + 2) << "World 스트림 본문이 2바이트 크다";
         ASSERT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 250);
 
         _worldSession = _tap.Make(static_cast<uint32_t>(worldStreamBody - 1));

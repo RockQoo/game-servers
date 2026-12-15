@@ -91,7 +91,7 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
     }
     for (const auto& row : levels.Rows())
     {
-        data._levelHpPct[static_cast<uint8_t>(row.Int("level", 1, 255))] = static_cast<int32_t>(
+        data._levelHpPcts[static_cast<uint8_t>(row.Int("level", 1, 255))] = static_cast<int32_t>(
             row.Int("hp_pct", 1, 10000));
     }
     return data;
@@ -99,8 +99,8 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
 
 int32_t BotGameData::MaxHpAt(const int32_t classHp, const uint8_t level) const
 {
-    const auto found = _levelHpPct.find(level);
-    const auto pct = found == _levelHpPct.end() ? 100 : found->second;
+    const auto found = _levelHpPcts.find(level);
+    const auto pct = found == _levelHpPcts.end() ? 100 : found->second;
     return std::max<int32_t>(1, static_cast<int32_t>(static_cast<int64_t>(classHp) * pct / 100));
 }
 

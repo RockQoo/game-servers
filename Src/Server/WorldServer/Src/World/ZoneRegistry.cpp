@@ -150,7 +150,7 @@ std::vector<ZoneRegistry::GhostTarget> ZoneRegistry::FindGhostTargets(const Zone
         | std::views::filter([&](const auto& entry)
           {
               return entry.first.channel == source.channel && entry.first.zoneId != source.zoneId
-                  && entry.second.Rect().Inflated(Common::kGhostBand).Overlaps(sourceRect);
+                  && entry.second.Rect().Inflated(Common::kGhostBand).IsOverlapping(sourceRect);
           })
         | std::views::transform([](const auto& entry)
           {

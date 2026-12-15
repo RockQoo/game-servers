@@ -55,13 +55,13 @@ namespace BotBrain
             {
                 return true;
             }
-            if (!context.hpKnown)
+            if (!context.isHpKnown)
             {
                 return false;
             }
-            const auto low = context.maxHp > 0
+            const auto isLowHp = context.maxHp > 0
                 && static_cast<float>(context.hp) < static_cast<float>(context.maxHp) * context.config->restBelowRatio;
-            if (!low || context.now < memory.restAgainAt)
+            if (!isLowHp || context.now < memory.restAgainAt)
             {
                 return false;
             }
@@ -81,7 +81,7 @@ namespace BotBrain
             context.stopAt = kPickupReach - kRangeMargin;
             if (Distance(context.self, loot->at) <= kPickupReach)
             {
-                auto& sentAt = context.memory->pickupSentAt[loot->unitId.Value()];
+                auto& sentAt = context.memory->pickupSentTimes[loot->unitId.Value()];
                 if (context.now - sentAt >= kPickupResend)
                 {
                     sentAt = context.now;
@@ -91,7 +91,7 @@ namespace BotBrain
             return Decide(context, EBotState::Looting);
         }
 
-        [[nodiscard]] bool LegOverdue(const Context& context)
+        [[nodiscard]] bool IsLegOverdue(const Context& context)
         {
             const auto timeout = context.config->legTimeout;
             return !context.waypoints.empty() && timeout > std::chrono::milliseconds::zero()
@@ -100,7 +100,7 @@ namespace BotBrain
 
         [[nodiscard]] EBtStatus Hunt(Context& context)
         {
-            if (LegOverdue(context))
+            if (IsLegOverdue(context))
             {
                 return EBtStatus::Failure;
             }
@@ -133,7 +133,7 @@ namespace BotBrain
         // 트리는 하나를 모든 봇이 같이 쓴다(상태는 Context·Memory 에 있다). 가지 순서를 바꾸면 bot.yml 의 EBotState 순서도 바꾼다.
         [[nodiscard]] const Core::BtNode<Context>& Tree()
         {
-            static const auto tree = Core::BtSelector<Context>(
+            static const auto s_tree = Core::BtSelector<Context>(
                 Core::BtSequence<Context>(
                     Core::BtCondition<Context>([](const Context& context) { return context.hp <= 0; }),
                     Core::BtNode<Context>(Dead)),
@@ -143,7 +143,7 @@ namespace BotBrain
                 Core::BtNode<Context>(Loot),
                 Core::BtNode<Context>(Hunt),
                 Core::BtNode<Context>(Walk));
-            return tree;
+            return s_tree;
         }
     }
 

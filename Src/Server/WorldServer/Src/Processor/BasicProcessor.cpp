@@ -108,12 +108,12 @@ Core::OwnerId BasicProcessor::OwnerOf(const Core::SessionId clientSessionId) con
 // 게이트웨이가 1대면 이 단계는 BASIC 스레드 하나만 쓰지만, 소켓 스레드를 PlayerManager 잠금 뒤에 세우지 않으려고 여기서 한다.
 void BasicProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const std::shared_ptr<const RecvStreamBody>& body)
 {
-    const auto split = Common::SplitClientSession(body->payload);
+    const auto split = Common::SplitClientSession(body->payloadBytes);
     if (!split)
     {
         LOG.Warning(ELogCategory::Gateway, "앞 8바이트 세션ID 가 없는 패킷, 버림")
             .KV("PacketId", static_cast<uint16_t>(body->packetId))
-            .KV("PayloadSize", body->payload.size());
+            .KV("PayloadSize", body->payloadBytes.size());
         return;
     }
     const auto clientSessionId = static_cast<Core::SessionId>(split->clientSessionId);
@@ -153,19 +153,19 @@ void BasicProcessor::OnRecvZoneStream(const Core::OwnerId& /*owner*/, const std:
     if (body->packetId == PacketId::Z2WZoneRegister || body->packetId == PacketId::Z2WGhostSync
         || body->packetId == PacketId::Z2WRelay)
     {
-        DispatchFromZone(body->packetId, body->session, body->payload);
+        DispatchFromZone(body->packetId, body->session, body->payloadBytes);
         return;
     }
     if (body->packetId == PacketId::Z2WClientBundle)
     {
-        ForwardClientBundle(body->payload);
+        ForwardClientBundle(body->payloadBytes);
         return;
     }
 
     std::optional<Core::OwnerId> owner;
     if (body->packetId == PacketId::Z2WPlayerStream)
     {
-        if (const auto playerId = Core::PeekOwnerId<int64_t>(body->payload))
+        if (const auto playerId = Core::PeekOwnerId<int64_t>(body->payloadBytes))
         {
             owner = Core::OwnerId{static_cast<int64_t>(*playerId)};
         }
@@ -175,7 +175,7 @@ void BasicProcessor::OnRecvZoneStream(const Core::OwnerId& /*owner*/, const std:
     {
         LOG.Warning(ELogCategory::Zone, "봉투를 읽을 수 없는 패킷, 버림")
             .KV("PacketId", static_cast<uint16_t>(body->packetId))
-            .KV("PayloadSize", body->payload.size());
+            .KV("PayloadSize", body->payloadBytes.size());
         return;
     }
 
@@ -187,7 +187,7 @@ void BasicProcessor::OnRecvZoneStream(const Core::OwnerId& /*owner*/, const std:
 void BasicProcessor::OnRecvFromClientStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {
     // OnRecvStream 이 앞 8바이트를 이미 확인했다.
-    if (const auto split = Common::SplitClientSession(body.payload))
+    if (const auto split = Common::SplitClientSession(body.payloadBytes))
     {
         HandleFromClient(body.session, body.packetId, static_cast<Core::SessionId>(split->clientSessionId),
                          split->data);
@@ -196,7 +196,7 @@ void BasicProcessor::OnRecvFromClientStream(const Core::OwnerId& /*owner*/, cons
 
 void BasicProcessor::OnFromZoneStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {
-    DispatchFromZone(body.packetId, body.session, body.payload);
+    DispatchFromZone(body.packetId, body.session, body.payloadBytes);
 }
 
 void BasicProcessor::OnZoneLinkClosed(const Core::OwnerId& owner)
@@ -228,7 +228,8 @@ void BasicProcessor::OnGatewayLinkClosed(const Core::OwnerId& owner)
     {
         RecvStreamBody body{};
         body.packetId = PacketId::G2WClientDisconnected;
-        body.payload = Common::PrependClientSession(clientSessionId, Common::ToBytes(Common::G2WClientDisconnected{}));
+        body.payloadBytes =
+            Common::PrependClientSession(clientSessionId, Common::ToBytes(Common::G2WClientDisconnected{}));
 
         Core::PushMsg<Core::EProducerType::Basic>(
             EWorldMsg::FromClientStream, GetProcessorId(), OwnerOf(clientSessionId), std::move(body));
@@ -283,7 +284,7 @@ void BasicProcessor::RemoveZoneLink(const Core::SessionId zoneSessionId)
         const auto playerId = player->GetPlayerId();
         RecvStreamBody body{};
         body.packetId = PacketId::Z2WPlayerStream;
-        body.payload = Common::WrapPlayerStream(
+        body.payloadBytes = Common::WrapPlayerStream(
             playerId.Value(), static_cast<uint64_t>(player->clientSessionId),
             static_cast<uint16_t>(PacketId::Z2WLeaveZoneDone),
             Common::ToBytes(Common::Z2WLeaveZoneDone{.zoneId = player->GetZoneId()}));
@@ -357,11 +358,11 @@ void BasicProcessor::HandleFromZonePlayer(const Core::Session::SPtr& zoneSession
     // C2Z 면 존이 처리하지 못하고 되돌린 요청이다.
     if (Common::DirectionOf(innerPacketId) == Common::EPacketDirection::C2Z)
     {
-        BounceToCurrentZone(context, innerPacketId, packet.innerPayload);
+        BounceToCurrentZone(context, innerPacketId, packet.innerPayloadBytes);
         return;
     }
 
-    _zoneStreamDispatcher.Dispatch(innerPacketId, context, packet.innerPayload);
+    _zoneStreamDispatcher.Dispatch(innerPacketId, context, packet.innerPayloadBytes);
 }
 
 void BasicProcessor::BounceToCurrentZone(const ZoneStreamContext& context, const PacketId innerPacketId,
@@ -549,8 +550,8 @@ void BasicProcessor::HandleForwardToWorld(const Core::Session::SPtr& /*zoneSessi
         return;
     }
 
-    client->gatewaySession->SendPacket(PacketId::W2GRelay, packet.raw);
-    WorldPerf::Instance().AddRelay(1, packet.raw.size());
+    client->gatewaySession->SendPacket(PacketId::W2GRelay, packet.rawBytes);
+    WorldPerf::Instance().AddRelay(1, packet.rawBytes.size());
 }
 
 void BasicProcessor::ForwardClientBundle(const std::span<const byte> payload)
@@ -887,7 +888,7 @@ void BasicProcessor::OnBotLinkOpened(const Core::OwnerId& /*owner*/, const RecvS
 
 void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {
-    const auto result = Common::VisitBotWorldPacket(body.packetId, body.payload, Core::Overloaded{
+    const auto result = Common::VisitBotWorldPacket(body.packetId, body.payloadBytes, Core::Overloaded{
         // 같은 링크 레인에서 이름 뒤에 처리되므로 여기 오면 앞 이름은 다 기억했다. 지금 링크에만 답한다(닫힌 연결의 이름은 버렸다).
         [&](const Common::B2WDevBotRegisterDone& packet)
         {
@@ -901,7 +902,7 @@ void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvS
         {
             if (!body.session || packet.playerName.empty())
             {
-                LOG.Warning(ELogCategory::General, "개발 봇 등록을 읽을 수 없어 버림").KV("PayloadSize", body.payload.size());
+                LOG.Warning(ELogCategory::General, "개발 봇 등록을 읽을 수 없어 버림").KV("PayloadSize", body.payloadBytes.size());
                 return;
             }
             _botRegistry.AddDevBot(body.session->Id(), packet.playerName, packet.token);
@@ -916,7 +917,7 @@ void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvS
     // 등록 끝 알림은 풀지 못하면 조용히 버린다.
     else if (result == Core::EPacketVisit::Malformed && body.packetId == PacketId::B2WDevBotRegister)
     {
-        LOG.Warning(ELogCategory::General, "개발 봇 등록을 읽을 수 없어 버림").KV("PayloadSize", body.payload.size());
+        LOG.Warning(ELogCategory::General, "개발 봇 등록을 읽을 수 없어 버림").KV("PayloadSize", body.payloadBytes.size());
     }
 }
 

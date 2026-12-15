@@ -32,7 +32,7 @@ struct GatewayConfig
     // 0 = 끔
     std::chrono::milliseconds perfInterval{0};
     // perf_ms 가 0 이면 이 값과 상관없이 끈다. 0 이면 [Perf] 줄은 찍되 위치별 할당은 세지 않는다(계수기 비용을 빼고 잴 때).
-    bool countAllocs{true};
+    bool shouldCountAllocs{true};
 };
 
 // 기본값은 위 구조체에만 적는다: 읽는 쪽이 구조체의 현재 값을 fallback 으로 넘긴다.

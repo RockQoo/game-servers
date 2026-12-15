@@ -126,7 +126,7 @@ size_t C2GHandler::CloseLoginTimeouts()
 
     // 닫기는 잠금 밖에서: Close 는 막히지 않지만 잠금을 쥔 채 남의 일을 부르지 않는다.
     const auto now = _clock();
-    std::vector<std::pair<Core::Session::SPtr, std::chrono::milliseconds>> expired;
+    std::vector<std::pair<Core::Session::SPtr, std::chrono::milliseconds>> expiredSessions;
     {
         const std::lock_guard lock(_pendingMutex);
         for (auto it = _pendingLogins.begin(); it != _pendingLogins.end();)
@@ -139,19 +139,19 @@ size_t C2GHandler::CloseLoginTimeouts()
             }
             if (auto session = it->second.session.lock())
             {
-                expired.emplace_back(std::move(session), waited);
+                expiredSessions.emplace_back(std::move(session), waited);
             }
             it = _pendingLogins.erase(it);
         }
         _pendingCount.store(_pendingLogins.size(), std::memory_order_release);
     }
 
-    for (const auto& [session, waited] : expired)
+    for (const auto& [session, waited] : expiredSessions)
     {
         LOG.Warning(ELogCategory::Client, "접속 뒤 첫 패킷이 없어 연결을 끊는다")
             .KV("ClientSessionId", session->Id()).KV("WaitedMs", waited.count())
             .KV("TimeoutMs", _loginTimeout.count()).KV("Remote", session->RemoteAddress());
         session->Close();
     }
-    return expired.size();
+    return expiredSessions.size();
 }

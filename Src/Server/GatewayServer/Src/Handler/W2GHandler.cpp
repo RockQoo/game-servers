@@ -68,29 +68,29 @@ void W2GHandler::HandleToClient(const Core::Session::SPtr& /*worldSession*/,
     }
 
     // 봉투는 서버 사이에서만 쓰므로 클라이언트에는 알맹이만 보낸다.
-    clientSession->SendPacket(packet.envelope.innerPacketId, packet.innerPayload);
-    GatewayPerf::Instance().AddRelay(packet.innerPayload.size());
+    clientSession->SendPacket(packet.envelope.innerPacketId, packet.innerPayloadBytes);
+    GatewayPerf::Instance().AddRelay(packet.innerPayloadBytes.size());
     GatewayPerf::Instance().AddWorldFrame();
 }
 
 void W2GHandler::HandleClientBundle(const Core::Session::SPtr& /*worldSession*/, const Common::W2GClientBundle& packet)
 {
     GatewayPerf::Instance().AddWorldFrame();
-    const bool wellFormed = Common::ForEachClientBundleRecord(
-        packet.payload, [this](const Common::ClientBundleRecord& record)
+    const bool isWellFormed = Common::ForEachClientBundleRecord(
+        packet.payloadBytes, [this](const Common::ClientBundleRecord& record)
     {
         const auto clientSession = _sessionManager.Find(record.clientSessionId);
         if (!clientSession)
         {
             return;
         }
-        clientSession->SendPacket(record.innerPacketId, record.innerPayload);
-        GatewayPerf::Instance().AddRelay(record.innerPayload.size());
+        clientSession->SendPacket(record.innerPacketId, record.innerPayloadBytes);
+        GatewayPerf::Instance().AddRelay(record.innerPayloadBytes.size());
     });
-    if (!wellFormed)
+    if (!isWellFormed)
     {
         // World·존은 믿는 상대라 깨진 묶음은 버그다. 앞 기록은 이미 보냈다.
-        LOG.Error(ELogCategory::World, "클라이언트행 묶음 형식이 틀림, 뒤를 버림").KV("PayloadSize", packet.payload.size());
+        LOG.Error(ELogCategory::World, "클라이언트행 묶음 형식이 틀림, 뒤를 버림").KV("PayloadSize", packet.payloadBytes.size());
     }
 }
 

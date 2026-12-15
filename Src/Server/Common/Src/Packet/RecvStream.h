@@ -14,19 +14,19 @@ namespace Common
     {
         Core::Session::SPtr session;
         PacketId packetId{};
-        std::vector<byte> payload;
+        std::vector<byte> payloadBytes;
     };
 
     // 바이트 복사 말고는 하지 않는다: 이 소켓의 수신이 그 I/O 스레드로 직렬화되므로 여기서 들여다보면 그만큼 수신이 밀린다.
-    // payload 는 핸들러가 끝나면 재사용되는 버퍼라 복사해서 넘긴다.
+    // payloadBytes 는 핸들러가 끝나면 재사용되는 버퍼라 복사해서 넘긴다.
     template <Core::EProducerType kLane, typename TMsgId>
     void PushRecvStream(const TMsgId msgType, const Core::ProcessorId target, const Core::OwnerId owner,
                         const Core::Session::SPtr& session, const Core::PacketHeader& header,
-                        const std::span<const byte> payload)
+                        const std::span<const byte> payloadBytes)
     {
         Core::PushMsg<kLane>(msgType, target, owner,
                              RecvStreamBody{session, static_cast<PacketId>(header.id),
-                                            std::vector<byte>(payload.begin(), payload.end())});
+                                            std::vector<byte>(payloadBytes.begin(), payloadBytes.end())});
     }
 }
 
