@@ -1,0 +1,17 @@
+{
+  "csharp": {
+    "targets": [
+      "Src/Client/GameClient.csproj",
+      "Tools/StressBot/StressBot.csproj",
+      "Tools/ClientTests/ClientTests.csproj",
+      "Tools/CodeGen/CodeGen.csproj"
+    ],
+    "configuration": "Debug",
+    "formatCheck": true
+  },
+  "cpp": {
+    "vcxproj": ["Src/Server/**/*.vcxproj"],
+    "configuration": "Release",
+    "platform": "x64"
+  }
+}
