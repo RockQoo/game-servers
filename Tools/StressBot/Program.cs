@@ -21,6 +21,10 @@ using StressBot;
 // --duration 은 준비(전원 입장 + gather 원 도착·handoff 첫 목표 도착·wander --home-zone 그 존 입장, login 은 계정 만들기) 뒤 --warmup 초(기본 0) 다음의
 // 측정 시간이고, 지연 표본은 measure-start ~ measure-end 안에서만 센다. 시각은 서버 로그와 같은 형식이라 perf.ps1 이 [Perf] 줄을 같은 구간으로 자른다.
 // --prepare-timeout(60)초 넘으면 측정 없이 실패.
+// 준비(전원 입장) 확인 주기, STALL 줄에 적는 봇 번호 수
+const Int32 ReadyPollMs = 100;
+const Int32 StallExamples = 5;
+
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 Options options;
 try
@@ -183,7 +187,7 @@ static async Task<bool> MeasureLoop(List<Bot> bots, Options options, Cancellatio
                 return false;
             }
 
-            await Task.Delay(TimeSpan.FromMilliseconds(100), stopActing.Token).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromMilliseconds(ReadyPollMs), stopActing.Token).ConfigureAwait(false);
         }
 
         Console.WriteLine(
@@ -220,13 +224,14 @@ static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, C
                 "handoff" => $" handoffMs {Stats.HandoffLatency.Take()}",
                 _ => "",
             } + $" moveAckMs {Stats.MoveAckLatency.Take()}";
-            Console.WriteLine($"[stress] {clock.Elapsed.TotalSeconds,4:F0}s {Line(bots, options)} " +
-                              $"pickupMs={avgMs:F1}/{maxMs:F0}(n={count}){measured}");
+            Console.WriteLine(
+                $"[stress] {clock.Elapsed.TotalSeconds,Stats.SecondsColumnWidth:F0}s {Line(bots, options)} " +
+                $"pickupMs={avgMs:F1}/{maxMs:F0}(n={count}){measured}");
             if (stalledBots.Count > 0)
             {
                 Console.WriteLine($"[stress] STALL 봇 {stalledBots.Count}개가 {options.StallSeconds}초 넘게 이동 확인을 못 받았다 " +
                                   $"(최대 {stalledBots.Max(bot => bot.SilentSeconds):F1}초, 예: " +
-                                  $"#{string.Join(",#", stalledBots.Take(5).Select(bot => bot.Index))})");
+                                  $"#{string.Join(",#", stalledBots.Take(StallExamples).Select(bot => bot.Index))})");
             }
         }
     }

@@ -21,6 +21,14 @@ public static partial class Emitter
 {
     public const string NewLine = "\r\n";
 
+    // 출력 코드의 들여쓰기 깊이(한 깊이 = 공백 SpacesPerIndent 칸). 1·2 는 허용 숫자라 숫자 그대로 쓴다.
+    private const Int32 Indent3 = 3;
+    private const Int32 Indent4 = 4;
+    private const Int32 SpacesPerIndent = 4;
+
+    // const 리터럴 "0x..." 를 읽는 진법
+    private const Int32 HexBase = 16;
+
     private static string Header(SchemaFile file) =>
         $"// 자동 생성 — 고치지 말 것, 원본: {file.RelPath}" + NewLine +
         "// 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen)." + NewLine;
@@ -113,7 +121,7 @@ public static partial class Emitter
                     w.Line(2, $"case {def.Name}::{value.Name}:");
                 }
 
-                w.Line(3, "return true;");
+                w.Line(Indent3, "return true;");
                 w.Line(2, "}");
                 w.Line(2, "return false;");
                 w.Line(1, "}");
@@ -431,7 +439,7 @@ public static partial class Emitter
         }
 
         var isHex = literal.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
-        var value = isHex ? Convert.ToInt64(literal[2..], 16) : Int64.Parse(literal, CultureInfo.InvariantCulture);
+        var value = isHex ? Convert.ToInt64(literal[2..], HexBase) : Int64.Parse(literal, CultureInfo.InvariantCulture);
         return IntLiteral(value, isHex, isHex ? literal.Length - 2 : 0, type, isCpp);
     }
 
@@ -452,7 +460,7 @@ public static partial class Emitter
 
         public void Line(string text = "") => _text.Append(text).Append(NewLine);
 
-        public void Line(Int32 indent, string text) => Line(new string(' ', indent * 4) + text);
+        public void Line(Int32 indent, string text) => Line(new string(' ', indent * SpacesPerIndent) + text);
 
         public override string ToString() => _text.ToString();
     }

@@ -74,6 +74,9 @@ public static class Stats
 
     // 서버 로그와 같은 형식(로컬 시각)이어야 Scripts/perf.ps1 이 서버 [Perf] 줄을 측정 구간으로 자른다.
     public const string TimeFormat = "yyyy-MM-dd HH:mm:ss.fff";
+    // 집계 줄 맨 앞 경과 초의 칸 너비
+    public const Int32 SecondsColumnWidth = 4;
+    private const double UsPerMs = 1000.0;
     // Stopwatch 틱
     private static Int64 s_measureStartedAt;
     private static Int64 s_measureEndedAt;
@@ -167,7 +170,7 @@ public static class Stats
         var total = Interlocked.Exchange(ref s_pickupLatencyTotalUs, 0);
         var count = Interlocked.Exchange(ref s_pickupLatencyCount, 0);
         var max = Interlocked.Exchange(ref s_pickupLatencyMaxUs, 0);
-        return (count > 0 ? total / 1000.0 / count : 0, max / 1000.0, count);
+        return (count > 0 ? total / UsPerMs / count : 0, max / UsPerMs, count);
     }
 
     public static void Count<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, Int64> map, TKey key)

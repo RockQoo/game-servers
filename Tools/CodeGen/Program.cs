@@ -356,14 +356,15 @@ static List<string> SelfTestCase(string root, List<string> files, IReadOnlyDicti
 
     foreach (var check in outputChecks)
     {
-        var match = System.Text.RegularExpressions.Regex.Match(check, @"^(\S+) (contains|not-contains) (.+)$");
+        var match = System.Text.RegularExpressions.Regex.Match(check,
+            @"^(?<path>\S+) (?<mode>contains|not-contains) (?<text>.+)$");
         if (!match.Success)
         {
             problems.Add($"expect-output 형식이 틀렸다: '{check}'");
             continue;
         }
 
-        var (path, mode, text) = (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value);
+        var (path, mode, text) = (match.Groups["path"].Value, match.Groups["mode"].Value, match.Groups["text"].Value);
         if (!outputs.TryGetValue(path, out var content))
         {
             problems.Add($"출력 {path} 이 없다(만든 것: {string.Join(", ", outputs.Keys)})");

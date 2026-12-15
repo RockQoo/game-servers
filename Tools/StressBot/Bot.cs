@@ -13,6 +13,23 @@ public sealed class Bot(Int32 index, string name, Options options)
     private const float LootDetourRange = 25f;
     private const float MonsterChaseRange = 30f;
     private const float ReflectNear = 10f;
+    public const Int32 ConnectTimeoutSeconds = 10;
+    private const Int32 RandomSeedPrime = 7919;
+    // wander 첫 채팅은 0 ~ 이 초 안, 그다음은 ChatIntervalMinSeconds + 0 ~ ChatIntervalJitterSeconds 초마다
+    private const Int32 FirstChatWindowSeconds = 30;
+    private const Int32 ChatIntervalMinSeconds = 20;
+    private const Int32 ChatIntervalJitterSeconds = 20;
+    private const float WorldEdgeInset = 0.01f;
+    // handoff 세로 자리: 경계 가운데에서 봇마다 (번호 x Step) % Count - Half (-40 ~ +40)
+    private const Int32 HandoffSpreadStep = 37;
+    private const Int32 HandoffSpreadCount = 81;
+    private const Int32 HandoffSpreadHalf = 40;
+    private const float LootStopDistance = 0.5f;
+    private const Int32 WanderZoneMargin = 5;
+    private const Int32 MsPerSecond = 1000;
+    // 줍기를 보낸 적 없는 룻의 보낸 시각(다시 보내기 간격 검사를 바로 통과)
+    private const Int32 PickupNeverSentAt = -10;
+    private const double PickupResendSeconds = 0.5;
     /// <summary>쫓지도 때리지도 않는다(ai = dummy). 전제: Program 이 봇을 띄우기 전에 채운다.</summary>
     public static IReadOnlySet<Int32> IgnoredMonsterTemplates { get; set; } = new HashSet<Int32>();
 
@@ -33,7 +50,7 @@ public sealed class Bot(Int32 index, string name, Options options)
     // 결과가 이만큼 없으면 잃은 줍기로 버린다(안 버리면 뒤 짝이 계속 밀린다)
     private const double PickupLostSeconds = 5.0;
 
-    private readonly Random _random = new(index * 7919 + Environment.TickCount);
+    private readonly Random _random = new(index * RandomSeedPrime + Environment.TickCount);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Dictionary<Int64, Unit> _units = [];
     // 다시 보내기 간격용
@@ -110,7 +127,7 @@ public sealed class Bot(Int32 index, string name, Options options)
         _link = new GameLink();
         var colon = options.Server.LastIndexOf(':');
         var error = await _link.ConnectAsync(options.Server[..colon], Int32.Parse(options.Server[(colon + 1)..]),
-            TimeSpan.FromSeconds(10));
+            TimeSpan.FromSeconds(ConnectTimeoutSeconds));
         if (error is not null)
         {
             Stats.Count(Stats.CloseReasons, "connect: " + error);
@@ -119,7 +136,8 @@ public sealed class Bot(Int32 index, string name, Options options)
 
         Interlocked.Increment(ref Stats.Connected);
         Send(PacketId.C2WLogin, Packets.Login(name, options.Password, _wanted.Id));
-        _nextChatAt = Now + _random.NextDouble() * (options.Mode == "gather" ? GatherChatSeconds : 30);
+        _nextChatAt = Now + _random.NextDouble()
+            * (options.Mode == "gather" ? GatherChatSeconds : FirstChatWindowSeconds);
         _ping = options.IsPingEnabled ? new PingTimer(Now) : null;
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(TickSeconds));
@@ -632,8 +650,8 @@ public sealed class Bot(Int32 index, string name, Options options)
         var (goalX, goalY, stopAt) = ChooseGoal();
         if (Chase.Step(_x, _y, goalX, goalY, stopAt, _class.MoveSpeed * (float)TickSeconds) is { } next)
         {
-            _x = Math.Clamp(next.X, 0.01f, ZoneLayout.WorldMaxX - 0.01f);
-            _y = Math.Clamp(next.Y, 0.01f, ZoneLayout.WorldMaxY - 0.01f);
+            _x = Math.Clamp(next.X, WorldEdgeInset, ZoneLayout.WorldMaxX - WorldEdgeInset);
+            _y = Math.Clamp(next.Y, WorldEdgeInset, ZoneLayout.WorldMaxY - WorldEdgeInset);
             Send(PacketId.C2ZMove, Packets.Move(_x, _y));
             TrackMove();
             Interlocked.Increment(ref Stats.MovesSent);
@@ -660,7 +678,7 @@ public sealed class Bot(Int32 index, string name, Options options)
 
         if (options.IsChatEnabled && now >= _nextChatAt)
         {
-            _nextChatAt = now + 20 + _random.NextDouble() * 20;
+            _nextChatAt = now + ChatIntervalMinSeconds + _random.NextDouble() * ChatIntervalJitterSeconds;
             Send(PacketId.C2ZChat, Packets.Chat($"{name} 부하 테스트 중"));
             Interlocked.Increment(ref Stats.Chats);
         }
@@ -682,8 +700,8 @@ public sealed class Bot(Int32 index, string name, Options options)
             return false;
         }
 
-        _x = Math.Clamp(next.X, 0.01f, ZoneLayout.WorldMaxX - 0.01f);
-        _y = Math.Clamp(next.Y, 0.01f, ZoneLayout.WorldMaxY - 0.01f);
+        _x = Math.Clamp(next.X, WorldEdgeInset, ZoneLayout.WorldMaxX - WorldEdgeInset);
+        _y = Math.Clamp(next.Y, WorldEdgeInset, ZoneLayout.WorldMaxY - WorldEdgeInset);
         SendMove(now);
         return true;
     }
@@ -752,7 +770,7 @@ public sealed class Bot(Int32 index, string name, Options options)
         var (_, _, boundaryX, centerY) = HandoffBoundary();
         var isEastSide = (Int64)(RunClock.Elapsed.TotalSeconds / options.HandoffEvery) % 2 == 1;
         var goalX = boundaryX + (isEastSide ? HandoffMargin : -HandoffMargin);
-        var goalY = centerY + ((index * 37) % 81) - 40;
+        var goalY = centerY + ((index * HandoffSpreadStep) % HandoffSpreadCount) - HandoffSpreadHalf;
         var before = ZoneLayout.ZoneIdOf(_x, _y);
         if (!WalkToward(goalX, goalY, now))
         {
@@ -795,7 +813,7 @@ public sealed class Bot(Int32 index, string name, Options options)
 
         if (Nearest(UnitKind.Loot, LootDetourRange) is { } loot)
         {
-            return (loot.X, loot.Y, 0.5f);
+            return (loot.X, loot.Y, LootStopDistance);
         }
 
         if (Nearest(UnitKind.Monster, MonsterChaseRange) is { } monster)
@@ -825,8 +843,10 @@ public sealed class Bot(Int32 index, string name, Options options)
         {
             var zone = options.HomeZone != 0 ? options.HomeZone : ZoneLayout.IsValid(_zoneId) ? _zoneId
                 : ZoneLayout.ZoneIdOf(_x, _y);
-            _targetX = ZoneLayout.MinXOf(zone) + 5 + (float)(_random.NextDouble() * (ZoneLayout.ZoneSize - 10));
-            _targetY = ZoneLayout.MinYOf(zone) + 5 + (float)(_random.NextDouble() * (ZoneLayout.ZoneSize - 10));
+            _targetX = ZoneLayout.MinXOf(zone) + WanderZoneMargin
+                + (float)(_random.NextDouble() * (ZoneLayout.ZoneSize - 2 * WanderZoneMargin));
+            _targetY = ZoneLayout.MinYOf(zone) + WanderZoneMargin
+                + (float)(_random.NextDouble() * (ZoneLayout.ZoneSize - 2 * WanderZoneMargin));
         }
     }
 
@@ -941,7 +961,7 @@ public sealed class Bot(Int32 index, string name, Options options)
         if (_warnings.OnResult(attacker, skill, target, Now) is { } lead)
         {
             Interlocked.Increment(ref Stats.WarnedAttacks);
-            Interlocked.Add(ref Stats.LeadSumMs, (Int64)(lead * 1000));
+            Interlocked.Add(ref Stats.LeadSumMs, (Int64)(lead * MsPerSecond));
         }
     }
 
@@ -957,7 +977,8 @@ public sealed class Bot(Int32 index, string name, Options options)
 
             var dx = unit.X - _x;
             var dy = unit.Y - _y;
-            if ((dx * dx) + (dy * dy) > reach * reach || now - _pickupSentTimes.GetValueOrDefault(unitId, -10) < 0.5)
+            if ((dx * dx) + (dy * dy) > reach * reach
+                || now - _pickupSentTimes.GetValueOrDefault(unitId, PickupNeverSentAt) < PickupResendSeconds)
             {
                 continue;
             }

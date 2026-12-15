@@ -10,10 +10,14 @@ namespace StressBot
         Int32 IdleBots, bool IsPingEnabled, string Mode, (float X, float Y) GatherAt, double HandoffEvery,
         Int32 LoginConcurrency, double WarmupSeconds, double PrepareTimeoutSeconds, UInt32 HomeZone)
     {
+        // "--" 와 "=" 글자 수(--key=값 에서 값 앞까지 = key 길이 + 이것)
+        private const Int32 FlagSyntaxChars = 3;
+
         public static Options Parse(string[] args)
         {
             string Value(string key, string fallback) =>
-                args.FirstOrDefault(a => a.StartsWith($"--{key}=", StringComparison.Ordinal))?[(key.Length + 3)..]
+                args.FirstOrDefault(a => a.StartsWith($"--{key}=", StringComparison.Ordinal))
+                    ?[(key.Length + FlagSyntaxChars)..]
                     ?? fallback;
 
             // Parse 의 FormatException·OverflowException 은 ArgumentException 이 아니라 Program.cs 의 인자 오류 catch 를 지나친다.

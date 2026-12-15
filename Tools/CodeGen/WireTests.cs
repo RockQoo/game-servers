@@ -12,6 +12,18 @@ public static class WireTests
 {
     private sealed record Sample(string Cpp, string Cs, Byte[] Bytes);
 
+    // 샘플 값 만들기(번호 n 에서 결정적으로). 바꾸면 생성 테스트의 기대 바이트가 바뀐다.
+    private const Int32 ByteRange = Byte.MaxValue + 1;
+    private const float FloatFractionStep = 0.25f;
+    private const Int32 FloatFractionSteps = 4;
+    private const UInt64 UInt64SampleStep = 10_000_000_019UL;
+    private const Int32 OneByteSampleRange = 100;
+    private const Int64 TwoByteSampleStep = 257L;
+    private const Int32 TwoByteSampleRange = 30_000;
+    private const Int64 FourByteSampleStep = 100_003L;
+    private const Int64 EightByteSampleStep = 1_000_000_007L;
+    private const Int32 EightByteSampleScale = 1000;
+
     private sealed class Counter
     {
         private Int32 _n;
@@ -142,7 +154,7 @@ public static class WireTests
             case BytesWire:
                 {
                     var n = counter.Next();
-                    Byte[] data = [(Byte)(n % 256), (Byte)((n + 1) % 256), (Byte)((n + 2) % 256)];
+                    Byte[] data = [(Byte)(n % ByteRange), (Byte)((n + 1) % ByteRange), (Byte)((n + 2) % ByteRange)];
                     return new Sample($"{{{string.Join(", ", data.Select(b => $"std::byte{{0x{b:X2}}}"))}}}",
                         $"new byte[] {{ " +
                         $"{string.Join(", ", data.Select(b => b.ToString(CultureInfo.InvariantCulture)))} }}",
@@ -175,28 +187,29 @@ public static class WireTests
                 return new Sample("true", "true", [1]);
             case "float":
                 {
-                    var value = (isNegative ? -1f : 1f) * (n + (0.25f * (n % 4)));
+                    var value = (isNegative ? -1f : 1f) * (n + (FloatFractionStep * (n % FloatFractionSteps)));
                     var text = value.ToString("R", CultureInfo.InvariantCulture);
                     if (!text.Contains('.') && !text.Contains('E'))
                     {
                         text += ".0";
                     }
 
-                    return new Sample(text + "f", text + "f", Le(BitConverter.SingleToInt32Bits(value), 4));
+                    return new Sample(text + "f", text + "f",
+                        Le(BitConverter.SingleToInt32Bits(value), sizeof(Single)));
                 }
             case "uint64":
                 {
-                    var value = ((UInt64)n * 10_000_000_019UL) + 1;
+                    var value = ((UInt64)n * UInt64SampleStep) + 1;
                     return new Sample($"{value}ULL", $"{value}UL", BitConverter.GetBytes(value));
                 }
         }
 
         var magnitude = p.Size switch
         {
-            1 => (n % 100) + 1,
-            2 => ((n * 257L) % 30_000) + 1,
-            4 => (n * 100_003L) + 1,
-            _ => (n * 1_000_000_007L * 1000) + 1,
+            1 => (n % OneByteSampleRange) + 1,
+            2 => ((n * TwoByteSampleStep) % TwoByteSampleRange) + 1,
+            sizeof(Int32) => (n * FourByteSampleStep) + 1,
+            _ => (n * EightByteSampleStep * EightByteSampleScale) + 1,
         };
         var number = isNegative ? -magnitude : magnitude;
         var digits = number.ToString(CultureInfo.InvariantCulture);
@@ -218,7 +231,7 @@ public static class WireTests
         var bytes = new Byte[size];
         for (var i = 0; i < size; i++)
         {
-            bytes[i] = (Byte)((UInt64)value >> (i * 8));
+            bytes[i] = (Byte)((UInt64)value >> (i * PrimWire.BitsPerByte));
         }
 
         return bytes;

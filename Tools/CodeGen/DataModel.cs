@@ -89,6 +89,8 @@ public sealed class DataModel
     private static readonly Regex s_typeName = new(@"^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$");
     private static readonly Regex s_csTypeName = new(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$");
     private static readonly string[] s_knownHooks = ["onLoaded", "postLoad"];
+    // 목록 열 타입 "list<항목 타입>" 의 앞부분
+    private const string ListPrefix = "list<";
 
     public static string Camel(string name)
     {
@@ -460,11 +462,11 @@ public sealed class DataModel
 
         void ResolveType(ColumnInfo info, string typeText, string where, string label, bool isListAllowed)
         {
-            if (isListAllowed && typeText.StartsWith("list<", StringComparison.Ordinal) && typeText.EndsWith('>'))
+            if (isListAllowed && typeText.StartsWith(ListPrefix, StringComparison.Ordinal) && typeText.EndsWith('>'))
             {
                 info.Kind = ColumnKind.List;
                 var item = new ColumnInfo(info.Def) { IsInCpp = info.IsInCpp, IsInCs = info.IsInCs };
-                ResolveType(item, typeText[5..^1], where, label, isListAllowed: false);
+                ResolveType(item, typeText[ListPrefix.Length..^1], where, label, isListAllowed: false);
                 if (item.Kind is not (ColumnKind.Int or ColumnKind.Id))
                 {
                     fail(where, $"{label}: list 항목은 정수 또는 id 다({typeText})");
@@ -737,7 +739,7 @@ public sealed class DataModel
                 return;
             }
 
-            var mineType = col.Item is null ? col.Def.TypeText : col.Def.TypeText[5..^1];
+            var mineType = col.Item is null ? col.Def.TypeText : col.Def.TypeText[ListPrefix.Length..^1];
             if (mineType != target.Key.Def.TypeText)
             {
                 fail(col.Def.Where,

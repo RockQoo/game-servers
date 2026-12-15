@@ -7,6 +7,9 @@ namespace CodeGen;
 /// </summary>
 public static partial class Validator
 {
+    // const 리터럴 "0x..." 를 읽는 진법
+    private const Int32 HexBase = 16;
+
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*$")]
     private static partial Regex Identifier();
 
@@ -355,7 +358,7 @@ public static partial class Validator
             if (def.Literal is { } literal && def.Type.IsInteger)
             {
                 var value = literal.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-                    ? Convert.ToInt64(literal[2..], 16)
+                    ? Convert.ToInt64(literal[2..], HexBase)
                     : Int64.Parse(literal, System.Globalization.CultureInfo.InvariantCulture);
                 if (value < def.Type.Min || value > def.Type.Max)
                 {

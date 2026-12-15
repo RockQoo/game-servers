@@ -8,26 +8,29 @@ public sealed record PrimWire(string Name, string Cpp, string Cs, Int32 Size, st
     bool IsFloat,
     bool IsBool) : WireTypeBase
 {
+    public const Int32 BitsPerByte = 8;
+
     public bool IsInteger => !IsFloat && !IsBool;
 
-    public Int64 Min => IsInteger ? (IsSigned ? -(1L << (Size * 8 - 1)) : 0) : 0;
+    public Int64 Min => IsInteger ? (IsSigned ? -(1L << (Size * BitsPerByte - 1)) : 0) : 0;
 
     // uint64 의 위쪽 반은 long 으로 못 담는다. 기본값·샘플 범위 검사에만 쓰고 그 값까지 갈 일이 없다.
     public Int64 Max =>
-        IsInteger ? (Size == 8 ? Int64.MaxValue : IsSigned ? (1L << (Size * 8 - 1)) - 1 : (1L << (Size * 8)) - 1) : 0;
+        IsInteger ? (Size == sizeof(Int64) ? Int64.MaxValue
+            : IsSigned ? (1L << (Size * BitsPerByte - 1)) - 1 : (1L << (Size * BitsPerByte)) - 1) : 0;
 
     public static readonly IReadOnlyDictionary<string, PrimWire> AllPrims = new Dictionary<string, PrimWire>
     {
-        ["int8"] = new("int8", "int8_t", "sbyte", 1, "SByte", true, false, false),
-        ["uint8"] = new("uint8", "uint8_t", "byte", 1, "Byte", false, false, false),
-        ["int16"] = new("int16", "int16_t", "short", 2, "Int16", true, false, false),
-        ["uint16"] = new("uint16", "uint16_t", "ushort", 2, "UInt16", false, false, false),
-        ["int32"] = new("int32", "int32_t", "int", 4, "Int32", true, false, false),
-        ["uint32"] = new("uint32", "uint32_t", "uint", 4, "UInt32", false, false, false),
-        ["int64"] = new("int64", "int64_t", "long", 8, "Int64", true, false, false),
-        ["uint64"] = new("uint64", "uint64_t", "ulong", 8, "UInt64", false, false, false),
-        ["float"] = new("float", "float", "float", 4, "Single", true, true, false),
-        ["bool"] = new("bool", "bool", "bool", 1, "Bool", false, false, true),
+        ["int8"] = new("int8", "int8_t", "sbyte", sizeof(SByte), "SByte", true, false, false),
+        ["uint8"] = new("uint8", "uint8_t", "byte", sizeof(Byte), "Byte", false, false, false),
+        ["int16"] = new("int16", "int16_t", "short", sizeof(Int16), "Int16", true, false, false),
+        ["uint16"] = new("uint16", "uint16_t", "ushort", sizeof(UInt16), "UInt16", false, false, false),
+        ["int32"] = new("int32", "int32_t", "int", sizeof(Int32), "Int32", true, false, false),
+        ["uint32"] = new("uint32", "uint32_t", "uint", sizeof(UInt32), "UInt32", false, false, false),
+        ["int64"] = new("int64", "int64_t", "long", sizeof(Int64), "Int64", true, false, false),
+        ["uint64"] = new("uint64", "uint64_t", "ulong", sizeof(UInt64), "UInt64", false, false, false),
+        ["float"] = new("float", "float", "float", sizeof(Single), "Single", true, true, false),
+        ["bool"] = new("bool", "bool", "bool", sizeof(Boolean), "Bool", false, false, true),
     };
 }
 
@@ -78,6 +81,9 @@ public sealed class WireModel
 
     /// <summary>limit.yml 상수. 그 밖의 패킷의 예산이다.</summary>
     public const string FrameLimitName = "MaxFrameBodyBytes";
+
+    // 목록 필드 타입 "list<항목 타입>" 의 앞부분
+    private const string ListPrefix = "list<";
 
     /// <summary>
     /// 위 상수가 읽은 yml 에 없을 때 쓰는 값(검사기 시험 사례처럼 limit.yml 없이 yml 하나만 돌릴 때). 실제 생성은 limit.yml 값을 쓴다.
@@ -511,9 +517,9 @@ public sealed class WireModel
         HashSet<string> seenNames,
         Failer fail, bool isTopLevel)
     {
-        if (text.StartsWith("list<", StringComparison.Ordinal) && text.EndsWith('>'))
+        if (text.StartsWith(ListPrefix, StringComparison.Ordinal) && text.EndsWith('>'))
         {
-            var inner = text[5..^1];
+            var inner = text[ListPrefix.Length..^1];
             if (!isTopLevel)
             {
                 fail(where, $"{owner.Name}: 목록의 목록({text})은 쓰지 않는다");

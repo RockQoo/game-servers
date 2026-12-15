@@ -339,7 +339,7 @@ public static partial class Emitter
         w.Line(2, "{");
         foreach (var field in info.Fields)
         {
-            CsWrite(w, 3, field.Type, field.CsName);
+            CsWrite(w, Indent3, field.Type, field.CsName);
         }
 
         w.Line(2, "}");
@@ -353,19 +353,19 @@ public static partial class Emitter
             locals.Add(local);
             if (field.Type is ListWire list)
             {
-                w.Line(3, $"var {local} = new {CsArrayNew(list.Element)}[reader.ReadCount()];");
-                w.Line(3, $"for (var i = 0; i < {local}.Length; i++)");
-                w.Line(3, "{");
-                w.Line(4, $"{local}[i] = {CsRead(list.Element)};");
-                w.Line(3, "}");
+                w.Line(Indent3, $"var {local} = new {CsArrayNew(list.Element)}[reader.ReadCount()];");
+                w.Line(Indent3, $"for (var i = 0; i < {local}.Length; i++)");
+                w.Line(Indent3, "{");
+                w.Line(Indent4, $"{local}[i] = {CsRead(list.Element)};");
+                w.Line(Indent3, "}");
             }
             else
             {
-                w.Line(3, $"var {local} = {CsRead(field.Type)};");
+                w.Line(Indent3, $"var {local} = {CsRead(field.Type)};");
             }
         }
 
-        w.Line(3, $"return new({string.Join(", ", locals)});");
+        w.Line(Indent3, $"return new({string.Join(", ", locals)});");
         w.Line(2, "}");
         w.Line();
         w.Line(2, $"public byte[] ToBytes() => {CsContainer}.ToBytes(this);");

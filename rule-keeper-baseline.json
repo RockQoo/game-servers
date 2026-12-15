@@ -6344,20 +6344,6 @@
       "count": 1
     },
     {
-      "fingerprint": "293d8a06bd9dae604a5f92ce42fac97e",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "ResolveType(item, typeText[5..^1], where, label, isListAllowed: false);",
-      "count": 1
-    },
-    {
-      "fingerprint": "9e197d347471f194453bf6327d602ce1",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "var mineType = col.Item is null ? col.Def.TypeText : col.Def.TypeText[5..^1];",
-      "count": 1
-    },
-    {
       "fingerprint": "039f334591d76fc728310ea5f31c3c8d",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/DataModel.cs",
@@ -6421,27 +6407,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2409cfa896f4e32d6d8dee3385c0b92b",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "public void Line(Int32 indent, string text) => Line(new string(' ', indent * 4) + text);",
-      "count": 1
-    },
-    {
-      "fingerprint": "2ab586e376f49bcc45b1a70d45903717",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "var value = isHex ? Convert.ToInt64(literal[2..], 16) : Int64.Parse(literal, CultureInfo.InvariantCulture);",
-      "count": 1
-    },
-    {
-      "fingerprint": "94ac8e63b6ad7b7d2d60d3b21bded38f",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "w.Line(3, \"return true;\");",
-      "count": 1
-    },
-    {
       "fingerprint": "73d61aff8c5262066877526ec4a0d047",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/Emitter.cs",
@@ -6475,272 +6440,6 @@
       "path": "Tools/CodeGen/Emitter.cs",
       "text": "public static partial class Emitter",
       "count": 1
-    },
-    {
-      "fingerprint": "017717badef536f33be04c3542355f96",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3,",
-      "count": 8
-    },
-    {
-      "fingerprint": "030f86fcbe8ba51023514c81dbd2c430",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "public void Line(Int32 indent, string text) => Line(new string(' ', indent * 4) + text);",
-      "count": 1
-    },
-    {
-      "fingerprint": "11a16bdf8d21fbf8a07b127eb8f68023",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"if (!result._byKey.TryAdd((uint)row.{key.CsField}, row))\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "1679a7e406d0672e0f6c47534a2db8e4",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"foreach (var item in row.{col.CsField})\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "1ba2bdcff322ea24f0ec5e0722de3e9b",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"var item = ({itemType})value;\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "275407e3c1c59ef206b683ad43926121",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(4, message.Replace(\"{{0}}\", \"{\" + CsFormatValue(col, value) + \"}\"));",
-      "count": 1
-    },
-    {
-      "fingerprint": "347d39fa23882decf5cefe76d97c7419",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"if (std::ranges::contains(items, item))\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "43ecc5be5ad93bd64d80d7cd011b351a",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(4, $\"{CsValue(table, cols[i])}{(i + 1 < cols.Count ? \",\" : \");\")}\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "4796cb70988fb50bfa4cf60d27e448cf",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(4, \"{\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "48639d7f2128970b031451c6c62e2360",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "51a9405a0e1cb11d45859edce71c4c9d",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"return static_cast<{type}>(value);\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "63e4768c3271b8438617abc2c6cc9555",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"result._lines.Add(line.Line);\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "64142e390ad5ba6d14aaafed131411d7",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"static_assert(sizeof(TRow) == 0, \\\"GameData 에 없는 표다(Shared/Schema/game-data.yml 에 표를 더한다)\\\");\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "65cf16edcfb94e1869822c67df1d7990",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"? ({type})value\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "6ba7afa6277627a90bdcf2ebc912f7f1",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, message.Replace(\"{0}\", CppFormatValue(col, value)));",
-      "count": 1
-    },
-    {
-      "fingerprint": "8bbdf1a35a67098d099ae696d7764b91",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \": throw new InvalidOperationException($\\\"GameData 에 없는 표다: {typeof(TRow).Name}\\\");\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "8c7c626aa29dd560fe1559b4ce20f261",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"items.Add(item);\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "8f462b2b3244ee6c853a30b9105d0fbf",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(4, $\"throw new InvalidDataException($\\\"{{line.Where({CsString(key.Name)})}} {dup}\\\");\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "8f55b95243a1fafde7831ea76dbd39e8",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"const {itemType} item{{static_cast<{item.Prim!.Cpp}>(value)}};\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "8fe26a3b7f5c427017f2b67526f5a112",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, body);",
-      "count": 1
-    },
-    {
-      "fingerprint": "9461bbfdedd8f0422d3990509c97940e",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"var row = {table.Camel}Rows[index];\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "9aed4658751563a90dd78fe5a1744972",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(4, $\"Fail(std::format(\\\"{{}} {Fmt(col.Label)} {{}} 가 두 번 있다\\\", line.Where({column}), value));\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "9b8a055c98c47ed627443bd30fc7e6a6",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"if ({CppMember(target)}.FindRow(item) == nullptr)\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "9be094eba8b007b0351f1d17792f342d",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"if ({string.Join(\" && \", conditions)})\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "ab16465655f2c5111334b1d15be5d821",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"const std::string_view text(part.begin(), part.end());\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "aed543c9d51b4b3d00bf21843b4c1167",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"items.push_back(item);\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "b5648b140c97f2d7d32fde1e36934bd7",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"? (IReadOnlyDictionary<uint, TRow>)table\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "c4a607b8ab7ada09ff4a2f0bc8086283",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(4, \"}\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "c52c8b4174f76c2c1934e5d3c7742e21",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(4,",
-      "count": 4
-    },
-    {
-      "fingerprint": "c64dc90598ec7093458205ba00ff6681",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, $\"var row = new {row}(\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "cfe43c6be697dde814ca05636ce19e66",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"}\");",
-      "count": 8
-    },
-    {
-      "fingerprint": "d76eb8cd4482ec6fdebfcf042bc3f3ff",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"{\");",
-      "count": 8
-    },
-    {
-      "fingerprint": "de5590869bfcd042d5eec70de1ba7ae6",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"result._rows.Add(row);\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "dffcb7b7ae9880f01c16b01c223b4bb3",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(4, message.Replace(\"{0}\", CppFormatValue(col.Item!, \"item\")));",
-      "count": 1
-    },
-    {
-      "fingerprint": "e1210bb4289057107e0905780895d7ec",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"if (items.Contains(item))\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "e6fa9ee32adebed4ad191de62e691ac4",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(3, \"int64_t value = 0;\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "ea93b84aaae8c69f4e9a2294657484e7",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "w.Line(5, message.Replace(\"{{0}}\", \"{item}\"));",
-      "count": 1
-    },
-    {
-      "fingerprint": "f3fff82b0a78c6389ec8ea9dcadfbee8",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "return word + ((last - 0xAC00) % 28 == 0 ? withoutFinal : withFinal);",
-      "count": 2
     },
     {
       "fingerprint": "04d3560d424fb473c9f310b5c1d7c4b2",
@@ -6883,62 +6582,6 @@
       "count": 1
     },
     {
-      "fingerprint": "1c38062eef806327430c8d0de72c1fa3",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "w.Line(4, $\"{local}[i] = {CsRead(list.Element)};\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "1f47e0f90fe09aec843cff8824f8c6d3",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "w.Line(3, $\"var {local} = new {CsArrayNew(list.Element)}[reader.ReadCount()];\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "38632ceeafdb046ae8b489edc4b7511d",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "w.Line(3, $\"return new({string.Join(\", \", locals)});\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "4735f4bd403c4bc53bc6de8a243e82e5",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "w.Line(3, $\"for (var i = 0; i < {local}.Length; i++)\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "58c87f47b49ee795b88695d434fa1bcc",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "CsWrite(w, 3, field.Type, field.CsName);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6988031e8352a046ca7ed5f5e2406a9e",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "w.Line(3, \"}\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "6bbd6a298d4c0b1132c2d97c714f8b22",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "w.Line(3, $\"var {local} = {CsRead(field.Type)};\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "9ea761e8fab690238ab93983ee6417df",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "w.Line(3, \"{\");",
-      "count": 1
-    },
-    {
       "fingerprint": "2fc7d7a4c79020bb3ec132dc0b31d7aa",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/EmitterWire.cs",
@@ -7013,13 +6656,6 @@
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/IntExpr.cs",
       "text": "private Int64 ParsePrimary()",
-      "count": 1
-    },
-    {
-      "fingerprint": "4f7b2bd16afd4bab6454c346e41f30dc",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/Program.cs",
-      "text": "var (path, mode, text) = (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value);",
       "count": 1
     },
     {
@@ -7107,13 +6743,6 @@
       "count": 1
     },
     {
-      "fingerprint": "e92601815394e2d6a432b57af93f294d",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "? Convert.ToInt64(literal[2..], 16)",
-      "count": 1
-    },
-    {
       "fingerprint": "40492e372c96a08e820ac2618fcbe7ee",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/Validator.cs",
@@ -7139,62 +6768,6 @@
       "ruleId": "RKCS007",
       "path": "Tools/CodeGen/Validator.cs",
       "text": "public static partial class Validator",
-      "count": 1
-    },
-    {
-      "fingerprint": "43f50fc966a68ee3fdbe37eff51c1701",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "[\"float\"] = new(\"float\", \"float\", \"float\", 4, \"Single\", true, true, false),",
-      "count": 1
-    },
-    {
-      "fingerprint": "533006f79c5ebb028830842cc530a55d",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "[\"uint32\"] = new(\"uint32\", \"uint32_t\", \"uint\", 4, \"UInt32\", false, false, false),",
-      "count": 1
-    },
-    {
-      "fingerprint": "77f0cedde260ea2549a45e7404f3a8da",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "[\"int64\"] = new(\"int64\", \"int64_t\", \"long\", 8, \"Int64\", true, false, false),",
-      "count": 1
-    },
-    {
-      "fingerprint": "a8918beb54686316f3a12815de9b7961",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "IsInteger ? (Size == 8 ? Int64.MaxValue : IsSigned ? (1L << (Size * 8 - 1)) - 1 : (1L << (Size * 8)) - 1) : 0;",
-      "count": 3
-    },
-    {
-      "fingerprint": "b3d931822486aa8f79b509c665ca8e50",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "public Int64 Min => IsInteger ? (IsSigned ? -(1L << (Size * 8 - 1)) : 0) : 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "d24a9751813fd69087c5c3c981bdf650",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "var inner = text[5..^1];",
-      "count": 1
-    },
-    {
-      "fingerprint": "e6c87b9fe393650e1cf7280e46039d22",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "[\"int32\"] = new(\"int32\", \"int32_t\", \"int\", 4, \"Int32\", true, false, false),",
-      "count": 1
-    },
-    {
-      "fingerprint": "f277ce46a9e1c724f57ff8c099f08751",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "[\"uint64\"] = new(\"uint64\", \"uint64_t\", \"ulong\", 8, \"UInt64\", false, false, false),",
       "count": 1
     },
     {
@@ -7254,69 +6827,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0131b57e7b78243ac088ec27e1c71ce9",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "4 => (n * 100_003L) + 1,",
-      "count": 2
-    },
-    {
-      "fingerprint": "12f067a28e3536954fd1870d8aa9aac5",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "var value = ((UInt64)n * 10_000_000_019UL) + 1;",
-      "count": 1
-    },
-    {
-      "fingerprint": "28faf716c301a6c1cf43cc3908ab89d8",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "bytes[i] = (Byte)((UInt64)value >> (i * 8));",
-      "count": 1
-    },
-    {
-      "fingerprint": "46a791d45f393ec83c9121c7a51d844e",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "var value = (isNegative ? -1f : 1f) * (n + (0.25f * (n % 4)));",
-      "count": 2
-    },
-    {
-      "fingerprint": "95067f4e03a75ccd452b881e842491cb",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "2 => ((n * 257L) % 30_000) + 1,",
-      "count": 2
-    },
-    {
-      "fingerprint": "9c0c5cacc1aca65d58e94bfa725c0780",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "Byte[] data = [(Byte)(n % 256), (Byte)((n + 1) % 256), (Byte)((n + 2) % 256)];",
-      "count": 3
-    },
-    {
-      "fingerprint": "db6324893357949ee19132eeade60001",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "_ => (n * 1_000_000_007L * 1000) + 1,",
-      "count": 2
-    },
-    {
-      "fingerprint": "dd79ae887a34e1503bc470ac80ac260c",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "return new Sample(text + \"f\", text + \"f\", Le(BitConverter.SingleToInt32Bits(value), 4));",
-      "count": 1
-    },
-    {
-      "fingerprint": "f1edf17fea60fdc496cadba33b44e01a",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "1 => (n % 100) + 1,",
-      "count": 1
-    },
-    {
       "fingerprint": "1afbc5510630b83a69fb56c93539336f",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/WireTests.cs",
@@ -7349,90 +6859,6 @@
       "ruleId": "RKCS002",
       "path": "Tools/StressBot/Bot.cs",
       "text": "private bool WalkToward(float goalX, float goalY, double now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "15dd50c154832814bfdd25e9dbd1467a",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "_nextChatAt = now + 20 + _random.NextDouble() * 20;",
-      "count": 2
-    },
-    {
-      "fingerprint": "239727eee389ccbab410681d987068eb",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private readonly Random _random = new(index * 7919 + Environment.TickCount);",
-      "count": 1
-    },
-    {
-      "fingerprint": "2b4fd16e37f4a0bc3b18d95f2b8861e7",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "_nextChatAt = Now + _random.NextDouble() * (options.Mode == \"gather\" ? GatherChatSeconds : 30);",
-      "count": 1
-    },
-    {
-      "fingerprint": "2be2876a42f809827d05bd522e40d23a",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "TimeSpan.FromSeconds(10));",
-      "count": 1
-    },
-    {
-      "fingerprint": "412b8a3cef7fc99522185557291e04b4",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "_targetX = ZoneLayout.MinXOf(zone) + 5 + (float)(_random.NextDouble() * (ZoneLayout.ZoneSize - 10));",
-      "count": 2
-    },
-    {
-      "fingerprint": "52a32d1c47718aa932f9c4c5e5ba8452",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "return (loot.X, loot.Y, 0.5f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6453bb3e8319f20cad5c0924a21cbaed",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "if ((dx * dx) + (dy * dy) > reach * reach || now - _pickupSentTimes.GetValueOrDefault(unitId, -10) < 0.5)",
-      "count": 2
-    },
-    {
-      "fingerprint": "790b8f0e94e1a859f248a11a103e911c",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "var goalY = centerY + ((index * 37) % 81) - 40;",
-      "count": 3
-    },
-    {
-      "fingerprint": "845f641a57f39b21042c379ca8cdb0c6",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "_y = Math.Clamp(next.Y, 0.01f, ZoneLayout.WorldMaxY - 0.01f);",
-      "count": 4
-    },
-    {
-      "fingerprint": "866cb694818414df39ec7a248ec84520",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "_targetY = ZoneLayout.MinYOf(zone) + 5 + (float)(_random.NextDouble() * (ZoneLayout.ZoneSize - 10));",
-      "count": 2
-    },
-    {
-      "fingerprint": "951d602bb27e2f183f8cea7490c290ab",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "_x = Math.Clamp(next.X, 0.01f, ZoneLayout.WorldMaxX - 0.01f);",
-      "count": 4
-    },
-    {
-      "fingerprint": "cef56c2de3b2f4095a8535ae207a9a93",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "Interlocked.Add(ref Stats.LeadSumMs, (Int64)(lead * 1000));",
       "count": 1
     },
     {
@@ -7499,41 +6925,6 @@
       "count": 1
     },
     {
-      "fingerprint": "792d056a174f0fca7db4bfd99552fdb3",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Chase.cs",
-      "text": "public static float StopDistance(float attackRange) => MathF.Max(0f, attackRange - 1.5f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "0117b58d24cfd785212a6353b57a782e",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/LoginBench.cs",
-      "text": "$\"[stress] {now,4:F0}s login logins={total} \" +",
-      "count": 1
-    },
-    {
-      "fingerprint": "3d50cdf95a04d01ebcc1378753cdc855",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/LoginBench.cs",
-      "text": "await link.WaitForPacketAsync(TimeSpan.FromMilliseconds(100)).ConfigureAwait(false);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6b21b7383531555466ac255973400b6f",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/LoginBench.cs",
-      "text": "var error = await link.ConnectAsync(host, port, TimeSpan.FromSeconds(10)).ConfigureAwait(false);",
-      "count": 1
-    },
-    {
-      "fingerprint": "b63428f59b2d430e972e9e3e4f197e61",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/LoginBench.cs",
-      "text": "await Task.WhenAll(Enumerable.Range(0, Math.Min(20, names.Length)).Select(_ => Task.Run(async () =>",
-      "count": 1
-    },
-    {
       "fingerprint": "ce8d952a81c5d8fc036cc28fb6922bf5",
       "ruleId": "RKCS006",
       "path": "Tools/StressBot/LoginBench.cs",
@@ -7548,38 +6939,10 @@
       "count": 1
     },
     {
-      "fingerprint": "4d641c167da866dbd8c78992df74996e",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Options.cs",
-      "text": "args.FirstOrDefault(a => a.StartsWith($\"--{key}=\", StringComparison.Ordinal))?[(key.Length + 3)..]",
-      "count": 1
-    },
-    {
       "fingerprint": "df3c68dc03c6787863376cbe7dae057e",
       "ruleId": "RKCS006",
       "path": "Tools/StressBot/Options.cs",
       "text": "public static Options Parse(string[] args)",
-      "count": 1
-    },
-    {
-      "fingerprint": "3a5158f33711d0f314a4bdcc490bad85",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Program.cs",
-      "text": "Console.WriteLine($\"[stress] {clock.Elapsed.TotalSeconds,4:F0}s {Line(bots, options)} \" +",
-      "count": 1
-    },
-    {
-      "fingerprint": "5028dfaf6a4ec24bee721d6e4bbed9b8",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Program.cs",
-      "text": "$\"#{string.Join(\",#\", stalledBots.Take(5).Select(bot => bot.Index))})\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "861eec26df8757718319211725852fcd",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Program.cs",
-      "text": "await Task.Delay(TimeSpan.FromMilliseconds(100), stopActing.Token).ConfigureAwait(false);",
       "count": 1
     },
     {
@@ -7595,13 +6958,6 @@
       "path": "Tools/StressBot/Program.cs",
       "text": "static async Task<bool> MeasureLoop(List<Bot> bots, Options options, CancellationTokenSource stopActing)",
       "count": 1
-    },
-    {
-      "fingerprint": "39beef39a29999232659ba47a29be641",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Stats.cs",
-      "text": "return (count > 0 ? total / 1000.0 / count : 0, max / 1000.0, count);",
-      "count": 2
     }
   ]
 }

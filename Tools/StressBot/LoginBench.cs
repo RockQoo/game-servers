@@ -10,6 +10,10 @@ namespace StressBot;
 public static class LoginBench
 {
     private const double PrepareTimeoutSeconds = 30;
+    // 준비(계정 만들기) 동시 수
+    private const Int32 PrepareWorkers = 20;
+    // 다시 보내기·측정 끝을 보려고 응답을 이만큼씩 나눠 기다린다
+    private const Int32 LoginWaitSliceMs = 100;
 
     public static async Task<Int32> RunAsync(Options options)
     {
@@ -22,7 +26,7 @@ public static class LoginBench
         var prepareClock = Stopwatch.StartNew();
         var prepared = 0;
         var prepareNext = -1;
-        await Task.WhenAll(Enumerable.Range(0, Math.Min(20, names.Length)).Select(_ => Task.Run(async () =>
+        await Task.WhenAll(Enumerable.Range(0, Math.Min(PrepareWorkers, names.Length)).Select(_ => Task.Run(async () =>
         {
             Int32 index;
             while ((index = Interlocked.Increment(ref prepareNext)) < names.Length)
@@ -74,7 +78,7 @@ public static class LoginBench
                     var now = clock.Elapsed.TotalSeconds;
                     var total = Interlocked.Read(ref logins);
                     Console.WriteLine(
-                        $"[stress] {now,4:F0}s login logins={total} " +
+                        $"[stress] {now,Stats.SecondsColumnWidth:F0}s login logins={total} " +
                         $"loginsPerSec={(total - last) / (now - lastAt):F1} " +
                         $"failed={Interlocked.Read(ref failures)} retries={Stats.LoginRetries} loginMs " +
                         $"{latency.Take()}");
@@ -138,7 +142,8 @@ public static class LoginBench
     private static async Task<double?> LoginOnceCoreAsync(GameLink link, string host, Int32 port, string name,
         Options options, CharacterClass classId)
     {
-        var error = await link.ConnectAsync(host, port, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        var error = await link.ConnectAsync(host, port, TimeSpan.FromSeconds(Bot.ConnectTimeoutSeconds))
+            .ConfigureAwait(false);
         if (error is not null)
         {
             Stats.Count(Stats.CloseReasons, "connect: " + error);
@@ -185,7 +190,7 @@ public static class LoginBench
 
             // Task.Delay 가 아니다: 그 주기(약 15ms)가 처리량에 섞인다. 0.1초 시간 초과는 306 다시 보낼 때를 보려고.
             // 측정이 끝나도 지금 로그인은 끝까지 기다린다.
-            await link.WaitForPacketAsync(TimeSpan.FromMilliseconds(100)).ConfigureAwait(false);
+            await link.WaitForPacketAsync(TimeSpan.FromMilliseconds(LoginWaitSliceMs)).ConfigureAwait(false);
         }
 
         Stats.Count(Stats.CloseReasons, "login timeout");

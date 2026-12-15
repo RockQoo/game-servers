@@ -11,6 +11,16 @@ public static class EmitterData
 {
     private const string NewLine = Emitter.NewLine;
 
+    // 출력 코드의 들여쓰기 깊이(한 깊이 = 공백 SpacesPerIndent 칸). 1·2 는 허용 숫자라 숫자 그대로 쓴다.
+    private const Int32 Indent3 = 3;
+    private const Int32 Indent4 = 4;
+    private const Int32 Indent5 = 5;
+    private const Int32 SpacesPerIndent = 4;
+
+    // 한글 음절 첫 글자(가)와 종성 가짓수(받침 없음 포함). (글자 - 첫 글자) 를 종성 가짓수로 나눈 나머지가 0 이면 받침이 없다.
+    private const Int32 HangulSyllableFirst = 0xAC00;
+    private const Int32 HangulFinalCount = 28;
+
     private static string Header(SchemaFile file) =>
         $"// 자동 생성 — 고치지 말 것, 원본: {file.RelPath}" + NewLine +
         "// 고칠 때는 원본 yml 을 고치고 Scripts/codegen.ps1 로 다시 만든다(Tools/CodeGen)." + NewLine;
@@ -319,7 +329,7 @@ public static class EmitterData
         {
             w.Line(2, $"{(isFirst ? "if" : "else if")} constexpr (std::is_same_v<TRow, {type}>)");
             w.Line(2, "{");
-            w.Line(3, body);
+            w.Line(Indent3, body);
             w.Line(2, "}");
             isFirst = false;
         }
@@ -328,7 +338,8 @@ public static class EmitterData
         {
             w.Line(2, "else");
             w.Line(2, "{");
-            w.Line(3, "static_assert(sizeof(TRow) == 0, \"GameData 에 없는 표다(Shared/Schema/game-data.yml 에 표를 더한다)\");");
+            w.Line(Indent3,
+                "static_assert(sizeof(TRow) == 0, \"GameData 에 없는 표다(Shared/Schema/game-data.yml 에 표를 더한다)\");");
             w.Line(2, "}");
         }
     }
@@ -428,9 +439,9 @@ public static class EmitterData
                 w.Line(2, $"case {value}:");
             }
 
-            w.Line(3, $"return static_cast<{type}>(value);");
+            w.Line(Indent3, $"return static_cast<{type}>(value);");
             w.Line(2, "default:");
-            w.Line(3,
+            w.Line(Indent3,
                 $"Fail(std::format(\"{{}} 코드에 없는 {Fmt(col.Label)} {{}}(Common::{col.Enum.Name} 에 먼저 더한다)\", " +
                 $"line.Where({column}), value));");
             w.Line(2, "}");
@@ -447,33 +458,34 @@ public static class EmitterData
         w.Line(2, $"std::vector<{itemType}> items;");
         w.Line(2, $"for (const auto part : line.Text({column}) | std::views::split('|'))");
         w.Line(2, "{");
-        w.Line(3, "const std::string_view text(part.begin(), part.end());");
-        w.Line(3, "int64_t value = 0;");
-        w.Line(3, "const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);");
-        w.Line(3,
+        w.Line(Indent3, "const std::string_view text(part.begin(), part.end());");
+        w.Line(Indent3, "int64_t value = 0;");
+        w.Line(Indent3, "const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);");
+        w.Line(Indent3,
             $"if (error != std::errc{{}} || end != text.data() + text.size() || value < {CppIntBound(item.Min!)} || " +
             $"value > {CppIntBound(item.Max!)})");
-        w.Line(3, "{");
-        w.Line(4,
+        w.Line(Indent3, "{");
+        w.Line(Indent4,
             $"Fail(std::format(\"{{}} {Fmt(word)} 가 아니다: '{{}}'({{}}~{{}} 를 | 로 구분)\", line.Where({column}), text, " +
             $"{CppIntBound(item.Min!)}, {CppIntBound(item.Max!)}));");
-        w.Line(3, "}");
-        w.Line(3, $"const {itemType} item{{static_cast<{item.Prim!.Cpp}>(value)}};");
+        w.Line(Indent3, "}");
+        w.Line(Indent3, $"const {itemType} item{{static_cast<{item.Prim!.Cpp}>(value)}};");
         if (col.Def.IsUnique)
         {
-            w.Line(3, "if (std::ranges::contains(items, item))");
-            w.Line(3, "{");
-            w.Line(4, $"Fail(std::format(\"{{}} {Fmt(col.Label)} {{}} 가 두 번 있다\", line.Where({column}), value));");
-            w.Line(3, "}");
+            w.Line(Indent3, "if (std::ranges::contains(items, item))");
+            w.Line(Indent3, "{");
+            w.Line(Indent4,
+                $"Fail(std::format(\"{{}} {Fmt(col.Label)} {{}} 가 두 번 있다\", line.Where({column}), value));");
+            w.Line(Indent3, "}");
         }
 
-        w.Line(3, "items.push_back(item);");
+        w.Line(Indent3, "items.push_back(item);");
         w.Line(2, "}");
         w.Line(2,
             $"if (std::cmp_less(items.size(), {CppIntBound(col.MinCount!)}) || std::cmp_greater(items.size(), " +
             $"{CppIntBound(col.MaxCount!)}))");
         w.Line(2, "{");
-        w.Line(3,
+        w.Line(Indent3,
             $"Fail(std::format(\"{{}} {Fmt(Josa(col.Label, "은", "는"))} {{}}~{{}}개다: {{}}개\", line.Where({column}), " +
             $"{CppIntBound(col.MinCount!)}, {CppIntBound(col.MaxCount!)}, items.size()));");
         w.Line(2, "}");
@@ -513,7 +525,7 @@ public static class EmitterData
         {
             w.Line(2, $"if (FindRow(row.{key.CppField}) != nullptr)");
             w.Line(2, "{");
-            w.Line(3,
+            w.Line(Indent3,
                 $"Fail(std::format(\"{{}} {Fmt(table.KeyDup).Replace("{{}}", "{}")}\", " +
                 $"line.Where({CppString(key.Name)}), {CppFormatValue(key, $"row.{key.CppField}")}));");
             w.Line(2, "}");
@@ -685,10 +697,10 @@ public static class EmitterData
                 {
                     w.Line(2, $"for (const auto item : row.{col.CppField})");
                     w.Line(2, "{");
-                    w.Line(3, $"if ({CppMember(target)}.FindRow(item) == nullptr)");
-                    w.Line(3, "{");
-                    w.Line(4, message.Replace("{0}", CppFormatValue(col.Item!, "item")));
-                    w.Line(3, "}");
+                    w.Line(Indent3, $"if ({CppMember(target)}.FindRow(item) == nullptr)");
+                    w.Line(Indent3, "{");
+                    w.Line(Indent4, message.Replace("{0}", CppFormatValue(col.Item!, "item")));
+                    w.Line(Indent3, "}");
                     w.Line(2, "}");
                     continue;
                 }
@@ -703,7 +715,7 @@ public static class EmitterData
                 conditions.Add($"{CppMember(target)}.FindRow({value}) == nullptr");
                 w.Line(2, $"if ({string.Join(" && ", conditions)})");
                 w.Line(2, "{");
-                w.Line(3, message.Replace("{0}", CppFormatValue(col, value)));
+                w.Line(Indent3, message.Replace("{0}", CppFormatValue(col, value)));
                 w.Line(2, "}");
             }
 
@@ -881,7 +893,7 @@ public static class EmitterData
         {
             w.Line(2, $"if (table.HasColumn({CsString(col.Name)}) != table.HasColumn({CsString(col.With!.Name)}))");
             w.Line(2, "{");
-            w.Line(3,
+            w.Line(Indent3,
                 $"throw new InvalidDataException($\"{{table.Name}} {CsInterp(col.Label)} 열은 " +
                 $"{CsInterp(col.Name)}·{CsInterp(col.With.Name)} 를 같이 둔다(하나만 있다)\");");
             w.Line(2, "}");
@@ -890,20 +902,20 @@ public static class EmitterData
 
         w.Line(2, "foreach (var line in table.Rows)");
         w.Line(2, "{");
-        w.Line(3, $"var row = new {row}(");
+        w.Line(Indent3, $"var row = new {row}(");
         for (var i = 0; i < cols.Count; i++)
         {
-            w.Line(4, $"{CsValue(table, cols[i])}{(i + 1 < cols.Count ? "," : ");")}");
+            w.Line(Indent4, $"{CsValue(table, cols[i])}{(i + 1 < cols.Count ? "," : ");")}");
         }
 
-        w.Line(3, $"if (!result._byKey.TryAdd((uint)row.{key.CsField}, row))");
-        w.Line(3, "{");
+        w.Line(Indent3, $"if (!result._byKey.TryAdd((uint)row.{key.CsField}, row))");
+        w.Line(Indent3, "{");
         var dup = CsInterp(table.KeyDup).Replace("{{}}", "{" + CsFormatValue(key, $"row.{key.CsField}") + "}");
-        w.Line(4, $"throw new InvalidDataException($\"{{line.Where({CsString(key.Name)})}} {dup}\");");
-        w.Line(3, "}");
+        w.Line(Indent4, $"throw new InvalidDataException($\"{{line.Where({CsString(key.Name)})}} {dup}\");");
+        w.Line(Indent3, "}");
         w.Line();
-        w.Line(3, "result._rows.Add(row);");
-        w.Line(3, "result._lines.Add(line.Line);");
+        w.Line(Indent3, "result._rows.Add(row);");
+        w.Line(Indent3, "result._lines.Add(line.Line);");
         w.Line(2, "}");
         w.Line();
         if (table.HasHook(lang, "onLoaded"))
@@ -1044,8 +1056,8 @@ public static class EmitterData
             w.Line(1, "{");
             w.Line(2, $"var value = line.Int({column}, {CsBound(col.Min!, false)}, {CsBound(col.Max!, false)});");
             w.Line(2, $"return value is {string.Join(" or ", values)}");
-            w.Line(3, $"? ({type})value");
-            w.Line(3,
+            w.Line(Indent3, $"? ({type})value");
+            w.Line(Indent3,
                 $": throw new InvalidDataException($\"{{line.Where({column})}} 코드에 없는 {CsInterp(col.Label)} " +
                 $"{{value}}({col.Enum.CsName} 에 먼저 더한다)\");");
             w.Line(1, "}");
@@ -1065,33 +1077,33 @@ public static class EmitterData
         w.Line(2, $"var items = new List<{itemType}>();");
         w.Line(2, $"foreach (var part in line.Text({column}).Split('|'))");
         w.Line(2, "{");
-        w.Line(3,
+        w.Line(Indent3,
             $"if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < " +
             $"{min} || value > {max})");
-        w.Line(3, "{");
-        w.Line(4,
+        w.Line(Indent3, "{");
+        w.Line(Indent4,
             $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(word)} 가 아니다: " +
             $"'{{part}}'({InterpBound(item.Min!)}~{InterpBound(item.Max!)} 를 | 로 구분)\");");
-        w.Line(3, "}");
+        w.Line(Indent3, "}");
         w.Line();
-        w.Line(3, $"var item = ({itemType})value;");
+        w.Line(Indent3, $"var item = ({itemType})value;");
         if (col.Def.IsUnique)
         {
-            w.Line(3, "if (items.Contains(item))");
-            w.Line(3, "{");
-            w.Line(4,
+            w.Line(Indent3, "if (items.Contains(item))");
+            w.Line(Indent3, "{");
+            w.Line(Indent4,
                 $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(col.Label)} {{value}} 가 두 번 " +
                 $"있다\");");
-            w.Line(3, "}");
+            w.Line(Indent3, "}");
             w.Line();
         }
 
-        w.Line(3, "items.Add(item);");
+        w.Line(Indent3, "items.Add(item);");
         w.Line(2, "}");
         w.Line();
         w.Line(2, $"if (items.Count < {minCount} || items.Count > {maxCount})");
         w.Line(2, "{");
-        w.Line(3,
+        w.Line(Indent3,
             $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(Josa(col.Label, "은", "는"))} " +
             $"{InterpBound(col.MinCount!)}~{InterpBound(col.MaxCount!)}개다: {{items.Count}}개\");");
         w.Line(2, "}");
@@ -1203,7 +1215,7 @@ public static class EmitterData
             w.Line(2, $"var {table.Camel}Rows = {rowsExpr};");
             w.Line(2, $"for (var index = 0; index < {table.Camel}Rows.Count; index++)");
             w.Line(2, "{");
-            w.Line(3, $"var row = {table.Camel}Rows[index];");
+            w.Line(Indent3, $"var row = {table.Camel}Rows[index];");
             foreach (var col in refs)
             {
                 var target = col.Ref!;
@@ -1211,15 +1223,15 @@ public static class EmitterData
                     $"{CsInterp(target.Def.Csv)} 에 없는 {CsInterp(target.RefNoun)} {{{{0}}}}\");";
                 if (col.Kind == ColumnKind.List)
                 {
-                    w.Line(3, $"foreach (var item in row.{col.CsField})");
-                    w.Line(3, "{");
-                    w.Line(4,
+                    w.Line(Indent3, $"foreach (var item in row.{col.CsField})");
+                    w.Line(Indent3, "{");
+                    w.Line(Indent4,
                         $"if ({target.Def.Table}.{(Cs(target).SpecType is null ? "Find" : "FindRow")}((uint)item) is " +
                         $"null)");
-                    w.Line(4, "{");
-                    w.Line(5, message.Replace("{{0}}", "{item}"));
-                    w.Line(4, "}");
-                    w.Line(3, "}");
+                    w.Line(Indent4, "{");
+                    w.Line(Indent5, message.Replace("{{0}}", "{item}"));
+                    w.Line(Indent4, "}");
+                    w.Line(Indent3, "}");
                     continue;
                 }
 
@@ -1232,10 +1244,10 @@ public static class EmitterData
 
                 conditions.Add(
                     $"{target.Def.Table}.{(Cs(target).SpecType is null ? "Find" : "FindRow")}((uint){value}) is null");
-                w.Line(3, $"if ({string.Join(" && ", conditions)})");
-                w.Line(3, "{");
-                w.Line(4, message.Replace("{{0}}", "{" + CsFormatValue(col, value) + "}"));
-                w.Line(3, "}");
+                w.Line(Indent3, $"if ({string.Join(" && ", conditions)})");
+                w.Line(Indent3, "{");
+                w.Line(Indent4, message.Replace("{{0}}", "{" + CsFormatValue(col, value) + "}"));
+                w.Line(Indent3, "}");
             }
 
             w.Line(2, "}");
@@ -1246,8 +1258,8 @@ public static class EmitterData
         w.Line(1, "private IReadOnlyDictionary<uint, TRow> Table<TRow>()");
         w.Line(2, "where TRow : struct, IDataRow =>");
         w.Line(2, "_tables.TryGetValue(typeof(TRow), out var table)");
-        w.Line(3, "? (IReadOnlyDictionary<uint, TRow>)table");
-        w.Line(3, ": throw new InvalidOperationException($\"GameData 에 없는 표다: {typeof(TRow).Name}\");");
+        w.Line(Indent3, "? (IReadOnlyDictionary<uint, TRow>)table");
+        w.Line(Indent3, ": throw new InvalidOperationException($\"GameData 에 없는 표다: {typeof(TRow).Name}\");");
         w.Line("}");
     }
 
@@ -1279,7 +1291,7 @@ public static class EmitterData
         var last = word.Length > 0 ? word[^1] : ' ';
         if (last is >= '\uAC00' and <= '\uD7A3')
         {
-            return word + ((last - 0xAC00) % 28 == 0 ? withoutFinal : withFinal);
+            return word + ((last - HangulSyllableFirst) % HangulFinalCount == 0 ? withoutFinal : withFinal);
         }
 
         return word + withFinal;
@@ -1366,7 +1378,7 @@ public static class EmitterData
 
         public void Line(string text = "") => _text.Append(text).Append(NewLine);
 
-        public void Line(Int32 indent, string text) => Line(new string(' ', indent * 4) + text);
+        public void Line(Int32 indent, string text) => Line(new string(' ', indent * SpacesPerIndent) + text);
 
         public override string ToString() => _text.ToString();
     }
