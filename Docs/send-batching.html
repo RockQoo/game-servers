@@ -202,7 +202,7 @@
     <rect class="b" x="870" y="40" width="80" height="60" rx="8"/><text x="910" y="75" font-size="12.5" text-anchor="middle">Client</text>
   </svg>
   <ol>
-    <li>세션 송신(<code>ff352d4</code>): 어느 스레드든 잠금 안에서 버퍼(<code>_pending</code>)에 이어 붙이기만 한다. 보내기 예약이 없을 때만 네트워크 스레드에 한 번 넘긴다.</li>
+    <li>세션 송신(<code>ff352d4</code>): 어느 스레드든 잠금 안에서 버퍼(<code>_pendingBytes</code>)에 이어 붙이기만 한다. 보내기 예약이 없을 때만 네트워크 스레드에 한 번 넘긴다.</li>
     <li>네트워크 스레드는 쌓인 바이트를 통째로 <code>WSASend</code> 한다. 보내는 동안 쌓인 것은 다음 번에 같이 나간다.</li>
     <li>Zone 이동 알림(<code>cc61e88</code>): 요청 처리 스레드 큐(BASIC)는 요청을 검사하고 마지막 위치만 기록한다. 틱(50ms마다 도는 갱신) 끝의 <code>UpdateAoi</code>가 확정된 이동을 모아 받는 사람별 목록 하나(<code>Z2CMoveNotify</code>)로 보낸다. 자기 이동 확인과 몬스터 이동도 같은 목록에 들어간다.</li>
     <li>존 틱은 100ms에서 50ms로 줄였다. 클라이언트가 이동을 보내는 주기와 같게 맞췄다.</li>
@@ -219,7 +219,7 @@
 {
     _worker.Post([self = shared_from_this(), frame = std::move(frame)]() mutable
     {
-        const auto alreadyWriting = self-&gt;_writing;
+        const auto alreadyWriting = self-&gt;_isWriting;
         self-&gt;_sendQueue.push_back(std::move(frame));
         // ...
         if (!alreadyWriting)
@@ -231,11 +231,11 @@
     <div class="after" style="min-width:0"><b>후 — <code>Session::Enqueue</code> (지금 코드, <code>Src/Server/Core/Src/Network/Session.cpp</code>)</b>
 <pre>{
     const std::lock_guard&lt;std::mutex&gt; lock(_pendingMutex);
-    _pending.insert(_pending.end(), frames.begin(), frames.end());
+    _pendingBytes.insert(_pendingBytes.end(), frames.begin(), frames.end());
     ++_pendingFrames;
     queuedFrames = ++_queuedFrames;
-    needFlush = !_flushPosted;
-    _flushPosted = true;
+    needFlush = !_isFlushPosted;
+    _isFlushPosted = true;
 }
 // ...
 if (needFlush)
@@ -244,7 +244,7 @@ if (needFlush)
 }</pre></div>
   </div>
   <ul>
-    <li>보내기 예약(<code>_flushPosted</code>)이 이미 있으면 세션은 다시 넘기지 않는다. 그래서 네트워크 스레드로 넘기는 횟수가 패킷 수가 아니라 묶음 수가 된다.</li>
+    <li>보내기 예약(<code>_isFlushPosted</code>)이 이미 있으면 세션은 다시 넘기지 않는다. 그래서 네트워크 스레드로 넘기는 횟수가 패킷 수가 아니라 묶음 수가 된다.</li>
     <li><code>WSASend</code>, 보내는 중인지 상태, 소켓 닫기는 예전처럼 네트워크 스레드 하나만 만진다.</li>
     <li>한 스레드가 보낸 패킷의 순서는 그대로 지켜진다.</li>
   </ul>
@@ -405,12 +405,12 @@ context.zone.NotifyNear(context.player.GetUnitId(),
       <text x="115" y="96" font-size="11" text-anchor="middle" class="m">예약이 없을 때만 Post</text>
       <path class="ln" d="M210,70 L270,70"/>
       <rect class="k4" x="270" y="30" width="200" height="80" rx="8"/>
-      <text x="370" y="56" font-size="13" text-anchor="middle" font-weight="700">쌓는 버퍼 _pending</text>
+      <text x="370" y="56" font-size="13" text-anchor="middle" font-weight="700">쌓는 버퍼 _pendingBytes</text>
       <text x="370" y="78" font-size="12" text-anchor="middle">보내는 동안 온 바이트는</text>
       <text x="370" y="96" font-size="12" text-anchor="middle">다음 묶음으로</text>
       <path class="ln" d="M470,70 L530,70"/><text x="500" y="60" font-size="11" text-anchor="middle" class="m">맞바꿈</text>
       <rect class="good" x="530" y="30" width="200" height="80" rx="8"/>
-      <text x="630" y="56" font-size="13" text-anchor="middle" font-weight="700">보내는 버퍼 _sending</text>
+      <text x="630" y="56" font-size="13" text-anchor="middle" font-weight="700">보내는 버퍼 _sendingBytes</text>
       <text x="630" y="78" font-size="12" text-anchor="middle">네트워크 스레드가 WSASend</text>
       <text x="630" y="96" font-size="11" text-anchor="middle" class="m">일부만 가면 _sendOffset부터</text>
       <path class="ln" d="M730,70 L790,70"/>
@@ -419,7 +419,7 @@ context.zone.NotifyNear(context.player.GetUnitId(),
     </svg>
     <ul>
       <li>보내는 스레드는 잠금 안에서 바이트를 붙인다. 보내기 예약(<code>Flush</code>)이 없을 때만 네트워크 스레드에 넘긴다.</li>
-      <li>네트워크 스레드는 쌓인 버퍼(<code>_pending</code>)와 보내는 버퍼(<code>_sending</code>)를 맞바꿔 보낸다. 묶음 크기는 패킷이 도착하는 시점에 따라 달라진다.</li>
+      <li>네트워크 스레드는 쌓인 버퍼(<code>_pendingBytes</code>)와 보내는 버퍼(<code>_sendingBytes</code>)를 맞바꿔 보낸다. 묶음 크기는 패킷이 도착하는 시점에 따라 달라진다.</li>
       <li>일부만 보내진 경우는 <code>_sendOffset</code>부터 이어 보낸다.</li>
       <li>여러 스레드가 동시에 보내면 그 사이 순서는 잠금을 잡은 순서다. 한 스레드 안에서 보낸 순서는 지켜진다.</li>
     </ul>

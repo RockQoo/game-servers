@@ -200,7 +200,7 @@
   <h3>여러 스레드가 더하는 계수기: <code>Core::StripedCounters::Add</code></h3>
 <pre>void Add(const size_t index, const uint64_t count = 1) noexcept
 {
-    if (!_enabled.load(std::memory_order_relaxed))
+    if (!_isEnabled.load(std::memory_order_relaxed))
     {
         return;
     }
