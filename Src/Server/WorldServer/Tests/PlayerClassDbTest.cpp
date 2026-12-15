@@ -75,8 +75,8 @@ namespace
             auto wide = Widen(connectionString);
             const SQLRETURN ret = SQLDriverConnectW(_connection, nullptr, reinterpret_cast<SQLWCHAR*>(wide.data()),
                                                     SQL_NTS, nullptr, 0, nullptr, SQL_DRIVER_NOPROMPT);
-            _connected = SQL_SUCCEEDED(ret);
-            return _connected;
+            _isConnected = SQL_SUCCEEDED(ret);
+            return _isConnected;
         }
 
         void Run(const std::string_view batch)
@@ -128,7 +128,7 @@ namespace
 
         ~AdminConnection()
         {
-            if (_connected)
+            if (_isConnected)
             {
                 SQLDisconnect(_connection);
             }
@@ -145,7 +145,7 @@ namespace
     private:
         SQLHENV _environment{};
         SQLHDBC _connection{};
-        bool _connected{false};
+        bool _isConnected{false};
     };
 
     // players.sql 의 마이그레이션 문을 그대로 읽는다: 테스트가 따로 적으면 파일과 어긋나도 통과한다.
@@ -198,13 +198,13 @@ namespace
 
         [[nodiscard]] int64_t Upsert(const Common::ECharacterClass characterClass)
         {
-            Core::DbResult result;
+            Core::DbResult resultSets;
             _connection->Execute(Core::DbCommand{"dbo.usp_players_upsert",
                                                  {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"),
                                                   std::to_underlying(characterClass)}},
-                                 false, &result);
-            const auto* const row = Core::FirstRow(result);
-            return row != nullptr ? Core::GetInt64(*row, 0).value_or(0) : 0;
+                                 false, &resultSets);
+            const auto* const rowValues = Core::FirstRow(resultSets);
+            return rowValues != nullptr ? Core::GetInt64(*rowValues, 0).value_or(0) : 0;
         }
 
         [[nodiscard]] std::optional<int64_t> TryAndRollBack(const std::string_view batch)
@@ -229,15 +229,16 @@ namespace
         // 이미 있는 행이라 직업은 그대로다(로그인 시각만 바뀐다).
         ASSERT_EQ(Upsert(Common::ECharacterClass::Knight), playerId);
 
-        Core::DbResult loaded;
-        _connection->Execute(Core::DbCommand{"dbo.usp_players_load", {playerId}}, false, &loaded);
-        ASSERT_GE(loaded.size(), 4u) << "usp_players_load 가 직업 집합(④)을 돌려줘야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
-        const auto* const row = Core::FirstRow(loaded, 3);
-        ASSERT_NE(row, nullptr);
-        EXPECT_EQ(Core::GetInt64(*row, 0), std::to_underlying(Common::ECharacterClass::Mage));
+        Core::DbResult loadedResultSets;
+        _connection->Execute(Core::DbCommand{"dbo.usp_players_load", {playerId}}, false, &loadedResultSets);
+        ASSERT_GE(loadedResultSets.size(), 4u)
+            << "usp_players_load 가 직업 집합(④)을 돌려줘야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
+        const auto* const rowValues = Core::FirstRow(loadedResultSets, 3);
+        ASSERT_NE(rowValues, nullptr);
+        EXPECT_EQ(Core::GetInt64(*rowValues, 0), std::to_underlying(Common::ECharacterClass::Mage));
 
         PlayerInfo player(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
-        ASSERT_TRUE(player.LoadFrom(loaded));
+        ASSERT_TRUE(player.LoadFrom(loadedResultSets));
         EXPECT_EQ(player.characterClass, Common::ECharacterClass::Mage);
     }
 
@@ -311,14 +312,14 @@ namespace
             {
                 return;
             }
-            Core::DbResult result;
+            Core::DbResult resultSets;
             _connection->Execute(
                 Core::DbCommand{"dbo.usp_players_upsert",
                                 {kLevelRequestedPlayerId, std::string(kLevelPlayerName), std::string("-"), uint8_t{1}}},
-                false, &result);
-            const auto* const row = Core::FirstRow(result);
-            ASSERT_NE(row, nullptr);
-            _playerId = Common::PlayerId{Core::GetInt64(*row, 0).value_or(0)};
+                false, &resultSets);
+            const auto* const rowValues = Core::FirstRow(resultSets);
+            ASSERT_NE(rowValues, nullptr);
+            _playerId = Common::PlayerId{Core::GetInt64(*rowValues, 0).value_or(0)};
             ASSERT_NE(_playerId.Value(), 0);
             // 앞 실행이 남긴 값을 지우고 시작한다.
             _connection->Execute(
@@ -328,13 +329,14 @@ namespace
 
         [[nodiscard]] PlayerInfo::SPtr Load()
         {
-            Core::DbResult loaded;
-            _connection->Execute(Core::DbCommand{"dbo.usp_players_load", {_playerId.Value()}}, false, &loaded);
+            Core::DbResult loadedResultSets;
+            _connection->Execute(Core::DbCommand{"dbo.usp_players_load", {_playerId.Value()}}, false,
+                                 &loadedResultSets);
             auto player = std::make_shared<PlayerInfo>(Core::SessionId{1}, nullptr,
                                                        std::chrono::steady_clock::time_point{});
             // Apply 가 만드는 SP 가 이 id 로 나간다
             player->SetPlayerId(_playerId);
-            EXPECT_TRUE(player->LoadFrom(loaded))
+            EXPECT_TRUE(player->LoadFrom(loadedResultSets))
                 << "④ 집합에 level, exp 가 있어야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
             return player;
         }
@@ -356,7 +358,7 @@ namespace
         ASSERT_EQ(player->levelCache.Get(), Common::kStartLevel);
 
         const auto stream = LevelStream(Common::LevelInfo{.level = 3, .exp = 40}, Common::kStartLevel);
-        ASSERT_TRUE(player->VerifyUnitOfWork(stream));
+        ASSERT_TRUE(player->IsUnitOfWorkValid(stream));
         std::vector<Core::DbCommand> commands;
         player->ApplyUnitOfWork(stream, commands);
         ASSERT_EQ(commands.size(), 1u);
@@ -371,7 +373,7 @@ namespace
         EXPECT_EQ(enter.level, (Common::LevelInfo{.level = 3, .exp = 40})) << "다음 존 입장 패킷에 실린다";
 
         // 같은 태스크가 또 오면 이전 값이 캐시와 달라 스트림째 버린다.
-        EXPECT_FALSE(reloaded->VerifyUnitOfWork(stream));
+        EXPECT_FALSE(reloaded->IsUnitOfWorkValid(stream));
     }
 
     TEST_F(PlayerLevelDbTest, ColumnsDefaultToTheStartLevelAndRejectBadValues)

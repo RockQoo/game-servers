@@ -239,21 +239,21 @@ TEST(WorldCacheVerifyTest, PlayerInfoDropsWholeStreamOnOneBadTask)
     player.SetPlayerId(kPlayerId);
 
     Common::Z2WUnitOfWorkStream stream{.requestId = 1, .tasks = {GoldRecord(10, 0)}};
-    EXPECT_TRUE(player.VerifyUnitOfWork(stream)) << "맞는 태스크만 있으면 통과";
+    EXPECT_TRUE(player.IsUnitOfWorkValid(stream)) << "맞는 태스크만 있으면 통과";
 
     const auto mail = SampleMail(13);
     stream.tasks.push_back(Record(Common::MailAddTask(mail, mail)));
-    EXPECT_FALSE(player.VerifyUnitOfWork(stream)) << "MailAdd 의 Prev 가 빈 값이 아님";
+    EXPECT_FALSE(player.IsUnitOfWorkValid(stream)) << "MailAdd 의 Prev 가 빈 값이 아님";
 
     auto trailing = GoldRecord(10, 0);
     trailing.payload.push_back(byte{0});
     stream.tasks = {GoldRecord(10, 0), trailing};
-    EXPECT_FALSE(player.VerifyUnitOfWork(stream)) << "남는 바이트";
+    EXPECT_FALSE(player.IsUnitOfWorkValid(stream)) << "남는 바이트";
 
     auto unknownCategory = GoldRecord(10, 0);
     unknownCategory.kind = Common::MakeTaskKind(static_cast<Common::ETaskCategory>(99), 1);
     stream.tasks = {GoldRecord(10, 0), unknownCategory};
-    EXPECT_FALSE(player.VerifyUnitOfWork(stream)) << "모르는 카테고리";
+    EXPECT_FALSE(player.IsUnitOfWorkValid(stream)) << "모르는 카테고리";
 }
 
 // Verify 거절은 버그 신호라 그 Error 한 줄만으로 원인을 볼 수 있어야 한다. 테스트의 로그는 콘솔로 나가 stdout 을 잡는다.
@@ -262,9 +262,9 @@ namespace
     [[nodiscard]] std::string RejectLine(const PlayerInfo& player, const Common::Z2WUnitOfWorkStream& stream)
     {
         ::testing::internal::CaptureStdout();
-        const bool accepted = player.VerifyUnitOfWork(stream);
+        const bool isAccepted = player.IsUnitOfWorkValid(stream);
         const auto output = ::testing::internal::GetCapturedStdout();
-        EXPECT_FALSE(accepted);
+        EXPECT_FALSE(isAccepted);
 
         std::istringstream lines(output);
         std::string line;

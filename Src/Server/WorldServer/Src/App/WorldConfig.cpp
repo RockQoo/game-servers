@@ -50,7 +50,7 @@ WorldConfig LoadConfig(const std::string& path)
         file.GetMilliseconds("intervals.stats_dump_ms", config.statsDumpInterval);
     config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval,
                                                     Core::kMaxPerfInterval);
-    config.countAllocs = file.GetInt64("perf.count_allocs", config.countAllocs ? 1 : 0, 0, 1) != 0;
+    config.shouldCountAllocs = file.GetInt64("perf.count_allocs", config.shouldCountAllocs ? 1 : 0, 0, 1) != 0;
 
     config.dbMaxAttempts = static_cast<int32_t>(file.GetInt64("db.max_attempts", config.dbMaxAttempts, 1, 10));
 

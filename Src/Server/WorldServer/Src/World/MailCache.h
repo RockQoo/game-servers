@@ -15,7 +15,7 @@ public:
     // 자기 결과 집합만 받는다(몇 번째 집합인지는 PlayerInfo 가 안다).
     [[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);
 
-    // 반영하지 않는다: 스트림 전체를 버릴지 먼저 정해야 해서 검사와 반영이 두 패스다(PlayerInfo::VerifyUnitOfWork).
+    // 반영하지 않는다: 스트림 전체를 버릴지 먼저 정해야 해서 검사와 반영이 두 패스다(PlayerInfo::IsUnitOfWorkValid).
     [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 
     // 로그용(Verify 가 Mismatch 로 거절했을 때).

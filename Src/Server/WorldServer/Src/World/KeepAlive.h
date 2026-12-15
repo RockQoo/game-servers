@@ -27,7 +27,7 @@ public:
     [[nodiscard]] bool IsEnabled() const noexcept { return _settings.timeout > std::chrono::milliseconds::zero(); }
 
     // 로그인 전 연결도 본다: Gateway 는 첫 패킷 하나만 보므로 그 뒤 조용한 로그인 전 연결은 여기서 끊는다.
-    // loginInProgress 는 그 사람 레인 전용 값이라 여기서 안 보고 OnKeepAliveExpired 가 다시 볼 때 거른다.
+    // isLoginInProgress 는 그 사람 레인 전용 값이라 여기서 안 보고 OnKeepAliveExpired 가 다시 볼 때 거른다.
     [[nodiscard]] bool IsExpired(const PlayerInfo& player,
                                  const std::chrono::steady_clock::time_point now) const noexcept
     {

@@ -13,11 +13,11 @@ namespace
 bool ItemCache::LoadFrom(const Core::DbResultSet& rows)
 {
     _items.clear();
-    for (const auto& row : rows)
+    for (const auto& rowValues : rows)
     {
-        const auto itemIdValue = Core::GetInt64(row, 0);
-        const auto itemType = Core::GetInt64(row, 1);
-        const auto count = Core::GetInt64(row, 2);
+        const auto itemIdValue = Core::GetInt64(rowValues, 0);
+        const auto itemType = Core::GetInt64(rowValues, 1);
+        const auto count = Core::GetInt64(rowValues, 2);
         if (!itemIdValue || !itemType || !count)
         {
             LOG.Error(ELogCategory::Db, "아이템 적재 컬럼 형태가 예상과 다르다");

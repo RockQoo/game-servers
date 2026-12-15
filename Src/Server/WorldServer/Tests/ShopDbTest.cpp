@@ -71,12 +71,12 @@ namespace
             try
             {
                 Core::DbConnection connection(ConnectionString());
-                Core::DbResult result;
+                Core::DbResult resultSets;
                 connection.Execute(
                     Core::DbCommand{"dbo.usp_players_upsert",
                                     {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"), uint8_t{1}}},
-                    false, &result);
-                s_playerId = Common::PlayerId{Core::GetInt64(*Core::FirstRow(result), 0).value_or(0)};
+                    false, &resultSets);
+                s_playerId = Common::PlayerId{Core::GetInt64(*Core::FirstRow(resultSets), 0).value_or(0)};
             }
             catch (const std::exception&)
             {
@@ -99,11 +99,12 @@ namespace
 
         void Load()
         {
-            _connection.Execute(Core::DbCommand{"dbo.usp_players_load", {s_playerId.Value()}}, false, &_loaded);
-            ASSERT_GE(_loaded.size(), 3u)
+            _connection.Execute(Core::DbCommand{"dbo.usp_players_load", {s_playerId.Value()}}, false,
+                                &_loadedResultSets);
+            ASSERT_GE(_loadedResultSets.size(), 3u)
                 << "usp_players_load 가 가방 집합(③)을 돌려줘야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
-            ASSERT_TRUE(_currencyCache.LoadFrom(Core::SetAt(_loaded, 1)));
-            ASSERT_TRUE(_itemCache.LoadFrom(Core::SetAt(_loaded, 2)));
+            ASSERT_TRUE(_currencyCache.LoadFrom(Core::SetAt(_loadedResultSets, 1)));
+            ASSERT_TRUE(_itemCache.LoadFrom(Core::SetAt(_loadedResultSets, 2)));
         }
 
         void ApplyStream(const std::vector<Common::TaskRecord>& tasks)
@@ -133,7 +134,7 @@ namespace
 
         static inline Common::PlayerId s_playerId{};
         Core::DbConnection _connection{ConnectionString()};
-        Core::DbResult _loaded;
+        Core::DbResult _loadedResultSets;
         CurrencyCache _currencyCache;
         ItemCache _itemCache;
     };

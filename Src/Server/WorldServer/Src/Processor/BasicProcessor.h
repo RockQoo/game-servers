@@ -88,7 +88,7 @@ private:
     };
 
     void DispatchFromZone(const PacketId packetId, const Core::Session::SPtr& zoneSession,
-                          const std::span<const byte> payload);
+                          const std::span<const byte> payloadBytes);
 
     void RemoveZoneLink(const Core::SessionId zoneSessionId);
 
@@ -102,7 +102,7 @@ private:
     // --- Zone 링크 ---
     void HandleZoneRegister(const Core::Session::SPtr& zoneSession, const Common::Z2WZoneRegister& registerPacket);
     void HandleForwardToWorld(const Core::Session::SPtr& zoneSession, const Common::Z2WRelay& packet);
-    void ForwardClientBundle(std::span<const byte> payload);
+    void ForwardClientBundle(std::span<const byte> payloadBytes);
     void DropClientBundle(uint64_t gatewayLinkId, std::span<const byte> records);
 
     // 링크 레인에서 바로 처리한다(보낸 존의 순서 유지).
@@ -116,7 +116,7 @@ private:
     void HandleLeaveZoneDone(const ZoneStreamContext& context, const Common::Z2WLeaveZoneDone& packet);
 
     void BounceToCurrentZone(const ZoneStreamContext& context, const PacketId innerPacketId,
-                             const std::span<const byte> innerPayload);
+                             const std::span<const byte> innerPayloadBytes);
 
     // UnitOfWork 하나 = 트랜잭션 하나(playerId 주인 DB 레인).
     void HandleUnitOfWorkStream(const ZoneStreamContext& context, const Common::Z2WUnitOfWorkStream& packet);

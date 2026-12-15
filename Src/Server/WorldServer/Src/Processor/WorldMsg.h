@@ -79,11 +79,11 @@ struct LoginFailureBody final
 };
 
 // 받는 쪽은 고를 때의 접속(clientSessionId)으로 찾는다: playerId 색인은 같은 계정 재로그인 뒤 새 접속을 가리켜 옛 접속을 못 끊는다.
-// owner 는 TIMER 가 고를 때 정한 그 사람 레인 주인. beforeLogin 이면 메시지가 clientSessionId 레인에 있다: 받는 쪽은 그 레인에서
-// 읽어도 되는 값만 본다(loginInProgress 는 그 레인 전용, 로그인 뒤 사람은 playerId 레인 전용).
+// owner 는 TIMER 가 고를 때 정한 그 사람 레인 주인. isBeforeLogin 이면 메시지가 clientSessionId 레인에 있다: 받는 쪽은 그 레인에서
+// 읽어도 되는 값만 본다(isLoginInProgress 는 그 레인 전용, 로그인 뒤 사람은 playerId 레인 전용).
 struct KeepAliveExpiredBody final
 {
     Core::SessionId clientSessionId{};
-    bool beforeLogin{};
+    bool isBeforeLogin{};
     Core::OwnerId owner{};
 };

@@ -20,7 +20,7 @@
 // 자기 포트가 없다: BasicProcessor 가 릴레이 봉투를 열어 같은 레인에서 넘긴다. 흐름(주인):
 //   BASIC(clientSessionId) 입력 검사 -> DB(clientSessionId) 조회·비밀번호 확인, 없으면 생성(직업 없으면 LoginClassRequired)
 //   -> DB(playerId) 콘텐츠 적재 + CompleteAuth -> BASIC(playerId) BasicProcessor 가 존에 입장(등록부 주인 몫)
-// 단계 순서는 레인이 아니라 콜백 사슬이 지키고, 같은 연결의 두 로그인은 loginInProgress 가 막는다.
+// 단계 순서는 레인이 아니라 콜백 사슬이 지키고, 같은 연결의 두 로그인은 isLoginInProgress 가 막는다.
 // DB 왕복은 반드시 DB 레인이다: BASIC 에서 쿼리하면 그 레인의 모든 플레이어 패킷이 멈춘다.
 
 // 세션 하나로 부족해 봉투 안의 clientSessionId 를 묶어 넘긴다.
@@ -44,7 +44,7 @@ public:
     // 전제: 그 사람의 BASIC 레인에서 부른다.
     void HandleClientPacket(const Core::Session::SPtr& gatewaySession,
                             const Core::SessionId clientSessionId, const PacketId packetId,
-                            const std::span<const byte> payload);
+                            const std::span<const byte> payloadBytes);
 
 private:
     void Register();
@@ -61,14 +61,14 @@ private:
                       const std::string& password, const Common::ECharacterClass characterClass);
     void OnPlayerSelected(const std::string& playerName, const std::string& password,
                           const Common::ECharacterClass characterClass,
-                          const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);
+                          const uint64_t ownerId, const bool isSuccess, const Core::DbResult& resultSets);
 
     // 동시 생성에서 진 쪽은 비밀번호 확인부터 다시 하도록 이름과 비밀번호를 끝까지 나른다.
     void CreatePlayer(const Core::SessionId clientSessionId, const std::string& playerName,
                       const std::string& password, const Common::ECharacterClass characterClass);
     void OnPlayerCreated(const Core::RUID requestedPlayerId, const std::string& playerName,
                          const std::string& password, const Common::ECharacterClass characterClass,
-                         const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);
+                         const uint64_t ownerId, const bool isSuccess, const Core::DbResult& resultSets);
 
     // 이 단계만 playerId 의 DB 레인에서 돈다(앞선 접속의 쓰기 뒤에 읽으려고). 그래서 묶어 보낸 clientSessionId 를 쓴다.
     // offlineToken 이 있으면 오프라인 봇 로그인이다(인증 확정 직전에 토큰을 쓴다).
@@ -76,7 +76,7 @@ private:
                            const std::optional<Common::BotToken>& offlineToken = std::nullopt);
     void OnPlayerLoaded(const Core::SessionId clientSessionId, const Core::RUID playerId,
                         const std::optional<Common::BotToken>& offlineToken,
-                        const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);
+                        const uint64_t ownerId, const bool isSuccess, const Core::DbResult& resultSets);
 
     // 같은 계정의 다른 접속이 남아 있으면 끊기를 지시하고(한 번만) 이 로그인은 LoginPreviousSessionClosing 으로 거절한다. 적재 전과 인증 확정 직전에 본다.
     [[nodiscard]] bool RefusePreviousConnection(const Core::SessionId clientSessionId, const Core::RUID playerId);

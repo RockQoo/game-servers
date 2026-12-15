@@ -4,10 +4,10 @@
 bool CurrencyCache::LoadFrom(const Core::DbResultSet& rows)
 {
     _currencies.clear();
-    for (const auto& row : rows)
+    for (const auto& rowValues : rows)
     {
-        const auto type = Core::GetInt64(row, 0);
-        const auto amount = Core::GetInt64(row, 1);
+        const auto type = Core::GetInt64(rowValues, 0);
+        const auto amount = Core::GetInt64(rowValues, 1);
         if (!type || !amount)
         {
             LOG.Error(ELogCategory::Db, "재화 적재 컬럼 형태가 예상과 다르다");

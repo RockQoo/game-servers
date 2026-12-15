@@ -75,22 +75,22 @@ struct PlayerInfo
     // 그 앞에 채운 캐시도 같이 본다.
     [[nodiscard]] bool IsAuthenticated() const noexcept
     {
-        return _authenticated.load(std::memory_order_acquire);
+        return _isAuthenticated.load(std::memory_order_acquire);
     }
     void SetAuthenticated() noexcept
     {
-        _authenticated.store(true, std::memory_order_release);
+        _isAuthenticated.store(true, std::memory_order_release);
     }
 
     // 퇴장 완료를 기다리는 동안 캐시를 지우지 않아야 종료 직전 UnitOfWork 가 늦게 와도 반영된다.
     // 원자값인 이유: 존 링크 레인(RemoveZoneLink)·TIMER·로그인 DB 레인이 읽는다.
     [[nodiscard]] bool IsLeaving() const noexcept
     {
-        return _leaving.load(std::memory_order_acquire);
+        return _isLeaving.load(std::memory_order_acquire);
     }
     void BeginLeaving() noexcept
     {
-        _leaving.store(true, std::memory_order_release);
+        _isLeaving.store(true, std::memory_order_release);
     }
 
     // 인증 확정에서는 인증 플래그보다 먼저 쓴다: 플래그를 acquire 로 본 TIMER 가 새 시각도 보게(반대면 DB 가 느린 로그인에서
@@ -110,13 +110,13 @@ struct PlayerInfo
     // 한 번 서면 내려가지 않는다(같은 계정이 다시 들어오면 새 객체다).
     [[nodiscard]] bool IsDisconnectRequested() const noexcept
     {
-        return _disconnectRequested.load(std::memory_order_relaxed);
+        return _isDisconnectRequested.load(std::memory_order_relaxed);
     }
 
     // exchange 결과로 정한다: 세우는 두 곳(무패킷 시간 초과 BASIC·새 로그인 DB 레인)이 다른 레인이라 읽고 따로 쓰면 둘 다 보낸다.
     [[nodiscard]] bool TryMarkDisconnectRequested() noexcept
     {
-        return !_disconnectRequested.exchange(true, std::memory_order_relaxed);
+        return !_isDisconnectRequested.exchange(true, std::memory_order_relaxed);
     }
 
     // 로그인 확정 때 주인이 바뀌어 옛 레인의 접속 종료와 새 레인의 존 배정(CompleteLogin)이 동시에 돌 수 있다. 이 잠금으로
@@ -132,7 +132,7 @@ struct PlayerInfo
 
     // 켜져 있으면 같은 연결의 다음 로그인을 거절한다: 겹치면 앞 요청의 조회 결과에 뒤 요청의 이름이 섞인다.
     // 성공하면 내리지 않는다(그 뒤로는 인증 플래그가 막는다).
-    bool loginInProgress{};
+    bool isLoginInProgress{};
 
     // 적재가 인증 플래그보다 앞이라 맨몸이어도 된다(그 뒤로는 playerId 레인이 읽기만 한다).
     Common::ECharacterClass characterClass{Common::ECharacterClass::None};
@@ -165,7 +165,7 @@ struct PlayerInfo
 
     // 결과 집합 순서가 usp_players_load 의 SELECT 순서와 맺은 계약이고, 그것을 아는 곳은 여기 하나다.
     // 잠금 없이 불러도 된다: 인증 플래그 전이라 다른 레인이 안 보고, 플래그의 release 가 채운 값까지 공개한다.
-    [[nodiscard]] bool LoadFrom(const Core::DbResult& dbResult);
+    [[nodiscard]] bool LoadFrom(const Core::DbResult& resultSets);
 
     // 이 사람에게 속한 것만 담는다: 어느 존·좌표로 넣을지(head)는 부르는 쪽이 적는다.
     // 캐시를 실어 보내지 않으면 전입한 존이 빈 우편함·지갑으로 시작한다.
@@ -174,7 +174,7 @@ struct PlayerInfo
     // 하나라도 어긋나면 스트림 전체를 버린다: 태스크 단위로 버리면 존이 통째로 적용한 트랜잭션이 World 에 반쪽으로 남는다.
     // 반영 전에 답이 나와야 해서 Apply 와 두 패스이고 본문을 두 번 읽는다(감수한 비용, 측정에서 보이면 고친다).
     // 거절은 버그 신호라 Error 로 남긴다(재시도·보정으로 덮지 않는다).
-    [[nodiscard]] bool VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) const;
+    [[nodiscard]] bool IsUnitOfWorkValid(const Common::Z2WUnitOfWorkStream& stream) const;
 
     // 메모리가 먼저다: 메모리가 권위이고 DB 는 따라간다(DB 실패는 되돌리지 않는다). 반대면 DB 에만 있는 값이 생겨
     // 핸드오프한 존이 그 변경을 모른다. commands 는 부르는 쪽이 트랜잭션 하나로 보낸다(UnitOfWork 하나 = 트랜잭션 하나).
@@ -203,9 +203,9 @@ private:
 
     std::atomic<Common::PlayerId::ValueType> _playerId{};
     std::atomic<uint64_t> _zoneKey{};
-    std::atomic<bool> _authenticated{};
-    std::atomic<bool> _leaving{};
+    std::atomic<bool> _isAuthenticated{};
+    std::atomic<bool> _isLeaving{};
     std::atomic<std::chrono::steady_clock::rep> _lastReceive{};
-    std::atomic<bool> _disconnectRequested{};
+    std::atomic<bool> _isDisconnectRequested{};
     std::mutex _zoneEntryMutex;
 };

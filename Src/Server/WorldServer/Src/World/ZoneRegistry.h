@@ -121,5 +121,5 @@ public:
 private:
     std::unordered_map<ZoneKey, ZoneInfo> _zones;
     // 불변: 대기 키는 _zones 에도 있다(대기의 population 은 비어 있고 올릴 때 만든다).
-    std::unordered_map<ZoneKey, ZoneInfo> _waiting;
+    std::unordered_map<ZoneKey, ZoneInfo> _waitingZones;
 };

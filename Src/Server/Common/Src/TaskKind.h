@@ -91,7 +91,7 @@ namespace Common
         return Core::Paired<typename TTask::ValueType>(std::move(next), std::move(prev));
     }
 
-    // 거절 이유는 PlayerInfo::VerifyUnitOfWork 의 Error 한 줄에 같이 싣는다: 여러 레인 로그가 섞여도 그 줄 하나로 가르게.
+    // 거절 이유는 PlayerInfo::IsUnitOfWorkValid 의 Error 한 줄에 같이 싣는다: 여러 레인 로그가 섞여도 그 줄 하나로 가르게.
     enum class ETaskVerifyResult : uint8_t
     {
         Ok,

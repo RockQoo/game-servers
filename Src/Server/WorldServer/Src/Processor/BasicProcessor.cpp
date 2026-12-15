@@ -254,16 +254,16 @@ void BasicProcessor::RegisterPackets()
 }
 
 void BasicProcessor::DispatchFromZone(const PacketId packetId, const Core::Session::SPtr& zoneSession,
-                                     const std::span<const byte> payload)
+                                     const std::span<const byte> payloadBytes)
 {
-    _zoneDispatcher.Dispatch(packetId, zoneSession, payload);
+    _zoneDispatcher.Dispatch(packetId, zoneSession, payloadBytes);
 }
 
 void BasicProcessor::RemoveZoneLink(const Core::SessionId zoneSessionId)
 {
-    const auto promoted = _zoneRegistry.WLock()->RemoveBySession(zoneSessionId);
+    const auto promotedKeys = _zoneRegistry.WLock()->RemoveBySession(zoneSessionId);
     LOG.Info(ELogCategory::Zone, "Zone 연결 종료").KV("SessionId", zoneSessionId);
-    for (const auto& key : promoted)
+    for (const auto& key : promotedKeys)
     {
         LOG.Info(ELogCategory::Zone, "대기하던 존 등록을 올림").KV("ZoneId", key.zoneId).KV("Channel", key.channel);
     }
@@ -276,7 +276,8 @@ void BasicProcessor::RemoveZoneLink(const Core::SessionId zoneSessionId)
     for (const auto& player : players)
     {
         if (!player->IsLeaving()
-            || (!std::ranges::contains(promoted, player->GetZoneKey()) && _zoneRegistry->Find(player->GetZoneKey())))
+            || (!std::ranges::contains(promotedKeys, player->GetZoneKey())
+                && _zoneRegistry->Find(player->GetZoneKey())))
         {
             continue;
         }
@@ -366,7 +367,7 @@ void BasicProcessor::HandleFromZonePlayer(const Core::Session::SPtr& zoneSession
 }
 
 void BasicProcessor::BounceToCurrentZone(const ZoneStreamContext& context, const PacketId innerPacketId,
-                                         const std::span<const byte> innerPayload)
+                                         const std::span<const byte> innerPayloadBytes)
 {
     // 같은 링크로 먼저 온 이동 요청 뒤에 같은 레인에서 돌므로 여기서 보는 zoneId 는 이동이 끝난 뒤의 존이다.
     const auto playerId = context.playerId;
@@ -388,7 +389,7 @@ void BasicProcessor::BounceToCurrentZone(const ZoneStreamContext& context, const
     LOG.Debug(ELogCategory::Zone, "되돌아온 요청을 지금 존으로 다시 넣음")
         .KV("PlayerId", playerId).KV("ZoneId", player->GetZoneId());
     Common::SendPlayerStream(zoneLink->zoneSession, PacketId::W2ZPlayerStream, playerId, context.clientSessionId,
-                             innerPacketId, innerPayload);
+                             innerPacketId, innerPayloadBytes);
 }
 
 void BasicProcessor::HandleLeaveZoneDone(const ZoneStreamContext& context, const Common::Z2WLeaveZoneDone& packet)
@@ -554,12 +555,12 @@ void BasicProcessor::HandleForwardToWorld(const Core::Session::SPtr& /*zoneSessi
     WorldPerf::Instance().AddRelay(1, packet.rawBytes.size());
 }
 
-void BasicProcessor::ForwardClientBundle(const std::span<const byte> payload)
+void BasicProcessor::ForwardClientBundle(const std::span<const byte> payloadBytes)
 {
-    const auto gatewayLinkId = Common::PeekClientBundleLink(payload);
+    const auto gatewayLinkId = Common::PeekClientBundleLink(payloadBytes);
     if (!gatewayLinkId)
     {
-        LOG.Warning(ELogCategory::Zone, "묶음 머리를 읽을 수 없는 패킷, 버림").KV("PayloadSize", payload.size());
+        LOG.Warning(ELogCategory::Zone, "묶음 머리를 읽을 수 없는 패킷, 버림").KV("PayloadSize", payloadBytes.size());
         return;
     }
 
@@ -572,7 +573,7 @@ void BasicProcessor::ForwardClientBundle(const std::span<const byte> payload)
             gatewaySession = found->second;
         }
     }
-    const auto records = payload.subspan(Common::kClientBundleLinkBytes);
+    const auto records = payloadBytes.subspan(Common::kClientBundleLinkBytes);
     if (!gatewaySession)
     {
         DropClientBundle(*gatewayLinkId, records);
@@ -711,14 +712,14 @@ void BasicProcessor::OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAl
     // 고를 때의 접속(clientSessionId)으로 찾는다: playerId 로 찾으면 재로그인 뒤 남은 옛 접속을 못 끊는다.
     // 로그인 전 후보는 인증됨(이제 playerId 레인 몫)·DB 왕복 중(결말에서 시각을 다시 센다)이면 거른다.
     // 로그인 뒤 후보는 찾은 접속의 playerId 가 이 레인 주인일 때만 본다(그 레인 전용 값을 읽는 자리라서).
-    // 전제: loginInProgress 가 꺼져 있으면 인증을 세울 DB 왕복이 없어 그 사이 인증이 바뀌지 않는다.
+    // 전제: isLoginInProgress 가 꺼져 있으면 인증을 세울 DB 왕복이 없어 그 사이 인증이 바뀌지 않는다.
     const auto now = _keepAlive.Now();
     const auto player = _playerManager->Get(body.clientSessionId);
     if (!player || player->IsDisconnectRequested() || !player->gatewaySession || !_keepAlive.IsExpired(*player, now))
     {
         return;
     }
-    if (body.beforeLogin ? (player->IsAuthenticated() || player->loginInProgress)
+    if (body.isBeforeLogin ? (player->IsAuthenticated() || player->isLoginInProgress)
                          : player->GetPlayerId().Value() != owner.value)
     {
         return;
@@ -735,7 +736,7 @@ void BasicProcessor::OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAl
 
     LOG.Warning(ELogCategory::Gateway, "클라이언트 무패킷 시간 초과, Gateway 에 끊기를 지시한다")
         .KV("ClientSessionId", body.clientSessionId).KV("PlayerId", player->GetPlayerId())
-        .KV("BeforeLogin", body.beforeLogin)
+        .KV("BeforeLogin", body.isBeforeLogin)
         .KV("SilentMs", std::chrono::duration_cast<std::chrono::milliseconds>(now - player->GetLastReceive()).count())
         .KV("TimeoutMs", _keepAlive.Settings().timeout.count());
 }
@@ -828,9 +829,9 @@ void BasicProcessor::ReturnToSourceZone(PlayerInfo& player, Common::Z2WZoneTrans
     }
 
     // xMax/yMax 는 배타적 경계라 그대로 쓰면 다시 "구간 밖"이다.
-    constexpr float Epsilon = 0.001f;
-    transfer.x = std::clamp(transfer.x, sourceZoneLink->xMin, sourceZoneLink->xMax - Epsilon);
-    transfer.y = std::clamp(transfer.y, sourceZoneLink->yMin, sourceZoneLink->yMax - Epsilon);
+    constexpr float kEpsilon = 0.001f;
+    transfer.x = std::clamp(transfer.x, sourceZoneLink->xMin, sourceZoneLink->xMax - kEpsilon);
+    transfer.y = std::clamp(transfer.y, sourceZoneLink->yMin, sourceZoneLink->yMax - kEpsilon);
 
     const Common::W2ZEnterZoneHead enterZone = Common::ToEnterZoneHead(transfer, transfer.zoneId);
 
@@ -859,8 +860,8 @@ void BasicProcessor::HandleUnitOfWorkStream(const ZoneStreamContext& context,
     }
 
     // 반영 전에 전부 검사해 하나라도 어긋나면 스트림 전체를 버린다: 일부만 반영하면 어디에도 없던 상태가 생긴다.
-    // 버린 뒤 캐시·DB 는 옛 값에 머물러 VerifyUnitOfWork 의 로그가 유일한 단서다.
-    if (!player->VerifyUnitOfWork(packet))
+    // 버린 뒤 캐시·DB 는 옛 값에 머물러 IsUnitOfWorkValid 의 로그가 유일한 단서다.
+    if (!player->IsUnitOfWorkValid(packet))
     {
         return;
     }

@@ -8,20 +8,20 @@ std::expected<ZoneRegistry::EAddResult, std::string_view> ZoneRegistry::Add(
     const float xMin, const float xMax, const float yMin, const float yMax)
 {
     // NaN 은 비교가 모두 거짓이라 min < max 만으로도 걸리지만, 무한대까지 막으려고 유한한지 따로 본다.
-    const bool finite = std::isfinite(xMin) && std::isfinite(xMax) && std::isfinite(yMin) && std::isfinite(yMax);
-    if (!finite || !(xMin < xMax) || !(yMin < yMax))
+    const bool isFinite = std::isfinite(xMin) && std::isfinite(xMax) && std::isfinite(yMin) && std::isfinite(yMax);
+    if (!isFinite || !(xMin < xMax) || !(yMin < yMax))
     {
         return std::unexpected(std::string_view{"사각형이 유한하지 않거나 min < max 가 아니다"});
     }
 
     if (const auto found = _zones.find(key); found != _zones.end() && found->second.zoneSession != zoneSession)
     {
-        if (const auto waiting = _waiting.find(key);
-            waiting != _waiting.end() && waiting->second.zoneSession != zoneSession)
+        if (const auto waiting = _waitingZones.find(key);
+            waiting != _waitingZones.end() && waiting->second.zoneSession != zoneSession)
         {
             return std::unexpected(std::string_view{"같은 존·채널을 다른 연결이 이미 등록했고 대기 자리도 찼다"});
         }
-        _waiting[key] = ZoneInfo{zoneSession, xMin, xMax, yMin, yMax, nullptr};
+        _waitingZones[key] = ZoneInfo{zoneSession, xMin, xMax, yMin, yMax, nullptr};
         return EAddResult::Waiting;
     }
 
@@ -37,25 +37,25 @@ std::vector<ZoneKey> ZoneRegistry::RemoveBySession(const Core::SessionId session
         return entry.second.zoneSession && entry.second.zoneSession->Id() == sessionId;
     };
 
-    const auto removed = _zones | std::views::filter(ownedBySession) | std::views::keys
+    const auto removedKeys = _zones | std::views::filter(ownedBySession) | std::views::keys
         | std::ranges::to<std::vector>();
     std::erase_if(_zones, ownedBySession);
-    std::erase_if(_waiting, ownedBySession);
+    std::erase_if(_waitingZones, ownedBySession);
 
-    std::vector<ZoneKey> promoted;
-    for (const auto key : removed)
+    std::vector<ZoneKey> promotedKeys;
+    for (const auto key : removedKeys)
     {
-        const auto waiting = _waiting.find(key);
-        if (waiting == _waiting.end())
+        const auto waiting = _waitingZones.find(key);
+        if (waiting == _waitingZones.end())
         {
             continue;
         }
         waiting->second.population = std::make_shared<std::atomic<int32_t>>(0);
         _zones.emplace(key, std::move(waiting->second));
-        _waiting.erase(waiting);
-        promoted.push_back(key);
+        _waitingZones.erase(waiting);
+        promotedKeys.push_back(key);
     }
-    return promoted;
+    return promotedKeys;
 }
 
 std::optional<ZoneInfo> ZoneRegistry::Find(const ZoneKey key) const

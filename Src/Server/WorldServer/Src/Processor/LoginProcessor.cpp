@@ -55,7 +55,7 @@ void LoginProcessor::Register()
 
 void LoginProcessor::HandleClientPacket(const Core::Session::SPtr& gatewaySession,
                                         const Core::SessionId clientSessionId, const PacketId packetId,
-                                        const std::span<const byte> payload)
+                                        const std::span<const byte> payloadBytes)
 {
     if (!_clientDispatcher.HasHandler(packetId))
     {
@@ -64,7 +64,7 @@ void LoginProcessor::HandleClientPacket(const Core::Session::SPtr& gatewaySessio
         return;
     }
 
-    _clientDispatcher.Dispatch(packetId, LoginContext{gatewaySession, clientSessionId}, payload);
+    _clientDispatcher.Dispatch(packetId, LoginContext{gatewaySession, clientSessionId}, payloadBytes);
 }
 
 void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WLogin& packet)
@@ -101,12 +101,12 @@ void LoginProcessor::HandleLogin(const LoginContext& context, const Common::C2WL
         return;
     }
 
-    if (client->loginInProgress)
+    if (client->isLoginInProgress)
     {
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginInProgress, 0, {});
         return;
     }
-    client->loginInProgress = true;
+    client->isLoginInProgress = true;
 
     // 표가 아니라 그 사람을 고치는 것이라 쓰기 잠금이 필요 없다(이 세션 레인 전용).
     client->playerName = playerName;
@@ -134,7 +134,7 @@ void LoginProcessor::HandleOfflineLogin(const LoginContext& context, const Commo
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginAlreadyAuthenticated, 0, {});
         return;
     }
-    if (client->loginInProgress)
+    if (client->isLoginInProgress)
     {
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginInProgress, 0, {});
         return;
@@ -162,7 +162,7 @@ void LoginProcessor::HandleOfflineLogin(const LoginContext& context, const Commo
         return;
     }
 
-    client->loginInProgress = true;
+    client->isLoginInProgress = true;
     client->playerName = *playerName;
     LoadPlayerContent(clientSessionId, playerId.Value(), packet.token);
 }
@@ -171,7 +171,7 @@ void LoginProcessor::HandleDevBotProof(const LoginContext& context, const Common
 {
     const auto client = _playerManager->Get(context.clientSessionId);
     // 로그인 앞에서만 받는다: 그 뒤에 바꾸면 이미 정한 봇 종류와 어긋난다.
-    if (!client || client->IsAuthenticated() || client->loginInProgress)
+    if (!client || client->IsAuthenticated() || client->isLoginInProgress)
     {
         LOG.Warning(ELogCategory::Gateway, "로그인 앞이 아닌 개발 봇 증명, 버림").KV("ClientSessionId", context.clientSessionId);
         return;
@@ -190,11 +190,11 @@ void LoginProcessor::SelectPlayer(const Core::SessionId clientSessionId, const s
 
 void LoginProcessor::OnPlayerSelected(const std::string& playerName, const std::string& password,
                                       const Common::ECharacterClass characterClass,
-                                      const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult)
+                                      const uint64_t ownerId, const bool isSuccess, const Core::DbResult& resultSets)
 {
     const auto clientSessionId = static_cast<Core::SessionId>(ownerId);
 
-    if (!succeeded)
+    if (!isSuccess)
     {
         PostFailure(clientSessionId, EErrorCode::LoginDbFailure);
         return;
@@ -209,10 +209,10 @@ void LoginProcessor::OnPlayerSelected(const std::string& playerName, const std::
     }
 
     // 비밀번호는 서버에서 비교한다: SP 에서 하면 평문이 와이어와 DB 로그에 남는다.
-    if (const auto* const row = Core::FirstRow(dbResult); row != nullptr)
+    if (const auto* const rowValues = Core::FirstRow(resultSets); rowValues != nullptr)
     {
-        const auto playerId = Core::GetInt64(*row, 0);
-        const auto storedHash = Core::GetString(*row, 2);
+        const auto playerId = Core::GetInt64(*rowValues, 0);
+        const auto storedHash = Core::GetString(*rowValues, 2);
         if (!playerId || !storedHash)
         {
             LOG.Error(ELogCategory::Db, "usp_players_select의 결과 컬럼 형태가 예상과 다르다")
@@ -221,7 +221,7 @@ void LoginProcessor::OnPlayerSelected(const std::string& playerName, const std::
             return;
         }
 
-        if (!VerifyPassword(password, *storedHash))
+        if (!IsPasswordCorrect(password, *storedHash))
         {
             PostFailure(clientSessionId, EErrorCode::LoginWrongPassword);
             return;
@@ -231,7 +231,7 @@ void LoginProcessor::OnPlayerSelected(const std::string& playerName, const std::
         return;
     }
 
-    // 실패 경로로 닫아야 같은 연결이 직업을 붙여 다시 보낼 수 있다(loginInProgress 를 내린다).
+    // 실패 경로로 닫아야 같은 연결이 직업을 붙여 다시 보낼 수 있다(isLoginInProgress 를 내린다).
     if (characterClass == Common::ECharacterClass::None)
     {
         PostFailure(clientSessionId, EErrorCode::LoginClassRequired);
@@ -266,18 +266,18 @@ void LoginProcessor::CreatePlayer(const Core::SessionId clientSessionId, const s
 
 void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const std::string& playerName,
                                      const std::string& password, const Common::ECharacterClass characterClass,
-                                     const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult)
+                                     const uint64_t ownerId, const bool isSuccess, const Core::DbResult& resultSets)
 {
     const auto clientSessionId = static_cast<Core::SessionId>(ownerId);
 
-    if (!succeeded)
+    if (!isSuccess)
     {
         PostFailure(clientSessionId, EErrorCode::LoginDbFailure);
         return;
     }
 
-    const auto* const row = Core::FirstRow(dbResult);
-    const auto confirmedPlayerId = row != nullptr ? Core::GetInt64(*row, 0) : std::nullopt;
+    const auto* const rowValues = Core::FirstRow(resultSets);
+    const auto confirmedPlayerId = rowValues != nullptr ? Core::GetInt64(*rowValues, 0) : std::nullopt;
     if (!confirmedPlayerId)
     {
         LOG.Error(ELogCategory::Db, "usp_players_upsert가 player_id를 돌려주지 않았다")
@@ -342,9 +342,9 @@ bool LoginProcessor::RefuseOfflineLoginWithoutTicket(const Core::SessionId clien
 
 void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const Core::RUID playerId,
                                     const std::optional<Common::BotToken>& offlineToken,
-                                    const uint64_t /*ownerId*/, const bool succeeded, const Core::DbResult& dbResult)
+                                    const uint64_t /*ownerId*/, const bool isSuccess, const Core::DbResult& resultSets)
 {
-    if (!succeeded)
+    if (!isSuccess)
     {
         // 빈 캐시로 들여보내면 다음 쓰기(재화는 절대값 UPDATE)가 DB 의 실제 값을 덮어쓴다.
         PostFailure(clientSessionId, EErrorCode::LoginDbFailure);
@@ -368,7 +368,7 @@ void LoginProcessor::OnPlayerLoaded(const Core::SessionId clientSessionId, const
         return;
     }
 
-    if (!player->LoadFrom(dbResult))
+    if (!player->LoadFrom(resultSets))
     {
         PostFailure(clientSessionId, EErrorCode::LoginDbFailure);
         return;
@@ -431,8 +431,9 @@ bool LoginProcessor::RefusePreviousConnection(const Core::SessionId clientSessio
 
     // 같은 계정의 두 접속을 함께 살리지 않는다: 존은 playerId 하나에 Player 하나라 새 접속이 옛 Player 를 쓰고 옛 접속 퇴장이 그것을 지운다.
     // 보낼지는 exchange 결과로 정한다(TryMarkDisconnectRequested): 무패킷 시간 초과(그 사람 BASIC)와 겹쳐도 하나만 보낸다.
-    const bool cut = !previous->IsLeaving() && previous->gatewaySession && previous->TryMarkDisconnectRequested();
-    if (cut)
+    const bool isPreviousCut =
+        !previous->IsLeaving() && previous->gatewaySession && previous->TryMarkDisconnectRequested();
+    if (isPreviousCut)
     {
         Common::SendPacket(
             previous->gatewaySession,
@@ -441,7 +442,7 @@ bool LoginProcessor::RefusePreviousConnection(const Core::SessionId clientSessio
 
     LOG.Info(ELogCategory::Gateway, "같은 계정의 앞선 접속이 남아 있어 로그인을 잠시 거절")
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", playerId)
-        .KV("PreviousClientSessionId", previous->clientSessionId).KV("CutPrevious", cut);
+        .KV("PreviousClientSessionId", previous->clientSessionId).KV("CutPrevious", isPreviousCut);
     PostFailure(clientSessionId, EErrorCode::LoginPreviousSessionClosing);
     return true;
 }
@@ -464,9 +465,9 @@ void LoginProcessor::OnLoginFailure(const Core::OwnerId& owner, const LoginFailu
         return;
     }
 
-    // 모든 실패가 여기 모여 loginInProgress 를 내리므로 같은 연결로 다시 시도할 수 있다.
+    // 모든 실패가 여기 모여 isLoginInProgress 를 내리므로 같은 연결로 다시 시도할 수 있다.
     // 시각을 다시 센다: 로그인 패킷 시각 그대로면 DB 가 느릴 때 실패 응답과 거의 같이 끊겨 다시 시도할 틈이 없다.
-    client->loginInProgress = false;
+    client->isLoginInProgress = false;
     client->TouchReceive(_keepAlive.Now());
 
     SendLoginResult(client->gatewaySession, clientSessionId, body.errorCode, 0, {});

@@ -22,11 +22,11 @@ namespace
     void ExpectPickupWrittenOnce(const std::vector<DbRequest>& requests)
     {
         const auto writes = requests
-            | std::views::filter([](const auto& request) { return request.Calls("dbo.usp_items_upsert"); })
+            | std::views::filter([](const auto& request) { return request.HasProcedure("dbo.usp_items_upsert"); })
             | std::ranges::to<std::vector>();
         ASSERT_EQ(writes.size(), 1u) << "줍기 결과는 DB 에 정확히 한 번 나간다";
-        EXPECT_TRUE(writes[0].Calls("dbo.usp_currencies_upsert")) << "골드와 아이템이 한 트랜잭션";
-        EXPECT_TRUE(writes[0].useTransaction);
+        EXPECT_TRUE(writes[0].HasProcedure("dbo.usp_currencies_upsert")) << "골드와 아이템이 한 트랜잭션";
+        EXPECT_TRUE(writes[0].shouldUseTransaction);
         EXPECT_EQ(writes[0].ownerId, kPlayer.Value()) << "DB 레인의 주인은 playerId(재접속 적재와 같은 줄)";
     }
 
@@ -45,9 +45,9 @@ namespace
 
         const auto requests = DbRequests();
         ASSERT_EQ(requests.size(), 2u);
-        EXPECT_TRUE(requests[0].Calls("dbo.usp_players_select"));
+        EXPECT_TRUE(requests[0].HasProcedure("dbo.usp_players_select"));
         EXPECT_EQ(requests[0].ownerId, static_cast<int64_t>(kClient)) << "이름 조회는 접속(세션) 레인";
-        EXPECT_TRUE(requests[1].Calls("dbo.usp_players_load"));
+        EXPECT_TRUE(requests[1].HasProcedure("dbo.usp_players_load"));
         EXPECT_EQ(requests[1].ownerId, kPlayer.Value()) << "콘텐츠 적재는 playerId 레인";
 
         const auto results = LoginResults(TakeGateway(), kClient);
@@ -125,11 +125,11 @@ namespace
         std::optional<size_t> reload;
         for (const auto& [index, request] : std::views::enumerate(DbRequests()))
         {
-            if (request.Calls("dbo.usp_items_upsert"))
+            if (request.HasProcedure("dbo.usp_items_upsert"))
             {
                 write = static_cast<size_t>(index);
             }
-            if (request.Calls("dbo.usp_players_load"))
+            if (request.HasProcedure("dbo.usp_players_load"))
             {
                 // 마지막 것 = 재접속의 적재
                 reload = static_cast<size_t>(index);
@@ -153,10 +153,10 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Pump());
 
         EXPECT_EQ(LeaveReasons(TakeZoneStream(_zone1)), (std::vector{Common::ELeaveReason::Handoff}));
-        const auto toTarget = TakeZoneStream(_zone2);
-        ASSERT_EQ(toTarget.size(), 2u);
-        EXPECT_EQ(toTarget[0].innerPacketId, PacketId::W2ZEnterZone) << "대상 존에 입장이 먼저";
-        EXPECT_EQ(LeaveReasons(toTarget), (std::vector{Common::ELeaveReason::Disconnect})) << "그 뒤 퇴장(접속 종료)";
+        const auto targetFrames = TakeZoneStream(_zone2);
+        ASSERT_EQ(targetFrames.size(), 2u);
+        EXPECT_EQ(targetFrames[0].innerPacketId, PacketId::W2ZEnterZone) << "대상 존에 입장이 먼저";
+        EXPECT_EQ(LeaveReasons(targetFrames), (std::vector{Common::ELeaveReason::Disconnect})) << "그 뒤 퇴장(접속 종료)";
         EXPECT_EQ(Population(ZoneId{1}), 0);
         EXPECT_EQ(Population(ZoneId{2}), 1);
 
@@ -208,9 +208,9 @@ namespace
         const auto requestsBefore = DbRequests().size();
         ASSERT_NO_FATAL_FAILURE(LoginUntilLoad(kReconnect, kPlayer, "flow_reconnect_a"));
 
-        const auto refused = LoginResults(TakeGateway(), kReconnect);
-        ASSERT_EQ(refused.size(), 1u);
-        EXPECT_EQ(refused[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
+        const auto refusedLogins = LoginResults(TakeGateway(), kReconnect);
+        ASSERT_EQ(refusedLogins.size(), 1u);
+        EXPECT_EQ(refusedLogins[0].errorCode, EErrorCode::LoginPreviousSessionClosing);
         EXPECT_EQ(DbRequests().size(), requestsBefore + 1) << "이름 조회만 나가고 콘텐츠 적재는 나가지 않는다";
 
         ZoneSendsFor(_zone1, kPlayer, kClient, LastPickup());
@@ -224,7 +224,7 @@ namespace
         const auto requests = DbRequests();
         const auto write = std::ranges::find_if(requests, [](const auto& request)
         {
-            return request.Calls("dbo.usp_items_upsert");
+            return request.HasProcedure("dbo.usp_items_upsert");
         });
         ASSERT_NE(write, requests.end()) << "옛 접속의 마지막 줍기가 DB 에 나갔다";
         EXPECT_LT(static_cast<size_t>(write - requests.begin()), load) << "적재가 줍기 쓰기 뒤에 줄 선다";

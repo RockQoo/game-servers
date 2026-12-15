@@ -64,10 +64,10 @@ namespace
         return out;
     }
 
-    [[nodiscard]] bool DecodeBase64(const std::string_view text, std::vector<uint8_t>& out)
+    [[nodiscard]] bool TryDecodeBase64(const std::string_view text, std::vector<uint8_t>& outBytes)
     {
-        out.clear();
-        out.reserve(text.size() * 3 / 4);
+        outBytes.clear();
+        outBytes.reserve(text.size() * 3 / 4);
 
         uint32_t accumulator = 0;
         int32_t bitsCollected = 0;
@@ -91,7 +91,7 @@ namespace
             if (bitsCollected >= 8)
             {
                 bitsCollected -= 8;
-                out.push_back(static_cast<uint8_t>((accumulator >> bitsCollected) & 0xFF));
+                outBytes.push_back(static_cast<uint8_t>((accumulator >> bitsCollected) & 0xFF));
             }
         }
 
@@ -99,25 +99,25 @@ namespace
     }
 
     // memcmp 를 쓰지 않는다: 일찍 반환하면 응답 시간으로 해시 앞부분을 한 바이트씩 맞춰볼 수 있다.
-    [[nodiscard]] bool EqualsConstantTime(const std::vector<uint8_t>& left,
-                                          const std::array<uint8_t, kHashLength>& right) noexcept
+    [[nodiscard]] bool IsEqualInConstantTime(const std::vector<uint8_t>& leftBytes,
+                                             const std::array<uint8_t, kHashLength>& rightBytes) noexcept
     {
-        if (left.size() != right.size())
+        if (leftBytes.size() != rightBytes.size())
         {
             return false;
         }
 
         uint8_t difference = 0;
-        for (size_t index = 0; index < left.size(); ++index)
+        for (size_t index = 0; index < leftBytes.size(); ++index)
         {
-            difference |= static_cast<uint8_t>(left[index] ^ right[index]);
+            difference |= static_cast<uint8_t>(leftBytes[index] ^ rightBytes[index]);
         }
         return difference == 0;
     }
 
-    [[nodiscard]] bool DeriveKey(const std::string& password, const std::vector<uint8_t>& salt,
-                                 const uint64_t iterations,
-                                 std::array<uint8_t, kHashLength>& out)
+    [[nodiscard]] bool TryDeriveKey(const std::string& password, const std::vector<uint8_t>& saltBytes,
+                                    const uint64_t iterations,
+                                    std::array<uint8_t, kHashLength>& outBytes)
     {
         BCRYPT_ALG_HANDLE algorithm = nullptr;
 
@@ -132,10 +132,10 @@ namespace
             algorithm,
             reinterpret_cast<PUCHAR>(const_cast<char*>(password.data())),
             static_cast<ULONG>(password.size()),
-            salt.empty() ? nullptr : const_cast<PUCHAR>(salt.data()),
-            static_cast<ULONG>(salt.size()),
+            saltBytes.empty() ? nullptr : const_cast<PUCHAR>(saltBytes.data()),
+            static_cast<ULONG>(saltBytes.size()),
             iterations,
-            out.data(), static_cast<ULONG>(out.size()), 0);
+            outBytes.data(), static_cast<ULONG>(outBytes.size()), 0);
 
         BCryptCloseAlgorithmProvider(algorithm, 0);
         return BCRYPT_SUCCESS(status);
@@ -147,7 +147,7 @@ namespace
     constexpr size_t kSaltLength = 16;
 }
 
-bool VerifyPassword(const std::string& password, const std::string& storedHash)
+bool IsPasswordCorrect(const std::string& password, const std::string& storedHash)
 {
     const auto firstDot = storedHash.find('.');
     if (firstDot == std::string::npos)
@@ -170,38 +170,38 @@ bool VerifyPassword(const std::string& password, const std::string& storedHash)
         return false;
     }
 
-    std::vector<uint8_t> salt;
-    std::vector<uint8_t> expected;
-    if (!DecodeBase64(std::string_view(storedHash).substr(firstDot + 1, secondDot - firstDot - 1), salt)
-        || !DecodeBase64(std::string_view(storedHash).substr(secondDot + 1), expected))
+    std::vector<uint8_t> saltBytes;
+    std::vector<uint8_t> expectedBytes;
+    if (!TryDecodeBase64(std::string_view(storedHash).substr(firstDot + 1, secondDot - firstDot - 1), saltBytes)
+        || !TryDecodeBase64(std::string_view(storedHash).substr(secondDot + 1), expectedBytes))
     {
         return false;
     }
 
-    std::array<uint8_t, kHashLength> derived{};
-    if (!DeriveKey(password, salt, iterations, derived))
+    std::array<uint8_t, kHashLength> derivedBytes{};
+    if (!TryDeriveKey(password, saltBytes, iterations, derivedBytes))
     {
         return false;
     }
 
-    return EqualsConstantTime(expected, derived);
+    return IsEqualInConstantTime(expectedBytes, derivedBytes);
 }
 
 std::string HashPassword(const std::string& password)
 {
     // std::mt19937 은 시드만 알면 재현되므로 솔트에 쓸 수 없다.
-    std::vector<uint8_t> salt(kSaltLength);
-    if (!BCRYPT_SUCCESS(BCryptGenRandom(nullptr, salt.data(), static_cast<ULONG>(salt.size()),
+    std::vector<uint8_t> saltBytes(kSaltLength);
+    if (!BCRYPT_SUCCESS(BCryptGenRandom(nullptr, saltBytes.data(), static_cast<ULONG>(saltBytes.size()),
                                         BCRYPT_USE_SYSTEM_PREFERRED_RNG)))
     {
         return {};
     }
 
-    std::array<uint8_t, kHashLength> derived{};
-    if (!DeriveKey(password, salt, kSignUpIterations, derived))
+    std::array<uint8_t, kHashLength> derivedBytes{};
+    if (!TryDeriveKey(password, saltBytes, kSignUpIterations, derivedBytes))
     {
         return {};
     }
 
-    return std::to_string(kSignUpIterations) + "." + EncodeBase64(salt) + "." + EncodeBase64(derived);
+    return std::to_string(kSignUpIterations) + "." + EncodeBase64(saltBytes) + "." + EncodeBase64(derivedBytes);
 }

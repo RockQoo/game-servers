@@ -58,16 +58,16 @@ bool BotRegistry::HasTicket(const Common::PlayerId playerId, const Clock::time_p
     return found != _tickets.end() && now < found->second.expiresAt;
 }
 
-bool BotRegistry::SameToken(const Common::BotToken& left, const Common::BotToken& right) noexcept
+bool BotRegistry::IsSameToken(const Common::BotToken& left, const Common::BotToken& right) noexcept
 {
     // 128비트를 한 번에 비교한다(앞 절반만 맞아도 일찍 빠지는 비교로 자리를 하나씩 맞혀 가지 못하게).
     return ((left.high ^ right.high) | (left.low ^ right.low)) == 0;
 }
 
-bool BotRegistry::Matches(const Ticket& ticket, const Common::BotToken& token,
-                          const Clock::time_point now) const noexcept
+bool BotRegistry::IsMatching(const Ticket& ticket, const Common::BotToken& token,
+                             const Clock::time_point now) const noexcept
 {
-    return SameToken(ticket.token, token) && now < ticket.expiresAt;
+    return IsSameToken(ticket.token, token) && now < ticket.expiresAt;
 }
 
 std::optional<std::string> BotRegistry::PeekTicket(const Common::PlayerId playerId, const Common::BotToken& token,
@@ -75,7 +75,7 @@ std::optional<std::string> BotRegistry::PeekTicket(const Common::PlayerId player
 {
     const std::lock_guard lock(_mutex);
     const auto found = _tickets.find(playerId.Value());
-    if (found == _tickets.end() || !Matches(found->second, token, now))
+    if (found == _tickets.end() || !IsMatching(found->second, token, now))
     {
         return std::nullopt;
     }
@@ -93,7 +93,7 @@ bool BotRegistry::TryConsumeTicket(const Common::PlayerId playerId, const Common
 {
     const std::lock_guard lock(_mutex);
     const auto found = _tickets.find(playerId.Value());
-    if (found == _tickets.end() || !Matches(found->second, token, now))
+    if (found == _tickets.end() || !IsMatching(found->second, token, now))
     {
         return false;
     }
@@ -118,7 +118,7 @@ bool BotRegistry::IsDevBot(const std::string& playerName, const std::optional<Co
     }
     const std::lock_guard lock(_mutex);
     const auto found = _devBots.find(playerName);
-    return found != _devBots.end() && SameToken(found->second, *proof);
+    return found != _devBots.end() && IsSameToken(found->second, *proof);
 }
 
 size_t BotRegistry::TicketCount() const

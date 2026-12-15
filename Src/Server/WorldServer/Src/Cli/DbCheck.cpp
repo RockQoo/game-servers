@@ -36,19 +36,19 @@ int32_t RunDbCheck(const std::string& connectionString)
     {
         Core::DbConnection dbConnection(connectionString);
 
-        Core::DbResult dbResult;
+        Core::DbResult resultSets;
         dbConnection.Execute({Core::DbCommand{"dbo.usp_players_select", {std::string("tester1")}}},
-                           false, &dbResult);
+                           false, &resultSets);
 
-        const auto* const row = Core::FirstRow(dbResult);
-        if (row == nullptr)
+        const auto* const rowValues = Core::FirstRow(resultSets);
+        if (rowValues == nullptr)
         {
             std::cout << "[dbcheck] FAIL: tester1 계정이 없습니다. Src/Server/Sql/README.md 순서대로 스키마와 시드를 먼저 적용하세요.\n";
             return EXIT_FAILURE;
         }
 
-        const auto playerId = Core::GetInt64(*row, 0);
-        const auto storedHash = Core::GetString(*row, 2);
+        const auto playerId = Core::GetInt64(*rowValues, 0);
+        const auto storedHash = Core::GetString(*rowValues, 2);
         if (!playerId || !storedHash)
         {
             std::cout << "[dbcheck] FAIL: usp_players_select의 결과 컬럼 형태가 예상과 다릅니다.\n";
@@ -58,13 +58,13 @@ int32_t RunDbCheck(const std::string& connectionString)
         std::cout << "[dbcheck] 조회 OK  playerId=" << *playerId << "\n";
 
         // 시드 해시는 .NET Rfc2898DeriveBytes 로 만들었다: 통과하면 CNG 구현과 .NET 이 같은 값을 낸다는 교차 검증이다.
-        const bool correct = VerifyPassword("0000", *storedHash);
-        const bool wrong = VerifyPassword("wrong-password", *storedHash);
+        const bool isCorrectAccepted = IsPasswordCorrect("0000", *storedHash);
+        const bool isWrongAccepted = IsPasswordCorrect("wrong-password", *storedHash);
 
-        std::cout << "[dbcheck] 비밀번호 정답 검증: " << (correct ? "PASS" : "FAIL") << "\n";
-        std::cout << "[dbcheck] 오답 거부 검증:   " << (!wrong ? "PASS" : "FAIL") << "\n";
+        std::cout << "[dbcheck] 비밀번호 정답 검증: " << (isCorrectAccepted ? "PASS" : "FAIL") << "\n";
+        std::cout << "[dbcheck] 오답 거부 검증:   " << (!isWrongAccepted ? "PASS" : "FAIL") << "\n";
 
-        return (correct && !wrong) ? EXIT_SUCCESS : EXIT_FAILURE;
+        return (isCorrectAccepted && !isWrongAccepted) ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (const Core::DbException& ex)
     {

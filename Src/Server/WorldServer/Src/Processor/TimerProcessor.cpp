@@ -66,7 +66,7 @@ void TimerProcessor::OnKeepAliveTick(const Core::OwnerId& /*owner*/)
     {
         // 인증 플래그를 마지막 수신보다 먼저 읽는다: 인증 확정이 시각을 먼저 쓰고 플래그를 release 로 세우므로 인증을 봤으면
         // 시각은 확정 뒤 값이다(PlayerInfo::TouchReceive 주석).
-        const bool authenticated = player->IsAuthenticated();
+        const bool isAuthenticated = player->IsAuthenticated();
         if (!_keepAlive.IsExpired(*player, now))
         {
             continue;
@@ -80,12 +80,13 @@ void TimerProcessor::OnKeepAliveTick(const Core::OwnerId& /*owner*/)
         // 사람 레인에 바로 넣지 않고 Gateway 단계 레인을 거친다: 클라이언트 패킷과 같은 줄에 서야 이미 받았지만 아직 못 넘긴
         // 패킷을 후보가 앞지르지 않는다(앞지르면 낡은 시각으로 살아 있는 클라이언트를 끊는다).
         ++expired;
-        const auto owner = authenticated ? Core::OwnerId{player->GetPlayerId().Value()}
+        const auto owner = isAuthenticated ? Core::OwnerId{player->GetPlayerId().Value()}
                                          : Core::OwnerId{static_cast<int64_t>(player->clientSessionId)};
         Core::PushMsg<Core::EProducerType::Basic>(EWorldMsg::KeepAliveCandidate, Ids().main,
                                                   Core::OwnerId{static_cast<int64_t>(player->gatewaySession->Id())},
                                                   KeepAliveExpiredBody{.clientSessionId = player->clientSessionId,
-                                                                       .beforeLogin = !authenticated, .owner = owner});
+                                                                       .isBeforeLogin = !isAuthenticated,
+                                                                       .owner = owner});
     }
 
     if (expired > 0)

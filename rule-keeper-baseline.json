@@ -7485,13 +7485,6 @@
       "count": 1
     },
     {
-      "fingerprint": "746473a13bbf6d0ba61f2bf4b3d83c3b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/App/WorldApp.cpp",
-      "text": "const bool perfEnabled = _metrics.Enable(_config.perfInterval, _config.countAllocs);",
-      "count": 1
-    },
-    {
       "fingerprint": "58dd8374c65cb6fed90452f1cee989ae",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/App/WorldApp.cpp",
@@ -7566,13 +7559,6 @@
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
       "text": "file.GetInt64(\"login.max_password_bytes\", static_cast<int64_t>(login.maxPasswordBytes), 1, 4096));",
-      "count": 1
-    },
-    {
-      "fingerprint": "12c96096e2b92490771d58d790be3821",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "bool countAllocs{true};",
       "count": 1
     },
     {
@@ -7681,34 +7667,6 @@
       "count": 1
     },
     {
-      "fingerprint": "23dfd0f66cf704cdca4330c296e44688",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/App/WorldPerf.h",
-      "text": "void AddDbExecute(const std::chrono::nanoseconds elapsed, const size_t commands, const bool transaction,",
-      "count": 1
-    },
-    {
-      "fingerprint": "704ed9c6466905cfaa3cd0c0ef049552",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/App/WorldPerf.h",
-      "text": "const bool succeeded) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "8c1d1eb409b98df407a7ba384a4452d2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/App/WorldPerf.h",
-      "text": "void SetEnabled(const bool enabled) noexcept { _counters.SetEnabled(enabled); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "3c1f23558f6945324a7622941e1e2bd6",
-      "ruleId": "cppcoreguidelines-use-enum-class",
-      "path": "Src/Server/WorldServer/Src/App/WorldPerf.h",
-      "text": "enum : size_t",
-      "count": 1
-    },
-    {
       "fingerprint": "92017919717c3307a1c1e1ad79b12abd",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/App/WorldPerf.h",
@@ -7723,24 +7681,10 @@
       "count": 1
     },
     {
-      "fingerprint": "7bebcf311e69860bcba8db7d5d21e516",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Bot/BotRegistry.h",
-      "text": "[[nodiscard]] bool Matches(const Ticket& ticket, const Common::BotToken& token,",
-      "count": 1
-    },
-    {
       "fingerprint": "965895d922189883a728cf94071282ec",
       "ruleId": "RKCPP002",
       "path": "Src/Server/WorldServer/Src/Bot/BotRegistry.h",
       "text": "[[nodiscard]] bool TryTakeLink(const Core::Session::SPtr& link);",
-      "count": 1
-    },
-    {
-      "fingerprint": "a750f2aa94c2cb9c119625b39d72ce0f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Bot/BotRegistry.h",
-      "text": "[[nodiscard]] static bool SameToken(const Common::BotToken& left, const Common::BotToken& right) noexcept;",
       "count": 1
     },
     {
@@ -7751,94 +7695,10 @@
       "count": 1
     },
     {
-      "fingerprint": "094678b9a7d76853056d13d13af7556e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Cli/DbCheck.cpp",
-      "text": "const bool correct = VerifyPassword(\"0000\", *storedHash);",
-      "count": 1
-    },
-    {
-      "fingerprint": "2b9d28a06c5e6db4d4ff416394613b9e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Cli/DbCheck.cpp",
-      "text": "const bool wrong = VerifyPassword(\"wrong-password\", *storedHash);",
-      "count": 1
-    },
-    {
-      "fingerprint": "3f7853a416c070171b2e5c35ab14a188",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Cli/DbCheck.cpp",
-      "text": "const auto* const row = Core::FirstRow(dbResult);",
-      "count": 1
-    },
-    {
-      "fingerprint": "fe589df08750e8e9f45372db1521cd05",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Cli/DbCheck.cpp",
-      "text": "Core::DbResult dbResult;",
-      "count": 1
-    },
-    {
       "fingerprint": "76fad8497149cd194747fd35f3661d72",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/Cli/DbCheck.cpp",
       "text": "int32_t RunDbCheck(const std::string& connectionString)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6eb80a346b5bde4235e2b0ffdb2a09c6",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Cli/IdTest.cpp",
-      "text": "const bool randomMode)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d477d946859bf069128099f9e0fce7cf",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Cli/IdTest.cpp",
-      "text": "bool rowCountMatched = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "79431d4dbc84c737ec6be071fc900f84",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Cli/IdTest.cpp",
-      "text": "Core::DbResult dbResult;",
-      "count": 1
-    },
-    {
-      "fingerprint": "828f7f8c2cc2e509e2120408c1464496",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Cli/IdTest.cpp",
-      "text": "auto& bucket = chunks[index];",
-      "count": 1
-    },
-    {
-      "fingerprint": "ab50dfba0d0069cd703e2232c374c7dd",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Cli/IdTest.cpp",
-      "text": "for (const auto& bucket : chunks)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c86bec2e3849efb5de0846160ea0994b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Cli/IdTest.cpp",
-      "text": "std::vector<int64_t> round;",
-      "count": 1
-    },
-    {
-      "fingerprint": "d52d6903c46f46b2025452f50052bf15",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Cli/IdTest.cpp",
-      "text": "std::vector<int64_t> all;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e990d3086bc0c78effb3b1fa01aa3990",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Cli/IdTest.cpp",
-      "text": "const auto* const row = Core::FirstRow(dbResult);",
       "count": 1
     },
     {
@@ -7849,101 +7709,10 @@
       "count": 1
     },
     {
-      "fingerprint": "4b64a2c21a7d71fab6aa4ad8fa305cf2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Cli/IdTest.h",
-      "text": "const bool randomMode);",
-      "count": 1
-    },
-    {
-      "fingerprint": "a08731e7eb57a6b7a6de5a8643710509",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "[[nodiscard]] bool DeriveKey(const std::string& password, const std::vector<uint8_t>& salt,",
-      "count": 1
-    },
-    {
-      "fingerprint": "b198e1961d10172794f4d66c3c8666d0",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "[[nodiscard]] bool DecodeBase64(const std::string_view text, std::vector<uint8_t>& out)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c52993328c4c85c83062d43403f3e02b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "[[nodiscard]] bool EqualsConstantTime(const std::vector<uint8_t>& left,",
-      "count": 1
-    },
-    {
-      "fingerprint": "06d9be95a8d2cebd6ed9e0d31815ce3b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "[[nodiscard]] bool EqualsConstantTime(const std::vector<uint8_t>& left,",
-      "count": 1
-    },
-    {
-      "fingerprint": "13206d6717eff7ccbba189a4d5fb18a8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "const std::array<uint8_t, kHashLength>& right) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "4f530186b015b4792248aa98a984af92",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "std::vector<uint8_t> expected;",
-      "count": 1
-    },
-    {
-      "fingerprint": "80b19c94507b47a11f2d64b2ca75279b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "std::array<uint8_t, kHashLength> derived{};",
-      "count": 2
-    },
-    {
-      "fingerprint": "a02bbe38d03a674e1bee63cfffedb4c4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "std::vector<uint8_t> salt(kSaltLength);",
-      "count": 1
-    },
-    {
-      "fingerprint": "a93552778915aa903fbb7db606bbfbe8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "[[nodiscard]] bool DecodeBase64(const std::string_view text, std::vector<uint8_t>& out)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b7327be621daf1f34dff406a2fdf0d1a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "std::vector<uint8_t> salt;",
-      "count": 1
-    },
-    {
-      "fingerprint": "f331fcaf23f0a8da7062e7e7c4c152e7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "[[nodiscard]] bool DeriveKey(const std::string& password, const std::vector<uint8_t>& salt,",
-      "count": 1
-    },
-    {
-      "fingerprint": "f7379b2e9c0ea4e4e6eb1694ca273c94",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "std::array<uint8_t, kHashLength>& out)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2aa3c575b5d89362fa8d17bd914bf4df",
+      "fingerprint": "21c36750b4f22bf042dc8a50f6630132",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "[[nodiscard]] bool DecodeBase64(const std::string_view text, std::vector<uint8_t>& out)",
+      "text": "bool IsPasswordCorrect(const std::string& password, const std::string& storedHash)",
       "count": 1
     },
     {
@@ -7954,10 +7723,10 @@
       "count": 1
     },
     {
-      "fingerprint": "87306c4f7076ecf3f9d1df8c22d1ae57",
+      "fingerprint": "f66192724c9cfdc315dfc081bbbe579e",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "bool VerifyPassword(const std::string& password, const std::string& storedHash)",
+      "text": "[[nodiscard]] bool TryDecodeBase64(const std::string_view text, std::vector<uint8_t>& outBytes)",
       "count": 1
     },
     {
@@ -7993,13 +7762,6 @@
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
       "text": "triple |= static_cast<uint32_t>(data[index + 1]) << 8;",
-      "count": 1
-    },
-    {
-      "fingerprint": "458ec1152c1d15fa69d5d97ee6a222bf",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "out.push_back(static_cast<uint8_t>((accumulator >> bitsCollected) & 0xFF));",
       "count": 1
     },
     {
@@ -8045,11 +7807,25 @@
       "count": 1
     },
     {
+      "fingerprint": "9bd3dd723f1f7cdd0f374ad5f898a2e7",
+      "ruleId": "readability-magic-numbers",
+      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
+      "text": "outBytes.push_back(static_cast<uint8_t>((accumulator >> bitsCollected) & 0xFF));",
+      "count": 1
+    },
+    {
       "fingerprint": "9e65f2f77b05a42e90082e036a652acc",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
       "text": "if (character == '+') { return 62; }",
       "count": 1
+    },
+    {
+      "fingerprint": "b0247a4ea7ce740b1b205abdfe6dd6a7",
+      "ruleId": "readability-magic-numbers",
+      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
+      "text": "outBytes.reserve(text.size() * 3 / 4);",
+      "count": 2
     },
     {
       "fingerprint": "b171675724583612ced1d615e8f9d6bd",
@@ -8080,53 +7856,11 @@
       "count": 1
     },
     {
-      "fingerprint": "e6e4efef0328a887d4ed00e81be4a4a0",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "out.reserve(text.size() * 3 / 4);",
-      "count": 2
-    },
-    {
       "fingerprint": "eb23c04b23e4a189a742b585b3d42319",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
       "text": "out.push_back(kAlphabet[(triple >> 18) & 0x3F]);",
       "count": 4
-    },
-    {
-      "fingerprint": "9b170dce4e1e0c58259f706b7e99cf2d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.h",
-      "text": "[[nodiscard]] bool VerifyPassword(const std::string& password, const std::string& storedHash);",
-      "count": 1
-    },
-    {
-      "fingerprint": "2d5ad033f4b446322d335092bd7bfba8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.cpp",
-      "text": "const auto promoted = _zoneRegistry.WLock()->RemoveBySession(zoneSessionId);",
-      "count": 1
-    },
-    {
-      "fingerprint": "a4584049d6ed253855687f55c9cf212a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.cpp",
-      "text": "const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ad1a738ff46937d172a75e84811df299",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.cpp",
-      "text": "const std::span<const byte> innerPayload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ef58d9050ab89fcf25e1838e4f7103c3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.cpp",
-      "text": "void BasicProcessor::ForwardClientBundle(const std::span<const byte> payload)",
-      "count": 1
     },
     {
       "fingerprint": "026057245707675ac5b6392bc43fa3ad",
@@ -8171,17 +7905,17 @@
       "count": 1
     },
     {
+      "fingerprint": "3cc579aa60d0ddaa6fa8d5f61718ac94",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.cpp",
+      "text": "void BasicProcessor::ForwardClientBundle(const std::span<const byte> payloadBytes)",
+      "count": 1
+    },
+    {
       "fingerprint": "57f4ed48a9dfaff53a2730fd1d5bc7f6",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.cpp",
       "text": "void BasicProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const std::shared_ptr<const RecvStreamBody>& body)",
-      "count": 1
-    },
-    {
-      "fingerprint": "68eb97141bc66d97267de5607bbfb29c",
-      "ruleId": "RKCPP006",
-      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.cpp",
-      "text": "void BasicProcessor::ForwardClientBundle(const std::span<const byte> payload)",
       "count": 1
     },
     {
@@ -8248,62 +7982,6 @@
       "count": 1
     },
     {
-      "fingerprint": "624fc43a2db8042b3c57e1371a3524cc",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.cpp",
-      "text": "constexpr float Epsilon = 0.001f;",
-      "count": 1
-    },
-    {
-      "fingerprint": "7cccc4f27468ba7334bec3d16581e3ec",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.h",
-      "text": "const std::span<const byte> innerPayload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "9a7be370c2375712e662e4cb8a3e6bc2",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.h",
-      "text": "const std::span<const byte> payload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "e214b46e1c87a2bfea690debf2389397",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/BasicProcessor.h",
-      "text": "void ForwardClientBundle(std::span<const byte> payload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "485fb5574a2f1015a222f7d044d845df",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/DbProcessor.cpp",
-      "text": "bool succeeded = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "afc54a46f6c2a9ec73389957c6744f0b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/DbProcessor.cpp",
-      "text": "const bool timed = WorldPerf::Instance().IsEnabled();",
-      "count": 1
-    },
-    {
-      "fingerprint": "c6e10b4cf7f35aee7698cfec8b4eef53",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/DbProcessor.cpp",
-      "text": "const bool useTransaction, Core::DbCallback callback)",
-      "count": 1
-    },
-    {
-      "fingerprint": "749f56fde77216db64dcfed69124087b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/DbProcessor.cpp",
-      "text": "Core::DbResult dbResult;",
-      "count": 1
-    },
-    {
       "fingerprint": "e047504b39ef3124d873da5f56b36928",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/Processor/DbProcessor.cpp",
@@ -8315,76 +7993,6 @@
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/Processor/DbProcessor.cpp",
       "text": "std::this_thread::sleep_for(std::chrono::milliseconds(50 * attempt));",
-      "count": 1
-    },
-    {
-      "fingerprint": "190349cd69da33be9e4e1ce4d6c7f050",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/DbProcessor.h",
-      "text": "const bool useTransaction, Core::DbCallback callback);",
-      "count": 1
-    },
-    {
-      "fingerprint": "1d31daf8a240154f5383d42daa11cc07",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/DbProcessor.h",
-      "text": "bool useTransaction{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6a2f13caa95a0e4968649f8da3be8863",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.cpp",
-      "text": "const bool cut = !previous->IsLeaving() && previous->gatewaySession && previous->TryMarkDisconnectRequested();",
-      "count": 1
-    },
-    {
-      "fingerprint": "77d85f39b590c71f5281a142504bbad5",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.cpp",
-      "text": "const uint64_t /*ownerId*/, const bool succeeded, const Core::DbResult& dbResult)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b44d6a5b218e740b7e83345627f83de3",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.cpp",
-      "text": "const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult)",
-      "count": 2
-    },
-    {
-      "fingerprint": "0583c37cf2a0b4f7746d1993ea819d88",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.cpp",
-      "text": "const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "516b3c07133601dc576e5c5c7c28e7a0",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.cpp",
-      "text": "if (const auto* const row = Core::FirstRow(dbResult); row != nullptr)",
-      "count": 1
-    },
-    {
-      "fingerprint": "63852b42603d4c7018a67f1b1b620047",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.cpp",
-      "text": "const auto* const row = Core::FirstRow(dbResult);",
-      "count": 1
-    },
-    {
-      "fingerprint": "99576bbeb041d2bb61cf93a9b9f1b594",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.cpp",
-      "text": "const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult)",
-      "count": 2
-    },
-    {
-      "fingerprint": "c977c8d1479d1f1e04163cf48140d86d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.cpp",
-      "text": "const uint64_t /*ownerId*/, const bool succeeded, const Core::DbResult& dbResult)",
       "count": 1
     },
     {
@@ -8437,52 +8045,10 @@
       "count": 1
     },
     {
-      "fingerprint": "0b2cf831d267674826c879fc873ecb90",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.h",
-      "text": "const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);",
-      "count": 3
-    },
-    {
-      "fingerprint": "88aa2104d78149407f34305e5c3c703b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.h",
-      "text": "const uint64_t ownerId, const bool succeeded, const Core::DbResult& dbResult);",
-      "count": 3
-    },
-    {
-      "fingerprint": "ef54967ba9f6893e44005f2f5273c864",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.h",
-      "text": "const std::span<const byte> payload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "c172f7144ba9a87ba357c62b7a176d61",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/TimerProcessor.cpp",
-      "text": "const bool authenticated = player->IsAuthenticated();",
-      "count": 1
-    },
-    {
       "fingerprint": "3b58bc22804a8083db98a612c76b9850",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/Processor/TimerProcessor.cpp",
       "text": "void TimerProcessor::OnKeepAliveTick(const Core::OwnerId& /*owner*/)",
-      "count": 1
-    },
-    {
-      "fingerprint": "5b148f1fa286b964ab0c9838927ad132",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/WorldMsg.h",
-      "text": "bool beforeLogin{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b7a8ae32685ba350d6b3c6ad1ecb90fb",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/CurrencyCache.cpp",
-      "text": "for (const auto& row : rows)",
       "count": 1
     },
     {
@@ -8497,13 +8063,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/World/EnterZoneFrame.cpp",
       "text": "void FitMailsInFrame(Common::W2ZEnterZone& packet, const Core::SessionId clientSessionId)",
-      "count": 1
-    },
-    {
-      "fingerprint": "9fce4eef66e6b53cbfc406626ae5ad65",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/ItemCache.cpp",
-      "text": "for (const auto& row : rows)",
       "count": 1
     },
     {
@@ -8549,13 +8108,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b5cf2a93285cf72f5bb5686052249b5a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/MailCache.cpp",
-      "text": "for (const auto& row : rows)",
-      "count": 1
-    },
-    {
       "fingerprint": "cb1e41c4752231703da127134aab38fd",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/World/MailCache.cpp",
@@ -8591,20 +8143,6 @@
       "count": 1
     },
     {
-      "fingerprint": "525c2858571ee3e4c3a899a9ed7bc32f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.cpp",
-      "text": "bool PlayerInfo::LoadFrom(const Core::DbResult& dbResult)",
-      "count": 1
-    },
-    {
-      "fingerprint": "24018cd756b5ff17d9ce2ef18b956f50",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.cpp",
-      "text": "&& LoadClassFrom(Core::SetAt(dbResult, 3))",
-      "count": 1
-    },
-    {
       "fingerprint": "38087b96f3874997f6967d7db1b04c0b",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/World/PlayerInfo.cpp",
@@ -8612,17 +8150,17 @@
       "count": 1
     },
     {
-      "fingerprint": "eac32089087eea88c995220e8919a23e",
+      "fingerprint": "a707e686663e83a89cc4a8feed694bc9",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/World/PlayerInfo.cpp",
-      "text": "&& levelCache.LoadFrom(Core::SetAt(dbResult, 3));",
+      "text": "&& levelCache.LoadFrom(Core::SetAt(resultSets, 3));",
       "count": 1
     },
     {
-      "fingerprint": "371dff018e79b9ba1c80d22c061f737c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "std::atomic<bool> _leaving{};",
+      "fingerprint": "ddbf794d363d4d5175dbff2bfccd3b08",
+      "ruleId": "readability-magic-numbers",
+      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.cpp",
+      "text": "&& LoadClassFrom(Core::SetAt(resultSets, 3))",
       "count": 1
     },
     {
@@ -8633,34 +8171,6 @@
       "count": 1
     },
     {
-      "fingerprint": "4338b51da349a641972ed3cef4ae1e5d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "bool loginInProgress{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "47cd06ffdc993dd3d231a526c46078b8",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "[[nodiscard]] bool VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) const;",
-      "count": 1
-    },
-    {
-      "fingerprint": "5ef49964069689079a615910e80bce11",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "[[nodiscard]] bool LoadFrom(const Core::DbResult& dbResult);",
-      "count": 1
-    },
-    {
-      "fingerprint": "a90b9d54fe53f5e230be1a8a82dd2978",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "std::atomic<bool> _authenticated{};",
-      "count": 1
-    },
-    {
       "fingerprint": "ac363db91f924376f04b72096d458f2b",
       "ruleId": "RKCPP002",
       "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
@@ -8668,17 +8178,10 @@
       "count": 1
     },
     {
-      "fingerprint": "b3688b3ecb36c7b8e7ebafb3d35b2f47",
+      "fingerprint": "baffb3060cf904485f38b4010243a994",
       "ruleId": "RKCPP002",
       "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "std::atomic<bool> _disconnectRequested{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "01a3faa0ae783549a7672352f461d4de",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "[[nodiscard]] bool LoadFrom(const Core::DbResult& dbResult);",
+      "text": "[[nodiscard]] bool LoadFrom(const Core::DbResult& resultSets);",
       "count": 1
     },
     {
@@ -8703,41 +8206,6 @@
       "count": 1
     },
     {
-      "fingerprint": "cf07e89ce9046b35b9e67e460d9075cf",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/PlayerManager.cpp",
-      "text": "std::vector<PlayerInfo::SPtr> result;",
-      "count": 1
-    },
-    {
-      "fingerprint": "de7d9a0cf22efda38f12f2554f600055",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/PlayerManager.h",
-      "text": "std::unordered_map<Common::PlayerId, PlayerInfo::SPtr> _playersByPlayerId;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e250b26ef40540f0dd6f25234bc192db",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/ZoneRegistry.cpp",
-      "text": "const bool finite = std::isfinite(xMin) && std::isfinite(xMax) && std::isfinite(yMin) && std::isfinite(yMax);",
-      "count": 1
-    },
-    {
-      "fingerprint": "0d60276ff5728600c68f6b306daee31d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/ZoneRegistry.cpp",
-      "text": "std::vector<ZoneKey> promoted;",
-      "count": 1
-    },
-    {
-      "fingerprint": "24169bcbe9ea24e08dcf6058a7e800b3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/ZoneRegistry.cpp",
-      "text": "const auto removed = _zones | std::views::filter(ownedBySession) | std::views::keys",
-      "count": 1
-    },
-    {
       "fingerprint": "4df96053b1d00ea54b60e817c68612e1",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/World/ZoneRegistry.cpp",
@@ -8752,24 +8220,10 @@
       "count": 1
     },
     {
-      "fingerprint": "949c027cc875fbfa49b1525e9dc00b67",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Src/World/ZoneRegistry.h",
-      "text": "std::unordered_map<ZoneKey, ZoneInfo> _waiting;",
-      "count": 1
-    },
-    {
       "fingerprint": "3d03df24216740dd6fd6f6fd6e584162",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/WorldServer/Src/World/ZoneRegistry.h",
       "text": "return std::hash<uint64_t>{}((static_cast<uint64_t>(key.zoneId.Value()) << 16) | key.channel.Value());",
-      "count": 1
-    },
-    {
-      "fingerprint": "60e1a91ab2ad96099fc6cf5337e316ac",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/main.cpp",
-      "text": "const bool randomMode = (argc > 5 && std::string_view(argv[5]) == \"random\");",
       "count": 1
     },
     {
@@ -8794,13 +8248,6 @@
       "count": 1
     },
     {
-      "fingerprint": "18009e3d1e80167b0758956718457131",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/ClassLoginFlowTest.cpp",
-      "text": "const auto after = DbRequests();",
-      "count": 1
-    },
-    {
       "fingerprint": "49472796b0bbf43f0a811ff8d35e814e",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Tests/ClassLoginFlowTest.cpp",
@@ -8815,55 +8262,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b78d9f7f16b0b98f5125ea3da2e1f83a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/LootPickupDbTest.cpp",
-      "text": "Core::DbResult result;",
-      "count": 1
-    },
-    {
-      "fingerprint": "bb197a24552bd2b8f4e210ea9f46ec89",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/LootPickupDbTest.cpp",
-      "text": "Core::DbResult _loaded;",
-      "count": 1
-    },
-    {
-      "fingerprint": "15b16129ea85c4b61b1e55eb8e65935d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/MailPurchaseDbTest.cpp",
-      "text": "const auto it = std::ranges::find_if(rows, [](const Core::DbRow& row) {",
-      "count": 1
-    },
-    {
-      "fingerprint": "4a6bd336f6e394a615b79f2e935b151a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/MailPurchaseDbTest.cpp",
-      "text": "Core::DbResult _loaded;",
-      "count": 1
-    },
-    {
-      "fingerprint": "5a5b367a5da289b85b70b6be813aec7a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/MailPurchaseDbTest.cpp",
-      "text": "Core::DbResult result;",
-      "count": 1
-    },
-    {
-      "fingerprint": "9ea787f36ac5eba0d9cad05aba2cb14c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/MailPurchaseDbTest.cpp",
-      "text": "return std::ranges::any_of(Core::SetAt(_loaded, 0), [&](const Core::DbRow& row) {",
-      "count": 1
-    },
-    {
-      "fingerprint": "70726712005fc91ad04aba3db21352f7",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Tests/PlayerClassDbTest.cpp",
-      "text": "bool _connected{false};",
-      "count": 1
-    },
-    {
       "fingerprint": "e8c39327a0d854abd5ab427e0ef019ef",
       "ruleId": "RKCPP002",
       "path": "Src/Server/WorldServer/Tests/PlayerClassDbTest.cpp",
@@ -8871,59 +8269,10 @@
       "count": 1
     },
     {
-      "fingerprint": "0d3887de1364aa361a16994817d0a91d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/PlayerClassDbTest.cpp",
-      "text": "const auto* const row = Core::FirstRow(loaded, 3);",
-      "count": 1
-    },
-    {
-      "fingerprint": "42f97c8cfdbcee32dc161dedfc466ac8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/PlayerClassDbTest.cpp",
-      "text": "Core::DbResult result;",
-      "count": 2
-    },
-    {
-      "fingerprint": "a64a48a807e0193e8049782d99349b61",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/PlayerClassDbTest.cpp",
-      "text": "const auto* const row = Core::FirstRow(result);",
-      "count": 2
-    },
-    {
-      "fingerprint": "f7338e99d03b994a11eac246d707245f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/PlayerClassDbTest.cpp",
-      "text": "Core::DbResult loaded;",
-      "count": 2
-    },
-    {
       "fingerprint": "5f7d38d17f4ad224174ee10eb08d3690",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Tests/PlayerClassDbTest.cpp",
       "text": "[[nodiscard]] std::optional<int64_t> Scalar(const std::string_view batch)",
-      "count": 1
-    },
-    {
-      "fingerprint": "18c2d0a4f38128d279ac5cd1795cf2fb",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/ShopDbTest.cpp",
-      "text": "Core::DbResult _loaded;",
-      "count": 1
-    },
-    {
-      "fingerprint": "5b30a5d98f79874ea3273d9b92a099dd",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/ShopDbTest.cpp",
-      "text": "Core::DbResult result;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e3bf9c0f1a38440705587a303a53b76e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Tests/WorldCacheVerifyTest.cpp",
-      "text": "const bool accepted = player.VerifyUnitOfWork(stream);",
       "count": 1
     },
     {
@@ -8938,111 +8287,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Tests/WorldCacheVerifyTest.cpp",
       "text": "TEST(WorldCacheVerifyTest, RejectLogCarriesReasonPrevAndCachedValues)",
-      "count": 1
-    },
-    {
-      "fingerprint": "033aea864e3bfff69c27b0a3de712ad1",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "[[nodiscard]] bool Calls(const std::string_view procedure) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "32c143ec092e041459cc03dbc637bf02",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "void CompleteDb(const size_t index, Core::DbResult result, const bool succeeded = true)",
-      "count": 1
-    },
-    {
-      "fingerprint": "5bd4ebe4ad6b5dc8ed720b397f883516",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "bool completed{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6fbd1bf9bbcc875ff23baaab91294abe",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "bool succeeded{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "d70dcfcb85e9a448af94419bfbf71840",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "void CompleteDbWhileBasicIsHeld(const size_t index, Core::DbResult result, const bool succeeded = true)",
-      "count": 1
-    },
-    {
-      "fingerprint": "da49b76b3104dd20698999f32a49dea4",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "bool useTransaction{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "222536f14e185808262d172a3cbdd385",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "std::vector<Common::W2BOfflineStart> result;",
-      "count": 1
-    },
-    {
-      "fingerprint": "230810a0cbd6f66e525fba1b4db4429f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "const auto payload = Common::PrependClientSession(clientSessionId, data);",
-      "count": 1
-    },
-    {
-      "fingerprint": "36fec6b2f67f07c6d2d0f7c37c4f79d5",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "std::vector<byte> innerPayload;",
-      "count": 2
-    },
-    {
-      "fingerprint": "4b6b8ceb6c0c3ea1d7b79760ee4b35f4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "void CompleteDbWhileBasicIsHeld(const size_t index, Core::DbResult result, const bool succeeded = true)",
-      "count": 1
-    },
-    {
-      "fingerprint": "a0bbe6c30af43c9a4aea6efcc313a13a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "void CompleteDb(const size_t index, Core::DbResult result, const bool succeeded = true)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b90f93330df4becb7fa0e1bca0771bc8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "Core::DbResult result;",
-      "count": 1
-    },
-    {
-      "fingerprint": "db31c6ef66f9c9eb5fa1426057aba638",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "std::vector<ZoneStreamFrame> result;",
-      "count": 1
-    },
-    {
-      "fingerprint": "eb4d9890316183b98c96397644378325",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "std::vector<uint64_t> _basicLaneBaseline;",
-      "count": 1
-    },
-    {
-      "fingerprint": "f13c1dfdce8dfd8ce4671d41fdb70788",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
-      "text": "void ZoneSends(const Core::Session::SPtr& zone, const PacketId packetId, const std::vector<byte>& payload)",
       "count": 1
     },
     {
@@ -9071,20 +8315,6 @@
       "ruleId": "RKCPP015",
       "path": "Src/Server/WorldServer/Tests/WorldFlowHarness.h",
       "text": "#pragma once",
-      "count": 1
-    },
-    {
-      "fingerprint": "6ec73d64460b7731995e15649c954134",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowTest.cpp",
-      "text": "const auto refused = LoginResults(TakeGateway(), kReconnect);",
-      "count": 1
-    },
-    {
-      "fingerprint": "fc87c82094ae096ea5649ae56f5f4d7b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/WorldServer/Tests/WorldFlowTest.cpp",
-      "text": "const auto toTarget = TakeZoneStream(_zone2);",
       "count": 1
     },
     {

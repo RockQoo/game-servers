@@ -8,21 +8,21 @@
 // 여러 프로세스가 같은 DB 테이블에 부으면 노드 번호 겹침이 PK 위반으로 바로 드러난다.
 int32_t RunIdTest(const std::string& connectionString, const uint32_t nodeId,
                                 const size_t threadCount, const size_t perThread,
-                                const bool randomMode)
+                                const bool isRandomMode)
 {
     Core::Ruid::Init(nodeId);
 
     const size_t total = threadCount * perThread;
     std::cout << "[idtest] node=" << nodeId << " threads=" << threadCount
               << " perThread=" << perThread << " total=" << total
-              << (randomMode ? " (대조군: 무작위 키)" : "") << "\n";
+              << (isRandomMode ? " (대조군: 무작위 키)" : "") << "\n";
 
     // 생성과 삽입을 청크로 번갈아 한다: 몰아서 만들면 타임스탬프가 좁은 구간에 몰려(500만 개가 238ms)
     // 여러 프로세스가 같은 키 구간에 꽂아 단편화가 98%까지 간다. 실제 서버는 만들자마자 쓴다.
     constexpr size_t kChunkPerThread = 1000;
 
-    std::vector<int64_t> all;
-    all.reserve(total);
+    std::vector<int64_t> allIds;
+    allIds.reserve(total);
 
     uint64_t generateUs = 0;
     uint64_t insertUs = 0;
@@ -33,12 +33,12 @@ int32_t RunIdTest(const std::string& connectionString, const uint32_t nodeId,
         try
         {
             Core::DbConnection dbConnection(connectionString);
-            Core::DbResult dbResult;
+            Core::DbResult resultSets;
             dbConnection.Execute({Core::DbCommand{"dbo.usp_unique_keys_count_by_node",
                                                  {static_cast<int64_t>(nodeId)}}},
-                               false, &dbResult);
-            const auto* const row = Core::FirstRow(dbResult);
-            return row != nullptr ? Core::GetInt64(*row, 0) : std::nullopt;
+                               false, &resultSets);
+            const auto* const rowValues = Core::FirstRow(resultSets);
+            return rowValues != nullptr ? Core::GetInt64(*rowValues, 0) : std::nullopt;
         }
         catch (const Core::DbException& ex)
         {
@@ -47,7 +47,7 @@ int32_t RunIdTest(const std::string& connectionString, const uint32_t nodeId,
         }
     };
 
-    const auto beforeCount = randomMode ? std::nullopt : countRowsForNode();
+    const auto beforeCount = isRandomMode ? std::nullopt : countRowsForNode();
 
     try
     {
@@ -65,7 +65,7 @@ int32_t RunIdTest(const std::string& connectionString, const uint32_t nodeId,
             workers.reserve(threadCount);
             for (size_t index = 0; index < threadCount; ++index)
             {
-                workers.emplace_back([&chunks, index, thisChunk, done, randomMode, nodeId]
+                workers.emplace_back([&chunks, index, thisChunk, done, isRandomMode, nodeId]
                 {
                     // 대조군(무작위 키)도 같은 경로로 같은 개수를 만든다: 키 순서만 달라야 단편화를 비교할 수 있다.
                     // 시드에 nodeId 가 꼭 들어가야 한다: 빠지면 프로세스마다 같은 난수열이 나와 서로 겹친다.
@@ -75,12 +75,12 @@ int32_t RunIdTest(const std::string& connectionString, const uint32_t nodeId,
                     std::uniform_int_distribution<int64_t> distribution(
                         1, std::numeric_limits<int64_t>::max());
 
-                    auto& bucket = chunks[index];
-                    bucket.clear();
-                    bucket.reserve(thisChunk);
+                    auto& bucketIds = chunks[index];
+                    bucketIds.clear();
+                    bucketIds.reserve(thisChunk);
                     for (size_t count = 0; count < thisChunk; ++count)
                     {
-                        bucket.push_back(randomMode
+                        bucketIds.push_back(isRandomMode
                             ? distribution(randomEngine)
                             : Core::Ruid::Create());
                     }
@@ -98,17 +98,17 @@ int32_t RunIdTest(const std::string& connectionString, const uint32_t nodeId,
 
             // 정렬해서 넣는다: 버킷을 그냥 이어 붙이면 버킷1의 첫 id 가 버킷0의 끝보다 작아 인덱스 중간에
             // 꽂힌다(단일 노드인데도 단편화 93%). 실제 서버는 도착 순서가 곧 생성 순서다.
-            std::vector<int64_t> round;
-            round.reserve(threadCount * thisChunk);
-            for (const auto& bucket : chunks)
+            std::vector<int64_t> roundIds;
+            roundIds.reserve(threadCount * thisChunk);
+            for (const auto& bucketIds : chunks)
             {
-                round.insert(round.end(), bucket.begin(), bucket.end());
+                roundIds.insert(roundIds.end(), bucketIds.begin(), bucketIds.end());
             }
-            std::sort(round.begin(), round.end());
+            std::sort(roundIds.begin(), roundIds.end());
 
-            dbConnection.ExecuteMany(randomMode ? "dbo.usp_unique_keys_random_insert" : "dbo.usp_unique_keys_insert",
-                                   round);
-            all.insert(all.end(), round.begin(), round.end());
+            dbConnection.ExecuteMany(isRandomMode ? "dbo.usp_unique_keys_random_insert" : "dbo.usp_unique_keys_insert",
+                                   roundIds);
+            allIds.insert(allIds.end(), roundIds.begin(), roundIds.end());
 
             insertUs += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - generatedAt).count());
@@ -123,24 +123,24 @@ int32_t RunIdTest(const std::string& connectionString, const uint32_t nodeId,
         return EXIT_FAILURE;
     }
 
-    const auto afterCount = randomMode ? std::nullopt : countRowsForNode();
+    const auto afterCount = isRandomMode ? std::nullopt : countRowsForNode();
 
     // 증가분을 본다: 테이블을 비우지 않고 다시 돌리면 이전 행이 남아 있다.
     // 대조군은 id 에 노드 비트가 없어 건너뛴다(목적은 단편화 비교, 63비트 난수 충돌은 무시할 수준).
-    bool rowCountMatched = true;
-    if (!randomMode)
+    bool isRowCountMatched = true;
+    if (!isRandomMode)
     {
         const auto inserted = (afterCount && beforeCount) ? *afterCount - *beforeCount : -1;
-        rowCountMatched = (inserted == static_cast<int64_t>(total));
+        isRowCountMatched = (inserted == static_cast<int64_t>(total));
 
         std::cout << "[idtest] 행 수 대조 " << inserted << " / " << total
-                  << (rowCountMatched ? "  PASS" : "  FAIL(중복이 건너뛰어졌다)") << "\n";
+                  << (isRowCountMatched ? "  PASS" : "  FAIL(중복이 건너뛰어졌다)") << "\n";
     }
 
     // DB PK 가 이미 막지만 여기서 걸리면 같은 프로세스 안에서 겹쳤다는 것이 바로 드러난다.
-    std::sort(all.begin(), all.end());
-    const bool hasDuplicate = std::adjacent_find(all.begin(), all.end()) != all.end();
-    const size_t uniqueCount = static_cast<size_t>(std::unique(all.begin(), all.end()) - all.begin());
+    std::sort(allIds.begin(), allIds.end());
+    const bool hasDuplicate = std::adjacent_find(allIds.begin(), allIds.end()) != allIds.end();
+    const size_t uniqueCount = static_cast<size_t>(std::unique(allIds.begin(), allIds.end()) - allIds.begin());
 
     const auto perSecond = [](const size_t count, const uint64_t micros)
     {
@@ -160,5 +160,5 @@ int32_t RunIdTest(const std::string& connectionString, const uint32_t nodeId,
               << ", 시계역행 " << health.clockRollbackCount
               << " (최대 " << health.maxRollbackMs << "ms)\n";
 
-    return (hasDuplicate || !rowCountMatched) ? EXIT_FAILURE : EXIT_SUCCESS;
+    return (hasDuplicate || !isRowCountMatched) ? EXIT_FAILURE : EXIT_SUCCESS;
 }

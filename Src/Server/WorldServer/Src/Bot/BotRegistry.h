@@ -65,9 +65,9 @@ public:
     [[nodiscard]] size_t TicketCount() const;
 
 private:
-    [[nodiscard]] bool Matches(const Ticket& ticket, const Common::BotToken& token,
-                               Clock::time_point now) const noexcept;
-    [[nodiscard]] static bool SameToken(const Common::BotToken& left, const Common::BotToken& right) noexcept;
+    [[nodiscard]] bool IsMatching(const Ticket& ticket, const Common::BotToken& token,
+                                  Clock::time_point now) const noexcept;
+    [[nodiscard]] static bool IsSameToken(const Common::BotToken& left, const Common::BotToken& right) noexcept;
 
     const std::chrono::milliseconds _ticketTtl;
 

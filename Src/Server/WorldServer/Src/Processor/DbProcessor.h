@@ -10,7 +10,7 @@
 struct DbExecuteBody final
 {
     std::vector<Core::DbCommand> commands;
-    bool useTransaction{};
+    bool shouldUseTransaction{};
     Core::DbCallback callback;
 };
 
@@ -32,7 +32,7 @@ public:
 
     // DB 실패 정책은 여기에만 있다. ownerId 는 playerId 가 원칙이다: 재접속으로 세션이 바뀌어도 한 사람의 쓰기가 순서대로 간다.
     static void Execute(const uint64_t ownerId, std::vector<Core::DbCommand> commands,
-                        const bool useTransaction, Core::DbCallback callback);
+                        const bool shouldUseTransaction, Core::DbCallback callback);
 
     // 블로킹 허용 레인만 빌린다: 실패 정책이 붙지 않으므로 SP 는 반드시 Execute 로.
     static void Post(const uint64_t ownerId, std::function<void()> work);

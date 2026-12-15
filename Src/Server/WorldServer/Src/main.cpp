@@ -33,7 +33,7 @@ int main(const int argc, char* argv[])
             const auto nodeId = static_cast<uint32_t>(std::strtoul(argv[2], nullptr, 10));
             const auto threadCount = static_cast<size_t>(std::strtoull(argv[3], nullptr, 10));
             const auto perThread = static_cast<size_t>(std::strtoull(argv[4], nullptr, 10));
-            const bool randomMode = (argc > 5 && std::string_view(argv[5]) == "random");
+            const bool isRandomMode = (argc > 5 && std::string_view(argv[5]) == "random");
 
             if (threadCount == 0 || perThread == 0)
             {
@@ -41,7 +41,7 @@ int main(const int argc, char* argv[])
                 return EXIT_FAILURE;
             }
 
-            return RunIdTest(config.dbConnectionString, nodeId, threadCount, perThread, randomMode);
+            return RunIdTest(config.dbConnectionString, nodeId, threadCount, perThread, isRandomMode);
         }
 
         // --idtest 분기보다 뒤에 있어야 한다: 그 모드가 인자 노드 번호로 먼저 Init 하므로 두 번째 Init 이 되면 중단된다.

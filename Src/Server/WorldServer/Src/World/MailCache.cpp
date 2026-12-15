@@ -26,13 +26,13 @@ namespace
 bool MailCache::LoadFrom(const Core::DbResultSet& rows)
 {
     _mails.clear();
-    for (const auto& row : rows)
+    for (const auto& rowValues : rows)
     {
-        const auto mailIdValue = Core::GetInt64(row, 0);
-        auto title = Core::GetString(row, 1);
-        auto body = Core::GetString(row, 2);
-        const auto sendUt = Core::GetInt64(row, 3);
-        const auto endUt = Core::GetInt64(row, 4);
+        const auto mailIdValue = Core::GetInt64(rowValues, 0);
+        auto title = Core::GetString(rowValues, 1);
+        auto body = Core::GetString(rowValues, 2);
+        const auto sendUt = Core::GetInt64(rowValues, 3);
+        const auto endUt = Core::GetInt64(rowValues, 4);
         if (!mailIdValue || !title || !body || !sendUt || !endUt)
         {
             LOG.Error(ELogCategory::Db, "우편 적재 컬럼 형태가 예상과 다르다");

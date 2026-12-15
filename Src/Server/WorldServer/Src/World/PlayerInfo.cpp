@@ -1,15 +1,15 @@
 #include "pch.h"
 #include "World/PlayerInfo.h"
 
-bool PlayerInfo::LoadFrom(const Core::DbResult& dbResult)
+bool PlayerInfo::LoadFrom(const Core::DbResult& resultSets)
 {
     // 집합 번호는 usp_players_load 의 SELECT 순서와 맺은 계약이고 이 함수 밖으로 나가지 않는다.
-    return mailCache.LoadFrom(Core::SetAt(dbResult, 0))
-        && currencyCache.LoadFrom(Core::SetAt(dbResult, 1))
-        && itemCache.LoadFrom(Core::SetAt(dbResult, 2))
-        && LoadClassFrom(Core::SetAt(dbResult, 3))
+    return mailCache.LoadFrom(Core::SetAt(resultSets, 0))
+        && currencyCache.LoadFrom(Core::SetAt(resultSets, 1))
+        && itemCache.LoadFrom(Core::SetAt(resultSets, 2))
+        && LoadClassFrom(Core::SetAt(resultSets, 3))
         // 직업과 같은 ④ 행
-        && levelCache.LoadFrom(Core::SetAt(dbResult, 3));
+        && levelCache.LoadFrom(Core::SetAt(resultSets, 3));
 }
 
 bool PlayerInfo::LoadClassFrom(const Core::DbResultSet& rows)
@@ -39,7 +39,7 @@ void PlayerInfo::OutEnterZone(Common::W2ZEnterZone& packet) const
     itemCache.OutEnterZone(packet);
 }
 
-bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) const
+bool PlayerInfo::IsUnitOfWorkValid(const Common::Z2WUnitOfWorkStream& stream) const
 {
     for (size_t taskIndex = 0; taskIndex < stream.tasks.size(); ++taskIndex)
     {

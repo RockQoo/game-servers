@@ -57,5 +57,5 @@ private:
     std::unordered_map<Core::SessionId, PlayerInfo::SPtr> _players;
 
     // 로그인 뒤에만 채워진다.
-    std::unordered_map<Common::PlayerId, PlayerInfo::SPtr> _playersByPlayerId;
+    std::unordered_map<Common::PlayerId, PlayerInfo::SPtr> _loggedInPlayers;
 };

@@ -55,15 +55,16 @@ namespace
             ASSERT_NO_FATAL_FAILURE(SendLogin(playerName, ECharacterClass::Knight, kClient));
             ASSERT_NO_FATAL_FAILURE(SendLogin(playerName, ECharacterClass::Mage, kRival, rivalPassword));
             ASSERT_EQ(DbRequests().size(), 2u);
-            ASSERT_TRUE(DbRequests()[0].Calls("dbo.usp_players_select")
-                        && DbRequests()[1].Calls("dbo.usp_players_select"));
+            ASSERT_TRUE(DbRequests()[0].HasProcedure("dbo.usp_players_select")
+                        && DbRequests()[1].HasProcedure("dbo.usp_players_select"));
 
             // DB 레인은 하나라 요청 번호 순서대로 끝낸다.
             ASSERT_NO_FATAL_FAILURE(CompleteDb(0, Core::DbResult{Core::DbResultSet{}}));
             ASSERT_NO_FATAL_FAILURE(CompleteDb(1, Core::DbResult{Core::DbResultSet{}}));
             const auto requests = DbRequests();
             ASSERT_EQ(requests.size(), 4u) << "둘 다 생성으로 갔다";
-            ASSERT_TRUE(requests[2].Calls("dbo.usp_players_upsert") && requests[3].Calls("dbo.usp_players_upsert"));
+            ASSERT_TRUE(requests[2].HasProcedure("dbo.usp_players_upsert")
+                        && requests[3].HasProcedure("dbo.usp_players_upsert"));
             ASSERT_EQ(requests[2].ownerId, static_cast<int64_t>(kClient));
             ASSERT_EQ(std::get<uint8_t>(requests[3].commands.at(0).params[3]),
                       std::to_underlying(ECharacterClass::Mage));
@@ -72,11 +73,11 @@ namespace
             ASSERT_NO_FATAL_FAILURE(CompleteDb(2, Core::DbResult{Core::DbResultSet{Core::DbRow{winnerId.Value()}}}));
             ASSERT_NO_FATAL_FAILURE(CompleteDb(3, Core::DbResult{Core::DbResultSet{Core::DbRow{winnerId.Value()}}}));
 
-            const auto after = DbRequests();
-            ASSERT_EQ(after.size(), 6u);
-            ASSERT_TRUE(after[4].Calls("dbo.usp_players_load"));
-            ASSERT_TRUE(after[5].Calls("dbo.usp_players_select")) << "패자는 비밀번호 확인부터 다시 한다";
-            ASSERT_EQ(after[5].ownerId, static_cast<int64_t>(kRival));
+            const auto afterRequests = DbRequests();
+            ASSERT_EQ(afterRequests.size(), 6u);
+            ASSERT_TRUE(afterRequests[4].HasProcedure("dbo.usp_players_load"));
+            ASSERT_TRUE(afterRequests[5].HasProcedure("dbo.usp_players_select")) << "패자는 비밀번호 확인부터 다시 한다";
+            ASSERT_EQ(afterRequests[5].ownerId, static_cast<int64_t>(kRival));
             ASSERT_NO_FATAL_FAILURE(CompleteDb(4, LoadResult(0, ECharacterClass::Knight)));
             rivalReselect = 5;
         }
@@ -102,7 +103,7 @@ namespace
         EXPECT_EQ(results[0].errorCode, EErrorCode::LoginClassRequired);
         EXPECT_EQ(results[0].characterClass, ECharacterClass::None);
         ASSERT_NE(Player(kClient), nullptr);
-        EXPECT_FALSE(Player(kClient)->loginInProgress) << "같은 연결이 직업을 붙여 다시 보낼 수 있다";
+        EXPECT_FALSE(Player(kClient)->isLoginInProgress) << "같은 연결이 직업을 붙여 다시 보낼 수 있다";
 
         ASSERT_NO_FATAL_FAILURE(LoginAsNewName("class_new", ECharacterClass::Mage));
         size_t upsert = 0;
@@ -143,7 +144,7 @@ namespace
 
         EXPECT_FALSE(std::ranges::any_of(DbRequests(), [](const auto& request)
         {
-            return request.Calls("dbo.usp_players_upsert");
+            return request.HasProcedure("dbo.usp_players_upsert");
         }));
         const auto results = LoginResults(TakeGateway(), kClient);
         ASSERT_EQ(results.size(), 1u);
@@ -196,8 +197,8 @@ namespace
         EXPECT_EQ(std::get<int64_t>(DbRequests().at(load).commands.at(0).params[0]), winner.Value()) << "승자가 만든 행을 읽는다";
         ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(0, ECharacterClass::Knight)));
 
-        EXPECT_EQ(std::ranges::count_if(DbRequests(),
-                                        [](const auto& request) { return request.Calls("dbo.usp_players_upsert"); }),
+        EXPECT_EQ(std::ranges::count_if(DbRequests(), [](const auto& request)
+                                        { return request.HasProcedure("dbo.usp_players_upsert"); }),
                   2) << "다시 만들지 않는다";
         const auto results = LoginResults(TakeGateway(), kRival);
         ASSERT_EQ(results.size(), 1u);
@@ -222,6 +223,6 @@ namespace
         EXPECT_EQ(results[0].errorCode, EErrorCode::LoginWrongPassword);
         EXPECT_TRUE(EnteredClasses(TakeZoneStream(_zone1), kRival).empty()) << "입장 패킷이 없다";
         ASSERT_NE(Player(kRival), nullptr);
-        EXPECT_FALSE(Player(kRival)->loginInProgress) << "다시 시도할 수 있다";
+        EXPECT_FALSE(Player(kRival)->isLoginInProgress) << "다시 시도할 수 있다";
     }
 }

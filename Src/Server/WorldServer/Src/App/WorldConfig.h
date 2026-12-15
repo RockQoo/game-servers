@@ -64,7 +64,7 @@ struct WorldConfig
     // 0 = 끔. 켜면 10초 통계는 띄우지 않는다(같은 히스토그램을 비우며 읽는다).
     std::chrono::milliseconds perfInterval{0};
     // perf_ms 가 0 이면 이 값과 상관없이 끈다. 0 이면 [Perf] 줄은 찍되 위치별 할당은 세지 않는다(계수기 비용을 빼고 잴 때).
-    bool countAllocs{true};
+    bool shouldCountAllocs{true};
 
     // 넘을 수 있는 기준이다(거절하지 않는다).
     int32_t channelCapacity{200};

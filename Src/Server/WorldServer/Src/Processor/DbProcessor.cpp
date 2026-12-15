@@ -18,7 +18,7 @@ void DbProcessor::RegistHandler()
 }
 
 void DbProcessor::Execute(const uint64_t ownerId, std::vector<Core::DbCommand> commands,
-                          const bool useTransaction, Core::DbCallback callback)
+                          const bool shouldUseTransaction, Core::DbCallback callback)
 {
     if (commands.empty())
     {
@@ -27,7 +27,7 @@ void DbProcessor::Execute(const uint64_t ownerId, std::vector<Core::DbCommand> c
 
     Core::PushMsg<Core::EProducerType::Db>(
         EWorldMsg::DbExecute, Ids().db, Core::OwnerId{static_cast<int64_t>(ownerId)},
-        DbExecuteBody{std::move(commands), useTransaction, std::move(callback)});
+        DbExecuteBody{std::move(commands), shouldUseTransaction, std::move(callback)});
 }
 
 void DbProcessor::Post(const uint64_t ownerId, std::function<void()> work)
@@ -39,11 +39,11 @@ void DbProcessor::Post(const uint64_t ownerId, std::function<void()> work)
 
 void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& body)
 {
-    Core::DbResult dbResult;
-    bool succeeded = true;
+    Core::DbResult resultSets;
+    bool isSuccess = true;
     // 꺼져 있으면 시계를 읽지 않는다(꺼짐 = 표시 읽기 + 분기만).
-    const bool timed = WorldPerf::Instance().IsEnabled();
-    const auto startedAt = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    const bool isTimed = WorldPerf::Instance().IsEnabled();
+    const auto startedAt = isTimed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 
     try
     {
@@ -53,8 +53,8 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
         {
             try
             {
-                dbResult.clear();
-                _dbPool.ForCurrentThread().Execute(body.commands, body.useTransaction, &dbResult);
+                resultSets.clear();
+                _dbPool.ForCurrentThread().Execute(body.commands, body.shouldUseTransaction, &resultSets);
                 break;
             }
             catch (const Core::DbException& ex)
@@ -78,7 +78,7 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
     // 실패해도 되돌리지 않고(메모리가 권위) 어긋난 사실만 남기므로 이 로그는 사고 신호라 Error 다.
     catch (const Core::DbException& ex)
     {
-        succeeded = false;
+        isSuccess = false;
         LOG.Error(ELogCategory::Db, "DB 작업 실패")
             .KV("OwnerId", owner.value)
             .KV("SqlState", ex.SqlState())
@@ -95,7 +95,7 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
     catch (const Core::DbProcedureException& ex)
     {
         // SP 가 스스로 알린 실패라 연결은 멀쩡하다.
-        succeeded = false;
+        isSuccess = false;
         LOG.Error(ELogCategory::Db, "SP가 오류 코드를 돌려줬다")
             .KV("OwnerId", owner.value)
             .KV("Procedure", ex.Procedure())
@@ -103,21 +103,21 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
     }
     catch (const std::exception& ex)
     {
-        succeeded = false;
+        isSuccess = false;
         LOG.Error(ELogCategory::Db, "DB 작업 중 예외")
             .KV("OwnerId", owner.value)
             .KV("Message", ex.what());
     }
 
-    if (timed)
+    if (isTimed)
     {
         WorldPerf::Instance().AddDbExecute(std::chrono::steady_clock::now() - startedAt, body.commands.size(),
-                                           body.useTransaction, succeeded);
+                                           body.shouldUseTransaction, isSuccess);
     }
 
     if (body.callback)
     {
-        body.callback(static_cast<uint64_t>(owner.value), succeeded, dbResult);
+        body.callback(static_cast<uint64_t>(owner.value), isSuccess, resultSets);
     }
 }
 

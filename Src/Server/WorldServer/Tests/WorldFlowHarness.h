@@ -93,8 +93,8 @@ namespace WorldFlow
     struct DbCompleteBody
     {
         size_t index{};
-        bool succeeded{};
-        Core::DbResult result;
+        bool isSuccess{};
+        Core::DbResult resultSets;
     };
 
     class ProbeProcessor final : public Core::MessageProcessorBase
@@ -116,11 +116,11 @@ namespace WorldFlow
     {
         int64_t ownerId{};
         std::vector<Core::DbCommand> commands;
-        bool useTransaction{};
+        bool shouldUseTransaction{};
         Core::DbCallback callback;
-        bool completed{};
+        bool isCompleted{};
 
-        [[nodiscard]] bool Calls(const std::string_view procedure) const
+        [[nodiscard]] bool HasProcedure(const std::string_view procedure) const
         {
             return std::ranges::any_of(commands, [procedure](const auto& command)
             {
@@ -177,7 +177,7 @@ namespace WorldFlow
             _requests.push_back(DbRequest{
                 .ownerId = owner.value,
                 .commands = body.commands,
-                .useTransaction = body.useTransaction,
+                .shouldUseTransaction = body.shouldUseTransaction,
                 .callback = body.callback,
             });
         }
@@ -197,7 +197,7 @@ namespace WorldFlow
             {
                 const std::lock_guard lock(_mutex);
                 auto& request = _requests.at(body.index);
-                if (request.completed)
+                if (request.isCompleted)
                 {
                     _violations.push_back(std::format("DB 요청 {} 을 두 번 끝냈다(콜백은 한 번만)", body.index));
                     return;
@@ -205,7 +205,7 @@ namespace WorldFlow
                 const auto lane = Core::LaneIndexOf(Core::OwnerId{request.ownerId}, _laneCount, true);
                 for (const auto& [earlier, before] : std::views::enumerate(_requests) | std::views::take(body.index))
                 {
-                    if (before.callback && !before.completed &&
+                    if (before.callback && !before.isCompleted &&
                         Core::LaneIndexOf(Core::OwnerId{before.ownerId}, _laneCount, true) == lane)
                     {
                         _violations.push_back(std::format(
@@ -214,12 +214,12 @@ namespace WorldFlow
                         return;
                     }
                 }
-                request.completed = true;
+                request.isCompleted = true;
                 callback = request.callback;
             }
             if (callback)
             {
-                callback(static_cast<uint64_t>(owner.value), body.succeeded, body.result);
+                callback(static_cast<uint64_t>(owner.value), body.isSuccess, body.resultSets);
             }
         }
 
@@ -234,13 +234,13 @@ namespace WorldFlow
         int64_t playerId{};
         uint64_t clientSessionId{};
         PacketId innerPacketId{};
-        std::vector<byte> innerPayload;
+        std::vector<byte> innerPayloadBytes;
 
         template <typename TPacket>
         [[nodiscard]] TPacket As() const
         {
             TPacket packet{};
-            EXPECT_TRUE(Common::FromBytes(packet, innerPayload));
+            EXPECT_TRUE(Common::FromBytes(packet, innerPayloadBytes));
             return packet;
         }
     };
@@ -257,7 +257,7 @@ namespace WorldFlow
     {
         uint64_t clientSessionId{};
         PacketId innerPacketId{};
-        std::vector<byte> innerPayload;
+        std::vector<byte> innerPayloadBytes;
     };
 
     // 존의 ZoneUnitOfWork 와 같은 길로 만들어 존이 보내는 것과 같은 바이트다.
@@ -383,24 +383,24 @@ namespace WorldFlow
         {
             const auto* const producer = Core::ProducerHolder::Instance().GetProducer(Core::EProducerType::Basic);
             const auto laneCount = static_cast<size_t>(producer->LaneCount());
-            _basicLaneBaseline.resize(laneCount, 0);
+            _basicLaneBaselines.resize(laneCount, 0);
             _basicHarnessPushes.resize(laneCount, 0);
             std::vector<uint64_t> messages(laneCount, 0);
             for (size_t lane = 0; lane < laneCount; ++lane)
             {
                 const auto now = producer->PushCount(lane) - _basicHarnessPushes[lane];
-                messages[lane] = now - _basicLaneBaseline[lane];
-                _basicLaneBaseline[lane] = now;
+                messages[lane] = now - _basicLaneBaselines[lane];
+                _basicLaneBaselines[lane] = now;
             }
             return messages;
         }
 
         // ── 존 링크(존 -> World) ─────────────────────────────────────────────────
-        void ZoneSends(const Core::Session::SPtr& zone, const PacketId packetId, const std::vector<byte>& payload)
+        void ZoneSends(const Core::Session::SPtr& zone, const PacketId packetId, const std::vector<byte>& payloadBytes)
         {
-            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()),
+            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payloadBytes.size()),
                                             .id = static_cast<uint16_t>(packetId)};
-            _zoneHandler.OnPacket(zone, header, payload);
+            _zoneHandler.OnPacket(zone, header, payloadBytes);
         }
 
         void RegisterZone(const Core::Session::SPtr& zone, const ZoneId zoneId, const float xMin)
@@ -431,24 +431,24 @@ namespace WorldFlow
         template <typename TPacket>
         void BotSends(const TPacket& packet)
         {
-            const auto payload = Common::ToBytes(packet);
-            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()),
+            const auto payloadBytes = Common::ToBytes(packet);
+            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payloadBytes.size()),
                                             .id = std::to_underlying(TPacket::kPacketId)};
-            _botHandler.OnPacket(_botLink, header, payload);
+            _botHandler.OnPacket(_botLink, header, payloadBytes);
         }
 
         [[nodiscard]] std::vector<Common::W2BOfflineStart> TakeBotStarts()
         {
-            std::vector<Common::W2BOfflineStart> result;
+            std::vector<Common::W2BOfflineStart> botStarts;
             for (const auto& frame : _tap.Take(_botLink))
             {
                 Common::W2BOfflineStart start{};
                 if (frame.packetId == PacketId::W2BOfflineStart && Common::FromBytes(start, frame.payloadBytes))
                 {
-                    result.push_back(std::move(start));
+                    botStarts.push_back(std::move(start));
                 }
             }
-            return result;
+            return botStarts;
         }
 
         // ── Gateway 링크(Gateway -> World) ───────────────────────────────────────
@@ -462,10 +462,10 @@ namespace WorldFlow
         void GatewaySendsRaw(const Core::Session::SPtr& gateway, const Core::SessionId clientSessionId,
                              const PacketId packetId, const std::span<const byte> data)
         {
-            const auto payload = Common::PrependClientSession(clientSessionId, data);
-            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payload.size()),
+            const auto payloadBytes = Common::PrependClientSession(clientSessionId, data);
+            const Core::PacketHeader header{.bodySize = static_cast<uint32_t>(payloadBytes.size()),
                                             .id = std::to_underlying(packetId)};
-            _gatewayHandler.OnPacket(gateway, header, payload);
+            _gatewayHandler.OnPacket(gateway, header, payloadBytes);
         }
 
         void ClientConnects(const Core::SessionId clientSessionId)
@@ -481,7 +481,7 @@ namespace WorldFlow
         // ── World 가 보낸 것 ─────────────────────────────────────────────────────
         [[nodiscard]] std::vector<ZoneStreamFrame> TakeZoneStream(const Core::Session::SPtr& zone)
         {
-            std::vector<ZoneStreamFrame> result;
+            std::vector<ZoneStreamFrame> frames;
             for (const auto& frame : _tap.Take(zone))
             {
                 if (frame.packetId != PacketId::W2ZPlayerStream)
@@ -490,14 +490,15 @@ namespace WorldFlow
                 }
                 Common::W2ZPlayerStream stream{};
                 EXPECT_TRUE(Common::FromBytes(stream, frame.payloadBytes));
-                result.push_back(ZoneStreamFrame{
+                frames.push_back(ZoneStreamFrame{
                     .playerId = stream.envelope.playerId,
                     .clientSessionId = stream.envelope.clientSessionId,
                     .innerPacketId = static_cast<PacketId>(stream.envelope.innerPacketId),
-                    .innerPayload = std::vector<byte>(stream.innerPayloadBytes.begin(), stream.innerPayloadBytes.end()),
+                    .innerPayloadBytes = std::vector<byte>(stream.innerPayloadBytes.begin(),
+                                                           stream.innerPayloadBytes.end()),
                 });
             }
-            return result;
+            return frames;
         }
 
         // 릴레이와 끊기 지시를 같은 탭에서 꺼내므로 둘을 함께 봐야 하는 TC 는 이것을 쓴다(TakeGateway·TakeGatewayDisconnects 는 다른 쪽을 버린다).
@@ -528,7 +529,8 @@ namespace WorldFlow
                 result.relays.push_back(GatewayFrame{
                     .clientSessionId = view->envelope.clientSessionId,
                     .innerPacketId = static_cast<PacketId>(view->envelope.innerPacketId),
-                    .innerPayload = std::vector<byte>(view->innerPayloadBytes.begin(), view->innerPayloadBytes.end()),
+                    .innerPayloadBytes = std::vector<byte>(view->innerPayloadBytes.begin(),
+                                                           view->innerPayloadBytes.end()),
                 });
             }
             return result;
@@ -545,7 +547,7 @@ namespace WorldFlow
                 if (frame.clientSessionId == clientSessionId && frame.innerPacketId == PacketId::W2CLogin)
                 {
                     Common::W2CLogin login{};
-                    EXPECT_TRUE(Common::FromBytes(login, frame.innerPayload));
+                    EXPECT_TRUE(Common::FromBytes(login, frame.innerPayloadBytes));
                     results.push_back(login);
                 }
             }
@@ -554,11 +556,11 @@ namespace WorldFlow
 
         // ── DB ───────────────────────────────────────────────────────────────────
         // 가짜 DB 가 거절한 완료(두 번 끝내기, 같은 레인 순서 뒤집기)는 치명적 실패다.
-        void CompleteDb(const size_t index, Core::DbResult result, const bool succeeded = true)
+        void CompleteDb(const size_t index, Core::DbResult resultSets, const bool isSuccess = true)
         {
             Core::PushMsg<Core::EProducerType::Db>(ETestMsg::DbComplete, Ids().db,
                                                    Core::OwnerId{_fakeDb->OwnerOf(index)},
-                                                   DbCompleteBody{index, succeeded, std::move(result)});
+                                                   DbCompleteBody{index, isSuccess, std::move(resultSets)});
             ASSERT_NO_FATAL_FAILURE(Pump());
             const auto violations = _fakeDb->TakeViolations();
             for (const auto& violation : violations)
@@ -569,11 +571,11 @@ namespace WorldFlow
         }
 
         // HoldBasic 으로 BASIC 을 막아 둔 채 DB 콜백까지만 돌릴 때: DB 레인만 기다린다(콜백이 BASIC 에 넣은 것은 막힌 자리 뒤에 줄 선다).
-        void CompleteDbWhileBasicIsHeld(const size_t index, Core::DbResult result, const bool succeeded = true)
+        void CompleteDbWhileBasicIsHeld(const size_t index, Core::DbResult resultSets, const bool isSuccess = true)
         {
             Core::PushMsg<Core::EProducerType::Db>(ETestMsg::DbComplete, Ids().db,
                                                    Core::OwnerId{_fakeDb->OwnerOf(index)},
-                                                   DbCompleteBody{index, succeeded, std::move(result)});
+                                                   DbCompleteBody{index, isSuccess, std::move(resultSets)});
             uint64_t probes = 0;
             ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Db>(_dbProbe, probes));
             ASSERT_TRUE(_fakeDb->TakeViolations().empty());
@@ -644,7 +646,7 @@ namespace WorldFlow
         void LastDbRequestCalling(const std::string_view procedure, size_t& index) const
         {
             ASSERT_NO_FATAL_FAILURE(LastDbRequest(index));
-            ASSERT_TRUE(DbRequests().at(index).Calls(procedure)) << "마지막 DB 요청이 " << procedure << " 가 아니다";
+            ASSERT_TRUE(DbRequests().at(index).HasProcedure(procedure)) << "마지막 DB 요청이 " << procedure << " 가 아니다";
         }
 
         // 이름 조회까지 끝낸다. 콘텐츠 적재 요청은 보류된 채 남는다(없을 수도 있다).
@@ -806,6 +808,6 @@ namespace WorldFlow
         Core::ProcessorId _dbProbe{};
         Core::ProcessorId _timerProbe{};
         std::vector<uint64_t> _basicHarnessPushes;
-        std::vector<uint64_t> _basicLaneBaseline;
+        std::vector<uint64_t> _basicLaneBaselines;
     };
 }

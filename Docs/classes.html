@@ -219,7 +219,7 @@
   <h2>④ 핵심 구현 코드</h2>
 
   <h3>1. 새 이름인데 직업이 없으면 계정을 만들지 않는다</h3>
-<pre>// 실패 경로로 닫아야 같은 연결이 직업을 붙여 다시 보낼 수 있다(loginInProgress 를 내린다).
+<pre>// 실패 경로로 닫아야 같은 연결이 직업을 붙여 다시 보낼 수 있다(isLoginInProgress 를 내린다).
 if (characterClass == Common::ECharacterClass::None)
 {
     PostFailure(clientSessionId, EErrorCode::LoginClassRequired);

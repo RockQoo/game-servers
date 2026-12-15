@@ -75,12 +75,12 @@ namespace
             try
             {
                 Core::DbConnection connection(ConnectionString());
-                Core::DbResult result;
+                Core::DbResult resultSets;
                 connection.Execute(
                     Core::DbCommand{"dbo.usp_players_upsert",
                                     {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"), uint8_t{1}}},
-                    false, &result);
-                s_playerId = Common::PlayerId{Core::GetInt64(*Core::FirstRow(result), 0).value_or(0)};
+                    false, &resultSets);
+                s_playerId = Common::PlayerId{Core::GetInt64(*Core::FirstRow(resultSets), 0).value_or(0)};
             }
             catch (const std::exception&)
             {
@@ -112,23 +112,24 @@ namespace
 
         void Load()
         {
-            _connection.Execute(Core::DbCommand{"dbo.usp_players_load", {s_playerId.Value()}}, false, &_loaded);
-            ASSERT_TRUE(_mailCache.LoadFrom(Core::SetAt(_loaded, 0)));
-            ASSERT_TRUE(_currencyCache.LoadFrom(Core::SetAt(_loaded, 1)));
+            _connection.Execute(Core::DbCommand{"dbo.usp_players_load", {s_playerId.Value()}}, false,
+                                &_loadedResultSets);
+            ASSERT_TRUE(_mailCache.LoadFrom(Core::SetAt(_loadedResultSets, 0)));
+            ASSERT_TRUE(_currencyCache.LoadFrom(Core::SetAt(_loadedResultSets, 1)));
         }
 
         [[nodiscard]] bool HasMail(const Common::MailId mailId) const
         {
-            return std::ranges::any_of(Core::SetAt(_loaded, 0), [&](const Core::DbRow& row) {
-                return Core::GetInt64(row, 0) == mailId.Value();
+            return std::ranges::any_of(Core::SetAt(_loadedResultSets, 0), [&](const Core::DbRow& rowValues) {
+                return Core::GetInt64(rowValues, 0) == mailId.Value();
             });
         }
 
         [[nodiscard]] int64_t Gold() const
         {
-            const auto& rows = Core::SetAt(_loaded, 1);
-            const auto it = std::ranges::find_if(rows, [](const Core::DbRow& row) {
-                return Core::GetInt64(row, 0) == static_cast<int64_t>(Common::ECurrencyType::Gold);
+            const auto& rows = Core::SetAt(_loadedResultSets, 1);
+            const auto it = std::ranges::find_if(rows, [](const Core::DbRow& rowValues) {
+                return Core::GetInt64(rowValues, 0) == static_cast<int64_t>(Common::ECurrencyType::Gold);
             });
             return it != rows.end() ? Core::GetInt64(*it, 1).value_or(-1) : -1;
         }
@@ -150,7 +151,7 @@ namespace
 
         static inline Common::PlayerId s_playerId{};
         Core::DbConnection _connection{ConnectionString()};
-        Core::DbResult _loaded;
+        Core::DbResult _loadedResultSets;
         MailCache _mailCache;
         CurrencyCache _currencyCache;
         std::vector<Common::MailId> _createdMailIds;

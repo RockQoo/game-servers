@@ -18,7 +18,7 @@ public:
     WorldPerf& operator=(const WorldPerf&) = delete;
 
     // 전제: 기동 때 한 번, 레인 전.
-    void SetEnabled(const bool enabled) noexcept { _counters.SetEnabled(enabled); }
+    void SetEnabled(const bool isEnabled) noexcept { _counters.SetEnabled(isEnabled); }
     [[nodiscard]] bool IsEnabled() const noexcept { return _counters.IsEnabled(); }
 
     // packets = 넘긴 클라이언트행 패킷 수(묶음이면 기록 수), 프레임은 한 번 부를 때 하나.
@@ -45,8 +45,8 @@ public:
     }
 
     // elapsed 는 다시 시도 포함 전체 시간.
-    void AddDbExecute(const std::chrono::nanoseconds elapsed, const size_t commands, const bool transaction,
-                      const bool succeeded) noexcept
+    void AddDbExecute(const std::chrono::nanoseconds elapsed, const size_t commands, const bool isTransaction,
+                      const bool isSuccess) noexcept
     {
         if (!IsEnabled())
         {
@@ -54,11 +54,11 @@ public:
         }
         _dbExecute.Record(elapsed);
         _counters.Add(kDbCommands, commands);
-        if (transaction)
+        if (isTransaction)
         {
             _counters.Add(kDbTransactions);
         }
-        if (!succeeded)
+        if (!isSuccess)
         {
             _counters.Add(kDbFailures);
         }
@@ -86,18 +86,15 @@ public:
 private:
     WorldPerf() = default;
 
-    enum : size_t
-    {
-        kRelays,
-        kRelayFrames,
-        kRelayBytes,
-        kDroppedBundles,
-        kDroppedRecords,
-        kDbTransactions,
-        kDbCommands,
-        kDbFailures,
-        kCount,
-    };
+    static constexpr size_t kRelays = 0;
+    static constexpr size_t kRelayFrames = 1;
+    static constexpr size_t kRelayBytes = 2;
+    static constexpr size_t kDroppedBundles = 3;
+    static constexpr size_t kDroppedRecords = 4;
+    static constexpr size_t kDbTransactions = 5;
+    static constexpr size_t kDbCommands = 6;
+    static constexpr size_t kDbFailures = 7;
+    static constexpr size_t kCount = 8;
 
     Core::StripedCounters<kCount> _counters;
     Core::LatencyHistogram _dbExecute;
