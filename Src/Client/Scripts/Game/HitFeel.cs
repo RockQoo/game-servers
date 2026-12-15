@@ -18,6 +18,22 @@ public sealed partial class HitFeel : Node
     private const float HitShake = 0.06f;
     private const float KillShake = 0.1f;
     private const float HurtShake = 0.12f;
+    private const Int32 MsPerSecond = 1000;
+
+    private const float SparkRadius = 0.04f;
+    private const float SparkHeight = 0.08f;
+    private const Int32 SparkRadialSegments = 6;
+    private const Int32 SparkRings = 3;
+    private const Int32 SparksPerHit = 10;
+    private const float MinTowardLengthSquared = 0.0001f;
+    // 때린 쪽 면으로 비키는 거리와 불꽃이 나는 높이(가슴 높이)
+    private const float SparkToward = 0.3f;
+    private const float SparkY = 0.9f;
+    // 아래로는 조금만 튄다
+    private const double SparkMinUp = -0.3;
+    private const double SparkMinDistance = 0.5;
+    private const double SparkMaxDistance = 1.0;
+    private const double SparkSeconds = 0.25;
 
     private static readonly StandardMaterial3D s_sparkMaterial = new()
     {
@@ -25,7 +41,7 @@ public sealed partial class HitFeel : Node
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
     };
     private static readonly SphereMesh s_sparkMesh =
-        new() { Radius = 0.04f, Height = 0.08f, RadialSegments = 6, Rings = 3 };
+        new() { Radius = SparkRadius, Height = SparkHeight, RadialSegments = SparkRadialSegments, Rings = SparkRings };
 
     private readonly Node3D _world;
     private UInt64 _stopEndMs;
@@ -41,26 +57,27 @@ public sealed partial class HitFeel : Node
     /// <param name="from">때린 쪽 위치(모르면 null). 불꽃이 그쪽 면에 튄다.</param>
     public void OnHit(Vector3 target, Vector3? from, bool isByMe, bool isOnMe, bool isKilled)
     {
-        var toward = from is { } at && (at - target).LengthSquared() > 0.0001f ? (at - target).Normalized() * 0.3f
+        var toward = from is { } at && (at - target).LengthSquared() > MinTowardLengthSquared
+            ? (at - target).Normalized() * SparkToward
             : Vector3.Zero;
-        Spark(target + new Vector3(0, 0.9f, 0) + toward);
+        Spark(target + new Vector3(0, SparkY, 0) + toward);
         if (!isByMe && !isOnMe)
         {
             return;
         }
 
         var nowMs = Time.GetTicksMsec();
-        if (IsHitStopOn && nowMs - _lastStopMs >= MinStopGap * 1000)
+        if (IsHitStopOn && nowMs - _lastStopMs >= MinStopGap * MsPerSecond)
         {
             _lastStopMs = nowMs;
-            _stopEndMs = nowMs + (UInt64)((isKilled ? KillStopSeconds : HitStopSeconds) * 1000);
+            _stopEndMs = nowMs + (UInt64)((isKilled ? KillStopSeconds : HitStopSeconds) * MsPerSecond);
             Engine.TimeScale = HitStopTimeScale;
         }
 
         if (IsShakeOn)
         {
             _shakeAmp = Math.Max(_shakeAmp, isOnMe ? HurtShake : isKilled ? KillShake : HitShake);
-            _shakeEndMs = nowMs + (UInt64)(ShakeSeconds * 1000);
+            _shakeEndMs = nowMs + (UInt64)(ShakeSeconds * MsPerSecond);
         }
     }
 
@@ -74,7 +91,7 @@ public sealed partial class HitFeel : Node
             return Vector3.Zero;
         }
 
-        var left = (_shakeEndMs - nowMs) / (float)(ShakeSeconds * 1000);
+        var left = (_shakeEndMs - nowMs) / (float)(ShakeSeconds * MsPerSecond);
         return new Vector3((float)GD.RandRange(-1, 1), (float)GD.RandRange(-1, 1), 0) * _shakeAmp * left;
     }
 
@@ -92,7 +109,7 @@ public sealed partial class HitFeel : Node
 
     private void Spark(Vector3 at)
     {
-        for (var i = 0; i < 10; i++)
+        for (var i = 0; i < SparksPerHit; i++)
         {
             var spark = new MeshInstance3D
             {
@@ -102,12 +119,13 @@ public sealed partial class HitFeel : Node
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };
             _world.AddChild(spark);
-            var direction = new Vector3((float)GD.RandRange(-1, 1), (float)GD.RandRange(-0.3, 1),
+            var direction = new Vector3((float)GD.RandRange(-1, 1), (float)GD.RandRange(SparkMinUp, 1),
                 (float)GD.RandRange(-1, 1)).Normalized();
             var tween = spark.CreateTween().SetParallel();
-            tween.TweenProperty(spark, "position", at + (direction * (float)GD.RandRange(0.5, 1.0)), 0.25)
+            var flight = direction * (float)GD.RandRange(SparkMinDistance, SparkMaxDistance);
+            tween.TweenProperty(spark, "position", at + flight, SparkSeconds)
                 .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-            tween.TweenProperty(spark, "scale", Vector3.Zero, 0.25).SetEase(Tween.EaseType.In);
+            tween.TweenProperty(spark, "scale", Vector3.Zero, SparkSeconds).SetEase(Tween.EaseType.In);
             tween.Chain().TweenCallback(Callable.From(spark.QueueFree));
         }
     }
@@ -122,11 +140,14 @@ public sealed partial class HitFlash : Node
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
     };
+    private const float DefaultFlashStrength = 0.75f;
+    private const double DefaultFlashSeconds = 0.12;
+
     private Tween? _tween;
 
     public HitFlash(Node3D model) => Attach(model);
 
-    public void Flash(float strength = 0.75f, double seconds = 0.12)
+    public void Flash(float strength = DefaultFlashStrength, double seconds = DefaultFlashSeconds)
     {
         _tween?.Kill();
         _overlay.AlbedoColor = new Color(1, 1, 1, strength);

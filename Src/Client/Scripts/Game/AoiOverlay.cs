@@ -18,6 +18,10 @@ public partial class AoiOverlay : Node3D
     private const float DashLength = 1.2f;
     private const float GapLength = 0.8f;
     private const float LineWidth = 0.25f;
+    private static readonly Color s_gridColor = new(1, 1, 1, 0.35f);
+    // 미터. 칸 색 위에 점선을 그린다
+    private const float CellLift = 0.015f;
+    private const float GridLift = 0.02f;
 
     private static readonly Color s_selfColor = new(0.95f, 0.25f, 0.25f, 0.30f);
     private static readonly Color s_nearColor = new(1.00f, 0.85f, 0.25f, 0.22f);
@@ -34,7 +38,7 @@ public partial class AoiOverlay : Node3D
         AddChild(new MeshInstance3D
         {
             Mesh = BuildDashedGrid(),
-            MaterialOverride = Unshaded(new Color(1, 1, 1, 0.35f))
+            MaterialOverride = Unshaded(s_gridColor)
         });
 
         var quad = new PlaneMesh { Size = new Vector2(CellSize * scale, CellSize * scale) };
@@ -75,7 +79,7 @@ public partial class AoiOverlay : Node3D
                     && cellY >= 0 && cellY < ZoneLayout.WorldMaxY;
                 var cell = _cells[dy + FarRadius, dx + FarRadius];
                 cell.Visible = isInWorld;
-                cell.Position = ToWorld(cellX + (CellSize / 2), cellY + (CellSize / 2)) + new Vector3(0, 0.015f, 0);
+                cell.Position = ToWorld(cellX + (CellSize / 2), cellY + (CellSize / 2)) + new Vector3(0, CellLift, 0);
             }
         }
     }
@@ -97,7 +101,7 @@ public partial class AoiOverlay : Node3D
             var d = ToWorld(minX, maxY);
             foreach (var vertex in new[] { a, b, c, a, c, d })
             {
-                vertices.Add(vertex + new Vector3(0, 0.02f, 0));
+                vertices.Add(vertex + new Vector3(0, GridLift, 0));
             }
         }
 

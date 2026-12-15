@@ -16,7 +16,7 @@ public readonly partial record struct LevelSpec
 public sealed partial class LevelTable
 {
     // 레벨 1 은 직업 수치 그대로(백분율 100)
-    private const Int32 HundredPercent = 100;
+    public const Int32 HundredPercent = 100;
 
     public Byte MaxLevel => _rows[^1].Level;
 

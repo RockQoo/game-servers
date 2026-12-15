@@ -17,6 +17,11 @@ public partial class CombatOverlay : Node3D
     private const float MarkerSize = 0.9f;
     // 미터. 시야 격자(0.02)보다 위
     private const float Lift = 0.06f;
+    // 화면 선은 서버 선보다 조금 옅게
+    private const float ClientLineFade = 0.8f;
+    private const float ProjectileMarkerScale = 1.4f;
+    private const float RejectCrossScale = 1.5f;
+    private const float MinLineLengthSquared = 1e-8f;
 
     private static readonly Color s_meleeColor = new(1.00f, 0.60f, 0.20f, 0.55f);
     private static readonly Color s_rangedColor = new(0.35f, 0.80f, 1.00f, 0.45f);
@@ -88,10 +93,11 @@ public partial class CombatOverlay : Node3D
 
             if (effect.ViewFrom is { } a && effect.ViewTo is { } b)
             {
-                Line(a, b, Faded(s_clientColor, fade * 0.8f));
+                Line(a, b, Faded(s_clientColor, fade * ClientLineFade));
                 if (effect.IsProjectile && age < ProjectileTime)
                 {
-                    Square(a.Lerp(b, (float)(age / ProjectileTime)), MarkerSize * 1.4f, Faded(s_clientColor, 1));
+                    Square(a.Lerp(b, (float)(age / ProjectileTime)), MarkerSize * ProjectileMarkerScale,
+                        Faded(s_clientColor, 1));
                 }
             }
 
@@ -114,7 +120,7 @@ public partial class CombatOverlay : Node3D
     private void Line(Vector3 from, Vector3 to, Color color)
     {
         var along = new Vector3(to.X - from.X, 0, to.Z - from.Z);
-        if (along.LengthSquared() < 1e-8f)
+        if (along.LengthSquared() < MinLineLengthSquared)
         {
             return;
         }
@@ -132,7 +138,7 @@ public partial class CombatOverlay : Node3D
 
     private void Cross(Vector3 center, Color color)
     {
-        var h = MarkerSize * 1.5f * _scale;
+        var h = MarkerSize * RejectCrossScale * _scale;
         Line(center + new Vector3(-h, 0, -h), center + new Vector3(h, 0, h), color);
         Line(center + new Vector3(-h, 0, h), center + new Vector3(h, 0, -h), color);
     }

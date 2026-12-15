@@ -5,6 +5,23 @@ namespace GameClient.Game;
 
 public partial class LootView : Node3D
 {
+    private const float CoinRadius = 0.28f;
+    private const float CoinThickness = 0.08f;
+    private const float ItemBoxSize = 0.35f;
+    private const float CoinMetallic = 0.8f;
+    private const float CoinRoughness = 0.3f;
+    private const float ItemRoughness = 0.7f;
+    private const float EmissionRatio = 0.25f;
+    // 원기둥을 눕혀 동전처럼
+    private static readonly Vector3 s_coinRotationDegrees = new(90, 0, 0);
+    private const float FlyArcHeight = 0.6f;
+    private const double FlySeconds = 0.35;
+    private const float FlyEndScale = 0.3f;
+    private const double VanishSeconds = 0.3;
+    private const float BobBaseY = 0.45f;
+    private const float BobSpeed = 3f;
+    private const float BobHeight = 0.08f;
+
     private readonly Node3D _spin;
     private float _time;
 
@@ -18,17 +35,17 @@ public partial class LootView : Node3D
         _spin.AddChild(new MeshInstance3D
         {
             Mesh = isGold
-                ? new CylinderMesh { TopRadius = 0.28f, BottomRadius = 0.28f, Height = 0.08f }
-                : new BoxMesh { Size = new Vector3(0.35f, 0.35f, 0.35f) },
+                ? new CylinderMesh { TopRadius = CoinRadius, BottomRadius = CoinRadius, Height = CoinThickness }
+                : new BoxMesh { Size = new Vector3(ItemBoxSize, ItemBoxSize, ItemBoxSize) },
             MaterialOverride = new StandardMaterial3D
             {
                 AlbedoColor = ColorOf(type),
-                Metallic = isGold ? 0.8f : 0f,
-                Roughness = isGold ? 0.3f : 0.7f,
+                Metallic = isGold ? CoinMetallic : 0f,
+                Roughness = isGold ? CoinRoughness : ItemRoughness,
                 EmissionEnabled = true,
-                Emission = ColorOf(type) * 0.25f,
+                Emission = ColorOf(type) * EmissionRatio,
             },
-            RotationDegrees = isGold ? new Vector3(90, 0, 0) : Vector3.Zero,
+            RotationDegrees = isGold ? s_coinRotationDegrees : Vector3.Zero,
         });
     }
 
@@ -67,23 +84,23 @@ public partial class LootView : Node3D
         {
             var end = IsInstanceValid(taker) ? taker.GlobalPosition + new Vector3(0, height, 0) : start;
             // 살짝 포물선
-            GlobalPosition = start.Lerp(end, t) + new Vector3(0, Mathf.Sin(t * Mathf.Pi) * 0.6f, 0);
-        }), 0f, 1f, 0.35).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
-        tween.TweenProperty(this, "scale", Vector3.One * 0.3f, 0.35).SetEase(Tween.EaseType.In);
+            GlobalPosition = start.Lerp(end, t) + new Vector3(0, Mathf.Sin(t * Mathf.Pi) * FlyArcHeight, 0);
+        }), 0f, 1f, FlySeconds).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+        tween.TweenProperty(this, "scale", Vector3.One * FlyEndScale, FlySeconds).SetEase(Tween.EaseType.In);
         tween.Chain().TweenCallback(Callable.From(QueueFree));
     }
 
     public void Vanish()
     {
         var tween = CreateTween();
-        tween.TweenProperty(this, "scale", Vector3.Zero, 0.3).SetEase(Tween.EaseType.In);
+        tween.TweenProperty(this, "scale", Vector3.Zero, VanishSeconds).SetEase(Tween.EaseType.In);
         tween.TweenCallback(Callable.From(QueueFree));
     }
 
     public override void _Process(double delta)
     {
         _time += (float)delta;
-        _spin.Position = new Vector3(0, 0.45f + (Mathf.Sin(_time * 3f) * 0.08f), 0);
+        _spin.Position = new Vector3(0, BobBaseY + (Mathf.Sin(_time * BobSpeed) * BobHeight), 0);
         _spin.Rotation = new Vector3(0, _time * 2f, 0);
     }
 }

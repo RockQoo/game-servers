@@ -19,26 +19,32 @@ public partial class Hud
     private Int64 _shopGoldValue;
     private IReadOnlyList<Packets.ItemStack> _shopBagItems = [];
 
+    private const Int32 ShopWindowWidth = 460;
+    private const Int32 ShopTabsHeight = 260;
+    private static readonly Vector2 s_shopSwatchSize = new(18, 18);
+    private const Int32 CountBoxWidth = 80;
+
     public bool IsShopOpen => _shopWindow.Visible;
 
     private void BuildShopWindow(Control root)
     {
-        _shopWindow = UiKit.Panel(root, Control.LayoutPreset.CenterRight, new Vector2(-16, 0), new Vector2(460, 0));
+        _shopWindow = UiKit.Panel(root, Control.LayoutPreset.CenterRight, new Vector2(-ScreenMargin, 0),
+            new Vector2(ShopWindowWidth, 0));
         _shopWindow.Visible = false;
         var box = UiKit.VBox(_shopWindow, 10);
         var title = UiKit.HBox(box, 12);
-        _shopTitle = UiKit.Label(title, "상점", 20, UiKit.Accent);
-        _shopGold = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(LootView.Gold));
+        _shopTitle = UiKit.Label(title, "상점", WindowTitleFontSize, UiKit.Accent);
+        _shopGold = UiKit.Label(title, "골드 -", SubtitleFontSize, LootView.ColorOf(LootView.Gold));
         _shopGold.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _shopGold.HorizontalAlignment = HorizontalAlignment.Right;
 
-        var tabs = new TabContainer { CustomMinimumSize = new Vector2(0, 260) };
+        var tabs = new TabContainer { CustomMinimumSize = new Vector2(0, ShopTabsHeight) };
         box.AddChild(tabs);
         _buyRows = TabPage(tabs, "사기");
         _sellRows = TabPage(tabs, "팔기");
 
         var bottom = UiKit.HBox(box, 12);
-        var hint = UiKit.Label(bottom, "멀어지면 닫힙니다  ·  Esc로 닫기", 12, UiKit.Muted);
+        var hint = UiKit.Label(bottom, "멀어지면 닫힙니다  ·  Esc로 닫기", UiKit.HintFontSize, UiKit.Muted);
         hint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         UiKit.Button(bottom, "닫기", CloseShop);
     }
@@ -112,7 +118,7 @@ public partial class Hud
 
         if (sellable == 0)
         {
-            UiKit.Label(_sellRows, "팔 수 있는 아이템이 없습니다.", 14, UiKit.Muted);
+            UiKit.Label(_sellRows, "팔 수 있는 아이템이 없습니다.", UiKit.TextFontSize, UiKit.Muted);
         }
     }
 
@@ -121,17 +127,17 @@ public partial class Hud
         Action<Int32> onTrade)
     {
         var row = UiKit.HBox(parent, 10);
-        row.AddChild(new ColorRect { CustomMinimumSize = new Vector2(18, 18), Color = LootView.ColorOf(type) });
-        var label = UiKit.Label(row, name, 15);
+        row.AddChild(new ColorRect { CustomMinimumSize = s_shopSwatchSize, Color = LootView.ColorOf(type) });
+        var label = UiKit.Label(row, name, EmphasisFontSize);
         label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        UiKit.Label(row, price, 14, LootView.ColorOf(LootView.Gold));
+        UiKit.Label(row, price, UiKit.TextFontSize, LootView.ColorOf(LootView.Gold));
         var count = new SpinBox
         {
             MinValue = 1,
             MaxValue = Math.Max(1, max),
             Value = 1,
             Editable = max > 0,
-            CustomMinimumSize = new Vector2(80, 0)
+            CustomMinimumSize = new Vector2(CountBoxWidth, 0)
         };
         row.AddChild(count);
         var button = UiKit.Button(row, action, () => onTrade((Int32)count.Value));

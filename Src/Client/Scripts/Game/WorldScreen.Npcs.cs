@@ -13,6 +13,12 @@ public partial class WorldScreen
     private const float NpcPickRadius = 3f;
     private const float VillagerSpeed = 4f;
     private const double ShopDemoStepTimeout = 10;
+    private const Int32 DemoHpPotionCount = 3;
+    private const Int32 DemoMpPotionCount = 2;
+    private const float VillagerArriveDistance = 0.2f;
+    // 도착하면 2~4초 쉰다
+    private const Int32 VillagerMinRestSeconds = 2;
+    private const Int32 VillagerRestVariants = 3;
 
     private readonly List<NpcActor> _npcs = [];
     private readonly BagState _bag = new();
@@ -342,7 +348,8 @@ public partial class WorldScreen
         }
 
         _potionsUsed++;
-        _mine?.ShowGain(LootView.NameOf(result.TemplateId), LootView.ColorOf(result.TemplateId).Lightened(0.2f));
+        _mine?.ShowGain(LootView.NameOf(result.TemplateId),
+            LootView.ColorOf(result.TemplateId).Lightened(GainColorLighten));
     }
 
     private bool CountShopError(Int32 errorCode)
@@ -378,8 +385,8 @@ public partial class WorldScreen
                 if (_shopNpc is not null)
                 {
                     NextShopDemoStep(ShopDemoStep.Buy, "데모: 상점에 왔습니다. HP 물약 3개, MP 물약 2개를 삽니다.");
-                    BuyDemoPotion(isMpPotion: false, 3);
-                    BuyDemoPotion(isMpPotion: true, 2);
+                    BuyDemoPotion(isMpPotion: false, DemoHpPotionCount);
+                    BuyDemoPotion(isMpPotion: true, DemoMpPotionCount);
                 }
                 else if (_shopTarget is null)
                 {
@@ -496,13 +503,12 @@ public partial class WorldScreen
             }
 
             var to = new Vector2(_target.X - X, _target.Y - Y);
-            if (to.Length() < 0.2f)
+            if (to.Length() < VillagerArriveDistance)
             {
                 if (!_isResting)
                 {
                     _isResting = true;
-                    // 도착하면 2~4초 쉰다
-                    _restUntil = now + 2 + (_step % 3);
+                    _restUntil = now + VillagerMinRestSeconds + (_step % VillagerRestVariants);
                 }
 
                 if (now < _restUntil)

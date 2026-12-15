@@ -11,6 +11,43 @@ public partial class Hud
     private const Int32 SlotSize = 56;
     private const Int32 IconSize = 76;
 
+    // 아래 오른쪽 도움말 패널 위에 놓는다
+    private const Int32 DockBottomOffset = 64;
+    // 아이콘 장면: 모델을 3/4 모습으로 세우고 위에서 비춘다
+    private static readonly Vector3 s_iconPoseDegrees = new(0, -65, 0);
+    private static readonly Vector3 s_iconSunDegrees = new(-45, 30, 0);
+    private const float IconSunEnergy = 1.2f;
+    private const float IconAmbientEnergy = 0.6f;
+    private const Int32 IconCameraFov = 35;
+    private static readonly Vector3 s_iconCameraPosition = new(0, 0.7f, 1.7f);
+    private static readonly Vector3 s_iconLookAt = new(0, 0.45f, 0);
+
+    // 가방으로 날아가는 토큰(골드는 동그랗게)
+    private const float GoldTokenSize = 18f;
+    private const float ItemTokenSize = 16f;
+    private const Int32 GoldTokenCorner = 9;
+    private const Int32 ItemTokenCorner = 3;
+    private static readonly Color s_tokenBorder = new(0, 0, 0, 0.6f);
+    private const float MinFlyLift = 80f;
+    private const float FlyLiftRatio = 0.35f;
+    private const float TokenStartScale = 1.3f;
+    private const float TokenEndScale = 0.7f;
+    private const double TokenFlySeconds = 0.6;
+    private const float BounceScale = 1.25f;
+    private const double BounceSeconds = 0.35;
+
+    private const Int32 BagGridSeparation = 6;
+    private static readonly Color s_slotBackground = new(0, 0, 0, 0.35f);
+    private static readonly Color s_slotBorder = new(1, 1, 1, 0.15f);
+    private const Int32 SlotCornerRadius = 4;
+    private const Int32 SlotSwatchSize = 26;
+
+    private const Int32 MailWindowWidth = 640;
+    private const Int32 MailListWidth = 240;
+    private const Int32 MailListHeight = 300;
+    private const Int32 MailListSeparation = 4;
+    private const Int32 MailDetailWidth = 360;
+
     private Control _root = null!;
     private Control _bagIcon = null!;
     private Label _bagGold = null!;
@@ -47,17 +84,18 @@ public partial class Hud
 
     private void BuildDock(Control root)
     {
-        var panel = UiKit.Panel(root, Control.LayoutPreset.BottomRight, new Vector2(-16, -64), Vector2.Zero);
+        var panel = UiKit.Panel(root, Control.LayoutPreset.BottomRight, new Vector2(-ScreenMargin, -DockBottomOffset),
+            Vector2.Zero);
         var row = UiKit.HBox(panel, 14);
 
         var bag = UiKit.VBox(row, 0);
         _bagIcon = ModelIcon(bag, "icon_bag", "가방 (I)", ToggleBag);
-        _bagGold = UiKit.Label(bag, "- G", 13, LootView.ColorOf(LootView.Gold));
+        _bagGold = UiKit.Label(bag, "- G", UiKit.SmallFontSize, LootView.ColorOf(LootView.Gold));
         _bagGold.HorizontalAlignment = HorizontalAlignment.Center;
 
         var mail = UiKit.VBox(row, 0);
         _mailIcon = ModelIcon(mail, "icon_mail", "우편함 (M)", ToggleMail);
-        _mailCount = UiKit.Label(mail, "-", 13, UiKit.Info);
+        _mailCount = UiKit.Label(mail, "-", UiKit.SmallFontSize, UiKit.Info);
         _mailCount.HorizontalAlignment = HorizontalAlignment.Center;
     }
 
@@ -91,23 +129,23 @@ public partial class Hud
         container.AddChild(viewport);
 
         // Create 는 얼굴을 +X(게임 앞)로 돌려 두므로 카메라(+Z) 쪽으로 되돌리고 조금 더 틀어 3/4 모습으로 세운다.
-        var pose = new Node3D { RotationDegrees = new Vector3(0, -65, 0) };
+        var pose = new Node3D { RotationDegrees = s_iconPoseDegrees };
         viewport.AddChild(pose);
         pose.AddChild(_main.Models.Create(model, 1f));
 
-        viewport.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-45, 30, 0), LightEnergy = 1.2f });
+        viewport.AddChild(new DirectionalLight3D { RotationDegrees = s_iconSunDegrees, LightEnergy = IconSunEnergy });
         viewport.AddChild(new WorldEnvironment
         {
             Environment = new Godot.Environment
             {
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightColor = Colors.White,
-                AmbientLightEnergy = 0.6f,
+                AmbientLightEnergy = IconAmbientEnergy,
             },
         });
-        var camera = new Camera3D { Fov = 35, Position = new Vector3(0, 0.7f, 1.7f) };
+        var camera = new Camera3D { Fov = IconCameraFov, Position = s_iconCameraPosition };
         viewport.AddChild(camera);
-        camera.LookAtFromPosition(camera.Position, new Vector3(0, 0.45f, 0), Vector3.Up);
+        camera.LookAtFromPosition(camera.Position, s_iconLookAt, Vector3.Up);
         return container;
     }
 
@@ -115,7 +153,7 @@ public partial class Hud
     public void FlyIntoBag(Vector2 from, UInt16 type)
     {
         var isGold = type == LootView.Gold;
-        var size = isGold ? 18f : 16f;
+        var size = isGold ? GoldTokenSize : ItemTokenSize;
         var token = new Panel
         {
             Size = new Vector2(size, size),
@@ -125,22 +163,22 @@ public partial class Hud
         token.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
             BgColor = LootView.ColorOf(type),
-            BorderColor = new Color(0, 0, 0, 0.6f),
+            BorderColor = s_tokenBorder,
             BorderWidthLeft = 2,
             BorderWidthTop = 2,
             BorderWidthRight = 2,
             BorderWidthBottom = 2,
-            CornerRadiusTopLeft = isGold ? 9 : 3,
-            CornerRadiusTopRight = isGold ? 9 : 3,
-            CornerRadiusBottomLeft = isGold ? 9 : 3,
-            CornerRadiusBottomRight = isGold ? 9 : 3,
+            CornerRadiusTopLeft = isGold ? GoldTokenCorner : ItemTokenCorner,
+            CornerRadiusTopRight = isGold ? GoldTokenCorner : ItemTokenCorner,
+            CornerRadiusBottomLeft = isGold ? GoldTokenCorner : ItemTokenCorner,
+            CornerRadiusBottomRight = isGold ? GoldTokenCorner : ItemTokenCorner,
         });
         _root.AddChild(token);
 
         var start = from - (token.Size / 2);
         var end = _bagIcon.GlobalPosition + (_bagIcon.Size / 2) - (token.Size / 2);
         // 위로 볼록한 곡선
-        var lift = new Vector2(0, -Mathf.Max(80f, start.DistanceTo(end) * 0.35f));
+        var lift = new Vector2(0, -Mathf.Max(MinFlyLift, start.DistanceTo(end) * FlyLiftRatio));
         token.Position = start;
 
         var tween = token.CreateTween();
@@ -150,8 +188,8 @@ public partial class Hud
             var control = ((start + end) / 2) + lift;
             // 2차 베지어
             token.Position = (u * u * start) + (2 * u * t * control) + (t * t * end);
-            token.Scale = Vector2.One * Mathf.Lerp(1.3f, 0.7f, t);
-        }), 0f, 1f, 0.6).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Sine);
+            token.Scale = Vector2.One * Mathf.Lerp(TokenStartScale, TokenEndScale, t);
+        }), 0f, 1f, TokenFlySeconds).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Sine);
         tween.TweenCallback(Callable.From(() =>
         {
             token.QueueFree();
@@ -162,9 +200,9 @@ public partial class Hud
     private void Bounce(Control icon)
     {
         _bagBounce?.Kill();
-        icon.Scale = Vector2.One * 1.25f;
+        icon.Scale = Vector2.One * BounceScale;
         _bagBounce = icon.CreateTween();
-        _bagBounce.TweenProperty(icon, "scale", Vector2.One, 0.35).SetEase(Tween.EaseType.Out)
+        _bagBounce.TweenProperty(icon, "scale", Vector2.One, BounceSeconds).SetEase(Tween.EaseType.Out)
             .SetTrans(Tween.TransitionType.Back);
     }
 
@@ -176,16 +214,17 @@ public partial class Hud
         _bagWindow.Visible = false;
         var box = UiKit.VBox(_bagWindow, 10);
         var title = UiKit.HBox(box, 12);
-        UiKit.Label(title, "가방", 20, UiKit.Accent);
-        _bagWindowGold = UiKit.Label(title, "골드 -", 16, LootView.ColorOf(LootView.Gold));
+        UiKit.Label(title, "가방", WindowTitleFontSize, UiKit.Accent);
+        _bagWindowGold = UiKit.Label(title, "골드 -", SubtitleFontSize, LootView.ColorOf(LootView.Gold));
         _bagWindowGold.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _bagWindowGold.HorizontalAlignment = HorizontalAlignment.Right;
 
         _bagGrid = new GridContainer { Columns = BagColumns };
-        _bagGrid.AddThemeConstantOverride("h_separation", 6);
-        _bagGrid.AddThemeConstantOverride("v_separation", 6);
+        _bagGrid.AddThemeConstantOverride("h_separation", BagGridSeparation);
+        _bagGrid.AddThemeConstantOverride("v_separation", BagGridSeparation);
         box.AddChild(_bagGrid);
-        UiKit.Label(box, "칸에 마우스를 올리면 이름이 보입니다  ·  물약 칸을 누르면 먹습니다  ·  I 또는 Esc로 닫기", 12, UiKit.Muted);
+        UiKit.Label(box, "칸에 마우스를 올리면 이름이 보입니다  ·  물약 칸을 누르면 먹습니다  ·  I 또는 Esc로 닫기",
+            UiKit.HintFontSize, UiKit.Muted);
         SetBag([]);
     }
 
@@ -217,16 +256,16 @@ public partial class Hud
         var slot = new PanelContainer { CustomMinimumSize = new Vector2(SlotSize, SlotSize), TooltipText = tooltip };
         slot.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
-            BgColor = new Color(0, 0, 0, 0.35f),
-            BorderColor = new Color(1, 1, 1, 0.15f),
+            BgColor = s_slotBackground,
+            BorderColor = s_slotBorder,
             BorderWidthLeft = 1,
             BorderWidthTop = 1,
             BorderWidthRight = 1,
             BorderWidthBottom = 1,
-            CornerRadiusTopLeft = 4,
-            CornerRadiusTopRight = 4,
-            CornerRadiusBottomLeft = 4,
-            CornerRadiusBottomRight = 4,
+            CornerRadiusTopLeft = SlotCornerRadius,
+            CornerRadiusTopRight = SlotCornerRadius,
+            CornerRadiusBottomLeft = SlotCornerRadius,
+            CornerRadiusBottomRight = SlotCornerRadius,
         });
         return slot;
     }
@@ -255,11 +294,11 @@ public partial class Hud
         slot.AddChild(center);
         center.AddChild(new ColorRect
         {
-            CustomMinimumSize = new Vector2(26, 26),
+            CustomMinimumSize = new Vector2(SlotSwatchSize, SlotSwatchSize),
             Color = LootView.ColorOf(stack.TemplateId),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         });
-        var count = UiKit.Label(slot, $"{stack.Count}", 13);
+        var count = UiKit.Label(slot, $"{stack.Count}", UiKit.SmallFontSize);
         count.HorizontalAlignment = HorizontalAlignment.Right;
         count.VerticalAlignment = VerticalAlignment.Bottom;
         count.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -276,31 +315,31 @@ public partial class Hud
 
     private void BuildMailWindow(Control root)
     {
-        _mailWindow = UiKit.Panel(root, Control.LayoutPreset.Center, Vector2.Zero, new Vector2(640, 0));
+        _mailWindow = UiKit.Panel(root, Control.LayoutPreset.Center, Vector2.Zero, new Vector2(MailWindowWidth, 0));
         _mailWindow.Visible = false;
         var box = UiKit.VBox(_mailWindow, 10);
-        _mailHeader = UiKit.Label(box, "우편함", 20, UiKit.Accent);
+        _mailHeader = UiKit.Label(box, "우편함", WindowTitleFontSize, UiKit.Accent);
 
         var columns = UiKit.HBox(box, 12);
         var scroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(240, 300),
+            CustomMinimumSize = new Vector2(MailListWidth, MailListHeight),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
         };
         columns.AddChild(scroll);
-        _mailList = UiKit.VBox(scroll, 4);
+        _mailList = UiKit.VBox(scroll, MailListSeparation);
         _mailList.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 
         var detail = UiKit.VBox(columns, 8);
         detail.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        _mailDetail = UiKit.Label(detail, "왼쪽에서 우편을 고르세요.", 14);
+        _mailDetail = UiKit.Label(detail, "왼쪽에서 우편을 고르세요.", UiKit.TextFontSize);
         _mailDetail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _mailDetail.CustomMinimumSize = new Vector2(360, 0);
+        _mailDetail.CustomMinimumSize = new Vector2(MailDetailWidth, 0);
         _mailDetail.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         _mailDelete = UiKit.Button(detail, "삭제", () => _world.DeleteMail(_selectedMail));
         _mailDelete.Disabled = true;
 
-        UiKit.Label(box, "M 또는 Esc로 닫기", 12, UiKit.Muted);
+        UiKit.Label(box, "M 또는 Esc로 닫기", UiKit.HintFontSize, UiKit.Muted);
     }
 
     public void ToggleMail()

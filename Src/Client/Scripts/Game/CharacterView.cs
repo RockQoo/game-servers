@@ -16,6 +16,50 @@ public partial class CharacterView : Node3D
     private const Int32 BarWidth = 100;
     private const Int32 BarHeight = 10;
     private const float BarPixelSize = 0.009f;
+    // 막대 뒤 검은 테두리를 위아래·좌우로 2픽셀씩 더 크게
+    private const Int32 BarBorderPx = 4;
+    private static readonly Color s_barBackground = new(0, 0, 0, 0.6f);
+
+    // 머리 위 이름표·HP 막대가 모델 키보다 올라가는 높이. 표식이 커지면(F3) 이름표만 더 올린다.
+    private const float NameplateLift = 0.6f;
+    private const float BarLift = 0.2f;
+    private const float NameplateLiftPerScale = 0.4f;
+
+    // 발밑 고리: 납작하게 눌러 바닥 바로 위에 둔다.
+    private const float RingInnerRadius = 0.5f;
+    private const float RingOuterRadius = 0.62f;
+    private const Int32 RingSegments = 32;
+    private const float RingAlpha = 0.85f;
+    private static readonly Color s_neutralRingColor = new(1, 1, 1, 0.55f);
+    private const float RingY = 0.03f;
+    private const float RingFlatten = 0.15f;
+
+    private const float MsPerSecond = 1000f;
+    private const double BlinkFlashSeconds = 0.2;
+    private const float MinFacingLengthSquared = 0.0001f;
+    // 쓰러져 투명해질수록 이 배율까지 작아진다
+    private const float FadedBodyScale = 0.85f;
+    private const float KnockEaseExponent = 3f;
+    private const float MovingLengthSquared = 0.0004f;
+    private const float SnapLengthSquared = 100f;
+    private const float WalkPhasePerSecond = 12f;
+    private const float TurnRate = 14f;
+    private const float BobHeight = 0.12f;
+    private const float BobTilt = 0.08f;
+    private const double AnimationBlendSeconds = 0.15;
+
+    // 떠오르는 글자(얻은 것·피해 숫자). 막대보다 위에 그린다.
+    private const Int32 FloatTextPriority = 3;
+    private const Int32 GainFontSize = 52;
+    private const double GainSpreadX = 0.2;
+    private const float GainFromY = 0.8f;
+    private const float GainToY = 1.7f;
+    private const double GainSeconds = 1.1;
+    private const Int32 DamageFontSize = 64;
+    private const double DamageSpreadX = 0.3;
+    private const float DamageFromY = 0.4f;
+    private const float DamageToY = 1.2f;
+    private const double DamageSeconds = 0.8;
 
     private static ImageTexture? s_white;
 
@@ -71,23 +115,24 @@ public partial class CharacterView : Node3D
             Play(Idle);
         }
 
-        _name = UiKit.Nameplate(name, new Vector3(0, height + 0.6f, 0), nameColor);
+        _name = UiKit.Nameplate(name, new Vector3(0, height + NameplateLift, 0), nameColor);
         AddChild(_name);
 
-        (_barAnchor, _barFill) = AddBar(new Vector3(0, height + 0.2f, 0), isMine ? UiKit.Accent : new Color("#e0473c"));
+        (_barAnchor, _barFill) = AddBar(new Vector3(0, height + BarLift, 0),
+            isMine ? UiKit.Accent : new Color("#e0473c"));
 
         _ring = new MeshInstance3D
         {
-            Mesh = new TorusMesh { InnerRadius = 0.5f, OuterRadius = 0.62f, Rings = 32 },
+            Mesh = new TorusMesh { InnerRadius = RingInnerRadius, OuterRadius = RingOuterRadius, Rings = RingSegments },
             MaterialOverride = new StandardMaterial3D
             {
                 AlbedoColor =
-                    isMine ? UiKit.Accent : ringColor is { } ring ? ring with { A = 0.85f } : new Color(1, 1, 1, 0.55f),
+                    isMine ? UiKit.Accent : ringColor is { } ring ? ring with { A = RingAlpha } : s_neutralRingColor,
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             },
-            Position = new Vector3(0, 0.03f, 0),
-            Scale = new Vector3(1, 0.15f, 1),
+            Position = new Vector3(0, RingY, 0),
+            Scale = new Vector3(1, RingFlatten, 1),
         };
         AddChild(_ring);
     }
@@ -106,10 +151,10 @@ public partial class CharacterView : Node3D
         }
 
         _markerScale = scale;
-        _ring.Scale = new Vector3(scale, 0.15f, scale);
+        _ring.Scale = new Vector3(scale, RingFlatten, scale);
         _barAnchor.Scale = Vector3.One * scale;
         _name.Scale = Vector3.One * scale;
-        _name.Position = new Vector3(0, _height + 0.2f + (0.4f * scale), 0);
+        _name.Position = new Vector3(0, _height + BarLift + (NameplateLiftPerScale * scale), 0);
     }
 
     public void Place(Vector3 position)
@@ -132,7 +177,7 @@ public partial class CharacterView : Node3D
         var now = Time.GetTicksMsec();
         if (target != _target && _lastMoveAtMs != 0)
         {
-            var interval = (now - _lastMoveAtMs) / 1000f;
+            var interval = (now - _lastMoveAtMs) / MsPerSecond;
             _followTime = Mathf.Clamp(interval, MinFollowTime, MaxFollowTime);
         }
 
@@ -154,7 +199,7 @@ public partial class CharacterView : Node3D
         {
             Place(to);
             _flash ??= AddFlash();
-            _flash.Flash(1f, 0.2);
+            _flash.Flash(1f, BlinkFlashSeconds);
             return;
         }
 
@@ -181,7 +226,7 @@ public partial class CharacterView : Node3D
     public void FaceTowards(Vector3 point)
     {
         var toPoint = point - Position;
-        if (toPoint.LengthSquared() > 0.0001f)
+        if (toPoint.LengthSquared() > MinFacingLengthSquared)
         {
             _facing = FacingOf(toPoint);
         }
@@ -254,7 +299,7 @@ public partial class CharacterView : Node3D
 
         _fade = alpha;
         _name.Modulate = _name.Modulate with { A = alpha };
-        _body.Scale = Vector3.One * Mathf.Lerp(0.85f, 1f, alpha);
+        _body.Scale = Vector3.One * Mathf.Lerp(FadedBodyScale, 1f, alpha);
     }
 
     public override void _Process(double delta)
@@ -264,32 +309,33 @@ public partial class CharacterView : Node3D
         {
             _knockLeft = Mathf.Max(0f, _knockLeft - dt);
             var t = 1f - (_knockLeft / _knockSeconds);
-            Position = _knockFrom.Lerp(_target, 1f - Mathf.Pow(1f - t, 3f));
+            Position = _knockFrom.Lerp(_target, 1f - Mathf.Pow(1f - t, KnockEaseExponent));
             return;
         }
 
         var toTarget = _target - Position;
-        var isMoving = toTarget.LengthSquared() > 0.0004f;
+        var isMoving = toTarget.LengthSquared() > MovingLengthSquared;
         if (isMoving)
         {
             _facing = FacingOf(toTarget);
             // 아주 멀면(순간 이동 등) 미끄러지지 않고 바로 옮긴다.
-            Position = toTarget.LengthSquared() > 100f ? _target
+            Position = toTarget.LengthSquared() > SnapLengthSquared ? _target
                 : Position.Lerp(_target, Mathf.Clamp(dt / _followTime, 0f, 1f));
-            _walkPhase += dt * 12f;
+            _walkPhase += dt * WalkPhasePerSecond;
         }
         else
         {
             _walkPhase = 0;
         }
 
-        _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, _facing, Mathf.Clamp(dt * 14f, 0, 1)), 0);
+        _body.Rotation = new Vector3(0,
+            Mathf.LerpAngle(_body.Rotation.Y, _facing, Mathf.Clamp(dt * TurnRate, 0, 1)), 0);
 
         if (_animator is null)
         {
             // 애니메이션을 굽지 않은 모델은 통통 튀는 것으로 걷기를 대신한다.
-            _model.Position = new Vector3(0, isMoving ? Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.12f : 0f, 0);
-            _model.Rotation = new Vector3(isMoving ? Mathf.Sin(_walkPhase) * 0.08f : 0f, 0, 0);
+            _model.Position = new Vector3(0, isMoving ? Mathf.Abs(Mathf.Sin(_walkPhase)) * BobHeight : 0f, 0);
+            _model.Rotation = new Vector3(isMoving ? Mathf.Sin(_walkPhase) * BobTilt : 0f, 0, 0);
         }
         else if (!_isDead && _oneShot is null)
         {
@@ -314,7 +360,7 @@ public partial class CharacterView : Node3D
     {
         if (_animator is not null && _animator.HasAnimation(animation) && _animator.CurrentAnimation != animation)
         {
-            _animator.Play(animation, customBlend: 0.15);
+            _animator.Play(animation, customBlend: AnimationBlendSeconds);
         }
     }
 
@@ -331,7 +377,7 @@ public partial class CharacterView : Node3D
     {
         var anchor = new Node3D { Position = position };
         AddChild(anchor);
-        anchor.AddChild(BarSprite(new Color(0, 0, 0, 0.6f), BarWidth + 4, BarHeight + 4, priority: 1));
+        anchor.AddChild(BarSprite(s_barBackground, BarWidth + BarBorderPx, BarHeight + BarBorderPx, priority: 1));
         var fill = BarSprite(fillColor, BarWidth, BarHeight, priority: 2);
         anchor.AddChild(fill);
         return (anchor, fill);
@@ -356,7 +402,7 @@ public partial class CharacterView : Node3D
     {
         if (s_white is null)
         {
-            var image = Image.CreateEmpty(BarWidth + 4, BarHeight + 4, false, Image.Format.Rgba8);
+            var image = Image.CreateEmpty(BarWidth + BarBorderPx, BarHeight + BarBorderPx, false, Image.Format.Rgba8);
             image.Fill(Colors.White);
             s_white = ImageTexture.CreateFromImage(image);
         }
@@ -366,17 +412,18 @@ public partial class CharacterView : Node3D
 
     // 피해 숫자와 겹치지 않게 더 높이서 더 천천히 떠오른다.
     public void ShowGain(string text, Color color) =>
-        FloatText(text, color, size: 52, x: (float)GD.RandRange(-0.2, 0.2), fromY: _height + 0.8f, toY: _height + 1.7f,
-            seconds: 1.1);
+        FloatText(text, color, size: GainFontSize, x: (float)GD.RandRange(-GainSpreadX, GainSpreadX),
+            fromY: _height + GainFromY, toY: _height + GainToY, seconds: GainSeconds);
 
     private void ShowDamage(Int32 damage, bool isMine) =>
-        FloatText(damage.ToString(), isMine ? new Color("#ff5a4e") : Colors.White, size: 64,
-            x: (float)GD.RandRange(-0.3, 0.3), fromY: _height + 0.4f, toY: _height + 1.2f, seconds: 0.8);
+        FloatText(damage.ToString(), isMine ? new Color("#ff5a4e") : Colors.White, size: DamageFontSize,
+            x: (float)GD.RandRange(-DamageSpreadX, DamageSpreadX), fromY: _height + DamageFromY,
+            toY: _height + DamageToY, seconds: DamageSeconds);
 
     private void FloatText(string text, Color color, Int32 size, float x, float fromY, float toY, double seconds)
     {
         var label = UiKit.Nameplate(text, new Vector3(x, fromY, 0), color, size: size);
-        label.RenderPriority = 3;
+        label.RenderPriority = FloatTextPriority;
         AddChild(label);
         var tween = label.CreateTween().SetParallel();
         tween.TweenProperty(label, "position:y", toY, seconds).SetEase(Tween.EaseType.Out)

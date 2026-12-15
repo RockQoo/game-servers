@@ -14,6 +14,18 @@ public partial class SkillEffects : Node3D
     // 미터
     private const float ProjectileHeight = 1.0f;
     private const Int32 Segments = 40;
+    private const float ProjectileRadius = 0.18f;
+    private const float ProjectileDiameter = 0.36f;
+    private static readonly Color s_projectileColor = new(0.55f, 0.75f, 1.00f);
+    private static readonly Color s_projectileEmission = new(0.40f, 0.65f, 1.00f);
+    private const float ProjectileEmissionEnergy = 2.5f;
+    // 0 초짜리 시전·투사체도 한 프레임은 보이게
+    private const double MinShowSeconds = 0.05;
+    private const double CastLingerSeconds = 0.15;
+    // 단일 대상 기술은 대상 발밑에 이 반지름 원
+    private const float SingleTargetRadius = 1.2f;
+    // AngleDeg 는 부채꼴 전체 각이라 x PI / 360 이 반각 라디안이다
+    private const float FullTurnDegrees = 360f;
 
     private static readonly Color s_areaColor = new(1.00f, 0.20f, 0.10f, 0.28f);
     private static readonly Color s_fillColor = new(1.00f, 0.35f, 0.10f, 0.50f);
@@ -23,13 +35,13 @@ public partial class SkillEffects : Node3D
     // 시전자마다 하나
     private readonly Dictionary<Int64, Telegraph> _casts = [];
     private readonly List<Projectile> _projectiles = [];
-    private readonly SphereMesh _sphere = new() { Radius = 0.18f, Height = 0.36f };
+    private readonly SphereMesh _sphere = new() { Radius = ProjectileRadius, Height = ProjectileDiameter };
     private readonly StandardMaterial3D _glow = new()
     {
-        AlbedoColor = new Color(0.55f, 0.75f, 1.00f),
+        AlbedoColor = s_projectileColor,
         EmissionEnabled = true,
-        Emission = new Color(0.40f, 0.65f, 1.00f),
-        EmissionEnergyMultiplier = 2.5f,
+        Emission = s_projectileEmission,
+        EmissionEnergyMultiplier = ProjectileEmissionEnergy,
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
     };
     private double _now;
@@ -56,7 +68,7 @@ public partial class SkillEffects : Node3D
     public void ShowCast(Int64 caster, SkillSpec spec, (float X, float Y) casterAt, (float X, float Y) aimAt,
         double seconds)
     {
-        _casts[caster] = new Telegraph(spec, casterAt, aimAt, _now, Math.Max(seconds, 0.05));
+        _casts[caster] = new Telegraph(spec, casterAt, aimAt, _now, Math.Max(seconds, MinShowSeconds));
     }
 
     public void CancelCast(Int64 caster) => _casts.Remove(caster);
@@ -67,7 +79,7 @@ public partial class SkillEffects : Node3D
         var node = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _glow };
         AddChild(node);
         node.Position = from + new Vector3(0, ProjectileHeight, 0);
-        _projectiles.Add(new Projectile(node, from, to, target, _now, Math.Max(seconds, 0.05)));
+        _projectiles.Add(new Projectile(node, from, to, target, _now, Math.Max(seconds, MinShowSeconds)));
     }
 
     public override void _Process(double delta)
@@ -91,7 +103,7 @@ public partial class SkillEffects : Node3D
         // 판정 시각 뒤에도 조금 더 둔다: 결과 통지와 겹쳐 보이게.
         foreach (var (caster, cast) in _casts.ToArray())
         {
-            if (_now - cast.At > cast.Seconds + 0.15)
+            if (_now - cast.At > cast.Seconds + CastLingerSeconds)
             {
                 _casts.Remove(caster);
             }
@@ -127,13 +139,13 @@ public partial class SkillEffects : Node3D
         switch (spec.Shape)
         {
             case SkillShape.Single:
-                Disc(cast.AimAt, 1.2f * fraction, color);
+                Disc(cast.AimAt, SingleTargetRadius * fraction, color);
                 break;
             case SkillShape.Circle:
                 Disc(spec.OriginTarget ? cast.AimAt : cast.CasterAt, spec.Size * fraction, color);
                 break;
             case SkillShape.Fan:
-                Fan(cast.CasterAt, dirX, dirY, spec.Size * fraction, spec.AngleDeg * MathF.PI / 360f, color);
+                Fan(cast.CasterAt, dirX, dirY, spec.Size * fraction, spec.AngleDeg * MathF.PI / FullTurnDegrees, color);
                 break;
             case SkillShape.Line:
                 Strip(cast.CasterAt, dirX, dirY, spec.Size * fraction, spec.Width / 2, color);

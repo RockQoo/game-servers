@@ -30,6 +30,35 @@ public partial class WorldScreen : Node, IPacketScreen
     // 존이 바뀐 뒤 새 존의 출현 통지를 기다리는 시간(안 온 것은 지운다)
     private const double ViewRefreshGrace = 0.5;
     private const float CharacterHeight = 1.7f;
+    // 룻은 캐릭터 키의 이 비율 높이(가슴)로 날아간다
+    private const float LootFlyHeightRatio = 0.6f;
+    // 얻은 것 글자는 룻 색보다 밝게
+    private const float GainColorLighten = 0.2f;
+    // 아직 보낸 적 없음(언제 비교해도 간격이 지났다)
+    private const Int32 LongAgoSeconds = -10;
+    private const Int32 MsPerSecond = 1000;
+    private const Int64 SecondsPerHour = 3600L;
+    // 이름표의 플레이어 번호는 뒤 네 자리만
+    private const Int32 ShortIdModulo = 10000;
+    // 작은 존에서 순회 점을 가운데에서 비키는 거리는 한 변의 1/4 까지
+    private const Int32 TourOffsetZoneDivisor = 4;
+    private const Int32 Key4SkillSlot = 3;
+    // 회피 거리를 꽉 채우면 float 오차로 서버 상한을 넘을 수 있다
+    private const float DodgeDistanceMargin = 0.01f;
+    // 밀린 직후 회피 입력을 잠깐 막는다
+    private const double KnockDodgeLockSeconds = 0.2;
+    // 무적이 끝난 직후 온 피해 0 통지도 피한 것으로 센다(판정과 통지 사이 지연)
+    private const double DodgedHitGraceSeconds = 0.5;
+    private const double AutoDodgeIntervalSeconds = 2.5;
+    // 쓰러진 다른 유닛은 흐리게
+    private const float DeadFade = 0.35f;
+
+    private const Int32 CameraFov = 55;
+    private static readonly Vector3 s_cameraOffset = new(0, 13f, 12f);
+    private const float ZoomStep = 0.15f;
+    // 카메라가 이 거리보다 멀어지면 표식을 그만큼 키운다
+    private const float MarkerScaleDistance = 16f;
+    private const float CameraFollowRate = 6f;
 
     private readonly Main _main;
     private readonly LoginInfo _login;
@@ -121,7 +150,7 @@ public partial class WorldScreen : Node, IPacketScreen
     // 목표가 존 밖이면 닿지 못해 순회가 멈춘다.
     private readonly (float X, float Y)[] _tourPoints = [.. TourZones().Select(zone =>
     {
-        var offset = Mathf.Min(AoiOverlay.CellSize, ZoneLayout.ZoneSize / 4);
+        var offset = Mathf.Min(AoiOverlay.CellSize, ZoneLayout.ZoneSize / TourOffsetZoneDivisor);
         return (ZoneLayout.CenterOf(zone).X - offset, ZoneLayout.CenterOf(zone).Y - offset);
     })];
     private bool _hasGreeted;
@@ -200,7 +229,7 @@ public partial class WorldScreen : Node, IPacketScreen
         _pathMarkers = new Node3D();
         world.AddChild(_pathMarkers);
         _isBotPanelOn = _main.Options.IsBotPanelEnabled;
-        _camera = new Camera3D { Fov = 55 };
+        _camera = new Camera3D { Fov = CameraFov };
         world.AddChild(_camera);
 
         _hud = new Hud(this, _main, _login);
@@ -431,7 +460,7 @@ public partial class WorldScreen : Node, IPacketScreen
             case PacketId.Z2CEcho:
                 if (Packets.TryReadEcho(packet.BodyBytes, out var sentTicks))
                 {
-                    _rttMs = (Stopwatch.GetTimestamp() - sentTicks) * 1000.0 / Stopwatch.Frequency;
+                    _rttMs = (Stopwatch.GetTimestamp() - sentTicks) * SkillSpec.MsPerSecond / Stopwatch.Frequency;
                 }
 
                 break;
@@ -494,7 +523,7 @@ public partial class WorldScreen : Node, IPacketScreen
 
         // 새 존은 내 좌표를 모른다: 바로 알려 그 존 사람들 화면에 내가 나타나게 한다.
         _isMoveDirty = true;
-        _moveSentAt = -10;
+        _moveSentAt = LongAgoSeconds;
     }
 
     private void OnMoveNotify(Int64 mover, float x, float y)
@@ -574,7 +603,7 @@ public partial class WorldScreen : Node, IPacketScreen
             _actors.AddChild(view);
             view.Place(ToWorld(unit.Position.X, unit.Position.Y));
             other = new Remote(view, unit.Kind,
-                isMonster ? look.Name : $"#{unit.UnitId % 10000}{ClassTag(playerClass)}");
+                isMonster ? look.Name : $"#{unit.UnitId % ShortIdModulo}{ClassTag(playerClass)}");
             _others[unit.UnitId] = other;
 
             if (isMonster ? _seenMonsterIds.Add(unit.UnitId) : _seenOtherIds.Add(unit.UnitId))
@@ -613,7 +642,7 @@ public partial class WorldScreen : Node, IPacketScreen
             // 누가 주웠는지는 통지에 없다: 줍는 거리 안의 가장 가까운 플레이어로 짐작하고, 없으면 시간이 지난 것으로 본다.
             if (TakerOf(loot.X, loot.Y) is { } taker)
             {
-                loot.View.FlyTo(taker, CharacterHeight * 0.6f);
+                loot.View.FlyTo(taker, CharacterHeight * LootFlyHeightRatio);
             }
             else
             {
@@ -807,7 +836,7 @@ public partial class WorldScreen : Node, IPacketScreen
             var title = $"테스트 우편 {index} ({DateTime.Now:HH:mm:ss})";
             link.Send(PacketId.C2ZMailAdd,
                 Packets.MailAdd(title, $"{_login.Name}에게 보낸 {index}번째 테스트 우편입니다.\n본문 줄바꿈과 한글이 그대로 오는지 확인합니다.",
-                3600L * index));
+                SecondsPerHour * index));
             _hud.CountSent();
         }
     }
@@ -832,7 +861,7 @@ public partial class WorldScreen : Node, IPacketScreen
         _grantedItems += isGranted ? 1 : 0;
         var total = _bag.CountOf(type);
         _hud.AddSystemLine($"{LootView.NameOf(type)} 획득 (이번 접속 {total}개)");
-        _mine?.ShowGain($"+{LootView.NameOf(type)}", LootView.ColorOf(type).Lightened(0.2f));
+        _mine?.ShowGain($"+{LootView.NameOf(type)}", LootView.ColorOf(type).Lightened(GainColorLighten));
         FlyIntoBag(type);
     }
 
@@ -851,7 +880,7 @@ public partial class WorldScreen : Node, IPacketScreen
             var dx = loot.X - _x;
             var dy = loot.Y - _y;
             if ((dx * dx) + (dy * dy) > reach * reach
-                || now - _pickupSentTimes.GetValueOrDefault(lootId, -10) < PickupRetryInterval)
+                || now - _pickupSentTimes.GetValueOrDefault(lootId, LongAgoSeconds) < PickupRetryInterval)
             {
                 continue;
             }
@@ -891,7 +920,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 if (spec is { } cast)
                 {
                     _skillEffects.ShowCast(notify.Caster, cast, (notify.CasterAt.X, notify.CasterAt.Y),
-                        (notify.AimAt.X, notify.AimAt.Y), notify.DurationMs / 1000.0);
+                        (notify.AimAt.X, notify.AimAt.Y), notify.DurationMs / SkillSpec.MsPerSecond);
                 }
 
                 if (isMine)
@@ -900,7 +929,8 @@ public partial class WorldScreen : Node, IPacketScreen
                     if (!_isTouring && !_main.Options.IsFightEnabled)
                     {
                         _hud.AddSystemLine(
-                            $"{spec?.Name ?? $"기술 {notify.Skill}"} 시전 중 ({notify.DurationMs / 1000.0:0.0#}초, 움직이면 취소)");
+                            $"{spec?.Name ?? $"기술 {notify.Skill}"} 시전 중 " +
+                            $"({notify.DurationMs / SkillSpec.MsPerSecond:0.0#}초, 움직이면 취소)");
                     }
                 }
 
@@ -925,7 +955,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 var from = ViewOf(notify.Caster)?.Position ?? ToWorld(notify.CasterAt.X, notify.CasterAt.Y);
                 var target = notify.Target;
                 _skillEffects.ShowProjectile(from, ToWorld(notify.AimAt.X, notify.AimAt.Y),
-                    () => ViewOf(target)?.Position, notify.DurationMs / 1000.0);
+                    () => ViewOf(target)?.Position, notify.DurationMs / SkillSpec.MsPerSecond);
                 break;
 
             case SkillPhase.EffectStart:
@@ -938,10 +968,10 @@ public partial class WorldScreen : Node, IPacketScreen
                         _skillReadyTimes[confirmed.Slot] = confirmed.ReadyAt;
                     }
 
-                    _reflectUntil = Now + (notify.DurationMs / 1000.0);
+                    _reflectUntil = Now + (notify.DurationMs / SkillSpec.MsPerSecond);
                     _hud.AddSystemLine(
-                        $"{spec?.Name ?? $"기술 {notify.Skill}"} 켜짐 ({notify.DurationMs / 1000.0:0.#}초 동안 나를 때린 몬스터는 " +
-                        $"바로 쓰러집니다)");
+                        $"{spec?.Name ?? $"기술 {notify.Skill}"} 켜짐 " +
+                        $"({notify.DurationMs / SkillSpec.MsPerSecond:0.#}초 동안 나를 때린 몬스터는 바로 쓰러집니다)");
                     RefreshReflectLabel();
                 }
 
@@ -970,7 +1000,7 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         const float edge = 0.01f;
-        var step = direction.Normalized() * (Packets.DodgeDistance - 0.01f);
+        var step = direction.Normalized() * (Packets.DodgeDistance - DodgeDistanceMargin);
         var to = (X: Math.Clamp(_x + step.X, edge, ZoneLayout.WorldMaxX - edge),
             Y: Math.Clamp(_y + step.Y, edge, ZoneLayout.WorldMaxY - edge));
         link.Send(PacketId.C2ZDodge, new Packets.C2ZDodge(new Packets.Position(to.X, to.Y)).ToBytes());
@@ -982,7 +1012,7 @@ public partial class WorldScreen : Node, IPacketScreen
         _steppedAt = Now;
         _dodgeReadyAt = Now + DodgeCooldownSeconds;
         _dodgeLockUntil = Now + DodgeLockSeconds;
-        _dodgeInvulnUntil = Now + (Packets.DodgeInvulnMs / 1000.0);
+        _dodgeInvulnUntil = Now + (Packets.DodgeInvulnMs / SkillSpec.MsPerSecond);
         _dodges++;
         _mine?.Dodge(ToWorld(to.X, to.Y), isBlink: _myClass.Key == "mage");
     }
@@ -1004,7 +1034,7 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         var isDoubleTap = key == _lastTapKey && Now - _lastTapAt <= DoubleTapSeconds;
-        (_lastTapKey, _lastTapAt) = isDoubleTap ? (Key.None, -10) : (key, Now);
+        (_lastTapKey, _lastTapAt) = isDoubleTap ? (Key.None, LongAgoSeconds) : (key, Now);
         if (isDoubleTap)
         {
             TryDodge(ScreenToGround(pressed));
@@ -1034,7 +1064,7 @@ public partial class WorldScreen : Node, IPacketScreen
             SendCorrectedMove(PacketId.C2ZMove, Packets.Move(x, y));
             _isMoveDirty = false;
             _moveSentAt = Now;
-            _dodgeLockUntil = Math.Max(_dodgeLockUntil, Now + 0.2);
+            _dodgeLockUntil = Math.Max(_dodgeLockUntil, Now + KnockDodgeLockSeconds);
             _knockedMe++;
         }
 
@@ -1054,7 +1084,7 @@ public partial class WorldScreen : Node, IPacketScreen
             if (_warnings.OnResult(attacker, skill, target, Now) is { } lead)
             {
                 _warnedAttacks++;
-                _leadSumMs += lead * 1000;
+                _leadSumMs += lead * MsPerSecond;
             }
         }
 
@@ -1074,7 +1104,7 @@ public partial class WorldScreen : Node, IPacketScreen
         }
 
         targetView?.PlayHit(damage, isMine: target == _myId);
-        if (target == _myId && damage == 0 && Now < _dodgeInvulnUntil + 0.5 && Now >= _reflectUntil)
+        if (target == _myId && damage == 0 && Now < _dodgeInvulnUntil + DodgedHitGraceSeconds && Now >= _reflectUntil)
         {
             _dodgedHits++;
         }
@@ -1191,7 +1221,8 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         var levels = GameData.Levels;
         var spec = levels.Rows.TryGetValue(level.Level, out var row) ? row : levels.All[^1];
-        return _myClass.MaxMp <= 0 ? 0 : Math.Max(1, (Int32)((Int64)_myClass.MaxMp * spec.MpPct / 100));
+        return _myClass.MaxMp <= 0 ? 0
+            : Math.Max(1, (Int32)((Int64)_myClass.MaxMp * spec.MpPct / LevelTable.HundredPercent));
     }
 
     // 서버 LevelSpec::ScaleHp 와 같은 셈이어야 한다(버림, 1 이상).
@@ -1199,7 +1230,7 @@ public partial class WorldScreen : Node, IPacketScreen
     {
         var levels = GameData.Levels;
         var spec = levels.Rows.TryGetValue(level.Level, out var row) ? row : levels.All[^1];
-        return Math.Max(1, (Int32)((Int64)_myClass.MaxHp * spec.HpPct / 100));
+        return Math.Max(1, (Int32)((Int64)_myClass.MaxHp * spec.HpPct / LevelTable.HundredPercent));
     }
 
     /// <summary>
@@ -1241,7 +1272,7 @@ public partial class WorldScreen : Node, IPacketScreen
             other.SetHp(hp, maxHp);
             if (other.Kind == UnitKind.Player && !_isTouring)
             {
-                _hud.AddSystemLine($"#{unitId % 10000} 이(가) Lv {level} 이 되었습니다");
+                _hud.AddSystemLine($"#{unitId % ShortIdModulo} 이(가) Lv {level} 이 되었습니다");
             }
         }
     }
@@ -1479,7 +1510,7 @@ public partial class WorldScreen : Node, IPacketScreen
         if (_main.Options.IsDodgeEnabled && _hasReachedGoto && now >= _nextAutoDodgeAt)
         {
             // 확인용: 제자리 전투 중 좌우로 번갈아 피한다(돌아오도록 방향을 바꾼다).
-            _nextAutoDodgeAt = now + 2.5;
+            _nextAutoDodgeAt = now + AutoDodgeIntervalSeconds;
             TryDodge(new Vector2(_autoDodgeSide, 0));
             _autoDodgeSide = -_autoDodgeSide;
         }
@@ -1530,11 +1561,11 @@ public partial class WorldScreen : Node, IPacketScreen
         {
             if (wheel.ButtonIndex == MouseButton.WheelUp)
             {
-                Zoom = Mathf.Clamp(Zoom - 0.15f, MinZoom, MaxZoom);
+                Zoom = Mathf.Clamp(Zoom - ZoomStep, MinZoom, MaxZoom);
             }
             else if (wheel.ButtonIndex == MouseButton.WheelDown)
             {
-                Zoom = Mathf.Clamp(Zoom + 0.15f, MinZoom, MaxZoom);
+                Zoom = Mathf.Clamp(Zoom + ZoomStep, MinZoom, MaxZoom);
             }
         }
 
@@ -1579,7 +1610,7 @@ public partial class WorldScreen : Node, IPacketScreen
                 TryAttackNearest(2);
                 break;
             case Key.Key4:
-                TryAttackNearest(3);
+                TryAttackNearest(Key4SkillSlot);
                 break;
             case Key.Key5:
                 UsePotion(isMpPotion: false);
@@ -1778,16 +1809,16 @@ public partial class WorldScreen : Node, IPacketScreen
     private void UpdateCamera(float dt)
     {
         var focus = _mine?.Position ?? ToWorld(ZoneLayout.WorldMaxX / 2, ZoneLayout.WorldMaxY / 2);
-        var wanted = focus + (new Vector3(0, 13f, 12f) * Zoom).Rotated(Vector3.Up, _cameraYaw);
+        var wanted = focus + (s_cameraOffset * Zoom).Rotated(Vector3.Up, _cameraYaw);
         // 목표가 아니라 따라가는 중인 실제 거리로 정해 줌을 바꿀 때 같이 자연스럽게 변한다.
-        var markerScale = Mathf.Clamp(_camera.Position.DistanceTo(focus) / 16f, 1f, 2.5f);
+        var markerScale = Mathf.Clamp(_camera.Position.DistanceTo(focus) / MarkerScaleDistance, 1f, 2.5f);
         _mine?.SetMarkerScale(markerScale);
         foreach (var other in _others.Values)
         {
             other.View.SetMarkerScale(markerScale);
         }
 
-        _camera.Position = _camera.Position.Lerp(wanted, Mathf.Clamp(dt * 6f, 0f, 1f));
+        _camera.Position = _camera.Position.Lerp(wanted, Mathf.Clamp(dt * CameraFollowRate, 0f, 1f));
         _camera.LookAt(focus + new Vector3(0, 1f, 0), Vector3.Up);
         // 바라보는 방향을 정한 뒤 화면 평면으로 흔든다
         _camera.Position += _camera.Basis * _hitFeel.ShakeOffset();
@@ -1833,6 +1864,31 @@ public partial class WorldScreen : Node, IPacketScreen
 
     // ---- 바닥 ----
 
+    // 바닥(존 판·이름)·경계선·울타리, 미터. 바깥 바닥은 월드보다 넓게 깔아 끝이 보이지 않게 한다.
+    private const Int32 OuterGroundScale = 4;
+    private const float OuterGroundY = -0.02f;
+    private const float FloorTextLift = 0.02f;
+    private const Int32 ZoneNameFontSize = 140;
+    private const float ZoneNameOffsetZ = 3.5f;
+    private const Int32 ZoneInfoFontSize = 56;
+    private const float ZoneInfoOffsetZ = 6f;
+    private const float FloorTextPixelSize = 0.02f;
+    private static readonly Color s_floorTextColor = new(1, 1, 1, 0.25f);
+    private static readonly Vector3 s_floorTextRotationDegrees = new(-90, 0, 0);
+    private const float BorderEmissionEnergy = 0.8f;
+    private const float BorderY = 0.01f;
+    private const float BorderWidth = 0.25f;
+    private const float BorderHeight = 0.04f;
+    private const float FenceRoughness = 0.9f;
+    private const float FenceY = 0.3f;
+    private const float FenceHeight = 0.6f;
+    private const float FenceThickness = 0.3f;
+    // 큰 나무 간격은 spacing 의 0.7~1.3 배, 울타리에서 3~10 바깥
+    private const float TreeSpacingMin = 0.7f;
+    private const float TreeSpacingJitter = 0.6f;
+    private const float TreeOutwardMin = 3f;
+    private const float TreeOutwardJitter = 7f;
+
     private static void BuildGround(Node3D world, ModelLibrary models)
     {
         var width = ZoneLayout.WorldMaxX * WorldScale;
@@ -1841,9 +1897,9 @@ public partial class WorldScreen : Node, IPacketScreen
 
         world.AddChild(new MeshInstance3D
         {
-            Mesh = new PlaneMesh { Size = new Vector2(width * 4, depth * 4) },
+            Mesh = new PlaneMesh { Size = new Vector2(width * OuterGroundScale, depth * OuterGroundScale) },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#2f3b2c"), Roughness = 1 },
-            Position = new Vector3(width / 2, -0.02f, -depth / 2),
+            Position = new Vector3(width / 2, OuterGroundY, -depth / 2),
         });
 
         foreach (var zoneId in ZoneLayout.Ids)
@@ -1858,9 +1914,10 @@ public partial class WorldScreen : Node, IPacketScreen
                 Position = center,
             });
 
-            world.AddChild(FloorText(ZoneLayout.NameOf(zoneId), 140, center + new Vector3(0, 0.02f, 3.5f)));
-            world.AddChild(FloorText($"ZONE {zoneId} · {ZoneLayout.ProcessOf(zoneId)}", 56,
-                center + new Vector3(0, 0.02f, 6f)));
+            world.AddChild(FloorText(ZoneLayout.NameOf(zoneId), ZoneNameFontSize,
+                center + new Vector3(0, FloorTextLift, ZoneNameOffsetZ)));
+            world.AddChild(FloorText($"ZONE {zoneId} · {ZoneLayout.ProcessOf(zoneId)}", ZoneInfoFontSize,
+                center + new Vector3(0, FloorTextLift, ZoneInfoOffsetZ)));
         }
 
         // 경계선 색: 같은 프로세스 안 핸드오프(Info)와 프로세스 사이 핸드오프(Accent). 기본 배치는 zones.csv server 열.
@@ -1869,14 +1926,14 @@ public partial class WorldScreen : Node, IPacketScreen
             AlbedoColor = UiKit.Info,
             EmissionEnabled = true,
             Emission = UiKit.Info,
-            EmissionEnergyMultiplier = 0.8f,
+            EmissionEnergyMultiplier = BorderEmissionEnergy,
         };
         var crossProcess = new StandardMaterial3D
         {
             AlbedoColor = UiKit.Accent,
             EmissionEnabled = true,
             Emission = UiKit.Accent,
-            EmissionEnergyMultiplier = 0.8f,
+            EmissionEnergyMultiplier = BorderEmissionEnergy,
         };
         for (var row = 0; row < ZoneLayout.ZoneRows; row++)
         {
@@ -1888,25 +1945,27 @@ public partial class WorldScreen : Node, IPacketScreen
                 if (ZoneLayout.IdAt(column + 1, row) is var east and not 0)
                 {
                     var material = ZoneLayout.IsSameProcess(zoneId, east) ? sameProcess : crossProcess;
-                    world.AddChild(Strip(new Vector3(minX + size, 0.01f, -(minY + (size / 2))),
-                        new Vector3(0.25f, 0.04f, size), material));
+                    world.AddChild(Strip(new Vector3(minX + size, BorderY, -(minY + (size / 2))),
+                        new Vector3(BorderWidth, BorderHeight, size), material));
                 }
 
                 // 행 0 이 위쪽(y 가 큰 쪽)이라 다음 행은 이 존의 아래(minY) 변에 닿는다.
                 if (ZoneLayout.IdAt(column, row + 1) is var south and not 0)
                 {
                     var material = ZoneLayout.IsSameProcess(zoneId, south) ? sameProcess : crossProcess;
-                    world.AddChild(Strip(new Vector3(minX + (size / 2), 0.01f, -minY), new Vector3(size, 0.04f, 0.25f),
-                        material));
+                    world.AddChild(Strip(new Vector3(minX + (size / 2), BorderY, -minY),
+                        new Vector3(size, BorderHeight, BorderWidth), material));
                 }
             }
         }
 
-        var fence = new StandardMaterial3D { AlbedoColor = new Color("#5a4a3a"), Roughness = 0.9f };
-        world.AddChild(Strip(new Vector3(width / 2, 0.3f, 0), new Vector3(width, 0.6f, 0.3f), fence));
-        world.AddChild(Strip(new Vector3(width / 2, 0.3f, -depth), new Vector3(width, 0.6f, 0.3f), fence));
-        world.AddChild(Strip(new Vector3(0, 0.3f, -depth / 2), new Vector3(0.3f, 0.6f, depth), fence));
-        world.AddChild(Strip(new Vector3(width, 0.3f, -depth / 2), new Vector3(0.3f, 0.6f, depth), fence));
+        var fence = new StandardMaterial3D { AlbedoColor = new Color("#5a4a3a"), Roughness = FenceRoughness };
+        var alongX = new Vector3(width, FenceHeight, FenceThickness);
+        var alongZ = new Vector3(FenceThickness, FenceHeight, depth);
+        world.AddChild(Strip(new Vector3(width / 2, FenceY, 0), alongX, fence));
+        world.AddChild(Strip(new Vector3(width / 2, FenceY, -depth), alongX, fence));
+        world.AddChild(Strip(new Vector3(0, FenceY, -depth / 2), alongZ, fence));
+        world.AddChild(Strip(new Vector3(width, FenceY, -depth / 2), alongZ, fence));
 
         AddProps(world, models);
         AddTrees(world, models, width, depth);
@@ -1917,10 +1976,10 @@ public partial class WorldScreen : Node, IPacketScreen
         Text = text,
         Font = UiKit.Font,
         FontSize = size,
-        PixelSize = 0.02f,
-        Modulate = new Color(1, 1, 1, 0.25f),
+        PixelSize = FloorTextPixelSize,
+        Modulate = s_floorTextColor,
         OutlineSize = 0,
-        RotationDegrees = new Vector3(-90, 0, 0),
+        RotationDegrees = s_floorTextRotationDegrees,
         Position = position,
         DoubleSided = false,
     };
@@ -1965,10 +2024,10 @@ public partial class WorldScreen : Node, IPacketScreen
         void Edge(Vector3 from, Vector3 along, Vector3 outward, float length)
         {
             for (var distance = (float)random.NextDouble() * spacing; distance < length;
-                distance += spacing * (0.7f + ((float)random.NextDouble() * 0.6f)))
+                distance += spacing * (TreeSpacingMin + ((float)random.NextDouble() * TreeSpacingJitter)))
             {
-                Put(s_tallTrees[random.Next(s_tallTrees.Length)],
-                    from + (along * distance) + (outward * (3f + ((float)random.NextDouble() * 7f))));
+                Put(s_tallTrees[random.Next(s_tallTrees.Length)], from + (along * distance)
+                    + (outward * (TreeOutwardMin + ((float)random.NextDouble() * TreeOutwardJitter))));
             }
         }
 
@@ -2021,7 +2080,7 @@ public partial class WorldScreen : Node, IPacketScreen
             var top = botLine.Length > 0 ? $"{botLine}\n" : string.Empty;
             View.DisplayName = hp > 0 ? $"{top}{_zoneTag}{Name}{_levelTag}  HP {hp}/{maxHp}"
                 : $"{top}{_zoneTag}{Name}{_levelTag}  (쓰러짐)";
-            View.SetFade(hp > 0 ? 1f : 0.35f);
+            View.SetFade(hp > 0 ? 1f : DeadFade);
             View.SetHp(hp, maxHp);
         }
 

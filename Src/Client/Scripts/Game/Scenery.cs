@@ -5,6 +5,12 @@ namespace GameClient.Game;
 /// <summary>하늘·햇빛처럼 로그인 화면과 월드 화면이 같이 쓰는 배경.</summary>
 public static class Scenery
 {
+    private const float SkyAmbientEnergy = 0.9f;
+    private const float SkyGlowIntensity = 0.4f;
+    private static readonly Vector3 s_sunRotationDegrees = new(-55, -35, 0);
+    private const float SunEnergy = 1.2f;
+    private const Int32 SunShadowMaxDistance = 60;
+
     public static void AddSkyAndSun(Node parent)
     {
         var sky = new ProceduralSkyMaterial
@@ -21,20 +27,20 @@ public static class Scenery
                 BackgroundMode = Godot.Environment.BGMode.Sky,
                 Sky = new Sky { SkyMaterial = sky },
                 AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-                AmbientLightEnergy = 0.9f,
+                AmbientLightEnergy = SkyAmbientEnergy,
                 TonemapMode = Godot.Environment.ToneMapper.Filmic,
                 SsaoEnabled = true,
                 GlowEnabled = true,
-                GlowIntensity = 0.4f,
+                GlowIntensity = SkyGlowIntensity,
             },
         });
 
         parent.AddChild(new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-55, -35, 0),
-            LightEnergy = 1.2f,
+            RotationDegrees = s_sunRotationDegrees,
+            LightEnergy = SunEnergy,
             ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 60,
+            DirectionalShadowMaxDistance = SunShadowMaxDistance,
         });
     }
 }

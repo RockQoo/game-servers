@@ -16,7 +16,7 @@ public static class UiKit
     public static readonly Color Good = new("#7bd389");
     public static readonly Color Info = new("#7cc4f5");
 
-    // 로그인·직업 선택 화면이 같이 쓰는 글자 크기
+    // 로그인·직업 선택 화면과 게임 HUD 가 같이 쓰는 글자 크기(제목·본문·작은 글·도움말)
     public const Int32 TitleFontSize = 30;
     public const Int32 TextFontSize = 14;
     public const Int32 SmallFontSize = 13;

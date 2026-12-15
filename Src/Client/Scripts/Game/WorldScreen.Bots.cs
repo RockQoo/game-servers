@@ -14,6 +14,15 @@ public partial class WorldScreen
     private const float BotPickRadius = 4f;
     // 입장 뒤 이만큼 서 있다가 경로를 찍으러 간다(입장 화면을 보이게)
     private const double OfflineDemoStartDelay = 1.5;
+    // 경로 표식(원판·번호·잇는 선), 미터
+    private const float PathDiscRadius = 0.7f;
+    private const float PathDiscHeight = 0.05f;
+    private const float PathDiscAlpha = 0.8f;
+    private const float PathMarkerLift = 0.03f;
+    private const float PathNumberHeight = 1.2f;
+    private const Int32 PathNumberFontSize = 40;
+    private const float PathLineWidth = 0.12f;
+    private const float PathLineThickness = 0.03f;
 
     private readonly List<Packets.Position> _offlineWaypoints = [];
     private Node3D _pathMarkers = null!;
@@ -91,19 +100,21 @@ public partial class WorldScreen
         var at = ToWorld(x, y);
         var disc = new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 0.7f, BottomRadius = 0.7f, Height = 0.05f },
+            Mesh =
+                new CylinderMesh { TopRadius = PathDiscRadius, BottomRadius = PathDiscRadius, Height = PathDiscHeight },
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoColor = UiKit.Info with { A = 0.8f },
+                AlbedoColor = UiKit.Info with { A = PathDiscAlpha },
                 EmissionEnabled = true,
                 Emission = UiKit.Info,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             },
-            Position = at + new Vector3(0, 0.03f, 0),
+            Position = at + new Vector3(0, PathMarkerLift, 0),
         };
         _pathMarkers.AddChild(disc);
-        _pathMarkers.AddChild(UiKit.Nameplate($"{number}", at + new Vector3(0, 1.2f, 0), UiKit.Info, 40));
+        _pathMarkers.AddChild(UiKit.Nameplate($"{number}", at + new Vector3(0, PathNumberHeight, 0), UiKit.Info,
+            PathNumberFontSize));
 
         if (_offlineWaypoints.Count >= 2)
         {
@@ -112,16 +123,16 @@ public partial class WorldScreen
             var length = from.DistanceTo(at);
             var line = new MeshInstance3D
             {
-                Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.03f, length) },
+                Mesh = new BoxMesh { Size = new Vector3(PathLineWidth, PathLineThickness, length) },
                 MaterialOverride = new StandardMaterial3D
                 {
                     AlbedoColor = UiKit.Info,
                     ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
                 },
-                Position = ((from + at) / 2) + new Vector3(0, 0.03f, 0),
+                Position = ((from + at) / 2) + new Vector3(0, PathMarkerLift, 0),
             };
             _pathMarkers.AddChild(line);
-            line.LookAt(at + new Vector3(0, 0.03f, 0), Vector3.Up);
+            line.LookAt(at + new Vector3(0, PathMarkerLift, 0), Vector3.Up);
         }
     }
 

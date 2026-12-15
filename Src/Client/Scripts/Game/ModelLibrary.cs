@@ -28,19 +28,29 @@ public sealed class ModelLibrary
     public static Color ColorFor(Int64 id) =>
         s_playerColors[Mix(id) / (UInt64)Characters.Length % (UInt64)s_playerColors.Length];
 
+    private const UInt64 SplitMixGamma = 0x9E3779B97F4A7C15UL;
+    private const UInt64 SplitMixMultiplier1 = 0xBF58476D1CE4E5B9UL;
+    private const UInt64 SplitMixMultiplier2 = 0x94D049BB133111EBUL;
+    private const Int32 SplitMixShift1 = 30;
+    private const Int32 SplitMixShift2 = 27;
+    private const Int32 SplitMixShift3 = 31;
+    private const float MinModelHeight = 0.0001f;
+    private static readonly Vector3 s_faceForwardDegrees = new(0, 90, 0);
+    private static readonly Vector3 s_missingBoxCorner = new(-0.5f, -0.5f, -0.5f);
+
     // SplitMix64 마무리 단계로 64비트 전부를 섞는다: 플레이어 id 는 시각 기반이라 하위 비트로만 고르면 모두 같은 모델이 된다.
     private static UInt64 Mix(Int64 id)
     {
-        var z = unchecked((UInt64)id + 0x9E3779B97F4A7C15UL);
-        z = unchecked((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL);
-        z = unchecked((z ^ (z >> 27)) * 0x94D049BB133111EBUL);
-        return z ^ (z >> 31);
+        var z = unchecked((UInt64)id + SplitMixGamma);
+        z = unchecked((z ^ (z >> SplitMixShift1)) * SplitMixMultiplier1);
+        z = unchecked((z ^ (z >> SplitMixShift2)) * SplitMixMultiplier2);
+        return z ^ (z >> SplitMixShift3);
     }
 
     public Node3D Create(string model, float height)
     {
         var (scene, bounds) = Load(model);
-        var scale = bounds.Size.Y > 0.0001f ? height / bounds.Size.Y : 1f;
+        var scale = bounds.Size.Y > MinModelHeight ? height / bounds.Size.Y : 1f;
         var center = bounds.GetCenter();
         var root = new Node3D { Name = model };
         var fit = new Node3D
@@ -49,7 +59,7 @@ public sealed class ModelLibrary
             Position = new Vector3(-center.X, -bounds.Position.Y, -center.Z) * scale,
         };
         // polyfork 모델은 얼굴이 +Z(glTF 관례)인데 게임은 +X 를 앞으로 쓴다(CharacterView.FacingOf).
-        var turn = new Node3D { RotationDegrees = new Vector3(0, 90, 0) };
+        var turn = new Node3D { RotationDegrees = s_faceForwardDegrees };
         root.AddChild(turn);
         turn.AddChild(fit);
         fit.AddChild(scene?.Instantiate<Node3D>() ?? MissingBox());
@@ -109,7 +119,7 @@ public sealed class ModelLibrary
         }
 
         GD.PushWarning($"모델 없음: {path}");
-        return _cache[model] = (null, new Aabb(new Vector3(-0.5f, -0.5f, -0.5f), Vector3.One));
+        return _cache[model] = (null, new Aabb(s_missingBoxCorner, Vector3.One));
     }
 
     // polyfork 모델은 정점 색(COLOR_0)으로 칠했는데 Godot 가져오기는 재질이 있으면 정점 색을 켜지 않아 하얗게 나온다.

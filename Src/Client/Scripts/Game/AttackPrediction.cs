@@ -8,6 +8,7 @@ public sealed class AttackPrediction
 {
     // 이 안에 결과가 없으면 허공을 벤 것으로 본다(범위 기술이 아무도 못 맞히면 서버는 알리지 않는다).
     public const double ResultWindow = 1.5;
+    private const Int32 MsPerSecond = 1000;
 
     private readonly Dictionary<Byte, (double SentAt, bool Confirmed)> _pendingAttacks = [];
     private double _leadSum;
@@ -17,7 +18,7 @@ public sealed class AttackPrediction
     public Int32 RolledBack { get; private set; }
 
     /// <summary>예측 동작이 서버 결과보다 먼저 시작한 평균 시간(ms) = 보냄부터 첫 결과까지.</summary>
-    public double AverageLeadMs => Confirmed > 0 ? _leadSum / Confirmed * 1000 : 0;
+    public double AverageLeadMs => Confirmed > 0 ? _leadSum / Confirmed * MsPerSecond : 0;
 
     public void OnSent(Byte skill, double now)
     {
