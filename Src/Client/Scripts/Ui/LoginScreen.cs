@@ -185,7 +185,7 @@ public partial class LoginScreen : Node, IPacketScreen
 
         var address = _server.Text.Trim();
         var colon = address.LastIndexOf(':');
-        if (colon <= 0 || !int.TryParse(address[(colon + 1)..], out var port))
+        if (colon <= 0 || !Int32.TryParse(address[(colon + 1)..], out var port))
         {
             SetStatus("서버 주소는 host:port 모양으로 적습니다", UiKit.Danger);
             return;

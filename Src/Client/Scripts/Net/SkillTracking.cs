@@ -6,7 +6,7 @@ namespace GameClient.Net;
 /// </summary>
 public sealed class CastLock
 {
-    private byte _awaitingSkill;   // 보냈지만 아직 CastStart 를 못 받은 시전 기술(0 = 없음)
+    private Byte _awaitingSkill;   // 보냈지만 아직 CastStart 를 못 받은 시전 기술(0 = 없음)
 
     /// <summary>초. 이 전엔 기술을 보내지 않는다.</summary>
     public double Until { get; private set; }
@@ -24,7 +24,7 @@ public sealed class CastLock
         Until = now + (skill.CastMs / 1000.0);
     }
 
-    public void OnCastStart(int durationMs, double now)
+    public void OnCastStart(Int32 durationMs, double now)
     {
         _awaitingSkill = 0;
         Until = now + (durationMs / 1000.0);
@@ -36,7 +36,7 @@ public sealed class CastLock
         Until = 0;
     }
 
-    public bool OnRejected(byte skill)
+    public bool OnRejected(Byte skill)
     {
         if (_awaitingSkill == 0 || skill != _awaitingSkill)
         {
@@ -57,13 +57,13 @@ public sealed class CastLock
 /// </summary>
 public sealed class SelfSkillCooldown
 {
-    public const byte RejectCooldown = (byte)AttackReject.Cooldown;
+    public const Byte RejectCooldown = (Byte)AttackReject.Cooldown;
 
     /// <summary>초. 매 프레임 다시 보내지 않을 만큼, 서버가 끝난 뒤 오래 기다리지 않을 만큼.</summary>
     public const double RetryAfterCooldown = 0.5;
 
-    private byte _pendingSkill;   // 보냈지만 아직 결과(EffectStart·거절)를 못 받은 자기 효과 기술(0 = 없음)
-    private int _pendingSlot = -1;
+    private Byte _pendingSkill;   // 보냈지만 아직 결과(EffectStart·거절)를 못 받은 자기 효과 기술(0 = 없음)
+    private Int32 _pendingSlot = -1;
     private double _readyBefore;
     private double _pendingCooldown;
 
@@ -71,7 +71,7 @@ public sealed class SelfSkillCooldown
     public static bool CanSend(bool casting, double now, double readyAt) => !casting && now >= readyAt;
 
     /// <summary>그 칸의 새 예상 쿨다운을 돌려준다. 거절되면 되돌릴 값으로 지금 readyAt 을 기억한다.</summary>
-    public double OnSent(byte skill, int slot, double readyAt, double now, double cooldown)
+    public double OnSent(Byte skill, Int32 slot, double readyAt, double now, double cooldown)
     {
         _pendingSkill = skill;
         _pendingSlot = slot;
@@ -81,7 +81,7 @@ public sealed class SelfSkillCooldown
     }
 
     /// <summary>now = 받은 시각. 보내지 않은 켜짐이면 null(봇은 null 이 아닌 것을 "켠 수"로 센다).</summary>
-    public (int Slot, double ReadyAt)? OnEffectStart(byte skill, double now)
+    public (Int32 Slot, double ReadyAt)? OnEffectStart(Byte skill, double now)
     {
         if (_pendingSkill == 0 || skill != _pendingSkill)
         {
@@ -95,7 +95,7 @@ public sealed class SelfSkillCooldown
     }
 
     /// <summary>now = 받은 시각. 상관없는 거절이면 null.</summary>
-    public (int Slot, double ReadyAt)? OnRejected(byte skill, byte reason, double now)
+    public (Int32 Slot, double ReadyAt)? OnRejected(Byte skill, Byte reason, double now)
     {
         if (_pendingSkill == 0 || skill != _pendingSkill)
         {
@@ -125,7 +125,7 @@ public static class AttackCooldown
     /// <summary>
     /// now = 받은 시각. 일반 기술의 Cooldown 거절만 값을 돌려주고, 자기 효과 기술(<see cref="SelfSkillCooldown"/>이 맡는다)·이 직업에 없는 기술은 null.
     /// </summary>
-    public static (int Slot, double ReadyAt)? OnRejected(IReadOnlyList<SkillSpec> skills, IReadOnlyList<double> readyAt, byte skill, byte reason, double now)
+    public static (Int32 Slot, double ReadyAt)? OnRejected(IReadOnlyList<SkillSpec> skills, IReadOnlyList<double> readyAt, Byte skill, Byte reason, double now)
     {
         if (reason != SelfSkillCooldown.RejectCooldown)
         {
@@ -169,11 +169,11 @@ public sealed class SkillWarnings
     public const double PruneInterval = 1.0;
 
     // (시전자, 기술) -> 예고. 범위 기술은 늘 하나(새 CastStart 가 바꾼다), 투사체는 날아가는 수만큼.
-    private readonly Dictionary<(long Caster, byte Skill), List<Warning>> _warnings = [];
+    private readonly Dictionary<(Int64 Caster, Byte Skill), List<Warning>> _warnings = [];
     private double _nextPruneAt;
 
     // ManyResults = 시전(결과 여럿). 투사체는 Target·ArriveAt(예상 도착)을 쓴다.
-    private record struct Warning(double At, bool ManyResults, double FirstResultAt, long Target, double ArriveAt)
+    private record struct Warning(double At, bool ManyResults, double FirstResultAt, Int64 Target, double ArriveAt)
     {
         // 이 예고로 더 짝지을 결과가 없다(시간이 지나 다음 결과도 예고 없음으로 판정될 것).
         public readonly bool IsStale(double now) =>
@@ -182,10 +182,10 @@ public sealed class SkillWarnings
     }
 
     /// <summary>테스트용.</summary>
-    public int Count => _warnings.Values.Sum(list => list.Count);
+    public Int32 Count => _warnings.Values.Sum(list => list.Count);
 
     /// <summary>durationMs 는 통지 그대로(Launch 는 비행 시간).</summary>
-    public void OnNotify(long caster, byte skill, long target, SkillPhase phase, int durationMs, double now)
+    public void OnNotify(Int64 caster, Byte skill, Int64 target, SkillPhase phase, Int32 durationMs, double now)
     {
         Prune(now);
         var key = (caster, skill);
@@ -210,7 +210,7 @@ public sealed class SkillWarnings
     }
 
     /// <summary>예고를 먼저 받았으면 몇 초 먼저였는지, 아니면 null.</summary>
-    public double? OnResult(long caster, byte skill, long target, double now)
+    public double? OnResult(Int64 caster, Byte skill, Int64 target, double now)
     {
         Prune(now);
         var key = (caster, skill);
@@ -249,7 +249,7 @@ public sealed class SkillWarnings
         return lead;
     }
 
-    private double? OnCastResult((long, byte) key, List<Warning> list, double now)
+    private double? OnCastResult((Int64, Byte) key, List<Warning> list, double now)
     {
         var warning = list[0];
         var lead = now - warning.At;
@@ -282,7 +282,7 @@ public sealed class SkillWarnings
         }
 
         _nextPruneAt = now + PruneInterval;
-        List<(long, byte)>? empty = null;
+        List<(Int64, Byte)>? empty = null;
         foreach (var (key, list) in _warnings)
         {
             list.RemoveAll(warning => warning.IsStale(now));

@@ -10,9 +10,9 @@ namespace
     using Core::EDumpKind;
     using Core::EDumpMethod;
 
-    constexpr int kAbortCode = static_cast<int>(0xE0007E71);
-    constexpr int kTerminateCode = static_cast<int>(0xE0007E70);
-    constexpr int kAccessViolation = static_cast<int>(0xC0000005);
+    constexpr int32_t kAbortCode = static_cast<int32_t>(0xE0007E71);
+    constexpr int32_t kTerminateCode = static_cast<int32_t>(0xE0007E70);
+    constexpr int32_t kAccessViolation = static_cast<int32_t>(0xC0000005);
 
     class CrashDumpTest : public ::testing::Test
     {
@@ -107,7 +107,7 @@ namespace
             {
                 Install();
                 std::thread([] {
-                    volatile int* nullPointer = nullptr;
+                    volatile int32_t* nullPointer = nullptr;
                     *nullPointer = 1;
                 }).join();
             },

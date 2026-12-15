@@ -292,7 +292,7 @@ namespace Core
 
         // terminate 처리기는 MSVC 에서 스레드마다 따로라 Install 한 스레드만 덮는다. 다른 스레드의 terminate 는
         // abort 를 부르고 SIGABRT 처리기는 프로세스 전체라 여기서 잡는다(코드 안의 std::abort() 도).
-        void OnAbortSignal(int) noexcept
+        void OnAbortSignal(int32_t) noexcept
         {
             DumpAndExit("abort", kAbortCode);
         }
@@ -302,7 +302,7 @@ namespace Core
             DumpAndExit("purecall", kPureCallCode);
         }
 
-        void OnInvalidParameter(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t) noexcept
+        void OnInvalidParameter(const wchar_t*, const wchar_t*, const wchar_t*, uint32_t, uintptr_t) noexcept
         {
             DumpAndExit("invalidparameter", kInvalidParameterCode);
         }

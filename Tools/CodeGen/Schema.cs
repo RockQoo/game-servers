@@ -10,32 +10,32 @@ public sealed class SchemaException(string where, string message) : Exception($"
     public string Where { get; } = where;
 }
 
-public sealed record TypeInfo(string Name, string Cpp, string Cs, long Min, long Max, bool IsInteger, bool IsSize)
+public sealed record TypeInfo(string Name, string Cpp, string Cs, Int64 Min, Int64 Max, bool IsInteger, bool IsSize)
 {
     public static readonly IReadOnlyDictionary<string, TypeInfo> All = new Dictionary<string, TypeInfo>
     {
-        ["int8"] = new("int8", "int8_t", "sbyte", sbyte.MinValue, sbyte.MaxValue, true, false),
-        ["uint8"] = new("uint8", "uint8_t", "byte", byte.MinValue, byte.MaxValue, true, false),
-        ["int16"] = new("int16", "int16_t", "short", short.MinValue, short.MaxValue, true, false),
-        ["uint16"] = new("uint16", "uint16_t", "ushort", ushort.MinValue, ushort.MaxValue, true, false),
-        ["int32"] = new("int32", "int32_t", "int", int.MinValue, int.MaxValue, true, false),
-        ["uint32"] = new("uint32", "uint32_t", "uint", uint.MinValue, uint.MaxValue, true, false),
-        ["int64"] = new("int64", "int64_t", "long", long.MinValue, long.MaxValue, true, false),
+        ["int8"] = new("int8", "int8_t", "sbyte", SByte.MinValue, SByte.MaxValue, true, false),
+        ["uint8"] = new("uint8", "uint8_t", "byte", Byte.MinValue, Byte.MaxValue, true, false),
+        ["int16"] = new("int16", "int16_t", "short", Int16.MinValue, Int16.MaxValue, true, false),
+        ["uint16"] = new("uint16", "uint16_t", "ushort", UInt16.MinValue, UInt16.MaxValue, true, false),
+        ["int32"] = new("int32", "int32_t", "int", Int32.MinValue, Int32.MaxValue, true, false),
+        ["uint32"] = new("uint32", "uint32_t", "uint", UInt32.MinValue, UInt32.MaxValue, true, false),
+        ["int64"] = new("int64", "int64_t", "long", Int64.MinValue, Int64.MaxValue, true, false),
         // C++ size_t(상한·개수) / C# int(컬렉션 크기·인덱스가 int 라서). 두 쪽에 다 맞게 int 범위로 막는다.
-        ["size"] = new("size", "size_t", "int", 0, int.MaxValue, true, true),
+        ["size"] = new("size", "size_t", "int", 0, Int32.MaxValue, true, true),
         ["float"] = new("float", "float", "float", 0, 0, false, false),
     };
 }
 
 /// <summary><see cref="Payload"/>는 태스크 본문 구조체 이름(task.yml 의 ETaskType, 없으면 null).</summary>
-public sealed record ValueDef(string Name, long Value, bool Hex, int HexDigits, string? Doc, bool Cs, string Where,
+public sealed record ValueDef(string Name, Int64 Value, bool Hex, Int32 HexDigits, string? Doc, bool Cs, string Where,
                               string? Payload = null, string? PayloadWhere = null);
 
-public sealed record GroupDef(string? Name, string? Doc, (long Min, long Max)? Range, bool Cs, List<ValueDef> Values, string Where);
+public sealed record GroupDef(string? Name, string? Doc, (Int64 Min, Int64 Max)? Range, bool Cs, List<ValueDef> Values, string Where);
 
 public sealed record EnumDef(
     string Name, string? CsName, bool CsConsts, TypeInfo Type, bool CppGlobalUsing, string? Doc,
-    List<(long Value, string Where)> Reserved, List<GroupDef> Groups, string Where, bool CppValues = false,
+    List<(Int64 Value, string Where)> Reserved, List<GroupDef> Groups, string Where, bool CppValues = false,
     bool CppNames = false)
 {
     public IEnumerable<ValueDef> Values => Groups.SelectMany(group => group.Values);
@@ -60,7 +60,7 @@ public sealed record IdDef(string Name, TypeInfo Type, string? Doc, string Where
 /// <see cref="Max"/>는 목록 개수·문자열 바이트 상한(<see cref="MaxName"/>을 주면 상수로도 나간다).
 /// </summary>
 public sealed record FieldDef(
-    string Name, string TypeText, string? Doc, long? Max, string? MaxName, string? MaxDoc, string? Default, string Where, string TypeWhere);
+    string Name, string TypeText, string? Doc, Int64? Max, string? MaxName, string? MaxDoc, string? Default, string Where, string TypeWhere);
 
 /// <summary>id 가 여럿이면 C++ 은 <c>template &lt;PacketId&gt;</c> 하나 + id 마다 using(<see cref="Template"/>).</summary>
 public sealed record StructDef(
@@ -263,7 +263,7 @@ public static class SchemaLoader
             {
                 var groupMap = ctx.Map(node);
                 ctx.Keys(groupMap, "name", "doc", "range", "cs", "values");
-                (long, long)? range = null;
+                (Int64, Int64)? range = null;
                 if (ctx.Opt(groupMap, "range") is { } rangeNode)
                 {
                     var pair = ctx.Seq(rangeNode).Select(ctx.Int).ToList();
@@ -329,7 +329,7 @@ public static class SchemaLoader
                 var fieldMap = ctx.Map(item);
                 ctx.Keys(fieldMap, "name", "type", "doc", "max", "maxName", "maxDoc", "default");
                 var typeNode = ctx.Req(fieldMap, "type");
-                long? max = ctx.Opt(fieldMap, "max") is { } maxNode ? ctx.Int(maxNode).Value : null;
+                Int64? max = ctx.Opt(fieldMap, "max") is { } maxNode ? ctx.Int(maxNode).Value : null;
                 fields.Add(new FieldDef(ctx.Str(ctx.Req(fieldMap, "name")), ctx.Str(typeNode).Replace(" ", ""), ctx.OptStr(fieldMap, "doc"),
                     max, ctx.OptStr(fieldMap, "maxName"), ctx.OptStr(fieldMap, "maxDoc"), ctx.OptStr(fieldMap, "default"),
                     ctx.At(fieldMap), ctx.At(typeNode)));
@@ -530,16 +530,16 @@ public static class SchemaLoader
                 : throw new SchemaException(At(node), $"모르는 타입 '{Str(node)}'(쓸 수 있는 것: {string.Join(", ", TypeInfo.All.Keys)})");
 
         /// <summary>정수 하나. 10진(부호 가능) 또는 0x16진. 16진이면 출력도 같은 자릿수 16진으로 쓴다.</summary>
-        public (long Value, bool Hex, int Digits) Int(YamlNode node)
+        public (Int64 Value, bool Hex, Int32 Digits) Int(YamlNode node)
         {
             var text = Str(node);
             if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-                && long.TryParse(text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex) && text.Length > 2)
+                && Int64.TryParse(text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex) && text.Length > 2)
             {
                 return (hex, true, text.Length - 2);
             }
 
-            if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
+            if (Int64.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
             {
                 return (value, false, 0);
             }

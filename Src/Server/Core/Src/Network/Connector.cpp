@@ -65,7 +65,7 @@ namespace Core
         hints.ai_socktype = SOCK_STREAM;
         hints.ai_protocol = IPPROTO_TCP;
         addrinfo* resolved = nullptr;
-        if (const int result = ::getaddrinfo(_host.c_str(), std::to_string(_port).c_str(), &hints, &resolved);
+        if (const int32_t result = ::getaddrinfo(_host.c_str(), std::to_string(_port).c_str(), &hints, &resolved);
             result != 0 || resolved == nullptr)
         {
             LOG.Warning(ELogCategory::Network, "주소 확인 실패, 재시도 예정")

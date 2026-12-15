@@ -9,9 +9,9 @@ namespace GameClient.Net;
 /// </summary>
 public sealed class BagState
 {
-    private readonly Dictionary<long, (ushort Type, int Count)> _stacks = [];
+    private readonly Dictionary<Int64, (UInt16 Type, Int32 Count)> _stacks = [];
 
-    public int StackCount => _stacks.Count;
+    public Int32 StackCount => _stacks.Count;
 
     /// <summary>입장 스냅샷은 존을 옮길 때마다 다시 와서 통째로 덮는다.</summary>
     public void Reset(IEnumerable<Packets.ItemStack> items)
@@ -43,15 +43,15 @@ public sealed class BagState
         }
     }
 
-    public int CountOf(ushort type) => _stacks.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
+    public Int32 CountOf(UInt16 type) => _stacks.Values.Where(stack => stack.Type == type).Sum(stack => stack.Count);
 
-    public int StacksOf(ushort type) => _stacks.Values.Count(stack => stack.Type == type);
+    public Int32 StacksOf(UInt16 type) => _stacks.Values.Count(stack => stack.Type == type);
 
-    public Packets.ItemStack? Find(long itemId) =>
+    public Packets.ItemStack? Find(Int64 itemId) =>
         _stacks.TryGetValue(itemId, out var value) ? new Packets.ItemStack(itemId, value.Type, value.Count) : null;
 
     /// <summary>그 종류의 첫 묶음(만든 순서 = itemId 순). 물약 단축키가 먹을 묶음을 고른다.</summary>
-    public Packets.ItemStack? FirstOf(ushort type) => Ordered().Where(stack => stack.TemplateId == type).Select(stack => (Packets.ItemStack?)stack).FirstOrDefault();
+    public Packets.ItemStack? FirstOf(UInt16 type) => Ordered().Where(stack => stack.TemplateId == type).Select(stack => (Packets.ItemStack?)stack).FirstOrDefault();
 
     /// <summary>가방 칸 순서(만든 순서 = itemId 순, 서버 입장 패킷과 같다).</summary>
     public IEnumerable<Packets.ItemStack> Ordered() =>

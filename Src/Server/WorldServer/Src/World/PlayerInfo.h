@@ -134,7 +134,6 @@ struct PlayerInfo
     // 성공하면 내리지 않는다(그 뒤로는 인증 플래그가 막는다).
     bool loginInProgress{};
 
-
     // 적재가 인증 플래그보다 앞이라 맨몸이어도 된다(그 뒤로는 playerId 레인이 읽기만 한다).
     Common::ECharacterClass characterClass{Common::ECharacterClass::None};
 

@@ -3,7 +3,7 @@ using Godot;
 namespace GameClient.Sandbox;
 
 /// <summary>판정 결과 하나. Target = 허수아비 번호.</summary>
-public readonly record struct SandboxHit(int Target, int Damage, float Knockback, Vector3 From, float HitStop, float Shake);
+public readonly record struct SandboxHit(Int32 Target, Int32 Damage, float Knockback, Vector3 From, float HitStop, float Shake);
 
 /// <summary>
 /// 서버 판정 자리(가짜 서버). 화면 연출은 판정하지 않고 여기서 나온 결과만 보여 준다 -- 나중에 이 자리를 진짜 서버 통지로 바꾼다.
@@ -13,12 +13,12 @@ public readonly record struct SandboxHit(int Target, int Damage, float Knockback
 public sealed class SandboxJudge
 {
     private readonly List<(double Due, SandboxHit Hit)> _pending = [];
-    private readonly List<(double JudgeAt, SandboxCast Cast, Action<int> OnJudged)> _areas = [];
+    private readonly List<(double JudgeAt, SandboxCast Cast, Action<Int32> OnJudged)> _areas = [];
 
     public double Latency { get; set; }
 
     /// <summary>근접: 부채꼴 안 대상 전부. 맞은 수를 돌려준다.</summary>
-    public int Request(double now, SandboxSkill skill, bool lastHit, Vector3 at, Vector3 forward, IReadOnlyList<Vector3> targets, float radius)
+    public Int32 Request(double now, SandboxSkill skill, bool lastHit, Vector3 at, Vector3 forward, IReadOnlyList<Vector3> targets, float radius)
     {
         var hits = 0;
         for (var i = 0; i < targets.Count; i++)
@@ -47,9 +47,9 @@ public sealed class SandboxJudge
     /// 투사체: 쏜 순간의 대상 위치로 직선 폭·사거리를 보고, 닿는 시각(거리 / 속도) + 지연에 결과를 낸다(서버 투사체와 같은 셈).
     /// 관통이 아니면 가장 먼저 닿는 하나만. Reach = 화면의 투사체가 멈출 거리(빗나가면 null).
     /// </summary>
-    public (float? Reach, int Hits) RequestProjectile(double now, SandboxSkill skill, Vector3 at, Vector3 direction, IReadOnlyList<Vector3> targets, float radius)
+    public (float? Reach, Int32 Hits) RequestProjectile(double now, SandboxSkill skill, Vector3 at, Vector3 direction, IReadOnlyList<Vector3> targets, float radius)
     {
-        var inLine = new List<(int Index, float Reach)>();
+        var inLine = new List<(Int32 Index, float Reach)>();
         for (var i = 0; i < targets.Count; i++)
         {
             var toTarget = targets[i] - at;
@@ -80,16 +80,16 @@ public sealed class SandboxJudge
     /// 범위 마법: 터지는 시각(now + Delay)의 대상 위치로 판정한다(서버도 그 틱에 판정). 결과는 그 뒤 지연만큼 늦게 닿는다.
     /// 끌어당기기는 넉백을 음수(중심까지 남은 거리)로 실어 대상이 중심 쪽으로 밀리게 한다.
     /// </summary>
-    public void RequestArea(double now, SandboxCast cast, Action<int> onJudged) =>
+    public void RequestArea(double now, SandboxCast cast, Action<Int32> onJudged) =>
         _areas.Add((now + cast.Skill.Delay, cast, onJudged));
 
     /// <summary>
     /// 연쇄: 마우스 쪽(ArcDegrees 안, Range 안)에서 가장 가까운 대상 → 아직 안 맞은 대상 중 ChainRange 안 가장 가까운 대상으로 Count 번까지.
     /// 튈 때마다 ChainStep 초 늦고 피해는 ChainFalloff 배. 맞은 차례대로 대상 번호를 돌려준다(화면의 번개가 그 순서로 잇는다).
     /// </summary>
-    public List<int> RequestChain(double now, SandboxSkill skill, Vector3 at, Vector3 forward, IReadOnlyList<Vector3> targets, float radius)
+    public List<Int32> RequestChain(double now, SandboxSkill skill, Vector3 at, Vector3 forward, IReadOnlyList<Vector3> targets, float radius)
     {
-        var order = new List<int>();
+        var order = new List<Int32>();
         var first = Nearest(at, targets, order, skill.Range + radius, i =>
         {
             var toTarget = targets[i] - at;
@@ -155,7 +155,7 @@ public sealed class SandboxJudge
         }
     }
 
-    private static int Nearest(Vector3 from, IReadOnlyList<Vector3> targets, List<int> taken, float within, Func<int, bool> allowed)
+    private static Int32 Nearest(Vector3 from, IReadOnlyList<Vector3> targets, List<Int32> taken, float within, Func<Int32, bool> allowed)
     {
         var best = -1;
         var bestDistance = within;

@@ -4,14 +4,14 @@ namespace CodeGen;
 public abstract record WireType;
 
 /// <summary><see cref="Method"/>은 C# PacketWriter/Reader 의 Write·Read 뒤 이름(Int64 → WriteInt64).</summary>
-public sealed record PrimWire(string Name, string Cpp, string Cs, int Size, string Method, bool Signed, bool IsFloat, bool IsBool) : WireType
+public sealed record PrimWire(string Name, string Cpp, string Cs, Int32 Size, string Method, bool Signed, bool IsFloat, bool IsBool) : WireType
 {
     public bool IsInteger => !IsFloat && !IsBool;
 
-    public long Min => IsInteger ? (Signed ? -(1L << (Size * 8 - 1)) : 0) : 0;
+    public Int64 Min => IsInteger ? (Signed ? -(1L << (Size * 8 - 1)) : 0) : 0;
 
     // uint64 의 위쪽 반은 long 으로 못 담는다. 기본값·샘플 범위 검사에만 쓰고 그 값까지 갈 일이 없다.
-    public long Max => IsInteger ? (Size == 8 ? long.MaxValue : Signed ? (1L << (Size * 8 - 1)) - 1 : (1L << (Size * 8)) - 1) : 0;
+    public Int64 Max => IsInteger ? (Size == 8 ? Int64.MaxValue : Signed ? (1L << (Size * 8 - 1)) - 1 : (1L << (Size * 8)) - 1) : 0;
 
     public static readonly IReadOnlyDictionary<string, PrimWire> All = new Dictionary<string, PrimWire>
     {
@@ -56,10 +56,10 @@ public sealed class StructInfo(StructDef def, string output, string relPath)
     public string Output { get; } = output;
     public string RelPath { get; } = relPath;
     public List<FieldInfo> Fields { get; } = [];
-    public int? FixedSize { get; set; }
+    public Int32? FixedSize { get; set; }
 
     /// <summary>가장 긴 바이트 수. 문자열·바이트·상한 없는 목록이 있으면 null.</summary>
-    public long? MaxSize { get; set; }
+    public Int64? MaxSize { get; set; }
 
     public string Name => Def.Name;
     public string? CsName => Def.CsName;
@@ -80,12 +80,12 @@ public sealed class WireModel
     /// 위 상수가 읽은 yml 에 없을 때 쓰는 값(검사기 시험 사례처럼 limit.yml 없이 yml 하나만 돌릴 때). 실제 생성은 limit.yml 값을 쓴다.
     /// 서버 설정(packet.max_client_body_bytes·packet.max_body_bytes)의 최소가 그 상수라, 여기서 통과한 패킷은 어느 설정에서도 끊기지 않는다.
     /// </summary>
-    public const long DefaultClientSendBodyBytes = 65536;
+    public const Int64 DefaultClientSendBodyBytes = 65536;
 
-    public const long DefaultFrameBodyBytes = 1048576;
+    public const Int64 DefaultFrameBodyBytes = 1048576;
 
     /// <summary>가장 큰 봉투(사람 단위 봉투 playerId 8 + 세션 8 + 안쪽 id 2). 상한 계산은 이만큼 뺀 예산으로 본다.</summary>
-    public const int MaxEnvelopeBytes = 18;
+    public const Int32 MaxEnvelopeBytes = 18;
 
     // C# 생성 타입이 쓰는 멤버 이름(필드 속성 이름과 겹치면 안 된다). C++ 은 SERIALIZE_FIELDS 가 만드는 것 + 생성 멤버.
     private static readonly HashSet<string> CsReservedMembers = ["Id", "WireSize", "GetWireSize", "Write", "Read", "ToBytes", "TryRead", "Empty"];
@@ -125,7 +125,7 @@ public sealed class WireModel
     /// <param name="constValues">정수 상수 값(중립 이름 → 값). 패킷 예산 상수(<see cref="ClientSendLimitName"/>·<see cref="FrameLimitName"/>)를 여기서 읽는다.</param>
     public static WireModel Build(IReadOnlyList<SchemaFile> files, Failer fail, IdentChecker checkIdent, DocChecker checkDoc,
                                   Action<string, string> claimCpp, IReadOnlyDictionary<string, string> csTopTypes,
-                                  IReadOnlyDictionary<string, string> csConstNames, IReadOnlyDictionary<string, long> constValues)
+                                  IReadOnlyDictionary<string, string> csConstNames, IReadOnlyDictionary<string, Int64> constValues)
     {
         var model = new WireModel();
         foreach (var file in files)
@@ -401,9 +401,9 @@ public sealed class WireModel
                 {
                     fail(field.Where, $"{label}: max 는 목록(list<T>)·문자열(string)에만 쓴다");
                 }
-                else if (max < 1 || max > ushort.MaxValue)
+                else if (max < 1 || max > UInt16.MaxValue)
                 {
-                    fail(field.Where, $"{label}: max {max} 는 1 ~ {ushort.MaxValue}(개수·길이가 uint16) 안이어야 한다");
+                    fail(field.Where, $"{label}: max {max} 는 1 ~ {UInt16.MaxValue}(개수·길이가 uint16) 안이어야 한다");
                 }
             }
 
@@ -448,7 +448,7 @@ public sealed class WireModel
         switch (type)
         {
             case PrimWire { IsInteger: true } prim:
-                if (!long.TryParse(text, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var value)
+                if (!Int64.TryParse(text, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var value)
                     || value < prim.Min || value > prim.Max)
                 {
                     fail(field.Where, $"{label}: default '{text}' 이 {prim.Name} 정수가 아니거나 범위 밖이다");
@@ -568,7 +568,7 @@ public sealed class WireModel
     // 파일끼리 include 가 돌면 C++ 이 깨진다(#pragma once 로 한쪽 정의가 안 보인다).
     private void CheckCycles(IReadOnlyList<SchemaFile> files, Failer fail)
     {
-        var state = new Dictionary<string, int>(StringComparer.Ordinal);   // 1 = 보는 중, 2 = 끝
+        var state = new Dictionary<string, Int32>(StringComparer.Ordinal);   // 1 = 보는 중, 2 = 끝
         var stack = new List<string>();
         foreach (var file in files)
         {
@@ -617,8 +617,8 @@ public sealed class WireModel
             return;
         }
 
-        int? fixedSize = 0;
-        long? maxSize = 0;
+        Int32? fixedSize = 0;
+        Int64? maxSize = 0;
         foreach (var field in info.Fields)
         {
             var (fieldFixed, fieldMax) = SizeOf(field.Type, field.Def.Max, visiting);
@@ -630,7 +630,7 @@ public sealed class WireModel
         info.MaxSize = maxSize;
     }
 
-    public (int? Fixed, long? Max) SizeOf(WireType type, long? max, HashSet<string> visiting)
+    public (Int32? Fixed, Int64? Max) SizeOf(WireType type, Int64? max, HashSet<string> visiting)
     {
         switch (type)
         {
@@ -642,7 +642,7 @@ public sealed class WireModel
                 return (e.Prim.Size, e.Prim.Size);
             case StructWire s:
                 Size(s.Info, visiting);
-                return (s.Info.FixedSize, s.Info.MaxSize ?? (long?)s.Info.FixedSize);
+                return (s.Info.FixedSize, s.Info.MaxSize ?? (Int64?)s.Info.FixedSize);
             case ListWire list:
                 var (_, elementMax) = SizeOf(list.Element, null, visiting);
                 return (null, max is { } m && elementMax is { } e2 ? 2 + (m * e2) : null);
@@ -654,5 +654,5 @@ public sealed class WireModel
     }
 
     /// <summary>원소 하나의 고정 크기(C# 목록 크기 계산이 곱셈으로 끝나는가).</summary>
-    public int? FixedSizeOf(WireType type) => SizeOf(type, null, []).Fixed;
+    public Int32? FixedSizeOf(WireType type) => SizeOf(type, null, []).Fixed;
 }

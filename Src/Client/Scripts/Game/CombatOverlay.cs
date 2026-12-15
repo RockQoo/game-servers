@@ -143,7 +143,7 @@ public partial class CombatOverlay : Node3D
     // radius 는 서버 단위.
     private ArrayMesh Ring(float radius)
     {
-        const int Segments = 72;
+        const Int32 Segments = 72;
         var inner = (radius - (LineWidth / 2)) * _scale;
         var outer = (radius + (LineWidth / 2)) * _scale;
         List<Vector3> vertices = [];
@@ -159,8 +159,8 @@ public partial class CombatOverlay : Node3D
         }
 
         var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays.Resize((Int32)Mesh.ArrayType.Max);
+        arrays[(Int32)Mesh.ArrayType.Vertex] = vertices.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

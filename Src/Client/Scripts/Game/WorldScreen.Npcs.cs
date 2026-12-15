@@ -18,22 +18,22 @@ public partial class WorldScreen
     private readonly BagState _bag = new();
     private NpcRow? _shopNpc;      // 열린 상점
     private NpcRow? _shopTarget;   // 클릭해서 걸어가는 중인 상점
-    private int _myMp;
-    private int _myMaxMp;
+    private Int32 _myMp;
+    private Int32 _myMaxMp;
     private readonly MpOrder _mpOrder = new();
-    private int _bought;
-    private int _sold;
-    private long _soldGold;
-    private int _potionsUsed;
-    private int _hpNotifies;
-    private int _mpNotifies;
-    private int _mpSpent;   // 기술로 MP 가 줄어든 양(통지 차이로 센다)
-    private readonly SortedDictionary<int, int> _shopErrors = [];
+    private Int32 _bought;
+    private Int32 _sold;
+    private Int64 _soldGold;
+    private Int32 _potionsUsed;
+    private Int32 _hpNotifies;
+    private Int32 _mpNotifies;
+    private Int32 _mpSpent;   // 기술로 MP 가 줄어든 양(통지 차이로 센다)
+    private readonly SortedDictionary<Int32, Int32> _shopErrors = [];
 
     // --shop-demo 단계: 상점 가기 → 사기 → 기술로 MP 쓰기 → 물약 먹기 → 팔기 → 끝.
     private enum ShopDemoStep { WalkToShop, Buy, SpendMp, Drink, Sell, Done }
     private ShopDemoStep _shopDemo = ShopDemoStep.WalkToShop;
-    private int _shopDemoPending;
+    private Int32 _shopDemoPending;
     private double _shopDemoSince;
 
     private void BuildNpcs()
@@ -185,7 +185,7 @@ public partial class WorldScreen
 
     // ---- 보내기 ----
 
-    public void BuyFromShop(ushort itemId, int count)
+    public void BuyFromShop(UInt16 itemId, Int32 count)
     {
         if (_shopNpc is not { } npc || _myHp <= 0 || _main.Link is not { Connected: true } link)
         {
@@ -196,7 +196,7 @@ public partial class WorldScreen
         _hud.CountSent();
     }
 
-    public void SellToShop(long itemId, int count)
+    public void SellToShop(Int64 itemId, Int32 count)
     {
         if (_shopNpc is null || _main.Link is not { Connected: true } link)
         {
@@ -207,7 +207,7 @@ public partial class WorldScreen
         _hud.CountSent();
     }
 
-    public void UseItem(long itemId)
+    public void UseItem(Int64 itemId)
     {
         if (_main.Link is not { Connected: true } link)
         {
@@ -216,7 +216,7 @@ public partial class WorldScreen
 
         if (_myHp <= 0)
         {
-            _hud.AddSystemLine(ErrorText.Describe((int)ErrorCode.ItemUserDead));
+            _hud.AddSystemLine(ErrorText.Describe((Int32)ErrorCode.ItemUserDead));
             return;
         }
 
@@ -341,7 +341,7 @@ public partial class WorldScreen
         _mine?.ShowGain(LootView.NameOf(result.TemplateId), LootView.ColorOf(result.TemplateId).Lightened(0.2f));
     }
 
-    private bool CountShopError(int errorCode)
+    private bool CountShopError(Int32 errorCode)
     {
         if (errorCode == 0)
         {
@@ -432,7 +432,7 @@ public partial class WorldScreen
         _hud.AddSystemLine(line);
     }
 
-    private void BuyDemoPotion(bool mp, int count)
+    private void BuyDemoPotion(bool mp, Int32 count)
     {
         if (Shop.PotionFor(GameData.Instance, mp) is { } type)
         {
@@ -476,7 +476,7 @@ public partial class WorldScreen
         public float X { get; private set; } = x;
         public float Y { get; private set; } = y;
         private (float X, float Y) _target = (x, y);
-        private int _step;
+        private Int32 _step;
         private double _restUntil;
         private bool _resting;
 

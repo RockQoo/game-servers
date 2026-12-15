@@ -70,7 +70,7 @@ namespace Core
         std::atomic<SOCKET> _connectSocket{INVALID_SOCKET};
         std::atomic<bool> _stopped{false};
         std::atomic<bool> _finished{false};
-        std::atomic<int> _callbacksRunning{0};
+        std::atomic<int32_t> _callbacksRunning{0};
         std::atomic<SessionId> _nextSessionId{1};
 
         ConnectOperation _connectOperation{*this};

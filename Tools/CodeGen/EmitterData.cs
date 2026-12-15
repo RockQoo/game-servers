@@ -572,9 +572,9 @@ public static class EmitterData
 
     private static string CppLiteral(ColumnInfo col, string value) => col.Kind switch
     {
-        ColumnKind.Int => IntText(long.Parse(value, CultureInfo.InvariantCulture), cpp: true),
+        ColumnKind.Int => IntText(Int64.Parse(value, CultureInfo.InvariantCulture), cpp: true),
         ColumnKind.Float => FloatText(value),
-        ColumnKind.Id => $"Common::{col.Id!.Name}{{static_cast<{col.Prim!.Cpp}>({IntText(long.Parse(value, CultureInfo.InvariantCulture), cpp: true)})}}",
+        ColumnKind.Id => $"Common::{col.Id!.Name}{{static_cast<{col.Prim!.Cpp}>({IntText(Int64.Parse(value, CultureInfo.InvariantCulture), cpp: true)})}}",
         ColumnKind.Enum => $"Common::{col.Enum!.Name}::{value}",
         _ => $"std::string{{{CppString(value)}}}",
     };
@@ -588,7 +588,7 @@ public static class EmitterData
 
     private static string CppIntBound(Bound bound) => bound.Const is { } c
         ? $"static_cast<int64_t>(Common::{c.CppName})"
-        : IntText((long)bound.Value, cpp: true);
+        : IntText((Int64)bound.Value, cpp: true);
 
     private static string CppFloatBound(Bound bound) => bound.Const is { } c ? $"Common::{c.CppName}" : FloatText(bound.Text);
 
@@ -959,7 +959,7 @@ public static class EmitterData
 
     private static string CsBound(Bound bound, bool isFloat) => bound.Const is { } c
         ? c.CsQualified
-        : isFloat ? FloatText(bound.Text) : IntText((long)bound.Value, cpp: false);
+        : isFloat ? FloatText(bound.Text) : IntText((Int64)bound.Value, cpp: false);
 
     private static void CsReader(Writer w, TableInfo table, ColumnInfo col)
     {
@@ -1211,10 +1211,10 @@ public static class EmitterData
         return word + withFinal;
     }
 
-    private static string IntText(long value, bool cpp)
+    private static string IntText(Int64 value, bool cpp)
     {
         var text = value.ToString(CultureInfo.InvariantCulture);
-        return cpp && (value > int.MaxValue || value < int.MinValue) ? text + "LL" : text;
+        return cpp && (value > Int32.MaxValue || value < Int32.MinValue) ? text + "LL" : text;
     }
 
     private static string FloatText(string literal)
@@ -1246,7 +1246,7 @@ public static class EmitterData
 
     private static string EscapeXml(string text) => text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
-    private static void Comment(Writer w, int indent, string? doc)
+    private static void Comment(Writer w, Int32 indent, string? doc)
     {
         if (string.IsNullOrWhiteSpace(doc))
         {
@@ -1259,7 +1259,7 @@ public static class EmitterData
         }
     }
 
-    private static void CsDoc(Writer w, int indent, string? doc)
+    private static void CsDoc(Writer w, Int32 indent, string? doc)
     {
         if (string.IsNullOrWhiteSpace(doc))
         {
@@ -1290,7 +1290,7 @@ public static class EmitterData
 
         public void Line(string text = "") => _text.Append(text).Append(NewLine);
 
-        public void Line(int indent, string text) => Line(new string(' ', indent * 4) + text);
+        public void Line(Int32 indent, string text) => Line(new string(' ', indent * 4) + text);
 
         public override string ToString() => _text.ToString();
     }

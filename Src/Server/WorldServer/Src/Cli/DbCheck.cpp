@@ -4,7 +4,6 @@
 #include "Server/Core/Src/Db/DbConnection.h"
 #include "Db/PasswordHash.h"
 
-
 namespace
 {
     // 터미널 기록·수집 로그에 자격 증명이 남지 않게.
@@ -12,7 +11,7 @@ namespace
     {
         std::string upper = connectionString;
         std::transform(upper.begin(), upper.end(), upper.begin(),
-                       [](const char ch) { return static_cast<char>(std::toupper(static_cast<unsigned char>(ch))); });
+                       [](const char ch) { return static_cast<char>(std::toupper(static_cast<uint8_t>(ch))); });
 
         std::string masked = connectionString;
         for (const std::string_view key : {std::string_view{"PWD="}, std::string_view{"PASSWORD="}})

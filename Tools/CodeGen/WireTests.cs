@@ -10,13 +10,13 @@ namespace CodeGen;
 /// </summary>
 public static class WireTests
 {
-    private sealed record Sample(string Cpp, string Cs, byte[] Bytes);
+    private sealed record Sample(string Cpp, string Cs, Byte[] Bytes);
 
     private sealed class Counter
     {
-        private int _n;
+        private Int32 _n;
 
-        public int Next() => ++_n;
+        public Int32 Next() => ++_n;
     }
 
     public static string Cpp(SchemaFile file, Target target, WireModel wire)
@@ -90,7 +90,7 @@ public static class WireTests
 
     private static Sample StructSample(StructInfo info, WireModel wire, Counter counter, bool cs, string cppName)
     {
-        var bytes = new List<byte>();
+        var bytes = new List<Byte>();
         var cpp = new List<string>();
         var csArgs = new List<string>();
         foreach (var field in info.Fields)
@@ -104,56 +104,58 @@ public static class WireTests
         return new Sample($"{cppName}{{{string.Join(", ", cpp)}}}", $"new {Emitter.CsContainer}.{info.CsName}({string.Join(", ", csArgs)})", [.. bytes]);
     }
 
-    private static Sample Of(WireType type, long? max, WireModel wire, Counter counter, bool cs)
+    private static Sample Of(WireType type, Int64? max, WireModel wire, Counter counter, bool cs)
     {
         switch (type)
         {
             case PrimWire p:
                 return Prim(p, counter.Next());
             case IdWire id:
-            {
-                var value = Prim(id.Prim, counter.Next());
-                return value with { Cpp = $"{id.Def.Name}{{{value.Cpp}}}" };
-            }
+                {
+                    var value = Prim(id.Prim, counter.Next());
+                    return value with { Cpp = $"{id.Def.Name}{{{value.Cpp}}}" };
+                }
             case EnumWire e:
-            {
-                var n = counter.Next();
-                var values = e.Def.Groups.Where(g => !cs || g.Cs).SelectMany(g => g.Values).Where(v => !cs || v.Cs).ToList();
-                var nonZero = values.Where(v => v.Value != 0).ToList();
-                var pool = nonZero.Count > 0 ? nonZero : values;
-                var pick = pool[n % pool.Count];
-                return new Sample($"{e.Def.Name}::{pick.Name}", $"{e.Def.CsName}.{pick.Name}", Le(pick.Value, e.Prim.Size));
-            }
+                {
+                    var n = counter.Next();
+                    var values = e.Def.Groups.Where(g => !cs || g.Cs).SelectMany(g => g.Values).Where(v => !cs || v.Cs).ToList();
+                    var nonZero = values.Where(v => v.Value != 0).ToList();
+                    var pool = nonZero.Count > 0 ? nonZero : values;
+                    var pick = pool[n % pool.Count];
+                    return new Sample($"{e.Def.Name}::{pick.Name}", $"{e.Def.CsName}.{pick.Name}", Le(pick.Value, e.Prim.Size));
+                }
             case StringWire:
-            {
-                var text = $"가{counter.Next()}";
-                var utf8 = Encoding.UTF8.GetBytes(text);
-                return new Sample($"\"{text}\"", $"\"{text}\"", [.. Le(utf8.Length, 2), .. utf8]);
-            }
+                {
+                    var text = $"가{counter.Next()}";
+                    var utf8 = Encoding.UTF8.GetBytes(text);
+                    return new Sample($"\"{text}\"", $"\"{text}\"", [.. Le(utf8.Length, 2), .. utf8]);
+                }
             case BytesWire:
-            {
-                var n = counter.Next();
-                byte[] data = [(byte)(n % 256), (byte)((n + 1) % 256), (byte)((n + 2) % 256)];
-                return new Sample($"{{{string.Join(", ", data.Select(b => $"std::byte{{0x{b:X2}}}"))}}}",
-                    $"new byte[] {{ {string.Join(", ", data.Select(b => b.ToString(CultureInfo.InvariantCulture)))} }}", [.. Le(data.Length, 2), .. data]);
-            }
+                {
+                    var n = counter.Next();
+                    Byte[] data = [(Byte)(n % 256), (Byte)((n + 1) % 256), (Byte)((n + 2) % 256)];
+                    return new Sample($"{{{string.Join(", ", data.Select(b => $"std::byte{{0x{b:X2}}}"))}}}",
+                        $"new byte[] {{ {string.Join(", ", data.Select(b => b.ToString(CultureInfo.InvariantCulture)))} }}", [.. Le(data.Length, 2), .. data]);
+                }
             case StructWire s:
                 return StructSample(s.Info, wire, counter, cs, s.Info.Name);
             case ListWire list:
-            {
-                var count = (int)Math.Min(2, max ?? 2);
-                var items = Enumerable.Range(0, count).Select(_ => Of(list.Element, null, wire, counter, cs)).ToList();
-                var bytes = Le(count, 2).Concat(items.SelectMany(i => i.Bytes)).ToArray();
-                return new Sample($"{{{string.Join(", ", items.Select(i => i.Cpp))}}}",
-                    $"new {Emitter.CsType(list.Element)}[] {{ {string.Join(", ", items.Select(i => i.Cs))} }}", bytes);
-            }
+                {
+                    var count = (Int32)Math.Min(2, max ?? 2);
+                    var items = Enumerable.Range(0, count)
+                        .Select(_ => Of(list.Element, null, wire, counter, cs)).ToList();
+                    var bytes = Le(count, 2).Concat(items.SelectMany(i => i.Bytes)).ToArray();
+                    return new Sample($"{{{string.Join(", ", items.Select(i => i.Cpp))}}}",
+                        $"new {Emitter.CsType(list.Element)}[] {{ {string.Join(", ", items.Select(i => i.Cs))} }}",
+                        bytes);
+                }
             default:
                 throw new InvalidOperationException(type.ToString());
         }
     }
 
     // 번호 n 에서 그 타입의 값 하나. 부호 있는 정수는 홀수 번째가 음수, 여러 바이트 타입은 바이트마다 다른 값이 나오게 큰 수를 쓴다.
-    private static Sample Prim(PrimWire p, int n)
+    private static Sample Prim(PrimWire p, Int32 n)
     {
         var negative = p.Signed && n % 2 == 1;
         switch (p.Name)
@@ -161,21 +163,21 @@ public static class WireTests
             case "bool":
                 return new Sample("true", "true", [1]);
             case "float":
-            {
-                var value = (negative ? -1f : 1f) * (n + (0.25f * (n % 4)));
-                var text = value.ToString("R", CultureInfo.InvariantCulture);
-                if (!text.Contains('.') && !text.Contains('E'))
                 {
-                    text += ".0";
-                }
+                    var value = (negative ? -1f : 1f) * (n + (0.25f * (n % 4)));
+                    var text = value.ToString("R", CultureInfo.InvariantCulture);
+                    if (!text.Contains('.') && !text.Contains('E'))
+                    {
+                        text += ".0";
+                    }
 
-                return new Sample(text + "f", text + "f", Le(BitConverter.SingleToInt32Bits(value), 4));
-            }
+                    return new Sample(text + "f", text + "f", Le(BitConverter.SingleToInt32Bits(value), 4));
+                }
             case "uint64":
-            {
-                var value = ((ulong)n * 10_000_000_019UL) + 1;
-                return new Sample($"{value}ULL", $"{value}UL", BitConverter.GetBytes(value));
-            }
+                {
+                    var value = ((UInt64)n * 10_000_000_019UL) + 1;
+                    return new Sample($"{value}ULL", $"{value}UL", BitConverter.GetBytes(value));
+                }
         }
 
         var magnitude = p.Size switch
@@ -200,12 +202,12 @@ public static class WireTests
         return new Sample(digits, csText, Le(number, p.Size));
     }
 
-    private static byte[] Le(long value, int size)
+    private static Byte[] Le(Int64 value, Int32 size)
     {
-        var bytes = new byte[size];
+        var bytes = new Byte[size];
         for (var i = 0; i < size; i++)
         {
-            bytes[i] = (byte)((ulong)value >> (i * 8));
+            bytes[i] = (Byte)((UInt64)value >> (i * 8));
         }
 
         return bytes;

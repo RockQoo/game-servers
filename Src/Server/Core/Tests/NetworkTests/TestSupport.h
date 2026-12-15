@@ -106,8 +106,8 @@ namespace TestSupport
             size_t sent = 0;
             while (sent < data.size())
             {
-                const auto chunk = static_cast<int>(std::min<size_t>(data.size() - sent, 64 * 1024));
-                const int result = ::send(_socket, reinterpret_cast<const char*>(data.data() + sent), chunk, 0);
+                const auto chunk = static_cast<int32_t>(std::min<size_t>(data.size() - sent, 64 * 1024));
+                const int32_t result = ::send(_socket, reinterpret_cast<const char*>(data.data() + sent), chunk, 0);
                 if (result <= 0)
                 {
                     return false;
@@ -128,8 +128,8 @@ namespace TestSupport
             size_t received = 0;
             while (received < out.size())
             {
-                const int result = ::recv(_socket, reinterpret_cast<char*>(out.data() + received),
-                                          static_cast<int>(out.size() - received), 0);
+                const int32_t result = ::recv(_socket, reinterpret_cast<char*>(out.data() + received),
+                                              static_cast<int32_t>(out.size() - received), 0);
                 if (result <= 0)
                 {
                     return false;
@@ -161,7 +161,7 @@ namespace TestSupport
             std::array<char, 256> sink{};
             for (;;)
             {
-                const int result = ::recv(_socket, sink.data(), static_cast<int>(sink.size()), 0);
+                const int32_t result = ::recv(_socket, sink.data(), static_cast<int32_t>(sink.size()), 0);
                 if (result == 0)
                 {
                     return true;

@@ -71,7 +71,7 @@ namespace
     static_assert(Core::IsPairedTask<GoldTask> && !Core::IsPairedTask<HandTask>);
     static_assert(CanAddTask<GoldTask, GoldValue, GoldValue>);
     static_assert(!CanAddTask<GoldTask, GoldValue>, "Prev 를 빠뜨릴 수 없다");
-    static_assert(!CanAddTask<GoldTask, GoldValue, GoldValue, int>, "세 번째 값을 받을 자리가 없다");
+    static_assert(!CanAddTask<GoldTask, GoldValue, GoldValue, int32_t>, "세 번째 값을 받을 자리가 없다");
     static_assert(!CanAddTask<GoldTask, int64_t, int64_t>, "값 구조체가 아닌 것을 넣을 수 없다");
     static_assert(!CanAddTask<HandTask, GoldValue, GoldValue>, "PairedTask 가 아닌 태스크는 기록할 수 없다");
 

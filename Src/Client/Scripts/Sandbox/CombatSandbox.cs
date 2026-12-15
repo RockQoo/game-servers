@@ -27,8 +27,8 @@ public sealed partial class CombatSandbox : Node
     private const float HitStopTimeScale = 0.05f;
     private const double ShakeSeconds = 0.15;
     private const double DemoGap = 0.6;            // 앞 동작을 끊을 수 있게 된 뒤 다음까지
-    private const int Basic = -2;                  // 입력 기억의 우클릭
-    private const int MaxSlots = 9;
+    private const Int32 Basic = -2;                  // 입력 기억의 우클릭
+    private const Int32 MaxSlots = 9;
     private static readonly double[] s_latencies = [0, 0.05, 0.1, 0.2];
     private static readonly StandardMaterial3D s_sparkMaterial = new()
     {
@@ -41,7 +41,7 @@ public sealed partial class CombatSandbox : Node
     private readonly double[] _readyAt = new double[MaxSlots];
     private readonly double[] _remaining = new double[MaxSlots];
     private readonly Dictionary<Key, double> _lastTap = [];
-    private readonly Queue<(double At, int Damage)> _recent = new();
+    private readonly Queue<(double At, Int32 Damage)> _recent = new();
     private readonly bool _demo;
 
     private Node3D _world = null!;
@@ -56,38 +56,38 @@ public sealed partial class CombatSandbox : Node
     private float _zoom = 1f;
 
     private SandboxSkill? _skill;
-    private int _skillSlot = -1;   // 퀵슬롯이면 번호, 우클릭이면 -1
+    private Int32 _skillSlot = -1;   // 퀵슬롯이면 번호, 우클릭이면 -1
     private double _skillT;        // 클립 초
-    private int _nextHit;
-    private int _chainStep = -1;   // 마지막으로 쓴 우클릭 단계
+    private Int32 _nextHit;
+    private Int32 _chainStep = -1;   // 마지막으로 쓴 우클릭 단계
     private double _chainUntil;    // 이때까지 다시 누르면 다음 단계
     private double _rollT = -1;    // 0~1
     private double _rollLength;
     private Vector3 _rollDir;
     private float _rollDistance;
-    private int _aimSlot = -1;     // 누르고 있는 마법(범위를 보이는 중)
+    private Int32 _aimSlot = -1;     // 누르고 있는 마법(범위를 보이는 중)
     private double _aimT;
     private SandboxIndicator? _aimIndicator;
     private SandboxCast _cast;       // 뗀 순간 고정한 조준(지금 마법)
-    private int _castSlot = -1;
+    private Int32 _castSlot = -1;
     private double _channelLeft = -1;
     private SandboxIndicator? _castIndicator;   // 판정 요청 전까지는 취소하면 지운다
     private double _settleUntil;    // 마법을 마친 뒤 손 내리기(Spell lower)가 끝날 때
     private double _demoReleaseAt;
-    private int _buffered = -1;
+    private Int32 _buffered = -1;
     private double _bufferedAt;
 
-    private int _latencyIndex;
+    private Int32 _latencyIndex;
     private bool _hitStopOn = true;
     private bool _shakeOn = true;
-    private ulong _hitStopEndMs;
-    private ulong _shakeEndMs;
+    private UInt64 _hitStopEndMs;
+    private UInt64 _shakeEndMs;
     private float _shakeAmp;
-    private int _hits;
-    private int _misses;
-    private int _applied;
+    private Int32 _hits;
+    private Int32 _misses;
+    private Int32 _applied;
     private double _nextDemoAt = 1.0;
-    private int _demoStep;
+    private Int32 _demoStep;
 
     public CombatSandbox(Main main)
     {
@@ -229,7 +229,7 @@ public sealed partial class CombatSandbox : Node
 
         if (key is >= Key.Key1 and <= Key.Key9)
         {
-            Use((int)(key - Key.Key1));
+            Use((Int32)(key - Key.Key1));
             return;
         }
 
@@ -367,7 +367,7 @@ public sealed partial class CombatSandbox : Node
         _aimSlot < 0 && _channelLeft < 0 && (_rollT < 0 || _rollT >= RollCancelAt) && (_skill is not { } skill || _skillT >= skill.CancelableAt);
 
     /// <summary>input: 퀵슬롯 번호 또는 <see cref="Basic"/>(우클릭).</summary>
-    private void Use(int input)
+    private void Use(Int32 input)
     {
         if (input == Basic && (_aimSlot >= 0 || (_channelLeft >= 0 && _skill is null)))
         {
@@ -411,7 +411,7 @@ public sealed partial class CombatSandbox : Node
         StartSkill(skill, input == Basic ? -1 : input);
     }
 
-    private void StartSkill(SandboxSkill skill, int slot)
+    private void StartSkill(SandboxSkill skill, Int32 slot)
     {
         _skill = skill;
         _skillSlot = slot;
@@ -422,7 +422,7 @@ public sealed partial class CombatSandbox : Node
 
     // ---- 마법: 누르고 있으면 조준(범위 표시) → 떼면 고정 → 모으기(Channel) → 시전 클립 → 판정 요청 → Delay 뒤 터짐 ----
 
-    private void BeginAim(int slot, SandboxSkill skill)
+    private void BeginAim(Int32 slot, SandboxSkill skill)
     {
         _rollT = -1;
         _aimSlot = slot;
@@ -716,7 +716,7 @@ public sealed partial class CombatSandbox : Node
         }
     }
 
-    private void Count(int hits)
+    private void Count(Int32 hits)
     {
         if (hits > 0)
         {
@@ -742,13 +742,13 @@ public sealed partial class CombatSandbox : Node
         if (_hitStopOn && hit.HitStop > 0)
         {
             Engine.TimeScale = HitStopTimeScale;
-            _hitStopEndMs = Math.Max(_hitStopEndMs, nowMs + (ulong)(hit.HitStop * 1000));
+            _hitStopEndMs = Math.Max(_hitStopEndMs, nowMs + (UInt64)(hit.HitStop * 1000));
         }
 
         if (_shakeOn && hit.Shake > 0)
         {
             _shakeAmp = Math.Max(_shakeAmp, hit.Shake);
-            _shakeEndMs = nowMs + (ulong)(ShakeSeconds * 1000);
+            _shakeEndMs = nowMs + (UInt64)(ShakeSeconds * 1000);
         }
     }
 

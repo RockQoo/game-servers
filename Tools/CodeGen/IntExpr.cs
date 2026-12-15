@@ -10,10 +10,10 @@ namespace CodeGen;
 /// </summary>
 public static class IntExpr
 {
-    public readonly record struct Result(long? Value, string? Error);
+    public readonly record struct Result(Int64? Value, string? Error);
 
     /// <param name="lookup">이름 → 값. null 이면 그 상수는 값이 없다(앞에서 이미 오류) -- 그때는 오류 없이 값도 없이 끝낸다.</param>
-    public static Result Evaluate(string expr, Func<string, long?> lookup, TypeInfo type)
+    public static Result Evaluate(string expr, Func<string, Int64?> lookup, TypeInfo type)
     {
         var parser = new Parser(expr, lookup, type);
         try
@@ -33,11 +33,11 @@ public static class IntExpr
 
     private sealed class MissingValue : Exception;
 
-    private sealed class Parser(string text, Func<string, long?> lookup, TypeInfo type)
+    private sealed class Parser(string text, Func<string, Int64?> lookup, TypeInfo type)
     {
-        private int _pos;
+        private Int32 _pos;
 
-        public long ParseAll()
+        public Int64 ParseAll()
         {
             var value = ParseSum();
             SkipSpace();
@@ -49,7 +49,7 @@ public static class IntExpr
             return value;
         }
 
-        private long ParseSum()
+        private Int64 ParseSum()
         {
             var value = ParseProduct();
             while (true)
@@ -70,7 +70,7 @@ public static class IntExpr
             }
         }
 
-        private long ParseProduct()
+        private Int64 ParseProduct()
         {
             var value = ParseUnary();
             while (true)
@@ -98,13 +98,13 @@ public static class IntExpr
             }
         }
 
-        private long ParseUnary()
+        private Int64 ParseUnary()
         {
             SkipSpace();
             return Eat('-') ? Check(Apply(0, ParseUnary(), (a, b) => checked(a - b))) : ParsePrimary();
         }
 
-        private long ParsePrimary()
+        private Int64 ParsePrimary()
         {
             SkipSpace();
             if (Eat('('))
@@ -142,7 +142,7 @@ public static class IntExpr
                     _pos++;
                 }
 
-                if (_pos > hexStart && long.TryParse(text[hexStart.._pos], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex)
+                if (_pos > hexStart && Int64.TryParse(text[hexStart.._pos], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex)
                     && !IsIdentChar())
                 {
                     return Check(hex);
@@ -155,7 +155,7 @@ public static class IntExpr
                     _pos++;
                 }
 
-                if (_pos > start && long.TryParse(text[start.._pos], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                if (_pos > start && Int64.TryParse(text[start.._pos], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
                     && !IsIdentChar())
                 {
                     if (_pos - start > 1 && text[start] == '0')
@@ -173,7 +173,7 @@ public static class IntExpr
         // 숫자 바로 뒤 글자(접미사 u·L·f, 소수점)는 받지 않는다 -- 두 언어 뜻이 다를 수 있다.
         private bool IsIdentChar() => _pos < text.Length && (char.IsAsciiLetterOrDigit(text[_pos]) || text[_pos] is '_' or '.');
 
-        private long Apply(long a, long b, Func<long, long, long> op)
+        private Int64 Apply(Int64 a, Int64 b, Func<Int64, Int64, Int64> op)
         {
             try
             {
@@ -185,7 +185,7 @@ public static class IntExpr
             }
         }
 
-        private long Check(long value) => value < type.Min || value > type.Max
+        private Int64 Check(Int64 value) => value < type.Min || value > type.Max
             ? throw new FormatException($"식의 값 {value} 이 {type.Name} 범위({type.Min} ~ {type.Max}) 밖이다(중간 계산 포함, {text})")
             : value;
 

@@ -7,9 +7,9 @@ namespace GameClient.Game;
 /// <summary>내용은 서버가 보낸 것만 그린다: 입장 스냅샷(Z2CPlayerSnapshot)으로 채우고 태스크(Z2CTaskResult)로 고친다.</summary>
 public partial class Hud
 {
-    private const int BagColumns = 5;
-    private const int SlotSize = 56;
-    private const int IconSize = 76;
+    private const Int32 BagColumns = 5;
+    private const Int32 SlotSize = 56;
+    private const Int32 IconSize = 76;
 
     private Control _root = null!;
     private Control _bagIcon = null!;
@@ -27,9 +27,9 @@ public partial class Hud
     private VBoxContainer _mailList = null!;
     private Label _mailDetail = null!;
     private Button _mailDelete = null!;
-    private long _selectedMail;
+    private Int64 _selectedMail;
     private IReadOnlyList<Packets.MailInfo> _mails = [];
-    private int _cutAtEnter;
+    private Int32 _cutAtEnter;
 
     public bool BagOpen => _bagWindow.Visible;
 
@@ -111,7 +111,7 @@ public partial class Hud
     }
 
     /// <param name="from">캐릭터의 화면 위치.</param>
-    public void FlyIntoBag(Vector2 from, ushort type)
+    public void FlyIntoBag(Vector2 from, UInt16 type)
     {
         var gold = type == LootView.Gold;
         var size = gold ? 18f : 16f;
@@ -125,9 +125,14 @@ public partial class Hud
         {
             BgColor = LootView.ColorOf(type),
             BorderColor = new Color(0, 0, 0, 0.6f),
-            BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
-            CornerRadiusTopLeft = gold ? 9 : 3, CornerRadiusTopRight = gold ? 9 : 3,
-            CornerRadiusBottomLeft = gold ? 9 : 3, CornerRadiusBottomRight = gold ? 9 : 3,
+            BorderWidthLeft = 2,
+            BorderWidthTop = 2,
+            BorderWidthRight = 2,
+            BorderWidthBottom = 2,
+            CornerRadiusTopLeft = gold ? 9 : 3,
+            CornerRadiusTopRight = gold ? 9 : 3,
+            CornerRadiusBottomLeft = gold ? 9 : 3,
+            CornerRadiusBottomRight = gold ? 9 : 3,
         });
         _root.AddChild(token);
 
@@ -210,8 +215,14 @@ public partial class Hud
         {
             BgColor = new Color(0, 0, 0, 0.35f),
             BorderColor = new Color(1, 1, 1, 0.15f),
-            BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
-            CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4,
+            BorderWidthLeft = 1,
+            BorderWidthTop = 1,
+            BorderWidthRight = 1,
+            BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 4,
+            CornerRadiusTopRight = 4,
+            CornerRadiusBottomLeft = 4,
+            CornerRadiusBottomRight = 4,
         });
         return slot;
     }
@@ -249,7 +260,7 @@ public partial class Hud
         return slot;
     }
 
-    private void SetDockGold(long gold)
+    private void SetDockGold(Int64 gold)
     {
         _bagGold.Text = $"{gold:N0} G";
         _bagWindowGold.Text = $"골드 {gold:N0}";
@@ -299,7 +310,7 @@ public partial class Hud
     }
 
     /// <param name="cutAtEnter">입장 스냅샷이 프레임에 다 못 실어 빠진 통 수(서버에는 있지만 화면에는 없다).</param>
-    public void SetMails(IReadOnlyList<Packets.MailInfo> mails, int cutAtEnter)
+    public void SetMails(IReadOnlyList<Packets.MailInfo> mails, Int32 cutAtEnter)
     {
         _mails = mails;
         _cutAtEnter = cutAtEnter;
@@ -330,7 +341,7 @@ public partial class Hud
         ShowSelectedMail();
     }
 
-    private void SelectMail(long mailId)
+    private void SelectMail(Int64 mailId)
     {
         _selectedMail = mailId;
         SetMails(_mails, _cutAtEnter);
@@ -356,15 +367,15 @@ public partial class Hud
             (found.Body.Length == 0 ? "(본문 없음)" : found.Body);
     }
 
-    private static string Time(long unixSeconds) =>
+    private static string Time(Int64 unixSeconds) =>
         DateTimeOffset.FromUnixTimeSeconds(unixSeconds).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
-    private static string Remaining(long endUt)
+    private static string Remaining(Int64 endUt)
     {
         var left = TimeSpan.FromSeconds(endUt - DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         return left <= TimeSpan.Zero ? "만료됨"
-            : left.TotalDays >= 1 ? $"{(int)left.TotalDays}일 남음"
-            : left.TotalHours >= 1 ? $"{(int)left.TotalHours}시간 남음"
-            : $"{Math.Max(1, (int)left.TotalMinutes)}분 남음";
+            : left.TotalDays >= 1 ? $"{(Int32)left.TotalDays}일 남음"
+            : left.TotalHours >= 1 ? $"{(Int32)left.TotalHours}시간 남음"
+            : $"{Math.Max(1, (Int32)left.TotalMinutes)}분 남음";
     }
 }

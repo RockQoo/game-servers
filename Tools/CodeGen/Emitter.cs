@@ -29,7 +29,7 @@ public static partial class Emitter
     /// <param name="constFiles">상수 이름 → 그 상수가 있는 yml 의 출력 이름(다른 파일 상수를 float 식에서 쓰면 그 헤더를 include 한다).</param>
     /// <param name="intValues">정수 상수 이름 → 값(<see cref="Validator.Validate"/>가 계산).</param>
     public static string Cpp(SchemaFile file, Target target, IReadOnlyDictionary<string, string> constFiles,
-                             IReadOnlyDictionary<string, long> intValues, WireModel wire)
+                             IReadOnlyDictionary<string, Int64> intValues, WireModel wire)
     {
         var w = new Writer();
         w.Raw(Header(file));
@@ -199,7 +199,7 @@ public static partial class Emitter
         w.Line(1, "};");
     }
 
-    private static void CppComment(Writer w, int indent, string? doc)
+    private static void CppComment(Writer w, Int32 indent, string? doc)
     {
         foreach (var line in DocLines(doc))
         {
@@ -210,7 +210,7 @@ public static partial class Emitter
     // ---- C# ----
 
     public static string Cs(SchemaFile file, Target target, IReadOnlyDictionary<string, CsClassDef> classes,
-                            IReadOnlyDictionary<string, ConstDef> allConsts, IReadOnlyDictionary<string, long> intValues, WireModel wire)
+                            IReadOnlyDictionary<string, ConstDef> allConsts, IReadOnlyDictionary<string, Int64> intValues, WireModel wire)
     {
         var w = new Writer();
         w.Raw(Header(file));
@@ -332,7 +332,7 @@ public static partial class Emitter
         w.Line("}");
     }
 
-    private static void CsDoc(Writer w, int indent, string? doc)
+    private static void CsDoc(Writer w, Int32 indent, string? doc)
     {
         var lines = DocLines(doc).Select(EscapeXml).ToList();
         if (lines.Count == 0)
@@ -391,7 +391,7 @@ public static partial class Emitter
 
     // 정수 식은 식을 그대로 내면 피연산자 타입·리터럴 뜻이 언어마다 달라 값이 갈리므로 계산한 값을 내고 식은 주석으로만 남긴다.
     // float 식은 FloatExpr 모양 검사를 거쳐 그대로 낸다.
-    private static (string Value, string Note) ConstValue(ConstDef def, IReadOnlyDictionary<string, long> intValues, bool cpp,
+    private static (string Value, string Note) ConstValue(ConstDef def, IReadOnlyDictionary<string, Int64> intValues, bool cpp,
                                                           Func<string, string> name)
     {
         if (def.Expr is not { } expr)
@@ -419,17 +419,17 @@ public static partial class Emitter
         }
 
         var hex = literal.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
-        var value = hex ? Convert.ToInt64(literal[2..], 16) : long.Parse(literal, CultureInfo.InvariantCulture);
+        var value = hex ? Convert.ToInt64(literal[2..], 16) : Int64.Parse(literal, CultureInfo.InvariantCulture);
         return IntLiteral(value, hex, hex ? literal.Length - 2 : 0, type, cpp);
     }
 
-    private static string IntLiteral(long value, bool hex, int digits, TypeInfo type, bool cpp)
+    private static string IntLiteral(Int64 value, bool hex, Int32 digits, TypeInfo type, bool cpp)
     {
         var text = hex && value >= 0
             ? "0x" + value.ToString("X" + digits, CultureInfo.InvariantCulture)
             : value.ToString(CultureInfo.InvariantCulture);
         // C++ 은 int 범위를 넘는 리터럴이 long long 이 되도록 접미사를 붙인다(int64 상수).
-        return cpp && type.Name == "int64" && (value > int.MaxValue || value < int.MinValue) ? text + "LL" : text;
+        return cpp && type.Name == "int64" && (value > Int32.MaxValue || value < Int32.MinValue) ? text + "LL" : text;
     }
 
     private sealed class Writer
@@ -440,7 +440,7 @@ public static partial class Emitter
 
         public void Line(string text = "") => _text.Append(text).Append(NewLine);
 
-        public void Line(int indent, string text) => Line(new string(' ', indent * 4) + text);
+        public void Line(Int32 indent, string text) => Line(new string(' ', indent * 4) + text);
 
         public override string ToString() => _text.ToString();
     }

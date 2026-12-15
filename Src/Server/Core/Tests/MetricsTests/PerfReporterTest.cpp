@@ -57,7 +57,7 @@ namespace
     TEST(PerfReporterTest, StopReturnsPromptlyAndTwiceIsFine)
     {
         Core::PerfReporter reporter;
-        std::atomic<int> calls{0};
+        std::atomic<int32_t> calls{0};
         reporter.Start(60'000ms, [&](std::chrono::nanoseconds) { ++calls; });
         const auto started = std::chrono::steady_clock::now();
         reporter.Stop();
@@ -135,7 +135,7 @@ namespace
         return lines;
     }
 
-    void WaitForCalls(const std::atomic<int>& calls, const int count)
+    void WaitForCalls(const std::atomic<int32_t>& calls, const int32_t count)
     {
         const auto deadline = std::chrono::steady_clock::now() + 5s;
         while (calls.load() < count && std::chrono::steady_clock::now() < deadline)
@@ -157,7 +157,7 @@ namespace
             const PerfLogFile log;
             allocs.Add(Core::EAllocSite::Entity, 1'000'000);
             appCounter.Add(0, 1'000'000);
-            std::atomic<int> calls{0};
+            std::atomic<int32_t> calls{0};
             {
                 Core::PerfReporter reporter;
                 reporter.Start(100ms, [&](std::chrono::nanoseconds) {
@@ -190,7 +190,7 @@ namespace
         std::string output;
         {
             const PerfLogFile log;
-            std::atomic<int> calls{0};
+            std::atomic<int32_t> calls{0};
             {
                 Core::PerfReporter reporter;
                 reporter.Start(100ms, [&](const std::chrono::nanoseconds elapsed) {
@@ -210,7 +210,7 @@ namespace
         std::istringstream stream(output);
         std::string line;
         std::string pendingAlloc;
-        int checked = 0;
+        int32_t checked = 0;
         while (std::getline(stream, line))
         {
             if (line.find("[Perf] 할당") != std::string::npos)
@@ -238,7 +238,7 @@ namespace
     TEST(PerfReporterRestartTest, StartAfterStopRunsAgain)
     {
         Core::PerfReporter reporter;
-        std::atomic<int> calls{0};
+        std::atomic<int32_t> calls{0};
         reporter.Start(50ms, [&](std::chrono::nanoseconds) { ++calls; });
         reporter.Stop();
         calls = 0;
@@ -251,7 +251,7 @@ namespace
     TEST(PerfReporterExceptionTest, ThrowingCallbackDoesNotKillTheProcessAndNextRoundRuns)
     {
         Core::PerfReporter reporter;
-        std::atomic<int> calls{0};
+        std::atomic<int32_t> calls{0};
         reporter.Start(50ms, [&](std::chrono::nanoseconds) {
             ++calls;
             throw std::runtime_error("콜백 예외(테스트)");
@@ -267,7 +267,7 @@ namespace
         std::string output;
         {
             const PerfLogFile log;
-            std::atomic<int> calls{0};
+            std::atomic<int32_t> calls{0};
             {
                 Core::PerfReporter reporter;
                 reporter.Start(50ms, [&](std::chrono::nanoseconds) {
@@ -305,7 +305,7 @@ namespace
         {
             const PerfLogFile log;
             std::atomic<int64_t> pending{0};   // 앱이 비우며 읽는 계수기(ZonePerf 단계 시간·Kills 역할)
-            std::atomic<int> calls{0};
+            std::atomic<int32_t> calls{0};
             {
                 Core::PerfReporter reporter;
                 reporter.Start(50ms, [&](std::chrono::nanoseconds) {

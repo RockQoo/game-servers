@@ -264,7 +264,6 @@ TEST(ByteRW, MultimapRoundTrip)
     EXPECT_EQ(readDrops, drops);
 }
 
-
 TEST(ByteRW, StringKindsWriteSameFormat)
 {
     const char buffer[8] = "ab"; // 고정 버퍼: 널 문자 앞까지만
@@ -429,7 +428,6 @@ TEST(ByteRW, PairAndTupleRoundTrip)
     EXPECT_EQ(readRecord, record);
 }
 
-
 TEST(ByteRW, OptionalRoundTrip)
 {
     const auto some = std::optional<std::string>{"있음"};
@@ -523,7 +521,6 @@ TEST(ByteRW, DeeplyNestedRoundTrip)
     EXPECT_EQ(readPlaces, places);
 }
 
-
 TEST(ByteRW, TooLongWideStringFailsBeforeConvert)
 {
     Core::ByteWriter writer;
@@ -575,7 +572,6 @@ TEST(ByteRW, PmrStringsRoundTrip)
     EXPECT_EQ(readName, name);
     EXPECT_EQ(readWide, wide);
 }
-
 
 namespace
 {
@@ -638,7 +634,6 @@ TEST(ByteRW, BinaryBlobUsesByteVector)
     ASSERT_TRUE(reader.IsValid());
     EXPECT_EQ(readBlob, blob);
 }
-
 
 // 고정 배열로 쓰면 널 문자와 원시 코드 단위가 들어가 다음 필드가 어긋난다.
 TEST(ByteRW, UnicodeLiteralsWriteAsStrings)

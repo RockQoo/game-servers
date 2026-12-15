@@ -59,13 +59,13 @@ namespace
         const TrafficEnabledGuard guard{true};
         auto& stats = Core::TrafficStats::Instance();
         const auto before = stats.Read();
-        constexpr int kThreads = static_cast<int>(Core::StripeDetail::kStripes) + 8;
-        constexpr int kPerThread = 2'000;
+        constexpr int32_t kThreads = static_cast<int32_t>(Core::StripeDetail::kStripes) + 8;
+        constexpr int32_t kPerThread = 2'000;
         std::vector<std::thread> threads;
-        for (int index = 0; index < kThreads; ++index)
+        for (int32_t index = 0; index < kThreads; ++index)
         {
             threads.emplace_back([&stats] {
-                for (int count = 0; count < kPerThread; ++count)
+                for (int32_t count = 0; count < kPerThread; ++count)
                 {
                     stats.OnEnqueued(3);
                     stats.OnReceived(5, 1);
@@ -89,10 +89,10 @@ namespace
         Core::StripedCounters<2> counters;
         counters.SetEnabled(true);
         std::atomic<bool> stop{false};
-        constexpr int kThreads = 4;
+        constexpr int32_t kThreads = 4;
         std::vector<std::thread> threads;
         std::atomic<uint64_t> added{0};
-        for (int index = 0; index < kThreads; ++index)
+        for (int32_t index = 0; index < kThreads; ++index)
         {
             threads.emplace_back([&] {
                 uint64_t mine = 0;
@@ -157,13 +157,13 @@ namespace
     // 스레드 N 개가 같이 더할 때 한 번당 ns: 꺼짐(표시 읽기 + 분기), 칸 나눈 계수기 켜짐, 전역 원자 하나에 fetch_add.
     TEST(StripedCountersTest, DISABLED_CostBench)
     {
-        constexpr int kPerThread = 5'000'000;
-        const auto run = [](const int threadCount, const auto& add)
+        constexpr int32_t kPerThread = 5'000'000;
+        const auto run = [](const int32_t threadCount, const auto& add)
         {
-            std::atomic<int> ready{0};
+            std::atomic<int32_t> ready{0};
             std::atomic<bool> go{false};
             std::vector<std::thread> threads;
-            for (int index = 0; index < threadCount; ++index)
+            for (int32_t index = 0; index < threadCount; ++index)
             {
                 threads.emplace_back([&] {
                     ready.fetch_add(1);
@@ -171,7 +171,7 @@ namespace
                     {
                         std::this_thread::yield();
                     }
-                    for (int count = 0; count < kPerThread; ++count)
+                    for (int32_t count = 0; count < kPerThread; ++count)
                     {
                         add();
                     }
@@ -202,7 +202,7 @@ namespace
         };
 #pragma warning(pop)
         Shared shared;
-        for (const int threadCount : {1, 4, 8, 16})
+        for (const int32_t threadCount : {1, 4, 8, 16})
         {
             const double offNs = run(threadCount, [&] { off.Add(0); });
             const double onNs = run(threadCount, [&] { on.Add(0); });

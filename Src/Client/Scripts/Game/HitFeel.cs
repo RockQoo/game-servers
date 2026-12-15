@@ -25,9 +25,9 @@ public sealed partial class HitFeel : Node
     private static readonly SphereMesh s_sparkMesh = new() { Radius = 0.04f, Height = 0.08f, RadialSegments = 6, Rings = 3 };
 
     private readonly Node3D _world;
-    private ulong _stopEndMs;
-    private ulong _lastStopMs;
-    private ulong _shakeEndMs;
+    private UInt64 _stopEndMs;
+    private UInt64 _lastStopMs;
+    private UInt64 _shakeEndMs;
     private float _shakeAmp;
 
     public HitFeel(Node3D world) => _world = world;
@@ -49,14 +49,14 @@ public sealed partial class HitFeel : Node
         if (HitStopOn && nowMs - _lastStopMs >= MinStopGap * 1000)
         {
             _lastStopMs = nowMs;
-            _stopEndMs = nowMs + (ulong)((killed ? KillStopSeconds : HitStopSeconds) * 1000);
+            _stopEndMs = nowMs + (UInt64)((killed ? KillStopSeconds : HitStopSeconds) * 1000);
             Engine.TimeScale = HitStopTimeScale;
         }
 
         if (ShakeOn)
         {
             _shakeAmp = Math.Max(_shakeAmp, onMe ? HurtShake : killed ? KillShake : HitShake);
-            _shakeEndMs = nowMs + (ulong)(ShakeSeconds * 1000);
+            _shakeEndMs = nowMs + (UInt64)(ShakeSeconds * 1000);
         }
     }
 

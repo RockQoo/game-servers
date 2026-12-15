@@ -11,14 +11,14 @@ public partial class SkillEffects : Node3D
 {
     private const float Lift = 0.08f;               // 미터. 전투 표시(0.06)보다 위
     private const float ProjectileHeight = 1.0f;    // 미터
-    private const int Segments = 40;
+    private const Int32 Segments = 40;
 
     private static readonly Color AreaColor = new(1.00f, 0.20f, 0.10f, 0.28f);
     private static readonly Color FillColor = new(1.00f, 0.35f, 0.10f, 0.50f);
 
     private readonly float _scale;
     private readonly ImmediateMesh _mesh = new();
-    private readonly Dictionary<long, Telegraph> _casts = [];   // 시전자마다 하나
+    private readonly Dictionary<Int64, Telegraph> _casts = [];   // 시전자마다 하나
     private readonly List<Projectile> _projectiles = [];
     private readonly SphereMesh _sphere = new() { Radius = 0.18f, Height = 0.36f };
     private readonly StandardMaterial3D _glow = new()
@@ -48,14 +48,14 @@ public partial class SkillEffects : Node3D
         });
     }
 
-    public int CastCount => _casts.Count;
+    public Int32 CastCount => _casts.Count;
 
-    public void ShowCast(long caster, SkillSpec spec, (float X, float Y) casterAt, (float X, float Y) aimAt, double seconds)
+    public void ShowCast(Int64 caster, SkillSpec spec, (float X, float Y) casterAt, (float X, float Y) aimAt, double seconds)
     {
         _casts[caster] = new Telegraph(spec, casterAt, aimAt, _now, Math.Max(seconds, 0.05));
     }
 
-    public void CancelCast(long caster) => _casts.Remove(caster);
+    public void CancelCast(Int64 caster) => _casts.Remove(caster);
 
     /// <param name="target">대상의 지금 화면 위치(null 이면 <paramref name="to"/> 고정).</param>
     public void ShowProjectile(Vector3 from, Vector3 to, Func<Vector3?> target, double seconds)
@@ -159,7 +159,7 @@ public partial class SkillEffects : Node3D
     private void Fan((float X, float Y) apex, float dirX, float dirY, float radius, float halfAngle, Color color)
     {
         var baseAngle = MathF.Atan2(dirY, dirX);
-        var steps = Math.Max(4, (int)(Segments * halfAngle / MathF.PI));
+        var steps = Math.Max(4, (Int32)(Segments * halfAngle / MathF.PI));
         for (var i = 0; i < steps; i++)
         {
             var a0 = baseAngle - halfAngle + (2 * halfAngle * i / steps);

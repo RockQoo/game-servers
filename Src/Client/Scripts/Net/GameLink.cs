@@ -23,7 +23,7 @@ public sealed class GameLink : IDisposable
     public bool Connected => _stream is not null && _closedReason is null;
 
     /// <summary>실패하면 예외 대신 이유 문자열을 돌려준다(성공이면 null).</summary>
-    public async Task<string?> ConnectAsync(string host, int port, TimeSpan timeout)
+    public async Task<string?> ConnectAsync(string host, Int32 port, TimeSpan timeout)
     {
         try
         {
@@ -84,7 +84,7 @@ public sealed class GameLink : IDisposable
     private void WakeWaiter() => Interlocked.Exchange(ref _waiter, null)?.TrySetResult();
 
     /// <summary>본문이 64KB 를 넘으면 보내지 않는다(보냈다면 Gateway 가 연결을 끊는다).</summary>
-    public void Send(PacketId id, byte[] body)
+    public void Send(PacketId id, Byte[] body)
     {
         if (!Connected || PacketFrame.Build(id, body, Packets.MaxClientSendBodyBytes) is not { } frame)
         {
@@ -94,7 +94,7 @@ public sealed class GameLink : IDisposable
         _ = SendFrameAsync(frame);
     }
 
-    private async Task SendFrameAsync(byte[] frame)
+    private async Task SendFrameAsync(Byte[] frame)
     {
         try
         {

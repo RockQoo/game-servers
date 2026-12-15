@@ -16,7 +16,7 @@ public partial class Hud
     private VBoxContainer _buyRows = null!;
     private VBoxContainer _sellRows = null!;
     private IReadOnlyList<ItemRow> _shopItems = [];
-    private long _shopGoldValue;
+    private Int64 _shopGoldValue;
     private IReadOnlyList<Packets.ItemStack> _shopBag = [];
 
     public bool ShopOpen => _shopWindow.Visible;
@@ -74,7 +74,7 @@ public partial class Hud
     }
 
     /// <summary>골드·가방이 바뀔 때마다 부른다. 창이 닫혀 있으면 값만 기억한다.</summary>
-    public void SetShopState(long gold, IReadOnlyList<Packets.ItemStack> bag)
+    public void SetShopState(Int64 gold, IReadOnlyList<Packets.ItemStack> bag)
     {
         _shopGoldValue = gold;
         _shopBag = bag;
@@ -116,7 +116,7 @@ public partial class Hud
     }
 
     /// <param name="max">고를 수 있는 최대 개수. 0 이면 단추를 끈다(골드가 모자람).</param>
-    private static void AddTradeRow(Control parent, ushort type, string name, string price, int max, string action, Action<int> onTrade)
+    private static void AddTradeRow(Control parent, UInt16 type, string name, string price, Int32 max, string action, Action<Int32> onTrade)
     {
         var row = UiKit.HBox(parent, 10);
         row.AddChild(new ColorRect { CustomMinimumSize = new Vector2(18, 18), Color = LootView.ColorOf(type) });
@@ -125,7 +125,7 @@ public partial class Hud
         UiKit.Label(row, price, 14, LootView.ColorOf(LootView.Gold));
         var count = new SpinBox { MinValue = 1, MaxValue = Math.Max(1, max), Value = 1, Editable = max > 0, CustomMinimumSize = new Vector2(80, 0) };
         row.AddChild(count);
-        var button = UiKit.Button(row, action, () => onTrade((int)count.Value));
+        var button = UiKit.Button(row, action, () => onTrade((Int32)count.Value));
         button.Disabled = max <= 0;
     }
 

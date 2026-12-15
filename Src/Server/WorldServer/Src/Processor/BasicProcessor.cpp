@@ -182,7 +182,6 @@ void BasicProcessor::OnRecvZoneStream(const Core::OwnerId& /*owner*/, const std:
         EWorldMsg::FromZoneStream, GetProcessorId(), *owner, body);
 }
 
-
 // ── ③ 콘텐츠 ────────────────────────────────────────────────────────────────
 void BasicProcessor::OnRecvFromClientStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {
@@ -236,7 +235,6 @@ void BasicProcessor::OnGatewayLinkClosed(const Core::OwnerId& owner)
     LOG.Warning(ELogCategory::Gateway, "Gateway 연결 종료, 소속 접속자를 정리한다")
         .KV("GatewaySessionId", gatewaySessionId).KV("Players", clients.size());
 }
-
 
 void BasicProcessor::RegisterPackets()
 {
@@ -855,7 +853,6 @@ void BasicProcessor::HandleUnitOfWorkStream(const ZoneStreamContext& context,
         return;
     }
 
-
     // 반영 전에 전부 검사해 하나라도 어긋나면 스트림 전체를 버린다: 일부만 반영하면 어디에도 없던 상태가 생긴다.
     // 버린 뒤 캐시·DB 는 옛 값에 머물러 VerifyUnitOfWork 의 로그가 유일한 단서다.
     if (!player->VerifyUnitOfWork(packet))
@@ -872,7 +869,6 @@ void BasicProcessor::HandleUnitOfWorkStream(const ZoneStreamContext& context,
     // 결과를 기다리지 않는다(메모리가 권위, DbProcessor.cpp 주석).
     DbProcessor::Execute(static_cast<uint64_t>(playerId.Value()), std::move(commands), true, {});
 }
-
 
 void BasicProcessor::OnBotLinkOpened(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)
 {

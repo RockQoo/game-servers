@@ -5,7 +5,7 @@
 
 namespace Core
 {
-    int RunServerMain(const std::filesystem::path& logFilePath, const std::function<int()>& body)
+    int32_t RunServerMain(const std::filesystem::path& logFilePath, const std::function<int32_t()>& body)
     {
         Logger::Instance().Initialize(logFilePath, ELogLevel::Info);
 

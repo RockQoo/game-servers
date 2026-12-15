@@ -16,18 +16,18 @@ public partial class WorldScreen
     private readonly List<Packets.Position> _offlinePath = [];
     private Node3D _pathMarkers = null!;
     private bool _botPanelOn;
-    private long? _selectedBot;
-    private int _botStateNotifies;
-    private readonly HashSet<long> _offlineBotsSeen = [];
-    private readonly HashSet<long> _devBotsSeen = [];
+    private Int64? _selectedBot;
+    private Int32 _botStateNotifies;
+    private readonly HashSet<Int64> _offlineBotsSeen = [];
+    private readonly HashSet<Int64> _devBotsSeen = [];
     private string _offlineStart = "none";   // 요약: none | sent | accepted | 오류 번호
 
     // --offline-demo: 입장 존 가운데 둘레 네 점을 걸어가며 찍고 시작한다.
     private (float X, float Y)[]? _demoRoute;
-    private int _demoIndex;
+    private Int32 _demoIndex;
     private double _demoStartAt = -1;
 
-    private void NoteBotSeen(long unitId, BotKind kind)
+    private void NoteBotSeen(Int64 unitId, BotKind kind)
     {
         if (kind == BotKind.Offline && _offlineBotsSeen.Add(unitId))
         {
@@ -83,7 +83,7 @@ public partial class WorldScreen
     }
 
     // 바닥에 번호 원판을 놓고 앞 지점과 선으로 잇는다(봇이 이 순서로 돌고 끝에서 처음으로 돌아간다).
-    private void AddPathMarker(int number, float x, float y)
+    private void AddPathMarker(Int32 number, float x, float y)
     {
         var at = ToWorld(x, y);
         var disc = new MeshInstance3D
@@ -143,9 +143,9 @@ public partial class WorldScreen
     {
         if (errorCode != ErrorCode.Success)
         {
-            _offlineStart = ((int)errorCode).ToString();
-            _hud.AddSystemLine($"오프라인 모드를 시작하지 못했습니다: {ErrorText.Describe((int)errorCode)}");
-            Main.Log($"오프라인 시작 거절 error={(int)errorCode}");
+            _offlineStart = ((Int32)errorCode).ToString();
+            _hud.AddSystemLine($"오프라인 모드를 시작하지 못했습니다: {ErrorText.Describe((Int32)errorCode)}");
+            Main.Log($"오프라인 시작 거절 error={(Int32)errorCode}");
             return;
         }
 
@@ -167,7 +167,7 @@ public partial class WorldScreen
 
         var (x, y) = point;
 
-        long? picked = null;
+        Int64? picked = null;
         var best = BotPickRadius * BotPickRadius;
         foreach (var (unitId, other) in _others)
         {
@@ -250,7 +250,7 @@ public partial class WorldScreen
     /// 입장 존(마을)에는 몬스터가 없어 봇이 사냥하지 않는다: 왼쪽(없으면 오른쪽) 존과의 경계에 걸친 네모라 봇이 사냥터 몬스터를 만나고,
     /// 경계 가운데에 선 지켜보는 사람(demo-offline.ps1 Client1 --goto)의 시야에도 든다.
     /// </summary>
-    private static (float X, float Y)[] OfflineDemoRoute(uint zoneId)
+    private static (float X, float Y)[] OfflineDemoRoute(UInt32 zoneId)
     {
         var (column, row) = ZoneLayout.CellOf(zoneId);
         var (_, cy) = ZoneLayout.CenterOf(zoneId);

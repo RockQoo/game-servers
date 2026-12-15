@@ -11,7 +11,7 @@ public sealed class LoginRetry
     /// <summary>앞선 접속의 퇴장은 보통 수 ms 라 짧게 두되, 서버를 두드리지 않게 반 초.</summary>
     public const double DelaySeconds = 0.5;
 
-    public const int MaxRetries = 10;
+    public const Int32 MaxRetries = 10;
 
     /// <summary>첫 306 부터 센다. 존이 퇴장 완료를 못 보내는 경우(존 링크 끊김 처리 전 등)에 무한히 두드리지 않게.</summary>
     public const double DeadlineSeconds = 10.0;
@@ -20,14 +20,14 @@ public sealed class LoginRetry
     private double _resendAt = -1;
 
     /// <summary><see cref="Due"/>가 true 를 돌려준 수.</summary>
-    public int Retries { get; private set; }
+    public Int32 Retries { get; private set; }
 
     public bool Pending => _resendAt >= 0;
 
-    public static bool IsRetryable(int errorCode) => errorCode == (int)ErrorCode.LoginPreviousSessionClosing;
+    public static bool IsRetryable(Int32 errorCode) => errorCode == (Int32)ErrorCode.LoginPreviousSessionClosing;
 
     /// <summary>false(다른 오류이거나 상한을 넘음)면 부르는 쪽이 실패로 처리한다. 보낼 때는 <see cref="Due"/>가 정한다.</summary>
-    public bool OnRefused(int errorCode, double now)
+    public bool OnRefused(Int32 errorCode, double now)
     {
         if (!IsRetryable(errorCode))
         {

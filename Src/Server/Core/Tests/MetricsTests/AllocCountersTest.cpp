@@ -64,14 +64,14 @@ namespace
         AllocCounters counters;
         counters.SetEnabled(true);
 
-        constexpr int kThreads = 8;
-        constexpr int kPerThread = 20'000;
+        constexpr int32_t kThreads = 8;
+        constexpr int32_t kPerThread = 20'000;
         std::vector<std::thread> threads;
-        for (int index = 0; index < kThreads; ++index)
+        for (int32_t index = 0; index < kThreads; ++index)
         {
             threads.emplace_back([&counters]
             {
-                for (int count = 0; count < kPerThread; ++count)
+                for (int32_t count = 0; count < kPerThread; ++count)
                 {
                     counters.Add(EAllocSite::SendFrame);
                 }

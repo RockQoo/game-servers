@@ -38,7 +38,7 @@ try
     // 테스트 몹(ai = dummy)은 때리지 않는다. 죽지 않아 봇이 몰려 계속 때리면 공격 통지가 수십 배로 늘어 부하 모양이 바뀐다
     // (Docs/zone-boundary-combat.html 6절: 받은 바이트 +196%).
     Bot.IgnoredMonsterTemplates = GameClient.Net.GameData.Instance.GetAll<GameClient.Net.MonsterLook>()
-        .Where(look => look.Ai == GameClient.Net.MonsterAi.Dummy).Select(look => (int)look.Id).ToHashSet();
+        .Where(look => look.Ai == GameClient.Net.MonsterAi.Dummy).Select(look => (Int32)look.Id).ToHashSet();
 
     Bot.Classes = GameClient.Net.GameData.Instance.ClassTable.All.OrderBy(spec => spec.Id).ToList();
 }
@@ -118,11 +118,11 @@ Console.WriteLine($"[stress] 이동 확인 지연(측정 구간) moveAckMs {Stat
 
 var goldBots = bots.Where(bot => bot.Gold >= 0).ToList();
 var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(group => group.Key)
-    .Select(group => $"{(int)group.Key}:{group.Sum(pair => pair.Value)}");
+    .Select(group => $"{(Int32)group.Key}:{group.Sum(pair => pair.Value)}");
 Console.WriteLine($"[stress] 봇이 받은 결과 -- 골드 합 {goldBots.Sum(bot => bot.Gold)}(봇 {goldBots.Count}명), 아이템(종류:개수) {string.Join(",", items)}");
 var levelBots = bots.Where(bot => bot.Level.Level > 0).ToList();
 var levels = levelBots.GroupBy(bot => bot.Level.Level).OrderBy(group => group.Key).Select(group => $"{group.Key}:{group.Count()}");
-Console.WriteLine($"[stress] 레벨 -- 레벨 합 {levelBots.Sum(bot => bot.Level.Level)}, 경험치 합 {levelBots.Sum(bot => (long)bot.Level.Exp)}(봇 {levelBots.Count}명), " +
+Console.WriteLine($"[stress] 레벨 -- 레벨 합 {levelBots.Sum(bot => bot.Level.Level)}, 경험치 합 {levelBots.Sum(bot => (Int64)bot.Level.Exp)}(봇 {levelBots.Count}명), " +
                   $"레벨:명 {string.Join(",", levels)}, 경험치 태스크 {Stats.ExpGrants}, 레벨 업 {Stats.LevelUps}");
 Console.WriteLine($"[stress] DB 확인: Tools/StressBot/check-db.ps1 -Prefix {options.Prefix}");
 if (options.Mode == "gather")
@@ -215,5 +215,5 @@ static string Line(List<Bot> bots, Options options) =>
     $"skillNotifies={Stats.SkillNotifies} castsCanceled={Stats.CastsCanceled} othersAttacks={Stats.OthersAttacks} warned={Stats.WarnedAttacks} " +
     $"leadMs={(Stats.WarnedAttacks > 0 ? (double)Stats.LeadSumMs / Stats.WarnedAttacks : 0):F0}";
 
-static string Join<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, long> map) where TKey : notnull =>
+static string Join<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, Int64> map) where TKey : notnull =>
     map.IsEmpty ? "-" : string.Join(", ", map.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}:{pair.Value}"));

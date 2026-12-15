@@ -3,26 +3,26 @@ using System.Buffers.Binary;
 namespace GameClient.Net;
 
 /// <summary>받은 패킷 하나. 본문은 이 패킷 몫만 잘라 낸 복사본이다.</summary>
-public readonly record struct InboundPacket(PacketId Id, byte[] Body)
+public readonly record struct InboundPacket(PacketId Id, Byte[] Body)
 {
     /// <summary>수신 Task 가 찍는다(Stopwatch 틱, 0 = 모름): 꺼내는 쪽 주기(봇 0.1초)와 상관없이 받은 쪽 지연을 재려고.</summary>
-    public long ReceivedAt { get; init; }
+    public Int64 ReceivedAt { get; init; }
 }
 
 /// <summary>서버 <c>Core::PacketHeader</c>·<c>Core::BuildFrame</c>와 같은 형식이다.</summary>
 public static class PacketFrame
 {
     /// <summary>본문이 <paramref name="maxBodySize"/>를 넘으면 null: 보냈다면 서버가 연결을 끊는다.</summary>
-    public static byte[]? Build(PacketId id, ReadOnlySpan<byte> body, int maxBodySize)
+    public static Byte[]? Build(PacketId id, ReadOnlySpan<Byte> body, Int32 maxBodySize)
     {
         if (body.Length > maxBodySize)
         {
             return null;
         }
 
-        var frame = new byte[Packets.HeaderSize + body.Length];
-        BinaryPrimitives.WriteUInt32LittleEndian(frame, (uint)body.Length);
-        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4), (ushort)id);
+        var frame = new Byte[Packets.HeaderSize + body.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(frame, (UInt32)body.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4), (UInt16)id);
         body.CopyTo(frame.AsSpan(Packets.HeaderSize));
         return frame;
     }
@@ -32,27 +32,27 @@ public static class PacketFrame
 /// 버퍼는 작게 시작해 지금 기다리는 프레임이 필요한 만큼만 키운다: 연결마다 상한(1MB)을 미리 잡으면 봇 수백 개가 수백 MB 를 쥔다.
 /// 헤더가 상한보다 큰 길이를 말하면 본문을 기다리거나 버퍼를 키우기 전에 <see cref="FrameReadResult.TooLarge"/> 를 돌려준다.
 /// </summary>
-public sealed class FrameReader(int maxBodySize)
+public sealed class FrameReader(Int32 maxBodySize)
 {
     /// <summary>평소 패킷(이동·출현 통지)은 이 안에 여러 개가 든다.</summary>
-    public const int InitialCapacity = 16 * 1024;
+    public const Int32 InitialCapacity = 16 * 1024;
 
-    private const int MinReadSpace = 4 * 1024;
+    private const Int32 MinReadSpace = 4 * 1024;
 
     /// <summary>이보다 크게 자란 버퍼만 다 비었을 때 처음 크기로 돌린다: 드문 큰 패킷 하나로 연결마다 1MB 를 계속 쥐지 않게.</summary>
-    private const int ShrinkAbove = 256 * 1024;
+    private const Int32 ShrinkAbove = 256 * 1024;
 
-    private byte[] _buffer = new byte[InitialCapacity];
-    private int _start;
-    private int _end;
+    private Byte[] _buffer = new Byte[InitialCapacity];
+    private Int32 _start;
+    private Int32 _end;
 
-    public int MaxBodySize { get; } = maxBodySize;
+    public Int32 MaxBodySize { get; } = maxBodySize;
 
     /// <summary>시험·계측용.</summary>
-    public int Capacity => _buffer.Length;
+    public Int32 Capacity => _buffer.Length;
 
     /// <summary>비어 있지 않다.</summary>
-    public Memory<byte> WritableMemory
+    public Memory<Byte> WritableMemory
     {
         get
         {
@@ -61,7 +61,7 @@ public sealed class FrameReader(int maxBodySize)
         }
     }
 
-    public void Commit(int count)
+    public void Commit(Int32 count)
     {
         if (count < 0 || _end + count > _buffer.Length)
         {
@@ -72,7 +72,7 @@ public sealed class FrameReader(int maxBodySize)
     }
 
     /// <summary>시험용. 실제 수신은 <see cref="WritableMemory"/>.</summary>
-    public void Append(ReadOnlySpan<byte> data)
+    public void Append(ReadOnlySpan<Byte> data)
     {
         while (!data.IsEmpty)
         {
@@ -95,26 +95,27 @@ public sealed class FrameReader(int maxBodySize)
 
         var header = _buffer.AsSpan(_start);
         var bodySize = BinaryPrimitives.ReadUInt32LittleEndian(header);
-        if (bodySize > (uint)MaxBodySize)
+        if (bodySize > (UInt32)MaxBodySize)
         {
             return FrameReadResult.TooLarge;
         }
 
-        var frameSize = Packets.HeaderSize + (int)bodySize;
+        var frameSize = Packets.HeaderSize + (Int32)bodySize;
         if (filled < frameSize)
         {
             return FrameReadResult.NeedMore;
         }
 
         var id = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
-        packet = new InboundPacket((PacketId)id, _buffer.AsSpan(_start + Packets.HeaderSize, (int)bodySize).ToArray());
+        packet = new InboundPacket(
+            (PacketId)id, _buffer.AsSpan(_start + Packets.HeaderSize, (Int32)bodySize).ToArray());
         _start += frameSize;
         if (_start == _end)
         {
             _start = _end = 0;
             if (_buffer.Length > ShrinkAbove)
             {
-                _buffer = new byte[InitialCapacity];
+                _buffer = new Byte[InitialCapacity];
             }
         }
 
@@ -135,8 +136,8 @@ public sealed class FrameReader(int maxBodySize)
         if (filled >= Packets.HeaderSize)
         {
             var bodySize = BinaryPrimitives.ReadUInt32LittleEndian(_buffer.AsSpan(_start));
-            var frameSize = Packets.HeaderSize + (long)bodySize;
-            if (bodySize <= (uint)MaxBodySize && filled < frameSize)
+            var frameSize = Packets.HeaderSize + (Int64)bodySize;
+            if (bodySize <= (UInt32)MaxBodySize && filled < frameSize)
             {
                 if (free >= frameSize - filled)
                 {
@@ -144,13 +145,13 @@ public sealed class FrameReader(int maxBodySize)
                 }
 
                 // 프레임이 지금 버퍼에 들어가면 앞으로 당기기만 하고, 안 들어가면 그 프레임 크기로 한 번에 키운다.
-                needed = Math.Max((int)frameSize, Math.Min(needed, _buffer.Length));
+                needed = Math.Max((Int32)frameSize, Math.Min(needed, _buffer.Length));
             }
         }
 
         if (needed > _buffer.Length)
         {
-            var grown = new byte[Math.Max(needed, Math.Min(_buffer.Length * 2, Packets.HeaderSize + MaxBodySize + MinReadSpace))];
+            var grown = new Byte[Math.Max(needed, Math.Min(_buffer.Length * 2, Packets.HeaderSize + MaxBodySize + MinReadSpace))];
             Buffer.BlockCopy(_buffer, _start, grown, 0, filled);
             _buffer = grown;
         }

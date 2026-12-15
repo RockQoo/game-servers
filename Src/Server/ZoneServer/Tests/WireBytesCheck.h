@@ -26,14 +26,14 @@ namespace Tests
         hex.reserve(bytes.size() * 2);
         for (const auto value : bytes)
         {
-            hex += std::format("{:02X}", std::to_integer<unsigned>(value));
+            hex += std::format("{:02X}", std::to_integer<uint32_t>(value));
         }
         return hex;
     }
 
     [[nodiscard]] inline std::vector<std::byte> FromHex(const std::string_view hex)
     {
-        const auto nibble = [](const char c) { return static_cast<unsigned>(c <= '9' ? c - '0' : c - 'A' + 10); };
+        const auto nibble = [](const char c) { return static_cast<uint32_t>(c <= '9' ? c - '0' : c - 'A' + 10); };
         std::vector<std::byte> bytes;
         for (size_t i = 0; i + 1 < hex.size(); i += 2)
         {

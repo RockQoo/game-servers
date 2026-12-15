@@ -9,7 +9,7 @@ public partial class LootView : Node3D
     private float _time;
 
     /// <summary>type = 아이템 번호(items.csv id), 0 = 골드.</summary>
-    public LootView(ushort type)
+    public LootView(UInt16 type)
     {
         _spin = new Node3D();
         AddChild(_spin);
@@ -33,13 +33,13 @@ public partial class LootView : Node3D
     }
 
     /// <summary>룻 variant 0 = 골드(아이템 번호는 1부터).</summary>
-    public const ushort Gold = 0;
+    public const UInt16 Gold = 0;
 
-    public static string NameOf(ushort type) =>
+    public static string NameOf(UInt16 type) =>
         type == Gold ? "골드" : GameData.Instance.ItemTable.Find(type)?.Name ?? $"아이템#{type}";
 
     /// <summary>재료는 번호마다 정한 색, 물약은 HP 빨강·MP 파랑, 모르는 번호는 분홍.</summary>
-    public static Color ColorOf(ushort type)
+    public static Color ColorOf(UInt16 type)
     {
         if (type == Gold)
         {

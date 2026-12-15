@@ -12,13 +12,13 @@ public enum MoveAckDrop
 /// 개수 상한을 두지 않는다: 두면 그 개수 x 보내는 주기보다 늦은 확인이 버려져 큰 지연만 빠진다.
 /// 짝 없이 빠지는 이동은 모두 onDropped 로 알린다(만료는 다음 Track 때만 보므로, 남은 것은 끝에 Clear 로 알려야 한다).
 /// </summary>
-public sealed class MoveAckTracker(long expireTicks, Action<long, MoveAckDrop>? onDropped = null)
+public sealed class MoveAckTracker(Int64 expireTicks, Action<Int64, MoveAckDrop>? onDropped = null)
 {
-    private readonly Queue<(float X, float Y, long SentAt)> _inFlight = [];
+    private readonly Queue<(float X, float Y, Int64 SentAt)> _inFlight = [];
 
-    public int Count => _inFlight.Count;
+    public Int32 Count => _inFlight.Count;
 
-    public void Track(float x, float y, long sentAt)
+    public void Track(float x, float y, Int64 sentAt)
     {
         while (_inFlight.TryPeek(out var oldest) && sentAt - oldest.SentAt > expireTicks)
         {
@@ -30,7 +30,7 @@ public sealed class MoveAckTracker(long expireTicks, Action<long, MoveAckDrop>? 
     }
 
     /// <summary>짝이 있으면 그 이동의 보낸 시각. 서 있을 때 다시 알린 좌표·입장 직후 좌표 등 재지 않은 이동이면 false.</summary>
-    public bool TryMatch(float x, float y, out long sentAt)
+    public bool TryMatch(float x, float y, out Int64 sentAt)
     {
         var index = 0;
         foreach (var move in _inFlight)

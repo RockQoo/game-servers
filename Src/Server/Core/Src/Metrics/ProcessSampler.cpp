@@ -56,7 +56,7 @@ namespace Core
             PWSTR wide = nullptr;
             if (SUCCEEDED(::GetThreadDescription(thread, &wide)) && wide != nullptr)
             {
-                const int bytes = ::WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
+                const int32_t bytes = ::WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
                 if (bytes > 1)
                 {
                     name.resize(static_cast<size_t>(bytes - 1));
@@ -95,7 +95,7 @@ namespace Core
         {
             _buffer.resize(512 * 1024);
         }
-        for (int attempt = 0; attempt < 4; ++attempt)
+        for (int32_t attempt = 0; attempt < 4; ++attempt)
         {
             ULONG needed = 0;
             const LONG status = s_query(kSystemProcessInformation, _buffer.data(), static_cast<ULONG>(_buffer.size()), &needed);

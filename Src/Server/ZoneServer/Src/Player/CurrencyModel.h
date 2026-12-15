@@ -20,7 +20,6 @@ public:
     // 시작 상태는 생성자로만 받는다: SetCurrency 로 넣으면 태스크가 남아 방금 읽은 값을 도로 DB 에 쓰고 클라이언트에 통지한다.
     explicit CurrencyModel(const std::vector<Common::CurrencyInfo>& initial) noexcept;
 
-
     [[nodiscard]] int64_t Get(const Common::ECurrencyType type) const noexcept;
 
     [[nodiscard]] std::vector<Common::CurrencyInfo> Snapshot() const;

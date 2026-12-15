@@ -10,7 +10,7 @@ namespace Core
 {
     void InitWinsock()
     {
-        static const int result = []
+        static const int32_t result = []
         {
             WSADATA data{};
             return ::WSAStartup(MAKEWORD(2, 2), &data);
@@ -30,7 +30,7 @@ namespace Core
 
     std::error_code MakeSystemError(const DWORD error) noexcept
     {
-        return {static_cast<int>(error), std::system_category()};
+        return {static_cast<int32_t>(error), std::system_category()};
     }
 
     std::string FormatAddress(const sockaddr* address)

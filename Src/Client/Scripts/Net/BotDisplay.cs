@@ -8,7 +8,7 @@ namespace GameClient.Net;
 public static class BotDisplay
 {
     /// <summary>오프라인 시작에 실을 수 있는 경로 지점 수(C2WOfflineStart).</summary>
-    public const int MaxWaypoints = Packets.C2WOfflineStart.MaxWaypoints;
+    public const Int32 MaxWaypoints = Packets.C2WOfflineStart.MaxWaypoints;
 
     /// <summary>이 거리 안에 같은 지점을 또 찍으면 무시한다(키를 두 번 눌러 같은 자리가 겹치지 않게).</summary>
     public const float MinWaypointGap = 2f;
@@ -46,15 +46,15 @@ public static class BotDisplay
     public static IReadOnlyList<(BotState State, string Name, bool Lit)> Branches(BotState current) =>
         [.. Enum.GetValues<BotState>()
             .Where(state => state != BotState.None)
-            .OrderBy(state => (byte)state)
+            .OrderBy(state => (Byte)state)
             .Select(state => (state, StateName(state), state == current))];
 
     /// <summary>
     /// 패널이 볼 봇: 고른 봇이 아직 보이면 그 봇, 아니면 가장 가까운 봇. 봇이 없으면 null(패널을 숨긴다).
     /// </summary>
-    public static long? ChooseTarget(long? selected, IEnumerable<(long UnitId, float X, float Y)> bots, float myX, float myY)
+    public static Int64? ChooseTarget(Int64? selected, IEnumerable<(Int64 UnitId, float X, float Y)> bots, float myX, float myY)
     {
-        long? nearest = null;
+        Int64? nearest = null;
         var nearestDistance = float.MaxValue;
         foreach (var (unitId, x, y) in bots)
         {

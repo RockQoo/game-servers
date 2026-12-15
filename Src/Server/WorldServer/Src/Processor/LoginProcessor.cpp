@@ -34,7 +34,7 @@ namespace
             return 0;
         }
         const int32_t units = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
-                                                  static_cast<int>(text.size()), nullptr, 0);
+                                                  static_cast<int32_t>(text.size()), nullptr, 0);
         return units > 0 ? static_cast<size_t>(units) : 0;
     }
 }

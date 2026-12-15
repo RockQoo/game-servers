@@ -7,16 +7,16 @@ namespace GameClient.Sandbox;
 public sealed partial class SandboxDummy : Node3D
 {
     public const float Radius = 0.5f;
-    private const int MaxHp = 300;
+    private const Int32 MaxHp = 300;
     private const double KnockbackSeconds = 0.22;
     private const double ReturnAfter = 1.5;
     private const float ReturnSpeed = 1.6f;
-    private const int BarCells = 20;
+    private const Int32 BarCells = 20;
 
     private readonly SandboxActor _actor;
     private readonly Label3D _bar;
     private readonly Vector3 _home;
-    private int _hp = MaxHp;
+    private Int32 _hp = MaxHp;
     private Vector3 _knockFrom;
     private Vector3 _knockTo;
     private double _knockT = -1;
@@ -37,7 +37,7 @@ public sealed partial class SandboxDummy : Node3D
         _actor.Play("idle");
     }
 
-    public int TotalDamage { get; private set; }
+    public Int32 TotalDamage { get; private set; }
 
     public void FaceTowards(Vector3 point) => _actor.Facing = SandboxActor.FacingOf(point - Position);
 
@@ -113,7 +113,7 @@ public sealed partial class SandboxDummy : Node3D
 
     private void UpdateBar()
     {
-        var filled = (int)Math.Ceiling((double)_hp * BarCells / MaxHp);
+        var filled = (Int32)Math.Ceiling((double)_hp * BarCells / MaxHp);
         _bar.Text = $"{new string('■', filled)}{new string('□', BarCells - filled)}  {_hp}/{MaxHp}";
     }
 }

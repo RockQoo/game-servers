@@ -6,7 +6,7 @@ namespace GameClient.Net;
 public readonly partial record struct MonsterLook
 {
     /// <summary>서버가 csv 보다 새 종류를 보낸 경우. 빈 모델은 분홍 상자로 보인다.</summary>
-    public static MonsterLook Unknown(byte id) => new(id, $"몬스터 #{id}", string.Empty, 1.5f, MonsterAi.Melee);
+    public static MonsterLook Unknown(Byte id) => new(id, $"몬스터 #{id}", string.Empty, 1.5f, MonsterAi.Melee);
 }
 
 public sealed partial class MonsterTable

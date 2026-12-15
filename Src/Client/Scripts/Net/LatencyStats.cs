@@ -9,30 +9,30 @@ namespace GameClient.Net;
 /// </summary>
 public sealed class LatencyStats
 {
-    public readonly record struct Summary(long Count, double AvgMs, double P50Ms, double P99Ms, double MaxMs)
+    public readonly record struct Summary(Int64 Count, double AvgMs, double P50Ms, double P99Ms, double MaxMs)
     {
         public static readonly Summary Empty = new(0, 0, 0, 0, 0);
 
         public override string ToString() => $"n={Count} avg={AvgMs:F1} p50={P50Ms:F1} p99={P99Ms:F1} max={MaxMs:F1}";
     }
 
-    public const int SubBucketBits = 7;   // 구간 하나를 2^7 = 128칸으로
-    public const int SubBucketCount = 1 << SubBucketBits;
-    public const int MaxBits = 36;        // 2^36us(약 19시간)보다 큰 값은 마지막 칸
-    public const int BucketCount = (MaxBits - SubBucketBits + 1) * SubBucketCount;
+    public const Int32 SubBucketBits = 7;   // 구간 하나를 2^7 = 128칸으로
+    public const Int32 SubBucketCount = 1 << SubBucketBits;
+    public const Int32 MaxBits = 36;        // 2^36us(약 19시간)보다 큰 값은 마지막 칸
+    public const Int32 BucketCount = (MaxBits - SubBucketBits + 1) * SubBucketCount;
 
-    private readonly long[] _window = new long[BucketCount];   // 지난 Take 이후(Add 가 원자 더하기)
-    private long _windowSumUs;
-    private long _windowMaxUs;
+    private readonly Int64[] _window = new Int64[BucketCount];   // 지난 Take 이후(Add 가 원자 더하기)
+    private Int64 _windowSumUs;
+    private Int64 _windowMaxUs;
 
     private readonly object _totalLock = new();
-    private readonly long[] _total = new long[BucketCount];    // 지난 Take 까지 꺼낸 것의 합(_totalLock)
-    private long _totalSumUs;
-    private long _totalMaxUs;
+    private readonly Int64[] _total = new Int64[BucketCount];    // 지난 Take 까지 꺼낸 것의 합(_totalLock)
+    private Int64 _totalSumUs;
+    private Int64 _totalMaxUs;
 
     public void Add(double ms)
     {
-        var us = ms > 0 ? (long)Math.Round(ms * 1000.0) : 0;
+        var us = ms > 0 ? (Int64)Math.Round(ms * 1000.0) : 0;
         Interlocked.Increment(ref _window[BucketOf(us)]);
         Interlocked.Add(ref _windowSumUs, us);
         var max = Volatile.Read(ref _windowMaxUs);
@@ -51,9 +51,9 @@ public sealed class LatencyStats
     /// <summary>지난 호출 이후 구간의 요약. 읽으면 구간을 비운다(전체 요약에는 남는다).</summary>
     public Summary Take()
     {
-        var buckets = new long[BucketCount];
-        long sum;
-        long max;
+        var buckets = new Int64[BucketCount];
+        Int64 sum;
+        Int64 max;
         lock (_totalLock)
         {
             for (var index = 0; index < BucketCount; index++)
@@ -74,9 +74,9 @@ public sealed class LatencyStats
     /// <summary>실행 전체 요약(꺼낸 구간 + 아직 꺼내지 않은 구간).</summary>
     public Summary Total()
     {
-        var buckets = new long[BucketCount];
-        long sum;
-        long max;
+        var buckets = new Int64[BucketCount];
+        Int64 sum;
+        Int64 max;
         lock (_totalLock)
         {
             for (var index = 0; index < BucketCount; index++)
@@ -91,25 +91,25 @@ public sealed class LatencyStats
         return Summarize(buckets, sum, max);
     }
 
-    public static int BucketOf(long us)
+    public static Int32 BucketOf(Int64 us)
     {
         if (us < SubBucketCount)
         {
-            return (int)Math.Max(us, 0);
+            return (Int32)Math.Max(us, 0);
         }
 
-        var exponent = 63 - System.Numerics.BitOperations.LeadingZeroCount((ulong)us);   // floor(log2 us), 7 이상
+        var exponent = 63 - System.Numerics.BitOperations.LeadingZeroCount((UInt64)us);   // floor(log2 us), 7 이상
         if (exponent >= MaxBits)
         {
             return BucketCount - 1;
         }
 
         var group = exponent - SubBucketBits + 1;
-        var sub = (int)(us >> (exponent - SubBucketBits)) - SubBucketCount;
+        var sub = (Int32)(us >> (exponent - SubBucketBits)) - SubBucketCount;
         return group * SubBucketCount + sub;
     }
 
-    public static long UpperBoundOf(int bucket)
+    public static Int64 UpperBoundOf(Int32 bucket)
     {
         if (bucket < SubBucketCount)
         {
@@ -119,13 +119,13 @@ public sealed class LatencyStats
         var group = bucket / SubBucketCount;
         var sub = bucket % SubBucketCount;
         var shift = group - 1;   // = exponent - SubBucketBits
-        var low = (long)(SubBucketCount + sub) << shift;
+        var low = (Int64)(SubBucketCount + sub) << shift;
         return low + (1L << shift) - 1;
     }
 
-    private static Summary Summarize(long[] buckets, long sumUs, long maxUs)
+    private static Summary Summarize(Int64[] buckets, Int64 sumUs, Int64 maxUs)
     {
-        long count = 0;
+        Int64 count = 0;
         foreach (var bucket in buckets)
         {
             count += bucket;
@@ -138,8 +138,8 @@ public sealed class LatencyStats
 
         double PercentileMs(double p)
         {
-            var rank = Math.Clamp((long)Math.Ceiling(p * count), 1, count);
-            long seen = 0;
+            var rank = Math.Clamp((Int64)Math.Ceiling(p * count), 1, count);
+            Int64 seen = 0;
             for (var index = 0; index < buckets.Length; index++)
             {
                 seen += buckets[index];
@@ -163,7 +163,7 @@ public sealed class LatencyStats
             return 0;
         }
 
-        var rank = (int)Math.Ceiling(p * sorted.Count);
+        var rank = (Int32)Math.Ceiling(p * sorted.Count);
         return sorted[Math.Clamp(rank, 1, sorted.Count) - 1];
     }
 }
@@ -176,18 +176,18 @@ public static class LatencyStamp
 {
     private const string Prefix = "t:";
 
-    public static string Make(long timestamp) => Prefix + timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public static string Make(Int64 timestamp) => Prefix + timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>다른 채팅(사람, wander 모드 문구)은 false.</summary>
-    public static bool TryRead(string text, out long timestamp)
+    public static bool TryRead(string text, out Int64 timestamp)
     {
         timestamp = 0;
         return text.StartsWith(Prefix, StringComparison.Ordinal)
-               && long.TryParse(text.AsSpan(Prefix.Length), System.Globalization.NumberStyles.None,
+               && Int64.TryParse(text.AsSpan(Prefix.Length), System.Globalization.NumberStyles.None,
                                 System.Globalization.CultureInfo.InvariantCulture, out timestamp);
     }
 
-    public static double ElapsedMs(long sentTimestamp, long nowTimestamp) =>
+    public static double ElapsedMs(Int64 sentTimestamp, Int64 nowTimestamp) =>
         (nowTimestamp - sentTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 }
 
@@ -196,18 +196,18 @@ public static class LatencyStamp
 /// 짝(같은 표 = 들어갈 존 id, 보낸 뒤에 받음)이 맞는 응답만 센다: 덮어쓴 앞 요청의 늦은 응답이 새 지연(짧게, 최악 음수)으로 잡히지 않게.
 /// 시각은 <see cref="System.Diagnostics.Stopwatch"/> 틱. 전제: 한 스레드(봇 하나의 Task)만 쓴다.
 /// </summary>
-public sealed class PendingLatency(long timeoutTicks)
+public sealed class PendingLatency(Int64 timeoutTicks)
 {
-    private long _sentAt;   // 0 = 기다리는 것 없음
-    private long _tag;      // 기다리는 요청의 표(handoff = 들어갈 존 id)
+    private Int64 _sentAt;   // 0 = 기다리는 것 없음
+    private Int64 _tag;      // 기다리는 요청의 표(handoff = 들어갈 존 id)
 
     /// <summary>응답 없이 버린 요청 수.</summary>
-    public long Lost { get; private set; }
+    public Int64 Lost { get; private set; }
 
     public bool Pending => _sentAt != 0;
 
     /// <summary>앞 요청이 아직 남아 있으면 응답 없음으로 센다.</summary>
-    public void Start(long now, long tag = 0)
+    public void Start(Int64 now, Int64 tag = 0)
     {
         if (_sentAt != 0)
         {
@@ -219,7 +219,7 @@ public sealed class PendingLatency(long timeoutTicks)
     }
 
     /// <summary>지연(ms). 짝이 아니면 null 이고 계속 기다린다.</summary>
-    public double? Complete(long receivedAt, long tag = 0)
+    public double? Complete(Int64 receivedAt, Int64 tag = 0)
     {
         if (_sentAt == 0 || tag != _tag || receivedAt < _sentAt)
         {
@@ -231,7 +231,7 @@ public sealed class PendingLatency(long timeoutTicks)
         return elapsed;
     }
 
-    public bool Expire(long now)
+    public bool Expire(Int64 now)
     {
         if (_sentAt == 0 || now - _sentAt < timeoutTicks)
         {

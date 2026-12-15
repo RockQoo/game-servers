@@ -165,7 +165,7 @@ static IEnumerable<string> Existing(string root, Target target)
         : [];
 }
 
-static int Write(string root, IReadOnlyDictionary<string, string> outputs, IEnumerable<Target> targets)
+static Int32 Write(string root, IReadOnlyDictionary<string, string> outputs, IEnumerable<Target> targets)
 {
     var written = 0;
     var removed = 0;
@@ -215,7 +215,7 @@ static int Write(string root, IReadOnlyDictionary<string, string> outputs, IEnum
     return 0;
 }
 
-static int Check(string root, IReadOnlyDictionary<string, string> outputs, IEnumerable<Target> targets)
+static Int32 Check(string root, IReadOnlyDictionary<string, string> outputs, IEnumerable<Target> targets)
 {
     var encoding = new UTF8Encoding(false);
     var problems = new List<string>();
@@ -254,7 +254,7 @@ static int Check(string root, IReadOnlyDictionary<string, string> outputs, IEnum
 //   # expect: <파일>:<줄>: <문구>       오류 하나: 위치가 같고 문구가 든다(줄 없는 오류는 "파일" 또는 "파일, 파일", 파일은 사례 폴더 기준).
 //                                      여러 줄이면 오류도 정확히 그만큼이어야 한다(빠진 것도, 기대하지 않은 것도 실패).
 //   # expect-output: <출력 경로> contains|not-contains <문구>   오류가 없을 때 그 출력 파일(예: Gen/B.h)에 문구가 있다/없다
-static int RunSelfTest(string root)
+static Int32 RunSelfTest(string root)
 {
     var dir = Path.Combine(root, "Tools", "CodeGen", "SelfTest");
     var cases = Directory.GetFiles(dir, "*.yml").Select(path => (Name: Path.GetFileName(path), Files: new List<string> { path }))
@@ -265,7 +265,10 @@ static int RunSelfTest(string root)
     var failed = 0;
     var targets = new Dictionary<string, Target>
     {
-        ["cpp"] = new("Gen", "Common"), ["cs"] = new("Gen", "Test"), ["cppTest"] = new("Gen", "Common"), ["csTest"] = new("Gen", "Test"),
+        ["cpp"] = new("Gen", "Common"),
+        ["cs"] = new("Gen", "Test"),
+        ["cppTest"] = new("Gen", "Common"),
+        ["csTest"] = new("Gen", "Test"),
         ["cppData"] = new("Gen", ""),
     };
     foreach (var (name, files) in cases)

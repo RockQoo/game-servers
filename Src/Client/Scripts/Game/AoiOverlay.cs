@@ -12,7 +12,7 @@ public partial class AoiOverlay : Node3D
 {
     public const float CellSize = ZoneLayout.AoiCellSize;
 
-    private const int FarRadius = 2;      // 5x5
+    private const Int32 FarRadius = 2;      // 5x5
     private const float DashLength = 1.2f; // 서버 단위
     private const float GapLength = 0.8f;
     private const float LineWidth = 0.25f;
@@ -23,7 +23,7 @@ public partial class AoiOverlay : Node3D
 
     private readonly float _scale;
     private readonly MeshInstance3D[,] _cells = new MeshInstance3D[(FarRadius * 2) + 1, (FarRadius * 2) + 1];
-    private (int Column, int Row)? _shown;
+    private (Int32 Column, Int32 Row)? _shown;
 
     /// <param name="scale">서버 좌표 1 = scale 미터(<c>WorldScreen</c>와 같은 값).</param>
     public AoiOverlay(float scale)
@@ -51,8 +51,8 @@ public partial class AoiOverlay : Node3D
 
     public void Follow(float x, float y)
     {
-        var column = (int)MathF.Floor(x / CellSize);
-        var row = (int)MathF.Floor(y / CellSize);
+        var column = (Int32)MathF.Floor(x / CellSize);
+        var row = (Int32)MathF.Floor(y / CellSize);
         if (_shown == (column, row))
         {
             return;
@@ -94,8 +94,8 @@ public partial class AoiOverlay : Node3D
             }
         }
 
-        var columns = (int)(ZoneLayout.WorldMaxX / CellSize);
-        var rows = (int)(ZoneLayout.WorldMaxY / CellSize);
+        var columns = (Int32)(ZoneLayout.WorldMaxX / CellSize);
+        var rows = (Int32)(ZoneLayout.WorldMaxY / CellSize);
         for (var i = 1; i < columns; i++)
         {
             for (var y = 0f; y < ZoneLayout.WorldMaxY; y += DashLength + GapLength)
@@ -113,8 +113,8 @@ public partial class AoiOverlay : Node3D
         }
 
         var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays.Resize((Int32)Mesh.ArrayType.Max);
+        arrays[(Int32)Mesh.ArrayType.Vertex] = vertices.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

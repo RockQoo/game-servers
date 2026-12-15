@@ -2,7 +2,6 @@
 #include "App/GatewayApp.h"
 #include "App/GatewayPerf.h"
 
-
 GatewayApp::GatewayApp(GatewayConfig config)
     : _config(std::move(config))
     , _network(_config.ioThreadCount)

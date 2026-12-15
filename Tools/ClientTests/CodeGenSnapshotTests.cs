@@ -7,7 +7,7 @@ namespace ClientTests;
 [TestClass]
 public sealed class CodeGenSnapshotTests
 {
-    private static void AssertEnum<T>(Type underlying, params (string Name, long Value)[] expected) where T : struct, Enum
+    private static void AssertEnum<T>(Type underlying, params (string Name, Int64 Value)[] expected) where T : struct, Enum
     {
         Assert.AreEqual(underlying, Enum.GetUnderlyingType(typeof(T)), $"{typeof(T).Name} 밑 타입");
         var actual = Enum.GetNames<T>().Select(name => (name, Convert.ToInt64(Enum.Parse<T>(name)))).ToList();
@@ -18,7 +18,7 @@ public sealed class CodeGenSnapshotTests
     public void PacketIdKeepsClientBandValues()
     {
         // C2ZMailBuy(6)는 생성 전 C# 에 없었다(서버에만 있던 값).
-        AssertEnum<PacketId>(typeof(ushort),
+        AssertEnum<PacketId>(typeof(UInt16),
             ("C2ZEcho", 1), ("C2ZChat", 2), ("C2ZMove", 3), ("C2ZMailAdd", 4), ("C2ZMailDel", 5), ("C2ZMailBuy", 6), ("C2ZAttack", 7), ("C2ZPickup", 8), ("C2ZBotState", 9),
             ("C2ZNpcShopBuy", 10), ("C2ZNpcShopSell", 11), ("C2ZItemUse", 12), ("C2ZDodge", 13),
             ("Z2CEcho", 1001), ("Z2CChatNotify", 1002), ("Z2CMoveNotify", 1003), ("Z2CEnterZoneNotify", 1004), ("Z2CTaskResult", 1007),
@@ -33,23 +33,23 @@ public sealed class CodeGenSnapshotTests
     [TestMethod]
     public void WireEnumsKeepValuesAndSizes()
     {
-        AssertEnum<UnitKind>(typeof(byte), ("Player", 0), ("Monster", 1), ("Loot", 2));
-        AssertEnum<ItemType>(typeof(byte), ("None", 0), ("Material", 1), ("Potion", 2));
-        AssertEnum<CurrencyType>(typeof(byte), ("None", 0), ("Gold", 1));
-        AssertEnum<CharacterClass>(typeof(byte), ("None", 0), ("Knight", 1), ("Mage", 2));
-        AssertEnum<SkillShape>(typeof(byte), ("Single", 0), ("Circle", 1), ("Fan", 2), ("Line", 3), ("Self", 4));
-        AssertEnum<SkillEffect>(typeof(byte), ("None", 0), ("ReflectKill", 1));
-        AssertEnum<SkillPhase>(typeof(byte), ("CastStart", 0), ("CastCancel", 1), ("Launch", 2), ("EffectStart", 3));
-        AssertEnum<BotKind>(typeof(byte), ("None", 0), ("Offline", 1), ("Dev", 2));
-        AssertEnum<BotState>(typeof(byte), ("None", 0), ("Dead", 1), ("Resting", 2), ("Looting", 3), ("Hunting", 4), ("Moving", 5));
-        AssertEnum<AttackReject>(typeof(byte),
+        AssertEnum<UnitKind>(typeof(Byte), ("Player", 0), ("Monster", 1), ("Loot", 2));
+        AssertEnum<ItemType>(typeof(Byte), ("None", 0), ("Material", 1), ("Potion", 2));
+        AssertEnum<CurrencyType>(typeof(Byte), ("None", 0), ("Gold", 1));
+        AssertEnum<CharacterClass>(typeof(Byte), ("None", 0), ("Knight", 1), ("Mage", 2));
+        AssertEnum<SkillShape>(typeof(Byte), ("Single", 0), ("Circle", 1), ("Fan", 2), ("Line", 3), ("Self", 4));
+        AssertEnum<SkillEffect>(typeof(Byte), ("None", 0), ("ReflectKill", 1));
+        AssertEnum<SkillPhase>(typeof(Byte), ("CastStart", 0), ("CastCancel", 1), ("Launch", 2), ("EffectStart", 3));
+        AssertEnum<BotKind>(typeof(Byte), ("None", 0), ("Offline", 1), ("Dev", 2));
+        AssertEnum<BotState>(typeof(Byte), ("None", 0), ("Dead", 1), ("Resting", 2), ("Looting", 3), ("Hunting", 4), ("Moving", 5));
+        AssertEnum<AttackReject>(typeof(Byte),
             ("UnknownSkill", 1), ("AttackerDead", 2), ("NoTarget", 3), ("TargetDead", 4), ("OutOfRange", 5), ("Cooldown", 6), ("Casting", 7), ("NotEnoughMp", 8));
     }
 
     [TestMethod]
     public void ErrorCodeMatchesServer()
     {
-        AssertEnum<ErrorCode>(typeof(int),
+        AssertEnum<ErrorCode>(typeof(Int32),
             ("Success", 0), ("InvalidPayload", 1), ("RequestAborted", 2), ("TaskWriteFailed", 3), ("TaskSendFailed", 4),
             ("MailNotFound", 100), ("MailAlreadyExists", 101), ("MailBoxFull", 103), ("MailTextTooLong", 104),
             ("MailInvalidDuration", 105), ("MailPriceMismatch", 106), ("MailInvalidText", 107),
@@ -64,7 +64,7 @@ public sealed class CodeGenSnapshotTests
             ("OfflineNotInZone", 700), ("OfflineBotServerDown", 701), ("OfflineInvalidPath", 702), ("OfflineInvalidSkill", 703),
             ("OfflineAlreadyBot", 704), ("OfflineAlreadyStarted", 705),
             ("NpcNotFound", 800), ("NpcTooFar", 801), ("ShopItemNotSold", 802));
-        AssertConst<int>(typeof(ErrorText), nameof(ErrorText.ClassRequired), 307);
+        AssertConst<Int32>(typeof(ErrorText), nameof(ErrorText.ClassRequired), 307);
         Assert.AreEqual("비밀번호가 다릅니다", ErrorText.Describe(301));
         Assert.AreEqual("알 수 없는 오류(999)", ErrorText.Describe(999));
     }
@@ -81,24 +81,24 @@ public sealed class CodeGenSnapshotTests
     [TestMethod]
     public void TaskKindsAndConstantsKeepValues()
     {
-        AssertConst<ushort>(typeof(TaskKinds), nameof(TaskKinds.MailAdd), 0x0101);
-        AssertConst<ushort>(typeof(TaskKinds), nameof(TaskKinds.MailDel), 0x0102);
-        AssertConst<ushort>(typeof(TaskKinds), nameof(TaskKinds.CurrencyUpdate), 0x0201);
-        AssertConst<ushort>(typeof(TaskKinds), nameof(TaskKinds.ItemAdd), 0x0301);
-        AssertConst<ushort>(typeof(TaskKinds), nameof(TaskKinds.ItemCount), 0x0302);
-        AssertConst<ushort>(typeof(TaskKinds), nameof(TaskKinds.LevelUpdate), 0x0401);
+        AssertConst<UInt16>(typeof(TaskKinds), nameof(TaskKinds.MailAdd), 0x0101);
+        AssertConst<UInt16>(typeof(TaskKinds), nameof(TaskKinds.MailDel), 0x0102);
+        AssertConst<UInt16>(typeof(TaskKinds), nameof(TaskKinds.CurrencyUpdate), 0x0201);
+        AssertConst<UInt16>(typeof(TaskKinds), nameof(TaskKinds.ItemAdd), 0x0301);
+        AssertConst<UInt16>(typeof(TaskKinds), nameof(TaskKinds.ItemCount), 0x0302);
+        AssertConst<UInt16>(typeof(TaskKinds), nameof(TaskKinds.LevelUpdate), 0x0401);
 
-        AssertConst<int>(typeof(Packets), nameof(Packets.MaxChatBytes), 256);
-        AssertConst<int>(typeof(ContentLimit), nameof(ContentLimit.MaxBagSlots), 20);
+        AssertConst<Int32>(typeof(Packets), nameof(Packets.MaxChatBytes), 256);
+        AssertConst<Int32>(typeof(ContentLimit), nameof(ContentLimit.MaxBagSlots), 20);
         AssertConst<float>(typeof(Pickup), nameof(Pickup.Range), 3f);
         AssertConst<float>(typeof(ZoneLayout), nameof(ZoneLayout.AoiCellSize), 25f);
         AssertConst<float>(typeof(ClassTable), nameof(ClassTable.MaxMoveSpeed), 30f);
-        AssertConst<int>(typeof(ClassTable), nameof(ClassTable.MaxSkills), 4);
+        AssertConst<Int32>(typeof(ClassTable), nameof(ClassTable.MaxSkills), 4);
         AssertConst<float>(typeof(Skills), nameof(Skills.GhostRangeSlack), 3f);
         AssertConst<float>(typeof(Skills), nameof(Skills.ClientLagSlack), 30f * 0.05f);
         AssertConst<float>(typeof(Skills), nameof(Skills.CastMoveTolerance), 0.25f);
         AssertConst<float>(typeof(SkillTable), nameof(SkillTable.MaxReach), 25f - 3f - 30f * 0.05f);
-        AssertConst<byte>(typeof(SkillTable), nameof(SkillTable.MonsterAttackSkill), 255);
-        AssertConst<byte>(typeof(SelfSkillCooldown), nameof(SelfSkillCooldown.RejectCooldown), 6);
+        AssertConst<Byte>(typeof(SkillTable), nameof(SkillTable.MonsterAttackSkill), 255);
+        AssertConst<Byte>(typeof(SelfSkillCooldown), nameof(SelfSkillCooldown.RejectCooldown), 6);
     }
 }

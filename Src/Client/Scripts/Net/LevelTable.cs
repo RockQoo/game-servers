@@ -15,7 +15,7 @@ public readonly partial record struct LevelSpec
 /// </summary>
 public sealed partial class LevelTable
 {
-    public byte MaxLevel => _rows[^1].Level;
+    public Byte MaxLevel => _rows[^1].Level;
 
     private partial void OnLoaded(CsvTable table)
     {
@@ -50,12 +50,12 @@ public sealed partial class LevelTable
     }
 
     /// <summary>최대 레벨이거나 표보다 높은 레벨(표를 줄였다)이면 0: 서버도 그 레벨에선 더 모으지 않는다.</summary>
-    public int ExpToNext(byte level) => _byKey.TryGetValue(level, out var spec) ? spec.ExpToNext : 0;
+    public Int32 ExpToNext(Byte level) => _byKey.TryGetValue(level, out var spec) ? spec.ExpToNext : 0;
 
     /// <summary>레벨 1·경험치 0 부터 모은 전체 양. 두 값의 차가 이번에 받은 경험치다.</summary>
-    public long TotalExp(Packets.LevelInfo level)
+    public Int64 TotalExp(Packets.LevelInfo level)
     {
-        long total = level.Exp;
+        Int64 total = level.Exp;
         foreach (var spec in _rows.Where(spec => spec.Level < level.Level))
         {
             total += spec.ExpToNext;

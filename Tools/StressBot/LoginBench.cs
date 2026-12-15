@@ -11,11 +11,11 @@ public static class LoginBench
 {
     private const double PrepareTimeoutSeconds = 30;
 
-    public static async Task<int> RunAsync(Options options)
+    public static async Task<Int32> RunAsync(Options options)
     {
         var colon = options.Server.LastIndexOf(':');
         var host = options.Server[..colon];
-        var port = int.Parse(options.Server[(colon + 1)..]);
+        var port = Int32.Parse(options.Server[(colon + 1)..]);
         var names = Enumerable.Range(0, options.Bots).Select(index => $"{options.Prefix}{index}").ToArray();
 
         // 준비(계정 만들기)는 측정 동시 수로 하면 오래 걸려 20 으로 돈다.
@@ -24,7 +24,7 @@ public static class LoginBench
         var prepareNext = -1;
         await Task.WhenAll(Enumerable.Range(0, Math.Min(20, names.Length)).Select(_ => Task.Run(async () =>
         {
-            int index;
+            Int32 index;
             while ((index = Interlocked.Increment(ref prepareNext)) < names.Length)
             {
                 if (await LoginOnceAsync(host, port, names[index], options, ClassOf(index)).ConfigureAwait(false) is not null)
@@ -57,11 +57,11 @@ public static class LoginBench
         var latency = new LatencyStats();
         var clock = Stopwatch.StartNew();
         var next = -1;
-        long logins = 0;
-        long failures = 0;
+        Int64 logins = 0;
+        Int64 failures = 0;
         var report = Task.Run(async () =>
         {
-            long last = 0;
+            Int64 last = 0;
             var lastAt = 0.0;
             try
             {
@@ -84,7 +84,7 @@ public static class LoginBench
         {
             while (!stop.IsCancellationRequested)
             {
-                var index = (int)((uint)Interlocked.Increment(ref next) % (uint)names.Length);
+                var index = (Int32)((UInt32)Interlocked.Increment(ref next) % (UInt32)names.Length);
                 if (await LoginOnceAsync(host, port, names[index], options, ClassOf(index)).ConfigureAwait(false) is { } ms)
                 {
                     latency.Add(ms);
@@ -107,10 +107,10 @@ public static class LoginBench
         return failures > 0 ? 1 : 0;
     }
 
-    private static CharacterClass ClassOf(int index) => Bot.Classes[index % Bot.Classes.Count].Id;
+    private static CharacterClass ClassOf(Int32 index) => Bot.Classes[index % Bot.Classes.Count].Id;
 
     /// <summary>성공이면 걸린 시간(ms), 아니면 null.</summary>
-    private static async Task<double?> LoginOnceAsync(string host, int port, string name, Options options, CharacterClass classId)
+    private static async Task<double?> LoginOnceAsync(string host, Int32 port, string name, Options options, CharacterClass classId)
     {
         var link = new GameLink();
         try
@@ -123,7 +123,7 @@ public static class LoginBench
         }
     }
 
-    private static async Task<double?> LoginOnceCoreAsync(GameLink link, string host, int port, string name, Options options, CharacterClass classId)
+    private static async Task<double?> LoginOnceCoreAsync(GameLink link, string host, Int32 port, string name, Options options, CharacterClass classId)
     {
         var error = await link.ConnectAsync(host, port, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         if (error is not null)

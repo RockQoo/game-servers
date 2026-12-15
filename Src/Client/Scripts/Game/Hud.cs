@@ -7,7 +7,7 @@ namespace GameClient.Game;
 /// <summary>가방·우편은 <c>HudInventory.cs</c>.</summary>
 public partial class Hud : CanvasLayer
 {
-    private const int MaxChatLines = 9;
+    private const Int32 MaxChatLines = 9;
 
     private readonly WorldScreen _world;
     private readonly Main _main;
@@ -27,7 +27,7 @@ public partial class Hud : CanvasLayer
     private ProgressBar _hpBar = null!;
     private Label _mpText = null!;
     private ProgressBar _mpBar = null!;
-    private (int Hp, int MaxHp, int Mp, int MaxMp)? _shownResources;
+    private (Int32 Hp, Int32 MaxHp, Int32 Mp, Int32 MaxMp)? _shownResources;
     private Tween? _levelTween;
     private VBoxContainer _chatLines = null!;
     private LineEdit _chatInput = null!;
@@ -40,8 +40,8 @@ public partial class Hud : CanvasLayer
     private Label _botTitle = null!;
     private readonly List<(BotState State, Label Row)> _botRows = [];
     private (string Title, BotState State)? _shownBot;
-    private int _received;
-    private int _sent;
+    private Int32 _received;
+    private Int32 _sent;
 
     public Hud(WorldScreen world, Main main, LoginInfo login)
     {
@@ -84,7 +84,7 @@ public partial class Hud : CanvasLayer
         _minimap.QueueRedraw();
     }
 
-    public void SetGold(long gold, long gained)
+    public void SetGold(Int64 gold, Int64 gained)
     {
         _gold.Text = gained > 0 ? $"골드  {gold:N0}  (+{gained:N0})" : $"골드  {gold:N0}";
         SetDockGold(gold);
@@ -117,7 +117,7 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>내 HP·MP 막대. 매 프레임 불러도 값이 바뀔 때만 다시 쓴다. MP 는 나에게만 온다(Z2CMpNotify).</summary>
-    public void SetResources(int hp, int maxHp, int mp, int maxMp)
+    public void SetResources(Int32 hp, Int32 maxHp, Int32 mp, Int32 maxMp)
     {
         if (_shownResources == (hp, maxHp, mp, maxMp))
         {
@@ -372,7 +372,7 @@ public partial class Hud : CanvasLayer
             }
         }
 
-        private static Color EdgeColor(uint a, uint b) => ZoneLayout.SameProcess(a, b) ? UiKit.Info : UiKit.Accent;
+        private static Color EdgeColor(UInt32 a, UInt32 b) => ZoneLayout.SameProcess(a, b) ? UiKit.Info : UiKit.Accent;
 
         private Vector2 ToMap(float x, float y) =>
             new(x / ZoneLayout.WorldMaxX * Size.X, (1 - (y / ZoneLayout.WorldMaxY)) * Size.Y);

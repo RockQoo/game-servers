@@ -9,7 +9,7 @@ namespace
     {
         std::unordered_set<uint64_t> seen;
         bool highUsed = false;
-        for (int i = 0; i < 64; ++i)
+        for (int32_t i = 0; i < 64; ++i)
         {
             const auto value = Core::SecureRandom64();
             highUsed = highUsed || (value >> 32) != 0;

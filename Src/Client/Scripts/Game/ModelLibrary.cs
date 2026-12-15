@@ -22,15 +22,15 @@ public sealed class ModelLibrary
     ];
 
     // 유닛 id 로 고른다: 모든 클라이언트가 같은 모델을 본다.
-    public static string CharacterFor(long id) => Characters[Mix(id) % (ulong)Characters.Length];
+    public static string CharacterFor(Int64 id) => Characters[Mix(id) % (UInt64)Characters.Length];
 
     // 모델과 다른 자리의 비트를 써서 모델이 같아도 색은 갈린다.
-    public static Color ColorFor(long id) => PlayerColors[Mix(id) / (ulong)Characters.Length % (ulong)PlayerColors.Length];
+    public static Color ColorFor(Int64 id) => PlayerColors[Mix(id) / (UInt64)Characters.Length % (UInt64)PlayerColors.Length];
 
     // SplitMix64 마무리 단계로 64비트 전부를 섞는다: 플레이어 id 는 시각 기반이라 하위 비트로만 고르면 모두 같은 모델이 된다.
-    private static ulong Mix(long id)
+    private static UInt64 Mix(Int64 id)
     {
-        var z = unchecked((ulong)id + 0x9E3779B97F4A7C15UL);
+        var z = unchecked((UInt64)id + 0x9E3779B97F4A7C15UL);
         z = unchecked((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL);
         z = unchecked((z ^ (z >> 27)) * 0x94D049BB133111EBUL);
         return z ^ (z >> 31);

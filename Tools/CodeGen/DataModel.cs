@@ -103,7 +103,7 @@ public sealed class DataModel
     }
 
     public static DataModel Build(IReadOnlyList<SchemaFile> files, WireModel wire, IReadOnlyDictionary<string, ConstDef> consts,
-                                  IReadOnlyDictionary<string, long> intValues, IReadOnlyDictionary<string, string> constFiles,
+                                  IReadOnlyDictionary<string, Int64> intValues, IReadOnlyDictionary<string, string> constFiles,
                                   WireModel.Failer fail, WireModel.IdentChecker checkIdent, WireModel.DocChecker checkDoc)
     {
         var model = new DataModel();
@@ -596,7 +596,7 @@ public sealed class DataModel
             }
 
             // 읽는 함수(C++ CsvFile::Row::Int 는 int64, C# CsvTable.Row.Int 는 int)가 받는 범위.
-            if (info.InCs && (bound.Value < int.MinValue || bound.Value > int.MaxValue))
+            if (info.InCs && (bound.Value < Int32.MinValue || bound.Value > Int32.MaxValue))
             {
                 fail(where, $"{label}: {what} {bound.Text} 이 C# 읽기(int) 범위 밖이다");
                 return null;
@@ -638,7 +638,7 @@ public sealed class DataModel
 
                     return text;
                 case ColumnKind.Int or ColumnKind.Id:
-                    if (!long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
+                    if (!Int64.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
                     {
                         fail(where, $"{label}: {what} '{text}' 이 정수가 아니다");
                         return null;

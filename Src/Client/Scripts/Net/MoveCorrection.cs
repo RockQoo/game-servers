@@ -14,15 +14,15 @@ public sealed class MoveCorrection
 
     public static float ClampStepSeconds(float dt) => Math.Clamp(dt, 0f, MaxStepSeconds);
 
-    private readonly SortedDictionary<MoveReject, int> _counts = [];
+    private readonly SortedDictionary<MoveReject, Int32> _counts = [];
 
-    public int Total { get; private set; }
+    public Int32 Total { get; private set; }
 
-    public IReadOnlyDictionary<MoveReject, int> Counts => _counts;
+    public IReadOnlyDictionary<MoveReject, Int32> Counts => _counts;
 
     /// <param name="send">보정 좌표 그대로의 C2ZMove 를 바로 보낸다. 부르는 쪽은 이 송신 기준으로 송신 간격을 다시 맞춘다.</param>
     /// <returns>옮길 좌표와 이유. 못 읽었거나 좌표가 유한하지 않으면 null(그대로 두고 보내지 않는다).</returns>
-    public (float X, float Y, MoveReject Reason)? OnCorrect(ReadOnlySpan<byte> body, Action<PacketId, byte[]> send)
+    public (float X, float Y, MoveReject Reason)? OnCorrect(ReadOnlySpan<Byte> body, Action<PacketId, Byte[]> send)
     {
         if (!Packets.Z2CMoveCorrect.TryRead(body, out var correct)
             || !float.IsFinite(correct.Position.X) || !float.IsFinite(correct.Position.Y))

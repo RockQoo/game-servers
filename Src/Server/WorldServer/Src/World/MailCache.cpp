@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "World/MailCache.h"
 
-
 namespace
 {
     [[nodiscard]] int64_t NowUt()

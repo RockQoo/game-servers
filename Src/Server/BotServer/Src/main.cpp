@@ -12,7 +12,7 @@ int main(const int argc, char** argv)
         // 인자: [설정 파일] [--dev-bots=N]. --dev-bots 는 bot.cfg dev_bots.count 를 덮는다(start-servers.ps1 -DevBots, 데모).
         std::string configPath = "config/bot.cfg";
         std::optional<size_t> devBots;
-        for (int i = 1; i < argc; ++i)
+        for (int32_t i = 1; i < argc; ++i)
         {
             const std::string_view arg = argv[i];
             if (constexpr std::string_view kDevBots = "--dev-bots="; arg.starts_with(kDevBots))

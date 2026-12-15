@@ -4,10 +4,10 @@ using System.Numerics;
 namespace StressBot
 {
     public sealed record Options(
-        string Server, int Bots, int Duration, string Prefix, string Password, double RampPerSecond,
+        string Server, Int32 Bots, Int32 Duration, string Prefix, string Password, double RampPerSecond,
         double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir, string Skills,
-        int IdleBots, bool Ping, string Mode, (float X, float Y) GatherAt, double HandoffEvery, int LoginConcurrency,
-        double WarmupSeconds, double PrepareTimeoutSeconds, uint HomeZone)
+        Int32 IdleBots, bool Ping, string Mode, (float X, float Y) GatherAt, double HandoffEvery,
+        Int32 LoginConcurrency, double WarmupSeconds, double PrepareTimeoutSeconds, UInt32 HomeZone)
     {
         public static Options Parse(string[] args)
         {
@@ -26,8 +26,8 @@ namespace StressBot
 
             return new Options(
                 Value("server", "127.0.0.1:9000"),
-                ParseNumber<int>("bots", "100"),
-                ParseNumber<int>("duration", "120"),
+                ParseNumber<Int32>("bots", "100"),
+                ParseNumber<Int32>("duration", "120"),
                 // 실행마다 새 계정(DB 합계 비교). 이름 상한(32자) 안에 들어간다.
                 Value("prefix", $"sb{DateTime.Now:MMddHHmmss}_"),
                 Value("password", "test1234"),
@@ -39,16 +39,16 @@ namespace StressBot
                 Value("data", FindDataDir()),
                 // all = 직업 기술 셋 다(시전 중엔 서서 기다린다), basic = 기본 공격(첫 기술)만 -- 통지 형식 변화와 새 행동의 비용을 나눠 잰다.
                 Value("skills", "all") is "basic" ? "basic" : "all",
-                ParseNumber<int>("idle", "0"),
+                ParseNumber<Int32>("idle", "0"),
                 !args.Contains("--no-ping"),
                 ParseMode(Value("mode", "wander")),
                 ParseGather(Value("gather", "")),
                 ParseNumber<double>("handoff-every", "5"),
-                ParseNumber<int>("login-concurrency", "4"),
+                ParseNumber<Int32>("login-concurrency", "4"),
                 ParseNumber<double>("warmup", "0"),
                 ParseNumber<double>("prepare-timeout", "60"),
                 // 0 = 지금 있는 존 안에서 돌아다닌다. 입장 존(마을)에는 몬스터가 없어 사냥 부하는 사냥터 번호를 준다(예: 5 학살 숲).
-                ParseNumber<uint>("home-zone", "0"));
+                ParseNumber<UInt32>("home-zone", "0"));
         }
 
         private static string ParseMode(string mode) => mode is "wander" or "gather" or "handoff" or "login"

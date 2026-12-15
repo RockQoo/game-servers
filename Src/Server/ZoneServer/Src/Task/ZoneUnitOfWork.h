@@ -109,7 +109,7 @@ private:
     bool _frozen;
 
     // 소멸 때 이보다 많으면 처리가 예외로 빠져나간 것이라 되돌린다.
-    int _uncaughtAtStart;
+    int32_t _uncaughtAtStart;
 
     std::vector<std::move_only_function<void()>> _onCommitted;
     std::vector<std::move_only_function<void()>> _onRolledBack;

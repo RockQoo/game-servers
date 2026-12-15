@@ -13,15 +13,15 @@ public interface IPacketScreen
     void OnLinkClosed(string reason);
 }
 
-public readonly record struct LoginInfo(long PlayerId, string Name, CharacterClass Class, Packets.LevelInfo Level);
+public readonly record struct LoginInfo(Int64 PlayerId, string Name, CharacterClass Class, Packets.LevelInfo Level);
 
 /// <summary>실행 인자(<c>-- --name=bot1 --auto --tour</c> 처럼 <c>--</c> 뒤에). 창 여러 개를 자동으로 돌려 서버를 확인할 때만 쓴다.</summary>
 public sealed record ClientOptions(
     string Server, string Name, string Password, bool AutoLogin, bool Tour,
     string? ShotPath, double ShotAfter, double QuitAfter, (float X, float Y)? Goto = null, bool Aoi = true,
-    string Open = "", int SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight", bool Reflect = false,
+    string Open = "", Int32 SendMail = 0, bool Fight = false, bool Pvp = false, string Class = "knight", bool Reflect = false,
     bool OfflineDemo = false, bool BotPanel = false, bool ShopDemo = false, double FpsLogSeconds = 0,
-    bool Sandbox = false, bool SandboxDemo = false, int LagMs = 0, bool Dodge = false)
+    bool Sandbox = false, bool SandboxDemo = false, Int32 LagMs = 0, bool Dodge = false)
 {
     public static ClientOptions Parse(string[] args)
     {
@@ -40,7 +40,7 @@ public sealed record ClientOptions(
             ParsePoint(Value("goto", string.Empty)),
             !args.Contains("--no-aoi"),    // 시야 격자(F3)를 끈 채 시작 = 평소 카메라
             Value("open", string.Empty),   // bag | mail: 스크린샷 확인용으로 그 창을 연 채 시작
-            int.TryParse(Value("send-mail", "0"), out var sendMail) ? Math.Clamp(sendMail, 0, 10) : 0,    // 입장 때 나에게 우편 N통(확인용)
+            Int32.TryParse(Value("send-mail", "0"), out var sendMail) ? Math.Clamp(sendMail, 0, 10) : 0,    // 입장 때 나에게 우편 N통(확인용)
             args.Contains("--fight"),      // 순회하지 않고 제자리(--goto)에서 사거리 안의 가장 가까운 대상을 자동으로 때린다(경계 전투 확인용)
             args.Contains("--pvp"),        // PvP(P)를 켠 채 시작
             Value("class", "knight"),      // 새 이름일 때 자동 로그인이 고를 직업(knight | mage). ask = 직업 선택 화면에서 멈춘다(스크린샷용)
@@ -48,12 +48,13 @@ public sealed record ClientOptions(
             args.Contains("--offline-demo"),   // 입장하면 경로 지점 4개를 걸어가며 찍고 오프라인 모드를 시작한다(Scripts/demo-offline.ps1, Docs/offline-mode.html)
             args.Contains("--bot-panel"),      // 봇 행동 트리 패널(F7)을 켠 채 시작
             args.Contains("--shop-demo"),      // 입장하면 상점까지 걸어가 물약을 사고, 기술로 MP 를 쓰고, 물약을 먹고, 하나를 판다(Docs/npc-shop.html)
-            // N초마다 "[client] fps" 한 줄(부하 측정에서 렌더링이 버티는지 본다). 0 = 끔
+                                               // N초마다 "[client] fps" 한 줄(부하 측정에서 렌더링이 버티는지 본다). 0 = 끔
             double.TryParse(Value("fps-log", "0"), System.Globalization.CultureInfo.InvariantCulture, out var fpsLog) ? Math.Max(fpsLog, 0) : 0,
             args.Contains("--sandbox") || args.Contains("--sandbox-demo"),   // 서버 없이 전투 손맛 맞추기(Scripts/Sandbox)
             args.Contains("--sandbox-demo"),                                 // 샌드박스에서 기술 1~9 와 구르기를 저절로 차례로 쓴다
-            // 받은 패킷을 이만큼(ms) 늦게 처리한다: 먼 서버를 흉내 내 전투 예측을 본다. 보내기는 늦추지 않는다
-            int.TryParse(Value("lag-ms", "0"), out var lagMs) ? Math.Clamp(lagMs, 0, 2000) : 0,
+                                                                             // 받은 패킷을 이만큼(ms) 늦게 처리한다: 먼 서버를 흉내 내
+                                                                             // 전투 예측을 본다. 보내기는 늦추지 않는다
+            Int32.TryParse(Value("lag-ms", "0"), out var lagMs) ? Math.Clamp(lagMs, 0, 2000) : 0,
             args.Contains("--dodge"));   // 확인용: --fight 로 선 자리에서 2.5초마다 좌우로 번갈아 회피한다
     }
 
@@ -80,7 +81,7 @@ public partial class Main : Node
     private PingTimer? _pingTimer;
     private double _nextFpsLogAt;
     private double _fpsWindowStart;
-    private int _fpsFrames;
+    private Int32 _fpsFrames;
     private double _fpsWorstDelta;
 
     public Theme Theme { get; private set; } = null!;

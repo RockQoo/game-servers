@@ -24,7 +24,7 @@ public static class FloatExpr
 
     private sealed class Parser(string text)
     {
-        private int _pos;
+        private Int32 _pos;
 
         public void ParseAll()
         {

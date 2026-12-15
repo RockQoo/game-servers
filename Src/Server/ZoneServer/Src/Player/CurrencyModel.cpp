@@ -79,7 +79,6 @@ EErrorCode CurrencyModel::SetCurrency(const Common::ECurrencyType type, const in
     return SetTracked(type, value, unitOfWork);
 }
 
-
 int64_t* CurrencyModel::Field(const Common::ECurrencyType type) noexcept
 {
     switch (type)

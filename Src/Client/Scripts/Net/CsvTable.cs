@@ -6,7 +6,7 @@ namespace GameClient.Net;
 /// <summary>행 타입 하나 = 표 하나(<c>GameData.Instance.Get&lt;TRow&gt;(key)</c>가 타입으로 표를 고른다).</summary>
 public interface IDataRow
 {
-    uint Key { get; }
+    UInt32 Key { get; }
 }
 
 /// <summary>
@@ -72,9 +72,9 @@ public sealed class CsvTable
 
     public bool HasColumn(string column) => Array.IndexOf(_columns, column) >= 0;
 
-    public sealed class Row(string file, string[] columns, string[] cells, int line)
+    public sealed class Row(string file, string[] columns, string[] cells, Int32 line)
     {
-        public int Line => line;
+        public Int32 Line => line;
 
         public string Where(string column) => $"{file}:{line} {column}";
 
@@ -84,10 +84,10 @@ public sealed class CsvTable
             return index >= 0 ? cells[index] : throw new InvalidDataException($"{Where(column)} 열이 없다");
         }
 
-        public int Int(string column, int min, int max)
+        public Int32 Int(string column, Int32 min, Int32 max)
         {
             var text = Text(column);
-            if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            if (!Int32.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
             {
                 throw new InvalidDataException($"{Where(column)} 정수가 아니다: '{text}'");
             }

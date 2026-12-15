@@ -134,7 +134,6 @@ namespace
         ItemCache _itemCache;
     };
 
-
     [[nodiscard]] Common::TaskRecord ItemDelRecord(const Common::ItemInfo& removed)
     {
         return Common::MakeTaskRecord(Common::ItemDelTask(Common::ItemInfo::kEmpty, removed)).value();

@@ -31,18 +31,18 @@ public sealed partial class ClassTable
             var row = _rows[index];
             if (!Keys.TryGetValue(row.Id, out var expectedKey))
             {
-                throw new InvalidDataException($"{Where(index, "id")} 코드에 없는 직업 id {(int)row.Id}");
+                throw new InvalidDataException($"{Where(index, "id")} 코드에 없는 직업 id {(Int32)row.Id}");
             }
 
             if (row.Key != expectedKey)
             {
-                throw new InvalidDataException($"{Where(index, "key")} id {(int)row.Id} 의 key 는 '{expectedKey}' 여야 한다: '{row.Key}'");
+                throw new InvalidDataException($"{Where(index, "key")} id {(Int32)row.Id} 의 key 는 '{expectedKey}' 여야 한다: '{row.Key}'");
             }
         }
 
-        foreach (var (id, key) in Keys.Where(pair => !_byKey.ContainsKey((uint)pair.Key)))
+        foreach (var (id, key) in Keys.Where(pair => !_byKey.ContainsKey((UInt32)pair.Key)))
         {
-            throw new InvalidDataException($"{table.Name} 직업 '{key}'(id {(int)id}) 줄이 없다");
+            throw new InvalidDataException($"{table.Name} 직업 '{key}'(id {(Int32)id}) 줄이 없다");
         }
     }
 

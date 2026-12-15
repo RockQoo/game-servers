@@ -13,8 +13,8 @@ public partial class CharacterView : Node3D
     private const string Die = "die";
 
     // 픽셀. BarPixelSize 를 곱한 것이 월드 크기다.
-    private const int BarWidth = 100;
-    private const int BarHeight = 10;
+    private const Int32 BarWidth = 100;
+    private const Int32 BarHeight = 10;
     private const float BarPixelSize = 0.009f;
 
     private static ImageTexture? s_white;
@@ -29,7 +29,7 @@ public partial class CharacterView : Node3D
     private float _markerScale = 1f;
     private readonly float _height;
     private Vector3 _target;
-    private ulong _lastMoveAtMs;
+    private UInt64 _lastMoveAtMs;
     private float _followTime = MinFollowTime;   // 위치가 오는 간격에 맞춘다(MoveTo)
     private float _facing;
     private float _walkPhase;
@@ -189,7 +189,7 @@ public partial class CharacterView : Node3D
     private static float FacingOf(Vector3 direction) => Mathf.Atan2(-direction.Z, direction.X);
 
     /// <summary>0이 되면 쓰러지고, 다시 차면(부활) 일어난다.</summary>
-    public void SetHp(int hp, int maxHp)
+    public void SetHp(Int32 hp, Int32 maxHp)
     {
         var ratio = maxHp > 0 ? Mathf.Clamp((float)hp / maxHp, 0f, 1f) : 0f;
         var fill = Mathf.RoundToInt(BarWidth * ratio);
@@ -223,7 +223,7 @@ public partial class CharacterView : Node3D
     }
 
     /// <summary>쓰러지는 것은 <see cref="SetHp"/>가 튼다.</summary>
-    public void PlayHit(int damage, bool mine)
+    public void PlayHit(Int32 damage, bool mine)
     {
         ShowDamage(damage, mine);
         PlayOnce(Hit);
@@ -332,7 +332,7 @@ public partial class CharacterView : Node3D
         return (anchor, fill);
     }
 
-    private static Sprite3D BarSprite(Color color, int width, int height, int priority) => new()
+    private static Sprite3D BarSprite(Color color, Int32 width, Int32 height, Int32 priority) => new()
     {
         Texture = White(),
         RegionEnabled = true,
@@ -363,11 +363,11 @@ public partial class CharacterView : Node3D
     public void ShowGain(string text, Color color) =>
         FloatText(text, color, size: 52, x: (float)GD.RandRange(-0.2, 0.2), fromY: _height + 0.8f, toY: _height + 1.7f, seconds: 1.1);
 
-    private void ShowDamage(int damage, bool mine) =>
+    private void ShowDamage(Int32 damage, bool mine) =>
         FloatText(damage.ToString(), mine ? new Color("#ff5a4e") : Colors.White, size: 64,
             x: (float)GD.RandRange(-0.3, 0.3), fromY: _height + 0.4f, toY: _height + 1.2f, seconds: 0.8);
 
-    private void FloatText(string text, Color color, int size, float x, float fromY, float toY, double seconds)
+    private void FloatText(string text, Color color, Int32 size, float x, float fromY, float toY, double seconds)
     {
         var label = UiKit.Nameplate(text, new Vector3(x, fromY, 0), color, size: size);
         label.RenderPriority = 3;

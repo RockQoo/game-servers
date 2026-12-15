@@ -92,7 +92,7 @@ public sealed partial class SandboxActor : Node3D
         _flashTween.TweenProperty(_flash, "albedo_color:a", 0f, seconds);
     }
 
-    public void FloatText(string text, Color color, int size = 64)
+    public void FloatText(string text, Color color, Int32 size = 64)
     {
         var label = UiKit.Nameplate(text, new Vector3((float)GD.RandRange(-0.35, 0.35), _height + 0.3f, 0), color, size: size);
         label.RenderPriority = 3;

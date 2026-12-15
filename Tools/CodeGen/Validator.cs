@@ -51,7 +51,7 @@ public static partial class Validator
 
     /// <param name="intValues">정수 상수 이름 → 값(식이면 생성기가 계산한 값).</param>
     /// <param name="wire">오류가 있으면 쓰지 않는다.</param>
-    public static List<string> Validate(IReadOnlyList<SchemaFile> files, out IReadOnlyDictionary<string, long> intValues, out WireModel wire,
+    public static List<string> Validate(IReadOnlyList<SchemaFile> files, out IReadOnlyDictionary<string, Int64> intValues, out WireModel wire,
                                         out DataModel data)
     {
         var errors = new List<string>();
@@ -137,7 +137,7 @@ public static partial class Validator
 
         // 상수: 파일 순서 + yml 순서로 앞에서부터. 식은 앞에 나온 상수만 가리킨다(C++ inline constexpr 는 정의 순서가 필요하다).
         var defined = new Dictionary<string, ConstDef>();   // 중립 이름 -> 정의. 이름이 겹치면 처음 것만(겹침은 오류)
-        var constValues = new Dictionary<string, long>();   // 정수 상수의 값(리터럴, 또는 계산한 식). 식 계산이 실패한 상수는 없다
+        var constValues = new Dictionary<string, Int64>();   // 정수 상수의 값(리터럴, 또는 계산한 식). 식 계산이 실패한 상수는 없다
         intValues = constValues;
         foreach (var file in files)
         {
@@ -214,7 +214,7 @@ public static partial class Validator
                 Fail(def.Where, $"{def.Name}: csConsts 인데 cs 가 false 다");
             }
 
-            var reserved = new Dictionary<long, string>();
+            var reserved = new Dictionary<Int64, string>();
             foreach (var (value, where) in def.Reserved)
             {
                 if (value < def.Type.Min || value > def.Type.Max)
@@ -229,7 +229,7 @@ public static partial class Validator
             }
 
             var names = new Dictionary<string, string>();
-            var values = new Dictionary<long, ValueDef>();
+            var values = new Dictionary<Int64, ValueDef>();
             var groupNames = new HashSet<string>();
             foreach (var group in def.Groups)
             {
@@ -343,7 +343,7 @@ public static partial class Validator
             {
                 var value = literal.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
                     ? Convert.ToInt64(literal[2..], 16)
-                    : long.Parse(literal, System.Globalization.CultureInfo.InvariantCulture);
+                    : Int64.Parse(literal, System.Globalization.CultureInfo.InvariantCulture);
                 if (value < def.Type.Min || value > def.Type.Max)
                 {
                     Fail(def.Where, $"{label}: 값 {value} 이 {def.Type.Name} 범위({def.Type.Min} ~ {def.Type.Max}) 밖이다");

@@ -128,7 +128,7 @@ public static class SandboxVfx
     /// <summary>바닥(XZ)의 부채꼴 띠. +X 가운데, arc 360 이면 고리(inner 0 이면 원판).</summary>
     public static ArrayMesh Sector(float inner, float outer, float arcDegrees)
     {
-        var segments = Math.Max(8, (int)(arcDegrees / 6f));
+        var segments = Math.Max(8, (Int32)(arcDegrees / 6f));
         var half = Mathf.DegToRad(arcDegrees) / 2f;
         var vertices = new List<Vector3>();
         for (var i = 0; i < segments; i++)
@@ -225,7 +225,7 @@ public static class SandboxVfx
         var bolt = new Node3D { Visible = false };
         parent.AddChild(bolt);
         var material = Glow(tint.Lightened(0.5f), 1f);
-        const int Joints = 7;
+        const Int32 Joints = 7;
         var previous = from;
         for (var i = 1; i <= Joints; i++)
         {
@@ -269,8 +269,8 @@ public static class SandboxVfx
     private static ArrayMesh Build(List<Vector3> vertices)
     {
         var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays.Resize((Int32)Mesh.ArrayType.Max);
+        arrays[(Int32)Mesh.ArrayType.Vertex] = vertices.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

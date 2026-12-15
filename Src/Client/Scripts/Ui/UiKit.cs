@@ -38,7 +38,7 @@ public static class UiKit
         return theme;
     }
 
-    private static StyleBoxFlat Box(Color background, int radius, int margin)
+    private static StyleBoxFlat Box(Color background, Int32 radius, Int32 margin)
     {
         var box = new StyleBoxFlat
         {
@@ -93,7 +93,7 @@ public static class UiKit
         return panel;
     }
 
-    public static VBoxContainer VBox(Node parent, int separation = 6)
+    public static VBoxContainer VBox(Node parent, Int32 separation = 6)
     {
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", separation);
@@ -101,7 +101,7 @@ public static class UiKit
         return box;
     }
 
-    public static HBoxContainer HBox(Node parent, int separation = 6)
+    public static HBoxContainer HBox(Node parent, Int32 separation = 6)
     {
         var box = new HBoxContainer();
         box.AddThemeConstantOverride("separation", separation);
@@ -109,7 +109,7 @@ public static class UiKit
         return box;
     }
 
-    public static Label Label(Node parent, string text, int size = 16, Color? color = null)
+    public static Label Label(Node parent, string text, Int32 size = 16, Color? color = null)
     {
         var label = new Label { Text = text };
         label.AddThemeFontSizeOverride("font_size", size);
@@ -123,7 +123,7 @@ public static class UiKit
         return label;
     }
 
-    public static Button Button(Node parent, string text, Action onPressed, int minWidth = 0)
+    public static Button Button(Node parent, string text, Action onPressed, Int32 minWidth = 0)
     {
         var button = new Button
         {
@@ -152,7 +152,7 @@ public static class UiKit
 
     public static void SetColor(Label label, Color color) => label.AddThemeColorOverride("font_color", color);
 
-    public static Label3D Nameplate(string text, Vector3 position, Color color, int size = 48) => new()
+    public static Label3D Nameplate(string text, Vector3 position, Color color, Int32 size = 48) => new()
     {
         Text = text,
         Font = Font,

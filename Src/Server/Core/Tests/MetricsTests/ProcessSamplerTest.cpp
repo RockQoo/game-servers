@@ -143,7 +143,7 @@ namespace
 
     TEST(ProcessSamplerReuseTest, ThreadNamedAfterTheFirstSampleIsSeenByName)
     {
-        std::atomic<int> stage{0};
+        std::atomic<int32_t> stage{0};
         std::atomic<uint32_t> threadId{0};
         std::thread worker([&]
         {
@@ -198,7 +198,7 @@ namespace
         static_cast<void>(sampler.Sample());
         const auto readsAfterFirst = sampler.NameReadCount();
         EXPECT_GT(readsAfterFirst, 0u);
-        for (int index = 0; index < 3; ++index)
+        for (int32_t index = 0; index < 3; ++index)
         {
             static_cast<void>(sampler.Sample());
         }

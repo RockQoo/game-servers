@@ -124,7 +124,6 @@ private:
     void SendEnterZone(const Core::Session::SPtr& zoneSession, const PlayerInfo& player,
                        const Common::W2ZEnterZoneHead& enterZone) const;
 
-
     // 되돌리지 않으면 보낸 존의 존 이동 잠금이 안 풀려 경계에 갇힌다. transfer 는 좌표를 보정해 다시 보내려고 값으로 받는다.
     void ReturnToSourceZone(PlayerInfo& player, Common::Z2WZoneTransfer transfer);
 

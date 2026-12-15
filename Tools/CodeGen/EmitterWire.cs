@@ -405,7 +405,7 @@ public static partial class Emitter
     // new T[n] 의 T. 배열 원소가 배열인 경우(목록의 목록)는 검사가 막는다.
     private static string CsArrayNew(WireType element) => CsType(element);
 
-    private static void CsWrite(Writer w, int indent, WireType type, string value)
+    private static void CsWrite(Writer w, Int32 indent, WireType type, string value)
     {
         switch (type)
         {

@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "World/PlayerInfo.h"
 
-
 bool PlayerInfo::LoadFrom(const Core::DbResult& dbResult)
 {
     // 집합 번호는 usp_players_load 의 SELECT 순서와 맺은 계약이고 이 함수 밖으로 나가지 않는다.

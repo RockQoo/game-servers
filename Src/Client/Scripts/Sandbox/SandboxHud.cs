@@ -43,7 +43,7 @@ public sealed class SandboxHud
 
     public void Free() => _root.QueueFree();
 
-    public void Update(ReadOnlySpan<double> remaining, int active, string status)
+    public void Update(ReadOnlySpan<double> remaining, Int32 active, string status)
     {
         for (var i = 0; i < _slots.Length; i++)
         {

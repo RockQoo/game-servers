@@ -538,7 +538,7 @@ namespace
         ASSERT_NE(player, nullptr);
         _timeline.clear();
 
-        std::vector<int> calls;
+        std::vector<int32_t> calls;
         StdoutCapture capture;
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
@@ -550,7 +550,7 @@ namespace
         (void)capture.Take();
         ASSERT_NO_FATAL_FAILURE(Drain());
 
-        EXPECT_EQ(calls, (std::vector<int>{1, 3}));
+        EXPECT_EQ(calls, (std::vector<int32_t>{1, 3}));
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
     }
 
@@ -562,7 +562,7 @@ namespace
         ASSERT_NE(player, nullptr);
         _timeline.clear();
 
-        std::vector<int> calls;
+        std::vector<int32_t> calls;
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
@@ -571,7 +571,7 @@ namespace
         }
         ASSERT_NO_FATAL_FAILURE(Drain());
 
-        EXPECT_EQ(calls, (std::vector<int>{1, 2}));
+        EXPECT_EQ(calls, (std::vector<int32_t>{1, 2}));
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
     }
 
@@ -581,7 +581,7 @@ namespace
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
 
-        int calls = 0;
+        int32_t calls = 0;
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
@@ -601,7 +601,7 @@ namespace
         ASSERT_NE(player, nullptr);
         _timeline.clear();
 
-        std::vector<int> calls;
+        std::vector<int32_t> calls;
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
@@ -616,7 +616,7 @@ namespace
         }
         ASSERT_NO_FATAL_FAILURE(Drain());
 
-        EXPECT_EQ(calls, (std::vector<int>{1, 2, 3, 4}));
+        EXPECT_EQ(calls, (std::vector<int32_t>{1, 2, 3, 4}));
         ASSERT_NO_FATAL_FAILURE(ExpectGoldBuyCommittedAndSent(*player));
     }
 
@@ -628,7 +628,7 @@ namespace
         ASSERT_NE(player, nullptr);
         _timeline.clear();
 
-        int calls = 0;
+        int32_t calls = 0;
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             unitOfWork.OnCommitted([&calls] { ++calls; });

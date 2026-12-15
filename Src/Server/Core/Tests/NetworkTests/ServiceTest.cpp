@@ -565,13 +565,13 @@ namespace
         struct ProbeHandler final : Core::IPacketHandler
         {
             std::atomic<Core::Connector*> connector{nullptr};
-            std::atomic<int> finishedSeenInOpen{-1};
-            std::atomic<int> opened{0};
+            std::atomic<int32_t> finishedSeenInOpen{-1};
+            std::atomic<int32_t> opened{0};
             Core::Session::SPtr session;
 
             void OnSessionOpened(const Core::Session::SPtr& opening) override
             {
-                for (int i = 0; i < 2000 && connector.load() == nullptr; ++i)
+                for (int32_t i = 0; i < 2000 && connector.load() == nullptr; ++i)
                 {
                     std::this_thread::sleep_for(1ms);
                 }
@@ -613,7 +613,7 @@ namespace
         // 응답이 오지 않는 주소: 걸린 ConnectEx 는 Stop 이 소켓을 닫아야만 끝난다(루프백의 닫힌 포트는 바로 거절돼 남지 않는다).
         constexpr const char* kBlackHole = "10.255.255.1";
         size_t held = 0;
-        for (int round = 0; round < 40; ++round)
+        for (int32_t round = 0; round < 40; ++round)
         {
             // 핸들러·연결 목록이 서비스보다 오래 산다: 서비스(워커)가 없어질 때 남은 완료를 버려(Discard) 붙잡은 것을 놓는다.
             std::vector<RecordingHandler::UPtr> handlers;
@@ -800,10 +800,10 @@ namespace
     TEST(TcpKeepAliveTest, SetKeepAliveAppliesIdleAndIntervalAndOffLeavesTheSocketAlone)
     {
         Core::InitWinsock();
-        const auto readInt = [](const SOCKET socket, const int level, const int name)
+        const auto readInt = [](const SOCKET socket, const int32_t level, const int32_t name)
         {
             DWORD value = 0;
-            int length = sizeof(value);
+            int32_t length = sizeof(value);
             EXPECT_EQ(::getsockopt(socket, level, name, reinterpret_cast<char*>(&value), &length), 0) << ::WSAGetLastError();
             return value;
         };
@@ -868,8 +868,8 @@ namespace
         const auto session = std::make_shared<Core::Session>(worker, INVALID_SOCKET, Core::SessionId{1}, handler,
                                                              std::string{"127.0.0.1:50000"}, TestSupport::kTestLimits);
         std::vector<byte> bytes;
-        constexpr int kFrames = 10;
-        for (int index = 0; index < kFrames; ++index)
+        constexpr int32_t kFrames = 10;
+        for (int32_t index = 0; index < kFrames; ++index)
         {
             const auto frame = Core::BuildFrame(uint16_t{1}, std::vector<byte>(100, byte{7}), TestSupport::kTestBodyLimit);
             bytes.insert(bytes.end(), frame.begin(), frame.end());

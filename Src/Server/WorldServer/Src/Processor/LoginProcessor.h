@@ -17,7 +17,6 @@
 #include "World/KeepAlive.h"
 #include "World/PlayerManager.h"
 
-
 // 자기 포트가 없다: BasicProcessor 가 릴레이 봉투를 열어 같은 레인에서 넘긴다. 흐름(주인):
 //   BASIC(clientSessionId) 입력 검사 -> DB(clientSessionId) 조회·비밀번호 확인, 없으면 생성(직업 없으면 LoginClassRequired)
 //   -> DB(playerId) 콘텐츠 적재 + CompleteAuth -> BASIC(playerId) BasicProcessor 가 존에 입장(등록부 주인 몫)

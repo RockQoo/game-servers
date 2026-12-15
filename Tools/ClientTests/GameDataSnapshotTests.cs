@@ -82,16 +82,16 @@ public sealed class GameDataSnapshotTests
     public void Classes()
     {
         Assert.HasCount(2, Data.ClassTable.All);
-        var knight = Data.Get<ClassSpec>((uint)CharacterClass.Knight)!.Value;
+        var knight = Data.Get<ClassSpec>((UInt32)CharacterClass.Knight)!.Value;
         Assert.AreEqual(150, knight.MaxHp);
         Assert.AreEqual(30f, knight.MoveSpeed);
-        CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 7 }, knight.Skills.Select(skill => skill.Id).ToArray());
+        CollectionAssert.AreEqual(new Byte[] { 1, 2, 3, 7 }, knight.Skills.Select(skill => skill.Id).ToArray());
         Assert.AreEqual(20, knight.BasicAttack.Damage, "기술 수치는 skills.csv 줄 그대로");
 
-        var mage = Data.Get<ClassSpec>((uint)CharacterClass.Mage)!.Value;
+        var mage = Data.Get<ClassSpec>((UInt32)CharacterClass.Mage)!.Value;
         Assert.AreEqual(90, mage.MaxHp);
         Assert.AreEqual(27f, mage.MoveSpeed);
-        CollectionAssert.AreEqual(new byte[] { 4, 5, 6, 7 }, mage.Skills.Select(skill => skill.Id).ToArray());
+        CollectionAssert.AreEqual(new Byte[] { 4, 5, 6, 7 }, mage.Skills.Select(skill => skill.Id).ToArray());
         Assert.AreEqual(6f, mage.Skills[1].Size);
         Assert.AreEqual(SkillEffect.ReflectKill, mage.Skills[3].Effect);
     }
@@ -119,10 +119,10 @@ public sealed class GameDataSnapshotTests
         Assert.HasCount(6, Data.NpcTable.All);
         var shop = Data.NpcTable.Find(1)!.Value;
         Assert.AreEqual((NpcRole.Shop, "merchant", 0f), (shop.Role, shop.Model, shop.Wander));
-        CollectionAssert.AreEqual(new ushort[] { 4, 5 }, Data.NpcShopTable.All.Where(row => row.NpcId == 1).Select(row => row.ItemId).ToArray());
+        CollectionAssert.AreEqual(new UInt16[] { 4, 5 }, Data.NpcShopTable.All.Where(row => row.NpcId == 1).Select(row => row.ItemId).ToArray());
 
-        var knight = Data.Get<ClassSpec>((uint)CharacterClass.Knight)!.Value;
-        var mage = Data.Get<ClassSpec>((uint)CharacterClass.Mage)!.Value;
+        var knight = Data.Get<ClassSpec>((UInt32)CharacterClass.Knight)!.Value;
+        var mage = Data.Get<ClassSpec>((UInt32)CharacterClass.Mage)!.Value;
         Assert.AreEqual((20, 4, 1), (knight.MaxMp, knight.HpRegen, knight.MpRegen));
         Assert.AreEqual((30, 2, 2), (mage.MaxMp, mage.HpRegen, mage.MpRegen));
         CollectionAssert.AreEqual(new[] { 0, 2, 3, 3 }, knight.Skills.Select(skill => skill.MpCost).ToArray());

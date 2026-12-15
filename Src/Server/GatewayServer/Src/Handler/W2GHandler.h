@@ -13,7 +13,6 @@ namespace Core
     class SessionManager;
 }
 
-
 // World 링크(Connector). OnSessionOpened 는 accept 가 아니라 connect 성공 때 불린다.
 class W2GHandler final : public Core::IPacketHandler
 {

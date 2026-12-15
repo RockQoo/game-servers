@@ -12,7 +12,7 @@ namespace
     // 원소마다 정확히 한 번 불렸는지 센다.
     void ExpectEachVisitedOnce(WorkerPool& pool, const size_t count)
     {
-        std::vector<std::atomic<int>> visits(count);
+        std::vector<std::atomic<int32_t>> visits(count);
         std::vector<size_t> indices(count);
         std::iota(indices.begin(), indices.end(), size_t{0});
         auto visit = [&visits](const size_t& index) noexcept { visits[index].fetch_add(1, std::memory_order_relaxed); };
@@ -38,10 +38,10 @@ namespace
         WorkerPool pool(0);
         pool.Start("TestPool");
         const auto caller = std::this_thread::get_id();
-        std::vector<int> items(100);
+        std::vector<int32_t> items(100);
         bool otherThread = false;
-        auto check = [&](int&) noexcept { otherThread = otherThread || std::this_thread::get_id() != caller; };
-        pool.ForEach(std::span<int>(items), check);
+        auto check = [&](int32_t&) noexcept { otherThread = otherThread || std::this_thread::get_id() != caller; };
+        pool.ForEach(std::span<int32_t>(items), check);
         EXPECT_FALSE(otherThread);
         ExpectEachVisitedOnce(pool, 100);
     }
@@ -62,16 +62,16 @@ namespace
     {
         WorkerPool pool(3);
         pool.Start("TestPool");
-        constexpr int kCallers = 4;
-        constexpr int kRounds = 300;
-        std::atomic<int> failures{0};
+        constexpr int32_t kCallers = 4;
+        constexpr int32_t kRounds = 300;
+        std::atomic<int32_t> failures{0};
         std::vector<std::thread> callers;
-        for (int caller = 0; caller < kCallers; ++caller)
+        for (int32_t caller = 0; caller < kCallers; ++caller)
         {
             callers.emplace_back([&pool, &failures, caller]
             {
                 std::vector<int64_t> items(257 + caller * 31);
-                for (int round = 0; round < kRounds; ++round)
+                for (int32_t round = 0; round < kRounds; ++round)
                 {
                     auto add = [](int64_t& value) noexcept { ++value; };
                     pool.ForEach(std::span<int64_t>(items), add);
@@ -96,9 +96,9 @@ namespace
         pool.Start("TestPool");
         std::mutex mutex;
         std::set<std::thread::id> seen;
-        std::vector<int> items(64);
+        std::vector<int32_t> items(64);
         // 원소마다 잠깐 머물러 부른 스레드 혼자 조각을 다 가져가지 못하게 한다.
-        auto record = [&](int&) noexcept
+        auto record = [&](int32_t&) noexcept
         {
             {
                 const std::lock_guard lock(mutex);
@@ -106,25 +106,25 @@ namespace
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         };
-        pool.ForEach(std::span<int>(items), record);
+        pool.ForEach(std::span<int32_t>(items), record);
         EXPECT_GE(seen.size(), 2u);
     }
 
     // 헤더가 약속하는 Stop 앞당김: 도는 중인 ForEach 가 서지 않고 원소마다 한 번씩 마저 돈다. 호출자 둘이 같이 돌 때도.
     TEST(WorkerPoolTest, StopDuringForEachStillFinishesEachItemOnce)
     {
-        constexpr int kCallers = 2;
+        constexpr int32_t kCallers = 2;
         constexpr size_t kItems = 200;
         WorkerPool pool(3);
         pool.Start("TestPool");
 
-        std::atomic<int> started{0};
-        std::atomic<int> finished{0};
-        std::vector<std::vector<std::atomic<int>>> visits(kCallers);
+        std::atomic<int32_t> started{0};
+        std::atomic<int32_t> finished{0};
+        std::vector<std::vector<std::atomic<int32_t>>> visits(kCallers);
         std::vector<std::thread> callers;
-        for (int caller = 0; caller < kCallers; ++caller)
+        for (int32_t caller = 0; caller < kCallers; ++caller)
         {
-            visits[caller] = std::vector<std::atomic<int>>(kItems);
+            visits[caller] = std::vector<std::atomic<int32_t>>(kItems);
             callers.emplace_back([&, caller]
             {
                 std::vector<size_t> indices(kItems);
@@ -160,7 +160,7 @@ namespace
         {
             thread.join();
         }
-        for (int caller = 0; caller < kCallers; ++caller)
+        for (int32_t caller = 0; caller < kCallers; ++caller)
         {
             for (size_t index = 0; index < kItems; ++index)
             {

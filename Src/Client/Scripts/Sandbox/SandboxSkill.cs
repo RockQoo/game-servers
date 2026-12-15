@@ -22,7 +22,7 @@ public sealed class SandboxSkill
     public required float[] HitTimes { get; init; }
     public required float Range { get; init; }
     public float ArcDegrees { get; init; } = 120f;   // 360 = 둘레 전부. 투사체는 보지 않는다
-    public required int Damage { get; init; }
+    public required Int32 Damage { get; init; }
     public double Cooldown { get; init; }
     public float Speed { get; init; } = 1f;           // 클립 재생 배속
     public float Knockback { get; init; }             // 마지막 타격에만, m
@@ -39,7 +39,7 @@ public sealed class SandboxSkill
     public string? Projectile { get; init; }
     public float ProjectileSpeed { get; init; } = 20f;   // m/s
     public float ProjectileWidth { get; init; } = 0.3f;  // 맞는 폭(반지름), m
-    public int Count { get; init; } = 1;
+    public Int32 Count { get; init; } = 1;
     public float SpreadDegrees { get; init; }
     public bool Pierce { get; init; }                     // 맞혀도 끝까지 날아간다
     public bool Spin { get; init; }                       // 날며 앞뒤로 돈다(도끼)

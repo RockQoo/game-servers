@@ -5,7 +5,6 @@
 
 #include "Server/Core/Src/Base/RUID.h"
 
-
 // 여러 프로세스가 같은 DB 테이블에 부으면 노드 번호 겹침이 PK 위반으로 바로 드러난다.
 int32_t RunIdTest(const std::string& connectionString, const uint32_t nodeId,
                                 const size_t threadCount, const size_t perThread,

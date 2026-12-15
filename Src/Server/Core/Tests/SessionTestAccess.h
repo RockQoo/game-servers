@@ -53,13 +53,13 @@ namespace Core
 
         // _socket 은 워커 스레드에서만 읽고 쓰므로 워커에서 읽는다. 워커가 돌고 있어야 한다.
         // 소켓이 닫혔거나 getsockopt 가 실패하거나 시간 안에 못 읽으면 std::nullopt.
-        [[nodiscard]] static std::optional<DWORD> SocketOption(const Session::SPtr& session, const int level, const int name)
+        [[nodiscard]] static std::optional<DWORD> SocketOption(const Session::SPtr& session, const int32_t level, const int32_t name)
         {
             auto result = std::make_shared<std::promise<std::optional<DWORD>>>();
             auto future = result->get_future();
             session->_worker.Post([session, result, level, name] {
                 DWORD value = 0;
-                int length = sizeof(value);
+                int32_t length = sizeof(value);
                 const bool ok = session->_socket != INVALID_SOCKET
                     && ::getsockopt(session->_socket, level, name, reinterpret_cast<char*>(&value), &length) == 0;
                 result->set_value(ok ? std::optional<DWORD>{value} : std::nullopt);

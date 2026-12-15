@@ -9,7 +9,6 @@ namespace Core
     class SessionManager;
 }
 
-
 // 클라이언트 접속·패킷을 clientSessionId 봉투에 실어 World 로 넘기는 순수 릴레이(인증·게임 로직 없음).
 // Gateway 가 하는 시간 판단은 접속 직후 첫 패킷 시간 초과 하나뿐이다. 그 뒤 무패킷 시간 초과는 World 가 지시하고(W2GHandler)
 // Gateway 는 소켓만 닫는다. 둘 다 평소 끊김 길(Session::Close → OnClosed → G2WClientDisconnected)이다.

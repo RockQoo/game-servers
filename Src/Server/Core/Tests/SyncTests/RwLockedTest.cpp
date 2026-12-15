@@ -172,7 +172,7 @@ namespace
         [[nodiscard]] int64_t Plus(const int64_t other) const { return value + other; }
     };
 
-    constexpr int kDeadlocked = 42;
+    constexpr int32_t kDeadlocked = 42;
 
     // body(자기 쪽, 상대 쪽, 만남)를 두 스레드가 반대 방향으로 돌린다. 2초 안에 둘 다 끝나면 0, 아니면 kDeadlocked.
     template <typename TBody>
@@ -283,7 +283,6 @@ namespace
         GTEST_FLAG_SET(death_test_style, "threadsafe");
         EXPECT_EXIT(RunReadInsideReadAndExit(false), ::testing::ExitedWithCode(0), "");
     }
-
 
     // 대조: 같은 일을 문장 둘로 나누면 만날 때 아무것도 쥐고 있지 않아 끝난다.
     TEST(RwLockedDeathTest, SameWorkSplitIntoTwoStatementsFinishes)

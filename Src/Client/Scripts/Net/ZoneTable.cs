@@ -8,25 +8,25 @@ namespace GameClient.Net;
 /// </summary>
 public sealed partial class ZoneTable
 {
-    private uint[,] _grid = new uint[0, 0];
+    private UInt32[,] _grid = new UInt32[0, 0];
 
     /// <summary>모든 존이 같다.</summary>
     public float ZoneSize { get; private set; }
 
-    public int Columns { get; private set; }
+    public Int32 Columns { get; private set; }
 
-    public int GridRows { get; private set; }
+    public Int32 GridRows { get; private set; }
 
     /// <summary>존 id 오름차순.</summary>
-    public IReadOnlyList<uint> Ids { get; private set; } = [];
+    public IReadOnlyList<UInt32> Ids { get; private set; } = [];
 
-    public uint IdAt(int column, int row) => _grid[column, row];
+    public UInt32 IdAt(Int32 column, Int32 row) => _grid[column, row];
 
     /// <summary>행 0이 위쪽이라 y가 큰 쪽이 행 0 이다. 월드 밖 좌표는 가장 가까운 칸.</summary>
-    public uint ZoneIdOf(float x, float y)
+    public UInt32 ZoneIdOf(float x, float y)
     {
-        var column = Math.Clamp((int)(x / ZoneSize), 0, Columns - 1);
-        var row = Math.Clamp(GridRows - 1 - (int)(y / ZoneSize), 0, GridRows - 1);
+        var column = Math.Clamp((Int32)(x / ZoneSize), 0, Columns - 1);
+        var row = Math.Clamp(GridRows - 1 - (Int32)(y / ZoneSize), 0, GridRows - 1);
         return _grid[column, row];
     }
 
@@ -71,7 +71,7 @@ public sealed partial class ZoneTable
             throw new InvalidDataException($"{Name} 격자 {columns}x{gridRows} 에 빈 칸이 있다(존 {_rows.Count}개)");
         }
 
-        _grid = new uint[columns, gridRows];
+        _grid = new UInt32[columns, gridRows];
         foreach (var zone in _rows)
         {
             _grid[zone.Column, zone.Row] = zone.Id;
@@ -94,48 +94,48 @@ public static partial class ZoneLayout
     private static ZoneTable Table => GameData.Instance.ZoneTable;
 
     public static float ZoneSize => Table.ZoneSize;
-    public static int ZonesPerRow => Table.Columns;
-    public static int ZoneRows => Table.GridRows;
-    public static int ZoneCount => Table.All.Count;
+    public static Int32 ZonesPerRow => Table.Columns;
+    public static Int32 ZoneRows => Table.GridRows;
+    public static Int32 ZoneCount => Table.All.Count;
     public static float WorldMaxX => ZoneSize * ZonesPerRow;
     public static float WorldMaxY => ZoneSize * ZoneRows;
 
     /// <summary>존 id 오름차순.</summary>
-    public static IReadOnlyList<uint> Ids => Table.Ids;
+    public static IReadOnlyList<UInt32> Ids => Table.Ids;
 
-    public static bool IsValid(uint zoneId) => Table.Find(zoneId) is not null;
+    public static bool IsValid(UInt32 zoneId) => Table.Find(zoneId) is not null;
 
     /// <summary>모르는 존이면 번호.</summary>
-    public static string NameOf(uint zoneId) => Table.Find(zoneId) is { } zone ? zone.Name : $"존 {zoneId}";
+    public static string NameOf(UInt32 zoneId) => Table.Find(zoneId) is { } zone ? zone.Name : $"존 {zoneId}";
 
     /// <summary>행 0이 위쪽이라 y가 큰 쪽이 행 0 이다. 월드 밖 좌표는 가장 가까운 칸.</summary>
-    public static uint ZoneIdOf(float x, float y) => Table.ZoneIdOf(x, y);
+    public static UInt32 ZoneIdOf(float x, float y) => Table.ZoneIdOf(x, y);
 
-    public static (int Column, int Row) CellOf(uint zoneId)
+    public static (Int32 Column, Int32 Row) CellOf(UInt32 zoneId)
     {
         var zone = Table.Rows[zoneId];
         return (zone.Column, zone.Row);
     }
 
-    public static float MinXOf(uint zoneId) => CellOf(zoneId).Column * ZoneSize;
+    public static float MinXOf(UInt32 zoneId) => CellOf(zoneId).Column * ZoneSize;
 
-    public static float MinYOf(uint zoneId) => (ZoneRows - 1 - CellOf(zoneId).Row) * ZoneSize;
+    public static float MinYOf(UInt32 zoneId) => (ZoneRows - 1 - CellOf(zoneId).Row) * ZoneSize;
 
-    public static (float X, float Y) CenterOf(uint zoneId) =>
+    public static (float X, float Y) CenterOf(UInt32 zoneId) =>
         (MinXOf(zoneId) + (ZoneSize * 0.5f), MinYOf(zoneId) + (ZoneSize * 0.5f));
 
     /// <summary>기본 실행 배치(zones.csv server 열, Scripts/start-servers.ps1)의 ZoneServer 번호. 실제 담당은 서버 실행 인자라 다를 수 있다.</summary>
-    public static int ServerOf(uint zoneId) => Table.Rows[zoneId].Server;
+    public static Int32 ServerOf(UInt32 zoneId) => Table.Rows[zoneId].Server;
 
     /// <summary>바닥 색 #rrggbb(zones.csv ground).</summary>
-    public static string GroundOf(uint zoneId) => Table.Rows[zoneId].Ground;
+    public static string GroundOf(UInt32 zoneId) => Table.Rows[zoneId].Ground;
 
-    public static string ProcessOf(uint zoneId) => $"ZoneServer {ServerOf(zoneId)}";
+    public static string ProcessOf(UInt32 zoneId) => $"ZoneServer {ServerOf(zoneId)}";
 
     /// <summary>두 존이 기본 배치에서 같은 프로세스인가(경계를 넘는 핸드오프가 프로세스 안인지 밖인지).</summary>
-    public static bool SameProcess(uint a, uint b) => ServerOf(a) == ServerOf(b);
+    public static bool SameProcess(UInt32 a, UInt32 b) => ServerOf(a) == ServerOf(b);
 
     /// <summary>열·행 칸의 존 id. 격자 밖이면 0.</summary>
-    public static uint IdAt(int column, int row) =>
+    public static UInt32 IdAt(Int32 column, Int32 row) =>
         column < 0 || row < 0 || column >= ZonesPerRow || row >= ZoneRows ? 0 : Table.IdAt(column, row);
 }
