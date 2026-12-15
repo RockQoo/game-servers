@@ -42,7 +42,7 @@ namespace Core
         private:
             friend class Logger;
 
-            bool _active{false};
+            bool _isActive{false};
             std::string _lines;
         };
 

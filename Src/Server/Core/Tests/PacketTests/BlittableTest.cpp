@@ -13,7 +13,7 @@
 // Core::Blittable 판별은 컴파일 때라 static_assert 로 본다.
 namespace
 {
-    enum class Grade : uint8_t
+    enum class EGrade : uint8_t
     {
         Normal,
         Rare,
@@ -65,10 +65,10 @@ namespace
     struct WithBool
     {
         uint32_t id{};
-        bool locked{};
+        bool isLocked{};
         uint8_t reserved1{};
         uint16_t reserved2{};
-        SERIALIZE_FIELDS(id, locked, reserved1, reserved2)
+        SERIALIZE_FIELDS(id, isLocked, reserved1, reserved2)
     };
 
     // float 도 된다
@@ -84,7 +84,7 @@ namespace
     struct Unit
     {
         Vec3 position{};
-        Grade grade{};
+        EGrade grade{};
         uint8_t level{};
         uint16_t hp{};
         SERIALIZE_FIELDS(position, grade, level, hp)
@@ -100,7 +100,7 @@ namespace
 
     static_assert(Core::Blittable<int32_t>);
     static_assert(Core::Blittable<double>);
-    static_assert(Core::Blittable<Grade>);
+    static_assert(Core::Blittable<EGrade>);
     static_assert(!Core::Blittable<bool>);
 
     static_assert(Core::Blittable<Slot>);
@@ -127,7 +127,7 @@ TEST(Blittable, BlockWriteMatchesFieldByFieldBytes)
 {
     const auto slots = std::vector<Slot>{{.itemId = 1, .count = 2, .uid = 3}, {.itemId = 40, .count = 50, .uid = 60}};
     const auto units = std::array<Unit, 2>{
-        Unit{.position = {1.5F, -2.0F, 3.25F}, .grade = Grade::Rare, .level = 7, .hp = 900}, Unit{}};
+        Unit{.position = {1.5F, -2.0F, 3.25F}, .grade = EGrade::Rare, .level = 7, .hp = 900}, Unit{}};
 
     Core::ByteWriter block;
     block << slots << units << slots[1];
@@ -174,12 +174,12 @@ TEST(Blittable, ShortBufferFailsWithoutGrowing)
     writer << slots;
     const auto data = writer.Data();
 
-    auto read = std::vector<Slot>{};
+    auto readSlots = std::vector<Slot>{};
     // 마지막 1바이트가 없다
     Core::ByteReader reader{data.first(data.size() - 1)};
-    reader >> read;
+    reader >> readSlots;
 
     EXPECT_FALSE(reader.IsValid());
-    EXPECT_TRUE(read.empty());
-    EXPECT_EQ(read.capacity(), 0U);
+    EXPECT_TRUE(readSlots.empty());
+    EXPECT_EQ(readSlots.capacity(), 0U);
 }

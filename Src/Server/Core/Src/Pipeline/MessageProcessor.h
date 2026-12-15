@@ -9,17 +9,17 @@ namespace Core
     // RegistHandler() 는 AddProcessor 가 기동 때 한 번 부른다. OnMessage() 는 얹힌 레인 스레드에서 돌고 같은 ownerId 끼리는
     // 겹치지 않고 보낸 순서대로다 -- 그래서 ownerId 단위 상태는 락이 없다.
     // 함정: 여러 ownerId 가 같이 보는 상태를 멤버로 두면 그 보호가 깨진다(RwLocked 필요).
-    class MessageProcessor
+    class MessageProcessorBase
     {
         friend class MessageProducer;
 
     public:
-        using UPtr = std::unique_ptr<MessageProcessor>;
+        using UPtr = std::unique_ptr<MessageProcessorBase>;
 
-        virtual ~MessageProcessor() = default;
+        virtual ~MessageProcessorBase() = default;
 
-        MessageProcessor(const MessageProcessor&) = delete;
-        MessageProcessor& operator=(const MessageProcessor&) = delete;
+        MessageProcessorBase(const MessageProcessorBase&) = delete;
+        MessageProcessorBase& operator=(const MessageProcessorBase&) = delete;
 
         [[nodiscard]] virtual std::string_view Name() const = 0;
 
@@ -55,7 +55,7 @@ namespace Core
         [[nodiscard]] ProcessorId GetProcessorId() const noexcept { return _processorId; }
 
     protected:
-        MessageProcessor() = default;
+        MessageProcessorBase() = default;
 
         template <typename TMsgId, typename TSelf, typename TBody>
         void Regist(const TMsgId msgType, void (TSelf::* const method)(const OwnerId&, const TBody&))

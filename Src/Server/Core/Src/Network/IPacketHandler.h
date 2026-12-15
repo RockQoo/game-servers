@@ -16,7 +16,7 @@ namespace Core
 
         virtual void OnPacket(const Session::SPtr& session,
                               const PacketHeader& header,
-                              const std::span<const byte> payload) = 0;
+                              const std::span<const byte> payloadBytes) = 0;
 
         virtual void OnClosed(const Session::SPtr& session, const std::error_code& reason) = 0;
     };

@@ -13,7 +13,7 @@ namespace
         constexpr int32_t kPerThread = 1000;
         LockedQueue<std::pair<int32_t, int32_t>> queue;
 
-        std::vector<std::pair<int32_t, int32_t>> taken;
+        std::vector<std::pair<int32_t, int32_t>> takenItems;
         {
             std::vector<std::jthread> threads;
             for (int32_t thread = 0; thread < kThreads; ++thread)
@@ -28,16 +28,16 @@ namespace
             }
             for (int32_t round = 0; round < 100; ++round)
             {
-                std::ranges::move(queue.TakeAll(), std::back_inserter(taken));
+                std::ranges::move(queue.TakeAll(), std::back_inserter(takenItems));
             }
         }
-        std::ranges::move(queue.TakeAll(), std::back_inserter(taken));
+        std::ranges::move(queue.TakeAll(), std::back_inserter(takenItems));
 
-        ASSERT_EQ(taken.size(), static_cast<size_t>(kThreads * kPerThread));
-        std::array<int32_t, kThreads> next{};
-        for (const auto& [thread, i] : taken)
+        ASSERT_EQ(takenItems.size(), static_cast<size_t>(kThreads * kPerThread));
+        std::array<int32_t, kThreads> nextValues{};
+        for (const auto& [thread, i] : takenItems)
         {
-            EXPECT_EQ(i, next.at(thread)++);
+            EXPECT_EQ(i, nextValues.at(thread)++);
         }
         EXPECT_TRUE(queue.TakeAll().empty());
     }

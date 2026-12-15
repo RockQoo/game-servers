@@ -67,8 +67,8 @@ namespace Core
         // Connect 가 Start 뒤 다른 스레드에서 더하므로 잠근다.
         std::mutex _connectorsMutex;
         std::vector<Connector::SPtr> _connectors;
-        bool _started{false};
+        bool _isStarted{false};
         // Stop 이 목록을 복사한 뒤 더한 연결은 Stop 을 못 받는다. 그래서 Stop 뒤 Connect 는 던진다.
-        bool _stopped{false};
+        bool _isStopped{false};
     };
 }

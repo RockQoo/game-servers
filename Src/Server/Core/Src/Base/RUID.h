@@ -50,7 +50,7 @@ namespace Core
         // 한 번만 성공한다: 재초기화하면 _lastStamp 가 리셋돼 이미 나간 id 를 다시 발급한다.
         [[nodiscard]] bool Initialize(const uint32_t nodeId) noexcept;
 
-        [[nodiscard]] bool Initialized() const noexcept { return _initialized; }
+        [[nodiscard]] bool IsInitialized() const noexcept { return _isInitialized; }
         [[nodiscard]] uint32_t NodeId() const noexcept { return _nodeId; }
 
         [[nodiscard]] RUID Next();
@@ -62,7 +62,7 @@ namespace Core
         // (밀리초 << kSequenceBits | 시퀀스): 한 워드여야 CAS 하나로 둘을 함께 갱신한다.
         std::atomic<uint64_t> _lastStamp{0};
         uint32_t _nodeId{0};
-        bool _initialized{false};
+        bool _isInitialized{false};
 
         std::atomic<int64_t> _rollbackCount{0};
         std::atomic<int64_t> _maxRollbackMs{0};
@@ -84,7 +84,7 @@ namespace Core
         // 예약값·범위 초과·두 번째 호출이면 중단한다: 잘못 발급된 id 는 DB 에 영구히 남는다.
         static void Init(const uint32_t nodeId);
 
-        [[nodiscard]] static bool Initialized() noexcept;
+        [[nodiscard]] static bool IsInitialized() noexcept;
         [[nodiscard]] static uint32_t NodeId() noexcept;
 
         [[nodiscard]] static RUID Create();

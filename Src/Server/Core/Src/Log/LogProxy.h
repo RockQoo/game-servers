@@ -8,7 +8,7 @@ namespace Core
 {
     // 상태가 없어 전역 LOG 하나를 어느 스레드에서든 같이 쓴다.
     // [[nodiscard]] 를 붙이지 않는다: 돌려준 LogEntry 는 문장 끝 소멸자에서 쓰이므로 버리는 것이 정상 사용이다(LOG.Info(...).KV(...);).
-    // NOLINTBEGIN(modernize-use-nodiscard)
+    // NOLINTBEGIN(modernize-use-nodiscard): 돌려준 LogEntry 를 버리는 것이 정상 사용이다(위 주석)
     class LogProxy
     {
     public:

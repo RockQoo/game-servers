@@ -22,11 +22,11 @@ namespace Core
         };
 #pragma warning(pop)
 
-        // useHash: 자세히 LaneIndexOf 주석.
-        MessageProducer(const EProducerType producerType, const int32_t laneCount, const bool useHash)
+        // shouldUseHash: 자세히 LaneIndexOf 주석.
+        MessageProducer(const EProducerType producerType, const int32_t laneCount, const bool shouldUseHash)
             : _producerType(producerType)
             , _laneCount(laneCount)
-            , _useHash(useHash)
+            , _shouldUseHash(shouldUseHash)
             , _lanes(std::make_unique<LaneSet>(static_cast<size_t>(laneCount > 0 ? laneCount : 1)))
             , _pushCounts(std::make_unique<std::vector<LaneCounter>>(
                   static_cast<size_t>(laneCount > 0 ? laneCount : 1)))
@@ -43,7 +43,7 @@ namespace Core
         MessageProducer(const MessageProducer&) = delete;
         MessageProducer& operator=(const MessageProducer&) = delete;
 
-        ProcessorId AddProcessor(MessageProcessor::UPtr processor)
+        ProcessorId AddProcessor(MessageProcessorBase::UPtr processor)
         {
             const ProcessorId processorId{static_cast<int32_t>(_processors.size())};
             processor->_processorId = processorId;
@@ -57,7 +57,7 @@ namespace Core
 
         void PushMsg(Message::UPtr message) const
         {
-            const auto laneIndex = LaneIndexOf(message->msgOwnerId, _lanes->LaneCount(), _useHash);
+            const auto laneIndex = LaneIndexOf(message->msgOwnerId, _lanes->LaneCount(), _shouldUseHash);
 
             // 배정 분포용: 밀린 개수로는 노는 레인이 안 보인다(밀린 게 없으면 똑같이 0).
             (*_pushCounts)[laneIndex].value.fetch_add(1, std::memory_order_relaxed);
@@ -100,9 +100,9 @@ namespace Core
     private:
         const EProducerType _producerType{};
         const int32_t _laneCount{};
-        const bool _useHash{true};
+        const bool _shouldUseHash{true};
 
-        std::vector<MessageProcessor::UPtr> _processors;
+        std::vector<MessageProcessorBase::UPtr> _processors;
 
         // PushMsg(const) 안에서도 넣어야 하므로 포인터가 가리키는 쪽은 const 가 아니다.
         const LaneSet::UPtr _lanes;

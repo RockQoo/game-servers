@@ -22,12 +22,12 @@ namespace Core
         {
             std::vector<std::string> cells;
             std::string cell;
-            bool quoted = false;
-            bool wasQuoted = false;
+            bool isQuoted = false;
+            bool isCellQuoted = false;
             for (size_t i = 0; i < line.size(); ++i)
             {
                 const char c = line[i];
-                if (quoted)
+                if (isQuoted)
                 {
                     if (c == '"' && i + 1 < line.size() && line[i + 1] == '"')
                     {
@@ -36,7 +36,7 @@ namespace Core
                     }
                     else if (c == '"')
                     {
-                        quoted = false;
+                        isQuoted = false;
                     }
                     else
                     {
@@ -46,16 +46,16 @@ namespace Core
                 else if (c == '"' && Trim(cell).empty())
                 {
                     cell.clear();
-                    quoted = true;
-                    wasQuoted = true;
+                    isQuoted = true;
+                    isCellQuoted = true;
                 }
                 else if (c == ',')
                 {
-                    cells.emplace_back(wasQuoted ? cell : std::string(Trim(cell)));
+                    cells.emplace_back(isCellQuoted ? cell : std::string(Trim(cell)));
                     cell.clear();
-                    wasQuoted = false;
+                    isCellQuoted = false;
                 }
-                else if (!wasQuoted)
+                else if (!isCellQuoted)
                 {
                     cell.push_back(c);
                 }
@@ -66,12 +66,12 @@ namespace Core
                 }
             }
 
-            if (quoted)
+            if (isQuoted)
             {
                 throw CoreException(ECoreErrorCode::InvalidArgument,
                                     std::format("{}:{} 따옴표가 닫히지 않았다", name, lineNumber));
             }
-            cells.emplace_back(wasQuoted ? cell : std::string(Trim(cell)));
+            cells.emplace_back(isCellQuoted ? cell : std::string(Trim(cell)));
             return cells;
         }
     }

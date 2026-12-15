@@ -11,7 +11,7 @@
 // 실제 작업은 그 주인으로 원래 레인에 다시 넣는다(예: 만료 스윕이면 BASIC 에 playerId 주인으로).
 // 만기 감시는 스레드풀 타이머(Core::RepeatingTimer)가 하고 콜백은 TIMER 레인에 메시지를 넣기만 한다.
 // 전제: 타이머가 this 를 캡처하므로 Stop() 은 App 종료 때 레인을 세우기 전에 불러야 한다.
-class TimerProcessor final : public Core::MessageProcessor
+class TimerProcessor final : public Core::MessageProcessorBase
 {
 public:
     // 둘 다 App 이 소유하고 빌려 쓴다.

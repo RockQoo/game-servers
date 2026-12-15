@@ -83,11 +83,11 @@ namespace
 
     TEST(ProcessSamplerTest, SampleOfThisProcessSeesANamedThreadAndPrivateBytes)
     {
-        std::atomic<bool> stop{false};
-        std::thread worker([&stop]
+        std::atomic<bool> shouldStop{false};
+        std::thread worker([&shouldStop]
         {
             ::SetThreadDescription(::GetCurrentThread(), L"SamplerProbe");
-            while (!stop.load())
+            while (!shouldStop.load())
             {
                 std::this_thread::sleep_for(1ms);
             }
@@ -104,7 +104,7 @@ namespace
 
         ProcessSampler sampler;
         const auto sample = sampler.Sample();
-        stop = true;
+        shouldStop = true;
         worker.join();
 
         EXPECT_GT(sample.privateBytes, 0u);
@@ -195,10 +195,10 @@ namespace
 
     TEST(ProcessSamplerReuseTest, ThreadWithoutANameIsNotReadEverySample)
     {
-        std::atomic<bool> stop{false};
-        std::thread unnamed([&stop]
+        std::atomic<bool> shouldStop{false};
+        std::thread unnamed([&shouldStop]
         {
-            while (!stop.load())
+            while (!shouldStop.load())
             {
                 std::this_thread::sleep_for(1ms);
             }
@@ -214,7 +214,7 @@ namespace
         {
             static_cast<void>(sampler.Sample());
         }
-        stop = true;
+        shouldStop = true;
         unnamed.join();
         EXPECT_EQ(sampler.NameReadCount(), readsAfterFirst) << "이름 없는 스레드를 표본마다 다시 읽었다";
     }

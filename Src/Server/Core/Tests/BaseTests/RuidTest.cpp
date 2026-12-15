@@ -12,7 +12,7 @@ namespace
     {
         RuidGenerator reserved;
         EXPECT_FALSE(reserved.Initialize(Core::kNodeIdReserved));
-        EXPECT_FALSE(reserved.Initialized());
+        EXPECT_FALSE(reserved.IsInitialized());
 
         RuidGenerator tooLarge;
         EXPECT_FALSE(tooLarge.Initialize(static_cast<uint32_t>(Core::kNodeMask) + 1));
@@ -67,12 +67,12 @@ namespace
         RuidGenerator generator;
         ASSERT_TRUE(generator.Initialize(2));
 
-        std::vector<std::vector<RUID>> perThread(kThreads);
+        std::vector<std::vector<RUID>> perThreadIds(kThreads);
         std::vector<std::thread> threads;
         for (int32_t t = 0; t < kThreads; ++t)
         {
             threads.emplace_back([&, t] {
-                auto& ids = perThread[static_cast<size_t>(t)];
+                auto& ids = perThreadIds[static_cast<size_t>(t)];
                 ids.reserve(kPerThread);
                 for (int32_t i = 0; i < kPerThread; ++i)
                 {
@@ -85,15 +85,15 @@ namespace
             thread.join();
         }
 
-        std::vector<RUID> all;
-        for (const auto& ids : perThread)
+        std::vector<RUID> allIds;
+        for (const auto& ids : perThreadIds)
         {
             ASSERT_TRUE(std::ranges::is_sorted(ids));
-            all.insert(all.end(), ids.begin(), ids.end());
+            allIds.insert(allIds.end(), ids.begin(), ids.end());
         }
-        std::ranges::sort(all);
-        EXPECT_EQ(std::ranges::adjacent_find(all), all.end()) << "중복 id 가 있다";
-        EXPECT_EQ(all.size(), size_t{kThreads} * kPerThread);
+        std::ranges::sort(allIds);
+        EXPECT_EQ(std::ranges::adjacent_find(allIds), allIds.end()) << "중복 id 가 있다";
+        EXPECT_EQ(allIds.size(), size_t{kThreads} * kPerThread);
     }
 
     TEST(RuidGeneratorTest, DifferentNodesNeverCollide)
@@ -103,24 +103,24 @@ namespace
         ASSERT_TRUE(a.Initialize(1));
         ASSERT_TRUE(b.Initialize(2));
 
-        std::unordered_set<RUID> seen;
+        std::unordered_set<RUID> seenIds;
         for (int32_t i = 0; i < 20'000; ++i)
         {
-            ASSERT_TRUE(seen.insert(a.Next()).second);
-            ASSERT_TRUE(seen.insert(b.Next()).second);
+            ASSERT_TRUE(seenIds.insert(a.Next()).second);
+            ASSERT_TRUE(seenIds.insert(b.Next()).second);
         }
     }
 
     TEST(RuidTest, DecodeAndDescribe)
     {
         // 기준 시각 + 1000ms, 노드 3, 시퀀스 7
-        constexpr RUID id = (int64_t{1000} << (Core::kNodeBits + Core::kSequenceBits)) |
+        constexpr RUID kId = (int64_t{1000} << (Core::kNodeBits + Core::kSequenceBits)) |
                             (int64_t{3} << Core::kSequenceBits) | 7;
-        static_assert(Ruid::TimestampMsOf(id) == Core::kEpochMs + 1000);
-        static_assert(Ruid::NodeIdOf(id) == 3);
-        static_assert(Ruid::SequenceOf(id) == 7);
+        static_assert(Ruid::TimestampMsOf(kId) == Core::kEpochMs + 1000);
+        static_assert(Ruid::NodeIdOf(kId) == 3);
+        static_assert(Ruid::SequenceOf(kId) == 7);
 
-        const auto text = Ruid::Describe(id);
+        const auto text = Ruid::Describe(kId);
         EXPECT_NE(text.find("2026-01-01 00:00:01.000"), std::string::npos) << text;
         EXPECT_NE(text.find("node=3"), std::string::npos) << text;
         EXPECT_NE(text.find("seq=7"), std::string::npos) << text;

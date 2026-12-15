@@ -6,7 +6,7 @@ namespace Core
     bool SessionTracker::Add(const Session::SPtr& session)
     {
         const std::lock_guard lock(_mutex);
-        if (_closed)
+        if (_isClosed)
         {
             return false;
         }
@@ -23,20 +23,20 @@ namespace Core
     void SessionTracker::CloseAll()
     {
         // 꺼낸 뒤 잠금 밖에서 Close 한다(그동안 accept 스레드의 Add 가 기다리지 않게).
-        std::vector<Session::SPtr> live;
+        std::vector<Session::SPtr> liveSessions;
         {
             const std::lock_guard lock(_mutex);
             for (const auto& weak : _sessions)
             {
                 if (auto session = weak.lock())
                 {
-                    live.push_back(std::move(session));
+                    liveSessions.push_back(std::move(session));
                 }
             }
             _sessions.clear();
-            _closed = true;
+            _isClosed = true;
         }
-        for (const auto& session : live)
+        for (const auto& session : liveSessions)
         {
             session->Close();
         }

@@ -3,12 +3,12 @@
 
 namespace Core
 {
-    bool ServerMetrics::Enable(const std::chrono::milliseconds perfInterval, const bool countAllocs)
+    bool ServerMetrics::Enable(const std::chrono::milliseconds perfInterval, const bool shouldCountAllocs)
     {
         _perfInterval = perfInterval;
-        const bool perfEnabled = _perfInterval > std::chrono::milliseconds::zero();
-        EnablePerfMetrics(perfEnabled, countAllocs);
-        return perfEnabled;
+        const bool isPerfEnabled = _perfInterval > std::chrono::milliseconds::zero();
+        EnablePerfMetrics(isPerfEnabled, shouldCountAllocs);
+        return isPerfEnabled;
     }
 
     void ServerMetrics::Start(PerfReporter::Callback onPerf, const std::chrono::milliseconds statsInterval,

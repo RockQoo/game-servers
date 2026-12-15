@@ -23,22 +23,22 @@ namespace Core
     using DbResult = std::vector<DbResultSet>;
 
     // 없으면 빈 집합: SP 를 고쳐 집합이 줄어도 크래시가 아니라 "빈 결과"로 흐른다.
-    [[nodiscard]] inline const DbResultSet& SetAt(const DbResult& dbResult, const size_t index)
+    [[nodiscard]] inline const DbResultSet& SetAt(const DbResult& resultSets, const size_t index)
     {
-        static const DbResultSet s_empty;
-        return index < dbResult.size() ? dbResult[index] : s_empty;
+        static const DbResultSet s_emptyRows;
+        return index < resultSets.size() ? resultSets[index] : s_emptyRows;
     }
 
-    [[nodiscard]] inline const DbRow* FirstRow(const DbResult& dbResult, const size_t index = 0)
+    [[nodiscard]] inline const DbRow* FirstRow(const DbResult& resultSets, const size_t index = 0)
     {
-        const auto& set = SetAt(dbResult, index);
-        return set.empty() ? nullptr : &set.front();
+        const auto& rows = SetAt(resultSets, index);
+        return rows.empty() ? nullptr : &rows.front();
     }
 
     // 개수·타입이 어긋나면 nullopt: 인덱스로 직접 꺼내면 SP 를 고쳤을 때 조용히 깨진다.
-    [[nodiscard]] inline std::optional<int64_t> GetInt64(const DbRow& row, const size_t index)
+    [[nodiscard]] inline std::optional<int64_t> GetInt64(const DbRow& rowValues, const size_t index)
     {
-        if (index >= row.size())
+        if (index >= rowValues.size())
         {
             return std::nullopt;
         }
@@ -55,17 +55,17 @@ namespace Core
                     return std::nullopt;
                 }
             },
-            row[index]);
+            rowValues[index]);
     }
 
-    [[nodiscard]] inline std::optional<std::string> GetString(const DbRow& row, const size_t index)
+    [[nodiscard]] inline std::optional<std::string> GetString(const DbRow& rowValues, const size_t index)
     {
-        if (index >= row.size())
+        if (index >= rowValues.size())
         {
             return std::nullopt;
         }
 
-        if (const auto* value = std::get_if<std::string>(&row[index]))
+        if (const auto* value = std::get_if<std::string>(&rowValues[index]))
         {
             return *value;
         }
@@ -74,6 +74,6 @@ namespace Core
     }
 
     // DB 레인 스레드에서 불린다 -- 서버 상태를 만지려면 그 상태의 레인으로 다시 던진다.
-    // succeeded 가 false 면 dbResult 는 비어 있다.
-    using DbCallback = std::function<void(const uint64_t ownerId, const bool succeeded, const DbResult& dbResult)>;
+    // isSuccess 가 false 면 resultSets 는 비어 있다.
+    using DbCallback = std::function<void(const uint64_t ownerId, const bool isSuccess, const DbResult& resultSets)>;
 }

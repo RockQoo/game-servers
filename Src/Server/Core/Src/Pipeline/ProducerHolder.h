@@ -19,12 +19,12 @@ namespace Core
         ProducerHolder(const ProducerHolder&) = delete;
         ProducerHolder& operator=(const ProducerHolder&) = delete;
 
-        // useHash 는 주인이 0부터 촘촘한 서수라 나머지 연산이 1:1일 때만 끈다
+        // shouldUseHash 는 주인이 0부터 촘촘한 서수라 나머지 연산이 1:1일 때만 끈다
         // (존 TICK: N번 존의 틱이 반드시 N번 스레드여야 박자가 흔들리지 않는다).
-        void InitProducer(const EProducerType producerType, const int32_t laneCount, const bool useHash = true)
+        void InitProducer(const EProducerType producerType, const int32_t laneCount, const bool shouldUseHash = true)
         {
             _producers[static_cast<size_t>(producerType)] =
-                std::make_unique<MessageProducer>(producerType, laneCount, useHash);
+                std::make_unique<MessageProducer>(producerType, laneCount, shouldUseHash);
         }
 
         [[nodiscard]] MessageProducer* GetProducer(const EProducerType producerType) const noexcept
@@ -110,13 +110,13 @@ namespace Core
                 const auto handle = producer->TakeHandle();
                 if (handle.count > 0)
                 {
-                    constexpr auto toUs = [](const int64_t ns) { return ns / 1000; };
+                    constexpr auto kToUs = [](const int64_t ns) { return ns / 1000; };
                     LOG.Info(ELogCategory::General, "레인 지연(us)")
                         .KV("Producer", ToString(producer->GetProducerType()))
                         .KV("Count", handle.count)
-                        .KV("WaitP50", toUs(wait.p50)).KV("WaitP99", toUs(wait.p99)).KV("WaitMax", toUs(wait.max))
-                        .KV("HandleP50", toUs(handle.p50)).KV("HandleP99", toUs(handle.p99))
-                        .KV("HandleMax", toUs(handle.max));
+                        .KV("WaitP50", kToUs(wait.p50)).KV("WaitP99", kToUs(wait.p99)).KV("WaitMax", kToUs(wait.max))
+                        .KV("HandleP50", kToUs(handle.p50)).KV("HandleP99", kToUs(handle.p99))
+                        .KV("HandleMax", kToUs(handle.max));
                 }
 
                 if (total == 0)
@@ -175,7 +175,7 @@ namespace Core
 
                 const auto wait = producer->TakeQueueWait();
                 const auto handle = producer->TakeHandle();
-                constexpr auto toUs = [](const int64_t ns) { return ns / 1000; };
+                constexpr auto kToUs = [](const int64_t ns) { return ns / 1000; };
                 const auto avgUs = [](const HistogramSnapshot& s) { return s.count > 0 ? s.sum / s.count / 1000 : 0; };
                 const auto pct = [intervalNs](const int64_t ns)
                 {
@@ -188,11 +188,11 @@ namespace Core
                     .KV("Pending", pending).KV("PendingMax", pendingMax)
                     .KV("Count", handle.count)
                     .KV("WaitAvgUs", avgUs(wait))
-                    .KV("WaitP99Us", toUs(wait.p99))
-                    .KV("WaitMaxUs", toUs(wait.max))
+                    .KV("WaitP99Us", kToUs(wait.p99))
+                    .KV("WaitMaxUs", kToUs(wait.max))
                     .KV("HandleAvgUs", avgUs(handle))
-                    .KV("HandleP99Us", toUs(handle.p99))
-                    .KV("HandleMaxUs", toUs(handle.max))
+                    .KV("HandleP99Us", kToUs(handle.p99))
+                    .KV("HandleMaxUs", kToUs(handle.max))
                     .KV("BusyPct",
                         std::format("{:.1f}", pct(busySum) / static_cast<double>(std::max<size_t>(laneCount, 1))))
                     .KV("BusyMaxPct", std::format("{:.1f}", pct(busyMax)))
@@ -225,24 +225,24 @@ namespace Core
         std::array<MessageProducer::UPtr,static_cast<size_t>(EProducerType::Max)> _producers{};
     };
 
-    template <EProducerType T_PRODUCER_TYPE>
+    template <EProducerType kProducerType>
     [[nodiscard]] inline MessageProducer* GetProducer()
     {
-        return ProducerHolder::Instance().GetProducer(T_PRODUCER_TYPE);
+        return ProducerHolder::Instance().GetProducer(kProducerType);
     }
 
     namespace Detail
     {
         // 레인이 없으면 본문을 만들기 전에 버린다. fillBody 가 본문을 채운다(본문 없는 메시지는 아무것도 안 한다).
-        template <EProducerType T_PRODUCER_TYPE, typename TMsgId, typename TFillBody>
+        template <EProducerType kProducerType, typename TMsgId, typename TFillBody>
         void PushMessage(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId,
                          const uint64_t allocCount, const TFillBody& fillBody)
         {
-            MessageProducer* const producer = GetProducer<T_PRODUCER_TYPE>();
+            MessageProducer* const producer = GetProducer<kProducerType>();
             if (producer == nullptr)
             {
                 LOG.Warning(ELogCategory::General, "만들지 않은 레인으로 메시지를 보냈다")
-                    .KV("Producer", ToString(T_PRODUCER_TYPE));
+                    .KV("Producer", ToString(kProducerType));
                 return;
             }
 
@@ -259,28 +259,28 @@ namespace Core
     }
 
     // msgType = 어느 함수, targetProcessorId = 어느 객체, msgOwnerId = 어느 레인(스레드).
-    template <EProducerType T_PRODUCER_TYPE, typename TMsgId, typename TBody>
+    template <EProducerType kProducerType, typename TMsgId, typename TBody>
     void PushMsg(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId,
                  TBody body)
     {
         // 메시지 + 본문
-        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 2,
+        Detail::PushMessage<kProducerType>(msgType, targetProcessorId, msgOwnerId, 2,
             [&body](Message& message) { message.body = std::make_shared<TBody>(std::move(body)); });
     }
 
     // 2단 수신이 본문을 복사 없이 다른 레인으로 넘긴다. 받는 쪽이 const 로만 읽으므로 공유해도 안전하다.
-    template <EProducerType T_PRODUCER_TYPE, typename TMsgId, typename TBody>
+    template <EProducerType kProducerType, typename TMsgId, typename TBody>
     void PushMsg(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId,
                  std::shared_ptr<const TBody> body)
     {
         // 본문은 공유하므로 메시지 하나만
-        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 1,
+        Detail::PushMessage<kProducerType>(msgType, targetProcessorId, msgOwnerId, 1,
             [&body](Message& message) { message.body = std::const_pointer_cast<TBody>(std::move(body)); });
     }
 
-    template <EProducerType T_PRODUCER_TYPE, typename TMsgId>
+    template <EProducerType kProducerType, typename TMsgId>
     void PushMsg(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId)
     {
-        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 1, [](Message& /*message*/) {});
+        Detail::PushMessage<kProducerType>(msgType, targetProcessorId, msgOwnerId, 1, [](Message& /*message*/) {});
     }
 }

@@ -24,7 +24,7 @@
 
 namespace
 {
-    enum class Job : uint8_t
+    enum class EJob : uint8_t
     {
         // enum 은 0 값을 둔다({} 로 만든 값이 유효하게)
         None = 0,
@@ -44,7 +44,7 @@ namespace
     struct Player
     {
         int32_t level{};
-        Job job{};
+        EJob job{};
         std::string name{};
         std::vector<Item> items{};
         std::map<std::string, int32_t> stats{};
@@ -58,7 +58,7 @@ TEST(ByteRW, PrimitivesRoundTrip)
 {
     Core::ByteWriter writer;
     writer << int8_t{-1} << uint16_t{65535} << int32_t{-123456} << uint64_t{1ull << 40};
-    writer << 3.5f << -0.25 << true << false << Job::Archer;
+    writer << 3.5f << -0.25 << true << false << EJob::Archer;
 
     auto i8 = int8_t{};
     auto u16 = uint16_t{};
@@ -66,11 +66,11 @@ TEST(ByteRW, PrimitivesRoundTrip)
     auto u64 = uint64_t{};
     auto f = float{};
     auto d = double{};
-    auto t = false;
-    auto f2 = true;
-    auto job = Job::Warrior;
+    auto isTrueFlag = false;
+    auto isFalseFlag = true;
+    auto job = EJob::Warrior;
     Core::ByteReader reader(writer.Data());
-    reader >> i8 >> u16 >> i32 >> u64 >> f >> d >> t >> f2 >> job;
+    reader >> i8 >> u16 >> i32 >> u64 >> f >> d >> isTrueFlag >> isFalseFlag >> job;
 
     EXPECT_TRUE(reader.IsValid());
     EXPECT_EQ(i8, -1);
@@ -79,9 +79,9 @@ TEST(ByteRW, PrimitivesRoundTrip)
     EXPECT_EQ(u64, 1ull << 40);
     EXPECT_EQ(f, 3.5f);
     EXPECT_EQ(d, -0.25);
-    EXPECT_TRUE(t);
-    EXPECT_FALSE(f2);
-    EXPECT_EQ(job, Job::Archer);
+    EXPECT_TRUE(isTrueFlag);
+    EXPECT_FALSE(isFalseFlag);
+    EXPECT_EQ(job, EJob::Archer);
     EXPECT_EQ(reader.ReadPos(), reader.Size());
 }
 
@@ -89,7 +89,7 @@ TEST(ByteRW, PrimitivesRoundTrip)
 TEST(ByteRW, LittleEndianLayout)
 {
     Core::ByteWriter writer;
-    writer << uint32_t{0x12345678} << true << Job::Archer;
+    writer << uint32_t{0x12345678} << true << EJob::Archer;
 
     const auto data = writer.Data();
     // enum은 기반 타입(uint8_t) 크기
@@ -125,36 +125,36 @@ TEST(ByteRW, EverythingRoundTrip)
     const auto text = std::string{"안녕하세요"};
     const auto numbers = std::vector<int32_t>{1, 2, 3};
     const auto names = std::vector<std::string>{"a", "", "다"};
-    const auto table = std::map<int32_t, std::string>{{1, "one"}, {2, "two"}};
-    const auto lookup = std::unordered_map<std::string, int32_t>{{"x", 10}, {"y", 20}};
+    const auto idNamePairs = std::map<int32_t, std::string>{{1, "one"}, {2, "two"}};
+    const auto nameIdPairs = std::unordered_map<std::string, int32_t>{{"x", 10}, {"y", 20}};
     const Player player{
         .level = 10,
-        .job = Job::Archer,
+        .job = EJob::Archer,
         .name = "궁수",
         .items = {{1, "활"}, {2, "화살"}},
         .stats = {{"str", 5}, {"dex", 15}},
     };
 
     Core::ByteWriter writer;
-    writer << number << text << numbers << names << table << lookup << player;
+    writer << number << text << numbers << names << idNamePairs << nameIdPairs << player;
 
     auto readNumber = int32_t{};
     auto readText = std::string{};
     auto readNumbers = std::vector<int32_t>{};
     auto readNames = std::vector<std::string>{};
-    auto readTable = std::map<int32_t, std::string>{};
-    auto readLookup = std::unordered_map<std::string, int32_t>{};
+    auto readIdNamePairs = std::map<int32_t, std::string>{};
+    auto readNameIdPairs = std::unordered_map<std::string, int32_t>{};
     auto readPlayer = Player{};
     Core::ByteReader reader(writer.Data());
-    reader >> readNumber >> readText >> readNumbers >> readNames >> readTable >> readLookup >> readPlayer;
+    reader >> readNumber >> readText >> readNumbers >> readNames >> readIdNamePairs >> readNameIdPairs >> readPlayer;
 
     ASSERT_TRUE(reader.IsValid());
     EXPECT_EQ(readNumber, number);
     EXPECT_EQ(readText, text);
     EXPECT_EQ(readNumbers, numbers);
     EXPECT_EQ(readNames, names);
-    EXPECT_EQ(readTable, table);
-    EXPECT_EQ(readLookup, lookup);
+    EXPECT_EQ(readIdNamePairs, idNamePairs);
+    EXPECT_EQ(readNameIdPairs, nameIdPairs);
     EXPECT_EQ(readPlayer, player);
     // 남김없이 다 읽었다
     EXPECT_EQ(reader.ReadPos(), reader.Size());
@@ -162,8 +162,8 @@ TEST(ByteRW, EverythingRoundTrip)
 
 TEST(ByteRW, ReadFromReceivedBytes)
 {
-    const std::byte received[] = {std::byte{0x2A}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}};
-    Core::ByteReader reader(received);
+    const std::byte receivedBytes[] = {std::byte{0x2A}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}};
+    Core::ByteReader reader(receivedBytes);
 
     auto value = int32_t{};
     reader >> value;
@@ -174,13 +174,13 @@ TEST(ByteRW, ReadFromReceivedBytes)
 
 TEST(ByteRW, BoolFromAnyNonZeroByte)
 {
-    const std::byte received[] = {std::byte{0x7F}};
-    Core::ByteReader reader(received);
+    const std::byte receivedBytes[] = {std::byte{0x7F}};
+    Core::ByteReader reader(receivedBytes);
 
-    auto value = false;
-    reader >> value;
+    auto isFlagSet = false;
+    reader >> isFlagSet;
 
-    EXPECT_TRUE(value);
+    EXPECT_TRUE(isFlagSet);
 }
 
 TEST(ByteRW, ReadPastEndFails)
@@ -204,8 +204,8 @@ TEST(ByteRW, ReadPastEndFails)
 TEST(ByteRW, CountLargerThanRemainingFails)
 {
     // 개수 65535, 실제 원소 1바이트
-    const std::byte received[] = {std::byte{0xFF}, std::byte{0xFF}, std::byte{1}};
-    Core::ByteReader reader(received);
+    const std::byte receivedBytes[] = {std::byte{0xFF}, std::byte{0xFF}, std::byte{1}};
+    Core::ByteReader reader(receivedBytes);
 
     auto values = std::vector<uint8_t>{9};
     reader >> values;
@@ -318,18 +318,18 @@ TEST(ByteRW, WideStringsAreWrittenAsUtf8)
     Core::ByteWriter wideWriter;
     wideWriter << std::wstring{L"안녕😀"} << std::u16string{u"안녕😀"} << std::u32string{U"안녕😀"};
 
-    const auto one = utf8Writer.Data();
-    const auto all = wideWriter.Data();
-    ASSERT_EQ(all.size(), one.size() * 3);
+    const auto oneBytes = utf8Writer.Data();
+    const auto allBytes = wideWriter.Data();
+    ASSERT_EQ(allBytes.size(), oneBytes.size() * 3);
     for (auto i = std::size_t{}; i < 3; ++i)
     {
-        EXPECT_TRUE(std::ranges::equal(all.subspan(i * one.size(), one.size()), one));
+        EXPECT_TRUE(std::ranges::equal(allBytes.subspan(i * oneBytes.size(), oneBytes.size()), oneBytes));
     }
 
     auto wide = std::wstring{};
     auto utf16 = std::u16string{};
     auto utf32 = std::u32string{};
-    Core::ByteReader reader(all);
+    Core::ByteReader reader(allBytes);
     reader >> wide >> utf16 >> utf32;
 
     ASSERT_TRUE(reader.IsValid());
@@ -350,8 +350,8 @@ TEST(ByteRW, BrokenUtf16FailsWrite)
 // C0 AF = 슬래시를 2바이트로 쓴 overlong.
 TEST(ByteRW, BrokenUtf8FailsWideRead)
 {
-    const std::byte received[] = {std::byte{2}, std::byte{0}, std::byte{0xC0}, std::byte{0xAF}};
-    Core::ByteReader reader(received);
+    const std::byte receivedBytes[] = {std::byte{2}, std::byte{0}, std::byte{0xC0}, std::byte{0xAF}};
+    Core::ByteReader reader(receivedBytes);
 
     auto value = std::wstring{L"x"};
     reader >> value;
@@ -363,36 +363,38 @@ TEST(ByteRW, BrokenUtf8FailsWideRead)
 // 크기를 아는 range 는 모두 같은 형식(개수 + 원소)이라 서로 바꿔 읽는다.
 TEST(ByteRW, SequenceContainersRoundTrip)
 {
-    const auto list = std::list<int32_t>{3, 1, 2};
-    const auto deque = std::deque<std::string>{"a", "b"};
-    const auto set = std::set<int32_t>{5, 1, 3};
-    const auto multiset = std::multiset<int32_t>{1, 1, 2};
-    const auto unorderedSet = std::unordered_set<std::string>{"x", "y"};
+    const auto listValues = std::list<int32_t>{3, 1, 2};
+    const auto dequeValues = std::deque<std::string>{"a", "b"};
+    const auto setValues = std::set<int32_t>{5, 1, 3};
+    const auto multisetValues = std::multiset<int32_t>{1, 1, 2};
+    const auto unorderedSetValues = std::unordered_set<std::string>{"x", "y"};
     const auto flags = std::vector<bool>{true, false, true};
-    const int32_t raw[] = {7, 8, 9};
+    const int32_t rawValues[] = {7, 8, 9};
 
     Core::ByteWriter writer;
-    writer << list << deque << set << multiset << unorderedSet << flags << std::span{raw};
+    writer << listValues << dequeValues << setValues << multisetValues << unorderedSetValues << flags
+           << std::span{rawValues};
 
-    auto readList = std::list<int32_t>{};
-    auto readDeque = std::deque<std::string>{};
-    auto readSet = std::set<int32_t>{};
-    auto readMultiset = std::multiset<int32_t>{};
-    auto readUnorderedSet = std::unordered_set<std::string>{};
+    auto readListValues = std::list<int32_t>{};
+    auto readDequeValues = std::deque<std::string>{};
+    auto readSetValues = std::set<int32_t>{};
+    auto readMultisetValues = std::multiset<int32_t>{};
+    auto readUnorderedSetValues = std::unordered_set<std::string>{};
     auto readFlags = std::vector<bool>{};
     // span으로 쓴 것을 vector로 읽는다
-    auto fromSpan = std::vector<int32_t>{};
+    auto fromSpanValues = std::vector<int32_t>{};
     Core::ByteReader reader(writer.Data());
-    reader >> readList >> readDeque >> readSet >> readMultiset >> readUnorderedSet >> readFlags >> fromSpan;
+    reader >> readListValues >> readDequeValues >> readSetValues >> readMultisetValues >> readUnorderedSetValues
+           >> readFlags >> fromSpanValues;
 
     ASSERT_TRUE(reader.IsValid());
-    EXPECT_EQ(readList, list);
-    EXPECT_EQ(readDeque, deque);
-    EXPECT_EQ(readSet, set);
-    EXPECT_EQ(readMultiset, multiset);
-    EXPECT_EQ(readUnorderedSet, unorderedSet);
+    EXPECT_EQ(readListValues, listValues);
+    EXPECT_EQ(readDequeValues, dequeValues);
+    EXPECT_EQ(readSetValues, setValues);
+    EXPECT_EQ(readMultisetValues, multisetValues);
+    EXPECT_EQ(readUnorderedSetValues, unorderedSetValues);
     EXPECT_EQ(readFlags, flags);
-    EXPECT_EQ(fromSpan, (std::vector<int32_t>{7, 8, 9}));
+    EXPECT_EQ(fromSpanValues, (std::vector<int32_t>{7, 8, 9}));
 }
 
 // 고정 배열도 개수를 써서 읽는 쪽 크기가 다르면 실패하게 한다.
@@ -414,12 +416,12 @@ TEST(ByteRW, FixedArraysRoundTripAndCheckCount)
     EXPECT_EQ(readSlots[0], 4);
     EXPECT_EQ(readSlots[1], 5);
 
-    auto wrongSize = std::array<int16_t, 4>{{1, 1, 1, 1}};
+    auto wrongSizeValues = std::array<int16_t, 4>{{1, 1, 1, 1}};
     Core::ByteReader mismatch(writer.Data());
-    mismatch >> wrongSize;
+    mismatch >> wrongSizeValues;
 
     EXPECT_FALSE(mismatch.IsValid());
-    EXPECT_EQ(wrongSize, (std::array<int16_t, 4>{}));
+    EXPECT_EQ(wrongSizeValues, (std::array<int16_t, 4>{}));
 }
 
 TEST(ByteRW, PairAndTupleRoundTrip)
@@ -478,8 +480,8 @@ TEST(ByteRW, VariantRoundTrip)
 
 TEST(ByteRW, VariantBadIndexFails)
 {
-    const std::byte received[] = {std::byte{5}, std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0}};
-    Core::ByteReader reader(received);
+    const std::byte receivedBytes[] = {std::byte{5}, std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0}};
+    Core::ByteReader reader(receivedBytes);
 
     auto value = std::variant<int32_t, float>{3};
     reader >> value;
@@ -514,7 +516,7 @@ TEST(ByteRW, DeeplyNestedRoundTrip)
 {
     using Bag = std::map<std::string, std::vector<std::optional<Item>>>;
     using Places = std::unordered_map<int32_t, std::tuple<std::wstring, std::array<float, 2>>>;
-    const auto bag = Bag{
+    const auto bagItems = Bag{
         {"무기", {Item{1, "검"}, std::nullopt, Item{2, "활"}}},
         {"빈칸", {}},
     };
@@ -523,15 +525,15 @@ TEST(ByteRW, DeeplyNestedRoundTrip)
     };
 
     Core::ByteWriter writer;
-    writer << bag << places;
+    writer << bagItems << places;
 
-    auto readBag = Bag{};
+    auto readBagItems = Bag{};
     auto readPlaces = Places{};
     Core::ByteReader reader(writer.Data());
-    reader >> readBag >> readPlaces;
+    reader >> readBagItems >> readPlaces;
 
     ASSERT_TRUE(reader.IsValid());
-    EXPECT_EQ(readBag, bag);
+    EXPECT_EQ(readBagItems, bagItems);
     EXPECT_EQ(readPlaces, places);
 }
 
@@ -547,25 +549,25 @@ TEST(ByteRW, TooLongWideStringFailsBeforeConvert)
 // 실패하면 모든 원소가 0이 된다.
 TEST(ByteRW, MultiDimensionalArrayRoundTrip)
 {
-    const int32_t grid[2][2] = {{1, 2}, {3, 4}};
+    const int32_t gridValues[2][2] = {{1, 2}, {3, 4}};
     Core::ByteWriter writer;
-    writer << grid;
+    writer << gridValues;
 
-    int32_t readGrid[2][2] = {};
+    int32_t readGridValues[2][2] = {};
     Core::ByteReader reader(writer.Data());
-    reader >> readGrid;
+    reader >> readGridValues;
 
     ASSERT_TRUE(reader.IsValid());
-    EXPECT_EQ(readGrid[1][0], 3);
+    EXPECT_EQ(readGridValues[1][0], 3);
 
     const auto data = writer.Data();
-    int32_t cutGrid[2][2] = {{9, 9}, {9, 9}};
+    int32_t cutGridValues[2][2] = {{9, 9}, {9, 9}};
     Core::ByteReader cut(data.first(data.size() - 1));
-    cut >> cutGrid;
+    cut >> cutGridValues;
 
     EXPECT_FALSE(cut.IsValid());
-    EXPECT_EQ(cutGrid[0][0], 0);
-    EXPECT_EQ(cutGrid[1][1], 0);
+    EXPECT_EQ(cutGridValues[0][0], 0);
+    EXPECT_EQ(cutGridValues[1][1], 0);
 }
 
 TEST(ByteRW, PmrStringsRoundTrip)
@@ -591,19 +593,19 @@ namespace
 {
     std::vector<std::byte> MakeStringPacket(const std::vector<uint8_t>& bytes)
     {
-        auto packet = std::vector<std::byte>{std::byte{static_cast<uint8_t>(bytes.size())}, std::byte{0}};
+        auto packetBytes = std::vector<std::byte>{std::byte{static_cast<uint8_t>(bytes.size())}, std::byte{0}};
         for (const auto b : bytes)
         {
-            packet.push_back(std::byte{b});
+            packetBytes.push_back(std::byte{b});
         }
-        return packet;
+        return packetBytes;
     }
 }
 
 // 내용 판단(UTF-8 검사, 오류로 답하기)은 Reader 가 아니라 핸들러 몫이다.
 TEST(ByteRW, BrokenUtf8IsReadAsIs)
 {
-    const auto broken = std::vector<std::vector<uint8_t>>{
+    const auto brokenPackets = std::vector<std::vector<uint8_t>>{
         // overlong 슬래시 (필터 우회 공격에 쓰임)
         {0xC0, 0xAF},
         // 앞 바이트 없이 이어지는 바이트만
@@ -617,10 +619,10 @@ TEST(ByteRW, BrokenUtf8IsReadAsIs)
         // UTF-8에 없는 바이트
         {0xFF},
     };
-    for (const auto& bytes : broken)
+    for (const auto& bytes : brokenPackets)
     {
-        const auto packet = MakeStringPacket(bytes);
-        Core::ByteReader reader(packet);
+        const auto packetBytes = MakeStringPacket(bytes);
+        Core::ByteReader reader(packetBytes);
         auto value = std::string{"x"};
         reader >> value;
 
@@ -633,8 +635,8 @@ TEST(ByteRW, BrokenUtf8IsReadAsIs)
 TEST(ByteRW, ValidUtf8PassesStringRead)
 {
     // "A가😀"
-    const auto packet = MakeStringPacket({'A', 0xEA, 0xB0, 0x80, 0xF0, 0x9F, 0x98, 0x80});
-    Core::ByteReader reader(packet);
+    const auto packetBytes = MakeStringPacket({'A', 0xEA, 0xB0, 0x80, 0xF0, 0x9F, 0x98, 0x80});
+    Core::ByteReader reader(packetBytes);
     auto value = std::string{};
     reader >> value;
 
@@ -644,16 +646,16 @@ TEST(ByteRW, ValidUtf8PassesStringRead)
 
 TEST(ByteRW, BinaryBlobUsesByteVector)
 {
-    const auto blob = std::vector<std::byte>{std::byte{0xFF}, std::byte{0xC0}, std::byte{0x00}};
+    const auto blobBytes = std::vector<std::byte>{std::byte{0xFF}, std::byte{0xC0}, std::byte{0x00}};
     Core::ByteWriter writer;
-    writer << blob;
+    writer << blobBytes;
 
-    auto readBlob = std::vector<std::byte>{};
+    auto readBlobBytes = std::vector<std::byte>{};
     Core::ByteReader reader(writer.Data());
-    reader >> readBlob;
+    reader >> readBlobBytes;
 
     ASSERT_TRUE(reader.IsValid());
-    EXPECT_EQ(readBlob, blob);
+    EXPECT_EQ(readBlobBytes, blobBytes);
 }
 
 // 고정 배열로 쓰면 널 문자와 원시 코드 단위가 들어가 다음 필드가 어긋난다.
@@ -691,12 +693,12 @@ namespace
     class LargestAllocationResource final : public std::pmr::memory_resource
     {
     public:
-        std::size_t largest{};
+        [[nodiscard]] std::size_t Largest() const noexcept { return _largest; }
 
     private:
         void* do_allocate(const std::size_t bytes, const std::size_t alignment) override
         {
-            largest = std::max(largest, bytes);
+            _largest = std::max(_largest, bytes);
             return std::pmr::new_delete_resource()->allocate(bytes, alignment);
         }
 
@@ -709,20 +711,22 @@ namespace
         {
             return this == &other;
         }
+
+        std::size_t _largest{};
     };
 }
 
 TEST(ByteRW, NonBlittableSequenceDoesNotReserveMoreThanRemaining)
 {
-    constexpr auto Count = std::size_t{1000};
-    auto received = std::vector<std::byte>(2 + Count);
+    constexpr auto kCount = std::size_t{1000};
+    auto receivedBytes = std::vector<std::byte>(2 + kCount);
     // 개수 1000(남은 바이트와 같아 ReadCount 는 통과)
-    received[0] = std::byte{Count & 0xFF};
-    received[1] = std::byte{Count >> 8};
+    receivedBytes[0] = std::byte{kCount & 0xFF};
+    receivedBytes[1] = std::byte{kCount >> 8};
     // 첫 원소의 길이 65535 → 바이트가 모자라 실패
-    received[2] = std::byte{0xFF};
-    received[3] = std::byte{0xFF};
-    Core::ByteReader reader(received);
+    receivedBytes[2] = std::byte{0xFF};
+    receivedBytes[3] = std::byte{0xFF};
+    Core::ByteReader reader(receivedBytes);
 
     auto resource = LargestAllocationResource{};
     auto values = std::pmr::vector<std::string>{&resource};
@@ -731,5 +735,5 @@ TEST(ByteRW, NonBlittableSequenceDoesNotReserveMoreThanRemaining)
     EXPECT_FALSE(reader.IsValid());
     EXPECT_TRUE(values.empty());
     // 미리 잡는 메모리는 남은 바이트(1000)를 넘지 않는다
-    EXPECT_LE(resource.largest, Count);
+    EXPECT_LE(resource.Largest(), kCount);
 }

@@ -21,7 +21,7 @@ struct DbInvokeBody final
 
 // 커넥션·트랜잭션 경계·실패 정책·결과 통지를 한 곳에 묶는다: 흩어지면 DB 일을 던지는 자리마다 try/catch 를 다시 쓴다.
 // static 함수는 어느 레인에서나 부를 수 있고, 일은 ownerId 가 배정한 DB 스레드에서 돈다.
-class DbProcessor final : public Core::MessageProcessor
+class DbProcessor final : public Core::MessageProcessorBase
 {
 public:
     // maxAttempts: 일시 오류일 때 처음 포함 시도 횟수.

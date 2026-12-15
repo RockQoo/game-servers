@@ -82,12 +82,12 @@ namespace Core
         StripedCounters& operator=(const StripedCounters&) = delete;
 
         // 레인·io 스레드 전에 한 번. 도중에 바꿔도 깨지지 않고 몇 번이 빠지거나 더해질 뿐이다.
-        void SetEnabled(const bool enabled) noexcept { _enabled.store(enabled, std::memory_order_relaxed); }
-        [[nodiscard]] bool IsEnabled() const noexcept { return _enabled.load(std::memory_order_relaxed); }
+        void SetEnabled(const bool isEnabled) noexcept { _isEnabled.store(isEnabled, std::memory_order_relaxed); }
+        [[nodiscard]] bool IsEnabled() const noexcept { return _isEnabled.load(std::memory_order_relaxed); }
 
         void Add(const size_t index, const uint64_t count = 1) noexcept
         {
-            if (!_enabled.load(std::memory_order_relaxed))
+            if (!_isEnabled.load(std::memory_order_relaxed))
             {
                 return;
             }
@@ -132,7 +132,7 @@ namespace Core
         };
 #pragma warning(pop)
 
-        std::atomic<bool> _enabled{false};
+        std::atomic<bool> _isEnabled{false};
         std::array<Stripe, StripeDetail::kStripes> _stripes{};
     };
 }

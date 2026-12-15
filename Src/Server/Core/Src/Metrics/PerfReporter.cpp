@@ -6,11 +6,11 @@
 
 namespace Core
 {
-    void EnablePerfMetrics(const bool enabled, const bool countAllocs) noexcept
+    void EnablePerfMetrics(const bool isEnabled, const bool shouldCountAllocs) noexcept
     {
-        AllocCounters::Instance().SetEnabled(enabled && countAllocs);
-        TrafficStats::Instance().SetEnabled(enabled);
-        LaneSet::SetActivityEnabled(enabled);
+        AllocCounters::Instance().SetEnabled(isEnabled && shouldCountAllocs);
+        TrafficStats::Instance().SetEnabled(isEnabled);
+        LaneSet::SetActivityEnabled(isEnabled);
     }
 
     PerfReporter::PerfReporter()
@@ -33,7 +33,7 @@ namespace Core
         {
             // 앞 Stop 의 표시가 남아 있으면 새 스레드가 바로 끝난다.
             const std::lock_guard lock(_mutex);
-            _stopping = false;
+            _isStopping = false;
         }
         _thread = std::thread([this, interval, callback = std::move(callback)]
         {
@@ -46,7 +46,7 @@ namespace Core
     {
         {
             const std::lock_guard lock(_mutex);
-            _stopping = true;
+            _isStopping = true;
         }
         _wake.notify_all();
         if (_thread.joinable())
@@ -57,7 +57,7 @@ namespace Core
 
     void PerfReporter::Run(const std::chrono::milliseconds interval, const Callback& callback)
     {
-        bool lastRoundWhole = RunRound(callback, false);
+        bool isLastRoundWhole = RunRound(callback, false);
 
         // 5배 넘게 늦으면 따라잡지 않고 지금부터 다시 센다(RepeatingTimer 와 같은 규칙).
         constexpr int32_t kBypassFactor = 5;
@@ -66,7 +66,7 @@ namespace Core
         {
             {
                 std::unique_lock lock(_mutex);
-                if (_wake.wait_until(lock, next, [this] { return _stopping; }))
+                if (_wake.wait_until(lock, next, [this] { return _isStopping; }))
                 {
                     return;
                 }
@@ -75,13 +75,13 @@ namespace Core
             const auto now = std::chrono::steady_clock::now();
             next = now > next + interval * kBypassFactor ? now + interval : next + interval;
             // 앞 회차가 예외였으면 기준점으로 돈다: 못 읽은 계수기는 두 회차 몫인데 분모는 한 회차라 값이 약 2배가 된다.
-            lastRoundWhole = RunRound(callback, lastRoundWhole);
+            isLastRoundWhole = RunRound(callback, isLastRoundWhole);
         }
     }
 
-    bool PerfReporter::RunRound(const Callback& callback, const bool report) noexcept
+    bool PerfReporter::RunRound(const Callback& callback, const bool shouldReport) noexcept
     {
-        bool whole = true;
+        bool isWhole = true;
         {
             Logger::Batch batch;
             try
@@ -91,7 +91,7 @@ namespace Core
                 {
                     callback(elapsed);
                 }
-                if (!report)
+                if (!shouldReport)
                 {
                     batch.Discard();
                 }
@@ -100,7 +100,7 @@ namespace Core
             {
                 // 반쪽 회차를 남기지 않는다
                 batch.Discard();
-                whole = false;
+                isWhole = false;
                 LogCaughtException(ELogCategory::General, "지표 회차 예외, 이 회차를 건너뛴다", "지표 회차 알 수 없는 예외, 이 회차를 건너뛴다",
                                    [](auto& /*line*/) {}, "Message");
             }
@@ -113,7 +113,7 @@ namespace Core
         catch (...)
         {
         }
-        return whole;
+        return isWhole;
     }
 
     std::chrono::nanoseconds PerfReporter::Log()

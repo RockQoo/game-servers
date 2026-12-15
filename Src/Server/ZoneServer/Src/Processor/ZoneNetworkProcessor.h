@@ -9,7 +9,7 @@
 // 봉투만 깐다. 소켓 스레드에서 까지 않는 것은 그 연결의 수신 전부가 직렬화되는 자리라서이고, BASIC 에서 까지 않는 것은
 // 까기 전에는 주인(playerId)을 모르기 때문이다.
 // owner = zoneId 라 한 존의 병렬도는 1 이다: 존에서 가장 좁은 목이라 여기 머무는 시간이 짧아야 한다.
-class ZoneNetworkProcessor final : public Core::MessageProcessor
+class ZoneNetworkProcessor final : public Core::MessageProcessorBase
 {
 public:
     ZoneNetworkProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink);

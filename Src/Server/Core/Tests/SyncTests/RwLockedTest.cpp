@@ -112,36 +112,36 @@ namespace
     TEST(RwLockedTest, ReadersDoNotBlockEachOther)
     {
         const RwLocked<Account> account;
-        std::atomic<bool> otherEntered{false};
+        std::atomic<bool> hasOtherEntered{false};
 
         const auto held = account.RLock();
         std::thread other([&] {
             const auto read = account.RLock();
-            otherEntered = true;
+            hasOtherEntered = true;
         });
         // 막혔다면 여기서 영원히 기다린다
         other.join();
 
-        EXPECT_TRUE(otherEntered);
+        EXPECT_TRUE(hasOtherEntered);
     }
 
     TEST(RwLockedTest, WriterWaitsForReader)
     {
         RwLocked<Account> account;
-        std::atomic<bool> writerDone{false};
-        std::atomic<bool> readerHolding{false};
-        std::atomic<bool> releaseReader{false};
+        std::atomic<bool> isWriterDone{false};
+        std::atomic<bool> isReaderHolding{false};
+        std::atomic<bool> shouldReleaseReader{false};
 
         // ReadLock 은 옮길 수 없어서 쥐는 쪽을 스레드 하나로 둔다.
         std::thread reader([&] {
             const auto read = account.RLock();
-            readerHolding = true;
-            while (!releaseReader)
+            isReaderHolding = true;
+            while (!shouldReleaseReader)
             {
                 std::this_thread::yield();
             }
         });
-        while (!readerHolding)
+        while (!isReaderHolding)
         {
             std::this_thread::yield();
         }
@@ -149,16 +149,16 @@ namespace
         std::thread writer([&] {
             auto write = account.WLock();
             write->gold = 1;
-            writerDone = true;
+            isWriterDone = true;
         });
 
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        EXPECT_FALSE(writerDone) << "읽기를 쥐고 있는 동안 쓰기가 들어왔다";
+        EXPECT_FALSE(isWriterDone) << "읽기를 쥐고 있는 동안 쓰기가 들어왔다";
 
-        releaseReader = true;
+        shouldReleaseReader = true;
         reader.join();
         writer.join();
-        EXPECT_TRUE(writerDone);
+        EXPECT_TRUE(isWriterDone);
         EXPECT_EQ(account->gold, 1);
     }
 
@@ -235,7 +235,7 @@ namespace
 
     // 매개변수 안이 읽기뿐이어도(a->Plus(b->Get())) 다른 스레드가 쓰기를 기다리고 있으면 교착하는가.
     // 스레드 1·2 가 a·b 를 읽기로 쥔 채 멈춘 사이 쓰기 둘(변수로 받은 평범한 쓰기)이 b·a 에 줄을 선다. 그 뒤 1·2 가 상대 쪽을 읽는다.
-    [[noreturn]] void RunReadInsideReadAndExit(const bool writersQueued)
+    [[noreturn]] void RunReadInsideReadAndExit(const bool hasQueuedWriters)
     {
         auto* const first = new RwLocked<Box>();
         auto* const second = new RwLocked<Box>();
@@ -258,14 +258,14 @@ namespace
         std::thread(reader, std::cref(*second), std::cref(*first)).detach();
         // 둘 다 자기 쪽 읽기를 쥐었다
         holding->arrive_and_wait();
-        if (writersQueued)
+        if (hasQueuedWriters)
         {
             // 1 이 읽으려는 b 에 쓰기가 줄을 선다
             std::thread(writer, std::ref(*second)).detach();
             // 2 가 읽으려는 a 에 쓰기가 줄을 선다
             std::thread(writer, std::ref(*first)).detach();
         }
-        const int32_t expected = writersQueued ? 4 : 2;
+        const int32_t expected = hasQueuedWriters ? 4 : 2;
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         go->store(true);
         go->notify_all();
@@ -320,8 +320,8 @@ namespace
     void LockOnePastTheDepthLimit()
     {
         Core::RecursionGuard guard;
-        std::array<std::shared_mutex, Core::kMaxLockDepth> held;
-        for (auto& mutex : held)
+        std::array<std::shared_mutex, Core::kMaxLockDepth> heldMutexes;
+        for (auto& mutex : heldMutexes)
         {
             (void)guard.LockShared(mutex);
         }
@@ -346,14 +346,14 @@ namespace
         auto* const lockedB = guard.LockShared(b);
         guard.UnlockShared(lockedA);
         auto* const again = guard.LockShared(a);
-        const bool otherCanWrite = a.try_lock();
-        if (otherCanWrite)
+        const bool canOtherWrite = a.try_lock();
+        if (canOtherWrite)
         {
             a.unlock();
         }
         guard.UnlockShared(again);
         guard.UnlockShared(lockedB);
         EXPECT_NE(again, nullptr) << "풀린 a 를 '이미 쥔 것'으로 보고 잠그지 않았다";
-        EXPECT_FALSE(otherCanWrite) << "다시 잡았다는 a 를 다른 쪽이 독점으로 잡을 수 있다";
+        EXPECT_FALSE(canOtherWrite) << "다시 잡았다는 a 를 다른 쪽이 독점으로 잡을 수 있다";
     }
 }

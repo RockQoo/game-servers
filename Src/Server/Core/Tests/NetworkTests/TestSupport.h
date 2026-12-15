@@ -8,8 +8,6 @@
 // 클라이언트를 Core 로 만들지 않는 이유: 시험 대상 코드로 시험 대상을 확인하면 같은 버그가 양쪽에서 가려진다.
 namespace TestSupport
 {
-    using namespace std::chrono_literals;
-
     // 테스트마다 다른 포트(닫힌 연결의 TIME_WAIT 와 겹치지 않게). 프로세스마다 시작점을 흩뜨린다.
     [[nodiscard]] inline uint16_t NextPort()
     {
@@ -18,7 +16,7 @@ namespace TestSupport
     }
 
     template <typename F>
-    bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = 5s)
+    bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = std::chrono::seconds{5})
     {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         while (!condition())
@@ -27,7 +25,7 @@ namespace TestSupport
             {
                 return false;
             }
-            std::this_thread::sleep_for(1ms);
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
         }
         return true;
     }
@@ -39,7 +37,7 @@ namespace TestSupport
     struct Frame
     {
         uint16_t id{};
-        std::vector<byte> payload;
+        std::vector<byte> payloadBytes;
     };
 
     class RawClient final
@@ -63,7 +61,8 @@ namespace TestSupport
         RawClient& operator=(const RawClient&) = delete;
 
         // 리스너가 막 뜬 직후일 수 있어 잠깐 다시 시도한다.
-        [[nodiscard]] bool Connect(const uint16_t port, const std::chrono::milliseconds timeout = 3s)
+        [[nodiscard]] bool Connect(const uint16_t port,
+                                   const std::chrono::milliseconds timeout = std::chrono::seconds{3})
         {
             const auto deadline = std::chrono::steady_clock::now() + timeout;
             for (;;)
@@ -78,7 +77,7 @@ namespace TestSupport
                     const BOOL noDelay = TRUE;
                     ::setsockopt(_socket, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay),
                                  sizeof(noDelay));
-                    SetReceiveTimeout(5s);
+                    SetReceiveTimeout(std::chrono::seconds{5});
                     return true;
                 }
                 Close();
@@ -86,7 +85,7 @@ namespace TestSupport
                 {
                     return false;
                 }
-                std::this_thread::sleep_for(20ms);
+                std::this_thread::sleep_for(std::chrono::milliseconds{20});
             }
         }
 
@@ -117,19 +116,19 @@ namespace TestSupport
             return true;
         }
 
-        [[nodiscard]] bool SendFrame(const uint16_t id, const std::span<const byte> payload) const
+        [[nodiscard]] bool SendFrame(const uint16_t id, const std::span<const byte> payloadBytes) const
         {
             // 시험 클라이언트는 상한 없이 만든다(서버가 받기 상한으로 끊는지를 보려고 일부러 큰 것도 보낸다).
-            return SendAll(Core::BuildFrame(id, payload, std::numeric_limits<uint32_t>::max()));
+            return SendAll(Core::BuildFrame(id, payloadBytes, std::numeric_limits<uint32_t>::max()));
         }
 
-        [[nodiscard]] bool ReceiveExact(const std::span<byte> out) const
+        [[nodiscard]] bool ReceiveExact(const std::span<byte> outBytes) const
         {
             size_t received = 0;
-            while (received < out.size())
+            while (received < outBytes.size())
             {
-                const int32_t result = ::recv(_socket, reinterpret_cast<char*>(out.data() + received),
-                                              static_cast<int32_t>(out.size() - received), 0);
+                const int32_t result = ::recv(_socket, reinterpret_cast<char*>(outBytes.data() + received),
+                                              static_cast<int32_t>(outBytes.size() - received), 0);
                 if (result <= 0)
                 {
                     return false;
@@ -147,7 +146,7 @@ namespace TestSupport
                 return std::nullopt;
             }
             Frame frame{header.id, std::vector<byte>(header.bodySize)};
-            if (!ReceiveExact(frame.payload))
+            if (!ReceiveExact(frame.payloadBytes))
             {
                 return std::nullopt;
             }
@@ -155,13 +154,13 @@ namespace TestSupport
         }
 
         // 상대가 연결을 닫았는가(recv 가 0 또는 연결 오류). 시간 안에 아무 일도 없으면 false.
-        [[nodiscard]] bool WaitForPeerClose(const std::chrono::milliseconds timeout = 3s) const
+        [[nodiscard]] bool WaitForPeerClose(const std::chrono::milliseconds timeout = std::chrono::seconds{3}) const
         {
             SetReceiveTimeout(timeout);
-            std::array<char, 256> sink{};
+            std::array<char, 256> sinkBytes{};
             for (;;)
             {
-                const int32_t result = ::recv(_socket, sink.data(), static_cast<int32_t>(sink.size()), 0);
+                const int32_t result = ::recv(_socket, sinkBytes.data(), static_cast<int32_t>(sinkBytes.size()), 0);
                 if (result == 0)
                 {
                     return true;
@@ -192,30 +191,32 @@ namespace TestSupport
     {
     public:
         using UPtr = std::unique_ptr<RecordingHandler>;
+        using OnPacketCallback =
+            std::function<void(const Core::Session::SPtr&, const Core::PacketHeader&, std::span<const byte>)>;
 
         void OnSessionOpened(const Core::Session::SPtr& session) override
         {
             const std::lock_guard lock(_mutex);
             _sessions.push_back(session);
-            opened.fetch_add(1);
+            _openedCount.fetch_add(1);
         }
 
         void OnPacket(const Core::Session::SPtr& session,const Core::PacketHeader& header,
-                      const std::span<const byte> payload) override
+                      const std::span<const byte> payloadBytes) override
         {
             {
                 const std::lock_guard lock(_mutex);
-                _frames.push_back(Frame{header.id, {payload.begin(), payload.end()}});
+                _frames.push_back(Frame{header.id, {payloadBytes.begin(), payloadBytes.end()}});
                 _packetThreads.insert(std::this_thread::get_id());
             }
-            packets.fetch_add(1);
-            if (echo)
+            _packetCount.fetch_add(1);
+            if (_shouldEcho)
             {
-                session->SendPacket(header.id, payload);
+                session->SendPacket(header.id, payloadBytes);
             }
-            if (onPacket)
+            if (_onPacket)
             {
-                onPacket(session, header, payload);
+                _onPacket(session, header, payloadBytes);
             }
         }
 
@@ -224,9 +225,9 @@ namespace TestSupport
             {
                 const std::lock_guard lock(_mutex);
                 _closedIds.push_back(session->Id());
-                _closedLocally.push_back(Core::IsClosedLocally(reason));
+                _closedLocallyFlags.push_back(Core::IsClosedLocally(reason));
             }
-            closed.fetch_add(1);
+            _closedCount.fetch_add(1);
         }
 
         [[nodiscard]] Core::Session::SPtr Session(const size_t index) const
@@ -251,7 +252,7 @@ namespace TestSupport
         [[nodiscard]] std::vector<bool> ClosedLocally() const
         {
             const std::lock_guard lock(_mutex);
-            return _closedLocally;
+            return _closedLocallyFlags;
         }
 
         // 세션 참조를 놓는다(테스트 끝에 Session 이 서비스보다 오래 살지 않게).
@@ -261,18 +262,29 @@ namespace TestSupport
             _sessions.clear();
         }
 
-        std::atomic<int32_t> opened{0};
-        std::atomic<int32_t> packets{0};
-        std::atomic<int32_t> closed{0};
-        bool echo{false};
-        std::function<void(const Core::Session::SPtr&,const Core::PacketHeader&, std::span<const byte>)> onPacket;
+        [[nodiscard]] int32_t OpenedCount() const noexcept { return _openedCount.load(); }
+
+        [[nodiscard]] int32_t PacketCount() const noexcept { return _packetCount.load(); }
+
+        [[nodiscard]] int32_t ClosedCount() const noexcept { return _closedCount.load(); }
+
+        // 받은 패킷을 그대로 돌려보낸다. 세션이 열리기 전에 정한다.
+        void SetEcho(const bool shouldEcho) noexcept { _shouldEcho = shouldEcho; }
+
+        // OnPacket 이 기록 뒤에 부른다(I/O 스레드). 세션이 열리기 전에 정한다.
+        void SetOnPacket(OnPacketCallback callback) { _onPacket = std::move(callback); }
 
     private:
+        std::atomic<int32_t> _openedCount{0};
+        std::atomic<int32_t> _packetCount{0};
+        std::atomic<int32_t> _closedCount{0};
+        bool _shouldEcho{false};
+        OnPacketCallback _onPacket;
         mutable std::mutex _mutex;
         std::vector<Core::Session::SPtr> _sessions;
         std::vector<Frame> _frames;
         std::vector<Core::SessionId> _closedIds;
-        std::vector<bool> _closedLocally;
+        std::vector<bool> _closedLocallyFlags;
         std::unordered_set<std::thread::id> _packetThreads;
     };
 

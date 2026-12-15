@@ -41,7 +41,7 @@ namespace Core
             }
             else if constexpr (Primitive<T>)
             {
-                if (!ReadBytes(&value, sizeof(T)))
+                if (!TryReadBytes(&value, sizeof(T)))
                 {
                     value = T{};
                 }
@@ -50,7 +50,7 @@ namespace Core
             {
                 auto raw = typename T::ValueType{};
                 *this >> raw;
-                value = _valid ? T{raw} : T{};
+                value = _isValid ? T{raw} : T{};
             }
             else if constexpr (IsByteString<T>)
             {
@@ -98,7 +98,7 @@ namespace Core
                 if constexpr (Blittable<T>)
                 {
                     // 필드마다 읽은 것과 같다(ByteTraits.h Blittable)
-                    if (!ReadBytes(&value, sizeof(T)))
+                    if (!TryReadBytes(&value, sizeof(T)))
                     {
                         value = T{};
                     }
@@ -140,9 +140,9 @@ namespace Core
         // ByteWriter::WriteRaw 의 반대편. 복사 없이 받은 버퍼를 가리킨다.
         [[nodiscard]] std::span<const std::byte> ReadRaw(const std::size_t size)
         {
-            if (!_valid || _data.size() - _readPos < size)
+            if (!_isValid || _data.size() - _readPos < size)
             {
-                _valid = false;
+                _isValid = false;
                 return {};
             }
             const auto bytes = _data.subspan(_readPos, size);
@@ -152,16 +152,16 @@ namespace Core
 
         [[nodiscard]] std::span<const std::byte> ReadRemaining()
         {
-            return ReadRaw(_valid ? _data.size() - _readPos : 0);
+            return ReadRaw(_isValid ? _data.size() - _readPos : 0);
         }
 
     private:
         // 모든 읽기가 필드마다 여기를 지나므로 헤더에 두어 인라인한다.
-        bool ReadBytes(void* dst, const std::size_t size)
+        bool TryReadBytes(void* dst, const std::size_t size)
         {
-            if (!_valid || _data.size() - _readPos < size)
+            if (!_isValid || _data.size() - _readPos < size)
             {
-                _valid = false;
+                _isValid = false;
                 return false;
             }
             std::memcpy(dst, _data.data() + _readPos, size);
@@ -178,7 +178,7 @@ namespace Core
             // 남은 바이트 이하가 보장된다
             const auto length = ReadCount();
             value.resize(length);
-            if (!ReadBytes(value.data(), length))
+            if (!TryReadBytes(value.data(), length))
             {
                 value.clear();
             }
@@ -189,9 +189,9 @@ namespace Core
         {
             auto utf8 = std::string{};
             ReadRawString(utf8);
-            if (!_valid || !DecodeUtf8(utf8, value))
+            if (!_isValid || !TryDecodeUtf8(utf8, value))
             {
-                _valid = false;
+                _isValid = false;
                 value.clear();
             }
         }
@@ -208,7 +208,7 @@ namespace Core
             }
             auto inner = typename O::value_type{};
             *this >> inner;
-            if (_valid)
+            if (_isValid)
             {
                 value = std::move(inner);
             }
@@ -223,12 +223,12 @@ namespace Core
         {
             auto index = uint8_t{};
             *this >> index;
-            if (_valid && index >= std::variant_size_v<V>)
+            if (_isValid && index >= std::variant_size_v<V>)
             {
                 // 없는 대안 번호
-                _valid = false;
+                _isValid = false;
             }
-            if (!_valid)
+            if (!_isValid)
             {
                 value = V{};
                 return;
@@ -248,7 +248,7 @@ namespace Core
         {
             auto alternative = std::variant_alternative_t<I, V>{};
             *this >> alternative;
-            if (_valid)
+            if (_isValid)
             {
                 value.template emplace<I>(std::move(alternative));
             }
@@ -264,15 +264,15 @@ namespace Core
             static_assert(!IsZeroSize<std::ranges::range_value_t<A>>,
                           "크기가 0인 원소(monostate, 빈 tuple)의 배열은 지원하지 않는다");
             const auto count = ReadCount();
-            if (_valid && count != std::size(values))
+            if (_isValid && count != std::size(values))
             {
-                _valid = false;
+                _isValid = false;
             }
             if constexpr (Blittable<std::ranges::range_value_t<A>>)
             {
-                if (_valid)
+                if (_isValid)
                 {
-                    ReadBytes(std::data(values), std::size(values) * sizeof(std::ranges::range_value_t<A>));
+                    TryReadBytes(std::data(values), std::size(values) * sizeof(std::ranges::range_value_t<A>));
                 }
             }
             else
@@ -282,7 +282,7 @@ namespace Core
                     *this >> value;
                 }
             }
-            if (!_valid)
+            if (!_isValid)
             {
                 ResetValue(values);
             }
@@ -317,13 +317,13 @@ namespace Core
             {
                 // 바이트가 모자라면 늘리기 전에 실패한다(거짓 큰 개수로 할당하지 않게).
                 const auto bytes = count * sizeof(Element);
-                if (!_valid || bytes > _data.size() - _readPos)
+                if (!_isValid || bytes > _data.size() - _readPos)
                 {
-                    _valid = false;
+                    _isValid = false;
                     return;
                 }
                 values.resize(count);
-                ReadBytes(values.data(), bytes);
+                TryReadBytes(values.data(), bytes);
             }
             else
             {
@@ -333,7 +333,7 @@ namespace Core
                     // 패킷보다 몇십 배 큰 할당을 일으키지 않게.
                     values.reserve(std::min(count, (_data.size() - _readPos) / sizeof(Element)));
                 }
-                for (auto i = std::size_t{}; i < count && _valid; ++i)
+                for (auto i = std::size_t{}; i < count && _isValid; ++i)
                 {
                     auto value = Element{};
                     *this >> value;
@@ -348,7 +348,7 @@ namespace Core
                         values.insert(std::move(value));
                     }
                 }
-                if (!_valid)
+                if (!_isValid)
                 {
                     values.clear();
                 }
@@ -362,7 +362,7 @@ namespace Core
                           "키와 값이 모두 크기 0인 컨테이너는 지원하지 않는다");
             values.clear();
             const auto count = ReadCount();
-            for (auto i = std::size_t{}; i < count && _valid; ++i)
+            for (auto i = std::size_t{}; i < count && _isValid; ++i)
             {
                 auto key = typename M::key_type{};
                 auto value = typename M::mapped_type{};
@@ -370,7 +370,7 @@ namespace Core
                 // multimap도 되도록 emplace(중복 키: map은 먼저 온 값 유지)
                 values.emplace(std::move(key), std::move(value));
             }
-            if (!_valid)
+            if (!_isValid)
             {
                 values.clear();
             }
@@ -378,6 +378,6 @@ namespace Core
 
         std::span<const std::byte> _data{};
         std::size_t _readPos{};
-        bool _valid{true};
+        bool _isValid{true};
     };
 }

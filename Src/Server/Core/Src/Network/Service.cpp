@@ -39,11 +39,11 @@ namespace Core
                                                      _sessionTracker);
         {
             const std::lock_guard lock(_connectorsMutex);
-            if (!_started)
+            if (!_isStarted)
             {
                 throw std::logic_error("Service::Connect 는 Start() 뒤에만 부른다(앞이면 AddConnector)");
             }
-            if (_stopped)
+            if (_isStopped)
             {
                 throw std::logic_error("Service::Connect 를 Stop() 뒤에 불렀다");
             }
@@ -67,7 +67,7 @@ namespace Core
         std::vector<Connector::SPtr> connectors;
         {
             const std::lock_guard lock(_connectorsMutex);
-            _started = true;
+            _isStarted = true;
             connectors = _connectors;
         }
         for (const auto& connector : connectors)
@@ -126,7 +126,7 @@ namespace Core
         std::vector<Connector::SPtr> connectors;
         {
             const std::lock_guard lock(_connectorsMutex);
-            _stopped = true;
+            _isStopped = true;
             connectors = _connectors;
         }
         for (const auto& connector : connectors)

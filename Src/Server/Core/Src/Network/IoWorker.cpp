@@ -9,7 +9,7 @@ namespace Core
 {
     namespace
     {
-        struct PostedTask final : IoOperation
+        struct PostedTask final : IoOperationBase
         {
             using UPtr = std::unique_ptr<PostedTask>;
 
@@ -53,7 +53,7 @@ namespace Core
         {
             if (overlapped != nullptr)
             {
-                static_cast<IoOperation*>(overlapped)->Discard();
+                static_cast<IoOperationBase*>(overlapped)->Discard();
             }
             overlapped = nullptr;
         }
@@ -88,7 +88,7 @@ namespace Core
 
     void IoWorker::Associate(const SOCKET socket)
     {
-        // 완료 키는 0: 키 1 은 kStopKey 다. 작업은 OVERLAPPED(= IoOperation)로 가린다.
+        // 완료 키는 0: 키 1 은 kStopKey 다. 작업은 OVERLAPPED(= IoOperationBase)로 가린다.
         if (::CreateIoCompletionPort(reinterpret_cast<HANDLE>(socket), _port, 0, 0) == nullptr)
         {
             throw CoreException(ECoreErrorCode::SystemError,
@@ -136,7 +136,7 @@ namespace Core
 
             // 핸들러 예외를 잡지 않는다: 잡고 계속 돌면 그 세션은 수신을 다시 걸지 못한 채 조용히 멈춘다.
             // 예외가 날 자리(프레이밍·패킷 조립)는 세션이 직접 잡아 닫는다.
-            static_cast<IoOperation*>(overlapped)->Complete(bytes, error);
+            static_cast<IoOperationBase*>(overlapped)->Complete(bytes, error);
         }
     }
 }

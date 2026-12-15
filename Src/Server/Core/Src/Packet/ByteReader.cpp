@@ -19,7 +19,7 @@ namespace Core
 
     bool ByteReader::IsValid() const
     {
-        return _valid;
+        return _isValid;
     }
 
     std::size_t ByteReader::ReadCount()
@@ -28,7 +28,7 @@ namespace Core
         *this >> count;
         if (count > _data.size() - _readPos)
         {
-            _valid = false;
+            _isValid = false;
             return 0;
         }
         return count;

@@ -42,7 +42,7 @@ namespace
     protected:
         static void SetUpTestSuite()
         {
-            if (!Core::Ruid::Initialized())
+            if (!Core::Ruid::IsInitialized())
             {
                 Core::Ruid::Init(150);
             }

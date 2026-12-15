@@ -30,7 +30,7 @@ struct LoginContext
     Core::SessionId clientSessionId;
 };
 
-class LoginProcessor final : public Core::MessageProcessor
+class LoginProcessor final : public Core::MessageProcessorBase
 {
 public:
     // keepAlive: 로그인 결말에서 마지막 수신 시각을 다시 센다(DB 가 느려도 결말 직후 끊지 않게).

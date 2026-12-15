@@ -15,7 +15,7 @@ namespace
         // 새 계정의 playerId 는 RUID 로 발급한다(LoginProcessor::CreatePlayer). 다른 흐름 TC 는 생성까지 가지 않아 여기서만 Init.
         static void SetUpTestSuite()
         {
-            if (!Core::Ruid::Initialized())
+            if (!Core::Ruid::IsInitialized())
             {
                 Core::Ruid::Init(1);
             }

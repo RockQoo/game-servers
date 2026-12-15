@@ -20,7 +20,7 @@ namespace Core
         TrafficStats& operator=(const TrafficStats&) = delete;
 
         // 전제: 레인·io 스레드가 뜨기 전에 한 번(Core::EnablePerfMetrics).
-        void SetEnabled(const bool enabled) noexcept { _counters.SetEnabled(enabled); }
+        void SetEnabled(const bool isEnabled) noexcept { _counters.SetEnabled(isEnabled); }
         [[nodiscard]] bool IsEnabled() const noexcept { return _counters.IsEnabled(); }
 
         void OnEnqueued(const size_t bytes) noexcept
@@ -81,16 +81,13 @@ namespace Core
     private:
         TrafficStats() = default;
 
-        enum : size_t
-        {
-            kEnqueued,
-            kEnqueuedBytes,
-            kSends,
-            kSentBytes,
-            kRecvBytes,
-            kRecvFrames,
-            kCount,
-        };
+        static constexpr size_t kEnqueued = 0;
+        static constexpr size_t kEnqueuedBytes = 1;
+        static constexpr size_t kSends = 2;
+        static constexpr size_t kSentBytes = 3;
+        static constexpr size_t kRecvBytes = 4;
+        static constexpr size_t kRecvFrames = 5;
+        static constexpr size_t kCount = 6;
 
         StripedCounters<kCount> _counters;
     };

@@ -12,7 +12,7 @@ class Player;
 // 상태는 Zone 에 있어 같은 Zone 을 BASIC 의 ZoneProcessor 와 나눠 본다.
 // 로스터를 바꾸지 않는다: 경계를 넘은 사람은 World 에 요청만 하고 빠지는 것은 World 의 퇴장이 BASIC 에 왔을 때다
 // (같은 프로세스라고 질러가면 이동 경로가 두 벌이 된다).
-class TickProcessor final : public Core::MessageProcessor
+class TickProcessor final : public Core::MessageProcessorBase
 {
 public:
     explicit TickProcessor(Zone::SPtr zone);

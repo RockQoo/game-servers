@@ -31,7 +31,7 @@ namespace
         static void SetUpTestSuite()
         {
             // 요청마다 requestId(RUID)를 발급한다. 존 노드 번호 대역(100~)의 아무 값.
-            if (!Core::Ruid::Initialized())
+            if (!Core::Ruid::IsInitialized())
             {
                 Core::Ruid::Init(150);
             }

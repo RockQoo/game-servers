@@ -37,15 +37,15 @@ namespace
         counters.Add(EAllocSite::LaneMessage, 2);
         counters.Add(EAllocSite::Entity);
 
-        const auto first = counters.Take();
-        EXPECT_EQ(At(first, EAllocSite::RecvPayload), 4u);
-        EXPECT_EQ(At(first, EAllocSite::LaneMessage), 2u);
-        EXPECT_EQ(At(first, EAllocSite::Entity), 1u);
-        EXPECT_EQ(At(first, EAllocSite::SendFrame), 0u);
+        const auto firstCounts = counters.Take();
+        EXPECT_EQ(At(firstCounts, EAllocSite::RecvPayload), 4u);
+        EXPECT_EQ(At(firstCounts, EAllocSite::LaneMessage), 2u);
+        EXPECT_EQ(At(firstCounts, EAllocSite::Entity), 1u);
+        EXPECT_EQ(At(firstCounts, EAllocSite::SendFrame), 0u);
 
-        const auto second = counters.Take();
-        EXPECT_EQ(At(second, EAllocSite::RecvPayload), 0u);
-        EXPECT_EQ(At(second, EAllocSite::LaneMessage), 0u);
+        const auto secondCounts = counters.Take();
+        EXPECT_EQ(At(secondCounts, EAllocSite::RecvPayload), 0u);
+        EXPECT_EQ(At(secondCounts, EAllocSite::LaneMessage), 0u);
     }
 
     TEST(AllocCountersTest, TurningOffStopsCountingButKeepsWhatWasCounted)

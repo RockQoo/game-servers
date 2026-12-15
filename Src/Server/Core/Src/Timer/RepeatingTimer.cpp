@@ -26,15 +26,15 @@ namespace Core
         _interval = interval;
         _callback = std::move(callback);
         _nextTick = std::chrono::steady_clock::now() + _interval;
-        _running.store(true, std::memory_order_release);
+        _isRunning.store(true, std::memory_order_release);
         ScheduleNext();
     }
 
     void RepeatingTimer::Stop()
     {
-        _running.store(false, std::memory_order_release);
+        _isRunning.store(false, std::memory_order_release);
 
-        // 두 번 지운다: 첫 Cancel 이 기다리는 동안 돌던 콜백이 _running 을 보기 전에 다음 만기를 다시 걸었을 수 있다.
+        // 두 번 지운다: 첫 Cancel 이 기다리는 동안 돌던 콜백이 _isRunning 을 보기 전에 다음 만기를 다시 걸었을 수 있다.
         _timer.Cancel();
         _timer.Cancel();
     }
@@ -46,7 +46,7 @@ namespace Core
 
     void RepeatingTimer::OnExpire()
     {
-        if (!_running.load(std::memory_order_acquire))
+        if (!_isRunning.load(std::memory_order_acquire))
         {
             return;
         }
@@ -58,9 +58,9 @@ namespace Core
             _bypassCount.fetch_add(1, std::memory_order_relaxed);
 
             // 들어온 순간에만 남긴다: 매번 찍으면 원인 로그가 밀림 경고로 덮인다.
-            if (!_bypassing)
+            if (!_isBypassing)
             {
-                _bypassing = true;
+                _isBypassing = true;
                 LOG.Warning(ELogCategory::General, "타이머가 밀려 주기를 건너뛴다")
                     .KV("LateMs", std::chrono::duration_cast<std::chrono::milliseconds>(now - _nextTick).count())
                     .KV("IntervalMs", _interval.count())
@@ -72,9 +72,9 @@ namespace Core
         }
         else
         {
-            if (_bypassing)
+            if (_isBypassing)
             {
-                _bypassing = false;
+                _isBypassing = false;
                 LOG.Info(ELogCategory::General, "타이머 주기가 정상으로 돌아왔다")
                     .KV("IntervalMs", _interval.count())
                     .KV("BypassCount", _bypassCount.load(std::memory_order_relaxed));
@@ -101,7 +101,7 @@ namespace Core
         }
 
         // 다시 걸기 직전에 한 번 더 본다(Stop 의 두 번째 Cancel 과 짝).
-        if (_running.load(std::memory_order_acquire))
+        if (_isRunning.load(std::memory_order_acquire))
         {
             ScheduleNext();
         }

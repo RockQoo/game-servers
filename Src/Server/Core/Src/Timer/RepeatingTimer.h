@@ -5,7 +5,7 @@
 namespace Core
 {
     // 드리프트 없게 다음 "절대 시각"을 예약한다. 콜백은 스레드풀 스레드에서 도니 박자만 알리고 일은 레인으로 넘긴다.
-    // 콜백은 겹치지 않는다(한 번 울리는 타이머를 콜백 끝에서 다시 건다) -- 그래서 _nextTick·_bypassing 은 잠금이 없다.
+    // 콜백은 겹치지 않는다(한 번 울리는 타이머를 콜백 끝에서 다시 건다) -- 그래서 _nextTick·_isBypassing 은 잠금이 없다.
     class RepeatingTimer
     {
     public:
@@ -39,9 +39,9 @@ namespace Core
         std::chrono::milliseconds _interval{};
         std::chrono::steady_clock::time_point _nextTick{};
         Callback _callback;
-        std::atomic<bool> _running{false};
+        std::atomic<bool> _isRunning{false};
 
-        bool _bypassing{false};
+        bool _isBypassing{false};
         std::atomic<int64_t> _bypassCount{0};
 
         // 마지막 멤버여야 한다: 가장 먼저 소멸하며 도는 콜백을 기다리므로 콜백이 만지는 위 멤버가 그동안 살아 있다.

@@ -25,7 +25,7 @@ namespace Core
         }
         {
             const std::lock_guard lock(_mutex);
-            _stopping = false;
+            _isStopping = false;
         }
         _threads.reserve(_threadCount);
         for (size_t index = 0; index < _threadCount; ++index)
@@ -42,7 +42,7 @@ namespace Core
     {
         {
             const std::lock_guard lock(_mutex);
-            _stopping = true;
+            _isStopping = true;
         }
         _ready.notify_all();
         for (auto& thread : _threads)
@@ -63,12 +63,12 @@ namespace Core
         }
 
         // Start 전이면 붙을 워커가 없어 부른 스레드가 조각을 다 돌고 바로 돌아온다(기다릴 워커 0).
-        bool stopping = false;
+        bool isStopping = false;
         {
             const std::lock_guard lock(_mutex);
-            stopping = _stopping;
+            isStopping = _isStopping;
         }
-        if (_threadCount == 0 || stopping || count == 1)
+        if (_threadCount == 0 || isStopping || count == 1)
         {
             fn(context, 0, count);
             return;
@@ -113,7 +113,7 @@ namespace Core
         std::unique_lock lock(_mutex);
         for (;;)
         {
-            _ready.wait(lock, [this] { return _stopping || !_jobs.empty(); });
+            _ready.wait(lock, [this] { return _isStopping || !_jobs.empty(); });
             if (_jobs.empty())
             {
                 return;

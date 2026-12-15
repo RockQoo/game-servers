@@ -25,11 +25,11 @@ namespace Core
 
         void Start(const std::string& name)
         {
-            if (_running)
+            if (_isRunning)
             {
                 return;
             }
-            _running = true;
+            _isRunning = true;
 
             for (size_t index = 0; index < _lanes.size(); ++index)
             {
@@ -44,11 +44,11 @@ namespace Core
         // 밀린 것을 전부 소진한 뒤 끝낸다(급하게 내리면 몇 초 분량의 플레이 결과가 사라진다).
         void Stop()
         {
-            if (!_running)
+            if (!_isRunning)
             {
                 return;
             }
-            _running = false;
+            _isRunning = false;
 
             // 소비자는 자기 큐가 아니라 프로세스의 모든 레인이 빌 때까지(InFlight() == 0) 남는다: 자기 큐만 보면 다른 레인이
             // 넘긴 메시지(BASIC -> DB 등)가 소비자 없는 큐에 남아 사라진다. 일이 끝없이 생기면 못 나가므로 kDrainTimeout.
@@ -57,7 +57,7 @@ namespace Core
             {
                 {
                     const std::lock_guard<std::mutex> guard(lane.mutex);
-                    lane.stopping = true;
+                    lane.isStopping = true;
                 }
                 lane.ready.notify_all();
             }
@@ -79,8 +79,8 @@ namespace Core
             {
                 const std::lock_guard<std::mutex> guard(lane.mutex);
                 message->enqueuedAt = std::chrono::steady_clock::now();
-                lane.queue.push_back(std::move(message));
-                lane.pending.store(lane.queue.size(), std::memory_order_relaxed);
+                lane.messages.push_back(std::move(message));
+                lane.pending.store(lane.messages.size(), std::memory_order_relaxed);
             }
             lane.ready.notify_one();
         }
@@ -126,9 +126,9 @@ namespace Core
         }
 
         // 전제: 레인 시작 전에 한 번 정한다(Core::EnablePerfMetrics) -- 레인은 시작할 때 한 번만 읽는다.
-        static void SetActivityEnabled(const bool enabled) noexcept
+        static void SetActivityEnabled(const bool isEnabled) noexcept
         {
-            ActivityEnabled().store(enabled, std::memory_order_relaxed);
+            ActivityEnabled().store(isEnabled, std::memory_order_relaxed);
         }
 
     private:
@@ -139,9 +139,9 @@ namespace Core
         {
             std::mutex mutex;
             std::condition_variable ready;
-            std::deque<Message::UPtr> queue;
+            std::deque<Message::UPtr> messages;
             std::thread thread;
-            bool stopping{false};
+            bool isStopping{false};
 
             // 통계를 보려고 소비자를 멈춰 세울 수 없어 큐 길이를 락 없이 따로 둔다.
             std::atomic<size_t> pending{0};
@@ -171,8 +171,8 @@ namespace Core
 
         [[nodiscard]] static std::atomic<bool>& ActivityEnabled() noexcept
         {
-            static std::atomic<bool> s_enabled{false};
-            return s_enabled;
+            static std::atomic<bool> s_isEnabled{false};
+            return s_isEnabled;
         }
 
         // 프로듀서끼리 메시지를 넘기므로 묶음마다가 아니라 프로세스에 하나다.
@@ -188,26 +188,26 @@ namespace Core
         {
             // 처음 잠들기 전은 깨어난 것이 아니라 -1.
             int64_t handledSinceWake = -1;
-            const bool counted = ActivityEnabled().load(std::memory_order_relaxed);
+            const bool isCounted = ActivityEnabled().load(std::memory_order_relaxed);
             for (;;)
             {
                 Message::UPtr message;
                 {
                     std::unique_lock<std::mutex> guard(lane.mutex);
-                    if (!lane.stopping && lane.queue.empty())
+                    if (!lane.isStopping && lane.messages.empty())
                     {
-                        if (counted && handledSinceWake == 1)
+                        if (isCounted && handledSinceWake == 1)
                         {
                             Bump(lane.activity.singleWakes, uint64_t{1});
                         }
                         // wait(조건) 을 풀어 쓴 것: 깨어난 횟수와 일 없이 깨어난 횟수를 세려고.
-                        while (lane.queue.empty() && !lane.stopping)
+                        while (lane.messages.empty() && !lane.isStopping)
                         {
                             lane.ready.wait(guard);
-                            if (counted)
+                            if (isCounted)
                             {
                                 Bump(lane.activity.wakes, uint64_t{1});
-                                if (lane.queue.empty() && !lane.stopping)
+                                if (lane.messages.empty() && !lane.isStopping)
                                 {
                                     Bump(lane.activity.emptyWakes, uint64_t{1});
                                 }
@@ -216,7 +216,7 @@ namespace Core
                         handledSinceWake = 0;
                     }
 
-                    if (lane.queue.empty())
+                    if (lane.messages.empty())
                     {
                         // 멈추는 중: 다른 레인이 아직 이 레인으로 넘길 수 있어 프로세스 전체가 빌 때까지 남는다.
                         if (InFlight().load(std::memory_order_acquire) == 0 ||
@@ -228,9 +228,9 @@ namespace Core
                         continue;
                     }
 
-                    message = std::move(lane.queue.front());
-                    lane.queue.pop_front();
-                    lane.pending.store(lane.queue.size(), std::memory_order_relaxed);
+                    message = std::move(lane.messages.front());
+                    lane.messages.pop_front();
+                    lane.pending.store(lane.messages.size(), std::memory_order_relaxed);
                 }
 
                 // 대기와 처리를 따로 잰다: 일이 몰렸는지(대기↑) 일 하나가 느려졌는지(처리↑) 가르려고.
@@ -239,7 +239,7 @@ namespace Core
                 message->targetProcessor->OnMessage(*message);
                 const auto handled = std::chrono::steady_clock::now() - dequeuedAt;
                 _handle.Record(handled);
-                if (counted)
+                if (isCounted)
                 {
                     Bump(lane.activity.busyNs,
                          static_cast<int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(handled).count()));
@@ -256,7 +256,7 @@ namespace Core
 
         // vector 로 바꾸면 안 된다: Lane 은 mutex/condvar 때문에 이동이 안 되고, deque 는 재할당하지 않는다.
         std::deque<Lane> _lanes;
-        bool _running{false};
+        bool _isRunning{false};
 
         LatencyHistogram _queueWait;
         LatencyHistogram _handle;

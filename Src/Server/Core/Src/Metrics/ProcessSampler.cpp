@@ -92,19 +92,19 @@ namespace Core
 
         constexpr ULONG kSystemProcessInformation = 5;
         constexpr LONG kInfoLengthMismatch = static_cast<LONG>(0xC0000004L);
-        if (_buffer.empty())
+        if (_queryBytes.empty())
         {
-            _buffer.resize(512 * 1024);
+            _queryBytes.resize(512 * 1024);
         }
         for (int32_t attempt = 0; attempt < 4; ++attempt)
         {
             ULONG needed = 0;
-            const LONG status = s_query(kSystemProcessInformation, _buffer.data(), static_cast<ULONG>(_buffer.size()),
-                                        &needed);
+            const LONG status = s_query(kSystemProcessInformation, _queryBytes.data(),
+                                        static_cast<ULONG>(_queryBytes.size()), &needed);
             if (status == kInfoLengthMismatch)
             {
                 // 그사이 프로세스가 늘 수 있어 여유를 둔다.
-                _buffer.resize(std::max<size_t>(needed, _buffer.size()) + 64 * 1024);
+                _queryBytes.resize(std::max<size_t>(needed, _queryBytes.size()) + 64 * 1024);
                 continue;
             }
             if (status < 0)
@@ -122,14 +122,14 @@ namespace Core
             for (;;)
             {
                 const auto* const process =
-                    reinterpret_cast<const SYSTEM_PROCESS_INFORMATION*>(_buffer.data() + offset);
+                    reinterpret_cast<const SYSTEM_PROCESS_INFORMATION*>(_queryBytes.data() + offset);
                 if (reinterpret_cast<uintptr_t>(process->UniqueProcessId) == selfId)
                 {
                     sample.privateBytes = static_cast<uint64_t>(process->PrivatePageCount);
                     const auto* const threads = reinterpret_cast<const SystemThreadInformation*>(process + 1);
                     sample.threads.reserve(process->NumberOfThreads);
-                    std::unordered_map<ThreadKey, std::string, ThreadKeyHash> seen;
-                    seen.reserve(process->NumberOfThreads);
+                    std::unordered_map<ThreadKey, std::string, ThreadKeyHash> seenThreadNames;
+                    seenThreadNames.reserve(process->NumberOfThreads);
                     for (ULONG index = 0; index < process->NumberOfThreads; ++index)
                     {
                         const auto& thread = threads[index];
@@ -141,7 +141,7 @@ namespace Core
                         if (const auto cached = _names.find(key); cached != _names.end())
                         {
                             name = cached->second;
-                            seen.emplace(key, name);
+                            seenThreadNames.emplace(key, name);
                         }
                         else
                         {
@@ -149,7 +149,7 @@ namespace Core
                             ++_nameReads;
                             if (!name.empty() || now100ns - key.createTime100ns >= kSettle100ns)
                             {
-                                seen.emplace(key, name);
+                                seenThreadNames.emplace(key, name);
                             }
                         }
                         sample.threads.push_back(ThreadSample{
@@ -161,7 +161,7 @@ namespace Core
                         });
                     }
                     // 이번 표본에 있는 스레드만 남긴다
-                    _names = std::move(seen);
+                    _names = std::move(seenThreadNames);
                     return sample;
                 }
                 if (process->NextEntryOffset == 0)
@@ -193,11 +193,11 @@ namespace Core
         }
 
         // id 가 같아도 생성 시각이 다르면 id 를 재사용한 새 스레드다(누적 그대로 = 새 스레드 몫).
-        std::unordered_map<uint32_t, const ThreadSample*> before;
-        before.reserve(prev.threads.size());
+        std::unordered_map<uint32_t, const ThreadSample*> prevThreads;
+        prevThreads.reserve(prev.threads.size());
         for (const auto& thread : prev.threads)
         {
-            before.emplace(thread.threadId, &thread);
+            prevThreads.emplace(thread.threadId, &thread);
         }
 
         delta.threads.reserve(now.threads.size());
@@ -205,8 +205,8 @@ namespace Core
         {
             int64_t cpu = thread.cpu100ns;
             uint64_t switches = thread.contextSwitches;
-            if (const auto found = before.find(thread.threadId);
-                found != before.end() && found->second->createTime100ns == thread.createTime100ns)
+            if (const auto found = prevThreads.find(thread.threadId);
+                found != prevThreads.end() && found->second->createTime100ns == thread.createTime100ns)
             {
                 cpu -= found->second->cpu100ns;
                 // ULONG 계수기가 한 바퀴 돈 경우.

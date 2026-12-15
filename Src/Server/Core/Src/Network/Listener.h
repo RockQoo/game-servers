@@ -46,7 +46,7 @@ namespace Core
 
             // AcceptEx 문서 규칙: 주소마다 "주소 크기 + 16".
             static constexpr DWORD kAddressLength = sizeof(sockaddr_in) + 16;
-            std::array<char, kAddressLength * 2> addressBuffer{};
+            std::array<char, kAddressLength * 2> addressBytes{};
         };
 
         void DoAccept();
@@ -62,7 +62,7 @@ namespace Core
 
         // Stop() 이 다른 스레드에서 닫으므로 원자값이다.
         std::atomic<SOCKET> _listenSocket{INVALID_SOCKET};
-        std::atomic<bool> _stopped{false};
+        std::atomic<bool> _isStopped{false};
         std::atomic<SessionId> _nextSessionId{1};
 
         AcceptOperation _acceptOperation{*this};

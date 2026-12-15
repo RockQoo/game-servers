@@ -10,16 +10,16 @@ namespace Core
 {
     void InitWinsock()
     {
-        static const int32_t result = []
+        static const int32_t s_result = []
         {
             WSADATA data{};
             return ::WSAStartup(MAKEWORD(2, 2), &data);
         }();
 
-        if (result != 0)
+        if (s_result != 0)
         {
             throw CoreException(ECoreErrorCode::SystemError,
-                                      "WSAStartup 실패: " + std::to_string(result));
+                                      "WSAStartup 실패: " + std::to_string(s_result));
         }
     }
 
@@ -66,7 +66,7 @@ namespace Core
 
     const WinsockExtensions& GetWinsockExtensions()
     {
-        static const WinsockExtensions extensions = []
+        static const WinsockExtensions s_extensions = []
         {
             const SOCKET probe = CreateOverlappedSocket();
             if (probe == INVALID_SOCKET)
@@ -90,7 +90,7 @@ namespace Core
             ::closesocket(probe);
             return result;
         }();
-        return extensions;
+        return s_extensions;
     }
 
     void SetNoDelay(const SOCKET socket)

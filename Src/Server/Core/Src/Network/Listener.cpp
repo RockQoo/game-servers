@@ -101,10 +101,10 @@ namespace Core
 
     void Listener::Stop()
     {
-        _stopped.store(true, std::memory_order_release);
+        _isStopped.store(true, std::memory_order_release);
         _retryTimer.Cancel();
 
-        // 닫으면 걸린 AcceptEx 가 실패로 완료되고 OnAccept 가 _stopped 를 보고 끝낸다.
+        // 닫으면 걸린 AcceptEx 가 실패로 완료되고 OnAccept 가 _isStopped 를 보고 끝낸다.
         const SOCKET listenSocket = _listenSocket.exchange(INVALID_SOCKET);
         if (listenSocket != INVALID_SOCKET)
         {
@@ -114,7 +114,7 @@ namespace Core
 
     void Listener::DoAccept()
     {
-        if (_stopped.load(std::memory_order_acquire))
+        if (_isStopped.load(std::memory_order_acquire))
         {
             return;
         }
@@ -134,7 +134,7 @@ namespace Core
 
         DWORD bytes = 0;
         const BOOL ok = GetWinsockExtensions().acceptEx(
-            _listenSocket.load(std::memory_order_acquire), acceptSocket, _acceptOperation.addressBuffer.data(),
+            _listenSocket.load(std::memory_order_acquire), acceptSocket, _acceptOperation.addressBytes.data(),
             0, AcceptOperation::kAddressLength, AcceptOperation::kAddressLength, &bytes, &_acceptOperation);
 
         if (!ok)
@@ -143,7 +143,7 @@ namespace Core
             if (error != ERROR_IO_PENDING)
             {
                 _acceptOperation.Discard();
-                if (_stopped.load(std::memory_order_acquire))
+                if (_isStopped.load(std::memory_order_acquire))
                 {
                     // Stop() 이 listen 소켓을 닫은 직후였다
                     return;
@@ -160,7 +160,7 @@ namespace Core
         _acceptOperation.acceptSocket = INVALID_SOCKET;
 
         const SOCKET listenSocket = _listenSocket.load(std::memory_order_acquire);
-        if (_stopped.load(std::memory_order_acquire) || listenSocket == INVALID_SOCKET)
+        if (_isStopped.load(std::memory_order_acquire) || listenSocket == INVALID_SOCKET)
         {
             ::closesocket(acceptSocket);
             // Stop() 이 닫았다
@@ -187,7 +187,7 @@ namespace Core
         INT localLength = 0;
         INT remoteLength = 0;
         GetWinsockExtensions().getAcceptExSockaddrs(
-            _acceptOperation.addressBuffer.data(), 0, AcceptOperation::kAddressLength, AcceptOperation::kAddressLength,
+            _acceptOperation.addressBytes.data(), 0, AcceptOperation::kAddressLength, AcceptOperation::kAddressLength,
             &localAddress, &localLength, &remoteAddress, &remoteLength);
 
         auto& sessionWorker = _sessionWorkers.Next();
@@ -218,7 +218,7 @@ namespace Core
 
     void Listener::ScheduleRetry()
     {
-        if (!_stopped.load(std::memory_order_acquire))
+        if (!_isStopped.load(std::memory_order_acquire))
         {
             _retryTimer.ArmAfter(std::chrono::milliseconds(100));
         }

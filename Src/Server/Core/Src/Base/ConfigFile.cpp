@@ -41,7 +41,7 @@ namespace Core
             return config;
         }
 
-        config._loaded = true;
+        config._isLoaded = true;
 
         std::string line;
         size_t lineNo = 0;
@@ -91,7 +91,7 @@ namespace Core
             return nullptr;
         }
 
-        _used.insert(it->first);
+        _usedKeys.insert(it->first);
         return &it->second;
     }
 
@@ -211,7 +211,7 @@ namespace Core
     {
         for (const auto& [key, value] : _values)
         {
-            if (_used.contains(key))
+            if (_usedKeys.contains(key))
             {
                 continue;
             }

@@ -20,10 +20,10 @@ namespace Core
         // kMaxChunkBytes(재현: PacketBufferTest.WorstCaseCapacityIsTheLimitPlusOneChunk). 함정: 상한 안 길이의
         // 헤더만으로 그 크기를 잡게 할 수 있다. 프레임을 전혀 안 보내는 연결은 서버 KeepAlive 가 끊지만, 패킷을 계속
         // 보내며 1바이트를 남기는 연결은 여전히 놓지 않는다.
-        [[nodiscard]] bool TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayload);
+        [[nodiscard]] bool TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayloadBytes);
 
         // 시험·계측용.
-        [[nodiscard]] size_t Capacity() const noexcept { return _buffer.capacity(); }
+        [[nodiscard]] size_t Capacity() const noexcept { return _bytes.capacity(); }
 
         // 시험용.
         [[nodiscard]] size_t BufferedBytes() const noexcept { return _writePos - _readPos; }
@@ -31,17 +31,17 @@ namespace Core
     private:
         void Compact();
 
-        void MakeRoom(std::span<const byte> incoming);
+        void MakeRoom(std::span<const byte> incomingBytes);
 
         // (쌓인 바이트 + 들어온 조각)의 offset 위치에서 시작하는 프레임 헤더가 다 있으면 본문 크기를 돌려준다.
         [[nodiscard]] std::optional<uint32_t> PeekBodySize(size_t offset,
-                                                           std::span<const byte> incoming) const noexcept;
+                                                           std::span<const byte> incomingBytes) const noexcept;
 
         // 다 비었을 때 버퍼가 이보다 크면 놓는다.
         static constexpr size_t kShrinkAbove = 64 * 1024;
 
         const uint32_t _maxBodySize;
-        std::vector<byte> _buffer;
+        std::vector<byte> _bytes;
         size_t _readPos{0};
         size_t _writePos{0};
     };

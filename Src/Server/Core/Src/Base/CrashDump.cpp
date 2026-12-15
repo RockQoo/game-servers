@@ -52,9 +52,11 @@ namespace Core
                 {
                     throw CoreException(ECoreErrorCode::InvalidArgument, "CrashDump: afterCrashTimeout 범위 밖");
                 }
-                std::array<wchar_t, MAX_PATH> module{};
-                const auto length = ::GetModuleFileNameW(nullptr, module.data(), static_cast<DWORD>(module.size()));
-                _processName = std::filesystem::path{std::wstring_view{module.data(), length}}.stem().wstring();
+                std::array<wchar_t, MAX_PATH> modulePathChars{};
+                const auto length = ::GetModuleFileNameW(nullptr, modulePathChars.data(),
+                                                         static_cast<DWORD>(modulePathChars.size()));
+                _processName =
+                    std::filesystem::path{std::wstring_view{modulePathChars.data(), length}}.stem().wstring();
                 std::error_code error;
                 // 크래시 때 만들지 않게 미리
                 std::filesystem::create_directories(_directory, error);
@@ -81,13 +83,13 @@ namespace Core
                 _exception = exception;
                 _threadId = ::GetCurrentThreadId();
                 // 고정 크기 배열: 크래시 중에 할당하지 않는다
-                _reason.fill(L'\0');
-                for (size_t i = 0; i < reason.size() && i + 1 < _reason.size(); ++i)
+                _reasonChars.fill(L'\0');
+                for (size_t i = 0; i < reason.size() && i + 1 < _reasonChars.size(); ++i)
                 {
                     const auto c = reason[i];
-                    const auto safe =
+                    const auto isSafe =
                         (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
-                    _reason[i] = safe ? static_cast<wchar_t>(c) : L'_';
+                    _reasonChars[i] = isSafe ? static_cast<wchar_t>(c) : L'_';
                 }
                 ::SetEvent(_request);
                 ::WaitForSingleObject(_done, INFINITE);
@@ -96,7 +98,7 @@ namespace Core
                     // 시간이 지나면 콜백이 덜 끝났어도 돌아간다(프로세스가 끝나면서 덤프 스레드도 같이 끝난다)
                     ::WaitForSingleObject(_afterCrashDone, _afterCrashTimeout);
                 }
-                return _ok ? _path : std::filesystem::path{};
+                return _isWritten ? _path : std::filesystem::path{};
             }
 
             // 덤프 스레드 자신의 크래시는 덤프를 요청하지 않는다: 요청한 쪽이 _mutex 를 쥐고 이 스레드를
@@ -114,11 +116,11 @@ namespace Core
                 for (;;)
                 {
                     ::WaitForSingleObject(_request, INFINITE);
-                    _ok = TryWriteDumpFile();
+                    _isWritten = TryWriteDumpFile();
                     // _done 뒤에는 요청 칸이 다음 요청으로 바뀔 수 있어 먼저 읽는다(크래시면 요청한 쪽이 아직 기다린다)
-                    const auto crash = _exception != nullptr;
+                    const auto isCrash = _exception != nullptr;
                     ::SetEvent(_done);
-                    if (crash && _afterCrash != nullptr)
+                    if (isCrash && _afterCrash != nullptr)
                     {
                         CallAfterCrash();
                         ::SetEvent(_afterCrashDone);
@@ -157,7 +159,7 @@ namespace Core
                 ::GetLocalTime(&now);
                 const auto stem = std::format(L"{}_{:04}{:02}{:02}_{:02}{:02}{:02}_pid{}_{}", _processName, now.wYear,
                                               now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond,
-                                              ::GetCurrentProcessId(), std::wstring_view{_reason.data()});
+                                              ::GetCurrentProcessId(), std::wstring_view{_reasonChars.data()});
                 // 같은 초·같은 이유여도 덮어쓰지 않는다(연달아 뜬 덤프를 비교하는 일이 있다)
                 HANDLE file = INVALID_HANDLE_VALUE;
                 for (int32_t n = 1; n <= kMaxSameNameDumps && file == INVALID_HANDLE_VALUE; ++n)
@@ -175,19 +177,19 @@ namespace Core
                     return false;
                 }
                 const auto type = _kind == EDumpKind::Mini ? kMiniFlags : kFullFlags;
-                bool ok = false;
+                bool isWritten = false;
                 if (_method == EDumpMethod::Snapshot)
                 {
-                    ok = WriteFromSnapshot(file, type);
+                    isWritten = WriteFromSnapshot(file, type);
                 }
                 else
                 {
                     MINIDUMP_EXCEPTION_INFORMATION info{_threadId, _exception, FALSE};
-                    ok = ::MiniDumpWriteDump(::GetCurrentProcess(), ::GetCurrentProcessId(), file, type,
+                    isWritten = ::MiniDumpWriteDump(::GetCurrentProcess(), ::GetCurrentProcessId(), file, type,
                                              _exception != nullptr ? &info : nullptr, nullptr, nullptr) != FALSE;
                 }
                 ::CloseHandle(file);
-                return ok;
+                return isWritten;
             }
 
             static bool WriteFromSnapshot(const HANDLE file, const MINIDUMP_TYPE type)
@@ -214,10 +216,10 @@ namespace Core
                         return TRUE;
                     },
                     nullptr};
-                const auto ok = ::MiniDumpWriteDump(static_cast<HANDLE>(snapshot), ::GetCurrentProcessId(), file, type,
-                                                    nullptr, nullptr, &callback) != FALSE;
+                const auto isWritten = ::MiniDumpWriteDump(static_cast<HANDLE>(snapshot), ::GetCurrentProcessId(),
+                                                           file, type, nullptr, nullptr, &callback) != FALSE;
                 static_cast<void>(::PssFreeSnapshot(::GetCurrentProcess(), snapshot));
-                return ok;
+                return isWritten;
             }
 
             std::filesystem::path _directory;
@@ -236,10 +238,10 @@ namespace Core
             EDumpMethod _method{};
             EXCEPTION_POINTERS* _exception{};
             DWORD _threadId{};
-            std::array<wchar_t, 48> _reason{};
+            std::array<wchar_t, 48> _reasonChars{};
             // 결과 칸(덤프 스레드가 채우고, 요청한 쪽이 읽는다)
             std::filesystem::path _path;
-            bool _ok{};
+            bool _isWritten{};
         };
 
         std::atomic<Dumper*> s_dumper{};

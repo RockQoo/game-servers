@@ -12,8 +12,8 @@ namespace Core
     inline constexpr std::chrono::milliseconds kMaxPerfInterval{60'000};
 
     // 레인·io 스레드를 띄우기 전에 부른다(레인은 시작할 때 켜짐 표시를 한 번만 읽는다).
-    // countAllocs 를 꺼도 나머지는 센다(할당 계수기 자체의 비용을 빼고 잴 때).
-    void EnablePerfMetrics(const bool enabled, const bool countAllocs) noexcept;
+    // shouldCountAllocs 를 꺼도 나머지는 센다(할당 계수기 자체의 비용을 빼고 잴 때).
+    void EnablePerfMetrics(const bool isEnabled, const bool shouldCountAllocs) noexcept;
 
     // [Perf] 프로세스·스레드·할당 줄을 주기마다 남긴다. 자기 스레드("Perf")에서 돈다: OS 스레드풀에서 돌면 계측 비용이 '기타'에 섞인다.
     // 콜백에는 설정 주기가 아니라 실제 경과 시간(두 프로세스 표본 시각 차이)을 넘겨 모든 줄이 같은 분모를 쓴다.
@@ -42,8 +42,8 @@ namespace Core
     private:
         void Run(std::chrono::milliseconds interval, const Callback& callback);
 
-        // report = false 면 기준점 회차. 예외를 삼키고 false 를 돌려준다(다음 회차를 기준점으로).
-        bool RunRound(const Callback& callback, bool report) noexcept;
+        // shouldReport = false 면 기준점 회차. 예외를 삼키고 false 를 돌려준다(다음 회차를 기준점으로).
+        bool RunRound(const Callback& callback, bool shouldReport) noexcept;
 
         // 지표 스레드 하나만 부른다.
         [[nodiscard]] std::chrono::nanoseconds Log();
@@ -54,7 +54,7 @@ namespace Core
 
         std::mutex _mutex;
         std::condition_variable _wake;
-        bool _stopping{false};
+        bool _isStopping{false};
         std::thread _thread;
     };
 }

@@ -41,10 +41,10 @@ namespace Core
 
     void Connector::Stop()
     {
-        _stopped.store(true);
+        _isStopped.store(true);
         _retryTimer.Cancel();
 
-        // 닫으면 걸린 ConnectEx 가 실패로 완료되고 OnConnect 가 _stopped 를 본다.
+        // 닫으면 걸린 ConnectEx 가 실패로 완료되고 OnConnect 가 _isStopped 를 본다.
         const SOCKET socket = _connectSocket.exchange(INVALID_SOCKET);
         if (socket != INVALID_SOCKET)
         {
@@ -54,7 +54,7 @@ namespace Core
 
     void Connector::DoConnect()
     {
-        if (_stopped.load(std::memory_order_acquire))
+        if (_isStopped.load(std::memory_order_acquire))
         {
             return;
         }
@@ -112,8 +112,8 @@ namespace Core
 
         _connectSocket.store(socket);
         // Stop 이 처음 검사 뒤에 지나갔으면 이 소켓을 못 봤다: 걸면 멈춘 완료 포트에 남아 keepAlive 가 이 객체를 놓지 않는다.
-        // 순서 보장(seq_cst): 여기는 넣고 나서 _stopped 를 보고, Stop 은 세우고 나서 꺼낸다. 먼저 꺼낸 쪽이 닫는다.
-        if (_stopped.load())
+        // 순서 보장(seq_cst): 여기는 넣고 나서 _isStopped 를 보고, Stop 은 세우고 나서 꺼낸다. 먼저 꺼낸 쪽이 닫는다.
+        if (_isStopped.load())
         {
             if (const SOCKET taken = _connectSocket.exchange(INVALID_SOCKET); taken != INVALID_SOCKET)
             {
@@ -141,7 +141,7 @@ namespace Core
 
     void Connector::OnConnect(DWORD /*bytesTransferred*/, const DWORD error)
     {
-        // _stopped 를 보기 전에 센다: Stop 을 못 본 완료 처리가 핸들러를 부르는 동안 IsHandlerReleased 가 거짓이게.
+        // _isStopped 를 보기 전에 센다: Stop 을 못 본 완료 처리가 핸들러를 부르는 동안 IsHandlerReleased 가 거짓이게.
         _callbacksRunning.fetch_add(1);
         HandleConnect(error);
         _callbacksRunning.fetch_sub(1);
@@ -151,7 +151,7 @@ namespace Core
     {
         // Stop() 이 먼저 꺼내 닫았으면 여기는 INVALID_SOCKET 을 받는다.
         const SOCKET socket = _connectSocket.exchange(INVALID_SOCKET);
-        if (_stopped.load() || socket == INVALID_SOCKET)
+        if (_isStopped.load() || socket == INVALID_SOCKET)
         {
             if (socket != INVALID_SOCKET)
             {
@@ -178,20 +178,20 @@ namespace Core
                                                        _host + ":" + std::to_string(_port), _limits);
         if (!_tracker.Add(session))
         {
-            _finished.store(true, std::memory_order_release);
+            _isFinished.store(true, std::memory_order_release);
             // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다
             return;
         }
         _handler.OnSessionOpened(session);
         // 열림 통지 뒤에 세운다: "맺었다"를 보고 핸들러에 링크가 없으면 다시 연결하는 쪽(BotServer)이 두 번째 연결을 열지 않게.
         // 재현: ConnectorTest.FinishedIsSetOnlyAfterTheOpenCallbackReturns
-        _finished.store(true, std::memory_order_release);
+        _isFinished.store(true, std::memory_order_release);
         session->Start();
     }
 
     void Connector::ScheduleRetry()
     {
-        if (!_stopped.load(std::memory_order_acquire))
+        if (!_isStopped.load(std::memory_order_acquire))
         {
             _retryTimer.ArmAfter(kRetryInterval);
         }

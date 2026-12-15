@@ -24,7 +24,7 @@ class LoginProcessor;
 // (owner = 로그인 전 clientSessionId / 뒤 playerId)으로 자기 자신에게 다시 넣는다(스레드를 바꾸려고).
 // 소켓 스레드에서 주인을 뽑지 않는 이유는 WorldMsg.h OnRecvStream(측정으로 정했다).
 // 핸들러는 전부 BASIC 레인에서 불리고, 꺼낸 PlayerInfo 내용은 레인 어피니티가 지킨다.
-class BasicProcessor final : public Core::MessageProcessor
+class BasicProcessor final : public Core::MessageProcessorBase
 {
 public:
     BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,

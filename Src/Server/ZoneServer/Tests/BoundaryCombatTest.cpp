@@ -51,7 +51,7 @@ namespace
         // 몬스터가 쓰러지면 룻이 떨어지고 룻 id 는 RUID 로 발급한다(이 묶음만 따로 돌려도 되게).
         static void SetUpTestSuite()
         {
-            if (!Core::Ruid::Initialized())
+            if (!Core::Ruid::IsInitialized())
             {
                 Core::Ruid::Init(150);
             }

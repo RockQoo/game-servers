@@ -10,7 +10,7 @@
 // 그 주인으로 원래 레인에 넣는다(틱은 TICK, 팬아웃 비우기는 BROADCAST).
 // 전제: Stop() 은 레인을 세우기 전에 부른다(안 그러면 이미 닫히는 레인에 만기가 들어간다).
 // Stop 뒤에는 새 만기가 없어, 레인은 이미 들어온 만기까지만 소진하면 된다.
-class TimerProcessor final : public Core::MessageProcessor
+class TimerProcessor final : public Core::MessageProcessorBase
 {
 public:
     TimerProcessor(std::vector<Common::ZoneId> zoneIds,

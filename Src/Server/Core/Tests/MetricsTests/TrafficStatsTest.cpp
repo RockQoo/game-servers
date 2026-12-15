@@ -10,9 +10,9 @@ namespace
     // 전역 TrafficStats 를 켠 채로 끝나지 않게 되돌린다(같은 exe 의 다른 테스트가 기본값 꺼짐을 본다).
     struct TrafficEnabledGuard
     {
-        explicit TrafficEnabledGuard(const bool enabled) noexcept
+        explicit TrafficEnabledGuard(const bool isEnabled) noexcept
         {
-            Core::TrafficStats::Instance().SetEnabled(enabled);
+            Core::TrafficStats::Instance().SetEnabled(isEnabled);
         }
         ~TrafficEnabledGuard() { Core::TrafficStats::Instance().SetEnabled(false); }
 
@@ -91,7 +91,7 @@ namespace
     {
         Core::StripedCounters<2> counters;
         counters.SetEnabled(true);
-        std::atomic<bool> stop{false};
+        std::atomic<bool> shouldStop{false};
         constexpr int32_t kThreads = 4;
         std::vector<std::thread> threads;
         std::atomic<uint64_t> added{0};
@@ -99,7 +99,7 @@ namespace
         {
             threads.emplace_back([&] {
                 uint64_t mine = 0;
-                while (!stop.load(std::memory_order_relaxed))
+                while (!shouldStop.load(std::memory_order_relaxed))
                 {
                     counters.Add(1);
                     ++mine;
@@ -113,7 +113,7 @@ namespace
         {
             taken += counters.Take()[1];
         }
-        stop = true;
+        shouldStop = true;
         for (auto& thread : threads)
         {
             thread.join();
@@ -126,11 +126,11 @@ namespace
     // 짧은 스레드(OS 스레드풀 콜백 등)를 칸 수의 3배 지나가게 해, 칸 번호가 한 바퀴 돌아 살아 있는 스레드의 칸을 다시 주면 걸린다.
     TEST(StripedCountersTest, ShortLivedThreadsDoNotLandOnALiveThreadsStripe)
     {
-        std::atomic<bool> stop{false};
+        std::atomic<bool> shouldStop{false};
         std::atomic<size_t> longStripe{Core::StripeDetail::kStripes};
         std::thread longLived([&] {
             longStripe = Core::StripeDetail::ThisThreadStripe();
-            while (!stop.load())
+            while (!shouldStop.load())
             {
                 std::this_thread::sleep_for(1ms);
             }
@@ -140,19 +140,19 @@ namespace
             std::this_thread::sleep_for(1ms);
         }
 
-        std::vector<size_t> shared;
+        std::vector<size_t> sharedIndices;
         for (size_t index = 0; index < Core::StripeDetail::kStripes * 3; ++index)
         {
             size_t stripe = 0;
             std::thread([&stripe] { stripe = Core::StripeDetail::ThisThreadStripe(); }).join();
             if (stripe == longStripe.load())
             {
-                shared.push_back(index);
+                sharedIndices.push_back(index);
             }
         }
-        stop = true;
+        shouldStop = true;
         longLived.join();
-        EXPECT_TRUE(shared.empty()) << "짧은 스레드 " << shared.size() << "개가 살아 있는 스레드와 같은 칸("
+        EXPECT_TRUE(sharedIndices.empty()) << "짧은 스레드 " << sharedIndices.size() << "개가 살아 있는 스레드와 같은 칸("
                                     << longStripe.load() << ")을 받았다";
     }
 
@@ -165,13 +165,13 @@ namespace
         const auto run = [](const int32_t threadCount, const auto& add)
         {
             std::atomic<int32_t> ready{0};
-            std::atomic<bool> go{false};
+            std::atomic<bool> shouldGo{false};
             std::vector<std::thread> threads;
             for (int32_t index = 0; index < threadCount; ++index)
             {
                 threads.emplace_back([&] {
                     ready.fetch_add(1);
-                    while (!go.load())
+                    while (!shouldGo.load())
                     {
                         std::this_thread::yield();
                     }
@@ -186,7 +186,7 @@ namespace
                 std::this_thread::yield();
             }
             const auto started = std::chrono::steady_clock::now();
-            go = true;
+            shouldGo = true;
             for (auto& thread : threads)
             {
                 thread.join();

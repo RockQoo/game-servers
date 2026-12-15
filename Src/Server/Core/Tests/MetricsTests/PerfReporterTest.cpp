@@ -10,15 +10,15 @@ namespace
     TEST(PerfReporterTest, RunsOnANamedThreadAndPassesTheRealElapsedTime)
     {
         std::mutex mutex;
-        std::vector<std::chrono::nanoseconds> elapsed;
+        std::vector<std::chrono::nanoseconds> elapsedTimes;
         std::atomic<uint32_t> perfThreadId{0};
         Core::PerfReporter reporter;
         reporter.Start(100ms, [&](const std::chrono::nanoseconds sinceLast) {
             size_t count = 0;
             {
                 const std::lock_guard lock(mutex);
-                elapsed.push_back(sinceLast);
-                count = elapsed.size();
+                elapsedTimes.push_back(sinceLast);
+                count = elapsedTimes.size();
             }
             perfThreadId = ::GetCurrentThreadId();
             if (count == 2)
@@ -33,7 +33,7 @@ namespace
         {
             {
                 const std::lock_guard lock(mutex);
-                if (elapsed.size() >= 4 || std::chrono::steady_clock::now() > deadline)
+                if (elapsedTimes.size() >= 4 || std::chrono::steady_clock::now() > deadline)
                 {
                     break;
                 }
@@ -46,10 +46,10 @@ namespace
         reporter.Stop();
 
         const std::lock_guard lock(mutex);
-        ASSERT_GE(elapsed.size(), 4u);
-        EXPECT_GE(elapsed[1], 90ms);
-        EXPECT_LT(elapsed[1], 200ms);
-        EXPECT_GE(elapsed[2], 240ms) << "앞 회차가 250ms 걸렸으면 다음 간격은 설정 주기(100ms)가 아니라 그만큼이다";
+        ASSERT_GE(elapsedTimes.size(), 4u);
+        EXPECT_GE(elapsedTimes[1], 90ms);
+        EXPECT_LT(elapsedTimes[1], 200ms);
+        EXPECT_GE(elapsedTimes[2], 240ms) << "앞 회차가 250ms 걸렸으면 다음 간격은 설정 주기(100ms)가 아니라 그만큼이다";
 
         const auto found = std::ranges::find(sample.threads, perfThreadId.load(), &Core::ThreadSample::threadId);
         ASSERT_NE(found, sample.threads.end());

@@ -97,7 +97,7 @@ namespace WorldFlow
         Core::DbResult result;
     };
 
-    class ProbeProcessor final : public Core::MessageProcessor
+    class ProbeProcessor final : public Core::MessageProcessorBase
     {
     public:
         [[nodiscard]] std::string_view Name() const override { return "Probe"; }
@@ -132,7 +132,7 @@ namespace WorldFlow
     // 진짜 DbProcessor 처럼 같은 레인은 들어온 순서대로, 콜백은 한 번만: 벗어나는 완료(두 번 끝내기, 같은 레인의 앞선 콜백 요청보다
     // 먼저 끝내기)는 콜백 없이 위반으로 남긴다. 콜백 없는 쓰기(UoW)는 들어온 순간 실행된 것으로 쳐 뒤 요청을 막지 않는다.
     // 한계: 결과는 테스트가 주므로 "앞선 쓰기가 반영된 값"을 돌려줄지는 테스트가 요청 번호 순서를 보고 골라야 한다.
-    class FakeDbProcessor final : public Core::MessageProcessor
+    class FakeDbProcessor final : public Core::MessageProcessorBase
     {
     public:
         explicit FakeDbProcessor(const size_t laneCount) : _laneCount(laneCount) {}

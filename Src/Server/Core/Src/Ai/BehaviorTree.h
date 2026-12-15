@@ -5,7 +5,7 @@
 // 진행 중(Running) 노드를 기억하지 않고 매 틱 뿌리부터 평가한다: 우선순위가 높은 가지(죽음, 어그로)가 언제든 끼어든다.
 namespace Core
 {
-    enum class BtStatus : uint8_t
+    enum class EBtStatus : uint8_t
     {
         Success,
         Failure,
@@ -13,7 +13,7 @@ namespace Core
     };
 
     template <typename TContext>
-    using BtNode = std::function<BtStatus(TContext&)>;
+    using BtNode = std::function<EBtStatus(TContext&)>;
 
     template <typename TContext, typename... TChildren>
     [[nodiscard]] BtNode<TContext> BtSelector(TChildren&&... children)
@@ -23,12 +23,12 @@ namespace Core
         {
             for (const auto& node : nodes)
             {
-                if (const auto status = node(context); status != BtStatus::Failure)
+                if (const auto status = node(context); status != EBtStatus::Failure)
                 {
                     return status;
                 }
             }
-            return BtStatus::Failure;
+            return EBtStatus::Failure;
         };
     }
 
@@ -40,12 +40,12 @@ namespace Core
         {
             for (const auto& node : nodes)
             {
-                if (const auto status = node(context); status != BtStatus::Success)
+                if (const auto status = node(context); status != EBtStatus::Success)
                 {
                     return status;
                 }
             }
-            return BtStatus::Success;
+            return EBtStatus::Success;
         };
     }
 
@@ -54,7 +54,7 @@ namespace Core
     {
         return [predicate = std::forward<TPredicate>(predicate)](TContext& context)
         {
-            return predicate(context) ? BtStatus::Success : BtStatus::Failure;
+            return predicate(context) ? EBtStatus::Success : EBtStatus::Failure;
         };
     }
 }

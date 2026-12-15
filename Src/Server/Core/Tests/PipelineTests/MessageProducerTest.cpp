@@ -9,7 +9,7 @@ namespace
     using namespace std::chrono_literals;
     using Core::EProducerType;
     using Core::Message;
-    using Core::MessageProcessor;
+    using Core::MessageProcessorBase;
     using Core::MessageProducer;
     using Core::OwnerId;
     using Core::ProcessorId;
@@ -28,7 +28,7 @@ namespace
         int32_t sequence{};
     };
 
-    class RecordingProcessor final : public MessageProcessor
+    class RecordingProcessor final : public MessageProcessorBase
     {
     public:
         struct Entry
@@ -53,7 +53,7 @@ namespace
             return _entries;
         }
 
-        std::atomic<int32_t> handled{0};
+        [[nodiscard]] int32_t HandledCount() const noexcept { return _handledCount.load(); }
 
     private:
         void OnRecord(const OwnerId& owner, const RecordBody& body)
@@ -62,7 +62,7 @@ namespace
                 const std::lock_guard lock(_mutex);
                 _entries.push_back({std::this_thread::get_id(), owner.value, body.sequence});
             }
-            handled.fetch_add(1);
+            _handledCount.fetch_add(1);
         }
 
         void OnThrow(const OwnerId&) { throw std::runtime_error("handler failed"); }
@@ -70,11 +70,12 @@ namespace
         void OnSlow(const OwnerId&)
         {
             std::this_thread::sleep_for(2ms);
-            handled.fetch_add(1);
+            _handledCount.fetch_add(1);
         }
 
         mutable std::mutex _mutex;
         std::vector<Entry> _entries;
+        std::atomic<int32_t> _handledCount{0};
     };
 
     void Push(const MessageProducer& producer, const ProcessorId target, const ETestMsg type, const int64_t owner,
@@ -154,18 +155,18 @@ namespace
                 });
             }
         }
-        ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == kOwners * kPerOwner; }));
+        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == kOwners * kPerOwner; }));
         producer.Stop();
 
-        std::unordered_map<int64_t, std::vector<RecordingProcessor::Entry>> byOwner;
+        std::unordered_map<int64_t, std::vector<RecordingProcessor::Entry>> ownerEntries;
         std::unordered_set<std::thread::id> threads;
         for (const auto& entry : recorder->Entries())
         {
-            byOwner[entry.owner].push_back(entry);
+            ownerEntries[entry.owner].push_back(entry);
             threads.insert(entry.thread);
         }
-        ASSERT_EQ(byOwner.size(), size_t{kOwners});
-        for (const auto& [owner, entries] : byOwner)
+        ASSERT_EQ(ownerEntries.size(), size_t{kOwners});
+        for (const auto& [owner, entries] : ownerEntries)
         {
             ASSERT_EQ(entries.size(), size_t{kPerOwner});
             for (int32_t i = 0; i < kPerOwner; ++i)
@@ -194,7 +195,7 @@ namespace
         Push(producer, target, ETestMsg::Unregistered, 1);
         // 정상
         Push(producer, target, ETestMsg::Record, 1, 42);
-        ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == 1; }));
+        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == 1; }));
         producer.Stop();
 
         const auto entries = recorder->Entries();
@@ -213,7 +214,7 @@ namespace
 
         Push(producer, target, ETestMsg::Throw, 1);
         Push(producer, target, ETestMsg::Record, 1, 7);
-        ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == 1; }));
+        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == 1; }));
         producer.Stop();
     }
 
@@ -233,7 +234,7 @@ namespace
             Push(producer, target, ETestMsg::Slow, i);
         }
         producer.Stop();
-        EXPECT_EQ(recorder->handled.load(), kCount);
+        EXPECT_EQ(recorder->HandledCount(), kCount);
     }
 
     TEST(MessageProducerTest, CountsAndLatencyAreRecorded)
@@ -249,7 +250,7 @@ namespace
             // 해시를 끄면 주인 0 은 레인 0
             Push(producer, target, ETestMsg::Slow, 0);
         }
-        ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == 10; }));
+        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == 10; }));
         producer.Stop();
 
         EXPECT_EQ(producer.PushCount(0), 10u);
@@ -296,7 +297,7 @@ namespace
         for (int32_t i = 0; i < kSingles; ++i)
         {
             Push(producer, target, ETestMsg::Slow, 0);
-            ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == i + 1; }));
+            ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == i + 1; }));
             // 다시 잠들 시간
             std::this_thread::sleep_for(20ms);
         }
@@ -330,7 +331,7 @@ namespace
         {
             Push(producer, target, ETestMsg::Slow, 0);
         }
-        ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == kBatch; }));
+        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == kBatch; }));
         std::this_thread::sleep_for(20ms);
 
         const auto activity = producer.TakeActivity(0);
@@ -353,7 +354,7 @@ namespace
         std::this_thread::sleep_for(20ms);
 
         Push(producer, target, ETestMsg::Slow, 0);
-        ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == 1; }));
+        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == 1; }));
         std::this_thread::sleep_for(20ms);
 
         const auto activity = producer.TakeActivity(0);
@@ -395,7 +396,7 @@ namespace
         for (int32_t i = 0; i < kSingles; ++i)
         {
             Push(*producer, target, ETestMsg::Slow, 0);
-            ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == i + 1; }));
+            ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == i + 1; }));
             std::this_thread::sleep_for(20ms);
         }
 

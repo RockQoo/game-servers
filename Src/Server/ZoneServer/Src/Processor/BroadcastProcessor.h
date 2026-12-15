@@ -12,7 +12,7 @@
 // 받는 사람마다 한 프레임이던 것을 Gateway 별 묶음(Z2WClientBundle)에 쌓았다가 비우기 만기(틱 끝)에 한 번에 소켓에 넣는다:
 // World·Gateway 가 프레임마다 치르는 일(레인 넘기기·찾기·보내기)을 묶음 하나로 줄인다. 자세히: Docs/client-bundle.html
 // owner = zoneId: 같은 존의 편지는 보낸 순서대로 나가야 한다.
-class BroadcastProcessor final : public Core::MessageProcessor
+class BroadcastProcessor final : public Core::MessageProcessorBase
 {
 public:
     // 전제: perf 를 가진 존(Zone)이 이 처리기보다 오래 산다(ZoneApp 이 레인을 먼저 버린다).

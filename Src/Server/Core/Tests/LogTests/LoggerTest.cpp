@@ -143,13 +143,13 @@ namespace
         enum class EMode { None, Separate, OneWrite, Batch };
         const auto run = [&](const EMode mode, const std::string_view label)
         {
-            std::atomic<bool> stop{false};
+            std::atomic<bool> shouldStop{false};
             // 쓰기 시간(ns): lane = 레인 스레드 Info 한 줄, rounds = 회차 하나
-            std::vector<int64_t> lane;
+            std::vector<int64_t> laneNs;
             std::vector<int64_t> rounds;
             std::jthread perf([&] {
                 auto next = std::chrono::steady_clock::now();
-                while (!stop.load())
+                while (!shouldStop.load())
                 {
                     next += kRoundInterval;
                     std::this_thread::sleep_until(next);
@@ -188,23 +188,23 @@ namespace
                 }
             });
             std::jthread worker([&] {
-                while (!stop.load())
+                while (!shouldStop.load())
                 {
                     const auto started = std::chrono::steady_clock::now();
                     LOG.Info(ELogCategory::General, "유닛 사망").KV("UnitId", 1234).KV("Killer", 5678);
-                    lane.push_back((std::chrono::steady_clock::now() - started).count());
+                    laneNs.push_back((std::chrono::steady_clock::now() - started).count());
                     std::this_thread::sleep_for(std::chrono::microseconds(500));
                 }
             });
             std::this_thread::sleep_for(kDuration);
-            stop = true;
+            shouldStop = true;
             perf.join();
             worker.join();
 
-            std::ranges::sort(lane);
+            std::ranges::sort(laneNs);
             const auto at = [&](const double p)
             {
-                return lane[std::min(lane.size() - 1, static_cast<size_t>(p * static_cast<double>(lane.size())))]
+                return laneNs[std::min(laneNs.size() - 1, static_cast<size_t>(p * static_cast<double>(laneNs.size())))]
                     / 1000;
             };
             const auto roundAvgUs = rounds.empty() ? 0
@@ -214,12 +214,12 @@ namespace
             std::printf(
                 "[ContentionBench] %s lane_n=%zu lane_p50=%lldus lane_p99=%lldus lane_p999=%lldus lane_max=%lldus "
                 "round_avg=%lldus round_max=%lldus\n",
-                std::string(label).c_str(), lane.size(), at(0.50), at(0.99), at(0.999), lane.back() / 1000, roundAvgUs,
-                roundMaxUs);
+                std::string(label).c_str(), laneNs.size(), at(0.50), at(0.99), at(0.999), laneNs.back() / 1000,
+                roundAvgUs, roundMaxUs);
             RecordProperty(std::format("{}_lane_p50_us", label), std::to_string(at(0.50)));
             RecordProperty(std::format("{}_lane_p99_us", label), std::to_string(at(0.99)));
             RecordProperty(std::format("{}_lane_p999_us", label), std::to_string(at(0.999)));
-            RecordProperty(std::format("{}_lane_max_us", label), std::to_string(lane.back() / 1000));
+            RecordProperty(std::format("{}_lane_max_us", label), std::to_string(laneNs.back() / 1000));
             RecordProperty(std::format("{}_round_avg_us", label), std::to_string(roundAvgUs));
             RecordProperty(std::format("{}_round_max_us", label), std::to_string(roundMaxUs));
         };

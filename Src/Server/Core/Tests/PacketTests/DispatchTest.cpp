@@ -24,13 +24,13 @@ namespace
         PacketDispatcher<ETestPacket, Context> dispatcher;
         int32_t seenSession = 0;
         size_t seenBytes = 0;
-        dispatcher.Register(ETestPacket::Move, [&](const Context& context, const std::span<const byte> payload) {
+        dispatcher.Register(ETestPacket::Move, [&](const Context& context, const std::span<const byte> payloadBytes) {
             seenSession = context.sessionId;
-            seenBytes = payload.size();
+            seenBytes = payloadBytes.size();
         });
 
-        const std::array<byte, 8> payload{};
-        dispatcher.Dispatch(ETestPacket::Move, Context{7}, payload);
+        const std::array<byte, 8> payloadBytes{};
+        dispatcher.Dispatch(ETestPacket::Move, Context{7}, payloadBytes);
 
         EXPECT_EQ(seenSession, 7);
         EXPECT_EQ(seenBytes, 8u);
@@ -41,19 +41,18 @@ namespace
     TEST(DispatcherTest, UnknownPacketIsIgnored)
     {
         PacketDispatcher<ETestPacket, Context> dispatcher;
-        bool called = false;
-        dispatcher.Register(ETestPacket::Move, [&](const Context&, std::span<const byte>) { called = true; });
+        bool isCalled = false;
+        dispatcher.Register(ETestPacket::Move, [&](const Context&, std::span<const byte>) { isCalled = true; });
         dispatcher.Dispatch(ETestPacket::Unknown, Context{}, {});
-        EXPECT_FALSE(called);
+        EXPECT_FALSE(isCalled);
     }
 
-    class Handler
+    struct Handler
     {
-    public:
-        void OnChat(const Context& context, const std::span<const byte> payload)
+        void OnChat(const Context& context, const std::span<const byte> payloadBytes)
         {
             lastSession = context.sessionId;
-            lastBytes = payload.size();
+            lastBytes = payloadBytes.size();
         }
         int32_t lastSession{};
         size_t lastBytes{};
@@ -65,8 +64,8 @@ namespace
         Handler handler;
         dispatcher.Register(ETestPacket::Chat, &handler, &Handler::OnChat);
 
-        const std::array<byte, 3> payload{};
-        dispatcher.Dispatch(ETestPacket::Chat, Context{11}, payload);
+        const std::array<byte, 3> payloadBytes{};
+        dispatcher.Dispatch(ETestPacket::Chat, Context{11}, payloadBytes);
         EXPECT_EQ(handler.lastSession, 11);
         EXPECT_EQ(handler.lastBytes, 3u);
     }
@@ -100,31 +99,30 @@ namespace
     };
 
     // 디스패처가 ADL 로 찾는다.
-    [[nodiscard]] bool FromBytes(ItemsPacket& packet, const std::span<const byte> payload)
+    [[nodiscard]] bool FromBytes(ItemsPacket& packet, const std::span<const byte> payloadBytes)
     {
-        if (payload.empty() || payload.size() < 1u + std::to_integer<size_t>(payload[0]))
+        if (payloadBytes.empty() || payloadBytes.size() < 1u + std::to_integer<size_t>(payloadBytes[0]))
         {
             return false;
         }
-        for (const auto value : payload.subspan(1, std::to_integer<size_t>(payload[0])))
+        for (const auto value : payloadBytes.subspan(1, std::to_integer<size_t>(payloadBytes[0])))
         {
             packet.items.push_back(std::to_integer<int32_t>(value));
         }
         return true;
     }
 
-    class ItemsHandler
+    struct ItemsHandler
     {
-    public:
         void OnTake(const Context&, ItemsPacket&& packet)
         {
-            taken = std::move(packet.items);
+            takenItems = std::move(packet.items);
             counter = std::move(packet.counter);
         }
-        void OnRead(const Context&, const ItemsPacket& packet) { read = packet.items; }
+        void OnRead(const Context&, const ItemsPacket& packet) { readItems = packet.items; }
 
-        std::vector<int32_t> taken;
-        std::vector<int32_t> read;
+        std::vector<int32_t> takenItems;
+        std::vector<int32_t> readItems;
         CopyCounter counter;
     };
 
@@ -134,11 +132,11 @@ namespace
         ItemsHandler handler;
         dispatcher.Register(&handler, &ItemsHandler::OnTake);
 
-        const std::array<byte, 4> payload{byte{3}, byte{10}, byte{20}, byte{30}};
+        const std::array<byte, 4> payloadBytes{byte{3}, byte{10}, byte{20}, byte{30}};
         CopyCounter::s_copies = 0;
-        dispatcher.Dispatch(ETestPacket::Chat, Context{}, payload);
+        dispatcher.Dispatch(ETestPacket::Chat, Context{}, payloadBytes);
 
-        EXPECT_EQ(handler.taken, (std::vector<int32_t>{10, 20, 30}));
+        EXPECT_EQ(handler.takenItems, (std::vector<int32_t>{10, 20, 30}));
         EXPECT_EQ(CopyCounter::s_copies, 0) << "해석한 패킷을 핸들러로 옮긴다";
     }
 
@@ -148,33 +146,33 @@ namespace
         ItemsHandler handler;
         dispatcher.Register(&handler, &ItemsHandler::OnRead);
 
-        const std::array<byte, 2> shortPayload{byte{3}, byte{10}};
-        dispatcher.Dispatch(ETestPacket::Chat, Context{}, shortPayload);
-        EXPECT_TRUE(handler.read.empty()) << "형식이 깨지면 핸들러를 부르지 않는다";
+        const std::array<byte, 2> shortPayloadBytes{byte{3}, byte{10}};
+        dispatcher.Dispatch(ETestPacket::Chat, Context{}, shortPayloadBytes);
+        EXPECT_TRUE(handler.readItems.empty()) << "형식이 깨지면 핸들러를 부르지 않는다";
 
-        const std::array<byte, 2> payload{byte{1}, byte{7}};
-        dispatcher.Dispatch(ETestPacket::Chat, Context{}, payload);
-        EXPECT_EQ(handler.read, (std::vector<int32_t>{7}));
+        const std::array<byte, 2> payloadBytes{byte{1}, byte{7}};
+        dispatcher.Dispatch(ETestPacket::Chat, Context{}, payloadBytes);
+        EXPECT_EQ(handler.readItems, (std::vector<int32_t>{7}));
     }
 
     TEST(OwnerIdPeekTest, PeeksOwnerAtOffset)
     {
-        std::array<byte, 12> payload{};
+        std::array<byte, 12> payloadBytes{};
         const uint64_t sessionId = 0x1122334455667788;
-        std::memcpy(payload.data(), &sessionId, sizeof(sessionId));
-        EXPECT_EQ(Core::PeekOwnerId<uint64_t>(payload), sessionId);
+        std::memcpy(payloadBytes.data(), &sessionId, sizeof(sessionId));
+        EXPECT_EQ(Core::PeekOwnerId<uint64_t>(payloadBytes), sessionId);
 
         const uint32_t zoneId = 0xABCD;
-        std::memcpy(payload.data() + 2, &zoneId, sizeof(zoneId));
-        EXPECT_EQ(Core::PeekOwnerId<uint32_t>(payload, 2), zoneId);
+        std::memcpy(payloadBytes.data() + 2, &zoneId, sizeof(zoneId));
+        EXPECT_EQ(Core::PeekOwnerId<uint32_t>(payloadBytes, 2), zoneId);
     }
 
     TEST(OwnerIdPeekTest, ShortPayloadGivesNothing)
     {
         // offset 4 + 8 = 12 필요
-        const std::array<byte, 11> tooShort{};
-        EXPECT_FALSE(Core::PeekOwnerId<uint64_t>(tooShort, 4).has_value());
-        const std::array<byte, 12> exact{};
-        EXPECT_TRUE(Core::PeekOwnerId<uint64_t>(exact, 4).has_value());
+        const std::array<byte, 11> tooShortBytes{};
+        EXPECT_FALSE(Core::PeekOwnerId<uint64_t>(tooShortBytes, 4).has_value());
+        const std::array<byte, 12> exactBytes{};
+        EXPECT_TRUE(Core::PeekOwnerId<uint64_t>(exactBytes, 4).has_value());
     }
 }

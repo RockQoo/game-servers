@@ -9,7 +9,7 @@ namespace BotBrain
     namespace
     {
         using Common::EBotState;
-        using Core::BtStatus;
+        using Core::EBtStatus;
 
         // 공격 사거리 경계에서 서고 쏘면 서버가 본 거리와 어긋나 거절된다(OutOfRange) -- 조금 안쪽에서 선다.
         constexpr float kRangeMargin = 0.5f;
@@ -36,13 +36,13 @@ namespace BotBrain
             return best;
         }
 
-        [[nodiscard]] BtStatus Decide(Context& context, const EBotState state)
+        [[nodiscard]] EBtStatus Decide(Context& context, const EBotState state)
         {
             context.state = state;
-            return BtStatus::Running;
+            return EBtStatus::Running;
         }
 
-        [[nodiscard]] BtStatus Dead(Context& context)
+        [[nodiscard]] EBtStatus Dead(Context& context)
         {
             // 서버가 자동으로 살린다(부활 통지로 HP 가 돌아온다). 그동안은 서서 기다린다.
             return Decide(context, EBotState::Dead);
@@ -70,12 +70,12 @@ namespace BotBrain
             return true;
         }
 
-        [[nodiscard]] BtStatus Loot(Context& context)
+        [[nodiscard]] EBtStatus Loot(Context& context)
         {
             const auto* loot = Nearest(context, Common::EUnitKind::Loot, context.config->lootRange);
             if (loot == nullptr)
             {
-                return BtStatus::Failure;
+                return EBtStatus::Failure;
             }
             context.goal = loot->at;
             context.stopAt = kPickupReach - kRangeMargin;
@@ -98,16 +98,16 @@ namespace BotBrain
                 && context.now - context.memory->legStartedAt >= timeout;
         }
 
-        [[nodiscard]] BtStatus Hunt(Context& context)
+        [[nodiscard]] EBtStatus Hunt(Context& context)
         {
             if (LegOverdue(context))
             {
-                return BtStatus::Failure;
+                return EBtStatus::Failure;
             }
             const auto* monster = Nearest(context, Common::EUnitKind::Monster, context.config->huntRange);
             if (monster == nullptr)
             {
-                return BtStatus::Failure;
+                return EBtStatus::Failure;
             }
             const auto reach = std::max(context.attackRange - kRangeMargin, kRangeMargin);
             context.goal = monster->at;
@@ -120,7 +120,7 @@ namespace BotBrain
             return Decide(context, EBotState::Hunting);
         }
 
-        [[nodiscard]] BtStatus Walk(Context& context)
+        [[nodiscard]] EBtStatus Walk(Context& context)
         {
             if (!context.waypoints.empty())
             {

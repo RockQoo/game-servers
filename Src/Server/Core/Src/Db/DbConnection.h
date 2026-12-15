@@ -32,15 +32,15 @@ namespace Core
         DbConnection(const DbConnection&) = delete;
         DbConnection& operator=(const DbConnection&) = delete;
 
-        // useTransaction 이면 전체가 트랜잭션 하나(UnitOfWork 하나 = 트랜잭션 하나).
-        // outResult 에는 모든 커맨드의 집합이 실행 순서대로 이어 붙는다(SetAt/FirstRow 로 꺼낸다).
-        void Execute(std::span<const DbCommand> commands, const bool useTransaction,
-                     DbResult* outResult);
+        // shouldUseTransaction 이면 전체가 트랜잭션 하나(UnitOfWork 하나 = 트랜잭션 하나).
+        // outResultSets 에는 모든 커맨드의 집합이 실행 순서대로 이어 붙는다(SetAt/FirstRow 로 꺼낸다).
+        void Execute(std::span<const DbCommand> commands, const bool shouldUseTransaction,
+                     DbResult* outResultSets);
 
         // 중괄호 목록 → span 변환은 C++26 이라 커맨드 하나짜리를 따로 둔다.
-        void Execute(const DbCommand& command, const bool useTransaction, DbResult* outResult)
+        void Execute(const DbCommand& command, const bool shouldUseTransaction, DbResult* outResultSets)
         {
-            Execute(std::span(&command, 1), useTransaction, outResult);
+            Execute(std::span(&command, 1), shouldUseTransaction, outResultSets);
         }
 
         // 검증 도구용 대량 삽입(ODBC 파라미터 배열). 전제: SP 는 (@is_trans_outside, @value) 두 파라미터만
@@ -57,9 +57,9 @@ namespace Core
 
         void Connect();
 
-        void ExecuteOne(const DbCommand& command, const bool isTransOutside, DbResult* outResult);
+        void ExecuteOne(const DbCommand& command, const bool isTransOutside, DbResult* outResultSets);
 
-        void SetAutoCommit(const bool enabled);
+        void SetAutoCommit(const bool isEnabled);
 
         const std::string _connectionString;
 

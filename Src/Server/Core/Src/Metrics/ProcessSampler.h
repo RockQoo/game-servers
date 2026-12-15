@@ -78,7 +78,7 @@ namespace Core
             }
         };
         std::unordered_map<ThreadKey, std::string, ThreadKeyHash> _names;
-        std::vector<std::byte> _buffer;
+        std::vector<std::byte> _queryBytes;
         uint64_t _nameReads{0};
     };
 }

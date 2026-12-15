@@ -20,6 +20,6 @@ namespace Core
         std::vector<Session::WPtr> _sessions;
         // 이 크기를 넘으면 해제된 항목을 걸러낸다(Add 마다 훑지 않게)
         size_t _pruneAt{64};
-        bool _closed{false};
+        bool _isClosed{false};
     };
 }

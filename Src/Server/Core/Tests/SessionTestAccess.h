@@ -16,24 +16,24 @@ namespace Core
         [[nodiscard]] static std::vector<byte> PendingBytes(Session& session)
         {
             const std::lock_guard lock(session._pendingMutex);
-            return session._pending;
+            return session._pendingBytes;
         }
 
         // 닫기 요청이 그 자리에서 났는지 볼 때 쓴다.
         [[nodiscard]] static bool IsClosed(const Session& session)
         {
-            return session._closed.load(std::memory_order_acquire);
+            return session._isClosed.load(std::memory_order_acquire);
         }
 
         // 소켓에서 한 번에 받은 것처럼 제품 수신 경로(OnRecv)에 넣는다. 전제: 그 세션이 묶인 워커 스레드에서 부른다.
         // 소켓이 없어 다음 수신은 걸리지 않는다.
         static void Receive(Session& session, const std::span<const byte> bytes)
         {
-            if (bytes.size() > session._receiveBuffer.size())
+            if (bytes.size() > session._receiveBytes.size())
             {
                 throw std::invalid_argument("수신 한 번은 받기 버퍼 크기까지다");
             }
-            std::ranges::copy(bytes, session._receiveBuffer.begin());
+            std::ranges::copy(bytes, session._receiveBytes.begin());
             session.OnRecv(static_cast<DWORD>(bytes.size()), 0);
         }
 
@@ -61,9 +61,9 @@ namespace Core
             session->_worker.Post([session, result, level, name] {
                 DWORD value = 0;
                 int32_t length = sizeof(value);
-                const bool ok = session->_socket != INVALID_SOCKET
+                const bool isQueried = session->_socket != INVALID_SOCKET
                     && ::getsockopt(session->_socket, level, name, reinterpret_cast<char*>(&value), &length) == 0;
-                result->set_value(ok ? std::optional<DWORD>{value} : std::nullopt);
+                result->set_value(isQueried ? std::optional<DWORD>{value} : std::nullopt);
             });
             if (future.wait_for(std::chrono::seconds(5)) != std::future_status::ready)
             {

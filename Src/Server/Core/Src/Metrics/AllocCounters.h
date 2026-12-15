@@ -58,7 +58,7 @@ namespace Core
         AllocCounters& operator=(const AllocCounters&) = delete;
 
         // 레인·io 스레드 전에 한 번. 도중에 바꿔도 깨지지 않고 몇 번이 빠지거나 더해질 뿐이다.
-        void SetEnabled(const bool enabled) noexcept { _counters.SetEnabled(enabled); }
+        void SetEnabled(const bool isEnabled) noexcept { _counters.SetEnabled(isEnabled); }
         [[nodiscard]] bool IsEnabled() const noexcept { return _counters.IsEnabled(); }
 
         void Add(const EAllocSite site, const uint64_t count = 1) noexcept

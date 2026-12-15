@@ -5,40 +5,40 @@ namespace Core
 {
     std::span<const std::byte> ByteWriter::Data() const
     {
-        return _buffer;
+        return _bytes;
     }
 
     std::size_t ByteWriter::Size() const
     {
-        return _buffer.size();
+        return _bytes.size();
     }
 
     std::size_t ByteWriter::Capacity() const
     {
-        return _buffer.capacity();
+        return _bytes.capacity();
     }
 
     bool ByteWriter::IsValid() const
     {
-        return _valid;
+        return _isValid;
     }
 
     void ByteWriter::Clear()
     {
         // vector::clear는 capacity를 줄이지 않는다
-        _buffer.clear();
-        _valid = true;
+        _bytes.clear();
+        _isValid = true;
     }
 
     bool ByteWriter::WriteCount(const std::size_t count)
     {
         if (count > kMaxCount)
         {
-            _valid = false;
+            _isValid = false;
             return false;
         }
         *this << static_cast<uint16_t>(count);
-        return _valid;
+        return _isValid;
     }
 
     void ByteWriter::WriteString(const void* data, const std::size_t size)
@@ -51,9 +51,9 @@ namespace Core
 
     void ByteWriter::WriteCString(const char* value)
     {
-        if (!_valid || value == nullptr)
+        if (!_isValid || value == nullptr)
         {
-            _valid = false;
+            _isValid = false;
             return;
         }
         // 널 문자를 kMaxCount + 1바이트까지만 찾는다. 그보다 길면 어차피 쓸 수 없으므로 끝까지 훑지 않는다.

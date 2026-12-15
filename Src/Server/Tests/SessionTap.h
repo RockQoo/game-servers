@@ -10,7 +10,7 @@
 #include "Server/Core/Tests/SessionTestAccess.h"
 
 // 서버 콘텐츠 테스트(GatewayTests·WorldTests·ZoneTests) 공용: 소켓 없는 진짜 Session 으로 "보낸" 패킷을 꺼내 본다.
-// INVALID_SOCKET 으로 만들고 Start 하지 않으며 워커(IoWorker)도 띄우지 않으므로, SendPacket 은 프레임을 송신 적재(_pending)에
+// INVALID_SOCKET 으로 만들고 Start 하지 않으며 워커(IoWorker)도 띄우지 않으므로, SendPacket 은 프레임을 송신 적재(_pendingBytes)에
 // 보낸 순서대로 이어 붙이기만 한다. 링크를 가짜로 바꾸지 않고 제품 송신 경로(Common::SendPlayerStream 등)를 그대로 지나게 하려는 것이다.
 namespace TestSupport
 {

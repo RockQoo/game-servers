@@ -17,12 +17,12 @@ namespace Core
 
         [[nodiscard]] std::vector<T> TakeAll()
         {
-            std::vector<T> taken;
+            std::vector<T> takenItems;
 
             std::scoped_lock lock(_mutex);
-            taken.swap(_items);
+            takenItems.swap(_items);
 
-            return taken;
+            return takenItems;
         }
 
     private:

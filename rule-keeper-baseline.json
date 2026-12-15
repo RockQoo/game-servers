@@ -6421,13 +6421,6 @@
       "count": 1
     },
     {
-      "fingerprint": "85f7a3ee408bcf3f18251e2d4fc622d3",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Src/Ai/BehaviorTree.h",
-      "text": "enum class BtStatus : uint8_t",
-      "count": 1
-    },
-    {
       "fingerprint": "283bba0a76c6fca5bed1589e59759406",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/ConfigFile.cpp",
@@ -6439,41 +6432,6 @@
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Base/ConfigFile.cpp",
       "text": "line.erase(0, 3);",
-      "count": 1
-    },
-    {
-      "fingerprint": "b63bf90fd0c8e03d56f3ca702fc2a603",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/ConfigFile.h",
-      "text": "bool _loaded{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "a2acbc0d8c9c06641bc0b0e73f85ef66",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Base/ConfigFile.h",
-      "text": "mutable std::unordered_set<std::string> _used;",
-      "count": 1
-    },
-    {
-      "fingerprint": "2155cf65f789e684856759aadf4eeee0",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "bool ok = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "2b6a2ce15e7c20c72df67833628287d6",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "const auto ok = ::MiniDumpWriteDump(static_cast<HANDLE>(snapshot), ::GetCurrentProcessId(), file, type,",
-      "count": 1
-    },
-    {
-      "fingerprint": "4332107c40f0d055e9e79f51ca12563c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "const auto safe =",
       "count": 1
     },
     {
@@ -6491,38 +6449,10 @@
       "count": 1
     },
     {
-      "fingerprint": "7f9791a2d859a1677e155a290f6c4fe7",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "const auto crash = _exception != nullptr;",
-      "count": 1
-    },
-    {
       "fingerprint": "8ef7857c00e9a842c2be7f3dfd80ce60",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
       "text": "bool WriteDumpFile()",
-      "count": 1
-    },
-    {
-      "fingerprint": "f8bd8b01d4d30902426090c56d314b23",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "bool _ok{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "095b33cca63487e014e9cc96a1566a98",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "std::array<wchar_t, MAX_PATH> module{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "80859b097585a3c4c1d00917d60f3341",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "std::array<wchar_t, 48> _reason{};",
       "count": 1
     },
     {
@@ -6533,10 +6463,10 @@
       "count": 1
     },
     {
-      "fingerprint": "3cfb6222e7fa7a2b66e564c5d0e53e30",
+      "fingerprint": "55e84f576061728c7634220584a55787",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "std::array<wchar_t, 48> _reason{};",
+      "text": "std::array<wchar_t, 48> _reasonChars{};",
       "count": 1
     },
     {
@@ -6544,20 +6474,6 @@
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Base/CrashDump.h",
       "text": "std::chrono::milliseconds afterCrashTimeout{1000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "358303dbd36bcbf3e7a422b4be95c777",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/CsvFile.cpp",
-      "text": "bool wasQuoted = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c6d2ada592afec91b63b77e2f6a14253",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/CsvFile.cpp",
-      "text": "bool quoted = false;",
       "count": 1
     },
     {
@@ -6582,27 +6498,6 @@
       "count": 1
     },
     {
-      "fingerprint": "030f906adf0e59117169d1bbac61337e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/RUID.h",
-      "text": "bool _initialized{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "7aca07089f5a59059da3a3d11ee8ad80",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/RUID.h",
-      "text": "[[nodiscard]] static bool Initialized() noexcept;",
-      "count": 1
-    },
-    {
-      "fingerprint": "87a797531a33ce6fa22b4972c4d1ec5e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/RUID.h",
-      "text": "[[nodiscard]] bool Initialized() const noexcept { return _initialized; }",
-      "count": 1
-    },
-    {
       "fingerprint": "949a3f7ef0c88f268646c2b6531e4e56",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Base/RUID.h",
@@ -6624,17 +6519,17 @@
       "count": 1
     },
     {
-      "fingerprint": "214be0b5cdfa9b3011d5dedc3a5ed1f5",
+      "fingerprint": "3d9d6cd14b2bfdfb7dadf08a02c81ffd",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "bool AppendUtf8(const char32_t codePoint, std::string& out)",
+      "text": "bool TryAppendUtf8(const char32_t codePoint, std::string& out)",
       "count": 1
     },
     {
-      "fingerprint": "ee1c58f5ea8218e1771b1d0bb2bd44c0",
+      "fingerprint": "f4bc7130f64291d7f3f8a989885e66f9",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/Utf8.cpp",
-      "text": "bool DecodeCodePoint(const std::string_view in, std::size_t& pos, char32_t& codePoint)",
+      "text": "bool TryDecodeCodePoint(const std::string_view in, std::size_t& pos, char32_t& codePoint)",
       "count": 1
     },
     {
@@ -6813,38 +6708,24 @@
       "count": 2
     },
     {
-      "fingerprint": "27b6d997aac27bfb0de6160234b2af77",
+      "fingerprint": "326e1e54b29276d55ce14acfdf3185b7",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "bool DecodeUtf8(const std::string_view in, std::basic_string<C, Traits, Alloc>& out)",
+      "text": "bool TryDecodeUtf8(const std::string_view in, std::basic_string<C, Traits, Alloc>& out)",
       "count": 1
     },
     {
-      "fingerprint": "681ba42365e8623b95435d191dd32874",
+      "fingerprint": "be7cbc3a1a5a139e17b6e2f84234d4cd",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "bool EncodeUtf8(const std::basic_string_view<C> in, std::string& out)",
+      "text": "bool TryEncodeUtf8(const std::basic_string_view<C> in, std::string& out)",
       "count": 1
     },
     {
-      "fingerprint": "91813849816e2ca180388d8e95f3af57",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "bool DecodeCodePoint(const std::string_view in, std::size_t& pos, char32_t& codePoint);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f541d36a7d3acea3daffb3694007d4aa",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "bool AppendUtf8(const char32_t codePoint, std::string& out);",
-      "count": 1
-    },
-    {
-      "fingerprint": "8a550b1fafd00ec239d76db706908e12",
+      "fingerprint": "d0ba691bc3efcc56885ddc4b44b6c51a",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/Utf8.h",
-      "text": "bool EncodeUtf8(const std::basic_string_view<C> in, std::string& out)",
+      "text": "bool TryEncodeUtf8(const std::basic_string_view<C> in, std::string& out)",
       "count": 1
     },
     {
@@ -6897,20 +6778,6 @@
       "count": 2
     },
     {
-      "fingerprint": "58141684d3bb1013973a18fe817be3c0",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Console/ShutdownSignal.cpp",
-      "text": "bool processEndsOnReturn = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "95a86d8e28190eeb69915472366ad43f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Console/ShutdownSignal.cpp",
-      "text": "bool s_finished{false};",
-      "count": 1
-    },
-    {
       "fingerprint": "3d92b98eac2e66528cc4d9026929d829",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Console/ShutdownSignal.cpp",
@@ -6918,192 +6785,10 @@
       "count": 1
     },
     {
-      "fingerprint": "0055f44fd074a6adaff92c124f96e6c4",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/AutoSpCommands.h",
-      "text": "[[nodiscard]] bool Empty() const noexcept { return _commands.empty(); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "069e24a0f2b96a78e9d5e530b00ba338",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/AutoSpCommands.h",
-      "text": "AutoSpCommands(const uint64_t ownerId, const bool useTransaction,",
-      "count": 1
-    },
-    {
-      "fingerprint": "142b76a629b11cda63561c4bb78df9b3",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/AutoSpCommands.h",
-      "text": "AutoSpCommands(const uint64_t ownerId, const bool useTransaction, DbCallback callback)",
-      "count": 1
-    },
-    {
-      "fingerprint": "67108b26b2f02e3a3d7439c8e7dee81c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/AutoSpCommands.h",
-      "text": "(const uint64_t callbackOwnerId, const bool succeeded, const DbResult& dbResult)",
-      "count": 1
-    },
-    {
-      "fingerprint": "7fd146b36aea9e2d1b76d7f07ac198ab",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/AutoSpCommands.h",
-      "text": "AutoSpCommands(const uint64_t ownerId, const bool useTransaction)",
-      "count": 1
-    },
-    {
-      "fingerprint": "916eca4394a9c0353cba4dcb274cf458",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/AutoSpCommands.h",
-      "text": "const bool useTransaction, DbCallback callback)",
-      "count": 1
-    },
-    {
-      "fingerprint": "9da486448fb2cab7377e8fb9385f9698",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/AutoSpCommands.h",
-      "text": "const bool _useTransaction;",
-      "count": 1
-    },
-    {
-      "fingerprint": "9da7e9976ce9ac76f2a759a3eae535af",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/AutoSpCommands.h",
-      "text": "(const uint64_t callbackOwnerId, const bool succeeded, const DbResult& dbResult)",
-      "count": 1
-    },
-    {
-      "fingerprint": "a4a4f65d0d51fe51f9a8a2affc4fbb40",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/DbCommand.h",
-      "text": "using DbCallback = std::function<void(const uint64_t ownerId, const bool succeeded, const DbResult& dbResult)>;",
-      "count": 1
-    },
-    {
-      "fingerprint": "1ce3380df21f3d0b71d91d291a8ffb54",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbCommand.h",
-      "text": "using DbCallback = std::function<void(const uint64_t ownerId, const bool succeeded, const DbResult& dbResult)>;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3d6a93f628efab418cd5144822c2bbb6",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbCommand.h",
-      "text": "[[nodiscard]] inline const DbResultSet& SetAt(const DbResult& dbResult, const size_t index)",
-      "count": 1
-    },
-    {
-      "fingerprint": "46a23315dcf884fb777ea8960750b6e0",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbCommand.h",
-      "text": "[[nodiscard]] inline std::optional<int64_t> GetInt64(const DbRow& row, const size_t index)",
-      "count": 1
-    },
-    {
-      "fingerprint": "4f807575d261baa4ced2e90ec3117efd",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbCommand.h",
-      "text": "[[nodiscard]] inline std::optional<std::string> GetString(const DbRow& row, const size_t index)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6ce44874e8dc3a2b3d02eda845117886",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbCommand.h",
-      "text": "[[nodiscard]] inline const DbRow* FirstRow(const DbResult& dbResult, const size_t index = 0)",
-      "count": 1
-    },
-    {
-      "fingerprint": "784563077a576026f08ca1425ae889d7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbCommand.h",
-      "text": "const auto& set = SetAt(dbResult, index);",
-      "count": 1
-    },
-    {
-      "fingerprint": "dd74cf57476846e8e4fef284d16131b0",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbCommand.h",
-      "text": "static const DbResultSet s_empty;",
-      "count": 1
-    },
-    {
-      "fingerprint": "559fe8caa8f22407db4b1c63e79abad0",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "bool _committed{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b2caa4eb69f6b0cb92be727391f6032f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "void DbConnection::Execute(const std::span<const DbCommand> commands, const bool useTransaction,",
-      "count": 1
-    },
-    {
       "fingerprint": "c14f0ee218e6d0184b41403f82b8ee4b",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
       "text": "[[nodiscard]] bool MoveToNextResult(void* statement, const std::string_view procedure)",
-      "count": 1
-    },
-    {
-      "fingerprint": "de20480517f5976057252011bbf00292",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "void DbConnection::SetAutoCommit(const bool enabled)",
-      "count": 1
-    },
-    {
-      "fingerprint": "52f4d44a1922d7ce1700d3cc59686475",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "std::array<wchar_t, 512> buffer{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "66282357e555085de89e8b00f18550e1",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "DbResult* outResult)",
-      "count": 1
-    },
-    {
-      "fingerprint": "687355cddfef46c8a910db5bc8d53f1e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "DbRow row;",
-      "count": 1
-    },
-    {
-      "fingerprint": "6fc8a616974c2b51103d50819e07cf12",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "std::array<SQLWCHAR, 1024> message{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8f0db64e8a95f0798fe9b04b75d5e392",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "const auto isTextColumn = columns",
-      "count": 1
-    },
-    {
-      "fingerprint": "a985ffd0661dbd7f7408c39637de2d9d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "void DbConnection::ExecuteOne(const DbCommand& command, const bool isTransOutside, DbResult* outResult)",
-      "count": 1
-    },
-    {
-      "fingerprint": "dd3fdf5193dd0e82bcadfef007b904da",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "std::array<SQLWCHAR, 6> state{};",
       "count": 1
     },
     {
@@ -7121,17 +6806,10 @@
       "count": 1
     },
     {
-      "fingerprint": "5a678a33cc80645fe44321729643df86",
+      "fingerprint": "9ace50385bd88f55705eebcee5d83d7d",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "void DbConnection::ExecuteOne(const DbCommand& command, const bool isTransOutside, DbResult* outResult)",
-      "count": 1
-    },
-    {
-      "fingerprint": "844585580c7d2b8e83c095706e325f40",
-      "ruleId": "RKCPP006",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "void DbConnection::Execute(const std::span<const DbCommand> commands, const bool useTransaction,",
+      "text": "void DbConnection::Execute(const std::span<const DbCommand> commands, const bool shouldUseTransaction,",
       "count": 1
     },
     {
@@ -7142,6 +6820,13 @@
       "count": 1
     },
     {
+      "fingerprint": "f74aac5dbdc2aecd50e3f6797c72becc",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
+      "text": "void DbConnection::ExecuteOne(const DbCommand& command, const bool isTransOutside, DbResult* outResultSets)",
+      "count": 1
+    },
+    {
       "fingerprint": "7a70be185c04f305c79187f90ef73aaf",
       "ruleId": "RKCPP015",
       "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
@@ -7149,24 +6834,24 @@
       "count": 1
     },
     {
-      "fingerprint": "5598181973fb5322273211fbd27290b9",
+      "fingerprint": "1e848da5ea642db63104d7bced84e88a",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "std::array<wchar_t, 512> buffer{};",
+      "text": "std::array<wchar_t, 512> bufferChars{};",
       "count": 1
     },
     {
-      "fingerprint": "6477d62f6089a19cf69762889358ee92",
+      "fingerprint": "330af9227c1e8a797150fb8ebd0c9161",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "std::array<SQLWCHAR, 1024> message{};",
+      "text": "std::array<SQLWCHAR, 6> stateChars{};",
       "count": 1
     },
     {
-      "fingerprint": "c6ba57867b6f123bbe111ab0a3003820",
+      "fingerprint": "725d41d7845f69f7cecb2b49eb3292d4",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "std::array<SQLWCHAR, 6> state{};",
+      "text": "std::array<SQLWCHAR, 1024> messageChars{};",
       "count": 1
     },
     {
@@ -7177,55 +6862,6 @@
       "count": 1
     },
     {
-      "fingerprint": "12c1cf9f59263a88579dc26f0b02d70b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/DbConnection.h",
-      "text": "void SetAutoCommit(const bool enabled);",
-      "count": 1
-    },
-    {
-      "fingerprint": "2b7125d68445218a1d206be09a1ca262",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/DbConnection.h",
-      "text": "void Execute(const DbCommand& command, const bool useTransaction, DbResult* outResult)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6b9e5f5943bfbb9224c39037104bdd1c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/DbConnection.h",
-      "text": "void Execute(std::span<const DbCommand> commands, const bool useTransaction,",
-      "count": 1
-    },
-    {
-      "fingerprint": "93a4a0db920b1366ccd650a0f1ee012d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.h",
-      "text": "void ExecuteOne(const DbCommand& command, const bool isTransOutside, DbResult* outResult);",
-      "count": 1
-    },
-    {
-      "fingerprint": "9a76bae2633f6a6b637f83de063b7097",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.h",
-      "text": "DbResult* outResult);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f97cd1d18e1d5881e63c9c3e882d1e0a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Db/DbConnection.h",
-      "text": "void Execute(const DbCommand& command, const bool useTransaction, DbResult* outResult)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6d8b1e62cd19583df27b0bb0b7136e88",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Log/LogEntry.h",
-      "text": "bool _enabled;",
-      "count": 1
-    },
-    {
       "fingerprint": "381963eaf953b975fdb744a533ca1309",
       "ruleId": "RKCPP014",
       "path": "Src/Server/Core/Src/Log/LogProxy.h",
@@ -7233,10 +6869,10 @@
       "count": 1
     },
     {
-      "fingerprint": "23e5ac9410688b517bccbdeffce837a4",
-      "ruleId": "RKCPP019",
+      "fingerprint": "a9fcd740a34f13e647fad000ad044427",
+      "ruleId": "SUPPRESSION:NOLINTBEGIN:modernize-use-nodiscard",
       "path": "Src/Server/Core/Src/Log/LogProxy.h",
-      "text": "// NOLINTBEGIN(modernize-use-nodiscard)",
+      "text": "// NOLINTBEGIN(modernize-use-nodiscard): 돌려준 LogEntry 를 버리는 것이 정상 사용이다(위 주석)",
       "count": 1
     },
     {
@@ -7268,20 +6904,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c2b27124a2f1462fdcb5436be6992e96",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Log/Logger.h",
-      "text": "bool _active{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6efa033310eaadfc8268f44ffe9cb06b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/AllocCounters.h",
-      "text": "void SetEnabled(const bool enabled) noexcept { _counters.SetEnabled(enabled); }",
-      "count": 1
-    },
-    {
       "fingerprint": "0a3e5c86efd2c29f58f5a2b45a1f7a49",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Metrics/LatencyHistogram.cpp",
@@ -7310,34 +6932,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0adebfcff62b0ea78703de285d3688f4",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
-      "text": "bool lastRoundWhole = RunRound(callback, false);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6a7b91034cc0cfbf8f0b2cd631769099",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
-      "text": "bool whole = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "6fb4b5268061e859c1afea6118201579",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
-      "text": "void EnablePerfMetrics(const bool enabled, const bool countAllocs) noexcept",
-      "count": 2
-    },
-    {
-      "fingerprint": "ceafb7465aed93cba05b7fc8fe1439e6",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
-      "text": "bool PerfReporter::RunRound(const Callback& callback, const bool report) noexcept",
-      "count": 1
-    },
-    {
       "fingerprint": "192d24353b1201263c93d81c4aa3ec4c",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
@@ -7345,10 +6939,10 @@
       "count": 1
     },
     {
-      "fingerprint": "7647d435b660682a03e19c75889efda8",
+      "fingerprint": "dd194c417d70167d6adf2276b8802246",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
-      "text": "bool PerfReporter::RunRound(const Callback& callback, const bool report) noexcept",
+      "text": "bool PerfReporter::RunRound(const Callback& callback, const bool shouldReport) noexcept",
       "count": 1
     },
     {
@@ -7359,38 +6953,10 @@
       "count": 2
     },
     {
-      "fingerprint": "1e1cb75865ccd3082bebee1b156c8ca6",
+      "fingerprint": "ffc292c69cf048c8f0851dd705e4f72f",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Metrics/PerfReporter.h",
-      "text": "void EnablePerfMetrics(const bool enabled, const bool countAllocs) noexcept;",
-      "count": 2
-    },
-    {
-      "fingerprint": "6a8bffbd6cafaa3a92929f919ce75e28",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/PerfReporter.h",
-      "text": "bool RunRound(const Callback& callback, bool report) noexcept;",
-      "count": 2
-    },
-    {
-      "fingerprint": "b6a75d8def25fc86810757f74ff89475",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/PerfReporter.h",
-      "text": "bool _stopping{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "22c34dac331a0489fe26511569cd1e16",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "std::unordered_map<ThreadKey, std::string, ThreadKeyHash> seen;",
-      "count": 1
-    },
-    {
-      "fingerprint": "7fbe4e1ec0dd32ced1b64a961511408c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "std::unordered_map<uint32_t, const ThreadSample*> before;",
+      "text": "bool RunRound(const Callback& callback, bool shouldReport) noexcept;",
       "count": 1
     },
     {
@@ -7408,13 +6974,6 @@
       "count": 1
     },
     {
-      "fingerprint": "16a4a3888c917484d2ef0b6de29c1a2d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "_buffer.resize(std::max<size_t>(needed, _buffer.size()) + 64 * 1024);",
-      "count": 2
-    },
-    {
       "fingerprint": "3086efd428d4a497ed010adde35d196c",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
@@ -7427,13 +6986,6 @@
       "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
       "text": "return static_cast<double>(std::max<int64_t>(cpu100ns, 0)) * 100.0 / interval100ns;",
       "count": 1
-    },
-    {
-      "fingerprint": "3fcf760cd603337dfb27bc09f9d35712",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
-      "text": "_buffer.resize(512 * 1024);",
-      "count": 2
     },
     {
       "fingerprint": "4f6f9ed6bc59250198eb36ab60aa033b",
@@ -7450,6 +7002,13 @@
       "count": 1
     },
     {
+      "fingerprint": "630265328da6e553b50b404b8e7b10af",
+      "ruleId": "readability-magic-numbers",
+      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
+      "text": "_queryBytes.resize(512 * 1024);",
+      "count": 2
+    },
+    {
       "fingerprint": "80bdce9b8c697412c0cb394441020292",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
@@ -7457,17 +7016,17 @@
       "count": 1
     },
     {
+      "fingerprint": "f2fcbec525642ab13b731094d38410cb",
+      "ruleId": "readability-magic-numbers",
+      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
+      "text": "_queryBytes.resize(std::max<size_t>(needed, _queryBytes.size()) + 64 * 1024);",
+      "count": 2
+    },
+    {
       "fingerprint": "fcdd4e731fb01546c025b1c55c11c141",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
       "text": "return static_cast<int64_t>((static_cast<uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d9859a646bc8319e75a57140c97cf046",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Metrics/ProcessSampler.h",
-      "text": "std::vector<std::byte> _buffer;",
       "count": 1
     },
     {
@@ -7478,38 +7037,10 @@
       "count": 1
     },
     {
-      "fingerprint": "381355827dabba8f5f55a762a0c1580a",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/ServerMetrics.cpp",
-      "text": "const bool perfEnabled = _perfInterval > std::chrono::milliseconds::zero();",
-      "count": 1
-    },
-    {
-      "fingerprint": "96bd2c24e141b709004fb21a3b050345",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/ServerMetrics.cpp",
-      "text": "bool ServerMetrics::Enable(const std::chrono::milliseconds perfInterval, const bool countAllocs)",
-      "count": 1
-    },
-    {
-      "fingerprint": "bc4c389ddf9aa4a02d723f4cf7724827",
+      "fingerprint": "aaee030c124750ea945ef5f468e5f86f",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Metrics/ServerMetrics.h",
-      "text": "bool Enable(const std::chrono::milliseconds perfInterval, const bool countAllocs);",
-      "count": 2
-    },
-    {
-      "fingerprint": "3d2401a20ba14f7e44eeba7220f99346",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/StripedCounters.h",
-      "text": "std::atomic<bool> _enabled{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e2aa2975bf71afa26e5a3195f6855d4b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/StripedCounters.h",
-      "text": "void SetEnabled(const bool enabled) noexcept { _enabled.store(enabled, std::memory_order_relaxed); }",
+      "text": "bool Enable(const std::chrono::milliseconds perfInterval, const bool shouldCountAllocs);",
       "count": 1
     },
     {
@@ -7538,34 +7069,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Network/Connector.cpp",
       "text": "void Connector::DoConnect()",
-      "count": 1
-    },
-    {
-      "fingerprint": "93c5a04b4e00b83f5404cbbabd77cdc3",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Connector.h",
-      "text": "std::atomic<bool> _stopped{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "f4ae876165fd74826c384dba3887f5f9",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Connector.h",
-      "text": "std::atomic<bool> _finished{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "73f9882322ba78fa5d9e1d4ac045add7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/IPacketHandler.h",
-      "text": "const std::span<const byte> payload) = 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "4f0c38f245fd4cac24277c2419a18b70",
-      "ruleId": "RKCPP013",
-      "path": "Src/Server/Core/Src/Network/IoOperation.h",
-      "text": "struct IoOperation : OVERLAPPED",
       "count": 1
     },
     {
@@ -7604,62 +7107,6 @@
       "count": 1
     },
     {
-      "fingerprint": "16e5635eeb8f6b4ac95e068e61934828",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Listener.h",
-      "text": "std::atomic<bool> _stopped{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6bed5440c33c583cc156d5df83f77b06",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/Listener.h",
-      "text": "std::array<char, kAddressLength * 2> addressBuffer{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "7e27dadabe1e497187268b819907713a",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Service.h",
-      "text": "bool _started{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "fa455d59ec2db038c3601fdbe1f15a32",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Service.h",
-      "text": "bool _stopped{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6d23ee28dd76a0ed97f9fb4d468b0cd4",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Session.cpp",
-      "text": "bool needFlush = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "01b5dfd5d9a000308a4866b6e621f464",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/Session.cpp",
-      "text": "std::vector<byte> frame;",
-      "count": 1
-    },
-    {
-      "fingerprint": "0c71641a613a3f783f22a406ed60654b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/Session.cpp",
-      "text": "bool Session::SendPacket(const uint16_t packetId, const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "aea22acd3d84f3f4d0e1bdd98b68251b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/Session.cpp",
-      "text": "std::vector<byte> payload;",
-      "count": 1
-    },
-    {
       "fingerprint": "730c4d826b74157369536df330f2fcd3",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Network/Session.cpp",
@@ -7674,38 +7121,17 @@
       "count": 1
     },
     {
-      "fingerprint": "50a81e94b5ec7b9a5ab475ede98737f4",
+      "fingerprint": "a1cbdc63801ddd8ab33e8f6982227365",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "std::atomic<bool> _closeNotified{false};",
+      "text": "bool SendPacket(const TPacketId packetId, const std::span<const byte> payloadBytes)",
       "count": 1
     },
     {
-      "fingerprint": "889ede0da796f52dce6d0087ba484cbc",
+      "fingerprint": "ac30782bd62da4b15728e0692fd6eafb",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "bool _flushPosted{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "939f8a1f604ea782b90aa14a291d9212",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "std::atomic<bool> _closed{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b37ee7149c3a39a9ff236b47a052a547",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "bool _writing{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "bc17f3df4ce07ceece854db5610026e3",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "bool SendPacket(const TPacketId packetId, const std::span<const byte> payload)",
+      "text": "bool SendPacket(const uint16_t packetId, const std::span<const byte> payloadBytes);",
       "count": 1
     },
     {
@@ -7713,62 +7139,6 @@
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Network/Session.h",
       "text": "[[nodiscard]] bool TryMarkFirstPacket() noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "c147ef94efc2cc452f1aa827bf19bc6c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "bool SendPacket(const uint16_t packetId, const std::span<const byte> payload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d31480c89b0d459d905b8a71d4c9840c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "std::atomic<bool> _firstPacketMarked{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "00bb0bff3dde405bffc758573bde8354",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "std::array<byte, kReceiveBufferSize> _receiveBuffer{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "12d68e79b6021184f16287a279e3b01c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "bool SendPacket(const uint16_t packetId, const std::span<const byte> payload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6a56c7cc1a3c7eb8e961fa235289341a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "std::vector<byte> _pending;",
-      "count": 1
-    },
-    {
-      "fingerprint": "a2512f95ebebe70ad035ed8958f03b76",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "std::vector<byte> _sending;",
-      "count": 1
-    },
-    {
-      "fingerprint": "a42a3a669c08d0c42be627d474b87eaf",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "bool SendPacket(const TPacketId packetId, const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "10b500cab455258917d5c6dc6414a3ad",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Network/SessionTracker.cpp",
-      "text": "std::vector<Session::SPtr> live;",
       "count": 1
     },
     {
@@ -7786,13 +7156,6 @@
       "count": 1
     },
     {
-      "fingerprint": "ea503fbb9d915413eb22ac7ead6875ff",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/SessionTracker.h",
-      "text": "bool _closed{false};",
-      "count": 1
-    },
-    {
       "fingerprint": "ac92408df6cbaed1ea27f039e758f20a",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Network/SessionTracker.h",
@@ -7800,52 +7163,10 @@
       "count": 1
     },
     {
-      "fingerprint": "1fbfa3e6c87eed59dd527b17394655d6",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/TrafficStats.h",
-      "text": "void SetEnabled(const bool enabled) noexcept { _counters.SetEnabled(enabled); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "b924d4acacef6014b5f27469f3878196",
-      "ruleId": "cppcoreguidelines-use-enum-class",
-      "path": "Src/Server/Core/Src/Network/TrafficStats.h",
-      "text": "enum : size_t",
-      "count": 1
-    },
-    {
-      "fingerprint": "41b383968c6a5e6673305579dee8c8a9",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Src/Network/WinsockExtensions.cpp",
-      "text": "static const int32_t result = []",
-      "count": 1
-    },
-    {
-      "fingerprint": "dc69304687d957db196cce22044a1931",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Src/Network/WinsockExtensions.cpp",
-      "text": "static const WinsockExtensions extensions = []",
-      "count": 1
-    },
-    {
       "fingerprint": "fb029d0c5a434c7e1e9d6193612f9f0d",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Src/Network/WinsockExtensions.h",
       "text": "bool SetKeepAlive(SOCKET socket, const TcpKeepAlive& keepAlive);",
-      "count": 1
-    },
-    {
-      "fingerprint": "277529054a106830338122fc2975905c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Packet/ByteReader.h",
-      "text": "bool ReadBytes(void* dst, const std::size_t size)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ef57d2c45795f43b897a3be6000bbe5e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Packet/ByteReader.h",
-      "text": "bool _valid{true};",
       "count": 1
     },
     {
@@ -7877,27 +7198,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d887cbf67d7c0492214179f4397eda47",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Packet/ByteWriter.h",
-      "text": "bool _valid{true};",
-      "count": 1
-    },
-    {
-      "fingerprint": "944d438954984cb791d85dffaec04de4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/ByteWriter.h",
-      "text": "auto taken = std::move(_buffer);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f0f5950fe6e8deda833ebeb1adbbc8d3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/ByteWriter.h",
-      "text": "std::vector<std::byte> _buffer{};",
-      "count": 1
-    },
-    {
       "fingerprint": "07e27133a99f0b9b7ac5977a04565c4c",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Packet/ByteWriter.h",
@@ -7905,199 +7205,24 @@
       "count": 1
     },
     {
-      "fingerprint": "02f00036f755d96239d2a3ec4e2e8e4d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/OwnerIdPeek.h",
-      "text": "[[nodiscard]] std::optional<uint64_t> PeekOwnerId(const std::span<const byte> payload, const size_t offset = 0)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0c6ee96353b5864acbaa76063a21570a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketBuffer.cpp",
-      "text": "const std::span<const byte> incoming) const noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "67a8bd43983dea99ed9c21900fd0013b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketBuffer.cpp",
-      "text": "bool PacketBuffer::TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "95e71c39f674b01c9de6dccdd36e9f09",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketBuffer.cpp",
-      "text": "std::vector<byte> grown(newSize);",
-      "count": 1
-    },
-    {
-      "fingerprint": "bcd9e66fb0763a972a6ef5207c9afbdb",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketBuffer.cpp",
-      "text": "void PacketBuffer::MakeRoom(const std::span<const byte> incoming)",
-      "count": 1
-    },
-    {
-      "fingerprint": "da6100e58a53f3b35b6c7d7091a331bf",
+      "fingerprint": "cfde143d9cbc048abb28f45cc3f9e9a4",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Packet/PacketBuffer.cpp",
-      "text": "void PacketBuffer::MakeRoom(const std::span<const byte> incoming)",
+      "text": "void PacketBuffer::MakeRoom(const std::span<const byte> incomingBytes)",
       "count": 1
     },
     {
-      "fingerprint": "f44ae7ef1a7d16aee33b3b1e2042d857",
+      "fingerprint": "eff5fb8eb6be6c70827a7502558897ff",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Packet/PacketBuffer.cpp",
-      "text": "bool PacketBuffer::TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayload)",
+      "text": "bool PacketBuffer::TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayloadBytes)",
       "count": 1
-    },
-    {
-      "fingerprint": "36824b901630f521d3f6b43850d42a00",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketBuffer.h",
-      "text": "[[nodiscard]] bool TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "7a6024a788835cd23960f954ab23f68b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketBuffer.h",
-      "text": "std::vector<byte> _buffer;",
-      "count": 1
-    },
-    {
-      "fingerprint": "daed3809566311c638a1018f9982b8d5",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketBuffer.h",
-      "text": "void MakeRoom(std::span<const byte> incoming);",
-      "count": 1
-    },
-    {
-      "fingerprint": "ea59dc00db52ee4705f5ee31d68832ec",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketBuffer.h",
-      "text": "std::span<const byte> incoming) const noexcept;",
-      "count": 1
-    },
-    {
-      "fingerprint": "0a4cc4de721ae1c42dfa3ba054c053ad",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketDispatcher.h",
-      "text": "_handlers[TPacket::kPacketId] = [call](const TContext& context, const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "75abe769ca0e43371b636cc681509a01",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketDispatcher.h",
-      "text": "_handlers[id] = [self, method](const TContext& context, const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "98e699054a577b48a7d4fe891dabe1d4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketDispatcher.h",
-      "text": "[[nodiscard]] static std::optional<TPacket> ParsePacket(const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "a36d47d66a20c7b09aa8b76635ed0172",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketDispatcher.h",
-      "text": "void Dispatch(const TPacketId id, const TContext& context, const std::span<const byte> payload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "988967b27f5053769e2cbe550ad77a58",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Packet/PacketFramer.h",
-      "text": "[[nodiscard]] inline bool FramesFitLimit(const std::span<const byte> frames, const uint32_t maxBodySize) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "a3ab3668b1a49032fc3891d1f915f4e4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketFramer.h",
-      "text": "std::vector<byte> frame;",
-      "count": 1
-    },
-    {
-      "fingerprint": "a4ab9b73943e604c283542f549909132",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketFramer.h",
-      "text": "inline void AppendFrame(std::vector<byte>& out, const uint16_t packetId, const std::span<const byte> payload,",
-      "count": 2
-    },
-    {
-      "fingerprint": "e3b000f9f4733975064179660459ea54",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketFramer.h",
-      "text": "const std::span<const byte> payload,",
-      "count": 2
-    },
-    {
-      "fingerprint": "e7c98031bd91285ee34a267ae283b929",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketFramer.h",
-      "text": "inline void AppendFrame(std::vector<byte>& out, const TPacketId packetId, const std::span<const byte> payload,",
-      "count": 2
     },
     {
       "fingerprint": "68bdb85241d8cba7147978bcb3cca531",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Packet/PacketHeader.h",
       "text": "static_assert(sizeof(PacketHeader) == 6, \"PacketHeader는 6바이트로 빈틈없이 패킹되어야 한다\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "d97166a51d768891193d8bff740c3022",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Packet/PacketVisit.h",
-      "text": "[[nodiscard]] EPacketVisit VisitPacketAs([[maybe_unused]] const std::span<const std::byte> payload,",
-      "count": 1
-    },
-    {
-      "fingerprint": "2f329bc25819cc879e53cb00b7e8867a",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Pipeline/LaneSet.h",
-      "text": "static void SetActivityEnabled(const bool enabled) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "38446fc62da36a287b2a32036717e849",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Pipeline/LaneSet.h",
-      "text": "bool _running{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "5ed2703cdab2490f17f44688567d6dbd",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Pipeline/LaneSet.h",
-      "text": "const bool counted = ActivityEnabled().load(std::memory_order_relaxed);",
-      "count": 1
-    },
-    {
-      "fingerprint": "66082f7398d7e9c73bc33a0a15e934f5",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Pipeline/LaneSet.h",
-      "text": "bool stopping{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "851ce46e5772f045b3fd9d7c5d4384c8",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Pipeline/LaneSet.h",
-      "text": "static std::atomic<bool> s_enabled{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e3f96c5cb6dd7419d34436b07302c5ae",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Pipeline/LaneSet.h",
-      "text": "std::deque<Message::UPtr> queue;",
       "count": 1
     },
     {
@@ -8122,38 +7247,10 @@
       "count": 1
     },
     {
-      "fingerprint": "c26e1d32ee0b1b088d7d8a34a7c51e8f",
-      "ruleId": "RKCPP013",
-      "path": "Src/Server/Core/Src/Pipeline/MessageProcessor.h",
-      "text": "class MessageProcessor",
-      "count": 1
-    },
-    {
-      "fingerprint": "17b0fcd8bb347674850c9fa999f185df",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Pipeline/MessageProducer.h",
-      "text": "MessageProducer(const EProducerType producerType, const int32_t laneCount, const bool useHash)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2ba9637cd709219269d7e61151b60987",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Pipeline/MessageProducer.h",
-      "text": "const bool _useHash{true};",
-      "count": 1
-    },
-    {
       "fingerprint": "fbce644cac4513e3562cd70c09021f47",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Pipeline/MessageProducer.h",
       "text": "struct alignas(64) LaneCounter",
-      "count": 1
-    },
-    {
-      "fingerprint": "f91d1ed68d759f95087e6c22478d0789",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "void InitProducer(const EProducerType producerType, const int32_t laneCount, const bool useHash = true)",
       "count": 1
     },
     {
@@ -8171,53 +7268,18 @@
       "count": 1
     },
     {
-      "fingerprint": "2fafc535d6c3d4e660f2b3224a82a1dc",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "template <EProducerType T_PRODUCER_TYPE>",
-      "count": 1
-    },
-    {
-      "fingerprint": "3e579f8ad2b582a9322259a2705912c6",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "template <EProducerType T_PRODUCER_TYPE, typename TMsgId, typename TFillBody>",
-      "count": 1
-    },
-    {
-      "fingerprint": "526a15d3cb3b8a8037f01b34ed04f80b",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "template <EProducerType T_PRODUCER_TYPE, typename TMsgId>",
-      "count": 1
-    },
-    {
-      "fingerprint": "c5d7eeb4f3c1aa543506af157252dd81",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "template <EProducerType T_PRODUCER_TYPE, typename TMsgId, typename TBody>",
-      "count": 2
-    },
-    {
-      "fingerprint": "fff56592d099de0121ca99f93dc8689b",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "constexpr auto toUs = [](const int64_t ns) { return ns / 1000; };",
-      "count": 2
-    },
-    {
-      "fingerprint": "675df7d67990028082c1e8771c69137d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
-      "text": "constexpr auto toUs = [](const int64_t ns) { return ns / 1000; };",
-      "count": 2
-    },
-    {
       "fingerprint": "787f407b5174f62388f1682fa774c1ee",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
       "text": "return static_cast<double>(ns) * 100.0 / static_cast<double>(intervalNs);",
       "count": 1
+    },
+    {
+      "fingerprint": "b9039f8bc97478fce7733b71063ebad6",
+      "ruleId": "readability-magic-numbers",
+      "path": "Src/Server/Core/Src/Pipeline/ProducerHolder.h",
+      "text": "constexpr auto kToUs = [](const int64_t ns) { return ns / 1000; };",
+      "count": 2
     },
     {
       "fingerprint": "cc7db4c4332572cafd3c635bc718f1c3",
@@ -8234,52 +7296,10 @@
       "count": 1
     },
     {
-      "fingerprint": "288f5f3fd8bfa29975d934c436d9aeaa",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Pipeline/Types.h",
-      "text": "const bool useHash) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "deed6b75355a469f237f02b16f25fac7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Sync/LockedQueue.h",
-      "text": "std::vector<T> taken;",
-      "count": 1
-    },
-    {
-      "fingerprint": "5736d5ec8faa6537b4f6fdf0918ba357",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Sync/RwLocked.h",
-      "text": "bool uniqueLocked{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "0f1228259481da335454a4468e29bd66",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Src/Sync/RwLocked.h",
-      "text": "std::array<Entry, kMaxLockDepth> _stack{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "1e048d5b74bd6b51d53129eceddd0800",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Thread/WorkerPool.cpp",
-      "text": "bool stopping = false;",
-      "count": 1
-    },
-    {
       "fingerprint": "6f769d48542d99867514f68ece1cea24",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Thread/WorkerPool.cpp",
       "text": "void WorkerPool::Run(const size_t count, void* const context, const RangeFn fn)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0f4ff089c05a542e0ba74b505f251f9f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Thread/WorkerPool.h",
-      "text": "bool _stopping{false};",
       "count": 1
     },
     {
@@ -8290,41 +7310,6 @@
       "count": 1
     },
     {
-      "fingerprint": "07220d079fa5babcfc2ef9228088149f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Timer/RepeatingTimer.h",
-      "text": "std::atomic<bool> _running{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "90ad2468bd7366331affba26e4018e1e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Timer/RepeatingTimer.h",
-      "text": "bool _bypassing{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "1e9e1112fe6665e35e8c1b8148125f12",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/BaseTests/RuidTest.cpp",
-      "text": "std::vector<RUID> all;",
-      "count": 1
-    },
-    {
-      "fingerprint": "b8cbfb293b7449fe210f14a5f67fb48a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/BaseTests/RuidTest.cpp",
-      "text": "std::unordered_set<RUID> seen;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e1cc7c238e31c114d91c538ba24ff6fc",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/BaseTests/RuidTest.cpp",
-      "text": "std::vector<std::vector<RUID>> perThread(kThreads);",
-      "count": 1
-    },
-    {
       "fingerprint": "f96a7e0fc7e47e1eb9c6e01e527c7272",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/BaseTests/RuidTest.cpp",
@@ -8332,94 +7317,10 @@
       "count": 1
     },
     {
-      "fingerprint": "ea071ba3163713604f46c4c29aaf8e36",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Tests/BaseTests/RuidTest.cpp",
-      "text": "constexpr RUID id = (int64_t{1000} << (Core::kNodeBits + Core::kSequenceBits)) |",
-      "count": 1
-    },
-    {
-      "fingerprint": "dbad8b28573253d57f065743c68a18bc",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/BaseTests/SecureRandomTest.cpp",
-      "text": "bool highUsed = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "0119b2cfa40198bb5acbc862c5d0b9f0",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/BaseTests/SecureRandomTest.cpp",
-      "text": "std::unordered_set<uint64_t> seen;",
-      "count": 1
-    },
-    {
       "fingerprint": "2e59eaac4fb934b238827d7820c877b6",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Tests/DbTests/DbConnectionTest.cpp",
       "text": "[[nodiscard]] bool Open(const std::string& connectionString)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c0e1c458bf9f6b07d3268d3a48aec632",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/DbTests/DbConnectionTest.cpp",
-      "text": "bool _connected{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "1f5a6e788b582477590d6b46d434af5c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/DbTests/DbConnectionTest.cpp",
-      "text": "DbResult result{DbResultSet{DbRow{std::string(\"이전 호출의 찌꺼기\")}}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "2f2ff2b7f811d59a29644083051097e6",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/DbTests/DbConnectionTest.cpp",
-      "text": "const auto result = ReadAll();",
-      "count": 1
-    },
-    {
-      "fingerprint": "516273e42c91b5a12a5b4641c3503fe1",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/DbTests/DbConnectionTest.cpp",
-      "text": "DbResult result;",
-      "count": 2
-    },
-    {
-      "fingerprint": "1fd51354be902f463dbdbcb3c589800c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/DbTests/DbHelpersTest.cpp",
-      "text": "const DbResult result{DbResultSet{DbRow{int64_t{1}}}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "3056f8b5305c158899663fd9a2cb5301",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/DbTests/DbHelpersTest.cpp",
-      "text": "const DbRow row{std::string(\"우편\"), int64_t{1}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "a2e2a4861afff9deb167e632cc9ef02c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/DbTests/DbHelpersTest.cpp",
-      "text": "const DbRow row{int64_t{-7}, uint8_t{255}, std::string(\"12\")};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e503bc0bc1195a3f1a396adfa16b450c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/LogTests/LoggerTest.cpp",
-      "text": "std::atomic<bool> stop{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "3b39b72ee6853d7278b65effa6812a79",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/LogTests/LoggerTest.cpp",
-      "text": "std::vector<int64_t> lane;",
       "count": 1
     },
     {
@@ -8437,31 +7338,10 @@
       "count": 1
     },
     {
-      "fingerprint": "46db6dcbe2ca73189ac135a6b56c8062",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/MetricsTests/AllocCountersTest.cpp",
-      "text": "const auto first = counters.Take();",
-      "count": 1
-    },
-    {
-      "fingerprint": "bbb984366beb956a675886e59ffe6f40",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/MetricsTests/AllocCountersTest.cpp",
-      "text": "const auto second = counters.Take();",
-      "count": 1
-    },
-    {
       "fingerprint": "6a24a28cc99f6b9bbd1a0e7e4cab5415",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/MetricsTests/LatencyHistogramTest.cpp",
       "text": "TEST(LatencyHistogramTest, KeepsEveryRecordAcrossConcurrentResets)",
-      "count": 1
-    },
-    {
-      "fingerprint": "4106a129c85caaec6d3474d6adf585fe",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/MetricsTests/PerfReporterTest.cpp",
-      "text": "std::vector<std::chrono::nanoseconds> elapsed;",
       "count": 1
     },
     {
@@ -8493,13 +7373,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f0eae67d77e1ec06ab0d1e3aa04cdab0",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/MetricsTests/ProcessSamplerTest.cpp",
-      "text": "std::atomic<bool> stop{false};",
-      "count": 2
-    },
-    {
       "fingerprint": "54b55ef4d2a35b5df3d640fb8050131e",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/MetricsTests/ProcessSamplerTest.cpp",
@@ -8521,34 +7394,6 @@
       "count": 1
     },
     {
-      "fingerprint": "134024c091595f519e82b7b707092219",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/MetricsTests/TrafficStatsTest.cpp",
-      "text": "std::atomic<bool> stop{false};",
-      "count": 2
-    },
-    {
-      "fingerprint": "c2d15091369b1731bc20a7101753c0a2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/MetricsTests/TrafficStatsTest.cpp",
-      "text": "std::atomic<bool> go{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "f36b627ee8ce54ff103f45b8a1f1a80c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/MetricsTests/TrafficStatsTest.cpp",
-      "text": "explicit TrafficEnabledGuard(const bool enabled) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "b7ca7126c7833ea130ea40d627a7f6a2",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/MetricsTests/TrafficStatsTest.cpp",
-      "text": "std::vector<size_t> shared;",
-      "count": 1
-    },
-    {
       "fingerprint": "0e302522f6a7bc1956d326419b09faeb",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/MetricsTests/TrafficStatsTest.cpp",
@@ -8567,132 +7412,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/MetricsTests/TrafficStatsTest.cpp",
       "text": "TEST(StripedCountersTest, DISABLED_CostBench)",
-      "count": 1
-    },
-    {
-      "fingerprint": "66aef4ce019435e7861dc5972d588299",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "const bool receivedInTime = receivedFuture.wait_for(5s) == std::future_status::ready;",
-      "count": 1
-    },
-    {
-      "fingerprint": "ae812b04ab8d6c015a62b4ab1677e325",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "std::atomic<bool> go{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "fb2afe1e38a10bd2164ae3fecd27ed96",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "const bool doneInTime = doneFuture.wait_for(5s) == std::future_status::ready;",
-      "count": 1
-    },
-    {
-      "fingerprint": "41d62ae76eba3108e4463ee72e1cfc3c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "const auto frame = Core::BuildFrame(uint16_t{1}, std::vector<byte>(100, byte{7}),",
-      "count": 1
-    },
-    {
-      "fingerprint": "44926b0417533f06811b0531a440911a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "const auto frame = Core::BuildFrame(id, Bytes(\"x\"), TestSupport::kTestBodyLimit);",
-      "count": 2
-    },
-    {
-      "fingerprint": "4bdd84027a89ee4e7a6de3ca92ac5153",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "const auto cut = Core::BuildFrame(uint16_t{3}, Bytes(\"cut\"), kSendLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "4c95426e0e5c85aa314967b9119a2bc6",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "std::vector<byte> body(size);",
-      "count": 1
-    },
-    {
-      "fingerprint": "71095111bd5702a09e940a9a016fd1b3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "std::vector<byte> burst;",
-      "count": 2
-    },
-    {
-      "fingerprint": "7b7e3b49b404ee2eedb523919212bbfe",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "const auto last = Core::BuildFrame(uint16_t{101}, Bytes(\"tail-bytes\"), TestSupport::kTestBodyLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "888b5c3b8cb2f447b607a905a23d6044",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "std::vector<byte> body(kBody);",
-      "count": 1
-    },
-    {
-      "fingerprint": "8ccc7e248cb7dd083d66530a88be7b5f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "const auto ok = Core::BuildFrame(uint16_t{5}, Bytes(\"ok\"), kSendLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "9a5d9639e1141527caa000e3ac04420d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "const auto tooBig = Core::BuildFrame(uint16_t{2}, std::vector<byte>(kSendLimit + 1), kSendLimit + 1);",
-      "count": 1
-    },
-    {
-      "fingerprint": "a93c78d384d08d20af2fe792e48db66b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "std::array<int32_t, 64> body{};",
-      "count": 2
-    },
-    {
-      "fingerprint": "ab6098351bb3274848b0aadb2a4b34f0",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "std::array<int32_t, kThreads> nextPerThread{};",
-      "count": 2
-    },
-    {
-      "fingerprint": "bb676c8c0eb8af894c3509aaf2b5bff3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "const auto frame = Core::BuildFrame(id, BytesOf(uint32_t{id} * 10u), TestSupport::kTestBodyLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "bd0d747a89826c988a2accde507a7df4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "std::vector<byte> moved(8 * 1024 * 1024);",
-      "count": 1
-    },
-    {
-      "fingerprint": "da00165f0c209c5ddcbcc549139ce78a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "std::vector<byte> first;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e3e2342ef3736a8a8f4652baa9f54e0d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/ServiceTest.cpp",
-      "text": "std::vector<byte> braced(8 * 1024 * 1024);",
       "count": 1
     },
     {
@@ -8794,59 +7513,17 @@
       "count": 1
     },
     {
-      "fingerprint": "3e20c6e4b575c2941d6c86e2761f9b28",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "std::function<void(const Core::Session::SPtr&,const Core::PacketHeader&, std::span<const byte>)> onPacket;",
-      "count": 1
-    },
-    {
-      "fingerprint": "4fc9c5cb0ef17779fd3148d6a7398ffe",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "bool echo{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "64304b9ee02606efaa92b29a842e28ac",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "std::atomic<int32_t> packets{0};",
-      "count": 1
-    },
-    {
-      "fingerprint": "931d91aeee865ba41e6a3856e257a7b5",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "std::atomic<int32_t> closed{0};",
-      "count": 1
-    },
-    {
-      "fingerprint": "f481cfad492b9cb71d37c71faa24ac5b",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "std::atomic<int32_t> opened{0};",
-      "count": 1
-    },
-    {
-      "fingerprint": "1173560ee2a854a4cdeb3c626c397af0",
+      "fingerprint": "21ecf2dfe18c9c92409a08137e60c54e",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool WaitForPeerClose(const std::chrono::milliseconds timeout = 3s) const",
+      "text": "bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = std::chrono::seconds{5})",
       "count": 1
     },
     {
-      "fingerprint": "2f02410e5ae765c80b2509af5ef0a53d",
+      "fingerprint": "27ed574ec2863c909e1ea558dee63fd7",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool Connect(const uint16_t port, const std::chrono::milliseconds timeout = 3s)",
-      "count": 1
-    },
-    {
-      "fingerprint": "775bb96787925f5b634818548d7983e2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "bool echo{false};",
+      "text": "[[nodiscard]] bool SendFrame(const uint16_t id, const std::span<const byte> payloadBytes) const",
       "count": 1
     },
     {
@@ -8857,367 +7534,24 @@
       "count": 1
     },
     {
-      "fingerprint": "cc1a1f087ba4cc8b5c8d568104446fd5",
+      "fingerprint": "935164c3e0e6384bb07b3f5e44c0b08c",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = 5s)",
+      "text": "[[nodiscard]] bool Connect(const uint16_t port,",
       "count": 1
     },
     {
-      "fingerprint": "d1cb2cdd1163026ec6731aea680e4fe7",
+      "fingerprint": "f2ff9e327656031c29082130b74a1b9b",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool ReceiveExact(const std::span<byte> out) const",
+      "text": "[[nodiscard]] bool WaitForPeerClose(const std::chrono::milliseconds timeout = std::chrono::seconds{3}) const",
       "count": 1
     },
     {
-      "fingerprint": "ef8758af71e3150714fb95444952e4f3",
+      "fingerprint": "f4f77bdf0922114cc7144fa36003ed27",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool SendFrame(const uint16_t id, const std::span<const byte> payload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "20a3bc1e03c9af03251a6435feefab0c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "std::vector<bool> _closedLocally;",
-      "count": 1
-    },
-    {
-      "fingerprint": "6968d9f4b911862db08d74843d133653",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool SendFrame(const uint16_t id, const std::span<const byte> payload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "79a4ad6b10b53556481d03c3a4eea87a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool ReceiveExact(const std::span<byte> out) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "e1752153d963bebd2ea37ff3d3d8ffec",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "std::array<char, 256> sink{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e74fe0bda518f5013ebce3dd05161c8b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "std::vector<byte> payload;",
-      "count": 1
-    },
-    {
-      "fingerprint": "dfce0b0a84f0c04443a9264addcfd880",
-      "ruleId": "RKCPP018",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "using namespace std::chrono_literals;",
-      "count": 1
-    },
-    {
-      "fingerprint": "5bd5fff6f0145f23c19ae976c42df19d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PacketTests/BlittableTest.cpp",
-      "text": "bool locked{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "ee892129fecbed1f7a9f4e96c823b897",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/BlittableTest.cpp",
-      "text": "auto read = std::vector<Slot>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "22affc426017fe0865f4c1f8255daa6a",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Tests/PacketTests/BlittableTest.cpp",
-      "text": "enum class Grade : uint8_t",
-      "count": 1
-    },
-    {
-      "fingerprint": "680d5186dc205391d3c0e35dd0a90264",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "std::size_t largest{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "27d81544a6652728dd7ac1da736f03f2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto value = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "33e1c2bf5ec769c4772979fbed04d643",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto f2 = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "5437879a47eaca411e3bcde5976bb48a",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto t = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "09038a08e46fce22b9481f42c00223b7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const std::byte received[] = {std::byte{2}, std::byte{0}, std::byte{0xC0}, std::byte{0xAF}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "1e77b04f0e550613c3402b077715dd3e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto readList = std::list<int32_t>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "20ee74906bc40ad1d1fb7175fbd4cd2b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto packet = MakeStringPacket(bytes);",
-      "count": 1
-    },
-    {
-      "fingerprint": "211be3a45e2b9bd8c3f54bb48284bc05",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto readUnorderedSet = std::unordered_set<std::string>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "2524309ac665463aded4f1ab353a6a23",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto one = utf8Writer.Data();",
-      "count": 1
-    },
-    {
-      "fingerprint": "2a9332008096de29b47e5ff7bd0e194d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const std::byte received[] = {std::byte{0xFF}, std::byte{0xFF}, std::byte{1}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "2b2b047f5b62b9d13e5e6fb7eb7de0bb",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto set = std::set<int32_t>{5, 1, 3};",
-      "count": 1
-    },
-    {
-      "fingerprint": "31436cfc5c435070cc2116f6b831ff14",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto readDeque = std::deque<std::string>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "394b6b5ca1bd4fc033f0758f5a421fa3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto broken = std::vector<std::vector<uint8_t>>{",
-      "count": 1
-    },
-    {
-      "fingerprint": "4abb73bfc3d20e833b5cc32617d07fcf",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto readBlob = std::vector<std::byte>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "4d8d433ceb2e2a916ed19a6c13ee8452",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto readMultiset = std::multiset<int32_t>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "4e3cb2e961bd97178e68d99299f01b35",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto deque = std::deque<std::string>{\"a\", \"b\"};",
-      "count": 1
-    },
-    {
-      "fingerprint": "4fd67d6435510388fe37af4e40709560",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto unorderedSet = std::unordered_set<std::string>{\"x\", \"y\"};",
-      "count": 1
-    },
-    {
-      "fingerprint": "54f82aa77dfc986ad4eda8629b2d0fe4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto readLookup = std::unordered_map<std::string, int32_t>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6318519a9cf3b8dfda436c590f1395a8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto lookup = std::unordered_map<std::string, int32_t>{{\"x\", 10}, {\"y\", 20}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6989d398cd62517a7d448e16239083bd",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const std::byte received[] = {std::byte{0x7F}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6ad08d5310fdf7c64b0c350e3b6cd91c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto bag = Bag{",
-      "count": 1
-    },
-    {
-      "fingerprint": "6da20788ce0304e9c4c456ba72c29c03",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto fromSpan = std::vector<int32_t>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "887248fba73fcfd80a4a50e4c211dd9a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto packet = MakeStringPacket({'A', 0xEA, 0xB0, 0x80, 0xF0, 0x9F, 0x98, 0x80});",
-      "count": 1
-    },
-    {
-      "fingerprint": "8d93fce326d7487c4efa6b462f835371",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "int32_t cutGrid[2][2] = {{9, 9}, {9, 9}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "9693197c6f31482629c77d62d363081e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto multiset = std::multiset<int32_t>{1, 1, 2};",
-      "count": 1
-    },
-    {
-      "fingerprint": "a0b66dcea6f6d63a85b059b02747964a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const std::byte received[] = {std::byte{0x2A}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "a0f15a63f1bb995da209eb6a03733f4e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const std::byte received[] = {std::byte{5}, std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "a8ae4daad01dcf2fa885db2c807d192e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto wrongSize = std::array<int16_t, 4>{{1, 1, 1, 1}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "aa26341c1a9a5368c17898f54a6789e4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto readSet = std::set<int32_t>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "ac4eff963da13694b885f71c2263eea7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto received = std::vector<std::byte>(2 + Count);",
-      "count": 1
-    },
-    {
-      "fingerprint": "b82f4f6e5cfd2ec012a50b7b14cf3df6",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto table = std::map<int32_t, std::string>{{1, \"one\"}, {2, \"two\"}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "bd4847bb30df75fdc4b4e71349b59688",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const int32_t raw[] = {7, 8, 9};",
-      "count": 1
-    },
-    {
-      "fingerprint": "c7025cd8de947e406e8895b4e2ed9676",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto all = wideWriter.Data();",
-      "count": 1
-    },
-    {
-      "fingerprint": "cc6f9dfe793a2abe22d87a30c9e0a67d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto list = std::list<int32_t>{3, 1, 2};",
-      "count": 1
-    },
-    {
-      "fingerprint": "dfabe988b361bae09ead9e2c9a736952",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto readTable = std::map<int32_t, std::string>{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e92d1121b89662ee84eb69694eb0e624",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto packet = std::vector<std::byte>{std::byte{static_cast<uint8_t>(bytes.size())}, std::byte{0}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "f178021ced4e8e7dba40916bd4580c5a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "int32_t readGrid[2][2] = {};",
-      "count": 1
-    },
-    {
-      "fingerprint": "f67c4c07f3126fb3bfc9a588c71bfc91",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const auto blob = std::vector<std::byte>{std::byte{0xFF}, std::byte{0xC0}, std::byte{0x00}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "fd20bca5914eb40c5657efc763004d07",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "auto readBag = Bag{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "fe6001f9d795bce0be43e1ac70d471a4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "const int32_t grid[2][2] = {{1, 2}, {3, 4}};",
+      "text": "[[nodiscard]] bool ReceiveExact(const std::span<byte> outBytes) const",
       "count": 1
     },
     {
@@ -9242,472 +7576,10 @@
       "count": 1
     },
     {
-      "fingerprint": "9f6e789d626dcfbd27648a13074fda0b",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "enum class Job : uint8_t",
-      "count": 1
-    },
-    {
-      "fingerprint": "d1e581221c6adfd9caa34ca6812ca7fb",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
-      "text": "constexpr auto Count = std::size_t{1000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "65c1316cab8e83f9af525b6e469c25db",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "int32_t lastSession{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "7e8603fb7a8c1931cbcc482c2c829719",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "std::vector<int32_t> taken;",
-      "count": 1
-    },
-    {
-      "fingerprint": "af0c870760c320d6b7c295f714dc591b",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "std::vector<int32_t> read;",
-      "count": 1
-    },
-    {
-      "fingerprint": "f7f6228646b7f15b934d50c269c56dfc",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "size_t lastBytes{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "fff4110b31586feedd5f680002583f80",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "CopyCounter counter;",
-      "count": 1
-    },
-    {
-      "fingerprint": "25036a012ced2bc5ce4e7a922c75ae19",
+      "fingerprint": "20be7c43a7db296dd919aa16f3957ced",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "[[nodiscard]] bool FromBytes(ItemsPacket& packet, const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "4e67d17526b19ebab0d06ea91ef4a123",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "bool called = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "2492aa9f0b531779b7250c9536b935e7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "const std::array<byte, 2> payload{byte{1}, byte{7}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "362e89f7f71043ab3a18ed81b6378e1a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "const std::array<byte, 12> exact{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "5cb7f9660b4edc1c2402829dceb45c70",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "std::array<byte, 12> payload{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "668206d27f1464986c8c4f4973101ef3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "std::vector<int32_t> read;",
-      "count": 1
-    },
-    {
-      "fingerprint": "6ebc5728d020bc580c660b256936301e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "const std::array<byte, 8> payload{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "73651a822c8cb16154461892905c7e1a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "const std::array<byte, 3> payload{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8071776cce10a6fec49d7508722549c1",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "const std::array<byte, 2> shortPayload{byte{3}, byte{10}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "810c76808aa900497cc1684b59032f49",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "std::vector<int32_t> taken;",
-      "count": 1
-    },
-    {
-      "fingerprint": "8d9828a49d28d2209bf5c5906e71016a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "const std::array<byte, 4> payload{byte{3}, byte{10}, byte{20}, byte{30}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b0b8943a71f6af71cc4fdf360b87ab31",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "const std::array<byte, 11> tooShort{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b6e473ecbf2e5a9f59d16035f5ef7c5e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "[[nodiscard]] bool FromBytes(ItemsPacket& packet, const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b8d228da0e10483ed589fc20906bc49f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "dispatcher.Register(ETestPacket::Move, [&](const Context& context, const std::span<const byte> payload) {",
-      "count": 1
-    },
-    {
-      "fingerprint": "f156683fc7207dc6f08a61226627c343",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "void OnChat(const Context& context, const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2e8b199c5873646385b9baeeabb85e7d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "thread_local bool t_failNextAllocation = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "d6e1a58fcda5e61b808c17d8c641d59b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "[[nodiscard]] bool AllocationFailurePending() noexcept { return t_failNextAllocation; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "05dbabb4cd9348527b09b17b0e187649",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{9}, body, kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "071debe2087bd37df3eabb044b73d696",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const std::vector<byte> payload(frames.capacity() + 64);",
-      "count": 1
-    },
-    {
-      "fingerprint": "0932aad68ec6a5dfe61813dd12a136a7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "std::vector<std::pair<uint16_t, size_t>> fromChunk;",
-      "count": 1
-    },
-    {
-      "fingerprint": "1bc009055e20fee58129abf45d43463f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(size), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "2cc718f88d0f21b0e23a5cbaf8c8d78b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "std::array<byte, sizeof(uint32_t)> body{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "3115543c1888f891ad6bded1a39d8352",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto stream = Concat({frame, BuildFrame(uint16_t{2}, std::vector<byte>(8'000), kLimit)});",
-      "count": 1
-    },
-    {
-      "fingerprint": "36abc4cf9cb0cff82888582d44af2a5b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const std::vector<byte> body(70'000);",
-      "count": 1
-    },
-    {
-      "fingerprint": "3a4d01b38c67543bf67847d950135d94",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{5}, Bytes(\"hello\"), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "41fe9b58677529e662fe24d25b333b1c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto before = frames;",
-      "count": 2
-    },
-    {
-      "fingerprint": "4b2c7d3de839719947f82c4314c97e6c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto big = BuildFrame(uint16_t{4}, std::vector<byte>(300'000), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "4e0f196d3c5ae207c85cf091fbbd90a4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(id, Bytes(body), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "547b834c4550c575b94ccd5b7ff898d0",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto next = BuildFrame(uint16_t{2}, Bytes(\"next\"), kLimit);",
-      "count": 2
-    },
-    {
-      "fingerprint": "5aef2665b6a98152c5f324a3b53782e7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "auto mixed = SmallFrames(10);",
-      "count": 1
-    },
-    {
-      "fingerprint": "5c112a40aae5a974cdbadb1e8d3ee96c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const std::vector<byte> body(0x012345);",
-      "count": 1
-    },
-    {
-      "fingerprint": "61cd9e371ac004397d6c310484339fa7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "auto stream = BuildFrame(uint16_t{1}, std::vector<byte>(200'000), kLimit);",
-      "count": 2
-    },
-    {
-      "fingerprint": "6a83eda449d18c7326c475a3adcafcde",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(kClientLimit), kClientLimit);",
-      "count": 2
-    },
-    {
-      "fingerprint": "6cfbe01a9ba99e4d214df8bbbded2437",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto small = BuildFrame(uint16_t{1}, std::vector<byte>(4'000 - PacketHeader::HeaderSize()), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6fb013f56e87094e8072db7cedeb14e9",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "std::vector<byte> stream;",
-      "count": 2
-    },
-    {
-      "fingerprint": "709ed92df74f9cb9ee09f7271af16dd4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{7}, body, kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "7309d6e10bf3b9a71ca54d314778220c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto head = BuildFrame(uint16_t{1}, std::vector<byte>(7'500 - PacketHeader::HeaderSize()), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "93aa0e2f5313d00710347a76d71c2868",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto one = BuildFrame(uint16_t{1}, std::vector<byte>(size), kClientLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "95982560b00e03e1ebc82942844decbe",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const std::vector<byte> tooBig(size_t{kLimit} + 1);",
-      "count": 1
-    },
-    {
-      "fingerprint": "9c69dfa599efa18c5e4d60fd33b1d760",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto second = BuildFrame(ETestPacket::Ping, Bytes(\"hello\"), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "9f3782bf897d89d6ce6d3edfd65c569f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto prefix = Bytes(\"abcd\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "9ff47273c41f47e1860d3b4dcbb2461b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{3}, body, kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "a2b8a124c68a1d9bf66c4b420fdd9cc3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto stream = Concat({head, big});",
-      "count": 1
-    },
-    {
-      "fingerprint": "ab92fb1d55e78e8d177da5e9541e0306",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "std::vector<byte> pending;",
-      "count": 1
-    },
-    {
-      "fingerprint": "ac8272860c86d576ec09e8890d75d647",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{0x0A0B}, Bytes(\"abc\"), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "b03eae2efd643e285651de5b536a4db4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto stream = Concat({frame, BuildFrame(uint16_t{2}, std::vector<byte>(8'000), kClientLimit)});",
-      "count": 1
-    },
-    {
-      "fingerprint": "b205cb46c2092fc6da4db64e35897f04",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto big = BuildFrame(uint16_t{2}, std::vector<byte>(300'000), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "b6a0ab8c5eea31de802a32c7134bb62e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(20'000), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "b8537c48a15c76ba802e22a25d9a2bdf",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "for (const auto& part : parts)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c0e4ea692a99943b4a7852abc89c1972",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(100'000), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "c30979876981fe3c22fab7fdcb587ef0",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(kLimit), kLimit);",
-      "count": 2
-    },
-    {
-      "fingerprint": "c3a09718f67e7eec17a6baa14dd9f545",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto stream = Concat({small, BuildFrame(uint16_t{2}, std::vector<byte>(300'000), kLimit),",
-      "count": 1
-    },
-    {
-      "fingerprint": "caa868a61331eabd1bddbdec7ed7933c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto drain = [](PacketBuffer& buffer, std::vector<std::pair<uint16_t, size_t>>& out) {",
-      "count": 1
-    },
-    {
-      "fingerprint": "d0ac439a0aa5791dcf44c6a6d4c00489",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const std::vector<byte> body(64 * 1024 + 1, byte{0x5A});",
-      "count": 1
-    },
-    {
-      "fingerprint": "d2e8758241211e5d7ee9866161327f96",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto small = BuildFrame(uint16_t{3}, std::vector<byte>(100), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "df0b54fda22dca2556caf63820bef805",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto warmUp = BuildFrame(uint16_t{3}, std::vector<byte>(4'134 - PacketHeader::HeaderSize()), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "ed759676094177b02fba6aeddcdfa4b4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "std::vector<byte> expected = BuildFrame(uint16_t{3}, Bytes(\"abc\"), kLimit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f3a493d8a379965e5d2b63d142aad5fd",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const auto stream = Concat({BuildFrame(uint16_t{1}, std::vector<byte>(kLimit), kLimit),",
-      "count": 1
-    },
-    {
-      "fingerprint": "f48ed0f5466f0141d30e25d6c01f37c8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "std::vector<byte> payload;",
-      "count": 10
-    },
-    {
-      "fingerprint": "fa37ca583ba1e341768c0865eba8ca45",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
-      "text": "const std::vector<byte> max(kLimit);",
+      "text": "[[nodiscard]] bool FromBytes(ItemsPacket& packet, const std::span<const byte> payloadBytes)",
       "count": 1
     },
     {
@@ -9746,24 +7618,10 @@
       "count": 1
     },
     {
-      "fingerprint": "f737357b981f2abe0a8364e28ef055b5",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/Core/Tests/PipelineTests/MessageProducerTest.cpp",
-      "text": "std::atomic<int32_t> handled{0};",
-      "count": 1
-    },
-    {
       "fingerprint": "65f239f341c503b2ea111702aa4d59e7",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Tests/PipelineTests/MessageProducerTest.cpp",
       "text": "bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = 5s)",
-      "count": 1
-    },
-    {
-      "fingerprint": "72cc033a532225050024f10cac8e2702",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PipelineTests/MessageProducerTest.cpp",
-      "text": "std::unordered_map<int64_t, std::vector<RecordingProcessor::Entry>> byOwner;",
       "count": 1
     },
     {
@@ -9788,20 +7646,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d21445787af1a211c652687469d7a60b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PipelineTests/WorkerPoolTest.cpp",
-      "text": "bool otherThread = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "94b093d88960410374ba061ae0db5786",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/PipelineTests/WorkerPoolTest.cpp",
-      "text": "std::set<std::thread::id> seen;",
-      "count": 1
-    },
-    {
       "fingerprint": "166f0cd3fd1324b862db67b8f6cb2b2a",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/PipelineTests/WorkerPoolTest.cpp",
@@ -9816,27 +7660,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8064ffa20a16981188fc199a4b8ccf4d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/SessionTestAccess.h",
-      "text": "const bool ok = session->_socket != INVALID_SOCKET",
-      "count": 1
-    },
-    {
-      "fingerprint": "d3f638cbb32fbc835ba973af940e1ad3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/SyncTests/LockedQueueTest.cpp",
-      "text": "std::array<int32_t, kThreads> next{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "d8fd3f72435dd294b0c759d2d671be9e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/SyncTests/LockedQueueTest.cpp",
-      "text": "std::vector<std::pair<int32_t, int32_t>> taken;",
-      "count": 1
-    },
-    {
       "fingerprint": "f7dadf06dfcbf954653441cf9d16634c",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/SyncTests/LockedQueueTest.cpp",
@@ -9844,59 +7667,10 @@
       "count": 1
     },
     {
-      "fingerprint": "4230b8abb60cdf8da5cd0e4556fb9b62",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/SyncTests/RwLockedTest.cpp",
-      "text": "std::atomic<bool> releaseReader{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "4facd745fff9cc2c4b0d468e104470d2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/SyncTests/RwLockedTest.cpp",
-      "text": "[[noreturn]] void RunReadInsideReadAndExit(const bool writersQueued)",
-      "count": 1
-    },
-    {
-      "fingerprint": "63b05ce72c6eb464db77f677a7682ed5",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/SyncTests/RwLockedTest.cpp",
-      "text": "std::atomic<bool> otherEntered{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "834b0998055481463772a99646b90af1",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/SyncTests/RwLockedTest.cpp",
-      "text": "const bool otherCanWrite = a.try_lock();",
-      "count": 1
-    },
-    {
-      "fingerprint": "db7729bda76703f45c44663ea95d945b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/SyncTests/RwLockedTest.cpp",
-      "text": "std::atomic<bool> readerHolding{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "f845ae5705fcb01565be3d52e3428918",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/SyncTests/RwLockedTest.cpp",
-      "text": "std::atomic<bool> writerDone{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "0e47bed902df0ce7af3a8c6a9ef49982",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/SyncTests/RwLockedTest.cpp",
-      "text": "std::array<std::shared_mutex, Core::kMaxLockDepth> held;",
-      "count": 1
-    },
-    {
-      "fingerprint": "7bf9c48928f7cacd3562889362df1ed8",
+      "fingerprint": "21c1d7996f70fddab1857d0b43154d14",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/SyncTests/RwLockedTest.cpp",
-      "text": "[[noreturn]] void RunReadInsideReadAndExit(const bool writersQueued)",
+      "text": "[[noreturn]] void RunReadInsideReadAndExit(const bool hasQueuedWriters)",
       "count": 1
     },
     {
@@ -9935,38 +7709,10 @@
       "count": 1
     },
     {
-      "fingerprint": "906906b6022b60a8686680134e1c34aa",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/TimerTests/TimerTest.cpp",
-      "text": "std::atomic<bool> inCallback{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "bfd9cf1188945ac2fa56dd1962f2183d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/TimerTests/TimerTest.cpp",
-      "text": "std::atomic<bool> callbackDone{false};",
-      "count": 1
-    },
-    {
       "fingerprint": "e44e6e48ab9c024b14159d48eebf2350",
       "ruleId": "RKCPP002",
       "path": "Src/Server/Core/Tests/TimerTests/TimerTest.cpp",
       "text": "bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = 2s)",
-      "count": 1
-    },
-    {
-      "fingerprint": "9fbede817ce38dc836d46460a5cb6194",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/TimerTests/TimerTest.cpp",
-      "text": "std::vector<Clock::time_point> dueAt;",
-      "count": 1
-    },
-    {
-      "fingerprint": "f40a1e86a4c9665f7a11bd42b881a5ed",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/Core/Tests/TimerTests/TimerTest.cpp",
-      "text": "std::vector<Clock::time_point> firedAt;",
       "count": 1
     },
     {

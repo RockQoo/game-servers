@@ -59,7 +59,7 @@ namespace
     // 태스크 종류 6개를 한 작업 단위에 다 쌓고 실패시킨다: 콘텐츠 파일 Rollback 이 역순으로 되돌린다.
     TEST_F(PlayerModelTest, EveryTaskKindRollsBackWhenTheUnitOfWorkFails)
     {
-        if (!Core::Ruid::Initialized())
+        if (!Core::Ruid::IsInitialized())
         {
             Core::Ruid::Init(151);
         }

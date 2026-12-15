@@ -259,7 +259,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   `LevelModel`은 BASIC 전용(잠금 없음), 둘레에 보이는 레벨·최대 HP는 전투 칸 사본(`PlayerLevel::ApplyLevelStats` → `CombatComponent::ApplyLevel` 한 줄). 레벨 업: 살아 있으면 새 최대 HP로 가득, 쓰러져 있으면 0 그대로, 최대 레벨은 exp 0에서 멈춤, 공격 백분율은 플레이어 기술 피해에만. 패킷: `W2CLogin`·`W2ZEnterZone`·`Z2CPlayerSnapshot`에 `LevelInfo`, `UnitAppearInfo` 끝 `level`(당시 27바이트, 지금은 봇 종류·상태가 붙어 29바이트), `Z2CLevelUpNotify`(1015, NotifyVisible).
 - **프레임과 본문 상한**(2026-12-07 사용자 결정): 헤더는 6바이트 `[bodySize:uint32][id:uint16]`(pack 1, LE, `Core::PacketHeader`, C# `Packets.HeaderSize`·`PacketFrame`).
   본문 상한은 연결마다 방향별이다: Core 는 `Core::PacketLimits{maxReceiveBody, maxSendBody}`를 `Service::AddListener/AddConnector`에서 받아 그 포트·링크의 세션에 준다(상대가 누구인지 모른다).
-  받기는 헤더만 보고 넘으면 끊고(`PacketBuffer` 예외), 보내기는 넘으면 버리고 Error 로그(`BuildFrame`·`Session::SendFrames`의 `FramesFitLimit`).
+  받기는 헤더만 보고 넘으면 끊고(`PacketBuffer` 예외), 보내기는 넘으면 버리고 Error 로그(`BuildFrame`·`Session::SendFrames`의 `IsFramedWithinLimit`).
   예외로 작업 단위(`ZoneUnitOfWork`)는 버리지 않는다: 성공 판정 앞에서 World 스트림·클라이언트 결과 프레임을 그 링크 상한으로 만들어(`MakeCommitBytes`·`Core::AppendFrame`) 넘으면 `TaskWriteFailed`로 롤백한다.
   값: 클라이언트 → Gateway 64KB(`gateway.cfg` `packet.max_client_body_bytes`), 그 밖 전부(서버끼리 양방향·Gateway → 클라이언트·클라이언트 받기) 1MB(`packet.max_body_bytes`, gateway·world·zone.cfg).
   설정 최소 = `limit.yml` 상수(CodeGen·콘텐츠가 컴파일 시간에 그 값으로 예산을 계산하므로 설정은 올릴 수만 있다), 최대 64MB(`Common::kMaxConfigBodyBytes`). 콘텐츠 바이트 예산(입장·스냅샷 우편 자르기, `kMaxMailTasksPerUnitOfWork`)은 설정값이 아니라 `Common::kMaxFrameBodyBytes`를 쓴다.

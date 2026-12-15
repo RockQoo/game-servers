@@ -74,13 +74,14 @@ namespace
     // 진단 레코드는 첫 번째만 쓴다: 뒤따르는 것은 대개 같은 원인의 부가 설명이다.
     [[nodiscard]] DbException MakeException(const SQLSMALLINT handleType, void* handle, const std::string_view context)
     {
-        std::array<SQLWCHAR, 6> state{};
-        std::array<SQLWCHAR, 1024> message{};
+        std::array<SQLWCHAR, 6> stateChars{};
+        std::array<SQLWCHAR, 1024> messageChars{};
         SQLINTEGER nativeError = 0;
         SQLSMALLINT messageLength = 0;
 
-        const SQLRETURN ret = SQLGetDiagRecW(handleType, handle, 1, state.data(), &nativeError, message.data(),
-                                             static_cast<SQLSMALLINT>(message.size()), &messageLength);
+        const SQLRETURN ret = SQLGetDiagRecW(handleType, handle, 1, stateChars.data(), &nativeError,
+                                             messageChars.data(), static_cast<SQLSMALLINT>(messageChars.size()),
+                                             &messageLength);
         if (!SQL_SUCCEEDED(ret))
         {
             return DbException("HY000", std::format("{}: 진단 레코드를 읽을 수 없음", context));
@@ -88,9 +89,9 @@ namespace
 
         // messageLength 는 잘리기 전 전체 길이라 그대로 쓰면 버퍼 밖을 읽는다. 담긴 만큼으로 자른다.
         const auto copiedLength = std::clamp<size_t>(static_cast<size_t>(std::max<SQLSMALLINT>(messageLength, 0)),
-                                                     0, message.size() - 1);
-        const auto* const stateText = reinterpret_cast<const wchar_t*>(state.data());
-        const auto* const messageText = reinterpret_cast<const wchar_t*>(message.data());
+                                                     0, messageChars.size() - 1);
+        const auto* const stateText = reinterpret_cast<const wchar_t*>(stateChars.data());
+        const auto* const messageText = reinterpret_cast<const wchar_t*>(messageChars.data());
         return DbException(WideToUtf8({stateText, 5}),
                            std::format("{}: {} (native={})", context, WideToUtf8({messageText, copiedLength}),
                                        nativeError));
@@ -141,10 +142,10 @@ namespace
         std::wstring text;
         for (;;)
         {
-            std::array<wchar_t, 512> buffer{};
+            std::array<wchar_t, 512> bufferChars{};
             SQLLEN indicator = 0;
-            const SQLRETURN ret = SQLGetData(statement, column, SQL_C_WCHAR, buffer.data(),
-                                             static_cast<SQLLEN>(buffer.size() * sizeof(wchar_t)), &indicator);
+            const SQLRETURN ret = SQLGetData(statement, column, SQL_C_WCHAR, bufferChars.data(),
+                                             static_cast<SQLLEN>(bufferChars.size() * sizeof(wchar_t)), &indicator);
             if (ret == SQL_NO_DATA)
             {
                 break;
@@ -157,13 +158,13 @@ namespace
             }
 
             // 길이는 indicator 로 안다(wcslen 아님): 값 안의 NUL 에서 멈추지 않게.
-            const size_t capacityChars = buffer.size() - 1;
+            const size_t capacityChars = bufferChars.size() - 1;
             size_t chunkChars = capacityChars;
             if (indicator != SQL_NO_TOTAL && indicator >= 0)
             {
                 chunkChars = std::min(capacityChars, static_cast<size_t>(indicator) / sizeof(wchar_t));
             }
-            text.append(buffer.data(), chunkChars);
+            text.append(bufferChars.data(), chunkChars);
 
             // WITH_INFO(01004 잘림)면 조각이 더 있다.
             if (ret == SQL_SUCCESS)
@@ -186,7 +187,7 @@ namespace
 
         // 컬럼 타입을 집합마다 한 번만 확인한다. 행마다 확인하면 컬럼 수만큼 왕복이 는다.
         const auto columns = std::views::iota(SQLUSMALLINT{1}, static_cast<SQLUSMALLINT>(columnCount + 1));
-        const auto isTextColumn = columns
+        const auto textColumnFlags = columns
             | std::views::transform([statement](const SQLUSMALLINT column)
               {
                   SQLSMALLINT dataType = 0;
@@ -209,13 +210,13 @@ namespace
             }
             ThrowIfFailed(fetchResult, SQL_HANDLE_STMT, statement, std::format("결과 행 읽기 실패({})", procedure));
 
-            DbRow row;
-            row.reserve(isTextColumn.size());
-            for (const auto [column, isText] : std::views::zip(columns, isTextColumn))
+            DbRow rowValues;
+            rowValues.reserve(textColumnFlags.size());
+            for (const auto [column, isText] : std::views::zip(columns, textColumnFlags))
             {
                 if (isText)
                 {
-                    row.emplace_back(ReadTextColumn(statement, column));
+                    rowValues.emplace_back(ReadTextColumn(statement, column));
                     continue;
                 }
 
@@ -223,9 +224,9 @@ namespace
                 SQLLEN indicator = 0;
                 ThrowIfFailed(SQLGetData(statement, column, SQL_C_SBIGINT, &value, sizeof(value), &indicator),
                               SQL_HANDLE_STMT, statement, "정수 컬럼 읽기 실패");
-                row.emplace_back(indicator == SQL_NULL_DATA ? int64_t{0} : static_cast<int64_t>(value));
+                rowValues.emplace_back(indicator == SQL_NULL_DATA ? int64_t{0} : static_cast<int64_t>(value));
             }
-            rows.push_back(std::move(row));
+            rows.push_back(std::move(rowValues));
         }
         // 부하 지표(켰을 때만): 결과 행 하나 = vector 하나
         Core::CountAlloc(Core::EAllocSite::Db, rows.size());
@@ -263,13 +264,13 @@ namespace Core
         {
             ThrowIfFailed(SQLEndTran(SQL_HANDLE_DBC, _owner._connection.get(), SQL_COMMIT),
                           SQL_HANDLE_DBC, _owner._connection.get(), "커밋 실패");
-            _committed = true;
+            _isCommitted = true;
             _owner.SetAutoCommit(true);
         }
 
         ~TransactionScope() noexcept
         {
-            if (_committed || !_owner.IsConnected())
+            if (_isCommitted || !_owner.IsConnected())
             {
                 return;
             }
@@ -290,7 +291,7 @@ namespace Core
 
     private:
         DbConnection& _owner;
-        bool _committed{false};
+        bool _isCommitted{false};
     };
 
     DbConnection::DbConnection(std::string connectionString)
@@ -331,16 +332,16 @@ namespace Core
         _environment.reset();
     }
 
-    void DbConnection::SetAutoCommit(const bool enabled)
+    void DbConnection::SetAutoCommit(const bool isEnabled)
     {
-        const auto value = enabled ? SQL_AUTOCOMMIT_ON : SQL_AUTOCOMMIT_OFF;
+        const auto value = isEnabled ? SQL_AUTOCOMMIT_ON : SQL_AUTOCOMMIT_OFF;
         ThrowIfFailed(SQLSetConnectAttr(_connection.get(), SQL_ATTR_AUTOCOMMIT,
                                         reinterpret_cast<SQLPOINTER>(static_cast<intptr_t>(value)), 0),
                       SQL_HANDLE_DBC, _connection.get(), "자동 커밋 설정 실패");
     }
 
-    void DbConnection::Execute(const std::span<const DbCommand> commands, const bool useTransaction,
-                               DbResult* outResult)
+    void DbConnection::Execute(const std::span<const DbCommand> commands, const bool shouldUseTransaction,
+                               DbResult* outResultSets)
     {
         if (commands.empty())
         {
@@ -348,9 +349,9 @@ namespace Core
         }
 
         // ExecuteOne 이 집합을 이어 붙이므로, 재사용된 그릇에 앞 결과가 남으면 인덱스가 밀린다.
-        if (outResult != nullptr)
+        if (outResultSets != nullptr)
         {
-            outResult->clear();
+            outResultSets->clear();
         }
 
         // 재연결 전용 스레드가 없다: 이 레인만 이 커넥션을 쓰므로 다음 작업이 재연결하고,
@@ -360,11 +361,11 @@ namespace Core
             Connect();
         }
 
-        if (!useTransaction)
+        if (!shouldUseTransaction)
         {
             for (const auto& command : commands)
             {
-                ExecuteOne(command, false, outResult);
+                ExecuteOne(command, false, outResultSets);
             }
             return;
         }
@@ -372,12 +373,12 @@ namespace Core
         TransactionScope transaction(*this);
         for (const auto& command : commands)
         {
-            ExecuteOne(command, true, outResult);
+            ExecuteOne(command, true, outResultSets);
         }
         transaction.Commit();
     }
 
-    void DbConnection::ExecuteOne(const DbCommand& command, const bool isTransOutside, DbResult* outResult)
+    void DbConnection::ExecuteOne(const DbCommand& command, const bool isTransOutside, DbResult* outResultSets)
     {
         const auto statement = AllocateStatement(_connection.get());
         void* const stmt = statement.get();
@@ -457,7 +458,7 @@ namespace Core
         // 끝까지 넘겨야 RETURN 값이 채워진다(ODBC 규약).
         do
         {
-            if (outResult == nullptr)
+            if (outResultSets == nullptr)
             {
                 continue;
             }
@@ -465,7 +466,7 @@ namespace Core
             // 커맨드가 여러 개면 이어 붙으므로 덮어쓰지 않는다.
             if (auto rows = ReadResultSet(stmt, command.procedure))
             {
-                outResult->push_back(*std::move(rows));
+                outResultSets->push_back(*std::move(rows));
             }
         } while (MoveToNextResult(stmt, command.procedure));
 

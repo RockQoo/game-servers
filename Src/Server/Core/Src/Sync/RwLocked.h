@@ -15,7 +15,7 @@ namespace Core
         {
             for (int32_t i = _topIndex; i >= 0; --i)
             {
-                if (_stack.at(i).mutex == &mutex)
+                if (_heldLocks.at(i).mutex == &mutex)
                 {
                     return nullptr;
                 }
@@ -23,7 +23,7 @@ namespace Core
 
             AbortIfFull();
             mutex.lock_shared();
-            _stack[++_topIndex] = Entry{&mutex, false};
+            _heldLocks[++_topIndex] = Entry{&mutex, false};
             return &mutex;
         }
 
@@ -31,12 +31,12 @@ namespace Core
         {
             for (int32_t i = _topIndex; i >= 0; --i)
             {
-                if (_stack.at(i).mutex != &mutex)
+                if (_heldLocks.at(i).mutex != &mutex)
                 {
                     continue;
                 }
 
-                if (_stack.at(i).uniqueLocked)
+                if (_heldLocks.at(i).isUniqueLocked)
                 {
                     return nullptr;
                 }
@@ -48,7 +48,7 @@ namespace Core
 
             AbortIfFull();
             mutex.lock();
-            _stack[++_topIndex] = Entry{&mutex, true};
+            _heldLocks[++_topIndex] = Entry{&mutex, true};
             return &mutex;
         }
 
@@ -88,12 +88,12 @@ namespace Core
         {
             for (int32_t i = _topIndex; i >= 0; --i)
             {
-                if (_stack[i].mutex != mutex)
+                if (_heldLocks[i].mutex != mutex)
                 {
                     continue;
                 }
-                std::shift_left(_stack.begin() + i, _stack.begin() + _topIndex + 1, 1);
-                _stack[_topIndex--] = Entry{};
+                std::shift_left(_heldLocks.begin() + i, _heldLocks.begin() + _topIndex + 1, 1);
+                _heldLocks[_topIndex--] = Entry{};
                 return;
             }
             LOG.Error(ELogCategory::General, "RwLocked 가 쥐지 않은 잠금을 풀려 함");
@@ -103,10 +103,10 @@ namespace Core
         struct Entry
         {
             std::shared_mutex* mutex{};
-            bool uniqueLocked{};
+            bool isUniqueLocked{};
         };
 
-        std::array<Entry, kMaxLockDepth> _stack{};
+        std::array<Entry, kMaxLockDepth> _heldLocks{};
         int32_t _topIndex{-1};
     };
 

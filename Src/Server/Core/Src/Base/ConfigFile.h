@@ -10,7 +10,7 @@ namespace Core
         // 파일이 없으면 빈 상태로 돌아온다(경고만 할지 끝낼지는 호출부 몫).
         [[nodiscard]] static ConfigFile Load(const std::string& path);
 
-        [[nodiscard]] bool IsLoaded() const noexcept { return _loaded; }
+        [[nodiscard]] bool IsLoaded() const noexcept { return _isLoaded; }
 
         [[nodiscard]] std::string GetString(const std::string_view key, const std::string_view fallback) const;
         [[nodiscard]] uint16_t GetPort(const std::string_view key, const uint16_t fallback) const;
@@ -42,9 +42,9 @@ namespace Core
 
         std::unordered_map<std::string, std::string> _values;
 
-        mutable std::unordered_set<std::string> _used;
+        mutable std::unordered_set<std::string> _usedKeys;
 
         std::string _path;
-        bool _loaded{false};
+        bool _isLoaded{false};
     };
 }

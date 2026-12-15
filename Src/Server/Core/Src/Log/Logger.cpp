@@ -141,9 +141,9 @@ namespace Core
     }
 
     Logger::Batch::Batch() noexcept
-        : _active(t_batch == nullptr)
+        : _isActive(t_batch == nullptr)
     {
-        if (_active)
+        if (_isActive)
         {
             t_batch = this;
         }
@@ -152,7 +152,7 @@ namespace Core
     // 소멸자라 던지면 terminate 다 -- 예외는 삼키고 그 줄들만 버린다.
     Logger::Batch::~Batch()
     {
-        if (!_active)
+        if (!_isActive)
         {
             return;
         }

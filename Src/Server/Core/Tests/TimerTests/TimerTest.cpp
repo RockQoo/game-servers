@@ -67,17 +67,17 @@ namespace
     // Cancel 은 돌고 있는 콜백이 끝날 때까지 기다린다: 돌아온 뒤에는 객체를 지워도 안전하다.
     TEST(ThreadpoolTimerTest, CancelWaitsForRunningCallback)
     {
-        std::atomic<bool> inCallback{false};
-        std::atomic<bool> callbackDone{false};
+        std::atomic<bool> isInCallback{false};
+        std::atomic<bool> isCallbackDone{false};
         ThreadpoolTimer timer([&] {
-            inCallback = true;
+            isInCallback = true;
             std::this_thread::sleep_for(80ms);
-            callbackDone = true;
+            isCallbackDone = true;
         });
         timer.ArmAfter(0ms);
-        ASSERT_TRUE(WaitUntil([&] { return inCallback.load(); }));
+        ASSERT_TRUE(WaitUntil([&] { return isInCallback.load(); }));
         timer.Cancel();
-        EXPECT_TRUE(callbackDone.load());
+        EXPECT_TRUE(isCallbackDone.load());
     }
 
     TEST(ThreadpoolTimerTest, CallbackExceptionIsContained)
@@ -173,17 +173,17 @@ namespace
     {
         constexpr auto kInterval = 20ms;
         std::mutex mutex;
-        std::vector<Clock::time_point> firedAt;
-        std::vector<Clock::time_point> dueAt;
+        std::vector<Clock::time_point> firedTimes;
+        std::vector<Clock::time_point> dueTimes;
         Core::RepeatingTimer timer;
         const auto startedAt = Clock::now();
         timer.Start(kInterval, [&] {
             size_t index = 0;
             {
                 const std::lock_guard lock(mutex);
-                firedAt.push_back(Clock::now());
-                dueAt.push_back(timer.DueAt());
-                index = firedAt.size();
+                firedTimes.push_back(Clock::now());
+                dueTimes.push_back(timer.DueAt());
+                index = firedTimes.size();
             }
             if (index == 1)
             {
@@ -196,7 +196,7 @@ namespace
         {
             {
                 const std::lock_guard lock(mutex);
-                if (firedAt.size() >= 3 || Clock::now() > deadline)
+                if (firedTimes.size() >= 3 || Clock::now() > deadline)
                 {
                     break;
                 }
@@ -206,11 +206,11 @@ namespace
         timer.Stop();
 
         const std::lock_guard lock(mutex);
-        ASSERT_GE(firedAt.size(), 3u);
+        ASSERT_GE(firedTimes.size(), 3u);
         const auto secondPlanned = startedAt + 2 * kInterval;
-        EXPECT_GE(firedAt[1] - secondPlanned, 40ms) << "둘째 콜백은 예정보다 약 50ms 늦다";
-        EXPECT_GE(firedAt[1] - firedAt[0], 60ms) << "콜백 사이 간격이 설정 주기(20ms)와 다르다";
-        EXPECT_LT(std::chrono::abs(dueAt[1] - secondPlanned), 5ms) << "DueAt 은 원래 박자(시작 + 2 x 주기)다";
-        EXPECT_GE(firedAt[1] - dueAt[1], 40ms) << "DueAt 부터 재면 늦음이 보인다";
+        EXPECT_GE(firedTimes[1] - secondPlanned, 40ms) << "둘째 콜백은 예정보다 약 50ms 늦다";
+        EXPECT_GE(firedTimes[1] - firedTimes[0], 60ms) << "콜백 사이 간격이 설정 주기(20ms)와 다르다";
+        EXPECT_LT(std::chrono::abs(dueTimes[1] - secondPlanned), 5ms) << "DueAt 은 원래 박자(시작 + 2 x 주기)다";
+        EXPECT_GE(firedTimes[1] - dueTimes[1], 40ms) << "DueAt 부터 재면 늦음이 보인다";
     }
 }

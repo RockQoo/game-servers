@@ -19,7 +19,7 @@ namespace Core
 
     bool RuidGenerator::Initialize(const uint32_t nodeId) noexcept
     {
-        if (_initialized)
+        if (_isInitialized)
         {
             return false;
         }
@@ -31,7 +31,7 @@ namespace Core
 
         _nodeId = nodeId;
         _lastStamp.store(0, std::memory_order_relaxed);
-        _initialized = true;
+        _isInitialized = true;
         return true;
     }
 
@@ -145,9 +145,9 @@ namespace Core
         LOG.Info(ELogCategory::General, "RUID 생성기 초기화").KV("NodeId", nodeId);
     }
 
-    bool Ruid::Initialized() noexcept
+    bool Ruid::IsInitialized() noexcept
     {
-        return Generator().Initialized();
+        return Generator().IsInitialized();
     }
 
     uint32_t Ruid::NodeId() noexcept
@@ -158,7 +158,7 @@ namespace Core
     RUID Ruid::Create()
     {
         // Init 을 빠뜨리면 노드 0 으로 발급돼 다른 프로세스와 조용히 겹친다.
-        if (!Generator().Initialized())
+        if (!Generator().IsInitialized())
         {
             LOG.Error(ELogCategory::General, "RUID 생성기를 초기화하지 않고 발급을 시도했다");
             std::abort();

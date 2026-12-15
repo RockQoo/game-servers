@@ -73,6 +73,6 @@ namespace Core
         std::mutex _mutex;
         std::condition_variable _ready;
         std::deque<Job*> _jobs;
-        bool _stopping{false};
+        bool _isStopping{false};
     };
 }

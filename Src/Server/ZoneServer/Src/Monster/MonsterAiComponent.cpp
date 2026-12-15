@@ -248,7 +248,7 @@ namespace
 
 const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(const EMonsterAi ai)
 {
-    using EStatus = Core::BtStatus;
+    using EStatus = Core::EBtStatus;
     using Node = Core::BtNode<Context>;
 
     // 트리는 상태가 없어(상태는 컴포넌트에) 같은 방식의 모든 몬스터가 한 벌을 같이 쓴다.

@@ -13,7 +13,7 @@ namespace Core
         }
     }
 
-    bool AppendUtf8(const char32_t codePoint, std::string& out)
+    bool TryAppendUtf8(const char32_t codePoint, std::string& out)
     {
         if (codePoint > kMaxCodePoint || IsSurrogate(codePoint))
         {
@@ -45,7 +45,7 @@ namespace Core
         return true;
     }
 
-    bool DecodeCodePoint(const std::string_view in, std::size_t& pos, char32_t& codePoint)
+    bool TryDecodeCodePoint(const std::string_view in, std::size_t& pos, char32_t& codePoint)
     {
         const auto lead = static_cast<uint8_t>(in[pos]);
         if (lead < 0x80)
@@ -115,7 +115,7 @@ namespace Core
                 continue;
             }
             auto codePoint = char32_t{};
-            if (!DecodeCodePoint(in, pos, codePoint))
+            if (!TryDecodeCodePoint(in, pos, codePoint))
             {
                 return false;
             }

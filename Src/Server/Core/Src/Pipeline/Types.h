@@ -23,11 +23,11 @@ namespace Core
 
     // 이 규칙의 정의는 여기 하나뿐이어야 한다: 레인 수로 나눈 락 없는 자료구조도 이 함수를 부른다(따로 계산하면
     // "같은 샤드인데 다른 레인"이 생겨 락 없는 맵에 두 스레드가 들어간다 -- 크래시 없이 조용히 깨진다).
-    // useHash 끔 = 0부터 촘촘한 서수(1:1 보장, 해시는 오히려 겹치게 한다). 드문드문한 값(세션 id, playerId)은 켠다.
+    // shouldUseHash 끔 = 0부터 촘촘한 서수(1:1 보장, 해시는 오히려 겹치게 한다). 드문드문한 값(세션 id, playerId)은 켠다.
     [[nodiscard]] inline size_t LaneIndexOf(const OwnerId owner, const size_t laneCount,
-                                            const bool useHash) noexcept
+                                            const bool shouldUseHash) noexcept
     {
-        const auto key = useHash ? std::hash<int64_t>()(owner.value)
+        const auto key = shouldUseHash ? std::hash<int64_t>()(owner.value)
                                  : static_cast<size_t>(static_cast<uint64_t>(owner.value));
         return key % laneCount;
     }

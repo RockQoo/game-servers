@@ -19,9 +19,9 @@ namespace Core
         // 꺼진 레벨이면 포맷·할당을 전부 건너뛴다. message 는 곧바로 _line 에 구우므로 string_view 다(값이면 매번 힙 할당).
         LogEntry(const ELogLevel level, const TCategory category, const std::string_view message)
             : _level(level)
-            , _enabled(Logger::Instance().IsEnabled(level))
+            , _isEnabled(Logger::Instance().IsEnabled(level))
         {
-            if (_enabled)
+            if (_isEnabled)
             {
                 _line = std::format("[{}] {}", ToString(category), message);
             }
@@ -30,7 +30,7 @@ namespace Core
         // 소멸자는 암묵적 noexcept 라 Write 가 던지면 terminate 다: 예외를 삼키고 그 줄만 버린다.
         ~LogEntry()
         {
-            if (_enabled)
+            if (_isEnabled)
             {
                 try
                 {
@@ -50,7 +50,7 @@ namespace Core
         template <typename T>
         LogEntry& KV(const std::string_view key, const T& value)
         {
-            if (_enabled)
+            if (_isEnabled)
             {
                 AppendField(std::format("{} : {}", key, value));
             }
@@ -66,7 +66,7 @@ namespace Core
         }
 
         ELogLevel _level;
-        bool _enabled;
+        bool _isEnabled;
         std::string _line;
         bool _hasFields{false};
     };

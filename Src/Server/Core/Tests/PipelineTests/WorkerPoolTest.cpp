@@ -40,10 +40,10 @@ namespace
         pool.Start("TestPool");
         const auto caller = std::this_thread::get_id();
         std::vector<int32_t> items(100);
-        bool otherThread = false;
-        auto check = [&](int32_t&) noexcept { otherThread = otherThread || std::this_thread::get_id() != caller; };
+        bool isOtherThread = false;
+        auto check = [&](int32_t&) noexcept { isOtherThread = isOtherThread || std::this_thread::get_id() != caller; };
         pool.ForEach(std::span<int32_t>(items), check);
-        EXPECT_FALSE(otherThread);
+        EXPECT_FALSE(isOtherThread);
         ExpectEachVisitedOnce(pool, 100);
     }
 
@@ -96,19 +96,19 @@ namespace
         WorkerPool pool(3);
         pool.Start("TestPool");
         std::mutex mutex;
-        std::set<std::thread::id> seen;
+        std::set<std::thread::id> seenThreadIds;
         std::vector<int32_t> items(64);
         // 원소마다 잠깐 머물러 부른 스레드 혼자 조각을 다 가져가지 못하게 한다.
         auto record = [&](int32_t&) noexcept
         {
             {
                 const std::lock_guard lock(mutex);
-                seen.insert(std::this_thread::get_id());
+                seenThreadIds.insert(std::this_thread::get_id());
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         };
         pool.ForEach(std::span<int32_t>(items), record);
-        EXPECT_GE(seen.size(), 2u);
+        EXPECT_GE(seenThreadIds.size(), 2u);
     }
 
     // 헤더가 약속하는 Stop 앞당김: 도는 중인 ForEach 가 서지 않고 원소마다 한 번씩 마저 돈다. 호출자 둘이 같이 돌 때도.

@@ -10,28 +10,28 @@ namespace
 
     TEST(DbHelpersTest, SetAtGivesEmptySetWhenIndexIsOutOfRange)
     {
-        const DbResult result{DbResultSet{DbRow{int64_t{1}}}};
-        EXPECT_EQ(SetAt(result, 0).size(), 1u);
-        EXPECT_TRUE(SetAt(result, 1).empty()) << "SP 가 집합을 덜 내도 크래시하지 않고 빈 결과로 흐른다";
-        EXPECT_EQ(FirstRow(result, 1), nullptr);
+        const DbResult resultSets{DbResultSet{DbRow{int64_t{1}}}};
+        EXPECT_EQ(SetAt(resultSets, 0).size(), 1u);
+        EXPECT_TRUE(SetAt(resultSets, 1).empty()) << "SP 가 집합을 덜 내도 크래시하지 않고 빈 결과로 흐른다";
+        EXPECT_EQ(FirstRow(resultSets, 1), nullptr);
         EXPECT_EQ(FirstRow(DbResult{DbResultSet{}}), nullptr);
     }
 
     TEST(DbHelpersTest, GetInt64ReadsBigIntAndTinyIntButNotText)
     {
-        const DbRow row{int64_t{-7}, uint8_t{255}, std::string("12")};
-        EXPECT_EQ(GetInt64(row, 0), -7);
-        EXPECT_EQ(GetInt64(row, 1), 255) << "TINYINT 컬럼도 정수로 읽힌다";
-        EXPECT_EQ(GetInt64(row, 2), std::nullopt) << "문자열을 정수로 바꾸지 않는다";
-        EXPECT_EQ(GetInt64(row, 3), std::nullopt);
+        const DbRow rowValues{int64_t{-7}, uint8_t{255}, std::string("12")};
+        EXPECT_EQ(GetInt64(rowValues, 0), -7);
+        EXPECT_EQ(GetInt64(rowValues, 1), 255) << "TINYINT 컬럼도 정수로 읽힌다";
+        EXPECT_EQ(GetInt64(rowValues, 2), std::nullopt) << "문자열을 정수로 바꾸지 않는다";
+        EXPECT_EQ(GetInt64(rowValues, 3), std::nullopt);
     }
 
     TEST(DbHelpersTest, GetStringReadsOnlyText)
     {
-        const DbRow row{std::string("우편"), int64_t{1}};
-        EXPECT_EQ(GetString(row, 0), "우편");
-        EXPECT_EQ(GetString(row, 1), std::nullopt);
-        EXPECT_EQ(GetString(row, 2), std::nullopt);
+        const DbRow rowValues{std::string("우편"), int64_t{1}};
+        EXPECT_EQ(GetString(rowValues, 0), "우편");
+        EXPECT_EQ(GetString(rowValues, 1), std::nullopt);
+        EXPECT_EQ(GetString(rowValues, 2), std::nullopt);
     }
 
     TEST(DbExceptionTest, ClassifiesRetryableSqlStates)

@@ -11,7 +11,7 @@ class Player;
 
 // owner 가 playerId 라 같은 존의 다른 사람이 다른 스레드에서 동시에 돈다: 사람별 상태를 멤버로 두면 안 된다.
 // 플레이어를 컨테이너에 넣고 빼는 유일한 자리다(입·퇴장).
-class ZoneProcessor final : public Core::MessageProcessor
+class ZoneProcessor final : public Core::MessageProcessorBase
 {
 public:
     explicit ZoneProcessor(Zone::SPtr zone);

@@ -35,14 +35,14 @@ namespace Core
         // 열린 연결이면 그 세션의 OnClosed 까지는 핸들러가 살아 있어야 한다.
         [[nodiscard]] bool IsHandlerReleased() const noexcept
         {
-            // 순서 보장(seq_cst): OnConnect 는 세고 나서 _stopped 를 보고, 여기는 _stopped 를 보고 나서 센다.
-            return _stopped.load() && _callbacksRunning.load() == 0;
+            // 순서 보장(seq_cst): OnConnect 는 세고 나서 _isStopped 를 보고, 여기는 _isStopped 를 보고 나서 센다.
+            return _isStopped.load() && _callbacksRunning.load() == 0;
         }
 
         // 맺었거나 그만뒀다: 더 할 일이 없어 Service 가 목록에서 뺀다.
         [[nodiscard]] bool IsFinished() const noexcept
         {
-            return _finished.load(std::memory_order_acquire) || _stopped.load(std::memory_order_acquire);
+            return _isFinished.load(std::memory_order_acquire) || _isStopped.load(std::memory_order_acquire);
         }
 
     private:
@@ -68,8 +68,8 @@ namespace Core
 
         // Stop() 과 완료 처리 중 먼저 꺼낸(exchange) 쪽이 닫는다.
         std::atomic<SOCKET> _connectSocket{INVALID_SOCKET};
-        std::atomic<bool> _stopped{false};
-        std::atomic<bool> _finished{false};
+        std::atomic<bool> _isStopped{false};
+        std::atomic<bool> _isFinished{false};
         std::atomic<int32_t> _callbacksRunning{0};
         std::atomic<SessionId> _nextSessionId{1};
 

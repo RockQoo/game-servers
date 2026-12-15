@@ -7,21 +7,21 @@ namespace Core
 {
     void PacketBuffer::Append(const std::span<const byte> data)
     {
-        if (_writePos + data.size() > _buffer.size())
+        if (_writePos + data.size() > _bytes.size())
         {
             MakeRoom(data);
         }
 
-        std::memcpy(_buffer.data() + _writePos, data.data(), data.size());
+        std::memcpy(_bytes.data() + _writePos, data.data(), data.size());
         _writePos += data.size();
     }
 
     std::optional<uint32_t> PacketBuffer::PeekBodySize(const size_t offset,
-                                                       const std::span<const byte> incoming) const noexcept
+                                                       const std::span<const byte> incomingBytes) const noexcept
     {
         // 헤더는 이미 쌓인 바이트와 이번에 들어온 바이트에 걸쳐 있을 수 있다. offset 은 쌓인 바이트 맨 앞(_readPos)에서 센다.
         const auto filled = _writePos - _readPos;
-        if (offset + PacketHeader::HeaderSize() > filled + incoming.size())
+        if (offset + PacketHeader::HeaderSize() > filled + incomingBytes.size())
         {
             return std::nullopt;
         }
@@ -30,11 +30,11 @@ namespace Core
         const auto fromBuffer = offset < filled ? std::min(filled - offset, bytes.size()) : size_t{0};
         if (fromBuffer > 0)
         {
-            std::memcpy(bytes.data(), _buffer.data() + _readPos + offset, fromBuffer);
+            std::memcpy(bytes.data(), _bytes.data() + _readPos + offset, fromBuffer);
         }
         if (fromBuffer < bytes.size())
         {
-            std::memcpy(bytes.data() + fromBuffer, incoming.data() + (offset + fromBuffer - filled),
+            std::memcpy(bytes.data() + fromBuffer, incomingBytes.data() + (offset + fromBuffer - filled),
                         bytes.size() - fromBuffer);
         }
         PacketHeader header{};
@@ -42,15 +42,15 @@ namespace Core
         return header.bodySize;
     }
 
-    void PacketBuffer::MakeRoom(const std::span<const byte> incoming)
+    void PacketBuffer::MakeRoom(const std::span<const byte> incomingBytes)
     {
         const auto filled = _writePos - _readPos;
-        const auto required = filled + incoming.size();
+        const auto required = filled + incomingBytes.size();
 
-        if (required <= _buffer.size())
+        if (required <= _bytes.size())
         {
             // 크기가 0 이 아닌 버퍼라 data() 는 null 이 아니다
-            std::memmove(_buffer.data(), _buffer.data() + _readPos, filled);
+            std::memmove(_bytes.data(), _bytes.data() + _readPos, filled);
             _readPos = 0;
             _writePos = filled;
             return;
@@ -60,9 +60,9 @@ namespace Core
         // 조각 최대로 잡아야 끝 조각에 다음 프레임 바이트가 붙어 와도 다시 안 키운다. 기다리는 프레임은 맨 앞이 아닐 수 있어 헤더를 따라 찾는다.
         // 상한(헤더 + 받기 상한 + 조각)은 넘지 않는다: 쌓인 바이트는 늘 덜 온 프레임 하나이고, 상한 넘는 길이는 TryExtract 가 먼저 끊는다.
         const auto maxCapacity = PacketHeader::HeaderSize() + size_t{_maxBodySize} + kMaxChunkBytes;
-        auto newSize = std::max(required, std::min(_buffer.size() * 2, maxCapacity));
+        auto newSize = std::max(required, std::min(_bytes.size() * 2, maxCapacity));
         size_t frameStart = 0;
-        while (const auto bodySize = PeekBodySize(frameStart, incoming))
+        while (const auto bodySize = PeekBodySize(frameStart, incomingBytes))
         {
             if (*bodySize > _maxBodySize)
             {
@@ -77,17 +77,17 @@ namespace Core
             frameStart = frameEnd;
         }
 
-        std::vector<byte> grown(newSize);
+        std::vector<byte> grownBytes(newSize);
         if (filled > 0)
         {
-            std::memcpy(grown.data(), _buffer.data() + _readPos, filled);
+            std::memcpy(grownBytes.data(), _bytes.data() + _readPos, filled);
         }
-        _buffer = std::move(grown);
+        _bytes = std::move(grownBytes);
         _readPos = 0;
         _writePos = filled;
     }
 
-    bool PacketBuffer::TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayload)
+    bool PacketBuffer::TryExtract(PacketHeader& outHeader, std::vector<byte>& outPayloadBytes)
     {
         const auto available = _writePos - _readPos;
         if (available < PacketHeader::HeaderSize())
@@ -96,7 +96,7 @@ namespace Core
         }
 
         PacketHeader header{};
-        std::memcpy(&header, _buffer.data() + _readPos, PacketHeader::HeaderSize());
+        std::memcpy(&header, _bytes.data() + _readPos, PacketHeader::HeaderSize());
 
         if (header.bodySize > _maxBodySize)
         {
@@ -111,8 +111,8 @@ namespace Core
         }
 
         outHeader = header;
-        outPayload.assign(_buffer.begin() + static_cast<std::ptrdiff_t>(_readPos + PacketHeader::HeaderSize()),
-                           _buffer.begin() + static_cast<std::ptrdiff_t>(_readPos + totalSize));
+        outPayloadBytes.assign(_bytes.begin() + static_cast<std::ptrdiff_t>(_readPos + PacketHeader::HeaderSize()),
+                           _bytes.begin() + static_cast<std::ptrdiff_t>(_readPos + totalSize));
 
         _readPos += totalSize;
         Compact();
@@ -127,18 +127,18 @@ namespace Core
             _writePos = 0;
             // 큰 프레임으로 자란 버퍼는 다 비면 놓는다(빈 vector 를 이동 대입해야 용량이 풀린다). 작은 프레임만 오가면 기준 아래라
             // 수신마다 놓고 다시 잡지 않는다. 1MB 링크에서 이 되풀이가 얼마나 잦은지는 측정 전이다.
-            if (_buffer.capacity() > kShrinkAbove)
+            if (_bytes.capacity() > kShrinkAbove)
             {
-                _buffer = std::vector<byte>{};
+                _bytes = std::vector<byte>{};
             }
             return;
         }
 
         // 읽은 앞부분이 절반을 넘을 때만 당긴다(한 수신에 여러 패킷이 몰려 와 꺼낼 때마다 memmove 하지 않게).
-        if (_readPos > _buffer.size() / 2)
+        if (_readPos > _bytes.size() / 2)
         {
             const auto remaining = _writePos - _readPos;
-            std::memmove(_buffer.data(), _buffer.data() + _readPos, remaining);
+            std::memmove(_bytes.data(), _bytes.data() + _readPos, remaining);
             _readPos = 0;
             _writePos = remaining;
         }

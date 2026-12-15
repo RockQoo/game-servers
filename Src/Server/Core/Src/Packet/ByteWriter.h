@@ -146,27 +146,27 @@ namespace Core
 
         void Reserve(const std::size_t bytes)
         {
-            _buffer.reserve(bytes);
+            _bytes.reserve(bytes);
         }
 
         [[nodiscard]] std::vector<std::byte> TakeBuffer() noexcept
         {
-            auto taken = std::move(_buffer);
-            _buffer.clear();
-            return taken;
+            auto takenBytes = std::move(_bytes);
+            _bytes.clear();
+            return takenBytes;
         }
 
     private:
         // 모든 쓰기가 필드마다 여기를 지나므로 헤더에 두어 인라인한다(.cpp 에 두면 4바이트 하나에도 함수 호출이 생겼다).
         void WriteBytes(const void* src, const std::size_t size)
         {
-            if (!_valid)
+            if (!_isValid)
             {
                 return;
             }
-            const auto used = _buffer.size();
-            _buffer.resize(used + size);
-            std::memcpy(_buffer.data() + used, src, size);
+            const auto used = _bytes.size();
+            _bytes.resize(used + size);
+            std::memcpy(_bytes.data() + used, src, size);
         }
         bool WriteCount(const std::size_t count);
         // 전제: data 는 UTF-8(char 또는 char8_t).
@@ -177,15 +177,15 @@ namespace Core
         void WriteWideString(const std::basic_string_view<C> value)
         {
             // UTF-8은 문자 단위 하나당 1바이트 이상이므로, 단위 수가 kMaxCount를 넘으면 변환해 볼 필요 없이 초과다.
-            if (!_valid || value.size() > kMaxCount)
+            if (!_isValid || value.size() > kMaxCount)
             {
-                _valid = false;
+                _isValid = false;
                 return;
             }
             auto utf8 = std::string{};
-            if (!EncodeUtf8(value, utf8))
+            if (!TryEncodeUtf8(value, utf8))
             {
-                _valid = false;
+                _isValid = false;
                 return;
             }
             WriteString(utf8.data(), utf8.size());
@@ -198,7 +198,7 @@ namespace Core
                           "variant 대안은 255개까지(인덱스를 uint8로 쓴다)");
             if (value.valueless_by_exception())
             {
-                _valid = false;
+                _isValid = false;
                 return;
             }
             *this << static_cast<uint8_t>(value.index());
@@ -243,7 +243,7 @@ namespace Core
             }
         }
 
-        std::vector<std::byte> _buffer{};
-        bool _valid{true};
+        std::vector<std::byte> _bytes{};
+        bool _isValid{true};
     };
 }

@@ -22,15 +22,15 @@ namespace Core
         template <typename TSelf, typename TArg>
         void Register(const TPacketId id, TSelf* const self, void (TSelf::* const method)(TArg, std::span<const byte>))
         {
-            _handlers[id] = [self, method](const TContext& context, const std::span<const byte> payload)
+            _handlers[id] = [self, method](const TContext& context, const std::span<const byte> payloadBytes)
             {
                 if constexpr (std::is_invocable_v<decltype(method), TSelf*, const TContext&, std::span<const byte>>)
                 {
-                    (self->*method)(context, payload);
+                    (self->*method)(context, payloadBytes);
                 }
                 else
                 {
-                    (self->*method)(*context, payload);
+                    (self->*method)(*context, payloadBytes);
                 }
             };
         }
@@ -74,11 +74,11 @@ namespace Core
             });
         }
 
-        void Dispatch(const TPacketId id, const TContext& context, const std::span<const byte> payload) const
+        void Dispatch(const TPacketId id, const TContext& context, const std::span<const byte> payloadBytes) const
         {
             if (const auto it = _handlers.find(id); it != _handlers.end())
             {
-                it->second(context, payload);
+                it->second(context, payloadBytes);
             }
         }
 
@@ -91,9 +91,9 @@ namespace Core
         template <typename TPacket, typename TCall>
         void RegisterParsed(const TCall call)
         {
-            _handlers[TPacket::kPacketId] = [call](const TContext& context, const std::span<const byte> payload)
+            _handlers[TPacket::kPacketId] = [call](const TContext& context, const std::span<const byte> payloadBytes)
             {
-                if (auto packet = ParsePacket<TPacket>(payload))
+                if (auto packet = ParsePacket<TPacket>(payloadBytes))
                 {
                     call(context, std::move(*packet));
                 }
@@ -101,12 +101,12 @@ namespace Core
         }
 
         template <typename TPacket>
-        [[nodiscard]] static std::optional<TPacket> ParsePacket(const std::span<const byte> payload)
+        [[nodiscard]] static std::optional<TPacket> ParsePacket(const std::span<const byte> payloadBytes)
         {
             std::optional<TPacket> packet{std::in_place};
-            if (!FromBytes(*packet, payload))
+            if (!FromBytes(*packet, payloadBytes))
             {
-                LogParseFailure(static_cast<uint16_t>(TPacket::kPacketId), payload.size());
+                LogParseFailure(static_cast<uint16_t>(TPacket::kPacketId), payloadBytes.size());
                 return std::nullopt;
             }
             return packet;

@@ -62,8 +62,8 @@ namespace
             auto wide = Widen(connectionString);
             const SQLRETURN ret = SQLDriverConnectW(_connection, nullptr, reinterpret_cast<SQLWCHAR*>(wide.data()),
                                                     SQL_NTS, nullptr, 0, nullptr, SQL_DRIVER_NOPROMPT);
-            _connected = SQL_SUCCEEDED(ret);
-            return _connected;
+            _isConnected = SQL_SUCCEEDED(ret);
+            return _isConnected;
         }
 
         void Run(const std::string_view batch)
@@ -78,7 +78,7 @@ namespace
 
         ~AdminConnection()
         {
-            if (_connected)
+            if (_isConnected)
             {
                 SQLDisconnect(_connection);
             }
@@ -95,7 +95,7 @@ namespace
     private:
         SQLHENV _environment{};
         SQLHDBC _connection{};
-        bool _connected{false};
+        bool _isConnected{false};
     };
 
     [[nodiscard]] std::string MakeProcedure(const std::string_view name, const std::string_view params,
@@ -177,9 +177,9 @@ END)",
         [[nodiscard]] static DbResult ReadAll()
         {
             DbConnection reader(ConnectionString());
-            DbResult result;
-            reader.Execute(DbCommand{"##core_db_select", {}}, false, &result);
-            return result;
+            DbResult resultSets;
+            reader.Execute(DbCommand{"##core_db_select", {}}, false, &resultSets);
+            return resultSets;
         }
 
         [[nodiscard]] static int64_t RowCount() { return GetInt64(*FirstRow(ReadAll(), 1), 0).value_or(-1); }
@@ -192,24 +192,24 @@ END)",
     {
         _connection.Execute(std::vector{Insert(2, "b"), Insert(1, "a")}, false, nullptr);
 
-        DbResult result;
+        DbResult resultSets;
         _connection.Execute(std::vector{DbCommand{"##core_db_select", {}}, DbCommand{"##core_db_select", {}}}, false,
-                            &result);
+                            &resultSets);
 
-        ASSERT_EQ(result.size(), 4u) << "SP 하나가 SELECT 두 번 x 커맨드 두 개 = 집합 네 개가 순서대로 이어 붙는다";
-        ASSERT_EQ(result[0].size(), 2u);
-        EXPECT_EQ(GetInt64(result[0][0], 0), 1);
-        EXPECT_EQ(GetString(result[0][0], 1), "a");
-        EXPECT_EQ(GetInt64(result[1][0], 0), 2) << "두 번째 집합은 COUNT(*)";
-        EXPECT_EQ(result[2], result[0]);
+        ASSERT_EQ(resultSets.size(), 4u) << "SP 하나가 SELECT 두 번 x 커맨드 두 개 = 집합 네 개가 순서대로 이어 붙는다";
+        ASSERT_EQ(resultSets[0].size(), 2u);
+        EXPECT_EQ(GetInt64(resultSets[0][0], 0), 1);
+        EXPECT_EQ(GetString(resultSets[0][0], 1), "a");
+        EXPECT_EQ(GetInt64(resultSets[1][0], 0), 2) << "두 번째 집합은 COUNT(*)";
+        EXPECT_EQ(resultSets[2], resultSets[0]);
     }
 
     TEST_F(DbConnectionTest, ReusedResultIsClearedFirst)
     {
-        DbResult result{DbResultSet{DbRow{std::string("이전 호출의 찌꺼기")}}};
-        _connection.Execute(DbCommand{"##core_db_select", {}}, false, &result);
-        ASSERT_EQ(result.size(), 2u);
-        EXPECT_TRUE(result[0].empty());
+        DbResult resultSets{DbResultSet{DbRow{std::string("이전 호출의 찌꺼기")}}};
+        _connection.Execute(DbCommand{"##core_db_select", {}}, false, &resultSets);
+        ASSERT_EQ(resultSets.size(), 2u);
+        EXPECT_TRUE(resultSets[0].empty());
     }
 
     TEST_F(DbConnectionTest, TransactionRollsBackEarlierCommandsWhenProcedureRejects)
@@ -292,8 +292,8 @@ END)",
                                         Insert(4, "")},
                             false, nullptr);
 
-        const auto result = ReadAll();
-        const auto& rows = SetAt(result, 0);
+        const auto resultSets = ReadAll();
+        const auto& rows = SetAt(resultSets, 0);
         ASSERT_EQ(rows.size(), 4u);
         EXPECT_EQ(GetString(rows[0], 1), "안녕하세요 우편");
         EXPECT_EQ(GetString(rows[1], 1), withNul) << "중간 NUL 에서 끊기지 않는다";
