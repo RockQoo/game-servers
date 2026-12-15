@@ -51,11 +51,11 @@ namespace
     {
         Load(std::string(kHeader) + "1,100,100,100\n2,200,110,105\n3,0,130,120\n");
 
-        const auto all = GetGameData().GetAll<LevelSpec>();
-        ASSERT_EQ(all.size(), 3u);
-        EXPECT_EQ(all[0].level, 1);
-        EXPECT_EQ(all[1].expToNext, 200);
-        EXPECT_TRUE(all[2].IsMax());
+        const auto levelSpecs = GetGameData().GetAll<LevelSpec>();
+        ASSERT_EQ(levelSpecs.size(), 3u);
+        EXPECT_EQ(levelSpecs[0].level, 1);
+        EXPECT_EQ(levelSpecs[1].expToNext, 200);
+        EXPECT_TRUE(levelSpecs[2].IsMax());
         const auto* const second = GetGameData().Get<LevelSpec>(2);
         ASSERT_NE(second, nullptr);
         EXPECT_EQ(second->hpPct, 110);

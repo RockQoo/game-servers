@@ -51,8 +51,8 @@ public:
     // 같은 틱에 들어왔다 나간 유닛은 어느 쪽에도 없다(아무도 본 적이 없다).
     struct TickChanges
     {
-        std::vector<Unit::SPtr> entered;
-        std::vector<Unit::SPtr> removed;
+        std::vector<Unit::SPtr> enteredUnits;
+        std::vector<Unit::SPtr> removedUnits;
     };
 
     // 전제: Tick 과 같은 레인에서 순회가 끝난 뒤. 돌려준 shared_ptr 이 파괴 대상을 붙들어 받은 쪽이 다 쓴 뒤 소멸한다.

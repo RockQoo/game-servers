@@ -60,7 +60,7 @@ void ZoneProcessor::OnFromWorldStream(const Core::OwnerId& /*owner*/, const From
 {
     if (Common::DirectionOf(body.packetId) == Common::EPacketDirection::C2Z)
     {
-        if (!_zone->Handle(body.playerId, body.packetId, body.payload, body.receivedAt))
+        if (!_zone->Handle(body.playerId, body.packetId, body.payloadBytes, body.receivedAt))
         {
             // 입장 전·퇴장 뒤 패킷은 정상 경합이라 에러가 아니지만, 조용히 사라지면 원인을 못 찾아 남긴다.
             LOG.Debug(ELogCategory::Zone, "존에 없는 사람의 패킷")
@@ -72,7 +72,7 @@ void ZoneProcessor::OnFromWorldStream(const Core::OwnerId& /*owner*/, const From
 
     _worldDispatcher.Dispatch(body.packetId,
                               WorldStreamContext{.playerId = body.playerId, .clientSessionId = body.clientSessionId},
-                              body.payload);
+                              body.payloadBytes);
 }
 
 void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W2ZEnterZone&& packet)

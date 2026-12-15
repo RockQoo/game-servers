@@ -41,7 +41,7 @@ namespace
             .KV("PlayerId", context.player.GetPlayerId()).KV("PacketId", static_cast<uint16_t>(context.packetId));
 
         Common::SendPlayerStream(worldSession, PacketId::Z2WPlayerStream, context.player.GetPlayerId(),
-                                 context.player.GetClientSessionId(), context.packetId, context.payload);
+                                 context.player.GetClientSessionId(), context.packetId, context.payloadBytes);
     }
 
     // 가격은 서버가 정한다: 요청 값은 클라이언트가 본 가격과 같은지 확인에만 쓴다(그대로 깎으면 0원 구매가 된다).

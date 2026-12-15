@@ -6,12 +6,12 @@
 
 const LevelSpec& LevelModel::SpecOf(const uint8_t level) const noexcept
 {
-    if (_table.empty())
+    if (_levelSpecs.empty())
     {
         return kFlatLevelSpec;
     }
-    const size_t index = std::clamp<size_t>(level, 1, _table.size()) - 1;
-    return _table[index];
+    const size_t index = std::clamp<size_t>(level, 1, _levelSpecs.size()) - 1;
+    return _levelSpecs[index];
 }
 
 std::expected<int32_t, EErrorCode> LevelModel::AddExp(const int32_t amount, Core::UnitOfWork& unitOfWork)

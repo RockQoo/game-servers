@@ -33,9 +33,9 @@ struct ClassSpec
 
     [[nodiscard]] const Common::SkillSpec* FindSkill(const Common::SkillId id) const noexcept
     {
-        const auto mine = Skills();
-        const auto found = std::ranges::find(mine, id, &Common::SkillSpec::id);
-        return found != mine.end() ? &*found : nullptr;
+        const auto ownSkills = Skills();
+        const auto found = std::ranges::find(ownSkills, id, &Common::SkillSpec::id);
+        return found != ownSkills.end() ? &*found : nullptr;
     }
 };
 // 기본 직업 수치 상수를 두지 않는다: 플레이어는 늘 classes.csv 줄로 만든다(테스트는 Tests/TestClasses.h).

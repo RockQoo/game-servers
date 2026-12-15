@@ -5,9 +5,9 @@
 
 #include "Server/Core/Src/Task/UnitOfWork.h"
 
-MailModel::MailModel(std::vector<Common::MailInfo>&& initial)
+MailModel::MailModel(std::vector<Common::MailInfo>&& initialMails)
 {
-    for (auto& info : initial)
+    for (auto& info : initialMails)
     {
         const auto mailId = info.mailId;
         _mails.insert_or_assign(mailId, std::move(info));

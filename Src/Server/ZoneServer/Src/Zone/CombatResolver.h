@@ -32,7 +32,7 @@ struct PendingHit final
     Common::Position targetAt{};
     ERoute route{ERoute::Local};
     // 쏜 뒤 공격자가 죽어도 닿는다
-    bool projectile{};
+    bool isProjectile{};
     // 기술 표 값(Incoming 은 0 -- KnockBack)
     float knockback{};
 };
@@ -152,7 +152,7 @@ private:
     void RequeueCasts();
 
     void OnKilled(const Unit& target, const Common::UnitId killer, const Common::SkillId skill,
-                  const PendingHit::ERoute route, const bool byReflect, const Clock::time_point now);
+                  const PendingHit::ERoute route, const bool isReflectKill, const Clock::time_point now);
 
     // reflectSkill·playerHp 는 그 플레이어 전투 칸에서 한 잠금으로 읽은 값이다(CombatComponent::GetReflectView).
     void ReflectKill(const Unit& player, Unit& monster, const PendingHit& hit, const Common::SkillId reflectSkill,
@@ -167,12 +167,12 @@ private:
     Zone& _zone;
 
     mutable std::mutex _pendingMutex;
-    std::vector<PendingHit> _pending;
+    std::vector<PendingHit> _pendingHits;
 
     mutable std::mutex _castMutex;
     std::vector<PendingCast> _casts;
     // TICK 만. _casts 와 바꿔 들어 용량을 틱마다 다시 잡지 않는다
-    std::vector<PendingCast> _castsInResolve;
+    std::vector<PendingCast> _resolvingCasts;
 
     IncomingStats _incoming;
     std::atomic<uint64_t> _castsStarted{};

@@ -96,11 +96,11 @@ void CombatComponent::TickRegen(Core::RwLocked<CombatComponent>& self, Unit& own
     {
         return;
     }
-    if (regen->hpChanged)
+    if (regen->isHpChanged)
     {
         NotifyHp(zone, owner, regen->now.hp);
     }
-    if (regen->mpChanged)
+    if (regen->isMpChanged)
     {
         SendMp(zone, owner, regen->now.mp);
     }

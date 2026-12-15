@@ -178,7 +178,8 @@ void MonsterAiComponent::OnTick(Unit& owner, const UnitTickContext& context)
     ZoneMonsterWorld world(*context.zone, owner, context.now);
     // 잠금 한 번
     const auto state = owner.Get<CombatComponent>()->GetStateView();
-    const Senses senses{owner.GetPosition(), state.hp.IsDead(), context.deltaSeconds, state.hp.Ratio(), state.casting};
+    const Senses senses{owner.GetPosition(), state.hp.IsDead(), context.deltaSeconds, state.hp.Ratio(),
+                        state.isCasting};
 
     const auto activity = Tick(world, senses);
     if (activity != _lastActivity)
@@ -193,7 +194,7 @@ void MonsterAiComponent::OnTick(Unit& owner, const UnitTickContext& context)
 
 EMonsterActivity MonsterAiComponent::Tick(IMonsterWorld& world, const Senses& senses)
 {
-    if (_knockedLeft > 0.0f && !senses.dead)
+    if (_knockedLeft > 0.0f && !senses.isDead)
     {
         _knockedLeft -= senses.deltaSeconds;
         return EMonsterActivity::Knocked;
@@ -255,7 +256,7 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
     static const auto s_trees = []
     {
         // ── 죽음 ──
-        const Node isDead = Core::BtCondition<Context>([](const Context& c) { return c.senses.dead; });
+        const Node isDead = Core::BtCondition<Context>([](const Context& c) { return c.senses.isDead; });
         const Node stayDead = [](Context& c)
         {
             c.activity = EMonsterActivity::Dead;
@@ -266,7 +267,7 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
         const Node keepOrFindTarget = [](Context& c)
         {
             auto& ai = c.ai;
-            if (ai._returning)
+            if (ai._isReturning)
             {
                 // 돌아가는 동안 맞은 것은 버린다: 집에 닿은 뒤 예전 원한으로 다시 뛰쳐나가지 않게.
                 ai._aggro = {};
@@ -278,7 +279,7 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
             {
                 if (candidate.IsValid())
                 {
-                    if (const auto view = c.world.FindTarget(candidate); view && view->alive)
+                    if (const auto view = c.world.FindTarget(candidate); view && view->isAlive)
                     {
                         c.ai._target = candidate;
                         c.target = *view;
@@ -335,7 +336,7 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
                 return EStatus::Success;
             }
             c.ai._target = {};
-            c.ai._returning = true;
+            c.ai._isReturning = true;
             return EStatus::Failure;
         };
 
@@ -351,7 +352,7 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
             return Node{[skill](Context& c)
             {
                 auto spec = c.ai._spec.bite;
-                if (c.ai._enraged)
+                if (c.ai._isEnraged)
                 {
                     spec.cooldownMs = static_cast<int64_t>(static_cast<float>(spec.cooldownMs) * kEnrageCooldownRatio);
                     spec.damage = static_cast<int32_t>(static_cast<float>(spec.damage) * kEnrageDamageRatio);
@@ -393,9 +394,9 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
         const Node shouldFlee = [](Context& c)
         {
             auto& ai = c.ai;
-            if (ai._fleeLeft <= 0.0f && !ai._fled && c.senses.hpRatio <= kFleeHpRatio)
+            if (ai._fleeLeft <= 0.0f && !ai._hasFled && c.senses.hpRatio <= kFleeHpRatio)
             {
-                ai._fled = true;
+                ai._hasFled = true;
                 ai._fleeLeft = kFleeSeconds;
             }
             return ai._fleeLeft > 0.0f ? EStatus::Success : EStatus::Failure;
@@ -416,7 +417,7 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
         // boss: 시전 중에는 움직이면 취소되므로 서서 기다린다.
         const Node holdCast = [](Context& c)
         {
-            if (!c.senses.casting)
+            if (!c.senses.isCasting)
             {
                 return EStatus::Failure;
             }
@@ -425,9 +426,9 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
         };
         const Node checkEnrage = [](Context& c)
         {
-            if (!c.ai._enraged && c.senses.hpRatio <= kEnrageHpRatio)
+            if (!c.ai._isEnraged && c.senses.hpRatio <= kEnrageHpRatio)
             {
-                c.ai._enraged = true;
+                c.ai._isEnraged = true;
             }
             // 표시만 하고 다음 가지로
             return EStatus::Failure;
@@ -436,7 +437,7 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
         {
             // 쿨다운을 먼저 본다: 쿨다운 중이면 둘레를 뒤지지 않고 바로 평소 공격으로.
             const auto& spec = c.ai._spec.areaSkill;
-            if (!c.ai._enraged || !spec.id.IsValid() || !c.world.IsSkillReady(spec))
+            if (!c.ai._isEnraged || !spec.id.IsValid() || !c.world.IsSkillReady(spec))
             {
                 return EStatus::Failure;
             }
@@ -454,21 +455,21 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
         {
             return Distance(c.senses.self, c.ai._home) > kHomeTolerance;
         });
-        const Node isReturning = Core::BtCondition<Context>([](const Context& c) { return c.ai._returning; });
+        const Node isReturning = Core::BtCondition<Context>([](const Context& c) { return c.ai._isReturning; });
         const Node returnHome = [](Context& c)
         {
             const auto next = StepToward(c.senses.self, c.ai._home, c.MaxStep(), 0.0f);
             c.world.MoveTo(next);
             if (Distance(next, c.ai._home) <= kHomeTolerance)
             {
-                c.ai._returning = false;
+                c.ai._isReturning = false;
             }
             c.activity = EMonsterActivity::Return;
             return EStatus::Running;
         };
         const Node idle = [](Context& c)
         {
-            c.ai._returning = false;
+            c.ai._isReturning = false;
             c.activity = EMonsterActivity::Idle;
             return EStatus::Running;
         };

@@ -52,7 +52,7 @@ public:
     struct TargetView
     {
         Common::Position position{};
-        bool alive{};
+        bool isAlive{};
     };
 
     [[nodiscard]] virtual std::optional<TargetView> FindTarget(const Common::UnitId target) const = 0;
@@ -114,11 +114,11 @@ public:
     struct Senses
     {
         Common::Position self{};
-        bool dead{};
+        bool isDead{};
         float deltaSeconds{};
         float hpRatio{1.0f};
         // 움직이면 시전이 취소되므로 서서 기다린다
-        bool casting{};
+        bool isCasting{};
     };
 
     EMonsterActivity Tick(IMonsterWorld& world, const Senses& senses);
@@ -133,7 +133,7 @@ public:
     // 들고 있다가 나중에 엉뚱한 대상을 쫓지 않게.
     void OnCalledForHelp(const Common::UnitId target) noexcept
     {
-        if (!_aggro.IsValid() && !_target.IsValid() && !_returning)
+        if (!_aggro.IsValid() && !_target.IsValid() && !_isReturning)
         {
             _called = target;
         }
@@ -142,7 +142,7 @@ public:
     [[nodiscard]] Common::UnitId GetTarget() const noexcept { return _target; }
     [[nodiscard]] const MonsterSpec& GetSpec() const noexcept { return _spec; }
     [[nodiscard]] EMonsterActivity GetLastActivity() const noexcept { return _lastActivity; }
-    [[nodiscard]] bool IsEnraged() const noexcept { return _enraged; }
+    [[nodiscard]] bool IsEnraged() const noexcept { return _isEnraged; }
 
 private:
     struct Context;
@@ -152,7 +152,7 @@ private:
     const MonsterSpec _spec;
 
     Common::UnitId _target{};
-    bool _returning{false};
+    bool _isReturning{false};
     Common::UnitId _aggro{};
     Common::UnitId _called{};
     EMonsterActivity _lastActivity{EMonsterActivity::Idle};
@@ -163,9 +163,9 @@ private:
     // coward: 초
     float _fleeLeft{};
     // coward: 한 생에 한 번만
-    bool _fled{false};
+    bool _hasFled{false};
     // patrol
     size_t _waypoint{};
     // boss: 들어가면 죽을 때까지
-    bool _enraged{false};
+    bool _isEnraged{false};
 };

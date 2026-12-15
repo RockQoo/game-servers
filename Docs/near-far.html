@@ -151,7 +151,7 @@
     <li>보이는 범위는 5x5 셀로 넓혔다. 대신 가까운 3x3(Near)과 바깥 테두리(Far)에 보내는 알림을 나눴다.</li>
     <li>Near에는 전처럼 50ms마다 이동을 보내고, 공격·피격도 전부 보낸다.</li>
     <li>멀리 있는 사람은 조금 늦게 움직여도 눈에 띄지 않는다. 그래서 Far에는 200ms마다(<code>intervals.far_move_ticks</code> = 4틱) 그 사이 마지막 위치만 보내고, 전투는 죽은 한 방·부활만 보낸다.</li>
-    <li>Near에서 Far로 나갈 때는 사라짐 알림이 필요 없다. Far에서 Near로 들어오면 출현 알림을 다시 보낸다(<code>MoveResult::promoted</code>).</li>
+    <li>Near에서 Far로 나갈 때는 사라짐 알림이 필요 없다. Far에서 Near로 들어오면 출현 알림을 다시 보낸다(<code>MoveResult::promotedUnits</code>).</li>
   </ul>
 </section>
 
@@ -261,7 +261,7 @@ if (moved)
       <tr><td>이동</td><td>50ms마다</td><td>50ms마다</td><td>200ms마다, 그 사이 마지막 위치만 (<code>intervals.far_move_ticks</code> = 4틱)</td></tr>
       <tr><td>공격·피격</td><td>전부</td><td>전부</td><td>보내지 않음</td></tr>
       <tr><td>죽은 한 방·부활</td><td>전부</td><td>전부</td><td>보냄</td></tr>
-      <tr><td>출현·사라짐</td><td>3x3 경계</td><td colspan="2">5x5 경계. Far에서 Near로 들어오면 출현 알림을 다시 보냄(<code>MoveResult::promoted</code>). Near에서 Far로 나갈 때는 사라짐 알림이 필요 없음</td></tr>
+      <tr><td>출현·사라짐</td><td>3x3 경계</td><td colspan="2">5x5 경계. Far에서 Near로 들어오면 출현 알림을 다시 보냄(<code>MoveResult::promotedUnits</code>). Near에서 Far로 나갈 때는 사라짐 알림이 필요 없음</td></tr>
     </table>
   </details>
 
@@ -305,7 +305,7 @@ if (moved)
     <ul>
       <li>Far의 위치는 200ms마다 바뀌고, Far에는 평범한 공격·피격 알림이 가지 않는다.</li>
       <li>클라이언트는 받는 간격에 맞춰 따라가는 시간(보간)을 0.1~0.3초로 조절한다. Near는 0.1초, Far는 0.2초로 따라간다.</li>
-      <li>Far에서 Near로 들어올 때 상태를 다시 보내는 처리가 필요하다(<code>MoveResult::promoted</code>).</li>
+      <li>Far에서 Near로 들어올 때 상태를 다시 보내는 처리가 필요하다(<code>MoveResult::promotedUnits</code>).</li>
       <li>봇 500명 부하는 2회씩만 쟀다. 보낸 바이트, 반복 횟수를 늘린 측정, 봇을 늘려 한계 인원을 찾는 것은 남았다.</li>
     </ul>
   </details>

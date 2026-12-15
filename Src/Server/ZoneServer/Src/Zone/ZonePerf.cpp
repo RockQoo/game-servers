@@ -4,8 +4,8 @@
 void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanoseconds elapsed,
                            const int64_t tickBypasses)
 {
-    const auto tickSnapshot = tick.SnapshotAndReset();
-    const auto lagSnapshot = lag.SnapshotAndReset();
+    const auto tickSnapshot = _tick.SnapshotAndReset();
+    const auto lagSnapshot = _lag.SnapshotAndReset();
     const auto intervalNs = static_cast<double>(std::max<int64_t>(elapsed.count(), 1));
 
     // 시간은 ms(소수 둘째 자리). 틱 50ms 와 바로 견주려는 것이다.

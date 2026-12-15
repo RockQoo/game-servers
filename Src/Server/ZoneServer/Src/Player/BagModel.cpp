@@ -7,8 +7,8 @@
 #include "Server/Core/Src/Task/UnitOfWork.h"
 #include "Server/Common/Src/ContentLimit.h"
 
-BagModel::BagModel(std::vector<Common::ItemInfo>&& initial)
-    : _stacks(std::move(initial))
+BagModel::BagModel(std::vector<Common::ItemInfo>&& initialItems)
+    : _stacks(std::move(initialItems))
 {
 }
 

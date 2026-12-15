@@ -63,15 +63,16 @@ public:
     //
     // 그 사람이 이 존에 없으면 false(아직 입장 전이거나 이미 퇴장했다).
     [[nodiscard]] bool Handle(const Common::PlayerId playerId, const PacketId packetId,
-                              const std::span<const byte> payload, std::chrono::steady_clock::time_point receivedAt);
+                              const std::span<const byte> payloadBytes,
+                              std::chrono::steady_clock::time_point receivedAt);
 
     // 대상 목록을 여기서 만들어 BROADCAST 레인으로 넘긴다: 그 레인이 컨테이너를 다시 보면 이 존의 잠금에 묶인다.
-    void Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
+    void Fanout(const PacketId innerPacketId, std::vector<byte>&& payloadBytes,
                 const Core::SessionId excludeClientSessionId = 0) const;
 
     // 같은 BROADCAST 레인을 지나므로 존 안의 다른 통지와 보낸 순서가 지켜진다.
     void FanoutTo(std::vector<ClientRoute>&& targets, const PacketId innerPacketId,
-                  std::vector<byte>&& payload) const;
+                  std::vector<byte>&& payloadBytes) const;
 
     // 패킷 구조체를 받는 쪽은 방향(Z2C) 검사와 직렬화를 여기서 한다(호출부가 검사를 빠뜨릴 수 없게).
     template <typename TPacket>
@@ -107,7 +108,7 @@ public:
 
     // 테스트 전용: 팬아웃을 BROADCAST 레인 대신 여기로 넘긴다. 레인이 돌기 전에 한 번 넣는다.
     using FanoutObserver = std::function<void(const std::vector<Core::SessionId>& targets, PacketId innerPacketId,
-                                              const std::vector<byte>& payload)>;
+                                              const std::vector<byte>& payloadBytes)>;
     void SetFanoutObserverForTest(FanoutObserver observer) { _fanoutObserver = std::move(observer); }
     // 테스트 전용: 받는 사람의 Gateway 링크까지 본다(위 훅은 세션 id 만 넘긴다). 위 훅보다 먼저 불린다.
     using FanoutRouteObserver = std::function<void(std::span<const ClientRoute> targets)>;
@@ -192,7 +193,7 @@ public:
     // 예외: 통지 순간 공격자가 존 이동 중(IsCrossingZone)이거나 통지를 보내는 존(대상 존·고스트로 받는 옆 존)의 컨테이너 어디에도
     // 없으면 본인 통지는 없다(타격은 들어간다).
     // zoneId 는 여기서 이 존으로 채운다(부르는 쪽은 비워 둔다).
-    void NotifyAttack(Common::Z2CAttackNotify notify, const bool killed) const;
+    void NotifyAttack(Common::Z2CAttackNotify notify, const bool isKilled) const;
 
     // 존이 뜰 때 한 번(레인 시작 전). 1 이면 Near 와 같이 틱마다.
     void SetFarMoveTicks(const uint32_t ticks) noexcept { _farMoveTicks = std::max(ticks, 1u); }
@@ -204,7 +205,7 @@ public:
     // 존 이동으로 떠난 사람은 고스트로 끼워 옆 존 조각이 이어받을 때까지 남긴다 -- 보던 사람에게 사라짐·출현이 없다.
 
     // 존이 뜰 때 한 번(레인 시작 전).
-    void SetGhostEnabled(const bool enabled) noexcept { _ghostEnabled = enabled; }
+    void SetGhostEnabled(const bool isEnabled) noexcept { _isGhostEnabled = isEnabled; }
 
     // TICK 레인. 모인 통지는 비운다. 틱 끝(시야 갱신 뒤)에 Tick 이 부르고, 테스트가 직접 본다.
     [[nodiscard]] std::vector<Common::Z2WGhostSync> BuildGhostSync(const int64_t sentAtUs);
@@ -231,7 +232,7 @@ public:
     // 아무 존도 이어받지 않은 남겨 둔 고스트면 버리고 센다. ghost.route = off 면 실을 조각이 없어 바로 버리고 센다.
     void ForwardHit(const PendingHit& hit)
     {
-        if (!_ghostEnabled)
+        if (!_isGhostEnabled)
         {
             ++_outgoingStats.dropped;
             return;
@@ -277,7 +278,7 @@ public:
 
     // Zone 은 클라이언트와 직접 연결되지 않아 World 를 거치는 봉투에 담긴다.
     void SendToClient(const Core::SessionId clientSessionId, const PacketId innerPacketId,
-                      const std::span<const byte> payload) const;
+                      const std::span<const byte> payloadBytes) const;
 
     template <typename TPacket>
     void SendToClient(const Core::SessionId clientSessionId, const TPacket& packet) const
@@ -312,7 +313,7 @@ public:
     // TICK 레인(Resolve). 모으기만 하고 넣는 것은 처치자 BASIC 레인(PlayerLoot::GrantKillLoot·PlayerLevel::GrantKillExp)이다.
     // 처치자가 이 존 플레이어이고 Local 일 때만 묶음을 만든다(Incoming 처치자의 지갑·가방은 다른 존에 있다, 같은 프로세스 안 옆 존이어도).
     // 룻은 설정을 따르고 경험치는 설정과 상관없다(룻이 빠져도 경험치가 있으면 보낸다).
-    void OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,
+    void OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool isReflectKill,
                        std::vector<Common::UnitId>&& loots, const int32_t exp = 0);
 
     // TICK 레인. 틱 끝에 TickProcessor 가 걷어 처치자마다 BASIC 레인으로 넘긴다.
@@ -332,15 +333,16 @@ private:
     // 병렬 틱(부활)에서도 불려 잠근다. 고스트 조각에 싣는 길은 모두 여기를 지나므로 목록(Common::GhostNotifies) 밖 패킷은
     // 여기서 빌드가 막힌다.
     template <typename TPacket>
-    void QueueGhostEvent(const Common::UnitId unitId, const bool visibleRange, const std::vector<byte>& payload) const
+    void QueueGhostEvent(const Common::UnitId unitId, const bool isVisibleRange,
+                         const std::vector<byte>& payloadBytes) const
     {
         AssertGhostNotify<TPacket>();
-        QueueGhostEventBytes(unitId, visibleRange, TPacket::kPacketId, payload);
+        QueueGhostEventBytes(unitId, isVisibleRange, TPacket::kPacketId, payloadBytes);
     }
 
     // 직접 부르지 않는다(목록 검사를 건너뛴다).
-    void QueueGhostEventBytes(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
-                              const std::vector<byte>& payload) const;
+    void QueueGhostEventBytes(const Common::UnitId unitId, const bool isVisibleRange, const PacketId packetId,
+                              const std::vector<byte>& payloadBytes) const;
 
     void AddAttackerSession(std::vector<ClientRoute>& sessions, const Common::UnitId attackerId) const;
 
@@ -353,7 +355,7 @@ private:
         Common::ZoneId source;
         // 0 이 아니면 남겨 둔 고스트다. 0 이 되는 틱에 지운다
         uint32_t lingerTicks{};
-        bool handingOff{};
+        bool isHandingOff{};
     };
 
     // 한 원본 존의 지금 틱 조각에서 본 고스트들. 마지막 조각에서 이것에 없는 고스트를 지운다.
@@ -401,12 +403,12 @@ private:
     MailExpireObserver _mailExpireObserver;
 
     // 고스트. 표와 받은 조각은 TICK 레인만 쓴다. 전투 통지는 병렬 틱에서도 쌓여 잠근다.
-    bool _ghostEnabled{false};
+    bool _isGhostEnabled{false};
     // 이 밖이 경계 띠다(SetLimits)
     Common::ZoneRect _ghostInner{
         Common::ZoneRect{_def.xMin, _def.xMax, _def.yMin, _def.yMax}.Inflated(-Common::kGhostBand)};
     std::unordered_map<Common::UnitId, GhostEntry> _ghosts;
-    std::unordered_map<Common::ZoneId, GhostSeen> _ghostSeen;
+    std::unordered_map<Common::ZoneId, GhostSeen> _ghostSeens;
     std::vector<Common::W2ZGhostSync> _pendingGhostSyncs;
     mutable Core::LockedQueue<Common::GhostEvent> _ghostEvents;
 

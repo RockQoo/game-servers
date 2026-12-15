@@ -19,11 +19,11 @@ concept PlayerModelType = requires {
     { T::kSlot } -> std::convertible_to<EPlayerModel>;
 };
 
-// kLocked = true 인 모델만 RwLocked 로 담는다(이름이 있는지가 아니라 값을 본다). 아니면 그 사람 BASIC 레인 전용이다.
-// 다른 레인에서 만지게 되면 kLocked = true 를 적는다: Player::Get 의 반환 타입이 바뀌어 호출부가 컴파일 오류로 드러난다.
+// kIsLocked = true 인 모델만 RwLocked 로 담는다(이름이 있는지가 아니라 값을 본다). 아니면 그 사람 BASIC 레인 전용이다.
+// 다른 레인에서 만지게 되면 kIsLocked = true 를 적는다: Player::Get 의 반환 타입이 바뀌어 호출부가 컴파일 오류로 드러난다.
 template <PlayerModelType T>
 using PlayerModelStorage =
-    std::conditional_t<requires { requires static_cast<bool>(T::kLocked); }, Core::RwLocked<T>, T>;
+    std::conditional_t<requires { requires static_cast<bool>(T::kIsLocked); }, Core::RwLocked<T>, T>;
 
 class IPlayerModelSlot
 {

@@ -37,5 +37,5 @@ private:
 
     // 이 레인 전용이라 잠금이 없다.
     ClientBundler _bundler;
-    std::vector<byte> _outbox;
+    std::vector<byte> _outboxBytes;
 };

@@ -22,12 +22,12 @@ void BroadcastProcessor::OnFanout(const Core::OwnerId& /*owner*/, const FanoutBo
 {
     // 링크 세션과 같은 상한으로 본다: Session::SendFrames 가 같은 값으로 다시 보므로 여기서 걸러야 묶음째 버려지지 않는다.
     const auto heldBefore = _bundler.HeldBytes();
-    if (!_bundler.Add(body.targets, static_cast<uint16_t>(body.innerPacketId), body.payload, _outbox))
+    if (!_bundler.Add(body.targets, static_cast<uint16_t>(body.innerPacketId), body.payloadBytes, _outboxBytes))
     {
         // 그 한 통만 버린다: 이 존의 팬아웃 전체가 멈추지 않게.
         LOG.Error(ELogCategory::Zone, "팬아웃 프레임이 너무 커서 버린다")
             .KV("Zone", _zoneId).KV("InnerPacketId", static_cast<uint16_t>(body.innerPacketId))
-            .KV("PayloadSize", body.payload.size());
+            .KV("PayloadSize", body.payloadBytes.size());
         return;
     }
     _perf.AddFanout(body.targets.size(), _bundler.HeldBytes() - heldBefore);
@@ -45,8 +45,8 @@ void BroadcastProcessor::OnFanoutFlush(const Core::OwnerId& /*owner*/)
 
 void BroadcastProcessor::Flush()
 {
-    _bundler.MoveAllTo(_outbox);
-    if (_outbox.empty())
+    _bundler.MoveAllTo(_outboxBytes);
+    if (_outboxBytes.empty())
     {
         return;
     }
@@ -55,10 +55,10 @@ void BroadcastProcessor::Flush()
     if (!worldSession)
     {
         // 들고 있어봐야 재연결 뒤에는 낡은 통지라 버린다.
-        _outbox.clear();
+        _outboxBytes.clear();
         return;
     }
 
-    worldSession->SendFrames(_outbox);
-    _outbox.clear();
+    worldSession->SendFrames(_outboxBytes);
+    _outboxBytes.clear();
 }

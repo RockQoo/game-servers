@@ -12,8 +12,9 @@ class Zone;
 class ZoneUnitOfWork;
 
 // Player 는 콘텐츠를 모른다: 모델 칸만 들고, 채우기·틱·되돌리기·스냅샷은 콘텐츠 파일이, 부르는 차례는 PlayerContents 가 정한다.
-// 모델의 접근 레인(새 모델을 붙이면 한 줄 먼저 적는다). kLocked 가 아닌 모델은 그 사람 BASIC 레인 전용이고, 다른 레인이 만지게 되면 kLocked 를 적는다:
-//   Mail kLocked(BASIC 요청 + TICK 만료) / Currency·Bag·Level BASIC 전용(둘레에 보이는 레벨은 전투 칸의 사본, PlayerLevel::ApplyLevelStats)
+// 모델의 접근 레인(새 모델을 붙이면 한 줄 먼저 적는다). kIsLocked 가 아닌 모델은 그 사람 BASIC 레인 전용이고, 다른 레인이 만지게 되면 kIsLocked 를 적는다:
+// 모델의 접근 레인(새 모델을 붙이면 한 줄 먼저 적는다). kIsLocked 가 아닌 모델은 그 사람 BASIC 레인 전용이고,
+// 다른 레인이 만지게 되면 kIsLocked 를 적는다:
 class Player final : public Unit
 {
 public:
@@ -86,7 +87,7 @@ public:
         }
     }
 
-    // kLocked 모델이면 RwLocked<T>&, 아니면 T&. 빈 칸은 없다(입장이 모든 Init 을 부른다) -- 비어 있으면 그 자리에서 멈춘다.
+    // kIsLocked 모델이면 RwLocked<T>&, 아니면 T&. 빈 칸은 없다(입장이 모든 Init 을 부른다) -- 비어 있으면 그 자리에서 멈춘다.
     template <PlayerModelType T>
     [[nodiscard]] PlayerModelStorage<T>& Get() noexcept
     {
@@ -100,7 +101,7 @@ public:
     }
 
     // 세계를 만지는 일(브로드캐스트·전송)은 zone 으로 올려 보내므로 zone 을 받는다.
-    void Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload,
+    void Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payloadBytes,
                 std::chrono::steady_clock::time_point receivedAt);
 
     // TICK 레인에서 다른 플레이어와 동시에 불린다: 자기 것만 만진다.
@@ -133,7 +134,7 @@ private:
     // 음수 = 아직 안 씀(첫 호출에 가득 채운다)
     double _chatTokens{-1.0};
     std::chrono::steady_clock::time_point _chatRefilledAt{};
-    bool _chatDropping{false};
+    bool _isChatDropping{false};
 
     SlotArray<EPlayerModel, IPlayerModelSlot> _models;
 };

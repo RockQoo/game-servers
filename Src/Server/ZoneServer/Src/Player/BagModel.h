@@ -11,14 +11,14 @@ namespace Core
 }
 
 // itemId 는 묶음이 처음 생길 때만 발급한다(ItemAddTask). 덜 찬 묶음에 더하면 개수만 바뀐다(ItemCountTask) -- 줍는 횟수만큼 id 가 늘지 않는다.
-// 잠그지 않는다: 그 사람 BASIC 레인만 만진다. 다른 레인의 일이 붙으면 kLocked 를 적는다.
+// 잠그지 않는다: 그 사람 BASIC 레인만 만진다. 다른 레인의 일이 붙으면 kIsLocked 를 적는다.
 class BagModel
 {
 public:
     static constexpr EPlayerModel kSlot = EPlayerModel::Bag;
 
     // 시작 상태는 생성자로만 받는다(AddItem 이면 도로 DB 에 쓰고 "주웠다"고 알린다).
-    explicit BagModel(std::vector<Common::ItemInfo>&& initial);
+    explicit BagModel(std::vector<Common::ItemInfo>&& initialItems);
 
     // 실패하면 아무것도 바꾸지 않는다: 칸이 모자라는지 먼저 센 뒤 바꾼다. maxStack = 묶음 상한(PlayerBag::StackLimitOf -- 묶이지 않는 아이템은 1).
     // 표(items.csv)에 있는 번호인지는 부르는 쪽이 본다(PlayerBag::AddItem): 모델은 표를 모른다.

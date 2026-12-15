@@ -23,10 +23,11 @@ Player::Player(Core::SessionHolder& worldLink, const ClientRoute route,
                                   CombatComponent::Regen{.hp = _classSpec.hpRegen, .mp = _classSpec.mpRegen});
 }
 
-void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload,
+void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payloadBytes,
                     const std::chrono::steady_clock::time_point receivedAt)
 {
-    PlayerStreamHandler::Dispatch(PlayerContext{*this, zone, packetId, payload, receivedAt}, packetId, payload);
+    PlayerStreamHandler::Dispatch(PlayerContext{*this, zone, packetId, payloadBytes, receivedAt}, packetId,
+                                  payloadBytes);
 }
 
 Player::EChatGate Player::TakeChatToken(const std::chrono::steady_clock::time_point now, const int64_t ratePerSec,
@@ -47,10 +48,10 @@ Player::EChatGate Player::TakeChatToken(const std::chrono::steady_clock::time_po
     if (_chatTokens >= 1.0)
     {
         _chatTokens -= 1.0;
-        _chatDropping = false;
+        _isChatDropping = false;
         return EChatGate::Allowed;
     }
-    return std::exchange(_chatDropping, true) ? EChatGate::Dropped : EChatGate::DroppedFirst;
+    return std::exchange(_isChatDropping, true) ? EChatGate::Dropped : EChatGate::DroppedFirst;
 }
 
 Common::UnitAppearInfo Player::Describe() const

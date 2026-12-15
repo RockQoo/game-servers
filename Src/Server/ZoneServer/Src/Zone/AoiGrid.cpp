@@ -27,21 +27,21 @@ AoiGrid::Cell AoiGrid::CellOf(const float x, const float y) const noexcept
     return Cell{std::clamp(column, 0, _columns - 1), std::clamp(row, 0, _rows - 1)};
 }
 
-void AoiGrid::AppendUnits(const Cell cell, const Common::UnitId exclude, std::vector<Unit::SPtr>& out) const
+void AoiGrid::AppendUnits(const Cell cell, const Common::UnitId exclude, std::vector<Unit::SPtr>& outUnits) const
 {
     for (const auto& unit : Cells()[cell.row, cell.column])
     {
         if (unit->GetUnitId() != exclude)
         {
-            out.push_back(unit);
+            outUnits.push_back(unit);
         }
     }
 }
 
 Unit::SPtr AoiGrid::Find(const Common::UnitId unitId) const
 {
-    const auto found = _cellOfUnit.find(unitId);
-    if (found == _cellOfUnit.end())
+    const auto found = _unitCells.find(unitId);
+    if (found == _unitCells.end())
     {
         return nullptr;
     }
@@ -54,22 +54,23 @@ std::vector<Unit::SPtr> AoiGrid::Enter(const Unit::SPtr& unit, const float x, co
 {
     const auto unitId = unit->GetUnitId();
     const auto cell = CellOf(x, y);
-    if (!_cellOfUnit.try_emplace(unitId, cell).second)
+    if (!_unitCells.try_emplace(unitId, cell).second)
     {
         // 편입은 한 번이라 오지 않는다. 오면 위치만 맞추고 그 차이는 다음 Move 가 알린다.
         return {};
     }
     Cells()[cell.row, cell.column].push_back(unit);
 
-    std::vector<Unit::SPtr> seen;
-    ForEachCellAround(cell, kViewRadius, std::nullopt, [&](const Cell around) { AppendUnits(around, unitId, seen); });
-    return seen;
+    std::vector<Unit::SPtr> seenUnits;
+    ForEachCellAround(cell, kViewRadius, std::nullopt,
+                      [&](const Cell around) { AppendUnits(around, unitId, seenUnits); });
+    return seenUnits;
 }
 
 bool AoiGrid::Replace(const Unit::SPtr& unit)
 {
-    const auto found = _cellOfUnit.find(unit->GetUnitId());
-    if (found == _cellOfUnit.end())
+    const auto found = _unitCells.find(unit->GetUnitId());
+    if (found == _unitCells.end())
     {
         return false;
     }
@@ -85,25 +86,26 @@ bool AoiGrid::Replace(const Unit::SPtr& unit)
 
 std::vector<Unit::SPtr> AoiGrid::Leave(const Common::UnitId unitId)
 {
-    const auto found = _cellOfUnit.find(unitId);
-    if (found == _cellOfUnit.end())
+    const auto found = _unitCells.find(unitId);
+    if (found == _unitCells.end())
     {
         return {};
     }
 
     const auto cell = found->second;
-    _cellOfUnit.erase(found);
+    _unitCells.erase(found);
     std::erase_if(Cells()[cell.row, cell.column], [unitId](const auto& unit) { return unit->GetUnitId() == unitId; });
 
-    std::vector<Unit::SPtr> lost;
-    ForEachCellAround(cell, kViewRadius, std::nullopt, [&](const Cell around) { AppendUnits(around, unitId, lost); });
-    return lost;
+    std::vector<Unit::SPtr> lostUnits;
+    ForEachCellAround(cell, kViewRadius, std::nullopt,
+                      [&](const Cell around) { AppendUnits(around, unitId, lostUnits); });
+    return lostUnits;
 }
 
 std::optional<AoiGrid::Cell> AoiGrid::FindCell(const Common::UnitId unitId) const
 {
-    const auto found = _cellOfUnit.find(unitId);
-    if (found == _cellOfUnit.end())
+    const auto found = _unitCells.find(unitId);
+    if (found == _unitCells.end())
     {
         return std::nullopt;
     }
@@ -112,8 +114,8 @@ std::optional<AoiGrid::Cell> AoiGrid::FindCell(const Common::UnitId unitId) cons
 
 std::optional<AoiGrid::MoveResult> AoiGrid::Move(const Common::UnitId unitId, const float x, const float y)
 {
-    const auto found = _cellOfUnit.find(unitId);
-    if (found == _cellOfUnit.end())
+    const auto found = _unitCells.find(unitId);
+    if (found == _unitCells.end())
     {
         return std::nullopt;
     }
@@ -136,14 +138,14 @@ std::optional<AoiGrid::MoveResult> AoiGrid::Move(const Common::UnitId unitId, co
 
     // 둘레의 차집합만 본다 -- 한 칸 옮기면 25칸 중 5칸(대각선이면 9칸)만 바뀐다.
     MoveResult result{.from = from, .to = to};
-    ForEachCellAround(from, kViewRadius, to, [&](const Cell cell) { AppendUnits(cell, unitId, result.lost); });
-    ForEachCellAround(to, kViewRadius, from, [&](const Cell cell) { AppendUnits(cell, unitId, result.gained); });
-    // 새 Near 중 예전엔 Far 였던 칸. 예전에도 Near 였으면 그대로고, 예전에 안 보였으면 gained 에 있다.
+    ForEachCellAround(from, kViewRadius, to, [&](const Cell cell) { AppendUnits(cell, unitId, result.lostUnits); });
+    ForEachCellAround(to, kViewRadius, from, [&](const Cell cell) { AppendUnits(cell, unitId, result.gainedUnits); });
+    // 새 Near 중 예전엔 Far 였던 칸. 예전에도 Near 였으면 그대로고, 예전에 안 보였으면 gainedUnits 에 있다.
     ForEachCellAround(to, kNearRadius, std::nullopt, [&](const Cell cell)
     {
         if (from.DistanceTo(cell) > kNearRadius && from.DistanceTo(cell) <= kViewRadius)
         {
-            AppendUnits(cell, unitId, result.promoted);
+            AppendUnits(cell, unitId, result.promotedUnits);
         }
     });
     return result;
@@ -151,8 +153,8 @@ std::optional<AoiGrid::MoveResult> AoiGrid::Move(const Common::UnitId unitId, co
 
 std::vector<Unit::SPtr> AoiGrid::Near(const Common::UnitId unitId) const
 {
-    const auto found = _cellOfUnit.find(unitId);
-    if (found == _cellOfUnit.end())
+    const auto found = _unitCells.find(unitId);
+    if (found == _unitCells.end())
     {
         return {};
     }
@@ -165,8 +167,8 @@ std::vector<Unit::SPtr> AoiGrid::Near(const Common::UnitId unitId) const
 
 std::vector<Unit::SPtr> AoiGrid::Visible(const Common::UnitId unitId) const
 {
-    const auto found = _cellOfUnit.find(unitId);
-    if (found == _cellOfUnit.end())
+    const auto found = _unitCells.find(unitId);
+    if (found == _unitCells.end())
     {
         return {};
     }

@@ -17,8 +17,8 @@ void NpcShopTable::OnLoaded(const Core::CsvFile&)
     for (const auto [index, row] : std::views::enumerate(_rows))
     {
         const auto at = static_cast<size_t>(index);
-        const auto earlier = std::span(_rows).first(at);
-        if (std::ranges::any_of(earlier, [&row](const NpcShopItemRow& other)
+        const auto earlierRows = std::span(_rows).first(at);
+        if (std::ranges::any_of(earlierRows, [&row](const NpcShopItemRow& other)
         {
             return other.npcId == row.npcId && other.itemId == row.itemId;
         }))

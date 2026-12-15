@@ -491,7 +491,7 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
       <li>옆 존 통지는 한 걸음(틱) 늦게 도착하지만, 시전 0.3~1초 안이라 판정 전에 닿는다.</li>
       <li>보스 광역은 <code>skills.csv</code>의 <code>boss_slam</code>이고 <code>monsters.csv</code> <code>area_skill</code> 열로 고른다. 보스 줄은 반드시 있어야 하고 자기 둘레 원이어야 한다(PostLoad 검사). 쿨다운 칸이 기술 id라 평소 공격(<code>kMonsterAttackSkill</code>)과 섞이지 않는다.</li>
       <li>행동 트리의 slam 가지가 <code>IMonsterWorld::IsSkillReady</code>로 쿨다운을 먼저 보고, 준비됐을 때만 둘레를 뒤진다. 전에는 쿨다운 중에도 틱마다 Near 목록과 대상 벡터를 새로 만들었다(20틱 중 20번).</li>
-      <li>보스는 시전 중엔 움직이지도 때리지도 않는다(<code>holdCast</code> 가지, <code>Senses.casting</code>). 움직이면 시전이 취소되기 때문이다.</li>
+      <li>보스는 시전 중엔 움직이지도 때리지도 않는다(<code>holdCast</code> 가지, <code>Senses.isCasting</code>). 움직이면 시전이 취소되기 때문이다.</li>
     </ul>
   </details>
 

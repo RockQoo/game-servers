@@ -12,16 +12,16 @@ namespace Core
 }
 
 // 바꾼 내용을 UnitOfWork 에 태스크로 기록만 한다(태스크 모양은 task.yml: Zone·World·클라이언트가 같이 쓰는 값이라 ZoneServer 밖에 있다).
-// 잠금은 모델 칸이 RwLocked 로 감싼다(kLocked) -- 이 클래스는 잠금을 모른다.
+// 잠금은 모델 칸이 RwLocked 로 감싼다(kIsLocked) -- 이 클래스는 잠금을 모른다.
 class MailModel
 {
 public:
     static constexpr EPlayerModel kSlot = EPlayerModel::Mail;
     // BASIC 요청 + TICK 만료, 두 레인이 만진다
-    static constexpr bool kLocked = true;
+    static constexpr bool kIsLocked = true;
 
     // 시작 상태는 생성자로만 받는다: InsertMail 로 넣으면 태스크가 남아 방금 받은 우편을 도로 DB 에 쓰고 클라이언트에 추가로 통지한다.
-    explicit MailModel(std::vector<Common::MailInfo>&& initial);
+    explicit MailModel(std::vector<Common::MailInfo>&& initialMails);
 
     // 실패는 반환값으로만 알린다(SetError 는 호출부). maxCount = zone.cfg mail.max_count.
     [[nodiscard]] EErrorCode AddMail(Common::MailInfo&& info, const size_t maxCount, Core::UnitOfWork& unitOfWork);

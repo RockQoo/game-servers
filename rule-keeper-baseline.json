@@ -8346,13 +8346,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b26b387166b35ace12f04082af895117",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneApp.h",
-      "text": "bool _stopRequested{false};",
-      "count": 1
-    },
-    {
       "fingerprint": "bd0e8b04ba89f090a04bc6ee06701485",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
@@ -8441,13 +8434,6 @@
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
       "text": "limits.chatRatePerSec = file.GetInt64(\"chat.rate_per_sec\", limits.chatRatePerSec, 1, 1'000);",
-      "count": 1
-    },
-    {
-      "fingerprint": "47ea84f67d16b497cf00a2e23f9d3007",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.h",
-      "text": "bool countAllocs{true};",
       "count": 1
     },
     {
@@ -8584,13 +8570,6 @@
       "count": 1
     },
     {
-      "fingerprint": "85f7be0ef4074491c88e2c845ab9c106",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Data/NpcShopTable.cpp",
-      "text": "const auto earlier = std::span(_rows).first(at);",
-      "count": 1
-    },
-    {
       "fingerprint": "6cb62c3dd0710b14e1a954804a201162",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Data/SkillTable.cpp",
@@ -8612,38 +8591,10 @@
       "count": 1
     },
     {
-      "fingerprint": "4e9a2a49d4f45ca0c1c1932066603f9e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Data/SpawnTable.cpp",
-      "text": "for (bool any = true; any;)",
-      "count": 1
-    },
-    {
-      "fingerprint": "5fa12ccdde1fe3cc1f546bb8d5205ef7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Data/SpawnTable.cpp",
-      "text": "auto& order = list.monsters;",
-      "count": 1
-    },
-    {
-      "fingerprint": "b359a51e98d2525e6e4180a3d7c41911",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Data/SpawnTable.cpp",
-      "text": "std::vector<std::pair<const MonsterSpec*, int32_t>> grid;",
-      "count": 1
-    },
-    {
       "fingerprint": "ff4ace7aa2ce3d4a6e139307e00ee1ee",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Data/SpawnTable.cpp",
       "text": "ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const SpawnRow> rows,",
-      "count": 1
-    },
-    {
-      "fingerprint": "316284d245a578cab9ec3b62ec9ea127",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Data/ZoneSpawnList.h",
-      "text": "std::vector<Fixed> fixed;",
       "count": 1
     },
     {
@@ -8654,17 +8605,10 @@
       "count": 1
     },
     {
-      "fingerprint": "683aef0c07f0f01ecc0af2f66cc06718",
+      "fingerprint": "707a29231d534d18656bba9fbd6ae6be",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Loot/LootComponent.h",
-      "text": "[[nodiscard]] bool TryMarkTaken() noexcept { return !std::exchange(_taken, true); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "92000c1611be67d985616ff7171a9297",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Loot/LootComponent.h",
-      "text": "bool _taken{};",
+      "text": "[[nodiscard]] bool TryMarkTaken() noexcept { return !std::exchange(_isTaken, true); }",
       "count": 1
     },
     {
@@ -8689,48 +8633,6 @@
       "count": 1
     },
     {
-      "fingerprint": "06ff7d1ef156983587efcf47b74091d0",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.h",
-      "text": "bool dead{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "2ac8bdd235e46ba7b2a3b5af1ed6bc40",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.h",
-      "text": "bool _fled{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "88244b14d09271fea31a89eb9b100c5d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.h",
-      "text": "bool _enraged{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "a3e32d3e5c366310bc01fbf549d5c7eb",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.h",
-      "text": "bool alive{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "da81e7106d90724194c6ba03ad010d29",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.h",
-      "text": "bool casting{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e187847ce04e8cf6680cbebf29252f24",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.h",
-      "text": "bool _returning{false};",
-      "count": 1
-    },
-    {
       "fingerprint": "fbf31b305577efa835c6089cb2ff8779",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.h",
@@ -8738,31 +8640,10 @@
       "count": 1
     },
     {
-      "fingerprint": "d1176490fb927607af781835b1e5aab3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/BagModel.cpp",
-      "text": "BagModel::BagModel(std::vector<Common::ItemInfo>&& initial)",
-      "count": 1
-    },
-    {
       "fingerprint": "1753dd87f3eb7b4f6548afad34d1093c",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Player/BagModel.cpp",
       "text": "EErrorCode BagModel::AddItem(const Common::ItemTemplateId templateId, const int32_t count, const int32_t maxStack,",
-      "count": 1
-    },
-    {
-      "fingerprint": "51a6cf487cc8e5d2581a5231cc753bc5",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/BagModel.h",
-      "text": "explicit BagModel(std::vector<Common::ItemInfo>&& initial);",
-      "count": 1
-    },
-    {
-      "fingerprint": "7ab06a68ca0d3aecf8a8c9fd8e678561",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/ClassSpec.h",
-      "text": "const auto mine = Skills();",
       "count": 1
     },
     {
@@ -8780,38 +8661,10 @@
       "count": 1
     },
     {
-      "fingerprint": "9548303a768f438526559bed522a8fd8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/CurrencyModel.cpp",
-      "text": "CurrencyModel::CurrencyModel(const std::vector<Common::CurrencyInfo>& initial) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "5f7124d0b5e71421bc50016a1672ceb7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/CurrencyModel.h",
-      "text": "explicit CurrencyModel(const std::vector<Common::CurrencyInfo>& initial) noexcept;",
-      "count": 1
-    },
-    {
       "fingerprint": "ca3851fe941826baef7dc21645b654b3",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Player/LevelModel.cpp",
       "text": "std::expected<int32_t, EErrorCode> LevelModel::AddExp(const int32_t amount, Core::UnitOfWork& unitOfWork)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2846f4a03d9ca24b7ceaafea35f1e61a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/LevelModel.h",
-      "text": "LevelModel(const Common::LevelInfo start, const std::span<const LevelSpec> table) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "ca2f81af55f363a33af8fb464e97be7d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/LevelModel.h",
-      "text": "std::span<const LevelSpec> _table;",
       "count": 1
     },
     {
@@ -8857,52 +8710,10 @@
       "count": 1
     },
     {
-      "fingerprint": "43a77ea5659aa37a66ccf3646362fe1d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/MailModel.cpp",
-      "text": "MailModel::MailModel(std::vector<Common::MailInfo>&& initial)",
-      "count": 1
-    },
-    {
-      "fingerprint": "cfaa3f2b09052e19fd85454a783ac5b8",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Player/MailModel.h",
-      "text": "static constexpr bool kLocked = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "d1533409e663206aa966339a5f76b32b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/MailModel.h",
-      "text": "explicit MailModel(std::vector<Common::MailInfo>&& initial);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d379b71ca591a56e4585d0a55f1aeb4d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/Player.cpp",
-      "text": "void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload,",
-      "count": 1
-    },
-    {
-      "fingerprint": "8918967b919c14b84ebca281c2d82029",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Player/Player.h",
-      "text": "bool _chatDropping{false};",
-      "count": 1
-    },
-    {
       "fingerprint": "c5c54b0b03fe5c0bb8a3e334a92a1652",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Player/Player.h",
       "text": "[[nodiscard]] bool NoteRejectedBotState() noexcept { return ++_rejectedBotStates == 1; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "6b3eb0c8b0513080381d576c7d89f9a8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/Player.h",
-      "text": "void Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload,",
       "count": 1
     },
     {
@@ -8920,45 +8731,10 @@
       "count": 1
     },
     {
-      "fingerprint": "6e8270f4e0108a93d795df9a4f074974",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/PlayerContext.h",
-      "text": "std::span<const byte> payload;",
-      "count": 1
-    },
-    {
-      "fingerprint": "57492be869857d465e400f9bf8bdcc61",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Player/PlayerLevel.cpp",
-      "text": "CombatComponent::ResourceView PlayerLevel::ApplyLevelStats(Player& player, const bool healToFull)",
-      "count": 1
-    },
-    {
-      "fingerprint": "36f15bd07c94055d0ea82a0a47634cac",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/PlayerLevel.cpp",
-      "text": "void PlayerLevel::AddModel(Player& player, const Common::LevelInfo start, const std::span<const LevelSpec> table)",
-      "count": 1
-    },
-    {
       "fingerprint": "d99c05b7f65be63be8764fa8f4cd6e2e",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Player/PlayerLevel.cpp",
       "text": "void PlayerLevel::GrantKillExp(Player& player, Zone& zone, const int32_t exp)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d66aa426b1698cacfd51a9caa3f65b0d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Player/PlayerLevel.h",
-      "text": "static CombatComponent::ResourceView ApplyLevelStats(Player& player, const bool healToFull);",
-      "count": 1
-    },
-    {
-      "fingerprint": "55311f14b7133919158e0ed5d7ecd1fe",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/PlayerLevel.h",
-      "text": "static void AddModel(Player& player, const Common::LevelInfo start, const std::span<const LevelSpec> table);",
       "count": 1
     },
     {
@@ -8990,13 +8766,6 @@
       "count": 1
     },
     {
-      "fingerprint": "61f908d4708696c80548c00fbc0d2b3f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Player/PlayerShop.cpp",
-      "text": "[[nodiscard]] bool Sells(const uint16_t npcId, const Common::ItemTemplateId templateId)",
-      "count": 1
-    },
-    {
       "fingerprint": "26c1226bca22504443eb3d93a3246221",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Player/PlayerShop.cpp",
@@ -9011,13 +8780,6 @@
       "count": 1
     },
     {
-      "fingerprint": "ac13bb1259ba695f475017a7eb9b8423",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/PlayerStreamHandler.cpp",
-      "text": "const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
       "fingerprint": "ae8933ee91e41c4dbff6d5e6c2c2359f",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Player/PlayerStreamHandler.cpp",
@@ -9025,45 +8787,10 @@
       "count": 1
     },
     {
-      "fingerprint": "07245706ba0bbde7db1784a8000a2a49",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Player/PlayerStreamHandler.h",
-      "text": "const std::span<const byte> payload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "3e4ffba284a116b782c71b0aa9326958",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/BroadcastProcessor.h",
-      "text": "std::vector<byte> _outbox;",
-      "count": 1
-    },
-    {
       "fingerprint": "0a8b2196e88365672e7d481c00221308",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Processor/ClientBundler.h",
       "text": "[[nodiscard]] bool Add(const std::span<const ClientRoute> targets, const uint16_t innerPacketId,",
-      "count": 1
-    },
-    {
-      "fingerprint": "500d5a369a8826f3e3f7982cf23ae5cc",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ClientBundler.h",
-      "text": "void MoveAllTo(std::vector<byte>& outbox)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b618a7efa797b283e26ede7be4a0f9c4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ClientBundler.h",
-      "text": "const std::span<const byte> payload, std::vector<byte>& outbox)",
-      "count": 2
-    },
-    {
-      "fingerprint": "40cc22323884e4b2a8258c408e101341",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Processor/TickProcessor.cpp",
-      "text": "const bool timed = perf.IsEnabled();",
       "count": 1
     },
     {
@@ -9092,55 +8819,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Processor/TimerProcessor.cpp",
       "text": "void TimerProcessor::Start()",
-      "count": 1
-    },
-    {
-      "fingerprint": "bf778706d4418f7599e35ab7af1647ee",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/TimerProcessor.h",
-      "text": "std::vector<std::chrono::steady_clock::time_point> _lastPushedAt;",
-      "count": 1
-    },
-    {
-      "fingerprint": "cef6de4e9ad29081d5298a40f95df8f2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneMsg.h",
-      "text": "std::atomic<bool> queued{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6402f7fe1ba348b8e1c113892d60ed3f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneMsg.h",
-      "text": "std::vector<byte> payload;",
-      "count": 2
-    },
-    {
-      "fingerprint": "653b23992f3c4ec9b06f729f860724e3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": "const std::span<const byte> innerPayload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "7e340e14a38ba9a7db498abee039cd10",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": "const std::span<const byte> payload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "d083328a636939bf8a109f5bb2782805",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": "const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d162e504139c0ef1e59f74002f7141a2",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": "void ZoneNetworkProcessor::OnGhostSync(const std::span<const byte> payload)",
       "count": 1
     },
     {
@@ -9193,34 +8871,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0ef3ce0991e649b9abd9345f4457ee39",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.h",
-      "text": "void OnGhostSync(const std::span<const byte> payload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "139247e3da34fa478f0398e12bddc7fd",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.h",
-      "text": "Common::PlayerId playerId, std::span<const byte> payload);",
-      "count": 1
-    },
-    {
-      "fingerprint": "77e85c1e5460c7d172b932b0c02dd1ff",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.h",
-      "text": "const std::span<const byte> innerPayload) const;",
-      "count": 1
-    },
-    {
-      "fingerprint": "8b0d6e13901d6a63643eefa08bb57ada",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.h",
-      "text": "const Common::PlayerId playerId, const std::span<const byte> payload) const;",
-      "count": 1
-    },
-    {
       "fingerprint": "4a12884ff05b97ff9cfcb0b2ee18480e",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Processor/ZoneProcessor.cpp",
@@ -9232,20 +8882,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Processor/ZoneProcessor.cpp",
       "text": "void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W2ZEnterZone&& packet)",
-      "count": 1
-    },
-    {
-      "fingerprint": "3c2624419e047b41343349a4dafd44ef",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Task/ZoneUnitOfWork.cpp",
-      "text": "const auto resultPayload = Common::WrapRelay(clientSessionId,",
-      "count": 1
-    },
-    {
-      "fingerprint": "bab76a873d0a5bc0580d76440583d0cd",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Task/ZoneUnitOfWork.cpp",
-      "text": "const auto worldPayload = Common::WrapPlayerStream(_ownerUnit->GetUnitId().Value(), clientSessionId,",
       "count": 1
     },
     {
@@ -9263,125 +8899,6 @@
       "count": 1
     },
     {
-      "fingerprint": "3f1a1091ed77502571dc886795c60064",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Task/ZoneUnitOfWork.h",
-      "text": "bool _frozen;",
-      "count": 1
-    },
-    {
-      "fingerprint": "dd2237076aefb5a47da27fbd2743a13e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Task/ZoneUnitOfWork.h",
-      "text": "bool _sendFailed{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "98360fb6e7b3db28156291e0a399f3bf",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Task/ZoneUnitOfWork.h",
-      "text": "std::vector<std::move_only_function<void()>> _onCommitted;",
-      "count": 1
-    },
-    {
-      "fingerprint": "98477d6c859e89443c671d235217f1c8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Task/ZoneUnitOfWork.h",
-      "text": "std::vector<std::move_only_function<void()>> _onRolledBack;",
-      "count": 1
-    },
-    {
-      "fingerprint": "153ab7ae06d7edbbf73ee912b900fe37",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "const bool paysMp = _maxMp > 0 && spec.mpCost > 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "1681a4a87810b9e41a08b8a1ac2bfbdc",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "bool mpChanged{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "3ec759a6e2c7bbdf6fd910c9685dca41",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "const bool healToFull) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "4e19c2c25fa393741f5816295fe01eaf",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "const bool mpChanged = _mp != before.mp.mp;",
-      "count": 1
-    },
-    {
-      "fingerprint": "6862da43eefed7d7cf22e3f19a3456ce",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "const bool _immortal;",
-      "count": 1
-    },
-    {
-      "fingerprint": "689c7992ad577de9dd84fe77c30cd49a",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "const bool immortal = false, const uint8_t level = 0, const int32_t maxMp = 0) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "7e884c7b692afe918cb9fbdf686e5187",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "[[nodiscard]] bool Any() const noexcept { return hp > 0 || mp > 0; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "81e0c55d47e82aed98de7c7bf0ab02f2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "bool killed{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8743118bb34adead75bb5b4638c0e470",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "bool dodged{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8b42e9b02bdf6aa89a433538f36da5e2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "const bool immortal, const uint8_t level, const int32_t maxMp, const Regen regen) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "ace93786c408953599849decbe4b580a",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "bool revive{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b88468945a9dd0d0b17401cd740a3148",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "bool casting{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "c97e17e03cf0fccdfa1e43bbc9f31aaf",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "bool hpChanged{};",
-      "count": 1
-    },
-    {
       "fingerprint": "d0c9331691c74244990fdb1f40e439c8",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
@@ -9396,52 +8913,10 @@
       "count": 1
     },
     {
-      "fingerprint": "f2c9eebefd0c40d61768200a3c440b42",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "bool regen{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "9603c40599fe650a3ee7a73c7ba10425",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
-      "text": "std::flat_map<Common::SkillId, Clock::time_point> _readyAt;",
-      "count": 1
-    },
-    {
       "fingerprint": "effd48126207673d450ef3a4aac1dfed",
       "ruleId": "RKCPP007",
       "path": "Src/Server/ZoneServer/Src/Unit/CombatComponent.h",
       "text": "class CombatComponent final",
-      "count": 1
-    },
-    {
-      "fingerprint": "a2b2d3d1c949446e1c96e391601a6a36",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.cpp",
-      "text": "std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryDodge(const MoveRequest& request, const bool ready,",
-      "count": 1
-    },
-    {
-      "fingerprint": "b84902dc45dc33b85e651d30b6c768a9",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.cpp",
-      "text": "const bool ready = combat.WLock()->TryBeginDodge(now);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d90a00b222db529f1d82caa0df254023",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.cpp",
-      "text": "const bool waiting = _correctedAt != Clock::time_point{};",
-      "count": 2
-    },
-    {
-      "fingerprint": "ec601bc5ae9fb100f2111ea29e318517",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.cpp",
-      "text": "const bool waiting,",
       "count": 1
     },
     {
@@ -9452,108 +8927,17 @@
       "count": 1
     },
     {
-      "fingerprint": "15836b19f6b222b59b048e54ec704d9f",
+      "fingerprint": "5962172f5c21d92531cca4b54d2453e3",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "bool log{};",
+      "text": "[[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_hasMoved, false); }",
       "count": 1
     },
     {
-      "fingerprint": "3c137d6cf6ab03dd9dd2dc466e19e6ce",
+      "fingerprint": "d74b7a083b2f306dd975f4f435e8cecc",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "bool _moved{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "3f78eac288883971d0d90a04e76b8092",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "bool dead{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "47ffdd16e0eacd05f188f979e797b5bf",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "[[nodiscard]] std::expected<void, MoveRejection> TryDodge(const MoveRequest& request, const bool ready,",
-      "count": 1
-    },
-    {
-      "fingerprint": "6fc730b1e671d22bed378497cef42e0c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "[[nodiscard]] MovedState TakeMovedState(const bool farTick) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "732da0061a85b446516b2fe02e4a4e38",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "std::atomic<bool> moved{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "76217dec735b74ee401689a1801e9730",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "bool _movedForFar{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "9df2d643c79c2f21b2673479d185a7e5",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "[[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_moved, false); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "a2a98a83bdb471a2301aff5943f5eaa3",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "[[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_movedForFar, false); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "ad4dd398e89bcfe8985ce2a772ea698b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "bool farMoved{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b24a6deb41c4a4ddc06d767c2eadf941",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "[[nodiscard]] std::expected<void, MoveRejection> Reject(const Common::EMoveReject reason, const bool waiting,",
-      "count": 1
-    },
-    {
-      "fingerprint": "b6d4ffe4852504cd2c103bfd98c67454",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "const bool moved = TakeMoved();",
-      "count": 1
-    },
-    {
-      "fingerprint": "bda537b30afdc87d0e6cf66d5d788a19",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "bool moved{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "d1f842fbf32f6bdfe5c8635bf102d9d8",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "const bool farMoved = farTick && TakeMovedForFar();",
-      "count": 1
-    },
-    {
-      "fingerprint": "f92ccbfdec139248c5613a445b07fe20",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "bool silent{};",
+      "text": "[[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_hasMovedForFar, false); }",
       "count": 1
     },
     {
@@ -9564,13 +8948,6 @@
       "count": 1
     },
     {
-      "fingerprint": "be110e4006d83b8529a21e7ce75d8c23",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveValidator.h",
-      "text": "bool dead{};",
-      "count": 1
-    },
-    {
       "fingerprint": "2c3c2aab27c125a474426fba2d52d02a",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Unit/SlotArray.h",
@@ -9578,80 +8955,10 @@
       "count": 1
     },
     {
-      "fingerprint": "e7c0377a1708c1651060a087c7ac1178",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/SlotArray.h",
-      "text": "consteval bool CoversEachSlotOnce()",
-      "count": 1
-    },
-    {
-      "fingerprint": "3c76b53c51419b7cad04f2399885a157",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Unit/SlotArray.h",
-      "text": "std::array<bool, std::to_underlying(TSlotEnum::Count)> used{};",
-      "count": 1
-    },
-    {
       "fingerprint": "0bf3ba38237868f65db62a76129449be",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Unit/Unit.h",
       "text": "[[nodiscard]] bool TryBeginZoneCrossing() noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "4d7c7d67fa836b498c66f5c72369b913",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/Unit.h",
-      "text": "[[nodiscard]] bool MayHaveMoved() const noexcept { return _moveMarks.moved.load(std::memory_order_acquire); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "505b70dbeaf84aee4d65dc79192173d0",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/Unit.h",
-      "text": "std::atomic<bool> _leftByHandoff{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "54a75266fcd1b7b3accc624b6b01b097",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/Unit.h",
-      "text": "bool expected = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "68fdf73d588b143c20824d8bdbed8f62",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/Unit.h",
-      "text": "std::atomic<bool> _crossingZone{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "d1c2b64f80946ab795205047fed0f28b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/Unit.h",
-      "text": "[[nodiscard]] bool LeftByHandoff() const noexcept { return _leftByHandoff.load(std::memory_order_acquire); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "0ede3cf9a80b1f4dfbac1e103b8e11bc",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Unit/UnitContainer.cpp",
-      "text": "auto removing = _removingUnits.TakeAll();",
-      "count": 1
-    },
-    {
-      "fingerprint": "2df40a6a926120cc1c6999b2b8082e6e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Unit/UnitContainer.cpp",
-      "text": "const auto removingSet = removing",
-      "count": 1
-    },
-    {
-      "fingerprint": "74d218718e1a1e4f191eaf60536c6cd3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Unit/UnitContainer.cpp",
-      "text": "auto readying = _readyingUnits.TakeAll();",
       "count": 1
     },
     {
@@ -9676,41 +8983,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b5d12138d19a5250473ad6c2cb7284a3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Unit/UnitContainer.h",
-      "text": "std::vector<Unit::SPtr> entered;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c8f07c3aa466a0bb39c7a89d31900193",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Unit/UnitContainer.h",
-      "text": "std::vector<Unit::SPtr> removed;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3a1f0dd6ad3e8093d0dd9ad35c4f31ec",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.cpp",
-      "text": "std::vector<Unit::SPtr> lost;",
-      "count": 1
-    },
-    {
-      "fingerprint": "d8d36a743b6d56fd7868ee63334be10b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.cpp",
-      "text": "void AoiGrid::AppendUnits(const Cell cell, const Common::UnitId exclude, std::vector<Unit::SPtr>& out) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "fbd1b53e4c347624622fcbbff304f142",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.cpp",
-      "text": "std::vector<Unit::SPtr> seen;",
-      "count": 1
-    },
-    {
       "fingerprint": "db526b823df44fe92a228da60c99d84a",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.cpp",
@@ -9722,76 +8994,6 @@
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.h",
       "text": "bool Replace(const Unit::SPtr& unit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "98a0f4dde3b11a6e0944bde3f04496bb",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.h",
-      "text": "std::vector<Unit::SPtr> gained;",
-      "count": 1
-    },
-    {
-      "fingerprint": "de051056a0aa5940b9ff39780e37c76b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.h",
-      "text": "std::unordered_map<Common::UnitId, Cell> _cellOfUnit;",
-      "count": 1
-    },
-    {
-      "fingerprint": "de0accb2cf95052db435b74b78f4ae0d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.h",
-      "text": "std::vector<Unit::SPtr> lost;",
-      "count": 1
-    },
-    {
-      "fingerprint": "f421881633c3f53da36a4e51c1a14525",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.h",
-      "text": "std::vector<Unit::SPtr> promoted;",
-      "count": 1
-    },
-    {
-      "fingerprint": "ff2694b02d7e24d3e135902ad30be3cc",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.h",
-      "text": "void AppendUnits(const Cell cell, const Common::UnitId exclude, std::vector<Unit::SPtr>& out) const;",
-      "count": 1
-    },
-    {
-      "fingerprint": "b15fb1d3bb397edcd7707cfc854b722c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.cpp",
-      "text": "const bool moved = Distance(caster->GetPosition(), cast.casterAt) > Common::kCastMoveTolerance;",
-      "count": 1
-    },
-    {
-      "fingerprint": "beb9ab45dea2790abce8fd4a3e88693d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.cpp",
-      "text": "const PendingHit::ERoute route, const bool byReflect, const Clock::time_point now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c547dbad7ece09d50a2d1e895774d0a8",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.cpp",
-      "text": "bool wanted = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "f0d0af178f14bfbb858cc3846415715e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.cpp",
-      "text": "const bool byPlayer = attacker.IsPlayer();",
-      "count": 1
-    },
-    {
-      "fingerprint": "bb21710c4c1f017ff164f0977a663f97",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.cpp",
-      "text": "std::vector<PendingHit> due;",
       "count": 1
     },
     {
@@ -9865,13 +9067,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0d10327a55880d5cfeaf565f58201efd",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.h",
-      "text": "bool projectile{};",
-      "count": 1
-    },
-    {
       "fingerprint": "a120cf774e71524bd221682332712afb",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.h",
@@ -9879,59 +9074,10 @@
       "count": 1
     },
     {
-      "fingerprint": "cbcd153483673f09ce50e7188e09fed7",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.h",
-      "text": "const PendingHit::ERoute route, const bool byReflect, const Clock::time_point now);",
-      "count": 1
-    },
-    {
-      "fingerprint": "7e8de2227e86b3d0e28a118deab501a4",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.h",
-      "text": "std::vector<PendingHit> _pending;",
-      "count": 1
-    },
-    {
-      "fingerprint": "d72da7837b10d2681188eef66810e226",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.h",
-      "text": "std::vector<PendingCast> _castsInResolve;",
-      "count": 1
-    },
-    {
-      "fingerprint": "182ec9681be5842178d6e38568252130",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/LootSpawner.cpp",
-      "text": "const auto& pool = RandomPool();",
-      "count": 1
-    },
-    {
-      "fingerprint": "33f54f10005907ecd4987f236104e0e0",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/LootSpawner.cpp",
-      "text": "std::vector<Common::UnitId> dropped;",
-      "count": 1
-    },
-    {
-      "fingerprint": "8ac646a1da4f09fef179657a87023e45",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/LootSpawner.cpp",
-      "text": "static const std::vector<Common::ItemTemplateId> kEmpty;",
-      "count": 1
-    },
-    {
       "fingerprint": "2ccc035cd05b000330cfb2d94b3ea08e",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/ZoneServer/Src/Zone/LootSpawner.cpp",
       "text": "if (item != Common::kNoItem && std::bernoulli_distribution(static_cast<double>(spec.dropChance) / 100.0)(_random))",
-      "count": 1
-    },
-    {
-      "fingerprint": "f2e1161ea53e2dc1ac1e19aa5c2312e8",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/LootSpawner.h",
-      "text": "std::vector<Active> _active;",
       "count": 1
     },
     {
@@ -9946,20 +9092,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Zone/MonsterSpawner.cpp",
       "text": "void MonsterSpawner::Tick(const Clock::time_point now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "051f6988fb867ba8f1b80d4552653327",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/MonsterSpawner.h",
-      "text": "std::vector<Due> _due;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c88c35a025b94b6894755f6c75606094",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/MonsterSpawner.h",
-      "text": "std::unordered_map<Common::UnitId, size_t> _slotOfUnit;",
       "count": 1
     },
     {
@@ -10005,178 +9137,17 @@
       "count": 1
     },
     {
-      "fingerprint": "33fb292cef465c5bac2179a4659955ff",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,",
-      "count": 1
-    },
-    {
-      "fingerprint": "34f5fcc2b931364e4f54a782dbeea066",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "bool farMoved{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "35e40a6b7a10a5bcd446ace0f1218fc2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "void Zone::QueueGhostEventBytes(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,",
-      "count": 1
-    },
-    {
-      "fingerprint": "3df5ae88a0c6dcb6823a8531778d2804",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "const bool counted = countMoves && unit.GetType() != Unit::EType::Ghost;",
-      "count": 1
-    },
-    {
-      "fingerprint": "5cf753d10b35c071434fa4439682984b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "void Zone::NotifyAttack(Common::Z2CAttackNotify notify, const bool killed) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "6a372a0b486ea95d0cf28f837fc4455e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "const bool farTick = _tickCount % _farMoveTicks == 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "7b1f79081463dc4fb76d5dd39ce05066",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "const bool timed = _perf.IsEnabled();",
-      "count": 1
-    },
-    {
-      "fingerprint": "8379330c920a01ab098f20caafee644d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "bool counted{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "9e1d76db62e004599b21d0c57d1b4960",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "bool player{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "a064f77e28c30008f72a6fd2bb448231",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "const bool countMoves = _perf.IsEnabled();",
-      "count": 1
-    },
-    {
-      "fingerprint": "afc0c71d786140513d152093f5063d4a",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "bool moved{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "c94f86e9e6e6b07bbcac7ec97d409b0f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "const auto updatePosition = [&](Unit& unit, const bool force = false)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0fb34b8cdedb9e4c338f4979b5898585",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,",
-      "count": 1
-    },
-    {
-      "fingerprint": "6b531782c7002334544f0f62a4969664",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "const std::span<const byte> payload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "7071407032298164430dc33e7a1e973f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "std::vector<int32_t> groupOfCell(aoi->CellCount(), -1);",
-      "count": 1
-    },
-    {
-      "fingerprint": "70d817a71ba15cae0a5f9d20c719df09",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "std::vector<Unit::SPtr> realignEntered;",
-      "count": 1
-    },
-    {
-      "fingerprint": "7f9187c150b3a8911449679e05f1914e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "const std::vector<byte>& payload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "8044297ddcfa6ab9fef6c4429ed26e75",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "std::vector<Common::UnitId> disappeared;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c17eb6cdbec9de01e6d6436f246630f3",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "const std::span<const byte> payload, const std::chrono::steady_clock::time_point receivedAt)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c54b80facdcee014b4f5d8b9252c7891",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "std::vector<Common::UnitAppearInfo> appeared;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c588cd3a42b9898d2aa79a7011edfd9a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "std::vector<byte>&& payload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "ec23ae3ccd972482ef38884483d1ffe2",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "std::vector<Unit::SPtr> visible;",
-      "count": 1
-    },
-    {
-      "fingerprint": "f7449ede55e2ec5e965b8374527ced67",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "const std::span<const byte> payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0b386a134546128c07234f9f3bf691a2",
-      "ruleId": "RKCPP006",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,",
-      "count": 1
-    },
-    {
       "fingerprint": "15bc446642b7fb37d2aff7cad51e0373",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
       "text": "std::vector<Common::Z2WGhostSync> Zone::BuildGhostSync(const int64_t sentAtUs)",
+      "count": 1
+    },
+    {
+      "fingerprint": "8ed78c87ad4e09d0cdb2c2d5fbf35723",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
+      "text": "void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool isReflectKill,",
       "count": 1
     },
     {
@@ -10208,115 +9179,10 @@
       "count": 1
     },
     {
-      "fingerprint": "0839073cf73fdfdd19c16bcfdaf25b8d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "bool _ghostEnabled{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "0e2161dde33d47a85905eed9e47a3d69",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "void QueueGhostEventBytes(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,",
-      "count": 1
-    },
-    {
-      "fingerprint": "397901ebe3dcf7270e3f96be3ed3fcba",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "void QueueGhostEvent(const Common::UnitId unitId, const bool visibleRange, const std::vector<byte>& payload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "545f09cf79ed62f50fd34cff86a55c4e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "void OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,",
-      "count": 1
-    },
-    {
-      "fingerprint": "5bc34e9f2186e5c9d9eb615df7a342df",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "bool handingOff{};",
-      "count": 1
-    },
-    {
       "fingerprint": "911a4067f7a45a9e3f97846dc9dbd3a2",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
       "text": "[[nodiscard]] bool Handle(const Common::PlayerId playerId, const PacketId packetId,",
-      "count": 1
-    },
-    {
-      "fingerprint": "c70f4a2b6d0c69c2fdb85ff4877ef615",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "void SetGhostEnabled(const bool enabled) noexcept { _ghostEnabled = enabled; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "c727ca96cec35a4dead00d6270644495",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "void NotifyAttack(Common::Z2CAttackNotify notify, const bool killed) const;",
-      "count": 1
-    },
-    {
-      "fingerprint": "07555a98913d310ec84343753153b804",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "const std::span<const byte> payload) const;",
-      "count": 1
-    },
-    {
-      "fingerprint": "2561bbdfa03ec40f9d3c7bd9ea5cb69d",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "const std::vector<byte>& payload) const;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3264fd25b23e5b10241dc116bfc47d5f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "void Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,",
-      "count": 1
-    },
-    {
-      "fingerprint": "5ef11e9aa4deeeda92f328d94f418094",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "void QueueGhostEvent(const Common::UnitId unitId, const bool visibleRange, const std::vector<byte>& payload) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "b8e60bf082166f23b7da270801e0a236",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "std::vector<byte>&& payload) const;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e827a946d7fc4804728567976939bc82",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "const std::vector<byte>& payload)>;",
-      "count": 1
-    },
-    {
-      "fingerprint": "ee8fd1aa72612e27c8a9f326be1deaa5",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "std::unordered_map<Common::ZoneId, GhostSeen> _ghostSeen;",
-      "count": 1
-    },
-    {
-      "fingerprint": "ef3b5a921a26f7fd971876e344bb89be",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "const std::span<const byte> payload, std::chrono::steady_clock::time_point receivedAt);",
       "count": 1
     },
     {
@@ -10348,52 +9214,10 @@
       "count": 1
     },
     {
-      "fingerprint": "4a9ad6f8b70a1579777139b1899bb978",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Src/Zone/ZonePerf.h",
-      "text": "Core::LatencyHistogram tick;",
-      "count": 1
-    },
-    {
-      "fingerprint": "d70b3a941ffbcf4dfeef7e0e5d066f92",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Src/Zone/ZonePerf.h",
-      "text": "Core::LatencyHistogram lag;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e9bc35f492f9549c904046a13a8eba81",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/ZonePerf.h",
-      "text": "bool _enabled{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "f4f808a3731eac4852d485cdd1fa72c6",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/ZonePerf.h",
-      "text": "void SetEnabled(const bool enabled) noexcept { _enabled = enabled; }",
-      "count": 1
-    },
-    {
       "fingerprint": "f72fdd086a826d859f29e25a4bc687ac",
       "ruleId": "readability-magic-numbers",
       "path": "Src/Server/ZoneServer/Src/Zone/ZonePerf.h",
       "text": "struct alignas(64) Counter",
-      "count": 1
-    },
-    {
-      "fingerprint": "dab034fd65065fa50973902b7d93bc50",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/main.cpp",
-      "text": "bool channelValid = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "4f346c91f8a6500ed00c97bf8ae53cd1",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Src/main.cpp",
-      "text": "std::vector<std::string_view> positional;",
       "count": 1
     },
     {
@@ -10418,27 +9242,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2851a72515bc6b3b817ef54c41250754",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/BoundaryCombatTest.cpp",
-      "text": "const PacketId packetId, const std::vector<byte>& payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "7e3e86ad5dde3d35b041cc719cee607f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/BoundaryCombatTest.cpp",
-      "text": "std::vector<Common::Z2WGhostSync> _fromRight;",
-      "count": 1
-    },
-    {
-      "fingerprint": "fa538f23d1b5e2de8216452dc2fe2b7e",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/BoundaryCombatTest.cpp",
-      "text": "std::vector<Common::Z2WGhostSync> _fromLeft;",
-      "count": 1
-    },
-    {
       "fingerprint": "11924d3fbb166f7d99e44d87f45355e6",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Tests/BoundaryCombatTest.cpp",
@@ -10453,31 +9256,10 @@
       "count": 1
     },
     {
-      "fingerprint": "36fb3aa5ea9dc54f4ec1d774a01c83bf",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/CombatTest.cpp",
-      "text": "const auto payload = writer.Data();",
-      "count": 1
-    },
-    {
-      "fingerprint": "fff773bc0511dd873fa177f509ca3edf",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/CombatTest.cpp",
-      "text": "[&](const std::vector<Core::SessionId>&, const PacketId id, const std::vector<byte>& payload)",
-      "count": 1
-    },
-    {
       "fingerprint": "3453aeae552b644063e151b7776aa01a",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Tests/CombatTest.cpp",
       "text": "TEST_F(AttackTest, NoLethalHitNoticeFollowsAZoneCrossing)",
-      "count": 1
-    },
-    {
-      "fingerprint": "138b4f9740432a805f13b8402edf51ba",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/GameDataSnapshotTest.cpp",
-      "text": "const auto& fixed = GetGameData().Get<ZoneSpawnList>(zoneId)->fixed;",
       "count": 1
     },
     {
@@ -10502,87 +9284,10 @@
       "count": 1
     },
     {
-      "fingerprint": "10ba71aa25eb3e4993c9d07542a80c73",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "[[nodiscard]] bool Saw(const int64_t id) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "31a1ee560100c3f73b3247414a3dcbd4",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "[[nodiscard]] bool VisibleAtEnd(const int64_t id) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "b7a0a12f1ebf5654470fb99da4948b7a",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "bool visible = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e001081a5a9302eb3b837b46a7858da8",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "const float y, const bool handingOff = false)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ee361d1fee9990aa34cfad790ef85d83",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "[[nodiscard]] bool Lost(const int64_t id) const { return std::ranges::contains(disappeared, UnitId{id}); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "068470f851351ff43c0070c1bb46abaf",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "const std::vector<byte>& payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2e5992934effd9a995bafa0474d0f4bb",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "std::vector<Common::UnitAppearInfo> appeared;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3a2e02ef51dad2a2fb8eab937e5883b0",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "std::map<Core::SessionId, Received> _received;",
-      "count": 1
-    },
-    {
-      "fingerprint": "5e70a874a6155003e07591e23938aff1",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "std::vector<std::pair<UnitId, bool>> visibility;",
-      "count": 1
-    },
-    {
-      "fingerprint": "84f27d99e30af0ddf202b26dad17b53b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "static void Record(Received& to, const PacketId packetId, const std::vector<byte>& payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c04795d0d5ebf58fcd6acd55cf6445c9",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "std::vector<UnitId> disappeared;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c2a5b25ba21d8c5cc07f0d77e10395bd",
+      "fingerprint": "9627fd7d0af219f84d1a85689f9369cf",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Tests/GhostTest.cpp",
-      "text": "static void Record(Received& to, const PacketId packetId, const std::vector<byte>& payload)",
+      "text": "static void Record(Received& to, const PacketId packetId, const std::vector<byte>& payloadBytes)",
       "count": 1
     },
     {
@@ -10600,59 +9305,10 @@
       "count": 1
     },
     {
-      "fingerprint": "5ba915d7ac3f566e37e9cb943a0bb97c",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/LevelTest.cpp",
-      "text": "const auto all = GetGameData().GetAll<LevelSpec>();",
-      "count": 1
-    },
-    {
       "fingerprint": "0abb0be941dde2a962ee8e552cc012bf",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Tests/LevelTest.cpp",
       "text": "TEST(LevelCombatTest, ApplyLevelHealsTheLivingAndLeavesTheDeadAtZero)",
-      "count": 1
-    },
-    {
-      "fingerprint": "276e56e437f72bc8184dc51e68629293",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/LootTest.cpp",
-      "text": "const bool goldPicked = Gold(*player) != goldBefore;",
-      "count": 1
-    },
-    {
-      "fingerprint": "a62eea632e4d0eb309d2ecd6894e8671",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/LootTest.cpp",
-      "text": "const bool itemPicked = player->Get<BagModel>().CountOf(itemType) != itemsBefore;",
-      "count": 1
-    },
-    {
-      "fingerprint": "7dfbea6d50b4b09914cdddce2634487b",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/LootTest.cpp",
-      "text": "std::vector<Common::ItemInfo> full;",
-      "count": 2
-    },
-    {
-      "fingerprint": "978cfac901758a07d12dc016c82059f1",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/LootTest.cpp",
-      "text": "const auto visible = _zone.Aoi()->Visible(player->GetUnitId());",
-      "count": 1
-    },
-    {
-      "fingerprint": "f26c1f018194c78e6c1df501e4c44478",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/LootTest.cpp",
-      "text": "const auto dropped = _zone.Loots().Drop(kRandom, Common::Position{50.0f, 50.0f}, start);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f4706b7b8c9cb08e0dec9b19d17f80e7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/LootTest.cpp",
-      "text": "const auto payload = Common::ToBytes(Common::C2ZPickup{.loot = loot});",
       "count": 1
     },
     {
@@ -10677,20 +9333,6 @@
       "count": 1
     },
     {
-      "fingerprint": "063f10ac90dacb8e7f97af426dcebf35",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/MailPurchaseTest.cpp",
-      "text": "for (const bool expiredFirst : {true, false})",
-      "count": 1
-    },
-    {
-      "fingerprint": "d34d5aa0b6c431de86e0a2dfc19f7a46",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/MailPurchaseTest.cpp",
-      "text": "const auto payload = Common::ToBytes(Common::C2ZMailBuy{",
-      "count": 1
-    },
-    {
       "fingerprint": "ee09a7a8961921f1c1d9acbfefd61683",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Tests/MailPurchaseTest.cpp",
@@ -10698,213 +9340,10 @@
       "count": 1
     },
     {
-      "fingerprint": "1b6efc8e7624d6dc8087e97fbf0d407b",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "std::vector<std::pair<UnitId, float>> calls;",
-      "count": 1
-    },
-    {
-      "fingerprint": "1bcca87f391dd5ca4f00d79b6e84bedf",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "float hpRatio{1.0f};",
-      "count": 1
-    },
-    {
-      "fingerprint": "1e97deb862eb7d85ea47ffd799db9463",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "bool areaOnCooldown{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "547d966bf49a36a9a84e45776fa3a97e",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "std::vector<UnitId> attacks;",
-      "count": 1
-    },
-    {
-      "fingerprint": "73bf61bc529b854cb6ccf0ec7d336ae0",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "mutable int32_t nearestHitsLeft{-1};",
-      "count": 1
-    },
-    {
-      "fingerprint": "7bfc99bd268ccf35b9117c82414c90aa",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "bool playerAlive{true};",
-      "count": 1
-    },
-    {
-      "fingerprint": "83cc6bf16a42359d17d57899012caa92",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "bool dead{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b026e7ae48afcaec67d4936b7493bc0c",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "Common::SkillId lastSkill{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b479d12dbd3f5138eefe27684be25472",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "Position player{0.0f, 0.0f};",
-      "count": 1
-    },
-    {
-      "fingerprint": "cebca7e495f3227c391a0c67ffebacdf",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "int32_t areaAttacks{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e4e21afb5431c0d0678d038596b0faec",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "Position self{50.0f, 50.0f};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e4ef3732285a60aded88bdcdd04791c8",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "int32_t areaAsks{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e58cb33b15fc935eec9582ef48bf3397",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "Common::SkillSpec lastSpec{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "ea3710a9421b4840ec7afd17ff7cd06f",
-      "ruleId": "RKCPP001",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "bool playerPresent{true};",
-      "count": 1
-    },
-    {
-      "fingerprint": "12b3cf5b2f9d93a9861c5de1b926c9e1",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "bool dead{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "1535dea9263a929e474fe4fc9e0be2ac",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "bool playerPresent{true};",
-      "count": 1
-    },
-    {
-      "fingerprint": "23cb0f37042a07a49b5a70a3ef4f3d6d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "bool playerAlive{true};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6a1a63553bd3c65cb18815f316adbb15",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "bool areaOnCooldown{false};",
-      "count": 1
-    },
-    {
-      "fingerprint": "bbf190a66128dd4d83732b5be1f5d0b3",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/MonsterAiComponentTest.cpp",
-      "text": "const bool inside = playerPresent && playerAlive",
-      "count": 1
-    },
-    {
-      "fingerprint": "0e413ad205006835d9884f1a12097f58",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/MoveValidatorTest.cpp",
-      "text": "const bool dead = false)",
-      "count": 1
-    },
-    {
-      "fingerprint": "50c3da95ec982d44cf0394d486f2d1fb",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/MoveValidatorTest.cpp",
-      "text": "const bool dead = false, const WorldBounds world = {})",
-      "count": 1
-    },
-    {
-      "fingerprint": "85ef7c378f6854d2c67e9aa1f92d7931",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/MoveValidatorTest.cpp",
-      "text": "std::vector<Inbound> sent;",
-      "count": 1
-    },
-    {
-      "fingerprint": "af7bbaddeb95e3095bf5584d5f221608",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/MoveValidatorTest.cpp",
-      "text": "std::vector<Inbound> inbox{{7 + rttSteps, fromA.error().correctTo.x}};",
-      "count": 1
-    },
-    {
       "fingerprint": "921f066c333f0564f3fc5ef4aed5b274",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Tests/MoveValidatorTest.cpp",
       "text": "TEST_F(MoveRequestTest, CorrectionFromTheZoneBeingLeftSettlesInTheNewZoneWithAtMostOneMoreCorrection)",
-      "count": 1
-    },
-    {
-      "fingerprint": "4d6f895b8f3146d491691d1a732d2dd7",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/ZoneServer/Tests/MoveValidatorTest.cpp",
-      "text": "constexpr float inf = std::numeric_limits<float>::infinity();",
-      "count": 1
-    },
-    {
-      "fingerprint": "61ee80204c617ce8531d742d16c731e9",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/ZoneServer/Tests/MoveValidatorTest.cpp",
-      "text": "constexpr Position from{10.0f, 10.0f};",
-      "count": 1
-    },
-    {
-      "fingerprint": "ae5d818f4cf91f2d9a79476f0252ae29",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/ZoneServer/Tests/MoveValidatorTest.cpp",
-      "text": "constexpr float nan = std::numeric_limits<float>::quiet_NaN();",
-      "count": 2
-    },
-    {
-      "fingerprint": "c2a80d16a2999a971b39f213cdf12d4e",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/ZoneServer/Tests/MoveValidatorTest.cpp",
-      "text": "constexpr float head = 100.5f;",
-      "count": 1
-    },
-    {
-      "fingerprint": "34190b6c068abb70db7ed19712a78fcd",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/PacketFormatTest.cpp",
-      "text": "const std::vector<byte> filled(ToBytes(TPacket{}).size(), byte{0xFF});",
-      "count": 1
-    },
-    {
-      "fingerprint": "3c5a3a806f30f35fd7198767067108cd",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/PacketFormatTest.cpp",
-      "text": "const std::array<byte, 3> tooShort{};",
       "count": 1
     },
     {
@@ -10922,24 +9361,10 @@
       "count": 1
     },
     {
-      "fingerprint": "53a3c52f8e3d32bf4d83069b98a1080d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/PlayerModelTest.cpp",
-      "text": "static constexpr bool kLocked = false;",
-      "count": 1
-    },
-    {
       "fingerprint": "ffb3034cb761b4246a4beecd72ce1148",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Tests/PlayerModelTest.cpp",
       "text": "TEST_F(PlayerModelTest, EveryTaskKindRollsBackWhenTheUnitOfWorkFails)",
-      "count": 1
-    },
-    {
-      "fingerprint": "03ce04783070036aa44b1b3ef97cc073",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/SkillTest.cpp",
-      "text": "const std::vector<byte>& payload)",
       "count": 1
     },
     {
@@ -10961,118 +9386,6 @@
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Tests/TestPlayer.h",
       "text": "[[nodiscard]] bool RefillsEmptyModel(Player& player, Args&&... args)",
-      "count": 1
-    },
-    {
-      "fingerprint": "008b782ad2debca58ecc73a89da65f94",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/WireBytesCheck.h",
-      "text": "const auto expected = FromHex(expectedHex);",
-      "count": 1
-    },
-    {
-      "fingerprint": "04220002be3c2a718d6cb7448262cb88",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "[[nodiscard]] bool SawAppear(const int64_t viewer, const int64_t unit) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "272d5c46f1e1088049faea3be018825f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "bool _taken = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "59fae65532d6883f2089c0ef4244d5bd",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "const bool firstOnFloor = static_cast<bool>(_zone->Units().FindUnit(first));",
-      "count": 1
-    },
-    {
-      "fingerprint": "8d02659bf6125caa8a71459a4f0b45bd",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "static const bool s_handlersReady = [] { PlayerStreamHandler::Init(); return true; }();",
-      "count": 1
-    },
-    {
-      "fingerprint": "90e9c4efc4a478b60af22c7f9eea05b4",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "bool sawLevel = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "9181f1ab39939a080b0f005bf09ff1bd",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "bool sawHit = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "d9ad33c73dfd8c3437429dc4e7543fb8",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "[[nodiscard]] bool SawDisappear(const int64_t viewer, const int64_t unit) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "23eb4b9262304276b4a232b08c772947",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "void FromWorld(const int64_t playerId, const PacketId packetId, const std::vector<byte>& payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "5e35bbae135688ae38fc66e48adb7b9a",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "std::vector<byte> payload;",
-      "count": 1
-    },
-    {
-      "fingerprint": "6ebbd78e7fab89ef352174f743f3edd5",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "std::vector<Event> _timeline;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c67ca8ff9f5cc9fe00170631c96dbcbf",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "const auto mpNotify = EventsFor(1, PacketId::Z2CMpNotify);",
-      "count": 1
-    },
-    {
-      "fingerprint": "c94a550a77e4b03294da61ce1a412b4f",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "const auto hp = EventsFor(1, PacketId::Z2CHpNotify);",
-      "count": 2
-    },
-    {
-      "fingerprint": "dad8de477397d0a65a13956678e2abf7",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "const std::vector<byte>& payload)",
-      "count": 1
-    },
-    {
-      "fingerprint": "f7017ee7edfe061fd26a56097dc2d4d2",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "const std::vector<byte>& payload,",
-      "count": 1
-    },
-    {
-      "fingerprint": "f7849164050b724f562a61a161d0d2a9",
-      "ruleId": "RKCPP003",
-      "path": "Src/Server/ZoneServer/Tests/ZoneFlowTest.cpp",
-      "text": "std::vector<Common::ItemInfo> full;",
       "count": 1
     },
     {

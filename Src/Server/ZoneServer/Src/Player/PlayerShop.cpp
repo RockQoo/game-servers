@@ -40,7 +40,7 @@ namespace
         return npc;
     }
 
-    [[nodiscard]] bool Sells(const uint16_t npcId, const Common::ItemTemplateId templateId)
+    [[nodiscard]] bool IsSoldByNpc(const uint16_t npcId, const Common::ItemTemplateId templateId)
     {
         return std::ranges::any_of(GetGameData().GetAll<NpcShopItemRow>(), [&](const NpcShopItemRow& row) {
             return row.npcId == npcId && row.itemId == templateId;
@@ -79,7 +79,7 @@ void PlayerShop::HandleBuy(const PlayerContext& context, const Common::C2ZNpcSho
         unitOfWork.SetError(npc.error());
         return;
     }
-    if (!Sells(packet.npcId, packet.templateId))
+    if (!IsSoldByNpc(packet.npcId, packet.templateId))
     {
         unitOfWork.SetError(EErrorCode::ShopItemNotSold);
         return;

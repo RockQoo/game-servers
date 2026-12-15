@@ -151,7 +151,7 @@ for (auto&amp; [sessionId, batch] : batches)
     const auto&amp; mover = movers[index];
     aoi-&gt;ForEachCellInView(mover.cell, [&amp;](const AoiGrid::Cell cell, const AoiGrid::ERange range)
     {
-        const auto group = groupOfCell[aoi-&gt;IndexOf(cell)];      // 그 칸에 받는 사람이 있으면
+        const auto group = cellGroups[aoi-&gt;IndexOf(cell)];      // 그 칸에 받는 사람이 있으면
         ...
         moveGroups[group].moves.push_back(mover.entry);          // (움직인 유닛, 칸) 쌍마다
     });

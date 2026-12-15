@@ -64,9 +64,9 @@ namespace
     template <typename TPacket>
     [[nodiscard]] bool IsFixedWireSize()
     {
-        const std::vector<byte> filled(ToBytes(TPacket{}).size(), byte{0xFF});
+        const std::vector<byte> filledBytes(ToBytes(TPacket{}).size(), byte{0xFF});
         TPacket packet{};
-        return FromBytes(packet, filled) && ToBytes(packet).size() == filled.size();
+        return FromBytes(packet, filledBytes) && ToBytes(packet).size() == filledBytes.size();
     }
 
     // 목록에 들어오면 안 되는 가변 길이 통지의 예(IsFixedWireSize 시험용).
@@ -207,8 +207,8 @@ namespace
     TEST(PacketFormatTest, MalformedPayloadsAreRejected)
     {
         C2ZAttack attack;
-        const std::array<byte, 3> tooShort{};
-        EXPECT_FALSE(FromBytes(attack, tooShort));
+        const std::array<byte, 3> tooShortBytes{};
+        EXPECT_FALSE(FromBytes(attack, tooShortBytes));
 
         // 개수가 실제 원소보다 크면 실패한다(거짓 개수로 큰 할당을 일으키지 않는다).
         Z2CUnitDisappear disappear;

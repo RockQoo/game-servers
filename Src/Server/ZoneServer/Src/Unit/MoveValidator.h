@@ -12,7 +12,7 @@ class MoveValidator final
 public:
     struct Input
     {
-        bool dead{};
+        bool isDead{};
         // 마지막으로 받아들인 요청 좌표(서버가 확정한 좌표가 아니다 -- MoveComponent 주석)
         Common::Position from;
         Common::Position to;

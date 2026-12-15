@@ -11,14 +11,14 @@ namespace Core
     class UnitOfWork;
 }
 
-// 잠그지 않는다: 그 사람 BASIC 레인만 만진다(우편 만료처럼 TICK 에서 도는 일이 없다). 다른 레인에서 만지게 되면 kLocked 를 적는다.
+// 잠그지 않는다: 그 사람 BASIC 레인만 만진다(우편 만료처럼 TICK 에서 도는 일이 없다). 다른 레인에서 만지게 되면 kIsLocked 를 적는다.
 class CurrencyModel
 {
 public:
     static constexpr EPlayerModel kSlot = EPlayerModel::Currency;
 
     // 시작 상태는 생성자로만 받는다: SetCurrency 로 넣으면 태스크가 남아 방금 읽은 값을 도로 DB 에 쓰고 클라이언트에 통지한다.
-    explicit CurrencyModel(const std::vector<Common::CurrencyInfo>& initial) noexcept;
+    explicit CurrencyModel(const std::vector<Common::CurrencyInfo>& initialCurrencies) noexcept;
 
     [[nodiscard]] int64_t Get(const Common::ECurrencyType type) const noexcept;
 

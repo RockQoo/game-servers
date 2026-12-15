@@ -24,7 +24,7 @@ struct ZoneSpawnList
         // 없으면 기본(MonsterSpawner::Timing)
         std::optional<std::chrono::milliseconds> corpse;
     };
-    std::vector<Fixed> fixed;
+    std::vector<Fixed> fixedSpawns;
 };
 
 class GameData;

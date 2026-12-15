@@ -20,7 +20,7 @@
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
 // 모델은 칸마다 하나씩이다(SlotArray::Find 의 static_cast 가 기대는 전제). 모델을 늘리면 여기에도 한 줄.
-static_assert(CoversEachSlotOnce<EPlayerModel, MailModel, CurrencyModel, BagModel, LevelModel>());
+static_assert(IsEachSlotCoveredOnce<EPlayerModel, MailModel, CurrencyModel, BagModel, LevelModel>());
 
 void PlayerContents::Register(PlayerPacketDispatcher& packetDispatcher)
 {

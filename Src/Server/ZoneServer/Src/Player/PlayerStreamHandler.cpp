@@ -34,9 +34,9 @@ void PlayerStreamHandler::Init()
 }
 
 void PlayerStreamHandler::Dispatch(const PlayerContext& context, const PacketId packetId,
-                                   const std::span<const byte> payload)
+                                   const std::span<const byte> payloadBytes)
 {
-    Table().Dispatch(packetId, context, payload);
+    Table().Dispatch(packetId, context, payloadBytes);
 }
 
 void PlayerStreamHandler::HandleChat(const PlayerContext& context, Common::C2ZChat&& packet)

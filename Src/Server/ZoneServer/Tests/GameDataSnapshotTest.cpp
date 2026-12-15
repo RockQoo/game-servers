@@ -194,18 +194,18 @@ namespace
             const auto* const list = GetGameData().Get<ZoneSpawnList>(zoneId);
             ASSERT_NE(list, nullptr);
             EXPECT_TRUE(list->monsters.empty()) << "격자 배치 없이 무리만";
-            EXPECT_GE(list->fixed.size(), 250u) << "존 " << zoneId.Value();
-            EXPECT_LE(list->fixed.size(), 1000u);
-            EXPECT_FALSE(list->fixed.front().corpse.has_value()) << "사냥터는 시체 기본 3초";
+            EXPECT_GE(list->fixedSpawns.size(), 250u) << "존 " << zoneId.Value();
+            EXPECT_LE(list->fixedSpawns.size(), 1000u);
+            EXPECT_FALSE(list->fixedSpawns.front().corpse.has_value()) << "사냥터는 시체 기본 3초";
         }
 
         const auto* const golem = GetGameData().Get<ZoneSpawnList>(ZoneId{6});
-        const auto bosses = std::ranges::count(golem->fixed, 18, [](const ZoneSpawnList::Fixed& fixed)
+        const auto bosses = std::ranges::count(golem->fixedSpawns, 18, [](const ZoneSpawnList::Fixed& fixed)
         {
             return fixed.spec->templateId;
         });
         EXPECT_EQ(bosses, 1) << "골렘 바위 보스는 하나";
-        const auto boss = std::ranges::find(golem->fixed, 18, [](const ZoneSpawnList::Fixed& fixed)
+        const auto boss = std::ranges::find(golem->fixedSpawns, 18, [](const ZoneSpawnList::Fixed& fixed)
         {
             return fixed.spec->templateId;
         });
@@ -215,8 +215,8 @@ namespace
         // 학살 숲: 약한 한 종류를 빽빽하게, 시체·부활 0.
         const auto* const forest = GetGameData().Get<ZoneSpawnList>(ZoneId{5});
         ASSERT_NE(forest, nullptr);
-        EXPECT_GE(forest->fixed.size(), 500u);
-        for (const auto& fixed : forest->fixed)
+        EXPECT_GE(forest->fixedSpawns.size(), 500u);
+        for (const auto& fixed : forest->fixedSpawns)
         {
             EXPECT_EQ(fixed.spec->templateId, 19);
             ASSERT_TRUE(fixed.corpse && fixed.respawn);
@@ -227,8 +227,8 @@ namespace
         // 테스트 몹은 존 2·4 경계 양쪽에 하나씩.
         for (const auto zoneId : {ZoneId{2}, ZoneId{4}})
         {
-            const auto& fixed = GetGameData().Get<ZoneSpawnList>(zoneId)->fixed;
-            EXPECT_EQ(std::ranges::count(fixed, 10,
+            const auto& fixedSpawns = GetGameData().Get<ZoneSpawnList>(zoneId)->fixedSpawns;
+            EXPECT_EQ(std::ranges::count(fixedSpawns, 10,
                                          [](const ZoneSpawnList::Fixed& spot) { return spot.spec->templateId; }),
                       1);
         }

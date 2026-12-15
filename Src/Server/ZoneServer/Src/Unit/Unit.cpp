@@ -6,7 +6,8 @@
 #include "Zone/Zone.h"
 
 // 컴포넌트는 칸마다 하나씩이다(SlotArray::Find 의 static_cast 가 기대는 전제). 컴포넌트를 늘리면 여기에도 한 줄.
-static_assert(CoversEachSlotOnce<EUnitComponent, MoveComponent, CombatComponent, MonsterAiComponent, LootComponent>());
+static_assert(
+    IsEachSlotCoveredOnce<EUnitComponent, MoveComponent, CombatComponent, MonsterAiComponent, LootComponent>());
 
 Unit::Unit(const Common::UnitId unitId, const EType type, const Common::ZoneId zoneId, const float x, const float y)
     : _unitId(unitId)

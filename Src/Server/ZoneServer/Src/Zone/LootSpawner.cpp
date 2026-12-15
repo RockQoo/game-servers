@@ -18,28 +18,30 @@ namespace
 std::vector<Common::UnitId> LootSpawner::Drop(const MonsterSpec& spec, const Common::Position position,
                                               const Clock::time_point now)
 {
-    std::vector<Common::UnitId> dropped;
+    std::vector<Common::UnitId> droppedIds;
     if (spec.dropGold > 0)
     {
-        dropped.push_back(Spawn(position, Common::kNoItem, spec.dropGold, now));
+        droppedIds.push_back(Spawn(position, Common::kNoItem, spec.dropGold, now));
     }
 
-    const auto& pool = RandomPool();
+    const auto& poolItemIds = RandomPool();
     const auto item = spec.dropPick == EDropPick::Random
-        ? (pool.empty() ? Common::kNoItem : pool[std::uniform_int_distribution<size_t>(0, pool.size() - 1)(_random)])
+        ? (poolItemIds.empty()
+               ? Common::kNoItem
+               : poolItemIds[std::uniform_int_distribution<size_t>(0, poolItemIds.size() - 1)(_random)])
         : spec.dropItem;
     if (item != Common::kNoItem && std::bernoulli_distribution(static_cast<double>(spec.dropChance) / 100.0)(_random))
     {
-        dropped.push_back(Spawn(Common::Position{position.x + kItemOffset, position.y}, item, 1, now));
+        droppedIds.push_back(Spawn(Common::Position{position.x + kItemOffset, position.y}, item, 1, now));
     }
-    return dropped;
+    return droppedIds;
 }
 
 void LootSpawner::Tick(const Clock::time_point now)
 {
     // 만기가 지난 앞부분만 본다. 만기 전에 주워 간 룻은 만기 때 아래 !unit 으로 빠진다(치우는 시각·순서는 전과 같다).
-    const auto due = std::ranges::find_if(_active, [now](const Active& active) { return now < active.expireAt; });
-    const auto kept = std::remove_if(_active.begin(), due, [&](const Active& active)
+    const auto due = std::ranges::find_if(_activeLoots, [now](const Active& active) { return now < active.expireAt; });
+    const auto kept = std::remove_if(_activeLoots.begin(), due, [&](const Active& active)
     {
         const auto unit = _zone.Units().FindUnit(active.unitId);
         if (!unit)
@@ -57,7 +59,7 @@ void LootSpawner::Tick(const Clock::time_point now)
         ++_expiredTotal;
         return true;
     });
-    _active.erase(kept, due);
+    _activeLoots.erase(kept, due);
 }
 
 const std::vector<Common::ItemTemplateId>& LootSpawner::RandomPool()
@@ -74,8 +76,8 @@ const std::vector<Common::ItemTemplateId>& LootSpawner::RandomPool()
             }
         }
     }
-    static const std::vector<Common::ItemTemplateId> kEmpty;
-    return _randomPool ? *_randomPool : kEmpty;
+    static const std::vector<Common::ItemTemplateId> kEmptyItemIds;
+    return _randomPool ? *_randomPool : kEmptyItemIds;
 }
 
 Common::UnitId LootSpawner::Spawn(const Common::Position position, const Common::ItemTemplateId templateId,
@@ -91,7 +93,8 @@ Common::UnitId LootSpawner::Spawn(const Common::Position position, const Common:
     (void)_zone.Units().AddUnit(std::make_shared<Loot>(unitId, _zone.GetZoneId(), inside, templateId, amount));
     // 수명이 하나라 보통은 맨 뒤다(now 가 거꾸로 가는 테스트만 가운데에 들어간다).
     const auto expireAt = now + _config.lifetime;
-    _active.insert(std::ranges::upper_bound(_active, expireAt, {}, &Active::expireAt), Active{unitId, expireAt});
+    _activeLoots.insert(std::ranges::upper_bound(_activeLoots, expireAt, {}, &Active::expireAt),
+                        Active{unitId, expireAt});
     ++_droppedTotal;
     return unitId;
 }

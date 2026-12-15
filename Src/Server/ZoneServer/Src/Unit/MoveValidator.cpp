@@ -3,7 +3,7 @@
 
 std::expected<float, Common::EMoveReject> MoveValidator::Validate(const Input& input, const ZoneLimits& limits) noexcept
 {
-    if (input.dead)
+    if (input.isDead)
     {
         // 클라이언트도 막지만 서버가 권위다.
         return std::unexpected(Common::EMoveReject::Dead);

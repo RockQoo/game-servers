@@ -32,7 +32,7 @@ ZoneUnitOfWork::ZoneUnitOfWork(Unit* const ownerUnit)
     , _requestPacketId(0)
     , _ownerUnit(ownerUnit)
     , _contentLock(ownerUnit->LockContentShared())
-    , _frozen(ownerUnit->IsCrossingZone())
+    , _isFrozen(ownerUnit->IsCrossingZone())
     , _uncaughtAtStart(std::uncaught_exceptions())
 {
 }
@@ -129,7 +129,7 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
     }
     catch (...)
     {
-        _sendFailed = stage == "판정 뒤";
+        _hasSendFailed = stage == "판정 뒤";
         LogNoThrow([&] {
             Core::LogCaughtException(
                 ELogCategory::Zone,
@@ -187,25 +187,25 @@ ZoneUnitOfWork::CommitBytes ZoneUnitOfWork::MakeCommitBytes(std::vector<Common::
         .requestId = GetRequestId(),
         .tasks = std::move(records),
     };
-    const auto worldPayload = Common::WrapPlayerStream(_ownerUnit->GetUnitId().Value(), clientSessionId,
-                                                       static_cast<uint16_t>(Common::Z2WUnitOfWorkStream::kPacketId),
-                                                       Common::ToBytes(stream));
+    const auto worldPayloadBytes = Common::WrapPlayerStream(
+        _ownerUnit->GetUnitId().Value(), clientSessionId,
+        static_cast<uint16_t>(Common::Z2WUnitOfWorkStream::kPacketId), Common::ToBytes(stream));
 
     HitFaultPointForTest(EFaultPointForTest::BeforeTaskResultBytes);
 
-    const auto resultPayload = Common::WrapRelay(clientSessionId,
-                                                 static_cast<uint16_t>(Common::Z2CTaskResult::kPacketId),
-                                                 Common::ToBytes(Common::Z2CTaskResult{
-                                                     .errorCode = static_cast<int32_t>(EErrorCode::Success),
-                                                     .requestPacketId = _requestPacketId,
-                                                     .requestId = GetRequestId(),
-                                                     .tasks = std::move(stream.tasks),
-                                                 }));
+    const auto resultPayloadBytes = Common::WrapRelay(clientSessionId,
+                                                      static_cast<uint16_t>(Common::Z2CTaskResult::kPacketId),
+                                                      Common::ToBytes(Common::Z2CTaskResult{
+                                                          .errorCode = static_cast<int32_t>(EErrorCode::Success),
+                                                          .requestPacketId = _requestPacketId,
+                                                          .requestId = GetRequestId(),
+                                                          .tasks = std::move(stream.tasks),
+                                                      }));
 
     // 한계: 본문은 여전히 세 번 복사된다(ToBytes → Wrap* → AppendFrame). 본문이 1MB 에 가까우면 잠깐 본문의 약 4배를 잡는다.
-    bytes.frames.reserve(Core::PacketHeader::HeaderSize() * 2 + worldPayload.size() + resultPayload.size());
-    Core::AppendFrame(bytes.frames, PacketId::Z2WPlayerStream, worldPayload, maxSendBody);
-    Core::AppendFrame(bytes.frames, PacketId::Z2WRelay, resultPayload, maxSendBody);
+    bytes.frames.reserve(Core::PacketHeader::HeaderSize() * 2 + worldPayloadBytes.size() + resultPayloadBytes.size());
+    Core::AppendFrame(bytes.frames, PacketId::Z2WPlayerStream, worldPayloadBytes, maxSendBody);
+    Core::AppendFrame(bytes.frames, PacketId::Z2WRelay, resultPayloadBytes, maxSendBody);
     return bytes;
 }
 
@@ -214,9 +214,9 @@ void ZoneUnitOfWork::RunOnCommitted() noexcept
     // 지역으로 옮겨(이동이라 예외 없음) 돈다: 멤버를 직접 돌면 콜백이 다시 건 push_back 이 반복자를 무효화한다. 다시 건 것은 다음 바퀴에.
     // 콜백이 매번 자기를 다시 걸면 끝나지 않는다 -- 그런 콜백은 두지 않는다.
     // 재현: ZoneFlowTest.OnCommittedRegisteredInsideACallbackRunsAfterTheCurrentOnes
-    while (!_onCommitted.empty())
+    while (!_onCommittedHandlers.empty())
     {
-        auto callbacks = std::exchange(_onCommitted, {});
+        auto callbacks = std::exchange(_onCommittedHandlers, {});
         for (auto& onCommitted : callbacks)
         {
             try
@@ -234,7 +234,7 @@ void ZoneUnitOfWork::RunOnCommitted() noexcept
 
 void ZoneUnitOfWork::RunOnRolledBack() noexcept
 {
-    for (auto& onRolledBack : std::exchange(_onRolledBack, {}))
+    for (auto& onRolledBack : std::exchange(_onRolledBackHandlers, {}))
     {
         try
         {
@@ -267,7 +267,7 @@ void ZoneUnitOfWork::RunOnFinished() noexcept
     try
     {
         // 판정 뒤 보내기 실패면 태스크 결과가 안 갔다: 성공이라 하면 결과를 받은 클라이언트의 가방·골드가 실제와 다르다.
-        const auto errorCode = _sendFailed ? static_cast<int32_t>(EErrorCode::TaskSendFailed)
+        const auto errorCode = _hasSendFailed ? static_cast<int32_t>(EErrorCode::TaskSendFailed)
             : HasError()                   ? GetError()
                                            : static_cast<int32_t>(EErrorCode::Success);
         _onFinished(errorCode);

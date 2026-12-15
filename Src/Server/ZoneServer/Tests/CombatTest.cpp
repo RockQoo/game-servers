@@ -34,12 +34,12 @@ namespace
         const auto first = combat.TakeDamage(20, now);
         ASSERT_TRUE(first);
         EXPECT_EQ(first->hpAfter, 10);
-        EXPECT_FALSE(first->killed);
+        EXPECT_FALSE(first->isKilled);
 
         const auto second = combat.TakeDamage(20, now);
         ASSERT_TRUE(second);
         EXPECT_EQ(second->damage, 10) << "남은 만큼만 깎인다";
-        EXPECT_TRUE(second->killed);
+        EXPECT_TRUE(second->isKilled);
 
         EXPECT_FALSE(combat.TakeDamage(20, now).has_value()) << "죽은 대상은 더 맞지 않는다";
     }
@@ -53,9 +53,9 @@ namespace
         ASSERT_TRUE(combat.TryBeginDodge(now));
         const auto blocked = combat.TakeDamage(20, now + 399ms);
         ASSERT_TRUE(blocked);
-        EXPECT_TRUE(blocked->dodged);
+        EXPECT_TRUE(blocked->isDodged);
         EXPECT_EQ(blocked->hpAfter, 30);
-        EXPECT_FALSE(combat.TakeDamage(20, now + 400ms)->dodged);
+        EXPECT_FALSE(combat.TakeDamage(20, now + 400ms)->isDodged);
 
         EXPECT_FALSE(combat.TryBeginDodge(now + 799ms));
         EXPECT_TRUE(combat.TryBeginDodge(now + 800ms));
@@ -76,7 +76,7 @@ namespace
                 while (const auto hit = combat.WLock()->TakeDamage(7, Clock::now()))
                 {
                     totalDamage += hit->damage;
-                    kills += hit->killed ? 1 : 0;
+                    kills += hit->isKilled ? 1 : 0;
                 }
             });
         }
@@ -269,9 +269,9 @@ namespace
         {
             Core::ByteWriter writer;
             writer << monster->GetUnitId() << skill;
-            const auto payload = writer.Data();
-            dispatcher.Dispatch(PacketId::C2ZAttack, PlayerContext{*player, _zone, PacketId::C2ZAttack, payload},
-                                payload);
+            const auto payloadBytes = writer.Data();
+            dispatcher.Dispatch(PacketId::C2ZAttack, PlayerContext{*player, _zone, PacketId::C2ZAttack, payloadBytes},
+                                payloadBytes);
         };
 
         send(7);
@@ -377,7 +377,7 @@ namespace
         };
         const auto stale = move(54.0f, now + 50ms);
         ASSERT_FALSE(stale);
-        EXPECT_TRUE(stale.error().silent) << "보정을 보내지 않고 버린다";
+        EXPECT_TRUE(stale.error().isSilent) << "보정을 보내지 않고 버린다";
         EXPECT_TRUE(move(61.0f, now + 100ms)) << "밀린 좌표 되보내기";
         EXPECT_TRUE(move(62.0f, now + 150ms));
     }
@@ -411,10 +411,10 @@ namespace
 
         std::vector<Common::Z2CAttackNotify> attacks;
         _zone.SetFanoutObserverForTest(
-            [&](const std::vector<Core::SessionId>&, const PacketId id, const std::vector<byte>& payload)
+            [&](const std::vector<Core::SessionId>&, const PacketId id, const std::vector<byte>& payloadBytes)
         {
             Common::Z2CAttackNotify notify;
-            if (id == PacketId::Z2CAttackNotify && Common::FromBytes(notify, payload))
+            if (id == PacketId::Z2CAttackNotify && Common::FromBytes(notify, payloadBytes))
             {
                 attacks.push_back(notify);
             }

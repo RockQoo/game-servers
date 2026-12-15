@@ -26,11 +26,11 @@ namespace
     constexpr WorldBounds kWorld{0.0f, 400.0f, 0.0f, 200.0f};
 
     [[nodiscard]] std::expected<float, EMoveReject> Check(const Position from, const Position to, const float budget,
-                                                          const bool dead = false, const WorldBounds world = {})
+                                                          const bool isDead = false, const WorldBounds world = {})
     {
         auto limits = kLimits;
         limits.world = world;
-        return MoveValidator::Validate(MoveValidator::Input{.dead = dead, .from = from, .to = to, .budget = budget},
+        return MoveValidator::Validate(MoveValidator::Input{.isDead = isDead, .from = from, .to = to, .budget = budget},
                                        limits);
     }
 
@@ -38,21 +38,21 @@ namespace
 
     TEST(MoveValidatorTest, EachCheckRejectsWithItsOwnReason)
     {
-        constexpr Position from{10.0f, 10.0f};
-        constexpr float nan = std::numeric_limits<float>::quiet_NaN();
-        constexpr float inf = std::numeric_limits<float>::infinity();
+        constexpr Position kFrom{10.0f, 10.0f};
+        constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+        constexpr float kInf = std::numeric_limits<float>::infinity();
 
-        EXPECT_EQ(Check(from, {11.0f, 10.0f}, 100.0f, true).error(), EMoveReject::Dead);
-        EXPECT_EQ(Check(from, {nan, 10.0f}, 100.0f).error(), EMoveReject::NotFinite);
-        EXPECT_EQ(Check(from, {10.0f, inf}, 100.0f).error(), EMoveReject::NotFinite);
-        EXPECT_EQ(Check(from, {10.0f + kLimits.maxMoveStep + 1.0f, 10.0f}, 1'000.0f).error(), EMoveReject::TooFar)
+        EXPECT_EQ(Check(kFrom, {11.0f, 10.0f}, 100.0f, true).error(), EMoveReject::Dead);
+        EXPECT_EQ(Check(kFrom, {kNan, 10.0f}, 100.0f).error(), EMoveReject::NotFinite);
+        EXPECT_EQ(Check(kFrom, {10.0f, kInf}, 100.0f).error(), EMoveReject::NotFinite);
+        EXPECT_EQ(Check(kFrom, {10.0f + kLimits.maxMoveStep + 1.0f, 10.0f}, 1'000.0f).error(), EMoveReject::TooFar)
             << "예산이 넉넉해도 한 번에 max_step 을 넘을 수 없다";
-        EXPECT_EQ(Check(from, {15.0f, 10.0f}, 4.9f).error(), EMoveReject::TooFast);
-        EXPECT_EQ(Check(from, {-0.5f, 10.0f}, 100.0f, false, kWorld).error(), EMoveReject::OutOfWorld);
-        EXPECT_EQ(Check(from, {10.0f, 200.0f}, 100.0f, false, kWorld).error(), EMoveReject::OutOfWorld) << "끝은 반열린 구간";
-        EXPECT_TRUE(Check(from, {0.0f, 10.0f}, 1'000.0f, false, kWorld)) << "왼쪽 끝은 안";
+        EXPECT_EQ(Check(kFrom, {15.0f, 10.0f}, 4.9f).error(), EMoveReject::TooFast);
+        EXPECT_EQ(Check(kFrom, {-0.5f, 10.0f}, 100.0f, false, kWorld).error(), EMoveReject::OutOfWorld);
+        EXPECT_EQ(Check(kFrom, {10.0f, 200.0f}, 100.0f, false, kWorld).error(), EMoveReject::OutOfWorld) << "끝은 반열린 구간";
+        EXPECT_TRUE(Check(kFrom, {0.0f, 10.0f}, 1'000.0f, false, kWorld)) << "왼쪽 끝은 안";
 
-        const auto ok = Check(from, {13.0f, 14.0f}, 5.0f);
+        const auto ok = Check(kFrom, {13.0f, 14.0f}, 5.0f);
         ASSERT_TRUE(ok);
         EXPECT_FLOAT_EQ(*ok, 5.0f) << "통과하면 깎을 거리(3-4-5)를 돌려준다";
     }
@@ -60,8 +60,8 @@ namespace
     // 앞 단락이 먼저다: 쓰러진 사람의 NaN 은 Dead(세지 않는 이유)다.
     TEST(MoveValidatorTest, ChecksRunInOrder)
     {
-        constexpr float nan = std::numeric_limits<float>::quiet_NaN();
-        EXPECT_EQ(Check({0, 0}, {nan, nan}, 0.0f, true).error(), EMoveReject::Dead);
+        constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+        EXPECT_EQ(Check({0, 0}, {kNan, kNan}, 0.0f, true).error(), EMoveReject::Dead);
         EXPECT_EQ(Check({0, 0}, {500.0f, 0}, 0.0f).error(), EMoveReject::TooFar) << "멀고 빠르면 TooFar";
         EXPECT_EQ(Check({0, 0}, {500.0f, 0}, 0.0f, false, kWorld).error(), EMoveReject::OutOfWorld) << "월드 밖이 거리보다 먼저";
     }
@@ -98,10 +98,10 @@ namespace
     protected:
         [[nodiscard]] std::expected<void, MoveComponent::MoveRejection> Send(const float x, const float y,
                                                                              const Clock::time_point at,
-                                                                             const bool dead = false)
+                                                                             const bool isDead = false)
         {
             return _move.TryRequestMove(
-                MoveComponent::MoveRequest{.to = {x, y}, .dead = dead, .moveSpeed = kSpeed, .now = at}, _limits);
+                MoveComponent::MoveRequest{.to = {x, y}, .isDead = isDead, .moveSpeed = kSpeed, .now = at}, _limits);
         }
 
         // 클라이언트처럼 일정한 속도로 걷는다: 0.05초마다 speed x 0.05. 받은 시각은 at(i) 가 정한다. 보낸 보정 수를 돌려준다.
@@ -112,7 +112,7 @@ namespace
             for (int32_t i = 1; i <= steps; ++i)
             {
                 _x += speed * 0.05f;
-                if (const auto result = Send(_x, 0.0f, at(i)); !result && !result.error().silent)
+                if (const auto result = Send(_x, 0.0f, at(i)); !result && !result.error().isSilent)
                 {
                     ++corrections;
                     // 보정이 곧바로 닿은 클라이언트
@@ -156,7 +156,7 @@ namespace
             {
                 _x += 1.5f;
                 const auto late = Send(_x, 0.0f, from + k * 50ms);
-                EXPECT_TRUE(!late && late.error().silent) << k;
+                EXPECT_TRUE(!late && late.error().isSilent) << k;
             }
         }
 
@@ -229,29 +229,29 @@ namespace
                 clientX += 1.5f;
                 ASSERT_TRUE(sendTo(zoneA, clientX, _t0 + k * 50ms)) << k;
             }
-            constexpr float head = 100.5f;
+            constexpr float kHead = 100.5f;
             clientX += 4.0f;
             const auto fromA = sendTo(zoneA, clientX, _t0 + 7 * 50ms);
             ASSERT_FALSE(fromA);
-            ASSERT_FALSE(fromA.error().silent);
+            ASSERT_FALSE(fromA.error().isSilent);
             ASSERT_FLOAT_EQ(fromA.error().correctTo.x, 105.0f);
 
-            // B: 입장 기준 좌표는 head, 누적은 이어 센다. 보정이 클라이언트에 닿는 것은 A 가 보낸 뒤 RTT.
+            // B: 입장 기준 좌표는 kHead, 누적은 이어 센다. 보정이 클라이언트에 닿는 것은 A 가 보낸 뒤 RTT.
             MoveMarks zoneBMarks;
-            MoveComponent zoneB{head, 0.0f, zoneBMarks};
+            MoveComponent zoneB{kHead, 0.0f, zoneBMarks};
             zoneB.RestoreRejects(zoneA.GetRejects());
             struct Inbound
             {
                 int32_t step;
                 float to;
             };
-            std::vector<Inbound> inbox{{7 + rttSteps, fromA.error().correctTo.x}};
+            std::vector<Inbound> inboxMoves{{7 + rttSteps, fromA.error().correctTo.x}};
             int32_t correctionsFromB = 0;
             for (int32_t step = 8; step <= 8 + rttSteps * 3 + 40; ++step)
             {
                 const auto at = _t0 + step * 50ms;
-                std::vector<Inbound> sent;
-                for (auto it = inbox.begin(); it != inbox.end();)
+                std::vector<Inbound> sentMoves;
+                for (auto it = inboxMoves.begin(); it != inboxMoves.end();)
                 {
                     if (it->step > step)
                     {
@@ -259,23 +259,23 @@ namespace
                         continue;
                     }
                     clientX = it->to;
-                    it = inbox.erase(it);
-                    if (const auto echo = sendTo(zoneB, clientX, at); !echo && !echo.error().silent)
+                    it = inboxMoves.erase(it);
+                    if (const auto echo = sendTo(zoneB, clientX, at); !echo && !echo.error().isSilent)
                     {
                         ++correctionsFromB;
-                        sent.push_back(Inbound{step + rttSteps, echo.error().correctTo.x});
+                        sentMoves.push_back(Inbound{step + rttSteps, echo.error().correctTo.x});
                     }
                 }
-                inbox.insert(inbox.end(), sent.begin(), sent.end());
+                inboxMoves.insert(inboxMoves.end(), sentMoves.begin(), sentMoves.end());
                 clientX += 1.5f;
-                if (const auto result = sendTo(zoneB, clientX, at); !result && !result.error().silent)
+                if (const auto result = sendTo(zoneB, clientX, at); !result && !result.error().isSilent)
                 {
                     ++correctionsFromB;
-                    inbox.push_back(Inbound{step + rttSteps, result.error().correctTo.x});
+                    inboxMoves.push_back(Inbound{step + rttSteps, result.error().correctTo.x});
                 }
                 (void)zoneB.ApplyRequestWithin(nullptr);
             }
-            EXPECT_TRUE(inbox.empty()) << rttSteps;
+            EXPECT_TRUE(inboxMoves.empty()) << rttSteps;
             EXPECT_LE(correctionsFromB, 1) << rttSteps << ": 고리에 갇히지 않는다";
             EXPECT_EQ(zoneB.GetRejects(), 1u + static_cast<uint32_t>(correctionsFromB)) << rttSteps;
             EXPECT_FLOAT_EQ(zoneB.GetPosition().x, clientX) << rttSteps << ": 서버와 클라이언트가 같은 좌표";

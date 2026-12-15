@@ -26,9 +26,9 @@ public:
     };
 
     // TickProcessor::OnZoneTick 전체
-    Core::LatencyHistogram tick;
+    void RecordTick(const std::chrono::nanoseconds elapsed) noexcept { _tick.Record(elapsed); }
     // 박자 시각부터 틱 시작까지. 5배 넘게 늦어 건너뛴 박자는 여기 없고 TickBypass 로 센다
-    Core::LatencyHistogram lag;
+    void RecordLag(const std::chrono::nanoseconds elapsed) noexcept { _lag.Record(elapsed); }
 
     void AddPhase(const EPhase phase, const std::chrono::nanoseconds elapsed) noexcept
     {
@@ -90,8 +90,8 @@ public:
     }
 
     // 존이 뜰 때 한 번(레인 시작 전).
-    void SetEnabled(const bool enabled) noexcept { _enabled = enabled; }
-    [[nodiscard]] bool IsEnabled() const noexcept { return _enabled; }
+    void SetEnabled(const bool isEnabled) noexcept { _isEnabled = isEnabled; }
+    [[nodiscard]] bool IsEnabled() const noexcept { return _isEnabled; }
 
     // 지표 스레드가 부른다. elapsed = 실제 흐른 시간(단계 비율의 분모). tickBypasses 는 프로세스의 틱 타이머 하나 몫이라
     // 이 프로세스의 존 줄마다 같은 값이다.
@@ -106,7 +106,9 @@ private:
     };
 #pragma warning(pop)
 
-    bool _enabled{false};
+    bool _isEnabled{false};
+    Core::LatencyHistogram _tick;
+    Core::LatencyHistogram _lag;
     std::array<Counter, static_cast<size_t>(EPhase::Count)> _phaseNs{};
     Counter _players;
     Counter _monsters;

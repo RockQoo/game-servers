@@ -90,16 +90,16 @@ namespace
         // 열 0 -> 1: 보이는 열 0..2 -> 0..3.
         auto moved = _grid.Move(UnitId{1}, 30.0f, 10.0f);
         ASSERT_TRUE(moved);
-        EXPECT_TRUE(moved->lost.empty());
-        EXPECT_EQ(Ids(moved->gained), (std::vector<int64_t>{4}));
-        EXPECT_EQ(Ids(moved->promoted), (std::vector<int64_t>{3}));
+        EXPECT_TRUE(moved->lostUnits.empty());
+        EXPECT_EQ(Ids(moved->gainedUnits), (std::vector<int64_t>{4}));
+        EXPECT_EQ(Ids(moved->promotedUnits), (std::vector<int64_t>{3}));
 
         // 열 1 -> 4 순간 이동: 보이는 열 0..3 -> 2..6. Near -> Far 로 내려간 3번(열 2)은 알리지 않는다.
         moved = _grid.Move(UnitId{1}, 110.0f, 10.0f);
         ASSERT_TRUE(moved);
-        EXPECT_EQ(Ids(moved->lost), (std::vector<int64_t>{2}));
-        EXPECT_EQ(Ids(moved->gained), (std::vector<int64_t>{5, 6}));
-        EXPECT_EQ(Ids(moved->promoted), (std::vector<int64_t>{4}));
+        EXPECT_EQ(Ids(moved->lostUnits), (std::vector<int64_t>{2}));
+        EXPECT_EQ(Ids(moved->gainedUnits), (std::vector<int64_t>{5, 6}));
+        EXPECT_EQ(Ids(moved->promotedUnits), (std::vector<int64_t>{4}));
         EXPECT_EQ(Ids(_grid.Near(UnitId{1})), (std::vector<int64_t>{1, 4, 5, 6}));
         EXPECT_EQ(Ids(_grid.Visible(UnitId{2})), (std::vector<int64_t>{2, 3, 4})) << "2번 쪽에서도 1번이 사라졌다";
     }

@@ -353,7 +353,7 @@
     <text class="ts" x="42" y="167">사거리 + 3 → route = Outgoing</text>
 
     <rect class="box" x="30" y="215" width="260" height="58" rx="6"/>
-    <text class="tb" x="42" y="237">_pending (뮤텍스 큐)</text>
+    <text class="tb" x="42" y="237">_pendingHits (뮤텍스 큐)</text>
     <text class="ts" x="42" y="257">두 스레드 큐 사이는 이 큐 하나</text>
     <line class="ln" x1="160" y1="108" x2="160" y2="123" marker-end="url(#am)"/>
     <line class="ln" x1="160" y1="183" x2="160" y2="213" marker-end="url(#am)"/>
@@ -423,7 +423,7 @@
 {
     // 투사체 시간은 판정한 존이 이미 기다렸으므로 다음 Resolve 에서 바로 깎는다.
     std::scoped_lock lock(_pendingMutex);
-    _pending.push_back(PendingHit{
+    _pendingHits.push_back(PendingHit{
         .attacker = hit.attacker,
         .target = hit.target,
         // ...

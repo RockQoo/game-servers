@@ -24,15 +24,15 @@ public:
     [[nodiscard]] Common::ItemTemplateId GetTemplateId() const noexcept { return _templateId; }
     [[nodiscard]] int32_t GetAmount() const noexcept { return _amount; }
 
-    [[nodiscard]] bool IsTaken() const noexcept { return _taken; }
-    void MarkTaken() noexcept { _taken = true; }
-    void UnmarkTaken() noexcept { _taken = false; }
+    [[nodiscard]] bool IsTaken() const noexcept { return _isTaken; }
+    void MarkTaken() noexcept { _isTaken = true; }
+    void UnmarkTaken() noexcept { _isTaken = false; }
 
     // 시간 초과용: 확인과 표시가 한 잠금 안이다.
-    [[nodiscard]] bool TryMarkTaken() noexcept { return !std::exchange(_taken, true); }
+    [[nodiscard]] bool TryMarkTaken() noexcept { return !std::exchange(_isTaken, true); }
 
 private:
     const Common::ItemTemplateId _templateId;
     const int32_t _amount;
-    bool _taken{};
+    bool _isTaken{};
 };

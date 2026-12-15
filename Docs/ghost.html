@@ -282,11 +282,11 @@ const auto chunkCount = std::max({size_t{1},
   </ul>
 
   <h3>5. 존 이동: 떠난 사람은 고스트로, 들어온 사람은 고스트 자리에</h3>
-<pre>for (const auto&amp; unit : changes.removed)
+<pre>for (const auto&amp; unit : changes.removedUnits)
 {
     // 존 이동으로 떠난 사람은 고스트로 바꿔 끼워 사라짐 없이 옆 존 조각이 이어받을 때까지 남긴다. 판단은 World 퇴장 지시의
     // 이유(W2ZLeaveZone)로 한다: 경계 너머 이동은 틱이 취소해 위치가 존 안에 남아 좌표로는 접속 종료와 못 가린다.
-    if (_ghostEnabled &amp;&amp; unit-&gt;IsPlayer() &amp;&amp; unit-&gt;LeftByHandoff())
+    if (_isGhostEnabled &amp;&amp; unit-&gt;IsPlayer() &amp;&amp; unit-&gt;HasLeftByHandoff())
     {
         auto ghost = std::make_shared&lt;GhostUnit&gt;(unit-&gt;Describe());
         aoi-&gt;Replace(ghost);

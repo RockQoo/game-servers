@@ -13,9 +13,9 @@ public:
 
     // 기록 하나만 든 묶음도 maxBody 를 넘으면 false(아무것도 넣지 않는다).
     [[nodiscard]] bool Add(const std::span<const ClientRoute> targets, const uint16_t innerPacketId,
-                           const std::span<const byte> payload, std::vector<byte>& outbox)
+                           const std::span<const byte> payloadBytes, std::vector<byte>& outboxBytes)
     {
-        if (!Common::ClientBundleFrame::CanFitAlone(payload.size(), _maxBody))
+        if (!Common::ClientBundleFrame::CanFitAlone(payloadBytes.size(), _maxBody))
         {
             return false;
         }
@@ -23,17 +23,17 @@ public:
         {
             auto& slot = SlotFor(target.gatewayLinkId);
             slot.idleFlushes = 0;
-            if (!slot.bundle.CanFit(payload.size(), _maxBody))
+            if (!slot.bundle.CanFit(payloadBytes.size(), _maxBody))
             {
-                slot.bundle.MoveTo(outbox);
+                slot.bundle.MoveTo(outboxBytes);
             }
-            slot.bundle.Add(target.clientSessionId, innerPacketId, payload);
+            slot.bundle.Add(target.clientSessionId, innerPacketId, payloadBytes);
         }
-        _heldBytes += targets.size() * (Common::kClientBundleRecordHeadBytes + payload.size());
+        _heldBytes += targets.size() * (Common::kClientBundleRecordHeadBytes + payloadBytes.size());
         return true;
     }
 
-    void MoveAllTo(std::vector<byte>& outbox)
+    void MoveAllTo(std::vector<byte>& outboxBytes)
     {
         for (auto& slot : _slots)
         {
@@ -41,7 +41,7 @@ public:
             {
                 ++slot.idleFlushes;
             }
-            slot.bundle.MoveTo(outbox);
+            slot.bundle.MoveTo(outboxBytes);
         }
         std::erase_if(_slots, [](const Slot& slot) { return slot.idleFlushes >= kIdleFlushesBeforeRelease; });
         _heldBytes = 0;

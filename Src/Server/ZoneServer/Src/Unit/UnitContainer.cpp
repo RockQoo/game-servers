@@ -138,32 +138,32 @@ UnitContainer::TickChanges UnitContainer::OnEndTick()
 {
     // 편입을 파괴보다 먼저 확정한다: 같은 틱에 들어왔다 나간 유닛은 양쪽에 있어, 파괴를 먼저 하면 지울 것이 없고 뒤이은
     // 편입이 raw 포인터를 넣은 채 마지막 shared_ptr 이 풀린다(다음 틱이 해제된 메모리를 돈다).
-    // removing 을 readying 보다 먼저 가져온다: 반대면 그 사이 Add·Remove 가 끼어 removing 만 이번 틱에 풀린다. 이 순서면
-    // removing 의 유닛은 스냅샷이나 readying 에 있다(플레이어는 Add·Remove 가 같은 BASIC 레인, 몬스터·룻은 TICK 이 넣는다).
-    auto removing = _removingUnits.TakeAll();
-    auto readying = _readyingUnits.TakeAll();
+    // removingUnits 를 readyingUnits 보다 먼저 가져온다: 반대면 그 사이 Add·Remove 가 끼어 removingUnits 만 이번 틱에 풀린다. 이 순서면
+    // removingUnits 의 유닛은 스냅샷이나 readyingUnits 에 있다(플레이어는 Add·Remove 가 같은 BASIC 레인, 몬스터·룻은 TICK 이 넣는다).
+    auto removingUnits = _removingUnits.TakeAll();
+    auto readyingUnits = _readyingUnits.TakeAll();
 
     // ── 편입 확정 ──
-    _readiedUnits.reserve(_readiedUnits.size() + readying.size());
-    for (const auto& unit : readying)
+    _readiedUnits.reserve(_readiedUnits.size() + readyingUnits.size());
+    for (const auto& unit : readyingUnits)
     {
         _readiedUnits.push_back(unit.get());
         ++_readiedCounts[static_cast<size_t>(unit->GetType())];
     }
 
     // ── 파괴 확정 ──
-    // 다시 들어온 같은 사람은 새 객체라 removingSet 에 걸리지 않는다.
-    if (removing.empty())
+    // 다시 들어온 같은 사람은 새 객체라 removingUnitPtrs 에 걸리지 않는다.
+    if (removingUnits.empty())
     {
-        return TickChanges{std::move(readying), {}};
+        return TickChanges{std::move(readyingUnits), {}};
     }
 
-    const auto removingSet = removing
+    const auto removingUnitPtrs = removingUnits
         | std::views::transform([](const auto& unit) { return static_cast<const Unit*>(unit.get()); })
         | std::ranges::to<std::unordered_set>();
-    std::erase_if(_readiedUnits, [this, &removingSet](const Unit* unit)
+    std::erase_if(_readiedUnits, [this, &removingUnitPtrs](const Unit* unit)
     {
-        if (!removingSet.contains(unit))
+        if (!removingUnitPtrs.contains(unit))
         {
             return false;
         }
@@ -173,7 +173,8 @@ UnitContainer::TickChanges UnitContainer::OnEndTick()
     });
 
     // 같은 틱에 들어왔다 나간 유닛은 편입 목록에서도 뺀다: 격자에 넣었다 바로 빼면 아무도 본 적 없는 유닛의 출현·사라짐이 나간다.
-    std::erase_if(readying, [&removingSet](const auto& unit) { return removingSet.contains(unit.get()); });
+    std::erase_if(readyingUnits,
+                  [&removingUnitPtrs](const auto& unit) { return removingUnitPtrs.contains(unit.get()); });
 
-    return TickChanges{std::move(readying), std::move(removing)};
+    return TickChanges{std::move(readyingUnits), std::move(removingUnits)};
 }

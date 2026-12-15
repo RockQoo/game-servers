@@ -118,22 +118,22 @@ public:
     // 원자값인 이유: TICK 이 세우고(CAS) BASIC(되돌아온 입장)·TICK(World 링크 없음)이 내린다.
     [[nodiscard]] bool TryBeginZoneCrossing() noexcept
     {
-        bool expected = false;
-        return _crossingZone.compare_exchange_strong(expected, true, std::memory_order_acq_rel);
+        bool isCrossing = false;
+        return _isCrossingZone.compare_exchange_strong(isCrossing, true, std::memory_order_acq_rel);
     }
 
-    void EndZoneCrossing() noexcept { _crossingZone.store(false, std::memory_order_release); }
+    void EndZoneCrossing() noexcept { _isCrossingZone.store(false, std::memory_order_release); }
 
     [[nodiscard]] bool IsCrossingZone() const noexcept
     {
-        return _crossingZone.load(std::memory_order_acquire);
+        return _isCrossingZone.load(std::memory_order_acquire);
     }
 
     // 이동 칸에 아직 걷어가지 않은 이동 표시가 있다. 거짓이면 위치가 지난 시야 갱신 그대로다(이동 칸을 잠그지 않고 거른다).
     // 원자값인 이유: 이동 칸이 잠금 안에서 바꾸고(TICK 확정·BASIC 입장 순간이동) 시야 갱신(TICK)이 잠금 없이 읽는다.
-    [[nodiscard]] bool MayHaveMoved() const noexcept { return _moveMarks.moved.load(std::memory_order_acquire); }
+    [[nodiscard]] bool HasMoveMark() const noexcept { return _moveMarks.hasMoved.load(std::memory_order_acquire); }
 
-    // GetPosition 과 같은 값을 이동 칸 잠금 없이 읽는다. 원자값인 이유는 MayHaveMoved 와 같다.
+    // GetPosition 과 같은 값을 이동 칸 잠금 없이 읽는다. 원자값인 이유는 HasMoveMark 와 같다.
     // 몬스터 대상 찾기처럼 여러 워커가 같은 플레이어 위치를 틱마다 읽는 곳에서 쓴다: 읽기 잠금도 잠금 안 계수기를 써 캐시 줄이 워커 사이를 오간다.
     [[nodiscard]] Common::Position GetPositionUnlocked() const noexcept
     {
@@ -160,11 +160,11 @@ public:
         FreezeContent();
         if (reason == Common::ELeaveReason::Handoff)
         {
-            _leftByHandoff.store(true, std::memory_order_release);
+            _hasLeftByHandoff.store(true, std::memory_order_release);
         }
     }
 
-    [[nodiscard]] bool LeftByHandoff() const noexcept { return _leftByHandoff.load(std::memory_order_acquire); }
+    [[nodiscard]] bool HasLeftByHandoff() const noexcept { return _hasLeftByHandoff.load(std::memory_order_acquire); }
 
 protected:
     // 생성자에서만 부른다: 틱이 돈 뒤 칸이 바뀌면 잠금 없이 읽는 배열이 흔들린다.
@@ -179,7 +179,7 @@ protected:
 
 private:
     // 존 이동 표시를 세워 변경을 막는다: 지운 유닛이 이번 틱 끝까지 살아 있는 동안 새 변경을 만들지 않게.
-    void FreezeContent() noexcept { _crossingZone.store(true, std::memory_order_release); }
+    void FreezeContent() noexcept { _isCrossingZone.store(true, std::memory_order_release); }
 
     const Common::UnitId _unitId;
     const EType _type;
@@ -187,8 +187,8 @@ private:
 
     SlotArray<EUnitComponent, IUnitComponentSlot> _components;
 
-    std::atomic<bool> _crossingZone{false};
+    std::atomic<bool> _isCrossingZone{false};
     MoveMarks _moveMarks;
-    std::atomic<bool> _leftByHandoff{false};
+    std::atomic<bool> _hasLeftByHandoff{false};
     std::shared_mutex _contentGate;
 };

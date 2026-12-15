@@ -145,14 +145,14 @@ namespace
         SkillZoneTest()
         {
             _zone.SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
-                                                  const std::vector<byte>& payload)
+                                                  const std::vector<byte>& payloadBytes)
             {
                 if (packetId != PacketId::Z2CSkillNotify)
                 {
                     return;
                 }
                 Common::Z2CSkillNotify notify{};
-                ASSERT_TRUE(Common::FromBytes(notify, payload));
+                ASSERT_TRUE(Common::FromBytes(notify, payloadBytes));
                 _notifies.push_back(notify);
                 _notifiedSessions.push_back(targets);
                 if (_onSkillNotify)
@@ -184,7 +184,7 @@ namespace
         [[nodiscard]] static int32_t HpOf(const Unit& unit) { return unit.Get<CombatComponent>()->GetHp(); }
         [[nodiscard]] static bool IsCasting(const Unit& unit)
         {
-            return unit.Get<CombatComponent>()->GetStateView().casting;
+            return unit.Get<CombatComponent>()->GetStateView().isCasting;
         }
 
         Core::SessionHolder _worldLink;

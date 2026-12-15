@@ -87,9 +87,9 @@ private:
     const Timing _timing;
     std::vector<Slot> _slots;
     // 살아 있는 몬스터 -> 자리
-    std::unordered_map<Common::UnitId, size_t> _slotOfUnit;
+    std::unordered_map<Common::UnitId, size_t> _unitSlots;
     // 시각이 가장 이른 것이 앞인 힙
-    std::vector<Due> _due;
+    std::vector<Due> _dueEntries;
     // Tick 이 쓰는 버퍼(틱마다 할당하지 않게)
     std::vector<size_t> _dueSlots;
     uint64_t _spawnedTotal{};

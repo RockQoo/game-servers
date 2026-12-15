@@ -22,16 +22,17 @@ private:
 
     // 이동 예산의 기준 시각(receivedAt)을 여기서 찍는다.
     [[nodiscard]] static FromWorldStreamBody MakeBasicBody(PacketId packetId, Core::SessionId clientSessionId,
-                                                           Common::PlayerId playerId, std::span<const byte> payload);
+                                                           Common::PlayerId playerId,
+                                                           std::span<const byte> payloadBytes);
 
     void PushToBasic(const PacketId packetId, const Core::SessionId clientSessionId,
-                     const Common::PlayerId playerId, const std::span<const byte> payload) const;
+                     const Common::PlayerId playerId, const std::span<const byte> payloadBytes) const;
 
     // Echo 는 공유 상태가 필요 없어 여기서 바로 되돌린다: BASIC 까지 보내면 왕복만 는다.
     void ReplyEcho(const Core::SessionId clientSessionId,
-                   const std::span<const byte> innerPayload) const;
+                   const std::span<const byte> innerPayloadBytes) const;
 
-    void OnGhostSync(const std::span<const byte> payload);
+    void OnGhostSync(const std::span<const byte> payloadBytes);
 
     // 한계: 보낸 존의 시각을 그대로 빼므로 같은 PC 의 프로세스끼리만 맞다. 이 레인은 주인이 그 존 하나라 잠그지 않는다.
     struct GhostLatency

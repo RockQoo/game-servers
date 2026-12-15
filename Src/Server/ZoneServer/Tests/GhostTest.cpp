@@ -27,44 +27,44 @@ namespace
 
     struct Received
     {
-        std::vector<Common::UnitAppearInfo> appeared;
-        std::vector<UnitId> disappeared;
+        std::vector<Common::UnitAppearInfo> appearedInfos;
+        std::vector<UnitId> disappearedIds;
         std::vector<Common::UnitMove> moves;
         std::vector<Common::Z2CAttackNotify> attacks;
         std::vector<Common::Z2CRespawnNotify> respawns;
         std::vector<Common::Z2CLevelUpNotify> levelUps;
         std::vector<Common::Z2CBotStateNotify> botStates;
         // 받은 순서대로 (유닛, 출현이면 true)
-        std::vector<std::pair<UnitId, bool>> visibility;
+        std::vector<std::pair<UnitId, bool>> visibilityChanges;
         // 받은 모든 통지의 번호(받은 순서대로)
         std::vector<PacketId> packets;
 
-        [[nodiscard]] bool VisibleAtEnd(const int64_t id) const
+        [[nodiscard]] bool IsVisibleAtEnd(const int64_t id) const
         {
-            bool visible = false;
-            for (const auto& [unitId, appear] : visibility)
+            bool isVisible = false;
+            for (const auto& [unitId, appear] : visibilityChanges)
             {
                 if (unitId == UnitId{id})
                 {
-                    visible = appear;
+                    isVisible = appear;
                 }
             }
-            return visible;
+            return isVisible;
         }
 
-        [[nodiscard]] bool Saw(const int64_t id) const
+        [[nodiscard]] bool HasSeen(const int64_t id) const
         {
-            return std::ranges::any_of(appeared, [id](const auto& info) { return info.unitId == UnitId{id}; });
+            return std::ranges::any_of(appearedInfos, [id](const auto& info) { return info.unitId == UnitId{id}; });
         }
         [[nodiscard]] const Common::UnitAppearInfo* LastAppearOf(const int64_t id) const
         {
-            const auto found = std::ranges::find_last_if(appeared, [id](const auto& info)
+            const auto found = std::ranges::find_last_if(appearedInfos, [id](const auto& info)
             {
                 return info.unitId == UnitId{id};
             });
             return found.empty() ? nullptr : &found.front();
         }
-        [[nodiscard]] bool Lost(const int64_t id) const { return std::ranges::contains(disappeared, UnitId{id}); }
+        [[nodiscard]] bool HasLost(const int64_t id) const { return std::ranges::contains(disappearedIds, UnitId{id}); }
         [[nodiscard]] std::vector<float> MovesOf(const int64_t id) const
         {
             return moves | std::views::filter([id](const auto& move) { return move.unitId == UnitId{id}; })
@@ -81,16 +81,16 @@ namespace
         {
             _zone.SetGhostEnabled(true);
             _zone.SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
-                                                  const std::vector<byte>& payload)
+                                                  const std::vector<byte>& payloadBytes)
             {
                 for (const auto target : targets)
                 {
-                    Record(_received[target], packetId, payload);
+                    Record(_receivers[target], packetId, payloadBytes);
                 }
             });
         }
 
-        static void Record(Received& to, const PacketId packetId, const std::vector<byte>& payload)
+        static void Record(Received& to, const PacketId packetId, const std::vector<byte>& payloadBytes)
         {
             to.packets.push_back(packetId);
             switch (packetId)
@@ -98,57 +98,57 @@ namespace
             case PacketId::Z2CUnitAppear:
             {
                 Common::Z2CUnitAppear packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payload));
-                to.appeared.append_range(packet.units);
+                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
+                to.appearedInfos.append_range(packet.units);
                 for (const auto& info : packet.units)
                 {
-                    to.visibility.emplace_back(info.unitId, true);
+                    to.visibilityChanges.emplace_back(info.unitId, true);
                 }
                 break;
             }
             case PacketId::Z2CUnitDisappear:
             {
                 Common::Z2CUnitDisappear packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payload));
-                to.disappeared.append_range(packet.unitIds);
+                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
+                to.disappearedIds.append_range(packet.unitIds);
                 for (const auto unitId : packet.unitIds)
                 {
-                    to.visibility.emplace_back(unitId, false);
+                    to.visibilityChanges.emplace_back(unitId, false);
                 }
                 break;
             }
             case PacketId::Z2CMoveNotify:
             {
                 Common::Z2CMoveNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
                 to.moves.append_range(packet.moves);
                 break;
             }
             case PacketId::Z2CAttackNotify:
             {
                 Common::Z2CAttackNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
                 to.attacks.push_back(packet);
                 break;
             }
             case PacketId::Z2CRespawnNotify:
             {
                 Common::Z2CRespawnNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
                 to.respawns.push_back(packet);
                 break;
             }
             case PacketId::Z2CLevelUpNotify:
             {
                 Common::Z2CLevelUpNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
                 to.levelUps.push_back(packet);
                 break;
             }
             case PacketId::Z2CBotStateNotify:
             {
                 Common::Z2CBotStateNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payload));
+                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
                 to.botStates.push_back(packet);
                 break;
             }
@@ -168,10 +168,10 @@ namespace
         }
 
         [[nodiscard]] static Common::GhostState State(const int64_t id, const Common::EUnitKind kind, const float x,
-                                                      const float y, const bool handingOff = false)
+                                                      const float y, const bool isHandingOff = false)
         {
             return Common::GhostState{Common::UnitAppearInfo{UnitId{id}, kind, 0, Common::Position{x, y}, 50, 100},
-                                      handingOff};
+                                      isHandingOff};
         }
 
         void Sync(std::vector<Common::GhostState> units, std::vector<Common::GhostEvent> events = {})
@@ -191,14 +191,14 @@ namespace
 
         [[nodiscard]] Received& Of(const Player::SPtr& player)
         {
-            return _received[player->GetClientSessionId()];
+            return _receivers[player->GetClientSessionId()];
         }
 
-        void Forget() { _received.clear(); }
+        void Forget() { _receivers.clear(); }
 
         Core::SessionHolder _worldLink;
         Zone _zone;
-        std::map<Core::SessionId, Received> _received;
+        std::map<Core::SessionId, Received> _receivers;
         uint64_t _leftTick{};
     };
 
@@ -213,9 +213,9 @@ namespace
 
         Sync({State(kMonster, Common::EUnitKind::Monster, 90.0f, 50.0f)});
         Tick();
-        ASSERT_TRUE(Of(nearWatcher).Saw(kMonster)) << "경계 너머 몬스터가 보인다";
-        EXPECT_EQ(Of(nearWatcher).appeared.front().kind, Common::EUnitKind::Monster) << "고스트도 원래 종류로 보인다";
-        EXPECT_FALSE(Of(away).Saw(kMonster)) << "5x5 밖이면 고스트도 안 보인다";
+        ASSERT_TRUE(Of(nearWatcher).HasSeen(kMonster)) << "경계 너머 몬스터가 보인다";
+        EXPECT_EQ(Of(nearWatcher).appearedInfos.front().kind, Common::EUnitKind::Monster) << "고스트도 원래 종류로 보인다";
+        EXPECT_FALSE(Of(away).HasSeen(kMonster)) << "5x5 밖이면 고스트도 안 보인다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
         EXPECT_EQ(_zone.Units().FindUnit(UnitId{kMonster}), nullptr) << "고스트는 컨테이너에 없다(공격·줍기 대상이 아니다)";
 
@@ -225,7 +225,7 @@ namespace
 
         Sync({});
         Tick();
-        EXPECT_TRUE(Of(nearWatcher).Lost(kMonster)) << "조각에서 빠지면(띠를 떠나면) 사라진다";
+        EXPECT_TRUE(Of(nearWatcher).HasLost(kMonster)) << "조각에서 빠지면(띠를 떠나면) 사라진다";
         EXPECT_FALSE(_zone.IsGhost(UnitId{kMonster}));
     }
 
@@ -234,25 +234,25 @@ namespace
         const auto watcher = AddPlayer(1, 110.0f, 50.0f);
         Sync({State(7, Common::EUnitKind::Player, 98.0f, 50.0f, true)});
         Tick();
-        ASSERT_TRUE(Of(watcher).Saw(7));
+        ASSERT_TRUE(Of(watcher).HasSeen(7));
         Forget();
 
         // 떠나는 존이 그 사람을 지웠다. 진짜 입장은 아직
         Sync({});
         Tick();
-        EXPECT_FALSE(Of(watcher).Lost(7)) << "존 이동 중이던 고스트는 남겨 둔다";
+        EXPECT_FALSE(Of(watcher).HasLost(7)) << "존 이동 중이던 고스트는 남겨 둔다";
 
         const auto arrived = AddPlayer(7, 101.0f, 50.0f);
         Tick();
-        EXPECT_FALSE(Of(watcher).Lost(7)) << "고스트 자리에 진짜를 끼운다";
+        EXPECT_FALSE(Of(watcher).HasLost(7)) << "고스트 자리에 진짜를 끼운다";
         // 클라이언트는 이미 있는 유닛의 출현을 상태 갱신으로 처리하므로 진짜의 지금 상태를 출현으로 다시 보낸다.
-        ASSERT_TRUE(Of(watcher).Saw(7));
+        ASSERT_TRUE(Of(watcher).HasSeen(7));
         const auto real = arrived->Describe();
-        EXPECT_EQ(Of(watcher).appeared.back().position.x, 101.0f);
-        EXPECT_EQ(Of(watcher).appeared.back().hp, real.hp);
-        EXPECT_EQ(Of(watcher).appeared.back().maxHp, real.maxHp);
+        EXPECT_EQ(Of(watcher).appearedInfos.back().position.x, 101.0f);
+        EXPECT_EQ(Of(watcher).appearedInfos.back().hp, real.hp);
+        EXPECT_EQ(Of(watcher).appearedInfos.back().maxHp, real.maxHp);
         EXPECT_FALSE(_zone.IsGhost(UnitId{7}));
-        EXPECT_TRUE(Of(arrived).Saw(1)) << "들어온 사람은 둘레 전원을 다시 받는다";
+        EXPECT_TRUE(Of(arrived).HasSeen(1)) << "들어온 사람은 둘레 전원을 다시 받는다";
         EXPECT_EQ(Of(watcher).MovesOf(7), (std::vector<float>{})) << "끼운 틱엔 움직임이 없다";
 
         // 떠난 존 조각에 아직 실려 와도
@@ -269,16 +269,16 @@ namespace
         const auto farWatcher = AddPlayer(1, 160.0f, 50.0f);
         Sync({State(7, Common::EUnitKind::Player, 98.0f, 50.0f, true)});
         Tick();
-        ASSERT_FALSE(Of(farWatcher).Saw(7)) << "전제: 칸 1 의 고스트는 안 보인다";
+        ASSERT_FALSE(Of(farWatcher).HasSeen(7)) << "전제: 칸 1 의 고스트는 안 보인다";
         Sync({});
         Tick();
 
         const auto arrived = AddPlayer(7, 101.0f, 50.0f);
         Tick();
-        EXPECT_TRUE(Of(farWatcher).VisibleAtEnd(7)) << "끼운 틱에 진짜 자리(칸 2) 기준으로 보인다";
-        EXPECT_TRUE(Of(arrived).VisibleAtEnd(1)) << "들어온 사람도 칸 2 기준으로 본다";
+        EXPECT_TRUE(Of(farWatcher).IsVisibleAtEnd(7)) << "끼운 틱에 진짜 자리(칸 2) 기준으로 보인다";
+        EXPECT_TRUE(Of(arrived).IsVisibleAtEnd(1)) << "들어온 사람도 칸 2 기준으로 본다";
         Tick();
-        EXPECT_TRUE(Of(farWatcher).VisibleAtEnd(7)) << "다음 틱에도 그대로";
+        EXPECT_TRUE(Of(farWatcher).IsVisibleAtEnd(7)) << "다음 틱에도 그대로";
     }
 
     // 같은 틱에 위치를 확정하고 존 이동으로 떠나면, 고스트는 마지막 위치의 칸에 있어야 한다.
@@ -289,7 +289,7 @@ namespace
         // 칸 3
         const auto leaver = AddPlayer(5, 126.0f, 50.0f);
         Tick();
-        ASSERT_TRUE(Of(farWatcher).Saw(5)) << "전제: 칸 3 에선 보인다";
+        ASSERT_TRUE(Of(farWatcher).HasSeen(5)) << "전제: 칸 3 에선 보인다";
         Forget();
 
         // 칸 2 로, 이 틱 유닛 틱이 확정한다
@@ -300,7 +300,7 @@ namespace
         Tick();
         ASSERT_EQ(leaver->GetPosition().x, 124.0f) << "전제: 떠나기 전 틱에 이동이 확정됐다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
-        EXPECT_TRUE(Of(farWatcher).Lost(5)) << "고스트가 칸 2 로 옮겨 5x5 밖이 된다";
+        EXPECT_TRUE(Of(farWatcher).HasLost(5)) << "고스트가 칸 2 로 옮겨 5x5 밖이 된다";
     }
 
     TEST_F(GhostTest, LingeringGhostExpires)
@@ -316,9 +316,9 @@ namespace
         {
             Tick();
         }
-        EXPECT_FALSE(Of(watcher).Lost(7));
+        EXPECT_FALSE(Of(watcher).HasLost(7));
         Tick();
-        EXPECT_TRUE(Of(watcher).Lost(7)) << "아무도 이어받지 않으면 1초 뒤 사라진다";
+        EXPECT_TRUE(Of(watcher).HasLost(7)) << "아무도 이어받지 않으면 1초 뒤 사라진다";
     }
 
     TEST_F(GhostTest, PlayerLeavingAcrossTheBoundaryBecomesAGhost)
@@ -333,7 +333,7 @@ namespace
         leaver->PrepareLeave(Common::ELeaveReason::Handoff);
         _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
-        EXPECT_FALSE(Of(watcher).Lost(5)) << "사라지지 않고 고스트로 남는다";
+        EXPECT_FALSE(Of(watcher).HasLost(5)) << "사라지지 않고 고스트로 남는다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
 
         Sync({State(5, Common::EUnitKind::Player, 94.0f, 50.0f)});
@@ -344,7 +344,7 @@ namespace
             Sync({State(5, Common::EUnitKind::Player, 94.0f, 50.0f)});
             Tick();
         }
-        EXPECT_FALSE(Of(watcher).Lost(5)) << "이어받은 고스트는 남겨 둔 시간이 지나도 그대로다";
+        EXPECT_FALSE(Of(watcher).HasLost(5)) << "이어받은 고스트는 남겨 둔 시간이 지나도 그대로다";
     }
 
     // 함정: 경계 너머로 가는 이동은 틱이 확정하지 않아(취소 + 신고) 위치가 존 안에 남는다. 위치가 아니라 퇴장 이유로 고스트를 남겨야 한다.
@@ -363,7 +363,7 @@ namespace
         leaver->PrepareLeave(Common::ELeaveReason::Handoff);
         _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
-        EXPECT_FALSE(Of(watcher).Lost(5)) << "존 이동으로 떠난 사람은 사라지지 않고 고스트로 남는다";
+        EXPECT_FALSE(Of(watcher).HasLost(5)) << "존 이동으로 떠난 사람은 사라지지 않고 고스트로 남는다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
     }
 
@@ -378,7 +378,7 @@ namespace
         leaver->PrepareLeave(Common::ELeaveReason::Disconnect);
         _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
-        EXPECT_TRUE(Of(watcher).Lost(5));
+        EXPECT_TRUE(Of(watcher).HasLost(5));
         EXPECT_FALSE(_zone.IsGhost(UnitId{5}));
     }
 
@@ -392,7 +392,7 @@ namespace
         leaver->PrepareLeave(Common::ELeaveReason::Disconnect);
         _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
-        EXPECT_TRUE(Of(watcher).Lost(5));
+        EXPECT_TRUE(Of(watcher).HasLost(5));
         EXPECT_FALSE(_zone.IsGhost(UnitId{5}));
     }
 
@@ -409,11 +409,11 @@ namespace
             Tick();
         }
         EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster})) << "조각이 잠깐 늦는 동안은 남는다";
-        EXPECT_FALSE(Of(watcher).Lost(kMonster));
+        EXPECT_FALSE(Of(watcher).HasLost(kMonster));
 
         Tick();
         EXPECT_FALSE(_zone.IsGhost(UnitId{kMonster})) << "조각이 끊긴 원본의 고스트는 지운다";
-        EXPECT_TRUE(Of(watcher).Lost(kMonster));
+        EXPECT_TRUE(Of(watcher).HasLost(kMonster));
     }
 
     TEST_F(GhostTest, GhostsOfALiveSourceStay)
@@ -425,7 +425,7 @@ namespace
             Tick();
         }
         EXPECT_TRUE(_zone.IsGhost(UnitId{kMonster}));
-        EXPECT_FALSE(Of(watcher).Lost(kMonster));
+        EXPECT_FALSE(Of(watcher).HasLost(kMonster));
     }
 
     // 보내는 쪽.

@@ -221,9 +221,9 @@ void SyncPositionMark() noexcept { _marks.position.store(GetPosition(), std::mem
 _zone.Spawner().OnKilled(target.GetUnitId(), now);   // 치울 시각을 대기열에
 
 // MonsterSpawner::Tick
-while (!_due.empty() &amp;&amp; _due.front().at &lt;= now)      // 때가 된 것만
+while (!_dueEntries.empty() &amp;&amp; _dueEntries.front().at &lt;= now)      // 때가 된 것만
 {
-    std::ranges::pop_heap(_due, std::ranges::greater{}, &amp;Due::at);
+    std::ranges::pop_heap(_dueEntries, std::ranges::greater{}, &amp;Due::at);
     ...
 }
 std::ranges::sort(_dueSlots);                        // 자리 번호 순서는 전과 같게</pre></div>

@@ -144,10 +144,10 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - **시야(AOI)·전투·몬스터**(2026-12-03): Zone마다 `AoiGrid`(25 단위 칸, 대칭). 두 단계다(2026-12-04): **Near**(칸 거리 1, 3x3)는
   이동 틱마다·공격·피격까지, **Far**(칸 거리 2, 5x5 테두리)는 이동을 `intervals.far_move_ticks`(4 = 200ms)틱마다 그 사이 마지막
   위치만(`MoveComponent::TakeMovedForFar`), 죽인 한 방·부활만(`NotifyVisible`). 출현·사라짐은 5x5 경계, Far→Near로 들어오면
-  출현 통지를 다시 보내 묵은 상태를 맞춘다(`MoveResult::promoted`). 몬스터 대상 찾기는 `Near()` 그대로. 격자를 쓰는 곳은
+  출현 통지를 다시 보내 묵은 상태를 맞춘다(`MoveResult::promotedUnits`). 몬스터 대상 찾기는 `Near()` 그대로. 격자를 쓰는 곳은
   `Zone::UpdateAoi`(TICK, 병렬 틱이 끝난 뒤) 하나다. 채팅만 존 전체. 출현·사라짐·**이동**은 틱 끝(`UpdateAoi`)에 받는 사람마다 한 통씩 모아 BROADCAST
   레인으로 보내고 바로 Flush 한다. 이동 목록은 받는 사람이 선 칸마다 한 번 만들어 그 칸 사람들에게 같은 바이트로 보낸다(훑는 도중 칸을 옮긴 사람만 따로,
-  받는 사람마다 내용·순서는 같다, 2026-12-11 성능 P-01, `Docs/move-notify-per-cell.html`). 격자 쓰기 잠금 안에서는 격자를 바꾸며 생긴 출현·사라짐을 순서대로 기록만 하고, 받는 사람별 통에 넣기(`Describe`)는 잠금 밖, 이동 알림 받는 사람 모으기는 읽기 잠금이다(쓰기 잠금은 입·퇴장 몫과 고스트 조각·칸 옮기기 몫 두 번, 2026-12-11 성능 P-09, `Docs/aoi-tick-locks.html`). 이동 표시가 없는 유닛(룻·쉬는 몬스터·선 사람)은 이동 칸을 잠그지 않고 건너뛴다: 이동 칸이 이동 표시를 바꿀 때마다 유닛의 원자값 사본(`Unit::MayHaveMoved`)을 같이 맞춘다(P-11). 위치도 같은 식으로 원자값 사본(`Unit::GetPositionUnlocked`)을 들고, 쉬는 몬스터의 대상 찾기는 이것으로 거리를 먼저 재 어그로 밖 플레이어의 칸을 잠그지 않는다(P-14, `Docs/monster-tick-checks.html`). 이동은 입력마다 보내지 않는다: BASIC은 요청을 검사(`MoveValidator`)·기록하고, 그 틱에 확정된 위치
+  받는 사람마다 내용·순서는 같다, 2026-12-11 성능 P-01, `Docs/move-notify-per-cell.html`). 격자 쓰기 잠금 안에서는 격자를 바꾸며 생긴 출현·사라짐을 순서대로 기록만 하고, 받는 사람별 통에 넣기(`Describe`)는 잠금 밖, 이동 알림 받는 사람 모으기는 읽기 잠금이다(쓰기 잠금은 입·퇴장 몫과 고스트 조각·칸 옮기기 몫 두 번, 2026-12-11 성능 P-09, `Docs/aoi-tick-locks.html`). 이동 표시가 없는 유닛(룻·쉬는 몬스터·선 사람)은 이동 칸을 잠그지 않고 건너뛴다: 이동 칸이 이동 표시를 바꿀 때마다 유닛의 원자값 사본(`Unit::HasMoveMark`)을 같이 맞춘다(P-11). 위치도 같은 식으로 원자값 사본(`Unit::GetPositionUnlocked`)을 들고, 쉬는 몬스터의 대상 찾기는 이것으로 거리를 먼저 재 어그로 밖 플레이어의 칸을 잠그지 않는다(P-14, `Docs/monster-tick-checks.html`). 이동은 입력마다 보내지 않는다: BASIC은 요청을 검사(`MoveValidator`)·기록하고, 그 틱에 확정된 위치
   (`MoveComponent::TakeMovedState`, 안에서 `TakeMoved`·Far 틱이면 `TakeMovedForFar`)만 `Z2CMoveNotify`(목록, 자기 이동 확인 포함)로 나간다(2026-12-03, 500명 부하 멈춤 해결,
   `Docs/send-batching.html`). 존 틱은 50ms(20Hz), 클라이언트 이동 전송 주기와 같다. 클라이언트는 입장
   통지에서 지금 시야를 "다시 확인할 것"으로 표시하고 0.5초 안에 출현 통지로 다시 오지 않은 것만 지운다(깜빡임 방지). 그래서 입장
@@ -159,7 +159,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
 - **기술**(2026-12-06, `Docs/combat-sync.html`): 모양 single·circle·fan·line(`Zone/SkillArea`), 시전(`cast_ms`)은 시작 때 `Z2CSkillNotify` CastStart(조준 고정) → 끝날 때 판정, 서버 확정 위치가 `kCastMoveTolerance` 넘게 바뀌면 CastCancel(쿨다운은 시작 때 쓰고 안 돌려줌).
   투사체는 Launch 통지 후 거리/속도 뒤 판정(쏜 사람이 죽어도 닿음). 플레이어 공격만 `kClientLagSlack`(1.5) 여유, 닿는 곳 상한 `kMaxPlayerAttackRange`(20.5) = 25 - 고스트 3 - 지연 1.5. 범위 대상은 시전자 Near에서 찾아 `RequestArea`(고스트는 Outgoing). 몬스터 기본 공격은 예약 번호 `kMonsterAttackSkill`(255, 수치는 monsters.csv).
   넉백(2026-12-13): `skills.csv` `knockback`(+ 공격자 반대로 밀기, - 끌어당기기, 서버 전용 열)을 판정 때 `PendingHit::knockback`에 싣고, `Resolve`가 살아남은 이 존(Local) 대상을 `CombatResolver::KnockBack`으로 옮긴다(방향은 판정 때 공격자 위치 → 지금 대상 위치, 끌기는 공격자 3 앞에서 멈춤, 존 안으로 자름). 몬스터는 `Teleport` + AI 0.4초 멈춤(`EMonsterActivity::Knocked`), 플레이어는 `MoveComponent::ForcePosition`(보정 기다림을 `EMoveReject::Knocked`로 시작 -- 클라이언트·StressBot 이 밀린 좌표를 바로 되보내야 끝난다, BotServer 는 되보내지 않아 1초 뒤 보정으로 맞춘다). 보스·dummy·Incoming 은 옮기지 않는다. 보스 땅 찍기는 +12. 옮긴 자리는 `Z2CAttackNotify::knockTo`(안 밀렸으면 targetAt, 통지를 새로 만들면 꼭 채운다)로 가고 클라이언트는 `CharacterView.KnockTo`로 0.18초 미끄러지게 그린다(요약 `knockbacks`·`knockedMe`).
-  회피(2026-12-13): `C2ZDodge{to}`(WASD 두 번·Space, 기사 구르기·마법사 점멸 연출). 클라이언트는 안 보낸 걸음을 먼저 보내고 회피를 보낸 뒤 바로 도착 자리로 옮긴다(같은 연결 순서라 서버도 그 순서로 잰다). 서버 BASIC `MoveComponent::HandleDodge`: 전투 칸 `TryBeginDodge`(쿨다운 `kDodgeCooldownMs` 1초, 받은 시각 흔들림 여유 200ms) → 이동 칸 `TryDodge`(이동 예산 대신 `kDodgeDistance` 18, 보정 기다림 중이면 거절) → 받으면 `kDodgeInvulnMs` 400ms 무적(`TakeDamage`가 판정 시각으로 보고 `dodged` -> 피해 0 통지, 넉백 없음, 존 로그 `시전` 줄 `DodgedHits`), 거절이면 무적을 거두고 `Z2CMoveCorrect`(`DodgeNotReady`·`TooFar`). 상수는 `move.yml`. 확인용 `--dodge`(`--fight` 자리에서 2.5초마다 좌우), 요약 `dodges`·`dodgedHits`.
+  회피(2026-12-13): `C2ZDodge{to}`(WASD 두 번·Space, 기사 구르기·마법사 점멸 연출). 클라이언트는 안 보낸 걸음을 먼저 보내고 회피를 보낸 뒤 바로 도착 자리로 옮긴다(같은 연결 순서라 서버도 그 순서로 잰다). 서버 BASIC `MoveComponent::HandleDodge`: 전투 칸 `TryBeginDodge`(쿨다운 `kDodgeCooldownMs` 1초, 받은 시각 흔들림 여유 200ms) → 이동 칸 `TryDodge`(이동 예산 대신 `kDodgeDistance` 18, 보정 기다림 중이면 거절) → 받으면 `kDodgeInvulnMs` 400ms 무적(`TakeDamage`가 판정 시각으로 보고 `isDodged` -> 피해 0 통지, 넉백 없음, 존 로그 `시전` 줄 `DodgedHits`), 거절이면 무적을 거두고 `Z2CMoveCorrect`(`DodgeNotReady`·`TooFar`). 상수는 `move.yml`. 확인용 `--dodge`(`--fight` 자리에서 2.5초마다 좌우), 요약 `dodges`·`dodgedHits`.
 - **고스트(경계 너머 보이기)**(2026-12-04): 존 경계에서 `Common::kGhostBand`(50 = 시야 5x5 반지름) 안의 플레이어·몬스터를 옆 존에
   복제한다. 보내는 존은 틱마다 띠 안 전부를 한 벌(`Z2WGhostSync`, 상태 기반, 많으면 조각 + `last`)로 올리고, 그 유닛들의 공격·피격·부활
   통지(`Zone::NotifyNear/NotifyVisible`이 띠 안이면 같이 싣는다)도 같은 조각에 싣는다. 경로는 `ghost.route`: `world`(경로 A, World의
@@ -175,7 +175,7 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   남겨 둔 것이면 버림). World는 `FilterGhostSyncFor`에서 타격을 `targetZone`으로만 고른다. 받는 존은 다음 틱 유닛 틱 직후·`Resolve` 바로 앞(`Zone::Tick`)에서 꺼내
   `EnqueueIncoming` → 그 틱 `Resolve`가 사거리 재검사 없이 깎는다(대상 없음·존 이동 중·이미 쓰러짐은 버림, 원격 공격자는 "이미 죽었나"를 건너뛰어 서로 동시에 죽을 수 있다).
   결과 통지는 평소 고스트 이벤트로 돌아간다. `Z2CAttackNotify` 뒤에 판정에 쓴 두 위치(`attackerAt`·`targetAt`)가 붙는다. 집계는 10초마다 `경계 타격` 로그
-  (Sent·DroppedAtSource·Applied·DroppedAtTarget). 테스트 몹은 `monsters.csv`의 `dummy`(서 있기만, `CombatComponent` immortal = HP가 바닥나면 다시 참),
+  (Sent·DroppedAtSource·Applied·DroppedAtTarget). 테스트 몹은 `monsters.csv`의 `dummy`(서 있기만, `CombatComponent` isImmortal = HP가 바닥나면 다시 참),
   `spawns.csv`의 x·y 줄(존 왼쪽 아래 기준, count 1)로 존 2·4 경계 양쪽에 선다(마을에는 몬스터를 두지 않는다). 클라이언트: F4 전투 표시(`CombatOverlay`), P PvP, 확인용 `--fight`(제자리 자동 공격)·`--pvp`.
   몬스터가 경계 너머 플레이어를 때리는 방향(보스 광역 포함)은 아직 없다. 플레이어 범위 기술은 경계 너머 몬스터 고스트마다 같은 Outgoing 길이다.
 - **직업**(2026-12-06, `Docs/classes.html`): 기사·마법사, 수치는 `Shared/Data/classes.csv`(서버 `Data/ClassTable` → `ClassSpec`, 클라이언트·StressBot `Net/ClassTable.cs`), id·key는 `Common::ECharacterClass`와 같아야 한다.
@@ -230,15 +230,15 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   카메라는 두 가지다(2026-12-05): 시야 격자(F3)를 켜면 5x5가 다 보이게 멀어지고 발밑 고리·이름표가 커진다, 끄면 가까이(캐릭터·전투). 시작은 켠 채, `--no-aoi`로 끈 채 시작.
   `ModelLibrary`가 장면째 복제하고(+Z 앞인 모델을 +X 앞으로 돌림, 정점 색 켬) `CharacterView`가 튼다.
 - **Player 모델 칸과 콘텐츠 파일**(2026-12-06 사용자 결정): Player 는 콘텐츠를 모른다. 모델은 Unit 컴포넌트와 같은 모양의 고정 칸
-  (`EPlayerModel`, `Player/PlayerModel.h`, 모델마다 `kSlot`)에 하나씩. **잠금은 여러 레인이 만지는 모델에만**: `static constexpr bool kLocked = true;` 를
+  (`EPlayerModel`, `Player/PlayerModel.h`, 모델마다 `kSlot`)에 하나씩. **잠금은 여러 레인이 만지는 모델에만**: `static constexpr bool kIsLocked = true;` 를
   적은 모델만 칸이 `RwLocked<T>`를 담고(값을 본다 -- `false`면 잠금 없음, 지금은 우편함 -- BASIC 요청 + TICK 만료), 적지 않은 모델(지갑·가방·레벨)은 그 사람 BASIC 레인 전용으로 값 그대로 담는다.
   꺼내는 법은 모두 같고(`player.Get<T>()`/`AddModel<T>()`, 빈 칸 Get = assert·abort, 입장 때 모든 콘텐츠의 Init 이 칸을 채우므로 빈 칸 경로는 없다) 돌려주는 타입만 다르다(`T&` / `RwLocked<T>&`).
-  **다른 레인에서 만지게 되면 그 모델에 `kLocked`를 적는다** -- 호출부가 컴파일 오류로 다 드러난다. Player 생성자는 공통 값만(링크·세션·id·존·좌표·`ClassSpec`), 칸은 콘텐츠 파일의 `Init` 이 `AddModel` 로 **AddUnit 전에** 채운다.
+  **다른 레인에서 만지게 되면 그 모델에 `kIsLocked`를 적는다** -- 호출부가 컴파일 오류로 다 드러난다. Player 생성자는 공통 값만(링크·세션·id·존·좌표·`ClassSpec`), 칸은 콘텐츠 파일의 `Init` 이 `AddModel` 로 **AddUnit 전에** 채운다.
   콘텐츠 파일(`PlayerMail`·`PlayerCurrency`·`PlayerBag`·`PlayerLevel`·`PlayerLoot`, 전부 static·상태 없음)이 그 콘텐츠의 일을 다 가진다:
   `Register`(C2Z 패킷)·`Init`(W2ZEnterZone 에서 자기 필드만)·`HasTickWork`/`Tick`·`Rollback`(자기 태스크 역연산, 모르는 세부 종류는 로그)·`OutSnapshot`. 있는 것만 둔다.
   부르는 자리는 `PlayerContents.cpp` 하나다(콘텐츠 함수를 이름으로 차례 호출, Rollback 은 `Common::CategoryOf` switch). 입장(`ZoneProcessor`)·틱·`Player::RollbackUoW`·스냅샷·`PlayerStreamHandler::Init` 은 그 함수 하나만 부른다.
   틱은 **한 틱에 작업 단위 하나**(할 일이 없으면 열지 않음, 지금 틱이 있는 콘텐츠는 우편뿐). **콘텐츠 추가 = 콘텐츠 파일 + `PlayerContents.cpp`의 해당 함수에 한 줄씩**
-  (모델이 있으면 `EPlayerModel` 한 줄 + 모델에 `kSlot` 한 줄 + 모델 목록 `static_assert(CoversEachSlotOnce<EPlayerModel, ...>())`(`PlayerContents.cpp`, 칸이 겹치거나 빠지면 컴파일 오류) 한 줄, 테스트 도우미 `Tests/TestPlayer.h`의 `MakePlayer`·`CountEmptyModels` 한 줄씩). 콘텐츠 파일은 모델과 1:1 이 아니어도 되고 비슷한 것끼리 묶어도 된다.
+  (모델이 있으면 `EPlayerModel` 한 줄 + 모델에 `kSlot` 한 줄 + 모델 목록 `static_assert(IsEachSlotCoveredOnce<EPlayerModel, ...>())`(`PlayerContents.cpp`, 칸이 겹치거나 빠지면 컴파일 오류) 한 줄, 테스트 도우미 `Tests/TestPlayer.h`의 `MakePlayer`·`CountEmptyModels` 한 줄씩). 콘텐츠 파일은 모델과 1:1 이 아니어도 되고 비슷한 것끼리 묶어도 된다.
 - **룻과 가방**(2026-12-03): 몬스터가 죽으면(`CombatResolver::Resolve`) `Zone/LootSpawner`(TICK)가 그 자리에 골드 룻 하나와
   몬스터 줄의 확률(`monsters.csv` `drop_chance`, 기본 30)로 아이템 룻 하나(`drop_pick` = item 이면 `drop_item`, random 이면 `items.csv` 재료(material) 중 하나, `LootSpawner::RandomPool`)를 `Loot` 유닛(`EUnitKind::Loot`, 칸 `LootComponent`, variant 0 = 골드(`Common::kNoItem`) / 그 밖 = `items.csv` 아이템 번호(255 까지))으로
   떨어뜨리고 30초 뒤 치운다. 줍기는 `C2ZPickup` → `PlayerLoot`(BASIC): 거리(`kPickupRange`) → 룻 칸 쓰기 잠금 안에서

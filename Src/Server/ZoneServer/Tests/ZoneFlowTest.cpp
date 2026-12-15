@@ -60,7 +60,7 @@ namespace
         StdoutCapture() { ::testing::internal::CaptureStdout(); }
         ~StdoutCapture()
         {
-            if (!_taken)
+            if (!_isTaken)
             {
                 static_cast<void>(Release());
             }
@@ -73,7 +73,7 @@ namespace
 
         [[nodiscard]] std::string Take()
         {
-            _taken = true;
+            _isTaken = true;
             return Release();
         }
 
@@ -89,7 +89,7 @@ namespace
             return captured;
         }
 
-        bool _taken = false;
+        bool _isTaken = false;
     };
 
     // ZoneUnitOfWork 의 테스트 주입점은 프로세스 전역이라 테스트가 끝나면 반드시 되돌린다(레인 없이 이 스레드에서만 쓴다).
@@ -116,13 +116,13 @@ namespace
         uint64_t clientSessionId{};
         // 안쪽 패킷 id
         PacketId packetId{};
-        std::vector<byte> payload;
+        std::vector<byte> payloadBytes;
 
         template <typename TPacket>
         [[nodiscard]] TPacket As() const
         {
             TPacket packet{};
-            EXPECT_TRUE(Common::FromBytes(packet, payload));
+            EXPECT_TRUE(Common::FromBytes(packet, payloadBytes));
             return packet;
         }
     };
@@ -137,8 +137,8 @@ namespace
                 Core::Ruid::Init(150);
             }
             // 실행 파일에서는 ZoneApp 이 기동 때 한 번 채우는 전역 표다.
-            static const bool s_handlersReady = [] { PlayerStreamHandler::Init(); return true; }();
-            (void)s_handlersReady;
+            static const bool s_hasRegisteredHandlers = [] { PlayerStreamHandler::Init(); return true; }();
+            (void)s_hasRegisteredHandlers;
         }
 
         explicit ZoneFlowTest(const ZoneDef def = ZoneDef{Common::ZoneId{2}, 100.0f, 200.0f, 0.0f, 100.0f})
@@ -154,7 +154,7 @@ namespace
             _processor.RegistHandler();
             _zone->SetGhostEnabled(true);
             _zone->SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
-                                                   const std::vector<byte>& payload)
+                                                   const std::vector<byte>& payloadBytes)
             {
                 // 훅은 제품 코드 안에서 불려 실패를 위로 못 넘긴다: 훅을 부르는 문장(OnMessage·Zone::Tick)을 감싼 ASSERT_NO_FATAL_FAILURE 가
                 // 잡는다. 한 문장 안에서 여러 번 불리므로 이미 실패했으면 타임라인을 더 쌓지 않는다.
@@ -170,7 +170,7 @@ namespace
                 }
                 for (const auto target : targets)
                 {
-                    _timeline.push_back(Event{Event::ESource::Fanout, target, packetId, payload});
+                    _timelineEvents.push_back(Event{Event::ESource::Fanout, target, packetId, payloadBytes});
                 }
             });
         }
@@ -183,14 +183,14 @@ namespace
         ZoneFlowTest& operator=(ZoneFlowTest&&) = delete;
 
         // LB 를 거치지 않고 LB 가 봉투(W2ZPlayerStream)를 깐 모양 그대로 BASIC 처리기에 넣는다.
-        void FromWorld(const int64_t playerId, const PacketId packetId, const std::vector<byte>& payload)
+        void FromWorld(const int64_t playerId, const PacketId packetId, const std::vector<byte>& payloadBytes)
         {
-            ASSERT_NO_FATAL_FAILURE(FromWorldAs(playerId, ClientOf(playerId), packetId, payload));
+            ASSERT_NO_FATAL_FAILURE(FromWorldAs(playerId, ClientOf(playerId), packetId, payloadBytes));
         }
 
         // 봉투의 접속 id 를 직접 고른다(같은 계정의 다른 접속을 흉내 낼 때).
         void FromWorldAs(const int64_t playerId, const uint64_t clientSessionId, const PacketId packetId,
-                         const std::vector<byte>& payload,
+                         const std::vector<byte>& payloadBytes,
                          const std::chrono::steady_clock::time_point receivedAt = std::chrono::steady_clock::now())
         {
             Core::Message message{};
@@ -200,7 +200,7 @@ namespace
                 .packetId = packetId,
                 .clientSessionId = clientSessionId,
                 .playerId = Common::PlayerId{playerId},
-                .payload = payload,
+                .payloadBytes = payloadBytes,
                 .receivedAt = receivedAt,
             });
             // 입장 처리 중에도 팬아웃 훅이 Drain 을 부르므로(되돌아온 입장의 전체 시야) 처리 자체도 감싼다.
@@ -264,7 +264,7 @@ namespace
                 {
                     const auto view = Common::UnwrapRelay(frame.payloadBytes);
                     ASSERT_TRUE(view);
-                    _timeline.push_back(Event{Event::ESource::ClientRelay, view->envelope.clientSessionId,
+                    _timelineEvents.push_back(Event{Event::ESource::ClientRelay, view->envelope.clientSessionId,
                                               static_cast<PacketId>(view->envelope.innerPacketId),
                                               std::vector<byte>(view->innerPayloadBytes.begin(),
                                                                 view->innerPayloadBytes.end())});
@@ -273,7 +273,7 @@ namespace
                 {
                     Common::Z2WPlayerStream stream{};
                     ASSERT_TRUE(Common::FromBytes(stream, frame.payloadBytes));
-                    _timeline.push_back(
+                    _timelineEvents.push_back(
                         Event{Event::ESource::WorldStream, stream.envelope.clientSessionId,
                               static_cast<PacketId>(stream.envelope.innerPacketId),
                               std::vector<byte>(stream.innerPayloadBytes.begin(), stream.innerPayloadBytes.end())});
@@ -286,7 +286,7 @@ namespace
                         std::span<const byte>(frame.payloadBytes).subspan(Common::kClientBundleLinkBytes);
                     ASSERT_TRUE(Common::ForEachClientBundleRecord(
                         records, [this](const Common::ClientBundleRecord& record) {
-                            _timeline.push_back(Event{Event::ESource::Fanout, record.clientSessionId,
+                            _timelineEvents.push_back(Event{Event::ESource::Fanout, record.clientSessionId,
                                                       static_cast<PacketId>(record.innerPacketId),
                                                       std::vector<byte>(record.innerPayloadBytes.begin(),
                                                                         record.innerPayloadBytes.end())});
@@ -298,7 +298,7 @@ namespace
         // 그 사람 것으로 World 에 간 것도 센다.
         [[nodiscard]] std::vector<PacketId> IdsFor(const int64_t playerId) const
         {
-            return _timeline
+            return _timelineEvents
                 | std::views::filter(
                     [playerId](const auto& event) { return event.clientSessionId == ClientOf(playerId); })
                 | std::views::transform([](const auto& event) { return event.packetId; })
@@ -307,13 +307,13 @@ namespace
 
         [[nodiscard]] std::vector<Event> EventsFor(const int64_t playerId, const PacketId packetId) const
         {
-            return _timeline | std::views::filter([playerId, packetId](const auto& event) {
+            return _timelineEvents | std::views::filter([playerId, packetId](const auto& event) {
                        return event.clientSessionId == ClientOf(playerId) && event.packetId == packetId;
                    })
                 | std::ranges::to<std::vector>();
         }
 
-        [[nodiscard]] bool SawAppear(const int64_t viewer, const int64_t unit) const
+        [[nodiscard]] bool HasSeenAppear(const int64_t viewer, const int64_t unit) const
         {
             return std::ranges::any_of(EventsFor(viewer, PacketId::Z2CUnitAppear), [unit](const auto& event) {
                 return std::ranges::any_of(event.template As<Common::Z2CUnitAppear>().units,
@@ -321,7 +321,7 @@ namespace
             });
         }
 
-        [[nodiscard]] bool SawDisappear(const int64_t viewer, const int64_t unit) const
+        [[nodiscard]] bool HasSeenDisappear(const int64_t viewer, const int64_t unit) const
         {
             return std::ranges::any_of(EventsFor(viewer, PacketId::Z2CUnitDisappear), [unit](const auto& event) {
                 return std::ranges::contains(event.template As<Common::Z2CUnitDisappear>().unitIds, UnitId{unit});
@@ -375,7 +375,7 @@ namespace
         Core::SessionHolder _worldLink;
         Zone::SPtr _zone;
         ZoneProcessor _processor;
-        std::vector<Event> _timeline;
+        std::vector<Event> _timelineEvents;
     };
 
     // ── 1. 마지막 줍기 직후 퇴장(존 쪽) ──────────────────────────────────────────
@@ -402,9 +402,9 @@ namespace
                   _zone->GetZoneId());
 
         // 퇴장 뒤에 늦게 온 같은 사람의 요청은 아무것도 만들지 않는다.
-        const auto before = _timeline.size();
+        const auto before = _timelineEvents.size();
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot})));
-        EXPECT_EQ(_timeline.size(), before);
+        EXPECT_EQ(_timelineEvents.size(), before);
     }
 
     // 우편 제목 70000 바이트 = uint16 길이 상한을 넘겨 태스크 바이트 만들기를 일부러 실패시킨다.
@@ -413,7 +413,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
@@ -442,7 +442,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         {
             const FaultHookGuard hook([](const FaultPoint point) {
@@ -465,7 +465,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         {
             const FaultHookGuard hook([](const FaultPoint point) {
@@ -487,7 +487,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         {
             const FaultHookGuard hook([](const FaultPoint point) {
@@ -512,7 +512,7 @@ namespace
         ASSERT_NE(player, nullptr);
 
         // 같은 크기의 작업 단위를 한 번 성공시켜 두 본문 크기를 잰다.
-        _timeline.clear();
+        _timelineEvents.clear();
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork),
@@ -528,7 +528,7 @@ namespace
 
         _worldSession = _tap.Make(static_cast<uint32_t>(worldStreamBody - 1));
         _worldLink.Set(_worldSession);
-        _timeline.clear();
+        _timelineEvents.clear();
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
             ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(ECurrencyType::Gold, 100, unitOfWork),
@@ -543,7 +543,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         std::string log;
         StdoutCapture capture;
@@ -566,7 +566,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         std::vector<int32_t> calls;
         StdoutCapture capture;
@@ -591,7 +591,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         std::vector<int32_t> calls;
         {
@@ -632,7 +632,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         std::vector<int32_t> calls;
         {
@@ -660,7 +660,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f, 250));
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         int32_t calls = 0;
         {
@@ -670,7 +670,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Drain());
 
         EXPECT_EQ(calls, 1);
-        EXPECT_TRUE(_timeline.empty()) << "바꾼 것이 없어 보낼 것도 없다";
+        EXPECT_TRUE(_timelineEvents.empty()) << "바꾼 것이 없어 보낼 것도 없다";
     }
 
     // ── 2. 처치 즉시 지급(Docs/farming.html)──────────────────────────────────────
@@ -733,7 +733,7 @@ namespace
         const auto loots = killLoots[0].loots;
         ASSERT_EQ(loots.size(), 1u) << "골드만 떨어뜨리는 몬스터";
         ASSERT_TRUE(_zone->Units().FindUnit(loots[0])) << "넣기 전엔 바닥에 있다";
-        _timeline.clear();
+        _timelineEvents.clear();
 
         ASSERT_NO_FATAL_FAILURE(GrantKillLoot(std::move(killLoots[0])));
 
@@ -765,7 +765,7 @@ namespace
         // 일부러 멀리 둔다: 즉시 지급은 거리를 보지 않는다.
         const auto gold = AddLoot(190.0f, 90.0f, Common::kNoItem, 5);
         const auto claw = AddLoot(190.8f, 90.0f, Common::ItemTemplateId{3}, 1);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillLoot(1, {gold, claw}));
 
@@ -788,12 +788,12 @@ namespace
         const auto first = AddLoot(151.0f, 50.0f, Common::kNoItem, 3);
         const auto second = AddLoot(161.0f, 50.0f, Common::kNoItem, 3);
         ASSERT_NO_FATAL_FAILURE(Leave(2, Common::ELeaveReason::Disconnect));
-        _timeline.clear();
+        _timelineEvents.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillLoot(1, {first}));
         ASSERT_NO_FATAL_FAILURE(KillLoot(2, {second}));
 
-        EXPECT_TRUE(_timeline.empty()) << "UoW 도 결과도 없다";
+        EXPECT_TRUE(_timelineEvents.empty()) << "UoW 도 결과도 없다";
         EXPECT_EQ(Find(1)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 0);
         EXPECT_TRUE(_zone->Units().FindUnit(first));
         EXPECT_TRUE(_zone->Units().FindUnit(second));
@@ -813,7 +813,7 @@ namespace
                 throw std::bad_alloc{};
             }
         });
-        _timeline.clear();
+        _timelineEvents.clear();
 
         const auto player = Find(1);
         ASSERT_NE(player, nullptr);
@@ -821,11 +821,11 @@ namespace
         _zone->SetKillLootGrantObserverForTest({});
         ASSERT_NO_FATAL_FAILURE(Drain());
 
-        const bool firstOnFloor = static_cast<bool>(_zone->Units().FindUnit(first));
+        const bool isFirstOnFloor = static_cast<bool>(_zone->Units().FindUnit(first));
         const auto gold = player->Get<CurrencyModel>().Get(ECurrencyType::Gold);
-        EXPECT_EQ(gold + (firstOnFloor ? 5 : 0) + (_zone->Units().FindUnit(second) ? 7 : 0), 12)
+        EXPECT_EQ(gold + (isFirstOnFloor ? 5 : 0) + (_zone->Units().FindUnit(second) ? 7 : 0), 12)
             << "골드는 지갑이나 바닥 어딘가에 다 있다";
-        EXPECT_FALSE(firstOnFloor) << "앞 룻은 넣었다";
+        EXPECT_FALSE(isFirstOnFloor) << "앞 룻은 넣었다";
         EXPECT_EQ(gold, 5) << "앞 룻의 골드는 되돌리지 않는다";
         const auto left = _zone->Units().FindUnit(second);
         ASSERT_TRUE(left) << "예외가 난 룻은 바닥에 남는다";
@@ -846,7 +846,7 @@ namespace
         const auto claw = AddLoot(170.0f, 50.0f, Common::ItemTemplateId{3}, 1);
         ASSERT_NO_FATAL_FAILURE(FromWorld(2, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = gold})));
         ASSERT_EQ(Find(2)->Get<CurrencyModel>().Get(ECurrencyType::Gold), 5) << "2 가 먼저 주웠다";
-        _timeline.clear();
+        _timelineEvents.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillLoot(1, {gold, claw}));
 
@@ -872,13 +872,13 @@ namespace
             // 떠나는 사람
             ASSERT_NO_FATAL_FAILURE(Enter(5, 101.0f, 50.0f));
             ASSERT_NO_FATAL_FAILURE(Tick());
-            ASSERT_TRUE(SawAppear(1, 5));
+            ASSERT_TRUE(HasSeenAppear(1, 5));
             const auto leaver = Find(5);
             ASSERT_NE(leaver, nullptr) << "떠날 사람이 입장했다";
             leaver->Get<MoveComponent>().WLock()->RequestMove(96.0f, 50.0f);
             ASSERT_NO_FATAL_FAILURE(Tick());
             ASSERT_EQ(_zone->TakeCrossings().size(), 1u) << "틱이 존 이동을 신고했다";
-            _timeline.clear();
+            _timelineEvents.clear();
         }
     };
 
@@ -888,7 +888,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Leave(5, Common::ELeaveReason::Handoff));
         ASSERT_NO_FATAL_FAILURE(Tick());
 
-        EXPECT_FALSE(SawDisappear(1, 5)) << "존 이동으로 떠난 사람은 사라지지 않는다";
+        EXPECT_FALSE(HasSeenDisappear(1, 5)) << "존 이동으로 떠난 사람은 사라지지 않는다";
         EXPECT_TRUE(_zone->IsGhost(UnitId{5})) << "고스트로 바꿔 끼운다";
         EXPECT_EQ(IdsFor(5), (std::vector{PacketId::Z2WLeaveZoneDone}));
     }
@@ -899,7 +899,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Leave(5, Common::ELeaveReason::Disconnect));
         ASSERT_NO_FATAL_FAILURE(Tick());
 
-        EXPECT_TRUE(SawDisappear(1, 5)) << "접속 종료면 경계 너머 좌표여도 사라진다";
+        EXPECT_TRUE(HasSeenDisappear(1, 5)) << "접속 종료면 경계 너머 좌표여도 사라진다";
         EXPECT_FALSE(_zone->IsGhost(UnitId{5}));
     }
 
@@ -922,7 +922,7 @@ namespace
         };
         ASSERT_NO_FATAL_FAILURE(Enter(1, 100.5f, 50.0f));
         ASSERT_NO_FATAL_FAILURE(Tick());
-        _timeline.clear();
+        _timelineEvents.clear();
 
         _worldLink.Clear();
         // BROADCAST 레인이 없는 받침이라 비우기 요청이 경고를 남긴다
@@ -930,7 +930,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{99.5f, 50.0f}}));
         ASSERT_NO_FATAL_FAILURE(runTick());
         EXPECT_FALSE(Find(1)->IsCrossingZone()) << "표시를 풀어 다시 시도할 수 있게";
-        EXPECT_TRUE(_timeline.empty()) << "링크가 없으면 존 이동 요청도 본인 HP·MP 도 나가지 않는다";
+        EXPECT_TRUE(_timelineEvents.empty()) << "링크가 없으면 존 이동 요청도 본인 HP·MP 도 나가지 않는다";
 
         _worldLink.Set(_worldSession);
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZMove{.move = Common::Position{99.5f, 50.0f}}));
@@ -952,7 +952,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(1, 199.5f, 50.0f));
         ASSERT_NO_FATAL_FAILURE(Enter(2, 100.5f, 50.0f));
         ASSERT_NO_FATAL_FAILURE(Tick());
-        _timeline.clear();
+        _timelineEvents.clear();
 
         for (int32_t i = 0; i < 3; ++i)
         {
@@ -986,7 +986,7 @@ namespace
         RecordingUnitOfWork pickup;
         ASSERT_EQ(returning->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 4, pickup), EErrorCode::Success);
         ASSERT_TRUE(returning->TryBeginZoneCrossing()) << "경계를 넘어 존 이동을 요청한 상태";
-        _timeline.clear();
+        _timelineEvents.clear();
 
         // World 가 되돌려 보냈다(패킷의 골드 3 은 World 캐시 사본)
         ASSERT_NO_FATAL_FAILURE(Enter(2, 130.0f, 50.0f, 3));
@@ -998,7 +998,7 @@ namespace
         EXPECT_EQ(ids[0], PacketId::Z2CEnterZoneNotify);
         EXPECT_EQ(ids[1], PacketId::Z2CPlayerSnapshot);
         EXPECT_EQ(ids[2], PacketId::Z2CUnitAppear) << "전체 시야가 스냅샷 뒤에 바로 내놓인다(제품에서는 Broadcast 레인을 거쳐 더 늦게 나간다)";
-        EXPECT_TRUE(SawAppear(2, 1));
+        EXPECT_TRUE(HasSeenAppear(2, 1));
         EXPECT_EQ(GoldOf(EventsFor(2, PacketId::Z2CPlayerSnapshot).front().As<Common::Z2CPlayerSnapshot>()), 7)
             << "되돌아온 사람의 스냅샷은 살아 있는 값(3 + 4)이다";
     }
@@ -1052,7 +1052,7 @@ namespace
     TEST_F(ZoneFlowLevelTest, KillExpGoesToTheKillerInOneUnitOfWork)
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
-        _timeline.clear();
+        _timelineEvents.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 30));
 
@@ -1075,7 +1075,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(Enter(2, 155.0f, 50.0f));
         ASSERT_NO_FATAL_FAILURE(Tick());
         (void)Find(1)->Get<CombatComponent>().WLock()->TakeDamage(50, std::chrono::steady_clock::now());
-        _timeline.clear();
+        _timelineEvents.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 120));
 
@@ -1100,20 +1100,20 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(Enter(3, 158.0f, 50.0f));
         ASSERT_NO_FATAL_FAILURE(Tick());
-        bool sawLevel = false;
+        bool hasSeenLevel = false;
         for (const auto& event : EventsFor(3, PacketId::Z2CUnitAppear))
         {
             for (const auto& info : event.As<Common::Z2CUnitAppear>().units)
             {
                 if (info.unitId == UnitId{1})
                 {
-                    sawLevel = true;
+                    hasSeenLevel = true;
                     EXPECT_EQ(info.level, 2) << "출현 통지에 지금 레벨";
                     EXPECT_EQ(info.maxHp, 165);
                 }
             }
         }
-        EXPECT_TRUE(sawLevel);
+        EXPECT_TRUE(hasSeenLevel);
     }
 
     // 따로 여는 이유: 룻 예외가 경험치를 되돌리지 않게.
@@ -1121,7 +1121,7 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
         const auto gold = AddLoot(151.0f, 50.0f, Common::kNoItem, 5);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 10, {gold}));
 
@@ -1138,12 +1138,12 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 10, .exp = 0}));
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHpView().maxHp, 300) << "레벨 10 = 기사 150 x 200%";
-        _timeline.clear();
+        _timelineEvents.clear();
 
         ASSERT_NO_FATAL_FAILURE(KillExp(1, 500));
 
         EXPECT_EQ(Find(1)->Get<LevelModel>().Get(), (Common::LevelInfo{.level = 10, .exp = 0}));
-        EXPECT_TRUE(_timeline.empty());
+        EXPECT_TRUE(_timelineEvents.empty());
     }
 
     // 전투 칸(최대 HP·보이는 레벨)은 레벨의 사본이라 되돌리기를 빠뜨리기 쉽다.
@@ -1152,7 +1152,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::LevelInfo{.level = 1, .exp = 90}));
         const auto player = Find(1);
         (void)player->Get<CombatComponent>().WLock()->TakeDamage(30, std::chrono::steady_clock::now());
-        _timeline.clear();
+        _timelineEvents.clear();
 
         EXPECT_THROW(
             {
@@ -1185,24 +1185,24 @@ namespace
         (void)_zone->Units().AddUnit(
             std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kMonsterSpec));
         ASSERT_NO_FATAL_FAILURE(Tick());
-        _timeline.clear();
+        _timelineEvents.clear();
 
         ASSERT_NO_FATAL_FAILURE(
             FromWorld(1, PacketId::C2ZAttack,
                       Common::ToBytes(Common::C2ZAttack{.target = monsterId, .skill = TestSupport::kMeleeSkill})));
         ASSERT_NO_FATAL_FAILURE(Tick());
 
-        bool sawHit = false;
+        bool hasSeenHit = false;
         for (const auto& event : EventsFor(1, PacketId::Z2CAttackNotify))
         {
             const auto notify = event.As<Common::Z2CAttackNotify>();
             if (notify.attacker == UnitId{1})
             {
-                sawHit = true;
+                hasSeenHit = true;
                 EXPECT_EQ(notify.damage, 24);
             }
         }
-        EXPECT_TRUE(sawHit);
+        EXPECT_TRUE(hasSeenHit);
     }
 }
 
@@ -1259,7 +1259,7 @@ namespace
             enter.currencies.push_back(Common::CurrencyInfo{ECurrencyType::Gold, gold});
             enter.items = std::move(items);
             ASSERT_NO_FATAL_FAILURE(FromWorld(playerId, enter));
-            _timeline.clear();
+            _timelineEvents.clear();
         }
 
         [[nodiscard]] int64_t Gold(const int64_t playerId) const
@@ -1277,21 +1277,21 @@ namespace
 
         [[nodiscard]] int32_t Buy(const uint16_t npcId, const uint16_t templateId, const int32_t count)
         {
-            _timeline.clear();
+            _timelineEvents.clear();
             FromWorld(1, Common::C2ZNpcShopBuy{.npcId = npcId, .templateId = templateId, .count = count});
             return OnlyResult<Common::Z2CNpcShopBuyResult>(1).errorCode;
         }
 
         [[nodiscard]] Common::Z2CNpcShopSellResult Sell(const Common::ItemId itemId, const int32_t count)
         {
-            _timeline.clear();
+            _timelineEvents.clear();
             FromWorld(1, Common::C2ZNpcShopSell{.itemId = itemId, .count = count});
             return OnlyResult<Common::Z2CNpcShopSellResult>(1);
         }
 
         [[nodiscard]] Common::Z2CItemUseResult Use(const Common::ItemId itemId)
         {
-            _timeline.clear();
+            _timelineEvents.clear();
             FromWorld(1, Common::C2ZItemUse{.itemId = itemId});
             return OnlyResult<Common::Z2CItemUseResult>(1);
         }
@@ -1337,7 +1337,7 @@ namespace
         EXPECT_EQ(Gold(1), 30);
 
         ASSERT_NO_FATAL_FAILURE(EnterWith(2, kNpcX + Common::kNpcShopRange + 1.0f, 100, {}));
-        _timeline.clear();
+        _timelineEvents.clear();
         ASSERT_NO_FATAL_FAILURE(FromWorld(2, Common::C2ZNpcShopBuy{.npcId = 1, .templateId = 4, .count = 1}));
         EXPECT_EQ(OnlyResult<Common::Z2CNpcShopBuyResult>(2).errorCode, Code(EErrorCode::NpcTooFar));
         EXPECT_EQ(Gold(2), 100);
@@ -1345,13 +1345,13 @@ namespace
 
     TEST_F(ZoneFlowShopTest, BuyIntoAFullBagKeepsTheGold)
     {
-        std::vector<Common::ItemInfo> full;
+        std::vector<Common::ItemInfo> fullBagItems;
         for (int64_t index = 0; index < static_cast<int64_t>(Common::kMaxBagSlots); ++index)
         {
-            full.push_back(
+            fullBagItems.push_back(
                 Common::ItemInfo{Common::ItemId{9000 + index}, Common::ItemTemplateId{1}, ZoneLimits{}.maxItemStack});
         }
-        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 100, std::move(full)));
+        ASSERT_NO_FATAL_FAILURE(EnterWith(1, kNpcX, 100, std::move(fullBagItems)));
 
         EXPECT_EQ(Buy(1, 5, 1), Code(EErrorCode::BagFull));
         EXPECT_EQ(Gold(1), 100);
@@ -1406,10 +1406,10 @@ namespace
         EXPECT_EQ(used.templateId, 4);
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 60) << "50 찬다";
         EXPECT_EQ(Find(1)->Get<BagModel>().Find(hpPotion), nullptr) << "마지막 하나면 묶음이 지워진다";
-        const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
-        ASSERT_EQ(hp.size(), 1u) << "둘레(자기 포함)에 HP 통지";
-        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 60);
-        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().maxHp, 90);
+        const auto hpEvents = EventsFor(1, PacketId::Z2CHpNotify);
+        ASSERT_EQ(hpEvents.size(), 1u) << "둘레(자기 포함)에 HP 통지";
+        EXPECT_EQ(hpEvents[0].As<Common::Z2CHpNotify>().hp, 60);
+        EXPECT_EQ(hpEvents[0].As<Common::Z2CHpNotify>().maxHp, 90);
 
         // 기술로 MP 를 쓴 뒤 MP 물약.
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));
@@ -1418,9 +1418,9 @@ namespace
         EXPECT_EQ(mp.errorCode, 0);
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetMpView().mp, 30) << "30 을 넘게 차지 않는다";
         EXPECT_EQ(Find(1)->Get<BagModel>().Find(mpPotion)->count, 1);
-        const auto mpNotify = EventsFor(1, PacketId::Z2CMpNotify);
-        ASSERT_EQ(mpNotify.size(), 1u);
-        EXPECT_EQ(mpNotify[0].As<Common::Z2CMpNotify>().mp, 30);
+        const auto mpEvents = EventsFor(1, PacketId::Z2CMpNotify);
+        ASSERT_EQ(mpEvents.size(), 1u);
+        EXPECT_EQ(mpEvents[0].As<Common::Z2CMpNotify>().mp, 30);
 
         EXPECT_EQ(Use(Common::ItemId{9003}).errorCode, Code(EErrorCode::ItemNotUsable)) << "재료는 먹지 못한다";
         EXPECT_EQ(Use(Common::ItemId{12345}).errorCode, Code(EErrorCode::ItemNotFound));
@@ -1538,9 +1538,9 @@ namespace
         ASSERT_NE(Find(1)->Get<BagModel>().Find(potion), nullptr);
         EXPECT_EQ(Find(1)->Get<BagModel>().Find(potion)->count, 1);
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHp(), 100) << "찬 HP 는 그대로";
-        const auto hp = EventsFor(1, PacketId::Z2CHpNotify);
-        ASSERT_EQ(hp.size(), 1u) << "실패여도 찬 HP 는 알린다";
-        EXPECT_EQ(hp[0].As<Common::Z2CHpNotify>().hp, 100);
+        const auto hpEvents = EventsFor(1, PacketId::Z2CHpNotify);
+        ASSERT_EQ(hpEvents.size(), 1u) << "실패여도 찬 HP 는 알린다";
+        EXPECT_EQ(hpEvents[0].As<Common::Z2CHpNotify>().hp, 100);
     }
 
     // 롤백된 레벨 업은 알리지 않는다: 블록이 끝났다는 것은 커밋이 성공했다는 뜻이 아니다.
@@ -1549,7 +1549,7 @@ namespace
         ASSERT_NO_FATAL_FAILURE(EnterAt(1, 150.0f, 50.0f, Common::kStartLevel));
         ASSERT_NO_FATAL_FAILURE(Enter(2, 155.0f, 50.0f));
         ASSERT_NO_FATAL_FAILURE(Tick());
-        _timeline.clear();
+        _timelineEvents.clear();
 
         {
             const FaultHookGuard hook([](const FaultPoint point) {
@@ -1572,7 +1572,7 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 150.0f, 50.0f));
         const auto gold = AddLoot(151.0f, 50.0f, Common::kNoItem, 5);
-        _timeline.clear();
+        _timelineEvents.clear();
 
         {
             const FaultHookGuard hook([](const FaultPoint point) {

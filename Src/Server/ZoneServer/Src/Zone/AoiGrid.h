@@ -65,15 +65,15 @@ public:
     // 고스트 <-> 진짜를 칸 그대로 바꿔 끼운다(존 이동 깜빡임 방지). 아무에게도 알리지 않아 보던 사람은 계속 본다.
     bool Replace(const Unit::SPtr& unit);
 
-    // 칸이 바뀌었을 때만 값이 있다. promoted(Far -> Near)는 Far 동안 묵은 상태를 다시 보내야 해서 따로 둔다.
+    // 칸이 바뀌었을 때만 값이 있다. promotedUnits(Far -> Near)는 Far 동안 묵은 상태를 다시 보내야 해서 따로 둔다.
     // Near -> Far 는 따로 알리지 않는다(받는 쪽은 덜 자주 받게 될 뿐이다).
     struct MoveResult
     {
         Cell from;
         Cell to;
-        std::vector<Unit::SPtr> lost;
-        std::vector<Unit::SPtr> gained;
-        std::vector<Unit::SPtr> promoted;
+        std::vector<Unit::SPtr> lostUnits;
+        std::vector<Unit::SPtr> gainedUnits;
+        std::vector<Unit::SPtr> promotedUnits;
     };
     [[nodiscard]] std::optional<MoveResult> Move(const Common::UnitId unitId, const float x, const float y);
 
@@ -91,7 +91,7 @@ public:
     template <typename TFunc>
     void ForEachNear(const Common::UnitId unitId, TFunc&& func) const;
 
-    [[nodiscard]] bool Contains(const Common::UnitId unitId) const { return _cellOfUnit.contains(unitId); }
+    [[nodiscard]] bool Contains(const Common::UnitId unitId) const { return _unitCells.contains(unitId); }
     [[nodiscard]] std::optional<Cell> FindCell(const Common::UnitId unitId) const;
 
     // 칸 번호(0 ~ CellCount() - 1). 칸마다 값을 두는 표를 vector 로 만들 때 쓴다.
@@ -111,7 +111,7 @@ public:
 
     // 고스트 포함(고스트는 컨테이너에 없다).
     [[nodiscard]] Unit::SPtr Find(const Common::UnitId unitId) const;
-    [[nodiscard]] size_t Size() const noexcept { return _cellOfUnit.size(); }
+    [[nodiscard]] size_t Size() const noexcept { return _unitCells.size(); }
 
 private:
     // 존 밖 좌표는 가장 가까운 칸으로 붙인다: 경계를 막 넘어 존 이동을 기다리는 동안에도 격자에 남게.
@@ -120,11 +120,11 @@ private:
     [[nodiscard]] auto Cells() noexcept { return std::mdspan(_cells.data(), _rows, _columns); }
     [[nodiscard]] auto Cells() const noexcept { return std::mdspan(_cells.data(), _rows, _columns); }
 
-    // skip 에서도 거리 radius 이하인 칸은 뺀다(차집합 -- 칸 이동의 lost/gained).
+    // skip 에서도 거리 radius 이하인 칸은 뺀다(차집합 -- 칸 이동의 lostUnits/gainedUnits).
     template <typename TFunc>
     void ForEachCellAround(const Cell center, const int32_t radius, const std::optional<Cell> skip, TFunc&& func) const;
 
-    void AppendUnits(const Cell cell, const Common::UnitId exclude, std::vector<Unit::SPtr>& out) const;
+    void AppendUnits(const Cell cell, const Common::UnitId exclude, std::vector<Unit::SPtr>& outUnits) const;
 
     const float _xMin;
     const float _yMin;
@@ -134,7 +134,7 @@ private:
 
     // 칸 하나에 몇 명뿐이라 벡터에서 지우는 것(swap-pop)이 맵보다 싸다.
     std::vector<std::vector<Unit::SPtr>> _cells;
-    std::unordered_map<Common::UnitId, Cell> _cellOfUnit;
+    std::unordered_map<Common::UnitId, Cell> _unitCells;
 };
 
 template <typename TFunc>
@@ -160,8 +160,8 @@ void AoiGrid::ForEachCellAround(const Cell center, const int32_t radius, const s
 template <typename TFunc>
 void AoiGrid::ForEachVisible(const Common::UnitId unitId, TFunc&& func) const
 {
-    const auto found = _cellOfUnit.find(unitId);
-    if (found == _cellOfUnit.end())
+    const auto found = _unitCells.find(unitId);
+    if (found == _unitCells.end())
     {
         return;
     }
@@ -202,8 +202,8 @@ void AoiGrid::ForEachOccupiedCell(TFunc&& func) const
 template <typename TFunc>
 void AoiGrid::ForEachNear(const Common::UnitId unitId, TFunc&& func) const
 {
-    const auto found = _cellOfUnit.find(unitId);
-    if (found == _cellOfUnit.end())
+    const auto found = _unitCells.find(unitId);
+    if (found == _unitCells.end())
     {
         return;
     }

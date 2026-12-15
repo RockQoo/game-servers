@@ -65,12 +65,12 @@ namespace
             {
                 zone->SetGhostEnabled(true);
                 zone->SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets,
-                                                      const PacketId packetId, const std::vector<byte>& payload)
+                                                      const PacketId packetId, const std::vector<byte>& payloadBytes)
                 {
                     if (packetId == PacketId::Z2CSkillNotify)
                     {
                         Common::Z2CSkillNotify skill{};
-                        ASSERT_TRUE(Common::FromBytes(skill, payload));
+                        ASSERT_TRUE(Common::FromBytes(skill, payloadBytes));
                         for (const auto target : targets)
                         {
                             _skills[target].push_back(skill);
@@ -80,7 +80,7 @@ namespace
                     if (packetId == PacketId::Z2CLevelUpNotify)
                     {
                         Common::Z2CLevelUpNotify levelUp{};
-                        ASSERT_TRUE(Common::FromBytes(levelUp, payload));
+                        ASSERT_TRUE(Common::FromBytes(levelUp, payloadBytes));
                         for (const auto target : targets)
                         {
                             _levelUps[target].push_back(levelUp);
@@ -92,7 +92,7 @@ namespace
                         return;
                     }
                     Common::Z2CAttackNotify notify{};
-                    ASSERT_TRUE(Common::FromBytes(notify, payload));
+                    ASSERT_TRUE(Common::FromBytes(notify, payloadBytes));
                     for (const auto target : targets)
                     {
                         _attacks[target].push_back(notify);
@@ -101,11 +101,11 @@ namespace
             }
             _left.SetGhostSyncObserverForTest([this](std::vector<Common::Z2WGhostSync>&& chunks)
             {
-                _fromLeft.append_range(chunks);
+                _leftSyncs.append_range(chunks);
             });
             _right.SetGhostSyncObserverForTest([this](std::vector<Common::Z2WGhostSync>&& chunks)
             {
-                _fromRight.append_range(chunks);
+                _rightSyncs.append_range(chunks);
             });
         }
 
@@ -131,7 +131,7 @@ namespace
             _now += std::chrono::milliseconds{50};
             _left.Tick(UnitTickContext{0, 0.05f, _now, &_left});
             _right.Tick(UnitTickContext{0, 0.05f, _now, &_right});
-            for (auto& chunk : std::exchange(_fromLeft, {}))
+            for (auto& chunk : std::exchange(_leftSyncs, {}))
             {
                 if (_tamperFromLeft)
                 {
@@ -139,7 +139,7 @@ namespace
                 }
                 _right.ReceiveGhostSync(Common::FilterGhostSyncFor(chunk, kRightRect, kRight));
             }
-            for (const auto& chunk : std::exchange(_fromRight, {}))
+            for (const auto& chunk : std::exchange(_rightSyncs, {}))
             {
                 _left.ReceiveGhostSync(Common::FilterGhostSyncFor(chunk, kLeftRect, kLeft));
             }
@@ -167,8 +167,8 @@ namespace
         Zone _left;
         Zone _right;
         std::chrono::steady_clock::time_point _now{std::chrono::steady_clock::now()};
-        std::vector<Common::Z2WGhostSync> _fromLeft;
-        std::vector<Common::Z2WGhostSync> _fromRight;
+        std::vector<Common::Z2WGhostSync> _leftSyncs;
+        std::vector<Common::Z2WGhostSync> _rightSyncs;
         std::map<Core::SessionId, std::vector<Common::Z2CAttackNotify>> _attacks;
         std::map<Core::SessionId, std::vector<Common::Z2CSkillNotify>> _skills;
         std::map<Core::SessionId, std::vector<Common::Z2CLevelUpNotify>> _levelUps;

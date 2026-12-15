@@ -4,9 +4,9 @@
 
 #include "Server/Core/Src/Task/UnitOfWork.h"
 
-CurrencyModel::CurrencyModel(const std::vector<Common::CurrencyInfo>& initial) noexcept
+CurrencyModel::CurrencyModel(const std::vector<Common::CurrencyInfo>& initialCurrencies) noexcept
 {
-    for (const auto& info : initial)
+    for (const auto& info : initialCurrencies)
     {
         // 모르는 종류는 버린다: 이 빌드가 모르는 재화가 DB 에 있어도 입장을 막을 이유는 없다.
         if (auto* const field = Field(info.type); field != nullptr)

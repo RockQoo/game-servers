@@ -111,19 +111,19 @@ void ZoneApp::InitProducers()
                         "(데모·부하용, 입장 지점이 덮일 수 있다)")
                 .KV("Zone", def.zoneId)
                 .KV("Scale", _config.spawnScale)
-                .KV("Monsters", spawns->monsters.size() + spawns->fixed.size())
+                .KV("Monsters", spawns->monsters.size() + spawns->fixedSpawns.size())
                 .KV("MaxMonsters", GetGameData().Get<ZoneRow>(def.zoneId)->maxMonsters);
         }
         if (spawns != nullptr)
         {
             runtime.zone->SpawnMonsters(spawns->monsters);
-            for (const auto& fixed : spawns->fixed)
+            for (const auto& fixed : spawns->fixedSpawns)
             {
                 runtime.zone->SpawnMonsterAt(*fixed.spec,
                                              Common::Position{def.xMin + fixed.offset.x, def.yMin + fixed.offset.y},
                                              fixed.respawn, fixed.corpse);
             }
-            LOG.Info(ELogCategory::Zone, "몬스터 고정 배치").KV("Zone", def.zoneId).KV("Count", spawns->fixed.size());
+            LOG.Info(ELogCategory::Zone, "몬스터 고정 배치").KV("Zone", def.zoneId).KV("Count", spawns->fixedSpawns.size());
         }
         runtime.handler = std::make_unique<W2ZHandler>(def, *runtime.worldLink);
 
@@ -166,7 +166,7 @@ void ZoneApp::Run()
     PlayerStreamHandler::Init();
 
     // 부하 지표는 레인·연결보다 먼저 켠다(할당 계수기가 몬스터 배치부터 세고, 레인은 시작할 때 켜짐 표시를 읽는다).
-    _metrics.Enable(_config.perfInterval, _config.countAllocs);
+    _metrics.Enable(_config.perfInterval, _config.shouldCountAllocs);
 
     InitProducers();
     Core::ProducerHolder::Instance().Start();
@@ -239,7 +239,7 @@ void ZoneApp::Run()
 
     {
         std::unique_lock lock(_stopMutex);
-        _stopCondition.wait(lock, [this] { return _stopRequested; });
+        _stopCondition.wait(lock, [this] { return _isStopRequested; });
     }
 
     // 일을 주는 쪽(타이머)부터 끊고 네트워크는 맨 나중이다: 레인이 마저 만든 UnitOfWork 스트림·결과가 World 로 나가야 한다.
@@ -272,7 +272,7 @@ void ZoneApp::Stop()
 {
     {
         const std::lock_guard lock(_stopMutex);
-        _stopRequested = true;
+        _isStopRequested = true;
     }
     _stopCondition.notify_one();
 }

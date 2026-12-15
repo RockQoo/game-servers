@@ -17,18 +17,18 @@ void PlayerLevel::Init(Player& player, Common::W2ZEnterZone& packet)
     AddModel(player, packet.level, GetGameData().GetAll<LevelSpec>());
 }
 
-void PlayerLevel::AddModel(Player& player, const Common::LevelInfo start, const std::span<const LevelSpec> table)
+void PlayerLevel::AddModel(Player& player, const Common::LevelInfo start, const std::span<const LevelSpec> levelSpecs)
 {
-    player.AddModel<LevelModel>(start, table);
+    player.AddModel<LevelModel>(start, levelSpecs);
     (void)ApplyLevelStats(player, true);
 }
 
-CombatComponent::ResourceView PlayerLevel::ApplyLevelStats(Player& player, const bool healToFull)
+CombatComponent::ResourceView PlayerLevel::ApplyLevelStats(Player& player, const bool shouldHealToFull)
 {
     const auto& level = player.Get<LevelModel>();
     const auto maxHp = level.Spec().ScaleHp(player.GetClassSpec().maxHp);
     const auto maxMp = level.Spec().ScaleMp(player.GetClassSpec().maxMp);
-    return player.Get<CombatComponent>().WLock()->ApplyLevel(level.Get().level, maxHp, maxMp, healToFull);
+    return player.Get<CombatComponent>().WLock()->ApplyLevel(level.Get().level, maxHp, maxMp, shouldHealToFull);
 }
 
 void PlayerLevel::GrantKillExp(Player& player, Zone& zone, const int32_t exp)

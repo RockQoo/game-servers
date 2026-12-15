@@ -240,11 +240,11 @@
 {
     auto&amp; slot = SlotFor(target.gatewayLinkId);
     slot.idleFlushes = 0;
-    if (!slot.bundle.CanFit(payload.size(), _maxBody))
+    if (!slot.bundle.CanFit(payloadBytes.size(), _maxBody))
     {
-        slot.bundle.MoveTo(outbox);
+        slot.bundle.MoveTo(outboxBytes);
     }
-    slot.bundle.Add(target.clientSessionId, innerPacketId, payload);
+    slot.bundle.Add(target.clientSessionId, innerPacketId, payloadBytes);
 }</pre></div>
   </div>
   <ul>

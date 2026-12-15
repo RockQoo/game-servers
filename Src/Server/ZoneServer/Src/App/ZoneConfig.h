@@ -33,7 +33,7 @@ struct ZoneConfig
     // 0 = 끔. 켜면 10초 통계는 띄우지 않는다: 같은 히스토그램을 비우며 읽는다.
     std::chrono::milliseconds perfInterval{0};
     // perf_ms 가 0 이면 이 값과 상관없이 끈다. 0 은 계수기 자체 비용을 빼고 잴 때.
-    bool countAllocs{true};
+    bool shouldCountAllocs{true};
 
     // 1 이면 Far 도 Near 처럼 매 틱 보낸다.
     uint32_t farMoveTicks{4};

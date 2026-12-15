@@ -313,7 +313,7 @@ _combat.Resolve(context.now);</pre>
   <h3>4. 받은 타격은 "공격자가 이미 죽었나"를 보지 않는다</h3>
 <pre>// 공격자가 죽어 있으면 버린다(서로 죽이는 공격은 먼저 적용된 쪽만). 투사체·존을 떠난 공격자·Incoming 은 보지 않는다 --
 // 경계에서는 서로 동시에 죽을 수 있다(재현: BoundaryCombatTest.BothSidesCanKillEachOtherInTheSameExchange).
-if (const auto attacker = hit.route == PendingHit::ERoute::Local &amp;&amp; !hit.projectile ? _zone.Units().FindUnit(hit.attacker) : nullptr;
+if (const auto attacker = hit.route == PendingHit::ERoute::Local &amp;&amp; !hit.isProjectile ? _zone.Units().FindUnit(hit.attacker) : nullptr;
     attacker &amp;&amp; attacker-&gt;IsDead())
 {
     continue;

@@ -101,13 +101,13 @@ namespace
         EXPECT_EQ(bag.CountOf(Common::ItemTemplateId{3}), kMaxItemStack + 2);
 
         // 칸을 다 채운다. 다른 종류는 같은 묶음에 쌓이지 않으므로 칸마다 다 찬 묶음을 둔다.
-        std::vector<Common::ItemInfo> full;
+        std::vector<Common::ItemInfo> fullBagItems;
         for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
         {
-            full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(5000 + index)},
-                                            Common::ItemTemplateId{1}, kMaxItemStack});
+            fullBagItems.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(5000 + index)},
+                                                    Common::ItemTemplateId{1}, kMaxItemStack});
         }
-        BagModel fullBag(std::move(full));
+        BagModel fullBag(std::move(fullBagItems));
         RecordingUnitOfWork rejected;
         EXPECT_EQ(fullBag.AddItem(Common::ItemTemplateId{1}, 1, kMaxItemStack, rejected), EErrorCode::BagFull);
         EXPECT_EQ(fullBag.AddItem(Common::ItemTemplateId{2}, 1, kMaxItemStack, rejected), EErrorCode::BagFull);
@@ -144,9 +144,9 @@ namespace
 
         void Pickup(Player& player, const UnitId loot)
         {
-            const auto payload = Common::ToBytes(Common::C2ZPickup{.loot = loot});
-            _dispatcher.Dispatch(PacketId::C2ZPickup, PlayerContext{player, _zone, PacketId::C2ZPickup, payload},
-                                 payload);
+            const auto payloadBytes = Common::ToBytes(Common::C2ZPickup{.loot = loot});
+            _dispatcher.Dispatch(PacketId::C2ZPickup, PlayerContext{player, _zone, PacketId::C2ZPickup, payloadBytes},
+                                 payloadBytes);
         }
 
         void Tick(const Clock::time_point now) { _zone.Tick(UnitTickContext{0, 0.1f, now, &_zone}); }
@@ -256,13 +256,13 @@ namespace
 
     TEST_F(PickupTest, FullBagLeavesTheItemOnTheGround)
     {
-        std::vector<Common::ItemInfo> full;
+        std::vector<Common::ItemInfo> fullBagItems;
         for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
         {
-            full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(6000 + index)},
-                                            Common::ItemTemplateId{1}, kMaxItemStack});
+            fullBagItems.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(6000 + index)},
+                                                    Common::ItemTemplateId{1}, kMaxItemStack});
         }
-        const auto player = AddPlayer(1, 10.0f, 10.0f, std::move(full));
+        const auto player = AddPlayer(1, 10.0f, 10.0f, std::move(fullBagItems));
         const auto loot = AddLoot(10.0f, 10.0f, Common::ItemTemplateId{3}, 1);
 
         Pickup(*player, loot);
@@ -343,8 +343,8 @@ namespace
             Tick(start);
 
             std::vector<UnitId> loots;
-            const auto visible = _zone.Aoi()->Visible(player->GetUnitId());
-            for (const auto& unit : visible)
+            const auto visibleUnits = _zone.Aoi()->Visible(player->GetUnitId());
+            for (const auto& unit : visibleUnits)
             {
                 if (unit->Find<LootComponent>() != nullptr)
                 {
@@ -365,9 +365,9 @@ namespace
             }
 
             const auto expired = _zone.Loots().GetExpiredTotal() - expiredBefore;
-            const bool goldPicked = Gold(*player) != goldBefore;
-            const bool itemPicked = player->Get<BagModel>().CountOf(itemType) != itemsBefore;
-            EXPECT_EQ(expired + (goldPicked ? 1u : 0u) + (itemPicked ? 1u : 0u), loots.size())
+            const bool isGoldPicked = Gold(*player) != goldBefore;
+            const bool isItemPicked = player->Get<BagModel>().CountOf(itemType) != itemsBefore;
+            EXPECT_EQ(expired + (isGoldPicked ? 1u : 0u) + (isItemPicked ? 1u : 0u), loots.size())
                 << "룻마다 줍기와 만료 중 정확히 한쪽만 처리한다";
             for (const auto loot : loots)
             {
@@ -412,9 +412,9 @@ namespace
         constexpr int32_t kDrops = 60;
         for (int32_t i = 0; i < kDrops; ++i)
         {
-            const auto dropped = _zone.Loots().Drop(kRandom, Common::Position{50.0f, 50.0f}, start);
-            ASSERT_EQ(dropped.size(), 2u) << "골드 + 아이템";
-            items.push_back(dropped.back());
+            const auto droppedIds = _zone.Loots().Drop(kRandom, Common::Position{50.0f, 50.0f}, start);
+            ASSERT_EQ(droppedIds.size(), 2u) << "골드 + 아이템";
+            items.push_back(droppedIds.back());
         }
         // 편입
         Tick(start);

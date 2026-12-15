@@ -26,7 +26,7 @@ public:
         , _requestPacketId(static_cast<uint16_t>(TPacket::kPacketId))
         , _ownerUnit(ownerUnit)
         , _contentLock(ownerUnit->LockContentShared())
-        , _frozen(ownerUnit->IsCrossingZone())
+        , _isFrozen(ownerUnit->IsCrossingZone())
         , _uncaughtAtStart(std::uncaught_exceptions())
     {
     }
@@ -42,18 +42,21 @@ public:
 
     // 존 이동이나 퇴장이 시작된 뒤라 변경하면 안 된다(Unit::LockContentShared 주석).
     // 요청 처리는 ZoneTransferInProgress 로 거절하고, 틱의 변경은 건너뛴다.
-    [[nodiscard]] bool IsFrozen() const noexcept { return _frozen; }
+    [[nodiscard]] bool IsFrozen() const noexcept { return _isFrozen; }
 
     // 성공이 소멸자에서야 정해지므로(태스크 바이트 단계 실패) 성공에 묶인 정리는 판정 전에 하지 말고 여기 건다(예: PlayerMail::Tick 의 미루기 풀기).
     // 건 순서대로, 콜백마다 예외를 따로 삼켜(Error 로그) 뒤 콜백·커밋 보내기는 간다. 소멸자 안에서 불리므로 콜백이 다시 건 것은 이어서 부르고,
     // 매번 자기를 다시 거는 콜백은 끝나지 않으니 두지 않는다. 태스크 추가·SetError 는 판정 뒤라 뜻이 없다.
-    void OnCommitted(std::move_only_function<void()> onCommitted) { _onCommitted.push_back(std::move(onCommitted)); }
+    void OnCommitted(std::move_only_function<void()> onCommitted)
+    {
+        _onCommittedHandlers.push_back(std::move(onCommitted));
+    }
 
     // 롤백한 뒤(모델 되돌리기 다음, 오류 결과 전) 건 순서대로 부른다: 모델 밖에서 미리 바꾼 표시(룻의 MarkTaken 등)를 되돌리려고 둔다.
     // 예외는 콜백마다 삼킨다(Error 로그). 커밋되면 부르지 않는다.
     void OnRolledBack(std::move_only_function<void()> onRolledBack)
     {
-        _onRolledBack.push_back(std::move(onRolledBack));
+        _onRolledBackHandlers.push_back(std::move(onRolledBack));
     }
 
     // 결말이 다 나간 뒤(성공이면 World 스트림·Z2CTaskResult 를 넘긴 뒤, 실패면 오류 결과 뒤) 최종 오류 코드(성공 0)로 한 번 부른다.
@@ -112,13 +115,13 @@ private:
 
     // 멤버는 소멸자 본문 다음에 파괴되므로 전송이 끝난 뒤에 풀린다.
     std::shared_lock<std::shared_mutex> _contentLock;
-    bool _frozen;
+    bool _isFrozen;
 
     // 소멸 때 이보다 많으면 처리가 예외로 빠져나간 것이라 되돌린다.
     int32_t _uncaughtAtStart;
 
-    std::vector<std::move_only_function<void()>> _onCommitted;
-    std::vector<std::move_only_function<void()>> _onRolledBack;
+    std::vector<std::move_only_function<void()>> _onCommittedHandlers;
+    std::vector<std::move_only_function<void()>> _onRolledBackHandlers;
     std::move_only_function<void(int32_t)> _onFinished;
-    bool _sendFailed{false};
+    bool _hasSendFailed{false};
 };

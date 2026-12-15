@@ -47,14 +47,14 @@ namespace
 
         void Buy(Player& player, const int64_t price = kPriceGold)
         {
-            const auto payload = Common::ToBytes(Common::C2ZMailBuy{
+            const auto payloadBytes = Common::ToBytes(Common::C2ZMailBuy{
                 .title = "산 우편",
                 .body = "본문",
                 .durationSec = ZoneLimits{}.mailDurationMinSec,
                 .price = price,
             });
-            _dispatcher.Dispatch(PacketId::C2ZMailBuy, PlayerContext{player, _zone, PacketId::C2ZMailBuy, payload},
-                                 payload);
+            _dispatcher.Dispatch(PacketId::C2ZMailBuy, PlayerContext{player, _zone, PacketId::C2ZMailBuy, payloadBytes},
+                                 payloadBytes);
         }
 
         [[nodiscard]] static size_t MailCount(const Player& player) { return player.Get<MailModel>()->Count(); }
@@ -249,9 +249,9 @@ namespace
         static_assert(kExpired + kNotExpired <= ZoneLimits{}.maxMailCount);
         constexpr int64_t kLaterUt = kNowUt + 100;
 
-        for (const bool expiredFirst : {true, false})
+        for (const bool isExpiredFirst : {true, false})
         {
-            SCOPED_TRACE(expiredFirst ? "만료를 먼저 넣음" : "미만료를 먼저 넣음");
+            SCOPED_TRACE(isExpiredFirst ? "만료를 먼저 넣음" : "미만료를 먼저 넣음");
             std::vector<Common::MailInfo> mails;
             int64_t nextId = 1;
             const auto push = [&mails, &nextId](const size_t count, const int64_t endUt)
@@ -261,7 +261,7 @@ namespace
                     mails.push_back(MailEndingAt(nextId++, endUt));
                 }
             };
-            if (expiredFirst)
+            if (isExpiredFirst)
             {
                 push(kExpired, kNowUt - 1);
                 push(kNotExpired, kLaterUt);

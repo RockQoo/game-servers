@@ -51,26 +51,26 @@ namespace Tests
         ASSERT_TRUE(writer.IsValid());
         EXPECT_EQ(ToHex(writer.TakeBuffer()), expectedHex) << "쓴 바이트";
 
-        const auto expected = FromHex(expectedHex);
+        const auto expectedBytes = FromHex(expectedHex);
         T parsed{};
-        Core::ByteReader reader(expected);
+        Core::ByteReader reader(expectedBytes);
         reader >> parsed;
         ASSERT_TRUE(reader.IsValid()) << "기대 바이트를 못 읽었다";
         Core::ByteWriter again;
         again << parsed;
         EXPECT_EQ(ToHex(again.TakeBuffer()), expectedHex) << "읽어 다시 쓴 바이트";
 
-        if (!expected.empty())
+        if (!expectedBytes.empty())
         {
             T cut{};
-            Core::ByteReader shortReader(std::span(expected).first(expected.size() - 1));
+            Core::ByteReader shortReader(std::span(expectedBytes).first(expectedBytes.size() - 1));
             shortReader >> cut;
             EXPECT_FALSE(shortReader.IsValid()) << "한 바이트 모자란데 읽혔다";
         }
 
         if constexpr (requires { T::kWireBytes; })
         {
-            EXPECT_EQ(expected.size(), T::kWireBytes) << "생성기가 계산한 고정 크기";
+            EXPECT_EQ(expectedBytes.size(), T::kWireBytes) << "생성기가 계산한 고정 크기";
         }
     }
 }

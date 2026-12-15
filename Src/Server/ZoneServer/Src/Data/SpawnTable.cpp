@@ -49,7 +49,7 @@ ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const Spa
 
     ZoneSpawnList list{.zoneId = zoneId};
     // 격자 배치할 (행 주소, 남은 수)
-    std::vector<std::pair<const MonsterSpec*, int32_t>> grid;
+    std::vector<std::pair<const MonsterSpec*, int32_t>> gridEntries;
     for (const auto [index, row] : std::views::enumerate(rows))
     {
         if (row.zone != zoneId)
@@ -87,17 +87,17 @@ ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const Spa
                     Fail(std::format("{} y 존 {} 세로({}) 밖이다(y {}, radius {})", at, row.zone.Value(), height,
                                      offset.y, radius));
                 }
-                list.fixed.push_back(ZoneSpawnList::Fixed{spec, spot, respawn, corpse});
+                list.fixedSpawns.push_back(ZoneSpawnList::Fixed{spec, spot, respawn, corpse});
             }
         }
         else
         {
-            grid.emplace_back(spec, count);
+            gridEntries.emplace_back(spec, count);
         }
 
         // 배수가 1 보다 크면(데모·부하) 상한을 보지 않는다. 경고는 부르는 쪽(ZoneApp)이 남긴다.
-        const auto total = std::ranges::fold_left(grid | std::views::values, int64_t{0}, std::plus{})
-            + static_cast<int64_t>(list.fixed.size());
+        const auto total = std::ranges::fold_left(gridEntries | std::views::values, int64_t{0}, std::plus{})
+            + static_cast<int64_t>(list.fixedSpawns.size());
         if (scale == 1 && total > zoneRow->maxMonsters)
         {
             Fail(std::format("{} count 존 {} 의 몬스터가 {} 를 넘는다", at, row.zone.Value(), zoneRow->maxMonsters));
@@ -105,17 +105,17 @@ ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const Spa
     }
 
     // 한 마리씩 돌아가며 꺼낸다: 한 종류가 한쪽에 몰리지 않게.
-    auto& order = list.monsters;
-    for (bool any = true; any;)
+    auto& orderedSpecs = list.monsters;
+    for (bool hasRemaining = true; hasRemaining;)
     {
-        any = false;
-        for (auto& [spec, count] : grid)
+        hasRemaining = false;
+        for (auto& [spec, count] : gridEntries)
         {
             if (count > 0)
             {
-                order.push_back(spec);
+                orderedSpecs.push_back(spec);
                 --count;
-                any = true;
+                hasRemaining = true;
             }
         }
     }

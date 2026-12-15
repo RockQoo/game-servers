@@ -33,7 +33,7 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
         file.GetMilliseconds("intervals.stats_dump_ms", config.statsDumpInterval);
     config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval,
                                                     Core::kMaxPerfInterval);
-    config.countAllocs = file.GetInt64("perf.count_allocs", config.countAllocs ? 1 : 0, 0, 1) != 0;
+    config.shouldCountAllocs = file.GetInt64("perf.count_allocs", config.shouldCountAllocs ? 1 : 0, 0, 1) != 0;
     config.farMoveTicks = static_cast<uint32_t>(std::clamp(
         file.GetSize("intervals.far_move_ticks", config.farMoveTicks), size_t{1}, size_t{100}));
 

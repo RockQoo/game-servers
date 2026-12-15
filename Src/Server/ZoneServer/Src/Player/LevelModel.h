@@ -19,9 +19,9 @@ class LevelModel
 public:
     static constexpr EPlayerModel kSlot = EPlayerModel::Level;
 
-    LevelModel(const Common::LevelInfo start, const std::span<const LevelSpec> table) noexcept
+    LevelModel(const Common::LevelInfo start, const std::span<const LevelSpec> levelSpecs) noexcept
         : _info(start)
-        , _table(table)
+        , _levelSpecs(levelSpecs)
     {
     }
 
@@ -44,5 +44,5 @@ private:
     void SetTracked(const Common::LevelInfo value, Core::UnitOfWork& unitOfWork);
 
     Common::LevelInfo _info;
-    std::span<const LevelSpec> _table;
+    std::span<const LevelSpec> _levelSpecs;
 };

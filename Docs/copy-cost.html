@@ -302,7 +302,7 @@ void PlayerBag::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
 <pre>Core::PushMsg&lt;Core::EProducerType::Broadcast&gt;(
     EZoneMsg::Fanout, target.broadcast, target.broadcastOwner,
     FanoutBody{std::move(targets), innerPacketId,
-               std::move(payload)});</pre></div>
+               std::move(payloadBytes)});</pre></div>
   </div>
 
   <h3>3. 누구 패킷인지: 패킷ID마다 표 찾기에서 앞부분 읽기로</h3>

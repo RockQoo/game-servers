@@ -15,11 +15,11 @@
 
 namespace
 {
-    // kLocked 를 적었지만 값이 false: 잠금 없이 값 그대로 담겨야 한다.
+    // kIsLocked 를 적었지만 값이 false: 잠금 없이 값 그대로 담겨야 한다.
     struct UnlockedProbeModel
     {
         static constexpr EPlayerModel kSlot = EPlayerModel::Currency;
-        static constexpr bool kLocked = false;
+        static constexpr bool kIsLocked = false;
     };
 
     // 칸 번호를 복사해 붙인 실수의 모양.
@@ -28,7 +28,7 @@ namespace
         static constexpr EPlayerModel kSlot = EPlayerModel::Mail;
     };
 
-    // ── 담는 타입: kLocked 의 값을 본다 ──
+    // ── 담는 타입: kIsLocked 의 값을 본다 ──
     static_assert(std::is_same_v<PlayerModelStorage<MailModel>, Core::RwLocked<MailModel>>);
     static_assert(std::is_same_v<PlayerModelStorage<CurrencyModel>, CurrencyModel>);
     static_assert(std::is_same_v<PlayerModelStorage<BagModel>, BagModel>);
@@ -37,11 +37,11 @@ namespace
 
     // ── 칸은 모델마다 하나 ── 칸 번호를 겹쳐 적어도 concept 는 막지 못하므로 모델 목록 검사가 막는다.
     static_assert(PlayerModelType<SameSlotAsMailProbeModel>);
-    static_assert(CoversEachSlotOnce<EPlayerModel, MailModel, CurrencyModel, BagModel, LevelModel>());
+    static_assert(IsEachSlotCoveredOnce<EPlayerModel, MailModel, CurrencyModel, BagModel, LevelModel>());
     // 겹침
-    static_assert(!CoversEachSlotOnce<EPlayerModel, MailModel, SameSlotAsMailProbeModel, BagModel, LevelModel>());
+    static_assert(!IsEachSlotCoveredOnce<EPlayerModel, MailModel, SameSlotAsMailProbeModel, BagModel, LevelModel>());
     // 빠짐
-    static_assert(!CoversEachSlotOnce<EPlayerModel, MailModel, CurrencyModel, BagModel>());
+    static_assert(!IsEachSlotCoveredOnce<EPlayerModel, MailModel, CurrencyModel, BagModel>());
 
     class PlayerModelTest : public ::testing::Test
     {

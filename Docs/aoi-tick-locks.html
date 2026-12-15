@@ -178,7 +178,7 @@
     <text x="690" y="113" font-size="12.5" class="m">원자값 하나만 읽고 움직인 유닛만 잠근다</text>
   </svg>
   <ul>
-    <li>유닛마다 이동 표시의 사본(<code>Unit::MayHaveMoved</code>, 원자값)을 하나 둔다.</li>
+    <li>유닛마다 이동 표시의 사본(<code>Unit::HasMoveMark</code>, 원자값)을 하나 둔다.</li>
     <li>이동 칸(<code>MoveComponent</code>)이 이동 표시를 세우거나 걷을 때마다, 잠금 안에서 이 사본도 같이 맞춘다.</li>
     <li>시야 갱신은 사본이 거짓인 유닛을 잠그지 않고 건너뛴다. 이동 표시가 없으면 위치가 지난 갱신 그대로라 바뀔 것이 없다.</li>
   </ul>
@@ -247,7 +247,7 @@ flushRecords();                     // 잠금 밖: 기록 순서대로 addAppear
 }</pre></div>
     <div class="after"><b>후</b>
 <pre>std::optional&lt;Common::UnitAppearInfo&gt; described;   // 기록 하나에 하나
-for (const auto&amp; other : cell-&gt;change.gained)
+for (const auto&amp; other : cell-&gt;change.gainedUnits)
 {
     addAppearOf(*other, unit, described);   // 처음 필요할 때만 Describe()
     addAppear(unit, *other);
@@ -265,13 +265,13 @@ for (const auto&amp; other : cell-&gt;change.gained)
     <div class="after"><b>후 — <code>Zone.cpp</code>, <code>MoveComponent.h</code></b>
 <pre>const auto updatePosition = [&amp;](Unit&amp; unit)
 {
-    if (!unit.MayHaveMoved())      // 원자값 읽기 하나, 잠금 없음
+    if (!unit.HasMoveMark())      // 원자값 읽기 하나, 잠금 없음
     {
         return;
     }
     ...
 // MoveComponent: 이동 표시를 바꾸는 곳마다(잠금 안)
-void SyncMoveMark() noexcept { _moveMark.store(_moved || _movedForFar, std::memory_order_release); }</pre></div>
+void SyncMoveMark() noexcept { _moveMark.store(_hasMoved || _hasMovedForFar, std::memory_order_release); }</pre></div>
   </div>
 
   <h3>4. 고스트 조각은 띠 안만</h3>

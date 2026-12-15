@@ -28,19 +28,19 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
     if (body.gate != nullptr)
     {
         // 틱 앞에서 푼다: 이 틱이 도는 동안 온 박자가 다음 틱 하나를 넣게(밀려도 큐에는 하나뿐).
-        body.gate->queued.store(false, std::memory_order_release);
+        body.gate->isQueued.store(false, std::memory_order_release);
         perf.AddTickMerged(body.gate->mergedBeats.exchange(0, std::memory_order_relaxed));
     }
-    const bool timed = perf.IsEnabled();
-    const auto startedAt = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-    if (timed && body.scheduledAt != std::chrono::steady_clock::time_point{})
+    const bool isTimed = perf.IsEnabled();
+    const auto startedAt = isTimed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    if (isTimed && body.scheduledAt != std::chrono::steady_clock::time_point{})
     {
-        perf.lag.Record(startedAt - body.scheduledAt);
+        perf.RecordLag(startedAt - body.scheduledAt);
     }
 
     const UnitTickContext context{body.nowUt, body.deltaSeconds, CombatComponent::Clock::now(), _zone.get()};
     _zone->Tick(context);
-    const auto zoneTickedAt = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    const auto zoneTickedAt = isTimed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 
     // 이번 틱 통지를 10ms 주기 Flush 를 기다리지 않고 바로 내보낸다. 같은 BROADCAST 레인이라 위에서 넣은 팬아웃 뒤에 처리된다.
     const auto target = Ids().ZoneTarget(_zone->GetZoneId());
@@ -60,11 +60,11 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
         Core::PushMsg<Core::EProducerType::Basic>(EZoneMsg::KillLoot, target.basic, owner, std::move(killLootBody));
     }
 
-    if (timed)
+    if (isTimed)
     {
         const auto endedAt = std::chrono::steady_clock::now();
         perf.AddPhase(ZonePerf::EPhase::After, endedAt - zoneTickedAt);
-        perf.tick.Record(endedAt - startedAt);
+        perf.RecordTick(endedAt - startedAt);
     }
 }
 

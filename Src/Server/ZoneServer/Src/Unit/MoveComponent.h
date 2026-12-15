@@ -6,10 +6,10 @@
 
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
-// 유닛이 들고 이동 칸을 잠그지 않고 읽는 사본(Unit::MayHaveMoved·GetPositionUnlocked). 이동 칸이 잠금 안에서 원본을 바꿀 때마다 같이 맞춘다.
+// 유닛이 들고 이동 칸을 잠그지 않고 읽는 사본(Unit::HasMoveMark·GetPositionUnlocked). 이동 칸이 잠금 안에서 원본을 바꿀 때마다 같이 맞춘다.
 struct MoveMarks
 {
-    std::atomic<bool> moved{false};
+    std::atomic<bool> hasMoved{false};
     std::atomic<Common::Position> position{};
 };
 static_assert(std::atomic<Common::Position>::is_always_lock_free);
@@ -67,7 +67,7 @@ public:
     {
         Common::Position to;
         // 전투 칸 값. 이 칸 잠금 안에서 전투 칸을 잡지 않으려고 부르는 쪽이 먼저 읽어 넘긴다
-        bool dead{};
+        bool isDead{};
         // 직업 이동 속도
         float moveSpeed{};
         // 존이 받은 시각(PlayerContext::receivedAt)
@@ -82,21 +82,21 @@ public:
         // 접속 후 누적(Dead 제외)
         uint32_t rejects{};
         // 이번 거절을 로그로 남길 차례다(kRejectLogInterval)
-        bool log{};
+        bool shouldLog{};
         // 지난 로그 뒤 남기지 않은 거절 수
         uint32_t suppressed{};
         // 이 존에서 보정 기다림 중 버린 이동 수
         uint32_t dropped{};
         // 보정·누적·로그 없이 버린다(Dead, kCorrectionWait 안 -- 이것은 dropped 로만 센다)
-        bool silent{};
+        bool isSilent{};
     };
 
     // 검사(MoveValidator)·기록·거절 집계가 한 잠금 안이다. 보정 전송과 로그는 호출부가 잠금을 놓은 뒤에 한다.
     [[nodiscard]] std::expected<void, MoveRejection> TryRequestMove(const MoveRequest& request,
                                                                     const ZoneLimits& limits) noexcept;
 
-    // 회피 이동: 이동 예산 대신 kDodgeDistance 까지. ready = 전투 칸이 쿨다운을 보고 회피를 시작했나(CombatComponent::TryBeginDodge).
-    [[nodiscard]] std::expected<void, MoveRejection> TryDodge(const MoveRequest& request, const bool ready,
+    // 회피 이동: 이동 예산 대신 kDodgeDistance 까지. isReady = 전투 칸이 쿨다운을 보고 회피를 시작했나(CombatComponent::TryBeginDodge).
+    [[nodiscard]] std::expected<void, MoveRejection> TryDodge(const MoveRequest& request, const bool isReady,
                                                               const ZoneLimits& limits) noexcept;
 
     // 서버가 옮긴다(넉백). 클라이언트가 이 좌표를 되보낼 때까지 그 전에 보낸 이동은 보정 기다림처럼 버린다(kCorrectionWait).
@@ -153,19 +153,19 @@ public:
 
     [[nodiscard]] bool HasRequest() const noexcept { return _hasRequest; }
 
-    // Zone::UpdateAoi 가 한 잠금으로 걷어간다. Far 표시는 farTick 일 때만 걷어 다음 Far 틱까지 남긴다(Far 는 몇 틱에 한 번).
+    // Zone::UpdateAoi 가 한 잠금으로 걷어간다. Far 표시는 isFarTick 일 때만 걷어 다음 Far 틱까지 남긴다(Far 는 몇 틱에 한 번).
     struct MovedState
     {
         Common::Position position;
-        bool moved{};
-        bool farMoved{};
+        bool hasMoved{};
+        bool hasFarMoved{};
     };
-    [[nodiscard]] MovedState TakeMovedState(const bool farTick) noexcept
+    [[nodiscard]] MovedState TakeMovedState(const bool isFarTick) noexcept
     {
-        const bool moved = TakeMoved();
-        const bool farMoved = farTick && TakeMovedForFar();
+        const bool hasMoved = TakeMoved();
+        const bool hasFarMoved = isFarTick && TakeMovedForFar();
         SyncMoveMark();
-        return MovedState{.position = GetPosition(), .moved = moved, .farMoved = farMoved};
+        return MovedState{.position = GetPosition(), .hasMoved = hasMoved, .hasFarMoved = hasFarMoved};
     }
 
     void CancelRequest() noexcept
@@ -183,8 +183,8 @@ public:
         _accepted = Common::Position{x, y};
         _correctedAt = {};
         CancelRequest();
-        _moved = true;
-        _movedForFar = true;
+        _hasMoved = true;
+        _hasMovedForFar = true;
         SyncMoveMark();
     }
 
@@ -204,7 +204,7 @@ private:
                               const Common::Position requested, const std::string_view what);
 
     // 거절 집계·보정 기다림(TryRequestMove·TryDodge 공용).
-    [[nodiscard]] std::expected<void, MoveRejection> Reject(const Common::EMoveReject reason, const bool waiting,
+    [[nodiscard]] std::expected<void, MoveRejection> Reject(const Common::EMoveReject reason, const bool isWaiting,
                                                             const Clock::time_point now) noexcept;
 
     // ── 아래 낱개 단계는 묶음 함수(ApplyRequestWithin·TakeMovedState) 안에서만 부른다: 밖에서 따로 부르면 한 묶음이어야 할
@@ -216,18 +216,18 @@ private:
         _y = _requestedY;
         SyncPositionMark();
         _hasRequest = false;
-        _moved = true;
-        _movedForFar = true;
+        _hasMoved = true;
+        _hasMovedForFar = true;
         SyncMoveMark();
     }
 
-    [[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_moved, false); }
+    [[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_hasMoved, false); }
 
     // Far 는 몇 틱에 한 번만 받아 따로 든다: 그 사이 멈춘 유닛의 마지막 위치도 다음 Far 틱에 한 번 나간다.
-    [[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_movedForFar, false); }
+    [[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_hasMovedForFar, false); }
 
-    // 이 칸 잠금 안에서만 바꾸므로 잠금을 쥔 쪽에게는 언제나 _moved || _movedForFar 와 같다.
-    void SyncMoveMark() noexcept { _marks.moved.store(_moved || _movedForFar, std::memory_order_release); }
+    // 이 칸 잠금 안에서만 바꾸므로 잠금을 쥔 쪽에게는 언제나 _hasMoved || _hasMovedForFar 와 같다.
+    void SyncMoveMark() noexcept { _marks.hasMoved.store(_hasMoved || _hasMovedForFar, std::memory_order_release); }
 
     // _x·_y 를 바꾸는 곳마다 바로 뒤에 부른다.
     void SyncPositionMark() noexcept { _marks.position.store(GetPosition(), std::memory_order_release); }
@@ -237,8 +237,8 @@ private:
     float _requestedX{};
     float _requestedY{};
     bool _hasRequest{false};
-    bool _moved{false};
-    bool _movedForFar{false};
+    bool _hasMoved{false};
+    bool _hasMovedForFar{false};
 
     // 검사 기준은 _requested 가 아니라 이것이다: 틱이 경계 밖 요청을 지워도(CancelRequest) 클라이언트는 계속 앞으로
     // 보내, 확정 좌표에서 재면 같은 길을 틱마다 다시 깎아 존 이동 중 정상 이동이 TooFast 가 된다. 재현:

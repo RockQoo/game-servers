@@ -46,7 +46,7 @@ private:
 
     // 설정값이 아니라 이 값의 차이를 틱 간격으로 쓴다: 레인이 밀려 실제 간격이 길어지면 설정값으로는 세계가 느려진다.
     // 존마다 따로인 이유: 합친 박자의 시간은 다음에 넣는 그 존의 틱이 진다.
-    std::vector<std::chrono::steady_clock::time_point> _lastPushedAt;
+    std::vector<std::chrono::steady_clock::time_point> _lastPushedTimes;
 
     uint64_t _tickCount{0};
 };

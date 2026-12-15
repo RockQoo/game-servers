@@ -13,21 +13,20 @@ namespace
     constexpr UnitId kPlayer{1};
     constexpr float kTick = 0.1f;
 
-    class FakeWorld final : public IMonsterWorld
+    struct FakeWorld final : IMonsterWorld
     {
-    public:
         [[nodiscard]] std::optional<TargetView> FindTarget(const UnitId target) const override
         {
-            if (target != kPlayer || !playerPresent)
+            if (target != kPlayer || !isPlayerPresent)
             {
                 return std::nullopt;
             }
-            return TargetView{player, playerAlive};
+            return TargetView{player, isPlayerAlive};
         }
 
         [[nodiscard]] std::optional<UnitId> FindNearestPlayer(const Position from, const float radius) const override
         {
-            if (nearestHitsLeft == 0 || !playerPresent || !playerAlive
+            if (nearestHitsLeft == 0 || !isPlayerPresent || !isPlayerAlive
                 || std::hypot(player.x - from.x, player.y - from.y) > radius)
             {
                 return std::nullopt;
@@ -44,19 +43,19 @@ namespace
             return true;
         }
 
-        [[nodiscard]] bool IsSkillReady(const Common::SkillSpec&) const override { return !areaOnCooldown; }
+        [[nodiscard]] bool IsSkillReady(const Common::SkillSpec&) const override { return !isAreaOnCooldown; }
 
         int32_t AttackArea(const Common::SkillSpec& spec) override
         {
             ++areaAsks;
-            if (areaOnCooldown)
+            if (isAreaOnCooldown)
             {
                 return 0;
             }
-            const bool inside = playerPresent && playerAlive
+            const bool isInside = isPlayerPresent && isPlayerAlive
                 && std::hypot(player.x - self.x, player.y - self.y) <= spec.size;
-            areaAttacks += inside ? 1 : 0;
-            return inside ? 1 : 0;
+            areaAttacks += isInside ? 1 : 0;
+            return isInside ? 1 : 0;
         }
 
         void CallForHelp(const UnitId target, const float radius) override { calls.emplace_back(target, radius); }
@@ -64,10 +63,10 @@ namespace
         void MoveTo(const Position position) override { self = position; }
 
         Position self{50.0f, 50.0f};
-        bool dead{false};
+        bool isDead{false};
         Position player{0.0f, 0.0f};
-        bool playerPresent{true};
-        bool playerAlive{true};
+        bool isPlayerPresent{true};
+        bool isPlayerAlive{true};
         std::vector<UnitId> attacks;
         Common::SkillId lastSkill{};
         Common::SkillSpec lastSpec{};
@@ -75,7 +74,7 @@ namespace
         // AttackArea 를 부른 횟수(맞혔든 아니든)
         int32_t areaAsks{};
         // 존이 "광역 기술 쿨다운 중"이라고 답하는 척(IsSkillReady false, AttackArea 0명)
-        bool areaOnCooldown{false};
+        bool isAreaOnCooldown{false};
         std::vector<std::pair<UnitId, float>> calls;
         float hpRatio{1.0f};
         // 0 이 되면 FindNearestPlayer 가 없다고 답한다(음수 = 제한 없음). 병렬 틱에서 플레이어가 그 사이 떠난 경우.
@@ -87,7 +86,7 @@ namespace
     protected:
         EMonsterActivity Step()
         {
-            return _ai.Tick(_world, MonsterAiComponent::Senses{_world.self, _world.dead, kTick, _world.hpRatio});
+            return _ai.Tick(_world, MonsterAiComponent::Senses{_world.self, _world.isDead, kTick, _world.hpRatio});
         }
 
         [[nodiscard]] float DistanceToPlayer() const
@@ -137,13 +136,13 @@ namespace
     {
         _world.player = {54.0f, 50.0f};
         EXPECT_EQ(Step(), EMonsterActivity::Attack);
-        _world.playerAlive = false;
+        _world.isPlayerAlive = false;
         EXPECT_EQ(Step(), EMonsterActivity::Idle) << "죽은 대상은 버린다";
         EXPECT_EQ(_ai.GetTarget(), UnitId{});
 
-        _world.playerAlive = true;
+        _world.isPlayerAlive = true;
         Step();
-        _world.playerPresent = false;
+        _world.isPlayerPresent = false;
         EXPECT_NE(Step(), EMonsterActivity::Attack) << "존을 떠난 대상도 버린다";
         EXPECT_EQ(_ai.GetTarget(), UnitId{});
     }
@@ -153,7 +152,7 @@ namespace
         _world.player = {54.0f, 50.0f};
         Step();
         const auto attacksBefore = _world.attacks.size();
-        _world.dead = true;
+        _world.isDead = true;
         _world.self = {60.0f, 60.0f};
 
         EXPECT_EQ(Step(), EMonsterActivity::Dead);

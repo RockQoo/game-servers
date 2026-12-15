@@ -74,7 +74,7 @@ private:
     // Stop() 은 시그널 스레드에서 깨우기만 한다: Run() 이 레인과 송신을 비운 뒤에 네트워크를 멈추게.
     std::mutex _stopMutex;
     std::condition_variable _stopCondition;
-    bool _stopRequested{false};
+    bool _isStopRequested{false};
 
     // 마지막 멤버여야 한다: 가장 먼저 소멸하며 도는 Ctrl+C 콜백을 기다리므로 콜백이 만지는 위 멤버가 그동안 살아 있다.
     Core::ShutdownSignal _shutdownSignal;

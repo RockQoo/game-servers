@@ -49,23 +49,23 @@ namespace
 int main(const int argc, char* argv[])
 {
     // 실행 인자: [담당 zoneId 목록 "1,2"] [설정 파일] [--channel=N(어디에 와도 된다)].
-    std::vector<std::string_view> positional;
+    std::vector<std::string_view> positionalArgs;
     uint16_t channelValue = Common::kFirstChannel.Value();
-    bool channelValid = true;
+    bool isChannelValid = true;
     constexpr std::string_view kChannelOption = "--channel=";
     for (const std::string_view arg : std::span(argv + 1, static_cast<size_t>(std::max(argc - 1, 0))))
     {
         if (!arg.starts_with(kChannelOption))
         {
-            positional.push_back(arg);
+            positionalArgs.push_back(arg);
             continue;
         }
         const auto value = arg.substr(kChannelOption.size());
         const auto [end, errc] = std::from_chars(value.data(), value.data() + value.size(), channelValue);
-        channelValid = errc == std::errc{} && end == value.data() + value.size() && channelValue != 0;
+        isChannelValid = errc == std::errc{} && end == value.data() + value.size() && channelValue != 0;
     }
 
-    const std::string zoneIdListArg(positional.size() > 0 ? positional[0] : "1");
+    const std::string zoneIdListArg(positionalArgs.size() > 0 ? positionalArgs[0] : "1");
     auto [zoneIds, rejectedTokens] = ParseZoneList(zoneIdListArg);
     const Common::ChannelId channel{channelValue};
 
@@ -97,7 +97,7 @@ int main(const int argc, char* argv[])
                 .KV("Token", token);
         }
 
-        if (!channelValid)
+        if (!isChannelValid)
         {
             LOG.Error(ELogCategory::Zone, "--channel 값이 잘못됐다(1 이상의 정수)");
             return 1;
@@ -127,7 +127,7 @@ int main(const int argc, char* argv[])
         }
 
         // 존 목록만 인자로 받는다: 프로세스마다 다른 유일한 값이라 설정 파일은 같이 쓴다.
-        auto config = LoadConfig(std::string(positional.size() > 1 ? positional[1] : "config/zone.cfg"), {});
+        auto config = LoadConfig(std::string(positionalArgs.size() > 1 ? positionalArgs[1] : "config/zone.cfg"), {});
 
         // 레인·네트워크보다 먼저 읽는다: 서버 스레드는 잠금 없이 읽는다.
         GameData::Load(config.dataDir);

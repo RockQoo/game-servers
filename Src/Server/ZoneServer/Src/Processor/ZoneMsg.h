@@ -55,7 +55,7 @@ struct FromWorldStreamBody final
     PacketId packetId{};
     Core::SessionId clientSessionId{};
     Common::PlayerId playerId{};
-    std::vector<byte> payload;
+    std::vector<byte> payloadBytes;
 
     // 이동 예산은 이 시각으로 잰다: BASIC 이 꺼낸 시각으로 재면 레인이 밀린 만큼이 정상 사용자의 TooFast 가 된다.
     std::chrono::steady_clock::time_point receivedAt{};
@@ -82,7 +82,7 @@ struct TimerTickBody final
 // TICK 큐에 틱이 쌓이지 않게(쌓이면 밀린 틱을 다 돌 때까지 다른 존 메시지도 늦고 큐가 끝없이 자란다).
 struct ZoneTickGate final
 {
-    std::atomic<bool> queued{false};
+    std::atomic<bool> isQueued{false};
     std::atomic<int64_t> mergedBeats{0};
 };
 
@@ -101,5 +101,5 @@ struct FanoutBody final
 {
     std::vector<ClientRoute> targets;
     PacketId innerPacketId{};
-    std::vector<byte> payload;
+    std::vector<byte> payloadBytes;
 };

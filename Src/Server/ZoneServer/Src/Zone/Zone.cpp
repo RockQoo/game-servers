@@ -47,13 +47,13 @@ namespace
 
     // 더 긴 본문은 FromBytes 규칙대로 통과한다(뒤에 붙은 것은 이 빌드가 모르는 새 필드일 수 있다).
     [[nodiscard]] std::optional<GhostNotifyView> ReadGhostNotify(const PacketId packetId,
-                                                                 const std::span<const byte> payload)
+                                                                 const std::span<const byte> payloadBytes)
     {
         std::optional<GhostNotifyView> view;
         Common::GhostNotifies::ForEach([&]<typename TPacket>(std::type_identity<TPacket>)
         {
             if (TPacket packet{};
-                packetId == TPacket::kPacketId && Common::FromBytes(packet, payload) && HasKnownValues(packet))
+                packetId == TPacket::kPacketId && Common::FromBytes(packet, payloadBytes) && HasKnownValues(packet))
             {
                 view = GhostNotifyView{.subject = SubjectOf(packet)};
                 if constexpr (std::is_same_v<TPacket, Common::Z2CAttackNotify>)
@@ -99,11 +99,11 @@ void Zone::SetLimits(const ZoneLimits& limits) noexcept
 
 void Zone::Tick(const UnitTickContext& context)
 {
-    const bool timed = _perf.IsEnabled();
-    auto mark = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    const bool isTimed = _perf.IsEnabled();
+    auto mark = isTimed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     const auto lap = [&](const ZonePerf::EPhase phase)
     {
-        if (timed)
+        if (isTimed)
         {
             const auto now = std::chrono::steady_clock::now();
             _perf.AddPhase(phase, now - mark);
@@ -152,12 +152,12 @@ void Zone::Tick(const UnitTickContext& context)
     lap(ZonePerf::EPhase::Aoi);
 
     // 시야가 이번 틱 값으로 맞은 뒤에 올린다.
-    if (_ghostEnabled)
+    if (_isGhostEnabled)
     {
         SendGhostSync();
     }
     lap(ZonePerf::EPhase::Ghost);
-    if (timed)
+    if (isTimed)
     {
         StorePerfCounts();
     }
@@ -211,10 +211,10 @@ void Zone::LogCasts()
         .KV("DodgedHits", dodgedHits);
 }
 
-void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool byReflect,
+void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute route, const bool isReflectKill,
                          std::vector<Common::UnitId>&& loots, const int32_t exp)
 {
-    if (_killLootGrant == EKillLootGrant::Off || (_killLootGrant == EKillLootGrant::Reflect && !byReflect))
+    if (_killLootGrant == EKillLootGrant::Off || (_killLootGrant == EKillLootGrant::Reflect && !isReflectKill))
     {
         loots.clear();
     }
@@ -261,8 +261,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     // 같은 틱에 출현 -> 사라짐이면 사라짐을 넣을 때 앞의 출현을 지워 마지막 상태(안 보임)가 남게 한다.
     struct Batch
     {
-        std::vector<Common::UnitId> disappeared;
-        std::vector<Common::UnitAppearInfo> appeared;
+        std::vector<Common::UnitId> disappearedIds;
+        std::vector<Common::UnitAppearInfo> appearedInfos;
         ClientRoute route;
     };
     std::unordered_map<Core::SessionId, Batch> batches;
@@ -272,8 +272,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         batch.route = route;
         return batch;
     };
-    const bool farTick = _tickCount % _farMoveTicks == 0;
-    const bool countMoves = _perf.IsEnabled();
+    const bool isFarTick = _tickCount % _farMoveTicks == 0;
+    const bool shouldCountMoves = _perf.IsEnabled();
     ZonePerf::MoveCounts moveCounts;
 
     // 존 이동 중인 사람은 새 존이 시야를 다시 채우므로 받지 않는다.
@@ -289,7 +289,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     {
         if (const auto session = receiverOf(observer))
         {
-            batchOf(*session).appeared.push_back(subject.Describe());
+            batchOf(*session).appearedInfos.push_back(subject.Describe());
         }
     };
     // 한 유닛을 여러 사람에게 보일 때(들어온 쪽)는 처음 필요할 때 한 번만 읽는다: Describe 는 유닛 칸 잠금을 두 번 잡는다.
@@ -302,7 +302,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             {
                 described = subject.Describe();
             }
-            batchOf(*session).appeared.push_back(*described);
+            batchOf(*session).appearedInfos.push_back(*described);
         }
     };
     const auto addDisappear = [&](const Unit& observer, const Common::UnitId subjectId)
@@ -310,8 +310,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         if (const auto session = receiverOf(observer))
         {
             auto& batch = batchOf(*session);
-            std::erase_if(batch.appeared, [subjectId](const auto& info) { return info.unitId == subjectId; });
-            batch.disappeared.push_back(subjectId);
+            std::erase_if(batch.appearedInfos, [subjectId](const auto& info) { return info.unitId == subjectId; });
+            batch.disappearedIds.push_back(subjectId);
         }
     };
 
@@ -321,10 +321,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     {
         Common::UnitMove entry;
         AoiGrid::Cell cell;
-        bool moved{};
-        bool farMoved{};
-        bool counted{};
-        bool player{};
+        bool hasMoved{};
+        bool hasFarMoved{};
+        bool isCounted{};
+        bool isPlayer{};
     };
     struct CellChange
     {
@@ -365,7 +365,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     struct SwapRecord
     {
         Unit::SPtr unit;
-        std::vector<Unit::SPtr> visible;
+        std::vector<Unit::SPtr> visibleUnits;
     };
     // 전제: unit 은 컨테이너(지연 파괴) 또는 이 틱에 더 지우지 않는 고스트 표가 붙든다
     struct CellRecord
@@ -398,7 +398,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             else if (const auto* swap = std::get_if<SwapRecord>(&record))
             {
                 std::optional<Common::UnitAppearInfo> described;
-                for (const auto& other : swap->visible)
+                for (const auto& other : swap->visibleUnits)
                 {
                     if (other->GetUnitId() != swap->unit->GetUnitId())
                     {
@@ -411,18 +411,18 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             {
                 const auto& unit = *cell->unit;
                 std::optional<Common::UnitAppearInfo> described;
-                for (const auto& other : cell->change.lost)
+                for (const auto& other : cell->change.lostUnits)
                 {
                     addDisappear(*other, unit.GetUnitId());
                     addDisappear(unit, other->GetUnitId());
                 }
-                for (const auto& other : cell->change.gained)
+                for (const auto& other : cell->change.gainedUnits)
                 {
                     addAppearOf(*other, unit, described);
                     addAppear(unit, *other);
                 }
                 // Far 에서 Near 로: Far 동안 피격 통지를 안 받아 HP 등이 묵었으므로 출현 통지로 다시 준다.
-                for (const auto& other : cell->change.promoted)
+                for (const auto& other : cell->change.promotedUnits)
                 {
                     addAppearOf(*other, unit, described);
                     addAppear(unit, *other);
@@ -467,7 +467,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     // 격자 칸이 지금 위치와 다를 수 있는데 이동 표시가 없는 유닛(Replace 로 끼운 것): 아래 위치 갱신이 표시와 상관없이
     // 한 번 맞춘다. 재현: GhostTest SwappedInPlayerTakesItsOwnCellOnTheSameTick,
     // PlayerLeavingRightAfterAMoveBecomesAGhostAtTheMovedCell
-    std::vector<Unit::SPtr> realignEntered;
+    std::vector<Unit::SPtr> realignEnteredUnits;
     std::vector<GhostUnit::SPtr> realignGhosts;
 
     {
@@ -482,11 +482,11 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             return entry.lingerTicks != 0 && --entry.lingerTicks == 0;
         });
 
-        for (const auto& unit : changes.removed)
+        for (const auto& unit : changes.removedUnits)
         {
             // 존 이동으로 떠난 사람은 고스트로 바꿔 끼워 사라짐 없이 옆 존 조각이 이어받을 때까지 남긴다. 판단은 World 퇴장 지시의
             // 이유(W2ZLeaveZone)로 한다: 경계 너머 이동은 틱이 취소해 위치가 존 안에 남아 좌표로는 접속 종료와 못 가린다.
-            if (_ghostEnabled && unit->IsPlayer() && unit->LeftByHandoff())
+            if (_isGhostEnabled && unit->IsPlayer() && unit->HasLeftByHandoff())
             {
                 auto ghost = std::make_shared<GhostUnit>(unit->Describe());
                 aoi->Replace(ghost);
@@ -497,7 +497,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             leaveGrid(aoi, unit->GetUnitId());
         }
 
-        for (const auto& unit : changes.entered)
+        for (const auto& unit : changes.enteredUnits)
         {
             // 고스트로 보이던 사람이 들어왔으면 그 자리에 진짜를 끼워 보던 사람이 계속 본다. 그래도 출현 통지는 양쪽에 보낸다:
             // 들어온 사람은 시야를 다시 받아야 하고, 보던 사람의 고스트 값(위치·HP)은 마지막 조각 값이다(HP 는 존을 옮기면 다시 찬다).
@@ -506,7 +506,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 _ghosts.erase(ghost);
                 aoi->Replace(unit);
                 records.emplace_back(SwapRecord{unit, aoi->Visible(unit->GetUnitId())});
-                realignEntered.push_back(unit);
+                realignEnteredUnits.push_back(unit);
                 continue;
             }
             enterGrid(aoi, unit, unit->GetPosition());
@@ -523,7 +523,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         // 상태가 먼저고 통지는 그 뒤다(같은 조각의 통지가 방금 들어온 고스트를 가리킬 수 있다).
         for (const auto& sync : std::exchange(_pendingGhostSyncs, {}))
         {
-            auto& seen = _ghostSeen[sync.zoneId];
+            auto& seen = _ghostSeens[sync.zoneId];
             if (seen.tickSeq != sync.tickSeq)
             {
                 seen = GhostSeen{sync.tickSeq, _tickCount, {}};
@@ -546,7 +546,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     }
                     entry.source = sync.zoneId;
                     entry.lingerTicks = 0;
-                    entry.handingOff = state.handingOff;
+                    entry.isHandingOff = state.handingOff;
                     entry.unit->SetState(state.unit);
 
                     entry.unit->Get<MoveComponent>().WLock()->TeleportIfChanged(state.unit.position.x,
@@ -578,7 +578,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 {
                     return false;
                 }
-                if (entry.handingOff)
+                if (entry.isHandingOff)
                 {
                     entry.lingerTicks = kGhostLingerTicks;
                     return false;
@@ -589,7 +589,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         }
 
         // 상태 기반이라 "없음"은 다음 조각이 말해 주는데, 링크가 끊기거나 그 존이 고스트를 끄면 다음 조각이 영영 안 온다.
-        for (auto seenIt = _ghostSeen.begin(); seenIt != _ghostSeen.end();)
+        for (auto seenIt = _ghostSeens.begin(); seenIt != _ghostSeens.end();)
         {
             if (_tickCount - seenIt->second.lastTick < kGhostStaleTicks)
             {
@@ -600,18 +600,18 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             eraseGhostsIf(aoi, [source](const Common::UnitId /*unitId*/, const GhostEntry& entry) {
                 return entry.source == source && entry.lingerTicks == 0;
             });
-            seenIt = _ghostSeen.erase(seenIt);
+            seenIt = _ghostSeens.erase(seenIt);
         }
 
         // 잠금 순서는 격자 -> 유닛 이동 모델(AoiGrid 주석)이다.
-        const auto updatePosition = [&](Unit& unit, const bool force = false)
+        const auto updatePosition = [&](Unit& unit, const bool isForced = false)
         {
             // 서 있는 유닛(룻·쉬는 몬스터 포함)은 격자도 이동 알림도 바뀔 것이 없다.
-            if (!force && !unit.MayHaveMoved())
+            if (!isForced && !unit.HasMoveMark())
             {
                 return;
             }
-            const auto [position, moved, farMoved] = unit.Get<MoveComponent>().WLock()->TakeMovedState(farTick);
+            const auto [position, hasMoved, hasFarMoved] = unit.Get<MoveComponent>().WLock()->TakeMovedState(isFarTick);
 
             auto cellChange = aoi->Move(unit.GetUnitId(), position.x, position.y);
             const auto newCell = cellChange ? std::optional{cellChange->to} : std::nullopt;
@@ -621,18 +621,19 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 {
                     cellChanges.insert_or_assign(unit.GetUnitId(), CellChange{cellChange->from, movers.size()});
                 }
-                if (!cellChange->lost.empty() || !cellChange->gained.empty() || !cellChange->promoted.empty())
+                if (!cellChange->lostUnits.empty() || !cellChange->gainedUnits.empty()
+                    || !cellChange->promotedUnits.empty())
                 {
                     records.emplace_back(CellRecord{&unit, std::move(*cellChange)});
                 }
             }
 
             // 입력이 몇 번 왔든 Near 에는 틱마다 한 줄, Far 에는 Far 틱에만 마지막 위치 한 줄.
-            if (moved || farMoved)
+            if (hasMoved || hasFarMoved)
             {
                 // 고스트는 이 존 유닛이 아니라 세지 않는다.
-                const bool counted = countMoves && unit.GetType() != Unit::EType::Ghost;
-                if (counted)
+                const bool isCounted = shouldCountMoves && unit.GetType() != Unit::EType::Ghost;
+                if (isCounted)
                 {
                     ++moveCounts.units;
                     moveCounts.players += unit.IsPlayer() ? 1 : 0;
@@ -640,8 +641,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 const auto cell = newCell ? newCell : aoi->FindCell(unit.GetUnitId());
                 if (cell)
                 {
-                    movers.push_back(Mover{Common::UnitMove{unit.GetUnitId(), position}, *cell, moved, farMoved,
-                                           counted, unit.IsPlayer()});
+                    movers.push_back(Mover{Common::UnitMove{unit.GetUnitId(), position}, *cell, hasMoved, hasFarMoved,
+                                           isCounted, unit.IsPlayer()});
                 }
             }
         };
@@ -649,7 +650,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         _unitContainer.ForEachReadied(updatePosition);
         // 고스트 이동보다 먼저 맞춘다: 들어온 사람이 받는 고스트 이동은 새 칸 기준이어야 방금 사라진 고스트의 이동을 받지 않는다.
         // 위에서 이미 맞췄으면 칸 변화가 없어 아무것도 더하지 않는다.
-        for (const auto& unit : realignEntered)
+        for (const auto& unit : realignEnteredUnits)
         {
             updatePosition(*unit, true);
         }
@@ -668,7 +669,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         const auto aoi = _aoi.RLock();
 
         // 받는 사람을 칸마다 모은다(칸을 옮긴 사람은 따로).
-        std::vector<int32_t> groupOfCell(aoi->CellCount(), -1);
+        std::vector<int32_t> cellGroups(aoi->CellCount(), -1);
         aoi->ForEachOccupiedCell([&](const AoiGrid::Cell cell, const std::span<const Unit::SPtr> units)
         {
             for (const auto& unit : units)
@@ -684,7 +685,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                         MovedReceiver{*route, change->second.from, cell, change->second.firstMoverAtNewCell, {}});
                     continue;
                 }
-                auto& group = groupOfCell[aoi->IndexOf(cell)];
+                auto& group = cellGroups[aoi->IndexOf(cell)];
                 if (group < 0)
                 {
                     group = static_cast<int32_t>(moveGroups.size());
@@ -697,10 +698,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         // 입력이 몇 번 왔든 Near 에는 틱마다 한 줄, Far 에는 Far 틱에만 마지막 위치 한 줄.
         const auto addRecipients = [&](const Mover& mover, const size_t count)
         {
-            if (mover.counted)
+            if (mover.isCounted)
             {
                 moveCounts.recipients += count;
-                moveCounts.playerRecipients += mover.player ? count : 0;
+                moveCounts.playerRecipients += mover.isPlayer ? count : 0;
             }
         };
         for (size_t index = 0; index < movers.size(); ++index)
@@ -708,8 +709,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             const auto& mover = movers[index];
             aoi->ForEachCellInView(mover.cell, [&](const AoiGrid::Cell cell, const AoiGrid::ERange range)
             {
-                const auto group = groupOfCell[aoi->IndexOf(cell)];
-                if (group < 0 || !(range == AoiGrid::ERange::Near ? mover.moved : mover.farMoved))
+                const auto group = cellGroups[aoi->IndexOf(cell)];
+                if (group < 0 || !(range == AoiGrid::ERange::Near ? mover.hasMoved : mover.hasFarMoved))
                 {
                     return;
                 }
@@ -721,7 +722,7 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             {
                 const auto range = AoiGrid::RangeBetween(
                     mover.cell, index < receiver.firstMoverAtNewCell ? receiver.from : receiver.to);
-                if (range && (*range == AoiGrid::ERange::Near ? mover.moved : mover.farMoved))
+                if (range && (*range == AoiGrid::ERange::Near ? mover.hasMoved : mover.hasFarMoved))
                 {
                     receiver.moves.push_back(mover.entry);
                     addRecipients(mover, 1);
@@ -729,15 +730,15 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             }
         }
     }
-    if (countMoves)
+    if (shouldCountMoves)
     {
         _perf.AddMoves(moveCounts);
     }
 
     for (auto& [sessionId, batch] : batches)
     {
-        FanoutChunked<Common::Z2CUnitDisappear>(batch.route, batch.disappeared);
-        FanoutChunked<Common::Z2CUnitAppear>(batch.route, batch.appeared);
+        FanoutChunked<Common::Z2CUnitDisappear>(batch.route, batch.disappearedIds);
+        FanoutChunked<Common::Z2CUnitAppear>(batch.route, batch.appearedInfos);
     }
     for (const auto& group : moveGroups)
     {
@@ -773,14 +774,14 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     }
 }
 
-void Zone::NotifyAttack(Common::Z2CAttackNotify notify, const bool killed) const
+void Zone::NotifyAttack(Common::Z2CAttackNotify notify, const bool isKilled) const
 {
     // 바이트를 고스트 이벤트와 같이 쓰므로 패킷 구조체를 받는 FanoutTo 를 쓰지 않는다.
     Common::AssertDirection<Common::Z2CAttackNotify, Common::EPacketDirection::Z2C>();
     notify.zoneId = GetZoneId();
     auto bytes = Common::ToBytes(notify);
-    QueueGhostEvent<Common::Z2CAttackNotify>(notify.target, killed, bytes);
-    auto sessions = killed ? SessionsVisible(notify.target) : SessionsNear(notify.target);
+    QueueGhostEvent<Common::Z2CAttackNotify>(notify.target, isKilled, bytes);
+    auto sessions = isKilled ? SessionsVisible(notify.target) : SessionsNear(notify.target);
     AddAttackerSession(sessions, notify.attacker);
     FanoutTo(std::move(sessions), Common::Z2CAttackNotify::kPacketId, std::move(bytes));
 }
@@ -798,10 +799,10 @@ void Zone::AddAttackerSession(std::vector<ClientRoute>& sessions, const Common::
     }
 }
 
-void Zone::QueueGhostEventBytes(const Common::UnitId unitId, const bool visibleRange, const PacketId packetId,
-                           const std::vector<byte>& payload) const
+void Zone::QueueGhostEventBytes(const Common::UnitId unitId, const bool isVisibleRange, const PacketId packetId,
+                           const std::vector<byte>& payloadBytes) const
 {
-    if (!_ghostEnabled)
+    if (!_isGhostEnabled)
     {
         return;
     }
@@ -820,9 +821,9 @@ void Zone::QueueGhostEventBytes(const Common::UnitId unitId, const bool visibleR
     _ghostEvents.Push(Common::GhostEvent{
         .subject = unitId,
         .position = position,
-        .visibleRange = visibleRange,
+        .visibleRange = isVisibleRange,
         .innerPacketId = static_cast<uint16_t>(packetId),
-        .payload = payload,
+        .payload = payloadBytes,
     });
 }
 
@@ -1019,7 +1020,7 @@ std::vector<ZoneCrossing> Zone::TakeCrossings()
 }
 
 bool Zone::Handle(const Common::PlayerId playerId, const PacketId packetId,
-                  const std::span<const byte> payload, const std::chrono::steady_clock::time_point receivedAt)
+                  const std::span<const byte> payloadBytes, const std::chrono::steady_clock::time_point receivedAt)
 {
     const auto player = _unitContainer.FindPlayer(Common::UnitId{playerId.Value()});
     if (!player)
@@ -1027,11 +1028,11 @@ bool Zone::Handle(const Common::PlayerId playerId, const PacketId packetId,
         return false;
     }
 
-    player->Handle(*this, packetId, payload, receivedAt);
+    player->Handle(*this, packetId, payloadBytes, receivedAt);
     return true;
 }
 
-void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
+void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payloadBytes,
                   const Core::SessionId excludeClientSessionId) const
 {
     auto targets = _unitContainer.CollectClientRoutes();
@@ -1039,14 +1040,15 @@ void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
     {
         return route.clientSessionId == excludeClientSessionId;
     });
-    FanoutTo(std::move(targets), innerPacketId, std::move(payload));
+    FanoutTo(std::move(targets), innerPacketId, std::move(payloadBytes));
 }
 
 void Zone::FanoutTo(std::vector<ClientRoute>&& targets, const PacketId innerPacketId,
-                    std::vector<byte>&& payload) const
+                    std::vector<byte>&& payloadBytes) const
 {
     // 대상 목록(부른 쪽이 만든 것)은 여기서만 센다. 빈 vector 는 힙을 잡지 않아 용량 > 0 만 센다.
-    Core::CountAlloc(Core::EAllocSite::Fanout, (targets.capacity() > 0 ? 1 : 0) + (payload.capacity() > 0 ? 1 : 0));
+    Core::CountAlloc(Core::EAllocSite::Fanout,
+                     (targets.capacity() > 0 ? 1 : 0) + (payloadBytes.capacity() > 0 ? 1 : 0));
     if (_fanoutRouteObserver)
     {
         _fanoutRouteObserver(targets);
@@ -1056,7 +1058,7 @@ void Zone::FanoutTo(std::vector<ClientRoute>&& targets, const PacketId innerPack
         const auto sessions = targets
             | std::views::transform([](const ClientRoute& route) { return route.clientSessionId; })
             | std::ranges::to<std::vector>();
-        _fanoutObserver(sessions, innerPacketId, payload);
+        _fanoutObserver(sessions, innerPacketId, payloadBytes);
         return;
     }
 
@@ -1069,11 +1071,11 @@ void Zone::FanoutTo(std::vector<ClientRoute>&& targets, const PacketId innerPack
     Core::PushMsg<Core::EProducerType::Broadcast>(
         EZoneMsg::Fanout, target.broadcast, target.broadcastOwner,
         FanoutBody{std::move(targets), innerPacketId,
-                   std::move(payload)});
+                   std::move(payloadBytes)});
 }
 
 void Zone::SendToClient(const Core::SessionId clientSessionId, const PacketId innerPacketId,
-                        const std::span<const byte> payload) const
+                        const std::span<const byte> payloadBytes) const
 {
     const auto worldSession = _worldLink.Get();
     if (!worldSession)
@@ -1081,5 +1083,5 @@ void Zone::SendToClient(const Core::SessionId clientSessionId, const PacketId in
         return;
     }
 
-    Common::SendRelay(worldSession, PacketId::Z2WRelay, clientSessionId, innerPacketId, payload);
+    Common::SendRelay(worldSession, PacketId::Z2WRelay, clientSessionId, innerPacketId, payloadBytes);
 }

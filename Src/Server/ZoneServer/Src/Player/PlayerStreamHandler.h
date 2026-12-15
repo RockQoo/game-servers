@@ -15,7 +15,7 @@ public:
     static void Init();
 
     static void Dispatch(const PlayerContext& context, const PacketId packetId,
-                         const std::span<const byte> payload);
+                         const std::span<const byte> payloadBytes);
 
 private:
     // 상태를 바꾸지 않고 브로드캐스트뿐인 것만 여기 둔다. 작업 단위를 여는 콘텐츠·컴포넌트의 패킷은 각자 파일에서 받는다.
