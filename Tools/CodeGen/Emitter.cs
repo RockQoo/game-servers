@@ -37,26 +37,26 @@ public static partial class Emitter
         w.Line("#pragma once");
         w.Line();
 
-        var consts = file.Consts.Where(c => c.Cpp).ToList();
-        var std = new SortedSet<string>(StringComparer.Ordinal) { "cstdint" };
+        var consts = file.Consts.Where(c => c.IsInCpp).ToList();
+        var stdIncludes = new SortedSet<string>(StringComparer.Ordinal) { "cstdint" };
         if (consts.Any(c => c.Type.IsSize))
         {
-            std.Add("cstddef");
+            stdIncludes.Add("cstddef");
         }
 
-        if (file.Enums.Any(e => e.CppValues || e.CppNames))
+        if (file.Enums.Any(e => e.HasCppValues || e.HasCppNames))
         {
-            std.Add("array");
+            stdIncludes.Add("array");
         }
 
         var includes = new SortedSet<string>(file.CppIncludes, StringComparer.Ordinal);
-        if (file.Enums.Any(e => e.CppNames))
+        if (file.Enums.Any(e => e.HasCppNames))
         {
             includes.Add("Server/Core/Src/Base/EnumNames.h");
         }
 
-        CppWireIncludes(file, target, wire, std, includes);
-        foreach (var header in std)
+        CppWireIncludes(file, target, wire, stdIncludes, includes);
+        foreach (var header in stdIncludes)
         {
             w.Line($"#include <{header}>");
         }
@@ -85,17 +85,17 @@ public static partial class Emitter
         w.Line();
         w.Line($"namespace {target.Namespace}");
         w.Line("{");
-        var first = true;
+        var isFirst = true;
         foreach (var def in file.Enums)
         {
-            if (!first)
+            if (!isFirst)
             {
                 w.Line();
             }
 
-            first = false;
+            isFirst = false;
             CppEnum(w, def);
-            if (def.CppValues)
+            if (def.HasCppValues)
             {
                 w.Line();
                 w.Line(1, $"// {def.Name} 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.");
@@ -119,7 +119,7 @@ public static partial class Emitter
                 w.Line(1, "}");
             }
 
-            if (def.CppNames)
+            if (def.HasCppNames)
             {
                 w.Line();
                 w.Line(1, $"// {def.Name} 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.");
@@ -135,24 +135,24 @@ public static partial class Emitter
 
         foreach (var def in consts)
         {
-            if (!first)
+            if (!isFirst)
             {
                 w.Line();
             }
 
-            first = false;
+            isFirst = false;
             CppComment(w, 1, def.Doc);
             var type = def.CppType ?? def.Type.Cpp;
-            var (value, note) = ConstValue(def, intValues, cpp: true, name => "k" + name);
+            var (value, note) = ConstValue(def, intValues, isCpp: true, name => "k" + name);
             w.Line(1, (def.CppType is null
                 ? $"inline constexpr {type} {def.CppName} = {value};"
                 : $"inline constexpr {type} {def.CppName}{{{value}}};") + note);
         }
 
-        CppWire(w, file, wire, first);
+        CppWire(w, file, wire, isFirst);
         w.Line("}");
 
-        var usings = file.Enums.Where(e => e.CppGlobalUsing).ToList();
+        var usings = file.Enums.Where(e => e.HasCppGlobalUsing).ToList();
         if (usings.Count > 0)
         {
             w.Line();
@@ -171,15 +171,15 @@ public static partial class Emitter
         CppComment(w, 1, def.Doc);
         w.Line(1, $"enum class {def.Name} : {def.Type.Cpp}");
         w.Line(1, "{");
-        var firstGroup = true;
+        var isFirstGroup = true;
         foreach (var group in def.Groups)
         {
-            if (!firstGroup)
+            if (!isFirstGroup)
             {
                 w.Line();
             }
 
-            firstGroup = false;
+            isFirstGroup = false;
             if (GroupTitle(group) is { } title)
             {
                 w.Line(2, title);
@@ -190,11 +190,11 @@ public static partial class Emitter
             {
                 CppComment(w, 2, value.Doc);
                 w.Line(2,
-                    $"{value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: true)},");
+                    $"{value.Name} = {IntLiteral(value.Value, value.IsHex, value.HexDigits, def.Type, isCpp: true)},");
             }
         }
 
-        if (ReservedLine(def, cs: false) is { } reserved)
+        if (ReservedLine(def, isCs: false) is { } reserved)
         {
             w.Line();
             w.Line(2, reserved);
@@ -220,13 +220,13 @@ public static partial class Emitter
         var w = new Writer();
         w.Raw(Header(file));
         w.Line($"namespace {target.Namespace};");
-        var any = false;
+        var hasAny = false;
 
         foreach (var def in file.Enums.Where(e => e.CsName is not null))
         {
             w.Line();
-            any = true;
-            if (def.CsConsts)
+            hasAny = true;
+            if (def.HasCsConsts)
             {
                 CsConstEnum(w, def, wire);
             }
@@ -236,34 +236,34 @@ public static partial class Emitter
             }
         }
 
-        var consts = file.Consts.Where(c => c.Cs).ToList();
+        var consts = file.Consts.Where(c => c.IsInCs).ToList();
         foreach (var className in consts.Select(c => c.CsClass!).Distinct())
         {
             w.Line();
-            any = true;
+            hasAny = true;
             var cls = classes[className];
             CsDoc(w, 0, cls.Doc);
             w.Line(cls.IsStatic ? $"public static partial class {className}" : $"public partial class {className}");
             w.Line("{");
-            var first = true;
+            var isFirst = true;
             foreach (var def in consts.Where(c => c.CsClass == className))
             {
-                if (!first)
+                if (!isFirst)
                 {
                     w.Line();
                 }
 
-                first = false;
+                isFirst = false;
                 CsDoc(w, 1, def.Doc);
-                var (value, note) = ConstValue(def, intValues, cpp: false, name => allConsts[name].CsQualified);
+                var (value, note) = ConstValue(def, intValues, isCpp: false, name => allConsts[name].CsQualified);
                 w.Line(1, $"public const {def.Type.Cs} {def.CsName} = {value};{note}");
             }
 
             w.Line("}");
         }
 
-        any |= CsWire(w, file, wire);
-        return any ? w.ToString() : "";
+        hasAny |= CsWire(w, file, wire);
+        return hasAny ? w.ToString() : "";
     }
 
     private static void CsEnum(Writer w, EnumDef def)
@@ -271,21 +271,21 @@ public static partial class Emitter
         CsDoc(w, 0, def.Doc);
         w.Line($"public enum {def.CsName} : {def.Type.Cs}");
         w.Line("{");
-        var firstGroup = true;
-        foreach (var group in def.Groups.Where(g => g.Cs))
+        var isFirstGroup = true;
+        foreach (var group in def.Groups.Where(g => g.IsInCs))
         {
-            var values = group.Values.Where(v => v.Cs).ToList();
+            var values = group.Values.Where(v => v.IsInCs).ToList();
             if (values.Count == 0)
             {
                 continue;
             }
 
-            if (!firstGroup)
+            if (!isFirstGroup)
             {
                 w.Line();
             }
 
-            firstGroup = false;
+            isFirstGroup = false;
             if (GroupTitle(group) is { } title)
             {
                 w.Line(1, title);
@@ -300,11 +300,11 @@ public static partial class Emitter
             {
                 CsDoc(w, 1, value.Doc);
                 w.Line(1,
-                    $"{value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: false)},");
+                    $"{value.Name} = {IntLiteral(value.Value, value.IsHex, value.HexDigits, def.Type, isCpp: false)},");
             }
         }
 
-        if (ReservedLine(def, cs: true) is { } reserved)
+        if (ReservedLine(def, isCs: true) is { } reserved)
         {
             w.Line();
             w.Line(1, reserved);
@@ -322,19 +322,19 @@ public static partial class Emitter
             : $"// {def.Name}(Schema 열거형)의 값. 손 코드 쪽 partial 클래스가 본문 해석 함수를 가진다.");
         w.Line($"public static partial class {def.CsName}");
         w.Line("{");
-        var first = true;
-        foreach (var value in def.Groups.Where(g => g.Cs).SelectMany(g => g.Values).Where(v => v.Cs))
+        var isFirst = true;
+        foreach (var value in def.Groups.Where(g => g.IsInCs).SelectMany(g => g.Values).Where(v => v.IsInCs))
         {
-            if (!first && value.Doc is not null)
+            if (!isFirst && value.Doc is not null)
             {
                 w.Line();
             }
 
-            first = false;
+            isFirst = false;
             CsDoc(w, 1, value.Doc);
             w.Line(1,
                 $"public const {def.Type.Cs} {value.Name} = " +
-                $"{IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: false)};");
+                $"{IntLiteral(value.Value, value.IsHex, value.HexDigits, def.Type, isCpp: false)};");
         }
 
         CsPayloadReaders(w, def, wire);
@@ -374,10 +374,11 @@ public static partial class Emitter
         : group.Range is { } r ? $"// ---- {group.Name} ({r.Min} ~ {r.Max}) ----" : $"// ---- {group.Name} ----";
 
     // C# 은 만들지 않는 대역(cs: false)의 range 안 예약값을 뺀다. 어느 대역 range 에도 들지 않는 값은 양쪽에 둔다.
-    private static string? ReservedLine(EnumDef def, bool cs)
+    private static string? ReservedLine(EnumDef def, bool isCs)
     {
-        var values = def.Reserved.Select(r => r.Value)
-            .Where(value => !cs || !def.Groups.Any(g => !g.Cs && g.Range is { } r && value >= r.Min && value <= r.Max))
+        var values = def.ReservedValues.Select(r => r.Value)
+            .Where(value =>
+                !isCs || !def.Groups.Any(g => !g.IsInCs && g.Range is { } r && value >= r.Min && value <= r.Max))
             .Order()
             .ToList();
         return values.Count == 0 ? null : $"// 예약(쓰지 않는 값, 재사용 금지): {string.Join(", ", values)}";
@@ -402,20 +403,20 @@ public static partial class Emitter
     // 정수 식은 식을 그대로 내면 피연산자 타입·리터럴 뜻이 언어마다 달라 값이 갈리므로 계산한 값을 내고 식은 주석으로만 남긴다.
     // float 식은 FloatExpr 모양 검사를 거쳐 그대로 낸다.
     private static (string Value, string Note) ConstValue(ConstDef def, IReadOnlyDictionary<string, Int64> intValues,
-        bool cpp,
+        bool isCpp,
                                                           Func<string, string> name)
     {
         if (def.Expr is not { } expr)
         {
-            return (Literal(def.Literal!, def.Type, cpp), "");
+            return (Literal(def.Literal!, def.Type, isCpp), "");
         }
 
         return def.Type.IsInteger
-            ? (IntLiteral(intValues[def.Name], false, 0, def.Type, cpp), " // = " + Substitute(expr, name))
+            ? (IntLiteral(intValues[def.Name], false, 0, def.Type, isCpp), " // = " + Substitute(expr, name))
             : (Substitute(expr, name), "");
     }
 
-    private static string Literal(string literal, TypeInfo type, bool cpp)
+    private static string Literal(string literal, TypeInfo type, bool isCpp)
     {
         if (!type.IsInteger)
         {
@@ -429,18 +430,18 @@ public static partial class Emitter
             return text + "f";
         }
 
-        var hex = literal.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
-        var value = hex ? Convert.ToInt64(literal[2..], 16) : Int64.Parse(literal, CultureInfo.InvariantCulture);
-        return IntLiteral(value, hex, hex ? literal.Length - 2 : 0, type, cpp);
+        var isHex = literal.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+        var value = isHex ? Convert.ToInt64(literal[2..], 16) : Int64.Parse(literal, CultureInfo.InvariantCulture);
+        return IntLiteral(value, isHex, isHex ? literal.Length - 2 : 0, type, isCpp);
     }
 
-    private static string IntLiteral(Int64 value, bool hex, Int32 digits, TypeInfo type, bool cpp)
+    private static string IntLiteral(Int64 value, bool isHex, Int32 digits, TypeInfo type, bool isCpp)
     {
-        var text = hex && value >= 0
+        var text = isHex && value >= 0
             ? "0x" + value.ToString("X" + digits, CultureInfo.InvariantCulture)
             : value.ToString(CultureInfo.InvariantCulture);
         // C++ 은 int 범위를 넘는 리터럴이 long long 이 되도록 접미사를 붙인다(int64 상수).
-        return cpp && type.Name == "int64" && (value > Int32.MaxValue || value < Int32.MinValue) ? text + "LL" : text;
+        return isCpp && type.Name == "int64" && (value > Int32.MaxValue || value < Int32.MinValue) ? text + "LL" : text;
     }
 
     private sealed class Writer

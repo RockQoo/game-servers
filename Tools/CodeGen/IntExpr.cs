@@ -80,7 +80,7 @@ public static class IntExpr
                 {
                     value = Check(Apply(value, ParseUnary(), (a, b) => checked(a * b)));
                 }
-                else if (Peek('/') || Peek('%'))
+                else if (IsNext('/') || IsNext('%'))
                 {
                     var isMod = text[_pos++] == '%';
                     var divisor = ParseUnary();
@@ -203,11 +203,11 @@ public static class IntExpr
             }
         }
 
-        private bool Peek(char c) => _pos < text.Length && text[_pos] == c;
+        private bool IsNext(char c) => _pos < text.Length && text[_pos] == c;
 
         private bool Eat(char c)
         {
-            if (!Peek(c))
+            if (!IsNext(c))
             {
                 return false;
             }

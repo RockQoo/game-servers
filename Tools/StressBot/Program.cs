@@ -113,7 +113,7 @@ await Task.WhenAll(tasks).ConfigureAwait(false);
 // 봇이 모두 먼저 끝났으면(접속 실패 등) 준비 기다리기·보고를 멈춘다
 stopActing.Cancel();
 await report.ConfigureAwait(false);
-var prepared = await measure.ConfigureAwait(false);
+var isPrepared = await measure.ConfigureAwait(false);
 
 // 끝날 때는 봇이 멈춰 있어 공백이 0이다. 실행 중에 본 가장 긴 공백으로 판정한다.
 var maxSilent = Math.Max(Stats.MaxSilentSeconds, bots.Max(bot => bot.SilentSeconds));
@@ -121,7 +121,7 @@ Console.WriteLine();
 Console.WriteLine($"[stress] 끝 {clock.Elapsed.TotalSeconds:F0}초 -- {Line(bots, options)}");
 Console.WriteLine($"[stress] 끊김 이유: {Join(Stats.CloseReasons)}");
 Console.WriteLine($"[stress] 직업(서버가 알려 준 것:수): {Join(Stats.Classes)}");
-Console.WriteLine($"[stress] 줍기 거절(오류 코드:수): {Join(Stats.PickupRejected)}");
+Console.WriteLine($"[stress] 줍기 거절(오류 코드:수): {Join(Stats.PickupRejectCodes)}");
 Console.WriteLine($"[stress] 이동 거절(서버 보정, 이유:수): {Join(Stats.MoveCorrectReasons)} (보낸 이동 {Stats.MovesSent})");
 Console.WriteLine($"[stress] 결과 없이 버린 줍기(지연 짝 맞추기, 5초): {Stats.PickupsLost}");
 Console.WriteLine(
@@ -131,14 +131,14 @@ Console.WriteLine(
     $"{Stats.MoveAcksCleared}, 서버가 한 틱에 합침 {Stats.MoveAcksMerged}");
 
 var goldBots = bots.Where(bot => bot.Gold >= 0).ToList();
-var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(group => group.Key)
-    .Select(group => $"{(Int32)group.Key}:{group.Sum(pair => pair.Value)}");
+var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(itemPairs => itemPairs.Key)
+    .Select(itemPairs => $"{(Int32)itemPairs.Key}:{itemPairs.Sum(pair => pair.Value)}");
 Console.WriteLine(
     $"[stress] 봇이 받은 결과 -- 골드 합 {goldBots.Sum(bot => bot.Gold)}(봇 {goldBots.Count}명), 아이템(종류:개수) " +
     $"{string.Join(",", items)}");
 var levelBots = bots.Where(bot => bot.Level.Level > 0).ToList();
-var levels = levelBots.GroupBy(bot => bot.Level.Level).OrderBy(group => group.Key)
-    .Select(group => $"{group.Key}:{group.Count()}");
+var levels = levelBots.GroupBy(bot => bot.Level.Level).OrderBy(sameLevelBots => sameLevelBots.Key)
+    .Select(sameLevelBots => $"{sameLevelBots.Key}:{sameLevelBots.Count()}");
 Console.WriteLine(
     $"[stress] 레벨 -- 레벨 합 {levelBots.Sum(bot => bot.Level.Level)}, 경험치 합 " +
     $"{levelBots.Sum(bot => (Int64)bot.Level.Exp)}(봇 {levelBots.Count}명), " +
@@ -158,12 +158,13 @@ else if (options.Mode == "handoff")
 }
 
 // 시험 중에 서버가 끊은 연결도 실패다(끝낼 때 봇이 스스로 닫는 것은 세지 않는다).
-var failed = !prepared || Stats.Entered < options.Bots || maxSilent > options.StallSeconds || Stats.Disconnected > 0;
-Console.WriteLine(failed
-    ? $"[stress] 실패: 준비 {(prepared ? "끝" : "못 끝냄(측정 없음)")}, 입장 {Stats.Entered}/{options.Bots}, 이동 확인 최대 공백 " +
+var hasFailed = !isPrepared || Stats.Entered < options.Bots || maxSilent > options.StallSeconds
+    || Stats.Disconnected > 0;
+Console.WriteLine(hasFailed
+    ? $"[stress] 실패: 준비 {(isPrepared ? "끝" : "못 끝냄(측정 없음)")}, 입장 {Stats.Entered}/{options.Bots}, 이동 확인 최대 공백 " +
     $"{maxSilent:F1}초, 끊김 {Stats.Disconnected}"
     : "[stress] 통과");
-return failed ? 1 : 0;
+return hasFailed ? 1 : 0;
 
 // false = 측정 없이 끝남(준비 시간 초과, 또는 준비 전에 Ctrl+C·봇이 모두 끝남).
 static async Task<bool> MeasureLoop(List<Bot> bots, Options options, CancellationTokenSource stopActing)
@@ -171,13 +172,13 @@ static async Task<bool> MeasureLoop(List<Bot> bots, Options options, Cancellatio
     var prepareClock = Stopwatch.StartNew();
     try
     {
-        while (!bots.All(bot => bot.Ready))
+        while (!bots.All(bot => bot.IsReady))
         {
             if (prepareClock.Elapsed.TotalSeconds > options.PrepareTimeoutSeconds)
             {
                 Console.WriteLine(
                     $"[stress] 준비 시간 초과 {options.PrepareTimeoutSeconds:F0}초: 준비 " +
-                    $"{bots.Count(bot => bot.Ready)}/{bots.Count}, 입장 {Stats.Entered}");
+                    $"{bots.Count(bot => bot.IsReady)}/{bots.Count}, 입장 {Stats.Entered}");
                 stopActing.Cancel();
                 return false;
             }
@@ -209,7 +210,7 @@ static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, C
         while (!stop.IsCancellationRequested)
         {
             await Task.Delay(TimeSpan.FromSeconds(options.ReportSeconds), stop).ConfigureAwait(false);
-            var stalled = bots.Where(bot => bot.SilentSeconds > options.StallSeconds).ToList();
+            var stalledBots = bots.Where(bot => bot.SilentSeconds > options.StallSeconds).ToList();
             Stats.MaxSilentSeconds = Math.Max(Stats.MaxSilentSeconds, bots.Max(bot => bot.SilentSeconds));
             // 봇은 0.1초마다 받은 것을 꺼내므로 이 값은 0.1초 단위로 뭉툭하다(평균 100 근처가 정상). 레인이 멈추면 크게 뛴다.
             var (avgMs, maxMs, count) = Stats.TakePickupLatency();
@@ -221,11 +222,11 @@ static async Task ReportLoop(List<Bot> bots, Options options, Stopwatch clock, C
             } + $" moveAckMs {Stats.MoveAckLatency.Take()}";
             Console.WriteLine($"[stress] {clock.Elapsed.TotalSeconds,4:F0}s {Line(bots, options)} " +
                               $"pickupMs={avgMs:F1}/{maxMs:F0}(n={count}){measured}");
-            if (stalled.Count > 0)
+            if (stalledBots.Count > 0)
             {
-                Console.WriteLine($"[stress] STALL 봇 {stalled.Count}개가 {options.StallSeconds}초 넘게 이동 확인을 못 받았다 " +
-                                  $"(최대 {stalled.Max(bot => bot.SilentSeconds):F1}초, 예: " +
-                                  $"#{string.Join(",#", stalled.Take(5).Select(bot => bot.Index))})");
+                Console.WriteLine($"[stress] STALL 봇 {stalledBots.Count}개가 {options.StallSeconds}초 넘게 이동 확인을 못 받았다 " +
+                                  $"(최대 {stalledBots.Max(bot => bot.SilentSeconds):F1}초, 예: " +
+                                  $"#{string.Join(",#", stalledBots.Take(5).Select(bot => bot.Index))})");
             }
         }
     }
@@ -249,5 +250,7 @@ static string Line(List<Bot> bots, Options options) =>
     $"warned={Stats.WarnedAttacks} " +
     $"leadMs={(Stats.WarnedAttacks > 0 ? (double)Stats.LeadSumMs / Stats.WarnedAttacks : 0):F0}";
 
-static string Join<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, Int64> map) where TKey : notnull =>
-    map.IsEmpty ? "-" : string.Join(", ", map.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}:{pair.Value}"));
+static string Join<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, Int64> counts) where TKey : notnull =>
+    counts.IsEmpty
+        ? "-"
+        : string.Join(", ", counts.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}:{pair.Value}"));

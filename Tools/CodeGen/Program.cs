@@ -10,8 +10,8 @@ using CodeGen;
 
 Console.OutputEncoding = new UTF8Encoding(false);
 
-var check = args.Contains("--check");
-var selfTest = args.Contains("--self-test");
+var isCheck = args.Contains("--check");
+var isSelfTest = args.Contains("--self-test");
 var rootIndex = Array.IndexOf(args, "--root");
 var root = rootIndex >= 0 && rootIndex + 1 < args.Length ? Path.GetFullPath(args[rootIndex + 1]) : FindRoot();
 if (root is null)
@@ -29,7 +29,7 @@ var targets = new Dictionary<string, Target>
     ["cppData"] = new("Src/Server/ZoneServer/Src/Data/Gen", ""),
 };
 
-if (selfTest)
+if (isSelfTest)
 {
     return RunSelfTest(root);
 }
@@ -48,7 +48,7 @@ if (errors.Count > 0)
     return 1;
 }
 
-return check ? Check(root, outputs, targets.Values) : Write(root, outputs, targets.Values);
+return isCheck ? Check(root, outputs, targets.Values) : Write(root, outputs, targets.Values);
 
 static string? FindRoot()
 {
@@ -85,9 +85,10 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
         }
     }
 
-    foreach (var group in files.GroupBy(f => f.OutputName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+    foreach (var sameNameFiles in files.GroupBy(f => f.OutputName, StringComparer.OrdinalIgnoreCase)
+                 .Where(groupFiles => groupFiles.Count() > 1))
     {
-        errors.Add($"{string.Join(", ", group.Select(f => f.RelPath))}: 출력 파일 이름({group.Key})이 겹친다");
+        errors.Add($"{string.Join(", ", sameNameFiles.Select(f => f.RelPath))}: 출력 파일 이름({sameNameFiles.Key})이 겹친다");
     }
 
     errors.AddRange(Validator.Validate(files, out var intValues, out var wire, out var data));
@@ -115,7 +116,7 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
 
     foreach (var file in files)
     {
-        if (file.Enums.Count > 0 || file.Consts.Any(c => c.Cpp) || file.Ids.Count > 0 || file.AllStructs.Any())
+        if (file.Enums.Count > 0 || file.Consts.Any(c => c.IsInCpp) || file.Ids.Count > 0 || file.AllStructs.Any())
         {
             outputs[$"{targets["cpp"].Dir}/{file.OutputName}.h"] =
                 Emitter.Cpp(file, targets["cpp"], constFiles, intValues, wire);
@@ -296,18 +297,18 @@ static List<string> SelfTestCase(string root, List<string> files, IReadOnlyDicti
         return ["yml 이 없는 사례 폴더"];
     }
 
-    var header = File.ReadLines(files[0]).TakeWhile(line => line.StartsWith('#')).ToList();
-    var expects = header.Where(line => line.StartsWith("# expect:", StringComparison.Ordinal))
+    var headerLines = File.ReadLines(files[0]).TakeWhile(line => line.StartsWith('#')).ToList();
+    var expects = headerLines.Where(line => line.StartsWith("# expect:", StringComparison.Ordinal))
         .Select(line => line["# expect:".Length..].Trim()).ToList();
-    var outputChecks = header.Where(line => line.StartsWith("# expect-output:", StringComparison.Ordinal))
+    var outputChecks = headerLines.Where(line => line.StartsWith("# expect-output:", StringComparison.Ordinal))
         .Select(line => line["# expect-output:".Length..].Trim()).ToList();
     if (expects.Count == 0)
     {
         return ["맨 앞에 '# expect: ...' 줄이 없다"];
     }
 
-    var expectOk = expects.Count == 1 && expects[0] == "ok";
-    if (!expectOk && expects.Contains("ok"))
+    var isOkExpected = expects.Count == 1 && expects[0] == "ok";
+    if (!isOkExpected && expects.Contains("ok"))
     {
         return ["'# expect: ok' 는 다른 expect 와 같이 쓰지 않는다"];
     }
@@ -315,22 +316,22 @@ static List<string> SelfTestCase(string root, List<string> files, IReadOnlyDicti
     var (outputs, errors) = Build(root, files, targets);
     // 사례 폴더 경로를 떼어 "파일:줄: 문구" 로 맞춘다(처음 나온 곳 안내 같은 메시지 안 경로도 같이).
     var prefix = Rel(root, Path.GetDirectoryName(files[0])!) + "/";
-    var actual = errors.Select(error => error.Replace(prefix, "", StringComparison.Ordinal)).ToList();
+    var actualErrors = errors.Select(error => error.Replace(prefix, "", StringComparison.Ordinal)).ToList();
     var problems = new List<string>();
-    if (expectOk)
+    if (isOkExpected)
     {
-        if (actual.Count > 0)
+        if (actualErrors.Count > 0)
         {
-            problems.Add($"오류가 없어야 하는데: {string.Join(" / ", actual)}");
+            problems.Add($"오류가 없어야 하는데: {string.Join(" / ", actualErrors)}");
         }
     }
     else
     {
-        var unmatched = new List<string>(actual);
+        var unmatchedErrors = new List<string>(actualErrors);
         foreach (var expect in expects)
         {
             var (expectWhere, expectText) = SplitWhere(expect);
-            var hit = unmatched.FindIndex(error =>
+            var hit = unmatchedErrors.FindIndex(error =>
             {
                 var (where, text) = SplitWhere(error);
                 return where == expectWhere && expectText.Length > 0
@@ -342,14 +343,14 @@ static List<string> SelfTestCase(string root, List<string> files, IReadOnlyDicti
             }
             else
             {
-                unmatched.RemoveAt(hit);
+                unmatchedErrors.RemoveAt(hit);
             }
         }
 
-        problems.AddRange(unmatched.Select(error => $"기대하지 않은 오류: '{error}'"));
-        if (problems.Count > 0 && actual.Count > 0)
+        problems.AddRange(unmatchedErrors.Select(error => $"기대하지 않은 오류: '{error}'"));
+        if (problems.Count > 0 && actualErrors.Count > 0)
         {
-            problems.Add($"실제 오류 전부: {string.Join(" / ", actual)}");
+            problems.Add($"실제 오류 전부: {string.Join(" / ", actualErrors)}");
         }
     }
 

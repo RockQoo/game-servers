@@ -5,8 +5,9 @@ namespace StressBot
 {
     public sealed record Options(
         string Server, Int32 Bots, Int32 Duration, string Prefix, string Password, double RampPerSecond,
-        double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir, string Skills,
-        Int32 IdleBots, bool Ping, string Mode, (float X, float Y) GatherAt, double HandoffEvery,
+        double ReportSeconds, double StallSeconds, double CrossZoneChance, bool IsChatEnabled, string DataDir,
+        string Skills,
+        Int32 IdleBots, bool IsPingEnabled, string Mode, (float X, float Y) GatherAt, double HandoffEvery,
         Int32 LoginConcurrency, double WarmupSeconds, double PrepareTimeoutSeconds, UInt32 HomeZone)
     {
         public static Options Parse(string[] args)

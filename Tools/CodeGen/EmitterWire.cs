@@ -10,21 +10,21 @@ public static partial class Emitter
 
     // ---- C++ ----
 
-    private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> std,
-        SortedSet<string> quoted)
+    private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> stdIncludes,
+        SortedSet<string> quotedIncludes)
     {
         if (file.Ids.Count > 0)
         {
-            quoted.Add("Server/Core/Src/Base/StrongId.h");
+            quotedIncludes.Add("Server/Core/Src/Base/StrongId.h");
         }
 
         // 태스크 종류 열거형(payload)은 구조체가 없는 파일이어도 본문 구조체 헤더와 Core::PairedTask 가 필요하다.
         if (file.Enums.Any(e => wire.PayloadsOf(e).Any()))
         {
-            quoted.Add("Server/Core/Src/Task/PairedTask.h");
+            quotedIncludes.Add("Server/Core/Src/Task/PairedTask.h");
             foreach (var dep in wire.FileDeps[file.OutputName])
             {
-                quoted.Add($"{target.IncludeDir}/{dep}.h");
+                quotedIncludes.Add($"{target.IncludeDir}/{dep}.h");
             }
         }
 
@@ -34,67 +34,67 @@ public static partial class Emitter
             return;
         }
 
-        std.Add("cstddef");
+        stdIncludes.Add("cstddef");
         var types = structs.SelectMany(s => s.Fields).Select(f => f.Type).ToList();
         if (types.Any(t => t is StringWire || t is ListWire { Element: StringWire }))
         {
-            std.Add("string");
+            stdIncludes.Add("string");
         }
 
         if (types.Any(t => t is ListWire or BytesWire))
         {
-            std.Add("vector");
+            stdIncludes.Add("vector");
         }
 
-        quoted.Add("Server/Core/Src/Packet/ByteReader.h");
-        quoted.Add("Server/Core/Src/Packet/ByteWriter.h");
+        quotedIncludes.Add("Server/Core/Src/Packet/ByteReader.h");
+        quotedIncludes.Add("Server/Core/Src/Packet/ByteWriter.h");
         if (file.Packets.Count > 0)
         {
-            std.Add("span");
-            quoted.Add("Server/Core/Src/Packet/PacketVisit.h");
+            stdIncludes.Add("span");
+            quotedIncludes.Add("Server/Core/Src/Packet/PacketVisit.h");
         }
 
         if (file.Packets.Count > 0 && wire.Enums.TryGetValue("PacketId", out var packetId)
             && packetId.Output != file.OutputName)
         {
-            quoted.Add($"{target.IncludeDir}/{packetId.Output}.h");
+            quotedIncludes.Add($"{target.IncludeDir}/{packetId.Output}.h");
         }
 
         foreach (var dep in wire.FileDeps[file.OutputName])
         {
-            quoted.Add($"{target.IncludeDir}/{dep}.h");
+            quotedIncludes.Add($"{target.IncludeDir}/{dep}.h");
         }
     }
 
-    private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool first)
+    private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)
     {
         foreach (var def in file.Ids)
         {
-            if (!first)
+            if (!isFirst)
             {
                 w.Line();
             }
 
-            first = false;
+            isFirst = false;
             CppComment(w, 1, def.Doc);
             w.Line(1, $"using {def.Name} = Core::StrongId<struct {def.Name}Tag, {def.Type.Cpp}>;");
         }
 
         foreach (var info in file.AllStructs.Select(wire.Info))
         {
-            if (!first)
+            if (!isFirst)
             {
                 w.Line();
             }
 
-            first = false;
+            isFirst = false;
             CppStruct(w, info, wire.EmptyStructs.Contains(info.Name));
         }
 
         if (file.Packets.Count > 0)
         {
             w.Line();
-            first = false;
+            isFirst = false;
             CppVisit(w, file);
         }
 
@@ -107,12 +107,12 @@ public static partial class Emitter
                 continue;
             }
 
-            if (!first)
+            if (!isFirst)
             {
                 w.Line();
             }
 
-            first = false;
+            isFirst = false;
             w.Line(1,
                 $"// {def.Name} 종류마다 태스크 타입 하나. 본문은 모두 같은 모양 = payload 구조체 New + Prev(Core::PairedTask, 짝은 타입이 강제한다).");
             w.Line(1,
@@ -124,7 +124,7 @@ public static partial class Emitter
             }
         }
 
-        return first;
+        return isFirst;
     }
 
     // 이 파일 패킷의 id 분기. 손으로 쓴 switch 대신 쓴다: 패킷을 더하면 분기도 같이 늘고, 해석 실패·모르는 id 는 결과로 돌려줘
@@ -145,7 +145,7 @@ public static partial class Emitter
         {
             foreach (var (id, _) in def.Ids)
             {
-                var type = def.Template ? id : def.Name;
+                var type = def.IsTemplate ? id : def.Name;
                 w.Line(2, $"case PacketId::{id}: return Core::VisitPacketAs<{type}>(payload, visitor);");
             }
         }
@@ -155,47 +155,47 @@ public static partial class Emitter
         w.Line(1, "}");
     }
 
-    private static void CppStruct(Writer w, StructInfo info, bool empty)
+    private static void CppStruct(Writer w, StructInfo info, bool isEmpty)
     {
         var def = info.Def;
         CppComment(w, 1, def.Doc);
-        if (def.Template)
+        if (def.IsTemplate)
         {
             w.Line(1, "template <PacketId TPacketId>");
         }
 
         w.Line(1, $"struct {def.Name}");
         w.Line(1, "{");
-        var head = false;
+        var hasHeader = false;
         if (def.IsPacket)
         {
             w.Line(2,
-                def.Template ? "static constexpr PacketId kPacketId = TPacketId;"
+                def.IsTemplate ? "static constexpr PacketId kPacketId = TPacketId;"
                 : $"static constexpr PacketId kPacketId = PacketId::{def.Ids[0].Name};");
-            head = true;
+            hasHeader = true;
         }
 
         foreach (var field in info.Fields.Where(f => f.Def.MaxName is not null))
         {
             CppComment(w, 2, field.Def.MaxDoc);
             w.Line(2, $"static constexpr size_t k{field.Def.MaxName} = {field.Def.Max};");
-            head = true;
+            hasHeader = true;
         }
 
         if (info.FixedSize is { } size)
         {
             w.Line(2, $"static constexpr size_t kWireBytes = {size};   // 와이어 고정 크기(생성기 계산)");
-            head = true;
+            hasHeader = true;
         }
 
-        if (empty)
+        if (isEmpty)
         {
             w.Line(2, "// 빈 값(기본 초기화). 태스크 본문의 없던 쪽(추가의 Prev, 삭제의 New)에 넣는다 -- \"없었다\"도 상태다.");
             w.Line(2, $"static const {def.Name} kEmpty;");
-            head = true;
+            hasHeader = true;
         }
 
-        if (head && info.Fields.Count > 0)
+        if (hasHeader && info.Fields.Count > 0)
         {
             w.Line();
         }
@@ -206,13 +206,13 @@ public static partial class Emitter
             w.Line(2, $"{CppType(field.Type)} {field.Def.Name}{{{CppDefault(field)}}};");
         }
 
-        if (head || info.Fields.Count > 0)
+        if (hasHeader || info.Fields.Count > 0)
         {
             w.Line();
         }
 
         w.Line(2, $"SERIALIZE_FIELDS({string.Join(", ", info.Fields.Select(f => f.Def.Name))})");
-        if (def.CppEquality)
+        if (def.HasCppEquality)
         {
             w.Line();
             w.Line(2, $"[[nodiscard]] constexpr bool operator==(const {def.Name}&) const noexcept = default;");
@@ -226,13 +226,13 @@ public static partial class Emitter
         }
 
         w.Line(1, "};");
-        if (empty)
+        if (isEmpty)
         {
             w.Line();
             w.Line(1, $"inline const {def.Name} {def.Name}::kEmpty{{}};");
         }
 
-        if (def.Template)
+        if (def.IsTemplate)
         {
             w.Line();
             foreach (var (id, _) in def.Ids)
@@ -242,7 +242,7 @@ public static partial class Emitter
         }
     }
 
-    public static string CppType(WireType type) => type switch
+    public static string CppType(WireTypeBase type) => type switch
     {
         PrimWire p => p.Cpp,
         StringWire => "std::string",
@@ -274,15 +274,15 @@ public static partial class Emitter
         w.Line();
         w.Line($"public static partial class {CsContainer}");
         w.Line("{");
-        var first = true;
+        var isFirst = true;
         foreach (var info in structs)
         {
-            if (!first)
+            if (!isFirst)
             {
                 w.Line();
             }
 
-            first = false;
+            isFirst = false;
             CsStruct(w, info, wire);
         }
 
@@ -376,7 +376,7 @@ public static partial class Emitter
         w.Line(1, "}");
     }
 
-    public static string CsType(WireType type) => type switch
+    public static string CsType(WireTypeBase type) => type switch
     {
         PrimWire p => p.Cs,
         StringWire => "string",
@@ -406,7 +406,7 @@ public static partial class Emitter
     private static void CsPayloadReaders(Writer w, EnumDef def, WireModel wire)
     {
         foreach (var (value, payload) in wire.PayloadsOf(def)
-            .Where(p => p.Value.Cs && def.Groups.First(g => g.Values.Contains(p.Value)).Cs))
+            .Where(p => p.Value.IsInCs && def.Groups.First(g => g.Values.Contains(p.Value)).IsInCs))
         {
             var type = $"{CsContainer}.{payload.CsName}";
             w.Line();
@@ -421,9 +421,9 @@ public static partial class Emitter
     }
 
     // new T[n] 의 T. 배열 원소가 배열인 경우(목록의 목록)는 검사가 막는다.
-    private static string CsArrayNew(WireType element) => CsType(element);
+    private static string CsArrayNew(WireTypeBase element) => CsType(element);
 
-    private static void CsWrite(Writer w, Int32 indent, WireType type, string value)
+    private static void CsWrite(Writer w, Int32 indent, WireTypeBase type, string value)
     {
         switch (type)
         {
@@ -440,7 +440,7 @@ public static partial class Emitter
         }
     }
 
-    private static string CsWriteOne(WireType type, string value) => type switch
+    private static string CsWriteOne(WireTypeBase type, string value) => type switch
     {
         PrimWire p => $"writer.Write{p.Method}({value});",
         IdWire id => $"writer.Write{id.Prim.Method}({value});",
@@ -451,7 +451,7 @@ public static partial class Emitter
         _ => throw new InvalidOperationException(type.ToString()),
     };
 
-    private static string CsRead(WireType type) => type switch
+    private static string CsRead(WireTypeBase type) => type switch
     {
         PrimWire p => $"reader.Read{p.Method}()",
         IdWire id => $"reader.Read{id.Prim.Method}()",

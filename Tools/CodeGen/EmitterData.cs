@@ -17,7 +17,7 @@ public static class EmitterData
 
     // ================= C++ =================
 
-    private static string CppType(ColumnInfo col, bool withOptional = true)
+    private static string CppType(ColumnInfo col, bool shouldWrapOptional = true)
     {
         var type = col.Kind switch
         {
@@ -28,7 +28,7 @@ public static class EmitterData
             ColumnKind.Enum => $"Common::{col.Enum!.Name}",
             _ => $"std::vector<{CppType(col.Item!)}>",
         };
-        return withOptional && col.Def.Optional ? $"std::optional<{type}>" : type;
+        return shouldWrapOptional && col.Def.IsOptional ? $"std::optional<{type}>" : type;
     }
 
     private static TableLangDef Cpp(TableInfo table) => table.Def.Cpp!;
@@ -97,7 +97,7 @@ public static class EmitterData
             w.Line();
         }
 
-        foreach (var col in table.Columns.Where(c => c.InCpp))
+        foreach (var col in table.Columns.Where(c => c.IsInCpp))
         {
             Comment(w, 1, ColumnDoc(col));
             w.Line(1, $"{CppType(col)} {col.CppField}{{}};");
@@ -135,7 +135,7 @@ public static class EmitterData
             notes.Add($"빈 칸이면 {col.Empty}");
         }
 
-        if (col.Def.Optional)
+        if (col.Def.IsOptional)
         {
             notes.Add("열이 없거나 비면 없음");
         }
@@ -152,11 +152,11 @@ public static class EmitterData
         w.Line($"class {table.Def.Table} final");
         w.Line("{");
         w.Line("public:");
-        w.Line(1, table.Hook(lang, "onLoaded")
+        w.Line(1, table.HasHook(lang, "onLoaded")
             ? "// 줄마다 형식·범위·열거형·목록·선택 열, 키 겹침을 보고 끝에 OnLoaded(사람 코드)를 부른다. 틀리면 파일:줄과 함께 던진다."
             : "// 줄마다 형식·범위·열거형·목록·선택 열, 키 겹침을 본다. 틀리면 파일:줄과 함께 던진다.");
         w.Line(1, "void Load(const Core::CsvFile& file);");
-        if (table.Hook(lang, "postLoad"))
+        if (table.HasHook(lang, "postLoad"))
         {
             w.Line();
             w.Line(1, "// 사람 코드: 다 읽고 ref 검사가 끝난 뒤(GameData::PostLoad 가 부른다). 표 사이 검사·파생 값.");
@@ -194,7 +194,7 @@ public static class EmitterData
         w.Line(1, "[[nodiscard]] const std::string& FileName() const noexcept { return _fileName; }");
         w.Line();
         w.Line("private:");
-        if (table.Hook(lang, "onLoaded"))
+        if (table.HasHook(lang, "onLoaded"))
         {
             w.Line(1, "// 사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).");
             w.Line(1, "void OnLoaded(const Core::CsvFile& file);");
@@ -248,7 +248,7 @@ public static class EmitterData
         w.Line(1, "template <typename TRow>");
         w.Line(1, "[[nodiscard]] const TRow* Get(const typename TRow::Key id) const noexcept");
         w.Line(1, "{");
-        var first = true;
+        var isFirst = true;
         foreach (var table in tables)
         {
             var lang = Cpp(table);
@@ -272,7 +272,7 @@ public static class EmitterData
         w.Line(1, "template <typename TRow>");
         w.Line(1, "[[nodiscard]] std::span<const TRow> GetAll() const noexcept");
         w.Line(1, "{");
-        first = true;
+        isFirst = true;
         foreach (var table in tables)
         {
             var lang = Cpp(table);
@@ -317,11 +317,11 @@ public static class EmitterData
 
         void Branch(string type, string body)
         {
-            w.Line(2, $"{(first ? "if" : "else if")} constexpr (std::is_same_v<TRow, {type}>)");
+            w.Line(2, $"{(isFirst ? "if" : "else if")} constexpr (std::is_same_v<TRow, {type}>)");
             w.Line(2, "{");
             w.Line(3, body);
             w.Line(2, "}");
-            first = false;
+            isFirst = false;
         }
 
         void BranchEnd()
@@ -350,7 +350,7 @@ public static class EmitterData
         w.Line(1, "{");
         w.Line(2, "throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, std::move(message));");
         w.Line(1, "}");
-        if (tables.Any(t => t.Columns.Any(c => c.InCpp && c.Def.Optional)))
+        if (tables.Any(t => t.Columns.Any(c => c.IsInCpp && c.Def.IsOptional)))
         {
             w.Line();
             w.Line(1, "// 선택 열: 열이 없거나 칸이 비었으면 빈 글자.");
@@ -364,7 +364,7 @@ public static class EmitterData
 
         foreach (var table in tables)
         {
-            foreach (var col in table.Columns.Where(c => c.InCpp && c.Kind is ColumnKind.Enum or ColumnKind.List))
+            foreach (var col in table.Columns.Where(c => c.IsInCpp && c.Kind is ColumnKind.Enum or ColumnKind.List))
             {
                 w.Line();
                 CppReader(w, table, col);
@@ -395,8 +395,8 @@ public static class EmitterData
         var column = CppString(col.Name);
         if (col.Kind == ColumnKind.Enum && col.Names != EnumNames.Number)
         {
-            var values = EnumTexts(col, cs: false);
-            var type = CppType(col, withOptional: false);
+            var values = EnumTexts(col, isCs: false);
+            var type = CppType(col, shouldWrapOptional: false);
             w.Line(1, $"// {table.Def.Csv} {col.Name}: {string.Join("·", values.Select(v => v.Text))}");
             w.Line(1, $"[[nodiscard]] {type} {name}(const Core::CsvFile::Row& line)");
             w.Line(1, "{");
@@ -415,7 +415,7 @@ public static class EmitterData
 
         if (col.Kind == ColumnKind.Enum)
         {
-            var type = CppType(col, withOptional: false);
+            var type = CppType(col, shouldWrapOptional: false);
             w.Line(1, $"// {table.Def.Csv} {col.Name}: 숫자({col.Enum!.Name} 값)");
             w.Line(1, $"[[nodiscard]] {type} {name}(const Core::CsvFile::Row& line)");
             w.Line(1, "{");
@@ -459,7 +459,7 @@ public static class EmitterData
             $"{CppIntBound(item.Min!)}, {CppIntBound(item.Max!)}));");
         w.Line(3, "}");
         w.Line(3, $"const {itemType} item{{static_cast<{item.Prim!.Cpp}>(value)}};");
-        if (col.Def.Unique)
+        if (col.Def.IsUnique)
         {
             w.Line(3, "if (std::ranges::contains(items, item))");
             w.Line(3, "{");
@@ -485,7 +485,7 @@ public static class EmitterData
     {
         var lang = Cpp(table);
         var cls = table.Def.Table;
-        var cols = table.Columns.Where(c => c.InCpp).ToList();
+        var cols = table.Columns.Where(c => c.IsInCpp).ToList();
         w.Line($"void {cls}::Load(const Core::CsvFile& file)");
         w.Line("{");
         w.Line(1, "_fileName = file.Name();");
@@ -522,7 +522,7 @@ public static class EmitterData
         w.Line(2, "_rows.push_back(std::move(row));");
         w.Line(2, "_lines.push_back(line.Line());");
         w.Line(1, "}");
-        if (table.Hook(lang, "onLoaded"))
+        if (table.HasHook(lang, "onLoaded"))
         {
             w.Line(1, "OnLoaded(file);");
         }
@@ -560,7 +560,7 @@ public static class EmitterData
     {
         var column = CppString(col.Name);
         var parse = CppParse(table, col);
-        if (col.Def.Optional)
+        if (col.Def.IsOptional)
         {
             var type = CppType(col);
             var empty = col.With is { } with
@@ -601,10 +601,10 @@ public static class EmitterData
 
     private static string CppLiteral(ColumnInfo col, string value) => col.Kind switch
     {
-        ColumnKind.Int => IntText(Int64.Parse(value, CultureInfo.InvariantCulture), cpp: true),
+        ColumnKind.Int => IntText(Int64.Parse(value, CultureInfo.InvariantCulture), isCpp: true),
         ColumnKind.Float => FloatText(value),
         ColumnKind.Id => $"Common::{col.Id!.Name}{{static_cast<{col.Prim!.Cpp}>(" +
-            $"{IntText(Int64.Parse(value, CultureInfo.InvariantCulture), cpp: true)})}}",
+            $"{IntText(Int64.Parse(value, CultureInfo.InvariantCulture), isCpp: true)})}}",
         ColumnKind.Enum => $"Common::{col.Enum!.Name}::{value}",
         _ => $"std::string{{{CppString(value)}}}",
     };
@@ -618,7 +618,7 @@ public static class EmitterData
 
     private static string CppIntBound(Bound bound) => bound.Const is { } c
         ? $"static_cast<int64_t>(Common::{c.CppName})"
-        : IntText((Int64)bound.Value, cpp: true);
+        : IntText((Int64)bound.Value, isCpp: true);
 
     private static string CppFloatBound(Bound bound) =>
         bound.Const is { } c ? $"Common::{c.CppName}" : FloatText(bound.Text);
@@ -657,21 +657,21 @@ public static class EmitterData
         w.Line();
         w.Line("void GameData::CheckRefs() const");
         w.Line("{");
-        var any = false;
+        var hasAny = false;
         foreach (var table in tables)
         {
-            var refs = table.Columns.Where(c => c.InCpp && c.Ref is not null).ToList();
+            var refs = table.Columns.Where(c => c.IsInCpp && c.Ref is not null).ToList();
             if (refs.Count == 0)
             {
                 continue;
             }
 
-            if (any)
+            if (hasAny)
             {
                 w.Line();
             }
 
-            any = true;
+            hasAny = true;
             var member = CppMember(table);
             w.Line(1, $"for (size_t index = 0; index < {member}.Rows().size(); ++index)");
             w.Line(1, "{");
@@ -693,9 +693,9 @@ public static class EmitterData
                     continue;
                 }
 
-                var value = col.Def.Optional ? $"*row.{col.CppField}" : $"row.{col.CppField}";
+                var value = col.Def.IsOptional ? $"*row.{col.CppField}" : $"row.{col.CppField}";
                 var conditions = new List<string>();
-                if (col.Def.Optional)
+                if (col.Def.IsOptional)
                 {
                     conditions.Add($"row.{col.CppField}.has_value()");
                 }
@@ -736,7 +736,7 @@ public static class EmitterData
 
     // ================= C# =================
 
-    private static string CsType(ColumnInfo col, bool withOptional = true)
+    private static string CsType(ColumnInfo col, bool shouldWrapOptional = true)
     {
         var type = col.Kind switch
         {
@@ -746,7 +746,7 @@ public static class EmitterData
             ColumnKind.Enum => col.Enum!.CsName!,
             _ => $"IReadOnlyList<{CsType(col.Item!)}>",
         };
-        return withOptional && col.Def.Optional ? type + "?" : type;
+        return shouldWrapOptional && col.Def.IsOptional ? type + "?" : type;
     }
 
     private static TableLangDef Cs(TableInfo table) => table.Def.Cs!;
@@ -787,7 +787,7 @@ public static class EmitterData
         }
 
         var name = dot >= 0 ? lang.Row[(dot + 1)..] : lang.Row;
-        var cols = table.Columns.Where(c => c.InCs).ToList();
+        var cols = table.Columns.Where(c => c.IsInCs).ToList();
         CsDoc(w, indent,
             $"{table.Def.Csv} 한 줄(csv 그대로, 읽기 " +
             $"전용).{(lang.SpecType is { } spec ? $" 쓰는 곳은 공개 타입 {spec}(사람 코드가 이 행으로 만든다)." : "")}");
@@ -870,12 +870,13 @@ public static class EmitterData
         w.Line(1, "public string Where(int index, string column) => $\"{Name}:{_lines[index]} {column}\";");
         w.Line();
         w.Line(1,
-            $"/// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침{(table.Hook(lang, "onLoaded") ? " → OnLoaded(사람 코드)" : "")}. " +
+            $"/// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침" +
+            $"{(table.HasHook(lang, "onLoaded") ? " → OnLoaded(사람 코드)" : "")}. " +
             $"틀리면 \"파일:줄 열\" 과 함께 던진다.</summary>");
         w.Line(1, $"public static {cls} Load(CsvTable table)");
         w.Line(1, "{");
         w.Line(2, $"var result = new {cls}(table.Name);");
-        var cols = table.Columns.Where(c => c.InCs).ToList();
+        var cols = table.Columns.Where(c => c.IsInCs).ToList();
         foreach (var col in cols.Where(c => c.With is not null && string.CompareOrdinal(c.Name, c.With!.Name) < 0))
         {
             w.Line(2, $"if (table.HasColumn({CsString(col.Name)}) != table.HasColumn({CsString(col.With!.Name)}))");
@@ -905,14 +906,14 @@ public static class EmitterData
         w.Line(3, "result._lines.Add(line.Line);");
         w.Line(2, "}");
         w.Line();
-        if (table.Hook(lang, "onLoaded"))
+        if (table.HasHook(lang, "onLoaded"))
         {
             w.Line(2, "result.OnLoaded(table);");
         }
 
         w.Line(2, "return result;");
         w.Line(1, "}");
-        if (table.Hook(lang, "onLoaded"))
+        if (table.HasHook(lang, "onLoaded"))
         {
             w.Line();
             w.Line(1, "/// <summary>사람 코드: Load 끝(표 안 특수 검사, 공개 타입 만들기).</summary>");
@@ -953,7 +954,7 @@ public static class EmitterData
     {
         var column = CsString(col.Name);
         var parse = CsParse(table, col);
-        if (col.Def.Optional)
+        if (col.Def.IsOptional)
         {
             var has = $"(table.HasColumn({column}) && line.Text({column}).Length > 0)";
             if (col.With is { } with)
@@ -1007,7 +1008,7 @@ public static class EmitterData
 
     private static string CsBound(Bound bound, bool isFloat) => bound.Const is { } c
         ? c.CsQualified
-        : isFloat ? FloatText(bound.Text) : IntText((Int64)bound.Value, cpp: false);
+        : isFloat ? FloatText(bound.Text) : IntText((Int64)bound.Value, isCpp: false);
 
     private static void CsReader(Writer w, TableInfo table, ColumnInfo col)
     {
@@ -1015,8 +1016,8 @@ public static class EmitterData
         var column = CsString(col.Name);
         if (col.Kind == ColumnKind.Enum && col.Names != EnumNames.Number)
         {
-            var values = EnumTexts(col, cs: true);
-            var type = CsType(col, withOptional: false);
+            var values = EnumTexts(col, isCs: true);
+            var type = CsType(col, shouldWrapOptional: false);
             var list = string.Join("·", values.Select(v => v.Text));
             w.Line(1, $"// {col.Name}: {list}");
             w.Line(1, $"private static {type} {name}(CsvTable.Row line) => line.Text({column}) switch");
@@ -1035,8 +1036,8 @@ public static class EmitterData
 
         if (col.Kind == ColumnKind.Enum)
         {
-            var type = CsType(col, withOptional: false);
-            var values = col.Enum!.Values.Where(v => v.Cs && v.Value >= col.Min!.Value && v.Value <= col.Max!.Value)
+            var type = CsType(col, shouldWrapOptional: false);
+            var values = col.Enum!.Values.Where(v => v.IsInCs && v.Value >= col.Min!.Value && v.Value <= col.Max!.Value)
                 .Select(v => v.Value).ToList();
             w.Line(1, $"// {col.Name}: 숫자({col.Enum.Name} 값)");
             w.Line(1, $"private static {type} {name}(CsvTable.Row line)");
@@ -1074,7 +1075,7 @@ public static class EmitterData
         w.Line(3, "}");
         w.Line();
         w.Line(3, $"var item = ({itemType})value;");
-        if (col.Def.Unique)
+        if (col.Def.IsUnique)
         {
             w.Line(3, "if (items.Contains(item))");
             w.Line(3, "{");
@@ -1182,21 +1183,21 @@ public static class EmitterData
         w.Line(1, "// 열의 ref(다른 표의 키에 있어야 한다). PostLoad 전에 본다.");
         w.Line(1, "private void CheckRefs()");
         w.Line(1, "{");
-        var any = false;
+        var hasAny = false;
         foreach (var table in tables)
         {
-            var refs = table.Columns.Where(c => c.InCs && c.Ref is not null).ToList();
+            var refs = table.Columns.Where(c => c.IsInCs && c.Ref is not null).ToList();
             if (refs.Count == 0)
             {
                 continue;
             }
 
-            if (any)
+            if (hasAny)
             {
                 w.Line();
             }
 
-            any = true;
+            hasAny = true;
             var source = table.Def.Table;
             var rowsExpr = Cs(table).SpecType is null ? $"{source}.All" : $"{source}.RowsByKey.Values.ToList()";
             w.Line(2, $"var {table.Camel}Rows = {rowsExpr};");
@@ -1222,9 +1223,9 @@ public static class EmitterData
                     continue;
                 }
 
-                var value = col.Def.Optional ? $"row.{col.CsField}.Value" : $"row.{col.CsField}";
+                var value = col.Def.IsOptional ? $"row.{col.CsField}.Value" : $"row.{col.CsField}";
                 var conditions = new List<string>();
-                if (col.Def.Optional)
+                if (col.Def.IsOptional)
                 {
                     conditions.Add($"row.{col.CsField}.HasValue");
                 }
@@ -1252,8 +1253,8 @@ public static class EmitterData
 
     // ================= 공통 =================
 
-    private static List<(string Text, string Value)> EnumTexts(ColumnInfo col, bool cs) =>
-        col.Enum!.Values.Where(v => !cs || v.Cs)
+    private static List<(string Text, string Value)> EnumTexts(ColumnInfo col, bool isCs) =>
+        col.Enum!.Values.Where(v => !isCs || v.IsInCs)
             .Select(v => (col.Names == EnumNames.Exact ? v.Name : Snake(v.Name), v.Name)).ToList();
 
     public static string Snake(string name)
@@ -1284,10 +1285,10 @@ public static class EmitterData
         return word + withFinal;
     }
 
-    private static string IntText(Int64 value, bool cpp)
+    private static string IntText(Int64 value, bool isCpp)
     {
         var text = value.ToString(CultureInfo.InvariantCulture);
-        return cpp && (value > Int32.MaxValue || value < Int32.MinValue) ? text + "LL" : text;
+        return isCpp && (value > Int32.MaxValue || value < Int32.MinValue) ? text + "LL" : text;
     }
 
     private static string FloatText(string literal)

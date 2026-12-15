@@ -14,7 +14,7 @@ public static partial class Validator
     public static partial Regex ExprRef();
 
     // 생성 파일이 컴파일에서 깨지면 yml 의 파일:줄 대신 생성 파일 줄로 오류가 나므로 여기서 막는다.
-    private static readonly HashSet<string> CppKeywords =
+    private static readonly HashSet<string> s_cppKeywords =
     [
         "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch",
         "char", "char8_t", "char16_t", "char32_t", "class", "compl", "concept", "const", "consteval", "constexpr",
@@ -27,7 +27,7 @@ public static partial class Validator
         "unsigned", "using", "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq",
     ];
 
-    private static readonly HashSet<string> CsKeywords =
+    private static readonly HashSet<string> s_csKeywords =
     [
         "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const",
         "continue", "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern",
@@ -41,7 +41,7 @@ public static partial class Validator
     // 서버 pch(WIN32_LEAN_AND_MEAN·NOMINMAX 의 windows.h·winsock2.h, C 런타임)에서 열거자 이름 자리에 치환돼 깨지는 매크로. 그 설정으로
     // "enum class E { 이름 = 1 }" 를 이름마다 컴파일해 깨지는 것만 골랐다. 뺀 것: min·max(NOMINMAX), interface·small·hyper(정의 안 됨),
     // SendMessage 같은 A/W 이름 바꾸기(쓰는 곳도 같이 바뀌어 안 깨짐). 대문자만인 것은 흔한 낱말만(WM_ 같은 접두사 상수는 이름으로 쓸 일이 없다).
-    private static readonly HashSet<string> PchMacros =
+    private static readonly HashSet<string> s_pchMacros =
     [
         "near", "far", "NEAR", "FAR", "IN", "OUT", "OPTIONAL", "CONST", "VOID", "DELETE", "ERROR", "TRUE", "FALSE",
         "NULL", "pascal", "cdecl", "PASCAL", "CALLBACK", "WINAPI", "APIENTRY", "IGNORE", "INFINITE", "MAX_PATH",
@@ -61,7 +61,7 @@ public static partial class Validator
         void Fail(string where, string message) => errors.Add($"{where}: {message}");
 
         // cpp·cs: 그 이름이 그 언어 코드에 그대로 나가는가(예약어·매크로 검사 대상).
-        void CheckIdent(string name, string where, string what, bool cpp = true, bool cs = true)
+        void CheckIdent(string name, string where, string what, bool isInCpp = true, bool isInCs = true)
         {
             if (!Identifier().IsMatch(name))
             {
@@ -74,17 +74,17 @@ public static partial class Validator
                 Fail(where, $"{what} '{name}': _ + 대문자, __ 는 C++ 예약 이름이다");
             }
 
-            if (cpp && CppKeywords.Contains(name))
+            if (isInCpp && s_cppKeywords.Contains(name))
             {
                 Fail(where, $"{what} '{name}' 는 C++ 예약어다");
             }
 
-            if (cpp && PchMacros.Contains(name))
+            if (isInCpp && s_pchMacros.Contains(name))
             {
                 Fail(where, $"{what} '{name}' 는 서버 pch 의 매크로다(windows.h·C 런타임, 서버 pch 를 먼저 include 한 곳에서 치환돼 깨진다)");
             }
 
-            if (cs && CsKeywords.Contains(name))
+            if (isInCs && s_csKeywords.Contains(name))
             {
                 Fail(where, $"{what} '{name}' 는 C# 예약어다");
             }
@@ -120,7 +120,7 @@ public static partial class Validator
         {
             foreach (var def in file.CsClasses)
             {
-                CheckIdent(def.Name, def.Where, "C# 클래스", cpp: false);
+                CheckIdent(def.Name, def.Where, "C# 클래스", isInCpp: false);
                 CheckDoc(def.Doc, def.Where, $"C# 클래스 {def.Name}");
                 if (csClasses.TryGetValue(def.Name, out var earlier) && earlier.IsStatic != def.IsStatic)
                 {
@@ -141,7 +141,7 @@ public static partial class Validator
 
         // 상수: 파일 순서 + yml 순서로 앞에서부터. 식은 앞에 나온 상수만 가리킨다(C++ inline constexpr 는 정의 순서가 필요하다).
         // 중립 이름 -> 정의. 이름이 겹치면 처음 것만(겹침은 오류)
-        var defined = new Dictionary<string, ConstDef>();
+        var definedConsts = new Dictionary<string, ConstDef>();
         // 정수 상수의 값(리터럴, 또는 계산한 식). 식 계산이 실패한 상수는 없다
         var constValues = new Dictionary<string, Int64>();
         intValues = constValues;
@@ -150,7 +150,7 @@ public static partial class Validator
             foreach (var def in file.Consts)
             {
                 ValidateConst(def);
-                defined.TryAdd(def.Name, def);
+                definedConsts.TryAdd(def.Name, def);
             }
         }
 
@@ -177,7 +177,8 @@ public static partial class Validator
         }
 
         csTopTypes.Remove("Packets");
-        wire = WireModel.Build(files, Fail, (name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs),
+        wire = WireModel.Build(files, Fail,
+            (name, where, what, isInCpp, isInCs) => CheckIdent(name, where, what, isInCpp, isInCs),
             CheckDoc,
             (name, where) => Claim(cppNames, name, where, "C++"), csTopTypes, csConstNames, constValues);
 
@@ -191,19 +192,19 @@ public static partial class Validator
             }
         }
 
-        data = DataModel.Build(files, wire, defined, constValues, constFiles, Fail,
-            (name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs), CheckDoc);
+        data = DataModel.Build(files, wire, definedConsts, constValues, constFiles, Fail,
+            (name, where, what, isInCpp, isInCs) => CheckIdent(name, where, what, isInCpp, isInCs), CheckDoc);
         return errors;
 
         void ValidateEnum(EnumDef def)
         {
-            CheckIdent(def.Name, def.Where, "열거형", cs: false);
+            CheckIdent(def.Name, def.Where, "열거형", isInCs: false);
             CheckDoc(def.Doc, def.Where, def.Name);
             Claim(cppNames, def.Name, def.Where, "C++");
             if (def.CsName is { } csName)
             {
-                CheckIdent(csName, def.Where, "C# 이름", cpp: false);
-                if (!def.CsConsts)
+                CheckIdent(csName, def.Where, "C# 이름", isInCpp: false);
+                if (!def.HasCsConsts)
                 {
                     Claim(csTypes, csName, def.Where, "C#");
                 }
@@ -219,20 +220,20 @@ public static partial class Validator
                     Fail(def.Where, $"{def.Name}: csConsts 클래스 '{csName}' 를 다른 열거형도 쓴다({enumConstClasses[csName]})");
                 }
             }
-            else if (def.CsConsts)
+            else if (def.HasCsConsts)
             {
                 Fail(def.Where, $"{def.Name}: csConsts 인데 cs 가 false 다");
             }
 
-            var reserved = new Dictionary<Int64, string>();
-            foreach (var (value, where) in def.Reserved)
+            var reservedValues = new Dictionary<Int64, string>();
+            foreach (var (value, where) in def.ReservedValues)
             {
                 if (value < def.Type.Min || value > def.Type.Max)
                 {
                     Fail(where, $"{def.Name}: 예약값 {value} 이 {def.Type.Name} 범위 밖이다");
                 }
 
-                if (!reserved.TryAdd(value, where))
+                if (!reservedValues.TryAdd(value, where))
                 {
                     Fail(where, $"{def.Name}: 예약값 {value} 이 두 번 적혔다");
                 }
@@ -262,14 +263,15 @@ public static partial class Validator
                 foreach (var value in group.Values)
                 {
                     var label = $"{def.Name}.{value.Name}";
-                    CheckIdent(value.Name, value.Where, "열거자", cs: def.CsName is not null && group.Cs && value.Cs);
+                    CheckIdent(value.Name, value.Where, "열거자",
+                        isInCs: def.CsName is not null && group.IsInCs && value.IsInCs);
                     CheckDoc(value.Doc, value.Where, label);
                     if (!names.TryAdd(value.Name, value.Where))
                     {
                         Fail(value.Where, $"{label}: 이름이 겹친다(처음: {names[value.Name]})");
                     }
 
-                    if (def.CsConsts && group.Cs && value.Cs && def.CsName is { } constClass)
+                    if (def.HasCsConsts && group.IsInCs && value.IsInCs && def.CsName is { } constClass)
                     {
                         var qualified = $"{constClass}.{value.Name}";
                         if (!csConstNames.TryAdd(qualified, value.Where))
@@ -284,7 +286,7 @@ public static partial class Validator
                             $"{label}: 값 {value.Value} 이 {def.Type.Name} 범위({def.Type.Min} ~ {def.Type.Max}) 밖이다");
                     }
 
-                    if (reserved.TryGetValue(value.Value, out var reservedAt))
+                    if (reservedValues.TryGetValue(value.Value, out var reservedAt))
                     {
                         Fail(value.Where, $"{label}: 값 {value.Value} 은 예약값이다(reserved, {reservedAt})");
                     }
@@ -309,31 +311,31 @@ public static partial class Validator
         void ValidateConst(ConstDef def)
         {
             var label = $"상수 {def.Name}";
-            CheckIdent(def.Name, def.Where, "상수", cpp: false, cs: false);
+            CheckIdent(def.Name, def.Where, "상수", isInCpp: false, isInCs: false);
             // 식의 {이름} 은 중립 이름 하나로 푼다: 겹치면 생성물과 범위 검사가 서로 다른 상수를 볼 수 있다.
             // 뒤 것은 더 보지 않는다(값이 앞 것을 덮지 않게).
-            if (defined.TryGetValue(def.Name, out var sameName))
+            if (definedConsts.TryGetValue(def.Name, out var sameName))
             {
                 Fail(def.Where, $"상수 이름 '{def.Name}' 이 겹친다(처음: {sameName.Where})");
                 return;
             }
 
-            CheckIdent(def.CppName, def.Where, "C++ 상수", cs: false);
+            CheckIdent(def.CppName, def.Where, "C++ 상수", isInCs: false);
             CheckDoc(def.Doc, def.Where, label);
-            if (!def.Cpp && !def.Cs)
+            if (!def.IsInCpp && !def.IsInCs)
             {
                 Fail(def.Where, $"{label}: cpp·cs 둘 다 false 면 만들 곳이 없다");
             }
 
-            if (def.Cpp)
+            if (def.IsInCpp)
             {
                 Claim(cppNames, def.CppName, def.Where, "C++");
             }
 
-            if (def.Cs)
+            if (def.IsInCs)
             {
-                CheckIdent(def.CsClass!, def.Where, "C# 클래스", cpp: false);
-                CheckIdent(def.CsName!, def.Where, "C# 상수", cpp: false);
+                CheckIdent(def.CsClass!, def.Where, "C# 클래스", isInCpp: false);
+                CheckIdent(def.CsName!, def.Where, "C# 상수", isInCpp: false);
                 if (!csClasses.ContainsKey(def.CsClass!))
                 {
                     Fail(def.Where, $"{label}: C# 클래스 '{def.CsClass}' 가 csClasses 에 없다");
@@ -370,13 +372,13 @@ public static partial class Validator
                 foreach (Match match in ExprRef().Matches(expr))
                 {
                     var name = match.Groups[1].Value;
-                    if (!defined.TryGetValue(name, out var target))
+                    if (!definedConsts.TryGetValue(name, out var target))
                     {
                         Fail(def.Where, $"{label}: 식의 {{{name}}} 이 앞에 나온 상수가 아니다");
                         continue;
                     }
 
-                    if (def.Cpp && !target.Cpp || def.Cs && !target.Cs)
+                    if (def.IsInCpp && !target.IsInCpp || def.IsInCs && !target.IsInCs)
                     {
                         Fail(def.Where, $"{label}: 식의 {{{name}}} 이 이 상수를 만드는 언어에 없다");
                     }

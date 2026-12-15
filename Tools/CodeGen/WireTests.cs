@@ -35,9 +35,9 @@ public static class WireTests
         w.Append("    using namespace Common;").Append(Emitter.NewLine);
         foreach (var info in file.AllStructs.Select(wire.Info))
         {
-            foreach (var name in info.Def.Template ? info.Def.Ids.Select(id => id.Name) : [info.Name])
+            foreach (var name in info.Def.IsTemplate ? info.Def.Ids.Select(id => id.Name) : [info.Name])
             {
-                var sample = StructSample(info, wire, new Counter(), cs: false, cppName: name);
+                var sample = StructSample(info, wire, new Counter(), isCs: false, cppName: name);
                 w.Append(Emitter.NewLine);
                 w.Append($"    TEST({file.OutputName}BytesTest, {name})").Append(Emitter.NewLine);
                 w.Append("    {").Append(Emitter.NewLine);
@@ -66,16 +66,16 @@ public static class WireTests
         w.Append("[TestClass]").Append(Emitter.NewLine);
         w.Append($"public sealed class {file.OutputName}BytesTests").Append(Emitter.NewLine);
         w.Append('{').Append(Emitter.NewLine);
-        var first = true;
+        var isFirst = true;
         foreach (var info in file.AllStructs.Where(s => s.CsName is not null).Select(wire.Info))
         {
-            var sample = StructSample(info, wire, new Counter(), cs: true, cppName: info.Name);
-            if (!first)
+            var sample = StructSample(info, wire, new Counter(), isCs: true, cppName: info.Name);
+            if (!isFirst)
             {
                 w.Append(Emitter.NewLine);
             }
 
-            first = false;
+            isFirst = false;
             w.Append("    [TestMethod]").Append(Emitter.NewLine);
             w.Append($"    public void {info.CsName}() =>").Append(Emitter.NewLine);
             w.Append($"        PacketBytes.Check({sample.Cs}, \"{Convert.ToHexString(sample.Bytes)}\");")
@@ -93,24 +93,24 @@ public static class WireTests
         w.Append("// 언어 간 바이트 테스트: 구조체·패킷마다 생성기가 고른 샘플 값과 생성기가 계산한 기대 바이트(16진).").Append(Emitter.NewLine);
     }
 
-    private static Sample StructSample(StructInfo info, WireModel wire, Counter counter, bool cs, string cppName)
+    private static Sample StructSample(StructInfo info, WireModel wire, Counter counter, bool isCs, string cppName)
     {
         var bytes = new List<Byte>();
-        var cpp = new List<string>();
+        var cppArgs = new List<string>();
         var csArgs = new List<string>();
         foreach (var field in info.Fields)
         {
-            var sample = Of(field.Type, field.Def.Max, wire, counter, cs);
+            var sample = Of(field.Type, field.Def.Max, wire, counter, isCs);
             bytes.AddRange(sample.Bytes);
-            cpp.Add($".{field.Def.Name} = {sample.Cpp}");
+            cppArgs.Add($".{field.Def.Name} = {sample.Cpp}");
             csArgs.Add(sample.Cs);
         }
 
-        return new Sample($"{cppName}{{{string.Join(", ", cpp)}}}",
+        return new Sample($"{cppName}{{{string.Join(", ", cppArgs)}}}",
             $"new {Emitter.CsContainer}.{info.CsName}({string.Join(", ", csArgs)})", [.. bytes]);
     }
 
-    private static Sample Of(WireType type, Int64? max, WireModel wire, Counter counter, bool cs)
+    private static Sample Of(WireTypeBase type, Int64? max, WireModel wire, Counter counter, bool isCs)
     {
         switch (type)
         {
@@ -125,18 +125,19 @@ public static class WireTests
                 {
                     var n = counter.Next();
                     var values =
-                        e.Def.Groups.Where(g => !cs || g.Cs).SelectMany(g => g.Values).Where(v => !cs || v.Cs).ToList();
-                    var nonZero = values.Where(v => v.Value != 0).ToList();
-                    var pool = nonZero.Count > 0 ? nonZero : values;
-                    var pick = pool[n % pool.Count];
+                        e.Def.Groups.Where(g => !isCs || g.IsInCs).SelectMany(g => g.Values)
+                            .Where(v => !isCs || v.IsInCs).ToList();
+                    var nonZeroValues = values.Where(v => v.Value != 0).ToList();
+                    var poolValues = nonZeroValues.Count > 0 ? nonZeroValues : values;
+                    var pick = poolValues[n % poolValues.Count];
                     return new Sample($"{e.Def.Name}::{pick.Name}", $"{e.Def.CsName}.{pick.Name}",
                         Le(pick.Value, e.Prim.Size));
                 }
             case StringWire:
                 {
                     var text = $"가{counter.Next()}";
-                    var utf8 = Encoding.UTF8.GetBytes(text);
-                    return new Sample($"\"{text}\"", $"\"{text}\"", [.. Le(utf8.Length, 2), .. utf8]);
+                    var utf8Bytes = Encoding.UTF8.GetBytes(text);
+                    return new Sample($"\"{text}\"", $"\"{text}\"", [.. Le(utf8Bytes.Length, 2), .. utf8Bytes]);
                 }
             case BytesWire:
                 {
@@ -148,12 +149,12 @@ public static class WireTests
                         [.. Le(data.Length, 2), .. data]);
                 }
             case StructWire s:
-                return StructSample(s.Info, wire, counter, cs, s.Info.Name);
+                return StructSample(s.Info, wire, counter, isCs, s.Info.Name);
             case ListWire list:
                 {
                     var count = (Int32)Math.Min(2, max ?? 2);
                     var items = Enumerable.Range(0, count)
-                        .Select(_ => Of(list.Element, null, wire, counter, cs)).ToList();
+                        .Select(_ => Of(list.Element, null, wire, counter, isCs)).ToList();
                     var bytes = Le(count, 2).Concat(items.SelectMany(i => i.Bytes)).ToArray();
                     return new Sample($"{{{string.Join(", ", items.Select(i => i.Cpp))}}}",
                         $"new {Emitter.CsType(list.Element)}[] {{ {string.Join(", ", items.Select(i => i.Cs))} }}",
@@ -167,14 +168,14 @@ public static class WireTests
     // 번호 n 에서 그 타입의 값 하나. 부호 있는 정수는 홀수 번째가 음수, 여러 바이트 타입은 바이트마다 다른 값이 나오게 큰 수를 쓴다.
     private static Sample Prim(PrimWire p, Int32 n)
     {
-        var negative = p.Signed && n % 2 == 1;
+        var isNegative = p.IsSigned && n % 2 == 1;
         switch (p.Name)
         {
             case "bool":
                 return new Sample("true", "true", [1]);
             case "float":
                 {
-                    var value = (negative ? -1f : 1f) * (n + (0.25f * (n % 4)));
+                    var value = (isNegative ? -1f : 1f) * (n + (0.25f * (n % 4)));
                     var text = value.ToString("R", CultureInfo.InvariantCulture);
                     if (!text.Contains('.') && !text.Contains('E'))
                     {
@@ -197,7 +198,7 @@ public static class WireTests
             4 => (n * 100_003L) + 1,
             _ => (n * 1_000_000_007L * 1000) + 1,
         };
-        var number = negative ? -magnitude : magnitude;
+        var number = isNegative ? -magnitude : magnitude;
         var digits = number.ToString(CultureInfo.InvariantCulture);
         var csText = p.Name switch
         {

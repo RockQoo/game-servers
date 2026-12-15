@@ -12,7 +12,7 @@ public sealed class SchemaException(string where, string message) : Exception($"
 
 public sealed record TypeInfo(string Name, string Cpp, string Cs, Int64 Min, Int64 Max, bool IsInteger, bool IsSize)
 {
-    public static readonly IReadOnlyDictionary<string, TypeInfo> All = new Dictionary<string, TypeInfo>
+    public static readonly IReadOnlyDictionary<string, TypeInfo> AllTypes = new Dictionary<string, TypeInfo>
     {
         ["int8"] = new("int8", "int8_t", "sbyte", SByte.MinValue, SByte.MaxValue, true, false),
         ["uint8"] = new("uint8", "uint8_t", "byte", Byte.MinValue, Byte.MaxValue, true, false),
@@ -28,26 +28,28 @@ public sealed record TypeInfo(string Name, string Cpp, string Cs, Int64 Min, Int
 }
 
 /// <summary><see cref="Payload"/>는 태스크 본문 구조체 이름(task.yml 의 ETaskType, 없으면 null).</summary>
-public sealed record ValueDef(string Name, Int64 Value, bool Hex, Int32 HexDigits, string? Doc, bool Cs, string Where,
+public sealed record ValueDef(string Name, Int64 Value, bool IsHex, Int32 HexDigits, string? Doc, bool IsInCs,
+                              string Where,
                               string? Payload = null, string? PayloadWhere = null);
 
-public sealed record GroupDef(string? Name, string? Doc, (Int64 Min, Int64 Max)? Range, bool Cs, List<ValueDef> Values,
+public sealed record GroupDef(string? Name, string? Doc, (Int64 Min, Int64 Max)? Range, bool IsInCs,
+    List<ValueDef> Values,
     string Where);
 
 public sealed record EnumDef(
-    string Name, string? CsName, bool CsConsts, TypeInfo Type, bool CppGlobalUsing, string? Doc,
-    List<(Int64 Value, string Where)> Reserved, List<GroupDef> Groups, string Where, bool CppValues = false,
-    bool CppNames = false)
+    string Name, string? CsName, bool HasCsConsts, TypeInfo Type, bool HasCppGlobalUsing, string? Doc,
+    List<(Int64 Value, string Where)> ReservedValues, List<GroupDef> Groups, string Where, bool HasCppValues = false,
+    bool HasCppNames = false)
 {
     public IEnumerable<ValueDef> Values => Groups.SelectMany(group => group.Values);
 }
 
 public sealed record ConstDef(
     string Name, TypeInfo Type, string? CppType, string? Literal, string? Expr, string? Doc,
-    bool Cpp, string? CsClass, string? CsName, string Where)
+    bool IsInCpp, string? CsClass, string? CsName, string Where)
 {
     public string CppName => "k" + Name;
-    public bool Cs => CsClass is not null;
+    public bool IsInCs => CsClass is not null;
     public string CsQualified => $"{CsClass}.{CsName}";
 }
 
@@ -64,20 +66,21 @@ public sealed record FieldDef(
     string Name, string TypeText, string? Doc, Int64? Max, string? MaxName, string? MaxDoc, string? Default,
     string Where, string TypeWhere);
 
-/// <summary>id 가 여럿이면 C++ 은 <c>template &lt;PacketId&gt;</c> 하나 + id 마다 using(<see cref="Template"/>).</summary>
+/// <summary>id 가 여럿이면 C++ 은 <c>template &lt;PacketId&gt;</c> 하나 + id 마다 using(<see cref="IsTemplate"/>).</summary>
 public sealed record StructDef(
-    string Name, string? CsName, bool IsPacket, List<(string Name, string Where)> Ids, bool Template, string? Doc,
-    List<FieldDef> Fields, bool CppEquality, string? CppValidBy, string Where);
+    string Name, string? CsName, bool IsPacket, List<(string Name, string Where)> Ids, bool IsTemplate, string? Doc,
+    List<FieldDef> Fields, bool HasCppEquality, string? CppValidBy, string Where);
 
 /// <summary>
-/// <see cref="Cpp"/>·<see cref="Cs"/>는 필드 이름(null = 기본 이름), <see cref="CppOn"/>·<see cref="CsOn"/>이 false 면 그 언어는 이 열을
-/// 읽지 않는다.
+/// <see cref="Cpp"/>·<see cref="Cs"/>는 필드 이름(null = 기본 이름), <see cref="IsInCpp"/>·<see cref="IsInCs"/>이 false 면 그 언어는
+/// 이 열을 읽지 않는다.
 /// </summary>
 public sealed record ColumnDef(
-    string Name, string TypeText, string? Doc, bool CppOn, string? Cpp, bool CsOn, string? Cs,
+    string Name, string TypeText, string? Doc, bool IsInCpp, string? Cpp, bool IsInCs, string? Cs,
     (string Text, string Where)? Min, (string Text, string Where)? Max, (string Text, string Where)? MinCount,
     (string Text, string Where)? MaxCount,
-    bool Unique, string? Label, string? Names, string? Default, string? Empty, bool Optional, string? With, string? Ref,
+    bool IsUnique, string? Label, string? Names, string? Default, string? Empty, bool IsOptional, string? With,
+    string? Ref,
     string Where, string TypeWhere);
 
 /// <summary>표의 언어별 설정(cpp·cs 맵). <see cref="SpecType"/>이 있으면 공개 타입은 사람 코드 타입이고 행은 그 재료다.</summary>
@@ -115,27 +118,28 @@ public static class SchemaLoader
 {
     public static SchemaFile Load(string fullPath, string relPath)
     {
-        var stream = new YamlStream();
+        var yamlDocuments = new YamlStream();
         try
         {
             using var reader = new StreamReader(fullPath);
-            stream.Load(reader);
+            yamlDocuments.Load(reader);
         }
         catch (YamlException e)
         {
             throw new SchemaException($"{relPath}:{e.Start.Line}", $"yml 형식 오류: {e.Message}");
         }
 
-        if (stream.Documents.Count != 1 || stream.Documents[0].RootNode is not YamlMappingNode root)
+        if (yamlDocuments.Documents.Count != 1
+            || yamlDocuments.Documents[0].RootNode is not YamlMappingNode rootEntries)
         {
             throw new SchemaException(relPath, "맨 위가 맵 하나여야 한다");
         }
 
         var ctx = new Ctx(relPath);
-        ctx.Keys(root, "enums", "consts", "cppIncludes", "csClasses", "ids", "structs", "packets", "tables");
+        ctx.Keys(rootEntries, "enums", "consts", "cppIncludes", "csClasses", "ids", "structs", "packets", "tables");
         var file = new SchemaFile(relPath, OutputName(relPath), [], [], [], []);
 
-        if (ctx.Opt(root, "enums") is { } enums)
+        if (ctx.Opt(rootEntries, "enums") is { } enums)
         {
             foreach (var node in ctx.Seq(enums))
             {
@@ -143,7 +147,7 @@ public static class SchemaLoader
             }
         }
 
-        if (ctx.Opt(root, "consts") is { } consts)
+        if (ctx.Opt(rootEntries, "consts") is { } consts)
         {
             foreach (var node in ctx.Seq(consts))
             {
@@ -151,40 +155,40 @@ public static class SchemaLoader
             }
         }
 
-        if (ctx.Opt(root, "ids") is { } ids)
+        if (ctx.Opt(rootEntries, "ids") is { } ids)
         {
             foreach (var node in ctx.Seq(ids))
             {
-                var map = ctx.Map(node);
-                ctx.Keys(map, "name", "type", "doc");
-                var name = ctx.Str(ctx.Req(map, "name"));
-                var type = ctx.Type(ctx.Req(map, "type"));
+                var entries = ctx.Map(node);
+                ctx.Keys(entries, "name", "type", "doc");
+                var name = ctx.Str(ctx.Req(entries, "name"));
+                var type = ctx.Type(ctx.Req(entries, "type"));
                 if (!type.IsInteger || type.IsSize)
                 {
-                    throw new SchemaException(ctx.At(map), $"{name}: id 밑 타입은 정수(int8~int64)여야 한다({type.Name})");
+                    throw new SchemaException(ctx.At(entries), $"{name}: id 밑 타입은 정수(int8~int64)여야 한다({type.Name})");
                 }
 
-                file.Ids.Add(new IdDef(name, type, ctx.OptStr(map, "doc"), ctx.At(map)));
+                file.Ids.Add(new IdDef(name, type, ctx.OptStr(entries, "doc"), ctx.At(entries)));
             }
         }
 
-        if (ctx.Opt(root, "structs") is { } structs)
+        if (ctx.Opt(rootEntries, "structs") is { } structs)
         {
             foreach (var node in ctx.Seq(structs))
             {
-                file.Structs.Add(LoadStruct(ctx, ctx.Map(node), packet: false));
+                file.Structs.Add(LoadStruct(ctx, ctx.Map(node), isPacket: false));
             }
         }
 
-        if (ctx.Opt(root, "packets") is { } packets)
+        if (ctx.Opt(rootEntries, "packets") is { } packets)
         {
             foreach (var node in ctx.Seq(packets))
             {
-                file.Packets.Add(LoadStruct(ctx, ctx.Map(node), packet: true));
+                file.Packets.Add(LoadStruct(ctx, ctx.Map(node), isPacket: true));
             }
         }
 
-        if (ctx.Opt(root, "tables") is { } tables)
+        if (ctx.Opt(rootEntries, "tables") is { } tables)
         {
             foreach (var node in ctx.Seq(tables))
             {
@@ -192,23 +196,23 @@ public static class SchemaLoader
             }
         }
 
-        if (ctx.Opt(root, "cppIncludes") is { } includes)
+        if (ctx.Opt(rootEntries, "cppIncludes") is { } includes)
         {
             file.CppIncludes.AddRange(ctx.Seq(includes).Select(ctx.Str));
         }
 
-        if (ctx.Opt(root, "csClasses") is { } classes)
+        if (ctx.Opt(rootEntries, "csClasses") is { } classes)
         {
             foreach (var (keyNode, valueNode) in ctx.Map(classes).Children)
             {
                 var name = ctx.Str(keyNode);
                 string kind;
                 string? doc = null;
-                if (valueNode is YamlMappingNode map)
+                if (valueNode is YamlMappingNode entries)
                 {
-                    ctx.Keys(map, "kind", "doc");
-                    kind = ctx.Str(ctx.Req(map, "kind"));
-                    doc = ctx.OptStr(map, "doc");
+                    ctx.Keys(entries, "kind", "doc");
+                    kind = ctx.Str(ctx.Req(entries, "kind"));
+                    doc = ctx.OptStr(entries, "doc");
                 }
                 else
                 {
@@ -235,26 +239,27 @@ public static class SchemaLoader
             .Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
     }
 
-    private static EnumDef LoadEnum(Ctx ctx, YamlMappingNode map)
+    private static EnumDef LoadEnum(Ctx ctx, YamlMappingNode entries)
     {
-        ctx.Keys(map, "name", "cs", "csConsts", "type", "cppGlobalUsing", "cppValues", "cppNames", "doc", "reserved",
+        ctx.Keys(entries, "name", "cs", "csConsts", "type", "cppGlobalUsing", "cppValues", "cppNames", "doc",
+            "reserved",
             "groups", "values");
-        var name = ctx.Str(ctx.Req(map, "name"));
-        var where = ctx.At(map);
-        var type = ctx.Type(ctx.Req(map, "type"));
+        var name = ctx.Str(ctx.Req(entries, "name"));
+        var where = ctx.At(entries);
+        var type = ctx.Type(ctx.Req(entries, "type"));
         if (!type.IsInteger || type.IsSize)
         {
             throw new SchemaException(where, $"{name}: 열거형 밑 타입은 정수(int8~int64)여야 한다({type.Name})");
         }
 
-        var csName = ctx.CsTarget(map, name);
-        var reserved = ctx.Opt(map, "reserved") is { } reservedNode
+        var csName = ctx.CsTarget(entries, name);
+        var reservedValues = ctx.Opt(entries, "reserved") is { } reservedNode
             ? ctx.Seq(reservedNode).Select(node => (ctx.Int(node).Value, ctx.At(node))).ToList()
             : [];
 
         var groups = new List<GroupDef>();
-        var groupsNode = ctx.Opt(map, "groups");
-        var valuesNode = ctx.Opt(map, "values");
+        var groupsNode = ctx.Opt(entries, "groups");
+        var valuesNode = ctx.Opt(entries, "values");
         if ((groupsNode is null) == (valuesNode is null))
         {
             throw new SchemaException(where, $"{name}: groups 와 values 중 하나만 쓴다");
@@ -268,56 +273,57 @@ public static class SchemaLoader
         {
             foreach (var node in ctx.Seq(groupsNode!))
             {
-                var groupMap = ctx.Map(node);
-                ctx.Keys(groupMap, "name", "doc", "range", "cs", "values");
+                var groupEntries = ctx.Map(node);
+                ctx.Keys(groupEntries, "name", "doc", "range", "cs", "values");
                 (Int64, Int64)? range = null;
-                if (ctx.Opt(groupMap, "range") is { } rangeNode)
+                if (ctx.Opt(groupEntries, "range") is { } rangeNode)
                 {
-                    var pair = ctx.Seq(rangeNode).Select(ctx.Int).ToList();
-                    if (pair.Count != 2 || pair[0].Value > pair[1].Value)
+                    var bounds = ctx.Seq(rangeNode).Select(ctx.Int).ToList();
+                    if (bounds.Count != 2 || bounds[0].Value > bounds[1].Value)
                     {
                         throw new SchemaException(ctx.At(rangeNode), $"{name}: range 는 [작은 값, 큰 값] 두 개다");
                     }
 
-                    range = (pair[0].Value, pair[1].Value);
+                    range = (bounds[0].Value, bounds[1].Value);
                 }
 
                 groups.Add(new GroupDef(
-                    ctx.OptStr(groupMap, "name"), ctx.OptStr(groupMap, "doc"), range, ctx.OptBool(groupMap, "cs", true),
-                    LoadValues(ctx, ctx.Req(groupMap, "values")), ctx.At(groupMap)));
+                    ctx.OptStr(groupEntries, "name"), ctx.OptStr(groupEntries, "doc"), range,
+                    ctx.OptBool(groupEntries, "cs", true),
+                    LoadValues(ctx, ctx.Req(groupEntries, "values")), ctx.At(groupEntries)));
             }
         }
 
-        return new EnumDef(name, csName, ctx.OptBool(map, "csConsts", false), type,
-            ctx.OptBool(map, "cppGlobalUsing", false),
-            ctx.OptStr(map, "doc"), reserved, groups, where, ctx.OptBool(map, "cppValues", false),
-            ctx.OptBool(map, "cppNames", false));
+        return new EnumDef(name, csName, ctx.OptBool(entries, "csConsts", false), type,
+            ctx.OptBool(entries, "cppGlobalUsing", false),
+            ctx.OptStr(entries, "doc"), reservedValues, groups, where, ctx.OptBool(entries, "cppValues", false),
+            ctx.OptBool(entries, "cppNames", false));
     }
 
     // 구조체·패킷 하나. 모양만 보고(키·형식), 타입 이름 풀기와 값 검사는 WireModel 이 한다.
-    private static StructDef LoadStruct(Ctx ctx, YamlMappingNode map, bool packet)
+    private static StructDef LoadStruct(Ctx ctx, YamlMappingNode entries, bool isPacket)
     {
-        if (packet)
+        if (isPacket)
         {
-            ctx.Keys(map, "name", "ids", "cs", "doc", "fields");
+            ctx.Keys(entries, "name", "ids", "cs", "doc", "fields");
         }
         else
         {
-            ctx.Keys(map, "name", "cs", "doc", "fields", "cppEquality", "cppValidBy");
+            ctx.Keys(entries, "name", "cs", "doc", "fields", "cppEquality", "cppValidBy");
         }
 
-        var name = ctx.Str(ctx.Req(map, "name"));
-        var where = ctx.At(map);
-        var csName = ctx.CsTarget(map, name) is { } target ? (target == "true" ? name : target) : null;
+        var name = ctx.Str(ctx.Req(entries, "name"));
+        var where = ctx.At(entries);
+        var csName = ctx.CsTarget(entries, name) is { } target ? (target == "true" ? name : target) : null;
         var ids = new List<(string, string)>();
-        var template = false;
-        if (packet)
+        var isTemplate = false;
+        if (isPacket)
         {
-            var idsNode = ctx.Opt(map, "ids");
+            var idsNode = ctx.Opt(entries, "ids");
             if (idsNode is not null)
             {
                 ids.AddRange(ctx.Seq(idsNode).Select(node => (ctx.Str(node), ctx.At(node))));
-                template = true;
+                isTemplate = true;
                 if (ids.Count < 2)
                 {
                     throw new SchemaException(ctx.At(idsNode), $"{name}: ids 는 두 개 이상이다(하나면 ids 없이 패킷 이름이 id)");
@@ -330,69 +336,77 @@ public static class SchemaLoader
         }
 
         var fields = new List<FieldDef>();
-        if (ctx.Opt(map, "fields") is { } fieldsNode)
+        if (ctx.Opt(entries, "fields") is { } fieldsNode)
         {
             foreach (var item in ctx.Seq(fieldsNode))
             {
-                var fieldMap = ctx.Map(item);
-                ctx.Keys(fieldMap, "name", "type", "doc", "max", "maxName", "maxDoc", "default");
-                var typeNode = ctx.Req(fieldMap, "type");
-                Int64? max = ctx.Opt(fieldMap, "max") is { } maxNode ? ctx.Int(maxNode).Value : null;
-                fields.Add(new FieldDef(ctx.Str(ctx.Req(fieldMap, "name")), ctx.Str(typeNode).Replace(" ", ""),
-                    ctx.OptStr(fieldMap, "doc"),
-                    max, ctx.OptStr(fieldMap, "maxName"), ctx.OptStr(fieldMap, "maxDoc"),
-                    ctx.OptStr(fieldMap, "default"),
-                    ctx.At(fieldMap), ctx.At(typeNode)));
+                var fieldEntries = ctx.Map(item);
+                ctx.Keys(fieldEntries, "name", "type", "doc", "max", "maxName", "maxDoc", "default");
+                var typeNode = ctx.Req(fieldEntries, "type");
+                Int64? max = ctx.Opt(fieldEntries, "max") is { } maxNode ? ctx.Int(maxNode).Value : null;
+                fields.Add(new FieldDef(ctx.Str(ctx.Req(fieldEntries, "name")), ctx.Str(typeNode).Replace(" ", ""),
+                    ctx.OptStr(fieldEntries, "doc"),
+                    max, ctx.OptStr(fieldEntries, "maxName"), ctx.OptStr(fieldEntries, "maxDoc"),
+                    ctx.OptStr(fieldEntries, "default"),
+                    ctx.At(fieldEntries), ctx.At(typeNode)));
             }
         }
 
-        return new StructDef(name, csName, packet, ids, template, ctx.OptStr(map, "doc"), fields,
-            !packet && ctx.OptBool(map, "cppEquality", false), packet ? null : ctx.OptStr(map, "cppValidBy"), where);
+        return new StructDef(name, csName, isPacket, ids, isTemplate, ctx.OptStr(entries, "doc"), fields,
+            !isPacket && ctx.OptBool(entries, "cppEquality", false),
+            isPacket ? null : ctx.OptStr(entries, "cppValidBy"), where);
     }
 
     // 데이터 테이블 하나. 모양만 보고(키·형식), 타입·범위·참조 검사는 DataModel 이 한다.
-    private static TableDef LoadTable(Ctx ctx, YamlMappingNode map)
+    private static TableDef LoadTable(Ctx ctx, YamlMappingNode entries)
     {
-        ctx.Keys(map, "name", "csv", "table", "key", "keyDup", "refNoun", "doc", "testDefault", "cpp", "cs", "columns");
-        var name = ctx.Str(ctx.Req(map, "name"));
-        var where = ctx.At(map);
+        ctx.Keys(entries, "name", "csv", "table", "key", "keyDup", "refNoun", "doc", "testDefault", "cpp", "cs",
+            "columns");
+        var name = ctx.Str(ctx.Req(entries, "name"));
+        var where = ctx.At(entries);
         (string, string, string?, string)? testDefault = null;
-        if (ctx.Opt(map, "testDefault") is { } testNode)
+        if (ctx.Opt(entries, "testDefault") is { } testNode)
         {
-            var testMap = ctx.Map(testNode);
-            ctx.Keys(testMap, "name", "text", "doc");
-            testDefault = (ctx.Str(ctx.Req(testMap, "name")), ctx.Str(ctx.Req(testMap, "text")),
-                ctx.OptStr(testMap, "doc"), ctx.At(testMap));
+            var testEntries = ctx.Map(testNode);
+            ctx.Keys(testEntries, "name", "text", "doc");
+            testDefault = (ctx.Str(ctx.Req(testEntries, "name")), ctx.Str(ctx.Req(testEntries, "text")),
+                ctx.OptStr(testEntries, "doc"), ctx.At(testEntries));
         }
 
         var columns = new List<ColumnDef>();
-        foreach (var item in ctx.Seq(ctx.Req(map, "columns")))
+        foreach (var item in ctx.Seq(ctx.Req(entries, "columns")))
         {
-            var col = ctx.Map(item);
-            ctx.Keys(col, "name", "type", "doc", "cpp", "cs", "min", "max", "minCount", "maxCount", "unique", "label",
+            var columnEntries = ctx.Map(item);
+            ctx.Keys(columnEntries, "name", "type", "doc", "cpp", "cs", "min", "max", "minCount", "maxCount", "unique",
+                "label",
                 "names",
                 "default", "empty", "optional", "with", "ref");
-            var typeNode = ctx.Req(col, "type");
-            var (cppOn, cpp) = LangName(ctx, col, "cpp");
-            var (csOn, cs) = LangName(ctx, col, "cs");
+            var typeNode = ctx.Req(columnEntries, "type");
+            var (isInCpp, cpp) = LangName(ctx, columnEntries, "cpp");
+            var (isInCs, cs) = LangName(ctx, columnEntries, "cs");
             columns.Add(new ColumnDef(
-                ctx.Str(ctx.Req(col, "name")), ctx.Str(typeNode).Replace(" ", ""), ctx.OptStr(col, "doc"), cppOn, cpp,
-                csOn, cs,
-                Located(ctx, col, "min"), Located(ctx, col, "max"), Located(ctx, col, "minCount"),
-                Located(ctx, col, "maxCount"),
-                ctx.OptBool(col, "unique", false), ctx.OptStr(col, "label"), ctx.OptStr(col, "names"),
-                ctx.OptStr(col, "default"),
-                ctx.OptStr(col, "empty"), ctx.OptBool(col, "optional", false), ctx.OptStr(col, "with"),
-                ctx.OptStr(col, "ref"),
-                ctx.At(col), ctx.At(typeNode)));
+                ctx.Str(ctx.Req(columnEntries, "name")), ctx.Str(typeNode).Replace(" ", ""),
+                ctx.OptStr(columnEntries, "doc"), isInCpp, cpp,
+                isInCs, cs,
+                Located(ctx, columnEntries, "min"), Located(ctx, columnEntries, "max"),
+                Located(ctx, columnEntries, "minCount"),
+                Located(ctx, columnEntries, "maxCount"),
+                ctx.OptBool(columnEntries, "unique", false), ctx.OptStr(columnEntries, "label"),
+                ctx.OptStr(columnEntries, "names"),
+                ctx.OptStr(columnEntries, "default"),
+                ctx.OptStr(columnEntries, "empty"), ctx.OptBool(columnEntries, "optional", false),
+                ctx.OptStr(columnEntries, "with"),
+                ctx.OptStr(columnEntries, "ref"),
+                ctx.At(columnEntries), ctx.At(typeNode)));
         }
 
-        return new TableDef(name, ctx.Str(ctx.Req(map, "csv")), ctx.Str(ctx.Req(map, "table")), ctx.OptStr(map, "key"),
-            ctx.OptStr(map, "keyDup"), ctx.OptStr(map, "refNoun"), ctx.OptStr(map, "doc"), testDefault,
-            LoadTableLang(ctx, map, "cpp"), LoadTableLang(ctx, map, "cs"), columns, where);
+        return new TableDef(name, ctx.Str(ctx.Req(entries, "csv")), ctx.Str(ctx.Req(entries, "table")),
+            ctx.OptStr(entries, "key"),
+            ctx.OptStr(entries, "keyDup"), ctx.OptStr(entries, "refNoun"), ctx.OptStr(entries, "doc"), testDefault,
+            LoadTableLang(ctx, entries, "cpp"), LoadTableLang(ctx, entries, "cs"), columns, where);
 
-        static (bool On, string? Name) LangName(Ctx ctx, YamlMappingNode col, string key) =>
-            ctx.OptStr(col, key) switch
+        static (bool On, string? Name) LangName(Ctx ctx, YamlMappingNode columnEntries, string key) =>
+            ctx.OptStr(columnEntries, key) switch
             {
                 null => (true, null),
                 "false" => (false, null),
@@ -400,30 +414,30 @@ public static class SchemaLoader
                 var text => (true, text),
             };
 
-        static (string, string)? Located(Ctx ctx, YamlMappingNode col, string key) =>
-            ctx.Opt(col, key) is { } node ? (ctx.Str(node), ctx.At(node)) : null;
+        static (string, string)? Located(Ctx ctx, YamlMappingNode columnEntries, string key) =>
+            ctx.Opt(columnEntries, key) is { } node ? (ctx.Str(node), ctx.At(node)) : null;
     }
 
     // 표의 cpp·cs 키: false 면 null(만들지 않는다), 맵이면 row·spec·hooks.
-    private static TableLangDef? LoadTableLang(Ctx ctx, YamlMappingNode table, string key)
+    private static TableLangDef? LoadTableLang(Ctx ctx, YamlMappingNode tableEntries, string key)
     {
-        var node = ctx.Req(table, key);
+        var node = ctx.Req(tableEntries, key);
         if (node is YamlScalarNode { Value: "false" })
         {
             return null;
         }
 
-        var map = ctx.Map(node);
-        ctx.Keys(map, "row", "spec", "hooks");
+        var entries = ctx.Map(node);
+        ctx.Keys(entries, "row", "spec", "hooks");
         string? specType = null;
         string? specKey = null;
-        if (ctx.Opt(map, "spec") is { } specNode)
+        if (ctx.Opt(entries, "spec") is { } specNode)
         {
-            if (specNode is YamlMappingNode specMap)
+            if (specNode is YamlMappingNode specEntries)
             {
-                ctx.Keys(specMap, "type", "key");
-                specType = ctx.Str(ctx.Req(specMap, "type"));
-                specKey = ctx.Str(ctx.Req(specMap, "key"));
+                ctx.Keys(specEntries, "type", "key");
+                specType = ctx.Str(ctx.Req(specEntries, "type"));
+                specKey = ctx.Str(ctx.Req(specEntries, "key"));
             }
             else
             {
@@ -431,8 +445,8 @@ public static class SchemaLoader
             }
         }
 
-        var hooks = ctx.Opt(map, "hooks") is { } hooksNode ? ctx.Seq(hooksNode).Select(ctx.Str).ToList() : [];
-        return new TableLangDef(ctx.Str(ctx.Req(map, "row")), specType, specKey, hooks, ctx.At(map));
+        var hooks = ctx.Opt(entries, "hooks") is { } hooksNode ? ctx.Seq(hooksNode).Select(ctx.Str).ToList() : [];
+        return new TableLangDef(ctx.Str(ctx.Req(entries, "row")), specType, specKey, hooks, ctx.At(entries));
     }
 
     private static List<ValueDef> LoadValues(Ctx ctx, YamlNode node)
@@ -440,26 +454,26 @@ public static class SchemaLoader
         var values = new List<ValueDef>();
         foreach (var item in ctx.Seq(node))
         {
-            var map = ctx.Map(item);
-            ctx.Keys(map, "name", "value", "doc", "cs", "payload");
-            var (value, hex, digits) = ctx.Int(ctx.Req(map, "value"));
-            var payloadNode = ctx.Opt(map, "payload");
-            values.Add(new ValueDef(ctx.Str(ctx.Req(map, "name")), value, hex, digits, ctx.OptStr(map, "doc"),
-                ctx.OptBool(map, "cs", true), ctx.At(map),
+            var entries = ctx.Map(item);
+            ctx.Keys(entries, "name", "value", "doc", "cs", "payload");
+            var (value, isHex, digits) = ctx.Int(ctx.Req(entries, "value"));
+            var payloadNode = ctx.Opt(entries, "payload");
+            values.Add(new ValueDef(ctx.Str(ctx.Req(entries, "name")), value, isHex, digits, ctx.OptStr(entries, "doc"),
+                ctx.OptBool(entries, "cs", true), ctx.At(entries),
                 payloadNode is null ? null : ctx.Str(payloadNode), payloadNode is null ? null : ctx.At(payloadNode)));
         }
 
         return values;
     }
 
-    private static ConstDef LoadConst(Ctx ctx, YamlMappingNode map)
+    private static ConstDef LoadConst(Ctx ctx, YamlMappingNode entries)
     {
-        ctx.Keys(map, "name", "type", "cppType", "value", "expr", "doc", "cs", "cpp");
-        var name = ctx.Str(ctx.Req(map, "name"));
-        var where = ctx.At(map);
-        var type = ctx.Type(ctx.Req(map, "type"));
-        var literalNode = ctx.Opt(map, "value");
-        var expr = ctx.OptStr(map, "expr");
+        ctx.Keys(entries, "name", "type", "cppType", "value", "expr", "doc", "cs", "cpp");
+        var name = ctx.Str(ctx.Req(entries, "name"));
+        var where = ctx.At(entries);
+        var type = ctx.Type(ctx.Req(entries, "type"));
+        var literalNode = ctx.Opt(entries, "value");
+        var expr = ctx.OptStr(entries, "expr");
         if ((literalNode is null) == (expr is null))
         {
             throw new SchemaException(where, $"{name}: value 와 expr 중 하나만 쓴다");
@@ -482,14 +496,14 @@ public static class SchemaLoader
 
         string? csClass = null;
         string? csName = null;
-        if (ctx.CsTarget(map, name) is { } target)
+        if (ctx.CsTarget(entries, name) is { } target)
         {
             var dot = target.IndexOf('.');
             (csClass, csName) = dot < 0 ? (target, name) : (target[..dot], target[(dot + 1)..]);
         }
 
-        return new ConstDef(name, type, ctx.OptStr(map, "cppType"), literal, expr, ctx.OptStr(map, "doc"),
-            ctx.OptBool(map, "cpp", true), csClass, csName, where);
+        return new ConstDef(name, type, ctx.OptStr(entries, "cppType"), literal, expr, ctx.OptStr(entries, "doc"),
+            ctx.OptBool(entries, "cpp", true), csClass, csName, where);
     }
 
     /// <summary>노드 읽기 도우미. 틀리면 파일:줄과 함께 <see cref="SchemaException"/>.</summary>
@@ -497,23 +511,23 @@ public static class SchemaLoader
     {
         public string At(YamlNode node) => $"{relPath}:{node.Start.Line}";
 
-        public void Keys(YamlMappingNode map, params string[] allowed)
+        public void Keys(YamlMappingNode entries, params string[] allowedKeys)
         {
-            foreach (var key in map.Children.Keys)
+            foreach (var key in entries.Children.Keys)
             {
                 var name = Str(key);
-                if (!allowed.Contains(name))
+                if (!allowedKeys.Contains(name))
                 {
-                    throw new SchemaException(At(key), $"모르는 키 '{name}'(쓸 수 있는 키: {string.Join(", ", allowed)})");
+                    throw new SchemaException(At(key), $"모르는 키 '{name}'(쓸 수 있는 키: {string.Join(", ", allowedKeys)})");
                 }
             }
         }
 
-        public YamlNode? Opt(YamlMappingNode map, string key) =>
-            map.Children.TryGetValue(new YamlScalarNode(key), out var node) ? node : null;
+        public YamlNode? Opt(YamlMappingNode entries, string key) =>
+            entries.Children.TryGetValue(new YamlScalarNode(key), out var node) ? node : null;
 
-        public YamlNode Req(YamlMappingNode map, string key) =>
-            Opt(map, key) ?? throw new SchemaException(At(map), $"'{key}' 가 없다");
+        public YamlNode Req(YamlMappingNode entries, string key) =>
+            Opt(entries, key) ?? throw new SchemaException(At(entries), $"'{key}' 가 없다");
 
         public YamlMappingNode Map(YamlNode node) =>
             node as YamlMappingNode ?? throw new SchemaException(At(node), "맵이어야 한다");
@@ -524,12 +538,12 @@ public static class SchemaLoader
         public string Str(YamlNode node) =>
             (node as YamlScalarNode)?.Value ?? throw new SchemaException(At(node), "값(문자열·숫자)이어야 한다");
 
-        public string? OptStr(YamlMappingNode map, string key) =>
-            Opt(map, key) is { } node ? Str(node).TrimEnd() : null;
+        public string? OptStr(YamlMappingNode entries, string key) =>
+            Opt(entries, key) is { } node ? Str(node).TrimEnd() : null;
 
-        public bool OptBool(YamlMappingNode map, string key, bool fallback)
+        public bool OptBool(YamlMappingNode entries, string key, bool fallback)
         {
-            if (Opt(map, key) is not { } node)
+            if (Opt(entries, key) is not { } node)
             {
                 return fallback;
             }
@@ -543,10 +557,10 @@ public static class SchemaLoader
         }
 
         public TypeInfo Type(YamlNode node) =>
-            TypeInfo.All.TryGetValue(Str(node), out var type)
+            TypeInfo.AllTypes.TryGetValue(Str(node), out var type)
                 ? type
                 : throw new SchemaException(At(node),
-                $"모르는 타입 '{Str(node)}'(쓸 수 있는 것: {string.Join(", ", TypeInfo.All.Keys)})");
+                $"모르는 타입 '{Str(node)}'(쓸 수 있는 것: {string.Join(", ", TypeInfo.AllTypes.Keys)})");
 
         /// <summary>정수 하나. 10진(부호 가능) 또는 0x16진. 16진이면 출력도 같은 자릿수 16진으로 쓴다.</summary>
         public (Int64 Value, bool Hex, Int32 Digits) Int(YamlNode node)
@@ -568,9 +582,10 @@ public static class SchemaLoader
         }
 
         /// <summary>cs 키: 없으면 오류(빠뜨림을 막으려고 명시하게 한다), false 면 null, 아니면 그 문자열.</summary>
-        public string? CsTarget(YamlMappingNode map, string name)
+        public string? CsTarget(YamlMappingNode entries, string name)
         {
-            var node = Opt(map, "cs") ?? throw new SchemaException(At(map), $"{name}: 'cs' 가 없다(C# 이름, 만들지 않으면 false)");
+            var node = Opt(entries, "cs")
+                ?? throw new SchemaException(At(entries), $"{name}: 'cs' 가 없다(C# 이름, 만들지 않으면 false)");
             var text = Str(node);
             return text == "false" ? null : text;
         }

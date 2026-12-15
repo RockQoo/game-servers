@@ -9466,27 +9466,6 @@
       "count": 1
     },
     {
-      "fingerprint": "bef9253e381b19492612a562aceae69f",
-      "ruleId": "RKCS003",
-      "path": "Tools/ClientTests/CodeGenSnapshotTests.cs",
-      "text": "private static void AssertEnum<T>(Type underlying, params (string Name, Int64 Value)[] expected)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d3ba6a2176d5df49de55a5185804e720",
-      "ruleId": "RKCS003",
-      "path": "Tools/ClientTests/CodeGenSnapshotTests.cs",
-      "text": "var actual = Enum.GetNames<T>().Select(name => (name, Convert.ToInt64(Enum.Parse<T>(name)))).ToList();",
-      "count": 1
-    },
-    {
-      "fingerprint": "6a50530a29bda0a8e63ce9e713959c31",
-      "ruleId": "RKCS003",
-      "path": "Tools/ClientTests/GameDataSnapshotTests.cs",
-      "text": "var village = props.Where(prop => prop.Zone == 1).Select(prop => prop.Model).ToHashSet();",
-      "count": 1
-    },
-    {
       "fingerprint": "c3002e04b0894bbc6a192e4958c87eb5",
       "ruleId": "RKCS006",
       "path": "Tools/ClientTests/GameDataSnapshotTests.cs",
@@ -9494,73 +9473,10 @@
       "count": 1
     },
     {
-      "fingerprint": "728549ce4aee7265dde1aeb165b253ff",
-      "ruleId": "RKCS014",
-      "path": "Tools/ClientTests/GameDataSnapshotTests.cs",
-      "text": "private static readonly GameData Data = GameData.Read(file => CsvTable.Load(Path.Combine(FindDataDir(), file)));",
-      "count": 1
-    },
-    {
-      "fingerprint": "1554c6254fbed03759bd8867f6ceb3a2",
-      "ruleId": "RKCS003",
-      "path": "Tools/ClientTests/PacketBytes.cs",
-      "text": "var written = Packets.ToBytes(sample);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d158be8d2caa070f86ee05a4eec18a2e",
-      "ruleId": "RKCS003",
-      "path": "Tools/ClientTests/PacketBytes.cs",
-      "text": "var expected = Convert.FromHexString(expectedHex);",
-      "count": 1
-    },
-    {
-      "fingerprint": "04d346856b7bb074dcd2a9025ee2af70",
-      "ruleId": "RKCS002",
+      "fingerprint": "293d8a06bd9dae604a5f92ce42fac97e",
+      "ruleId": "RKCS005",
       "path": "Tools/CodeGen/DataModel.cs",
-      "text": "public bool Hook(TableLangDef? lang, string hook) => lang is not null && lang.Hooks.Contains(hook);",
-      "count": 1
-    },
-    {
-      "fingerprint": "0b13af9884b0c5d82f3205401154e529",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "public bool InCs { get; set; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "6bac181dbd55bc69620c60d1002e3da2",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "void ResolveType(ColumnInfo info, string typeText, string where, string label, bool allowList)",
-      "count": 1
-    },
-    {
-      "fingerprint": "9a42f42c12f749e1d93986bb181c05d9",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "void CheckLang(TableDef def, TableLangDef? lang, bool cpp)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d28a10f3d5180aceb24bdf13d1b1e5f5",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "var ranged = info.Kind is ColumnKind.Int or ColumnKind.Float or ColumnKind.Id",
-      "count": 1
-    },
-    {
-      "fingerprint": "d37fa8ef76d630d783ae8b0602418e90",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "public bool InCpp { get; set; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "ed42fc5c047e82e6c2af76ea7a52d210",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "bool required)",
+      "text": "ResolveType(item, typeText[5..^1], where, label, isListAllowed: false);",
       "count": 1
     },
     {
@@ -9571,17 +9487,17 @@
       "count": 1
     },
     {
-      "fingerprint": "b17930cfb6167ad7070168a598ee1574",
-      "ruleId": "RKCS005",
+      "fingerprint": "039f334591d76fc728310ea5f31c3c8d",
+      "ruleId": "RKCS006",
       "path": "Tools/CodeGen/DataModel.cs",
-      "text": "ResolveType(item, typeText[5..^1], where, label, allowList: false);",
+      "text": "void ResolveType(ColumnInfo info, string typeText, string where, string label, bool isListAllowed)",
       "count": 1
     },
     {
-      "fingerprint": "2620adc87c272515f7b43dc608594176",
+      "fingerprint": "0d9c4c69cb5cffbda30041e84ae85db7",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/DataModel.cs",
-      "text": "void CheckLang(TableDef def, TableLangDef? lang, bool cpp)",
+      "text": "void CheckLang(TableDef def, TableLangDef? lang, bool isCpp)",
       "count": 1
     },
     {
@@ -9596,13 +9512,6 @@
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/DataModel.cs",
       "text": "string? ResolveValue(ColumnInfo info, string text, string where, string label, string what)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6a39b548e996d82f17fff69e1f2b0e97",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "void ResolveType(ColumnInfo info, string typeText, string where, string label, bool allowList)",
       "count": 1
     },
     {
@@ -9634,94 +9543,10 @@
       "count": 1
     },
     {
-      "fingerprint": "0611828e5182cb3fd7e21494dc90daa3",
-      "ruleId": "RKCS014",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "private static readonly string[] KnownHooks = [\"onLoaded\", \"postLoad\"];",
-      "count": 1
-    },
-    {
-      "fingerprint": "48bf40b9dca32782234802c8b9affedd",
-      "ruleId": "RKCS014",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "private static readonly Regex TypeName = new(@\"^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "e5c3e3a87e5fc636e048d6c0f5f2d058",
-      "ruleId": "RKCS014",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "private static readonly Regex CsTypeName = new(@\"^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?$\");",
-      "count": 1
-    },
-    {
       "fingerprint": "f3e922868cff31ee497eddac2bd03e03",
       "ruleId": "RKCS015",
       "path": "Tools/CodeGen/DataModel.cs",
       "text": "using System.Globalization;",
-      "count": 1
-    },
-    {
-      "fingerprint": "1c630c7703e0c3118152647c1240430a",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "private static string Literal(string literal, TypeInfo type, bool cpp)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2504e8bd190726086b6ba9928131c813",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "private static string? ReservedLine(EnumDef def, bool cs)",
-      "count": 1
-    },
-    {
-      "fingerprint": "4050b14f0b926451d65ce165030d57e9",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "var hex = literal.StartsWith(\"0x\", StringComparison.OrdinalIgnoreCase);",
-      "count": 1
-    },
-    {
-      "fingerprint": "769c82bd2efc235128e3438813338a93",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "var firstGroup = true;",
-      "count": 2
-    },
-    {
-      "fingerprint": "7955f83c0d396a91124e1c308740a90b",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "var first = true;",
-      "count": 3
-    },
-    {
-      "fingerprint": "9d6240d9a825bfd2f00e7b8afa7be4d5",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "bool cpp,",
-      "count": 1
-    },
-    {
-      "fingerprint": "bce8205b84d29d1386707ba10b7335d7",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "private static string IntLiteral(Int64 value, bool hex, Int32 digits, TypeInfo type, bool cpp)",
-      "count": 2
-    },
-    {
-      "fingerprint": "e8e39449c95f4f089e6461c9a47f640c",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "var any = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "c506dbf39fe6b939f1fddd3d1a5f5d00",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Emitter.cs",
-      "text": "var std = new SortedSet<string>(StringComparer.Ordinal) { \"cstdint\" };",
       "count": 1
     },
     {
@@ -9732,10 +9557,10 @@
       "count": 1
     },
     {
-      "fingerprint": "36a7840028cd6fed0985a80ad2615fb8",
+      "fingerprint": "2ab586e376f49bcc45b1a70d45903717",
       "ruleId": "RKCS005",
       "path": "Tools/CodeGen/Emitter.cs",
-      "text": "var value = hex ? Convert.ToInt64(literal[2..], 16) : Int64.Parse(literal, CultureInfo.InvariantCulture);",
+      "text": "var value = isHex ? Convert.ToInt64(literal[2..], 16) : Int64.Parse(literal, CultureInfo.InvariantCulture);",
       "count": 1
     },
     {
@@ -9778,48 +9603,6 @@
       "ruleId": "RKCS007",
       "path": "Tools/CodeGen/Emitter.cs",
       "text": "public static partial class Emitter",
-      "count": 1
-    },
-    {
-      "fingerprint": "3460bf53752685981f3ea50f60693728",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static string CppType(ColumnInfo col, bool withOptional = true)",
-      "count": 1
-    },
-    {
-      "fingerprint": "3ea6f42919555cf06a1d05d4ec5f3e4c",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "var any = false;",
-      "count": 2
-    },
-    {
-      "fingerprint": "a2d1470b583324bcb08140d6d6042a09",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static string CsType(ColumnInfo col, bool withOptional = true)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b890a3d427cadbbc77ebb3a7655096a2",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static string IntText(Int64 value, bool cpp)",
-      "count": 1
-    },
-    {
-      "fingerprint": "cbf1def53fc9ff3260728404421564ce",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "var first = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "fdb7f10b0ab171286f4d29fbf044772c",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static List<(string Text, string Value)> EnumTexts(ColumnInfo col, bool cs) =>",
       "count": 1
     },
     {
@@ -10215,24 +9998,10 @@
       "count": 1
     },
     {
-      "fingerprint": "1570fda2def48d46618036082be8c261",
+      "fingerprint": "31d19a310991a58eb8d2775ef03fa400",
       "ruleId": "RKCS002",
       "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool first)",
-      "count": 2
-    },
-    {
-      "fingerprint": "51c13b8b459b3b1598be30578a33c4ef",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "var first = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "59407a75bde5ba2122cb3843eff9ca28",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "var head = false;",
+      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)",
       "count": 1
     },
     {
@@ -10240,27 +10009,6 @@
       "ruleId": "RKCS002",
       "path": "Tools/CodeGen/EmitterWire.cs",
       "text": "private static bool CsWire(Writer w, SchemaFile file, WireModel wire)",
-      "count": 1
-    },
-    {
-      "fingerprint": "f832062f22c81691cb46b0ea0d1765e7",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static void CppStruct(Writer w, StructInfo info, bool empty)",
-      "count": 1
-    },
-    {
-      "fingerprint": "20f77a7a29aa9a85fc13ecfe12aa8e8e",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "SortedSet<string> quoted)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d231c508efaef2029ae83ce55ec8587f",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> std,",
       "count": 1
     },
     {
@@ -10320,10 +10068,17 @@
       "count": 1
     },
     {
-      "fingerprint": "4f1ae6e15fb5c5cf83adfb64bb229411",
+      "fingerprint": "2fc7d7a4c79020bb3ec132dc0b31d7aa",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> std,",
+      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)",
+      "count": 1
+    },
+    {
+      "fingerprint": "7556f41733340f0817ad7b146adae68a",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterWire.cs",
+      "text": "private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> stdIncludes,",
       "count": 1
     },
     {
@@ -10334,10 +10089,10 @@
       "count": 1
     },
     {
-      "fingerprint": "b3e18ad74f0c5e6e1bb078ae5d318eed",
+      "fingerprint": "8543112d89cd61e5c65657c9433791e3",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool first)",
+      "text": "private static void CppStruct(Writer w, StructInfo info, bool isEmpty)",
       "count": 1
     },
     {
@@ -10345,13 +10100,6 @@
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/EmitterWire.cs",
       "text": "private static string CsWireSize(StructInfo info, WireModel wire)",
-      "count": 1
-    },
-    {
-      "fingerprint": "e3e123e73bcb2a71d210380884ef9c6d",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static void CppStruct(Writer w, StructInfo info, bool empty)",
       "count": 1
     },
     {
@@ -10390,66 +10138,10 @@
       "count": 1
     },
     {
-      "fingerprint": "f58b043912f91e05100e43eea75929a9",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/IntExpr.cs",
-      "text": "private bool Peek(char c) => _pos < text.Length && text[_pos] == c;",
-      "count": 1
-    },
-    {
       "fingerprint": "ea8f8bd44a2cafdaa63f5bd87344121f",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/IntExpr.cs",
       "text": "private Int64 ParsePrimary()",
-      "count": 1
-    },
-    {
-      "fingerprint": "8481655632286b51347c03a42d64967c",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Program.cs",
-      "text": "var selfTest = args.Contains(\"--self-test\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "90b358bb33d089c3eca77185825692f6",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Program.cs",
-      "text": "var expectOk = expects.Count == 1 && expects[0] == \"ok\";",
-      "count": 1
-    },
-    {
-      "fingerprint": "df52dd61a7559a60b78141903283dd7f",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Program.cs",
-      "text": "var check = args.Contains(\"--check\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "a5b4151dc2abd8eb6d8052bd7409475c",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Program.cs",
-      "text": "var unmatched = new List<string>(actual);",
-      "count": 1
-    },
-    {
-      "fingerprint": "c3a0367732ac949a8501d9a86e45911e",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Program.cs",
-      "text": "foreach (var group in files.GroupBy(f => f.OutputName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))",
-      "count": 2
-    },
-    {
-      "fingerprint": "df17d4d1c2c9fe26232df1e61d67839f",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Program.cs",
-      "text": "var actual = errors.Select(error => error.Replace(prefix, \"\", StringComparison.Ordinal)).ToList();",
-      "count": 1
-    },
-    {
-      "fingerprint": "ea9a769f9d972d76e7d685bb098d0b45",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Program.cs",
-      "text": "var header = File.ReadLines(files[0]).TakeWhile(line => line.StartsWith('#')).ToList();",
       "count": 1
     },
     {
@@ -10488,332 +10180,31 @@
       "count": 1
     },
     {
-      "fingerprint": "064935fded1f56042f2014ae97b245dd",
+      "fingerprint": "b7714b4ac7b50aa776756228a2fc06fa",
       "ruleId": "RKCS002",
       "path": "Tools/CodeGen/Schema.cs",
-      "text": "public sealed record ValueDef(string Name, Int64 Value, bool Hex, Int32 HexDigits, string? Doc, bool Cs, string Where,",
+      "text": "public bool OptBool(YamlMappingNode entries, string key, bool fallback)",
       "count": 2
     },
     {
-      "fingerprint": "0b059c7a76007e1f32578ac45660ead7",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "bool CppNames = false)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2a65a3cda2926df4f7f2fc59e1eac5d6",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "string Name, string TypeText, string? Doc, bool CppOn, string? Cpp, bool CsOn, string? Cs,",
-      "count": 2
-    },
-    {
-      "fingerprint": "2d4e82e8a1983c035cabd3d133225943",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var (csOn, cs) = LangName(ctx, col, \"cs\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "3e87e71ab5d50295fe8b4654415a3ff8",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "List<(Int64 Value, string Where)> Reserved, List<GroupDef> Groups, string Where, bool CppValues = false,",
-      "count": 1
-    },
-    {
-      "fingerprint": "5f97f7c19f03a4e9b99b88e6242e5b24",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public bool OptBool(YamlMappingNode map, string key, bool fallback)",
-      "count": 2
-    },
-    {
-      "fingerprint": "654ba93bc68edfc79ed7608ebb0ebea7",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var template = false;",
-      "count": 1
-    },
-    {
-      "fingerprint": "728e96cf2f0032cceb9adb1754547b8b",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "string Name, string? CsName, bool CsConsts, TypeInfo Type, bool CppGlobalUsing, string? Doc,",
-      "count": 2
-    },
-    {
-      "fingerprint": "72b3a8fbf979d75be38c081bf5c20262",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "List<FieldDef> Fields, bool CppEquality, string? CppValidBy, string Where);",
-      "count": 1
-    },
-    {
-      "fingerprint": "73771f2317e52edd094b9c608c7046f5",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public sealed record GroupDef(string? Name, string? Doc, (Int64 Min, Int64 Max)? Range, bool Cs, List<ValueDef> Values,",
-      "count": 1
-    },
-    {
-      "fingerprint": "86e06484407f3f86c795d944349106a6",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "bool Cpp, string? CsClass, string? CsName, string Where)",
-      "count": 1
-    },
-    {
-      "fingerprint": "9678e0cb9ed92bef9495b0fcf235bb67",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static StructDef LoadStruct(Ctx ctx, YamlMappingNode map, bool packet)",
-      "count": 1
-    },
-    {
-      "fingerprint": "9921b0d3fa02affc9ce14be7c125b2d6",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public bool Cs => CsClass is not null;",
-      "count": 1
-    },
-    {
-      "fingerprint": "bfe75331a90ed04617355101600839c9",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "string Name, string? CsName, bool IsPacket, List<(string Name, string Where)> Ids, bool Template, string? Doc,",
-      "count": 1
-    },
-    {
-      "fingerprint": "c44495c76c24fc358a48ecc9e5cd0aa0",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var (value, hex, digits) = ctx.Int(ctx.Req(map, \"value\"));",
-      "count": 1
-    },
-    {
-      "fingerprint": "d24ed45f7f156021fb6de0e4566c437c",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var (cppOn, cpp) = LangName(ctx, col, \"cpp\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "ed1532b547ff31857f66557f1ffb16fb",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "bool Unique, string? Label, string? Names, string? Default, string? Empty, bool Optional, string? With, string? Ref,",
-      "count": 2
-    },
-    {
-      "fingerprint": "145308ea8858ed3e1b542ac493a71a26",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var map = ctx.Map(node);",
-      "count": 2
-    },
-    {
-      "fingerprint": "1563102b328a54ca0444343063cffd30",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var reserved = ctx.Opt(map, \"reserved\") is { } reservedNode",
-      "count": 1
-    },
-    {
-      "fingerprint": "1b628f3adb6f26f27bfb44c2219ee829",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "if (specNode is YamlMappingNode specMap)",
-      "count": 1
-    },
-    {
-      "fingerprint": "1c5c3150a8229f2d42ed08e096cfa258",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var groupMap = ctx.Map(node);",
-      "count": 1
-    },
-    {
-      "fingerprint": "1d8c9b0aa8f966fabc8417f9de688f71",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public bool OptBool(YamlMappingNode map, string key, bool fallback)",
-      "count": 1
-    },
-    {
-      "fingerprint": "295fb74c82cc4d0fa21bf641eed9ef7e",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static EnumDef LoadEnum(Ctx ctx, YamlMappingNode map)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2a8fabb782c4ccd51bd9d5ee04d7bd71",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public void Keys(YamlMappingNode map, params string[] allowed)",
-      "count": 2
-    },
-    {
-      "fingerprint": "2bd5bf4cc453ebfc289d6e3283525bd6",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var pair = ctx.Seq(rangeNode).Select(ctx.Int).ToList();",
-      "count": 1
-    },
-    {
-      "fingerprint": "2e7ff989db72d56cc14ffb710adf510c",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public string? OptStr(YamlMappingNode map, string key) =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "3ca5cfadd7f71b78f60c2684ee8f96d2",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static TableDef LoadTable(Ctx ctx, YamlMappingNode map)",
-      "count": 1
-    },
-    {
-      "fingerprint": "406656764283efb3d6136e04f689c7af",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var stream = new YamlStream();",
-      "count": 1
-    },
-    {
-      "fingerprint": "54ec7bd7ea1016dc98ef2ef2c4925818",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static ConstDef LoadConst(Ctx ctx, YamlMappingNode map)",
-      "count": 1
-    },
-    {
-      "fingerprint": "70a9138f9deff13df068c59a5f6934e5",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "List<(Int64 Value, string Where)> Reserved, List<GroupDef> Groups, string Where, bool CppValues = false,",
-      "count": 1
-    },
-    {
-      "fingerprint": "723a8adc32dec0916aa02ffb85d401d0",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static TableLangDef? LoadTableLang(Ctx ctx, YamlMappingNode table, string key)",
-      "count": 1
-    },
-    {
-      "fingerprint": "92ccb751e4c01f049c33487ce1cc5972",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "static (string, string)? Located(Ctx ctx, YamlMappingNode col, string key) =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "9f76bedc1e5b1516583ba1f1c2c4e442",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public static readonly IReadOnlyDictionary<string, TypeInfo> All = new Dictionary<string, TypeInfo>",
-      "count": 1
-    },
-    {
-      "fingerprint": "a14126c37669d9eaeae0399ea90a05dc",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public YamlNode? Opt(YamlMappingNode map, string key) =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "a173909ee6a872bedf53ad82b88aba49",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static StructDef LoadStruct(Ctx ctx, YamlMappingNode map, bool packet)",
-      "count": 1
-    },
-    {
-      "fingerprint": "a57cb111c4b0c164c165183c5f08a5b9",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "static (bool On, string? Name) LangName(Ctx ctx, YamlMappingNode col, string key) =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "a724140193ffd23fb162bcc06b024e43",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public YamlNode Req(YamlMappingNode map, string key) =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "d4a15e38878b484ba468c400d036195d",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "if (stream.Documents.Count != 1 || stream.Documents[0].RootNode is not YamlMappingNode root)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d9588a4b9129afb24adde97c0ce5086b",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var col = ctx.Map(item);",
-      "count": 1
-    },
-    {
-      "fingerprint": "e4e630bccbeb09a2f03fde03d0a051ec",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var fieldMap = ctx.Map(item);",
-      "count": 1
-    },
-    {
-      "fingerprint": "e6f007badb61a1a02cb2091b28055d80",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var map = ctx.Map(item);",
-      "count": 1
-    },
-    {
-      "fingerprint": "ec6985e2764c16ae583ed359dcc985f8",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "if (valueNode is YamlMappingNode map)",
-      "count": 1
-    },
-    {
-      "fingerprint": "fabd6537c786b45686478838c1cbfd46",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "var testMap = ctx.Map(testNode);",
-      "count": 1
-    },
-    {
-      "fingerprint": "fb3ec33a9786ddd0e16f3f6f495924c1",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Schema.cs",
-      "text": "public string? CsTarget(YamlMappingNode map, string name)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0d442ed7c5dffbb9f30ef7ebf408d44c",
+      "fingerprint": "8608708658edd302ee7ae584842858bf",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static EnumDef LoadEnum(Ctx ctx, YamlMappingNode map)",
+      "text": "private static EnumDef LoadEnum(Ctx ctx, YamlMappingNode entries)",
       "count": 1
     },
     {
-      "fingerprint": "77830944e953f2111a1cdd65473c4575",
+      "fingerprint": "add05db5de9189e6f68cf4f8b274c357",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static StructDef LoadStruct(Ctx ctx, YamlMappingNode map, bool packet)",
+      "text": "private static ConstDef LoadConst(Ctx ctx, YamlMappingNode entries)",
       "count": 1
     },
     {
-      "fingerprint": "8e0d91120f5b649b55d6711748b9ad53",
+      "fingerprint": "c6efd2803f376e92ed2b867b95555e01",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static TableDef LoadTable(Ctx ctx, YamlMappingNode map)",
+      "text": "private static TableDef LoadTable(Ctx ctx, YamlMappingNode entries)",
       "count": 1
     },
     {
@@ -10824,10 +10215,10 @@
       "count": 1
     },
     {
-      "fingerprint": "d8d04596483024bf3712079fd502c711",
+      "fingerprint": "ec0012daa776d0bac25bfd3d05756c6f",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/Schema.cs",
-      "text": "private static ConstDef LoadConst(Ctx ctx, YamlMappingNode map)",
+      "text": "private static StructDef LoadStruct(Ctx ctx, YamlMappingNode entries, bool isPacket)",
       "count": 1
     },
     {
@@ -10842,41 +10233,6 @@
       "ruleId": "RKCS015",
       "path": "Tools/CodeGen/Schema.cs",
       "text": "using System.Globalization;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3200833c713b34f66a6ef2bb032560f9",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "(name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs), CheckDoc);",
-      "count": 2
-    },
-    {
-      "fingerprint": "99df0d6abe7975b4f29c02128940e28d",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "void CheckIdent(string name, string where, string what, bool cpp = true, bool cs = true)",
-      "count": 2
-    },
-    {
-      "fingerprint": "a48c39b01bedd76a392c3570e093ec57",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "wire = WireModel.Build(files, Fail, (name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs),",
-      "count": 2
-    },
-    {
-      "fingerprint": "2b010481fb1cc6b86d621f926da5042e",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "var defined = new Dictionary<string, ConstDef>();",
-      "count": 1
-    },
-    {
-      "fingerprint": "6258c13c28170d519d907b903d342db4",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "var reserved = new Dictionary<Int64, string>();",
       "count": 1
     },
     {
@@ -10915,118 +10271,6 @@
       "count": 1
     },
     {
-      "fingerprint": "71931da46d90684d716bc4964090fd72",
-      "ruleId": "RKCS014",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "private static readonly HashSet<string> CsKeywords =",
-      "count": 1
-    },
-    {
-      "fingerprint": "d41ce952c08e52694ebea1944119761b",
-      "ruleId": "RKCS014",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "private static readonly HashSet<string> CppKeywords =",
-      "count": 1
-    },
-    {
-      "fingerprint": "f125d4fb32067e196f383dfa3cf2f5df",
-      "ruleId": "RKCS014",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "private static readonly HashSet<string> PchMacros =",
-      "count": 1
-    },
-    {
-      "fingerprint": "ab6aa9daa356e40cf2822e0f5435362b",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "Failer fail, bool top)",
-      "count": 1
-    },
-    {
-      "fingerprint": "abf801bee962a7a30fa970312e10af07",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "public delegate void IdentChecker(string name, string where, string what, bool cpp, bool cs);",
-      "count": 2
-    },
-    {
-      "fingerprint": "be168e936fabfb152e00f6ee1fb122de",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "var fromClient = IsSentByClient(info.Def, packetId);",
-      "count": 1
-    },
-    {
-      "fingerprint": "e353d194db0d67aff9ab4d55f2ebba56",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "public sealed record PrimWire(string Name, string Cpp, string Cs, Int32 Size, string Method, bool Signed, bool IsFloat,",
-      "count": 1
-    },
-    {
-      "fingerprint": "01c7b806bc52fa89f38b634664738a68",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private void Size(StructInfo info, HashSet<string> visiting)",
-      "count": 1
-    },
-    {
-      "fingerprint": "25b1d64fc870140e6d9b7258e0a97c8b",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "var seen = new HashSet<string>(StringComparer.Ordinal);",
-      "count": 1
-    },
-    {
-      "fingerprint": "3ef4a03988f2e6ca31e600737f64d359",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "public (Int32? Fixed, Int64? Max) SizeOf(WireType type, Int64? max, HashSet<string> visiting)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6a73a3f158b8e61f18c80f83c18520c1",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "var cycle = stack.SkipWhile(n => n != name).Append(name);",
-      "count": 1
-    },
-    {
-      "fingerprint": "764a2e86abfefc13f1fac3e7989fce74",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "var stack = new List<string>();",
-      "count": 1
-    },
-    {
-      "fingerprint": "799a861552724558597f527cd487c753",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private void ResolveFields(SchemaFile file, StructInfo info, HashSet<string> seen, Failer fail,",
-      "count": 1
-    },
-    {
-      "fingerprint": "8e04be07ce17ea7e0cb0ee17b39b0ecf",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "var csNested = new Dictionary<string, string>(StringComparer.Ordinal);",
-      "count": 1
-    },
-    {
-      "fingerprint": "ba649afe41f70ae232633336ba36612a",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private WireType? Resolve(string text, string where, SchemaFile file, StructInfo owner, HashSet<string> seen,",
-      "count": 1
-    },
-    {
-      "fingerprint": "fc93f1ba7adee9dc3e58e99a4e8d807c",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "public static readonly IReadOnlyDictionary<string, PrimWire> All = new Dictionary<string, PrimWire>",
-      "count": 1
-    },
-    {
       "fingerprint": "43f50fc966a68ee3fdbe37eff51c1701",
       "ruleId": "RKCS005",
       "path": "Tools/CodeGen/WireModel.cs",
@@ -11048,10 +10292,17 @@
       "count": 1
     },
     {
-      "fingerprint": "7bb7ab097fb787c273dac45f9f151244",
+      "fingerprint": "a8918beb54686316f3a12815de9b7961",
       "ruleId": "RKCS005",
       "path": "Tools/CodeGen/WireModel.cs",
-      "text": "public Int64 Min => IsInteger ? (Signed ? -(1L << (Size * 8 - 1)) : 0) : 0;",
+      "text": "IsInteger ? (Size == 8 ? Int64.MaxValue : IsSigned ? (1L << (Size * 8 - 1)) - 1 : (1L << (Size * 8)) - 1) : 0;",
+      "count": 3
+    },
+    {
+      "fingerprint": "b3d931822486aa8f79b509c665ca8e50",
+      "ruleId": "RKCS005",
+      "path": "Tools/CodeGen/WireModel.cs",
+      "text": "public Int64 Min => IsInteger ? (IsSigned ? -(1L << (Size * 8 - 1)) : 0) : 0;",
       "count": 1
     },
     {
@@ -11076,13 +10327,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f321becd01bcb62523e4e6d4019a9cc8",
-      "ruleId": "RKCS005",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "IsInteger ? (Size == 8 ? Int64.MaxValue : Signed ? (1L << (Size * 8 - 1)) - 1 : (1L << (Size * 8)) - 1) : 0;",
-      "count": 3
-    },
-    {
       "fingerprint": "40a80eb91172b19f5a5166218d9f4756",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/WireModel.cs",
@@ -11097,10 +10341,17 @@
       "count": 1
     },
     {
-      "fingerprint": "9a5d1501cbe09d162880a83efae2c48e",
+      "fingerprint": "6840d5aba5fc352c8480168afce9193d",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private void ResolveFields(SchemaFile file, StructInfo info, HashSet<string> seen, Failer fail,",
+      "text": "private WireTypeBase? Resolve(string text, string where, SchemaFile file, StructInfo owner,",
+      "count": 1
+    },
+    {
+      "fingerprint": "7ec76921b4fd02ff522674d38508412d",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/WireModel.cs",
+      "text": "private void ResolveFields(SchemaFile file, StructInfo info, HashSet<string> seenNames, Failer fail,",
       "count": 1
     },
     {
@@ -11108,13 +10359,6 @@
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/WireModel.cs",
       "text": "private void CheckCycles(IReadOnlyList<SchemaFile> files, Failer fail)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b4ffafb2da1a5c37cd11dd0bfb855e6d",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private WireType? Resolve(string text, string where, SchemaFile file, StructInfo owner, HashSet<string> seen,",
       "count": 1
     },
     {
@@ -11132,87 +10376,10 @@
       "count": 1
     },
     {
-      "fingerprint": "7e2af2052bc5111acc1442713d361a8a",
-      "ruleId": "RKCS013",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "public abstract record WireType;",
-      "count": 1
-    },
-    {
-      "fingerprint": "60b205f72d4840e14fc49bf3caf709f8",
-      "ruleId": "RKCS014",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private static readonly HashSet<string> CsReservedMembers =",
-      "count": 1
-    },
-    {
-      "fingerprint": "ed6917758a36ef380d3864af70f14571",
-      "ruleId": "RKCS014",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private static readonly HashSet<string> CppReservedMembers =",
-      "count": 1
-    },
-    {
       "fingerprint": "acb7fa2ba358ccbc5b365d4f4d49a775",
       "ruleId": "RKCS015",
       "path": "Tools/CodeGen/WireModel.cs",
       "text": "namespace CodeGen;",
-      "count": 1
-    },
-    {
-      "fingerprint": "09fe54719fc42caec864258250e6c1e6",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "var negative = p.Signed && n % 2 == 1;",
-      "count": 1
-    },
-    {
-      "fingerprint": "56e2e25155dfbefc4d142652439529d3",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "private static Sample Of(WireType type, Int64? max, WireModel wire, Counter counter, bool cs)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6faae9fbfb27ba202ebd5f6d8def4a09",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "var first = true;",
-      "count": 1
-    },
-    {
-      "fingerprint": "ee6f62b63dddce7c0e8e9029190f6708",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "private static Sample StructSample(StructInfo info, WireModel wire, Counter counter, bool cs, string cppName)",
-      "count": 1
-    },
-    {
-      "fingerprint": "4e9564db240f40496e561919c8d9a9c6",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "var nonZero = values.Where(v => v.Value != 0).ToList();",
-      "count": 1
-    },
-    {
-      "fingerprint": "4f6765e4671f238ed910448812808406",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "var cpp = new List<string>();",
-      "count": 1
-    },
-    {
-      "fingerprint": "959bda45ad267694663e336d4103bb7e",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "var utf8 = Encoding.UTF8.GetBytes(text);",
-      "count": 1
-    },
-    {
-      "fingerprint": "cd2b52ff1940cf18ed7f875fb215df88",
-      "ruleId": "RKCS003",
-      "path": "Tools/CodeGen/WireTests.cs",
-      "text": "var pool = nonZero.Count > 0 ? nonZero : values;",
       "count": 1
     },
     {
@@ -11237,10 +10404,10 @@
       "count": 1
     },
     {
-      "fingerprint": "34893c890ad41e56379bed467e93d2f0",
+      "fingerprint": "46a791d45f393ec83c9121c7a51d844e",
       "ruleId": "RKCS005",
       "path": "Tools/CodeGen/WireTests.cs",
-      "text": "var value = (negative ? -1f : 1f) * (n + (0.25f * (n % 4)));",
+      "text": "var value = (isNegative ? -1f : 1f) * (n + (0.25f * (n % 4)));",
       "count": 2
     },
     {
@@ -11300,10 +10467,10 @@
       "count": 1
     },
     {
-      "fingerprint": "7a089c391ac0a987d5c4d7bdf6e59544",
+      "fingerprint": "9cab9c3d0b341ce7e232516288b2efc2",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/WireTests.cs",
-      "text": "private static Sample Of(WireType type, Int64? max, WireModel wire, Counter counter, bool cs)",
+      "text": "private static Sample Of(WireTypeBase type, Int64? max, WireModel wire, Counter counter, bool isCs)",
       "count": 1
     },
     {
@@ -11311,139 +10478,6 @@
       "ruleId": "RKCS002",
       "path": "Tools/StressBot/Bot.cs",
       "text": "private bool WalkToward(float goalX, float goalY, double now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "099d35bff3cf499217056da46e8ce50d",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "var eastSide = (Int64)(RunClock.Elapsed.TotalSeconds / options.HandoffEvery) % 2 == 1;",
-      "count": 1
-    },
-    {
-      "fingerprint": "0beb90da01a423e7a427194682d032e3",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "if (_bag.TryApply(task, out var stack, out var removed))",
-      "count": 1
-    },
-    {
-      "fingerprint": "29e6811da3098559e24b962c96cb4326",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private bool _loginFailed;",
-      "count": 1
-    },
-    {
-      "fingerprint": "36e48ff6ff362dbf6648e3d858c49b9a",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "var walking = _movingSince >= 0 || now - _lastStepAt < StandStillBeforeCast;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3c0f6fae8d19e365f6f66b827627ed0e",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "bool includeOtherZones = false)",
-      "count": 1
-    },
-    {
-      "fingerprint": "66fe451efced653ad7a706021361a00f",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "public bool Ready => BotReadiness.IsReady(options.Mode, options.HomeZone, entered: Entered, idle: Idle,",
-      "count": 1
-    },
-    {
-      "fingerprint": "7d482a46735bc7c59364dd65d421dbce",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "var far = MathF.Sqrt(((_x - gx) * (_x - gx)) + ((_y - gy) * (_y - gy))) > GatherRadius;",
-      "count": 1
-    },
-    {
-      "fingerprint": "7f957869363d54f4b4865fadcb52aea1",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private bool _arrived;",
-      "count": 1
-    },
-    {
-      "fingerprint": "8a41ebaf47b38f09b09ec91342bef63a",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "var headingHome = WaitsForHomeZone && !_arrived;",
-      "count": 1
-    },
-    {
-      "fingerprint": "96b759c0e764dc0053b7bea5530b01b0",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private void ApplyGains(Packets.TaskRecord[] tasks, bool granted)",
-      "count": 1
-    },
-    {
-      "fingerprint": "992e4225b93252d770bf1c952d311209",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "public bool Entered { get; private set; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "c2d724b6b39f63e29dc1ba21656eb0cd",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "public bool Idle => index < options.IdleBots;",
-      "count": 1
-    },
-    {
-      "fingerprint": "f9658cd318571ceb6b23b6f1ea849794",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private bool WaitsForHomeZone => BotReadiness.WaitsForHomeZone(options.Mode, options.HomeZone);",
-      "count": 1
-    },
-    {
-      "fingerprint": "1d02eeb6bc20f44ba138fed8add1f468",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private void Send(PacketId id, Byte[] body)",
-      "count": 1
-    },
-    {
-      "fingerprint": "3524622c34544d5853dd47281a6f8e1d",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private readonly Dictionary<Int64, double> _pickupSentAt = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "607e23698e4d1fd0a3250c06e438dead",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private readonly Queue<double> _pickupPending = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "7d781c1d39180b2322eeb6efeb256dd9",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private readonly double[] _skillReadyAt = new double[ClassTable.MaxSkills];",
-      "count": 1
-    },
-    {
-      "fingerprint": "adc7378f327deafea4a6b6e26d139bfa",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "if (Packets.TryReadUnitAppear(packet.Body, out var appeared))",
-      "count": 1
-    },
-    {
-      "fingerprint": "f7623cbacf13aded98ce97d87a3de358",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "if (Packets.TryReadUnitDisappear(packet.Body, out var gone))",
       "count": 1
     },
     {
@@ -11489,6 +10523,13 @@
       "count": 1
     },
     {
+      "fingerprint": "6453bb3e8319f20cad5c0924a21cbaed",
+      "ruleId": "RKCS005",
+      "path": "Tools/StressBot/Bot.cs",
+      "text": "if ((dx * dx) + (dy * dy) > reach * reach || now - _pickupSentTimes.GetValueOrDefault(unitId, -10) < 0.5)",
+      "count": 2
+    },
+    {
       "fingerprint": "790b8f0e94e1a859f248a11a103e911c",
       "ruleId": "RKCS005",
       "path": "Tools/StressBot/Bot.cs",
@@ -11515,13 +10556,6 @@
       "path": "Tools/StressBot/Bot.cs",
       "text": "_x = Math.Clamp(next.X, 0.01f, ZoneLayout.WorldMaxX - 0.01f);",
       "count": 4
-    },
-    {
-      "fingerprint": "99409f1be44eefe8b10b26d1007dfac4",
-      "ruleId": "RKCS005",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "if ((dx * dx) + (dy * dy) > reach * reach || now - _pickupSentAt.GetValueOrDefault(unitId, -10) < 0.5)",
-      "count": 2
     },
     {
       "fingerprint": "cef56c2de3b2f4095a8535ae207a9a93",
@@ -11594,34 +10628,6 @@
       "count": 1
     },
     {
-      "fingerprint": "6baaa75e9180f7ec7ba740d7089d4790",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/BotReadiness.cs",
-      "text": "public static bool WaitsForArrival(string mode, UInt32 homeZone) =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "a3bd6c9baf17263876249c0f3af1f8a0",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/BotReadiness.cs",
-      "text": "public static bool WaitsForHomeZone(string mode, UInt32 homeZone) => mode == \"wander\" && homeZone != 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "b8d4e1ba12c789d27719fec83c542476",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/BotReadiness.cs",
-      "text": "public static bool IsReady(string mode, UInt32 homeZone, bool entered, bool idle, bool arrived) =>",
-      "count": 3
-    },
-    {
-      "fingerprint": "f9b2fc117d38111e3a4c1752009fa9cf",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/BotReadiness.cs",
-      "text": "public static bool EnterMarksArrival(string mode, UInt32 homeZone, UInt32 enteredZone) =>",
-      "count": 1
-    },
-    {
       "fingerprint": "792d056a174f0fca7db4bfd99552fdb3",
       "ruleId": "RKCS005",
       "path": "Tools/StressBot/Chase.cs",
@@ -11671,27 +10677,6 @@
       "count": 1
     },
     {
-      "fingerprint": "29da745ba0025f0f664fcf40271300ab",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/MoveAckTracker.cs",
-      "text": "private readonly Queue<(float X, float Y, Int64 SentAt)> _inFlight = [];",
-      "count": 1
-    },
-    {
-      "fingerprint": "40e6e95a1304795ad646e92dc2f9e779",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Options.cs",
-      "text": "Int32 IdleBots, bool Ping, string Mode, (float X, float Y) GatherAt, double HandoffEvery,",
-      "count": 1
-    },
-    {
-      "fingerprint": "cb2c83435ca356e4b6d044d4741c42c6",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Options.cs",
-      "text": "double ReportSeconds, double StallSeconds, double CrossZoneChance, bool Chat, string DataDir, string Skills,",
-      "count": 1
-    },
-    {
       "fingerprint": "4d641c167da866dbd8c78992df74996e",
       "ruleId": "RKCS005",
       "path": "Tools/StressBot/Options.cs",
@@ -11706,62 +10691,6 @@
       "count": 1
     },
     {
-      "fingerprint": "79a20bcb8e7334c134db65998920dd5c",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Program.cs",
-      "text": "var prepared = await measure.ConfigureAwait(false);",
-      "count": 1
-    },
-    {
-      "fingerprint": "abc76e2f8021d945878bb31d67f3f981",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Program.cs",
-      "text": "var failed = !prepared || Stats.Entered < options.Bots || maxSilent > options.StallSeconds || Stats.Disconnected > 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "29f74e9fc8d20e43bfa526799189e2f7",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Program.cs",
-      "text": ".Select(group => $\"{(Int32)group.Key}:{group.Sum(pair => pair.Value)}\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "2a41373656009fa8c2726cf76a6bd819",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Program.cs",
-      "text": "var levels = levelBots.GroupBy(bot => bot.Level.Level).OrderBy(group => group.Key)",
-      "count": 1
-    },
-    {
-      "fingerprint": "506292efadf9995c246b90b74700b05c",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Program.cs",
-      "text": ".Select(group => $\"{group.Key}:{group.Count()}\");",
-      "count": 1
-    },
-    {
-      "fingerprint": "538b7e2c1ee5ab2cc0099712c187f5a9",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Program.cs",
-      "text": "static string Join<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, Int64> map) where TKey : notnull =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "b9516981c81a89385cd2c5b4f59d5a5f",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Program.cs",
-      "text": "var stalled = bots.Where(bot => bot.SilentSeconds > options.StallSeconds).ToList();",
-      "count": 1
-    },
-    {
-      "fingerprint": "ba2711c8a196786d4c5e9f9a8b191cd0",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Program.cs",
-      "text": "var items = bots.SelectMany(bot => bot.Items).GroupBy(pair => pair.Key).OrderBy(group => group.Key)",
-      "count": 1
-    },
-    {
       "fingerprint": "3a5158f33711d0f314a4bdcc490bad85",
       "ruleId": "RKCS005",
       "path": "Tools/StressBot/Program.cs",
@@ -11769,10 +10698,10 @@
       "count": 1
     },
     {
-      "fingerprint": "52f9176ee63bcfb3712ce42d0e721be6",
+      "fingerprint": "5028dfaf6a4ec24bee721d6e4bbed9b8",
       "ruleId": "RKCS005",
       "path": "Tools/StressBot/Program.cs",
-      "text": "$\"#{string.Join(\",#\", stalled.Take(5).Select(bot => bot.Index))})\");",
+      "text": "$\"#{string.Join(\",#\", stalledBots.Take(5).Select(bot => bot.Index))})\");",
       "count": 1
     },
     {
@@ -11794,34 +10723,6 @@
       "ruleId": "RKCS006",
       "path": "Tools/StressBot/Program.cs",
       "text": "static async Task<bool> MeasureLoop(List<Bot> bots, Options options, CancellationTokenSource stopActing)",
-      "count": 1
-    },
-    {
-      "fingerprint": "8f4fee3d5e951530587455b8bfb93ca1",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Stats.cs",
-      "text": "public static bool SentInMeasureWindow(Int64 sentTimestamp)",
-      "count": 1
-    },
-    {
-      "fingerprint": "a8cad3bd8ff7ffdc132bcdf85270f962",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Stats.cs",
-      "text": "public static bool Measuring => Volatile.Read(ref s_measuring) == 1;",
-      "count": 1
-    },
-    {
-      "fingerprint": "adffdfcdeb8e655a06f6ec5804ac6055",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Stats.cs",
-      "text": "public static bool InMeasureWindow(Int64 sentTimestamp) =>",
-      "count": 1
-    },
-    {
-      "fingerprint": "b219a26d11cfddcd59b3eabec24fd66d",
-      "ruleId": "RKCS003",
-      "path": "Tools/StressBot/Stats.cs",
-      "text": "public static readonly System.Collections.Concurrent.ConcurrentDictionary<Int32, Int64> PickupRejected = new();",
       "count": 1
     },
     {

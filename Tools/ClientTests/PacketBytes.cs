@@ -7,16 +7,16 @@ public static class PacketBytes
 {
     public static void Check<T>(T sample, string expectedHex) where T : struct, IPacketData<T>
     {
-        var expected = Convert.FromHexString(expectedHex);
-        var written = Packets.ToBytes(sample);
-        Assert.AreEqual(expectedHex, Convert.ToHexString(written), $"{typeof(T).Name}: 쓴 바이트");
-        Assert.AreEqual(expected.Length, sample.GetWireSize(), $"{typeof(T).Name}: 잰 크기");
+        var expectedBytes = Convert.FromHexString(expectedHex);
+        var writtenBytes = Packets.ToBytes(sample);
+        Assert.AreEqual(expectedHex, Convert.ToHexString(writtenBytes), $"{typeof(T).Name}: 쓴 바이트");
+        Assert.AreEqual(expectedBytes.Length, sample.GetWireSize(), $"{typeof(T).Name}: 잰 크기");
 
-        Assert.IsTrue(Packets.TryRead<T>(expected, out var parsed), $"{typeof(T).Name}: 기대 바이트를 못 읽었다");
+        Assert.IsTrue(Packets.TryRead<T>(expectedBytes, out var parsed), $"{typeof(T).Name}: 기대 바이트를 못 읽었다");
         Assert.AreEqual(expectedHex, Convert.ToHexString(Packets.ToBytes(parsed)), $"{typeof(T).Name}: 읽어 다시 쓴 바이트");
-        if (expected.Length > 0)
+        if (expectedBytes.Length > 0)
         {
-            Assert.IsFalse(Packets.TryRead<T>(expected.AsSpan(0, expected.Length - 1), out _),
+            Assert.IsFalse(Packets.TryRead<T>(expectedBytes.AsSpan(0, expectedBytes.Length - 1), out _),
                 $"{typeof(T).Name}: 한 바이트 모자란데 읽혔다");
         }
     }

@@ -79,18 +79,18 @@ public static class Stats
     private static Int64 s_measureEndedAt;
     private static Int32 s_measuring;
 
-    public static bool Measuring => Volatile.Read(ref s_measuring) == 1;
+    public static bool IsMeasuring => Volatile.Read(ref s_measuring) == 1;
 
     /// <summary>보낸 시각을 실은 표본(gather 채팅)이 준비 중에 보낸 것이면 뺀다.</summary>
-    public static bool InMeasureWindow(Int64 sentTimestamp) =>
-        Measuring && sentTimestamp >= Interlocked.Read(ref s_measureStartedAt);
+    public static bool IsInMeasureWindow(Int64 sentTimestamp) =>
+        IsMeasuring && sentTimestamp >= Interlocked.Read(ref s_measureStartedAt);
 
-    /// <summary>측정이 끝난 뒤에도 그 구간에 보낸 것인지 본다(InMeasureWindow 는 끝나면 거짓).</summary>
-    public static bool SentInMeasureWindow(Int64 sentTimestamp)
+    /// <summary>측정이 끝난 뒤에도 그 구간에 보낸 것인지 본다(IsInMeasureWindow 는 끝나면 거짓).</summary>
+    public static bool IsSentInMeasureWindow(Int64 sentTimestamp)
     {
         var started = Interlocked.Read(ref s_measureStartedAt);
         return started != 0 && sentTimestamp >= started
-            && (Measuring || sentTimestamp <= Interlocked.Read(ref s_measureEndedAt));
+            && (IsMeasuring || sentTimestamp <= Interlocked.Read(ref s_measureEndedAt));
     }
 
     // Kills 는 실행 전체 누적이라 준비·끝맺음 몫이 섞인다. 측정 구간 처치는 두 시점 값의 차이로 낸다.
@@ -109,7 +109,7 @@ public static class Stats
     /// <summary>여러 번 불러도 끝 줄은 한 번.</summary>
     public static void MarkMeasureEnd()
     {
-        // 끝 시각을 먼저 쓴다: Measuring 이 거짓인 것을 본 쪽이 SentInMeasureWindow 에서 끝 시각도 보게.
+        // 끝 시각을 먼저 쓴다: IsMeasuring 이 거짓인 것을 본 쪽이 IsSentInMeasureWindow 에서 끝 시각도 보게.
         var endedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         if (Volatile.Read(ref s_measuring) != 1)
         {
@@ -135,7 +135,7 @@ public static class Stats
     public static double MaxSilentSeconds;
 
     // EErrorCode -> 수
-    public static readonly System.Collections.Concurrent.ConcurrentDictionary<Int32, Int64> PickupRejected = new();
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<Int32, Int64> PickupRejectCodes = new();
 
     public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Int64> Classes = new();
 

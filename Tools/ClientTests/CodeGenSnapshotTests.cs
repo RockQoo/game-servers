@@ -7,12 +7,12 @@ namespace ClientTests;
 [TestClass]
 public sealed class CodeGenSnapshotTests
 {
-    private static void AssertEnum<T>(Type underlying, params (string Name, Int64 Value)[] expected)
+    private static void AssertEnum<T>(Type underlying, params (string Name, Int64 Value)[] expectedMembers)
         where T : struct, Enum
     {
         Assert.AreEqual(underlying, Enum.GetUnderlyingType(typeof(T)), $"{typeof(T).Name} 밑 타입");
-        var actual = Enum.GetNames<T>().Select(name => (name, Convert.ToInt64(Enum.Parse<T>(name)))).ToList();
-        CollectionAssert.AreEquivalent(expected.ToList(), actual, $"{typeof(T).Name} 이름·값");
+        var actualMembers = Enum.GetNames<T>().Select(name => (name, Convert.ToInt64(Enum.Parse<T>(name)))).ToList();
+        CollectionAssert.AreEquivalent(expectedMembers.ToList(), actualMembers, $"{typeof(T).Name} 이름·값");
     }
 
     [TestMethod]

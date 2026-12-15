@@ -41,8 +41,8 @@ public sealed class ColumnInfo(ColumnDef def)
     /// <summary>List 의 항목(Int 또는 Id).</summary>
     public ColumnInfo? Item { get; set; }
 
-    public bool InCpp { get; set; }
-    public bool InCs { get; set; }
+    public bool IsInCpp { get; set; }
+    public bool IsInCs { get; set; }
     public string CppField { get; set; } = "";
     public string CsField { get; set; } = "";
     public Bound? Min { get; set; }
@@ -71,7 +71,7 @@ public sealed class TableInfo(TableDef def)
 
     public string KeyDup => Def.KeyDup ?? $"{Def.Key} {{}} 가 겹친다";
     public string RefNoun => Def.RefNoun ?? "id";
-    public bool Hook(TableLangDef? lang, string hook) => lang is not null && lang.Hooks.Contains(hook);
+    public bool HasHook(TableLangDef? lang, string hook) => lang is not null && lang.Hooks.Contains(hook);
 }
 
 /// <summary>
@@ -86,9 +86,9 @@ public sealed class DataModel
     /// <summary>C++ 이 include 할 Common/Gen 출력 이름(열거형·id·상수가 있는 yml).</summary>
     public SortedSet<string> CppOutputs { get; } = new(StringComparer.Ordinal);
 
-    private static readonly Regex TypeName = new(@"^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$");
-    private static readonly Regex CsTypeName = new(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$");
-    private static readonly string[] KnownHooks = ["onLoaded", "postLoad"];
+    private static readonly Regex s_typeName = new(@"^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$");
+    private static readonly Regex s_csTypeName = new(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$");
+    private static readonly string[] s_knownHooks = ["onLoaded", "postLoad"];
 
     public static string Camel(string name)
     {
@@ -161,8 +161,8 @@ public sealed class DataModel
                 fail(def.Where, $"{def.Name}: cpp·cs 둘 다 false 면 만들 곳이 없다");
             }
 
-            CheckLang(def, def.Cpp, cpp: true);
-            CheckLang(def, def.Cs, cpp: false);
+            CheckLang(def, def.Cpp, isCpp: true);
+            CheckLang(def, def.Cs, isCpp: false);
             if (def.TestDefault is { } test)
             {
                 checkIdent("k" + test.Name, test.Where, "testDefault 상수", true, false);
@@ -186,12 +186,12 @@ public sealed class DataModel
 
                 var info = ResolveColumn(def, col);
                 table.Columns.Add(info);
-                if (info.InCpp && !cppFields.TryAdd(info.CppField, col.Where))
+                if (info.IsInCpp && !cppFields.TryAdd(info.CppField, col.Where))
                 {
                     fail(col.Where, $"{def.Name}: C++ 필드 이름 '{info.CppField}' 이 겹친다(처음: {cppFields[info.CppField]})");
                 }
 
-                if (info.InCs && !csFields.TryAdd(info.CsField, col.Where))
+                if (info.IsInCs && !csFields.TryAdd(info.CsField, col.Where))
                 {
                     fail(col.Where, $"{def.Name}: C# 필드 이름 '{info.CsField}' 이 겹친다(처음: {csFields[info.CsField]})");
                 }
@@ -210,11 +210,12 @@ public sealed class DataModel
                     fail(table.Key.Def.Where,
                         $"{def.Name}: 키 열 '{keyName}' 은 정수·id·숫자 열거형이어야 한다({table.Key.Def.TypeText})");
                 }
-                else if (table.Key.Def.Optional || table.Key.Def.Default is not null || table.Key.Def.Empty is not null)
+                else if (table.Key.Def.IsOptional || table.Key.Def.Default is not null
+                         || table.Key.Def.Empty is not null)
                 {
                     fail(table.Key.Def.Where, $"{def.Name}: 키 열 '{keyName}' 은 늘 있어야 한다(optional·default·empty 금지)");
                 }
-                else if (def.Cpp is not null && !table.Key.InCpp || def.Cs is not null && !table.Key.InCs)
+                else if (def.Cpp is not null && !table.Key.IsInCpp || def.Cs is not null && !table.Key.IsInCs)
                 {
                     fail(table.Key.Def.Where, $"{def.Name}: 키 열 '{keyName}' 은 표를 만드는 언어 모두에서 읽어야 한다");
                 }
@@ -271,20 +272,20 @@ public sealed class DataModel
             }
         }
 
-        void CheckLang(TableDef def, TableLangDef? lang, bool cpp)
+        void CheckLang(TableDef def, TableLangDef? lang, bool isCpp)
         {
             if (lang is null)
             {
                 return;
             }
 
-            var langName = cpp ? "C++" : "C#";
-            if (cpp)
+            var langName = isCpp ? "C++" : "C#";
+            if (isCpp)
             {
                 checkIdent(lang.Row, lang.Where, "C++ 행 구조체", true, false);
                 Claim(cppNames, lang.Row, lang.Where, langName);
                 Claim(cppNames, def.Table, lang.Where, langName);
-                if (lang.SpecType is { } spec && !TypeName.IsMatch(spec))
+                if (lang.SpecType is { } spec && !s_typeName.IsMatch(spec))
                 {
                     fail(lang.Where, $"{def.Name}: spec.type '{spec}' 은 C++ 타입 이름이 아니다");
                 }
@@ -306,7 +307,7 @@ public sealed class DataModel
             }
             else
             {
-                if (!CsTypeName.IsMatch(lang.Row))
+                if (!s_csTypeName.IsMatch(lang.Row))
                 {
                     fail(lang.Where, $"{def.Name}: C# row '{lang.Row}' 은 타입 이름(또는 Outer.Inner)이 아니다");
                 }
@@ -337,14 +338,14 @@ public sealed class DataModel
 
             if (lang.SpecType is not null)
             {
-                Claim(cpp ? cppNames : csNames, lang.SpecType, lang.Where, langName);
+                Claim(isCpp ? cppNames : csNames, lang.SpecType, lang.Where, langName);
             }
 
             foreach (var hook in lang.Hooks)
             {
-                if (!KnownHooks.Contains(hook))
+                if (!s_knownHooks.Contains(hook))
                 {
-                    fail(lang.Where, $"{def.Name}: 모르는 hook '{hook}'(쓸 수 있는 것: {string.Join(", ", KnownHooks)})");
+                    fail(lang.Where, $"{def.Name}: 모르는 hook '{hook}'(쓸 수 있는 것: {string.Join(", ", s_knownHooks)})");
                 }
             }
 
@@ -358,72 +359,72 @@ public sealed class DataModel
         {
             var info = new ColumnInfo(col)
             {
-                InCpp = table.Cpp is not null && col.CppOn,
-                InCs = table.Cs is not null && col.CsOn,
+                IsInCpp = table.Cpp is not null && col.IsInCpp,
+                IsInCs = table.Cs is not null && col.IsInCs,
             };
             info.CppField = col.Cpp ?? Camel(col.Name);
             info.CsField = col.Cs ?? Pascal(col.Name);
             var label = $"{table.Name}.{col.Name}";
             checkIdent(col.Name, col.Where, "열 이름", false, false);
             checkDoc(col.Doc, col.Where, label);
-            if (info.InCpp)
+            if (info.IsInCpp)
             {
                 checkIdent(info.CppField, col.Where, "C++ 필드", true, false);
             }
 
-            if (info.InCs)
+            if (info.IsInCs)
             {
                 checkIdent(info.CsField, col.Where, "C# 필드", false, true);
             }
 
-            if (!col.CppOn && !col.CsOn && (col.Ref is not null || table.Key == col.Name))
+            if (!col.IsInCpp && !col.IsInCs && (col.Ref is not null || table.Key == col.Name))
             {
                 fail(col.Where, $"{label}: 어느 쪽도 읽지 않는 열에 key·ref 를 걸었다");
             }
 
-            ResolveType(info, col.TypeText, col.TypeWhere, label, allowList: true);
+            ResolveType(info, col.TypeText, col.TypeWhere, label, isListAllowed: true);
             if (info.Kind == ColumnKind.List)
             {
                 if (info.Item is { } item)
                 {
-                    item.Min = ResolveBound(col.Min, item, label, "min", required: true);
-                    item.Max = ResolveBound(col.Max, item, label, "max", required: true);
+                    item.Min = ResolveBound(col.Min, item, label, "min", isRequired: true);
+                    item.Max = ResolveBound(col.Max, item, label, "max", isRequired: true);
                     CheckOrder(item.Min, item.Max, col.Where, label);
                 }
 
                 var count = new ColumnInfo(col)
                 {
                     Kind = ColumnKind.Int,
-                    Prim = TypeInfo.All["int32"],
-                    InCpp = info.InCpp,
-                    InCs = info.InCs
+                    Prim = TypeInfo.AllTypes["int32"],
+                    IsInCpp = info.IsInCpp,
+                    IsInCs = info.IsInCs
                 };
-                info.MinCount = ResolveBound(col.MinCount, count, label, "minCount", required: true);
-                info.MaxCount = ResolveBound(col.MaxCount, count, label, "maxCount", required: true);
+                info.MinCount = ResolveBound(col.MinCount, count, label, "minCount", isRequired: true);
+                info.MaxCount = ResolveBound(col.MaxCount, count, label, "maxCount", isRequired: true);
                 CheckOrder(info.MinCount, info.MaxCount, col.Where, label);
                 if (info.MinCount is { Value: < 0 })
                 {
                     fail(col.Where, $"{label}: minCount 는 0 이상이다");
                 }
 
-                if (col.Default is not null || col.Empty is not null || col.Optional)
+                if (col.Default is not null || col.Empty is not null || col.IsOptional)
                 {
                     fail(col.Where, $"{label}: list 는 default·empty·optional 을 쓰지 않는다(빈 칸 = 개수 0 → minCount 로 막는다)");
                 }
             }
             else
             {
-                if (col.MinCount is not null || col.MaxCount is not null || col.Unique)
+                if (col.MinCount is not null || col.MaxCount is not null || col.IsUnique)
                 {
                     fail(col.Where, $"{label}: minCount·maxCount·unique 는 list 열만 쓴다");
                 }
 
-                var ranged = info.Kind is ColumnKind.Int or ColumnKind.Float or ColumnKind.Id
+                var isRanged = info.Kind is ColumnKind.Int or ColumnKind.Float or ColumnKind.Id
                              || info.Kind == ColumnKind.Enum && info.Names == EnumNames.Number;
-                if (ranged)
+                if (isRanged)
                 {
-                    info.Min = ResolveBound(col.Min, info, label, "min", required: true);
-                    info.Max = ResolveBound(col.Max, info, label, "max", required: true);
+                    info.Min = ResolveBound(col.Min, info, label, "min", isRequired: true);
+                    info.Max = ResolveBound(col.Max, info, label, "max", isRequired: true);
                     CheckOrder(info.Min, info.Max, col.Where, label);
                 }
                 else if (col.Min is not null || col.Max is not null)
@@ -437,19 +438,19 @@ public sealed class DataModel
                 fail(col.Where, $"{label}: names 는 열거형 열만 쓴다");
             }
 
-            if (col.Optional && (col.Default is not null || col.Empty is not null))
+            if (col.IsOptional && (col.Default is not null || col.Empty is not null))
             {
                 fail(col.Where, $"{label}: optional 이면 default·empty 를 같이 쓰지 않는다(없으면 값 없음)");
             }
 
-            if (col.With is not null && !col.Optional)
+            if (col.With is not null && !col.IsOptional)
             {
                 fail(col.Where, $"{label}: with 는 optional 열끼리 쓴다");
             }
 
             info.Default = col.Default is { } d ? ResolveValue(info, d, col.Where, label, "default") : null;
             info.Empty = col.Empty is { } e ? ResolveValue(info, e, col.Where, label, "empty") : null;
-            if (info.InCpp)
+            if (info.IsInCpp)
             {
                 AddOutputs(info);
             }
@@ -457,13 +458,13 @@ public sealed class DataModel
             return info;
         }
 
-        void ResolveType(ColumnInfo info, string typeText, string where, string label, bool allowList)
+        void ResolveType(ColumnInfo info, string typeText, string where, string label, bool isListAllowed)
         {
-            if (allowList && typeText.StartsWith("list<", StringComparison.Ordinal) && typeText.EndsWith('>'))
+            if (isListAllowed && typeText.StartsWith("list<", StringComparison.Ordinal) && typeText.EndsWith('>'))
             {
                 info.Kind = ColumnKind.List;
-                var item = new ColumnInfo(info.Def) { InCpp = info.InCpp, InCs = info.InCs };
-                ResolveType(item, typeText[5..^1], where, label, allowList: false);
+                var item = new ColumnInfo(info.Def) { IsInCpp = info.IsInCpp, IsInCs = info.IsInCs };
+                ResolveType(item, typeText[5..^1], where, label, isListAllowed: false);
                 if (item.Kind is not (ColumnKind.Int or ColumnKind.Id))
                 {
                     fail(where, $"{label}: list 항목은 정수 또는 id 다({typeText})");
@@ -483,7 +484,7 @@ public sealed class DataModel
                     return;
             }
 
-            if (TypeInfo.All.TryGetValue(typeText, out var prim) && prim.IsInteger && !prim.IsSize)
+            if (TypeInfo.AllTypes.TryGetValue(typeText, out var prim) && prim.IsInteger && !prim.IsSize)
             {
                 info.Kind = ColumnKind.Int;
                 info.Prim = prim;
@@ -510,12 +511,12 @@ public sealed class DataModel
                     "number" => EnumNames.Number,
                     var other => Bad(EnumNames.Snake, $"names 는 snake·exact·number 다({other})"),
                 };
-                if (info.InCs && e.Def.CsName is null)
+                if (info.IsInCs && e.Def.CsName is null)
                 {
                     fail(where, $"{label}: 열거형 {typeText} 는 C# 에 없다(cs: false) -- 이 열을 C# 이 읽으면 열거형에 cs 이름을 준다");
                 }
 
-                if (e.Def.CsConsts && info.InCs)
+                if (e.Def.HasCsConsts && info.IsInCs)
                 {
                     fail(where, $"{label}: 열거형 {typeText} 는 C# 에서 상수 클래스(csConsts)라 열 타입으로 못 쓴다");
                 }
@@ -535,11 +536,11 @@ public sealed class DataModel
         }
 
         Bound? ResolveBound((string Text, string Where)? located, ColumnInfo info, string label, string what,
-            bool required)
+            bool isRequired)
         {
             if (located is not { } loc)
             {
-                if (required)
+                if (isRequired)
                 {
                     fail(info.Def.Where, $"{label}: {what} 가 없다(범위는 늘 적는다)");
                 }
@@ -567,7 +568,7 @@ public sealed class DataModel
                 return null;
             }
 
-            if (info.InCpp && !def.Cpp || info.InCs && !def.Cs)
+            if (info.IsInCpp && !def.IsInCpp || info.IsInCs && !def.IsInCs)
             {
                 fail(loc.Where, $"{label}: {what} 상수 {loc.Text} 가 이 열을 읽는 언어에 없다");
                 return null;
@@ -608,7 +609,7 @@ public sealed class DataModel
                 return bound;
             }
 
-            var prim = info.Prim ?? TypeInfo.All["int64"];
+            var prim = info.Prim ?? TypeInfo.AllTypes["int64"];
             if (bound.Value < prim.Min || bound.Value > prim.Max)
             {
                 fail(where, $"{label}: {what} {bound.Text} 이 {prim.Name} 범위({prim.Min} ~ {prim.Max}) 밖이다");
@@ -616,7 +617,7 @@ public sealed class DataModel
             }
 
             // 읽는 함수(C++ CsvFile::Row::Int 는 int64, C# CsvTable.Row.Int 는 int)가 받는 범위.
-            if (info.InCs && (bound.Value < Int32.MinValue || bound.Value > Int32.MaxValue))
+            if (info.IsInCs && (bound.Value < Int32.MinValue || bound.Value > Int32.MaxValue))
             {
                 fail(where, $"{label}: {what} {bound.Text} 이 C# 읽기(int) 범위 밖이다");
                 return null;
@@ -677,7 +678,7 @@ public sealed class DataModel
                         return null;
                     }
 
-                    if (info.InCs && !value.Cs)
+                    if (info.IsInCs && !value.IsInCs)
                     {
                         fail(where, $"{label}: {what} {text} 가 C# 열거형에 없다");
                     }
@@ -744,7 +745,7 @@ public sealed class DataModel
                 return;
             }
 
-            if (col.InCpp && !target.Key.InCpp || col.InCs && !target.Key.InCs)
+            if (col.IsInCpp && !target.Key.IsInCpp || col.IsInCs && !target.Key.IsInCs)
             {
                 fail(col.Def.Where, $"{label}: ref 대상 표 '{refName}' 가 이 열을 읽는 언어에 없다");
                 return;
@@ -774,7 +775,7 @@ public sealed class DataModel
                 return;
             }
 
-            if (partner.InCpp != col.InCpp || partner.InCs != col.InCs)
+            if (partner.IsInCpp != col.IsInCpp || partner.IsInCs != col.IsInCs)
             {
                 fail(col.Def.Where, $"{label}: with 짝 '{partnerName}' 과 읽는 언어가 다르다");
                 return;
