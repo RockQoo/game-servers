@@ -36,8 +36,10 @@ public sealed class GameDataSnapshotTests
         Assert.AreEqual(new MonsterLook(9, "트롤", "troll", 2.8f, MonsterAi.Boss), troll.Value);
         Assert.AreEqual(MonsterAi.Dummy, Data.Get<MonsterLook>(10)!.Value.Ai);
         Assert.AreEqual(MonsterAi.Ranged, Data.Get<MonsterLook>(4)!.Value.Ai);
-        Assert.AreEqual(new MonsterLook(18, "진흙 거인", "mud_colossus", 4.0f, MonsterAi.Boss), Data.Get<MonsterLook>(18)!.Value);
-        Assert.AreEqual(new MonsterLook(19, "굶주린 쥐인간", "kobold", 1.3f, MonsterAi.Melee), Data.Get<MonsterLook>(19)!.Value);
+        Assert.AreEqual(new MonsterLook(18, "진흙 거인", "mud_colossus", 4.0f, MonsterAi.Boss),
+            Data.Get<MonsterLook>(18)!.Value);
+        Assert.AreEqual(new MonsterLook(19, "굶주린 쥐인간", "kobold", 1.3f, MonsterAi.Melee),
+            Data.Get<MonsterLook>(19)!.Value);
         Assert.IsNull(Data.Get<MonsterLook>(20));
     }
 
@@ -119,7 +121,8 @@ public sealed class GameDataSnapshotTests
         Assert.HasCount(6, Data.NpcTable.All);
         var shop = Data.NpcTable.Find(1)!.Value;
         Assert.AreEqual((NpcRole.Shop, "merchant", 0f), (shop.Role, shop.Model, shop.Wander));
-        CollectionAssert.AreEqual(new UInt16[] { 4, 5 }, Data.NpcShopTable.All.Where(row => row.NpcId == 1).Select(row => row.ItemId).ToArray());
+        CollectionAssert.AreEqual(new UInt16[] { 4, 5 },
+            Data.NpcShopTable.All.Where(row => row.NpcId == 1).Select(row => row.ItemId).ToArray());
 
         var knight = Data.Get<ClassSpec>((UInt32)CharacterClass.Knight)!.Value;
         var mage = Data.Get<ClassSpec>((UInt32)CharacterClass.Mage)!.Value;

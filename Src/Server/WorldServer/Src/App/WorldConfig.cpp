@@ -44,11 +44,12 @@ WorldConfig LoadConfig(const std::string& path)
     config.dbThreadCount = file.GetSize("db_threads", config.dbThreadCount);
 
     // Zone 과 같은 키 이름이다: 갈리면 한쪽만 바꿔 놓고 양쪽을 바꿨다고 착각한다.
-    config.channelCapacity = static_cast<int32_t>(
-        std::clamp<size_t>(file.GetSize("channels.capacity", static_cast<size_t>(config.channelCapacity)), 1, 1'000'000));
+    config.channelCapacity = static_cast<int32_t>(std::clamp<size_t>(
+        file.GetSize("channels.capacity", static_cast<size_t>(config.channelCapacity)), 1, 1'000'000));
     config.statsDumpInterval =
         file.GetMilliseconds("intervals.stats_dump_ms", config.statsDumpInterval);
-    config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval, Core::kMaxPerfInterval);
+    config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval,
+                                                    Core::kMaxPerfInterval);
     config.countAllocs = file.GetInt64("perf.count_allocs", config.countAllocs ? 1 : 0, 0, 1) != 0;
 
     config.dbMaxAttempts = static_cast<int32_t>(file.GetInt64("db.max_attempts", config.dbMaxAttempts, 1, 10));
@@ -62,8 +63,8 @@ WorldConfig LoadConfig(const std::string& path)
                       static_cast<int64_t>(LoginLimits::kMaxNameCharsLimit)));
     login.maxPasswordBytes = static_cast<size_t>(
         file.GetInt64("login.max_password_bytes", static_cast<int64_t>(login.maxPasswordBytes), 1, 4096));
-    login.maxOfflineTokenFailures = static_cast<size_t>(
-        file.GetInt64("login.max_offline_token_failures", static_cast<int64_t>(login.maxOfflineTokenFailures), 1, 1000));
+    login.maxOfflineTokenFailures = static_cast<size_t>(file.GetInt64(
+        "login.max_offline_token_failures", static_cast<int64_t>(login.maxOfflineTokenFailures), 1, 1000));
 
     // 범위 하나로 "0(끔) 또는 최소 이상"을 적을 수 없어 0 ~ 최대로 읽고 최소는 따로 본다.
     auto& keepAlive = config.keepAlive;

@@ -92,18 +92,21 @@ public sealed class CsvTable
                 throw new InvalidDataException($"{Where(column)} 정수가 아니다: '{text}'");
             }
 
-            return value >= min && value <= max ? value : throw new InvalidDataException($"{Where(column)} {value} 은 {min}~{max} 밖이다");
+            return value >= min && value <= max ? value
+                : throw new InvalidDataException($"{Where(column)} {value} 은 {min}~{max} 밖이다");
         }
 
         public float Float(string column, float min, float max)
         {
             var text = Text(column);
-            if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !float.IsFinite(value))
+            if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+                || !float.IsFinite(value))
             {
                 throw new InvalidDataException($"{Where(column)} 실수가 아니다: '{text}'");
             }
 
-            return value >= min && value <= max ? value : throw new InvalidDataException($"{Where(column)} {value} 은 {min}~{max} 밖이다");
+            return value >= min && value <= max ? value
+                : throw new InvalidDataException($"{Where(column)} {value} 은 {min}~{max} 밖이다");
         }
     }
 

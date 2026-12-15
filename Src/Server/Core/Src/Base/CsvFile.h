@@ -12,7 +12,8 @@ namespace Core
         {
         public:
             [[nodiscard]] std::string_view Text(const std::string_view column) const;
-            [[nodiscard]] int64_t Int(const std::string_view column, const int64_t minValue, const int64_t maxValue) const;
+            [[nodiscard]] int64_t Int(const std::string_view column, const int64_t minValue,
+                                      const int64_t maxValue) const;
             [[nodiscard]] float Float(const std::string_view column, const float minValue, const float maxValue) const;
 
             // 1부터, 열 이름 줄이 1.

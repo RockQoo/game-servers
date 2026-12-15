@@ -29,8 +29,8 @@ public:
     [[nodiscard]] static int32_t StackLimitOf(const ItemRow& item, const Zone& zone) noexcept;
 
     // 전제: 그 사람 BASIC 레인. 표에 없는 번호는 UnknownItemType.
-    [[nodiscard]] static EErrorCode AddItem(Player& player, const Zone& zone, const Common::ItemTemplateId templateId, const int32_t count,
-                                            Core::UnitOfWork& unitOfWork);
+    [[nodiscard]] static EErrorCode AddItem(Player& player, const Zone& zone, const Common::ItemTemplateId templateId,
+                                            const int32_t count, Core::UnitOfWork& unitOfWork);
 
     static void Init(Player& player, Common::W2ZEnterZone& packet);
 

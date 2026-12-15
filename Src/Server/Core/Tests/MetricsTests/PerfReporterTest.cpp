@@ -23,7 +23,8 @@ namespace
             perfThreadId = ::GetCurrentThreadId();
             if (count == 2)
             {
-                std::this_thread::sleep_for(250ms);   // 기준점 다음 첫 회차가 오래 걸린다
+                // 기준점 다음 첫 회차가 오래 걸린다
+                std::this_thread::sleep_for(250ms);
             }
         });
 
@@ -40,7 +41,8 @@ namespace
             std::this_thread::sleep_for(5ms);
         }
         Core::ProcessSampler sampler;
-        const auto sample = sampler.Sample();   // 지표 스레드가 살아 있을 때
+        // 지표 스레드가 살아 있을 때
+        const auto sample = sampler.Sample();
         reporter.Stop();
 
         const std::lock_guard lock(mutex);
@@ -76,7 +78,8 @@ namespace
     {
     public:
         PerfLogFile()
-            : _path(std::filesystem::temp_directory_path() / std::format("game-servers-perftest-{}", ::GetCurrentProcessId()) / "perf.log")
+            : _path(std::filesystem::temp_directory_path()
+                    / std::format("game-servers-perftest-{}", ::GetCurrentProcessId()) / "perf.log")
         {
             std::error_code error;
             std::filesystem::remove(_path, error);
@@ -149,7 +152,8 @@ namespace
         auto& allocs = Core::AllocCounters::Instance();
         allocs.SetEnabled(true);
         static_cast<void>(allocs.Take());
-        Core::StripedCounters<1> appCounter;   // 앱 콜백이 비우며 읽는 계수기(ProducerHolder·ZonePerf 역할)
+        // 앱 콜백이 비우며 읽는 계수기(ProducerHolder·ZonePerf 역할)
+        Core::StripedCounters<1> appCounter;
         appCounter.SetEnabled(true);
 
         std::string output;
@@ -195,7 +199,8 @@ namespace
                 Core::PerfReporter reporter;
                 reporter.Start(100ms, [&](const std::chrono::nanoseconds elapsed) {
                     LOG.Info(ELogCategory::Perf, "경과").KV("Ns", elapsed.count());
-                    allocs.Add(Core::EAllocSite::Entity, kPerRound);   // 다음 회차 '할당' 줄에 나온다
+                    // 다음 회차 '할당' 줄에 나온다
+                    allocs.Add(Core::EAllocSite::Entity, kPerRound);
                     ++calls;
                 });
                 WaitForCalls(calls, 5);
@@ -278,7 +283,8 @@ namespace
                         throw std::runtime_error("콜백 예외(테스트)");
                     }
                 });
-                WaitForCalls(calls, 5);   // 기준점·예외·예외 뒤 기준점 다음 회차가 둘 이상
+                // 기준점·예외·예외 뒤 기준점 다음 회차가 둘 이상
+                WaitForCalls(calls, 5);
                 reporter.Stop();
             }
             output = log.Read();
@@ -304,12 +310,14 @@ namespace
         std::string output;
         {
             const PerfLogFile log;
-            std::atomic<int64_t> pending{0};   // 앱이 비우며 읽는 계수기(ZonePerf 단계 시간·Kills 역할)
+            // 앱이 비우며 읽는 계수기(ZonePerf 단계 시간·Kills 역할)
+            std::atomic<int64_t> pending{0};
             std::atomic<int32_t> calls{0};
             {
                 Core::PerfReporter reporter;
                 reporter.Start(50ms, [&](std::chrono::nanoseconds) {
-                    pending += kPerRound;      // 이 회차 동안 쌓인 몫
+                    // 이 회차 동안 쌓인 몫
+                    pending += kPerRound;
                     const auto call = ++calls;
                     if (call == 2)
                     {

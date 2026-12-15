@@ -188,7 +188,8 @@ private:
 
     // 카테고리로 캐시를 고르는 곳은 여기 하나다(콘텐츠를 늘리면 case 한 줄). 모르는 카테고리면 onUnknown.
     template <typename TSelf, typename TOnCache, typename TOnUnknown>
-    decltype(auto) VisitCache(this TSelf& self, const Common::ETaskCategory category, TOnCache&& onCache, TOnUnknown&& onUnknown)
+    decltype(auto) VisitCache(this TSelf& self, const Common::ETaskCategory category, TOnCache&& onCache,
+                              TOnUnknown&& onUnknown)
     {
         switch (category)
         {

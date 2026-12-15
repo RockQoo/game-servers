@@ -17,8 +17,10 @@ public:
 
     // 플레이어 기술이 닿는 곳 + 여유보다 크다: 때릴 수 있는 대상은 언제나 Near 안에 있다(Zone.cpp static_assert).
     static constexpr float kCellSize = Common::kAoiCellSize;
-    static constexpr int32_t kNearRadius = 1;   // 3x3
-    static constexpr int32_t kViewRadius = 2;   // 5x5
+    // 3x3
+    static constexpr int32_t kNearRadius = 1;
+    // 5x5
+    static constexpr int32_t kViewRadius = 2;
 
     enum class ERange : uint8_t
     {
@@ -136,7 +138,8 @@ private:
 };
 
 template <typename TFunc>
-void AoiGrid::ForEachCellAround(const Cell center, const int32_t radius, const std::optional<Cell> skip, TFunc&& func) const
+void AoiGrid::ForEachCellAround(const Cell center, const int32_t radius, const std::optional<Cell> skip,
+                                TFunc&& func) const
 {
     const auto offsets = std::views::iota(-radius, radius + 1);
     for (const auto [dRow, dColumn] : std::views::cartesian_product(offsets, offsets))

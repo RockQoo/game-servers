@@ -26,7 +26,8 @@ namespace
 {
     enum class Job : uint8_t
     {
-        None = 0, // enum 은 0 값을 둔다({} 로 만든 값이 유효하게)
+        // enum 은 0 값을 둔다({} 로 만든 값이 유효하게)
+        None = 0,
         Warrior = 1,
         Archer = 2,
     };
@@ -51,7 +52,7 @@ namespace
         SERIALIZE_FIELDS(level, job, name, items, stats)
         bool operator==(const Player&) const = default;
     };
-} // namespace
+}
 
 TEST(ByteRW, PrimitivesRoundTrip)
 {
@@ -91,7 +92,8 @@ TEST(ByteRW, LittleEndianLayout)
     writer << uint32_t{0x12345678} << true << Job::Archer;
 
     const auto data = writer.Data();
-    ASSERT_EQ(data.size(), 4u + 1u + 1u); // enum은 기반 타입(uint8_t) 크기
+    // enum은 기반 타입(uint8_t) 크기
+    ASSERT_EQ(data.size(), 4u + 1u + 1u);
     EXPECT_EQ(data[0], std::byte{0x78});
     EXPECT_EQ(data[1], std::byte{0x56});
     EXPECT_EQ(data[2], std::byte{0x34});
@@ -107,11 +109,13 @@ TEST(ByteRW, StringLayout)
 
     const auto data = writer.Data();
     ASSERT_EQ(data.size(), (2u + 2u) + (2u + 3u) + 2u);
-    EXPECT_EQ(data[0], std::byte{2}); // 길이 2
+    // 길이 2
+    EXPECT_EQ(data[0], std::byte{2});
     EXPECT_EQ(data[1], std::byte{0});
     EXPECT_EQ(data[2], std::byte{'A'});
     EXPECT_EQ(data[3], std::byte{'B'});
-    EXPECT_EQ(data[4], std::byte{3}); // "가" = EA B0 80
+    // "가" = EA B0 80
+    EXPECT_EQ(data[4], std::byte{3});
     EXPECT_EQ(data[6], std::byte{0xEA});
 }
 
@@ -152,7 +156,8 @@ TEST(ByteRW, EverythingRoundTrip)
     EXPECT_EQ(readTable, table);
     EXPECT_EQ(readLookup, lookup);
     EXPECT_EQ(readPlayer, player);
-    EXPECT_EQ(reader.ReadPos(), reader.Size()); // 남김없이 다 읽었다
+    // 남김없이 다 읽었다
+    EXPECT_EQ(reader.ReadPos(), reader.Size());
 }
 
 TEST(ByteRW, ReadFromReceivedBytes)
@@ -191,13 +196,15 @@ TEST(ByteRW, ReadPastEndFails)
     EXPECT_FALSE(reader.IsValid());
     EXPECT_EQ(tooBig, 0u);
     EXPECT_EQ(after, 0u);
-    EXPECT_EQ(reader.ReadPos(), 0u); // 실패한 읽기는 위치를 움직이지 않는다
+    // 실패한 읽기는 위치를 움직이지 않는다
+    EXPECT_EQ(reader.ReadPos(), 0u);
 }
 
 // 거짓 개수로 큰 메모리를 잡지 않고 바로 실패해야 한다.
 TEST(ByteRW, CountLargerThanRemainingFails)
 {
-    const std::byte received[] = {std::byte{0xFF}, std::byte{0xFF}, std::byte{1}}; // 개수 65535, 실제 원소 1바이트
+    // 개수 65535, 실제 원소 1바이트
+    const std::byte received[] = {std::byte{0xFF}, std::byte{0xFF}, std::byte{1}};
     Core::ByteReader reader(received);
 
     auto values = std::vector<uint8_t>{9};
@@ -213,7 +220,8 @@ TEST(ByteRW, TruncatedObjectFails)
     writer << Player{.level = 1, .name = "전사", .items = {{1, "검"}}};
     const auto data = writer.Data();
 
-    Core::ByteReader reader(data.first(data.size() - 1)); // 마지막 1바이트 잘림
+    // 마지막 1바이트 잘림
+    Core::ByteReader reader(data.first(data.size() - 1));
     auto player = Player{};
     reader >> player;
 
@@ -236,7 +244,8 @@ TEST(ByteRW, ClearKeepsCapacityForReuse)
     {
         writer << std::numeric_limits<uint64_t>::max();
     }
-    writer << std::string(Core::ByteWriter::kMaxCount + 1, 'a'); // 실패 상태 만들기
+    // 실패 상태 만들기
+    writer << std::string(Core::ByteWriter::kMaxCount + 1, 'a');
     ASSERT_FALSE(writer.IsValid());
 
     const auto capacityBefore = writer.Capacity();
@@ -266,7 +275,8 @@ TEST(ByteRW, MultimapRoundTrip)
 
 TEST(ByteRW, StringKindsWriteSameFormat)
 {
-    const char buffer[8] = "ab"; // 고정 버퍼: 널 문자 앞까지만
+    // 고정 버퍼: 널 문자 앞까지만
+    const char buffer[8] = "ab";
     const char* pointer = "cd";
 
     Core::ByteWriter writer;
@@ -284,7 +294,8 @@ TEST(ByteRW, StringKindsWriteSameFormat)
     EXPECT_EQ(literal, "리터럴");
     EXPECT_EQ(fromPointer, "cd");
     EXPECT_EQ(fromView, "view");
-    EXPECT_TRUE(fromU8 == u8"유니"); // vcpkg gtest(C++17 빌드)에 u8string 출력 함수가 없어 EXPECT_EQ 대신
+    // vcpkg gtest(C++17 빌드)에 u8string 출력 함수가 없어 EXPECT_EQ 대신
+    EXPECT_TRUE(fromU8 == u8"유니");
     EXPECT_EQ(fromBuffer, "ab");
     EXPECT_EQ(reader.ReadPos(), reader.Size());
 }
@@ -369,7 +380,8 @@ TEST(ByteRW, SequenceContainersRoundTrip)
     auto readMultiset = std::multiset<int32_t>{};
     auto readUnorderedSet = std::unordered_set<std::string>{};
     auto readFlags = std::vector<bool>{};
-    auto fromSpan = std::vector<int32_t>{}; // span으로 쓴 것을 vector로 읽는다
+    // span으로 쓴 것을 vector로 읽는다
+    auto fromSpan = std::vector<int32_t>{};
     Core::ByteReader reader(writer.Data());
     reader >> readList >> readDeque >> readSet >> readMultiset >> readUnorderedSet >> readFlags >> fromSpan;
 
@@ -444,7 +456,8 @@ TEST(ByteRW, OptionalRoundTrip)
     ASSERT_TRUE(reader.IsValid());
     EXPECT_EQ(readSome, some);
     EXPECT_FALSE(readNone.has_value());
-    EXPECT_EQ(writer.Size(), (1u + 2u + 6u) + 1u); // 있음: bool + 길이 + "있음"(6바이트), 없음: bool만
+    // 있음: bool + 길이 + "있음"(6바이트), 없음: bool만
+    EXPECT_EQ(writer.Size(), (1u + 2u + 6u) + 1u);
 }
 
 TEST(ByteRW, VariantRoundTrip)
@@ -493,7 +506,8 @@ TEST(ByteRW, ChronoRoundTrip)
     ASSERT_TRUE(reader.IsValid());
     EXPECT_EQ(readCooldown, cooldown);
     EXPECT_EQ(readLoginTime, loginTime);
-    EXPECT_EQ(writer.Size(), 8u + 8u); // 둘 다 int64 틱 수
+    // 둘 다 int64 틱 수
+    EXPECT_EQ(writer.Size(), 8u + 8u);
 }
 
 TEST(ByteRW, DeeplyNestedRoundTrip)
@@ -584,18 +598,24 @@ namespace
         }
         return packet;
     }
-} // namespace
+}
 
 // 내용 판단(UTF-8 검사, 오류로 답하기)은 Reader 가 아니라 핸들러 몫이다.
 TEST(ByteRW, BrokenUtf8IsReadAsIs)
 {
     const auto broken = std::vector<std::vector<uint8_t>>{
-        {0xC0, 0xAF},             // overlong 슬래시 (필터 우회 공격에 쓰임)
-        {0x80},                   // 앞 바이트 없이 이어지는 바이트만
-        {0xEA, 0xB0},             // 3바이트 문자가 잘림
-        {0xED, 0xA0, 0x80},       // UTF-16 서로게이트 영역(UTF-8에서 금지)
-        {0xF4, 0x90, 0x80, 0x80}, // 0x10FFFF 초과
-        {0xFF},                   // UTF-8에 없는 바이트
+        // overlong 슬래시 (필터 우회 공격에 쓰임)
+        {0xC0, 0xAF},
+        // 앞 바이트 없이 이어지는 바이트만
+        {0x80},
+        // 3바이트 문자가 잘림
+        {0xEA, 0xB0},
+        // UTF-16 서로게이트 영역(UTF-8에서 금지)
+        {0xED, 0xA0, 0x80},
+        // 0x10FFFF 초과
+        {0xF4, 0x90, 0x80, 0x80},
+        // UTF-8에 없는 바이트
+        {0xFF},
     };
     for (const auto& bytes : broken)
     {
@@ -612,7 +632,8 @@ TEST(ByteRW, BrokenUtf8IsReadAsIs)
 
 TEST(ByteRW, ValidUtf8PassesStringRead)
 {
-    const auto packet = MakeStringPacket({'A', 0xEA, 0xB0, 0x80, 0xF0, 0x9F, 0x98, 0x80}); // "A가😀"
+    // "A가😀"
+    const auto packet = MakeStringPacket({'A', 0xEA, 0xB0, 0x80, 0xF0, 0x9F, 0x98, 0x80});
     Core::ByteReader reader(packet);
     auto value = std::string{};
     reader >> value;
@@ -689,15 +710,17 @@ namespace
             return this == &other;
         }
     };
-} // namespace
+}
 
 TEST(ByteRW, NonBlittableSequenceDoesNotReserveMoreThanRemaining)
 {
     constexpr auto Count = std::size_t{1000};
     auto received = std::vector<std::byte>(2 + Count);
-    received[0] = std::byte{Count & 0xFF}; // 개수 1000(남은 바이트와 같아 ReadCount 는 통과)
+    // 개수 1000(남은 바이트와 같아 ReadCount 는 통과)
+    received[0] = std::byte{Count & 0xFF};
     received[1] = std::byte{Count >> 8};
-    received[2] = std::byte{0xFF}; // 첫 원소의 길이 65535 → 바이트가 모자라 실패
+    // 첫 원소의 길이 65535 → 바이트가 모자라 실패
+    received[2] = std::byte{0xFF};
     received[3] = std::byte{0xFF};
     Core::ByteReader reader(received);
 
@@ -707,5 +730,6 @@ TEST(ByteRW, NonBlittableSequenceDoesNotReserveMoreThanRemaining)
 
     EXPECT_FALSE(reader.IsValid());
     EXPECT_TRUE(values.empty());
-    EXPECT_LE(resource.largest, Count); // 미리 잡는 메모리는 남은 바이트(1000)를 넘지 않는다
+    // 미리 잡는 메모리는 남은 바이트(1000)를 넘지 않는다
+    EXPECT_LE(resource.largest, Count);
 }

@@ -11,7 +11,7 @@ namespace Core
         {
             return codePoint >= 0xD800 && codePoint <= 0xDFFF;
         }
-    } // namespace
+    }
 
     bool AppendUtf8(const char32_t codePoint, std::string& out)
     {
@@ -108,7 +108,8 @@ namespace Core
         auto pos = std::size_t{};
         while (pos < in.size())
         {
-            if (static_cast<uint8_t>(in[pos]) < 0x80) // ASCII는 함수 호출 없이 바로 넘긴다
+            // ASCII는 함수 호출 없이 바로 넘긴다
+            if (static_cast<uint8_t>(in[pos]) < 0x80)
             {
                 ++pos;
                 continue;
@@ -121,4 +122,4 @@ namespace Core
         }
         return true;
     }
-} // namespace Core
+}

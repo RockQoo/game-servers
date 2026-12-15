@@ -3,7 +3,8 @@
 #include <cstdint>
 #include <string_view>
 
-#include "Server/Common/Gen/Character.h"   // ECharacterClass·kECharacterClassValues·kECharacterClassNames(원본 Schema/character.yml)
+// ECharacterClass·kECharacterClassValues·kECharacterClassNames(원본 Schema/character.yml)
+#include "Server/Common/Gen/Character.h"
 #include "Server/Core/Src/Base/EnumNames.h"
 
 // 수치는 Shared/Data/classes.csv 에 있고 여기는 "어떤 직업이 있는가"만 정한다. World 는 classes.csv 의 기술 열만 읽어 직업은 이 목록으로 검사한다.

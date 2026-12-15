@@ -2,9 +2,12 @@ namespace StressBot;
 
 public enum MoveAckDrop
 {
-    Merged,    // 뒤 이동의 확인이 먼저 옴: 서버가 한 틱에 겹친 이동을 하나로 확정했다(지연이 아니다)
-    Cleared,   // 존 이동·서버 보정·봇 끝으로 비움
-    Expired,   // expireTicks 넘게 확인 없음
+    // 뒤 이동의 확인이 먼저 옴: 서버가 한 틱에 겹친 이동을 하나로 확정했다(지연이 아니다)
+    Merged,
+    // 존 이동·서버 보정·봇 끝으로 비움
+    Cleared,
+    // expireTicks 넘게 확인 없음
+    Expired,
 }
 
 /// <summary>

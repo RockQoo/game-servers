@@ -93,7 +93,8 @@ public sealed class DataModel
     public static string Camel(string name)
     {
         var parts = name.Split(['_', '-'], StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length == 0 ? name : parts[0] + string.Concat(parts.Skip(1).Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
+        return parts.Length == 0 ? name
+            : parts[0] + string.Concat(parts.Skip(1).Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
     }
 
     public static string Pascal(string name)
@@ -102,9 +103,12 @@ public sealed class DataModel
         return camel.Length == 0 ? camel : char.ToUpperInvariant(camel[0]) + camel[1..];
     }
 
-    public static DataModel Build(IReadOnlyList<SchemaFile> files, WireModel wire, IReadOnlyDictionary<string, ConstDef> consts,
-                                  IReadOnlyDictionary<string, Int64> intValues, IReadOnlyDictionary<string, string> constFiles,
-                                  WireModel.Failer fail, WireModel.IdentChecker checkIdent, WireModel.DocChecker checkDoc)
+    public static DataModel Build(IReadOnlyList<SchemaFile> files, WireModel wire,
+                                  IReadOnlyDictionary<string, ConstDef> consts,
+                                  IReadOnlyDictionary<string, Int64> intValues,
+                                  IReadOnlyDictionary<string, string> constFiles,
+                                  WireModel.Failer fail, WireModel.IdentChecker checkIdent,
+                                  WireModel.DocChecker checkDoc)
     {
         var model = new DataModel();
         var withTables = files.Where(f => f.Tables.Count > 0).ToList();
@@ -120,7 +124,8 @@ public sealed class DataModel
 
         var file = withTables[0];
         model.File = file;
-        if (file.Enums.Count > 0 || file.Consts.Count > 0 || file.Ids.Count > 0 || file.AllStructs.Any() || file.CsClasses.Count > 0)
+        if (file.Enums.Count > 0 || file.Consts.Count > 0 || file.Ids.Count > 0 || file.AllStructs.Any()
+            || file.CsClasses.Count > 0)
         {
             fail(file.RelPath, "표(tables)가 있는 yml 에는 다른 항목(enums·consts·ids·structs·packets·csClasses)을 두지 않는다");
         }
@@ -199,9 +204,11 @@ public sealed class DataModel
                 {
                     fail(def.Where, $"{def.Name}: 키 열 '{keyName}' 이 columns 에 없다");
                 }
-                else if (table.Key.Kind is not (ColumnKind.Int or ColumnKind.Id) && !(table.Key.Kind == ColumnKind.Enum && table.Key.Names == EnumNames.Number))
+                else if (table.Key.Kind is not (ColumnKind.Int or ColumnKind.Id)
+                    && !(table.Key.Kind == ColumnKind.Enum && table.Key.Names == EnumNames.Number))
                 {
-                    fail(table.Key.Def.Where, $"{def.Name}: 키 열 '{keyName}' 은 정수·id·숫자 열거형이어야 한다({table.Key.Def.TypeText})");
+                    fail(table.Key.Def.Where,
+                        $"{def.Name}: 키 열 '{keyName}' 은 정수·id·숫자 열거형이어야 한다({table.Key.Def.TypeText})");
                 }
                 else if (table.Key.Def.Optional || table.Key.Def.Default is not null || table.Key.Def.Empty is not null)
                 {
@@ -239,7 +246,8 @@ public sealed class DataModel
         {
             if (cppTables[i].Def.TestDefault is { } test && cppTables[i + 1].Def.TestDefault is null)
             {
-                fail(test.Where, $"{cppTables[i].Name}: testDefault 는 뒤의 C++ 표({cppTables[i + 1].Name})에도 있어야 한다(기본 인자는 뒤에서부터)");
+                fail(test.Where,
+                    $"{cppTables[i].Name}: testDefault 는 뒤의 C++ 표({cppTables[i + 1].Name})에도 있어야 한다(기본 인자는 뒤에서부터)");
             }
         }
 
@@ -322,7 +330,8 @@ public sealed class DataModel
 
                 if (lang.Hooks.Contains("postLoad"))
                 {
-                    fail(lang.Where, $"{def.Name}: C# 은 postLoad 를 선언하지 않는다(사람 partial 이 원하는 모양으로 두고 GameData.PostLoad 가 부른다)");
+                    fail(lang.Where,
+                        $"{def.Name}: C# 은 postLoad 를 선언하지 않는다(사람 partial 이 원하는 모양으로 두고 GameData.PostLoad 가 부른다)");
                 }
             }
 
@@ -382,7 +391,13 @@ public sealed class DataModel
                     CheckOrder(item.Min, item.Max, col.Where, label);
                 }
 
-                var count = new ColumnInfo(col) { Kind = ColumnKind.Int, Prim = TypeInfo.All["int32"], InCpp = info.InCpp, InCs = info.InCs };
+                var count = new ColumnInfo(col)
+                {
+                    Kind = ColumnKind.Int,
+                    Prim = TypeInfo.All["int32"],
+                    InCpp = info.InCpp,
+                    InCs = info.InCs
+                };
                 info.MinCount = ResolveBound(col.MinCount, count, label, "minCount", required: true);
                 info.MaxCount = ResolveBound(col.MaxCount, count, label, "maxCount", required: true);
                 CheckOrder(info.MinCount, info.MaxCount, col.Where, label);
@@ -508,7 +523,8 @@ public sealed class DataModel
                 return;
             }
 
-            fail(where, $"{label}: 모르는 타입 '{typeText}'(int8~int64·uint8~uint32·float·string·ids.yml 의 id·열거형·list<정수|id>)");
+            fail(where,
+                $"{label}: 모르는 타입 '{typeText}'(int8~int64·uint8~uint32·float·string·ids.yml 의 id·열거형·list<정수|id>)");
             info.Kind = ColumnKind.String;
 
             T Bad<T>(T fallback, string message)
@@ -518,7 +534,8 @@ public sealed class DataModel
             }
         }
 
-        Bound? ResolveBound((string Text, string Where)? located, ColumnInfo info, string label, string what, bool required)
+        Bound? ResolveBound((string Text, string Where)? located, ColumnInfo info, string label, string what,
+            bool required)
         {
             if (located is not { } loc)
             {
@@ -533,7 +550,9 @@ public sealed class DataModel
             var isFloat = info.Kind == ColumnKind.Float;
             if (double.TryParse(loc.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
             {
-                if (!isFloat && (number != Math.Floor(number) || loc.Text.Contains('.') || loc.Text.Contains('e') || loc.Text.Contains('E')))
+                if (!isFloat
+                    && (number != Math.Floor(number) || loc.Text.Contains('.') || loc.Text.Contains('e')
+                        || loc.Text.Contains('E')))
                 {
                     fail(loc.Where, $"{label}: {what} {loc.Text} 이 정수가 아니다");
                     return null;
@@ -562,7 +581,8 @@ public sealed class DataModel
                     return null;
                 }
 
-                return intValues.TryGetValue(def.Name, out var value) ? CheckFits(new Bound(value, loc.Text, def), info, label, what, loc.Where) : null;
+                return intValues.TryGetValue(def.Name, out var value)
+                    ? CheckFits(new Bound(value, loc.Text, def), info, label, what, loc.Where) : null;
             }
 
             if (!isFloat)
@@ -685,7 +705,8 @@ public sealed class DataModel
                 model.CppOutputs.Add(wire.Enums[e.Name].Output);
             }
 
-            foreach (var bound in new[] { info.Min, info.Max, info.MinCount, info.MaxCount, info.Item?.Min, info.Item?.Max })
+            foreach (var bound in new[] { info.Min, info.Max, info.MinCount, info.MaxCount, info.Item?.Min,
+                info.Item?.Max })
             {
                 if (bound?.Const is { } c && constFiles.TryGetValue(c.Name, out var output))
                 {
@@ -718,7 +739,8 @@ public sealed class DataModel
             var mineType = col.Item is null ? col.Def.TypeText : col.Def.TypeText[5..^1];
             if (mineType != target.Key.Def.TypeText)
             {
-                fail(col.Def.Where, $"{label}: ref 열 타입 {mineType} 이 {refName}.{target.Key.Name} 의 타입 {target.Key.Def.TypeText} 와 다르다");
+                fail(col.Def.Where,
+                    $"{label}: ref 열 타입 {mineType} 이 {refName}.{target.Key.Name} 의 타입 {target.Key.Def.TypeText} 와 다르다");
                 return;
             }
 

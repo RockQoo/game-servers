@@ -107,7 +107,8 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
             // 서버가 연 작업의 실패는 여기가 유일한 흔적이라 Warning. 우편 만료는 다시 시도를 미뤄 이 로그도 그 간격으로만 남는다.
             LogNoThrow([&] {
                 LOG.Warning(ELogCategory::Zone, "서버가 연 작업 실패로 롤백")
-                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("ErrorCode", GetError()).KV("RolledBackTasks", rolledBack);
+                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("ErrorCode", GetError())
+                    .KV("RolledBackTasks", rolledBack);
             });
             return;
         }
@@ -132,9 +133,13 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
         LogNoThrow([&] {
             Core::LogCaughtException(
                 ELogCategory::Zone,
-                "ZoneUnitOfWork 결말 중 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다",
-                "ZoneUnitOfWork 결말 중 알 수 없는 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다",
-                [&](auto& line) { line.KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("Stage", stage); });
+                "ZoneUnitOfWork 결말 중 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 있고, "
+                "롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다",
+                "ZoneUnitOfWork 결말 중 알 수 없는 예외 -- 판정 뒤면 존 메모리만 반영되고 World·클라이언트에 못 갔을 수 "
+                "있고, 롤백 중이면 클라이언트가 오류 결과를 못 받았을 수 있다",
+                [&](auto& line) {
+                    line.KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()).KV("Stage", stage);
+                });
         });
     }
 }
@@ -183,11 +188,13 @@ ZoneUnitOfWork::CommitBytes ZoneUnitOfWork::MakeCommitBytes(std::vector<Common::
         .tasks = std::move(records),
     };
     const auto worldPayload = Common::WrapPlayerStream(_ownerUnit->GetUnitId().Value(), clientSessionId,
-                                                       static_cast<uint16_t>(Common::Z2WUnitOfWorkStream::kPacketId), Common::ToBytes(stream));
+                                                       static_cast<uint16_t>(Common::Z2WUnitOfWorkStream::kPacketId),
+                                                       Common::ToBytes(stream));
 
     HitFaultPointForTest(EFaultPointForTest::BeforeTaskResultBytes);
 
-    const auto resultPayload = Common::WrapRelay(clientSessionId, static_cast<uint16_t>(Common::Z2CTaskResult::kPacketId),
+    const auto resultPayload = Common::WrapRelay(clientSessionId,
+                                                 static_cast<uint16_t>(Common::Z2CTaskResult::kPacketId),
                                                  Common::ToBytes(Common::Z2CTaskResult{
                                                      .errorCode = static_cast<int32_t>(EErrorCode::Success),
                                                      .requestPacketId = _requestPacketId,
@@ -241,11 +248,13 @@ void ZoneUnitOfWork::RunOnRolledBack() noexcept
     }
 }
 
-void ZoneUnitOfWork::LogCaughtNoThrow(const std::string_view message, const std::string_view unknownMessage) const noexcept
+void ZoneUnitOfWork::LogCaughtNoThrow(const std::string_view message,
+                                      const std::string_view unknownMessage) const noexcept
 {
     LogNoThrow([&] {
-        Core::LogCaughtException(ELogCategory::Zone, message, unknownMessage,
-                                 [&](auto& line) { line.KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId()); });
+        Core::LogCaughtException(ELogCategory::Zone, message, unknownMessage, [&](auto& line) {
+            line.KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestId", GetRequestId());
+        });
     });
 }
 

@@ -9,7 +9,8 @@ class W2BHandler final : public Core::IPacketHandler
 {
 public:
     void OnSessionOpened(const Core::Session::SPtr& session) override;
-    void OnPacket(const Core::Session::SPtr& session, const Core::PacketHeader& header, std::span<const byte> payload) override;
+    void OnPacket(const Core::Session::SPtr& session, const Core::PacketHeader& header,
+                  std::span<const byte> payload) override;
     void OnClosed(const Core::Session::SPtr& session, const std::error_code& reason) override;
 
     struct Taken

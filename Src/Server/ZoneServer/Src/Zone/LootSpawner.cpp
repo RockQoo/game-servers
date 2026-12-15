@@ -15,7 +15,8 @@ namespace
 
 }
 
-std::vector<Common::UnitId> LootSpawner::Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now)
+std::vector<Common::UnitId> LootSpawner::Drop(const MonsterSpec& spec, const Common::Position position,
+                                              const Clock::time_point now)
 {
     std::vector<Common::UnitId> dropped;
     if (spec.dropGold > 0)
@@ -43,7 +44,8 @@ void LootSpawner::Tick(const Clock::time_point now)
         const auto unit = _zone.Units().FindUnit(active.unitId);
         if (!unit)
         {
-            return true;   // 누가 주워 이미 빠졌다
+            // 누가 주워 이미 빠졌다
+            return true;
         }
 
         // 줍는 쪽이 먼저 표시했으면 손대지 않고 계속 센다: 커밋되면 그쪽이 빼고(위 !unit), 롤백되면 표시가 풀려 다음 틱에 치운다.
@@ -76,8 +78,8 @@ const std::vector<Common::ItemTemplateId>& LootSpawner::RandomPool()
     return _randomPool ? *_randomPool : kEmpty;
 }
 
-Common::UnitId LootSpawner::Spawn(const Common::Position position, const Common::ItemTemplateId templateId, const int32_t amount,
-                        const Clock::time_point now)
+Common::UnitId LootSpawner::Spawn(const Common::Position position, const Common::ItemTemplateId templateId,
+                                  const int32_t amount, const Clock::time_point now)
 {
     // 담당 구간 안으로 당긴다: 경계 너머는 다른 존이라 아무도 못 줍는다.
     const auto& def = _zone.GetDef();

@@ -25,7 +25,8 @@ namespace Core
 
     void ByteWriter::Clear()
     {
-        _buffer.clear(); // vector::clear는 capacity를 줄이지 않는다
+        // vector::clear는 capacity를 줄이지 않는다
+        _buffer.clear();
         _valid = true;
     }
 
@@ -62,6 +63,7 @@ namespace Core
         {
             ++length;
         }
-        WriteString(value, length); // length > kMaxCount면 WriteCount가 실패 처리
+        // length > kMaxCount면 WriteCount가 실패 처리
+        WriteString(value, length);
     }
-} // namespace Core
+}

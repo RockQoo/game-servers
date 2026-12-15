@@ -53,8 +53,9 @@ BotGameData BotGameData::Load(const std::string& dataDir)
     return Build(read("zones.csv"), read("classes.csv"), read("skills.csv"), read("monsters.csv"), read("levels.csv"));
 }
 
-BotGameData BotGameData::Parse(const std::string_view zones, const std::string_view classes, const std::string_view skills,
-                               const std::string_view monsters, const std::string_view levels)
+BotGameData BotGameData::Parse(const std::string_view zones, const std::string_view classes,
+                               const std::string_view skills, const std::string_view monsters,
+                               const std::string_view levels)
 {
     return Build(Core::CsvFile::Parse(zones, "zones.csv"), Core::CsvFile::Parse(classes, "classes.csv"),
                  Core::CsvFile::Parse(skills, "skills.csv"), Core::CsvFile::Parse(monsters, "monsters.csv"),
@@ -70,9 +71,9 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
     {
         auto classSkills = Skills(row);
         const auto basicSkill = classSkills.front();
-        data._classes[static_cast<uint8_t>(row.Int("id", 1, 255))] =
-            ClassInfo{static_cast<int32_t>(row.Int("hp", 1, 1'000'000)), row.Float("move_speed", 1.0f, 1000.0f), basicSkill,
-                      std::move(classSkills)};
+        data._classes[static_cast<uint8_t>(row.Int("id", 1, 255))] = ClassInfo{
+            static_cast<int32_t>(row.Int("hp", 1, 1'000'000)), row.Float("move_speed", 1.0f, 1000.0f), basicSkill,
+            std::move(classSkills)};
     }
     const auto hasMpCost = skills.HasColumn("mp_cost");
     for (const auto& row : skills.Rows())
@@ -90,7 +91,8 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
     }
     for (const auto& row : levels.Rows())
     {
-        data._levelHpPct[static_cast<uint8_t>(row.Int("level", 1, 255))] = static_cast<int32_t>(row.Int("hp_pct", 1, 10000));
+        data._levelHpPct[static_cast<uint8_t>(row.Int("level", 1, 255))] = static_cast<int32_t>(
+            row.Int("hp_pct", 1, 10000));
     }
     return data;
 }
@@ -114,7 +116,8 @@ BotGameData::ZoneBox BotGameData::WorldBox() const
     {
         return {};
     }
-    ZoneBox world{.minX = _zones.front().minX, .minY = _zones.front().minY, .maxX = _zones.front().maxX, .maxY = _zones.front().maxY};
+    ZoneBox world{.minX = _zones.front().minX, .minY = _zones.front().minY, .maxX = _zones.front().maxX,
+                  .maxY = _zones.front().maxY};
     for (const auto& zone : _zones)
     {
         world.minX = std::min(world.minX, zone.minX);

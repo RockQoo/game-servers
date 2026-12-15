@@ -15,7 +15,8 @@ namespace Core
             LARGE_INTEGER createTime;
             ULONG waitTime;
             PVOID startAddress;
-            HANDLE uniqueProcess;   // CLIENT_ID
+            // CLIENT_ID
+            HANDLE uniqueProcess;
             HANDLE uniqueThread;
             LONG priority;
             LONG basePriority;
@@ -98,7 +99,8 @@ namespace Core
         for (int32_t attempt = 0; attempt < 4; ++attempt)
         {
             ULONG needed = 0;
-            const LONG status = s_query(kSystemProcessInformation, _buffer.data(), static_cast<ULONG>(_buffer.size()), &needed);
+            const LONG status = s_query(kSystemProcessInformation, _buffer.data(), static_cast<ULONG>(_buffer.size()),
+                                        &needed);
             if (status == kInfoLengthMismatch)
             {
                 // 그사이 프로세스가 늘 수 있어 여유를 둔다.
@@ -114,11 +116,13 @@ namespace Core
             FILETIME nowTime{};
             ::GetSystemTimeAsFileTime(&nowTime);
             const int64_t now100ns = ToInt64(nowTime);
-            constexpr int64_t kSettle100ns = std::chrono::duration_cast<std::chrono::nanoseconds>(kNameSettleTime).count() / 100;
+            constexpr int64_t kSettle100ns =
+                std::chrono::duration_cast<std::chrono::nanoseconds>(kNameSettleTime).count() / 100;
             size_t offset = 0;
             for (;;)
             {
-                const auto* const process = reinterpret_cast<const SYSTEM_PROCESS_INFORMATION*>(_buffer.data() + offset);
+                const auto* const process =
+                    reinterpret_cast<const SYSTEM_PROCESS_INFORMATION*>(_buffer.data() + offset);
                 if (reinterpret_cast<uintptr_t>(process->UniqueProcessId) == selfId)
                 {
                     sample.privateBytes = static_cast<uint64_t>(process->PrivatePageCount);
@@ -156,7 +160,8 @@ namespace Core
                             .contextSwitches = thread.contextSwitches,
                         });
                     }
-                    _names = std::move(seen);   // 이번 표본에 있는 스레드만 남긴다
+                    // 이번 표본에 있는 스레드만 남긴다
+                    _names = std::move(seen);
                     return sample;
                 }
                 if (process->NextEntryOffset == 0)
@@ -210,7 +215,8 @@ namespace Core
                     : thread.contextSwitches + (uint64_t{1} << 32) - found->second->contextSwitches;
             }
             delta.contextSwitches += switches;
-            delta.threads.push_back(ThreadDelta{.threadId = thread.threadId, .name = thread.name, .cpuPct = pct(cpu), .contextSwitches = switches});
+            delta.threads.push_back(ThreadDelta{
+                .threadId = thread.threadId, .name = thread.name, .cpuPct = pct(cpu), .contextSwitches = switches});
         }
         std::ranges::stable_sort(delta.threads, std::ranges::greater{}, &ThreadDelta::cpuPct);
         return delta;

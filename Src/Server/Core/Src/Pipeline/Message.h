@@ -12,13 +12,18 @@ namespace Core
     {
         using UPtr = std::unique_ptr<Message>;
 
-        uint32_t msgType{};                // 어떤 핸들러를 부를지
-        ProcessorId targetProcessorId{};    // 어느 프로세서가 처리할지
-        OwnerId msgOwnerId{};               // 어느 레인으로 갈지
-        std::shared_ptr<void> body;         // 페이로드 (실제 타입은 핸들러가 안다)
+        // 어떤 핸들러를 부를지
+        uint32_t msgType{};
+        // 어느 프로세서가 처리할지
+        ProcessorId targetProcessorId{};
+        // 어느 레인으로 갈지
+        OwnerId msgOwnerId{};
+        // 페이로드 (실제 타입은 핸들러가 안다)
+        std::shared_ptr<void> body;
 
         // 보내는 스레드(PushMsg)가 미리 찾아 둔다 -- 레인 스레드는 조회 없이 호출만 한다.
         MessageProcessor* targetProcessor{};
-        std::chrono::steady_clock::time_point enqueuedAt{};  // LaneSet::Post 가 채운다(큐 대기 시간 측정)
+        // LaneSet::Post 가 채운다(큐 대기 시간 측정)
+        std::chrono::steady_clock::time_point enqueuedAt{};
     };
 }

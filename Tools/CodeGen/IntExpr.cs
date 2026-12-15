@@ -142,7 +142,9 @@ public static class IntExpr
                     _pos++;
                 }
 
-                if (_pos > hexStart && Int64.TryParse(text[hexStart.._pos], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex)
+                if (_pos > hexStart
+                    && Int64.TryParse(text[hexStart.._pos], NumberStyles.AllowHexSpecifier,
+                        CultureInfo.InvariantCulture, out var hex)
                     && !IsIdentChar())
                 {
                     return Check(hex);
@@ -155,12 +157,15 @@ public static class IntExpr
                     _pos++;
                 }
 
-                if (_pos > start && Int64.TryParse(text[start.._pos], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                if (_pos > start
+                    && Int64.TryParse(text[start.._pos], NumberStyles.None, CultureInfo.InvariantCulture,
+                        out var number)
                     && !IsIdentChar())
                 {
                     if (_pos - start > 1 && text[start] == '0')
                     {
-                        throw new FormatException($"정수 식의 {text[start.._pos]} 은 앞자리가 0 이다(C++ 은 8진수로, C# 은 10진수로 읽는다, {text})");
+                        throw new FormatException(
+                            $"정수 식의 {text[start.._pos]} 은 앞자리가 0 이다(C++ 은 8진수로, C# 은 10진수로 읽는다, {text})");
                     }
 
                     return Check(number);
@@ -171,7 +176,8 @@ public static class IntExpr
         }
 
         // 숫자 바로 뒤 글자(접미사 u·L·f, 소수점)는 받지 않는다 -- 두 언어 뜻이 다를 수 있다.
-        private bool IsIdentChar() => _pos < text.Length && (char.IsAsciiLetterOrDigit(text[_pos]) || text[_pos] is '_' or '.');
+        private bool IsIdentChar() =>
+            _pos < text.Length && (char.IsAsciiLetterOrDigit(text[_pos]) || text[_pos] is '_' or '.');
 
         private Int64 Apply(Int64 a, Int64 b, Func<Int64, Int64, Int64> op)
         {

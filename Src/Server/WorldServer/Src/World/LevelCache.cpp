@@ -18,7 +18,10 @@ bool LevelCache::LoadFrom(const Core::DbResultSet& rows)
 
 Common::ETaskVerifyResult LevelCache::Verify(const Common::TaskRecord& task) const
 {
-    return Common::VerifyTask<Common::LevelUpdateTask>(task, [this](const auto& level) { return level.Prev() == _level; });
+    return Common::VerifyTask<Common::LevelUpdateTask>(task, [this](const auto& level)
+    {
+        return level.Prev() == _level;
+    });
 }
 
 Common::TaskVerifyValues LevelCache::DescribeForLog(const Common::TaskRecord& task) const
@@ -29,11 +32,15 @@ Common::TaskVerifyValues LevelCache::DescribeForLog(const Common::TaskRecord& ta
         return Common::TaskVerifyValues::Unreadable();
     }
 
-    const auto describe = [](const Common::LevelInfo& info) { return std::format("level={} exp={}", info.level, info.exp); };
+    const auto describe = [](const Common::LevelInfo& info)
+    {
+        return std::format("level={} exp={}", info.level, info.exp);
+    };
     return {describe(level->New()), describe(level->Prev()), describe(_level)};
 }
 
-void LevelCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
+void LevelCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId,
+                       std::vector<Core::DbCommand>& commands)
 {
     const auto level = Common::ReadTask<Common::LevelUpdateTask>(task);
     if (!level)

@@ -11,12 +11,18 @@ namespace Common
     enum class ELogCategory : uint8_t
     {
         General,
-        Client,   // 게임 클라이언트 연결/릴레이
-        Gateway,  // Gateway 링크
-        World,    // World 링크
-        Zone,     // 존 -- 링크든 로직이든 그 존에 관한 것
-        Db,       // DB 레인(UnitOfWork 반영, 로그인 적재)
-        Perf,     // 부하 측정용 주기 지표(intervals.perf_ms). Core 의 같은 이름과 같은 뜻
+        // 게임 클라이언트 연결/릴레이
+        Client,
+        // Gateway 링크
+        Gateway,
+        // World 링크
+        World,
+        // 존 -- 링크든 로직이든 그 존에 관한 것
+        Zone,
+        // DB 레인(UnitOfWork 반영, 로그인 적재)
+        Db,
+        // 부하 측정용 주기 지표(intervals.perf_ms). Core 의 같은 이름과 같은 뜻
+        Perf,
     };
 
     // Core::LogEntry 가 ADL 로 찾는다(LogCategoryType concept). 이름·namespace 를 바꾸지 말 것.

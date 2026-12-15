@@ -145,7 +145,8 @@ namespace Core
                 _acceptOperation.Discard();
                 if (_stopped.load(std::memory_order_acquire))
                 {
-                    return;   // Stop() 이 listen 소켓을 닫은 직후였다
+                    // Stop() 이 listen 소켓을 닫은 직후였다
+                    return;
                 }
                 LOG.Error(ELogCategory::Network, "AcceptEx 실패, 잠시 뒤 다시 받는다").KV("Error", error);
                 ScheduleRetry();
@@ -162,7 +163,8 @@ namespace Core
         if (_stopped.load(std::memory_order_acquire) || listenSocket == INVALID_SOCKET)
         {
             ::closesocket(acceptSocket);
-            return;   // Stop() 이 닫았다
+            // Stop() 이 닫았다
+            return;
         }
 
         if (error != 0)
@@ -205,7 +207,8 @@ namespace Core
                                                        _handler, FormatAddress(remoteAddress), _limits);
         if (!_tracker.Add(session))
         {
-            return;   // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다
+            // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다
+            return;
         }
         _handler.OnSessionOpened(session);
         session->Start();

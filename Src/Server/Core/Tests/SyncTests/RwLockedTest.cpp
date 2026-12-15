@@ -119,7 +119,8 @@ namespace
             const auto read = account.RLock();
             otherEntered = true;
         });
-        other.join();  // 막혔다면 여기서 영원히 기다린다
+        // 막혔다면 여기서 영원히 기다린다
+        other.join();
 
         EXPECT_TRUE(otherEntered);
     }
@@ -178,7 +179,8 @@ namespace
     template <typename TBody>
     [[noreturn]] void RunCrossedAndExit(TBody body)
     {
-        auto* const first = new RwLocked<Box>();    // 교착한 스레드가 계속 쥐고 있으므로 일부러 해제하지 않는다
+        // 교착한 스레드가 계속 쥐고 있으므로 일부러 해제하지 않는다
+        auto* const first = new RwLocked<Box>();
         auto* const second = new RwLocked<Box>();
         auto* const meet = new std::barrier<>(2);
         auto* const done = new std::atomic<int32_t>{0};
@@ -199,7 +201,8 @@ namespace
         GTEST_FLAG_SET(death_test_style, "threadsafe");
         EXPECT_EXIT(RunCrossedAndExit([](const RwLocked<Box>& mine, RwLocked<Box>& theirs, std::barrier<>& meet)
                     {
-                        (void)mine.RLock()->Plus((meet.arrive_and_wait(), theirs.WLock()->Get()));   // lock-ok: 교착 재현 테스트
+                        (void)mine.RLock()->Plus(
+                            (meet.arrive_and_wait(), theirs.WLock()->Get()));   // lock-ok: 교착 재현 테스트
                     }),
                     ::testing::ExitedWithCode(kDeadlocked), "");
     }
@@ -236,7 +239,8 @@ namespace
     {
         auto* const first = new RwLocked<Box>();
         auto* const second = new RwLocked<Box>();
-        auto* const holding = new std::barrier<>(3);   // 읽기 둘 + 감독
+        // 읽기 둘 + 감독
+        auto* const holding = new std::barrier<>(3);
         auto* const go = new std::atomic<bool>{false};
         auto* const done = new std::atomic<int32_t>{0};
         const auto reader = [=](const RwLocked<Box>& mine, const RwLocked<Box>& theirs)
@@ -252,11 +256,14 @@ namespace
         };
         std::thread(reader, std::cref(*first), std::cref(*second)).detach();
         std::thread(reader, std::cref(*second), std::cref(*first)).detach();
-        holding->arrive_and_wait();                       // 둘 다 자기 쪽 읽기를 쥐었다
+        // 둘 다 자기 쪽 읽기를 쥐었다
+        holding->arrive_and_wait();
         if (writersQueued)
         {
-            std::thread(writer, std::ref(*second)).detach();  // 1 이 읽으려는 b 에 쓰기가 줄을 선다
-            std::thread(writer, std::ref(*first)).detach();   // 2 가 읽으려는 a 에 쓰기가 줄을 선다
+            // 1 이 읽으려는 b 에 쓰기가 줄을 선다
+            std::thread(writer, std::ref(*second)).detach();
+            // 2 가 읽으려는 a 에 쓰기가 줄을 선다
+            std::thread(writer, std::ref(*first)).detach();
         }
         const int32_t expected = writersQueued ? 4 : 2;
         std::this_thread::sleep_for(std::chrono::milliseconds(200));

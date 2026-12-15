@@ -39,7 +39,8 @@ public sealed partial class ZoneTable
             {
                 if (_rows[other].Column == zone.Column && _rows[other].Row == zone.Row)
                 {
-                    throw new InvalidDataException($"{Where(index, "column")} 칸 ({zone.Column},{zone.Row}) 에 존 {_rows[other].Id} 이 이미 있다");
+                    throw new InvalidDataException(
+                        $"{Where(index, "column")} 칸 ({zone.Column},{zone.Row}) 에 존 {_rows[other].Id} 이 이미 있다");
                 }
             }
 
@@ -55,7 +56,8 @@ public sealed partial class ZoneTable
 
             if (zone.Size % ZoneLayout.AoiCellSize != 0f)
             {
-                throw new InvalidDataException($"{Where(index, "size")} 한 변 {zone.Size} 이 시야 칸 {ZoneLayout.AoiCellSize} 의 배수가 아니다");
+                throw new InvalidDataException(
+                    $"{Where(index, "size")} 한 변 {zone.Size} 이 시야 칸 {ZoneLayout.AoiCellSize} 의 배수가 아니다");
             }
         }
 
@@ -124,7 +126,8 @@ public static partial class ZoneLayout
     public static (float X, float Y) CenterOf(UInt32 zoneId) =>
         (MinXOf(zoneId) + (ZoneSize * 0.5f), MinYOf(zoneId) + (ZoneSize * 0.5f));
 
-    /// <summary>기본 실행 배치(zones.csv server 열, Scripts/start-servers.ps1)의 ZoneServer 번호. 실제 담당은 서버 실행 인자라 다를 수 있다.</summary>
+    /// <summary>기본 실행 배치(zones.csv server 열, Scripts/start-servers.ps1)의 ZoneServer 번호. 실제 담당은 서버 실행 인자라 다를 수
+    /// 있다.</summary>
     public static Int32 ServerOf(UInt32 zoneId) => Table.Rows[zoneId].Server;
 
     /// <summary>바닥 색 #rrggbb(zones.csv ground).</summary>

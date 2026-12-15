@@ -7,7 +7,8 @@ namespace ClientTests;
 [TestClass]
 public sealed class CodeGenSnapshotTests
 {
-    private static void AssertEnum<T>(Type underlying, params (string Name, Int64 Value)[] expected) where T : struct, Enum
+    private static void AssertEnum<T>(Type underlying, params (string Name, Int64 Value)[] expected)
+        where T : struct, Enum
     {
         Assert.AreEqual(underlying, Enum.GetUnderlyingType(typeof(T)), $"{typeof(T).Name} 밑 타입");
         var actual = Enum.GetNames<T>().Select(name => (name, Convert.ToInt64(Enum.Parse<T>(name)))).ToList();
@@ -19,14 +20,18 @@ public sealed class CodeGenSnapshotTests
     {
         // C2ZMailBuy(6)는 생성 전 C# 에 없었다(서버에만 있던 값).
         AssertEnum<PacketId>(typeof(UInt16),
-            ("C2ZEcho", 1), ("C2ZChat", 2), ("C2ZMove", 3), ("C2ZMailAdd", 4), ("C2ZMailDel", 5), ("C2ZMailBuy", 6), ("C2ZAttack", 7), ("C2ZPickup", 8), ("C2ZBotState", 9),
+            ("C2ZEcho", 1), ("C2ZChat", 2), ("C2ZMove", 3), ("C2ZMailAdd", 4), ("C2ZMailDel", 5), ("C2ZMailBuy", 6),
+            ("C2ZAttack", 7), ("C2ZPickup", 8), ("C2ZBotState", 9),
             ("C2ZNpcShopBuy", 10), ("C2ZNpcShopSell", 11), ("C2ZItemUse", 12), ("C2ZDodge", 13),
-            ("Z2CEcho", 1001), ("Z2CChatNotify", 1002), ("Z2CMoveNotify", 1003), ("Z2CEnterZoneNotify", 1004), ("Z2CTaskResult", 1007),
-            ("Z2CUnitAppear", 1008), ("Z2CUnitDisappear", 1009), ("Z2CAttackNotify", 1010), ("Z2CAttackRejected", 1011), ("Z2CRespawnNotify", 1012),
+            ("Z2CEcho", 1001), ("Z2CChatNotify", 1002), ("Z2CMoveNotify", 1003), ("Z2CEnterZoneNotify", 1004),
+            ("Z2CTaskResult", 1007),
+            ("Z2CUnitAppear", 1008), ("Z2CUnitDisappear", 1009), ("Z2CAttackNotify", 1010), ("Z2CAttackRejected", 1011),
+            ("Z2CRespawnNotify", 1012),
             ("Z2CPlayerSnapshot", 1013), ("Z2CSkillNotify", 1014), ("Z2CLevelUpNotify", 1015), ("Z2CMoveCorrect", 1016),
             ("Z2CBotStateNotify", 1017), ("Z2CHpNotify", 1018), ("Z2CMpNotify", 1019),
             ("Z2CNpcShopBuyResult", 1020), ("Z2CNpcShopSellResult", 1021), ("Z2CItemUseResult", 1022),
-            ("C2WLogin", 2001), ("C2WPing", 2002), ("C2WOfflineStart", 2003), ("C2WOfflineLogin", 2004), ("C2WDevBotProof", 2005),
+            ("C2WLogin", 2001), ("C2WPing", 2002), ("C2WOfflineStart", 2003), ("C2WOfflineLogin", 2004),
+            ("C2WDevBotProof", 2005),
             ("W2CLogin", 3002), ("W2COfflineStart", 3003));
     }
 
@@ -41,9 +46,11 @@ public sealed class CodeGenSnapshotTests
         AssertEnum<SkillEffect>(typeof(Byte), ("None", 0), ("ReflectKill", 1));
         AssertEnum<SkillPhase>(typeof(Byte), ("CastStart", 0), ("CastCancel", 1), ("Launch", 2), ("EffectStart", 3));
         AssertEnum<BotKind>(typeof(Byte), ("None", 0), ("Offline", 1), ("Dev", 2));
-        AssertEnum<BotState>(typeof(Byte), ("None", 0), ("Dead", 1), ("Resting", 2), ("Looting", 3), ("Hunting", 4), ("Moving", 5));
+        AssertEnum<BotState>(typeof(Byte), ("None", 0), ("Dead", 1), ("Resting", 2), ("Looting", 3), ("Hunting", 4),
+            ("Moving", 5));
         AssertEnum<AttackReject>(typeof(Byte),
-            ("UnknownSkill", 1), ("AttackerDead", 2), ("NoTarget", 3), ("TargetDead", 4), ("OutOfRange", 5), ("Cooldown", 6), ("Casting", 7), ("NotEnoughMp", 8));
+            ("UnknownSkill", 1), ("AttackerDead", 2), ("NoTarget", 3), ("TargetDead", 4), ("OutOfRange", 5),
+            ("Cooldown", 6), ("Casting", 7), ("NotEnoughMp", 8));
     }
 
     [TestMethod]
@@ -53,15 +60,20 @@ public sealed class CodeGenSnapshotTests
             ("Success", 0), ("InvalidPayload", 1), ("RequestAborted", 2), ("TaskWriteFailed", 3), ("TaskSendFailed", 4),
             ("MailNotFound", 100), ("MailAlreadyExists", 101), ("MailBoxFull", 103), ("MailTextTooLong", 104),
             ("MailInvalidDuration", 105), ("MailPriceMismatch", 106), ("MailInvalidText", 107),
-            ("NotEnoughCurrency", 200), ("UnknownCurrencyType", 201), ("InvalidCurrencyAmount", 202), ("CurrencyOverflow", 203),
-            ("LoginInvalidInput", 300), ("LoginWrongPassword", 301), ("LoginDbFailure", 302), ("LoginAlreadyAuthenticated", 303),
-            ("LoginNoZoneAvailable", 304), ("LoginInProgress", 305), ("LoginPreviousSessionClosing", 306), ("LoginClassRequired", 307),
+            ("NotEnoughCurrency", 200), ("UnknownCurrencyType", 201), ("InvalidCurrencyAmount", 202),
+            ("CurrencyOverflow", 203),
+            ("LoginInvalidInput", 300), ("LoginWrongPassword", 301), ("LoginDbFailure", 302),
+            ("LoginAlreadyAuthenticated", 303),
+            ("LoginNoZoneAvailable", 304), ("LoginInProgress", 305), ("LoginPreviousSessionClosing", 306),
+            ("LoginClassRequired", 307),
             ("LoginOfflineTokenInvalid", 308),
             ("BagFull", 400), ("ItemNotFound", 401), ("UnknownItemType", 402), ("InvalidItemCount", 403),
             ("ItemNotUsable", 404), ("ItemUserDead", 405), ("ItemNotSellable", 406), ("ItemNoEffect", 407),
-            ("LootNotFound", 500), ("LootTooFar", 501), ("LootAlreadyTaken", 502), ("ZoneTransferInProgress", 503), ("LootPickerDead", 504),
+            ("LootNotFound", 500), ("LootTooFar", 501), ("LootAlreadyTaken", 502), ("ZoneTransferInProgress", 503),
+            ("LootPickerDead", 504),
             ("InvalidExpAmount", 600),
-            ("OfflineNotInZone", 700), ("OfflineBotServerDown", 701), ("OfflineInvalidPath", 702), ("OfflineInvalidSkill", 703),
+            ("OfflineNotInZone", 700), ("OfflineBotServerDown", 701), ("OfflineInvalidPath", 702),
+            ("OfflineInvalidSkill", 703),
             ("OfflineAlreadyBot", 704), ("OfflineAlreadyStarted", 705),
             ("NpcNotFound", 800), ("NpcTooFar", 801), ("ShopItemNotSold", 802));
         AssertConst<Int32>(typeof(ErrorText), nameof(ErrorText.ClassRequired), 307);

@@ -13,9 +13,9 @@ BotManager::BotManager(const BotConfig& config, const BotGameData& data, W2BHand
     const auto& dev = _config.devBots;
     for (size_t i = 0; i < dev.count; ++i)
     {
-        _devSlots.push_back(DevSlot{.playerName = DevBotName(dev.prefix, i),
-                                    .characterClass = DevBotClass(dev.classMode, i),
-                                    .token = Common::BotToken{.high = Core::SecureRandom64(), .low = Core::SecureRandom64()}});
+        _devSlots.push_back(
+            DevSlot{.playerName = DevBotName(dev.prefix, i), .characterClass = DevBotClass(dev.classMode, i),
+                    .token = Common::BotToken{.high = Core::SecureRandom64(), .low = Core::SecureRandom64()}});
     }
 }
 
@@ -41,7 +41,9 @@ size_t BotManager::LoggingInDevCount() const
 {
     return static_cast<size_t>(std::ranges::count_if(_devSlots, [](const DevSlot& slot)
     {
-        return slot.agent && (slot.agent->GetPhase() == BotAgent::EPhase::Connecting || slot.agent->GetPhase() == BotAgent::EPhase::LoggingIn);
+        return slot.agent
+            && (slot.agent->GetPhase() == BotAgent::EPhase::Connecting
+                || slot.agent->GetPhase() == BotAgent::EPhase::LoggingIn);
     }));
 }
 
@@ -191,7 +193,8 @@ void BotManager::TickDevBots(const Clock::time_point now)
     auto loggingIn = LoggingInDevCount();
     for (auto& slot : _devSlots)
     {
-        if (slot.agent || slot.givenUp || !registered || now < slot.connectAt || now < _nextDevConnectAt || loggingIn >= _config.devBots.maxLoggingIn)
+        if (slot.agent || slot.givenUp || !registered || now < slot.connectAt || now < _nextDevConnectAt
+            || loggingIn >= _config.devBots.maxLoggingIn)
         {
             continue;
         }

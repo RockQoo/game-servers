@@ -31,7 +31,8 @@ public sealed record TypeInfo(string Name, string Cpp, string Cs, Int64 Min, Int
 public sealed record ValueDef(string Name, Int64 Value, bool Hex, Int32 HexDigits, string? Doc, bool Cs, string Where,
                               string? Payload = null, string? PayloadWhere = null);
 
-public sealed record GroupDef(string? Name, string? Doc, (Int64 Min, Int64 Max)? Range, bool Cs, List<ValueDef> Values, string Where);
+public sealed record GroupDef(string? Name, string? Doc, (Int64 Min, Int64 Max)? Range, bool Cs, List<ValueDef> Values,
+    string Where);
 
 public sealed record EnumDef(
     string Name, string? CsName, bool CsConsts, TypeInfo Type, bool CppGlobalUsing, string? Doc,
@@ -60,7 +61,8 @@ public sealed record IdDef(string Name, TypeInfo Type, string? Doc, string Where
 /// <see cref="Max"/>는 목록 개수·문자열 바이트 상한(<see cref="MaxName"/>을 주면 상수로도 나간다).
 /// </summary>
 public sealed record FieldDef(
-    string Name, string TypeText, string? Doc, Int64? Max, string? MaxName, string? MaxDoc, string? Default, string Where, string TypeWhere);
+    string Name, string TypeText, string? Doc, Int64? Max, string? MaxName, string? MaxDoc, string? Default,
+    string Where, string TypeWhere);
 
 /// <summary>id 가 여럿이면 C++ 은 <c>template &lt;PacketId&gt;</c> 하나 + id 마다 using(<see cref="Template"/>).</summary>
 public sealed record StructDef(
@@ -68,11 +70,13 @@ public sealed record StructDef(
     List<FieldDef> Fields, bool CppEquality, string? CppValidBy, string Where);
 
 /// <summary>
-/// <see cref="Cpp"/>·<see cref="Cs"/>는 필드 이름(null = 기본 이름), <see cref="CppOn"/>·<see cref="CsOn"/>이 false 면 그 언어는 이 열을 읽지 않는다.
+/// <see cref="Cpp"/>·<see cref="Cs"/>는 필드 이름(null = 기본 이름), <see cref="CppOn"/>·<see cref="CsOn"/>이 false 면 그 언어는 이 열을
+/// 읽지 않는다.
 /// </summary>
 public sealed record ColumnDef(
     string Name, string TypeText, string? Doc, bool CppOn, string? Cpp, bool CsOn, string? Cs,
-    (string Text, string Where)? Min, (string Text, string Where)? Max, (string Text, string Where)? MinCount, (string Text, string Where)? MaxCount,
+    (string Text, string Where)? Min, (string Text, string Where)? Max, (string Text, string Where)? MinCount,
+    (string Text, string Where)? MaxCount,
     bool Unique, string? Label, string? Names, string? Default, string? Empty, bool Optional, string? With, string? Ref,
     string Where, string TypeWhere);
 
@@ -82,7 +86,8 @@ public sealed record TableLangDef(string Row, string? SpecType, string? SpecKey,
 /// <summary><see cref="Cpp"/>·<see cref="Cs"/>가 null 이면 그 언어에 만들지 않는다.</summary>
 public sealed record TableDef(
     string Name, string Csv, string Table, string? Key, string? KeyDup, string? RefNoun, string? Doc,
-    (string Name, string Text, string? Doc, string Where)? TestDefault, TableLangDef? Cpp, TableLangDef? Cs, List<ColumnDef> Columns, string Where);
+    (string Name, string Text, string? Doc, string Where)? TestDefault, TableLangDef? Cpp, TableLangDef? Cs,
+    List<ColumnDef> Columns, string Where);
 
 /// <summary><see cref="OutputName"/>은 파일 이름의 PascalCase(packet.yml → Packet).</summary>
 public sealed record SchemaFile(
@@ -212,7 +217,8 @@ public static class SchemaLoader
 
                 if (kind is not ("static" or "instance"))
                 {
-                    throw new SchemaException(ctx.At(valueNode), $"csClasses.{name}: kind 는 static 또는 instance 다({kind})");
+                    throw new SchemaException(ctx.At(valueNode),
+                        $"csClasses.{name}: kind 는 static 또는 instance 다({kind})");
                 }
 
                 file.CsClasses.Add(new CsClassDef(name, kind == "static", doc, ctx.At(keyNode)));
@@ -231,7 +237,8 @@ public static class SchemaLoader
 
     private static EnumDef LoadEnum(Ctx ctx, YamlMappingNode map)
     {
-        ctx.Keys(map, "name", "cs", "csConsts", "type", "cppGlobalUsing", "cppValues", "cppNames", "doc", "reserved", "groups", "values");
+        ctx.Keys(map, "name", "cs", "csConsts", "type", "cppGlobalUsing", "cppValues", "cppNames", "doc", "reserved",
+            "groups", "values");
         var name = ctx.Str(ctx.Req(map, "name"));
         var where = ctx.At(map);
         var type = ctx.Type(ctx.Req(map, "type"));
@@ -281,7 +288,8 @@ public static class SchemaLoader
             }
         }
 
-        return new EnumDef(name, csName, ctx.OptBool(map, "csConsts", false), type, ctx.OptBool(map, "cppGlobalUsing", false),
+        return new EnumDef(name, csName, ctx.OptBool(map, "csConsts", false), type,
+            ctx.OptBool(map, "cppGlobalUsing", false),
             ctx.OptStr(map, "doc"), reserved, groups, where, ctx.OptBool(map, "cppValues", false),
             ctx.OptBool(map, "cppNames", false));
     }
@@ -330,8 +338,10 @@ public static class SchemaLoader
                 ctx.Keys(fieldMap, "name", "type", "doc", "max", "maxName", "maxDoc", "default");
                 var typeNode = ctx.Req(fieldMap, "type");
                 Int64? max = ctx.Opt(fieldMap, "max") is { } maxNode ? ctx.Int(maxNode).Value : null;
-                fields.Add(new FieldDef(ctx.Str(ctx.Req(fieldMap, "name")), ctx.Str(typeNode).Replace(" ", ""), ctx.OptStr(fieldMap, "doc"),
-                    max, ctx.OptStr(fieldMap, "maxName"), ctx.OptStr(fieldMap, "maxDoc"), ctx.OptStr(fieldMap, "default"),
+                fields.Add(new FieldDef(ctx.Str(ctx.Req(fieldMap, "name")), ctx.Str(typeNode).Replace(" ", ""),
+                    ctx.OptStr(fieldMap, "doc"),
+                    max, ctx.OptStr(fieldMap, "maxName"), ctx.OptStr(fieldMap, "maxDoc"),
+                    ctx.OptStr(fieldMap, "default"),
                     ctx.At(fieldMap), ctx.At(typeNode)));
             }
         }
@@ -351,23 +361,29 @@ public static class SchemaLoader
         {
             var testMap = ctx.Map(testNode);
             ctx.Keys(testMap, "name", "text", "doc");
-            testDefault = (ctx.Str(ctx.Req(testMap, "name")), ctx.Str(ctx.Req(testMap, "text")), ctx.OptStr(testMap, "doc"), ctx.At(testMap));
+            testDefault = (ctx.Str(ctx.Req(testMap, "name")), ctx.Str(ctx.Req(testMap, "text")),
+                ctx.OptStr(testMap, "doc"), ctx.At(testMap));
         }
 
         var columns = new List<ColumnDef>();
         foreach (var item in ctx.Seq(ctx.Req(map, "columns")))
         {
             var col = ctx.Map(item);
-            ctx.Keys(col, "name", "type", "doc", "cpp", "cs", "min", "max", "minCount", "maxCount", "unique", "label", "names",
+            ctx.Keys(col, "name", "type", "doc", "cpp", "cs", "min", "max", "minCount", "maxCount", "unique", "label",
+                "names",
                 "default", "empty", "optional", "with", "ref");
             var typeNode = ctx.Req(col, "type");
             var (cppOn, cpp) = LangName(ctx, col, "cpp");
             var (csOn, cs) = LangName(ctx, col, "cs");
             columns.Add(new ColumnDef(
-                ctx.Str(ctx.Req(col, "name")), ctx.Str(typeNode).Replace(" ", ""), ctx.OptStr(col, "doc"), cppOn, cpp, csOn, cs,
-                Located(ctx, col, "min"), Located(ctx, col, "max"), Located(ctx, col, "minCount"), Located(ctx, col, "maxCount"),
-                ctx.OptBool(col, "unique", false), ctx.OptStr(col, "label"), ctx.OptStr(col, "names"), ctx.OptStr(col, "default"),
-                ctx.OptStr(col, "empty"), ctx.OptBool(col, "optional", false), ctx.OptStr(col, "with"), ctx.OptStr(col, "ref"),
+                ctx.Str(ctx.Req(col, "name")), ctx.Str(typeNode).Replace(" ", ""), ctx.OptStr(col, "doc"), cppOn, cpp,
+                csOn, cs,
+                Located(ctx, col, "min"), Located(ctx, col, "max"), Located(ctx, col, "minCount"),
+                Located(ctx, col, "maxCount"),
+                ctx.OptBool(col, "unique", false), ctx.OptStr(col, "label"), ctx.OptStr(col, "names"),
+                ctx.OptStr(col, "default"),
+                ctx.OptStr(col, "empty"), ctx.OptBool(col, "optional", false), ctx.OptStr(col, "with"),
+                ctx.OptStr(col, "ref"),
                 ctx.At(col), ctx.At(typeNode)));
         }
 
@@ -457,7 +473,8 @@ public static class SchemaLoader
             {
                 ctx.Int(literalNode);
             }
-            else if (!double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !float.IsFinite((float)number))
+            else if (!double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+                || !float.IsFinite((float)number))
             {
                 throw new SchemaException(ctx.At(literalNode), $"{name}: float 값이 아니다({literal})");
             }
@@ -507,7 +524,8 @@ public static class SchemaLoader
         public string Str(YamlNode node) =>
             (node as YamlScalarNode)?.Value ?? throw new SchemaException(At(node), "값(문자열·숫자)이어야 한다");
 
-        public string? OptStr(YamlMappingNode map, string key) => Opt(map, key) is { } node ? Str(node).TrimEnd() : null;
+        public string? OptStr(YamlMappingNode map, string key) =>
+            Opt(map, key) is { } node ? Str(node).TrimEnd() : null;
 
         public bool OptBool(YamlMappingNode map, string key, bool fallback)
         {
@@ -527,14 +545,16 @@ public static class SchemaLoader
         public TypeInfo Type(YamlNode node) =>
             TypeInfo.All.TryGetValue(Str(node), out var type)
                 ? type
-                : throw new SchemaException(At(node), $"모르는 타입 '{Str(node)}'(쓸 수 있는 것: {string.Join(", ", TypeInfo.All.Keys)})");
+                : throw new SchemaException(At(node),
+                $"모르는 타입 '{Str(node)}'(쓸 수 있는 것: {string.Join(", ", TypeInfo.All.Keys)})");
 
         /// <summary>정수 하나. 10진(부호 가능) 또는 0x16진. 16진이면 출력도 같은 자릿수 16진으로 쓴다.</summary>
         public (Int64 Value, bool Hex, Int32 Digits) Int(YamlNode node)
         {
             var text = Str(node);
             if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-                && Int64.TryParse(text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex) && text.Length > 2)
+                && Int64.TryParse(text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex)
+                && text.Length > 2)
             {
                 return (hex, true, text.Length - 2);
             }

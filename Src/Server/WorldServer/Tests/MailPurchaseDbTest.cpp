@@ -54,14 +54,17 @@ namespace
     // 존의 ZoneUnitOfWork::MakeTaskRecords 와 같은 길로 만들어 존이 보내는 것과 같은 바이트다.
     [[nodiscard]] Common::TaskRecord MailAddedRecord(const Common::MailId mailId)
     {
-        return Common::MakeTaskRecord(Common::MailAddTask(Common::MailInfo{mailId, "산 우편", "본문", NowUt(), NowUt() + 3600},
-                                                          Common::MailInfo::kEmpty)).value();
+        return Common::MakeTaskRecord(
+                   Common::MailAddTask(Common::MailInfo{mailId, "산 우편", "본문", NowUt(), NowUt() + 3600},
+                                       Common::MailInfo::kEmpty))
+            .value();
     }
 
     [[nodiscard]] Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
-        return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{Common::ECurrencyType::Gold, newValue},
-                                                                 Common::CurrencyInfo{Common::ECurrencyType::Gold, prevValue})).value();
+        return Common::MakeTaskRecord(
+                   Common::CurrencyUpdateTask(Common::CurrencyInfo{Common::ECurrencyType::Gold, newValue},
+                                              Common::CurrencyInfo{Common::ECurrencyType::Gold, prevValue})).value();
     }
 
     class MailPurchaseDbTest : public ::testing::Test
@@ -73,9 +76,10 @@ namespace
             {
                 Core::DbConnection connection(ConnectionString());
                 Core::DbResult result;
-                connection.Execute(Core::DbCommand{"dbo.usp_players_upsert",
-                                                   {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"), uint8_t{1}}},
-                                   false, &result);
+                connection.Execute(
+                    Core::DbCommand{"dbo.usp_players_upsert",
+                                    {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"), uint8_t{1}}},
+                    false, &result);
                 s_playerId = Common::PlayerId{Core::GetInt64(*Core::FirstRow(result), 0).value_or(0)};
             }
             catch (const std::exception&)
@@ -115,8 +119,9 @@ namespace
 
         [[nodiscard]] bool HasMail(const Common::MailId mailId) const
         {
-            return std::ranges::any_of(Core::SetAt(_loaded, 0),
-                                       [&](const Core::DbRow& row) { return Core::GetInt64(row, 0) == mailId.Value(); });
+            return std::ranges::any_of(Core::SetAt(_loaded, 0), [&](const Core::DbRow& row) {
+                return Core::GetInt64(row, 0) == mailId.Value();
+            });
         }
 
         [[nodiscard]] int64_t Gold() const

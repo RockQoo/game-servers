@@ -12,7 +12,8 @@ public sealed partial class PropTable
             var prop = _rows[index];
             if (prop.X > zones.ZoneSize || prop.Y > zones.ZoneSize)
             {
-                throw new InvalidDataException($"{Where(index, "x")} 자리 ({prop.X},{prop.Y}) 가 존 한 변 {zones.ZoneSize} 밖이다");
+                throw new InvalidDataException(
+                    $"{Where(index, "x")} 자리 ({prop.X},{prop.Y}) 가 존 한 변 {zones.ZoneSize} 밖이다");
             }
         }
     }
@@ -24,7 +25,8 @@ public sealed partial class PropTable
             var prop = _rows[index];
             if (!modelExists(prop.Model))
             {
-                throw new InvalidDataException($"{Where(index, "model")} 모델 '{prop.Model}' 이 없다(Src/Client/Assets/Models/{prop.Model}.glb)");
+                throw new InvalidDataException(
+                    $"{Where(index, "model")} 모델 '{prop.Model}' 이 없다(Src/Client/Assets/Models/{prop.Model}.glb)");
             }
         }
     }

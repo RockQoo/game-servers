@@ -52,7 +52,8 @@ void PlayerLoot::HandlePickup(const PlayerContext& context, const Common::C2ZPic
         return;
     }
 
-    if (const auto errorCode = TakeLoot(player, context.zone, packet.loot, *lootSlot, unitOfWork); errorCode != EErrorCode::Success)
+    if (const auto errorCode = TakeLoot(player, context.zone, packet.loot, *lootSlot, unitOfWork);
+        errorCode != EErrorCode::Success)
     {
         unitOfWork.SetError(errorCode);
     }
@@ -88,8 +89,8 @@ void PlayerLoot::GrantKillLoot(Player& player, Zone& zone, const std::span<const
     }
 }
 
-EErrorCode PlayerLoot::TakeLoot(Player& player, Zone& zone, const Common::UnitId lootId, Core::RwLocked<LootComponent>& lootSlot,
-                                ZoneUnitOfWork& unitOfWork)
+EErrorCode PlayerLoot::TakeLoot(Player& player, Zone& zone, const Common::UnitId lootId,
+                                Core::RwLocked<LootComponent>& lootSlot, ZoneUnitOfWork& unitOfWork)
 {
     // 두 객체 원자 처리라 변수 잠금: 룻 칸을 쥔 채 지갑·가방에 넣는다. 다른 줍기와 시간 초과(LootSpawner)도 이 잠금 안에서 표시를 봐
     // 한 명만 이긴다. 넣기가 실패하면(가방이 참) 표시하지 않아 룻이 남는다.

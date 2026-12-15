@@ -3,7 +3,8 @@ using Godot;
 namespace GameClient.Sandbox;
 
 /// <summary>판정 결과 하나. Target = 허수아비 번호.</summary>
-public readonly record struct SandboxHit(Int32 Target, Int32 Damage, float Knockback, Vector3 From, float HitStop, float Shake);
+public readonly record struct SandboxHit(Int32 Target, Int32 Damage, float Knockback, Vector3 From, float HitStop,
+    float Shake);
 
 /// <summary>
 /// 서버 판정 자리(가짜 서버). 화면 연출은 판정하지 않고 여기서 나온 결과만 보여 준다 -- 나중에 이 자리를 진짜 서버 통지로 바꾼다.
@@ -18,7 +19,8 @@ public sealed class SandboxJudge
     public double Latency { get; set; }
 
     /// <summary>근접: 부채꼴 안 대상 전부. 맞은 수를 돌려준다.</summary>
-    public Int32 Request(double now, SandboxSkill skill, bool lastHit, Vector3 at, Vector3 forward, IReadOnlyList<Vector3> targets, float radius)
+    public Int32 Request(double now, SandboxSkill skill, bool lastHit, Vector3 at, Vector3 forward,
+        IReadOnlyList<Vector3> targets, float radius)
     {
         var hits = 0;
         for (var i = 0; i < targets.Count; i++)
@@ -37,7 +39,8 @@ public sealed class SandboxJudge
             }
 
             hits++;
-            _pending.Add((now + Latency, new SandboxHit(i, skill.Damage, lastHit ? skill.Knockback : 0f, at, skill.HitStop, skill.Shake)));
+            _pending.Add((now + Latency,
+                new SandboxHit(i, skill.Damage, lastHit ? skill.Knockback : 0f, at, skill.HitStop, skill.Shake)));
         }
 
         return hits;
@@ -47,7 +50,8 @@ public sealed class SandboxJudge
     /// 투사체: 쏜 순간의 대상 위치로 직선 폭·사거리를 보고, 닿는 시각(거리 / 속도) + 지연에 결과를 낸다(서버 투사체와 같은 셈).
     /// 관통이 아니면 가장 먼저 닿는 하나만. Reach = 화면의 투사체가 멈출 거리(빗나가면 null).
     /// </summary>
-    public (float? Reach, Int32 Hits) RequestProjectile(double now, SandboxSkill skill, Vector3 at, Vector3 direction, IReadOnlyList<Vector3> targets, float radius)
+    public (float? Reach, Int32 Hits) RequestProjectile(double now, SandboxSkill skill, Vector3 at, Vector3 direction,
+        IReadOnlyList<Vector3> targets, float radius)
     {
         var inLine = new List<(Int32 Index, float Reach)>();
         for (var i = 0; i < targets.Count; i++)
@@ -55,7 +59,8 @@ public sealed class SandboxJudge
             var toTarget = targets[i] - at;
             toTarget.Y = 0;
             var along = toTarget.Dot(direction);
-            if (along >= 0 && along - radius <= skill.Range && (toTarget - (direction * along)).Length() <= radius + skill.ProjectileWidth)
+            if (along >= 0 && along - radius <= skill.Range
+                && (toTarget - (direction * along)).Length() <= radius + skill.ProjectileWidth)
             {
                 inLine.Add((i, Math.Max(0f, along - radius)));
             }
@@ -70,7 +75,8 @@ public sealed class SandboxJudge
         var hit = skill.Pierce ? inLine : inLine.GetRange(0, 1);
         foreach (var (index, reach) in hit)
         {
-            _pending.Add((now + (reach / skill.ProjectileSpeed) + Latency, new SandboxHit(index, skill.Damage, skill.Knockback, at, skill.HitStop, skill.Shake)));
+            _pending.Add((now + (reach / skill.ProjectileSpeed) + Latency,
+                new SandboxHit(index, skill.Damage, skill.Knockback, at, skill.HitStop, skill.Shake)));
         }
 
         return (inLine[0].Reach, hit.Count);
@@ -87,20 +93,24 @@ public sealed class SandboxJudge
     /// 연쇄: 마우스 쪽(ArcDegrees 안, Range 안)에서 가장 가까운 대상 → 아직 안 맞은 대상 중 ChainRange 안 가장 가까운 대상으로 Count 번까지.
     /// 튈 때마다 ChainStep 초 늦고 피해는 ChainFalloff 배. 맞은 차례대로 대상 번호를 돌려준다(화면의 번개가 그 순서로 잇는다).
     /// </summary>
-    public List<Int32> RequestChain(double now, SandboxSkill skill, Vector3 at, Vector3 forward, IReadOnlyList<Vector3> targets, float radius)
+    public List<Int32> RequestChain(double now, SandboxSkill skill, Vector3 at, Vector3 forward,
+        IReadOnlyList<Vector3> targets, float radius)
     {
         var order = new List<Int32>();
         var first = Nearest(at, targets, order, skill.Range + radius, i =>
         {
             var toTarget = targets[i] - at;
             toTarget.Y = 0;
-            return toTarget.LengthSquared() < 0.0001f || Mathf.RadToDeg(forward.AngleTo(toTarget.Normalized())) <= skill.ArcDegrees / 2f;
+            return toTarget.LengthSquared() < 0.0001f
+                || Mathf.RadToDeg(forward.AngleTo(toTarget.Normalized())) <= skill.ArcDegrees / 2f;
         });
         var damage = (float)skill.Damage;
-        for (var next = first; next >= 0 && order.Count < skill.Count; next = Nearest(targets[order[^1]], targets, order, skill.ChainRange + radius, _ => true))
+        for (var next = first; next >= 0 && order.Count < skill.Count;
+            next = Nearest(targets[order[^1]], targets, order, skill.ChainRange + radius, _ => true))
         {
             var from = order.Count == 0 ? at : targets[order[^1]];
-            _pending.Add((now + (order.Count * skill.ChainStep) + Latency, new SandboxHit(next, Mathf.RoundToInt(damage), skill.Knockback, from, skill.HitStop, skill.Shake)));
+            _pending.Add((now + (order.Count * skill.ChainStep) + Latency,
+                new SandboxHit(next, Mathf.RoundToInt(damage), skill.Knockback, from, skill.HitStop, skill.Shake)));
             order.Add(next);
             damage *= skill.ChainFalloff;
         }
@@ -134,7 +144,8 @@ public sealed class SandboxJudge
                 var toCenter = from - targets[target];
                 toCenter.Y = 0;
                 var knockback = skill.Pull ? -Math.Max(0f, toCenter.Length() - 0.8f) : skill.Knockback;
-                _pending.Add((judgeAt + Latency, new SandboxHit(target, skill.Damage, knockback, from, skill.HitStop, skill.Shake)));
+                _pending.Add((judgeAt + Latency,
+                    new SandboxHit(target, skill.Damage, knockback, from, skill.HitStop, skill.Shake)));
             }
 
             onJudged(hits);
@@ -155,7 +166,8 @@ public sealed class SandboxJudge
         }
     }
 
-    private static Int32 Nearest(Vector3 from, IReadOnlyList<Vector3> targets, List<Int32> taken, float within, Func<Int32, bool> allowed)
+    private static Int32 Nearest(Vector3 from, IReadOnlyList<Vector3> targets, List<Int32> taken, float within,
+        Func<Int32, bool> allowed)
     {
         var best = -1;
         var bestDistance = within;

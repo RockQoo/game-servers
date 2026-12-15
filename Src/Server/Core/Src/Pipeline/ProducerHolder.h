@@ -177,21 +177,36 @@ namespace Core
                 const auto handle = producer->TakeHandle();
                 constexpr auto toUs = [](const int64_t ns) { return ns / 1000; };
                 const auto avgUs = [](const HistogramSnapshot& s) { return s.count > 0 ? s.sum / s.count / 1000 : 0; };
-                const auto pct = [intervalNs](const int64_t ns) { return static_cast<double>(ns) * 100.0 / static_cast<double>(intervalNs); };
+                const auto pct = [intervalNs](const int64_t ns)
+                {
+                    return static_cast<double>(ns) * 100.0 / static_cast<double>(intervalNs);
+                };
 
                 LOG.Info(ELogCategory::Perf, "레인")
                     .KV("Producer", ToString(producer->GetProducerType()))
                     .KV("Lanes", laneCount)
                     .KV("Pending", pending).KV("PendingMax", pendingMax)
                     .KV("Count", handle.count)
-                    .KV("WaitAvgUs", avgUs(wait)).KV("WaitP99Us", toUs(wait.p99)).KV("WaitMaxUs", toUs(wait.max))
-                    .KV("HandleAvgUs", avgUs(handle)).KV("HandleP99Us", toUs(handle.p99)).KV("HandleMaxUs", toUs(handle.max))
-                    .KV("BusyPct", std::format("{:.1f}", pct(busySum) / static_cast<double>(std::max<size_t>(laneCount, 1))))
+                    .KV("WaitAvgUs", avgUs(wait))
+                    .KV("WaitP99Us", toUs(wait.p99))
+                    .KV("WaitMaxUs", toUs(wait.max))
+                    .KV("HandleAvgUs", avgUs(handle))
+                    .KV("HandleP99Us", toUs(handle.p99))
+                    .KV("HandleMaxUs", toUs(handle.max))
+                    .KV("BusyPct",
+                        std::format("{:.1f}", pct(busySum) / static_cast<double>(std::max<size_t>(laneCount, 1))))
                     .KV("BusyMaxPct", std::format("{:.1f}", pct(busyMax)))
                     .KV("BusyMaxLane", busyMaxLane)
-                    .KV("Wakes", wakes).KV("EmptyWakes", emptyWakes).KV("SingleWakes", singleWakes)
-                    .KV("SingleWakePct", std::format("{:.1f}", wakes > 0 ? static_cast<double>(singleWakes) * 100.0 / static_cast<double>(wakes) : 0.0))
-                    .KV("MsgPerWake", std::format("{:.2f}", wakes > 0 ? static_cast<double>(handle.count) / static_cast<double>(wakes) : 0.0));
+                    .KV("Wakes", wakes)
+                    .KV("EmptyWakes", emptyWakes)
+                    .KV("SingleWakes", singleWakes)
+                    .KV("SingleWakePct",
+                        std::format("{:.1f}",
+                                    wakes > 0 ? static_cast<double>(singleWakes) * 100.0 / static_cast<double>(wakes)
+                                              : 0.0))
+                    .KV("MsgPerWake",
+                        std::format("{:.2f}",
+                                    wakes > 0 ? static_cast<double>(handle.count) / static_cast<double>(wakes) : 0.0));
             }
         }
 
@@ -231,7 +246,8 @@ namespace Core
                 return;
             }
 
-            CountAlloc(EAllocSite::LaneMessage, allocCount);   // 부하 지표(켰을 때만)
+            // 부하 지표(켰을 때만)
+            CountAlloc(EAllocSite::LaneMessage, allocCount);
             auto message = std::make_unique<Message>();
             message->msgType = static_cast<uint32_t>(msgType);
             message->targetProcessorId = targetProcessorId;
@@ -247,7 +263,8 @@ namespace Core
     void PushMsg(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId,
                  TBody body)
     {
-        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 2,   // 메시지 + 본문
+        // 메시지 + 본문
+        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 2,
             [&body](Message& message) { message.body = std::make_shared<TBody>(std::move(body)); });
     }
 
@@ -256,7 +273,8 @@ namespace Core
     void PushMsg(const TMsgId msgType, const ProcessorId targetProcessorId, const OwnerId msgOwnerId,
                  std::shared_ptr<const TBody> body)
     {
-        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 1,   // 본문은 공유하므로 메시지 하나만
+        // 본문은 공유하므로 메시지 하나만
+        Detail::PushMessage<T_PRODUCER_TYPE>(msgType, targetProcessorId, msgOwnerId, 1,
             [&body](Message& message) { message.body = std::const_pointer_cast<TBody>(std::move(body)); });
     }
 

@@ -26,7 +26,8 @@ public readonly record struct SandboxCast(SandboxSkill Skill, Vector3 Origin, Ve
                 var toTarget = targetAt - Origin;
                 toTarget.Y = 0;
                 return toTarget.Length() - targetRadius <= Skill.Range
-                    && (toTarget.LengthSquared() < 0.0001f || Mathf.RadToDeg(Direction.AngleTo(toTarget.Normalized())) <= Skill.ArcDegrees / 2f);
+                    && (toTarget.LengthSquared() < 0.0001f
+                        || Mathf.RadToDeg(Direction.AngleTo(toTarget.Normalized())) <= Skill.ArcDegrees / 2f);
             case SandboxArea.Line:
                 var offset = targetAt - Origin;
                 offset.Y = 0;
@@ -59,13 +60,29 @@ public sealed partial class SandboxIndicator : Node3D
         _skill = skill;
         _outerMaterial = SandboxVfx.Glow(skill.Tint, 0.2f);
         var (area, edge) = Meshes(skill);
-        AddChild(new MeshInstance3D { Mesh = area, MaterialOverride = _outerMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        AddChild(new MeshInstance3D
+        {
+            Mesh = area,
+            MaterialOverride = _outerMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
         if (edge is not null)
         {
-            AddChild(new MeshInstance3D { Mesh = edge, MaterialOverride = SandboxVfx.Glow(skill.Tint, 0.85f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            AddChild(new MeshInstance3D
+            {
+                Mesh = edge,
+                MaterialOverride = SandboxVfx.Glow(skill.Tint, 0.85f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
         }
 
-        _fill = new MeshInstance3D { Mesh = area, MaterialOverride = SandboxVfx.Glow(skill.Tint, 0.45f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+        _fill = new MeshInstance3D
+        {
+            Mesh = area,
+            MaterialOverride = SandboxVfx.Glow(skill.Tint, 0.45f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false
+        };
         AddChild(_fill);
     }
 
@@ -103,12 +120,15 @@ public sealed partial class SandboxIndicator : Node3D
     }
 
     private void SetFill(float t) =>
-        _fill.Scale = _skill.Area == SandboxArea.Line ? new Vector3(Math.Max(t, 0.01f), 1, 1) : new Vector3(Math.Max(t, 0.01f), 1, Math.Max(t, 0.01f));
+        _fill.Scale = _skill.Area == SandboxArea.Line ? new Vector3(Math.Max(t, 0.01f), 1, 1)
+            : new Vector3(Math.Max(t, 0.01f), 1, Math.Max(t, 0.01f));
 
     private static (Mesh Area, Mesh? Edge) Meshes(SandboxSkill skill) => skill.Area switch
     {
-        SandboxArea.Circle => (SandboxVfx.Sector(0, skill.AreaRadius, 360f), SandboxVfx.Sector(skill.AreaRadius - 0.08f, skill.AreaRadius, 360f)),
-        SandboxArea.Cone => (SandboxVfx.Sector(0, skill.Range, skill.ArcDegrees), SandboxVfx.Sector(skill.Range - 0.08f, skill.Range, skill.ArcDegrees)),
+        SandboxArea.Circle => (SandboxVfx.Sector(0, skill.AreaRadius, 360f),
+            SandboxVfx.Sector(skill.AreaRadius - 0.08f, skill.AreaRadius, 360f)),
+        SandboxArea.Cone => (SandboxVfx.Sector(0, skill.Range, skill.ArcDegrees),
+            SandboxVfx.Sector(skill.Range - 0.08f, skill.Range, skill.ArcDegrees)),
         _ => (SandboxVfx.Strip(skill.Range, skill.AreaWidth), null),
     };
 }
@@ -147,7 +167,8 @@ public static class SandboxVfx
             {
                 var along = new Vector3(Mathf.Cos(a), 0, -Mathf.Sin(a));
                 var side = new Vector3(-along.Z, 0, along.X) * 0.04f;
-                vertices.AddRange([-side, (along * outer) - side, (along * outer) + side, -side, (along * outer) + side, side]);
+                vertices.AddRange([-side, (along * outer) - side, (along * outer) + side, -side, (along * outer) + side,
+                    side]);
             }
         }
 
@@ -158,7 +179,8 @@ public static class SandboxVfx
     public static ArrayMesh Strip(float length, float width)
     {
         var w = width / 2f;
-        return Build([new(0, 0, -w), new(length, 0, -w), new(length, 0, w), new(0, 0, -w), new(length, 0, w), new(0, 0, w)]);
+        return Build([new(0, 0, -w), new(length, 0, -w), new(length, 0, w), new(0, 0, -w), new(length, 0, w),
+            new(0, 0, w)]);
     }
 
     public static MeshInstance3D Orb(Color tint, float radius) => new()
@@ -175,7 +197,8 @@ public static class SandboxVfx
         orb.Position = from;
         parent.AddChild(orb);
         var tween = orb.CreateTween();
-        tween.TweenProperty(orb, "position", to, Math.Max(0.01, seconds)).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
+        tween.TweenProperty(orb, "position", to, Math.Max(0.01, seconds)).SetEase(Tween.EaseType.In)
+            .SetTrans(Tween.TransitionType.Quad);
         tween.TweenCallback(Callable.From(orb.QueueFree));
     }
 
@@ -188,7 +211,13 @@ public static class SandboxVfx
         parent.AddChild(ball);
         FadeOut(ball, Vector3.One * radius * 0.7f, seconds);
 
-        var ring = new MeshInstance3D { Mesh = Sector(0.85f, 1f, 360f), MaterialOverride = Glow(tint, 0.9f), Position = at + new Vector3(0, 0.05f, 0), Scale = Vector3.One * 0.2f };
+        var ring = new MeshInstance3D
+        {
+            Mesh = Sector(0.85f, 1f, 360f),
+            MaterialOverride = Glow(tint, 0.9f),
+            Position = at + new Vector3(0, 0.05f, 0),
+            Scale = Vector3.One * 0.2f
+        };
         parent.AddChild(ring);
         FadeOut(ring, new Vector3(radius, 1, radius), seconds * 1.3);
     }
@@ -196,7 +225,13 @@ public static class SandboxVfx
     /// <summary>바닥 모양(얼음 창 띠·냉기 부채꼴)이 번쩍 빛나고 사라진다.</summary>
     public static void Flash(Node parent, Mesh shape, Vector3 at, float facing, Color tint, double seconds = 0.3)
     {
-        var flash = new MeshInstance3D { Mesh = shape, MaterialOverride = Glow(tint.Lightened(0.4f), 0.85f), Position = at + new Vector3(0, 0.06f, 0), Rotation = new Vector3(0, facing, 0) };
+        var flash = new MeshInstance3D
+        {
+            Mesh = shape,
+            MaterialOverride = Glow(tint.Lightened(0.4f), 0.85f),
+            Position = at + new Vector3(0, 0.06f, 0),
+            Rotation = new Vector3(0, facing, 0)
+        };
         parent.AddChild(flash);
         FadeOut(flash, flash.Scale, seconds);
     }
@@ -209,7 +244,8 @@ public static class SandboxVfx
             Mesh = new PrismMesh { Size = new Vector3(0.35f, length, 0.35f) },
             MaterialOverride = Glow(tint.Lightened(0.3f), 0.9f),
             Position = from + (direction * length / 2f) + new Vector3(0, 0.8f, 0),
-            Rotation = new Vector3(0, SandboxActor.FacingOf(direction), -Mathf.Pi / 2f),   // Y 로 긴 프리즘을 눕혀 끝이 앞(+X)을 보게
+            // Y 로 긴 프리즘을 눕혀 끝이 앞(+X)을 보게
+            Rotation = new Vector3(0, SandboxActor.FacingOf(direction), -Mathf.Pi / 2f),
             Scale = new Vector3(1, 0.05f, 1),
         };
         parent.AddChild(spike);
@@ -232,7 +268,8 @@ public static class SandboxVfx
             var point = from.Lerp(to, (float)i / Joints);
             if (i < Joints)
             {
-                point += new Vector3((float)GD.RandRange(-0.35, 0.35), (float)GD.RandRange(-0.35, 0.35), (float)GD.RandRange(-0.35, 0.35));
+                point += new Vector3((float)GD.RandRange(-0.35, 0.35), (float)GD.RandRange(-0.35, 0.35),
+                    (float)GD.RandRange(-0.35, 0.35));
             }
 
             var segment = point - previous;
@@ -261,7 +298,8 @@ public static class SandboxVfx
     private static void FadeOut(MeshInstance3D node, Vector3 toScale, double seconds)
     {
         var tween = node.CreateTween().SetParallel();
-        tween.TweenProperty(node, "scale", toScale, seconds).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+        tween.TweenProperty(node, "scale", toScale, seconds).SetEase(Tween.EaseType.Out)
+            .SetTrans(Tween.TransitionType.Cubic);
         tween.TweenProperty(node.MaterialOverride, "albedo_color:a", 0f, seconds).SetEase(Tween.EaseType.In);
         tween.Chain().TweenCallback(Callable.From(node.QueueFree));
     }

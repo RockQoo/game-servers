@@ -68,11 +68,13 @@ std::vector<Common::Position> ParsePath(const std::string_view text)
         {
             throw std::runtime_error(std::format("경로 지점({}) 은 x,y 여야 한다", pointText));
         }
-        path.push_back(Common::Position{ParseFloat(Trim(pointText.substr(0, comma))), ParseFloat(Trim(pointText.substr(comma + 1)))});
+        path.push_back(Common::Position{ParseFloat(Trim(pointText.substr(0, comma))),
+                                        ParseFloat(Trim(pointText.substr(comma + 1)))});
     }
     if (path.size() > Common::C2WOfflineStart::kMaxWaypoints)
     {
-        throw std::runtime_error(std::format("경로 지점이 {}개다(최대 {})", path.size(), Common::C2WOfflineStart::kMaxWaypoints));
+        throw std::runtime_error(
+            std::format("경로 지점이 {}개다(최대 {})", path.size(), Common::C2WOfflineStart::kMaxWaypoints));
     }
     return path;
 }
@@ -107,16 +109,23 @@ BotConfig LoadConfig(const std::string& path)
     config.worldPort = file.GetPort("world_port", config.worldPort);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
     config.dataDir = file.GetString("data.dir", config.dataDir);
-    config.maxOfflineBots = static_cast<size_t>(file.GetInt64("offline.max_bots", static_cast<int64_t>(config.maxOfflineBots), 1, 10'000));
-    config.loginTimeout = std::chrono::milliseconds{file.GetInt64("login_timeout_ms", config.loginTimeout.count(), 1000, 600'000)};
+    config.maxOfflineBots = static_cast<size_t>(
+        file.GetInt64("offline.max_bots", static_cast<int64_t>(config.maxOfflineBots), 1, 10'000));
+    config.loginTimeout = std::chrono::milliseconds{
+        file.GetInt64("login_timeout_ms", config.loginTimeout.count(), 1000, 600'000)};
 
     auto& brain = config.brain;
-    brain.restBelowRatio = static_cast<float>(file.GetInt64("brain.rest_below_percent", static_cast<int64_t>(brain.restBelowRatio * 100), 0, 100)) / 100.0f;
-    brain.restDuration = std::chrono::milliseconds{file.GetInt64("brain.rest_ms", brain.restDuration.count(), 0, 600'000)};
-    brain.restCooldown = std::chrono::milliseconds{file.GetInt64("brain.rest_cooldown_ms", brain.restCooldown.count(), 0, 600'000)};
+    brain.restBelowRatio = static_cast<float>(file.GetInt64("brain.rest_below_percent",
+                                                            static_cast<int64_t>(brain.restBelowRatio * 100), 0, 100))
+        / 100.0f;
+    brain.restDuration = std::chrono::milliseconds{
+        file.GetInt64("brain.rest_ms", brain.restDuration.count(), 0, 600'000)};
+    brain.restCooldown = std::chrono::milliseconds{
+        file.GetInt64("brain.rest_cooldown_ms", brain.restCooldown.count(), 0, 600'000)};
     brain.huntRange = static_cast<float>(file.GetDouble("brain.hunt_range", brain.huntRange, 1.0, 200.0));
     brain.lootRange = static_cast<float>(file.GetDouble("brain.loot_range", brain.lootRange, 1.0, 200.0));
-    brain.legTimeout = std::chrono::milliseconds{file.GetInt64("brain.leg_timeout_ms", brain.legTimeout.count(), 0, 3'600'000)};
+    brain.legTimeout = std::chrono::milliseconds{
+        file.GetInt64("brain.leg_timeout_ms", brain.legTimeout.count(), 0, 3'600'000)};
     brain.speedRatio = static_cast<float>(file.GetDouble("brain.speed_ratio", brain.speedRatio, 0.1, 1.0));
 
     auto& dev = config.devBots;
@@ -125,15 +134,23 @@ BotConfig LoadConfig(const std::string& path)
     dev.password = file.GetString("dev_bots.password", dev.password);
     dev.classMode = ParseClassMode(file.GetString("dev_bots.class", "alternate"));
     dev.path = ParsePath(file.GetString("dev_bots.path", ""));
-    dev.randomPoints = static_cast<size_t>(file.GetInt64("dev_bots.random_points", static_cast<int64_t>(dev.randomPoints), 1,
+    dev.randomPoints = static_cast<size_t>(file.GetInt64("dev_bots.random_points",
+                                                         static_cast<int64_t>(dev.randomPoints), 1,
                                                          static_cast<int64_t>(Common::C2WOfflineStart::kMaxWaypoints)));
-    dev.maxLoggingIn = static_cast<size_t>(file.GetInt64("dev_bots.max_logging_in", static_cast<int64_t>(dev.maxLoggingIn), 1, 1000));
-    dev.connectInterval = std::chrono::milliseconds{file.GetInt64("dev_bots.connect_interval_ms", dev.connectInterval.count(), 0, 60'000)};
-    dev.reconnectDelay = std::chrono::milliseconds{file.GetInt64("dev_bots.reconnect_ms", dev.reconnectDelay.count(), 100, 600'000)};
+    dev.maxLoggingIn = static_cast<size_t>(
+        file.GetInt64("dev_bots.max_logging_in", static_cast<int64_t>(dev.maxLoggingIn), 1, 1000));
+    dev.connectInterval = std::chrono::milliseconds{
+        file.GetInt64("dev_bots.connect_interval_ms", dev.connectInterval.count(), 0, 60'000)};
+    dev.reconnectDelay = std::chrono::milliseconds{
+        file.GetInt64("dev_bots.reconnect_ms", dev.reconnectDelay.count(), 100, 600'000)};
 
     // 이름 규칙이 어긋나면 World 가 로그인마다 LoginInvalidInput 으로 답해 봇이 영영 못 들어온다 -- 기동 때 멈춘다.
     if (dev.prefix.empty() || dev.prefix.size() > kMaxPrefixBytes
-        || !std::ranges::all_of(dev.prefix, [](const char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }))
+        || !std::ranges::all_of(dev.prefix, [](const char c)
+                                {
+                                    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                                        || c == '_';
+                                }))
     {
         throw std::runtime_error(std::format("dev_bots.prefix({}) 는 영문·숫자·_ 1~{}자여야 한다", dev.prefix, kMaxPrefixBytes));
     }

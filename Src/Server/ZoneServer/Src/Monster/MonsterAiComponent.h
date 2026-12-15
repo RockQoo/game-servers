@@ -13,21 +13,30 @@
 // monsters.csv 한 줄(MonsterRow)로 Data/MonsterTable.cpp 가 만든다. 아래 기본값은 테이블 없이 세우는 테스트용이다.
 struct MonsterSpec
 {
-    using Key = Common::MonsterTemplateId;   // GetGameData().Get<MonsterSpec>(id)
+    // GetGameData().Get<MonsterSpec>(id)
+    using Key = Common::MonsterTemplateId;
 
-    Common::MonsterTemplateId templateId{1};   // 출현 통지의 variant(클라이언트가 같은 csv 로 모델을 고른다)
+    // 출현 통지의 variant(클라이언트가 같은 csv 로 모델을 고른다)
+    Common::MonsterTemplateId templateId{1};
     int32_t maxHp{60};
     float aggroRadius{12.0f};
-    float leashRadius{35.0f};   // 처음 자리에서 이만큼 멀어지면 포기하고 돌아간다
-    float speed{18.0f};         // 플레이어(30)보다 느려서 도망칠 수 있다
-    Common::SkillSpec bite{5.0f, 1500, 8};   // 통지의 기술 번호는 Common::kMonsterAttackSkill
+    // 처음 자리에서 이만큼 멀어지면 포기하고 돌아간다
+    float leashRadius{35.0f};
+    // 플레이어(30)보다 느려서 도망칠 수 있다
+    float speed{18.0f};
+    // 통지의 기술 번호는 Common::kMonsterAttackSkill
+    Common::SkillSpec bite{5.0f, 1500, 8};
     // boss 만 쓴다(기본 공격과 쿨다운 칸이 따로). 기본값은 skills.csv boss_slam 과 같은 수치에 시전 없음. id 0 = 없음.
     Common::SkillSpec areaSkill{.range = 0.0f, .cooldownMs = 6000, .damage = 25, .id = Common::SkillId{20},
-                                .shape = Common::ESkillShape::Circle, .origin = Common::ESkillOrigin::Self, .size = 8.0f};
+                                .shape = Common::ESkillShape::Circle, .origin = Common::ESkillOrigin::Self,
+                                .size = 8.0f};
     int32_t dropGold{6};
-    Common::ItemTemplateId dropItem{2};     // items.csv id(털가죽). dropChance 확률로 떨어뜨린다(kNoItem 이면 없음)
-    EDropPick dropPick{EDropPick::Item};    // Random 이면 dropItem 대신 재료 중 무작위
-    int32_t dropChance{30};                 // %
+    // items.csv id(털가죽). dropChance 확률로 떨어뜨린다(kNoItem 이면 없음)
+    Common::ItemTemplateId dropItem{2};
+    // Random 이면 dropItem 대신 재료 중 무작위
+    EDropPick dropPick{EDropPick::Item};
+    // %
+    int32_t dropChance{30};
     EMonsterAi ai{EMonsterAi::Melee};
     int32_t exp{};
 };
@@ -74,10 +83,14 @@ enum class EMonsterActivity : uint8_t
     Attack,
     Return,
     Dead,
-    Flee,      // coward
-    Patrol,    // patrol
-    Slam,      // boss: 광역 공격(시전 중 포함)
-    Knocked,   // 밀리거나 끌려간 직후 잠깐 선다(skills.csv knockback)
+    // coward
+    Flee,
+    // patrol
+    Patrol,
+    // boss: 광역 공격(시전 중 포함)
+    Slam,
+    // 밀리거나 끌려간 직후 잠깐 선다(skills.csv knockback)
+    Knocked,
 };
 
 // 행동 트리 뼈대(죽음 -> 대상·줄 안 -> 싸움 -> 쉴 때)는 모든 방식이 같고 싸움·쉴 때 가지만 방식마다 다르다(TreeFor, dummy 만 늘 제자리).
@@ -104,7 +117,8 @@ public:
         bool dead{};
         float deltaSeconds{};
         float hpRatio{1.0f};
-        bool casting{};         // 움직이면 시전이 취소되므로 서서 기다린다
+        // 움직이면 시전이 취소되므로 서서 기다린다
+        bool casting{};
     };
 
     EMonsterActivity Tick(IMonsterWorld& world, const Senses& senses);
@@ -142,11 +156,16 @@ private:
     Common::UnitId _aggro{};
     Common::UnitId _called{};
     EMonsterActivity _lastActivity{EMonsterActivity::Idle};
-    float _knockedLeft{};       // 초
+    // 초
+    float _knockedLeft{};
 
     // 방식별 상태. 쓰지 않는 방식이면 그대로 둔다.
-    float _fleeLeft{};          // coward: 초
-    bool _fled{false};          // coward: 한 생에 한 번만
-    size_t _waypoint{};         // patrol
-    bool _enraged{false};       // boss: 들어가면 죽을 때까지
+    // coward: 초
+    float _fleeLeft{};
+    // coward: 한 생에 한 번만
+    bool _fled{false};
+    // patrol
+    size_t _waypoint{};
+    // boss: 들어가면 죽을 때까지
+    bool _enraged{false};
 };

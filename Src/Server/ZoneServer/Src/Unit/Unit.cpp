@@ -35,7 +35,8 @@ Common::UnitAppearInfo Unit::Describe() const
                   && std::to_underlying(EType::Loot) == std::to_underlying(Common::EUnitKind::Loot));
 
     const auto* combat = Find<CombatComponent>();
-    const auto view = combat != nullptr ? (*combat)->GetAppearView() : CombatComponent::AppearView{};   // 잠금 한 번
+    // 잠금 한 번
+    const auto view = combat != nullptr ? (*combat)->GetAppearView() : CombatComponent::AppearView{};
 
     return Common::UnitAppearInfo{_unitId, static_cast<Common::EUnitKind>(std::to_underlying(_type)), GetVariant(),
                                   GetPosition(), view.hp.hp, view.hp.maxHp, view.level};

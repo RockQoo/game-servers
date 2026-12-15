@@ -54,7 +54,8 @@ static string? FindRoot()
 {
     for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir is not null; dir = dir.Parent)
     {
-        if (Directory.Exists(Path.Combine(dir.FullName, "Shared", "Schema")) && File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")))
+        if (Directory.Exists(Path.Combine(dir.FullName, "Shared", "Schema"))
+            && File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")))
         {
             return dir.FullName;
         }
@@ -116,7 +117,8 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
     {
         if (file.Enums.Count > 0 || file.Consts.Any(c => c.Cpp) || file.Ids.Count > 0 || file.AllStructs.Any())
         {
-            outputs[$"{targets["cpp"].Dir}/{file.OutputName}.h"] = Emitter.Cpp(file, targets["cpp"], constFiles, intValues, wire);
+            outputs[$"{targets["cpp"].Dir}/{file.OutputName}.h"] =
+                Emitter.Cpp(file, targets["cpp"], constFiles, intValues, wire);
         }
 
         var cs = Emitter.Cs(file, targets["cs"], classes, allConsts, intValues, wire);
@@ -127,7 +129,8 @@ static (SortedDictionary<string, string> Outputs, List<string> Errors) Build(
 
         if (file.AllStructs.Any())
         {
-            outputs[$"{targets["cppTest"].Dir}/{file.OutputName}BytesTest.cpp"] = WireTests.Cpp(file, targets["cpp"], wire);
+            outputs[$"{targets["cppTest"].Dir}/{file.OutputName}BytesTest.cpp"] =
+                WireTests.Cpp(file, targets["cpp"], wire);
         }
 
         if (file.AllStructs.Any(s => s.CsName is not null))
@@ -221,7 +224,8 @@ static Int32 Check(string root, IReadOnlyDictionary<string, string> outputs, IEn
     var problems = new List<string>();
     foreach (var target in targets)
     {
-        problems.AddRange(Existing(root, target).Where(rel => !outputs.ContainsKey(rel)).Select(rel => $"원본에 없는 파일 {rel}"));
+        problems.AddRange(Existing(root, target).Where(rel => !outputs.ContainsKey(rel))
+            .Select(rel => $"원본에 없는 파일 {rel}"));
     }
 
     foreach (var (rel, content) in outputs)
@@ -257,7 +261,8 @@ static Int32 Check(string root, IReadOnlyDictionary<string, string> outputs, IEn
 static Int32 RunSelfTest(string root)
 {
     var dir = Path.Combine(root, "Tools", "CodeGen", "SelfTest");
-    var cases = Directory.GetFiles(dir, "*.yml").Select(path => (Name: Path.GetFileName(path), Files: new List<string> { path }))
+    var cases = Directory.GetFiles(dir, "*.yml")
+        .Select(path => (Name: Path.GetFileName(path), Files: new List<string> { path }))
         .Concat(Directory.GetDirectories(dir).Select(sub => (Name: Path.GetFileName(sub) + "/",
             Files: Directory.GetFiles(sub, "*.yml").Order(StringComparer.Ordinal).ToList())))
         .OrderBy(c => c.Name, StringComparer.Ordinal)
@@ -328,7 +333,8 @@ static List<string> SelfTestCase(string root, List<string> files, IReadOnlyDicti
             var hit = unmatched.FindIndex(error =>
             {
                 var (where, text) = SplitWhere(error);
-                return where == expectWhere && expectText.Length > 0 && text.Contains(expectText, StringComparison.Ordinal);
+                return where == expectWhere && expectText.Length > 0
+                    && text.Contains(expectText, StringComparison.Ordinal);
             });
             if (hit < 0)
             {

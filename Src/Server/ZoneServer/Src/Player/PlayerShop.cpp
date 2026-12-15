@@ -20,7 +20,8 @@ namespace
     }
 
     // 이 존의 상점 NPC 만 찾는다: 다른 존의 NPC 번호로 사면 거리 검사가 엉뚱한 좌표로 지나간다.
-    [[nodiscard]] std::expected<const NpcRow*, EErrorCode> FindShopNear(const Zone& zone, const Player& player, const uint16_t npcId)
+    [[nodiscard]] std::expected<const NpcRow*, EErrorCode> FindShopNear(const Zone& zone, const Player& player,
+                                                                        const uint16_t npcId)
     {
         const auto* const npc = GetGameData().Get<NpcRow>(npcId);
         if (npc == nullptr || npc->role != ENpcRole::Shop || npc->zone != zone.GetZoneId())
@@ -41,8 +42,9 @@ namespace
 
     [[nodiscard]] bool Sells(const uint16_t npcId, const Common::ItemTemplateId templateId)
     {
-        return std::ranges::any_of(GetGameData().GetAll<NpcShopItemRow>(),
-                                   [&](const NpcShopItemRow& row) { return row.npcId == npcId && row.itemId == templateId; });
+        return std::ranges::any_of(GetGameData().GetAll<NpcShopItemRow>(), [&](const NpcShopItemRow& row) {
+            return row.npcId == npcId && row.itemId == templateId;
+        });
     }
 }
 
@@ -135,7 +137,8 @@ void PlayerShop::HandleSell(const PlayerContext& context, const Common::C2ZNpcSh
 
     const int64_t price = static_cast<int64_t>(item->sellPrice) * std::max(packet.count, 0);
     // RemoveCount 가 count 범위(1 ~ 가진 수)를 본다. stack 은 여기서 무효가 될 수 있어 뒤에서 쓰지 않는다.
-    if (const auto errorCode = bag.RemoveCount(packet.itemId, packet.count, unitOfWork); errorCode != EErrorCode::Success)
+    if (const auto errorCode = bag.RemoveCount(packet.itemId, packet.count, unitOfWork);
+        errorCode != EErrorCode::Success)
     {
         unitOfWork.SetError(errorCode);
         return;

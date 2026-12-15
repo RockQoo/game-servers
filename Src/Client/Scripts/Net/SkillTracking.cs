@@ -6,7 +6,8 @@ namespace GameClient.Net;
 /// </summary>
 public sealed class CastLock
 {
-    private Byte _awaitingSkill;   // 보냈지만 아직 CastStart 를 못 받은 시전 기술(0 = 없음)
+    // 보냈지만 아직 CastStart 를 못 받은 시전 기술(0 = 없음)
+    private Byte _awaitingSkill;
 
     /// <summary>초. 이 전엔 기술을 보내지 않는다.</summary>
     public double Until { get; private set; }
@@ -62,7 +63,8 @@ public sealed class SelfSkillCooldown
     /// <summary>초. 매 프레임 다시 보내지 않을 만큼, 서버가 끝난 뒤 오래 기다리지 않을 만큼.</summary>
     public const double RetryAfterCooldown = 0.5;
 
-    private Byte _pendingSkill;   // 보냈지만 아직 결과(EffectStart·거절)를 못 받은 자기 효과 기술(0 = 없음)
+    // 보냈지만 아직 결과(EffectStart·거절)를 못 받은 자기 효과 기술(0 = 없음)
+    private Byte _pendingSkill;
     private Int32 _pendingSlot = -1;
     private double _readyBefore;
     private double _pendingCooldown;
@@ -125,7 +127,8 @@ public static class AttackCooldown
     /// <summary>
     /// now = 받은 시각. 일반 기술의 Cooldown 거절만 값을 돌려주고, 자기 효과 기술(<see cref="SelfSkillCooldown"/>이 맡는다)·이 직업에 없는 기술은 null.
     /// </summary>
-    public static (Int32 Slot, double ReadyAt)? OnRejected(IReadOnlyList<SkillSpec> skills, IReadOnlyList<double> readyAt, Byte skill, Byte reason, double now)
+    public static (Int32 Slot, double ReadyAt)? OnRejected(IReadOnlyList<SkillSpec> skills,
+        IReadOnlyList<double> readyAt, Byte skill, Byte reason, double now)
     {
         if (reason != SelfSkillCooldown.RejectCooldown)
         {
@@ -201,7 +204,8 @@ public sealed class SkillWarnings
                     _warnings[key] = list;
                 }
 
-                list.Add(new Warning(now, ManyResults: false, FirstResultAt: -1, target, ArriveAt: now + (durationMs / 1000.0)));
+                list.Add(new Warning(now, ManyResults: false, FirstResultAt: -1, target,
+                    ArriveAt: now + (durationMs / 1000.0)));
                 break;
             case SkillPhase.CastCancel:
                 _warnings.Remove(key);
@@ -228,7 +232,8 @@ public sealed class SkillWarnings
         var best = -1;
         for (var i = 0; i < list.Count; ++i)
         {
-            if (list[i].Target == target && (best < 0 || Math.Abs(now - list[i].ArriveAt) < Math.Abs(now - list[best].ArriveAt)))
+            if (list[i].Target == target
+                && (best < 0 || Math.Abs(now - list[i].ArriveAt) < Math.Abs(now - list[best].ArriveAt)))
             {
                 best = i;
             }
@@ -270,7 +275,8 @@ public sealed class SkillWarnings
             return lead;
         }
 
-        _warnings.Remove(key);   // 같은 시전의 결과가 아니다 -- 이 결과는 예고 없이 온 것
+        // 같은 시전의 결과가 아니다 -- 이 결과는 예고 없이 온 것
+        _warnings.Remove(key);
         return null;
     }
 

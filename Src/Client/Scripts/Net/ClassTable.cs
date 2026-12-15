@@ -17,7 +17,8 @@ public readonly partial record struct ClassSpec
 /// </summary>
 public sealed partial class ClassTable
 {
-    // 서버 Common::kECharacterClassNames(생성, 값 이름의 snake_case)와 같은 목록. 직업을 늘릴 때 같이 고칠 곳은 Src/Server/Common/Src/CharacterClass.h 맨 위.
+    // 서버 Common::kECharacterClassNames(생성, 값 이름의 snake_case)와 같은 목록. 직업을 늘릴 때 같이 고칠 곳은
+    // Src/Server/Common/Src/CharacterClass.h 맨 위.
     private static readonly Dictionary<CharacterClass, string> Keys = new()
     {
         [CharacterClass.Knight] = "knight",
@@ -36,7 +37,8 @@ public sealed partial class ClassTable
 
             if (row.Key != expectedKey)
             {
-                throw new InvalidDataException($"{Where(index, "key")} id {(Int32)row.Id} 의 key 는 '{expectedKey}' 여야 한다: '{row.Key}'");
+                throw new InvalidDataException(
+                    $"{Where(index, "key")} id {(Int32)row.Id} 의 key 는 '{expectedKey}' 여야 한다: '{row.Key}'");
             }
         }
 
@@ -62,7 +64,8 @@ public sealed partial class ClassTable
                 // 첫 칸은 기본 공격이라 자기 효과를 두면 대상에게 쓸 기본 공격이 없어진다(서버와 같은 검사).
                 if (list.Count == 1 && list[0].IsSelf)
                 {
-                    throw new InvalidDataException($"{Where(index, "skills")} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {skillId}");
+                    throw new InvalidDataException(
+                        $"{Where(index, "skills")} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {skillId}");
                 }
             }
 
@@ -78,7 +81,8 @@ public sealed partial class ClassTable
             var spec = _rows[index];
             if (!modelExists(spec.Model))
             {
-                throw new InvalidDataException($"{Where(index, "model")} 모델 '{spec.Model}' 이 없다(Src/Client/Assets/Models/{spec.Model}.glb)");
+                throw new InvalidDataException(
+                    $"{Where(index, "model")} 모델 '{spec.Model}' 이 없다(Src/Client/Assets/Models/{spec.Model}.glb)");
             }
         }
     }

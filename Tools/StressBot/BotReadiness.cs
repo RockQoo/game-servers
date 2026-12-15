@@ -8,7 +8,8 @@ public static class BotReadiness
 {
     public static bool WaitsForHomeZone(string mode, UInt32 homeZone) => mode == "wander" && homeZone != 0;
 
-    public static bool WaitsForArrival(string mode, UInt32 homeZone) => mode is "gather" or "handoff" || WaitsForHomeZone(mode, homeZone);
+    public static bool WaitsForArrival(string mode, UInt32 homeZone) =>
+        mode is "gather" or "handoff" || WaitsForHomeZone(mode, homeZone);
 
     // gather·handoff 의 도착은 원·첫 목표에 닿을 때다: 홈 존 입장으로 세우면 원에 닿기 전에 준비가 끝난다.
     // 전제: Bot 은 입장 통지에서 이 결과만으로 도착을 세운다(!_arrived 말고 조건을 더하지 않는다) -- 테스트는 Bot 을 보지 못한다.

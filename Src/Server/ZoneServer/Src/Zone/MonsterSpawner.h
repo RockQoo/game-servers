@@ -63,10 +63,14 @@ private:
     {
         const MonsterSpec* spec{};
         Common::Position home{};
-        Common::UnitId unitId{};          // 무효면 비어 있다
-        Clock::time_point respawnAt{};    // 비어 있을 때 다시 세울 시각
-        std::optional<std::chrono::milliseconds> respawn;   // 없으면 Timing::respawn
-        std::optional<std::chrono::milliseconds> corpse;    // 없으면 Timing::corpse
+        // 무효면 비어 있다
+        Common::UnitId unitId{};
+        // 비어 있을 때 다시 세울 시각
+        Clock::time_point respawnAt{};
+        // 없으면 Timing::respawn
+        std::optional<std::chrono::milliseconds> respawn;
+        // 없으면 Timing::corpse
+        std::optional<std::chrono::milliseconds> corpse;
     };
 
     // 자리 하나에 대기열 항목은 많아야 하나다(살아 있으면 0, 시체면 치울 시각, 비었으면 세울 시각).
@@ -82,9 +86,12 @@ private:
     Zone& _zone;
     const Timing _timing;
     std::vector<Slot> _slots;
-    std::unordered_map<Common::UnitId, size_t> _slotOfUnit;   // 살아 있는 몬스터 -> 자리
-    std::vector<Due> _due;                                     // 시각이 가장 이른 것이 앞인 힙
-    std::vector<size_t> _dueSlots;                             // Tick 이 쓰는 버퍼(틱마다 할당하지 않게)
+    // 살아 있는 몬스터 -> 자리
+    std::unordered_map<Common::UnitId, size_t> _slotOfUnit;
+    // 시각이 가장 이른 것이 앞인 힙
+    std::vector<Due> _due;
+    // Tick 이 쓰는 버퍼(틱마다 할당하지 않게)
+    std::vector<size_t> _dueSlots;
     uint64_t _spawnedTotal{};
     uint64_t _despawnedTotal{};
 };

@@ -17,7 +17,8 @@ namespace
 {
     // 표에 없는 직업이면(옛 World, 표에서 지운 직업) 막지 않고 기본 직업으로 들이고 크게 남긴다: 막으면 그 계정은 들어올 길이 없다.
     // 기본 직업 줄은 ClassTable::OnLoaded 가 기동 때 있음을 보장한다.
-    [[nodiscard]] const ClassSpec& ClassSpecFor(const Common::PlayerId playerId, const Common::ECharacterClass characterClass)
+    [[nodiscard]] const ClassSpec& ClassSpecFor(const Common::PlayerId playerId,
+                                                const Common::ECharacterClass characterClass)
     {
         const auto& data = GetGameData();
         if (const auto* const spec = data.Get<ClassSpec>(characterClass); spec != nullptr)
@@ -47,7 +48,8 @@ void ZoneProcessor::OnKillLoot(const Core::OwnerId& /*owner*/, const KillLootBod
 {
     // 처치한 그 객체여야 한다: 나갔다 같은 id 로 다시 들어온 새 접속에 옛 보상을 주지 않는다(룻은 바닥에 남는다).
     // 경험치를 먼저 준다: 룻과 따로 작업 단위 하나라 룻 예외가 경험치를 되돌리지 않는다.
-    if (const auto player = _zone->Units().FindPlayer(Common::UnitId{body.playerId.Value()}); player && player == body.killer.lock())
+    if (const auto player = _zone->Units().FindPlayer(Common::UnitId{body.playerId.Value()});
+        player && player == body.killer.lock())
     {
         PlayerLevel::GrantKillExp(*player, *_zone, body.exp);
         PlayerLoot::GrantKillLoot(*player, *_zone, body.loots);
@@ -95,8 +97,8 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
     else
     {
         // 모델 칸은 AddUnit 전에 다 채운다: 칸이 덜 찬 Player 를 다른 레인이 볼 길이 없게.
-        player = std::make_shared<Player>(_zone->GetWorldLink(), ClientRoute{packet.gatewayLinkId, clientSessionId}, playerId,
-                                          _zone->GetZoneId(), packet.head.x, packet.head.y,
+        player = std::make_shared<Player>(_zone->GetWorldLink(), ClientRoute{packet.gatewayLinkId, clientSessionId},
+                                          playerId, _zone->GetZoneId(), packet.head.x, packet.head.y,
                                           ClassSpecFor(playerId, packet.characterClass));
         PlayerContents::Init(*player, packet);
         player->SetBotKind(packet.botKind);
@@ -112,8 +114,10 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
     }
 
     LOG.Info(ELogCategory::Zone, "플레이어 입장")
-        .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId)
-        .KV("Class", Common::ClassKeyOf(player->GetClassSpec().classId)).KV("Level", player->Get<LevelModel>().Get().level)
+        .KV("Zone", _zone->GetZoneId())
+        .KV("PlayerId", playerId)
+        .KV("Class", Common::ClassKeyOf(player->GetClassSpec().classId))
+        .KV("Level", player->Get<LevelModel>().Get().level)
         .KV("Population", _zone->Units().GetPlayerCount());
 }
 
@@ -127,7 +131,8 @@ void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Com
         // 독점 잠금 안에서 얼리고 지운다: 열려 있는 변경(틱의 우편 만료)은 전송까지 기다리고 뒤의 변경은 멈춰,
         // 아래 퇴장 완료가 이 사람의 마지막 변경보다 먼저 나가지 않는다.
         const auto contentLock = player->LockContentExclusive();
-        player->PrepareLeave(packet.reason);   // 존 이동이면 시야 갱신이 사라짐 대신 고스트로 바꿔 끼운다
+        // 존 이동이면 시야 갱신이 사라짐 대신 고스트로 바꿔 끼운다
+        player->PrepareLeave(packet.reason);
         _zone->Units().RemoveUnit(unitId);
 
         LOG.Info(ELogCategory::Zone, "플레이어 퇴장")
@@ -139,9 +144,14 @@ void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Com
         if (const auto stats = player->Get<MoveComponent>()->GetRejectStats(); stats.HasZoneActivity())
         {
             LOG.Info(ELogCategory::Zone, "퇴장 시 이동 거절 누적")
-                .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId).KV("Reason", static_cast<uint32_t>(packet.reason))
-                .KV("Rejects", stats.rejects).KV("Carried", stats.carried).KV("ZoneRejects", stats.InZone())
-                .KV("Dropped", stats.dropped).KV("Suppressed", stats.suppressed);
+                .KV("Zone", _zone->GetZoneId())
+                .KV("PlayerId", playerId)
+                .KV("Reason", static_cast<uint32_t>(packet.reason))
+                .KV("Rejects", stats.rejects)
+                .KV("Carried", stats.carried)
+                .KV("ZoneRejects", stats.InZone())
+                .KV("Dropped", stats.dropped)
+                .KV("Suppressed", stats.suppressed);
         }
     }
 

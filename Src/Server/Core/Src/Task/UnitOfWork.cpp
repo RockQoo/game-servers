@@ -8,6 +8,7 @@ namespace Core
         : _ownerId(ownerId)
         , _requestId(requestId)
     {
-        CountAlloc(EAllocSite::UnitOfWork);   // 부하 지표(켰을 때만): 작업 단위 하나(태스크 목록은 AddTask 에서 센다)
+        // 부하 지표(켰을 때만): 작업 단위 하나(태스크 목록은 AddTask 에서 센다)
+        CountAlloc(EAllocSite::UnitOfWork);
     }
 }

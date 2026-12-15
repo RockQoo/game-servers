@@ -77,11 +77,13 @@ Common::TaskVerifyValues MailCache::DescribeForLog(const Common::TaskRecord& tas
 {
     // 제목·본문은 바이트 수와 짧은 해시만 적는다(원문을 남기지 않게). 해시가 있어야 길이가 같고 글만 달라 거절된 것도
     // Prev 와 Cached 가 다르게 찍힌다.
-    const auto describe = [](const Common::MailInfo& info) {
-        return info.IsValid() ? std::format("mailId={} titleBytes={} titleHash={:08x} bodyBytes={} bodyHash={:08x} sendUt={} endUt={}",
-                                            info.mailId.Value(), info.title.size(), ShortHash(info.title), info.body.size(),
-                                            ShortHash(info.body), info.sendUt, info.endUt)
-                              : std::string("없음");
+    const auto describe = [](const Common::MailInfo& info)
+    {
+        return info.IsValid()
+            ? std::format("mailId={} titleBytes={} titleHash={:08x} bodyBytes={} bodyHash={:08x} sendUt={} endUt={}",
+                          info.mailId.Value(), info.title.size(), ShortHash(info.title), info.body.size(),
+                          ShortHash(info.body), info.sendUt, info.endUt)
+            : std::string("없음");
     };
     const auto describeCached = [&](const Common::MailId mailId) {
         const auto it = _mails.find(mailId);
@@ -112,7 +114,8 @@ Common::TaskVerifyValues MailCache::DescribeForLog(const Common::TaskRecord& tas
     return Common::TaskVerifyValues::Unreadable();
 }
 
-void MailCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
+void MailCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId,
+                      std::vector<Core::DbCommand>& commands)
 {
     switch (static_cast<Common::ETaskType>(task.kind))
     {

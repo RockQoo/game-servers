@@ -97,7 +97,8 @@ namespace Core
             {
                 if constexpr (Blittable<T>)
                 {
-                    if (!ReadBytes(&value, sizeof(T))) // 필드마다 읽은 것과 같다(ByteTraits.h Blittable)
+                    // 필드마다 읽은 것과 같다(ByteTraits.h Blittable)
+                    if (!ReadBytes(&value, sizeof(T)))
                     {
                         value = T{};
                     }
@@ -174,7 +175,8 @@ namespace Core
         void ReadRawString(S& value)
         {
             value.clear();
-            const auto length = ReadCount(); // 남은 바이트 이하가 보장된다
+            // 남은 바이트 이하가 보장된다
+            const auto length = ReadCount();
             value.resize(length);
             if (!ReadBytes(value.data(), length))
             {
@@ -223,7 +225,8 @@ namespace Core
             *this >> index;
             if (_valid && index >= std::variant_size_v<V>)
             {
-                _valid = false; // 없는 대안 번호
+                // 없는 대안 번호
+                _valid = false;
             }
             if (!_valid)
             {
@@ -336,11 +339,13 @@ namespace Core
                     *this >> value;
                     if constexpr (requires { values.emplace_back(std::move(value)); })
                     {
-                        values.emplace_back(std::move(value)); // vector, deque, list
+                        // vector, deque, list
+                        values.emplace_back(std::move(value));
                     }
                     else
                     {
-                        values.insert(std::move(value)); // set, unordered_set, multiset
+                        // set, unordered_set, multiset
+                        values.insert(std::move(value));
                     }
                 }
                 if (!_valid)
@@ -375,4 +380,4 @@ namespace Core
         std::size_t _readPos{};
         bool _valid{true};
     };
-} // namespace Core
+}

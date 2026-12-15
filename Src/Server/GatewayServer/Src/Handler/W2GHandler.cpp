@@ -76,7 +76,8 @@ void W2GHandler::HandleToClient(const Core::Session::SPtr& /*worldSession*/,
 void W2GHandler::HandleClientBundle(const Core::Session::SPtr& /*worldSession*/, const Common::W2GClientBundle& packet)
 {
     GatewayPerf::Instance().AddWorldFrame();
-    const bool wellFormed = Common::ForEachClientBundleRecord(packet.payload, [this](const Common::ClientBundleRecord& record)
+    const bool wellFormed = Common::ForEachClientBundleRecord(
+        packet.payload, [this](const Common::ClientBundleRecord& record)
     {
         const auto clientSession = _sessionManager.Find(record.clientSessionId);
         if (!clientSession)

@@ -96,7 +96,8 @@ namespace
 
         ASSERT_TRUE(combat.TryBeginSkill(spec.id, spec, now));
         EXPECT_EQ(combat.GetMpView().mp, 4);
-        EXPECT_EQ(combat.TryBeginSkill(spec.id, spec, now + 1ms).error(), Common::EAttackReject::Cooldown) << "쿨다운이 MP 보다 먼저";
+        EXPECT_EQ(combat.TryBeginSkill(spec.id, spec, now + 1ms).error(), Common::EAttackReject::Cooldown)
+            << "쿨다운이 MP 보다 먼저";
         EXPECT_EQ(combat.TryBeginSkill(spec.id, spec, now + 600ms).error(), Common::EAttackReject::NotEnoughMp);
         EXPECT_TRUE(combat.IsSkillReady(spec.id, now + 600ms)) << "MP 거절은 쿨다운을 쓰지 않는다";
         EXPECT_EQ(combat.GetMpView().mp, 4);
@@ -105,7 +106,8 @@ namespace
         EXPECT_TRUE(combat.TryBeginSkill(spec.id, spec, now + 600ms)) << "딱 맞으면 쓴다";
         EXPECT_EQ(combat.GetMpView().mp, 0);
 
-        CombatComponent noMp(100, 3000ms);   // 몬스터·max_mp 0 직업
+        // 몬스터·max_mp 0 직업
+        CombatComponent noMp(100, 3000ms);
         spec.mpCost = 50;
         EXPECT_TRUE(noMp.TryBeginSkill(spec.id, spec, now)) << "MP 를 쓰지 않는 유닛은 비용을 보지 않는다";
     }
@@ -192,7 +194,8 @@ namespace
         const Common::SkillSpec lethal{.range = 5.0f, .cooldownMs = 0, .damage = 1000};
 
         ASSERT_TRUE(_zone.Combat().Request(*first, monster->GetUnitId(), TestSupport::kMeleeSkill, lethal, now));
-        ASSERT_TRUE(_zone.Combat().Request(*second, monster->GetUnitId(), TestSupport::kMeleeSkill, lethal, now)) << "판정 때는 둘 다 살아 있다";
+        ASSERT_TRUE(_zone.Combat().Request(*second, monster->GetUnitId(), TestSupport::kMeleeSkill, lethal, now))
+            << "판정 때는 둘 다 살아 있다";
         ASSERT_TRUE(_zone.Combat().Request(*first, leaving->GetUnitId(), TestSupport::kRangedSkill, lethal, now));
         ASSERT_TRUE(_zone.Units().RemoveUnit(leaving->GetUnitId()));
 
@@ -206,10 +209,12 @@ namespace
     TEST_F(AttackTest, RangeDecidesWhichSkillReaches)
     {
         const auto player = AddPlayer(1, 10.0f, 10.0f);
-        const auto monster = AddMonster(100, 22.0f, 10.0f);   // 12 떨어져 있다
+        // 12 떨어져 있다
+        const auto monster = AddMonster(100, 22.0f, 10.0f);
         const auto now = Clock::now();
 
-        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now).error(), EAttackReject::OutOfRange);
+        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now).error(),
+                  EAttackReject::OutOfRange);
 
         const auto hit = Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now);
         ASSERT_TRUE(hit);
@@ -223,10 +228,12 @@ namespace
         const auto monster = AddMonster(100, 40.0f, 10.0f);
         const auto now = Clock::now();
 
-        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now).error(), EAttackReject::OutOfRange);
+        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now).error(),
+                  EAttackReject::OutOfRange);
         monster->Get<MoveComponent>().WLock()->Teleport(25.0f, 10.0f);
         EXPECT_TRUE(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now)) << "헛손질은 쿨다운을 태우지 않는다";
-        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now + 999ms).error(), EAttackReject::Cooldown);
+        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now + 999ms).error(),
+                  EAttackReject::Cooldown);
         EXPECT_TRUE(Attack(*player, monster->GetUnitId(), TestSupport::kRangedSkill, now + 1000ms));
     }
 
@@ -245,8 +252,10 @@ namespace
             ASSERT_TRUE(Attack(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now));
         }
         EXPECT_TRUE(monster->IsDead());
-        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now).error(), EAttackReject::TargetDead);
-        EXPECT_EQ(Attack(*monster, player->GetUnitId(), TestSupport::kMeleeSkill, now).error(), EAttackReject::AttackerDead);
+        EXPECT_EQ(Attack(*player, monster->GetUnitId(), TestSupport::kMeleeSkill, now).error(),
+                  EAttackReject::TargetDead);
+        EXPECT_EQ(Attack(*monster, player->GetUnitId(), TestSupport::kMeleeSkill, now).error(),
+                  EAttackReject::AttackerDead);
     }
 
     TEST_F(AttackTest, PacketWithUnknownSkillIsRejectedBeforeAnyRule)
@@ -261,7 +270,8 @@ namespace
             Core::ByteWriter writer;
             writer << monster->GetUnitId() << skill;
             const auto payload = writer.Data();
-            dispatcher.Dispatch(PacketId::C2ZAttack, PlayerContext{*player, _zone, PacketId::C2ZAttack, payload}, payload);
+            dispatcher.Dispatch(PacketId::C2ZAttack, PlayerContext{*player, _zone, PacketId::C2ZAttack, payload},
+                                payload);
         };
 
         send(7);
@@ -275,11 +285,13 @@ namespace
     TEST_F(AttackTest, MonsterFindsANearbyPlayerThroughTheGridAndBitesOnItsTick)
     {
         const auto player = AddPlayer(1, 53.0f, 50.0f);
-        const auto monster = AddMonster(100, 50.0f, 50.0f);   // 3 떨어짐: 어그로·사거리 안
+        // 3 떨어짐: 어그로·사거리 안
+        const auto monster = AddMonster(100, 50.0f, 50.0f);
         const auto ai = [&] { return monster->Get<MonsterAiComponent>().RLock(); };
 
         const auto start = Clock::now();
-        _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});   // 편입 + 격자에 올림(몬스터는 아직 틱을 안 받았다)
+        // 편입 + 격자에 올림(몬스터는 아직 틱을 안 받았다)
+        _zone.Tick(UnitTickContext{0, 0.1f, start, &_zone});
         EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp);
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms, &_zone});
@@ -289,25 +301,31 @@ namespace
 
         _zone.Tick(UnitTickContext{0, 0.1f, start + 200ms, &_zone});
         EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - kMonsterSpec.bite.damage) << "쿨다운 중";
-        _zone.Tick(UnitTickContext{0, 0.1f, start + 100ms + std::chrono::milliseconds{kMonsterSpec.bite.cooldownMs}, &_zone});
+        _zone.Tick(
+            UnitTickContext{0, 0.1f, start + 100ms + std::chrono::milliseconds{kMonsterSpec.bite.cooldownMs}, &_zone});
         EXPECT_EQ(HpOf(*player), kTestClassSpec.maxHp - 2 * kMonsterSpec.bite.damage);
     }
 
     TEST_F(AttackTest, AreaAttackHitsEveryoneInsideOnceAndSharesOneCooldown)
     {
         const auto monster = AddMonster(100, 50.0f, 50.0f);
-        const auto near1 = AddPlayer(1, 53.0f, 50.0f);   // 3
-        const auto near2 = AddPlayer(2, 50.0f, 56.0f);   // 6
-        const auto outside = AddPlayer(3, 70.0f, 50.0f);     // 20: 반경 밖
+        // 3
+        const auto near1 = AddPlayer(1, 53.0f, 50.0f);
+        // 6
+        const auto near2 = AddPlayer(2, 50.0f, 56.0f);
+        // 20: 반경 밖
+        const auto outside = AddPlayer(3, 70.0f, 50.0f);
         const auto dead = AddPlayer(4, 52.0f, 50.0f);
         const auto now = Clock::now();
         (void)dead->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, now);
         const Common::SkillSpec area{.range = 8.0f, .cooldownMs = 1000, .damage = 10};
-        const std::vector targets{monster->GetUnitId(), near1->GetUnitId(), near2->GetUnitId(), outside->GetUnitId(), dead->GetUnitId()};
+        const std::vector targets{monster->GetUnitId(), near1->GetUnitId(), near2->GetUnitId(), outside->GetUnitId(),
+                                  dead->GetUnitId()};
 
         EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, TestSupport::kRangedSkill, area, now), 2);
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 2u);
-        EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, TestSupport::kRangedSkill, area, now + 999ms), 0) << "쿨다운은 한 번";
+        EXPECT_EQ(_zone.Combat().RequestArea(*monster, targets, TestSupport::kRangedSkill, area, now + 999ms), 0)
+            << "쿨다운은 한 번";
 
         _zone.Combat().Resolve(now);
         EXPECT_EQ(HpOf(*near1), kTestClassSpec.maxHp - 10);
@@ -354,7 +372,8 @@ namespace
         auto move = [&](const float x, const Clock::time_point at)
         {
             return target->Get<MoveComponent>().WLock()->TryRequestMove(
-                MoveComponent::MoveRequest{.to = {x, 50.0f}, .moveSpeed = kTestClassSpec.moveSpeed, .now = at}, ZoneLimits{});
+                MoveComponent::MoveRequest{.to = {x, 50.0f}, .moveSpeed = kTestClassSpec.moveSpeed, .now = at},
+                ZoneLimits{});
         };
         const auto stale = move(54.0f, now + 50ms);
         ASSERT_FALSE(stale);
@@ -371,7 +390,8 @@ namespace
         const Common::SkillSpec lethal{.range = 5.0f, .cooldownMs = 0, .damage = 1000};
 
         ASSERT_TRUE(_zone.Combat().Request(*first, second->GetUnitId(), TestSupport::kMeleeSkill, lethal, now));
-        ASSERT_TRUE(_zone.Combat().Request(*second, first->GetUnitId(), TestSupport::kMeleeSkill, lethal, now)) << "판정 때는 둘 다 살아 있다";
+        ASSERT_TRUE(_zone.Combat().Request(*second, first->GetUnitId(), TestSupport::kMeleeSkill, lethal, now))
+            << "판정 때는 둘 다 살아 있다";
 
         _zone.Combat().Resolve(now);
         EXPECT_TRUE(second->IsDead());
@@ -386,10 +406,12 @@ namespace
         const auto dying = AddPlayer(2, 95.0f, 60.0f);
         const auto monster = AddMonster(100, 93.0f, 10.0f);
         const auto start = Clock::now();
-        _zone.Tick(UnitTickContext{0, 0.05f, start, &_zone});   // 편입
+        // 편입
+        _zone.Tick(UnitTickContext{0, 0.05f, start, &_zone});
 
         std::vector<Common::Z2CAttackNotify> attacks;
-        _zone.SetFanoutObserverForTest([&](const std::vector<Core::SessionId>&, const PacketId id, const std::vector<byte>& payload)
+        _zone.SetFanoutObserverForTest(
+            [&](const std::vector<Core::SessionId>&, const PacketId id, const std::vector<byte>& payload)
         {
             Common::Z2CAttackNotify notify;
             if (id == PacketId::Z2CAttackNotify && Common::FromBytes(notify, payload))
@@ -400,12 +422,16 @@ namespace
         const Common::SkillSpec lethal{.range = 5.0f, .cooldownMs = 0, .damage = 1000};
 
         const auto hpBefore = HpOf(*crossing);
-        ASSERT_TRUE(_zone.Combat().Request(*monster, crossing->GetUnitId(), TestSupport::kMeleeSkill, lethal, start + 50ms));
+        ASSERT_TRUE(
+            _zone.Combat().Request(*monster, crossing->GetUnitId(), TestSupport::kMeleeSkill, lethal, start + 50ms));
         crossing->Get<MoveComponent>().WLock()->RequestMove(105.0f, 10.0f);
         _zone.Tick(UnitTickContext{0, 0.05f, start + 50ms, &_zone});
         ASSERT_TRUE(crossing->IsCrossingZone());
         EXPECT_EQ(HpOf(*crossing), hpBefore) << "존 이동을 시작한 틱의 타격은 버린다";
-        EXPECT_FALSE(std::ranges::any_of(attacks, [&](const auto& notify) { return notify.target == crossing->GetUnitId(); }));
+        EXPECT_FALSE(std::ranges::any_of(attacks, [&](const auto& notify)
+        {
+            return notify.target == crossing->GetUnitId();
+        }));
         EXPECT_EQ(_zone.TakeCrossings().size(), 1u);
 
         (void)dying->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp, start + 50ms);

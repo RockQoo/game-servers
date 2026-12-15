@@ -27,7 +27,8 @@ public static class LoginBench
             Int32 index;
             while ((index = Interlocked.Increment(ref prepareNext)) < names.Length)
             {
-                if (await LoginOnceAsync(host, port, names[index], options, ClassOf(index)).ConfigureAwait(false) is not null)
+                if (await LoginOnceAsync(host, port, names[index], options, ClassOf(index))
+                    .ConfigureAwait(false) is not null)
                 {
                     Interlocked.Increment(ref prepared);
                 }
@@ -36,7 +37,9 @@ public static class LoginBench
         Console.WriteLine($"[stress] login 준비: 계정 {prepared}/{names.Length}개 {prepareClock.Elapsed.TotalSeconds:F1}초");
         if (prepared < names.Length)
         {
-            Console.WriteLine($"[stress] 실패: 준비 로그인 {prepared}/{names.Length}, 끊김 이유: {string.Join(", ", Stats.CloseReasons.Select(p => $"{p.Key}:{p.Value}"))}");
+            Console.WriteLine(
+                $"[stress] 실패: 준비 로그인 {prepared}/{names.Length}, 끊김 이유: " +
+                $"{string.Join(", ", Stats.CloseReasons.Select(p => $"{p.Key}:{p.Value}"))}");
             return 1;
         }
 
@@ -70,8 +73,11 @@ public static class LoginBench
                     await Task.Delay(TimeSpan.FromSeconds(options.ReportSeconds), stop.Token).ConfigureAwait(false);
                     var now = clock.Elapsed.TotalSeconds;
                     var total = Interlocked.Read(ref logins);
-                    Console.WriteLine($"[stress] {now,4:F0}s login logins={total} loginsPerSec={(total - last) / (now - lastAt):F1} " +
-                                      $"failed={Interlocked.Read(ref failures)} retries={Stats.LoginRetries} loginMs {latency.Take()}");
+                    Console.WriteLine(
+                        $"[stress] {now,4:F0}s login logins={total} " +
+                        $"loginsPerSec={(total - last) / (now - lastAt):F1} " +
+                        $"failed={Interlocked.Read(ref failures)} retries={Stats.LoginRetries} loginMs " +
+                        $"{latency.Take()}");
                     (last, lastAt) = (total, now);
                 }
             }
@@ -85,7 +91,8 @@ public static class LoginBench
             while (!stop.IsCancellationRequested)
             {
                 var index = (Int32)((UInt32)Interlocked.Increment(ref next) % (UInt32)names.Length);
-                if (await LoginOnceAsync(host, port, names[index], options, ClassOf(index)).ConfigureAwait(false) is { } ms)
+                if (await LoginOnceAsync(host, port, names[index], options, ClassOf(index))
+                    .ConfigureAwait(false) is { } ms)
                 {
                     latency.Add(ms);
                     Interlocked.Increment(ref logins);
@@ -100,9 +107,12 @@ public static class LoginBench
 
         var seconds = clock.Elapsed.TotalSeconds;
         Console.WriteLine();
-        Console.WriteLine($"[stress] login 끝 {seconds:F0}초 -- 동시 {options.LoginConcurrency}, 계정 {names.Length}개, logins={logins} loginsPerSec={logins / seconds:F1} " +
-                          $"failed={failures} retries={Stats.LoginRetries} loginMs {latency.Total()}");
-        Console.WriteLine($"[stress] 끊김 이유: {(Stats.CloseReasons.IsEmpty ? "-" : string.Join(", ", Stats.CloseReasons.Select(p => $"{p.Key}:{p.Value}")))}");
+        Console.WriteLine(
+            $"[stress] login 끝 {seconds:F0}초 -- 동시 {options.LoginConcurrency}, 계정 {names.Length}개, logins={logins} " +
+            $"loginsPerSec={logins / seconds:F1} " +
+            $"failed={failures} retries={Stats.LoginRetries} loginMs {latency.Total()}");
+        var closeReasons = string.Join(", ", Stats.CloseReasons.Select(p => $"{p.Key}:{p.Value}"));
+        Console.WriteLine($"[stress] 끊김 이유: {(Stats.CloseReasons.IsEmpty ? "-" : closeReasons)}");
         Console.WriteLine(failures > 0 ? $"[stress] 실패: 로그인 실패 {failures}" : "[stress] 통과");
         return failures > 0 ? 1 : 0;
     }
@@ -110,7 +120,8 @@ public static class LoginBench
     private static CharacterClass ClassOf(Int32 index) => Bot.Classes[index % Bot.Classes.Count].Id;
 
     /// <summary>성공이면 걸린 시간(ms), 아니면 null.</summary>
-    private static async Task<double?> LoginOnceAsync(string host, Int32 port, string name, Options options, CharacterClass classId)
+    private static async Task<double?> LoginOnceAsync(string host, Int32 port, string name, Options options,
+        CharacterClass classId)
     {
         var link = new GameLink();
         try
@@ -119,11 +130,13 @@ public static class LoginBench
         }
         finally
         {
-            link.Abort();   // RST: 접속·닫기를 초당 수백 번 하면 TIME_WAIT 로 임시 포트가 바닥난다
+            // RST: 접속·닫기를 초당 수백 번 하면 TIME_WAIT 로 임시 포트가 바닥난다
+            link.Abort();
         }
     }
 
-    private static async Task<double?> LoginOnceCoreAsync(GameLink link, string host, Int32 port, string name, Options options, CharacterClass classId)
+    private static async Task<double?> LoginOnceCoreAsync(GameLink link, string host, Int32 port, string name,
+        Options options, CharacterClass classId)
     {
         var error = await link.ConnectAsync(host, port, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         if (error is not null)
@@ -151,7 +164,8 @@ public static class LoginBench
                     continue;
                 }
 
-                if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out _, out _) && loginError == 0)
+                if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out _, out _)
+                    && loginError == 0)
                 {
                     return LatencyStamp.ElapsedMs(sentAt, packet.ReceivedAt);
                 }

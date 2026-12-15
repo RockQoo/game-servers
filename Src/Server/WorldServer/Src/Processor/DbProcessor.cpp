@@ -111,7 +111,8 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
 
     if (timed)
     {
-        WorldPerf::Instance().AddDbExecute(std::chrono::steady_clock::now() - startedAt, body.commands.size(), body.useTransaction, succeeded);
+        WorldPerf::Instance().AddDbExecute(std::chrono::steady_clock::now() - startedAt, body.commands.size(),
+                                           body.useTransaction, succeeded);
     }
 
     if (body.callback)

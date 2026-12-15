@@ -5,17 +5,20 @@ namespace
 {
     constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
 
-    [[nodiscard]] float DistanceToSegment(const Common::Position p, const Common::Position a, const Common::Position b) noexcept
+    [[nodiscard]] float DistanceToSegment(const Common::Position p, const Common::Position a,
+                                          const Common::Position b) noexcept
     {
         const float abX = b.x - a.x;
         const float abY = b.y - a.y;
         const float lengthSq = abX * abX + abY * abY;
-        const float t = lengthSq > 0.0f ? std::clamp(((p.x - a.x) * abX + (p.y - a.y) * abY) / lengthSq, 0.0f, 1.0f) : 0.0f;
+        const float t = lengthSq > 0.0f ? std::clamp(((p.x - a.x) * abX + (p.y - a.y) * abY) / lengthSq, 0.0f, 1.0f)
+                                        : 0.0f;
         return std::hypot(p.x - (a.x + abX * t), p.y - (a.y + abY * t));
     }
 }
 
-Common::Position SkillArea::AimWithinRange(const Common::SkillSpec& spec, const Common::Position caster, const Common::Position aim) noexcept
+Common::Position SkillArea::AimWithinRange(const Common::SkillSpec& spec, const Common::Position caster,
+                                           const Common::Position aim) noexcept
 {
     const float dx = aim.x - caster.x;
     const float dy = aim.y - caster.y;
@@ -28,7 +31,8 @@ Common::Position SkillArea::AimWithinRange(const Common::SkillSpec& spec, const 
     return Common::Position{caster.x + dx * scale, caster.y + dy * scale};
 }
 
-SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position caster, const Common::Position requestedAim) noexcept
+SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position caster,
+                         const Common::Position requestedAim) noexcept
 {
     SkillArea area{.shape = spec.shape, .size = spec.size};
     const auto aim = AimWithinRange(spec, caster, requestedAim);
@@ -100,8 +104,10 @@ bool SkillArea::Contains(const Common::Position point, const float slack) const 
     case Common::ESkillShape::Line:
     {
         // 모서리를 둥글게(직사각형까지의 거리): 사방으로 같은 만큼 키워야 여유를 준 모양이 Reach() + 여유 안이다.
-        const float along = dx * dirX + dy * dirY;     // 방향으로 얼마나 갔나
-        const float across = dx * -dirY + dy * dirX;   // 옆으로 얼마나 비켰나
+        // 방향으로 얼마나 갔나
+        const float along = dx * dirX + dy * dirY;
+        // 옆으로 얼마나 비켰나
+        const float across = dx * -dirY + dy * dirX;
         const float outAlong = std::max({0.0f, -along, along - size});
         const float outAcross = std::max(0.0f, std::abs(across) - halfWidth);
         return std::hypot(outAlong, outAcross) <= slack;

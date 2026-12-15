@@ -4,7 +4,8 @@
 // 직업마다 따로 두지 않는다: 백분율이라 직업 사이 차이가 레벨이 올라도 같은 비율로 남는다.
 struct LevelSpec
 {
-    using Key = uint8_t;   // GetGameData().Get<LevelSpec>(level)
+    // GetGameData().Get<LevelSpec>(level)
+    using Key = uint8_t;
 
     uint8_t level{1};
     int32_t expToNext{};

@@ -167,7 +167,8 @@ UnitContainer::TickChanges UnitContainer::OnEndTick()
         {
             return false;
         }
-        --_readiedCounts[static_cast<size_t>(unit->GetType())];   // 같은 틱에 들어왔다 나간 것도 위 편입에서 셌다
+        // 같은 틱에 들어왔다 나간 것도 위 편입에서 셌다
+        --_readiedCounts[static_cast<size_t>(unit->GetType())];
         return true;
     });
 

@@ -24,8 +24,9 @@ namespace
         void SendLogin(const std::string& playerName, const ECharacterClass characterClass,
                        const Core::SessionId clientSessionId = kClient, const std::string_view password = kPassword)
         {
-            GatewaySendsFor(clientSessionId, Common::C2WLogin{.playerName = playerName, .password = std::string(password),
-                                                              .characterClass = characterClass});
+            GatewaySendsFor(clientSessionId,
+                            Common::C2WLogin{.playerName = playerName, .password = std::string(password),
+                                             .characterClass = characterClass});
             ASSERT_NO_FATAL_FAILURE(Pump());
         }
 
@@ -54,7 +55,8 @@ namespace
             ASSERT_NO_FATAL_FAILURE(SendLogin(playerName, ECharacterClass::Knight, kClient));
             ASSERT_NO_FATAL_FAILURE(SendLogin(playerName, ECharacterClass::Mage, kRival, rivalPassword));
             ASSERT_EQ(DbRequests().size(), 2u);
-            ASSERT_TRUE(DbRequests()[0].Calls("dbo.usp_players_select") && DbRequests()[1].Calls("dbo.usp_players_select"));
+            ASSERT_TRUE(DbRequests()[0].Calls("dbo.usp_players_select")
+                        && DbRequests()[1].Calls("dbo.usp_players_select"));
 
             // DB 레인은 하나라 요청 번호 순서대로 끝낸다.
             ASSERT_NO_FATAL_FAILURE(CompleteDb(0, Core::DbResult{Core::DbResultSet{}}));
@@ -63,7 +65,8 @@ namespace
             ASSERT_EQ(requests.size(), 4u) << "둘 다 생성으로 갔다";
             ASSERT_TRUE(requests[2].Calls("dbo.usp_players_upsert") && requests[3].Calls("dbo.usp_players_upsert"));
             ASSERT_EQ(requests[2].ownerId, static_cast<int64_t>(kClient));
-            ASSERT_EQ(std::get<uint8_t>(requests[3].commands.at(0).params[3]), std::to_underlying(ECharacterClass::Mage));
+            ASSERT_EQ(std::get<uint8_t>(requests[3].commands.at(0).params[3]),
+                      std::to_underlying(ECharacterClass::Mage));
 
             winnerId = PlayerId{std::get<int64_t>(requests[2].commands.at(0).params[0])};
             ASSERT_NO_FATAL_FAILURE(CompleteDb(2, Core::DbResult{Core::DbResultSet{Core::DbRow{winnerId.Value()}}}));
@@ -104,7 +107,8 @@ namespace
         ASSERT_NO_FATAL_FAILURE(LoginAsNewName("class_new", ECharacterClass::Mage));
         size_t upsert = 0;
         ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_upsert", upsert));
-        const auto params = DbRequests().at(upsert).commands.at(0).params;   // DbRequests 는 사본이라 값으로 받는다
+        // DbRequests 는 사본이라 값으로 받는다
+        const auto params = DbRequests().at(upsert).commands.at(0).params;
         ASSERT_EQ(params.size(), 4u) << "player_id, 이름, 해시, 직업";
         ASSERT_TRUE(std::holds_alternative<uint8_t>(params[3])) << "class_id 는 TINYINT";
         EXPECT_EQ(std::get<uint8_t>(params[3]), std::to_underlying(ECharacterClass::Mage));
@@ -137,7 +141,10 @@ namespace
         ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
         ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(0, ECharacterClass::Knight)));
 
-        EXPECT_FALSE(std::ranges::any_of(DbRequests(), [](const auto& request) { return request.Calls("dbo.usp_players_upsert"); }));
+        EXPECT_FALSE(std::ranges::any_of(DbRequests(), [](const auto& request)
+        {
+            return request.Calls("dbo.usp_players_upsert");
+        }));
         const auto results = LoginResults(TakeGateway(), kClient);
         ASSERT_EQ(results.size(), 1u);
         EXPECT_EQ(results[0].errorCode, EErrorCode::Success);
@@ -157,7 +164,8 @@ namespace
         ASSERT_NO_FATAL_FAILURE(CompleteDb(select, SelectResult(kNewPlayer, "level_old")));
         size_t load = 0;
         ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
-        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(0, ECharacterClass::Mage, Common::LevelInfo{.level = 4, .exp = 7})));
+        ASSERT_NO_FATAL_FAILURE(
+            CompleteDb(load, LoadResult(0, ECharacterClass::Mage, Common::LevelInfo{.level = 4, .exp = 7})));
 
         const auto results = LoginResults(TakeGateway(), kClient);
         ASSERT_EQ(results.size(), 1u);
@@ -188,8 +196,9 @@ namespace
         EXPECT_EQ(std::get<int64_t>(DbRequests().at(load).commands.at(0).params[0]), winner.Value()) << "승자가 만든 행을 읽는다";
         ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(0, ECharacterClass::Knight)));
 
-        EXPECT_EQ(std::ranges::count_if(DbRequests(), [](const auto& request) { return request.Calls("dbo.usp_players_upsert"); }), 2)
-            << "다시 만들지 않는다";
+        EXPECT_EQ(std::ranges::count_if(DbRequests(),
+                                        [](const auto& request) { return request.Calls("dbo.usp_players_upsert"); }),
+                  2) << "다시 만들지 않는다";
         const auto results = LoginResults(TakeGateway(), kRival);
         ASSERT_EQ(results.size(), 1u);
         EXPECT_EQ(results[0].errorCode, EErrorCode::Success);

@@ -9,8 +9,10 @@ namespace GameClient.Game;
 /// </summary>
 public partial class SkillEffects : Node3D
 {
-    private const float Lift = 0.08f;               // 미터. 전투 표시(0.06)보다 위
-    private const float ProjectileHeight = 1.0f;    // 미터
+    // 미터. 전투 표시(0.06)보다 위
+    private const float Lift = 0.08f;
+    // 미터
+    private const float ProjectileHeight = 1.0f;
     private const Int32 Segments = 40;
 
     private static readonly Color AreaColor = new(1.00f, 0.20f, 0.10f, 0.28f);
@@ -18,7 +20,8 @@ public partial class SkillEffects : Node3D
 
     private readonly float _scale;
     private readonly ImmediateMesh _mesh = new();
-    private readonly Dictionary<Int64, Telegraph> _casts = [];   // 시전자마다 하나
+    // 시전자마다 하나
+    private readonly Dictionary<Int64, Telegraph> _casts = [];
     private readonly List<Projectile> _projectiles = [];
     private readonly SphereMesh _sphere = new() { Radius = 0.18f, Height = 0.36f };
     private readonly StandardMaterial3D _glow = new()
@@ -50,7 +53,8 @@ public partial class SkillEffects : Node3D
 
     public Int32 CastCount => _casts.Count;
 
-    public void ShowCast(Int64 caster, SkillSpec spec, (float X, float Y) casterAt, (float X, float Y) aimAt, double seconds)
+    public void ShowCast(Int64 caster, SkillSpec spec, (float X, float Y) casterAt, (float X, float Y) aimAt,
+        double seconds)
     {
         _casts[caster] = new Telegraph(spec, casterAt, aimAt, _now, Math.Max(seconds, 0.05));
     }
@@ -190,7 +194,9 @@ public partial class SkillEffects : Node3D
         }
     }
 
-    private sealed record Telegraph(SkillSpec Spec, (float X, float Y) CasterAt, (float X, float Y) AimAt, double At, double Seconds);
+    private sealed record Telegraph(SkillSpec Spec, (float X, float Y) CasterAt, (float X, float Y) AimAt, double At,
+        double Seconds);
 
-    private sealed record Projectile(MeshInstance3D Node, Vector3 From, Vector3 To, Func<Vector3?> Target, double At, double Seconds);
+    private sealed record Projectile(MeshInstance3D Node, Vector3 From, Vector3 To, Func<Vector3?> Target, double At,
+        double Seconds);
 }

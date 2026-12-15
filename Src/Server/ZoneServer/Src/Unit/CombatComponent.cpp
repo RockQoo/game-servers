@@ -23,7 +23,8 @@ void CombatComponent::SendMp(const Zone& zone, const Unit& owner, const MpView m
 
 void CombatComponent::NotifyHp(const Zone& zone, const Unit& owner, const HpView hp)
 {
-    const Common::Z2CHpNotify notify{.unitId = owner.GetUnitId(), .hp = hp.hp, .maxHp = hp.maxHp, .zoneId = zone.GetZoneId()};
+    const Common::Z2CHpNotify notify{
+        .unitId = owner.GetUnitId(), .hp = hp.hp, .maxHp = hp.maxHp, .zoneId = zone.GetZoneId()};
     // 본인도 묶음으로 보낸다: 직접 보내면 아직 묶음에 남은 피격 통지(targetHp)를 앞질러 받는 쪽에 물약 전 값이 남는다.
     // 그래서 결과 패킷보다 늦게, 옛 존 것은 존 이동 뒤에 닿을 수 있어 zoneId 를 싣는다.
     auto sessions = zone.SessionsNear(owner.GetUnitId());
@@ -76,12 +77,14 @@ void CombatComponent::TickRevive(Core::RwLocked<CombatComponent>& self, Unit& ow
     const auto position = owner.Get<MoveComponent>().WLock()->ResetToPosition();
     if (context.zone != nullptr)
     {
-        context.zone->NotifyVisible(owner.GetUnitId(), Common::Z2CRespawnNotify{owner.GetUnitId(), position, revived->hp.hp});
+        context.zone->NotifyVisible(owner.GetUnitId(),
+                                    Common::Z2CRespawnNotify{owner.GetUnitId(), position, revived->hp.hp});
         SendMp(*context.zone, owner, revived->mp);
     }
 }
 
-void CombatComponent::TickRegen(Core::RwLocked<CombatComponent>& self, Unit& owner, const Zone& zone, const Clock::time_point now)
+void CombatComponent::TickRegen(Core::RwLocked<CombatComponent>& self, Unit& owner, const Zone& zone,
+                                const Clock::time_point now)
 {
     const auto interval = zone.GetLimits().regenIntervalMs;
     if (interval <= 0)

@@ -16,17 +16,21 @@ public sealed class LatencyStats
         public override string ToString() => $"n={Count} avg={AvgMs:F1} p50={P50Ms:F1} p99={P99Ms:F1} max={MaxMs:F1}";
     }
 
-    public const Int32 SubBucketBits = 7;   // 구간 하나를 2^7 = 128칸으로
+    // 구간 하나를 2^7 = 128칸으로
+    public const Int32 SubBucketBits = 7;
     public const Int32 SubBucketCount = 1 << SubBucketBits;
-    public const Int32 MaxBits = 36;        // 2^36us(약 19시간)보다 큰 값은 마지막 칸
+    // 2^36us(약 19시간)보다 큰 값은 마지막 칸
+    public const Int32 MaxBits = 36;
     public const Int32 BucketCount = (MaxBits - SubBucketBits + 1) * SubBucketCount;
 
-    private readonly Int64[] _window = new Int64[BucketCount];   // 지난 Take 이후(Add 가 원자 더하기)
+    // 지난 Take 이후(Add 가 원자 더하기)
+    private readonly Int64[] _window = new Int64[BucketCount];
     private Int64 _windowSumUs;
     private Int64 _windowMaxUs;
 
     private readonly object _totalLock = new();
-    private readonly Int64[] _total = new Int64[BucketCount];    // 지난 Take 까지 꺼낸 것의 합(_totalLock)
+    // 지난 Take 까지 꺼낸 것의 합(_totalLock)
+    private readonly Int64[] _total = new Int64[BucketCount];
     private Int64 _totalSumUs;
     private Int64 _totalMaxUs;
 
@@ -98,7 +102,8 @@ public sealed class LatencyStats
             return (Int32)Math.Max(us, 0);
         }
 
-        var exponent = 63 - System.Numerics.BitOperations.LeadingZeroCount((UInt64)us);   // floor(log2 us), 7 이상
+        // floor(log2 us), 7 이상
+        var exponent = 63 - System.Numerics.BitOperations.LeadingZeroCount((UInt64)us);
         if (exponent >= MaxBits)
         {
             return BucketCount - 1;
@@ -118,7 +123,8 @@ public sealed class LatencyStats
 
         var group = bucket / SubBucketCount;
         var sub = bucket % SubBucketCount;
-        var shift = group - 1;   // = exponent - SubBucketBits
+        // = exponent - SubBucketBits
+        var shift = group - 1;
         var low = (Int64)(SubBucketCount + sub) << shift;
         return low + (1L << shift) - 1;
     }
@@ -152,7 +158,8 @@ public sealed class LatencyStats
             return maxUs / 1000.0;
         }
 
-        return new Summary(count, (double)sumUs / count / 1000.0, PercentileMs(0.50), PercentileMs(0.99), maxUs / 1000.0);
+        return new Summary(count, (double)sumUs / count / 1000.0, PercentileMs(0.50), PercentileMs(0.99),
+            maxUs / 1000.0);
     }
 
     /// <summary>테스트가 히스토그램 값과 견줄 정확한 기준값(nearest-rank, 보간 없음). 0 &lt; p ≤ 1.</summary>
@@ -176,7 +183,8 @@ public static class LatencyStamp
 {
     private const string Prefix = "t:";
 
-    public static string Make(Int64 timestamp) => Prefix + timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public static string Make(Int64 timestamp) =>
+        Prefix + timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>다른 채팅(사람, wander 모드 문구)은 false.</summary>
     public static bool TryRead(string text, out Int64 timestamp)
@@ -198,8 +206,10 @@ public static class LatencyStamp
 /// </summary>
 public sealed class PendingLatency(Int64 timeoutTicks)
 {
-    private Int64 _sentAt;   // 0 = 기다리는 것 없음
-    private Int64 _tag;      // 기다리는 요청의 표(handoff = 들어갈 존 id)
+    // 0 = 기다리는 것 없음
+    private Int64 _sentAt;
+    // 기다리는 요청의 표(handoff = 들어갈 존 id)
+    private Int64 _tag;
 
     /// <summary>응답 없이 버린 요청 수.</summary>
     public Int64 Lost { get; private set; }

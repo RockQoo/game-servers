@@ -57,7 +57,8 @@ namespace Core
         {
             uint64_t enqueued{};
             uint64_t enqueuedBytes{};
-            uint64_t sends{};          // 다 나간 WSASend 묶음 수
+            // 다 나간 WSASend 묶음 수
+            uint64_t sends{};
             uint64_t sentBytes{};
             uint64_t recvBytes{};
             uint64_t recvFrames{};

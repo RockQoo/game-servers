@@ -112,7 +112,8 @@ EErrorCode CurrencyModel::SetTracked(const Common::ECurrencyType type, const int
     }
 
     *field = newValue;
-    unitOfWork.AddTask<Common::CurrencyUpdateTask>(Common::CurrencyInfo{type, newValue}, Common::CurrencyInfo{type, oldValue});
+    unitOfWork.AddTask<Common::CurrencyUpdateTask>(Common::CurrencyInfo{type, newValue},
+                                                   Common::CurrencyInfo{type, oldValue});
 
     return EErrorCode::Success;
 }

@@ -21,10 +21,16 @@ namespace
     [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CSkillNotify& packet) noexcept { return packet.caster; }
     [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CLevelUpNotify& packet) noexcept { return packet.unitId; }
     [[nodiscard]] Common::UnitId SubjectOf(const Common::Z2CBotStateNotify& packet) noexcept { return packet.unitId; }
-    [[nodiscard]] bool HasKnownValues(const Common::Z2CAttackNotify& /*packet*/) noexcept { return true; }   // 열거 필드 없음
-    [[nodiscard]] bool HasKnownValues(const Common::Z2CRespawnNotify& /*packet*/) noexcept { return true; }  // 열거 필드 없음
-    [[nodiscard]] bool HasKnownValues(const Common::Z2CSkillNotify& packet) noexcept { return Common::IsKnown(packet.phase); }
-    [[nodiscard]] bool HasKnownValues(const Common::Z2CLevelUpNotify& /*packet*/) noexcept { return true; }  // 열거 필드 없음
+    // 열거 필드 없음
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CAttackNotify& /*packet*/) noexcept { return true; }
+    // 열거 필드 없음
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CRespawnNotify& /*packet*/) noexcept { return true; }
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CSkillNotify& packet) noexcept
+    {
+        return Common::IsKnown(packet.phase);
+    }
+    // 열거 필드 없음
+    [[nodiscard]] bool HasKnownValues(const Common::Z2CLevelUpNotify& /*packet*/) noexcept { return true; }
     [[nodiscard]] bool HasKnownValues(const Common::Z2CBotStateNotify& packet) noexcept
     {
         return packet.botKind != Common::EBotKind::None && Common::IsKnown(packet.botKind)
@@ -33,17 +39,21 @@ namespace
 
     struct GhostNotifyView
     {
-        Common::UnitId subject;                  // GhostEvent::subject 와 같아야 넘긴다
-        std::optional<Common::UnitId> attacker;  // 공격 통지만
+        // GhostEvent::subject 와 같아야 넘긴다
+        Common::UnitId subject;
+        // 공격 통지만
+        std::optional<Common::UnitId> attacker;
     };
 
     // 더 긴 본문은 FromBytes 규칙대로 통과한다(뒤에 붙은 것은 이 빌드가 모르는 새 필드일 수 있다).
-    [[nodiscard]] std::optional<GhostNotifyView> ReadGhostNotify(const PacketId packetId, const std::span<const byte> payload)
+    [[nodiscard]] std::optional<GhostNotifyView> ReadGhostNotify(const PacketId packetId,
+                                                                 const std::span<const byte> payload)
     {
         std::optional<GhostNotifyView> view;
         Common::GhostNotifies::ForEach([&]<typename TPacket>(std::type_identity<TPacket>)
         {
-            if (TPacket packet{}; packetId == TPacket::kPacketId && Common::FromBytes(packet, payload) && HasKnownValues(packet))
+            if (TPacket packet{};
+                packetId == TPacket::kPacketId && Common::FromBytes(packet, payload) && HasKnownValues(packet))
             {
                 view = GhostNotifyView{.subject = SubjectOf(packet)};
                 if constexpr (std::is_same_v<TPacket, Common::Z2CAttackNotify>)
@@ -162,7 +172,8 @@ void Zone::Tick(const UnitTickContext& context)
 void Zone::StorePerfCounts()
 {
     // 컨테이너가 편입·파괴 때 고쳐 둔 수를 옮기기만 해 매 틱 해도 된다(전 유닛 순회 없음).
-    _perf.StoreCounts(_unitContainer.GetReadiedCount(Unit::EType::Player), _unitContainer.GetReadiedCount(Unit::EType::Monster),
+    _perf.StoreCounts(_unitContainer.GetReadiedCount(Unit::EType::Player),
+                      _unitContainer.GetReadiedCount(Unit::EType::Monster),
                       _unitContainer.GetReadiedCount(Unit::EType::Loot), static_cast<uint32_t>(_ghosts.size()));
 }
 
@@ -171,7 +182,8 @@ void Zone::LogBoundaryHits()
     const auto outgoing = std::exchange(_outgoingStats, {});
     const auto incoming = _combat.TakeIncomingStats();
     const auto unreadable = std::exchange(_unreadableGhostNotifies, 0);
-    if (outgoing.sent == 0 && outgoing.dropped == 0 && incoming.applied == 0 && incoming.dropped == 0 && unreadable == 0)
+    if (outgoing.sent == 0 && outgoing.dropped == 0 && incoming.applied == 0 && incoming.dropped == 0
+        && unreadable == 0)
     {
         return;
     }
@@ -188,8 +200,8 @@ void Zone::LogCasts()
     const auto dodgedHits = _combat.TakeDodgedHits();
     const auto killLoots = std::exchange(_killLootOffered, 0);
     const auto killExps = std::exchange(_killExpOffered, 0);
-    if (casts.started == 0 && casts.fired == 0 && casts.canceled == 0 && reflectKills == 0 && killLoots == 0 && killExps == 0 &&
-        dodgedHits == 0)
+    if (casts.started == 0 && casts.fired == 0 && casts.canceled == 0 && reflectKills == 0 && killLoots == 0
+        && killExps == 0 && dodgedHits == 0)
     {
         return;
     }
@@ -218,7 +230,8 @@ void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute r
     const auto player = _unitContainer.FindPlayer(killer);
     if (!player)
     {
-        return;   // 처치자가 몬스터이거나 이미 이 존을 떠났다
+        // 처치자가 몬스터이거나 이미 이 존을 떠났다
+        return;
     }
     if (!loots.empty())
     {
@@ -228,7 +241,8 @@ void Zone::OfferKillLoot(const Common::UnitId killer, const PendingHit::ERoute r
     {
         ++_killExpOffered;
     }
-    _killLoots.push_back(KillLoot{.killer = player->GetPlayerId(), .killerObject = player, .loots = std::move(loots), .exp = exp});
+    _killLoots.push_back(
+        KillLoot{.killer = player->GetPlayerId(), .killerObject = player, .loots = std::move(loots), .exp = exp});
 }
 
 std::shared_ptr<const GhostUnit> Zone::FindGhost(const Common::UnitId unitId) const
@@ -279,7 +293,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         }
     };
     // 한 유닛을 여러 사람에게 보일 때(들어온 쪽)는 처음 필요할 때 한 번만 읽는다: Describe 는 유닛 칸 잠금을 두 번 잡는다.
-    const auto addAppearOf = [&](const Unit& observer, const Unit& subject, std::optional<Common::UnitAppearInfo>& described)
+    const auto addAppearOf =
+        [&](const Unit& observer, const Unit& subject, std::optional<Common::UnitAppearInfo>& described)
     {
         if (const auto session = receiverOf(observer))
         {
@@ -346,12 +361,14 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         Unit::SPtr unit;
         std::vector<Unit::SPtr> others;
     };
-    struct SwapRecord   // 고스트 자리에 진짜를 끼움(목록에 자기 포함)
+    // 고스트 자리에 진짜를 끼움(목록에 자기 포함)
+    struct SwapRecord
     {
         Unit::SPtr unit;
         std::vector<Unit::SPtr> visible;
     };
-    struct CellRecord   // 전제: unit 은 컨테이너(지연 파괴) 또는 이 틱에 더 지우지 않는 고스트 표가 붙든다
+    // 전제: unit 은 컨테이너(지연 파괴) 또는 이 틱에 더 지우지 않는 고스트 표가 붙든다
+    struct CellRecord
     {
         const Unit* unit{};
         AoiGrid::MoveResult change;
@@ -447,8 +464,9 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
     // 격자 잠금을 놓은 뒤(받는 사람을 다시 읽는다), 출현 통지 뒤에 보낸다.
     std::vector<Common::GhostEvent> ghostEvents;
 
-    // 격자 칸이 지금 위치와 다를 수 있는데 이동 표시가 없는 유닛(Replace 로 끼운 것): 아래 위치 갱신이 표시와 상관없이 한 번 맞춘다.
-    // 재현: GhostTest SwappedInPlayerTakesItsOwnCellOnTheSameTick, PlayerLeavingRightAfterAMoveBecomesAGhostAtTheMovedCell
+    // 격자 칸이 지금 위치와 다를 수 있는데 이동 표시가 없는 유닛(Replace 로 끼운 것): 아래 위치 갱신이 표시와 상관없이
+    // 한 번 맞춘다. 재현: GhostTest SwappedInPlayerTakesItsOwnCellOnTheSameTick,
+    // PlayerLeavingRightAfterAMoveBecomesAGhostAtTheMovedCell
     std::vector<Unit::SPtr> realignEntered;
     std::vector<GhostUnit::SPtr> realignGhosts;
 
@@ -459,7 +477,10 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
         auto aoi = _aoi.WLock();
 
         // 이번 틱에 남기기 시작한 것이 깎이지 않게 맨 앞에서 센다.
-        eraseGhostsIf(aoi, [](const Common::UnitId /*unitId*/, GhostEntry& entry) { return entry.lingerTicks != 0 && --entry.lingerTicks == 0; });
+        eraseGhostsIf(aoi, [](const Common::UnitId /*unitId*/, GhostEntry& entry)
+        {
+            return entry.lingerTicks != 0 && --entry.lingerTicks == 0;
+        });
 
         for (const auto& unit : changes.removed)
         {
@@ -518,7 +539,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 {
                     auto& entry = found->second;
                     // 존 이동 중인 사람은 떠나는 존과 들어간 존 양쪽 조각에 다 실린다. 들어간 존 것이 진짜다.
-                    if (state.handingOff && entry.source.IsValid() && entry.source != sync.zoneId && entry.lingerTicks == 0)
+                    if (state.handingOff && entry.source.IsValid() && entry.source != sync.zoneId
+                        && entry.lingerTicks == 0)
                     {
                         continue;
                     }
@@ -527,7 +549,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                     entry.handingOff = state.handingOff;
                     entry.unit->SetState(state.unit);
 
-                    entry.unit->Get<MoveComponent>().WLock()->TeleportIfChanged(state.unit.position.x, state.unit.position.y);
+                    entry.unit->Get<MoveComponent>().WLock()->TeleportIfChanged(state.unit.position.x,
+                                                                                state.unit.position.y);
                     continue;
                 }
 
@@ -617,7 +640,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 const auto cell = newCell ? newCell : aoi->FindCell(unit.GetUnitId());
                 if (cell)
                 {
-                    movers.push_back(Mover{Common::UnitMove{unit.GetUnitId(), position}, *cell, moved, farMoved, counted, unit.IsPlayer()});
+                    movers.push_back(Mover{Common::UnitMove{unit.GetUnitId(), position}, *cell, moved, farMoved,
+                                           counted, unit.IsPlayer()});
                 }
             }
         };
@@ -656,7 +680,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
                 }
                 if (const auto change = cellChanges.find(unit->GetUnitId()); change != cellChanges.end())
                 {
-                    movedReceivers.push_back(MovedReceiver{*route, change->second.from, cell, change->second.firstMoverAtNewCell, {}});
+                    movedReceivers.push_back(
+                        MovedReceiver{*route, change->second.from, cell, change->second.firstMoverAtNewCell, {}});
                     continue;
                 }
                 auto& group = groupOfCell[aoi->IndexOf(cell)];
@@ -694,7 +719,8 @@ void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)
             });
             for (auto& receiver : movedReceivers)
             {
-                const auto range = AoiGrid::RangeBetween(mover.cell, index < receiver.firstMoverAtNewCell ? receiver.from : receiver.to);
+                const auto range = AoiGrid::RangeBetween(
+                    mover.cell, index < receiver.firstMoverAtNewCell ? receiver.from : receiver.to);
                 if (range && (*range == AoiGrid::ERange::Near ? mover.moved : mover.farMoved))
                 {
                     receiver.moves.push_back(mover.entry);
@@ -843,10 +869,10 @@ std::vector<Common::Z2WGhostSync> Zone::BuildGhostSync(const int64_t sentAtUs)
     }
 
     // 띠가 비었어도 한 조각은 보낸다: 받는 존은 그 조각을 보고 띠를 떠난 고스트를 지운다.
-    const auto chunkCount = std::max({size_t{1},
-                                      (states.size() + Common::Z2WGhostSync::kMaxUnits - 1) / Common::Z2WGhostSync::kMaxUnits,
-                                      (events.size() + Common::Z2WGhostSync::kMaxEvents - 1) / Common::Z2WGhostSync::kMaxEvents,
-                                      (hits.size() + Common::Z2WGhostSync::kMaxHits - 1) / Common::Z2WGhostSync::kMaxHits});
+    const auto chunkCount = std::max(
+        {size_t{1}, (states.size() + Common::Z2WGhostSync::kMaxUnits - 1) / Common::Z2WGhostSync::kMaxUnits,
+         (events.size() + Common::Z2WGhostSync::kMaxEvents - 1) / Common::Z2WGhostSync::kMaxEvents,
+         (hits.size() + Common::Z2WGhostSync::kMaxHits - 1) / Common::Z2WGhostSync::kMaxHits});
     std::vector<Common::Z2WGhostSync> chunks;
     chunks.reserve(chunkCount);
     for (size_t index = 0; index < chunkCount; ++index)
@@ -956,7 +982,8 @@ void Zone::SpawnMonsters(const std::span<const MonsterSpec* const> monsters)
 }
 
 // 자리마다 로그를 남기지 않는다: 존마다 수백 자리라 기동 로그를 덮는다(모은 수는 ZoneApp 이 남긴다).
-void Zone::SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home, const std::optional<std::chrono::milliseconds> respawn,
+void Zone::SpawnMonsterAt(const MonsterSpec& spec, const Common::Position home,
+                          const std::optional<std::chrono::milliseconds> respawn,
                           const std::optional<std::chrono::milliseconds> corpse)
 {
     _spawner.AddSlot(spec, home, respawn, corpse);
@@ -1008,7 +1035,10 @@ void Zone::Fanout(const PacketId innerPacketId, std::vector<byte>&& payload,
                   const Core::SessionId excludeClientSessionId) const
 {
     auto targets = _unitContainer.CollectClientRoutes();
-    std::erase_if(targets, [excludeClientSessionId](const ClientRoute& route) { return route.clientSessionId == excludeClientSessionId; });
+    std::erase_if(targets, [excludeClientSessionId](const ClientRoute& route)
+    {
+        return route.clientSessionId == excludeClientSessionId;
+    });
     FanoutTo(std::move(targets), innerPacketId, std::move(payload));
 }
 

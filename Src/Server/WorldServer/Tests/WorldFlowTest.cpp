@@ -21,7 +21,8 @@ namespace
 
     void ExpectPickupWrittenOnce(const std::vector<DbRequest>& requests)
     {
-        const auto writes = requests | std::views::filter([](const auto& request) { return request.Calls("dbo.usp_items_upsert"); })
+        const auto writes = requests
+            | std::views::filter([](const auto& request) { return request.Calls("dbo.usp_items_upsert"); })
             | std::ranges::to<std::vector>();
         ASSERT_EQ(writes.size(), 1u) << "줍기 결과는 DB 에 정확히 한 번 나간다";
         EXPECT_TRUE(writes[0].Calls("dbo.usp_currencies_upsert")) << "골드와 아이템이 한 트랜잭션";
@@ -130,7 +131,8 @@ namespace
             }
             if (request.Calls("dbo.usp_players_load"))
             {
-                reload = static_cast<size_t>(index);   // 마지막 것 = 재접속의 적재
+                // 마지막 것 = 재접속의 적재
+                reload = static_cast<size_t>(index);
             }
         }
         ASSERT_TRUE(write && reload);
@@ -220,11 +222,15 @@ namespace
         size_t load = 0;
         ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_load", load));
         const auto requests = DbRequests();
-        const auto write = std::ranges::find_if(requests, [](const auto& request) { return request.Calls("dbo.usp_items_upsert"); });
+        const auto write = std::ranges::find_if(requests, [](const auto& request)
+        {
+            return request.Calls("dbo.usp_items_upsert");
+        });
         ASSERT_NE(write, requests.end()) << "옛 접속의 마지막 줍기가 DB 에 나갔다";
         EXPECT_LT(static_cast<size_t>(write - requests.begin()), load) << "적재가 줍기 쓰기 뒤에 줄 선다";
         EXPECT_EQ(write->ownerId, requests[load].ownerId) << "같은 DB 레인(playerId)";
-        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(6)));   // 실제 DB 는 쓰기 뒤에 읽으니 6 이다
+        // 실제 DB 는 쓰기 뒤에 읽으니 6 이다
+        ASSERT_NO_FATAL_FAILURE(CompleteDb(load, LoadResult(6)));
 
         const auto player = _playerManager->Get(kPlayer);
         ASSERT_NE(player, nullptr);

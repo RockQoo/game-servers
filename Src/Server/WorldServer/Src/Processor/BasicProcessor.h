@@ -54,7 +54,8 @@ private:
     // 그 사람 레인(playerId)에서. 검사를 통과하면 토큰을 만들어 BotServer 에 넘기고 결과를 돌려준다(자세히: Docs/offline-mode.html).
     void HandleOfflineStart(const Core::Session::SPtr& gatewaySession, const Core::SessionId clientSessionId,
                             const std::span<const byte> data);
-    [[nodiscard]] Common::EErrorCode CheckOfflineStart(const PlayerInfo* client, const Common::C2WOfflineStart& packet) const;
+    [[nodiscard]] Common::EErrorCode CheckOfflineStart(const PlayerInfo* client,
+                                                       const Common::C2WOfflineStart& packet) const;
 
     // owner = playerId(그 사람의 게임 패킷과 같은 레인). 적재와 인증은 이미 끝났다.
     void OnLoginSuccess(const Core::OwnerId& owner, const LoginSuccessBody& body);

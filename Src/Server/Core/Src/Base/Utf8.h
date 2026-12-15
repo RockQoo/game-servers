@@ -27,7 +27,8 @@ namespace Core
             auto codePoint = static_cast<char32_t>(in[i]);
             if constexpr (sizeof(C) == 2)
             {
-                if (codePoint >= 0xD800 && codePoint <= 0xDBFF) // 앞 서로게이트: 뒤 서로게이트와 짝을 이뤄야 한다
+                // 앞 서로게이트: 뒤 서로게이트와 짝을 이뤄야 한다
+                if (codePoint >= 0xD800 && codePoint <= 0xDBFF)
                 {
                     if (i + 1 >= in.size())
                     {
@@ -42,7 +43,8 @@ namespace Core
                     ++i;
                 }
             }
-            if (!AppendUtf8(codePoint, out)) // 홀로 남은 뒤 서로게이트도 여기서 걸린다
+            // 홀로 남은 뒤 서로게이트도 여기서 걸린다
+            if (!AppendUtf8(codePoint, out))
             {
                 return false;
             }
@@ -66,7 +68,8 @@ namespace Core
             }
             if constexpr (sizeof(C) == 2)
             {
-                if (codePoint >= 0x10000) // BMP 밖은 서로게이트 쌍으로
+                // BMP 밖은 서로게이트 쌍으로
+                if (codePoint >= 0x10000)
                 {
                     const auto offset = codePoint - 0x10000;
                     out.push_back(static_cast<C>(0xD800 + (offset >> 10)));
@@ -78,4 +81,4 @@ namespace Core
         }
         return true;
     }
-} // namespace Core
+}

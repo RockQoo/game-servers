@@ -16,7 +16,8 @@ namespace Core
         _writePos += data.size();
     }
 
-    std::optional<uint32_t> PacketBuffer::PeekBodySize(const size_t offset, const std::span<const byte> incoming) const noexcept
+    std::optional<uint32_t> PacketBuffer::PeekBodySize(const size_t offset,
+                                                       const std::span<const byte> incoming) const noexcept
     {
         // 헤더는 이미 쌓인 바이트와 이번에 들어온 바이트에 걸쳐 있을 수 있다. offset 은 쌓인 바이트 맨 앞(_readPos)에서 센다.
         const auto filled = _writePos - _readPos;
@@ -33,7 +34,8 @@ namespace Core
         }
         if (fromBuffer < bytes.size())
         {
-            std::memcpy(bytes.data() + fromBuffer, incoming.data() + (offset + fromBuffer - filled), bytes.size() - fromBuffer);
+            std::memcpy(bytes.data() + fromBuffer, incoming.data() + (offset + fromBuffer - filled),
+                        bytes.size() - fromBuffer);
         }
         PacketHeader header{};
         std::memcpy(&header, bytes.data(), sizeof(header));
@@ -47,7 +49,8 @@ namespace Core
 
         if (required <= _buffer.size())
         {
-            std::memmove(_buffer.data(), _buffer.data() + _readPos, filled);   // 크기가 0 이 아닌 버퍼라 data() 는 null 이 아니다
+            // 크기가 0 이 아닌 버퍼라 data() 는 null 이 아니다
+            std::memmove(_buffer.data(), _buffer.data() + _readPos, filled);
             _readPos = 0;
             _writePos = filled;
             return;

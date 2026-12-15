@@ -96,7 +96,8 @@ namespace
                     continue;
                 }
                 const auto position = unit->GetPositionUnlocked();
-                if (const float distance = std::hypot(position.x - from.x, position.y - from.y); distance <= bestDistance && !unit->IsDead())
+                if (const float distance = std::hypot(position.x - from.x, position.y - from.y);
+                    distance <= bestDistance && !unit->IsDead())
                 {
                     bestDistance = distance;
                     best = unit->GetUnitId();
@@ -135,8 +136,8 @@ namespace
             for (const auto& unit : nearUnits)
             {
                 // 자기는 대상이 있어 어차피 부름을 버리지만 잠금 한 번을 아끼려고 건너뛴다.
-                if (unit.get() == &_self || unit->GetType() != Unit::EType::Monster || unit->GetVariant() != _self.GetVariant() ||
-                    unit->IsDead())
+                if (unit.get() == &_self || unit->GetType() != Unit::EType::Monster
+                    || unit->GetVariant() != _self.GetVariant() || unit->IsDead())
                 {
                     continue;
                 }
@@ -175,7 +176,8 @@ void MonsterAiComponent::OnTick(Unit& owner, const UnitTickContext& context)
     }
 
     ZoneMonsterWorld world(*context.zone, owner, context.now);
-    const auto state = owner.Get<CombatComponent>()->GetStateView();   // 잠금 한 번
+    // 잠금 한 번
+    const auto state = owner.Get<CombatComponent>()->GetStateView();
     const Senses senses{owner.GetPosition(), state.hp.IsDead(), context.deltaSeconds, state.hp.Ratio(), state.casting};
 
     const auto activity = Tick(world, senses);
@@ -218,7 +220,8 @@ namespace
 
     constexpr float kPatrolHalfSize = 12.0f;
     constexpr float kPatrolSpeedRatio = 0.5f;
-    constexpr std::array<std::pair<float, float>, 4> kPatrolCorners{{{1.0f, 1.0f}, {-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}}};
+    constexpr std::array<std::pair<float, float>, 4> kPatrolCorners{
+        {{1.0f, 1.0f}, {-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}}};
 
     // boss: 광폭화는 기본 공격에만 곱한다(광역 기술 수치는 그대로).
     constexpr float kEnrageHpRatio = 0.5f;
@@ -228,14 +231,16 @@ namespace
     // 물러나기·도망은 줄의 이 비율 안에서만(끝에서는 버틴다): 밖으로 가면 줄이 끊겨 싸움을 버리고 집으로 간다.
     constexpr float kRetreatLeashRatio = 0.8f;
 
-    [[nodiscard]] Common::Position StepAway(const Common::Position from, const Common::Position away, const float maxStep) noexcept
+    [[nodiscard]] Common::Position StepAway(const Common::Position from, const Common::Position away,
+                                            const float maxStep) noexcept
     {
         const float dx = from.x - away.x;
         const float dy = from.y - away.y;
         const float distance = std::hypot(dx, dy);
         if (distance <= 0.0f)
         {
-            return Common::Position{from.x + maxStep, from.y};   // 겹쳐 있으면 아무 쪽으로나
+            // 겹쳐 있으면 아무 쪽으로나
+            return Common::Position{from.x + maxStep, from.y};
         }
         return Common::Position{from.x + dx / distance * maxStep, from.y + dy / distance * maxStep};
     }
@@ -288,7 +293,8 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
                 return EStatus::Success;
             }
             ai._target = {};
-            ai._fleeLeft = 0.0f;   // 도망을 다음 싸움으로 넘기지 않는다
+            // 도망을 다음 싸움으로 넘기지 않는다
+            ai._fleeLeft = 0.0f;
 
             // 한 번만 묻는다: 병렬 틱이라 두 번 물으면 그 사이 떠나 빈 답이 올 수 있다.
             const auto tryNearest = [&c, &tryTake]
@@ -362,7 +368,8 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
             c.activity = EMonsterActivity::Chase;
             return EStatus::Running;
         };
-        const Node meleeFight = Core::BtSelector<Context>(Core::BtSequence<Context>(inAttackRange, attackWith(Common::kMonsterAttackSkill)), chase);
+        const Node meleeFight = Core::BtSelector<Context>(
+            Core::BtSequence<Context>(inAttackRange, attackWith(Common::kMonsterAttackSkill)), chase);
 
         const Node tooClose = Core::BtCondition<Context>([](const Context& c)
         {
@@ -379,8 +386,9 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
             c.activity = EMonsterActivity::Attack;
             return EStatus::Running;
         };
-        const Node rangedFight = Core::BtSelector<Context>(Core::BtSequence<Context>(tooClose, backAway),
-                                                       Core::BtSequence<Context>(inAttackRange, attackWith(Common::kMonsterAttackSkill)), chase);
+        const Node rangedFight = Core::BtSelector<Context>(
+            Core::BtSequence<Context>(tooClose, backAway),
+            Core::BtSequence<Context>(inAttackRange, attackWith(Common::kMonsterAttackSkill)), chase);
 
         const Node shouldFlee = [](Context& c)
         {
@@ -421,7 +429,8 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
             {
                 c.ai._enraged = true;
             }
-            return EStatus::Failure;   // 표시만 하고 다음 가지로
+            // 표시만 하고 다음 가지로
+            return EStatus::Failure;
         };
         const Node slam = [](Context& c)
         {
@@ -487,7 +496,8 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
         };
         const Node homeThenIdle = Core::BtSelector<Context>(Core::BtSequence<Context>(awayFromHome, returnHome), idle);
         // 순찰은 늘 집에서 떨어져 있으므로 줄이 끊겨 돌아가는 중일 때만 집으로 간다.
-        const Node homeThenPatrol = Core::BtSelector<Context>(Core::BtSequence<Context>(isReturning, returnHome), patrol);
+        const Node homeThenPatrol = Core::BtSelector<Context>(Core::BtSequence<Context>(isReturning, returnHome),
+                                                              patrol);
 
         // 테스트 몹: 죽음(생기지 않지만 뼈대 그대로) 아니면 늘 제자리 대기. 맞아도 원한을 들지 않는다.
         const Node stand = [](Context& c)
@@ -512,7 +522,8 @@ const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(con
             return true;
         }());
         std::array<Node, Common::kEMonsterAiValues.size()> trees{};
-        trees[std::to_underlying(EMonsterAi::Dummy)] = Core::BtSelector<Context>(Core::BtSequence<Context>(isDead, stayDead), stand);
+        trees[std::to_underlying(EMonsterAi::Dummy)] = Core::BtSelector<Context>(
+            Core::BtSequence<Context>(isDead, stayDead), stand);
         trees[std::to_underlying(EMonsterAi::Melee)] = build(meleeFight, homeThenIdle);
         trees[std::to_underlying(EMonsterAi::Ranged)] = build(rangedFight, homeThenIdle);
         trees[std::to_underlying(EMonsterAi::Coward)] = build(cowardFight, homeThenIdle);

@@ -15,7 +15,8 @@ public sealed class GameLink : IDisposable
     private TcpClient? _client;
     private NetworkStream? _stream;
     private volatile string? _closedReason;
-    private TaskCompletionSource? _waiter;   // 부하 봇 로그인 측정만 쓴다
+    // 부하 봇 로그인 측정만 쓴다
+    private TaskCompletionSource? _waiter;
 
     /// <summary>살아 있으면 null.</summary>
     public string? ClosedReason => _closedReason;
@@ -27,7 +28,8 @@ public sealed class GameLink : IDisposable
     {
         try
         {
-            _client = new TcpClient { NoDelay = true }; // 이동 패킷이 40ms씩 뭉치면 화면이 늦게 따라온다
+            // 이동 패킷이 40ms씩 뭉치면 화면이 늦게 따라온다
+            _client = new TcpClient { NoDelay = true };
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
             timer.CancelAfter(timeout);
             await _client.ConnectAsync(host, port, timer.Token);
@@ -61,7 +63,8 @@ public sealed class GameLink : IDisposable
         // Volatile.Write 로는 뒤 읽기가 앞당겨져 양쪽이 다 못 보고 시간 초과까지 잘 수 있다.
         var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _waiter, waiter);
-        if (!_inbound.IsEmpty || _closedReason is not null)   // 걸어 두는 사이에 들어온 것
+        // 걸어 두는 사이에 들어온 것
+        if (!_inbound.IsEmpty || _closedReason is not null)
         {
             Interlocked.Exchange(ref _waiter, null);
             return;

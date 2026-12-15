@@ -19,7 +19,8 @@ public sealed partial class ItemTable
             }
             if (row.BuyPrice > 0 && row.BuyPrice <= row.SellPrice)
             {
-                throw new InvalidDataException($"{Where(index, "buy_price")} 사는 값 {row.BuyPrice} 은 파는 값 {row.SellPrice} 보다 커야 한다");
+                throw new InvalidDataException(
+                    $"{Where(index, "buy_price")} 사는 값 {row.BuyPrice} 은 파는 값 {row.SellPrice} 보다 커야 한다");
             }
             if (row.ItemType == ItemType.Potion && row.Hp <= 0 && row.Mp <= 0)
             {

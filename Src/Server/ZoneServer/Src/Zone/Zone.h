@@ -120,7 +120,10 @@ public:
     // 테스트 전용: 처치 즉시 지급이 룻 하나를 넣기 직전에 부른다(던져 중간 예외를 흉내 낸다).
     // 잠그지 않으므로 레인이 돌기 전에만 넣고 뺀다(레인 없이 한 스레드로 부르는 테스트는 언제든). 제품은 여러 BASIC 레인이 읽기만 한다.
     using KillLootGrantObserver = std::function<void(Common::UnitId loot)>;
-    void SetKillLootGrantObserverForTest(KillLootGrantObserver observer) { _killLootGrantObserver = std::move(observer); }
+    void SetKillLootGrantObserverForTest(KillLootGrantObserver observer)
+    {
+        _killLootGrantObserver = std::move(observer);
+    }
     void NotifyKillLootGrantForTest(const Common::UnitId loot) const
     {
         if (_killLootGrantObserver)
@@ -346,8 +349,10 @@ private:
     struct GhostEntry
     {
         GhostUnit::SPtr unit;
-        Common::ZoneId source;      // 무효면 이 존을 떠난 사람이라 아직 아무 존도 이어받지 않았다
-        uint32_t lingerTicks{};     // 0 이 아니면 남겨 둔 고스트다. 0 이 되는 틱에 지운다
+        // 무효면 이 존을 떠난 사람이라 아직 아무 존도 이어받지 않았다
+        Common::ZoneId source;
+        // 0 이 아니면 남겨 둔 고스트다. 0 이 되는 틱에 지운다
+        uint32_t lingerTicks{};
         bool handingOff{};
     };
 
@@ -355,7 +360,8 @@ private:
     struct GhostSeen
     {
         uint64_t tickSeq{};
-        uint64_t lastTick{};   // 이 원본의 조각을 마지막으로 반영한 이 존의 _tickCount
+        // 이 원본의 조각을 마지막으로 반영한 이 존의 _tickCount
+        uint64_t lastTick{};
         std::unordered_set<Common::UnitId> unitIds;
     };
 
@@ -369,7 +375,8 @@ private:
     UnitContainer _unitContainer;
     Core::WorkerPool* _unitTickPool{nullptr};
 #ifndef NDEBUG
-    std::atomic<bool> _unitsTicking{false};   // AoiGrid 맨 위 전제 검사(디버그 빌드만)
+    // AoiGrid 맨 위 전제 검사(디버그 빌드만)
+    std::atomic<bool> _unitsTicking{false};
 #endif
     AoiGrid::RwLocked _aoi;
     CombatResolver _combat{*this};
@@ -379,7 +386,8 @@ private:
     Core::LockedQueue<ZoneCrossing> _crossings;
 
     void ApplyAssists();
-    Core::LockedQueue<std::pair<Common::UnitId, Common::UnitId>> _assists;   // (도울 몬스터, 대상)
+    // (도울 몬스터, 대상)
+    Core::LockedQueue<std::pair<Common::UnitId, Common::UnitId>> _assists;
 
     // TICK 레인만 쓴다.
     uint32_t _farMoveTicks{kDefaultFarMoveTicks};
@@ -394,7 +402,9 @@ private:
 
     // 고스트. 표와 받은 조각은 TICK 레인만 쓴다. 전투 통지는 병렬 틱에서도 쌓여 잠근다.
     bool _ghostEnabled{false};
-    Common::ZoneRect _ghostInner{Common::ZoneRect{_def.xMin, _def.xMax, _def.yMin, _def.yMax}.Inflated(-Common::kGhostBand)};   // 이 밖이 경계 띠다(SetLimits)
+    // 이 밖이 경계 띠다(SetLimits)
+    Common::ZoneRect _ghostInner{
+        Common::ZoneRect{_def.xMin, _def.xMax, _def.yMin, _def.yMax}.Inflated(-Common::kGhostBand)};
     std::unordered_map<Common::UnitId, GhostEntry> _ghosts;
     std::unordered_map<Common::ZoneId, GhostSeen> _ghostSeen;
     std::vector<Common::W2ZGhostSync> _pendingGhostSyncs;

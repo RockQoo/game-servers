@@ -12,7 +12,8 @@
 
 namespace
 {
-    constexpr size_t kHashLength = 32;  // SHA-256
+    // SHA-256
+    constexpr size_t kHashLength = 32;
 
     // base64 를 직접 둔 이유: CryptStringToBinary 는 crypt32.lib 의존이 늘고 하는 일은 30줄이다.
     [[nodiscard]] int32_t DecodeChar(const char character) noexcept

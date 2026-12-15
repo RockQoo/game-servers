@@ -79,7 +79,8 @@ namespace Core
     inline constexpr bool IsVariant<std::variant<Ts...>> = true;
 
     template <typename T>
-    inline constexpr bool IsTupleLike = false; // pair, tuple (std::array는 고정 배열로 따로 다룬다)
+    // pair, tuple (std::array는 고정 배열로 따로 다룬다)
+    inline constexpr bool IsTupleLike = false;
     template <typename A, typename B>
     inline constexpr bool IsTupleLike<std::pair<A, B>> = true;
     template <typename... Ts>
@@ -133,7 +134,7 @@ namespace Core
     {
         template <typename T>
         consteval bool IsBlittable();
-    } // namespace Detail
+    }
 
     template <typename T>
     concept Blittable = Detail::IsBlittable<T>();
@@ -184,8 +185,8 @@ namespace Core
                 return false;
             }
         }
-    } // namespace Detail
-} // namespace Core
+    }
+}
 
 // 적은 순서가 곧 직렬화 순서다(바꾸면 와이어 형식이 바뀐다). 필드 없이 SERIALIZE_FIELDS() 도 된다(0바이트).
 // 쓰는 쪽이 ByteWriter.h·ByteReader.h 를 include 한다.

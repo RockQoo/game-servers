@@ -52,8 +52,10 @@ namespace BotBrain
 
         // 결정
         Common::EBotState state{Common::EBotState::None};
-        std::optional<Common::Position> goal;   // 비면 선다
-        float stopAt{0.0f};                     // goal 에서 이만큼 떨어지면 멈춘다
+        // 비면 선다
+        std::optional<Common::Position> goal;
+        // goal 에서 이만큼 떨어지면 멈춘다
+        float stopAt{0.0f};
         std::optional<Common::UnitId> attack;
         std::optional<Common::UnitId> pickup;
     };

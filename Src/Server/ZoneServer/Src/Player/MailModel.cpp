@@ -101,7 +101,8 @@ EErrorCode MailModel::RemoveExpiredMails(const int64_t nowUt, const size_t maxCo
     return EErrorCode::Success;
 }
 
-EErrorCode MailModel::PostponeAndRemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork)
+EErrorCode MailModel::PostponeAndRemoveExpiredMails(const int64_t nowUt, const size_t maxCount,
+                                                    Core::UnitOfWork& unitOfWork)
 {
     PostponeExpiry(nowUt);
     return RemoveExpiredMails(nowUt, maxCount, unitOfWork);

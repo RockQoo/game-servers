@@ -16,7 +16,8 @@ class BroadcastProcessor final : public Core::MessageProcessor
 {
 public:
     // 전제: perf 를 가진 존(Zone)이 이 처리기보다 오래 산다(ZoneApp 이 레인을 먼저 버린다).
-    BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink, const uint32_t maxSendBody, ZonePerf& perf);
+    BroadcastProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink, const uint32_t maxSendBody,
+                       ZonePerf& perf);
 
     [[nodiscard]] std::string_view Name() const override { return "Broadcast"; }
     void RegistHandler() override;

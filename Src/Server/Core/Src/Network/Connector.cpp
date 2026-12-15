@@ -179,7 +179,8 @@ namespace Core
         if (!_tracker.Add(session))
         {
             _finished.store(true, std::memory_order_release);
-            return;   // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다
+            // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다
+            return;
         }
         _handler.OnSessionOpened(session);
         // 열림 통지 뒤에 세운다: "맺었다"를 보고 핸들러에 링크가 없으면 다시 연결하는 쪽(BotServer)이 두 번째 연결을 열지 않게.

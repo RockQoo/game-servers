@@ -126,7 +126,10 @@ namespace Core
         }
 
         // 전제: 레인 시작 전에 한 번 정한다(Core::EnablePerfMetrics) -- 레인은 시작할 때 한 번만 읽는다.
-        static void SetActivityEnabled(const bool enabled) noexcept { ActivityEnabled().store(enabled, std::memory_order_relaxed); }
+        static void SetActivityEnabled(const bool enabled) noexcept
+        {
+            ActivityEnabled().store(enabled, std::memory_order_relaxed);
+        }
 
     private:
         // C4324(맞춤 때문에 채움)는 의도한 것 -- Activity 를 캐시 라인에 맞춘다.
@@ -238,7 +241,8 @@ namespace Core
                 _handle.Record(handled);
                 if (counted)
                 {
-                    Bump(lane.activity.busyNs, static_cast<int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(handled).count()));
+                    Bump(lane.activity.busyNs,
+                         static_cast<int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(handled).count()));
                 }
                 if (handledSinceWake >= 0)
                 {

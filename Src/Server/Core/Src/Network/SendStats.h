@@ -49,7 +49,8 @@ namespace Core
         {
             uint64_t pendingFrames{};
             uint64_t pendingBytes{};
-            uint64_t peakDepth{};      // 지난 Take 이후 한 세션의 최대 큐 길이
+            // 지난 Take 이후 한 세션의 최대 큐 길이
+            uint64_t peakDepth{};
             SessionId peakSessionId{};
 
             [[nodiscard]] bool IsIdle() const noexcept { return pendingFrames == 0 && peakDepth == 0; }

@@ -19,8 +19,10 @@ struct ZoneSpawnList
     {
         const MonsterSpec* spec{};
         Common::Position offset{};
-        std::optional<std::chrono::milliseconds> respawn;   // 시체가 사라진 뒤부터 센다
-        std::optional<std::chrono::milliseconds> corpse;    // 없으면 기본(MonsterSpawner::Timing)
+        // 시체가 사라진 뒤부터 센다
+        std::optional<std::chrono::milliseconds> respawn;
+        // 없으면 기본(MonsterSpawner::Timing)
+        std::optional<std::chrono::milliseconds> corpse;
     };
     std::vector<Fixed> fixed;
 };
@@ -30,5 +32,6 @@ struct SpawnRow;
 
 // SpawnTable::PostLoad 가 배수 1로 모든 존을, ZoneApp 이 spawn.scale 이 1 보다 크면 맡은 존을 다시 만든다(GameData 는 바뀌지 않으므로
 // 배수 목록은 존 생성 때 한 번 쓰고 버린다). scale 은 한 점 자리(count 1)에 곱하지 않고, 1 보다 크면 max_monsters 를 보지 않는다.
-[[nodiscard]] ZoneSpawnList BuildZoneSpawnList(const GameData& data, std::span<const SpawnRow> rows, Common::ZoneId zoneId,
-                                               int32_t scale, const std::function<std::string(size_t)>& where);
+[[nodiscard]] ZoneSpawnList BuildZoneSpawnList(const GameData& data, std::span<const SpawnRow> rows,
+                                               Common::ZoneId zoneId, int32_t scale,
+                                               const std::function<std::string(size_t)>& where);

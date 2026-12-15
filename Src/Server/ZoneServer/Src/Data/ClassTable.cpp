@@ -19,8 +19,8 @@ void ClassTable::OnLoaded(const Core::CsvFile& file)
     {
         if (row.key != Common::ClassKeyOf(row.id))
         {
-            Fail(std::format("{} id {} 의 key 는 '{}' 여야 한다: '{}'", Where(static_cast<size_t>(index), "key"), std::to_underlying(row.id),
-                             Common::ClassKeyOf(row.id), row.key));
+            Fail(std::format("{} id {} 의 key 는 '{}' 여야 한다: '{}'", Where(static_cast<size_t>(index), "key"),
+                             std::to_underlying(row.id), Common::ClassKeyOf(row.id), row.key));
         }
         _specs.push_back(ClassSpec{
             .classId = row.id,
@@ -57,7 +57,8 @@ void ClassTable::PostLoad(const GameData& data)
             // 첫 칸은 기본 공격(대상에게 쓰는 기술)이다. 자기 효과를 두면 기본 공격이 없어진다.
             if (index == 0 && skill->IsSelf())
             {
-                Fail(std::format("{} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {}", Where(static_cast<size_t>(rowIndex), "skills"), id));
+                Fail(std::format("{} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {}",
+                                 Where(static_cast<size_t>(rowIndex), "skills"), id));
             }
             spec.skills[static_cast<size_t>(index)] = *skill;
         }

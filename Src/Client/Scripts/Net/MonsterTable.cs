@@ -19,7 +19,8 @@ public sealed partial class MonsterTable
             var look = _rows[index];
             if (!modelExists(look.Model))
             {
-                throw new InvalidDataException($"{Where(index, "model")} 모델 '{look.Model}' 이 없다(Src/Client/Assets/Models/{look.Model}.glb)");
+                throw new InvalidDataException(
+                    $"{Where(index, "model")} 모델 '{look.Model}' 이 없다(Src/Client/Assets/Models/{look.Model}.glb)");
             }
         }
     }

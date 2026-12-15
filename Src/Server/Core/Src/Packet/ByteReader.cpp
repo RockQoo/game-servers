@@ -33,4 +33,4 @@ namespace Core
         }
         return count;
     }
-} // namespace Core
+}

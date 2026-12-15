@@ -15,8 +15,9 @@ struct GatewayConfig
     uint16_t worldPort{9100};
     size_t ioThreadCount{2};
 
-    // maxClientBodyBytes = 클라이언트 포트에서 받는 것, maxBodyBytes = 그 밖 전부(World 링크 양방향 + 클라이언트에게 보내기).
-    // maxClientBodyBytes + 사람 단위 봉투(18) ≤ maxBodyBytes 여야 기동한다(GatewayConfig.cpp). 그래서 실제 끝은 64MB 가 아니라 maxBodyBytes - 18.
+    // maxClientBodyBytes = 클라이언트 포트에서 받는 것, maxBodyBytes = 그 밖 전부(World 링크 양방향 + 클라이언트에게
+    // 보내기). maxClientBodyBytes + 사람 단위 봉투(18) ≤ maxBodyBytes 여야 기동한다(GatewayConfig.cpp). 그래서 실제
+    // 끝은 64MB 가 아니라 maxBodyBytes - 18.
     uint32_t maxClientBodyBytes{static_cast<uint32_t>(Common::kMaxClientSendBodyBytes)};
     uint32_t maxBodyBytes{static_cast<uint32_t>(Common::kMaxFrameBodyBytes)};
 
@@ -25,9 +26,11 @@ struct GatewayConfig
     std::chrono::milliseconds loginCheckInterval{500};
 
     // ping 이 닿지 않는 반쯤 열린 연결을 OS 가 정리하게 하는 마지막 그물(약 110초 뒤, WinsockExtensions.cpp SetKeepAlive).
-    Core::TcpKeepAlive tcpKeepAlive{.idle = std::chrono::milliseconds{60000}, .interval = std::chrono::milliseconds{5000}};
+    Core::TcpKeepAlive tcpKeepAlive{.idle = std::chrono::milliseconds{60000},
+                                    .interval = std::chrono::milliseconds{5000}};
 
-    std::chrono::milliseconds perfInterval{0};   // 0 = 끔
+    // 0 = 끔
+    std::chrono::milliseconds perfInterval{0};
     // perf_ms 가 0 이면 이 값과 상관없이 끈다. 0 이면 [Perf] 줄은 찍되 위치별 할당은 세지 않는다(계수기 비용을 빼고 잴 때).
     bool countAllocs{true};
 };

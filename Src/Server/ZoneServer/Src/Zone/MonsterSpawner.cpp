@@ -66,7 +66,8 @@ void MonsterSpawner::Spawn(const size_t index)
 {
     auto& slot = _slots[index];
     slot.unitId = Common::UnitId{Core::Ruid::Create()};
-    Core::CountAlloc(Core::EAllocSite::Entity);   // 몬스터 하나(컴포넌트 칸 포함)
+    // 몬스터 하나(컴포넌트 칸 포함)
+    Core::CountAlloc(Core::EAllocSite::Entity);
     (void)_zone.Units().AddUnit(std::make_shared<Monster>(slot.unitId, _zone.GetZoneId(), slot.home, *slot.spec));
     _slotOfUnit.emplace(slot.unitId, index);
     ++_spawnedTotal;

@@ -55,7 +55,10 @@ namespace
     {
         PlaceRow();
         std::map<int64_t, ERange> ranges;
-        _grid.ForEachVisible(UnitId{1}, [&](const Unit& unit, const ERange range) { ranges[unit.GetUnitId().Value()] = range; });
+        _grid.ForEachVisible(UnitId{1}, [&](const Unit& unit, const ERange range)
+        {
+            ranges[unit.GetUnitId().Value()] = range;
+        });
 
         EXPECT_EQ(ranges, (std::map<int64_t, ERange>{{1, ERange::Near}, {2, ERange::Near}, {3, ERange::Far}}))
             << "자기와 옆 칸은 Near, 두 칸 떨어지면 Far, 세 칸부터 안 보인다";

@@ -85,7 +85,8 @@ public partial class Hud
             OwnWorld3D = true,
             TransparentBg = true,
             Size = new Vector2I(IconSize, IconSize),
-            RenderTargetUpdateMode = SubViewport.UpdateMode.Once,   // 움직이지 않으므로 한 번만 그린다
+            // 움직이지 않으므로 한 번만 그린다
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Once,
         };
         container.AddChild(viewport);
 
@@ -138,7 +139,8 @@ public partial class Hud
 
         var start = from - (token.Size / 2);
         var end = _bagIcon.GlobalPosition + (_bagIcon.Size / 2) - (token.Size / 2);
-        var lift = new Vector2(0, -Mathf.Max(80f, start.DistanceTo(end) * 0.35f));   // 위로 볼록한 곡선
+        // 위로 볼록한 곡선
+        var lift = new Vector2(0, -Mathf.Max(80f, start.DistanceTo(end) * 0.35f));
         token.Position = start;
 
         var tween = token.CreateTween();
@@ -146,7 +148,8 @@ public partial class Hud
         {
             var u = 1 - t;
             var control = ((start + end) / 2) + lift;
-            token.Position = (u * u * start) + (2 * u * t * control) + (t * t * end);   // 2차 베지어
+            // 2차 베지어
+            token.Position = (u * u * start) + (2 * u * t * control) + (t * t * end);
             token.Scale = Vector2.One * Mathf.Lerp(1.3f, 0.7f, t);
         }), 0f, 1f, 0.6).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Sine);
         tween.TweenCallback(Callable.From(() =>
@@ -161,7 +164,8 @@ public partial class Hud
         _bagBounce?.Kill();
         icon.Scale = Vector2.One * 1.25f;
         _bagBounce = icon.CreateTween();
-        _bagBounce.TweenProperty(icon, "scale", Vector2.One, 0.35).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Back);
+        _bagBounce.TweenProperty(icon, "scale", Vector2.One, 0.35).SetEase(Tween.EaseType.Out)
+            .SetTrans(Tween.TransitionType.Back);
     }
 
     // ---- 가방 창 ----
@@ -232,7 +236,9 @@ public partial class Hud
     private PanelContainer FilledSlot(Packets.ItemStack stack)
     {
         var potion = GameData.Instance.ItemTable.Find(stack.TemplateId) is { } item && Shop.IsPotion(item);
-        var slot = Slot($"{LootView.NameOf(stack.TemplateId)} x{stack.Count}\nitemId {stack.ItemId}{(potion ? "\n눌러서 먹기" : string.Empty)}");
+        var slot = Slot(
+            $"{LootView.NameOf(stack.TemplateId)} x{stack.Count}\nitemId " +
+            $"{stack.ItemId}{(potion ? "\n눌러서 먹기" : string.Empty)}");
         if (potion)
         {
             slot.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
@@ -276,7 +282,11 @@ public partial class Hud
         _mailHeader = UiKit.Label(box, "우편함", 20, UiKit.Accent);
 
         var columns = UiKit.HBox(box, 12);
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(240, 300), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(240, 300),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        };
         columns.AddChild(scroll);
         _mailList = UiKit.VBox(scroll, 4);
         _mailList.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

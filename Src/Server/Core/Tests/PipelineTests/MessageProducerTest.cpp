@@ -186,10 +186,14 @@ namespace
         const auto target = producer.AddProcessor(std::move(processor));
         producer.Start();
 
-        Push(producer, ProcessorId{}, ETestMsg::Record, 1);       // 무효 id
-        Push(producer, ProcessorId{5}, ETestMsg::Record, 1);      // 없는 프로세서
-        Push(producer, target, ETestMsg::Unregistered, 1);        // 등록 안 된 메시지
-        Push(producer, target, ETestMsg::Record, 1, 42);          // 정상
+        // 무효 id
+        Push(producer, ProcessorId{}, ETestMsg::Record, 1);
+        // 없는 프로세서
+        Push(producer, ProcessorId{5}, ETestMsg::Record, 1);
+        // 등록 안 된 메시지
+        Push(producer, target, ETestMsg::Unregistered, 1);
+        // 정상
+        Push(producer, target, ETestMsg::Record, 1, 42);
         ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == 1; }));
         producer.Stop();
 
@@ -222,7 +226,8 @@ namespace
         const auto target = producer.AddProcessor(std::move(processor));
         producer.Start();
 
-        constexpr int32_t kCount = 200;  // 2ms × 100(레인당) = 약 200ms 분량
+        // 2ms × 100(레인당) = 약 200ms 분량
+        constexpr int32_t kCount = 200;
         for (int32_t i = 0; i < kCount; ++i)
         {
             Push(producer, target, ETestMsg::Slow, i);
@@ -241,7 +246,8 @@ namespace
 
         for (int32_t i = 0; i < 10; ++i)
         {
-            Push(producer, target, ETestMsg::Slow, 0);  // 해시를 끄면 주인 0 은 레인 0
+            // 해시를 끄면 주인 0 은 레인 0
+            Push(producer, target, ETestMsg::Slow, 0);
         }
         ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == 10; }));
         producer.Stop();
@@ -291,7 +297,8 @@ namespace
         {
             Push(producer, target, ETestMsg::Slow, 0);
             ASSERT_TRUE(WaitUntil([&] { return recorder->handled.load() == i + 1; }));
-            std::this_thread::sleep_for(20ms);   // 다시 잠들 시간
+            // 다시 잠들 시간
+            std::this_thread::sleep_for(20ms);
         }
 
         const auto activity = producer.TakeActivity(0);

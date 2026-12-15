@@ -11,7 +11,8 @@ class LootComponent final
 {
 public:
     static constexpr EUnitComponent kSlot = EUnitComponent::Loot;
-    static constexpr ETickMode kTickMode = ETickMode::None;   // 사라지는 시각은 LootSpawner 가 센다
+    // 사라지는 시각은 LootSpawner 가 센다
+    static constexpr ETickMode kTickMode = ETickMode::None;
 
     LootComponent(const Common::ItemTemplateId templateId, const int32_t amount) noexcept
         : _templateId(templateId)

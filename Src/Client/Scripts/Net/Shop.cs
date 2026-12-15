@@ -18,7 +18,8 @@ public static class Shop
             .OfType<ItemRow>()];
 
     /// <summary>npcs.csv 좌표는 존 왼쪽 아래 기준이다(서버 PlayerShop 과 같은 셈).</summary>
-    public static (float X, float Y) PositionOf(NpcRow npc) => (ZoneLayout.MinXOf(npc.Zone) + npc.X, ZoneLayout.MinYOf(npc.Zone) + npc.Y);
+    public static (float X, float Y) PositionOf(NpcRow npc) =>
+        (ZoneLayout.MinXOf(npc.Zone) + npc.X, ZoneLayout.MinYOf(npc.Zone) + npc.Y);
 
     /// <summary>서버는 거리 &lt;= ShopRange 를 받는다. 이동 확정이 틱 끝이라 조금 안쪽에서만 보낸다.</summary>
     public static bool InRange(NpcRow npc, float x, float y, float margin = 1f)
@@ -68,7 +69,8 @@ public sealed partial class NpcTable
             var npc = _rows[index];
             if (!modelExists(npc.Model))
             {
-                throw new InvalidDataException($"{Where(index, "model")} 모델 '{npc.Model}' 이 없다(Src/Client/Assets/Models/{npc.Model}.glb)");
+                throw new InvalidDataException(
+                    $"{Where(index, "model")} 모델 '{npc.Model}' 이 없다(Src/Client/Assets/Models/{npc.Model}.glb)");
             }
         }
     }

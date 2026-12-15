@@ -68,10 +68,12 @@ void TickProcessor::OnZoneTick(const Core::OwnerId& /*owner*/, const ZoneTickBod
     }
 }
 
-Common::Z2WZoneTransfer TickProcessor::ToZoneTransfer(const Common::ZoneId from, const Player& player, const float x, const float y)
+Common::Z2WZoneTransfer TickProcessor::ToZoneTransfer(const Common::ZoneId from, const Player& player, const float x,
+                                                      const float y)
 {
     return Common::Z2WZoneTransfer{
-        .zoneId = from,   // 보내는 쪽 존이다(목표가 아니다)
+        // 보내는 쪽 존이다(목표가 아니다)
+        .zoneId = from,
         .x = x,
         .y = y,
         .moveRejects = player.Get<MoveComponent>()->GetRejects(),
@@ -80,7 +82,8 @@ Common::Z2WZoneTransfer TickProcessor::ToZoneTransfer(const Common::ZoneId from,
 
 KillLootBody TickProcessor::ToKillLootBody(KillLoot&& killLoot)
 {
-    return KillLootBody{.playerId = killLoot.killer, .killer = std::move(killLoot.killerObject), .loots = std::move(killLoot.loots),
+    return KillLootBody{.playerId = killLoot.killer, .killer = std::move(killLoot.killerObject),
+                        .loots = std::move(killLoot.loots),
                         .exp = killLoot.exp};
 }
 

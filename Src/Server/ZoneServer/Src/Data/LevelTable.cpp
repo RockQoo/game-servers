@@ -25,15 +25,17 @@ void LevelTable::OnLoaded(const Core::CsvFile& file)
         }
         if (row.level == 1 && (row.hpPct != 100 || row.attackPct != 100))
         {
-            Fail(std::format("{} 레벨 1 의 hp_pct·attack_pct 는 100 이어야 한다(직업 수치 그대로 시작): {}·{}", Where(at, "hp_pct"), row.hpPct,
-                             row.attackPct));
+            Fail(std::format("{} 레벨 1 의 hp_pct·attack_pct 는 100 이어야 한다(직업 수치 그대로 시작): {}·{}",
+                             Where(at, "hp_pct"), row.hpPct, row.attackPct));
         }
         // 앞 줄이 0(최대)인데 뒷줄이 또 있으면 그 줄에는 닿지 못한다.
         if (!_specs.empty() && _specs.back().IsMax())
         {
-            Fail(std::format("{} 레벨 {} 의 exp_to_next 가 0(최대 레벨)인데 뒤에 줄이 더 있다", Where(at, "level"), _specs.back().level));
+            Fail(std::format("{} 레벨 {} 의 exp_to_next 가 0(최대 레벨)인데 뒤에 줄이 더 있다", Where(at, "level"),
+                             _specs.back().level));
         }
-        _specs.push_back(LevelSpec{.level = row.level, .expToNext = row.expToNext, .hpPct = row.hpPct, .attackPct = row.attackPct, .mpPct = row.mpPct});
+        _specs.push_back(LevelSpec{.level = row.level, .expToNext = row.expToNext, .hpPct = row.hpPct,
+                                   .attackPct = row.attackPct, .mpPct = row.mpPct});
     }
 
     if (_specs.empty())

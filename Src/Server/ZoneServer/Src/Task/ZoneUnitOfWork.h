@@ -51,7 +51,10 @@ public:
 
     // 롤백한 뒤(모델 되돌리기 다음, 오류 결과 전) 건 순서대로 부른다: 모델 밖에서 미리 바꾼 표시(룻의 MarkTaken 등)를 되돌리려고 둔다.
     // 예외는 콜백마다 삼킨다(Error 로그). 커밋되면 부르지 않는다.
-    void OnRolledBack(std::move_only_function<void()> onRolledBack) { _onRolledBack.push_back(std::move(onRolledBack)); }
+    void OnRolledBack(std::move_only_function<void()> onRolledBack)
+    {
+        _onRolledBack.push_back(std::move(onRolledBack));
+    }
 
     // 결말이 다 나간 뒤(성공이면 World 스트림·Z2CTaskResult 를 넘긴 뒤, 실패면 오류 결과 뒤) 최종 오류 코드(성공 0)로 한 번 부른다.
     // 성공으로 정한 뒤 보내기 전에 던졌으면 TaskSendFailed 다(태스크 결과가 안 갔다).
@@ -66,8 +69,10 @@ public:
         BeforeMakeTaskRecords,
         BeforeWorldStreamBytes,
         BeforeTaskResultBytes,
-        BeforeErrorResult,       // 되돌린 뒤 오류 결과를 보내기 전(롤백 중 단계)
-        BeforeSendFrames,        // 성공 판정·OnCommitted 뒤 프레임을 넘기기 전(판정 뒤 단계)
+        // 되돌린 뒤 오류 결과를 보내기 전(롤백 중 단계)
+        BeforeErrorResult,
+        // 성공 판정·OnCommitted 뒤 프레임을 넘기기 전(판정 뒤 단계)
+        BeforeSendFrames,
     };
     static inline std::atomic<void (*)(EFaultPointForTest)> s_faultHookForTest{nullptr};
 
@@ -79,7 +84,8 @@ private:
     // 판정 앞에서 프레임까지 다 만든다(만드는 중 예외·보내기 상한 초과 = 롤백). 판정 뒤에는 넘기기만 한다.
     struct CommitBytes
     {
-        Core::Session::SPtr session;   // 없으면(몬스터·끊김) frames 도 비어 있다.
+        // 없으면(몬스터·끊김) frames 도 비어 있다.
+        Core::Session::SPtr session;
         // Z2WPlayerStream 다음 Z2WRelay(Z2CTaskResult) 두 프레임을 한 덩어리로: SendFrames 한 번에 둘 다 들어가거나 둘 다 안 들어간다.
         std::vector<byte> frames;
     };

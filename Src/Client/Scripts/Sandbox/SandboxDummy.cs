@@ -21,7 +21,8 @@ public sealed partial class SandboxDummy : Node3D
     private Vector3 _knockTo;
     private double _knockT = -1;
     private double _sinceHit = 10;
-    private double _busyFor;   // 피격·넉백 클립이 끝날 때까지
+    // 피격·넉백 클립이 끝날 때까지
+    private double _busyFor;
 
     public SandboxDummy(SandboxActor actor, Vector3 home)
     {
@@ -53,7 +54,8 @@ public sealed partial class SandboxDummy : Node3D
 
         UpdateBar();
         _actor.Flash();
-        _actor.FloatText(hit.Damage.ToString(), hit.Knockback != 0 ? UiKit.Accent : Colors.White, size: hit.Knockback != 0 ? 80 : 64);
+        _actor.FloatText(hit.Damage.ToString(), hit.Knockback != 0 ? UiKit.Accent : Colors.White,
+            size: hit.Knockback != 0 ? 80 : 64);
         FaceTowards(hit.From);
         _sinceHit = 0;
 
@@ -63,9 +65,11 @@ public sealed partial class SandboxDummy : Node3D
             var away = Position - hit.From;
             away.Y = 0;
             _knockFrom = Position;
-            _knockTo = Position + (away.LengthSquared() > 0.0001f ? away.Normalized() : Vector3.Forward) * hit.Knockback;
+            _knockTo =
+                Position + (away.LengthSquared() > 0.0001f ? away.Normalized() : Vector3.Forward) * hit.Knockback;
             _knockT = 0;
-            var big = hit.Knockback >= 2.5f;   // 끌려올 때는 넘어지지 않는다
+            // 끌려올 때는 넘어지지 않는다
+            var big = hit.Knockback >= 2.5f;
             var clip = big ? "knockback" : "hit";
             _actor.Play(clip, blend: 0.05, restart: true);
             _busyFor = _actor.ClipLength(clip);
@@ -86,7 +90,8 @@ public sealed partial class SandboxDummy : Node3D
         {
             _knockT += delta / KnockbackSeconds;
             var t = (float)Math.Min(_knockT, 1.0);
-            Position = _knockFrom.Lerp(_knockTo, 1f - ((1f - t) * (1f - t)));   // 처음에 세게, 끝에 느리게
+            // 처음에 세게, 끝에 느리게
+            Position = _knockFrom.Lerp(_knockTo, 1f - ((1f - t) * (1f - t)));
             if (_knockT >= 1)
             {
                 _knockT = -1;

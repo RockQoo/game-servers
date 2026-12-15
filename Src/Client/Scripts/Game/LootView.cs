@@ -66,7 +66,8 @@ public partial class LootView : Node3D
         tween.TweenMethod(Callable.From<float>(t =>
         {
             var end = IsInstanceValid(taker) ? taker.GlobalPosition + new Vector3(0, height, 0) : start;
-            GlobalPosition = start.Lerp(end, t) + new Vector3(0, Mathf.Sin(t * Mathf.Pi) * 0.6f, 0);   // 살짝 포물선
+            // 살짝 포물선
+            GlobalPosition = start.Lerp(end, t) + new Vector3(0, Mathf.Sin(t * Mathf.Pi) * 0.6f, 0);
         }), 0f, 1f, 0.35).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
         tween.TweenProperty(this, "scale", Vector3.One * 0.3f, 0.35).SetEase(Tween.EaseType.In);
         tween.Chain().TweenCallback(Callable.From(QueueFree));

@@ -16,7 +16,8 @@ public static class PacketBytes
         Assert.AreEqual(expectedHex, Convert.ToHexString(Packets.ToBytes(parsed)), $"{typeof(T).Name}: 읽어 다시 쓴 바이트");
         if (expected.Length > 0)
         {
-            Assert.IsFalse(Packets.TryRead<T>(expected.AsSpan(0, expected.Length - 1), out _), $"{typeof(T).Name}: 한 바이트 모자란데 읽혔다");
+            Assert.IsFalse(Packets.TryRead<T>(expected.AsSpan(0, expected.Length - 1), out _),
+                $"{typeof(T).Name}: 한 바이트 모자란데 읽혔다");
         }
     }
 }
@@ -28,8 +29,10 @@ public sealed class PacketLimitTests
     [TestMethod]
     public void BodyLimitsMatchTheDecision()
     {
-        Assert.AreEqual(65536, typeof(Packets).GetField(nameof(Packets.MaxClientSendBodyBytes))!.GetValue(null), "상수라 리플렉션으로 읽는다(항상 참 어설션 경고)");
+        Assert.AreEqual(65536, typeof(Packets).GetField(nameof(Packets.MaxClientSendBodyBytes))!.GetValue(null),
+            "상수라 리플렉션으로 읽는다(항상 참 어설션 경고)");
         Assert.AreEqual(1048576, typeof(Packets).GetField(nameof(Packets.MaxFrameBodyBytes))!.GetValue(null));
-        Assert.AreEqual(6, typeof(Packets).GetField(nameof(Packets.HeaderSize))!.GetValue(null), "헤더 [bodySize:4][id:2]");
+        Assert.AreEqual(6, typeof(Packets).GetField(nameof(Packets.HeaderSize))!.GetValue(null),
+            "헤더 [bodySize:4][id:2]");
     }
 }

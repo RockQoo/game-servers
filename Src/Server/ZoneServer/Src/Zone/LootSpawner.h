@@ -39,7 +39,8 @@ public:
     LootSpawner& operator=(const LootSpawner&) = delete;
 
     // 골드는 늘, 아이템은 spec.dropChance 확률로(dropPick Random 이면 종류도 무작위). 돌려준 id 로 처치자 즉시 지급이 줍는다(Zone::OfferKillLoot).
-    std::vector<Common::UnitId> Drop(const MonsterSpec& spec, const Common::Position position, const Clock::time_point now);
+    std::vector<Common::UnitId> Drop(const MonsterSpec& spec, const Common::Position position,
+                                     const Clock::time_point now);
 
     void Tick(const Clock::time_point now);
 
@@ -58,13 +59,14 @@ private:
     // drop_pick random 의 풀: items.csv 의 재료(material) 전부.
     [[nodiscard]] const std::vector<Common::ItemTemplateId>& RandomPool();
 
-    [[nodiscard]] Common::UnitId Spawn(const Common::Position position, const Common::ItemTemplateId templateId, const int32_t amount,
-                                       const Clock::time_point now);
+    [[nodiscard]] Common::UnitId Spawn(const Common::Position position, const Common::ItemTemplateId templateId,
+                                       const int32_t amount, const Clock::time_point now);
 
     Zone& _zone;
     const Config _config;
     std::mt19937 _random;
-    std::vector<Active> _active;   // 만기 시각 순(같으면 넣은 순)
+    // 만기 시각 순(같으면 넣은 순)
+    std::vector<Active> _active;
     std::optional<std::vector<Common::ItemTemplateId>> _randomPool;
     uint64_t _droppedTotal{};
     uint64_t _expiredTotal{};

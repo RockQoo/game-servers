@@ -19,8 +19,10 @@ public:
 
     enum class EKind : uint8_t
     {
-        Offline,   // 사람이 맡긴 캐릭터. 일회용 토큰으로 한 번 들어오고 끊기면 끝
-        Dev,       // 개발 봇. 증명 값 + 일반 로그인, 끊기면 BotManager 가 다시 붙인다
+        // 사람이 맡긴 캐릭터. 일회용 토큰으로 한 번 들어오고 끊기면 끝
+        Offline,
+        // 개발 봇. 증명 값 + 일반 로그인, 끊기면 BotManager 가 다시 붙인다
+        Dev,
     };
 
     enum class EPhase : uint8_t
@@ -28,7 +30,8 @@ public:
         Connecting,
         LoggingIn,
         InGame,
-        Finished,   // 다시 쓰지 않는다. 접속이 남았으면 닫기를 요청해 둔 상태
+        // 다시 쓰지 않는다. 접속이 남았으면 닫기를 요청해 둔 상태
+        Finished,
     };
 
     struct Setup
@@ -52,7 +55,8 @@ public:
 
     // ── I/O 스레드 ──
     void OnSessionOpened(const Core::Session::SPtr& session) override;
-    void OnPacket(const Core::Session::SPtr& session, const Core::PacketHeader& header, std::span<const byte> payload) override;
+    void OnPacket(const Core::Session::SPtr& session, const Core::PacketHeader& header,
+                  std::span<const byte> payload) override;
     void OnClosed(const Core::Session::SPtr& session, const std::error_code& reason) override;
 
     // ── 틱 스레드 ──

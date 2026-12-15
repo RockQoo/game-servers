@@ -19,9 +19,12 @@ public:
 
     enum class EAuthResult : uint8_t
     {
-        Completed,       // 색인을 걸고 인증을 세웠다
-        Disconnected,    // 그 사이 접속이 끊겨 표에 그 객체가 없다
-        PlayerIdTaken,   // 다른 접속이 이미 그 playerId 로 색인돼 있다(아무것도 바꾸지 않았다)
+        // 색인을 걸고 인증을 세웠다
+        Completed,
+        // 그 사이 접속이 끊겨 표에 그 객체가 없다
+        Disconnected,
+        // 다른 접속이 이미 그 playerId 로 색인돼 있다(아무것도 바꾸지 않았다)
+        PlayerIdTaken,
     };
 
     // connectedAt: 무패킷 시간 초과는 로그인 전에도 여기서부터 센다.

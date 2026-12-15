@@ -23,7 +23,8 @@ namespace Core
     public:
         static constexpr int32_t kSubBucketBits = 4;
         static constexpr int32_t kSubBucketCount = 1 << kSubBucketBits;
-        static constexpr int32_t kMaxBits = 36;       // 2^36ns ≈ 68.7초
+        // 2^36ns ≈ 68.7초
+        static constexpr int32_t kMaxBits = 36;
         static constexpr size_t kBucketCount = static_cast<size_t>(kMaxBits - kSubBucketBits + 1) * kSubBucketCount;
 
         LatencyHistogram() = default;

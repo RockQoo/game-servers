@@ -39,9 +39,12 @@ namespace Core
         // 시계 역행 때 중복 대신 정체를 택하므로, 조용히 느려지지 않게 횟수를 밖으로 낸다.
         struct Health
         {
-            int64_t clockRollbackCount{};      // 시계 역행을 감지한 횟수(CAS 재시도마다 센다)
-            int64_t maxRollbackMs{};           // 그중 가장 크게 뒤로 간 폭(ms)
-            int64_t sequenceExhaustedCount{};  // 한 밀리초의 시퀀스를 다 써서 대기한 횟수
+            // 시계 역행을 감지한 횟수(CAS 재시도마다 센다)
+            int64_t clockRollbackCount{};
+            // 그중 가장 크게 뒤로 간 폭(ms)
+            int64_t maxRollbackMs{};
+            // 한 밀리초의 시퀀스를 다 써서 대기한 횟수
+            int64_t sequenceExhaustedCount{};
         };
 
         // 한 번만 성공한다: 재초기화하면 _lastStamp 가 리셋돼 이미 나간 id 를 다시 발급한다.
@@ -73,7 +76,8 @@ namespace Core
     class Ruid final
     {
     public:
-        Ruid() = delete;   // 인스턴스로 만들지 않는다. 필요하면 RuidGenerator를 쓴다.
+        // 인스턴스로 만들지 않는다. 필요하면 RuidGenerator를 쓴다.
+        Ruid() = delete;
 
         using Health = RuidGenerator::Health;
 

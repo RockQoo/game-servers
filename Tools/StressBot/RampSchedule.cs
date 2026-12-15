@@ -15,7 +15,8 @@ public static class RampSchedule
     // NumberStyles.Float: 기본값(AllowThousands)이면 "0,5" 가 오류 없이 5 로 읽힌다.
     public static double ParseRate(string text)
     {
-        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var perSecond) && IsValidRate(perSecond)
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var perSecond)
+            && IsValidRate(perSecond)
             ? perSecond
             : throw new ArgumentException($"--ramp={text} 은 {MinRate} 이상 {MaxRate} 이하의 수여야 한다(초당 접속 수)");
     }
@@ -44,7 +45,8 @@ public static class RampSchedule
     // 간격마다 Delay 하면 Windows 타이머 해상도(약 15.6ms)로 깨어나 --ramp=50 이 초당 약 32명이 된다.
     // 그래서 예정 시각까지 남은 시간만 기다리고, 늦었으면 바로 띄워 평균 속도를 맞춘다(NextDue).
     public static async Task RunAsync<T>(IEnumerable<T> items, double perSecond, Func<TimeSpan> clock,
-                                         Func<TimeSpan, CancellationToken, Task> delay, Action<T> launch, CancellationToken token)
+                                         Func<TimeSpan, CancellationToken, Task> delay, Action<T> launch,
+                                         CancellationToken token)
     {
         var due = TimeSpan.Zero;
         foreach (var item in items)

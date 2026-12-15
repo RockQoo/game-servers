@@ -11,7 +11,8 @@ namespace Core
         Network,
         Packet,
         Thread,
-        Perf,      // Scripts/perf.ps1 이 이 줄을 모은다
+        // Scripts/perf.ps1 이 이 줄을 모은다
+        Perf,
     };
 
     // LogEntry 가 ADL 로 찾는다.

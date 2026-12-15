@@ -19,28 +19,43 @@ namespace Common
     // 앞 세 필드는 순서를 바꾸지 않는다 -- 몬스터 공격·테스트가 {사거리, 쿨다운, 피해} 순서로 만든다.
     struct SkillSpec
     {
-        using Key = SkillId;   // GetGameData().Get<Common::SkillSpec>(id)
+        // GetGameData().Get<Common::SkillSpec>(id)
+        using Key = SkillId;
 
-        float range{};          // 월드 단위(존 한 변 200). 0 이면 대상 없이 시전자 둘레(Circle + Self)
+        // 월드 단위(존 한 변 200). 0 이면 대상 없이 시전자 둘레(Circle + Self)
+        float range{};
         int64_t cooldownMs{};
         int32_t damage{};
 
         SkillId id{};
         ESkillShape shape{ESkillShape::Single};
         ESkillOrigin origin{ESkillOrigin::Target};
-        float size{};           // Circle 반지름 / Fan 반지름 / Line 길이
-        float angleDeg{};       // Fan 전체 각(도)
-        float width{};          // Line 전체 폭
-        int64_t castMs{};       // 0 이면 바로 쓴다. 시전 중 움직이면 취소. 범위 기술만(한 대상은 0)
-        float projectileSpeed{};   // 0 이면 바로 맞는다. Single 만, 대상을 따라간다
-        uint8_t maxTargets{};   // 가까운 것부터. 0 = 제한 없음
-        ESkillEffect effect{ESkillEffect::None};   // Self 만
-        int64_t durationMs{};   // Self 만, 쓰는 순간부터
-        int32_t mpCost{};       // MP 를 쓰는 유닛만 본다(CombatComponent::TryBeginSkill)
-        float knockback{};      // 맞은 몬스터를 옮기는 거리(+ 밀기, - 끌어당기기). CombatResolver::KnockBack
+        // Circle 반지름 / Fan 반지름 / Line 길이
+        float size{};
+        // Fan 전체 각(도)
+        float angleDeg{};
+        // Line 전체 폭
+        float width{};
+        // 0 이면 바로 쓴다. 시전 중 움직이면 취소. 범위 기술만(한 대상은 0)
+        int64_t castMs{};
+        // 0 이면 바로 맞는다. Single 만, 대상을 따라간다
+        float projectileSpeed{};
+        // 가까운 것부터. 0 = 제한 없음
+        uint8_t maxTargets{};
+        // Self 만
+        ESkillEffect effect{ESkillEffect::None};
+        // Self 만, 쓰는 순간부터
+        int64_t durationMs{};
+        // MP 를 쓰는 유닛만 본다(CombatComponent::TryBeginSkill)
+        int32_t mpCost{};
+        // 맞은 몬스터를 옮기는 거리(+ 밀기, - 끌어당기기). CombatResolver::KnockBack
+        float knockback{};
 
         [[nodiscard]] constexpr bool IsSelf() const noexcept { return shape == ESkillShape::Self; }
-        [[nodiscard]] constexpr bool IsArea() const noexcept { return shape != ESkillShape::Single && shape != ESkillShape::Self; }
+        [[nodiscard]] constexpr bool IsArea() const noexcept
+        {
+            return shape != ESkillShape::Single && shape != ESkillShape::Self;
+        }
         [[nodiscard]] constexpr bool NeedsTarget() const noexcept
         {
             return !IsSelf() && !(shape == ESkillShape::Circle && origin == ESkillOrigin::Self);

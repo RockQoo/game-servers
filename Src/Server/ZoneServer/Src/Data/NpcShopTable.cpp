@@ -18,7 +18,10 @@ void NpcShopTable::OnLoaded(const Core::CsvFile&)
     {
         const auto at = static_cast<size_t>(index);
         const auto earlier = std::span(_rows).first(at);
-        if (std::ranges::any_of(earlier, [&row](const NpcShopItemRow& other) { return other.npcId == row.npcId && other.itemId == row.itemId; }))
+        if (std::ranges::any_of(earlier, [&row](const NpcShopItemRow& other)
+        {
+            return other.npcId == row.npcId && other.itemId == row.itemId;
+        }))
         {
             Fail(std::format("{} NPC {} 가 아이템 {} 을 두 번 판다", Where(at, "item_id"), row.npcId, row.itemId));
         }

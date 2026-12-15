@@ -47,7 +47,8 @@ void BotAgent::OnSessionOpened(const Core::Session::SPtr& session)
     }
 }
 
-void BotAgent::OnPacket(const Core::Session::SPtr& /*session*/, const Core::PacketHeader& header, const std::span<const byte> payload)
+void BotAgent::OnPacket(const Core::Session::SPtr& /*session*/, const Core::PacketHeader& header,
+                        const std::span<const byte> payload)
 {
     Frame frame{static_cast<PacketId>(header.id), std::vector<byte>(payload.begin(), payload.end())};
     const std::lock_guard lock(_inboxMutex);
@@ -111,7 +112,8 @@ void BotAgent::Finish(const std::string_view reason)
     {
         session->Close();
     }
-    LOG.Info(ELogCategory::General, "봇 끝").KV("Kind", KindName(_setup.kind)).KV("Name", _setup.playerName).KV("Reason", reason);
+    LOG.Info(ELogCategory::General, "봇 끝").KV("Kind", KindName(_setup.kind)).KV("Name", _setup.playerName)
+        .KV("Reason", reason);
 }
 
 void BotAgent::Tick(const Clock::time_point now)
@@ -165,7 +167,9 @@ void BotAgent::Tick(const Clock::time_point now)
     if (now >= _nextPingAt)
     {
         Send(Common::C2WPing{});
-        _nextPingAt = now + std::chrono::milliseconds{_phase == EPhase::InGame ? Common::kZonePingIntervalMs : Common::kLobbyPingIntervalMs};
+        _nextPingAt = now
+            + std::chrono::milliseconds{_phase == EPhase::InGame ? Common::kZonePingIntervalMs
+                                                                 : Common::kLobbyPingIntervalMs};
     }
 
     if (_phase == EPhase::InGame && _positionKnown)
@@ -185,7 +189,8 @@ void BotAgent::SendLogin()
     // 증명이 로그인보다 먼저다: World 는 로그인이 끝날 때 그 접속이 보인 값을 본다.
     Send(Common::C2WDevBotProof{.token = _setup.token});
     // 처음엔 직업 없이 보낸다: 이미 있는 계정이면 그 직업으로 들어가고, 없으면 307 이 와서 직업을 실어 다시 보낸다(사람 클라이언트와 같은 길).
-    Send(Common::C2WLogin{.playerName = _setup.playerName, .password = _setup.password, .characterClass = Common::ECharacterClass::None});
+    Send(Common::C2WLogin{
+        .playerName = _setup.playerName, .password = _setup.password, .characterClass = Common::ECharacterClass::None});
 }
 
 void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
@@ -328,13 +333,15 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
     case Common::EErrorCode::LoginClassRequired:
         if (_setup.kind == EKind::Dev)
         {
-            Send(Common::C2WLogin{.playerName = _setup.playerName, .password = _setup.password, .characterClass = _setup.characterClass});
+            Send(Common::C2WLogin{
+                .playerName = _setup.playerName, .password = _setup.password, .characterClass = _setup.characterClass});
             return;
         }
         [[fallthrough]];
     default:
         LOG.Warning(ELogCategory::General, "봇 로그인 거절")
-            .KV("Kind", KindName(_setup.kind)).KV("Name", _setup.playerName).KV("ErrorCode", static_cast<int32_t>(result.errorCode));
+            .KV("Kind", KindName(_setup.kind)).KV("Name", _setup.playerName)
+            .KV("ErrorCode", static_cast<int32_t>(result.errorCode));
         _loginRefusal = result.errorCode;
         Finish("로그인 거절");
         return;
@@ -416,7 +423,8 @@ void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
 
 void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
 {
-    _mpSeq.reset();   // 새 존은 MP 순번을 0 부터 센다
+    // 새 존은 MP 순번을 0 부터 센다
+    _mpSeq.reset();
     const auto* zone = _data.FindZone(zoneId);
     if (!_positionKnown && zone != nullptr)
     {
@@ -469,7 +477,8 @@ void BotAgent::Act(const Clock::time_point now)
     _seen.clear();
     for (const auto& [unitId, unit] : _units)
     {
-        const auto huntable = unit.kind == Common::EUnitKind::Monster && unit.hp > 0 && !_data.IsDummyMonster(unit.variant);
+        const auto huntable = unit.kind == Common::EUnitKind::Monster && unit.hp > 0
+            && !_data.IsDummyMonster(unit.variant);
         if (huntable || unit.kind == Common::EUnitKind::Loot)
         {
             _seen.push_back(BotBrain::SeenUnit{Common::UnitId{unitId}, unit.kind, unit.at});
@@ -528,7 +537,8 @@ void BotAgent::Act(const Clock::time_point now)
         Send(Common::C2ZAttack{.target = *context.attack, .skill = attackSkill});
         if (attackSkill == _setup.attackSkill && chosen != nullptr)
         {
-            _mp -= chosen->mpCost;   // 서버 통지가 오기 전 다음 판단이 같은 MP 를 두 번 쓰지 않게
+            // 서버 통지가 오기 전 다음 판단이 같은 MP 를 두 번 쓰지 않게
+            _mp -= chosen->mpCost;
         }
     }
     if (context.pickup)

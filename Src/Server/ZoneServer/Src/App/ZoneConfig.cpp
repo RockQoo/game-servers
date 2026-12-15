@@ -31,7 +31,8 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
         file.GetMilliseconds("intervals.fanout_flush_ms", config.fanoutFlushInterval);
     config.statsDumpInterval =
         file.GetMilliseconds("intervals.stats_dump_ms", config.statsDumpInterval);
-    config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval, Core::kMaxPerfInterval);
+    config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval,
+                                                    Core::kMaxPerfInterval);
     config.countAllocs = file.GetInt64("perf.count_allocs", config.countAllocs ? 1 : 0, 0, 1) != 0;
     config.farMoveTicks = static_cast<uint32_t>(std::clamp(
         file.GetSize("intervals.far_move_ticks", config.farMoveTicks), size_t{1}, size_t{100}));
@@ -61,8 +62,10 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     limits.maxMoveStep = static_cast<float>(
         file.GetInt64("move.max_step", static_cast<int64_t>(limits.maxMoveStep), 1, 10'000));
     // 1 아래면 정상 속도도 예산이 줄어 결국 거절된다.
-    limits.moveSpeedTolerance = static_cast<float>(file.GetDouble("move.speed_tolerance", limits.moveSpeedTolerance, 1.0, 10.0));
-    limits.moveBudgetMaxSec = static_cast<float>(file.GetDouble("move.budget_max_sec", limits.moveBudgetMaxSec, 0.1, 60.0));
+    limits.moveSpeedTolerance = static_cast<float>(
+        file.GetDouble("move.speed_tolerance", limits.moveSpeedTolerance, 1.0, 10.0));
+    limits.moveBudgetMaxSec = static_cast<float>(
+        file.GetDouble("move.budget_max_sec", limits.moveBudgetMaxSec, 0.1, 60.0));
     limits.maxMailCount = static_cast<size_t>(
         file.GetInt64("mail.max_count", static_cast<int64_t>(limits.maxMailCount), 1, 10'000));
     limits.maxItemStack = static_cast<int32_t>(file.GetInt64("bag.max_stack", limits.maxItemStack, 1, 1'000'000'000));
@@ -77,8 +80,10 @@ ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)
     limits.chatBurst = file.GetInt64("chat.burst", limits.chatBurst, 1, 1'000);
     // 10년: "지금 + 기간" 덧셈이 넘치지 않게 하는 선이다.
     constexpr int64_t kMailDurationCeilingSec = 10LL * 365 * 24 * 60 * 60;
-    limits.mailDurationMinSec = file.GetInt64("mail.duration_min_sec", limits.mailDurationMinSec, 1, kMailDurationCeilingSec);
-    limits.mailDurationMaxSec = file.GetInt64("mail.duration_max_sec", limits.mailDurationMaxSec, 1, kMailDurationCeilingSec);
+    limits.mailDurationMinSec = file.GetInt64("mail.duration_min_sec", limits.mailDurationMinSec, 1,
+                                              kMailDurationCeilingSec);
+    limits.mailDurationMaxSec = file.GetInt64("mail.duration_max_sec", limits.mailDurationMaxSec, 1,
+                                              kMailDurationCeilingSec);
     if (limits.mailDurationMinSec > limits.mailDurationMaxSec)
     {
         throw std::runtime_error(std::format("mail.duration_min_sec({}) 가 mail.duration_max_sec({}) 보다 크다",

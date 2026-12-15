@@ -47,7 +47,8 @@ namespace
 
     TEST(SkillAreaTest, CircleBoundaryAndSlack)
     {
-        const SkillSpec spec{.range = 0.0f, .shape = ESkillShape::Circle, .origin = Common::ESkillOrigin::Self, .size = 8.0f};
+        const SkillSpec spec{
+            .range = 0.0f, .shape = ESkillShape::Circle, .origin = Common::ESkillOrigin::Self, .size = 8.0f};
         const auto area = SkillArea::For(spec, Position{50.0f, 50.0f}, Position{50.0f, 50.0f});
         EXPECT_TRUE(area.Contains(Position{50.0f, 50.0f}, 0.0f));
         EXPECT_TRUE(area.Contains(Position{58.0f, 50.0f}, 0.0f)) << "반지름 위는 안";
@@ -55,7 +56,8 @@ namespace
         EXPECT_TRUE(area.Contains(Position{59.5f, 50.0f}, 1.5f)) << "여유만큼 넓다";
         EXPECT_FALSE(area.Contains(Position{59.5f + kEps, 50.0f}, 1.5f));
 
-        const SkillSpec atTarget{.range = 14.0f, .shape = ESkillShape::Circle, .origin = Common::ESkillOrigin::Target, .size = 6.0f};
+        const SkillSpec atTarget{
+            .range = 14.0f, .shape = ESkillShape::Circle, .origin = Common::ESkillOrigin::Target, .size = 6.0f};
         const auto aimed = SkillArea::For(atTarget, Position{0.0f, 0.0f}, Position{10.0f, 0.0f});
         EXPECT_TRUE(aimed.Contains(Position{16.0f, 0.0f}, 0.0f));
         EXPECT_FALSE(aimed.Contains(Position{3.0f, 0.0f}, 0.0f)) << "시전자 곁은 원 밖";
@@ -64,7 +66,8 @@ namespace
     // 부채꼴 120도(반각 60), 반지름 7, +x 쪽.
     TEST(SkillAreaTest, FanBoundaryAndSlack)
     {
-        const SkillSpec spec{.range = 6.0f, .shape = ESkillShape::Fan, .origin = Common::ESkillOrigin::Self, .size = 7.0f, .angleDeg = 120.0f};
+        const SkillSpec spec{.range = 6.0f, .shape = ESkillShape::Fan, .origin = Common::ESkillOrigin::Self,
+                             .size = 7.0f, .angleDeg = 120.0f};
         const auto area = SkillArea::For(spec, Position{0.0f, 0.0f}, Position{5.0f, 0.0f});
         const auto at = [](const float degrees, const float radius)
         {
@@ -88,7 +91,8 @@ namespace
     // 직선 길이 10, 폭 3(반폭 1.5), +y 쪽.
     TEST(SkillAreaTest, LineBoundaryAndSlack)
     {
-        const SkillSpec spec{.range = 10.0f, .shape = ESkillShape::Line, .origin = Common::ESkillOrigin::Self, .size = 10.0f, .width = 3.0f};
+        const SkillSpec spec{.range = 10.0f, .shape = ESkillShape::Line, .origin = Common::ESkillOrigin::Self,
+                             .size = 10.0f, .width = 3.0f};
         const auto area = SkillArea::For(spec, Position{0.0f, 0.0f}, Position{0.0f, 4.0f});
         EXPECT_TRUE(area.Contains(Position{0.0f, 0.0f}, 0.0f));
         EXPECT_TRUE(area.Contains(Position{1.5f, 10.0f}, 0.0f)) << "끝 모서리";
@@ -166,7 +170,8 @@ namespace
             return player;
         }
 
-        [[nodiscard]] Monster::SPtr AddMonster(const int64_t id, const float x, const float y, const MonsterSpec& spec = DummySpec())
+        [[nodiscard]] Monster::SPtr AddMonster(const int64_t id, const float x, const float y,
+                                               const MonsterSpec& spec = DummySpec())
         {
             auto monster = std::make_shared<Monster>(UnitId{id}, Common::ZoneId{1}, Position{x, y}, spec);
             (void)_zone.Units().AddUnit(monster);
@@ -177,14 +182,18 @@ namespace
         void Settle() { _zone.Tick(UnitTickContext{0, 0.05f, _start, &_zone}); }
 
         [[nodiscard]] static int32_t HpOf(const Unit& unit) { return unit.Get<CombatComponent>()->GetHp(); }
-        [[nodiscard]] static bool IsCasting(const Unit& unit) { return unit.Get<CombatComponent>()->GetStateView().casting; }
+        [[nodiscard]] static bool IsCasting(const Unit& unit)
+        {
+            return unit.Get<CombatComponent>()->GetStateView().casting;
+        }
 
         Core::SessionHolder _worldLink;
         Zone _zone{ZoneDef{Common::ZoneId{1}, 0.0f, 100.0f, 0.0f, 100.0f}, _worldLink};
         Clock::time_point _start{Clock::now()};
         std::vector<Common::Z2CSkillNotify> _notifies;
         std::vector<std::vector<Core::SessionId>> _notifiedSessions;
-        std::function<void(const Common::Z2CSkillNotify&)> _onSkillNotify;   // 통지가 팬아웃되는 그 순간에 본다(큐 상태 확인)
+        // 통지가 팬아웃되는 그 순간에 본다(큐 상태 확인)
+        std::function<void(const Common::Z2CSkillNotify&)> _onSkillNotify;
     };
 
     // 끝날 때 판정 중심은 지금 대상 자리가 아니라 시전 시작 때의 조준점이다.
@@ -194,8 +203,10 @@ namespace
         const auto mage = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
         const auto watcher = AddPlayer(2, 40.0f, 50.0f, TestSupport::kTestClassSpec);
         const auto target = AddMonster(100, 60.0f, 50.0f);
-        const auto beside = AddMonster(101, 64.0f, 52.0f);    // 조준점에서 4.5: 원(6) 안
-        const auto outside = AddMonster(102, 70.0f, 50.0f);   // 10: 원 밖
+        // 조준점에서 4.5: 원(6) 안
+        const auto beside = AddMonster(101, 64.0f, 52.0f);
+        // 10: 원 밖
+        const auto outside = AddMonster(102, 70.0f, 50.0f);
         Settle();
 
         ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, target->GetUnitId(), flame, _start));
@@ -211,13 +222,16 @@ namespace
         EXPECT_TRUE(IsCasting(*mage));
         EXPECT_EQ(_zone.Combat().GetCastingCount(), 1u);
 
-        EXPECT_EQ(_zone.Combat().RequestSkill(*mage, target->GetUnitId(), TestSupport::CsvSkill(SkillId{4}), _start + 10ms).error(),
+        EXPECT_EQ(_zone.Combat()
+                      .RequestSkill(*mage, target->GetUnitId(), TestSupport::CsvSkill(SkillId{4}), _start + 10ms)
+                      .error(),
                   EAttackReject::Casting) << "시전 중엔 다른 기술도 못 쓴다";
 
         _zone.Combat().Resolve(_start + 999ms);
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp) << "시전이 끝나기 전엔 판정하지 않는다";
 
-        target->Get<MoveComponent>().WLock()->Teleport(80.0f, 50.0f);   // 시전 중 대상이 원 밖으로 피했다
+        // 시전 중 대상이 원 밖으로 피했다
+        target->Get<MoveComponent>().WLock()->Teleport(80.0f, 50.0f);
         _zone.Combat().Resolve(_start + 1000ms);
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp) << "피한 대상은 맞지 않는다(조준점은 시전 시작 때)";
         EXPECT_EQ(HpOf(*beside), kMonsterSpec.maxHp - flame.damage);
@@ -225,14 +239,15 @@ namespace
         EXPECT_FALSE(IsCasting(*mage));
         EXPECT_EQ(_zone.Combat().GetCastingCount(), 0u);
 
-        EXPECT_EQ(_zone.Combat().RequestSkill(*mage, beside->GetUnitId(), flame, _start + 1100ms).error(), EAttackReject::Cooldown)
-            << "쿨다운은 시전 시작 때부터";
+        EXPECT_EQ(_zone.Combat().RequestSkill(*mage, beside->GetUnitId(), flame, _start + 1100ms).error(),
+                  EAttackReject::Cooldown) << "쿨다운은 시전 시작 때부터";
         EXPECT_TRUE(_zone.Combat().RequestSkill(*mage, beside->GetUnitId(), flame, _start + 6000ms));
     }
 
     TEST_F(SkillZoneTest, MovingCancelsTheCast)
     {
-        const auto& thrust = TestSupport::CsvSkill(SkillId{3});   // 직선, 시전 500ms
+        // 직선, 시전 500ms
+        const auto& thrust = TestSupport::CsvSkill(SkillId{3});
         const auto knight = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
         const auto target = AddMonster(100, 55.0f, 50.0f);
         Settle();
@@ -251,9 +266,10 @@ namespace
 
         _zone.Combat().Resolve(_start + 600ms);
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp) << "취소된 시전은 판정하지 않는다";
-        EXPECT_EQ(_zone.Combat().RequestSkill(*knight, target->GetUnitId(), thrust, _start + 700ms).error(), EAttackReject::Cooldown);
-        EXPECT_TRUE(_zone.Combat().RequestSkill(*knight, target->GetUnitId(), TestSupport::CsvSkill(SkillId{1}), _start + 700ms))
-            << "취소 뒤엔 다른 기술을 쓸 수 있다";
+        EXPECT_EQ(_zone.Combat().RequestSkill(*knight, target->GetUnitId(), thrust, _start + 700ms).error(),
+                  EAttackReject::Cooldown);
+        EXPECT_TRUE(_zone.Combat().RequestSkill(*knight, target->GetUnitId(), TestSupport::CsvSkill(SkillId{1}),
+                                                _start + 700ms)) << "취소 뒤엔 다른 기술을 쓸 수 있다";
 
         const auto stats = _zone.Combat().TakeCastStats();
         EXPECT_EQ(stats.started, 1u);
@@ -282,11 +298,14 @@ namespace
         ClassSpec mageSpec = TestSupport::CsvClass(Common::ECharacterClass::Mage);
         mageSpec.skills[2] = lance;
         const auto mage = AddPlayer(1, 30.0f, 50.0f, mageSpec);
-        const auto ally = AddPlayer(2, 34.0f, 50.0f, TestSupport::kTestClassSpec);   // 직선 위의 다른 플레이어
+        // 직선 위의 다른 플레이어
+        const auto ally = AddPlayer(2, 34.0f, 50.0f, TestSupport::kTestClassSpec);
         const auto first = AddMonster(100, 36.0f, 50.0f);
         const auto second = AddMonster(101, 40.0f, 51.0f);
-        const auto third = AddMonster(102, 44.0f, 50.0f);    // 셋째라 max_targets(2) 밖
-        const auto aside = AddMonster(103, 38.0f, 54.0f);    // 직선 폭(2.5) 밖
+        // 셋째라 max_targets(2) 밖
+        const auto third = AddMonster(102, 44.0f, 50.0f);
+        // 직선 폭(2.5) 밖
+        const auto aside = AddMonster(103, 38.0f, 54.0f);
         Settle();
 
         ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, third->GetUnitId(), lance, _start));
@@ -302,7 +321,8 @@ namespace
     {
         const auto& bolt = TestSupport::CsvSkill(SkillId{4});
         const auto mage = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
-        const auto target = AddMonster(100, 70.0f, 50.0f);   // 20 -> 500ms
+        // 20 -> 500ms
+        const auto target = AddMonster(100, 70.0f, 50.0f);
         Settle();
 
         ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, target->GetUnitId(), bolt, _start));

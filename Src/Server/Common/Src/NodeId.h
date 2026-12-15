@@ -17,7 +17,8 @@ namespace Common
     inline constexpr uint32_t kNodeIdZoneEnd = 199;
 
     // nullopt 이면 호출부(Zone main)가 기동을 거절한다.
-    [[nodiscard]] constexpr std::optional<uint32_t> ZoneNodeId(const uint16_t channel, const uint32_t minZoneId) noexcept
+    [[nodiscard]] constexpr std::optional<uint32_t> ZoneNodeId(const uint16_t channel,
+                                                               const uint32_t minZoneId) noexcept
     {
         if (channel == 0 || minZoneId == 0 || minZoneId >= kZoneNodeIdsPerChannel)
         {

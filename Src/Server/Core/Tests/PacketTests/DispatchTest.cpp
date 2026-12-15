@@ -171,7 +171,8 @@ namespace
 
     TEST(OwnerIdPeekTest, ShortPayloadGivesNothing)
     {
-        const std::array<byte, 11> tooShort{};  // offset 4 + 8 = 12 필요
+        // offset 4 + 8 = 12 필요
+        const std::array<byte, 11> tooShort{};
         EXPECT_FALSE(Core::PeekOwnerId<uint64_t>(tooShort, 4).has_value());
         const std::array<byte, 12> exact{};
         EXPECT_TRUE(Core::PeekOwnerId<uint64_t>(exact, 4).has_value());

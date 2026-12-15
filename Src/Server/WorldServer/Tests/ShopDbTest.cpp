@@ -59,7 +59,8 @@ namespace
     [[nodiscard]] Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
         return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{ECurrencyType::Gold, newValue},
-                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue})).value();
+                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue}))
+            .value();
     }
 
     class ShopDbTest : public ::testing::Test
@@ -71,9 +72,10 @@ namespace
             {
                 Core::DbConnection connection(ConnectionString());
                 Core::DbResult result;
-                connection.Execute(Core::DbCommand{"dbo.usp_players_upsert",
-                                                   {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"), uint8_t{1}}},
-                                   false, &result);
+                connection.Execute(
+                    Core::DbCommand{"dbo.usp_players_upsert",
+                                    {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"), uint8_t{1}}},
+                    false, &result);
                 s_playerId = Common::PlayerId{Core::GetInt64(*Core::FirstRow(result), 0).value_or(0)};
             }
             catch (const std::exception&)
@@ -88,16 +90,18 @@ namespace
             {
                 GTEST_SKIP() << "DB 에 연결하지 못해 건너뛴다(GAME_SERVERS_DB_CONN 또는 로컬 game_db)";
             }
-            _connection.Execute(Core::DbCommand{"dbo.usp_currencies_upsert",
-                                                {s_playerId.Value(), static_cast<uint8_t>(ECurrencyType::Gold), int64_t{0}}},
-                                false, nullptr);
+            _connection.Execute(
+                Core::DbCommand{"dbo.usp_currencies_upsert",
+                                {s_playerId.Value(), static_cast<uint8_t>(ECurrencyType::Gold), int64_t{0}}},
+                false, nullptr);
             Load();
         }
 
         void Load()
         {
             _connection.Execute(Core::DbCommand{"dbo.usp_players_load", {s_playerId.Value()}}, false, &_loaded);
-            ASSERT_GE(_loaded.size(), 3u) << "usp_players_load 가 가방 집합(③)을 돌려줘야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
+            ASSERT_GE(_loaded.size(), 3u)
+                << "usp_players_load 가 가방 집합(③)을 돌려줘야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
             ASSERT_TRUE(_currencyCache.LoadFrom(Core::SetAt(_loaded, 1)));
             ASSERT_TRUE(_itemCache.LoadFrom(Core::SetAt(_loaded, 2)));
         }
@@ -146,7 +150,8 @@ namespace
         const Common::ItemInfo potions{NewItemId(), Common::ItemTemplateId{4}, 3};
         ApplyStream({ItemAddedRecord(potions), GoldRecord(40, 100)});
         ApplyStream({ItemCountRecord(potions.itemId, Common::ItemTemplateId{4}, 1, 3), GoldRecord(50, 40)});
-        ApplyStream({ItemDelRecord(Common::ItemInfo{potions.itemId, Common::ItemTemplateId{4}, 1}), GoldRecord(55, 50)});
+        ApplyStream(
+            {ItemDelRecord(Common::ItemInfo{potions.itemId, Common::ItemTemplateId{4}, 1}), GoldRecord(55, 50)});
         EXPECT_EQ(_itemCache.Find(potions.itemId), nullptr) << "적용하면 캐시에서 바로 빠진다";
 
         Load();
@@ -156,7 +161,9 @@ namespace
         ASSERT_EQ(enter.currencies.size(), 1u);
         EXPECT_EQ(enter.currencies[0].amount, 55);
 
-        EXPECT_THROW(_connection.Execute(Core::DbCommand{"dbo.usp_items_delete", {potions.itemId.Value(), s_playerId.Value(), int64_t{1}}}, false, nullptr),
+        EXPECT_THROW(_connection.Execute(Core::DbCommand{"dbo.usp_items_delete",
+                                                         {potions.itemId.Value(), s_playerId.Value(), int64_t{1}}},
+                                         false, nullptr),
                      Core::DbProcedureException) << "이미 지운 묶음을 또 지우면 영향 행 0 이라 SP 가 실패를 돌려준다";
     }
 
@@ -165,10 +172,10 @@ namespace
         const Common::ItemInfo stack{NewItemId(), Common::ItemTemplateId{5}, 2};
         ApplyStream({ItemAddedRecord(stack)});
 
-        EXPECT_EQ(_itemCache.Verify(ItemDelRecord(Common::ItemInfo{stack.itemId, Common::ItemTemplateId{5}, 1})), Common::ETaskVerifyResult::Mismatch)
-            << "지울 때의 개수가 캐시와 다르면 어긋난 스트림이다";
-        EXPECT_EQ(_itemCache.Verify(ItemDelRecord(Common::ItemInfo{NewItemId(), Common::ItemTemplateId{5}, 2})), Common::ETaskVerifyResult::Mismatch)
-            << "없는 묶음은 지울 수 없다";
+        EXPECT_EQ(_itemCache.Verify(ItemDelRecord(Common::ItemInfo{stack.itemId, Common::ItemTemplateId{5}, 1})),
+                  Common::ETaskVerifyResult::Mismatch) << "지울 때의 개수가 캐시와 다르면 어긋난 스트림이다";
+        EXPECT_EQ(_itemCache.Verify(ItemDelRecord(Common::ItemInfo{NewItemId(), Common::ItemTemplateId{5}, 2})),
+                  Common::ETaskVerifyResult::Mismatch) << "없는 묶음은 지울 수 없다";
         EXPECT_EQ(_itemCache.Verify(ItemDelRecord(stack)), Common::ETaskVerifyResult::Ok);
     }
 }

@@ -62,5 +62,6 @@ public sealed class AttackPrediction
         return true;
     }
 
-    public string Describe() => $"predicted={Predicted} confirmed={Confirmed} rolledBack={RolledBack} predictLeadMs={AverageLeadMs:F0}";
+    public string Describe() =>
+        $"predicted={Predicted} confirmed={Confirmed} rolledBack={RolledBack} predictLeadMs={AverageLeadMs:F0}";
 }

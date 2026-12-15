@@ -18,7 +18,8 @@ namespace Common
     // 설정으로 올릴 수 있는 본문 상한의 끝. 거짓 길이 헤더 하나로 받기 버퍼가 자랄 수 있는 끝이기도 해서 끝없이 열어 두지 않는다.
     inline constexpr int64_t kMaxConfigBodyBytes = 64LL * 1024 * 1024;
 
-    inline constexpr size_t kMaxMailInfoBytes = 8 + (2 + MailInfo::kMaxTitleBytes) + (2 + MailInfo::kMaxBodyBytes) + 8 + 8;
+    inline constexpr size_t kMaxMailInfoBytes = 8 + (2 + MailInfo::kMaxTitleBytes) + (2 + MailInfo::kMaxBodyBytes) + 8
+        + 8;
 
     // kind(2) + 본문 길이(2) + New·Prev. 추가·삭제는 한쪽이 kEmpty 지만 타입이 보장하지 않아 둘 다 꽉 찬 값으로 잡는다.
     inline constexpr size_t kMaxMailTaskBytes = 2 + 2 + (kMaxMailInfoBytes * 2);

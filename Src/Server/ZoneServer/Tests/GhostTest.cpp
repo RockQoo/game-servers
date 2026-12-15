@@ -34,8 +34,10 @@ namespace
         std::vector<Common::Z2CRespawnNotify> respawns;
         std::vector<Common::Z2CLevelUpNotify> levelUps;
         std::vector<Common::Z2CBotStateNotify> botStates;
-        std::vector<std::pair<UnitId, bool>> visibility;   // 받은 순서대로 (유닛, 출현이면 true)
-        std::vector<PacketId> packets;                       // 받은 모든 통지의 번호(받은 순서대로)
+        // 받은 순서대로 (유닛, 출현이면 true)
+        std::vector<std::pair<UnitId, bool>> visibility;
+        // 받은 모든 통지의 번호(받은 순서대로)
+        std::vector<PacketId> packets;
 
         [[nodiscard]] bool VisibleAtEnd(const int64_t id) const
         {
@@ -56,7 +58,10 @@ namespace
         }
         [[nodiscard]] const Common::UnitAppearInfo* LastAppearOf(const int64_t id) const
         {
-            const auto found = std::ranges::find_last_if(appeared, [id](const auto& info) { return info.unitId == UnitId{id}; });
+            const auto found = std::ranges::find_last_if(appeared, [id](const auto& info)
+            {
+                return info.unitId == UnitId{id};
+            });
             return found.empty() ? nullptr : &found.front();
         }
         [[nodiscard]] bool Lost(const int64_t id) const { return std::ranges::contains(disappeared, UnitId{id}); }
@@ -156,7 +161,8 @@ namespace
                                                         const Common::LevelInfo level = Common::kStartLevel)
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
-                                                  Common::PlayerId{id}, _zone.GetZoneId(), x, y, TestSupport::kTestClassSpec, {.level = level});
+                                                  Common::PlayerId{id}, _zone.GetZoneId(), x, y,
+                                                  TestSupport::kTestClassSpec, {.level = level});
             (void)_zone.Units().AddUnit(player);
             return player;
         }
@@ -198,8 +204,10 @@ namespace
 
     TEST_F(GhostTest, NeighbourUnitAppearsMovesAndDisappearsForPlayersNearTheBoundary)
     {
-        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);   // 칸 2 -- 고스트(칸 1)와 Near
-        const auto away = AddPlayer(2, 190.0f, 50.0f);   // 칸 5 -- 고스트와 칸 4 차이, 안 보인다
+        // 칸 2 -- 고스트(칸 1)와 Near
+        const auto nearWatcher = AddPlayer(1, 110.0f, 50.0f);
+        // 칸 5 -- 고스트와 칸 4 차이, 안 보인다
+        const auto away = AddPlayer(2, 190.0f, 50.0f);
         Tick();
         Forget();
 
@@ -229,7 +237,8 @@ namespace
         ASSERT_TRUE(Of(watcher).Saw(7));
         Forget();
 
-        Sync({});   // 떠나는 존이 그 사람을 지웠다. 진짜 입장은 아직
+        // 떠나는 존이 그 사람을 지웠다. 진짜 입장은 아직
+        Sync({});
         Tick();
         EXPECT_FALSE(Of(watcher).Lost(7)) << "존 이동 중이던 고스트는 남겨 둔다";
 
@@ -246,7 +255,8 @@ namespace
         EXPECT_TRUE(Of(arrived).Saw(1)) << "들어온 사람은 둘레 전원을 다시 받는다";
         EXPECT_EQ(Of(watcher).MovesOf(7), (std::vector<float>{})) << "끼운 틱엔 움직임이 없다";
 
-        Sync({State(7, Common::EUnitKind::Player, 98.0f, 50.0f, true)});   // 떠난 존 조각에 아직 실려 와도
+        // 떠난 존 조각에 아직 실려 와도
+        Sync({State(7, Common::EUnitKind::Player, 98.0f, 50.0f, true)});
         Tick();
         EXPECT_FALSE(_zone.IsGhost(UnitId{7})) << "이 존의 진짜 유닛이 이긴다";
     }
@@ -255,7 +265,8 @@ namespace
     // 고스트 자리에 끼운 진짜가 고스트의 옛 칸에 남으면 새 칸 기준으로 보여야 할 사람이 못 본다.
     TEST_F(GhostTest, SwappedInPlayerTakesItsOwnCellOnTheSameTick)
     {
-        const auto farWatcher = AddPlayer(1, 160.0f, 50.0f);   // 칸 4 -- 칸 1(고스트) 과 거리 3, 칸 2(진짜) 와 거리 2
+        // 칸 4 -- 칸 1(고스트) 과 거리 3, 칸 2(진짜) 와 거리 2
+        const auto farWatcher = AddPlayer(1, 160.0f, 50.0f);
         Sync({State(7, Common::EUnitKind::Player, 98.0f, 50.0f, true)});
         Tick();
         ASSERT_FALSE(Of(farWatcher).Saw(7)) << "전제: 칸 1 의 고스트는 안 보인다";
@@ -273,15 +284,19 @@ namespace
     // 같은 틱에 위치를 확정하고 존 이동으로 떠나면, 고스트는 마지막 위치의 칸에 있어야 한다.
     TEST_F(GhostTest, PlayerLeavingRightAfterAMoveBecomesAGhostAtTheMovedCell)
     {
-        const auto farWatcher = AddPlayer(1, 180.0f, 50.0f);   // 칸 5 -- 칸 3 과 거리 2, 칸 2 와 거리 3
-        const auto leaver = AddPlayer(5, 126.0f, 50.0f);       // 칸 3
+        // 칸 5 -- 칸 3 과 거리 2, 칸 2 와 거리 3
+        const auto farWatcher = AddPlayer(1, 180.0f, 50.0f);
+        // 칸 3
+        const auto leaver = AddPlayer(5, 126.0f, 50.0f);
         Tick();
         ASSERT_TRUE(Of(farWatcher).Saw(5)) << "전제: 칸 3 에선 보인다";
         Forget();
 
-        leaver->Get<MoveComponent>().WLock()->RequestMove(124.0f, 50.0f);   // 칸 2 로, 이 틱 유닛 틱이 확정한다
+        // 칸 2 로, 이 틱 유닛 틱이 확정한다
+        leaver->Get<MoveComponent>().WLock()->RequestMove(124.0f, 50.0f);
         leaver->PrepareLeave(Common::ELeaveReason::Handoff);
-        _zone.Units().RemoveUnit(leaver->GetUnitId());   // 순회 스냅샷엔 남아 이 틱에 확정되고 끝에서 빠진다
+        // 순회 스냅샷엔 남아 이 틱에 확정되고 끝에서 빠진다
+        _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
         ASSERT_EQ(leaver->GetPosition().x, 124.0f) << "전제: 떠나기 전 틱에 이동이 확정됐다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
@@ -313,7 +328,8 @@ namespace
         Tick();
         Forget();
 
-        leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);   // 경계를 넘은 자리에서
+        // 경계를 넘은 자리에서
+        leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);
         leaver->PrepareLeave(Common::ELeaveReason::Handoff);
         _zone.Units().RemoveUnit(leaver->GetUnitId());
         Tick();
@@ -339,8 +355,10 @@ namespace
         Tick();
         Forget();
 
-        leaver->Get<MoveComponent>().WLock()->RequestMove(96.0f, 50.0f);   // 경계 너머로 걷는다
-        Tick();                                                             // 틱이 경계 넘음을 신고한다
+        // 경계 너머로 걷는다
+        leaver->Get<MoveComponent>().WLock()->RequestMove(96.0f, 50.0f);
+        // 틱이 경계 넘음을 신고한다
+        Tick();
         EXPECT_EQ(_zone.TakeCrossings().size(), 1u);
         leaver->PrepareLeave(Common::ELeaveReason::Handoff);
         _zone.Units().RemoveUnit(leaver->GetUnitId());
@@ -465,13 +483,16 @@ namespace
                                   .sentAtUs = 99, .last = true};
         const auto at = [](const int64_t id, const float x)
         {
-            return Common::GhostState{Common::UnitAppearInfo{UnitId{id}, Common::EUnitKind::Player, 0, Common::Position{x, 50.0f}, 1, 1}};
+            return Common::GhostState{
+                Common::UnitAppearInfo{UnitId{id}, Common::EUnitKind::Player, 0, Common::Position{x, 50.0f}, 1, 1}};
         };
         sync.units = {at(1, 60.0f), at(2, 49.0f), at(3, 10.0f)};
-        sync.events = {Common::GhostEvent{UnitId{1}, Common::Position{60.0f, 50.0f}}, Common::GhostEvent{UnitId{3}, Common::Position{10.0f, 50.0f}}};
+        sync.events = {Common::GhostEvent{UnitId{1}, Common::Position{60.0f, 50.0f}},
+                       Common::GhostEvent{UnitId{3}, Common::Position{10.0f, 50.0f}}};
 
         // 오른쪽 존(x 100~200)은 x 50 부터 본다.
-        const auto right = Common::FilterGhostSyncFor(sync, Common::ZoneRect{100.0f, 200.0f, 0.0f, 100.0f}, Common::ZoneId{2});
+        const auto right = Common::FilterGhostSyncFor(sync, Common::ZoneRect{100.0f, 200.0f, 0.0f, 100.0f},
+                                                      Common::ZoneId{2});
         ASSERT_EQ(right.units.size(), 1u);
         EXPECT_EQ(right.units.front().unit.unitId, UnitId{1});
         ASSERT_EQ(right.events.size(), 1u);
@@ -479,7 +500,8 @@ namespace
         EXPECT_EQ(right.tickSeq, 7u);
         EXPECT_EQ(right.sentAtUs, 99);
 
-        const auto farAway = Common::FilterGhostSyncFor(sync, Common::ZoneRect{300.0f, 400.0f, 0.0f, 100.0f}, Common::ZoneId{4});
+        const auto farAway = Common::FilterGhostSyncFor(sync, Common::ZoneRect{300.0f, 400.0f, 0.0f, 100.0f},
+                                                        Common::ZoneId{4});
         EXPECT_TRUE(farAway.units.empty());
         EXPECT_TRUE(farAway.last) << "빈 조각도 마지막 표시는 그대로";
     }

@@ -26,7 +26,8 @@ public partial class LoginScreen : Node, IPacketScreen
     private double _waitingSince = -1;
     private double _now;
     private LoginRetry _retry = new();
-    private string _loginName = "";       // 306 뒤 다시 보낼 때 같은 값을 쓴다(그사이 입력 칸을 고쳐도)
+    // 306 뒤 다시 보낼 때 같은 값을 쓴다(그사이 입력 칸을 고쳐도)
+    private string _loginName = "";
     private string _loginPassword = "";
 
     public LoginScreen(Main main, string message)
@@ -70,7 +71,8 @@ public partial class LoginScreen : Node, IPacketScreen
         }
 
         _waitingSince = -1;
-        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name, out var characterClass, out var level))
+        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name,
+            out var characterClass, out var level))
         {
             Fail("로그인 응답을 읽지 못했습니다");
             return;
@@ -87,7 +89,8 @@ public partial class LoginScreen : Node, IPacketScreen
         {
             // 306: 앞선 접속이 나가는 중. 잠시 뒤 같은 연결로 다시 보낸다(_Process).
             Main.Log($"로그인 잠시 거절({errorCode}) -- {LoginRetry.DelaySeconds}초 뒤 다시 보냄 name={_loginName}");
-            SetStatus($"{ErrorText.Describe(errorCode)} -- 자동으로 다시 시도합니다({_retry.Retries + 1}/{LoginRetry.MaxRetries})", UiKit.Muted);
+            SetStatus($"{ErrorText.Describe(errorCode)} -- 자동으로 다시 시도합니다({_retry.Retries + 1}/{LoginRetry.MaxRetries})",
+                UiKit.Muted);
             return;
         }
 
@@ -118,7 +121,12 @@ public partial class LoginScreen : Node, IPacketScreen
         var stage = new Node3D();
         AddChild(stage);
         Scenery.AddSkyAndSun(stage);
-        stage.AddChild(new Camera3D { Position = new Vector3(0, 2.6f, 7.5f), RotationDegrees = new Vector3(-12, 0, 0), Fov = 50 });
+        stage.AddChild(new Camera3D
+        {
+            Position = new Vector3(0, 2.6f, 7.5f),
+            RotationDegrees = new Vector3(-12, 0, 0),
+            Fov = 50
+        });
 
         stage.AddChild(new MeshInstance3D
         {
@@ -162,7 +170,8 @@ public partial class LoginScreen : Node, IPacketScreen
             : savedName.Length > 0 ? savedName : $"player{Random.Shared.Next(1000, 9999)}";
 
         UiKit.Label(box, "서버(Gateway)", 13, UiKit.Muted);
-        _server = UiKit.Input(box, "127.0.0.1:9000", config.GetValue("login", "server", _main.Options.Server).AsString());
+        _server =
+            UiKit.Input(box, "127.0.0.1:9000", config.GetValue("login", "server", _main.Options.Server).AsString());
         UiKit.Label(box, "이름", 13, UiKit.Muted);
         _name = UiKit.Input(box, "이름", defaultName);
         UiKit.Label(box, "비밀번호", 13, UiKit.Muted);

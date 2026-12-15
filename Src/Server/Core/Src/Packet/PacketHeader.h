@@ -6,8 +6,10 @@ namespace Core
 #pragma pack(push, 1)
     struct PacketHeader
     {
-        uint32_t bodySize{};  // 헤더를 제외한 본문(payload) 크기(바이트)
-        uint16_t id{};        // 애플리케이션이 정의하는 패킷 타입 id
+        // 헤더를 제외한 본문(payload) 크기(바이트)
+        uint32_t bodySize{};
+        // 애플리케이션이 정의하는 패킷 타입 id
+        uint16_t id{};
 
         [[nodiscard]] static constexpr size_t HeaderSize() noexcept
         {

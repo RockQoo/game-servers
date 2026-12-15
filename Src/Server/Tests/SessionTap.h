@@ -34,11 +34,13 @@ namespace TestSupport
     {
     public:
         // maxSendBody 는 보내기 상한 경계를 보는 테스트만 줄인다(기본 = 링크 상한).
-        [[nodiscard]] Core::Session::SPtr Make(const uint32_t maxSendBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes))
+        [[nodiscard]] Core::Session::SPtr Make(
+            const uint32_t maxSendBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes))
         {
-            return std::make_shared<Core::Session>(_worker, INVALID_SOCKET, ++_lastId, _handler, std::string{},
-                                                   Core::PacketLimits{.maxReceiveBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes),
-                                                                    .maxSendBody = maxSendBody});
+            return std::make_shared<Core::Session>(
+                _worker, INVALID_SOCKET, ++_lastId, _handler, std::string{},
+                Core::PacketLimits{.maxReceiveBody = static_cast<uint32_t>(Common::kMaxFrameBodyBytes),
+                                   .maxSendBody = maxSendBody});
         }
 
         [[nodiscard]] std::vector<SentFrame> Take(const Core::Session::SPtr& session)

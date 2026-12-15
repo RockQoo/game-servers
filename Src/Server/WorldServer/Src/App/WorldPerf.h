@@ -45,7 +45,8 @@ public:
     }
 
     // elapsed 는 다시 시도 포함 전체 시간.
-    void AddDbExecute(const std::chrono::nanoseconds elapsed, const size_t commands, const bool transaction, const bool succeeded) noexcept
+    void AddDbExecute(const std::chrono::nanoseconds elapsed, const size_t commands, const bool transaction,
+                      const bool succeeded) noexcept
     {
         if (!IsEnabled())
         {

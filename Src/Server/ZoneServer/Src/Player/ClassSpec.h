@@ -7,7 +7,8 @@
 // moveSpeed 는 서버 이동 예산(Unit/MoveValidator.h MoveBudget)이 쌓이는 속도다.
 struct ClassSpec
 {
-    using Key = Common::ECharacterClass;   // GetGameData().Get<ClassSpec>(class)
+    // GetGameData().Get<ClassSpec>(class)
+    using Key = Common::ECharacterClass;
 
     // 테이블 없이 세우는 테스트의 기본 공격. skills.csv 의 knight_slash 와 같은 번호.
     static constexpr Common::SkillSpec kDefaultBasicAttack{
@@ -15,14 +16,18 @@ struct ClassSpec
 
     Common::ECharacterClass classId{Common::ECharacterClass::Knight};
     int32_t maxHp{100};
-    int32_t maxMp{};   // 0 = MP 를 쓰지 않는다
+    // 0 = MP 를 쓰지 않는다
+    int32_t maxMp{};
     int32_t hpRegen{};
     int32_t mpRegen{};
     float moveSpeed{30.0f};
     std::array<Common::SkillSpec, Common::kMaxClassSkills> skills{kDefaultBasicAttack};
     uint8_t skillCount{1};
 
-    [[nodiscard]] std::span<const Common::SkillSpec> Skills() const noexcept { return std::span(skills).first(skillCount); }
+    [[nodiscard]] std::span<const Common::SkillSpec> Skills() const noexcept
+    {
+        return std::span(skills).first(skillCount);
+    }
 
     [[nodiscard]] const Common::SkillSpec& BasicAttack() const noexcept { return skills[0]; }
 

@@ -13,17 +13,22 @@ public:
     enum class EPhase : uint8_t
     {
         Units,
-        Resolve,   // 경계 너머 타격 꺼내기 포함
-        Spawn,     // 동료 부르기(ApplyAssists) 포함
+        // 경계 너머 타격 꺼내기 포함
+        Resolve,
+        // 동료 부르기(ApplyAssists) 포함
+        Spawn,
         EndTick,
         Aoi,
         Ghost,
-        After,     // 틱 뒤 TickProcessor 일(바로 비우기 요청, 존 이동 요청, 처치 지급 넘기기)
+        // 틱 뒤 TickProcessor 일(바로 비우기 요청, 존 이동 요청, 처치 지급 넘기기)
+        After,
         Count,
     };
 
-    Core::LatencyHistogram tick;   // TickProcessor::OnZoneTick 전체
-    Core::LatencyHistogram lag;    // 박자 시각부터 틱 시작까지. 5배 넘게 늦어 건너뛴 박자는 여기 없고 TickBypass 로 센다
+    // TickProcessor::OnZoneTick 전체
+    Core::LatencyHistogram tick;
+    // 박자 시각부터 틱 시작까지. 5배 넘게 늦어 건너뛴 박자는 여기 없고 TickBypass 로 센다
+    Core::LatencyHistogram lag;
 
     void AddPhase(const EPhase phase, const std::chrono::nanoseconds elapsed) noexcept
     {
@@ -31,7 +36,8 @@ public:
     }
 
     // 지표 스레드가 컨테이너를 직접 보지 않게 TICK 레인이 옮겨 둔다.
-    void StoreCounts(const uint32_t players, const uint32_t monsters, const uint32_t loots, const uint32_t ghosts) noexcept
+    void StoreCounts(const uint32_t players, const uint32_t monsters, const uint32_t loots,
+                     const uint32_t ghosts) noexcept
     {
         _players.value.store(players, std::memory_order_relaxed);
         _monsters.value.store(monsters, std::memory_order_relaxed);

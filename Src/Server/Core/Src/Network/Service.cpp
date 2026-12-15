@@ -35,7 +35,8 @@ namespace Core
     Connector::SPtr Service::Connect(std::string host, const uint16_t port, IPacketHandler& handler,
                                                 const PacketLimits limits)
     {
-        auto connector = std::make_shared<Connector>(_ioPool.Next(), std::move(host), port, handler, limits, _sessionTracker);
+        auto connector = std::make_shared<Connector>(_ioPool.Next(), std::move(host), port, handler, limits,
+                                                     _sessionTracker);
         {
             const std::lock_guard lock(_connectorsMutex);
             if (!_started)

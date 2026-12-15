@@ -106,14 +106,15 @@ void TimerProcessor::OnTimerTick(const Core::OwnerId& /*owner*/, const TimerTick
         }
 
         auto& lastPushedAt = _lastPushedAt[static_cast<size_t>(index)];
-        const auto elapsed = std::min(std::chrono::duration_cast<std::chrono::duration<float>>(now - lastPushedAt), kMaxTickDelta);
+        const auto elapsed = std::min(std::chrono::duration_cast<std::chrono::duration<float>>(now - lastPushedAt),
+                                      kMaxTickDelta);
         lastPushedAt = now;
 
         const auto target = Ids().ZoneTarget(zoneId);
         try
         {
-            Core::PushMsg<Core::EProducerType::Tick>(
-                EZoneMsg::ZoneTick, target.tick, target.tickOwner, ZoneTickBody{elapsed.count(), nowUt, timerBody.dueAt, &gate});
+            Core::PushMsg<Core::EProducerType::Tick>(EZoneMsg::ZoneTick, target.tick, target.tickOwner,
+                                                     ZoneTickBody{elapsed.count(), nowUt, timerBody.dueAt, &gate});
         }
         catch (...)
         {

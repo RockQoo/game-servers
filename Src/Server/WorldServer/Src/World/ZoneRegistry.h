@@ -69,8 +69,10 @@ public:
 
     // 같은 키를 다른 세션이 쥐고 있으면 덮어쓰지 않는다(살아 있는 존의 인원이 0 으로 돌아가고 사람이 뒤 프로세스로 간다).
     // 대신 키마다 한 자리 대기에 두고 앞 세션이 빠질 때 올린다: 앞 링크의 끊김이 새 등록보다 늦게 처리될 수 있다. 대기도 남이 쥐면 거절.
-    [[nodiscard]] std::expected<EAddResult, std::string_view> Add(const ZoneKey key, const Core::Session::SPtr& zoneSession,
-                                                                  const float xMin, const float xMax, const float yMin, const float yMax);
+    [[nodiscard]] std::expected<EAddResult, std::string_view> Add(const ZoneKey key,
+                                                                  const Core::Session::SPtr& zoneSession,
+                                                                  const float xMin, const float xMax, const float yMin,
+                                                                  const float yMax);
 
     // 그 세션의 등록·대기를 남김없이 지운다(남으면 끊긴 세션으로 라우팅된다). 비게 된 키에 대기가 있으면 같은 잠금 안에서 올리고
     // 올린 키를 돌려준다.

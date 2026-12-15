@@ -23,26 +23,32 @@ public sealed class Bot(Int32 index, string name, Options options)
     private readonly ClassSpec _wanted = Classes[index % Classes.Count];
     private ClassSpec _class = Classes[index % Classes.Count];
     private Int32 _hp = Classes[index % Classes.Count].MaxHp;
-    private Int32 _mp = Classes[index % Classes.Count].MaxMp;   // 입장 뒤 Z2CMpNotify 로 서버 값을 받는다
+    // 입장 뒤 Z2CMpNotify 로 서버 값을 받는다
+    private Int32 _mp = Classes[index % Classes.Count].MaxMp;
     private readonly MpOrder _mpOrder = new();
 
     /// <summary>서버가 로그인 결과로 알려 준 직업(입장 전엔 None).</summary>
     public CharacterClass Class { get; private set; }
 
-    private const double PickupLostSeconds = 5.0;   // 결과가 이만큼 없으면 잃은 줍기로 버린다(안 버리면 뒤 짝이 계속 밀린다)
+    // 결과가 이만큼 없으면 잃은 줍기로 버린다(안 버리면 뒤 짝이 계속 밀린다)
+    private const double PickupLostSeconds = 5.0;
 
     private readonly Random _random = new(index * 7919 + Environment.TickCount);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Dictionary<Int64, Unit> _units = [];
-    private readonly Dictionary<Int64, double> _pickupSentAt = [];   // 다시 보내기 간격용
-    private readonly Queue<double> _pickupPending = [];             // 지연 짝용(결과 하나에 하나씩, 보낸 순서)
+    // 다시 보내기 간격용
+    private readonly Dictionary<Int64, double> _pickupSentAt = [];
+    // 지연 짝용(결과 하나에 하나씩, 보낸 순서)
+    private readonly Queue<double> _pickupPending = [];
     private readonly double[] _skillReadyAt = new double[ClassTable.MaxSkills];
     private readonly SkillWarnings _warnings = new();
-    private readonly CastLock _cast = new();            // 시전 중엔 서서 기다린다(움직이면 서버가 취소한다)
+    // 시전 중엔 서서 기다린다(움직이면 서버가 취소한다)
+    private readonly CastLock _cast = new();
     private readonly SelfSkillCooldown _selfSkill = new();
     private readonly MoveCorrection _moveCorrection = new();
     private double _lastStepAt = -10;
-    private const double StandStillBeforeCast = 0.15;   // 서버 틱 50ms x 3
+    // 서버 틱 50ms x 3
+    private const double StandStillBeforeCast = 0.15;
 
     private GameLink? _link;
     private Int64 _myId;
@@ -51,13 +57,16 @@ public sealed class Bot(Int32 index, string name, Options options)
     private float _targetX, _targetY;
     private double _lastMoveSentAt;
     private double _lastSelfConfirmAt;
-    private readonly MoveAckTracker _moveAcks = new((Int64)(MoveAckExpireSeconds * Stopwatch.Frequency), CountDroppedMove);
+    private readonly MoveAckTracker _moveAcks =
+        new((Int64)(MoveAckExpireSeconds * Stopwatch.Frequency), CountDroppedMove);
     public const double MoveAckExpireSeconds = 60;
-    private double _movingSince = -1;    // 서 있으면 -1
+    // 서 있으면 -1
+    private double _movingSince = -1;
     private double _nextChatAt;
     // 시한(--handoff-every) 안에 응답이 없으면 버리고 응답 없음으로 센다: 남은 옛 시각이 다음 측정을 부풀리지 않게.
     private readonly PendingLatency _handoff = new((Int64)(options.HandoffEvery * Stopwatch.Frequency));
-    private PingTimer? _ping;   // --no-ping 이면 null
+    // --no-ping 이면 null
+    private PingTimer? _ping;
     private readonly LoginRetry _loginRetry = new();
     private bool _loginFailed;
 
@@ -68,7 +77,8 @@ public sealed class Bot(Int32 index, string name, Options options)
     public bool Entered { get; private set; }
 
     /// <summary>측정 구간을 열어도 된다(BotReadiness). Program 의 다른 Task 가 읽는다.</summary>
-    public bool Ready => BotReadiness.IsReady(options.Mode, options.HomeZone, entered: Entered, idle: Idle, arrived: Volatile.Read(ref _arrived));
+    public bool Ready => BotReadiness.IsReady(options.Mode, options.HomeZone, entered: Entered, idle: Idle,
+        arrived: Volatile.Read(ref _arrived));
     private bool WaitsForHomeZone => BotReadiness.WaitsForHomeZone(options.Mode, options.HomeZone);
     private bool _arrived;
     public Int64 Gold { get; private set; } = -1;
@@ -98,7 +108,8 @@ public sealed class Bot(Int32 index, string name, Options options)
     {
         _link = new GameLink();
         var colon = options.Server.LastIndexOf(':');
-        var error = await _link.ConnectAsync(options.Server[..colon], Int32.Parse(options.Server[(colon + 1)..]), TimeSpan.FromSeconds(10));
+        var error = await _link.ConnectAsync(options.Server[..colon], Int32.Parse(options.Server[(colon + 1)..]),
+            TimeSpan.FromSeconds(10));
         if (error is not null)
         {
             Stats.Count(Stats.CloseReasons, "connect: " + error);
@@ -126,7 +137,8 @@ public sealed class Bot(Int32 index, string name, Options options)
 
                 if (_loginFailed)
                 {
-                    return;   // 연결은 finally 가 닫는다
+                    // 연결은 finally 가 닫는다
+                    return;
                 }
 
                 // 306(같은 계정의 앞선 접속이 나가는 중)이면 같은 연결로 다시 보낸다.
@@ -158,7 +170,8 @@ public sealed class Bot(Int32 index, string name, Options options)
         }
         finally
         {
-            _moveAcks.Clear();   // 남은 이동도 세지게
+            // 남은 이동도 세지게
+            _moveAcks.Clear();
             _link.Dispose();
         }
     }
@@ -178,12 +191,14 @@ public sealed class Bot(Int32 index, string name, Options options)
             switch (packet.Id)
             {
                 case PacketId.W2CLogin:
-                    if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out var loginClass, out var loginLevel) && loginError == 0)
+                    if (Packets.TryReadLoginResult(packet.Body, out var loginError, out _, out _, out var loginClass,
+                        out var loginLevel) && loginError == 0)
                     {
                         Interlocked.Increment(ref Stats.LoggedIn);
                         Class = loginClass;
                         Level = loginLevel;
-                        _class = Classes.FirstOrDefault(spec => spec.Id == loginClass) is { Name.Length: > 0 } known ? known : _wanted;
+                        _class = Classes.FirstOrDefault(spec => spec.Id == loginClass) is { Name.Length: > 0 } known
+                            ? known : _wanted;
                         _hp = _class.MaxHp;
                         _mp = _class.MaxMp;
                         Stats.Count(Stats.Classes, loginClass.ToString());
@@ -200,7 +215,8 @@ public sealed class Bot(Int32 index, string name, Options options)
                     if (Packets.TryReadEnterZone(packet.Body, out var playerId, out var zoneId))
                     {
                         // 들어갈 존과 같은 입장 통지만 이 넘기의 응답이다(앞 넘기의 늦은 통지는 PendingLatency 가 버린다).
-                        if (Entered && zoneId != _zoneId && _handoff.Complete(packet.ReceivedAt, zoneId) is { } handoffMs && Stats.Measuring)
+                        if (Entered && zoneId != _zoneId
+                            && _handoff.Complete(packet.ReceivedAt, zoneId) is { } handoffMs && Stats.Measuring)
                         {
                             Stats.HandoffLatency.Add(handoffMs);
                         }
@@ -253,7 +269,8 @@ public sealed class Bot(Int32 index, string name, Options options)
                                 Interlocked.Increment(ref Stats.LootsSeen);
                             }
 
-                            _units[info.UnitId] = new Unit(info.Kind, info.Variant, info.Position.X, info.Position.Y, info.Hp);
+                            _units[info.UnitId] =
+                                new Unit(info.Kind, info.Variant, info.Position.X, info.Position.Y, info.Hp);
                         }
                     }
 
@@ -276,7 +293,8 @@ public sealed class Bot(Int32 index, string name, Options options)
                         && LatencyStamp.TryRead(chatText, out var chatSentAt))
                     {
                         Interlocked.Increment(ref Stats.StampedChatsIn);
-                        if (Stats.InMeasureWindow(chatSentAt))   // 준비 중 몫을 섞지 않는다
+                        // 준비 중 몫을 섞지 않는다
+                        if (Stats.InMeasureWindow(chatSentAt))
                         {
                             Stats.ChatLatency.Add(LatencyStamp.ElapsedMs(chatSentAt, packet.ReceivedAt));
                         }
@@ -351,13 +369,15 @@ public sealed class Bot(Int32 index, string name, Options options)
                     if (Packets.TryReadAttackRejected(packet.Body, out _, out var refusedSkill, out var refusedReason))
                     {
                         // Cooldown 거절은 서버 문제가 아니라 지연 차이다(보낸 시각 기준 쿨다운) -- 따로 센다.
-                        Interlocked.Increment(ref refusedReason == SelfSkillCooldown.RejectCooldown ? ref Stats.AttackCooldownRejected : ref Stats.AttackRejected);
+                        Interlocked.Increment(ref refusedReason == SelfSkillCooldown.RejectCooldown
+                                ? ref Stats.AttackCooldownRejected : ref Stats.AttackRejected);
                         _cast.OnRejected(refusedSkill);
                         if (_selfSkill.OnRejected(refusedSkill, refusedReason, Now) is { } restore)
                         {
                             _skillReadyAt[restore.Slot] = restore.ReadyAt;
                         }
-                        else if (AttackCooldown.OnRejected(_class.Skills, _skillReadyAt, refusedSkill, refusedReason, Now) is { } retry)
+                        else if (AttackCooldown.OnRejected(_class.Skills, _skillReadyAt, refusedSkill, refusedReason,
+                            Now) is { } retry)
                         {
                             _skillReadyAt[retry.Slot] = retry.ReadyAt;
                         }
@@ -366,7 +386,8 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CMpNotify:
-                    if (Packets.Z2CMpNotify.TryRead(packet.Body, out var mpNotify) && _mpOrder.Accept(mpNotify.ZoneId, mpNotify.Seq))
+                    if (Packets.Z2CMpNotify.TryRead(packet.Body, out var mpNotify)
+                        && _mpOrder.Accept(mpNotify.ZoneId, mpNotify.Seq))
                     {
                         _mp = mpNotify.Mp;
                     }
@@ -392,7 +413,8 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CLevelUpNotify:
-                    if (Packets.TryReadLevelUp(packet.Body, out var leveled, out _, out var levelHp, out _) && leveled == _myId)
+                    if (Packets.TryReadLevelUp(packet.Body, out var leveled, out _, out var levelHp, out _)
+                        && leveled == _myId)
                     {
                         _hp = levelHp;
                         Interlocked.Increment(ref Stats.LevelUps);
@@ -417,7 +439,8 @@ public sealed class Bot(Int32 index, string name, Options options)
                     break;
 
                 case PacketId.Z2CTaskResult:
-                    if (Packets.TryReadTaskResult(packet.Body, out var errorCode, out var requestPacketId, out var tasks))
+                    if (Packets.TryReadTaskResult(packet.Body, out var errorCode, out var requestPacketId,
+                        out var tasks))
                     {
                         OnTaskResult(errorCode, requestPacketId, tasks);
                     }
@@ -566,7 +589,8 @@ public sealed class Bot(Int32 index, string name, Options options)
                     Interlocked.Increment(ref granted ? ref Stats.GrantedGold : ref Stats.PickedGold);
                     break;
                 case TaskKinds.LevelUpdate when TaskKinds.TryReadLevelUpdate(task, out var level, out _):
-                    Level = level;   // 절대값(DB 에 쓴 값) -- 더하지 않고 덮는다
+                    // 절대값(DB 에 쓴 값) -- 더하지 않고 덮는다
+                    Level = level;
                     Interlocked.Increment(ref Stats.ExpGrants);
                     break;
             }
@@ -578,7 +602,8 @@ public sealed class Bot(Int32 index, string name, Options options)
         var now = Now;
         if (_hp <= 0)
         {
-            _movingSince = -1;   // 쓰러진 동안은 서버가 이동을 받지 않는다(STALL 로 세지 않게)
+            // 쓰러진 동안은 서버가 이동을 받지 않는다(STALL 로 세지 않게)
+            _movingSince = -1;
             return;
         }
 
@@ -594,7 +619,8 @@ public sealed class Bot(Int32 index, string name, Options options)
 
         if (_cast.IsCasting(now))
         {
-            _movingSince = -1;   // STALL 로 세지 않게(시전 중엔 서 있다)
+            // STALL 로 세지 않게(시전 중엔 서 있다)
+            _movingSince = -1;
             TryPickup(now);
             return;
         }
@@ -793,19 +819,23 @@ public sealed class Bot(Int32 index, string name, Options options)
         }
         else
         {
-            var zone = options.HomeZone != 0 ? options.HomeZone : ZoneLayout.IsValid(_zoneId) ? _zoneId : ZoneLayout.ZoneIdOf(_x, _y);
+            var zone = options.HomeZone != 0 ? options.HomeZone : ZoneLayout.IsValid(_zoneId) ? _zoneId
+                : ZoneLayout.ZoneIdOf(_x, _y);
             _targetX = ZoneLayout.MinXOf(zone) + 5 + (float)(_random.NextDouble() * (ZoneLayout.ZoneSize - 10));
             _targetY = ZoneLayout.MinYOf(zone) + 5 + (float)(_random.NextDouble() * (ZoneLayout.ZoneSize - 10));
         }
     }
 
-    private (Int64 Id, float X, float Y, float Distance)? Nearest(UnitKind kind, float within, bool includeOtherZones = false)
+    private (Int64 Id, float X, float Y, float Distance)? Nearest(UnitKind kind, float within,
+        bool includeOtherZones = false)
     {
         (Int64, float, float, float)? best = null;
         var bestDistance = within;
         foreach (var (unitId, unit) in _units)
         {
-            if (unit.Kind != kind || (kind == UnitKind.Monster && (unit.Hp <= 0 || IgnoredMonsterTemplates.Contains((Int32)unit.Variant))))
+            if (unit.Kind != kind
+                || (kind == UnitKind.Monster
+                    && (unit.Hp <= 0 || IgnoredMonsterTemplates.Contains((Int32)unit.Variant))))
             {
                 continue;
             }
@@ -843,12 +873,15 @@ public sealed class Bot(Int32 index, string name, Options options)
             // 반사 처치는 대상이 없어 몬스터가 ReflectNear 안에 있을 때만 켠다.
             if (skill.IsSelf)
             {
-                if (SelfSkillCooldown.CanSend(_cast.IsCasting(now), now, _skillReadyAt[index]) && Nearest(UnitKind.Monster, ReflectNear) is not null)
+                if (SelfSkillCooldown.CanSend(_cast.IsCasting(now), now, _skillReadyAt[index])
+                    && Nearest(UnitKind.Monster, ReflectNear) is not null)
                 {
-                    _skillReadyAt[index] = _selfSkill.OnSent(skill.Id, index, _skillReadyAt[index], now, skill.Cooldown);
+                    _skillReadyAt[index] =
+                        _selfSkill.OnSent(skill.Id, index, _skillReadyAt[index], now, skill.Cooldown);
                     Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id));
                     Interlocked.Increment(ref Stats.Attacks);
-                    return;   // ReflectsUsed 는 여기가 아니라 EffectStart 에서 센다
+                    // ReflectsUsed 는 여기가 아니라 EffectStart 에서 센다
+                    return;
                 }
 
                 continue;
@@ -883,9 +916,11 @@ public sealed class Bot(Int32 index, string name, Options options)
                 _cast.OnCastCancel();
                 Interlocked.Increment(ref Stats.CastsCanceled);
             }
-            else if (notify.Phase == SkillPhase.EffectStart && _selfSkill.OnEffectStart(notify.Skill, Now) is { } confirmed)
+            else if (notify.Phase == SkillPhase.EffectStart
+                && _selfSkill.OnEffectStart(notify.Skill, Now) is { } confirmed)
             {
-                _skillReadyAt[confirmed.Slot] = confirmed.ReadyAt;   // 쿨다운은 받은 시각부터(서버보다 먼저 끝나지 않게)
+                // 쿨다운은 받은 시각부터(서버보다 먼저 끝나지 않게)
+                _skillReadyAt[confirmed.Slot] = confirmed.ReadyAt;
                 Interlocked.Increment(ref Stats.ReflectsUsed);
             }
 

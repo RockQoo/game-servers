@@ -21,8 +21,8 @@ private:
     void OnRecvStream(const Core::OwnerId& owner, const RecvStreamBody& body);
 
     // 이동 예산의 기준 시각(receivedAt)을 여기서 찍는다.
-    [[nodiscard]] static FromWorldStreamBody MakeBasicBody(PacketId packetId, Core::SessionId clientSessionId, Common::PlayerId playerId,
-                                                           std::span<const byte> payload);
+    [[nodiscard]] static FromWorldStreamBody MakeBasicBody(PacketId packetId, Core::SessionId clientSessionId,
+                                                           Common::PlayerId playerId, std::span<const byte> payload);
 
     void PushToBasic(const PacketId packetId, const Core::SessionId clientSessionId,
                      const Common::PlayerId playerId, const std::span<const byte> payload) const;
@@ -36,8 +36,10 @@ private:
     // 한계: 보낸 존의 시각을 그대로 빼므로 같은 PC 의 프로세스끼리만 맞다. 이 레인은 주인이 그 존 하나라 잠그지 않는다.
     struct GhostLatency
     {
-        static constexpr int64_t kBucketUs = 100;   // 0.1ms 칸
-        static constexpr size_t kBuckets = 1000;    // 100ms 까지, 넘으면 마지막 칸
+        // 0.1ms 칸
+        static constexpr int64_t kBucketUs = 100;
+        // 100ms 까지, 넘으면 마지막 칸
+        static constexpr size_t kBuckets = 1000;
 
         std::array<uint64_t, kBuckets> buckets{};
         uint64_t count{};

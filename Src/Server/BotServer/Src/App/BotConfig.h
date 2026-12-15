@@ -22,14 +22,16 @@ struct BotBrainConfig
 
 enum class EDevBotClassMode : uint8_t
 {
-    Alternate,   // 기사, 마법사 차례로
+    // 기사, 마법사 차례로
+    Alternate,
     Knight,
     Mage,
 };
 
 struct DevBotConfig
 {
-    size_t count{0};   // 0 = 끔
+    // 0 = 끔
+    size_t count{0};
     std::string prefix{"bot"};
     std::string password{"test1234"};
     EDevBotClassMode classMode{EDevBotClassMode::Alternate};

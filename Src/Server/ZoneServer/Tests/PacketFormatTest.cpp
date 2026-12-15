@@ -95,24 +95,34 @@ namespace
     // 클라이언트 TaskKinds.TryRead<이름>이 같은 바이트를 읽는다.
     TEST(PacketFormatTest, TaskBodyIsNewThenPrevOfTheSameType)
     {
-        static_assert(std::is_same_v<MailAddTask::ValueType, MailInfo> && std::is_same_v<MailDelTask::ValueType, MailInfo>);
+        static_assert(std::is_same_v<MailAddTask::ValueType, MailInfo>
+                      && std::is_same_v<MailDelTask::ValueType, MailInfo>);
         static_assert(std::is_same_v<CurrencyUpdateTask::ValueType, CurrencyInfo>);
-        static_assert(std::is_same_v<ItemAddTask::ValueType, ItemInfo> && std::is_same_v<ItemCountTask::ValueType, ItemInfo>);
+        static_assert(std::is_same_v<ItemAddTask::ValueType, ItemInfo>
+                      && std::is_same_v<ItemCountTask::ValueType, ItemInfo>);
         static_assert(std::is_same_v<LevelUpdateTask::ValueType, LevelInfo>);
         static_assert(LevelUpdateTask::kTaskKind == static_cast<uint16_t>(ETaskType::LevelUpdate));
 
-        const auto currency = MakeTaskRecord(CurrencyUpdateTask(CurrencyInfo{ECurrencyType::Gold, 150}, CurrencyInfo{ECurrencyType::Gold, 100})).value();
+        const auto currency = MakeTaskRecord(CurrencyUpdateTask(CurrencyInfo{ECurrencyType::Gold, 150},
+                                                                CurrencyInfo{ECurrencyType::Gold, 100}))
+                                  .value();
         EXPECT_EQ(currency.kind, 0x0201);
-        EXPECT_EQ(currency.payload, Bytes(uint8_t{1}, int64_t{150}, uint8_t{1}, int64_t{100})) << "종류·새 잔액 + 종류·이전 잔액 = 18";
+        EXPECT_EQ(currency.payload, Bytes(uint8_t{1}, int64_t{150}, uint8_t{1}, int64_t{100}))
+            << "종류·새 잔액 + 종류·이전 잔액 = 18";
 
-        const auto count = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, Common::ItemTemplateId{2}, 3}, ItemInfo{ItemId{21}, Common::ItemTemplateId{2}, 1})).value();
-        EXPECT_EQ(count.payload, Bytes(int64_t{21}, static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{3},
-                                       int64_t{21}, static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{1})) << "묶음 전체 두 번 = 28";
+        const auto count = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, Common::ItemTemplateId{2}, 3},
+                                                        ItemInfo{ItemId{21}, Common::ItemTemplateId{2}, 1}))
+                               .value();
+        EXPECT_EQ(count.payload,
+                  Bytes(int64_t{21}, static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{3}, int64_t{21},
+                        static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{1})) << "묶음 전체 두 번 = 28";
 
-        const auto level = MakeTaskRecord(LevelUpdateTask(LevelInfo{.level = 2, .exp = 5}, LevelInfo{.level = 1, .exp = 99})).value();
+        const auto level =
+            MakeTaskRecord(LevelUpdateTask(LevelInfo{.level = 2, .exp = 5}, LevelInfo{.level = 1, .exp = 99})).value();
         EXPECT_EQ(level.payload, Bytes(uint8_t{2}, int32_t{5}, uint8_t{1}, int32_t{99}));
 
-        const auto mailAdd = MakeTaskRecord(MailAddTask(MailInfo{MailId{11}, "t", "b", 1000, 2000}, MailInfo::kEmpty)).value();
+        const auto mailAdd = MakeTaskRecord(MailAddTask(MailInfo{MailId{11}, "t", "b", 1000, 2000}, MailInfo::kEmpty))
+                                 .value();
         EXPECT_EQ(mailAdd.payload, Bytes(int64_t{11}, std::string("t"), std::string("b"), int64_t{1000}, int64_t{2000},
                                          int64_t{0}, std::string(), std::string(), int64_t{0}, int64_t{0}))
             << "추가의 Prev 는 빈 값(kEmpty, 28바이트)";
@@ -121,7 +131,9 @@ namespace
 
     TEST(PacketFormatTest, ReadTaskReadsTheSameTypeAndRejectsMismatch)
     {
-        const auto record = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, Common::ItemTemplateId{3}, 3}, ItemInfo{ItemId{21}, Common::ItemTemplateId{3}, 1})).value();
+        const auto record = MakeTaskRecord(ItemCountTask(ItemInfo{ItemId{21}, Common::ItemTemplateId{3}, 3},
+                                                         ItemInfo{ItemId{21}, Common::ItemTemplateId{3}, 1}))
+                                .value();
         const auto read = ReadTask<ItemCountTask>(record);
         ASSERT_TRUE(read.has_value());
         EXPECT_EQ(read->New().count, 3);
@@ -139,7 +151,8 @@ namespace
         EXPECT_EQ(ReadTask<ItemCountTask>(longRecord).error(), ETaskReadError::TrailingBytes) << "남는 바이트도 실패";
     }
 
-    TEST(PacketFormatTest, EnterZoneIsHeadThenGatewayThenClassThenLevelThenBotKindThenMailsThenCurrenciesThenItemsThenMoveRejects)
+    TEST(PacketFormatTest,
+         EnterZoneIsHeadThenGatewayThenClassThenLevelThenBotKindThenMailsThenCurrenciesThenItemsThenMoveRejects)
     {
         const W2ZEnterZone enter{
             .head = W2ZEnterZoneHead{.zoneId = ZoneId{2}, .x = 1.0f, .y = 2.0f},
@@ -152,12 +165,12 @@ namespace
             .items = {ItemInfo{ItemId{21}, Common::ItemTemplateId{2}, 7}},
             .moveRejects = 3,
         };
-        EXPECT_EQ(ToBytes(enter), Bytes(uint32_t{2}, 1.0f, 2.0f, uint64_t{77}, uint8_t{2}, uint8_t{5}, int32_t{300}, uint8_t{1},
-                                        uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"),
-                                        int64_t{1000}, int64_t{2000},
-                                        uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500},
-                                        uint16_t{1}, int64_t{21}, static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{7},
-                                        uint32_t{3}));
+        EXPECT_EQ(ToBytes(enter),
+                  Bytes(uint32_t{2}, 1.0f, 2.0f, uint64_t{77}, uint8_t{2}, uint8_t{5}, int32_t{300}, uint8_t{1},
+                        uint16_t{1}, int64_t{11}, std::string("제목"), std::string("본문"), int64_t{1000},
+                        int64_t{2000}, uint16_t{1}, static_cast<uint8_t>(ECurrencyType::Gold), int64_t{500},
+                        uint16_t{1}, int64_t{21}, static_cast<uint16_t>(Common::ItemTemplateId{2}), int32_t{7},
+                        uint32_t{3}));
 
         const auto parsed = RoundTrip(enter);
         EXPECT_EQ(parsed.head.zoneId, ZoneId{2});

@@ -5,7 +5,8 @@ namespace
 {
     [[nodiscard]] int64_t NowUt()
     {
-        return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch())
+            .count();
     }
 }
 
@@ -24,7 +25,9 @@ bool ItemCache::LoadFrom(const Core::DbResultSet& rows)
         }
 
         const Common::ItemId itemId{*itemIdValue};
-        _items.emplace(itemId, Common::ItemInfo{itemId, static_cast<Common::ItemTemplateId>(*itemType), static_cast<int32_t>(*count)});
+        _items.emplace(
+            itemId,
+            Common::ItemInfo{itemId, static_cast<Common::ItemTemplateId>(*itemType), static_cast<int32_t>(*count)});
     }
 
     return true;
@@ -64,9 +67,11 @@ Common::ETaskVerifyResult ItemCache::Verify(const Common::TaskRecord& task) cons
 
 Common::TaskVerifyValues ItemCache::DescribeForLog(const Common::TaskRecord& task) const
 {
-    const auto describe = [](const Common::ItemInfo& info) {
-        return info.IsValid() ? std::format("itemId={} template={} count={}", info.itemId.Value(), info.templateId, info.count)
-                              : std::string("없음");
+    const auto describe = [](const Common::ItemInfo& info)
+    {
+        return info.IsValid()
+            ? std::format("itemId={} template={} count={}", info.itemId.Value(), info.templateId, info.count)
+            : std::string("없음");
     };
     const auto describeCached = [&](const Common::ItemId itemId) {
         const auto it = _items.find(itemId);
@@ -104,7 +109,8 @@ Common::TaskVerifyValues ItemCache::DescribeForLog(const Common::TaskRecord& tas
     return Common::TaskVerifyValues::Unreadable();
 }
 
-void ItemCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
+void ItemCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId,
+                      std::vector<Core::DbCommand>& commands)
 {
     switch (static_cast<Common::ETaskType>(task.kind))
     {
@@ -113,8 +119,10 @@ void ItemCache::Apply(const Common::TaskRecord& task, const Common::PlayerId pla
         {
             // itemId 는 존이 확정한 RUID 다(클라이언트가 벌써 이 id 로 들고 있다).
             const auto& info = item->New();
-            commands.push_back(Core::DbCommand{"dbo.usp_items_upsert",
-                {info.itemId.Value(), playerId.Value(), static_cast<int64_t>(info.templateId), static_cast<int64_t>(info.count)}});
+            commands.push_back(
+                Core::DbCommand{"dbo.usp_items_upsert",
+                                {info.itemId.Value(), playerId.Value(), static_cast<int64_t>(info.templateId),
+                                 static_cast<int64_t>(info.count)}});
             _items.insert_or_assign(info.itemId, info);
         }
         break;
@@ -126,12 +134,15 @@ void ItemCache::Apply(const Common::TaskRecord& task, const Common::PlayerId pla
             const auto it = _items.find(next.itemId);
             if (it == _items.end())
             {
-                return;   // Verify 를 통과했으면 없을 수 없다
+                // Verify 를 통과했으면 없을 수 없다
+                return;
             }
 
             it->second.count = next.count;
-            commands.push_back(Core::DbCommand{"dbo.usp_items_upsert",
-                {next.itemId.Value(), playerId.Value(), static_cast<int64_t>(it->second.templateId), static_cast<int64_t>(next.count)}});
+            commands.push_back(
+                Core::DbCommand{"dbo.usp_items_upsert",
+                                {next.itemId.Value(), playerId.Value(), static_cast<int64_t>(it->second.templateId),
+                                 static_cast<int64_t>(next.count)}});
         }
         break;
 

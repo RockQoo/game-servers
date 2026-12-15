@@ -16,8 +16,10 @@ struct PendingHit final
     enum class ERoute : uint8_t
     {
         Local,
-        Outgoing,   // 고스트를 때렸다: 여기선 깎지 않고 고스트 조각에 실어 원래 존으로 보낸다
-        Incoming,   // 옆 존이 판정해 보낸 타격: 사거리를 다시 보지 않고 깎는다
+        // 고스트를 때렸다: 여기선 깎지 않고 고스트 조각에 실어 원래 존으로 보낸다
+        Outgoing,
+        // 옆 존이 판정해 보낸 타격: 사거리를 다시 보지 않고 깎는다
+        Incoming,
     };
 
     Common::UnitId attacker{};
@@ -25,22 +27,29 @@ struct PendingHit final
     Common::SkillId skill{};
     int32_t damage{};
     std::chrono::steady_clock::time_point applyAt{};
-    Common::Position attackerAt{};   // 사거리 판정에 쓴 위치(통지에 실려 클라이언트가 그린다)
+    // 사거리 판정에 쓴 위치(통지에 실려 클라이언트가 그린다)
+    Common::Position attackerAt{};
     Common::Position targetAt{};
     ERoute route{ERoute::Local};
-    bool projectile{};               // 쏜 뒤 공격자가 죽어도 닿는다
-    float knockback{};               // 기술 표 값(Incoming 은 0 -- KnockBack)
+    // 쏜 뒤 공격자가 죽어도 닿는다
+    bool projectile{};
+    // 기술 표 값(Incoming 은 0 -- KnockBack)
+    float knockback{};
 };
 
 // 범위 기술만(한 대상 기술은 시전이 없다). 시전 시작 때 정한 조준을 끝까지 쓴다.
 struct PendingCast final
 {
     Common::UnitId caster{};
-    Unit::WPtr casterObject;   // 같은 id 로 다시 들어온 다른 객체에 시전을 넘기지 않게
-    Common::UnitId target{};          // 대상 없는 기술(시전자 둘레 원)은 0
+    // 같은 id 로 다시 들어온 다른 객체에 시전을 넘기지 않게
+    Unit::WPtr casterObject;
+    // 대상 없는 기술(시전자 둘레 원)은 0
+    Common::UnitId target{};
     Common::SkillSpec spec{};
-    Common::Position casterAt{};      // 여기서 kCastMoveTolerance 넘게 움직이면 취소
-    Common::Position aimAt{};         // 사거리 안으로 당긴 대상 위치(대상 없으면 시전자 자리)
+    // 여기서 kCastMoveTolerance 넘게 움직이면 취소
+    Common::Position casterAt{};
+    // 사거리 안으로 당긴 대상 위치(대상 없으면 시전자 자리)
+    Common::Position aimAt{};
     std::chrono::steady_clock::time_point fireAt{};
 };
 
@@ -69,8 +78,9 @@ public:
             const Clock::time_point now);
 
     // 1단계, 기술 하나(한 대상·범위·자기 효과). 대상 없는 기술은 targetId 를 보지 않는다.
-    [[nodiscard]] std::expected<void, Common::EAttackReject>
-    RequestSkill(Unit& attacker, const Common::UnitId targetId, const Common::SkillSpec& spec, const Clock::time_point now);
+    [[nodiscard]] std::expected<void, Common::EAttackReject> RequestSkill(Unit& attacker, const Common::UnitId targetId,
+                                                                          const Common::SkillSpec& spec,
+                                                                          const Clock::time_point now);
 
     // 모양 중심에서 가까운 것부터 spec.maxTargets(0 = 제한 없음)까지 예약하고 그 수를 돌려준다. 고스트 대상은 Outgoing.
     //   UseIfHit     맞힐 대상이 있을 때만 쿨다운을 한 번 쓴다
@@ -141,8 +151,8 @@ private:
 
     void RequeueCasts();
 
-    void OnKilled(const Unit& target, const Common::UnitId killer, const Common::SkillId skill, const PendingHit::ERoute route,
-                  const bool byReflect, const Clock::time_point now);
+    void OnKilled(const Unit& target, const Common::UnitId killer, const Common::SkillId skill,
+                  const PendingHit::ERoute route, const bool byReflect, const Clock::time_point now);
 
     // reflectSkill·playerHp 는 그 플레이어 전투 칸에서 한 잠금으로 읽은 값이다(CombatComponent::GetReflectView).
     void ReflectKill(const Unit& player, Unit& monster, const PendingHit& hit, const Common::SkillId reflectSkill,
@@ -161,7 +171,8 @@ private:
 
     mutable std::mutex _castMutex;
     std::vector<PendingCast> _casts;
-    std::vector<PendingCast> _castsInResolve;   // TICK 만. _casts 와 바꿔 들어 용량을 틱마다 다시 잡지 않는다
+    // TICK 만. _casts 와 바꿔 들어 용량을 틱마다 다시 잡지 않는다
+    std::vector<PendingCast> _castsInResolve;
 
     IncomingStats _incoming;
     std::atomic<uint64_t> _castsStarted{};

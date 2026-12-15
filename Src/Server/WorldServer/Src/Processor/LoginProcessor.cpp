@@ -147,14 +147,17 @@ void LoginProcessor::HandleOfflineLogin(const LoginContext& context, const Commo
     {
         ++client->offlineTokenFailures;
         LOG.Warning(ELogCategory::Gateway, "오프라인 로그인 토큰이 맞지 않아 거절")
-            .KV("ClientSessionId", clientSessionId).KV("PlayerId", packet.playerId).KV("Failures", client->offlineTokenFailures);
+            .KV("ClientSessionId", clientSessionId).KV("PlayerId", packet.playerId)
+            .KV("Failures", client->offlineTokenFailures);
         SendLoginResult(gatewaySession, clientSessionId, EErrorCode::LoginOfflineTokenInvalid, 0, {});
         // 토큰은 BotServer 만 알고 128비트라 맞힐 수 없다. 되풀이하는 접속은 레인 일과 로그만 늘리므로 끊는다.
-        if (client->offlineTokenFailures > _limits.maxOfflineTokenFailures && gatewaySession && client->TryMarkDisconnectRequested())
+        if (client->offlineTokenFailures > _limits.maxOfflineTokenFailures && gatewaySession
+            && client->TryMarkDisconnectRequested())
         {
             LOG.Warning(ELogCategory::Gateway, "틀린 오프라인 토큰을 상한보다 많이 보내 끊는다")
                 .KV("ClientSessionId", clientSessionId).KV("Failures", client->offlineTokenFailures);
-            Common::SendPacket(gatewaySession, Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(clientSessionId)});
+            Common::SendPacket(gatewaySession,
+                               Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(clientSessionId)});
         }
         return;
     }
@@ -256,8 +259,9 @@ void LoginProcessor::CreatePlayer(const Core::SessionId clientSessionId, const s
     AutoSpCommands autoSpCommands(clientSessionId, true,
         this, &LoginProcessor::OnPlayerCreated, requestedPlayerId, playerName, password, characterClass);
 
-    autoSpCommands.Add(Core::DbCommand{"dbo.usp_players_upsert",
-                                       {requestedPlayerId, playerName, std::move(storedHash), std::to_underlying(characterClass)}});
+    autoSpCommands.Add(
+        Core::DbCommand{"dbo.usp_players_upsert",
+                        {requestedPlayerId, playerName, std::move(storedHash), std::to_underlying(characterClass)}});
 }
 
 void LoginProcessor::OnPlayerCreated(const Core::RUID requestedPlayerId, const std::string& playerName,
@@ -430,8 +434,9 @@ bool LoginProcessor::RefusePreviousConnection(const Core::SessionId clientSessio
     const bool cut = !previous->IsLeaving() && previous->gatewaySession && previous->TryMarkDisconnectRequested();
     if (cut)
     {
-        Common::SendPacket(previous->gatewaySession,
-                           Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(previous->clientSessionId)});
+        Common::SendPacket(
+            previous->gatewaySession,
+            Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(previous->clientSessionId)});
     }
 
     LOG.Info(ELogCategory::Gateway, "같은 계정의 앞선 접속이 남아 있어 로그인을 잠시 거절")

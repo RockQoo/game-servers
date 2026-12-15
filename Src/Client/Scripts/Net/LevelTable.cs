@@ -24,17 +24,21 @@ public sealed partial class LevelTable
             var spec = _rows[index];
             if (spec.Level != index + 1)
             {
-                throw new InvalidDataException($"{Where(index, "level")} 레벨은 1 부터 빈 칸 없이 하나씩이다: {index + 1} 자리에 {spec.Level}");
+                throw new InvalidDataException(
+                    $"{Where(index, "level")} 레벨은 1 부터 빈 칸 없이 하나씩이다: {index + 1} 자리에 {spec.Level}");
             }
 
             if (spec.Level == 1 && (spec.HpPct != 100 || spec.AttackPct != 100))
             {
-                throw new InvalidDataException($"{Where(index, "hp_pct")} 레벨 1 의 hp_pct·attack_pct 는 100 이어야 한다(직업 수치 그대로 시작): {spec.HpPct}·{spec.AttackPct}");
+                throw new InvalidDataException(
+                    $"{Where(index, "hp_pct")} 레벨 1 의 hp_pct·attack_pct 는 100 이어야 한다(직업 수치 그대로 시작): " +
+                    $"{spec.HpPct}·{spec.AttackPct}");
             }
 
             if (index > 0 && _rows[index - 1].IsMax)
             {
-                throw new InvalidDataException($"{Where(index, "level")} 레벨 {_rows[index - 1].Level} 의 exp_to_next 가 0(최대 레벨)인데 뒤에 줄이 더 있다");
+                throw new InvalidDataException(
+                    $"{Where(index, "level")} 레벨 {_rows[index - 1].Level} 의 exp_to_next 가 0(최대 레벨)인데 뒤에 줄이 더 있다");
             }
         }
 
@@ -45,7 +49,8 @@ public sealed partial class LevelTable
 
         if (!_rows[^1].IsMax)
         {
-            throw new InvalidDataException($"{table.Name} 마지막 줄(레벨 {_rows[^1].Level})의 exp_to_next 는 0(최대 레벨)이어야 한다: {_rows[^1].ExpToNext}");
+            throw new InvalidDataException(
+                $"{table.Name} 마지막 줄(레벨 {_rows[^1].Level})의 exp_to_next 는 0(최대 레벨)이어야 한다: {_rows[^1].ExpToNext}");
         }
     }
 

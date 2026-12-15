@@ -65,7 +65,8 @@ std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryRequestMove(
     // 거절돼도 채운다: 시간은 흘렀다.
     _budget.Refill(request.now, request.moveSpeed, limits);
     const auto distance = MoveValidator::Validate(
-        MoveValidator::Input{.dead = request.dead, .from = _accepted, .to = request.to, .budget = _budget.Available()}, limits);
+        MoveValidator::Input{.dead = request.dead, .from = _accepted, .to = request.to, .budget = _budget.Available()},
+        limits);
     // 기다리는 동안 _accepted 는 보정 좌표 그대로라 distance 가 곧 보정 좌표에서의 거리다.
     const bool waiting = _correctedAt != Clock::time_point{};
     if (distance && (!waiting || *distance <= kCorrectionEchoEpsilon))
@@ -85,7 +86,9 @@ std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryDodge(const 
 {
     _budget.Refill(request.now, request.moveSpeed, limits);
     const auto distance = MoveValidator::Validate(
-        MoveValidator::Input{.dead = request.dead, .from = _accepted, .to = request.to, .budget = Common::kDodgeDistance}, limits);
+        MoveValidator::Input{
+            .dead = request.dead, .from = _accepted, .to = request.to, .budget = Common::kDodgeDistance},
+        limits);
     const bool waiting = _correctedAt != Clock::time_point{};
     if (distance && ready && !waiting)
     {
@@ -95,14 +98,16 @@ std::expected<void, MoveComponent::MoveRejection> MoveComponent::TryDodge(const 
     }
 
     // 예산 대신 회피 거리로 쟀으므로 넘으면 TooFast 가 아니라 TooFar 다.
-    const auto reason = !distance ? (distance.error() == Common::EMoveReject::TooFast ? Common::EMoveReject::TooFar : distance.error())
-                        : waiting ? _correctionReason
-                                  : Common::EMoveReject::DodgeNotReady;
+    const auto reason = !distance
+        ? (distance.error() == Common::EMoveReject::TooFast ? Common::EMoveReject::TooFar : distance.error())
+        : waiting ? _correctionReason
+                  : Common::EMoveReject::DodgeNotReady;
     return Reject(reason, waiting, request.now);
 }
 
-std::expected<void, MoveComponent::MoveRejection> MoveComponent::Reject(const Common::EMoveReject reason, const bool waiting,
-                                                                       const Clock::time_point now) noexcept
+std::expected<void, MoveComponent::MoveRejection> MoveComponent::Reject(const Common::EMoveReject reason,
+                                                                        const bool waiting,
+                                                                        const Clock::time_point now) noexcept
 {
     MoveRejection rejection{.reason = reason, .correctTo = _accepted};
     if (rejection.reason == Common::EMoveReject::Dead)
@@ -175,8 +180,8 @@ void MoveComponent::HandleDodge(const PlayerContext& context, const Common::C2ZD
     SendRejection(context, result.error(), packet.to, "회피");
 }
 
-void MoveComponent::SendRejection(const PlayerContext& context, const MoveRejection& rejection, const Common::Position requested,
-                                  const std::string_view what)
+void MoveComponent::SendRejection(const PlayerContext& context, const MoveRejection& rejection,
+                                  const Common::Position requested, const std::string_view what)
 {
     if (rejection.silent)
     {

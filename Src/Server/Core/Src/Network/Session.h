@@ -84,14 +84,17 @@ namespace Core
 
         IoWorker& _worker;
 
-        SOCKET _socket;   // I/O 워커 스레드에서만
+        // I/O 워커 스레드에서만
+        SOCKET _socket;
 
         const SessionId _id;
         IPacketHandler& _handler;
         const std::string _remoteAddress;
-        const PacketLimits _limits;   // _packetBuffer 보다 먼저 선언한다(그 초기화가 이 값을 쓴다)
+        // _packetBuffer 보다 먼저 선언한다(그 초기화가 이 값을 쓴다)
+        const PacketLimits _limits;
 
-        static constexpr size_t kReceiveBufferSize = PacketBuffer::kMaxChunkBytes;   // PacketBuffer 의 여유분 계산이 이 크기를 전제한다
+        // PacketBuffer 의 여유분 계산이 이 크기를 전제한다
+        static constexpr size_t kReceiveBufferSize = PacketBuffer::kMaxChunkBytes;
         std::array<byte, kReceiveBufferSize> _receiveBuffer{};
         PacketBuffer _packetBuffer{_limits.maxReceiveBody};
         SessionOperation _recvOperation{*this, &Session::OnRecv};
@@ -99,14 +102,18 @@ namespace Core
         // _pendingMutex 가 아래 넷을 지킨다.
         std::mutex _pendingMutex;
         std::vector<byte> _pending;
-        size_t _pendingFrames{0};     // 계측용(SendPacket·SendFrames 한 번 = 1)
-        size_t _queuedFrames{0};      // 계측용(_pending + _sending)
+        // 계측용(SendPacket·SendFrames 한 번 = 1)
+        size_t _pendingFrames{0};
+        // 계측용(_pending + _sending)
+        size_t _queuedFrames{0};
         bool _flushPosted{false};
 
         // 아래 넷은 I/O 워커 스레드에서만. 송신은 한 번에 하나만 건다.
-        std::vector<byte> _sending;   // _pending 과 맞바꿔 쓴다(용량이 남아 재할당 없음)
+        // _pending 과 맞바꿔 쓴다(용량이 남아 재할당 없음)
+        std::vector<byte> _sending;
         size_t _sendingFrames{0};
-        size_t _sendOffset{0};        // 부분 완료면 나머지를 다시 건다
+        // 부분 완료면 나머지를 다시 건다
+        size_t _sendOffset{0};
         bool _writing{false};
         SessionOperation _sendOperation{*this, &Session::OnSent};
 

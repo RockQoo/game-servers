@@ -9,7 +9,8 @@ public sealed record Target(string Dir, string Namespace)
     /// <summary>Directory.Build.props 의 SrcRoot 와 같아야 한다.</summary>
     public const string CppIncludeRoot = "Src/";
 
-    public string IncludeDir => Dir.StartsWith(CppIncludeRoot, StringComparison.Ordinal) ? Dir[CppIncludeRoot.Length..] : Dir;
+    public string IncludeDir =>
+        Dir.StartsWith(CppIncludeRoot, StringComparison.Ordinal) ? Dir[CppIncludeRoot.Length..] : Dir;
 }
 
 /// <summary>
@@ -98,7 +99,9 @@ public static partial class Emitter
             {
                 w.Line();
                 w.Line(1, $"// {def.Name} 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.");
-                w.Line(1, $"inline constexpr std::array k{def.Name}Values{{{string.Join(", ", def.Values.Select(v => $"{def.Name}::{v.Name}"))}}};");
+                w.Line(1,
+                    $"inline constexpr std::array " +
+                    $"k{def.Name}Values{{{string.Join(", ", def.Values.Select(v => $"{def.Name}::{v.Name}"))}}};");
                 w.Line();
                 w.Line(1, "// 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.");
                 w.Line(1, $"[[nodiscard]] constexpr bool IsKnown(const {def.Name} value) noexcept");
@@ -186,7 +189,8 @@ public static partial class Emitter
             foreach (var value in group.Values)
             {
                 CppComment(w, 2, value.Doc);
-                w.Line(2, $"{value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: true)},");
+                w.Line(2,
+                    $"{value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: true)},");
             }
         }
 
@@ -210,7 +214,8 @@ public static partial class Emitter
     // ---- C# ----
 
     public static string Cs(SchemaFile file, Target target, IReadOnlyDictionary<string, CsClassDef> classes,
-                            IReadOnlyDictionary<string, ConstDef> allConsts, IReadOnlyDictionary<string, Int64> intValues, WireModel wire)
+                            IReadOnlyDictionary<string, ConstDef> allConsts,
+                            IReadOnlyDictionary<string, Int64> intValues, WireModel wire)
     {
         var w = new Writer();
         w.Raw(Header(file));
@@ -294,7 +299,8 @@ public static partial class Emitter
             foreach (var value in values)
             {
                 CsDoc(w, 1, value.Doc);
-                w.Line(1, $"{value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: false)},");
+                w.Line(1,
+                    $"{value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: false)},");
             }
         }
 
@@ -311,7 +317,8 @@ public static partial class Emitter
     private static void CsConstEnum(Writer w, EnumDef def, WireModel wire)
     {
         w.Line(wire.PayloadsOf(def).Any()
-            ? $"// {def.Name}(Schema 열거형)의 값과 종류마다 본문 읽기(payload 구조체 New + Prev). 공통 읽기 TryReadPaired 는 손 코드 쪽 partial 클래스에 있다."
+            ? $"// {def.Name}(Schema 열거형)의 값과 종류마다 본문 읽기(payload 구조체 New + Prev). 공통 읽기 TryReadPaired 는 손 코드 쪽 " +
+            $"partial 클래스에 있다."
             : $"// {def.Name}(Schema 열거형)의 값. 손 코드 쪽 partial 클래스가 본문 해석 함수를 가진다.");
         w.Line($"public static partial class {def.CsName}");
         w.Line("{");
@@ -325,7 +332,9 @@ public static partial class Emitter
 
             first = false;
             CsDoc(w, 1, value.Doc);
-            w.Line(1, $"public const {def.Type.Cs} {value.Name} = {IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: false)};");
+            w.Line(1,
+                $"public const {def.Type.Cs} {value.Name} = " +
+                $"{IntLiteral(value.Value, value.Hex, value.HexDigits, def.Type, cpp: false)};");
         }
 
         CsPayloadReaders(w, def, wire);
@@ -355,7 +364,8 @@ public static partial class Emitter
         w.Line(indent, "/// </summary>");
     }
 
-    private static string EscapeXml(string text) => text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+    private static string EscapeXml(string text) =>
+        text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
     // ---- 공통 ----
 
@@ -391,7 +401,8 @@ public static partial class Emitter
 
     // 정수 식은 식을 그대로 내면 피연산자 타입·리터럴 뜻이 언어마다 달라 값이 갈리므로 계산한 값을 내고 식은 주석으로만 남긴다.
     // float 식은 FloatExpr 모양 검사를 거쳐 그대로 낸다.
-    private static (string Value, string Note) ConstValue(ConstDef def, IReadOnlyDictionary<string, Int64> intValues, bool cpp,
+    private static (string Value, string Note) ConstValue(ConstDef def, IReadOnlyDictionary<string, Int64> intValues,
+        bool cpp,
                                                           Func<string, string> name)
     {
         if (def.Expr is not { } expr)

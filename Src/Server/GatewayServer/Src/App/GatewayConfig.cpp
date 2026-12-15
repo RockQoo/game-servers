@@ -15,7 +15,8 @@ GatewayConfig LoadConfig(const std::string& path)
     config.worldPort = file.GetPort("world_port", config.worldPort);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
 
-    config.maxClientBodyBytes = Common::ReadMaxBodyBytes(file, "packet.max_client_body_bytes", config.maxClientBodyBytes,
+    config.maxClientBodyBytes = Common::ReadMaxBodyBytes(file, "packet.max_client_body_bytes",
+                                                         config.maxClientBodyBytes,
                                                          static_cast<int64_t>(Common::kMaxClientSendBodyBytes));
     config.maxBodyBytes = Common::ReadMaxBodyBytes(file, "packet.max_body_bytes", config.maxBodyBytes,
                                                    static_cast<int64_t>(Common::kMaxFrameBodyBytes));
@@ -27,8 +28,9 @@ GatewayConfig LoadConfig(const std::string& path)
     constexpr auto kLargestEnvelope = Common::kPlayerStreamEnvelopeBytes;
     if (static_cast<uint64_t>(config.maxClientBodyBytes) + kLargestEnvelope > config.maxBodyBytes)
     {
-        throw std::runtime_error(std::format("packet.max_client_body_bytes({}) + 사람 단위 봉투({}) 가 packet.max_body_bytes({}) 보다 크다",
-                                             config.maxClientBodyBytes, kLargestEnvelope, config.maxBodyBytes));
+        throw std::runtime_error(
+            std::format("packet.max_client_body_bytes({}) + 사람 단위 봉투({}) 가 packet.max_body_bytes({}) 보다 크다",
+                        config.maxClientBodyBytes, kLargestEnvelope, config.maxBodyBytes));
     }
 
     // 범위 하나로 "0(끔) 또는 최소 이상"을 적을 수 없어 0 ~ 최대로 읽고 최소는 따로 본다.
@@ -47,15 +49,17 @@ GatewayConfig LoadConfig(const std::string& path)
         }
         if (config.loginCheckInterval > config.loginTimeout)
         {
-            throw std::runtime_error(std::format("client.login_check_interval_ms({}) 가 client.login_timeout_ms({}) 보다 길다",
-                                                 config.loginCheckInterval.count(), config.loginTimeout.count()));
+            throw std::runtime_error(
+                std::format("client.login_check_interval_ms({}) 가 client.login_timeout_ms({}) 보다 길다",
+                            config.loginCheckInterval.count(), config.loginTimeout.count()));
         }
     }
     config.tcpKeepAlive.idle = std::chrono::milliseconds{
         file.GetInt64("client.tcp_keepalive_idle_ms", config.tcpKeepAlive.idle.count(), 0, 3'600'000)};
     config.tcpKeepAlive.interval = std::chrono::milliseconds{
         file.GetInt64("client.tcp_keepalive_interval_ms", config.tcpKeepAlive.interval.count(), 100, 600'000)};
-    config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval, Core::kMaxPerfInterval);
+    config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval,
+                                                    Core::kMaxPerfInterval);
     config.countAllocs = file.GetInt64("perf.count_allocs", config.countAllocs ? 1 : 0, 0, 1) != 0;
 
     file.WarnUnusedKeys();

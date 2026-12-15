@@ -23,9 +23,11 @@ namespace
         };
         const ProcessSample now{
             .at = start + 2s,
-            .processCpu100ns = 3 * kSecond100ns,   // 2초 동안 CPU 3초 = 150%
+            // 2초 동안 CPU 3초 = 150%
+            .processCpu100ns = 3 * kSecond100ns,
             .privateBytes = 2000,
-            .threads = {ThreadSample{.threadId = 1, .name = "Tick#0", .cpu100ns = 2 * kSecond100ns, .contextSwitches = 110},
+            .threads = {ThreadSample{.threadId = 1, .name = "Tick#0", .cpu100ns = 2 * kSecond100ns,
+                                     .contextSwitches = 110},
                         ThreadSample{.threadId = 2, .name = "", .cpu100ns = kSecond100ns / 2, .contextSwitches = 25}},
         };
 
@@ -33,7 +35,8 @@ namespace
         EXPECT_DOUBLE_EQ(delta.seconds, 2.0);
         EXPECT_NEAR(delta.cpuPct, 150.0, 1e-9);
         EXPECT_EQ(delta.privateBytes, 2000u);
-        EXPECT_EQ(delta.contextSwitches, 120u);   // 100 + 20
+        // 100 + 20
+        EXPECT_EQ(delta.contextSwitches, 120u);
 
         ASSERT_EQ(delta.threads.size(), 2u);
         // CPU 를 많이 쓴 순서
@@ -54,7 +57,8 @@ namespace
         };
         const ProcessSample now{
             .at = start + 1s,
-            .threads = {ThreadSample{.threadId = 7, .cpu100ns = 0, .contextSwitches = 0x10u},   // 32비트가 한 바퀴 돌았다
+            // 32비트가 한 바퀴 돌았다
+            .threads = {ThreadSample{.threadId = 7, .cpu100ns = 0, .contextSwitches = 0x10u},
                         ThreadSample{.threadId = 8, .cpu100ns = kSecond100ns / 10, .contextSwitches = 3}},
         };
 
@@ -108,7 +112,10 @@ namespace
         ASSERT_FALSE(sample.threads.empty());
         const auto probe = std::ranges::find(sample.threads, std::string{"SamplerProbe"}, &ThreadSample::name);
         EXPECT_NE(probe, sample.threads.end());
-        EXPECT_TRUE(std::ranges::any_of(sample.threads, [](const ThreadSample& thread) { return thread.contextSwitches > 0; }));
+        EXPECT_TRUE(std::ranges::any_of(sample.threads, [](const ThreadSample& thread)
+        {
+            return thread.contextSwitches > 0;
+        }));
     }
 }
 
@@ -123,8 +130,10 @@ namespace
     TEST(ProcessSamplerReuseTest, ReusedThreadIdIsANewThreadNotAWrap)
     {
         const auto start = std::chrono::steady_clock::time_point{} + 100s;
-        const ProcessSample prev{.at = start, .threads = {ThreadSample{.threadId = 7, .createTime100ns = 111, .cpu100ns = 500, .contextSwitches = 1000}}};
-        const ProcessSample now{.at = start + 1s, .threads = {ThreadSample{.threadId = 7, .createTime100ns = 222, .cpu100ns = 10, .contextSwitches = 5}}};
+        const ProcessSample prev{.at = start,
+            .threads = {ThreadSample{.threadId = 7, .createTime100ns = 111, .cpu100ns = 500, .contextSwitches = 1000}}};
+        const ProcessSample now{.at = start + 1s,
+            .threads = {ThreadSample{.threadId = 7, .createTime100ns = 222, .cpu100ns = 10, .contextSwitches = 5}}};
 
         const auto delta = ProcessSampler::Diff(prev, now);
         EXPECT_EQ(delta.contextSwitches, 5u);
@@ -136,8 +145,10 @@ namespace
     TEST(ProcessSamplerReuseTest, SameThreadWithASmallerCounterIsAWrap)
     {
         const auto start = std::chrono::steady_clock::time_point{} + 100s;
-        const ProcessSample prev{.at = start, .threads = {ThreadSample{.threadId = 7, .createTime100ns = 111, .contextSwitches = 0xFFFF'FFF0u}}};
-        const ProcessSample now{.at = start + 1s, .threads = {ThreadSample{.threadId = 7, .createTime100ns = 111, .contextSwitches = 0x10u}}};
+        const ProcessSample prev{.at = start,
+            .threads = {ThreadSample{.threadId = 7, .createTime100ns = 111, .contextSwitches = 0xFFFF'FFF0u}}};
+        const ProcessSample now{.at = start + 1s,
+            .threads = {ThreadSample{.threadId = 7, .createTime100ns = 111, .contextSwitches = 0x10u}}};
         EXPECT_EQ(ProcessSampler::Diff(prev, now).contextSwitches, 0x20u);
     }
 
@@ -166,7 +177,8 @@ namespace
         }
 
         ProcessSampler sampler;
-        static_cast<void>(sampler.Sample());   // 이름 붙이기 전
+        // 이름 붙이기 전
+        static_cast<void>(sampler.Sample());
         stage = 2;
         while (stage.load() != 3)
         {
@@ -213,17 +225,20 @@ namespace
 {
     using namespace std::chrono_literals;
 
-    constexpr int64_t kHour100ns = 36'000'000'000;   // 1시간(100ns 단위) -- 몇 시간 띄운 서버의 스레드 누적
+    // 1시간(100ns 단위) -- 몇 시간 띄운 서버의 스레드 누적
+    constexpr int64_t kHour100ns = 36'000'000'000;
 
     TEST(ProcessSamplerFailedSampleTest, DiffAfterAFailedSampleHasNoThreadDeltas)
     {
         const auto start = std::chrono::steady_clock::time_point{} + 100s;
-        const Core::ProcessSample failed{.at = start, .processCpu100ns = 0};   // 스레드 목록을 못 읽은 표본
+        // 스레드 목록을 못 읽은 표본
+        const Core::ProcessSample failed{.at = start, .processCpu100ns = 0};
         const Core::ProcessSample now{
             .at = start + 1s,
-            .processCpu100ns = 10'000'000,   // 1초 동안 CPU 1초 = 100%
-            .threads = {Core::ThreadSample{.threadId = 1, .createTime100ns = 1, .name = "Tick#0", .cpu100ns = kHour100ns,
-                                           .contextSwitches = 5'000'000}},
+            // 1초 동안 CPU 1초 = 100%
+            .processCpu100ns = 10'000'000,
+            .threads = {Core::ThreadSample{.threadId = 1, .createTime100ns = 1, .name = "Tick#0",
+                                           .cpu100ns = kHour100ns, .contextSwitches = 5'000'000}},
         };
 
         const auto delta = Core::ProcessSampler::Diff(failed, now);
@@ -236,7 +251,8 @@ namespace
         }
 
         // 실패 표본이 뒤에 와도(이번 회차 실패) 스레드 줄은 비고 문맥 전환은 0 이다.
-        const auto toFailed = Core::ProcessSampler::Diff(now, Core::ProcessSample{.at = start + 2s, .processCpu100ns = 20'000'000});
+        const auto toFailed = Core::ProcessSampler::Diff(
+            now, Core::ProcessSample{.at = start + 2s, .processCpu100ns = 20'000'000});
         EXPECT_TRUE(toFailed.threads.empty());
         EXPECT_EQ(toFailed.contextSwitches, 0u);
     }

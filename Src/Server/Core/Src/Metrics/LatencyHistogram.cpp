@@ -7,7 +7,8 @@ namespace Core
     {
         using Counts = std::array<int64_t, LatencyHistogram::kBucketCount>;
 
-        int64_t Percentile(const Counts& counts, const int64_t total, const int64_t max, const int64_t permille) noexcept
+        int64_t Percentile(const Counts& counts, const int64_t total, const int64_t max,
+                           const int64_t permille) noexcept
         {
             if (total == 0)
             {
@@ -45,7 +46,8 @@ namespace Core
     {
         if (nanoseconds < kSubBucketCount)
         {
-            return static_cast<size_t>(nanoseconds);  // 16 미만은 값 그대로
+            // 16 미만은 값 그대로
+            return static_cast<size_t>(nanoseconds);
         }
         // 가장 높은 1 비트 위치(4 이상). 위 5비트(16~31)에서 16 을 빼면 구간 안 칸 번호다.
         const auto top = std::bit_width(nanoseconds) - 1;
@@ -64,9 +66,11 @@ namespace Core
         {
             return static_cast<int64_t>(bucket);
         }
-        const auto group = static_cast<int32_t>(bucket / kSubBucketCount);  // 1 이상
+        // 1 이상
+        const auto group = static_cast<int32_t>(bucket / kSubBucketCount);
         const auto sub = static_cast<int64_t>(bucket % kSubBucketCount);
-        const auto shift = group - 1;  // 칸 폭 = 2^shift
+        // 칸 폭 = 2^shift
+        const auto shift = group - 1;
         const auto lower = (kSubBucketCount + sub) << shift;
         return lower + (int64_t{1} << shift) - 1;
     }

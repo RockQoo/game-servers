@@ -94,11 +94,13 @@ public sealed partial class SandboxActor : Node3D
 
     public void FloatText(string text, Color color, Int32 size = 64)
     {
-        var label = UiKit.Nameplate(text, new Vector3((float)GD.RandRange(-0.35, 0.35), _height + 0.3f, 0), color, size: size);
+        var label =
+            UiKit.Nameplate(text, new Vector3((float)GD.RandRange(-0.35, 0.35), _height + 0.3f, 0), color, size: size);
         label.RenderPriority = 3;
         AddChild(label);
         var tween = label.CreateTween().SetParallel();
-        tween.TweenProperty(label, "position:y", _height + 1.2f, 0.7).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+        tween.TweenProperty(label, "position:y", _height + 1.2f, 0.7).SetEase(Tween.EaseType.Out)
+            .SetTrans(Tween.TransitionType.Cubic);
         tween.TweenProperty(label, "modulate:a", 0f, 0.7).SetEase(Tween.EaseType.In);
         tween.Chain().TweenCallback(Callable.From(label.QueueFree));
     }

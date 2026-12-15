@@ -100,7 +100,8 @@ namespace Core
             {
                 if constexpr (Blittable<T>)
                 {
-                    WriteBytes(&value, sizeof(T)); // 필드마다 쓴 것과 같은 바이트(ByteTraits.h Blittable)
+                    // 필드마다 쓴 것과 같은 바이트(ByteTraits.h Blittable)
+                    WriteBytes(&value, sizeof(T));
                 }
                 else
                 {
@@ -245,4 +246,4 @@ namespace Core
         std::vector<std::byte> _buffer{};
         bool _valid{true};
     };
-} // namespace Core
+}

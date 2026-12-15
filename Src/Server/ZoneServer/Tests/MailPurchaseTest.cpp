@@ -39,9 +39,10 @@ namespace
 
         [[nodiscard]] Player::SPtr MakePlayer(const int64_t gold, std::vector<Common::MailInfo> mails = {})
         {
-            return TestSupport::MakePlayer(_worldLink, Core::SessionId{1}, Common::PlayerId{77}, Common::ZoneId{1}, 10.0f, 10.0f,
-                                           TestSupport::kTestClassSpec,
-                                           {.currencies = {Common::CurrencyInfo{Common::ECurrencyType::Gold, gold}}, .mails = std::move(mails)});
+            return TestSupport::MakePlayer(
+                _worldLink, Core::SessionId{1}, Common::PlayerId{77}, Common::ZoneId{1}, 10.0f, 10.0f,
+                TestSupport::kTestClassSpec,
+                {.currencies = {Common::CurrencyInfo{Common::ECurrencyType::Gold, gold}}, .mails = std::move(mails)});
         }
 
         void Buy(Player& player, const int64_t price = kPriceGold)
@@ -148,7 +149,8 @@ namespace
         try
         {
             ZoneUnitOfWork unitOfWork(Common::C2ZMailBuy{}, player.get());
-            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(Common::ECurrencyType::Gold, 100, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(player->Get<CurrencyModel>().DecCurrency(Common::ECurrencyType::Gold, 100, unitOfWork),
+                      EErrorCode::Success);
             throw std::runtime_error("처리 중 실패");
         }
         catch (const std::runtime_error&)
@@ -289,10 +291,12 @@ namespace
     // 만료 틱(PlayerMail::Tick)과 같은 모양: 요청 없는 ZoneUnitOfWork 안에서 쓰기 잠금 한 줄로 부른다.
     TEST_F(MailPurchaseTest, ExpiryRollbackRestoresMailsAndNextExpiry)
     {
-        const auto player = MakePlayer(0, {MailEndingAt(1, kNowUt - 1), MailEndingAt(2, kNowUt), MailEndingAt(3, kNowUt + 100)});
+        const auto player = MakePlayer(
+            0, {MailEndingAt(1, kNowUt - 1), MailEndingAt(2, kNowUt), MailEndingAt(3, kNowUt + 100)});
         {
             ZoneUnitOfWork unitOfWork(player.get());
-            ASSERT_EQ(player->Get<MailModel>().WLock()->RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork, unitOfWork),
+            ASSERT_EQ(player->Get<MailModel>().WLock()->RemoveExpiredMails(kNowUt, Common::kMaxMailTasksPerUnitOfWork,
+                                                                           unitOfWork),
                       EErrorCode::Success);
             ASSERT_EQ(MailCount(*player), 1u) << "만료된 1·2번을 지웠다";
             ASSERT_FALSE(player->Get<MailModel>()->HasExpired(kNowUt));

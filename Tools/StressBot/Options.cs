@@ -12,7 +12,8 @@ namespace StressBot
         public static Options Parse(string[] args)
         {
             string Value(string key, string fallback) =>
-                args.FirstOrDefault(a => a.StartsWith($"--{key}=", StringComparison.Ordinal))?[(key.Length + 3)..] ?? fallback;
+                args.FirstOrDefault(a => a.StartsWith($"--{key}=", StringComparison.Ordinal))?[(key.Length + 3)..]
+                    ?? fallback;
 
             // Parse 의 FormatException·OverflowException 은 ArgumentException 이 아니라 Program.cs 의 인자 오류 catch 를 지나친다.
             // NumberStyles.Float: 기본값(AllowThousands)이면 "0,5" 가 오류 없이 5 로 읽힌다.

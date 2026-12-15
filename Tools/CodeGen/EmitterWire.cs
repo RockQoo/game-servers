@@ -10,7 +10,8 @@ public static partial class Emitter
 
     // ---- C++ ----
 
-    private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> std, SortedSet<string> quoted)
+    private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> std,
+        SortedSet<string> quoted)
     {
         if (file.Ids.Count > 0)
         {
@@ -53,7 +54,8 @@ public static partial class Emitter
             quoted.Add("Server/Core/Src/Packet/PacketVisit.h");
         }
 
-        if (file.Packets.Count > 0 && wire.Enums.TryGetValue("PacketId", out var packetId) && packetId.Output != file.OutputName)
+        if (file.Packets.Count > 0 && wire.Enums.TryGetValue("PacketId", out var packetId)
+            && packetId.Output != file.OutputName)
         {
             quoted.Add($"{target.IncludeDir}/{packetId.Output}.h");
         }
@@ -111,8 +113,11 @@ public static partial class Emitter
             }
 
             first = false;
-            w.Line(1, $"// {def.Name} 종류마다 태스크 타입 하나. 본문은 모두 같은 모양 = payload 구조체 New + Prev(Core::PairedTask, 짝은 타입이 강제한다).");
-            w.Line(1, "// 기록은 UnitOfWork::AddTask<타입>(next, prev), 읽기는 Common::ReadTask<타입>(record). 없던 쪽(추가의 Prev, 삭제의 New)은 구조체의 kEmpty.");
+            w.Line(1,
+                $"// {def.Name} 종류마다 태스크 타입 하나. 본문은 모두 같은 모양 = payload 구조체 New + Prev(Core::PairedTask, 짝은 타입이 강제한다).");
+            w.Line(1,
+                "// 기록은 UnitOfWork::AddTask<타입>(next, prev), 읽기는 Common::ReadTask<타입>(record). 없던 쪽(추가의 Prev, 삭제의 " +
+                "New)은 구조체의 kEmpty.");
             foreach (var (value, payload) in payloads)
             {
                 w.Line(1, $"using {value.Name}Task = Core::PairedTask<{payload.Name}, {def.Name}::{value.Name}>;");
@@ -126,9 +131,13 @@ public static partial class Emitter
     // 부른 쪽이 지금처럼 로그를 고른다. visitor 가 받지 않는 패킷은 풀지 않는다(Core::VisitPacketAs).
     private static void CppVisit(Writer w, SchemaFile file)
     {
-        w.Line(1, $"// {file.RelPath} 패킷 하나를 풀어 visitor(패킷&)로 부른다. visitor 가 받지 않는 패킷·이 파일에 없는 id 는 NotHandled, 풀기 실패는 Malformed.");
+        w.Line(1,
+            $"// {file.RelPath} 패킷 하나를 풀어 visitor(패킷&)로 부른다. visitor 가 받지 않는 패킷·이 파일에 없는 id 는 NotHandled, 풀기 실패는 " +
+            $"Malformed.");
         w.Line(1, "template <typename TVisitor>");
-        w.Line(1, $"[[nodiscard]] Core::EPacketVisit Visit{file.OutputName}Packet(const PacketId id, const std::span<const std::byte> payload, TVisitor&& visitor)");
+        w.Line(1,
+            $"[[nodiscard]] Core::EPacketVisit Visit{file.OutputName}Packet(const PacketId id, const std::span<const " +
+            $"std::byte> payload, TVisitor&& visitor)");
         w.Line(1, "{");
         w.Line(2, "switch (id)");
         w.Line(2, "{");
@@ -160,7 +169,9 @@ public static partial class Emitter
         var head = false;
         if (def.IsPacket)
         {
-            w.Line(2, def.Template ? "static constexpr PacketId kPacketId = TPacketId;" : $"static constexpr PacketId kPacketId = PacketId::{def.Ids[0].Name};");
+            w.Line(2,
+                def.Template ? "static constexpr PacketId kPacketId = TPacketId;"
+                : $"static constexpr PacketId kPacketId = PacketId::{def.Ids[0].Name};");
             head = true;
         }
 
@@ -359,7 +370,9 @@ public static partial class Emitter
         w.Line();
         w.Line(2, $"public byte[] ToBytes() => {CsContainer}.ToBytes(this);");
         w.Line();
-        w.Line(2, $"public static bool TryRead(ReadOnlySpan<byte> body, out {name} value) => {CsContainer}.TryRead(body, out value);");
+        w.Line(2,
+            $"public static bool TryRead(ReadOnlySpan<byte> body, out {name} value) => {CsContainer}.TryRead(body, " +
+            $"out value);");
         w.Line(1, "}");
     }
 
@@ -392,12 +405,17 @@ public static partial class Emitter
     /// <summary>상수 클래스(<see cref="CsConstEnum"/>) 안에 나간다.</summary>
     private static void CsPayloadReaders(Writer w, EnumDef def, WireModel wire)
     {
-        foreach (var (value, payload) in wire.PayloadsOf(def).Where(p => p.Value.Cs && def.Groups.First(g => g.Values.Contains(p.Value)).Cs))
+        foreach (var (value, payload) in wire.PayloadsOf(def)
+            .Where(p => p.Value.Cs && def.Groups.First(g => g.Values.Contains(p.Value)).Cs))
         {
             var type = $"{CsContainer}.{payload.CsName}";
             w.Line();
-            w.Line(1, $"/// <summary>{value.Name} 본문(<see cref=\"{type}\"/> New + Prev)을 읽는다. 종류가 다르거나 바이트가 모자라거나 남으면 false.</summary>");
-            w.Line(1, $"public static bool TryRead{value.Name}({CsContainer}.TaskRecord task, out {type} next, out {type} prev) =>");
+            w.Line(1,
+                $"/// <summary>{value.Name} 본문(<see cref=\"{type}\"/> New + Prev)을 읽는다. 종류가 다르거나 바이트가 모자라거나 남으면 " +
+                $"false.</summary>");
+            w.Line(1,
+                $"public static bool TryRead{value.Name}({CsContainer}.TaskRecord task, out {type} next, out {type} " +
+                $"prev) =>");
             w.Line(2, $"TryReadPaired(task, {value.Name}, out next, out prev);");
         }
     }
@@ -468,7 +486,8 @@ public static partial class Emitter
                 StringWire => $"PacketWriter.SizeOf({value})",
                 BytesWire => $"2 + ({value}?.Length ?? 0)",
                 StructWire => $"{value}.GetWireSize()",
-                ListWire list when wire.FixedSizeOf(list.Element) is { } elementSize => $"2 + (({value}?.Length ?? 0) * {elementSize.ToString(CultureInfo.InvariantCulture)})",
+                ListWire list when wire.FixedSizeOf(list.Element) is { } elementSize =>
+                    $"2 + (({value}?.Length ?? 0) * {elementSize.ToString(CultureInfo.InvariantCulture)})",
                 ListWire => $"PacketWriter.SizeOf({value})",
                 _ => throw new InvalidOperationException(field.Type.ToString()),
             });

@@ -8,7 +8,8 @@ namespace Core
     struct ThreadSample final
     {
         uint32_t threadId{};
-        int64_t createTime100ns{};     // id 는 곧바로 재사용되므로 id 와 이것이 둘 다 같아야 같은 스레드다
+        // id 는 곧바로 재사용되므로 id 와 이것이 둘 다 같아야 같은 스레드다
+        int64_t createTime100ns{};
         std::string name;
         int64_t cpu100ns{};
         uint64_t contextSwitches{};
@@ -17,7 +18,8 @@ namespace Core
     struct ProcessSample final
     {
         std::chrono::steady_clock::time_point at{};
-        int64_t processCpu100ns{};     // 끝난 스레드 포함
+        // 끝난 스레드 포함
+        int64_t processCpu100ns{};
         uint64_t privateBytes{};
         std::vector<ThreadSample> threads;
     };
@@ -26,17 +28,21 @@ namespace Core
     {
         uint32_t threadId{};
         std::string name;
-        double cpuPct{};               // 100 = 한 코어
+        // 100 = 한 코어
+        double cpuPct{};
         uint64_t contextSwitches{};
     };
 
     struct ProcessDelta final
     {
         double seconds{};
-        double cpuPct{};               // 100 = 한 코어
+        // 100 = 한 코어
+        double cpuPct{};
         uint64_t privateBytes{};
-        uint64_t contextSwitches{};    // 사이에 끝난 스레드 몫은 빠진다. 어느 표본이든 스레드 목록이 비었으면 0
-        std::vector<ThreadDelta> threads;   // CPU 를 많이 쓴 순서
+        // 사이에 끝난 스레드 몫은 빠진다. 어느 표본이든 스레드 목록이 비었으면 0
+        uint64_t contextSwitches{};
+        // CPU 를 많이 쓴 순서
+        std::vector<ThreadDelta> threads;
     };
 
     class ProcessSampler final
@@ -67,7 +73,8 @@ namespace Core
         {
             [[nodiscard]] size_t operator()(const ThreadKey& key) const noexcept
             {
-                return std::hash<uint64_t>{}(static_cast<uint64_t>(key.createTime100ns) * 0x9E3779B97F4A7C15ull ^ key.threadId);
+                return std::hash<uint64_t>{}(static_cast<uint64_t>(key.createTime100ns) * 0x9E3779B97F4A7C15ull
+                                             ^ key.threadId);
             }
         };
         std::unordered_map<ThreadKey, std::string, ThreadKeyHash> _names;

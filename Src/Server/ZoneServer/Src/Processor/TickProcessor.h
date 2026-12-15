@@ -22,7 +22,8 @@ public:
 
     // 테스트도 이것으로 넣으려고 공개한다.
     [[nodiscard]] static KillLootBody ToKillLootBody(KillLoot&& killLoot);
-    [[nodiscard]] static Common::Z2WZoneTransfer ToZoneTransfer(Common::ZoneId from, const Player& player, float x, float y);
+    [[nodiscard]] static Common::Z2WZoneTransfer ToZoneTransfer(Common::ZoneId from, const Player& player, float x,
+                                                                float y);
 
 private:
     void OnZoneTick(const Core::OwnerId& owner, const ZoneTickBody& body);

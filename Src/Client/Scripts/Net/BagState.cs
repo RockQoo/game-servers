@@ -51,13 +51,16 @@ public sealed class BagState
         _stacks.TryGetValue(itemId, out var value) ? new Packets.ItemStack(itemId, value.Type, value.Count) : null;
 
     /// <summary>그 종류의 첫 묶음(만든 순서 = itemId 순). 물약 단축키가 먹을 묶음을 고른다.</summary>
-    public Packets.ItemStack? FirstOf(UInt16 type) => Ordered().Where(stack => stack.TemplateId == type).Select(stack => (Packets.ItemStack?)stack).FirstOrDefault();
+    public Packets.ItemStack? FirstOf(UInt16 type) =>
+        Ordered().Where(stack => stack.TemplateId == type).Select(stack => (Packets.ItemStack?)stack).FirstOrDefault();
 
     /// <summary>가방 칸 순서(만든 순서 = itemId 순, 서버 입장 패킷과 같다).</summary>
     public IEnumerable<Packets.ItemStack> Ordered() =>
-        _stacks.OrderBy(pair => pair.Key).Select(pair => new Packets.ItemStack(pair.Key, pair.Value.Type, pair.Value.Count));
+        _stacks.OrderBy(pair => pair.Key)
+            .Select(pair => new Packets.ItemStack(pair.Key, pair.Value.Type, pair.Value.Count));
 
     /// <summary>요약 줄의 bag=종류:개수/묶음수.</summary>
     public string Describe() =>
-        string.Join(",", _stacks.Values.GroupBy(stack => stack.Type).Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"));
+        string.Join(",", _stacks.Values.GroupBy(stack => stack.Type)
+            .Select(group => $"{group.Key}:{group.Sum(stack => stack.Count)}/{group.Count()}"));
 }

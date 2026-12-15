@@ -18,7 +18,8 @@ namespace
     protected:
         void SetUp() override
         {
-            const auto dataDir = std::filesystem::path(__FILE__).parent_path() / ".." / ".." / ".." / ".." / "Shared" / "Data";
+            const auto dataDir = std::filesystem::path(__FILE__).parent_path() / ".." / ".." / ".." / ".." / "Shared"
+                / "Data";
             ASSERT_TRUE(std::filesystem::exists(dataDir / "zones.csv")) << dataDir.string();
             GameData::Load(dataDir.string());
         }
@@ -199,9 +200,15 @@ namespace
         }
 
         const auto* const golem = GetGameData().Get<ZoneSpawnList>(ZoneId{6});
-        const auto bosses = std::ranges::count(golem->fixed, 18, [](const ZoneSpawnList::Fixed& fixed) { return fixed.spec->templateId; });
+        const auto bosses = std::ranges::count(golem->fixed, 18, [](const ZoneSpawnList::Fixed& fixed)
+        {
+            return fixed.spec->templateId;
+        });
         EXPECT_EQ(bosses, 1) << "골렘 바위 보스는 하나";
-        const auto boss = std::ranges::find(golem->fixed, 18, [](const ZoneSpawnList::Fixed& fixed) { return fixed.spec->templateId; });
+        const auto boss = std::ranges::find(golem->fixed, 18, [](const ZoneSpawnList::Fixed& fixed)
+        {
+            return fixed.spec->templateId;
+        });
         EXPECT_FLOAT_EQ(boss->offset.x, 200.0f) << "존 한가운데";
         EXPECT_FLOAT_EQ(boss->offset.y, 200.0f);
 
@@ -221,7 +228,9 @@ namespace
         for (const auto zoneId : {ZoneId{2}, ZoneId{4}})
         {
             const auto& fixed = GetGameData().Get<ZoneSpawnList>(zoneId)->fixed;
-            EXPECT_EQ(std::ranges::count(fixed, 10, [](const ZoneSpawnList::Fixed& spot) { return spot.spec->templateId; }), 1);
+            EXPECT_EQ(std::ranges::count(fixed, 10,
+                                         [](const ZoneSpawnList::Fixed& spot) { return spot.spec->templateId; }),
+                      1);
         }
     }
 }

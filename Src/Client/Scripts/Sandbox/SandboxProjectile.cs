@@ -5,8 +5,10 @@ namespace GameClient.Sandbox;
 /// <summary>날아가는 모습만. 맞았는지는 <see cref="SandboxJudge"/>가 정하고, 여기는 정해진 거리까지 날아간 뒤 사라진다.</summary>
 public sealed partial class SandboxProjectile : Node3D
 {
-    private const float SpinPerSecond = 18f;   // 라디안
-    private const float DrawScale = 1.6f;      // 실제 크기(칼 0.37m)는 쿼터뷰에서 안 보여 보이는 것만 키운다(판정과 무관)
+    // 라디안
+    private const float SpinPerSecond = 18f;
+    // 실제 크기(칼 0.37m)는 쿼터뷰에서 안 보여 보이는 것만 키운다(판정과 무관)
+    private const float DrawScale = 1.6f;
 
     private readonly Node3D _spinner;
     private readonly Vector3 _direction;
@@ -17,7 +19,8 @@ public sealed partial class SandboxProjectile : Node3D
     private float _traveled;
 
     /// <param name="model">CreateProp 결과(바닥 가운데가 원점). 긴 쪽이 날아가는 쪽(+X)을 보게 돌린다.</param>
-    public SandboxProjectile(Node3D model, bool longAxisX, Vector3 direction, float speed, float distance, bool spin, Action<Vector3>? onArrive)
+    public SandboxProjectile(Node3D model, bool longAxisX, Vector3 direction, float speed, float distance, bool spin,
+        Action<Vector3>? onArrive)
     {
         _direction = direction;
         _speed = speed;

@@ -11,8 +11,10 @@ namespace Core
     enum class EPacketVisit : uint8_t
     {
         Handled,
-        Malformed,    // 그 id 의 패킷인데 풀지 못했다
-        NotHandled,   // visitor 가 받지 않는 패킷이거나 그 파일에 없는 id
+        // 그 id 의 패킷인데 풀지 못했다
+        Malformed,
+        // visitor 가 받지 않는 패킷이거나 그 파일에 없는 id
+        NotHandled,
     };
 
     // 람다 여러 개를 visitor 하나로: Core::Overloaded{[](const A&) {...}, [](const B&) {...}}.

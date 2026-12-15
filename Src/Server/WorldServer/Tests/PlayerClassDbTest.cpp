@@ -211,7 +211,8 @@ namespace
         {
             const auto value = _admin.Scalar(std::format("SET NOCOUNT ON; BEGIN TRANSACTION; {}", batch));
             _admin.Run("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;");
-            EXPECT_EQ(_admin.Scalar(std::format("SELECT COUNT(*) FROM dbo.players WHERE player_id = {};", kProbePlayerId)), 0)
+            EXPECT_EQ(
+                _admin.Scalar(std::format("SELECT COUNT(*) FROM dbo.players WHERE player_id = {};", kProbePlayerId)), 0)
                 << "되돌렸는데 행이 남았다";
             return value;
         }
@@ -251,13 +252,15 @@ namespace
 
         // 서버는 그 전에 LoginInvalidInput 으로 막는다(ClassLoginFlowTest). 이것은 DB 쪽 안전망.
         const auto rejected = TryAndRollBack(std::format(
-            "BEGIN TRY INSERT INTO dbo.players (player_id, player_name, password_hash, class_id) VALUES ({}, N'{}', N'-', 9); "
+            "BEGIN TRY INSERT INTO dbo.players (player_id, player_name, password_hash, class_id) "
+            "VALUES ({}, N'{}', N'-', 9); "
             "SELECT 0; END TRY BEGIN CATCH SELECT ERROR_NUMBER(); END CATCH;",
             kProbePlayerId, kProbePlayerName));
         EXPECT_EQ(rejected, kConstraintViolation) << "모르는 직업은 CHECK 에 걸린다";
 
         const auto accepted = TryAndRollBack(std::format(
-            "INSERT INTO dbo.players (player_id, player_name, password_hash, class_id) VALUES ({0}, N'{1}', N'-', {2}); "
+            "INSERT INTO dbo.players (player_id, player_name, password_hash, class_id) "
+            "VALUES ({0}, N'{1}', N'-', {2}); "
             "SELECT class_id FROM dbo.players WHERE player_id = {0};",
             kProbePlayerId, kProbePlayerName, std::to_underlying(Common::ECharacterClass::Mage)));
         EXPECT_EQ(accepted, std::to_underlying(Common::ECharacterClass::Mage)) << "코드의 직업은 들어간다";
@@ -275,9 +278,11 @@ namespace
         ASSERT_EQ(migration.find("dbo.players"), std::string::npos) << "진짜 표를 건드리지 않는다:\n" << migration;
 
         _admin.Run("IF OBJECT_ID('tempdb..##wt_players_old') IS NOT NULL DROP TABLE ##wt_players_old;");
-        _admin.Run("CREATE TABLE ##wt_players_old (player_id BIGINT NOT NULL PRIMARY KEY, player_name NVARCHAR(32) NOT NULL);");
+        _admin.Run("CREATE TABLE ##wt_players_old "
+                   "(player_id BIGINT NOT NULL PRIMARY KEY, player_name NVARCHAR(32) NOT NULL);");
         _admin.Run("INSERT INTO ##wt_players_old (player_id, player_name) VALUES (1, N'old_a'), (2, N'old_b');");
-        ASSERT_EQ(_admin.Scalar("SELECT COL_LENGTH('tempdb..##wt_players_old', 'class_id');"), std::nullopt) << "옛 표에는 열이 없다";
+        ASSERT_EQ(_admin.Scalar("SELECT COL_LENGTH('tempdb..##wt_players_old', 'class_id');"), std::nullopt)
+            << "옛 표에는 열이 없다";
 
         _admin.Run(migration);
         EXPECT_EQ(_admin.Scalar("SELECT COUNT(*) FROM ##wt_players_old WHERE class_id = 1;"), 2) << "기존 행 전부 기사";
@@ -307,28 +312,35 @@ namespace
                 return;
             }
             Core::DbResult result;
-            _connection->Execute(Core::DbCommand{"dbo.usp_players_upsert",
-                                                 {kLevelRequestedPlayerId, std::string(kLevelPlayerName), std::string("-"), uint8_t{1}}},
-                                 false, &result);
+            _connection->Execute(
+                Core::DbCommand{"dbo.usp_players_upsert",
+                                {kLevelRequestedPlayerId, std::string(kLevelPlayerName), std::string("-"), uint8_t{1}}},
+                false, &result);
             const auto* const row = Core::FirstRow(result);
             ASSERT_NE(row, nullptr);
             _playerId = Common::PlayerId{Core::GetInt64(*row, 0).value_or(0)};
             ASSERT_NE(_playerId.Value(), 0);
             // 앞 실행이 남긴 값을 지우고 시작한다.
-            _connection->Execute(Core::DbCommand{"dbo.usp_players_level_update", {_playerId.Value(), uint8_t{1}, int64_t{0}}}, false, nullptr);
+            _connection->Execute(
+                Core::DbCommand{"dbo.usp_players_level_update", {_playerId.Value(), uint8_t{1}, int64_t{0}}}, false,
+                nullptr);
         }
 
         [[nodiscard]] PlayerInfo::SPtr Load()
         {
             Core::DbResult loaded;
             _connection->Execute(Core::DbCommand{"dbo.usp_players_load", {_playerId.Value()}}, false, &loaded);
-            auto player = std::make_shared<PlayerInfo>(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
-            player->SetPlayerId(_playerId);   // Apply 가 만드는 SP 가 이 id 로 나간다
-            EXPECT_TRUE(player->LoadFrom(loaded)) << "④ 집합에 level, exp 가 있어야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
+            auto player = std::make_shared<PlayerInfo>(Core::SessionId{1}, nullptr,
+                                                       std::chrono::steady_clock::time_point{});
+            // Apply 가 만드는 SP 가 이 id 로 나간다
+            player->SetPlayerId(_playerId);
+            EXPECT_TRUE(player->LoadFrom(loaded))
+                << "④ 집합에 level, exp 가 있어야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
             return player;
         }
 
-        [[nodiscard]] static Common::Z2WUnitOfWorkStream LevelStream(const Common::LevelInfo next, const Common::LevelInfo prev)
+        [[nodiscard]] static Common::Z2WUnitOfWorkStream LevelStream(const Common::LevelInfo next,
+                                                                     const Common::LevelInfo prev)
         {
             Common::Z2WUnitOfWorkStream stream{.requestId = 1};
             stream.tasks.push_back(Common::MakeTaskRecord(Common::LevelUpdateTask(next, prev)).value());
@@ -370,19 +382,24 @@ namespace
                       kProbePlayerId, kProbePlayerName)),
                   1000)
             << "레벨 1·경험치 0";
-        EXPECT_EQ(TryAndRollBack(std::format(
-                      "BEGIN TRY INSERT INTO dbo.players (player_id, player_name, password_hash, level) VALUES ({}, N'{}', N'-', 0); "
-                      "SELECT 0; END TRY BEGIN CATCH SELECT ERROR_NUMBER(); END CATCH;",
-                      kProbePlayerId, kProbePlayerName)),
-                  kConstraintViolation);
-        EXPECT_EQ(TryAndRollBack(std::format(
-                      "BEGIN TRY INSERT INTO dbo.players (player_id, player_name, password_hash, exp) VALUES ({}, N'{}', N'-', -1); "
-                      "SELECT 0; END TRY BEGIN CATCH SELECT ERROR_NUMBER(); END CATCH;",
-                      kProbePlayerId, kProbePlayerName)),
-                  kConstraintViolation);
+        EXPECT_EQ(
+            TryAndRollBack(std::format(
+                "BEGIN TRY INSERT INTO dbo.players (player_id, player_name, password_hash, level) "
+                "VALUES ({}, N'{}', N'-', 0); "
+                "SELECT 0; END TRY BEGIN CATCH SELECT ERROR_NUMBER(); END CATCH;",
+                kProbePlayerId, kProbePlayerName)),
+            kConstraintViolation);
+        EXPECT_EQ(
+            TryAndRollBack(std::format(
+                "BEGIN TRY INSERT INTO dbo.players (player_id, player_name, password_hash, exp) "
+                "VALUES ({}, N'{}', N'-', -1); "
+                "SELECT 0; END TRY BEGIN CATCH SELECT ERROR_NUMBER(); END CATCH;",
+                kProbePlayerId, kProbePlayerName)),
+            kConstraintViolation);
 
-        EXPECT_THROW(_connection->Execute(Core::DbCommand{"dbo.usp_players_level_update", {kProbePlayerId, uint8_t{2}, int64_t{5}}},
-                                          false, nullptr),
+        EXPECT_THROW(_connection->Execute(
+                         Core::DbCommand{"dbo.usp_players_level_update", {kProbePlayerId, uint8_t{2}, int64_t{5}}},
+                         false, nullptr),
                      std::exception)
             << "행이 없으면 오류(로그인 때 이미 있어야 한다)";
     }
@@ -401,12 +418,15 @@ namespace
         ASSERT_EQ(migration.find("dbo.players"), std::string::npos) << "진짜 표를 건드리지 않는다:\n" << migration;
 
         _admin.Run("IF OBJECT_ID('tempdb..##wt_players_lv') IS NOT NULL DROP TABLE ##wt_players_lv;");
-        _admin.Run("CREATE TABLE ##wt_players_lv (player_id BIGINT NOT NULL PRIMARY KEY, player_name NVARCHAR(32) NOT NULL, class_id TINYINT NOT NULL);");
-        _admin.Run("INSERT INTO ##wt_players_lv (player_id, player_name, class_id) VALUES (1, N'old_a', 1), (2, N'old_b', 2);");
+        _admin.Run("CREATE TABLE ##wt_players_lv (player_id BIGINT NOT NULL PRIMARY KEY, "
+                   "player_name NVARCHAR(32) NOT NULL, class_id TINYINT NOT NULL);");
+        _admin.Run("INSERT INTO ##wt_players_lv (player_id, player_name, class_id) "
+                   "VALUES (1, N'old_a', 1), (2, N'old_b', 2);");
         ASSERT_EQ(_admin.Scalar("SELECT COL_LENGTH('tempdb..##wt_players_lv', 'level');"), std::nullopt);
 
         _admin.Run(migration);
-        EXPECT_EQ(_admin.Scalar("SELECT COUNT(*) FROM ##wt_players_lv WHERE level = 1 AND exp = 0;"), 2) << "기존 행 전부 레벨 1·경험치 0";
+        EXPECT_EQ(_admin.Scalar("SELECT COUNT(*) FROM ##wt_players_lv WHERE level = 1 AND exp = 0;"), 2)
+            << "기존 행 전부 레벨 1·경험치 0";
         _admin.Run(migration);
         EXPECT_EQ(_admin.Scalar("SELECT COUNT(*) FROM tempdb.sys.check_constraints "
                                 "WHERE parent_object_id = OBJECT_ID('tempdb..##wt_players_lv');"),

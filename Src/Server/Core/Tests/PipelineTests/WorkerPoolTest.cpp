@@ -27,7 +27,8 @@ namespace
     {
         WorkerPool pool(4);
         pool.Start("TestPool");
-        for (const size_t count : {size_t{0}, size_t{1}, size_t{2}, size_t{3}, size_t{19}, size_t{20}, size_t{21}, size_t{1000}, size_t{4097}})
+        for (const size_t count : {size_t{0}, size_t{1}, size_t{2}, size_t{3}, size_t{19}, size_t{20}, size_t{21},
+                                   size_t{1000}, size_t{4097}})
         {
             ExpectEachVisitedOnce(pool, count);
         }

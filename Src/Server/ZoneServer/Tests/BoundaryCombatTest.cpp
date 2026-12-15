@@ -64,8 +64,8 @@ namespace
             for (auto* const zone : {&_left, &_right})
             {
                 zone->SetGhostEnabled(true);
-                zone->SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
-                                                      const std::vector<byte>& payload)
+                zone->SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets,
+                                                      const PacketId packetId, const std::vector<byte>& payload)
                 {
                     if (packetId == PacketId::Z2CSkillNotify)
                     {
@@ -99,8 +99,14 @@ namespace
                     }
                 });
             }
-            _left.SetGhostSyncObserverForTest([this](std::vector<Common::Z2WGhostSync>&& chunks) { _fromLeft.append_range(chunks); });
-            _right.SetGhostSyncObserverForTest([this](std::vector<Common::Z2WGhostSync>&& chunks) { _fromRight.append_range(chunks); });
+            _left.SetGhostSyncObserverForTest([this](std::vector<Common::Z2WGhostSync>&& chunks)
+            {
+                _fromLeft.append_range(chunks);
+            });
+            _right.SetGhostSyncObserverForTest([this](std::vector<Common::Z2WGhostSync>&& chunks)
+            {
+                _fromRight.append_range(chunks);
+            });
         }
 
         [[nodiscard]] Player::SPtr AddPlayer(Zone& zone, const int64_t id, const float x, const float y,
@@ -166,7 +172,8 @@ namespace
         std::map<Core::SessionId, std::vector<Common::Z2CAttackNotify>> _attacks;
         std::map<Core::SessionId, std::vector<Common::Z2CSkillNotify>> _skills;
         std::map<Core::SessionId, std::vector<Common::Z2CLevelUpNotify>> _levelUps;
-        std::function<void(Common::Z2WGhostSync&)> _tamperFromLeft;   // 왼쪽 존 조각을 오른쪽에 넘기기 전에 고친다(링크가 깨진 바이트를 보낸 척)
+        // 왼쪽 존 조각을 오른쪽에 넘기기 전에 고친다(링크가 깨진 바이트를 보낸 척)
+        std::function<void(Common::Z2WGhostSync&)> _tamperFromLeft;
     };
 
     // 판정 뒤 세 걸음: 오른쪽 틱(조각에 실음) -> 왼쪽 틱(깎고 통지를 조각에) -> 오른쪽 틱(때린 사람에게).
@@ -174,13 +181,15 @@ namespace
     {
         const auto monster = AddMonster(_left, kMonster, 97.0f, 50.0f, DummySpec());
         const auto watcher = AddPlayer(_left, 1, 90.0f, 50.0f);
-        const auto attacker = AddPlayer(_right, 2, 103.0f, 50.0f);   // 경계 너머, 몬스터와 6 떨어짐(근거리 5 + 여유 3 안)
+        // 경계 너머, 몬스터와 6 떨어짐(근거리 5 + 여유 3 안)
+        const auto attacker = AddPlayer(_right, 2, 103.0f, 50.0f);
         Step();
         Step();
         ASSERT_TRUE(_right.IsGhost(UnitId{kMonster})) << "몬스터가 오른쪽 존에 고스트로 들어왔다";
         EXPECT_EQ(_right.Units().FindUnit(UnitId{kMonster}), nullptr);
 
-        const auto request = _right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now);
+        const auto request = _right.Combat().Request(*attacker, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee,
+                                                     _now);
         ASSERT_TRUE(request.has_value()) << "고스트도 판정을 통과한다(전엔 대상 없음)";
         EXPECT_EQ(request->route, PendingHit::ERoute::Outgoing);
 
@@ -211,8 +220,10 @@ namespace
     TEST_F(BoundaryCombatTest, GhostTargetsGetTheRangeSlackAndNothingMore)
     {
         (void)AddMonster(_left, kMonster, 95.0f, 50.0f);
-        const auto inside = AddPlayer(_right, 2, 95.0f + kMelee.range + Common::kGhostRangeSlack + Common::kClientLagSlack - 0.1f, 50.0f);
-        const auto outside = AddPlayer(_right, 3, 95.0f + kMelee.range + Common::kGhostRangeSlack + Common::kClientLagSlack + 0.1f, 50.0f);
+        const auto inside = AddPlayer(
+            _right, 2, 95.0f + kMelee.range + Common::kGhostRangeSlack + Common::kClientLagSlack - 0.1f, 50.0f);
+        const auto outside = AddPlayer(
+            _right, 3, 95.0f + kMelee.range + Common::kGhostRangeSlack + Common::kClientLagSlack + 0.1f, 50.0f);
         Step();
         Step();
 
@@ -220,7 +231,8 @@ namespace
         ASSERT_FALSE(tooFar.has_value());
         EXPECT_EQ(tooFar.error(), Common::EAttackReject::OutOfRange);
 
-        EXPECT_TRUE(_right.Combat().Request(*inside, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
+        EXPECT_TRUE(
+            _right.Combat().Request(*inside, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now).has_value());
         const auto again = _right.Combat().Request(*inside, UnitId{kMonster}, TestSupport::kMeleeSkill, kMelee, _now);
         ASSERT_FALSE(again.has_value());
         EXPECT_EQ(again.error(), Common::EAttackReject::Cooldown) << "쿨다운은 공격자 존이 본다(결정 ①)";
@@ -275,10 +287,13 @@ namespace
 
         (void)left->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp - 1, _now);
         (void)right->Get<CombatComponent>().WLock()->TakeDamage(kTestClassSpec.maxHp - 1, _now);
-        Step();   // 고스트 HP 를 맞춘다(판정이 옛 HP 로 보지 않게)
+        // 고스트 HP 를 맞춘다(판정이 옛 HP 로 보지 않게)
+        Step();
 
-        ASSERT_TRUE(_left.Combat().Request(*left, right->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
-        ASSERT_TRUE(_right.Combat().Request(*right, left->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
+        ASSERT_TRUE(
+            _left.Combat().Request(*left, right->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
+        ASSERT_TRUE(
+            _right.Combat().Request(*right, left->GetUnitId(), TestSupport::kMeleeSkill, kMelee, _now).has_value());
         Step();
         Step();
         EXPECT_TRUE(left->IsDead());
@@ -287,10 +302,12 @@ namespace
 
     TEST_F(BoundaryCombatTest, AreaSkillHitsGhostsThroughTheOutgoingPath)
     {
-        const auto& cleave = TestSupport::CsvSkill(Common::SkillId{2});   // 부채꼴 120도, 반지름 7, 시전 300ms
+        // 부채꼴 120도, 반지름 7, 시전 300ms
+        const auto& cleave = TestSupport::CsvSkill(Common::SkillId{2});
         const auto first = AddMonster(_left, kMonster, 98.0f, 50.0f, DummySpec());
         const auto second = AddMonster(_left, kMonster + 1, 97.0f, 52.0f, DummySpec());
-        const auto behind = AddMonster(_left, kMonster + 2, 90.0f, 50.0f, DummySpec());   // 13: 부채꼴 밖
+        // 13: 부채꼴 밖
+        const auto behind = AddMonster(_left, kMonster + 2, 90.0f, 50.0f, DummySpec());
         const auto knight = AddPlayer(_right, 2, 103.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
         Step();
         Step();
@@ -321,7 +338,8 @@ namespace
         ASSERT_EQ(left.hits.size(), 1u);
         EXPECT_EQ(left.hits.front().target, UnitId{2});
 
-        const auto other = Common::FilterGhostSyncFor(sync, Common::ZoneRect{100.0f, 200.0f, 100.0f, 200.0f}, Common::ZoneId{3});
+        const auto other = Common::FilterGhostSyncFor(sync, Common::ZoneRect{100.0f, 200.0f, 100.0f, 200.0f},
+                                                      Common::ZoneId{3});
         EXPECT_TRUE(other.hits.empty());
     }
 

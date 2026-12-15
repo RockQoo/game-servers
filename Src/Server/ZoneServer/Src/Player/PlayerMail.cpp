@@ -87,10 +87,12 @@ void PlayerMail::Tick(Player& player, const UnitTickContext& context, ZoneUnitOf
     // 바이트 단계 실패는 소멸자에서야 정해져 여기서 HasError 로 풀면 안 된다.
     // 한 틱 통 수를 끊는 이유는 kMaxMailTasksPerUnitOfWork(ContentLimit.h). 조회와 삭제도 같은 잠금 안이다(RemoveExpiredMails 주석).
     // 한계: 스트림은 잠금을 놓은 뒤 보내 BASIC 이 막 추가한 우편의 삭제가 World 에 먼저 닿아 거절될 수 있다(다음 입장 때 다시 와 곧 만료된다).
-    auto errorCode = mailBox.WLock()->PostponeAndRemoveExpiredMails(context.nowUt, Common::kMaxMailTasksPerUnitOfWork, unitOfWork);
+    auto errorCode = mailBox.WLock()->PostponeAndRemoveExpiredMails(context.nowUt, Common::kMaxMailTasksPerUnitOfWork,
+                                                                    unitOfWork);
     if (errorCode == EErrorCode::Success && context.zone != nullptr)
     {
-        errorCode = context.zone->NotifyMailExpireForTest(player.GetUnitId());   // 테스트 훅(제품은 빈 함수 검사 한 번)
+        // 테스트 훅(제품은 빈 함수 검사 한 번)
+        errorCode = context.zone->NotifyMailExpireForTest(player.GetUnitId());
     }
     if (errorCode != EErrorCode::Success)
     {

@@ -82,9 +82,10 @@ void TimerProcessor::OnKeepAliveTick(const Core::OwnerId& /*owner*/)
         ++expired;
         const auto owner = authenticated ? Core::OwnerId{player->GetPlayerId().Value()}
                                          : Core::OwnerId{static_cast<int64_t>(player->clientSessionId)};
-        Core::PushMsg<Core::EProducerType::Basic>(
-            EWorldMsg::KeepAliveCandidate, Ids().main, Core::OwnerId{static_cast<int64_t>(player->gatewaySession->Id())},
-            KeepAliveExpiredBody{.clientSessionId = player->clientSessionId, .beforeLogin = !authenticated, .owner = owner});
+        Core::PushMsg<Core::EProducerType::Basic>(EWorldMsg::KeepAliveCandidate, Ids().main,
+                                                  Core::OwnerId{static_cast<int64_t>(player->gatewaySession->Id())},
+                                                  KeepAliveExpiredBody{.clientSessionId = player->clientSessionId,
+                                                                       .beforeLogin = !authenticated, .owner = owner});
     }
 
     if (expired > 0)

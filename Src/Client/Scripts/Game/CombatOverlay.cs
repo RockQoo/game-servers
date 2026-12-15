@@ -12,9 +12,11 @@ public partial class CombatOverlay : Node3D
 {
     private const double Life = 0.8;
     private const double ProjectileTime = 0.2;
-    private const float LineWidth = 0.35f;   // 서버 단위
+    // 서버 단위
+    private const float LineWidth = 0.35f;
     private const float MarkerSize = 0.9f;
-    private const float Lift = 0.06f;        // 미터. 시야 격자(0.02)보다 위
+    // 미터. 시야 격자(0.02)보다 위
+    private const float Lift = 0.06f;
 
     private static readonly Color MeleeColor = new(1.00f, 0.60f, 0.20f, 0.55f);
     private static readonly Color RangedColor = new(0.35f, 0.80f, 1.00f, 0.45f);
@@ -43,10 +45,13 @@ public partial class CombatOverlay : Node3D
 
     public void Follow(Vector3 me) => _rings.Position = new Vector3(me.X, Lift, me.Z);
 
-    /// <summary><paramref name="viewFrom"/>·<paramref name="viewTo"/>는 화면 위치(모르면 null), <paramref name="server"/>는 서버 좌표.</summary>
-    public void ShowAttack(Vector3? viewFrom, Vector3? viewTo, ((float X, float Y) From, (float X, float Y) To)? server, bool projectile)
+    /// <summary><paramref name="viewFrom"/>·<paramref name="viewTo"/>는 화면 위치(모르면 null), <paramref name="server"/>는 서버
+    /// 좌표.</summary>
+    public void ShowAttack(Vector3? viewFrom, Vector3? viewTo, ((float X, float Y) From, (float X, float Y) To)? server,
+        bool projectile)
     {
-        _effects.Add(new Effect(_now, viewFrom, viewTo, server is { } s ? (ToWorld(s.From), ToWorld(s.To)) : null, projectile, false));
+        _effects.Add(new Effect(_now, viewFrom, viewTo, server is { } s ? (ToWorld(s.From), ToWorld(s.To)) : null,
+            projectile, false));
     }
 
     public void ShowRejected(Vector3 from, Vector3 to)
@@ -103,7 +108,8 @@ public partial class CombatOverlay : Node3D
 
     private Vector3 ToWorld((float X, float Y) p) => new(p.X * _scale, 0, -p.Y * _scale);
 
-    private static Color Faded(Color color, float fade) => new(color.R, color.G, color.B, color.A * Mathf.Clamp(fade, 0, 1));
+    private static Color Faded(Color color, float fade) =>
+        new(color.R, color.G, color.B, color.A * Mathf.Clamp(fade, 0, 1));
 
     private void Line(Vector3 from, Vector3 to, Color color)
     {
@@ -120,7 +126,8 @@ public partial class CombatOverlay : Node3D
     private void Square(Vector3 center, float size, Color color)
     {
         var h = size * _scale / 2;
-        Quad(center + new Vector3(-h, 0, -h), center + new Vector3(h, 0, -h), center + new Vector3(h, 0, h), center + new Vector3(-h, 0, h), color);
+        Quad(center + new Vector3(-h, 0, -h), center + new Vector3(h, 0, -h), center + new Vector3(h, 0, h),
+            center + new Vector3(-h, 0, h), color);
     }
 
     private void Cross(Vector3 center, Color color)
@@ -182,5 +189,6 @@ public partial class CombatOverlay : Node3D
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
     };
 
-    private sealed record Effect(double At, Vector3? ViewFrom, Vector3? ViewTo, (Vector3 From, Vector3 To)? Server, bool Projectile, bool Rejected);
+    private sealed record Effect(double At, Vector3? ViewFrom, Vector3? ViewTo, (Vector3 From, Vector3 To)? Server,
+        bool Projectile, bool Rejected);
 }

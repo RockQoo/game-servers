@@ -25,7 +25,8 @@ public sealed class ModelLibrary
     public static string CharacterFor(Int64 id) => Characters[Mix(id) % (UInt64)Characters.Length];
 
     // 모델과 다른 자리의 비트를 써서 모델이 같아도 색은 갈린다.
-    public static Color ColorFor(Int64 id) => PlayerColors[Mix(id) / (UInt64)Characters.Length % (UInt64)PlayerColors.Length];
+    public static Color ColorFor(Int64 id) =>
+        PlayerColors[Mix(id) / (UInt64)Characters.Length % (UInt64)PlayerColors.Length];
 
     // SplitMix64 마무리 단계로 64비트 전부를 섞는다: 플레이어 id 는 시각 기반이라 하위 비트로만 고르면 모두 같은 모델이 된다.
     private static UInt64 Mix(Int64 id)
@@ -94,7 +95,8 @@ public sealed class ModelLibrary
         }
 
         var path = $"res://Assets/Models/{model}.glb";
-        if (ResourceLoader.Exists(path) && GD.Load<PackedScene>(path) is { } scene && scene.Instantiate() is Node3D instance)
+        if (ResourceLoader.Exists(path) && GD.Load<PackedScene>(path) is { } scene
+            && scene.Instantiate() is Node3D instance)
         {
             // 경계는 쉬는 자세(애니메이션 적용 전) 기준이다.
             var bounds = MeasureBounds(instance, Transform3D.Identity);

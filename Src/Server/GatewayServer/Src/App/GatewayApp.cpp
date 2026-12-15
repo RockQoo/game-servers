@@ -19,7 +19,8 @@ void GatewayApp::Run()
     _network.AddConnector(_config.worldHost, _config.worldPort, _worldLinkHandler, WorldLinkLimits(_config));
     // 클라이언트가 붙는 유일한 공개 포트라 모든 인터페이스(0.0.0.0)에 연다.
     // 클라이언트 소켓에만 TCP keepalive 를 켠다(World 링크는 서버끼리라 링크 끊김을 바로 안다).
-    _network.AddListener("0.0.0.0", _config.clientPort, _clientHandler, ClientPortLimits(_config), _config.tcpKeepAlive);
+    _network.AddListener("0.0.0.0", _config.clientPort, _clientHandler, ClientPortLimits(_config),
+                         _config.tcpKeepAlive);
     _network.Start();
 
     _loginTimeoutTimer = _clientHandler.StartLoginTimeoutTimer(_config.loginCheckInterval);

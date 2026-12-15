@@ -67,7 +67,8 @@ struct KillLootBody final
 {
     Common::PlayerId playerId{};
     Player::WPtr killer;
-    std::vector<Common::UnitId> loots;   // 설정(loot.kill_grant)으로 빠졌으면 빈다
+    // 설정(loot.kill_grant)으로 빠졌으면 빈다
+    std::vector<Common::UnitId> loots;
     int32_t exp{};
 };
 

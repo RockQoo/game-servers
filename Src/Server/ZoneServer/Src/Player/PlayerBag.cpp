@@ -94,7 +94,8 @@ void PlayerBag::HandleItemUse(const PlayerContext& context, const Common::C2ZIte
     const auto heal = player.Get<CombatComponent>().WLock()->TryHeal(item->hp, item->mp);
     if (!heal)
     {
-        unitOfWork.SetError(heal.error() == CombatComponent::EHealRefusal::Dead ? EErrorCode::ItemUserDead : EErrorCode::ItemNoEffect);
+        unitOfWork.SetError(heal.error() == CombatComponent::EHealRefusal::Dead ? EErrorCode::ItemUserDead
+                                                                                : EErrorCode::ItemNoEffect);
         return;
     }
     healed = *heal;
@@ -107,8 +108,8 @@ int32_t PlayerBag::StackLimitOf(const ItemRow& item, const Zone& zone) noexcept
     return item.stackable != 0 ? zone.GetLimits().maxItemStack : 1;
 }
 
-EErrorCode PlayerBag::AddItem(Player& player, const Zone& zone, const Common::ItemTemplateId templateId, const int32_t count,
-                              Core::UnitOfWork& unitOfWork)
+EErrorCode PlayerBag::AddItem(Player& player, const Zone& zone, const Common::ItemTemplateId templateId,
+                              const int32_t count, Core::UnitOfWork& unitOfWork)
 {
     const auto* const item = GetGameData().Get<ItemRow>(templateId);
     if (item == nullptr)

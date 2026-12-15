@@ -36,7 +36,8 @@ namespace Core
                                                       const std::span<const byte> payload,
                                                       const uint32_t maxBodySize)
     {
-        CountAlloc(EAllocSite::SendFrame);   // 부하 지표(켰을 때만): 프레임 하나 = vector 하나
+        // 부하 지표(켰을 때만): 프레임 하나 = vector 하나
+        CountAlloc(EAllocSite::SendFrame);
         std::vector<byte> frame;
         frame.reserve(PacketHeader::HeaderSize() + payload.size());
         AppendFrame(frame, packetId, payload, maxBodySize);

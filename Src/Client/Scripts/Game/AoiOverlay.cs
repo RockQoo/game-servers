@@ -12,8 +12,10 @@ public partial class AoiOverlay : Node3D
 {
     public const float CellSize = ZoneLayout.AoiCellSize;
 
-    private const Int32 FarRadius = 2;      // 5x5
-    private const float DashLength = 1.2f; // 서버 단위
+    // 5x5
+    private const Int32 FarRadius = 2;
+    // 서버 단위
+    private const float DashLength = 1.2f;
     private const float GapLength = 0.8f;
     private const float LineWidth = 0.25f;
 
@@ -29,7 +31,11 @@ public partial class AoiOverlay : Node3D
     public AoiOverlay(float scale)
     {
         _scale = scale;
-        AddChild(new MeshInstance3D { Mesh = BuildDashedGrid(), MaterialOverride = Unshaded(new Color(1, 1, 1, 0.35f)) });
+        AddChild(new MeshInstance3D
+        {
+            Mesh = BuildDashedGrid(),
+            MaterialOverride = Unshaded(new Color(1, 1, 1, 0.35f))
+        });
 
         var quad = new PlaneMesh { Size = new Vector2(CellSize * scale, CellSize * scale) };
         for (var dy = -FarRadius; dy <= FarRadius; dy++)

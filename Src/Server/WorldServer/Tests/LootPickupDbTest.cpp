@@ -58,7 +58,8 @@ namespace
     [[nodiscard]] Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
         return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{ECurrencyType::Gold, newValue},
-                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue})).value();
+                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue}))
+            .value();
     }
 
     class LootPickupDbTest : public ::testing::Test
@@ -70,9 +71,10 @@ namespace
             {
                 Core::DbConnection connection(ConnectionString());
                 Core::DbResult result;
-                connection.Execute(Core::DbCommand{"dbo.usp_players_upsert",
-                                                   {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"), uint8_t{1}}},
-                                   false, &result);
+                connection.Execute(
+                    Core::DbCommand{"dbo.usp_players_upsert",
+                                    {kRequestedPlayerId, std::string(kTestPlayerName), std::string("-"), uint8_t{1}}},
+                    false, &result);
                 s_playerId = Common::PlayerId{Core::GetInt64(*Core::FirstRow(result), 0).value_or(0)};
             }
             catch (const std::exception&)
@@ -87,16 +89,18 @@ namespace
             {
                 GTEST_SKIP() << "DB 에 연결하지 못해 건너뛴다(GAME_SERVERS_DB_CONN 또는 로컬 game_db)";
             }
-            _connection.Execute(Core::DbCommand{"dbo.usp_currencies_upsert",
-                                                {s_playerId.Value(), static_cast<uint8_t>(ECurrencyType::Gold), int64_t{0}}},
-                                false, nullptr);
+            _connection.Execute(
+                Core::DbCommand{"dbo.usp_currencies_upsert",
+                                {s_playerId.Value(), static_cast<uint8_t>(ECurrencyType::Gold), int64_t{0}}},
+                false, nullptr);
             Load();
         }
 
         void Load()
         {
             _connection.Execute(Core::DbCommand{"dbo.usp_players_load", {s_playerId.Value()}}, false, &_loaded);
-            ASSERT_GE(_loaded.size(), 3u) << "usp_players_load 가 가방 집합(③)을 돌려줘야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
+            ASSERT_GE(_loaded.size(), 3u)
+                << "usp_players_load 가 가방 집합(③)을 돌려줘야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
             ASSERT_TRUE(_currencyCache.LoadFrom(Core::SetAt(_loaded, 1)));
             ASSERT_TRUE(_itemCache.LoadFrom(Core::SetAt(_loaded, 2)));
         }
@@ -185,14 +189,19 @@ namespace
         const Common::ItemInfo stack{NewItemId(), Common::ItemTemplateId{3}, 3};
         ApplyStream({ItemAddedRecord(stack)});
 
-        EXPECT_EQ(_itemCache.Verify(ItemAddedRecord(stack)), Common::ETaskVerifyResult::Mismatch) << "같은 itemId 를 또 만들 수 없다";
-        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, Common::ItemTemplateId{3}, 5, 4)), Common::ETaskVerifyResult::Mismatch)
-            << "이전 개수가 캐시와 다르면 어긋난 스트림이다";
-        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(NewItemId(), Common::ItemTemplateId{3}, 2, 1)), Common::ETaskVerifyResult::Mismatch)
-            << "없는 묶음의 개수는 바꿀 수 없다";
-        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, Common::ItemTemplateId{3}, 4, 3)), Common::ETaskVerifyResult::Ok) << "맞는 이전 개수면 통과";
-        EXPECT_EQ(_itemCache.Verify(Common::MakeTaskRecord(Common::ItemCountTask(
-            Common::ItemInfo{stack.itemId, Common::ItemTemplateId{3}, 4}, Common::ItemInfo{NewItemId(), Common::ItemTemplateId{3}, 3})).value()), Common::ETaskVerifyResult::Mismatch)
-            << "New·Prev 가 다른 묶음이면 어긋난 것이다";
+        EXPECT_EQ(_itemCache.Verify(ItemAddedRecord(stack)), Common::ETaskVerifyResult::Mismatch)
+            << "같은 itemId 를 또 만들 수 없다";
+        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, Common::ItemTemplateId{3}, 5, 4)),
+                  Common::ETaskVerifyResult::Mismatch) << "이전 개수가 캐시와 다르면 어긋난 스트림이다";
+        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(NewItemId(), Common::ItemTemplateId{3}, 2, 1)),
+                  Common::ETaskVerifyResult::Mismatch) << "없는 묶음의 개수는 바꿀 수 없다";
+        EXPECT_EQ(_itemCache.Verify(ItemCountRecord(stack.itemId, Common::ItemTemplateId{3}, 4, 3)),
+                  Common::ETaskVerifyResult::Ok) << "맞는 이전 개수면 통과";
+        EXPECT_EQ(
+            _itemCache.Verify(Common::MakeTaskRecord(
+                                  Common::ItemCountTask(Common::ItemInfo{stack.itemId, Common::ItemTemplateId{3}, 4},
+                                                        Common::ItemInfo{NewItemId(), Common::ItemTemplateId{3}, 3}))
+                                  .value()),
+            Common::ETaskVerifyResult::Mismatch) << "New·Prev 가 다른 묶음이면 어긋난 것이다";
     }
 }

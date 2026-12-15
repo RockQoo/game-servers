@@ -86,8 +86,10 @@ namespace
     TEST(LatencyHistogramTest, NegativeAndHugeValues)
     {
         LatencyHistogram histogram;
-        histogram.Record(-5ns);  // 0 으로 본다
-        histogram.Record(100s);  // 칸은 마지막, max 는 정확
+        // 0 으로 본다
+        histogram.Record(-5ns);
+        // 칸은 마지막, max 는 정확
+        histogram.Record(100s);
         const auto snapshot = histogram.Snapshot();
 
         EXPECT_EQ(snapshot.count, 2);
@@ -140,7 +142,8 @@ namespace
                 collected += part.count;
                 sum += part.sum;
             }
-        }  // 모두 join
+        // 모두 join
+        }
         const auto rest = histogram.SnapshotAndReset();
         collected += rest.count;
         sum += rest.sum;

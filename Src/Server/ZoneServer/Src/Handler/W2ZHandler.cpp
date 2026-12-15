@@ -40,9 +40,9 @@ void W2ZHandler::OnPacket(const Core::Session::SPtr& session,
                           const std::span<const byte> payload)
 {
     // 주인을 세션 id 로 두면 안 된다: Connector 마다 세션 id 를 1부터 따로 세서 모든 존 링크가 LB 레인 하나에 몰린다.
-    Common::PushRecvStream<Core::EProducerType::Lb>(
-        EZoneMsg::OnRecvStream, Ids().ZoneTarget(_def.zoneId).lb, Core::OwnerId{static_cast<int64_t>(_def.zoneId.Value())},
-        session, header, payload);
+    Common::PushRecvStream<Core::EProducerType::Lb>(EZoneMsg::OnRecvStream, Ids().ZoneTarget(_def.zoneId).lb,
+                                                    Core::OwnerId{static_cast<int64_t>(_def.zoneId.Value())}, session,
+                                                    header, payload);
 }
 
 void W2ZHandler::OnClosed(const Core::Session::SPtr& /*session*/, const std::error_code& reason)

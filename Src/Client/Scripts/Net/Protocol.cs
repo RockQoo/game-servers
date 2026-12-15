@@ -17,7 +17,8 @@ public interface IPacketData<TSelf> where TSelf : struct, IPacketData<TSelf>
 }
 
 /// <summary>
-/// 서버 <c>Core::ByteWriter</c>와 같은 형식이다(<c>Core/Src/Packet/ByteTraits.h</c>). 전제: 버퍼는 <see cref="IPacketData{TSelf}.GetWireSize"/>로 미리 잡는다.
+/// 서버 <c>Core::ByteWriter</c>와 같은 형식이다(<c>Core/Src/Packet/ByteTraits.h</c>). 전제: 버퍼는
+/// <see cref="IPacketData{TSelf}.GetWireSize"/>로 미리 잡는다.
 /// </summary>
 public ref struct PacketWriter
 {
@@ -176,9 +177,11 @@ public ref struct PacketReader
 
     public bool ReadBool() => ReadByte() != 0;
 
-    public Int16 ReadInt16() => Take(2) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt16LittleEndian(span) : (Int16)0;
+    public Int16 ReadInt16() =>
+        Take(2) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt16LittleEndian(span) : (Int16)0;
 
-    public UInt16 ReadUInt16() => Take(2) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt16LittleEndian(span) : (UInt16)0;
+    public UInt16 ReadUInt16() =>
+        Take(2) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt16LittleEndian(span) : (UInt16)0;
 
     public Int32 ReadInt32() => Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt32LittleEndian(span) : 0;
 
@@ -190,7 +193,8 @@ public ref struct PacketReader
     public UInt64 ReadUInt64() =>
         Take(8) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt64LittleEndian(span) : 0;
 
-    public float ReadSingle() => Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadSingleLittleEndian(span) : 0f;
+    public float ReadSingle() =>
+        Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadSingleLittleEndian(span) : 0f;
 
     /// <summary>남은 바이트보다 크면 실패하고 0: 원소마다 1바이트 이상이라 그보다 많을 수 없다(서버 ReadCount 와 같다).</summary>
     public Int32 ReadCount()
@@ -285,7 +289,8 @@ public static partial class Packets
     }
 
     /// <summary>나에게 우편 한 통(서버 우편 테스트용 요청).</summary>
-    public static Byte[] MailAdd(string title, string text, Int64 durationSec) => new C2ZMailAdd(title, text, durationSec).ToBytes();
+    public static Byte[] MailAdd(string title, string text, Int64 durationSec) =>
+        new C2ZMailAdd(title, text, durationSec).ToBytes();
 
     public static Byte[] MailDel(Int64 mailId) => new C2ZMailDel(mailId).ToBytes();
 
@@ -299,7 +304,8 @@ public static partial class Packets
     }
 
     /// <summary>존에 들어갈 때마다 오므로 받으면 통째로 덮는다. totalMails 는 존이 자르기 전 수.</summary>
-    public static bool TryReadPlayerSnapshot(ReadOnlySpan<Byte> body, out LevelInfo level, out Int64 gold, out List<ItemStack> items,
+    public static bool TryReadPlayerSnapshot(ReadOnlySpan<Byte> body, out LevelInfo level, out Int64 gold,
+        out List<ItemStack> items,
         out Int32 totalMails, out List<MailInfo> mails)
     {
         var ok = Z2CPlayerSnapshot.TryRead(body, out var snapshot);
@@ -319,10 +325,13 @@ public static partial class Packets
         return ok;
     }
 
-    public static bool TryReadLoginResult(ReadOnlySpan<Byte> body, out Int32 errorCode, out Int64 playerId, out string name,
-        out CharacterClass characterClass) => TryReadLoginResult(body, out errorCode, out playerId, out name, out characterClass, out _);
+    public static bool TryReadLoginResult(ReadOnlySpan<Byte> body, out Int32 errorCode, out Int64 playerId,
+        out string name,
+        out CharacterClass characterClass) =>
+        TryReadLoginResult(body, out errorCode, out playerId, out name, out characterClass, out _);
 
-    public static bool TryReadLoginResult(ReadOnlySpan<Byte> body, out Int32 errorCode, out Int64 playerId, out string name,
+    public static bool TryReadLoginResult(ReadOnlySpan<Byte> body, out Int32 errorCode, out Int64 playerId,
+        out string name,
         out CharacterClass characterClass, out LevelInfo level)
     {
         var ok = W2CLogin.TryRead(body, out var login);
@@ -367,7 +376,8 @@ public static partial class Packets
         return ok;
     }
 
-    public static bool TryReadAttackRejected(ReadOnlySpan<Byte> body, out Byte reason) => TryReadAttackRejected(body, out _, out _, out reason);
+    public static bool TryReadAttackRejected(ReadOnlySpan<Byte> body, out Byte reason) =>
+        TryReadAttackRejected(body, out _, out _, out reason);
 
     public static bool TryReadAttackRejected(ReadOnlySpan<Byte> body, out Int64 target, out Byte reason) =>
         TryReadAttackRejected(body, out target, out _, out reason);
@@ -380,7 +390,8 @@ public static partial class Packets
     }
 
     /// <summary>성공이면 서버가 적용한 변경이 그대로 오고, 실패면 오류 코드만 오고 목록은 빈다.</summary>
-    public static bool TryReadTaskResult(ReadOnlySpan<Byte> body, out Int32 errorCode, out UInt16 requestPacketId, out TaskRecord[] tasks)
+    public static bool TryReadTaskResult(ReadOnlySpan<Byte> body, out Int32 errorCode, out UInt16 requestPacketId,
+        out TaskRecord[] tasks)
     {
         var ok = Z2CTaskResult.TryRead(body, out var result);
         (errorCode, requestPacketId, tasks) = (result.ErrorCode, result.RequestPacketId, result.Tasks ?? []);
@@ -391,7 +402,8 @@ public static partial class Packets
     /// 레벨이 오른 사람 둘레(나 포함)에 온다. hp·maxHp 는 오른 뒤 값(살아 있으면 가득, 쓰러져 있으면 hp 0).
     /// 내 경험치·레벨 숫자의 정답은 같은 일의 Z2CTaskResult(<see cref="TaskKinds.LevelUpdate"/>)다.
     /// </summary>
-    public static bool TryReadLevelUp(ReadOnlySpan<Byte> body, out Int64 unitId, out Byte level, out Int32 hp, out Int32 maxHp)
+    public static bool TryReadLevelUp(ReadOnlySpan<Byte> body, out Int64 unitId, out Byte level, out Int32 hp,
+        out Int32 maxHp)
     {
         var ok = Z2CLevelUpNotify.TryRead(body, out var notify);
         (unitId, level, hp, maxHp) = (notify.UnitId, notify.Level, notify.Hp, notify.MaxHp);
@@ -433,7 +445,8 @@ public static partial class TaskKinds
     /// <summary>
     /// 서버 <c>Common::ReadTask</c>와 같은 규칙: 종류가 다르거나, 바이트가 모자라거나, 두 값을 읽고도 남으면 false 와 기본값.
     /// </summary>
-    public static bool TryReadPaired<T>(Packets.TaskRecord task, UInt16 kind, out T next, out T prev) where T : struct, IPacketData<T>
+    public static bool TryReadPaired<T>(Packets.TaskRecord task, UInt16 kind, out T next, out T prev)
+        where T : struct, IPacketData<T>
     {
         if (task.Kind != kind)
         {

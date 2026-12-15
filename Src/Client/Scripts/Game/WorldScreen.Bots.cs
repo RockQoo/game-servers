@@ -10,8 +10,10 @@ namespace GameClient.Game;
 /// </summary>
 public partial class WorldScreen
 {
-    private const float BotPickRadius = 4f;              // 클릭한 자리에서 이 거리 안의 봇을 고른다
-    private const double OfflineDemoStartDelay = 1.5;    // 입장 뒤 이만큼 서 있다가 경로를 찍으러 간다(입장 화면을 보이게)
+    // 클릭한 자리에서 이 거리 안의 봇을 고른다
+    private const float BotPickRadius = 4f;
+    // 입장 뒤 이만큼 서 있다가 경로를 찍으러 간다(입장 화면을 보이게)
+    private const double OfflineDemoStartDelay = 1.5;
 
     private readonly List<Packets.Position> _offlinePath = [];
     private Node3D _pathMarkers = null!;
@@ -20,7 +22,8 @@ public partial class WorldScreen
     private Int32 _botStateNotifies;
     private readonly HashSet<Int64> _offlineBotsSeen = [];
     private readonly HashSet<Int64> _devBotsSeen = [];
-    private string _offlineStart = "none";   // 요약: none | sent | accepted | 오류 번호
+    // 요약: none | sent | accepted | 오류 번호
+    private string _offlineStart = "none";
 
     // --offline-demo: 입장 존 가운데 둘레 네 점을 걸어가며 찍고 시작한다.
     private (float X, float Y)[]? _demoRoute;
@@ -110,7 +113,11 @@ public partial class WorldScreen
             var line = new MeshInstance3D
             {
                 Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.03f, length) },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = UiKit.Info, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
+                MaterialOverride = new StandardMaterial3D
+                {
+                    AlbedoColor = UiKit.Info,
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+                },
                 Position = ((from + at) / 2) + new Vector3(0, 0.03f, 0),
             };
             _pathMarkers.AddChild(line);
@@ -128,7 +135,8 @@ public partial class WorldScreen
 
         if (_offlinePath.Count == 0)
         {
-            AddWaypointHere();   // 경로가 없으면 지금 자리 하나: 그 자리에 서서 둘레를 사냥한다
+            // 경로가 없으면 지금 자리 하나: 그 자리에 서서 둘레를 사냥한다
+            AddWaypointHere();
         }
 
         var skill = _myClass.Skills.FirstOrDefault(spec => !spec.IsSelf);
@@ -197,7 +205,8 @@ public partial class WorldScreen
         }
 
         var target = BotDisplay.ChooseTarget(_selectedBot,
-            _others.Where(pair => pair.Value.BotKind != BotKind.None).Select(pair => (pair.Key, pair.Value.X, pair.Value.Y)), _x, _y);
+            _others.Where(pair => pair.Value.BotKind != BotKind.None)
+                .Select(pair => (pair.Key, pair.Value.X, pair.Value.Y)), _x, _y);
         if (target is not { } id || !_others.TryGetValue(id, out var bot))
         {
             _hud.SetBotPanel(null, BotState.None);
@@ -267,7 +276,8 @@ public partial class WorldScreen
         var states = _others.Values.Where(other => other.BotKind != BotKind.None)
             .GroupBy(other => other.BotState).OrderBy(group => group.Key)
             .Select(group => $"{group.Key}:{group.Count()}");
-        return $"botStateNotifies={_botStateNotifies} offlineBotsSeen={_offlineBotsSeen.Count} devBotsSeen={_devBotsSeen.Count} " +
+        return $"botStateNotifies={_botStateNotifies} offlineBotsSeen={_offlineBotsSeen.Count} " +
+            $"devBotsSeen={_devBotsSeen.Count} " +
                $"botStates={string.Join(",", states)} offlineStart={_offlineStart} waypoints={_offlinePath.Count} " +
                $"botPanel={(_botPanelOn ? "on" : "off")}";
     }

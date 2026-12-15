@@ -61,7 +61,9 @@ namespace
     };
 
     template <typename TTask, typename... TArgs>
-    concept CanAddTask = requires(TestUnitOfWork& work, TArgs&&... args) { work.template AddTask<TTask>(std::forward<TArgs>(args)...); };
+    concept CanAddTask = requires(TestUnitOfWork& work, TArgs&&... args) {
+        work.template AddTask<TTask>(std::forward<TArgs>(args)...);
+    };
 
     static_assert(Core::TaskValue<GoldValue> && Core::TaskValue<NameValue>);
     static_assert(!Core::TaskValue<int64_t>, "맨 정수는 태스크 값이 아니다");

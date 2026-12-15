@@ -59,7 +59,8 @@ namespace
         std::atomic<int32_t> fired{0};
         ThreadpoolTimer timer([&] { fired.fetch_add(1); });
         timer.ArmAfter(500ms);
-        timer.ArmAfter(10ms);  // 앞의 약속을 덮는다
+        // 앞의 약속을 덮는다
+        timer.ArmAfter(10ms);
         ASSERT_TRUE(WaitUntil([&] { return fired.load() == 1; }, 300ms));
     }
 
@@ -88,7 +89,8 @@ namespace
         });
         timer.ArmAfter(0ms);
         ASSERT_TRUE(WaitUntil([&] { return calls.load() == 1; }));
-        timer.ArmAfter(0ms);  // 예외 뒤에도 다시 쓸 수 있다
+        // 예외 뒤에도 다시 쓸 수 있다
+        timer.ArmAfter(0ms);
         ASSERT_TRUE(WaitUntil([&] { return calls.load() == 2; }));
     }
 
@@ -185,7 +187,8 @@ namespace
             }
             if (index == 1)
             {
-                std::this_thread::sleep_for(70ms);   // 첫 콜백이 오래 걸린다
+                // 첫 콜백이 오래 걸린다
+                std::this_thread::sleep_for(70ms);
             }
         });
         const auto deadline = Clock::now() + 2s;

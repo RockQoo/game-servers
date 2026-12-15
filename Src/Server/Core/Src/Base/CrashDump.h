@@ -8,8 +8,10 @@ namespace Core
     // 디버거가 붙어 있으면 처리 안 된 예외는 디버거가 먼저 받는다.
     enum class EDumpKind : uint8_t
     {
-        Mini,  // 스레드·스택·전역 변수·핸들(수 MB). 크래시 기본
-        Full,  // 프로세스 메모리 전체(GB 단위일 수 있음)
+        // 스레드·스택·전역 변수·핸들(수 MB). 크래시 기본
+        Mini,
+        // 프로세스 메모리 전체(GB 단위일 수 있음)
+        Full,
     };
 
     enum class EDumpMethod : uint8_t

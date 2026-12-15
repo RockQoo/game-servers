@@ -52,7 +52,8 @@ public static class BotDisplay
     /// <summary>
     /// 패널이 볼 봇: 고른 봇이 아직 보이면 그 봇, 아니면 가장 가까운 봇. 봇이 없으면 null(패널을 숨긴다).
     /// </summary>
-    public static Int64? ChooseTarget(Int64? selected, IEnumerable<(Int64 UnitId, float X, float Y)> bots, float myX, float myY)
+    public static Int64? ChooseTarget(Int64? selected, IEnumerable<(Int64 UnitId, float X, float Y)> bots, float myX,
+        float myY)
     {
         Int64? nearest = null;
         var nearestDistance = float.MaxValue;

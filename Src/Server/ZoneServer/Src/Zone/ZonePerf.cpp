@@ -1,7 +1,8 @@
 #include "pch.h"
 #include "Zone/ZonePerf.h"
 
-void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanoseconds elapsed, const int64_t tickBypasses)
+void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanoseconds elapsed,
+                           const int64_t tickBypasses)
 {
     const auto tickSnapshot = tick.SnapshotAndReset();
     const auto lagSnapshot = lag.SnapshotAndReset();
@@ -19,7 +20,8 @@ void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanos
     const auto take = [](Counter& counter) { return counter.value.exchange(0, std::memory_order_relaxed); };
     const auto ratio = [](const int64_t numerator, const int64_t denominator)
     {
-        return std::format("{:.2f}", denominator > 0 ? static_cast<double>(numerator) / static_cast<double>(denominator) : 0.0);
+        return std::format("{:.2f}",
+                           denominator > 0 ? static_cast<double>(numerator) / static_cast<double>(denominator) : 0.0);
     };
 
     const auto movedUnits = take(_movedUnits);
@@ -30,12 +32,21 @@ void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanos
     LOG.Info(ELogCategory::Perf, "존")
         .KV("Zone", zoneId)
         .KV("Ticks", tickSnapshot.count)
-        .KV("TickAvgMs", ms(avg(tickSnapshot))).KV("TickP50Ms", ms(tickSnapshot.p50)).KV("TickP99Ms", ms(tickSnapshot.p99)).KV("TickMaxMs", ms(tickSnapshot.max))
-        .KV("LagAvgMs", ms(avg(lagSnapshot))).KV("LagP99Ms", ms(lagSnapshot.p99)).KV("LagMaxMs", ms(lagSnapshot.max))
+        .KV("TickAvgMs", ms(avg(tickSnapshot)))
+        .KV("TickP50Ms", ms(tickSnapshot.p50))
+        .KV("TickP99Ms", ms(tickSnapshot.p99))
+        .KV("TickMaxMs", ms(tickSnapshot.max))
+        .KV("LagAvgMs", ms(avg(lagSnapshot)))
+        .KV("LagP99Ms", ms(lagSnapshot.p99))
+        .KV("LagMaxMs", ms(lagSnapshot.max))
         .KV("TickBypass", tickBypasses)
         .KV("TickMerged", take(_tickMerged))
-        .KV("UnitsPct", phase(EPhase::Units)).KV("ResolvePct", phase(EPhase::Resolve)).KV("SpawnPct", phase(EPhase::Spawn))
-        .KV("EndTickPct", phase(EPhase::EndTick)).KV("AoiPct", phase(EPhase::Aoi)).KV("GhostPct", phase(EPhase::Ghost))
+        .KV("UnitsPct", phase(EPhase::Units))
+        .KV("ResolvePct", phase(EPhase::Resolve))
+        .KV("SpawnPct", phase(EPhase::Spawn))
+        .KV("EndTickPct", phase(EPhase::EndTick))
+        .KV("AoiPct", phase(EPhase::Aoi))
+        .KV("GhostPct", phase(EPhase::Ghost))
         .KV("AfterPct", phase(EPhase::After))
         .KV("Players", _players.value.load(std::memory_order_relaxed))
         .KV("Monsters", _monsters.value.load(std::memory_order_relaxed))

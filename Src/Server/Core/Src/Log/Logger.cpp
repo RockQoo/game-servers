@@ -119,7 +119,8 @@ namespace Core
 
 #ifdef _WIN32
         const auto handle = ::GetStdHandle(STD_OUTPUT_HANDLE);
-        ::SetConsoleTextAttribute(handle, LevelToConsoleAttributes(level, static_cast<WORD>(_defaultConsoleAttributes)));
+        ::SetConsoleTextAttribute(handle,
+                                  LevelToConsoleAttributes(level, static_cast<WORD>(_defaultConsoleAttributes)));
         std::cout << line << '\n';
         ::SetConsoleTextAttribute(handle, static_cast<WORD>(_defaultConsoleAttributes));
 #else

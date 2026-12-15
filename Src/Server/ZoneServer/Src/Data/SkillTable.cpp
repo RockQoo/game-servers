@@ -32,13 +32,22 @@ std::string ValidateSkill(const Common::SkillSpec& spec)
     case Single:
         if (spec.origin != Common::ESkillOrigin::Target) { return "origin single 은 target 이다"; }
         if (spec.range <= 0.0f) { return "range single 은 사거리가 있어야 한다"; }
-        if (spec.size != 0.0f || spec.angleDeg != 0.0f || spec.width != 0.0f) { return "size single 은 size·angle·width 가 0 이다"; }
+        if (spec.size != 0.0f || spec.angleDeg != 0.0f || spec.width != 0.0f)
+        {
+            return "size single 은 size·angle·width 가 0 이다";
+        }
         if (spec.maxTargets != 1) { return "max_targets single 은 1 이다"; }
         break;
     case Circle:
         if (spec.size <= 0.0f) { return "size circle 은 반지름이 있어야 한다"; }
-        if (spec.origin == Common::ESkillOrigin::Self && spec.range != 0.0f) { return "range circle+self 는 대상이 없어 0 이다"; }
-        if (spec.origin == Common::ESkillOrigin::Target && spec.range <= 0.0f) { return "range circle+target 은 사거리가 있어야 한다"; }
+        if (spec.origin == Common::ESkillOrigin::Self && spec.range != 0.0f)
+        {
+            return "range circle+self 는 대상이 없어 0 이다";
+        }
+        if (spec.origin == Common::ESkillOrigin::Target && spec.range <= 0.0f)
+        {
+            return "range circle+target 은 사거리가 있어야 한다";
+        }
         if (spec.angleDeg != 0.0f || spec.width != 0.0f) { return "angle circle 은 angle·width 가 0 이다"; }
         break;
     case Fan:
@@ -51,7 +60,10 @@ std::string ValidateSkill(const Common::SkillSpec& spec)
         {
             return "angle fan 은 0 보다 크고 360 이하, width 는 0 이다";
         }
-        if (spec.shape == Line && (spec.width <= 0.0f || spec.angleDeg != 0.0f)) { return "width line 은 폭이 있고 angle 은 0 이다"; }
+        if (spec.shape == Line && (spec.width <= 0.0f || spec.angleDeg != 0.0f))
+        {
+            return "width line 은 폭이 있고 angle 은 0 이다";
+        }
         break;
     }
     if (spec.shape != Self && (spec.effect != Common::ESkillEffect::None || spec.durationMs != 0))

@@ -10,7 +10,8 @@ namespace Core
     // 한 번 = UnitOfWork 작업 단위·태스크 기록 하나, Db 인자·결과 행 하나, Fanout 받는 사람 목록 하나, Entity 서버 개체 하나.
     enum class EAllocSite : uint8_t
     {
-        RecvPayload,   // 수신 본문 vector 가 커질 때만(프레임 수가 아니다)
+        // 수신 본문 vector 가 커질 때만(프레임 수가 아니다)
+        RecvPayload,
         SendFrame,
         LaneMessage,
         UnitOfWork,
@@ -60,7 +61,10 @@ namespace Core
         void SetEnabled(const bool enabled) noexcept { _counters.SetEnabled(enabled); }
         [[nodiscard]] bool IsEnabled() const noexcept { return _counters.IsEnabled(); }
 
-        void Add(const EAllocSite site, const uint64_t count = 1) noexcept { _counters.Add(static_cast<size_t>(site), count); }
+        void Add(const EAllocSite site, const uint64_t count = 1) noexcept
+        {
+            _counters.Add(static_cast<size_t>(site), count);
+        }
 
         // 읽는 쪽은 지표 스레드 하나만.
         [[nodiscard]] Values Take() noexcept { return _counters.Take(); }

@@ -35,7 +35,8 @@ Core::Session::SPtr BotRegistry::GetLink() const
 }
 
 std::optional<BotRegistry::IssuedTicket> BotRegistry::IssueTicketOnLink(const Common::PlayerId playerId,
-                                                                       const std::string& playerName, const Clock::time_point now)
+                                                                        const std::string& playerName,
+                                                                        const Clock::time_point now)
 {
     const std::lock_guard lock(_mutex);
     if (!_link)
@@ -63,7 +64,8 @@ bool BotRegistry::SameToken(const Common::BotToken& left, const Common::BotToken
     return ((left.high ^ right.high) | (left.low ^ right.low)) == 0;
 }
 
-bool BotRegistry::Matches(const Ticket& ticket, const Common::BotToken& token, const Clock::time_point now) const noexcept
+bool BotRegistry::Matches(const Ticket& ticket, const Common::BotToken& token,
+                          const Clock::time_point now) const noexcept
 {
     return SameToken(ticket.token, token) && now < ticket.expiresAt;
 }

@@ -75,7 +75,10 @@ bool AoiGrid::Replace(const Unit::SPtr& unit)
     }
 
     auto& units = Cells()[found->second.row, found->second.column];
-    const auto slot = std::ranges::find_if(units, [&](const auto& other) { return other->GetUnitId() == unit->GetUnitId(); });
+    const auto slot = std::ranges::find_if(units, [&](const auto& other)
+    {
+        return other->GetUnitId() == unit->GetUnitId();
+    });
     *slot = unit;
     return true;
 }

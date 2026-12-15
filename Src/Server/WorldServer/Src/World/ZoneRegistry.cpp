@@ -37,7 +37,8 @@ std::vector<ZoneKey> ZoneRegistry::RemoveBySession(const Core::SessionId session
         return entry.second.zoneSession && entry.second.zoneSession->Id() == sessionId;
     };
 
-    const auto removed = _zones | std::views::filter(ownedBySession) | std::views::keys | std::ranges::to<std::vector>();
+    const auto removed = _zones | std::views::filter(ownedBySession) | std::views::keys
+        | std::ranges::to<std::vector>();
     std::erase_if(_zones, ownedBySession);
     std::erase_if(_waiting, ownedBySession);
 

@@ -27,11 +27,12 @@ namespace TestSupport
     };
 
     [[nodiscard]] inline Player::SPtr MakePlayer(Core::SessionHolder& worldLink, const Core::SessionId clientSessionId,
-                                                            const Common::PlayerId playerId, const Common::ZoneId zoneId,
-                                                            const float x, const float y, const ClassSpec& classSpec,
-                                                            PlayerStart start = {})
+                                                 const Common::PlayerId playerId, const Common::ZoneId zoneId,
+                                                 const float x, const float y, const ClassSpec& classSpec,
+                                                 PlayerStart start = {})
     {
-        auto player = std::make_shared<Player>(worldLink, ClientRoute{.clientSessionId = clientSessionId}, playerId, zoneId, x, y, classSpec);
+        auto player = std::make_shared<Player>(worldLink, ClientRoute{.clientSessionId = clientSessionId}, playerId,
+                                               zoneId, x, y, classSpec);
         Common::W2ZEnterZone packet{
             .level = start.level,
             .mails = std::move(start.mails),
@@ -67,6 +68,7 @@ namespace TestSupport
         return int32_t{RefillsEmptyModel<MailModel>(player, std::vector<Common::MailInfo>{})}
             + int32_t{RefillsEmptyModel<CurrencyModel>(player, std::vector<Common::CurrencyInfo>{})}
             + int32_t{RefillsEmptyModel<BagModel>(player, std::vector<Common::ItemInfo>{})}
-            + int32_t{RefillsEmptyModel<LevelModel>(player, Common::kStartLevel, std::span<const LevelSpec>{kTestLevels})};
+            + int32_t{RefillsEmptyModel<LevelModel>(player, Common::kStartLevel,
+                                                    std::span<const LevelSpec>{kTestLevels})};
     }
 }

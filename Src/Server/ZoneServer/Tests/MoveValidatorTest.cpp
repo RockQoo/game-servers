@@ -13,10 +13,15 @@ namespace
     using Common::Position;
     using Clock = MoveComponent::Clock;
 
-    constexpr float kSpeed = 30.0f;   // 기사(classes.csv)
-    const ZoneLimits kLimits{};       // 기본값(zone.cfg 와 같아야 한다)
+    // 기사(classes.csv)
+    constexpr float kSpeed = 30.0f;
+    // 기본값(zone.cfg 와 같아야 한다)
+    const ZoneLimits kLimits{};
 
-    [[nodiscard]] float Cap(const ZoneLimits& limits = kLimits) { return kSpeed * limits.moveSpeedTolerance * limits.moveBudgetMaxSec; }
+    [[nodiscard]] float Cap(const ZoneLimits& limits = kLimits)
+    {
+        return kSpeed * limits.moveSpeedTolerance * limits.moveBudgetMaxSec;
+    }
 
     constexpr WorldBounds kWorld{0.0f, 400.0f, 0.0f, 200.0f};
 
@@ -25,7 +30,8 @@ namespace
     {
         auto limits = kLimits;
         limits.world = world;
-        return MoveValidator::Validate(MoveValidator::Input{.dead = dead, .from = from, .to = to, .budget = budget}, limits);
+        return MoveValidator::Validate(MoveValidator::Input{.dead = dead, .from = from, .to = to, .budget = budget},
+                                       limits);
     }
 
     // ── 이유별 거절 ───────────────────────────────────────────────────────────
@@ -90,11 +96,12 @@ namespace
     class MoveRequestTest : public ::testing::Test
     {
     protected:
-        [[nodiscard]] std::expected<void, MoveComponent::MoveRejection> Send(const float x, const float y, const Clock::time_point at,
+        [[nodiscard]] std::expected<void, MoveComponent::MoveRejection> Send(const float x, const float y,
+                                                                             const Clock::time_point at,
                                                                              const bool dead = false)
         {
-            return _move.TryRequestMove(MoveComponent::MoveRequest{.to = {x, y}, .dead = dead, .moveSpeed = kSpeed, .now = at},
-                                        _limits);
+            return _move.TryRequestMove(
+                MoveComponent::MoveRequest{.to = {x, y}, .dead = dead, .moveSpeed = kSpeed, .now = at}, _limits);
         }
 
         // 클라이언트처럼 일정한 속도로 걷는다: 0.05초마다 speed x 0.05. 받은 시각은 at(i) 가 정한다. 보낸 보정 수를 돌려준다.
@@ -108,7 +115,8 @@ namespace
                 if (const auto result = Send(_x, 0.0f, at(i)); !result && !result.error().silent)
                 {
                     ++corrections;
-                    _x = result.error().correctTo.x;   // 보정이 곧바로 닿은 클라이언트
+                    // 보정이 곧바로 닿은 클라이언트
+                    _x = result.error().correctTo.x;
                 }
                 (void)_move.ApplyRequestWithin(nullptr);
             }
@@ -181,7 +189,8 @@ namespace
     {
         const ZoneDef zone{Common::ZoneId{1}, -100.0f, 10.0f, -100.0f, 100.0f};
         int32_t rejected = 0;
-        for (int32_t i = 1; i <= 40; ++i)   // 2초 동안 경계(10)를 넘어 30 만큼
+        // 2초 동안 경계(10)를 넘어 30 만큼
+        for (int32_t i = 1; i <= 40; ++i)
         {
             _x += 1.5f;
             if (!Send(_x, 0.0f, _t0 + i * 50ms))
@@ -202,8 +211,10 @@ namespace
         {
             MoveMarks zoneAMarks;
             MoveComponent zoneA{60.0f, 0.0f, zoneAMarks};
-            const auto sendTo = [this](MoveComponent& move, const float x, const Clock::time_point at) {
-                return move.TryRequestMove(MoveComponent::MoveRequest{.to = {x, 0.0f}, .moveSpeed = kSpeed, .now = at}, _limits);
+            const auto sendTo = [this](MoveComponent& move, const float x, const Clock::time_point at)
+            {
+                return move.TryRequestMove(MoveComponent::MoveRequest{.to = {x, 0.0f}, .moveSpeed = kSpeed, .now = at},
+                                           _limits);
             };
 
             // A: 몰림으로 예산을 다 쓰고(60 → 96), 경계(100)를 넘어 걷다가(head 100.5) 한 프레임 길게 걸어 보정된다.

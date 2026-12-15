@@ -48,9 +48,12 @@ namespace WorldFlow
     // 제품 메시지(EWorldMsg, 0x10000~)와 겹치지 않는 대역.
     enum class ETestMsg : uint32_t
     {
-        Probe = 0x20000,   // 레인이 여기까지 처리했다는 표시
-        DbComplete,        // 보류해 둔 DB 요청 하나를 끝낸다(DB 레인에서 콜백)
-        Hold,              // 테스트가 풀어 줄 때까지 레인을 막는다
+        // 레인이 여기까지 처리했다는 표시
+        Probe = 0x20000,
+        // 보류해 둔 DB 요청 하나를 끝낸다(DB 레인에서 콜백)
+        DbComplete,
+        // 테스트가 풀어 줄 때까지 레인을 막는다
+        Hold,
     };
 
     struct ProbeBody
@@ -119,7 +122,10 @@ namespace WorldFlow
 
         [[nodiscard]] bool Calls(const std::string_view procedure) const
         {
-            return std::ranges::any_of(commands, [procedure](const auto& command) { return command.procedure == procedure; });
+            return std::ranges::any_of(commands, [procedure](const auto& command)
+            {
+                return command.procedure == procedure;
+            });
         }
     };
 
@@ -242,7 +248,8 @@ namespace WorldFlow
     [[nodiscard]] inline std::vector<ZoneStreamFrame> Only(const std::vector<ZoneStreamFrame>& frames,
                                                            const PacketId innerPacketId)
     {
-        return frames | std::views::filter([innerPacketId](const auto& frame) { return frame.innerPacketId == innerPacketId; })
+        return frames
+            | std::views::filter([innerPacketId](const auto& frame) { return frame.innerPacketId == innerPacketId; })
             | std::ranges::to<std::vector>();
     }
 
@@ -257,7 +264,8 @@ namespace WorldFlow
     [[nodiscard]] inline Common::TaskRecord GoldRecord(const int64_t newValue, const int64_t prevValue)
     {
         return Common::MakeTaskRecord(Common::CurrencyUpdateTask(Common::CurrencyInfo{ECurrencyType::Gold, newValue},
-                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue})).value();
+                                                                 Common::CurrencyInfo{ECurrencyType::Gold, prevValue}))
+            .value();
     }
 
     [[nodiscard]] inline Common::TaskRecord ItemAddRecord(const Common::ItemInfo& info)
@@ -293,8 +301,8 @@ namespace WorldFlow
 
             auto login = std::make_unique<LoginProcessor>(_playerManager, *_keepAlive, _botRegistry, Login());
             auto& loginRef = *login;
-            auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity, *_keepAlive,
-                                                          _botRegistry, _classSkills);
+            auto basic = std::make_unique<BasicProcessor>(_playerManager, _zoneRegistry, loginRef, kChannelCapacity,
+                                                          *_keepAlive, _botRegistry, _classSkills);
             auto fakeDb = std::make_unique<FakeDbProcessor>(static_cast<size_t>(kDbLaneCount));
             _fakeDb = fakeDb.get();
 
@@ -404,8 +412,8 @@ namespace WorldFlow
         }
 
         template <typename TPacket>
-        void ZoneSendsFor(const Core::Session::SPtr& zone, const PlayerId playerId, const Core::SessionId clientSessionId,
-                          const TPacket& packet)
+        void ZoneSendsFor(const Core::Session::SPtr& zone, const PlayerId playerId,
+                          const Core::SessionId clientSessionId, const TPacket& packet)
         {
             ZoneSends(zone, PacketId::Z2WPlayerStream,
                       Common::WrapPlayerStream(playerId.Value(), clientSessionId,
@@ -548,7 +556,8 @@ namespace WorldFlow
         // 가짜 DB 가 거절한 완료(두 번 끝내기, 같은 레인 순서 뒤집기)는 치명적 실패다.
         void CompleteDb(const size_t index, Core::DbResult result, const bool succeeded = true)
         {
-            Core::PushMsg<Core::EProducerType::Db>(ETestMsg::DbComplete, Ids().db, Core::OwnerId{_fakeDb->OwnerOf(index)},
+            Core::PushMsg<Core::EProducerType::Db>(ETestMsg::DbComplete, Ids().db,
+                                                   Core::OwnerId{_fakeDb->OwnerOf(index)},
                                                    DbCompleteBody{index, succeeded, std::move(result)});
             ASSERT_NO_FATAL_FAILURE(Pump());
             const auto violations = _fakeDb->TakeViolations();
@@ -562,7 +571,8 @@ namespace WorldFlow
         // HoldBasic 으로 BASIC 을 막아 둔 채 DB 콜백까지만 돌릴 때: DB 레인만 기다린다(콜백이 BASIC 에 넣은 것은 막힌 자리 뒤에 줄 선다).
         void CompleteDbWhileBasicIsHeld(const size_t index, Core::DbResult result, const bool succeeded = true)
         {
-            Core::PushMsg<Core::EProducerType::Db>(ETestMsg::DbComplete, Ids().db, Core::OwnerId{_fakeDb->OwnerOf(index)},
+            Core::PushMsg<Core::EProducerType::Db>(ETestMsg::DbComplete, Ids().db,
+                                                   Core::OwnerId{_fakeDb->OwnerOf(index)},
                                                    DbCompleteBody{index, succeeded, std::move(result)});
             uint64_t probes = 0;
             ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Db>(_dbProbe, probes));
@@ -572,7 +582,8 @@ namespace WorldFlow
         // BASIC 을 막아 둔 채 TIMER 가 고른 후보가 BASIC 에 줄 서는 것을 볼 때: TIMER 레인만 기다린다.
         void RunKeepAliveCheckWhileBasicIsHeld()
         {
-            Core::PushMsg<Core::EProducerType::Timer>(EWorldMsg::TimerKeepAliveTick, Ids().timer, Core::OwnerId{kGlobalQueryKey});
+            Core::PushMsg<Core::EProducerType::Timer>(EWorldMsg::TimerKeepAliveTick, Ids().timer,
+                                                      Core::OwnerId{kGlobalQueryKey});
             uint64_t probes = 0;
             ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Timer>(_timerProbe, probes));
         }
@@ -609,9 +620,9 @@ namespace WorldFlow
 
         // usp_players_load 결과(① 우편 ② 재화 ③ 가방 ④ 직업·레벨·경험치). 타입은 DB 가 주는 그대로: 직업·레벨 TINYINT(uint8_t),
         // 경험치 INT(int64_t 로 읽힌다).
-        [[nodiscard]] static Core::DbResult LoadResult(const int64_t gold = 0,
-                                                       const Common::ECharacterClass characterClass = Common::kDefaultClass,
-                                                       const Common::LevelInfo level = Common::kStartLevel)
+        [[nodiscard]] static Core::DbResult LoadResult(
+            const int64_t gold = 0, const Common::ECharacterClass characterClass = Common::kDefaultClass,
+            const Common::LevelInfo level = Common::kStartLevel)
         {
             Core::DbResultSet currencies;
             if (gold != 0)
@@ -619,7 +630,8 @@ namespace WorldFlow
                 currencies.push_back(Core::DbRow{static_cast<int64_t>(ECurrencyType::Gold), gold});
             }
             return Core::DbResult{Core::DbResultSet{}, std::move(currencies), Core::DbResultSet{},
-                                  Core::DbResultSet{Core::DbRow{std::to_underlying(characterClass), level.level, static_cast<int64_t>(level.exp)}}};
+                                  Core::DbResultSet{Core::DbRow{std::to_underlying(characterClass), level.level,
+                                                                static_cast<int64_t>(level.exp)}}};
         }
 
         void LastDbRequest(size_t& index) const
@@ -636,9 +648,11 @@ namespace WorldFlow
         }
 
         // 이름 조회까지 끝낸다. 콘텐츠 적재 요청은 보류된 채 남는다(없을 수도 있다).
-        void LoginUntilLoad(const Core::SessionId clientSessionId, const PlayerId playerId, const std::string& playerName)
+        void LoginUntilLoad(const Core::SessionId clientSessionId, const PlayerId playerId,
+                            const std::string& playerName)
         {
-            GatewaySendsFor(clientSessionId, Common::C2WLogin{.playerName = playerName, .password = std::string(kPassword)});
+            GatewaySendsFor(clientSessionId,
+                            Common::C2WLogin{.playerName = playerName, .password = std::string(kPassword)});
             ASSERT_NO_FATAL_FAILURE(Pump());
             size_t select = 0;
             ASSERT_NO_FATAL_FAILURE(LastDbRequestCalling("dbo.usp_players_select", select));
@@ -646,8 +660,9 @@ namespace WorldFlow
         }
 
         // 존 1 채널 1 로 들어간다.
-        void ConnectAndLogin(const Core::SessionId clientSessionId, const PlayerId playerId, const std::string& playerName,
-                             const int64_t gold = 0, const Common::ECharacterClass characterClass = Common::kDefaultClass)
+        void ConnectAndLogin(const Core::SessionId clientSessionId, const PlayerId playerId,
+                             const std::string& playerName, const int64_t gold = 0,
+                             const Common::ECharacterClass characterClass = Common::kDefaultClass)
         {
             ClientConnects(clientSessionId);
             ASSERT_NO_FATAL_FAILURE(Pump());
@@ -664,7 +679,8 @@ namespace WorldFlow
         // 제품 타이머 콜백과 같은 메시지를 넣는다.
         void RunKeepAliveCheck()
         {
-            Core::PushMsg<Core::EProducerType::Timer>(EWorldMsg::TimerKeepAliveTick, Ids().timer, Core::OwnerId{kGlobalQueryKey});
+            Core::PushMsg<Core::EProducerType::Timer>(EWorldMsg::TimerKeepAliveTick, Ids().timer,
+                                                      Core::OwnerId{kGlobalQueryKey});
             ASSERT_NO_FATAL_FAILURE(Pump());
         }
 
@@ -760,7 +776,8 @@ namespace WorldFlow
             {
                 auto done = std::make_shared<std::promise<void>>();
                 futures.push_back(done->get_future());
-                Core::PushMsg<TProducer>(ETestMsg::Probe, probe, OwnerForLane(lane, laneCount), ProbeBody{std::move(done)});
+                Core::PushMsg<TProducer>(ETestMsg::Probe, probe, OwnerForLane(lane, laneCount),
+                                         ProbeBody{std::move(done)});
                 if constexpr (TProducer == Core::EProducerType::Basic)
                 {
                     ++_basicHarnessPushes[lane];

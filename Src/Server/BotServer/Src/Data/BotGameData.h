@@ -67,8 +67,9 @@ public:
     [[nodiscard]] bool IsDummyMonster(uint8_t templateId) const { return _dummyMonsters.contains(templateId); }
 
 private:
-    [[nodiscard]] static BotGameData Build(const Core::CsvFile& zones, const Core::CsvFile& classes, const Core::CsvFile& skills,
-                                           const Core::CsvFile& monsters, const Core::CsvFile& levels);
+    [[nodiscard]] static BotGameData Build(const Core::CsvFile& zones, const Core::CsvFile& classes,
+                                           const Core::CsvFile& skills, const Core::CsvFile& monsters,
+                                           const Core::CsvFile& levels);
 
     std::vector<ZoneBox> _zones;
     std::unordered_map<uint8_t, ClassInfo> _classes;

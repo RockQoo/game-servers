@@ -227,7 +227,8 @@ namespace
             }
             rows.push_back(std::move(row));
         }
-        Core::CountAlloc(Core::EAllocSite::Db, rows.size());   // 부하 지표(켰을 때만): 결과 행 하나 = vector 하나
+        // 부하 지표(켰을 때만): 결과 행 하나 = vector 하나
+        Core::CountAlloc(Core::EAllocSite::Db, rows.size());
         return rows;
     }
 }
@@ -401,7 +402,8 @@ namespace Core
         std::vector<BoundValue> buffers;
         std::vector<SQLLEN> indicators(command.params.size(), 0);
         buffers.reserve(command.params.size());
-        CountAlloc(EAllocSite::Db, command.params.size());   // 부하 지표(켰을 때만): 인자마다 바인딩 칸 하나(문자열은 넓은 문자 사본)
+        // 부하 지표(켰을 때만): 인자마다 바인딩 칸 하나(문자열은 넓은 문자 사본)
+        CountAlloc(EAllocSite::Db, command.params.size());
 
         for (const auto [index, param] : std::views::enumerate(command.params))
         {
@@ -442,7 +444,8 @@ namespace Core
         }
 
         auto callStatement = MakeCallStatement(command);
-        const SQLRETURN executeResult = SQLExecDirectW(stmt, reinterpret_cast<SQLWCHAR*>(callStatement.data()), SQL_NTS);
+        const SQLRETURN executeResult = SQLExecDirectW(stmt, reinterpret_cast<SQLWCHAR*>(callStatement.data()),
+                                                       SQL_NTS);
 
         // SQL_NO_DATA 는 "영향받은 행 0"이라 실패가 아니다(이미 지운 우편 다시 지우기 등).
         if (executeResult != SQL_NO_DATA)
@@ -495,8 +498,9 @@ namespace Core
         void* const stmt = statement.get();
 
         // 없으면 드라이버가 파라미터 배열을 구조체 배열(row-wise)로 오해한다.
-        ThrowIfFailed(SQLSetStmtAttr(stmt, SQL_ATTR_PARAM_BIND_TYPE, reinterpret_cast<SQLPOINTER>(SQL_PARAM_BIND_BY_COLUMN), 0),
-                      SQL_HANDLE_STMT, stmt, "파라미터 바인딩 방식 설정 실패");
+        ThrowIfFailed(
+            SQLSetStmtAttr(stmt, SQL_ATTR_PARAM_BIND_TYPE, reinterpret_cast<SQLPOINTER>(SQL_PARAM_BIND_BY_COLUMN), 0),
+            SQL_HANDLE_STMT, stmt, "파라미터 바인딩 방식 설정 실패");
 
         // 이 경로만 RETURN 값을 받지 않는다: 출력 파라미터는 배열의 어느 건 결과인지 말하지 못하므로
         // 배치 하나를 통째 성공·실패 단위로 보고 ODBC 오류만 본다.

@@ -16,24 +16,26 @@ public static partial class Validator
     // 생성 파일이 컴파일에서 깨지면 yml 의 파일:줄 대신 생성 파일 줄로 오류가 나므로 여기서 막는다.
     private static readonly HashSet<string> CppKeywords =
     [
-        "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char", "char8_t",
-        "char16_t", "char32_t", "class", "compl", "concept", "const", "consteval", "constexpr", "constinit", "const_cast", "continue",
-        "co_await", "co_return", "co_yield", "decltype", "default", "delete", "do", "double", "dynamic_cast", "else", "enum", "explicit",
-        "export", "extern", "false", "float", "for", "friend", "goto", "if", "inline", "int", "long", "mutable", "namespace", "new",
-        "noexcept", "not", "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected", "public", "register",
-        "reinterpret_cast", "requires", "return", "short", "signed", "sizeof", "static", "static_assert", "static_cast", "struct",
-        "switch", "template", "this", "thread_local", "throw", "true", "try", "typedef", "typeid", "typename", "union", "unsigned",
-        "using", "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq",
+        "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch",
+        "char", "char8_t", "char16_t", "char32_t", "class", "compl", "concept", "const", "consteval", "constexpr",
+        "constinit", "const_cast", "continue", "co_await", "co_return", "co_yield", "decltype", "default", "delete",
+        "do", "double", "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false", "float", "for",
+        "friend", "goto", "if", "inline", "int", "long", "mutable", "namespace", "new", "noexcept", "not", "not_eq",
+        "nullptr", "operator", "or", "or_eq", "private", "protected", "public", "register", "reinterpret_cast",
+        "requires", "return", "short", "signed", "sizeof", "static", "static_assert", "static_cast", "struct", "switch",
+        "template", "this", "thread_local", "throw", "true", "try", "typedef", "typeid", "typename", "union",
+        "unsigned", "using", "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq",
     ];
 
     private static readonly HashSet<string> CsKeywords =
     [
-        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue", "decimal",
-        "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern", "false", "finally", "fixed", "float", "for",
-        "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock", "long", "namespace", "new", "null",
-        "object", "operator", "out", "override", "params", "private", "protected", "public", "readonly", "ref", "return", "sbyte",
-        "sealed", "short", "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof",
-        "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const",
+        "continue", "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern",
+        "false", "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface",
+        "internal", "is", "lock", "long", "namespace", "new", "null", "object", "operator", "out", "override", "params",
+        "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof",
+        "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong",
+        "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
     ];
 
     // 서버 pch(WIN32_LEAN_AND_MEAN·NOMINMAX 의 windows.h·winsock2.h, C 런타임)에서 열거자 이름 자리에 치환돼 깨지는 매크로. 그 설정으로
@@ -41,17 +43,18 @@ public static partial class Validator
     // SendMessage 같은 A/W 이름 바꾸기(쓰는 곳도 같이 바뀌어 안 깨짐). 대문자만인 것은 흔한 낱말만(WM_ 같은 접두사 상수는 이름으로 쓸 일이 없다).
     private static readonly HashSet<string> PchMacros =
     [
-        "near", "far", "NEAR", "FAR", "IN", "OUT", "OPTIONAL", "CONST", "VOID", "DELETE", "ERROR", "TRUE", "FALSE", "NULL",
-        "pascal", "cdecl", "PASCAL", "CALLBACK", "WINAPI", "APIENTRY", "IGNORE", "INFINITE", "MAX_PATH", "NO_ERROR", "NOERROR",
-        "TRANSPARENT", "OPAQUE", "ABSOLUTE", "RELATIVE", "DIFFERENCE", "WINDING", "ALTERNATE",
-        "DOMAIN", "SING", "OVERFLOW", "UNDERFLOW", "TLOSS", "PLOSS", "EOF", "WEOF", "NAN", "INFINITY", "BUFSIZ", "NSIG", "STRICT",
-        "errno", "environ", "stdin", "stdout", "stderr", "math_errhandling", "sys_errlist", "sys_nerr", "h_errno", "h_addr",
-        "s_addr", "s_host", "s_net", "s_imp", "s_impno", "s_lh", "s6_addr", "s6_bytes", "s6_words",
+        "near", "far", "NEAR", "FAR", "IN", "OUT", "OPTIONAL", "CONST", "VOID", "DELETE", "ERROR", "TRUE", "FALSE",
+        "NULL", "pascal", "cdecl", "PASCAL", "CALLBACK", "WINAPI", "APIENTRY", "IGNORE", "INFINITE", "MAX_PATH",
+        "NO_ERROR", "NOERROR", "TRANSPARENT", "OPAQUE", "ABSOLUTE", "RELATIVE", "DIFFERENCE", "WINDING", "ALTERNATE",
+        "DOMAIN", "SING", "OVERFLOW", "UNDERFLOW", "TLOSS", "PLOSS", "EOF", "WEOF", "NAN", "INFINITY", "BUFSIZ", "NSIG",
+        "STRICT", "errno", "environ", "stdin", "stdout", "stderr", "math_errhandling", "sys_errlist", "sys_nerr",
+        "h_errno", "h_addr", "s_addr", "s_host", "s_net", "s_imp", "s_impno", "s_lh", "s6_addr", "s6_bytes", "s6_words",
     ];
 
     /// <param name="intValues">정수 상수 이름 → 값(식이면 생성기가 계산한 값).</param>
     /// <param name="wire">오류가 있으면 쓰지 않는다.</param>
-    public static List<string> Validate(IReadOnlyList<SchemaFile> files, out IReadOnlyDictionary<string, Int64> intValues, out WireModel wire,
+    public static List<string> Validate(IReadOnlyList<SchemaFile> files,
+        out IReadOnlyDictionary<string, Int64> intValues, out WireModel wire,
                                         out DataModel data)
     {
         var errors = new List<string>();
@@ -111,7 +114,8 @@ public static partial class Validator
         // C# 클래스 선언(csClasses). 이름 -> 정의. 여러 파일에 있으면 모양(static/instance)이 같아야 한다.
         var csClasses = new Dictionary<string, CsClassDef>();
         var enumConstClasses = new Dictionary<string, string>();
-        var csConstNames = new Dictionary<string, string>();   // "클래스.이름" -> 처음 나온 곳
+        // "클래스.이름" -> 처음 나온 곳
+        var csConstNames = new Dictionary<string, string>();
         foreach (var file in files)
         {
             foreach (var def in file.CsClasses)
@@ -136,8 +140,10 @@ public static partial class Validator
         }
 
         // 상수: 파일 순서 + yml 순서로 앞에서부터. 식은 앞에 나온 상수만 가리킨다(C++ inline constexpr 는 정의 순서가 필요하다).
-        var defined = new Dictionary<string, ConstDef>();   // 중립 이름 -> 정의. 이름이 겹치면 처음 것만(겹침은 오류)
-        var constValues = new Dictionary<string, Int64>();   // 정수 상수의 값(리터럴, 또는 계산한 식). 식 계산이 실패한 상수는 없다
+        // 중립 이름 -> 정의. 이름이 겹치면 처음 것만(겹침은 오류)
+        var defined = new Dictionary<string, ConstDef>();
+        // 정수 상수의 값(리터럴, 또는 계산한 식). 식 계산이 실패한 상수는 없다
+        var constValues = new Dictionary<string, Int64>();
         intValues = constValues;
         foreach (var file in files)
         {
@@ -149,7 +155,8 @@ public static partial class Validator
         }
 
         // C# 상수 클래스(csClasses, csConsts 열거형) 이름이 C# 열거형 이름과 겹치면 안 된다.
-        foreach (var (name, where) in csClasses.Select(pair => (pair.Key, pair.Value.Where)).Concat(enumConstClasses.Select(pair => (pair.Key, pair.Value))))
+        foreach (var (name, where) in csClasses.Select(pair => (pair.Key, pair.Value.Where))
+            .Concat(enumConstClasses.Select(pair => (pair.Key, pair.Value))))
         {
             if (csTypes.TryGetValue(name, out var enumAt))
             {
@@ -170,7 +177,8 @@ public static partial class Validator
         }
 
         csTopTypes.Remove("Packets");
-        wire = WireModel.Build(files, Fail, (name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs), CheckDoc,
+        wire = WireModel.Build(files, Fail, (name, where, what, cpp, cs) => CheckIdent(name, where, what, cpp, cs),
+            CheckDoc,
             (name, where) => Claim(cppNames, name, where, "C++"), csTopTypes, csConstNames, constValues);
 
         // 데이터 테이블. 열 타입은 위 열거형·id, 범위는 위 상수를 가리킨다.
@@ -201,7 +209,9 @@ public static partial class Validator
                 }
                 else if (csClasses.TryGetValue(csName, out var declared) && !declared.IsStatic)
                 {
-                    Fail(def.Where, $"{def.Name}: csConsts 클래스 '{csName}' 은 static 인데 csClasses 에 instance 로 적혔다({declared.Where})");
+                    Fail(def.Where,
+                        $"{def.Name}: csConsts 클래스 '{csName}' 은 static 인데 csClasses 에 instance 로 " +
+                        $"적혔다({declared.Where})");
                 }
                 else if (!enumConstClasses.TryAdd(csName, def.Where))
                 {
@@ -270,7 +280,8 @@ public static partial class Validator
 
                     if (value.Value < def.Type.Min || value.Value > def.Type.Max)
                     {
-                        Fail(value.Where, $"{label}: 값 {value.Value} 이 {def.Type.Name} 범위({def.Type.Min} ~ {def.Type.Max}) 밖이다");
+                        Fail(value.Where,
+                            $"{label}: 값 {value.Value} 이 {def.Type.Name} 범위({def.Type.Min} ~ {def.Type.Max}) 밖이다");
                     }
 
                     if (reserved.TryGetValue(value.Value, out var reservedAt))
@@ -390,7 +401,8 @@ public static partial class Validator
                 else if (def.Type.IsInteger)
                 {
                     // 정수 식을 컴파일러에 맡기면 size 는 C++ size_t 가 음수를 조용히 감싸 큰 값이 되고 C# int 는 음수 그대로라, 둘 다 빌드되고 값만 갈린다.
-                    var result = IntExpr.Evaluate(expr, name => constValues.TryGetValue(name, out var v) ? v : null, def.Type);
+                    var result =
+                        IntExpr.Evaluate(expr, name => constValues.TryGetValue(name, out var v) ? v : null, def.Type);
                     if (result.Error is { } error)
                     {
                         Fail(def.Where, $"{label}: {error}");

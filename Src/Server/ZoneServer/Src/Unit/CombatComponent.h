@@ -64,7 +64,10 @@ public:
         int32_t maxHp{};
 
         [[nodiscard]] bool IsDead() const noexcept { return hp <= 0; }
-        [[nodiscard]] float Ratio() const noexcept { return maxHp > 0 ? static_cast<float>(hp) / static_cast<float>(maxHp) : 0.0f; }
+        [[nodiscard]] float Ratio() const noexcept
+        {
+            return maxHp > 0 ? static_cast<float>(hp) / static_cast<float>(maxHp) : 0.0f;
+        }
     };
     [[nodiscard]] HpView GetHpView() const noexcept { return HpView{.hp = _hp, .maxHp = _maxHp}; }
 
@@ -100,7 +103,8 @@ public:
 
     // 현재 HP·MP 규칙: 레벨 업(healToFull)은 살아 있으면 가득(쓰러져 있으면 그대로, 부활 때 새 최대로 찬다), 롤백은 새 최대를
     // 넘는 만큼만 자른다(가득 채운 것은 되돌리지 않는다 -- 이전 값을 들고 있지 않다).
-    ResourceView ApplyLevel(const uint8_t level, const int32_t maxHp, const int32_t maxMp, const bool healToFull) noexcept
+    ResourceView ApplyLevel(const uint8_t level, const int32_t maxHp, const int32_t maxMp,
+                            const bool healToFull) noexcept
     {
         _level = level;
         _maxHp = std::max(maxHp, 1);
@@ -142,7 +146,10 @@ public:
     }
 
     // 자연 회복은 주기의 박자마다 한 번이다(가득 차 있어도 박자는 지나간다). 쓰러져 있으면 차지 않는다.
-    [[nodiscard]] bool IsRegenDue(const Clock::time_point now) const noexcept { return _regen.Any() && now >= _nextRegenAt; }
+    [[nodiscard]] bool IsRegenDue(const Clock::time_point now) const noexcept
+    {
+        return _regen.Any() && now >= _nextRegenAt;
+    }
 
     struct RegenResult
     {
@@ -150,7 +157,8 @@ public:
         bool hpChanged{};
         bool mpChanged{};
     };
-    [[nodiscard]] std::optional<RegenResult> TryRegen(const Clock::time_point now, const std::chrono::milliseconds interval) noexcept
+    [[nodiscard]] std::optional<RegenResult> TryRegen(const Clock::time_point now,
+                                                      const std::chrono::milliseconds interval) noexcept
     {
         if (!IsRegenDue(now))
         {
@@ -184,7 +192,8 @@ public:
         int32_t damage{};
         int32_t hpAfter{};
         bool killed{};
-        bool dodged{};   // 회피 무적 중이라 깎지 않았다(damage 0)
+        // 회피 무적 중이라 깎지 않았다(damage 0)
+        bool dodged{};
     };
 
     // 통지의 damage 는 실제 깎인 양이다(남은 HP 보다 큰 피해는 남은 만큼).
@@ -203,7 +212,8 @@ public:
         _hp = std::max(_hp - std::max(damage, 0), 0);
         if (_hp == 0 && _immortal)
         {
-            _hp = _maxHp;   // 깎인 양은 그대로 알린다
+            // 깎인 양은 그대로 알린다
+            _hp = _maxHp;
             return Hit{before, _hp, false};
         }
         if (_hp == 0)
@@ -230,7 +240,8 @@ public:
     // 이동 칸이 회피를 거절했으면 무적만 거둔다(쿨다운은 쓴 채로).
     void CancelDodgeInvuln() noexcept { _invulnUntil = {}; }
 
-    [[nodiscard]] bool CanRevive(const Clock::time_point now, const std::chrono::milliseconds respawnDelay) const noexcept
+    [[nodiscard]] bool CanRevive(const Clock::time_point now,
+                                 const std::chrono::milliseconds respawnDelay) const noexcept
     {
         return IsDead() && now - _diedAt >= respawnDelay;
     }
@@ -240,7 +251,10 @@ public:
         bool revive{};
         bool regen{};
     };
-    [[nodiscard]] TickDue GetTickDue(const Clock::time_point now) const noexcept { return TickDue{ShouldAutoRevive(now), IsRegenDue(now)}; }
+    [[nodiscard]] TickDue GetTickDue(const Clock::time_point now) const noexcept
+    {
+        return TickDue{ShouldAutoRevive(now), IsRegenDue(now)};
+    }
 
     // 확인과 부활이 한 잠금 안이다(Tick 이 읽기 잠금으로 거른 뒤 다시 본다).
     [[nodiscard]] std::optional<ResourceView> TryAutoRevive(const Clock::time_point now) noexcept
@@ -278,8 +292,9 @@ public:
     // 한 대상 기술은 castMs 가 있어도 시전 중으로 표시하지 않는다: 바로 판정이라 EndCast 를 부를 곳이 없어,
     // ValidateSkill 을 거치지 않은 SkillSpec 이 와도 표시가 영영 남지 않게.
     // MP 는 쿨다운 확인 뒤·쿨다운 쓰기 전에 본다: 모자라 거절된 기술이 쿨다운을 태우지 않게. 시전이 취소돼도 돌려주지 않는다(쿨다운과 같다).
-    [[nodiscard]] std::expected<void, Common::EAttackReject> TryBeginSkill(const Common::SkillId skill, const Common::SkillSpec& spec,
-                                                                          const Clock::time_point now)
+    [[nodiscard]] std::expected<void, Common::EAttackReject> TryBeginSkill(const Common::SkillId skill,
+                                                                           const Common::SkillSpec& spec,
+                                                                           const Clock::time_point now)
     {
         if (_castSkill.IsValid())
         {
@@ -354,7 +369,8 @@ public:
 private:
     static void HandleAttack(const PlayerContext& context, const Common::C2ZAttack& packet);
     static void TickRevive(Core::RwLocked<CombatComponent>& self, Unit& owner, const UnitTickContext& context);
-    static void TickRegen(Core::RwLocked<CombatComponent>& self, Unit& owner, const Zone& zone, const Clock::time_point now);
+    static void TickRegen(Core::RwLocked<CombatComponent>& self, Unit& owner, const Zone& zone,
+                          const Clock::time_point now);
 
     [[nodiscard]] bool IsCooldownOver(const Common::SkillId skill, const Clock::time_point now) const noexcept
     {
@@ -385,7 +401,8 @@ private:
     Clock::time_point _diedAt{};
     const std::optional<std::chrono::milliseconds> _autoReviveDelay;
     const bool _immortal;
-    uint8_t _level;   // 정답은 LevelModel(BASIC 전용)이고 여기는 출현 통지(다른 레인)가 읽는 사본이다
+    // 정답은 LevelModel(BASIC 전용)이고 여기는 출현 통지(다른 레인)가 읽는 사본이다
+    uint8_t _level;
 
     // 유닛이 쓰는 기술은 몇 개뿐이라(직업 4, 몬스터 2) 작은 정렬 배열이다.
     std::flat_map<Common::SkillId, Clock::time_point> _readyAt;

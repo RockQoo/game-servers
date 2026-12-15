@@ -141,9 +141,10 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
             return std::unexpected(begun.error());
         }
         const auto at = attacker.GetPosition();
-        NotifySkill(attacker.GetUnitId(), Common::Z2CSkillNotify{attacker.GetUnitId(), Common::UnitId{}, spec.id,
-                                                                 Common::ESkillPhase::EffectStart, static_cast<int32_t>(spec.durationMs),
-                                                                 at, at});
+        NotifySkill(attacker.GetUnitId(),
+                    Common::Z2CSkillNotify{attacker.GetUnitId(), Common::UnitId{}, spec.id,
+                                           Common::ESkillPhase::EffectStart, static_cast<int32_t>(spec.durationMs), at,
+                                           at});
         return {};
     }
 
@@ -253,16 +254,17 @@ std::vector<Common::UnitId> CombatResolver::CollectAreaTargets(const Unit& attac
     return targets;
 }
 
-int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets, const Common::SkillId skill,
-                                    const Common::SkillSpec& spec, const Clock::time_point now)
+int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets,
+                                    const Common::SkillId skill, const Common::SkillSpec& spec,
+                                    const Clock::time_point now)
 {
     const SkillArea around{.shape = Common::ESkillShape::Circle, .origin = attacker.GetPosition(), .size = spec.range};
     return RequestArea(attacker, targets, skill, spec, around, EAreaCooldown::UseIfHit, now);
 }
 
-int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets, const Common::SkillId skill,
-                                    const Common::SkillSpec& spec, const SkillArea& area, const EAreaCooldown cooldown,
-                                    const Clock::time_point now)
+int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets,
+                                    const Common::SkillId skill, const Common::SkillSpec& spec, const SkillArea& area,
+                                    const EAreaCooldown cooldown, const Clock::time_point now)
 {
     if (attacker.IsDead())
     {
@@ -315,7 +317,10 @@ int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common
     }
 
     // 같은 거리면 id 순서: 실행마다 같은 결과.
-    std::ranges::sort(hits, [](const Candidate& a, const Candidate& b) { return std::tie(a.fromOrigin, a.id) < std::tie(b.fromOrigin, b.id); });
+    std::ranges::sort(hits, [](const Candidate& a, const Candidate& b)
+    {
+        return std::tie(a.fromOrigin, a.id) < std::tie(b.fromOrigin, b.id);
+    });
     if (spec.maxTargets > 0 && hits.size() > spec.maxTargets)
     {
         hits.resize(spec.maxTargets);
@@ -426,7 +431,10 @@ void CombatResolver::Resolve(const Clock::time_point now)
             return;
         }
 
-        const auto notYet = std::ranges::stable_partition(_pending, [now](const PendingHit& hit) { return hit.applyAt <= now; });
+        const auto notYet = std::ranges::stable_partition(_pending, [now](const PendingHit& hit)
+        {
+            return hit.applyAt <= now;
+        });
         due.assign(std::make_move_iterator(_pending.begin()), std::make_move_iterator(notYet.begin()));
         _pending.erase(_pending.begin(), notYet.begin());
     }
@@ -453,7 +461,9 @@ void CombatResolver::Resolve(const Clock::time_point now)
 
         // 공격자가 죽어 있으면 버린다(서로 죽이는 공격은 먼저 적용된 쪽만). 투사체·존을 떠난 공격자·Incoming 은 보지 않는다 --
         // 경계에서는 서로 동시에 죽을 수 있다(재현: BoundaryCombatTest.BothSidesCanKillEachOtherInTheSameExchange).
-        if (const auto attacker = hit.route == PendingHit::ERoute::Local && !hit.projectile ? _zone.Units().FindUnit(hit.attacker) : nullptr;
+        if (const auto attacker = hit.route == PendingHit::ERoute::Local && !hit.projectile
+                ? _zone.Units().FindUnit(hit.attacker)
+                : nullptr;
             attacker && attacker->IsDead())
         {
             continue;
@@ -495,8 +505,9 @@ void CombatResolver::Resolve(const Clock::time_point now)
             ++_dodgedHits;
         }
         const auto knockTo = result->killed || result->dodged ? hit.targetAt : KnockBack(*target, hit, now);
-        _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = hit.attacker, .target = hit.target, .skill = hit.skill, .damage = result->damage,
-                                                   .targetHp = result->hpAfter, .attackerAt = hit.attackerAt, .targetAt = hit.targetAt,
+        _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = hit.attacker, .target = hit.target, .skill = hit.skill,
+                                                   .damage = result->damage, .targetHp = result->hpAfter,
+                                                   .attackerAt = hit.attackerAt, .targetAt = hit.targetAt,
                                                    .knockTo = knockTo},
                            result->killed);
 
@@ -534,7 +545,8 @@ Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit, 
 
     // 끌어당기기는 공격자를 지나쳐 뒤로 넘어가지 않게 이만큼 앞에서 멈춘다.
     constexpr float kPullStopGap = 3.0f;
-    const auto move = hit.knockback > 0.0f ? hit.knockback : -std::min(-hit.knockback, std::max(0.0f, distance - kPullStopGap));
+    const auto move = hit.knockback > 0.0f ? hit.knockback
+                                           : -std::min(-hit.knockback, std::max(0.0f, distance - kPullStopGap));
     // 존은 반열린 구간이라 끝 값은 옆 존 몫이다: 경계를 넘기면 존 이동 없이 옆 존 땅에 서 버린다.
     const auto& zone = _zone.GetDef();
     constexpr float kEdgeInset = 0.01f;
@@ -570,14 +582,17 @@ void CombatResolver::OnKilled(const Unit& target, const Common::UnitId killer, c
     }
 }
 
-void CombatResolver::ReflectKill(const Unit& player, Unit& monster, const PendingHit& hit, const Common::SkillId reflectSkill,
-                                 const int32_t playerHp, const Clock::time_point now)
+void CombatResolver::ReflectKill(const Unit& player, Unit& monster, const PendingHit& hit,
+                                 const Common::SkillId reflectSkill, const int32_t playerHp,
+                                 const Clock::time_point now)
 {
     ++_reflectKills;
 
     // 막은 한 방도 피해 0 으로 알린다(둘레는 몬스터가 휘두른 것을 본다). HP 는 반사를 확인한 그 시점 값이다.
-    _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = hit.attacker, .target = hit.target, .skill = hit.skill, .damage = 0, .targetHp = playerHp,
-                                               .attackerAt = hit.attackerAt, .targetAt = hit.targetAt, .knockTo = hit.targetAt},
+    _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = hit.attacker, .target = hit.target, .skill = hit.skill,
+                                               .damage = 0, .targetHp = playerHp,
+                                               .attackerAt = hit.attackerAt, .targetAt = hit.targetAt,
+                                               .knockTo = hit.targetAt},
                        false);
 
     // TakeDamage 가 남은 만큼만 깎는다. 죽지 않는 테스트 몹은 다시 차서 죽지 않는다.
@@ -587,8 +602,9 @@ void CombatResolver::ReflectKill(const Unit& player, Unit& monster, const Pendin
         return;
     }
     const auto monsterAt = monster.GetPosition();
-    _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = player.GetUnitId(), .target = monster.GetUnitId(), .skill = reflectSkill,
-                                               .damage = result->damage, .targetHp = result->hpAfter, .attackerAt = player.GetPosition(),
+    _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = player.GetUnitId(), .target = monster.GetUnitId(),
+                                               .skill = reflectSkill, .damage = result->damage,
+                                               .targetHp = result->hpAfter, .attackerAt = player.GetPosition(),
                                                .targetAt = monsterAt, .knockTo = monsterAt},
                        result->killed);
     if (result->killed)
@@ -603,7 +619,8 @@ void CombatResolver::RequeueCasts()
     {
         // 그사이 들어온 새 시전보다 앞에(시작 순서대로).
         std::scoped_lock lock(_castMutex);
-        _casts.insert(_casts.begin(), std::make_move_iterator(_castsInResolve.begin()), std::make_move_iterator(_castsInResolve.end()));
+        _casts.insert(_casts.begin(), std::make_move_iterator(_castsInResolve.begin()),
+                      std::make_move_iterator(_castsInResolve.end()));
     }
     _castsInResolve.clear();
 }

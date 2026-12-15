@@ -23,7 +23,8 @@ void ZoneTable::OnLoaded(const Core::CsvFile&)
         {
             if (earlier.column == row.column && earlier.row == row.row)
             {
-                Fail(std::format("{} 칸 ({},{}) 에 존 {} 이 이미 있다", Where(at, "column"), row.column, row.row, earlier.id.Value()));
+                Fail(std::format("{} 칸 ({},{}) 에 존 {} 이 이미 있다", Where(at, "column"), row.column, row.row,
+                                 earlier.id.Value()));
             }
             if (earlier.size != row.size)
             {

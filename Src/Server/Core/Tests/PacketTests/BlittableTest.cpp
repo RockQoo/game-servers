@@ -19,7 +19,8 @@ namespace
         Rare,
     };
 
-    struct Slot // 빈틈 없음, 선언 순서대로
+    // 빈틈 없음, 선언 순서대로
+    struct Slot
     {
         uint32_t itemId{};
         uint32_t count{};
@@ -27,7 +28,8 @@ namespace
         SERIALIZE_FIELDS(itemId, count, uid)
     };
 
-    struct Reordered // 적은 순서가 선언 순서와 다르다 → 통째 복사하면 바이트가 달라진다
+    // 적은 순서가 선언 순서와 다르다 → 통째 복사하면 바이트가 달라진다
+    struct Reordered
     {
         uint32_t itemId{};
         uint32_t count{};
@@ -35,7 +37,8 @@ namespace
         SERIALIZE_FIELDS(count, itemId, uid)
     };
 
-    struct Missing // 필드 하나를 안 적었다
+    // 필드 하나를 안 적었다
+    struct Missing
     {
         uint32_t itemId{};
         uint32_t count{};
@@ -43,14 +46,16 @@ namespace
         SERIALIZE_FIELDS(itemId, count)
     };
 
-    struct Duplicated // 같은 필드를 두 번(크기 합은 sizeof 와 같다)
+    // 같은 필드를 두 번(크기 합은 sizeof 와 같다)
+    struct Duplicated
     {
         uint32_t a{};
         uint32_t b{};
         SERIALIZE_FIELDS(a, a)
     };
 
-    struct Padded // uint8 뒤에 빈틈 3바이트
+    // uint8 뒤에 빈틈 3바이트
+    struct Padded
     {
         uint8_t kind{};
         uint32_t value{};
@@ -66,7 +71,8 @@ namespace
         SERIALIZE_FIELDS(id, locked, reserved1, reserved2)
     };
 
-    struct Vec3 // float 도 된다
+    // float 도 된다
+    struct Vec3
     {
         float x{};
         float y{};
@@ -74,7 +80,8 @@ namespace
         SERIALIZE_FIELDS(x, y, z)
     };
 
-    struct Unit // 통째 복사되는 구조체를 품은 구조체, enum
+    // 통째 복사되는 구조체를 품은 구조체, enum
+    struct Unit
     {
         Vec3 position{};
         Grade grade{};
@@ -83,7 +90,8 @@ namespace
         SERIALIZE_FIELDS(position, grade, level, hp)
     };
 
-    struct Named // string 은 메모리 그대로 복사할 수 없다
+    // string 은 메모리 그대로 복사할 수 없다
+    struct Named
     {
         uint32_t id{};
         std::string name{};
@@ -104,7 +112,7 @@ namespace
     static_assert(!Core::Blittable<Padded>);
     static_assert(!Core::Blittable<WithBool>);
     static_assert(!Core::Blittable<Named>);
-} // namespace
+}
 
 namespace
 {
@@ -113,7 +121,7 @@ namespace
         const auto data = writer.Data();
         return {data.begin(), data.end()};
     }
-} // namespace
+}
 
 TEST(Blittable, BlockWriteMatchesFieldByFieldBytes)
 {
@@ -167,7 +175,8 @@ TEST(Blittable, ShortBufferFailsWithoutGrowing)
     const auto data = writer.Data();
 
     auto read = std::vector<Slot>{};
-    Core::ByteReader reader{data.first(data.size() - 1)}; // 마지막 1바이트가 없다
+    // 마지막 1바이트가 없다
+    Core::ByteReader reader{data.first(data.size() - 1)};
     reader >> read;
 
     EXPECT_FALSE(reader.IsValid());

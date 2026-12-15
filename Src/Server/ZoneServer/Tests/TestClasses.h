@@ -14,14 +14,16 @@ namespace TestSupport
 
     // 존 배치·몬스터를 쓰지 않는 테스트의 전역 표(아이템·NPC 는 생성기 기본값 = Shared/Data 와 같은 번호).
     inline constexpr std::string_view kTestZonesCsv = "id,column,row,size\n1,0,0,200\n";
-    inline constexpr std::string_view kTestMonstersCsv = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n";
+    inline constexpr std::string_view kTestMonstersCsv =
+        "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n";
     inline constexpr std::string_view kTestSpawnsCsv = "zone,monster,count\n";
 
     // skills.csv 의 knight_slash(1)·mage_bolt(4)와 같은 번호다.
     inline constexpr Common::SkillId kMeleeSkill = ClassSpec::kDefaultBasicAttack.id;
     inline constexpr Common::SkillId kRangedSkill{4};
 
-    inline constexpr Common::SkillSpec kTestRangedAttack{.range = 20.0f, .cooldownMs = 1000, .damage = 12, .id = kRangedSkill, .maxTargets = 1};
+    inline constexpr Common::SkillSpec kTestRangedAttack{
+        .range = 20.0f, .cooldownMs = 1000, .damage = 12, .id = kRangedSkill, .maxTargets = 1};
 
     inline constexpr ClassSpec kTestMage{
         .classId = Common::ECharacterClass::Mage,
@@ -38,7 +40,8 @@ namespace TestSupport
 
     // Shared/Data/skills.csv 와 같은 줄들.
     inline constexpr std::string_view kTestSkillsCsv =
-        "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms\n"
+        "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,"
+        "effect,duration_ms\n"
         "1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0\n"
         "2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0\n"
         "3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0\n"

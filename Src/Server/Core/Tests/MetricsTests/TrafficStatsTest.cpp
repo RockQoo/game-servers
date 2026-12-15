@@ -10,7 +10,10 @@ namespace
     // 전역 TrafficStats 를 켠 채로 끝나지 않게 되돌린다(같은 exe 의 다른 테스트가 기본값 꺼짐을 본다).
     struct TrafficEnabledGuard
     {
-        explicit TrafficEnabledGuard(const bool enabled) noexcept { Core::TrafficStats::Instance().SetEnabled(enabled); }
+        explicit TrafficEnabledGuard(const bool enabled) noexcept
+        {
+            Core::TrafficStats::Instance().SetEnabled(enabled);
+        }
         ~TrafficEnabledGuard() { Core::TrafficStats::Instance().SetEnabled(false); }
 
         TrafficEnabledGuard(const TrafficEnabledGuard&) = delete;
@@ -149,7 +152,8 @@ namespace
         }
         stop = true;
         longLived.join();
-        EXPECT_TRUE(shared.empty()) << "짧은 스레드 " << shared.size() << "개가 살아 있는 스레드와 같은 칸(" << longStripe.load() << ")을 받았다";
+        EXPECT_TRUE(shared.empty()) << "짧은 스레드 " << shared.size() << "개가 살아 있는 스레드와 같은 칸("
+                                    << longStripe.load() << ")을 받았다";
     }
 
     // 꺼짐/켜짐 비용 비교. 시간을 재므로 DISABLED_:
@@ -187,8 +191,10 @@ namespace
             {
                 thread.join();
             }
-            const auto ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - started).count();
-            return ns / kPerThread;   // 스레드 하나가 한 번 더하는 데 든 평균(벽시계)
+            const auto ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - started)
+                                .count();
+            // 스레드 하나가 한 번 더하는 데 든 평균(벽시계)
+            return ns / kPerThread;
         };
 
         Core::StripedCounters<1> off;
@@ -207,7 +213,8 @@ namespace
             const double offNs = run(threadCount, [&] { off.Add(0); });
             const double onNs = run(threadCount, [&] { on.Add(0); });
             const double sharedNs = run(threadCount, [&] { shared.value.fetch_add(1, std::memory_order_relaxed); });
-            std::printf("[CostBench] threads=%d off=%.2fns striped_on=%.2fns shared_atomic=%.2fns\n", threadCount, offNs, onNs, sharedNs);
+            std::printf("[CostBench] threads=%d off=%.2fns striped_on=%.2fns shared_atomic=%.2fns\n", threadCount,
+                        offNs, onNs, sharedNs);
         }
         EXPECT_GT(on.Read()[0], 0u);
     }

@@ -6,10 +6,14 @@
 // 전제: 기동 때 WorldApp 이 한 번 채우고 그 뒤 레인 스레드는 읽기만 한다. 채우기 전 PushMsg 는 경고 후 버려진다.
 struct WorldProcessorIds final
 {
-    Core::ProcessorId main{};   // BASIC -- 게이트웨이 수신구 + 플레이어 콘텐츠
-    Core::ProcessorId login{};  // BASIC -- 인증 + 플레이어 자동 생성
-    Core::ProcessorId db{};     // DB
-    Core::ProcessorId timer{};  // TIMER
+    // BASIC -- 게이트웨이 수신구 + 플레이어 콘텐츠
+    Core::ProcessorId main{};
+    // BASIC -- 인증 + 플레이어 자동 생성
+    Core::ProcessorId login{};
+    // DB
+    Core::ProcessorId db{};
+    // TIMER
+    Core::ProcessorId timer{};
 };
 
 [[nodiscard]] WorldProcessorIds& Ids();

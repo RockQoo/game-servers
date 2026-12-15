@@ -17,7 +17,8 @@ namespace Core
 
     // ITask::Kind 와 와이어(TaskRecord::kind)가 uint16 이다.
     template <auto kKind>
-    concept TaskKindValue = std::is_enum_v<decltype(kKind)> && std::same_as<std::underlying_type_t<decltype(kKind)>, uint16_t>;
+    concept TaskKindValue = std::is_enum_v<decltype(kKind)>
+        && std::same_as<std::underlying_type_t<decltype(kKind)>, uint16_t>;
 
     // 모든 태스크의 단 하나뿐인 모양. 곁가지 값(종류·개수 따로)을 실을 자리를 일부러 두지 않는다 -- 식별자도 값 구조체 안에 넣는다.
     // 읽는 쪽(Common::ReadTask)도 같은 TValue 두 개라 쓰기·읽기가 어긋날 수 없다. 없던 쪽은 T::kEmpty.

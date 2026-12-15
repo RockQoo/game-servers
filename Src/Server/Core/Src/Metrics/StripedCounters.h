@@ -58,8 +58,10 @@ namespace Core
             ThreadStripe(ThreadStripe&&) = delete;
             ThreadStripe& operator=(ThreadStripe&&) = delete;
 
-            size_t owned;   // 쥔 칸(넘쳤으면 kStripes)
-            size_t index;   // 더할 칸
+            // 쥔 칸(넘쳤으면 kStripes)
+            size_t owned;
+            // 더할 칸
+            size_t index;
         };
 
         [[nodiscard]] inline size_t ThisThreadStripe() noexcept

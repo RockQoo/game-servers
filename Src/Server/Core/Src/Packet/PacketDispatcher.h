@@ -41,25 +41,37 @@ namespace Core
         template <typename TSelf, typename TPacket>
         void Register(TSelf* const self, void (TSelf::* const method)(const TContext&, const TPacket&))
         {
-            RegisterParsed<TPacket>([self, method](const TContext& context, TPacket&& packet) { (self->*method)(context, packet); });
+            RegisterParsed<TPacket>([self, method](const TContext& context, TPacket&& packet)
+            {
+                (self->*method)(context, packet);
+            });
         }
 
         template <typename TSelf, typename TPacket>
         void Register(TSelf* const self, void (TSelf::* const method)(const TContext&, TPacket&&))
         {
-            RegisterParsed<TPacket>([self, method](const TContext& context, TPacket&& packet) { (self->*method)(context, std::move(packet)); });
+            RegisterParsed<TPacket>([self, method](const TContext& context, TPacket&& packet)
+            {
+                (self->*method)(context, std::move(packet));
+            });
         }
 
         template <typename TPacket>
         void Register(void (* const function)(const TContext&, const TPacket&))
         {
-            RegisterParsed<TPacket>([function](const TContext& context, TPacket&& packet) { function(context, packet); });
+            RegisterParsed<TPacket>([function](const TContext& context, TPacket&& packet)
+            {
+                function(context, packet);
+            });
         }
 
         template <typename TPacket>
         void Register(void (* const function)(const TContext&, TPacket&&))
         {
-            RegisterParsed<TPacket>([function](const TContext& context, TPacket&& packet) { function(context, std::move(packet)); });
+            RegisterParsed<TPacket>([function](const TContext& context, TPacket&& packet)
+            {
+                function(context, std::move(packet));
+            });
         }
 
         void Dispatch(const TPacketId id, const TContext& context, const std::span<const byte> payload) const

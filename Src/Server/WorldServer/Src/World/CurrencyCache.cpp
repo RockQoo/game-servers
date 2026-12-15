@@ -54,7 +54,8 @@ Common::TaskVerifyValues CurrencyCache::DescribeForLog(const Common::TaskRecord&
     return {describe(currency->New()), describe(currency->Prev()), std::move(cached)};
 }
 
-void CurrencyCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId, std::vector<Core::DbCommand>& commands)
+void CurrencyCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId,
+                          std::vector<Core::DbCommand>& commands)
 {
     const auto currency = Common::ReadTask<Common::CurrencyUpdateTask>(task);
     if (!currency)

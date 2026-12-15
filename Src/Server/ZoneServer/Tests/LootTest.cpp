@@ -51,8 +51,9 @@ namespace
         // 가방에 넣는 길(PlayerBag::AddItem)이 items.csv 로 번호와 묶음 상한을 본다. 다른 테스트가 전역 표를 바꿔 끼워 테스트마다 다시 읽는다.
         void SetUp() override
         {
-            GameData::LoadFromText(TestSupport::kTestZonesCsv, TestSupport::kTestMonstersCsv, TestSupport::kTestSpawnsCsv,
-                                   TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv);
+            GameData::LoadFromText(TestSupport::kTestZonesCsv, TestSupport::kTestMonstersCsv,
+                                   TestSupport::kTestSpawnsCsv, TestSupport::kTestClassesCsv,
+                                   TestSupport::kTestSkillsCsv);
         }
 
         void TearDown() override { GameData::Unload(); }
@@ -103,15 +104,16 @@ namespace
         std::vector<Common::ItemInfo> full;
         for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
         {
-            full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(5000 + index)}, Common::ItemTemplateId{1},
-                                            kMaxItemStack});
+            full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(5000 + index)},
+                                            Common::ItemTemplateId{1}, kMaxItemStack});
         }
         BagModel fullBag(std::move(full));
         RecordingUnitOfWork rejected;
         EXPECT_EQ(fullBag.AddItem(Common::ItemTemplateId{1}, 1, kMaxItemStack, rejected), EErrorCode::BagFull);
         EXPECT_EQ(fullBag.AddItem(Common::ItemTemplateId{2}, 1, kMaxItemStack, rejected), EErrorCode::BagFull);
         EXPECT_TRUE(rejected.IsEmpty()) << "실패하면 아무것도 바꾸지 않는다";
-        EXPECT_EQ(fullBag.CountOf(Common::ItemTemplateId{1}), static_cast<int64_t>(Common::kMaxBagSlots) * kMaxItemStack);
+        EXPECT_EQ(fullBag.CountOf(Common::ItemTemplateId{1}),
+                  static_cast<int64_t>(Common::kMaxBagSlots) * kMaxItemStack);
 
         RecordingUnitOfWork invalid;
         EXPECT_EQ(bag.AddItem(Common::kNoItem, 1, kMaxItemStack, invalid), EErrorCode::UnknownItemType);
@@ -125,27 +127,34 @@ namespace
                                                         std::vector<Common::ItemInfo> items = {})
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
-                                                  Common::PlayerId{id}, Common::ZoneId{1}, x, y, TestSupport::kTestClassSpec, {.items = std::move(items)});
+                                                  Common::PlayerId{id}, Common::ZoneId{1}, x, y,
+                                                  TestSupport::kTestClassSpec, {.items = std::move(items)});
             (void)_zone.Units().AddUnit(player);
             return player;
         }
 
-        [[nodiscard]] UnitId AddLoot(const float x, const float y, const Common::ItemTemplateId itemType, const int32_t amount)
+        [[nodiscard]] UnitId AddLoot(const float x, const float y, const Common::ItemTemplateId itemType,
+                                     const int32_t amount)
         {
             const UnitId unitId{Core::Ruid::Create()};
-            (void)_zone.Units().AddUnit(std::make_shared<Loot>(unitId, Common::ZoneId{1}, Common::Position{x, y}, itemType, amount));
+            (void)_zone.Units().AddUnit(
+                std::make_shared<Loot>(unitId, Common::ZoneId{1}, Common::Position{x, y}, itemType, amount));
             return unitId;
         }
 
         void Pickup(Player& player, const UnitId loot)
         {
             const auto payload = Common::ToBytes(Common::C2ZPickup{.loot = loot});
-            _dispatcher.Dispatch(PacketId::C2ZPickup, PlayerContext{player, _zone, PacketId::C2ZPickup, payload}, payload);
+            _dispatcher.Dispatch(PacketId::C2ZPickup, PlayerContext{player, _zone, PacketId::C2ZPickup, payload},
+                                 payload);
         }
 
         void Tick(const Clock::time_point now) { _zone.Tick(UnitTickContext{0, 0.1f, now, &_zone}); }
 
-        [[nodiscard]] static int64_t Gold(const Player& player) { return player.Get<CurrencyModel>().Get(ECurrencyType::Gold); }
+        [[nodiscard]] static int64_t Gold(const Player& player)
+        {
+            return player.Get<CurrencyModel>().Get(ECurrencyType::Gold);
+        }
 
         static PlayerPacketDispatcher MakeDispatcher()
         {
@@ -183,27 +192,31 @@ namespace
         const auto empty = AddPlayer(1, 10.0f, 10.0f);
         {
             ZoneUnitOfWork unitOfWork(empty.get());
-            ASSERT_EQ(empty->Get<BagModel>().AddItem(Common::ItemTemplateId{3}, 1, kMaxItemStack, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(empty->Get<BagModel>().AddItem(Common::ItemTemplateId{3}, 1, kMaxItemStack, unitOfWork),
+                      EErrorCode::Success);
             ASSERT_EQ(empty->Get<BagModel>().GetStackCount(), 1u);
             unitOfWork.SetError(EErrorCode::RequestAborted);
         }
         EXPECT_EQ(empty->Get<BagModel>().GetStackCount(), 0u) << "새 묶음(ItemAdd)을 지운다";
 
-        const auto two = AddPlayer(2, 10.0f, 10.0f, {Common::ItemInfo{Common::ItemId{4097}, Common::ItemTemplateId{3}, 2}});
+        const auto two = AddPlayer(2, 10.0f, 10.0f,
+                                   {Common::ItemInfo{Common::ItemId{4097}, Common::ItemTemplateId{3}, 2}});
         {
             ZoneUnitOfWork unitOfWork(two.get());
-            ASSERT_EQ(two->Get<BagModel>().AddItem(Common::ItemTemplateId{3}, 3, kMaxItemStack, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(two->Get<BagModel>().AddItem(Common::ItemTemplateId{3}, 3, kMaxItemStack, unitOfWork),
+                      EErrorCode::Success);
             ASSERT_EQ(two->Get<BagModel>().CountOf(Common::ItemTemplateId{3}), 5);
             unitOfWork.SetError(EErrorCode::RequestAborted);
         }
         EXPECT_EQ(two->Get<BagModel>().CountOf(Common::ItemTemplateId{3}), 2) << "개수(ItemCount)를 이전 값으로";
         EXPECT_EQ(two->Get<BagModel>().GetStackCount(), 1u);
 
-        const auto nearlyFull = AddPlayer(3, 10.0f, 10.0f,
-                                          {Common::ItemInfo{Common::ItemId{4098}, Common::ItemTemplateId{3}, kMaxItemStack - 1}});
+        const auto nearlyFull = AddPlayer(
+            3, 10.0f, 10.0f, {Common::ItemInfo{Common::ItemId{4098}, Common::ItemTemplateId{3}, kMaxItemStack - 1}});
         {
             ZoneUnitOfWork unitOfWork(nearlyFull.get());
-            ASSERT_EQ(nearlyFull->Get<BagModel>().AddItem(Common::ItemTemplateId{3}, 3, kMaxItemStack, unitOfWork), EErrorCode::Success);
+            ASSERT_EQ(nearlyFull->Get<BagModel>().AddItem(Common::ItemTemplateId{3}, 3, kMaxItemStack, unitOfWork),
+                      EErrorCode::Success);
             ASSERT_EQ(nearlyFull->Get<BagModel>().GetStackCount(), 2u) << "남은 1칸 채우기(ItemCount) + 새 묶음(ItemAdd)";
             unitOfWork.SetError(EErrorCode::RequestAborted);
         }
@@ -246,8 +259,8 @@ namespace
         std::vector<Common::ItemInfo> full;
         for (size_t index = 0; index < Common::kMaxBagSlots; ++index)
         {
-            full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(6000 + index)}, Common::ItemTemplateId{1},
-                                            kMaxItemStack});
+            full.push_back(Common::ItemInfo{Common::ItemId{static_cast<int64_t>(6000 + index)},
+                                            Common::ItemTemplateId{1}, kMaxItemStack});
         }
         const auto player = AddPlayer(1, 10.0f, 10.0f, std::move(full));
         const auto loot = AddLoot(10.0f, 10.0f, Common::ItemTemplateId{3}, 1);
@@ -293,7 +306,8 @@ namespace
                                                        Common::Position{12.0f, 10.0f}, kMonsterSpec);
         (void)_zone.Units().AddUnit(monster);
         const auto start = Clock::now();
-        Tick(start);   // 편입
+        // 편입
+        Tick(start);
 
         // 2단계(적용)를 거쳐 죽인다. 죽은 자리에 골드가 늘 떨어진다(아이템은 확률이라 세지 않는다).
         (void)monster->Get<CombatComponent>().WLock()->TakeDamage(kMonsterSpec.maxHp - 1, start);
@@ -323,8 +337,10 @@ namespace
         for (int32_t round = 0; round < kRounds; ++round)
         {
             const auto start = base + std::chrono::minutes{round};
-            _zone.Loots().Drop(MonsterSpec{.dropGold = 3, .dropItem = Common::ItemTemplateId{1}}, Common::Position{50.0f, 50.0f}, start);
-            Tick(start);   // 편입해 격자에 올린다
+            _zone.Loots().Drop(MonsterSpec{.dropGold = 3, .dropItem = Common::ItemTemplateId{1}},
+                               Common::Position{50.0f, 50.0f}, start);
+            // 편입해 격자에 올린다
+            Tick(start);
 
             std::vector<UnitId> loots;
             const auto visible = _zone.Aoi()->Visible(player->GetUnitId());
@@ -339,7 +355,8 @@ namespace
             looted += loots.size();
 
             const auto goldBefore = Gold(*player);
-            const auto itemType = Common::ItemTemplateId{1};   // 위 Drop 의 dropItem
+            // 위 Drop 의 dropItem
+            const auto itemType = Common::ItemTemplateId{1};
             const auto itemsBefore = player->Get<BagModel>().CountOf(itemType);
             const auto expiredBefore = _zone.Loots().GetExpiredTotal();
             {
@@ -356,7 +373,8 @@ namespace
             {
                 EXPECT_FALSE(_zone.Units().FindUnit(loot)) << "어느 쪽이 이기든 룻은 빠진다";
             }
-            Tick(start + 31s);   // 빠진 것을 정리한다
+            // 빠진 것을 정리한다
+            Tick(start + 31s);
         }
         EXPECT_EQ(_zone.Loots().GetActiveCount(), 0u);
         EXPECT_GT(looted, 0u);
@@ -366,18 +384,21 @@ namespace
     TEST_F(PickupTest, DropFollowsTheMonsterTableRow)
     {
         const auto start = Clock::now();
-        _zone.Loots().Drop(MonsterSpec{.dropGold = 0, .dropItem = Common::kNoItem}, Common::Position{50.0f, 50.0f}, start);
+        _zone.Loots().Drop(MonsterSpec{.dropGold = 0, .dropItem = Common::kNoItem}, Common::Position{50.0f, 50.0f},
+                           start);
         EXPECT_EQ(_zone.Loots().GetDroppedTotal(), 0u) << "떨어뜨릴 것이 없다";
 
         constexpr uint64_t kDrops = 50;
         for (uint64_t i = 0; i < kDrops; ++i)
         {
-            _zone.Loots().Drop(MonsterSpec{.dropGold = 5, .dropItem = Common::kNoItem}, Common::Position{50.0f, 50.0f}, start);
+            _zone.Loots().Drop(MonsterSpec{.dropGold = 5, .dropItem = Common::kNoItem}, Common::Position{50.0f, 50.0f},
+                               start);
         }
         EXPECT_EQ(_zone.Loots().GetDroppedTotal(), kDrops) << "골드만, 한 번에 하나씩";
 
         // 확률 0 이면 아이템을 적어도 없다.
-        _zone.Loots().Drop(MonsterSpec{.dropGold = 0, .dropItem = Common::ItemTemplateId{2}, .dropChance = 0}, Common::Position{50.0f, 50.0f}, start);
+        _zone.Loots().Drop(MonsterSpec{.dropGold = 0, .dropItem = Common::ItemTemplateId{2}, .dropChance = 0},
+                           Common::Position{50.0f, 50.0f}, start);
         EXPECT_EQ(_zone.Loots().GetDroppedTotal(), kDrops);
     }
 
@@ -385,7 +406,8 @@ namespace
     TEST_F(PickupTest, RandomDropAlwaysGivesAnItemFromThePool)
     {
         const auto start = Clock::now();
-        constexpr MonsterSpec kRandom{.dropGold = 2, .dropItem = Common::kNoItem, .dropPick = EDropPick::Random, .dropChance = 100};
+        constexpr MonsterSpec kRandom{
+            .dropGold = 2, .dropItem = Common::kNoItem, .dropPick = EDropPick::Random, .dropChance = 100};
         std::vector<UnitId> items;
         constexpr int32_t kDrops = 60;
         for (int32_t i = 0; i < kDrops; ++i)
@@ -394,7 +416,8 @@ namespace
             ASSERT_EQ(dropped.size(), 2u) << "골드 + 아이템";
             items.push_back(dropped.back());
         }
-        Tick(start);   // 편입
+        // 편입
+        Tick(start);
         std::set<Common::ItemTemplateId> types;
         for (const auto id : items)
         {
@@ -406,8 +429,9 @@ namespace
         const auto materials = GetGameData().GetAll<ItemRow>()
             | std::views::filter([](const ItemRow& row) { return row.itemType == EItemType::Material; })
             | std::views::transform(&ItemRow::id) | std::ranges::to<std::set>();
-        EXPECT_EQ(materials, (std::set<Common::ItemTemplateId>{Common::ItemTemplateId{1}, Common::ItemTemplateId{2}, Common::ItemTemplateId{3}}))
-            << "지금 재료";
+        EXPECT_EQ(materials,
+                  (std::set<Common::ItemTemplateId>{Common::ItemTemplateId{1}, Common::ItemTemplateId{2},
+                                                    Common::ItemTemplateId{3}})) << "지금 재료";
         EXPECT_EQ(types, materials)
             << "60번이면 세 종류가 다 나온다(하나라도 빠질 확률 3 x (2/3)^60, 약 10^-10)";
     }

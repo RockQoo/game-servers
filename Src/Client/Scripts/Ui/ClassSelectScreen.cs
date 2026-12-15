@@ -11,7 +11,8 @@ namespace GameClient.Ui;
 public partial class ClassSelectScreen : Node, IPacketScreen
 {
     private const double LoginTimeoutSeconds = 5;
-    private const double AutoPickDelaySeconds = 0.5;   // 자동 로그인일 때 화면이 한 번 그려진 뒤 고른다
+    // 자동 로그인일 때 화면이 한 번 그려진 뒤 고른다
+    private const double AutoPickDelaySeconds = 0.5;
 
     private readonly Main _main;
     private readonly string _server;
@@ -32,7 +33,8 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         _password = password;
     }
 
-    private static IReadOnlyList<ClassSpec> Classes => GameData.Instance.GetAll<ClassSpec>().OrderBy(spec => spec.Id).ToList();
+    private static IReadOnlyList<ClassSpec> Classes =>
+        GameData.Instance.GetAll<ClassSpec>().OrderBy(spec => spec.Id).ToList();
 
     public override void _Ready()
     {
@@ -41,7 +43,8 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         Main.Log($"직업 선택 화면 name={_name} classes={string.Join(",", Classes.Select(spec => spec.Key))}");
 
         // --auto 는 --class 의 직업을 고른다. --class=ask 면 사람이 고를 때까지 기다린다(스크린샷용).
-        if (_main.Options.AutoLogin && Classes.FirstOrDefault(spec => spec.Key == _main.Options.Class) is { Name.Length: > 0 } auto)
+        if (_main.Options.AutoLogin
+            && Classes.FirstOrDefault(spec => spec.Key == _main.Options.Class) is { Name.Length: > 0 } auto)
         {
             GetTree().CreateTimer(AutoPickDelaySeconds).Timeout += () => Choose(auto);
         }
@@ -64,7 +67,8 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         }
 
         _waitingSince = -1;
-        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name, out var characterClass, out var level))
+        if (!Packets.TryReadLoginResult(packet.Body, out var errorCode, out var playerId, out var name,
+            out var characterClass, out var level))
         {
             Fail("로그인 응답을 읽지 못했습니다");
             return;
@@ -77,7 +81,9 @@ public partial class ClassSelectScreen : Node, IPacketScreen
             return;
         }
 
-        Main.Log($"로그인 성공 playerId={playerId} name={name} class={characterClass} level={level.Level} exp={level.Exp} (새 캐릭터)");
+        Main.Log(
+            $"로그인 성공 playerId={playerId} name={name} class={characterClass} level={level.Level} exp={level.Exp} (새 " +
+            $"캐릭터)");
         LoginScreen.SaveLogin(_server, _name);
         _main.ShowWorld(new LoginInfo(playerId, name, characterClass, level));
     }
@@ -125,7 +131,12 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         _stage = new Node3D();
         AddChild(_stage);
         Scenery.AddSkyAndSun(_stage);
-        _stage.AddChild(new Camera3D { Position = new Vector3(0, 2.6f, 7.5f), RotationDegrees = new Vector3(-12, 0, 0), Fov = 50 });
+        _stage.AddChild(new Camera3D
+        {
+            Position = new Vector3(0, 2.6f, 7.5f),
+            RotationDegrees = new Vector3(-12, 0, 0),
+            Fov = 50
+        });
         _stage.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 4.2f, BottomRadius = 4.4f, Height = 0.3f, RadialSegments = 64 },
@@ -140,7 +151,8 @@ public partial class ClassSelectScreen : Node, IPacketScreen
             var x = 1.6f + ((i - ((classes.Count - 1) / 2f)) * 2.2f);
             var model = _main.Models.Create(spec.Model, 1.8f);
             model.Position = new Vector3(x, 0, 0.6f);
-            model.Rotation = new Vector3(0, -Mathf.Pi / 2, 0);   // 모델 앞쪽(+X)이 카메라(+Z)를 본다
+            // 모델 앞쪽(+X)이 카메라(+Z)를 본다
+            model.Rotation = new Vector3(0, -Mathf.Pi / 2, 0);
             _stage.AddChild(model);
             if (ModelLibrary.FindAnimator(model) is { } animator && animator.HasAnimation("idle"))
             {
@@ -165,7 +177,8 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         {
             _buttons.Add(UiKit.Button(box, spec.Name, () => Choose(spec)));
             var stats = UiKit.Label(box,
-                $"HP {spec.MaxHp} · 이동 {spec.MoveSpeed:0.#} · " + string.Join(" · ", spec.Skills.Select((skill, index) => $"{index + 1} {skill.Describe()}")),
+                $"HP {spec.MaxHp} · 이동 {spec.MoveSpeed:0.#} · "
+                + string.Join(" · ", spec.Skills.Select((skill, index) => $"{index + 1} {skill.Describe()}")),
                 13, UiKit.Muted);
             stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         }

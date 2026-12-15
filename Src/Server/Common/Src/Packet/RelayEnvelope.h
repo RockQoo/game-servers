@@ -70,7 +70,8 @@ namespace Common
 
         RelayEnvelope envelope{};
         std::span<const byte> innerPayload;
-        std::span<const byte> raw;           // 봉투째 다음 홉으로 넘길 때 다시 WrapRelay 하는 할당을 피한다
+        // 봉투째 다음 홉으로 넘길 때 다시 WrapRelay 하는 할당을 피한다
+        std::span<const byte> raw;
 
         [[nodiscard]] bool Parse(const std::span<const byte> payload)
         {
@@ -110,7 +111,8 @@ namespace Common
         std::span<const byte> data;
     };
 
-    [[nodiscard]] inline std::optional<ClientSessionView> SplitClientSession(const std::span<const byte> payload) noexcept
+    [[nodiscard]] inline std::optional<ClientSessionView> SplitClientSession(
+        const std::span<const byte> payload) noexcept
     {
         if (payload.size() < kClientSessionPrefixBytes)
         {
@@ -143,7 +145,8 @@ namespace Common
                                                             const uint16_t innerPacketId,
                                                             const std::span<const byte> innerPayload)
     {
-        return WrapEnvelope(PlayerStreamEnvelope{.playerId = playerId, .clientSessionId = clientSessionId, .innerPacketId = innerPacketId},
+        return WrapEnvelope(PlayerStreamEnvelope{.playerId = playerId, .clientSessionId = clientSessionId,
+                                                 .innerPacketId = innerPacketId},
                             kPlayerStreamEnvelopeBytes, innerPayload);
     }
 
@@ -167,9 +170,9 @@ namespace Common
     };
 
     // 클라이언트행 묶음(Z2WClientBundle -> W2GClientBundle). Gateway 하나에 갈 원본 패킷을 프레임 하나에 싣는다.
-    // Z2W 본문 = [gatewayLinkId:u64] + W2G 본문, W2G 본문 = [count:u32] + 기록 count 개, 기록 = [clientSessionId:u64][innerPacketId:u16][innerSize:u32][안쪽].
-    // World 는 앞 8바이트만 읽고 나머지를 복사 없이 넘긴다. 같은 클라이언트의 기록은 넣은 순서대로 Gateway 가 앞에서부터 보낸다.
-    // 자세히: Docs/client-bundle.html
+    // Z2W 본문 = [gatewayLinkId:u64] + W2G 본문, W2G 본문 = [count:u32] + 기록 count 개, 기록 =
+    // [clientSessionId:u64][innerPacketId:u16][innerSize:u32][안쪽]. World 는 앞 8바이트만 읽고 나머지를 복사 없이
+    // 넘긴다. 같은 클라이언트의 기록은 넣은 순서대로 Gateway 가 앞에서부터 보낸다. 자세히: Docs/client-bundle.html
     inline constexpr size_t kClientBundleLinkBytes = sizeof(uint64_t);
     inline constexpr size_t kClientBundleCountBytes = sizeof(uint32_t);
     inline constexpr size_t kClientBundleRecordHeadBytes = sizeof(uint64_t) + sizeof(uint16_t) + sizeof(uint32_t);
@@ -186,7 +189,8 @@ namespace Common
         // 기록 하나만 든 묶음도 maxBody 를 넘으면 보낼 수 없다.
         [[nodiscard]] static constexpr bool FitsAlone(const size_t innerSize, const uint32_t maxBody) noexcept
         {
-            return kClientBundleLinkBytes + kClientBundleCountBytes + kClientBundleRecordHeadBytes + innerSize <= maxBody;
+            return kClientBundleLinkBytes + kClientBundleCountBytes + kClientBundleRecordHeadBytes + innerSize
+                <= maxBody;
         }
 
         [[nodiscard]] bool Fits(const size_t innerSize, const uint32_t maxBody) const noexcept
@@ -227,7 +231,8 @@ namespace Common
                 .id = static_cast<uint16_t>(PacketId::Z2WClientBundle),
             };
             std::memcpy(_frame.data(), &header, sizeof(header));
-            std::memcpy(_frame.data() + Core::PacketHeader::HeaderSize() + kClientBundleLinkBytes, &_count, sizeof(_count));
+            std::memcpy(_frame.data() + Core::PacketHeader::HeaderSize() + kClientBundleLinkBytes, &_count,
+                        sizeof(_count));
             if (out.empty())
             {
                 out.swap(_frame);
@@ -264,7 +269,8 @@ namespace Common
     {
         uint64_t clientSessionId{};
         uint16_t innerPacketId{};
-        std::span<const byte> innerPayload;   // 받은 버퍼의 subspan
+        // 받은 버퍼의 subspan
+        std::span<const byte> innerPayload;
     };
 
     // W2G 본문의 기록을 앞에서부터 넘긴다. 형식이 틀리면(개수·길이가 남은 바이트와 안 맞음) 거기서 멈추고 false -- 앞 기록은 이미 넘겼다.

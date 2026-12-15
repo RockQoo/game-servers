@@ -151,7 +151,8 @@ public sealed class FrameReader(Int32 maxBodySize)
 
         if (needed > _buffer.Length)
         {
-            var grown = new Byte[Math.Max(needed, Math.Min(_buffer.Length * 2, Packets.HeaderSize + MaxBodySize + MinReadSpace))];
+            var grown = new Byte[Math.Max(needed,
+                Math.Min(_buffer.Length * 2, Packets.HeaderSize + MaxBodySize + MinReadSpace))];
             Buffer.BlockCopy(_buffer, _start, grown, 0, filled);
             _buffer = grown;
         }

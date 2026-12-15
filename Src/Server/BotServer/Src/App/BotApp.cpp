@@ -59,7 +59,8 @@ void BotApp::OnTick()
         _worldRetryAt = now + kWorldRetryInterval;
         try
         {
-            _worldConnector = _network.Connect(_config.worldHost, _config.worldPort, _worldLinkHandler, WorldLinkLimits());
+            _worldConnector = _network.Connect(_config.worldHost, _config.worldPort, _worldLinkHandler,
+                                               WorldLinkLimits());
         }
         catch (const std::exception& ex)
         {

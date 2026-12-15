@@ -19,7 +19,8 @@ namespace Common
         Mail = 1,
         Currency = 2,
         Item = 3,
-        Level = 4,   // 레벨·경험치
+        // 레벨·경험치
+        Level = 4,
     };
 
     [[nodiscard]] constexpr uint16_t MakeTaskKind(const ETaskCategory category, const uint8_t subTask) noexcept
@@ -54,15 +55,19 @@ namespace Common
 
     enum class ETaskReadError : uint8_t
     {
-        KindMismatch,    // record.kind 가 TTask 의 종류가 아니다(부른 쪽이 분기를 잘못했다)
-        Malformed,       // 바이트가 모자라거나 거짓 길이다
-        TrailingBytes,   // 두 값을 다 읽고도 바이트가 남는다(쓰는 쪽과 모양이 다르다)
+        // record.kind 가 TTask 의 종류가 아니다(부른 쪽이 분기를 잘못했다)
+        KindMismatch,
+        // 바이트가 모자라거나 거짓 길이다
+        Malformed,
+        // 두 값을 다 읽고도 바이트가 남는다(쓰는 쪽과 모양이 다르다)
+        TrailingBytes,
     };
 
     // 로그는 남기지 않는다: 부른 쪽(World 캐시 Verify)이 이유를 ETaskVerifyResult 로 올리고 PlayerInfo 가 Error 한 줄에 싣는다.
     template <typename TTask>
         requires Core::IsPairedTask<TTask>
-    [[nodiscard]] std::expected<Core::Paired<typename TTask::ValueType>, ETaskReadError> ReadTask(const TaskRecord& record)
+    [[nodiscard]] std::expected<Core::Paired<typename TTask::ValueType>, ETaskReadError> ReadTask(
+        const TaskRecord& record)
     {
         if (record.kind != TTask::kTaskKind)
         {
@@ -90,9 +95,12 @@ namespace Common
     enum class ETaskVerifyResult : uint8_t
     {
         Ok,
-        Malformed,     // 본문을 못 읽었다(모자람·거짓 길이·남는 바이트) -- 쓰는 쪽과 빌드가 다르다
-        UnknownKind,   // 이 빌드가 모르는 카테고리·세부 종류 -- 빌드가 다르다
-        Mismatch,      // 본문은 읽혔는데 New·Prev 가 캐시와 어긋난다 -- 존과 World 상태가 갈렸다
+        // 본문을 못 읽었다(모자람·거짓 길이·남는 바이트) -- 쓰는 쪽과 빌드가 다르다
+        Malformed,
+        // 이 빌드가 모르는 카테고리·세부 종류 -- 빌드가 다르다
+        UnknownKind,
+        // 본문은 읽혔는데 New·Prev 가 캐시와 어긋난다 -- 존과 World 상태가 갈렸다
+        Mismatch,
     };
 
     [[nodiscard]] constexpr std::string_view ToString(const ETaskVerifyResult result) noexcept

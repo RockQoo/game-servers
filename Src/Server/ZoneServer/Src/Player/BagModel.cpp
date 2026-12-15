@@ -12,7 +12,8 @@ BagModel::BagModel(std::vector<Common::ItemInfo>&& initial)
 {
 }
 
-EErrorCode BagModel::AddItem(const Common::ItemTemplateId templateId, const int32_t count, const int32_t maxStack, Core::UnitOfWork& unitOfWork)
+EErrorCode BagModel::AddItem(const Common::ItemTemplateId templateId, const int32_t count, const int32_t maxStack,
+                             Core::UnitOfWork& unitOfWork)
 {
     if (templateId == Common::kNoItem)
     {
@@ -104,7 +105,10 @@ void BagModel::RestoreStack(const Common::ItemInfo& stack, Core::UnitOfWork& /*u
 EErrorCode BagModel::RemoveStack(const Common::ItemId itemId, Core::UnitOfWork& /*unitOfWork*/)
 {
     // 롤백 전용이라 태스크를 남기지 않고 새 검증도 넣지 않는다(되돌리기가 실패하면 안 된다).
-    const auto erased = std::erase_if(_stacks, [itemId](const Common::ItemInfo& stack) { return stack.itemId == itemId; });
+    const auto erased = std::erase_if(_stacks, [itemId](const Common::ItemInfo& stack)
+    {
+        return stack.itemId == itemId;
+    });
     return erased > 0 ? EErrorCode::Success : EErrorCode::ItemNotFound;
 }
 

@@ -16,7 +16,8 @@ namespace
     using TestSupport::RecordingUnitOfWork;
 
     constexpr std::string_view kZones = "id,column,row,size\n1,0,0,200\n";
-    constexpr std::string_view kMonsters = "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n";
+    constexpr std::string_view kMonsters =
+        "id,hp,speed,aggro,leash,range,cooldown_ms,damage,gold,drop_item\n1,40,20,8,25,4,1200,4,3,\n";
     constexpr std::string_view kNoSpawns = "zone,monster,count\n";
     constexpr std::string_view kHeader = "level,exp_to_next,hp_pct,attack_pct\n";
 
@@ -27,7 +28,8 @@ namespace
 
         static void Load(const std::string_view levelsCsv, const std::string_view monstersCsv = kMonsters)
         {
-            GameData::LoadFromText(kZones, monstersCsv, kNoSpawns, TestSupport::kTestClassesCsv, TestSupport::kTestSkillsCsv, levelsCsv);
+            GameData::LoadFromText(kZones, monstersCsv, kNoSpawns, TestSupport::kTestClassesCsv,
+                                   TestSupport::kTestSkillsCsv, levelsCsv);
         }
 
         static void ExpectThrow(const std::string& rows, const std::string_view expected)
@@ -72,15 +74,23 @@ namespace
 
     TEST_F(LevelTableTest, BrokenRowsThrowWithTheFileAndLine)
     {
-        ExpectThrow("1,100,100,100\n1,0,110,105\n", "levels.csv:3");                    // 겹침
+        // 겹침
+        ExpectThrow("1,100,100,100\n1,0,110,105\n", "levels.csv:3");
         ExpectThrow("1,100,100,100\n1,0,110,105\n", "겹친다");
-        ExpectThrow("1,100,100,100\n3,0,110,105\n", "빈 칸 없이");                       // 2 를 건너뜀
-        ExpectThrow("2,0,100,100\n", "빈 칸 없이");                                       // 1 부터가 아님
-        ExpectThrow("1,100,110,100\n2,0,120,105\n", "레벨 1 의 hp_pct");                  // 레벨 1 은 100/100
-        ExpectThrow("1,0,100,100\n2,0,110,105\n", "뒤에 줄이 더 있다");                   // 중간의 0
-        ExpectThrow("1,100,100,100\n2,200,110,105\n", "마지막 줄(레벨 2)");               // 최대 레벨 없음
-        ExpectThrow("1,-1,100,100\n", "levels.csv:2");                                    // 범위
-        ExpectThrow("1,100,100,100\n2,0,0,105\n", "levels.csv:3");                        // 백분율 0
+        // 2 를 건너뜀
+        ExpectThrow("1,100,100,100\n3,0,110,105\n", "빈 칸 없이");
+        // 1 부터가 아님
+        ExpectThrow("2,0,100,100\n", "빈 칸 없이");
+        // 레벨 1 은 100/100
+        ExpectThrow("1,100,110,100\n2,0,120,105\n", "레벨 1 의 hp_pct");
+        // 중간의 0
+        ExpectThrow("1,0,100,100\n2,0,110,105\n", "뒤에 줄이 더 있다");
+        // 최대 레벨 없음
+        ExpectThrow("1,100,100,100\n2,200,110,105\n", "마지막 줄(레벨 2)");
+        // 범위
+        ExpectThrow("1,-1,100,100\n", "levels.csv:2");
+        // 백분율 0
+        ExpectThrow("1,100,100,100\n2,0,0,105\n", "levels.csv:3");
         ExpectThrow("", "레벨이 하나도 없다");
     }
 

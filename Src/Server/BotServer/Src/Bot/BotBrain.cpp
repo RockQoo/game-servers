@@ -134,10 +134,12 @@ namespace BotBrain
         [[nodiscard]] const Core::BtNode<Context>& Tree()
         {
             static const auto tree = Core::BtSelector<Context>(
-                Core::BtSequence<Context>(Core::BtCondition<Context>([](const Context& context) { return context.hp <= 0; }),
-                                          Core::BtNode<Context>(Dead)),
-                Core::BtSequence<Context>(Core::BtCondition<Context>(ShouldRest),
-                                          Core::BtNode<Context>([](Context& context) { return Decide(context, EBotState::Resting); })),
+                Core::BtSequence<Context>(
+                    Core::BtCondition<Context>([](const Context& context) { return context.hp <= 0; }),
+                    Core::BtNode<Context>(Dead)),
+                Core::BtSequence<Context>(
+                    Core::BtCondition<Context>(ShouldRest),
+                    Core::BtNode<Context>([](Context& context) { return Decide(context, EBotState::Resting); })),
                 Core::BtNode<Context>(Loot),
                 Core::BtNode<Context>(Hunt),
                 Core::BtNode<Context>(Walk));

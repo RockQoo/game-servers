@@ -8,7 +8,8 @@
 
 class Zone;
 
-// 경험치는 처치로만 준다(Docs/levels.html): TICK 이 EZoneMsg::KillLoot 로 처치자 BASIC 에 넘기고, 처치한 그 객체인지 본 뒤(ZoneProcessor::OnKillLoot) 부른다.
+// 경험치는 처치로만 준다(Docs/levels.html): TICK 이 EZoneMsg::KillLoot 로 처치자 BASIC 에 넘기고, 처치한 그 객체인지 본
+// 뒤(ZoneProcessor::OnKillLoot) 부른다.
 class PlayerLevel final
 {
 public:

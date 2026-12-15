@@ -45,7 +45,9 @@ public static class EmitterData
         w.Line("#pragma once");
         w.Line();
         w.Line("// 데이터 테이블(Shared/Data/*.csv) 읽기. 행 구조체·표 클래스·GameData 는 생성물이고, 표 안 특수 검사·공개 타입(spec) 만들기(OnLoaded)와");
-        w.Line("// 표 사이 검사·파생 값(PostLoad)은 사람 코드다(Data/<표 클래스>.cpp, GameData::PostLoad 는 Data/PostLoad.cpp). 쓰는 곳은 Data/GameData.h.");
+        w.Line(
+            "// 표 사이 검사·파생 값(PostLoad)은 사람 코드다(Data/<표 클래스>.cpp, GameData::PostLoad 는 Data/PostLoad.cpp). 쓰는 곳은 " +
+            "Data/GameData.h.");
         w.Line();
         foreach (var output in model.CppOutputs)
         {
@@ -84,7 +86,9 @@ public static class EmitterData
     private static void CppRow(Writer w, TableInfo table)
     {
         var lang = Cpp(table);
-        Comment(w, 0, $"{table.Def.Csv} 한 줄(csv 그대로, 읽기 전용).{(lang.SpecType is { } spec ? $" 쓰는 곳은 공개 타입 {spec}(사람 코드가 이 행으로 만든다)." : "")}");
+        Comment(w, 0,
+            $"{table.Def.Csv} 한 줄(csv 그대로, 읽기 " +
+            $"전용).{(lang.SpecType is { } spec ? $" 쓰는 곳은 공개 타입 {spec}(사람 코드가 이 행으로 만든다)." : "")}");
         w.Line($"struct {lang.Row}");
         w.Line("{");
         if (table.Key is { } key)
@@ -177,7 +181,8 @@ public static class EmitterData
         else
         {
             w.Line(1, "// 행(줄 순서). 없으면 nullptr.");
-            w.Line(1, $"[[nodiscard]] const {row}* Find(const {row}::Key key) const noexcept {{ return FindRow(key); }}");
+            w.Line(1,
+                $"[[nodiscard]] const {row}* Find(const {row}::Key key) const noexcept {{ return FindRow(key); }}");
             w.Line(1, $"[[nodiscard]] std::span<const {row}> All() const noexcept {{ return _rows; }}");
             w.Line(1, $"[[nodiscard]] const {row}* FindRow(const {row}::Key key) const noexcept;");
             w.Line(1, $"[[nodiscard]] std::span<const {row}> Rows() const noexcept {{ return _rows; }}");
@@ -231,7 +236,8 @@ public static class EmitterData
 
         w.Line();
         w.Line(1, "// 파일 없이 문자열 표로(테스트). 이름은 오류 문구용 csv 파일 이름.");
-        var parameters = tables.Select(t => $"const std::string_view {t.Camel}Csv" + (t.Def.TestDefault is { } d ? $" = k{d.Name}" : "")).ToList();
+        var parameters = tables.Select(t => $"const std::string_view {t.Camel}Csv"
+                + (t.Def.TestDefault is { } d ? $" = k{d.Name}" : "")).ToList();
         w.Line(1, $"static void LoadFromText({string.Join(", ", parameters)});");
         w.Line();
         w.Line(1, "// 전역을 비운다(테스트). 행 주소를 든 존이 남아 있으면 부르지 않는다.");
@@ -348,7 +354,9 @@ public static class EmitterData
         {
             w.Line();
             w.Line(1, "// 선택 열: 열이 없거나 칸이 비었으면 빈 글자.");
-            w.Line(1, "[[nodiscard]] std::string_view OptionalText(const Core::CsvFile& file, const Core::CsvFile::Row& line, const std::string_view column)");
+            w.Line(1,
+                "[[nodiscard]] std::string_view OptionalText(const Core::CsvFile& file, const Core::CsvFile::Row& " +
+                "line, const std::string_view column)");
             w.Line(1, "{");
             w.Line(2, "return file.HasColumn(column) ? line.Text(column) : std::string_view{};");
             w.Line(1, "}");
@@ -377,7 +385,8 @@ public static class EmitterData
         return w.ToString();
     }
 
-    private static string ReaderName(TableInfo table, ColumnInfo col) => $"Read{DataModel.Pascal(table.Name)}{DataModel.Pascal(col.Name)}";
+    private static string ReaderName(TableInfo table, ColumnInfo col) =>
+        $"Read{DataModel.Pascal(table.Name)}{DataModel.Pascal(col.Name)}";
 
     // 열거형·목록 열의 읽기 함수(오류 문구가 길어 따로 둔다).
     private static void CppReader(Writer w, TableInfo table, ColumnInfo col)
@@ -397,7 +406,9 @@ public static class EmitterData
                 w.Line(2, $"if (text == {CppString(text)}) {{ return {type}::{value}; }}");
             }
 
-            w.Line(2, $"Fail(std::format(\"{{}} 모르는 {Fmt(col.Label)}: '{{}}'({Fmt(string.Join("·", values.Select(v => v.Text)))})\", line.Where({column}), text));");
+            w.Line(2,
+                $"Fail(std::format(\"{{}} 모르는 {Fmt(col.Label)}: " +
+                $"'{{}}'({Fmt(string.Join("·", values.Select(v => v.Text)))})\", line.Where({column}), text));");
             w.Line(1, "}");
             return;
         }
@@ -411,14 +422,17 @@ public static class EmitterData
             w.Line(2, $"const auto value = line.Int({column}, {CppIntBound(col.Min!)}, {CppIntBound(col.Max!)});");
             w.Line(2, "switch (value)");
             w.Line(2, "{");
-            foreach (var value in col.Enum.Values.Where(v => v.Value >= col.Min!.Value && v.Value <= col.Max!.Value).Select(v => v.Value))
+            foreach (var value in col.Enum.Values.Where(v => v.Value >= col.Min!.Value && v.Value <= col.Max!.Value)
+                .Select(v => v.Value))
             {
                 w.Line(2, $"case {value}:");
             }
 
             w.Line(3, $"return static_cast<{type}>(value);");
             w.Line(2, "default:");
-            w.Line(3, $"Fail(std::format(\"{{}} 코드에 없는 {Fmt(col.Label)} {{}}(Common::{col.Enum.Name} 에 먼저 더한다)\", line.Where({column}), value));");
+            w.Line(3,
+                $"Fail(std::format(\"{{}} 코드에 없는 {Fmt(col.Label)} {{}}(Common::{col.Enum.Name} 에 먼저 더한다)\", " +
+                $"line.Where({column}), value));");
             w.Line(2, "}");
             w.Line(1, "}");
             return;
@@ -436,9 +450,13 @@ public static class EmitterData
         w.Line(3, "const std::string_view text(part.begin(), part.end());");
         w.Line(3, "int64_t value = 0;");
         w.Line(3, "const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);");
-        w.Line(3, $"if (error != std::errc{{}} || end != text.data() + text.size() || value < {CppIntBound(item.Min!)} || value > {CppIntBound(item.Max!)})");
+        w.Line(3,
+            $"if (error != std::errc{{}} || end != text.data() + text.size() || value < {CppIntBound(item.Min!)} || " +
+            $"value > {CppIntBound(item.Max!)})");
         w.Line(3, "{");
-        w.Line(4, $"Fail(std::format(\"{{}} {Fmt(word)} 가 아니다: '{{}}'({{}}~{{}} 를 | 로 구분)\", line.Where({column}), text, {CppIntBound(item.Min!)}, {CppIntBound(item.Max!)}));");
+        w.Line(4,
+            $"Fail(std::format(\"{{}} {Fmt(word)} 가 아니다: '{{}}'({{}}~{{}} 를 | 로 구분)\", line.Where({column}), text, " +
+            $"{CppIntBound(item.Min!)}, {CppIntBound(item.Max!)}));");
         w.Line(3, "}");
         w.Line(3, $"const {itemType} item{{static_cast<{item.Prim!.Cpp}>(value)}};");
         if (col.Def.Unique)
@@ -451,9 +469,13 @@ public static class EmitterData
 
         w.Line(3, "items.push_back(item);");
         w.Line(2, "}");
-        w.Line(2, $"if (std::cmp_less(items.size(), {CppIntBound(col.MinCount!)}) || std::cmp_greater(items.size(), {CppIntBound(col.MaxCount!)}))");
+        w.Line(2,
+            $"if (std::cmp_less(items.size(), {CppIntBound(col.MinCount!)}) || std::cmp_greater(items.size(), " +
+            $"{CppIntBound(col.MaxCount!)}))");
         w.Line(2, "{");
-        w.Line(3, $"Fail(std::format(\"{{}} {Fmt(Josa(col.Label, "은", "는"))} {{}}~{{}}개다: {{}}개\", line.Where({column}), {CppIntBound(col.MinCount!)}, {CppIntBound(col.MaxCount!)}, items.size()));");
+        w.Line(3,
+            $"Fail(std::format(\"{{}} {Fmt(Josa(col.Label, "은", "는"))} {{}}~{{}}개다: {{}}개\", line.Where({column}), " +
+            $"{CppIntBound(col.MinCount!)}, {CppIntBound(col.MaxCount!)}, items.size()));");
         w.Line(2, "}");
         w.Line(2, "return items;");
         w.Line(1, "}");
@@ -471,7 +493,9 @@ public static class EmitterData
         {
             w.Line(1, $"if (file.HasColumn({CppString(col.Name)}) != file.HasColumn({CppString(col.With!.Name)}))");
             w.Line(1, "{");
-            w.Line(2, $"Fail(std::format(\"{{}} {Fmt(col.Label)} 열은 {Fmt(col.Name)}·{Fmt(col.With.Name)} 를 같이 둔다(하나만 있다)\", file.Name()));");
+            w.Line(2,
+                $"Fail(std::format(\"{{}} {Fmt(col.Label)} 열은 {Fmt(col.Name)}·{Fmt(col.With.Name)} 를 같이 둔다(하나만 " +
+                $"있다)\", file.Name()));");
             w.Line(1, "}");
         }
 
@@ -489,7 +513,9 @@ public static class EmitterData
         {
             w.Line(2, $"if (FindRow(row.{key.CppField}) != nullptr)");
             w.Line(2, "{");
-            w.Line(3, $"Fail(std::format(\"{{}} {Fmt(table.KeyDup).Replace("{{}}", "{}")}\", line.Where({CppString(key.Name)}), {CppFormatValue(key, $"row.{key.CppField}")}));");
+            w.Line(3,
+                $"Fail(std::format(\"{{}} {Fmt(table.KeyDup).Replace("{{}}", "{}")}\", " +
+                $"line.Where({CppString(key.Name)}), {CppFormatValue(key, $"row.{key.CppField}")}));");
             w.Line(2, "}");
         }
 
@@ -538,7 +564,8 @@ public static class EmitterData
         {
             var type = CppType(col);
             var empty = col.With is { } with
-                ? $"OptionalText(file, line, {column}).empty() && OptionalText(file, line, {CppString(with.Name)}).empty()"
+                ? $"OptionalText(file, line, {column}).empty() && OptionalText(file, line, " +
+                $"{CppString(with.Name)}).empty()"
                 : $"OptionalText(file, line, {column}).empty()";
             return $"{empty} ? {type}{{}} : {type}{{{parse}}}";
         }
@@ -562,9 +589,11 @@ public static class EmitterData
         var column = CppString(col.Name);
         return col.Kind switch
         {
-            ColumnKind.Int => $"static_cast<{col.Prim!.Cpp}>(line.Int({column}, {CppIntBound(col.Min!)}, {CppIntBound(col.Max!)}))",
+            ColumnKind.Int =>
+                $"static_cast<{col.Prim!.Cpp}>(line.Int({column}, {CppIntBound(col.Min!)}, {CppIntBound(col.Max!)}))",
             ColumnKind.Float => $"line.Float({column}, {CppFloatBound(col.Min!)}, {CppFloatBound(col.Max!)})",
-            ColumnKind.Id => $"Common::{col.Id!.Name}{{static_cast<{col.Prim!.Cpp}>(line.Int({column}, {CppIntBound(col.Min!)}, {CppIntBound(col.Max!)}))}}",
+            ColumnKind.Id => $"Common::{col.Id!.Name}{{static_cast<{col.Prim!.Cpp}>(line.Int({column}, " +
+                $"{CppIntBound(col.Min!)}, {CppIntBound(col.Max!)}))}}",
             ColumnKind.String => $"std::string(line.Text({column}))",
             _ => $"{ReaderName(table, col)}(line)",
         };
@@ -574,7 +603,8 @@ public static class EmitterData
     {
         ColumnKind.Int => IntText(Int64.Parse(value, CultureInfo.InvariantCulture), cpp: true),
         ColumnKind.Float => FloatText(value),
-        ColumnKind.Id => $"Common::{col.Id!.Name}{{static_cast<{col.Prim!.Cpp}>({IntText(Int64.Parse(value, CultureInfo.InvariantCulture), cpp: true)})}}",
+        ColumnKind.Id => $"Common::{col.Id!.Name}{{static_cast<{col.Prim!.Cpp}>(" +
+            $"{IntText(Int64.Parse(value, CultureInfo.InvariantCulture), cpp: true)})}}",
         ColumnKind.Enum => $"Common::{col.Enum!.Name}::{value}",
         _ => $"std::string{{{CppString(value)}}}",
     };
@@ -590,19 +620,25 @@ public static class EmitterData
         ? $"static_cast<int64_t>(Common::{c.CppName})"
         : IntText((Int64)bound.Value, cpp: true);
 
-    private static string CppFloatBound(Bound bound) => bound.Const is { } c ? $"Common::{c.CppName}" : FloatText(bound.Text);
+    private static string CppFloatBound(Bound bound) =>
+        bound.Const is { } c ? $"Common::{c.CppName}" : FloatText(bound.Text);
 
     private static void CppGameDataBody(Writer w, List<TableInfo> tables)
     {
         w.Line("void GameData::Load(const std::string& dataDir)");
         w.Line("{");
-        w.Line(1, "const auto path = [&dataDir](const std::string_view file) { return (std::filesystem::path(dataDir) / file).string(); };");
-        w.Line(1, $"Install({string.Join(", ", tables.Select(t => $"Core::CsvFile::Load(path({CppString(t.Def.Csv)}))"))});");
+        w.Line(1,
+            "const auto path = [&dataDir](const std::string_view file) { return (std::filesystem::path(dataDir) / " +
+            "file).string(); };");
+        w.Line(1,
+            $"Install({string.Join(", ", tables.Select(t => $"Core::CsvFile::Load(path({CppString(t.Def.Csv)}))"))});");
         w.Line("}");
         w.Line();
-        w.Line($"void GameData::LoadFromText({string.Join(", ", tables.Select(t => $"const std::string_view {t.Camel}Csv"))})");
+        w.Line($"void GameData::LoadFromText(" +
+            $"{string.Join(", ", tables.Select(t => $"const std::string_view {t.Camel}Csv"))})");
         w.Line("{");
-        w.Line(1, $"Install({string.Join(", ", tables.Select(t => $"Core::CsvFile::Parse({t.Camel}Csv, {CppString(t.Def.Csv)})"))});");
+        var parses = tables.Select(t => $"Core::CsvFile::Parse({t.Camel}Csv, {CppString(t.Def.Csv)})");
+        w.Line(1, $"Install({string.Join(", ", parses)});");
         w.Line("}");
         w.Line();
         w.Line($"void GameData::Install({string.Join(", ", tables.Select(t => $"const Core::CsvFile& {t.Camel}"))})");
@@ -643,7 +679,8 @@ public static class EmitterData
             foreach (var col in refs)
             {
                 var target = col.Ref!;
-                var message = $"Fail(std::format(\"{{}} {Fmt(target.Def.Csv)} 에 없는 {Fmt(target.RefNoun)} {{}}\", {member}.Where(index, {CppString(col.Name)}), {{0}}));";
+                var message = $"Fail(std::format(\"{{}} {Fmt(target.Def.Csv)} 에 없는 {Fmt(target.RefNoun)} {{}}\", " +
+                    $"{member}.Where(index, {CppString(col.Name)}), {{0}}));";
                 if (col.Kind == ColumnKind.List)
                 {
                     w.Line(2, $"for (const auto item : row.{col.CppField})");
@@ -689,7 +726,9 @@ public static class EmitterData
         w.Line("{");
         w.Line(1, "if (!s_instance)");
         w.Line(1, "{");
-        w.Line(2, "throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, \"GameData::Load 전에 GetGameData 를 불렀다\");");
+        w.Line(2,
+            "throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, \"GameData::Load 전에 GetGameData 를 " +
+            "불렀다\");");
         w.Line(1, "}");
         w.Line(1, "return *s_instance;");
         w.Line("}");
@@ -749,7 +788,9 @@ public static class EmitterData
 
         var name = dot >= 0 ? lang.Row[(dot + 1)..] : lang.Row;
         var cols = table.Columns.Where(c => c.InCs).ToList();
-        CsDoc(w, indent, $"{table.Def.Csv} 한 줄(csv 그대로, 읽기 전용).{(lang.SpecType is { } spec ? $" 쓰는 곳은 공개 타입 {spec}(사람 코드가 이 행으로 만든다)." : "")}");
+        CsDoc(w, indent,
+            $"{table.Def.Csv} 한 줄(csv 그대로, 읽기 " +
+            $"전용).{(lang.SpecType is { } spec ? $" 쓰는 곳은 공개 타입 {spec}(사람 코드가 이 행으로 만든다)." : "")}");
         foreach (var col in cols)
         {
             w.Line(indent, $"/// <param name=\"{col.CsField}\">{EscapeXml(OneLine(ColumnDoc(col)))}</param>");
@@ -799,7 +840,8 @@ public static class EmitterData
         w.Line();
         if (lang.SpecType is { } specType)
         {
-            w.Line(1, $"/// <summary>공개 타입 {specType}(사람 코드가 OnLoaded 에서 <see cref=\"AddSpec\"/>으로 채운다), 채운 순서.</summary>");
+            w.Line(1,
+                $"/// <summary>공개 타입 {specType}(사람 코드가 OnLoaded 에서 <see cref=\"AddSpec\"/>으로 채운다), 채운 순서.</summary>");
             w.Line(1, $"public IReadOnlyList<{specType}> All => _specs;");
             w.Line();
             w.Line(1, "/// <summary>key → 공개 타입. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>");
@@ -827,7 +869,9 @@ public static class EmitterData
         w.Line(1, $"/// <summary>\"{table.Def.Csv}:3 열\" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>");
         w.Line(1, "public string Where(int index, string column) => $\"{Name}:{_lines[index]} {column}\";");
         w.Line();
-        w.Line(1, $"/// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침{(table.Hook(lang, "onLoaded") ? " → OnLoaded(사람 코드)" : "")}. 틀리면 \"파일:줄 열\" 과 함께 던진다.</summary>");
+        w.Line(1,
+            $"/// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침{(table.Hook(lang, "onLoaded") ? " → OnLoaded(사람 코드)" : "")}. " +
+            $"틀리면 \"파일:줄 열\" 과 함께 던진다.</summary>");
         w.Line(1, $"public static {cls} Load(CsvTable table)");
         w.Line(1, "{");
         w.Line(2, $"var result = new {cls}(table.Name);");
@@ -836,7 +880,9 @@ public static class EmitterData
         {
             w.Line(2, $"if (table.HasColumn({CsString(col.Name)}) != table.HasColumn({CsString(col.With!.Name)}))");
             w.Line(2, "{");
-            w.Line(3, $"throw new InvalidDataException($\"{{table.Name}} {CsInterp(col.Label)} 열은 {CsInterp(col.Name)}·{CsInterp(col.With.Name)} 를 같이 둔다(하나만 있다)\");");
+            w.Line(3,
+                $"throw new InvalidDataException($\"{{table.Name}} {CsInterp(col.Label)} 열은 " +
+                $"{CsInterp(col.Name)}·{CsInterp(col.With.Name)} 를 같이 둔다(하나만 있다)\");");
             w.Line(2, "}");
             w.Line();
         }
@@ -937,7 +983,8 @@ public static class EmitterData
         var column = CsString(col.Name);
         return col.Kind switch
         {
-            ColumnKind.Int or ColumnKind.Id => (col.Prim!.Cs == "int" ? "" : $"({col.Prim.Cs})") + $"line.Int({column}, {CsBound(col.Min!, false)}, {CsBound(col.Max!, false)})",
+            ColumnKind.Int or ColumnKind.Id => (col.Prim!.Cs == "int" ? "" : $"({col.Prim.Cs})")
+                + $"line.Int({column}, {CsBound(col.Min!, false)}, {CsBound(col.Max!, false)})",
             ColumnKind.Float => $"line.Float({column}, {CsBound(col.Min!, true)}, {CsBound(col.Max!, true)})",
             ColumnKind.String => $"line.Text({column})",
             _ => $"{ReaderName(table, col)}(line)",
@@ -952,7 +999,8 @@ public static class EmitterData
         _ => CsString(value),
     };
 
-    private static string CsFormatValue(ColumnInfo col, string expr) => col.Kind == ColumnKind.Enum ? $"(int){expr}" : expr;
+    private static string CsFormatValue(ColumnInfo col, string expr) =>
+        col.Kind == ColumnKind.Enum ? $"(int){expr}" : expr;
 
     // C# 보간 문자열 안 범위: 숫자는 글자 그대로, 상수는 {상수}.
     private static string InterpBound(Bound bound) => bound.Const is { } c ? "{" + c.CsQualified + "}" : bound.Text;
@@ -978,7 +1026,9 @@ public static class EmitterData
                 w.Line(2, $"{CsString(text)} => {type}.{value},");
             }
 
-            w.Line(2, $"var text => throw new InvalidDataException($\"{{line.Where({column})}} 모르는 {CsInterp(col.Label)}: '{{text}}'({CsInterp(list)})\"),");
+            w.Line(2,
+                $"var text => throw new InvalidDataException($\"{{line.Where({column})}} 모르는 {CsInterp(col.Label)}: " +
+                $"'{{text}}'({CsInterp(list)})\"),");
             w.Line(1, "};");
             return;
         }
@@ -986,14 +1036,17 @@ public static class EmitterData
         if (col.Kind == ColumnKind.Enum)
         {
             var type = CsType(col, withOptional: false);
-            var values = col.Enum!.Values.Where(v => v.Cs && v.Value >= col.Min!.Value && v.Value <= col.Max!.Value).Select(v => v.Value).ToList();
+            var values = col.Enum!.Values.Where(v => v.Cs && v.Value >= col.Min!.Value && v.Value <= col.Max!.Value)
+                .Select(v => v.Value).ToList();
             w.Line(1, $"// {col.Name}: 숫자({col.Enum.Name} 값)");
             w.Line(1, $"private static {type} {name}(CsvTable.Row line)");
             w.Line(1, "{");
             w.Line(2, $"var value = line.Int({column}, {CsBound(col.Min!, false)}, {CsBound(col.Max!, false)});");
             w.Line(2, $"return value is {string.Join(" or ", values)}");
             w.Line(3, $"? ({type})value");
-            w.Line(3, $": throw new InvalidDataException($\"{{line.Where({column})}} 코드에 없는 {CsInterp(col.Label)} {{value}}({col.Enum.CsName} 에 먼저 더한다)\");");
+            w.Line(3,
+                $": throw new InvalidDataException($\"{{line.Where({column})}} 코드에 없는 {CsInterp(col.Label)} " +
+                $"{{value}}({col.Enum.CsName} 에 먼저 더한다)\");");
             w.Line(1, "}");
             return;
         }
@@ -1011,9 +1064,13 @@ public static class EmitterData
         w.Line(2, $"var items = new List<{itemType}>();");
         w.Line(2, $"foreach (var part in line.Text({column}).Split('|'))");
         w.Line(2, "{");
-        w.Line(3, $"if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < {min} || value > {max})");
+        w.Line(3,
+            $"if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < " +
+            $"{min} || value > {max})");
         w.Line(3, "{");
-        w.Line(4, $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(word)} 가 아니다: '{{part}}'({InterpBound(item.Min!)}~{InterpBound(item.Max!)} 를 | 로 구분)\");");
+        w.Line(4,
+            $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(word)} 가 아니다: " +
+            $"'{{part}}'({InterpBound(item.Min!)}~{InterpBound(item.Max!)} 를 | 로 구분)\");");
         w.Line(3, "}");
         w.Line();
         w.Line(3, $"var item = ({itemType})value;");
@@ -1021,7 +1078,9 @@ public static class EmitterData
         {
             w.Line(3, "if (items.Contains(item))");
             w.Line(3, "{");
-            w.Line(4, $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(col.Label)} {{value}} 가 두 번 있다\");");
+            w.Line(4,
+                $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(col.Label)} {{value}} 가 두 번 " +
+                $"있다\");");
             w.Line(3, "}");
             w.Line();
         }
@@ -1031,7 +1090,9 @@ public static class EmitterData
         w.Line();
         w.Line(2, $"if (items.Count < {minCount} || items.Count > {maxCount})");
         w.Line(2, "{");
-        w.Line(3, $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(Josa(col.Label, "은", "는"))} {InterpBound(col.MinCount!)}~{InterpBound(col.MaxCount!)}개다: {{items.Count}}개\");");
+        w.Line(3,
+            $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(Josa(col.Label, "은", "는"))} " +
+            $"{InterpBound(col.MinCount!)}~{InterpBound(col.MaxCount!)}개다: {{items.Count}}개\");");
         w.Line(2, "}");
         w.Line();
         w.Line(2, "return items;");
@@ -1062,7 +1123,9 @@ public static class EmitterData
         w.Line(1, "}");
         w.Line();
         w.Line(1, "/// <summary>Load 전에 부르면 던진다(null 을 돌려주지 않는다).</summary>");
-        w.Line(1, "public static GameData Instance => s_instance ?? throw new InvalidOperationException(\"GameData.Load 전에 Instance 를 불렀다\");");
+        w.Line(1,
+            "public static GameData Instance => s_instance ?? throw new InvalidOperationException(\"GameData.Load 전에 " +
+            "Instance 를 불렀다\");");
         w.Line();
         w.Line(1, "public static bool IsLoaded => s_instance is not null;");
         foreach (var table in tables)
@@ -1073,13 +1136,19 @@ public static class EmitterData
         }
 
         w.Line();
-        w.Line(1, $"/// <summary>dataDir 의 {string.Join("·", tables.Select(t => t.Def.Csv))} 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>");
-        w.Line(1, "public static void Load(string dataDir) => s_instance = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));");
+        w.Line(1,
+            $"/// <summary>dataDir 의 {string.Join("·", tables.Select(t => t.Def.Csv))} 를 읽어 전역에 둔다. 틀리면 던지고 전역은 " +
+            $"그대로다.</summary>");
+        w.Line(1,
+            "public static void Load(string dataDir) => s_instance = Read(file => " +
+            "CsvTable.Load(Path.Combine(dataDir, file)));");
         w.Line();
         w.Line(1, "/// <summary>전역에 두지 않고 읽기만 한다(테스트). open = csv 파일 이름 → 표.</summary>");
         w.Line(1, "public static GameData Read(Func<string, CsvTable> open)");
         w.Line(1, "{");
-        w.Line(2, $"var data = new GameData({string.Join(", ", tables.Select(t => $"{t.Def.Table}.Load(open({CsString(t.Def.Csv)}))"))});");
+        w.Line(2,
+            $"var data = new " +
+            $"GameData({string.Join(", ", tables.Select(t => $"{t.Def.Table}.Load(open({CsString(t.Def.Csv)}))"))});");
         w.Line(2, "data.CheckRefs();");
         w.Line(2, "data.PostLoad();");
         w.Line(2, "data.Verify();");
@@ -1137,12 +1206,15 @@ public static class EmitterData
             foreach (var col in refs)
             {
                 var target = col.Ref!;
-                var message = $"throw new InvalidDataException($\"{{{source}.Where(index, {CsString(col.Name)})}} {CsInterp(target.Def.Csv)} 에 없는 {CsInterp(target.RefNoun)} {{{{0}}}}\");";
+                var message = $"throw new InvalidDataException($\"{{{source}.Where(index, {CsString(col.Name)})}} " +
+                    $"{CsInterp(target.Def.Csv)} 에 없는 {CsInterp(target.RefNoun)} {{{{0}}}}\");";
                 if (col.Kind == ColumnKind.List)
                 {
                     w.Line(3, $"foreach (var item in row.{col.CsField})");
                     w.Line(3, "{");
-                    w.Line(4, $"if ({target.Def.Table}.{(Cs(target).SpecType is null ? "Find" : "FindRow")}((uint)item) is null)");
+                    w.Line(4,
+                        $"if ({target.Def.Table}.{(Cs(target).SpecType is null ? "Find" : "FindRow")}((uint)item) is " +
+                        $"null)");
                     w.Line(4, "{");
                     w.Line(5, message.Replace("{{0}}", "{item}"));
                     w.Line(4, "}");
@@ -1157,7 +1229,8 @@ public static class EmitterData
                     conditions.Add($"row.{col.CsField}.HasValue");
                 }
 
-                conditions.Add($"{target.Def.Table}.{(Cs(target).SpecType is null ? "Find" : "FindRow")}((uint){value}) is null");
+                conditions.Add(
+                    $"{target.Def.Table}.{(Cs(target).SpecType is null ? "Find" : "FindRow")}((uint){value}) is null");
                 w.Line(3, $"if ({string.Join(" && ", conditions)})");
                 w.Line(3, "{");
                 w.Line(4, message.Replace("{{0}}", "{" + CsFormatValue(col, value) + "}"));
@@ -1242,9 +1315,11 @@ public static class EmitterData
     // C# 보간 문자열 안 글자. keyDup 의 {} 는 두 겹이 되어 나중에 바꾼다.
     private static string CsInterp(string text) => Escape(text).Replace("{", "{{").Replace("}", "}}");
 
-    private static string OneLine(string text) => string.Join(" ", text.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
+    private static string OneLine(string text) =>
+        string.Join(" ", text.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
 
-    private static string EscapeXml(string text) => text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+    private static string EscapeXml(string text) =>
+        text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
     private static void Comment(Writer w, Int32 indent, string? doc)
     {

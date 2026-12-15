@@ -98,7 +98,8 @@ namespace Core
             }
             catch (...)
             {
-                batch.Discard();   // 반쪽 회차를 남기지 않는다
+                // 반쪽 회차를 남기지 않는다
+                batch.Discard();
                 whole = false;
                 LogCaughtException(ELogCategory::General, "지표 회차 예외, 이 회차를 건너뛴다", "지표 회차 알 수 없는 예외, 이 회차를 건너뛴다",
                                    [](auto& /*line*/) {}, "Message");
@@ -133,9 +134,11 @@ namespace Core
             .KV("Threads", delta.threads.size())
             .KV("CtxSw", delta.contextSwitches)
             .KV("RecvFrames", recvFrames)
-            .KV("CtxPerPacket", std::format("{:.2f}", recvFrames > 0
-                                                          ? static_cast<double>(delta.contextSwitches) / static_cast<double>(recvFrames)
-                                                          : 0.0));
+            .KV("CtxPerPacket",
+                std::format("{:.2f}",
+                            recvFrames > 0
+                                ? static_cast<double>(delta.contextSwitches) / static_cast<double>(recvFrames)
+                                : 0.0));
 
         double otherCpu = 0;
         uint64_t otherSwitches = 0;

@@ -22,7 +22,8 @@
 
 BasicProcessor::BasicProcessor(PlayerManager::RwLocked& playerManager, ZoneRegistry::RwLocked& zoneRegistry,
                                LoginProcessor& loginProcessor, const int32_t channelCapacity,
-                               const KeepAlivePolicy& keepAlive, BotRegistry& botRegistry, const ClassSkills& classSkills)
+                               const KeepAlivePolicy& keepAlive, BotRegistry& botRegistry,
+                               const ClassSkills& classSkills)
     : _playerManager(playerManager)
     , _zoneRegistry(zoneRegistry)
     , _channelCapacity(channelCapacity)
@@ -188,7 +189,8 @@ void BasicProcessor::OnRecvFromClientStream(const Core::OwnerId& /*owner*/, cons
     // OnRecvStream 이 앞 8바이트를 이미 확인했다.
     if (const auto split = Common::SplitClientSession(body.payload))
     {
-        HandleFromClient(body.session, body.packetId, static_cast<Core::SessionId>(split->clientSessionId), split->data);
+        HandleFromClient(body.session, body.packetId, static_cast<Core::SessionId>(split->clientSessionId),
+                         split->data);
     }
 }
 
@@ -563,7 +565,8 @@ void BasicProcessor::ForwardClientBundle(const std::span<const byte> payload)
     Core::Session::SPtr gatewaySession;
     {
         const std::lock_guard lock(_gatewayLinksMutex);
-        if (const auto found = _gatewayLinks.find(static_cast<Core::SessionId>(*gatewayLinkId)); found != _gatewayLinks.end())
+        if (const auto found = _gatewayLinks.find(static_cast<Core::SessionId>(*gatewayLinkId));
+            found != _gatewayLinks.end())
         {
             gatewaySession = found->second;
         }
@@ -595,8 +598,9 @@ void BasicProcessor::DropClientBundle(const uint64_t gatewayLinkId, const std::s
     const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
     int64_t due = _nextDropLogNs.load(std::memory_order_relaxed);
-    if (now < due || !_nextDropLogNs.compare_exchange_strong(due, now + std::chrono::nanoseconds{std::chrono::seconds{1}}.count(),
-                                                             std::memory_order_relaxed))
+    if (now < due
+        || !_nextDropLogNs.compare_exchange_strong(due, now + std::chrono::nanoseconds{std::chrono::seconds{1}}.count(),
+                                                   std::memory_order_relaxed))
     {
         return;
     }
@@ -906,7 +910,8 @@ void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvS
     });
     if (result == Core::EPacketVisit::NotHandled)
     {
-        LOG.Warning(ELogCategory::General, "BotServer 링크로 모르는 패킷, 버림").KV("PacketId", std::to_underlying(body.packetId));
+        LOG.Warning(ELogCategory::General, "BotServer 링크로 모르는 패킷, 버림")
+            .KV("PacketId", std::to_underlying(body.packetId));
     }
     // 등록 끝 알림은 풀지 못하면 조용히 버린다.
     else if (result == Core::EPacketVisit::Malformed && body.packetId == PacketId::B2WDevBotRegister)
@@ -921,7 +926,8 @@ void BasicProcessor::OnBotLinkClosed(const Core::OwnerId& owner)
     LOG.Warning(ELogCategory::General, "BotServer 링크가 끊겨 대기 중인 오프라인 토큰을 버림").KV("DroppedTickets", dropped);
 }
 
-Common::EErrorCode BasicProcessor::CheckOfflineStart(const PlayerInfo* client, const Common::C2WOfflineStart& packet) const
+Common::EErrorCode BasicProcessor::CheckOfflineStart(const PlayerInfo* client,
+                                                     const Common::C2WOfflineStart& packet) const
 {
     if (!client || !client->IsAuthenticated() || client->IsLeaving() || client->IsDisconnectRequested()
         || !_zoneRegistry->Find(client->GetZoneKey()))
@@ -958,8 +964,8 @@ Common::EErrorCode BasicProcessor::CheckOfflineStart(const PlayerInfo* client, c
     return EErrorCode::Success;
 }
 
-void BasicProcessor::HandleOfflineStart(const Core::Session::SPtr& gatewaySession, const Core::SessionId clientSessionId,
-                                        const std::span<const byte> data)
+void BasicProcessor::HandleOfflineStart(const Core::Session::SPtr& gatewaySession,
+                                        const Core::SessionId clientSessionId, const std::span<const byte> data)
 {
     Common::C2WOfflineStart packet{};
     if (!Common::FromBytes(packet, data))
@@ -991,7 +997,8 @@ void BasicProcessor::HandleOfflineStart(const Core::Session::SPtr& gatewaySessio
 
     if (gatewaySession)
     {
-        Common::SendRelay(gatewaySession, PacketId::W2GRelay, clientSessionId, Common::W2COfflineStart{.errorCode = errorCode});
+        Common::SendRelay(gatewaySession, PacketId::W2GRelay, clientSessionId,
+                          Common::W2COfflineStart{.errorCode = errorCode});
     }
     LOG.Info(ELogCategory::Gateway, "오프라인 모드 시작 요청")
         .KV("ClientSessionId", clientSessionId).KV("PlayerId", client ? client->GetPlayerId() : Common::PlayerId{})

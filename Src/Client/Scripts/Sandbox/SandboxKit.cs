@@ -43,8 +43,10 @@ public sealed class SandboxKit
         [
             new()
             {
-                Name = "마법 화살", Clip = "attack", HitTimes = [CastAt], Range = 14f, Damage = 12, RecoverAfterLastHit = 0.1f,
-                Projectile = Bolt, ProjectileSpeed = 22f, ProjectileWidth = 0.35f, HitStop = 0.03f, Shake = 0.03f, Tint = new Color(0.55f, 0.75f, 1f),
+                Name = "마법 화살", Clip = "attack", HitTimes = [CastAt], Range = 14f, Damage = 12,
+                RecoverAfterLastHit = 0.1f,
+                Projectile = Bolt, ProjectileSpeed = 22f, ProjectileWidth = 0.35f, HitStop = 0.03f, Shake = 0.03f,
+                Tint = new Color(0.55f, 0.75f, 1f),
             },
         ],
         Slots =
@@ -52,16 +54,19 @@ public sealed class SandboxKit
             new()
             {
                 Name = "화염구", Clip = "attack", HitTimes = [CastAt], Range = 0f, Damage = 40, Cooldown = 3,
-                Area = SandboxArea.Circle, CastRange = 12f, AreaRadius = 3f, Delay = 0.35, Knockback = 2f, HitStop = 0.08f, Shake = 0.12f,
+                Area = SandboxArea.Circle, CastRange = 12f, AreaRadius = 3f, Delay = 0.35, Knockback = 2f,
+                HitStop = 0.08f, Shake = 0.12f,
             },
             new()
             {
                 Name = "얼음 창", Clip = "attack", HitTimes = [CastAt], Range = 14f, Damage = 30, Cooldown = 4,
-                Area = SandboxArea.Line, AreaWidth = 1.2f, Delay = 0.12, Knockback = 1f, Tint = new Color(0.5f, 0.85f, 1f),
+                Area = SandboxArea.Line, AreaWidth = 1.2f, Delay = 0.12, Knockback = 1f,
+                Tint = new Color(0.5f, 0.85f, 1f),
             },
             new()
             {
-                Name = "냉기 분사", Clip = "attack", HitTimes = [CastAt], Range = 6f, ArcDegrees = 70f, Damage = 25, Cooldown = 3,
+                Name = "냉기 분사", Clip = "attack", HitTimes = [CastAt], Range = 6f, ArcDegrees = 70f, Damage = 25,
+                Cooldown = 3,
                 Area = SandboxArea.Cone, Delay = 0.1, Knockback = 1f, Tint = new Color(0.7f, 0.9f, 1f),
             },
             new()
@@ -78,13 +83,16 @@ public sealed class SandboxKit
             new()
             {
                 Name = "끌어당기기", Clip = "attack", HitTimes = [CastAt], Range = 0f, Damage = 8, Cooldown = 6,
-                Area = SandboxArea.Circle, CastRange = 10f, AreaRadius = 4f, Delay = 0.4, Pull = true, HitStop = 0.05f, Shake = 0.08f,
+                Area = SandboxArea.Circle, CastRange = 10f, AreaRadius = 4f, Delay = 0.4, Pull = true, HitStop = 0.05f,
+                Shake = 0.08f,
                 Tint = new Color(0.65f, 0.35f, 1f),
             },
             new()
             {
-                Name = "연쇄 번개", Clip = "attack", HitTimes = [CastAt], Range = 12f, ArcDegrees = 60f, Damage = 30, Cooldown = 5,
-                Chain = true, Count = 4, ChainRange = 5f, HitStop = 0.04f, Shake = 0.05f, Tint = new Color(0.75f, 0.85f, 1f),
+                Name = "연쇄 번개", Clip = "attack", HitTimes = [CastAt], Range = 12f, ArcDegrees = 60f, Damage = 30,
+                Cooldown = 5,
+                Chain = true, Count = 4, ChainRange = 5f, HitStop = 0.04f, Shake = 0.05f,
+                Tint = new Color(0.75f, 0.85f, 1f),
             },
         ],
     };

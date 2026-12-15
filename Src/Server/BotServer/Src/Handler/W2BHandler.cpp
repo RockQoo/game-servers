@@ -25,7 +25,8 @@ void W2BHandler::OnSessionOpened(const Core::Session::SPtr& session)
     LOG.Info(ELogCategory::General, "World 링크 연결").KV("SessionId", session->Id());
 }
 
-void W2BHandler::OnPacket(const Core::Session::SPtr& session, const Core::PacketHeader& header, const std::span<const byte> payload)
+void W2BHandler::OnPacket(const Core::Session::SPtr& session, const Core::PacketHeader& header,
+                          const std::span<const byte> payload)
 {
     const auto packetId = static_cast<PacketId>(header.id);
     const auto result = Common::VisitBotWorldPacket(packetId, payload, Core::Overloaded{
@@ -45,11 +46,13 @@ void W2BHandler::OnPacket(const Core::Session::SPtr& session, const Core::Packet
     });
     if (result == Core::EPacketVisit::NotHandled)
     {
-        LOG.Warning(ELogCategory::General, "World 링크에서 모르는 패킷").KV("PacketId", header.id).KV("SessionId", session->Id());
+        LOG.Warning(ELogCategory::General, "World 링크에서 모르는 패킷").KV("PacketId", header.id)
+            .KV("SessionId", session->Id());
     }
     else if (result == Core::EPacketVisit::Malformed)
     {
-        LOG.Warning(ELogCategory::General, packetId == PacketId::W2BOfflineStart ? "오프라인 시작 패킷 해석 실패" : "개발 봇 등록 확인 패킷 해석 실패")
+        LOG.Warning(ELogCategory::General,
+                    packetId == PacketId::W2BOfflineStart ? "오프라인 시작 패킷 해석 실패" : "개발 봇 등록 확인 패킷 해석 실패")
             .KV("SessionId", session->Id());
     }
 }

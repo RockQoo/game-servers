@@ -18,8 +18,9 @@ Player::Player(Core::SessionHolder& worldLink, const ClientRoute route,
     , _classSpec(classSpec)
 {
     // 시작 레벨로 세운다: 저장된 레벨은 PlayerLevel::Init 이 AddUnit 전에 옮긴다.
-    AddComponent<CombatComponent>(_classSpec.maxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs}, false, Common::kStartLevel.level,
-                                  _classSpec.maxMp, CombatComponent::Regen{.hp = _classSpec.hpRegen, .mp = _classSpec.mpRegen});
+    AddComponent<CombatComponent>(_classSpec.maxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs}, false,
+                                  Common::kStartLevel.level, _classSpec.maxMp,
+                                  CombatComponent::Regen{.hp = _classSpec.hpRegen, .mp = _classSpec.mpRegen});
 }
 
 void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const byte> payload,
@@ -28,7 +29,8 @@ void Player::Handle(Zone& zone, const PacketId packetId, const std::span<const b
     PlayerStreamHandler::Dispatch(PlayerContext{*this, zone, packetId, payload, receivedAt}, packetId, payload);
 }
 
-Player::EChatGate Player::TakeChatToken(const std::chrono::steady_clock::time_point now, const int64_t ratePerSec, const int64_t burst) noexcept
+Player::EChatGate Player::TakeChatToken(const std::chrono::steady_clock::time_point now, const int64_t ratePerSec,
+                                        const int64_t burst) noexcept
 {
     const auto cap = static_cast<double>(burst);
     if (_chatTokens < 0.0)

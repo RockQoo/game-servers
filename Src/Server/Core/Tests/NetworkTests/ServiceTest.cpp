@@ -120,7 +120,8 @@ namespace
         ASSERT_TRUE(client.Connect(_port));
         client.SetReceiveBuffer(8 * 1024);
         ASSERT_TRUE(client.SendFrame(1, {}));
-        std::this_thread::sleep_for(300ms);  // 서버 송신이 막히는 동안 큐가 쌓인다
+        // 서버 송신이 막히는 동안 큐가 쌓인다
+        std::this_thread::sleep_for(300ms);
 
         for (uint32_t i = 0; i < kFrames; ++i)
         {
@@ -151,7 +152,8 @@ namespace
                 senders.emplace_back([&, t] {
                     for (int32_t i = 0; i < kPerThread; ++i)
                     {
-                        std::array<int32_t, 64> body{};  // 256바이트: 스레드·순번 + 채움
+                        // 256바이트: 스레드·순번 + 채움
+                        std::array<int32_t, 64> body{};
                         body.fill(t * 1'000'000 + i);
                         session->SendPacket(static_cast<uint16_t>(100 + t), std::as_bytes(std::span(body)));
                     }
@@ -275,12 +277,13 @@ namespace
     {
         constexpr uint32_t kSendLimit = 64 * 1024;
         _handler.onPacket = [](const Core::Session::SPtr& session, const Core::PacketHeader&, std::span<const byte>) {
-            session->SendPacket(uint16_t{1}, std::vector<byte>(kSendLimit + 1));   // 버린다
+            session->SendPacket(uint16_t{1}, std::vector<byte>(kSendLimit + 1));
             const auto tooBig = Core::BuildFrame(uint16_t{2}, std::vector<byte>(kSendLimit + 1), kSendLimit + 1);
-            session->SendFrames(tooBig);                                             // 버린다(미리 만든 프레임도 본다)
+            session->SendFrames(tooBig);
             const auto cut = Core::BuildFrame(uint16_t{3}, Bytes("cut"), kSendLimit);
-            session->SendFrames(std::span(cut).first(cut.size() - 1));               // 경계가 안 맞는 덩어리도 버린다
-            session->SendPacket(uint16_t{4}, std::vector<byte>(kSendLimit));        // 상한과 같으면 간다
+            // 경계가 안 맞는 덩어리도 버린다
+            session->SendFrames(std::span(cut).first(cut.size() - 1));
+            session->SendPacket(uint16_t{4}, std::vector<byte>(kSendLimit));
             const auto ok = Core::BuildFrame(uint16_t{5}, Bytes("ok"), kSendLimit);
             session->SendFrames(ok);
         };
@@ -308,7 +311,8 @@ namespace
             RawClient client;
             ASSERT_TRUE(client.Connect(_port));
             ASSERT_TRUE(WaitUntil([&] { return _handler.opened.load() == 1; }));
-        }  // 닫힘
+        // 닫힘
+        }
         ASSERT_TRUE(WaitUntil([&] { return _handler.closed.load() == 1; }));
         EXPECT_EQ(_handler.ClosedLocally(), std::vector<bool>{false}) << "상대가 끊은 것은 스스로 닫음이 아니다";
 
@@ -344,7 +348,9 @@ namespace
     // 프레임 넷을 send 한 번으로 보낸다(루프백이라 보통 수신 한 번에 다 온다). 다음 조각으로 오는 경우는 아래 테스트.
     TEST_F(ServiceTest, CloseInsideHandlerStopsTheRestOfTheSameChunk)
     {
-        _handler.onPacket = [](const Core::Session::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
+        _handler.onPacket =
+            [](const Core::Session::SPtr& session, const Core::PacketHeader& header, std::span<const byte>)
+        {
             if (header.id == 2)
             {
                 session->Close();
@@ -383,7 +389,9 @@ namespace
         const auto released = release.get_future().share();
         auto pendingReceive = std::make_shared<std::promise<std::future<bool>>>();
         auto pendingReceiveProbe = pendingReceive->get_future();
-        _handler.onPacket = [entered, released, pendingReceive](const Core::Session::SPtr& session, const Core::PacketHeader& header, std::span<const byte>) {
+        _handler.onPacket = [entered, released, pendingReceive](const Core::Session::SPtr& session,
+                                                                const Core::PacketHeader& header, std::span<const byte>)
+        {
             if (header.id == 2)
             {
                 session->Close();
@@ -410,7 +418,8 @@ namespace
         std::this_thread::sleep_for(100ms);
         release.set_value();
 
-        auto probe = pendingReceiveProbe.get();   // 처리기가 위에서 채웠다(entered 확인 뒤)
+        // 처리기가 위에서 채웠다(entered 확인 뒤)
+        auto probe = pendingReceiveProbe.get();
         ASSERT_EQ(probe.wait_for(5s), std::future_status::ready);
         EXPECT_FALSE(probe.get()) << "처리기 안 Close 뒤 OnRecv 가 다음 수신을 걸었다";
 
@@ -645,7 +654,10 @@ namespace
                 connecting.join();
                 client.Join();
             }
-            held += static_cast<size_t>(std::ranges::count_if(connectors, [](const auto& connector) { return connector.use_count() > 1; }));
+            held += static_cast<size_t>(std::ranges::count_if(connectors, [](const auto& connector)
+            {
+                return connector.use_count() > 1;
+            }));
         }
         EXPECT_EQ(held, 0u);
     }
@@ -657,8 +669,10 @@ namespace
         Service first(1);
         first.AddListener("127.0.0.1", port, handler, kTestLimits, Core::TcpKeepAlive{});
         Service second(1);
-        EXPECT_THROW(second.AddListener("127.0.0.1", port, handler, kTestLimits, Core::TcpKeepAlive{}), Core::CoreException);
-        EXPECT_THROW(second.AddListener("not-an-ip", NextPort(), handler, kTestLimits, Core::TcpKeepAlive{}), Core::CoreException);
+        EXPECT_THROW(second.AddListener("127.0.0.1", port, handler, kTestLimits, Core::TcpKeepAlive{}),
+                     Core::CoreException);
+        EXPECT_THROW(second.AddListener("not-an-ip", NextPort(), handler, kTestLimits, Core::TcpKeepAlive{}),
+                     Core::CoreException);
     }
 
     TEST_F(ServiceTest, SessionManagerTracksSessions)
@@ -746,11 +760,13 @@ namespace
             received->set_value();
         });
 
-        session->Close();   // 테스트 스레드 = 다른 스레드. 닫기는 위 일 뒤에 워커로 들어간다.
+        // 테스트 스레드 = 다른 스레드. 닫기는 위 일 뒤에 워커로 들어간다.
+        session->Close();
         testing::internal::CaptureStdout();
         release.set_value();
         const bool receivedInTime = receivedFuture.wait_for(5s) == std::future_status::ready;
-        const auto buffered = Core::SessionTestAccess::BufferedReceiveBytes(session);   // 닫기까지 돈 뒤 읽는다
+        // 닫기까지 돈 뒤 읽는다
+        const auto buffered = Core::SessionTestAccess::BufferedReceiveBytes(session);
         const auto output = testing::internal::GetCapturedStdout();
         worker.Stop();
         worker.Join();
@@ -787,7 +803,8 @@ namespace
                 }
             });
         }
-        threads.clear();   // jthread 소멸 = join
+        // jthread 소멸 = join
+        threads.clear();
         EXPECT_EQ(trues.load(), 1) << "여러 스레드가 불러도 처음 한 번만 true";
         EXPECT_FALSE(first->TryMarkFirstPacket());
         EXPECT_TRUE(second->TryMarkFirstPacket()) << "다른 연결은 따로 센다";
@@ -804,7 +821,8 @@ namespace
         {
             DWORD value = 0;
             int32_t length = sizeof(value);
-            EXPECT_EQ(::getsockopt(socket, level, name, reinterpret_cast<char*>(&value), &length), 0) << ::WSAGetLastError();
+            EXPECT_EQ(::getsockopt(socket, level, name, reinterpret_cast<char*>(&value), &length), 0)
+                << ::WSAGetLastError();
             return value;
         };
 
@@ -831,7 +849,8 @@ namespace
         Service service(1);
         const auto onPort = NextPort();
         const auto offPort = NextPort();
-        service.AddListener("127.0.0.1", onPort, onHandler, kTestLimits, Core::TcpKeepAlive{.idle = 60s, .interval = 5s});
+        service.AddListener("127.0.0.1", onPort, onHandler, kTestLimits,
+                            Core::TcpKeepAlive{.idle = 60s, .interval = 5s});
         service.AddListener("127.0.0.1", offPort, offHandler, kTestLimits, Core::TcpKeepAlive{});
         service.Start();
 
@@ -871,7 +890,8 @@ namespace
         constexpr int32_t kFrames = 10;
         for (int32_t index = 0; index < kFrames; ++index)
         {
-            const auto frame = Core::BuildFrame(uint16_t{1}, std::vector<byte>(100, byte{7}), TestSupport::kTestBodyLimit);
+            const auto frame = Core::BuildFrame(uint16_t{1}, std::vector<byte>(100, byte{7}),
+                                                TestSupport::kTestBodyLimit);
             bytes.insert(bytes.end(), frame.begin(), frame.end());
         }
 

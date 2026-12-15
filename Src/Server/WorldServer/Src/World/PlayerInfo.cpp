@@ -8,7 +8,8 @@ bool PlayerInfo::LoadFrom(const Core::DbResult& dbResult)
         && currencyCache.LoadFrom(Core::SetAt(dbResult, 1))
         && itemCache.LoadFrom(Core::SetAt(dbResult, 2))
         && LoadClassFrom(Core::SetAt(dbResult, 3))
-        && levelCache.LoadFrom(Core::SetAt(dbResult, 3));   // 직업과 같은 ④ 행
+        // 직업과 같은 ④ 행
+        && levelCache.LoadFrom(Core::SetAt(dbResult, 3));
 }
 
 bool PlayerInfo::LoadClassFrom(const Core::DbResultSet& rows)
@@ -53,8 +54,9 @@ bool PlayerInfo::VerifyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream) con
         {
             // 이 줄이 유일한 흔적이다: 존은 이미 결과를 보냈고 Z2W 는 단방향이라 되돌릴 길이 없다(RequestId 로 존 로그와 짝짓는다).
             // Malformed·UnknownKind 는 존과 빌드가 다른 것, Mismatch 는 상태 갈림이라 그 자리 값을 같은 줄에 싣는다.
-            const auto values = result == Common::ETaskVerifyResult::Mismatch ? DescribeForLog(task)
-                                                                              : Common::TaskVerifyValues::NotApplicable();
+            const auto values = result == Common::ETaskVerifyResult::Mismatch
+                ? DescribeForLog(task)
+                : Common::TaskVerifyValues::NotApplicable();
             LOG.Error(ELogCategory::Db, "태스크가 World 캐시와 어긋나 스트림 전체를 버린다")
                 .KV("PlayerId", GetPlayerId()).KV("RequestId", stream.requestId)
                 .KV("TaskIndex", taskIndex).KV("TaskKind", task.kind).KV("Reason", Common::ToString(result))

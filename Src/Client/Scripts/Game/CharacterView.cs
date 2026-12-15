@@ -30,12 +30,14 @@ public partial class CharacterView : Node3D
     private readonly float _height;
     private Vector3 _target;
     private UInt64 _lastMoveAtMs;
-    private float _followTime = MinFollowTime;   // 위치가 오는 간격에 맞춘다(MoveTo)
+    // 위치가 오는 간격에 맞춘다(MoveTo)
+    private float _followTime = MinFollowTime;
     private float _facing;
     private float _walkPhase;
     private float _fade = 1f;
     private bool _dead;
-    private string? _oneShot;   // 공격·피격처럼 한 번 틀고 돌아오는 것. 끝나기 전엔 걷기/쉬기로 덮지 않는다
+    // 공격·피격처럼 한 번 틀고 돌아오는 것. 끝나기 전엔 걷기/쉬기로 덮지 않는다
+    private string? _oneShot;
     private HitFlash? _flash;
     private Vector3 _knockFrom;
     private float _knockLeft;
@@ -79,7 +81,8 @@ public partial class CharacterView : Node3D
             Mesh = new TorusMesh { InnerRadius = 0.5f, OuterRadius = 0.62f, Rings = 32 },
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoColor = mine ? UiKit.Accent : ringColor is { } ring ? ring with { A = 0.85f } : new Color(1, 1, 1, 0.55f),
+                AlbedoColor =
+                    mine ? UiKit.Accent : ringColor is { } ring ? ring with { A = 0.85f } : new Color(1, 1, 1, 0.55f),
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             },
@@ -271,7 +274,8 @@ public partial class CharacterView : Node3D
         {
             _facing = FacingOf(toTarget);
             // 아주 멀면(순간 이동 등) 미끄러지지 않고 바로 옮긴다.
-            Position = toTarget.LengthSquared() > 100f ? _target : Position.Lerp(_target, Mathf.Clamp(dt / _followTime, 0f, 1f));
+            Position = toTarget.LengthSquared() > 100f ? _target
+                : Position.Lerp(_target, Mathf.Clamp(dt / _followTime, 0f, 1f));
             _walkPhase += dt * 12f;
         }
         else
@@ -301,7 +305,8 @@ public partial class CharacterView : Node3D
         }
 
         _oneShot = animation;
-        _animator.Stop();   // 같은 것을 연달아 틀어도 처음부터
+        // 같은 것을 연달아 틀어도 처음부터
+        _animator.Stop();
         _animator.Play(animation);
     }
 
@@ -361,7 +366,8 @@ public partial class CharacterView : Node3D
 
     // 피해 숫자와 겹치지 않게 더 높이서 더 천천히 떠오른다.
     public void ShowGain(string text, Color color) =>
-        FloatText(text, color, size: 52, x: (float)GD.RandRange(-0.2, 0.2), fromY: _height + 0.8f, toY: _height + 1.7f, seconds: 1.1);
+        FloatText(text, color, size: 52, x: (float)GD.RandRange(-0.2, 0.2), fromY: _height + 0.8f, toY: _height + 1.7f,
+            seconds: 1.1);
 
     private void ShowDamage(Int32 damage, bool mine) =>
         FloatText(damage.ToString(), mine ? new Color("#ff5a4e") : Colors.White, size: 64,
@@ -373,7 +379,8 @@ public partial class CharacterView : Node3D
         label.RenderPriority = 3;
         AddChild(label);
         var tween = label.CreateTween().SetParallel();
-        tween.TweenProperty(label, "position:y", toY, seconds).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+        tween.TweenProperty(label, "position:y", toY, seconds).SetEase(Tween.EaseType.Out)
+            .SetTrans(Tween.TransitionType.Cubic);
         tween.TweenProperty(label, "modulate:a", 0f, seconds).SetEase(Tween.EaseType.In);
         tween.Chain().TweenCallback(Callable.From(label.QueueFree));
     }

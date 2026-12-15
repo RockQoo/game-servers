@@ -101,9 +101,14 @@ void ZoneApp::InitProducers()
         if (spawns != nullptr && _config.spawnScale > 1)
         {
             scaled = BuildZoneSpawnList(GetGameData(), GetGameData().GetAll<SpawnRow>(), def.zoneId, _config.spawnScale,
-                                        [](const size_t index) { return std::format("spawns.csv {}번째 줄(spawn.scale)", index + 1); });
+                                        [](const size_t index)
+                                        {
+                                            return std::format("spawns.csv {}번째 줄(spawn.scale)", index + 1);
+                                        });
             spawns = &*scaled;
-            LOG.Warning(ELogCategory::General, "spawn.scale 이 1 보다 커서 존 몬스터 상한(zones.csv max_monsters)을 보지 않는다(데모·부하용, 입장 지점이 덮일 수 있다)")
+            LOG.Warning(ELogCategory::General,
+                        "spawn.scale 이 1 보다 커서 존 몬스터 상한(zones.csv max_monsters)을 보지 않는다"
+                        "(데모·부하용, 입장 지점이 덮일 수 있다)")
                 .KV("Zone", def.zoneId)
                 .KV("Scale", _config.spawnScale)
                 .KV("Monsters", spawns->monsters.size() + spawns->fixed.size())
@@ -114,7 +119,8 @@ void ZoneApp::InitProducers()
             runtime.zone->SpawnMonsters(spawns->monsters);
             for (const auto& fixed : spawns->fixed)
             {
-                runtime.zone->SpawnMonsterAt(*fixed.spec, Common::Position{def.xMin + fixed.offset.x, def.yMin + fixed.offset.y},
+                runtime.zone->SpawnMonsterAt(*fixed.spec,
+                                             Common::Position{def.xMin + fixed.offset.x, def.yMin + fixed.offset.y},
                                              fixed.respawn, fixed.corpse);
             }
             LOG.Info(ELogCategory::Zone, "몬스터 고정 배치").KV("Zone", def.zoneId).KV("Count", spawns->fixed.size());
@@ -126,8 +132,8 @@ void ZoneApp::InitProducers()
             std::make_unique<ZoneNetworkProcessor>(def.zoneId, *runtime.worldLink));
         target.basic = basicProducer->AddProcessor(std::make_unique<ZoneProcessor>(runtime.zone));
         target.tick = tickProducer->AddProcessor(std::make_unique<TickProcessor>(runtime.zone));
-        target.broadcast = broadcastProducer->AddProcessor(
-            std::make_unique<BroadcastProcessor>(def.zoneId, *runtime.worldLink, _config.maxBodyBytes, runtime.zone->Perf()));
+        target.broadcast = broadcastProducer->AddProcessor(std::make_unique<BroadcastProcessor>(
+            def.zoneId, *runtime.worldLink, _config.maxBodyBytes, runtime.zone->Perf()));
 
         target.tickOwner = ZoneTickOwner(ordinal);
         target.broadcastOwner = Core::OwnerId{static_cast<int64_t>(def.zoneId.Value())};
@@ -168,8 +174,9 @@ void ZoneApp::Run()
     // 존마다 연결을 따로 연다: 받은 소켓이 곧 존이라 존을 찾는 표가 필요 없다.
     for (auto& runtime : _zones)
     {
-        _network.AddConnector(_config.worldHost, _config.worldPort, *runtime.handler,
-                              Core::PacketLimits{.maxReceiveBody = _config.maxBodyBytes, .maxSendBody = _config.maxBodyBytes});
+        _network.AddConnector(
+            _config.worldHost, _config.worldPort, *runtime.handler,
+            Core::PacketLimits{.maxReceiveBody = _config.maxBodyBytes, .maxSendBody = _config.maxBodyBytes});
     }
     _network.Start();
 
@@ -227,7 +234,8 @@ void ZoneApp::Run()
         .KV("MoveBudgetMaxSec", _config.limits.moveBudgetMaxSec)
         .KV("MaxMailCount", _config.limits.maxMailCount)
         .KV("MaxItemStack", _config.limits.maxItemStack)
-        .KV("MailDurationSec", std::format("{}~{}", _config.limits.mailDurationMinSec, _config.limits.mailDurationMaxSec));
+        .KV("MailDurationSec",
+            std::format("{}~{}", _config.limits.mailDurationMinSec, _config.limits.mailDurationMaxSec));
 
     {
         std::unique_lock lock(_stopMutex);

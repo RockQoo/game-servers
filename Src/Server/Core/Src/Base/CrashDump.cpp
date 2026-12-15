@@ -56,11 +56,13 @@ namespace Core
                 const auto length = ::GetModuleFileNameW(nullptr, module.data(), static_cast<DWORD>(module.size()));
                 _processName = std::filesystem::path{std::wstring_view{module.data(), length}}.stem().wstring();
                 std::error_code error;
-                std::filesystem::create_directories(_directory, error);  // 크래시 때 만들지 않게 미리
+                // 크래시 때 만들지 않게 미리
+                std::filesystem::create_directories(_directory, error);
                 // 프로세스가 끝날 때까지 기다리기만 하므로 join 하지 않는다(종료 때 OS 가 거둔다)
                 std::thread{[this] { Run(); }}.detach();
             }
-            ~Dumper() = delete;  // 프로세스 끝까지 산다(크래시가 언제 올지 모른다)
+            // 프로세스 끝까지 산다(크래시가 언제 올지 모른다)
+            ~Dumper() = delete;
             Dumper(const Dumper&) = delete;
             Dumper& operator=(const Dumper&) = delete;
             Dumper(Dumper&&) = delete;
@@ -221,7 +223,8 @@ namespace Core
             std::filesystem::path _directory;
             EDumpKind _crashKind;
             void (*_afterCrash)();
-            DWORD _afterCrashTimeout;  // ms
+            // ms
+            DWORD _afterCrashTimeout;
             std::wstring _processName;
             HANDLE _request;
             HANDLE _done;
@@ -273,7 +276,8 @@ namespace Core
                 WriteCrashDump(*dumper, reason, &pointers);
             }
             ::TerminateProcess(::GetCurrentProcess(), code);
-            __fastfail(FAST_FAIL_FATAL_APP_EXIT);  // TerminateProcess 는 돌아오지 않는다
+            // TerminateProcess 는 돌아오지 않는다
+            __fastfail(FAST_FAIL_FATAL_APP_EXIT);
         }
 
         LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS* const exception) noexcept
@@ -282,7 +286,8 @@ namespace Core
             {
                 WriteCrashDump(*dumper, "crash", exception);
             }
-            return EXCEPTION_EXECUTE_HANDLER;  // 프로세스를 끝낸다(종료 코드 = 예외 코드)
+            // 프로세스를 끝낸다(종료 코드 = 예외 코드)
+            return EXCEPTION_EXECUTE_HANDLER;
         }
 
         void OnTerminate() noexcept
@@ -314,7 +319,8 @@ namespace Core
         {
             throw CoreException(ECoreErrorCode::InvalidArgument, "CrashDump::Install 을 두 번 불렀다");
         }
-        s_dumper.store(new Dumper(options), std::memory_order_release);  // 지우지 않는다(위 Dumper 소멸자)
+        // 지우지 않는다(위 Dumper 소멸자)
+        s_dumper.store(new Dumper(options), std::memory_order_release);
 
         // 오류 보고·abort 메시지 창을 띄우지 않는다(서버는 창을 기다리면 안 된다)
         ::SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);

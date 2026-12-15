@@ -16,8 +16,9 @@ void Z2WHandler::OnPacket(const Core::Session::SPtr& session,
                           const Core::PacketHeader& header,
                           const std::span<const byte> payload)
 {
-    Common::PushRecvStream<Core::EProducerType::Basic>(
-        EWorldMsg::OnRecvZoneStream, Ids().main, Core::OwnerId{static_cast<int64_t>(session->Id())}, session, header, payload);
+    Common::PushRecvStream<Core::EProducerType::Basic>(EWorldMsg::OnRecvZoneStream, Ids().main,
+                                                       Core::OwnerId{static_cast<int64_t>(session->Id())}, session,
+                                                       header, payload);
 }
 
 void Z2WHandler::OnClosed(const Core::Session::SPtr& session, const std::error_code& /*reason*/)

@@ -4,14 +4,16 @@ namespace CodeGen;
 public abstract record WireType;
 
 /// <summary><see cref="Method"/>은 C# PacketWriter/Reader 의 Write·Read 뒤 이름(Int64 → WriteInt64).</summary>
-public sealed record PrimWire(string Name, string Cpp, string Cs, Int32 Size, string Method, bool Signed, bool IsFloat, bool IsBool) : WireType
+public sealed record PrimWire(string Name, string Cpp, string Cs, Int32 Size, string Method, bool Signed, bool IsFloat,
+    bool IsBool) : WireType
 {
     public bool IsInteger => !IsFloat && !IsBool;
 
     public Int64 Min => IsInteger ? (Signed ? -(1L << (Size * 8 - 1)) : 0) : 0;
 
     // uint64 의 위쪽 반은 long 으로 못 담는다. 기본값·샘플 범위 검사에만 쓰고 그 값까지 갈 일이 없다.
-    public Int64 Max => IsInteger ? (Size == 8 ? Int64.MaxValue : Signed ? (1L << (Size * 8 - 1)) - 1 : (1L << (Size * 8)) - 1) : 0;
+    public Int64 Max =>
+        IsInteger ? (Size == 8 ? Int64.MaxValue : Signed ? (1L << (Size * 8 - 1)) - 1 : (1L << (Size * 8)) - 1) : 0;
 
     public static readonly IReadOnlyDictionary<string, PrimWire> All = new Dictionary<string, PrimWire>
     {
@@ -88,8 +90,10 @@ public sealed class WireModel
     public const Int32 MaxEnvelopeBytes = 18;
 
     // C# 생성 타입이 쓰는 멤버 이름(필드 속성 이름과 겹치면 안 된다). C++ 은 SERIALIZE_FIELDS 가 만드는 것 + 생성 멤버.
-    private static readonly HashSet<string> CsReservedMembers = ["Id", "WireSize", "GetWireSize", "Write", "Read", "ToBytes", "TryRead", "Empty"];
-    private static readonly HashSet<string> CppReservedMembers = ["Write", "Read", "IsBlittableLayout", "kPacketId", "kWireBytes", "IsValid", "kEmpty"];
+    private static readonly HashSet<string> CsReservedMembers =
+        ["Id", "WireSize", "GetWireSize", "Write", "Read", "ToBytes", "TryRead", "Empty"];
+    private static readonly HashSet<string> CppReservedMembers =
+        ["Write", "Read", "IsBlittableLayout", "kPacketId", "kWireBytes", "IsValid", "kEmpty"];
 
     public Dictionary<string, StructInfo> Structs { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, (IdDef Def, string Output)> Ids { get; } = new(StringComparer.Ordinal);
@@ -122,10 +126,13 @@ public sealed class WireModel
     /// <param name="claimCpp">C++ Common 이름공간에 이름 하나를 넣는다(겹치면 그쪽이 오류를 남긴다).</param>
     /// <param name="csTopTypes">C# GameClient.Net 바로 아래 타입 이름(열거형, 상수 클래스). Packets 안 타입이 이 이름을 가리면 손 코드가 깨진다.</param>
     /// <param name="csConstNames">C# "클래스.이름" 상수. Packets 안 타입 이름이 Packets 상수와 겹치면 안 된다.</param>
-    /// <param name="constValues">정수 상수 값(중립 이름 → 값). 패킷 예산 상수(<see cref="ClientSendLimitName"/>·<see cref="FrameLimitName"/>)를 여기서 읽는다.</param>
-    public static WireModel Build(IReadOnlyList<SchemaFile> files, Failer fail, IdentChecker checkIdent, DocChecker checkDoc,
+    /// <param name="constValues">정수 상수 값(중립 이름 → 값). 패킷 예산
+    /// 상수(<see cref="ClientSendLimitName"/>·<see cref="FrameLimitName"/>)를 여기서 읽는다.</param>
+    public static WireModel Build(IReadOnlyList<SchemaFile> files, Failer fail, IdentChecker checkIdent,
+                                  DocChecker checkDoc,
                                   Action<string, string> claimCpp, IReadOnlyDictionary<string, string> csTopTypes,
-                                  IReadOnlyDictionary<string, string> csConstNames, IReadOnlyDictionary<string, Int64> constValues)
+                                  IReadOnlyDictionary<string, string> csConstNames,
+                                  IReadOnlyDictionary<string, Int64> constValues)
     {
         var model = new WireModel();
         foreach (var file in files)
@@ -173,7 +180,8 @@ public sealed class WireModel
                 var info = model.Structs[def.Name];
                 if (!ReferenceEquals(info.Def, def))
                 {
-                    continue;   // 이름이 겹친 뒤 것(위에서 오류)
+                    // 이름이 겹친 뒤 것(위에서 오류)
+                    continue;
                 }
 
                 var what = def.IsPacket ? "패킷" : "구조체";
@@ -189,7 +197,8 @@ public sealed class WireModel
                     }
                     else if (csTopTypes.TryGetValue(csName, out var topAt))
                     {
-                        fail(def.Where, $"{def.Name}: C# 이름 '{csName}' 이 바깥 타입({topAt})을 가린다(Packets 안 손 코드가 그 이름으로 엉뚱한 타입을 본다)");
+                        fail(def.Where,
+                            $"{def.Name}: C# 이름 '{csName}' 이 바깥 타입({topAt})을 가린다(Packets 안 손 코드가 그 이름으로 엉뚱한 타입을 본다)");
                     }
                     else if (csConstNames.TryGetValue($"Packets.{csName}", out var constAt))
                     {
@@ -220,8 +229,10 @@ public sealed class WireModel
 
         // 봉투는 가장 큰 것을 뺀다: 중계 홉이 다시 씌우는 봉투 안에도 들어가야 한다. 클라이언트가 보내는 패킷은 Gateway 받기 상한이 더 작다.
         // 상한 없는 문자열·바이트·목록이 있으면 계산하지 않는다(보내는 쪽이 예산을 본다, 예: FitSnapshotMails).
-        var clientLimit = constValues.TryGetValue(ClientSendLimitName, out var clientValue) ? clientValue : DefaultClientSendBodyBytes;
-        var frameLimit = constValues.TryGetValue(FrameLimitName, out var frameValue) ? frameValue : DefaultFrameBodyBytes;
+        var clientLimit = constValues.TryGetValue(ClientSendLimitName, out var clientValue) ? clientValue
+            : DefaultClientSendBodyBytes;
+        var frameLimit =
+            constValues.TryGetValue(FrameLimitName, out var frameValue) ? frameValue : DefaultFrameBodyBytes;
         foreach (var info in model.Structs.Values.Where(i => i.Def.IsPacket && i.MaxSize is not null))
         {
             var fromClient = IsSentByClient(info.Def, packetId);
@@ -230,7 +241,9 @@ public sealed class WireModel
             if (info.MaxSize > budget)
             {
                 var who = fromClient ? "클라이언트가 보내는 " : "";
-                fail(info.Def.Where, $"{info.Name}: 상한대로 꽉 채우면 {info.MaxSize}바이트로 {who}프레임 본문 예산 {budget}(= {limitName} {limit} - 봉투 {MaxEnvelopeBytes})을 넘는다(max 를 줄인다)");
+                fail(info.Def.Where,
+                    $"{info.Name}: 상한대로 꽉 채우면 {info.MaxSize}바이트로 {who}프레임 본문 예산 {budget}(= {limitName} {limit} - 봉투 " +
+                    $"{MaxEnvelopeBytes})을 넘는다(max 를 줄인다)");
             }
         }
 
@@ -248,12 +261,14 @@ public sealed class WireModel
             {
                 if (def.Type.Name != "uint16")
                 {
-                    fail(def.Where, $"{def.Name}: payload 를 쓰는 열거형(태스크 종류)은 밑 타입이 uint16 이다(Core::ITask::Kind)({def.Type.Name})");
+                    fail(def.Where,
+                        $"{def.Name}: payload 를 쓰는 열거형(태스크 종류)은 밑 타입이 uint16 이다(Core::ITask::Kind)({def.Type.Name})");
                 }
 
                 if (def.CsName is not null && !def.CsConsts)
                 {
-                    fail(def.Where, $"{def.Name}: payload 를 쓰는 열거형은 C# 이 상수 클래스(csConsts: true)여야 한다(본문 읽기 함수가 그 클래스에 들어간다)");
+                    fail(def.Where,
+                        $"{def.Name}: payload 를 쓰는 열거형은 C# 이 상수 클래스(csConsts: true)여야 한다(본문 읽기 함수가 그 클래스에 들어간다)");
                 }
 
                 foreach (var group in def.Groups)
@@ -279,7 +294,8 @@ public sealed class WireModel
 
                         if (!Structs.TryGetValue(value.Payload, out var info) || info.Def.IsPacket)
                         {
-                            fail(value.PayloadWhere!, $"{label}: payload '{value.Payload}' 는 모르는 구조체다(structs 의 구조체 이름, 패킷은 안 된다)");
+                            fail(value.PayloadWhere!,
+                                $"{label}: payload '{value.Payload}' 는 모르는 구조체다(structs 의 구조체 이름, 패킷은 안 된다)");
                             continue;
                         }
 
@@ -288,12 +304,14 @@ public sealed class WireModel
                         {
                             if (info.CsName is null)
                             {
-                                fail(value.PayloadWhere!, $"{label}: C# 에 만드는 값인데 payload 구조체 {info.Name} 이 C# 에 없다(cs: false)");
+                                fail(value.PayloadWhere!,
+                                    $"{label}: C# 에 만드는 값인데 payload 구조체 {info.Name} 이 C# 에 없다(cs: false)");
                             }
 
                             if (csConstNames.TryGetValue($"{csClass}.TryRead{value.Name}", out var clashAt))
                             {
-                                fail(value.Where, $"{label}: C# 읽기 함수 '{csClass}.TryRead{value.Name}' 이 상수와 겹친다({clashAt})");
+                                fail(value.Where,
+                                    $"{label}: C# 읽기 함수 '{csClass}.TryRead{value.Name}' 이 상수와 겹친다({clashAt})");
                             }
                         }
 
@@ -312,9 +330,11 @@ public sealed class WireModel
     // 클라이언트가 보내는 패킷인가: 쓰는 PacketId 중 하나라도 대역 이름이 C2 로 시작한다(packet.yml 머리말 "이름 앞 3글자 = 보내는 노드 2 받는 노드").
     private static bool IsSentByClient(StructDef def, EnumDef? packetId) =>
         packetId is not null && def.Ids.Any(pair =>
-            packetId.Groups.FirstOrDefault(g => g.Values.Any(v => v.Name == pair.Name))?.Name?.StartsWith("C2", StringComparison.Ordinal) == true);
+            packetId.Groups.FirstOrDefault(g => g.Values.Any(v => v.Name == pair.Name))?.Name?.StartsWith("C2",
+                StringComparison.Ordinal) == true);
 
-    private static void CheckPacketIds(StructDef def, EnumDef? packetId, Dictionary<string, string> usedIds, Failer fail,
+    private static void CheckPacketIds(StructDef def, EnumDef? packetId, Dictionary<string, string> usedIds,
+        Failer fail,
                                        Action<string, string> claimCpp)
     {
         if (def.Template && def.CsName is not null)
@@ -326,7 +346,8 @@ public sealed class WireModel
         {
             if (def.Template)
             {
-                claimCpp(id, where);   // using <id> = 템플릿<PacketId::id>
+                // using <id> = 템플릿<PacketId::id>
+                claimCpp(id, where);
             }
 
             if (packetId is null)
@@ -355,7 +376,8 @@ public sealed class WireModel
         }
     }
 
-    private void ResolveFields(SchemaFile file, StructInfo info, HashSet<string> seen, Failer fail, IdentChecker checkIdent,
+    private void ResolveFields(SchemaFile file, StructInfo info, HashSet<string> seen, Failer fail,
+        IdentChecker checkIdent,
                                DocChecker checkDoc)
     {
         var def = info.Def;
@@ -380,7 +402,8 @@ public sealed class WireModel
 
             if (def.CsName is { } csType && (csName == csType || CsReservedMembers.Contains(csName)))
             {
-                fail(field.Where, $"{label}: C# 속성 '{csName}' 이 타입 이름·생성 멤버({string.Join(", ", CsReservedMembers)})와 겹친다");
+                fail(field.Where,
+                    $"{label}: C# 속성 '{csName}' 이 타입 이름·생성 멤버({string.Join(", ", CsReservedMembers)})와 겹친다");
             }
 
             var type = Resolve(field.TypeText, field.TypeWhere, file, info, seen, fail, top: true);
@@ -416,12 +439,15 @@ public sealed class WireModel
                     fail(field.Where, $"{label}: maxName 은 max 와 같이 쓴다");
                 }
 
-                if (!maxNames.Add(maxName) || names.ContainsKey("k" + maxName) || def.Fields.Any(f => f.Name == "k" + maxName))
+                if (!maxNames.Add(maxName) || names.ContainsKey("k" + maxName)
+                    || def.Fields.Any(f => f.Name == "k" + maxName))
                 {
                     fail(field.Where, $"{label}: 상한 이름 '{maxName}' 이 겹친다");
                 }
 
-                if (def.CsName is not null && (CsReservedMembers.Contains(maxName) || def.Fields.Any(f => char.ToUpperInvariant(f.Name[0]) + f.Name[1..] == maxName)))
+                if (def.CsName is not null
+                    && (CsReservedMembers.Contains(maxName)
+                        || def.Fields.Any(f => char.ToUpperInvariant(f.Name[0]) + f.Name[1..] == maxName)))
                 {
                     fail(field.Where, $"{label}: C# 상한 이름 '{maxName}' 이 속성·생성 멤버와 겹친다");
                 }
@@ -437,7 +463,8 @@ public sealed class WireModel
             }
         }
 
-        if (def.CppValidBy is { } validBy && info.Fields.FirstOrDefault(f => f.Def.Name == validBy) is not { Type: IdWire })
+        if (def.CppValidBy is { } validBy
+            && info.Fields.FirstOrDefault(f => f.Def.Name == validBy) is not { Type: IdWire })
         {
             fail(def.Where, $"{def.Name}: cppValidBy '{validBy}' 는 id 타입 필드여야 한다");
         }
@@ -448,7 +475,8 @@ public sealed class WireModel
         switch (type)
         {
             case PrimWire { IsInteger: true } prim:
-                if (!Int64.TryParse(text, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var value)
+                if (!Int64.TryParse(text, System.Globalization.NumberStyles.AllowLeadingSign,
+                    System.Globalization.CultureInfo.InvariantCulture, out var value)
                     || value < prim.Min || value > prim.Max)
                 {
                     fail(field.Where, $"{label}: default '{text}' 이 {prim.Name} 정수가 아니거나 범위 밖이다");
@@ -473,11 +501,13 @@ public sealed class WireModel
     {
         ListWire list => CsMissing(list.Element),
         StructWire s when s.Info.CsName is null => $"구조체 {s.Info.Name} 이 C# 에 없다(cs: false)",
-        EnumWire e when e.Def.CsName is null || e.Def.CsConsts => $"열거형 {e.Def.Name} 이 C# 열거형이 아니다(cs: false 또는 csConsts)",
+        EnumWire e when e.Def.CsName is null || e.Def.CsConsts =>
+            $"열거형 {e.Def.Name} 이 C# 열거형이 아니다(cs: false 또는 csConsts)",
         _ => null,
     };
 
-    private WireType? Resolve(string text, string where, SchemaFile file, StructInfo owner, HashSet<string> seen, Failer fail, bool top)
+    private WireType? Resolve(string text, string where, SchemaFile file, StructInfo owner, HashSet<string> seen,
+        Failer fail, bool top)
     {
         if (text.StartsWith("list<", StringComparison.Ordinal) && text.EndsWith('>'))
         {
@@ -497,7 +527,9 @@ public sealed class WireModel
                     fail(where, $"{owner.Name}: bool 목록은 쓸 수 없다(C++ vector<bool> 은 비트 묶음이라 원소마다 직렬화되지 않는다)");
                     return null;
                 case StructWire s when s.Info.Def.Fields.Count == 0:
-                    fail(where, $"{owner.Name}: 필드 없는 구조체 {s.Info.Name} 는 목록 원소가 될 수 없다(크기 0, 읽기의 거짓 개수 검사가 원소당 1바이트 이상을 가정한다)");
+                    fail(where,
+                        $"{owner.Name}: 필드 없는 구조체 {s.Info.Name} 는 목록 원소가 될 수 없다(크기 0, 읽기의 거짓 개수 검사가 원소당 1바이트 이상을 " +
+                        $"가정한다)");
                     return null;
             }
 
@@ -553,7 +585,9 @@ public sealed class WireModel
             return new StructWire(info);
         }
 
-        fail(where, $"{owner.Name}: 모르는 타입 '{text}'(쓸 수 있는 것: {string.Join("·", PrimWire.All.Keys)}·string·bytes·list<T>, id·열거형·구조체 이름)");
+        fail(where,
+            $"{owner.Name}: 모르는 타입 '{text}'(쓸 수 있는 것: {string.Join("·", PrimWire.All.Keys)}·string·bytes·list<T>, " +
+            $"id·열거형·구조체 이름)");
         return null;
     }
 
@@ -568,7 +602,8 @@ public sealed class WireModel
     // 파일끼리 include 가 돌면 C++ 이 깨진다(#pragma once 로 한쪽 정의가 안 보인다).
     private void CheckCycles(IReadOnlyList<SchemaFile> files, Failer fail)
     {
-        var state = new Dictionary<string, Int32>(StringComparer.Ordinal);   // 1 = 보는 중, 2 = 끝
+        // 1 = 보는 중, 2 = 끝
+        var state = new Dictionary<string, Int32>(StringComparer.Ordinal);
         var stack = new List<string>();
         foreach (var file in files)
         {
@@ -647,9 +682,11 @@ public sealed class WireModel
                 var (_, elementMax) = SizeOf(list.Element, null, visiting);
                 return (null, max is { } m && elementMax is { } e2 ? 2 + (m * e2) : null);
             case StringWire:
-                return (null, max is { } bytes ? 2 + bytes : null);   // 길이(uint16) + 상한 바이트. 상한이 없으면 계산하지 않는다
+                // 길이(uint16) + 상한 바이트. 상한이 없으면 계산하지 않는다
+                return (null, max is { } bytes ? 2 + bytes : null);
             default:
-                return (null, null);   // 바이트
+                // 바이트
+                return (null, null);
         }
     }
 

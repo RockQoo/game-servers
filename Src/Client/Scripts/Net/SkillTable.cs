@@ -11,7 +11,8 @@ namespace GameClient.Net;
 /// <param name="DurationMs">Self 만. 다른 모양은 0.</param>
 /// <param name="MpCost">쓸 때 깎이는 MP. 모자라면 서버가 NotEnoughMp 로 거절한다.</param>
 public readonly record struct SkillSpec(
-    Byte Id, string Key, string Name, SkillShape Shape, bool OriginTarget, float Range, float Size, float AngleDeg, float Width,
+    Byte Id, string Key, string Name, SkillShape Shape, bool OriginTarget, float Range, float Size, float AngleDeg,
+    float Width,
     Int32 CastMs, double Cooldown, Int32 Damage, float ProjectileSpeed, Int32 MaxTargets,
     SkillEffect Effect = SkillEffect.None, Int32 DurationMs = 0, Int32 MpCost = 0) : IDataRow
 {
@@ -68,8 +69,10 @@ public sealed partial class SkillTable
         {
             var row = _rows[index];
             var spec = new SkillSpec(
-                row.Id, row.Key, row.Name, row.Shape, row.Origin == SkillOrigin.Target, row.Range, row.Size, row.AngleDeg, row.Width,
-                (Int32)row.CastMs, row.CooldownMs / 1000.0, row.Damage, row.ProjectileSpeed, row.MaxTargets, row.Effect, (Int32)row.DurationMs, row.MpCost);
+                row.Id, row.Key, row.Name, row.Shape, row.Origin == SkillOrigin.Target, row.Range, row.Size,
+                row.AngleDeg, row.Width,
+                (Int32)row.CastMs, row.CooldownMs / 1000.0, row.Damage, row.ProjectileSpeed, row.MaxTargets, row.Effect,
+                (Int32)row.DurationMs, row.MpCost);
             if (Validate(spec) is { } reason)
             {
                 // 이유의 첫 낱말이 열 이름이다("range ..."). 그 열 자리를 가리킨다.
@@ -90,7 +93,8 @@ public sealed partial class SkillTable
                 if (spec.Effect == SkillEffect.None) return "effect self 는 효과가 있어야 한다(reflect_kill)";
                 if (spec.DurationMs <= 0) return "duration_ms self 는 지속 시간이 있어야 한다";
                 if (spec.OriginTarget) return "origin self 모양은 self 다";
-                if (spec.Range != 0f || spec.Size != 0f || spec.AngleDeg != 0f || spec.Width != 0f) return "range self 는 range·size·angle·width 가 0 이다";
+                if (spec.Range != 0f || spec.Size != 0f || spec.AngleDeg != 0f
+                    || spec.Width != 0f) return "range self 는 range·size·angle·width 가 0 이다";
                 if (spec.Damage != 0) return "damage self 는 피해가 없다(0)";
                 if (spec.CastMs != 0) return "cast_ms self 는 시전이 없다(0)";
                 if (spec.MaxTargets != 1) return "max_targets self 는 1 이다";
@@ -98,7 +102,8 @@ public sealed partial class SkillTable
             case SkillShape.Single:
                 if (!spec.OriginTarget) return "origin single 은 target 이다";
                 if (spec.Range <= 0f) return "range single 은 사거리가 있어야 한다";
-                if (spec.Size != 0f || spec.AngleDeg != 0f || spec.Width != 0f) return "size single 은 size·angle·width 가 0 이다";
+                if (spec.Size != 0f || spec.AngleDeg != 0f
+                    || spec.Width != 0f) return "size single 은 size·angle·width 가 0 이다";
                 if (spec.MaxTargets != 1) return "max_targets single 은 1 이다";
                 break;
             case SkillShape.Circle:
@@ -111,15 +116,20 @@ public sealed partial class SkillTable
                 if (spec.OriginTarget) return "origin fan·line 은 self 다(시전자에서 대상 쪽)";
                 if (spec.Size <= 0f) return "size fan·line 은 크기가 있어야 한다";
                 if (spec.Range <= 0f || spec.Range > spec.Size) return "range fan·line 의 사거리는 0 보다 크고 size 이하다";
-                if (spec.Shape == SkillShape.Fan && (spec.AngleDeg <= 0f || spec.Width != 0f)) return "angle fan 은 0 보다 크고 360 이하, width 는 0 이다";
-                if (spec.Shape == SkillShape.Line && (spec.Width <= 0f || spec.AngleDeg != 0f)) return "width line 은 폭이 있고 angle 은 0 이다";
+                if (spec.Shape == SkillShape.Fan
+                    && (spec.AngleDeg <= 0f || spec.Width != 0f)) return "angle fan 은 0 보다 크고 360 이하, width 는 0 이다";
+                if (spec.Shape == SkillShape.Line
+                    && (spec.Width <= 0f || spec.AngleDeg != 0f)) return "width line 은 폭이 있고 angle 은 0 이다";
                 break;
         }
 
-        if (spec.Shape != SkillShape.Self && (spec.Effect != SkillEffect.None || spec.DurationMs != 0)) return "effect 효과·duration_ms 는 self 모양만 쓴다(none·0)";
+        if (spec.Shape != SkillShape.Self
+            && (spec.Effect != SkillEffect.None || spec.DurationMs != 0)) return "effect 효과·duration_ms 는 self 모양만 " +
+            "쓴다(none·0)";
         if (spec.IsProjectile && spec.Shape != SkillShape.Single) return "projectile_speed 투사체는 single 만(대상을 따라간다)";
         if (spec.CastMs > 0 && spec.Shape == SkillShape.Single) return "cast_ms single 은 시전이 없다(0)";
-        if (spec.Reach > MaxReach) return $"range 닿는 곳 {spec.Reach} 이 상한 {MaxReach} 을 넘는다(single = range, circle+target = range + size, fan = size, line = 끝 모서리 hypot(size, width / 2))";
+        if (spec.Reach > MaxReach) return $"range 닿는 곳 {spec.Reach} 이 상한 {MaxReach} 을 넘는다(single = range, " +
+            $"circle+target = range + size, fan = size, line = 끝 모서리 hypot(size, width / 2))";
         return null;
     }
 }

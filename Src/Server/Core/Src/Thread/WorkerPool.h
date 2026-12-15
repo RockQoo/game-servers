@@ -57,7 +57,8 @@ namespace Core
             size_t count{};
             size_t chunk{};
             std::atomic<size_t> next{0};
-            size_t workers{0};   // _mutex 로 지킨다
+            // _mutex 로 지킨다
+            size_t workers{0};
             std::condition_variable left;
         };
 

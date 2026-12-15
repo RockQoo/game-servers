@@ -66,27 +66,38 @@ public:
     struct MoveRequest
     {
         Common::Position to;
-        bool dead{};          // 전투 칸 값. 이 칸 잠금 안에서 전투 칸을 잡지 않으려고 부르는 쪽이 먼저 읽어 넘긴다
-        float moveSpeed{};    // 직업 이동 속도
-        Clock::time_point now;   // 존이 받은 시각(PlayerContext::receivedAt)
+        // 전투 칸 값. 이 칸 잠금 안에서 전투 칸을 잡지 않으려고 부르는 쪽이 먼저 읽어 넘긴다
+        bool dead{};
+        // 직업 이동 속도
+        float moveSpeed{};
+        // 존이 받은 시각(PlayerContext::receivedAt)
+        Clock::time_point now;
     };
 
     struct MoveRejection
     {
         Common::EMoveReject reason{};
-        Common::Position correctTo;   // 마지막으로 받아들인 요청 좌표(Z2CMoveCorrect)
-        uint32_t rejects{};           // 접속 후 누적(Dead 제외)
-        bool log{};                   // 이번 거절을 로그로 남길 차례다(kRejectLogInterval)
-        uint32_t suppressed{};        // 지난 로그 뒤 남기지 않은 거절 수
-        uint32_t dropped{};           // 이 존에서 보정 기다림 중 버린 이동 수
-        bool silent{};                // 보정·누적·로그 없이 버린다(Dead, kCorrectionWait 안 -- 이것은 dropped 로만 센다)
+        // 마지막으로 받아들인 요청 좌표(Z2CMoveCorrect)
+        Common::Position correctTo;
+        // 접속 후 누적(Dead 제외)
+        uint32_t rejects{};
+        // 이번 거절을 로그로 남길 차례다(kRejectLogInterval)
+        bool log{};
+        // 지난 로그 뒤 남기지 않은 거절 수
+        uint32_t suppressed{};
+        // 이 존에서 보정 기다림 중 버린 이동 수
+        uint32_t dropped{};
+        // 보정·누적·로그 없이 버린다(Dead, kCorrectionWait 안 -- 이것은 dropped 로만 센다)
+        bool silent{};
     };
 
     // 검사(MoveValidator)·기록·거절 집계가 한 잠금 안이다. 보정 전송과 로그는 호출부가 잠금을 놓은 뒤에 한다.
-    [[nodiscard]] std::expected<void, MoveRejection> TryRequestMove(const MoveRequest& request, const ZoneLimits& limits) noexcept;
+    [[nodiscard]] std::expected<void, MoveRejection> TryRequestMove(const MoveRequest& request,
+                                                                    const ZoneLimits& limits) noexcept;
 
     // 회피 이동: 이동 예산 대신 kDodgeDistance 까지. ready = 전투 칸이 쿨다운을 보고 회피를 시작했나(CombatComponent::TryBeginDodge).
-    [[nodiscard]] std::expected<void, MoveRejection> TryDodge(const MoveRequest& request, const bool ready, const ZoneLimits& limits) noexcept;
+    [[nodiscard]] std::expected<void, MoveRejection> TryDodge(const MoveRequest& request, const bool ready,
+                                                              const ZoneLimits& limits) noexcept;
 
     // 서버가 옮긴다(넉백). 클라이언트가 이 좌표를 되보낼 때까지 그 전에 보낸 이동은 보정 기다림처럼 버린다(kCorrectionWait).
     void ForcePosition(const Common::Position to, const Clock::time_point now) noexcept
@@ -107,10 +118,14 @@ public:
 
     struct RejectStats
     {
-        uint32_t rejects{};      // 접속 후 누적(존 이동이면 새 존으로 넘긴다)
-        uint32_t carried{};      // 그중 입장 때 넘겨받은 몫
-        uint32_t suppressed{};   // 마지막 로그 뒤 남기지 않은 수
-        uint32_t dropped{};      // 이 존에서 보정 기다림 중 버린 이동 수(넘기지 않는다)
+        // 접속 후 누적(존 이동이면 새 존으로 넘긴다)
+        uint32_t rejects{};
+        // 그중 입장 때 넘겨받은 몫
+        uint32_t carried{};
+        // 마지막 로그 뒤 남기지 않은 수
+        uint32_t suppressed{};
+        // 이 존에서 보정 기다림 중 버린 이동 수(넘기지 않는다)
+        uint32_t dropped{};
 
         // 존마다 이 값을 더하면 중복 없이 접속 후 전체다(존 이동 요청 뒤 떠난 존에서 나 새 존 누적에 빠진 몫도 들어 있다).
         [[nodiscard]] uint32_t InZone() const noexcept { return rejects - carried; }
@@ -118,7 +133,8 @@ public:
     };
     [[nodiscard]] RejectStats GetRejectStats() const noexcept
     {
-        return RejectStats{.rejects = _rejects, .carried = _carriedRejects, .suppressed = _rejectsSinceLog, .dropped = _dropped};
+        return RejectStats{
+            .rejects = _rejects, .carried = _carriedRejects, .suppressed = _rejectsSinceLog, .dropped = _dropped};
     }
 
     // 쓰러짐·부활: 받아들인 요청이 확정 전에 지워졌을 수 있다. 다음 이동은 서버 위치(부활 통지 좌표)에서 잰다.
@@ -184,8 +200,8 @@ public:
 private:
     static void HandleMove(const PlayerContext& context, const Common::C2ZMove& packet);
     static void HandleDodge(const PlayerContext& context, const Common::C2ZDodge& packet);
-    static void SendRejection(const PlayerContext& context, const MoveRejection& rejection, const Common::Position requested,
-                              const std::string_view what);
+    static void SendRejection(const PlayerContext& context, const MoveRejection& rejection,
+                              const Common::Position requested, const std::string_view what);
 
     // 거절 집계·보정 기다림(TryRequestMove·TryDodge 공용).
     [[nodiscard]] std::expected<void, MoveRejection> Reject(const Common::EMoveReject reason, const bool waiting,
@@ -224,8 +240,9 @@ private:
     bool _moved{false};
     bool _movedForFar{false};
 
-    // 검사 기준은 _requested 가 아니라 이것이다: 틱이 경계 밖 요청을 지워도(CancelRequest) 클라이언트는 계속 앞으로 보내, 확정 좌표에서 재면
-    // 같은 길을 틱마다 다시 깎아 존 이동 중 정상 이동이 TooFast 가 된다. 재현: MoveRequestTest.MovesWhileCrossingAreMeasuredFromTheLastAcceptedRequest
+    // 검사 기준은 _requested 가 아니라 이것이다: 틱이 경계 밖 요청을 지워도(CancelRequest) 클라이언트는 계속 앞으로
+    // 보내, 확정 좌표에서 재면 같은 길을 틱마다 다시 깎아 존 이동 중 정상 이동이 TooFast 가 된다. 재현:
+    // MoveRequestTest.MovesWhileCrossingAreMeasuredFromTheLastAcceptedRequest
     Common::Position _accepted;
     MoveBudget _budget;
     uint32_t _rejects{};
@@ -233,7 +250,9 @@ private:
     uint32_t _rejectsSinceLog{};
     uint32_t _dropped{};
     Clock::time_point _rejectLoggedAt{};
-    Clock::time_point _correctedAt{};          // 기다리는 보정이 없으면 기본값
-    Common::EMoveReject _correctionReason{};   // 기다림이 지나 다시 보낼 때의 이유
+    // 기다리는 보정이 없으면 기본값
+    Clock::time_point _correctedAt{};
+    // 기다림이 지나 다시 보낼 때의 이유
+    Common::EMoveReject _correctionReason{};
     MoveMarks& _marks;
 };

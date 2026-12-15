@@ -38,8 +38,9 @@ void SpawnTable::OnLoaded(const Core::CsvFile&)
     }
 }
 
-ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const SpawnRow> rows, const Common::ZoneId zoneId,
-                                 const int32_t scale, const std::function<std::string(size_t)>& where)
+ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const SpawnRow> rows,
+                                 const Common::ZoneId zoneId, const int32_t scale,
+                                 const std::function<std::string(size_t)>& where)
 {
     const auto* const zone = data.Get<ZoneDef>(zoneId);
     const auto* const zoneRow = data.Get<ZoneRow>(zoneId);
@@ -47,7 +48,8 @@ ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const Spa
     const auto height = zone->yMax - zone->yMin;
 
     ZoneSpawnList list{.zoneId = zoneId};
-    std::vector<std::pair<const MonsterSpec*, int32_t>> grid;   // 격자 배치할 (행 주소, 남은 수)
+    // 격자 배치할 (행 주소, 남은 수)
+    std::vector<std::pair<const MonsterSpec*, int32_t>> grid;
     for (const auto [index, row] : std::views::enumerate(rows))
     {
         if (row.zone != zoneId)
@@ -70,17 +72,20 @@ ZoneSpawnList BuildZoneSpawnList(const GameData& data, const std::span<const Spa
                 row.corpseMs ? std::optional{std::chrono::milliseconds{*row.corpseMs}} : std::nullopt;
             for (const auto ring : std::views::iota(0, count))
             {
-                const float angle = 2.0f * std::numbers::pi_v<float> * static_cast<float>(ring) / static_cast<float>(count);
+                const float angle = 2.0f * std::numbers::pi_v<float>
+                    * static_cast<float>(ring) / static_cast<float>(count);
                 const Common::Position spot = count == 1
                     ? offset
                     : Common::Position{offset.x + radius * std::cos(angle), offset.y + radius * std::sin(angle)};
                 if (spot.x < 0.0f || spot.x >= width)
                 {
-                    Fail(std::format("{} x 존 {} 가로({}) 밖이다(x {}, radius {})", at, row.zone.Value(), width, offset.x, radius));
+                    Fail(std::format("{} x 존 {} 가로({}) 밖이다(x {}, radius {})", at, row.zone.Value(), width,
+                                     offset.x, radius));
                 }
                 if (spot.y < 0.0f || spot.y >= height)
                 {
-                    Fail(std::format("{} y 존 {} 세로({}) 밖이다(y {}, radius {})", at, row.zone.Value(), height, offset.y, radius));
+                    Fail(std::format("{} y 존 {} 세로({}) 밖이다(y {}, radius {})", at, row.zone.Value(), height,
+                                     offset.y, radius));
                 }
                 list.fixed.push_back(ZoneSpawnList::Fixed{spec, spot, respawn, corpse});
             }

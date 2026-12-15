@@ -43,8 +43,8 @@ public:
 
     // 링크가 있을 때만 토큰을 만들고 그 링크를 같이 돌려준다(잠금 한 번). 앞 토큰이 남았으면(시간이 지나 HasTicket 이 거짓) 덮어쓴다.
     // 발급과 링크 읽기를 나누면 그 사이 링크가 바뀌어 지워진 토큰을 새 링크로 보내고 성공이라 답한다.
-    [[nodiscard]] std::optional<IssuedTicket> IssueTicketOnLink(Common::PlayerId playerId, const std::string& playerName,
-                                                                Clock::time_point now);
+    [[nodiscard]] std::optional<IssuedTicket> IssueTicketOnLink(Common::PlayerId playerId,
+                                                                const std::string& playerName, Clock::time_point now);
 
     // 맞고 아직 유효하면 그 계정 이름. 지우지 않는다(같은 계정의 앞 접속이 남아 306 으로 다시 올 수 있다).
     [[nodiscard]] std::optional<std::string> PeekTicket(Common::PlayerId playerId, const Common::BotToken& token,
@@ -54,7 +54,8 @@ public:
     void CancelTicket(Common::PlayerId playerId);
 
     // 맞고 유효하면 지우고 true(1회용). 인증 확정 직전에 부른다.
-    [[nodiscard]] bool TryConsumeTicket(Common::PlayerId playerId, const Common::BotToken& token, Clock::time_point now);
+    [[nodiscard]] bool TryConsumeTicket(Common::PlayerId playerId, const Common::BotToken& token,
+                                        Clock::time_point now);
 
     // 지금 링크가 보낸 것만 받는다.
     void AddDevBot(Core::SessionId linkId, const std::string& playerName, const Common::BotToken& token);
@@ -64,7 +65,8 @@ public:
     [[nodiscard]] size_t TicketCount() const;
 
 private:
-    [[nodiscard]] bool Matches(const Ticket& ticket, const Common::BotToken& token, Clock::time_point now) const noexcept;
+    [[nodiscard]] bool Matches(const Ticket& ticket, const Common::BotToken& token,
+                               Clock::time_point now) const noexcept;
     [[nodiscard]] static bool SameToken(const Common::BotToken& left, const Common::BotToken& right) noexcept;
 
     const std::chrono::milliseconds _ticketTtl;

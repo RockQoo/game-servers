@@ -27,7 +27,8 @@ namespace
 
         [[nodiscard]] std::optional<UnitId> FindNearestPlayer(const Position from, const float radius) const override
         {
-            if (nearestHitsLeft == 0 || !playerPresent || !playerAlive || std::hypot(player.x - from.x, player.y - from.y) > radius)
+            if (nearestHitsLeft == 0 || !playerPresent || !playerAlive
+                || std::hypot(player.x - from.x, player.y - from.y) > radius)
             {
                 return std::nullopt;
             }
@@ -52,7 +53,8 @@ namespace
             {
                 return 0;
             }
-            const bool inside = playerPresent && playerAlive && std::hypot(player.x - self.x, player.y - self.y) <= spec.size;
+            const bool inside = playerPresent && playerAlive
+                && std::hypot(player.x - self.x, player.y - self.y) <= spec.size;
             areaAttacks += inside ? 1 : 0;
             return inside ? 1 : 0;
         }
@@ -70,8 +72,10 @@ namespace
         Common::SkillId lastSkill{};
         Common::SkillSpec lastSpec{};
         int32_t areaAttacks{};
-        int32_t areaAsks{};             // AttackArea 를 부른 횟수(맞혔든 아니든)
-        bool areaOnCooldown{false};     // 존이 "광역 기술 쿨다운 중"이라고 답하는 척(IsSkillReady false, AttackArea 0명)
+        // AttackArea 를 부른 횟수(맞혔든 아니든)
+        int32_t areaAsks{};
+        // 존이 "광역 기술 쿨다운 중"이라고 답하는 척(IsSkillReady false, AttackArea 0명)
+        bool areaOnCooldown{false};
         std::vector<std::pair<UnitId, float>> calls;
         float hpRatio{1.0f};
         // 0 이 되면 FindNearestPlayer 가 없다고 답한다(음수 = 제한 없음). 병렬 틱에서 플레이어가 그 사이 떠난 경우.
@@ -104,7 +108,8 @@ namespace
 
     TEST_F(MonsterAiComponentTest, ChasesAPlayerInsideTheAggroRadiusThenBitesInRange)
     {
-        _world.player = {60.0f, 50.0f};   // 10 떨어짐 < 어그로 12
+        // 10 떨어짐 < 어그로 12
+        _world.player = {60.0f, 50.0f};
         EXPECT_EQ(Step(), EMonsterActivity::Chase);
         EXPECT_EQ(_ai.GetTarget(), kPlayer);
         EXPECT_NEAR(_world.self.x, 50.0f + kMonsterSpec.speed * kTick, 1e-4f) << "한 틱에 속도 x 시간만큼";
@@ -120,7 +125,8 @@ namespace
 
     TEST_F(MonsterAiComponentTest, BeingHitFromOutsideTheAggroRadiusStillStartsAChase)
     {
-        _world.player = {70.0f, 50.0f};   // 20 떨어짐: 원거리로 맞았다
+        // 20 떨어짐: 원거리로 맞았다
+        _world.player = {70.0f, 50.0f};
         EXPECT_EQ(Step(), EMonsterActivity::Idle);
         _ai.OnAttacked(kPlayer);
         EXPECT_EQ(Step(), EMonsterActivity::Chase);

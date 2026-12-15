@@ -122,7 +122,8 @@ void ZoneNetworkProcessor::RecordGhostLatency(const int64_t sentAtUs)
 }
 
 FromWorldStreamBody ZoneNetworkProcessor::MakeBasicBody(const PacketId packetId, const Core::SessionId clientSessionId,
-                                                        const Common::PlayerId playerId, const std::span<const byte> payload)
+                                                        const Common::PlayerId playerId,
+                                                        const std::span<const byte> payload)
 {
     return FromWorldStreamBody{packetId, clientSessionId, playerId, std::vector<byte>(payload.begin(), payload.end()),
                                std::chrono::steady_clock::now()};
@@ -151,7 +152,8 @@ void ZoneNetworkProcessor::ReplyEcho(const Core::SessionId clientSessionId,
     Common::C2ZEcho request;
     if (!Common::FromBytes(request, innerPayload))
     {
-        return;   // 형식이 깨진 요청은 다른 패킷처럼 답하지 않는다
+        // 형식이 깨진 요청은 다른 패킷처럼 답하지 않는다
+        return;
     }
 
     Common::Z2CEcho reply;

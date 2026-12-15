@@ -144,7 +144,8 @@ namespace
     {
         std::vector<byte> frames = BuildFrame(uint16_t{1}, Bytes("ok"), kLimit);
         const auto before = frames;
-        EXPECT_THROW(Core::AppendFrame(frames, uint16_t{2}, std::vector<byte>(size_t{kLimit} + 1), kLimit), CoreException);
+        EXPECT_THROW(Core::AppendFrame(frames, uint16_t{2}, std::vector<byte>(size_t{kLimit} + 1), kLimit),
+                     CoreException);
         EXPECT_EQ(frames, before);
     }
 
@@ -190,9 +191,11 @@ namespace
         PacketHeader header{};
         std::vector<byte> payload;
 
-        buffer.Append(std::span(frame).first(3));  // 헤더 반
+        // 헤더 반
+        buffer.Append(std::span(frame).first(3));
         EXPECT_FALSE(buffer.TryExtract(header, payload));
-        buffer.Append(std::span(frame).subspan(3, 5));  // 헤더 나머지 + 본문 2바이트
+        // 헤더 나머지 + 본문 2바이트
+        buffer.Append(std::span(frame).subspan(3, 5));
         EXPECT_FALSE(buffer.TryExtract(header, payload));
         buffer.Append(std::span(frame).subspan(8));
         ASSERT_TRUE(buffer.TryExtract(header, payload));
@@ -322,9 +325,11 @@ namespace
 
     struct FeedResult
     {
-        int32_t growths{0};       // 용량이 커진 횟수(재할당·복사). 놓기(용량 0)는 세지 않는다
+        // 용량이 커진 횟수(재할당·복사). 놓기(용량 0)는 세지 않는다
+        int32_t growths{0};
         int32_t extracted{0};
-        size_t maxCapacity{0};    // 넣는 동안 가장 컸던 용량
+        // 넣는 동안 가장 컸던 용량
+        size_t maxCapacity{0};
     };
 
     // Session 처럼 Append 마다 TryExtract 로 다 꺼낸다. nextChunk(offset) 가 이번 조각 크기(1 ~ kChunk)를 돌려준다.
@@ -423,13 +428,16 @@ namespace
         {
             if (offset == 0)
             {
-                return 10;   // 헤더 + 본문 4바이트만 먼저 완료
+                // 헤더 + 본문 4바이트만 먼저 완료
+                return 10;
             }
             if (offset < frameSize - 1)
             {
-                return std::min(kChunk, frameSize - 1 - offset);   // 프레임 끝 1바이트 앞까지
+                // 프레임 끝 1바이트 앞까지
+                return std::min(kChunk, frameSize - 1 - offset);
             }
-            return kChunk;   // 남은 1바이트 + 다음 프레임 4095바이트를 한 조각으로
+            // 남은 1바이트 + 다음 프레임 4095바이트를 한 조각으로
+            return kChunk;
         });
         EXPECT_EQ(result.growths, 1) << "1MB 프레임 하나에 한 번만 자란다";
         EXPECT_EQ(result.extracted, 2);
@@ -472,7 +480,8 @@ namespace
         const auto stream = Concat({small, BuildFrame(uint16_t{2}, std::vector<byte>(300'000), kLimit),
                                     BuildFrame(uint16_t{3}, std::vector<byte>(8'000), kLimit)});
         PacketBuffer buffer(kLimit);
-        buffer.Append(std::span(stream).first(3'000));   // 작은 프레임 앞부분만(이것으로 버퍼가 작은 프레임 + 조각 하나 = 8096 으로 자란다)
+        // 작은 프레임 앞부분만(이것으로 버퍼가 작은 프레임 + 조각 하나 = 8096 으로 자란다)
+        buffer.Append(std::span(stream).first(3'000));
         const auto result = FeedWith(buffer, std::span(stream).subspan(3'000), kFixedChunk);
         EXPECT_EQ(result.growths, 1) << "작은 프레임 끝 + 큰 프레임 헤더가 한 조각으로 와도 큰 프레임에 한 번";
         EXPECT_EQ(result.extracted, 3);
@@ -488,7 +497,8 @@ namespace
         ASSERT_EQ(FeedWith(buffer, warmUp, kFixedChunk).extracted, 1);
         ASSERT_EQ(buffer.Capacity(), 8'230u);
 
-        const auto head = BuildFrame(uint16_t{1}, std::vector<byte>(7'500 - PacketHeader::HeaderSize()), kLimit);   // 7500바이트
+        // 7500바이트
+        const auto head = BuildFrame(uint16_t{1}, std::vector<byte>(7'500 - PacketHeader::HeaderSize()), kLimit);
         const auto big = BuildFrame(uint16_t{2}, std::vector<byte>(300'000), kLimit);
         const auto stream = Concat({head, big});
         // 4096 + 2904 = head 앞 7000바이트(버퍼 안). 다음 4096 조각 = head 남은 500 + big 앞 3596 -> 쌓인 7000 + 4096 > 8230 이라 키운다.
@@ -505,7 +515,8 @@ namespace
     TEST(PacketBufferTest, WorstCaseCapacityIsTheLimitPlusOneChunk)
     {
         constexpr uint32_t kClientLimit = 64 * 1024;
-        constexpr size_t kWorst = PacketHeader::HeaderSize() + kClientLimit + kChunk;   // 69638
+        // 69638
+        constexpr size_t kWorst = PacketHeader::HeaderSize() + kClientLimit + kChunk;
         const auto frame = BuildFrame(uint16_t{1}, std::vector<byte>(kClientLimit), kClientLimit);
         const auto frameSize = frame.size();
         {
@@ -537,7 +548,8 @@ namespace
             int32_t frames = 0;
             for (; frames < 30; ++frames)
             {
-                const auto size = pick(random) == 0 ? kClientLimit : (pick(random) == 0 ? bodySize(random) : bodySize(random) % 300);
+                const auto size = pick(random) == 0 ? kClientLimit
+                                                    : (pick(random) == 0 ? bodySize(random) : bodySize(random) % 300);
                 const auto one = BuildFrame(uint16_t{1}, std::vector<byte>(size), kClientLimit);
                 stream.insert(stream.end(), one.begin(), one.end());
             }
@@ -586,7 +598,8 @@ namespace
         PacketHeader header{};
         std::vector<byte> payload;
         ASSERT_TRUE(buffer.TryExtract(header, payload));
-        const uint16_t id = header.id;   // pack(1) 필드라 값으로 꺼내 비교한다
+        // pack(1) 필드라 값으로 꺼내 비교한다
+        const uint16_t id = header.id;
         EXPECT_EQ(id, 2);
         EXPECT_EQ(payload, Bytes("next"));
         EXPECT_EQ(buffer.Capacity(), 0u) << "그 뒤 다 비면 놓는다";

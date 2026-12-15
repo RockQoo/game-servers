@@ -38,15 +38,18 @@ namespace
     // ── 칸은 모델마다 하나 ── 칸 번호를 겹쳐 적어도 concept 는 막지 못하므로 모델 목록 검사가 막는다.
     static_assert(PlayerModelType<SameSlotAsMailProbeModel>);
     static_assert(CoversEachSlotOnce<EPlayerModel, MailModel, CurrencyModel, BagModel, LevelModel>());
-    static_assert(!CoversEachSlotOnce<EPlayerModel, MailModel, SameSlotAsMailProbeModel, BagModel, LevelModel>());   // 겹침
-    static_assert(!CoversEachSlotOnce<EPlayerModel, MailModel, CurrencyModel, BagModel>());                         // 빠짐
+    // 겹침
+    static_assert(!CoversEachSlotOnce<EPlayerModel, MailModel, SameSlotAsMailProbeModel, BagModel, LevelModel>());
+    // 빠짐
+    static_assert(!CoversEachSlotOnce<EPlayerModel, MailModel, CurrencyModel, BagModel>());
 
     class PlayerModelTest : public ::testing::Test
     {
     protected:
         [[nodiscard]] Player::SPtr MakeEmptyPlayer()
         {
-            return std::make_shared<Player>(_worldLink, ClientRoute{.clientSessionId = Core::SessionId{1}}, Common::PlayerId{1}, Common::ZoneId{1}, 0.0f, 0.0f,
+            return std::make_shared<Player>(_worldLink, ClientRoute{.clientSessionId = Core::SessionId{1}},
+                                            Common::PlayerId{1}, Common::ZoneId{1}, 0.0f, 0.0f,
                                             TestSupport::kTestClassSpec);
         }
 
@@ -63,29 +66,41 @@ namespace
 
         const Common::MailInfo kept{Common::MailId{2001}, "kept", "body", 1, 9'999'999'999};
         const Common::LevelInfo startLevel{.level = 1, .exp = 10};
-        const auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{1}, Common::PlayerId{1}, Common::ZoneId{1}, 0.0f, 0.0f,
-                                                    TestSupport::kTestClassSpec,
-                                                    TestSupport::PlayerStart{
-                                                        .level = startLevel,
-                                                        .currencies = {Common::CurrencyInfo{ECurrencyType::Gold, 100}},
-                                                        .items = {Common::ItemInfo{Common::ItemId{4097}, Common::ItemTemplateId{2}, 2}},
-                                                        .mails = {kept},
-                                                    });
+        const auto player = TestSupport::MakePlayer(
+            _worldLink, Core::SessionId{1}, Common::PlayerId{1}, Common::ZoneId{1}, 0.0f, 0.0f,
+            TestSupport::kTestClassSpec,
+            TestSupport::PlayerStart{
+                .level = startLevel,
+                .currencies = {Common::CurrencyInfo{ECurrencyType::Gold, 100}},
+                .items = {Common::ItemInfo{Common::ItemId{4097}, Common::ItemTemplateId{2}, 2}},
+                .mails = {kept},
+            });
         {
             ZoneUnitOfWork unitOfWork(player.get());
-            ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Common::MailInfo{{}, "new", "mail", 1, 9'999'999'999}, ZoneLimits{}.maxMailCount, unitOfWork),
+            ASSERT_EQ(player->Get<MailModel>().WLock()->AddMail(Common::MailInfo{{}, "new", "mail", 1, 9'999'999'999},
+                                                                ZoneLimits{}.maxMailCount, unitOfWork),
                       EErrorCode::Success);
-            ASSERT_EQ(player->Get<MailModel>().WLock()->RemoveMail(kept.mailId, unitOfWork, false), EErrorCode::Success);
-            ASSERT_EQ(player->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 50, unitOfWork), EErrorCode::Success);
-            ASSERT_EQ(player->Get<BagModel>().AddItem(Common::ItemTemplateId{2}, 3, ZoneLimits{}.maxItemStack, unitOfWork), EErrorCode::Success);    // 있던 묶음 2 -> 5
-            ASSERT_EQ(player->Get<BagModel>().AddItem(Common::ItemTemplateId{3}, 1, ZoneLimits{}.maxItemStack, unitOfWork), EErrorCode::Success);   // 새 묶음
+            ASSERT_EQ(player->Get<MailModel>().WLock()->RemoveMail(kept.mailId, unitOfWork, false),
+                      EErrorCode::Success);
+            ASSERT_EQ(player->Get<CurrencyModel>().AddCurrency(ECurrencyType::Gold, 50, unitOfWork),
+                      EErrorCode::Success);
+            // 있던 묶음 2 -> 5
+            ASSERT_EQ(
+                player->Get<BagModel>().AddItem(Common::ItemTemplateId{2}, 3, ZoneLimits{}.maxItemStack, unitOfWork),
+                EErrorCode::Success);
+            // 새 묶음
+            ASSERT_EQ(
+                player->Get<BagModel>().AddItem(Common::ItemTemplateId{3}, 1, ZoneLimits{}.maxItemStack, unitOfWork),
+                EErrorCode::Success);
             player->Get<LevelModel>().SetLevel(Common::LevelInfo{.level = 2, .exp = 0}, unitOfWork);
 
-            for (const auto type : {Common::ETaskType::MailAdd, Common::ETaskType::MailDel, Common::ETaskType::CurrencyUpdate,
-                                    Common::ETaskType::ItemCount, Common::ETaskType::ItemAdd, Common::ETaskType::LevelUpdate})
+            for (const auto type :
+                 {Common::ETaskType::MailAdd, Common::ETaskType::MailDel, Common::ETaskType::CurrencyUpdate,
+                  Common::ETaskType::ItemCount, Common::ETaskType::ItemAdd, Common::ETaskType::LevelUpdate})
             {
-                ASSERT_EQ(std::ranges::count(unitOfWork.GetTasks(), static_cast<uint16_t>(type), [](const auto& task) { return task->Kind(); }), 1)
-                    << "종류마다 태스크 하나: " << static_cast<uint16_t>(type);
+                ASSERT_EQ(std::ranges::count(unitOfWork.GetTasks(), static_cast<uint16_t>(type),
+                                             [](const auto& task) { return task->Kind(); }),
+                          1) << "종류마다 태스크 하나: " << static_cast<uint16_t>(type);
             }
 
             ASSERT_EQ(player->Get<CurrencyModel>().Get(ECurrencyType::Gold), 150);

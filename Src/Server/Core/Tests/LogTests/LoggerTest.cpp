@@ -23,7 +23,8 @@ namespace
         static void TearDownTestSuite()
         {
             std::error_code error;
-            std::filesystem::remove_all(s_path.parent_path(), error);  // 파일이 열려 있으면 실패해도 그만
+            // 파일이 열려 있으면 실패해도 그만
+            std::filesystem::remove_all(s_path.parent_path(), error);
         }
 
         // MSVC ifstream 은 기본이 공유 모드(_SH_DENYNO)라 Logger 가 연 채로도 읽힌다.
@@ -124,15 +125,18 @@ namespace
         EXPECT_EQ(count, kThreads * kPerThread);
     }
 
-    // 벤치: [Perf] 한 회차(줄 40개)를 쓰는 동안 레인 역할 스레드의 Info 한 줄이 Logger 잠금에서 얼마나 기다리나. 시간을 재므로 DISABLED_.
-    // 콘솔 비용은 실제 콘솔 창에서 봐야 한다(파이프로 받으면 콘솔 쓰기가 싸다):
-    //   start "" /wait LogTests.exe --gtest_also_run_disabled_tests --gtest_filter=*ContentionBench* --gtest_output=xml:<경로>
+    // 벤치: [Perf] 한 회차(줄 40개)를 쓰는 동안 레인 역할 스레드의 Info 한 줄이 Logger 잠금에서 얼마나 기다리나. 시간을
+    // 재므로 DISABLED_. 콘솔 비용은 실제 콘솔 창에서 봐야 한다(파이프로 받으면 콘솔 쓰기가 싸다):
+    //   start "" /wait LogTests.exe --gtest_also_run_disabled_tests --gtest_filter=*ContentionBench*
+    //   --gtest_output=xml:<경로>
     TEST_F(LoggerTest, DISABLED_PerfRoundContentionBench)
     {
-        constexpr int32_t kRoundLines = 40;                       // 프로세스 1 + 스레드 약 30 + 기타·할당·레인·네트워크·존
-        constexpr auto kRoundInterval = std::chrono::milliseconds(100);   // intervals.perf_ms 최소값
+        // 줄 40개 = 프로세스 1 + 스레드 약 30 + 기타·할당·레인·네트워크·존, 100ms = intervals.perf_ms 최소값
+        constexpr int32_t kRoundLines = 40;
+        constexpr auto kRoundInterval = std::chrono::milliseconds(100);
         constexpr auto kDuration = std::chrono::seconds(5);
-        const std::string padding(180, 'x');                       // 실제 [Perf] 줄 길이(약 200~300자)
+        // 실제 [Perf] 줄 길이(약 200~300자)
+        const std::string padding(180, 'x');
 
         // None = 바닥값, Separate = 줄마다 Write(줄마다 잠금 + 콘솔), OneWrite = 회차를 문자열 하나로 Write 한 번(콘솔 포함),
         // Batch = Logger::Batch(잠금 한 번에 파일만).
@@ -140,8 +144,9 @@ namespace
         const auto run = [&](const EMode mode, const std::string_view label)
         {
             std::atomic<bool> stop{false};
-            std::vector<int64_t> lane;      // 레인 스레드 Info 한 줄 쓰기 시간(ns)
-            std::vector<int64_t> rounds;    // 회차 하나 쓰기 시간(ns)
+            // 쓰기 시간(ns): lane = 레인 스레드 Info 한 줄, rounds = 회차 하나
+            std::vector<int64_t> lane;
+            std::vector<int64_t> rounds;
             std::jthread perf([&] {
                 auto next = std::chrono::steady_clock::now();
                 while (!stop.load())
@@ -197,11 +202,20 @@ namespace
             worker.join();
 
             std::ranges::sort(lane);
-            const auto at = [&](const double p) { return lane[std::min(lane.size() - 1, static_cast<size_t>(p * static_cast<double>(lane.size())))] / 1000; };
-            const auto roundAvgUs = rounds.empty() ? 0 : std::accumulate(rounds.begin(), rounds.end(), int64_t{0}) / static_cast<int64_t>(rounds.size()) / 1000;
+            const auto at = [&](const double p)
+            {
+                return lane[std::min(lane.size() - 1, static_cast<size_t>(p * static_cast<double>(lane.size())))]
+                    / 1000;
+            };
+            const auto roundAvgUs = rounds.empty() ? 0
+                                                   : std::accumulate(rounds.begin(), rounds.end(), int64_t{0})
+                    / static_cast<int64_t>(rounds.size()) / 1000;
             const auto roundMaxUs = rounds.empty() ? 0 : *std::ranges::max_element(rounds) / 1000;
-            std::printf("[ContentionBench] %s lane_n=%zu lane_p50=%lldus lane_p99=%lldus lane_p999=%lldus lane_max=%lldus round_avg=%lldus round_max=%lldus\n",
-                        std::string(label).c_str(), lane.size(), at(0.50), at(0.99), at(0.999), lane.back() / 1000, roundAvgUs, roundMaxUs);
+            std::printf(
+                "[ContentionBench] %s lane_n=%zu lane_p50=%lldus lane_p99=%lldus lane_p999=%lldus lane_max=%lldus "
+                "round_avg=%lldus round_max=%lldus\n",
+                std::string(label).c_str(), lane.size(), at(0.50), at(0.99), at(0.999), lane.back() / 1000, roundAvgUs,
+                roundMaxUs);
             RecordProperty(std::format("{}_lane_p50_us", label), std::to_string(at(0.50)));
             RecordProperty(std::format("{}_lane_p99_us", label), std::to_string(at(0.99)));
             RecordProperty(std::format("{}_lane_p999_us", label), std::to_string(at(0.999)));
@@ -265,7 +279,8 @@ namespace
                 const Logger::Batch nested;
                 LOG.Info(ELogCategory::Perf, inner);
             }
-            LOG.Info(ELogCategory::Perf, afterInner);   // 안쪽이 끝난 뒤에도 바깥 Batch 가 모은다
+            // 안쪽이 끝난 뒤에도 바깥 Batch 가 모은다
+            LOG.Info(ELogCategory::Perf, afterInner);
             Logger::Instance().Flush();
             EXPECT_FALSE((ReadFile().find(inner) != std::string::npos)) << "안쪽 Batch 가 끝나며 줄을 써 버렸다";
             EXPECT_FALSE((ReadFile().find(afterInner) != std::string::npos)) << "안쪽 Batch 가 끝나며 바깥 것의 모으기를 풀었다";

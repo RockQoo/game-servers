@@ -23,7 +23,9 @@ public static class WireTests
     {
         var w = new StringBuilder();
         Header(w, file);
-        w.Append("// 쓰면 이 바이트 / 이 바이트를 읽어 다시 쓰면 같은 바이트 / 한 바이트 모자라면 읽기 실패 / 고정 크기면 kWireBytes 와 같음(Tests::CheckWireBytes).").Append(Emitter.NewLine);
+        w.Append(
+            "// 쓰면 이 바이트 / 이 바이트를 읽어 다시 쓰면 같은 바이트 / 한 바이트 모자라면 읽기 실패 / 고정 크기면 kWireBytes 와 같음(Tests::CheckWireBytes).")
+            .Append(Emitter.NewLine);
         w.Append("// 같은 샘플·바이트를 C# 생성 테스트(Tools/ClientTests/Gen)도 본다.").Append(Emitter.NewLine);
         w.Append("#include \"Server/ZoneServer/Tests/WireBytesCheck.h\"").Append(Emitter.NewLine);
         w.Append(Emitter.NewLine);
@@ -40,7 +42,8 @@ public static class WireTests
                 w.Append($"    TEST({file.OutputName}BytesTest, {name})").Append(Emitter.NewLine);
                 w.Append("    {").Append(Emitter.NewLine);
                 w.Append($"        const auto sample = {sample.Cpp};").Append(Emitter.NewLine);
-                w.Append($"        Tests::CheckWireBytes(sample, \"{Convert.ToHexString(sample.Bytes)}\");").Append(Emitter.NewLine);
+                w.Append($"        Tests::CheckWireBytes(sample, \"{Convert.ToHexString(sample.Bytes)}\");")
+                    .Append(Emitter.NewLine);
                 w.Append("    }").Append(Emitter.NewLine);
             }
         }
@@ -53,7 +56,8 @@ public static class WireTests
     {
         var w = new StringBuilder();
         Header(w, file);
-        w.Append("// 쓰면 이 바이트 / 이 바이트를 읽어 다시 쓰면 같은 바이트 / 한 바이트 모자라면 읽기 실패 / 크기 계산이 맞음(PacketBytes.Check).").Append(Emitter.NewLine);
+        w.Append("// 쓰면 이 바이트 / 이 바이트를 읽어 다시 쓰면 같은 바이트 / 한 바이트 모자라면 읽기 실패 / 크기 계산이 맞음(PacketBytes.Check).")
+            .Append(Emitter.NewLine);
         w.Append("// 같은 샘플·바이트를 C++ 생성 테스트(Src/Server/ZoneServer/Tests/Gen)도 본다.").Append(Emitter.NewLine);
         w.Append("using GameClient.Net;").Append(Emitter.NewLine);
         w.Append(Emitter.NewLine);
@@ -74,7 +78,8 @@ public static class WireTests
             first = false;
             w.Append("    [TestMethod]").Append(Emitter.NewLine);
             w.Append($"    public void {info.CsName}() =>").Append(Emitter.NewLine);
-            w.Append($"        PacketBytes.Check({sample.Cs}, \"{Convert.ToHexString(sample.Bytes)}\");").Append(Emitter.NewLine);
+            w.Append($"        PacketBytes.Check({sample.Cs}, \"{Convert.ToHexString(sample.Bytes)}\");")
+                .Append(Emitter.NewLine);
         }
 
         w.Append('}').Append(Emitter.NewLine);
@@ -101,7 +106,8 @@ public static class WireTests
             csArgs.Add(sample.Cs);
         }
 
-        return new Sample($"{cppName}{{{string.Join(", ", cpp)}}}", $"new {Emitter.CsContainer}.{info.CsName}({string.Join(", ", csArgs)})", [.. bytes]);
+        return new Sample($"{cppName}{{{string.Join(", ", cpp)}}}",
+            $"new {Emitter.CsContainer}.{info.CsName}({string.Join(", ", csArgs)})", [.. bytes]);
     }
 
     private static Sample Of(WireType type, Int64? max, WireModel wire, Counter counter, bool cs)
@@ -118,11 +124,13 @@ public static class WireTests
             case EnumWire e:
                 {
                     var n = counter.Next();
-                    var values = e.Def.Groups.Where(g => !cs || g.Cs).SelectMany(g => g.Values).Where(v => !cs || v.Cs).ToList();
+                    var values =
+                        e.Def.Groups.Where(g => !cs || g.Cs).SelectMany(g => g.Values).Where(v => !cs || v.Cs).ToList();
                     var nonZero = values.Where(v => v.Value != 0).ToList();
                     var pool = nonZero.Count > 0 ? nonZero : values;
                     var pick = pool[n % pool.Count];
-                    return new Sample($"{e.Def.Name}::{pick.Name}", $"{e.Def.CsName}.{pick.Name}", Le(pick.Value, e.Prim.Size));
+                    return new Sample($"{e.Def.Name}::{pick.Name}", $"{e.Def.CsName}.{pick.Name}",
+                        Le(pick.Value, e.Prim.Size));
                 }
             case StringWire:
                 {
@@ -135,7 +143,9 @@ public static class WireTests
                     var n = counter.Next();
                     Byte[] data = [(Byte)(n % 256), (Byte)((n + 1) % 256), (Byte)((n + 2) % 256)];
                     return new Sample($"{{{string.Join(", ", data.Select(b => $"std::byte{{0x{b:X2}}}"))}}}",
-                        $"new byte[] {{ {string.Join(", ", data.Select(b => b.ToString(CultureInfo.InvariantCulture)))} }}", [.. Le(data.Length, 2), .. data]);
+                        $"new byte[] {{ " +
+                        $"{string.Join(", ", data.Select(b => b.ToString(CultureInfo.InvariantCulture)))} }}",
+                        [.. Le(data.Length, 2), .. data]);
                 }
             case StructWire s:
                 return StructSample(s.Info, wire, counter, cs, s.Info.Name);

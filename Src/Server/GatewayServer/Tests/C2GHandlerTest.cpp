@@ -17,7 +17,8 @@
 // 제품 수신 경로(Session::OnRecv)에 바이트를 넣는다(한 조각에 여러 프레임). 첫 패킷 시간 초과의 시계는 가짜다(AdvanceClock).
 namespace
 {
-    constexpr Core::SessionId kClientId = 100;   // SessionTap 이 1 부터 매기는 World 세션 id 와 겹치지 않게
+    // SessionTap 이 1 부터 매기는 World 세션 id 와 겹치지 않게
+    constexpr Core::SessionId kClientId = 100;
 
     class C2GHandlerTest : public ::testing::Test
     {
@@ -81,7 +82,8 @@ namespace
                 auto& chunk = bytes.emplace_back();
                 for (const auto& [id, payload] : frames)
                 {
-                    const auto frame = Core::BuildFrame(id, payload, static_cast<uint32_t>(Common::kMaxClientSendBodyBytes));
+                    const auto frame = Core::BuildFrame(id, payload,
+                                                        static_cast<uint32_t>(Common::kMaxClientSendBodyBytes));
                     chunk.insert(chunk.end(), frame.begin(), frame.end());
                 }
             }
@@ -107,7 +109,8 @@ namespace
         }
 
         // World 로 간 패킷은 헤더 id 가 그대로고 앞 8바이트가 세션ID 다.
-        [[nodiscard]] static uint16_t InnerIdOf(const TestSupport::SentFrame& frame, const Core::SessionId clientId = kClientId)
+        [[nodiscard]] static uint16_t InnerIdOf(const TestSupport::SentFrame& frame,
+                                                const Core::SessionId clientId = kClientId)
         {
             const auto view = Common::SplitClientSession(frame.payload);
             EXPECT_TRUE(view.has_value());
@@ -131,12 +134,14 @@ namespace
 
         static constexpr std::chrono::milliseconds kLoginTimeout{5000};
 
-        // TearDown 이 워커를 먼저 Stop·Join 한다. 함정: 열린 채 끝난 클라이언트 세션은 _sessions 가 쥐어 _worker·_handler 보다 늦게 해제된다. 지금은 Session 소멸자가
-        // 워커·처리기를 안 건드려 안전하다 -- 건드리게 되면 이 선언 순서를 다시 본다.
+        // TearDown 이 워커를 먼저 Stop·Join 한다. 함정: 열린 채 끝난 클라이언트 세션은 _sessions 가 쥐어
+        // _worker·_handler 보다 늦게 해제된다. 지금은 Session 소멸자가 워커·처리기를 안 건드려 안전하다 -- 건드리게
+        // 되면 이 선언 순서를 다시 본다.
         TestSupport::SessionTap _tap;
         Core::SessionManager _sessions;
         Core::SessionHolder _worldLink;
-        std::atomic<int64_t> _nowMs{1'000'000};   // 테스트 스레드·워커가 같이 읽는다
+        // 테스트 스레드·워커가 같이 읽는다
+        std::atomic<int64_t> _nowMs{1'000'000};
         C2GHandler _handler{_sessions, _worldLink, kLoginTimeout, [this] {
             return std::chrono::steady_clock::time_point{std::chrono::milliseconds{_nowMs.load()}};
         }};
@@ -234,8 +239,10 @@ namespace
         EXPECT_EQ(InnerIdOf(frames[1]), std::to_underlying(PacketId::G2WClientDisconnected));
     }
 
-    // 처리기 안 Close 뒤에는 다음 수신을 걸지 않아 제품에서 이 순서는 다른 스레드의 Close 뒤에만 생긴다. 여기서는 Gateway 쪽 결과만 본다:
-    // OnRecv 의 두 닫힘 확인 중 하나만 있어도 통과한다(맨 앞 확인은 NetworkTests SessionReceiveAfterCloseTest, 루프 조건은 NetworkTests CloseInsideHandlerStopsTheRestOfTheSameChunk 와 이 파일 AllowedPacketAfterAForbiddenOneInTheSameChunkIsNotRelayed).
+    // 처리기 안 Close 뒤에는 다음 수신을 걸지 않아 제품에서 이 순서는 다른 스레드의 Close 뒤에만 생긴다. 여기서는
+    // Gateway 쪽 결과만 본다: OnRecv 의 두 닫힘 확인 중 하나만 있어도 통과한다(맨 앞 확인은 NetworkTests
+    // SessionReceiveAfterCloseTest, 루프 조건은 NetworkTests CloseInsideHandlerStopsTheRestOfTheSameChunk 와 이 파일
+    // AllowedPacketAfterAForbiddenOneInTheSameChunkIsNotRelayed).
     TEST_F(C2GHandlerTest, AllowedPacketInTheNextChunkAfterAForbiddenOneIsNotRelayed)
     {
         ReceiveChunks({

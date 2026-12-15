@@ -16,8 +16,10 @@ public partial class WorldScreen
 
     private readonly List<NpcActor> _npcs = [];
     private readonly BagState _bag = new();
-    private NpcRow? _shopNpc;      // 열린 상점
-    private NpcRow? _shopTarget;   // 클릭해서 걸어가는 중인 상점
+    // 열린 상점
+    private NpcRow? _shopNpc;
+    // 클릭해서 걸어가는 중인 상점
+    private NpcRow? _shopTarget;
     private Int32 _myMp;
     private Int32 _myMaxMp;
     private readonly MpOrder _mpOrder = new();
@@ -27,7 +29,8 @@ public partial class WorldScreen
     private Int32 _potionsUsed;
     private Int32 _hpNotifies;
     private Int32 _mpNotifies;
-    private Int32 _mpSpent;   // 기술로 MP 가 줄어든 양(통지 차이로 센다)
+    // 기술로 MP 가 줄어든 양(통지 차이로 센다)
+    private Int32 _mpSpent;
     private readonly SortedDictionary<Int32, Int32> _shopErrors = [];
 
     // --shop-demo 단계: 상점 가기 → 사기 → 기술로 MP 쓰기 → 물약 먹기 → 팔기 → 끝.
@@ -285,7 +288,8 @@ public partial class WorldScreen
         _mpNotifies++;
         if (!_mpOrder.Accept(notify.ZoneId, notify.Seq))
         {
-            return;   // 늦게 닿은 옛 값이나 옛 존 통지
+            // 늦게 닿은 옛 값이나 옛 존 통지
+            return;
         }
 
         if (notify.MaxMp == _myMaxMp && notify.Mp < _myMp)
@@ -387,7 +391,8 @@ public partial class WorldScreen
                 break;
 
             case ShopDemoStep.Buy:
-                var reflect = _myClass.Skills.Select((skill, slot) => skill.IsSelf ? slot : -1).FirstOrDefault(slot => slot >= 0, -1);
+                var reflect = _myClass.Skills.Select((skill, slot) => skill.IsSelf ? slot : -1)
+                    .FirstOrDefault(slot => slot >= 0, -1);
                 NextShopDemoStep(ShopDemoStep.SpendMp, "데모: 반사 처치(키 4)로 MP를 씁니다.");
                 if (reflect >= 0)
                 {
@@ -399,7 +404,8 @@ public partial class WorldScreen
             case ShopDemoStep.SpendMp:
                 if (_mpSpent == 0 && !stuck)
                 {
-                    return;   // 기술의 MP 통지를 기다린다
+                    // 기술의 MP 통지를 기다린다
+                    return;
                 }
 
                 NextShopDemoStep(ShopDemoStep.Drink, "데모: HP 물약(5)과 MP 물약(6)을 먹습니다.");
@@ -451,7 +457,8 @@ public partial class WorldScreen
     }
 
     private string ShopSummary() =>
-        $"mp={_myMp}/{_myMaxMp} mpSpent={_mpSpent} mpNotifies={_mpNotifies} hpNotifies={_hpNotifies} npcs={_npcs.Count} " +
+        $"mp={_myMp}/{_myMaxMp} mpSpent={_mpSpent} mpNotifies={_mpNotifies} hpNotifies={_hpNotifies} " +
+        $"npcs={_npcs.Count} " +
         $"shop=bought:{_bought},sold:{_sold},soldGold:{_soldGold},used:{_potionsUsed} " +
         $"shopErrors={string.Join(",", _shopErrors.Select(pair => $"{pair.Key}:{pair.Value}"))} shopDemo={_shopDemo}";
 
@@ -493,7 +500,8 @@ public partial class WorldScreen
                 if (!_resting)
                 {
                     _resting = true;
-                    _restUntil = now + 2 + (_step % 3);   // 도착하면 2~4초 쉰다
+                    // 도착하면 2~4초 쉰다
+                    _restUntil = now + 2 + (_step % 3);
                 }
 
                 if (now < _restUntil)

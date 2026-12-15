@@ -31,7 +31,8 @@ namespace Core
 
     // 표에 없는 값이면 빈 문자열.
     template <typename TEnum, size_t N>
-    [[nodiscard]] constexpr std::string_view NameOf(const std::array<EnumName<TEnum>, N>& names, const TEnum value) noexcept
+    [[nodiscard]] constexpr std::string_view NameOf(const std::array<EnumName<TEnum>, N>& names,
+                                                    const TEnum value) noexcept
     {
         for (const auto& entry : names)
         {

@@ -5,8 +5,10 @@
 // 설정(ZoneConfig)과 존(Zone::SetKillLootGrant)이 같이 쓰는 값이라 가벼운 이 헤더에 둔다.
 enum class EKillLootGrant : uint8_t
 {
-    Off,       // 바닥에만(줍기)
-    Reflect,   // 반사 처치로 죽인 것만
+    // 바닥에만(줍기)
+    Off,
+    // 반사 처치로 죽인 것만
+    Reflect,
     All,
 };
 
@@ -68,7 +70,8 @@ struct ZoneLimits
 // 필드를 나열하지 않고 통째로 넘기는 이유: zones.csv 에 열이 늘어도 받는 쪽 시그니처를 고치지 않게.
 struct ZoneDef
 {
-    using Key = Common::ZoneId;   // GetGameData().Get<ZoneDef>(zoneId)
+    // GetGameData().Get<ZoneDef>(zoneId)
+    using Key = Common::ZoneId;
 
     Common::ZoneId zoneId;
     float xMin;

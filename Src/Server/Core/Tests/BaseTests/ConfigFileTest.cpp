@@ -49,7 +49,8 @@ namespace
             "host = 10.0.0.1   # 줄 끝 주석\r\n"
             "\r\n"
             "  port=7100\r\n"
-            "name = a#b\r\n"  // 앞에 공백 없는 # 는 값의 일부
+            // 앞에 공백 없는 # 는 값의 일부
+            "name = a#b\r\n"
             "workers = 4\n"
             "interval = 250\n");
 
@@ -107,8 +108,11 @@ namespace
         EXPECT_EQ(config.GetMillisecondsOrOff("low", milliseconds{5}, kMin, kMax), kMin);
         EXPECT_EQ(config.GetMillisecondsOrOff("high", milliseconds{5}, kMin, kMax), kMax);
         EXPECT_EQ(config.GetMillisecondsOrOff("missing", milliseconds{5}, kMin, kMax), milliseconds{5});
-        EXPECT_THROW(static_cast<void>(config.GetMillisecondsOrOff("tiny", milliseconds{0}, kMin, kMax)), CoreException);
-        EXPECT_THROW(static_cast<void>(config.GetMillisecondsOrOff("below", milliseconds{0}, kMin, kMax)), CoreException);
-        EXPECT_THROW(static_cast<void>(config.GetMillisecondsOrOff("over", milliseconds{0}, kMin, kMax)), CoreException);
+        EXPECT_THROW(static_cast<void>(config.GetMillisecondsOrOff("tiny", milliseconds{0}, kMin, kMax)),
+                     CoreException);
+        EXPECT_THROW(static_cast<void>(config.GetMillisecondsOrOff("below", milliseconds{0}, kMin, kMax)),
+                     CoreException);
+        EXPECT_THROW(static_cast<void>(config.GetMillisecondsOrOff("over", milliseconds{0}, kMin, kMax)),
+                     CoreException);
     }
 }

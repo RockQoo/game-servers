@@ -6,10 +6,14 @@
 // 담당 존마다 처리기가 네 벌 있다.
 struct ZoneLaneTarget final
 {
-    Core::ProcessorId lb{};         // World 링크 수신구. 봉투만 까고 넘긴다
-    Core::ProcessorId basic{};      // 판단·예약 + 입·퇴장
-    Core::ProcessorId tick{};       // 적분·경계 판정·만기
-    Core::ProcessorId broadcast{};  // 팬아웃 전송
+    // World 링크 수신구. 봉투만 까고 넘긴다
+    Core::ProcessorId lb{};
+    // 판단·예약 + 입·퇴장
+    Core::ProcessorId basic{};
+    // 적분·경계 판정·만기
+    Core::ProcessorId tick{};
+    // 팬아웃 전송
+    Core::ProcessorId broadcast{};
 
     // 존 서수 그대로다: 존마다 TICK 레인이 하나라 한 존의 틱이 밀려도 다른 존의 박자가 안 밀린다.
     Core::OwnerId tickOwner{};

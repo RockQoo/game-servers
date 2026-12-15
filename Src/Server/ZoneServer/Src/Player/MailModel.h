@@ -17,7 +17,8 @@ class MailModel
 {
 public:
     static constexpr EPlayerModel kSlot = EPlayerModel::Mail;
-    static constexpr bool kLocked = true;   // BASIC 요청 + TICK 만료, 두 레인이 만진다
+    // BASIC 요청 + TICK 만료, 두 레인이 만진다
+    static constexpr bool kLocked = true;
 
     // 시작 상태는 생성자로만 받는다: InsertMail 로 넣으면 태스크가 남아 방금 받은 우편을 도로 DB 에 쓰고 클라이언트에 추가로 통지한다.
     explicit MailModel(std::vector<Common::MailInfo>&& initial);
@@ -33,7 +34,8 @@ public:
 
     // 조회와 삭제가 이 함수 안이라 호출부가 잡은 쓰기 잠금 한 번으로 끝난다(그 사이 BASIC 이 못 끼어든다). 남은 것은 다음에 이어 지운다.
     // 지금은 늘 Success 지만 반환형은 다른 변경 함수와 같은 모양으로 둔다.
-    [[nodiscard]] EErrorCode RemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork);
+    [[nodiscard]] EErrorCode RemoveExpiredMails(const int64_t nowUt, const size_t maxCount,
+                                                Core::UnitOfWork& unitOfWork);
 
     [[nodiscard]] size_t Count() const noexcept { return _mails.size(); }
 
@@ -57,7 +59,8 @@ public:
 
     // 먼저 미루고 지운다: 그 뒤 작업이 되돌려져도 미룬 것이 남아 되돌린 우편을 다음 틱에 또 지우다 실패하지 않는다.
     // 전제: 작업 단위가 성공했을 때만 호출부가 ZoneUnitOfWork::OnCommitted 에서 ClearExpiryRetry 로 푼다(성공은 소멸자에서 정해진다).
-    [[nodiscard]] EErrorCode PostponeAndRemoveExpiredMails(const int64_t nowUt, const size_t maxCount, Core::UnitOfWork& unitOfWork);
+    [[nodiscard]] EErrorCode PostponeAndRemoveExpiredMails(const int64_t nowUt, const size_t maxCount,
+                                                           Core::UnitOfWork& unitOfWork);
 
     void ClearExpiryRetry() noexcept
     {
@@ -81,6 +84,7 @@ private:
     int64_t _nextExpireUt{kNoExpire};
 
     static constexpr int64_t kExpiryRetryMaxSec = 60;
-    int64_t _expiryRetryUt{};     // 이 시각(초) 전에는 만료를 보지 않는다. 0 = 미루지 않음
+    // 이 시각(초) 전에는 만료를 보지 않는다. 0 = 미루지 않음
+    int64_t _expiryRetryUt{};
     uint32_t _expiryFailures{};
 };

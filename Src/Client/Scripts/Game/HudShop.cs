@@ -105,7 +105,8 @@ public partial class Hud
             }
 
             sellable++;
-            AddTradeRow(_sellRows, stack.TemplateId, $"{item.Name} x{stack.Count}", $"개당 {item.SellPrice:N0} G", stack.Count, "팔기",
+            AddTradeRow(_sellRows, stack.TemplateId, $"{item.Name} x{stack.Count}", $"개당 {item.SellPrice:N0} G",
+                stack.Count, "팔기",
                 count => _world.SellToShop(stack.ItemId, count));
         }
 
@@ -116,14 +117,22 @@ public partial class Hud
     }
 
     /// <param name="max">고를 수 있는 최대 개수. 0 이면 단추를 끈다(골드가 모자람).</param>
-    private static void AddTradeRow(Control parent, UInt16 type, string name, string price, Int32 max, string action, Action<Int32> onTrade)
+    private static void AddTradeRow(Control parent, UInt16 type, string name, string price, Int32 max, string action,
+        Action<Int32> onTrade)
     {
         var row = UiKit.HBox(parent, 10);
         row.AddChild(new ColorRect { CustomMinimumSize = new Vector2(18, 18), Color = LootView.ColorOf(type) });
         var label = UiKit.Label(row, name, 15);
         label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         UiKit.Label(row, price, 14, LootView.ColorOf(LootView.Gold));
-        var count = new SpinBox { MinValue = 1, MaxValue = Math.Max(1, max), Value = 1, Editable = max > 0, CustomMinimumSize = new Vector2(80, 0) };
+        var count = new SpinBox
+        {
+            MinValue = 1,
+            MaxValue = Math.Max(1, max),
+            Value = 1,
+            Editable = max > 0,
+            CustomMinimumSize = new Vector2(80, 0)
+        };
         row.AddChild(count);
         var button = UiKit.Button(row, action, () => onTrade((Int32)count.Value));
         button.Disabled = max <= 0;

@@ -9,12 +9,16 @@
 struct SkillArea final
 {
     Common::ESkillShape shape{Common::ESkillShape::Circle};
-    Common::Position origin{};     // 원 중심 / 부채꼴 꼭짓점 / 직선 시작
-    float dirX{1.0f};              // 조준 방향(길이 1). 시전자와 조준점이 겹치면 +x
+    // 원 중심 / 부채꼴 꼭짓점 / 직선 시작
+    Common::Position origin{};
+    // 조준 방향(길이 1). 시전자와 조준점이 겹치면 +x
+    float dirX{1.0f};
     float dirY{0.0f};
     float size{};
-    float halfAngleRad{};          // 부채꼴 반각
-    float halfWidth{};             // 직선 반폭
+    // 부채꼴 반각
+    float halfAngleRad{};
+    // 직선 반폭
+    float halfWidth{};
 
     // 조준은 사거리 + 여유까지 받아 주지만 원+대상의 중심이 그만큼 멀어지면 모양에 여유가 두 번 붙어 시전자 Near 밖까지 덮는다.
     // 당겨도 조준한 대상은 중심에서 여유 안이라 그대로 맞는다. 부채꼴·직선은 방향만 쓰므로 바뀌지 않는다.
@@ -22,7 +26,8 @@ struct SkillArea final
                                                          const Common::Position aim) noexcept;
 
     // aim 은 AimWithinRange 를 거쳐 쓴다(이미 당긴 값이어도 같다).
-    [[nodiscard]] static SkillArea For(const Common::SkillSpec& spec, const Common::Position caster, const Common::Position aim) noexcept;
+    [[nodiscard]] static SkillArea For(const Common::SkillSpec& spec, const Common::Position caster,
+                                       const Common::Position aim) noexcept;
 
     [[nodiscard]] bool Contains(const Common::Position point, const float slack) const noexcept;
 

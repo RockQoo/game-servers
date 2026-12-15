@@ -13,13 +13,16 @@ public:
     struct Input
     {
         bool dead{};
-        Common::Position from;   // 마지막으로 받아들인 요청 좌표(서버가 확정한 좌표가 아니다 -- MoveComponent 주석)
+        // 마지막으로 받아들인 요청 좌표(서버가 확정한 좌표가 아니다 -- MoveComponent 주석)
+        Common::Position from;
         Common::Position to;
-        float budget{};          // 지금 쓸 수 있는 이동 거리(MoveBudget::Refill 뒤)
+        // 지금 쓸 수 있는 이동 거리(MoveBudget::Refill 뒤)
+        float budget{};
     };
 
     // 통과하면 이동 거리(예산에서 깎을 양)를 돌려준다.
-    [[nodiscard]] static std::expected<float, Common::EMoveReject> Validate(const Input& input, const ZoneLimits& limits) noexcept;
+    [[nodiscard]] static std::expected<float, Common::EMoveReject> Validate(const Input& input,
+                                                                            const ZoneLimits& limits) noexcept;
 };
 
 // 시간이 지나면 쌓이고 움직이면 깎이는 이동 거리. 시각은 서버가 받은 시각이다(패킷에 클라이언트 시각이 없다).
