@@ -9,6 +9,12 @@
 #include "Server/Common/Src/NodeId.h"
 #include "Server/Core/Src/Base/RUID.h"
 
+namespace
+{
+    // --idtest <노드번호> <스레드수> <스레드당개수> 까지 있어야 하는 인자 수(실행 파일 이름 포함)
+    constexpr int32_t kIdTestArgCount = 5;
+}
+
 int main(const int argc, char* argv[])
 {
     // Debug 는 끈다(RunServerMain 은 Info): UnitOfWork 태스크 로그처럼 요청량에 비례해 늘어나는 항목이 있다.
@@ -24,7 +30,7 @@ int main(const int argc, char* argv[])
 
         if (argc > 1 && std::string_view(argv[1]) == "--idtest")
         {
-            if (argc < 5)
+            if (argc < kIdTestArgCount)
             {
                 std::cout << "사용법: WorldServer.exe --idtest <노드번호> <스레드수> <스레드당개수> [random]\n";
                 return EXIT_FAILURE;

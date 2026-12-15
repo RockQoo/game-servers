@@ -10,6 +10,9 @@ namespace
     {
         throw Core::CoreException(Core::ECoreErrorCode::InvalidArgument, std::move(message));
     }
+
+    // 부채꼴 전체 각의 상한(한 바퀴)
+    constexpr float kMaxFanAngleDeg = 360.0f;
 }
 
 std::string ValidateSkill(const Common::SkillSpec& spec)
@@ -56,7 +59,7 @@ std::string ValidateSkill(const Common::SkillSpec& spec)
         if (spec.size <= 0.0f) { return "size fan·line 은 크기가 있어야 한다"; }
         // 조준한 대상이 모양 안에 있어야 "그 대상 쪽으로 휘둘렀는데 그 대상은 안 맞음"이 없다.
         if (spec.range <= 0.0f || spec.range > spec.size) { return "range fan·line 의 사거리는 0 보다 크고 size 이하다"; }
-        if (spec.shape == Fan && (spec.angleDeg <= 0.0f || spec.angleDeg > 360.0f || spec.width != 0.0f))
+        if (spec.shape == Fan && (spec.angleDeg <= 0.0f || spec.angleDeg > kMaxFanAngleDeg || spec.width != 0.0f))
         {
             return "angle fan 은 0 보다 크고 360 이하, width 는 0 이다";
         }

@@ -12,6 +12,9 @@ namespace
 {
     // 밀린 몬스터가 서 있는 시간. 클라이언트가 미끄러지는 연출(약 0.2초)이 끝나고 조금 더.
     constexpr float kKnockedPauseSeconds = 0.4f;
+    constexpr float kMsPerSecond = 1000.0f;
+    // 밀기 방향을 정하지 못할 만큼 가까운 거리
+    constexpr float kMinKnockDirectionDistance = 0.01f;
 
     [[nodiscard]] float Distance(const Common::Position a, const Common::Position b) noexcept
     {
@@ -30,7 +33,8 @@ namespace
         {
             return std::chrono::milliseconds{0};
         }
-        return std::chrono::milliseconds{static_cast<int64_t>(std::lround(distance / spec.projectileSpeed * 1000.0f))};
+        return std::chrono::milliseconds{
+            static_cast<int64_t>(std::lround(distance / spec.projectileSpeed * kMsPerSecond))};
     }
 }
 
@@ -538,7 +542,7 @@ Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit, 
     const auto dx = from.x - hit.attackerAt.x;
     const auto dy = from.y - hit.attackerAt.y;
     const auto distance = std::hypot(dx, dy);
-    if (distance < 0.01f)
+    if (distance < kMinKnockDirectionDistance)
     {
         return from;
     }

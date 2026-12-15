@@ -1,6 +1,12 @@
 #include "pch.h"
 #include "Zone/ZonePerf.h"
 
+namespace
+{
+    constexpr double kNsPerMs = 1'000'000.0;
+    constexpr double kPercent = 100.0;
+}
+
 void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanoseconds elapsed,
                            const int64_t tickBypasses)
 {
@@ -9,13 +15,13 @@ void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanos
     const auto intervalNs = static_cast<double>(std::max<int64_t>(elapsed.count(), 1));
 
     // 시간은 ms(소수 둘째 자리). 틱 50ms 와 바로 견주려는 것이다.
-    const auto ms = [](const int64_t ns) { return std::format("{:.2f}", static_cast<double>(ns) / 1'000'000.0); };
+    const auto ms = [](const int64_t ns) { return std::format("{:.2f}", static_cast<double>(ns) / kNsPerMs); };
     const auto avg = [](const Core::HistogramSnapshot& s) { return s.count > 0 ? s.sum / s.count : 0; };
     // 단계마다 이 구간에서 쓴 비율(%, 100 = 그 존의 TICK 스레드가 그 단계만 했다).
     const auto phase = [&](const EPhase which)
     {
         const auto ns = _phaseNs[static_cast<size_t>(which)].value.exchange(0, std::memory_order_relaxed);
-        return std::format("{:.1f}", static_cast<double>(ns) * 100.0 / intervalNs);
+        return std::format("{:.1f}", static_cast<double>(ns) * kPercent / intervalNs);
     };
     const auto take = [](Counter& counter) { return counter.value.exchange(0, std::memory_order_relaxed); };
     const auto ratio = [](const int64_t numerator, const int64_t denominator)

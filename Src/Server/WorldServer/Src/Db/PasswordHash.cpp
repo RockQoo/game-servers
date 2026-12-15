@@ -15,14 +15,34 @@ namespace
     // SHA-256
     constexpr size_t kHashLength = 32;
 
+    // base64: 3바이트(24비트)를 6비트 글자 4개로 쓴다.
+    constexpr int32_t kBase64BytesPerGroup = 3;
+    constexpr int32_t kBase64CharsPerGroup = 4;
+    constexpr int32_t kBase64BitsPerChar = 6;
+    constexpr int32_t kBase64CharMask = 0x3F;
+    // 묶음 안 글자 자리(첫째 ~ 셋째)를 꺼내는 이동. 넷째는 이동 없음.
+    constexpr int32_t kFirstCharShift = 18;
+    constexpr int32_t kSecondCharShift = 12;
+    constexpr int32_t kThirdCharShift = 6;
+    // 묶음 안 바이트 자리(첫째·둘째)를 넣는 이동. 셋째는 이동 없음.
+    constexpr int32_t kFirstByteShift = 16;
+    constexpr int32_t kSecondByteShift = 8;
+    constexpr int32_t kBitsPerByte = 8;
+    constexpr int32_t kByteMask = 0xFF;
+    // 알파벳 안 구역 시작: A~Z 0, a~z 26, 0~9 52, '+' 62, '/' 63
+    constexpr int32_t kLowerFirstIndex = 26;
+    constexpr int32_t kDigitFirstIndex = 52;
+    constexpr int32_t kPlusIndex = 62;
+    constexpr int32_t kSlashIndex = 63;
+
     // base64 를 직접 둔 이유: CryptStringToBinary 는 crypt32.lib 의존이 늘고 하는 일은 30줄이다.
     [[nodiscard]] int32_t DecodeChar(const char character) noexcept
     {
         if (character >= 'A' && character <= 'Z') { return character - 'A'; }
-        if (character >= 'a' && character <= 'z') { return character - 'a' + 26; }
-        if (character >= '0' && character <= '9') { return character - '0' + 52; }
-        if (character == '+') { return 62; }
-        if (character == '/') { return 63; }
+        if (character >= 'a' && character <= 'z') { return character - 'a' + kLowerFirstIndex; }
+        if (character >= '0' && character <= '9') { return character - '0' + kDigitFirstIndex; }
+        if (character == '+') { return kPlusIndex; }
+        if (character == '/') { return kSlashIndex; }
         return -1;
     }
 
@@ -32,32 +52,32 @@ namespace
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
         std::string out;
-        out.reserve((data.size() + 2) / 3 * 4);
+        out.reserve((data.size() + 2) / kBase64BytesPerGroup * kBase64CharsPerGroup);
 
         size_t index = 0;
-        for (; index + 2 < data.size(); index += 3)
+        for (; index + 2 < data.size(); index += kBase64BytesPerGroup)
         {
-            const uint32_t triple = (static_cast<uint32_t>(data[index]) << 16)
-                                    | (static_cast<uint32_t>(data[index + 1]) << 8)
+            const uint32_t triple = (static_cast<uint32_t>(data[index]) << kFirstByteShift)
+                                    | (static_cast<uint32_t>(data[index + 1]) << kSecondByteShift)
                                     | static_cast<uint32_t>(data[index + 2]);
-            out.push_back(kAlphabet[(triple >> 18) & 0x3F]);
-            out.push_back(kAlphabet[(triple >> 12) & 0x3F]);
-            out.push_back(kAlphabet[(triple >> 6) & 0x3F]);
-            out.push_back(kAlphabet[triple & 0x3F]);
+            out.push_back(kAlphabet[(triple >> kFirstCharShift) & kBase64CharMask]);
+            out.push_back(kAlphabet[(triple >> kSecondCharShift) & kBase64CharMask]);
+            out.push_back(kAlphabet[(triple >> kThirdCharShift) & kBase64CharMask]);
+            out.push_back(kAlphabet[triple & kBase64CharMask]);
         }
 
         // .NET Convert.ToBase64String 과 같은 '=' 채움이라 시드 해시와 형식이 섞여도 된다.
         if (const auto remaining = data.size() - index; remaining > 0)
         {
-            uint32_t triple = static_cast<uint32_t>(data[index]) << 16;
+            uint32_t triple = static_cast<uint32_t>(data[index]) << kFirstByteShift;
             if (remaining == 2)
             {
-                triple |= static_cast<uint32_t>(data[index + 1]) << 8;
+                triple |= static_cast<uint32_t>(data[index + 1]) << kSecondByteShift;
             }
 
-            out.push_back(kAlphabet[(triple >> 18) & 0x3F]);
-            out.push_back(kAlphabet[(triple >> 12) & 0x3F]);
-            out.push_back(remaining == 2 ? kAlphabet[(triple >> 6) & 0x3F] : '=');
+            out.push_back(kAlphabet[(triple >> kFirstCharShift) & kBase64CharMask]);
+            out.push_back(kAlphabet[(triple >> kSecondCharShift) & kBase64CharMask]);
+            out.push_back(remaining == 2 ? kAlphabet[(triple >> kThirdCharShift) & kBase64CharMask] : '=');
             out.push_back('=');
         }
 
@@ -67,7 +87,7 @@ namespace
     [[nodiscard]] bool TryDecodeBase64(const std::string_view text, std::vector<uint8_t>& outBytes)
     {
         outBytes.clear();
-        outBytes.reserve(text.size() * 3 / 4);
+        outBytes.reserve(text.size() * kBase64BytesPerGroup / kBase64CharsPerGroup);
 
         uint32_t accumulator = 0;
         int32_t bitsCollected = 0;
@@ -85,13 +105,13 @@ namespace
                 return false;
             }
 
-            accumulator = (accumulator << 6) | static_cast<uint32_t>(value);
-            bitsCollected += 6;
+            accumulator = (accumulator << kBase64BitsPerChar) | static_cast<uint32_t>(value);
+            bitsCollected += kBase64BitsPerChar;
 
-            if (bitsCollected >= 8)
+            if (bitsCollected >= kBitsPerByte)
             {
-                bitsCollected -= 8;
-                outBytes.push_back(static_cast<uint8_t>((accumulator >> bitsCollected) & 0xFF));
+                bitsCollected -= kBitsPerByte;
+                outBytes.push_back(static_cast<uint8_t>((accumulator >> bitsCollected) & kByteMask));
             }
         }
 

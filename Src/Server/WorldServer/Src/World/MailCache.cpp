@@ -9,15 +9,19 @@ namespace
             std::chrono::system_clock::now().time_since_epoch()).count();
     }
 
+    // 32비트 FNV-1a
+    constexpr uint32_t kFnvOffsetBasis = 2166136261u;
+    constexpr uint32_t kFnvPrime = 16777619u;
+
     // 원문을 로그에 남기지 않으므로 길이가 같고 글만 다른 두 값을 이것으로 가른다. std::hash 가 아닌 이유: 구현마다 값이 달라
     // 실행·빌드끼리 비교할 수 없다.
     [[nodiscard]] uint32_t ShortHash(const std::string_view text) noexcept
     {
-        uint32_t hash = 2166136261u;
+        uint32_t hash = kFnvOffsetBasis;
         for (const char ch : text)
         {
             hash ^= static_cast<uint8_t>(ch);
-            hash *= 16777619u;
+            hash *= kFnvPrime;
         }
         return hash;
     }

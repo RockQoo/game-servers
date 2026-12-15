@@ -69,7 +69,7 @@ public:
     {
         const auto db = _dbExecute.SnapshotAndReset();
         const auto values = _counters.Take();
-        const auto ms = [](const int64_t ns) { return std::format("{:.2f}", static_cast<double>(ns) / 1'000'000.0); };
+        const auto ms = [](const int64_t ns) { return std::format("{:.2f}", static_cast<double>(ns) / kNsPerMs); };
         LOG.Info(ELogCategory::Perf, "월드")
             .KV("Relays", values[kRelays])
             .KV("RelayFrames", values[kRelayFrames])
@@ -95,6 +95,8 @@ private:
     static constexpr size_t kDbCommands = 6;
     static constexpr size_t kDbFailures = 7;
     static constexpr size_t kCount = 8;
+
+    static constexpr double kNsPerMs = 1'000'000.0;
 
     Core::StripedCounters<kCount> _counters;
     Core::LatencyHistogram _dbExecute;

@@ -16,13 +16,19 @@ class BotGameData final
 public:
     struct ZoneBox
     {
+        // 가운데 = (최소 + 최대) x 이 값
+        static constexpr float kMidpointRatio = 0.5f;
+
         Common::ZoneId zoneId{};
         float minX{};
         float minY{};
         float maxX{};
         float maxY{};
 
-        [[nodiscard]] Common::Position Center() const noexcept { return {(minX + maxX) * 0.5f, (minY + maxY) * 0.5f}; }
+        [[nodiscard]] Common::Position Center() const noexcept
+        {
+            return {(minX + maxX) * kMidpointRatio, (minY + maxY) * kMidpointRatio};
+        }
         [[nodiscard]] bool Contains(const Common::Position& at) const noexcept
         {
             return at.x >= minX && at.x < maxX && at.y >= minY && at.y < maxY;

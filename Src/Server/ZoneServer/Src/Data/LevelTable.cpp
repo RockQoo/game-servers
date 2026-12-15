@@ -23,7 +23,7 @@ void LevelTable::OnLoaded(const Core::CsvFile& file)
         {
             Fail(std::format("{} 레벨은 1 부터 빈 칸 없이 하나씩이다: {} 자리에 {}", Where(at, "level"), expected, row.level));
         }
-        if (row.level == 1 && (row.hpPct != 100 || row.attackPct != 100))
+        if (row.level == 1 && (row.hpPct != LevelSpec::kHundredPercent || row.attackPct != LevelSpec::kHundredPercent))
         {
             Fail(std::format("{} 레벨 1 의 hp_pct·attack_pct 는 100 이어야 한다(직업 수치 그대로 시작): {}·{}",
                              Where(at, "hp_pct"), row.hpPct, row.attackPct));

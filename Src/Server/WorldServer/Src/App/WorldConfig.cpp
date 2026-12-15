@@ -7,10 +7,25 @@
 
 namespace
 {
+    // 환경 변수 값을 받는 버퍼(널 문자 포함)
+    constexpr size_t kEnvBufferChars = 1024;
+
+    // 설정 키마다 받는 범위. 밖이면 기동을 멈춘다.
+    constexpr int32_t kMinOfflineTicketTtlMs = 1000;
+    constexpr int32_t kMaxOfflineTicketTtlMs = 600'000;
+    constexpr int32_t kMaxChannelCapacity = 1'000'000;
+    constexpr int32_t kMaxDbAttempts = 10;
+    constexpr int32_t kMaxNameBytesLimit = 4096;
+    constexpr int32_t kMaxPasswordBytesLimit = 4096;
+    constexpr int32_t kMaxOfflineTokenFailuresLimit = 1000;
+    constexpr int32_t kMaxKeepAliveTimeoutMs = 3'600'000;
+    constexpr int32_t kMinKeepAliveCheckIntervalMs = 100;
+    constexpr int32_t kMaxKeepAliveCheckIntervalMs = 60'000;
+
     // std::getenv 는 /sdl 에서 C4996 이다. length 는 널 문자를 포함해 값이 있으면 2 이상이다.
     [[nodiscard]] std::optional<std::string> ReadEnv(const char* name)
     {
-        char buffer[1024]{};
+        char buffer[kEnvBufferChars]{};
         size_t length = 0;
         if (getenv_s(&length, buffer, sizeof(buffer), name) == 0 && length > 1)
         {
@@ -29,7 +44,8 @@ WorldConfig LoadConfig(const std::string& path)
     config.zonePort = file.GetPort("ports.zone", config.zonePort);
     config.botPort = file.GetPort("ports.bot", config.botPort);
     config.offlineTicketTtl = std::chrono::milliseconds{
-        file.GetInt64("offline.ticket_ttl_ms", config.offlineTicketTtl.count(), 1000, 600'000)};
+        file.GetInt64("offline.ticket_ttl_ms", config.offlineTicketTtl.count(), kMinOfflineTicketTtlMs,
+                      kMaxOfflineTicketTtlMs)};
     config.dataDir = file.GetString("data.dir", config.dataDir);
     config.bindAddress = file.GetString("ports.bind_address", config.bindAddress);
     config.ioThreadCount = file.GetSize("io_threads", config.ioThreadCount);
@@ -45,33 +61,37 @@ WorldConfig LoadConfig(const std::string& path)
 
     // Zone 과 같은 키 이름이다: 갈리면 한쪽만 바꿔 놓고 양쪽을 바꿨다고 착각한다.
     config.channelCapacity = static_cast<int32_t>(std::clamp<size_t>(
-        file.GetSize("channels.capacity", static_cast<size_t>(config.channelCapacity)), 1, 1'000'000));
+        file.GetSize("channels.capacity", static_cast<size_t>(config.channelCapacity)), 1, kMaxChannelCapacity));
     config.statsDumpInterval =
         file.GetMilliseconds("intervals.stats_dump_ms", config.statsDumpInterval);
     config.perfInterval = file.GetMillisecondsOrOff("intervals.perf_ms", config.perfInterval, Core::kMinPerfInterval,
                                                     Core::kMaxPerfInterval);
     config.shouldCountAllocs = file.GetInt64("perf.count_allocs", config.shouldCountAllocs ? 1 : 0, 0, 1) != 0;
 
-    config.dbMaxAttempts = static_cast<int32_t>(file.GetInt64("db.max_attempts", config.dbMaxAttempts, 1, 10));
+    config.dbMaxAttempts =
+        static_cast<int32_t>(file.GetInt64("db.max_attempts", config.dbMaxAttempts, 1, kMaxDbAttempts));
 
     // 글자 수 상한 32 = DB 컬럼 NVARCHAR(32)(LoginLimits 주석).
     auto& login = config.login;
     login.maxNameBytes = static_cast<size_t>(
-        file.GetInt64("login.max_name_bytes", static_cast<int64_t>(login.maxNameBytes), 1, 4096));
+        file.GetInt64("login.max_name_bytes", static_cast<int64_t>(login.maxNameBytes), 1, kMaxNameBytesLimit));
     login.maxNameChars = static_cast<size_t>(
         file.GetInt64("login.max_name_chars", static_cast<int64_t>(login.maxNameChars), 1,
                       static_cast<int64_t>(LoginLimits::kMaxNameCharsLimit)));
     login.maxPasswordBytes = static_cast<size_t>(
-        file.GetInt64("login.max_password_bytes", static_cast<int64_t>(login.maxPasswordBytes), 1, 4096));
+        file.GetInt64("login.max_password_bytes", static_cast<int64_t>(login.maxPasswordBytes), 1,
+                      kMaxPasswordBytesLimit));
     login.maxOfflineTokenFailures = static_cast<size_t>(file.GetInt64(
-        "login.max_offline_token_failures", static_cast<int64_t>(login.maxOfflineTokenFailures), 1, 1000));
+        "login.max_offline_token_failures", static_cast<int64_t>(login.maxOfflineTokenFailures), 1,
+        kMaxOfflineTokenFailuresLimit));
 
     // 범위 하나로 "0(끔) 또는 최소 이상"을 적을 수 없어 0 ~ 최대로 읽고 최소는 따로 본다.
     auto& keepAlive = config.keepAlive;
     keepAlive.timeout = std::chrono::milliseconds{
-        file.GetInt64("keepalive.timeout_ms", keepAlive.timeout.count(), 0, 3'600'000)};
+        file.GetInt64("keepalive.timeout_ms", keepAlive.timeout.count(), 0, kMaxKeepAliveTimeoutMs)};
     keepAlive.checkInterval = std::chrono::milliseconds{
-        file.GetInt64("keepalive.check_interval_ms", keepAlive.checkInterval.count(), 100, 60'000)};
+        file.GetInt64("keepalive.check_interval_ms", keepAlive.checkInterval.count(),
+                      kMinKeepAliveCheckIntervalMs, kMaxKeepAliveCheckIntervalMs)};
     if (keepAlive.timeout > std::chrono::milliseconds::zero())
     {
         // 더 짧으면 서 있는 정상 클라이언트가 존 ping 하나만 빠지거나 늦어도 끊긴다.

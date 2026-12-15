@@ -923,6 +923,9 @@ void Zone::SendGhostSync()
 
 namespace
 {
+    // 칸 번호 + 이 값 = 칸 가운데(칸 단위)
+    constexpr float kHalfCell = 0.5f;
+
     [[nodiscard]] std::vector<ClientRoute> ReceiversOf(const std::vector<Unit::SPtr>& units)
     {
         // 격자가 돌려준 목록만 센다. 여기서 만든 받는 사람 목록은 FanoutTo 로 move 되어 거기서 센다(두 번 세지 않게).
@@ -969,7 +972,7 @@ void Zone::SpawnMonsters(const std::span<const MonsterSpec* const> monsters)
     const float stepY = (_def.yMax - _def.yMin) / static_cast<float>(perSide);
     const auto toCellCenter = [](const float offset)
     {
-        return (std::floor(offset / AoiGrid::kCellSize) + 0.5f) * AoiGrid::kCellSize;
+        return (std::floor(offset / AoiGrid::kCellSize) + kHalfCell) * AoiGrid::kCellSize;
     };
     for (const auto index : std::views::iota(0, count))
     {

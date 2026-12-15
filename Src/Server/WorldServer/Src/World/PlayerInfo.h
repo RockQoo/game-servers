@@ -59,15 +59,15 @@ struct PlayerInfo
     [[nodiscard]] ZoneKey GetZoneKey() const noexcept
     {
         const auto packed = _zoneKey.load(std::memory_order_relaxed);
-        return ZoneKey{Common::ZoneId{static_cast<Common::ZoneId::ValueType>(packed >> 16)},
-                       Common::ChannelId{static_cast<Common::ChannelId::ValueType>(packed & 0xFFFF)}};
+        return ZoneKey{Common::ZoneId{static_cast<Common::ZoneId::ValueType>(packed >> ZoneKey::kChannelBits)},
+                       Common::ChannelId{static_cast<Common::ChannelId::ValueType>(packed & ZoneKey::kChannelMask)}};
     }
     [[nodiscard]] Common::ZoneId GetZoneId() const noexcept { return GetZoneKey().zoneId; }
 
     // 전제: 인원 수는 부르는 쪽(BasicProcessor::MoveToZone)이 같이 고친다.
     void SetZoneKey(const ZoneKey key) noexcept
     {
-        _zoneKey.store((static_cast<uint64_t>(key.zoneId.Value()) << 16) | key.channel.Value(),
+        _zoneKey.store((static_cast<uint64_t>(key.zoneId.Value()) << ZoneKey::kChannelBits) | key.channel.Value(),
                        std::memory_order_relaxed);
     }
 

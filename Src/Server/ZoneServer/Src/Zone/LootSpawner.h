@@ -18,7 +18,9 @@ public:
 
     struct Config
     {
-        std::chrono::milliseconds lifetime{30'000};
+        static constexpr std::chrono::milliseconds kDefaultLifetime{30'000};
+
+        std::chrono::milliseconds lifetime{kDefaultLifetime};
         uint32_t seed{std::random_device{}()};
     };
 

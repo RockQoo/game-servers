@@ -15,6 +15,8 @@ namespace BotBrain
         constexpr float kRangeMargin = 0.5f;
         // 주울 수 있는 거리(Common::kPickupRange)보다 조금 안쪽.
         constexpr float kPickupReach = Common::kPickupRange - 0.5f;
+        // 사냥 대상에게 다가갈 때 공격 거리의 이 비율까지 들어가 선다.
+        constexpr float kHuntStopRatio = 0.8f;
 
         [[nodiscard]] const SeenUnit* Nearest(const Context& context, const Common::EUnitKind kind, const float within)
         {
@@ -111,7 +113,7 @@ namespace BotBrain
             }
             const auto reach = std::max(context.attackRange - kRangeMargin, kRangeMargin);
             context.goal = monster->at;
-            context.stopAt = reach * 0.8f;
+            context.stopAt = reach * kHuntStopRatio;
             if (Distance(context.self, monster->at) <= reach && context.now >= context.memory->attackReadyAt)
             {
                 context.memory->attackReadyAt = context.now + context.attackCooldown;

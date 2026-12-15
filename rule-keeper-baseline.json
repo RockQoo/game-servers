@@ -4174,209 +4174,6 @@
       "count": 1
     },
     {
-      "fingerprint": "01c462328ef8fc0f209adbac58da49ab",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "brain.huntRange = static_cast<float>(file.GetDouble(\"brain.hunt_range\", brain.huntRange, 1.0, 200.0));",
-      "count": 1
-    },
-    {
-      "fingerprint": "07cc7455984a521ac290957fdfb428bc",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "file.GetInt64(\"brain.rest_cooldown_ms\", brain.restCooldown.count(), 0, 600'000)};",
-      "count": 1
-    },
-    {
-      "fingerprint": "104d7fda9367823adedcdc3a96477b51",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "/ 100.0f;",
-      "count": 1
-    },
-    {
-      "fingerprint": "16012e9fee252fd352dd151630a068b0",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "file.GetInt64(\"dev_bots.connect_interval_ms\", dev.connectInterval.count(), 0, 60'000)};",
-      "count": 1
-    },
-    {
-      "fingerprint": "31ac411650503c7821133095c4d0cf12",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "file.GetInt64(\"offline.max_bots\", static_cast<int64_t>(config.maxOfflineBots), 1, 10'000));",
-      "count": 1
-    },
-    {
-      "fingerprint": "3f57112ec072b3eabb2959869cc293fd",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "file.GetInt64(\"dev_bots.reconnect_ms\", dev.reconnectDelay.count(), 100, 600'000)};",
-      "count": 2
-    },
-    {
-      "fingerprint": "684f90345160ddb126b1ca5142bb9ea5",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "static_cast<int64_t>(brain.restBelowRatio * 100), 0, 100))",
-      "count": 2
-    },
-    {
-      "fingerprint": "763fcaa57fc16444f08a2057a684807f",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "dev.count = static_cast<size_t>(file.GetInt64(\"dev_bots.count\", static_cast<int64_t>(dev.count), 0, 10'000));",
-      "count": 1
-    },
-    {
-      "fingerprint": "7b08b6139222abdfaf901dda4a5a541d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "file.GetInt64(\"dev_bots.max_logging_in\", static_cast<int64_t>(dev.maxLoggingIn), 1, 1000));",
-      "count": 1
-    },
-    {
-      "fingerprint": "a0faca26a811a772fd103f0f5f3b2227",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "file.GetInt64(\"brain.rest_ms\", brain.restDuration.count(), 0, 600'000)};",
-      "count": 1
-    },
-    {
-      "fingerprint": "aacdda7b121cf82dff4e1e15bde79b15",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "brain.lootRange = static_cast<float>(file.GetDouble(\"brain.loot_range\", brain.lootRange, 1.0, 200.0));",
-      "count": 1
-    },
-    {
-      "fingerprint": "d35319a86305547d57819aa712c120ca",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "file.GetInt64(\"brain.leg_timeout_ms\", brain.legTimeout.count(), 0, 3'600'000)};",
-      "count": 1
-    },
-    {
-      "fingerprint": "d60eb53722ca2a3cead1b12f2d93e6ef",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "brain.speedRatio = static_cast<float>(file.GetDouble(\"brain.speed_ratio\", brain.speedRatio, 0.1, 1.0));",
-      "count": 1
-    },
-    {
-      "fingerprint": "edf1718ae0120bba0a9cca5fe7247548",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.cpp",
-      "text": "file.GetInt64(\"login_timeout_ms\", config.loginTimeout.count(), 1000, 600'000)};",
-      "count": 2
-    },
-    {
-      "fingerprint": "09698eb748d0cb95a8a5a90ce4aa2513",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "uint16_t gatewayPort{9000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "10362d15566fb7e277470699d124c2ab",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "float lootRange{20.0f};",
-      "count": 1
-    },
-    {
-      "fingerprint": "2b175ece52425ddf5916d54c57b04b3f",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "size_t maxLoggingIn{4};",
-      "count": 1
-    },
-    {
-      "fingerprint": "42823c75218b7c99306845620b9f6531",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "size_t randomPoints{4};",
-      "count": 1
-    },
-    {
-      "fingerprint": "558aba78ba076aa8f483090ce7c80f4b",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "std::chrono::milliseconds restDuration{8000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "5dcefc5f8e8096e9d8e309e543a3907e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "std::chrono::milliseconds legTimeout{60000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "67548801858d17461fd5fc182b199b0f",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "std::chrono::milliseconds restCooldown{20000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8b33872a6a4ce69be79325596cd05065",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "size_t maxOfflineBots{200};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8fcba49a30f801eee1eed09d8de84718",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "std::chrono::milliseconds loginTimeout{15000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "c444e49dbf466691cd106de67b682325",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "uint16_t worldPort{9300};",
-      "count": 1
-    },
-    {
-      "fingerprint": "c8871572f8f27bf7ecb899d78961e56f",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "std::chrono::milliseconds reconnectDelay{5000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "d40a99f1dbb85eeec0ce6eade40f8053",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "float restBelowRatio{0.3f};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e140fc1d3913e333e0835be5c83ed8f3",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "std::chrono::milliseconds connectInterval{200};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e23f21495b83a052d7779a365ad21bf1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "float speedRatio{0.8f};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e2f64c79b3d0cb14dc9e5b14a6647313",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/App/BotConfig.h",
-      "text": "float huntRange{25.0f};",
-      "count": 1
-    },
-    {
       "fingerprint": "2bdb346c7b76b495e1fb653b44894f36",
       "ruleId": "RKCPP006",
       "path": "Src/Server/BotServer/Src/Bot/BotAgent.cpp",
@@ -4426,34 +4223,6 @@
       "count": 1
     },
     {
-      "fingerprint": "4f25599f54a31979cbfbab23f5ca1a2e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Bot/BotAgent.cpp",
-      "text": "_speed = info != nullptr ? info->moveSpeed * _config.brain.speedRatio : 10.0f;",
-      "count": 1
-    },
-    {
-      "fingerprint": "9523bb5f23ebda8250b2beb16b46679a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Bot/BotAgent.cpp",
-      "text": "if (distance <= stopAt + 0.01f)",
-      "count": 1
-    },
-    {
-      "fingerprint": "f88486f9109f18d73d124085e77e7070",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Bot/BotAgent.h",
-      "text": "std::chrono::milliseconds _attackCooldown{1000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b132186a85bfcc64e13791d3cd00de86",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Bot/BotBrain.cpp",
-      "text": "context.stopAt = reach * 0.8f;",
-      "count": 1
-    },
-    {
       "fingerprint": "083c5cffbbfe5ab35a3bedfbaf6912c0",
       "ruleId": "RKCPP006",
       "path": "Src/Server/BotServer/Src/Bot/BotManager.cpp",
@@ -4475,90 +4244,6 @@
       "count": 1
     },
     {
-      "fingerprint": "14fcf21541bfbbc86194ef85468e5c88",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "rows = std::max(rows, row.Int(\"row\", 0, 63) + 1);",
-      "count": 1
-    },
-    {
-      "fingerprint": "18e010ca1dd1eba1f77623c50405a8bd",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "hasMpCost ? static_cast<int32_t>(row.Int(\"mp_cost\", 0, 10'000)) : 0};",
-      "count": 1
-    },
-    {
-      "fingerprint": "33f1e70cd55c1cf9d5ff63322a10399d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "data._levelHpPcts[static_cast<uint8_t>(row.Int(\"level\", 1, 255))] = static_cast<int32_t>(",
-      "count": 1
-    },
-    {
-      "fingerprint": "3dd31d977d1de4efe4a109370b2da8ec",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "static_cast<int32_t>(row.Int(\"hp\", 1, 1'000'000)), row.Float(\"move_speed\", 1.0f, 1000.0f), basicSkill,",
-      "count": 2
-    },
-    {
-      "fingerprint": "49e23993d7ef8555e165d9eb7cba96b9",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "SkillInfo{row.Float(\"range\", 0.0f, 1000.0f), std::chrono::milliseconds{row.Int(\"cooldown_ms\", 0, 600'000)},",
-      "count": 2
-    },
-    {
-      "fingerprint": "833e607b42e26098ce4647ff7bace6f0",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "return std::max<int32_t>(1, static_cast<int32_t>(static_cast<int64_t>(classHp) * pct / 100));",
-      "count": 1
-    },
-    {
-      "fingerprint": "8b9aafd659cf34b5e6d57d519d7195de",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "row.Int(\"hp_pct\", 1, 10000));",
-      "count": 1
-    },
-    {
-      "fingerprint": "b24651bea9259af27e91729f56a5137e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "data._dummyMonsters.insert(static_cast<uint8_t>(row.Int(\"id\", 1, 255)));",
-      "count": 1
-    },
-    {
-      "fingerprint": "d29473e980c6105c80c5818a45b29fd7",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": ".zoneId = Common::ZoneId{static_cast<uint32_t>(row.Int(\"id\", 1, 10000))},",
-      "count": 1
-    },
-    {
-      "fingerprint": "d71df8f7d85ece591a4dcfe6e88a9c35",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "data._skills[static_cast<uint8_t>(row.Int(\"id\", 1, 255))] =",
-      "count": 1
-    },
-    {
-      "fingerprint": "dd39324ce326cee85f9ac15536a38afa",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.cpp",
-      "text": "data._classes[static_cast<uint8_t>(row.Int(\"id\", 1, 255))] = ClassInfo{",
-      "count": 1
-    },
-    {
-      "fingerprint": "ecc082303110c1745ca44d03724cbd6a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/Data/BotGameData.h",
-      "text": "[[nodiscard]] Common::Position Center() const noexcept { return {(minX + maxX) * 0.5f, (minY + maxY) * 0.5f}; }",
-      "count": 2
-    },
-    {
       "fingerprint": "b17407a4ade0c4817e69284dd6ada582",
       "ruleId": "RKCPP006",
       "path": "Src/Server/BotServer/Src/Handler/W2BHandler.cpp",
@@ -4570,13 +4255,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/BotServer/Src/main.cpp",
       "text": "int main(const int argc, char** argv)",
-      "count": 1
-    },
-    {
-      "fingerprint": "27e81dfe116a8ee4c8b0f1e2992f0e9b",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/BotServer/Src/main.cpp",
-      "text": "error != std::errc{} || ptr != text.data() + text.size() || count > 10'000)",
       "count": 1
     },
     {
@@ -5497,181 +5175,6 @@
       "count": 1
     },
     {
-      "fingerprint": "020c618139b3b022f181b7c82d360a41",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
-      "text": "config.dbMaxAttempts = static_cast<int32_t>(file.GetInt64(\"db.max_attempts\", config.dbMaxAttempts, 1, 10));",
-      "count": 1
-    },
-    {
-      "fingerprint": "12ec376dd353dc96ec922a94ae3fb4be",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
-      "text": "file.GetInt64(\"login.max_name_bytes\", static_cast<int64_t>(login.maxNameBytes), 1, 4096));",
-      "count": 1
-    },
-    {
-      "fingerprint": "1abb267a510dbbad04f8985ae26280e1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
-      "text": "char buffer[1024]{};",
-      "count": 1
-    },
-    {
-      "fingerprint": "3b4b8005d25cd5e55d1747af94537a07",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
-      "text": "file.GetInt64(\"offline.ticket_ttl_ms\", config.offlineTicketTtl.count(), 1000, 600'000)};",
-      "count": 2
-    },
-    {
-      "fingerprint": "4ce25a9d431a1adbf36931372d2defd8",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
-      "text": "file.GetInt64(\"keepalive.check_interval_ms\", keepAlive.checkInterval.count(), 100, 60'000)};",
-      "count": 2
-    },
-    {
-      "fingerprint": "57b984480bb9fa3e6ccc1436a0881014",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
-      "text": "\"login.max_offline_token_failures\", static_cast<int64_t>(login.maxOfflineTokenFailures), 1, 1000));",
-      "count": 1
-    },
-    {
-      "fingerprint": "68edeb61387a3512c8d18911c2f9c45c",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
-      "text": "file.GetInt64(\"keepalive.timeout_ms\", keepAlive.timeout.count(), 0, 3'600'000)};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8cadb3b2cce26cab787615e90f7e4ec5",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
-      "text": "file.GetSize(\"channels.capacity\", static_cast<size_t>(config.channelCapacity)), 1, 1'000'000));",
-      "count": 1
-    },
-    {
-      "fingerprint": "999d8339c507b0017fa17649b4101591",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.cpp",
-      "text": "file.GetInt64(\"login.max_password_bytes\", static_cast<int64_t>(login.maxPasswordBytes), 1, 4096));",
-      "count": 1
-    },
-    {
-      "fingerprint": "1d678895c28ad10298c24227874447a9",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "std::chrono::milliseconds statsDumpInterval{10000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "2ef9b1c29b819c45ec8730559e9b6a3c",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "uint16_t gatewayPort{9100};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6f2607baf738382e0b322bc3c4ca5209",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "std::chrono::milliseconds checkInterval{1000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "809141214e3f9463da4cd68320afb6f1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "std::chrono::milliseconds timeout{13000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8532921b5b41dc34cf3c590829a2d2ea",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "std::chrono::milliseconds offlineTicketTtl{30000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "862f810154348126c6151215f4d02e80",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "size_t maxPasswordBytes{128};",
-      "count": 1
-    },
-    {
-      "fingerprint": "a0a0c6babc9853c2618ddc295abf331a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "int32_t channelCapacity{200};",
-      "count": 1
-    },
-    {
-      "fingerprint": "ab0458eb6a808fd328cc33fc76b1b567",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "size_t basicThreadCount{8};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b240b8f2bdb10da4cef279daab1e2d50",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "size_t maxOfflineTokenFailures{3};",
-      "count": 1
-    },
-    {
-      "fingerprint": "b3ad75ac772b99b74647a64990432fef",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "uint16_t zonePort{9200};",
-      "count": 1
-    },
-    {
-      "fingerprint": "bd5df77fa07364715193dd51f168bc1d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "uint16_t botPort{9300};",
-      "count": 1
-    },
-    {
-      "fingerprint": "d42186aeb5d13b355d28fe85e103c2f1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "int32_t dbMaxAttempts{3};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e4efdf5ad755b96ebc339c678eb47f0d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "size_t maxNameBytes{96};",
-      "count": 1
-    },
-    {
-      "fingerprint": "eb7d818a86b2a66daa9df6327fa41fa2",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "size_t dbThreadCount{4};",
-      "count": 1
-    },
-    {
-      "fingerprint": "ed79170c08f01a9b5ca98735f9c01fdc",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldConfig.h",
-      "text": "static_assert(LoginLimits::kMaxNameCharsLimit * 3 <= Common::W2BOfflineStart::kMaxPlayerNameBytes);",
-      "count": 1
-    },
-    {
-      "fingerprint": "92017919717c3307a1c1e1ad79b12abd",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/App/WorldPerf.h",
-      "text": "const auto ms = [](const int64_t ns) { return std::format(\"{:.2f}\", static_cast<double>(ns) / 1'000'000.0); };",
-      "count": 1
-    },
-    {
       "fingerprint": "4b71880ae22824cd7ac9092bd63f0be2",
       "ruleId": "RKCPP002",
       "path": "Src/Server/WorldServer/Src/Bot/BotRegistry.h",
@@ -5683,13 +5186,6 @@
       "ruleId": "RKCPP002",
       "path": "Src/Server/WorldServer/Src/Bot/BotRegistry.h",
       "text": "[[nodiscard]] bool TryTakeLink(const Core::Session::SPtr& link);",
-      "count": 1
-    },
-    {
-      "fingerprint": "82f85d28c3277afd49dca8b3bdd6d980",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Bot/ClassSkills.cpp",
-      "text": "table._skills[static_cast<uint8_t>(row.Int(\"id\", 1, 255))] = std::move(*skills);",
       "count": 1
     },
     {
@@ -5726,139 +5222,6 @@
       "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
       "text": "[[nodiscard]] bool TryDecodeBase64(const std::string_view text, std::vector<uint8_t>& outBytes)",
       "count": 1
-    },
-    {
-      "fingerprint": "0b99334581d48d6e4dd0cef4ac84886d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "if (character >= '0' && character <= '9') { return character - '0' + 52; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "21bd4d9a11acab6ef261adfed264b44a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "accumulator = (accumulator << 6) | static_cast<uint32_t>(value);",
-      "count": 1
-    },
-    {
-      "fingerprint": "335ac4e9854c3f6de34ca1e2dd540b35",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "if (character == '/') { return 63; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "38018d7ae66566f7fa8c17139cfdcc32",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "out.push_back(kAlphabet[triple & 0x3F]);",
-      "count": 1
-    },
-    {
-      "fingerprint": "3a0311b65327215cdda5c5ed425cd708",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "triple |= static_cast<uint32_t>(data[index + 1]) << 8;",
-      "count": 1
-    },
-    {
-      "fingerprint": "59ba4e61d8a1df0010bcb6bbae381dcb",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "uint32_t triple = static_cast<uint32_t>(data[index]) << 16;",
-      "count": 1
-    },
-    {
-      "fingerprint": "62cfd19bf8e614a53efc10750b10db90",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "out.reserve((data.size() + 2) / 3 * 4);",
-      "count": 2
-    },
-    {
-      "fingerprint": "890338280d8b6908c3551bc7dd78f9bc",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "for (; index + 2 < data.size(); index += 3)",
-      "count": 1
-    },
-    {
-      "fingerprint": "8a1fde01628db76672af723ada9c10b4",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "bitsCollected -= 8;",
-      "count": 1
-    },
-    {
-      "fingerprint": "8e4d80809fc1f078525c1752334e7199",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "out.push_back(kAlphabet[(triple >> 6) & 0x3F]);",
-      "count": 2
-    },
-    {
-      "fingerprint": "90e18121a52d878cecb786560f3fb017",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "if (bitsCollected >= 8)",
-      "count": 1
-    },
-    {
-      "fingerprint": "9bd3dd723f1f7cdd0f374ad5f898a2e7",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "outBytes.push_back(static_cast<uint8_t>((accumulator >> bitsCollected) & 0xFF));",
-      "count": 1
-    },
-    {
-      "fingerprint": "9e65f2f77b05a42e90082e036a652acc",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "if (character == '+') { return 62; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "b0247a4ea7ce740b1b205abdfe6dd6a7",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "outBytes.reserve(text.size() * 3 / 4);",
-      "count": 2
-    },
-    {
-      "fingerprint": "b171675724583612ced1d615e8f9d6bd",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "out.push_back(kAlphabet[(triple >> 12) & 0x3F]);",
-      "count": 4
-    },
-    {
-      "fingerprint": "c4eff03fd36771b328e804c2150622b1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "out.push_back(remaining == 2 ? kAlphabet[(triple >> 6) & 0x3F] : '=');",
-      "count": 2
-    },
-    {
-      "fingerprint": "e2374c8959fed9088982b729e37885b8",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "if (character >= 'a' && character <= 'z') { return character - 'a' + 26; }",
-      "count": 1
-    },
-    {
-      "fingerprint": "e43ac3e8718e4afd67eecad57e30e841",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "bitsCollected += 6;",
-      "count": 1
-    },
-    {
-      "fingerprint": "eb23c04b23e4a189a742b585b3d42319",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Db/PasswordHash.cpp",
-      "text": "out.push_back(kAlphabet[(triple >> 18) & 0x3F]);",
-      "count": 4
     },
     {
       "fingerprint": "026057245707675ac5b6392bc43fa3ad",
@@ -5987,13 +5350,6 @@
       "count": 1
     },
     {
-      "fingerprint": "5c7530db1b28553d07163839842973c9",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/Processor/DbProcessor.cpp",
-      "text": "std::this_thread::sleep_for(std::chrono::milliseconds(50 * attempt));",
-      "count": 1
-    },
-    {
       "fingerprint": "02ea3b7e217263c605c2d5f301c3e984",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.cpp",
@@ -6092,13 +5448,6 @@
       "count": 1
     },
     {
-      "fingerprint": "5be1babfd70e08893c49d07557519441",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/LevelCache.cpp",
-      "text": "if (!level || !exp || *level < 1 || *level > 255 || *exp < 0 || *exp > std::numeric_limits<int32_t>::max())",
-      "count": 1
-    },
-    {
       "fingerprint": "795c335cca71b7df5bbc1eb3a546f220",
       "ruleId": "RKCPP002",
       "path": "Src/Server/WorldServer/Src/World/LevelCache.h",
@@ -6120,45 +5469,10 @@
       "count": 1
     },
     {
-      "fingerprint": "3a70b7c6d8347ec816fccfacda8c3688",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/MailCache.cpp",
-      "text": "uint32_t hash = 2166136261u;",
-      "count": 1
-    },
-    {
-      "fingerprint": "b7dc29fb4783dfe38379aaa29a7e19a5",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/MailCache.cpp",
-      "text": "hash *= 16777619u;",
-      "count": 1
-    },
-    {
       "fingerprint": "8e797281e930937ecbefec8abc58e56e",
       "ruleId": "RKCPP002",
       "path": "Src/Server/WorldServer/Src/World/MailCache.h",
       "text": "[[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);",
-      "count": 1
-    },
-    {
-      "fingerprint": "38087b96f3874997f6967d7db1b04c0b",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.cpp",
-      "text": "if (!value || *value < 0 || *value > 255 || !Common::IsPlayableClass(loaded))",
-      "count": 1
-    },
-    {
-      "fingerprint": "a707e686663e83a89cc4a8feed694bc9",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.cpp",
-      "text": "&& levelCache.LoadFrom(Core::SetAt(resultSets, 3));",
-      "count": 1
-    },
-    {
-      "fingerprint": "ddbf794d363d4d5175dbff2bfccd3b08",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.cpp",
-      "text": "&& LoadClassFrom(Core::SetAt(resultSets, 3))",
       "count": 1
     },
     {
@@ -6183,48 +5497,6 @@
       "count": 1
     },
     {
-      "fingerprint": "376c11e2436c84503735f4c5a08337fb",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "Common::ChannelId{static_cast<Common::ChannelId::ValueType>(packed & 0xFFFF)}};",
-      "count": 1
-    },
-    {
-      "fingerprint": "4954be56b89ae68cee5dc5c82473d07e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "_zoneKey.store((static_cast<uint64_t>(key.zoneId.Value()) << 16) | key.channel.Value(),",
-      "count": 1
-    },
-    {
-      "fingerprint": "b56f63aa2e78add6d4274360844abcce",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "return ZoneKey{Common::ZoneId{static_cast<Common::ZoneId::ValueType>(packed >> 16)},",
-      "count": 1
-    },
-    {
-      "fingerprint": "4df96053b1d00ea54b60e817c68612e1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/ZoneRegistry.cpp",
-      "text": "(info.yMin + info.yMax) * 0.5f,",
-      "count": 1
-    },
-    {
-      "fingerprint": "79b1b26513a0912c76997e435062e0fc",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/ZoneRegistry.cpp",
-      "text": "(info.xMin + info.xMax) * 0.5f,",
-      "count": 1
-    },
-    {
-      "fingerprint": "3d03df24216740dd6fd6f6fd6e584162",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/World/ZoneRegistry.h",
-      "text": "return std::hash<uint64_t>{}((static_cast<uint64_t>(key.zoneId.Value()) << 16) | key.channel.Value());",
-      "count": 1
-    },
-    {
       "fingerprint": "d0f6138efd0ac74a6ac1a47a945fba97",
       "ruleId": "RKCPP003",
       "path": "Src/Server/WorldServer/Src/main.cpp",
@@ -6236,13 +5508,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/main.cpp",
       "text": "int main(const int argc, char* argv[])",
-      "count": 1
-    },
-    {
-      "fingerprint": "83bad4780d4319492d5e016c086e4edf",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/WorldServer/Src/main.cpp",
-      "text": "if (argc < 5)",
       "count": 1
     },
     {
@@ -6337,206 +5602,10 @@
       "count": 1
     },
     {
-      "fingerprint": "ccf01860cb9a79c9a537b27c3e8529a1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneApp.cpp",
-      "text": "std::this_thread::sleep_for(std::chrono::milliseconds(10));",
-      "count": 1
-    },
-    {
       "fingerprint": "bd0e8b04ba89f090a04bc6ee06701485",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
       "text": "ZoneConfig LoadConfig(const std::string& path, std::vector<ZoneDef> zones)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0d9cb37cbfa3c20dafc3bf10559c2857",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "file.GetSize(\"intervals.far_move_ticks\", config.farMoveTicks), size_t{1}, size_t{100}));",
-      "count": 1
-    },
-    {
-      "fingerprint": "3a0b4505f9db2cf638d32014dd6d8af7",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "file.GetInt64(\"mail.max_count\", static_cast<int64_t>(limits.maxMailCount), 1, 10'000));",
-      "count": 1
-    },
-    {
-      "fingerprint": "412065e7f88a52067623bdcabae31508",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "file.GetDouble(\"move.speed_tolerance\", limits.moveSpeedTolerance, 1.0, 10.0));",
-      "count": 1
-    },
-    {
-      "fingerprint": "62a87f34c73a2e7f12b25b863798cce1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "limits.regenIntervalMs = file.GetInt64(\"regen.interval_ms\", limits.regenIntervalMs, 0, 600'000);",
-      "count": 1
-    },
-    {
-      "fingerprint": "74076fa3472425a415f39acd5b45f296",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "file.GetDouble(\"move.budget_max_sec\", limits.moveBudgetMaxSec, 0.1, 60.0));",
-      "count": 2
-    },
-    {
-      "fingerprint": "77ce6316592501542608ff97bbbb097d",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "config.spawnScale = static_cast<int32_t>(file.GetInt64(\"spawn.scale\", config.spawnScale, 1, 100));",
-      "count": 1
-    },
-    {
-      "fingerprint": "9caecc1ffdd9e3c49242c9a4900c2884",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "limits.chatBurst = file.GetInt64(\"chat.burst\", limits.chatBurst, 1, 1'000);",
-      "count": 1
-    },
-    {
-      "fingerprint": "c221a8fcfc97a2017998e2f825dd24bc",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "limits.maxItemStack = static_cast<int32_t>(file.GetInt64(\"bag.max_stack\", limits.maxItemStack, 1, 1'000'000'000));",
-      "count": 1
-    },
-    {
-      "fingerprint": "c5a76d1cfbc1cccbee81d4220967ef10",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "static_cast<int64_t>(config.unitTickThreadCount), 0, 64));",
-      "count": 1
-    },
-    {
-      "fingerprint": "d70d335c68157d111e3f9823e564839c",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "if (limits.regenIntervalMs != 0 && limits.regenIntervalMs < 100)",
-      "count": 1
-    },
-    {
-      "fingerprint": "de57ce28c40c4fb7cd1179b01a0cf0f2",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "file.GetInt64(\"move.max_step\", static_cast<int64_t>(limits.maxMoveStep), 1, 10'000));",
-      "count": 1
-    },
-    {
-      "fingerprint": "f0bd8edb864d7388226c60cfbe3e56a1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.cpp",
-      "text": "limits.chatRatePerSec = file.GetInt64(\"chat.rate_per_sec\", limits.chatRatePerSec, 1, 1'000);",
-      "count": 1
-    },
-    {
-      "fingerprint": "10f2e628c39e89321d52c08ccd852361",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.h",
-      "text": "uint16_t worldPort{9200};",
-      "count": 1
-    },
-    {
-      "fingerprint": "246982b734ded45ef08be01faba6bd75",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.h",
-      "text": "size_t unitTickThreadCount{4};",
-      "count": 1
-    },
-    {
-      "fingerprint": "26d7230be8e1b2130650603216641525",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.h",
-      "text": "size_t basicThreadCount{8};",
-      "count": 1
-    },
-    {
-      "fingerprint": "587ef86ce62528167feb88eb01917ae5",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.h",
-      "text": "std::chrono::milliseconds tickInterval{50};",
-      "count": 1
-    },
-    {
-      "fingerprint": "60447b576357da7c00c5a281ec001eff",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.h",
-      "text": "std::chrono::milliseconds statsDumpInterval{10000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "60b60fd59b34bb6bc798c45ad7485fba",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.h",
-      "text": "size_t broadcastThreadCount{4};",
-      "count": 1
-    },
-    {
-      "fingerprint": "abe2a1487aeed0873512141a1050002f",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.h",
-      "text": "uint32_t farMoveTicks{4};",
-      "count": 1
-    },
-    {
-      "fingerprint": "f4add2bccb3606b4705abcf2f3c54e4e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneConfig.h",
-      "text": "std::chrono::milliseconds fanoutFlushInterval{10};",
-      "count": 1
-    },
-    {
-      "fingerprint": "0d8168ec275097ac3049c89f411b4bbb",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneDef.h",
-      "text": "int64_t chatBurst{5};",
-      "count": 1
-    },
-    {
-      "fingerprint": "82a2ade35412ec31c1b60613d6c60049",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneDef.h",
-      "text": "size_t maxMailCount{100};",
-      "count": 1
-    },
-    {
-      "fingerprint": "894dfd47ec58a9414488fe42f9657ac6",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneDef.h",
-      "text": "float maxMoveStep{100.0f};",
-      "count": 1
-    },
-    {
-      "fingerprint": "8d9be14947c7072d30c879ae0356638f",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneDef.h",
-      "text": "int64_t mailDurationMaxSec{365LL * 24 * 60 * 60};",
-      "count": 4
-    },
-    {
-      "fingerprint": "9903e59d0359b793526abafd03e67cb7",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneDef.h",
-      "text": "int32_t maxItemStack{999};",
-      "count": 1
-    },
-    {
-      "fingerprint": "ba97fbadd0ad8ce3e2e52c15e0035e1a",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneDef.h",
-      "text": "float moveSpeedTolerance{1.2f};",
-      "count": 1
-    },
-    {
-      "fingerprint": "e86bfc5ef6fc2c80e281c6803c2e7ca2",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/App/ZoneDef.h",
-      "text": "int64_t regenIntervalMs{3000};",
       "count": 1
     },
     {
@@ -6552,13 +5621,6 @@
       "path": "Src/Server/ZoneServer/Src/Data/LevelTable.cpp",
       "text": "void LevelTable::OnLoaded(const Core::CsvFile& file)",
       "count": 1
-    },
-    {
-      "fingerprint": "adcb1b910ab87433570214229370c076",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Data/LevelTable.cpp",
-      "text": "if (row.level == 1 && (row.hpPct != 100 || row.attackPct != 100))",
-      "count": 2
     },
     {
       "fingerprint": "88c88a6c2b2437a390fbce16ee4fa772",
@@ -6579,13 +5641,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Data/SkillTable.cpp",
       "text": "void SkillTable::OnLoaded(const Core::CsvFile&)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b686a12f9eab9640bbd85463ee896619",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Data/SkillTable.cpp",
-      "text": "if (spec.shape == Fan && (spec.angleDeg <= 0.0f || spec.angleDeg > 360.0f || spec.width != 0.0f))",
       "count": 1
     },
     {
@@ -6645,66 +5700,10 @@
       "count": 1
     },
     {
-      "fingerprint": "5274baeb79db7d2842f9ee7d61636b2c",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Player/ClassSpec.h",
-      "text": "int32_t maxHp{100};",
-      "count": 1
-    },
-    {
-      "fingerprint": "d03d5b46453fd57850b02ddcab47689e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Player/ClassSpec.h",
-      "text": "float moveSpeed{30.0f};",
-      "count": 1
-    },
-    {
       "fingerprint": "ca3851fe941826baef7dc21645b654b3",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Player/LevelModel.cpp",
       "text": "std::expected<int32_t, EErrorCode> LevelModel::AddExp(const int32_t amount, Core::UnitOfWork& unitOfWork)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0bcc336d0f30292830824e0ad473ba5c",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Player/LevelSpec.h",
-      "text": "return static_cast<int32_t>(static_cast<int64_t>(baseDamage) * attackPct / 100);",
-      "count": 1
-    },
-    {
-      "fingerprint": "4088fb99215e72e8079291483814d157",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Player/LevelSpec.h",
-      "text": "int32_t mpPct{100};",
-      "count": 1
-    },
-    {
-      "fingerprint": "6ffd3abf6cfc1dd266674a04c8f14dff",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Player/LevelSpec.h",
-      "text": "return std::max<int32_t>(1, static_cast<int32_t>(static_cast<int64_t>(baseHp) * hpPct / 100));",
-      "count": 1
-    },
-    {
-      "fingerprint": "da2926239d92898722603736cfbce8a3",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Player/LevelSpec.h",
-      "text": "int32_t attackPct{100};",
-      "count": 1
-    },
-    {
-      "fingerprint": "fa4af88bec01a6a0c98a2f02826213ed",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Player/LevelSpec.h",
-      "text": "int32_t hpPct{100};",
-      "count": 1
-    },
-    {
-      "fingerprint": "fd0c0d045f2097e28b1285bf78c7917e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Player/LevelSpec.h",
-      "text": "return baseMp <= 0 ? 0 : std::max<int32_t>(1, static_cast<int32_t>(static_cast<int64_t>(baseMp) * mpPct / 100));",
       "count": 1
     },
     {
@@ -6824,48 +5823,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
       "text": "void ZoneNetworkProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const RecvStreamBody& body)",
-      "count": 1
-    },
-    {
-      "fingerprint": "1a97dcd58772e941c673ce986cc1afc5",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": "return static_cast<double>((index + 1) * kBucketUs) / 1000.0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "1bee0295de7d85eb9d6f430f40cbf0a4",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": ".KV(\"MaxMs\", static_cast<double>(_ghostLatency.maxUs) / 1000.0);",
-      "count": 1
-    },
-    {
-      "fingerprint": "24b58a1013ef7b19587a21cdb62c0487",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": ".KV(\"P99Ms\", _ghostLatency.PercentileMs(0.99))",
-      "count": 1
-    },
-    {
-      "fingerprint": "8e16b978e436637385311986205ac792",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": ".KV(\"P50Ms\", _ghostLatency.PercentileMs(0.50))",
-      "count": 1
-    },
-    {
-      "fingerprint": "b7f249276c98b739b3c59cd7f010d7b4",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": ".KV(\"AvgMs\", static_cast<double>(_ghostLatency.sumUs) / static_cast<double>(_ghostLatency.count) / 1000.0)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d7efed18417e778e5f93fec39946eacb",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Processor/ZoneNetworkProcessor.cpp",
-      "text": "return static_cast<double>(kBuckets * kBucketUs) / 1000.0;",
       "count": 1
     },
     {
@@ -7051,20 +6008,6 @@
       "count": 1
     },
     {
-      "fingerprint": "3a8ee291590fb2d83c8856f2bf935bf3",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.cpp",
-      "text": "if (distance < 0.01f)",
-      "count": 1
-    },
-    {
-      "fingerprint": "a43e446134a22d7e122fff605d1dae2e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.cpp",
-      "text": "return std::chrono::milliseconds{static_cast<int64_t>(std::lround(distance / spec.projectileSpeed * 1000.0f))};",
-      "count": 1
-    },
-    {
       "fingerprint": "a120cf774e71524bd221682332712afb",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.h",
@@ -7072,38 +6015,10 @@
       "count": 1
     },
     {
-      "fingerprint": "2ccc035cd05b000330cfb2d94b3ea08e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/LootSpawner.cpp",
-      "text": "if (item != Common::kNoItem && std::bernoulli_distribution(static_cast<double>(spec.dropChance) / 100.0)(_random))",
-      "count": 1
-    },
-    {
-      "fingerprint": "a591351dd8c1e6a294f43f40db28a15e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/LootSpawner.h",
-      "text": "std::chrono::milliseconds lifetime{30'000};",
-      "count": 1
-    },
-    {
       "fingerprint": "bc93ec88ace8520a4bebcd4266cd88a6",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Zone/MonsterSpawner.cpp",
       "text": "void MonsterSpawner::Tick(const Clock::time_point now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "a4adc1a3266173ec03515da15786aff2",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/MonsterSpawner.h",
-      "text": "std::chrono::milliseconds corpse{3000};",
-      "count": 1
-    },
-    {
-      "fingerprint": "dbd0fc086de83b969979851aba8ea183",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/MonsterSpawner.h",
-      "text": "std::chrono::milliseconds respawn{5000};",
       "count": 1
     },
     {
@@ -7118,20 +6033,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Zone/SkillArea.cpp",
       "text": "SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position caster,",
-      "count": 1
-    },
-    {
-      "fingerprint": "3de66843b141c28e9bf9ed0e7547e27c",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/SkillArea.cpp",
-      "text": "area.halfAngleRad = spec.angleDeg * 0.5f * kDegToRad;",
-      "count": 1
-    },
-    {
-      "fingerprint": "9d581ece8eb7bec6d4dcbf79bc9ed35e",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/SkillArea.cpp",
-      "text": "area.halfWidth = spec.width * 0.5f;",
       "count": 1
     },
     {
@@ -7170,13 +6071,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f2262d6a058238b05ace8dc002e703b4",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "return (std::floor(offset / AoiGrid::kCellSize) + 0.5f) * AoiGrid::kCellSize;",
-      "count": 1
-    },
-    {
       "fingerprint": "911a4067f7a45a9e3f97846dc9dbd3a2",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
@@ -7195,27 +6089,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Zone/ZonePerf.cpp",
       "text": "void ZonePerf::LogAndReset(const Common::ZoneId zoneId, const std::chrono::nanoseconds elapsed,",
-      "count": 1
-    },
-    {
-      "fingerprint": "0d23c266b1e0561e0a049ce82aa7c321",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/ZonePerf.cpp",
-      "text": "const auto ms = [](const int64_t ns) { return std::format(\"{:.2f}\", static_cast<double>(ns) / 1'000'000.0); };",
-      "count": 1
-    },
-    {
-      "fingerprint": "6181f041347672f9a11e137e795f67c1",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/ZonePerf.cpp",
-      "text": "return std::format(\"{:.1f}\", static_cast<double>(ns) * 100.0 / intervalNs);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f72fdd086a826d859f29e25a4bc687ac",
-      "ruleId": "readability-magic-numbers",
-      "path": "Src/Server/ZoneServer/Src/Zone/ZonePerf.h",
-      "text": "struct alignas(64) Counter",
       "count": 1
     },
     {

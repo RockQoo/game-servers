@@ -4,6 +4,8 @@
 namespace
 {
     constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
+    // 부채꼴은 조준 방향 양쪽으로 전체 각의 반씩 퍼진다.
+    constexpr float kFanHalfAngleRatio = 0.5f;
 
     [[nodiscard]] float DistanceToSegment(const Common::Position p, const Common::Position a,
                                           const Common::Position b) noexcept
@@ -52,11 +54,11 @@ SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position c
         break;
     case Common::ESkillShape::Fan:
         area.origin = caster;
-        area.halfAngleRad = spec.angleDeg * 0.5f * kDegToRad;
+        area.halfAngleRad = spec.angleDeg * kFanHalfAngleRatio * kDegToRad;
         break;
     case Common::ESkillShape::Line:
         area.origin = caster;
-        area.halfWidth = spec.width * 0.5f;
+        area.halfWidth = spec.width * Common::SkillSpec::kLineHalfWidthRatio;
         break;
     case Common::ESkillShape::Single:
     case Common::ESkillShape::Self:

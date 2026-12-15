@@ -20,7 +20,7 @@ int main(const int argc, char** argv)
                 size_t count{};
                 const auto text = arg.substr(kDevBots.size());
                 if (const auto [ptr, error] = std::from_chars(text.data(), text.data() + text.size(), count);
-                    error != std::errc{} || ptr != text.data() + text.size() || count > 10'000)
+                    error != std::errc{} || ptr != text.data() + text.size() || count > DevBotConfig::kCountLimit)
                 {
                     throw std::runtime_error(std::format("--dev-bots({}) 는 0~10000 이어야 한다", text));
                 }

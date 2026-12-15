@@ -17,6 +17,10 @@ namespace
     constexpr float kRandomPathMargin = 15.0f;
     // 서버 쿨다운보다 조금 늦게: 같은 때 보내면 지연 차이로 Cooldown 거절이 난다.
     constexpr std::chrono::milliseconds kCooldownMargin{100};
+    // 직업 표에 없는 직업으로 들어왔을 때 쓰는 이동 속도
+    constexpr float kUnknownClassSpeed = 10.0f;
+    // 이만큼 가까우면 닿았다고 본다(실수 오차)
+    constexpr float kArriveSlack = 0.01f;
 
     [[nodiscard]] std::string_view KindName(const BotAgent::EKind kind) noexcept
     {
@@ -348,7 +352,7 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
     }
 
     const auto* info = _data.FindClass(result.characterClass);
-    _speed = info != nullptr ? info->moveSpeed * _config.brain.speedRatio : 10.0f;
+    _speed = info != nullptr ? info->moveSpeed * _config.brain.speedRatio : kUnknownClassSpeed;
     _maxHp = info != nullptr ? _data.MaxHpAt(info->maxHp, result.level.level) : 1;
     _hp = _maxHp;
     _isHpKnown = true;
@@ -551,7 +555,7 @@ void BotAgent::Act(const Clock::time_point now)
 void BotAgent::StepToward(const Common::Position& goal, const float stopAt, const Clock::time_point now)
 {
     const auto distance = BotBrain::Distance(_self, goal);
-    if (distance <= stopAt + 0.01f)
+    if (distance <= stopAt + kArriveSlack)
     {
         if (now - _lastMoveSentAt >= kStandStillResend)
         {

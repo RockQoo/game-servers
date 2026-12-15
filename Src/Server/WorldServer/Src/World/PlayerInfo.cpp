@@ -1,15 +1,21 @@
 #include "pch.h"
 #include "World/PlayerInfo.h"
 
+namespace
+{
+    // usp_players_load ④ 집합(0부터 세어 3): 직업과 레벨이 같은 행에 있다.
+    constexpr size_t kClassLevelSetIndex = 3;
+}
+
 bool PlayerInfo::LoadFrom(const Core::DbResult& resultSets)
 {
     // 집합 번호는 usp_players_load 의 SELECT 순서와 맺은 계약이고 이 함수 밖으로 나가지 않는다.
     return mailCache.LoadFrom(Core::SetAt(resultSets, 0))
         && currencyCache.LoadFrom(Core::SetAt(resultSets, 1))
         && itemCache.LoadFrom(Core::SetAt(resultSets, 2))
-        && LoadClassFrom(Core::SetAt(resultSets, 3))
+        && LoadClassFrom(Core::SetAt(resultSets, kClassLevelSetIndex))
         // 직업과 같은 ④ 행
-        && levelCache.LoadFrom(Core::SetAt(resultSets, 3));
+        && levelCache.LoadFrom(Core::SetAt(resultSets, kClassLevelSetIndex));
 }
 
 bool PlayerInfo::LoadClassFrom(const Core::DbResultSet& rows)
@@ -17,7 +23,7 @@ bool PlayerInfo::LoadClassFrom(const Core::DbResultSet& rows)
     // 직업 없이 들여보내면 존이 수치를 못 고른다. DB CHECK 가 막으므로 걸리면 SP·스키마가 이 빌드와 어긋난 것이다(setup-db.ps1 다시).
     const auto value = rows.empty() ? std::nullopt : Core::GetInt64(rows.front(), 0);
     const auto loaded = static_cast<Common::ECharacterClass>(value.value_or(0));
-    if (!value || *value < 0 || *value > 255 || !Common::IsPlayableClass(loaded))
+    if (!value || *value < 0 || *value > std::numeric_limits<uint8_t>::max() || !Common::IsPlayableClass(loaded))
     {
         LOG.Error(ELogCategory::Db, "직업 적재 실패 -- usp_players_load ④ 집합이 없거나 모르는 class_id")
             .KV("Rows", rows.size()).KV("ClassId", value.value_or(-1));

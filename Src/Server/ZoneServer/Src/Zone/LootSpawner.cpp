@@ -12,6 +12,8 @@ namespace
 {
     // 한 점에 겹치지 않게 비켜 놓는다: 클라이언트에서 둘 다 보이고 따로 주울 수 있게.
     constexpr float kItemOffset = 0.8f;
+    // monsters.csv drop_chance 는 백분율이다.
+    constexpr double kHundredPercent = 100.0;
 
 }
 
@@ -30,7 +32,8 @@ std::vector<Common::UnitId> LootSpawner::Drop(const MonsterSpec& spec, const Com
                ? Common::kNoItem
                : poolItemIds[std::uniform_int_distribution<size_t>(0, poolItemIds.size() - 1)(_random)])
         : spec.dropItem;
-    if (item != Common::kNoItem && std::bernoulli_distribution(static_cast<double>(spec.dropChance) / 100.0)(_random))
+    if (item != Common::kNoItem
+        && std::bernoulli_distribution(static_cast<double>(spec.dropChance) / kHundredPercent)(_random))
     {
         droppedIds.push_back(Spawn(Common::Position{position.x + kItemOffset, position.y}, item, 1, now));
     }

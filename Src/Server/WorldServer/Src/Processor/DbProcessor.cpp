@@ -5,6 +5,12 @@
 #include "Processor/ProcessorIds.h"
 #include "Server/Core/Src/Pipeline/ProducerHolder.h"
 
+namespace
+{
+    // 일시 오류 뒤 다시 하기 전에 쉬는 시간 = 이 값 x 시도 번호
+    constexpr int32_t kRetryBackoffStepMs = 50;
+}
+
 DbProcessor::DbProcessor(Core::DbConnectionPool& dbPool, const int32_t maxAttempts)
     : _dbPool(dbPool)
     , _maxAttempts(std::max(maxAttempts, 1))
@@ -70,7 +76,7 @@ void DbProcessor::OnExecute(const Core::OwnerId& owner, const DbExecuteBody& bod
                 }
                 LOG.Warning(ELogCategory::Db, "DB 일시 오류, 다시 시도한다")
                     .KV("OwnerId", owner.value).KV("SqlState", ex.SqlState()).KV("Attempt", attempt);
-                std::this_thread::sleep_for(std::chrono::milliseconds(50 * attempt));
+                std::this_thread::sleep_for(std::chrono::milliseconds(kRetryBackoffStepMs * attempt));
             }
         }
     }

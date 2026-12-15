@@ -6,23 +6,36 @@
 
 namespace
 {
+    // 표마다 받는 범위(ZoneServer 표 검사와 같은 값, BotServer 는 ZoneServer 를 include 하지 않아 따로 둔다).
+    // zones.csv 격자 칸 번호(row·column)의 최댓값
+    constexpr int32_t kMaxZoneGridIndex = 63;
+    constexpr int32_t kMaxZoneId = 10000;
+    constexpr int32_t kMaxClassHp = 1'000'000;
+    constexpr float kMaxClassMoveSpeed = 1000.0f;
+    constexpr float kMaxSkillRange = 1000.0f;
+    constexpr int32_t kMaxSkillCooldownMs = 600'000;
+    constexpr int32_t kMaxSkillMpCost = 10'000;
+    constexpr int32_t kMaxLevelHpPct = 10000;
+    // levels.csv hp_pct 의 기준(100 = 직업 HP 그대로)
+    constexpr int32_t kHundredPercent = 100;
+
     // 행 0 이 위쪽(y 가 큰 쪽)이다(zones.csv 머리말).
     [[nodiscard]] std::vector<BotGameData::ZoneBox> ReadZones(const Core::CsvFile& file)
     {
         int64_t rows = 0;
         for (const auto& row : file.Rows())
         {
-            rows = std::max(rows, row.Int("row", 0, 63) + 1);
+            rows = std::max(rows, row.Int("row", 0, kMaxZoneGridIndex) + 1);
         }
 
         std::vector<BotGameData::ZoneBox> zones;
         for (const auto& row : file.Rows())
         {
             const auto size = row.Float("size", 1.0f, 10000.0f);
-            const auto column = static_cast<float>(row.Int("column", 0, 63));
-            const auto fromBottom = static_cast<float>(rows - 1 - row.Int("row", 0, 63));
+            const auto column = static_cast<float>(row.Int("column", 0, kMaxZoneGridIndex));
+            const auto fromBottom = static_cast<float>(rows - 1 - row.Int("row", 0, kMaxZoneGridIndex));
             zones.push_back(BotGameData::ZoneBox{
-                .zoneId = Common::ZoneId{static_cast<uint32_t>(row.Int("id", 1, 10000))},
+                .zoneId = Common::ZoneId{static_cast<uint32_t>(row.Int("id", 1, kMaxZoneId))},
                 .minX = column * size,
                 .minY = fromBottom * size,
                 .maxX = (column + 1) * size,
@@ -71,28 +84,29 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
     {
         auto classSkills = Skills(row);
         const auto basicSkill = classSkills.front();
-        data._classes[static_cast<uint8_t>(row.Int("id", 1, 255))] = ClassInfo{
-            static_cast<int32_t>(row.Int("hp", 1, 1'000'000)), row.Float("move_speed", 1.0f, 1000.0f), basicSkill,
-            std::move(classSkills)};
+        data._classes[static_cast<uint8_t>(row.Int("id", 1, std::numeric_limits<uint8_t>::max()))] = ClassInfo{
+            static_cast<int32_t>(row.Int("hp", 1, kMaxClassHp)), row.Float("move_speed", 1.0f, kMaxClassMoveSpeed),
+            basicSkill, std::move(classSkills)};
     }
     const auto hasMpCost = skills.HasColumn("mp_cost");
     for (const auto& row : skills.Rows())
     {
-        data._skills[static_cast<uint8_t>(row.Int("id", 1, 255))] =
-            SkillInfo{row.Float("range", 0.0f, 1000.0f), std::chrono::milliseconds{row.Int("cooldown_ms", 0, 600'000)},
-                      hasMpCost ? static_cast<int32_t>(row.Int("mp_cost", 0, 10'000)) : 0};
+        data._skills[static_cast<uint8_t>(row.Int("id", 1, std::numeric_limits<uint8_t>::max()))] =
+            SkillInfo{row.Float("range", 0.0f, kMaxSkillRange),
+                      std::chrono::milliseconds{row.Int("cooldown_ms", 0, kMaxSkillCooldownMs)},
+                      hasMpCost ? static_cast<int32_t>(row.Int("mp_cost", 0, kMaxSkillMpCost)) : 0};
     }
     for (const auto& row : monsters.Rows())
     {
         if (row.Text("ai") == "dummy")
         {
-            data._dummyMonsters.insert(static_cast<uint8_t>(row.Int("id", 1, 255)));
+            data._dummyMonsters.insert(static_cast<uint8_t>(row.Int("id", 1, std::numeric_limits<uint8_t>::max())));
         }
     }
     for (const auto& row : levels.Rows())
     {
-        data._levelHpPcts[static_cast<uint8_t>(row.Int("level", 1, 255))] = static_cast<int32_t>(
-            row.Int("hp_pct", 1, 10000));
+        data._levelHpPcts[static_cast<uint8_t>(row.Int("level", 1, std::numeric_limits<uint8_t>::max()))] =
+            static_cast<int32_t>(row.Int("hp_pct", 1, kMaxLevelHpPct));
     }
     return data;
 }
@@ -100,8 +114,8 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
 int32_t BotGameData::MaxHpAt(const int32_t classHp, const uint8_t level) const
 {
     const auto found = _levelHpPcts.find(level);
-    const auto pct = found == _levelHpPcts.end() ? 100 : found->second;
-    return std::max<int32_t>(1, static_cast<int32_t>(static_cast<int64_t>(classHp) * pct / 100));
+    const auto pct = found == _levelHpPcts.end() ? kHundredPercent : found->second;
+    return std::max<int32_t>(1, static_cast<int32_t>(static_cast<int64_t>(classHp) * pct / kHundredPercent));
 }
 
 const BotGameData::ZoneBox* BotGameData::FindZone(const Common::ZoneId zoneId) const

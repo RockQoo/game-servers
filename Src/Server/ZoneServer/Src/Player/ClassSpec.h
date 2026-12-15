@@ -14,13 +14,17 @@ struct ClassSpec
     static constexpr Common::SkillSpec kDefaultBasicAttack{
         .range = 5.0f, .cooldownMs = 600, .damage = 20, .id = Common::SkillId{1}, .maxTargets = 1};
 
+    // 테이블 없이 세우는 테스트의 기본 수치
+    static constexpr int32_t kDefaultMaxHp = 100;
+    static constexpr float kDefaultMoveSpeed = 30.0f;
+
     Common::ECharacterClass classId{Common::ECharacterClass::Knight};
-    int32_t maxHp{100};
+    int32_t maxHp{kDefaultMaxHp};
     // 0 = MP 를 쓰지 않는다
     int32_t maxMp{};
     int32_t hpRegen{};
     int32_t mpRegen{};
-    float moveSpeed{30.0f};
+    float moveSpeed{kDefaultMoveSpeed};
     std::array<Common::SkillSpec, Common::kMaxClassSkills> skills{kDefaultBasicAttack};
     uint8_t skillCount{1};
 

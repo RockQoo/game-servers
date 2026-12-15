@@ -5,7 +5,8 @@ bool LevelCache::LoadFrom(const Core::DbResultSet& rows)
 {
     const auto level = rows.empty() ? std::nullopt : Core::GetInt64(rows.front(), 1);
     const auto exp = rows.empty() ? std::nullopt : Core::GetInt64(rows.front(), 2);
-    if (!level || !exp || *level < 1 || *level > 255 || *exp < 0 || *exp > std::numeric_limits<int32_t>::max())
+    if (!level || !exp || *level < 1 || *level > std::numeric_limits<uint8_t>::max() || *exp < 0
+        || *exp > std::numeric_limits<int32_t>::max())
     {
         LOG.Error(ELogCategory::Db, "레벨 적재 실패 -- usp_players_load ④ 집합에 level·exp 가 없거나 범위 밖")
             .KV("Rows", rows.size()).KV("Level", level.value_or(-1)).KV("Exp", exp.value_or(-1));

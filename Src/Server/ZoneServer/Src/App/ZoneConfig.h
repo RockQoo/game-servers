@@ -8,10 +8,19 @@
 
 struct ZoneConfig
 {
+    static constexpr uint16_t kDefaultWorldPort = 9200;
+    static constexpr size_t kDefaultBasicThreadCount = 8;
+    static constexpr size_t kDefaultBroadcastThreadCount = 4;
+    static constexpr size_t kDefaultUnitTickThreadCount = 4;
+    static constexpr std::chrono::milliseconds kDefaultTickInterval{50};
+    static constexpr std::chrono::milliseconds kDefaultFanoutFlushInterval{10};
+    static constexpr std::chrono::milliseconds kDefaultStatsDumpInterval{10000};
+    static constexpr uint32_t kDefaultFarMoveTicks = 4;
+
     std::vector<ZoneDef> zones;
 
     std::string worldHost{"127.0.0.1"};
-    uint16_t worldPort{9200};
+    uint16_t worldPort{kDefaultWorldPort};
 
     size_t ioThreadCount{2};
 
@@ -20,15 +29,15 @@ struct ZoneConfig
 
     // 레인마다 크기를 정하는 기준이 다르다. 근거는 Src/Server/Config/zone.cfg 주석.
     size_t lbThreadCount{2};
-    size_t basicThreadCount{8};
-    size_t broadcastThreadCount{4};
+    size_t basicThreadCount{kDefaultBasicThreadCount};
+    size_t broadcastThreadCount{kDefaultBroadcastThreadCount};
     // 유닛 병렬 틱 워커(프로세스에 한 벌, 담당 존의 TICK 레인이 같이 쓴다). 0 = TICK 레인 혼자. 근거는 zone.cfg 주석.
-    size_t unitTickThreadCount{4};
+    size_t unitTickThreadCount{kDefaultUnitTickThreadCount};
     // TICK 은 설정에서 받지 않는다: 존 수에서 계산해야 주인(존 서수)과 레인이 1:1 로 맞는다(ProcessorIds.h TickLaneCount).
 
-    std::chrono::milliseconds tickInterval{50};
-    std::chrono::milliseconds fanoutFlushInterval{10};
-    std::chrono::milliseconds statsDumpInterval{10000};
+    std::chrono::milliseconds tickInterval{kDefaultTickInterval};
+    std::chrono::milliseconds fanoutFlushInterval{kDefaultFanoutFlushInterval};
+    std::chrono::milliseconds statsDumpInterval{kDefaultStatsDumpInterval};
 
     // 0 = 끔. 켜면 10초 통계는 띄우지 않는다: 같은 히스토그램을 비우며 읽는다.
     std::chrono::milliseconds perfInterval{0};
@@ -36,7 +45,7 @@ struct ZoneConfig
     bool shouldCountAllocs{true};
 
     // 1 이면 Far 도 Near 처럼 매 틱 보낸다.
-    uint32_t farMoveTicks{4};
+    uint32_t farMoveTicks{kDefaultFarMoveTicks};
 
     // 빌드가 저장소 Shared/Data/ 를 실행 파일 옆 data/ 로 복사한다.
     std::string dataDir{"data"};

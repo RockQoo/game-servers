@@ -20,6 +20,8 @@ namespace
 {
     // 하나로 고정한다: 늘리면 같은 주기 작업의 두 만기가 서로 다른 스레드에서 겹쳐 돌 수 있다.
     constexpr int32_t kTimerLaneCount = 1;
+    // 종료 때 남은 송신이 빠졌는지 다시 보는 간격
+    constexpr std::chrono::milliseconds kFlushPollInterval{10};
 }
 
 WorldOfAllZones WorldOfAllZones::From(const GameData& data) noexcept
@@ -256,7 +258,7 @@ void ZoneApp::Run()
     const auto flushDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
     while (Core::SendStats::Instance().PendingFrames() > 0 && std::chrono::steady_clock::now() < flushDeadline)
     {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        std::this_thread::sleep_for(kFlushPollInterval);
     }
 
     _network.Stop();

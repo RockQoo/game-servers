@@ -100,7 +100,7 @@ public:
 private:
 #pragma warning(push)
 #pragma warning(disable : 4324)   // 맞춤 때문에 채움 -- 의도한 결과(Core::MessageProducer::LaneCounter 주석)
-    struct alignas(64) Counter
+    struct alignas(std::hardware_destructive_interference_size) Counter
     {
         std::atomic<int64_t> value{0};
     };

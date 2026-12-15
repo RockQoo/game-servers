@@ -9,6 +9,10 @@
 // 채널이 다르면 같은 zoneId 라도 다른 프로세스, 다른 사람들이다.
 struct ZoneKey
 {
+    // 한 정수로 묶을 때 아래 16비트가 채널, 그 위가 존이다(PlayerInfo 원자값, 해시).
+    static constexpr int32_t kChannelBits = 16;
+    static constexpr int32_t kChannelMask = 0xFFFF;
+
     Common::ZoneId zoneId{};
     Common::ChannelId channel{};
 
@@ -22,7 +26,8 @@ struct std::hash<ZoneKey>
 {
     [[nodiscard]] size_t operator()(const ZoneKey& key) const noexcept
     {
-        return std::hash<uint64_t>{}((static_cast<uint64_t>(key.zoneId.Value()) << 16) | key.channel.Value());
+        return std::hash<uint64_t>{}((static_cast<uint64_t>(key.zoneId.Value()) << ZoneKey::kChannelBits)
+                                     | key.channel.Value());
     }
 };
 

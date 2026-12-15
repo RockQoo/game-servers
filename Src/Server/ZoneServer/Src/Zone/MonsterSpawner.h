@@ -20,8 +20,11 @@ public:
 
     struct Timing
     {
-        std::chrono::milliseconds corpse{3000};
-        std::chrono::milliseconds respawn{5000};
+        static constexpr std::chrono::milliseconds kDefaultCorpse{3000};
+        static constexpr std::chrono::milliseconds kDefaultRespawn{5000};
+
+        std::chrono::milliseconds corpse{kDefaultCorpse};
+        std::chrono::milliseconds respawn{kDefaultRespawn};
     };
 
     // 기본 인자 {} 대신 위임: clang 은 둘레 클래스 안에서 기본 멤버 초기화가 있는 중첩 struct 를 기본 인자로 못 쓴다(CWG 1397).

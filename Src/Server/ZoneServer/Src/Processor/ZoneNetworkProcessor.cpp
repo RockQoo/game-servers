@@ -10,6 +10,14 @@
 #include "Server/Common/Src/Packet/ZoneLinkPackets.h"
 #include "Server/Common/Src/Packet/ZonePackets.h"
 
+namespace
+{
+    constexpr double kUsPerMs = 1000.0;
+    // 고스트 지연 로그의 백분위
+    constexpr double kP50Ratio = 0.50;
+    constexpr double kP99Ratio = 0.99;
+}
+
 ZoneNetworkProcessor::ZoneNetworkProcessor(const Common::ZoneId zoneId, Core::SessionHolder& worldLink)
     : _zoneId(zoneId)
     , _worldLink(worldLink)
@@ -93,10 +101,10 @@ double ZoneNetworkProcessor::GhostLatency::PercentileMs(const double ratio) cons
         seen += buckets[index];
         if (seen >= wanted)
         {
-            return static_cast<double>((index + 1) * kBucketUs) / 1000.0;
+            return static_cast<double>((index + 1) * kBucketUs) / kUsPerMs;
         }
     }
-    return static_cast<double>(kBuckets * kBucketUs) / 1000.0;
+    return static_cast<double>(kBuckets * kBucketUs) / kUsPerMs;
 }
 
 void ZoneNetworkProcessor::RecordGhostLatency(const int64_t sentAtUs)
@@ -114,10 +122,10 @@ void ZoneNetworkProcessor::RecordGhostLatency(const int64_t sentAtUs)
     // 줄 이름·키는 CLAUDE.md 고스트 절에 적혀 있다(바꾸면 같이 고친다).
     LOG.Info(ELogCategory::Zone, "고스트 지연")
         .KV("Zone", _zoneId).KV("Count", _ghostLatency.count)
-        .KV("AvgMs", static_cast<double>(_ghostLatency.sumUs) / static_cast<double>(_ghostLatency.count) / 1000.0)
-        .KV("P50Ms", _ghostLatency.PercentileMs(0.50))
-        .KV("P99Ms", _ghostLatency.PercentileMs(0.99))
-        .KV("MaxMs", static_cast<double>(_ghostLatency.maxUs) / 1000.0);
+        .KV("AvgMs", static_cast<double>(_ghostLatency.sumUs) / static_cast<double>(_ghostLatency.count) / kUsPerMs)
+        .KV("P50Ms", _ghostLatency.PercentileMs(kP50Ratio))
+        .KV("P99Ms", _ghostLatency.PercentileMs(kP99Ratio))
+        .KV("MaxMs", static_cast<double>(_ghostLatency.maxUs) / kUsPerMs);
     _ghostLatency = GhostLatency{};
 }
 

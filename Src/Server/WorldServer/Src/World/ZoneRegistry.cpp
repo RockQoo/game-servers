@@ -3,6 +3,12 @@
 
 #include "Server/Core/Src/Network/Session.h"
 
+namespace
+{
+    // 가운데 = (최소 + 최대) x 이 값
+    constexpr float kMidpointRatio = 0.5f;
+}
+
 std::expected<ZoneRegistry::EAddResult, std::string_view> ZoneRegistry::Add(
     const ZoneKey key, const Core::Session::SPtr& zoneSession,
     const float xMin, const float xMax, const float yMin, const float yMax)
@@ -132,8 +138,8 @@ std::optional<ZoneRegistry::EntryPoint> ZoneRegistry::FindEntryPoint() const
     const auto& info = best->second;
     return EntryPoint{
         best->first.zoneId,
-        (info.xMin + info.xMax) * 0.5f,
-        (info.yMin + info.yMax) * 0.5f,
+        (info.xMin + info.xMax) * kMidpointRatio,
+        (info.yMin + info.yMax) * kMidpointRatio,
     };
 }
 
