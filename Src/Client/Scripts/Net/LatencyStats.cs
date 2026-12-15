@@ -23,6 +23,11 @@ public sealed class LatencyStats
     public const Int32 MaxBits = 36;
     public const Int32 BucketCount = (MaxBits - SubBucketBits + 1) * SubBucketCount;
 
+    private const double UsPerMs = 1000.0;
+    private const Int32 UInt64HighBitIndex = 63;
+    private const double P50 = 0.50;
+    private const double P99 = 0.99;
+
     // 지난 Take 이후(Add 가 원자 더하기)
     private readonly Int64[] _windowBuckets = new Int64[BucketCount];
     private Int64 _windowSumUs;
@@ -36,7 +41,7 @@ public sealed class LatencyStats
 
     public void Add(double ms)
     {
-        var us = ms > 0 ? (Int64)Math.Round(ms * 1000.0) : 0;
+        var us = ms > 0 ? (Int64)Math.Round(ms * UsPerMs) : 0;
         Interlocked.Increment(ref _windowBuckets[BucketOf(us)]);
         Interlocked.Add(ref _windowSumUs, us);
         var max = Volatile.Read(ref _windowMaxUs);
@@ -103,7 +108,7 @@ public sealed class LatencyStats
         }
 
         // floor(log2 us), 7 이상
-        var exponent = 63 - System.Numerics.BitOperations.LeadingZeroCount((UInt64)us);
+        var exponent = UInt64HighBitIndex - System.Numerics.BitOperations.LeadingZeroCount((UInt64)us);
         if (exponent >= MaxBits)
         {
             return BucketCount - 1;
@@ -151,15 +156,15 @@ public sealed class LatencyStats
                 seen += buckets[index];
                 if (seen >= rank)
                 {
-                    return Math.Min(UpperBoundOf(index), maxUs) / 1000.0;
+                    return Math.Min(UpperBoundOf(index), maxUs) / UsPerMs;
                 }
             }
 
-            return maxUs / 1000.0;
+            return maxUs / UsPerMs;
         }
 
-        return new Summary(count, (double)sumUs / count / 1000.0, PercentileMs(0.50), PercentileMs(0.99),
-            maxUs / 1000.0);
+        return new Summary(count, (double)sumUs / count / UsPerMs, PercentileMs(P50), PercentileMs(P99),
+            maxUs / UsPerMs);
     }
 
     /// <summary>테스트가 히스토그램 값과 견줄 정확한 기준값(nearest-rank, 보간 없음). 0 &lt; p ≤ 1.</summary>
@@ -182,6 +187,7 @@ public sealed class LatencyStats
 public static class LatencyStamp
 {
     private const string Prefix = "t:";
+    private const double MsPerSecond = 1000.0;
 
     public static string Make(Int64 timestamp) =>
         Prefix + timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -196,7 +202,7 @@ public static class LatencyStamp
     }
 
     public static double ElapsedMs(Int64 sentTimestamp, Int64 nowTimestamp) =>
-        (nowTimestamp - sentTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        (nowTimestamp - sentTimestamp) * MsPerSecond / System.Diagnostics.Stopwatch.Frequency;
 }
 
 /// <summary>

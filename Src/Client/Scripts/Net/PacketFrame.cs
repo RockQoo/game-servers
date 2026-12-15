@@ -22,7 +22,7 @@ public static class PacketFrame
 
         var frameBytes = new Byte[Packets.HeaderSize + body.Length];
         BinaryPrimitives.WriteUInt32LittleEndian(frameBytes, (UInt32)body.Length);
-        BinaryPrimitives.WriteUInt16LittleEndian(frameBytes.AsSpan(4), (UInt16)id);
+        BinaryPrimitives.WriteUInt16LittleEndian(frameBytes.AsSpan(Packets.HeaderIdOffset), (UInt16)id);
         body.CopyTo(frameBytes.AsSpan(Packets.HeaderSize));
         return frameBytes;
     }
@@ -106,7 +106,7 @@ public sealed class FrameReader(Int32 maxBodySize)
             return FrameReadResult.NeedMore;
         }
 
-        var id = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);
+        var id = BinaryPrimitives.ReadUInt16LittleEndian(header[Packets.HeaderIdOffset..]);
         packet = new InboundPacket(
             (PacketId)id, _bytes.AsSpan(_start + Packets.HeaderSize, (Int32)bodySize).ToArray());
         _start += frameSize;

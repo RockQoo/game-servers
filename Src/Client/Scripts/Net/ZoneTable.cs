@@ -8,6 +8,9 @@ namespace GameClient.Net;
 /// </summary>
 public sealed partial class ZoneTable
 {
+    // "#rrggbb"
+    private const Int32 HexColorLength = 7;
+
     private UInt32[,] _cellZoneIds = new UInt32[0, 0];
 
     /// <summary>모든 존이 같다.</summary>
@@ -87,12 +90,14 @@ public sealed partial class ZoneTable
 
     // 봇·테스트는 Godot 이 없어 Color.FromHtml 을 못 쓴다: 모양만 본다.
     private static bool IsHexColor(string text) =>
-        text.Length == 7 && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit);
+        text.Length == HexColorLength && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit);
 }
 
 /// <summary>전역 <c>GameData</c>의 <see cref="ZoneTable"/>을 본다: <c>GameData.Load</c> 전에 부르면 던진다.</summary>
 public static partial class ZoneLayout
 {
+    private const float MidpointRatio = 0.5f;
+
     private static ZoneTable Table => GameData.Instance.ZoneTable;
 
     public static float ZoneSize => Table.ZoneSize;
@@ -124,7 +129,7 @@ public static partial class ZoneLayout
     public static float MinYOf(UInt32 zoneId) => (ZoneRows - 1 - CellOf(zoneId).Row) * ZoneSize;
 
     public static (float X, float Y) CenterOf(UInt32 zoneId) =>
-        (MinXOf(zoneId) + (ZoneSize * 0.5f), MinYOf(zoneId) + (ZoneSize * 0.5f));
+        (MinXOf(zoneId) + (ZoneSize * MidpointRatio), MinYOf(zoneId) + (ZoneSize * MidpointRatio));
 
     /// <summary>기본 실행 배치(zones.csv server 열, Scripts/start-servers.ps1)의 ZoneServer 번호. 실제 담당은 서버 실행 인자라 다를 수
     /// 있다.</summary>

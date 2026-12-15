@@ -15,6 +15,9 @@ public readonly partial record struct LevelSpec
 /// </summary>
 public sealed partial class LevelTable
 {
+    // 레벨 1 은 직업 수치 그대로(백분율 100)
+    private const Int32 HundredPercent = 100;
+
     public Byte MaxLevel => _rows[^1].Level;
 
     private partial void OnLoaded(CsvTable table)
@@ -28,7 +31,7 @@ public sealed partial class LevelTable
                     $"{Where(index, "level")} 레벨은 1 부터 빈 칸 없이 하나씩이다: {index + 1} 자리에 {spec.Level}");
             }
 
-            if (spec.Level == 1 && (spec.HpPct != 100 || spec.AttackPct != 100))
+            if (spec.Level == 1 && (spec.HpPct != HundredPercent || spec.AttackPct != HundredPercent))
             {
                 throw new InvalidDataException(
                     $"{Where(index, "hp_pct")} 레벨 1 의 hp_pct·attack_pct 는 100 이어야 한다(직업 수치 그대로 시작): " +

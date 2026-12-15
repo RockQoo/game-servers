@@ -16,21 +16,67 @@ public static class UiKit
     public static readonly Color Good = new("#7bd389");
     public static readonly Color Info = new("#7cc4f5");
 
+    // 로그인·직업 선택 화면이 같이 쓰는 글자 크기
+    public const Int32 TitleFontSize = 30;
+    public const Int32 TextFontSize = 14;
+    public const Int32 SmallFontSize = 13;
+    public const Int32 HintFontSize = 12;
+
+    // 로그인·직업 선택 화면의 왼쪽 입력 패널
+    public static readonly Vector2 FormPanelOffset = new(80, 0);
+    public static readonly Vector2 FormPanelMinSize = new(420, 0);
+    public const Int32 FormSeparation = 10;
+
+    // 로그인·직업 선택 화면 뒤의 무대(카메라·원판). 오른쪽에 치우쳐 두어 왼쪽 입력 패널과 겹치지 않게 한다.
+    public const float StageCenterX = 1.6f;
+    public static readonly Vector3 StageCameraPosition = new(0, 2.6f, 7.5f);
+    public static readonly Vector3 StageCameraRotationDegrees = new(-12, 0, 0);
+    public const Int32 StageCameraFov = 50;
+    public const float PedestalTopRadius = 4.2f;
+    public const float PedestalBottomRadius = 4.4f;
+    public const float PedestalHeight = 0.3f;
+    public const Int32 PedestalRadialSegments = 64;
+    public const float PedestalRoughness = 0.8f;
+    public static readonly Vector3 PedestalPosition = new(StageCenterX, -0.15f, 0);
+
+    private const Int32 BaseFontSize = 16;
+    private const Int32 DefaultSeparation = 6;
+    private const Int32 ControlHeight = 36;
+    private const Int32 PanelCornerRadius = 10;
+    private const Int32 PanelMargin = 12;
+    private const Int32 ControlCornerRadius = 6;
+    private const Int32 ControlMargin = 8;
+    // 위아래 여백은 좌우 여백보다 좁게
+    private const float VerticalMarginRatio = 0.6f;
+    private const Int32 NameplateFontSize = 48;
+    private const float NameplatePixelSize = 0.008f;
+    private const Int32 NameplateOutlineSize = 10;
+
+    private static readonly Color s_panelBackground = new(0.07f, 0.08f, 0.11f, 0.84f);
+    private static readonly Color s_buttonNormal = new(0.18f, 0.2f, 0.26f, 0.95f);
+    private static readonly Color s_buttonHover = new(0.26f, 0.29f, 0.37f, 0.95f);
+    private static readonly Color s_buttonPressed = new(0.55f, 0.43f, 0.15f, 0.95f);
+    private static readonly Color s_buttonDisabled = new(0.12f, 0.13f, 0.16f, 0.9f);
+    private static readonly Color s_inputBackground = new(0.03f, 0.04f, 0.06f, 0.85f);
+    private static readonly Color s_boxBorder = new(1, 1, 1, 0.12f);
+    private static readonly Color s_labelShadow = new(0, 0, 0, 0.6f);
+    private static readonly Color s_nameplateOutline = new(0, 0, 0, 0.8f);
+
     public static Theme CreateTheme()
     {
-        var theme = new Theme { DefaultFont = Font, DefaultFontSize = 16 };
-        theme.SetStylebox("panel", "PanelContainer", Box(new Color(0.07f, 0.08f, 0.11f, 0.84f), 10, 12));
+        var theme = new Theme { DefaultFont = Font, DefaultFontSize = BaseFontSize };
+        theme.SetStylebox("panel", "PanelContainer", Box(s_panelBackground, PanelCornerRadius, PanelMargin));
 
-        var normal = Box(new Color(0.18f, 0.2f, 0.26f, 0.95f), 6, 8);
-        var hover = Box(new Color(0.26f, 0.29f, 0.37f, 0.95f), 6, 8);
-        var pressed = Box(new Color(0.55f, 0.43f, 0.15f, 0.95f), 6, 8);
+        var normal = Box(s_buttonNormal, ControlCornerRadius, ControlMargin);
+        var hover = Box(s_buttonHover, ControlCornerRadius, ControlMargin);
+        var pressed = Box(s_buttonPressed, ControlCornerRadius, ControlMargin);
         theme.SetStylebox("normal", "Button", normal);
         theme.SetStylebox("hover", "Button", hover);
         theme.SetStylebox("pressed", "Button", pressed);
-        theme.SetStylebox("disabled", "Button", Box(new Color(0.12f, 0.13f, 0.16f, 0.9f), 6, 8));
+        theme.SetStylebox("disabled", "Button", Box(s_buttonDisabled, ControlCornerRadius, ControlMargin));
         theme.SetStylebox("focus", "Button", new StyleBoxEmpty());
 
-        var input = Box(new Color(0.03f, 0.04f, 0.06f, 0.85f), 6, 8);
+        var input = Box(s_inputBackground, ControlCornerRadius, ControlMargin);
         theme.SetStylebox("normal", "LineEdit", input);
         var focus = (StyleBoxFlat)input.Duplicate();
         focus.BorderColor = Accent;
@@ -43,11 +89,11 @@ public static class UiKit
         var box = new StyleBoxFlat
         {
             BgColor = background,
-            BorderColor = new Color(1, 1, 1, 0.12f),
+            BorderColor = s_boxBorder,
             ContentMarginLeft = margin,
             ContentMarginRight = margin,
-            ContentMarginTop = margin * 0.6f,
-            ContentMarginBottom = margin * 0.6f,
+            ContentMarginTop = margin * VerticalMarginRatio,
+            ContentMarginBottom = margin * VerticalMarginRatio,
         };
         box.SetCornerRadiusAll(radius);
         box.SetBorderWidthAll(1);
@@ -93,7 +139,7 @@ public static class UiKit
         return panel;
     }
 
-    public static VBoxContainer VBox(Node parent, Int32 separation = 6)
+    public static VBoxContainer VBox(Node parent, Int32 separation = DefaultSeparation)
     {
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", separation);
@@ -101,7 +147,7 @@ public static class UiKit
         return box;
     }
 
-    public static HBoxContainer HBox(Node parent, Int32 separation = 6)
+    public static HBoxContainer HBox(Node parent, Int32 separation = DefaultSeparation)
     {
         var box = new HBoxContainer();
         box.AddThemeConstantOverride("separation", separation);
@@ -109,11 +155,11 @@ public static class UiKit
         return box;
     }
 
-    public static Label Label(Node parent, string text, Int32 size = 16, Color? color = null)
+    public static Label Label(Node parent, string text, Int32 size = BaseFontSize, Color? color = null)
     {
         var label = new Label { Text = text };
         label.AddThemeFontSizeOverride("font_size", size);
-        label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.6f));
+        label.AddThemeColorOverride("font_shadow_color", s_labelShadow);
         if (color is { } value)
         {
             label.AddThemeColorOverride("font_color", value);
@@ -128,7 +174,7 @@ public static class UiKit
         var button = new Button
         {
             Text = text,
-            CustomMinimumSize = new Vector2(minWidth, 36),
+            CustomMinimumSize = new Vector2(minWidth, ControlHeight),
             FocusMode = Control.FocusModeEnum.None,
         };
         button.Pressed += onPressed;
@@ -143,7 +189,7 @@ public static class UiKit
             PlaceholderText = placeholder,
             Text = text,
             Secret = isSecret,
-            CustomMinimumSize = new Vector2(0, 36),
+            CustomMinimumSize = new Vector2(0, ControlHeight),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
         parent.AddChild(input);
@@ -152,16 +198,16 @@ public static class UiKit
 
     public static void SetColor(Label label, Color color) => label.AddThemeColorOverride("font_color", color);
 
-    public static Label3D Nameplate(string text, Vector3 position, Color color, Int32 size = 48) => new()
+    public static Label3D Nameplate(string text, Vector3 position, Color color, Int32 size = NameplateFontSize) => new()
     {
         Text = text,
         Font = Font,
         FontSize = size,
-        PixelSize = 0.008f,
+        PixelSize = NameplatePixelSize,
         Position = position,
         Modulate = color,
-        OutlineSize = 10,
-        OutlineModulate = new Color(0, 0, 0, 0.8f),
+        OutlineSize = NameplateOutlineSize,
+        OutlineModulate = s_nameplateOutline,
         Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
         NoDepthTest = true,
         RenderPriority = 2,

@@ -13,6 +13,10 @@ public partial class ClassSelectScreen : Node, IPacketScreen
     private const double LoginTimeoutSeconds = 5;
     // 자동 로그인일 때 화면이 한 번 그려진 뒤 고른다
     private const double AutoPickDelaySeconds = 0.5;
+    // 직업 모델을 원판 위에 가로로 늘어세운다
+    private const float ModelSpacing = 2.2f;
+    private const float ModelRowZ = 0.6f;
+    private const float NameplateHeight = 2.3f;
 
     private readonly Main _main;
     private readonly string _server;
@@ -133,24 +137,31 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         Scenery.AddSkyAndSun(_stage);
         _stage.AddChild(new Camera3D
         {
-            Position = new Vector3(0, 2.6f, 7.5f),
-            RotationDegrees = new Vector3(-12, 0, 0),
-            Fov = 50
+            Position = UiKit.StageCameraPosition,
+            RotationDegrees = UiKit.StageCameraRotationDegrees,
+            Fov = UiKit.StageCameraFov
         });
         _stage.AddChild(new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 4.2f, BottomRadius = 4.4f, Height = 0.3f, RadialSegments = 64 },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#3d4a5c"), Roughness = 0.8f },
-            Position = new Vector3(1.6f, -0.15f, 0),
+            Mesh = new CylinderMesh
+            {
+                TopRadius = UiKit.PedestalTopRadius,
+                BottomRadius = UiKit.PedestalBottomRadius,
+                Height = UiKit.PedestalHeight,
+                RadialSegments = UiKit.PedestalRadialSegments,
+            },
+            MaterialOverride =
+                new StandardMaterial3D { AlbedoColor = new Color("#3d4a5c"), Roughness = UiKit.PedestalRoughness },
+            Position = UiKit.PedestalPosition,
         });
 
         var classes = Classes;
         for (var i = 0; i < classes.Count; i++)
         {
             var spec = classes[i];
-            var x = 1.6f + ((i - ((classes.Count - 1) / 2f)) * 2.2f);
+            var x = UiKit.StageCenterX + ((i - ((classes.Count - 1) / 2f)) * ModelSpacing);
             var model = _main.Models.Create(spec.Model, 1.8f);
-            model.Position = new Vector3(x, 0, 0.6f);
+            model.Position = new Vector3(x, 0, ModelRowZ);
             // 모델 앞쪽(+X)이 카메라(+Z)를 본다
             model.Rotation = new Vector3(0, -Mathf.Pi / 2, 0);
             _stage.AddChild(model);
@@ -160,17 +171,18 @@ public partial class ClassSelectScreen : Node, IPacketScreen
                 animator.Play("idle");
             }
 
-            _stage.AddChild(UiKit.Nameplate(spec.Name, new Vector3(x, 2.3f, 0.6f), UiKit.Accent));
+            _stage.AddChild(UiKit.Nameplate(spec.Name, new Vector3(x, NameplateHeight, ModelRowZ), UiKit.Accent));
         }
     }
 
     private void BuildForm()
     {
         var root = UiKit.ScreenRoot(this, _main.Theme);
-        var panel = UiKit.Panel(root, Control.LayoutPreset.CenterLeft, new Vector2(80, 0), new Vector2(420, 0));
-        var box = UiKit.VBox(panel, 10);
-        UiKit.Label(box, "직업 선택", 30, UiKit.Accent);
-        var intro = UiKit.Label(box, $"'{_name}'은(는) 처음 쓰는 이름입니다. 직업을 고르면 그 직업으로 캐릭터를 만들고 바로 입장합니다.", 14, UiKit.Muted);
+        var panel = UiKit.Panel(root, Control.LayoutPreset.CenterLeft, UiKit.FormPanelOffset, UiKit.FormPanelMinSize);
+        var box = UiKit.VBox(panel, UiKit.FormSeparation);
+        UiKit.Label(box, "직업 선택", UiKit.TitleFontSize, UiKit.Accent);
+        var intro = UiKit.Label(box, $"'{_name}'은(는) 처음 쓰는 이름입니다. 직업을 고르면 그 직업으로 캐릭터를 만들고 바로 입장합니다.",
+            UiKit.TextFontSize, UiKit.Muted);
         intro.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
         foreach (var spec in Classes)
@@ -179,13 +191,13 @@ public partial class ClassSelectScreen : Node, IPacketScreen
             var stats = UiKit.Label(box,
                 $"HP {spec.MaxHp} · 이동 {spec.MoveSpeed:0.#} · "
                 + string.Join(" · ", spec.Skills.Select((skill, index) => $"{index + 1} {skill.Describe()}")),
-                13, UiKit.Muted);
+                UiKit.SmallFontSize, UiKit.Muted);
             stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         }
 
         UiKit.Button(box, "뒤로", () => _main.ShowLogin(string.Empty));
-        _status = UiKit.Label(box, string.Empty, 14, UiKit.Danger);
+        _status = UiKit.Label(box, string.Empty, UiKit.TextFontSize, UiKit.Danger);
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        UiKit.Label(box, "직업은 만든 뒤 바꿀 수 없습니다.", 12, UiKit.Muted);
+        UiKit.Label(box, "직업은 만든 뒤 바꿀 수 없습니다.", UiKit.HintFontSize, UiKit.Muted);
     }
 }

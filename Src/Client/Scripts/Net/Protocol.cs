@@ -42,43 +42,43 @@ public ref struct PacketWriter
     public void WriteInt16(Int16 value)
     {
         BinaryPrimitives.WriteInt16LittleEndian(_buffer[_offset..], value);
-        _offset += 2;
+        _offset += sizeof(Int16);
     }
 
     public void WriteUInt16(UInt16 value)
     {
         BinaryPrimitives.WriteUInt16LittleEndian(_buffer[_offset..], value);
-        _offset += 2;
+        _offset += sizeof(UInt16);
     }
 
     public void WriteInt32(Int32 value)
     {
         BinaryPrimitives.WriteInt32LittleEndian(_buffer[_offset..], value);
-        _offset += 4;
+        _offset += sizeof(Int32);
     }
 
     public void WriteUInt32(UInt32 value)
     {
         BinaryPrimitives.WriteUInt32LittleEndian(_buffer[_offset..], value);
-        _offset += 4;
+        _offset += sizeof(UInt32);
     }
 
     public void WriteInt64(Int64 value)
     {
         BinaryPrimitives.WriteInt64LittleEndian(_buffer[_offset..], value);
-        _offset += 8;
+        _offset += sizeof(Int64);
     }
 
     public void WriteUInt64(UInt64 value)
     {
         BinaryPrimitives.WriteUInt64LittleEndian(_buffer[_offset..], value);
-        _offset += 8;
+        _offset += sizeof(UInt64);
     }
 
     public void WriteSingle(float value)
     {
         BinaryPrimitives.WriteSingleLittleEndian(_buffer[_offset..], value);
-        _offset += 4;
+        _offset += sizeof(float);
     }
 
     /// <summary>uint16 을 넘으면 보내는 코드의 잘못이라 던진다(서버는 빈 본문을 보내 받는 쪽에서 걸리게 한다).</summary>
@@ -178,23 +178,25 @@ public ref struct PacketReader
     public bool ReadBool() => ReadByte() != 0;
 
     public Int16 ReadInt16() =>
-        Take(2) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt16LittleEndian(span) : (Int16)0;
+        Take(sizeof(Int16)) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt16LittleEndian(span) : (Int16)0;
 
     public UInt16 ReadUInt16() =>
-        Take(2) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt16LittleEndian(span) : (UInt16)0;
+        Take(sizeof(UInt16)) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt16LittleEndian(span) : (UInt16)0;
 
-    public Int32 ReadInt32() => Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt32LittleEndian(span) : 0;
+    public Int32 ReadInt32() =>
+        Take(sizeof(Int32)) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt32LittleEndian(span) : 0;
 
     public UInt32 ReadUInt32() =>
-        Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt32LittleEndian(span) : 0;
+        Take(sizeof(UInt32)) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt32LittleEndian(span) : 0;
 
-    public Int64 ReadInt64() => Take(8) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt64LittleEndian(span) : 0;
+    public Int64 ReadInt64() =>
+        Take(sizeof(Int64)) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt64LittleEndian(span) : 0;
 
     public UInt64 ReadUInt64() =>
-        Take(8) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt64LittleEndian(span) : 0;
+        Take(sizeof(UInt64)) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt64LittleEndian(span) : 0;
 
     public float ReadSingle() =>
-        Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadSingleLittleEndian(span) : 0f;
+        Take(sizeof(float)) is { IsEmpty: false } span ? BinaryPrimitives.ReadSingleLittleEndian(span) : 0f;
 
     /// <summary>남은 바이트보다 크면 실패하고 0: 원소마다 1바이트 이상이라 그보다 많을 수 없다(서버 ReadCount 와 같다).</summary>
     public Int32 ReadCount()
@@ -230,6 +232,9 @@ public static partial class Packets
 {
     /// <summary>서버 <c>Core::PacketHeader</c>: bodySize(4) + id(2).</summary>
     public const Int32 HeaderSize = 6;
+
+    /// <summary>헤더 안 id 자리: bodySize(uint32) 바로 뒤.</summary>
+    public const Int32 HeaderIdOffset = sizeof(UInt32);
 
     public static Byte[] ToBytes<T>(in T value) where T : struct, IPacketData<T>
     {
@@ -284,7 +289,7 @@ public static partial class Packets
     /// <summary>서버는 data 를 그대로 돌려준다(뜻은 클라이언트가 정한다). 보낸 시각을 실어 왕복 시간을 잰다.</summary>
     public static Byte[] Echo(Int64 sentTicks)
     {
-        var data = new Byte[8];
+        var data = new Byte[sizeof(Int64)];
         BinaryPrimitives.WriteInt64LittleEndian(data, sentTicks);
         return new C2ZEcho(data).ToBytes();
     }
@@ -429,7 +434,7 @@ public static partial class Packets
     /// <summary><see cref="Echo"/>가 실은 8바이트 시각이 아니면 false.</summary>
     public static bool TryReadEcho(ReadOnlySpan<Byte> body, out Int64 sentTicks)
     {
-        var isOk = Z2CEcho.TryRead(body, out var echo) && echo.Data.Length == 8;
+        var isOk = Z2CEcho.TryRead(body, out var echo) && echo.Data.Length == sizeof(Int64);
         sentTicks = isOk ? BinaryPrimitives.ReadInt64LittleEndian(echo.Data) : 0;
         return isOk;
     }

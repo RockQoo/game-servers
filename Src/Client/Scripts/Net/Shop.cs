@@ -52,7 +52,7 @@ public static class Shop
             return (cx, cy);
         }
 
-        var random = new Random(HashCode.Combine(npc.Id, step) & 0x7fffffff);
+        var random = new Random(HashCode.Combine(npc.Id, step) & Int32.MaxValue);
         var angle = random.NextDouble() * Math.PI * 2;
         var radius = npc.Wander * Math.Sqrt(random.NextDouble());
         return (cx + (float)(Math.Cos(angle) * radius), cy + (float)(Math.Sin(angle) * radius));

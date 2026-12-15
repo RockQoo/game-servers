@@ -19,6 +19,11 @@ public readonly record struct SkillSpec(
     // Key(문자열 열)와 이름이 겹쳐 표 찾기 열은 명시적으로 구현한다.
     UInt32 IDataRow.Key => Id;
 
+    public const double MsPerSecond = 1000.0;
+
+    // 직선은 폭의 반만큼 양옆으로
+    private const float LineHalfWidthRatio = 0.5f;
+
     public bool IsArea => Shape is not (SkillShape.Single or SkillShape.Self);
 
     /// <summary>대상도 바닥 모양도 없다(반사 처치 등).</summary>
@@ -35,14 +40,14 @@ public readonly record struct SkillSpec(
         SkillShape.Self => 0f,
         SkillShape.Circle => OriginTarget ? Range + Size : Size,
         SkillShape.Fan => Size,
-        _ => MathF.Sqrt((Size * Size) + (Width * 0.5f * Width * 0.5f)),
+        _ => MathF.Sqrt((Size * Size) + (Width * LineHalfWidthRatio * Width * LineHalfWidthRatio)),
     };
 
     public string Describe()
     {
         if (IsSelf)
         {
-            return $"{Name}({DurationMs / 1000.0:0.#}초 동안, {Cooldown:0.0#}초마다)";
+            return $"{Name}({DurationMs / MsPerSecond:0.#}초 동안, {Cooldown:0.0#}초마다)";
         }
 
         var shape = Shape switch
@@ -52,7 +57,7 @@ public readonly record struct SkillSpec(
             SkillShape.Fan => $"부채꼴 {AngleDeg:0}도 {Size:0.#}",
             _ => $"직선 {Size:0.#}x{Width:0.#}",
         };
-        var cast = CastMs > 0 ? $", 시전 {CastMs / 1000.0:0.0#}초" : "";
+        var cast = CastMs > 0 ? $", 시전 {CastMs / MsPerSecond:0.0#}초" : "";
         return $"{Name}({shape}{cast}, {Cooldown:0.0#}초마다 {Damage})";
     }
 }
@@ -71,7 +76,8 @@ public sealed partial class SkillTable
             var spec = new SkillSpec(
                 row.Id, row.Key, row.Name, row.Shape, row.Origin == SkillOrigin.Target, row.Range, row.Size,
                 row.AngleDeg, row.Width,
-                (Int32)row.CastMs, row.CooldownMs / 1000.0, row.Damage, row.ProjectileSpeed, row.MaxTargets, row.Effect,
+                (Int32)row.CastMs, row.CooldownMs / SkillSpec.MsPerSecond, row.Damage, row.ProjectileSpeed,
+                row.MaxTargets, row.Effect,
                 (Int32)row.DurationMs, row.MpCost);
             if (Validate(spec) is { } reason)
             {

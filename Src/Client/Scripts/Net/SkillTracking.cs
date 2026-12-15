@@ -22,13 +22,13 @@ public sealed class CastLock
         }
 
         _awaitingSkill = skill.Id;
-        Until = now + (skill.CastMs / 1000.0);
+        Until = now + (skill.CastMs / SkillSpec.MsPerSecond);
     }
 
     public void OnCastStart(Int32 durationMs, double now)
     {
         _awaitingSkill = 0;
-        Until = now + (durationMs / 1000.0);
+        Until = now + (durationMs / SkillSpec.MsPerSecond);
     }
 
     public void OnCastCancel()
@@ -205,7 +205,7 @@ public sealed class SkillWarnings
                 }
 
                 warnings.Add(new Warning(now, HasManyResults: false, FirstResultAt: -1, target,
-                    ArriveAt: now + (durationMs / 1000.0)));
+                    ArriveAt: now + (durationMs / SkillSpec.MsPerSecond)));
                 break;
             case SkillPhase.CastCancel:
                 _warnings.Remove(key);

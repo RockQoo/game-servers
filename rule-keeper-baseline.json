@@ -1955,48 +1955,6 @@
       "count": 1
     },
     {
-      "fingerprint": "009e3d99b86d49abb2f6e6dc7909456a",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "Int32.TryParse(Value(\"lag-ms\", \"0\"), out var lagMs) ? Math.Clamp(lagMs, 0, 2000) : 0,",
-      "count": 1
-    },
-    {
-      "fingerprint": "716c6c75f52ed8dc66af9fe3705bae68",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "Int32.TryParse(Value(\"send-mail\", \"0\"), out var sendMail) ? Math.Clamp(sendMail, 0, 10) : 0,",
-      "count": 1
-    },
-    {
-      "fingerprint": "bdd8cb426b8f99f5a58ccb7009afe95e",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "$\"worstMs={_fpsWorstDelta * 1000:F1} \" +",
-      "count": 1
-    },
-    {
-      "fingerprint": "bf7cbb741a018ff9d1f3d280896f6135",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "args.FirstOrDefault(a => a.StartsWith($\"--{key}=\", StringComparison.Ordinal))?[(key.Length + 3)..]",
-      "count": 1
-    },
-    {
-      "fingerprint": "d21cf7a9b37bcc6dac07d0d08b8ef1c2",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "for (var count = 0; count < 512 && TryDequeuePacket(link, out var packet); count++)",
-      "count": 1
-    },
-    {
-      "fingerprint": "e6155fe742c459f51bb01140ba1107db",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Main.cs",
-      "text": "double.TryParse(Value(\"shot-after\", \"8\"), out var shotAfter) ? shotAfter : 8,",
-      "count": 1
-    },
-    {
       "fingerprint": "a9f5f50b9ecff5a6ffe71bd3a76fb1d9",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Main.cs",
@@ -2053,67 +2011,11 @@
       "count": 1
     },
     {
-      "fingerprint": "4df88e958cee6b05377781ffc1e2f38d",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "return new Summary(count, (double)sumUs / count / 1000.0, PercentileMs(0.50), PercentileMs(0.99),",
-      "count": 3
-    },
-    {
-      "fingerprint": "520f11437aea9726ec6f2fed8e4c0d4e",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "maxUs / 1000.0);",
-      "count": 1
-    },
-    {
-      "fingerprint": "6cf47c4710c93698644ffad1faa6c37a",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "return maxUs / 1000.0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "83b6df728f68abfa787ed665efcab847",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "return Math.Min(UpperBoundOf(index), maxUs) / 1000.0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "8f43fd7beda5d32a873b38312435350a",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "var us = ms > 0 ? (Int64)Math.Round(ms * 1000.0) : 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "a435aecbc52d96e4a033c4fad698a50a",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "var exponent = 63 - System.Numerics.BitOperations.LeadingZeroCount((UInt64)us);",
-      "count": 1
-    },
-    {
-      "fingerprint": "d35ba2212fb2ca324796c5cd6b099387",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "(nowTimestamp - sentTimestamp) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;",
-      "count": 1
-    },
-    {
       "fingerprint": "bf54a510303e0b0e36df86f05e0e25ac",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/LatencyStats.cs",
       "text": "private static Summary Summarize(Int64[] buckets, Int64 sumUs, Int64 maxUs)",
       "count": 1
-    },
-    {
-      "fingerprint": "7c792c194366fc5db3b414693f5e24a9",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/LevelTable.cs",
-      "text": "if (spec.Level == 1 && (spec.HpPct != 100 || spec.AttackPct != 100))",
-      "count": 2
     },
     {
       "fingerprint": "dbcd3bfa005d96ffd79d59edeec1c2c7",
@@ -2137,31 +2039,10 @@
       "count": 1
     },
     {
-      "fingerprint": "7d8a1de7a5e2d76ed8dd52cb9a7e8fc5",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/MonsterTable.cs",
-      "text": "public static MonsterLook Unknown(Byte id) => new(id, $\"몬스터 #{id}\", string.Empty, 1.5f, MonsterAi.Melee);",
-      "count": 1
-    },
-    {
       "fingerprint": "4ec9348f9afb8d0265afbbd89e677a68",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Net/MpOrder.cs",
       "text": "public bool Accept(UInt32 zoneId, UInt32 seq)",
-      "count": 1
-    },
-    {
-      "fingerprint": "9ed47d5df0b239c96c1f8e43a164ef84",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/PacketFrame.cs",
-      "text": "var id = BinaryPrimitives.ReadUInt16LittleEndian(header[4..]);",
-      "count": 1
-    },
-    {
-      "fingerprint": "a8fb11a66204342243e69987c921cec0",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/PacketFrame.cs",
-      "text": "BinaryPrimitives.WriteUInt16LittleEndian(frameBytes.AsSpan(4), (UInt16)id);",
       "count": 1
     },
     {
@@ -2200,69 +2081,6 @@
       "count": 1
     },
     {
-      "fingerprint": "10556392794a9e53a73715650a1107a9",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "public Int64 ReadInt64() => Take(8) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt64LittleEndian(span) : 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "2b8232175f2aa3f6932fa1d5204f06fc",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "public Int32 ReadInt32() => Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadInt32LittleEndian(span) : 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3469ece3957c278c9c4961a76452a944",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt32LittleEndian(span) : 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3b530274f0c2c27474d4f16965141e13",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "Take(8) is { IsEmpty: false } span ? BinaryPrimitives.ReadUInt64LittleEndian(span) : 0;",
-      "count": 1
-    },
-    {
-      "fingerprint": "3e780be3542a496effb9b1e556e1c267",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var data = new Byte[8];",
-      "count": 1
-    },
-    {
-      "fingerprint": "5550dc9cd1ddb70204809bad4e0b45a7",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "_offset += 4;",
-      "count": 3
-    },
-    {
-      "fingerprint": "7ebcb343e1046c6196f5889c0824aa04",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "_offset += 8;",
-      "count": 2
-    },
-    {
-      "fingerprint": "b149c41c1e09f3bba30394db2e3d8dca",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "Take(4) is { IsEmpty: false } span ? BinaryPrimitives.ReadSingleLittleEndian(span) : 0f;",
-      "count": 1
-    },
-    {
-      "fingerprint": "e45dae2ad0614f772432158c0adb4e62",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Protocol.cs",
-      "text": "var isOk = Z2CEcho.TryRead(body, out var echo) && echo.Data.Length == 8;",
-      "count": 1
-    },
-    {
       "fingerprint": "2fa1cef9351cbe13510599d1b9f4f4b8",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/Protocol.cs",
@@ -2277,45 +2095,10 @@
       "count": 1
     },
     {
-      "fingerprint": "33b48bd35e675e16a749ef23c8c2a045",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/Shop.cs",
-      "text": "var random = new Random(HashCode.Combine(npc.Id, step) & 0x7fffffff);",
-      "count": 1
-    },
-    {
       "fingerprint": "147e38d1e810b9e3e494f40ec8342d9d",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Net/SkillTable.cs",
       "text": "Byte Id, string Key, string Name, SkillShape Shape, bool OriginTarget, float Range, float Size, float AngleDeg,",
-      "count": 1
-    },
-    {
-      "fingerprint": "0fab067f8525f8ed44f3c1992b9dba15",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/SkillTable.cs",
-      "text": "var cast = CastMs > 0 ? $\", 시전 {CastMs / 1000.0:0.0#}초\" : \"\";",
-      "count": 1
-    },
-    {
-      "fingerprint": "3affb946170a20c900208db515114512",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/SkillTable.cs",
-      "text": "(Int32)row.CastMs, row.CooldownMs / 1000.0, row.Damage, row.ProjectileSpeed, row.MaxTargets, row.Effect,",
-      "count": 1
-    },
-    {
-      "fingerprint": "46d468ca2392bea2c2549a8dbe2af209",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/SkillTable.cs",
-      "text": "_ => MathF.Sqrt((Size * Size) + (Width * 0.5f * Width * 0.5f)),",
-      "count": 2
-    },
-    {
-      "fingerprint": "dc51f843859adb66f128c7e7d22cd03a",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/SkillTable.cs",
-      "text": "return $\"{Name}({DurationMs / 1000.0:0.#}초 동안, {Cooldown:0.0#}초마다)\";",
       "count": 1
     },
     {
@@ -2333,45 +2116,10 @@
       "count": 1
     },
     {
-      "fingerprint": "04a77888115e3449e256f26343f79501",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "Until = now + (skill.CastMs / 1000.0);",
-      "count": 1
-    },
-    {
-      "fingerprint": "794ca26262d9fbe0ec41bb173ed3e6d6",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "ArriveAt: now + (durationMs / 1000.0)));",
-      "count": 1
-    },
-    {
-      "fingerprint": "857913896100cbc93af874e14d2271d7",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "Until = now + (durationMs / 1000.0);",
-      "count": 1
-    },
-    {
       "fingerprint": "acbb8e93cdc291e11a71107fbf448e09",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/SkillTracking.cs",
       "text": "public double? OnResult(Int64 caster, Byte skill, Int64 target, double now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "d6c04cd0c68c8dec2f0cc08d654f4b24",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/ZoneTable.cs",
-      "text": "(MinXOf(zoneId) + (ZoneSize * 0.5f), MinYOf(zoneId) + (ZoneSize * 0.5f));",
-      "count": 2
-    },
-    {
-      "fingerprint": "ff09da344fe710f5fc23b3d4b7b683d4",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Net/ZoneTable.cs",
-      "text": "text.Length == 7 && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit);",
       "count": 1
     },
     {
@@ -3782,227 +3530,10 @@
       "count": 1
     },
     {
-      "fingerprint": "01ed173d2038830be03306081352034d",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "UiKit.Label(box, \"직업 선택\", 30, UiKit.Accent);",
-      "count": 1
-    },
-    {
-      "fingerprint": "0fc96666b66533e1ee407dc75afcbb3b",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "var x = 1.6f + ((i - ((classes.Count - 1) / 2f)) * 2.2f);",
-      "count": 2
-    },
-    {
-      "fingerprint": "27ec11e493f4ed14e651870f135314d0",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "model.Position = new Vector3(x, 0, 0.6f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "48f30f47b0be75e03e0c05a3dade4e53",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "Position = new Vector3(1.6f, -0.15f, 0),",
-      "count": 2
-    },
-    {
-      "fingerprint": "661e63e192e591e93b44d880ed79b67b",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "Mesh = new CylinderMesh { TopRadius = 4.2f, BottomRadius = 4.4f, Height = 0.3f, RadialSegments = 64 },",
-      "count": 4
-    },
-    {
-      "fingerprint": "7b9abc93ddac3ebbc4c94eaf6d4de038",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "UiKit.Label(box, \"직업은 만든 뒤 바꿀 수 없습니다.\", 12, UiKit.Muted);",
-      "count": 1
-    },
-    {
-      "fingerprint": "7c7b7638fcc13eeca85fae70781481fb",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "_status = UiKit.Label(box, string.Empty, 14, UiKit.Danger);",
-      "count": 1
-    },
-    {
-      "fingerprint": "8311c8fb90b78ab58c4f6a65a138fde8",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "_stage.AddChild(UiKit.Nameplate(spec.Name, new Vector3(x, 2.3f, 0.6f), UiKit.Accent));",
-      "count": 2
-    },
-    {
-      "fingerprint": "94a18fb2cc3cc0dd64cca6a8d84ca709",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "Position = new Vector3(0, 2.6f, 7.5f),",
-      "count": 2
-    },
-    {
-      "fingerprint": "cf5f1be970e1a1b401e580bb1daf906b",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "var panel = UiKit.Panel(root, Control.LayoutPreset.CenterLeft, new Vector2(80, 0), new Vector2(420, 0));",
-      "count": 2
-    },
-    {
-      "fingerprint": "d51ba51d887e05cb6a72b9fb64f2aa3b",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "Fov = 50",
-      "count": 1
-    },
-    {
-      "fingerprint": "ebe1de8badceacf210b8111229598c03",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "RotationDegrees = new Vector3(-12, 0, 0),",
-      "count": 1
-    },
-    {
-      "fingerprint": "fba5d77aeea14f5698a96f3ab7f23079",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
-      "text": "MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(\"#3d4a5c\"), Roughness = 0.8f },",
-      "count": 1
-    },
-    {
       "fingerprint": "535fa8aabab7bd3e27554b5800fa0176",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Ui/ClassSelectScreen.cs",
       "text": "private void BuildStage()",
-      "count": 1
-    },
-    {
-      "fingerprint": "039aaf739c3bb5520d61106a83cc4843",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "UiKit.Label(box, \"Gateway → World → Zone 분산 서버 테스트 클라이언트\", 14, UiKit.Muted);",
-      "count": 1
-    },
-    {
-      "fingerprint": "1259fa3b48a5e9394ed6b805711b9d2e",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(\"#3d4a5c\"), Roughness = 0.8f },",
-      "count": 1
-    },
-    {
-      "fingerprint": "1fb8d099b2295c5cd1186caa5c7b8579",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "RotationDegrees = new Vector3(-12, 0, 0),",
-      "count": 1
-    },
-    {
-      "fingerprint": "2c5e78358e8fdc1d6b742852fe6fc0bd",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "var panel = UiKit.Panel(root, Control.LayoutPreset.CenterLeft, new Vector2(80, 0), new Vector2(420, 0));",
-      "count": 2
-    },
-    {
-      "fingerprint": "2d04f9d1a71de9b79993c7c1f6e594cc",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "UiKit.Label(box, \"이름\", 13, UiKit.Muted);",
-      "count": 1
-    },
-    {
-      "fingerprint": "393044f71ba4a7d69eec759eb31241d5",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "Position = new Vector3(1.6f, -0.15f, 0),",
-      "count": 2
-    },
-    {
-      "fingerprint": "3d9c1361c86a46221a904acab4c05ae2",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "UiKit.Label(box, \"서버(Gateway)\", 13, UiKit.Muted);",
-      "count": 1
-    },
-    {
-      "fingerprint": "410b8df9167971162eef8e2d5c7db0cf",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "_turntable.RotateY((float)delta * 0.35f);",
-      "count": 1
-    },
-    {
-      "fingerprint": "597e825bed1fc4930bd40406266fad05",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "_turntable = new Node3D { Position = new Vector3(1.6f, 0, 0) };",
-      "count": 1
-    },
-    {
-      "fingerprint": "6dfbf71ffc564a5f3a56650a0f7b86c7",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "Mesh = new CylinderMesh { TopRadius = 4.2f, BottomRadius = 4.4f, Height = 0.3f, RadialSegments = 64 },",
-      "count": 4
-    },
-    {
-      "fingerprint": "732c607d9f72bfc6dbc2a250d05f889b",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": ": savedName.Length > 0 ? savedName : $\"player{Random.Shared.Next(1000, 9999)}\";",
-      "count": 2
-    },
-    {
-      "fingerprint": "8826c0adf257e8b43e2bcdbfc207f591",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "UiKit.Label(box, \"game-servers\", 30, UiKit.Accent);",
-      "count": 1
-    },
-    {
-      "fingerprint": "bd18df7329742110176954e14bca8e70",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "UiKit.Label(box, \"처음 쓰는 이름이면 직업을 고른 뒤 서버가 그 자리에서 계정을 만듭니다.\", 12, UiKit.Muted);",
-      "count": 1
-    },
-    {
-      "fingerprint": "c64450184a4ef0af19c632ea4a9d0fc9",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "model.Position = new Vector3(Mathf.Sin(angle) * 1.4f, 0, Mathf.Cos(angle) * 1.4f);",
-      "count": 2
-    },
-    {
-      "fingerprint": "dba498d3162f8ab4e7183156625127b7",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "UiKit.Label(box, \"비밀번호\", 13, UiKit.Muted);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f2363b9fa78c419b024539ddfeba8209",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "Position = new Vector3(0, 2.6f, 7.5f),",
-      "count": 2
-    },
-    {
-      "fingerprint": "f37cda291cd1809815b5845acb77e445",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "_status = UiKit.Label(box, _initialMessage, 14, UiKit.Danger);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f77fd4e17a39fc38a9f63ddacc8505b4",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
-      "text": "Fov = 50",
       "count": 1
     },
     {
@@ -4024,146 +3555,6 @@
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Ui/LoginScreen.cs",
       "text": "private void BuildStage()",
-      "count": 1
-    },
-    {
-      "fingerprint": "03ff49ff891200bb614f949d8943758b",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "ContentMarginTop = margin * 0.6f,",
-      "count": 1
-    },
-    {
-      "fingerprint": "0a500540b08b39fc95bedebb1d175c84",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "var pressed = Box(new Color(0.55f, 0.43f, 0.15f, 0.95f), 6, 8);",
-      "count": 4
-    },
-    {
-      "fingerprint": "0dc9ef3c2402dbf55f964d233e7ac6b2",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "OutlineSize = 10,",
-      "count": 1
-    },
-    {
-      "fingerprint": "104f91fce6445a3652f8b39a0bfecacf",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "BorderColor = new Color(1, 1, 1, 0.12f),",
-      "count": 1
-    },
-    {
-      "fingerprint": "13d115e88ac5b52b2ffac07fb3cd253d",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "theme.SetStylebox(\"panel\", \"PanelContainer\", Box(new Color(0.07f, 0.08f, 0.11f, 0.84f), 10, 12));",
-      "count": 6
-    },
-    {
-      "fingerprint": "217f49445425b70e38a6f6a11aafc3c5",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "OutlineModulate = new Color(0, 0, 0, 0.8f),",
-      "count": 1
-    },
-    {
-      "fingerprint": "32ccc04e7821fff9e65a7b911badaffb",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "public static Label Label(Node parent, string text, Int32 size = 16, Color? color = null)",
-      "count": 1
-    },
-    {
-      "fingerprint": "366976488f396d8eaa568595a1b79dd7",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "public static HBoxContainer HBox(Node parent, Int32 separation = 6)",
-      "count": 1
-    },
-    {
-      "fingerprint": "4191939c8e05f79a6019174519a90d55",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "var normal = Box(new Color(0.18f, 0.2f, 0.26f, 0.95f), 6, 8);",
-      "count": 4
-    },
-    {
-      "fingerprint": "464de0345ca335cea645e37a6f682161",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "CustomMinimumSize = new Vector2(minWidth, 36),",
-      "count": 1
-    },
-    {
-      "fingerprint": "5fca24bb88e653e20105f6da5d3075c8",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "theme.SetStylebox(\"disabled\", \"Button\", Box(new Color(0.12f, 0.13f, 0.16f, 0.9f), 6, 8));",
-      "count": 6
-    },
-    {
-      "fingerprint": "687bbe161d82fa44e7a78d6fb8c52113",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "var theme = new Theme { DefaultFont = Font, DefaultFontSize = 16 };",
-      "count": 1
-    },
-    {
-      "fingerprint": "b3962f0cdeed5e2e2c86ac02e3583d0c",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "var input = Box(new Color(0.03f, 0.04f, 0.06f, 0.85f), 6, 8);",
-      "count": 4
-    },
-    {
-      "fingerprint": "b7608f38f49d11befad2cf393918b60d",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "label.AddThemeColorOverride(\"font_shadow_color\", new Color(0, 0, 0, 0.6f));",
-      "count": 1
-    },
-    {
-      "fingerprint": "c5ad0b4dd891f55bb46532c213384b9c",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "ContentMarginBottom = margin * 0.6f,",
-      "count": 1
-    },
-    {
-      "fingerprint": "cfc1bfff7d6dc4e382f39d1d2e30cbc5",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "PixelSize = 0.008f,",
-      "count": 1
-    },
-    {
-      "fingerprint": "dcebf013735f14d36c29128f286ae58c",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "CustomMinimumSize = new Vector2(0, 36),",
-      "count": 1
-    },
-    {
-      "fingerprint": "dd95d7cb9e2c21a02f7c977eb26bcae9",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "var hover = Box(new Color(0.26f, 0.29f, 0.37f, 0.95f), 6, 8);",
-      "count": 4
-    },
-    {
-      "fingerprint": "ee8345d93d40049bee263f49e705f561",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "public static Label3D Nameplate(string text, Vector3 position, Color color, Int32 size = 48) => new()",
-      "count": 1
-    },
-    {
-      "fingerprint": "fff2b788c972ef4e83c863aff40f8f3a",
-      "ruleId": "RKCS005",
-      "path": "Src/Client/Scripts/Ui/UiKit.cs",
-      "text": "public static VBoxContainer VBox(Node parent, Int32 separation = 6)",
       "count": 1
     },
     {

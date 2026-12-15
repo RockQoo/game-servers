@@ -26,11 +26,17 @@ public sealed record ClientOptions(
     double FpsLogSeconds = 0,
     bool IsSandboxEnabled = false, bool IsSandboxDemoEnabled = false, Int32 LagMs = 0, bool IsDodgeEnabled = false)
 {
+    // "--" 와 "="
+    private const Int32 FlagSyntaxChars = 3;
+    private const Int32 DefaultShotAfterSeconds = 8;
+    private const Int32 MaxSendMail = 10;
+    private const Int32 MaxLagMs = 2000;
+
     public static ClientOptions Parse(string[] args)
     {
         string Value(string key, string fallback) =>
-            args.FirstOrDefault(a => a.StartsWith($"--{key}=", StringComparison.Ordinal))?[(key.Length + 3)..]
-                ?? fallback;
+            args.FirstOrDefault(a => a.StartsWith($"--{key}=", StringComparison.Ordinal))
+                ?[(key.Length + FlagSyntaxChars)..] ?? fallback;
 
         return new ClientOptions(
             Value("server", "127.0.0.1:9000"),
@@ -39,7 +45,7 @@ public sealed record ClientOptions(
             args.Contains("--auto"),
             args.Contains("--tour"),
             Value("shot", string.Empty) is { Length: > 0 } shot ? shot : null,
-            double.TryParse(Value("shot-after", "8"), out var shotAfter) ? shotAfter : 8,
+            double.TryParse(Value("shot-after", "8"), out var shotAfter) ? shotAfter : DefaultShotAfterSeconds,
             double.TryParse(Value("quit-after", "0"), out var quitAfter) ? quitAfter : 0,
             ParsePoint(Value("goto", string.Empty)),
             // 시야 격자(F3)를 끈 채 시작 = 평소 카메라
@@ -47,7 +53,7 @@ public sealed record ClientOptions(
             // bag | mail: 스크린샷 확인용으로 그 창을 연 채 시작
             Value("open", string.Empty),
             // 입장 때 나에게 우편 N통(확인용)
-            Int32.TryParse(Value("send-mail", "0"), out var sendMail) ? Math.Clamp(sendMail, 0, 10) : 0,
+            Int32.TryParse(Value("send-mail", "0"), out var sendMail) ? Math.Clamp(sendMail, 0, MaxSendMail) : 0,
             // 순회하지 않고 제자리(--goto)에서 사거리 안의 가장 가까운 대상을 자동으로 때린다(경계 전투 확인용)
             args.Contains("--fight"),
             // PvP(P)를 켠 채 시작
@@ -71,7 +77,7 @@ public sealed record ClientOptions(
             args.Contains("--sandbox-demo"),
             // 받은 패킷을 이만큼(ms) 늦게 처리한다: 먼 서버를 흉내 내
             // 전투 예측을 본다. 보내기는 늦추지 않는다
-            Int32.TryParse(Value("lag-ms", "0"), out var lagMs) ? Math.Clamp(lagMs, 0, 2000) : 0,
+            Int32.TryParse(Value("lag-ms", "0"), out var lagMs) ? Math.Clamp(lagMs, 0, MaxLagMs) : 0,
             // 확인용: --fight 로 선 자리에서 2.5초마다 좌우로 번갈아 회피한다
             args.Contains("--dodge"));
     }
@@ -91,6 +97,10 @@ public sealed record ClientOptions(
 /// <summary>네트워크 스레드는 수신 큐에 넣기만 하고, 매 프레임 여기서 비워 화면에 넘긴다: 게임 상태는 메인 스레드 하나만 만진다.</summary>
 public partial class Main : Node
 {
+    // 한 프레임을 오래 붙잡지 않게 패킷 처리 수에 상한을 둔다(남은 것은 다음 프레임).
+    private const Int32 MaxPacketsPerFrame = 512;
+    private const Int32 MsPerSecond = 1000;
+
     private Node? _screen;
     private bool _isClosedReported;
     private double _elapsed;
@@ -156,8 +166,7 @@ public partial class Main : Node
             link.Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());
         }
 
-        // 한 프레임을 오래 붙잡지 않게 상한을 둔다(남은 것은 다음 프레임).
-        for (var count = 0; count < 512 && TryDequeuePacket(link, out var packet); count++)
+        for (var count = 0; count < MaxPacketsPerFrame && TryDequeuePacket(link, out var packet); count++)
         {
             (_screen as IPacketScreen)?.OnPacket(packet);
             if (!ReferenceEquals(Link, link))
@@ -255,7 +264,7 @@ public partial class Main : Node
                 var span = _elapsed - _fpsWindowStart;
                 Log(string.Create(System.Globalization.CultureInfo.InvariantCulture,
                     $"fps {Engine.GetFramesPerSecond():F0} avg={(span > 0 ? _fpsFrames / span : 0):F1} " +
-                    $"worstMs={_fpsWorstDelta * 1000:F1} " +
+                    $"worstMs={_fpsWorstDelta * MsPerSecond:F1} " +
                     $"{(_screen as WorldScreen)?.VisibleUnitCounts ?? "players=0 monsters=0 loots=0"} " +
                     $"t={_elapsed:F0}"));
                 _fpsFrames = 0;

@@ -13,6 +13,11 @@ public partial class LoginScreen : Node, IPacketScreen
     private const string ConfigPath = "user://client.cfg";
     private static readonly TimeSpan s_connectTimeout = TimeSpan.FromSeconds(3);
     private const double LoginTimeoutSeconds = 5;
+    private const float TurntableRadPerSec = 0.35f;
+    private const float TurntableRadius = 1.4f;
+    // 이름 칸이 비어 있을 때 채우는 player#### 의 번호 범위(위쪽은 빼고)
+    private const Int32 GuestNumberMin = 1000;
+    private const Int32 GuestNumberMaxExclusive = 9999;
 
     private readonly Main _main;
     private readonly string _initialMessage;
@@ -49,7 +54,7 @@ public partial class LoginScreen : Node, IPacketScreen
     public override void _Process(double delta)
     {
         _now += delta;
-        _turntable.RotateY((float)delta * 0.35f);
+        _turntable.RotateY((float)delta * TurntableRadPerSec);
         if (_waitingSince >= 0 && _now - _waitingSince > LoginTimeoutSeconds)
         {
             Fail("로그인 응답이 없습니다. WorldServer가 떠 있는지 확인하세요");
@@ -123,27 +128,34 @@ public partial class LoginScreen : Node, IPacketScreen
         Scenery.AddSkyAndSun(stage);
         stage.AddChild(new Camera3D
         {
-            Position = new Vector3(0, 2.6f, 7.5f),
-            RotationDegrees = new Vector3(-12, 0, 0),
-            Fov = 50
+            Position = UiKit.StageCameraPosition,
+            RotationDegrees = UiKit.StageCameraRotationDegrees,
+            Fov = UiKit.StageCameraFov
         });
 
         stage.AddChild(new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 4.2f, BottomRadius = 4.4f, Height = 0.3f, RadialSegments = 64 },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#3d4a5c"), Roughness = 0.8f },
-            Position = new Vector3(1.6f, -0.15f, 0),
+            Mesh = new CylinderMesh
+            {
+                TopRadius = UiKit.PedestalTopRadius,
+                BottomRadius = UiKit.PedestalBottomRadius,
+                Height = UiKit.PedestalHeight,
+                RadialSegments = UiKit.PedestalRadialSegments,
+            },
+            MaterialOverride =
+                new StandardMaterial3D { AlbedoColor = new Color("#3d4a5c"), Roughness = UiKit.PedestalRoughness },
+            Position = UiKit.PedestalPosition,
         });
 
         // 오른쪽에 치우쳐 두어 왼쪽 입력 패널과 겹치지 않게 한다.
-        _turntable = new Node3D { Position = new Vector3(1.6f, 0, 0) };
+        _turntable = new Node3D { Position = new Vector3(UiKit.StageCenterX, 0, 0) };
         stage.AddChild(_turntable);
         var count = ModelLibrary.Characters.Length;
         for (var i = 0; i < count; i++)
         {
             var angle = Mathf.Tau * i / count;
             var model = _main.Models.Create(ModelLibrary.Characters[i], 1.8f);
-            model.Position = new Vector3(Mathf.Sin(angle) * 1.4f, 0, Mathf.Cos(angle) * 1.4f);
+            model.Position = new Vector3(Mathf.Sin(angle) * TurntableRadius, 0, Mathf.Cos(angle) * TurntableRadius);
             // 모델 앞쪽은 +X 다(ModelLibrary.Create). angle - 90도 돌리면 원판 바깥을 본다.
             model.Rotation = new Vector3(0, angle - Mathf.Pi / 2, 0);
             _turntable.AddChild(model);
@@ -158,31 +170,31 @@ public partial class LoginScreen : Node, IPacketScreen
     private void BuildForm()
     {
         var root = UiKit.ScreenRoot(this, _main.Theme);
-        var panel = UiKit.Panel(root, Control.LayoutPreset.CenterLeft, new Vector2(80, 0), new Vector2(420, 0));
-        var box = UiKit.VBox(panel, 10);
-        UiKit.Label(box, "game-servers", 30, UiKit.Accent);
-        UiKit.Label(box, "Gateway → World → Zone 분산 서버 테스트 클라이언트", 14, UiKit.Muted);
+        var panel = UiKit.Panel(root, Control.LayoutPreset.CenterLeft, UiKit.FormPanelOffset, UiKit.FormPanelMinSize);
+        var box = UiKit.VBox(panel, UiKit.FormSeparation);
+        UiKit.Label(box, "game-servers", UiKit.TitleFontSize, UiKit.Accent);
+        UiKit.Label(box, "Gateway → World → Zone 분산 서버 테스트 클라이언트", UiKit.TextFontSize, UiKit.Muted);
 
         var config = new ConfigFile();
         config.Load(ConfigPath);
         var savedName = config.GetValue("login", "name", "").AsString();
         var defaultName = _main.Options.Name.Length > 0 ? _main.Options.Name
-            : savedName.Length > 0 ? savedName : $"player{Random.Shared.Next(1000, 9999)}";
+            : savedName.Length > 0 ? savedName : $"player{Random.Shared.Next(GuestNumberMin, GuestNumberMaxExclusive)}";
 
-        UiKit.Label(box, "서버(Gateway)", 13, UiKit.Muted);
+        UiKit.Label(box, "서버(Gateway)", UiKit.SmallFontSize, UiKit.Muted);
         _server =
             UiKit.Input(box, "127.0.0.1:9000", config.GetValue("login", "server", _main.Options.Server).AsString());
-        UiKit.Label(box, "이름", 13, UiKit.Muted);
+        UiKit.Label(box, "이름", UiKit.SmallFontSize, UiKit.Muted);
         _name = UiKit.Input(box, "이름", defaultName);
-        UiKit.Label(box, "비밀번호", 13, UiKit.Muted);
+        UiKit.Label(box, "비밀번호", UiKit.SmallFontSize, UiKit.Muted);
         _password = UiKit.Input(box, "비밀번호", _main.Options.Password, isSecret: true);
         _password.TextSubmitted += _ => Login();
         _name.TextSubmitted += _ => Login();
 
         _enter = UiKit.Button(box, "입장", Login);
-        _status = UiKit.Label(box, _initialMessage, 14, UiKit.Danger);
+        _status = UiKit.Label(box, _initialMessage, UiKit.TextFontSize, UiKit.Danger);
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        UiKit.Label(box, "처음 쓰는 이름이면 직업을 고른 뒤 서버가 그 자리에서 계정을 만듭니다.", 12, UiKit.Muted);
+        UiKit.Label(box, "처음 쓰는 이름이면 직업을 고른 뒤 서버가 그 자리에서 계정을 만듭니다.", UiKit.HintFontSize, UiKit.Muted);
     }
 
     private async void Login()
