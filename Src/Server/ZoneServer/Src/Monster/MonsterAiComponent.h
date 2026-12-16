@@ -145,8 +145,46 @@ public:
     [[nodiscard]] bool IsEnraged() const noexcept { return _isEnraged; }
 
 private:
-    struct Context;
+    struct Context
+    {
+        MonsterAiComponent& ai;
+        IMonsterWorld& world;
+        const Senses& senses;
+        EMonsterActivity activity{EMonsterActivity::Idle};
+        IMonsterWorld::TargetView target{};
+
+        [[nodiscard]] float MaxStep() const noexcept { return ai._spec.speed * senses.deltaSeconds; }
+    };
+    using Node = Core::BtNode<Context>;
+
+    struct LifeNodes
+    {
+        Node isDead;
+        Node stayDead;
+        Node keepOrFindTarget;
+        Node withinLeash;
+    };
+    struct AttackNodes
+    {
+        Node meleeFight;
+        Node rangedFight;
+    };
+    struct RestNodes
+    {
+        Node homeThenIdle;
+        Node homeThenPatrol;
+        Node stand;
+    };
+    using Trees = std::array<Node, Common::kEMonsterAiValues.size()>;
+
     static const Core::BtNode<Context>& TreeFor(const EMonsterAi ai);
+    static Trees MakeTrees();
+    static LifeNodes MakeLifeNodes();
+    static Node MakeKeepOrFindTarget();
+    static AttackNodes MakeAttackNodes();
+    static Node MakeCowardFight(const Node& meleeFight);
+    static Node MakeBossFight(const Node& meleeFight);
+    static RestNodes MakeRestNodes();
 
     const Common::Position _home;
     const MonsterSpec _spec;

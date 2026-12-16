@@ -213,6 +213,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\App\ZoneConfig.cpp" />
     <ClCompile Include="Src\Zone\AoiGrid.cpp" />
     <ClCompile Include="Src\Monster\MonsterAiComponent.cpp" />
+    <ClCompile Include="Src\Monster\MonsterAiComponentTree.cpp" />
     <ClCompile Include="Src\Monster\Monster.cpp" />
     <ClCompile Include="Src\Zone\CombatResolver.cpp" />
     <ClCompile Include="Src\Data\Gen\GameData.cpp" />

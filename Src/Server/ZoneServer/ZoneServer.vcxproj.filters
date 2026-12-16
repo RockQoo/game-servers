@@ -244,6 +244,9 @@
     <ClCompile Include="Src\Monster\MonsterAiComponent.cpp">
       <Filter>Monster</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Monster\MonsterAiComponentTree.cpp">
+      <Filter>Monster</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Monster\Monster.cpp">
       <Filter>Monster</Filter>
     </ClCompile>

@@ -2004,24 +2004,45 @@
       "count": 1
     },
     {
-      "fingerprint": "abd6a3b1d322927b05a886bb53229d01",
-      "ruleId": "RKCPP006",
-      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.cpp",
-      "text": "const Core::BtNode<MonsterAiComponent::Context>& MonsterAiComponent::TreeFor(const EMonsterAi ai)",
-      "count": 1
-    },
-    {
-      "fingerprint": "909ab83d1f2d3d5d606f393dce8896a0",
-      "ruleId": "RKCPP015",
-      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.cpp",
-      "text": "#include \"pch.h\"",
-      "count": 1
-    },
-    {
       "fingerprint": "fbf31b305577efa835c6089cb2ff8779",
       "ruleId": "RKCPP002",
       "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.h",
       "text": "virtual bool Attack(const Common::UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) = 0;",
+      "count": 1
+    },
+    {
+      "fingerprint": "05cc2e1b0d93b3287de4b5e3ea674f63",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponentTree.cpp",
+      "text": "MonsterAiComponent::Trees MonsterAiComponent::MakeTrees()",
+      "count": 1
+    },
+    {
+      "fingerprint": "95f46f2884d7cfeac4d46edfc3f95f9d",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponentTree.cpp",
+      "text": "MonsterAiComponent::Node MonsterAiComponent::MakeKeepOrFindTarget()",
+      "count": 1
+    },
+    {
+      "fingerprint": "a38c6e9fe121797229541820bbf6a242",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponentTree.cpp",
+      "text": "MonsterAiComponent::RestNodes MonsterAiComponent::MakeRestNodes()",
+      "count": 1
+    },
+    {
+      "fingerprint": "c6359e3b659f88773c9bac0e65e2099d",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponentTree.cpp",
+      "text": "MonsterAiComponent::AttackNodes MonsterAiComponent::MakeAttackNodes()",
+      "count": 1
+    },
+    {
+      "fingerprint": "e5722091bbf880ee8e10bee3735bff0b",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponentTree.cpp",
+      "text": "MonsterAiComponent::Node MonsterAiComponent::MakeBossFight(const Node& meleeFight)",
       "count": 1
     },
     {
