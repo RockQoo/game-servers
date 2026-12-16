@@ -399,7 +399,7 @@ public partial class WorldScreen
                     _mine.FaceTowards(targetView.Position);
                 }
 
-                _mine.PlayAttack(skill.Clip);
+                _mine.PlayAttack(skill.Clip, skill.HitMs);
                 _prediction.OnSent(skill.Id, Now);
             }
 
