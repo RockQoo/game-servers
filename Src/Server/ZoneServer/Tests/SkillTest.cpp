@@ -152,7 +152,7 @@ namespace
                     return;
                 }
                 Common::Z2CSkillNotify notify{};
-                ASSERT_TRUE(Common::FromBytes(notify, payloadBytes));
+                ASSERT_TRUE(Common::TryFromBytes(notify, payloadBytes));
                 _notifies.push_back(notify);
                 _notifiedSessions.push_back(targets);
                 if (_onSkillNotify)

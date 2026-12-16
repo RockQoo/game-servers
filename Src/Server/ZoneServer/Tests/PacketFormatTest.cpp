@@ -45,7 +45,7 @@ namespace
     {
         const auto bytes = ToBytes(packet);
         TPacket parsed{};
-        EXPECT_TRUE(FromBytes(parsed, bytes));
+        EXPECT_TRUE(TryFromBytes(parsed, bytes));
         return parsed;
     }
 
@@ -66,7 +66,7 @@ namespace
     {
         const std::vector<byte> filledBytes(ToBytes(TPacket{}).size(), byte{0xFF});
         TPacket packet{};
-        return FromBytes(packet, filledBytes) && ToBytes(packet).size() == filledBytes.size();
+        return TryFromBytes(packet, filledBytes) && ToBytes(packet).size() == filledBytes.size();
     }
 
     // 목록에 들어오면 안 되는 가변 길이 통지의 예(IsFixedWireSize 시험용).
@@ -208,16 +208,16 @@ namespace
     {
         C2ZAttack attack;
         const std::array<byte, 3> tooShortBytes{};
-        EXPECT_FALSE(FromBytes(attack, tooShortBytes));
+        EXPECT_FALSE(TryFromBytes(attack, tooShortBytes));
 
         // 개수가 실제 원소보다 크면 실패한다(거짓 개수로 큰 할당을 일으키지 않는다).
         Z2CUnitDisappear disappear;
-        EXPECT_FALSE(FromBytes(disappear, Bytes(uint16_t{500}, int64_t{1})));
+        EXPECT_FALSE(TryFromBytes(disappear, Bytes(uint16_t{500}, int64_t{1})));
         EXPECT_TRUE(disappear.unitIds.empty());
 
         // 문자열은 형식만 본다: 잘못된 UTF-8 도 읽히고, 거르는 것은 핸들러다(HandleChat, PlayerMail).
         Z2CChatNotify chat;
-        ASSERT_TRUE(FromBytes(chat, Bytes(int64_t{1}, uint16_t{2}, uint8_t{0xC3}, uint8_t{0x28})));
+        ASSERT_TRUE(TryFromBytes(chat, Bytes(int64_t{1}, uint16_t{2}, uint8_t{0xC3}, uint8_t{0x28})));
         EXPECT_EQ(chat.message, std::string({static_cast<char>(0xC3), static_cast<char>(0x28)}));
     }
 }

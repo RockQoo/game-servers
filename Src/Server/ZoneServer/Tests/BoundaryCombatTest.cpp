@@ -70,7 +70,7 @@ namespace
                     if (packetId == PacketId::Z2CSkillNotify)
                     {
                         Common::Z2CSkillNotify skill{};
-                        ASSERT_TRUE(Common::FromBytes(skill, payloadBytes));
+                        ASSERT_TRUE(Common::TryFromBytes(skill, payloadBytes));
                         for (const auto target : targets)
                         {
                             _skills[target].push_back(skill);
@@ -80,7 +80,7 @@ namespace
                     if (packetId == PacketId::Z2CLevelUpNotify)
                     {
                         Common::Z2CLevelUpNotify levelUp{};
-                        ASSERT_TRUE(Common::FromBytes(levelUp, payloadBytes));
+                        ASSERT_TRUE(Common::TryFromBytes(levelUp, payloadBytes));
                         for (const auto target : targets)
                         {
                             _levelUps[target].push_back(levelUp);
@@ -92,7 +92,7 @@ namespace
                         return;
                     }
                     Common::Z2CAttackNotify notify{};
-                    ASSERT_TRUE(Common::FromBytes(notify, payloadBytes));
+                    ASSERT_TRUE(Common::TryFromBytes(notify, payloadBytes));
                     for (const auto target : targets)
                     {
                         _attacks[target].push_back(notify);

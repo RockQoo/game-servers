@@ -240,7 +240,7 @@ namespace WorldFlow
         [[nodiscard]] TPacket As() const
         {
             TPacket packet{};
-            EXPECT_TRUE(Common::FromBytes(packet, innerPayloadBytes));
+            EXPECT_TRUE(Common::TryFromBytes(packet, innerPayloadBytes));
             return packet;
         }
     };
@@ -532,7 +532,7 @@ namespace WorldFlow
             for (const auto& frame : _tap.Take(_botLink))
             {
                 Common::W2BOfflineStart start{};
-                if (frame.packetId == PacketId::W2BOfflineStart && Common::FromBytes(start, frame.payloadBytes))
+                if (frame.packetId == PacketId::W2BOfflineStart && Common::TryFromBytes(start, frame.payloadBytes))
                 {
                     botStarts.push_back(std::move(start));
                 }
@@ -578,7 +578,7 @@ namespace WorldFlow
                     continue;
                 }
                 Common::W2ZPlayerStream stream{};
-                EXPECT_TRUE(Common::FromBytes(stream, frame.payloadBytes));
+                EXPECT_TRUE(Common::TryFromBytes(stream, frame.payloadBytes));
                 frames.push_back(ZoneStreamFrame{
                     .playerId = stream.envelope.playerId,
                     .clientSessionId = stream.envelope.clientSessionId,
@@ -605,7 +605,7 @@ namespace WorldFlow
                 if (frame.packetId == PacketId::W2GDisconnectClient)
                 {
                     Common::W2GDisconnectClient packet{};
-                    EXPECT_TRUE(Common::FromBytes(packet, frame.payloadBytes));
+                    EXPECT_TRUE(Common::TryFromBytes(packet, frame.payloadBytes));
                     result.disconnects.push_back(packet.clientSessionId);
                     continue;
                 }
@@ -636,7 +636,7 @@ namespace WorldFlow
                 if (frame.clientSessionId == clientSessionId && frame.innerPacketId == PacketId::W2CLogin)
                 {
                     Common::W2CLogin login{};
-                    EXPECT_TRUE(Common::FromBytes(login, frame.innerPayloadBytes));
+                    EXPECT_TRUE(Common::TryFromBytes(login, frame.innerPayloadBytes));
                     results.push_back(login);
                 }
             }

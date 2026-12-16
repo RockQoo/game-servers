@@ -321,7 +321,7 @@ void PlayerBag::Init(Player&amp; player, Common::W2ZEnterZone&amp; packet)
 }</pre></div>
     <div class="after" style="min-width:0"><b>후 — Zone이 World에서 받은 사람 단위 패킷 (지금 코드, <code>ZoneNetworkProcessor.cpp</code>)</b>
 <pre>Common::W2ZPlayerStream packet;
-if (!packet.Parse(body.payloadBytes))
+if (!packet.TryParse(body.payloadBytes))
 {
     // ... 덜 온 패킷은 버림
     return;

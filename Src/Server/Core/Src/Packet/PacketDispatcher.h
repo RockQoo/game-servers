@@ -36,7 +36,7 @@ namespace Core
         }
 
         // 형식이 깨진 페이로드는 로그 + 버림, 답하지 않는다(정상 클라이언트는 실패할 수 없고, 답하면 통과하는 형식을 알려 주는 셈).
-        // FromBytes 는 한정 없이 불러 ADL 로 TPacket 네임스페이스(Common)의 것을 찾는다 -- Core 는 와이어 포맷을 모른다.
+        // TryFromBytes 는 한정 없이 불러 ADL 로 TPacket 네임스페이스(Common)의 것을 찾는다 -- Core 는 와이어 포맷을 모른다.
         // 해석한 패킷은 핸들러를 부르는 람다의 지역 변수라 TPacket&& 로 받는 핸들러는 안의 컨테이너를 옮겨 가도 된다.
         template <typename TSelf, typename TPacket>
         void Register(TSelf* const self, void (TSelf::* const method)(const TContext&, const TPacket&))
@@ -104,7 +104,7 @@ namespace Core
         [[nodiscard]] static std::optional<TPacket> ParsePacket(const std::span<const byte> payloadBytes)
         {
             std::optional<TPacket> packet{std::in_place};
-            if (!FromBytes(*packet, payloadBytes))
+            if (!TryFromBytes(*packet, payloadBytes))
             {
                 LogParseFailure(static_cast<uint16_t>(TPacket::kPacketId), payloadBytes.size());
                 return std::nullopt;

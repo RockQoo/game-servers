@@ -99,7 +99,7 @@ namespace
     };
 
     // 디스패처가 ADL 로 찾는다.
-    [[nodiscard]] bool FromBytes(ItemsPacket& packet, const std::span<const byte> payloadBytes)
+    [[nodiscard]] bool TryFromBytes(ItemsPacket& packet, const std::span<const byte> payloadBytes)
     {
         if (payloadBytes.empty() || payloadBytes.size() < 1u + std::to_integer<size_t>(payloadBytes[0]))
         {

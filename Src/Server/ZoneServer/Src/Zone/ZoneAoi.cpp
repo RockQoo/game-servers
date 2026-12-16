@@ -35,7 +35,7 @@ namespace
         std::optional<Common::UnitId> attacker;
     };
 
-    // 더 긴 본문은 FromBytes 규칙대로 통과한다(뒤에 붙은 것은 이 빌드가 모르는 새 필드일 수 있다).
+    // 더 긴 본문은 TryFromBytes 규칙대로 통과한다(뒤에 붙은 것은 이 빌드가 모르는 새 필드일 수 있다).
     [[nodiscard]] std::optional<GhostNotifyView> ReadGhostNotify(const PacketId packetId,
                                                                  const std::span<const byte> payloadBytes)
     {
@@ -43,7 +43,7 @@ namespace
         Common::GhostNotifies::ForEach([&]<typename TPacket>(std::type_identity<TPacket>)
         {
             if (TPacket packet{};
-                packetId == TPacket::kPacketId && Common::FromBytes(packet, payloadBytes) && HasKnownValues(packet))
+                packetId == TPacket::kPacketId && Common::TryFromBytes(packet, payloadBytes) && HasKnownValues(packet))
             {
                 view = GhostNotifyView{.subject = SubjectOf(packet)};
                 if constexpr (std::is_same_v<TPacket, Common::Z2CAttackNotify>)

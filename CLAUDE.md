@@ -284,13 +284,13 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   - **같은 계정의 두 접속은 함께 살지 않는다**(2026-12-08 4차 리뷰 C1-01): 새 로그인이 표에 남은 같은 계정의 접속을 만나면(적재 전 `LoadPlayerContent`, 동시 로그인은 인증 확정 직전 `OnPlayerLoaded` -- playerId DB 레인이라 같은 계정끼리 줄 선다) 그 접속이 떠나는 중·끊기 요청 뒤가 아니면 Gateway 에 `W2GDisconnectClient` 를 한 번 보내고(② `TryMarkDisconnectRequested` -- 표시를 세우는 exchange 의 결과로 정해, 무패킷 시간 초과(그 사람 BASIC 레인)와 겹쳐도 이긴 쪽 하나만 보낸다, 5차 리뷰 C1-02) 새 로그인은 306 으로 거절한다(`LoginProcessor::RefusePreviousConnection`). 옛 접속은 평소 두 단계 퇴장을 타고, 끝난 뒤 다시 하면(위 자동 재시도) 들어간다. **동시 로그인은 양쪽이 한 번씩 실패한다**: 먼저 인증된 쪽은 성공(0)을 받은 직후 끊기고, 뒤에 온 쪽은 306 뒤 재시도로 들어간다(존에는 입장 다음 퇴장). `PlayerManager::CompleteAuth` 도 다른 접속이 그 playerId 로 색인돼 있으면 덮어쓰지 않는다(`PlayerIdTaken` -> Error + 306, 정상 흐름에선 위 검사가 먼저 거른다, 5차 리뷰 C1-04). 이유: 존은 playerId 하나에 Player 하나라 둘이 같은 존에 들면 새 접속의 입장을 "되돌아온 같은 사람"으로 보고 옛 접속의 Player 를 그대로 쓰고(통지가 옛 접속으로 간다) 옛 접속의 퇴장이 그 Player 를 지운다(존은 이 전제를 스스로 지키지 않는다). World 캐시도 한 계정에 둘이 생긴다.
 - **패킷 규칙**(2026-12-03 사용자 결정, 예외 없이 일관되게): `Core::ByteWriter`/`ByteReader`(`Core/Src/Packet`, 형식은 `ByteTraits.h` 맨 위).
   - 콘텐츠 패킷과 데이터(`MailInfo` 등)는 **전부** `SERIALIZE_FIELDS(a, b)`로 필드를 적는다. 손 `Serialize()`, `#pragma pack` memcpy는 없다.
-    `Common::ToBytes`/`FromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).
+    `Common::ToBytes`/`TryFromBytes`가 읽고 쓴다(매크로가 없으면 빌드 에러).
   - **패킷은 읽고 쓰기만 한다.** Reader는 형식(모자란 바이트, 거짓 개수)만 보고 `std::string`은 바이트 그대로 담는다.
     UTF-8·길이 검사, 바이트 예산으로 잘라 싣기 같은 판단은 서버 코드가 한다(오류 통로가 없는 채팅은 로그 후 버린다).
   - 패킷에 `Set()`을 두지 않는다. 만들 때는 지정 초기화(`Common::W2CLogin{.errorCode = ..., .playerId = ...}`).
   - 콘텐츠 패킷 필드에 세션 ID를 두지 않는다. 클라이언트가 받는 패킷은 `playerId`로 누구인지 가린다.
   - 전송 계층(`PacketHeader`, `RelayEnvelope.h`의 봉투)만 다르다: 봉투 필드 뒤의 안쪽 패킷은 길이 없이 "남은 전부"이고
-    (헤더에 길이가 있다), 중계 서버는 해석·복사하지 않고 넘긴다. 받는 쪽 봉투 구조체만 `Parse()`를 가진다.
+    (헤더에 길이가 있다), 중계 서버는 해석·복사하지 않고 넘긴다. 받는 쪽 봉투 구조체만 `TryParse()`를 가진다.
   - **클라이언트행 시야 통지는 Gateway 별 묶음이다**(2026-12-08, `Docs/client-bundle.html`): Zone BROADCAST 가 대상의 `ClientRoute{gatewayLinkId, clientSessionId}`(입장 패킷 `W2ZEnterZone.gatewayLinkId` = World 쪽 Gateway 링크 세션 id)로 묶어 틱 끝에 `Z2WClientBundle`(`[gatewayLinkId][count][기록...]`, 상한 넘으면 나눔, `ClientBundler`), World 는 앞 8바이트만 보고 `W2GClientBundle` 로 넘기고, Gateway 가 기록마다 알맹이를 보낸다(`RelayEnvelope.h` `ClientBundleFrame`·`ForEachClientBundleRecord`). World 는 낱개 `Z2WRelay` 도 존 링크 레인에서 바로 넘긴다 -- 묶음과 같은 레인이어야 입장 통지(낱개)를 출현(묶음)이 앞지르지 않는다.
   - **Gateway -> World 는 감싸지 않는다**(2026-12-08 사용자 결정, 옛 `G2WRelay` 4003 폐기): 모든 패킷이 `[헤더: 크기·패킷ID 그대로][clientSessionId u64][패킷 데이터]`다
     (`Common::PrependClientSession`·`SplitClientSession`·`SendForClient`, 접속·끊김 알림도 같은 모양, 패킷 데이터 없음). 이 링크로는 한 클라이언트의 일만 가서 바깥 패킷ID 가 필요 없다.

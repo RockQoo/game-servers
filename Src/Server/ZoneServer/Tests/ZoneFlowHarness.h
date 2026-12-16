@@ -124,7 +124,7 @@ namespace ZoneFlow
         [[nodiscard]] TPacket As() const
         {
             TPacket packet{};
-            EXPECT_TRUE(Common::FromBytes(packet, payloadBytes));
+            EXPECT_TRUE(Common::TryFromBytes(packet, payloadBytes));
             return packet;
         }
     };
@@ -274,7 +274,7 @@ namespace ZoneFlow
                 else if (frame.packetId == PacketId::Z2WPlayerStream)
                 {
                     Common::Z2WPlayerStream stream{};
-                    ASSERT_TRUE(Common::FromBytes(stream, frame.payloadBytes));
+                    ASSERT_TRUE(Common::TryFromBytes(stream, frame.payloadBytes));
                     _timelineEvents.push_back(
                         Event{Event::ESource::WorldStream, stream.envelope.clientSessionId,
                               static_cast<PacketId>(stream.envelope.innerPacketId),

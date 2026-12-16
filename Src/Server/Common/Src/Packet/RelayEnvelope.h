@@ -73,7 +73,7 @@ namespace Common
         // 봉투째 다음 홉으로 넘길 때 다시 WrapRelay 하는 할당을 피한다
         std::span<const byte> rawBytes;
 
-        [[nodiscard]] bool Parse(const std::span<const byte> payloadBytes)
+        [[nodiscard]] bool TryParse(const std::span<const byte> payloadBytes)
         {
             const auto view = UnwrapRelay(payloadBytes);
             if (!view)
@@ -160,7 +160,7 @@ namespace Common
         // 수신 버퍼의 subspan 이다 -- 핸들러 밖으로 들고 나가면 안 된다.
         std::span<const byte> innerPayloadBytes;
 
-        [[nodiscard]] bool Parse(const std::span<const byte> payloadBytes)
+        [[nodiscard]] bool TryParse(const std::span<const byte> payloadBytes)
         {
             Core::ByteReader reader(payloadBytes);
             reader >> envelope;
@@ -320,7 +320,7 @@ namespace Common
         // 수신 버퍼의 subspan 이다 -- 핸들러 밖으로 들고 나가면 안 된다. 기록은 ForEachClientBundleRecord 로 읽는다.
         std::span<const byte> payloadBytes;
 
-        [[nodiscard]] bool Parse(const std::span<const byte> bytes)
+        [[nodiscard]] bool TryParse(const std::span<const byte> bytes)
         {
             payloadBytes = bytes;
             return bytes.size() >= kClientBundleCountBytes;

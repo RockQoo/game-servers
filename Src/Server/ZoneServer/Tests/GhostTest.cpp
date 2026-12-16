@@ -98,7 +98,7 @@ namespace
             case PacketId::Z2CUnitAppear:
             {
                 Common::Z2CUnitAppear packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
+                ASSERT_TRUE(Common::TryFromBytes(packet, payloadBytes));
                 to.appearedInfos.append_range(packet.units);
                 for (const auto& info : packet.units)
                 {
@@ -109,7 +109,7 @@ namespace
             case PacketId::Z2CUnitDisappear:
             {
                 Common::Z2CUnitDisappear packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
+                ASSERT_TRUE(Common::TryFromBytes(packet, payloadBytes));
                 to.disappearedIds.append_range(packet.unitIds);
                 for (const auto unitId : packet.unitIds)
                 {
@@ -120,35 +120,35 @@ namespace
             case PacketId::Z2CMoveNotify:
             {
                 Common::Z2CMoveNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
+                ASSERT_TRUE(Common::TryFromBytes(packet, payloadBytes));
                 to.moves.append_range(packet.moves);
                 break;
             }
             case PacketId::Z2CAttackNotify:
             {
                 Common::Z2CAttackNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
+                ASSERT_TRUE(Common::TryFromBytes(packet, payloadBytes));
                 to.attacks.push_back(packet);
                 break;
             }
             case PacketId::Z2CRespawnNotify:
             {
                 Common::Z2CRespawnNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
+                ASSERT_TRUE(Common::TryFromBytes(packet, payloadBytes));
                 to.respawns.push_back(packet);
                 break;
             }
             case PacketId::Z2CLevelUpNotify:
             {
                 Common::Z2CLevelUpNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
+                ASSERT_TRUE(Common::TryFromBytes(packet, payloadBytes));
                 to.levelUps.push_back(packet);
                 break;
             }
             case PacketId::Z2CBotStateNotify:
             {
                 Common::Z2CBotStateNotify packet{};
-                ASSERT_TRUE(Common::FromBytes(packet, payloadBytes));
+                ASSERT_TRUE(Common::TryFromBytes(packet, payloadBytes));
                 to.botStates.push_back(packet);
                 break;
             }
@@ -457,7 +457,7 @@ namespace
         ASSERT_EQ(chunk.events.size(), 1u);
         EXPECT_EQ(chunk.events.front().subject, edge->GetUnitId());
         Common::Z2CAttackNotify carried{};
-        ASSERT_TRUE(Common::FromBytes(carried, chunk.events.front().payload));
+        ASSERT_TRUE(Common::TryFromBytes(carried, chunk.events.front().payload));
         EXPECT_EQ(carried.zoneId, Common::ZoneId{1}) << "고스트로 넘기는 공격 통지도 판정한 존 번호를 싣는다";
         EXPECT_TRUE(_zone.BuildGhostSync(0).front().events.empty()) << "보낸 통지는 비운다";
     }

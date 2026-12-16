@@ -25,7 +25,7 @@ namespace Core
     };
 
     // visitor 가 TPacket 을 받지 않으면 풀지 않는다. 받으면 지역 값으로 풀어 lvalue 로 넘긴다(안의 컨테이너를 옮겨 가도 된다).
-    // FromBytes 는 한정 없이 불러 ADL 로 TPacket 네임스페이스(Common)의 것을 찾는다 -- Core 는 와이어 포맷을 모른다.
+    // TryFromBytes 는 한정 없이 불러 ADL 로 TPacket 네임스페이스(Common)의 것을 찾는다 -- Core 는 와이어 포맷을 모른다.
     template <typename TPacket, typename TVisitor>
     [[nodiscard]] EPacketVisit VisitPacketAs([[maybe_unused]] const std::span<const std::byte> payloadBytes,
                                              [[maybe_unused]] TVisitor& visitor)
@@ -37,7 +37,7 @@ namespace Core
         else
         {
             TPacket packet{};
-            if (!FromBytes(packet, payloadBytes))
+            if (!TryFromBytes(packet, payloadBytes))
             {
                 return EPacketVisit::Malformed;
             }

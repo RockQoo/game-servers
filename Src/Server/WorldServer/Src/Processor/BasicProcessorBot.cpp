@@ -97,7 +97,7 @@ void BasicProcessor::HandleOfflineStart(const Core::Session::SPtr& gatewaySessio
                                         const Core::SessionId clientSessionId, const std::span<const byte> data)
 {
     Common::C2WOfflineStart packet{};
-    if (!Common::FromBytes(packet, data))
+    if (!Common::TryFromBytes(packet, data))
     {
         LOG.Warning(ELogCategory::Gateway, "오프라인 시작 요청을 읽을 수 없어 버림").KV("ClientSessionId", clientSessionId);
         return;

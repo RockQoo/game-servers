@@ -414,7 +414,7 @@ namespace
             [&](const std::vector<Core::SessionId>&, const PacketId id, const std::vector<byte>& payloadBytes)
         {
             Common::Z2CAttackNotify notify;
-            if (id == PacketId::Z2CAttackNotify && Common::FromBytes(notify, payloadBytes))
+            if (id == PacketId::Z2CAttackNotify && Common::TryFromBytes(notify, payloadBytes))
             {
                 attacks.push_back(notify);
             }

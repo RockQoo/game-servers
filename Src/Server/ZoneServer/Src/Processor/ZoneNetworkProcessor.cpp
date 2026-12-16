@@ -47,7 +47,7 @@ void ZoneNetworkProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const Re
     }
 
     Common::W2ZPlayerStream packet;
-    if (!packet.Parse(body.payloadBytes))
+    if (!packet.TryParse(body.payloadBytes))
     {
         LOG.Warning(ELogCategory::Zone, "봉투가 덜 왔다, 버림")
             .KV("Zone", _zoneId).KV("Size", body.payloadBytes.size());
@@ -69,7 +69,7 @@ void ZoneNetworkProcessor::OnRecvStream(const Core::OwnerId& /*owner*/, const Re
 void ZoneNetworkProcessor::OnGhostSync(const std::span<const byte> payloadBytes)
 {
     Common::W2ZGhostSync sync;
-    if (!Common::FromBytes(sync, payloadBytes))
+    if (!Common::TryFromBytes(sync, payloadBytes))
     {
         LOG.Warning(ELogCategory::Zone, "고스트 조각을 읽을 수 없다, 버림")
             .KV("Zone", _zoneId).KV("Size", payloadBytes.size());
@@ -159,7 +159,7 @@ void ZoneNetworkProcessor::ReplyEcho(const Core::SessionId clientSessionId,
     }
 
     Common::C2ZEcho request;
-    if (!Common::FromBytes(request, innerPayloadBytes))
+    if (!Common::TryFromBytes(request, innerPayloadBytes))
     {
         // 형식이 깨진 요청은 다른 패킷처럼 답하지 않는다
         return;

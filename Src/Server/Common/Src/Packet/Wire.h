@@ -10,7 +10,7 @@
 #include "Server/Core/Src/Packet/ByteWriter.h"
 
 // 패킷은 모두 SERIALIZE_FIELDS 로 읽고 쓰기만 하고, 값이 타당한지는 핸들러가 본다.
-// 예외는 봉투(RelayEnvelope.h)뿐: 안쪽을 "남은 전부"로 들어야 해서 받는 쪽 구조체가 Parse() 를 가진다.
+// 예외는 봉투(RelayEnvelope.h)뿐: 안쪽을 "남은 전부"로 들어야 해서 받는 쪽 구조체가 TryParse() 를 가진다.
 namespace Common
 {
     template <Core::ByteWritable TPacket>
@@ -31,15 +31,19 @@ namespace Common
     // 형식 검증의 유일한 자리다(길이 필드가 거짓일 수 있다: 잘린 프레임·조작·버전 불일치). false 면 PacketDispatcher 가 로그 후 버린다.
     template <typename TPacket>
     concept SelfParsing = requires(TPacket& packet, const std::span<const byte> payloadBytes) {
-        { packet.Parse(payloadBytes) } -> std::same_as<bool>;
+        { packet.TryParse(payloadBytes) } -> std::same_as<bool>;
     };
 
+    // 함정: 봉투의 TryParse 이름이 concept 과 어긋나면 컴파일 오류 없이 SERIALIZE_FIELDS 길로 읽힌다.
+    static_assert(SelfParsing<W2GRelay> && SelfParsing<W2ZRelay> && SelfParsing<Z2WRelay>
+                  && SelfParsing<W2ZPlayerStream> && SelfParsing<Z2WPlayerStream> && SelfParsing<W2GClientBundle>);
+
     template <typename TPacket>
-    [[nodiscard]] bool FromBytes(TPacket& packet, const std::span<const byte> payloadBytes)
+    [[nodiscard]] bool TryFromBytes(TPacket& packet, const std::span<const byte> payloadBytes)
     {
         if constexpr (SelfParsing<TPacket>)
         {
-            return packet.Parse(payloadBytes);
+            return packet.TryParse(payloadBytes);
         }
         else
         {
