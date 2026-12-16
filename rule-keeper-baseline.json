@@ -128,6 +128,97 @@
       "count": 1
     },
     {
+      "fingerprint": "0d4fb14165272f64cf4c7ddc201eac95",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Combat.cs",
+      "text": "private void ReceiveAttackRejected(InboundPacket packet)",
+      "count": 1
+    },
+    {
+      "fingerprint": "3a942b6ff7386ebf51a55e7a665e1ed5",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Combat.cs",
+      "text": "private void OnMyAttackResult(Int64 target, Int32 damage, Int32 targetHp, SkillSpec? skillSpec,",
+      "count": 1
+    },
+    {
+      "fingerprint": "57a546af863190acf00811f58c3846f1",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Combat.cs",
+      "text": "private void OnSkillNotify(Packets.Z2CSkillNotify notify)",
+      "count": 1
+    },
+    {
+      "fingerprint": "7c8c935ef7aa0728c6e4a15108755c4c",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Combat.cs",
+      "text": "private void TryAttackNearest(Int32? slot = null)",
+      "count": 1
+    },
+    {
+      "fingerprint": "ac08135e8e926197cd6e272c640ead63",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Combat.cs",
+      "text": "private void TryUseSelfSkill(Int32 index, bool isManual)",
+      "count": 1
+    },
+    {
+      "fingerprint": "bc6dd1e30b4a0dccb082676bd8c80d8e",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Combat.cs",
+      "text": "private void SendFirstReadySkill(GameLink link, Int32[] skillIndices,",
+      "count": 1
+    },
+    {
+      "fingerprint": "c2f3dc1f221ffc1149a2c3a9ecac328b",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Combat.cs",
+      "text": "private void OnAttack(Int64 attacker, Int64 target, Int32 damage, Int32 targetHp, Byte skill,",
+      "count": 1
+    },
+    {
+      "fingerprint": "331318dac3fb94111e9f9c3dfe5d5ed4",
+      "ruleId": "RKCS007",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Combat.cs",
+      "text": "public partial class WorldScreen",
+      "count": 1
+    },
+    {
+      "fingerprint": "b923f88eeeb91cb3c0b95fbcbdccd413",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Ground.cs",
+      "text": "private static void AddTrees(Node3D world, ModelLibrary models, float width, float depth)",
+      "count": 1
+    },
+    {
+      "fingerprint": "f8c04c3bdea5be361feaae5e447474be",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Ground.cs",
+      "text": "private static void BuildGround(Node3D world, ModelLibrary models)",
+      "count": 1
+    },
+    {
+      "fingerprint": "965a1aef402799c4fa45c5ebdcb88317",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Input.cs",
+      "text": "private void MoveLocal(float dt)",
+      "count": 1
+    },
+    {
+      "fingerprint": "9edf2e91b87cad201691cb5f5a36866c",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Input.cs",
+      "text": "private void HandleToggleKey(InputEventKey key)",
+      "count": 1
+    },
+    {
+      "fingerprint": "2d453d72faf4a093537f1539ed4c5627",
+      "ruleId": "RKCS007",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Input.cs",
+      "text": "public partial class WorldScreen",
+      "count": 1
+    },
+    {
       "fingerprint": "eeb181b818fc7022a201cd6d75aad552",
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
@@ -142,13 +233,6 @@
       "count": 1
     },
     {
-      "fingerprint": "ef0621df4d5bf0e2f7c9ce6b21429561",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "private void UpdateShopDemo()",
-      "count": 1
-    },
-    {
       "fingerprint": "c595912d00a055f264ab48b19bba320a",
       "ruleId": "RKCS007",
       "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
@@ -156,73 +240,52 @@
       "count": 1
     },
     {
-      "fingerprint": "7d37c33ac6996c7dd7f779f16c1bfd6b",
-      "ruleId": "RKCS015",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "using GameClient.Net;",
+      "fingerprint": "24a5ed3ed098b546ea4258f3c809fd85",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Packets.cs",
+      "text": "private void OnEnterZone(Int64 playerId, UInt32 zoneId)",
       "count": 1
     },
     {
-      "fingerprint": "0f95da5917c483517842c66927645c34",
+      "fingerprint": "5dc961ca2c442392091e96689045a5b6",
       "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private static void BuildGround(Node3D world, ModelLibrary models)",
-      "count": 1
-    },
-    {
-      "fingerprint": "159937533284a6b38d3f7d8ce444b06e",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private static void AddTrees(Node3D world, ModelLibrary models, float width, float depth)",
-      "count": 1
-    },
-    {
-      "fingerprint": "17a02ab488751262672684c1f94511ee",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void OnSkillNotify(Packets.Z2CSkillNotify notify)",
-      "count": 1
-    },
-    {
-      "fingerprint": "30dd4ba2a963345c4e2416ea62188bad",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void OnSnapshot(Packets.LevelInfo level, Int64 gold, List<Packets.ItemStack> items, Int32 totalMails,",
-      "count": 1
-    },
-    {
-      "fingerprint": "32f8058003ddf88e01b91d0ff91fa151",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void OnAttack(Int64 attacker, Int64 target, Int32 damage, Int32 targetHp, Byte skill,",
-      "count": 1
-    },
-    {
-      "fingerprint": "7a5b2d4d68061b983eb2817f886432cb",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void MoveLocal(float dt)",
-      "count": 1
-    },
-    {
-      "fingerprint": "85aeec12d7a76bd726645639b6972205",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "public void OnPacket(InboundPacket packet)",
-      "count": 1
-    },
-    {
-      "fingerprint": "a2cac218a4988f868d049c41efee48cd",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Packets.cs",
       "text": "private void OnTaskResult(Int32 errorCode, UInt16 requestPacketId, Packets.TaskRecord[] tasks)",
       "count": 1
     },
     {
-      "fingerprint": "a37351143f782e13aada8cd588d7675b",
+      "fingerprint": "aa78443dc085a76b3b68b1d72ff8df91",
       "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void TryAttackNearest(Int32? slot = null)",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Packets.cs",
+      "text": "public void OnPacket(InboundPacket packet)",
+      "count": 1
+    },
+    {
+      "fingerprint": "bd271dc30156d4e717ed58418540696f",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Packets.cs",
+      "text": "private void OnSnapshot(Packets.LevelInfo level, Int64 gold, List<Packets.ItemStack> items, Int32 totalMails,",
+      "count": 1
+    },
+    {
+      "fingerprint": "a437e7c7d4a4f7d7b6f42bcd407ef90c",
+      "ruleId": "RKCS007",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Packets.cs",
+      "text": "public partial class WorldScreen",
+      "count": 1
+    },
+    {
+      "fingerprint": "18261f97a5be186e3b0fabdd22e0028b",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.ShopDemo.cs",
+      "text": "private void UpdateShopDemo()",
+      "count": 1
+    },
+    {
+      "fingerprint": "d5579e6e8ed6f01058dcade4c2dc1d84",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Game/WorldScreen.Units.cs",
+      "text": "private void OnUnitAppear(Packets.UnitInfo unit)",
       "count": 1
     },
     {
@@ -233,45 +296,10 @@
       "count": 1
     },
     {
-      "fingerprint": "c55acb7ca210cb3c7db31432b27a4008",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void OnUnitAppear(Packets.UnitInfo unit)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ef005c7799f85b72acfe231bf38436a0",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void OnEnterZone(Int64 playerId, UInt32 zoneId)",
-      "count": 1
-    },
-    {
-      "fingerprint": "fd894e249ef7712920a7a08c0f5a57ac",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "private void TryUseSelfSkill(Int32 index, bool isManual)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ff2985f03176c47c3870cf566b74d9b7",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "public override void _UnhandledInput(InputEvent @event)",
-      "count": 1
-    },
-    {
       "fingerprint": "8ea8cc3f96f73c9c8d2fedb33f17ea5c",
       "ruleId": "RKCS007",
       "path": "Src/Client/Scripts/Game/WorldScreen.cs",
       "text": "public partial class WorldScreen : Node, IPacketScreen",
-      "count": 1
-    },
-    {
-      "fingerprint": "52c6dad28e59bdf88f8aab84dd3b51c6",
-      "ruleId": "RKCS015",
-      "path": "Src/Client/Scripts/Game/WorldScreen.cs",
-      "text": "using System.Diagnostics;",
       "count": 1
     },
     {
