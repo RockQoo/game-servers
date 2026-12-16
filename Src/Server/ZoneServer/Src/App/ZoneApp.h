@@ -12,6 +12,8 @@
 #include "Server/Core/Src/Thread/WorkerPool.h"
 
 class TimerProcessor;
+struct ZoneLaneTarget;
+struct ZoneSpawnList;
 
 class GameData;
 
@@ -46,8 +48,6 @@ public:
     void Stop();
 
 private:
-    void InitProducers();
-
     // worldLink 를 unique_ptr 로 드는 이유: Zone·W2ZHandler·처리기들이 참조로 들어 vector 가 재할당돼도 주소가 그대로여야 한다.
     struct ZoneRuntime
     {
@@ -55,6 +55,29 @@ private:
         Zone::SPtr zone;
         W2ZHandler::UPtr handler;
     };
+
+    struct ZoneProducers
+    {
+        Core::MessageProducer* lb{};
+        Core::MessageProducer* basic{};
+        Core::MessageProducer* tick{};
+        Core::MessageProducer* broadcast{};
+    };
+
+    void InitProducerLanes(Core::ProducerHolder& producerHolder, size_t zoneCount) const;
+    void InitProducers();
+    [[nodiscard]] ZoneRuntime CreateZoneRuntime(const ZoneDef& def, const WorldOfAllZones& world) const;
+    void SpawnZoneMonsters(Zone& zone, const ZoneDef& def) const;
+    [[nodiscard]] ZoneSpawnList BuildScaledSpawnList(const ZoneDef& def) const;
+    [[nodiscard]] ZoneLaneTarget AddZoneLanes(const ZoneRuntime& runtime, const ZoneDef& def, size_t ordinal,
+                                              const ZoneProducers& producers) const;
+    void LogLaneAssignment(const ZoneDef& def, const ZoneLaneTarget& target, size_t zoneCount) const;
+
+    void StartServices();
+    void StartMetrics();
+    [[nodiscard]] std::string ZoneIdList() const;
+    void LogStarted() const;
+    void StopServices();
 
     ZoneConfig _config;
 

@@ -169,6 +169,7 @@ copy /Y "$(SrcRoot)Server\Config\world.cfg" "$(OutDir)config\world.cfg"</Command
     <ClCompile Include="Src\Processor\DbProcessor.cpp" />
     <ClCompile Include="Src\Processor\LoginProcessor.cpp" />
     <ClCompile Include="Src\Processor\BasicProcessor.cpp" />
+    <ClCompile Include="Src\Processor\BasicProcessorBot.cpp" />
     <ClCompile Include="Src\Processor\TimerProcessor.cpp" />
     <ClCompile Include="Src\App\WorldApp.cpp" />
     <ClCompile Include="Src\main.cpp" />

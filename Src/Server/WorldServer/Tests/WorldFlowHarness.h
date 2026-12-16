@@ -273,7 +273,153 @@ namespace WorldFlow
         return Common::MakeTaskRecord(Common::ItemAddTask(info, Common::ItemInfo::kEmpty)).value();
     }
 
-    class WorldFlowTest : public ::testing::Test
+    // 레인을 다 돌 때까지 기다리고 레인마다 들어온 메시지 수를 센다. 레인에 처리기를 얹는 것은 WorldFlowTest 다.
+    class WorldFlowLanes : public ::testing::Test
+    {
+    protected:
+        // ── 레인 ─────────────────────────────────────────────────────────────────
+        // 레인마다 끝에 표시를 넣고, 그동안 표시 말고 새로 들어온 메시지가 없으면 조용해진 것이다.
+        // 실패는 치명적이다 -- 부르는 쪽은 ASSERT_NO_FATAL_FAILURE 로 감싼다
+        // (Pump·CompleteDb*·LastDbRequest*·LoginUntilLoad·ConnectAndLogin·RunKeepAliveCheck* 도 같다).
+        void Pump()
+        {
+            for (int32_t round = 0; round < 100; ++round)
+            {
+                const auto before = TotalPushes();
+                uint64_t probes = 0;
+                ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Basic>(_basicProbe, probes));
+                ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Db>(_dbProbe, probes));
+                ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Timer>(_timerProbe, probes));
+                if (TotalPushes() - before == probes)
+                {
+                    return;
+                }
+            }
+            FAIL() << "레인이 조용해지지 않는다";
+        }
+
+        // 쥔 동안 넣은 메시지는 막힌 자리 뒤에 넣은 순서대로 줄 서고, 그 레인이 처리하며 새로 넣는 메시지는 그 뒤에 선다
+        // (예: 링크 해제가 대신 만드는 퇴장 완료). 막는 메시지는 TakeBasicLaneMessages 의 수에서 뺀다.
+        [[nodiscard]] LaneHold HoldBasic(const Core::OwnerId owner = Core::OwnerId{0})
+        {
+            auto release = std::make_shared<std::promise<void>>();
+            Core::PushMsg<Core::EProducerType::Basic>(ETestMsg::Hold, _basicProbe, owner,
+                                                      HoldBody{release->get_future().share()});
+            const auto lane = BasicLaneOf(owner.value);
+            _basicHarnessPushes.resize(std::max(_basicHarnessPushes.size(), lane + 1), 0);
+            ++_basicHarnessPushes[lane];
+            return LaneHold{std::move(release)};
+        }
+
+        [[nodiscard]] static size_t BasicLaneOf(const int64_t owner)
+        {
+            const auto* const producer = Core::ProducerHolder::Instance().GetProducer(Core::EProducerType::Basic);
+            return Core::LaneIndexOf(Core::OwnerId{owner}, static_cast<size_t>(producer->LaneCount()), true);
+        }
+
+        // 지난번 뒤로 레인마다 들어온 메시지 수(받침이 넣은 표시·막기는 뺀다). 메시지가 어느 주인으로 갔는지 본다.
+        [[nodiscard]] std::vector<uint64_t> TakeBasicLaneMessages()
+        {
+            const auto* const producer = Core::ProducerHolder::Instance().GetProducer(Core::EProducerType::Basic);
+            const auto laneCount = static_cast<size_t>(producer->LaneCount());
+            _basicLaneBaselines.resize(laneCount, 0);
+            _basicHarnessPushes.resize(laneCount, 0);
+            std::vector<uint64_t> messages(laneCount, 0);
+            for (size_t lane = 0; lane < laneCount; ++lane)
+            {
+                const auto now = producer->PushCount(lane) - _basicHarnessPushes[lane];
+                messages[lane] = now - _basicLaneBaselines[lane];
+                _basicLaneBaselines[lane] = now;
+            }
+            return messages;
+        }
+
+        // 다른 BASIC 레인을 막아 둔 채 그 주인의 레인 하나만 돌릴 때. 표시는 TakeBasicLaneMessages 의 수에서 뺀다.
+        void ProbeBasicLane(const Core::OwnerId owner)
+        {
+            auto done = std::make_shared<std::promise<void>>();
+            auto future = done->get_future();
+            Core::PushMsg<Core::EProducerType::Basic>(ETestMsg::Probe, _basicProbe, owner, ProbeBody{std::move(done)});
+            const auto lane = BasicLaneOf(owner.value);
+            _basicHarnessPushes.resize(std::max(_basicHarnessPushes.size(), lane + 1), 0);
+            ++_basicHarnessPushes[lane];
+            ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready) << "그 레인이 멈췄다";
+        }
+
+        [[nodiscard]] uint64_t TakeBasicMessageCount()
+        {
+            uint64_t total = 0;
+            for (const auto count : TakeBasicLaneMessages())
+            {
+                total += count;
+            }
+            return total;
+        }
+
+        template <Core::EProducerType TProducer>
+        void ProbeAllLanes(const Core::ProcessorId probe, uint64_t& probes)
+        {
+            const auto* const producer = Core::ProducerHolder::Instance().GetProducer(TProducer);
+            const auto laneCount = static_cast<size_t>(producer->LaneCount());
+            if constexpr (TProducer == Core::EProducerType::Basic)
+            {
+                _basicHarnessPushes.resize(laneCount, 0);
+            }
+            std::vector<std::future<void>> futures;
+            for (size_t lane = 0; lane < laneCount; ++lane)
+            {
+                auto done = std::make_shared<std::promise<void>>();
+                futures.push_back(done->get_future());
+                Core::PushMsg<TProducer>(ETestMsg::Probe, probe, OwnerForLane(lane, laneCount),
+                                         ProbeBody{std::move(done)});
+                if constexpr (TProducer == Core::EProducerType::Basic)
+                {
+                    ++_basicHarnessPushes[lane];
+                }
+            }
+            probes += laneCount;
+            for (auto& future : futures)
+            {
+                ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready) << "레인이 멈췄다";
+            }
+        }
+
+        // WorldFlowTest::SetUp 이 레인에 얹는다.
+        Core::ProcessorId _basicProbe{};
+        Core::ProcessorId _dbProbe{};
+        Core::ProcessorId _timerProbe{};
+
+    private:
+        [[nodiscard]] static uint64_t TotalPushes()
+        {
+            uint64_t total = 0;
+            for (const auto type : {Core::EProducerType::Basic, Core::EProducerType::Db, Core::EProducerType::Timer})
+            {
+                const auto* const producer = Core::ProducerHolder::Instance().GetProducer(type);
+                for (size_t lane = 0; lane < static_cast<size_t>(producer->LaneCount()); ++lane)
+                {
+                    total += producer->PushCount(lane);
+                }
+            }
+            return total;
+        }
+
+        [[nodiscard]] static Core::OwnerId OwnerForLane(const size_t lane, const size_t laneCount)
+        {
+            for (int64_t value = 0;; ++value)
+            {
+                if (Core::LaneIndexOf(Core::OwnerId{value}, laneCount, true) == lane)
+                {
+                    return Core::OwnerId{value};
+                }
+            }
+        }
+
+        std::vector<uint64_t> _basicHarnessPushes;
+        std::vector<uint64_t> _basicLaneBaselines;
+    };
+
+    class WorldFlowTest : public WorldFlowLanes
     {
     protected:
         static constexpr int32_t kChannelCapacity = 100;
@@ -336,63 +482,6 @@ namespace WorldFlow
             holder.Shutdown();
             _fakeDb = nullptr;
             Ids() = WorldProcessorIds{};
-        }
-
-        // ── 레인 ─────────────────────────────────────────────────────────────────
-        // 레인마다 끝에 표시를 넣고, 그동안 표시 말고 새로 들어온 메시지가 없으면 조용해진 것이다.
-        // 실패는 치명적이다 -- 부르는 쪽은 ASSERT_NO_FATAL_FAILURE 로 감싼다
-        // (Pump·CompleteDb*·LastDbRequest*·LoginUntilLoad·ConnectAndLogin·RunKeepAliveCheck* 도 같다).
-        void Pump()
-        {
-            for (int32_t round = 0; round < 100; ++round)
-            {
-                const auto before = TotalPushes();
-                uint64_t probes = 0;
-                ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Basic>(_basicProbe, probes));
-                ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Db>(_dbProbe, probes));
-                ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Timer>(_timerProbe, probes));
-                if (TotalPushes() - before == probes)
-                {
-                    return;
-                }
-            }
-            FAIL() << "레인이 조용해지지 않는다";
-        }
-
-        // 쥔 동안 넣은 메시지는 막힌 자리 뒤에 넣은 순서대로 줄 서고, 그 레인이 처리하며 새로 넣는 메시지는 그 뒤에 선다
-        // (예: 링크 해제가 대신 만드는 퇴장 완료). 막는 메시지는 TakeBasicLaneMessages 의 수에서 뺀다.
-        [[nodiscard]] LaneHold HoldBasic(const Core::OwnerId owner = Core::OwnerId{0})
-        {
-            auto release = std::make_shared<std::promise<void>>();
-            Core::PushMsg<Core::EProducerType::Basic>(ETestMsg::Hold, _basicProbe, owner,
-                                                      HoldBody{release->get_future().share()});
-            const auto lane = BasicLaneOf(owner.value);
-            _basicHarnessPushes.resize(std::max(_basicHarnessPushes.size(), lane + 1), 0);
-            ++_basicHarnessPushes[lane];
-            return LaneHold{std::move(release)};
-        }
-
-        [[nodiscard]] static size_t BasicLaneOf(const int64_t owner)
-        {
-            const auto* const producer = Core::ProducerHolder::Instance().GetProducer(Core::EProducerType::Basic);
-            return Core::LaneIndexOf(Core::OwnerId{owner}, static_cast<size_t>(producer->LaneCount()), true);
-        }
-
-        // 지난번 뒤로 레인마다 들어온 메시지 수(받침이 넣은 표시·막기는 뺀다). 메시지가 어느 주인으로 갔는지 본다.
-        [[nodiscard]] std::vector<uint64_t> TakeBasicLaneMessages()
-        {
-            const auto* const producer = Core::ProducerHolder::Instance().GetProducer(Core::EProducerType::Basic);
-            const auto laneCount = static_cast<size_t>(producer->LaneCount());
-            _basicLaneBaselines.resize(laneCount, 0);
-            _basicHarnessPushes.resize(laneCount, 0);
-            std::vector<uint64_t> messages(laneCount, 0);
-            for (size_t lane = 0; lane < laneCount; ++lane)
-            {
-                const auto now = producer->PushCount(lane) - _basicHarnessPushes[lane];
-                messages[lane] = now - _basicLaneBaselines[lane];
-                _basicLaneBaselines[lane] = now;
-            }
-            return messages;
         }
 
         // ── 존 링크(존 -> World) ─────────────────────────────────────────────────
@@ -590,28 +679,6 @@ namespace WorldFlow
             ASSERT_NO_FATAL_FAILURE(ProbeAllLanes<Core::EProducerType::Timer>(_timerProbe, probes));
         }
 
-        // 다른 BASIC 레인을 막아 둔 채 그 주인의 레인 하나만 돌릴 때. 표시는 TakeBasicLaneMessages 의 수에서 뺀다.
-        void ProbeBasicLane(const Core::OwnerId owner)
-        {
-            auto done = std::make_shared<std::promise<void>>();
-            auto future = done->get_future();
-            Core::PushMsg<Core::EProducerType::Basic>(ETestMsg::Probe, _basicProbe, owner, ProbeBody{std::move(done)});
-            const auto lane = BasicLaneOf(owner.value);
-            _basicHarnessPushes.resize(std::max(_basicHarnessPushes.size(), lane + 1), 0);
-            ++_basicHarnessPushes[lane];
-            ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready) << "그 레인이 멈췄다";
-        }
-
-        [[nodiscard]] uint64_t TakeBasicMessageCount()
-        {
-            uint64_t total = 0;
-            for (const auto count : TakeBasicLaneMessages())
-            {
-                total += count;
-            }
-            return total;
-        }
-
         [[nodiscard]] std::vector<DbRequest> DbRequests() const { return _fakeDb->Requests(); }
 
         [[nodiscard]] static Core::DbResult SelectResult(const PlayerId playerId, const std::string& playerName)
@@ -750,64 +817,6 @@ namespace WorldFlow
         Core::Session::SPtr _botLink;
 
     private:
-        [[nodiscard]] static uint64_t TotalPushes()
-        {
-            uint64_t total = 0;
-            for (const auto type : {Core::EProducerType::Basic, Core::EProducerType::Db, Core::EProducerType::Timer})
-            {
-                const auto* const producer = Core::ProducerHolder::Instance().GetProducer(type);
-                for (size_t lane = 0; lane < static_cast<size_t>(producer->LaneCount()); ++lane)
-                {
-                    total += producer->PushCount(lane);
-                }
-            }
-            return total;
-        }
-
-        template <Core::EProducerType TProducer>
-        void ProbeAllLanes(const Core::ProcessorId probe, uint64_t& probes)
-        {
-            const auto* const producer = Core::ProducerHolder::Instance().GetProducer(TProducer);
-            const auto laneCount = static_cast<size_t>(producer->LaneCount());
-            if constexpr (TProducer == Core::EProducerType::Basic)
-            {
-                _basicHarnessPushes.resize(laneCount, 0);
-            }
-            std::vector<std::future<void>> futures;
-            for (size_t lane = 0; lane < laneCount; ++lane)
-            {
-                auto done = std::make_shared<std::promise<void>>();
-                futures.push_back(done->get_future());
-                Core::PushMsg<TProducer>(ETestMsg::Probe, probe, OwnerForLane(lane, laneCount),
-                                         ProbeBody{std::move(done)});
-                if constexpr (TProducer == Core::EProducerType::Basic)
-                {
-                    ++_basicHarnessPushes[lane];
-                }
-            }
-            probes += laneCount;
-            for (auto& future : futures)
-            {
-                ASSERT_EQ(future.wait_for(std::chrono::seconds(5)), std::future_status::ready) << "레인이 멈췄다";
-            }
-        }
-
-        [[nodiscard]] static Core::OwnerId OwnerForLane(const size_t lane, const size_t laneCount)
-        {
-            for (int64_t value = 0;; ++value)
-            {
-                if (Core::LaneIndexOf(Core::OwnerId{value}, laneCount, true) == lane)
-                {
-                    return Core::OwnerId{value};
-                }
-            }
-        }
-
         FakeDbProcessor* _fakeDb{};
-        Core::ProcessorId _basicProbe{};
-        Core::ProcessorId _dbProbe{};
-        Core::ProcessorId _timerProbe{};
-        std::vector<uint64_t> _basicHarnessPushes;
-        std::vector<uint64_t> _basicLaneBaselines;
     };
 }

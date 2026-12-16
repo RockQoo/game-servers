@@ -52,12 +52,8 @@ ZoneApp::~ZoneApp()
     Core::ProducerHolder::Instance().Shutdown();
 }
 
-void ZoneApp::InitProducers()
+void ZoneApp::InitProducerLanes(Core::ProducerHolder& producerHolder, const size_t zoneCount) const
 {
-    auto& producerHolder = Core::ProducerHolder::Instance();
-
-    const auto zoneCount = _config.zones.size();
-
     producerHolder.InitProducer(Core::EProducerType::Lb,
                                 static_cast<int32_t>(_config.lbThreadCount));
     producerHolder.InitProducer(Core::EProducerType::Basic,
@@ -70,11 +66,22 @@ void ZoneApp::InitProducers()
     producerHolder.InitProducer(Core::EProducerType::Broadcast,
                                 static_cast<int32_t>(_config.broadcastThreadCount));
     producerHolder.InitProducer(Core::EProducerType::Timer, kTimerLaneCount);
+}
 
-    auto* const lbProducer = producerHolder.GetProducer(Core::EProducerType::Lb);
-    auto* const basicProducer = producerHolder.GetProducer(Core::EProducerType::Basic);
-    auto* const tickProducer = producerHolder.GetProducer(Core::EProducerType::Tick);
-    auto* const broadcastProducer = producerHolder.GetProducer(Core::EProducerType::Broadcast);
+void ZoneApp::InitProducers()
+{
+    auto& producerHolder = Core::ProducerHolder::Instance();
+
+    const auto zoneCount = _config.zones.size();
+
+    InitProducerLanes(producerHolder, zoneCount);
+
+    const ZoneProducers producers{
+        .lb = producerHolder.GetProducer(Core::EProducerType::Lb),
+        .basic = producerHolder.GetProducer(Core::EProducerType::Basic),
+        .tick = producerHolder.GetProducer(Core::EProducerType::Tick),
+        .broadcast = producerHolder.GetProducer(Core::EProducerType::Broadcast),
+    };
     auto* const timerProducer = producerHolder.GetProducer(Core::EProducerType::Timer);
 
     auto& ids = Ids();
@@ -91,67 +98,13 @@ void ZoneApp::InitProducers()
     {
         const auto& def = _config.zones[ordinal];
 
-        ZoneRuntime runtime{};
-        runtime.worldLink = std::make_unique<Core::SessionHolder>();
-        runtime.zone = std::make_shared<Zone>(def, *runtime.worldLink);
-        ConfigureZone(*runtime.zone, _config, world);
-        runtime.zone->SetUnitTickPool(_unitTickPool.get());
-
-        // scaled 가 이 블록에서 사라져도 된다: 목록은 세우는 데만 쓰고 몬스터는 행 주소(전역 GameData)만 든다.
-        const auto* spawns = GetGameData().Get<ZoneSpawnList>(def.zoneId);
-        std::optional<ZoneSpawnList> scaled;
-        if (spawns != nullptr && _config.spawnScale > 1)
-        {
-            scaled = BuildZoneSpawnList(GetGameData(), GetGameData().GetAll<SpawnRow>(), def.zoneId, _config.spawnScale,
-                                        [](const size_t index)
-                                        {
-                                            return std::format("spawns.csv {}번째 줄(spawn.scale)", index + 1);
-                                        });
-            spawns = &*scaled;
-            LOG.Warning(ELogCategory::General,
-                        "spawn.scale 이 1 보다 커서 존 몬스터 상한(zones.csv max_monsters)을 보지 않는다"
-                        "(데모·부하용, 입장 지점이 덮일 수 있다)")
-                .KV("Zone", def.zoneId)
-                .KV("Scale", _config.spawnScale)
-                .KV("Monsters", spawns->monsters.size() + spawns->fixedSpawns.size())
-                .KV("MaxMonsters", GetGameData().Get<ZoneRow>(def.zoneId)->maxMonsters);
-        }
-        if (spawns != nullptr)
-        {
-            runtime.zone->SpawnMonsters(spawns->monsters);
-            for (const auto& fixed : spawns->fixedSpawns)
-            {
-                runtime.zone->SpawnMonsterAt(*fixed.spec,
-                                             Common::Position{def.xMin + fixed.offset.x, def.yMin + fixed.offset.y},
-                                             fixed.respawn, fixed.corpse);
-            }
-            LOG.Info(ELogCategory::Zone, "몬스터 고정 배치").KV("Zone", def.zoneId).KV("Count", spawns->fixedSpawns.size());
-        }
-        runtime.handler = std::make_unique<W2ZHandler>(def, *runtime.worldLink);
-
-        ZoneLaneTarget target{};
-        target.lb = lbProducer->AddProcessor(
-            std::make_unique<ZoneNetworkProcessor>(def.zoneId, *runtime.worldLink));
-        target.basic = basicProducer->AddProcessor(std::make_unique<ZoneProcessor>(runtime.zone));
-        target.tick = tickProducer->AddProcessor(std::make_unique<TickProcessor>(runtime.zone));
-        target.broadcast = broadcastProducer->AddProcessor(std::make_unique<BroadcastProcessor>(
-            def.zoneId, *runtime.worldLink, _config.maxBodyBytes, runtime.zone->Perf()));
-
-        target.tickOwner = ZoneTickOwner(ordinal);
-        target.broadcastOwner = Core::OwnerId{static_cast<int64_t>(def.zoneId.Value())};
+        auto runtime = CreateZoneRuntime(def, world);
+        const auto target = AddZoneLanes(runtime, def, ordinal, producers);
 
         ids.zones[def.zoneId] = target;
         zoneIds.push_back(def.zoneId);
 
-        // 레인 배정을 기동 때 찍는다: TICK 1:1 이 깨지면 증상이 "좀 느리다"뿐이라 레인 수 로그로는 못 찾는다.
-        const auto tickLanes = TickLaneCount(zoneCount);
-        LOG.Info(ELogCategory::General, "레인 배정")
-            .KV("Zone", def.zoneId)
-            .KV("TickOwner", target.tickOwner.value)
-            .KV("TickLane", Core::LaneIndexOf(target.tickOwner, tickLanes, false))
-            .KV("BroadcastOwner", target.broadcastOwner.value)
-            .KV("BroadcastLane",
-                Core::LaneIndexOf(target.broadcastOwner, _config.broadcastThreadCount, true));
+        LogLaneAssignment(def, target, zoneCount);
 
         _zones.push_back(std::move(runtime));
     }
@@ -162,7 +115,111 @@ void ZoneApp::InitProducers()
     ids.timer = timerProducer->AddProcessor(std::move(timerOwned));
 }
 
+ZoneApp::ZoneRuntime ZoneApp::CreateZoneRuntime(const ZoneDef& def, const WorldOfAllZones& world) const
+{
+    ZoneRuntime runtime{};
+    runtime.worldLink = std::make_unique<Core::SessionHolder>();
+    runtime.zone = std::make_shared<Zone>(def, *runtime.worldLink);
+    ConfigureZone(*runtime.zone, _config, world);
+    runtime.zone->SetUnitTickPool(_unitTickPool.get());
+
+    SpawnZoneMonsters(*runtime.zone, def);
+    runtime.handler = std::make_unique<W2ZHandler>(def, *runtime.worldLink);
+    return runtime;
+}
+
+void ZoneApp::SpawnZoneMonsters(Zone& zone, const ZoneDef& def) const
+{
+    // scaled 가 이 블록에서 사라져도 된다: 목록은 세우는 데만 쓰고 몬스터는 행 주소(전역 GameData)만 든다.
+    const auto* spawns = GetGameData().Get<ZoneSpawnList>(def.zoneId);
+    std::optional<ZoneSpawnList> scaled;
+    if (spawns != nullptr && _config.spawnScale > 1)
+    {
+        scaled = BuildScaledSpawnList(def);
+        spawns = &*scaled;
+    }
+    if (spawns != nullptr)
+    {
+        zone.SpawnMonsters(spawns->monsters);
+        for (const auto& fixed : spawns->fixedSpawns)
+        {
+            zone.SpawnMonsterAt(*fixed.spec,
+                                Common::Position{def.xMin + fixed.offset.x, def.yMin + fixed.offset.y},
+                                fixed.respawn, fixed.corpse);
+        }
+        LOG.Info(ELogCategory::Zone, "몬스터 고정 배치").KV("Zone", def.zoneId).KV("Count", spawns->fixedSpawns.size());
+    }
+}
+
+ZoneSpawnList ZoneApp::BuildScaledSpawnList(const ZoneDef& def) const
+{
+    auto scaled = BuildZoneSpawnList(GetGameData(), GetGameData().GetAll<SpawnRow>(), def.zoneId, _config.spawnScale,
+                                     [](const size_t index)
+                                     {
+                                         return std::format("spawns.csv {}번째 줄(spawn.scale)", index + 1);
+                                     });
+    LOG.Warning(ELogCategory::General,
+                "spawn.scale 이 1 보다 커서 존 몬스터 상한(zones.csv max_monsters)을 보지 않는다"
+                "(데모·부하용, 입장 지점이 덮일 수 있다)")
+        .KV("Zone", def.zoneId)
+        .KV("Scale", _config.spawnScale)
+        .KV("Monsters", scaled.monsters.size() + scaled.fixedSpawns.size())
+        .KV("MaxMonsters", GetGameData().Get<ZoneRow>(def.zoneId)->maxMonsters);
+    return scaled;
+}
+
+ZoneLaneTarget ZoneApp::AddZoneLanes(const ZoneRuntime& runtime, const ZoneDef& def, const size_t ordinal,
+                                     const ZoneProducers& producers) const
+{
+    ZoneLaneTarget target{};
+    target.lb = producers.lb->AddProcessor(
+        std::make_unique<ZoneNetworkProcessor>(def.zoneId, *runtime.worldLink));
+    target.basic = producers.basic->AddProcessor(std::make_unique<ZoneProcessor>(runtime.zone));
+    target.tick = producers.tick->AddProcessor(std::make_unique<TickProcessor>(runtime.zone));
+    target.broadcast = producers.broadcast->AddProcessor(std::make_unique<BroadcastProcessor>(
+        def.zoneId, *runtime.worldLink, _config.maxBodyBytes, runtime.zone->Perf()));
+
+    target.tickOwner = ZoneTickOwner(ordinal);
+    target.broadcastOwner = Core::OwnerId{static_cast<int64_t>(def.zoneId.Value())};
+    return target;
+}
+
+// 레인 배정을 기동 때 찍는다: TICK 1:1 이 깨지면 증상이 "좀 느리다"뿐이라 레인 수 로그로는 못 찾는다.
+void ZoneApp::LogLaneAssignment(const ZoneDef& def, const ZoneLaneTarget& target, const size_t zoneCount) const
+{
+    const auto tickLanes = TickLaneCount(zoneCount);
+    LOG.Info(ELogCategory::General, "레인 배정")
+        .KV("Zone", def.zoneId)
+        .KV("TickOwner", target.tickOwner.value)
+        .KV("TickLane", Core::LaneIndexOf(target.tickOwner, tickLanes, false))
+        .KV("BroadcastOwner", target.broadcastOwner.value)
+        .KV("BroadcastLane",
+            Core::LaneIndexOf(target.broadcastOwner, _config.broadcastThreadCount, true));
+}
+
 void ZoneApp::Run()
+{
+    StartServices();
+    StartMetrics();
+
+    // 콜백은 OS 가 만든 스레드에서 돈다.
+    _shutdownSignal.InstallStop([this] { Stop(); });
+    LogStarted();
+
+    {
+        std::unique_lock lock(_stopMutex);
+        _stopCondition.wait(lock, [this] { return _isStopRequested; });
+    }
+
+    StopServices();
+
+    LOG.Info(ELogCategory::General, "ZoneServer 종료 완료");
+    // 창 닫기 처리기가 이 표시를 기다렸다가 돌아가면 OS 가 바로 프로세스를 끝내므로 로그를 먼저 비운다.
+    Core::Logger::Instance().Flush();
+    _shutdownSignal.MarkFinished();
+}
+
+void ZoneApp::StartServices()
 {
     // 레인보다 먼저: 표가 비어 있으면 클라이언트 패킷이 미등록으로 버려진다.
     PlayerStreamHandler::Init();
@@ -184,7 +241,10 @@ void ZoneApp::Run()
 
     // 레인이 돌기 시작한 뒤에 건다: 타이머가 만기를 TIMER 레인에 넣는다.
     _timerProcessor->Start();
+}
 
+void ZoneApp::StartMetrics()
+{
     _metrics.Start(
         [this, lastBypass = _timerProcessor->TickBypassCount()](const std::chrono::nanoseconds elapsed) mutable
         {
@@ -203,9 +263,10 @@ void ZoneApp::Run()
             Core::ProducerHolder::Instance().LogStats();
             _network.LogStats();
         });
+}
 
-    // 콜백은 OS 가 만든 스레드에서 돈다.
-    _shutdownSignal.InstallStop([this] { Stop(); });
+std::string ZoneApp::ZoneIdList() const
+{
     std::string zoneIdList;
     for (const auto& def : _config.zones)
     {
@@ -215,9 +276,13 @@ void ZoneApp::Run()
         }
         zoneIdList += std::to_string(def.zoneId.Value());
     }
+    return zoneIdList;
+}
 
+void ZoneApp::LogStarted() const
+{
     LOG.Info(ELogCategory::General, "ZoneServer 대기 시작")
-        .KV("ZoneIds", zoneIdList)
+        .KV("ZoneIds", ZoneIdList())
         .KV("IoThreads", _config.ioThreadCount)
         .KV("LbLanes", _config.lbThreadCount)
         .KV("BasicLanes", _config.basicThreadCount)
@@ -238,13 +303,11 @@ void ZoneApp::Run()
         .KV("MaxItemStack", _config.limits.maxItemStack)
         .KV("MailDurationSec",
             std::format("{}~{}", _config.limits.mailDurationMinSec, _config.limits.mailDurationMaxSec));
+}
 
-    {
-        std::unique_lock lock(_stopMutex);
-        _stopCondition.wait(lock, [this] { return _isStopRequested; });
-    }
-
-    // 일을 주는 쪽(타이머)부터 끊고 네트워크는 맨 나중이다: 레인이 마저 만든 UnitOfWork 스트림·결과가 World 로 나가야 한다.
+// 일을 주는 쪽(타이머)부터 끊고 네트워크는 맨 나중이다: 레인이 마저 만든 UnitOfWork 스트림·결과가 World 로 나가야 한다.
+void ZoneApp::StopServices()
+{
     _metrics.Stop();
     if (_timerProcessor != nullptr)
     {
@@ -263,11 +326,6 @@ void ZoneApp::Run()
 
     _network.Stop();
     _network.Join();
-
-    LOG.Info(ELogCategory::General, "ZoneServer 종료 완료");
-    // 창 닫기 처리기가 이 표시를 기다렸다가 돌아가면 OS 가 바로 프로세스를 끝내므로 로그를 먼저 비운다.
-    Core::Logger::Instance().Flush();
-    _shutdownSignal.MarkFinished();
 }
 
 void ZoneApp::Stop()

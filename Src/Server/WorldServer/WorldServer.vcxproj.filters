@@ -160,6 +160,9 @@
     <ClCompile Include="Src\Processor\BasicProcessor.cpp">
       <Filter>Processor</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Processor\BasicProcessorBot.cpp">
+      <Filter>Processor</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Processor\ProcessorIds.cpp">
       <Filter>Processor</Filter>
     </ClCompile>

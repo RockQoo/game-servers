@@ -44,51 +44,105 @@ namespace
         }
         return result;
     }
+
+    // 실행 인자: [담당 zoneId 목록 "1,2"] [설정 파일] [--channel=N(어디에 와도 된다)].
+    struct CommandLine
+    {
+        std::vector<std::string_view> positionalArgs;
+        uint16_t channelValue = Common::kFirstChannel.Value();
+        bool isChannelValid = true;
+    };
+
+    CommandLine ParseCommandLine(const std::span<char* const> arguments)
+    {
+        CommandLine commandLine;
+        constexpr std::string_view kChannelOption = "--channel=";
+        for (const std::string_view arg : arguments)
+        {
+            if (!arg.starts_with(kChannelOption))
+            {
+                commandLine.positionalArgs.push_back(arg);
+                continue;
+            }
+            const auto value = arg.substr(kChannelOption.size());
+            const auto [end, errc] =
+                std::from_chars(value.data(), value.data() + value.size(), commandLine.channelValue);
+            commandLine.isChannelValid =
+                errc == std::errc{} && end == value.data() + value.size() && commandLine.channelValue != 0;
+        }
+        return commandLine;
+    }
+
+    std::string LogFileSuffix(const std::vector<Common::ZoneId>& zoneIds, const Common::ChannelId channel)
+    {
+        std::string zoneIdSuffix;
+        for (const auto zoneId : zoneIds)
+        {
+            if (!zoneIdSuffix.empty())
+            {
+                zoneIdSuffix += "_";
+            }
+            zoneIdSuffix += std::to_string(zoneId.Value());
+        }
+        if (zoneIdSuffix.empty())
+        {
+            zoneIdSuffix = "none";
+        }
+        // 1채널은 예전 파일 이름 그대로 둔다(zone_server_1_2.log).
+        if (channel != Common::kFirstChannel)
+        {
+            zoneIdSuffix += std::format("_ch{}", channel.Value());
+        }
+        return zoneIdSuffix;
+    }
+
+    // RUID 노드 번호는 프로세스마다 달라야 한다(같으면 id 가 겹친다). zoneId 를 그대로 쓰면 World 대역(1~)과 겹쳐
+    // 조용히 같은 id 를 발급하므로 Zone 대역을 쓴다(Common::ZoneNodeId).
+    [[nodiscard]] int32_t InitRuidForZones(const std::vector<Common::ZoneId>& zoneIds, const Common::ChannelId channel)
+    {
+        if (zoneIds.empty())
+        {
+            return EXIT_SUCCESS;
+        }
+        const auto minZoneId = std::ranges::min(zoneIds);
+        const auto nodeId = Common::ZoneNodeId(channel.Value(), minZoneId.Value());
+        if (!nodeId)
+        {
+            LOG.Error(ELogCategory::Zone, "채널·존 번호가 Zone 노드 번호 대역(100~199)을 넘는다")
+                .KV("Channel", channel).KV("MinZoneId", minZoneId);
+            return 1;
+        }
+        Core::Ruid::Init(*nodeId);
+        return EXIT_SUCCESS;
+    }
+
+    [[nodiscard]] int32_t AddZoneDefs(ZoneConfig& config, const std::vector<Common::ZoneId>& zoneIds,
+                                   const Common::ChannelId channel)
+    {
+        for (const auto zoneId : zoneIds)
+        {
+            const auto* const def = GetGameData().Get<ZoneDef>(zoneId);
+            if (!def)
+            {
+                LOG.Error(ELogCategory::Zone, "zones.csv 에 없는 존을 맡으라고 했다").KV("ZoneId", zoneId);
+                return EXIT_FAILURE;
+            }
+            config.zones.push_back(*def);
+            config.zones.back().channel = channel;
+        }
+        return EXIT_SUCCESS;
+    }
 }
 
 int main(const int argc, char* argv[])
 {
-    // 실행 인자: [담당 zoneId 목록 "1,2"] [설정 파일] [--channel=N(어디에 와도 된다)].
-    std::vector<std::string_view> positionalArgs;
-    uint16_t channelValue = Common::kFirstChannel.Value();
-    bool isChannelValid = true;
-    constexpr std::string_view kChannelOption = "--channel=";
-    for (const std::string_view arg : std::span(argv + 1, static_cast<size_t>(std::max(argc - 1, 0))))
-    {
-        if (!arg.starts_with(kChannelOption))
-        {
-            positionalArgs.push_back(arg);
-            continue;
-        }
-        const auto value = arg.substr(kChannelOption.size());
-        const auto [end, errc] = std::from_chars(value.data(), value.data() + value.size(), channelValue);
-        isChannelValid = errc == std::errc{} && end == value.data() + value.size() && channelValue != 0;
-    }
-
+    const auto commandLine = ParseCommandLine(std::span(argv + 1, static_cast<size_t>(std::max(argc - 1, 0))));
+    const auto& positionalArgs = commandLine.positionalArgs;
     const std::string zoneIdListArg(positionalArgs.size() > 0 ? positionalArgs[0] : "1");
     auto [zoneIds, rejectedTokens] = ParseZoneList(zoneIdListArg);
-    const Common::ChannelId channel{channelValue};
+    const Common::ChannelId channel{commandLine.channelValue};
 
-    std::string zoneIdSuffix;
-    for (const auto zoneId : zoneIds)
-    {
-        if (!zoneIdSuffix.empty())
-        {
-            zoneIdSuffix += "_";
-        }
-        zoneIdSuffix += std::to_string(zoneId.Value());
-    }
-    if (zoneIdSuffix.empty())
-    {
-        zoneIdSuffix = "none";
-    }
-    // 1채널은 예전 파일 이름 그대로 둔다(zone_server_1_2.log).
-    if (channel != Common::kFirstChannel)
-    {
-        zoneIdSuffix += std::format("_ch{}", channel.Value());
-    }
-
-    return Core::RunServerMain("logs/zone_server_" + zoneIdSuffix + ".log", [&]
+    return Core::RunServerMain("logs/zone_server_" + LogFileSuffix(zoneIds, channel) + ".log", [&]
     {
         for (const auto& token : rejectedTokens)
         {
@@ -97,25 +151,15 @@ int main(const int argc, char* argv[])
                 .KV("Token", token);
         }
 
-        if (!isChannelValid)
+        if (!commandLine.isChannelValid)
         {
             LOG.Error(ELogCategory::Zone, "--channel 값이 잘못됐다(1 이상의 정수)");
             return 1;
         }
 
-        // RUID 노드 번호는 프로세스마다 달라야 한다(같으면 id 가 겹친다). zoneId 를 그대로 쓰면 World 대역(1~)과 겹쳐
-        // 조용히 같은 id 를 발급하므로 Zone 대역을 쓴다(Common::ZoneNodeId).
-        if (!zoneIds.empty())
+        if (const auto exitCode = InitRuidForZones(zoneIds, channel); exitCode != EXIT_SUCCESS)
         {
-            const auto minZoneId = std::ranges::min(zoneIds);
-            const auto nodeId = Common::ZoneNodeId(channel.Value(), minZoneId.Value());
-            if (!nodeId)
-            {
-                LOG.Error(ELogCategory::Zone, "채널·존 번호가 Zone 노드 번호 대역(100~199)을 넘는다")
-                    .KV("Channel", channel).KV("MinZoneId", minZoneId);
-                return 1;
-            }
-            Core::Ruid::Init(*nodeId);
+            return exitCode;
         }
 
         if (zoneIds.empty())
@@ -135,16 +179,9 @@ int main(const int argc, char* argv[])
             .KV("Zones", GetGameData().GetAll<ZoneDef>().size())
             .KV("MonsterKinds", GetGameData().GetAll<MonsterSpec>().size());
 
-        for (const auto zoneId : zoneIds)
+        if (const auto exitCode = AddZoneDefs(config, zoneIds, channel); exitCode != EXIT_SUCCESS)
         {
-            const auto* const def = GetGameData().Get<ZoneDef>(zoneId);
-            if (!def)
-            {
-                LOG.Error(ELogCategory::Zone, "zones.csv 에 없는 존을 맡으라고 했다").KV("ZoneId", zoneId);
-                return EXIT_FAILURE;
-            }
-            config.zones.push_back(*def);
-            config.zones.back().channel = channel;
+            return exitCode;
         }
 
         ZoneApp app(std::move(config));
