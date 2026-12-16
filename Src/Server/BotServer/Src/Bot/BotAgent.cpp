@@ -456,7 +456,14 @@ void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
     if (rejected.skill == _busySkill)
     {
         _busyUntil = {};
-        _rootedUntil = {};
+        if (!_lungeSkill)
+        {
+            _rootedUntil = {};
+        }
+    }
+    if (rejected.skill == _lungeSkill)
+    {
+        ClearRootedWait();
     }
     switch (rejected.reason)
     {
@@ -505,11 +512,11 @@ void BotAgent::OnMySkillNotify(const Common::Z2CSkillNotify& notify, const Clock
         _self = notify.aimAt;
         Send(Common::C2ZMove{.move = _self});
         _lastMoveSentAt = now;
-        _rootedUntil = {};
+        ClearRootedWait();
         break;
     case Common::ESkillPhase::CastCancel:
         _busyUntil = {};
-        _rootedUntil = {};
+        ClearRootedWait();
         break;
     // 서버가 받은 시각부터 다시 잰다(보낸 시각으로 잰 값보다 늦게 끝나도 넉넉한 쪽이다).
     case Common::ESkillPhase::CastStart:
@@ -525,11 +532,17 @@ void BotAgent::OnMySkillNotify(const Common::Z2CSkillNotify& notify, const Clock
     }
 }
 
+void BotAgent::ClearRootedWait() noexcept
+{
+    _lungeSkill.reset();
+    _rootedUntil = {};
+}
+
 void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
 {
     // 존 이동은 시전을 멈춘다(서버 CastCancel 은 옛 존 통지라 오지 않을 수 있다).
     _busyUntil = {};
-    _rootedUntil = {};
+    ClearRootedWait();
     // 새 존은 MP 순번을 0 부터 센다
     _mpSeq.reset();
     const auto* zone = _data.FindZone(zoneId);
@@ -671,12 +684,18 @@ void BotAgent::OnSkillSent(BotBrain::SkillSlot& slot, const Clock::time_point no
     _mp -= spec.mpCost;
     _busyUntil = now + std::chrono::milliseconds{spec.castMs} + AreaLastHitDelay(spec) + kCooldownMargin;
     _busySkill = spec.id;
+    // 1초 상한으로 끝난 돌진 기다림: 늦게 온 거절이 새 기다림을 건드리지 않게 잊는다.
+    if (_lungeSkill && now >= _rootedUntil)
+    {
+        _lungeSkill.reset();
+    }
     if (spec.castMs > 0)
     {
         _rootedUntil = now + std::chrono::milliseconds{spec.castMs} + kCooldownMargin;
     }
     if (spec.IsLunge())
     {
+        _lungeSkill = spec.id;
         _rootedUntil = std::max(_rootedUntil, now + kLungeMoveWait);
     }
 }

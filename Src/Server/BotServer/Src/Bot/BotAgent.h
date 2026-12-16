@@ -118,6 +118,7 @@ private:
     void SetUpSkills(const BotGameData::ClassInfo* info);
     void OnAttackRejected(const Common::Z2CAttackRejected& rejected);
     void OnMySkillNotify(const Common::Z2CSkillNotify& notify, Clock::time_point now);
+    void ClearRootedWait() noexcept;
     void OnUnitAppear(const Common::Z2CUnitAppear& appear);
     void OnUnitDisappear(const Common::Z2CUnitDisappear& gone);
     void OnMoveNotify(const Common::Z2CMoveNotify& moves);
@@ -187,6 +188,8 @@ private:
     Common::SkillId _busySkill{};
     // 이 전엔 걷지 않는다: 시전 중 움직이면 서버가 취소하고, 돌진은 Move 통지(서버가 옮긴 자리)를 받을 때까지 서버가 이동을 버린다.
     Clock::time_point _rootedUntil{};
+    // Move 통지를 기다리는 돌진. 다른 기술을 보낸 뒤 늦게 온 이 기술의 거절도 기다림을 풀게 따로 든다.
+    std::optional<Common::SkillId> _lungeSkill;
     // 서버가 Z2CMpNotify 로 알려 준 값. 받기 전엔 0 이라 MP 0 기술(기본 공격)만 쓴다.
     int32_t _mp{0};
     // 이번 존에서 받은 가장 큰 MP 순번(Z2CMpNotify::seq). 기술과 회복의 통지가 따로 나가 늦게 닿은 옛 값을 버린다. 입장 통지에서 비운다.
