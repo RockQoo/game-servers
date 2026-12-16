@@ -305,11 +305,7 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
         NotifySwing(cast);
     }
 
-    // 컨테이너에 없는 공격자면 비워 두어 Resolve 가 떠난 시전자로 버린다.
-    if (auto self = _zone.Units().FindUnit(cast.caster); self.get() == &attacker)
-    {
-        cast.casterObject = std::move(self);
-    }
+    cast.casterObject = FindContainedObject(attacker);
     _castsStarted.fetch_add(1, std::memory_order_relaxed);
     {
         std::scoped_lock lock(_castMutex);
@@ -524,28 +520,34 @@ void CombatResolver::FireChain(Unit& attacker, const PendingCast& cast, const Cl
         return;
     }
     const auto hops = PickChain(attacker, cast);
-    const auto& spec = cast.spec;
     const auto from = attacker.GetPosition();
+    const auto casterObject = FindContainedObject(attacker);
     std::scoped_lock lock(_pendingMutex);
-    auto damage = static_cast<float>(spec.damage);
-    // 연쇄 대상은 저마다 한 번만 맞아 대상마다 민다. 기준은 시전자다(앞 대상 자리가 아니다).
+    auto damage = static_cast<float>(cast.spec.damage);
     for (const auto [step, hit] : std::views::enumerate(hops))
     {
         _pendingHits.push_back(PendingHit{
             .attacker = attacker.GetUnitId(),
             .target = hit.id,
-            .skill = spec.id,
+            .skill = cast.spec.id,
             .damage = static_cast<int32_t>(std::lround(damage)),
             .applyAt = now + std::chrono::milliseconds{Common::kChainStepMs * step},
             .attackerAt = from,
             .targetAt = hit.at,
             .route = hit.route,
-            .knockback = spec.knockback,
+            .knockback = cast.spec.knockback,
             .knockFrom = from,
             .shouldStopWithCaster = true,
+            .casterObject = casterObject,
         });
         damage *= Common::kChainDamageFalloff;
     }
+}
+
+Unit::WPtr CombatResolver::FindContainedObject(const Unit& unit) const
+{
+    const auto self = _zone.Units().FindUnit(unit.GetUnitId());
+    return self.get() == &unit ? Unit::WPtr{self} : Unit::WPtr{};
 }
 
 std::vector<CombatResolver::AreaCandidate> CombatResolver::PickChain(const Unit& attacker,
@@ -744,8 +746,9 @@ void CombatResolver::ResolveHit(const PendingHit& hit, const Clock::time_point n
 {
     if (hit.shouldStopWithCaster)
     {
-        const auto caster = _zone.Units().FindUnit(hit.attacker);
-        if (!caster || caster->IsDead() || caster->IsCrossingZone())
+        const auto caster = hit.casterObject.lock();
+        if (!caster || _zone.Units().FindUnit(hit.attacker) != caster || caster->IsDead() ||
+            caster->IsCrossingZone())
         {
             return;
         }

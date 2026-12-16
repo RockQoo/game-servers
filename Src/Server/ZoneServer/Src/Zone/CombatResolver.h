@@ -39,6 +39,8 @@ struct PendingHit final
     Common::Position knockFrom{};
     // 시전의 남은 타격(연쇄): 공격자가 쓰러지거나 떠나거나 존 이동을 시작하면 버린다
     bool shouldStopWithCaster{};
+    // shouldStopWithCaster 일 때만: 같은 id 로 다시 들어온 다른 객체를 떠나지 않은 시전자로 보지 않게
+    Unit::WPtr casterObject;
 };
 
 // 범위 기술만(한 대상 기술은 시전이 없다). 시전 시작 때 정한 조준을 끝까지 쓴다.
@@ -180,7 +182,10 @@ private:
                         const bool isLastHit, const Clock::time_point now);
 
     // 연쇄: 보는 쪽 부채꼴 안 가장 가까운 대상 -> 앞 대상에서 chainRange 안 가장 가까운 다음 대상, 모두 시전자에서 range 안.
+    // 대상마다 한 번만 맞아 넉백도 대상마다, 기준은 시전자다(앞 대상 자리가 아니다).
     void FireChain(Unit& attacker, const PendingCast& cast, const Clock::time_point now);
+    // 컨테이너의 지금 객체가 unit 일 때만 채운다(아니면 빈 값 -- 떠난 시전자로 버리게).
+    [[nodiscard]] Unit::WPtr FindContainedObject(const Unit& unit) const;
     [[nodiscard]] std::vector<AreaCandidate> PickChain(const Unit& attacker, const PendingCast& cast) const;
 
     // 돌진: 보는 방향으로 moveDistance, 앞 대상에 닿으면(kLungeContactDistance) 그 앞에서 멈춘다. 옮겼으면 cast 의 시작·조준을

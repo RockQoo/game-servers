@@ -273,6 +273,28 @@ namespace
         EXPECT_EQ(HpOf(*second), kMonsterSpec.maxHp);
     }
 
+    // 시전자가 떠나고 같은 id 의 새 객체가 들어와도 떠난 시전자의 남은 연쇄는 버린다.
+    TEST_F(SkillZoneTest, ChainStopsWhenTheCasterIsReplacedBySameId)
+    {
+        SkillSpec chain{.range = 20.0f, .damage = 30, .id = SkillId{27}, .shape = ESkillShape::Chain,
+                        .origin = Common::ESkillOrigin::Self, .angleDeg = 60.0f, .maxTargets = 2};
+        chain.count = 2;
+        chain.chainRange = 8.0f;
+        const auto mage = AddPlayer(1, 30.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto first = AddMonster(100, 38.0f, 50.0f);
+        const auto second = AddMonster(101, 44.0f, 52.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, UnitId{}, chain, _start, {.x = 1.0f, .y = 0.0f}));
+        _zone.Combat().Resolve(_start);
+        EXPECT_EQ(HpOf(*first), kMonsterSpec.maxHp - 30);
+        ASSERT_TRUE(_zone.Units().TryRemoveUnit(mage->GetUnitId()));
+        const auto comeback = AddPlayer(1, 30.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        ASSERT_EQ(_zone.Units().FindUnit(mage->GetUnitId()), comeback);
+        _zone.Combat().Resolve(_start + 1s);
+        EXPECT_EQ(HpOf(*second), kMonsterSpec.maxHp);
+    }
+
     // 방패 돌진이 이미 닿아 첫 타격이 0 으로 당겨져도 시전 중 표시는 풀린다.
     TEST_F(SkillZoneTest, ChargeAlreadyTouchingStillEndsTheCast)
     {
