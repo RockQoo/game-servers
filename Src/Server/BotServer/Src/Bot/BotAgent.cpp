@@ -19,8 +19,9 @@ namespace
     constexpr std::chrono::milliseconds kCooldownMargin{100};
     // 막 걸은 뒤 이만큼은 시전 기술을 쓰지 않는다: 마지막 이동이 다음 서버 틱에 들어가 시전이 취소된다(서버 틱 50ms x 3, StressBot 과 같다).
     constexpr std::chrono::milliseconds kStandStillBeforeCast{150};
-    // 돌진을 보낸 뒤 Move 통지를 이만큼 기다리며 서 있는다(그 사이 걸음은 서버가 버린다). 통지가 오면 바로 푼다.
-    constexpr std::chrono::milliseconds kLungeMoveWait{500};
+    // 돌진을 보낸 뒤 Move 통지를 이만큼까지 기다리며 서 있는다(그 사이 걸음은 서버가 버린다). 통지·거절이 오면 바로 푼다.
+    // 상한 = Zone 보정 기다림(MoveComponent::kCorrectionWait): 그 뒤로는 서버도 이동을 받는다. 짧으면 지연이 클 때 걸음을 버린다.
+    constexpr std::chrono::milliseconds kLungeMoveWait{1000};
     // 직업 표에 없는 직업으로 들어왔을 때 쓰는 이동 속도
     constexpr float kUnknownClassSpeed = 10.0f;
     // 이만큼 가까우면 닿았다고 본다(실수 오차)
@@ -440,6 +441,11 @@ void BotAgent::SetUpSkills(const BotGameData::ClassInfo* info)
     _basicsSinceQuick = 0;
     const auto basic = std::ranges::find_if(_skillSlots, &BotBrain::SkillSlot::isBasic);
     _approachRange = basic != _skillSlots.end() ? basic->spec->Reach() : 1.0f;
+    _skillRange = 0.0f;
+    for (const auto& slot : _skillSlots)
+    {
+        _skillRange = std::max(_skillRange, slot.spec->Reach());
+    }
 }
 
 // 거절을 무시하면 봇은 같은 대상에게 같은 기술을 쿨다운마다 보내며 그 자리에 서 있다(Zone 의 몬스터 표와 봇이 본 표가 갈렸을 때).
@@ -595,6 +601,7 @@ void BotAgent::Act(const Clock::time_point now)
         .units = _seenUnits,
         .waypoints = _setup.waypoints,
         .attackRange = _approachRange,
+        .skillRange = _skillRange,
         .config = &_config.brain,
         .memory = &_memory,
     };

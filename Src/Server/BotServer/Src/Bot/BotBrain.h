@@ -47,6 +47,8 @@ namespace BotBrain
         std::span<const Common::Position> waypoints;
         // 사냥 대상에게 다가가는 거리(기본 공격 첫 단계가 닿는 곳). 이 안이면 attack 에 대상을 낸다(어느 기술을 쓸지는 PickSkill).
         float attackRange{};
+        // 직업 기술 중 가장 먼 닿는 곳. attackRange 밖이어도 이 안이면 attack 에 대상을 낸다(그 거리에 닿는 퀵슬롯 기술은 PickSkill 이 고른다).
+        float skillRange{};
         const BotBrainConfig* config{};
         Memory* memory{};
 

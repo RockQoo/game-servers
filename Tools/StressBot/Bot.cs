@@ -65,7 +65,13 @@ public sealed partial class Bot(Int32 index, string name, Options options)
     private readonly double[] _skillReadyTimes = new double[ClassTable.MaxBasicSkills + ClassTable.MaxSkills];
     private readonly SkillWarnings _warnings = new();
     // 시전 중엔 서서 기다린다(움직이면 서버가 취소한다)
-    private readonly CastLock _cast = new();
+    private readonly CastLock _cast = new(CastLockMarginSeconds);
+    private const double CastLockMarginSeconds = 0.1;
+    // 돌진을 보낸 뒤 이 전엔 걷지 않는다: 서버가 옮긴 자리(Move 통지)를 되보낼 때까지 서버는 이동을 버린다. 통지·거절이 오면 바로 푼다.
+    // 상한 = Zone 보정 기다림(MoveComponent::kCorrectionWait 1초, BotServer kLungeMoveWait 와 같다).
+    private double _lungeMoveWaitUntil;
+    private Byte _lungeSkill;
+    private const double LungeMoveWaitSeconds = 1.0;
     private readonly SelfSkillCooldown _selfSkill = new();
     private readonly MoveCorrection _moveCorrection = new();
     private double _lastStepAt = -10;

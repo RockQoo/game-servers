@@ -114,7 +114,7 @@ namespace BotBrain
             const auto reach = std::max(context.attackRange - kRangeMargin, kRangeMargin);
             context.goal = monster->at;
             context.stopAt = reach * kHuntStopRatio;
-            if (Distance(context.self, monster->at) <= reach)
+            if (Distance(context.self, monster->at) <= std::max(reach, context.skillRange - kRangeMargin))
             {
                 context.attack = monster->unitId;
             }

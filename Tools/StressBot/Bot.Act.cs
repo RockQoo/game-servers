@@ -34,6 +34,15 @@ public sealed partial class Bot
             return;
         }
 
+        if (now < _lungeMoveWaitUntil)
+        {
+            // 돌진 Move 통지를 기다리며 서 있는다(때리기·줍기는 한다)
+            _movingSince = -1;
+            TryAttack(now);
+            TryPickup(now);
+            return;
+        }
+
         var (goalX, goalY, stopAt) = ChooseGoal();
         if (Chase.Step(_x, _y, goalX, goalY, stopAt, _class.MoveSpeed * (float)TickSeconds) is { } next)
         {
@@ -296,6 +305,12 @@ public sealed partial class Bot
         _basicsSinceQuick = index < _class.BasicSkills.Count ? _basicsSinceQuick + 1 : 0;
         _skillReadyTimes[index] = AttackCooldown.OnSent(now, skill.Cooldown);
         _cast.OnSent(skill, now);
+        if (skill.IsLunge)
+        {
+            _lungeMoveWaitUntil = now + LungeMoveWaitSeconds;
+            _lungeSkill = skill.Id;
+        }
+
         // 서버 MP 통지가 오기 전 다음 판단이 같은 MP 를 두 번 쓰지 않게
         _mp -= skill.MpCost;
         // 한 대상 기술만 대상을 싣는다. 범위 기술은 대상 0 + 대상 쪽 방향이다(클라이언트와 같다): 대상을 실으면 서버가 사거리를 다시 재

@@ -194,6 +194,12 @@ public sealed partial class Bot
                     ? ref Stats.AttackCooldownRejected : ref Stats.AttackRejected);
             Stats.Count(Stats.AttackRejectCounts, ((AttackReject)refusedReason).ToString());
             _cast.OnRejected(refusedSkill);
+            if (refusedSkill == _lungeSkill)
+            {
+                // 거절된 돌진은 서버가 옮기지 않았다
+                _lungeMoveWaitUntil = 0;
+            }
+
             if (_selfSkill.OnRejected(refusedSkill, refusedReason, Now) is { } restore)
             {
                 _skillReadyTimes[restore.Slot] = restore.ReadyAt;
@@ -449,12 +455,18 @@ public sealed partial class Bot
         }
         else if (notify.Phase == SkillPhase.Move)
         {
-            // 돌진·점멸: 넉백처럼 서버가 옮긴 자리를 되보낼 때까지 서버는 내 이동을 버린다.
-            (_x, _y) = (notify.AimAt.X, notify.AimAt.Y);
-            Send(PacketId.C2ZMove, Packets.Move(_x, _y));
-            _lastMoveSentAt = Now;
-            _moveAcks.Clear();
+            OnMyMoveNotify(notify);
         }
+    }
+
+    // 돌진·점멸: 넉백처럼 서버가 옮긴 자리를 되보낼 때까지 서버는 내 이동을 버린다.
+    private void OnMyMoveNotify(Packets.Z2CSkillNotify notify)
+    {
+        _lungeMoveWaitUntil = 0;
+        (_x, _y) = (notify.AimAt.X, notify.AimAt.Y);
+        Send(PacketId.C2ZMove, Packets.Move(_x, _y));
+        _lastMoveSentAt = Now;
+        _moveAcks.Clear();
     }
 
     // 예고를 먼저 받았으면 그만큼 미리 본 것이다(화면 동기 측정).

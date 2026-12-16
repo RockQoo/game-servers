@@ -175,6 +175,8 @@ private:
     float _speed{0.0f};
     // 사냥 대상에게 다가가는 거리(기본 공격 첫 단계가 닿는 곳, BotBrain::Context::attackRange)
     float _approachRange{1.0f};
+    // 직업 기술 중 가장 먼 닿는 곳(BotBrain::Context::skillRange)
+    float _skillRange{0.0f};
     // 직업 기술(자기 효과 기술 뺌). 로그인 결과에서 채우고 BotBrain::PickSkill 이 고른다.
     std::vector<BotBrain::SkillSlot> _skillSlots;
     // 마지막 퀵슬롯 기술 뒤에 친 기본 공격 수. 연타 다음 단계와 퀵슬롯 기술 차례를 정한다(BotBrain::PickSkill).

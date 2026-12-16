@@ -79,6 +79,30 @@ namespace
         throw std::runtime_error(std::format("{} 모르는 값 '{}'", row.Where(column), row.Text(column)));
     }
 
+    // ...Or 셋: game-data.yml 의 default(열이 없을 때)·empty(칸이 비었을 때)와 같게 읽는다(Zone 생성 SkillTable::Load 와 같다).
+    // BotServer 가 더 엄격하면 Zone 이 받는 표에서 BotServer 만 뜨지 않는다.
+    template <typename TEnum, size_t N>
+    [[nodiscard]] TEnum ReadEnumOr(const Core::CsvFile& file, const Core::CsvFile::Row& row,
+                                   const std::string_view column, const std::array<Core::EnumName<TEnum>, N>& names,
+                                   const TEnum fallback)
+    {
+        return !file.HasColumn(column) || row.Text(column).empty() ? fallback : ReadEnum(row, column, names);
+    }
+
+    [[nodiscard]] int64_t ReadIntOr(const Core::CsvFile& file, const Core::CsvFile::Row& row,
+                                    const std::string_view column, const int64_t fallback, const int64_t minValue,
+                                    const int64_t maxValue)
+    {
+        return file.HasColumn(column) ? row.Int(column, minValue, maxValue) : fallback;
+    }
+
+    [[nodiscard]] float ReadFloatOr(const Core::CsvFile& file, const Core::CsvFile::Row& row,
+                                    const std::string_view column, const float fallback, const float minValue,
+                                    const float maxValue)
+    {
+        return file.HasColumn(column) ? row.Float(column, minValue, maxValue) : fallback;
+    }
+
     // hit_times_ms("250|730|1550", 1~kMaxSkillHits 개).
     void ReadHitTimes(const Core::CsvFile::Row& row, Common::SkillSpec& spec)
     {
@@ -97,7 +121,7 @@ namespace
         }
     }
 
-    [[nodiscard]] Common::SkillSpec ReadSkill(const Core::CsvFile::Row& row)
+    [[nodiscard]] Common::SkillSpec ReadSkill(const Core::CsvFile& file, const Core::CsvFile::Row& row)
     {
         Common::SkillSpec spec{
             .range = row.Float("range", 0.0f, kMaxSkillRange),
@@ -111,11 +135,11 @@ namespace
             .width = row.Float("width", 0.0f, kMaxSkillRange),
             .castMs = row.Int("cast_ms", 0, kMaxSkillCastMs),
             .projectileSpeed = row.Float("projectile_speed", 0.0f, kMaxProjectileSpeed),
-            .effect = ReadEnum(row, "effect", Common::kESkillEffectNames),
-            .mpCost = static_cast<int32_t>(row.Int("mp_cost", 0, kMaxSkillMpCost)),
-            .count = static_cast<uint8_t>(row.Int("count", 1, std::numeric_limits<uint8_t>::max())),
-            .casterMove = ReadEnum(row, "caster_move", Common::kESkillMoveNames),
-            .moveDistance = row.Float("move_distance", 0.0f, kMaxSkillRange),
+            .effect = ReadEnumOr(file, row, "effect", Common::kESkillEffectNames, Common::ESkillEffect::None),
+            .mpCost = static_cast<int32_t>(ReadIntOr(file, row, "mp_cost", 0, 0, kMaxSkillMpCost)),
+            .count = static_cast<uint8_t>(ReadIntOr(file, row, "count", 1, 1, std::numeric_limits<uint8_t>::max())),
+            .casterMove = ReadEnumOr(file, row, "caster_move", Common::kESkillMoveNames, Common::ESkillMove::None),
+            .moveDistance = ReadFloatOr(file, row, "move_distance", 0.0f, 0.0f, kMaxSkillRange),
         };
         ReadHitTimes(row, spec);
         return spec;
@@ -154,7 +178,7 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
     }
     for (const auto& row : skills.Rows())
     {
-        const auto spec = ReadSkill(row);
+        const auto spec = ReadSkill(skills, row);
         data._skills[spec.id.Value()] = spec;
     }
     for (const auto& row : monsters.Rows())

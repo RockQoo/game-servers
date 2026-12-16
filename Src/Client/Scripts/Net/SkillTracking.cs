@@ -4,8 +4,10 @@ namespace GameClient.Net;
 /// 시전 기술을 보내는 순간 미리 막고(서버 시전 통지가 오기 전에 다른 기술을 보내지 않게) 서버 통지(CastStart·CastCancel)로 맞춘다.
 /// 막는 시간은 시전 + 마지막 타격까지다: 서버는 범위 기술의 남은 타격이 끝날 때까지 다른 기술을 Casting 으로 거절한다.
 /// 서버가 거절하면 CastStart 가 오지 않으므로 미리 막은 것을 푼다. 클라이언트·봇 공용.
+/// <paramref name="marginSeconds"/> = 막는 시간 뒤에 더하는 여유(초). 서버 타격·시전 끝은 존 틱(50ms) 단위라 봇은 여유를 둔다(BotServer 와 같은 0.1초).
+/// 클라이언트는 0: 사람 입력은 그만큼 기다리게 하지 않는다.
 /// </summary>
-public sealed class CastLock
+public sealed class CastLock(double marginSeconds = 0)
 {
     // 보냈지만 아직 CastStart 를 못 받은 시전 기술(0 = 없음)
     private Byte _awaitingSkill;
@@ -24,7 +26,7 @@ public sealed class CastLock
         }
 
         _awaitingSkill = skill.Id;
-        Until = now + ((skill.CastMs + skill.LastHitMs) / SkillSpec.MsPerSecond);
+        Until = now + ((skill.CastMs + skill.LastHitMs) / SkillSpec.MsPerSecond) + marginSeconds;
     }
 
     /// <summary>내 Swing(동작 시작) 통지. 서버는 이때부터 마지막 타격까지 막으므로 받은 시각에서 다시 잰다(늦게 받은 만큼 넉넉하다).</summary>
@@ -36,14 +38,14 @@ public sealed class CastLock
         }
 
         _awaitingSkill = 0;
-        Until = Math.Max(Until, now + (skill.LastHitMs / SkillSpec.MsPerSecond));
+        Until = Math.Max(Until, now + (skill.LastHitMs / SkillSpec.MsPerSecond) + marginSeconds);
     }
 
     /// <summary><paramref name="durationMs"/> = 통지의 시전 시간, <paramref name="lastHitMs"/> = 그 기술의 마지막 타격 시각.</summary>
     public void OnCastStart(Int32 durationMs, Int32 lastHitMs, double now)
     {
         _awaitingSkill = 0;
-        Until = now + ((durationMs + lastHitMs) / SkillSpec.MsPerSecond);
+        Until = now + ((durationMs + lastHitMs) / SkillSpec.MsPerSecond) + marginSeconds;
     }
 
     public void OnCastCancel()
