@@ -123,10 +123,14 @@ public partial class Hud
     }
 
     /// <param name="max">고를 수 있는 최대 개수. 0 이면 단추를 끈다(골드가 모자람).</param>
-    private static void AddTradeRow(Control parent, UInt16 type, string name, string price, Int32 max, string action,
+    private void AddTradeRow(Control parent, UInt16 type, string name, string price, Int32 max, string action,
         Action<Int32> onTrade)
     {
         var row = UiKit.HBox(parent, 10);
+        // 상자는 마우스를 지나 보내므로(Pass) 이름 칸에 툴팁을 단다
+        row.MouseFilter = Control.MouseFilterEnum.Stop;
+        row.TooltipText = DescribeItem(type);
+        ShowTipOnRightClick(row);
         row.AddChild(new ColorRect { CustomMinimumSize = s_shopSwatchSize, Color = LootView.ColorOf(type) });
         var label = UiKit.Label(row, name, EmphasisFontSize);
         label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

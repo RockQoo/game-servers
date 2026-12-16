@@ -277,8 +277,9 @@ public partial class Hud
     {
         var isPotion = GameData.Instance.ItemTable.Find(stack.TemplateId) is { } item && Shop.IsPotion(item);
         var slot = Slot(
-            $"{LootView.NameOf(stack.TemplateId)} x{stack.Count}\nitemId " +
+            $"{DescribeItem(stack.TemplateId)}\n{stack.Count}개 · itemId " +
             $"{stack.ItemId}{(isPotion ? "\n눌러서 먹기 · 끌어서 퀵슬롯에 놓기" : string.Empty)}");
+        ShowTipOnRightClick(slot);
         if (isPotion)
         {
             slot.MouseDefaultCursorShape = Control.CursorShape.PointingHand;

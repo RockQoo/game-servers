@@ -76,10 +76,16 @@ public partial class Hud
         key.Text = QuickSlotLayout.KeyName(index);
         UiKit.SetColor(key, UiKit.Accent);
         var count = FullRectLabel(content, QuickKeyFontSize, HorizontalAlignment.Right, VerticalAlignment.Bottom);
+        WireQuickCell(panel, index);
+        return new QuickCell(panel, name, cover, seconds, count);
+    }
+
+    private void WireQuickCell(Control panel, Int32 index)
+    {
         panel.SetDragForwarding(Callable.From((Vector2 _) => QuickSlotDragData(index)),
             Callable.From((Vector2 _, Variant data) => CanDropOnQuickSlot(data)),
             Callable.From((Vector2 _, Variant data) => DropOnQuickSlot(index, data)));
-        return new QuickCell(panel, name, cover, seconds, count);
+        ShowTipOnRightClick(panel);
     }
 
     private static Label FullRectLabel(Control parent, Int32 size, HorizontalAlignment horizontal,
@@ -146,7 +152,7 @@ public partial class Hud
         {
             QuickSlotKind.Skill when GameData.Instance.Get<SkillSpec>(slot.Id) is { } skill =>
                 $"{key}  {skill.Describe()}  MP {skill.MpCost}\n끌어서 다른 칸과 바꾸기 · 밖으로 끌면 비우기",
-            QuickSlotKind.Item => $"{key}  {LootView.NameOf(slot.Id)}\n끌어서 다른 칸과 바꾸기 · 밖으로 끌면 비우기",
+            QuickSlotKind.Item => $"{key}  {DescribeItem(slot.Id)}\n끌어서 다른 칸과 바꾸기 · 밖으로 끌면 비우기",
             _ => $"{key}  빈 칸 (K 기술 창에서 끌어다 놓기)",
         };
     }
