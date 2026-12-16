@@ -16,7 +16,8 @@ public readonly record struct SkillSpec(
     Byte Id, string Key, string Name, SkillShape Shape, bool IsOriginTarget, float Range, float Size, float AngleDeg,
     float Width,
     Int32 CastMs, double Cooldown, Int32 Damage, float ProjectileSpeed, Int32 MaxTargets,
-    SkillEffect Effect = SkillEffect.None, Int32 DurationMs = 0, Int32 MpCost = 0, string Clip = "", Int32 HitMs = 0) : IDataRow
+    SkillEffect Effect = SkillEffect.None, Int32 DurationMs = 0, Int32 MpCost = 0,
+    string Clip = "", Int32 HitMs = 0) : IDataRow
 {
     // Key(문자열 열)와 이름이 겹쳐 표 찾기 열은 명시적으로 구현한다.
     UInt32 IDataRow.Key => Id;
