@@ -552,9 +552,10 @@ Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit, 
     const auto dx = from.x - hit.attackerAt.x;
     const auto dy = from.y - hit.attackerAt.y;
     const auto distance = std::hypot(dx, dy);
+    // 밀 방향을 못 정하면 밀지 않는다. 알림의 knockTo == targetAt 이면 클라이언트는 밀린 것으로 보지 않는다.
     if (distance < kMinKnockDirectionDistance)
     {
-        return from;
+        return hit.targetAt;
     }
 
     // 끌어당기기는 공격자를 지나쳐 뒤로 넘어가지 않게 이만큼 앞에서 멈춘다.
@@ -566,6 +567,12 @@ Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit, 
     constexpr float kEdgeInset = 0.01f;
     const Common::Position to{std::clamp(from.x + dx / distance * move, zone.xMin, zone.xMax - kEdgeInset),
                               std::clamp(from.y + dy / distance * move, zone.yMin, zone.yMax - kEdgeInset)};
+    // 실제로 옮기지 않은 넉백(이미 3 안의 끌기, 존 끝에서 바깥으로 밀기)은 위치 보정을 걸지 않는다.
+    // 걸면 클라이언트는 자리가 그대로라 되보내지 않고, 서버는 그 플레이어의 이동을 1초 동안 버린다(리뷰 G1).
+    if (to.x == from.x && to.y == from.y)
+    {
+        return hit.targetAt;
+    }
 
     if (ai == nullptr)
     {

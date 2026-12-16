@@ -382,6 +382,24 @@ namespace
         EXPECT_TRUE(move(62.0f, now + 150ms));
     }
 
+    // 리뷰 G1(R3·C1-01): 실제로 옮기지 않은 넉백(끌기 대상이 이미 3 안)은 knockTo == targetAt 이라 클라이언트가 되보내지 않는다.
+    TEST_F(AttackTest, PullThatDoesNotMoveThePlayerKeepsAcceptingMoves)
+    {
+        const auto attacker = AddPlayer(1, 50.0f, 50.0f);
+        const auto target = AddPlayer(2, 52.0f, 50.0f);
+        const auto now = Clock::now();
+        const Common::SkillSpec pull{.range = 5.0f, .cooldownMs = 0, .damage = 1, .knockback = -6.0f};
+
+        ASSERT_TRUE(_zone.Combat().Request(*attacker, target->GetUnitId(), TestSupport::kMeleeSkill, pull, now));
+        _zone.Combat().Resolve(now);
+        ASSERT_FLOAT_EQ(target->GetPosition().x, 52.0f);
+
+        const MoveComponent::MoveRequest request{
+            .to = {52.5f, 50.0f}, .moveSpeed = kTestClassSpec.moveSpeed, .now = now + 50ms};
+        const auto moved = target->Get<MoveComponent>().WLock()->TryRequestMove(request, ZoneLimits{});
+        EXPECT_TRUE(moved) << "안 밀렸으면 평소 이동을 받는다";
+    }
+
     TEST_F(AttackTest, HitFromAnAttackerKilledEarlierInTheSameResolveIsDropped)
     {
         const auto first = AddPlayer(1, 10.0f, 10.0f);
