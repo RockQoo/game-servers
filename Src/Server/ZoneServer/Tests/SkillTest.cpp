@@ -339,4 +339,144 @@ namespace
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - bolt.damage) << "쏜 사람이 쓰러져도 이미 떠난 투사체는 닿는다";
     }
 
+    // ── 대상 없는 시전·여러 번 타격 ──────────────────────────────────────
+
+    [[nodiscard]] SkillSpec WithHits(SkillSpec spec, const std::initializer_list<int32_t> hitTimesMs)
+    {
+        std::ranges::copy(hitTimesMs, spec.hitTimesMs.begin());
+        spec.hitCount = static_cast<uint8_t>(hitTimesMs.size());
+        return spec;
+    }
+
+    // 대상이 없으면 방향이 있어야 하고, 한 대상 기술은 방향만으로 못 쓴다.
+    TEST_F(SkillZoneTest, AimlessRequestsNeedADirectionOrATarget)
+    {
+        const auto knight = AddPlayer(1, 30.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        Settle();
+
+        const auto& cleave = TestSupport::CsvSkill(SkillId{2});
+        const auto& slash = TestSupport::CsvSkill(SkillId{1});
+        EXPECT_EQ(_zone.Combat().RequestSkill(*knight, UnitId{}, cleave, _start).error(), EAttackReject::NoTarget)
+            << "대상도 방향도 없으면";
+        EXPECT_EQ(_zone.Combat().RequestSkill(*knight, UnitId{}, slash, _start, {.x = 1.0f, .y = 0.0f}).error(),
+                  EAttackReject::NoTarget);
+        EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u);
+    }
+
+    // 부채꼴·직선은 보는 방향으로, 원(대상 자리)은 그쪽으로 사거리 끝이 중심이다.
+    TEST_F(SkillZoneTest, AimedSkillsFireTowardTheFacingWithoutATarget)
+    {
+        const auto& cleave = TestSupport::CsvSkill(SkillId{2});
+        const auto& flame = TestSupport::CsvSkill(SkillId{5});
+        const auto knight = AddPlayer(1, 30.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        const auto mage = AddPlayer(2, 70.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto ahead = AddMonster(100, 34.0f, 50.0f);
+        const auto behind = AddMonster(101, 26.0f, 50.0f);
+        // 마법사 위로 14 앞(원 중심 70,64)에서 2
+        const auto underFlame = AddMonster(102, 70.0f, 66.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*knight, UnitId{}, cleave, _start, {.x = 1.0f, .y = 0.0f}));
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, UnitId{}, flame, _start, {.x = 0.0f, .y = 1.0f}));
+        ASSERT_EQ(_notifies.size(), 2u);
+        EXPECT_EQ(_notifies[0].target, UnitId{});
+        EXPECT_FLOAT_EQ(_notifies[0].aimAt.x, 30.0f + cleave.range);
+        EXPECT_FLOAT_EQ(_notifies[1].aimAt.y, 50.0f + flame.range);
+
+        _zone.Combat().Resolve(_start + 1000ms);
+        EXPECT_EQ(HpOf(*ahead), kMonsterSpec.maxHp - cleave.damage);
+        EXPECT_EQ(HpOf(*behind), kMonsterSpec.maxHp) << "보는 방향 뒤";
+        EXPECT_EQ(HpOf(*underFlame), kMonsterSpec.maxHp - flame.damage);
+    }
+
+    // 첫 타격이 늦으면 동작 시작(시전 끝)에 Swing 을 알리고, 타격 시각은 거기서 잰다.
+    TEST_F(SkillZoneTest, ADelayedFirstHitAnnouncesTheSwingAtCastEnd)
+    {
+        // 부채꼴, 시전 300ms -> 동작 시작에서 100ms·400ms
+        const auto cleave = WithHits(TestSupport::CsvSkill(SkillId{2}), {100, 400});
+        const auto knight = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        const auto target = AddMonster(100, 54.0f, 50.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*knight, target->GetUnitId(), cleave, _start));
+        _zone.Combat().Resolve(_start + 300ms);
+        ASSERT_EQ(_notifies.size(), 2u);
+        EXPECT_EQ(_notifies.back().phase, ESkillPhase::Swing);
+        EXPECT_EQ(_notifies.back().durationMs, 100) << "첫 타격까지";
+
+        _zone.Combat().Resolve(_start + 399ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp) << "첫 타격 전";
+        _zone.Combat().Resolve(_start + 400ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - cleave.damage);
+        EXPECT_TRUE(IsCasting(*knight)) << "남은 타격이 있으면 다른 기술을 못 쓴다";
+    }
+
+    // 타격 시각마다 그때 모양 안의 대상을 다시 찾는다.
+    TEST_F(SkillZoneTest, EachHitTimeJudgesWhoIsInsideTheShapeThen)
+    {
+        const auto cleave = WithHits(TestSupport::CsvSkill(SkillId{2}), {100, 400});
+        const auto knight = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        const auto stays = AddMonster(100, 54.0f, 50.0f);
+        const auto leaves = AddMonster(101, 54.0f, 51.0f);
+        const auto arrives = AddMonster(102, 80.0f, 50.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*knight, stays->GetUnitId(), cleave, _start));
+        _zone.Combat().Resolve(_start + 300ms);
+        _zone.Combat().Resolve(_start + 400ms);
+        EXPECT_EQ(HpOf(*leaves), kMonsterSpec.maxHp - cleave.damage);
+
+        // 동작 중 시전자가 움직여도 남은 타격은 나간다(조준은 고정)
+        knight->Get<MoveComponent>().WLock()->Teleport(50.5f, 50.0f);
+        leaves->Get<MoveComponent>().WLock()->Teleport(40.0f, 50.0f);
+        arrives->Get<MoveComponent>().WLock()->Teleport(55.0f, 49.0f);
+        _zone.Combat().Resolve(_start + 700ms);
+        EXPECT_EQ(HpOf(*stays), kMonsterSpec.maxHp - cleave.damage * 2);
+        EXPECT_EQ(HpOf(*leaves), kMonsterSpec.maxHp - cleave.damage) << "모양 밖으로 나갔다";
+        EXPECT_EQ(HpOf(*arrives), kMonsterSpec.maxHp - cleave.damage) << "그때 모양 안에 들어왔다";
+        EXPECT_FALSE(IsCasting(*knight));
+        EXPECT_EQ(_zone.Combat().TakeCastStats().fired, 1u);
+    }
+
+    TEST_F(SkillZoneTest, FallingDuringTheSwingStopsTheRemainingHits)
+    {
+        const auto lance = WithHits(TestSupport::CsvSkill(SkillId{6}), {0, 300});
+        const auto mage = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto target = AddMonster(100, 60.0f, 50.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, target->GetUnitId(), lance, _start));
+        _zone.Combat().Resolve(_start + 600ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - lance.damage);
+        (void)mage->Get<CombatComponent>().WLock()->TakeDamage(1000, _start + 650ms);
+        _zone.Combat().Resolve(_start + 900ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - lance.damage) << "쓰러진 뒤 타격은 없다";
+        EXPECT_EQ(_notifies.back().phase, ESkillPhase::CastCancel);
+        EXPECT_FALSE(IsCasting(*mage));
+    }
+
+    // 한 대상 기술도 타격 시각에 판정한다(사거리는 요청 때). 그 전에 쓰러지면 나가지 않는다.
+    TEST_F(SkillZoneTest, SingleTargetHitsLandAtTheirHitTimes)
+    {
+        const auto slash = WithHits(TestSupport::CsvSkill(SkillId{1}), {250, 500});
+        const auto knight = AddPlayer(1, 50.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        const auto target = AddMonster(100, 53.0f, 50.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*knight, target->GetUnitId(), slash, _start));
+        ASSERT_EQ(_notifies.size(), 1u);
+        EXPECT_EQ(_notifies.front().phase, ESkillPhase::Swing);
+        EXPECT_EQ(_notifies.front().durationMs, 250);
+        EXPECT_FALSE(IsCasting(*knight)) << "한 대상은 시전 중 표시가 없다";
+
+        _zone.Combat().Resolve(_start + 249ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp);
+        _zone.Combat().Resolve(_start + 250ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - slash.damage);
+
+        (void)knight->Get<CombatComponent>().WLock()->TakeDamage(1000, _start + 300ms);
+        _zone.Combat().Resolve(_start + 500ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - slash.damage) << "쓰러진 공격자의 남은 타격은 버린다";
+        EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u);
+    }
 }

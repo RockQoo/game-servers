@@ -41,15 +41,15 @@ namespace TestSupport
     // Shared/Data/skills.csv 와 같은 줄들.
     inline constexpr std::string_view kTestSkillsCsv =
         "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,"
-        "effect,duration_ms\n"
-        "1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0\n"
-        "2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0\n"
-        "3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0\n"
-        "4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0\n"
-        "5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0\n"
-        "6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0\n"
-        "7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000\n"
-        "20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0\n";
+        "effect,duration_ms,hit_times_ms\n"
+        "1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0,0\n"
+        "2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,0\n"
+        "3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,0\n"
+        "4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0,0\n"
+        "5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,0\n"
+        "6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,0\n"
+        "7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,0\n"
+        "20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0,0\n";
 
     inline constexpr Common::SkillId kReflectSkill{7};
 

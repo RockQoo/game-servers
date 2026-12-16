@@ -11,13 +11,13 @@ namespace GameClient.Net;
 /// <param name="DurationMs">Self 만. 다른 모양은 0.</param>
 /// <param name="MpCost">쓸 때 깎이는 MP. 모자라면 서버가 NotEnoughMp 로 거절한다.</param>
 /// <param name="Clip">쓸 때 트는 모델 동작("a|b" 면 모델에 있는 첫 것). 비면 기본 공격 동작.</param>
-/// <param name="HitMs">동작을 시작하고 닿기까지(ms). 0 이면 클립 길이로 어림.</param>
+/// <param name="HitTimesMs">동작 시작(시전 끝)에서 타격마다 닿는 시각(ms, 커지는 순서). 서버가 이 시각마다 판정해 결과를 보낸다. 없으면 [0].</param>
 public readonly record struct SkillSpec(
     Byte Id, string Key, string Name, SkillShape Shape, bool IsOriginTarget, float Range, float Size, float AngleDeg,
     float Width,
     Int32 CastMs, double Cooldown, Int32 Damage, float ProjectileSpeed, Int32 MaxTargets,
     SkillEffect Effect = SkillEffect.None, Int32 DurationMs = 0, Int32 MpCost = 0,
-    string Clip = "", Int32 HitMs = 0) : IDataRow
+    string Clip = "", IReadOnlyList<Int32>? HitTimesMs = null) : IDataRow
 {
     // Key(문자열 열)와 이름이 겹쳐 표 찾기 열은 명시적으로 구현한다.
     UInt32 IDataRow.Key => Id;
@@ -35,6 +35,12 @@ public readonly record struct SkillSpec(
     public bool NeedsTarget => !(Shape == SkillShape.Self || (Shape == SkillShape.Circle && !IsOriginTarget));
 
     public bool IsProjectile => ProjectileSpeed > 0f;
+
+    /// <summary>동작을 시작하고 첫 타격이 닿기까지(ms). 0 이면 동작은 클립 길이로 어림한다.</summary>
+    public Int32 FirstHitMs => HitTimesMs is { Count: > 0 } times ? times[0] : 0;
+
+    /// <summary>마지막 타격까지(ms). 범위 기술은 서버가 이때까지 시전 중으로 보고 다른 기술을 거절한다.</summary>
+    public Int32 LastHitMs => HitTimesMs is { Count: > 0 } times ? times[^1] : 0;
 
     /// <summary>여유를 더하기 전 값. 서버 <c>SkillSpec::Reach</c>와 같아야 한다.</summary>
     public float Reach => Shape switch
@@ -81,7 +87,7 @@ public sealed partial class SkillTable
                 row.AngleDeg, row.Width,
                 (Int32)row.CastMs, row.CooldownMs / SkillSpec.MsPerSecond, row.Damage, row.ProjectileSpeed,
                 row.MaxTargets, row.Effect,
-                (Int32)row.DurationMs, row.MpCost, row.Clip, row.HitMs);
+                (Int32)row.DurationMs, row.MpCost, row.Clip, row.HitTimesMs);
             if (Validate(spec) is { } reason)
             {
                 // 이유의 첫 낱말이 열 이름이다("range ..."). 그 열 자리를 가리킨다.
@@ -137,6 +143,13 @@ public sealed partial class SkillTable
             "쓴다(none·0)";
         if (spec.IsProjectile && spec.Shape != SkillShape.Single) return "projectile_speed 투사체는 single 만(대상을 따라간다)";
         if (spec.CastMs > 0 && spec.Shape == SkillShape.Single) return "cast_ms single 은 시전이 없다(0)";
+        var hitTimes = spec.HitTimesMs ?? [0];
+        for (var index = 1; index < hitTimes.Count; index++)
+        {
+            if (hitTimes[index] <= hitTimes[index - 1]) return "hit_times_ms 타격 시각은 커지는 순서다";
+        }
+
+        if (spec.IsSelf && (hitTimes.Count != 1 || hitTimes[0] != 0)) return "hit_times_ms self 는 타격이 없어 0 하나다";
         if (spec.Reach > MaxReach) return $"range 닿는 곳 {spec.Reach} 이 상한 {MaxReach} 을 넘는다(single = range, " +
             $"circle+target = range + size, fan = size, line = 끝 모서리 hypot(size, width / 2))";
         return null;

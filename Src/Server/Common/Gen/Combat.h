@@ -67,6 +67,8 @@ namespace Common
         Casting = 7,
         // MP 가 기술의 mp_cost 보다 적다(skills.csv). 쿨다운은 쓰지 않는다
         NotEnoughMp = 8,
+        // 조준 방향(C2ZAttack aimDir)이 숫자가 아니거나(NaN·무한) 길이가 1 이 아니다(AimDirectionTolerance 밖). 쿨다운은 쓰지 않는다
+        BadAim = 9,
 
         // 예약(쓰지 않는 값, 재사용 금지): 0
     };
@@ -76,16 +78,19 @@ namespace Common
     {
         // 시전을 시작했다. durationMs = 시전 시간. 끝나면 판정한다(취소되지 않으면)
         CastStart = 0,
-        // 시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다
+        // 시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다. 동작 중(Swing 뒤) 쓰러지거나 존을 옮겨 남은 타격을 멈춰도 같은 통지다
         CastCancel = 1,
         // 투사체가 떠났다. durationMs = 날아가는 시간. 닿을 때 판정한다
         Launch = 2,
         // 자기 효과(Self 기술)가 켜졌다. durationMs = 지속 시간. 끄는 통지는 없다(시간이 지나거나 존을 옮기면 꺼진다)
         EffectStart = 3,
+        // 공격 동작을 시작했다(시전이 끝났거나 시전 없는 기술). durationMs = 첫 타격까지. 첫 타격 시각(skills.csv hit_times_ms)이 0 보다 클 때만 온다 --
+        // 0 이면 결과(Z2CAttackNotify)가 곧 오므로 둘레는 결과를 받고 동작을 튼다. 타격마다 결과가 따로 온다
+        Swing = 4,
     };
 
     // ESkillPhase 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.
-    inline constexpr std::array kESkillPhaseValues{ESkillPhase::CastStart, ESkillPhase::CastCancel, ESkillPhase::Launch, ESkillPhase::EffectStart};
+    inline constexpr std::array kESkillPhaseValues{ESkillPhase::CastStart, ESkillPhase::CastCancel, ESkillPhase::Launch, ESkillPhase::EffectStart, ESkillPhase::Swing};
 
     // 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.
     [[nodiscard]] constexpr bool IsKnown(const ESkillPhase value) noexcept
@@ -96,6 +101,7 @@ namespace Common
         case ESkillPhase::CastCancel:
         case ESkillPhase::Launch:
         case ESkillPhase::EffectStart:
+        case ESkillPhase::Swing:
             return true;
         }
         return false;
@@ -111,6 +117,14 @@ namespace Common
     // 직업이 가질 수 있는 기술 수(classes.csv 의 skills 열). 첫 번째가 기본 공격이고, 클라이언트 단축키 1·2·3·4 가 차례로 맞는다.
     // 4번 칸은 두 직업이 같이 쓰는 반사 처치다(2026-12-06, Docs/farming.html).
     inline constexpr size_t kMaxClassSkills = 4;
+
+    // 기술 하나가 때리는 타격 시각 수의 상한(skills.csv hit_times_ms). 타격마다 그때 모양 안 대상을 다시 찾아 판정한다
+    // (서버는 고정 크기 배열로 들어 시전 대기열이 할당 없이 복사된다).
+    inline constexpr size_t kMaxSkillHits = 8;
+
+    // 공격 요청의 조준 방향(C2ZAttack aimDir)은 길이 1 이어야 한다. 이 차이까지 받고 넘으면 BadAim 으로 거절한다(NaN·무한·0 벡터 포함).
+    // 클라이언트·봇은 보내기 전에 정규화한다.
+    inline constexpr float kAimDirectionTolerance = 0.01f;
 
     // 직업 이동 속도의 상한(단위/초). 아래 여유들(kGhostRangeSlack·kClientLagSlack)이 "플레이어 속도 30"을 전제로 해서
     // classes.csv 의 move_speed 가 이보다 크면 ClassTable 이 기동을 멈춘다. 올리려면 여유도 같이 다시 정한다.

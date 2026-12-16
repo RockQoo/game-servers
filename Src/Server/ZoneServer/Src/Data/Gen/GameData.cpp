@@ -113,6 +113,29 @@ namespace
         Fail(std::format("{} 모르는 효과: '{}'(none·reflect_kill)", line.Where("effect"), text));
     }
 
+    // skills.csv hit_times_ms: | 로 구분한 목록
+    [[nodiscard]] std::vector<int32_t> ReadSkillsHitTimesMs(const Core::CsvFile::Row& line)
+    {
+        std::vector<int32_t> items;
+        for (const auto part : line.Text("hit_times_ms") | std::views::split('|'))
+        {
+            const std::string_view text(part.begin(), part.end());
+            int64_t value = 0;
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+            if (error != std::errc{} || end != text.data() + text.size() || value < 0 || value > 5000)
+            {
+                Fail(std::format("{} 타격 시각 값이 아니다: '{}'({}~{} 를 | 로 구분)", line.Where("hit_times_ms"), text, 0, 5000));
+            }
+            const int32_t item{static_cast<int32_t>(value)};
+            items.push_back(item);
+        }
+        if (std::cmp_less(items.size(), 1) || std::cmp_greater(items.size(), static_cast<int64_t>(Common::kMaxSkillHits)))
+        {
+            Fail(std::format("{} 타격 시각은 {}~{}개다: {}개", line.Where("hit_times_ms"), 1, static_cast<int64_t>(Common::kMaxSkillHits), items.size()));
+        }
+        return items;
+    }
+
     // items.csv item_type: none·material·potion
     [[nodiscard]] Common::EItemType ReadItemsItemType(const Core::CsvFile::Row& line)
     {
@@ -330,6 +353,7 @@ void SkillTable::Load(const Core::CsvFile& file)
         row.durationMs = !file.HasColumn("duration_ms") ? 0 : static_cast<int64_t>(line.Int("duration_ms", 0, 600000));
         row.mpCost = !file.HasColumn("mp_cost") ? 0 : static_cast<int32_t>(line.Int("mp_cost", 0, 10000));
         row.knockback = !file.HasColumn("knockback") ? 0.0f : line.Float("knockback", -30.0f, 30.0f);
+        row.hitTimesMs = ReadSkillsHitTimesMs(line);
         if (FindRow(row.id) != nullptr)
         {
             Fail(std::format("{} id {} 가 겹친다", line.Where("id"), row.id.Value()));

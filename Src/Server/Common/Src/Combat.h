@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -53,6 +54,18 @@ namespace Common
         int32_t mpCost{};
         // 맞은 몬스터를 옮기는 거리(+ 밀기, - 끌어당기기). CombatResolver::KnockBack
         float knockback{};
+        // 동작 시작(시전 끝)에서 타격마다 닿는 시각(ms, 커지는 순서). 앞 hitCount 개만 쓴다.
+        // hitCount 0 은 "동작 시작 순간 한 번"이다 -- 몬스터 기본 공격처럼 표 없이 만든 수치가 바로 맞게.
+        std::array<int32_t, kMaxSkillHits> hitTimesMs{};
+        uint8_t hitCount{};
+
+        [[nodiscard]] constexpr size_t HitCount() const noexcept { return hitCount == 0 ? 1 : hitCount; }
+        [[nodiscard]] constexpr int32_t HitTimeMs(const size_t index) const noexcept
+        {
+            return hitCount == 0 ? 0 : hitTimesMs[index];
+        }
+        // 동작 시작 순간 한 번만 맞는 기술이 아니면 대기열에서 타격 시각을 기다린다.
+        [[nodiscard]] constexpr bool HasDelayedHits() const noexcept { return HitCount() > 1 || HitTimeMs(0) > 0; }
 
         [[nodiscard]] constexpr bool IsSelf() const noexcept { return shape == ESkillShape::Self; }
         [[nodiscard]] constexpr bool IsArea() const noexcept

@@ -22,6 +22,23 @@ namespace
     // 이만큼 가까우면 닿았다고 본다(실수 오차)
     constexpr float kArriveSlack = 0.01f;
 
+    // 대상 쪽 보는 방향(길이 1). 대상을 못 찾거나 겹쳐 있으면 +x -- 서버는 대상이 있으면 방향을 조준에 쓰지 않는다.
+    [[nodiscard]] Common::Direction AimToward(const Common::Position self,
+                                              const std::span<const BotBrain::SeenUnit> units,
+                                              const Common::UnitId target) noexcept
+    {
+        const auto found = std::ranges::find(units, target, &BotBrain::SeenUnit::unitId);
+        if (found == units.end())
+        {
+            return Common::Direction{.x = 1.0f, .y = 0.0f};
+        }
+        const auto dx = found->at.x - self.x;
+        const auto dy = found->at.y - self.y;
+        const auto length = std::hypot(dx, dy);
+        return length > kArriveSlack ? Common::Direction{.x = dx / length, .y = dy / length}
+                                     : Common::Direction{.x = 1.0f, .y = 0.0f};
+    }
+
     [[nodiscard]] std::string_view KindName(const BotAgent::EKind kind) noexcept
     {
         return kind == BotAgent::EKind::Offline ? "Offline" : "Dev";
@@ -554,7 +571,8 @@ void BotAgent::Act(const Clock::time_point now)
 
     if (context.attack)
     {
-        Send(Common::C2ZAttack{.target = *context.attack, .skill = attackSkill});
+        Send(Common::C2ZAttack{.target = *context.attack, .skill = attackSkill,
+                               .aimDir = AimToward(_self, _seenUnits, *context.attack)});
         if (attackSkill == _setup.attackSkill && chosen != nullptr)
         {
             // 서버 통지가 오기 전 다음 판단이 같은 MP 를 두 번 쓰지 않게

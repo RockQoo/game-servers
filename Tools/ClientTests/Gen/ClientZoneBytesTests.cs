@@ -15,6 +15,10 @@ public sealed class ClientZoneBytesTests
         PacketBytes.Check(new Packets.Position(-1.25f, 2.5f), "0000A0BF00002040");
 
     [TestMethod]
+    public void Direction() =>
+        PacketBytes.Check(new Packets.Direction(-1.25f, 2.5f), "0000A0BF00002040");
+
+    [TestMethod]
     public void UnitMove() =>
         PacketBytes.Check(new Packets.UnitMove(-1000000007001L, new Packets.Position(2.5f, -3.75f)), "A7D45A2B17FFFFFF00002040000070C0");
 
@@ -52,7 +56,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void C2ZAttack() =>
-        PacketBytes.Check(new Packets.C2ZAttack(-1000000007001L, (byte)3), "A7D45A2B17FFFFFF03");
+        PacketBytes.Check(new Packets.C2ZAttack(-1000000007001L, (byte)3, new Packets.Direction(-3.75f, 4.0f)), "A7D45A2B17FFFFFF03000070C000008040");
 
     [TestMethod]
     public void C2ZBotState() =>
@@ -88,7 +92,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void Z2CSkillNotify() =>
-        PacketBytes.Check(new Packets.Z2CSkillNotify(-1000000007001L, 2000000014001L, (byte)4, SkillPhase.Launch, -500016, new Packets.Position(6.5f, -7.75f), new Packets.Position(8.0f, -9.25f)), "A7D45A2B17FFFFFFB1564AA9D10100000402D05EF8FF0000D0400000F8C000000041000014C1");
+        PacketBytes.Check(new Packets.Z2CSkillNotify(-1000000007001L, 2000000014001L, (byte)4, SkillPhase.CastCancel, -500016, new Packets.Position(6.5f, -7.75f), new Packets.Position(8.0f, -9.25f)), "A7D45A2B17FFFFFFB1564AA9D10100000401D05EF8FF0000D0400000F8C000000041000014C1");
 
     [TestMethod]
     public void Z2CRespawnNotify() =>

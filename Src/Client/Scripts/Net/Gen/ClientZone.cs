@@ -29,6 +29,32 @@ public static partial class Packets
         public static bool TryRead(ReadOnlySpan<byte> body, out Position value) => Packets.TryRead(body, out value);
     }
 
+    /// <summary>길이 1 인 방향(월드 x·y). 위치(Position)와 섞어 쓰지 않게 따로 둔다.</summary>
+    public readonly partial record struct Direction(float X, float Y) : IPacketData<Direction>
+    {
+        /// <summary>와이어 고정 크기(생성기 계산).</summary>
+        public const int WireSize = 8;
+
+        public int GetWireSize() => WireSize;
+
+        public void Write(ref PacketWriter writer)
+        {
+            writer.WriteSingle(X);
+            writer.WriteSingle(Y);
+        }
+
+        public static Direction Read(ref PacketReader reader)
+        {
+            var v0 = reader.ReadSingle();
+            var v1 = reader.ReadSingle();
+            return new(v0, v1);
+        }
+
+        public byte[] ToBytes() => Packets.ToBytes(this);
+
+        public static bool TryRead(ReadOnlySpan<byte> body, out Direction value) => Packets.TryRead(body, out value);
+    }
+
     /// <summary>유닛 하나의 확정된 위치(와이어 16바이트).</summary>
     public readonly partial record struct UnitMove(long UnitId, Packets.Position Position) : IPacketData<UnitMove>
     {
@@ -280,12 +306,16 @@ public static partial class Packets
         public static bool TryRead(ReadOnlySpan<byte> body, out C2ZMailBuy value) => Packets.TryRead(body, out value);
     }
 
-    /// <summary>공격 요청. 기술 번호가 표에 있는지는 형식이 아니라 내용이라 핸들러가 본다(EAttackReject). 대상 없는 기술(자기 둘레 원)은 대상 0.</summary>
-    public readonly partial record struct C2ZAttack(long Target, byte Skill) : IPacketData<C2ZAttack>
+    /// <summary>
+    /// 공격 요청. 기술 번호가 표에 있는지는 형식이 아니라 내용이라 핸들러가 본다(EAttackReject). 대상 없는 기술(자기 둘레 원)은 대상 0.
+    /// 대상이 0 이어도 부채꼴·직선·원(대상 자리) 기술은 aimDir 쪽으로 나간다(원은 그쪽으로 range 만큼 앞). 한 대상(single)은 대상이 있어야 한다.
+    /// </summary>
+    /// <param name="AimDir">캐릭터가 보는 방향(길이 1, Skills.AimDirectionTolerance 안). 늘 채운다 -- 틀리면 BadAim. 대상이 있으면 서버는 지금처럼 대상 자리로 조준하고 이 값은 대상이 없을 때만 쓴다. 조준점이 아니라 방향인 까닭: 서버는 자기가 아는 시전자 위치에서 재므로 클라이언트 위치와 조금 달라도 방향이 그대로다</param>
+    public readonly partial record struct C2ZAttack(long Target, byte Skill, Packets.Direction AimDir) : IPacketData<C2ZAttack>
     {
         public const PacketId Id = PacketId.C2ZAttack;
         /// <summary>와이어 고정 크기(생성기 계산).</summary>
-        public const int WireSize = 9;
+        public const int WireSize = 17;
 
         public int GetWireSize() => WireSize;
 
@@ -293,13 +323,15 @@ public static partial class Packets
         {
             writer.WriteInt64(Target);
             writer.WriteByte(Skill);
+            AimDir.Write(ref writer);
         }
 
         public static C2ZAttack Read(ref PacketReader reader)
         {
             var v0 = reader.ReadInt64();
             var v1 = reader.ReadByte();
-            return new(v0, v1);
+            var v2 = Packets.Direction.Read(ref reader);
+            return new(v0, v1, v2);
         }
 
         public byte[] ToBytes() => Packets.ToBytes(this);
@@ -563,8 +595,9 @@ public static partial class Packets
     /// <summary>
     /// 시전·투사체 통지. 결과(피해)가 나기 **전에** 둘레에 "무엇이 오는가"를 알린다(Docs/combat-sync.html). 시전자 둘레 Near(3x3)에 보내고,
     /// 시전자가 경계 띠 안이면 고스트 이벤트로 옆 존의 관찰자에게도 같은 범위로 간다. 결과는 따로 Z2CAttackNotify 로 온다.
-    ///   CastStart    durationMs = 시전 시간. aimAt = 시전 시작 때 정한 조준점(원 중심 또는 부채꼴·직선 방향의 대상 위치)
-    ///   CastCancel   시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다
+    ///   CastStart    durationMs = 시전 시간. aimAt = 시전 시작 때 정한 조준점(원 중심 또는 부채꼴·직선 방향의 대상 위치, 대상이 없으면 보는 방향으로 range 앞)
+    ///   Swing        공격 동작을 시작했다. durationMs = 첫 타격까지(skills.csv hit_times_ms 첫 값이 0 보다 클 때만). 타격마다 결과가 따로 온다
+    ///   CastCancel   시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다. 동작 중(Swing 뒤) 쓰러지거나 존을 옮겨 남은 타격을 멈춰도 온다
     ///   Launch       투사체가 떠났다. durationMs = 날아가는 시간(거리 / 속도). 닿는 틱에 판정한다
     ///   EffectStart  자기 효과(반사 처치)가 켜졌다. 대상 0, durationMs = 지속(Docs/farming.html)
     /// </summary>

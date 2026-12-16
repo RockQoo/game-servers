@@ -60,6 +60,8 @@ public enum AttackReject : byte
     Casting = 7,
     /// <summary>MP 가 기술의 mp_cost 보다 적다(skills.csv). 쿨다운은 쓰지 않는다</summary>
     NotEnoughMp = 8,
+    /// <summary>조준 방향(C2ZAttack aimDir)이 숫자가 아니거나(NaN·무한) 길이가 1 이 아니다(AimDirectionTolerance 밖). 쿨다운은 쓰지 않는다</summary>
+    BadAim = 9,
 
     // 예약(쓰지 않는 값, 재사용 금지): 0
 }
@@ -69,12 +71,17 @@ public enum SkillPhase : byte
 {
     /// <summary>시전을 시작했다. durationMs = 시전 시간. 끝나면 판정한다(취소되지 않으면)</summary>
     CastStart = 0,
-    /// <summary>시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다</summary>
+    /// <summary>시전이 취소됐다(움직임·죽음·존 이동). 판정하지 않는다. 동작 중(Swing 뒤) 쓰러지거나 존을 옮겨 남은 타격을 멈춰도 같은 통지다</summary>
     CastCancel = 1,
     /// <summary>투사체가 떠났다. durationMs = 날아가는 시간. 닿을 때 판정한다</summary>
     Launch = 2,
     /// <summary>자기 효과(Self 기술)가 켜졌다. durationMs = 지속 시간. 끄는 통지는 없다(시간이 지나거나 존을 옮기면 꺼진다)</summary>
     EffectStart = 3,
+    /// <summary>
+    /// 공격 동작을 시작했다(시전이 끝났거나 시전 없는 기술). durationMs = 첫 타격까지. 첫 타격 시각(skills.csv hit_times_ms)이 0 보다 클 때만 온다 --
+    /// 0 이면 결과(Z2CAttackNotify)가 곧 오므로 둘레는 결과를 받고 동작을 튼다. 타격마다 결과가 따로 온다
+    /// </summary>
+    Swing = 4,
 }
 
 /// <summary>룻 줍기 상수.</summary>
@@ -91,6 +98,12 @@ public partial class SkillTable
     /// 통지의 기술 번호로 이 값이 가고, 클라이언트는 "몬스터 공격"으로 그린다. skills.csv 의 id 는 이 값을 쓰지 않는다.
     /// </summary>
     public const byte MonsterAttackSkill = 255;
+
+    /// <summary>
+    /// 기술 하나가 때리는 타격 시각 수의 상한(skills.csv hit_times_ms). 타격마다 그때 모양 안 대상을 다시 찾아 판정한다
+    /// (서버는 고정 크기 배열로 들어 시전 대기열이 할당 없이 복사된다).
+    /// </summary>
+    public const int MaxHits = 8;
 
     /// <summary>
     /// 플레이어 기술이 닿는 곳의 상한(SkillTable 이 기동 때 막는다, SkillSpec::Reach()). 맞힌 통지(죽이지 않은 한 방)는 대상 둘레
@@ -126,6 +139,12 @@ public partial class ClassTable
 /// <summary>전투 상수. 기술 수치(모양·사거리·시전·쿨다운·피해)는 skills.csv 에 있다(SkillSpec, 서버와 같은 파일).</summary>
 public static partial class Skills
 {
+    /// <summary>
+    /// 공격 요청의 조준 방향(C2ZAttack aimDir)은 길이 1 이어야 한다. 이 차이까지 받고 넘으면 BadAim 으로 거절한다(NaN·무한·0 벡터 포함).
+    /// 클라이언트·봇은 보내기 전에 정규화한다.
+    /// </summary>
+    public const float AimDirectionTolerance = 0.01f;
+
     /// <summary>
     /// 경계 너머 대상(고스트)을 때릴 때 사거리에 더하는 여유. 고스트 위치는 보낸 존의 틱 끝 값이고 받는 존의 다음 틱에 격자에
     /// 반영되므로, 판정 순간까지 최대 약 두 틱(100ms) 늦다. 플레이어 속도 30 x 0.1초 = 3. 링크 지연(한 PC 평균 0.1ms)은 뺐다 --

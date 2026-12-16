@@ -270,10 +270,25 @@ public static partial class Packets
     public static Byte[] Login(string name, string password, CharacterClass characterClass = CharacterClass.None) =>
         new C2WLogin(name, password, characterClass).ToBytes();
 
+    // 이보다 가까우면 방향을 정하지 못한다(실수 오차)
+    private const float MinAimLength = 0.0001f;
+
     public static Byte[] Move(float x, float y) => new C2ZMove(new Position(x, y)).ToBytes();
 
-    /// <summary>대상 없는 기술(자기 둘레 원)은 대상 0.</summary>
-    public static Byte[] Attack(Int64 target, Byte skill) => new C2ZAttack(target, skill).ToBytes();
+    /// <summary>
+    /// 대상 없는 기술(자기 둘레 원)은 대상 0. <paramref name="aim"/>은 보는 방향(길이 1, <see cref="AimToward"/>) -- 서버는 대상이 0 인 조준 기술을
+    /// 이쪽으로 쓰고, 길이가 1 이 아니면 BadAim 으로 거절한다.
+    /// </summary>
+    public static Byte[] Attack(Int64 target, Byte skill, Direction aim) => new C2ZAttack(target, skill, aim).ToBytes();
+
+    /// <summary>from 에서 to 쪽 길이 1 방향. 겹쳐 방향을 못 정하면 +x.</summary>
+    public static Direction AimToward(float fromX, float fromY, float toX, float toY)
+    {
+        var dx = toX - fromX;
+        var dy = toY - fromY;
+        var length = MathF.Sqrt((dx * dx) + (dy * dy));
+        return length > MinAimLength ? new Direction(dx / length, dy / length) : new Direction(1f, 0f);
+    }
 
     /// <summary>서버 상한을 넘으면 글자 단위로 잘라 깨진 UTF-8을 보내지 않는다.</summary>
     public static Byte[] Chat(string text)

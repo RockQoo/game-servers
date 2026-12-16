@@ -293,6 +293,10 @@ struct SkillRow
     int32_t mpCost{};
     // knockback(-30~30, 열이 없으면 0): 맞은 몬스터를 옮기는 거리(공격자 반대쪽이 +, 공격자 쪽으로 끌어당기기가 -). 열이 없으면 0
     float knockback{};
+    // hit_times_ms(항목 0~5000, 1~MaxSkillHits개, | 로 구분): 동작을 시작하고(시전이 끝난 때, 시전이 없으면 요청 순간) 타격마다 닿는 시각(ms, | 로 1~MaxSkillHits개, 커지는 순서). 서버는 그 시각마다
+    // 그때 모양 안의 대상을 다시 찾아 판정하고(한 대상은 그 대상), 클라이언트는 첫 값을 동작의 닿는 순간으로 쓴다(0 이면 클립 길이로 어림).
+    // self 기술은 타격이 없어 0 하나
+    std::vector<int32_t> hitTimesMs{};
 };
 
 // Shared/Data/skills.csv.

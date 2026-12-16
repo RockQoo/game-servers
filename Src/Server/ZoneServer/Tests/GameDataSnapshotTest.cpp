@@ -130,6 +130,8 @@ namespace
         EXPECT_EQ(lance->damage, 18);
         EXPECT_EQ(lance->maxTargets, 6);
         EXPECT_EQ(lance->effect, ESkillEffect::None);
+        EXPECT_EQ(lance->HitCount(), 1u);
+        EXPECT_EQ(lance->HitTimeMs(0), 120) << "hit_times_ms(옛 hit_ms 값 그대로)";
 
         const auto* const cleave = GetGameData().Get<Common::SkillSpec>(SkillId{2});
         ASSERT_NE(cleave, nullptr);

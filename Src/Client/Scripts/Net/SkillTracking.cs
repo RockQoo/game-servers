@@ -2,6 +2,7 @@ namespace GameClient.Net;
 
 /// <summary>
 /// 시전 기술을 보내는 순간 미리 막고(서버 시전 통지가 오기 전에 다른 기술을 보내지 않게) 서버 통지(CastStart·CastCancel)로 맞춘다.
+/// 막는 시간은 시전 + 마지막 타격까지다: 서버는 범위 기술의 남은 타격이 끝날 때까지 다른 기술을 Casting 으로 거절한다.
 /// 서버가 거절하면 CastStart 가 오지 않으므로 미리 막은 것을 푼다. 클라이언트·봇 공용.
 /// </summary>
 public sealed class CastLock
@@ -22,13 +23,14 @@ public sealed class CastLock
         }
 
         _awaitingSkill = skill.Id;
-        Until = now + (skill.CastMs / SkillSpec.MsPerSecond);
+        Until = now + ((skill.CastMs + skill.LastHitMs) / SkillSpec.MsPerSecond);
     }
 
-    public void OnCastStart(Int32 durationMs, double now)
+    /// <summary><paramref name="durationMs"/> = 통지의 시전 시간, <paramref name="lastHitMs"/> = 그 기술의 마지막 타격 시각.</summary>
+    public void OnCastStart(Int32 durationMs, Int32 lastHitMs, double now)
     {
         _awaitingSkill = 0;
-        Until = now + (durationMs / SkillSpec.MsPerSecond);
+        Until = now + ((durationMs + lastHitMs) / SkillSpec.MsPerSecond);
     }
 
     public void OnCastCancel()

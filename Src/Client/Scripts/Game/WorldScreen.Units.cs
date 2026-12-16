@@ -161,6 +161,7 @@ public partial class WorldScreen
     private void OnUnitDisappear(Int64 unitId)
     {
         _unconfirmedIds.Remove(unitId);
+        _swings.Remove(unitId);
         if (_others.Remove(unitId, out var other))
         {
             other.View.QueueFree();

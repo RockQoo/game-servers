@@ -265,10 +265,10 @@ namespace
         const auto player = AddPlayer(1, 10.0f, 10.0f);
         const auto monster = AddMonster(100, 12.0f, 10.0f);
 
-        const auto send = [&](const uint8_t skill)
+        const auto send = [&](const uint8_t skill, const float aimX = 1.0f)
         {
             Core::ByteWriter writer;
-            writer << monster->GetUnitId() << skill;
+            writer << monster->GetUnitId() << skill << aimX << 0.0f;
             const auto payloadBytes = writer.Data();
             dispatcher.Dispatch(PacketId::C2ZAttack, PlayerContext{*player, _zone, PacketId::C2ZAttack, payloadBytes},
                                 payloadBytes);
@@ -276,6 +276,9 @@ namespace
 
         send(7);
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u) << "없는 기술";
+        send(TestSupport::kMeleeSkill.Value(), std::numeric_limits<float>::quiet_NaN());
+        send(TestSupport::kMeleeSkill.Value(), 0.0f);
+        EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u) << "보는 방향이 NaN·0 이면 BadAim(쿨다운도 쓰지 않는다)";
         send(TestSupport::kMeleeSkill.Value());
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 1u);
         _zone.Combat().Resolve(Clock::now());

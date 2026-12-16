@@ -337,7 +337,7 @@ public static partial class EmitterData
 
         var item = col.Item!;
         var itemType = CsType(item);
-        var word = item.Kind == ColumnKind.Id ? $"{col.Label} id" : $"{col.Label} 값";
+        var word = item.Kind == ColumnKind.Id ? $"{col.Label} id 가" : $"{col.Label} 값이";
         var min = CsBound(item.Min!, false);
         var max = CsBound(item.Max!, false);
         var minCount = CsBound(col.MinCount!, false);
@@ -353,7 +353,7 @@ public static partial class EmitterData
             $"{min} || value > {max})");
         w.Line(Indent3, "{");
         w.Line(Indent4,
-            $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(word)} 가 아니다: " +
+            $"throw new InvalidDataException($\"{{line.Where({column})}} {CsInterp(word)} 아니다: " +
             $"'{{part}}'({InterpBound(item.Min!)}~{InterpBound(item.Max!)} 를 | 로 구분)\");");
         w.Line(Indent3, "}");
         w.Line();

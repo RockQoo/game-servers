@@ -108,7 +108,7 @@ public static partial class EmitterData
 
         var item = col.Item!;
         var itemType = CppType(item);
-        var word = item.Kind == ColumnKind.Id ? $"{col.Label} id" : $"{col.Label} 값";
+        var word = item.Kind == ColumnKind.Id ? $"{col.Label} id 가" : $"{col.Label} 값이";
         w.Line(1, $"// {table.Def.Csv} {col.Name}: | 로 구분한 목록");
         w.Line(1, $"[[nodiscard]] std::vector<{itemType}> {name}(const Core::CsvFile::Row& line)");
         w.Line(1, "{");
@@ -123,7 +123,7 @@ public static partial class EmitterData
             $"value > {CppIntBound(item.Max!)})");
         w.Line(Indent3, "{");
         w.Line(Indent4,
-            $"Fail(std::format(\"{{}} {Fmt(word)} 가 아니다: '{{}}'({{}}~{{}} 를 | 로 구분)\", line.Where({column}), text, " +
+            $"Fail(std::format(\"{{}} {Fmt(word)} 아니다: '{{}}'({{}}~{{}} 를 | 로 구분)\", line.Where({column}), text, " +
             $"{CppIntBound(item.Min!)}, {CppIntBound(item.Max!)}));");
         w.Line(Indent3, "}");
         w.Line(Indent3, $"const {itemType} item{{static_cast<{item.Prim!.Cpp}>(value)}};");

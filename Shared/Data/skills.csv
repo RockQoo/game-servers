@@ -6,7 +6,7 @@
 #   range       대상까지 사거리(조준). circle+self 는 0. fan·line 은 size 이하(조준한 대상이 모양 안에 들어야 한다)
 #   size        circle 반지름 / fan 반지름 / line 길이. single 은 0
 #   angle       fan 전체 각(도). width = line 전체 폭. 안 쓰는 모양은 0
-#   cast_ms     시전 시간. 0 이면 바로. 시전을 시작하면 둘레에 알리고(Z2CSkillNotify) 끝날 때 판정한다. 시전 중 움직이면 취소(쿨다운은 돌려주지 않는다). 범위 기술만(single 은 0)
+#   cast_ms     시전 시간. 0 이면 바로. 시전을 시작하면 둘레에 알리고(Z2CSkillNotify CastStart) 끝나면 동작을 시작한다(타격은 hit_times_ms). 시전 중 움직이면 취소(쿨다운은 돌려주지 않는다). 범위 기술만(single 은 0)
 #   cooldown_ms·damage  재사용 대기(시전 시작 때부터 센다)·한 대상당 피해
 #   projectile_speed    0 이면 바로 맞는다. 아니면 단위/초 -- 거리 / 속도 뒤에 맞는다(single 만, 대상을 따라간다)
 #   max_targets 범위 기술이 한 번에 맞히는 최대 수(모양 중심에서 가까운 것부터). single 은 1
@@ -19,13 +19,17 @@
 #   mp_cost     쓸 때 깎이는 MP(0~). 모자라면 서버가 NotEnoughMp 로 거절하고 쿨다운도 쓰지 않는다. 몬스터(보스 광역)는 MP 가 없어 보지 않는다
 #   knockback   맞은 몬스터를 옮기는 거리(+ = 공격자 반대쪽으로 밀기, - = 공격자 쪽으로 끌어당기기, 0 = 없음). 방향은 판정 때 공격자 위치 -> 지금 대상 위치. 보스·dummy 는 옮기지 않는다(플레이어는 옮기고 되보내기 전 이동을 버린다)
 #   clip        쓸 때 트는 모델 동작(Tools/Polyfork/models.json 클립 이름, 클라이언트만 읽는다). "a|b" 면 모델에 있는 첫 것, 비면 attack
-#   hit_ms      동작을 시작하고 칼·손이 닿기까지(ms, 전투 샌드박스에서 잰 값). 맞은 쪽 반응을 이만큼 늦춘다. 비면 클립 길이로 어림(클라이언트만 읽는다)
-id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms,mp_cost,knockback,clip,hit_ms
-1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0,0,0,,250
-2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2,8,slash_c,650
-3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,3,-6,sword_dash,330
-4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0,0,0,,
-5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3,10,raise,
-6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2,0,,120
-7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,3,0,shield_bash|raise,
-20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0,0,12,,
+#   hit_times_ms 동작을 시작하고(시전이 끝난 때, 시전이 없으면 요청 순간) 타격마다 닿는 시각(ms, | 로 1~8개, 커지는 순서, 전투 샌드박스에서 잰 값).
+#               서버는 그 시각마다 판정한다: 범위 기술은 그때 모양(조준은 시전 시작 때 고정) 안의 대상을 다시 찾고, single 은 고른 대상을 다시 찾는다(사거리는 요청 때 한 번).
+#               첫 값이 0 보다 크면 동작 시작 때 둘레에 Z2CSkillNotify Swing 을 보낸다. 투사체는 이 시각에 손을 떠나 날아간다. 동작 중 쓰러지거나 존을 옮기면 남은 타격은 없다.
+#               클라이언트는 첫 값을 동작의 닿는 순간으로 쓴다(0 이면 클립 길이로 어림). self 는 타격이 없어 0
+# 대상 없는 시전: fan·line·circle+target 은 대상 0 이어도 쓴다(C2ZAttack aimDir = 보는 방향, 원은 그쪽으로 range 앞이 중심). single 은 대상이 있어야 한다
+id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms,mp_cost,knockback,clip,hit_times_ms
+1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0,0,0,,250
+2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2,8,slash_c,650
+3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,3,-6,sword_dash,330
+4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0,0,0,,0
+5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3,10,raise,0
+6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2,0,,120
+7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,3,0,shield_bash|raise,0
+20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0,0,12,,0

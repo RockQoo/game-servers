@@ -69,6 +69,15 @@ SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position c
     return area;
 }
 
+bool SkillArea::IsUnitDirection(const Common::Direction direction) noexcept
+{
+    if (!std::isfinite(direction.x) || !std::isfinite(direction.y))
+    {
+        return false;
+    }
+    return std::abs(std::hypot(direction.x, direction.y) - 1.0f) <= Common::kAimDirectionTolerance;
+}
+
 bool SkillArea::Contains(const Common::Position point, const float slack) const noexcept
 {
     const float dx = point.x - origin.x;

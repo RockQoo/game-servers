@@ -339,7 +339,7 @@ public sealed partial class ClassTable
 /// <param name="DurationMs">duration_ms(0~600000, 열이 없으면 0): self 효과의 지속 시간(열이 없으면 0)</param>
 /// <param name="MpCost">mp_cost(0~10000, 열이 없으면 0): 쓸 때 깎이는 MP(모자라면 NotEnoughMp 로 거절). 몬스터는 MP 가 없어 보지 않는다. 열이 없으면 0</param>
 /// <param name="Clip">clip(열이 없으면 , 빈 칸이면 ): 쓸 때 트는 모델 동작(Tools/Polyfork/models.json 의 클립 이름). "a|b" 면 모델에 있는 첫 것, 없거나 비면 attack. 클라이언트만 읽는다</param>
-/// <param name="HitMs">hit_ms(0~5000, 열이 없으면 0, 빈 칸이면 0): 동작을 시작하고 칼·손이 닿기까지(ms). 맞은 쪽 반응(불꽃·피해 숫자·맞는 동작)을 이만큼 늦춘다. 0 이면 클립 길이로 어림한다. 클라이언트만 읽는다</param>
+/// <param name="HitTimesMs">hit_times_ms(항목 0~5000, 1~MaxSkillHits개, | 로 구분): 동작을 시작하고(시전이 끝난 때, 시전이 없으면 요청 순간) 타격마다 닿는 시각(ms, | 로 1~MaxSkillHits개, 커지는 순서). 서버는 그 시각마다 그때 모양 안의 대상을 다시 찾아 판정하고(한 대상은 그 대상), 클라이언트는 첫 값을 동작의 닿는 순간으로 쓴다(0 이면 클립 길이로 어림). self 기술은 타격이 없어 0 하나</param>
 public readonly partial record struct SkillRow(
     byte Id,
     string Key,
@@ -359,7 +359,7 @@ public readonly partial record struct SkillRow(
     long DurationMs,
     int MpCost,
     string Clip,
-    int HitMs) : IDataRow
+    IReadOnlyList<int> HitTimesMs) : IDataRow
 {
     uint IDataRow.Key => (uint)Id;
 }
@@ -426,7 +426,7 @@ public sealed partial class SkillTable
                 !table.HasColumn("duration_ms") ? (long)0 : (long)line.Int("duration_ms", 0, 600000),
                 !table.HasColumn("mp_cost") ? 0 : line.Int("mp_cost", 0, 10000),
                 !table.HasColumn("clip") ? "" : line.Text("clip").Length == 0 ? "" : line.Text("clip"),
-                !table.HasColumn("hit_ms") ? 0 : line.Text("hit_ms").Length == 0 ? 0 : line.Int("hit_ms", 0, 5000));
+                ReadSkillsHitTimesMs(line));
             if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
@@ -476,6 +476,29 @@ public sealed partial class SkillTable
         "reflect_kill" => SkillEffect.ReflectKill,
         var text => throw new InvalidDataException($"{line.Where("effect")} 모르는 효과: '{text}'(none·reflect_kill)"),
     };
+
+    // hit_times_ms: | 로 구분한 목록
+    private static IReadOnlyList<int> ReadSkillsHitTimesMs(CsvTable.Row line)
+    {
+        var items = new List<int>();
+        foreach (var part in line.Text("hit_times_ms").Split('|'))
+        {
+            if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < 0 || value > 5000)
+            {
+                throw new InvalidDataException($"{line.Where("hit_times_ms")} 타격 시각 값이 아니다: '{part}'(0~5000 를 | 로 구분)");
+            }
+
+            var item = (int)value;
+            items.Add(item);
+        }
+
+        if (items.Count < 1 || items.Count > SkillTable.MaxHits)
+        {
+            throw new InvalidDataException($"{line.Where("hit_times_ms")} 타격 시각은 1~{SkillTable.MaxHits}개다: {items.Count}개");
+        }
+
+        return items;
+    }
 }
 
 /// <summary>levels.csv 한 줄(csv 그대로, 읽기 전용).</summary>

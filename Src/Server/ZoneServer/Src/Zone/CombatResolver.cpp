@@ -36,6 +36,12 @@ namespace
         return std::chrono::milliseconds{
             static_cast<int64_t>(std::lround(distance / spec.projectileSpeed * kMsPerSecond))};
     }
+
+    // 동작 시작(시전 끝)에서 index 번째 타격까지.
+    [[nodiscard]] std::chrono::milliseconds HitOffset(const Common::SkillSpec& spec, const size_t index) noexcept
+    {
+        return std::chrono::milliseconds{spec.HitTimeMs(index)};
+    }
 }
 
 std::expected<CombatResolver::Aim, Common::EAttackReject>
@@ -110,32 +116,46 @@ CombatResolver::Request(Unit& attacker, const Common::UnitId targetId, const Com
 
     const auto from = attacker.GetPosition();
     const auto flight = FlightTime(spec, Distance(from, aim->at));
-    const PendingHit hit{
+    const auto firstHit = HitOffset(spec, 0);
+    PendingHit hit{
         .attacker = attacker.GetUnitId(),
         .target = targetId,
         .skill = skill,
         .damage = spec.damage,
-        .applyAt = now + flight,
+        .applyAt = now + firstHit + flight,
         .attackerAt = from,
         .targetAt = aim->at,
         .route = aim->route,
         .isProjectile = spec.projectileSpeed > 0.0f,
         .knockback = spec.knockback,
     };
+    const auto first = hit;
 
-    // 출발 통지를 적중 큐보다 먼저: 큐에 들어가면 Resolve 가 언제든 적용해 결과가 출발보다 먼저 나갈 수 있다.
+    // 출발·동작 통지를 적중 큐보다 먼저: 큐에 들어가면 Resolve 가 언제든 적용해 결과가 통지보다 먼저 나갈 수 있다.
     if (hit.isProjectile)
     {
-        NotifySkill(hit.attacker, Common::Z2CSkillNotify{hit.attacker, targetId, skill, Common::ESkillPhase::Launch,
-                                                         static_cast<int32_t>(flight.count()), from, aim->at});
+        NotifySkill(hit.attacker,
+                    Common::Z2CSkillNotify{hit.attacker, targetId, skill, Common::ESkillPhase::Launch,
+                                           static_cast<int32_t>((firstHit + flight).count()), from, aim->at});
     }
-    PushHit(hit);
-    return hit;
+    else if (firstHit.count() > 0)
+    {
+        NotifySkill(hit.attacker, Common::Z2CSkillNotify{hit.attacker, targetId, skill, Common::ESkillPhase::Swing,
+                                                         static_cast<int32_t>(firstHit.count()), from, aim->at});
+    }
+
+    std::scoped_lock lock(_pendingMutex);
+    for (size_t index = 0; index < spec.HitCount(); ++index)
+    {
+        hit.applyAt = now + HitOffset(spec, index) + flight;
+        _pendingHits.push_back(hit);
+    }
+    return first;
 }
 
 std::expected<void, Common::EAttackReject>
 CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, const Common::SkillSpec& spec,
-                             const Clock::time_point now)
+                             const Clock::time_point now, const Common::Direction aimDir)
 {
     // 생존 확인은 켜기와 같은 잠금 안(TryBeginSelfEffect)이다: 따로 보면 그 사이에 쓰러진 채 켜진다.
     if (spec.IsSelf())
@@ -170,9 +190,10 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
         .spec = spec,
         .casterAt = from,
         .aimAt = from,
-        .fireAt = now + std::chrono::milliseconds{spec.castMs},
+        .castEndAt = now + std::chrono::milliseconds{spec.castMs},
+        .isSwinging = spec.castMs == 0,
     };
-    if (spec.NeedsTarget())
+    if (spec.NeedsTarget() && targetId.IsValid())
     {
         const auto aim = FindAim(attacker, targetId, spec.range);
         if (!aim)
@@ -183,21 +204,38 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
         // 모양의 중심은 사거리 안으로 당긴다: 여유가 두 번 붙어 Near 밖을 덮지 않게.
         cast.aimAt = SkillArea::AimWithinRange(spec, from, aim->at);
     }
+    else if (spec.NeedsTarget())
+    {
+        // 대상 없이 보는 방향으로: 부채꼴·직선은 방향만 쓰고, 원은 그쪽으로 사거리 끝이 중심이다.
+        if (!SkillArea::IsUnitDirection(aimDir))
+        {
+            return std::unexpected(Common::EAttackReject::NoTarget);
+        }
+        cast.aimAt = Common::Position{from.x + aimDir.x * spec.range, from.y + aimDir.y * spec.range};
+    }
 
     if (const auto begun = attacker.Get<CombatComponent>().WLock()->TryBeginSkill(spec.id, spec, now); !begun)
     {
         return std::unexpected(begun.error());
     }
 
-    if (spec.castMs == 0)
+    if (spec.castMs == 0 && !spec.HasDelayedHits())
     {
         Fire(attacker, cast, now);
         return {};
     }
 
     // 통지가 시전 큐 적재보다 먼저다: 큐에 먼저 넣으면 그 틈에 Resolve 가 꺼내 취소해 CastCancel 이 CastStart 보다 먼저 나갈 수 있다.
-    NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, spec.id, Common::ESkillPhase::CastStart,
-                                                    static_cast<int32_t>(spec.castMs), cast.casterAt, cast.aimAt});
+    if (spec.castMs > 0)
+    {
+        NotifySkill(cast.caster,
+                    Common::Z2CSkillNotify{cast.caster, cast.target, spec.id, Common::ESkillPhase::CastStart,
+                                           static_cast<int32_t>(spec.castMs), cast.casterAt, cast.aimAt});
+    }
+    else
+    {
+        NotifySwing(cast);
+    }
 
     // 컨테이너에 없는 공격자면 비워 두어 Resolve 가 떠난 시전자로 버린다.
     if (auto self = _zone.Units().FindUnit(cast.caster); self.get() == &attacker)
@@ -356,12 +394,6 @@ int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common
         });
     }
     return static_cast<int32_t>(hits.size());
-}
-
-void CombatResolver::PushHit(const PendingHit& hit)
-{
-    std::scoped_lock lock(_pendingMutex);
-    _pendingHits.push_back(hit);
 }
 
 void CombatResolver::NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const
@@ -648,7 +680,7 @@ void CombatResolver::RequeueCasts()
     _resolvingCasts.clear();
 }
 
-bool CombatResolver::TryResolveCast(const PendingCast& cast, const Clock::time_point now)
+bool CombatResolver::TryResolveCast(PendingCast& cast, const Clock::time_point now)
 {
     // 떠났거나 같은 id 의 다른 객체로 바뀌었으면 알리지 않고 버린다: 떠난 시전자는 둘레가 없고, 새 객체의 시전 중 표시는 건드리지 않는다.
     const auto caster = cast.casterObject.lock();
@@ -658,24 +690,60 @@ bool CombatResolver::TryResolveCast(const PendingCast& cast, const Clock::time_p
         return true;
     }
 
-    const bool hasCasterMoved = Distance(caster->GetPosition(), cast.casterAt) > Common::kCastMoveTolerance;
+    // 움직임은 시전 동안만 취소다: 동작이 시작된 뒤의 조준은 이미 고정이다. 쓰러짐·존 이동은 남은 타격도 멈춘다.
+    const bool hasCasterMoved =
+        !cast.isSwinging && Distance(caster->GetPosition(), cast.casterAt) > Common::kCastMoveTolerance;
     if (caster->IsDead() || caster->IsCrossingZone() || hasCasterMoved)
     {
-        // 쿨다운은 돌려주지 않는다(시전을 시작한 순간 썼다).
-        ++_castsCanceled;
-        caster->Get<CombatComponent>().WLock()->EndCast(cast.spec.id);
-        NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, cast.spec.id,
-                                                        Common::ESkillPhase::CastCancel, 0, cast.casterAt, cast.aimAt});
+        CancelCast(*caster, cast);
         return true;
     }
-    if (cast.fireAt > now)
+    if (!cast.isSwinging)
+    {
+        if (cast.castEndAt > now)
+        {
+            return false;
+        }
+        cast.isSwinging = true;
+        NotifySwing(cast);
+    }
+    return TryFireDueHits(*caster, cast, now);
+}
+
+void CombatResolver::CancelCast(Unit& caster, const PendingCast& cast)
+{
+    // 쿨다운은 돌려주지 않는다(시전을 시작한 순간 썼다).
+    ++_castsCanceled;
+    caster.Get<CombatComponent>().WLock()->EndCast(cast.spec.id);
+    NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, cast.spec.id,
+                                                    Common::ESkillPhase::CastCancel, 0, cast.casterAt, cast.aimAt});
+}
+
+bool CombatResolver::TryFireDueHits(Unit& caster, PendingCast& cast, const Clock::time_point now)
+{
+    const auto& spec = cast.spec;
+    while (cast.nextHit < spec.HitCount() && cast.castEndAt + HitOffset(spec, cast.nextHit) <= now)
+    {
+        ++cast.nextHit;
+        Fire(caster, cast, now);
+    }
+    if (cast.nextHit < spec.HitCount())
     {
         return false;
     }
     ++_castsFired;
-    caster->Get<CombatComponent>().WLock()->EndCast(cast.spec.id);
-    Fire(*caster, cast, now);
+    caster.Get<CombatComponent>().WLock()->EndCast(spec.id);
     return true;
+}
+
+void CombatResolver::NotifySwing(const PendingCast& cast) const
+{
+    if (const auto firstHit = cast.spec.HitTimeMs(0); firstHit > 0)
+    {
+        const auto phase = Common::ESkillPhase::Swing;
+        NotifySkill(cast.caster, Common::Z2CSkillNotify{cast.caster, cast.target, cast.spec.id, phase, firstHit,
+                                                        cast.casterAt, cast.aimAt});
+    }
 }
 
 size_t CombatResolver::GetPendingCount() const

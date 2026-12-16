@@ -291,6 +291,7 @@ public:
         return !_castSkill.IsValid() && IsCooldownOver(skill, now);
     }
 
+    // 시전 중 표시는 대기열에 들어가는 범위 기술(시전 또는 늦은 타격)만, 마지막 타격·취소 때 CombatResolver 가 푼다.
     // 한 대상 기술은 castMs 가 있어도 시전 중으로 표시하지 않는다: 바로 판정이라 EndCast 를 부를 곳이 없어,
     // ValidateSkill 을 거치지 않은 SkillSpec 이 와도 표시가 영영 남지 않게.
     // MP 는 쿨다운 확인 뒤·쿨다운 쓰기 전에 본다: 모자라 거절된 기술이 쿨다운을 태우지 않게. 시전이 취소돼도 돌려주지 않는다(쿨다운과 같다).
@@ -317,7 +318,7 @@ public:
             _mp -= spec.mpCost;
             ++_mpSeq;
         }
-        if (spec.castMs > 0 && spec.IsArea())
+        if (spec.IsArea() && (spec.castMs > 0 || spec.HasDelayedHits()))
         {
             _castSkill = skill;
         }

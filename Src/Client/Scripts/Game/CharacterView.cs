@@ -252,6 +252,9 @@ public partial class CharacterView : Node3D
         }
     }
 
+    /// <summary>지금 보는 방향(월드 x·y, 길이 1). 화면 Y 회전 θ 는 월드 (cos θ, sin θ) 다(FacingOf 의 거꾸로).</summary>
+    public (float X, float Y) FacingDirection => (MathF.Cos(_facing), MathF.Sin(_facing));
+
     // 모델은 얼굴이 +X 쪽이다(ModelLibrary.Create 가 돌려 둔다). +Z 기준으로 셈하면 90도 어긋나 옆을 보고 걷는다.
     // -Z 인 이유: Y 회전 θ 는 +X 를 (cos θ, 0, -sin θ) 로 보낸다.
     private static float FacingOf(Vector3 direction) => Mathf.Atan2(-direction.Z, direction.X);

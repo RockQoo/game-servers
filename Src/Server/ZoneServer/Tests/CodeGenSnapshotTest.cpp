@@ -104,8 +104,9 @@ namespace
                   && U(EAttackReject::NoTarget) == 3);
     static_assert(U(EAttackReject::TargetDead) == 4 && U(EAttackReject::OutOfRange) == 5
                   && U(EAttackReject::Cooldown) == 6 && U(EAttackReject::Casting) == 7);
+    static_assert(U(EAttackReject::NotEnoughMp) == 8 && U(EAttackReject::BadAim) == 9);
     static_assert(U(ESkillPhase::CastStart) == 0 && U(ESkillPhase::CastCancel) == 1 && U(ESkillPhase::Launch) == 2
-                  && U(ESkillPhase::EffectStart) == 3);
+                  && U(ESkillPhase::EffectStart) == 3 && U(ESkillPhase::Swing) == 4);
 
     static_assert(std::is_same_v<decltype(kMaxChatBytes), const size_t> && kMaxChatBytes == 256);
     static_assert(std::is_same_v<decltype(kMaxBagSlots), const size_t> && kMaxBagSlots == 20);

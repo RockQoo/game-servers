@@ -5,6 +5,28 @@
 #include "Player/Player.h"
 #include "Zone/Zone.h"
 
+namespace
+{
+    // 직업이 고른 기술 밖의 번호는 UnknownSkill. 방향은 대상이 있어도 본다: 늘 채우는 필드라 틀린 값은 보낸 쪽 버그다.
+    // 레벨은 BASIC 전용 모델이라 여기서 잠금 없이 읽는다. 곱한 수치를 값으로 넘겨 시전 중 레벨이 올라도 시작 때 수치로 맞는다.
+    [[nodiscard]] std::expected<Common::SkillSpec, Common::EAttackReject>
+    RequestedSkill(const PlayerContext& context, const Common::C2ZAttack& packet)
+    {
+        const auto* const classSkill = context.player.GetClassSpec().FindSkill(packet.skill);
+        if (classSkill == nullptr)
+        {
+            return std::unexpected(Common::EAttackReject::UnknownSkill);
+        }
+        if (!SkillArea::IsUnitDirection(packet.aimDir))
+        {
+            return std::unexpected(Common::EAttackReject::BadAim);
+        }
+        auto spec = *classSkill;
+        spec.damage = context.player.Get<LevelModel>().Spec().ScaleDamage(classSkill->damage);
+        return spec;
+    }
+}
+
 void CombatComponent::RegisterHandlers(PlayerPacketDispatcher& packetDispatcher)
 {
     packetDispatcher.Register(&CombatComponent::HandleAttack);
@@ -108,18 +130,11 @@ void CombatComponent::TickRegen(Core::RwLocked<CombatComponent>& self, Unit& own
 
 void CombatComponent::HandleAttack(const PlayerContext& context, const Common::C2ZAttack& packet)
 {
-    // 1단계(판정)까지다: HP 는 존 틱에 깎인다. 직업이 고른 기술 밖의 번호는 UnknownSkill.
-    // 레벨은 BASIC 전용 모델이라 여기서 잠금 없이 읽는다. 곱한 수치를 값으로 넘겨 시전 중 레벨이 올라도 시작 때 수치로 맞는다.
-    const auto* const classSkill = context.player.GetClassSpec().FindSkill(packet.skill);
-    std::optional<Common::SkillSpec> spec;
-    if (classSkill != nullptr)
-    {
-        spec = *classSkill;
-        spec->damage = context.player.Get<LevelModel>().Spec().ScaleDamage(classSkill->damage);
-    }
+    // 1단계(판정)까지다: HP 는 존 틱에 깎인다.
+    const auto spec = RequestedSkill(context, packet);
     const auto result = spec
-        ? context.zone.Combat().RequestSkill(context.player, packet.target, *spec, Clock::now())
-        : std::unexpected(Common::EAttackReject::UnknownSkill);
+        ? context.zone.Combat().RequestSkill(context.player, packet.target, *spec, Clock::now(), packet.aimDir)
+        : std::unexpected(spec.error());
     if (result)
     {
         if (spec->mpCost > 0)

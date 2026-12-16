@@ -29,6 +29,9 @@ struct SkillArea final
     [[nodiscard]] static SkillArea For(const Common::SkillSpec& spec, const Common::Position caster,
                                        const Common::Position aim) noexcept;
 
+    // 공격 요청의 보는 방향: 숫자이고(NaN·무한 아님) 길이가 1 에서 Common::kAimDirectionTolerance 안.
+    [[nodiscard]] static bool IsUnitDirection(const Common::Direction direction) noexcept;
+
     [[nodiscard]] bool Contains(const Common::Position point, const float slack) const noexcept;
 
     [[nodiscard]] float DistanceFromOrigin(const Common::Position point) const noexcept

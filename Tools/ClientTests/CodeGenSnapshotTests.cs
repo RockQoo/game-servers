@@ -44,13 +44,14 @@ public sealed class CodeGenSnapshotTests
         AssertEnum<CharacterClass>(typeof(Byte), ("None", 0), ("Knight", 1), ("Mage", 2));
         AssertEnum<SkillShape>(typeof(Byte), ("Single", 0), ("Circle", 1), ("Fan", 2), ("Line", 3), ("Self", 4));
         AssertEnum<SkillEffect>(typeof(Byte), ("None", 0), ("ReflectKill", 1));
-        AssertEnum<SkillPhase>(typeof(Byte), ("CastStart", 0), ("CastCancel", 1), ("Launch", 2), ("EffectStart", 3));
+        AssertEnum<SkillPhase>(typeof(Byte), ("CastStart", 0), ("CastCancel", 1), ("Launch", 2), ("EffectStart", 3),
+            ("Swing", 4));
         AssertEnum<BotKind>(typeof(Byte), ("None", 0), ("Offline", 1), ("Dev", 2));
         AssertEnum<BotState>(typeof(Byte), ("None", 0), ("Dead", 1), ("Resting", 2), ("Looting", 3), ("Hunting", 4),
             ("Moving", 5));
         AssertEnum<AttackReject>(typeof(Byte),
             ("UnknownSkill", 1), ("AttackerDead", 2), ("NoTarget", 3), ("TargetDead", 4), ("OutOfRange", 5),
-            ("Cooldown", 6), ("Casting", 7), ("NotEnoughMp", 8));
+            ("Cooldown", 6), ("Casting", 7), ("NotEnoughMp", 8), ("BadAim", 9));
     }
 
     [TestMethod]

@@ -419,7 +419,8 @@ public sealed partial class Bot
         {
             if (notify.Phase == SkillPhase.CastStart)
             {
-                _cast.OnCastStart(notify.DurationMs, Now);
+                _cast.OnCastStart(notify.DurationMs,
+                    GameData.Instance.Get<SkillSpec>(notify.Skill)?.LastHitMs ?? 0, Now);
             }
             else if (notify.Phase == SkillPhase.CastCancel)
             {

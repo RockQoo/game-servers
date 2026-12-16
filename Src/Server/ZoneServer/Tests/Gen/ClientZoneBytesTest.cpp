@@ -17,6 +17,12 @@ namespace
         Tests::CheckWireBytes(sample, "0000A0BF00002040");
     }
 
+    TEST(ClientZoneBytesTest, Direction)
+    {
+        const auto sample = Direction{.x = -1.25f, .y = 2.5f};
+        Tests::CheckWireBytes(sample, "0000A0BF00002040");
+    }
+
     TEST(ClientZoneBytesTest, UnitMove)
     {
         const auto sample = UnitMove{.unitId = UnitId{-1000000007001}, .position = Position{.x = 2.5f, .y = -3.75f}};
@@ -73,8 +79,8 @@ namespace
 
     TEST(ClientZoneBytesTest, C2ZAttack)
     {
-        const auto sample = C2ZAttack{.target = UnitId{-1000000007001}, .skill = SkillId{3}};
-        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF03");
+        const auto sample = C2ZAttack{.target = UnitId{-1000000007001}, .skill = SkillId{3}, .aimDir = Direction{.x = -3.75f, .y = 4.0f}};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF03000070C000008040");
     }
 
     TEST(ClientZoneBytesTest, C2ZBotState)
@@ -127,8 +133,8 @@ namespace
 
     TEST(ClientZoneBytesTest, Z2CSkillNotify)
     {
-        const auto sample = Z2CSkillNotify{.caster = UnitId{-1000000007001}, .target = UnitId{2000000014001}, .skill = SkillId{4}, .phase = ESkillPhase::Launch, .durationMs = -500016, .casterAt = Position{.x = 6.5f, .y = -7.75f}, .aimAt = Position{.x = 8.0f, .y = -9.25f}};
-        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFFB1564AA9D10100000402D05EF8FF0000D0400000F8C000000041000014C1");
+        const auto sample = Z2CSkillNotify{.caster = UnitId{-1000000007001}, .target = UnitId{2000000014001}, .skill = SkillId{4}, .phase = ESkillPhase::CastCancel, .durationMs = -500016, .casterAt = Position{.x = 6.5f, .y = -7.75f}, .aimAt = Position{.x = 8.0f, .y = -9.25f}};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFFB1564AA9D10100000401D05EF8FF0000D0400000F8C000000041000014C1");
     }
 
     TEST(ClientZoneBytesTest, Z2CRespawnNotify)

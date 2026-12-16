@@ -58,6 +58,7 @@ public sealed class GameDataSnapshotTests
         Assert.AreEqual(18, lance.Damage);
         Assert.AreEqual(6, lance.MaxTargets);
         Assert.AreEqual(SkillEffect.None, lance.Effect);
+        CollectionAssert.AreEqual(new[] { 120 }, lance.HitTimesMs!.ToArray(), "hit_times_ms(옛 hit_ms 값 그대로)");
 
         var cleave = s_data.Get<SkillSpec>(2)!.Value;
         Assert.AreEqual(SkillShape.Fan, cleave.Shape);

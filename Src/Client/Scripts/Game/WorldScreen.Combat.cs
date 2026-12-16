@@ -80,7 +80,7 @@ public partial class WorldScreen
 
                 if (isMine)
                 {
-                    _cast.OnCastStart(notify.DurationMs, Now);
+                    _cast.OnCastStart(notify.DurationMs, spec?.LastHitMs ?? 0, Now);
                     if (!_isTouring && !_main.Options.IsFightEnabled)
                     {
                         _hud.AddSystemLine(
@@ -106,11 +106,20 @@ public partial class WorldScreen
 
                 return;
 
+            case SkillPhase.Swing:
+                // 첫 타격 결과보다 먼저 동작을 튼다. 내 시전 없는 기술은 보낼 때 이미 틀었다(예측).
+                if (!isMine || spec is not { CastMs: 0 })
+                {
+                    StartSwing(notify.Caster, notify.Skill, spec);
+                }
+
+                break;
+
             case SkillPhase.Launch:
                 // 투사체는 쏘는 순간 동작을 튼다(맞았다는 통지는 닿은 뒤에 온다). 내 것은 보낼 때 이미 틀었다.
                 if (!isMine)
                 {
-                    ViewOf(notify.Caster)?.PlayAttack(spec?.Clip ?? string.Empty, spec?.HitMs ?? 0);
+                    ViewOf(notify.Caster)?.PlayAttack(spec?.Clip ?? string.Empty, spec?.FirstHitMs ?? 0);
                 }
 
                 var from = ViewOf(notify.Caster)?.Position ?? ToWorld(notify.CasterAt.X, notify.CasterAt.Y);
@@ -193,12 +202,14 @@ public partial class WorldScreen
                 attackerView.FaceTowards(targetView.Position);
             }
 
-            if (!isProjectile && !isConfirmed)
+            // Swing 으로 이미 튼 동작(둘째 타격부터 포함)은 다시 틀지 않는다: 다시 틀면 닿는 순간이 또 밀린다.
+            if (!isProjectile && !isConfirmed && !IsSwingPlaying(attacker, skill))
             {
-                attackerView.PlayAttack(skillSpec?.Clip ?? string.Empty, skillSpec?.HitMs ?? 0);
+                attackerView.PlayAttack(skillSpec?.Clip ?? string.Empty, skillSpec?.FirstHitMs ?? 0);
             }
 
             // 맞은 쪽 반응은 칼·손이 닿는 순간에. 투사체는 이미 닿은 뒤라 늦추지 않는다.
+            // 서버는 타격 시각에 결과를 보내므로 동작을 먼저 틀었으면(Swing·내 예측) 남은 시간은 거의 0 이다.
             hitDelay = isProjectile ? 0.0 : attackerView.SecondsUntilAttackHit();
         }
 
@@ -389,7 +400,9 @@ public partial class WorldScreen
                 continue;
             }
 
-            link.Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Key : 0, skill.Id));
+            var aimAt = _others[target.Key];
+            link.Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Key : 0, skill.Id,
+                Packets.AimToward(_x, _y, aimAt.X, aimAt.Y)));
             _hud.IncrementSent();
             // 시전 기술은 서버의 시전 시작 통지가 동작을 정하므로 예측하지 않는다.
             if (skill.CastMs == 0 && _mine is not null)
@@ -399,7 +412,7 @@ public partial class WorldScreen
                     _mine.FaceTowards(targetView.Position);
                 }
 
-                _mine.PlayAttack(skill.Clip, skill.HitMs);
+                _mine.PlayAttack(skill.Clip, skill.FirstHitMs);
                 _prediction.OnSent(skill.Id, Now);
             }
 
@@ -408,71 +421,6 @@ public partial class WorldScreen
             _cast.OnSent(skill, Now);
             _attacksSent++;
             return;
-        }
-    }
-
-    /// <summary>결과는 EffectStart 통지로 온다.</summary>
-    private void TryUseSelfSkill(Int32 index, bool isManual)
-    {
-        if (_myHp <= 0 || _main.Link is not { IsConnected: true } link)
-        {
-            return;
-        }
-
-        var skill = _myClass.Skills[index];
-        if (!SelfSkillCooldown.CanSend(_cast.IsCasting(Now), Now, _skillReadyTimes[index]))
-        {
-            if (isManual)
-            {
-                _hud.AddSystemLine(_cast.IsCasting(Now)
-                    ? $"시전 중입니다 ({_cast.Until - Now:F1}초)."
-                    : $"{skill.Name} 재사용 대기 중 ({_skillReadyTimes[index] - Now:F1}초)");
-            }
-
-            return;
-        }
-
-        if (!HasMpFor(skill, isManual))
-        {
-            return;
-        }
-
-        link.Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id));
-        _hud.IncrementSent();
-        // 미리 쿨다운을 건다. 서버가 거절하면(Z2CAttackRejected) 보내기 전 값으로 되돌린다.
-        _skillReadyTimes[index] = _selfSkill.OnSent(skill.Id, index, _skillReadyTimes[index], Now, skill.Cooldown);
-        _attacksSent++;
-    }
-
-    private void TryAutoReflect()
-    {
-        var index =
-            _myClass.Skills.Select((skill, slot) => skill.IsSelf ? slot : -1).FirstOrDefault(slot => slot >= 0, -1);
-        if (index < 0 || Now < _reflectUntil || Now < _skillReadyTimes[index])
-        {
-            return;
-        }
-
-        var hasNearMonster = _others.Values.Any(other => other.Kind == UnitKind.Monster && other.Hp > 0
-            && ((other.X - _x) * (other.X - _x)) + ((other.Y - _y) * (other.Y - _y)) <= ReflectNear * ReflectNear);
-        if (hasNearMonster)
-        {
-            TryUseSelfSkill(index, isManual: false);
-        }
-    }
-
-    private string ReflectTag() => ReflectSecondsLeft() is > 0 and var left ? $"  [반사 {left}]" : string.Empty;
-
-    private Int32 ReflectSecondsLeft() => (Int32)Math.Ceiling(Math.Max(0, _reflectUntil - Now));
-
-    // 남은 초가 바뀔 때만 다시 쓴다: 프레임마다 글자를 바꾸지 않게.
-    private void RefreshReflectLabel()
-    {
-        var left = ReflectSecondsLeft();
-        if (left != _reflectShownSeconds && _mine is not null)
-        {
-            _reflectShownSeconds = left;
-            _mine.DisplayName = MyLabel();
         }
     }
 
@@ -487,6 +435,7 @@ public partial class WorldScreen
         (Byte)AttackReject.Cooldown => "cooldown",
         (Byte)AttackReject.Casting => "casting",
         (Byte)AttackReject.NotEnoughMp => "mp",
+        (Byte)AttackReject.BadAim => "badAim",
         _ => $"#{reason}",
     };
 }

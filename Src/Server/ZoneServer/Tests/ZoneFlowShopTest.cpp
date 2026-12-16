@@ -27,14 +27,14 @@ namespace
             "2,mage,90,27,4|5|6|7,30,2,2\n";
         static constexpr std::string_view kSkillsCsv =
             "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,"
-            "effect,duration_ms,mp_cost\n"
-            "1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0,0\n"
-            "2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2\n"
-            "3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,3\n"
-            "4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0,0\n"
-            "5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3\n"
-            "6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2\n"
-            "7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,25\n";
+            "effect,duration_ms,mp_cost,hit_times_ms\n"
+            "1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0,0,0\n"
+            "2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2,0\n"
+            "3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,3,0\n"
+            "4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0,0,0\n"
+            "5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3,0\n"
+            "6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2,0\n"
+            "7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,25,0\n";
 
         static constexpr float kNpcX = 150.0f;
         static constexpr float kNpcY = 50.0f;
@@ -207,7 +207,8 @@ namespace
         EXPECT_EQ(hpEvents[0].As<Common::Z2CHpNotify>().maxHp, 90);
 
         // 기술로 MP 를 쓴 뒤 MP 물약.
-        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7}}));
+        ASSERT_NO_FATAL_FAILURE(FromWorld(1, Common::C2ZAttack{.target = UnitId{}, .skill = Common::SkillId{7},
+                                                              .aimDir = {.x = 1.0f, .y = 0.0f}}));
         ASSERT_EQ(Find(1)->Get<CombatComponent>()->GetMpView().mp, 5);
         const auto mp = Use(mpPotion);
         EXPECT_EQ(mp.errorCode, 0);

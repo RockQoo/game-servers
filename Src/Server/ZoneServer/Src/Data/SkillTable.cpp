@@ -76,6 +76,14 @@ std::string ValidateSkill(const Common::SkillSpec& spec)
     if (spec.projectileSpeed > 0.0f && spec.shape != Single) { return "projectile_speed 투사체는 single 만(대상을 따라간다)"; }
     // 시전은 범위 기술만. 한 대상 시전은 끝날 때 대상을 다시 찾아 따라가게 되어 "조준은 시전 시작 때 고정"과 어긋난다.
     if (spec.castMs > 0 && spec.shape == Single) { return "cast_ms single 은 시전이 없다(0)"; }
+    for (size_t index = 1; index < spec.HitCount(); ++index)
+    {
+        if (spec.HitTimeMs(index) <= spec.HitTimeMs(index - 1)) { return "hit_times_ms 타격 시각은 커지는 순서다"; }
+    }
+    if (spec.shape == Self && (spec.HitCount() != 1 || spec.HitTimeMs(0) != 0))
+    {
+        return "hit_times_ms self 는 타격이 없어 0 하나다";
+    }
     // 닿는 곳 상한 = 시야 한 칸 - 고스트 여유 - 지연 여유(Common::kMaxPlayerAttackRange 주석).
     if (spec.Reach() > Common::kMaxPlayerAttackRange)
     {
@@ -91,7 +99,7 @@ void SkillTable::OnLoaded(const Core::CsvFile&)
     _specs.reserve(_rows.size());
     for (const auto [index, row] : std::views::enumerate(_rows))
     {
-        const Common::SkillSpec spec{
+        Common::SkillSpec spec{
             .range = row.range,
             .cooldownMs = row.cooldownMs,
             .damage = row.damage,
@@ -109,6 +117,9 @@ void SkillTable::OnLoaded(const Core::CsvFile&)
             .mpCost = row.mpCost,
             .knockback = row.knockback,
         };
+        // 개수 상한은 생성 코드가 이미 봤다(maxCount MaxSkillHits).
+        std::ranges::copy(row.hitTimesMs, spec.hitTimesMs.begin());
+        spec.hitCount = static_cast<uint8_t>(row.hitTimesMs.size());
         if (const auto reason = ValidateSkill(spec); !reason.empty())
         {
             // 이유의 첫 낱말이 열 이름이다(ValidateSkill).

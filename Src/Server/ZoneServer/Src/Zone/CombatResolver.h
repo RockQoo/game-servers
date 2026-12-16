@@ -38,6 +38,7 @@ struct PendingHit final
 };
 
 // 범위 기술만(한 대상 기술은 시전이 없다). 시전 시작 때 정한 조준을 끝까지 쓴다.
+// 시전(castEndAt 까지, 움직이면 취소) -> 동작(타격 시각마다 모양 안 대상을 다시 찾아 판정, 쓰러지거나 존을 옮기면 남은 타격 없음).
 struct PendingCast final
 {
     Common::UnitId caster{};
@@ -48,9 +49,14 @@ struct PendingCast final
     Common::SkillSpec spec{};
     // 여기서 kCastMoveTolerance 넘게 움직이면 취소
     Common::Position casterAt{};
-    // 사거리 안으로 당긴 대상 위치(대상 없으면 시전자 자리)
+    // 사거리 안으로 당긴 대상 위치. 대상 없는 원(시전자 둘레)은 시전자 자리, 대상 없는 조준 기술은 보는 방향으로 range 앞
     Common::Position aimAt{};
-    std::chrono::steady_clock::time_point fireAt{};
+    // 시전이 끝나 동작을 시작하는 때. 타격 시각(spec.HitTimeMs)은 여기서 잰다
+    std::chrono::steady_clock::time_point castEndAt{};
+    // 다음에 쏠 타격(spec.HitCount() 이면 끝)
+    uint8_t nextHit{};
+    // 시전이 끝나 동작 중이다(이제 움직여도 취소하지 않는다)
+    bool isSwinging{};
 };
 
 // 전투 두 단계(Docs/combat-sync.html): 1단계 Request·RequestSkill 은 공격한 쪽의 주인 레인(플레이어 BASIC, 몬스터 TICK 병렬 틱),
@@ -73,14 +79,17 @@ public:
 
     // 1단계, 한 대상. 거절 이유는 돌려주기만 하고 알릴지는 부른 쪽이 정한다.
     // skill 은 쿨다운 칸이자 통지의 기술 번호다(몬스터 기본 공격은 Common::kMonsterAttackSkill).
+    // 사거리는 지금 한 번 보고, 타격 시각(spec.HitTimeMs)마다 적중 하나씩 넣는다. 돌려주는 것은 첫 타격이다.
     [[nodiscard]] std::expected<PendingHit, Common::EAttackReject>
     Request(Unit& attacker, const Common::UnitId targetId, const Common::SkillId skill, const Common::SkillSpec& spec,
             const Clock::time_point now);
 
     // 1단계, 기술 하나(한 대상·범위·자기 효과). 대상 없는 기술은 targetId 를 보지 않는다.
+    // 조준 기술(부채꼴·직선·원+대상)은 targetId 가 0 이면 aimDir(길이 1, SkillArea::IsUnitDirection) 쪽으로 쓴다 -- 방향도 없으면 NoTarget.
     [[nodiscard]] std::expected<void, Common::EAttackReject> RequestSkill(Unit& attacker, const Common::UnitId targetId,
                                                                           const Common::SkillSpec& spec,
-                                                                          const Clock::time_point now);
+                                                                          const Clock::time_point now,
+                                                                          const Common::Direction aimDir = {});
 
     // 모양 중심에서 가까운 것부터 spec.maxTargets(0 = 제한 없음)까지 예약하고 그 수를 돌려준다. 고스트 대상은 Outgoing.
     //   UseIfHit     맞힐 대상이 있을 때만 쿨다운을 한 번 쓴다
@@ -146,8 +155,16 @@ private:
     // 쿨다운은 이미 썼다.
     void Fire(Unit& attacker, const PendingCast& cast, const Clock::time_point now);
 
-    // 끝났으면(취소·쏨) true, 아직 시전 중이면 false.
-    [[nodiscard]] bool TryResolveCast(const PendingCast& cast, const Clock::time_point now);
+    // 끝났으면(취소·마지막 타격) true, 아직 시전·동작 중이면 false. 쏜 타격 수(cast.nextHit)를 고친다.
+    [[nodiscard]] bool TryResolveCast(PendingCast& cast, const Clock::time_point now);
+
+    void CancelCast(Unit& caster, const PendingCast& cast);
+
+    // 때가 된 타격을 쏜다. 마지막 타격까지 쐈으면 시전 중 표시를 풀고 true.
+    [[nodiscard]] bool TryFireDueHits(Unit& caster, PendingCast& cast, const Clock::time_point now);
+
+    // 첫 타격이 동작 시작보다 늦을 때만 둘레에 동작 시작을 알린다(0 이면 결과가 곧 간다).
+    void NotifySwing(const PendingCast& cast) const;
 
     void RequeueCasts();
 
@@ -164,7 +181,6 @@ private:
     // 맞은 몬스터를 기술의 knockback 만큼 옮기고 옮긴 자리를 돌려준다(옮기지 않으면 hit.targetAt).
     [[nodiscard]] Common::Position KnockBack(Unit& target, const PendingHit& hit, const Clock::time_point now) const;
 
-    void PushHit(const PendingHit& hit);
     void NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const;
 
     Zone& _zone;

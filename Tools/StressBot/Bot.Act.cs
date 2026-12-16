@@ -289,7 +289,8 @@ public sealed partial class Bot
                 {
                     _skillReadyTimes[index] =
                         _selfSkill.OnSent(skill.Id, index, _skillReadyTimes[index], now, skill.Cooldown);
-                    Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id));
+                    // 자기 효과는 방향을 쓰지 않지만 서버는 늘 길이 1 을 본다
+                    Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id, new Packets.Direction(1f, 0f)));
                     Interlocked.Increment(ref Stats.Attacks);
                     // ReflectsUsed 는 여기가 아니라 EffectStart 에서 센다
                     return;
@@ -308,7 +309,8 @@ public sealed partial class Bot
 
             _skillReadyTimes[index] = AttackCooldown.OnSent(now, skill.Cooldown);
             _cast.OnSent(skill, now);
-            Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Id : 0, skill.Id));
+            Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Id : 0, skill.Id,
+                Packets.AimToward(_x, _y, target.X, target.Y)));
             Interlocked.Increment(ref Stats.Attacks);
             return;
         }

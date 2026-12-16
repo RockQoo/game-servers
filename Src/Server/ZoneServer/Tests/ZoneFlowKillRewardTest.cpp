@@ -377,7 +377,8 @@ namespace
 
         ASSERT_NO_FATAL_FAILURE(
             FromWorld(1, PacketId::C2ZAttack,
-                      Common::ToBytes(Common::C2ZAttack{.target = monsterId, .skill = TestSupport::kMeleeSkill})));
+                      Common::ToBytes(Common::C2ZAttack{.target = monsterId, .skill = TestSupport::kMeleeSkill,
+                                                         .aimDir = {.x = 1.0f, .y = 0.0f}})));
         ASSERT_NO_FATAL_FAILURE(Tick());
 
         bool hasSeenHit = false;
