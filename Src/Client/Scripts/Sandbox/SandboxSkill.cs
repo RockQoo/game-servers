@@ -20,6 +20,115 @@ public enum SandboxArea
 /// </summary>
 public sealed class SandboxSkill
 {
+    // ArcDegrees 가 이 값이면 둘레 전부
+    public const float FullCircleDegrees = 360f;
+
+    // ---- 기사 기술 조정 값(타격 시점은 클립 초, 거리는 m, 쿨다운·히트스톱은 초) ----
+    // 베기
+    private const float SlashHitSeconds = 0.25f;
+    private const float SlashRangeMeters = 2.4f;
+    private const Int32 SlashDamage = 18;
+    // 올려 베기
+    private const float RisingSlashHitSeconds = 0.27f;
+    private const float RisingSlashRangeMeters = 2.4f;
+    private const float RisingSlashArcDegrees = 140f;
+    private const Int32 RisingSlashDamage = 22;
+    // 회전 베기(둘레 전부)
+    private const float SpinSlashHitSeconds = 0.65f;
+    private const float SpinSlashRangeMeters = 2.8f;
+    private const Int32 SpinSlashDamage = 34;
+    private const float SpinSlashKnockbackMeters = 1.5f;
+    private const float SpinSlashHitStopSeconds = 0.08f;
+    private const float SpinSlashShakeMeters = 0.1f;
+    // 연속 베기
+    private const float ComboSlashHit1Seconds = 0.25f;
+    private const float ComboSlashHit2Seconds = 0.73f;
+    private const float ComboSlashHit3Seconds = 1.55f;
+    private const float ComboSlashRangeMeters = 2.5f;
+    private const Int32 ComboSlashDamage = 15;
+    private const Int32 ComboSlashCooldownSeconds = 5;
+    // 강타 연속
+    private const float HeavyComboHit1Seconds = 0.42f;
+    private const float HeavyComboHit2Seconds = 1.18f;
+    private const float HeavyComboHit3Seconds = 1.83f;
+    private const float HeavyComboHit4Seconds = 2.6f;
+    private const float HeavyComboRangeMeters = 2.8f;
+    private const float HeavyComboArcDegrees = 150f;
+    private const Int32 HeavyComboDamage = 24;
+    private const Int32 HeavyComboCooldownSeconds = 8;
+    private const float HeavyComboKnockbackMeters = 2.5f;
+    private const float HeavyComboHitStopSeconds = 0.08f;
+    private const float HeavyComboShakeMeters = 0.12f;
+    // 돌진 베기
+    private const float DashSlashHitSeconds = 0.33f;
+    private const float DashSlashRangeMeters = 2.5f;
+    private const Int32 DashSlashDamage = 30;
+    private const Int32 DashSlashCooldownSeconds = 4;
+    private const float DashSlashLungeMeters = 5f;
+    private const float DashSlashLungeFromSeconds = 0.05f;
+    private const float DashSlashLungeToSeconds = 0.35f;
+    private const float DashSlashHitStopSeconds = 0.07f;
+    private const float DashSlashShakeMeters = 0.1f;
+    // 방패 치기
+    private const float ShieldBashHitSeconds = 0.6f;
+    private const float ShieldBashRangeMeters = 2.0f;
+    private const float ShieldBashArcDegrees = 100f;
+    private const Int32 ShieldBashDamage = 12;
+    private const Int32 ShieldBashCooldownSeconds = 3;
+    private const float ShieldBashKnockbackMeters = 3f;
+    private const float ShieldBashHitStopSeconds = 0.08f;
+    private const float ShieldBashShakeMeters = 0.12f;
+    // 방패 돌진
+    private const float ShieldDashHitSeconds = 0.55f;
+    private const float ShieldDashRangeMeters = 2.0f;
+    private const float ShieldDashArcDegrees = 100f;
+    private const Int32 ShieldDashDamage = 18;
+    private const Int32 ShieldDashCooldownSeconds = 6;
+    private const float ShieldDashKnockbackMeters = 4f;
+    private const float ShieldDashLungeMeters = 4f;
+    private const float ShieldDashLungeFromSeconds = 0.05f;
+    private const float ShieldDashLungeToSeconds = 0.6f;
+    private const float ShieldDashHitStopSeconds = 0.09f;
+    private const float ShieldDashShakeMeters = 0.14f;
+    // 어깨 치기
+    private const float ShoulderChargeHitSeconds = 0.27f;
+    private const float ShoulderChargeRangeMeters = 2.0f;
+    private const float ShoulderChargeArcDegrees = 90f;
+    private const Int32 ShoulderChargeDamage = 10;
+    private const Int32 ShoulderChargeCooldownSeconds = 2;
+    private const float ShoulderChargeKnockbackMeters = 1.5f;
+    // 던지기 세 가지가 같은 throw 클립이라 손을 떠나는 때가 같다
+    private const float ThrowReleaseSeconds = 0.38f;
+    // 단검 던지기
+    private const float KnifeThrowClipSpeed = 1.4f;
+    private const float KnifeThrowRangeMeters = 16f;
+    private const Int32 KnifeThrowDamage = 16;
+    private const double KnifeThrowCooldownSeconds = 0.6;
+    // m/s
+    private const float KnifeThrowProjectileSpeed = 28f;
+    private const float KnifeThrowHitStopSeconds = 0.03f;
+    private const float KnifeThrowShakeMeters = 0.03f;
+    // 도끼 세 자루
+    private const float AxeThrowRangeMeters = 12f;
+    private const Int32 AxeThrowDamage = 14;
+    private const Int32 AxeThrowCooldownSeconds = 4;
+    // m/s
+    private const float AxeThrowProjectileSpeed = 16f;
+    private const float AxeThrowProjectileWidthMeters = 0.4f;
+    private const Int32 AxeThrowCount = 3;
+    private const float AxeThrowSpreadDegrees = 30f;
+    // 관통 창
+    private const float SpearThrowClipSpeed = 0.8f;
+    private const float SpearThrowRangeMeters = 20f;
+    private const Int32 SpearThrowDamage = 40;
+    private const Int32 SpearThrowCooldownSeconds = 6;
+    // m/s
+    private const float SpearThrowProjectileSpeed = 24f;
+    private const float SpearThrowProjectileWidthMeters = 0.45f;
+    private const float SpearThrowKnockbackMeters = 3f;
+    private const float SpearThrowHitStopSeconds = 0.09f;
+    private const float SpearThrowShakeMeters = 0.14f;
+
     public required string Name { get; init; }
     public required string Clip { get; init; }
     public required float[] HitTimes { get; init; }
@@ -93,56 +202,95 @@ public sealed class SandboxSkill
     /// <summary>우클릭 연타: 앞 동작이 끊을 수 있게 된 뒤 <see cref="ChainGrace"/> 안에 다시 누르면 다음 단계.</summary>
     public static readonly SandboxSkill[] BasicChainSkills =
     [
-        new() { Name = "베기", Clip = "attack", HitTimes = [0.25f], Range = 2.4f, Damage = 18 },
-        new() { Name = "올려 베기", Clip = "slash_b", HitTimes = [0.27f], Range = 2.4f, ArcDegrees = 140f, Damage = 22 },
-        new() { Name = "회전 베기", Clip = "slash_c", HitTimes = [0.65f], Range = 2.8f, ArcDegrees = 360f, Damage = 34,
-            Knockback = 1.5f, HitStop = 0.08f, Shake = 0.1f },
+        new()
+        {
+            Name = "베기", Clip = "attack", HitTimes = [SlashHitSeconds], Range = SlashRangeMeters, Damage = SlashDamage,
+        },
+        new()
+        {
+            Name = "올려 베기", Clip = "slash_b", HitTimes = [RisingSlashHitSeconds], Range = RisingSlashRangeMeters,
+            ArcDegrees = RisingSlashArcDegrees, Damage = RisingSlashDamage,
+        },
+        new()
+        {
+            Name = "회전 베기", Clip = "slash_c", HitTimes = [SpinSlashHitSeconds], Range = SpinSlashRangeMeters,
+            ArcDegrees = FullCircleDegrees, Damage = SpinSlashDamage,
+            Knockback = SpinSlashKnockbackMeters, HitStop = SpinSlashHitStopSeconds, Shake = SpinSlashShakeMeters,
+        },
     ];
 
     public const double ChainGrace = 0.45;
 
     public static readonly SandboxSkill[] QuickSlots =
     [
-        new() { Name = "연속 베기", Clip = "combo", HitTimes = [0.25f, 0.73f, 1.55f], Range = 2.5f, Damage = 15,
-            Cooldown = 5 },
         new()
         {
-            Name = "강타 연속", Clip = "heavy_combo", HitTimes = [0.42f, 1.18f, 1.83f, 2.6f], Range = 2.8f,
-            ArcDegrees = 150f, Damage = 24, Cooldown = 8,
-            Knockback = 2.5f, HitStop = 0.08f, Shake = 0.12f,
+            Name = "연속 베기", Clip = "combo",
+            HitTimes = [ComboSlashHit1Seconds, ComboSlashHit2Seconds, ComboSlashHit3Seconds],
+            Range = ComboSlashRangeMeters, Damage = ComboSlashDamage,
+            Cooldown = ComboSlashCooldownSeconds,
         },
         new()
         {
-            Name = "돌진 베기", Clip = "sword_dash", HitTimes = [0.33f], Range = 2.5f, Damage = 30, Cooldown = 4,
-            Lunge = 5f, LungeFrom = 0.05f, LungeTo = 0.35f, HitStop = 0.07f, Shake = 0.1f,
-        },
-        new() { Name = "방패 치기", Clip = "shield_bash", HitTimes = [0.6f], Range = 2.0f, ArcDegrees = 100f, Damage = 12,
-            Cooldown = 3, Knockback = 3f, HitStop = 0.08f, Shake = 0.12f },
-        new()
-        {
-            Name = "방패 돌진", Clip = "shield_dash", HitTimes = [0.55f], HasContactHit = true, Range = 2.0f,
-            ArcDegrees = 100f, Damage = 18, Cooldown = 6,
-            Knockback = 4f, Lunge = 4f, LungeFrom = 0.05f, LungeTo = 0.6f, HitStop = 0.09f, Shake = 0.14f,
-        },
-        new() { Name = "어깨 치기", Clip = "hook_punch", HitTimes = [0.27f], Range = 2.0f, ArcDegrees = 90f, Damage = 10,
-            Cooldown = 2, Knockback = 1.5f },
-        new()
-        {
-            Name = "단검 던지기", Clip = "throw", Speed = 1.4f, HitTimes = [0.38f], Range = 16f, Damage = 16, Cooldown = 0.6,
-            Projectile = "proj_knife", ProjectileSpeed = 28f, HitStop = 0.03f, Shake = 0.03f,
+            Name = "강타 연속", Clip = "heavy_combo",
+            HitTimes = [HeavyComboHit1Seconds, HeavyComboHit2Seconds, HeavyComboHit3Seconds, HeavyComboHit4Seconds],
+            Range = HeavyComboRangeMeters,
+            ArcDegrees = HeavyComboArcDegrees, Damage = HeavyComboDamage, Cooldown = HeavyComboCooldownSeconds,
+            Knockback = HeavyComboKnockbackMeters, HitStop = HeavyComboHitStopSeconds, Shake = HeavyComboShakeMeters,
         },
         new()
         {
-            Name = "도끼 세 자루", Clip = "throw", HitTimes = [0.38f], Range = 12f, Damage = 14, Cooldown = 4,
-            Projectile = "proj_hand_axe", ProjectileSpeed = 16f, ProjectileWidth = 0.4f, Count = 3, SpreadDegrees = 30f,
+            Name = "돌진 베기", Clip = "sword_dash", HitTimes = [DashSlashHitSeconds], Range = DashSlashRangeMeters,
+            Damage = DashSlashDamage, Cooldown = DashSlashCooldownSeconds,
+            Lunge = DashSlashLungeMeters, LungeFrom = DashSlashLungeFromSeconds, LungeTo = DashSlashLungeToSeconds,
+            HitStop = DashSlashHitStopSeconds, Shake = DashSlashShakeMeters,
+        },
+        new()
+        {
+            Name = "방패 치기", Clip = "shield_bash", HitTimes = [ShieldBashHitSeconds], Range = ShieldBashRangeMeters,
+            ArcDegrees = ShieldBashArcDegrees, Damage = ShieldBashDamage,
+            Cooldown = ShieldBashCooldownSeconds, Knockback = ShieldBashKnockbackMeters,
+            HitStop = ShieldBashHitStopSeconds, Shake = ShieldBashShakeMeters,
+        },
+        new()
+        {
+            Name = "방패 돌진", Clip = "shield_dash", HitTimes = [ShieldDashHitSeconds], HasContactHit = true,
+            Range = ShieldDashRangeMeters,
+            ArcDegrees = ShieldDashArcDegrees, Damage = ShieldDashDamage, Cooldown = ShieldDashCooldownSeconds,
+            Knockback = ShieldDashKnockbackMeters, Lunge = ShieldDashLungeMeters,
+            LungeFrom = ShieldDashLungeFromSeconds, LungeTo = ShieldDashLungeToSeconds,
+            HitStop = ShieldDashHitStopSeconds, Shake = ShieldDashShakeMeters,
+        },
+        new()
+        {
+            Name = "어깨 치기", Clip = "hook_punch", HitTimes = [ShoulderChargeHitSeconds],
+            Range = ShoulderChargeRangeMeters, ArcDegrees = ShoulderChargeArcDegrees, Damage = ShoulderChargeDamage,
+            Cooldown = ShoulderChargeCooldownSeconds, Knockback = ShoulderChargeKnockbackMeters,
+        },
+        new()
+        {
+            Name = "단검 던지기", Clip = "throw", Speed = KnifeThrowClipSpeed, HitTimes = [ThrowReleaseSeconds],
+            Range = KnifeThrowRangeMeters, Damage = KnifeThrowDamage, Cooldown = KnifeThrowCooldownSeconds,
+            Projectile = "proj_knife", ProjectileSpeed = KnifeThrowProjectileSpeed,
+            HitStop = KnifeThrowHitStopSeconds, Shake = KnifeThrowShakeMeters,
+        },
+        new()
+        {
+            Name = "도끼 세 자루", Clip = "throw", HitTimes = [ThrowReleaseSeconds], Range = AxeThrowRangeMeters,
+            Damage = AxeThrowDamage, Cooldown = AxeThrowCooldownSeconds,
+            Projectile = "proj_hand_axe", ProjectileSpeed = AxeThrowProjectileSpeed,
+            ProjectileWidth = AxeThrowProjectileWidthMeters, Count = AxeThrowCount,
+            SpreadDegrees = AxeThrowSpreadDegrees,
             IsSpinning = true,
         },
         new()
         {
-            Name = "관통 창", Clip = "throw", Speed = 0.8f, HitTimes = [0.38f], Range = 20f, Damage = 40, Cooldown = 6,
-            Projectile = "proj_spear", ProjectileSpeed = 24f, ProjectileWidth = 0.45f, IsPiercing = true,
+            Name = "관통 창", Clip = "throw", Speed = SpearThrowClipSpeed, HitTimes = [ThrowReleaseSeconds],
+            Range = SpearThrowRangeMeters, Damage = SpearThrowDamage, Cooldown = SpearThrowCooldownSeconds,
+            Projectile = "proj_spear", ProjectileSpeed = SpearThrowProjectileSpeed,
+            ProjectileWidth = SpearThrowProjectileWidthMeters, IsPiercing = true,
             IsLongAxisX = true,
-            Knockback = 3f, HitStop = 0.09f, Shake = 0.14f,
+            Knockback = SpearThrowKnockbackMeters, HitStop = SpearThrowHitStopSeconds, Shake = SpearThrowShakeMeters,
         },
     ];
 }

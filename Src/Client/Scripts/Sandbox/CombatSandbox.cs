@@ -7,37 +7,10 @@ namespace GameClient.Sandbox;
 /// <summary>
 /// 서버 없이 전투 손맛을 맞추는 화면(<c>-- --sandbox</c>). 판정은 <see cref="SandboxJudge"/>(가짜 서버) 한 곳이고,
 /// 여기는 입력 즉시 내 동작을 틀고 판정 결과가 오면 피격 연출만 한다 -- 서버에 붙일 때 판정 자리만 바꾸려고.
-/// 거리 단위는 m(게임 화면은 서버 좌표 1 = 0.25m).
+/// 거리 단위는 m(게임 화면은 서버 좌표 1 = 0.25m). 조정 값(움직임·타이밍·연출 수치)은 CombatSandbox.Tuning.cs 에 모았다.
 /// </summary>
 public sealed partial class CombatSandbox : Node
 {
-    private const float CharacterHeight = 1.7f;
-    private const float PlayerRadius = 0.4f;
-    private const float WalkSpeed = 2.4f;
-    private const float RunSpeed = 5.5f;
-    private const double DoubleTapWindow = 0.25;
-    private const float RollDistance = 4.5f;
-    private const float RollAnimSpeed = 1.3f;
-    // 구르기 길이의 이 비율까지 미끄러지고 나머지는 일어서기
-    private const double RollMoveUntil = 0.75;
-    // 이 비율부터 기술·이동으로 끊는다
-    private const double RollCancelAt = 0.8;
-    // 회피 점멸 뒤 굳는 시간(구르기 1.1초보다 짧다)
-    private const double DodgeBlinkSeconds = 0.3;
-    // 끊을 수 없을 때 누른 입력을 이만큼 기억했다가 쓴다
-    private const double BufferWindow = 0.35;
-    // 돌진이 이만큼 가까워지면 닿은 것
-    private const float ContactGap = 0.35f;
-    // 투사체가 나가는 높이
-    private const float HandHeight = 1.2f;
-    private const float HitStopTimeScale = 0.05f;
-    private const double ShakeSeconds = 0.15;
-    // 앞 동작을 끊을 수 있게 된 뒤 다음까지
-    private const double DemoGap = 0.6;
-    // 입력 기억의 우클릭
-    private const Int32 Basic = -2;
-    private const Int32 MaxSlots = 9;
-    private static readonly double[] s_latencies = [0, 0.05, 0.1, 0.2];
     private static readonly StandardMaterial3D s_sparkMaterial = new()
     {
         AlbedoColor = new Color("#ffd27a"),
@@ -121,26 +94,25 @@ public sealed partial class CombatSandbox : Node
         Scenery.AddSkyAndSun(_world);
         _world.AddChild(new MeshInstance3D
         {
-            Mesh = new PlaneMesh { Size = new Vector2(80, 80) },
+            Mesh = new PlaneMesh { Size = new Vector2(GroundSize, GroundSize) },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("#3d4a35"), Roughness = 1 },
         });
         // 움직임이 보이게 둘레에 소품을 흩어 둔다.
-        foreach (var (model, x, z) in new[] { ("rock_medium", -6f, -4f), ("crate", 5f, -6f), ("barrel", 7f, 3f),
-            ("rock_small", -4f, 6f), ("fence", 0f, -10f), ("bush", -9f, 1f) })
+        foreach (var (model, at) in new[] { ("rock_medium", s_rockMediumAt), ("crate", s_crateAt),
+            ("barrel", s_barrelAt), ("rock_small", s_rockSmallAt), ("fence", s_fenceAt), ("bush", s_bushAt) })
         {
             var prop = _main.Models.CreateProp(model);
-            prop.Position = new Vector3(x, 0, z);
+            prop.Position = at;
             _world.AddChild(prop);
         }
 
-        SpawnPlayer(new Vector3(0, 0, 3), SandboxActor.FacingOf(Vector3.Forward));
+        SpawnPlayer(new Vector3(0, 0, PlayerStartZ), SandboxActor.FacingOf(Vector3.Forward));
 
         // 첫 허수아비(가운데)가 시연의 과녁이다. 나머지는 범위·연쇄가 여럿을 맞히는지 보려고 연쇄 거리(5m) 안에 둔다.
-        foreach (var home in new[] { Vector3.Zero, new Vector3(-3f, 0, -1.5f), new Vector3(3f, 0, -2f),
-            new Vector3(0.5f, 0, -4.5f) })
+        foreach (var home in new[] { Vector3.Zero, s_leftDummyHome, s_rightDummyHome, s_backDummyHome })
         {
-            var dummy =
-                new SandboxDummy(new SandboxActor(_main.Models.Create("kobold", 1.5f), 1.5f, ["idle", "walk"]), home);
+            var dummy = new SandboxDummy(
+                new SandboxActor(_main.Models.Create("kobold", DummyHeight), DummyHeight, ["idle", "walk"]), home);
             _world.AddChild(dummy);
             dummy.FaceTowards(_player.Position);
             _dummies.Add(dummy);
@@ -148,18 +120,23 @@ public sealed partial class CombatSandbox : Node
 
         _aimMarker = new MeshInstance3D
         {
-            Mesh = new TorusMesh { InnerRadius = 0.25f, OuterRadius = 0.32f, Rings = 24 },
+            Mesh = new TorusMesh
+            {
+                InnerRadius = AimMarkerInnerRadius,
+                OuterRadius = AimMarkerOuterRadius,
+                Rings = AimMarkerRings,
+            },
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoColor = new Color(1, 1, 1, 0.5f),
+                AlbedoColor = new Color(1, 1, 1, AimMarkerAlpha),
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha
             },
-            Scale = new Vector3(1, 0.1f, 1),
+            Scale = new Vector3(1, AimMarkerFlatScale, 1),
         };
         _world.AddChild(_aimMarker);
 
-        _camera = new Camera3D { Fov = 55 };
+        _camera = new Camera3D { Fov = CameraFov };
         _world.AddChild(_camera);
         UpdateCamera(1f);
 
@@ -222,7 +199,7 @@ public sealed partial class CombatSandbox : Node
         }
 
         KeepApartFromDummy();
-        _aimMarker.Position = AimPoint() + new Vector3(0, 0.03f, 0);
+        _aimMarker.Position = AimPoint() + new Vector3(0, AimMarkerLift, 0);
         UpdateCamera(dt);
         UpdateHud();
     }
@@ -238,10 +215,10 @@ public sealed partial class CombatSandbox : Node
                 Use(Basic);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }:
-                _zoom = Mathf.Clamp(_zoom - 0.1f, 0.5f, 2.5f);
+                _zoom = Mathf.Clamp(_zoom - ZoomStep, MinZoom, MaxZoom);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }:
-                _zoom = Mathf.Clamp(_zoom + 0.1f, 0.5f, 2.5f);
+                _zoom = Mathf.Clamp(_zoom + ZoomStep, MinZoom, MaxZoom);
                 break;
         }
     }
@@ -263,12 +240,12 @@ public sealed partial class CombatSandbox : Node
         switch (key)
         {
             case Key.W or Key.A or Key.S or Key.D:
-                var last = _lastTapTimes.GetValueOrDefault(key, -10);
+                var last = _lastTapTimes.GetValueOrDefault(key, LongAgoSeconds);
                 _lastTapTimes[key] = _now;
                 if (_now - last <= DoubleTapWindow)
                 {
                     // 세 번째 누름이 또 구르기가 되지 않게
-                    _lastTapTimes[key] = -10;
+                    _lastTapTimes[key] = LongAgoSeconds;
                     TryRoll(DirectionOf(key));
                 }
 
@@ -321,7 +298,7 @@ public sealed partial class CombatSandbox : Node
         {
             if (_now >= _settleUntil)
             {
-                _player.Play(_kit.Idle, blend: 0.15);
+                _player.Play(_kit.Idle, blend: StopBlendSeconds);
             }
 
             return;
@@ -332,7 +309,7 @@ public sealed partial class CombatSandbox : Node
         var isRunning = Input.IsKeyPressed(Key.Shift);
         _player.Position += direction * (isRunning ? RunSpeed : WalkSpeed) * dt;
         _player.TurnTowards(direction, dt);
-        _player.Play(isRunning ? "run" : "walk", blend: 0.12);
+        _player.Play(isRunning ? "run" : "walk", blend: MoveBlendSeconds);
     }
 
     private void TryRoll(Vector3 direction)
@@ -355,13 +332,13 @@ public sealed partial class CombatSandbox : Node
             Blink(_player.Position + (direction * RollDistance), tint);
             _rollDistance = 0;
             _rollLength = DodgeBlinkSeconds;
-            _player.Play("attack", blend: 0.05, shouldRestart: true);
+            _player.Play("attack", blend: ActionBlendSeconds, shouldRestart: true);
             return;
         }
 
         _rollDistance = RollDistance;
         _rollLength = _player.ClipLength("roll") / RollAnimSpeed;
-        _player.Play("roll", RollAnimSpeed, blend: 0.05, shouldRestart: true);
+        _player.Play("roll", RollAnimSpeed, blend: ActionBlendSeconds, shouldRestart: true);
     }
 
     private void UpdateRoll(float dt)
@@ -447,7 +424,7 @@ public sealed partial class CombatSandbox : Node
         _skillSlot = slot;
         _skillT = 0;
         _nextHit = 0;
-        _player.Play(skill.Clip, skill.Speed, blend: 0.05, shouldRestart: true);
+        _player.Play(skill.Clip, skill.Speed, blend: ActionBlendSeconds, shouldRestart: true);
     }
 
     // ---- 마법: 누르고 있으면 조준(범위 표시) → 떼면 고정 → 모으기(Channel) → 시전 클립 → 판정 요청 → Delay 뒤 터짐 ----
@@ -457,11 +434,11 @@ public sealed partial class CombatSandbox : Node
         _rollT = -1;
         _aimSlot = slot;
         _aimT = 0;
-        _demoReleaseAt = _now + 0.5;
+        _demoReleaseAt = _now + DemoAimHoldSeconds;
         _aimIndicator = new SandboxIndicator(skill);
         _world.AddChild(_aimIndicator);
         _aimIndicator.Place(AimCast(skill));
-        _player.Play("raise", blend: 0.08, shouldRestart: true);
+        _player.Play("raise", blend: SpellArmBlendSeconds, shouldRestart: true);
     }
 
     private SandboxCast AimCast(SandboxSkill skill) =>
@@ -472,12 +449,12 @@ public sealed partial class CombatSandbox : Node
         var skill = _kit.Slots[_aimSlot];
         var cast = AimCast(skill);
         _aimIndicator?.Place(cast);
-        _player.TurnTowards(cast.Direction, dt, 20f);
+        _player.TurnTowards(cast.Direction, dt, AimTurnRate);
         _aimT += dt;
         if (_aimT >= _player.ClipLength("raise"))
         {
             // 마법사 idle 클립 = Spell idle(손을 든 채)
-            _player.Play("idle", blend: 0.1);
+            _player.Play("idle", blend: SpellIdleBlendSeconds);
         }
 
         var isReleased = _isDemo ? _now >= _demoReleaseAt : !Input.IsKeyPressed(Key.Key1 + _aimSlot);
@@ -501,7 +478,7 @@ public sealed partial class CombatSandbox : Node
         if (skill.Channel > 0)
         {
             _channelLeft = skill.Channel;
-            _player.Play("idle", blend: 0.1);
+            _player.Play("idle", blend: SpellIdleBlendSeconds);
             return;
         }
 
@@ -513,7 +490,7 @@ public sealed partial class CombatSandbox : Node
         _channelLeft -= dt;
         if (MoveInput() != Vector3.Zero)
         {
-            _player.FloatText("시전 취소", UiKit.Muted, size: 40);
+            _player.FloatText("시전 취소", UiKit.Muted, size: SandboxActor.NoticeTextSize);
             CancelSpell();
             UpdateMove(dt);
             return;
@@ -556,9 +533,9 @@ public sealed partial class CombatSandbox : Node
         _judge.RequestArea(_now, cast, Count);
         if (skill.Area == SandboxArea.Circle && skill.Delay > 0 && !skill.IsPulling)
         {
-            var from = skill.IsFalling ? cast.Center + new Vector3(-3f, 16f, 2f) : Hand();
-            SandboxVfx.Fly(_world, from, cast.Center + new Vector3(0, 0.3f, 0), skill.Delay, skill.Tint,
-                skill.IsFalling ? 1.1f : 0.3f);
+            var from = skill.IsFalling ? cast.Center + s_meteorFallOffset : Hand();
+            SandboxVfx.Fly(_world, from, cast.Center + new Vector3(0, FlyLandHeight, 0), skill.Delay, skill.Tint,
+                skill.IsFalling ? MeteorOrbRadius : FireballOrbRadius);
         }
     }
 
@@ -570,8 +547,9 @@ public sealed partial class CombatSandbox : Node
         switch (skill.Area)
         {
             case SandboxArea.Circle when !skill.IsBlink:
-                SandboxVfx.Burst(_world, cast.Center, skill.IsPulling ? skill.AreaRadius * 0.5f : skill.AreaRadius,
-                    skill.Tint, skill.IsFalling ? 0.6 : 0.35);
+                SandboxVfx.Burst(_world, cast.Center,
+                    skill.IsPulling ? skill.AreaRadius * PullBurstRadiusRatio : skill.AreaRadius, skill.Tint,
+                    skill.IsFalling ? MeteorBurstSeconds : BurstSeconds);
                 break;
             case SandboxArea.Line:
                 SandboxVfx.Spike(_world, cast.Origin, cast.Direction, skill.Range, skill.Tint);
@@ -588,13 +566,13 @@ public sealed partial class CombatSandbox : Node
     // 점멸 기술과 마법사 회피가 같은 모습을 쓴다.
     private void Blink(Vector3 to, Color tint)
     {
-        SandboxVfx.Burst(_world, _player.Position, 1.2f, tint, 0.25);
+        SandboxVfx.Burst(_world, _player.Position, BlinkBurstRadius, tint, BlinkBurstSeconds);
         _player.Position = to;
         KeepApartFromDummy();
-        SandboxVfx.Burst(_world, _player.Position, 1.2f, tint, 0.25);
+        SandboxVfx.Burst(_world, _player.Position, BlinkBurstRadius, tint, BlinkBurstSeconds);
     }
 
-    private Vector3 Hand() => _player.Position + (_player.Forward * 0.5f) + new Vector3(0, HandHeight, 0);
+    private Vector3 Hand() => _player.Position + (_player.Forward * HandForward) + new Vector3(0, HandHeight, 0);
 
     private Vector3 Target() => _isDemo ? _dummies[0].Position : AimPoint();
 
@@ -617,13 +595,14 @@ public sealed partial class CombatSandbox : Node
         if (orderedTargets.Count == 0)
         {
             // 빗나감: 허공에 짧게
-            SandboxVfx.Lightning(_world, from, from + (_player.Forward * 4f) + new Vector3(0, -0.6f, 0), skill.Tint, 0);
+            SandboxVfx.Lightning(_world, from,
+                from + (_player.Forward * MissLightningLength) + new Vector3(0, -MissLightningDrop, 0), skill.Tint, 0);
             return;
         }
 
         for (var i = 0; i < orderedTargets.Count; i++)
         {
-            var to = _targets[orderedTargets[i]] + new Vector3(0, 0.9f, 0);
+            var to = _targets[orderedTargets[i]] + new Vector3(0, ChestHeight, 0);
             SandboxVfx.Lightning(_world, from, to, skill.Tint, i * skill.ChainStep);
             from = to;
         }
@@ -700,7 +679,7 @@ public sealed partial class CombatSandbox : Node
             EndSkill();
             if (skill.IsAimed || skill.IsChain || skill.Projectile == SandboxKit.Bolt)
             {
-                _player.Play("lower", blend: 0.08, shouldRestart: true);
+                _player.Play("lower", blend: SpellArmBlendSeconds, shouldRestart: true);
                 _settleUntil = _now + _player.ClipLength("lower");
             }
         }
@@ -743,15 +722,16 @@ public sealed partial class CombatSandbox : Node
     {
         for (var i = 0; i < skill.Count; i++)
         {
-            var angle =
-                skill.Count > 1 ? Mathf.DegToRad(skill.SpreadDegrees * (((float)i / (skill.Count - 1)) - 0.5f)) : 0f;
+            var angle = skill.Count > 1
+                ? Mathf.DegToRad(skill.SpreadDegrees * (((float)i / (skill.Count - 1)) - SpreadCenterRatio)) : 0f;
             var direction = _player.Forward.Rotated(Vector3.Up, angle);
-            var from = _player.Position + (direction * 0.4f);
+            var from = _player.Position + (direction * ThrowStartForward);
             var (reach, hits) = _judge.RequestProjectile(_now, skill, from, direction, Targets(), SandboxDummy.Radius);
             Count(hits);
 
             var stopAt = reach is { } hit && !skill.IsPiercing ? hit : skill.Range;
-            var body = model == SandboxKit.Bolt ? SandboxVfx.Orb(skill.Tint, 0.12f) : _main.Models.CreateProp(model);
+            var body = model == SandboxKit.Bolt
+                ? SandboxVfx.Orb(skill.Tint, BoltOrbRadius) : _main.Models.CreateProp(model);
             var projectile =
                 new SandboxProjectile(body, skill.IsLongAxisX, direction, skill.ProjectileSpeed, stopAt,
                 skill.IsSpinning,
@@ -783,19 +763,20 @@ public sealed partial class CombatSandbox : Node
         var dummy = _dummies[hit.Target];
         dummy.ApplyHit(hit);
         _recentHits.Enqueue((_now, hit.Damage));
-        Spark(dummy.Position + new Vector3(0, 0.9f, 0) + ((hit.From - dummy.Position).Normalized() * 0.3f));
+        Spark(dummy.Position + new Vector3(0, ChestHeight, 0)
+            + ((hit.From - dummy.Position).Normalized() * SparkToward));
 
         var nowMs = Time.GetTicksMsec();
         if (_isHitStopOn && hit.HitStop > 0)
         {
             Engine.TimeScale = HitStopTimeScale;
-            _hitStopEndMs = Math.Max(_hitStopEndMs, nowMs + (UInt64)(hit.HitStop * 1000));
+            _hitStopEndMs = Math.Max(_hitStopEndMs, nowMs + (UInt64)(hit.HitStop * MsPerSecond));
         }
 
         if (_isShakeOn && hit.Shake > 0)
         {
             _shakeAmp = Math.Max(_shakeAmp, hit.Shake);
-            _shakeEndMs = nowMs + (UInt64)(ShakeSeconds * 1000);
+            _shakeEndMs = nowMs + (UInt64)(ShakeSeconds * MsPerSecond);
         }
     }
 
@@ -810,21 +791,28 @@ public sealed partial class CombatSandbox : Node
 
     private void Spark(Vector3 at)
     {
-        for (var i = 0; i < 10; i++)
+        for (var i = 0; i < SparksPerHit; i++)
         {
             var spark = new MeshInstance3D
             {
-                Mesh = new SphereMesh { Radius = 0.04f, Height = 0.08f, RadialSegments = 6, Rings = 3 },
+                Mesh = new SphereMesh
+                {
+                    Radius = SparkRadius,
+                    Height = SparkHeight,
+                    RadialSegments = SparkRadialSegments,
+                    Rings = SparkRings,
+                },
                 MaterialOverride = s_sparkMaterial,
                 Position = at,
             };
             AddChild(spark);
-            var direction = new Vector3((float)GD.RandRange(-1, 1), (float)GD.RandRange(-0.3, 1),
+            var direction = new Vector3((float)GD.RandRange(-1, 1), (float)GD.RandRange(SparkMinUp, 1),
                 (float)GD.RandRange(-1, 1)).Normalized();
             var tween = spark.CreateTween().SetParallel();
-            tween.TweenProperty(spark, "position", at + (direction * (float)GD.RandRange(0.5, 1.0)), 0.25)
+            tween.TweenProperty(spark, "position",
+                    at + (direction * (float)GD.RandRange(SparkMinDistance, SparkMaxDistance)), SparkSeconds)
                 .SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-            tween.TweenProperty(spark, "scale", Vector3.Zero, 0.25).SetEase(Tween.EaseType.In);
+            tween.TweenProperty(spark, "scale", Vector3.Zero, SparkSeconds).SetEase(Tween.EaseType.In);
             tween.Chain().TweenCallback(Callable.From(spark.QueueFree));
         }
     }
@@ -842,7 +830,8 @@ public sealed partial class CombatSandbox : Node
     {
         var toDummy = NearestDummy().Position - _player.Position;
         toDummy.Y = 0;
-        return toDummy.LengthSquared() < 0.0001f || _player.Forward.AngleTo(toDummy.Normalized()) < Mathf.DegToRad(60);
+        return toDummy.LengthSquared() < MinLengthSquared
+            || _player.Forward.AngleTo(toDummy.Normalized()) < Mathf.DegToRad(FacingDummyDegrees);
     }
 
     private void KeepApartFromDummy()
@@ -854,8 +843,8 @@ public sealed partial class CombatSandbox : Node
             var minimum = PlayerRadius + SandboxDummy.Radius;
             if (away.Length() < minimum)
             {
-                _player.Position =
-                    dummy.Position + ((away.LengthSquared() > 0.0001f ? away.Normalized() : Vector3.Back) * minimum);
+                _player.Position = dummy.Position
+                    + ((away.LengthSquared() > MinLengthSquared ? away.Normalized() : Vector3.Back) * minimum);
             }
         }
     }
@@ -865,21 +854,21 @@ public sealed partial class CombatSandbox : Node
         var mouse = GetViewport().GetMousePosition();
         var origin = _camera.ProjectRayOrigin(mouse);
         var direction = _camera.ProjectRayNormal(mouse);
-        return Mathf.Abs(direction.Y) < 0.0001f ? _player.Position + _player.Forward
+        return Mathf.Abs(direction.Y) < FlatRayEpsilon ? _player.Position + _player.Forward
             : origin + (direction * (-origin.Y / direction.Y));
     }
 
     private void UpdateCamera(float dt)
     {
         var focus = _player.Position;
-        var wanted = focus + (new Vector3(0, 8f, 7.5f) * _zoom);
-        _camera.Position = _camera.Position.Lerp(wanted, Mathf.Clamp(dt * 8f, 0f, 1f));
+        var wanted = focus + (s_cameraOffset * _zoom);
+        _camera.Position = _camera.Position.Lerp(wanted, Mathf.Clamp(dt * CameraFollowRate, 0f, 1f));
         _camera.LookAt(focus + new Vector3(0, 1f, 0), Vector3.Up);
 
         var nowMs = Time.GetTicksMsec();
         if (nowMs < _shakeEndMs)
         {
-            var left = (_shakeEndMs - nowMs) / (float)(ShakeSeconds * 1000);
+            var left = (_shakeEndMs - nowMs) / (float)(ShakeSeconds * MsPerSecond);
             _camera.Position +=
                 new Vector3((float)GD.RandRange(-1, 1), (float)GD.RandRange(-1, 1), 0) * _shakeAmp * left;
         }
@@ -896,20 +885,20 @@ public sealed partial class CombatSandbox : Node
             _remainingCooldowns[i] = Math.Max(0, _readyTimes[i] - _now);
         }
 
-        while (_recentHits.Count > 0 && _now - _recentHits.Peek().At > 5)
+        while (_recentHits.Count > 0 && _now - _recentHits.Peek().At > DpsWindowSeconds)
         {
             _recentHits.Dequeue();
         }
 
-        var dps = _recentHits.Sum(entry => entry.Damage) / 5.0;
+        var dps = _recentHits.Sum(entry => entry.Damage) / (double)DpsWindowSeconds;
         var chain = _skill is not null && _skillSlot < 0 && _kit.BasicSkills.Length > 1
             ? $" · 우클릭 {_chainStep + 1}단 {_skill.Name}" : string.Empty;
         if (_channelLeft >= 0)
         {
             chain = $" · {_cast.Skill.Name} 모으는 중 {_channelLeft:0.0}초";
         }
-        var status = $"왕복 지연 {s_latencies[_latencyIndex] * 1000:0}ms · 히트스톱 {(_isHitStopOn ? "켬" : "끔")} · 흔들림 " +
-            $"{(_isShakeOn ? "켬" : "끔")}\n"
+        var status = $"왕복 지연 {s_latencies[_latencyIndex] * MsPerSecond:0}ms · "
+            + $"히트스톱 {(_isHitStopOn ? "켬" : "끔")} · 흔들림 {(_isShakeOn ? "켬" : "끔")}\n"
             + $"맞힘 {_hits} · 빗나감 {_misses} · 최근 5초 DPS {dps:0.0}{chain}";
         var active = _aimSlot >= 0 ? _aimSlot : _channelLeft >= 0 ? _castSlot : _skillSlot;
         _hud.Update(_remainingCooldowns, active, status);
@@ -934,9 +923,9 @@ public sealed partial class CombatSandbox : Node
 
         var input = step < basics ? Basic : step - basics;
         var skill = input >= 0 ? _kit.Slots[input] : _kit.BasicSkills[0];
-        var distance = skill.Area == SandboxArea.Cone ? 4f
+        var distance = skill.Area == SandboxArea.Cone ? DemoConeDistance
             : skill.Projectile is not null || skill.IsAimed || skill.IsChain
-            ? 7f : 1.4f;
+            ? DemoRangedDistance : DemoMeleeDistance;
         _player.Position = _dummies[0].Position + new Vector3(0, 0, distance);
         if (input >= 0)
         {

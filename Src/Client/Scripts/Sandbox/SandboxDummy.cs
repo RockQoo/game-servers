@@ -12,6 +12,21 @@ public sealed partial class SandboxDummy : Node3D
     private const double ReturnAfter = 1.5;
     private const float ReturnSpeed = 1.6f;
     private const Int32 BarCells = 20;
+    // 머리 위 HP 줄·이름 높이(m)와 글자 크기
+    private const float HpBarAboveMeters = 0.35f;
+    private const Int32 HpBarTextSize = 40;
+    private const float NameAboveMeters = 0.7f;
+    private const Int32 NameTextSize = 36;
+    // 넉백으로 맞은 피해 숫자 크기(보통은 SandboxActor.FloatTextSize)
+    private const Int32 KnockbackDamageTextSize = 80;
+    // 이 거리 이상 밀리면 넘어지는 클립(knockback), 아니면 hit
+    private const float BigKnockbackMeters = 2.5f;
+    private const float MinLengthSquared = 0.0001f;
+    private const double HitBlendSeconds = 0.05;
+    private const double WalkBlendSeconds = 0.2;
+    // 집에서 이만큼 안이면 다 온 것(m)
+    private const float HomeArriveMeters = 0.05f;
+    private const float ReturnTurnRate = 8f;
 
     private readonly SandboxActor _actor;
     private readonly Label3D _bar;
@@ -30,9 +45,11 @@ public sealed partial class SandboxDummy : Node3D
         _home = home;
         Position = home;
         AddChild(_actor);
-        _bar = UiKit.Nameplate(string.Empty, new Vector3(0, actor.Height + 0.35f, 0), new Color("#e0473c"), size: 40);
+        _bar = UiKit.Nameplate(string.Empty, new Vector3(0, actor.Height + HpBarAboveMeters, 0), new Color("#e0473c"),
+            size: HpBarTextSize);
         AddChild(_bar);
-        var name = UiKit.Nameplate("허수아비 (죽지 않음)", new Vector3(0, actor.Height + 0.7f, 0), Colors.White, size: 36);
+        var name = UiKit.Nameplate("허수아비 (죽지 않음)", new Vector3(0, actor.Height + NameAboveMeters, 0), Colors.White,
+            size: NameTextSize);
         AddChild(name);
         UpdateBar();
         _actor.Play("idle");
@@ -49,13 +66,13 @@ public sealed partial class SandboxDummy : Node3D
         if (_hp <= 0)
         {
             _hp = MaxHp;
-            _actor.FloatText("리셋", UiKit.Muted, size: 40);
+            _actor.FloatText("리셋", UiKit.Muted, size: SandboxActor.NoticeTextSize);
         }
 
         UpdateBar();
         _actor.Flash();
         _actor.FloatText(hit.Damage.ToString(), hit.Knockback != 0 ? UiKit.Accent : Colors.White,
-            size: hit.Knockback != 0 ? 80 : 64);
+            size: hit.Knockback != 0 ? KnockbackDamageTextSize : SandboxActor.FloatTextSize);
         FaceTowards(hit.From);
         _sinceHit = 0;
 
@@ -65,18 +82,18 @@ public sealed partial class SandboxDummy : Node3D
             var away = Position - hit.From;
             away.Y = 0;
             _knockFrom = Position;
-            _knockTo =
-                Position + (away.LengthSquared() > 0.0001f ? away.Normalized() : Vector3.Forward) * hit.Knockback;
+            _knockTo = Position
+                + (away.LengthSquared() > MinLengthSquared ? away.Normalized() : Vector3.Forward) * hit.Knockback;
             _knockT = 0;
             // 끌려올 때는 넘어지지 않는다
-            var isBig = hit.Knockback >= 2.5f;
+            var isBig = hit.Knockback >= BigKnockbackMeters;
             var clip = isBig ? "knockback" : "hit";
-            _actor.Play(clip, blend: 0.05, shouldRestart: true);
+            _actor.Play(clip, blend: HitBlendSeconds, shouldRestart: true);
             _busyFor = _actor.ClipLength(clip);
         }
         else
         {
-            _actor.Play("hit", blend: 0.05, shouldRestart: true);
+            _actor.Play("hit", blend: HitBlendSeconds, shouldRestart: true);
             _busyFor = _actor.ClipLength("hit");
         }
     }
@@ -102,17 +119,17 @@ public sealed partial class SandboxDummy : Node3D
 
         var toHome = _home - Position;
         toHome.Y = 0;
-        var isWalking = _sinceHit > ReturnAfter && toHome.Length() > 0.05f;
+        var isWalking = _sinceHit > ReturnAfter && toHome.Length() > HomeArriveMeters;
         if (isWalking)
         {
             var step = Math.Min(toHome.Length(), ReturnSpeed * (float)delta);
             Position += toHome.Normalized() * step;
-            _actor.TurnTowards(toHome, (float)delta, 8f);
+            _actor.TurnTowards(toHome, (float)delta, ReturnTurnRate);
         }
 
         if (_busyFor <= 0)
         {
-            _actor.Play(isWalking ? "walk" : "idle", blend: 0.2);
+            _actor.Play(isWalking ? "walk" : "idle", blend: WalkBlendSeconds);
         }
     }
 

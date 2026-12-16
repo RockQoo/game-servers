@@ -13,6 +13,10 @@ public readonly record struct SandboxHit(Int32 Target, Int32 Damage, float Knock
 /// </summary>
 public sealed class SandboxJudge
 {
+    private const float MinLengthSquared = 0.0001f;
+    // 끌어당기기는 중심에서 이만큼 떨어진 곳에 멈춘다(m)
+    private const float PullStopMeters = 0.8f;
+
     private readonly List<(double Due, SandboxHit Hit)> _pendingHits = [];
     private readonly List<(double JudgeAt, SandboxCast Cast, Action<Int32> OnJudged)> _areas = [];
 
@@ -32,7 +36,7 @@ public sealed class SandboxJudge
                 continue;
             }
 
-            if (skill.ArcDegrees < 360f && toTarget.LengthSquared() > 0.0001f
+            if (skill.ArcDegrees < SandboxSkill.FullCircleDegrees && toTarget.LengthSquared() > MinLengthSquared
                 && Mathf.RadToDeg(forward.AngleTo(toTarget.Normalized())) > skill.ArcDegrees / 2f)
             {
                 continue;
@@ -101,7 +105,7 @@ public sealed class SandboxJudge
         {
             var toTarget = targets[i] - at;
             toTarget.Y = 0;
-            return toTarget.LengthSquared() < 0.0001f
+            return toTarget.LengthSquared() < MinLengthSquared
                 || Mathf.RadToDeg(forward.AngleTo(toTarget.Normalized())) <= skill.ArcDegrees / 2f;
         });
         var damage = (float)skill.Damage;
@@ -143,7 +147,7 @@ public sealed class SandboxJudge
                 hits++;
                 var toCenter = from - targets[target];
                 toCenter.Y = 0;
-                var knockback = skill.IsPulling ? -Math.Max(0f, toCenter.Length() - 0.8f) : skill.Knockback;
+                var knockback = skill.IsPulling ? -Math.Max(0f, toCenter.Length() - PullStopMeters) : skill.Knockback;
                 _pendingHits.Add((judgeAt + Latency,
                     new SandboxHit(target, skill.Damage, knockback, from, skill.HitStop, skill.Shake)));
             }

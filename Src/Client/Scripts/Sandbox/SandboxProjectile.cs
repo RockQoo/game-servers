@@ -9,6 +9,8 @@ public sealed partial class SandboxProjectile : Node3D
     private const float SpinPerSecond = 18f;
     // 실제 크기(칼 0.37m)는 쿼터뷰에서 안 보여 보이는 것만 키운다(판정과 무관)
     private const float DrawScale = 1.6f;
+    // 칼·도끼(Y 로 긴 모델)를 눕히는 각도
+    private const Int32 LayDownDegrees = 90;
 
     private readonly Node3D _spinner;
     private readonly Vector3 _direction;
@@ -34,7 +36,7 @@ public sealed partial class SandboxProjectile : Node3D
         // 칼·도끼는 Y 로 길다(손잡이가 바닥 쪽): Z 축으로 -90도 돌려 끝이 앞(+X)을 보게. 창은 이미 X 로 길다.
         if (!isLongAxisX)
         {
-            model.RotationDegrees = new Vector3(0, 0, -90);
+            model.RotationDegrees = new Vector3(0, 0, -LayDownDegrees);
         }
 
         _spinner.AddChild(model);
