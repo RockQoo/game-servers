@@ -414,7 +414,7 @@ void CombatResolver::Resolve(const Clock::time_point now)
 
 void CombatResolver::ResolveCasts(const Clock::time_point now)
 {
-    // ── 시전 ── 쏜 적중은 바로 아래에서 같은 틱에 들어간다. 잠금 안에서는 버퍼만 바꾸고 처리는 잠금 밖에서 제자리로 한다.
+    // ── 시전 ── 쏜 적중은 이 뒤 Resolve 의 적중 단계에서 같은 틱에 들어간다. 잠금 안에서는 버퍼만 바꾸고 처리는 잠금 밖에서 제자리로 한다.
     {
         std::scoped_lock lock(_castMutex);
         _resolvingCasts.swap(_casts);
