@@ -85,6 +85,8 @@
     <li>지금은 기술마다 모양(한 대상·원·부채꼴·직선), 시전 시간, 투사체 속도가 <code>Shared/Data/skills.csv</code> 한 파일에 있다.</li>
     <li>시전 기술은 시전을 시작할 때 조준을 정하고, 주변 사람에게 예고(<code>Z2CSkillNotify</code>의 CastStart)를 먼저 보낸 뒤, 시전이 끝날 때 그 조준대로 판정한다.</li>
     <li>투사체는 쏠 때 출발 알림(Launch)을 보내고 날아가는 시간이 지난 뒤에 맞는다. 시전 중에 움직이면 시전이 취소된다.</li>
+    <li>2026-12-16부터 공격 요청에 캐릭터가 보는 방향이 실린다. 부채꼴·직선·원 기술은 대상이 없어도 그 방향으로 나간다(④ 5).</li>
+    <li>같은 날부터 기술마다 타격 시각 목록(<code>hit_times_ms</code>)이 있고, 서버는 그 시각마다 그때 모양 안의 대상을 다시 찾아 판정한다.</li>
   </ul>
   <div class="nums">
     <div class="num"><small>남의 공격 결과 중 예고를 먼저 받은 비율</small><s>0%</s> → <strong>47%</strong></div>
@@ -257,6 +259,29 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
     <li>이 식이 맞아야 범위 기술 대상을 시전자 주변 3x3 셀(Near)에서만 찾아도 빠지는 대상이 없다.</li>
     <li>맞았다는 알림도 이 식 덕분에 공격한 사람에게 닿는다.</li>
   </ul>
+
+  <h3>5. 대상 없는 시전과 타격 시각(2026-12-16)</h3>
+  <svg viewBox="0 0 960 150" role="img" aria-label="시전, 동작 시작, 타격 시각의 시간선">
+    <text x="20" y="22" font-size="13" font-weight="700">휩쓸기 한 번(시전 0.3초, 타격 시각 0.65초)</text>
+    <line class="ln" x1="60" y1="70" x2="900" y2="70"/>
+    <rect class="k1" x="60" y="52" width="180" height="36" rx="6"/><text x="72" y="75" font-size="12">시전: 움직이면 취소</text>
+    <rect class="k2" x="240" y="52" width="390" height="36" rx="6"/><text x="252" y="75" font-size="12">동작: 쓰러지거나 존을 옮기면 남은 타격 없음</text>
+    <text x="60" y="110" font-size="11.5">요청 · CastStart</text>
+    <text x="240" y="110" font-size="11.5">시전 끝 · Swing</text>
+    <text x="630" y="110" font-size="11.5" class="tg">0.95초 · 판정 · 결과</text>
+    <text x="20" y="138" font-size="11.5" class="m">타격 시각은 동작 시작(시전 끝)부터 잰다. 여러 개면 시각마다 판정과 결과가 하나씩 나간다.</text>
+  </svg>
+<pre>while (cast.nextHit &lt; spec.HitCount() &amp;&amp; cast.castEndAt + HitOffset(spec, cast.nextHit) &lt;= now)
+{
+    ++cast.nextHit;
+    Fire(*caster, cast, now);   // 시전 시작 때 고정한 조준으로 그때 모양 안의 대상을 다시 찾는다
+}</pre>
+  <ul>
+    <li>공격 요청(<code>C2ZAttack</code>) 끝에 보는 방향(<code>aimDir</code>, 길이 1)이 붙었다. 서버는 길이가 1에서 0.01 넘게 벗어나거나 숫자가 아니면 <code>BadAim</code>(9)으로 거절한다.</li>
+    <li>부채꼴·직선·원(대상 자리) 기술은 대상이 0이면 그 방향으로 나가고, 원은 그쪽으로 사거리만큼 앞이 중심이다. 한 대상 기술은 여전히 대상이 있어야 한다.</li>
+    <li>범위 기술은 시전 큐가 시전이 끝난 뒤에도 남아 타격 시각마다 쏜다. 첫 타격이 0보다 늦으면 동작을 시작할 때 둘레에 <code>Swing</code>(4)을 먼저 보낸다.</li>
+    <li>한 대상 기술은 사거리를 요청 때 한 번 보고 타격 시각마다 적중을 하나씩 넣는다. 그 사이 공격자가 쓰러지면 남은 적중은 버린다.</li>
+  </ul>
 </section>
 
 <!-- ⑤ 설정·데이터 -->
@@ -325,7 +350,8 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
     <li>서버(<code>Data/SkillTable</code>)와 클라이언트·봇(<code>Net/SkillTable.cs</code>)이 같은 <code>skills.csv</code>를 읽는다. 값이 틀리면 파일과 줄 번호를 찍고 서버가 뜨지 않는다.</li>
     <li>직업은 <code>classes.csv</code>의 <code>skills</code> 열에 기술 번호를 적는다. 첫 번째가 기본 공격이다.</li>
     <li>키 4의 반사 처치(<code>reflect_kill</code>)는 나중에 더한 것이다(<a href="farming.html">사냥터 몰이</a>).</li>
-    <li><code>Z2CSkillNotify</code>(1014번)는 38바이트이고, 단계는 CastStart(시전 시작)·CastCancel(취소)·Launch(투사체 출발)·EffectStart(자기 효과) 넷이다.</li>
+    <li><code>Z2CSkillNotify</code>(1014번)는 38바이트이고, 단계는 CastStart(시전 시작)·CastCancel(취소)·Launch(투사체 출발)·EffectStart(자기 효과)·Swing(동작 시작) 다섯이다.</li>
+    <li>타격 시각은 <code>skills.csv</code>의 <code>hit_times_ms</code> 열이다. 지금 기술은 예전 클라이언트 전용 <code>hit_ms</code> 값을 그대로 옮겨 타격이 하나씩이다(베기 250, 휩쓸기 650, 관통 찌르기 330, 번개 창 120, 나머지 0).</li>
   </ul>
   <details>
     <summary>기술 표와 상수 표</summary>
@@ -345,6 +371,8 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
       <tr><td><code>Common::kGhostRangeSlack</code></td><td>3</td><td>경계 너머 대상(고스트)에 더 주는 여유. 고스트 위치는 약 두 틱 늦다</td></tr>
       <tr><td><code>Common::kMaxPlayerAttackRange</code></td><td>20.5</td><td>플레이어 기술이 닿는 곳의 상한. 셀 25 − 3 − 1.5</td></tr>
       <tr><td><code>Common::kCastMoveTolerance</code></td><td>0.25</td><td>시전 중 이만큼 넘게 움직이면 취소</td></tr>
+      <tr><td><code>Common::kMaxSkillHits</code></td><td>8</td><td>기술 하나의 타격 시각 수 상한</td></tr>
+      <tr><td><code>Common::kAimDirectionTolerance</code></td><td>0.01</td><td>공격 요청의 보는 방향 길이가 1에서 이만큼까지 벗어나도 받는다</td></tr>
       <tr><td><code>Common::kMonsterAttackSkill</code></td><td>255</td><td>몬스터 기본 공격에 예약한 기술 번호. 수치는 <code>monsters.csv</code>에 있다</td></tr>
     </table>
     <ul>
@@ -522,6 +550,23 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
         <li><b>고름</b>: 원 중심(대상 위치)·부채꼴·직선 방향을 시전 시작 때 정하고 끝까지 쓴다. 예고한 그 자리로 판정하는 것이 이 단계의 목적이다.</li>
         <li><b>버림</b>: 끝날 때 대상 위치를 따라감. 예고가 거짓말이 되고 피할 수 없다.</li>
         <li>테스트가 시전 중 원 밖으로 간 대상은 맞지 않는 것을 본다.</li>
+      </ul>
+    </div>
+    <div class="decision">
+      <h3>보는 방향 -- 조준점 대신 길이 1 방향(2026-12-16)</h3>
+      <ul>
+        <li><b>고름</b>: 공격 요청에 방향을 싣고, 서버가 자기가 아는 시전자 위치에서 그 방향으로 모양을 놓는다. 클라이언트 위치가 서버와 조금 달라도 방향은 그대로다.</li>
+        <li><b>버림</b>: 조준점(월드 좌표). 시전자 가까이 찍힌 점은 위치 차이만큼 방향이 크게 틀어지고, 원 기술의 중심 거리를 클라이언트가 정하게 된다.</li>
+        <li>대상이 있으면 지금처럼 대상 자리로 조준하고 방향은 쓰지 않는다. 방향은 늘 채우는 필드라 틀린 값은 대상이 있어도 거절한다.</li>
+      </ul>
+    </div>
+    <div class="decision">
+      <h3>타격 시각 -- 동작 시작(시전 끝)부터 잰다(2026-12-16)</h3>
+      <ul>
+        <li><b>고름</b>: 시전이 끝나 동작을 시작한 때부터 잰다. 전투 샌드박스가 클립 안의 시각으로 잰 값과 예전 <code>hit_ms</code> 값을 그대로 쓸 수 있고, 시전 시간을 바꿔도 타격 시각을 다시 계산하지 않는다.</li>
+        <li><b>버림</b>: 요청 순간부터 재기. 관통 찌르기(시전 0.5초, 닿는 때 0.33초)처럼 시전보다 짧은 값이 생겨 옮길 때마다 더해야 한다.</li>
+        <li>움직임 취소는 시전 동안만 본다. 동작이 시작된 뒤 조준은 이미 고정이라 움직여도 남은 타격은 나간다. 쓰러짐과 존 이동은 남은 타격을 멈춘다.</li>
+        <li>판정이 늦어진 만큼 클라이언트는 결과를 받고 다시 늦추지 않는다. Swing이나 내 예측으로 먼저 튼 동작은 결과가 와도 다시 틀지 않아, 칼이 닿는 순간까지 남은 시간이 거의 0이다.</li>
       </ul>
     </div>
     <div class="decision">
