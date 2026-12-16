@@ -103,6 +103,14 @@ private:
     void OnEnterZone(Common::ZoneId zoneId);
     void UseSkill(Common::SkillId skillId);
     void OnAttackRejected(const Common::Z2CAttackRejected& rejected);
+    void OnUnitAppear(const Common::Z2CUnitAppear& appear);
+    void OnUnitDisappear(const Common::Z2CUnitDisappear& gone);
+    void OnMoveNotify(const Common::Z2CMoveNotify& moves);
+    void OnAttackNotify(const Common::Z2CAttackNotify& attack);
+    void OnRespawnNotify(const Common::Z2CRespawnNotify& respawn);
+    void OnTaskResult(const Common::Z2CTaskResult& result);
+    void OnHpNotify(const Common::Z2CHpNotify& notify);
+    void OnLevelUpNotify(const Common::Z2CLevelUpNotify& levelUp);
     void Act(Clock::time_point now);
     void StepToward(const Common::Position& goal, float stopAt, Clock::time_point now);
     void PickRandomWaypoints();

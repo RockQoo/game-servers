@@ -61,55 +61,14 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
         CommitBytes bytes;
         if (!HasError() && !IsEmpty())
         {
-            try
-            {
-                if (auto made = MakeTaskRecords())
-                {
-                    bytes = MakeCommitBytes(std::move(*made));
-                }
-                else
-                {
-                    SetError(made.error());
-                }
-            }
-            // 상태부터 바꾸고 로그는 뒤에 삼키며 쓴다: 로그 할당이 던지면 롤백을 건너뛴다.
-            catch (...)
-            {
-                SetError(EErrorCode::TaskWriteFailed);
-                LogCaughtNoThrow("보낼 바이트 만드는 중 예외 -- 작업 단위를 롤백한다",
-                                 "보낼 바이트 만드는 중 알 수 없는 예외 -- 작업 단위를 롤백한다");
-            }
+            bytes = TryMakeCommitBytes();
         }
 
         if (HasError())
         {
             stage = "롤백 중";
 
-            _ownerUnit->RollbackUoW(*this);
-            const auto rolledBack = Tasks().size();
-            ClearTasks();
-            RunOnRolledBack();
-
-            // 요청 번호 0(우편 만료·처치 즉시 지급)은 알리지 않는다: 짝지을 요청도 바뀐 것도 없다. 클라이언트·봇도 그 오류는 버린다.
-            if (_requestPacketId != 0)
-            {
-                HitFaultPointForTest(EFaultPointForTest::BeforeErrorResult);
-                SendTaskError(GetError());
-                // 요청 실패(골드 부족 등)는 흔해 Debug 로만.
-                LogNoThrow([&] {
-                    LOG.Debug(ELogCategory::Zone, "ZoneUnitOfWork 실패로 롤백")
-                        .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestPacketId", _requestPacketId)
-                        .KV("ErrorCode", GetError());
-                });
-                return;
-            }
-
-            // 서버가 연 작업의 실패는 여기가 유일한 흔적이라 Warning. 우편 만료는 다시 시도를 미뤄 이 로그도 그 간격으로만 남는다.
-            LogNoThrow([&] {
-                LOG.Warning(ELogCategory::Zone, "서버가 연 작업 실패로 롤백")
-                    .KV("UnitId", _ownerUnit->GetUnitId()).KV("ErrorCode", GetError())
-                    .KV("RolledBackTasks", rolledBack);
-            });
+            RollbackAndReport();
             return;
         }
 
@@ -142,6 +101,58 @@ ZoneUnitOfWork::~ZoneUnitOfWork() noexcept
                 });
         });
     }
+}
+
+ZoneUnitOfWork::CommitBytes ZoneUnitOfWork::TryMakeCommitBytes()
+{
+    try
+    {
+        if (auto made = MakeTaskRecords())
+        {
+            return MakeCommitBytes(std::move(*made));
+        }
+        else
+        {
+            SetError(made.error());
+        }
+    }
+    // 상태부터 바꾸고 로그는 뒤에 삼키며 쓴다: 로그 할당이 던지면 롤백을 건너뛴다.
+    catch (...)
+    {
+        SetError(EErrorCode::TaskWriteFailed);
+        LogCaughtNoThrow("보낼 바이트 만드는 중 예외 -- 작업 단위를 롤백한다",
+                         "보낼 바이트 만드는 중 알 수 없는 예외 -- 작업 단위를 롤백한다");
+    }
+    return {};
+}
+
+void ZoneUnitOfWork::RollbackAndReport()
+{
+    _ownerUnit->RollbackUoW(*this);
+    const auto rolledBack = Tasks().size();
+    ClearTasks();
+    RunOnRolledBack();
+
+    // 요청 번호 0(우편 만료·처치 즉시 지급)은 알리지 않는다: 짝지을 요청도 바뀐 것도 없다. 클라이언트·봇도 그 오류는 버린다.
+    if (_requestPacketId != 0)
+    {
+        HitFaultPointForTest(EFaultPointForTest::BeforeErrorResult);
+        SendTaskError(GetError());
+        // 요청 실패(골드 부족 등)는 흔해 Debug 로만.
+        LogNoThrow([&] {
+            LOG.Debug(ELogCategory::Zone, "ZoneUnitOfWork 실패로 롤백")
+                .KV("UnitId", _ownerUnit->GetUnitId()).KV("RequestPacketId", _requestPacketId)
+                .KV("ErrorCode", GetError());
+        });
+        return;
+    }
+
+    // 서버가 연 작업의 실패는 여기가 유일한 흔적이라 Warning. 우편 만료는 다시 시도를 미뤄 이 로그도 그 간격으로만 남는다.
+    LogNoThrow([&] {
+        LOG.Warning(ELogCategory::Zone, "서버가 연 작업 실패로 롤백")
+            .KV("UnitId", _ownerUnit->GetUnitId()).KV("ErrorCode", GetError())
+            .KV("RolledBackTasks", rolledBack);
+    });
 }
 
 std::expected<std::vector<Common::TaskRecord>, EErrorCode> ZoneUnitOfWork::MakeTaskRecords() const

@@ -835,6 +835,13 @@
       "count": 1
     },
     {
+      "fingerprint": "c3dbd0d03a60e093f91e8646b2a0ca82",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
+      "text": "void BindParameters(void* stmt, const DbCommand& command, std::vector<BoundValue>& buffers,",
+      "count": 1
+    },
+    {
       "fingerprint": "cc6161774b0a28e7214937b71e30d1b6",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Db/DbConnection.cpp",

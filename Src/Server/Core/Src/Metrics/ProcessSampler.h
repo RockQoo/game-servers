@@ -80,7 +80,12 @@ namespace Core
                                              ^ key.threadId);
             }
         };
-        std::unordered_map<ThreadKey, std::string, ThreadKeyHash> _names;
+        using ThreadNameMap = std::unordered_map<ThreadKey, std::string, ThreadKeyHash>;
+
+        // 캐시에 있으면 그 이름, 없으면 읽는다. 이번 표본에 남길 이름은 seenThreadNames 에 담는다.
+        [[nodiscard]] std::string ThreadNameFor(const ThreadKey& key, int64_t now100ns, ThreadNameMap& seenThreadNames);
+
+        ThreadNameMap _names;
         std::vector<std::byte> _queryBytes;
         uint64_t _nameReads{0};
     };

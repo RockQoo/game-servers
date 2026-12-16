@@ -140,6 +140,57 @@ namespace
         return true;
     }
 
+    using BoundValue = std::variant<SQLBIGINT, SQLCHAR, std::wstring>;
+
+    // 커맨드 인자를 3번부터 바인딩한다. 바인딩한 버퍼는 실행이 끝날 때까지 주소가 그대로여야 한다 --
+    // 호출한 쪽이 buffers·indicators 를 실행 뒤까지 들고 있고, reserve 로 재할당을 막는다.
+    void BindParameters(void* stmt, const DbCommand& command, std::vector<BoundValue>& buffers,
+                        std::vector<SQLLEN>& indicators)
+    {
+        indicators.assign(command.params.size(), 0);
+        buffers.reserve(command.params.size());
+        // 부하 지표(켰을 때만): 인자마다 바인딩 칸 하나(문자열은 넓은 문자 사본)
+        Core::CountAlloc(Core::EAllocSite::Db, command.params.size());
+
+        for (const auto [index, param] : std::views::enumerate(command.params))
+        {
+            const auto position = static_cast<SQLUSMALLINT>(index + 3);
+            auto& indicator = indicators[static_cast<size_t>(index)];
+
+            auto& bound = buffers.emplace_back(std::visit(
+                Overloaded{
+                    [](const int64_t value) -> BoundValue { return static_cast<SQLBIGINT>(value); },
+                    [](const uint8_t value) -> BoundValue { return static_cast<SQLCHAR>(value); },
+                    [](const std::string& value) -> BoundValue { return Utf8ToWide(value); },
+                },
+                param));
+
+            const SQLRETURN ret = std::visit(
+                Overloaded{
+                    [&](SQLBIGINT& value)
+                    {
+                        return SQLBindParameter(stmt, position, SQL_PARAM_INPUT, SQL_C_SBIGINT, SQL_BIGINT, 0, 0,
+                                                &value, 0, &indicator);
+                    },
+                    [&](SQLCHAR& value)
+                    {
+                        return SQLBindParameter(stmt, position, SQL_PARAM_INPUT, SQL_C_UTINYINT, SQL_TINYINT, 0, 0,
+                                                &value, 0, &indicator);
+                    },
+                    [&](std::wstring& text)
+                    {
+                        // 길이를 바이트로 준다(SQL_NTS 아님): 값 안의 NUL 에서 드라이버가 끊으면 DB 값이 달라진다.
+                        indicator = static_cast<SQLLEN>(text.size() * sizeof(wchar_t));
+                        return SQLBindParameter(stmt, position, SQL_PARAM_INPUT, SQL_C_WCHAR, SQL_WVARCHAR,
+                                                text.empty() ? 1 : text.size(), 0, text.data(),
+                                                static_cast<SQLLEN>((text.size() + 1) * sizeof(wchar_t)), &indicator);
+                    },
+                },
+                bound);
+            ThrowIfFailed(ret, SQL_HANDLE_STMT, stmt, std::format("{}번 파라미터 바인딩 실패", position));
+        }
+    }
+
     // 버퍼보다 긴 값은 나눠 오므로 끝까지 반복한다. 한 번만 읽으면 상한(1024자)을 꽉 채운 값부터
     // 끝이 잘리고, 잘림 신호(SQL_SUCCESS_WITH_INFO)도 성공으로 보여 조용히 넘어간다.
     [[nodiscard]] std::string ReadTextColumn(void* statement, const SQLUSMALLINT column)
@@ -403,51 +454,10 @@ namespace Core
                                        &transIndicator),
                       SQL_HANDLE_STMT, stmt, "@is_trans_outside 바인딩 실패");
 
-        // 바인딩한 버퍼는 실행이 끝날 때까지 주소가 그대로여야 한다 -- reserve 로 재할당을 막는다.
-        using BoundValue = std::variant<SQLBIGINT, SQLCHAR, std::wstring>;
+        // 바인딩한 버퍼는 실행이 끝날 때까지 주소가 그대로여야 한다 -- 실행 뒤까지 여기서 들고 있는다.
         std::vector<BoundValue> buffers;
-        std::vector<SQLLEN> indicators(command.params.size(), 0);
-        buffers.reserve(command.params.size());
-        // 부하 지표(켰을 때만): 인자마다 바인딩 칸 하나(문자열은 넓은 문자 사본)
-        CountAlloc(EAllocSite::Db, command.params.size());
-
-        for (const auto [index, param] : std::views::enumerate(command.params))
-        {
-            const auto position = static_cast<SQLUSMALLINT>(index + 3);
-            auto& indicator = indicators[static_cast<size_t>(index)];
-
-            auto& bound = buffers.emplace_back(std::visit(
-                Overloaded{
-                    [](const int64_t value) -> BoundValue { return static_cast<SQLBIGINT>(value); },
-                    [](const uint8_t value) -> BoundValue { return static_cast<SQLCHAR>(value); },
-                    [](const std::string& value) -> BoundValue { return Utf8ToWide(value); },
-                },
-                param));
-
-            const SQLRETURN ret = std::visit(
-                Overloaded{
-                    [&](SQLBIGINT& value)
-                    {
-                        return SQLBindParameter(stmt, position, SQL_PARAM_INPUT, SQL_C_SBIGINT, SQL_BIGINT, 0, 0,
-                                                &value, 0, &indicator);
-                    },
-                    [&](SQLCHAR& value)
-                    {
-                        return SQLBindParameter(stmt, position, SQL_PARAM_INPUT, SQL_C_UTINYINT, SQL_TINYINT, 0, 0,
-                                                &value, 0, &indicator);
-                    },
-                    [&](std::wstring& text)
-                    {
-                        // 길이를 바이트로 준다(SQL_NTS 아님): 값 안의 NUL 에서 드라이버가 끊으면 DB 값이 달라진다.
-                        indicator = static_cast<SQLLEN>(text.size() * sizeof(wchar_t));
-                        return SQLBindParameter(stmt, position, SQL_PARAM_INPUT, SQL_C_WCHAR, SQL_WVARCHAR,
-                                                text.empty() ? 1 : text.size(), 0, text.data(),
-                                                static_cast<SQLLEN>((text.size() + 1) * sizeof(wchar_t)), &indicator);
-                    },
-                },
-                bound);
-            ThrowIfFailed(ret, SQL_HANDLE_STMT, stmt, std::format("{}번 파라미터 바인딩 실패", position));
-        }
+        std::vector<SQLLEN> indicators;
+        BindParameters(stmt, command, buffers, indicators);
 
         auto callStatement = MakeCallStatement(command);
         const SQLRETURN executeResult = SQLExecDirectW(stmt, reinterpret_cast<SQLWCHAR*>(callStatement.data()),

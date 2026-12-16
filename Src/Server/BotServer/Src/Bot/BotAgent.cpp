@@ -207,35 +207,9 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
             _myId = Common::UnitId{notify.playerId.Value()};
             OnEnterZone(notify.zoneId);
         },
-        [&](const Common::Z2CUnitAppear& appear)
-        {
-            for (const auto& info : appear.units)
-            {
-                if (info.unitId != _myId)
-                {
-                    _units[info.unitId.Value()] = Unit{info.kind, info.variant, info.position, info.hp};
-                }
-            }
-        },
-        [&](const Common::Z2CUnitDisappear& gone)
-        {
-            for (const auto unitId : gone.unitIds)
-            {
-                _units.erase(unitId.Value());
-                _memory.pickupSentTimes.erase(unitId.Value());
-                _memory.refusedLoots.erase(unitId.Value());
-            }
-        },
-        [&](const Common::Z2CMoveNotify& moves)
-        {
-            for (const auto& move : moves.moves)
-            {
-                if (const auto found = _units.find(move.unitId.Value()); found != _units.end())
-                {
-                    found->second.at = move.position;
-                }
-            }
-        },
+        [&](const Common::Z2CUnitAppear& appear) { OnUnitAppear(appear); },
+        [&](const Common::Z2CUnitDisappear& gone) { OnUnitDisappear(gone); },
+        [&](const Common::Z2CMoveNotify& moves) { OnMoveNotify(moves); },
         // 서버가 받아들인 마지막 좌표에서 다시 걷는다(클라이언트와 같다).
         [&](const Common::Z2CMoveCorrect& correct)
         {
@@ -243,63 +217,11 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
             Send(Common::C2ZMove{.move = _self});
             _lastMoveSentAt = now;
         },
-        [&](const Common::Z2CAttackNotify& attack)
-        {
-            // 내 HP 는 Z2CHpNotify 와 같은 이유로 옛 존 통지를 버린다(남의 HP 는 그대로).
-            if (attack.target == _myId)
-            {
-                if (attack.zoneId == _zoneId)
-                {
-                    _hp = attack.targetHp;
-                }
-            }
-            else if (const auto found = _units.find(attack.target.Value()); found != _units.end())
-            {
-                found->second.hp = attack.targetHp;
-            }
-        },
+        [&](const Common::Z2CAttackNotify& attack) { OnAttackNotify(attack); },
         [&](const Common::Z2CAttackRejected& rejected) { OnAttackRejected(rejected); },
-        [&](const Common::Z2CRespawnNotify& respawn)
-        {
-            if (respawn.unitId == _myId)
-            {
-                // 쓰러진 자리가 아니라 부활 지점에서 다시 걷는다.
-                _self = respawn.position;
-                _hp = respawn.hp;
-                _maxHp = std::max(_maxHp, respawn.hp);
-            }
-            else if (const auto found = _units.find(respawn.unitId.Value()); found != _units.end())
-            {
-                found->second.at = respawn.position;
-                found->second.hp = respawn.hp;
-            }
-        },
-        [&](const Common::Z2CTaskResult& result)
-        {
-            if (result.requestPacketId == std::to_underlying(PacketId::C2ZPickup)
-                && result.errorCode != static_cast<int32_t>(Common::EErrorCode::Success) && _lastPickup)
-            {
-                _memory.refusedLoots.insert(_lastPickup->Value());
-            }
-        },
-        [&](const Common::Z2CHpNotify& notify)
-        {
-            // 옛 존의 내 HP(둘레 묶음)는 새 존 입장 HP 보다 늦게 닿을 수 있어 존 번호로 버린다.
-            if (notify.unitId == _myId)
-            {
-                if (notify.zoneId != _zoneId)
-                {
-                    return;
-                }
-                _hp = notify.hp;
-                _maxHp = notify.maxHp;
-                _isHpKnown = true;
-            }
-            else if (const auto found = _units.find(notify.unitId.Value()); found != _units.end())
-            {
-                found->second.hp = notify.hp;
-            }
-        },
+        [&](const Common::Z2CRespawnNotify& respawn) { OnRespawnNotify(respawn); },
+        [&](const Common::Z2CTaskResult& result) { OnTaskResult(result); },
+        [&](const Common::Z2CHpNotify& notify) { OnHpNotify(notify); },
         // 옛 존 통지는 새 존 입장보다 늦게 닿을 수 있어 존 번호로 먼저 버린다. 순번은 넘침을 견디게 차이로 비교한다.
         [&](const Common::Z2CMpNotify& notify)
         {
@@ -309,18 +231,112 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
                 _mp = notify.mp;
             }
         },
-        [&](const Common::Z2CLevelUpNotify& levelUp)
-        {
-            if (levelUp.unitId == _myId)
-            {
-                _hp = levelUp.hp;
-                _maxHp = levelUp.maxHp;
-            }
-        },
+        [&](const Common::Z2CLevelUpNotify& levelUp) { OnLevelUpNotify(levelUp); },
     };
     if (Common::VisitClientWorldPacket(frame.packetId, frame.payloadBytes, visitor) == Core::EPacketVisit::NotHandled)
     {
         std::ignore = Common::VisitClientZonePacket(frame.packetId, frame.payloadBytes, visitor);
+    }
+}
+
+void BotAgent::OnUnitAppear(const Common::Z2CUnitAppear& appear)
+{
+    for (const auto& info : appear.units)
+    {
+        if (info.unitId != _myId)
+        {
+            _units[info.unitId.Value()] = Unit{info.kind, info.variant, info.position, info.hp};
+        }
+    }
+}
+
+void BotAgent::OnUnitDisappear(const Common::Z2CUnitDisappear& gone)
+{
+    for (const auto unitId : gone.unitIds)
+    {
+        _units.erase(unitId.Value());
+        _memory.pickupSentTimes.erase(unitId.Value());
+        _memory.refusedLoots.erase(unitId.Value());
+    }
+}
+
+void BotAgent::OnMoveNotify(const Common::Z2CMoveNotify& moves)
+{
+    for (const auto& move : moves.moves)
+    {
+        if (const auto found = _units.find(move.unitId.Value()); found != _units.end())
+        {
+            found->second.at = move.position;
+        }
+    }
+}
+
+void BotAgent::OnAttackNotify(const Common::Z2CAttackNotify& attack)
+{
+    // 내 HP 는 Z2CHpNotify 와 같은 이유로 옛 존 통지를 버린다(남의 HP 는 그대로).
+    if (attack.target == _myId)
+    {
+        if (attack.zoneId == _zoneId)
+        {
+            _hp = attack.targetHp;
+        }
+    }
+    else if (const auto found = _units.find(attack.target.Value()); found != _units.end())
+    {
+        found->second.hp = attack.targetHp;
+    }
+}
+
+void BotAgent::OnRespawnNotify(const Common::Z2CRespawnNotify& respawn)
+{
+    if (respawn.unitId == _myId)
+    {
+        // 쓰러진 자리가 아니라 부활 지점에서 다시 걷는다.
+        _self = respawn.position;
+        _hp = respawn.hp;
+        _maxHp = std::max(_maxHp, respawn.hp);
+    }
+    else if (const auto found = _units.find(respawn.unitId.Value()); found != _units.end())
+    {
+        found->second.at = respawn.position;
+        found->second.hp = respawn.hp;
+    }
+}
+
+void BotAgent::OnTaskResult(const Common::Z2CTaskResult& result)
+{
+    if (result.requestPacketId == std::to_underlying(PacketId::C2ZPickup)
+        && result.errorCode != static_cast<int32_t>(Common::EErrorCode::Success) && _lastPickup)
+    {
+        _memory.refusedLoots.insert(_lastPickup->Value());
+    }
+}
+
+void BotAgent::OnHpNotify(const Common::Z2CHpNotify& notify)
+{
+    // 옛 존의 내 HP(둘레 묶음)는 새 존 입장 HP 보다 늦게 닿을 수 있어 존 번호로 버린다.
+    if (notify.unitId == _myId)
+    {
+        if (notify.zoneId != _zoneId)
+        {
+            return;
+        }
+        _hp = notify.hp;
+        _maxHp = notify.maxHp;
+        _isHpKnown = true;
+    }
+    else if (const auto found = _units.find(notify.unitId.Value()); found != _units.end())
+    {
+        found->second.hp = notify.hp;
+    }
+}
+
+void BotAgent::OnLevelUpNotify(const Common::Z2CLevelUpNotify& levelUp)
+{
+    if (levelUp.unitId == _myId)
+    {
+        _hp = levelUp.hp;
+        _maxHp = levelUp.maxHp;
     }
 }
 

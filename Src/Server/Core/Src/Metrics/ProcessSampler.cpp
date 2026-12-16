@@ -130,8 +130,6 @@ namespace Core
             FILETIME nowTime{};
             ::GetSystemTimeAsFileTime(&nowTime);
             const int64_t now100ns = ToInt64(nowTime);
-            constexpr int64_t kSettle100ns =
-                std::chrono::duration_cast<std::chrono::nanoseconds>(kNameSettleTime).count() / 100;
             size_t offset = 0;
             for (;;)
             {
@@ -142,7 +140,7 @@ namespace Core
                     sample.privateBytes = static_cast<uint64_t>(process->PrivatePageCount);
                     const auto* const threads = reinterpret_cast<const SystemThreadInformation*>(process + 1);
                     sample.threads.reserve(process->NumberOfThreads);
-                    std::unordered_map<ThreadKey, std::string, ThreadKeyHash> seenThreadNames;
+                    ThreadNameMap seenThreadNames;
                     seenThreadNames.reserve(process->NumberOfThreads);
                     for (ULONG index = 0; index < process->NumberOfThreads; ++index)
                     {
@@ -151,21 +149,7 @@ namespace Core
                             .threadId = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(thread.uniqueThread)),
                             .createTime100ns = thread.createTime.QuadPart,
                         };
-                        std::string name;
-                        if (const auto cached = _names.find(key); cached != _names.end())
-                        {
-                            name = cached->second;
-                            seenThreadNames.emplace(key, name);
-                        }
-                        else
-                        {
-                            name = ReadThreadName(key.threadId);
-                            ++_nameReads;
-                            if (!name.empty() || now100ns - key.createTime100ns >= kSettle100ns)
-                            {
-                                seenThreadNames.emplace(key, name);
-                            }
-                        }
+                        std::string name = ThreadNameFor(key, now100ns, seenThreadNames);
                         sample.threads.push_back(ThreadSample{
                             .threadId = key.threadId,
                             .createTime100ns = key.createTime100ns,
@@ -186,6 +170,26 @@ namespace Core
             }
         }
         return sample;
+    }
+
+    std::string ProcessSampler::ThreadNameFor(const ThreadKey& key, const int64_t now100ns,
+                                              ThreadNameMap& seenThreadNames)
+    {
+        constexpr int64_t kSettle100ns =
+            std::chrono::duration_cast<std::chrono::nanoseconds>(kNameSettleTime).count() / 100;
+        if (const auto cached = _names.find(key); cached != _names.end())
+        {
+            seenThreadNames.emplace(key, cached->second);
+            return cached->second;
+        }
+
+        std::string name = ReadThreadName(key.threadId);
+        ++_nameReads;
+        if (!name.empty() || now100ns - key.createTime100ns >= kSettle100ns)
+        {
+            seenThreadNames.emplace(key, name);
+        }
+        return name;
     }
 
     ProcessDelta ProcessSampler::Diff(const ProcessSample& prev, const ProcessSample& now)

@@ -96,6 +96,12 @@ private:
     // 그 링크의 보내기 상한으로 만든다(넘으면 CoreException).
     [[nodiscard]] CommitBytes MakeCommitBytes(std::vector<Common::TaskRecord>&& records) const;
 
+    // 소멸자의 판정 전 단계: 못 만들거나 던지면 오류로 표시하고 빈 값을 돌려 롤백으로 보낸다.
+    [[nodiscard]] CommitBytes TryMakeCommitBytes();
+
+    // 소멸자의 롤백 단계: 되돌리고, 요청이 있으면 오류 결과를 보내고, 로그를 남긴다. 예외는 소멸자의 바깥 catch 로 간다.
+    void RollbackAndReport();
+
     void RunOnCommitted() noexcept;
     void RunOnRolledBack() noexcept;
     void RunOnFinished() noexcept;
