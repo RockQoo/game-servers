@@ -270,50 +270,65 @@ public sealed partial class Bot
 
     private void TryAttack(double now)
     {
-        // 뒤 칸부터 = 큰 기술 먼저.
-        var last = options.Skills == "basic" ? 0 : _class.Skills.Count - 1;
-        for (var index = last; index >= 0; index--)
+        var canUseQuick = options.Skills != "basic";
+        if (canUseQuick && TryReflect(now))
         {
-            var skill = _class.Skills[index];
-            // MP 가 모자란 기술은 건너뛴다(서버가 NotEnoughMp 로 거절한다). 기본 공격은 0 이라 늘 남는다.
-            if (skill.MpCost > _mp)
-            {
-                continue;
-            }
-
-            // 반사 처치는 대상이 없어 몬스터가 ReflectNear 안에 있을 때만 켠다.
-            if (skill.IsSelf)
-            {
-                if (SelfSkillCooldown.CanSend(_cast.IsCasting(now), now, _skillReadyTimes[index])
-                    && Nearest(UnitKind.Monster, ReflectNear) is not null)
-                {
-                    _skillReadyTimes[index] =
-                        _selfSkill.OnSent(skill.Id, index, _skillReadyTimes[index], now, skill.Cooldown);
-                    // 자기 효과는 방향을 쓰지 않지만 서버는 늘 길이 1 을 본다
-                    Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id, new Packets.Direction(1f, 0f)));
-                    Interlocked.Increment(ref Stats.Attacks);
-                    // ReflectsUsed 는 여기가 아니라 EffectStart 에서 센다
-                    return;
-                }
-
-                continue;
-            }
-
-            // 시전 기술은 서 있을 때만 -- 막 멈춘 직후엔 마지막 이동 요청이 다음 서버 틱에 들어가 시전이 취소된다.
-            var isWalking = _movingSince >= 0 || now - _lastStepAt < StandStillBeforeCast;
-            if (now < _skillReadyTimes[index] || (skill.CastMs > 0 && isWalking) ||
-                Nearest(UnitKind.Monster, skill.Range, shouldIncludeOtherZones: true) is not { } target)
-            {
-                continue;
-            }
-
-            _skillReadyTimes[index] = AttackCooldown.OnSent(now, skill.Cooldown);
-            _cast.OnSent(skill, now);
-            Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Id : 0, skill.Id,
-                Packets.AimToward(_x, _y, target.X, target.Y)));
-            Interlocked.Increment(ref Stats.Attacks);
             return;
         }
+
+        if (_cast.IsCasting(now)
+            || Nearest(UnitKind.Monster, SkillTable.MaxReach, shouldIncludeOtherZones: true) is not { } target)
+        {
+            return;
+        }
+
+        // 시전 기술은 서 있을 때만 -- 막 멈춘 직후엔 마지막 이동 요청이 다음 서버 틱에 들어가 시전이 취소된다.
+        var isWalking = _movingSince >= 0 || now - _lastStepAt < StandStillBeforeCast;
+        var index = SkillPicker.Pick(_class.Skills, _class.BasicSkills.Count, _skillReadyTimes, now, target.Distance,
+            -AimRangeMargin, _mp, isStanding: !isWalking, _basicsSinceQuick,
+            canUseQuick);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var skill = _class.Skills[index];
+        _basicsSinceQuick = index < _class.BasicSkills.Count ? _basicsSinceQuick + 1 : 0;
+        _skillReadyTimes[index] = AttackCooldown.OnSent(now, skill.Cooldown);
+        _cast.OnSent(skill, now);
+        // 서버 MP 통지가 오기 전 다음 판단이 같은 MP 를 두 번 쓰지 않게
+        _mp -= skill.MpCost;
+        // 한 대상 기술만 대상을 싣는다. 범위 기술은 대상 0 + 대상 쪽 방향이다(클라이언트와 같다): 대상을 실으면 서버가 사거리를 다시 재
+        // 봇이 본 위치가 늦은 만큼 OutOfRange 로 거절한다.
+        Send(PacketId.C2ZAttack, Packets.Attack(skill.Shape == SkillShape.Single ? target.Id : 0, skill.Id,
+            Packets.AimToward(_x, _y, target.X, target.Y)));
+        Interlocked.Increment(ref Stats.Attacks);
+        Stats.Count(Stats.SkillSendCounts, (Int32)skill.Id);
+    }
+
+    // 반사 처치는 대상이 없어 몬스터가 ReflectNear 안에 있을 때만 켠다(몰이 부하용이라 기술 고르기와 따로 먼저 본다).
+    private bool TryReflect(double now)
+    {
+        for (var index = 0; index < _class.Skills.Count; index++)
+        {
+            var skill = _class.Skills[index];
+            if (skill.Effect != SkillEffect.ReflectKill || skill.MpCost > _mp
+                || !SelfSkillCooldown.CanSend(_cast.IsCasting(now), now, _skillReadyTimes[index])
+                || Nearest(UnitKind.Monster, ReflectNear) is null)
+            {
+                continue;
+            }
+
+            _skillReadyTimes[index] = _selfSkill.OnSent(skill.Id, index, _skillReadyTimes[index], now, skill.Cooldown);
+            // 자기 효과는 방향을 쓰지 않지만 서버는 늘 길이 1 을 본다
+            Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id, new Packets.Direction(1f, 0f)));
+            Interlocked.Increment(ref Stats.Attacks);
+            Stats.Count(Stats.SkillSendCounts, (Int32)skill.Id);
+            // ReflectsUsed 는 여기가 아니라 EffectStart 에서 센다
+            return true;
+        }
+
+        return false;
     }
 
     private void TryPickup(double now)

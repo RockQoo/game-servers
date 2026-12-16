@@ -12,8 +12,8 @@ public readonly partial record struct ClassSpec
     public IReadOnlyList<SkillSpec> QuickSkills { get; init; } = [];
 
     /// <summary>
-    /// StressBot 이 고르는 기술(봇 단계 전까지): 기본 공격 첫 단계, 퀵슬롯 앞 두 기술(self 제외), 반사 처치(self).
-    /// 클라이언트 화면은 좌클릭(BasicSkills)과 퀵슬롯(QuickSkills)을 쓴다. 이 목록 밖 기술도 직업 기술이면 서버가 받는다.
+    /// 직업 기술 전부: <see cref="BasicSkills"/> 다음 <see cref="QuickSkills"/>(서버 <c>ClassSpec::skills</c>와 같은 순서).
+    /// 클라이언트·StressBot 의 기술 칸 번호(쿨다운 배열 등)가 이 순서다. 이 밖의 기술은 서버가 UnknownSkill 로 거절한다.
     /// </summary>
     public IReadOnlyList<SkillSpec> Skills { get; init; } = [];
 
@@ -34,9 +34,6 @@ public sealed partial class ClassTable
         [CharacterClass.Mage] = "mage",
         [CharacterClass.Archer] = "archer",
     };
-
-    // Skills 에 넣는 퀵슬롯 기술 수
-    private const Int32 TemporaryQuickKeys = 2;
 
     private partial void OnLoaded(CsvTable table)
     {
@@ -69,10 +66,12 @@ public sealed partial class ClassTable
             var row = _rows[index];
             var basicSkills = BasicSkillsOf(skills, index, row);
             var quickSkills = QuickSkillsOf(skills, index, row);
-            List<SkillSpec> keys =
-                [basicSkills[0], .. quickSkills.Where(skill => !skill.IsSelf).Take(TemporaryQuickKeys)];
-            keys.AddRange(quickSkills.Where(skill => skill.Effect == SkillEffect.ReflectKill).Take(1));
-            Replace(index, row with { BasicSkills = basicSkills, QuickSkills = quickSkills, Skills = keys });
+            Replace(index, row with
+            {
+                BasicSkills = basicSkills,
+                QuickSkills = quickSkills,
+                Skills = [.. basicSkills, .. quickSkills],
+            });
         }
     }
 

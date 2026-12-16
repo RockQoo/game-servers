@@ -15,28 +15,32 @@ namespace
     constexpr std::chrono::milliseconds kLoginRetryDelay{500};
     // 무작위 경로를 뽑을 때 존 가장자리에서 띄우는 거리(경계에 서면 고스트·핸드오프가 잦다).
     constexpr float kRandomPathMargin = 15.0f;
-    // 서버 쿨다운보다 조금 늦게: 같은 때 보내면 지연 차이로 Cooldown 거절이 난다.
+    // 서버 쿨다운보다 조금 늦게: 같은 때 보내면 지연 차이로 Cooldown 거절이 난다. 시전 끝도 서버 틱(50ms) 단위라 같은 여유를 준다.
     constexpr std::chrono::milliseconds kCooldownMargin{100};
+    // 막 걸은 뒤 이만큼은 시전 기술을 쓰지 않는다: 마지막 이동이 다음 서버 틱에 들어가 시전이 취소된다(서버 틱 50ms x 3, StressBot 과 같다).
+    constexpr std::chrono::milliseconds kStandStillBeforeCast{150};
+    // 돌진을 보낸 뒤 Move 통지를 이만큼 기다리며 서 있는다(그 사이 걸음은 서버가 버린다). 통지가 오면 바로 푼다.
+    constexpr std::chrono::milliseconds kLungeMoveWait{500};
     // 직업 표에 없는 직업으로 들어왔을 때 쓰는 이동 속도
     constexpr float kUnknownClassSpeed = 10.0f;
     // 이만큼 가까우면 닿았다고 본다(실수 오차)
     constexpr float kArriveSlack = 0.01f;
 
-    // 대상 쪽 보는 방향(길이 1). 대상을 못 찾거나 겹쳐 있으면 +x -- 서버는 대상이 있으면 방향을 조준에 쓰지 않는다.
-    [[nodiscard]] Common::Direction AimToward(const Common::Position self,
-                                              const std::span<const BotBrain::SeenUnit> units,
-                                              const Common::UnitId target) noexcept
+    // 대상 쪽 보는 방향(길이 1). 겹쳐 있으면 +x(서버는 길이 1 이 아니면 BadAim 으로 거절한다).
+    [[nodiscard]] Common::Direction AimToward(const Common::Position self, const Common::Position target) noexcept
     {
-        const auto found = std::ranges::find(units, target, &BotBrain::SeenUnit::unitId);
-        if (found == units.end())
-        {
-            return Common::Direction{.x = 1.0f, .y = 0.0f};
-        }
-        const auto dx = found->at.x - self.x;
-        const auto dy = found->at.y - self.y;
+        const auto dx = target.x - self.x;
+        const auto dy = target.y - self.y;
         const auto length = std::hypot(dx, dy);
         return length > kArriveSlack ? Common::Direction{.x = dx / length, .y = dy / length}
                                      : Common::Direction{.x = 1.0f, .y = 0.0f};
+    }
+
+    // 범위 기술은 서버가 마지막 타격까지 시전 중으로 본다(그 사이 다음 기술은 Casting 거절).
+    [[nodiscard]] std::chrono::milliseconds AreaLastHitDelay(const Common::SkillSpec& spec) noexcept
+    {
+        return spec.IsArea() ? std::chrono::milliseconds{spec.HitTimeMs(spec.HitCount() - 1)}
+                             : std::chrono::milliseconds{};
     }
 
     [[nodiscard]] std::string_view KindName(const BotAgent::EKind kind) noexcept
@@ -45,10 +49,12 @@ namespace
     }
 }
 
-BotAgent::BotAgent(Setup setup, const BotGameData& data, const BotConfig& config, const Clock::time_point createdAt)
+BotAgent::BotAgent(Setup setup, const BotGameData& data, const BotConfig& config, BotSkillStats& skillStats,
+                   const Clock::time_point createdAt)
     : _setup(std::move(setup))
     , _data(data)
     , _config(config)
+    , _skillStats(skillStats)
     , _createdAt(createdAt)
 {
 }
@@ -249,6 +255,13 @@ void BotAgent::OnFrame(const Frame& frame, const Clock::time_point now)
             }
         },
         [&](const Common::Z2CLevelUpNotify& levelUp) { OnLevelUpNotify(levelUp); },
+        [&](const Common::Z2CSkillNotify& notify)
+        {
+            if (notify.caster == _myId)
+            {
+                OnMySkillNotify(notify, now);
+            }
+        },
     };
     if (Common::VisitClientWorldPacket(frame.packetId, frame.payloadBytes, visitor) == Core::EPacketVisit::NotHandled)
     {
@@ -290,6 +303,10 @@ void BotAgent::OnMoveNotify(const Common::Z2CMoveNotify& moves)
 
 void BotAgent::OnAttackNotify(const Common::Z2CAttackNotify& attack)
 {
+    if (attack.attacker == _myId)
+    {
+        ++_skillStats.hitCounts[attack.skill.Value()];
+    }
     // 내 HP 는 Z2CHpNotify 와 같은 이유로 옛 존 통지를 버린다(남의 HP 는 그대로).
     if (attack.target == _myId)
     {
@@ -389,48 +406,61 @@ void BotAgent::OnLoginResult(const Common::W2CLogin& result, const Clock::time_p
     _maxHp = info != nullptr ? _data.MaxHpAt(info->maxHp, result.level.level) : 1;
     _hp = _maxHp;
     _isHpKnown = true;
-    // 직업 밖 기술은 Zone 이 공격마다 거절한다(World 도 시작 때 거르지만 데이터가 갈린 채 떠 있을 수 있다).
-    if (info != nullptr)
-    {
-        _basicSkill = info->basicSkill;
-        if (_setup.kind == EKind::Dev || !info->HasSkill(_setup.attackSkill))
-        {
-            UseSkill(info->basicSkill);
-        }
-        else
-        {
-            UseSkill(_setup.attackSkill);
-        }
-    }
-    else
-    {
-        UseSkill(_setup.attackSkill);
-    }
+    SetUpSkills(info);
     _phase = EPhase::InGame;
     _nextPingAt = now + std::chrono::milliseconds{Common::kZonePingIntervalMs};
     LOG.Info(ELogCategory::General, "봇 로그인").KV("Kind", KindName(_setup.kind)).KV("Name", _setup.playerName)
         .KV("PlayerId", result.playerId).KV("Class", static_cast<int32_t>(result.characterClass));
 }
 
-void BotAgent::UseSkill(const Common::SkillId skillId)
+// 오프라인 봇도 시작 때 고른 기술(attackSkill)만이 아니라 직업 기술을 섞어 쓴다. 직업 표가 없을 때만 그 기술 하나로 때린다.
+// 자기 효과 기술은 넣지 않는다: 반사 처치(7)는 피해 없는 몰이용 방어(15초 켜짐/30초)라 봇은 HP 가 낮으면 쉬기로 버티고,
+// 점멸(25)은 피해 없이 보는 방향으로 순간 이동만 해 경로 걷기와 겹친다(대상 쪽으로 쓰면 대상을 지나친다).
+void BotAgent::SetUpSkills(const BotGameData::ClassInfo* info)
 {
-    _setup.attackSkill = skillId;
-    if (const auto* skill = _data.FindSkill(skillId))
+    _skillSlots.clear();
+    const auto add = [this](const Common::SkillId skillId, const bool isBasic)
     {
-        _attackRange = skill->range;
-        _attackCooldown = skill->cooldown + kCooldownMargin;
+        if (const auto* spec = _data.FindSkill(skillId); spec != nullptr && !spec->IsSelf())
+        {
+            _skillSlots.push_back(BotBrain::SkillSlot{.spec = spec, .isBasic = isBasic});
+        }
+    };
+    if (info != nullptr)
+    {
+        for (const auto& [index, skillId] : std::views::enumerate(info->skills))
+        {
+            add(skillId, info->IsBasicSkill(static_cast<size_t>(index)));
+        }
     }
+    else
+    {
+        add(_setup.attackSkill, true);
+    }
+    _basicsSinceQuick = 0;
+    const auto basic = std::ranges::find_if(_skillSlots, &BotBrain::SkillSlot::isBasic);
+    _approachRange = basic != _skillSlots.end() ? basic->spec->Reach() : 1.0f;
 }
 
 // 거절을 무시하면 봇은 같은 대상에게 같은 기술을 쿨다운마다 보내며 그 자리에 서 있다(Zone 의 몬스터 표와 봇이 본 표가 갈렸을 때).
 void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
 {
+    ++_skillStats.rejectCounts[rejected.reason];
+    // 거절된 요청은 시전을 시작하지 않았다: 그 기술이 세운 기다림을 푼다.
+    if (rejected.skill == _busySkill)
+    {
+        _busyUntil = {};
+        _rootedUntil = {};
+    }
     switch (rejected.reason)
     {
     case Common::EAttackReject::UnknownSkill:
-        if (_basicSkill.IsValid() && _setup.attackSkill != _basicSkill)
+        for (auto& slot : _skillSlots)
         {
-            UseSkill(_basicSkill);
+            if (slot.spec->id == rejected.skill)
+            {
+                slot.isRefused = true;
+            }
         }
         break;
     case Common::EAttackReject::NoTarget:
@@ -445,7 +475,7 @@ void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
         }
         break;
     case Common::EAttackReject::NotEnoughMp:
-        // 봇이 본 MP 가 서버보다 많았다. 다음 MP 통지(자연 회복)가 올 때까지 기본 기술로 때린다.
+        // 봇이 본 MP 가 서버보다 많았다. 다음 MP 통지(자연 회복)가 올 때까지 MP 0 기술(기본 공격)로 때린다.
         _mp = 0;
         break;
     case Common::EAttackReject::AttackerDead:
@@ -458,8 +488,42 @@ void BotAgent::OnAttackRejected(const Common::Z2CAttackRejected& rejected)
     }
 }
 
+void BotAgent::OnMySkillNotify(const Common::Z2CSkillNotify& notify, const Clock::time_point now)
+{
+    const auto* spec = _data.FindSkill(notify.skill);
+    const auto lastHit = spec != nullptr ? AreaLastHitDelay(*spec) : std::chrono::milliseconds{};
+    switch (notify.phase)
+    {
+    case Common::ESkillPhase::Move:
+        // 돌진·점멸: 넉백처럼 서버가 옮긴 자리를 되보낼 때까지 서버는 내 이동을 버린다.
+        _self = notify.aimAt;
+        Send(Common::C2ZMove{.move = _self});
+        _lastMoveSentAt = now;
+        _rootedUntil = {};
+        break;
+    case Common::ESkillPhase::CastCancel:
+        _busyUntil = {};
+        _rootedUntil = {};
+        break;
+    // 서버가 받은 시각부터 다시 잰다(보낸 시각으로 잰 값보다 늦게 끝나도 넉넉한 쪽이다).
+    case Common::ESkillPhase::CastStart:
+        _rootedUntil = std::max(_rootedUntil, now + std::chrono::milliseconds{notify.durationMs} + kCooldownMargin);
+        _busyUntil = std::max(_busyUntil,
+                              now + std::chrono::milliseconds{notify.durationMs} + lastHit + kCooldownMargin);
+        break;
+    case Common::ESkillPhase::Swing:
+        _busyUntil = std::max(_busyUntil, now + lastHit + kCooldownMargin);
+        break;
+    default:
+        break;
+    }
+}
+
 void BotAgent::OnEnterZone(const Common::ZoneId zoneId)
 {
+    // 존 이동은 시전을 멈춘다(서버 CastCancel 은 옛 존 통지라 오지 않을 수 있다).
+    _busyUntil = {};
+    _rootedUntil = {};
     // 새 존은 MP 순번을 0 부터 센다
     _mpSeq.reset();
     const auto* zone = _data.FindZone(zoneId);
@@ -522,21 +586,6 @@ void BotAgent::Act(const Clock::time_point now)
         }
     }
 
-    // 고른 기술의 MP 가 모자라면 기본 기술로 때린다(사거리·쿨다운도 그 기술 값). 서지 않고 사냥을 이어 가게.
-    auto attackSkill = _setup.attackSkill;
-    auto attackRange = _attackRange;
-    auto attackCooldown = _attackCooldown;
-    const auto* chosen = _data.FindSkill(_setup.attackSkill);
-    if (chosen != nullptr && chosen->mpCost > _mp && _basicSkill.IsValid())
-    {
-        if (const auto* basic = _data.FindSkill(_basicSkill))
-        {
-            attackSkill = _basicSkill;
-            attackRange = basic->range;
-            attackCooldown = basic->cooldown + kCooldownMargin;
-        }
-    }
-
     BotBrain::Context context{
         .now = now,
         .self = _self,
@@ -545,8 +594,7 @@ void BotAgent::Act(const Clock::time_point now)
         .isHpKnown = _isHpKnown,
         .units = _seenUnits,
         .waypoints = _setup.waypoints,
-        .attackRange = attackRange,
-        .attackCooldown = attackCooldown,
+        .attackRange = _approachRange,
         .config = &_config.brain,
         .memory = &_memory,
     };
@@ -559,9 +607,11 @@ void BotAgent::Act(const Clock::time_point now)
         Send(Common::C2ZBotState{.state = _sentState});
     }
 
-    if (context.goal && context.state != Common::EBotState::Dead && context.state != Common::EBotState::Resting)
+    const auto canWalk = context.goal && context.state != Common::EBotState::Dead
+        && context.state != Common::EBotState::Resting && now >= _rootedUntil;
+    if (canWalk && TryStepToward(*context.goal, context.stopAt, now))
     {
-        StepToward(*context.goal, context.stopAt, now);
+        _lastStepAt = now;
     }
     else if (context.state != Common::EBotState::Dead && now - _lastMoveSentAt >= kStandStillResend)
     {
@@ -569,15 +619,9 @@ void BotAgent::Act(const Clock::time_point now)
         _lastMoveSentAt = now;
     }
 
-    if (context.attack)
+    if (context.attack && now >= _busyUntil)
     {
-        Send(Common::C2ZAttack{.target = *context.attack, .skill = attackSkill,
-                               .aimDir = AimToward(_self, _seenUnits, *context.attack)});
-        if (attackSkill == _setup.attackSkill && chosen != nullptr)
-        {
-            // 서버 통지가 오기 전 다음 판단이 같은 MP 를 두 번 쓰지 않게
-            _mp -= chosen->mpCost;
-        }
+        TryAttack(*context.attack, now);
     }
     if (context.pickup)
     {
@@ -586,7 +630,51 @@ void BotAgent::Act(const Clock::time_point now)
     }
 }
 
-void BotAgent::StepToward(const Common::Position& goal, const float stopAt, const Clock::time_point now)
+void BotAgent::TryAttack(const Common::UnitId target, const Clock::time_point now)
+{
+    const auto found = std::ranges::find(_seenUnits, target, &BotBrain::SeenUnit::unitId);
+    if (found == _seenUnits.end())
+    {
+        return;
+    }
+    const auto isStanding = now - _lastStepAt >= kStandStillBeforeCast;
+    const auto picked = BotBrain::PickSkill(_skillSlots, BotBrain::Distance(_self, found->at), _mp, isStanding,
+                                            _basicsSinceQuick, now);
+    if (!picked)
+    {
+        return;
+    }
+    auto& slot = _skillSlots[*picked];
+    const auto& spec = *slot.spec;
+    // 한 대상 기술만 대상을 싣는다. 범위 기술은 대상 0 + 대상 쪽 방향이다(클라이언트와 같다): 대상을 실으면 서버가 사거리를 다시 재
+    // 봇이 본 위치가 늦은 만큼 OutOfRange 로 거절한다.
+    const auto sentTarget = spec.shape == Common::ESkillShape::Single ? target : Common::UnitId{};
+    Send(Common::C2ZAttack{.target = sentTarget, .skill = spec.id, .aimDir = AimToward(_self, found->at)});
+    OnSkillSent(slot, now);
+}
+
+void BotAgent::OnSkillSent(BotBrain::SkillSlot& slot, const Clock::time_point now)
+{
+    const auto& spec = *slot.spec;
+    ++_skillStats.sentCounts[spec.id.Value()];
+    _basicsSinceQuick = slot.isBasic ? _basicsSinceQuick + 1 : 0;
+
+    slot.readyAt = now + std::chrono::milliseconds{spec.cooldownMs} + kCooldownMargin;
+    // 서버 통지가 오기 전 다음 판단이 같은 MP 를 두 번 쓰지 않게
+    _mp -= spec.mpCost;
+    _busyUntil = now + std::chrono::milliseconds{spec.castMs} + AreaLastHitDelay(spec) + kCooldownMargin;
+    _busySkill = spec.id;
+    if (spec.castMs > 0)
+    {
+        _rootedUntil = now + std::chrono::milliseconds{spec.castMs} + kCooldownMargin;
+    }
+    if (spec.IsLunge())
+    {
+        _rootedUntil = std::max(_rootedUntil, now + kLungeMoveWait);
+    }
+}
+
+bool BotAgent::TryStepToward(const Common::Position& goal, const float stopAt, const Clock::time_point now)
 {
     const auto distance = BotBrain::Distance(_self, goal);
     if (distance <= stopAt + kArriveSlack)
@@ -596,7 +684,7 @@ void BotAgent::StepToward(const Common::Position& goal, const float stopAt, cons
             Send(Common::C2ZMove{.move = _self});
             _lastMoveSentAt = now;
         }
-        return;
+        return false;
     }
     // 틱이 늦게 와도 한 걸음은 서버 틱 두 번 몫까지만(밀린 시간을 한 번에 걸으면 속도 검사에 걸린다).
     const auto elapsed = _lastTickAt == Clock::time_point{} ? 0.05f
@@ -606,4 +694,5 @@ void BotAgent::StepToward(const Common::Position& goal, const float stopAt, cons
     _self.y += (goal.y - _self.y) / distance * step;
     Send(Common::C2ZMove{.move = _self});
     _lastMoveSentAt = now;
+    return true;
 }

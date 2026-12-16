@@ -3,6 +3,7 @@
 #include "App/BotConfig.h"
 #include "Server/Common/Gen/Bot.h"
 #include "Server/Common/Gen/ClientZone.h"
+#include "Server/Common/Src/Combat.h"
 
 // 봇 하나의 판단(행동 트리). 오프라인 봇과 개발 봇이 같은 트리를 쓴다. 소켓·패킷을 모르는 순수 계산이라 따로 시험한다.
 // 맨 위 가지 순서 = EBotState 값 순서 = 우선순위: 죽음 → 쉬기 → 줍기 → 사냥 → 이동(bot.yml).
@@ -27,7 +28,6 @@ namespace BotBrain
         Clock::time_point legStartedAt{};
         Clock::time_point restUntil{};
         Clock::time_point restAgainAt{};
-        Clock::time_point attackReadyAt{};
         std::unordered_map<int64_t, Clock::time_point> pickupSentTimes;
         // 줍기가 거절된 룻(가방이 참 등). 다시 노리면 룻이 사라질 때까지 사냥하지 않고 서 있는다.
         std::unordered_set<int64_t> refusedLoots;
@@ -45,8 +45,8 @@ namespace BotBrain
         bool isHpKnown{};
         std::span<const SeenUnit> units;
         std::span<const Common::Position> waypoints;
+        // 사냥 대상에게 다가가는 거리(기본 공격 첫 단계가 닿는 곳). 이 안이면 attack 에 대상을 낸다(어느 기술을 쓸지는 PickSkill).
         float attackRange{};
-        std::chrono::milliseconds attackCooldown{};
         const BotBrainConfig* config{};
         Memory* memory{};
 
@@ -56,6 +56,7 @@ namespace BotBrain
         std::optional<Common::Position> goal;
         // goal 에서 이만큼 떨어지면 멈춘다
         float stopAt{0.0f};
+        // 때릴 수 있는 거리의 사냥 대상. 보낼지(시전·쿨다운)와 기술은 봇이 PickSkill 로 정한다.
         std::optional<Common::UnitId> attack;
         std::optional<Common::UnitId> pickup;
     };
@@ -66,6 +67,24 @@ namespace BotBrain
     inline constexpr std::chrono::milliseconds kPickupResend{500};
 
     void Think(Context& context);
+
+    // 직업 기술 하나의 봇 쪽 상태. BotAgent 가 로그인 때 직업 기술마다 만든다(자기 효과 기술은 넣지 않는다 -- BotAgent::SetUpSkills).
+    // 전제: 기본 공격 단계(isBasic)가 앞에 연타 순서대로 온다(classes.csv basic_skills 다음 skills).
+    struct SkillSlot
+    {
+        const Common::SkillSpec* spec{};
+        // basic_skills(기본 공격 연타 단계)인가
+        bool isBasic{};
+        // 이 전에 보내면 서버가 Cooldown 으로 거절한다(보낸 시각 + 쿨다운 + 여유)
+        Clock::time_point readyAt{};
+        // 서버가 UnknownSkill 로 거절했다(봇과 Zone 의 데이터가 갈림). 다시 쓰지 않는다
+        bool isRefused{};
+    };
+
+    // distance 거리의 대상에게 지금 쓸 기술의 slots 안 번호. 쓸 것이 없으면 nullopt. 고르는 규칙은 BotBrain.cpp.
+    // basicsSinceQuick = 마지막 퀵슬롯 기술 뒤에 친 기본 공격 수(BotAgent 가 센다): 연타 다음 단계와 퀵슬롯 차례를 정한다.
+    [[nodiscard]] std::optional<size_t> PickSkill(std::span<const SkillSlot> slots, float distance, int32_t mp,
+                                                  bool isStanding, size_t basicsSinceQuick, Clock::time_point now);
 
     [[nodiscard]] float Distance(const Common::Position& a, const Common::Position& b) noexcept;
 }

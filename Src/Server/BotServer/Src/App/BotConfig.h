@@ -30,10 +30,11 @@ struct BotBrainConfig
 
 enum class EDevBotClassMode : uint8_t
 {
-    // 기사, 마법사 차례로
+    // 기사, 마법사, 궁수 차례로
     Alternate,
     Knight,
     Mage,
+    Archer,
 };
 
 struct DevBotConfig

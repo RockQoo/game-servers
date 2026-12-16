@@ -3,6 +3,26 @@
 
 #include "Server/Common/Src/Packet/Wire.h"
 #include "Server/Core/Src/Base/SecureRandom.h"
+#include "Server/Core/Src/Log/Logger.h"
+
+namespace
+{
+    // "키:수 키:수" (비면 -)
+    template <typename TKey, typename TName>
+    [[nodiscard]] std::string JoinCounts(const std::flat_map<TKey, uint64_t>& counts, const TName& nameOf)
+    {
+        if (counts.empty())
+        {
+            return "-";
+        }
+        std::string text;
+        for (const auto& [key, count] : counts)
+        {
+            std::format_to(std::back_inserter(text), "{}{}:{}", text.empty() ? "" : " ", nameOf(key), count);
+        }
+        return text;
+    }
+}
 
 BotManager::BotManager(const BotConfig& config, const BotGameData& data, W2BHandler& worldLink, ConnectFn connect)
     : _config(config)
@@ -101,6 +121,31 @@ void BotManager::Tick(const Clock::time_point now)
     TickDevBots(now);
 
     std::erase_if(_retiredAgents, [](const BotAgent::UPtr& agent) { return agent->IsSafeToDelete(); });
+    LogSkillStats(now);
+}
+
+void BotManager::LogSkillStats(const Clock::time_point now)
+{
+    if (now < _nextSkillStatsAt)
+    {
+        return;
+    }
+    _nextSkillStatsAt = now + kSkillStatsInterval;
+    const auto stats = std::exchange(_skillStats, {});
+    if (stats.IsEmpty())
+    {
+        return;
+    }
+    const auto skillNumber = [](const uint8_t skill) { return static_cast<int32_t>(skill); };
+    const auto rejectName = [](const Common::EAttackReject reason)
+    {
+        return Core::NameOf(Common::kEAttackRejectNames, reason);
+    };
+    LOG.Info(ELogCategory::General, "봇 기술")
+        .KV("Sent", JoinCounts(stats.sentCounts, skillNumber)).KV("Hits", JoinCounts(stats.hitCounts, skillNumber))
+        .KV("Rejects", JoinCounts(stats.rejectCounts, rejectName));
+    // 바로 비운다: Scripts/stop-servers.ps1 이 강제 종료라 버퍼에 남은 줄은 사라진다(10초에 한 번이라 싸다).
+    Core::Logger::Instance().Flush();
 }
 
 void BotManager::OnWorldLink(const W2BHandler::Taken& taken)
@@ -159,7 +204,7 @@ void BotManager::StartOffline(const Common::W2BOfflineStart& start, const Clock:
 
 BotAgent::UPtr BotManager::Open(BotAgent::Setup setup, const Clock::time_point now)
 {
-    auto agent = std::make_unique<BotAgent>(std::move(setup), _data, _config, now);
+    auto agent = std::make_unique<BotAgent>(std::move(setup), _data, _config, _skillStats, now);
     agent->SetConnector(_connect(*agent));
     return agent;
 }

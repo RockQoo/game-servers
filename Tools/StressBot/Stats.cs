@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace StressBot;
 
 // 봇마다 자기 Task 에서 Interlocked 로 더하고 보고 루프가 읽는다.
@@ -138,14 +140,22 @@ public static class Stats
     public static double MaxSilentSeconds;
 
     // EErrorCode -> 수
-    public static readonly System.Collections.Concurrent.ConcurrentDictionary<Int32, Int64> PickupRejectCodes = new();
+    public static readonly ConcurrentDictionary<Int32, Int64> PickupRejectCodes = new();
 
-    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Int64> Classes = new();
+    public static readonly ConcurrentDictionary<string, Int64> Classes = new();
 
-    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Int64> CloseReasons = new();
+    public static readonly ConcurrentDictionary<string, Int64> CloseReasons = new();
+
+    // 기술 번호 -> 보낸 수 / 내 공격 통지(맞힘) 수
+    public static readonly ConcurrentDictionary<Int32, Int64> SkillSendCounts = new();
+
+    public static readonly ConcurrentDictionary<Int32, Int64> SkillHitCounts = new();
+
+    // AttackReject 이름 -> 수(Cooldown 포함)
+    public static readonly ConcurrentDictionary<string, Int64> AttackRejectCounts = new();
 
     // EMoveReject 이름 -> 수
-    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Int64> MoveCorrectReasons = new();
+    public static readonly ConcurrentDictionary<string, Int64> MoveCorrectReasons = new();
 
     // BASIC 레인이 멈추면 줍기 지연이 먼저 늘어난다.
     private static Int64 s_pickupLatencyTotalUs;
@@ -173,6 +183,6 @@ public static class Stats
         return (count > 0 ? total / UsPerMs / count : 0, max / UsPerMs, count);
     }
 
-    public static void Count<TKey>(System.Collections.Concurrent.ConcurrentDictionary<TKey, Int64> map, TKey key)
+    public static void Count<TKey>(ConcurrentDictionary<TKey, Int64> map, TKey key)
         where TKey : notnull => map.AddOrUpdate(key, 1, (_, value) => value + 1);
 }

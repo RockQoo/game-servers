@@ -15,6 +15,11 @@ namespace
     constexpr float kMaxSkillRange = 1000.0f;
     constexpr int32_t kMaxSkillCooldownMs = 600'000;
     constexpr int32_t kMaxSkillMpCost = 10'000;
+    constexpr int32_t kMaxSkillDamage = 1'000'000;
+    constexpr int32_t kMaxSkillCastMs = 60'000;
+    constexpr int32_t kMaxSkillHitMs = 60'000;
+    constexpr float kMaxSkillAngleDeg = 360.0f;
+    constexpr float kMaxProjectileSpeed = 10'000.0f;
     constexpr int32_t kMaxLevelHpPct = 10000;
     // levels.csv hp_pct 의 기준(100 = 직업 HP 그대로)
     constexpr int32_t kHundredPercent = 100;
@@ -45,8 +50,8 @@ namespace
         return zones;
     }
 
-    // basic_skills 다음 skills("1|8|9" + "10|11|..."). 첫 칸 = 기본 공격 첫 단계(봇은 연타하지 않고 이것만 쓴다).
-    [[nodiscard]] std::vector<Common::SkillId> Skills(const Core::CsvFile::Row& row)
+    // basic_skills 다음 skills("1|8|9" + "10|11|..."). basicSkillCount = basic_skills 개수.
+    void ReadClassSkills(const Core::CsvFile::Row& row, BotGameData::ClassInfo& info)
     {
         auto skills = Common::ParseClassSkillList(row.Text("basic_skills"));
         if (!skills || skills->empty())
@@ -58,8 +63,62 @@ namespace
         {
             throw std::runtime_error(std::format("{} 기술 번호가 숫자가 아니다", row.Where("skills")));
         }
+        info.basicSkillCount = skills->size();
         skills->insert(skills->end(), quick->begin(), quick->end());
-        return std::move(*skills);
+        info.skills = std::move(*skills);
+    }
+
+    template <typename TEnum, size_t N>
+    [[nodiscard]] TEnum ReadEnum(const Core::CsvFile::Row& row, const std::string_view column,
+                                 const std::array<Core::EnumName<TEnum>, N>& names)
+    {
+        if (const auto value = Core::FindEnum(names, row.Text(column)))
+        {
+            return *value;
+        }
+        throw std::runtime_error(std::format("{} 모르는 값 '{}'", row.Where(column), row.Text(column)));
+    }
+
+    // hit_times_ms("250|730|1550", 1~kMaxSkillHits 개).
+    void ReadHitTimes(const Core::CsvFile::Row& row, Common::SkillSpec& spec)
+    {
+        const auto text = row.Text("hit_times_ms");
+        for (const auto part : std::views::split(text, '|'))
+        {
+            const std::string_view cell(part.begin(), part.end());
+            int32_t value{};
+            const auto [ptr, error] = std::from_chars(cell.data(), cell.data() + cell.size(), value);
+            if (error != std::errc{} || ptr != cell.data() + cell.size() || value < 0 || value > kMaxSkillHitMs
+                || spec.hitCount >= Common::kMaxSkillHits)
+            {
+                throw std::runtime_error(std::format("{} 타격 시각이 틀렸다: {}", row.Where("hit_times_ms"), text));
+            }
+            spec.hitTimesMs.at(spec.hitCount++) = value;
+        }
+    }
+
+    [[nodiscard]] Common::SkillSpec ReadSkill(const Core::CsvFile::Row& row)
+    {
+        Common::SkillSpec spec{
+            .range = row.Float("range", 0.0f, kMaxSkillRange),
+            .cooldownMs = row.Int("cooldown_ms", 0, kMaxSkillCooldownMs),
+            .damage = static_cast<int32_t>(row.Int("damage", 0, kMaxSkillDamage)),
+            .id = Common::SkillId{static_cast<uint8_t>(row.Int("id", 1, std::numeric_limits<uint8_t>::max()))},
+            .shape = ReadEnum(row, "shape", Common::kESkillShapeNames),
+            .origin = ReadEnum(row, "origin", Common::kESkillOriginNames),
+            .size = row.Float("size", 0.0f, kMaxSkillRange),
+            .angleDeg = row.Float("angle", 0.0f, kMaxSkillAngleDeg),
+            .width = row.Float("width", 0.0f, kMaxSkillRange),
+            .castMs = row.Int("cast_ms", 0, kMaxSkillCastMs),
+            .projectileSpeed = row.Float("projectile_speed", 0.0f, kMaxProjectileSpeed),
+            .effect = ReadEnum(row, "effect", Common::kESkillEffectNames),
+            .mpCost = static_cast<int32_t>(row.Int("mp_cost", 0, kMaxSkillMpCost)),
+            .count = static_cast<uint8_t>(row.Int("count", 1, std::numeric_limits<uint8_t>::max())),
+            .casterMove = ReadEnum(row, "caster_move", Common::kESkillMoveNames),
+            .moveDistance = row.Float("move_distance", 0.0f, kMaxSkillRange),
+        };
+        ReadHitTimes(row, spec);
+        return spec;
     }
 }
 
@@ -88,19 +147,15 @@ BotGameData BotGameData::Build(const Core::CsvFile& zones, const Core::CsvFile& 
     data._zones = ReadZones(zones);
     for (const auto& row : classes.Rows())
     {
-        auto classSkills = Skills(row);
-        const auto basicSkill = classSkills.front();
-        data._classes[static_cast<uint8_t>(row.Int("id", 1, std::numeric_limits<uint8_t>::max()))] = ClassInfo{
-            static_cast<int32_t>(row.Int("hp", 1, kMaxClassHp)), row.Float("move_speed", 1.0f, kMaxClassMoveSpeed),
-            basicSkill, std::move(classSkills)};
+        ClassInfo info{.maxHp = static_cast<int32_t>(row.Int("hp", 1, kMaxClassHp)),
+                       .moveSpeed = row.Float("move_speed", 1.0f, kMaxClassMoveSpeed)};
+        ReadClassSkills(row, info);
+        data._classes[static_cast<uint8_t>(row.Int("id", 1, std::numeric_limits<uint8_t>::max()))] = std::move(info);
     }
-    const auto hasMpCost = skills.HasColumn("mp_cost");
     for (const auto& row : skills.Rows())
     {
-        data._skills[static_cast<uint8_t>(row.Int("id", 1, std::numeric_limits<uint8_t>::max()))] =
-            SkillInfo{row.Float("range", 0.0f, kMaxSkillRange),
-                      std::chrono::milliseconds{row.Int("cooldown_ms", 0, kMaxSkillCooldownMs)},
-                      hasMpCost ? static_cast<int32_t>(row.Int("mp_cost", 0, kMaxSkillMpCost)) : 0};
+        const auto spec = ReadSkill(row);
+        data._skills[spec.id.Value()] = spec;
     }
     for (const auto& row : monsters.Rows())
     {
@@ -154,7 +209,7 @@ const BotGameData::ClassInfo* BotGameData::FindClass(const Common::ECharacterCla
     return found == _classes.end() ? nullptr : &found->second;
 }
 
-const BotGameData::SkillInfo* BotGameData::FindSkill(const Common::SkillId skillId) const
+const Common::SkillSpec* BotGameData::FindSkill(const Common::SkillId skillId) const
 {
     const auto found = _skills.find(skillId.Value());
     return found == _skills.end() ? nullptr : &found->second;

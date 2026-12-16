@@ -13,6 +13,8 @@ public sealed partial class Bot(Int32 index, string name, Options options)
     private const float LootDetourRange = 25f;
     private const float MonsterChaseRange = 30f;
     private const float ReflectNear = 10f;
+    // 기술이 닿는 거리보다 이만큼 안쪽 대상에만 쓴다(봇이 본 위치는 서버보다 늦다, BotServer BotBrain kRangeMargin 과 같다)
+    private const float AimRangeMargin = 0.5f;
     public const Int32 ConnectTimeoutSeconds = 10;
     private const Int32 RandomSeedPrime = 7919;
     // wander 첫 채팅은 0 ~ 이 초 안, 그다음은 ChatIntervalMinSeconds + 0 ~ ChatIntervalJitterSeconds 초마다
@@ -57,7 +59,10 @@ public sealed partial class Bot(Int32 index, string name, Options options)
     private readonly Dictionary<Int64, double> _pickupSentTimes = [];
     // 지연 짝용(결과 하나에 하나씩, 보낸 순서)
     private readonly Queue<double> _pendingPickupTimes = [];
-    private readonly double[] _skillReadyTimes = new double[ClassTable.MaxSkills];
+    // 마지막 퀵슬롯 기술 뒤에 친 기본 공격 수(SkillPicker 의 퀵슬롯 차례)
+    private Int32 _basicsSinceQuick;
+    // ClassSpec.Skills 와 같은 번호(기본 공격 단계 + 퀵슬롯 기술)
+    private readonly double[] _skillReadyTimes = new double[ClassTable.MaxBasicSkills + ClassTable.MaxSkills];
     private readonly SkillWarnings _warnings = new();
     // 시전 중엔 서서 기다린다(움직이면 서버가 취소한다)
     private readonly CastLock _cast = new();

@@ -3,6 +3,7 @@
 #include "Server/Common/Gen/Character.h"
 #include "Server/Common/Gen/ClientZone.h"
 #include "Server/Common/Gen/Ids.h"
+#include "Server/Common/Src/Combat.h"
 
 namespace Core
 {
@@ -35,22 +36,16 @@ public:
         }
     };
 
-    struct SkillInfo
-    {
-        float range{};
-        std::chrono::milliseconds cooldown{};
-        int32_t mpCost{};
-    };
-
     struct ClassInfo
     {
         int32_t maxHp{};
         float moveSpeed{};
-        Common::SkillId basicSkill{};
-        // skills 열 전부(첫 칸이 basicSkill). Zone 은 이 밖의 기술을 UnknownSkill 로 거절한다.
+        // basic_skills(기본 공격 연타 단계) 다음 skills(퀵슬롯 기술). Zone 은 이 밖의 기술을 UnknownSkill 로 거절한다.
         std::vector<Common::SkillId> skills;
+        // skills 앞 이만큼이 basic_skills 다(1 이상).
+        size_t basicSkillCount{};
 
-        [[nodiscard]] bool HasSkill(const Common::SkillId skill) const { return std::ranges::contains(skills, skill); }
+        [[nodiscard]] bool IsBasicSkill(const size_t index) const noexcept { return index < basicSkillCount; }
     };
 
     // dataDir 의 zones·classes·skills·monsters·levels.csv. 틀리면 파일:줄과 함께 던진다.
@@ -64,7 +59,8 @@ public:
     // 모든 존을 감싼 네모(zoneId 0). 존이 없으면 빈 네모.
     [[nodiscard]] ZoneBox WorldBox() const;
     [[nodiscard]] const ClassInfo* FindClass(Common::ECharacterClass characterClass) const;
-    [[nodiscard]] const SkillInfo* FindSkill(Common::SkillId skillId) const;
+    // 봇이 기술을 고르는 데 쓰는 열만 채운다(판정 전용 열 knockback·chain_range·move_from_ms 등은 비어 있다).
+    [[nodiscard]] const Common::SkillSpec* FindSkill(Common::SkillId skillId) const;
 
     // 서버와 같은 셈(ZoneServer LevelSpec::MaxHp): 직업 HP x 그 레벨의 hp_pct / 100, 최소 1. 표에 없는 레벨은 100%.
     [[nodiscard]] int32_t MaxHpAt(int32_t classHp, uint8_t level) const;
@@ -79,7 +75,7 @@ private:
 
     std::vector<ZoneBox> _zones;
     std::unordered_map<uint8_t, ClassInfo> _classes;
-    std::unordered_map<uint8_t, SkillInfo> _skills;
+    std::unordered_map<uint8_t, Common::SkillSpec> _skills;
     std::unordered_set<uint8_t> _dummyMonsters;
     std::unordered_map<uint8_t, int32_t> _levelHpPcts;
 };

@@ -8,6 +8,19 @@
 #include "Server/Core/Src/Network/Connector.h"
 #include "Server/Core/Src/Network/IPacketHandler.h"
 
+// 봇 전부의 기술 집계(틱 스레드만). BotManager 가 주기마다 로그로 남기고 비운다. 키 = 기술 번호.
+struct BotSkillStats
+{
+    std::flat_map<uint8_t, uint64_t> sentCounts;
+    std::flat_map<uint8_t, uint64_t> hitCounts;
+    std::flat_map<Common::EAttackReject, uint64_t> rejectCounts;
+
+    [[nodiscard]] bool IsEmpty() const noexcept
+    {
+        return sentCounts.empty() && hitCounts.empty() && rejectCounts.empty();
+    }
+};
+
 // 봇 하나 = Gateway 접속 하나. 사람 클라이언트와 같은 패킷만 보낸다(서버가 봇이라고 봐주는 것은 머리 위 상태 패킷 하나뿐이다).
 // 스레드: 네트워크 콜백(I/O 스레드)은 받은 것을 상자에 넣기만 하고, 판단·보내기는 전부 틱 스레드(BotManager::Tick)의 Tick 에서 한다.
 // 수명: 접속이 열린 뒤엔 OnClosed 를 받기 전까지 지우지 않는다(Core 가 이 객체를 참조로 들고 콜백을 부른다).
@@ -51,7 +64,8 @@ public:
         std::vector<Common::Position> waypoints;
     };
 
-    BotAgent(Setup setup, const BotGameData& data, const BotConfig& config, Clock::time_point createdAt);
+    BotAgent(Setup setup, const BotGameData& data, const BotConfig& config, BotSkillStats& skillStats,
+             Clock::time_point createdAt);
 
     // ── I/O 스레드 ──
     void OnSessionOpened(const Core::Session::SPtr& session) override;
@@ -101,8 +115,9 @@ private:
     void OnFrame(const Frame& frame, Clock::time_point now);
     void OnLoginResult(const Common::W2CLogin& result, Clock::time_point now);
     void OnEnterZone(Common::ZoneId zoneId);
-    void UseSkill(Common::SkillId skillId);
+    void SetUpSkills(const BotGameData::ClassInfo* info);
     void OnAttackRejected(const Common::Z2CAttackRejected& rejected);
+    void OnMySkillNotify(const Common::Z2CSkillNotify& notify, Clock::time_point now);
     void OnUnitAppear(const Common::Z2CUnitAppear& appear);
     void OnUnitDisappear(const Common::Z2CUnitDisappear& gone);
     void OnMoveNotify(const Common::Z2CMoveNotify& moves);
@@ -112,7 +127,10 @@ private:
     void OnHpNotify(const Common::Z2CHpNotify& notify);
     void OnLevelUpNotify(const Common::Z2CLevelUpNotify& levelUp);
     void Act(Clock::time_point now);
-    void StepToward(const Common::Position& goal, float stopAt, Clock::time_point now);
+    void TryAttack(Common::UnitId target, Clock::time_point now);
+    void OnSkillSent(BotBrain::SkillSlot& slot, Clock::time_point now);
+    // 걸었으면 true.
+    [[nodiscard]] bool TryStepToward(const Common::Position& goal, float stopAt, Clock::time_point now);
     void PickRandomWaypoints();
 
     template <typename TPacket>
@@ -121,6 +139,7 @@ private:
     Setup _setup;
     const BotGameData& _data;
     const BotConfig& _config;
+    BotSkillStats& _skillStats;
     const Clock::time_point _createdAt;
 
     Core::Connector::SPtr _connector;
@@ -141,6 +160,8 @@ private:
     Common::EErrorCode _loginRefusal{Common::EErrorCode::Success};
     Clock::time_point _nextPingAt{};
     Clock::time_point _lastMoveSentAt{};
+    // 마지막으로 실제로 걸은(좌표가 바뀐) 때. 시전 기술은 이만큼 서 있은 뒤에만 쓴다.
+    Clock::time_point _lastStepAt{};
     Clock::time_point _lastTickAt{};
 
     Common::UnitId _myId{};
@@ -152,13 +173,19 @@ private:
     // _hp 가 지금 존(_zoneId)의 값인가. 로그인 결과·지금 존의 내 Z2CHpNotify 에서 세우고, 존을 옮기면 내린다.
     bool _isHpKnown{false};
     float _speed{0.0f};
-    float _attackRange{1.0f};
-    // 로그인 결과로 직업 기술을 알기 전 값
-    static constexpr std::chrono::milliseconds kDefaultAttackCooldown{1000};
-    std::chrono::milliseconds _attackCooldown{kDefaultAttackCooldown};
-    // 직업의 기본 기술. 서버가 지금 기술을 모른다고 하면 이것으로 바꾸고, MP 가 모자란 동안은 이것으로 때린다.
-    Common::SkillId _basicSkill{};
-    // 서버가 Z2CMpNotify 로 알려 준 값. 받기 전엔 0 이라 기본 기술(MP 0)만 쓴다.
+    // 사냥 대상에게 다가가는 거리(기본 공격 첫 단계가 닿는 곳, BotBrain::Context::attackRange)
+    float _approachRange{1.0f};
+    // 직업 기술(자기 효과 기술 뺌). 로그인 결과에서 채우고 BotBrain::PickSkill 이 고른다.
+    std::vector<BotBrain::SkillSlot> _skillSlots;
+    // 마지막 퀵슬롯 기술 뒤에 친 기본 공격 수. 연타 다음 단계와 퀵슬롯 기술 차례를 정한다(BotBrain::PickSkill).
+    size_t _basicsSinceQuick{0};
+    // 이 전엔 기술을 보내지 않는다: 서버는 범위 기술의 시전 + 마지막 타격까지 다른 기술을 Casting 으로 거절한다.
+    Clock::time_point _busyUntil{};
+    // _busyUntil 을 세운 기술. 그 기술이 거절되면 서버는 시전을 시작하지 않았으므로 푼다.
+    Common::SkillId _busySkill{};
+    // 이 전엔 걷지 않는다: 시전 중 움직이면 서버가 취소하고, 돌진은 Move 통지(서버가 옮긴 자리)를 받을 때까지 서버가 이동을 버린다.
+    Clock::time_point _rootedUntil{};
+    // 서버가 Z2CMpNotify 로 알려 준 값. 받기 전엔 0 이라 MP 0 기술(기본 공격)만 쓴다.
     int32_t _mp{0};
     // 이번 존에서 받은 가장 큰 MP 순번(Z2CMpNotify::seq). 기술과 회복의 통지가 따로 나가 늦게 닿은 옛 값을 버린다. 입장 통지에서 비운다.
     // _zoneId(마지막 입장 존)와 다른 존의 통지는 순번을 보지 않고 버린다.

@@ -112,6 +112,15 @@ namespace Common
             }
             return range;
         }
+
+        // 대상 0 + 그 대상 쪽 aimDir 로 보낼 때 distance 거리의 대상에 닿는가(C# SkillSpec.CanReachAimedAt 과 같다).
+        // 원+대상은 서버가 원 중심을 그 방향 range 앞에 두므로 Reach() 안이어도 가까우면 빗나간다.
+        [[nodiscard]] bool CanReachAimedAt(const float distance, const float slack) const noexcept
+        {
+            return shape == ESkillShape::Circle && origin == ESkillOrigin::Target
+                ? std::abs(distance - range) <= size + slack
+                : distance <= Reach() + slack;
+        }
     };
 
     // 플레이어는 같은 자리, 몬스터는 처음 자리에서 일어난다.

@@ -22,6 +22,7 @@ enums:
 
   - name: ESkillShape
     cs: SkillShape
+    cppNames: true
     type: uint8
     doc: |
       범위 모양. 한 대상(Single)은 고른 대상 하나, 나머지는 모양 안의 대상 여럿(CombatResolver::RequestArea).
@@ -47,6 +48,7 @@ enums:
 
   - name: ESkillMove
     cs: SkillMove
+    cppNames: true
     type: uint8
     doc: |
       기술이 시전자를 옮기는 방식(skills.csv caster_move). 서버가 요청 순간 옮기고(넉백과 같은 MoveComponent::ForcePosition, 보정 기다림 Knocked)
@@ -67,6 +69,7 @@ enums:
 
   - name: ESkillEffect
     cs: SkillEffect
+    cppNames: true
     type: uint8
     doc: 자기 효과 기술(Self)이 거는 효과. 지속 시간은 SkillSpec::durationMs.
     values:
@@ -79,6 +82,7 @@ enums:
 
   - name: ESkillOrigin
     cs: SkillOrigin
+    cppNames: true
     type: uint8
     doc: 원의 중심. 부채꼴·직선은 늘 시전자(Self)에서 대상 쪽이다. C# 은 csv 행(SkillRow)만 이 열거형이고 공개 타입 SkillSpec 은 bool(IsOriginTarget)로 든다.
     values:
@@ -91,6 +95,7 @@ enums:
 
   - name: EAttackReject
     cs: AttackReject
+    cppNames: true
     type: uint8
     doc: 공격 거절 이유(Z2CAttackRejected). 0 은 쓰지 않는다.
     reserved: [0]

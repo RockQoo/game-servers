@@ -52,6 +52,7 @@ private:
     void StartOffline(const Common::W2BOfflineStart& start, Clock::time_point now);
     void TickDevBots(Clock::time_point now);
     void Retire(BotAgent::UPtr agent);
+    void LogSkillStats(Clock::time_point now);
     [[nodiscard]] BotAgent::UPtr Open(BotAgent::Setup setup, Clock::time_point now);
 
     const BotConfig& _config;
@@ -70,4 +71,9 @@ private:
 
     // 끝났지만 아직 지우면 안 되는 봇(OnClosed 전, 또는 열림 콜백이 도는 중). 안전해지면 지운다.
     std::vector<BotAgent::UPtr> _retiredAgents;
+
+    // 봇이 어떤 기술을 쓰고 무엇으로 거절당하는지(봇 기술 고르기 확인용)
+    static constexpr std::chrono::seconds kSkillStatsInterval{10};
+    BotSkillStats _skillStats;
+    Clock::time_point _nextSkillStatsAt{};
 };

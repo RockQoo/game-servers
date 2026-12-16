@@ -141,7 +141,7 @@ public static partial class Packets
     /// 성공하면 클라이언트는 연결을 닫는다 -- 같은 계정 규칙이 남은 접속을 끊고 봇이 다시 시도해 들어온다(Docs/offline-mode.html).
     /// 경로 개수(1~상한)·좌표(유한, 어느 존 안)와 기술 번호(0 아님)는 World 가 본다. 기술을 실제로 쓸 수 있는지는 존이 공격 때 본다(UnknownSkill).
     /// </summary>
-    /// <param name="AttackSkill">봇이 쓸 기술(보통 그 직업의 기본 공격, classes.csv skills 첫 칸). 클라이언트가 이미 아는 값이라 실어 보낸다</param>
+    /// <param name="AttackSkill">그 직업의 기술(클라이언트는 기본 공격 첫 단계를 싣는다). 봇은 직업 기술(basic_skills + skills)을 섞어 쓰고 이 값은 직업 표를 모를 때만 쓴다</param>
     public readonly partial record struct C2WOfflineStart(Packets.Position[] Waypoints, byte AttackSkill) : IPacketData<C2WOfflineStart>
     {
         public const PacketId Id = PacketId.C2WOfflineStart;

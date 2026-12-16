@@ -318,3 +318,60 @@ public sealed class SkillWarnings
         }
     }
 }
+
+/// <summary>
+/// 봇(StressBot)이 대상 하나에게 쓸 기술을 고른다. BotServer <c>BotBrain::PickSkill</c>과 같은 규칙이다(위에서부터).
+/// 1. 자기 효과 기술(반사 처치·점멸, 피해 없음)·쿨다운 중·MP 가 모자란 기술·(막 걸었으면) 시전 기술은 뺀다.
+/// 2. 대상 0 + 대상 쪽 방향으로 보냈을 때 닿는 기술만(<see cref="SkillSpec.CanReachAimedAt"/>, 클라이언트 자동 공격과 같은 기준).
+/// 3. 기본 공격 연타 한 바퀴(basic_skills 수만큼) 뒤면 퀵슬롯 기술 하나: 한 번 쓸 때 피해(피해 x 타격 수)가 큰 것, 같으면 classes.csv 순서.
+/// 4. 아니면 기본 공격을 연타 순서로: 다음 단계(친 수 % 단계 수)부터 한 바퀴 돌며 처음 쓸 수 있는 것(기사 1 -> 8 -> 9).
+/// 5. 기본 공격이 닿지 않거나 모두 쿨다운이면 퀵슬롯 기술.
+/// </summary>
+public static class SkillPicker
+{
+    /// <summary>
+    /// <paramref name="skills"/> = <see cref="ClassSpec.Skills"/>(앞 <paramref name="basicCount"/>개가 기본 공격),
+    /// <paramref name="readyTimes"/>는 같은 번호의 예상 쿨다운 끝(초). <paramref name="basicsSinceQuick"/> = 마지막 퀵슬롯 기술 뒤에
+    /// 친 기본 공격 수(부르는 쪽이 센다): 연타 다음 단계와 퀵슬롯 차례를 정한다. 쓸 기술의 번호, 없으면 -1.
+    /// </summary>
+    public static Int32 Pick(IReadOnlyList<SkillSpec> skills, Int32 basicCount, IReadOnlyList<double> readyTimes,
+        double now, float distance, float slack, Int32 mp, bool isStanding, Int32 basicsSinceQuick,
+        bool canUseQuick = true)
+    {
+        bool IsUsable(Int32 index) =>
+            IsUsableSkill(skills[index], readyTimes[index], now, distance, slack, mp, isStanding);
+        var bestQuick = -1;
+        for (var index = basicCount; canUseQuick && index < skills.Count; index++)
+        {
+            var isStronger = bestQuick < 0 || DamagePerUse(skills[index]) > DamagePerUse(skills[bestQuick]);
+            bestQuick = isStronger && IsUsable(index) ? index : bestQuick;
+        }
+
+        if (bestQuick >= 0 && basicsSinceQuick >= basicCount)
+        {
+            return bestQuick;
+        }
+
+        for (var step = 0; step < basicCount; step++)
+        {
+            var index = (basicsSinceQuick + step) % basicCount;
+            if (IsUsable(index))
+            {
+                return index;
+            }
+        }
+
+        return bestQuick;
+    }
+
+    private static bool IsUsableSkill(SkillSpec skill, double readyAt, double now, float distance, float slack,
+        Int32 mp, bool isStanding)
+    {
+        return !skill.IsSelf && now >= readyAt && skill.MpCost <= mp && (skill.CastMs == 0 || isStanding)
+            && skill.CanReachAimedAt(distance, slack);
+    }
+
+    // 대상 하나가 받는 피해. 여러 대상·여러 개 투사체는 대상 하나만 보고 고르므로 세지 않는다.
+    private static Int64 DamagePerUse(SkillSpec skill) =>
+        (Int64)skill.Damage * Math.Max(1, skill.HitTimesMs?.Count ?? 1);
+}

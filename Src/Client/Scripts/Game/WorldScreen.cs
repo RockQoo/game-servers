@@ -194,7 +194,7 @@ public partial class WorldScreen : Node, IPacketScreen
         _main = main;
         _login = login;
         _myClass = ClassOf((Byte)login.Class) ?? GameData.Instance.Get<ClassSpec>((UInt32)CharacterClass.Knight)!.Value;
-        _mySkills = [.. _myClass.BasicSkills, .. _myClass.QuickSkills];
+        _mySkills = _myClass.Skills;
         _skillReadyTimes = new double[_mySkills.Count];
         _myLevel = login.Level;
         _myMaxHp = MaxHpFor(_myLevel);

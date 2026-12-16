@@ -8,6 +8,7 @@
 
 #include "Server/Common/Gen/Aoi.h"
 #include "Server/Common/Src/Ids.h"
+#include "Server/Core/Src/Base/EnumNames.h"
 
 namespace Common
 {
@@ -37,6 +38,16 @@ namespace Common
         Chain = 5,
     };
 
+    // ESkillShape 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.
+    inline constexpr std::array kESkillShapeNames{
+        Core::EnumName{"single", ESkillShape::Single},
+        Core::EnumName{"circle", ESkillShape::Circle},
+        Core::EnumName{"fan", ESkillShape::Fan},
+        Core::EnumName{"line", ESkillShape::Line},
+        Core::EnumName{"self", ESkillShape::Self},
+        Core::EnumName{"chain", ESkillShape::Chain},
+    };
+
     // 기술이 시전자를 옮기는 방식(skills.csv caster_move). 서버가 요청 순간 옮기고(넉백과 같은 MoveComponent::ForcePosition, 보정 기다림 Knocked)
     // 둘레에 Z2CSkillNotify Move(aimAt = 도착 자리)를 보낸다. 본인 클라이언트·봇은 그 좌표를 바로 되보내야 이동이 다시 받아들여진다.
     // 존 밖으로는 옮기지 않는다(존 끝에서 멈춘다 -- 존 이동은 걸어서만).
@@ -51,6 +62,14 @@ namespace Common
         Blink = 3,
     };
 
+    // ESkillMove 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.
+    inline constexpr std::array kESkillMoveNames{
+        Core::EnumName{"none", ESkillMove::None},
+        Core::EnumName{"lunge", ESkillMove::Lunge},
+        Core::EnumName{"charge", ESkillMove::Charge},
+        Core::EnumName{"blink", ESkillMove::Blink},
+    };
+
     // 자기 효과 기술(Self)이 거는 효과. 지속 시간은 SkillSpec::durationMs.
     enum class ESkillEffect : uint8_t
     {
@@ -60,6 +79,12 @@ namespace Common
         ReflectKill = 1,
     };
 
+    // ESkillEffect 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.
+    inline constexpr std::array kESkillEffectNames{
+        Core::EnumName{"none", ESkillEffect::None},
+        Core::EnumName{"reflect_kill", ESkillEffect::ReflectKill},
+    };
+
     // 원의 중심. 부채꼴·직선은 늘 시전자(Self)에서 대상 쪽이다. C# 은 csv 행(SkillRow)만 이 열거형이고 공개 타입 SkillSpec 은 bool(IsOriginTarget)로 든다.
     enum class ESkillOrigin : uint8_t
     {
@@ -67,6 +92,12 @@ namespace Common
         Self = 0,
         // 시전 시작 때 대상이 서 있던 자리(그 뒤 대상이 움직여도 중심은 그대로 -- 피할 수 있다)
         Target = 1,
+    };
+
+    // ESkillOrigin 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.
+    inline constexpr std::array kESkillOriginNames{
+        Core::EnumName{"self", ESkillOrigin::Self},
+        Core::EnumName{"target", ESkillOrigin::Target},
     };
 
     // 공격 거절 이유(Z2CAttackRejected). 0 은 쓰지 않는다.
@@ -88,6 +119,19 @@ namespace Common
         BadAim = 9,
 
         // 예약(쓰지 않는 값, 재사용 금지): 0
+    };
+
+    // EAttackReject 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.
+    inline constexpr std::array kEAttackRejectNames{
+        Core::EnumName{"unknown_skill", EAttackReject::UnknownSkill},
+        Core::EnumName{"attacker_dead", EAttackReject::AttackerDead},
+        Core::EnumName{"no_target", EAttackReject::NoTarget},
+        Core::EnumName{"target_dead", EAttackReject::TargetDead},
+        Core::EnumName{"out_of_range", EAttackReject::OutOfRange},
+        Core::EnumName{"cooldown", EAttackReject::Cooldown},
+        Core::EnumName{"casting", EAttackReject::Casting},
+        Core::EnumName{"not_enough_mp", EAttackReject::NotEnoughMp},
+        Core::EnumName{"bad_aim", EAttackReject::BadAim},
     };
 
     // 시전·투사체 통지(Z2CSkillNotify)의 단계. 결과(피해)는 따로 Z2CAttackNotify 로 온다.

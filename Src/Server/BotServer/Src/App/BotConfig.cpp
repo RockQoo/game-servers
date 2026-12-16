@@ -35,6 +35,7 @@ namespace
         Core::EnumName{"alternate", EDevBotClassMode::Alternate},
         Core::EnumName{"knight", EDevBotClassMode::Knight},
         Core::EnumName{"mage", EDevBotClassMode::Mage},
+        Core::EnumName{"archer", EDevBotClassMode::Archer},
     };
 
     [[nodiscard]] EDevBotClassMode ParseClassMode(const std::string& text)
@@ -43,7 +44,7 @@ namespace
         {
             return *mode;
         }
-        throw std::runtime_error(std::format("dev_bots.class({}) 는 alternate·knight·mage 중 하나여야 한다", text));
+        throw std::runtime_error(std::format("dev_bots.class({}) 는 alternate·knight·mage·archer 중 하나여야 한다", text));
     }
 
     [[nodiscard]] float ParseFloat(const std::string_view text)
@@ -111,10 +112,15 @@ Common::ECharacterClass DevBotClass(const EDevBotClassMode mode, const size_t in
         return Common::ECharacterClass::Knight;
     case EDevBotClassMode::Mage:
         return Common::ECharacterClass::Mage;
+    case EDevBotClassMode::Archer:
+        return Common::ECharacterClass::Archer;
     case EDevBotClassMode::Alternate:
         break;
     }
-    return index % 2 == 0 ? Common::ECharacterClass::Knight : Common::ECharacterClass::Mage;
+    // 이미 있는 계정은 처음 만들 때의 직업 그대로다(서버가 직업 없는 로그인에 저장된 직업을 준다).
+    constexpr std::array kAlternateClasses{Common::ECharacterClass::Knight, Common::ECharacterClass::Mage,
+                                           Common::ECharacterClass::Archer};
+    return kAlternateClasses.at(index % kAlternateClasses.size());
 }
 
 BotConfig LoadConfig(const std::string& path)

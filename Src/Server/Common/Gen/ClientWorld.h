@@ -93,7 +93,7 @@ namespace Common
         static constexpr size_t kMaxWaypoints = 32;
 
         std::vector<Position> waypoints{};
-        // 봇이 쓸 기술(보통 그 직업의 기본 공격, classes.csv skills 첫 칸). 클라이언트가 이미 아는 값이라 실어 보낸다
+        // 그 직업의 기술(클라이언트는 기본 공격 첫 단계를 싣는다). 봇은 직업 기술(basic_skills + skills)을 섞어 쓰고 이 값은 직업 표를 모를 때만 쓴다
         SkillId attackSkill{};
 
         SERIALIZE_FIELDS(waypoints, attackSkill)

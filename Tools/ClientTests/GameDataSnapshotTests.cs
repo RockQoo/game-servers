@@ -117,17 +117,18 @@ public sealed class GameDataSnapshotTests
         Assert.AreEqual(30f, knight.MoveSpeed);
         CollectionAssert.AreEqual(new Byte[] { 1, 8, 9 }, knight.BasicSkills.Select(skill => skill.Id).ToArray());
         Assert.HasCount(10, knight.QuickSkills);
-        CollectionAssert.AreEqual(new Byte[] { 1, 10, 11, 7 }, knight.Skills.Select(skill => skill.Id).ToArray(),
-            "임시 키: 기본 공격 첫 단계, 퀵슬롯 앞 둘, 반사 처치");
+        CollectionAssert.AreEqual(new Byte[] { 1, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 7 },
+            knight.Skills.Select(skill => skill.Id).ToArray(), "기본 공격 단계 다음 퀵슬롯 기술(서버 ClassSpec::skills 순서)");
         Assert.AreEqual(18, knight.BasicAttack.Damage, "기술 수치는 skills.csv 줄 그대로");
 
         var mage = s_data.Get<ClassSpec>((UInt32)CharacterClass.Mage)!.Value;
         Assert.AreEqual(90, mage.MaxHp);
         Assert.AreEqual(27f, mage.MoveSpeed);
         Assert.HasCount(8, mage.QuickSkills);
-        CollectionAssert.AreEqual(new Byte[] { 4, 21, 22, 7 }, mage.Skills.Select(skill => skill.Id).ToArray());
+        CollectionAssert.AreEqual(new Byte[] { 4, 21, 22, 23, 24, 25, 26, 27, 7 },
+            mage.Skills.Select(skill => skill.Id).ToArray());
         Assert.AreEqual(4f, mage.Skills[1].Size);
-        Assert.AreEqual(SkillEffect.ReflectKill, mage.Skills[3].Effect);
+        Assert.AreEqual(SkillEffect.ReflectKill, mage.Skills[^1].Effect);
 
         var archer = s_data.Get<ClassSpec>((UInt32)CharacterClass.Archer)!.Value;
         Assert.AreEqual((110, 0), (archer.MaxHp, archer.MaxMp));
@@ -169,8 +170,10 @@ public sealed class GameDataSnapshotTests
         var mage = s_data.Get<ClassSpec>((UInt32)CharacterClass.Mage)!.Value;
         Assert.AreEqual((20, 4, 1), (knight.MaxMp, knight.HpRegen, knight.MpRegen));
         Assert.AreEqual((30, 2, 2), (mage.MaxMp, mage.HpRegen, mage.MpRegen));
-        CollectionAssert.AreEqual(new[] { 0, 2, 3, 3 }, knight.Skills.Select(skill => skill.MpCost).ToArray());
-        CollectionAssert.AreEqual(new[] { 0, 3, 2, 3 }, mage.Skills.Select(skill => skill.MpCost).ToArray());
+        CollectionAssert.AreEqual(new[] { 0, 0, 0, 2, 3, 2, 1, 2, 1, 1, 2, 3, 3 },
+            knight.Skills.Select(skill => skill.MpCost).ToArray());
+        CollectionAssert.AreEqual(new[] { 0, 3, 2, 2, 5, 2, 2, 3, 3 },
+            mage.Skills.Select(skill => skill.MpCost).ToArray());
         Assert.IsTrue(knight.BasicSkills.All(skill => skill.MpCost == 0), "기본 공격은 MP 를 쓰지 않는다");
     }
 

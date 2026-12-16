@@ -143,6 +143,7 @@ public sealed partial class Bot
             if (attacker == _myId)
             {
                 Interlocked.Increment(ref Stats.Hits);
+                Stats.Count(Stats.SkillHitCounts, (Int32)attack.Skill);
                 if (targetHp == 0)
                 {
                     Interlocked.Increment(ref Stats.Kills);
@@ -191,6 +192,7 @@ public sealed partial class Bot
             // Cooldown 거절은 서버 문제가 아니라 지연 차이다(보낸 시각 기준 쿨다운) -- 따로 센다.
             Interlocked.Increment(ref refusedReason == SelfSkillCooldown.RejectCooldown
                     ? ref Stats.AttackCooldownRejected : ref Stats.AttackRejected);
+            Stats.Count(Stats.AttackRejectCounts, ((AttackReject)refusedReason).ToString());
             _cast.OnRejected(refusedSkill);
             if (_selfSkill.OnRejected(refusedSkill, refusedReason, Now) is { } restore)
             {
