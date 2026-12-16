@@ -21,7 +21,7 @@ public partial class WorldScreen
     private readonly Dictionary<Int64, (Byte Skill, double Until)> _swings = [];
 
     private readonly record struct HitReaction(
-        Int64 Attacker, Int64 Target, Int32 Damage, bool IsFelt, bool IsKilled, bool IsOwnHp);
+        Int64 Attacker, Int64 Target, Int32 Damage, bool IsFelt, bool IsKilled, bool IsOwnHp, SkillSpec? Spec);
 
     private void AfterHit(double seconds, Action action)
     {
@@ -84,7 +84,7 @@ public partial class WorldScreen
         if (hit.IsFelt)
         {
             _hitFeel.OnHit(targetView.Position, ViewOf(hit.Attacker)?.Position, isByMe: hit.Attacker == _myId,
-                isOnMe: isOnMe, isKilled: hit.IsKilled);
+                isOnMe: isOnMe, isKilled: hit.IsKilled, HitFeel.Strength.Of(hit.Spec));
         }
 
         if (isOnMe)

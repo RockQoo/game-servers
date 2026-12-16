@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GameClient.Game.Fx;
 using GameClient.Net;
 using Godot;
 
@@ -224,6 +225,8 @@ public partial class WorldScreen : Node, IPacketScreen
         world.AddChild(_combat);
         _skillEffects = new SkillEffects(WorldScale);
         world.AddChild(_skillEffects);
+        _skillFx = new SkillFx(_main.Models, WorldScale);
+        world.AddChild(_skillFx);
         _hitFeel = new HitFeel(world);
         AddChild(_hitFeel);
         _actors = new Node3D();

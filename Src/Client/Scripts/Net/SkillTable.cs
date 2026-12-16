@@ -14,6 +14,10 @@ namespace GameClient.Net;
 /// <param name="HitTimesMs">동작 시작(시전 끝)에서 타격마다 닿는 시각(ms, 커지는 순서). 서버가 이 시각마다 판정해 결과를 보낸다. 없으면 [0].</param>
 /// <param name="Count">직선 투사체 한 타격의 개수 / 연쇄가 맞히는 대상 수.</param>
 /// <param name="CasterMove">시전자 이동. 서버는 요청 순간 옮기고 Move 통지를 보낸다(본인은 그 자리를 되보낸다).</param>
+/// <param name="Fx">연출 이름(클라이언트만, 서버는 읽지 않는다). 비면 동작·불꽃만.</param>
+/// <param name="HitStopMs">내가 때리거나 맞은 타격의 히트스톱(실제 시간 ms).</param>
+/// <param name="Shake">내가 때린 타격의 화면 흔들림 폭(m).</param>
+/// <param name="Tint">연출 색 #rrggbb(비면 기본색). Godot 을 모르는 코드라 글자 그대로 둔다.</param>
 public readonly record struct SkillSpec(
     Byte Id, string Key, string Name, SkillShape Shape, bool IsOriginTarget, float Range, float Size, float AngleDeg,
     float Width,
@@ -21,12 +25,16 @@ public readonly record struct SkillSpec(
     SkillEffect Effect = SkillEffect.None, Int32 DurationMs = 0, Int32 MpCost = 0,
     string Clip = "", IReadOnlyList<Int32>? HitTimesMs = null, Byte Count = 1, float SpreadDeg = 0f,
     float ChainRange = 0f, SkillMove CasterMove = SkillMove.None, float MoveDistance = 0f, Int32 MoveFromMs = 0,
-    Int32 MoveToMs = 0) : IDataRow
+    Int32 MoveToMs = 0, string Fx = "", Int32 HitStopMs = SkillSpec.DefaultHitStopMs,
+    float Shake = SkillSpec.DefaultShake, string Tint = "") : IDataRow
 {
     // Key(문자열 열)와 이름이 겹쳐 표 찾기 열은 명시적으로 구현한다.
     UInt32 IDataRow.Key => Id;
 
     public const double MsPerSecond = 1000.0;
+    // game-data.yml hit_stop_ms·shake 기본값과 같다
+    public const Int32 DefaultHitStopMs = 50;
+    public const float DefaultShake = 0.06f;
 
     // 직선은 폭의 반만큼 양옆으로
     private const float LineHalfWidthRatio = 0.5f;
@@ -107,7 +115,8 @@ public sealed partial class SkillTable
                 (Int32)row.CastMs, row.CooldownMs / SkillSpec.MsPerSecond, row.Damage, row.ProjectileSpeed,
                 row.MaxTargets, row.Effect,
                 (Int32)row.DurationMs, row.MpCost, row.Clip, row.HitTimesMs, row.Count, row.SpreadDeg, row.ChainRange,
-                row.CasterMove, row.MoveDistance, row.MoveFromMs, row.MoveToMs);
+                row.CasterMove, row.MoveDistance, row.MoveFromMs, row.MoveToMs, row.Fx, row.HitStopMs, row.Shake,
+                row.Tint);
             if (Validate(spec) is { } reason)
             {
                 // 이유의 첫 낱말이 열 이름이다("range ..."). 그 열 자리를 가리킨다.

@@ -1,3 +1,4 @@
+using GameClient.Game.Fx;
 using GameClient.Ui;
 using Godot;
 
@@ -172,9 +173,14 @@ public sealed partial class CombatSandbox
         _judge.RequestArea(_now, cast, Count);
         if (skill.Area == SandboxArea.Circle && skill.Delay > 0 && !skill.IsPulling)
         {
-            var from = skill.IsFalling ? cast.Center + s_meteorFallOffset : Hand();
-            SandboxVfx.Fly(_world, from, cast.Center + new Vector3(0, FlyLandHeight, 0), skill.Delay, skill.Tint,
-                skill.IsFalling ? MeteorOrbRadius : FireballOrbRadius);
+            if (skill.IsFalling)
+            {
+                SpellLooks.Meteor(_world, cast.Center, skill.Delay, skill.Tint);
+            }
+            else
+            {
+                SpellLooks.Fireball(_world, Hand(), cast.Center, skill.Delay, skill.Tint);
+            }
         }
     }
 
@@ -182,22 +188,16 @@ public sealed partial class CombatSandbox
     private void Impact(SandboxCast cast)
     {
         var skill = cast.Skill;
-        var facing = SandboxActor.FacingOf(cast.Direction);
         switch (skill.Area)
         {
             case SandboxArea.Circle when !skill.IsBlink:
-                SandboxVfx.Burst(_world, cast.Center,
-                    skill.IsPulling ? skill.AreaRadius * PullBurstRadiusRatio : skill.AreaRadius, skill.Tint,
-                    skill.IsFalling ? MeteorBurstSeconds : BurstSeconds);
+                SpellLooks.Burst(_world, cast.Center, skill.AreaRadius, skill.Tint, skill.IsPulling, skill.IsFalling);
                 break;
             case SandboxArea.Line:
-                SandboxVfx.Spike(_world, cast.Origin, cast.Direction, skill.Range, skill.Tint);
-                SandboxVfx.Flash(_world, SandboxVfx.Strip(skill.Range, skill.AreaWidth), cast.Origin, facing,
-                    skill.Tint);
+                SpellLooks.IceSpear(_world, cast.Origin, cast.Direction, skill.Range, skill.AreaWidth, skill.Tint);
                 break;
             case SandboxArea.Cone:
-                SandboxVfx.Flash(_world, SandboxVfx.Sector(0, skill.Range, skill.ArcDegrees), cast.Origin, facing,
-                    skill.Tint);
+                SpellLooks.FrostBreath(_world, cast.Origin, cast.Direction, skill.Range, skill.ArcDegrees, skill.Tint);
                 break;
         }
     }
@@ -205,13 +205,13 @@ public sealed partial class CombatSandbox
     // 점멸 기술과 마법사 회피가 같은 모습을 쓴다.
     private void Blink(Vector3 to, Color tint)
     {
-        SandboxVfx.Burst(_world, _player.Position, BlinkBurstRadius, tint, BlinkBurstSeconds);
+        SpellLooks.BlinkPuff(_world, _player.Position, tint);
         _player.Position = to;
         KeepApartFromDummy();
-        SandboxVfx.Burst(_world, _player.Position, BlinkBurstRadius, tint, BlinkBurstSeconds);
+        SpellLooks.BlinkPuff(_world, _player.Position, tint);
     }
 
-    private Vector3 Hand() => _player.Position + (_player.Forward * HandForward) + new Vector3(0, HandHeight, 0);
+    private Vector3 Hand() => SpellLooks.Hand(_player.Position, _player.Forward);
 
     private Vector3 Target() => _isDemo ? _dummies[0].Position : AimPoint();
 
@@ -234,15 +234,14 @@ public sealed partial class CombatSandbox
         if (orderedTargets.Count == 0)
         {
             // 빗나감: 허공에 짧게
-            SandboxVfx.Lightning(_world, from,
-                from + (_player.Forward * MissLightningLength) + new Vector3(0, -MissLightningDrop, 0), skill.Tint, 0);
+            SpellLooks.MissLightning(_world, from, _player.Forward, skill.Tint);
             return;
         }
 
         for (var i = 0; i < orderedTargets.Count; i++)
         {
-            var to = _targets[orderedTargets[i]] + new Vector3(0, ChestHeight, 0);
-            SandboxVfx.Lightning(_world, from, to, skill.Tint, i * skill.ChainStep);
+            var to = _targets[orderedTargets[i]] + new Vector3(0, SpellLooks.ChestHeight, 0);
+            SpellVfx.Lightning(_world, from, to, skill.Tint, i * skill.ChainStep);
             from = to;
         }
     }
@@ -344,13 +343,13 @@ public sealed partial class CombatSandbox
 
             var stopAt = reach is { } hit && !skill.IsPiercing ? hit : skill.Range;
             var body = model == SandboxKit.Bolt
-                ? SandboxVfx.Orb(skill.Tint, BoltOrbRadius) : _main.Models.CreateProp(model);
+                ? SpellVfx.Orb(skill.Tint, SpellLooks.BoltOrbRadius) : _main.Models.CreateProp(model);
             var projectile =
-                new SandboxProjectile(body, skill.IsLongAxisX, direction, skill.ProjectileSpeed, stopAt,
-                skill.IsSpinning,
-                reach is not null && !skill.IsPiercing ? Spark : null)
+                new FlyingProjectile(body, skill.IsLongAxisX ? LongAxis.X : LongAxis.Y, direction,
+                    skill.ProjectileSpeed, stopAt, skill.IsSpinning,
+                    reach is not null && !skill.IsPiercing ? Spark : null)
                 {
-                    Position = from + new Vector3(0, HandHeight, 0),
+                    Position = from + new Vector3(0, SpellLooks.HandHeight, 0),
                 };
             _world.AddChild(projectile);
         }
@@ -376,7 +375,7 @@ public sealed partial class CombatSandbox
         var dummy = _dummies[hit.Target];
         dummy.ApplyHit(hit);
         _recentHits.Enqueue((_now, hit.Damage));
-        Spark(dummy.Position + new Vector3(0, ChestHeight, 0)
+        Spark(dummy.Position + new Vector3(0, SpellLooks.ChestHeight, 0)
             + ((hit.From - dummy.Position).Normalized() * SparkToward));
 
         var nowMs = Time.GetTicksMsec();

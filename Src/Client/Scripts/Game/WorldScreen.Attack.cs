@@ -98,6 +98,7 @@ public partial class WorldScreen
         var direction = aim ?? FacingAim();
         link.Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id, new Packets.Direction(direction.X, direction.Y)));
         _hud.IncrementSent();
+        _mySkillSentAt = Now;
         PredictMySwing(skill, direction);
         _skillReadyTimes[index] = AttackCooldown.OnSent(Now, skill.Cooldown);
         // 시전 통지가 오기 전에도 다른 기술을 보내지 않게 미리 막는다(통지가 오면 그 값으로 맞추고, 거절되면 푼다).
@@ -140,6 +141,7 @@ public partial class WorldScreen
 
         _mine.FaceTowards(_mine.Position + new Vector3(direction.X, 0, -direction.Y));
         _mine.PlayAttack(skill.Clip, skill.FirstHitMs);
+        ShowMyRay(skill, direction);
         _prediction.OnSent(skill.Id, Now);
         MarkSwing(_myId, skill.Id, skill);
     }

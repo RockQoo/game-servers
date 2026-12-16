@@ -77,6 +77,7 @@ public partial class WorldScreen
                 {
                     _skillEffects.ShowCast(notify.Caster, cast, (notify.CasterAt.X, notify.CasterAt.Y),
                         (notify.AimAt.X, notify.AimAt.Y), notify.DurationMs / SkillSpec.MsPerSecond);
+                    ShowCastFx(notify, cast);
                 }
 
                 if (isMine)
@@ -94,6 +95,7 @@ public partial class WorldScreen
 
             case SkillPhase.CastCancel:
                 _skillEffects.CancelCast(notify.Caster);
+                _skillFx.Cancel(notify.Caster);
                 _warnings.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
                 if (isMine)
                 {
@@ -108,9 +110,13 @@ public partial class WorldScreen
                 return;
 
             case SkillPhase.Swing:
-                if (isMine && spec is { } swung)
+                if (spec is { } swung)
                 {
-                    _cast.OnSwing(swung, Now);
+                    ShowSwingFx(notify, swung);
+                    if (isMine)
+                    {
+                        _cast.OnSwing(swung, Now);
+                    }
                 }
 
                 // 첫 타격 결과보다 먼저 동작을 튼다. 내 시전 없는 기술은 보낼 때 이미 틀었다(예측).
@@ -122,20 +128,7 @@ public partial class WorldScreen
                 break;
 
             case SkillPhase.Launch:
-                // 투사체는 쏘는 순간 동작을 튼다(맞았다는 통지는 닿은 뒤에 온다). 내 것은 보낼 때 이미 틀었다.
-                if (!isMine)
-                {
-                    ViewOf(notify.Caster)?.PlayAttack(spec?.Clip ?? string.Empty, spec?.FirstHitMs ?? 0);
-                }
-
-                var from = ViewOf(notify.Caster)?.Position ?? ToWorld(notify.CasterAt.X, notify.CasterAt.Y);
-                var target = notify.Target;
-                // 직선 투사체는 따라가지 않고 멈추는 자리(aimAt)로 곧게 난다.
-                Func<Vector3?> follow = spec is { IsStraightProjectile: true }
-                    ? () => null
-                    : () => ViewOf(target)?.Position;
-                _skillEffects.ShowProjectile(from, ToWorld(notify.AimAt.X, notify.AimAt.Y), follow,
-                    notify.DurationMs / SkillSpec.MsPerSecond);
+                OnLaunch(notify, spec, isMine);
                 break;
 
             case SkillPhase.Move:
@@ -166,22 +159,6 @@ public partial class WorldScreen
         {
             _warnings.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
         }
-    }
-
-    // 돌진·점멸: 서버는 요청 순간 옮겼다. 결과(판정)와 상관없이 이 자리를 받아들인다.
-    // 내 것은 미끄러지는 동안 걷기를 막는다: 걸음이 미끄러지는 목표를 바꾸면 돌진이 중간에 꺾여 보인다.
-    private void OnCasterMove(Packets.Z2CSkillNotify notify, SkillSpec? spec, bool isMine)
-    {
-        var seconds = notify.DurationMs / (float)SkillSpec.MsPerSecond;
-        if (isMine)
-        {
-            AdoptForcedPosition(notify.AimAt.X, notify.AimAt.Y);
-            _dodgeLockUntil = Math.Max(_dodgeLockUntil, Now + seconds);
-            _casterMovedMe++;
-        }
-
-        ViewOf(notify.Caster)?.DashTo(ToWorld(notify.AimAt.X, notify.AimAt.Y), seconds,
-            spec is { CasterMove: SkillMove.Blink });
     }
 
     // 서버는 이미 그 자리로 옮겼다(뒤따르는 이동 알림도 같은 자리). 걸어가지 않고 빠르게 미끄러지게만 그린다.
@@ -255,6 +232,7 @@ public partial class WorldScreen
         }
 
         _combat.ShowAttack(attackerView?.Position, targetView?.Position, server, skillSpec?.IsProjectile ?? false);
+        ShowHitFx(attacker, attackerView, targetView, skillSpec);
 
         if (attacker == _myId)
         {
@@ -287,7 +265,7 @@ public partial class WorldScreen
 
         // 반사 처치(자기 기술)는 몰이 사냥에서 한꺼번에 많이 나서 불꽃·멈춤 없이 숫자만 띄운다. 0 피해(막음)도 같다.
         var hit = new HitReaction(attacker, target, damage, IsFelt: damage > 0 && skillSpec is not { IsSelf: true },
-            IsKilled: targetHp == 0, IsOwnHp: isOwnAccepted);
+            IsKilled: targetHp == 0, IsOwnHp: isOwnAccepted, Spec: skillSpec);
         AfterHit(hitDelay, () => ReactToHit(hit));
     }
 

@@ -381,6 +381,10 @@ public sealed partial class ClassTable
 /// <param name="MoveDistance">move_distance(0~40, 열이 없으면 0): 시전자를 옮기는 거리(caster_move 가 none 이 아니면 0 보다 크다). 열이 없으면 0</param>
 /// <param name="MoveFromMs">move_from_ms(0~5000, 열이 없으면 0): 동작 시작부터 이동을 그리기 시작하는 때(ms). 서버는 요청 순간 옮기고 이 값은 그리기·접촉 타격 시각 셈에만 쓴다. 열이 없으면 0</param>
 /// <param name="MoveToMs">move_to_ms(0~5000, 열이 없으면 0): 동작 시작부터 이동이 끝나는 때(ms, move_from_ms 이상). 열이 없으면 0</param>
+/// <param name="Fx">fx(열이 없으면 , 빈 칸이면 ): 연출 이름(클라이언트만, Game/Fx/SkillFx.cs 가 아는 이름). 직선 투사체 knife·axe·spear·bolt, 레이 arrow, 범위 fireball·meteor·ice_spear·frost_breath·pull, chain_lightning, blink. 비면 동작·불꽃만</param>
+/// <param name="HitStopMs">hit_stop_ms(0~500, 열이 없으면 50): 내가 때리거나 맞은 타격의 히트스톱(실제 시간 ms, 클라이언트만). 열이 없으면 50</param>
+/// <param name="Shake">shake(0~1, 열이 없으면 0.06): 내가 때린 타격의 화면 흔들림 폭(m, 클라이언트만). 열이 없으면 0.06</param>
+/// <param name="Tint">tint(열이 없으면 , 빈 칸이면 ): 연출 색(#rrggbb, 클라이언트만). 비면 주황</param>
 public readonly partial record struct SkillRow(
     byte Id,
     string Key,
@@ -407,7 +411,11 @@ public readonly partial record struct SkillRow(
     SkillMove CasterMove,
     float MoveDistance,
     int MoveFromMs,
-    int MoveToMs) : IDataRow
+    int MoveToMs,
+    string Fx,
+    int HitStopMs,
+    float Shake,
+    string Tint) : IDataRow
 {
     uint IDataRow.Key => (uint)Id;
 }
@@ -481,7 +489,11 @@ public sealed partial class SkillTable
                 !table.HasColumn("caster_move") ? SkillMove.None : line.Text("caster_move").Length == 0 ? SkillMove.None : ReadSkillsCasterMove(line),
                 !table.HasColumn("move_distance") ? 0.0f : line.Float("move_distance", 0.0f, 40.0f),
                 !table.HasColumn("move_from_ms") ? 0 : line.Int("move_from_ms", 0, 5000),
-                !table.HasColumn("move_to_ms") ? 0 : line.Int("move_to_ms", 0, 5000));
+                !table.HasColumn("move_to_ms") ? 0 : line.Int("move_to_ms", 0, 5000),
+                !table.HasColumn("fx") ? "" : line.Text("fx").Length == 0 ? "" : line.Text("fx"),
+                !table.HasColumn("hit_stop_ms") ? 50 : line.Int("hit_stop_ms", 0, 500),
+                !table.HasColumn("shake") ? 0.06f : line.Float("shake", 0.0f, 1.0f),
+                !table.HasColumn("tint") ? "" : line.Text("tint").Length == 0 ? "" : line.Text("tint"));
             if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");

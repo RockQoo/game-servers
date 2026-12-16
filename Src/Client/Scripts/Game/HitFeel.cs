@@ -54,8 +54,17 @@ public sealed partial class HitFeel : Node
     public bool IsHitStopOn { get; set; } = true;
     public bool IsShakeOn { get; set; } = true;
 
+    /// <summary>기술마다 히트스톱(초)·화면 흔들림(m). skills.csv hit_stop_ms·shake(전투 샌드박스 값).</summary>
+    public readonly record struct Strength(double StopSeconds, float Shake)
+    {
+        public static Strength Of(GameClient.Net.SkillSpec? spec) => spec is { } known
+            ? new Strength(known.HitStopMs / (double)MsPerSecond, known.Shake)
+            : new Strength(HitStopSeconds, HitShake);
+    }
+
     /// <param name="from">때린 쪽 위치(모르면 null). 불꽃이 그쪽 면에 튄다.</param>
-    public void OnHit(Vector3 target, Vector3? from, bool isByMe, bool isOnMe, bool isKilled)
+    /// <param name="strength">때린 기술의 세기. 쓰러뜨린 한 방·내가 맞은 것은 공통 값보다 약해지지 않는다.</param>
+    public void OnHit(Vector3 target, Vector3? from, bool isByMe, bool isOnMe, bool isKilled, Strength strength)
     {
         var toward = from is { } at && (at - target).LengthSquared() > MinTowardLengthSquared
             ? (at - target).Normalized() * SparkToward
@@ -70,13 +79,16 @@ public sealed partial class HitFeel : Node
         if (IsHitStopOn && nowMs - _lastStopMs >= MinStopGap * MsPerSecond)
         {
             _lastStopMs = nowMs;
-            _stopEndMs = nowMs + (UInt64)((isKilled ? KillStopSeconds : HitStopSeconds) * MsPerSecond);
+            var stop = isKilled ? Math.Max(strength.StopSeconds, KillStopSeconds) : strength.StopSeconds;
+            _stopEndMs = nowMs + (UInt64)(stop * MsPerSecond);
             Engine.TimeScale = HitStopTimeScale;
         }
 
         if (IsShakeOn)
         {
-            _shakeAmp = Math.Max(_shakeAmp, isOnMe ? HurtShake : isKilled ? KillShake : HitShake);
+            var shake = isOnMe ? Math.Max(strength.Shake, HurtShake)
+                : isKilled ? Math.Max(strength.Shake, KillShake) : strength.Shake;
+            _shakeAmp = Math.Max(_shakeAmp, shake);
             _shakeEndMs = nowMs + (UInt64)(ShakeSeconds * MsPerSecond);
         }
     }

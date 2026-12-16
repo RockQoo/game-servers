@@ -30,36 +30,37 @@
 #   chain_range chain 이 앞 대상에서 다음 대상으로 튀는 거리(튈 때마다 Common::kChainStepMs 늦고 피해 x kChainDamageFalloff)
 #   caster_move·move_distance·move_from_ms·move_to_ms  시전자 이동: lunge(돌진, 앞 대상에 닿으면 그 앞에서 멈춤), charge(돌진 + 닿는 순간 첫 타격),
 #               blink(self, 앞으로 순간 이동). 서버는 요청 순간 옮기고 Z2CSkillNotify Move 로 알린다. from~to 는 동작 시작부터 그리는 구간(ms)
+#   fx·hit_stop_ms·shake·tint  클라이언트 연출만(서버는 읽지 않는다): 연출 이름(game-data.yml fx 설명), 히트스톱 ms·화면 흔들림 m·색 #rrggbb(전투 샌드박스 값)
 # 대상 없는 시전: fan·line·chain·circle+target 은 대상 0 이어도 쓴다(C2ZAttack aimDir = 보는 방향, 원은 그쪽으로 range 앞이 중심). single 은 대상이 있어야 한다
 # 수치(2026-12-16 B2): 전투 샌드박스(Src/Client/Scripts/Sandbox) 값 x 4(1m = 4 단위). 샌드박스는 대상 반지름 0.5m 를 더해 재므로 사거리·반지름·폭에 그만큼 더했다.
 #   닿는 곳이 20.5 를 넘는 원거리 기술은 줄였다: 직선은 길이만 20, 원은 중심 거리와 반지름을 같은 비율로(닿는 곳 20). 연타 단계(1·8·9)의 쿨다운은
 #   한 단계만 되풀이해도 연타(약 1.5초에 74)보다 세지 않게 잡았다(서버는 연타 순서를 보지 않는다).
 # 1~7 의 옛 기술 중 2·3·5·6 은 직업이 고르지 않는다(번호를 다시 쓰지 않으려고 남겼다). 1 베기·4 마법 화살은 뜻이 같아 새 수치로 그대로 쓴다.
-id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms,mp_cost,knockback,clip,hit_times_ms,count,spread_deg,chain_range,caster_move,move_distance,move_from_ms,move_to_ms
-1,knight_slash,베기,fan,self,11.6,11.6,120,0,0,600,18,0,8,none,0,0,0,attack,250,1,0,0,none,0,0,0
-2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2,8,slash_c,650,1,0,0,none,0,0,0
-3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,3,-6,sword_dash,330,1,0,0,none,0,0,0
-4,mage_bolt,마법 화살,line,self,20,20,0,6.8,0,400,12,88,1,none,0,0,0,,120,1,0,0,none,0,0,0
-5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3,10,raise,0,1,0,0,none,0,0,0
-6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2,0,,120,1,0,0,none,0,0,0
-7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,3,0,shield_bash|raise,0,1,0,0,none,0,0,0
-8,knight_rising_slash,올려 베기,fan,self,11.6,11.6,140,0,0,1000,22,0,8,none,0,0,0,slash_b,270,1,0,0,none,0,0,0
-9,knight_spin_slash,회전 베기,circle,self,0,13.2,0,0,0,1200,34,0,8,none,0,0,6,slash_c,650,1,0,0,none,0,0,0
-10,knight_combo_slash,연속 베기,fan,self,12,12,120,0,0,5000,15,0,8,none,0,2,0,combo,250|730|1550,1,0,0,none,0,0,0
-11,knight_heavy_combo,강타 연속,fan,self,13.2,13.2,150,0,0,8000,24,0,8,none,0,3,10,heavy_combo,420|1180|1830|2600,1,0,0,none,0,0,0
-12,knight_dash_slash,돌진 베기,fan,self,12,12,120,0,0,4000,30,0,8,none,0,2,0,sword_dash,330,1,0,0,lunge,20,50,350
-13,knight_shield_bash,방패 치기,fan,self,10,10,100,0,0,3000,12,0,8,none,0,1,12,shield_bash,600,1,0,0,none,0,0,0
-14,knight_shield_dash,방패 돌진,fan,self,10,10,100,0,0,6000,18,0,8,none,0,2,16,shield_dash,550,1,0,0,charge,16,50,600
-15,knight_shoulder_charge,어깨 치기,fan,self,10,10,90,0,0,2000,10,0,8,none,0,1,6,hook_punch,270,1,0,0,none,0,0,0
-16,knight_knife_throw,단검 던지기,line,self,20,20,0,6.4,0,600,16,112,1,none,0,1,0,throw,271,1,0,0,none,0,0,0
-17,knight_axe_throw,도끼 세 자루,line,self,20,20,0,7.2,0,4000,14,64,1,none,0,2,0,throw,380,3,30,0,none,0,0,0
-18,knight_spear_throw,관통 창,line,self,20,20,0,7.6,0,6000,40,96,16,none,0,3,12,throw,475,1,0,0,none,0,0,0
-20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0,0,12,,0,1,0,0,none,0,0,0
-21,mage_fireball,화염구,circle,target,16,4,0,0,0,3000,40,0,8,none,0,3,8,,470,1,0,0,none,0,0,0
-22,mage_ice_spear,얼음 창,line,self,20,20,0,8.8,0,4000,30,0,8,none,0,2,4,,240,1,0,0,none,0,0,0
-23,mage_frost_breath,냉기 분사,fan,self,20,20,70,0,0,3000,25,0,8,none,0,2,4,,220,1,0,0,none,0,0,0
-24,mage_meteor,운석,circle,target,15,5,0,0,1500,10000,90,0,16,none,0,5,12,,1120,1,0,0,none,0,0,0
-25,mage_blink,점멸,self,self,0,0,0,0,0,3000,0,0,1,none,0,2,0,,120,1,0,0,blink,32,120,120
-26,mage_pull,끌어당기기,circle,target,14,6,0,0,0,6000,8,0,8,none,0,2,-6,,520,1,0,0,none,0,0,0
-27,mage_chain_lightning,연쇄 번개,chain,self,20,0,60,0,0,5000,30,0,4,none,0,3,0,,120,4,0,22,none,0,0,0
-30,archer_arrow,화살,line,self,20,20,0,2,0,500,16,0,1,none,0,0,0,,0,1,0,0,none,0,0,0
+id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms,mp_cost,knockback,clip,hit_times_ms,count,spread_deg,chain_range,caster_move,move_distance,move_from_ms,move_to_ms,fx,hit_stop_ms,shake,tint
+1,knight_slash,베기,fan,self,11.6,11.6,120,0,0,600,18,0,8,none,0,0,0,attack,250,1,0,0,none,0,0,0,,50,0.06,
+2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2,8,slash_c,650,1,0,0,none,0,0,0,,50,0.06,
+3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,3,-6,sword_dash,330,1,0,0,none,0,0,0,,50,0.06,
+4,mage_bolt,마법 화살,line,self,20,20,0,6.8,0,400,12,88,1,none,0,0,0,,120,1,0,0,none,0,0,0,bolt,30,0.03,#8cbfff
+5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3,10,raise,0,1,0,0,none,0,0,0,,50,0.06,
+6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2,0,,120,1,0,0,none,0,0,0,,50,0.06,
+7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,3,0,shield_bash|raise,0,1,0,0,none,0,0,0,,50,0.06,
+8,knight_rising_slash,올려 베기,fan,self,11.6,11.6,140,0,0,1000,22,0,8,none,0,0,0,slash_b,270,1,0,0,none,0,0,0,,50,0.06,
+9,knight_spin_slash,회전 베기,circle,self,0,13.2,0,0,0,1200,34,0,8,none,0,0,6,slash_c,650,1,0,0,none,0,0,0,,80,0.1,
+10,knight_combo_slash,연속 베기,fan,self,12,12,120,0,0,5000,15,0,8,none,0,2,0,combo,250|730|1550,1,0,0,none,0,0,0,,50,0.06,
+11,knight_heavy_combo,강타 연속,fan,self,13.2,13.2,150,0,0,8000,24,0,8,none,0,3,10,heavy_combo,420|1180|1830|2600,1,0,0,none,0,0,0,,80,0.12,
+12,knight_dash_slash,돌진 베기,fan,self,12,12,120,0,0,4000,30,0,8,none,0,2,0,sword_dash,330,1,0,0,lunge,20,50,350,,70,0.1,
+13,knight_shield_bash,방패 치기,fan,self,10,10,100,0,0,3000,12,0,8,none,0,1,12,shield_bash,600,1,0,0,none,0,0,0,,80,0.12,
+14,knight_shield_dash,방패 돌진,fan,self,10,10,100,0,0,6000,18,0,8,none,0,2,16,shield_dash,550,1,0,0,charge,16,50,600,,90,0.14,
+15,knight_shoulder_charge,어깨 치기,fan,self,10,10,90,0,0,2000,10,0,8,none,0,1,6,hook_punch,270,1,0,0,none,0,0,0,,50,0.06,
+16,knight_knife_throw,단검 던지기,line,self,20,20,0,6.4,0,600,16,112,1,none,0,1,0,throw,271,1,0,0,none,0,0,0,knife,30,0.03,
+17,knight_axe_throw,도끼 세 자루,line,self,20,20,0,7.2,0,4000,14,64,1,none,0,2,0,throw,380,3,30,0,none,0,0,0,axe,50,0.06,
+18,knight_spear_throw,관통 창,line,self,20,20,0,7.6,0,6000,40,96,16,none,0,3,12,throw,475,1,0,0,none,0,0,0,spear,90,0.14,
+20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0,0,12,,0,1,0,0,none,0,0,0,,50,0.06,
+21,mage_fireball,화염구,circle,target,16,4,0,0,0,3000,40,0,8,none,0,3,8,,470,1,0,0,none,0,0,0,fireball,80,0.12,#ff9933
+22,mage_ice_spear,얼음 창,line,self,20,20,0,8.8,0,4000,30,0,8,none,0,2,4,,240,1,0,0,none,0,0,0,ice_spear,50,0.06,#80d9ff
+23,mage_frost_breath,냉기 분사,fan,self,20,20,70,0,0,3000,25,0,8,none,0,2,4,,220,1,0,0,none,0,0,0,frost_breath,50,0.06,#b3e6ff
+24,mage_meteor,운석,circle,target,15,5,0,0,1500,10000,90,0,16,none,0,5,12,,1120,1,0,0,none,0,0,0,meteor,120,0.25,#ff591a
+25,mage_blink,점멸,self,self,0,0,0,0,0,3000,0,0,1,none,0,2,0,,120,1,0,0,blink,32,120,120,blink,50,0.06,#bf99ff
+26,mage_pull,끌어당기기,circle,target,14,6,0,0,0,6000,8,0,8,none,0,2,-6,,520,1,0,0,none,0,0,0,pull,50,0.08,#a659ff
+27,mage_chain_lightning,연쇄 번개,chain,self,20,0,60,0,0,5000,30,0,4,none,0,3,0,,120,4,0,22,none,0,0,0,chain_lightning,40,0.05,#bfd9ff
+30,archer_arrow,화살,line,self,20,20,0,2,0,500,16,0,1,none,0,0,0,,0,1,0,0,none,0,0,0,arrow,30,0.03,

@@ -546,6 +546,32 @@ tables:
         max: 5000
         default: 0
         doc: 동작 시작부터 이동이 끝나는 때(ms, move_from_ms 이상). 열이 없으면 0
+      - name: fx
+        type: string
+        cpp: false
+        default: ""
+        empty: ""
+        doc: 연출 이름(클라이언트만, Game/Fx/SkillFx.cs 가 아는 이름). 직선 투사체 knife·axe·spear·bolt, 레이 arrow, 범위 fireball·meteor·ice_spear·frost_breath·pull, chain_lightning, blink. 비면 동작·불꽃만
+      - name: hit_stop_ms
+        type: int32
+        cpp: false
+        min: 0
+        max: 500
+        default: 50
+        doc: 내가 때리거나 맞은 타격의 히트스톱(실제 시간 ms, 클라이언트만). 열이 없으면 50
+      - name: shake
+        type: float
+        cpp: false
+        min: 0
+        max: 1
+        default: 0.06
+        doc: 내가 때린 타격의 화면 흔들림 폭(m, 클라이언트만). 열이 없으면 0.06
+      - name: tint
+        type: string
+        cpp: false
+        default: ""
+        empty: ""
+        doc: 연출 색(#rrggbb, 클라이언트만). 비면 주황
 
   - name: levels
     csv: levels.csv

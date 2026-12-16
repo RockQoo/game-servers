@@ -25,8 +25,6 @@ public sealed partial class CombatSandbox
     private const double BufferWindow = 0.35;
     // 돌진이 이만큼 가까워지면 닿은 것
     private const float ContactGap = 0.35f;
-    // 투사체가 나가는 높이
-    private const float HandHeight = 1.2f;
     private const float HitStopTimeScale = 0.05f;
     private const double ShakeSeconds = 0.15;
     // 앞 동작을 끊을 수 있게 된 뒤 다음까지
@@ -59,24 +57,7 @@ public sealed partial class CombatSandbox
     private const float AimMarkerFlatScale = 0.1f;
     private const float AimMarkerLift = 0.03f;
 
-    // 마법 연출: 날아가는 구(화염구·운석·마법 화살), 닿는 높이, 터짐, 점멸
-    private const float FireballOrbRadius = 0.3f;
-    private const float MeteorOrbRadius = 1.1f;
-    private const float BoltOrbRadius = 0.12f;
-    private const float FlyLandHeight = 0.3f;
-    // 끌어당기기 터짐은 범위의 이 비율만
-    private const float PullBurstRadiusRatio = 0.5f;
-    private const double BurstSeconds = 0.35;
-    private const double MeteorBurstSeconds = 0.6;
-    private const float BlinkBurstRadius = 1.2f;
-    private const double BlinkBurstSeconds = 0.25;
-    // 손(투사체·번개가 나가는 자리)은 몸 앞으로 이만큼
-    private const float HandForward = 0.5f;
-    // 번개가 닿는·불꽃이 튀는 높이(가슴)
-    private const float ChestHeight = 0.9f;
-    // 빗나간 번개는 앞으로 이만큼, 아래로 이만큼
-    private const float MissLightningLength = 4f;
-    private const float MissLightningDrop = 0.6f;
+    // 마법 연출 크기·시간은 게임 화면과 같이 쓰는 Game/Fx/SpellLooks.cs 에 있다
     // 던지기: 여러 개면 0~1 을 이만큼 빼 가운데를 맞춘다, 몸에서 이만큼 앞에서 나간다
     private const float SpreadCenterRatio = 0.5f;
     private const float ThrowStartForward = 0.4f;
@@ -133,8 +114,6 @@ public sealed partial class CombatSandbox
     private static readonly Vector3 s_leftDummyHome = new(-3f, 0, -1.5f);
     private static readonly Vector3 s_rightDummyHome = new(3f, 0, -2f);
     private static readonly Vector3 s_backDummyHome = new(0.5f, 0, -4.5f);
-    // 운석이 떨어지기 시작하는 자리(떨어질 곳 기준)
-    private static readonly Vector3 s_meteorFallOffset = new(-3f, 16f, 2f);
     // 카메라 자리(나 기준, 확대 배율을 곱한다)
     private static readonly Vector3 s_cameraOffset = new(0, 8f, 7.5f);
 }
