@@ -127,7 +127,7 @@ public sealed partial class SkillFx : Node3D
         });
     }
 
-    /// <summary>시전 취소·시전자가 사라짐: 아직 틀지 않은 연출과 떨어지는 운석을 지운다.</summary>
+    /// <summary>시전 취소(CastCancel): 아직 틀지 않은 연출과 떨어지는 운석을 지운다.</summary>
     public void Cancel(Int64 caster)
     {
         _schedules.RemoveAll(item => item.Caster == caster);
@@ -137,12 +137,9 @@ public sealed partial class SkillFx : Node3D
         }
     }
 
-    /// <summary>시전자가 사라짐: 예약 연출·운석과 연쇄 기록까지 지운다(서버도 그 시전을 버린다).</summary>
-    public void Forget(Int64 caster)
-    {
-        Cancel(caster);
-        _chainLasts.Remove(caster);
-    }
+    /// <summary>시전자가 사라짐: 연쇄 기록만 지운다.</summary>
+    /// <remarks>예약 연출은 남긴다 -- 시야 밖으로 걸어 나가도 서버는 남은 타격을 계속하고, 멈출 때(쓰러짐·존 이동)는 CastCancel 이 따로 온다.</remarks>
+    public void ForgetChain(Int64 caster) => _chainLasts.Remove(caster);
 
     /// <summary>연쇄 번개 한 타격(서버 결과): 앞 대상(또는 손)에서 이번 대상 가슴으로.</summary>
     public void ChainHit(Int64 caster, SkillSpec spec, Vector3 hand, Vector3 target)

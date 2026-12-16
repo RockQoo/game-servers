@@ -163,7 +163,7 @@ public partial class WorldScreen
         _unconfirmedIds.Remove(unitId);
         _swings.Remove(unitId);
         _skillEffects.CancelCast(unitId);
-        _skillFx.Forget(unitId);
+        _skillFx.ForgetChain(unitId);
         if (_others.Remove(unitId, out var other))
         {
             other.View.QueueFree();
