@@ -9,7 +9,7 @@ namespace GameClient.Game;
 public sealed class ModelLibrary
 {
     /// <summary>플레이어 모델은 직업(classes.csv 의 model)이 정하고, 모르는 직업일 때만 이것 중에서 유닛 id 로 고른다.</summary>
-    public static readonly string[] Characters = ["knight", "mage"];
+    public static readonly string[] Characters = ["knight", "mage", "archer"];
 
     // 장면이 없으면 null(분홍 상자로 대신한다).
     private readonly Dictionary<string, (PackedScene? Scene, Aabb Bounds)> _cache = [];

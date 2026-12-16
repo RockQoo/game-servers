@@ -269,6 +269,49 @@ function expandMatrices(json) {
   }
 }
 
+// 손에 든 물건 보정(models.json heldFix: node·pivot·clips = 클립 이름 -> [x, y, z]도, Godot 과 같은 YXZ 순서).
+// 클립이 손목을 돌려 든 물건(활)이 누워 보이면 그 클립 동안만 노드를 pivot(노드 좌표, 손잡이) 둘레로 돌린다.
+// 다른 클립에도 원래 자세(회전 0)를 적는다: 트랙이 없는 클립으로 바뀌면 Godot 은 앞 클립의 값을 그대로 남긴다.
+function addHeldFix(model, clipName, json, frames, addChannel) {
+  const fix = model.heldFix;
+  if (!fix) {
+    return;
+  }
+  const node = json.nodes.findIndex((item) => item.name === fix.node);
+  if (node < 0) {
+    throw new Error(`${model.name}: heldFix 노드 ${fix.node} 가 없다`);
+  }
+  const q = eulerYxzToQuat(fix.clips[clipName] ?? [0, 0, 0]);
+  const turned = rotate(q, fix.pivot);
+  const offset = fix.pivot.map((value, i) => value - turned[i]);
+  addChannel(node, 'rotation', Array.from({ length: frames }, () => q).flat(), 'VEC4');
+  addChannel(node, 'translation', Array.from({ length: frames }, () => offset).flat(), 'VEC3');
+}
+
+function multiply(a, b) {
+  return [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+}
+
+function rotate(q, v) {
+  const r = multiply(multiply(q, [...v, 0]), [-q[0], -q[1], -q[2], q[3]]);
+  return [r[0], r[1], r[2]];
+}
+
+function eulerYxzToQuat([x, y, z]) {
+  const half = (degrees) => (degrees * Math.PI) / 360;
+  const axis = (i, degrees) => {
+    const q = [0, 0, 0, Math.cos(half(degrees))];
+    q[i] = Math.sin(half(degrees));
+    return q;
+  };
+  return multiply(multiply(axis(1, y), axis(0, x)), axis(2, z));
+}
+
 async function buildModel(model, clipCache) {
   const glb = readGlb(new Uint8Array(await (await fetchOk(`${cdn}${model.id}.glb`)).arrayBuffer()));
   const { json } = glb;
@@ -313,6 +356,7 @@ async function buildModel(model, clipCache) {
       position.push(rest[0], rest[1] + clip.hips[i + 1] * ratio, rest[2]);
     }
     addChannel(hips, 'translation', position, 'VEC3');
+    addHeldFix(model, ourName, json, clip.times.length, addChannel);
     json.animations.push({ name: ourName, samplers, channels });
   }
 

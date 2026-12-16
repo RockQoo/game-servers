@@ -6,6 +6,7 @@
 
 - `knight.glb`: Human Knight by Polyfork (https://polyfork.dev/asset/human-knight-f544dd), CC BY 4.0
 - `mage.glb`: Elf Mage by Polyfork (https://polyfork.dev/asset/elf-mage-de335e), CC BY 4.0
+- `archer.glb`: Dryad hunter by Polyfork (https://polyfork.dev/asset/dryad-hunter-base), CC BY 4.0
 - `goblin.glb`: Goblin by Polyfork (https://polyfork.dev/asset/goblin-2461c8), CC BY 4.0
 - `goblin_assassin.glb`: Goblin Assassin by Polyfork (https://polyfork.dev/asset/goblin-assassin-f8d72b), CC BY 4.0
 - `goblin_mage.glb`: Goblin Mage by Polyfork (https://polyfork.dev/asset/goblin-mage-60c815), CC BY 4.0
@@ -57,6 +58,7 @@
 - `proj_knife.glb`: Knife by Polyfork (https://polyfork.dev/asset/knife-3d7947), CC BY 4.0
 - `proj_hand_axe.glb`: Hand Axe by Polyfork (https://polyfork.dev/asset/hand-axe-cee9e7), CC BY 4.0
 - `proj_spear.glb`: Yari Spear by Polyfork (https://polyfork.dev/asset/yari-spear-e72c1f), CC BY 4.0
+- `proj_arrow.glb`: Arrow by Polyfork (https://polyfork.dev/asset/arrow-eb66a4), CC BY 4.0
 - `scarecrow.glb`: Straw Training Dummy by Polyfork (https://polyfork.dev/asset/straw-training-dummy-64eeb4), CC BY 4.0
 - `weapon_rack.glb`: Weapon Rack by Polyfork (https://polyfork.dev/asset/weapon-rack-962f74), CC BY 4.0
 
@@ -64,4 +66,4 @@ https://creativecommons.org/licenses/by/4.0/ -- 캐릭터는 클립을 넣으려
 
 ## 애니메이션: CC0 1.0
 
-Quaternius, Universal Animation Library (polyfork 배포본): Crouch walk, Death, Hit chest, Hit head, Hook punch, Idle, Knockback, Punch cross, Punch jab, Roll, Run, Shield bash, Shield dash, Spell cast, Spell idle, Spell lower, Spell raise, Sword attack, Sword combo, Sword dash, Sword heavy combo, Sword idle, Sword slash A, Sword slash B, Sword slash C, Throw, Walk, Zombie attack, Zombie idle, Zombie walk
+Quaternius, Universal Animation Library (polyfork 배포본): Crouch walk, Death, Hit chest, Hit head, Hook punch, Idle, Knockback, Pistol shoot, Punch cross, Punch jab, Roll, Run, Shield bash, Shield dash, Spell cast, Spell idle, Spell lower, Spell raise, Sword attack, Sword combo, Sword dash, Sword heavy combo, Sword idle, Sword slash A, Sword slash B, Sword slash C, Throw, Walk, Zombie attack, Zombie idle, Zombie walk

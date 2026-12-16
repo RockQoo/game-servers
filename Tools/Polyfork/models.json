@@ -6,6 +6,9 @@
       "sword_dash": "Sword dash", "shield_bash": "Shield bash", "shield_dash": "Shield dash", "hook_punch": "Hook punch", "throw": "Throw" } },
     { "name": "mage",            "id": "elf-mage-de335e",         "clips": { "idle": "Spell idle",  "walk": "Walk",        "attack": "Spell cast",     "hit": "Hit chest", "die": "Death",
       "rest": "Idle", "run": "Run", "roll": "Roll", "raise": "Spell raise", "lower": "Spell lower" } },
+    { "name": "archer",          "id": "dryad-hunter-base",       "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Pistol shoot",   "hit": "Hit chest", "die": "Death",
+      "run": "Run", "roll": "Roll" },
+      "heldFix": { "node": "recurve-hunting-bow", "pivot": [0, 0.727, 0], "clips": { "attack": [75.7, -78.2, -86.3] } } },
     { "name": "goblin",          "id": "goblin-2461c8",           "clips": { "idle": "Idle",        "walk": "Walk",        "attack": "Punch jab",      "hit": "Hit head",  "die": "Death" } },
     { "name": "goblin_assassin", "id": "goblin-assassin-f8d72b",  "clips": { "idle": "Idle",        "walk": "Crouch walk", "attack": "Sword slash B",  "hit": "Hit chest", "die": "Death" } },
     { "name": "goblin_mage",     "id": "goblin-mage-60c815",      "clips": { "idle": "Spell idle",  "walk": "Walk",        "attack": "Spell cast",     "hit": "Hit head",  "die": "Death" } },
@@ -59,6 +62,7 @@
     { "name": "proj_knife",      "id": "knife-3d7947" },
     { "name": "proj_hand_axe",   "id": "hand-axe-cee9e7" },
     { "name": "proj_spear",      "id": "yari-spear-e72c1f" },
+    { "name": "proj_arrow",      "id": "arrow-eb66a4" },
     { "name": "scarecrow",       "id": "straw-training-dummy-64eeb4" },
     { "name": "weapon_rack",     "id": "weapon-rack-962f74" }
   ]
