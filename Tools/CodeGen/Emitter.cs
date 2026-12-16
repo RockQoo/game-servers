@@ -46,6 +46,34 @@ public static partial class Emitter
         w.Line();
 
         var consts = file.Consts.Where(c => c.IsInCpp).ToList();
+        CppIncludes(w, file, target, constFiles, wire, consts);
+        w.Line();
+        w.Line($"namespace {target.Namespace}");
+        w.Line("{");
+        var isFirst = true;
+        CppEnums(w, file, ref isFirst);
+        CppConsts(w, consts, intValues, ref isFirst);
+        CppWire(w, file, wire, isFirst);
+        w.Line("}");
+
+        var usings = file.Enums.Where(e => e.HasCppGlobalUsing).ToList();
+        if (usings.Count > 0)
+        {
+            w.Line();
+            w.Line($"// `{target.Namespace}::` 없이 바로 쓰기 위한 전역 노출. enum class 라 열거자는 여전히 타입 이름으로 한정한다.");
+            foreach (var def in usings)
+            {
+                w.Line($"using {target.Namespace}::{def.Name};");
+            }
+        }
+
+        return w.ToString();
+    }
+
+    private static void CppIncludes(Writer w, SchemaFile file, Target target,
+                                    IReadOnlyDictionary<string, string> constFiles, WireModel wire,
+                                    List<ConstDef> consts)
+    {
         var stdIncludes = new SortedSet<string>(StringComparer.Ordinal) { "cstdint" };
         if (consts.Any(c => c.Type.IsSize))
         {
@@ -89,11 +117,10 @@ public static partial class Emitter
                 w.Line($"#include \"{include}\"");
             }
         }
+    }
 
-        w.Line();
-        w.Line($"namespace {target.Namespace}");
-        w.Line("{");
-        var isFirst = true;
+    private static void CppEnums(Writer w, SchemaFile file, ref bool isFirst)
+    {
         foreach (var def in file.Enums)
         {
             if (!isFirst)
@@ -105,42 +132,56 @@ public static partial class Emitter
             CppEnum(w, def);
             if (def.HasCppValues)
             {
-                w.Line();
-                w.Line(1, $"// {def.Name} 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.");
-                w.Line(1,
-                    $"inline constexpr std::array " +
-                    $"k{def.Name}Values{{{string.Join(", ", def.Values.Select(v => $"{def.Name}::{v.Name}"))}}};");
-                w.Line();
-                w.Line(1, "// 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.");
-                w.Line(1, $"[[nodiscard]] constexpr bool IsKnown(const {def.Name} value) noexcept");
-                w.Line(1, "{");
-                w.Line(2, "switch (value)");
-                w.Line(2, "{");
-                foreach (var value in def.Values)
-                {
-                    w.Line(2, $"case {def.Name}::{value.Name}:");
-                }
-
-                w.Line(Indent3, "return true;");
-                w.Line(2, "}");
-                w.Line(2, "return false;");
-                w.Line(1, "}");
+                CppEnumValues(w, def);
             }
 
             if (def.HasCppNames)
             {
-                w.Line();
-                w.Line(1, $"// {def.Name} 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.");
-                w.Line(1, $"inline constexpr std::array k{def.Name}Names{{");
-                foreach (var value in def.Values)
-                {
-                    w.Line(2, $"Core::EnumName{{\"{EmitterData.Snake(value.Name)}\", {def.Name}::{value.Name}}},");
-                }
-
-                w.Line(1, "};");
+                CppEnumNames(w, def);
             }
         }
+    }
 
+    private static void CppEnumValues(Writer w, EnumDef def)
+    {
+        w.Line();
+        w.Line(1, $"// {def.Name} 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.");
+        w.Line(1,
+            $"inline constexpr std::array " +
+            $"k{def.Name}Values{{{string.Join(", ", def.Values.Select(v => $"{def.Name}::{v.Name}"))}}};");
+        w.Line();
+        w.Line(1, "// 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.");
+        w.Line(1, $"[[nodiscard]] constexpr bool IsKnown(const {def.Name} value) noexcept");
+        w.Line(1, "{");
+        w.Line(2, "switch (value)");
+        w.Line(2, "{");
+        foreach (var value in def.Values)
+        {
+            w.Line(2, $"case {def.Name}::{value.Name}:");
+        }
+
+        w.Line(Indent3, "return true;");
+        w.Line(2, "}");
+        w.Line(2, "return false;");
+        w.Line(1, "}");
+    }
+
+    private static void CppEnumNames(Writer w, EnumDef def)
+    {
+        w.Line();
+        w.Line(1, $"// {def.Name} 의 이름 표(csv·로그 글자 = 값 이름의 snake_case, 선언 순서). Core::FindEnum·NameOf 로 찾는다.");
+        w.Line(1, $"inline constexpr std::array k{def.Name}Names{{");
+        foreach (var value in def.Values)
+        {
+            w.Line(2, $"Core::EnumName{{\"{EmitterData.Snake(value.Name)}\", {def.Name}::{value.Name}}},");
+        }
+
+        w.Line(1, "};");
+    }
+
+    private static void CppConsts(Writer w, List<ConstDef> consts, IReadOnlyDictionary<string, Int64> intValues,
+                                  ref bool isFirst)
+    {
         foreach (var def in consts)
         {
             if (!isFirst)
@@ -156,22 +197,6 @@ public static partial class Emitter
                 ? $"inline constexpr {type} {def.CppName} = {value};"
                 : $"inline constexpr {type} {def.CppName}{{{value}}};") + note);
         }
-
-        CppWire(w, file, wire, isFirst);
-        w.Line("}");
-
-        var usings = file.Enums.Where(e => e.HasCppGlobalUsing).ToList();
-        if (usings.Count > 0)
-        {
-            w.Line();
-            w.Line($"// `{target.Namespace}::` 없이 바로 쓰기 위한 전역 노출. enum class 라 열거자는 여전히 타입 이름으로 한정한다.");
-            foreach (var def in usings)
-            {
-                w.Line($"using {target.Namespace}::{def.Name};");
-            }
-        }
-
-        return w.ToString();
     }
 
     private static void CppEnum(Writer w, EnumDef def)

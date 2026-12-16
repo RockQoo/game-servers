@@ -2725,65 +2725,135 @@
       "count": 1
     },
     {
-      "fingerprint": "039f334591d76fc728310ea5f31c3c8d",
+      "fingerprint": "5c7caaefc802d0000cc7f845180da7d5",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "void ResolveType(ColumnInfo info, string typeText, string where, string label, bool isListAllowed)",
+      "path": "Tools/CodeGen/DataModelBuilder.Columns.cs",
+      "text": "private void ResolveType(ColumnInfo info, string typeText, string where, string label, bool isListAllowed)",
       "count": 1
     },
     {
-      "fingerprint": "0d9c4c69cb5cffbda30041e84ae85db7",
+      "fingerprint": "79c48882b0260ec5c00c68e40aefd0cc",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "void CheckLang(TableDef def, TableLangDef? lang, bool isCpp)",
+      "path": "Tools/CodeGen/DataModelBuilder.Columns.cs",
+      "text": "private Bound? ResolveBound((string Text, string Where)? located, ColumnInfo info, string label, string what,",
       "count": 1
     },
     {
-      "fingerprint": "48a5b64a22382f19988d9b6302ed6c5f",
+      "fingerprint": "c50657f052ba3f95d1a239e6e848694b",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "Bound? ResolveBound((string Text, string Where)? located, ColumnInfo info, string label, string what,",
+      "path": "Tools/CodeGen/DataModelBuilder.Columns.cs",
+      "text": "private ColumnInfo ResolveColumn(TableDef table, ColumnDef col)",
       "count": 1
     },
     {
-      "fingerprint": "5db6ced24a6104fc309a58a83cd12f17",
+      "fingerprint": "dcb6b916744015b3592ad88b982b8610",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "string? ResolveValue(ColumnInfo info, string text, string where, string label, string what)",
+      "path": "Tools/CodeGen/DataModelBuilder.Columns.cs",
+      "text": "private string? ResolveValue(ColumnInfo info, string text, string where, string label, string what)",
       "count": 1
     },
     {
-      "fingerprint": "6b2a4f84dbc3973aea207482f64b8a1c",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "void ResolveRef(TableInfo table, ColumnInfo col)",
-      "count": 1
-    },
-    {
-      "fingerprint": "95fcd07f973f4aeac67024ed3ac4abb6",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "public static DataModel Build(IReadOnlyList<SchemaFile> files, WireModel wire,",
-      "count": 1
-    },
-    {
-      "fingerprint": "a48768d644d6426fb545c4b64619898f",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "ColumnInfo ResolveColumn(TableDef table, ColumnDef col)",
-      "count": 1
-    },
-    {
-      "fingerprint": "e46e7826afa63fa27177605760befc5d",
+      "fingerprint": "9b5f12ebd56529be3525ee6ddd20ebc9",
       "ruleId": "RKCS007",
-      "path": "Tools/CodeGen/DataModel.cs",
-      "text": "public sealed class DataModel",
+      "path": "Tools/CodeGen/DataModelBuilder.Columns.cs",
+      "text": "internal sealed partial class DataModelBuilder",
       "count": 1
     },
     {
-      "fingerprint": "f3e922868cff31ee497eddac2bd03e03",
+      "fingerprint": "0124f7aa753abd80e1ae3f3ad4ab0aca",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/DataModelBuilder.cs",
+      "text": "private void CheckTable(TableDef def, Dictionary<string, string> csvNames)",
+      "count": 1
+    },
+    {
+      "fingerprint": "0ee3fe1ec3cc6235fad3fbfaab666bff",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/DataModelBuilder.cs",
+      "text": "private void ResolveKey(TableDef def, TableInfo table)",
+      "count": 1
+    },
+    {
+      "fingerprint": "acd89080eb6b1479a1524cbeb6bc2aec",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/DataModelBuilder.cs",
+      "text": "private void CheckLang(TableDef def, TableLangDef? lang, bool isCpp)",
+      "count": 1
+    },
+    {
+      "fingerprint": "e553908ebfdd653ed69ed036bcf4d9aa",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/DataModelBuilder.cs",
+      "text": "private void ResolveRef(TableInfo table, ColumnInfo col)",
+      "count": 1
+    },
+    {
+      "fingerprint": "924632f5503ceb4fda2d4a96e648f43c",
+      "ruleId": "RKCS007",
+      "path": "Tools/CodeGen/DataModelBuilder.cs",
+      "text": "internal sealed partial class DataModelBuilder(",
+      "count": 1
+    },
+    {
+      "fingerprint": "a8e280addf340516a364b604dfbdcc70",
+      "ruleId": "RKCS002",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
+      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)",
+      "count": 1
+    },
+    {
+      "fingerprint": "cb93f2713f98a1d359e4d5c43fbb0bf1",
+      "ruleId": "RKCS002",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
+      "text": "private static bool CsWire(Writer w, SchemaFile file, WireModel wire)",
+      "count": 1
+    },
+    {
+      "fingerprint": "05a3c54dde19567b14efe40d5b56f28c",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
+      "text": "private static void CppStruct(Writer w, StructInfo info, bool isEmpty)",
+      "count": 1
+    },
+    {
+      "fingerprint": "77cd2df978fb1e8eb171aa650143cb07",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
+      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)",
+      "count": 1
+    },
+    {
+      "fingerprint": "786afe5ff021b7aef312500d3fb63301",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
+      "text": "private static string CsWireSize(StructInfo info, WireModel wire)",
+      "count": 1
+    },
+    {
+      "fingerprint": "80d87ffe6591e890ae587d0821d4be62",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
+      "text": "private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> stdIncludes,",
+      "count": 1
+    },
+    {
+      "fingerprint": "e9c45efb82ab6f8c786d072986797c0a",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
+      "text": "private static void CsStruct(Writer w, StructInfo info, WireModel wire)",
+      "count": 1
+    },
+    {
+      "fingerprint": "5b0ba752a67511b61c2acb738e45037c",
+      "ruleId": "RKCS007",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
+      "text": "public static partial class Emitter",
+      "count": 1
+    },
+    {
+      "fingerprint": "50e1a19f3c0385dbe9cba5d7fb70cdf2",
       "ruleId": "RKCS015",
-      "path": "Tools/CodeGen/DataModel.cs",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
       "text": "using System.Globalization;",
       "count": 1
     },
@@ -2792,6 +2862,13 @@
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/Emitter.cs",
       "text": "private static void CsEnum(Writer w, EnumDef def)",
+      "count": 1
+    },
+    {
+      "fingerprint": "7cdaba07b34e23c818f35b54ab09f486",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/Emitter.cs",
+      "text": "private static void CppIncludes(Writer w, SchemaFile file, Target target,",
       "count": 1
     },
     {
@@ -2823,192 +2900,178 @@
       "count": 1
     },
     {
-      "fingerprint": "04d3560d424fb473c9f310b5c1d7c4b2",
+      "fingerprint": "5b6313df6976516fc90d73dd42376efa",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static void CppTableClass(Writer w, TableInfo table)",
-      "count": 1
-    },
-    {
-      "fingerprint": "04da790a2a7d844560f42e677caeba18",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static void CppReader(Writer w, TableInfo table, ColumnInfo col)",
-      "count": 1
-    },
-    {
-      "fingerprint": "063e7e74ad305c991ba2535d670e2c94",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static void CppGameDataClass(Writer w, List<TableInfo> tables)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0c2efaabf34ba24ece68097476fc48b3",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "public static string CppSource(DataModel model, SchemaFile file)",
-      "count": 1
-    },
-    {
-      "fingerprint": "23bc59607b69cf2bd4572533773bf6e0",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static void CsTableClass(Writer w, TableInfo table)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2939c1d56d0933d0becc75a9503604f2",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static void CsGameData(Writer w, List<TableInfo> tables)",
-      "count": 1
-    },
-    {
-      "fingerprint": "426662cbcff47ede570a686be6a114f5",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static string ColumnDoc(ColumnInfo col)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6180eb5780403f526f8e201d189409ec",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static void CsReader(Writer w, TableInfo table, ColumnInfo col)",
-      "count": 1
-    },
-    {
-      "fingerprint": "9517544a6889460da9487e9fafb06039",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static void CsRow(Writer w, TableInfo table)",
-      "count": 1
-    },
-    {
-      "fingerprint": "98f0ebac7fe51c0724b0686d51271551",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static void CppGameDataBody(Writer w, List<TableInfo> tables)",
-      "count": 1
-    },
-    {
-      "fingerprint": "afdf18f4716aca59a4adbb31786b57b7",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
+      "path": "Tools/CodeGen/EmitterData.CppHeader.cs",
       "text": "public static string CppHeader(DataModel model, SchemaFile file)",
       "count": 1
     },
     {
-      "fingerprint": "b1ebf6005cff475567b4d273ab2dadff",
+      "fingerprint": "8777c63c922bbcdf7e55c045dc354e80",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "private static void CppTableBody(Writer w, TableInfo table)",
+      "path": "Tools/CodeGen/EmitterData.CppHeader.cs",
+      "text": "private static string ColumnDoc(ColumnInfo col)",
       "count": 1
     },
     {
-      "fingerprint": "9aa682e88fa8aa4eb32ded74ce1a559b",
+      "fingerprint": "ac2c3748fcef18e6b484a9843cfe299e",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CppHeader.cs",
+      "text": "private static void CppTableClass(Writer w, TableInfo table)",
+      "count": 1
+    },
+    {
+      "fingerprint": "beaf9f215eaeefc3da1437baee3694e3",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CppHeader.cs",
+      "text": "private static void CppGameDataLookups(Writer w, List<TableInfo> tables)",
+      "count": 1
+    },
+    {
+      "fingerprint": "fd00d562670f15e4f3b4626a96067014",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CppHeader.cs",
+      "text": "private static void CppGameDataClass(Writer w, List<TableInfo> tables)",
+      "count": 1
+    },
+    {
+      "fingerprint": "5920fcde48781b6e15625d585c826eda",
       "ruleId": "RKCS007",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "public static class EmitterData",
+      "path": "Tools/CodeGen/EmitterData.CppHeader.cs",
+      "text": "public static partial class EmitterData",
       "count": 1
     },
     {
-      "fingerprint": "24d11d8f63a5eb3dccb79c21dddcdd85",
+      "fingerprint": "40c960fa4d158c555d897d05a894f610",
       "ruleId": "RKCS012",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "Load: 표마다 Load(형식·범위·키 겹침 + OnLoaded) → ref 검사 → PostLoad(사람 코드, Net/GameData.cs) → Verify(클라이언트만, 표 밖과 맞춰 보기)",
-      "count": 1
-    },
-    {
-      "fingerprint": "692a23e02ab9f83b174a81b622d5d546",
-      "ruleId": "RKCS012",
-      "path": "Tools/CodeGen/EmitterData.cs",
+      "path": "Tools/CodeGen/EmitterData.CppHeader.cs",
       "text": "데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 멤버 하나). 쓰는 곳은 GetGameData().Get<행 타입>(id) / GetAll<행 타입>() --",
       "count": 1
     },
     {
-      "fingerprint": "83edd60620e409ab5ad5f268c84788f8",
+      "fingerprint": "341654aa5f9d599657d9d69ba0a7c9d7",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CppSource.cs",
+      "text": "private static void CppReader(Writer w, TableInfo table, ColumnInfo col)",
+      "count": 1
+    },
+    {
+      "fingerprint": "3e4a9eb5f04738c702f92885deeb9d70",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CppSource.cs",
+      "text": "private static void CppGameDataBody(Writer w, List<TableInfo> tables)",
+      "count": 1
+    },
+    {
+      "fingerprint": "54ce17744a6d5a59023d19858f9599d1",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CppSource.cs",
+      "text": "public static string CppSource(DataModel model, SchemaFile file)",
+      "count": 1
+    },
+    {
+      "fingerprint": "7dd363dba10c6edd40e98b7765814c2d",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CppSource.cs",
+      "text": "private static void CppTableBody(Writer w, TableInfo table)",
+      "count": 1
+    },
+    {
+      "fingerprint": "b6ebdc0a0761f49b6f547e24597edfd9",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CppSource.cs",
+      "text": "private static void CppGameDataCheckRefs(Writer w, List<TableInfo> tables)",
+      "count": 1
+    },
+    {
+      "fingerprint": "58742925d97f4225440fab8bfe45275b",
+      "ruleId": "RKCS007",
+      "path": "Tools/CodeGen/EmitterData.CppSource.cs",
+      "text": "public static partial class EmitterData",
+      "count": 1
+    },
+    {
+      "fingerprint": "1450d7f7868ed11b71787474dfd6674a",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CsGameData.cs",
+      "text": "private static void CsGameDataCheckRefs(Writer w, List<TableInfo> tables)",
+      "count": 1
+    },
+    {
+      "fingerprint": "25c7063bce16f2fcd10c34ca63b5ba1d",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CsGameData.cs",
+      "text": "private static void CsGameDataLoad(Writer w, List<TableInfo> tables)",
+      "count": 1
+    },
+    {
+      "fingerprint": "5c16c17964e783f7ab39d585e4ab738c",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/EmitterData.CsGameData.cs",
+      "text": "private static void CsGameData(Writer w, List<TableInfo> tables)",
+      "count": 1
+    },
+    {
+      "fingerprint": "31404a23504d4adb6ae704022af8fdaa",
       "ruleId": "RKCS012",
-      "path": "Tools/CodeGen/EmitterData.cs",
+      "path": "Tools/CodeGen/EmitterData.CsGameData.cs",
       "text": "→ 전역에 둔다. 틀리면 \"파일:줄 열\" 과 함께 InvalidDataException 을 던지고 전역은 그대로다. Godot 을 모르는 코드라 StressBot·ClientTests 도 같이 쓴다.",
       "count": 1
     },
     {
-      "fingerprint": "8f1feef7d05ee15c5f7092cf30584c90",
+      "fingerprint": "8bbc0c58906addd5ec740c88793acccd",
       "ruleId": "RKCS012",
-      "path": "Tools/CodeGen/EmitterData.cs",
+      "path": "Tools/CodeGen/EmitterData.CsGameData.cs",
+      "text": "Load: 표마다 Load(형식·범위·키 겹침 + OnLoaded) → ref 검사 → PostLoad(사람 코드, Net/GameData.cs) → Verify(클라이언트만, 표 밖과 맞춰 보기)",
+      "count": 1
+    },
+    {
+      "fingerprint": "8cc1b0c537c82b49de3f399514fdb735",
+      "ruleId": "RKCS012",
+      "path": "Tools/CodeGen/EmitterData.CsGameData.cs",
       "text": "데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 속성 하나). 쓰는 곳은 GameData.Instance.Get<행 타입>(id) / GetAll<행 타입>() --",
       "count": 1
     },
     {
-      "fingerprint": "b05cff753b35f57462d46d2885b9698a",
-      "ruleId": "RKCS015",
-      "path": "Tools/CodeGen/EmitterData.cs",
-      "text": "using System.Globalization;",
-      "count": 1
-    },
-    {
-      "fingerprint": "31d19a310991a58eb8d2775ef03fa400",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)",
-      "count": 1
-    },
-    {
-      "fingerprint": "7c3b5805eab870043d00f365c9c9e03f",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static bool CsWire(Writer w, SchemaFile file, WireModel wire)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2fc7d7a4c79020bb3ec132dc0b31d7aa",
+      "fingerprint": "118a6f27ccda8c34ba2dff79d2084daa",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)",
+      "path": "Tools/CodeGen/EmitterData.CsTable.cs",
+      "text": "private static void CsTableClass(Writer w, TableInfo table)",
       "count": 1
     },
     {
-      "fingerprint": "7556f41733340f0817ad7b146adae68a",
+      "fingerprint": "55485c95c3abb94ac9bcb4ed7e59b3fd",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> stdIncludes,",
+      "path": "Tools/CodeGen/EmitterData.CsTable.cs",
+      "text": "private static void CsTableLookups(Writer w, TableInfo table)",
       "count": 1
     },
     {
-      "fingerprint": "75a621c30c0c666ec4fb65599914265f",
+      "fingerprint": "b6d67427d92053f7d2d20cb831215809",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static void CsStruct(Writer w, StructInfo info, WireModel wire)",
+      "path": "Tools/CodeGen/EmitterData.CsTable.cs",
+      "text": "private static void CsRow(Writer w, TableInfo table)",
       "count": 1
     },
     {
-      "fingerprint": "8543112d89cd61e5c65657c9433791e3",
+      "fingerprint": "f5d5821c03c6a4fd168b5c5d0ed5ef29",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static void CppStruct(Writer w, StructInfo info, bool isEmpty)",
+      "path": "Tools/CodeGen/EmitterData.CsTable.cs",
+      "text": "private static void CsReader(Writer w, TableInfo table, ColumnInfo col)",
       "count": 1
     },
     {
-      "fingerprint": "d37de0dc835b25c6dbd89fda2e48e54a",
+      "fingerprint": "fcc6654ad3e271d088d3d7d4ea50ca17",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "private static string CsWireSize(StructInfo info, WireModel wire)",
+      "path": "Tools/CodeGen/EmitterData.CsTable.cs",
+      "text": "private static void CsTableLoad(Writer w, TableInfo table, List<ColumnInfo> cols)",
       "count": 1
     },
     {
-      "fingerprint": "2667f982f47e44c5101f7173cb3690be",
+      "fingerprint": "a6889df1cdc46a6c0c34556a2e240497",
       "ruleId": "RKCS007",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "public static partial class Emitter",
-      "count": 1
-    },
-    {
-      "fingerprint": "67cb8da1b78e46a69494730f1bfaa617",
-      "ruleId": "RKCS015",
-      "path": "Tools/CodeGen/EmitterWire.cs",
-      "text": "using System.Globalization;",
+      "path": "Tools/CodeGen/EmitterData.CsTable.cs",
+      "text": "public static partial class EmitterData",
       "count": 1
     },
     {
@@ -3124,38 +3187,66 @@
       "count": 1
     },
     {
-      "fingerprint": "40492e372c96a08e820ac2618fcbe7ee",
+      "fingerprint": "4a0f7c432b8aaf102834ce2b1dec3858",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "void ValidateEnum(EnumDef def)",
+      "path": "Tools/CodeGen/ValidationContext.cs",
+      "text": "private void ValidateConstExpr(ConstDef def, string label, string expr)",
       "count": 1
     },
     {
-      "fingerprint": "6ff589273ee9737538cd9834babd6a77",
+      "fingerprint": "583ae61bd1e312c49260c92337080985",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "public static List<string> Validate(IReadOnlyList<SchemaFile> files,",
+      "path": "Tools/CodeGen/ValidationContext.cs",
+      "text": "private void ValidateConst(ConstDef def)",
       "count": 1
     },
     {
-      "fingerprint": "8b0113f8161d9ea6a530eabf76bf510d",
+      "fingerprint": "58f6733015d29cd39021a764fb66747d",
       "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "void ValidateConst(ConstDef def)",
+      "path": "Tools/CodeGen/ValidationContext.cs",
+      "text": "private void ValidateEnumValue(EnumDef def, GroupDef group, ValueDef value, Dictionary<string, string> names,",
       "count": 1
     },
     {
-      "fingerprint": "1d299a1481b24a5e31e6e37319e2d0e1",
+      "fingerprint": "b6e5836159954f75ff939980d4bc9241",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/ValidationContext.cs",
+      "text": "private void ValidateEnum(EnumDef def)",
+      "count": 1
+    },
+    {
+      "fingerprint": "95b69b7573eab8644bee5093f84f8a1a",
       "ruleId": "RKCS007",
-      "path": "Tools/CodeGen/Validator.cs",
-      "text": "public static partial class Validator",
+      "path": "Tools/CodeGen/ValidationContext.cs",
+      "text": "internal sealed partial class ValidationContext",
       "count": 1
     },
     {
-      "fingerprint": "40a80eb91172b19f5a5166218d9f4756",
+      "fingerprint": "1a77b15d694ec91191d552d5e9b6586f",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/WireModel.Resolve.cs",
+      "text": "private void ResolvePayloads(IReadOnlyList<SchemaFile> files, Failer fail, Action<string, string> claimCpp,",
+      "count": 1
+    },
+    {
+      "fingerprint": "5b802abb1323dbbf98004f96f166f630",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/WireModel.Resolve.cs",
+      "text": "private void ResolveFields(SchemaFile file, StructInfo info, HashSet<string> seenNames, Failer fail,",
+      "count": 1
+    },
+    {
+      "fingerprint": "b5f02769178d705302f7980f90a2a22e",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/WireModel.Resolve.cs",
+      "text": "private WireTypeBase? Resolve(string text, string where, SchemaFile file, StructInfo owner,",
+      "count": 1
+    },
+    {
+      "fingerprint": "3934aa82276fe41f07d4992052a83c55",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private void ResolvePayloads(IReadOnlyList<SchemaFile> files, Failer fail, Action<string, string> claimCpp,",
+      "text": "private void ResolveStructs(IReadOnlyList<SchemaFile> files, EnumDef? packetId, Failer fail,",
       "count": 1
     },
     {
@@ -3163,20 +3254,6 @@
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/WireModel.cs",
       "text": "private static void CheckPacketIds(StructDef def, EnumDef? packetId, Dictionary<string, string> usedIds,",
-      "count": 1
-    },
-    {
-      "fingerprint": "6840d5aba5fc352c8480168afce9193d",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private WireTypeBase? Resolve(string text, string where, SchemaFile file, StructInfo owner,",
-      "count": 1
-    },
-    {
-      "fingerprint": "7ec76921b4fd02ff522674d38508412d",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "private void ResolveFields(SchemaFile file, StructInfo info, HashSet<string> seenNames, Failer fail,",
       "count": 1
     },
     {
@@ -3194,17 +3271,10 @@
       "count": 1
     },
     {
-      "fingerprint": "4b45fd171a26c56df1b343fd8087094c",
+      "fingerprint": "038aa05b7ba45651e1d51ab7c1a1cdd0",
       "ruleId": "RKCS007",
       "path": "Tools/CodeGen/WireModel.cs",
-      "text": "public sealed class WireModel",
-      "count": 1
-    },
-    {
-      "fingerprint": "acb7fa2ba358ccbc5b365d4f4d49a775",
-      "ruleId": "RKCS015",
-      "path": "Tools/CodeGen/WireModel.cs",
-      "text": "namespace CodeGen;",
+      "text": "public sealed partial class WireModel",
       "count": 1
     },
     {

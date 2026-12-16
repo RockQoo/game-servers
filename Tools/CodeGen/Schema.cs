@@ -157,19 +157,7 @@ public static class SchemaLoader
 
         if (ctx.Opt(rootEntries, "ids") is { } ids)
         {
-            foreach (var node in ctx.Seq(ids))
-            {
-                var entries = ctx.Map(node);
-                ctx.Keys(entries, "name", "type", "doc");
-                var name = ctx.Str(ctx.Req(entries, "name"));
-                var type = ctx.Type(ctx.Req(entries, "type"));
-                if (!type.IsInteger || type.IsSize)
-                {
-                    throw new SchemaException(ctx.At(entries), $"{name}: id 밑 타입은 정수(int8~int64)여야 한다({type.Name})");
-                }
-
-                file.Ids.Add(new IdDef(name, type, ctx.OptStr(entries, "doc"), ctx.At(entries)));
-            }
+            LoadIds(ctx, ids, file);
         }
 
         if (ctx.Opt(rootEntries, "structs") is { } structs)
@@ -203,33 +191,55 @@ public static class SchemaLoader
 
         if (ctx.Opt(rootEntries, "csClasses") is { } classes)
         {
-            foreach (var (keyNode, valueNode) in ctx.Map(classes).Children)
-            {
-                var name = ctx.Str(keyNode);
-                string kind;
-                string? doc = null;
-                if (valueNode is YamlMappingNode entries)
-                {
-                    ctx.Keys(entries, "kind", "doc");
-                    kind = ctx.Str(ctx.Req(entries, "kind"));
-                    doc = ctx.OptStr(entries, "doc");
-                }
-                else
-                {
-                    kind = ctx.Str(valueNode);
-                }
-
-                if (kind is not ("static" or "instance"))
-                {
-                    throw new SchemaException(ctx.At(valueNode),
-                        $"csClasses.{name}: kind 는 static 또는 instance 다({kind})");
-                }
-
-                file.CsClasses.Add(new CsClassDef(name, kind == "static", doc, ctx.At(keyNode)));
-            }
+            LoadCsClasses(ctx, classes, file);
         }
 
         return file;
+    }
+
+    private static void LoadIds(Ctx ctx, YamlNode ids, SchemaFile file)
+    {
+        foreach (var node in ctx.Seq(ids))
+        {
+            var entries = ctx.Map(node);
+            ctx.Keys(entries, "name", "type", "doc");
+            var name = ctx.Str(ctx.Req(entries, "name"));
+            var type = ctx.Type(ctx.Req(entries, "type"));
+            if (!type.IsInteger || type.IsSize)
+            {
+                throw new SchemaException(ctx.At(entries), $"{name}: id 밑 타입은 정수(int8~int64)여야 한다({type.Name})");
+            }
+
+            file.Ids.Add(new IdDef(name, type, ctx.OptStr(entries, "doc"), ctx.At(entries)));
+        }
+    }
+
+    private static void LoadCsClasses(Ctx ctx, YamlNode classes, SchemaFile file)
+    {
+        foreach (var (keyNode, valueNode) in ctx.Map(classes).Children)
+        {
+            var name = ctx.Str(keyNode);
+            string kind;
+            string? doc = null;
+            if (valueNode is YamlMappingNode entries)
+            {
+                ctx.Keys(entries, "kind", "doc");
+                kind = ctx.Str(ctx.Req(entries, "kind"));
+                doc = ctx.OptStr(entries, "doc");
+            }
+            else
+            {
+                kind = ctx.Str(valueNode);
+            }
+
+            if (kind is not ("static" or "instance"))
+            {
+                throw new SchemaException(ctx.At(valueNode),
+                    $"csClasses.{name}: kind 는 static 또는 instance 다({kind})");
+            }
+
+            file.CsClasses.Add(new CsClassDef(name, kind == "static", doc, ctx.At(keyNode)));
+        }
     }
 
     private static string OutputName(string relPath)
