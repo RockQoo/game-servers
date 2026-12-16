@@ -79,7 +79,7 @@ public partial class WorldScreen
         if (_main.Link is { IsConnected: true } link)
         {
             link.Send(id, bodyBytes);
-            _hud.CountSent();
+            _hud.IncrementSent();
         }
     }
 

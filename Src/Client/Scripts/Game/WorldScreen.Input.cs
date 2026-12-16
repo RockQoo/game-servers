@@ -188,7 +188,7 @@ public partial class WorldScreen
         var to = (X: Math.Clamp(_x + step.X, edge, ZoneLayout.WorldMaxX - edge),
             Y: Math.Clamp(_y + step.Y, edge, ZoneLayout.WorldMaxY - edge));
         link.Send(PacketId.C2ZDodge, new Packets.C2ZDodge(new Packets.Position(to.X, to.Y)).ToBytes());
-        _hud.CountSent();
+        _hud.IncrementSent();
 
         (_x, _y) = to;
         _isMoveDirty = false;

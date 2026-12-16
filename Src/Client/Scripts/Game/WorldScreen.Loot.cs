@@ -41,7 +41,7 @@ public partial class WorldScreen
             link.Send(PacketId.C2ZMailAdd,
                 Packets.MailAdd(title, $"{_login.Name}에게 보낸 {index}번째 테스트 우편입니다.\n본문 줄바꿈과 한글이 그대로 오는지 확인합니다.",
                 SecondsPerHour * index));
-            _hud.CountSent();
+            _hud.IncrementSent();
         }
     }
 
@@ -50,7 +50,7 @@ public partial class WorldScreen
         if (mailId != 0 && _main.Link is { IsConnected: true } link)
         {
             link.Send(PacketId.C2ZMailDel, Packets.MailDel(mailId));
-            _hud.CountSent();
+            _hud.IncrementSent();
         }
     }
 
@@ -91,7 +91,7 @@ public partial class WorldScreen
 
             _pickupSentTimes[lootId] = now;
             link.Send(PacketId.C2ZPickup, Packets.Pickup(lootId));
-            _hud.CountSent();
+            _hud.IncrementSent();
             _pickupsSent++;
         }
     }

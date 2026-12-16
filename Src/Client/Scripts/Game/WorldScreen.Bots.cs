@@ -152,7 +152,7 @@ public partial class WorldScreen
 
         var skill = _myClass.Skills.FirstOrDefault(spec => !spec.IsSelf);
         link.Send(PacketId.C2WOfflineStart, new Packets.C2WOfflineStart([.. _offlineWaypoints], skill.Id).ToBytes());
-        _hud.CountSent();
+        _hud.IncrementSent();
         _offlineStart = "sent";
         _hud.AddSystemLine($"오프라인 모드를 요청했습니다(경로 {_offlineWaypoints.Count}개, 공격 {skill.Name}).");
         Main.Log($"오프라인 시작 요청 waypoints={_offlineWaypoints.Count} skill={skill.Id}");

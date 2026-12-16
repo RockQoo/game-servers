@@ -82,7 +82,7 @@ void PlayerStreamHandler::HandleBotState(const PlayerContext& context, const Com
     if (kind == Common::EBotKind::None || packet.state == Common::EBotState::None || !Common::IsKnown(packet.state))
     {
         // 사람 접속이 보냈다는 것 자체가 이상 신호라 한 번은 남기고, 패킷마다 남기면 로그가 그만큼 늘어 그 뒤는 세기만 한다.
-        if (player.NoteRejectedBotState())
+        if (player.IncrementRejectedBotStates() == 1)
         {
             LOG.Warning(ELogCategory::Zone, "봇이 아닌 접속의 봇 상태 알림 또는 모르는 상태, 버림(이 접속에서 처음, 그 뒤는 세기만)")
                 .KV("PlayerId", player.GetPlayerId()).KV("BotKind", std::to_underlying(kind))

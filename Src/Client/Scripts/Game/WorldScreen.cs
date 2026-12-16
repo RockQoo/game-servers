@@ -276,7 +276,7 @@ public partial class WorldScreen : Node, IPacketScreen
         if (_isMoveDirty && now - _moveSentAt >= MoveSendInterval)
         {
             link.Send(PacketId.C2ZMove, Packets.Move(_x, _y));
-            _hud.CountSent();
+            _hud.IncrementSent();
             _moveSentAt = now;
             _isMoveDirty = false;
         }
@@ -284,7 +284,7 @@ public partial class WorldScreen : Node, IPacketScreen
         if (now - _pingSentAt >= PingInterval)
         {
             link.Send(PacketId.C2ZEcho, Packets.Echo(Stopwatch.GetTimestamp()));
-            _hud.CountSent();
+            _hud.IncrementSent();
             _pingSentAt = now;
         }
 
@@ -347,7 +347,7 @@ public partial class WorldScreen : Node, IPacketScreen
         if (text.Trim().Length > 0 && _main.Link is { IsConnected: true } link)
         {
             link.Send(PacketId.C2ZChat, Packets.Chat(text.Trim()));
-            _hud.CountSent();
+            _hud.IncrementSent();
         }
     }
 

@@ -98,9 +98,9 @@ public partial class Hud : CanvasLayer
         BuildShopWindow(root);
     }
 
-    public void CountReceived() => _received++;
+    public void IncrementReceived() => _received++;
 
-    public void CountSent() => _sent++;
+    public void IncrementSent() => _sent++;
 
     public void Refresh(float x, float y, float serverX, float serverY, double rttMs, SightCounts sight, bool isTouring)
     {

@@ -11,7 +11,7 @@ public partial class WorldScreen
 
     public void OnPacket(InboundPacket packet)
     {
-        _hud.CountReceived();
+        _hud.IncrementReceived();
         switch (packet.Id)
         {
             case PacketId.Z2CEnterZoneNotify:

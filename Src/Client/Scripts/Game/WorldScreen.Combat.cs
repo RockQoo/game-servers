@@ -382,7 +382,7 @@ public partial class WorldScreen
             }
 
             link.Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Key : 0, skill.Id));
-            _hud.CountSent();
+            _hud.IncrementSent();
             // 시전 기술은 서버의 시전 시작 통지가 동작을 정하므로 예측하지 않는다.
             if (skill.CastMs == 0 && _mine is not null)
             {
@@ -430,7 +430,7 @@ public partial class WorldScreen
         }
 
         link.Send(PacketId.C2ZAttack, Packets.Attack(0, skill.Id));
-        _hud.CountSent();
+        _hud.IncrementSent();
         // 미리 쿨다운을 건다. 서버가 거절하면(Z2CAttackRejected) 보내기 전 값으로 되돌린다.
         _skillReadyTimes[index] = _selfSkill.OnSent(skill.Id, index, _skillReadyTimes[index], Now, skill.Cooldown);
         _attacksSent++;

@@ -47,8 +47,8 @@ public:
     void SetBotState(const Common::EBotState state) noexcept { _botState.store(state, std::memory_order_relaxed); }
     [[nodiscard]] Common::EBotState GetBotState() const noexcept { return _botState.load(std::memory_order_relaxed); }
 
-    // 버린 봇 상태 알림을 센다(그 사람 BASIC 레인 전용). 처음 한 번만 참: Warning 은 접속마다 한 번만 남긴다.
-    [[nodiscard]] bool NoteRejectedBotState() noexcept { return ++_rejectedBotStates == 1; }
+    // 버린 봇 상태 알림을 센다(그 사람 BASIC 레인 전용). 돌려주는 값 = 센 뒤 개수(1 이면 이 접속에서 처음).
+    [[nodiscard]] uint32_t IncrementRejectedBotStates() noexcept { return ++_rejectedBotStates; }
     [[nodiscard]] uint32_t GetRejectedBotStates() const noexcept { return _rejectedBotStates; }
 
     // 채팅 토큰(그 사람 BASIC 레인 전용, 잠금 없음): 초당 ratePerSec 개 쌓이고 burst 개에서 멈춘다. 처음은 가득 차 있다.

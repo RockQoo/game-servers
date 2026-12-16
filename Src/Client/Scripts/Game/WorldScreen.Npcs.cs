@@ -193,7 +193,7 @@ public partial class WorldScreen
         }
 
         link.Send(PacketId.C2ZNpcShopBuy, new Packets.C2ZNpcShopBuy(npc.Id, itemId, count).ToBytes());
-        _hud.CountSent();
+        _hud.IncrementSent();
     }
 
     public void SellToShop(Int64 itemId, Int32 count)
@@ -204,7 +204,7 @@ public partial class WorldScreen
         }
 
         link.Send(PacketId.C2ZNpcShopSell, new Packets.C2ZNpcShopSell(itemId, count).ToBytes());
-        _hud.CountSent();
+        _hud.IncrementSent();
     }
 
     public void UseItem(Int64 itemId)
@@ -221,7 +221,7 @@ public partial class WorldScreen
         }
 
         link.Send(PacketId.C2ZItemUse, new Packets.C2ZItemUse(itemId).ToBytes());
-        _hud.CountSent();
+        _hud.IncrementSent();
     }
 
     /// <summary>단축키 5 = HP 물약, 6 = MP 물약. 같은 종류 묶음 중 먼저 생긴 것을 먹는다.</summary>
