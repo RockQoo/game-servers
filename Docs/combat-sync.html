@@ -282,6 +282,41 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
     <li>범위 기술은 시전 큐가 시전이 끝난 뒤에도 남아 타격 시각마다 쏜다. 첫 타격이 0보다 늦으면 동작을 시작할 때 둘레에 <code>Swing</code>(4)을 먼저 보낸다.</li>
     <li>한 대상 기술은 사거리를 요청 때 한 번 보고 타격 시각마다 적중을 하나씩 넣는다. 그 사이 공격자가 쓰러지면 남은 적중은 버린다.</li>
   </ul>
+
+  <h3>6. 새 판정 모양: 직선 투사체·연쇄·시전자 이동(2026-12-17)</h3>
+  <svg viewBox="0 0 960 200" role="img" aria-label="직선 투사체, 연쇄, 돌진의 판정 그림">
+    <rect class="k1" x="10" y="10" width="300" height="180" rx="10"/>
+    <text x="26" y="34" font-size="14" font-weight="700">직선 투사체 (도끼 세 자루)</text>
+    <circle cx="50" cy="110" r="8" class="b"/>
+    <line class="ln" x1="58" y1="110" x2="280" y2="60"/>
+    <line class="ln" x1="58" y1="110" x2="290" y2="110"/>
+    <line class="ln" x1="58" y1="110" x2="280" y2="160"/>
+    <circle cx="200" cy="110" r="8" class="bad"/>
+    <text x="26" y="182" font-size="11.5" class="m">쏠 때 대상을 정하고 거리 ÷ 속도 뒤에 맞는다</text>
+    <rect class="k2" x="330" y="10" width="300" height="180" rx="10"/>
+    <text x="346" y="34" font-size="14" font-weight="700">연쇄 (연쇄 번개)</text>
+    <circle cx="370" cy="110" r="8" class="b"/>
+    <circle cx="440" cy="100" r="8" class="bad"/><circle cx="500" cy="130" r="8" class="bad"/><circle cx="565" cy="95" r="8" class="bad"/>
+    <line class="ln" x1="378" y1="108" x2="432" y2="100"/><line class="ln" x1="448" y1="102" x2="492" y2="128"/><line class="ln" x1="508" y1="128" x2="557" y2="97"/>
+    <text x="430" y="80" font-size="11">30</text><text x="493" y="155" font-size="11">24</text><text x="560" y="78" font-size="11">19</text>
+    <text x="346" y="182" font-size="11.5" class="m">앞 대상에서 가장 가까운 다음 대상, 0.1초씩 늦게</text>
+    <rect class="k1" x="650" y="10" width="300" height="180" rx="10"/>
+    <text x="666" y="34" font-size="14" font-weight="700">시전자 이동 (돌진 베기)</text>
+    <circle cx="690" cy="110" r="8" class="b"/>
+    <line class="ln" x1="698" y1="110" x2="840" y2="110"/>
+    <circle cx="848" cy="110" r="8" class="b"/>
+    <circle cx="900" cy="110" r="8" class="bad"/>
+    <text x="700" y="96" font-size="11">요청 순간 서버 위치를 옮김</text>
+    <text x="850" y="140" font-size="11">대상 5 앞</text>
+    <text x="666" y="182" font-size="11.5" class="m">Move 통지 → 본인이 그 좌표를 되보낸다</text>
+  </svg>
+  <ul>
+    <li>직선 투사체(직선 + <code>projectile_speed</code>)는 쏘는 순간 직선 위 대상을 정하고, 대상마다 거리를 속도로 나눈 시간 뒤에 맞힌다. <code>max_targets</code>가 1이면 처음 닿는 하나에서 멈추고, 그보다 크거나 0이면 관통한다. <code>count</code>개를 <code>spread_deg</code>만큼 퍼뜨려 쏠 수 있다. 쏜 뒤 비켜서 피할 수는 없고 회피 무적만 통한다.</li>
+    <li>연쇄(<code>chain</code>)는 보는 쪽 부채꼴 안에서 가장 가까운 대상을 먼저 맞히고, 앞 대상에서 <code>chain_range</code> 안의 가장 가까운 다음 대상으로 튄다. 같은 대상은 두 번 맞지 않고, 튈 때마다 0.1초 늦고 피해는 0.8배가 된다.</li>
+    <li>돌진·방패 돌진·점멸은 요청을 받은 스레드 큐(BASIC)가 그 자리에서 시전자를 옮긴다. 넉백과 같은 방법이라 본인 클라이언트가 옮긴 좌표를 되보낼 때까지 서버는 그 전에 보낸 이동을 버린다. 돌진은 앞 대상 5 앞에서 멈추고, 방패 돌진은 닿은 순간으로 첫 타격을 당긴다.</li>
+    <li>끌어당기기는 음수 넉백이다. 원 모양 기술의 넉백은 원 중심을 기준으로 밀고 당긴다. 여러 번 때리는 기술은 마지막 타격에서만 민다(앞 타격에 밀면 다음 타격이 빗나간다).</li>
+    <li>레이(궁수 화살)는 새 코드가 없다. 직선 모양에 <code>max_targets</code> 1이면 처음 닿는 하나만 바로 맞는다.</li>
+  </ul>
 </section>
 
 <!-- ⑤ 설정·데이터 -->
@@ -348,22 +383,27 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
   </svg>
   <ul>
     <li>서버(<code>Data/SkillTable</code>)와 클라이언트·봇(<code>Net/SkillTable.cs</code>)이 같은 <code>skills.csv</code>를 읽는다. 값이 틀리면 파일과 줄 번호를 찍고 서버가 뜨지 않는다.</li>
-    <li>직업은 <code>classes.csv</code>의 <code>skills</code> 열에 기술 번호를 적는다. 첫 번째가 기본 공격이다.</li>
+    <li>직업은 <code>classes.csv</code>의 <code>basic_skills</code>(기본 공격 연타 단계)와 <code>skills</code>(퀵슬롯 기술) 열에 기술 번호를 적는다(<a href="classes.html">직업</a>).</li>
+    <li>위 그림은 처음 만들 때의 일곱 기술이다. 2026-12-17에 수치를 바꾸고 기술을 늘렸다(아래 접어 두기의 표가 지금 값이다).</li>
     <li>키 4의 반사 처치(<code>reflect_kill</code>)는 나중에 더한 것이다(<a href="farming.html">사냥터 몰이</a>).</li>
-    <li><code>Z2CSkillNotify</code>(1014번)는 38바이트이고, 단계는 CastStart(시전 시작)·CastCancel(취소)·Launch(투사체 출발)·EffectStart(자기 효과)·Swing(동작 시작) 다섯이다.</li>
-    <li>타격 시각은 <code>skills.csv</code>의 <code>hit_times_ms</code> 열이다. 지금 기술은 예전 클라이언트 전용 <code>hit_ms</code> 값을 그대로 옮겨 타격이 하나씩이다(베기 250, 휩쓸기 650, 관통 찌르기 330, 번개 창 120, 나머지 0).</li>
+    <li><code>Z2CSkillNotify</code>(1014번)는 38바이트이고, 단계는 CastStart(시전 시작)·CastCancel(취소)·Launch(투사체 출발)·EffectStart(자기 효과)·Swing(동작 시작)·Move(시전자 이동) 여섯이다.</li>
+    <li>타격 시각은 <code>skills.csv</code>의 <code>hit_times_ms</code> 열이다. 연속 베기(250·730·1550)와 강타 연속(420·1180·1830·2600)은 타격이 여러 번이다.</li>
   </ul>
   <details>
     <summary>기술 표와 상수 표</summary>
     <table>
-      <tr><th>키</th><th>기술</th><th>모양 · 닿는 곳</th><th>시전</th><th>쿨다운 · 피해</th></tr>
-      <tr><td>기사 1</td><td>베기</td><td>한 대상 5</td><td>없음</td><td>0.6초 · 20</td></tr>
-      <tr><td>기사 2</td><td>휩쓸기</td><td>부채꼴 120도 반지름 7, 최대 5명</td><td>0.3초</td><td>4초 · 24</td></tr>
-      <tr><td>기사 3</td><td>관통 찌르기</td><td>직선 길이 10 × 폭 3, 최대 4명</td><td>0.5초</td><td>6초 · 30</td></tr>
-      <tr><td>마법사 1</td><td>마력탄</td><td>한 대상 20, 투사체 초당 40</td><td>없음</td><td>1초 · 15</td></tr>
-      <tr><td>마법사 2</td><td>화염 폭발</td><td>원 반지름 6, 중심 = 대상(사거리 14), 최대 8명</td><td>1.0초</td><td>6초 · 22</td></tr>
-      <tr><td>마법사 3</td><td>번개 창</td><td>직선 길이 18 × 폭 2.5, 최대 6명</td><td>0.6초</td><td>5초 · 18</td></tr>
-      <tr><td>보스</td><td>땅 찍기</td><td>자기 둘레 원 8, 최대 16명</td><td>1.0초</td><td>6초 · 25</td></tr>
+      <tr><th>번호</th><th>기술</th><th>모양 · 닿는 곳</th><th>시전 · 이동</th><th>쿨다운 · 피해</th></tr>
+      <tr><td>기사 1·8·9</td><td>베기 → 올려 베기 → 회전 베기(기본 공격)</td><td>부채꼴 120도·140도 11.6, 자기 둘레 원 13.2(넉백 6)</td><td>없음</td><td>0.6·1·1.2초 · 18·22·34</td></tr>
+      <tr><td>기사 10·11</td><td>연속 베기, 강타 연속</td><td>부채꼴 12, 150도 13.2(마지막 타격 넉백 10)</td><td>없음</td><td>5·8초 · 15·24 × 3·4번</td></tr>
+      <tr><td>기사 12</td><td>돌진 베기</td><td>부채꼴 12</td><td>돌진 20</td><td>4초 · 30</td></tr>
+      <tr><td>기사 13·14·15</td><td>방패 치기, 방패 돌진, 어깨 치기</td><td>부채꼴 10(넉백 12·16·6)</td><td>방패 돌진 16</td><td>3·6·2초 · 12·18·10</td></tr>
+      <tr><td>기사 16·17·18</td><td>단검 던지기, 도끼 세 자루, 관통 창</td><td>직선 투사체 20(1개, 3개 30도, 관통)</td><td>없음</td><td>0.6·4·6초 · 16·14·40</td></tr>
+      <tr><td>마법사 4</td><td>마법 화살(기본 공격)</td><td>직선 투사체 20, 초당 88</td><td>없음</td><td>0.4초 · 12</td></tr>
+      <tr><td>마법사 21·22·23</td><td>화염구, 얼음 창, 냉기 분사</td><td>원 4(사거리 16), 직선 20, 부채꼴 70도 20</td><td>없음</td><td>3·4·3초 · 40·30·25</td></tr>
+      <tr><td>마법사 24</td><td>운석</td><td>원 5(사거리 15), 최대 16명</td><td>시전 1.5초</td><td>10초 · 90</td></tr>
+      <tr><td>마법사 25·26·27</td><td>점멸, 끌어당기기, 연쇄 번개</td><td>자기, 원 6(사거리 14, 넉백 −6), 연쇄 4명</td><td>점멸 32</td><td>3·6·5초 · 0·8·30</td></tr>
+      <tr><td>궁수 30</td><td>화살(기본 공격)</td><td>직선 20 × 폭 2, 처음 하나, 바로 맞음</td><td>없음</td><td>0.5초 · 16</td></tr>
+      <tr><td>보스 20</td><td>땅 찍기</td><td>자기 둘레 원 8, 최대 16명</td><td>1.0초</td><td>6초 · 25</td></tr>
     </table>
     <table>
       <tr><th>이름</th><th>값</th><th>뜻</th></tr>
@@ -373,6 +413,8 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
       <tr><td><code>Common::kCastMoveTolerance</code></td><td>0.25</td><td>시전 중 이만큼 넘게 움직이면 취소</td></tr>
       <tr><td><code>Common::kMaxSkillHits</code></td><td>8</td><td>기술 하나의 타격 시각 수 상한</td></tr>
       <tr><td><code>Common::kAimDirectionTolerance</code></td><td>0.01</td><td>공격 요청의 보는 방향 길이가 1에서 이만큼까지 벗어나도 받는다</td></tr>
+      <tr><td><code>Common::kChainStepMs</code>·<code>kChainDamageFalloff</code></td><td>100 · 0.8</td><td>연쇄가 한 번 튈 때마다 늦는 시간과 피해 배수</td></tr>
+      <tr><td><code>Common::kLungeContactDistance</code></td><td>5</td><td>돌진이 앞 대상에서 멈추는 거리</td></tr>
       <tr><td><code>Common::kMonsterAttackSkill</code></td><td>255</td><td>몬스터 기본 공격에 예약한 기술 번호. 수치는 <code>monsters.csv</code>에 있다</td></tr>
     </table>
     <ul>

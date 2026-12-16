@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>직업 두 개: 기사와 마법사</title>
+<title>직업 세 개: 기사·마법사·궁수</title>
 <style>
   :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
           --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
@@ -97,7 +97,7 @@
 
 <header>
   <a class="more" href="index.html#feature">← 기록 목록</a>
-  <h1>직업 두 개: 기사와 마법사</h1>
+  <h1>직업 세 개: 기사·마법사·궁수</h1>
   <p class="lead">코드 인용은 지금 HEAD 기준 · 기술 표는 <a href="combat-sync.html">기술</a>, 성장은 <a href="levels.html">경험치와 레벨</a></p>
 </header>
 
@@ -106,24 +106,35 @@
 <!-- ① 무엇이 들어갔나 -->
 <section id="what">
   <h2>① 무엇이 들어갔나</h2>
-  <svg viewBox="0 0 960 180" role="img" aria-label="기사와 마법사의 HP, 이동 속도, 기술">
-    <rect class="k1" x="10" y="10" width="460" height="160" rx="10"/>
-    <text x="30" y="38" font-size="15" font-weight="700">기사 (id 1)</text>
-    <text x="30" y="62" font-size="12.5" class="m">붙어서 맞으며 싸운다</text>
-    <text x="30" y="90" font-size="12.5">HP</text>
-    <rect class="good" x="80" y="78" width="300" height="16"/><text x="388" y="91" font-size="12">150</text>
-    <text x="30" y="116" font-size="12.5">이동 30</text>
-    <text x="30" y="142" font-size="12.5">기술: 1 베기, 2 휩쓸기, 3 관통 찌르기, 7 반사 처치</text>
-    <rect class="k2" x="490" y="10" width="460" height="160" rx="10"/>
-    <text x="510" y="38" font-size="15" font-weight="700">마법사 (id 2)</text>
-    <text x="510" y="62" font-size="12.5" class="m">멀리서 먼저 때린다</text>
-    <text x="510" y="90" font-size="12.5">HP</text>
-    <rect class="good" x="560" y="78" width="180" height="16"/><text x="748" y="91" font-size="12">90</text>
-    <text x="510" y="116" font-size="12.5">이동 27</text>
-    <text x="510" y="142" font-size="12.5">기술: 4 마력탄, 5 화염 폭발, 6 번개 창, 7 반사 처치</text>
+  <svg viewBox="0 0 960 180" role="img" aria-label="기사, 마법사, 궁수의 HP, 이동 속도, 기본 공격과 퀵슬롯 기술">
+    <rect class="k1" x="10" y="10" width="300" height="160" rx="10"/>
+    <text x="26" y="38" font-size="15" font-weight="700">기사 (id 1)</text>
+    <text x="26" y="62" font-size="12.5" class="m">붙어서 맞으며 싸운다</text>
+    <text x="26" y="90" font-size="12.5">HP</text>
+    <rect class="good" x="60" y="78" width="200" height="16"/><text x="266" y="91" font-size="12">150</text>
+    <text x="26" y="116" font-size="12.5">이동 30</text>
+    <text x="26" y="142" font-size="12.5">기본 공격 3단 연타 + 퀵슬롯 9개</text>
+    <text x="26" y="160" font-size="12.5">+ 반사 처치</text>
+    <rect class="k2" x="330" y="10" width="300" height="160" rx="10"/>
+    <text x="346" y="38" font-size="15" font-weight="700">마법사 (id 2)</text>
+    <text x="346" y="62" font-size="12.5" class="m">멀리서 먼저 때린다</text>
+    <text x="346" y="90" font-size="12.5">HP</text>
+    <rect class="good" x="380" y="78" width="120" height="16"/><text x="506" y="91" font-size="12">90</text>
+    <text x="346" y="116" font-size="12.5">이동 27</text>
+    <text x="346" y="142" font-size="12.5">기본 공격 마법 화살 + 퀵슬롯 7개</text>
+    <text x="346" y="160" font-size="12.5">+ 반사 처치</text>
+    <rect class="k1" x="650" y="10" width="300" height="160" rx="10"/>
+    <text x="666" y="38" font-size="15" font-weight="700">궁수 (id 3)</text>
+    <text x="666" y="62" font-size="12.5" class="m">기술 없이 화살 하나</text>
+    <text x="666" y="90" font-size="12.5">HP</text>
+    <rect class="good" x="700" y="78" width="147" height="16"/><text x="853" y="91" font-size="12">110</text>
+    <text x="666" y="116" font-size="12.5">이동 30</text>
+    <text x="666" y="142" font-size="12.5">기본 공격 화살(즉시 맞는 직선)</text>
+    <text x="666" y="160" font-size="12.5">MP 없음</text>
   </svg>
   <ul>
-    <li>플레이어가 처음 들어올 때 기사와 마법사 가운데 하나를 고른다.</li>
+    <li>플레이어가 처음 들어올 때 기사, 마법사, 궁수 가운데 하나를 고른다.</li>
+    <li>직업의 기술은 기본 공격(좌클릭 연타 단계)과 퀵슬롯 기술 두 목록으로 나뉜다. 궁수는 퀵슬롯 기술이 없다.</li>
     <li>새 이름으로 로그인하면 World가 직업을 골라 달라고 답하고, 클라이언트는 직업 선택 화면을 띄운다.</li>
     <li>고른 직업은 DB에 저장되고, Zone은 그 직업의 HP와 기술로 캐릭터를 만든다. 주변 사람 화면에도 그 직업 모델로 보인다.</li>
     <li>직업 수치는 <code>Shared/Data/classes.csv</code> 파일 하나에 있다. 서버, 클라이언트, 부하 봇이 모두 이 파일을 읽어서 수치가 어긋나지 않는다.</li>
@@ -255,35 +266,51 @@ const auto result = spec
     ALTER TABLE dbo.players ADD class_id TINYINT NOT NULL
         CONSTRAINT df_players_class DEFAULT (1)
         CONSTRAINT ck_players_class CHECK (class_id IN (1, 2));
+GO
+
+-- 직업 추가: 궁수(3). 정의가 이미 같으면 아무것도 하지 않는다.
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints
+               WHERE name = 'ck_players_class' AND definition = N'([class_id]=(3) OR [class_id]=(2) OR [class_id]=(1))')
+BEGIN
+    IF OBJECT_ID('dbo.ck_players_class', 'C') IS NOT NULL
+        ALTER TABLE dbo.players DROP CONSTRAINT ck_players_class;
+    ALTER TABLE dbo.players ADD CONSTRAINT ck_players_class CHECK (class_id IN (1, 2, 3));
+END
 GO</pre>
   <ul>
     <li>위치: <code>Src/Server/Sql/players.sql</code>의 SP 정의 앞.</li>
     <li>열이 없을 때만 더하므로 파일을 몇 번 다시 적용해도 된다.</li>
     <li><code>NOT NULL DEFAULT (1)</code>이라 직업이 생기기 전 계정은 모두 기사가 된다(로컬 DB 31,178줄 확인).</li>
+    <li>이미 열이 있는 DB에서는 첫 문이 다시 돌지 않으므로, 궁수를 더할 때 제약만 바꾸는 문을 따로 두었다. 정의가 같으면 건너뛰어 다시 적용할 때마다 표 전체를 검사하지 않는다.</li>
   </ul>
 </section>
 
 <!-- ⑤ 설정·데이터 -->
 <section id="config">
   <h2>⑤ 설정·데이터</h2>
-<pre>id,key,name,model,hp,move_speed,skills
-1,knight,기사,knight,150,30,1|2|3|7
-2,mage,마법사,mage,90,27,4|5|6|7</pre>
+<pre>id,key,name,model,hp,move_speed,basic_skills,skills,max_mp,hp_regen,mp_regen
+1,knight,기사,knight,150,30,1|8|9,10|11|12|13|14|15|16|17|18|7,20,4,1
+2,mage,마법사,mage,90,27,4,21|22|23|24|25|26|27|7,30,2,2
+3,archer,궁수,mage,110,30,30,,0,3,0</pre>
   <table>
     <tr><th>열</th><th>뜻</th></tr>
     <tr><td><code>id</code>·<code>key</code></td><td>직업 번호와 코드 이름. 코드(<code>Common::ECharacterClass</code>)와 다르거나 코드에 있는 직업 줄이 빠지면 서버·클라이언트가 파일:줄을 알리고 뜨지 않는다</td></tr>
     <tr><td><code>name</code>·<code>model</code></td><td>화면 이름과 캐릭터 모델 파일. 클라이언트만 쓴다</td></tr>
     <tr><td><code>hp</code></td><td>최대 HP(레벨 1 값). 직업이 생기기 전 플레이어는 100이었다</td></tr>
     <tr><td><code>move_speed</code></td><td>이동 속도(30 이하). 서버가 이 속도로 이동을 검사해 더 빠른 이동을 거절한다</td></tr>
-    <tr><td><code>skills</code></td><td>쓸 수 있는 기술 번호 1~4개(<code>skills.csv</code>). 첫 번째가 기본 공격이고 키 1·2·3·4에 차례로 맞는다</td></tr>
+    <tr><td><code>basic_skills</code></td><td>기본 공격(좌클릭)의 연타 단계 1~3개(<code>skills.csv</code> 번호, 단계 순서). 자기 효과(self) 기술은 둘 수 없다</td></tr>
+    <tr><td><code>skills</code></td><td>퀵슬롯에 올릴 수 있는 기술 0~12개. 두 열 밖의 번호와 두 열에 같이 둔 번호는 받지 않는다. 퀵슬롯 입력이 생기기 전 클라이언트 키는 1 = 기본 공격 첫 단계, 2·3 = 퀵슬롯 앞 두 기술, 4 = 반사 처치다</td></tr>
   </table>
   <table>
     <tr><th>직업</th><th>기술 (<code>skills.csv</code>)</th></tr>
-    <tr><td>기사</td><td>1 베기(바로 맞음), 2 휩쓸기(부채꼴, 시전 0.3초), 3 관통 찌르기(직선, 시전 0.5초), 7 반사 처치</td></tr>
-    <tr><td>마법사</td><td>4 마력탄(투사체), 5 화염 폭발(원, 시전 1초), 6 번개 창(직선, 시전 0.6초), 7 반사 처치</td></tr>
+    <tr><td>기사</td><td>기본 공격 1 베기 → 8 올려 베기 → 9 회전 베기. 퀵슬롯 10 연속 베기, 11 강타 연속, 12 돌진 베기, 13 방패 치기, 14 방패 돌진, 15 어깨 치기, 16 단검 던지기, 17 도끼 세 자루, 18 관통 창, 7 반사 처치</td></tr>
+    <tr><td>마법사</td><td>기본 공격 4 마법 화살(직선 투사체). 퀵슬롯 21 화염구, 22 얼음 창, 23 냉기 분사, 24 운석(시전 1.5초), 25 점멸, 26 끌어당기기, 27 연쇄 번개, 7 반사 처치</td></tr>
+    <tr><td>궁수</td><td>기본 공격 30 화살(즉시 맞는 직선, 처음 닿는 하나). 퀵슬롯 없음</td></tr>
   </table>
   <ul>
-    <li>7 반사 처치는 두 직업이 같이 쓰는 사냥터 기술이다(<a href="farming.html">사냥터 몰이</a>).</li>
+    <li>7 반사 처치는 기사와 마법사가 같이 쓰는 사냥터 기술이다(<a href="farming.html">사냥터 몰이</a>).</li>
+    <li>서버는 연타 순서를 강제하지 않는다. 단계마다 쿨다운만 보고, 한 단계만 되풀이하면 연타보다 초당 피해가 낮도록 쿨다운을 잡았다(베기 0.6초, 올려 베기 1초, 회전 베기 1.2초).</li>
+    <li>궁수 모델은 아직 마법사 모델을 빌려 쓴다. 궁수 모델은 다음 단계(클라이언트 입력·모델)에서 바꾼다.</li>
     <li>처음 만들 때는 직업마다 기본 공격 하나뿐이었고, 기술 표(<code>skills.csv</code>)는 그다음 단계에서 들어왔다(<a href="combat-sync.html">기술</a>). 아래 접어 두기의 수치는 처음 만들 때 값이다.</li>
     <li>지금 <code>classes.csv</code>에는 MP와 자연 회복 열(<code>max_mp</code>·<code>hp_regen</code>·<code>mp_regen</code>)이 더 있다(<a href="npc-shop.html">상점과 물약</a>).</li>
   </ul>
