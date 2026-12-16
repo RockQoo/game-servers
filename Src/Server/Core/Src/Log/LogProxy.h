@@ -38,7 +38,7 @@ namespace Core
     };
     // NOLINTEND(modernize-use-nodiscard)
 
-    inline LogProxy LOG;
+    inline LogProxy LOG; // NOLINT(RKCPP014, readability-identifier-naming): 모든 서버가 쓰는 로그 진입점이라 대문자로 눈에 띄게 둔다
 
     // catch (...) 안에서만 부른다(잡힌 예외를 다시 던져 가른다). std::exception 이면 message + 공통 필드 + whatKey(what()),
     // 아니면 unknownMessage + 공통 필드로 Error 한 줄. 문구가 둘인 이유: 기존 로그 grep 문구를 그대로 두려고.
