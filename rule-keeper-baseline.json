@@ -478,10 +478,24 @@
       "count": 1
     },
     {
-      "fingerprint": "055ab4adc8e72c5dd095cb3448f160f1",
+      "fingerprint": "4d1d662bc80abb69d087223a84f728df",
       "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.Skills.cs",
       "text": "private void Use(Int32 input)",
+      "count": 1
+    },
+    {
+      "fingerprint": "cb6c8b5e1eaa5e0d1bbfa9075ca7bcd9",
+      "ruleId": "RKCS006",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.Skills.cs",
+      "text": "private void UpdateSkill(SandboxSkill skill, float dt)",
+      "count": 1
+    },
+    {
+      "fingerprint": "fae24e2392093f99f737da82ff1242a6",
+      "ruleId": "RKCS007",
+      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.Skills.cs",
+      "text": "public sealed partial class CombatSandbox",
       "count": 1
     },
     {
@@ -506,24 +520,10 @@
       "count": 1
     },
     {
-      "fingerprint": "ad79d2466ea70c3b0ed3d40e74e3ec97",
-      "ruleId": "RKCS006",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "private void UpdateSkill(SandboxSkill skill, float dt)",
-      "count": 1
-    },
-    {
       "fingerprint": "a026e3474fbf9aef1eaed823d229a759",
       "ruleId": "RKCS007",
       "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
       "text": "public sealed partial class CombatSandbox : Node",
-      "count": 1
-    },
-    {
-      "fingerprint": "12fcbedc18bcdc0a7f27e3b2c60ef81f",
-      "ruleId": "RKCS015",
-      "path": "Src/Client/Scripts/Sandbox/CombatSandbox.cs",
-      "text": "using GameClient.Game;",
       "count": 1
     },
     {
