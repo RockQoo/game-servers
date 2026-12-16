@@ -473,6 +473,20 @@ tables:
         max: 30
         default: 0
         doc: 맞은 몬스터를 옮기는 거리(공격자 반대쪽이 +, 공격자 쪽으로 끌어당기기가 -). 열이 없으면 0
+      - name: clip
+        type: string
+        cpp: false
+        default: ""
+        empty: ""
+        doc: 쓸 때 트는 모델 동작(Tools/Polyfork/models.json 의 클립 이름). "a|b" 면 모델에 있는 첫 것, 없거나 비면 attack. 클라이언트만 읽는다
+      - name: hit_ms
+        type: int32
+        cpp: false
+        min: 0
+        max: 5000
+        default: 0
+        empty: 0
+        doc: 동작을 시작하고 칼·손이 닿기까지(ms). 맞은 쪽 반응(불꽃·피해 숫자·맞는 동작)을 이만큼 늦춘다. 0 이면 클립 길이로 어림한다. 클라이언트만 읽는다
 
   - name: levels
     csv: levels.csv

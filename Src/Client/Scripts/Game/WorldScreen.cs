@@ -63,6 +63,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly LoginInfo _login;
     private readonly ClassSpec _myClass;
     private readonly Dictionary<Int64, Remote> _others = [];
+    private readonly NameplateSettings _nameplates = new();
     private readonly Dictionary<Int64, (LootView View, float X, float Y, UInt16 Type)> _loots = [];
     private readonly Dictionary<Int64, double> _pickupSentTimes = [];
     private readonly Dictionary<Int64, Packets.MailInfo> _mails = [];

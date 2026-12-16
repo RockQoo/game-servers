@@ -18,12 +18,14 @@
 # 반사 처치(7)는 파밍용(Docs/farming.html): 두 직업 모두 4번 칸. 15초 켜짐 / 30초마다 -- 늘 켜 둘 수는 없고 몰이 한 번(약 10~15초)을 받아 낼 만큼.
 #   mp_cost     쓸 때 깎이는 MP(0~). 모자라면 서버가 NotEnoughMp 로 거절하고 쿨다운도 쓰지 않는다. 몬스터(보스 광역)는 MP 가 없어 보지 않는다
 #   knockback   맞은 몬스터를 옮기는 거리(+ = 공격자 반대쪽으로 밀기, - = 공격자 쪽으로 끌어당기기, 0 = 없음). 방향은 판정 때 공격자 위치 -> 지금 대상 위치. 보스·dummy 는 옮기지 않는다(플레이어는 옮기고 되보내기 전 이동을 버린다)
-id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms,mp_cost,knockback
-1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0,0,0
-2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2,8
-3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,3,-6
-4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0,0,0
-5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3,10
-6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2,0
-7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,3,0
-20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0,0,12
+#   clip        쓸 때 트는 모델 동작(Tools/Polyfork/models.json 클립 이름, 클라이언트만 읽는다). "a|b" 면 모델에 있는 첫 것, 비면 attack
+#   hit_ms      동작을 시작하고 칼·손이 닿기까지(ms, 전투 샌드박스에서 잰 값). 맞은 쪽 반응을 이만큼 늦춘다. 비면 클립 길이로 어림(클라이언트만 읽는다)
+id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,effect,duration_ms,mp_cost,knockback,clip,hit_ms
+1,knight_slash,베기,single,target,5,0,0,0,0,600,20,0,1,none,0,0,0,,250
+2,knight_cleave,휩쓸기,fan,self,6,7,120,0,300,4000,24,0,5,none,0,2,8,slash_c,650
+3,knight_thrust,관통 찌르기,line,self,10,10,0,3,500,6000,30,0,4,none,0,3,-6,sword_dash,330
+4,mage_bolt,마력탄,single,target,20,0,0,0,0,1000,15,40,1,none,0,0,0,,
+5,mage_flame,화염 폭발,circle,target,14,6,0,0,1000,6000,22,0,8,none,0,3,10,raise,
+6,mage_lance,번개 창,line,self,18,18,0,2.5,600,5000,18,0,6,none,0,2,0,,120
+7,reflect_kill,반사 처치,self,self,0,0,0,0,0,30000,0,0,1,reflect_kill,15000,3,0,shield_bash|raise,
+20,boss_slam,땅 찍기,circle,self,0,8,0,0,1000,6000,25,0,16,none,0,0,12,,

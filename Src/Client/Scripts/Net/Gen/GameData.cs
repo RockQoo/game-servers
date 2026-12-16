@@ -338,6 +338,8 @@ public sealed partial class ClassTable
 /// <param name="Effect">effect(열이 없으면 None, 빈 칸이면 None): self 기술의 효과(열이 없거나 비면 none)</param>
 /// <param name="DurationMs">duration_ms(0~600000, 열이 없으면 0): self 효과의 지속 시간(열이 없으면 0)</param>
 /// <param name="MpCost">mp_cost(0~10000, 열이 없으면 0): 쓸 때 깎이는 MP(모자라면 NotEnoughMp 로 거절). 몬스터는 MP 가 없어 보지 않는다. 열이 없으면 0</param>
+/// <param name="Clip">clip(열이 없으면 , 빈 칸이면 ): 쓸 때 트는 모델 동작(Tools/Polyfork/models.json 의 클립 이름). "a|b" 면 모델에 있는 첫 것, 없거나 비면 attack. 클라이언트만 읽는다</param>
+/// <param name="HitMs">hit_ms(0~5000, 열이 없으면 0, 빈 칸이면 0): 동작을 시작하고 칼·손이 닿기까지(ms). 맞은 쪽 반응(불꽃·피해 숫자·맞는 동작)을 이만큼 늦춘다. 0 이면 클립 길이로 어림한다. 클라이언트만 읽는다</param>
 public readonly partial record struct SkillRow(
     byte Id,
     string Key,
@@ -355,7 +357,9 @@ public readonly partial record struct SkillRow(
     byte MaxTargets,
     SkillEffect Effect,
     long DurationMs,
-    int MpCost) : IDataRow
+    int MpCost,
+    string Clip,
+    int HitMs) : IDataRow
 {
     uint IDataRow.Key => (uint)Id;
 }
@@ -420,7 +424,9 @@ public sealed partial class SkillTable
                 (byte)line.Int("max_targets", 1, 16),
                 !table.HasColumn("effect") ? SkillEffect.None : line.Text("effect").Length == 0 ? SkillEffect.None : ReadSkillsEffect(line),
                 !table.HasColumn("duration_ms") ? (long)0 : (long)line.Int("duration_ms", 0, 600000),
-                !table.HasColumn("mp_cost") ? 0 : line.Int("mp_cost", 0, 10000));
+                !table.HasColumn("mp_cost") ? 0 : line.Int("mp_cost", 0, 10000),
+                !table.HasColumn("clip") ? "" : line.Text("clip").Length == 0 ? "" : line.Text("clip"),
+                !table.HasColumn("hit_ms") ? 0 : line.Text("hit_ms").Length == 0 ? 0 : line.Int("hit_ms", 0, 5000));
             if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");

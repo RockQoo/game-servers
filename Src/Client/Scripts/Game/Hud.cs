@@ -32,6 +32,7 @@ public partial class Hud : CanvasLayer
     private const Int32 BotPanelWidth = 236;
     private const Int32 DisconnectPanelWidth = 420;
     private const Int32 BarHeightPx = 6;
+    private const Int32 NameplateRowSeparation = 8;
 
     private static readonly Color s_barBackground = new(1, 1, 1, 0.12f);
     private static readonly Color s_disconnectShade = new(0, 0, 0, 0.55f);
@@ -244,6 +245,32 @@ public partial class Hud : CanvasLayer
         {
             label.AddThemeFontOverride("font", new SystemFont { FontNames = ["Consolas", "Malgun Gothic"] });
         }
+        BuildNameplateOptions(box);
+    }
+
+    private void BuildNameplateOptions(VBoxContainer box)
+    {
+        box.AddChild(new HSeparator());
+        UiKit.Label(box, "머리 위 표시", UiKit.SmallFontSize, UiKit.Muted);
+        AddNameplatePicker(box, "플레이어·봇", UnitKind.Player);
+        AddNameplatePicker(box, "몬스터", UnitKind.Monster);
+    }
+
+    private void AddNameplatePicker(VBoxContainer box, string title, UnitKind kind)
+    {
+        var row = UiKit.HBox(box, NameplateRowSeparation);
+        UiKit.Label(row, title, UiKit.SmallFontSize).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        // 포커스를 받지 않게: 고른 뒤 Space·Enter 가 이 버튼을 다시 누르지 않도록
+        var picker = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+        foreach (var mode in Enum.GetValues<NameplateMode>())
+        {
+            picker.AddItem(NameplateSettings.Describe(mode), (Int32)mode);
+        }
+
+        picker.Selected = picker.GetItemIndex((Int32)_world.Nameplates.For(kind));
+        picker.ItemSelected += index =>
+            _world.SetNameplateMode(kind, (NameplateMode)picker.GetItemId((Int32)index));
+        row.AddChild(picker);
     }
 
     private void BuildMinimap(Control root)

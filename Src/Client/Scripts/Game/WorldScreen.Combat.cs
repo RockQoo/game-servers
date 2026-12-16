@@ -107,6 +107,12 @@ public partial class WorldScreen
                 return;
 
             case SkillPhase.Launch:
+                // 투사체는 쏘는 순간 동작을 튼다(맞았다는 통지는 닿은 뒤에 온다). 내 것은 보낼 때 이미 틀었다.
+                if (!isMine)
+                {
+                    ViewOf(notify.Caster)?.PlayAttack(spec?.Clip ?? string.Empty, spec?.HitMs ?? 0);
+                }
+
                 var from = ViewOf(notify.Caster)?.Position ?? ToWorld(notify.CasterAt.X, notify.CasterAt.Y);
                 var target = notify.Target;
                 _skillEffects.ShowProjectile(from, ToWorld(notify.AimAt.X, notify.AimAt.Y),
@@ -176,6 +182,10 @@ public partial class WorldScreen
 
         var attackerView = ViewOf(attacker);
         var targetView = ViewOf(target);
+        var skillSpec = GameData.Instance.Get<SkillSpec>(skill);
+        var isConfirmed = attacker == _myId && _prediction.TryConfirm(skill, Now);
+        var isProjectile = skillSpec?.IsProjectile ?? false;
+        var hitDelay = 0.0;
         if (attackerView is not null)
         {
             if (targetView is not null)
@@ -183,26 +193,20 @@ public partial class WorldScreen
                 attackerView.FaceTowards(targetView.Position);
             }
 
-            if (attacker != _myId || !_prediction.TryConfirm(skill, Now))
+            if (!isProjectile && !isConfirmed)
             {
-                attackerView.PlayAttack();
+                attackerView.PlayAttack(skillSpec?.Clip ?? string.Empty, skillSpec?.HitMs ?? 0);
             }
+
+            // 맞은 쪽 반응은 칼·손이 닿는 순간에. 투사체는 이미 닿은 뒤라 늦추지 않는다.
+            hitDelay = isProjectile ? 0.0 : attackerView.SecondsUntilAttackHit();
         }
 
-        targetView?.PlayHit(damage, isMine: target == _myId);
         if (target == _myId && damage == 0 && Now < _dodgeInvulnUntil + DodgedHitGraceSeconds && Now >= _reflectUntil)
         {
             _dodgedHits++;
         }
 
-        var skillSpec = GameData.Instance.Get<SkillSpec>(skill);
-        // 반사 처치(자기 기술)는 몰이 사냥에서 한꺼번에 많이 나서 불꽃·멈춤 없이 숫자만 띄운다. 0 피해(막음)도 같다.
-        if (targetView is not null && damage > 0 && skillSpec is not { IsSelf: true })
-        {
-            _hitFeel.OnHit(targetView.Position, attackerView?.Position, isByMe: attacker == _myId,
-                isOnMe: target == _myId,
-                isKilled: targetHp == 0);
-        }
         _combat.ShowAttack(attackerView?.Position, targetView?.Position, server, skillSpec?.IsProjectile ?? false);
 
         if (attacker == _myId)
@@ -222,7 +226,6 @@ public partial class WorldScreen
         {
             _myHp = targetHp;
             _mine!.DisplayName = MyLabel();
-            _mine.SetHp(_myHp, _myMaxHp);
 
             if (targetHp == 0)
             {
@@ -232,8 +235,13 @@ public partial class WorldScreen
         }
         else if (!isMine && _others.TryGetValue(target, out var other))
         {
-            other.SetHp(targetHp, other.MaxHp);
+            other.StoreHp(targetHp, other.MaxHp);
         }
+
+        // 반사 처치(자기 기술)는 몰이 사냥에서 한꺼번에 많이 나서 불꽃·멈춤 없이 숫자만 띄운다. 0 피해(막음)도 같다.
+        var hit = new HitReaction(attacker, target, damage, IsFelt: damage > 0 && skillSpec is not { IsSelf: true },
+            IsKilled: targetHp == 0, IsOwnHp: isOwnAccepted);
+        AfterHit(hitDelay, () => ReactToHit(hit));
     }
 
     private void OnMyAttackResult(Int64 target, Int32 damage, Int32 targetHp, SkillSpec? skillSpec,
@@ -391,7 +399,7 @@ public partial class WorldScreen
                     _mine.FaceTowards(targetView.Position);
                 }
 
-                _mine.PlayAttack();
+                _mine.PlayAttack(skill.Clip);
                 _prediction.OnSent(skill.Id, Now);
             }
 

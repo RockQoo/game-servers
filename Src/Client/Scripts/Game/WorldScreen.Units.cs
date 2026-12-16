@@ -132,7 +132,7 @@ public partial class WorldScreen
             _actors.AddChild(view);
             view.Place(ToWorld(unit.Position.X, unit.Position.Y));
             other = new Remote(view, unit.Kind,
-                isMonster ? look.Name : $"#{unit.UnitId % ShortIdModulo}{ClassTag(playerClass)}");
+                isMonster ? look.Name : $"#{unit.UnitId % ShortIdModulo}{ClassTag(playerClass)}", _nameplates);
             _others[unit.UnitId] = other;
 
             if (isMonster ? _seenMonsterIds.Add(unit.UnitId) : _seenOtherIds.Add(unit.UnitId))
@@ -236,8 +236,10 @@ public partial class WorldScreen
         }
     }
 
-    private sealed class Remote(CharacterView view, UnitKind kind, string name)
+    private sealed class Remote(CharacterView view, UnitKind kind, string name, NameplateSettings nameplates)
     {
+        private readonly NameplateSettings _nameplates = nameplates;
+
         public CharacterView View { get; } = view;
         public UnitKind Kind { get; } = kind;
         public string Name { get; } = name;
@@ -271,12 +273,24 @@ public partial class WorldScreen
         public void SetHp(Int32 hp, Int32 maxHp)
         {
             (Hp, MaxHp) = (hp, maxHp);
-            var botLine = BotDisplay.HeadLine(BotKind, BotState);
-            var top = botLine.Length > 0 ? $"{botLine}\n" : string.Empty;
-            View.DisplayName = hp > 0 ? $"{top}{_zoneTag}{Name}{_levelTag}  HP {hp}/{maxHp}"
-                : $"{top}{_zoneTag}{Name}{_levelTag}  (쓰러짐)";
+            var mode = _nameplates.For(Kind);
+            View.DisplayName = mode == NameplateMode.All ? FullLabel(hp, maxHp) : $"{_zoneTag}{Name}";
+            View.ShowOverhead(NameplateSettings.IsNameShown(mode), NameplateSettings.IsBarShown(mode));
             View.SetFade(hp > 0 ? 1f : DeadFade);
             View.SetHp(hp, maxHp);
+        }
+
+        public void RefreshNameplate() => SetHp(Hp, MaxHp);
+
+        /// <summary>값만 바꾸고 화면은 나중에(<see cref="RefreshNameplate"/>) 그린다: 맞는 순간까지 HP 막대를 남긴다.</summary>
+        public void StoreHp(Int32 hp, Int32 maxHp) => (Hp, MaxHp) = (hp, maxHp);
+
+        private string FullLabel(Int32 hp, Int32 maxHp)
+        {
+            var botLine = BotDisplay.HeadLine(BotKind, BotState);
+            var top = botLine.Length > 0 ? $"{botLine}\n" : string.Empty;
+            return hp > 0 ? $"{top}{_zoneTag}{Name}{_levelTag}  HP {hp}/{maxHp}"
+                : $"{top}{_zoneTag}{Name}{_levelTag}  (쓰러짐)";
         }
 
         public void SetZone(UInt32 zone, UInt32 myZone)

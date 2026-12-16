@@ -103,7 +103,7 @@ public partial class CharacterView : Node3D
         if (_animator is not null)
         {
             // glb 에는 반복 여부가 없다.
-            foreach (var loop in new[] { Idle, Walk })
+            foreach (var loop in new[] { Idle, Walk, Run })
             {
                 if (_animator.HasAnimation(loop))
                 {
@@ -161,10 +161,18 @@ public partial class CharacterView : Node3D
     {
         _knockLeft = 0f;
         Position = _target = position;
+        ForgetLastPosition();
     }
 
     /// <summary>NPC 는 HP 가 없어 머리 위 막대를 숨긴다.</summary>
     public void HideHpBar() => _barAnchor.Visible = false;
+
+    /// <summary>머리 위 이름표와 HP 막대를 따로 켜고 끈다(머리 위 표시 옵션).</summary>
+    public void ShowOverhead(bool isNameShown, bool isBarShown)
+    {
+        _name.Visible = isNameShown;
+        _barAnchor.Visible = isBarShown;
+    }
 
     public Vector3 Target => _target;
 
@@ -174,6 +182,12 @@ public partial class CharacterView : Node3D
 
     public void MoveTo(Vector3 target)
     {
+        // 쓰러진 뒤 늦게 닿은 이동으로 누운 몸이 미끄러지지 않게(일어날 때는 Place 로 옮긴다)
+        if (_isDead)
+        {
+            return;
+        }
+
         var now = Time.GetTicksMsec();
         if (target != _target && _lastMoveAtMs != 0)
         {
@@ -209,6 +223,7 @@ public partial class CharacterView : Node3D
         if (!_isDead && _animator is not null && _animator.HasAnimation(Roll))
         {
             _oneShot = Roll;
+            _animator.SpeedScale = 1f;
             _animator.Stop();
             _animator.Play(Roll, customSpeed: RollAnimSpeed);
         }
@@ -225,6 +240,11 @@ public partial class CharacterView : Node3D
 
     public void FaceTowards(Vector3 point)
     {
+        if (_isDead)
+        {
+            return;
+        }
+
         var toPoint = point - Position;
         if (toPoint.LengthSquared() > MinFacingLengthSquared)
         {
@@ -245,6 +265,8 @@ public partial class CharacterView : Node3D
         _barFill.RegionRect = new Rect2(0, 0, Math.Max(fill, 1), BarHeight);
 
         var isDead = hp <= 0;
+        var isFirst = !_hasHp;
+        _hasHp = true;
         if (isDead == _isDead)
         {
             return;
@@ -252,15 +274,24 @@ public partial class CharacterView : Node3D
 
         _isDead = isDead;
         _oneShot = null;
+        if (isDead && isFirst)
+        {
+            ShowDeadPose();
+            return;
+        }
+
+        if (_animator is not null)
+        {
+            _animator.SpeedScale = 1f;
+        }
+
         Play(isDead ? Die : Idle);
     }
-
-    public void PlayAttack() => PlayOnce(Attack);
 
     /// <summary>예측으로 튼 공격 동작을 서버가 거절했을 때 끊는다(다른 한 번 동작은 그대로).</summary>
     public void CancelAttack()
     {
-        if (_oneShot != Attack || _animator is null)
+        if (_oneShot is null || _oneShot != _attackClip || _animator is null)
         {
             return;
         }
@@ -310,6 +341,7 @@ public partial class CharacterView : Node3D
             _knockLeft = Mathf.Max(0f, _knockLeft - dt);
             var t = 1f - (_knockLeft / _knockSeconds);
             Position = _knockFrom.Lerp(_target, 1f - Mathf.Pow(1f - t, KnockEaseExponent));
+            ForgetLastPosition();
             return;
         }
 
@@ -328,6 +360,7 @@ public partial class CharacterView : Node3D
             _walkPhase = 0;
         }
 
+        MeasureSpeed(dt);
         _body.Rotation = new Vector3(0,
             Mathf.LerpAngle(_body.Rotation.Y, _facing, Mathf.Clamp(dt * TurnRate, 0, 1)), 0);
 
@@ -339,7 +372,7 @@ public partial class CharacterView : Node3D
         }
         else if (!_isDead && _oneShot is null)
         {
-            Play(isMoving ? Walk : Idle);
+            PlayLocomotion();
         }
     }
 
@@ -351,6 +384,7 @@ public partial class CharacterView : Node3D
         }
 
         _oneShot = animation;
+        _animator.SpeedScale = 1f;
         // 같은 것을 연달아 틀어도 처음부터
         _animator.Stop();
         _animator.Play(animation);
