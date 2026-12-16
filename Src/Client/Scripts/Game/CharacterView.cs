@@ -160,7 +160,7 @@ public partial class CharacterView : Node3D
     public void Place(Vector3 position)
     {
         _knockLeft = 0f;
-        _dashWait = -1;
+        CancelPendingDash();
         Position = _target = position;
         ForgetLastPosition();
     }
@@ -206,11 +206,16 @@ public partial class CharacterView : Node3D
     }
 
     // 밀림·끌림: 걷는 보간 대신 짧게 감속하며 미끄러진다. 바라보는 방향은 그대로(맞은 쪽을 본 채 밀려난다).
-    public void KnockTo(Vector3 to) => SlideTo(to, KnockSeconds);
+    public void KnockTo(Vector3 to)
+    {
+        CancelPendingDash();
+        SlideTo(to, KnockSeconds);
+    }
 
     // 회피: 구르기는 굴러가는 동작과 함께 미끄러지고, 점멸은 바로 옮기며 번쩍인다.
     public void Dodge(Vector3 to, bool isBlink)
     {
+        CancelPendingDash();
         if (isBlink)
         {
             Place(to);
@@ -264,11 +269,7 @@ public partial class CharacterView : Node3D
     /// <summary>0이 되면 쓰러지고, 다시 차면(부활) 일어난다.</summary>
     public void SetHp(Int32 hp, Int32 maxHp)
     {
-        var ratio = maxHp > 0 ? Mathf.Clamp((float)hp / maxHp, 0f, 1f) : 0f;
-        var fill = Mathf.RoundToInt(BarWidth * ratio);
-        _barFill.Visible = fill > 0;
-        _barFill.RegionRect = new Rect2(0, 0, Math.Max(fill, 1), BarHeight);
-
+        ShowHpBar(hp, maxHp);
         var isDead = hp <= 0;
         var isFirst = !_hasHp;
         _hasHp = true;
@@ -279,6 +280,7 @@ public partial class CharacterView : Node3D
 
         _isDead = isDead;
         _oneShot = null;
+        FinishPendingDashIfDead();
         if (isDead && isFirst)
         {
             ShowDeadPose();
@@ -291,6 +293,14 @@ public partial class CharacterView : Node3D
         }
 
         Play(isDead ? Die : Idle);
+    }
+
+    private void ShowHpBar(Int32 hp, Int32 maxHp)
+    {
+        var ratio = maxHp > 0 ? Mathf.Clamp((float)hp / maxHp, 0f, 1f) : 0f;
+        var fill = Mathf.RoundToInt(BarWidth * ratio);
+        _barFill.Visible = fill > 0;
+        _barFill.RegionRect = new Rect2(0, 0, Math.Max(fill, 1), BarHeight);
     }
 
     /// <summary>예측으로 튼 공격 동작을 서버가 거절했을 때 끊는다(다른 한 번 동작은 그대로).</summary>

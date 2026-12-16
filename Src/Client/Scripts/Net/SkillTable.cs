@@ -70,6 +70,15 @@ public readonly record struct SkillSpec(
         _ => MathF.Sqrt((Size * Size) + (Width * LineHalfWidthRatio * Width * LineHalfWidthRatio)),
     };
 
+    /// <summary>
+    /// 대상 0 + 그 대상 쪽 방향으로 보낼 때 distance 거리의 대상에 닿는가.
+    /// 원+target 은 서버가 원 중심을 그 방향 range 앞에 두므로 Reach 안이어도 가까우면 빗나간다.
+    /// </summary>
+    public bool CanReachAimedAt(float distance, float slack) =>
+        Shape == SkillShape.Circle && IsOriginTarget
+            ? MathF.Abs(distance - Range) <= Size + slack
+            : distance <= Reach + slack;
+
     public string Describe()
     {
         if (CasterMove == SkillMove.Blink)

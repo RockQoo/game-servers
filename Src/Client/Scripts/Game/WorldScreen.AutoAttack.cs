@@ -67,6 +67,7 @@ public partial class WorldScreen
     }
 
     // 자기 효과(반사)는 --reflect 가 따로 켠다. 점멸은 대상이 기본 공격 밖일 때 다가가는 데 쓴다.
+    // 대상 0 으로 보내므로 원+target 은 대상이 원 중심 거리(range) 둘레에 있을 때만 쓴다(붙은 대상에 쓰면 빗나간다).
     private bool IsAutoUsable(SkillSpec skill, Foe foe, bool isWalking)
     {
         if (skill.Effect != SkillEffect.None || (isWalking && skill.CastMs > 0))
@@ -76,7 +77,7 @@ public partial class WorldScreen
 
         return skill.CasterMove == SkillMove.Blink
             ? foe.Distance > _myClass.BasicAttack.Reach + foe.Slack
-            : foe.Distance <= skill.Reach + foe.Slack;
+            : skill.CanReachAimedAt(foe.Distance, foe.Slack);
     }
 
     // --fight: 기본 공격이 닿지 않으면 가장 가까운 대상 쪽으로 걸어간다(훈련장 허수아비 사각형 가운데에 서도 싸우게).

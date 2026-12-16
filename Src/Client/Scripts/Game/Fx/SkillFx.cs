@@ -13,6 +13,8 @@ public sealed partial class SkillFx : Node3D
     private const double ChainLinkSeconds = 0.4;
     // 연쇄 번개 첫 타격 시각에서 이만큼 지나도 맞은 통지가 없으면 빗나간 번개
     private const double ChainMissSlack = 0.25;
+    // 연쇄 기록을 지우는 나이: 이어 그리기(ChainLinkSeconds)와 빗나감 판단(첫 타격 + ChainMissSlack)이 끝난 뒤
+    private const double ChainForgetSeconds = 1.0;
     // 레이(즉시 맞는 화살)는 이 속도로 빠르게 날아가는 화살로 보인다(m/s)
     private const float RaySpeed = 45f;
     private const double MinFlightSeconds = 0.05;
@@ -135,6 +137,13 @@ public sealed partial class SkillFx : Node3D
         }
     }
 
+    /// <summary>시전자가 사라짐: 예약 연출·운석과 연쇄 기록까지 지운다(서버도 그 시전을 버린다).</summary>
+    public void Forget(Int64 caster)
+    {
+        Cancel(caster);
+        _chainLasts.Remove(caster);
+    }
+
     /// <summary>연쇄 번개 한 타격(서버 결과): 앞 대상(또는 손)에서 이번 대상 가슴으로.</summary>
     public void ChainHit(Int64 caster, SkillSpec spec, Vector3 hand, Vector3 target)
     {
@@ -178,6 +187,24 @@ public sealed partial class SkillFx : Node3D
                 var due = _schedules[i];
                 _schedules.RemoveAt(i--);
                 due.Action();
+            }
+        }
+
+        ForgetOldChains();
+    }
+
+    private void ForgetOldChains()
+    {
+        if (_chainLasts.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (caster, last) in _chainLasts)
+        {
+            if (_now - last.Time > ChainForgetSeconds)
+            {
+                _chainLasts.Remove(caster);
             }
         }
     }

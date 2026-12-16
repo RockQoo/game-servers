@@ -42,6 +42,22 @@ public partial class CharacterView
         }
     }
 
+    // 뒤에 온 넉백·회피가 이긴다(기다리던 돌진이 나중에 시작되면 그 최신 자리를 덮는다).
+    private void CancelPendingDash()
+    {
+        _dashWait = -1;
+        _onDashStart = null;
+    }
+
+    // 쓰러짐: 서버는 이미 도착 자리다. 쓰러진 몸이 나중에 미끄러지지 않게 기다리던 돌진을 버리고 바로 옮긴다.
+    private void FinishPendingDashIfDead()
+    {
+        if (_isDead && _dashWait >= 0)
+        {
+            Place(_dashTo);
+        }
+    }
+
     private void StartDash()
     {
         _dashWait = -1;
