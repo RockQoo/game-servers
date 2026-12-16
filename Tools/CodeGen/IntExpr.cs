@@ -55,11 +55,11 @@ public static class IntExpr
             while (true)
             {
                 SkipSpace();
-                if (Eat('+'))
+                if (TryEat('+'))
                 {
                     value = Check(Apply(value, ParseProduct(), (a, b) => checked(a + b)));
                 }
-                else if (Eat('-'))
+                else if (TryEat('-'))
                 {
                     value = Check(Apply(value, ParseProduct(), (a, b) => checked(a - b)));
                 }
@@ -76,7 +76,7 @@ public static class IntExpr
             while (true)
             {
                 SkipSpace();
-                if (Eat('*'))
+                if (TryEat('*'))
                 {
                     value = Check(Apply(value, ParseUnary(), (a, b) => checked(a * b)));
                 }
@@ -101,17 +101,17 @@ public static class IntExpr
         private Int64 ParseUnary()
         {
             SkipSpace();
-            return Eat('-') ? Check(Apply(0, ParseUnary(), (a, b) => checked(a - b))) : ParsePrimary();
+            return TryEat('-') ? Check(Apply(0, ParseUnary(), (a, b) => checked(a - b))) : ParsePrimary();
         }
 
         private Int64 ParsePrimary()
         {
             SkipSpace();
-            if (Eat('('))
+            if (TryEat('('))
             {
                 var value = ParseSum();
                 SkipSpace();
-                if (!Eat(')'))
+                if (!TryEat(')'))
                 {
                     throw new FormatException($"정수 식의 괄호가 닫히지 않았다({text})");
                 }
@@ -119,7 +119,7 @@ public static class IntExpr
                 return value;
             }
 
-            if (Eat('{'))
+            if (TryEat('{'))
             {
                 var end = text.IndexOf('}', _pos);
                 if (end < 0)
@@ -205,7 +205,7 @@ public static class IntExpr
 
         private bool IsNext(char c) => _pos < text.Length && text[_pos] == c;
 
-        private bool Eat(char c)
+        private bool TryEat(char c)
         {
             if (!IsNext(c))
             {

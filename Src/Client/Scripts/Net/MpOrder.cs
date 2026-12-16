@@ -19,7 +19,7 @@ public sealed class MpOrder
     }
 
     /// <summary>마지막 입장 존의 통지이고 그 존에서 받은 가장 큰 순번 이상이면 true(같은 순번은 같은 값이다). 넘침은 차이로 비교한다.</summary>
-    public bool Accept(UInt32 zoneId, UInt32 seq)
+    public bool TryAccept(UInt32 zoneId, UInt32 seq)
     {
         if (zoneId != _zoneId)
         {

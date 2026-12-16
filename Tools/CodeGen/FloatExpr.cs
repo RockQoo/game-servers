@@ -39,7 +39,7 @@ public static class FloatExpr
         private void ParseSum()
         {
             ParseProduct();
-            while (Eat('+') || Eat('-'))
+            while (TryEat('+') || TryEat('-'))
             {
                 ParseProduct();
             }
@@ -48,7 +48,7 @@ public static class FloatExpr
         private void ParseProduct()
         {
             ParseUnary();
-            while (Eat('*') || Eat('/'))
+            while (TryEat('*') || TryEat('/'))
             {
                 ParseUnary();
             }
@@ -56,7 +56,7 @@ public static class FloatExpr
 
         private void ParseUnary()
         {
-            if (Eat('-'))
+            if (TryEat('-'))
             {
                 ParseUnary();
                 return;
@@ -68,10 +68,10 @@ public static class FloatExpr
         private void ParsePrimary()
         {
             SkipSpace();
-            if (Eat('('))
+            if (TryEat('('))
             {
                 ParseSum();
-                if (!Eat(')'))
+                if (!TryEat(')'))
                 {
                     throw new FormatException($"float 식의 괄호가 닫히지 않았다({text})");
                 }
@@ -79,7 +79,7 @@ public static class FloatExpr
                 return;
             }
 
-            if (Eat('{'))
+            if (TryEat('{'))
             {
                 var end = text.IndexOf('}', _pos);
                 if (end < 0)
@@ -123,7 +123,7 @@ public static class FloatExpr
             }
         }
 
-        private bool Eat(char c)
+        private bool TryEat(char c)
         {
             SkipSpace();
             if (_pos >= text.Length || text[_pos] != c)

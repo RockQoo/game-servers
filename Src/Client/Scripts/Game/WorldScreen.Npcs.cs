@@ -283,7 +283,7 @@ public partial class WorldScreen
     private void OnMpNotify(Packets.Z2CMpNotify notify)
     {
         _mpNotifies++;
-        if (!_mpOrder.Accept(notify.ZoneId, notify.Seq))
+        if (!_mpOrder.TryAccept(notify.ZoneId, notify.Seq))
         {
             // 늦게 닿은 옛 값이나 옛 존 통지
             return;

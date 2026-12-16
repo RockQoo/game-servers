@@ -153,7 +153,7 @@ public sealed partial class Bot
     private void ActHandoff(double now)
     {
         var lostBefore = _handoff.Lost;
-        _handoff.Expire(Stopwatch.GetTimestamp());
+        _handoff.TryExpire(Stopwatch.GetTimestamp());
         var (_, _, boundaryX, centerY) = HandoffBoundary();
         var isEastSide = (Int64)(RunClock.Elapsed.TotalSeconds / options.HandoffEvery) % 2 == 1;
         var goalX = boundaryX + (isEastSide ? HandoffMargin : -HandoffMargin);

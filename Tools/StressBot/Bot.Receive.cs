@@ -207,7 +207,7 @@ public sealed partial class Bot
     private void ReceiveMpNotify(InboundPacket packet)
     {
         if (Packets.Z2CMpNotify.TryRead(packet.BodyBytes, out var mpNotify)
-            && _mpOrder.Accept(mpNotify.ZoneId, mpNotify.Seq))
+            && _mpOrder.TryAccept(mpNotify.ZoneId, mpNotify.Seq))
         {
             _mp = mpNotify.Mp;
         }

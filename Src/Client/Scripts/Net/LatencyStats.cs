@@ -247,7 +247,7 @@ public sealed class PendingLatency(Int64 timeoutTicks)
         return elapsed;
     }
 
-    public bool Expire(Int64 now)
+    public bool TryExpire(Int64 now)
     {
         if (_sentAt == 0 || now - _sentAt < timeoutTicks)
         {
