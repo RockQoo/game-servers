@@ -352,13 +352,6 @@
       "count": 1
     },
     {
-      "fingerprint": "eda591df171af1ada235cf2583f3c787",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/LatencyStats.cs",
-      "text": "public bool Expire(Int64 now)",
-      "count": 1
-    },
-    {
       "fingerprint": "bf54a510303e0b0e36df86f05e0e25ac",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/LatencyStats.cs",
@@ -384,13 +377,6 @@
       "ruleId": "RKCS002",
       "path": "Src/Client/Scripts/Net/LoginRetry.cs",
       "text": "public bool OnRefused(Int32 errorCode, double now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "4ec9348f9afb8d0265afbbd89e677a68",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/MpOrder.cs",
-      "text": "public bool Accept(UInt32 zoneId, UInt32 seq)",
       "count": 1
     },
     {
@@ -681,45 +667,10 @@
       "count": 1
     },
     {
-      "fingerprint": "82287c5cd0322662a1a6acf5555c88ed",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Common/Src/Packet/RelayEnvelope.h",
-      "text": "[[nodiscard]] bool Parse(const std::span<const byte> payloadBytes)",
-      "count": 2
-    },
-    {
-      "fingerprint": "8c1a073ff6b5af572408b0f2c54f7d4b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Common/Src/Packet/RelayEnvelope.h",
-      "text": "[[nodiscard]] bool Parse(const std::span<const byte> bytes)",
-      "count": 1
-    },
-    {
-      "fingerprint": "cdaa3d95e2643fea19a74788e2d3f71b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Common/Src/Packet/RelayEnvelope.h",
-      "text": "[[nodiscard]] bool ForEachClientBundleRecord(const std::span<const byte> w2gPayloadBytes, TFunc&& func)",
-      "count": 1
-    },
-    {
-      "fingerprint": "4b6dd36987a42ee8df91d129aa042955",
+      "fingerprint": "c3a76f6560ecd48d8995ff3925d0a388",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Common/Src/Packet/RelayEnvelope.h",
-      "text": "[[nodiscard]] bool ForEachClientBundleRecord(const std::span<const byte> w2gPayloadBytes, TFunc&& func)",
-      "count": 1
-    },
-    {
-      "fingerprint": "493783c21788b478d35242553a945579",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Common/Src/Packet/Wire.h",
-      "text": "bool SendPacket(const Core::Session::SPtr& session, const TPacket& packet)",
-      "count": 1
-    },
-    {
-      "fingerprint": "babbaebd4db11d2185eb19b6711bd4dd",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Common/Src/Packet/Wire.h",
-      "text": "[[nodiscard]] bool FromBytes(TPacket& packet, const std::span<const byte> payloadBytes)",
+      "text": "[[nodiscard]] bool TryForEachClientBundleRecord(const std::span<const byte> w2gPayloadBytes, TFunc&& func)",
       "count": 1
     },
     {
@@ -737,24 +688,10 @@
       "count": 1
     },
     {
-      "fingerprint": "55aafd2e09e938907e6a56dc5d59e40f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "static bool WriteFromSnapshot(const HANDLE file, const MINIDUMP_TYPE type)",
-      "count": 1
-    },
-    {
-      "fingerprint": "8ef7857c00e9a842c2be7f3dfd80ce60",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "bool WriteDumpFile()",
-      "count": 1
-    },
-    {
-      "fingerprint": "5bb8fd0236ee048efc215904fd5a98c3",
+      "fingerprint": "85c628facac30d3c8957d8d1784f21f2",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "bool WriteDumpFile()",
+      "text": "bool TryWriteDumpFileMayThrow()",
       "count": 1
     },
     {
@@ -776,13 +713,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/RUID.cpp",
       "text": "RUID RuidGenerator::Next()",
-      "count": 1
-    },
-    {
-      "fingerprint": "949a3f7ef0c88f268646c2b6531e4e56",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Base/RUID.h",
-      "text": "[[nodiscard]] bool Initialize(const uint32_t nodeId) noexcept;",
       "count": 1
     },
     {
@@ -811,13 +741,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Console/ShutdownSignal.cpp",
       "text": "BOOL WINAPI ShutdownSignal::OnConsoleCtrl(const DWORD ctrlType)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c14f0ee218e6d0184b41403f82b8ee4b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Db/DbConnection.cpp",
-      "text": "[[nodiscard]] bool MoveToNextResult(void* statement, const std::string_view procedure)",
       "count": 1
     },
     {
@@ -870,10 +793,10 @@
       "count": 1
     },
     {
-      "fingerprint": "381963eaf953b975fdb744a533ca1309",
-      "ruleId": "RKCPP014",
+      "fingerprint": "6270173e172f42f811df3b5befc101d2",
+      "ruleId": "SUPPRESSION:NOLINT:RKCPP014,readability-identifier-naming",
       "path": "Src/Server/Core/Src/Log/LogProxy.h",
-      "text": "inline LogProxy LOG;",
+      "text": "inline LogProxy LOG; // NOLINT(RKCPP014, readability-identifier-naming): 모든 서버가 쓰는 로그 진입점이라 대문자로 눈에 띄게 둔다",
       "count": 1
     },
     {
@@ -881,13 +804,6 @@
       "ruleId": "SUPPRESSION:NOLINTBEGIN:modernize-use-nodiscard",
       "path": "Src/Server/Core/Src/Log/LogProxy.h",
       "text": "// NOLINTBEGIN(modernize-use-nodiscard): 돌려준 LogEntry 를 버리는 것이 정상 사용이다(위 주석)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b70db98fe20577209790bb6d19e5b8ad",
-      "ruleId": "readability-identifier-naming",
-      "path": "Src/Server/Core/Src/Log/LogProxy.h",
-      "text": "inline LogProxy LOG;",
       "count": 1
     },
     {
@@ -912,17 +828,10 @@
       "count": 1
     },
     {
-      "fingerprint": "dd194c417d70167d6adf2276b8802246",
+      "fingerprint": "8a0a873e3e37d5f6c2078d39cc01a9c2",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Metrics/PerfReporter.cpp",
-      "text": "bool PerfReporter::RunRound(const Callback& callback, const bool shouldReport) noexcept",
-      "count": 1
-    },
-    {
-      "fingerprint": "ffc292c69cf048c8f0851dd705e4f72f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/PerfReporter.h",
-      "text": "bool RunRound(const Callback& callback, bool shouldReport) noexcept;",
+      "text": "bool PerfReporter::TryRunRound(const Callback& callback, const bool shouldReport) noexcept",
       "count": 1
     },
     {
@@ -1003,34 +912,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a1cbdc63801ddd8ab33e8f6982227365",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "bool SendPacket(const TPacketId packetId, const std::span<const byte> payloadBytes)",
-      "count": 1
-    },
-    {
-      "fingerprint": "ac30782bd62da4b15728e0692fd6eafb",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/Session.h",
-      "text": "bool SendPacket(const uint16_t packetId, const std::span<const byte> payloadBytes);",
-      "count": 1
-    },
-    {
-      "fingerprint": "0bd0eaf2dde2eb56cf56a37fdfb74062",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/SessionTracker.h",
-      "text": "[[nodiscard]] bool Add(const Session::SPtr& session);",
-      "count": 1
-    },
-    {
-      "fingerprint": "fb029d0c5a434c7e1e9d6193612f9f0d",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Network/WinsockExtensions.h",
-      "text": "bool SetKeepAlive(SOCKET socket, const TcpKeepAlive& keepAlive);",
-      "count": 1
-    },
-    {
       "fingerprint": "21fca1e9a2233f5c75872d681eff1af0",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Packet/ByteReader.h",
@@ -1049,13 +930,6 @@
       "ruleId": "RKCPP007",
       "path": "Src/Server/Core/Src/Packet/ByteReader.h",
       "text": "class ByteReader",
-      "count": 1
-    },
-    {
-      "fingerprint": "4362f40c1005d709c0b5449ae5ed9525",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Packet/ByteWriter.h",
-      "text": "bool WriteCount(const std::size_t count);",
       "count": 1
     },
     {
@@ -1119,13 +993,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/BaseTests/RuidTest.cpp",
       "text": "TEST(RuidGeneratorTest, ConcurrentNextNeverDuplicates)",
-      "count": 1
-    },
-    {
-      "fingerprint": "2e59eaac4fb934b238827d7820c877b6",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/DbTests/DbConnectionTest.cpp",
-      "text": "[[nodiscard]] bool Open(const std::string& connectionString)",
       "count": 1
     },
     {
@@ -1318,48 +1185,6 @@
       "count": 1
     },
     {
-      "fingerprint": "21ecf2dfe18c9c92409a08137e60c54e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = std::chrono::seconds{5})",
-      "count": 1
-    },
-    {
-      "fingerprint": "27ed574ec2863c909e1ea558dee63fd7",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool SendFrame(const uint16_t id, const std::span<const byte> payloadBytes) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "7a9e7e87413d71fcc43b1c7c1c422a15",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool SendAll(const std::span<const byte> data) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "935164c3e0e6384bb07b3f5e44c0b08c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool Connect(const uint16_t port,",
-      "count": 1
-    },
-    {
-      "fingerprint": "f2ff9e327656031c29082130b74a1b9b",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool WaitForPeerClose(const std::chrono::milliseconds timeout = std::chrono::seconds{3}) const",
-      "count": 1
-    },
-    {
-      "fingerprint": "f4f77bdf0922114cc7144fa36003ed27",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/NetworkTests/TestSupport.h",
-      "text": "[[nodiscard]] bool ReceiveExact(const std::span<byte> outBytes) const",
-      "count": 1
-    },
-    {
       "fingerprint": "4b173ee9c77e63f63452647ee4a1149d",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
@@ -1378,13 +1203,6 @@
       "ruleId": "RKCPP015",
       "path": "Src/Server/Core/Tests/PacketTests/ByteRWTest.cpp",
       "text": "#include <gtest/gtest.h>",
-      "count": 1
-    },
-    {
-      "fingerprint": "20be7c43a7db296dd919aa16f3957ced",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PacketTests/DispatchTest.cpp",
-      "text": "[[nodiscard]] bool FromBytes(ItemsPacket& packet, const std::span<const byte> payloadBytes)",
       "count": 1
     },
     {
@@ -1420,13 +1238,6 @@
       "ruleId": "RKCPP015",
       "path": "Src/Server/Core/Tests/PacketTests/FramingTest.cpp",
       "text": "#include <gtest/gtest.h>",
-      "count": 1
-    },
-    {
-      "fingerprint": "65f239f341c503b2ea111702aa4d59e7",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/PipelineTests/MessageProducerTest.cpp",
-      "text": "bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = 5s)",
       "count": 1
     },
     {
@@ -1511,13 +1322,6 @@
       "ruleId": "RKCPP009",
       "path": "Src/Server/Core/Tests/SyncTests/RwLockedTest.cpp",
       "text": "(void)mine->Plus((holding->arrive_and_wait(), go->wait(false), theirs->Get())); // lock-ok: 교착 재현 테스트",
-      "count": 1
-    },
-    {
-      "fingerprint": "e44e6e48ab9c024b14159d48eebf2350",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Tests/TimerTests/TimerTest.cpp",
-      "text": "bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = 2s)",
       "count": 1
     },
     {
@@ -1766,31 +1570,10 @@
       "count": 1
     },
     {
-      "fingerprint": "0612353ef7b404f0e238a1c0b9b50d42",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.h",
-      "text": "[[nodiscard]] bool RefusePreviousConnection(const Core::SessionId clientSessionId, const Core::RUID playerId);",
-      "count": 1
-    },
-    {
-      "fingerprint": "071598f86982916567d13a4c7cd500f8",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/Processor/LoginProcessor.h",
-      "text": "[[nodiscard]] bool RefuseOfflineLoginWithoutTicket(Core::SessionId clientSessionId, Core::RUID playerId,",
-      "count": 1
-    },
-    {
       "fingerprint": "3b58bc22804a8083db98a612c76b9850",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/Processor/TimerProcessor.cpp",
       "text": "void TimerProcessor::OnKeepAliveTick(const Core::OwnerId& /*owner*/)",
-      "count": 1
-    },
-    {
-      "fingerprint": "77b34a2f0fbf77e41181f2b6d087cf74",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/CurrencyCache.h",
-      "text": "[[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);",
       "count": 1
     },
     {
@@ -1822,20 +1605,6 @@
       "count": 1
     },
     {
-      "fingerprint": "62a8a42f3d93df97422490eb49690f96",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/ItemCache.h",
-      "text": "[[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);",
-      "count": 1
-    },
-    {
-      "fingerprint": "795c335cca71b7df5bbc1eb3a546f220",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/LevelCache.h",
-      "text": "[[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);",
-      "count": 1
-    },
-    {
       "fingerprint": "cb1e41c4752231703da127134aab38fd",
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/World/MailCache.cpp",
@@ -1847,27 +1616,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Src/World/MailCache.cpp",
       "text": "void MailCache::Apply(const Common::TaskRecord& task, const Common::PlayerId playerId,",
-      "count": 1
-    },
-    {
-      "fingerprint": "8e797281e930937ecbefec8abc58e56e",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/MailCache.h",
-      "text": "[[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);",
-      "count": 1
-    },
-    {
-      "fingerprint": "3c28f9c34bc7ccd153590751e36b2bd1",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "[[nodiscard]] bool LoadClassFrom(const Core::DbResultSet& rows);",
-      "count": 1
-    },
-    {
-      "fingerprint": "baffb3060cf904485f38b4010243a994",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Src/World/PlayerInfo.h",
-      "text": "[[nodiscard]] bool LoadFrom(const Core::DbResult& resultSets);",
       "count": 1
     },
     {
@@ -1896,13 +1644,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/WorldServer/Tests/ClassLoginFlowTest.cpp",
       "text": "TEST_F(ClassLoginFlowTest, NewNameWithoutClassAsksForOneThenTheChosenClassIsCreatedAndEntered)",
-      "count": 1
-    },
-    {
-      "fingerprint": "e8c39327a0d854abd5ab427e0ef019ef",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/WorldServer/Tests/PlayerClassDbTest.cpp",
-      "text": "[[nodiscard]] bool Open(const std::string& connectionString)",
       "count": 1
     },
     {
@@ -2032,13 +1773,6 @@
       "count": 1
     },
     {
-      "fingerprint": "fbf31b305577efa835c6089cb2ff8779",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponent.h",
-      "text": "virtual bool Attack(const Common::UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) = 0;",
-      "count": 1
-    },
-    {
       "fingerprint": "05cc2e1b0d93b3287de4b5e3ea674f63",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Monster/MonsterAiComponentTree.cpp",
@@ -2158,13 +1892,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0a8b2196e88365672e7d481c00221308",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Processor/ClientBundler.h",
-      "text": "[[nodiscard]] bool Add(const std::span<const ClientRoute> targets, const uint16_t innerPacketId,",
-      "count": 1
-    },
-    {
       "fingerprint": "26a43e9df1c72d9b6ca9ab756338563b",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Processor/TickProcessor.cpp",
@@ -2242,20 +1969,6 @@
       "count": 1
     },
     {
-      "fingerprint": "5962172f5c21d92531cca4b54d2453e3",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "[[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_hasMoved, false); }",
-      "count": 1
-    },
-    {
-      "fingerprint": "d74b7a083b2f306dd975f4f435e8cecc",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/MoveComponent.h",
-      "text": "[[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_hasMovedForFar, false); }",
-      "count": 1
-    },
-    {
       "fingerprint": "167e68b3451c65466c304c55146c40c0",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Unit/MoveValidator.cpp",
@@ -2270,31 +1983,10 @@
       "count": 1
     },
     {
-      "fingerprint": "9744b66db8b6d068a6662b7ace79852c",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/UnitContainer.h",
-      "text": "[[nodiscard]] bool AddUnit(const Unit::SPtr& unit);",
-      "count": 1
-    },
-    {
-      "fingerprint": "f3387a4a426071b71f680e8e3fec13d1",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Unit/UnitContainer.h",
-      "text": "bool RemoveUnit(const Common::UnitId unitId);",
-      "count": 1
-    },
-    {
       "fingerprint": "db526b823df44fe92a228da60c99d84a",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.cpp",
       "text": "std::optional<AoiGrid::MoveResult> AoiGrid::Move(const Common::UnitId unitId, const float x, const float y)",
-      "count": 1
-    },
-    {
-      "fingerprint": "480cf429b1fd9ecd4c77031e0837cdb1",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/AoiGrid.h",
-      "text": "bool Replace(const Unit::SPtr& unit);",
       "count": 1
     },
     {
@@ -2361,13 +2053,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a120cf774e71524bd221682332712afb",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/CombatResolver.h",
-      "text": "[[nodiscard]] bool ResolveCast(const PendingCast& cast, const Clock::time_point now);",
-      "count": 1
-    },
-    {
       "fingerprint": "bc93ec88ace8520a4bebcd4266cd88a6",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Zone/MonsterSpawner.cpp",
@@ -2414,13 +2099,6 @@
       "ruleId": "RKCPP015",
       "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
       "text": "#include \"pch.h\"",
-      "count": 1
-    },
-    {
-      "fingerprint": "911a4067f7a45a9e3f97846dc9dbd3a2",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
-      "text": "[[nodiscard]] bool Handle(const Common::PlayerId playerId, const PacketId packetId,",
       "count": 1
     },
     {
@@ -2638,13 +2316,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Tests/SkillTest.cpp",
       "text": "TEST_F(SkillZoneTest, MovingCancelsTheCast)",
-      "count": 1
-    },
-    {
-      "fingerprint": "b0e186634e037b1196535f4dfc94afe4",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Tests/TestPlayer.h",
-      "text": "[[nodiscard]] bool RefillsEmptyModel(Player& player, Args&&... args)",
       "count": 1
     },
     {
@@ -3075,24 +2746,10 @@
       "count": 1
     },
     {
-      "fingerprint": "d4810ed5493080073832733e3eee9a2d",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/FloatExpr.cs",
-      "text": "private bool Eat(char c)",
-      "count": 1
-    },
-    {
       "fingerprint": "05e0ae4f78b890e183286f080365b491",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/FloatExpr.cs",
       "text": "private void ParsePrimary()",
-      "count": 1
-    },
-    {
-      "fingerprint": "8ad7f23fb9ac7fb965038e27d1750ddb",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/IntExpr.cs",
-      "text": "private bool Eat(char c)",
       "count": 1
     },
     {
