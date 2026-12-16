@@ -22,23 +22,7 @@ public static class LoginBench
         var port = Int32.Parse(options.Server[(colon + 1)..]);
         var names = Enumerable.Range(0, options.Bots).Select(index => $"{options.Prefix}{index}").ToArray();
 
-        // 준비(계정 만들기)는 측정 동시 수로 하면 오래 걸려 20 으로 돈다.
-        var prepareClock = Stopwatch.StartNew();
-        var prepared = 0;
-        var prepareNext = -1;
-        await Task.WhenAll(Enumerable.Range(0, Math.Min(PrepareWorkers, names.Length)).Select(_ => Task.Run(async () =>
-        {
-            Int32 index;
-            while ((index = Interlocked.Increment(ref prepareNext)) < names.Length)
-            {
-                if (await LoginOnceAsync(host, port, names[index], options, ClassOf(index))
-                    .ConfigureAwait(false) is not null)
-                {
-                    Interlocked.Increment(ref prepared);
-                }
-            }
-        }))).ConfigureAwait(false);
-        Console.WriteLine($"[stress] login 준비: 계정 {prepared}/{names.Length}개 {prepareClock.Elapsed.TotalSeconds:F1}초");
+        var prepared = await PrepareAccountsAsync(host, port, names, options).ConfigureAwait(false);
         if (prepared < names.Length)
         {
             Console.WriteLine(
@@ -119,6 +103,28 @@ public static class LoginBench
         Console.WriteLine($"[stress] 끊김 이유: {(Stats.CloseReasons.IsEmpty ? "-" : closeReasons)}");
         Console.WriteLine(failures > 0 ? $"[stress] 실패: 로그인 실패 {failures}" : "[stress] 통과");
         return failures > 0 ? 1 : 0;
+    }
+
+    // 준비(계정 만들기)는 측정 동시 수로 하면 오래 걸려 20 으로 돈다. 로그인에 성공한 계정 수를 돌려준다.
+    private static async Task<Int32> PrepareAccountsAsync(string host, Int32 port, string[] names, Options options)
+    {
+        var prepareClock = Stopwatch.StartNew();
+        var prepared = 0;
+        var prepareNext = -1;
+        await Task.WhenAll(Enumerable.Range(0, Math.Min(PrepareWorkers, names.Length)).Select(_ => Task.Run(async () =>
+        {
+            Int32 index;
+            while ((index = Interlocked.Increment(ref prepareNext)) < names.Length)
+            {
+                if (await LoginOnceAsync(host, port, names[index], options, ClassOf(index))
+                    .ConfigureAwait(false) is not null)
+                {
+                    Interlocked.Increment(ref prepared);
+                }
+            }
+        }))).ConfigureAwait(false);
+        Console.WriteLine($"[stress] login 준비: 계정 {prepared}/{names.Length}개 {prepareClock.Elapsed.TotalSeconds:F1}초");
+        return prepared;
     }
 
     private static CharacterClass ClassOf(Int32 index) => Bot.Classes[index % Bot.Classes.Count].Id;

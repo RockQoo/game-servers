@@ -3236,10 +3236,66 @@
       "count": 1
     },
     {
-      "fingerprint": "03449938484f76f0419c09af4873eabe",
+      "fingerprint": "0c791de5324b87ac54e0fbd1e2051cdb",
       "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.cs",
+      "path": "Tools/StressBot/Bot.Act.cs",
       "text": "private bool WalkToward(float goalX, float goalY, double now)",
+      "count": 1
+    },
+    {
+      "fingerprint": "02065bad1b1f5e192e4005eff9d73e54",
+      "ruleId": "RKCS006",
+      "path": "Tools/StressBot/Bot.Act.cs",
+      "text": "private void TryAttack(double now)",
+      "count": 1
+    },
+    {
+      "fingerprint": "7656c126abdd4d3030e4d2b38c5999bb",
+      "ruleId": "RKCS006",
+      "path": "Tools/StressBot/Bot.Act.cs",
+      "text": "private void Act()",
+      "count": 1
+    },
+    {
+      "fingerprint": "e118a964c36e0b7c6eba9a086c946a40",
+      "ruleId": "RKCS006",
+      "path": "Tools/StressBot/Bot.Act.cs",
+      "text": "private void ActGather(double now)",
+      "count": 1
+    },
+    {
+      "fingerprint": "e837f20859b8d5a6af90dc2fdbcd70e3",
+      "ruleId": "RKCS006",
+      "path": "Tools/StressBot/Bot.Act.cs",
+      "text": "private void ActHandoff(double now)",
+      "count": 1
+    },
+    {
+      "fingerprint": "924a994be35377728878cfa42876f3d2",
+      "ruleId": "RKCS007",
+      "path": "Tools/StressBot/Bot.Act.cs",
+      "text": "public sealed partial class Bot",
+      "count": 1
+    },
+    {
+      "fingerprint": "702d64bcf03990bf94a288568d6321cc",
+      "ruleId": "RKCS006",
+      "path": "Tools/StressBot/Bot.Receive.cs",
+      "text": "private void OnTaskResult(Int32 errorCode, UInt16 requestPacketId, Packets.TaskRecord[] tasks)",
+      "count": 1
+    },
+    {
+      "fingerprint": "b5bdadb58654e16b3b856ba98b43b779",
+      "ruleId": "RKCS006",
+      "path": "Tools/StressBot/Bot.Receive.cs",
+      "text": "private void ReceiveAttackNotify(InboundPacket packet)",
+      "count": 1
+    },
+    {
+      "fingerprint": "9f77902a30e63c1354ffd2549ca01025",
+      "ruleId": "RKCS007",
+      "path": "Tools/StressBot/Bot.Receive.cs",
+      "text": "public sealed partial class Bot",
       "count": 1
     },
     {
@@ -3250,59 +3306,10 @@
       "count": 1
     },
     {
-      "fingerprint": "07c0568004944c48833eb3fdfae2eb17",
-      "ruleId": "RKCS006",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private void Act()",
-      "count": 1
-    },
-    {
-      "fingerprint": "4df9bae11dce3995f275f3f7fca79090",
-      "ruleId": "RKCS006",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private void OnTaskResult(Int32 errorCode, UInt16 requestPacketId, Packets.TaskRecord[] tasks)",
-      "count": 1
-    },
-    {
-      "fingerprint": "5dc759b108354dda4aac7c03d5fd87a9",
-      "ruleId": "RKCS006",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private void ActHandoff(double now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "71e498ded43e423de9b447e97cac0d90",
-      "ruleId": "RKCS006",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private void ActGather(double now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "965e8021dce727c0130268e8e9d43925",
-      "ruleId": "RKCS006",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "private void TryAttack(double now)",
-      "count": 1
-    },
-    {
       "fingerprint": "e3a5f4c01419b6a7a311f67e1c849c4f",
       "ruleId": "RKCS006",
       "path": "Tools/StressBot/Bot.cs",
       "text": "private void Drain()",
-      "count": 1
-    },
-    {
-      "fingerprint": "e0bb1725d5070ec7130c43d66416f1b4",
-      "ruleId": "RKCS007",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "public sealed class Bot(Int32 index, string name, Options options)",
-      "count": 1
-    },
-    {
-      "fingerprint": "3093446fc2f27ab3f944c381ff6e4d0c",
-      "ruleId": "RKCS015",
-      "path": "Tools/StressBot/Bot.cs",
-      "text": "using System.Diagnostics;",
       "count": 1
     },
     {
