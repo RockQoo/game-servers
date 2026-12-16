@@ -513,6 +513,50 @@ private:
     std::vector<size_t> _lines;   // _rows[i] 의 줄 번호
 };
 
+// training_areas.csv 한 줄(csv 그대로, 읽기 전용).
+struct TrainingAreaRow
+{
+    using Key = uint16_t;
+
+    // id(1~10000): 줄 번호(1부터)
+    uint16_t id{};
+    // zone(1~10000, zones.csv 의 id)
+    Common::ZoneId zone{};
+    // x(0~100000): 가운데. 존 왼쪽 아래에서 잰 거리(spawns.csv 와 같은 기준)
+    float x{};
+    // y(0~100000)
+    float y{};
+    // half_width(1~100000): 가운데에서 왼쪽·오른쪽 끝까지
+    float halfWidth{};
+    // half_height(1~100000): 가운데에서 위·아래 끝까지
+    float halfHeight{};
+};
+
+// Shared/Data/training_areas.csv.
+// 훈련장(마을의 허수아비 자리). 이 사각형 안에서 맞은 플레이어는 HP 가 바닥나도 쓰러지지 않고 다시 찬다(서버 CombatResolver).
+// 가운데 + 반폭·반높이라 뒤집힌 사각형이 없다. 원본은 Tools/ZoneLayout/build-layout.mjs 다. 몇 줄뿐이라 쓰는 쪽은 GetAll 로 훑는다.
+class TrainingAreaTable final
+{
+public:
+    // 줄마다 형식·범위·열거형·목록·선택 열, 키 겹침을 본다. 틀리면 파일:줄과 함께 던진다.
+    void Load(const Core::CsvFile& file);
+
+    // 행(줄 순서). 없으면 nullptr.
+    [[nodiscard]] const TrainingAreaRow* Find(const TrainingAreaRow::Key key) const noexcept { return FindRow(key); }
+    [[nodiscard]] std::span<const TrainingAreaRow> All() const noexcept { return _rows; }
+    [[nodiscard]] const TrainingAreaRow* FindRow(const TrainingAreaRow::Key key) const noexcept;
+    [[nodiscard]] std::span<const TrainingAreaRow> Rows() const noexcept { return _rows; }
+
+    // "training_areas.csv:3 열" -- Rows()[index] 줄의 위치(사람 코드의 오류 문구 앞에 붙인다).
+    [[nodiscard]] std::string Where(const size_t index, const std::string_view column) const;
+    [[nodiscard]] const std::string& FileName() const noexcept { return _fileName; }
+
+private:
+    std::string _fileName;
+    std::vector<TrainingAreaRow> _rows;     // csv 줄 순서
+    std::vector<size_t> _lines;   // _rows[i] 의 줄 번호
+};
+
 // 데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 멤버 하나). 쓰는 곳은 GetGameData().Get<행 타입>(id) / GetAll<행 타입>() --
 // 읽기 전용 const 행, 없으면 nullptr. 행 타입 하나 = 표 하나(공개 타입 spec 과 csv 행 둘 다 찾을 수 있다), 없는 표는 컴파일 오류.
 // Load: 표마다 Load(형식·범위·키 겹침 + OnLoaded) → ref 검사(열의 ref) → PostLoad(사람 코드, Data/PostLoad.cpp) → 전역에 둔다.
@@ -520,7 +564,7 @@ private:
 class GameData final
 {
 public:
-    // dataDir 의 zones.csv·monsters.csv·spawns.csv·classes.csv·skills.csv·levels.csv·items.csv·npcs.csv·npc_shop_items.csv 를 읽어 전역에 둔다. 이미 있으면 바꾼다(테스트).
+    // dataDir 의 zones.csv·monsters.csv·spawns.csv·classes.csv·skills.csv·levels.csv·items.csv·npcs.csv·npc_shop_items.csv·training_areas.csv 를 읽어 전역에 둔다. 이미 있으면 바꾼다(테스트).
     // **존이 살아 있는 동안 다시 부르지 않는다** -- 이전 표가 사라져 존이 든 행 주소가 무효가 된다(Unload 와 같다).
     static void Load(const std::string& dataDir);
 
@@ -536,8 +580,11 @@ public:
     // 상점 품목이 없는 표
     static constexpr std::string_view kNoShopItemsCsv = "id,npc_id,item_id\n";
 
+    // 훈련장이 없는 표
+    static constexpr std::string_view kNoTrainingAreasCsv = "id,zone,x,y,half_width,half_height\n";
+
     // 파일 없이 문자열 표로(테스트). 이름은 오류 문구용 csv 파일 이름.
-    static void LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv, const std::string_view classesCsv, const std::string_view skillsCsv, const std::string_view levelsCsv = kFlatLevelsCsv, const std::string_view itemsCsv = kDefaultItemsCsv, const std::string_view npcsCsv = kNoNpcsCsv, const std::string_view npcShopItemsCsv = kNoShopItemsCsv);
+    static void LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv, const std::string_view classesCsv, const std::string_view skillsCsv, const std::string_view levelsCsv = kFlatLevelsCsv, const std::string_view itemsCsv = kDefaultItemsCsv, const std::string_view npcsCsv = kNoNpcsCsv, const std::string_view npcShopItemsCsv = kNoShopItemsCsv, const std::string_view trainingAreasCsv = kNoTrainingAreasCsv);
 
     // 전역을 비운다(테스트). 행 주소를 든 존이 남아 있으면 부르지 않는다.
     static void Unload() noexcept;
@@ -602,6 +649,10 @@ public:
         else if constexpr (std::is_same_v<TRow, NpcShopItemRow>)
         {
             return _npcShopItems.Find(id);
+        }
+        else if constexpr (std::is_same_v<TRow, TrainingAreaRow>)
+        {
+            return _trainingAreas.Find(id);
         }
         else
         {
@@ -672,6 +723,10 @@ public:
         {
             return _npcShopItems.All();
         }
+        else if constexpr (std::is_same_v<TRow, TrainingAreaRow>)
+        {
+            return _trainingAreas.All();
+        }
         else
         {
             static_assert(sizeof(TRow) == 0, "GameData 에 없는 표다(Shared/Schema/game-data.yml 에 표를 더한다)");
@@ -688,7 +743,7 @@ public:
 private:
     GameData() = default;
 
-    static void Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns, const Core::CsvFile& classes, const Core::CsvFile& skills, const Core::CsvFile& levels, const Core::CsvFile& items, const Core::CsvFile& npcs, const Core::CsvFile& npcShopItems);
+    static void Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns, const Core::CsvFile& classes, const Core::CsvFile& skills, const Core::CsvFile& levels, const Core::CsvFile& items, const Core::CsvFile& npcs, const Core::CsvFile& npcShopItems, const Core::CsvFile& trainingAreas);
 
     // 열의 ref(다른 표의 키에 있어야 한다). PostLoad 전에 본다.
     void CheckRefs() const;
@@ -705,6 +760,7 @@ private:
     ItemTable _items;
     NpcTable _npcs;
     NpcShopTable _npcShopItems;
+    TrainingAreaTable _trainingAreas;
 };
 
 // 전역 GameData. GameData::Load 전에 부르면 던진다(그래서 참조).

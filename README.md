@@ -40,7 +40,7 @@ MMORPG 서버를 프로세스 세 종류(Gateway / World / Zone)로 단순화하
 ![Gateway → World → Zone 구조](Docs/img/architecture.svg)
 
 맵은 3×2 존(한 변 400)이고, Zone 프로세스 세 개가 존을 둘씩 맡습니다. 존 경계를 넘는 이동은 **재접속 없이** 넘어갑니다.
-마을(존 1)이 입장 존이고 몬스터가 없습니다. 나머지 다섯은 사냥터이고, 학살 숲(존 5)은 부하 확인용입니다([맵 배치](https://RockQoo.github.io/game-servers/Docs/zone-layout.html)).
+마을(존 1)이 입장 존이고 몬스터는 구석 훈련장의 허수아비(죽지 않음, 그 안의 플레이어도 쓰러지지 않음)뿐입니다. 나머지 다섯은 작은 무리가 고르게 선 사냥터이고, 부하용 밀도는 `zone.cfg` `spawn.scale`로 켭니다([맵 배치](https://RockQoo.github.io/game-servers/Docs/zone-layout.html)).
 
 ```
  y:[400,800)   2 고블린 목책   1 마을       3 오크 진영     ZoneServer.exe 1,2 / 3,6 / 4,5
@@ -162,7 +162,7 @@ godot --headless --path Src/Client -- --name=bot1 --auto --tour --quit-after=20
 `Tools/StressBot`은 수백 연결로 이동·전투·룻 줍기를 하는 부하 봇입니다. 자기 이동 확인이 3초 넘게 안 오면 `STALL`로 세고,
 끝에 받은 골드·아이템 합을 `check-db.ps1`의 DB 합과 비교합니다. 측정 모드(`--mode=gather|handoff|login`)와
 `Scripts/perf.ps1`은 [부하 측정 지표](https://RockQoo.github.io/game-servers/Docs/perf-metrics.html)에 정리했습니다.
-봇은 몬스터가 없는 마을에서 시작하므로, 사냥 부하는 `--home-zone=5 --cross=0`(학살 숲 안만 돈다)으로 겁니다. `--cross=0`을 빼면 봇은 목표를 고를 때마다 `--cross`(기본 0.2) 확률로 월드 아무 지점을 골라 학살 숲 밖으로 나갑니다.
+봇은 사냥할 몬스터가 없는 마을에서 시작하므로, 사냥 부하는 `--home-zone=5 --cross=0`(학살 숲 안만 돈다)으로 겁니다. `--cross=0`을 빼면 봇은 목표를 고를 때마다 `--cross`(기본 0.2) 확률로 월드 아무 지점을 골라 학살 숲 밖으로 나갑니다.
 
 ```bat
 dotnet run -c Release --project Tools/StressBot -- --bots=200 --duration=300 --home-zone=5 --cross=0

@@ -37,6 +37,21 @@ void ConfigureZone(Zone& zone, const ZoneConfig& config, const WorldOfAllZones& 
     auto limits = config.limits;
     limits.world = world.Bounds();
     zone.SetLimits(limits);
+
+    // training_areas.csv 는 존 왼쪽 아래 기준이다.
+    const auto& def = zone.GetDef();
+    std::vector<Common::ZoneRect> trainingAreas;
+    for (const auto& area : GetGameData().GetAll<TrainingAreaRow>())
+    {
+        if (area.zone == def.zoneId)
+        {
+            const auto x = def.xMin + area.x;
+            const auto y = def.yMin + area.y;
+            trainingAreas.push_back(
+                Common::ZoneRect{x - area.halfWidth, x + area.halfWidth, y - area.halfHeight, y + area.halfHeight});
+        }
+    }
+    zone.SetTrainingAreas(std::move(trainingAreas));
     zone.Perf().SetEnabled(config.perfInterval > std::chrono::milliseconds::zero());
 }
 

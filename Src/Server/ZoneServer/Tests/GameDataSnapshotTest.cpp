@@ -47,7 +47,7 @@ namespace
 
     TEST_F(GameDataSnapshotTest, Monsters)
     {
-        ASSERT_EQ(GetGameData().GetAll<MonsterSpec>().size(), 19u);
+        ASSERT_EQ(GetGameData().GetAll<MonsterSpec>().size(), 20u);
         const auto* const troll = GetGameData().Get<MonsterSpec>(9);
         ASSERT_NE(troll, nullptr);
         EXPECT_EQ(troll->templateId, 9);
@@ -104,7 +104,15 @@ namespace
         EXPECT_EQ(rat->dropItem, Common::kNoItem);
         EXPECT_EQ(rat->dropPick, EDropPick::Random);
         EXPECT_EQ(rat->dropChance, 100);
-        EXPECT_EQ(GetGameData().Get<MonsterSpec>(20), nullptr);
+
+        // 훈련장 허수아비: 죽지 않는 과녁.
+        const auto* const scarecrow = GetGameData().Get<MonsterSpec>(20);
+        ASSERT_NE(scarecrow, nullptr);
+        EXPECT_EQ(scarecrow->ai, EMonsterAi::Dummy);
+        EXPECT_EQ(scarecrow->maxHp, 300);
+        EXPECT_EQ(scarecrow->bite.damage, 0);
+        EXPECT_EQ(scarecrow->exp, 0);
+        EXPECT_EQ(GetGameData().Get<MonsterSpec>(21), nullptr);
     }
 
     TEST_F(GameDataSnapshotTest, Skills)
@@ -187,16 +195,33 @@ namespace
     // spawns.csv 는 생성기(Tools/ZoneLayout/build-layout.mjs)가 만든다. 자리 하나하나 대신 규칙을 본다. 자세히: Docs/zone-layout.html
     TEST_F(GameDataSnapshotTest, Spawns)
     {
-        EXPECT_EQ(GetGameData().Get<ZoneSpawnList>(ZoneId{1}), nullptr) << "마을에는 몬스터가 없다";
+        // 마을: 훈련장 허수아비(20, 죽지 않음) 4개뿐이고 그 사각형이 training_areas.csv 한 줄이다.
+        const auto* const village = GetGameData().Get<ZoneSpawnList>(ZoneId{1});
+        ASSERT_NE(village, nullptr);
+        ASSERT_EQ(village->fixedSpawns.size(), 4u);
+        const auto trainingAreas = GetGameData().GetAll<TrainingAreaRow>();
+        ASSERT_EQ(trainingAreas.size(), 1u);
+        EXPECT_EQ(trainingAreas.front().zone, ZoneId{1});
+        for (const auto& spot : village->fixedSpawns)
+        {
+            EXPECT_EQ(spot.spec->ai, EMonsterAi::Dummy);
+            EXPECT_LT(std::abs(spot.offset.x - trainingAreas.front().x), trainingAreas.front().halfWidth);
+            EXPECT_LT(std::abs(spot.offset.y - trainingAreas.front().y), trainingAreas.front().halfHeight);
+        }
 
-        for (const auto zoneId : {ZoneId{2}, ZoneId{3}, ZoneId{4}, ZoneId{6}})
+        // 사냥터: 작은 무리를 고르게(존마다 대략 60~100), 시체·부활은 기본(학살 숲 포함).
+        for (const auto zoneId : {ZoneId{2}, ZoneId{3}, ZoneId{4}, ZoneId{5}, ZoneId{6}})
         {
             const auto* const list = GetGameData().Get<ZoneSpawnList>(zoneId);
             ASSERT_NE(list, nullptr);
             EXPECT_TRUE(list->monsters.empty()) << "격자 배치 없이 무리만";
-            EXPECT_GE(list->fixedSpawns.size(), 250u) << "존 " << zoneId.Value();
-            EXPECT_LE(list->fixedSpawns.size(), 1000u);
-            EXPECT_FALSE(list->fixedSpawns.front().corpse.has_value()) << "사냥터는 시체 기본 3초";
+            EXPECT_GE(list->fixedSpawns.size(), 60u) << "존 " << zoneId.Value();
+            EXPECT_LE(list->fixedSpawns.size(), 110u) << "존 " << zoneId.Value();
+            for (const auto& fixed : list->fixedSpawns)
+            {
+                EXPECT_FALSE(fixed.corpse.has_value()) << "시체 기본 3초";
+                EXPECT_FALSE(fixed.respawn.has_value()) << "부활 기본 5초";
+            }
         }
 
         const auto* const golem = GetGameData().Get<ZoneSpawnList>(ZoneId{6});
@@ -212,16 +237,10 @@ namespace
         EXPECT_FLOAT_EQ(boss->offset.x, 200.0f) << "존 한가운데";
         EXPECT_FLOAT_EQ(boss->offset.y, 200.0f);
 
-        // 학살 숲: 약한 한 종류를 빽빽하게, 시체·부활 0.
-        const auto* const forest = GetGameData().Get<ZoneSpawnList>(ZoneId{5});
-        ASSERT_NE(forest, nullptr);
-        EXPECT_GE(forest->fixedSpawns.size(), 500u);
-        for (const auto& fixed : forest->fixedSpawns)
+        // 학살 숲: 약한 한 종류.
+        for (const auto& fixed : GetGameData().Get<ZoneSpawnList>(ZoneId{5})->fixedSpawns)
         {
             EXPECT_EQ(fixed.spec->templateId, 19);
-            ASSERT_TRUE(fixed.corpse && fixed.respawn);
-            EXPECT_EQ(fixed.corpse->count(), 0);
-            EXPECT_EQ(fixed.respawn->count(), 0);
         }
 
         // 테스트 몹은 존 2·4 경계 양쪽에 하나씩.

@@ -499,7 +499,9 @@ void CombatResolver::ResolveHit(const PendingHit& hit, const Clock::time_point n
         }
     }
 
-    const auto result = combat->WLock()->TakeDamage(hit.damage, now);
+    // 훈련장 안 플레이어는 허수아비처럼 쓰러지지 않는다. 깎는 지금의 대상 위치로 본다(위치 칸을 전투 칸 잠금 밖에서 먼저 읽는다).
+    const bool isImmortalHere = target->IsPlayer() && _zone.IsInTrainingArea(target->GetPosition());
+    const auto result = combat->WLock()->TakeDamage(hit.damage, now, isImmortalHere);
     if (hit.route == PendingHit::ERoute::Incoming)
     {
         ++(result ? _incoming.applied : _incoming.dropped);

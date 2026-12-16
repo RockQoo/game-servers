@@ -500,18 +500,52 @@ std::string NpcShopTable::Where(const size_t index, const std::string_view colum
     return std::format("{}:{} {}", _fileName, _lines[index], column);
 }
 
+void TrainingAreaTable::Load(const Core::CsvFile& file)
+{
+    _fileName = file.Name();
+    _rows.reserve(file.Rows().size());
+    _lines.reserve(file.Rows().size());
+    for (const auto& line : file.Rows())
+    {
+        TrainingAreaRow row{};
+        row.id = static_cast<uint16_t>(line.Int("id", 1, 10000));
+        row.zone = Common::ZoneId{static_cast<uint32_t>(line.Int("zone", 1, 10000))};
+        row.x = line.Float("x", 0.0f, 100000.0f);
+        row.y = line.Float("y", 0.0f, 100000.0f);
+        row.halfWidth = line.Float("half_width", 1.0f, 100000.0f);
+        row.halfHeight = line.Float("half_height", 1.0f, 100000.0f);
+        if (FindRow(row.id) != nullptr)
+        {
+            Fail(std::format("{} 훈련장 {} 이 겹친다", line.Where("id"), row.id));
+        }
+        _rows.push_back(std::move(row));
+        _lines.push_back(line.Line());
+    }
+}
+
+const TrainingAreaRow* TrainingAreaTable::FindRow(const TrainingAreaRow::Key key) const noexcept
+{
+    const auto found = std::ranges::find(_rows, key, &TrainingAreaRow::id);
+    return found != _rows.end() ? &*found : nullptr;
+}
+
+std::string TrainingAreaTable::Where(const size_t index, const std::string_view column) const
+{
+    return std::format("{}:{} {}", _fileName, _lines[index], column);
+}
+
 void GameData::Load(const std::string& dataDir)
 {
     const auto path = [&dataDir](const std::string_view file) { return (std::filesystem::path(dataDir) / file).string(); };
-    Install(Core::CsvFile::Load(path("zones.csv")), Core::CsvFile::Load(path("monsters.csv")), Core::CsvFile::Load(path("spawns.csv")), Core::CsvFile::Load(path("classes.csv")), Core::CsvFile::Load(path("skills.csv")), Core::CsvFile::Load(path("levels.csv")), Core::CsvFile::Load(path("items.csv")), Core::CsvFile::Load(path("npcs.csv")), Core::CsvFile::Load(path("npc_shop_items.csv")));
+    Install(Core::CsvFile::Load(path("zones.csv")), Core::CsvFile::Load(path("monsters.csv")), Core::CsvFile::Load(path("spawns.csv")), Core::CsvFile::Load(path("classes.csv")), Core::CsvFile::Load(path("skills.csv")), Core::CsvFile::Load(path("levels.csv")), Core::CsvFile::Load(path("items.csv")), Core::CsvFile::Load(path("npcs.csv")), Core::CsvFile::Load(path("npc_shop_items.csv")), Core::CsvFile::Load(path("training_areas.csv")));
 }
 
-void GameData::LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv, const std::string_view classesCsv, const std::string_view skillsCsv, const std::string_view levelsCsv, const std::string_view itemsCsv, const std::string_view npcsCsv, const std::string_view npcShopItemsCsv)
+void GameData::LoadFromText(const std::string_view zonesCsv, const std::string_view monstersCsv, const std::string_view spawnsCsv, const std::string_view classesCsv, const std::string_view skillsCsv, const std::string_view levelsCsv, const std::string_view itemsCsv, const std::string_view npcsCsv, const std::string_view npcShopItemsCsv, const std::string_view trainingAreasCsv)
 {
-    Install(Core::CsvFile::Parse(zonesCsv, "zones.csv"), Core::CsvFile::Parse(monstersCsv, "monsters.csv"), Core::CsvFile::Parse(spawnsCsv, "spawns.csv"), Core::CsvFile::Parse(classesCsv, "classes.csv"), Core::CsvFile::Parse(skillsCsv, "skills.csv"), Core::CsvFile::Parse(levelsCsv, "levels.csv"), Core::CsvFile::Parse(itemsCsv, "items.csv"), Core::CsvFile::Parse(npcsCsv, "npcs.csv"), Core::CsvFile::Parse(npcShopItemsCsv, "npc_shop_items.csv"));
+    Install(Core::CsvFile::Parse(zonesCsv, "zones.csv"), Core::CsvFile::Parse(monstersCsv, "monsters.csv"), Core::CsvFile::Parse(spawnsCsv, "spawns.csv"), Core::CsvFile::Parse(classesCsv, "classes.csv"), Core::CsvFile::Parse(skillsCsv, "skills.csv"), Core::CsvFile::Parse(levelsCsv, "levels.csv"), Core::CsvFile::Parse(itemsCsv, "items.csv"), Core::CsvFile::Parse(npcsCsv, "npcs.csv"), Core::CsvFile::Parse(npcShopItemsCsv, "npc_shop_items.csv"), Core::CsvFile::Parse(trainingAreasCsv, "training_areas.csv"));
 }
 
-void GameData::Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns, const Core::CsvFile& classes, const Core::CsvFile& skills, const Core::CsvFile& levels, const Core::CsvFile& items, const Core::CsvFile& npcs, const Core::CsvFile& npcShopItems)
+void GameData::Install(const Core::CsvFile& zones, const Core::CsvFile& monsters, const Core::CsvFile& spawns, const Core::CsvFile& classes, const Core::CsvFile& skills, const Core::CsvFile& levels, const Core::CsvFile& items, const Core::CsvFile& npcs, const Core::CsvFile& npcShopItems, const Core::CsvFile& trainingAreas)
 {
     // 다 만든 뒤에만 전역에 둔다 -- 중간에 던지면 전역은 그대로다.
     std::unique_ptr<GameData> data(new GameData());
@@ -524,6 +558,7 @@ void GameData::Install(const Core::CsvFile& zones, const Core::CsvFile& monsters
     data->_items.Load(items);
     data->_npcs.Load(npcs);
     data->_npcShopItems.Load(npcShopItems);
+    data->_trainingAreas.Load(trainingAreas);
     data->CheckRefs();
     data->PostLoad();
     s_instance = std::move(data);
@@ -584,6 +619,15 @@ void GameData::CheckRefs() const
         if (_items.FindRow(row.itemId) == nullptr)
         {
             Fail(std::format("{} items.csv 에 없는 아이템 {}", _npcShopItems.Where(index, "item_id"), row.itemId));
+        }
+    }
+
+    for (size_t index = 0; index < _trainingAreas.Rows().size(); ++index)
+    {
+        const auto& row = _trainingAreas.Rows()[index];
+        if (_zones.FindRow(row.zone) == nullptr)
+        {
+            Fail(std::format("{} zones.csv 에 없는 존 {}", _trainingAreas.Where(index, "zone"), row.zone.Value()));
         }
     }
 }

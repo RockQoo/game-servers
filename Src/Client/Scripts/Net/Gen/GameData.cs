@@ -918,6 +918,87 @@ public sealed partial class NpcShopTable
     }
 }
 
+/// <summary>training_areas.csv 한 줄(csv 그대로, 읽기 전용).</summary>
+/// <param name="Id">id(1~10000): 줄 번호(1부터)</param>
+/// <param name="Zone">zone(1~10000, zones.csv 의 id)</param>
+/// <param name="X">x(0~100000): 가운데. 존 왼쪽 아래에서 잰 거리(spawns.csv 와 같은 기준)</param>
+/// <param name="Y">y(0~100000)</param>
+/// <param name="HalfWidth">half_width(1~100000): 가운데에서 왼쪽·오른쪽 끝까지</param>
+/// <param name="HalfHeight">half_height(1~100000): 가운데에서 위·아래 끝까지</param>
+public readonly partial record struct TrainingAreaRow(
+    ushort Id,
+    uint Zone,
+    float X,
+    float Y,
+    float HalfWidth,
+    float HalfHeight) : IDataRow
+{
+    uint IDataRow.Key => (uint)Id;
+}
+
+/// <summary>
+/// Shared/Data/training_areas.csv.
+/// 훈련장(마을의 허수아비 자리). 이 사각형 안에서 맞은 플레이어는 HP 가 바닥나도 쓰러지지 않고 다시 찬다(서버 CombatResolver).
+/// 가운데 + 반폭·반높이라 뒤집힌 사각형이 없다. 원본은 Tools/ZoneLayout/build-layout.mjs 다. 몇 줄뿐이라 쓰는 쪽은 GetAll 로 훑는다.
+/// </summary>
+public sealed partial class TrainingAreaTable
+{
+    private readonly List<TrainingAreaRow> _rows = [];
+    private readonly List<int> _lines = [];
+    private readonly Dictionary<uint, TrainingAreaRow> _byKey = [];
+
+    private TrainingAreaTable(string name)
+    {
+        Name = name;
+    }
+
+    /// <summary>파일 이름(오류 문구용).</summary>
+    public string Name { get; }
+
+    /// <summary>행(csv 줄 순서).</summary>
+    public IReadOnlyList<TrainingAreaRow> All => _rows;
+
+    /// <summary>key → 행. <c>GameData</c>가 <c>Get&lt;T&gt;</c>으로 내준다.</summary>
+    public IReadOnlyDictionary<uint, TrainingAreaRow> Rows => _byKey;
+
+    public TrainingAreaRow? Find(uint key) => _byKey.TryGetValue(key, out var row) ? row : null;
+
+    /// <summary>"training_areas.csv:3 열" -- csv 행 index 의 위치(사람 코드의 오류 문구 앞에 붙인다).</summary>
+    public string Where(int index, string column) => $"{Name}:{_lines[index]} {column}";
+
+    /// <summary>줄마다 형식·범위·열거형·목록·선택 열, 키 겹침. 틀리면 "파일:줄 열" 과 함께 던진다.</summary>
+    public static TrainingAreaTable Load(CsvTable table)
+    {
+        var result = new TrainingAreaTable(table.Name);
+        foreach (var line in table.Rows)
+        {
+            var row = new TrainingAreaRow(
+                (ushort)line.Int("id", 1, 10000),
+                (uint)line.Int("zone", 1, 10000),
+                line.Float("x", 0.0f, 100000.0f),
+                line.Float("y", 0.0f, 100000.0f),
+                line.Float("half_width", 1.0f, 100000.0f),
+                line.Float("half_height", 1.0f, 100000.0f));
+            if (!result._byKey.TryAdd((uint)row.Id, row))
+            {
+                throw new InvalidDataException($"{line.Where("id")} 훈련장 {row.Id} 이 겹친다");
+            }
+
+            result._rows.Add(row);
+            result._lines.Add(line.Line);
+        }
+
+        return result;
+    }
+
+    /// <summary>사람 코드(PostLoad)가 파생 값을 채운 행으로 바꾼다(같은 key).</summary>
+    private void Replace(int index, TrainingAreaRow row)
+    {
+        _rows[index] = row;
+        _byKey[(uint)row.Id] = row;
+    }
+}
+
 /// <summary>
 /// 데이터 테이블 모음(전역 하나, Shared/Schema/game-data.yml 의 표마다 속성 하나). 쓰는 곳은 GameData.Instance.Get&lt;행 타입&gt;(id) / GetAll&lt;행 타입&gt;() --
 /// 읽기 전용 행(record struct 값), 없으면 null. 행 타입 하나 = 표 하나(공개 타입 spec 과 csv 행 둘 다), 없는 표는 던진다.
@@ -930,7 +1011,7 @@ public sealed partial class GameData
 
     private readonly Dictionary<Type, object> _tables = [];
 
-    private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels, PropTable props, ItemTable items, NpcTable npcs, NpcShopTable npcShopItems)
+    private GameData(ZoneTable zones, MonsterTable monsters, ClassTable classes, SkillTable skills, LevelTable levels, PropTable props, ItemTable items, NpcTable npcs, NpcShopTable npcShopItems, TrainingAreaTable trainingAreas)
     {
         ZoneTable = zones;
         MonsterTable = monsters;
@@ -941,6 +1022,7 @@ public sealed partial class GameData
         ItemTable = items;
         NpcTable = npcs;
         NpcShopTable = npcShopItems;
+        TrainingAreaTable = trainingAreas;
     }
 
     /// <summary>Load 전에 부르면 던진다(null 을 돌려주지 않는다).</summary>
@@ -975,13 +1057,16 @@ public sealed partial class GameData
     /// <summary>npc_shop_items.csv.</summary>
     public NpcShopTable NpcShopTable { get; }
 
-    /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv·props.csv·items.csv·npcs.csv·npc_shop_items.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
+    /// <summary>training_areas.csv.</summary>
+    public TrainingAreaTable TrainingAreaTable { get; }
+
+    /// <summary>dataDir 의 zones.csv·monsters.csv·classes.csv·skills.csv·levels.csv·props.csv·items.csv·npcs.csv·npc_shop_items.csv·training_areas.csv 를 읽어 전역에 둔다. 틀리면 던지고 전역은 그대로다.</summary>
     public static void Load(string dataDir) => s_instance = Read(file => CsvTable.Load(Path.Combine(dataDir, file)));
 
     /// <summary>전역에 두지 않고 읽기만 한다(테스트). open = csv 파일 이름 → 표.</summary>
     public static GameData Read(Func<string, CsvTable> open)
     {
-        var data = new GameData(ZoneTable.Load(open("zones.csv")), MonsterTable.Load(open("monsters.csv")), ClassTable.Load(open("classes.csv")), SkillTable.Load(open("skills.csv")), LevelTable.Load(open("levels.csv")), PropTable.Load(open("props.csv")), ItemTable.Load(open("items.csv")), NpcTable.Load(open("npcs.csv")), NpcShopTable.Load(open("npc_shop_items.csv")));
+        var data = new GameData(ZoneTable.Load(open("zones.csv")), MonsterTable.Load(open("monsters.csv")), ClassTable.Load(open("classes.csv")), SkillTable.Load(open("skills.csv")), LevelTable.Load(open("levels.csv")), PropTable.Load(open("props.csv")), ItemTable.Load(open("items.csv")), NpcTable.Load(open("npcs.csv")), NpcShopTable.Load(open("npc_shop_items.csv")), TrainingAreaTable.Load(open("training_areas.csv")));
         data.CheckRefs();
         data.PostLoad();
         data.Verify();
@@ -995,6 +1080,7 @@ public sealed partial class GameData
         data._tables[typeof(ItemRow)] = data.ItemTable.Rows;
         data._tables[typeof(NpcRow)] = data.NpcTable.Rows;
         data._tables[typeof(NpcShopItemRow)] = data.NpcShopTable.Rows;
+        data._tables[typeof(TrainingAreaRow)] = data.TrainingAreaTable.Rows;
         return data;
     }
 
@@ -1059,6 +1145,16 @@ public sealed partial class GameData
             if (ItemTable.Find((uint)row.ItemId) is null)
             {
                 throw new InvalidDataException($"{NpcShopTable.Where(index, "item_id")} items.csv 에 없는 아이템 {row.ItemId}");
+            }
+        }
+
+        var trainingAreasRows = TrainingAreaTable.All;
+        for (var index = 0; index < trainingAreasRows.Count; index++)
+        {
+            var row = trainingAreasRows[index];
+            if (ZoneTable.Find((uint)row.Zone) is null)
+            {
+                throw new InvalidDataException($"{TrainingAreaTable.Where(index, "zone")} zones.csv 에 없는 존 {row.Zone}");
             }
         }
     }

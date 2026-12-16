@@ -197,7 +197,9 @@ public:
     };
 
     // 통지의 damage 는 실제 깎인 양이다(남은 HP 보다 큰 피해는 남은 만큼).
-    [[nodiscard]] std::optional<Hit> TakeDamage(const int32_t damage, const Clock::time_point now) noexcept
+    // isImmortalNow: 이 한 방만 죽지 않는 대상처럼 다룬다(훈련장 안 플레이어).
+    [[nodiscard]] std::optional<Hit> TakeDamage(const int32_t damage, const Clock::time_point now,
+                                                const bool isImmortalNow = false) noexcept
     {
         if (IsDead())
         {
@@ -210,7 +212,7 @@ public:
 
         const int32_t before = _hp;
         _hp = std::max(_hp - std::max(damage, 0), 0);
-        if (_hp == 0 && _isImmortal)
+        if (_hp == 0 && (_isImmortal || isImmortalNow))
         {
             // 깎인 양은 그대로 알린다
             _hp = _maxHp;

@@ -744,3 +744,54 @@ tables:
         min: 1
         max: 255
         ref: items
+
+  - name: training_areas
+    csv: training_areas.csv
+    table: TrainingAreaTable
+    key: id
+    keyDup: 훈련장 {} 이 겹친다
+    testDefault:
+      name: NoTrainingAreasCsv
+      text: "id,zone,x,y,half_width,half_height\n"
+      doc: 훈련장이 없는 표
+    doc: |
+      훈련장(마을의 허수아비 자리). 이 사각형 안에서 맞은 플레이어는 HP 가 바닥나도 쓰러지지 않고 다시 찬다(서버 CombatResolver).
+      가운데 + 반폭·반높이라 뒤집힌 사각형이 없다. 원본은 Tools/ZoneLayout/build-layout.mjs 다. 몇 줄뿐이라 쓰는 쪽은 GetAll 로 훑는다.
+    cpp:
+      row: TrainingAreaRow
+    cs:
+      row: TrainingAreaRow
+    columns:
+      - name: id
+        type: uint16
+        min: 1
+        max: 10000
+        doc: 줄 번호(1부터)
+      - name: zone
+        type: ZoneId
+        min: 1
+        max: 10000
+        ref: zones
+      - name: x
+        type: float
+        min: 0
+        max: 100000
+        doc: 가운데. 존 왼쪽 아래에서 잰 거리(spawns.csv 와 같은 기준)
+      - name: y
+        type: float
+        min: 0
+        max: 100000
+      - name: half_width
+        type: float
+        cpp: halfWidth
+        cs: HalfWidth
+        min: 1
+        max: 100000
+        doc: 가운데에서 왼쪽·오른쪽 끝까지
+      - name: half_height
+        type: float
+        cpp: halfHeight
+        cs: HalfHeight
+        min: 1
+        max: 100000
+        doc: 가운데에서 위·아래 끝까지

@@ -82,7 +82,7 @@
 <header>
   <a class="more" href="index.html#docs">← 기록 목록</a>
   <h1>맵 배치: 존 6개, 무리와 소품, 존 서버 3개</h1>
-  <p class="lead">브랜치 <code>feature/zone-layout</code> · 마을 1개와 사냥터 5개, 부하 확인용 학살 숲</p>
+  <p class="lead">브랜치 <code>feature/zone-layout</code> · 마을(훈련장) 1개와 사냥터 5개, 작은 무리를 고르게</p>
 </header>
 
 <main>
@@ -110,15 +110,16 @@
   </svg>
   <ul>
     <li>맵을 존 4개(2×2, 한 변 200)에서 존 6개(가로 3 × 세로 2, 한 변 400)로 바꿨다. 마을이 입장 존이라 새 캐릭터는 마을 한가운데에 선다.</li>
-    <li>사냥터마다 몬스터가 3~13마리씩 무리를 지어 40~64곳에 서고, 무리 한가운데에는 그 존 분위기의 소품(천막, 목책, 묘비, 바위 기둥 등)이 선다.</li>
-    <li>마을에는 울타리·가판대·모닥불·상자·통만 있고 몬스터는 없다. 새로 넣은 몬스터 9종은 새 번호(id 11~19)를 받았다.</li>
-    <li>존 서버는 프로세스 3개가 존을 2개씩 맡는다(1·2, 3·6, 4·5). 봇 100명이 학살 숲에서 1초에 296마리를 잡았다(⑥ 접어 두기).</li>
+    <li>사냥터마다 한 종류 몬스터 2~3마리가 무리를 지어 27~32곳에 고르게 서고(존마다 67~80마리), 무리 한가운데에는 그 존 분위기의 소품(천막, 목책, 묘비, 바위 기둥 등)이 선다.</li>
+    <li>예전에는 3~13마리 무리가 40~64곳에 뭉쳐 존마다 255~704마리가 섰다. 그래서 개발 봇 1,500명이 싸울 때 전투 하나하나가 정상인지 화면에서 가려 볼 수 없었다.</li>
+    <li>마을에는 울타리·가판대·모닥불·상자·통이 있고, 몬스터는 북서쪽 훈련장의 허수아비 4개뿐이다. 훈련장 안에서 맞은 플레이어는 HP가 바닥나도 쓰러지지 않고 다시 찬다.</li>
+    <li>존 서버는 프로세스 3개가 존을 2개씩 맡는다(1·2, 3·6, 4·5). 예전 빽빽한 배치에서 봇 100명이 학살 숲에서 1초에 296마리를 잡았다(⑥ 접어 두기).</li>
   </ul>
   <div class="nums">
-    <div class="num"><small>사냥터 몬스터(테스트 몹 제외)</small><strong>1,886마리</strong></div>
-    <div class="num"><small>무리</small><strong>232곳</strong></div>
-    <div class="num"><small>소품(props.csv)</small><strong>1,502개</strong></div>
-    <div class="num"><small>학살 숲 처치(봇 100명, 도착 뒤 60초)</small><strong>초당 296마리</strong></div>
+    <div class="num"><small>사냥터 몬스터(테스트 몹 제외, 예전 1,886)</small><strong>377마리</strong></div>
+    <div class="num"><small>무리(예전 232)</small><strong>152곳</strong></div>
+    <div class="num"><small>소품(props.csv)</small><strong>1,098개</strong></div>
+    <div class="num"><small>훈련장 허수아비(죽지 않음)</small><strong>4개</strong></div>
   </div>
 </section>
 
@@ -139,17 +140,19 @@
     <line x1="60" y1="200" x2="460" y2="200" stroke="#d29922" stroke-width="5"/>
     <line x1="460" y1="200" x2="660" y2="200" stroke="#4493f8" stroke-width="3"/>
     <text x="160" y="90" font-size="16" text-anchor="middle" font-weight="700">2 고블린 목책</text>
-    <text x="160" y="114" font-size="12" text-anchor="middle" class="m">무리 44 · 306마리</text>
+    <text x="160" y="114" font-size="12" text-anchor="middle" class="m">무리 32 · 74마리</text>
     <text x="360" y="90" font-size="16" text-anchor="middle" font-weight="700">1 마을</text>
-    <text x="360" y="114" font-size="12" text-anchor="middle" class="m">입장 · 몬스터 없음</text>
+    <text x="360" y="114" font-size="12" text-anchor="middle" class="m">입장 · 훈련장 허수아비 4</text>
+    <rect class="k2" x="313" y="35" width="24" height="22"/>
+    <text x="343" y="50" font-size="11" class="m">훈련장</text>
     <text x="560" y="90" font-size="16" text-anchor="middle" font-weight="700">3 오크 진영</text>
-    <text x="560" y="114" font-size="12" text-anchor="middle" class="m">무리 41 · 314마리</text>
+    <text x="560" y="114" font-size="12" text-anchor="middle" class="m">무리 31 · 80마리</text>
     <text x="160" y="270" font-size="16" text-anchor="middle" font-weight="700">4 언데드 묘지</text>
-    <text x="160" y="294" font-size="12" text-anchor="middle" class="m">무리 42 · 307마리</text>
+    <text x="160" y="294" font-size="12" text-anchor="middle" class="m">무리 30 · 79마리</text>
     <text x="360" y="270" font-size="16" text-anchor="middle" font-weight="700">5 학살 숲</text>
-    <text x="360" y="294" font-size="12" text-anchor="middle" class="m">무리 64 · 704마리 · 부하용</text>
+    <text x="360" y="294" font-size="12" text-anchor="middle" class="m">무리 32 · 77마리</text>
     <text x="560" y="270" font-size="16" text-anchor="middle" font-weight="700">6 골렘 바위</text>
-    <text x="560" y="294" font-size="12" text-anchor="middle" class="m">무리 41 + 보스 · 255마리</text>
+    <text x="560" y="294" font-size="12" text-anchor="middle" class="m">무리 27 + 보스 · 67마리</text>
     <text x="360" y="405" font-size="12" text-anchor="middle" class="m">존 한 변 400 = 시야 칸 16개 · 월드 1200 × 800 · 행 0 이 위쪽</text>
 
     <rect class="k3" x="710" y="40" width="230" height="70" rx="10"/>
@@ -193,14 +196,15 @@
     <text x="770" y="197" font-size="11.5" text-anchor="middle" class="m">서버는 소품을 모른다(길을 막지 않는다)</text>
   </svg>
   <ol>
-    <li>배치 생성기(<code>Tools/ZoneLayout/build-layout.mjs</code>)가 존마다 고정 시드로 무리 중심을 고른다. 중심끼리는 일정 거리(34~45) 넘게 떨어지고 존 가장자리에서 조금 물러난다.</li>
-    <li>생성기가 무리마다 몬스터 종류와 마리 수를 정하고, 같은 무리의 종류마다 <code>spawns.csv</code>에 원 한 줄(중심, 반지름, 마리 수)을 쓴다.</li>
+    <li>배치 생성기(<code>Tools/ZoneLayout/build-layout.mjs</code>)가 존마다 고정 시드로 무리 중심을 고른다. 중심끼리는 56 넘게 떨어지고 존 가장자리에서 24 물러난다. 몬스터가 쫓기 시작하는 거리(최대 20)와 동료를 부르는 거리(20)보다 멀어서, 무리 하나를 끌어도 옆 무리가 따라오지 않는다.</li>
+    <li>생성기가 무리마다 몬스터 한 종류와 마리 수(2~3)를 정하고 <code>spawns.csv</code>에 원 한 줄(중심, 반지름 3, 마리 수)을 쓴다. 한 마리짜리 줄은 만들지 않는다. 서버가 한 점 줄에는 <code>spawn.scale</code> 배수를 곱하지 않기 때문이다.</li>
     <li>생성기가 같은 중심 둘레에 그 존 분위기의 소품 몇 개(야영지면 천막·장작·목책 조각)를 <code>props.csv</code>에 쓴다.</li>
+    <li>생성기가 마을에는 허수아비 네 자리(한 변 22 사각형의 꼭짓점)와 울타리를 쓰고, 그 울타리 사각형(가운데 (130,342), 한 변 48)을 <code>training_areas.csv</code>에 쓴다.</li>
     <li>서버는 <code>spawns.csv</code>의 원 줄마다 원 위에 고르게 몬스터를 세운다. 새로 들어간 것은 자리마다 시체 시간(<code>corpse_ms</code>)이다.</li>
     <li>클라이언트는 <code>props.csv</code>를 읽어 존 왼쪽 아래 기준 좌표에 소품을 세우고, 세로축으로 <code>angle</code>도만큼 돌린다.</li>
   </ol>
   <ul>
-    <li>두 csv는 손으로 고치지 않는다. 바꿀 때는 생성기를 고쳐 다시 만든다.</li>
+    <li>생성기가 만든 csv는 손으로 고치지 않는다. 바꿀 때는 생성기를 고쳐 다시 만든다.</li>
     <li>소품은 예전처럼 코드 안에서 무작위로 흩지 않는다. 월드 바깥 큰 나무만 예전 방식(고정 시드 무작위) 그대로다.</li>
   </ul>
 </section>
@@ -210,7 +214,7 @@
   <h2>④ 핵심 코드</h2>
   <h3>1. 자리마다 시체 시간</h3>
   <svg viewBox="0 0 960 120" role="img" aria-label="시체 시간 0인 자리가 틱마다 바뀌는 모양">
-    <text x="20" y="22" font-size="13" font-weight="700">학살 숲 자리 하나(시체·부활 0, 틱 = 50ms)</text>
+    <text x="20" y="22" font-size="13" font-weight="700">시체·부활 0인 자리 하나(예전 학살 숲, 틱 = 50ms)</text>
     <rect class="bad" x="20" y="36" width="210" height="60" rx="8"/>
     <text x="32" y="60" font-size="12.5" font-weight="700">틱 N: 쓰러짐</text>
     <text x="32" y="82" font-size="12">시체로 남는다(고스트 조각에도)</text>
@@ -222,15 +226,16 @@
     <rect class="good" x="500" y="36" width="210" height="60" rx="8"/>
     <text x="512" y="60" font-size="12.5" font-weight="700">틱 N+2: 다시 섬</text>
     <text x="512" y="82" font-size="12">새 몬스터 출현</text>
-    <text x="730" y="60" font-size="12" class="m">다른 존은 기본 시체 시간</text>
-    <text x="730" y="80" font-size="12" class="m">3초(zone.cfg)를 쓴다</text>
+    <text x="730" y="60" font-size="12" class="m">지금 배치는 모든 자리가 기본</text>
+    <text x="730" y="80" font-size="12" class="m">시체 3초(zone.cfg)를 쓴다</text>
   </svg>
   <pre>// MonsterSpawner.cpp -- OnKilled
 // 시체 0 이어도 죽은 그 틱(죽은 시각 == now)에는 남긴다: 그 틱 고스트 조각에 시체가 빠지면 옆 존이 처치 통지를 버린다.
 const auto&amp; slot = _slots[index];
 PushDue(diedAt + std::max&lt;Clock::duration&gt;(slot.corpse.value_or(_timing.corpse), Clock::duration{1}), index);</pre>
   <ul>
-    <li>시체 시간이 존 전체 설정 하나뿐이면 학살 숲만 짧게 할 수 없어서, 자리(Slot)에 값을 하나 더 두었다.</li>
+    <li>시체 시간이 존 전체 설정 하나뿐이면 한 자리만 짧게 할 수 없어서, 자리(Slot)에 값을 하나 더 두었다.</li>
+    <li>지금 배치는 학살 숲도 기본값(시체 3초, 부활 5초)을 쓴다. 잡자마자 같은 자리에 다시 서면 쓰러지는 모습이 되풀이돼 보여서, 전투가 정상인지 가리기 어려웠다.</li>
     <li>시체 시간이 0이어도 죽은 그 틱에는 시체를 남긴다. 틱 안의 판정(Resolve)이 죽인 몬스터는 죽은 시각이 그 틱 시각과 같아서, 예전 코드는 같은 틱에 바로 치웠다.</li>
     <li>그러면 띠 안에서 죽은 몬스터가 그 틱 고스트 조각에서 빠지고, 옆 존은 고스트를 먼저 지운 뒤 처치 알림을 버렸다. 그래서 경계 너머에서 보던 사람은 쓰러지는 모습 없이 몬스터가 사라지는 것만 봤다.</li>
     <li>스포너는 죽음 통지를 받을 때 치울 시각(죽은 시각 + 시체 시간과 1 중 큰 값)을 대기열에 넣고, 틱마다 때가 된 것만 꺼낸다(<a href="monster-tick-checks.html">몬스터가 틱마다 하던 확인 줄이기</a>).</li>
@@ -249,7 +254,18 @@ if (item != Common::kNoItem &amp;&amp; std::bernoulli_distribution(static_cast&l
     <li>쥐인간은 <code>random</code>·100이라 처치마다 아이템이 하나 떨어진다. 골드는 원래 처치마다 떨어진다.</li>
   </ul>
 
-  <h3>3. 클라이언트 소품과 경계선</h3>
+  <h3>3. 훈련장 안 플레이어는 쓰러지지 않는다</h3>
+  <pre>// CombatResolver.cpp -- ResolveHit
+const bool isImmortalHere = target->IsPlayer() &amp;&amp; _zone.IsInTrainingArea(target->GetPosition());
+const auto result = combat->WLock()->TakeDamage(hit.damage, now, isImmortalHere);</pre>
+  <ul>
+    <li>존은 뜰 때 <code>training_areas.csv</code>에서 자기 존의 사각형을 월드 좌표로 옮겨 들고 있다(<code>ConfigureZone</code> → <code>Zone::SetTrainingAreas</code>).</li>
+    <li>판정(Resolve)이 HP를 깎는 순간의 대상 위치가 그 사각형 안이면, 테스트 몹과 같은 길로 HP가 바닥나도 쓰러지지 않고 가득 찬다. 깎인 양은 그대로 알린다.</li>
+    <li>개발 봇(BotServer)과 부하 봇(StressBot)은 원래 <code>ai</code>가 <code>dummy</code>인 몬스터를 사냥하지 않아서, 허수아비(20)도 때리지 않는다.</li>
+    <li>클라이언트는 훈련장 바닥을 조금 밝은 색으로 깔고 "훈련장" 바닥 글씨를 쓴다. 허수아비 모델은 뼈대가 없어 동작 없이 서 있다.</li>
+  </ul>
+
+  <h3>4. 클라이언트 소품과 경계선</h3>
   <pre>// WorldScreen.cs
 foreach (var placement in GameData.Instance.PropTable.All)
 {
@@ -274,24 +290,26 @@ foreach (var placement in GameData.Instance.PropTable.All)
     <tr><td><code>spawns.csv</code> <code>corpse_ms</code></td><td>그 자리만의 시체 시간. 비우면 <code>zone.cfg</code> 기본. 자리(x·y)를 적은 줄에만 쓴다</td></tr>
     <tr><td><code>monsters.csv</code> <code>drop_pick</code>, <code>drop_chance</code></td><td><code>item</code>(기본, <code>drop_item</code> 하나) 또는 <code>random</code>(이때 <code>drop_item</code>은 비운다), 아이템이 떨어질 확률(기본 30)</td></tr>
     <tr><td><code>props.csv</code></td><td><code>id,zone,model,x,y,angle</code>. 모델 파일이 없거나 자리가 존 한 변 밖이면 클라이언트가 뜨지 않는다</td></tr>
-    <tr><td><code>bot.cfg</code> <code>dev_bots.path</code></td><td>비우면 개발 봇은 월드 전체에서 무작위 지점을 고른다(마을에는 몬스터가 없어서)</td></tr>
+    <tr><td><code>training_areas.csv</code></td><td><code>id,zone,x,y,half_width,half_height</code>. 가운데와 반폭·반높이(존 왼쪽 아래 기준). 안에서 맞은 플레이어는 쓰러지지 않는다(서버), 바닥 색(클라이언트)</td></tr>
+    <tr><td><code>zone.cfg</code> <code>spawn.scale</code></td><td>원 줄(마리 수 2 이상)의 마리 수에 곱하는 배수(기본 1). 한 점 줄(허수아비·보스·테스트 몹)은 그대로다. 1보다 크면 <code>max_monsters</code>를 보지 않는다</td></tr>
+    <tr><td><code>bot.cfg</code> <code>dev_bots.path</code></td><td>비우면 개발 봇은 월드 전체에서 무작위 지점을 고른다(마을의 몬스터는 사냥하지 않는 허수아비뿐이라서)</td></tr>
     <tr><td>StressBot <code>--home-zone=N</code></td><td>wander 모드에서 존 안을 돌 때 지금 존 대신 존 N 안을 고른다. <code>--cross</code>(기본 0.2) 확률로는 여전히 월드 아무 지점을 고르므로, 학살 숲 부하는 <code>--home-zone=5 --cross=0</code></td></tr>
   </table>
   <ul>
-    <li>존마다 몬스터 상한(<code>zones.csv</code> <code>max_monsters</code>)은 1,000이다. 더 큰 부하는 <code>zone.cfg</code> <code>spawn.scale</code>로 마리 수에 배수를 곱한다.</li>
-    <li>배치는 <code>node Tools/ZoneLayout/build-layout.mjs</code>로 다시 만든다(spawns.csv·props.csv를 덮어쓴다).</li>
+    <li>존마다 몬스터 상한(<code>zones.csv</code> <code>max_monsters</code>)은 1,000이다. 부하용 밀도는 <code>zone.cfg</code> <code>spawn.scale</code>로 켠다. 예를 들어 9로 두면 학살 숲은 77 × 9 = 693마리로 예전 704마리에 가깝다(시체·부활 시간은 기본값 그대로다).</li>
+    <li>배치는 <code>node Tools/ZoneLayout/build-layout.mjs</code>로 다시 만든다(spawns.csv·props.csv·npcs.csv·npc_shop_items.csv·training_areas.csv를 덮어쓴다).</li>
     <li>새 소품 모델은 <code>Tools/Polyfork/models.json</code>의 <code>props</code>에 넣고 <code>node Tools/Polyfork/build-models.mjs</code>를 돌린다.</li>
   </ul>
   <details>
     <summary>존별 무리·몬스터·소품</summary>
     <table>
       <tr><th>존</th><th>이름</th><th>프로세스</th><th>무리</th><th>몬스터</th><th>몬스터 종류</th><th>소품</th></tr>
-      <tr><td>1</td><td>마을</td><td>1</td><td>-</td><td>0</td><td>-</td><td>130</td></tr>
-      <tr><td>2</td><td>고블린 목책 야영지</td><td>1</td><td>44</td><td>306 (+ 테스트 몹 1)</td><td>고블린, 코볼트, 고블린 암살자, 고블린 마법사</td><td>306</td></tr>
-      <tr><td>3</td><td>오크 진영</td><td>2</td><td>41</td><td>314</td><td>오크 사냥꾼, 오크 브루트, 트롤 전사</td><td>313</td></tr>
-      <tr><td>4</td><td>언데드 묘지</td><td>3</td><td>42</td><td>307 (+ 테스트 몹 1)</td><td>해골 병사, 구울, 안개 유령, 망령 기사, 해골 전사</td><td>284</td></tr>
-      <tr><td>5</td><td>학살 숲</td><td>3</td><td>64</td><td>704</td><td>굶주린 쥐인간</td><td>256</td></tr>
-      <tr><td>6</td><td>골렘 바위</td><td>2</td><td>41 + 보스</td><td>255</td><td>마그마 고블린, 나무 골렘, 용암 골렘, 진흙 거인(보스)</td><td>213</td></tr>
+      <tr><td>1</td><td>마을</td><td>1</td><td>-</td><td>허수아비 4</td><td>허수아비(죽지 않음)</td><td>152</td></tr>
+      <tr><td>2</td><td>고블린 목책 야영지</td><td>1</td><td>32</td><td>74 (+ 테스트 몹 1)</td><td>고블린, 코볼트, 고블린 암살자, 고블린 마법사</td><td>221</td></tr>
+      <tr><td>3</td><td>오크 진영</td><td>2</td><td>31</td><td>80</td><td>오크 사냥꾼, 오크 브루트, 트롤 전사</td><td>229</td></tr>
+      <tr><td>4</td><td>언데드 묘지</td><td>3</td><td>30</td><td>79 (+ 테스트 몹 1)</td><td>해골 병사, 구울, 안개 유령, 망령 기사, 해골 전사</td><td>225</td></tr>
+      <tr><td>5</td><td>학살 숲</td><td>3</td><td>32</td><td>77</td><td>굶주린 쥐인간</td><td>128</td></tr>
+      <tr><td>6</td><td>골렘 바위</td><td>2</td><td>27 + 보스</td><td>67(보스 포함)</td><td>마그마 고블린, 나무 골렘, 용암 골렘, 진흙 거인(보스)</td><td>143</td></tr>
     </table>
   </details>
 </section>
@@ -302,6 +320,7 @@ foreach (var placement in GameData.Instance.PropTable.All)
 
   <details id="stress">
     <summary>학살 숲에서 잰 것</summary>
+    <p class="note">아래는 예전 배치(학살 숲 쥐인간 704마리, 시체·부활 0)에서 잰 값이다. 지금 배치에서 비슷한 밀도는 <code>spawn.scale</code> 9로 켠다(시체·부활은 기본값이라 같은 조건은 아니다).</p>
     <h3>처치와 지급</h3>
     <svg viewBox="0 0 960 190" role="img" aria-label="측정 시작부터 10초마다 존 5 처치 수 막대">
       <text x="20" y="22" font-size="13" font-weight="700">측정 시작부터 10초마다 존 5 처치 수</text>
@@ -386,8 +405,8 @@ foreach (var placement in GameData.Instance.PropTable.All)
   <details>
     <summary>만들 때 확인한 것</summary>
     <ul>
-      <li>ZoneTests: 시체·부활 0인 자리가 다음 두 틱에 바뀜(틱 안 판정으로 죽어도 그 틱에는 시체가 남고, 띠 안이면 옆 존 관찰자가 처치 알림을 받음), <code>drop_pick</code>·<code>drop_chance</code> 열과 오류 문구, 확률 0이면 아이템 없음, 무작위 드롭은 <code>items.csv</code>의 재료(<code>item_type</code> material) 전부 중 하나, <code>corpse_ms</code> 읽기와 잘못 쓴 줄, 배포 데이터(입장 존에는 스폰 없음, 나머지는 상한 안), 6개 존·19종 스냅샷.</li>
-      <li>ClientTests: 6개 존·<code>server</code> 열·19종 스냅샷, 소품이 존마다 있고 존 안이며 마을에 가판대·울타리가 있음, 존 밖 소품은 로드 오류, 프로세스 묶음·격자 칸 찾기·바닥 색.</li>
+      <li>ZoneTests: 시체·부활 0인 자리가 다음 두 틱에 바뀜(틱 안 판정으로 죽어도 그 틱에는 시체가 남고, 띠 안이면 옆 존 관찰자가 처치 알림을 받음), <code>drop_pick</code>·<code>drop_chance</code> 열과 오류 문구, 확률 0이면 아이템 없음, 무작위 드롭은 <code>items.csv</code>의 재료(<code>item_type</code> material) 전부 중 하나, <code>corpse_ms</code> 읽기와 잘못 쓴 줄, 배포 데이터(마을은 훈련장 허수아비 4개뿐이고 그 사각형 안, 사냥터는 존마다 60~110마리·시체·부활 기본값), 6개 존·20종 스냅샷, 훈련장 안 플레이어는 쓰러지지 않음.</li>
+      <li>ClientTests: 6개 존·<code>server</code> 열·20종·훈련장 한 줄 스냅샷, 소품이 존마다 있고 존 안이며 마을에 가판대·울타리가 있음, 존 밖 소품은 로드 오류, 프로세스 묶음·격자 칸 찾기·바닥 색.</li>
       <li>봇 서버: 무작위 경로 범위가 모든 존을 감쌈.</li>
       <li>생성기(<code>node --test Tools/ZoneLayout/build-layout-test.mjs</code>, QA): 커밋된 두 csv가 생성 결과와 같음, 결과가 정렬 구현에 달리지 않음, <code>max_monsters</code> 검사가 테스트 몹까지 셈.</li>
       <li>테스트는 뒤에 핵심 기능만 남기며 줄여, 위 일부는 지금 없다.</li>

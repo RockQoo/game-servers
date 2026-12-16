@@ -301,6 +301,16 @@ public:
     void SetLimits(const ZoneLimits& limits) noexcept;
     [[nodiscard]] const ZoneLimits& GetLimits() const noexcept { return _limits; }
 
+    // ── 훈련장 ── Shared/Data/training_areas.csv 를 월드 좌표로 옮긴 사각형. 안에서 맞은 플레이어는 쓰러지지 않는다(CombatResolver).
+    //
+    // 존이 뜰 때 한 번(레인 시작 전). 뒤로는 읽기만 하므로 여러 레인이 잠금 없이 읽는다.
+    void SetTrainingAreas(std::vector<Common::ZoneRect> areas) noexcept { _trainingAreas = std::move(areas); }
+    [[nodiscard]] bool IsInTrainingArea(const Common::Position at) const noexcept
+    {
+        return std::ranges::any_of(_trainingAreas,
+                                   [at](const Common::ZoneRect& area) { return area.Contains(at.x, at.y); });
+    }
+
     // 존이 뜰 때 한 번(레인 시작 전). 없으면 유닛 틱을 TICK 레인 혼자 돈다. 전제: 풀이 이 존의 TICK 레인보다 오래 산다.
     void SetUnitTickPool(Core::WorkerPool* const pool) noexcept { _unitTickPool = pool; }
 
@@ -422,6 +432,7 @@ private:
 
     // 존이 뜰 때만 쓰고 뒤로는 읽기만 한다.
     ZoneLimits _limits{};
+    std::vector<Common::ZoneRect> _trainingAreas;
 
     // TICK 레인만 쓴다.
     EKillLootGrant _killLootGrant{EKillLootGrant::All};

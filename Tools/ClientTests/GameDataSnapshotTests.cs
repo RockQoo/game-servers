@@ -30,7 +30,7 @@ public sealed class GameDataSnapshotTests
     [TestMethod]
     public void Monsters()
     {
-        Assert.AreEqual(19, s_data.GetAll<MonsterLook>().Count());
+        Assert.AreEqual(20, s_data.GetAll<MonsterLook>().Count());
         var troll = s_data.Get<MonsterLook>(9);
         Assert.IsNotNull(troll);
         Assert.AreEqual(new MonsterLook(9, "트롤", "troll", 2.8f, MonsterAi.Boss), troll.Value);
@@ -40,7 +40,9 @@ public sealed class GameDataSnapshotTests
             s_data.Get<MonsterLook>(18)!.Value);
         Assert.AreEqual(new MonsterLook(19, "굶주린 쥐인간", "kobold", 1.3f, MonsterAi.Melee),
             s_data.Get<MonsterLook>(19)!.Value);
-        Assert.IsNull(s_data.Get<MonsterLook>(20));
+        Assert.AreEqual(new MonsterLook(20, "허수아비", "scarecrow", 1.8f, MonsterAi.Dummy),
+            s_data.Get<MonsterLook>(20)!.Value);
+        Assert.IsNull(s_data.Get<MonsterLook>(21));
     }
 
     [TestMethod]
@@ -123,6 +125,9 @@ public sealed class GameDataSnapshotTests
         Assert.AreEqual((NpcRole.Shop, "merchant", 0f), (shop.Role, shop.Model, shop.Wander));
         CollectionAssert.AreEqual(new UInt16[] { 4, 5 },
             s_data.NpcShopTable.All.Where(row => row.NpcId == 1).Select(row => row.ItemId).ToArray());
+
+        Assert.AreEqual(new TrainingAreaRow(1, 1, 130f, 342f, 24f, 24f), s_data.TrainingAreaTable.Find(1));
+        Assert.HasCount(1, s_data.TrainingAreaTable.All);
 
         var knight = s_data.Get<ClassSpec>((UInt32)CharacterClass.Knight)!.Value;
         var mage = s_data.Get<ClassSpec>((UInt32)CharacterClass.Mage)!.Value;

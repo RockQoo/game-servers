@@ -32,6 +32,9 @@ public partial class WorldScreen
     private const float TreeSpacingJitter = 0.6f;
     private const float TreeOutwardMin = 3f;
     private const float TreeOutwardJitter = 7f;
+    // 훈련장 바닥은 존 판 바로 위(경계선 높이)에 깐다
+    private const float TrainingFloorY = 0.01f;
+    private static readonly Color s_trainingFloorColor = new("#a89660");
 
     private static void BuildGround(Node3D world, ModelLibrary models)
     {
@@ -111,8 +114,30 @@ public partial class WorldScreen
         world.AddChild(Strip(new Vector3(0, FenceY, -depth / 2), alongZ, fence));
         world.AddChild(Strip(new Vector3(width, FenceY, -depth / 2), alongZ, fence));
 
+        AddTrainingAreas(world);
         AddProps(world, models);
         AddTrees(world, models, width, depth);
+    }
+
+    /// <summary>훈련장(Shared/Data/training_areas.csv): 안에서 맞으면 쓰러지지 않는 자리라 바닥 색으로 가린다.</summary>
+    private static void AddTrainingAreas(Node3D world)
+    {
+        foreach (var area in GameData.Instance.TrainingAreaTable.All)
+        {
+            var center = ToWorld(ZoneLayout.MinXOf(area.Zone) + area.X, ZoneLayout.MinYOf(area.Zone) + area.Y);
+            world.AddChild(new MeshInstance3D
+            {
+                Mesh = new PlaneMesh
+                {
+                    Size = new Vector2((area.HalfWidth + area.HalfWidth) * WorldScale,
+                        (area.HalfHeight + area.HalfHeight) * WorldScale),
+                },
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = s_trainingFloorColor, Roughness = 1 },
+                Position = center + new Vector3(0, TrainingFloorY, 0),
+            });
+            world.AddChild(FloorText("훈련장", ZoneInfoFontSize,
+                center + new Vector3(0, TrainingFloorY + FloorTextLift, 0)));
+        }
     }
 
     private static Label3D FloorText(string text, Int32 size, Vector3 position) => new()

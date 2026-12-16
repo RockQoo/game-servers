@@ -416,6 +416,25 @@ namespace
         EXPECT_FALSE(first->IsDead()) << "먼저 죽은 공격자의 적중은 들어가지 않는다";
     }
 
+    // 훈련장(training_areas.csv) 안에서 맞은 플레이어는 허수아비처럼 다시 차고, 밖으로 나가면 평소대로 쓰러진다.
+    TEST_F(AttackTest, PlayerInsideATrainingAreaRefillsInsteadOfDying)
+    {
+        _zone.SetTrainingAreas({Common::ZoneRect{0.0f, 20.0f, 0.0f, 20.0f}});
+        const auto inside = AddPlayer(1, 10.0f, 10.0f);
+        const auto outside = AddPlayer(2, 30.0f, 10.0f);
+        const auto attacker = AddPlayer(3, 20.0f, 10.0f);
+        const auto now = Clock::now();
+        const Common::SkillSpec lethal{.range = 15.0f, .cooldownMs = 0, .damage = 1000};
+
+        ASSERT_TRUE(_zone.Combat().Request(*attacker, inside->GetUnitId(), TestSupport::kMeleeSkill, lethal, now));
+        ASSERT_TRUE(_zone.Combat().Request(*attacker, outside->GetUnitId(), TestSupport::kMeleeSkill, lethal, now));
+        _zone.Combat().Resolve(now);
+
+        EXPECT_FALSE(inside->IsDead());
+        EXPECT_EQ(HpOf(*inside), kTestClassSpec.maxHp);
+        EXPECT_TRUE(outside->IsDead());
+    }
+
     // 옛 존에서 내 HP 0 인 피격 통지가 존 이동 뒤에 나가는 길이 없다: 존 이동을 시작한 틱의 타격은 버리고(유닛 틱 -> Resolve 순서),
     // 쓰러진 사람은 존 이동을 시작하지 않는다.
     TEST_F(AttackTest, NoLethalHitNoticeFollowsAZoneCrossing)
