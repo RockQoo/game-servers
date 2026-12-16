@@ -181,14 +181,14 @@ public static class LoginBench
                     return LatencyStamp.ElapsedMs(sentAt, packet.ReceivedAt);
                 }
 
-                if (!retry.OnRefused(loginError, clock.Elapsed.TotalSeconds))
+                if (!retry.TryScheduleRetry(loginError, clock.Elapsed.TotalSeconds))
                 {
                     Stats.Count(Stats.CloseReasons, $"login error {loginError}");
                     return null;
                 }
             }
 
-            if (retry.Due(clock.Elapsed.TotalSeconds))
+            if (retry.TryTakeResend(clock.Elapsed.TotalSeconds))
             {
                 link.Send(PacketId.C2WLogin, Packets.Login(name, options.Password, classId));
                 Interlocked.Increment(ref Stats.LoginRetries);

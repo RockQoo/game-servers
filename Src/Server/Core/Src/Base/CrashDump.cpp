@@ -147,7 +147,7 @@ namespace Core
             {
                 try
                 {
-                    return TryWriteDumpFileMayThrow();
+                    return TryWriteDumpFileCore();
                 }
                 catch (...)
                 {
@@ -155,7 +155,7 @@ namespace Core
                 }
             }
 
-            bool TryWriteDumpFileMayThrow()
+            bool TryWriteDumpFileCore()
             {
                 SYSTEMTIME now{};
                 ::GetLocalTime(&now);

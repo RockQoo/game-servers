@@ -37,16 +37,15 @@ public sealed class CastLock
         Until = 0;
     }
 
-    public bool OnRejected(Byte skill)
+    public void OnRejected(Byte skill)
     {
         if (_awaitingSkill == 0 || skill != _awaitingSkill)
         {
-            return false;
+            return;
         }
 
         _awaitingSkill = 0;
         Until = 0;
-        return true;
     }
 }
 

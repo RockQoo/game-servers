@@ -36,7 +36,7 @@ public enum SkillEffect : byte
     ReflectKill = 1,
 }
 
-/// <summary>원의 중심. 부채꼴·직선은 늘 시전자(Self)에서 대상 쪽이다. C# 은 csv 행(SkillRow)만 이 열거형이고 공개 타입 SkillSpec 은 bool(OriginTarget)로 든다.</summary>
+/// <summary>원의 중심. 부채꼴·직선은 늘 시전자(Self)에서 대상 쪽이다. C# 은 csv 행(SkillRow)만 이 열거형이고 공개 타입 SkillSpec 은 bool(IsOriginTarget)로 든다.</summary>
 public enum SkillOrigin : byte
 {
     /// <summary>시전자 둘레. 대상이 없어도 쓴다(보스 광역)</summary>

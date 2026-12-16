@@ -20,15 +20,15 @@ public sealed class LoginRetry
     private double _firstRefusedAt = -1;
     private double _resendAt = -1;
 
-    /// <summary><see cref="Due"/>가 true 를 돌려준 수.</summary>
+    /// <summary><see cref="TryTakeResend"/>가 true 를 돌려준 수.</summary>
     public Int32 Retries { get; private set; }
 
     public bool IsPending => _resendAt >= 0;
 
     public static bool IsRetryable(Int32 errorCode) => errorCode == (Int32)ErrorCode.LoginPreviousSessionClosing;
 
-    /// <summary>false(다른 오류이거나 상한을 넘음)면 부르는 쪽이 실패로 처리한다. 보낼 때는 <see cref="Due"/>가 정한다.</summary>
-    public bool OnRefused(Int32 errorCode, double now)
+    /// <summary>false(다른 오류이거나 상한을 넘음)면 부르는 쪽이 실패로 처리한다. 보낼 때는 <see cref="TryTakeResend"/>가 정한다.</summary>
+    public bool TryScheduleRetry(Int32 errorCode, double now)
     {
         if (!IsRetryable(errorCode))
         {
@@ -51,7 +51,7 @@ public sealed class LoginRetry
     }
 
     /// <summary>true 면 보낸 것으로 센다: 부르는 쪽이 반드시 같은 이름·비밀번호로 <c>C2WLogin</c>을 보낸다.</summary>
-    public bool Due(double now)
+    public bool TryTakeResend(double now)
     {
         if (_resendAt < 0 || now < _resendAt)
         {

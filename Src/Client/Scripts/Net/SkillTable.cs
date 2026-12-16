@@ -5,13 +5,13 @@ namespace GameClient.Net;
 /// <summary>
 /// 판정은 서버가 한다. 클라이언트·봇은 사거리 밖·쿨다운 중처럼 보내 봐야 거절될 요청을 미리 거르고 모양을 그리는 데만 쓴다.
 /// </summary>
-/// <param name="OriginTarget">원의 중심이 조준한 대상인가(false = 시전자 둘레). 부채꼴·직선은 늘 시전자에서 대상 쪽.</param>
+/// <param name="IsOriginTarget">원의 중심이 조준한 대상인가(false = 시전자 둘레). 부채꼴·직선은 늘 시전자에서 대상 쪽.</param>
 /// <param name="Cooldown">초.</param>
 /// <param name="Effect">Self 만. 다른 모양은 None.</param>
 /// <param name="DurationMs">Self 만. 다른 모양은 0.</param>
 /// <param name="MpCost">쓸 때 깎이는 MP. 모자라면 서버가 NotEnoughMp 로 거절한다.</param>
 public readonly record struct SkillSpec(
-    Byte Id, string Key, string Name, SkillShape Shape, bool OriginTarget, float Range, float Size, float AngleDeg,
+    Byte Id, string Key, string Name, SkillShape Shape, bool IsOriginTarget, float Range, float Size, float AngleDeg,
     float Width,
     Int32 CastMs, double Cooldown, Int32 Damage, float ProjectileSpeed, Int32 MaxTargets,
     SkillEffect Effect = SkillEffect.None, Int32 DurationMs = 0, Int32 MpCost = 0) : IDataRow
@@ -29,7 +29,7 @@ public readonly record struct SkillSpec(
     /// <summary>대상도 바닥 모양도 없다(반사 처치 등).</summary>
     public bool IsSelf => Shape == SkillShape.Self;
 
-    public bool NeedsTarget => !(Shape == SkillShape.Self || (Shape == SkillShape.Circle && !OriginTarget));
+    public bool NeedsTarget => !(Shape == SkillShape.Self || (Shape == SkillShape.Circle && !IsOriginTarget));
 
     public bool IsProjectile => ProjectileSpeed > 0f;
 
@@ -38,7 +38,7 @@ public readonly record struct SkillSpec(
     {
         SkillShape.Single => Range,
         SkillShape.Self => 0f,
-        SkillShape.Circle => OriginTarget ? Range + Size : Size,
+        SkillShape.Circle => IsOriginTarget ? Range + Size : Size,
         SkillShape.Fan => Size,
         _ => MathF.Sqrt((Size * Size) + (Width * LineHalfWidthRatio * Width * LineHalfWidthRatio)),
     };
@@ -53,7 +53,7 @@ public readonly record struct SkillSpec(
         var shape = Shape switch
         {
             SkillShape.Single => IsProjectile ? $"투사체 {Range:0.#}" : $"한 대상 {Range:0.#}",
-            SkillShape.Circle => OriginTarget ? $"원 {Size:0.#}(사거리 {Range:0.#})" : $"둘레 원 {Size:0.#}",
+            SkillShape.Circle => IsOriginTarget ? $"원 {Size:0.#}(사거리 {Range:0.#})" : $"둘레 원 {Size:0.#}",
             SkillShape.Fan => $"부채꼴 {AngleDeg:0}도 {Size:0.#}",
             _ => $"직선 {Size:0.#}x{Width:0.#}",
         };
@@ -98,7 +98,7 @@ public sealed partial class SkillTable
             case SkillShape.Self:
                 if (spec.Effect == SkillEffect.None) return "effect self 는 효과가 있어야 한다(reflect_kill)";
                 if (spec.DurationMs <= 0) return "duration_ms self 는 지속 시간이 있어야 한다";
-                if (spec.OriginTarget) return "origin self 모양은 self 다";
+                if (spec.IsOriginTarget) return "origin self 모양은 self 다";
                 if (spec.Range != 0f || spec.Size != 0f || spec.AngleDeg != 0f
                     || spec.Width != 0f) return "range self 는 range·size·angle·width 가 0 이다";
                 if (spec.Damage != 0) return "damage self 는 피해가 없다(0)";
@@ -106,7 +106,7 @@ public sealed partial class SkillTable
                 if (spec.MaxTargets != 1) return "max_targets self 는 1 이다";
                 break;
             case SkillShape.Single:
-                if (!spec.OriginTarget) return "origin single 은 target 이다";
+                if (!spec.IsOriginTarget) return "origin single 은 target 이다";
                 if (spec.Range <= 0f) return "range single 은 사거리가 있어야 한다";
                 if (spec.Size != 0f || spec.AngleDeg != 0f
                     || spec.Width != 0f) return "size single 은 size·angle·width 가 0 이다";
@@ -114,12 +114,12 @@ public sealed partial class SkillTable
                 break;
             case SkillShape.Circle:
                 if (spec.Size <= 0f) return "size circle 은 반지름이 있어야 한다";
-                if (!spec.OriginTarget && spec.Range != 0f) return "range circle+self 는 대상이 없어 0 이다";
-                if (spec.OriginTarget && spec.Range <= 0f) return "range circle+target 은 사거리가 있어야 한다";
+                if (!spec.IsOriginTarget && spec.Range != 0f) return "range circle+self 는 대상이 없어 0 이다";
+                if (spec.IsOriginTarget && spec.Range <= 0f) return "range circle+target 은 사거리가 있어야 한다";
                 if (spec.AngleDeg != 0f || spec.Width != 0f) return "angle circle 은 angle·width 가 0 이다";
                 break;
             default:
-                if (spec.OriginTarget) return "origin fan·line 은 self 다(시전자에서 대상 쪽)";
+                if (spec.IsOriginTarget) return "origin fan·line 은 self 다(시전자에서 대상 쪽)";
                 if (spec.Size <= 0f) return "size fan·line 은 크기가 있어야 한다";
                 if (spec.Range <= 0f || spec.Range > spec.Size) return "range fan·line 의 사거리는 0 보다 크고 size 이하다";
                 if (spec.Shape == SkillShape.Fan

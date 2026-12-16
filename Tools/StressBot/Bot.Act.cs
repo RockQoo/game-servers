@@ -80,7 +80,7 @@ public sealed partial class Bot
     public static readonly Stopwatch RunClock = Stopwatch.StartNew();
 
     // 도착했으면 false.
-    private bool WalkToward(float goalX, float goalY, double now)
+    private bool TryStepToward(float goalX, float goalY, double now)
     {
         if (Chase.Step(_x, _y, goalX, goalY, 0f, _class.MoveSpeed * (float)TickSeconds) is not { } next)
         {
@@ -118,7 +118,7 @@ public sealed partial class Bot
 
         if (isFar)
         {
-            WalkToward(gx, gy, now);
+            TryStepToward(gx, gy, now);
         }
         else if (now - _lastMoveSentAt >= GatherMoveSeconds)
         {
@@ -159,7 +159,7 @@ public sealed partial class Bot
         var goalX = boundaryX + (isEastSide ? HandoffMargin : -HandoffMargin);
         var goalY = centerY + ((index * HandoffSpreadStep) % HandoffSpreadCount) - HandoffSpreadHalf;
         var before = ZoneLayout.ZoneIdOf(_x, _y);
-        if (!WalkToward(goalX, goalY, now))
+        if (!TryStepToward(goalX, goalY, now))
         {
             if (!_hasArrived)
             {

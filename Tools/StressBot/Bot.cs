@@ -161,14 +161,14 @@ public sealed partial class Bot(Int32 index, string name, Options options)
                 }
 
                 // 306(같은 계정의 앞선 접속이 나가는 중)이면 같은 연결로 다시 보낸다.
-                if (_loginRetry.Due(Now))
+                if (_loginRetry.TryTakeResend(Now))
                 {
                     Send(PacketId.C2WLogin, Packets.Login(name, options.Password, _wanted.Id));
                     Interlocked.Increment(ref Stats.LoginRetries);
                 }
 
                 // 서버는 로그인 전에도 13초 무패킷이면 끊는다(keepalive.timeout_ms).
-                if (_ping is { } ping && ping.Due(Now, isInZone: HasEntered))
+                if (_ping is { } ping && ping.TryTakePing(Now, isInZone: HasEntered))
                 {
                     Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());
                     Interlocked.Increment(ref Stats.PingsSent);

@@ -49,7 +49,7 @@ public sealed class GameDataSnapshotTests
         Assert.AreEqual(8, s_data.GetAll<SkillSpec>().Count());
         var lance = s_data.Get<SkillSpec>(6)!.Value;
         Assert.AreEqual(SkillShape.Line, lance.Shape);
-        Assert.IsFalse(lance.OriginTarget);
+        Assert.IsFalse(lance.IsOriginTarget);
         Assert.AreEqual((18f, 18f, 2.5f), (lance.Range, lance.Size, lance.Width));
         Assert.AreEqual(600, lance.CastMs);
         Assert.AreEqual(5.0, lance.Cooldown);
@@ -63,7 +63,7 @@ public sealed class GameDataSnapshotTests
         Assert.AreEqual(300, cleave.CastMs);
 
         var bolt = s_data.Get<SkillSpec>(4)!.Value;
-        Assert.IsTrue(bolt.OriginTarget);
+        Assert.IsTrue(bolt.IsOriginTarget);
         Assert.AreEqual(40f, bolt.ProjectileSpeed);
 
         var reflect = s_data.Get<SkillSpec>(7)!.Value;
@@ -75,7 +75,7 @@ public sealed class GameDataSnapshotTests
 
         // 서버 보스 광역 기술(boss_slam). 클라이언트는 쓰지 않지만 같은 줄을 읽는다.
         var slam = s_data.Get<SkillSpec>(20)!.Value;
-        Assert.AreEqual((SkillShape.Circle, false, 8f), (slam.Shape, slam.OriginTarget, slam.Size));
+        Assert.AreEqual((SkillShape.Circle, false, 8f), (slam.Shape, slam.IsOriginTarget, slam.Size));
         Assert.AreEqual((1000, 6.0, 25, 16), (slam.CastMs, slam.Cooldown, slam.Damage, slam.MaxTargets));
         Assert.AreEqual(SkillOrigin.Self, s_data.Get<SkillRow>(20)!.Value.Origin, "csv 행도 같은 표에서 찾는다");
     }

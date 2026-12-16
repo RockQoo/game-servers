@@ -295,7 +295,7 @@ public static partial class Emitter
             w.Line("}");
         }
 
-        hasAny |= CsWire(w, file, wire);
+        CsWire(w, file, wire, ref hasAny);
         return hasAny ? w.ToString() : "";
     }
 

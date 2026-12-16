@@ -21,7 +21,7 @@ public sealed partial class Bot
             _mp = _class.MaxMp;
             Stats.Count(Stats.Classes, loginClass.ToString());
         }
-        else if (!_loginRetry.OnRefused(loginError, Now))
+        else if (!_loginRetry.TryScheduleRetry(loginError, Now))
         {
             Stats.Count(Stats.CloseReasons, $"login error {loginError}");
             _hasLoginFailed = true;

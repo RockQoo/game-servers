@@ -161,7 +161,7 @@ public partial class Main : Node
         }
 
         // 화면과 상관없이 여기서 보낸다: 서버는 로그인 전에도 13초(world.cfg keepalive.timeout_ms) 동안 패킷이 없으면 끊는다.
-        if (link.IsConnected && _pingTimer is { } ping && ping.Due(_elapsed, isInZone: _screen is WorldScreen))
+        if (link.IsConnected && _pingTimer is { } ping && ping.TryTakePing(_elapsed, isInZone: _screen is WorldScreen))
         {
             link.Send(PacketId.C2WPing, new Packets.C2WPing().ToBytes());
         }

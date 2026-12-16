@@ -66,7 +66,7 @@ public static partial class Emitter
         }
     }
 
-    private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)
+    private static void CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)
     {
         foreach (var def in file.Ids)
         {
@@ -123,8 +123,6 @@ public static partial class Emitter
                 w.Line(1, $"using {value.Name}Task = Core::PairedTask<{payload.Name}, {def.Name}::{value.Name}>;");
             }
         }
-
-        return isFirst;
     }
 
     // 이 파일 패킷의 id 분기. 손으로 쓴 switch 대신 쓴다: 패킷을 더하면 분기도 같이 늘고, 해석 실패·모르는 id 는 결과로 돌려줘
@@ -263,13 +261,15 @@ public static partial class Emitter
 
     // ---- C# ----
 
-    private static bool CsWire(Writer w, SchemaFile file, WireModel wire)
+    private static void CsWire(Writer w, SchemaFile file, WireModel wire, ref bool hasAny)
     {
         var structs = file.AllStructs.Where(s => s.CsName is not null).Select(wire.Info).ToList();
         if (structs.Count == 0)
         {
-            return false;
+            return;
         }
+
+        hasAny = true;
 
         w.Line();
         w.Line($"public static partial class {CsContainer}");
@@ -287,7 +287,6 @@ public static partial class Emitter
         }
 
         w.Line("}");
-        return true;
     }
 
     private static void CsStruct(Writer w, StructInfo info, WireModel wire)

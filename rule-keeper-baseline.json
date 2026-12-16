@@ -9,20 +9,6 @@
       "count": 1
     },
     {
-      "fingerprint": "499c5d9ba3e1d063999da4a87442bed8",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/AttackPrediction.cs",
-      "text": "public bool OnRejected(Byte skill)",
-      "count": 1
-    },
-    {
-      "fingerprint": "bcfeb3fef221cc59a9c9243185ba0f4d",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/AttackPrediction.cs",
-      "text": "public bool OnResult(Byte skill, double now)",
-      "count": 1
-    },
-    {
       "fingerprint": "8311e52ee6b594d45bf334c482a95be7",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Game/CharacterView.cs",
@@ -219,13 +205,6 @@
       "count": 1
     },
     {
-      "fingerprint": "eeb181b818fc7022a201cd6d75aad552",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
-      "text": "private bool CountShopError(Int32 errorCode)",
-      "count": 1
-    },
-    {
       "fingerprint": "184281d3d649dfaba8a2f0413e1e8a36",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Game/WorldScreen.Npcs.cs",
@@ -366,20 +345,6 @@
       "count": 1
     },
     {
-      "fingerprint": "09095aeed9ea0ebdfb082f131d67088c",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/LoginRetry.cs",
-      "text": "public bool Due(double now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "c1da970a4dfead83a7408a5866fb0c4b",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/LoginRetry.cs",
-      "text": "public bool OnRefused(Int32 errorCode, double now)",
-      "count": 1
-    },
-    {
       "fingerprint": "387c5a53174a020f539150973bde873e",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/PacketFrame.cs",
@@ -391,13 +356,6 @@
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/PacketFrame.cs",
       "text": "public FrameReadResult TryRead(out InboundPacket packet)",
-      "count": 1
-    },
-    {
-      "fingerprint": "eaacfe84f29dfb2e8721efd689b3e513",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/PingTimer.cs",
-      "text": "public bool Due(double now, bool isInZone)",
       "count": 1
     },
     {
@@ -429,24 +387,10 @@
       "count": 1
     },
     {
-      "fingerprint": "147e38d1e810b9e3e494f40ec8342d9d",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/SkillTable.cs",
-      "text": "Byte Id, string Key, string Name, SkillShape Shape, bool OriginTarget, float Range, float Size, float AngleDeg,",
-      "count": 1
-    },
-    {
       "fingerprint": "60e134e62b982a059d1ccb6ff31ed760",
       "ruleId": "RKCS006",
       "path": "Src/Client/Scripts/Net/SkillTable.cs",
       "text": "public static string? Validate(SkillSpec spec)",
-      "count": 1
-    },
-    {
-      "fingerprint": "6f1cc6bd452198cb97076aa7b560f679",
-      "ruleId": "RKCS002",
-      "path": "Src/Client/Scripts/Net/SkillTracking.cs",
-      "text": "public bool OnRejected(Byte skill)",
       "count": 1
     },
     {
@@ -688,10 +632,10 @@
       "count": 1
     },
     {
-      "fingerprint": "85c628facac30d3c8957d8d1784f21f2",
+      "fingerprint": "0ef926925475e2228647f3e6b5dc6638",
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Base/CrashDump.cpp",
-      "text": "bool TryWriteDumpFileMayThrow()",
+      "text": "bool TryWriteDumpFileCore()",
       "count": 1
     },
     {
@@ -846,13 +790,6 @@
       "ruleId": "RKCPP006",
       "path": "Src/Server/Core/Src/Metrics/ProcessSampler.cpp",
       "text": "ProcessDelta ProcessSampler::Diff(const ProcessSample& prev, const ProcessSample& now)",
-      "count": 1
-    },
-    {
-      "fingerprint": "aaee030c124750ea945ef5f468e5f86f",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/Core/Src/Metrics/ServerMetrics.h",
-      "text": "bool Enable(const std::chrono::milliseconds perfInterval, const bool shouldCountAllocs);",
       "count": 1
     },
     {
@@ -1822,13 +1759,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c5c54b0b03fe5c0bb8a3e334a92a1652",
-      "ruleId": "RKCPP002",
-      "path": "Src/Server/ZoneServer/Src/Player/Player.h",
-      "text": "[[nodiscard]] bool NoteRejectedBotState() noexcept { return ++_rejectedBotStates == 1; }",
-      "count": 1
-    },
-    {
       "fingerprint": "b2c706e7df694a4e443b05ea27216fb2",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Player/PlayerBag.cpp",
@@ -2466,31 +2396,10 @@
       "count": 1
     },
     {
-      "fingerprint": "a8e280addf340516a364b604dfbdcc70",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.Wire.cs",
-      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)",
-      "count": 1
-    },
-    {
-      "fingerprint": "cb93f2713f98a1d359e4d5c43fbb0bf1",
-      "ruleId": "RKCS002",
-      "path": "Tools/CodeGen/Emitter.Wire.cs",
-      "text": "private static bool CsWire(Writer w, SchemaFile file, WireModel wire)",
-      "count": 1
-    },
-    {
       "fingerprint": "05a3c54dde19567b14efe40d5b56f28c",
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/Emitter.Wire.cs",
       "text": "private static void CppStruct(Writer w, StructInfo info, bool isEmpty)",
-      "count": 1
-    },
-    {
-      "fingerprint": "77cd2df978fb1e8eb171aa650143cb07",
-      "ruleId": "RKCS006",
-      "path": "Tools/CodeGen/Emitter.Wire.cs",
-      "text": "private static bool CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)",
       "count": 1
     },
     {
@@ -2505,6 +2414,13 @@
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/Emitter.Wire.cs",
       "text": "private static void CppWireIncludes(SchemaFile file, Target target, WireModel wire, SortedSet<string> stdIncludes,",
+      "count": 1
+    },
+    {
+      "fingerprint": "ce9662a7b924b08f6465429f1c7984f2",
+      "ruleId": "RKCS006",
+      "path": "Tools/CodeGen/Emitter.Wire.cs",
+      "text": "private static void CppWire(Writer w, SchemaFile file, WireModel wire, bool isFirst)",
       "count": 1
     },
     {
@@ -2960,13 +2876,6 @@
       "ruleId": "RKCS006",
       "path": "Tools/CodeGen/WireTests.cs",
       "text": "private static Sample Of(WireTypeBase type, Int64? max, WireModel wire, Counter counter, bool isCs)",
-      "count": 1
-    },
-    {
-      "fingerprint": "0c791de5324b87ac54e0fbd1e2051cdb",
-      "ruleId": "RKCS002",
-      "path": "Tools/StressBot/Bot.Act.cs",
-      "text": "private bool WalkToward(float goalX, float goalY, double now)",
       "count": 1
     },
     {

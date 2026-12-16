@@ -142,7 +142,7 @@ public partial class SkillEffects : Node3D
                 Disc(cast.AimAt, SingleTargetRadius * fraction, color);
                 break;
             case SkillShape.Circle:
-                Disc(spec.OriginTarget ? cast.AimAt : cast.CasterAt, spec.Size * fraction, color);
+                Disc(spec.IsOriginTarget ? cast.AimAt : cast.CasterAt, spec.Size * fraction, color);
                 break;
             case SkillShape.Fan:
                 Fan(cast.CasterAt, dirX, dirY, spec.Size * fraction, spec.AngleDeg * MathF.PI / FullTurnDegrees, color);

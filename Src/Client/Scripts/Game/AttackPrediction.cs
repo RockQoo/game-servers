@@ -27,7 +27,7 @@ public sealed class AttackPrediction
     }
 
     /// <summary>내 공격 결과. 참이면 이미 예측으로 튼 동작이라 다시 틀지 않는다(범위 기술은 대상마다 결과가 오므로 창 안이면 모두 참).</summary>
-    public bool OnResult(Byte skill, double now)
+    public bool TryConfirm(Byte skill, double now)
     {
         if (!_pendingAttacks.TryGetValue(skill, out var entry))
         {
@@ -51,7 +51,7 @@ public sealed class AttackPrediction
     }
 
     /// <summary>참이면 예측으로 튼 동작을 끊어야 한다(아직 결과가 하나도 오지 않은 공격의 거절).</summary>
-    public bool OnRejected(Byte skill)
+    public bool TryRollBack(Byte skill)
     {
         if (!_pendingAttacks.TryGetValue(skill, out var entry) || entry.Confirmed)
         {

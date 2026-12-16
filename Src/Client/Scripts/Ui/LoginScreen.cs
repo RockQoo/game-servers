@@ -60,7 +60,7 @@ public partial class LoginScreen : Node, IPacketScreen
             Fail("로그인 응답이 없습니다. WorldServer가 떠 있는지 확인하세요");
         }
 
-        if (_retry.Due(_now) && _main.Link is { IsConnected: true } link)
+        if (_retry.TryTakeResend(_now) && _main.Link is { IsConnected: true } link)
         {
             Main.Log($"로그인 다시 보내기 {_retry.Retries}/{LoginRetry.MaxRetries} name={_loginName}");
             link.Send(PacketId.C2WLogin, Packets.Login(_loginName, _loginPassword));
@@ -90,7 +90,7 @@ public partial class LoginScreen : Node, IPacketScreen
             return;
         }
 
-        if (errorCode != 0 && _retry.OnRefused(errorCode, _now))
+        if (errorCode != 0 && _retry.TryScheduleRetry(errorCode, _now))
         {
             // 306: 앞선 접속이 나가는 중. 잠시 뒤 같은 연결로 다시 보낸다(_Process).
             Main.Log($"로그인 잠시 거절({errorCode}) -- {LoginRetry.DelaySeconds}초 뒤 다시 보냄 name={_loginName}");

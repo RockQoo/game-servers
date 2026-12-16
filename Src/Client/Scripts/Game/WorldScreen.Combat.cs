@@ -35,7 +35,7 @@ public partial class WorldScreen
             _rejectCounts[reason] = _rejectCounts.GetValueOrDefault(reason) + 1;
             // 미리 막아 둔 시전 기술이 거절되면 CastStart 가 오지 않는다.
             _cast.OnRejected(refusedSkill);
-            if (_prediction.OnRejected(refusedSkill))
+            if (_prediction.TryRollBack(refusedSkill))
             {
                 _mine?.CancelAttack();
             }
@@ -183,7 +183,7 @@ public partial class WorldScreen
                 attackerView.FaceTowards(targetView.Position);
             }
 
-            if (attacker != _myId || !_prediction.OnResult(skill, Now))
+            if (attacker != _myId || !_prediction.TryConfirm(skill, Now))
             {
                 attackerView.PlayAttack();
             }

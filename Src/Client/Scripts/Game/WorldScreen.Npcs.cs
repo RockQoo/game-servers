@@ -305,7 +305,7 @@ public partial class WorldScreen
     private void OnShopBuyResult(Packets.Z2CNpcShopBuyResult result)
     {
         _shopDemoPending--;
-        if (CountShopError(result.ErrorCode))
+        if (TryRecordShopError(result.ErrorCode))
         {
             _hud.AddSystemLine($"사기 실패: {ErrorText.Describe(result.ErrorCode)}");
             return;
@@ -318,7 +318,7 @@ public partial class WorldScreen
     private void OnShopSellResult(Packets.Z2CNpcShopSellResult result)
     {
         _shopDemoPending--;
-        if (CountShopError(result.ErrorCode))
+        if (TryRecordShopError(result.ErrorCode))
         {
             _hud.AddSystemLine($"팔기 실패: {ErrorText.Describe(result.ErrorCode)}");
             return;
@@ -332,7 +332,7 @@ public partial class WorldScreen
     private void OnItemUseResult(Packets.Z2CItemUseResult result)
     {
         _shopDemoPending--;
-        if (CountShopError(result.ErrorCode))
+        if (TryRecordShopError(result.ErrorCode))
         {
             _hud.AddSystemLine($"먹기 실패: {ErrorText.Describe(result.ErrorCode)}");
             return;
@@ -343,7 +343,7 @@ public partial class WorldScreen
             LootView.ColorOf(result.TemplateId).Lightened(GainColorLighten));
     }
 
-    private bool CountShopError(Int32 errorCode)
+    private bool TryRecordShopError(Int32 errorCode)
     {
         if (errorCode == 0)
         {
