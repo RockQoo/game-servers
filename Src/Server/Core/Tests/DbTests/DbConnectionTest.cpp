@@ -48,7 +48,7 @@ namespace
     public:
         using UPtr = std::unique_ptr<AdminConnection>;
 
-        [[nodiscard]] bool Open(const std::string& connectionString)
+        [[nodiscard]] bool TryOpen(const std::string& connectionString)
         {
             if (!SQL_SUCCEEDED(SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &_environment)))
             {
@@ -130,7 +130,7 @@ END)",
         static void SetUpTestSuite()
         {
             s_admin = std::make_unique<AdminConnection>();
-            if (!s_admin->Open(ConnectionString()))
+            if (!s_admin->TryOpen(ConnectionString()))
             {
                 s_admin.reset();
                 return;

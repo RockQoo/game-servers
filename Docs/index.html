@@ -696,7 +696,7 @@ _zone.Aoi()-&gt;ForEachNear(myId, [](const Unit&amp; u) {
       <div class="after"><b>후 — World</b>
 <pre>const auto linkId = PeekClientBundleLink(payload);
 auto gateway = _gatewayLinks.find(*linkId)-&gt;second;
-gateway-&gt;SendPacket(W2GClientBundle,         // 해석 안 함
+gateway-&gt;TrySendPacket(W2GClientBundle,         // 해석 안 함
     payload.subspan(kClientBundleLinkBytes));</pre></div>
     </div>
     <p class="note">주의할 점: "존에 들어왔다" 알림은 하나씩, "주변에 누가 있다" 알림은 ClientBundle로 간다. World에서 둘을 다른 스레드가 넘기면 순서가 뒤바뀔 수 있어서, 같은 Zone 연결 스레드 큐가 넘기게 했다.</p>

@@ -8,7 +8,7 @@
 
 class Zone;
 
-// 죽음 -> 시체(corpse) -> RemoveUnit -> respawn 뒤 새 unitId 로 AddUnit. 같은 객체를 되살리지 않는다: 생성·삭제가 계속
+// 죽음 -> 시체(corpse) -> TryRemoveUnit -> respawn 뒤 새 unitId 로 TryAddUnit. 같은 객체를 되살리지 않는다: 생성·삭제가 계속
 // 일어나야 지연 파괴, 시야 출현·사라짐, 판정과 적용 사이에 사라진 대상 같은 경로가 늘 돈다.
 // 틱마다 자리를 훑지 않는다: 죽음 통지(OnKilled)로 시체 치울 시각을, 치울 때 다시 세울 시각을 대기열에 넣고 때가 된 것만 본다.
 // 전제: 이 스포너가 세운 몬스터는 죽을 때 OnKilled 가 불리고(CombatResolver::OnKilled), 스포너 말고는 컨테이너에서 빼지 않는다.

@@ -133,7 +133,7 @@
     <path class="ln" d="M300,95 L338,95"/>
     <rect class="k1" x="340" y="20" width="290" height="150" rx="10"/>
     <text x="485" y="46" font-size="14" text-anchor="middle" font-weight="700">TICK · Resolve 맨 앞</text>
-    <text x="485" y="72" font-size="12" text-anchor="middle">시전 처리 (ResolveCast)</text>
+    <text x="485" y="72" font-size="12" text-anchor="middle">시전 처리 (TryResolveCast)</text>
     <text x="485" y="94" font-size="11.5" text-anchor="middle">죽음·존 이동·0.25 넘게 움직임 → CastCancel</text>
     <text x="485" y="116" font-size="11.5" text-anchor="middle">시전이 끝났으면 Fire:</text>
     <text x="485" y="138" font-size="11.5" text-anchor="middle">모양 안 대상을 골라 적중 큐에</text>
@@ -228,7 +228,7 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
     return true;
 }</pre>
   <ul>
-    <li>위치: <code>CombatResolver.cpp</code>의 <code>ResolveCast</code>.</li>
+    <li>위치: <code>CombatResolver.cpp</code>의 <code>TryResolveCast</code>.</li>
     <li>이동 패킷을 받자마자 취소하면, 서 있어도 1초마다 오는 이동 패킷이 시전을 깬다.</li>
     <li>그래서 틱에서 서버가 확정한 위치와 시전 시작 자리를 비교한다.</li>
   </ul>

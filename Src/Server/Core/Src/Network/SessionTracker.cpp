@@ -3,7 +3,7 @@
 
 namespace Core
 {
-    bool SessionTracker::Add(const Session::SPtr& session)
+    bool SessionTracker::TryAdd(const Session::SPtr& session)
     {
         const std::lock_guard lock(_mutex);
         if (_isClosed)

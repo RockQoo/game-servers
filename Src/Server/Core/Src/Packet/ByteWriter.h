@@ -168,7 +168,7 @@ namespace Core
             _bytes.resize(used + size);
             std::memcpy(_bytes.data() + used, src, size);
         }
-        bool WriteCount(const std::size_t count);
+        bool TryWriteCount(const std::size_t count);
         // 전제: data 는 UTF-8(char 또는 char8_t).
         void WriteString(const void* data, const std::size_t size);
         void WriteCString(const char* value);
@@ -212,7 +212,7 @@ namespace Core
                           "크기가 0인 원소(monostate, 빈 tuple)의 컨테이너는 지원하지 않는다");
             using Element = std::ranges::range_value_t<C>;
             const auto count = static_cast<std::size_t>(std::ranges::size(values));
-            if (!WriteCount(count))
+            if (!TryWriteCount(count))
             {
                 return;
             }
@@ -234,7 +234,7 @@ namespace Core
         {
             static_assert(!(IsZeroSize<typename M::key_type> && IsZeroSize<typename M::mapped_type>),
                           "키와 값이 모두 크기 0인 컨테이너는 지원하지 않는다");
-            if (WriteCount(values.size()))
+            if (TryWriteCount(values.size()))
             {
                 for (const auto& [key, value] : values)
                 {

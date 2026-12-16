@@ -60,7 +60,7 @@ void ZoneProcessor::OnFromWorldStream(const Core::OwnerId& /*owner*/, const From
 {
     if (Common::DirectionOf(body.packetId) == Common::EPacketDirection::C2Z)
     {
-        if (!_zone->Handle(body.playerId, body.packetId, body.payloadBytes, body.receivedAt))
+        if (!_zone->TryHandle(body.playerId, body.packetId, body.payloadBytes, body.receivedAt))
         {
             // 입장 전·퇴장 뒤 패킷은 정상 경합이라 에러가 아니지만, 조용히 사라지면 원인을 못 찾아 남긴다.
             LOG.Debug(ELogCategory::Zone, "존에 없는 사람의 패킷")
@@ -96,7 +96,7 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
     }
     else
     {
-        // 모델 칸은 AddUnit 전에 다 채운다: 칸이 덜 찬 Player 를 다른 레인이 볼 길이 없게.
+        // 모델 칸은 TryAddUnit 전에 다 채운다: 칸이 덜 찬 Player 를 다른 레인이 볼 길이 없게.
         player = std::make_shared<Player>(_zone->GetWorldLink(), ClientRoute{packet.gatewayLinkId, clientSessionId},
                                           playerId, _zone->GetZoneId(), packet.head.x, packet.head.y,
                                           ClassSpecFor(playerId, packet.characterClass));
@@ -104,13 +104,13 @@ void ZoneProcessor::HandleEnterZone(const WorldStreamContext& context, Common::W
         player->SetBotKind(packet.botKind);
         player->Get<MoveComponent>().WLock()->RestoreRejects(packet.moveRejects);
 
-        // 입장 통지를 AddUnit 전에 보낸다: 넣는 순간 다음 틱이 출현 통지를 보내는데, 그게 먼저 닿으면 클라이언트가
+        // 입장 통지를 TryAddUnit 전에 보낸다: 넣는 순간 다음 틱이 출현 통지를 보내는데, 그게 먼저 닿으면 클라이언트가
         // 입장 통지에서 시야를 비워 버린다(깜빡임 방지 순서).
         SendEnterZoneNotify(clientSessionId, playerId);
         SendPlayerSnapshot(clientSessionId, *player);
         // 새 존은 HP 가 다시 차 있다: 클라이언트가 옛 존의 HP 를 들고 있지 않게.
         CombatComponent::SendOwnResources(*_zone, *player);
-        (void)_zone->Units().AddUnit(player);
+        (void)_zone->Units().TryAddUnit(player);
     }
 
     LOG.Info(ELogCategory::Zone, "플레이어 입장")
@@ -133,7 +133,7 @@ void ZoneProcessor::HandleLeaveZone(const WorldStreamContext& context, const Com
         const auto contentLock = player->LockContentExclusive();
         // 존 이동이면 시야 갱신이 사라짐 대신 고스트로 바꿔 끼운다
         player->PrepareLeave(packet.reason);
-        _zone->Units().RemoveUnit(unitId);
+        _zone->Units().TryRemoveUnit(unitId);
 
         LOG.Info(ELogCategory::Zone, "플레이어 퇴장")
             .KV("Zone", _zone->GetZoneId()).KV("PlayerId", playerId)

@@ -68,7 +68,7 @@ namespace
             return best;
         }
 
-        bool Attack(const Common::UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) override
+        bool TryAttack(const Common::UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) override
         {
             return _zone.Combat().Request(_self, target, skill, spec, _now).has_value();
         }

@@ -165,7 +165,7 @@ struct PlayerInfo
 
     // 결과 집합 순서가 usp_players_load 의 SELECT 순서와 맺은 계약이고, 그것을 아는 곳은 여기 하나다.
     // 잠금 없이 불러도 된다: 인증 플래그 전이라 다른 레인이 안 보고, 플래그의 release 가 채운 값까지 공개한다.
-    [[nodiscard]] bool LoadFrom(const Core::DbResult& resultSets);
+    [[nodiscard]] bool TryLoadFrom(const Core::DbResult& resultSets);
 
     // 이 사람에게 속한 것만 담는다: 어느 존·좌표로 넣을지(head)는 부르는 쪽이 적는다.
     // 캐시를 실어 보내지 않으면 전입한 존이 빈 우편함·지갑으로 시작한다.
@@ -182,7 +182,7 @@ struct PlayerInfo
     void ApplyUnitOfWork(const Common::Z2WUnitOfWorkStream& stream, std::vector<Core::DbCommand>& commands);
 
 private:
-    [[nodiscard]] bool LoadClassFrom(const Core::DbResultSet& rows);
+    [[nodiscard]] bool TryLoadClassFrom(const Core::DbResultSet& rows);
 
     [[nodiscard]] Common::TaskVerifyValues DescribeForLog(const Common::TaskRecord& task) const;
 

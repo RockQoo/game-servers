@@ -67,7 +67,7 @@ std::vector<Unit::SPtr> AoiGrid::Enter(const Unit::SPtr& unit, const float x, co
     return seenUnits;
 }
 
-bool AoiGrid::Replace(const Unit::SPtr& unit)
+bool AoiGrid::TryReplace(const Unit::SPtr& unit)
 {
     const auto found = _unitCells.find(unit->GetUnitId());
     if (found == _unitCells.end())

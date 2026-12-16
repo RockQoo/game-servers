@@ -61,7 +61,7 @@ namespace
         AdminConnection(const AdminConnection&) = delete;
         AdminConnection& operator=(const AdminConnection&) = delete;
 
-        [[nodiscard]] bool Open(const std::string& connectionString)
+        [[nodiscard]] bool TryOpen(const std::string& connectionString)
         {
             if (!SQL_SUCCEEDED(SQLAllocHandle(SQL_HANDLE_ENV, SQL_NULL_HANDLE, &_environment)))
             {
@@ -193,7 +193,7 @@ namespace
             {
                 GTEST_SKIP() << "DB 에 연결하지 못해 건너뛴다(GAME_SERVERS_DB_CONN 또는 로컬 game_db)";
             }
-            ASSERT_TRUE(_admin.Open(ConnectionString())) << "SP 연결은 됐는데 관리 연결이 안 된다";
+            ASSERT_TRUE(_admin.TryOpen(ConnectionString())) << "SP 연결은 됐는데 관리 연결이 안 된다";
         }
 
         [[nodiscard]] int64_t Upsert(const Common::ECharacterClass characterClass)
@@ -238,7 +238,7 @@ namespace
         EXPECT_EQ(Core::GetInt64(*rowValues, 0), std::to_underlying(Common::ECharacterClass::Mage));
 
         PlayerInfo player(Core::SessionId{1}, nullptr, std::chrono::steady_clock::time_point{});
-        ASSERT_TRUE(player.LoadFrom(loadedResultSets));
+        ASSERT_TRUE(player.TryLoadFrom(loadedResultSets));
         EXPECT_EQ(player.characterClass, Common::ECharacterClass::Mage);
     }
 
@@ -336,7 +336,7 @@ namespace
                                                        std::chrono::steady_clock::time_point{});
             // Apply 가 만드는 SP 가 이 id 로 나간다
             player->SetPlayerId(_playerId);
-            EXPECT_TRUE(player->LoadFrom(loadedResultSets))
+            EXPECT_TRUE(player->TryLoadFrom(loadedResultSets))
                 << "④ 집합에 level, exp 가 있어야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
             return player;
         }

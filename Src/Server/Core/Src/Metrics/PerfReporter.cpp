@@ -62,7 +62,7 @@ namespace Core
 
     void PerfReporter::Run(const std::chrono::milliseconds interval, const Callback& callback)
     {
-        bool isLastRoundWhole = RunRound(callback, false);
+        bool isLastRoundWhole = TryRunRound(callback, false);
 
         // 5배 넘게 늦으면 따라잡지 않고 지금부터 다시 센다(RepeatingTimer 와 같은 규칙).
         constexpr int32_t kBypassFactor = 5;
@@ -80,11 +80,11 @@ namespace Core
             const auto now = std::chrono::steady_clock::now();
             next = now > next + interval * kBypassFactor ? now + interval : next + interval;
             // 앞 회차가 예외였으면 기준점으로 돈다: 못 읽은 계수기는 두 회차 몫인데 분모는 한 회차라 값이 약 2배가 된다.
-            isLastRoundWhole = RunRound(callback, isLastRoundWhole);
+            isLastRoundWhole = TryRunRound(callback, isLastRoundWhole);
         }
     }
 
-    bool PerfReporter::RunRound(const Callback& callback, const bool shouldReport) noexcept
+    bool PerfReporter::TryRunRound(const Callback& callback, const bool shouldReport) noexcept
     {
         bool isWhole = true;
         {

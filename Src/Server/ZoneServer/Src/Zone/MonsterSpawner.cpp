@@ -52,7 +52,7 @@ void MonsterSpawner::Tick(const Clock::time_point now)
         }
 
         // 틱이 끝날 때 컨테이너가 실제로 빼고 시야에서 사라짐이 나간다.
-        if (_zone.Units().RemoveUnit(slot.unitId))
+        if (_zone.Units().TryRemoveUnit(slot.unitId))
         {
             ++_despawnedTotal;
         }
@@ -68,7 +68,7 @@ void MonsterSpawner::Spawn(const size_t index)
     slot.unitId = Common::UnitId{Core::Ruid::Create()};
     // 몬스터 하나(컴포넌트 칸 포함)
     Core::CountAlloc(Core::EAllocSite::Entity);
-    (void)_zone.Units().AddUnit(std::make_shared<Monster>(slot.unitId, _zone.GetZoneId(), slot.home, *slot.spec));
+    (void)_zone.Units().TryAddUnit(std::make_shared<Monster>(slot.unitId, _zone.GetZoneId(), slot.home, *slot.spec));
     _unitSlots.emplace(slot.unitId, index);
     ++_spawnedTotal;
 }

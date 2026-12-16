@@ -10,7 +10,7 @@ namespace Core
     {
     public:
         // CloseAll() 뒤에는 false: 종료와 겹쳐 막 만든 세션이 닫히지 않은 채 남지 않게 부르는 쪽이 시작하지 않고 버린다.
-        [[nodiscard]] bool Add(const Session::SPtr& session);
+        [[nodiscard]] bool TryAdd(const Session::SPtr& session);
 
         // 전제: 워커가 아직 돌 때 부른다(Close 가 소켓 닫기를 워커에 넣는다).
         void CloseAll();

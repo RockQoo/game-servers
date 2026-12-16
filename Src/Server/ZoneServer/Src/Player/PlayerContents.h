@@ -30,7 +30,7 @@ public:
 
     static void Register(PlayerPacketDispatcher& packetDispatcher);
 
-    // 전제: AddUnit 전에 부른다(빈 칸을 다른 레인이 못 보게). 되돌아온 입장에는 부르지 않는다(살아 있는 Player 가 권위다).
+    // 전제: TryAddUnit 전에 부른다(빈 칸을 다른 레인이 못 보게). 되돌아온 입장에는 부르지 않는다(살아 있는 Player 가 권위다).
     static void Init(Player& player, Common::W2ZEnterZone& packet);
 
     // TICK 레인, 다른 플레이어와 동시에. 할 일이 없으면 작업 단위를 열지 않는다(열 때마다 RUID 하나를 태우는데 빈 틱이 대부분이다).

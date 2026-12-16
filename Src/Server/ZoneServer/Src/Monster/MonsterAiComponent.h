@@ -61,7 +61,7 @@ public:
                                                                         const float radius) const = 0;
 
     // 사거리·쿨다운 판정은 존이 한다.
-    virtual bool Attack(const Common::UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) = 0;
+    virtual bool TryAttack(const Common::UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) = 0;
 
     // 광역 대상을 찾기 전에 본다: 쿨다운 중에 틱마다 둘레 목록을 새로 만들지 않게.
     [[nodiscard]] virtual bool IsSkillReady(const Common::SkillSpec& spec) const = 0;

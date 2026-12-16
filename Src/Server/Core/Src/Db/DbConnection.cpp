@@ -129,7 +129,7 @@ namespace
 
     // SQL_NO_DATA 만 정상 끝이다. 오류(CATCH 밖 컴파일 오류·심각도 20 이상·끊김)를 끝으로 보면
     // RETURN 값이 초기값 0(성공)으로 읽혀 실패가 성공으로 보고된다.
-    [[nodiscard]] bool MoveToNextResult(void* statement, const std::string_view procedure)
+    [[nodiscard]] bool TryMoveToNextResult(void* statement, const std::string_view procedure)
     {
         const SQLRETURN more = SQLMoreResults(statement);
         if (more == SQL_NO_DATA)
@@ -483,7 +483,7 @@ namespace Core
             {
                 outResultSets->push_back(*std::move(rows));
             }
-        } while (MoveToNextResult(stmt, command.procedure));
+        } while (TryMoveToNextResult(stmt, command.procedure));
 
         // 끝까지 갔는데도 RETURN 값이 비어 있으면 SP 가 정상 종료하지 않은 것이다.
         if (returnIndicator == SQL_NULL_DATA)

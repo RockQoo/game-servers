@@ -235,7 +235,7 @@
         const auto frame = Core::BuildFrame(PacketId::Z2WRelay, relay, _maxSendBody);
         _outbox.insert(_outbox.end(), frame.begin(), frame.end());
 }</pre></div>
-    <div class="after" style="min-width:0"><b>후 — <code>ClientBundler::Add</code> (b0bf087)</b>
+    <div class="after" style="min-width:0"><b>후 — <code>ClientBundler::TryAdd</code> (b0bf087)</b>
 <pre>for (const auto&amp; target : targets)
 {
     auto&amp; slot = SlotFor(target.gatewayLinkId);
@@ -279,7 +279,7 @@ Core::PushMsg&lt;Core::EProducerType::Basic&gt;(
 }
 // ...
 const auto records = payload.subspan(Common::kClientBundleLinkBytes);
-gatewaySession-&gt;SendPacket(PacketId::W2GClientBundle, records);</pre></div>
+gatewaySession-&gt;TrySendPacket(PacketId::W2GClientBundle, records);</pre></div>
   </div>
   <ul>
     <li>World는 묶음을 풀지 않고, 맨 앞 8바이트(Gateway 번호)만 떼고 넘긴다.</li>
@@ -431,7 +431,7 @@ W2GClientBundle 패킷 데이터 = [count:u32] + 기록 count 개
       <li><code>gatewayLinkId</code>는 World가 아는 Gateway 링크의 세션 id다. World가 입장 때 <code>W2ZEnterZone.gatewayLinkId</code>로 알려 주고, Zone은 Player에 <code>ClientRoute{gatewayLinkId, clientSessionId}</code>로 들고 있다. Zone은 Gateway를 직접 모르고 이 번호만 안다.</li>
       <li>묶음 안 알림 하나의 머리 14바이트는, 예전 패킷 하나에 붙던 패킷 헤더 6 + 세션ID·패킷ID 10 = 16바이트보다 작다.</li>
       <li>알림마다 길이 필드를 둔 이유: 한 패킷 안에 알림이 여럿이라 "남은 바이트 전부"로 끝을 정할 수 없다.</li>
-      <li>패킷 id 두 개(<code>Z2WClientBundle</code> 7009, <code>W2GClientBundle</code> 5003)는 <code>Shared/Schema/packet.yml</code>에 있고, 바이트 읽기·쓰기는 전송 계층이라 <code>RelayEnvelope.h</code> 손 코드(<code>ClientBundleFrame</code>·<code>ForEachClientBundleRecord</code>)에 있다.</li>
+      <li>패킷 id 두 개(<code>Z2WClientBundle</code> 7009, <code>W2GClientBundle</code> 5003)는 <code>Shared/Schema/packet.yml</code>에 있고, 바이트 읽기·쓰기는 전송 계층이라 <code>RelayEnvelope.h</code> 손 코드(<code>ClientBundleFrame</code>·<code>TryForEachClientBundleRecord</code>)에 있다.</li>
       <li>상한: 묶음의 패킷 데이터가 링크 상한(<code>packet.max_body_bytes</code>, 1MB)을 넘을 것 같으면 <code>ClientBundler</code>가 그 묶음을 보낼 목록에 넘기고 새로 시작한다. 기록 하나만으로 넘는 알림은 이전처럼 그 한 통만 버리고 Error 로그를 남긴다.</li>
       <li>Zone은 패킷을 Gateway별 버퍼에 헤더 자리부터 바로 쌓고, 비울 때 헤더만 채워 보낼 목록과 맞바꾼다(다시 복사하지 않는다).</li>
     </ul>

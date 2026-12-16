@@ -12,7 +12,7 @@ namespace
 
     // 고정 sleep 대신 쓴다: 빠르고 덜 흔들린다.
     template <typename F>
-    bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = 2s)
+    bool TryWaitUntil(F&& condition, const std::chrono::milliseconds timeout = 2s)
     {
         const auto deadline = Clock::now() + timeout;
         while (!condition())
@@ -37,7 +37,7 @@ namespace
 
         const auto armedAt = Clock::now();
         timer.ArmAfter(30ms);
-        ASSERT_TRUE(WaitUntil([&] { return fired.load() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return fired.load() == 1; }));
         std::this_thread::sleep_for(60ms);
 
         EXPECT_EQ(fired.load(), 1) << "한 번 건 타이머는 한 번만 울린다";
@@ -61,7 +61,7 @@ namespace
         timer.ArmAfter(500ms);
         // 앞의 약속을 덮는다
         timer.ArmAfter(10ms);
-        ASSERT_TRUE(WaitUntil([&] { return fired.load() == 1; }, 300ms));
+        ASSERT_TRUE(TryWaitUntil([&] { return fired.load() == 1; }, 300ms));
     }
 
     // Cancel 은 돌고 있는 콜백이 끝날 때까지 기다린다: 돌아온 뒤에는 객체를 지워도 안전하다.
@@ -75,7 +75,7 @@ namespace
             isCallbackDone = true;
         });
         timer.ArmAfter(0ms);
-        ASSERT_TRUE(WaitUntil([&] { return isInCallback.load(); }));
+        ASSERT_TRUE(TryWaitUntil([&] { return isInCallback.load(); }));
         timer.Cancel();
         EXPECT_TRUE(isCallbackDone.load());
     }
@@ -88,10 +88,10 @@ namespace
             throw std::runtime_error("callback failed");
         });
         timer.ArmAfter(0ms);
-        ASSERT_TRUE(WaitUntil([&] { return calls.load() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return calls.load() == 1; }));
         // 예외 뒤에도 다시 쓸 수 있다
         timer.ArmAfter(0ms);
-        ASSERT_TRUE(WaitUntil([&] { return calls.load() == 2; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return calls.load() == 2; }));
     }
 
     // 콜백이 던져도 다음 박자는 그대로 온다(BotServer 틱처럼 타이머 하나에 기대는 일이 조용히 멈추지 않게).
@@ -105,7 +105,8 @@ namespace
                 throw std::runtime_error("첫 박자만 실패");
             }
         });
-        EXPECT_TRUE(WaitUntil([&] { return calls.load() >= 3; }, 1s)) << "첫 예외 뒤 박자가 이어지지 않았다. calls=" << calls.load();
+        EXPECT_TRUE(TryWaitUntil([&] { return calls.load() >= 3; }, 1s))
+            << "첫 예외 뒤 박자가 이어지지 않았다. calls=" << calls.load();
         timer.Stop();
     }
 
@@ -115,7 +116,7 @@ namespace
         RepeatingTimer timer;
         const auto start = Clock::now();
         timer.Start(20ms, [&] { ticks.fetch_add(1); });
-        ASSERT_TRUE(WaitUntil([&] { return ticks.load() >= 10; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return ticks.load() >= 10; }));
         const auto elapsed = Clock::now() - start;
         timer.Stop();
 
@@ -129,7 +130,7 @@ namespace
         std::atomic<int32_t> ticks{0};
         RepeatingTimer timer;
         timer.Start(5ms, [&] { ticks.fetch_add(1); });
-        ASSERT_TRUE(WaitUntil([&] { return ticks.load() >= 3; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return ticks.load() >= 3; }));
         timer.Stop();
         const auto afterStop = ticks.load();
         std::this_thread::sleep_for(50ms);
@@ -156,7 +157,7 @@ namespace
                 std::this_thread::sleep_for(120ms);
             }
         });
-        ASSERT_TRUE(WaitUntil([&] { return timer.BypassCount() >= 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return timer.BypassCount() >= 1; }));
         timer.Stop();
         EXPECT_LT(ticks.load(), 10) << "밀린 12번을 한꺼번에 돌리면 안 된다";
     }

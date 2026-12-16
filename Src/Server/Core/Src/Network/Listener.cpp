@@ -182,7 +182,7 @@ namespace Core
         ::setsockopt(acceptSocket, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT,
                      reinterpret_cast<const char*>(&listenSocket), sizeof(listenSocket));
         SetNoDelay(acceptSocket);
-        static_cast<void>(SetKeepAlive(acceptSocket, _keepAlive));
+        static_cast<void>(TrySetKeepAlive(acceptSocket, _keepAlive));
 
         sockaddr* localAddress = nullptr;
         sockaddr* remoteAddress = nullptr;
@@ -207,7 +207,7 @@ namespace Core
 
         const auto session = std::make_shared<Session>(sessionWorker, acceptSocket, _nextSessionId.fetch_add(1),
                                                        _handler, FormatAddress(remoteAddress), _limits);
-        if (!_tracker.Add(session))
+        if (!_tracker.TryAdd(session))
         {
             // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다
             return;

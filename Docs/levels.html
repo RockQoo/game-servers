@@ -463,7 +463,7 @@ IF COL_LENGTH('dbo.players', 'level') IS NULL
       <li>기존 계정은 모두 레벨 1·경험치 0(<code>Common::kStartLevel</code>)이 된다.</li>
       <li>두 열은 한 쌍이라 한 문장으로 더한다. 따로 두면 중간에 끊긴 setup이 level만 있는 DB를 남긴다.</li>
       <li>DB CHECK는 코드 상한(1~255, 0 이상)만 막고, 실제 최대 레벨은 표가 정한다.</li>
-      <li><code>usp_players_load</code>의 ④ 집합은 <code>class_id, level, exp</code>다. World <code>LevelCache::LoadFrom</code>이 1·2번 열을 읽고, 범위 밖이면 로그인이 <code>LoginDbFailure</code>로 실패한다.</li>
+      <li><code>usp_players_load</code>의 ④ 집합은 <code>class_id, level, exp</code>다. World <code>LevelCache::TryLoadFrom</code>이 1·2번 열을 읽고, 범위 밖이면 로그인이 <code>LoginDbFailure</code>로 실패한다.</li>
       <li>새 태스크 분류 <code>ETaskCategory::Level</code>(<code>LevelUpdate = 0x0401</code>, 본문 = 새 값 + 이전 값 10바이트)를 더했다.</li>
       <li>World <code>LevelCache::Verify</code>가 이전 값이 캐시와 같은지 보고(아니면 스트림째 버림), <code>Apply</code>가 캐시를 덮고 <code>usp_players_level_update(@player_id, @level, @exp)</code>를 그 작업 단위의 트랜잭션에 넣는다. 절대값을 쓰고, 행이 없으면 오류로 끊는다.</li>
       <li>로그인 결과 <code>W2CLogin</code>과 존 입장 <code>W2ZEnterZone</code>(신규 입장·존 이동·원래 존 복귀)이 캐시 값을 싣는다.</li>

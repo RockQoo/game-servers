@@ -30,7 +30,7 @@ namespace Core
         _isValid = true;
     }
 
-    bool ByteWriter::WriteCount(const std::size_t count)
+    bool ByteWriter::TryWriteCount(const std::size_t count)
     {
         if (count > kMaxCount)
         {
@@ -43,7 +43,7 @@ namespace Core
 
     void ByteWriter::WriteString(const void* data, const std::size_t size)
     {
-        if (WriteCount(size))
+        if (TryWriteCount(size))
         {
             WriteBytes(data, size);
         }
@@ -63,7 +63,7 @@ namespace Core
         {
             ++length;
         }
-        // length > kMaxCount면 WriteCount가 실패 처리
+        // length > kMaxCount면 TryWriteCount가 실패 처리
         WriteString(value, length);
     }
 }

@@ -11,29 +11,29 @@ namespace
     TEST(RuidGeneratorTest, InitializeRejectsReservedAndOutOfRangeNode)
     {
         RuidGenerator reserved;
-        EXPECT_FALSE(reserved.Initialize(Core::kNodeIdReserved));
+        EXPECT_FALSE(reserved.TryInitialize(Core::kNodeIdReserved));
         EXPECT_FALSE(reserved.IsInitialized());
 
         RuidGenerator tooLarge;
-        EXPECT_FALSE(tooLarge.Initialize(static_cast<uint32_t>(Core::kNodeMask) + 1));
+        EXPECT_FALSE(tooLarge.TryInitialize(static_cast<uint32_t>(Core::kNodeMask) + 1));
 
         RuidGenerator maxNode;
-        EXPECT_TRUE(maxNode.Initialize(static_cast<uint32_t>(Core::kNodeMask)));
+        EXPECT_TRUE(maxNode.TryInitialize(static_cast<uint32_t>(Core::kNodeMask)));
     }
 
     // 재초기화를 허용하면 같은 밀리초의 시퀀스를 0부터 다시 발급해 이미 나간 id 와 겹친다.
     TEST(RuidGeneratorTest, InitializeSucceedsOnlyOnce)
     {
         RuidGenerator generator;
-        EXPECT_TRUE(generator.Initialize(5));
-        EXPECT_FALSE(generator.Initialize(6));
+        EXPECT_TRUE(generator.TryInitialize(5));
+        EXPECT_FALSE(generator.TryInitialize(6));
         EXPECT_EQ(generator.NodeId(), 5u);
     }
 
     TEST(RuidGeneratorTest, IdsArePositiveStrictlyIncreasingAndCarryNode)
     {
         RuidGenerator generator;
-        ASSERT_TRUE(generator.Initialize(37));
+        ASSERT_TRUE(generator.TryInitialize(37));
 
         RUID previous = 0;
         for (int32_t i = 0; i < 100'000; ++i)
@@ -48,7 +48,7 @@ namespace
     TEST(RuidGeneratorTest, TimestampDecodesToNow)
     {
         RuidGenerator generator;
-        ASSERT_TRUE(generator.Initialize(1));
+        ASSERT_TRUE(generator.TryInitialize(1));
         const auto before = std::chrono::duration_cast<std::chrono::milliseconds>(
                                 std::chrono::system_clock::now().time_since_epoch()).count();
         const RUID id = generator.Next();
@@ -65,7 +65,7 @@ namespace
         constexpr int32_t kThreads = 8;
         constexpr int32_t kPerThread = 50'000;
         RuidGenerator generator;
-        ASSERT_TRUE(generator.Initialize(2));
+        ASSERT_TRUE(generator.TryInitialize(2));
 
         std::vector<std::vector<RUID>> perThreadIds(kThreads);
         std::vector<std::thread> threads;
@@ -100,8 +100,8 @@ namespace
     {
         RuidGenerator a;
         RuidGenerator b;
-        ASSERT_TRUE(a.Initialize(1));
-        ASSERT_TRUE(b.Initialize(2));
+        ASSERT_TRUE(a.TryInitialize(1));
+        ASSERT_TRUE(b.TryInitialize(2));
 
         std::unordered_set<RUID> seenIds;
         for (int32_t i = 0; i < 20'000; ++i)

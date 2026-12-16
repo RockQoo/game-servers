@@ -107,7 +107,7 @@ public:
         _correctionReason = Common::EMoveReject::Knocked;
     }
 
-    // 존을 옮겨도 이어서 센다(W2ZEnterZone::moveRejects). 전제: 입장 처리에서 AddUnit 전에 부른다.
+    // 존을 옮겨도 이어서 센다(W2ZEnterZone::moveRejects). 전제: 입장 처리에서 TryAddUnit 전에 부른다.
     void RestoreRejects(const uint32_t rejects) noexcept
     {
         _rejects = rejects;
@@ -162,8 +162,8 @@ public:
     };
     [[nodiscard]] MovedState TakeMovedState(const bool isFarTick) noexcept
     {
-        const bool hasMoved = TakeMoved();
-        const bool hasFarMoved = isFarTick && TakeMovedForFar();
+        const bool hasMoved = TryTakeMoved();
+        const bool hasFarMoved = isFarTick && TryTakeMovedForFar();
         SyncMoveMark();
         return MovedState{.position = GetPosition(), .hasMoved = hasMoved, .hasFarMoved = hasFarMoved};
     }
@@ -208,7 +208,7 @@ private:
                                                             const Clock::time_point now) noexcept;
 
     // ── 아래 낱개 단계는 묶음 함수(ApplyRequestWithin·TakeMovedState) 안에서만 부른다: 밖에서 따로 부르면 한 묶음이어야 할
-    // 단계가 다른 잠금으로 갈라진다(TakeMoved 와 TakeMovedForFar 사이에 다른 레인이 끼어든다).
+    // 단계가 다른 잠금으로 갈라진다(TryTakeMoved 와 TryTakeMovedForFar 사이에 다른 레인이 끼어든다).
 
     void ApplyRequest() noexcept
     {
@@ -221,10 +221,10 @@ private:
         SyncMoveMark();
     }
 
-    [[nodiscard]] bool TakeMoved() noexcept { return std::exchange(_hasMoved, false); }
+    [[nodiscard]] bool TryTakeMoved() noexcept { return std::exchange(_hasMoved, false); }
 
     // Far 는 몇 틱에 한 번만 받아 따로 든다: 그 사이 멈춘 유닛의 마지막 위치도 다음 Far 틱에 한 번 나간다.
-    [[nodiscard]] bool TakeMovedForFar() noexcept { return std::exchange(_hasMovedForFar, false); }
+    [[nodiscard]] bool TryTakeMovedForFar() noexcept { return std::exchange(_hasMovedForFar, false); }
 
     // 이 칸 잠금 안에서만 바꾸므로 잠금을 쥔 쪽에게는 언제나 _hasMoved || _hasMovedForFar 와 같다.
     void SyncMoveMark() noexcept { _marks.hasMoved.store(_hasMoved || _hasMovedForFar, std::memory_order_release); }

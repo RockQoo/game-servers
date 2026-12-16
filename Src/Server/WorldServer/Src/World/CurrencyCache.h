@@ -11,7 +11,7 @@
 class CurrencyCache final
 {
 public:
-    [[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);
+    [[nodiscard]] bool TryLoadFrom(const Core::DbResultSet& rows);
 
     // New·Prev 의 종류가 다르면 어긋난 것이다. 규약은 MailCache::Verify 와 같다.
     [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;

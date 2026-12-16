@@ -5,7 +5,7 @@
 
 #include "Server/Core/Src/Thread/WorkerPool.h"
 
-bool UnitContainer::AddUnit(const Unit::SPtr& unit)
+bool UnitContainer::TryAddUnit(const Unit::SPtr& unit)
 {
     if (unit == nullptr)
     {
@@ -34,7 +34,7 @@ bool UnitContainer::AddUnit(const Unit::SPtr& unit)
     return true;
 }
 
-bool UnitContainer::RemoveUnit(const Common::UnitId unitId)
+bool UnitContainer::TryRemoveUnit(const Common::UnitId unitId)
 {
     Unit::SPtr removed;
 

@@ -104,7 +104,7 @@ namespace Core
         }
     }
 
-    bool SetKeepAlive(const SOCKET socket, const TcpKeepAlive& keepAlive)
+    bool TrySetKeepAlive(const SOCKET socket, const TcpKeepAlive& keepAlive)
     {
         if (!keepAlive.IsEnabled())
         {

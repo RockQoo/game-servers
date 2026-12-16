@@ -90,7 +90,7 @@ namespace
     }
 
     template <typename F>
-    bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = 5s)
+    bool TryWaitUntil(F&& condition, const std::chrono::milliseconds timeout = 5s)
     {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         while (!condition())
@@ -155,7 +155,7 @@ namespace
                 });
             }
         }
-        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == kOwners * kPerOwner; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return recorder->HandledCount() == kOwners * kPerOwner; }));
         producer.Stop();
 
         std::unordered_map<int64_t, std::vector<RecordingProcessor::Entry>> ownerEntries;
@@ -195,7 +195,7 @@ namespace
         Push(producer, target, ETestMsg::Unregistered, 1);
         // 정상
         Push(producer, target, ETestMsg::Record, 1, 42);
-        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return recorder->HandledCount() == 1; }));
         producer.Stop();
 
         const auto entries = recorder->Entries();
@@ -214,7 +214,7 @@ namespace
 
         Push(producer, target, ETestMsg::Throw, 1);
         Push(producer, target, ETestMsg::Record, 1, 7);
-        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return recorder->HandledCount() == 1; }));
         producer.Stop();
     }
 
@@ -250,7 +250,7 @@ namespace
             // 해시를 끄면 주인 0 은 레인 0
             Push(producer, target, ETestMsg::Slow, 0);
         }
-        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == 10; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return recorder->HandledCount() == 10; }));
         producer.Stop();
 
         EXPECT_EQ(producer.PushCount(0), 10u);
@@ -297,7 +297,7 @@ namespace
         for (int32_t i = 0; i < kSingles; ++i)
         {
             Push(producer, target, ETestMsg::Slow, 0);
-            ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == i + 1; }));
+            ASSERT_TRUE(TryWaitUntil([&] { return recorder->HandledCount() == i + 1; }));
             // 다시 잠들 시간
             std::this_thread::sleep_for(20ms);
         }
@@ -331,7 +331,7 @@ namespace
         {
             Push(producer, target, ETestMsg::Slow, 0);
         }
-        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == kBatch; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return recorder->HandledCount() == kBatch; }));
         std::this_thread::sleep_for(20ms);
 
         const auto activity = producer.TakeActivity(0);
@@ -354,7 +354,7 @@ namespace
         std::this_thread::sleep_for(20ms);
 
         Push(producer, target, ETestMsg::Slow, 0);
-        ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return recorder->HandledCount() == 1; }));
         std::this_thread::sleep_for(20ms);
 
         const auto activity = producer.TakeActivity(0);
@@ -396,7 +396,7 @@ namespace
         for (int32_t i = 0; i < kSingles; ++i)
         {
             Push(*producer, target, ETestMsg::Slow, 0);
-            ASSERT_TRUE(WaitUntil([&] { return recorder->HandledCount() == i + 1; }));
+            ASSERT_TRUE(TryWaitUntil([&] { return recorder->HandledCount() == i + 1; }));
             std::this_thread::sleep_for(20ms);
         }
 

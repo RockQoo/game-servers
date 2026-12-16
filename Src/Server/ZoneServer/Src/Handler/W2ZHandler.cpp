@@ -27,7 +27,7 @@ void W2ZHandler::OnSessionOpened(const Core::Session::SPtr& session)
     registerPacket.xMax = _def.xMax;
     registerPacket.yMin = _def.yMin;
     registerPacket.yMax = _def.yMax;
-    Common::SendPacket(session, registerPacket);
+    Common::TrySendPacket(session, registerPacket);
 
     LOG.Info(ELogCategory::Zone, "World 연결 성공, 존 등록")
         .KV("ZoneId", _def.zoneId).KV("Channel", _def.channel)

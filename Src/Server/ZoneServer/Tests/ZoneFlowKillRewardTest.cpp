@@ -34,7 +34,7 @@ namespace
                                      const int32_t amount)
         {
             const UnitId loot{Core::Ruid::Create()};
-            (void)_zone->Units().AddUnit(
+            (void)_zone->Units().TryAddUnit(
                 std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{x, y}, itemType, amount));
             return loot;
         }
@@ -47,7 +47,7 @@ namespace
         const UnitId monsterId{Core::Ruid::Create()};
         const auto monster = std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f},
                                                        kGoldOnly);
-        (void)_zone->Units().AddUnit(monster);
+        (void)_zone->Units().TryAddUnit(monster);
         ASSERT_NO_FATAL_FAILURE(Tick());
 
         const auto player = Find(1);
@@ -370,7 +370,7 @@ namespace
         EXPECT_EQ(Find(1)->Get<CombatComponent>()->GetHpView().maxHp, 210) << "기사 150 x 140%";
 
         const UnitId monsterId{Core::Ruid::Create()};
-        (void)_zone->Units().AddUnit(
+        (void)_zone->Units().TryAddUnit(
             std::make_shared<Monster>(monsterId, _zone->GetZoneId(), Common::Position{152.0f, 50.0f}, kMonsterSpec));
         ASSERT_NO_FATAL_FAILURE(Tick());
         _timelineEvents.clear();

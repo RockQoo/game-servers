@@ -12,8 +12,8 @@ public:
     explicit ClientBundler(const uint32_t maxBody) noexcept : _maxBody(maxBody) {}
 
     // 기록 하나만 든 묶음도 maxBody 를 넘으면 false(아무것도 넣지 않는다).
-    [[nodiscard]] bool Add(const std::span<const ClientRoute> targets, const uint16_t innerPacketId,
-                           const std::span<const byte> payloadBytes, std::vector<byte>& outboxBytes)
+    [[nodiscard]] bool TryAdd(const std::span<const ClientRoute> targets, const uint16_t innerPacketId,
+                              const std::span<const byte> payloadBytes, std::vector<byte>& outboxBytes)
     {
         if (!Common::ClientBundleFrame::CanFitAlone(payloadBytes.size(), _maxBody))
         {

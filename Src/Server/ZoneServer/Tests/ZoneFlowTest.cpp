@@ -11,8 +11,8 @@ namespace
     {
         ASSERT_NO_FATAL_FAILURE(Enter(1, 120.0f, 50.0f));
         const UnitId loot{Core::Ruid::Create()};
-        (void)_zone->Units().AddUnit(std::make_shared<Loot>(loot, _zone->GetZoneId(), Common::Position{121.0f, 50.0f},
-                                                            Common::ItemTemplateId{2}, 1));
+        (void)_zone->Units().TryAddUnit(std::make_shared<Loot>(
+            loot, _zone->GetZoneId(), Common::Position{121.0f, 50.0f}, Common::ItemTemplateId{2}, 1));
 
         ASSERT_NO_FATAL_FAILURE(FromWorld(1, PacketId::C2ZPickup, Common::ToBytes(Common::C2ZPickup{.loot = loot})));
         ASSERT_NO_FATAL_FAILURE(Leave(1, Common::ELeaveReason::Disconnect));

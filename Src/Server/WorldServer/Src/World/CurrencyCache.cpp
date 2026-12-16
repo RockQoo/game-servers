@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "World/CurrencyCache.h"
 
-bool CurrencyCache::LoadFrom(const Core::DbResultSet& rows)
+bool CurrencyCache::TryLoadFrom(const Core::DbResultSet& rows)
 {
     _currencies.clear();
     for (const auto& rowValues : rows)

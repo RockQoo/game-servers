@@ -13,7 +13,7 @@ class LevelCache final
 public:
     // usp_players_load ④ 집합의 1·2번 열(0번 직업은 PlayerInfo 가 읽는다). 범위 밖이면 false: DB CHECK 가 막으므로
     // 걸리면 SP·스키마가 이 빌드와 어긋난 것이다.
-    [[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);
+    [[nodiscard]] bool TryLoadFrom(const Core::DbResultSet& rows);
 
     [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;
 

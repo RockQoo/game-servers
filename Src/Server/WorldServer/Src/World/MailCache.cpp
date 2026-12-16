@@ -27,7 +27,7 @@ namespace
     }
 }
 
-bool MailCache::LoadFrom(const Core::DbResultSet& rows)
+bool MailCache::TryLoadFrom(const Core::DbResultSet& rows)
 {
     _mails.clear();
     for (const auto& rowValues : rows)

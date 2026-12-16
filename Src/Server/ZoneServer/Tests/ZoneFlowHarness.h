@@ -286,7 +286,7 @@ namespace ZoneFlow
                     ASSERT_GE(frame.payloadBytes.size(), Common::kClientBundleLinkBytes);
                     const auto records =
                         std::span<const byte>(frame.payloadBytes).subspan(Common::kClientBundleLinkBytes);
-                    ASSERT_TRUE(Common::ForEachClientBundleRecord(
+                    ASSERT_TRUE(Common::TryForEachClientBundleRecord(
                         records, [this](const Common::ClientBundleRecord& record) {
                             _timelineEvents.push_back(Event{Event::ESource::Fanout, record.clientSessionId,
                                                       static_cast<PacketId>(record.innerPacketId),

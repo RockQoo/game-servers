@@ -7,18 +7,18 @@ namespace
     constexpr size_t kClassLevelSetIndex = 3;
 }
 
-bool PlayerInfo::LoadFrom(const Core::DbResult& resultSets)
+bool PlayerInfo::TryLoadFrom(const Core::DbResult& resultSets)
 {
     // 집합 번호는 usp_players_load 의 SELECT 순서와 맺은 계약이고 이 함수 밖으로 나가지 않는다.
-    return mailCache.LoadFrom(Core::SetAt(resultSets, 0))
-        && currencyCache.LoadFrom(Core::SetAt(resultSets, 1))
-        && itemCache.LoadFrom(Core::SetAt(resultSets, 2))
-        && LoadClassFrom(Core::SetAt(resultSets, kClassLevelSetIndex))
+    return mailCache.TryLoadFrom(Core::SetAt(resultSets, 0))
+        && currencyCache.TryLoadFrom(Core::SetAt(resultSets, 1))
+        && itemCache.TryLoadFrom(Core::SetAt(resultSets, 2))
+        && TryLoadClassFrom(Core::SetAt(resultSets, kClassLevelSetIndex))
         // 직업과 같은 ④ 행
-        && levelCache.LoadFrom(Core::SetAt(resultSets, kClassLevelSetIndex));
+        && levelCache.TryLoadFrom(Core::SetAt(resultSets, kClassLevelSetIndex));
 }
 
-bool PlayerInfo::LoadClassFrom(const Core::DbResultSet& rows)
+bool PlayerInfo::TryLoadClassFrom(const Core::DbResultSet& rows)
 {
     // 직업 없이 들여보내면 존이 수치를 못 고른다. DB CHECK 가 막으므로 걸리면 SP·스키마가 이 빌드와 어긋난 것이다(setup-db.ps1 다시).
     const auto value = rows.empty() ? std::nullopt : Core::GetInt64(rows.front(), 0);

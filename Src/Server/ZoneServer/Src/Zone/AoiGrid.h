@@ -63,7 +63,7 @@ public:
     [[nodiscard]] std::vector<Unit::SPtr> Leave(const Common::UnitId unitId);
 
     // 고스트 <-> 진짜를 칸 그대로 바꿔 끼운다(존 이동 깜빡임 방지). 아무에게도 알리지 않아 보던 사람은 계속 본다.
-    bool Replace(const Unit::SPtr& unit);
+    bool TryReplace(const Unit::SPtr& unit);
 
     // 칸이 바뀌었을 때만 값이 있다. promotedUnits(Far -> Near)는 Far 동안 묵은 상태를 다시 보내야 해서 따로 둔다.
     // Near -> Far 는 따로 알리지 않는다(받는 쪽은 덜 자주 받게 될 뿐이다).

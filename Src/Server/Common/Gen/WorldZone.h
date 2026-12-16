@@ -113,7 +113,7 @@ namespace Common
     // 존은 Player 를 공통 값으로 만든 뒤 콘텐츠마다 이 본문에서 자기 필드만 꺼내 모델 칸을 채운다(PlayerContents::Init).
     //
     // **콘텐츠가 늘 때마다 여기에 한 줄이 는다.** 그 값은 **그 콘텐츠 파일의 Init 이 모델 생성자로만** 넣는다 -- 모델을 빈 채로 만들어 두고
-    // 나중에 채우면 "아직 안 채워진 모델"을 누가 읽는 틈이 생긴다. Init 은 존에 넣기(AddUnit) 전에 끝나 다른 레인이 칸이 빈 Player 를 보지 못한다.
+    // 나중에 채우면 "아직 안 채워진 모델"을 누가 읽는 틈이 생긴다. Init 은 존에 넣기(TryAddUnit) 전에 끝나 다른 레인이 칸이 빈 Player 를 보지 못한다.
     //
     // **본문이 프레임 상한(1MB, limit.yml MaxFrameBodyBytes)을 넘지 않게 하는 것은 보내는 쪽(World) 몫이다** -- 우편함 통 수(mail.max_count)를 크게 잡으면
     // 넘을 수 있어서 World 가 최신 우편부터 예산 안까지만 싣는다(BasicProcessor::SendEnterZone).

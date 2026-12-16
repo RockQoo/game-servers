@@ -28,5 +28,5 @@ namespace Core
     void SetNoDelay(SOCKET socket);
 
     // 꺼진 설정이면 아무것도 안 한다. 실패하면 Warning 후 false(연결은 그대로 쓸 수 있다).
-    bool SetKeepAlive(SOCKET socket, const TcpKeepAlive& keepAlive);
+    bool TrySetKeepAlive(SOCKET socket, const TcpKeepAlive& keepAlive);
 }

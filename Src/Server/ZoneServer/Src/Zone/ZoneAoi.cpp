@@ -136,7 +136,7 @@ struct Zone::AoiUpdate
     // 격자 잠금을 놓은 뒤(받는 사람을 다시 읽는다), 출현 통지 뒤에 보낸다.
     std::vector<Common::GhostEvent> ghostEvents;
 
-    // 격자 칸이 지금 위치와 다를 수 있는데 이동 표시가 없는 유닛(Replace 로 끼운 것): 아래 위치 갱신이 표시와 상관없이
+    // 격자 칸이 지금 위치와 다를 수 있는데 이동 표시가 없는 유닛(TryReplace 로 끼운 것): 아래 위치 갱신이 표시와 상관없이
     // 한 번 맞춘다. 재현: GhostTest SwappedInPlayerTakesItsOwnCellOnTheSameTick,
     // PlayerLeavingRightAfterAMoveBecomesAGhostAtTheMovedCell
     std::vector<Unit::SPtr> realignEnteredUnits;
@@ -344,7 +344,7 @@ void Zone::AoiUpdate::ChangeGrid(const UnitContainer::TickChanges& changes)
         if (zone._isGhostEnabled && unit->IsPlayer() && unit->HasLeftByHandoff())
         {
             auto ghost = std::make_shared<GhostUnit>(unit->Describe());
-            aoi->Replace(ghost);
+            aoi->TryReplace(ghost);
             realignGhosts.push_back(ghost);
             zone._ghosts[unit->GetUnitId()] = GhostEntry{std::move(ghost), Common::ZoneId{}, kGhostLingerTicks, false};
             continue;
@@ -359,7 +359,7 @@ void Zone::AoiUpdate::ChangeGrid(const UnitContainer::TickChanges& changes)
         if (const auto ghost = zone._ghosts.find(unit->GetUnitId()); ghost != zone._ghosts.end())
         {
             zone._ghosts.erase(ghost);
-            aoi->Replace(unit);
+            aoi->TryReplace(unit);
             records.emplace_back(SwapRecord{unit, aoi->Visible(unit->GetUnitId())});
             realignEnteredUnits.push_back(unit);
             continue;

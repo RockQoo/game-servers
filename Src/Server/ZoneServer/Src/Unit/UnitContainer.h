@@ -11,7 +11,7 @@ namespace Core
 }
 
 // 플레이어는 두 맵에 같이 든다: 전체를 도는 일(틱)과 사람만 도는 일(대상 목록·접속자 수)이 둘 다 잦다.
-// 틱이 도는 동안 맵이 바뀐다(BASIC 입장·퇴장·줍기, TICK 스폰). 잠금으로 버티지 않고 지연 파괴로 푼다: RemoveUnit 은 대기줄에만
+// 틱이 도는 동안 맵이 바뀐다(BASIC 입장·퇴장·줍기, TICK 스폰). 잠금으로 버티지 않고 지연 파괴로 푼다: TryRemoveUnit 은 대기줄에만
 // 넣고 실제로 빠지는 것은 틱 끝(OnEndTick)이다. 그래서 _readiedUnits 는 잠금 없는 스냅샷이고 raw 포인터여도 안전하며
 // (그 틱 동안 _removingUnits 가 붙든다), 맵이 아니라 스냅샷이라 병렬 틱이 된다.
 // BROADCAST·LB 는 이 컨테이너를 보지 않는다(대상 목록 사본만 받는다).
@@ -27,10 +27,10 @@ public:
 
     // 틱 목록은 다음 틱에 편입한다: 지금 순회 중일 수 있다.
     // 같은 unitId 가 이미 있으면 넣지 않고 Error 후 false: 덮어쓰면 먼저 든 유닛이 맵에서 빠진 채 틱 목록에만 남는다.
-    [[nodiscard]] bool AddUnit(const Unit::SPtr& unit);
+    [[nodiscard]] bool TryAddUnit(const Unit::SPtr& unit);
 
     // 틱이 끝날 때까지는 살아 있다.
-    bool RemoveUnit(const Common::UnitId unitId);
+    bool TryRemoveUnit(const Common::UnitId unitId);
 
     [[nodiscard]] Unit::SPtr FindUnit(const Common::UnitId unitId) const;
     [[nodiscard]] Player::SPtr FindPlayer(const Common::UnitId unitId) const;

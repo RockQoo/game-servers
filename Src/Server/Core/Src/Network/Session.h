@@ -10,7 +10,7 @@ namespace Core
     class IoWorker;
 
     // TCP 연결 하나. 소켓을 만지는 코드는 이 세션이 묶인 I/O 워커 스레드에서만 돈다.
-    // SendPacket 은 어느 스레드에서든 부를 수 있다: 잠금 안에서 _pendingBytes 에 붙이고 워커가 묶음째
+    // TrySendPacket 은 어느 스레드에서든 부를 수 있다: 잠금 안에서 _pendingBytes 에 붙이고 워커가 묶음째
     // WSASend 한다(잠금 안에서 붙이므로 부른 순서 = 도착 순서).
     // shared_ptr 로만 소유된다. 걸린 작업이 keepAlive 로 세션을 붙잡아 커널이 OVERLAPPED 를 든 동안 해제되지 않는다.
     class Session final : public std::enable_shared_from_this<Session>
@@ -36,7 +36,7 @@ namespace Core
 
         // 어느 스레드에서든 부를 수 있다. 본문이 maxSendBody 를 넘으면 보내지 않고 Error 로그(연결은 산다).
         // 보내기 대기열에 넣었으면 true. 닫힌 세션이거나 너무 크면 false(넣었어도 상대에게 닿는다는 뜻은 아니다).
-        bool SendPacket(const uint16_t packetId, const std::span<const byte> payloadBytes);
+        bool TrySendPacket(const uint16_t packetId, const std::span<const byte> payloadBytes);
 
         // 이미 만든 프레임(여러 개 이어 붙인 덩어리도 됨)을 그대로 넣는다. 계측(SendStats)은 한 장으로 센다.
         // 프레임 경계가 안 맞거나 본문 하나라도 상한을 넘으면 덩어리째 버린다: 어긋난 채 나가면 받는 쪽 스트림 전체가 깨진다.
@@ -44,9 +44,9 @@ namespace Core
 
         // Core 는 콘텐츠 enum 을 모르므로 구체 타입 대신 scoped enum 이면 무엇이든 받는다.
         template <typename TPacketId> requires std::is_enum_v<TPacketId>
-        bool SendPacket(const TPacketId packetId, const std::span<const byte> payloadBytes)
+        bool TrySendPacket(const TPacketId packetId, const std::span<const byte> payloadBytes)
         {
-            return SendPacket(static_cast<uint16_t>(packetId), payloadBytes);
+            return TrySendPacket(static_cast<uint16_t>(packetId), payloadBytes);
         }
 
         [[nodiscard]] SessionId Id() const noexcept { return _id; }
@@ -102,7 +102,7 @@ namespace Core
         // _pendingMutex 가 아래 넷을 지킨다.
         std::mutex _pendingMutex;
         std::vector<byte> _pendingBytes;
-        // 계측용(SendPacket·SendFrames 한 번 = 1)
+        // 계측용(TrySendPacket·SendFrames 한 번 = 1)
         size_t _pendingFrames{0};
         // 계측용(_pendingBytes + _sendingBytes)
         size_t _queuedFrames{0};

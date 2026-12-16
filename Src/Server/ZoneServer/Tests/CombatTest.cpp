@@ -120,14 +120,14 @@ namespace
         {
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                   Common::PlayerId{id}, Common::ZoneId{1}, x, y, classSpec);
-            (void)_zone.Units().AddUnit(player);
+            (void)_zone.Units().TryAddUnit(player);
             return player;
         }
 
         [[nodiscard]] Monster::SPtr AddMonster(const int64_t id, const float x, const float y)
         {
             auto monster = std::make_shared<Monster>(UnitId{id}, Common::ZoneId{1}, Common::Position{x, y});
-            (void)_zone.Units().AddUnit(monster);
+            (void)_zone.Units().TryAddUnit(monster);
             return monster;
         }
 
@@ -197,7 +197,7 @@ namespace
         ASSERT_TRUE(_zone.Combat().Request(*second, monster->GetUnitId(), TestSupport::kMeleeSkill, lethal, now))
             << "판정 때는 둘 다 살아 있다";
         ASSERT_TRUE(_zone.Combat().Request(*first, leaving->GetUnitId(), TestSupport::kRangedSkill, lethal, now));
-        ASSERT_TRUE(_zone.Units().RemoveUnit(leaving->GetUnitId()));
+        ASSERT_TRUE(_zone.Units().TryRemoveUnit(leaving->GetUnitId()));
 
         _zone.Combat().Resolve(now);
         EXPECT_TRUE(monster->IsDead());

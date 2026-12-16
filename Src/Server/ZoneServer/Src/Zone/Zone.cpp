@@ -343,7 +343,7 @@ void Zone::SendGhostSync()
     {
         for (const auto& chunk : chunks)
         {
-            Common::SendPacket(worldSession, chunk);
+            Common::TrySendPacket(worldSession, chunk);
         }
     }
 }
@@ -449,8 +449,8 @@ std::vector<ZoneCrossing> Zone::TakeCrossings()
     return _crossings.TakeAll();
 }
 
-bool Zone::Handle(const Common::PlayerId playerId, const PacketId packetId,
-                  const std::span<const byte> payloadBytes, const std::chrono::steady_clock::time_point receivedAt)
+bool Zone::TryHandle(const Common::PlayerId playerId, const PacketId packetId,
+                     const std::span<const byte> payloadBytes, const std::chrono::steady_clock::time_point receivedAt)
 {
     const auto player = _unitContainer.FindPlayer(Common::UnitId{playerId.Value()});
     if (!player)

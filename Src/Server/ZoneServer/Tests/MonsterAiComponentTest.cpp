@@ -35,7 +35,7 @@ namespace
             return kPlayer;
         }
 
-        bool Attack(const UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) override
+        bool TryAttack(const UnitId target, const Common::SkillId skill, const Common::SkillSpec& spec) override
         {
             attacks.push_back(target);
             lastSkill = skill;

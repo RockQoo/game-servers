@@ -58,7 +58,7 @@ void LootSpawner::Tick(const Clock::time_point now)
         {
             return false;
         }
-        (void)_zone.Units().RemoveUnit(active.unitId);
+        (void)_zone.Units().TryRemoveUnit(active.unitId);
         ++_expiredTotal;
         return true;
     });
@@ -93,7 +93,7 @@ Common::UnitId LootSpawner::Spawn(const Common::Position position, const Common:
 
     const Common::UnitId unitId{Core::Ruid::Create()};
     Core::CountAlloc(Core::EAllocSite::Entity);
-    (void)_zone.Units().AddUnit(std::make_shared<Loot>(unitId, _zone.GetZoneId(), inside, templateId, amount));
+    (void)_zone.Units().TryAddUnit(std::make_shared<Loot>(unitId, _zone.GetZoneId(), inside, templateId, amount));
     // 수명이 하나라 보통은 맨 뒤다(now 가 거꾸로 가는 테스트만 가운데에 들어간다).
     const auto expireAt = now + _config.lifetime;
     _activeLoots.insert(std::ranges::upper_bound(_activeLoots, expireAt, {}, &Active::expireAt),

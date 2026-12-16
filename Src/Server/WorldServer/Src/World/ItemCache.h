@@ -11,7 +11,7 @@
 class ItemCache final
 {
 public:
-    [[nodiscard]] bool LoadFrom(const Core::DbResultSet& rows);
+    [[nodiscard]] bool TryLoadFrom(const Core::DbResultSet& rows);
 
     // 반영하지 않는다(MailCache::Verify 와 같은 두 패스).
     [[nodiscard]] Common::ETaskVerifyResult Verify(const Common::TaskRecord& task) const;

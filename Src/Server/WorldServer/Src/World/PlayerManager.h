@@ -33,10 +33,10 @@ public:
     void Remove(const Core::SessionId clientSessionId);
 
     // playerId·색인·인증 플래그를 한 호출로 세운다: 갈리면 주인만 바뀌고 아직 못 쓰는 상태가 생긴다.
-    // 전제: 콘텐츠는 그 전에 PlayerInfo::LoadFrom 으로 채운다(플래그가 마지막이어야 한다).
+    // 전제: 콘텐츠는 그 전에 PlayerInfo::TryLoadFrom 으로 채운다(플래그가 마지막이어야 한다).
     // 넘긴 객체가 아직 표의 그 객체인지 본다: 그 사이 Remove 됐으면 지워진 사람이 playerId 로 찾힌다(Disconnected).
     // playerId 하나에 접속 하나를 여기서도 지킨다(PlayerIdTaken): 덮어쓰면 같은 계정 둘이 존에 든다(존은 막지 않는다).
-    // 정상 흐름에서는 LoginProcessor::RefusePreviousConnection 이 먼저 걸러 여기 오지 않는다.
+    // 정상 흐름에서는 LoginProcessor::TryRefusePreviousConnection 이 먼저 걸러 여기 오지 않는다.
     [[nodiscard]] EAuthResult CompleteAuth(const PlayerInfo::SPtr& player, const Common::PlayerId playerId);
 
     // playerId 조회는 로그인을 통과한 사람만 찾히므로 "존이 실어 보낸 주인이 진짜인가" 검증을 겸한다.

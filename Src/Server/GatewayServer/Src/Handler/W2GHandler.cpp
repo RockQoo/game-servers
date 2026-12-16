@@ -68,7 +68,7 @@ void W2GHandler::HandleToClient(const Core::Session::SPtr& /*worldSession*/,
     }
 
     // 봉투는 서버 사이에서만 쓰므로 클라이언트에는 알맹이만 보낸다.
-    clientSession->SendPacket(packet.envelope.innerPacketId, packet.innerPayloadBytes);
+    clientSession->TrySendPacket(packet.envelope.innerPacketId, packet.innerPayloadBytes);
     GatewayPerf::Instance().AddRelay(packet.innerPayloadBytes.size());
     GatewayPerf::Instance().AddWorldFrame();
 }
@@ -76,7 +76,7 @@ void W2GHandler::HandleToClient(const Core::Session::SPtr& /*worldSession*/,
 void W2GHandler::HandleClientBundle(const Core::Session::SPtr& /*worldSession*/, const Common::W2GClientBundle& packet)
 {
     GatewayPerf::Instance().AddWorldFrame();
-    const bool isWellFormed = Common::ForEachClientBundleRecord(
+    const bool isWellFormed = Common::TryForEachClientBundleRecord(
         packet.payloadBytes, [this](const Common::ClientBundleRecord& record)
     {
         const auto clientSession = _sessionManager.Find(record.clientSessionId);
@@ -84,7 +84,7 @@ void W2GHandler::HandleClientBundle(const Core::Session::SPtr& /*worldSession*/,
         {
             return;
         }
-        clientSession->SendPacket(record.innerPacketId, record.innerPayloadBytes);
+        clientSession->TrySendPacket(record.innerPacketId, record.innerPayloadBytes);
         GatewayPerf::Instance().AddRelay(record.innerPayloadBytes.size());
     });
     if (!isWellFormed)

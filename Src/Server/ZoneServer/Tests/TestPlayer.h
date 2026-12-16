@@ -48,7 +48,7 @@ namespace TestSupport
 
     // 이미 찼으면 AddModel 이 던져 false, 비어 있었으면 채우고 true.
     template <PlayerModelType T, typename... Args>
-    [[nodiscard]] bool RefillsEmptyModel(Player& player, Args&&... args)
+    [[nodiscard]] bool TryAddModel(Player& player, Args&&... args)
     {
         try
         {
@@ -65,10 +65,10 @@ namespace TestSupport
     [[nodiscard]] inline int32_t CountEmptyModels(Player& player)
     {
         static_assert(IsEachSlotCoveredOnce<EPlayerModel, MailModel, CurrencyModel, BagModel, LevelModel>());
-        return int32_t{RefillsEmptyModel<MailModel>(player, std::vector<Common::MailInfo>{})}
-            + int32_t{RefillsEmptyModel<CurrencyModel>(player, std::vector<Common::CurrencyInfo>{})}
-            + int32_t{RefillsEmptyModel<BagModel>(player, std::vector<Common::ItemInfo>{})}
-            + int32_t{RefillsEmptyModel<LevelModel>(player, Common::kStartLevel,
-                                                    std::span<const LevelSpec>{kTestLevels})};
+        return int32_t{TryAddModel<MailModel>(player, std::vector<Common::MailInfo>{})}
+            + int32_t{TryAddModel<CurrencyModel>(player, std::vector<Common::CurrencyInfo>{})}
+            + int32_t{TryAddModel<BagModel>(player, std::vector<Common::ItemInfo>{})}
+            + int32_t{TryAddModel<LevelModel>(player, Common::kStartLevel,
+                                              std::span<const LevelSpec>{kTestLevels})};
     }
 }

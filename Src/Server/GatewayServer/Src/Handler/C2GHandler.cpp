@@ -77,7 +77,7 @@ void C2GHandler::OnPacket(const Core::Session::SPtr& session,
         return;
     }
 
-    worldSession->SendPacket(header.id, Common::PrependClientSession(session->Id(), payload));
+    worldSession->TrySendPacket(header.id, Common::PrependClientSession(session->Id(), payload));
 }
 
 void C2GHandler::OnClosed(const Core::Session::SPtr& session, const std::error_code& /*reason*/)

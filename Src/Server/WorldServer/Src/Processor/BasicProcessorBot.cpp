@@ -22,7 +22,7 @@ void BasicProcessor::OnRecvBotStream(const Core::OwnerId& /*owner*/, const RecvS
         {
             if (body.session && _botRegistry.GetLink() == body.session)
             {
-                Common::SendPacket(body.session, Common::W2BDevBotRegistered{.count = packet.count});
+                Common::TrySendPacket(body.session, Common::W2BDevBotRegistered{.count = packet.count});
                 LOG.Info(ELogCategory::General, "개발 봇 이름 등록 확인").KV("Count", packet.count);
             }
         },
@@ -110,7 +110,7 @@ void BasicProcessor::HandleOfflineStart(const Core::Session::SPtr& gatewaySessio
         // 링크 닫힘은 링크 레인에서 처리되어 검사 뒤에 링크가 없어지거나 닫혔을 수 있다. 성공을 받은 클라이언트는 접속을 닫으므로
         // 보내지 못했으면 성공이라 답하지 않는다.
         const auto issued = _botRegistry.IssueTicketOnLink(client->GetPlayerId(), client->playerName, _keepAlive.Now());
-        if (!issued || !Common::SendPacket(issued->link, Common::W2BOfflineStart{
+        if (!issued || !Common::TrySendPacket(issued->link, Common::W2BOfflineStart{
                 .playerId = client->GetPlayerId().Value(),
                 .playerName = client->playerName,
                 .characterClass = client->characterClass,

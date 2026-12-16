@@ -147,7 +147,7 @@ private:
     void Fire(Unit& attacker, const PendingCast& cast, const Clock::time_point now);
 
     // 끝났으면(취소·쏨) true, 아직 시전 중이면 false.
-    [[nodiscard]] bool ResolveCast(const PendingCast& cast, const Clock::time_point now);
+    [[nodiscard]] bool TryResolveCast(const PendingCast& cast, const Clock::time_point now);
 
     void RequeueCasts();
 

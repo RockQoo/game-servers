@@ -163,7 +163,7 @@ namespace
             auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
                                                   Common::PlayerId{id}, _zone.GetZoneId(), x, y,
                                                   TestSupport::kTestClassSpec, {.level = level});
-            (void)_zone.Units().AddUnit(player);
+            (void)_zone.Units().TryAddUnit(player);
             return player;
         }
 
@@ -296,7 +296,7 @@ namespace
         leaver->Get<MoveComponent>().WLock()->RequestMove(124.0f, 50.0f);
         leaver->PrepareLeave(Common::ELeaveReason::Handoff);
         // 순회 스냅샷엔 남아 이 틱에 확정되고 끝에서 빠진다
-        _zone.Units().RemoveUnit(leaver->GetUnitId());
+        _zone.Units().TryRemoveUnit(leaver->GetUnitId());
         Tick();
         ASSERT_EQ(leaver->GetPosition().x, 124.0f) << "전제: 떠나기 전 틱에 이동이 확정됐다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
@@ -331,7 +331,7 @@ namespace
         // 경계를 넘은 자리에서
         leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);
         leaver->PrepareLeave(Common::ELeaveReason::Handoff);
-        _zone.Units().RemoveUnit(leaver->GetUnitId());
+        _zone.Units().TryRemoveUnit(leaver->GetUnitId());
         Tick();
         EXPECT_FALSE(Of(watcher).HasLost(5)) << "사라지지 않고 고스트로 남는다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
@@ -361,7 +361,7 @@ namespace
         Tick();
         EXPECT_EQ(_zone.TakeCrossings().size(), 1u);
         leaver->PrepareLeave(Common::ELeaveReason::Handoff);
-        _zone.Units().RemoveUnit(leaver->GetUnitId());
+        _zone.Units().TryRemoveUnit(leaver->GetUnitId());
         Tick();
         EXPECT_FALSE(Of(watcher).HasLost(5)) << "존 이동으로 떠난 사람은 사라지지 않고 고스트로 남는다";
         EXPECT_TRUE(_zone.IsGhost(UnitId{5}));
@@ -376,7 +376,7 @@ namespace
 
         leaver->Get<MoveComponent>().WLock()->Teleport(96.0f, 50.0f);
         leaver->PrepareLeave(Common::ELeaveReason::Disconnect);
-        _zone.Units().RemoveUnit(leaver->GetUnitId());
+        _zone.Units().TryRemoveUnit(leaver->GetUnitId());
         Tick();
         EXPECT_TRUE(Of(watcher).HasLost(5));
         EXPECT_FALSE(_zone.IsGhost(UnitId{5}));
@@ -390,7 +390,7 @@ namespace
         Forget();
 
         leaver->PrepareLeave(Common::ELeaveReason::Disconnect);
-        _zone.Units().RemoveUnit(leaver->GetUnitId());
+        _zone.Units().TryRemoveUnit(leaver->GetUnitId());
         Tick();
         EXPECT_TRUE(Of(watcher).HasLost(5));
         EXPECT_FALSE(_zone.IsGhost(UnitId{5}));

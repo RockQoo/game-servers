@@ -32,7 +32,7 @@ struct GatewayConfig
     std::chrono::milliseconds loginTimeout{kDefaultLoginTimeout};
     std::chrono::milliseconds loginCheckInterval{kDefaultLoginCheckInterval};
 
-    // ping 이 닿지 않는 반쯤 열린 연결을 OS 가 정리하게 하는 마지막 그물(약 110초 뒤, WinsockExtensions.cpp SetKeepAlive).
+    // ping 이 닿지 않는 반쯤 열린 연결을 OS 가 정리하게 하는 마지막 그물(약 110초 뒤, WinsockExtensions.cpp TrySetKeepAlive).
     Core::TcpKeepAlive tcpKeepAlive{.idle = kDefaultTcpKeepAliveIdle, .interval = kDefaultTcpKeepAliveInterval};
 
     // 0 = 끔

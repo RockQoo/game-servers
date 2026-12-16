@@ -551,7 +551,7 @@ void BasicProcessor::HandleForwardToWorld(const Core::Session::SPtr& /*zoneSessi
         return;
     }
 
-    client->gatewaySession->SendPacket(PacketId::W2GRelay, packet.rawBytes);
+    client->gatewaySession->TrySendPacket(PacketId::W2GRelay, packet.rawBytes);
     WorldPerf::Instance().AddRelay(1, packet.rawBytes.size());
 }
 
@@ -580,7 +580,7 @@ void BasicProcessor::ForwardClientBundle(const std::span<const byte> payloadByte
         return;
     }
 
-    gatewaySession->SendPacket(PacketId::W2GClientBundle, records);
+    gatewaySession->TrySendPacket(PacketId::W2GClientBundle, records);
     if (WorldPerf::Instance().IsEnabled())
     {
         uint32_t count{};
@@ -623,7 +623,7 @@ void BasicProcessor::HandleGhostSync(const Core::Session::SPtr& zoneSession, con
     {
         if (target.zoneSession)
         {
-            Common::SendPacket(target.zoneSession, Common::FilterGhostSyncFor(sync, target.rect, target.key.zoneId));
+            Common::TrySendPacket(target.zoneSession, Common::FilterGhostSyncFor(sync, target.rect, target.key.zoneId));
         }
     }
 }
@@ -731,8 +731,8 @@ void BasicProcessor::OnKeepAliveExpired(const Core::OwnerId& owner, const KeepAl
     {
         return;
     }
-    Common::SendPacket(player->gatewaySession,
-                       Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(body.clientSessionId)});
+    Common::TrySendPacket(player->gatewaySession,
+                          Common::W2GDisconnectClient{.clientSessionId = static_cast<uint64_t>(body.clientSessionId)});
 
     LOG.Warning(ELogCategory::Gateway, "클라이언트 무패킷 시간 초과, Gateway 에 끊기를 지시한다")
         .KV("ClientSessionId", body.clientSessionId).KV("PlayerId", player->GetPlayerId())

@@ -114,8 +114,8 @@ namespace
         {
             _connection.Execute(Core::DbCommand{"dbo.usp_players_load", {s_playerId.Value()}}, false,
                                 &_loadedResultSets);
-            ASSERT_TRUE(_mailCache.LoadFrom(Core::SetAt(_loadedResultSets, 0)));
-            ASSERT_TRUE(_currencyCache.LoadFrom(Core::SetAt(_loadedResultSets, 1)));
+            ASSERT_TRUE(_mailCache.TryLoadFrom(Core::SetAt(_loadedResultSets, 0)));
+            ASSERT_TRUE(_currencyCache.TryLoadFrom(Core::SetAt(_loadedResultSets, 1)));
         }
 
         [[nodiscard]] bool HasMail(const Common::MailId mailId) const

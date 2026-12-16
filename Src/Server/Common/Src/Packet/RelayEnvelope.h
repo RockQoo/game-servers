@@ -280,7 +280,7 @@ namespace Common
 
     // W2G 본문의 기록을 앞에서부터 넘긴다. 형식이 틀리면(개수·길이가 남은 바이트와 안 맞음) 거기서 멈추고 false -- 앞 기록은 이미 넘겼다.
     template <typename TFunc>
-    [[nodiscard]] bool ForEachClientBundleRecord(const std::span<const byte> w2gPayloadBytes, TFunc&& func)
+    [[nodiscard]] bool TryForEachClientBundleRecord(const std::span<const byte> w2gPayloadBytes, TFunc&& func)
     {
         if (w2gPayloadBytes.size() < kClientBundleCountBytes)
         {
@@ -317,7 +317,7 @@ namespace Common
     {
         static constexpr PacketId kPacketId = PacketId::W2GClientBundle;
 
-        // 수신 버퍼의 subspan 이다 -- 핸들러 밖으로 들고 나가면 안 된다. 기록은 ForEachClientBundleRecord 로 읽는다.
+        // 수신 버퍼의 subspan 이다 -- 핸들러 밖으로 들고 나가면 안 된다. 기록은 TryForEachClientBundleRecord 로 읽는다.
         std::span<const byte> payloadBytes;
 
         [[nodiscard]] bool TryParse(const std::span<const byte> bytes)

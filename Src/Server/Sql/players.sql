@@ -206,7 +206,7 @@ GO
 --   ③ 가방  item_id, item_type, item_count
 --   ④ 플레이어  class_id, level, exp (한 행. 행이 없으면 계정이 없는 것이라 World 가 적재 실패로 끊는다)
 --
--- 이 순서가 곧 계약이다 -- World 의 PlayerInfo::LoadFrom 이 인덱스 0/1/2/3 으로 꺼낸다. 집합을
+-- 이 순서가 곧 계약이다 -- World 의 PlayerInfo::TryLoadFrom 이 인덱스 0/1/2/3 으로 꺼낸다. 집합을
 -- 추가할 일이 생기면 **뒤에 붙인다.** 중간에 끼우면 읽는 쪽이 조용히 밀린다.
 --
 -- **왜 우편·재화 조회 SP 를 따로 두지 않고 한 SP 로 모았나**:

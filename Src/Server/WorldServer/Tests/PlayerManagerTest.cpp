@@ -13,7 +13,7 @@ namespace
 
     const std::chrono::steady_clock::time_point kConnectedAt{};
 
-    // 정상 흐름에서는 인증 확정 직전 검사(LoginProcessor::RefusePreviousConnection)가 먼저 걸러 둘째가 오지 않는다. 그래도 표 스스로 지킨다.
+    // 정상 흐름에서는 인증 확정 직전 검사(LoginProcessor::TryRefusePreviousConnection)가 먼저 걸러 둘째가 오지 않는다. 그래도 표 스스로 지킨다.
     TEST(PlayerManagerCompleteAuth, DoesNotOverwriteAnotherConnectionsPlayerId)
     {
         PlayerManager manager;

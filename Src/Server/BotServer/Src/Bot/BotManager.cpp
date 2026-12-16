@@ -121,9 +121,9 @@ void BotManager::OnWorldLink(const W2BHandler::Taken& taken)
     }
     for (const auto& slot : _devSlots)
     {
-        Common::SendPacket(_link, Common::B2WDevBotRegister{.playerName = slot.playerName, .token = slot.token});
+        Common::TrySendPacket(_link, Common::B2WDevBotRegister{.playerName = slot.playerName, .token = slot.token});
     }
-    Common::SendPacket(_link, Common::B2WDevBotRegisterDone{.count = static_cast<uint32_t>(_devSlots.size())});
+    Common::TrySendPacket(_link, Common::B2WDevBotRegisterDone{.count = static_cast<uint32_t>(_devSlots.size())});
     LOG.Info(ELogCategory::General, "개발 봇 이름 알림").KV("Count", _devSlots.size());
 }
 

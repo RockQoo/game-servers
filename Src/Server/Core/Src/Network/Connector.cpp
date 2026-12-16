@@ -176,7 +176,7 @@ namespace Core
         LOG.Info(ELogCategory::Network, "연결 성공").KV("Host", _host).KV("Port", _port);
         const auto session = std::make_shared<Session>(_worker, socket, _nextSessionId.fetch_add(1), _handler,
                                                        _host + ":" + std::to_string(_port), _limits);
-        if (!_tracker.Add(session))
+        if (!_tracker.TryAdd(session))
         {
             _isFinished.store(true, std::memory_order_release);
             // 종료 중이다. 시작하지 않은 세션은 소멸자가 소켓을 닫는다

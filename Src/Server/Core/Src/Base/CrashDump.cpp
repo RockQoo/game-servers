@@ -147,7 +147,7 @@ namespace Core
             {
                 try
                 {
-                    return WriteDumpFile();
+                    return TryWriteDumpFileMayThrow();
                 }
                 catch (...)
                 {
@@ -155,7 +155,7 @@ namespace Core
                 }
             }
 
-            bool WriteDumpFile()
+            bool TryWriteDumpFileMayThrow()
             {
                 SYSTEMTIME now{};
                 ::GetLocalTime(&now);
@@ -182,7 +182,7 @@ namespace Core
                 bool isWritten = false;
                 if (_method == EDumpMethod::Snapshot)
                 {
-                    isWritten = WriteFromSnapshot(file, type);
+                    isWritten = TryWriteFromSnapshot(file, type);
                 }
                 else
                 {
@@ -194,7 +194,7 @@ namespace Core
                 return isWritten;
             }
 
-            static bool WriteFromSnapshot(const HANDLE file, const MINIDUMP_TYPE type)
+            static bool TryWriteFromSnapshot(const HANDLE file, const MINIDUMP_TYPE type)
             {
                 constexpr auto kCaptureFlags =
                     PSS_CAPTURE_VA_CLONE | PSS_CAPTURE_HANDLES | PSS_CAPTURE_HANDLE_NAME_INFORMATION |

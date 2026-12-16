@@ -22,7 +22,7 @@ void BroadcastProcessor::OnFanout(const Core::OwnerId& /*owner*/, const FanoutBo
 {
     // 링크 세션과 같은 상한으로 본다: Session::SendFrames 가 같은 값으로 다시 보므로 여기서 걸러야 묶음째 버려지지 않는다.
     const auto heldBefore = _bundler.HeldBytes();
-    if (!_bundler.Add(body.targets, static_cast<uint16_t>(body.innerPacketId), body.payloadBytes, _outboxBytes))
+    if (!_bundler.TryAdd(body.targets, static_cast<uint16_t>(body.innerPacketId), body.payloadBytes, _outboxBytes))
     {
         // 그 한 통만 버린다: 이 존의 팬아웃 전체가 멈추지 않게.
         LOG.Error(ELogCategory::Zone, "팬아웃 프레임이 너무 커서 버린다")

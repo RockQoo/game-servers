@@ -72,7 +72,7 @@ namespace Core
         });
     }
 
-    bool Session::SendPacket(const uint16_t packetId, const std::span<const byte> payloadBytes)
+    bool Session::TrySendPacket(const uint16_t packetId, const std::span<const byte> payloadBytes)
     {
         if (_isClosed.load(std::memory_order_acquire))
         {

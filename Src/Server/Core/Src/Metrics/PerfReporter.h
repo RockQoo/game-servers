@@ -43,7 +43,7 @@ namespace Core
         void Run(std::chrono::milliseconds interval, const Callback& callback);
 
         // shouldReport = false 면 기준점 회차. 예외를 삼키고 false 를 돌려준다(다음 회차를 기준점으로).
-        bool RunRound(const Callback& callback, bool shouldReport) noexcept;
+        bool TryRunRound(const Callback& callback, bool shouldReport) noexcept;
 
         // 지표 스레드 하나만 부른다.
         [[nodiscard]] std::chrono::nanoseconds Log();

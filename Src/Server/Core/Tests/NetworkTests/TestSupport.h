@@ -16,7 +16,7 @@ namespace TestSupport
     }
 
     template <typename F>
-    bool WaitUntil(F&& condition, const std::chrono::milliseconds timeout = std::chrono::seconds{5})
+    bool TryWaitUntil(F&& condition, const std::chrono::milliseconds timeout = std::chrono::seconds{5})
     {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         while (!condition())
@@ -61,8 +61,8 @@ namespace TestSupport
         RawClient& operator=(const RawClient&) = delete;
 
         // 리스너가 막 뜬 직후일 수 있어 잠깐 다시 시도한다.
-        [[nodiscard]] bool Connect(const uint16_t port,
-                                   const std::chrono::milliseconds timeout = std::chrono::seconds{3})
+        [[nodiscard]] bool TryConnect(const uint16_t port,
+                                      const std::chrono::milliseconds timeout = std::chrono::seconds{3})
         {
             const auto deadline = std::chrono::steady_clock::now() + timeout;
             for (;;)
@@ -100,7 +100,7 @@ namespace TestSupport
             ::setsockopt(_socket, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&bytes), sizeof(bytes));
         }
 
-        [[nodiscard]] bool SendAll(const std::span<const byte> data) const
+        [[nodiscard]] bool TrySendAll(const std::span<const byte> data) const
         {
             size_t sent = 0;
             while (sent < data.size())
@@ -116,13 +116,13 @@ namespace TestSupport
             return true;
         }
 
-        [[nodiscard]] bool SendFrame(const uint16_t id, const std::span<const byte> payloadBytes) const
+        [[nodiscard]] bool TrySendFrame(const uint16_t id, const std::span<const byte> payloadBytes) const
         {
             // 시험 클라이언트는 상한 없이 만든다(서버가 받기 상한으로 끊는지를 보려고 일부러 큰 것도 보낸다).
-            return SendAll(Core::BuildFrame(id, payloadBytes, std::numeric_limits<uint32_t>::max()));
+            return TrySendAll(Core::BuildFrame(id, payloadBytes, std::numeric_limits<uint32_t>::max()));
         }
 
-        [[nodiscard]] bool ReceiveExact(const std::span<byte> outBytes) const
+        [[nodiscard]] bool TryReceiveExact(const std::span<byte> outBytes) const
         {
             size_t received = 0;
             while (received < outBytes.size())
@@ -141,12 +141,12 @@ namespace TestSupport
         [[nodiscard]] std::optional<Frame> ReceiveFrame() const
         {
             Core::PacketHeader header{};
-            if (!ReceiveExact(std::span(reinterpret_cast<byte*>(&header), sizeof(header))))
+            if (!TryReceiveExact(std::span(reinterpret_cast<byte*>(&header), sizeof(header))))
             {
                 return std::nullopt;
             }
             Frame frame{header.id, std::vector<byte>(header.bodySize)};
-            if (!ReceiveExact(frame.payloadBytes))
+            if (!TryReceiveExact(frame.payloadBytes))
             {
                 return std::nullopt;
             }
@@ -154,7 +154,7 @@ namespace TestSupport
         }
 
         // 상대가 연결을 닫았는가(recv 가 0 또는 연결 오류). 시간 안에 아무 일도 없으면 false.
-        [[nodiscard]] bool WaitForPeerClose(const std::chrono::milliseconds timeout = std::chrono::seconds{3}) const
+        [[nodiscard]] bool TryWaitForPeerClose(const std::chrono::milliseconds timeout = std::chrono::seconds{3}) const
         {
             SetReceiveTimeout(timeout);
             std::array<char, 256> sinkBytes{};
@@ -212,7 +212,7 @@ namespace TestSupport
             _packetCount.fetch_add(1);
             if (_shouldEcho)
             {
-                session->SendPacket(header.id, payloadBytes);
+                session->TrySendPacket(header.id, payloadBytes);
             }
             if (_onPacket)
             {

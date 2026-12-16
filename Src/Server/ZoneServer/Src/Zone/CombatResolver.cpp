@@ -425,7 +425,7 @@ void CombatResolver::ResolveCasts(const Clock::time_point now)
     {
         for (; cast != _resolvingCasts.end(); ++cast)
         {
-            if (!ResolveCast(*cast, now))
+            if (!TryResolveCast(*cast, now))
             {
                 if (kept != cast)
                 {
@@ -639,7 +639,7 @@ void CombatResolver::RequeueCasts()
     _resolvingCasts.clear();
 }
 
-bool CombatResolver::ResolveCast(const PendingCast& cast, const Clock::time_point now)
+bool CombatResolver::TryResolveCast(const PendingCast& cast, const Clock::time_point now)
 {
     // 떠났거나 같은 id 의 다른 객체로 바뀌었으면 알리지 않고 버린다: 떠난 시전자는 둘레가 없고, 새 객체의 시전 중 표시는 건드리지 않는다.
     const auto caster = cast.casterObject.lock();

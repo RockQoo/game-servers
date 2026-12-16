@@ -90,7 +90,7 @@ void BotAgent::Send(const TPacket& packet)
 {
     if (_link)
     {
-        Common::SendPacket(_link, packet);
+        Common::TrySendPacket(_link, packet);
     }
 }
 

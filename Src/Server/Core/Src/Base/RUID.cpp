@@ -17,7 +17,7 @@ namespace Core
         }
     }
 
-    bool RuidGenerator::Initialize(const uint32_t nodeId) noexcept
+    bool RuidGenerator::TryInitialize(const uint32_t nodeId) noexcept
     {
         if (_isInitialized)
         {
@@ -134,7 +134,7 @@ namespace Core
             std::abort();
         }
 
-        if (!Generator().Initialize(nodeId))
+        if (!Generator().TryInitialize(nodeId))
         {
             // 두 번째 호출: 시퀀스가 리셋되면 이미 나간 값을 다시 내준다.
             LOG.Error(ELogCategory::General, "RUID 생성기를 두 번 초기화했다")

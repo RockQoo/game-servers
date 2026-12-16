@@ -17,7 +17,7 @@ Player::Player(Core::SessionHolder& worldLink, const ClientRoute route,
     , _route(route)
     , _classSpec(classSpec)
 {
-    // 시작 레벨로 세운다: 저장된 레벨은 PlayerLevel::Init 이 AddUnit 전에 옮긴다.
+    // 시작 레벨로 세운다: 저장된 레벨은 PlayerLevel::Init 이 TryAddUnit 전에 옮긴다.
     AddComponent<CombatComponent>(_classSpec.maxHp, std::chrono::milliseconds{Common::kPlayerRespawnMs}, false,
                                   Common::kStartLevel.level, _classSpec.maxMp,
                                   CombatComponent::Regen{.hp = _classSpec.hpRegen, .mp = _classSpec.mpRegen});

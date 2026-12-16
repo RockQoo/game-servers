@@ -192,7 +192,7 @@ if (moved)
   <ul>
     <li><code>ForEachVisible</code>은 5x5 안의 사람을 Near인지 Far인지와 함께 넘긴다.</li>
     <li>Near에게는 이번 틱에 움직였을 때(<code>moved</code>) 보낸다.</li>
-    <li>Far에게는 Far 전송 틱이고 지난 Far 전송 뒤 움직였을 때(<code>farMoved</code> = <code>MoveComponent::TakeMovedForFar()</code>)만 보낸다.</li>
+    <li>Far에게는 Far 전송 틱이고 지난 Far 전송 뒤 움직였을 때(<code>farMoved</code> = <code>MoveComponent::TryTakeMovedForFar()</code>)만 보낸다.</li>
     <li>고스트(옆 존 유닛의 복사본)도 같은 코드를 탄다.</li>
   </ul>
 </section>

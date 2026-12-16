@@ -368,7 +368,7 @@ zone,monster,count,x,y,radius,respawn_ms
       <li><code>TickProcessor</code>가 틱 끝에 <code>EZoneMsg::KillLoot{playerId, 처치자 객체, loots}</code>를 처치자의 BASIC으로 보낸다(<code>OwnerId = playerId</code>).</li>
       <li>BASIC의 <code>ZoneProcessor::OnKillLoot</code>가 <code>PlayerLoot::GrantKillLoot</code>를 부른다.</li>
       <li>룻마다 <code>ZoneUnitOfWork</code> 하나(요청 번호 0)를 열고 <code>TakeLoot</code>를 부른다. 룻 칸 쓰기 잠금 안에서 <code>IsTaken</code>을 보고, 지갑이나 가방에 넣고, 성공했을 때만 <code>MarkTaken</code>을 한다.</li>
-      <li>작업 단위가 커밋되면 <code>RemoveUnit</code>으로 룻을 뺀다. 롤백되면 표시를 풀어 룻이 바닥에 남는다.</li>
+      <li>작업 단위가 커밋되면 <code>TryRemoveUnit</code>으로 룻을 뺀다. 롤백되면 표시를 풀어 룻이 바닥에 남는다.</li>
       <li>작업 단위가 끝나면 <code>Z2WUnitOfWorkStream</code>이 World로 가서 캐시 Verify, Apply, SP 묶음을 트랜잭션 하나로 한다. 클라이언트에는 <code>Z2CTaskResult{requestPacketId = 0}</code>가 간다.</li>
     </ol>
     <ul>
@@ -429,7 +429,7 @@ loot.kill_grant = all      # all(기본) | reflect | off</pre>
     <ul>
       <li>고른 것: 룻 하나 = 작업 단위 하나 = DB 트랜잭션 하나(줍기와 같다). 예외가 나도 그 룻의 작업 단위만 되돌아가고 그 룻은 바닥에 남으며, 앞 룻은 이미 커밋돼 있다.</li>
       <li>예외: 넣는 도중의 메모리 부족(<code>bad_alloc</code>)에는 맞지 않는다(줍기도 같은 기존 빈틈, 고치지 않음). 지갑·가방은 값을 바꾼 뒤 태스크를 기록하므로, 기록(<code>AddTask</code>)에서 던지면 작업 단위가 그 변경을 몰라 되돌리지 못한다.</li>
-      <li>커밋 뒤 <code>RemoveUnit</code>이 던지면 표시된 룻이 바닥에 남는데, 아무도 줍지 못하고 시간 초과로도 치워지지 않는다.</li>
+      <li>커밋 뒤 <code>TryRemoveUnit</code>이 던지면 표시된 룻이 바닥에 남는데, 아무도 줍지 못하고 시간 초과로도 치워지지 않는다.</li>
       <li>대가: 처치 한 번(골드 + 아이템)이 World 스트림·DB 트랜잭션·<code>Z2CTaskResult</code> 두 개가 된다(아래 측정).</li>
       <li>버린 것: 처치한 몬스터 하나 = 작업 단위 하나. 뒤 룻 예외가 이미 바닥에서 뺀 앞 룻의 골드까지 되돌렸다. 룻 빼기를 되돌리기 대상에 넣으려면 룻 칸 잠금을 여러 개 겹쳐 쥐어야 해서 버렸다.</li>
     </ul>

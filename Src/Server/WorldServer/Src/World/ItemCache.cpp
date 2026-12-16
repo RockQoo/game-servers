@@ -10,7 +10,7 @@ namespace
     }
 }
 
-bool ItemCache::LoadFrom(const Core::DbResultSet& rows)
+bool ItemCache::TryLoadFrom(const Core::DbResultSet& rows)
 {
     _items.clear();
     for (const auto& rowValues : rows)

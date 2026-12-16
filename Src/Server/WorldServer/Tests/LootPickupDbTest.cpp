@@ -102,8 +102,8 @@ namespace
                                 &_loadedResultSets);
             ASSERT_GE(_loadedResultSets.size(), 3u)
                 << "usp_players_load 가 가방 집합(③)을 돌려줘야 한다 -- Src/Server/Sql/setup-db.ps1 을 다시 돌렸나";
-            ASSERT_TRUE(_currencyCache.LoadFrom(Core::SetAt(_loadedResultSets, 1)));
-            ASSERT_TRUE(_itemCache.LoadFrom(Core::SetAt(_loadedResultSets, 2)));
+            ASSERT_TRUE(_currencyCache.TryLoadFrom(Core::SetAt(_loadedResultSets, 1)));
+            ASSERT_TRUE(_itemCache.TryLoadFrom(Core::SetAt(_loadedResultSets, 2)));
         }
 
         void ApplyStream(const std::vector<Common::TaskRecord>& tasks)

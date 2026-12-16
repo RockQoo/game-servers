@@ -21,7 +21,7 @@ public:
     using SPtr = std::shared_ptr<Player>;
     using WPtr = std::weak_ptr<Player>;
 
-    // 전제: 콘텐츠 칸은 PlayerContents::Init 이 AddUnit 전에 채운다(칸이 빈 Player 를 다른 레인이 볼 길이 없게). 저장된 레벨의 전투 칸 반영도 그때다.
+    // 전제: 콘텐츠 칸은 PlayerContents::Init 이 TryAddUnit 전에 채운다(칸이 빈 Player 를 다른 레인이 볼 길이 없게). 저장된 레벨의 전투 칸 반영도 그때다.
     // classSpec 에 기본 인자를 두지 않는다: 직업을 빠뜨린 경로가 조용히 다른 수치로 들어가지 않고 컴파일 오류가 되게.
     Player(Core::SessionHolder& worldLink, const ClientRoute route,
            const Common::PlayerId playerId, const Common::ZoneId zoneId,
@@ -39,7 +39,7 @@ public:
 
     [[nodiscard]] uint8_t GetVariant() const noexcept override { return std::to_underlying(_classSpec.classId); }
 
-    // 전제: AddUnit 전에 한 번(입장 때 W2ZEnterZone::botKind). 그 뒤 바뀌지 않아 잠금 없이 읽는다.
+    // 전제: TryAddUnit 전에 한 번(입장 때 W2ZEnterZone::botKind). 그 뒤 바뀌지 않아 잠금 없이 읽는다.
     void SetBotKind(const Common::EBotKind kind) noexcept { _botKind = kind; }
     [[nodiscard]] Common::EBotKind GetBotKind() const noexcept { return _botKind; }
 
@@ -77,7 +77,7 @@ public:
     // 없으면 아래 모델 Get 이 Unit 의 컴포넌트 Get 을 가린다(concept 가 달라 겹치지 않는다).
     using Unit::Get;
 
-    // 전제: 콘텐츠 파일의 Init 에서만, AddUnit 전에 부른다. 그 뒤 칸 배열은 안 바뀌어 잠그지 않고 읽는다(Unit::AddComponent 와 같은 규칙).
+    // 전제: 콘텐츠 파일의 Init 에서만, TryAddUnit 전에 부른다. 그 뒤 칸 배열은 안 바뀌어 잠그지 않고 읽는다(Unit::AddComponent 와 같은 규칙).
     template <PlayerModelType T, typename... Args>
     void AddModel(Args&&... args)
     {

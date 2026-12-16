@@ -230,7 +230,7 @@ MonsterAiComponent::AttackNodes MonsterAiComponent::MakeAttackNodes()
                 spec.cooldownMs = static_cast<int64_t>(static_cast<float>(spec.cooldownMs) * kEnrageCooldownRatio);
                 spec.damage = static_cast<int32_t>(static_cast<float>(spec.damage) * kEnrageDamageRatio);
             }
-            c.world.Attack(c.ai._target, skill, spec);
+            c.world.TryAttack(c.ai._target, skill, spec);
             c.activity = EMonsterActivity::Attack;
             return EStatus::Running;
         }};
@@ -256,7 +256,7 @@ MonsterAiComponent::AttackNodes MonsterAiComponent::MakeAttackNodes()
         {
             c.world.MoveTo(next);
         }
-        c.world.Attack(c.ai._target, Common::kMonsterAttackSkill, c.ai._spec.bite);
+        c.world.TryAttack(c.ai._target, Common::kMonsterAttackSkill, c.ai._spec.bite);
         c.activity = EMonsterActivity::Attack;
         return EStatus::Running;
     };

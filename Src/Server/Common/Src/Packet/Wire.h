@@ -58,16 +58,16 @@ namespace Common
 
     // id 를 TPacket::kPacketId 에서 꺼내므로 호출부가 id 와 본문을 어긋나게 넘길 수 없다.
     template <typename TPacket>
-    bool SendPacket(const Core::Session::SPtr& session, const TPacket& packet)
+    bool TrySendPacket(const Core::Session::SPtr& session, const TPacket& packet)
     {
-        return session->SendPacket(TPacket::kPacketId, ToBytes(packet));
+        return session->TrySendPacket(TPacket::kPacketId, ToBytes(packet));
     }
 
     // Gateway -> World(RelayEnvelope.h PrependClientSession).
     template <typename TPacket>
     void SendForClient(const Core::Session::SPtr& worldSession, const uint64_t clientSessionId, const TPacket& packet)
     {
-        worldSession->SendPacket(TPacket::kPacketId, PrependClientSession(clientSessionId, ToBytes(packet)));
+        worldSession->TrySendPacket(TPacket::kPacketId, PrependClientSession(clientSessionId, ToBytes(packet)));
     }
 
     // 안쪽이 이미 바이트인 경우(중계 그대로 넘기기, 브로드캐스트 등).
@@ -75,8 +75,8 @@ namespace Common
                           const uint64_t clientSessionId, const PacketId innerPacketId,
                           const std::span<const byte> innerPayloadBytes)
     {
-        session->SendPacket(outerPacketId,
-                            WrapRelay(clientSessionId, static_cast<uint16_t>(innerPacketId), innerPayloadBytes));
+        session->TrySendPacket(outerPacketId,
+                               WrapRelay(clientSessionId, static_cast<uint16_t>(innerPacketId), innerPayloadBytes));
     }
 
     template <typename TPacket>
@@ -91,9 +91,9 @@ namespace Common
                                  const PlayerId playerId, const uint64_t clientSessionId,
                                  const PacketId innerPacketId, const std::span<const byte> innerPayloadBytes)
     {
-        session->SendPacket(outerPacketId,
-                            WrapPlayerStream(playerId.Value(), clientSessionId,
-                                             static_cast<uint16_t>(innerPacketId), innerPayloadBytes));
+        session->TrySendPacket(outerPacketId,
+                               WrapPlayerStream(playerId.Value(), clientSessionId,
+                                                static_cast<uint16_t>(innerPacketId), innerPayloadBytes));
     }
 
     template <typename TPacket>

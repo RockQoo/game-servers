@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "World/LevelCache.h"
 
-bool LevelCache::LoadFrom(const Core::DbResultSet& rows)
+bool LevelCache::TryLoadFrom(const Core::DbResultSet& rows)
 {
     const auto level = rows.empty() ? std::nullopt : Core::GetInt64(rows.front(), 1);
     const auto exp = rows.empty() ? std::nullopt : Core::GetInt64(rows.front(), 2);

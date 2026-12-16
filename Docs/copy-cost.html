@@ -261,7 +261,7 @@
   </svg>
   <ul>
     <li>메모리 풀 시험(<code>pool/lane-message</code>)은 <code>Core::LanePool</code>을 만들어 스레드 큐 메시지, <code>PushMsg</code> 본문, World의 받은 패킷 데이터에 썼다.</li>
-    <li>보내기 임시 vector 없애기 시험(<code>pool/send-frame</code>)에서는 <code>SendPacket</code>이 임시 vector를 만들지 않고, 잠금 안에서 보낼 버퍼에 바로 쓴다(<code>AppendFrame</code>).</li>
+    <li>보내기 임시 vector 없애기 시험(<code>pool/send-frame</code>)에서는 <code>TrySendPacket</code>이 임시 vector를 만들지 않고, 잠금 안에서 보낼 버퍼에 바로 쓴다(<code>AppendFrame</code>).</li>
     <li>같은 시험에서 Zone 알림도 헤더, 앞부분, 패킷 데이터를 보낼 버퍼에 바로 쓴다. 바이트가 전과 같은지는 테스트로 확인했다.</li>
   </ul>
 </section>
@@ -461,7 +461,7 @@ PushToBasic(innerPacketId, clientSessionId, Common::PlayerId{packet.envelope.pla
   </details>
 
   <details>
-    <summary>찾고 다시 넣기를 합친 코드 (UnitContainer::RemoveUnit)</summary>
+    <summary>찾고 다시 넣기를 합친 코드 (UnitContainer::TryRemoveUnit)</summary>
     <div class="pair">
       <div class="before" style="min-width:0"><b>전 — 014bcb3^</b>
 <pre>const auto found = _units.find(unitId);

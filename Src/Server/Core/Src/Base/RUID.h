@@ -48,7 +48,7 @@ namespace Core
         };
 
         // 한 번만 성공한다: 재초기화하면 _lastStamp 가 리셋돼 이미 나간 id 를 다시 발급한다.
-        [[nodiscard]] bool Initialize(const uint32_t nodeId) noexcept;
+        [[nodiscard]] bool TryInitialize(const uint32_t nodeId) noexcept;
 
         [[nodiscard]] bool IsInitialized() const noexcept { return _isInitialized; }
         [[nodiscard]] uint32_t NodeId() const noexcept { return _nodeId; }

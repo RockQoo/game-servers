@@ -20,7 +20,7 @@ namespace
     using TestSupport::NextPort;
     using TestSupport::RawClient;
     using TestSupport::RecordingHandler;
-    using TestSupport::WaitUntil;
+    using TestSupport::TryWaitUntil;
     using TestSupport::kTestLimits;
 
     // 핸들러는 서비스보다 오래 살아야 한다(콜백이 핸들러를 가리킨다) -- 멤버 선언 순서가 그 순서다.
@@ -57,11 +57,11 @@ namespace
         StartServer();
 
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
-        ASSERT_TRUE(WaitUntil([&] { return _handler.OpenedCount() == 1; }));
+        ASSERT_TRUE(client.TryConnect(_port));
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.OpenedCount() == 1; }));
         EXPECT_FALSE(_handler.Session(0)->RemoteAddress().empty());
 
-        ASSERT_TRUE(client.SendFrame(7, Bytes("hello")));
+        ASSERT_TRUE(client.TrySendFrame(7, Bytes("hello")));
         const auto frame = client.ReceiveFrame();
         ASSERT_TRUE(frame.has_value());
         EXPECT_EQ(frame->id, 7);
@@ -72,7 +72,7 @@ namespace
     {
         StartServer();
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(client.TryConnect(_port));
 
         std::vector<byte> burstBytes;
         for (uint16_t id = 1; id <= 100; ++id)
@@ -80,16 +80,16 @@ namespace
             const auto frameBytes = Core::BuildFrame(id, BytesOf(uint32_t{id} * 10u), TestSupport::kTestBodyLimit);
             burstBytes.insert(burstBytes.end(), frameBytes.begin(), frameBytes.end());
         }
-        ASSERT_TRUE(client.SendAll(burstBytes));
+        ASSERT_TRUE(client.TrySendAll(burstBytes));
 
         const auto lastBytes = Core::BuildFrame(uint16_t{101}, Bytes("tail-bytes"), TestSupport::kTestBodyLimit);
         for (const auto b : lastBytes)
         {
-            ASSERT_TRUE(client.SendAll(std::span(&b, 1)));
+            ASSERT_TRUE(client.TrySendAll(std::span(&b, 1)));
             std::this_thread::sleep_for(1ms);
         }
 
-        ASSERT_TRUE(WaitUntil([&] { return _handler.PacketCount() == 101; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.PacketCount() == 101; }));
         const auto frames = _handler.Frames();
         for (uint16_t id = 1; id <= 100; ++id)
         {
@@ -111,15 +111,15 @@ namespace
             {
                 std::memcpy(bodyBytes.data(), &i, sizeof(i));
                 bodyBytes[kBody - 1] = static_cast<byte>(i & 0xFF);
-                session->SendPacket(uint16_t{3}, bodyBytes);
+                session->TrySendPacket(uint16_t{3}, bodyBytes);
             }
         });
         StartServer();
 
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(client.TryConnect(_port));
         client.SetReceiveBuffer(8 * 1024);
-        ASSERT_TRUE(client.SendFrame(1, {}));
+        ASSERT_TRUE(client.TrySendFrame(1, {}));
         // 서버 송신이 막히는 동안 큐가 쌓인다
         std::this_thread::sleep_for(300ms);
 
@@ -139,8 +139,8 @@ namespace
     {
         StartServer();
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
-        ASSERT_TRUE(WaitUntil([&] { return _handler.OpenedCount() == 1; }));
+        ASSERT_TRUE(client.TryConnect(_port));
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.OpenedCount() == 1; }));
         const auto session = _handler.Session(0);
 
         constexpr int32_t kThreads = 4;
@@ -155,7 +155,7 @@ namespace
                         // 256바이트: 스레드·순번 + 채움
                         std::array<int32_t, 64> bodyValues{};
                         bodyValues.fill(t * 1'000'000 + i);
-                        session->SendPacket(static_cast<uint16_t>(100 + t), std::as_bytes(std::span(bodyValues)));
+                        session->TrySendPacket(static_cast<uint16_t>(100 + t), std::as_bytes(std::span(bodyValues)));
                     }
                 });
             }
@@ -184,8 +184,8 @@ namespace
     {
         StartServer();
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
-        ASSERT_TRUE(WaitUntil([&] { return _handler.OpenedCount() == 1; }));
+        ASSERT_TRUE(client.TryConnect(_port));
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.OpenedCount() == 1; }));
         const auto session = _handler.Session(0);
 
         constexpr int32_t kThreads = 4;
@@ -198,7 +198,7 @@ namespace
                 for (int32_t i = 0; i < kPerThread; ++i)
                 {
                     const int32_t value = t * 1'000'000 + i;
-                    session->SendPacket(static_cast<uint16_t>(100 + t), std::as_bytes(std::span(&value, 1)));
+                    session->TrySendPacket(static_cast<uint16_t>(100 + t), std::as_bytes(std::span(&value, 1)));
                 }
             });
         }
@@ -220,7 +220,7 @@ namespace
         const auto elapsed = std::chrono::steady_clock::now() - started;
         senders.clear();
 
-        EXPECT_TRUE(WaitUntil([] { return Core::SendStats::Instance().PendingFrames() == 0; }))
+        EXPECT_TRUE(TryWaitUntil([] { return Core::SendStats::Instance().PendingFrames() == 0; }))
             << "남은 적체 " << Core::SendStats::Instance().PendingFrames();
         std::cout << "[SEND] 프레임 " << kThreads * kPerThread << "개 "
                   << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count() << "ms\n";
@@ -233,17 +233,17 @@ namespace
         StartServer(2, Core::PacketLimits{.maxReceiveBody = 64 * 1024, .maxSendBody = TestSupport::kTestBodyLimit});
 
         RawClient bad;
-        ASSERT_TRUE(bad.Connect(_port));
+        ASSERT_TRUE(bad.TryConnect(_port));
         Core::PacketHeader header{};
         header.bodySize = 64 * 1024 + 1;
         header.id = 1;
-        ASSERT_TRUE(bad.SendAll(BytesOf(header)));
-        EXPECT_TRUE(bad.WaitForPeerClose());
-        ASSERT_TRUE(WaitUntil([&] { return _handler.ClosedCount() == 1; }));
+        ASSERT_TRUE(bad.TrySendAll(BytesOf(header)));
+        EXPECT_TRUE(bad.TryWaitForPeerClose());
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.ClosedCount() == 1; }));
 
         RawClient good;
-        ASSERT_TRUE(good.Connect(_port));
-        ASSERT_TRUE(good.SendFrame(2, Bytes("still alive")));
+        ASSERT_TRUE(good.TryConnect(_port));
+        ASSERT_TRUE(good.TrySendFrame(2, Bytes("still alive")));
         const auto frame = good.ReceiveFrame();
         ASSERT_TRUE(frame.has_value());
         EXPECT_EQ(frame->payloadBytes, Bytes("still alive"));
@@ -255,7 +255,7 @@ namespace
         StartServer();
 
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(client.TryConnect(_port));
         for (const size_t size : {size_t{64 * 1024 + 1}, size_t{300'000}, size_t{TestSupport::kTestBodyLimit}})
         {
             std::vector<byte> bodyBytes(size);
@@ -263,7 +263,7 @@ namespace
             {
                 bodyBytes[i] = static_cast<byte>(i * 7);
             }
-            ASSERT_TRUE(client.SendFrame(5, bodyBytes));
+            ASSERT_TRUE(client.TrySendFrame(5, bodyBytes));
             const auto frame = client.ReceiveFrame();
             ASSERT_TRUE(frame.has_value()) << "size=" << size;
             EXPECT_EQ(frame->id, 5);
@@ -277,21 +277,21 @@ namespace
     {
         constexpr uint32_t kSendLimit = 64 * 1024;
         _handler.SetOnPacket([](const Core::Session::SPtr& session, const Core::PacketHeader&, std::span<const byte>) {
-            session->SendPacket(uint16_t{1}, std::vector<byte>(kSendLimit + 1));
+            session->TrySendPacket(uint16_t{1}, std::vector<byte>(kSendLimit + 1));
             const auto tooBigBytes = Core::BuildFrame(uint16_t{2}, std::vector<byte>(kSendLimit + 1), kSendLimit + 1);
             session->SendFrames(tooBigBytes);
             const auto cutBytes = Core::BuildFrame(uint16_t{3}, Bytes("cut"), kSendLimit);
             // 경계가 안 맞는 덩어리도 버린다
             session->SendFrames(std::span(cutBytes).first(cutBytes.size() - 1));
-            session->SendPacket(uint16_t{4}, std::vector<byte>(kSendLimit));
+            session->TrySendPacket(uint16_t{4}, std::vector<byte>(kSendLimit));
             const auto okBytes = Core::BuildFrame(uint16_t{5}, Bytes("ok"), kSendLimit);
             session->SendFrames(okBytes);
         });
         StartServer(2, Core::PacketLimits{.maxReceiveBody = TestSupport::kTestBodyLimit, .maxSendBody = kSendLimit});
 
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
-        ASSERT_TRUE(client.SendFrame(9, Bytes("go")));
+        ASSERT_TRUE(client.TryConnect(_port));
+        ASSERT_TRUE(client.TrySendFrame(9, Bytes("go")));
 
         const auto first = client.ReceiveFrame();
         ASSERT_TRUE(first.has_value());
@@ -309,17 +309,17 @@ namespace
         StartServer();
         {
             RawClient client;
-            ASSERT_TRUE(client.Connect(_port));
-            ASSERT_TRUE(WaitUntil([&] { return _handler.OpenedCount() == 1; }));
+            ASSERT_TRUE(client.TryConnect(_port));
+            ASSERT_TRUE(TryWaitUntil([&] { return _handler.OpenedCount() == 1; }));
         // 닫힘
         }
-        ASSERT_TRUE(WaitUntil([&] { return _handler.ClosedCount() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.ClosedCount() == 1; }));
         EXPECT_EQ(_handler.ClosedLocally(), std::vector<bool>{false}) << "상대가 끊은 것은 스스로 닫음이 아니다";
 
         const auto session = _handler.Session(0);
         for (int32_t i = 0; i < 100; ++i)
         {
-            session->SendPacket(uint16_t{1}, Bytes("into the void"));
+            session->TrySendPacket(uint16_t{1}, Bytes("into the void"));
         }
         session->Close();
         std::this_thread::sleep_for(100ms);
@@ -330,14 +330,14 @@ namespace
     {
         StartServer();
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
-        ASSERT_TRUE(WaitUntil([&] { return _handler.OpenedCount() == 1; }));
+        ASSERT_TRUE(client.TryConnect(_port));
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.OpenedCount() == 1; }));
 
         const auto session = _handler.Session(0);
         session->Close();
         session->Close();
-        EXPECT_TRUE(client.WaitForPeerClose());
-        ASSERT_TRUE(WaitUntil([&] { return _handler.ClosedCount() == 1; }));
+        EXPECT_TRUE(client.TryWaitForPeerClose());
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.ClosedCount() == 1; }));
         std::this_thread::sleep_for(50ms);
         EXPECT_EQ(_handler.ClosedCount(), 1);
         // 서버가 종료 때 남기는 World 링크 로그 수준이 이 판정에 기댄다(W2ZHandler 등).
@@ -359,17 +359,17 @@ namespace
         StartServer();
 
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(client.TryConnect(_port));
         std::vector<byte> burstBytes;
         for (const uint16_t id : {uint16_t{1}, uint16_t{2}, uint16_t{3}, uint16_t{4}})
         {
             const auto frameBytes = Core::BuildFrame(id, Bytes("x"), TestSupport::kTestBodyLimit);
             burstBytes.insert(burstBytes.end(), frameBytes.begin(), frameBytes.end());
         }
-        ASSERT_TRUE(client.SendAll(burstBytes));
+        ASSERT_TRUE(client.TrySendAll(burstBytes));
 
-        EXPECT_TRUE(client.WaitForPeerClose());
-        ASSERT_TRUE(WaitUntil([&] { return _handler.ClosedCount() == 1; }));
+        EXPECT_TRUE(client.TryWaitForPeerClose());
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.ClosedCount() == 1; }));
         std::this_thread::sleep_for(50ms);
 
         const auto frames = _handler.Frames();
@@ -404,18 +404,18 @@ namespace
         StartServer(1);
 
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
+        ASSERT_TRUE(client.TryConnect(_port));
         std::vector<byte> firstBytes;
         for (const uint16_t id : {uint16_t{1}, uint16_t{2}})
         {
             const auto frameBytes = Core::BuildFrame(id, Bytes("x"), TestSupport::kTestBodyLimit);
             firstBytes.insert(firstBytes.end(), frameBytes.begin(), frameBytes.end());
         }
-        ASSERT_TRUE(client.SendAll(firstBytes));
-        ASSERT_TRUE(WaitUntil([&] { return entered->load(); }));
+        ASSERT_TRUE(client.TrySendAll(firstBytes));
+        ASSERT_TRUE(TryWaitUntil([&] { return entered->load(); }));
 
         // 처리기가 Close 한 뒤 멈춰 있는 사이에 다음 조각. 루프백이라 기다리는 동안 서버 소켓에 도착한다.
-        ASSERT_TRUE(client.SendAll(Core::BuildFrame(uint16_t{3}, Bytes("x"), TestSupport::kTestBodyLimit)));
+        ASSERT_TRUE(client.TrySendAll(Core::BuildFrame(uint16_t{3}, Bytes("x"), TestSupport::kTestBodyLimit)));
         std::this_thread::sleep_for(100ms);
         release.set_value();
 
@@ -424,7 +424,7 @@ namespace
         ASSERT_EQ(probe.wait_for(5s), std::future_status::ready);
         EXPECT_FALSE(probe.get()) << "처리기 안 Close 뒤 OnRecv 가 다음 수신을 걸었다";
 
-        ASSERT_TRUE(WaitUntil([&] { return _handler.ClosedCount() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.ClosedCount() == 1; }));
         const auto session = _handler.Session(0);
         ASSERT_NE(session, nullptr);
         const auto buffered = Core::SessionTestAccess::BufferedReceiveBytes(session);
@@ -448,12 +448,12 @@ namespace
         for (int32_t i = 0; i < kClients; ++i)
         {
             auto client = std::make_unique<RawClient>();
-            ASSERT_TRUE(client->Connect(_port));
+            ASSERT_TRUE(client->TryConnect(_port));
             clients.push_back(std::move(client));
         }
         for (int32_t i = 0; i < kClients; ++i)
         {
-            ASSERT_TRUE(clients[static_cast<size_t>(i)]->SendFrame(9, BytesOf(i)));
+            ASSERT_TRUE(clients[static_cast<size_t>(i)]->TrySendFrame(9, BytesOf(i)));
         }
         for (int32_t i = 0; i < kClients; ++i)
         {
@@ -482,11 +482,11 @@ namespace
         server.AddListener("127.0.0.1", port, serverHandler, kTestLimits, Core::TcpKeepAlive{});
         server.Start();
 
-        ASSERT_TRUE(WaitUntil([&] { return clientHandler.OpenedCount() == 1; }, 5s)) << "재시도로 붙어야 한다";
-        ASSERT_TRUE(WaitUntil([&] { return serverHandler.OpenedCount() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return clientHandler.OpenedCount() == 1; }, 5s)) << "재시도로 붙어야 한다";
+        ASSERT_TRUE(TryWaitUntil([&] { return serverHandler.OpenedCount() == 1; }));
 
-        clientHandler.Session(0)->SendPacket(uint16_t{42}, Bytes("via connector"));
-        ASSERT_TRUE(WaitUntil([&] { return clientHandler.PacketCount() == 1; }));
+        clientHandler.Session(0)->TrySendPacket(uint16_t{42}, Bytes("via connector"));
+        ASSERT_TRUE(TryWaitUntil([&] { return clientHandler.PacketCount() == 1; }));
         const auto frames = clientHandler.Frames();
         EXPECT_EQ(frames[0].id, 42);
         EXPECT_EQ(frames[0].payloadBytes, Bytes("via connector"));
@@ -518,12 +518,12 @@ namespace
         RecordingHandler second;
         (void)client.Connect("127.0.0.1", port, first, kTestLimits);
         (void)client.Connect("127.0.0.1", port, second, kTestLimits);
-        ASSERT_TRUE(WaitUntil([&] { return first.OpenedCount() == 1 && second.OpenedCount() == 1; }));
-        ASSERT_TRUE(WaitUntil([&] { return serverHandler.OpenedCount() == 2; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return first.OpenedCount() == 1 && second.OpenedCount() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return serverHandler.OpenedCount() == 2; }));
 
-        first.Session(0)->SendPacket(uint16_t{7}, Bytes("first"));
-        second.Session(0)->SendPacket(uint16_t{8}, Bytes("second"));
-        ASSERT_TRUE(WaitUntil([&] { return first.PacketCount() == 1 && second.PacketCount() == 1; }));
+        first.Session(0)->TrySendPacket(uint16_t{7}, Bytes("first"));
+        second.Session(0)->TrySendPacket(uint16_t{8}, Bytes("second"));
+        ASSERT_TRUE(TryWaitUntil([&] { return first.PacketCount() == 1 && second.PacketCount() == 1; }));
         EXPECT_EQ(first.Frames()[0].payloadBytes, Bytes("first"));
         EXPECT_EQ(second.Frames()[0].payloadBytes, Bytes("second"));
 
@@ -604,7 +604,7 @@ namespace
         client.Start();
         const auto connector = client.Connect("127.0.0.1", port, probe, kTestLimits);
         probe.connector = connector.get();
-        ASSERT_TRUE(WaitUntil([&] { return probe.opened.load() == 1; }));
+        ASSERT_TRUE(TryWaitUntil([&] { return probe.opened.load() == 1; }));
         EXPECT_EQ(probe.finishedSeenInOpen.load(), 0) << "열림 통지가 끝나기 전에는 맺었다고 보이지 않는다";
         EXPECT_TRUE(connector->IsFinished());
 
@@ -681,9 +681,9 @@ namespace
         StartServer();
         RawClient a;
         RawClient b;
-        ASSERT_TRUE(a.Connect(_port));
-        ASSERT_TRUE(b.Connect(_port));
-        ASSERT_TRUE(WaitUntil([&] { return _handler.OpenedCount() == 2; }));
+        ASSERT_TRUE(a.TryConnect(_port));
+        ASSERT_TRUE(b.TryConnect(_port));
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.OpenedCount() == 2; }));
 
         Core::SessionManager manager;
         const auto first = _handler.Session(0);
@@ -707,8 +707,8 @@ namespace
     {
         StartServer();
         RawClient client;
-        ASSERT_TRUE(client.Connect(_port));
-        ASSERT_TRUE(WaitUntil([&] { return _handler.OpenedCount() == 1; }));
+        ASSERT_TRUE(client.TryConnect(_port));
+        ASSERT_TRUE(TryWaitUntil([&] { return _handler.OpenedCount() == 1; }));
 
         _handler.Reset();
         const auto started = std::chrono::steady_clock::now();
@@ -716,7 +716,7 @@ namespace
         _service->Join();
         _service.reset();
         EXPECT_LT(std::chrono::steady_clock::now() - started, 3s);
-        EXPECT_TRUE(client.WaitForPeerClose());
+        EXPECT_TRUE(client.TryWaitForPeerClose());
         EXPECT_EQ(_handler.ClosedLocally(), std::vector<bool>{true}) << "Stop 이 닫은 연결은 스스로 닫음이다";
     }
 }
@@ -829,7 +829,7 @@ namespace
 
         const SOCKET on = Core::CreateOverlappedSocket();
         ASSERT_NE(on, INVALID_SOCKET);
-        EXPECT_TRUE(Core::SetKeepAlive(on, Core::TcpKeepAlive{.idle = 60s, .interval = 5s}));
+        EXPECT_TRUE(Core::TrySetKeepAlive(on, Core::TcpKeepAlive{.idle = 60s, .interval = 5s}));
         EXPECT_EQ(readInt(on, SOL_SOCKET, SO_KEEPALIVE), 1u);
         EXPECT_EQ(readInt(on, IPPROTO_TCP, TCP_KEEPIDLE), 60u);
         EXPECT_EQ(readInt(on, IPPROTO_TCP, TCP_KEEPINTVL), 5u);
@@ -837,12 +837,12 @@ namespace
 
         const SOCKET off = Core::CreateOverlappedSocket();
         ASSERT_NE(off, INVALID_SOCKET);
-        EXPECT_TRUE(Core::SetKeepAlive(off, Core::TcpKeepAlive{}));
+        EXPECT_TRUE(Core::TrySetKeepAlive(off, Core::TcpKeepAlive{}));
         EXPECT_EQ(readInt(off, SOL_SOCKET, SO_KEEPALIVE), 0u);
         ::closesocket(off);
     }
 
-    // 배선(AddListener → Listener → OnAccept 의 SetKeepAlive)을 본다. 끈 포트도 같이 열어 중간에 인자가 빠지면(꺼짐) 켠 쪽이 실패하게 한다.
+    // 배선(AddListener → Listener → OnAccept 의 TrySetKeepAlive)을 본다. 끈 포트도 같이 열어 중간에 인자가 빠지면(꺼짐) 켠 쪽이 실패하게 한다.
     TEST(TcpKeepAliveTest, ListenerAppliesKeepAliveToAcceptedSockets)
     {
         RecordingHandler onHandler;
@@ -857,9 +857,9 @@ namespace
 
         RawClient onClient;
         RawClient offClient;
-        ASSERT_TRUE(onClient.Connect(onPort));
-        ASSERT_TRUE(offClient.Connect(offPort));
-        ASSERT_TRUE(WaitUntil([&] { return onHandler.OpenedCount() == 1 && offHandler.OpenedCount() == 1; }));
+        ASSERT_TRUE(onClient.TryConnect(onPort));
+        ASSERT_TRUE(offClient.TryConnect(offPort));
+        ASSERT_TRUE(TryWaitUntil([&] { return onHandler.OpenedCount() == 1 && offHandler.OpenedCount() == 1; }));
 
         const auto on = onHandler.Session(0);
         EXPECT_EQ(Core::SessionTestAccess::SocketOption(on, SOL_SOCKET, SO_KEEPALIVE), std::optional<DWORD>{1u});
