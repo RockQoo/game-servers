@@ -65,8 +65,8 @@ void WorldApp::InitProducers()
 void WorldApp::Run()
 {
     // 레인·연결보다 먼저 켠다: 레인은 시작할 때 켜짐 표시를 한 번 읽는다.
-    const bool isPerfEnabled = _metrics.Enable(_config.perfInterval, _config.shouldCountAllocs);
-    WorldPerf::Instance().SetEnabled(isPerfEnabled);
+    _metrics.Enable(_config.perfInterval, _config.shouldCountAllocs);
+    WorldPerf::Instance().SetEnabled(_metrics.IsPerfEnabled());
 
     InitProducers();
     Core::ProducerHolder::Instance().Start();

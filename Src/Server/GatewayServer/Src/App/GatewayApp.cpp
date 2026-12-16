@@ -13,8 +13,8 @@ GatewayApp::GatewayApp(GatewayConfig config)
 void GatewayApp::Run()
 {
     // 부하 지표는 연결을 받기 전에 켠다(할당 계수기가 첫 세션부터 센다).
-    const bool isPerfEnabled = _metrics.Enable(_config.perfInterval, _config.shouldCountAllocs);
-    GatewayPerf::Instance().SetEnabled(isPerfEnabled);
+    _metrics.Enable(_config.perfInterval, _config.shouldCountAllocs);
+    GatewayPerf::Instance().SetEnabled(_metrics.IsPerfEnabled());
 
     _network.AddConnector(_config.worldHost, _config.worldPort, _worldLinkHandler, WorldLinkLimits(_config));
     // 클라이언트가 붙는 유일한 공개 포트라 모든 인터페이스(0.0.0.0)에 연다.

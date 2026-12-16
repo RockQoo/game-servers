@@ -11,8 +11,10 @@ namespace Core
     {
     public:
         // 레인·연결보다 먼저 부른다: 레인은 시작할 때 켜짐 표시를 한 번 읽고, 할당 계수기는 켠 뒤부터 센다.
-        // 돌려주는 값 = 지표를 켰나(perfInterval 이 0 보다 큼).
-        bool Enable(const std::chrono::milliseconds perfInterval, const bool shouldCountAllocs);
+        void Enable(const std::chrono::milliseconds perfInterval, const bool shouldCountAllocs);
+
+        // perfInterval 이 0 보다 커서 [Perf] 지표를 켰나.
+        [[nodiscard]] bool IsPerfEnabled() const noexcept;
 
         // 레인이 돈 뒤에 부른다. 지표를 껐으면 statsInterval 이 0 보다 클 때만 onStats 타이머를 만든다
         // (RepeatingTimer 는 0 주기를 거절한다).
