@@ -33,10 +33,11 @@ void BlocksSplitStatements(Core::RwLocked<Box>& a, Core::RwLocked<Box>& b)
     }
 }
 
-void AllowedOnAnyLine(Core::RwLocked<Box>& a, Core::RwLocked<Box>& b)
+void AllowedByLineAbove(Core::RwLocked<Box>& a, Core::RwLocked<Box>& b)
 {
+    // lock-ok: 자기 시험(여러 줄 식이 시작하는 줄 위에 단 표시)
     (void)a->F(
-        b->G());   // lock-ok: 자기 시험(여러 줄 식의 끝줄에 단 표시)
+        b->G());
 }
 
 void AliasOneLockPerExpression(Player& player)

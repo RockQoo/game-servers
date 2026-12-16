@@ -201,8 +201,9 @@ namespace
         GTEST_FLAG_SET(death_test_style, "threadsafe");
         EXPECT_EXIT(RunCrossedAndExit([](const RwLocked<Box>& mine, RwLocked<Box>& theirs, std::barrier<>& meet)
                     {
+                        // lock-ok: 교착 재현 테스트
                         (void)mine.RLock()->Plus(
-                            (meet.arrive_and_wait(), theirs.WLock()->Get()));   // lock-ok: 교착 재현 테스트
+                            (meet.arrive_and_wait(), theirs.WLock()->Get()));
                     }),
                     ::testing::ExitedWithCode(kDeadlocked), "");
     }
@@ -213,7 +214,8 @@ namespace
         GTEST_FLAG_SET(death_test_style, "threadsafe");
         EXPECT_EXIT(RunCrossedAndExit([](const RwLocked<Box>& mine, RwLocked<Box>& theirs, std::barrier<>& meet)
                     {
-                        (void)mine->Plus((meet.arrive_and_wait(), theirs.WLock()->Get()));   // lock-ok: 교착 재현 테스트
+                        // lock-ok: 교착 재현 테스트
+                        (void)mine->Plus((meet.arrive_and_wait(), theirs.WLock()->Get()));
                     }),
                     ::testing::ExitedWithCode(kDeadlocked), "");
     }
@@ -227,7 +229,8 @@ namespace
                     {
                         for (int32_t i = 0; i < 1'000'000; ++i)
                         {
-                            (void)mine.RLock()->Plus(theirs.WLock()->Get());   // lock-ok: 교착 재현 테스트
+                            // lock-ok: 교착 재현 테스트
+                            (void)mine.RLock()->Plus(theirs.WLock()->Get());
                         }
                     }),
                     ::testing::ExitedWithCode(kDeadlocked), "");
@@ -245,7 +248,8 @@ namespace
         auto* const done = new std::atomic<int32_t>{0};
         const auto reader = [=](const RwLocked<Box>& mine, const RwLocked<Box>& theirs)
         {
-            (void)mine->Plus((holding->arrive_and_wait(), go->wait(false), theirs->Get()));   // lock-ok: 교착 재현 테스트
+            // lock-ok: 교착 재현 테스트
+            (void)mine->Plus((holding->arrive_and_wait(), go->wait(false), theirs->Get()));
             ++*done;
         };
         const auto writer = [=](RwLocked<Box>& target)
