@@ -67,6 +67,22 @@ namespace
         }
     }
 
+    // 플레이어는 몬스터(고스트 포함)를, 몬스터는 이 존 플레이어를 노린다.
+    // 한계: 몬스터가 경계 너머 플레이어를 때리는 방향은 아직 없다(Docs/zone-boundary-combat.html 7).
+    [[nodiscard]] bool IsAreaCandidate(const bool isPlayerAttacker, const Unit& unit)
+    {
+        if (unit.GetType() == Unit::EType::Ghost)
+        {
+            const auto& ghost = static_cast<const GhostUnit&>(unit);
+            return isPlayerAttacker && ghost.GetKind() == Common::EUnitKind::Monster && ghost.GetHp() > 0;
+        }
+        if (isPlayerAttacker)
+        {
+            return unit.GetType() == Unit::EType::Monster && !unit.IsDead();
+        }
+        return unit.IsPlayer() && !unit.IsCrossingZone() && !unit.IsDead();
+    }
+
     constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
     // 여러 개 쏘는 투사체는 보는 방향 가운데로 고르게 퍼진다.
     constexpr float kSpreadCenterRatio = 0.5f;
@@ -269,6 +285,11 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
     if (spec.castMs == 0 && !cast.spec.HasDelayedHits())
     {
         Fire(attacker, cast, true, now);
+        // 방패 돌진이 첫 타격을 0 으로 당겼다: TryBeginSkill 은 원래 수치로 시전 중 표시를 세웠고 시전 큐를 타지 않아 풀 곳이 없다.
+        if (spec.HasDelayedHits())
+        {
+            attacker.Get<CombatComponent>().WLock()->EndCast(spec.id);
+        }
         return {};
     }
 
@@ -311,41 +332,24 @@ void CombatResolver::Fire(Unit& attacker, const PendingCast& cast, const bool is
         return;
     }
     const auto area = SkillArea::For(spec, cast.casterAt, cast.aimAt);
-    const auto targets = CollectAreaTargets(attacker, area);
+    const auto targets = CollectAreaTargets(attacker, area, cast.casterAt);
     (void)RequestArea(attacker, targets, spec.id, spec, area, EAreaCooldown::AlreadyUsed, now, isLastHit);
 }
 
-std::vector<Common::UnitId> CombatResolver::CollectAreaTargets(const Unit& attacker, const SkillArea& area) const
+std::vector<Common::UnitId> CombatResolver::CollectAreaTargets(const Unit& attacker, const SkillArea& area,
+                                                               const Common::Position casterAt) const
 {
-    // 시전자 Near 면 충분하다: 여유를 준 모양 전체가 Reach() + 여유 안이고(SkillArea) 그것이 시야 한 칸 이하다(Zone.cpp static_assert).
+    // 모양을 잰 자리 칸의 Near 면 충분하다: 여유를 준 모양 전체가 그 자리에서 Reach() + 여유 안이고(SkillArea) 그것이 시야 한 칸
+    // 이하다(Zone.cpp static_assert). 시전자의 지금 칸이 아니다 -- 동작 중 걸어가도 고정된 모양 안 대상을 찾아야 한다.
     // 목록을 먼저 받는다: 범위 for 의 범위 식에서 잠그면 C++23(P2718)에선 루프 끝까지 격자를 쥔다.
-    const auto nearUnits = _zone.Aoi()->Near(attacker.GetUnitId());
-    const bool isPlayerAttacker = attacker.IsPlayer();
+    const auto nearUnits = _zone.Aoi()->NearAt(casterAt.x, casterAt.y);
     const float maxSlack = LagSlackOf(attacker) + Common::kGhostRangeSlack;
 
     std::vector<Common::UnitId> targets;
     for (const auto& unit : nearUnits)
     {
-        if (unit.get() == &attacker)
-        {
-            continue;
-        }
-        // 한계: 몬스터가 경계 너머 플레이어를 때리는 방향은 아직 없다(Docs/zone-boundary-combat.html 7).
-        bool isWanted = false;
-        if (unit->GetType() == Unit::EType::Ghost)
-        {
-            const auto& ghost = static_cast<const GhostUnit&>(*unit);
-            isWanted = isPlayerAttacker && ghost.GetKind() == Common::EUnitKind::Monster && ghost.GetHp() > 0;
-        }
-        else if (isPlayerAttacker)
-        {
-            isWanted = unit->GetType() == Unit::EType::Monster && !unit->IsDead();
-        }
-        else
-        {
-            isWanted = unit->IsPlayer() && !unit->IsCrossingZone() && !unit->IsDead();
-        }
-        if (isWanted && area.Contains(unit->GetPosition(), maxSlack))
+        if (unit.get() != &attacker && IsAreaCandidate(attacker.IsPlayer(), *unit) &&
+            area.Contains(unit->GetPosition(), maxSlack))
         {
             targets.push_back(unit->GetUnitId());
         }
@@ -477,7 +481,7 @@ void CombatResolver::FireProjectile(const Unit& attacker, const Common::SkillSpe
                                     const bool isLastHit, const Clock::time_point now)
 {
     const auto from = attacker.GetPosition();
-    auto hits = PickTargets(attacker, CollectAreaTargets(attacker, area), area);
+    auto hits = PickTargets(attacker, CollectAreaTargets(attacker, area, area.origin), area);
     TrimToMaxTargets(hits, spec.maxTargets);
     NotifyLaunch(attacker.GetUnitId(), spec, area, hits);
 
@@ -524,7 +528,7 @@ void CombatResolver::FireChain(Unit& attacker, const PendingCast& cast, const Cl
     const auto from = attacker.GetPosition();
     std::scoped_lock lock(_pendingMutex);
     auto damage = static_cast<float>(spec.damage);
-    auto knockFrom = from;
+    // 연쇄 대상은 저마다 한 번만 맞아 대상마다 민다. 기준은 시전자다(앞 대상 자리가 아니다).
     for (const auto [step, hit] : std::views::enumerate(hops))
     {
         _pendingHits.push_back(PendingHit{
@@ -537,10 +541,10 @@ void CombatResolver::FireChain(Unit& attacker, const PendingCast& cast, const Cl
             .targetAt = hit.at,
             .route = hit.route,
             .knockback = spec.knockback,
-            .knockFrom = knockFrom,
+            .knockFrom = from,
+            .shouldStopWithCaster = true,
         });
         damage *= Common::kChainDamageFalloff;
-        knockFrom = hit.at;
     }
 }
 
@@ -549,9 +553,9 @@ std::vector<CombatResolver::AreaCandidate> CombatResolver::PickChain(const Unit&
 {
     const auto& spec = cast.spec;
     const auto front = SkillArea::For(spec, cast.casterAt, cast.aimAt);
-    // 모든 대상은 시전자에서 사거리 안이다: 그래야 시전자 Near 로 다 찾고 닿는 곳 상한(Reach = range)을 지킨다.
+    // 모든 대상은 시전자에서 사거리 안이다: 그래야 시작 자리 Near 로 다 찾고 닿는 곳 상한(Reach = range)을 지킨다.
     const SkillArea reach{.shape = Common::ESkillShape::Circle, .origin = cast.casterAt, .size = spec.range};
-    auto candidates = PickTargets(attacker, CollectAreaTargets(attacker, reach), reach);
+    auto candidates = PickTargets(attacker, CollectAreaTargets(attacker, reach, cast.casterAt), reach);
 
     // 첫 대상은 앞쪽 부채꼴 안에서 시전자에 가장 가까운 것. 후보는 이미 가까운 순서다.
     auto next = std::ranges::find_if(candidates, [&front](const auto& c) { return front.Contains(c.at, c.slack); });
@@ -612,7 +616,7 @@ CombatResolver::LungeStop CombatResolver::FindLungeStop(const Unit& caster, cons
                          .size = moveDistance + Common::kLungeContactDistance,
                          .halfWidth = Common::kLungeContactDistance};
     LungeStop stop{.travel = moveDistance, .isTouching = false};
-    for (const auto& candidate : PickTargets(caster, CollectAreaTargets(caster, path), path))
+    for (const auto& candidate : PickTargets(caster, CollectAreaTargets(caster, path, from), path))
     {
         const float along = (candidate.at.x - from.x) * dirX + (candidate.at.y - from.y) * dirY;
         if (along > 0.0f && along - Common::kLungeContactDistance < stop.travel)
@@ -738,6 +742,14 @@ void CombatResolver::ResolveCasts(const Clock::time_point now)
 
 void CombatResolver::ResolveHit(const PendingHit& hit, const Clock::time_point now)
 {
+    if (hit.shouldStopWithCaster)
+    {
+        const auto caster = _zone.Units().FindUnit(hit.attacker);
+        if (!caster || caster->IsDead() || caster->IsCrossingZone())
+        {
+            return;
+        }
+    }
     if (hit.route == PendingHit::ERoute::Outgoing)
     {
         _zone.ForwardHit(hit);

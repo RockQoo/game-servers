@@ -81,8 +81,9 @@ namespace
         int32_t AttackArea(const Common::SkillSpec& spec) override
         {
             // 대상 찾기는 전투 처리기와 같은 길(시전자 Near, 이 존 플레이어만)이다.
-            const auto area = SkillArea::For(spec, _self.GetPosition(), _self.GetPosition());
-            const auto inside = static_cast<int32_t>(_zone.Combat().CollectAreaTargets(_self, area).size());
+            const auto at = _self.GetPosition();
+            const auto area = SkillArea::For(spec, at, at);
+            const auto inside = static_cast<int32_t>(_zone.Combat().CollectAreaTargets(_self, area, at).size());
             if (inside == 0 || !_zone.Combat().RequestSkill(_self, Common::UnitId{}, spec, _now))
             {
                 return 0;

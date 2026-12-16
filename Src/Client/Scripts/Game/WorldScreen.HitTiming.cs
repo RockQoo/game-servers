@@ -46,6 +46,12 @@ public partial class WorldScreen
     private void StartSwing(Int64 caster, Byte skill, SkillSpec? spec)
     {
         ViewOf(caster)?.PlayAttack(spec?.Clip ?? string.Empty, spec?.FirstHitMs ?? 0);
+        MarkSwing(caster, skill, spec);
+    }
+
+    // 예측으로 튼 내 동작도 기록한다: 예측 확정 창(AttackPrediction.ResultWindow)보다 늦은 타격 결과가 동작을 다시 틀지 않게.
+    private void MarkSwing(Int64 caster, Byte skill, SkillSpec? spec)
+    {
         _swings[caster] = (skill, Now + ((spec?.LastHitMs ?? 0) / SkillSpec.MsPerSecond) + SwingResultSlack);
     }
 

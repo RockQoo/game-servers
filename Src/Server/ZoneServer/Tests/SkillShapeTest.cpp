@@ -228,4 +228,86 @@ namespace
         _zone.Combat().Resolve(_start + 600ms);
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - cleave.damage * 2);
         EXPECT_FLOAT_EQ(target->GetPosition().x, 39.0f);
-    }}
+    }
+
+    // 조준은 고정이라 동작 중 시전자가 칸을 옮겨도 남은 타격은 처음 모양 안 대상을 찾는다.
+    TEST_F(SkillZoneTest, FixedAimStillFindsUnitsAfterTheCasterWalksAway)
+    {
+        auto cleave = WithHits(TestSupport::CsvSkill(SkillId{2}), {0, 300});
+        cleave.castMs = 0;
+        const auto knight = AddPlayer(1, 10.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        const auto target = AddMonster(100, 14.0f, 50.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*knight, target->GetUnitId(), cleave, _start));
+        _zone.Combat().Resolve(_start);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - cleave.damage);
+
+        knight->Get<MoveComponent>().WLock()->Teleport(80.0f, 50.0f);
+        Settle();
+        const auto nearUnits = _zone.Aoi()->Near(knight->GetUnitId());
+        ASSERT_TRUE(std::ranges::none_of(nearUnits, [&](const Unit::SPtr& unit) { return unit == target; }))
+            << "시전자의 지금 Near 밖으로 나갔다";
+        _zone.Combat().Resolve(_start + 300ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - cleave.damage * 2);
+        EXPECT_FALSE(IsCasting(*knight));
+    }
+
+    // 연쇄의 뒤 타격도 남은 타격이다: 시전자가 존 이동을 시작하면 멈춘다.
+    TEST_F(SkillZoneTest, ChainStopsWhenTheCasterStartsCrossingZones)
+    {
+        SkillSpec chain{.range = 20.0f, .damage = 30, .id = SkillId{27}, .shape = ESkillShape::Chain,
+                        .origin = Common::ESkillOrigin::Self, .angleDeg = 60.0f, .maxTargets = 2};
+        chain.count = 2;
+        chain.chainRange = 8.0f;
+        const auto mage = AddPlayer(1, 30.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto first = AddMonster(100, 38.0f, 50.0f);
+        const auto second = AddMonster(101, 44.0f, 52.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, UnitId{}, chain, _start, {.x = 1.0f, .y = 0.0f}));
+        _zone.Combat().Resolve(_start);
+        EXPECT_EQ(HpOf(*first), kMonsterSpec.maxHp - 30);
+        ASSERT_TRUE(mage->TryBeginZoneCrossing());
+        _zone.Combat().Resolve(_start + 1s);
+        EXPECT_EQ(HpOf(*second), kMonsterSpec.maxHp);
+    }
+
+    // 방패 돌진이 이미 닿아 첫 타격이 0 으로 당겨져도 시전 중 표시는 풀린다.
+    TEST_F(SkillZoneTest, ChargeAlreadyTouchingStillEndsTheCast)
+    {
+        const auto spec = LungeSpec(Common::ESkillMove::Charge, 16.0f, 0, 600, 550);
+        const auto knight = AddPlayer(1, 30.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Knight));
+        const auto target = AddMonster(100, 30.0f + Common::kLungeContactDistance, 50.0f);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*knight, UnitId{}, spec, _start, {.x = 1.0f, .y = 0.0f}));
+        _zone.Combat().Resolve(_start + 50ms);
+        EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - spec.damage);
+        EXPECT_FALSE(IsCasting(*knight));
+        const auto& thrust = TestSupport::CsvSkill(SkillId{3});
+        EXPECT_TRUE(_zone.Combat().RequestSkill(*knight, UnitId{}, thrust, _start + 100ms, {.x = 1.0f, .y = 0.0f}))
+            << "다른 범위 기술이 Casting 으로 거절되지 않는다";
+    }
+
+    // 연쇄 넉백의 기준은 시전자다(앞 대상 자리가 아니다). 대상마다 한 번씩 민다.
+    TEST_F(SkillZoneTest, ChainKnocksEachUnitAwayFromTheCaster)
+    {
+        SkillSpec chain{.range = 20.0f, .damage = 1, .id = SkillId{27}, .shape = ESkillShape::Chain,
+                        .origin = Common::ESkillOrigin::Self, .angleDeg = 60.0f, .maxTargets = 2};
+        chain.count = 2;
+        chain.chainRange = 8.0f;
+        chain.knockback = 6.0f;
+        const auto mage = AddPlayer(1, 30.0f, 50.0f, TestSupport::CsvClass(Common::ECharacterClass::Mage));
+        const auto first = AddMonster(100, 38.0f, 50.0f, kMonsterSpec);
+        const auto second = AddMonster(101, 40.0f, 56.0f, kMonsterSpec);
+        Settle();
+
+        ASSERT_TRUE(_zone.Combat().RequestSkill(*mage, UnitId{}, chain, _start, {.x = 1.0f, .y = 0.0f}));
+        _zone.Combat().Resolve(_start + 1s);
+        EXPECT_FLOAT_EQ(first->GetPosition().x, 44.0f);
+        // 시전자(30,50) -> (40,56) 방향(10,6)/11.66 으로 6
+        EXPECT_NEAR(second->GetPosition().x, 45.145f, 0.01f);
+        EXPECT_NEAR(second->GetPosition().y, 59.087f, 0.01f);
+    }
+}

@@ -80,6 +80,9 @@ public:
     // 자기 포함.
     [[nodiscard]] std::vector<Unit::SPtr> Near(const Common::UnitId unitId) const;
 
+    // 좌표가 든 칸의 Near(3x3). 시전자가 칸을 옮긴 뒤에도 고정된 판정 자리 둘레를 찾는다.
+    [[nodiscard]] std::vector<Unit::SPtr> NearAt(const float x, const float y) const;
+
     // 자기 포함.
     [[nodiscard]] std::vector<Unit::SPtr> Visible(const Common::UnitId unitId) const;
 

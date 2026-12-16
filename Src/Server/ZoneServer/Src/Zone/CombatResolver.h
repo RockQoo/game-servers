@@ -37,6 +37,8 @@ struct PendingHit final
     float knockback{};
     // 미는 방향의 기준(여기서 지금 대상 쪽으로 민다). 원 모양은 원 중심, 그 밖은 공격자 위치
     Common::Position knockFrom{};
+    // 시전의 남은 타격(연쇄): 공격자가 쓰러지거나 떠나거나 존 이동을 시작하면 버린다
+    bool shouldStopWithCaster{};
 };
 
 // 범위 기술만(한 대상 기술은 시전이 없다). 시전 시작 때 정한 조준을 끝까지 쓴다.
@@ -111,8 +113,9 @@ public:
     int32_t RequestArea(Unit& attacker, std::span<const Common::UnitId> targets, const Common::SkillId skill,
                         const Common::SkillSpec& spec, const Clock::time_point now);
 
-    // 후보만 고른다(여유를 다 준 모양). RequestArea 가 다시 정확히 본다.
-    [[nodiscard]] std::vector<Common::UnitId> CollectAreaTargets(const Unit& attacker, const SkillArea& area) const;
+    // 후보만 고른다(여유를 다 준 모양). RequestArea 가 다시 정확히 본다. casterAt = 모양을 잰 시전자 자리(고정 조준이면 시작 자리).
+    [[nodiscard]] std::vector<Common::UnitId> CollectAreaTargets(const Unit& attacker, const SkillArea& area,
+                                                                 const Common::Position casterAt) const;
 
     // 2단계. TICK 레인에서 유닛 틱이 끝난 뒤에만. 시전을 먼저 처리해 쏜 적중이 같은 틱에 들어간다.
     void Resolve(const Clock::time_point now);

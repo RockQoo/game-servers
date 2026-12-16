@@ -165,6 +165,14 @@ std::vector<Unit::SPtr> AoiGrid::Near(const Common::UnitId unitId) const
     return nearUnits;
 }
 
+std::vector<Unit::SPtr> AoiGrid::NearAt(const float x, const float y) const
+{
+    std::vector<Unit::SPtr> nearUnits;
+    ForEachCellAround(CellOf(x, y), kNearRadius, std::nullopt,
+                      [&](const Cell cell) { AppendUnits(cell, Common::UnitId{}, nearUnits); });
+    return nearUnits;
+}
+
 std::vector<Unit::SPtr> AoiGrid::Visible(const Common::UnitId unitId) const
 {
     const auto found = _unitCells.find(unitId);

@@ -38,6 +38,7 @@ public partial class WorldScreen
             if (_prediction.TryRollBack(refusedSkill))
             {
                 _mine?.CancelAttack();
+                _swings.Remove(_myId);
             }
 
             if (_selfSkill.OnRejected(refusedSkill, reason, Now) is { } restore)
@@ -440,6 +441,7 @@ public partial class WorldScreen
 
                 _mine.PlayAttack(skill.Clip, skill.FirstHitMs);
                 _prediction.OnSent(skill.Id, Now);
+                MarkSwing(_myId, skill.Id, skill);
             }
 
             _skillReadyTimes[index] = AttackCooldown.OnSent(Now, skill.Cooldown);

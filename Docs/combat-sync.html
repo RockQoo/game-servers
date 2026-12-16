@@ -465,7 +465,7 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
       <li>시전 시작: <code>Z2CSkillNotify</code>{CastStart, 시전 시간, 시전자 자리, 조준점}을 시전자 둘레(<code>NotifyNear</code>)에 알린 <b>뒤</b> 시전 큐에 넣는다. 시전 없는 범위 기술도 쓰는 순간 쿨다운을 쓰고, 맞힐 대상이 없어도 돌려주지 않는다.</li>
       <li>시전 처리(TICK, <code>Resolve</code> 맨 앞): 취소 조건이면 CastCancel을 보내고 시전 중 표시도 푼다. 시전자가 컨테이너에 없으면(접속 종료·존 이동 완료) 알리지 않고 버린다.</li>
       <li>같은 id의 <b>다른 객체</b>로 바뀌었으면(나갔다 다시 들어옴) 역시 알리지 않고 버린다. 떠난 시전자는 둘레가 없고, 새 객체의 시전 중 표시는 건드리지 않는다.</li>
-      <li>쏘기: 시전 시작 때의 조준으로 모양을 놓고 <code>CollectAreaTargets</code>(시전자 Near) 다음 <code>RequestArea</code>로 넘긴다.</li>
+      <li>쏘기: 시전 시작 때의 조준으로 모양을 놓고 <code>CollectAreaTargets</code>(시작 자리 칸의 Near, 동작 중 시전자가 걸어가도 그 자리) 다음 <code>RequestArea</code>로 넘긴다.</li>
     </ol>
     <svg viewBox="0 0 960 120" role="img" aria-label="통지와 큐 적재 순서">
       <text x="20" y="22" font-size="13" font-weight="700" class="tb">순서가 거꾸로면</text>
@@ -544,7 +544,7 @@ if (caster-&gt;IsDead() || caster-&gt;IsCrossingZone() || moved)
       <line x1="435" y1="32" x2="435" y2="110" stroke="#8c959f" stroke-dasharray="3 3"/>
     </svg>
     <ul>
-      <li>닿는 곳 + 고스트 여유 + 지연 여유는 시야 한 셀 25 이하다(<code>Zone.cpp</code> <code>static_assert</code>). 그래서 범위 대상은 시전자 Near(3x3)에서만 찾아도 빠지는 것이 없다.</li>
+      <li>닿는 곳 + 고스트 여유 + 지연 여유는 시야 한 셀 25 이하다(<code>Zone.cpp</code> <code>static_assert</code>). 그래서 범위 대상은 모양을 잰 시전자 자리 칸의 Near(3x3)에서만 찾아도 빠지는 것이 없다.</li>
       <li>죽이지 않은 한 방 통지(대상 Near)도 공격자에게 닿는다. 전 단계 상한 22가 지연 여유만큼 줄어 20.5다.</li>
       <li>원+대상은 조준을 사거리 + 지연 여유까지 받아 주지만, 원 중심은 사거리 안으로 당긴다(<code>SkillArea::AimWithinRange</code>). 조준한 대상은 중심에서 여유 안이라 그대로 맞는다.</li>
       <li>전에는 조준 여유와 모양 여유가 겹쳐 14 + 1.5 + 6 + 1.5 + 3 = 26까지 덮었고, 그 끝의 고스트가 시전자 Near 밖이라 빠졌다.</li>
