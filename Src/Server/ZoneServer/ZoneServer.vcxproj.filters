@@ -226,6 +226,9 @@
     <ClCompile Include="Src\Zone\Zone.cpp">
       <Filter>Zone</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Zone\ZoneAoi.cpp">
+      <Filter>Zone</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Player\Player.cpp">
       <Filter>Player</Filter>
     </ClCompile>

@@ -190,6 +190,7 @@ copy /Y "$(RepoRoot)Shared\Data\*.csv" "$(OutDir)data\"</Command>
     <ClCompile Include="Src\Unit\CombatComponent.cpp" />
     <ClCompile Include="Src\Unit\UnitContainer.cpp" />
     <ClCompile Include="Src\Zone\Zone.cpp" />
+    <ClCompile Include="Src\Zone\ZoneAoi.cpp" />
     <ClCompile Include="Src\Player\Player.cpp" />
     <ClCompile Include="Src\Player\MailModel.cpp" />
     <ClCompile Include="Src\Task\ZoneUnitOfWork.cpp" />

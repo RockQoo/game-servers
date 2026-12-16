@@ -2375,13 +2375,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a5fe7431c76c13645fea2024a69927e9",
-      "ruleId": "RKCPP006",
-      "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
-      "text": "void Zone::UpdateAoi(const UnitContainer::TickChanges& changes)",
-      "count": 1
-    },
-    {
       "fingerprint": "d0752fc636f3fc4b46ece7c27e54d057",
       "ruleId": "RKCPP006",
       "path": "Src/Server/ZoneServer/Src/Zone/Zone.cpp",
@@ -2407,6 +2400,48 @@
       "ruleId": "RKCPP007",
       "path": "Src/Server/ZoneServer/Src/Zone/Zone.h",
       "text": "class Zone final",
+      "count": 1
+    },
+    {
+      "fingerprint": "5d764390eb00a8ffca4d59532333638d",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Zone/ZoneAoi.cpp",
+      "text": "void Zone::AoiUpdate::ChangeGrid(const UnitContainer::TickChanges& changes)",
+      "count": 1
+    },
+    {
+      "fingerprint": "8c74631d87a9178e225809a4d4812a17",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Zone/ZoneAoi.cpp",
+      "text": "void Zone::AoiUpdate::CollectMoveNotifies()",
+      "count": 1
+    },
+    {
+      "fingerprint": "99d5d84245bc5c830966f35dba67d5e0",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Zone/ZoneAoi.cpp",
+      "text": "void Zone::AoiUpdate::FlushRecords()",
+      "count": 1
+    },
+    {
+      "fingerprint": "b2b7bf635a0d7eab20298b100ff4bc75",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Zone/ZoneAoi.cpp",
+      "text": "void Zone::AoiUpdate::UpdatePosition(AoiGrid::RwLocked::WriteLock& aoi, Unit& unit, const bool isForced)",
+      "count": 1
+    },
+    {
+      "fingerprint": "cf5df7bb4fcc4939f59edeaf96060c7b",
+      "ruleId": "RKCPP006",
+      "path": "Src/Server/ZoneServer/Src/Zone/ZoneAoi.cpp",
+      "text": "void Zone::AoiUpdate::ApplyGhostSyncs(AoiGrid::RwLocked::WriteLock& aoi)",
+      "count": 1
+    },
+    {
+      "fingerprint": "f1e9252617308fa2e4f7109f626c3f92",
+      "ruleId": "RKCPP015",
+      "path": "Src/Server/ZoneServer/Src/Zone/ZoneAoi.cpp",
+      "text": "#include \"pch.h\"",
       "count": 1
     },
     {

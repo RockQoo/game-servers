@@ -329,6 +329,7 @@ public:
 private:
     // 격자를 쓰는 곳은 여기 하나다(TICK, 병렬 틱이 끝난 뒤).
     void UpdateAoi(const UnitContainer::TickChanges& changes);
+    struct AoiUpdate;
 
     // 병렬 틱(부활)에서도 불려 잠근다. 고스트 조각에 싣는 길은 모두 여기를 지나므로 목록(Common::GhostNotifies) 밖 패킷은
     // 여기서 빌드가 막힌다.
