@@ -151,6 +151,9 @@ private:
 
     void RequeueCasts();
 
+    void ResolveCasts(const Clock::time_point now);
+    void ResolveHit(const PendingHit& hit, const Clock::time_point now);
+
     void OnKilled(const Unit& target, const Common::UnitId killer, const Common::SkillId skill,
                   const PendingHit::ERoute route, const bool isReflectKill, const Clock::time_point now);
 

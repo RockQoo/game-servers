@@ -387,6 +387,33 @@ void CombatResolver::EnqueueIncoming(const Common::GhostHit& hit)
 
 void CombatResolver::Resolve(const Clock::time_point now)
 {
+    ResolveCasts(now);
+
+    // ── 적중 ──
+    std::vector<PendingHit> dueHits;
+    {
+        std::scoped_lock lock(_pendingMutex);
+        if (_pendingHits.empty())
+        {
+            return;
+        }
+
+        const auto notYet = std::ranges::stable_partition(_pendingHits, [now](const PendingHit& hit)
+        {
+            return hit.applyAt <= now;
+        });
+        dueHits.assign(std::make_move_iterator(_pendingHits.begin()), std::make_move_iterator(notYet.begin()));
+        _pendingHits.erase(_pendingHits.begin(), notYet.begin());
+    }
+
+    for (const auto& hit : dueHits)
+    {
+        ResolveHit(hit, now);
+    }
+}
+
+void CombatResolver::ResolveCasts(const Clock::time_point now)
+{
     // ── 시전 ── 쏜 적중은 바로 아래에서 같은 틱에 들어간다. 잠금 안에서는 버퍼만 바꾸고 처리는 잠금 밖에서 제자리로 한다.
     {
         std::scoped_lock lock(_castMutex);
@@ -425,100 +452,83 @@ void CombatResolver::Resolve(const Clock::time_point now)
     }
     _resolvingCasts.erase(kept, _resolvingCasts.end());
     RequeueCasts();
+}
 
-    // ── 적중 ──
-    std::vector<PendingHit> dueHits;
+void CombatResolver::ResolveHit(const PendingHit& hit, const Clock::time_point now)
+{
+    if (hit.route == PendingHit::ERoute::Outgoing)
     {
-        std::scoped_lock lock(_pendingMutex);
-        if (_pendingHits.empty())
-        {
-            return;
-        }
-
-        const auto notYet = std::ranges::stable_partition(_pendingHits, [now](const PendingHit& hit)
-        {
-            return hit.applyAt <= now;
-        });
-        dueHits.assign(std::make_move_iterator(_pendingHits.begin()), std::make_move_iterator(notYet.begin()));
-        _pendingHits.erase(_pendingHits.begin(), notYet.begin());
+        _zone.ForwardHit(hit);
+        return;
     }
 
-    for (const auto& hit : dueHits)
+    // 판정과 적용 사이에 대상이 떠났을 수 있다. Incoming 대상이 없거나 존 이동 중이면 새 주인 존으로 넘기지 않고 버린다.
+    const auto target = _zone.Units().FindUnit(hit.target);
+    auto* const combat = target && !target->IsCrossingZone() ? target->Find<CombatComponent>() : nullptr;
+    if (combat == nullptr)
     {
-        if (hit.route == PendingHit::ERoute::Outgoing)
-        {
-            _zone.ForwardHit(hit);
-            continue;
-        }
-
-        // 판정과 적용 사이에 대상이 떠났을 수 있다. Incoming 대상이 없거나 존 이동 중이면 새 주인 존으로 넘기지 않고 버린다.
-        const auto target = _zone.Units().FindUnit(hit.target);
-        auto* const combat = target && !target->IsCrossingZone() ? target->Find<CombatComponent>() : nullptr;
-        if (combat == nullptr)
-        {
-            if (hit.route == PendingHit::ERoute::Incoming)
-            {
-                ++_incoming.dropped;
-            }
-            continue;
-        }
-
-        // 공격자가 죽어 있으면 버린다(서로 죽이는 공격은 먼저 적용된 쪽만). 투사체·존을 떠난 공격자·Incoming 은 보지 않는다 --
-        // 경계에서는 서로 동시에 죽을 수 있다(재현: BoundaryCombatTest.BothSidesCanKillEachOtherInTheSameExchange).
-        if (const auto attacker = hit.route == PendingHit::ERoute::Local && !hit.isProjectile
-                ? _zone.Units().FindUnit(hit.attacker)
-                : nullptr;
-            attacker && attacker->IsDead())
-        {
-            continue;
-        }
-
-        // 반사 처치(Docs/farming.html). Incoming 은 공격자가 다른 존에 있어(같은 프로세스 안 옆 존이어도) 죽일 수 없어 평소대로 깎는다.
-        // 생존과 반사 상태는 한 잠금으로 본다: 같은 Resolve 의 앞선 적중으로 쓰러졌으면 반사하지 않는다.
-        if (hit.route == PendingHit::ERoute::Local && target->IsPlayer())
-        {
-            if (const auto reflect = combat->RLock()->GetReflectView(now))
-            {
-                if (const auto attacker = _zone.Units().FindUnit(hit.attacker);
-                    attacker && attacker->GetType() == Unit::EType::Monster && !attacker->IsDead())
-                {
-                    ReflectKill(*target, *attacker, hit, reflect->skill, reflect->hp, now);
-                    continue;
-                }
-            }
-        }
-
-        const auto result = combat->WLock()->TakeDamage(hit.damage, now);
         if (hit.route == PendingHit::ERoute::Incoming)
         {
-            ++(result ? _incoming.applied : _incoming.dropped);
+            ++_incoming.dropped;
         }
-        if (!result)
-        {
-            continue;
-        }
+        return;
+    }
 
-        if (auto* const ai = target->Find<MonsterAiComponent>())
-        {
-            ai->WLock()->OnAttacked(hit.attacker);
-        }
+    // 공격자가 죽어 있으면 버린다(서로 죽이는 공격은 먼저 적용된 쪽만). 투사체·존을 떠난 공격자·Incoming 은 보지 않는다 --
+    // 경계에서는 서로 동시에 죽을 수 있다(재현: BoundaryCombatTest.BothSidesCanKillEachOtherInTheSameExchange).
+    if (const auto attacker = hit.route == PendingHit::ERoute::Local && !hit.isProjectile
+            ? _zone.Units().FindUnit(hit.attacker)
+            : nullptr;
+        attacker && attacker->IsDead())
+    {
+        return;
+    }
 
-        // 회피로 막은 한 방도 피해 0 으로 알린다(둘레는 휘두른 것을 본다). 밀지도 않는다.
-        if (result->isDodged)
+    // 반사 처치(Docs/farming.html). Incoming 은 공격자가 다른 존에 있어(같은 프로세스 안 옆 존이어도) 죽일 수 없어 평소대로 깎는다.
+    // 생존과 반사 상태는 한 잠금으로 본다: 같은 Resolve 의 앞선 적중으로 쓰러졌으면 반사하지 않는다.
+    if (hit.route == PendingHit::ERoute::Local && target->IsPlayer())
+    {
+        if (const auto reflect = combat->RLock()->GetReflectView(now))
         {
-            ++_dodgedHits;
+            if (const auto attacker = _zone.Units().FindUnit(hit.attacker);
+                attacker && attacker->GetType() == Unit::EType::Monster && !attacker->IsDead())
+            {
+                ReflectKill(*target, *attacker, hit, reflect->skill, reflect->hp, now);
+                return;
+            }
         }
-        const auto knockTo = result->isKilled || result->isDodged ? hit.targetAt : KnockBack(*target, hit, now);
-        _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = hit.attacker, .target = hit.target, .skill = hit.skill,
-                                                   .damage = result->damage, .targetHp = result->hpAfter,
-                                                   .attackerAt = hit.attackerAt, .targetAt = hit.targetAt,
-                                                   .knockTo = knockTo},
-                           result->isKilled);
+    }
 
-        if (result->isKilled)
-        {
-            OnKilled(*target, hit.attacker, hit.skill, hit.route, false, now);
-        }
+    const auto result = combat->WLock()->TakeDamage(hit.damage, now);
+    if (hit.route == PendingHit::ERoute::Incoming)
+    {
+        ++(result ? _incoming.applied : _incoming.dropped);
+    }
+    if (!result)
+    {
+        return;
+    }
+
+    if (auto* const ai = target->Find<MonsterAiComponent>())
+    {
+        ai->WLock()->OnAttacked(hit.attacker);
+    }
+
+    // 회피로 막은 한 방도 피해 0 으로 알린다(둘레는 휘두른 것을 본다). 밀지도 않는다.
+    if (result->isDodged)
+    {
+        ++_dodgedHits;
+    }
+    const auto knockTo = result->isKilled || result->isDodged ? hit.targetAt : KnockBack(*target, hit, now);
+    _zone.NotifyAttack(Common::Z2CAttackNotify{.attacker = hit.attacker, .target = hit.target, .skill = hit.skill,
+                                               .damage = result->damage, .targetHp = result->hpAfter,
+                                               .attackerAt = hit.attackerAt, .targetAt = hit.targetAt,
+                                               .knockTo = knockTo},
+                       result->isKilled);
+
+    if (result->isKilled)
+    {
+        OnKilled(*target, hit.attacker, hit.skill, hit.route, false, now);
     }
 }
 
