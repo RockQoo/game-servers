@@ -150,6 +150,11 @@ public partial class SkillEffects : Node3D
             case SkillShape.Line:
                 Strip(cast.CasterAt, dirX, dirY, spec.Size * fraction, spec.Width / 2, color);
                 break;
+            case SkillShape.Chain:
+                // 첫 대상을 찾는 앞쪽 부채꼴만 그린다(튀는 길은 맞은 결과로 보인다).
+                Fan(cast.CasterAt, dirX, dirY, spec.Range * fraction, spec.AngleDeg * MathF.PI / FullTurnDegrees,
+                    color);
+                break;
         }
     }
 

@@ -19,14 +19,14 @@ namespace
 
     TEST(ClientWorldBytesTest, C2WLogin)
     {
-        const auto sample = C2WLogin{.playerName = "가1", .password = "가2", .characterClass = ECharacterClass::Mage};
-        Tests::CheckWireBytes(sample, "0400EAB080310400EAB0803202");
+        const auto sample = C2WLogin{.playerName = "가1", .password = "가2", .characterClass = ECharacterClass::Knight};
+        Tests::CheckWireBytes(sample, "0400EAB080310400EAB0803201");
     }
 
     TEST(ClientWorldBytesTest, W2CLogin)
     {
-        const auto sample = W2CLogin{.errorCode = EErrorCode::RequestAborted, .playerId = 2000000014001, .playerName = "가3", .characterClass = ECharacterClass::Knight, .level = LevelInfo{.level = 6, .exp = 600019}};
-        Tests::CheckWireBytes(sample, "02000000B1564AA9D10100000400EAB080330106D3270900");
+        const auto sample = W2CLogin{.errorCode = EErrorCode::RequestAborted, .playerId = 2000000014001, .playerName = "가3", .characterClass = ECharacterClass::Mage, .level = LevelInfo{.level = 6, .exp = 600019}};
+        Tests::CheckWireBytes(sample, "02000000B1564AA9D10100000400EAB080330206D3270900");
     }
 
     TEST(ClientWorldBytesTest, C2WPing)

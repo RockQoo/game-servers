@@ -45,14 +45,20 @@ namespace
         return zones;
     }
 
-    // "1|2|3|7". 첫 칸 = 기본 공격(classes.csv 머리말: 첫 칸이 1번 키).
+    // basic_skills 다음 skills("1|8|9" + "10|11|..."). 첫 칸 = 기본 공격 첫 단계(봇은 연타하지 않고 이것만 쓴다).
     [[nodiscard]] std::vector<Common::SkillId> Skills(const Core::CsvFile::Row& row)
     {
-        auto skills = Common::ParseClassSkillList(row.Text("skills"));
-        if (!skills)
+        auto skills = Common::ParseClassSkillList(row.Text("basic_skills"));
+        if (!skills || skills->empty())
         {
-            throw std::runtime_error(std::format("{} 기술 번호가 비었거나 숫자가 아니다", row.Where("skills")));
+            throw std::runtime_error(std::format("{} 기술 번호가 비었거나 숫자가 아니다", row.Where("basic_skills")));
         }
+        const auto quick = Common::ParseClassSkillList(row.Text("skills"));
+        if (!quick)
+        {
+            throw std::runtime_error(std::format("{} 기술 번호가 숫자가 아니다", row.Where("skills")));
+        }
+        skills->insert(skills->end(), quick->begin(), quick->end());
         return std::move(*skills);
     }
 }

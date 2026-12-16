@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
+#include "SkillZoneFixture.h"
 #include "TestClasses.h"
-#include "TestPlayer.h"
 
 #include "Data/SkillTable.h"
 #include "Monster/Monster.h"
@@ -28,6 +28,9 @@ namespace
     using Common::SkillId;
     using Common::SkillSpec;
     using Common::UnitId;
+    using TestSupport::DummySpec;
+    using TestSupport::SkillZoneTest;
+    using TestSupport::WithHits;
 
     constexpr std::string_view kHeader =
         "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets\n";
@@ -130,71 +133,6 @@ namespace
     }
 
     // ── 존 안의 시전·투사체 ──────────────────────────────────────────────
-
-    // 과녁: 곁의 사람을 쫓아가 때리면 위치·통지가 섞인다.
-    [[nodiscard]] MonsterSpec DummySpec()
-    {
-        MonsterSpec spec = kMonsterSpec;
-        spec.ai = EMonsterAi::Dummy;
-        return spec;
-    }
-
-    class SkillZoneTest : public ::testing::Test
-    {
-    protected:
-        SkillZoneTest()
-        {
-            _zone.SetFanoutObserverForTest([this](const std::vector<Core::SessionId>& targets, const PacketId packetId,
-                                                  const std::vector<byte>& payloadBytes)
-            {
-                if (packetId != PacketId::Z2CSkillNotify)
-                {
-                    return;
-                }
-                Common::Z2CSkillNotify notify{};
-                ASSERT_TRUE(Common::TryFromBytes(notify, payloadBytes));
-                _notifies.push_back(notify);
-                _notifiedSessions.push_back(targets);
-                if (_onSkillNotify)
-                {
-                    _onSkillNotify(notify);
-                }
-            });
-        }
-
-        [[nodiscard]] Player::SPtr AddPlayer(const int64_t id, const float x, const float y, const ClassSpec& classSpec)
-        {
-            auto player = TestSupport::MakePlayer(_worldLink, Core::SessionId{static_cast<uint64_t>(id)},
-                                                  Common::PlayerId{id}, Common::ZoneId{1}, x, y, classSpec);
-            (void)_zone.Units().TryAddUnit(player);
-            return player;
-        }
-
-        [[nodiscard]] Monster::SPtr AddMonster(const int64_t id, const float x, const float y,
-                                               const MonsterSpec& spec = DummySpec())
-        {
-            auto monster = std::make_shared<Monster>(UnitId{id}, Common::ZoneId{1}, Position{x, y}, spec);
-            (void)_zone.Units().TryAddUnit(monster);
-            return monster;
-        }
-
-        // 범위 대상 찾기는 시전자 Near(격자)를 보므로 먼저 편입한다.
-        void Settle() { _zone.Tick(UnitTickContext{0, 0.05f, _start, &_zone}); }
-
-        [[nodiscard]] static int32_t HpOf(const Unit& unit) { return unit.Get<CombatComponent>()->GetHp(); }
-        [[nodiscard]] static bool IsCasting(const Unit& unit)
-        {
-            return unit.Get<CombatComponent>()->GetStateView().isCasting;
-        }
-
-        Core::SessionHolder _worldLink;
-        Zone _zone{ZoneDef{Common::ZoneId{1}, 0.0f, 100.0f, 0.0f, 100.0f}, _worldLink};
-        Clock::time_point _start{Clock::now()};
-        std::vector<Common::Z2CSkillNotify> _notifies;
-        std::vector<std::vector<Core::SessionId>> _notifiedSessions;
-        // 통지가 팬아웃되는 그 순간에 본다(큐 상태 확인)
-        std::function<void(const Common::Z2CSkillNotify&)> _onSkillNotify;
-    };
 
     // 끝날 때 판정 중심은 지금 대상 자리가 아니라 시전 시작 때의 조준점이다.
     TEST_F(SkillZoneTest, CastStartsWithANoticeAndLandsWhenItEnds)
@@ -341,13 +279,6 @@ namespace
 
     // ── 대상 없는 시전·여러 번 타격 ──────────────────────────────────────
 
-    [[nodiscard]] SkillSpec WithHits(SkillSpec spec, const std::initializer_list<int32_t> hitTimesMs)
-    {
-        std::ranges::copy(hitTimesMs, spec.hitTimesMs.begin());
-        spec.hitCount = static_cast<uint8_t>(hitTimesMs.size());
-        return spec;
-    }
-
     // 대상이 없으면 방향이 있어야 하고, 한 대상 기술은 방향만으로 못 쓴다.
     TEST_F(SkillZoneTest, AimlessRequestsNeedADirectionOrATarget)
     {
@@ -479,4 +410,5 @@ namespace
         EXPECT_EQ(HpOf(*target), kMonsterSpec.maxHp - slash.damage) << "쓰러진 공격자의 남은 타격은 버린다";
         EXPECT_EQ(_zone.Combat().GetPendingCount(), 0u);
     }
+
 }

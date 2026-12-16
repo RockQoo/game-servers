@@ -19,10 +19,12 @@ namespace Common
         Knight = 1,
         // 마법사: HP 낮고 사거리 김
         Mage = 2,
+        // 궁수: 기술 없이 기본 공격(즉시 맞는 직선 화살) 하나
+        Archer = 3,
     };
 
     // ECharacterClass 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.
-    inline constexpr std::array kECharacterClassValues{ECharacterClass::None, ECharacterClass::Knight, ECharacterClass::Mage};
+    inline constexpr std::array kECharacterClassValues{ECharacterClass::None, ECharacterClass::Knight, ECharacterClass::Mage, ECharacterClass::Archer};
 
     // 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.
     [[nodiscard]] constexpr bool IsKnown(const ECharacterClass value) noexcept
@@ -32,6 +34,7 @@ namespace Common
         case ECharacterClass::None:
         case ECharacterClass::Knight:
         case ECharacterClass::Mage:
+        case ECharacterClass::Archer:
             return true;
         }
         return false;
@@ -42,5 +45,6 @@ namespace Common
         Core::EnumName{"none", ECharacterClass::None},
         Core::EnumName{"knight", ECharacterClass::Knight},
         Core::EnumName{"mage", ECharacterClass::Mage},
+        Core::EnumName{"archer", ECharacterClass::Archer},
     };
 }

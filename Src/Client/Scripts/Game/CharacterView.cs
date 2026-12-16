@@ -206,6 +206,18 @@ public partial class CharacterView : Node3D
     // 밀림·끌림: 걷는 보간 대신 짧게 감속하며 미끄러진다. 바라보는 방향은 그대로(맞은 쪽을 본 채 밀려난다).
     public void KnockTo(Vector3 to) => SlideTo(to, KnockSeconds);
 
+    // 기술의 시전자 이동: 돌진은 기술 동작 그대로 미끄러지고, 점멸은 회피 점멸처럼 바로 옮긴다.
+    public void DashTo(Vector3 to, float seconds, bool isBlink)
+    {
+        if (isBlink)
+        {
+            Dodge(to, true);
+            return;
+        }
+
+        SlideTo(to, Mathf.Max(seconds, KnockSeconds));
+    }
+
     // 회피: 구르기는 굴러가는 동작과 함께 미끄러지고, 점멸은 바로 옮기며 번쩍인다.
     public void Dodge(Vector3 to, bool isBlink)
     {

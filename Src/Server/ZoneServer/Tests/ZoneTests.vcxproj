@@ -52,6 +52,7 @@
     <ClCompile Include="PacketFormatTest.cpp" />
     <ClCompile Include="PlayerModelTest.cpp" />
     <ClCompile Include="SkillTest.cpp" />
+    <ClCompile Include="SkillShapeTest.cpp" />
     <ClCompile Include="ZoneFlowTest.cpp" />
     <ClCompile Include="ZoneFlowKillRewardTest.cpp" />
     <ClCompile Include="ZoneFlowShopTest.cpp" />
@@ -64,6 +65,7 @@
     <ClInclude Include="TestUnitOfWork.h" />
     <ClInclude Include="TestClasses.h" />
     <ClInclude Include="TestPlayer.h" />
+    <ClInclude Include="SkillZoneFixture.h" />
     <ClInclude Include="WireBytesCheck.h" />
     <ClInclude Include="ZoneFlowHarness.h" />
     <ClInclude Include="$(SrcRoot)Server\Tests\SessionTap.h" />

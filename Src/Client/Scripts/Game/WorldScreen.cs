@@ -166,6 +166,7 @@ public partial class WorldScreen : Node, IPacketScreen
     private Int32 _reflectKills;
     private Int32 _knockbacks;
     private Int32 _knockedMe;
+    private Int32 _casterMovedMe;
     private Int32 _dodges;
     private Int32 _dodgedHits;
     private double _dodgeReadyAt;
@@ -413,7 +414,8 @@ public partial class WorldScreen : Node, IPacketScreen
         $"moveCorrected={_moveCorrection.Describe()} " +
         $"lootsSeen={_lootsSeen} pickups={_pickupsSent} pickedGold={_pickedGold} pickedItems={_pickedItems} " +
         $"grantedGold={_grantedGold} grantedItems={_grantedItems} " +
-        $"reflectKills={_reflectKills} knockbacks={_knockbacks} knockedMe={_knockedMe} dodges={_dodges} " +
+        $"reflectKills={_reflectKills} knockbacks={_knockbacks} knockedMe={_knockedMe} " +
+        $"casterMoves={_casterMovedMe} dodges={_dodges} " +
         $"dodgedHits={_dodgedHits} gold={_gold} " +
         $"bag={_bag.Describe()} " +
         $"pickupRejected={string.Join(",", _pickupRejectCodes.Select(pair => $"{pair.Key}:{pair.Value}"))} " +

@@ -12,12 +12,16 @@ namespace GameClient.Net;
 /// <param name="MpCost">쓸 때 깎이는 MP. 모자라면 서버가 NotEnoughMp 로 거절한다.</param>
 /// <param name="Clip">쓸 때 트는 모델 동작("a|b" 면 모델에 있는 첫 것). 비면 기본 공격 동작.</param>
 /// <param name="HitTimesMs">동작 시작(시전 끝)에서 타격마다 닿는 시각(ms, 커지는 순서). 서버가 이 시각마다 판정해 결과를 보낸다. 없으면 [0].</param>
+/// <param name="Count">직선 투사체 한 타격의 개수 / 연쇄가 맞히는 대상 수.</param>
+/// <param name="CasterMove">시전자 이동. 서버는 요청 순간 옮기고 Move 통지를 보낸다(본인은 그 자리를 되보낸다).</param>
 public readonly record struct SkillSpec(
     Byte Id, string Key, string Name, SkillShape Shape, bool IsOriginTarget, float Range, float Size, float AngleDeg,
     float Width,
     Int32 CastMs, double Cooldown, Int32 Damage, float ProjectileSpeed, Int32 MaxTargets,
     SkillEffect Effect = SkillEffect.None, Int32 DurationMs = 0, Int32 MpCost = 0,
-    string Clip = "", IReadOnlyList<Int32>? HitTimesMs = null) : IDataRow
+    string Clip = "", IReadOnlyList<Int32>? HitTimesMs = null, Byte Count = 1, float SpreadDeg = 0f,
+    float ChainRange = 0f, SkillMove CasterMove = SkillMove.None, float MoveDistance = 0f, Int32 MoveFromMs = 0,
+    Int32 MoveToMs = 0) : IDataRow
 {
     // Key(문자열 열)와 이름이 겹쳐 표 찾기 열은 명시적으로 구현한다.
     UInt32 IDataRow.Key => Id;
@@ -36,6 +40,11 @@ public readonly record struct SkillSpec(
 
     public bool IsProjectile => ProjectileSpeed > 0f;
 
+    /// <summary>쏘는 순간 직선 위 대상을 정하고 거리/속도 뒤에 맞는다(대상이 없어도 보는 방향으로).</summary>
+    public bool IsStraightProjectile => Shape == SkillShape.Line && IsProjectile;
+
+    public bool IsLunge => CasterMove is SkillMove.Lunge or SkillMove.Charge;
+
     /// <summary>동작을 시작하고 첫 타격이 닿기까지(ms). 0 이면 동작은 클립 길이로 어림한다.</summary>
     public Int32 FirstHitMs => HitTimesMs is { Count: > 0 } times ? times[0] : 0;
 
@@ -49,6 +58,7 @@ public readonly record struct SkillSpec(
         SkillShape.Self => 0f,
         SkillShape.Circle => IsOriginTarget ? Range + Size : Size,
         SkillShape.Fan => Size,
+        SkillShape.Chain => Range,
         _ => MathF.Sqrt((Size * Size) + (Width * LineHalfWidthRatio * Width * LineHalfWidthRatio)),
     };
 
@@ -64,7 +74,10 @@ public readonly record struct SkillSpec(
             SkillShape.Single => IsProjectile ? $"투사체 {Range:0.#}" : $"한 대상 {Range:0.#}",
             SkillShape.Circle => IsOriginTarget ? $"원 {Size:0.#}(사거리 {Range:0.#})" : $"둘레 원 {Size:0.#}",
             SkillShape.Fan => $"부채꼴 {AngleDeg:0}도 {Size:0.#}",
-            _ => $"직선 {Size:0.#}x{Width:0.#}",
+            SkillShape.Chain => $"연쇄 {Count}명 {Range:0.#}",
+            _ => IsStraightProjectile
+                ? $"투사체 {Size:0.#}" + (Count > 1 ? $" x{Count}" : "")
+                : $"직선 {Size:0.#}x{Width:0.#}",
         };
         var cast = CastMs > 0 ? $", 시전 {CastMs / MsPerSecond:0.0#}초" : "";
         return $"{Name}({shape}{cast}, {Cooldown:0.0#}초마다 {Damage})";
@@ -87,7 +100,8 @@ public sealed partial class SkillTable
                 row.AngleDeg, row.Width,
                 (Int32)row.CastMs, row.CooldownMs / SkillSpec.MsPerSecond, row.Damage, row.ProjectileSpeed,
                 row.MaxTargets, row.Effect,
-                (Int32)row.DurationMs, row.MpCost, row.Clip, row.HitTimesMs);
+                (Int32)row.DurationMs, row.MpCost, row.Clip, row.HitTimesMs, row.Count, row.SpreadDeg, row.ChainRange,
+                row.CasterMove, row.MoveDistance, row.MoveFromMs, row.MoveToMs);
             if (Validate(spec) is { } reason)
             {
                 // 이유의 첫 낱말이 열 이름이다("range ..."). 그 열 자리를 가리킨다.
@@ -105,8 +119,13 @@ public sealed partial class SkillTable
         switch (spec.Shape)
         {
             case SkillShape.Self:
-                if (spec.Effect == SkillEffect.None) return "effect self 는 효과가 있어야 한다(reflect_kill)";
-                if (spec.DurationMs <= 0) return "duration_ms self 는 지속 시간이 있어야 한다";
+                if (spec.CasterMove == SkillMove.Blink)
+                {
+                    if (spec.Effect != SkillEffect.None
+                        || spec.DurationMs != 0) return "effect 점멸(self + blink)은 효과·지속 시간이 없다(none·0)";
+                }
+                else if (spec.Effect == SkillEffect.None) return "effect self 는 효과가 있어야 한다(reflect_kill)";
+                else if (spec.DurationMs <= 0) return "duration_ms self 는 지속 시간이 있어야 한다";
                 if (spec.IsOriginTarget) return "origin self 모양은 self 다";
                 if (spec.Range != 0f || spec.Size != 0f || spec.AngleDeg != 0f
                     || spec.Width != 0f) return "range self 는 range·size·angle·width 가 0 이다";
@@ -127,12 +146,20 @@ public sealed partial class SkillTable
                 if (spec.IsOriginTarget && spec.Range <= 0f) return "range circle+target 은 사거리가 있어야 한다";
                 if (spec.AngleDeg != 0f || spec.Width != 0f) return "angle circle 은 angle·width 가 0 이다";
                 break;
+            case SkillShape.Chain:
+                if (spec.IsOriginTarget) return "origin chain 은 self 다(시전자에서 보는 쪽)";
+                if (spec.Range <= 0f) return "range chain 은 사거리가 있어야 한다";
+                if (spec.Size != 0f || spec.Width != 0f) return "size chain 은 size·width 가 0 이다";
+                if (spec.AngleDeg <= 0f || spec.AngleDeg > MaxFanAngleDeg) return "angle chain 은 0 보다 크고 360 이하다";
+                if (spec.MaxTargets != spec.Count) return "max_targets chain 은 count 와 같다";
+                break;
             default:
                 if (spec.IsOriginTarget) return "origin fan·line 은 self 다(시전자에서 대상 쪽)";
                 if (spec.Size <= 0f) return "size fan·line 은 크기가 있어야 한다";
                 if (spec.Range <= 0f || spec.Range > spec.Size) return "range fan·line 의 사거리는 0 보다 크고 size 이하다";
                 if (spec.Shape == SkillShape.Fan
-                    && (spec.AngleDeg <= 0f || spec.Width != 0f)) return "angle fan 은 0 보다 크고 360 이하, width 는 0 이다";
+                    && (spec.AngleDeg <= 0f || spec.AngleDeg > MaxFanAngleDeg
+                        || spec.Width != 0f)) return "angle fan 은 0 보다 크고 360 이하, width 는 0 이다";
                 if (spec.Shape == SkillShape.Line
                     && (spec.Width <= 0f || spec.AngleDeg != 0f)) return "width line 은 폭이 있고 angle 은 0 이다";
                 break;
@@ -141,7 +168,10 @@ public sealed partial class SkillTable
         if (spec.Shape != SkillShape.Self
             && (spec.Effect != SkillEffect.None || spec.DurationMs != 0)) return "effect 효과·duration_ms 는 self 모양만 " +
             "쓴다(none·0)";
-        if (spec.IsProjectile && spec.Shape != SkillShape.Single) return "projectile_speed 투사체는 single 만(대상을 따라간다)";
+        if (spec.IsProjectile
+            && spec.Shape is not (SkillShape.Single or SkillShape.Line)) return "projectile_speed 투사체는 " +
+            "single(대상을 따라간다)·line(직선)만";
+        if (spec.IsStraightProjectile && spec.CastMs > 0) return "cast_ms 직선 투사체는 시전이 없다(0)";
         if (spec.CastMs > 0 && spec.Shape == SkillShape.Single) return "cast_ms single 은 시전이 없다(0)";
         var hitTimes = spec.HitTimesMs ?? [0];
         for (var index = 1; index < hitTimes.Count; index++)
@@ -149,9 +179,39 @@ public sealed partial class SkillTable
             if (hitTimes[index] <= hitTimes[index - 1]) return "hit_times_ms 타격 시각은 커지는 순서다";
         }
 
-        if (spec.IsSelf && (hitTimes.Count != 1 || hitTimes[0] != 0)) return "hit_times_ms self 는 타격이 없어 0 하나다";
+        if (spec.IsSelf && hitTimes.Count != 1) return "hit_times_ms self 는 타격이 없어 하나다(효과는 0, 점멸은 사라지는 때)";
+        if (spec.IsSelf && spec.CasterMove != SkillMove.Blink && hitTimes[0] != 0) return "hit_times_ms self 효과는 0 하나다";
+        if (ValidateExtras(spec) is { } extra) return extra;
         if (spec.Reach > MaxReach) return $"range 닿는 곳 {spec.Reach} 이 상한 {MaxReach} 을 넘는다(single = range, " +
-            $"circle+target = range + size, fan = size, line = 끝 모서리 hypot(size, width / 2))";
+            $"circle+target = range + size, fan = size, line = 끝 모서리 hypot(size, width / 2), chain = range)";
+        return null;
+    }
+
+    // 부채꼴 전체 각의 상한(한 바퀴)
+    private const float MaxFanAngleDeg = 360f;
+
+    // 시전자 이동·여러 개 열. 서버 ValidateExtras 와 같은 순서·문구.
+    private static string? ValidateExtras(SkillSpec spec)
+    {
+        var isChain = spec.Shape == SkillShape.Chain;
+        if (spec.Count > 1 && !spec.IsStraightProjectile && !isChain) return "count 여러 개는 직선 투사체" +
+            "(line + projectile_speed)와 chain 만";
+        if (spec.SpreadDeg != 0f
+            && (spec.Count <= 1 || !spec.IsStraightProjectile)) return "spread_deg 퍼짐은 직선 투사체 여러 개(count > 1)만";
+        if (spec.ChainRange > 0f != isChain) return "chain_range chain 만 튀는 거리가 있다(0 보다 크다)";
+        if (spec.CasterMove == SkillMove.None)
+        {
+            return spec.MoveDistance != 0f || spec.MoveFromMs != 0 || spec.MoveToMs != 0
+                ? "move_distance 시전자 이동이 없으면 move_distance·move_from_ms·move_to_ms 는 0 이다"
+                : null;
+        }
+
+        if (spec.MoveDistance <= 0f) return "move_distance 시전자 이동은 거리가 있어야 한다";
+        if (spec.MoveToMs < spec.MoveFromMs) return "move_to_ms 이동 끝은 시작(move_from_ms) 이상이다";
+        if (spec.CastMs != 0) return "cast_ms 시전자 이동 기술은 시전이 없다(0)";
+        var isBlink = spec.CasterMove == SkillMove.Blink;
+        if (isBlink != spec.IsSelf) return "caster_move blink 는 self 모양만, lunge·charge 는 범위 모양만";
+        if (!isBlink && !spec.IsArea) return "caster_move lunge·charge 는 범위 모양(circle·fan·line·chain)만";
         return null;
     }
 }

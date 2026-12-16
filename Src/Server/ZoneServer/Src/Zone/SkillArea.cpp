@@ -56,6 +56,13 @@ SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position c
         area.origin = caster;
         area.halfAngleRad = spec.angleDeg * kFanHalfAngleRatio * kDegToRad;
         break;
+    case Common::ESkillShape::Chain:
+        // 첫 대상을 찾는 앞쪽 부채꼴(반지름 = 사거리). 다음 대상은 CombatResolver::FireChain 이 찾는다.
+        area.shape = Common::ESkillShape::Fan;
+        area.origin = caster;
+        area.size = spec.range;
+        area.halfAngleRad = spec.angleDeg * kFanHalfAngleRatio * kDegToRad;
+        break;
     case Common::ESkillShape::Line:
         area.origin = caster;
         area.halfWidth = spec.width * Common::SkillSpec::kLineHalfWidthRatio;
@@ -67,6 +74,16 @@ SkillArea SkillArea::For(const Common::SkillSpec& spec, const Common::Position c
         break;
     }
     return area;
+}
+
+SkillArea SkillArea::Rotated(const float radians) const noexcept
+{
+    auto rotated = *this;
+    const float c = std::cos(radians);
+    const float s = std::sin(radians);
+    rotated.dirX = dirX * c - dirY * s;
+    rotated.dirY = dirX * s + dirY * c;
+    return rotated;
 }
 
 bool SkillArea::IsUnitDirection(const Common::Direction direction) noexcept
@@ -90,6 +107,7 @@ bool SkillArea::Contains(const Common::Position point, const float slack) const 
         return distance <= size + slack;
 
     case Common::ESkillShape::Fan:
+    case Common::ESkillShape::Chain:
     {
         if (distance > size + slack)
         {

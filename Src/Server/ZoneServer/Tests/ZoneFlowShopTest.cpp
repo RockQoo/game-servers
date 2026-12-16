@@ -22,9 +22,10 @@ namespace
         static constexpr std::string_view kShopCsv = "id,npc_id,item_id\n1,1,4\n2,1,5\n3,3,4\n";
         // 기사 max_mp 20(반사 25 를 못 쓴다), 마법사 30.
         static constexpr std::string_view kClassesCsv =
-            "id,key,hp,move_speed,skills,max_mp,hp_regen,mp_regen\n"
-            "1,knight,150,30,1|2|3|7,20,4,1\n"
-            "2,mage,90,27,4|5|6|7,30,2,2\n";
+            "id,key,hp,move_speed,basic_skills,skills,max_mp,hp_regen,mp_regen\n"
+            "1,knight,150,30,1,2|3|7,20,4,1\n"
+            "2,mage,90,27,4,5|6|7,30,2,2\n"
+            "3,archer,110,30,6,,0,3,0\n";
         static constexpr std::string_view kSkillsCsv =
             "id,key,name,shape,origin,range,size,angle,width,cast_ms,cooldown_ms,damage,projectile_speed,max_targets,"
             "effect,duration_ms,mp_cost,hit_times_ms\n"

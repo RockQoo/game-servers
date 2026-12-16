@@ -92,7 +92,7 @@ public sealed class ClientZoneBytesTests
 
     [TestMethod]
     public void Z2CSkillNotify() =>
-        PacketBytes.Check(new Packets.Z2CSkillNotify(-1000000007001L, 2000000014001L, (byte)4, SkillPhase.CastCancel, -500016, new Packets.Position(6.5f, -7.75f), new Packets.Position(8.0f, -9.25f)), "A7D45A2B17FFFFFFB1564AA9D10100000401D05EF8FF0000D0400000F8C000000041000014C1");
+        PacketBytes.Check(new Packets.Z2CSkillNotify(-1000000007001L, 2000000014001L, (byte)4, SkillPhase.Move, -500016, new Packets.Position(6.5f, -7.75f), new Packets.Position(8.0f, -9.25f)), "A7D45A2B17FFFFFFB1564AA9D10100000405D05EF8FF0000D0400000F8C000000041000014C1");
 
     [TestMethod]
     public void Z2CRespawnNotify() =>

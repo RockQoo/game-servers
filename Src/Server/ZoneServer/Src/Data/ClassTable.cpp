@@ -44,23 +44,34 @@ void ClassTable::OnLoaded(const Core::CsvFile& file)
     }
 }
 
-// 전제: ref 검사 뒤라 기술 id 는 skills.csv 에 있다.
+// 전제: ref 검사 뒤라 기술 id 는 skills.csv 에 있다. 개수 상한은 생성 코드가 이미 봤다(maxCount).
 void ClassTable::PostLoad(const GameData& data)
 {
     for (const auto [rowIndex, row] : std::views::enumerate(_rows))
     {
         auto& spec = *std::ranges::find(_specs, row.id, &ClassSpec::classId);
-        spec.skillCount = static_cast<uint8_t>(row.skills.size());
-        for (const auto [index, id] : std::views::enumerate(row.skills))
+        const auto line = static_cast<size_t>(rowIndex);
+        size_t slot = 0;
+        for (const auto id : row.basicSkills)
         {
             const auto* const skill = data.Get<Common::SkillSpec>(id);
-            // 첫 칸은 기본 공격(대상에게 쓰는 기술)이다. 자기 효과를 두면 기본 공격이 없어진다.
-            if (index == 0 && skill->IsSelf())
+            // 기본 공격은 대상에게 쓰는 기술이다. 자기 효과를 두면 기본 공격이 없어진다.
+            if (skill->IsSelf())
             {
-                Fail(std::format("{} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {}",
-                                 Where(static_cast<size_t>(rowIndex), "skills"), id));
+                Fail(std::format("{} 기본 공격은 자기 효과(self)일 수 없다: {}", Where(line, "basic_skills"), id));
             }
-            spec.skills[static_cast<size_t>(index)] = *skill;
+            spec.skills[slot++] = *skill;
         }
+        for (const auto id : row.skills)
+        {
+            if (std::ranges::contains(row.basicSkills, id))
+            {
+                Fail(std::format("{} 기본 공격(basic_skills)에 있는 기술을 퀵슬롯에 또 두었다: {}", Where(line, "skills"),
+                                 id));
+            }
+            spec.skills[slot++] = *data.Get<Common::SkillSpec>(id);
+        }
+        spec.basicSkillCount = static_cast<uint8_t>(row.basicSkills.size());
+        spec.skillCount = static_cast<uint8_t>(slot);
     }
 }

@@ -417,28 +417,42 @@ public sealed partial class Bot
     {
         if (notify.Caster == _myId)
         {
-            if (notify.Phase == SkillPhase.CastStart)
-            {
-                _cast.OnCastStart(notify.DurationMs,
-                    GameData.Instance.Get<SkillSpec>(notify.Skill)?.LastHitMs ?? 0, Now);
-            }
-            else if (notify.Phase == SkillPhase.CastCancel)
-            {
-                _cast.OnCastCancel();
-                Interlocked.Increment(ref Stats.CastsCanceled);
-            }
-            else if (notify.Phase == SkillPhase.EffectStart
-                && _selfSkill.OnEffectStart(notify.Skill, Now) is { } confirmed)
-            {
-                // 쿨다운은 받은 시각부터(서버보다 먼저 끝나지 않게)
-                _skillReadyTimes[confirmed.Slot] = confirmed.ReadyAt;
-                Interlocked.Increment(ref Stats.ReflectsUsed);
-            }
-
+            OnMySkillNotify(notify);
             return;
         }
 
         _warnings.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
+    }
+
+    private void OnMySkillNotify(Packets.Z2CSkillNotify notify)
+    {
+        if (notify.Phase == SkillPhase.CastStart)
+        {
+            _cast.OnCastStart(notify.DurationMs, GameData.Instance.Get<SkillSpec>(notify.Skill)?.LastHitMs ?? 0, Now);
+        }
+        else if (notify.Phase == SkillPhase.CastCancel)
+        {
+            _cast.OnCastCancel();
+            Interlocked.Increment(ref Stats.CastsCanceled);
+        }
+        else if (notify.Phase == SkillPhase.EffectStart && _selfSkill.OnEffectStart(notify.Skill, Now) is { } confirmed)
+        {
+            // 쿨다운은 받은 시각부터(서버보다 먼저 끝나지 않게)
+            _skillReadyTimes[confirmed.Slot] = confirmed.ReadyAt;
+            Interlocked.Increment(ref Stats.ReflectsUsed);
+        }
+        else if (notify.Phase == SkillPhase.Swing && GameData.Instance.Get<SkillSpec>(notify.Skill) is { } swung)
+        {
+            _cast.OnSwing(swung, Now);
+        }
+        else if (notify.Phase == SkillPhase.Move)
+        {
+            // 돌진·점멸: 넉백처럼 서버가 옮긴 자리를 되보낼 때까지 서버는 내 이동을 버린다.
+            (_x, _y) = (notify.AimAt.X, notify.AimAt.Y);
+            Send(PacketId.C2ZMove, Packets.Move(_x, _y));
+            _lastMoveSentAt = Now;
+            _moveAcks.Clear();
+        }
     }
 
     // 예고를 먼저 받았으면 그만큼 미리 본 것이다(화면 동기 측정).

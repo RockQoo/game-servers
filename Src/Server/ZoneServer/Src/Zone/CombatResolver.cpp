@@ -42,6 +42,34 @@ namespace
     {
         return std::chrono::milliseconds{spec.HitTimeMs(index)};
     }
+
+    // 여러 번 때리는 기술은 마지막 타격만 민다(샌드박스와 같다: 앞 타격에 밀면 다음 타격이 빗나간다).
+    [[nodiscard]] float KnockbackFor(const Common::SkillSpec& spec, const bool isLastHit) noexcept
+    {
+        return isLastHit ? spec.knockback : 0.0f;
+    }
+
+    // 존은 반열린 구간이라 끝 값은 옆 존 몫이다: 경계를 넘기면 존 이동 없이 옆 존 땅에 서 버린다.
+    constexpr float kEdgeInset = 0.01f;
+    [[nodiscard]] Common::Position ClampIntoZone(const ZoneDef& zone, const Common::Position at) noexcept
+    {
+        return Common::Position{std::clamp(at.x, zone.xMin, zone.xMax - kEdgeInset),
+                                 std::clamp(at.y, zone.yMin, zone.yMax - kEdgeInset)};
+    }
+
+    // 가까운 것부터 maxTargets 개. 0 = 제한 없음.
+    template <typename T>
+    void TrimToMaxTargets(std::vector<T>& hits, const uint8_t maxTargets)
+    {
+        if (maxTargets > 0 && hits.size() > maxTargets)
+        {
+            hits.resize(maxTargets);
+        }
+    }
+
+    constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
+    // 여러 개 쏘는 투사체는 보는 방향 가운데로 고르게 퍼진다.
+    constexpr float kSpreadCenterRatio = 0.5f;
 }
 
 std::expected<CombatResolver::Aim, Common::EAttackReject>
@@ -127,7 +155,8 @@ CombatResolver::Request(Unit& attacker, const Common::UnitId targetId, const Com
         .targetAt = aim->at,
         .route = aim->route,
         .isProjectile = spec.projectileSpeed > 0.0f,
-        .knockback = spec.knockback,
+        .knockback = KnockbackFor(spec, spec.HitCount() == 1),
+        .knockFrom = from,
     };
     const auto first = hit;
 
@@ -148,6 +177,7 @@ CombatResolver::Request(Unit& attacker, const Common::UnitId targetId, const Com
     for (size_t index = 0; index < spec.HitCount(); ++index)
     {
         hit.applyAt = now + HitOffset(spec, index) + flight;
+        hit.knockback = KnockbackFor(spec, index + 1 == spec.HitCount());
         _pendingHits.push_back(hit);
     }
     return first;
@@ -160,11 +190,23 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
     // 생존 확인은 켜기와 같은 잠금 안(TryBeginSelfEffect)이다: 따로 보면 그 사이에 쓰러진 채 켜진다.
     if (spec.IsSelf())
     {
+        // 점멸은 방향이 있어야 한다(몬스터처럼 방향 없이 부르면 거절).
+        const bool isBlink = spec.casterMove == Common::ESkillMove::Blink;
+        if (isBlink && !SkillArea::IsUnitDirection(aimDir))
+        {
+            return std::unexpected(Common::EAttackReject::BadAim);
+        }
         if (const auto begun = attacker.Get<CombatComponent>().WLock()->TryBeginSelfEffect(spec, now); !begun)
         {
             return std::unexpected(begun.error());
         }
         const auto at = attacker.GetPosition();
+        if (isBlink)
+        {
+            const Common::Position to{at.x + aimDir.x * spec.moveDistance, at.y + aimDir.y * spec.moveDistance};
+            (void)MoveCaster(attacker, spec, Common::UnitId{}, at, to, now);
+            return {};
+        }
         NotifySkill(attacker.GetUnitId(),
                     Common::Z2CSkillNotify{attacker.GetUnitId(), Common::UnitId{}, spec.id,
                                            Common::ESkillPhase::EffectStart, static_cast<int32_t>(spec.durationMs), at,
@@ -218,10 +260,15 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
     {
         return std::unexpected(begun.error());
     }
-
-    if (spec.castMs == 0 && !spec.HasDelayedHits())
+    // 돌진은 요청 순간 옮긴다(시전이 없는 기술만 -- SkillTable). 모양은 도착 자리에서 잰다.
+    if (spec.IsLunge())
     {
-        Fire(attacker, cast, now);
+        Lunge(attacker, cast, now);
+    }
+
+    if (spec.castMs == 0 && !cast.spec.HasDelayedHits())
+    {
+        Fire(attacker, cast, true, now);
         return {};
     }
 
@@ -250,12 +297,22 @@ CombatResolver::RequestSkill(Unit& attacker, const Common::UnitId targetId, cons
     return {};
 }
 
-void CombatResolver::Fire(Unit& attacker, const PendingCast& cast, const Clock::time_point now)
+void CombatResolver::Fire(Unit& attacker, const PendingCast& cast, const bool isLastHit, const Clock::time_point now)
 {
     const auto& spec = cast.spec;
+    if (spec.IsStraightProjectile())
+    {
+        FireProjectiles(attacker, cast, isLastHit, now);
+        return;
+    }
+    if (spec.shape == Common::ESkillShape::Chain)
+    {
+        FireChain(attacker, cast, now);
+        return;
+    }
     const auto area = SkillArea::For(spec, cast.casterAt, cast.aimAt);
     const auto targets = CollectAreaTargets(attacker, area);
-    (void)RequestArea(attacker, targets, spec.id, spec, area, EAreaCooldown::AlreadyUsed, now);
+    (void)RequestArea(attacker, targets, spec.id, spec, area, EAreaCooldown::AlreadyUsed, now, isLastHit);
 }
 
 std::vector<Common::UnitId> CombatResolver::CollectAreaTargets(const Unit& attacker, const SkillArea& area) const
@@ -304,69 +361,67 @@ int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common
     return RequestArea(attacker, targets, skill, spec, around, EAreaCooldown::UseIfHit, now);
 }
 
-int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets,
-                                    const Common::SkillId skill, const Common::SkillSpec& spec, const SkillArea& area,
-                                    const EAreaCooldown cooldown, const Clock::time_point now)
+std::vector<CombatResolver::AreaCandidate>
+CombatResolver::PickTargets(const Unit& attacker, const std::span<const Common::UnitId> targets,
+                            const SkillArea& area) const
 {
-    if (attacker.IsDead())
-    {
-        return 0;
-    }
-
-    struct Candidate
-    {
-        Common::UnitId id;
-        Common::Position at;
-        PendingHit::ERoute route;
-        float fromOrigin;
-    };
-
-    const auto from = attacker.GetPosition();
     const float lagSlack = LagSlackOf(attacker);
-    std::vector<Candidate> hits;
+    std::vector<AreaCandidate> candidates;
     for (const auto targetId : targets)
     {
         if (targetId == attacker.GetUnitId())
         {
             continue;
         }
-        Common::Position at{};
-        PendingHit::ERoute route = PendingHit::ERoute::Local;
-        float slack = lagSlack;
-        if (const auto target = _zone.Units().FindUnit(targetId))
+        if (auto candidate = FindCandidate(targetId, area, lagSlack))
         {
-            if (target->Find<CombatComponent>() == nullptr || target->IsDead())
-            {
-                continue;
-            }
-            at = target->GetPosition();
-        }
-        else if (const auto ghost = _zone.FindGhost(targetId); ghost && ghost->GetHp() > 0)
-        {
-            // 고스트 위치는 늦으므로 여유를 더한다.
-            at = ghost->GetPosition();
-            route = PendingHit::ERoute::Outgoing;
-            slack += Common::kGhostRangeSlack;
-        }
-        else
-        {
-            continue;
-        }
-        if (area.Contains(at, slack))
-        {
-            hits.push_back(Candidate{targetId, at, route, area.DistanceFromOrigin(at)});
+            candidates.push_back(*candidate);
         }
     }
 
-    // 같은 거리면 id 순서: 실행마다 같은 결과.
-    std::ranges::sort(hits, [](const Candidate& a, const Candidate& b)
+    std::ranges::sort(candidates, [](const AreaCandidate& a, const AreaCandidate& b)
     {
         return std::tie(a.fromOrigin, a.id) < std::tie(b.fromOrigin, b.id);
     });
-    if (spec.maxTargets > 0 && hits.size() > spec.maxTargets)
+    return candidates;
+}
+
+std::optional<CombatResolver::AreaCandidate>
+CombatResolver::FindCandidate(const Common::UnitId targetId, const SkillArea& area, const float lagSlack) const
+{
+    std::optional<AreaCandidate> candidate;
+    if (const auto target = _zone.Units().FindUnit(targetId))
     {
-        hits.resize(spec.maxTargets);
+        if (target->Find<CombatComponent>() != nullptr && !target->IsDead())
+        {
+            candidate = AreaCandidate{targetId, target->GetPosition(), PendingHit::ERoute::Local, 0.0f, lagSlack};
+        }
     }
+    else if (const auto ghost = _zone.FindGhost(targetId); ghost && ghost->GetHp() > 0)
+    {
+        // 고스트 위치는 늦으므로 여유를 더한다.
+        candidate = AreaCandidate{targetId, ghost->GetPosition(), PendingHit::ERoute::Outgoing, 0.0f,
+                                  lagSlack + Common::kGhostRangeSlack};
+    }
+    if (!candidate || !area.Contains(candidate->at, candidate->slack))
+    {
+        return std::nullopt;
+    }
+    candidate->fromOrigin = area.DistanceFromOrigin(candidate->at);
+    return candidate;
+}
+
+int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common::UnitId> targets,
+                                    const Common::SkillId skill, const Common::SkillSpec& spec, const SkillArea& area,
+                                    const EAreaCooldown cooldown, const Clock::time_point now, const bool isLastHit)
+{
+    if (attacker.IsDead())
+    {
+        return 0;
+    }
+
+    auto hits = PickTargets(attacker, targets, area);
+    TrimToMaxTargets(hits, spec.maxTargets);
 
     if (hits.empty())
     {
@@ -378,6 +433,9 @@ int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common
         return 0;
     }
 
+    const auto from = attacker.GetPosition();
+    // 원은 중심에서 밀어낸다(끌기는 중심으로). 시전자 둘레 원은 중심이 곧 시전자다.
+    const auto knockFrom = area.shape == Common::ESkillShape::Circle ? area.origin : from;
     std::scoped_lock lock(_pendingMutex);
     for (const auto& hit : hits)
     {
@@ -390,10 +448,202 @@ int32_t CombatResolver::RequestArea(Unit& attacker, const std::span<const Common
             .attackerAt = from,
             .targetAt = hit.at,
             .route = hit.route,
-            .knockback = spec.knockback,
+            .knockback = KnockbackFor(spec, isLastHit),
+            .knockFrom = knockFrom,
         });
     }
     return static_cast<int32_t>(hits.size());
+}
+
+void CombatResolver::FireProjectiles(Unit& attacker, const PendingCast& cast, const bool isLastHit,
+                                     const Clock::time_point now)
+{
+    if (attacker.IsDead())
+    {
+        return;
+    }
+    const auto& spec = cast.spec;
+    const auto base = SkillArea::For(spec, cast.casterAt, cast.aimAt);
+    for (uint8_t index = 0; index < spec.count; ++index)
+    {
+        const float spread = spec.count > 1
+            ? spec.spreadDeg * (static_cast<float>(index) / static_cast<float>(spec.count - 1) - kSpreadCenterRatio)
+            : 0.0f;
+        FireProjectile(attacker, spec, base.Rotated(spread * kDegToRad), isLastHit, now);
+    }
+}
+
+void CombatResolver::FireProjectile(const Unit& attacker, const Common::SkillSpec& spec, const SkillArea& area,
+                                    const bool isLastHit, const Clock::time_point now)
+{
+    const auto from = attacker.GetPosition();
+    auto hits = PickTargets(attacker, CollectAreaTargets(attacker, area), area);
+    TrimToMaxTargets(hits, spec.maxTargets);
+    NotifyLaunch(attacker.GetUnitId(), spec, area, hits);
+
+    std::scoped_lock lock(_pendingMutex);
+    for (const auto& hit : hits)
+    {
+        _pendingHits.push_back(PendingHit{
+            .attacker = attacker.GetUnitId(),
+            .target = hit.id,
+            .skill = spec.id,
+            .damage = spec.damage,
+            .applyAt = now + FlightTime(spec, hit.fromOrigin),
+            .attackerAt = from,
+            .targetAt = hit.at,
+            .route = hit.route,
+            .isProjectile = true,
+            .knockback = KnockbackFor(spec, isLastHit),
+            .knockFrom = from,
+        });
+    }
+}
+
+void CombatResolver::NotifyLaunch(const Common::UnitId caster, const Common::SkillSpec& spec, const SkillArea& area,
+                                  const std::span<const AreaCandidate> hits) const
+{
+    // 빗나가면 끝까지, 관통이 아니면 처음 맞은 자리에서 멈춘다(둘레가 그리는 길이).
+    const bool isStopped = !hits.empty() && spec.maxTargets == 1;
+    const float travel = isStopped ? hits.front().fromOrigin : spec.size;
+    const Common::Position end{area.origin.x + area.dirX * travel, area.origin.y + area.dirY * travel};
+    NotifySkill(caster, Common::Z2CSkillNotify{caster, hits.empty() ? Common::UnitId{} : hits.front().id, spec.id,
+                                               Common::ESkillPhase::Launch,
+                                               static_cast<int32_t>(FlightTime(spec, travel).count()), area.origin,
+                                               end});
+}
+
+void CombatResolver::FireChain(Unit& attacker, const PendingCast& cast, const Clock::time_point now)
+{
+    if (attacker.IsDead())
+    {
+        return;
+    }
+    const auto hops = PickChain(attacker, cast);
+    const auto& spec = cast.spec;
+    const auto from = attacker.GetPosition();
+    std::scoped_lock lock(_pendingMutex);
+    auto damage = static_cast<float>(spec.damage);
+    auto knockFrom = from;
+    for (const auto [step, hit] : std::views::enumerate(hops))
+    {
+        _pendingHits.push_back(PendingHit{
+            .attacker = attacker.GetUnitId(),
+            .target = hit.id,
+            .skill = spec.id,
+            .damage = static_cast<int32_t>(std::lround(damage)),
+            .applyAt = now + std::chrono::milliseconds{Common::kChainStepMs * step},
+            .attackerAt = from,
+            .targetAt = hit.at,
+            .route = hit.route,
+            .knockback = spec.knockback,
+            .knockFrom = knockFrom,
+        });
+        damage *= Common::kChainDamageFalloff;
+        knockFrom = hit.at;
+    }
+}
+
+std::vector<CombatResolver::AreaCandidate> CombatResolver::PickChain(const Unit& attacker,
+                                                                     const PendingCast& cast) const
+{
+    const auto& spec = cast.spec;
+    const auto front = SkillArea::For(spec, cast.casterAt, cast.aimAt);
+    // 모든 대상은 시전자에서 사거리 안이다: 그래야 시전자 Near 로 다 찾고 닿는 곳 상한(Reach = range)을 지킨다.
+    const SkillArea reach{.shape = Common::ESkillShape::Circle, .origin = cast.casterAt, .size = spec.range};
+    auto candidates = PickTargets(attacker, CollectAreaTargets(attacker, reach), reach);
+
+    // 첫 대상은 앞쪽 부채꼴 안에서 시전자에 가장 가까운 것. 후보는 이미 가까운 순서다.
+    auto next = std::ranges::find_if(candidates, [&front](const auto& c) { return front.Contains(c.at, c.slack); });
+    std::vector<AreaCandidate> hops;
+    while (next != candidates.end() && hops.size() < spec.count)
+    {
+        hops.push_back(*next);
+        candidates.erase(next);
+        const auto previous = hops.back().at;
+        next = std::ranges::min_element(candidates, {}, [previous](const AreaCandidate& candidate)
+        {
+            return Distance(previous, candidate.at);
+        });
+        if (next != candidates.end() && Distance(previous, next->at) > spec.chainRange + next->slack)
+        {
+            next = candidates.end();
+        }
+    }
+    return hops;
+}
+
+void CombatResolver::Lunge(Unit& caster, PendingCast& cast, const Clock::time_point now)
+{
+    auto& spec = cast.spec;
+    const float dx = cast.aimAt.x - cast.casterAt.x;
+    const float dy = cast.aimAt.y - cast.casterAt.y;
+    const float length = std::hypot(dx, dy);
+    if (length <= 0.0f)
+    {
+        return;
+    }
+    const float dirX = dx / length;
+    const float dirY = dy / length;
+
+    const auto [travel, isTouching] = FindLungeStop(caster, cast.casterAt, dirX, dirY, spec.moveDistance);
+    const Common::Position wanted{cast.casterAt.x + dirX * travel, cast.casterAt.y + dirY * travel};
+    const auto to = MoveCaster(caster, spec, cast.target, cast.casterAt, wanted, now);
+    const float moved = Distance(cast.casterAt, to);
+    cast.aimAt = Common::Position{cast.aimAt.x + (to.x - cast.casterAt.x), cast.aimAt.y + (to.y - cast.casterAt.y)};
+    cast.casterAt = to;
+
+    // 방패 돌진: 닿는 순간 첫 타격(그리는 이동 구간에서 닿는 거리만큼 간 때). 원래 첫 타격보다 늦으면 그대로.
+    if (spec.casterMove == Common::ESkillMove::Charge && isTouching && spec.hitCount > 0)
+    {
+        const float ratio = spec.moveDistance > 0.0f ? moved / spec.moveDistance : 0.0f;
+        const auto contactMs = spec.moveFromMs
+            + static_cast<int32_t>(std::lround(ratio * static_cast<float>(spec.moveToMs - spec.moveFromMs)));
+        spec.hitTimesMs[0] = std::min(spec.hitTimesMs[0], contactMs);
+    }
+}
+
+CombatResolver::LungeStop CombatResolver::FindLungeStop(const Unit& caster, const Common::Position from,
+                                                        const float dirX, const float dirY,
+                                                        const float moveDistance) const
+{
+    // 이동 거리 + 접촉 거리, 폭 접촉 거리 안에서 가장 앞 것.
+    const SkillArea path{.shape = Common::ESkillShape::Line, .origin = from, .dirX = dirX, .dirY = dirY,
+                         .size = moveDistance + Common::kLungeContactDistance,
+                         .halfWidth = Common::kLungeContactDistance};
+    LungeStop stop{.travel = moveDistance, .isTouching = false};
+    for (const auto& candidate : PickTargets(caster, CollectAreaTargets(caster, path), path))
+    {
+        const float along = (candidate.at.x - from.x) * dirX + (candidate.at.y - from.y) * dirY;
+        if (along > 0.0f && along - Common::kLungeContactDistance < stop.travel)
+        {
+            stop = LungeStop{.travel = std::max(0.0f, along - Common::kLungeContactDistance), .isTouching = true};
+        }
+    }
+    return stop;
+}
+
+Common::Position CombatResolver::MoveCaster(Unit& caster, const Common::SkillSpec& spec, const Common::UnitId target,
+                                            const Common::Position from, const Common::Position to,
+                                            const Clock::time_point now)
+{
+    const auto at = ClampIntoZone(_zone.GetDef(), to);
+    if (at.x == from.x && at.y == from.y)
+    {
+        return from;
+    }
+    // 통지가 옮기기보다 먼저다: 본인이 되보낼 좌표를 받기 전에 다음 틱 이동 통지가 먼저 닿아도 같은 자리다.
+    NotifySkill(caster.GetUnitId(), Common::Z2CSkillNotify{caster.GetUnitId(), target, spec.id,
+                                                           Common::ESkillPhase::Move, spec.moveToMs, from, at});
+    if (caster.IsPlayer())
+    {
+        caster.Get<MoveComponent>().WLock()->ForcePosition(at, now);
+    }
+    else
+    {
+        caster.Get<MoveComponent>().WLock()->Teleport(at.x, at.y);
+    }
+    return at;
 }
 
 void CombatResolver::NotifySkill(const Common::UnitId caster, const Common::Z2CSkillNotify& notify) const
@@ -583,8 +833,8 @@ Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit, 
     }
 
     const auto from = target.GetPosition();
-    const auto dx = from.x - hit.attackerAt.x;
-    const auto dy = from.y - hit.attackerAt.y;
+    const auto dx = from.x - hit.knockFrom.x;
+    const auto dy = from.y - hit.knockFrom.y;
     const auto distance = std::hypot(dx, dy);
     // 밀 방향을 못 정하면 밀지 않는다. 알림의 knockTo == targetAt 이면 클라이언트는 밀린 것으로 보지 않는다.
     if (distance < kMinKnockDirectionDistance)
@@ -592,15 +842,12 @@ Common::Position CombatResolver::KnockBack(Unit& target, const PendingHit& hit, 
         return hit.targetAt;
     }
 
-    // 끌어당기기는 공격자를 지나쳐 뒤로 넘어가지 않게 이만큼 앞에서 멈춘다.
+    // 끌어당기기는 기준(공격자·원 중심)을 지나쳐 뒤로 넘어가지 않게 이만큼 앞에서 멈춘다.
     constexpr float kPullStopGap = 3.0f;
     const auto move = hit.knockback > 0.0f ? hit.knockback
                                            : -std::min(-hit.knockback, std::max(0.0f, distance - kPullStopGap));
-    // 존은 반열린 구간이라 끝 값은 옆 존 몫이다: 경계를 넘기면 존 이동 없이 옆 존 땅에 서 버린다.
-    const auto& zone = _zone.GetDef();
-    constexpr float kEdgeInset = 0.01f;
-    const Common::Position to{std::clamp(from.x + dx / distance * move, zone.xMin, zone.xMax - kEdgeInset),
-                              std::clamp(from.y + dy / distance * move, zone.yMin, zone.yMax - kEdgeInset)};
+    const auto to = ClampIntoZone(_zone.GetDef(),
+                                  Common::Position{from.x + dx / distance * move, from.y + dy / distance * move});
     // 실제로 옮기지 않은 넉백(이미 3 안의 끌기, 존 끝에서 바깥으로 밀기)은 위치 보정을 걸지 않는다.
     // 걸면 클라이언트는 자리가 그대로라 되보내지 않고, 서버는 그 플레이어의 이동을 1초 동안 버린다(리뷰 G1).
     if (to.x == from.x && to.y == from.y)
@@ -725,7 +972,7 @@ bool CombatResolver::TryFireDueHits(Unit& caster, PendingCast& cast, const Clock
     while (cast.nextHit < spec.HitCount() && cast.castEndAt + HitOffset(spec, cast.nextHit) <= now)
     {
         ++cast.nextHit;
-        Fire(caster, cast, now);
+        Fire(caster, cast, cast.nextHit == spec.HitCount(), now);
     }
     if (cast.nextHit < spec.HitCount())
     {

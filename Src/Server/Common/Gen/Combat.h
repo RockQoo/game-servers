@@ -24,7 +24,9 @@ namespace Common
     //   Circle  중심에서 반지름 size 안. 중심은 origin(시전자 자신 또는 시전 시작 때의 대상 위치)
     //   Fan     시전자에서 대상 쪽으로 반지름 size, 전체 각 angleDeg 의 부채꼴
     //   Line    시전자에서 대상 쪽으로 길이 size, 폭 width 의 직사각형
-    //   Self    시전자 자신에게 거는 효과(effect). 대상·범위·피해가 없다(반사 처치 -- Docs/farming.html)
+    //   Self    시전자 자신에게 거는 효과(effect) 또는 점멸(caster_move blink). 대상·범위·피해가 없다(반사 처치 -- Docs/farming.html)
+    //   Chain   연쇄: 보는 방향 부채꼴(range, angleDeg) 안 가장 가까운 대상에서 chainRange 안 다음 대상으로 count 번(같은 대상 두 번 없음).
+    //           모든 대상은 시전자에서 range 안이다(시전자 Near 로 찾는다)
     enum class ESkillShape : uint8_t
     {
         Single = 0,
@@ -32,6 +34,21 @@ namespace Common
         Fan = 2,
         Line = 3,
         Self = 4,
+        Chain = 5,
+    };
+
+    // 기술이 시전자를 옮기는 방식(skills.csv caster_move). 서버가 요청 순간 옮기고(넉백과 같은 MoveComponent::ForcePosition, 보정 기다림 Knocked)
+    // 둘레에 Z2CSkillNotify Move(aimAt = 도착 자리)를 보낸다. 본인 클라이언트·봇은 그 좌표를 바로 되보내야 이동이 다시 받아들여진다.
+    // 존 밖으로는 옮기지 않는다(존 끝에서 멈춘다 -- 존 이동은 걸어서만).
+    enum class ESkillMove : uint8_t
+    {
+        None = 0,
+        // 보는 방향으로 move_distance 만큼 돌진(동작 move_from_ms~move_to_ms 동안 그린다). 앞 대상에 닿으면(LungeContactDistance) 그 앞에서 멈춘다
+        Lunge = 1,
+        // Lunge 와 같고, 돌진 중 대상에 닿으면 첫 타격을 닿는 순간으로 당긴다(방패 돌진)
+        Charge = 2,
+        // 보는 방향으로 move_distance 앞에 순간 이동(판정 없음, self 모양). move_from_ms 에 사라졌다 나타난다(그리기만)
+        Blink = 3,
     };
 
     // 자기 효과 기술(Self)이 거는 효과. 지속 시간은 SkillSpec::durationMs.
@@ -87,10 +104,13 @@ namespace Common
         // 공격 동작을 시작했다(시전이 끝났거나 시전 없는 기술). durationMs = 첫 타격까지. 첫 타격 시각(skills.csv hit_times_ms)이 0 보다 클 때만 온다 --
         // 0 이면 결과(Z2CAttackNotify)가 곧 오므로 둘레는 결과를 받고 동작을 튼다. 타격마다 결과가 따로 온다
         Swing = 4,
+        // 기술이 시전자를 옮겼다(돌진·점멸, skills.csv caster_move). casterAt = 출발, aimAt = 도착, durationMs = 동작 시작부터 이동이 끝나는 때(move_to_ms).
+        // 서버는 이미 도착 자리로 옮겼다. 시전자 본인은 aimAt 을 바로 되보낸다(넉백 knockTo 와 같다)
+        Move = 5,
     };
 
     // ESkillPhase 의 값 전부(선언 순서). yml 에 값을 더하면 이 목록도 같이 늘어난다.
-    inline constexpr std::array kESkillPhaseValues{ESkillPhase::CastStart, ESkillPhase::CastCancel, ESkillPhase::Launch, ESkillPhase::EffectStart, ESkillPhase::Swing};
+    inline constexpr std::array kESkillPhaseValues{ESkillPhase::CastStart, ESkillPhase::CastCancel, ESkillPhase::Launch, ESkillPhase::EffectStart, ESkillPhase::Swing, ESkillPhase::Move};
 
     // 받은 값(와이어·DB·csv)이 정의 안인지. 값을 더하면 같이 늘어나 손으로 따라 고칠 곳이 없다.
     [[nodiscard]] constexpr bool IsKnown(const ESkillPhase value) noexcept
@@ -102,6 +122,7 @@ namespace Common
         case ESkillPhase::Launch:
         case ESkillPhase::EffectStart:
         case ESkillPhase::Swing:
+        case ESkillPhase::Move:
             return true;
         }
         return false;
@@ -114,9 +135,23 @@ namespace Common
     // 통지의 기술 번호로 이 값이 가고, 클라이언트는 "몬스터 공격"으로 그린다. skills.csv 의 id 는 이 값을 쓰지 않는다.
     inline constexpr SkillId kMonsterAttackSkill{255};
 
-    // 직업이 가질 수 있는 기술 수(classes.csv 의 skills 열). 첫 번째가 기본 공격이고, 클라이언트 단축키 1·2·3·4 가 차례로 맞는다.
-    // 4번 칸은 두 직업이 같이 쓰는 반사 처치다(2026-12-06, Docs/farming.html).
-    inline constexpr size_t kMaxClassSkills = 4;
+    // 직업이 가진 퀵슬롯 기술 수의 상한(classes.csv 의 skills 열, 기본 공격 제외). 퀵슬롯 1~0 중 5·6 은 물약이라 기술 칸은 8개이고,
+    // 나머지는 기술 창에서 바꿔 끼운다(클라이언트). 반사 처치(7)는 기사·마법사가 같이 쓰는 부하용 기술이다(Docs/farming.html).
+    inline constexpr size_t kMaxClassSkills = 12;
+
+    // 기본 공격(좌클릭) 연타 단계 수의 상한(classes.csv 의 basic_skills 열). 앞 동작이 끊을 수 있게 된 뒤 잠깐 안에 다시 누르면 다음 단계다(클라이언트가 고른다).
+    // 서버는 순서를 강제하지 않고 단계마다 쿨다운만 본다(한 단계만 되풀이해도 연타보다 세지 않게 쿨다운을 잡는다, skills.csv 머리말).
+    inline constexpr size_t kMaxClassBasicSkills = 3;
+
+    // 연쇄(Chain) 기술이 다음 대상으로 튈 때마다 늦어지는 시간. 첫 대상은 타격 시각에 맞는다
+    inline constexpr int64_t kChainStepMs = 100;
+
+    // 연쇄가 한 번 튈 때마다 피해에 곱하는 값(첫 대상 100%, 다음 80%, 64% ... 반올림)
+    inline constexpr float kChainDamageFalloff = 0.8f;
+
+    // 돌진(Lunge·Charge)이 앞 대상에 닿았다고 보는 중심 사이 거리(시전자 반지름 + 대상 반지름 + 틈, 샌드박스 0.4 + 0.5 + 0.35m x 4).
+    // 보는 방향으로 이 폭 안의 대상 중 가장 앞 것 이 거리 앞에서 멈춘다
+    inline constexpr float kLungeContactDistance = 5.0f;
 
     // 기술 하나가 때리는 타격 시각 수의 상한(skills.csv hit_times_ms). 타격마다 그때 모양 안 대상을 다시 찾아 판정한다
     // (서버는 고정 크기 배열로 들어 시전 대기열이 할당 없이 복사된다).

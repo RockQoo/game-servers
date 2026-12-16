@@ -33,6 +33,7 @@ namespace
     static_assert(kUnderlyingIs<Common::ESkillOrigin, uint8_t>);
     static_assert(kUnderlyingIs<Common::EAttackReject, uint8_t>);
     static_assert(kUnderlyingIs<Common::ESkillPhase, uint8_t>);
+    static_assert(kUnderlyingIs<Common::ESkillMove, uint8_t>);
 
     template <typename TEnum>
     constexpr auto U(const TEnum value) noexcept { return std::to_underlying(value); }
@@ -92,12 +93,14 @@ namespace
     static_assert(U(Common::EItemType::None) == 0 && U(Common::EItemType::Material) == 1
                   && U(Common::EItemType::Potion) == 2);
     static_assert(U(Common::ECharacterClass::None) == 0 && U(Common::ECharacterClass::Knight) == 1
-                  && U(Common::ECharacterClass::Mage) == 2);
+                  && U(Common::ECharacterClass::Mage) == 2 && U(Common::ECharacterClass::Archer) == 3);
 
     using namespace Common;
     static_assert(U(EUnitKind::Player) == 0 && U(EUnitKind::Monster) == 1 && U(EUnitKind::Loot) == 2);
     static_assert(U(ESkillShape::Single) == 0 && U(ESkillShape::Circle) == 1 && U(ESkillShape::Fan) == 2
-                  && U(ESkillShape::Line) == 3 && U(ESkillShape::Self) == 4);
+                  && U(ESkillShape::Line) == 3 && U(ESkillShape::Self) == 4 && U(ESkillShape::Chain) == 5);
+    static_assert(U(ESkillMove::None) == 0 && U(ESkillMove::Lunge) == 1 && U(ESkillMove::Charge) == 2
+                  && U(ESkillMove::Blink) == 3);
     static_assert(U(ESkillEffect::None) == 0 && U(ESkillEffect::ReflectKill) == 1);
     static_assert(U(ESkillOrigin::Self) == 0 && U(ESkillOrigin::Target) == 1);
     static_assert(U(EAttackReject::UnknownSkill) == 1 && U(EAttackReject::AttackerDead) == 2
@@ -106,11 +109,13 @@ namespace
                   && U(EAttackReject::Cooldown) == 6 && U(EAttackReject::Casting) == 7);
     static_assert(U(EAttackReject::NotEnoughMp) == 8 && U(EAttackReject::BadAim) == 9);
     static_assert(U(ESkillPhase::CastStart) == 0 && U(ESkillPhase::CastCancel) == 1 && U(ESkillPhase::Launch) == 2
-                  && U(ESkillPhase::EffectStart) == 3 && U(ESkillPhase::Swing) == 4);
+                  && U(ESkillPhase::EffectStart) == 3 && U(ESkillPhase::Swing) == 4 && U(ESkillPhase::Move) == 5);
 
     static_assert(std::is_same_v<decltype(kMaxChatBytes), const size_t> && kMaxChatBytes == 256);
     static_assert(std::is_same_v<decltype(kMaxBagSlots), const size_t> && kMaxBagSlots == 20);
-    static_assert(std::is_same_v<decltype(kMaxClassSkills), const size_t> && kMaxClassSkills == 4);
+    static_assert(std::is_same_v<decltype(kMaxClassSkills), const size_t> && kMaxClassSkills == 12);
+    static_assert(std::is_same_v<decltype(kMaxClassBasicSkills), const size_t> && kMaxClassBasicSkills == 3);
+    static_assert(kChainStepMs == 100 && kChainDamageFalloff == 0.8f && kLungeContactDistance == 5.0f);
     static_assert(std::is_same_v<decltype(kMonsterAttackSkill), const SkillId> && kMonsterAttackSkill == SkillId{255});
     static_assert(kPickupRange == 3.0f && kMaxPlayerMoveSpeed == 30.0f && kGhostRangeSlack == 3.0f
                   && kCastMoveTolerance == 0.25f);

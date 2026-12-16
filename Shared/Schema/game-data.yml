@@ -302,7 +302,8 @@ tables:
     key: id
     doc: |
       직업. id 는 Common::ECharacterClass 값(DB players.class_id·로그인 패킷·플레이어 출현 variant).
-      표 안 검사(OnLoaded): key 가 코드의 직업 이름과 맞나, 코드의 직업이 전부 있나. 표 사이(PostLoad): 첫 기술(기본 공격)은 self 금지, 기술 수치 채우기.
+      표 안 검사(OnLoaded): key 가 코드의 직업 이름과 맞나, 코드의 직업이 전부 있나. 표 사이(PostLoad): 기본 공격(basic_skills)은 self 금지,
+      기본 공격과 퀵슬롯 기술이 겹치지 않나, 기술 수치 채우기.
     cpp:
       row: ClassRow
       spec: { type: ClassSpec, key: classId }
@@ -319,7 +320,7 @@ tables:
         label: 직업 id
       - name: key
         type: string
-        doc: 코드의 직업 이름(knight·mage). id 와 어긋나면 뜨지 않는다
+        doc: 코드의 직업 이름(knight·mage·archer). id 와 어긋나면 뜨지 않는다
       - name: name
         type: string
         cpp: false
@@ -358,17 +359,28 @@ tables:
         max: 100000
         default: 0
         doc: 자연 회복 한 번에 차는 MP. 열이 없으면 0
+      - name: basic_skills
+        type: list<SkillId>
+        cs: BasicSkillIds
+        min: 1
+        max: 254
+        minCount: 1
+        maxCount: MaxClassBasicSkills
+        unique: true
+        ref: skills
+        label: 기본 공격
+        doc: 기본 공격(좌클릭) 연타 단계(skills.csv id, | 로 1~MaxClassBasicSkills개, 단계 순서). 하나면 연타 없이 그 기술만
       - name: skills
         type: list<SkillId>
         cs: SkillIds
         min: 1
         max: 254
-        minCount: 1
+        minCount: 0
         maxCount: MaxClassSkills
         unique: true
         ref: skills
         label: 기술
-        doc: 이 직업의 기술(skills.csv id, | 로 1~4개). 첫 번째가 기본 공격, 단축키 1·2·3·4 순서
+        doc: 퀵슬롯에 올릴 수 있는 기술(skills.csv id, | 로 0~MaxClassSkills개, 기술 창 순서). 비면 기술 없는 직업(궁수)
 
   - name: skills
     csv: skills.csv
@@ -402,11 +414,11 @@ tables:
       - name: shape
         type: ESkillShape
         label: 모양
-        doc: single·circle·fan·line·self
+        doc: single·circle·fan·line·chain·self
       - name: origin
         type: ESkillOrigin
         label: 중심
-        doc: 원의 중심 self·target(single 은 target, fan·line 은 self)
+        doc: 원의 중심 self·target(single 은 target, fan·line·chain 은 self)
       - name: range
         type: float
         min: 0
@@ -472,7 +484,7 @@ tables:
         min: -30
         max: 30
         default: 0
-        doc: 맞은 몬스터를 옮기는 거리(공격자 반대쪽이 +, 공격자 쪽으로 끌어당기기가 -). 열이 없으면 0
+        doc: 맞은 몬스터를 옮기는 거리(+ 밀기, - 끌어당기기. 원은 원 중심, 그 밖은 공격자 기준). 여러 번 때리는 기술은 마지막 타격에만. 열이 없으면 0
       - name: clip
         type: string
         cpp: false
@@ -489,7 +501,51 @@ tables:
         doc: |
           동작을 시작하고(시전이 끝난 때, 시전이 없으면 요청 순간) 타격마다 닿는 시각(ms, | 로 1~MaxSkillHits개, 커지는 순서). 서버는 그 시각마다
           그때 모양 안의 대상을 다시 찾아 판정하고(한 대상은 그 대상), 클라이언트는 첫 값을 동작의 닿는 순간으로 쓴다(0 이면 클립 길이로 어림).
-          self 기술은 타격이 없어 0 하나
+          self 기술은 타격이 없어 0 하나(점멸은 사라지는 때 하나)
+      - name: count
+        type: uint8
+        min: 1
+        max: 8
+        default: 1
+        doc: 직선 투사체(line + projectile_speed)는 한 타격에 쏘는 개수(spread_deg 로 부채꼴), 연쇄(chain)는 맞는 대상 수(첫 대상 포함). 그 밖은 1. 열이 없으면 1
+      - name: spread_deg
+        type: float
+        cpp: spreadDeg
+        cs: SpreadDeg
+        min: 0
+        max: 180
+        default: 0
+        doc: 직선 투사체 여러 개(count > 1)가 퍼지는 전체 각(도). 보는 방향 가운데로 고르게. 열이 없으면 0
+      - name: chain_range
+        type: float
+        min: 0
+        max: 30
+        default: 0
+        doc: 연쇄(chain)가 앞 대상에서 다음 대상으로 튀는 거리. chain 만. 열이 없으면 0
+      - name: caster_move
+        type: ESkillMove
+        default: None
+        empty: None
+        label: 시전자 이동
+        doc: 기술이 시전자를 옮기는 방식(none·lunge·charge·blink). 열이 없거나 비면 none
+      - name: move_distance
+        type: float
+        min: 0
+        max: 40
+        default: 0
+        doc: 시전자를 옮기는 거리(caster_move 가 none 이 아니면 0 보다 크다). 열이 없으면 0
+      - name: move_from_ms
+        type: int32
+        min: 0
+        max: 5000
+        default: 0
+        doc: 동작 시작부터 이동을 그리기 시작하는 때(ms). 서버는 요청 순간 옮기고 이 값은 그리기·접촉 타격 시각 셈에만 쓴다. 열이 없으면 0
+      - name: move_to_ms
+        type: int32
+        min: 0
+        max: 5000
+        default: 0
+        doc: 동작 시작부터 이동이 끝나는 때(ms, move_from_ms 이상). 열이 없으면 0
 
   - name: levels
     csv: levels.csv

@@ -258,13 +258,24 @@ namespace
             "SELECT 0; END TRY BEGIN CATCH SELECT ERROR_NUMBER(); END CATCH;",
             kProbePlayerId, kProbePlayerName));
         EXPECT_EQ(rejected, kConstraintViolation) << "모르는 직업은 CHECK 에 걸린다";
+    }
 
-        const auto accepted = TryAndRollBack(std::format(
-            "INSERT INTO dbo.players (player_id, player_name, password_hash, class_id) "
-            "VALUES ({0}, N'{1}', N'-', {2}); "
-            "SELECT class_id FROM dbo.players WHERE player_id = {0};",
-            kProbePlayerId, kProbePlayerName, std::to_underlying(Common::ECharacterClass::Mage)));
-        EXPECT_EQ(accepted, std::to_underlying(Common::ECharacterClass::Mage)) << "코드의 직업은 들어간다";
+    TEST_F(PlayerClassDbTest, EveryPlayableClassPassesTheCheck)
+    {
+        // 직업을 늘리고 ck_players_class 교체 배치를 빠뜨리면 여기서 걸린다.
+        for (const auto value : Common::kECharacterClassValues)
+        {
+            if (!Common::IsPlayableClass(value))
+            {
+                continue;
+            }
+            const auto accepted = TryAndRollBack(std::format(
+                "INSERT INTO dbo.players (player_id, player_name, password_hash, class_id) "
+                "VALUES ({0}, N'{1}', N'-', {2}); "
+                "SELECT class_id FROM dbo.players WHERE player_id = {0};",
+                kProbePlayerId, kProbePlayerName, std::to_underlying(value)));
+            EXPECT_EQ(accepted, std::to_underlying(value)) << "코드의 직업은 들어간다";
+        }
     }
 
     // 두 번 돌리는 이유: setup-db.ps1 은 매번 전부 적용한다.

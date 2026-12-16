@@ -35,5 +35,6 @@ namespace Common
     static_assert(!IsPlayableClass(ECharacterClass::None));
     static_assert(ClassKeyOf(ECharacterClass::Knight) == "knight");
     static_assert(ClassKeyOf(ECharacterClass::Mage) == "mage");
+    static_assert(ClassKeyOf(ECharacterClass::Archer) == "archer");
     static_assert(ClassKeyOf(ECharacterClass::None).empty());
 }

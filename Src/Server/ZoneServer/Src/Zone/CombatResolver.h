@@ -33,8 +33,10 @@ struct PendingHit final
     ERoute route{ERoute::Local};
     // 쏜 뒤 공격자가 죽어도 닿는다
     bool isProjectile{};
-    // 기술 표 값(Incoming 은 0 -- KnockBack)
+    // 기술 표 값(Incoming 은 0 -- KnockBack). 여러 번 때리는 기술은 마지막 타격에만 싣는다
     float knockback{};
+    // 미는 방향의 기준(여기서 지금 대상 쪽으로 민다). 원 모양은 원 중심, 그 밖은 공격자 위치
+    Common::Position knockFrom{};
 };
 
 // 범위 기술만(한 대상 기술은 시전이 없다). 시전 시작 때 정한 조준을 끝까지 쓴다.
@@ -46,8 +48,9 @@ struct PendingCast final
     Unit::WPtr casterObject;
     // 대상 없는 기술(시전자 둘레 원)은 0
     Common::UnitId target{};
+    // 돌진(Charge)이 닿으면 첫 타격 시각을 당긴 사본이다(RequestSkill)
     Common::SkillSpec spec{};
-    // 여기서 kCastMoveTolerance 넘게 움직이면 취소
+    // 여기서 kCastMoveTolerance 넘게 움직이면 취소. 돌진 기술은 돌진이 끝난 자리(모양의 시작)
     Common::Position casterAt{};
     // 사거리 안으로 당긴 대상 위치. 대상 없는 원(시전자 둘레)은 시전자 자리, 대상 없는 조준 기술은 보는 방향으로 range 앞
     Common::Position aimAt{};
@@ -99,9 +102,10 @@ public:
         UseIfHit,
         AlreadyUsed,
     };
+    // isLastHit 가 아니면 밀지 않는다(여러 번 때리는 기술은 마지막 타격에만 넉백).
     int32_t RequestArea(Unit& attacker, std::span<const Common::UnitId> targets, const Common::SkillId skill,
                         const Common::SkillSpec& spec, const SkillArea& area, const EAreaCooldown cooldown,
-                        const Clock::time_point now);
+                        const Clock::time_point now, const bool isLastHit = true);
 
     // 공격자 둘레 원(반지름 spec.range), UseIfHit. 테스트가 모양 없이 여러 대상 판정을 본다.
     int32_t RequestArea(Unit& attacker, std::span<const Common::UnitId> targets, const Common::SkillId skill,
@@ -148,12 +152,57 @@ private:
         PendingHit::ERoute route{PendingHit::ERoute::Local};
     };
 
+    // 모양 안에 든 대상(살아 있는 이 존 유닛 또는 고스트). slack = 그 대상에 준 여유(고스트는 + kGhostRangeSlack).
+    struct AreaCandidate
+    {
+        Common::UnitId id;
+        Common::Position at;
+        PendingHit::ERoute route;
+        float fromOrigin;
+        float slack;
+    };
+
+    // 모양 중심(직선은 시작)에서 가까운 순서. 같은 거리면 id 순서라 실행마다 같다.
+    [[nodiscard]] std::vector<AreaCandidate> PickTargets(const Unit& attacker, std::span<const Common::UnitId> targets,
+                                                         const SkillArea& area) const;
+    // 살아 있고 모양 안이면 후보(고스트는 여유를 더한다).
+    [[nodiscard]] std::optional<AreaCandidate> FindCandidate(Common::UnitId targetId, const SkillArea& area,
+                                                             float lagSlack) const;
+
+    // 직선 투사체: 쏘는 지금 직선 위 대상을 정해(관통이 아니면 처음 닿는 하나) 거리 / 속도 뒤에 맞힌다(샌드박스 판정과 같다).
+    void FireProjectiles(Unit& attacker, const PendingCast& cast, const bool isLastHit, const Clock::time_point now);
+    void NotifyLaunch(Common::UnitId caster, const Common::SkillSpec& spec, const SkillArea& area,
+                      std::span<const AreaCandidate> hits) const;
+    void FireProjectile(const Unit& attacker, const Common::SkillSpec& spec, const SkillArea& area,
+                        const bool isLastHit, const Clock::time_point now);
+
+    // 연쇄: 보는 쪽 부채꼴 안 가장 가까운 대상 -> 앞 대상에서 chainRange 안 가장 가까운 다음 대상, 모두 시전자에서 range 안.
+    void FireChain(Unit& attacker, const PendingCast& cast, const Clock::time_point now);
+    [[nodiscard]] std::vector<AreaCandidate> PickChain(const Unit& attacker, const PendingCast& cast) const;
+
+    // 돌진: 보는 방향으로 moveDistance, 앞 대상에 닿으면(kLungeContactDistance) 그 앞에서 멈춘다. 옮겼으면 cast 의 시작·조준을
+    // 도착 자리로 옮기고, Charge 가 닿았으면 첫 타격을 닿는 순간으로 당긴다.
+    void Lunge(Unit& caster, PendingCast& cast, const Clock::time_point now);
+    struct LungeStop
+    {
+        float travel;
+        bool isTouching;
+    };
+    // 보는 방향 dir 로 가다 앞 대상에 닿으면 멈추는 거리. 고스트도 막는다(경계 너머 몬스터).
+    [[nodiscard]] LungeStop FindLungeStop(const Unit& caster, Common::Position from, float dirX, float dirY,
+                                          float moveDistance) const;
+
+    // 서버가 시전자를 옮긴다(넉백과 같은 ForcePosition: 본인이 되보낼 때까지 그 전 이동을 버린다). 존 안으로 자른 도착 자리를 둘레에
+    // Z2CSkillNotify Move 로 알리고 돌려준다. 못 옮기면(방향 없음·제자리) from 그대로이고 알리지 않는다.
+    Common::Position MoveCaster(Unit& caster, const Common::SkillSpec& spec, const Common::UnitId target,
+                                const Common::Position from, const Common::Position to, const Clock::time_point now);
+
     // 거절 이유 순서는 대상 -> 대상 생존 -> 사거리.
     [[nodiscard]] std::expected<Aim, Common::EAttackReject>
     FindAim(const Unit& attacker, const Common::UnitId targetId, const float range) const;
 
-    // 쿨다운은 이미 썼다.
-    void Fire(Unit& attacker, const PendingCast& cast, const Clock::time_point now);
+    // 쿨다운은 이미 썼다. isLastHit = 기술의 마지막 타격(넉백은 이때만).
+    void Fire(Unit& attacker, const PendingCast& cast, const bool isLastHit, const Clock::time_point now);
 
     // 끝났으면(취소·마지막 타격) true, 아직 시전·동작 중이면 false. 쏜 타격 수(cast.nextHit)를 고친다.
     [[nodiscard]] bool TryResolveCast(PendingCast& cast, const Clock::time_point now);

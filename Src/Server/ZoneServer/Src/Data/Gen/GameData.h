@@ -206,7 +206,7 @@ struct ClassRow
 
     // id(1~255)
     Common::ECharacterClass id{};
-    // key: 코드의 직업 이름(knight·mage). id 와 어긋나면 뜨지 않는다
+    // key: 코드의 직업 이름(knight·mage·archer). id 와 어긋나면 뜨지 않는다
     std::string key{};
     // hp(1~100000): 최대 HP
     int32_t hp{};
@@ -218,13 +218,16 @@ struct ClassRow
     int32_t hpRegen{};
     // mp_regen(0~100000, 열이 없으면 0): 자연 회복 한 번에 차는 MP. 열이 없으면 0
     int32_t mpRegen{};
-    // skills(항목 1~254, 1~MaxClassSkills개, | 로 구분, skills.csv 의 id): 이 직업의 기술(skills.csv id, | 로 1~4개). 첫 번째가 기본 공격, 단축키 1·2·3·4 순서
+    // basic_skills(항목 1~254, 1~MaxClassBasicSkills개, | 로 구분, skills.csv 의 id): 기본 공격(좌클릭) 연타 단계(skills.csv id, | 로 1~MaxClassBasicSkills개, 단계 순서). 하나면 연타 없이 그 기술만
+    std::vector<Common::SkillId> basicSkills{};
+    // skills(항목 1~254, 0~MaxClassSkills개, | 로 구분, skills.csv 의 id): 퀵슬롯에 올릴 수 있는 기술(skills.csv id, | 로 0~MaxClassSkills개, 기술 창 순서). 비면 기술 없는 직업(궁수)
     std::vector<Common::SkillId> skills{};
 };
 
 // Shared/Data/classes.csv.
 // 직업. id 는 Common::ECharacterClass 값(DB players.class_id·로그인 패킷·플레이어 출현 variant).
-// 표 안 검사(OnLoaded): key 가 코드의 직업 이름과 맞나, 코드의 직업이 전부 있나. 표 사이(PostLoad): 첫 기술(기본 공격)은 self 금지, 기술 수치 채우기.
+// 표 안 검사(OnLoaded): key 가 코드의 직업 이름과 맞나, 코드의 직업이 전부 있나. 표 사이(PostLoad): 기본 공격(basic_skills)은 self 금지,
+// 기본 공격과 퀵슬롯 기술이 겹치지 않나, 기술 수치 채우기.
 class ClassTable final
 {
 public:
@@ -263,9 +266,9 @@ struct SkillRow
 
     // id(1~254)
     Common::SkillId id{};
-    // shape: single·circle·fan·line·self
+    // shape: single·circle·fan·line·chain·self
     Common::ESkillShape shape{};
-    // origin: 원의 중심 self·target(single 은 target, fan·line 은 self)
+    // origin: 원의 중심 self·target(single 은 target, fan·line·chain 은 self)
     Common::ESkillOrigin origin{};
     // range(0~100)
     float range{};
@@ -291,12 +294,26 @@ struct SkillRow
     int64_t durationMs{};
     // mp_cost(0~10000, 열이 없으면 0): 쓸 때 깎이는 MP(모자라면 NotEnoughMp 로 거절). 몬스터는 MP 가 없어 보지 않는다. 열이 없으면 0
     int32_t mpCost{};
-    // knockback(-30~30, 열이 없으면 0): 맞은 몬스터를 옮기는 거리(공격자 반대쪽이 +, 공격자 쪽으로 끌어당기기가 -). 열이 없으면 0
+    // knockback(-30~30, 열이 없으면 0): 맞은 몬스터를 옮기는 거리(+ 밀기, - 끌어당기기. 원은 원 중심, 그 밖은 공격자 기준). 여러 번 때리는 기술은 마지막 타격에만. 열이 없으면 0
     float knockback{};
     // hit_times_ms(항목 0~5000, 1~MaxSkillHits개, | 로 구분): 동작을 시작하고(시전이 끝난 때, 시전이 없으면 요청 순간) 타격마다 닿는 시각(ms, | 로 1~MaxSkillHits개, 커지는 순서). 서버는 그 시각마다
     // 그때 모양 안의 대상을 다시 찾아 판정하고(한 대상은 그 대상), 클라이언트는 첫 값을 동작의 닿는 순간으로 쓴다(0 이면 클립 길이로 어림).
-    // self 기술은 타격이 없어 0 하나
+    // self 기술은 타격이 없어 0 하나(점멸은 사라지는 때 하나)
     std::vector<int32_t> hitTimesMs{};
+    // count(1~8, 열이 없으면 1): 직선 투사체(line + projectile_speed)는 한 타격에 쏘는 개수(spread_deg 로 부채꼴), 연쇄(chain)는 맞는 대상 수(첫 대상 포함). 그 밖은 1. 열이 없으면 1
+    uint8_t count{};
+    // spread_deg(0~180, 열이 없으면 0): 직선 투사체 여러 개(count > 1)가 퍼지는 전체 각(도). 보는 방향 가운데로 고르게. 열이 없으면 0
+    float spreadDeg{};
+    // chain_range(0~30, 열이 없으면 0): 연쇄(chain)가 앞 대상에서 다음 대상으로 튀는 거리. chain 만. 열이 없으면 0
+    float chainRange{};
+    // caster_move(열이 없으면 None, 빈 칸이면 None): 기술이 시전자를 옮기는 방식(none·lunge·charge·blink). 열이 없거나 비면 none
+    Common::ESkillMove casterMove{};
+    // move_distance(0~40, 열이 없으면 0): 시전자를 옮기는 거리(caster_move 가 none 이 아니면 0 보다 크다). 열이 없으면 0
+    float moveDistance{};
+    // move_from_ms(0~5000, 열이 없으면 0): 동작 시작부터 이동을 그리기 시작하는 때(ms). 서버는 요청 순간 옮기고 이 값은 그리기·접촉 타격 시각 셈에만 쓴다. 열이 없으면 0
+    int32_t moveFromMs{};
+    // move_to_ms(0~5000, 열이 없으면 0): 동작 시작부터 이동이 끝나는 때(ms, move_from_ms 이상). 열이 없으면 0
+    int32_t moveToMs{};
 };
 
 // Shared/Data/skills.csv.

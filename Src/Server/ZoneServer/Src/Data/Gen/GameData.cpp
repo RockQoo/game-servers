@@ -50,10 +50,38 @@ namespace
         {
         case 1:
         case 2:
+        case 3:
             return static_cast<Common::ECharacterClass>(value);
         default:
             Fail(std::format("{} 코드에 없는 직업 id {}(Common::ECharacterClass 에 먼저 더한다)", line.Where("id"), value));
         }
+    }
+
+    // classes.csv basic_skills: | 로 구분한 목록
+    [[nodiscard]] std::vector<Common::SkillId> ReadClassesBasicSkills(const Core::CsvFile::Row& line)
+    {
+        std::vector<Common::SkillId> items;
+        for (const auto part : line.Text("basic_skills") | std::views::split('|'))
+        {
+            const std::string_view text(part.begin(), part.end());
+            int64_t value = 0;
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+            if (error != std::errc{} || end != text.data() + text.size() || value < 1 || value > 254)
+            {
+                Fail(std::format("{} 기본 공격 id 가 아니다: '{}'({}~{} 를 | 로 구분)", line.Where("basic_skills"), text, 1, 254));
+            }
+            const Common::SkillId item{static_cast<uint8_t>(value)};
+            if (std::ranges::contains(items, item))
+            {
+                Fail(std::format("{} 기본 공격 {} 가 두 번 있다", line.Where("basic_skills"), value));
+            }
+            items.push_back(item);
+        }
+        if (std::cmp_less(items.size(), 1) || std::cmp_greater(items.size(), static_cast<int64_t>(Common::kMaxClassBasicSkills)))
+        {
+            Fail(std::format("{} 기본 공격은 {}~{}개다: {}개", line.Where("basic_skills"), 1, static_cast<int64_t>(Common::kMaxClassBasicSkills), items.size()));
+        }
+        return items;
     }
 
     // classes.csv skills: | 로 구분한 목록
@@ -76,14 +104,14 @@ namespace
             }
             items.push_back(item);
         }
-        if (std::cmp_less(items.size(), 1) || std::cmp_greater(items.size(), static_cast<int64_t>(Common::kMaxClassSkills)))
+        if (std::cmp_less(items.size(), 0) || std::cmp_greater(items.size(), static_cast<int64_t>(Common::kMaxClassSkills)))
         {
-            Fail(std::format("{} 기술은 {}~{}개다: {}개", line.Where("skills"), 1, static_cast<int64_t>(Common::kMaxClassSkills), items.size()));
+            Fail(std::format("{} 기술은 {}~{}개다: {}개", line.Where("skills"), 0, static_cast<int64_t>(Common::kMaxClassSkills), items.size()));
         }
         return items;
     }
 
-    // skills.csv shape: single·circle·fan·line·self
+    // skills.csv shape: single·circle·fan·line·self·chain
     [[nodiscard]] Common::ESkillShape ReadSkillsShape(const Core::CsvFile::Row& line)
     {
         const auto text = line.Text("shape");
@@ -92,7 +120,8 @@ namespace
         if (text == "fan") { return Common::ESkillShape::Fan; }
         if (text == "line") { return Common::ESkillShape::Line; }
         if (text == "self") { return Common::ESkillShape::Self; }
-        Fail(std::format("{} 모르는 모양: '{}'(single·circle·fan·line·self)", line.Where("shape"), text));
+        if (text == "chain") { return Common::ESkillShape::Chain; }
+        Fail(std::format("{} 모르는 모양: '{}'(single·circle·fan·line·self·chain)", line.Where("shape"), text));
     }
 
     // skills.csv origin: self·target
@@ -134,6 +163,17 @@ namespace
             Fail(std::format("{} 타격 시각은 {}~{}개다: {}개", line.Where("hit_times_ms"), 1, static_cast<int64_t>(Common::kMaxSkillHits), items.size()));
         }
         return items;
+    }
+
+    // skills.csv caster_move: none·lunge·charge·blink
+    [[nodiscard]] Common::ESkillMove ReadSkillsCasterMove(const Core::CsvFile::Row& line)
+    {
+        const auto text = line.Text("caster_move");
+        if (text == "none") { return Common::ESkillMove::None; }
+        if (text == "lunge") { return Common::ESkillMove::Lunge; }
+        if (text == "charge") { return Common::ESkillMove::Charge; }
+        if (text == "blink") { return Common::ESkillMove::Blink; }
+        Fail(std::format("{} 모르는 시전자 이동: '{}'(none·lunge·charge·blink)", line.Where("caster_move"), text));
     }
 
     // items.csv item_type: none·material·potion
@@ -301,6 +341,7 @@ void ClassTable::Load(const Core::CsvFile& file)
         row.maxMp = !file.HasColumn("max_mp") ? 0 : static_cast<int32_t>(line.Int("max_mp", 0, 100000));
         row.hpRegen = !file.HasColumn("hp_regen") ? 0 : static_cast<int32_t>(line.Int("hp_regen", 0, 100000));
         row.mpRegen = !file.HasColumn("mp_regen") ? 0 : static_cast<int32_t>(line.Int("mp_regen", 0, 100000));
+        row.basicSkills = ReadClassesBasicSkills(line);
         row.skills = ReadClassesSkills(line);
         if (FindRow(row.id) != nullptr)
         {
@@ -354,6 +395,13 @@ void SkillTable::Load(const Core::CsvFile& file)
         row.mpCost = !file.HasColumn("mp_cost") ? 0 : static_cast<int32_t>(line.Int("mp_cost", 0, 10000));
         row.knockback = !file.HasColumn("knockback") ? 0.0f : line.Float("knockback", -30.0f, 30.0f);
         row.hitTimesMs = ReadSkillsHitTimesMs(line);
+        row.count = !file.HasColumn("count") ? 1 : static_cast<uint8_t>(line.Int("count", 1, 8));
+        row.spreadDeg = !file.HasColumn("spread_deg") ? 0.0f : line.Float("spread_deg", 0.0f, 180.0f);
+        row.chainRange = !file.HasColumn("chain_range") ? 0.0f : line.Float("chain_range", 0.0f, 30.0f);
+        row.casterMove = !file.HasColumn("caster_move") ? Common::ESkillMove::None : line.Text("caster_move").empty() ? Common::ESkillMove::None : ReadSkillsCasterMove(line);
+        row.moveDistance = !file.HasColumn("move_distance") ? 0.0f : line.Float("move_distance", 0.0f, 40.0f);
+        row.moveFromMs = !file.HasColumn("move_from_ms") ? 0 : static_cast<int32_t>(line.Int("move_from_ms", 0, 5000));
+        row.moveToMs = !file.HasColumn("move_to_ms") ? 0 : static_cast<int32_t>(line.Int("move_to_ms", 0, 5000));
         if (FindRow(row.id) != nullptr)
         {
             Fail(std::format("{} id {} 가 겹친다", line.Where("id"), row.id.Value()));
@@ -615,6 +663,13 @@ void GameData::CheckRefs() const
     for (size_t index = 0; index < _classes.Rows().size(); ++index)
     {
         const auto& row = _classes.Rows()[index];
+        for (const auto item : row.basicSkills)
+        {
+            if (_skills.FindRow(item) == nullptr)
+            {
+                Fail(std::format("{} skills.csv 에 없는 기술 {}", _classes.Where(index, "basic_skills"), item.Value()));
+            }
+        }
         for (const auto item : row.skills)
         {
             if (_skills.FindRow(item) == nullptr)

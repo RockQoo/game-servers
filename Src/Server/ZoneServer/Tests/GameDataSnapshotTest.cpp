@@ -117,7 +117,7 @@ namespace
 
     TEST_F(GameDataSnapshotTest, Skills)
     {
-        ASSERT_EQ(GetGameData().GetAll<Common::SkillSpec>().size(), 8u);
+        ASSERT_EQ(GetGameData().GetAll<Common::SkillSpec>().size(), 27u);
         const auto* const lance = GetGameData().Get<Common::SkillSpec>(SkillId{6});
         ASSERT_NE(lance, nullptr);
         EXPECT_EQ(lance->shape, ESkillShape::Line);
@@ -132,17 +132,68 @@ namespace
         EXPECT_EQ(lance->effect, ESkillEffect::None);
         EXPECT_EQ(lance->HitCount(), 1u);
         EXPECT_EQ(lance->HitTimeMs(0), 120) << "hit_times_ms(옛 hit_ms 값 그대로)";
+        EXPECT_EQ(lance->count, 1) << "새 열의 기본값";
+        EXPECT_EQ(lance->casterMove, Common::ESkillMove::None);
 
-        const auto* const cleave = GetGameData().Get<Common::SkillSpec>(SkillId{2});
-        ASSERT_NE(cleave, nullptr);
-        EXPECT_EQ(cleave->shape, ESkillShape::Fan);
-        EXPECT_FLOAT_EQ(cleave->angleDeg, 120.0f);
-        EXPECT_EQ(cleave->castMs, 300);
+        // 기사 기본 공격 3단(샌드박스 m x 4 + 대상 반지름 0.5m)
+        const auto* const slash = GetGameData().Get<Common::SkillSpec>(SkillId{1});
+        ASSERT_NE(slash, nullptr);
+        EXPECT_EQ(slash->shape, ESkillShape::Fan);
+        EXPECT_FLOAT_EQ(slash->size, 11.6f);
+        EXPECT_FLOAT_EQ(slash->angleDeg, 120.0f);
+        EXPECT_EQ(slash->HitTimeMs(0), 250);
+        const auto* const spin = GetGameData().Get<Common::SkillSpec>(SkillId{9});
+        ASSERT_NE(spin, nullptr);
+        EXPECT_EQ(spin->shape, ESkillShape::Circle);
+        EXPECT_EQ(spin->origin, ESkillOrigin::Self);
+        EXPECT_FLOAT_EQ(spin->knockback, 6.0f);
+
+        const auto* const heavy = GetGameData().Get<Common::SkillSpec>(SkillId{11});
+        ASSERT_NE(heavy, nullptr);
+        ASSERT_EQ(heavy->HitCount(), 4u);
+        EXPECT_EQ(heavy->HitTimeMs(3), 2600);
+
+        const auto* const dash = GetGameData().Get<Common::SkillSpec>(SkillId{14});
+        ASSERT_NE(dash, nullptr);
+        EXPECT_EQ(dash->casterMove, Common::ESkillMove::Charge);
+        EXPECT_FLOAT_EQ(dash->moveDistance, 16.0f);
+        EXPECT_EQ(dash->moveFromMs, 50);
+        EXPECT_EQ(dash->moveToMs, 600);
+
+        const auto* const axes = GetGameData().Get<Common::SkillSpec>(SkillId{17});
+        ASSERT_NE(axes, nullptr);
+        EXPECT_TRUE(axes->IsStraightProjectile());
+        EXPECT_EQ(axes->count, 3);
+        EXPECT_FLOAT_EQ(axes->spreadDeg, 30.0f);
+        EXPECT_FLOAT_EQ(axes->projectileSpeed, 64.0f);
 
         const auto* const bolt = GetGameData().Get<Common::SkillSpec>(SkillId{4});
         ASSERT_NE(bolt, nullptr);
-        EXPECT_EQ(bolt->origin, ESkillOrigin::Target);
-        EXPECT_FLOAT_EQ(bolt->projectileSpeed, 40.0f);
+        EXPECT_TRUE(bolt->IsStraightProjectile());
+        EXPECT_FLOAT_EQ(bolt->projectileSpeed, 88.0f);
+
+        const auto* const meteor = GetGameData().Get<Common::SkillSpec>(SkillId{24});
+        ASSERT_NE(meteor, nullptr);
+        EXPECT_EQ(meteor->castMs, 1500);
+        EXPECT_FLOAT_EQ(meteor->Reach(), 20.0f);
+
+        const auto* const blink = GetGameData().Get<Common::SkillSpec>(SkillId{25});
+        ASSERT_NE(blink, nullptr);
+        EXPECT_EQ(blink->shape, ESkillShape::Self);
+        EXPECT_EQ(blink->casterMove, Common::ESkillMove::Blink);
+        EXPECT_FLOAT_EQ(blink->moveDistance, 32.0f);
+
+        const auto* const chain = GetGameData().Get<Common::SkillSpec>(SkillId{27});
+        ASSERT_NE(chain, nullptr);
+        EXPECT_EQ(chain->shape, ESkillShape::Chain);
+        EXPECT_EQ(chain->count, 4);
+        EXPECT_FLOAT_EQ(chain->chainRange, 22.0f);
+
+        const auto* const arrow = GetGameData().Get<Common::SkillSpec>(SkillId{30});
+        ASSERT_NE(arrow, nullptr);
+        EXPECT_EQ(arrow->shape, ESkillShape::Line);
+        EXPECT_EQ(arrow->maxTargets, 1);
+        EXPECT_FALSE(arrow->HasDelayedHits()) << "레이는 즉시 맞는다";
 
         const auto* const reflect = GetGameData().Get<Common::SkillSpec>(SkillId{7});
         ASSERT_NE(reflect, nullptr);
@@ -150,31 +201,47 @@ namespace
         EXPECT_EQ(reflect->effect, ESkillEffect::ReflectKill);
         EXPECT_EQ(reflect->durationMs, 15000);
         EXPECT_EQ(reflect->cooldownMs, 30000);
-        EXPECT_EQ(GetGameData().Get<Common::SkillSpec>(SkillId{8}), nullptr);
+        EXPECT_EQ(GetGameData().Get<Common::SkillSpec>(SkillId{19}), nullptr);
     }
 
     TEST_F(GameDataSnapshotTest, Classes)
     {
-        ASSERT_EQ(GetGameData().GetAll<ClassSpec>().size(), 2u);
+        ASSERT_EQ(GetGameData().GetAll<ClassSpec>().size(), 3u);
         const auto* const knight = GetGameData().Get<ClassSpec>(ECharacterClass::Knight);
         ASSERT_NE(knight, nullptr);
         EXPECT_EQ(knight->maxHp, 150);
         EXPECT_FLOAT_EQ(knight->moveSpeed, 30.0f);
-        ASSERT_EQ(knight->skillCount, 4);
+        ASSERT_EQ(knight->basicSkillCount, 3);
+        ASSERT_EQ(knight->skillCount, 13);
         EXPECT_EQ(knight->skills[0].id, SkillId{1});
-        EXPECT_EQ(knight->skills[1].id, SkillId{2});
-        EXPECT_EQ(knight->skills[2].id, SkillId{3});
-        EXPECT_EQ(knight->skills[3].id, SkillId{7});
-        EXPECT_EQ(knight->skills[0].damage, 20) << "기술 수치는 skills.csv 줄 그대로";
+        EXPECT_EQ(knight->skills[1].id, SkillId{8});
+        EXPECT_EQ(knight->skills[2].id, SkillId{9});
+        EXPECT_EQ(knight->QuickSkills().front().id, SkillId{10});
+        EXPECT_EQ(knight->QuickSkills().back().id, SkillId{7});
+        EXPECT_EQ(knight->skills[0].damage, 18) << "기술 수치는 skills.csv 줄 그대로";
+        EXPECT_EQ(knight->FindSkill(SkillId{2}), nullptr) << "옛 휩쓸기는 직업이 고르지 않는다";
 
         const auto* const mage = GetGameData().Get<ClassSpec>(ECharacterClass::Mage);
         ASSERT_NE(mage, nullptr);
         EXPECT_EQ(mage->maxHp, 90);
         EXPECT_FLOAT_EQ(mage->moveSpeed, 27.0f);
-        ASSERT_EQ(mage->skillCount, 4);
-        EXPECT_EQ(mage->skills[1].id, SkillId{5});
-        EXPECT_FLOAT_EQ(mage->skills[1].size, 6.0f);
-        EXPECT_EQ(mage->skills[3].effect, ESkillEffect::ReflectKill);
+        ASSERT_EQ(mage->basicSkillCount, 1);
+        ASSERT_EQ(mage->skillCount, 9);
+        EXPECT_EQ(mage->skills[1].id, SkillId{21});
+        EXPECT_FLOAT_EQ(mage->skills[1].size, 4.0f);
+        EXPECT_EQ(mage->skills[8].effect, ESkillEffect::ReflectKill);
+
+    }
+
+    TEST_F(GameDataSnapshotTest, ArcherHasOnlyABasicAttack)
+    {
+        const auto* const archer = GetGameData().Get<ClassSpec>(ECharacterClass::Archer);
+        ASSERT_NE(archer, nullptr);
+        EXPECT_EQ(archer->maxHp, 110);
+        EXPECT_EQ(archer->maxMp, 0);
+        ASSERT_EQ(archer->skillCount, 1) << "기술 없이 기본 공격 하나";
+        EXPECT_EQ(archer->BasicAttack().id, SkillId{30});
+        EXPECT_TRUE(archer->QuickSkills().empty());
     }
 
     TEST_F(GameDataSnapshotTest, Levels)

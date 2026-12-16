@@ -23,3 +23,6 @@ enums:
       - name: Mage
         value: 2
         doc: '마법사: HP 낮고 사거리 김'
+      - name: Archer
+        value: 3
+        doc: '궁수: 기술 없이 기본 공격(즉시 맞는 직선 화살) 하나'

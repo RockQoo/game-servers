@@ -8,7 +8,7 @@ namespace Core
     class CsvFile;
 }
 
-// 직업마다 쓸 수 있는 기술(classes.csv 의 skills 열). World 는 다른 수치는 읽지 않고 이것만 읽는다:
+// 직업마다 쓸 수 있는 기술(classes.csv 의 basic_skills·skills 열). World 는 다른 수치는 읽지 않고 이것만 읽는다:
 // 오프라인 시작 요청의 기술을 여기서 거르지 않으면 봇이 Zone 에서 UnknownSkill 로 계속 거절당하며 서 있다.
 class ClassSkills final
 {

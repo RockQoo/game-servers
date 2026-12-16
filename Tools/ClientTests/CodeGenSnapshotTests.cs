@@ -41,11 +41,13 @@ public sealed class CodeGenSnapshotTests
         AssertEnum<UnitKind>(typeof(Byte), ("Player", 0), ("Monster", 1), ("Loot", 2));
         AssertEnum<ItemType>(typeof(Byte), ("None", 0), ("Material", 1), ("Potion", 2));
         AssertEnum<CurrencyType>(typeof(Byte), ("None", 0), ("Gold", 1));
-        AssertEnum<CharacterClass>(typeof(Byte), ("None", 0), ("Knight", 1), ("Mage", 2));
-        AssertEnum<SkillShape>(typeof(Byte), ("Single", 0), ("Circle", 1), ("Fan", 2), ("Line", 3), ("Self", 4));
+        AssertEnum<CharacterClass>(typeof(Byte), ("None", 0), ("Knight", 1), ("Mage", 2), ("Archer", 3));
+        AssertEnum<SkillShape>(typeof(Byte), ("Single", 0), ("Circle", 1), ("Fan", 2), ("Line", 3), ("Self", 4),
+            ("Chain", 5));
+        AssertEnum<SkillMove>(typeof(Byte), ("None", 0), ("Lunge", 1), ("Charge", 2), ("Blink", 3));
         AssertEnum<SkillEffect>(typeof(Byte), ("None", 0), ("ReflectKill", 1));
         AssertEnum<SkillPhase>(typeof(Byte), ("CastStart", 0), ("CastCancel", 1), ("Launch", 2), ("EffectStart", 3),
-            ("Swing", 4));
+            ("Swing", 4), ("Move", 5));
         AssertEnum<BotKind>(typeof(Byte), ("None", 0), ("Offline", 1), ("Dev", 2));
         AssertEnum<BotState>(typeof(Byte), ("None", 0), ("Dead", 1), ("Resting", 2), ("Looting", 3), ("Hunting", 4),
             ("Moving", 5));
@@ -106,10 +108,14 @@ public sealed class CodeGenSnapshotTests
         AssertConst<float>(typeof(Pickup), nameof(Pickup.Range), 3f);
         AssertConst<float>(typeof(ZoneLayout), nameof(ZoneLayout.AoiCellSize), 25f);
         AssertConst<float>(typeof(ClassTable), nameof(ClassTable.MaxMoveSpeed), 30f);
-        AssertConst<Int32>(typeof(ClassTable), nameof(ClassTable.MaxSkills), 4);
+        AssertConst<Int32>(typeof(ClassTable), nameof(ClassTable.MaxSkills), 12);
+        AssertConst<Int32>(typeof(ClassTable), nameof(ClassTable.MaxBasicSkills), 3);
         AssertConst<float>(typeof(Skills), nameof(Skills.GhostRangeSlack), 3f);
         AssertConst<float>(typeof(Skills), nameof(Skills.ClientLagSlack), 30f * 0.05f);
         AssertConst<float>(typeof(Skills), nameof(Skills.CastMoveTolerance), 0.25f);
+        AssertConst<Int64>(typeof(Skills), nameof(Skills.ChainStepMs), 100);
+        AssertConst<float>(typeof(Skills), nameof(Skills.ChainDamageFalloff), 0.8f);
+        AssertConst<float>(typeof(Skills), nameof(Skills.LungeContactDistance), 5f);
         AssertConst<float>(typeof(SkillTable), nameof(SkillTable.MaxReach), 25f - 3f - 30f * 0.05f);
         AssertConst<Byte>(typeof(SkillTable), nameof(SkillTable.MonsterAttackSkill), 255);
         AssertConst<Byte>(typeof(SelfSkillCooldown), nameof(SelfSkillCooldown.RejectCooldown), 6);

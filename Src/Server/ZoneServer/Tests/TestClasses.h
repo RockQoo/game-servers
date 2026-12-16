@@ -53,11 +53,12 @@ namespace TestSupport
 
     inline constexpr Common::SkillId kReflectSkill{7};
 
-    // 직업이 다 있어야 읽힌다(ClassTable::Load).
+    // 직업이 다 있어야 읽힌다(ClassTable::Load). 궁수는 기술 없이 기본 공격 하나.
     inline constexpr std::string_view kTestClassesCsv =
-        "id,key,hp,move_speed,skills\n"
-        "1,knight,150,30,1|2|3|7\n"
-        "2,mage,90,27,4|5|6|7\n";
+        "id,key,hp,move_speed,basic_skills,skills\n"
+        "1,knight,150,30,1,2|3|7\n"
+        "2,mage,90,27,4,5|6|7\n"
+        "3,archer,110,30,6,\n";
 
     // 시전·범위·투사체 기술을 쓰는 테스트가 실제 표 수치로 선다.
     [[nodiscard]] inline const Common::SkillSpec& CsvSkill(const Common::SkillId id)

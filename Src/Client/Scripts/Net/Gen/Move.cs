@@ -18,7 +18,7 @@ public enum MoveReject : byte
     TooFast = 4,
     /// <summary>월드(zones.csv 격자 전체) 밖이다. 존 경계를 넘는 것은 존 이동이라 막지 않는다</summary>
     OutOfWorld = 5,
-    /// <summary>서버가 넉백으로 옮겼다. 그 자리로 되보내기 전 이동은 버리고, 1초 넘게 안 오면 이 이유로 보정한다</summary>
+    /// <summary>서버가 넉백·돌진·점멸로 옮겼다. 그 자리로 되보내기 전 이동은 버리고, 1초 넘게 안 오면 이 이유로 보정한다</summary>
     Knocked = 6,
     /// <summary>회피 쿨다운 중이거나 보정을 기다리는 중이다. 회피 거리가 DodgeDistance 보다 멀면 TooFar</summary>
     DodgeNotReady = 7,

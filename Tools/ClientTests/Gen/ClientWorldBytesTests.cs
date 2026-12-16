@@ -16,11 +16,11 @@ public sealed class ClientWorldBytesTests
 
     [TestMethod]
     public void C2WLogin() =>
-        PacketBytes.Check(new Packets.C2WLogin("가1", "가2", CharacterClass.Mage), "0400EAB080310400EAB0803202");
+        PacketBytes.Check(new Packets.C2WLogin("가1", "가2", CharacterClass.Knight), "0400EAB080310400EAB0803201");
 
     [TestMethod]
     public void W2CLogin() =>
-        PacketBytes.Check(new Packets.W2CLogin(ErrorCode.RequestAborted, 2000000014001L, "가3", CharacterClass.Knight, new Packets.LevelInfo((byte)6, 600019)), "02000000B1564AA9D10100000400EAB080330106D3270900");
+        PacketBytes.Check(new Packets.W2CLogin(ErrorCode.RequestAborted, 2000000014001L, "가3", CharacterClass.Mage, new Packets.LevelInfo((byte)6, 600019)), "02000000B1564AA9D10100000400EAB080330206D3270900");
 
     [TestMethod]
     public void C2WPing() =>

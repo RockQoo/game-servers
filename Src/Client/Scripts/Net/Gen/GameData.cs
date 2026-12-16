@@ -188,7 +188,7 @@ public sealed partial class MonsterTable
 
 /// <summary>classes.csv 한 줄(csv 그대로, 읽기 전용).</summary>
 /// <param name="Id">id(1~255)</param>
-/// <param name="Key">key: 코드의 직업 이름(knight·mage). id 와 어긋나면 뜨지 않는다</param>
+/// <param name="Key">key: 코드의 직업 이름(knight·mage·archer). id 와 어긋나면 뜨지 않는다</param>
 /// <param name="Name">name: 화면 이름</param>
 /// <param name="Model">model: 캐릭터 모델 Src/Client/Assets/Models/&lt;model&gt;.glb</param>
 /// <param name="MaxHp">hp(1~100000): 최대 HP</param>
@@ -196,7 +196,8 @@ public sealed partial class MonsterTable
 /// <param name="MaxMp">max_mp(0~100000, 열이 없으면 0): 최대 MP(레벨 1, levels.csv mp_pct 를 곱한다). 열이 없거나 0 이면 MP 를 쓰지 않는다(기술 mp_cost 를 보지 않는다)</param>
 /// <param name="HpRegen">hp_regen(0~100000, 열이 없으면 0): 자연 회복 한 번에 차는 HP(주기는 zone.cfg regen.interval_ms). 열이 없으면 0</param>
 /// <param name="MpRegen">mp_regen(0~100000, 열이 없으면 0): 자연 회복 한 번에 차는 MP. 열이 없으면 0</param>
-/// <param name="SkillIds">skills(항목 1~254, 1~MaxClassSkills개, | 로 구분, skills.csv 의 id): 이 직업의 기술(skills.csv id, | 로 1~4개). 첫 번째가 기본 공격, 단축키 1·2·3·4 순서</param>
+/// <param name="BasicSkillIds">basic_skills(항목 1~254, 1~MaxClassBasicSkills개, | 로 구분, skills.csv 의 id): 기본 공격(좌클릭) 연타 단계(skills.csv id, | 로 1~MaxClassBasicSkills개, 단계 순서). 하나면 연타 없이 그 기술만</param>
+/// <param name="SkillIds">skills(항목 1~254, 0~MaxClassSkills개, | 로 구분, skills.csv 의 id): 퀵슬롯에 올릴 수 있는 기술(skills.csv id, | 로 0~MaxClassSkills개, 기술 창 순서). 비면 기술 없는 직업(궁수)</param>
 public readonly partial record struct ClassSpec(
     CharacterClass Id,
     string Key,
@@ -207,6 +208,7 @@ public readonly partial record struct ClassSpec(
     int MaxMp,
     int HpRegen,
     int MpRegen,
+    IReadOnlyList<byte> BasicSkillIds,
     IReadOnlyList<byte> SkillIds) : IDataRow
 {
     uint IDataRow.Key => (uint)Id;
@@ -215,7 +217,8 @@ public readonly partial record struct ClassSpec(
 /// <summary>
 /// Shared/Data/classes.csv.
 /// 직업. id 는 Common::ECharacterClass 값(DB players.class_id·로그인 패킷·플레이어 출현 variant).
-/// 표 안 검사(OnLoaded): key 가 코드의 직업 이름과 맞나, 코드의 직업이 전부 있나. 표 사이(PostLoad): 첫 기술(기본 공격)은 self 금지, 기술 수치 채우기.
+/// 표 안 검사(OnLoaded): key 가 코드의 직업 이름과 맞나, 코드의 직업이 전부 있나. 표 사이(PostLoad): 기본 공격(basic_skills)은 self 금지,
+/// 기본 공격과 퀵슬롯 기술이 겹치지 않나, 기술 수치 채우기.
 /// </summary>
 public sealed partial class ClassTable
 {
@@ -258,6 +261,7 @@ public sealed partial class ClassTable
                 !table.HasColumn("max_mp") ? 0 : line.Int("max_mp", 0, 100000),
                 !table.HasColumn("hp_regen") ? 0 : line.Int("hp_regen", 0, 100000),
                 !table.HasColumn("mp_regen") ? 0 : line.Int("mp_regen", 0, 100000),
+                ReadClassesBasicSkills(line),
                 ReadClassesSkills(line));
             if (!result._byKey.TryAdd((uint)row.Id, row))
             {
@@ -286,16 +290,46 @@ public sealed partial class ClassTable
     private static CharacterClass ReadClassesId(CsvTable.Row line)
     {
         var value = line.Int("id", 1, 255);
-        return value is 1 or 2
+        return value is 1 or 2 or 3
             ? (CharacterClass)value
             : throw new InvalidDataException($"{line.Where("id")} 코드에 없는 직업 id {value}(CharacterClass 에 먼저 더한다)");
+    }
+
+    // basic_skills: | 로 구분한 목록
+    private static IReadOnlyList<byte> ReadClassesBasicSkills(CsvTable.Row line)
+    {
+        var items = new List<byte>();
+        var text = line.Text("basic_skills");
+        foreach (var part in text.Length == 0 ? [] : text.Split('|'))
+        {
+            if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < 1 || value > 254)
+            {
+                throw new InvalidDataException($"{line.Where("basic_skills")} 기본 공격 id 가 아니다: '{part}'(1~254 를 | 로 구분)");
+            }
+
+            var item = (byte)value;
+            if (items.Contains(item))
+            {
+                throw new InvalidDataException($"{line.Where("basic_skills")} 기본 공격 {value} 가 두 번 있다");
+            }
+
+            items.Add(item);
+        }
+
+        if (items.Count < 1 || items.Count > ClassTable.MaxBasicSkills)
+        {
+            throw new InvalidDataException($"{line.Where("basic_skills")} 기본 공격은 1~{ClassTable.MaxBasicSkills}개다: {items.Count}개");
+        }
+
+        return items;
     }
 
     // skills: | 로 구분한 목록
     private static IReadOnlyList<byte> ReadClassesSkills(CsvTable.Row line)
     {
         var items = new List<byte>();
-        foreach (var part in line.Text("skills").Split('|'))
+        var text = line.Text("skills");
+        foreach (var part in text.Length == 0 ? [] : text.Split('|'))
         {
             if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < 1 || value > 254)
             {
@@ -311,9 +345,9 @@ public sealed partial class ClassTable
             items.Add(item);
         }
 
-        if (items.Count < 1 || items.Count > ClassTable.MaxSkills)
+        if (items.Count < 0 || items.Count > ClassTable.MaxSkills)
         {
-            throw new InvalidDataException($"{line.Where("skills")} 기술은 1~{ClassTable.MaxSkills}개다: {items.Count}개");
+            throw new InvalidDataException($"{line.Where("skills")} 기술은 0~{ClassTable.MaxSkills}개다: {items.Count}개");
         }
 
         return items;
@@ -324,8 +358,8 @@ public sealed partial class ClassTable
 /// <param name="Id">id(1~254)</param>
 /// <param name="Key">key: 로그 이름</param>
 /// <param name="Name">name: 화면 이름</param>
-/// <param name="Shape">shape: single·circle·fan·line·self</param>
-/// <param name="Origin">origin: 원의 중심 self·target(single 은 target, fan·line 은 self)</param>
+/// <param name="Shape">shape: single·circle·fan·line·chain·self</param>
+/// <param name="Origin">origin: 원의 중심 self·target(single 은 target, fan·line·chain 은 self)</param>
 /// <param name="Range">range(0~100)</param>
 /// <param name="Size">size(0~100)</param>
 /// <param name="AngleDeg">angle(0~360): fan 전체 각(도)</param>
@@ -339,7 +373,14 @@ public sealed partial class ClassTable
 /// <param name="DurationMs">duration_ms(0~600000, 열이 없으면 0): self 효과의 지속 시간(열이 없으면 0)</param>
 /// <param name="MpCost">mp_cost(0~10000, 열이 없으면 0): 쓸 때 깎이는 MP(모자라면 NotEnoughMp 로 거절). 몬스터는 MP 가 없어 보지 않는다. 열이 없으면 0</param>
 /// <param name="Clip">clip(열이 없으면 , 빈 칸이면 ): 쓸 때 트는 모델 동작(Tools/Polyfork/models.json 의 클립 이름). "a|b" 면 모델에 있는 첫 것, 없거나 비면 attack. 클라이언트만 읽는다</param>
-/// <param name="HitTimesMs">hit_times_ms(항목 0~5000, 1~MaxSkillHits개, | 로 구분): 동작을 시작하고(시전이 끝난 때, 시전이 없으면 요청 순간) 타격마다 닿는 시각(ms, | 로 1~MaxSkillHits개, 커지는 순서). 서버는 그 시각마다 그때 모양 안의 대상을 다시 찾아 판정하고(한 대상은 그 대상), 클라이언트는 첫 값을 동작의 닿는 순간으로 쓴다(0 이면 클립 길이로 어림). self 기술은 타격이 없어 0 하나</param>
+/// <param name="HitTimesMs">hit_times_ms(항목 0~5000, 1~MaxSkillHits개, | 로 구분): 동작을 시작하고(시전이 끝난 때, 시전이 없으면 요청 순간) 타격마다 닿는 시각(ms, | 로 1~MaxSkillHits개, 커지는 순서). 서버는 그 시각마다 그때 모양 안의 대상을 다시 찾아 판정하고(한 대상은 그 대상), 클라이언트는 첫 값을 동작의 닿는 순간으로 쓴다(0 이면 클립 길이로 어림). self 기술은 타격이 없어 0 하나(점멸은 사라지는 때 하나)</param>
+/// <param name="Count">count(1~8, 열이 없으면 1): 직선 투사체(line + projectile_speed)는 한 타격에 쏘는 개수(spread_deg 로 부채꼴), 연쇄(chain)는 맞는 대상 수(첫 대상 포함). 그 밖은 1. 열이 없으면 1</param>
+/// <param name="SpreadDeg">spread_deg(0~180, 열이 없으면 0): 직선 투사체 여러 개(count &gt; 1)가 퍼지는 전체 각(도). 보는 방향 가운데로 고르게. 열이 없으면 0</param>
+/// <param name="ChainRange">chain_range(0~30, 열이 없으면 0): 연쇄(chain)가 앞 대상에서 다음 대상으로 튀는 거리. chain 만. 열이 없으면 0</param>
+/// <param name="CasterMove">caster_move(열이 없으면 None, 빈 칸이면 None): 기술이 시전자를 옮기는 방식(none·lunge·charge·blink). 열이 없거나 비면 none</param>
+/// <param name="MoveDistance">move_distance(0~40, 열이 없으면 0): 시전자를 옮기는 거리(caster_move 가 none 이 아니면 0 보다 크다). 열이 없으면 0</param>
+/// <param name="MoveFromMs">move_from_ms(0~5000, 열이 없으면 0): 동작 시작부터 이동을 그리기 시작하는 때(ms). 서버는 요청 순간 옮기고 이 값은 그리기·접촉 타격 시각 셈에만 쓴다. 열이 없으면 0</param>
+/// <param name="MoveToMs">move_to_ms(0~5000, 열이 없으면 0): 동작 시작부터 이동이 끝나는 때(ms, move_from_ms 이상). 열이 없으면 0</param>
 public readonly partial record struct SkillRow(
     byte Id,
     string Key,
@@ -359,7 +400,14 @@ public readonly partial record struct SkillRow(
     long DurationMs,
     int MpCost,
     string Clip,
-    IReadOnlyList<int> HitTimesMs) : IDataRow
+    IReadOnlyList<int> HitTimesMs,
+    byte Count,
+    float SpreadDeg,
+    float ChainRange,
+    SkillMove CasterMove,
+    float MoveDistance,
+    int MoveFromMs,
+    int MoveToMs) : IDataRow
 {
     uint IDataRow.Key => (uint)Id;
 }
@@ -426,7 +474,14 @@ public sealed partial class SkillTable
                 !table.HasColumn("duration_ms") ? (long)0 : (long)line.Int("duration_ms", 0, 600000),
                 !table.HasColumn("mp_cost") ? 0 : line.Int("mp_cost", 0, 10000),
                 !table.HasColumn("clip") ? "" : line.Text("clip").Length == 0 ? "" : line.Text("clip"),
-                ReadSkillsHitTimesMs(line));
+                ReadSkillsHitTimesMs(line),
+                !table.HasColumn("count") ? (byte)1 : (byte)line.Int("count", 1, 8),
+                !table.HasColumn("spread_deg") ? 0.0f : line.Float("spread_deg", 0.0f, 180.0f),
+                !table.HasColumn("chain_range") ? 0.0f : line.Float("chain_range", 0.0f, 30.0f),
+                !table.HasColumn("caster_move") ? SkillMove.None : line.Text("caster_move").Length == 0 ? SkillMove.None : ReadSkillsCasterMove(line),
+                !table.HasColumn("move_distance") ? 0.0f : line.Float("move_distance", 0.0f, 40.0f),
+                !table.HasColumn("move_from_ms") ? 0 : line.Int("move_from_ms", 0, 5000),
+                !table.HasColumn("move_to_ms") ? 0 : line.Int("move_to_ms", 0, 5000));
             if (!result._byKey.TryAdd((uint)row.Id, row))
             {
                 throw new InvalidDataException($"{line.Where("id")} id {row.Id} 가 겹친다");
@@ -450,7 +505,7 @@ public sealed partial class SkillTable
         _specByKey[((IDataRow)spec).Key] = spec;
     }
 
-    // shape: single·circle·fan·line·self
+    // shape: single·circle·fan·line·self·chain
     private static SkillShape ReadSkillsShape(CsvTable.Row line) => line.Text("shape") switch
     {
         "single" => SkillShape.Single,
@@ -458,7 +513,8 @@ public sealed partial class SkillTable
         "fan" => SkillShape.Fan,
         "line" => SkillShape.Line,
         "self" => SkillShape.Self,
-        var text => throw new InvalidDataException($"{line.Where("shape")} 모르는 모양: '{text}'(single·circle·fan·line·self)"),
+        "chain" => SkillShape.Chain,
+        var text => throw new InvalidDataException($"{line.Where("shape")} 모르는 모양: '{text}'(single·circle·fan·line·self·chain)"),
     };
 
     // origin: self·target
@@ -481,7 +537,8 @@ public sealed partial class SkillTable
     private static IReadOnlyList<int> ReadSkillsHitTimesMs(CsvTable.Row line)
     {
         var items = new List<int>();
-        foreach (var part in line.Text("hit_times_ms").Split('|'))
+        var text = line.Text("hit_times_ms");
+        foreach (var part in text.Length == 0 ? [] : text.Split('|'))
         {
             if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < 0 || value > 5000)
             {
@@ -499,6 +556,16 @@ public sealed partial class SkillTable
 
         return items;
     }
+
+    // caster_move: none·lunge·charge·blink
+    private static SkillMove ReadSkillsCasterMove(CsvTable.Row line) => line.Text("caster_move") switch
+    {
+        "none" => SkillMove.None,
+        "lunge" => SkillMove.Lunge,
+        "charge" => SkillMove.Charge,
+        "blink" => SkillMove.Blink,
+        var text => throw new InvalidDataException($"{line.Where("caster_move")} 모르는 시전자 이동: '{text}'(none·lunge·charge·blink)"),
+    };
 }
 
 /// <summary>levels.csv 한 줄(csv 그대로, 읽기 전용).</summary>
@@ -1128,6 +1195,13 @@ public sealed partial class GameData
         for (var index = 0; index < classesRows.Count; index++)
         {
             var row = classesRows[index];
+            foreach (var item in row.BasicSkillIds)
+            {
+                if (SkillTable.FindRow((uint)item) is null)
+                {
+                    throw new InvalidDataException($"{ClassTable.Where(index, "basic_skills")} skills.csv 에 없는 기술 {item}");
+                }
+            }
             foreach (var item in row.SkillIds)
             {
                 if (SkillTable.FindRow((uint)item) is null)

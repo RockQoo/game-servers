@@ -29,6 +29,9 @@ struct SkillArea final
     [[nodiscard]] static SkillArea For(const Common::SkillSpec& spec, const Common::Position caster,
                                        const Common::Position aim) noexcept;
 
+    // 조준 방향만 radians 만큼 돌린 사본(직선 투사체 여러 개의 퍼짐).
+    [[nodiscard]] SkillArea Rotated(const float radians) const noexcept;
+
     // 공격 요청의 보는 방향: 숫자이고(NaN·무한 아님) 길이가 1 에서 Common::kAimDirectionTolerance 안.
     [[nodiscard]] static bool IsUnitDirection(const Common::Direction direction) noexcept;
 

@@ -346,7 +346,9 @@ public static partial class EmitterData
         w.Line(1, $"private static IReadOnlyList<{itemType}> {name}(CsvTable.Row line)");
         w.Line(1, "{");
         w.Line(2, $"var items = new List<{itemType}>();");
-        w.Line(2, $"foreach (var part in line.Text({column}).Split('|'))");
+        // 빈 칸 = 0개(C++ views::split 과 같다). string.Split 은 빈 문자열에서 빈 조각 하나를 낸다.
+        w.Line(2, $"var text = line.Text({column});");
+        w.Line(2, "foreach (var part in text.Length == 0 ? [] : text.Split('|'))");
         w.Line(2, "{");
         w.Line(Indent3,
             $"if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < " +

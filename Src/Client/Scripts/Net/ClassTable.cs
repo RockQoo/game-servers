@@ -2,13 +2,22 @@ namespace GameClient.Net;
 
 // 행 ClassSpec 과 ClassTable 읽기는 Shared/Schema/game-data.yml 에서 생성된다(Gen/GameData.cs). 여기는 훅만.
 
-/// <summary><see cref="Skills"/>는 <see cref="ClassTable.PostLoad"/>가 채운다(서버 판정과 같은 수치).</summary>
+/// <summary>기술 목록은 <see cref="ClassTable.PostLoad"/>가 채운다(서버 판정과 같은 수치).</summary>
 public readonly partial record struct ClassSpec
 {
-    /// <summary>키 1·2·3·4 순서, 첫 번째가 기본 공격. 다른 기술을 보내면 서버가 UnknownSkill 로 거절한다.</summary>
+    /// <summary>기본 공격 연타 단계(basic_skills). 서버는 연타 순서를 보지 않고 단계마다 쿨다운만 본다.</summary>
+    public IReadOnlyList<SkillSpec> BasicSkills { get; init; } = [];
+
+    /// <summary>퀵슬롯 기술(skills).</summary>
+    public IReadOnlyList<SkillSpec> QuickSkills { get; init; } = [];
+
+    /// <summary>
+    /// 임시 키 1·2·3·4(좌클릭·퀵슬롯 입력 전까지): 1 = 기본 공격 첫 단계, 2·3 = 퀵슬롯 앞 두 기술(self 제외), 4 = 반사 처치(self).
+    /// 이 목록 밖 기술도 직업 기술이면 서버가 받는다.
+    /// </summary>
     public IReadOnlyList<SkillSpec> Skills { get; init; } = [];
 
-    public SkillSpec BasicAttack => Skills[0];
+    public SkillSpec BasicAttack => BasicSkills[0];
 }
 
 /// <summary>
@@ -23,7 +32,11 @@ public sealed partial class ClassTable
     {
         [CharacterClass.Knight] = "knight",
         [CharacterClass.Mage] = "mage",
+        [CharacterClass.Archer] = "archer",
     };
+
+    // 임시 키 2·3 에 올리는 퀵슬롯 기술 수
+    private const Int32 TemporaryQuickKeys = 2;
 
     private partial void OnLoaded(CsvTable table)
     {
@@ -54,24 +67,55 @@ public sealed partial class ClassTable
         for (var index = 0; index < _rows.Count; index++)
         {
             var row = _rows[index];
-            var classSkills = new List<SkillSpec>();
-            foreach (var skillId in row.SkillIds)
-            {
-                classSkills.Add(skills.Find(skillId) is { } skill
-                    ? skill
-                    : throw new InvalidDataException($"{Where(index, "skills")} skills.csv 에 없는 기술 {skillId}"));
-
-                // 첫 칸은 기본 공격이라 자기 효과를 두면 대상에게 쓸 기본 공격이 없어진다(서버와 같은 검사).
-                if (classSkills.Count == 1 && classSkills[0].IsSelf)
-                {
-                    throw new InvalidDataException(
-                        $"{Where(index, "skills")} 첫 기술(기본 공격)은 자기 효과(self)일 수 없다: {skillId}");
-                }
-            }
-
-            Replace(index, row with { Skills = classSkills });
+            var basicSkills = BasicSkillsOf(skills, index, row);
+            var quickSkills = QuickSkillsOf(skills, index, row);
+            List<SkillSpec> keys =
+                [basicSkills[0], .. quickSkills.Where(skill => !skill.IsSelf).Take(TemporaryQuickKeys)];
+            keys.AddRange(quickSkills.Where(skill => skill.Effect == SkillEffect.ReflectKill).Take(1));
+            Replace(index, row with { BasicSkills = basicSkills, QuickSkills = quickSkills, Skills = keys });
         }
     }
+
+    private List<SkillSpec> BasicSkillsOf(SkillTable skills, Int32 index, ClassSpec row)
+    {
+        var basicSkills = new List<SkillSpec>();
+        foreach (var skillId in row.BasicSkillIds)
+        {
+            var skill = FindSkill(skills, index, "basic_skills", skillId);
+            // 기본 공격은 대상에게 쓰는 기술이다. 자기 효과를 두면 기본 공격이 없어진다(서버와 같은 검사).
+            if (skill.IsSelf)
+            {
+                throw new InvalidDataException(
+                    $"{Where(index, "basic_skills")} 기본 공격은 자기 효과(self)일 수 없다: {skillId}");
+            }
+
+            basicSkills.Add(skill);
+        }
+
+        return basicSkills;
+    }
+
+    private List<SkillSpec> QuickSkillsOf(SkillTable skills, Int32 index, ClassSpec row)
+    {
+        var quickSkills = new List<SkillSpec>();
+        foreach (var skillId in row.SkillIds)
+        {
+            if (row.BasicSkillIds.Contains(skillId))
+            {
+                throw new InvalidDataException(
+                    $"{Where(index, "skills")} 기본 공격(basic_skills)에 있는 기술을 퀵슬롯에 또 두었다: {skillId}");
+            }
+
+            quickSkills.Add(FindSkill(skills, index, "skills", skillId));
+        }
+
+        return quickSkills;
+    }
+
+    private SkillSpec FindSkill(SkillTable skills, Int32 index, string column, Byte skillId) =>
+        skills.Find(skillId) is { } skill
+            ? skill
+            : throw new InvalidDataException($"{Where(index, column)} skills.csv 에 없는 기술 {skillId}");
 
     /// <summary>클라이언트만(<c>GameData.Verify</c>).</summary>
     public void CheckModels(Func<string, bool> modelExists)

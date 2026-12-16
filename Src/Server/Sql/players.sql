@@ -20,7 +20,7 @@ CREATE TABLE dbo.players
     password_hash NVARCHAR(255) NOT NULL,
     created_at    DATETIME2(3)  NOT NULL CONSTRAINT df_players_created DEFAULT SYSUTCDATETIME(),
     last_login_at DATETIME2(3)  NULL,
-    -- 직업(Common::ECharacterClass, Shared/Data/classes.csv 의 id). 1 = 기사, 2 = 마법사. 새 DB 에서는 아래 마이그레이션이 붙인다.
+    -- 직업(Common::ECharacterClass, Shared/Data/classes.csv 의 id). 1 = 기사, 2 = 마법사, 3 = 궁수. 새 DB 에서는 아래 마이그레이션이 붙인다.
     -- 레벨·경험치(level, exp)도 같은 방식으로 아래 마이그레이션이 붙인다.
     CONSTRAINT pk_players PRIMARY KEY CLUSTERED (player_id)
 );
@@ -55,6 +55,16 @@ IF COL_LENGTH('dbo.players', 'class_id') IS NULL
       ADD class_id TINYINT NOT NULL
           CONSTRAINT df_players_class DEFAULT (1)
           CONSTRAINT ck_players_class CHECK (class_id IN (1, 2));
+GO
+
+-- 직업 추가: 궁수(3). 위 설명의 교체 배치 -- 정의가 이미 같으면 아무것도 하지 않는다.
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints
+               WHERE name = 'ck_players_class' AND definition = N'([class_id]=(3) OR [class_id]=(2) OR [class_id]=(1))')
+BEGIN
+    IF OBJECT_ID('dbo.ck_players_class', 'C') IS NOT NULL
+        ALTER TABLE dbo.players DROP CONSTRAINT ck_players_class;
+    ALTER TABLE dbo.players ADD CONSTRAINT ck_players_class CHECK (class_id IN (1, 2, 3));
+END
 GO
 
 -- -----------------------------------------------------------------------------

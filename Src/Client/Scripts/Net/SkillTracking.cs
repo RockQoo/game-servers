@@ -17,13 +17,26 @@ public sealed class CastLock
 
     public void OnSent(SkillSpec skill, double now)
     {
-        if (skill.CastMs <= 0)
+        // 시전 없는 범위 기술도 타격이 늦으면 서버가 마지막 타격까지 막는다(연타·돌진 등).
+        if (skill.CastMs <= 0 && !(skill.IsArea && skill.LastHitMs > 0))
         {
             return;
         }
 
         _awaitingSkill = skill.Id;
         Until = now + ((skill.CastMs + skill.LastHitMs) / SkillSpec.MsPerSecond);
+    }
+
+    /// <summary>내 Swing(동작 시작) 통지. 서버는 이때부터 마지막 타격까지 막으므로 받은 시각에서 다시 잰다(늦게 받은 만큼 넉넉하다).</summary>
+    public void OnSwing(SkillSpec skill, double now)
+    {
+        if (!skill.IsArea)
+        {
+            return;
+        }
+
+        _awaitingSkill = 0;
+        Until = Math.Max(Until, now + (skill.LastHitMs / SkillSpec.MsPerSecond));
     }
 
     /// <summary><paramref name="durationMs"/> = 통지의 시전 시간, <paramref name="lastHitMs"/> = 그 기술의 마지막 타격 시각.</summary>

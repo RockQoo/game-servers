@@ -107,6 +107,11 @@ public partial class WorldScreen
                 return;
 
             case SkillPhase.Swing:
+                if (isMine && spec is { } swung)
+                {
+                    _cast.OnSwing(swung, Now);
+                }
+
                 // 첫 타격 결과보다 먼저 동작을 튼다. 내 시전 없는 기술은 보낼 때 이미 틀었다(예측).
                 if (!isMine || spec is not { CastMs: 0 })
                 {
@@ -124,9 +129,25 @@ public partial class WorldScreen
 
                 var from = ViewOf(notify.Caster)?.Position ?? ToWorld(notify.CasterAt.X, notify.CasterAt.Y);
                 var target = notify.Target;
-                _skillEffects.ShowProjectile(from, ToWorld(notify.AimAt.X, notify.AimAt.Y),
-                    () => ViewOf(target)?.Position, notify.DurationMs / SkillSpec.MsPerSecond);
+                // 직선 투사체는 따라가지 않고 멈추는 자리(aimAt)로 곧게 난다.
+                Func<Vector3?> follow = spec is { IsStraightProjectile: true }
+                    ? () => null
+                    : () => ViewOf(target)?.Position;
+                _skillEffects.ShowProjectile(from, ToWorld(notify.AimAt.X, notify.AimAt.Y), follow,
+                    notify.DurationMs / SkillSpec.MsPerSecond);
                 break;
+
+            case SkillPhase.Move:
+                // 돌진·점멸: 서버는 요청 순간 옮겼다. 결과(판정)와 상관없이 이 자리를 받아들인다.
+                if (isMine)
+                {
+                    AdoptForcedPosition(notify.AimAt.X, notify.AimAt.Y);
+                    _casterMovedMe++;
+                }
+
+                ViewOf(notify.Caster)?.DashTo(ToWorld(notify.AimAt.X, notify.AimAt.Y),
+                    notify.DurationMs / (float)SkillSpec.MsPerSecond, spec is { CasterMove: SkillMove.Blink });
+                return;
 
             case SkillPhase.EffectStart:
                 // 예고·투사체가 없어 화면 동기 측정에서 뺀다(return).
@@ -159,12 +180,7 @@ public partial class WorldScreen
     {
         if (target == _myId)
         {
-            // 서버는 이 좌표를 되보낼 때까지 그 전에 보낸 내 이동을 버린다(EMoveReject.Knocked). 바로 되보낸다.
-            (_x, _y) = (x, y);
-            (_serverX, _serverY) = (x, y);
-            SendCorrectedMove(PacketId.C2ZMove, Packets.Move(x, y));
-            _isMoveDirty = false;
-            _moveSentAt = Now;
+            AdoptForcedPosition(x, y);
             _dodgeLockUntil = Math.Max(_dodgeLockUntil, Now + KnockDodgeLockSeconds);
             _knockedMe++;
         }
@@ -174,6 +190,16 @@ public partial class WorldScreen
             view.KnockTo(ToWorld(x, y));
             _knockbacks++;
         }
+    }
+
+    // 서버가 옮긴 내 자리(넉백·돌진·점멸). 서버는 이 좌표를 되보낼 때까지 그 전에 보낸 내 이동을 버린다(EMoveReject.Knocked). 바로 되보낸다.
+    private void AdoptForcedPosition(float x, float y)
+    {
+        (_x, _y) = (x, y);
+        (_serverX, _serverY) = (x, y);
+        SendCorrectedMove(PacketId.C2ZMove, Packets.Move(x, y));
+        _isMoveDirty = false;
+        _moveSentAt = Now;
     }
 
     private void OnAttack(Int64 attacker, Int64 target, Int32 damage, Int32 targetHp, Byte skill,

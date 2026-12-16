@@ -36,13 +36,13 @@ namespace Common
         ESkillOrigin origin{ESkillOrigin::Target};
         // Circle 반지름 / Fan 반지름 / Line 길이
         float size{};
-        // Fan 전체 각(도)
+        // Fan 전체 각(도), Chain 은 첫 대상을 찾는 앞쪽 부채꼴
         float angleDeg{};
         // Line 전체 폭
         float width{};
         // 0 이면 바로 쓴다. 시전 중 움직이면 취소. 범위 기술만(한 대상은 0)
         int64_t castMs{};
-        // 0 이면 바로 맞는다. Single 만, 대상을 따라간다
+        // 0 이면 바로 맞는다. Single 은 대상을 따라가고, Line 은 직선 투사체(쏠 때 직선 위 대상을 정한다)
         float projectileSpeed{};
         // 가까운 것부터. 0 = 제한 없음
         uint8_t maxTargets{};
@@ -58,6 +58,16 @@ namespace Common
         // hitCount 0 은 "동작 시작 순간 한 번"이다 -- 몬스터 기본 공격처럼 표 없이 만든 수치가 바로 맞게.
         std::array<int32_t, kMaxSkillHits> hitTimesMs{};
         uint8_t hitCount{};
+        // 직선 투사체 한 타격의 개수(spreadDeg 로 퍼짐) / Chain 이 맞히는 대상 수
+        uint8_t count{1};
+        float spreadDeg{};
+        // Chain 이 앞 대상에서 다음 대상으로 튀는 거리
+        float chainRange{};
+        // 시전자 이동(CombatResolver::MoveCaster). 서버는 요청 순간 옮기고 move 시각은 그리기·접촉 타격 시각 셈에만 쓴다
+        ESkillMove casterMove{ESkillMove::None};
+        float moveDistance{};
+        int32_t moveFromMs{};
+        int32_t moveToMs{};
 
         [[nodiscard]] constexpr size_t HitCount() const noexcept { return hitCount == 0 ? 1 : hitCount; }
         [[nodiscard]] constexpr int32_t HitTimeMs(const size_t index) const noexcept
@@ -68,6 +78,14 @@ namespace Common
         [[nodiscard]] constexpr bool HasDelayedHits() const noexcept { return HitCount() > 1 || HitTimeMs(0) > 0; }
 
         [[nodiscard]] constexpr bool IsSelf() const noexcept { return shape == ESkillShape::Self; }
+        [[nodiscard]] constexpr bool IsStraightProjectile() const noexcept
+        {
+            return shape == ESkillShape::Line && projectileSpeed > 0.0f;
+        }
+        [[nodiscard]] constexpr bool IsLunge() const noexcept
+        {
+            return casterMove == ESkillMove::Lunge || casterMove == ESkillMove::Charge;
+        }
         [[nodiscard]] constexpr bool IsArea() const noexcept
         {
             return shape != ESkillShape::Single && shape != ESkillShape::Self;
@@ -78,7 +96,8 @@ namespace Common
         }
 
         // 시전자에서 닿는 가장 먼 곳(여유 전). 플레이어 기술은 kMaxPlayerAttackRange 이하여야 한다(SkillTable).
-        // 원+대상은 SkillArea::AimWithinRange 가 조준점을 사거리 안으로 당긴다는 전제로 range + size 다. 직선은 끝 모서리까지.
+        // 원+대상은 SkillArea::AimWithinRange 가 조준점을 사거리 안으로 당긴다는 전제로 range + size 다. 직선은 끝 모서리까지(직선 투사체를
+        // 퍼뜨려도 시전자에서의 거리는 같다). 연쇄는 모든 대상이 시전자에서 range 안이다.
         // 여유는 모양을 사방으로 같은 만큼 키우므로 여유를 준 모양 전체가 Reach() + 여유 안이다.
         [[nodiscard]] float Reach() const noexcept
         {
@@ -88,6 +107,7 @@ namespace Common
             case ESkillShape::Circle: return origin == ESkillOrigin::Self ? size : range + size;
             case ESkillShape::Fan: return size;
             case ESkillShape::Line: return std::hypot(size, width * kLineHalfWidthRatio);
+            case ESkillShape::Chain: return range;
             case ESkillShape::Self: return 0.0f;
             }
             return range;

@@ -809,7 +809,8 @@ namespace WorldFlow
 
         // 레인보다 오래 산다. 토큰 유효 시간은 제품 기본값(30초).
         BotRegistry _botRegistry{std::chrono::milliseconds{30000}};
-        ClassSkills _classSkills = ClassSkills::Parse("id,key,skills\n1,knight,1|2|3|7\n2,mage,4|5|6|7\n");
+        ClassSkills _classSkills =
+            ClassSkills::Parse("id,key,basic_skills,skills\n1,knight,1,2|3|7\n2,mage,4,5|6|7\n3,archer,30,\n");
 
         Core::Session::SPtr _gateway;
         Core::Session::SPtr _zone1;

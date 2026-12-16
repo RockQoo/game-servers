@@ -14,4 +14,6 @@ public enum CharacterClass : byte
     Knight = 1,
     /// <summary>마법사: HP 낮고 사거리 김</summary>
     Mage = 2,
+    /// <summary>궁수: 기술 없이 기본 공격(즉시 맞는 직선 화살) 하나</summary>
+    Archer = 3,
 }

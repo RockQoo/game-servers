@@ -13,8 +13,8 @@ namespace
 
     TEST(BotWorldBytesTest, W2BOfflineStart)
     {
-        const auto sample = W2BOfflineStart{.playerId = -1000000007001, .playerName = "가2", .characterClass = ECharacterClass::Mage, .token = BotToken{.high = 40000000077ULL, .low = 50000000096ULL}, .attackSkill = SkillId{7}, .waypoints = {Position{.x = -7.75f, .y = 8.0f}, Position{.x = -9.25f, .y = 10.5f}}};
-        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF0400EAB08032024D902F500900000060743BA40B0000000702000000F8C000000041000014C100002841");
+        const auto sample = W2BOfflineStart{.playerId = -1000000007001, .playerName = "가2", .characterClass = ECharacterClass::Knight, .token = BotToken{.high = 40000000077ULL, .low = 50000000096ULL}, .attackSkill = SkillId{7}, .waypoints = {Position{.x = -7.75f, .y = 8.0f}, Position{.x = -9.25f, .y = 10.5f}}};
+        Tests::CheckWireBytes(sample, "A7D45A2B17FFFFFF0400EAB08032014D902F500900000060743BA40B0000000702000000F8C000000041000014C100002841");
     }
 
     TEST(BotWorldBytesTest, B2WDevBotRegister)
