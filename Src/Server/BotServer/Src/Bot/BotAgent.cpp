@@ -512,11 +512,11 @@ void BotAgent::OnMySkillNotify(const Common::Z2CSkillNotify& notify, const Clock
         _self = notify.aimAt;
         Send(Common::C2ZMove{.move = _self});
         _lastMoveSentAt = now;
-        ClearRootedWait();
+        ReleaseRootFor(notify.skill);
         break;
     case Common::ESkillPhase::CastCancel:
         _busyUntil = {};
-        ClearRootedWait();
+        ReleaseRootFor(notify.skill);
         break;
     // 서버가 받은 시각부터 다시 잰다(보낸 시각으로 잰 값보다 늦게 끝나도 넉넉한 쪽이다).
     case Common::ESkillPhase::CastStart:
@@ -536,6 +536,15 @@ void BotAgent::ClearRootedWait() noexcept
 {
     _lungeSkill.reset();
     _rootedUntil = {};
+}
+
+// 기다리는 돌진이 있으면 그 기술의 통지만 푼다: 앞 돌진의 늦은 Move 가 뒤 돌진의 기다림을 풀면 Move 전에 걷는다.
+void BotAgent::ReleaseRootFor(const Common::SkillId skill) noexcept
+{
+    if (!_lungeSkill || skill == *_lungeSkill)
+    {
+        ClearRootedWait();
+    }
 }
 
 void BotAgent::OnEnterZone(const Common::ZoneId zoneId)

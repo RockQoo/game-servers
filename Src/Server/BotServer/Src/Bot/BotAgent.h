@@ -119,6 +119,7 @@ private:
     void OnAttackRejected(const Common::Z2CAttackRejected& rejected);
     void OnMySkillNotify(const Common::Z2CSkillNotify& notify, Clock::time_point now);
     void ClearRootedWait() noexcept;
+    void ReleaseRootFor(Common::SkillId skill) noexcept;
     void OnUnitAppear(const Common::Z2CUnitAppear& appear);
     void OnUnitDisappear(const Common::Z2CUnitDisappear& gone);
     void OnMoveNotify(const Common::Z2CMoveNotify& moves);
